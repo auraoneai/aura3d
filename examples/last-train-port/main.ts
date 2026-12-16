@@ -657,11 +657,16 @@ async function boot(): Promise<void> {
   sizeCanvas();
   /* A1: shared loading progress keeps --aura3d-loading/aria-valuenow on the existing #loading panel; no new visuals (the bar style is not applied). */
   const progress = createLoadingProgress({ element: $("loading") });
+  // Start reading the 5 rigged figure skeletons immediately so they overlap with route JSON fetch, scene build, and app.ready().
+  const figureDriversPromise = preloadFigureDrivers();
+  $("loading-status").textContent = "Loading route and timetables…";
   const [route, tables] = await Promise.all(["route", "tables"].map((name) => progress.track(fetch(new URL(`./data/${name}.json`, import.meta.url)).then((r) => r.json()), 1)));
   data = { route, tables } as SimData;
   mark("data loaded");
+  $("loading-status").textContent = "Building the six towns…";
   const world = buildWorld(data, LOOK, { probes: USE_PROBES });
   mark("scene built");
+  $("loading-status").textContent = "Loading tram and stations…";
   /* Lab flags: WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-09 after the 5.5.1 draw-path work: same frame, 0 errors, median 0.97x WebGL2 over 3 load-clean pairs; owner-approved switch;
      >= 0.92x WebGL2 fps); ?backend=webgl2 opts out. `?gamut=p3` stays off by default; the worker is opt-in. */
   const lab = labAppOptions(readLabFlags(), { backend: "auto", createWorker: labRenderWorker });
@@ -702,8 +707,8 @@ async function boot(): Promise<void> {
   if (lifetime.signal.aborted) return;
   mark("app ready");
   progress.done();
-  // rigged motorman / riders: read their skeletons before the first placed frame so none starts hidden
-  await preloadFigureDrivers();
+  // rigged motorman / riders: skeleton preloads began at boot start, so this resolves almost immediately
+  await figureDriversPromise;
   if (lifetime.signal.aborted) return;
   runtime = world.bind(app, data, sim.timeOfDay === "night");
   mark("runtime bound");
@@ -711,8 +716,9 @@ async function boot(): Promise<void> {
   // 1-2K texture upgrades after mount; each landing compiles new program variants and draws whose program is still
   // compiling are skipped (a frozen sky-colour screen). Place the world once, then wait for the HDRI, every pending
   // texture upgrade and a stable draw count before the loading panel hides and the loop runs.
+  $("loading-status").textContent = "Lighting the first view…";
   render();
-  await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  await warmPrograms(app, { environmentTimeoutMs: 10_000, textureTimeoutMs: 15_000, maxFrames: 8 });
   if (lifetime.signal.aborted) return;
   mark("programs warm");
   ready = true;

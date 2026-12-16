@@ -390,6 +390,113 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
     roughnessMap: options.roughnessMap ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.9, contrast: 0.82 }),
     envMapIntensity: options.envMapIntensity ?? 1.05
   }, options, baseMaterial.metal),
+  carbonFiber: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "carbon fiber",
+    color: options.color ?? "#1a1f26",
+    roughness: options.roughness ?? 0.24,
+    metallic: options.metallic ?? options.metalness ?? 0.35,
+    metalness: options.metalness ?? options.metallic ?? 0.35,
+    clearcoat: options.clearcoat ?? 1,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.06,
+    envMapIntensity: options.envMapIntensity ?? 1.35,
+    normal: options.normal ?? proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85 })
+  }, options, baseMaterial.clearcoat),
+  diamondPlate: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "diamond plate",
+    color: options.color ?? "#8e98a4",
+    roughness: options.roughness ?? 0.32,
+    metallic: options.metallic ?? options.metalness ?? 0.92,
+    metalness: options.metalness ?? options.metallic ?? 0.92,
+    envMapIntensity: options.envMapIntensity ?? 1.25,
+    normal: options.normal ?? proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9 })
+  }, options, baseMaterial.metal),
+  brick: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "brick",
+    color: options.color ?? "#8c4230",
+    roughness: options.roughness ?? 0.84,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.52,
+    normal: options.normal ?? proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85 })
+  }, options, baseMaterial.pbr),
+  ceramicTile: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "ceramic tile",
+    color: options.color ?? "#ece9e1",
+    roughness: options.roughness ?? 0.18,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.72,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.08,
+    envMapIntensity: options.envMapIntensity ?? 1.05,
+    normal: options.normal ?? proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8 })
+  }, options, baseMaterial.clearcoat),
+  marble: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "marble",
+    color: options.color ?? "#e9e6df",
+    roughness: options.roughness ?? 0.14,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.65,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.06,
+    envMapIntensity: options.envMapIntensity ?? 1.15,
+    roughnessMap: options.roughnessMap ?? proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88 })
+  }, options, baseMaterial.clearcoat),
+  terrazzo: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "terrazzo",
+    color: options.color ?? "#d9d3c7",
+    roughness: options.roughness ?? 0.28,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.32,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.14,
+    envMapIntensity: options.envMapIntensity ?? 0.88,
+    roughnessMap: options.roughnessMap ?? proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85 })
+  }, options, baseMaterial.clearcoat),
+  wovenFabric: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "woven fabric",
+    color: options.color ?? "#435368",
+    roughness: options.roughness ?? 0.88,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    sheen: options.sheen ?? 0.55,
+    sheenRoughness: options.sheenRoughness ?? 0.72,
+    envMapIntensity: options.envMapIntensity ?? 0.45,
+    normal: options.normal ?? proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75 })
+  }, options, baseMaterial.fabric),
+  bark: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "bark",
+    color: options.color ?? "#4b392b",
+    roughness: options.roughness ?? 0.92,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.38,
+    normal: options.normal ?? proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85 })
+  }, options, baseMaterial.pbr),
+  sandRipples: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "sand ripples",
+    color: options.color ?? "#d9c298",
+    roughness: options.roughness ?? 0.86,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.52,
+    normal: options.normal ?? proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78 })
+  }, options, baseMaterial.pbr),
+  opal: (options: AuraMaterialSpec & { readonly body?: string; readonly scale?: number; readonly flash?: number; readonly seed?: number } = {}): AuraMaterialSpec => {
+    const { body, scale: _scale, flash: _flash, seed: _seed, ...rest } = options;
+    return presetFrom({
+      name: rest.name ?? "precious opal",
+      color: rest.color ?? body ?? "#d8e9f5",
+      roughness: rest.roughness ?? 0.12,
+      metallic: rest.metallic ?? rest.metalness ?? 0.08,
+      metalness: rest.metalness ?? rest.metallic ?? 0.08,
+      clearcoat: rest.clearcoat ?? 1,
+      clearcoatRoughness: rest.clearcoatRoughness ?? 0.04,
+      iridescence: rest.iridescence ?? 1,
+      iridescenceIOR: rest.iridescenceIOR ?? 1.5,
+      iridescenceThicknessRange: rest.iridescenceThicknessRange ?? [180, 620],
+      envMapIntensity: rest.envMapIntensity ?? 1.45
+    }, rest, baseMaterial.clearcoat);
+  },
   planet: (preset: AuraSolarPlanetMaterialPreset = "rocky", options: AuraMaterialSpec = {}): AuraMaterialSpec =>
     resolveDefaults({ ...solarPlanetPreset(preset), name: `planet ${preset}` }, options),
   atmosphere: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
@@ -419,7 +526,16 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
     castIron: (options = {}) => proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78, ...options }),
     tooledLeather: (options = {}) => proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76, ...options }),
     asphaltAggregate: (options = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
-    verdigrisPatina: (options = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options })
+    verdigrisPatina: (options = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options }),
+    carbonFiberTwill: (options = {}) => proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85, ...options }),
+    diamondPlate: (options = {}) => proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9, ...options }),
+    brickMasonry: (options = {}) => proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85, ...options }),
+    ceramicTile: (options = {}) => proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8, ...options }),
+    marbleVein: (options = {}) => proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88, ...options }),
+    terrazzoAggregate: (options = {}) => proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85, ...options }),
+    wovenFabric: (options = {}) => proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75, ...options }),
+    treeBark: (options = {}) => proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85, ...options }),
+    sandRipples: (options = {}) => proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78, ...options })
   }
 };
 

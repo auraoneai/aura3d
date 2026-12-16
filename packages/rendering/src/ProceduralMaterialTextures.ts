@@ -11,16 +11,25 @@
 
 import {
   asphaltAggregateNormal,
+  brickMasonryNormal,
   carPaintFlakesNormal,
+  carbonFiberTwillNormal,
   castIronNormal,
+  ceramicTileNormal,
   damascusSteelRoughness,
+  diamondPlateNormal,
   galvanizedZincRoughness,
+  marbleVeinRoughness,
   powderCoatNormal,
   radialBrushedAnisotropy,
   radialBrushedNormalPixels,
   radialBrushedRoughnessPixels,
+  sandRipplesNormal,
+  terrazzoAggregateRoughness,
   tooledLeatherNormal,
-  verdigrisPatinaRoughness
+  treeBarkNormal,
+  verdigrisPatinaRoughness,
+  wovenFabricNormal
 } from "./ProceduralMicrostructureTextures.js";
 
 export type ProceduralMaterialKind =
@@ -42,7 +51,17 @@ export type ProceduralMaterialKind =
   | "cast-iron-normal"
   | "tooled-leather-normal"
   | "asphalt-aggregate-normal"
-  | "verdigris-patina-roughness";
+  | "verdigris-patina-roughness"
+  // 6.2.1 architectural, industrial & organic seamless toroidal PBR surface textures.
+  | "carbon-fiber-twill-normal"
+  | "diamond-plate-normal"
+  | "brick-masonry-normal"
+  | "ceramic-tile-normal"
+  | "marble-vein-roughness"
+  | "terrazzo-aggregate-roughness"
+  | "woven-fabric-normal"
+  | "tree-bark-normal"
+  | "sand-ripples-normal";
 
 export interface ProceduralMaterialParams {
   readonly scale: number;
@@ -315,7 +334,16 @@ const KIND_SLOT: Record<ProceduralMaterialKind, ProceduralMaterialTexture["slot"
   "cast-iron-normal": "normal",
   "tooled-leather-normal": "normal",
   "asphalt-aggregate-normal": "normal",
-  "verdigris-patina-roughness": "roughness"
+  "verdigris-patina-roughness": "roughness",
+  "carbon-fiber-twill-normal": "normal",
+  "diamond-plate-normal": "normal",
+  "brick-masonry-normal": "normal",
+  "ceramic-tile-normal": "normal",
+  "marble-vein-roughness": "roughness",
+  "terrazzo-aggregate-roughness": "roughness",
+  "woven-fabric-normal": "normal",
+  "tree-bark-normal": "normal",
+  "sand-ripples-normal": "normal"
 };
 
 /**
@@ -391,6 +419,15 @@ export function generateProceduralMaterialTexture(
     case "tooled-leather-normal": data = tooledLeatherNormal(size, params); break;
     case "asphalt-aggregate-normal": data = asphaltAggregateNormal(size, params); break;
     case "verdigris-patina-roughness": data = verdigrisPatinaRoughness(size, params); break;
+    case "carbon-fiber-twill-normal": data = carbonFiberTwillNormal(size, params); break;
+    case "diamond-plate-normal": data = diamondPlateNormal(size, params); break;
+    case "brick-masonry-normal": data = brickMasonryNormal(size, params); break;
+    case "ceramic-tile-normal": data = ceramicTileNormal(size, params); break;
+    case "marble-vein-roughness": data = marbleVeinRoughness(size, params); break;
+    case "terrazzo-aggregate-roughness": data = terrazzoAggregateRoughness(size, params); break;
+    case "woven-fabric-normal": data = wovenFabricNormal(size, params); break;
+    case "tree-bark-normal": data = treeBarkNormal(size, params); break;
+    case "sand-ripples-normal": data = sandRipplesNormal(size, params); break;
     default: {
       const neverKind: never = kind;
       throw new Error(`Unknown procedural material kind: ${String(neverKind)}`);

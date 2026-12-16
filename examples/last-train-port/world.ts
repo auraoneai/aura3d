@@ -92,13 +92,13 @@ import { sampleRoute, type SimData, type SimState, type Temperament } from "./si
 import { labCameraOptions, readLabFlags, resolveLabBackend } from "../shared/lab-flags";
 import { guardPose, type GuardPose } from "../shared/camera-guard";
 import { quadGeometryInput, quadUpdater, skipUnchangedUpdates } from "./point-quads";
-import { createFlipbookAtlas, createGradingLut, createImpactRig } from "@aura3d/engine/game";
+import { createGradingLut, createImpactRig } from "@aura3d/engine/game";
 
 type Scene = ReturnType<typeof scene>;
 
-/** Pre-baked 16^3 cinema-warm LUT (`@aura3d/engine/game`) + flange spark sheet. */
+/** Pre-baked 16^3 cinema-warm LUT (`@aura3d/engine/game`) + shared flange spark sheet (reuses `materials.ts` bake). */
 export const CINEMA_WARM_LUT = createGradingLut("cinema-warm");
-export const SPARK_SHEET_PREVIEW = createFlipbookAtlas("sparks", [255, 208, 118]);
+export const SPARK_SHEET_PREVIEW = FLANGE_SPARKS_ATLAS;
 
 function sparkBillboardQuad(half: number) {
   const m = new MeshData();
@@ -283,8 +283,8 @@ export function tramGroups(): TramGroup[] {
     { id: "tram-livery", mesh: g["tram-livery"], mat: unnamed(material.carPaint({ color: livery, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04 })), cast: true },
     { id: "tram-cream", mesh: g["tram-cream"], mat: unnamed(material.lacquer({ color: cream, roughness: 0.24, clearcoat: 0.9, clearcoatRoughness: 0.05 })), cast: true },
     { id: "tram-teal", mesh: g["tram-teal"], mat: unnamed(material.lacquer({ color: teal, roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.05 })), cast: false },
-    { id: "tram-dark", mesh: g["tram-dark"], mat: unnamed(material.studioMetal({ color: dark, roughness: 0.38, metallic: 0.86 })), cast: true },
-    { id: "tram-brass", mesh: g["tram-brass"], mat: unnamed(material.studioMetal({ color: brass, roughness: 0.2, metallic: 0.94 })), cast: false },
+    { id: "tram-dark", mesh: g["tram-dark"], mat: unnamed(material.castIron({ color: dark, roughness: 0.5, metallic: 0.86 })), cast: true },
+    { id: "tram-brass", mesh: g["tram-brass"], mat: unnamed(material.turnedMetal({ color: brass, roughness: 0.22, metallic: 0.94 })), cast: false },
     { id: "tram-wood", mesh: g["tram-wood"], mat: pbr("#684128", 0.66), cast: false },
     { id: "tram-glass", mesh: g["tram-glass"], mat: unnamed(material.physical({ color: "#1c2d3e", roughness: 0.05, opacity: 0.84, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.52, envMapIntensity: 1.75 })), cast: false },
     { id: "tram-glow", mesh: g["tram-glow"], mat: glow("#ffe5b6", 1.5), cast: false },
@@ -320,7 +320,7 @@ function tramCoachTrim(bulbIntensity: number): readonly { readonly id: (typeof T
   }
   return [
     { id: "a3g-fx-tram-lacquer", geom: cachedTramCoachTrimGeoms.lacquer, mat: unnamed(material.carPaint({ color: "#b8292f", roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.92 })) },
-    { id: "a3g-fx-tram-brass", geom: cachedTramCoachTrimGeoms.brass, mat: unnamed(material.studioMetal({ color: "#dbb056", roughness: 0.2, metallic: 0.94, envMapIntensity: 1.05 })) },
+    { id: "a3g-fx-tram-brass", geom: cachedTramCoachTrimGeoms.brass, mat: unnamed(material.turnedMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.94, envMapIntensity: 1.05 })) },
     { id: "a3g-fx-tram-glow", geom: cachedTramCoachTrimGeoms.glow, mat: unnamed(material.emissive({ color: "#ffe5b6", emissive: "#ffc26e", emissiveIntensity: Math.min(1.35, Math.max(0.32, bulbIntensity * 0.6)), practical: true })) },
     { id: "a3g-fx-tram-glass", geom: cachedTramCoachTrimGeoms.glass, mat: unnamed(material.physical({ color: "#1c2d3e", roughness: 0.08, opacity: 0.54, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.52, envMapIntensity: 0.85 })) }
   ];
@@ -585,9 +585,9 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   /** Phase 3 (4.7.1): major architectural masses cast the key's shadow in the band look; ground sleepers/rails/small props stay unshadowed to keep draws < 220. */
   const cast = row !== null;
   if (row) {
-    // Phase 3 (4.7.1) + WP-24: outward-facing bed and anisotropic brushed-steel rails catching SSR + sodium lamp reflections
+    // Phase 3 (4.7.1) + WP-24 + 6.2.1: outward-facing bed and lathe-burnished steel rails catching SSR + sodium lamp reflections
     b.add(geometry.custom(routeTrack.bed, { name: "track-bed", material: pbr("#6d6255", 0.88), castShadow: false, receiveShadow: true }));
-    b.add(geometry.custom(routeTrack.rails, { name: "track-rails", material: unnamed(material.brushedMetal({ color: "#d8e0e8", roughness: 0.16, anisotropy: 0.88, anisotropyRotation: 0, envMapIntensity: 1.15 })), castShadow: false, receiveShadow: true }));
+    b.add(geometry.custom(routeTrack.rails, { name: "track-rails", material: unnamed(material.turnedMetal({ color: "#d8e0e8", roughness: 0.18, anisotropy: 0.88, envMapIntensity: 1.15 })), castShadow: false, receiveShadow: true }));
     b.add(primitives.box({ name: "sleepers", size: [2.7, 0.14, 0.3], instances: routeTrack.sleepersBand, material: pbr("#4f3b2b", 0.86), castShadow: false }));
   } else {
   b.add(geometry.custom(dyn(mergeRibbons(legPts.map((pts) => ribbon(pts, 1.95, 0.02)))), { name: "track-bed", material: pbr("#8d8171", 0.95), castShadow: false }));
@@ -595,10 +595,10 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   b.add(primitives.box({ name: "sleepers", size: [3.3, 0.14, 0.42], instances: routeTrack.sleepersOrig, material: pbr("#5a4533", 0.9), castShadow: false }));
   }
   b.add(primitives.cylinder({ name: "pylons", size: row ? [1.65, 150, 1.65] : [1.0, 150, 1.0], instances: routeTrack.pylonAt, material: row && tex ? material.pbr({ color: "#a59b8f", roughness: 0.82, texture: tex.stone as never, textureAnisotropy: 8 }) : pbr("#8f8780", 0.8), castShadow: false, receiveShadow: cast }));
-  b.add(primitives.box({ name: "pylon-beams", size: [5.8, 0.76, 1.24], instances: routeTrack.pylonBeamAt, material: row ? unnamed(material.brushedMetal({ color: "#4d5259", roughness: 0.38 })) : pbr("#5d5750", 0.85), castShadow: false }));
-  if (row) b.add(primitives.box({ name: "a3g-fx-pylon-iron", size: [2.8, 2.2, 2.2], instances: routeTrack.pylonIronAt, material: unnamed(material.brushedMetal({ color: "#3d4550", roughness: 0.34 })), castShadow: false }));
-  b.add(primitives.cylinder({ name: "masts", size: [0.26, 7.4, 0.26], instances: routeTrack.mastAt, material: row ? unnamed(material.brushedMetal({ color: "#454c56", roughness: 0.34 })) : pbr("#3d4047", 0.5, 0.5), castShadow: false }));
-  b.add(primitives.box({ name: "mast-arms", size: [2.9, 0.12, 0.12], instances: routeTrack.mastArmAt, material: row ? unnamed(material.brushedMetal({ color: "#454c56", roughness: 0.34 })) : pbr("#3d4047", 0.5, 0.5), castShadow: false }));
+  b.add(primitives.box({ name: "pylon-beams", size: [5.8, 0.76, 1.24], instances: routeTrack.pylonBeamAt, material: row ? unnamed(material.castIron({ color: "#4d5259", roughness: 0.48, clearcoat: 0, sheen: 0 })) : pbr("#5d5750", 0.85), castShadow: false }));
+  if (row) b.add(primitives.box({ name: "a3g-fx-pylon-iron", size: [2.8, 2.2, 2.2], instances: routeTrack.pylonIronAt, material: unnamed(material.castIron({ color: "#3d4550", roughness: 0.46, clearcoat: 0, sheen: 0 })), castShadow: false }));
+  b.add(primitives.cylinder({ name: "masts", size: [0.26, 7.4, 0.26], instances: routeTrack.mastAt, material: row ? unnamed(material.castIron({ color: "#454c56", roughness: 0.46, clearcoat: 0, sheen: 0 })) : pbr("#3d4047", 0.5, 0.5), castShadow: false }));
+  b.add(primitives.box({ name: "mast-arms", size: [2.9, 0.12, 0.12], instances: routeTrack.mastArmAt, material: row ? unnamed(material.castIron({ color: "#454c56", roughness: 0.46, clearcoat: 0, sheen: 0 })) : pbr("#3d4047", 0.5, 0.5), castShadow: false }));
 
   /* ---- towns: island, platform, canopy, lamps, houses, trees, rocks, landmark ---- */
   const flowerAt: { position: V3; scale: number }[] = [], flowerColors: string[] = [];
@@ -835,7 +835,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   if (row) {
     // GU47 LT-12 + WP-24: merged copper-bronze catenary wire + paired GLSL/WGSL corona, signal posts/heads + Fresnel lenses, festoon bulbs
     b.add(geometry.custom(routeTrack.catenary, { name: "catenary", material: material.custom(catenarySpec(row.practicals.platformPoint > 0 ? 0.65 : 0.28)), castShadow: false }).runtime({ id: "catenary" }));
-    b.add(primitives.cylinder({ name: "signal-posts", size: [0.18, 4.4, 0.18], instances: signalAt, material: pbr("#3d4047", 0.5, 0.5), castShadow: false }));
+    b.add(primitives.cylinder({ name: "signal-posts", size: [0.18, 4.4, 0.18], instances: signalAt, material: unnamed(material.castIron({ color: "#3d4047", roughness: 0.5, clearcoat: 0, sheen: 0 })), castShadow: false }));
     b.add(instances.sphere({ name: "signal-heads", size: 0.32, transforms: signalHeadAt, colors: signalColors, instanceColorTarget: "both", material: material.emissive({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 2.2 }), castShadow: false }));
     b.add(geometry.custom(signalLensMesh.toGeometry(), { name: "a3g-fx-signal-lenses", material: material.custom(signalLensSpec(row.practicals.platformPoint > 0 ? 0.85 : 0.25)), castShadow: false, receiveShadow: false }).runtime({ id: "a3g-fx-signal-lenses" }));
     b.add(primitives.sphere({ name: "festoon-bulbs", size: 0.16, instances: festoonAt, material: glow("#ffc77a", row.practicals.platformPoint > 0 ? 2.4 : 0.3), castShadow: false }));
@@ -854,7 +854,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   if (row) b.add(geometry.custom(snowRoofMesh.toGeometry(), { name: "roofs-snow", material: material.pbr({ color: SNOW_ROOF_COLOR, roughness: 0.62 }), castShadow: true, receiveShadow: true }));
   b.add(geometry.custom(stoneMesh.toGeometry(), { name: "stonework", material: texMat(tex?.stone, "#ffffff", 0.9), castShadow: true, receiveShadow: true }));
   b.add(geometry.custom(cobbleMesh.toGeometry(), { name: "plaza-cobbles", material: texMat(tex?.cobble, "#ffffff", row ? LAMPLIGHT_UPLIFT.cobbleRoughness : 0.92), castShadow: false, receiveShadow: true }));
-  b.add(primitives.box({ name: "planters", size: [2.4, 0.9, 1.0], instances: planterAt, material: pbr("#cdbfa4", 0.9), castShadow: false }));
+  b.add(primitives.box({ name: "planters", size: [2.4, 0.9, 1.0], instances: planterAt, material: unnamed(material.brick({ color: "#b67c5c", roughness: 0.86, clearcoat: 0, sheen: 0 })), castShadow: false }));
   b.add(primitives.box({ name: "stalls", size: [3, 1.4, 1.6], instances: stallAt, material: pbr("#8a5a35", 0.8), castShadow: false }));
   b.add(primitives.box({ name: "awnings", size: [3.6, 0.14, 2.4], instances: awningAt, instanceColors: awningColors, material: pbr("#ffffff", 0.7), castShadow: false }));
   b.add(instances.custom(buildCoastalTreeTrunkSpec(), { name: "tree-trunks", transforms: trunkAt, material: unnamed(material.pbr({ color: "#6b4a32", roughness: 0.94, clearcoat: 0 })), castShadow: false }));

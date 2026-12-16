@@ -1,8 +1,23 @@
 # Changelog
 
-Version: 6.2.0
+Version: 6.2.1
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.2.1] - 2026-12-16
+
+Aura3D 6.2.1 expands the zero-MB procedural material library with the **Architectural, Industrial, Organic, Environment & VFX Procedural Material Pack** — adding **9 new seamless toroidal PBR texture generators** (18 total), **9 new architectural/organic PBR one-liners** (19 total), and **4 new Environment & VFX WebGPU/WebGL2 TSL solid nodes** (8 total) while adding **0 B** to the **`34.68 KB gz`** (`0 B` WASM) minimal WebGL2 cube startup, and wiring all 9 new presets into `@aura3d/mcp` `material_preview` and `aura3d materials preview`.
+
+- **9 New Seamless Toroidal PBR Texture Generators (18 Toroidal Generators Total):**
+  - Added `carbon-fiber-twill-normal`, `diamond-plate-normal`, `brick-masonry-normal`, `ceramic-tile-normal`, `marble-vein-roughness`, `terrazzo-aggregate-roughness`, `woven-fabric-normal`, `tree-bark-normal`, and `sand-ripples-normal` alongside the 9 existing 6.2.0 toroidal generators (`car-paint-flakes-normal`, `damascus-steel-roughness`, `galvanized-zinc-roughness`, `radial-brushed-anisotropy`, `powder-coat-normal`, `cast-iron-normal`, `tooled-leather-normal`, `asphalt-aggregate-normal`, `verdigris-patina-roughness`).
+- **9 New Architectural, Industrial & Organic PBR One-Liners (19 Microstructure One-Liners Total):**
+  - Added `material.carbonFiber`, `material.diamondPlate`, `material.brick`, `material.ceramicTile`, `material.marble`, `material.terrazzo`, `material.wovenFabric`, `material.bark`, and `material.sandRipples` alongside the 10 existing 6.2.0 one-liners (`damascusSteel`, `galvanizedZinc`, `turnedMetal`, `anodizedTitanium`, `powderCoat`, `castIron`, `tooledLeather`, `asphalt`, `patina`, `opal`, plus metallic-flake `carPaint({ flakes: true })`).
+- **4 New Environment & VFX WebGPU/WebGL2 TSL Solid Nodes (8 Solid Study Nodes Total):**
+  - Added `material.causticsNode`, `material.slopeCoverNode`, `material.energyShieldNode`, and `material.hologramNode` alongside `damascusNode`, `opalNode`, `patinaNode`, and `rainRipplesNode` (running on both WebGPU WGSL and WebGL2 GLSL).
+- **Zero Minimal-Boot Overhead (`34.68 KB gz`, `0 B` Added):**
+  - Lazy procedural material tree-shaking adds **`0 B`** to the minimal WebGL2 cube startup (`34.68 KB gz`, `0 B` WASM).
+- **Three-Lights Material Verification Parity (`@aura3d/mcp` & `@aura3d/cli`):**
+  - Registered all 9 new architectural/organic presets (`carbonFiber`, `diamondPlate`, `brick`, `ceramicTile`, `marble`, `terrazzo`, `wovenFabric`, `bark`, `sandRipples`) with calibrated PBR fallbacks in both `@aura3d/mcp` `material_preview` and `aura3d materials preview` (28+ CLI presets, 38 MCP presets).
 
 ## [6.2.0] - 2026-12-16
 

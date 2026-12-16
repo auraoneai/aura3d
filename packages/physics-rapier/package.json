@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/physics-rapier",
-  "version": "6.2.0",
+  "version": "6.2.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

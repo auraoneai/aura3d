@@ -14,6 +14,7 @@ export const APEX_RIVAL_TINT = "#4a4d56";
 function paintOverride(tint: string | null, rim: { color: string; power: number; intensity: number }): AuraModelMaterialOverride {
   const paint = material.carPaint({
     color: tint ?? APEX_PALETTE.cobalt,
+    flakes: true,
     roughness: 0.18,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
@@ -35,7 +36,7 @@ function paintOverride(tint: string | null, rim: { color: string; power: number;
  * while inheriting multi-lobe clearcoat flake speculars and warm silhouette rim.
  */
 export function apexHeroPaint(retextured = true): readonly AuraModelMaterialOverride[] {
-  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: "#ff9b48", power: 3.0, intensity: 0.74 })];
+  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: APEX_PALETTE.tangerine, power: 3.0, intensity: 0.74 })];
 }
 
 /** Sky-lane rival: graphite clearcoat with the reserved rival red on the rim (AO-A2). */

@@ -12,7 +12,7 @@
  *   node per kind covering two seamless `ARENA_BELT_SPAN` tiles (`art/idol.ts`).
  * - The 14 sky islands and hot-air balloons are 6 instanced Idol GLB nodes shared with Splat Rush's backdrop.
  */
-import { type AuraApp, type AuraSceneBuilder } from "@aura3d/engine";
+import { material, type AuraApp, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
 import { Batch, hexToLinear, type BatchBounds, type CustomSpec, type MeshData, type Rgb } from "../../../examples/shared/runner-kit/index";
 import { boxMesh, cylinderMesh, merge, sphereMesh, translateMesh } from "./meshes";
 import { LOOK, paintColorFor } from "./look";
@@ -229,7 +229,8 @@ export function addScenery(
   addBatch: (id: string, batch: Batch, spec: CustomSpec) => void,
   programs: SceneryPrograms,
   segments: number,
-  edgeX: number
+  edgeX: number,
+  addPbrBatch?: (id: string, batch: Batch, mat: AuraMaterialSpec) => void
 ): Scenery {
   const isletParts0 = isletParts();
   const keel = new Batch(keelMesh(), segments, null, RUN_FRAME_BOUNDS);
@@ -237,7 +238,7 @@ export function addScenery(
   const drips = new Batch(dripMesh(), dripPool.rows.length, [1, 1, 1], RUN_FRAME_BOUNDS);
   const lampPool = new RowPool(Math.ceil((segments + WINDOW_BACK) / LAMP_SPACING) + 1, LAMP_SPACING);
   const isletPool = new RowPool(Math.ceil((segments + WINDOW_BACK) / ISLET_SPACING) + 1, ISLET_SPACING);
-  const posts = new Batch(postMesh(), lampPool.rows.length, [1, 1, 1], RUN_FRAME_BOUNDS);
+  const posts = new Batch(postMesh(), lampPool.rows.length, addPbrBatch ? null : [1, 1, 1], RUN_FRAME_BOUNDS);
   const bulbs = new Batch(bulbMesh(), lampPool.rows.length, [1, 1, 1], RUN_FRAME_BOUNDS);
   const pennants = new Batch(pennantMesh(), lampPool.rows.length * PENNANTS_PER_SPAN, [1, 1, 1], RUN_FRAME_BOUNDS);
   const islets = new Batch(isletParts0.mesh, isletPool.rows.length, isletParts0.tone, RUN_FRAME_BOUNDS);
@@ -248,9 +249,25 @@ export function addScenery(
   addBatch("cloud-floor", floor, programs.far);
   addBatch("horizon", horizon, programs.far);
   addBatch("clouds", clouds, programs.cloud);
-  addBatch("keel", keel, programs.keel);
+  if (addPbrBatch) {
+    addPbrBatch(
+      "keel",
+      keel,
+      material.terrazzo({ color: LOOK.keel, roughness: 0.46, metalness: 0.04, clearcoat: 0, sheen: 0, envMapIntensity: 0.78 })
+    );
+  } else {
+    addBatch("keel", keel, programs.keel);
+  }
   addBatch("drips", drips, programs.toonTone);
-  addBatch("posts", posts, programs.toonTone);
+  if (addPbrBatch) {
+    addPbrBatch(
+      "posts",
+      posts,
+      material.powderCoat({ color: LOOK.roadEdge, roughness: 0.36, metallic: 0.25, clearcoat: 0.55, clearcoatRoughness: 0.16, envMapIntensity: 1.0 })
+    );
+  } else {
+    addBatch("posts", posts, programs.toonTone);
+  }
   addBatch("bulbs", bulbs, programs.glow);
   addBatch("pennants", pennants, programs.toonTone);
   addBatch("islets", islets, programs.toonTone);
@@ -265,11 +282,11 @@ export function addScenery(
     builder.add(item.node);
   }
 
-  /* static sunlit cloud layers: written once */
-  const cloudWhite: Rgb = [1, 1, 1];
-  const cloudCream = hexToLinear("#fff6e8");
-  const cloudAzure = hexToLinear("#dcefff");
-  const cloudSky = hexToLinear("#cbe6ff");
+  /* static sunlit cloud layers: written once (softened slightly off pure white to avoid sunlit highlight clipping) */
+  const cloudWhite = hexToLinear("#f4f0e8");
+  const cloudCream = hexToLinear("#ebe6dc");
+  const cloudAzure = hexToLinear("#d2e6fa");
+  const cloudSky = hexToLinear("#bedcf7");
   const tints = [cloudWhite, cloudCream, cloudAzure, cloudSky];
   for (let t = 0; t < 3; t++) {
     for (let k = 0; k < CLOUDS_PER_TILE; k++) {

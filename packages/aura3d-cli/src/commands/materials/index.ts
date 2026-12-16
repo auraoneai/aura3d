@@ -21,10 +21,12 @@ type Io = Parameters<Parameters<typeof registerCliCommand>[0]["run"]>[1];
 
 export const MATERIALS_PREVIEW_USAGE =
   "aura3d materials preview <preset-or-json> [--out <dir>] [--url <url>] [--dist <dir>] [--route <path>] [--width <n>] [--height <n>] [--json]\n" +
-  "  Three Lights Check: renders an Aura3D material preset (carPaint, damascusSteel, opal, patina, brushedMetal, gold,\n" +
-  "  chrome, glass, tooledLeather, asphalt, powderCoat, castIron, galvanizedZinc, turnedMetal, anodizedTitanium, rubber,\n" +
-  "  wood, plastic, pbr) or custom PBR JSON — or a live --url / --dist route — under 3 standard lighting rigs\n" +
-  "  (afternoon-sun, backlight, dusk) in headless Chrome WebGPU, saving PNGs and emitting luminance/clipping metrics.\n" +
+  "  Three Lights Check: renders an Aura3D material preset (28+ presets including architectural/organic PBR: carPaint,\n" +
+  "  damascusSteel, opal, patina, brushedMetal, gold, chrome, glass, tooledLeather, asphalt, powderCoat, castIron,\n" +
+  "  galvanizedZinc, turnedMetal, anodizedTitanium, carbonFiber, diamondPlate, brick, ceramicTile, marble, terrazzo,\n" +
+  "  wovenFabric, bark, sandRipples, rubber, wood, plastic, pbr) or custom PBR JSON — or a live --url / --dist route —\n" +
+  "  under 3 standard lighting rigs (afternoon-sun, backlight, dusk) in headless Chrome WebGPU, saving PNGs and emitting\n" +
+  "  luminance/clipping metrics.\n" +
   "  Exit 0 when no error-level critic or console issue, 1 on failure, 2 on usage error.";
 
 export const MCP_USAGE =

@@ -164,16 +164,17 @@ export function buildBankScene(hdriUrl: string) {
   const apronMat = walnut("apron", [2.4, 0.8], 0, 0.22, 0.18);
   const apronSideMat = walnut("apron-side", [1.4, 0.8], 0, 0.22, 0.18);
   const legMat = material.lacquer({ name: "walnut-leg", color: "#3b1b0c", roughness: 0.22, clearcoat: 0.88, clearcoatRoughness: 0.07, envMapIntensity: 0.18 } as AuraMaterialSpec);
-  const brassMat = material.brushedMetal({ name: "lamp-brass", color: "#e5b95c", roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.4 } as AuraMaterialSpec);
-  const castingMat = material.metal({ name: "pocket-casting-polished-brass", color: "#ecc062", roughness: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.06, envMapIntensity: 1.45 } as AuraMaterialSpec);
-  const darkBrassMat = material.brushedMetal({ name: "aged-brass", color: "#b6883e", roughness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.12, envMapIntensity: 1.25 } as AuraMaterialSpec);
+  const brassMat = material.turnedMetal({ name: "lamp-brass", color: "#e5b95c", roughness: 0.2, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.4 } as AuraMaterialSpec);
+  const castingMat = material.turnedMetal({ name: "pocket-casting-polished-brass", color: "#ecc062", roughness: 0.16, clearcoat: 0.88, clearcoatRoughness: 0.06, envMapIntensity: 1.45 } as AuraMaterialSpec);
+  const darkBrassMat = material.turnedMetal({ name: "aged-brass", color: "#b6883e", roughness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.12, envMapIntensity: 1.25 } as AuraMaterialSpec);
+  const castIronMat = material.castIron({ name: "table-cast-iron", color: "#2d2a28", roughness: 0.54, envMapIntensity: 0.95 } as AuraMaterialSpec);
   const leather = leatherMap();
-  const leatherMat = material.physical({
+  const leatherMat = material.tooledLeather({
     name: "pocket-drop-leather",
     color: leather ? "#ffffff" : "#2e1a0f",
-    roughness: 0.58,
+    roughness: 0.56,
     metallic: 0,
-    clearcoat: 0.25,
+    clearcoat: 0.22,
     clearcoatRoughness: 0.38,
     side: "double",
     ...(leather ? { texture: leather } : {})
@@ -257,7 +258,7 @@ export function buildBankScene(hdriUrl: string) {
         .position(fx * (RAIL_OUTER_X + off), -0.08, fz * (RAIL_OUTER_Z + off))
         .scale(alongX ? [RAIL_OUTER_X * 2 + off * 2 + 0.03, 0.245, 0.03] : [0.03, 0.245, RAIL_OUTER_Z * 2 + off * 2 - 0.03]).toJSON();
     }),
-    primitives.roundedBox({ name: "table-apron-moulding", material: darkBrassMat, castShadow: false, receiveShadow: true, params: { radius: 0.006 } } as never)
+    primitives.roundedBox({ name: "table-apron-moulding", material: castIronMat, castShadow: false, receiveShadow: true, params: { radius: 0.006 } } as never)
       .position(0, -0.2, 0).scale([RAIL_OUTER_X * 2 - 0.02, 0.018, RAIL_OUTER_Z * 2 - 0.02]).toJSON()
   );
   const legProfile: [number, number][] = [
@@ -402,7 +403,7 @@ export function buildBankScene(hdriUrl: string) {
   const glowBandMat = material.emissive({ name: "lamp-opal-band-practical", color: "#ffe5b8", emissive: "#ffc476", emissiveIntensity: 1.85, practical: true, ...(reeded ? { texture: reeded, emissiveMap: reeded } : {}) } as AuraMaterialSpec);
   const louvre = diffuserMap();
   const diffuserMat = material.emissive({ name: "lamp-diffuser-practical", color: "#fff6e0", emissive: "#ffda9e", emissiveIntensity: 3.0, practical: true, ...(louvre ? { texture: louvre, emissiveMap: louvre } : {}) } as AuraMaterialSpec);
-  const trimMat = material.brushedMetal({ name: "lamp-trim-brass", color: "#9c7838", roughness: 0.34, envMapIntensity: 1.2 });
+  const trimMat = material.turnedMetal({ name: "lamp-trim-brass", color: "#9c7838", roughness: 0.32, envMapIntensity: 1.2 });
   const rimY = LAMP_SHADE_RIM_Y;
   const lampParts: AuraNodeInput[] = [
     primitives.roundedBox({ name: "lamp-canopy", material: enamelMat, castShadow: false, receiveShadow: false, params: { radius: 0.05, widthSegments: 4 } } as never)
@@ -432,8 +433,8 @@ export function buildBankScene(hdriUrl: string) {
       scale: [0.07, 0.11, 0.07] as [number, number, number]
     }));
     lampParts.push(
-      instances.torus({ name: `lamp-chain-${side}`, material: darkBrassMat, castShadow: false, params: { tube: 0.12, radialSegments: 14, tubularSegments: 6 }, transforms: links } as never).toJSON(),
-      primitives.lathe({ name: `lamp-ceiling-rose-${side}`, material: darkBrassMat, castShadow: false, params: { points: [[0.001, 0], [0.06, 0.005], [0.07, 0.03], [0.001, 0.035]], radialSegments: 20 } } as never)
+      instances.torus({ name: `lamp-chain-${side}`, material: castIronMat, castShadow: false, params: { tube: 0.12, radialSegments: 14, tubularSegments: 6 }, transforms: links } as never).toJSON(),
+      primitives.lathe({ name: `lamp-ceiling-rose-${side}`, material: castIronMat, castShadow: false, params: { points: [[0.001, 0], [0.06, 0.005], [0.07, 0.03], [0.001, 0.035]], radialSegments: 20 } } as never)
         .position(side * 0.6, rimY + 2.2, 0).toJSON()
     );
   }
@@ -475,7 +476,7 @@ export function buildBankScene(hdriUrl: string) {
     turned("cue-tip", material.pbr({ name: "cue-tip-chalked", color: "#3b6fb4", roughness: 0.9, metalness: 0 }), [[0.001, 0], [0.004, -0.0008], [0.0062, -0.0035], [0.0064, -0.011]]),
     turned("cue-ferrule", material.ceramic({ name: "cue-ferrule-ivory", color: "#efe8d8", roughness: 0.2 }), [[0.0064, -0.011], [0.0064, -0.036]]),
     turned("cue-shaft", material.lacquer({ name: "cue-shaft-maple", color: "#e3c48e", roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.1 }), [[0.0064, -0.036], [0.0068, -0.3], [0.0086, -0.55], [0.0106, -0.74]]),
-    turned("cue-joint", material.metal({ name: "cue-joint-steel", color: "#c9ccd0", roughness: 0.22 }), [[0.0106, -0.74], [0.0113, -0.742], [0.0113, -0.766], [0.0112, -0.768]]),
+    turned("cue-joint", material.turnedMetal({ name: "cue-joint-steel", color: "#c9ccd0", roughness: 0.22 }), [[0.0106, -0.74], [0.0113, -0.742], [0.0113, -0.766], [0.0112, -0.768]]),
     turned("cue-forearm", material.lacquer({ name: "cue-forearm-ebony", color: "#1a0f0a", roughness: 0.2, clearcoat: 1 }), [[0.0112, -0.768], [0.0128, -1.05]]),
     turned("cue-wrap", material.fabric({ name: "cue-wrap-linen", color: "#2b2a2e", roughness: 0.85 }), [[0.0129, -1.05], [0.0139, -1.3]]),
     turned("cue-ring", brassMat, [[0.014, -1.3], [0.0143, -1.302], [0.0143, -1.312], [0.0142, -1.314]]),

@@ -53,12 +53,12 @@ export const RING_QUEUED = material.emissive({ name: "ring queued", color: "#2c6
 export const RING_ACTIVE = material.emissive({ name: "ring active", color: "#ffb14d", emissive: "#ff9a1f", emissiveIntensity: 2.6 });
 export const RING_PASSED = material.emissive({ name: "ring passed", color: "#39d7a8", emissive: "#1fae82", emissiveIntensity: 1.0 });
 
-// Runway: weathered concrete with darker asphalt shoulders and painted markings.
-const RUNWAY_CONCRETE = material.pbr({ name: "runway concrete", color: "#9c968a", roughness: 0.88, metalness: 0 });
-const RUNWAY_SHOULDER = material.pbr({ name: "runway asphalt shoulder", color: "#4a4741", roughness: 0.94, metalness: 0 });
+// Runway: weathered concrete with darker asphalt shoulders and painted markings (6.2.1 procedural aggregate relief).
+const RUNWAY_CONCRETE = material.asphalt({ name: "runway concrete", color: "#9c968a", roughness: 0.86, normalScale: 0.42 });
+const RUNWAY_SHOULDER = material.asphalt({ name: "runway asphalt shoulder", color: "#3d3c39", roughness: 0.88 });
 const RUNWAY_PAINT = material.pbr({ name: "runway paint white", color: "#ece6d6", roughness: 0.6, metalness: 0 });
 const RUNWAY_PAINT_AMBER = material.pbr({ name: "runway paint amber", color: "#e3a43a", roughness: 0.6, metalness: 0 });
-const PAD_CONCRETE = material.pbr({ name: "helipad concrete", color: "#8a8478", roughness: 0.9, metalness: 0 });
+const PAD_CONCRETE = material.asphalt({ name: "helipad concrete", color: "#8a8478", roughness: 0.86, normalScale: 0.45 });
 const SHRUB = material.felt({ name: "coastal shrub", color: "#3f4a2c", roughness: 0.95 });
 const TUFT = material.pbr({ name: "grass blade", color: "#8a8552", roughness: 0.9, metalness: 0, doubleSided: true });
 const BOULDER = material.strata({
@@ -111,7 +111,7 @@ export const HANGAR = { x: -6.2, z: 10.2, width: 6.2, depth: 4.2, height: 2.1 } 
 /** Fuel depot on the south shore below the runway, seen across the strip from the pad. */
 export const FUEL_DEPOT = { x: -6.5, z: 22.4, yaw: 0.05 } as const;
 
-const RETAINING_WALL = material.pbr({ name: "runway retaining wall", color: "#7d6a55", roughness: 0.92, metalness: 0 });
+const RETAINING_WALL = material.asphalt({ name: "runway retaining wall", color: "#7d6a55", roughness: 0.92, normalScale: 0.55 });
 
 /** Retaining wall under the level runway where the plateau falls away west. */
 function runwayEmbankment(): AuraNodeInput[] {
@@ -249,7 +249,7 @@ export function buildPatrolScene() {
         { directionDeg: 160, wavelength: 3.6, steepness: 0.04, speed: 0.9 },
         { directionDeg: 250, wavelength: 2.1, steepness: 0.03, speed: 1 }
       ],
-      normalScale: 120,
+      normalScale: 0.58,
       normalSpeed: 0.12,
       // Shoreline foam band where the water is under 1.6 m deep.
       foam: { shoreDepth: 1.6, crest: 0 },

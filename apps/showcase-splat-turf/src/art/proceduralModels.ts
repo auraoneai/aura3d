@@ -99,8 +99,8 @@ export const TURF_MAT = {
 
 export const TURF_ARENA_MATERIALS: readonly AuraMaterialSpec[] = [
   material.studioMetal({ color: "#f6fbff", roughness: 0.05, metalness: 0.96 }),
-  material.brushedMetal({ color: "#c9d4e2", roughness: 0.24, anisotropy: 0.82, anisotropyRotation: 0.35 }),
-  material.brushedMetal({ color: "#e8bb4e", roughness: 0.18, anisotropy: 0.88, anisotropyRotation: 1.1 }),
+  material.turnedMetal({ color: "#c9d4e2", roughness: 0.24, anisotropy: 0.82 }),
+  material.turnedMetal({ color: "#e8bb4e", roughness: 0.18, anisotropy: 0.88 }),
   material.carPaint({ color: "#ff2e84", roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
   material.carPaint({ color: "#14c8ff", roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
   material.carPaint({ color: "#ffb400", roughness: 0.065, clearcoat: 1, clearcoatRoughness: 0.022 }),
@@ -111,15 +111,15 @@ export const TURF_ARENA_MATERIALS: readonly AuraMaterialSpec[] = [
   material.lacquer({ color: "#d69456", roughness: 0.16, clearcoat: 0.72, clearcoatRoughness: 0.08 }),
   material.blackRubber({ color: "#211c2c", roughness: 0.62 }),
   material.pbr({ color: "#2cc86e", roughness: 0.48, metalness: 0.02, clearcoat: 0, sheen: 0 }),
-  material.pbr({ color: "#f3efe6", roughness: 0.56, metalness: 0.03, clearcoat: 0, sheen: 0 }),
+  material.terrazzo({ color: "#ebe4d6", roughness: 0.42, clearcoat: 0.24, sheen: 0 }),
   material.emissive({ color: "#ff3d8b", emissive: "#ff2a82", emissiveIntensity: 3.1, practical: true }),
   material.emissive({ color: "#2ce6ff", emissive: "#16d8ff", emissiveIntensity: 3.0, practical: true }),
   material.emissive({ color: "#fff6dc", emissive: "#ffefc2", emissiveIntensity: 3.4, practical: true }),
-  material.ceramic({ color: "#f8f5ee", roughness: 0.14 }),
+  material.ceramicTile({ color: "#f0ece2", roughness: 0.18, clearcoat: 0.72 }),
   material.matteClay({ color: "#d4724e", roughness: 0.76 }),
   material.ceramic({ color: "#ffcfb4", roughness: 0.34 }),
   material.lacquer({ color: "#2a1b4e", roughness: 0.2, clearcoat: 0.72, clearcoatRoughness: 0.1 }),
-  material.pbr({ color: "#262038", roughness: 0.38, metalness: 0.12, clearcoat: 0.24, sheen: 0 }),
+  material.powderCoat({ color: "#262038", roughness: 0.38, metallic: 0.22, clearcoat: 0.48, sheen: 0 }),
   material.carPaint({ color: "#00e5ff", roughness: 0.035, clearcoat: 1, clearcoatRoughness: 0.015 }),
   material.lacquer({ color: "#08d9ff", roughness: 0.035, clearcoat: 1, clearcoatRoughness: 0.01 }),
   material.lacquer({ color: "#120922", roughness: 0.025, clearcoat: 1, clearcoatRoughness: 0.01 }),
@@ -138,9 +138,9 @@ export const TURF_SIGHT_GLASS_MATERIAL: AuraMaterialSpec = material.physical({
   ior: 1.5
 });
 
-/** Zero-clearcoat, zero-sheen PBR preset for GPU-instanced sky-studio backdrop islands. */
-export const TURF_INSTANCED_ISLAND_MATERIAL: AuraMaterialSpec = material.pbr({
-  color: "#ffffff",
+/** Zero-clearcoat, zero-sheen terrazzo preset for GPU-instanced sky-studio backdrop islands. */
+export const TURF_INSTANCED_ISLAND_MATERIAL: AuraMaterialSpec = material.terrazzo({
+  color: "#f2ece2",
   roughness: 0.44,
   metalness: 0.05,
   clearcoat: 0,

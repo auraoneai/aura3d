@@ -735,9 +735,9 @@ export function buildStreetcarBodyNode(name: string, bulbIntensity: number, cast
     unnamed(material.lacquer({ color: "#f5ebd6", roughness: 0.28, clearcoat: 0.78, clearcoatRoughness: 0.08, envMapIntensity: 0.76 })),
     unnamed(material.lacquer({ color: "#24586c", roughness: 0.24, clearcoat: 0.82, clearcoatRoughness: 0.07, envMapIntensity: 0.8 })),
     unnamed(material.pbr({ color: "#684128", roughness: 0.58, clearcoat: 0.18, clearcoatRoughness: 0.28 })),
-    unnamed(material.studioMetal({ color: "#232932", roughness: 0.42, metallic: 0.86, envMapIntensity: 0.85 })),
-    unnamed(material.studioMetal({ color: "#d8e2ec", roughness: 0.18, metallic: 0.95, envMapIntensity: 1.15 })),
-    unnamed(material.studioMetal({ color: "#dbb056", roughness: 0.21, metallic: 0.93, envMapIntensity: 1.05 })),
+    unnamed(material.castIron({ color: "#232932", roughness: 0.48, metallic: 0.86, envMapIntensity: 0.88 })),
+    unnamed(material.turnedMetal({ color: "#d8e2ec", roughness: 0.2, metallic: 0.95, envMapIntensity: 1.15 })),
+    unnamed(material.turnedMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.93, envMapIntensity: 1.05 })),
     unnamed(material.blackRubber({ color: "#1d2025", roughness: 0.84 })),
     unnamed(material.physical({
       color: "#1c2d3e",
@@ -1947,8 +1947,8 @@ export function buildCoastalHouseNode(
     lit
       ? unnamed(material.emissive({ color: "#ffe2a6", emissive: "#ffc972", emissiveIntensity: windowGlow, practical: true }))
       : unnamed(material.physical({ color: "#4c677a", roughness: 0.08, opacity: 0.78, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.5, envMapIntensity: 1.45 })),
-    unnamed(material.ceramic({ color: "#b85c42", roughness: 0.52 })),
-    unnamed(material.studioMetal({ color: "#282e37", roughness: 0.38, metallic: 0.86 }))
+    unnamed(material.brick({ color: "#b85c42", roughness: 0.82 })),
+    unnamed(material.castIron({ color: "#282e37", roughness: 0.5, metallic: 0.86 }))
   ];
   return mountCompactMultiMaterial(name, buildCoastalHouseSpec(variant), materials, {
     position,
@@ -2303,9 +2303,9 @@ export function buildSwanNeckLampNode(
   batcher?: StaticTownBatcher
 ): AuraNodeBuilder<AuraGroupNode> {
   const materials: AuraMaterialSpec[] = [
-    unnamed(material.studioMetal({ color: "#252b34", roughness: 0.38, metallic: 0.88 })),
-    unnamed(material.studioMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.94 })),
-    unnamed(material.studioMetal({ color: "#4c8b7c", roughness: 0.34, metallic: 0.78 })),
+    unnamed(material.castIron({ color: "#252b34", roughness: 0.48, metallic: 0.88 })),
+    unnamed(material.turnedMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.94 })),
+    unnamed(material.patina({ color: "#4c8b7c", roughness: 0.48, metallic: 0.72 })),
     unnamed(material.physical({ color: "#ffefd2", roughness: 0.05, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.5, envMapIntensity: 1.55 })),
     unnamed(material.emissive({ color: "#ffe0a6", emissive: "#ffc470", emissiveIntensity: Math.max(0.35, bulbGlow), practical: true }))
   ];

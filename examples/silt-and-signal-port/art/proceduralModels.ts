@@ -206,15 +206,15 @@ export function strataMesaMaterial(night = false): AuraMaterialSpec {
 /* ------------------------------------------------------------------ Multi-Material Surface Library */
 
 export const DESERT_MAT = {
-  sandstoneWarm: unnamed(material.matteClay({ color: "#dfc094", roughness: 0.87 })),
+  sandstoneWarm: unnamed(material.sandRipples({ color: "#dfc094", roughness: 0.87 })),
   sandstoneBleached: unnamed(material.matteClay({ color: "#eee1c7", roughness: 0.83 })),
   sandstoneDeep: unnamed(material.matteClay({ color: "#a47856", roughness: 0.91 })),
   terracottaGlaze: unnamed(material.ceramic({ color: "#c96848", roughness: 0.3, clearcoat: 0.58, clearcoatRoughness: 0.18 })),
   turquoiseGlaze: unnamed(material.ceramic({ color: "#389684", roughness: 0.24, clearcoat: 0.72, clearcoatRoughness: 0.14 })),
   anisotropicBrass: unnamed(material.brushedMetal({ color: "#d29f54", roughness: 0.24, metalness: 0.92, anisotropy: 0.88, anisotropyRotation: 0.35, envMapIntensity: 1.4 })),
   goldEmbroideryTrim: unnamed(material.brushedMetal({ color: "#e4b45c", roughness: 0.24, metalness: 0.88, anisotropy: 0.84, anisotropyRotation: 0.42, envMapIntensity: 1.42, doubleSided: true })),
-  verdigrisBronze: unnamed(material.studioMetal({ color: "#788d7c", roughness: 0.4, metalness: 0.84, envMapIntensity: 1.15 })),
-  darkRelayIron: unnamed(material.brushedMetal({ color: "#2d2621", roughness: 0.34, metalness: 0.88, anisotropy: 0.8, envMapIntensity: 1.15 })),
+  verdigrisBronze: unnamed(material.patina({ color: "#788d7c", roughness: 0.52, metalness: 0.78, envMapIntensity: 1.15 })),
+  darkRelayIron: unnamed(material.castIron({ color: "#2d2621", roughness: 0.54, metalness: 0.88, envMapIntensity: 1.15 })),
   carvedBoneSkiff: unnamed(material.pbr({ color: "#f1e4c9", roughness: 0.46, metalness: 0.06, clearcoat: 0.18, clearcoatRoughness: 0.36 })),
   skiffSandstoneHull: unnamed(material.pbr({ color: "#d8a874", roughness: 0.56, metalness: 0.14 })),
   skiffLacquer: unnamed(material.lacquer({ color: "#b24c32", roughness: 0.38, clearcoat: 0.34, clearcoatRoughness: 0.28 })),
@@ -241,10 +241,10 @@ export const DESERT_MAT = {
   signalCoreAmber: unnamed(material.emissive({ color: "#ffb85c", emissiveIntensity: 2.15, practical: true }))
 } as const;
 
-/** Instanced-safe (`>16` batch invariant: strictly `material.pbr` or `material.metal` with `clearcoat: 0, sheen: 0`). */
+/** Instanced-safe (`>16` batch invariant: strictly `clearcoat: 0, sheen: 0`). */
 export const DESERT_INST_MAT = {
-  sandstone: unnamed(material.pbr({ color: "#e8cea4", roughness: 0.85, metalness: 0.02, clearcoat: 0, sheen: 0 })),
-  ruinWeathered: unnamed(material.pbr({ color: "#dab88c", roughness: 0.89, metalness: 0.02, clearcoat: 0, sheen: 0 })),
+  sandstone: unnamed(material.sandRipples({ color: "#e8cea4", roughness: 0.85, metalness: 0.02, clearcoat: 0, sheen: 0 })),
+  ruinWeathered: unnamed(material.sandRipples({ color: "#dab88c", roughness: 0.89, metalness: 0.02, clearcoat: 0, sheen: 0 })),
   yardangRock: unnamed(material.pbr({ color: "#de956a", roughness: 0.88, metalness: 0.02, clearcoat: 0, sheen: 0 })),
   redRockMesa: unnamed(material.pbr({ color: "#d9754c", roughness: 0.86, metalness: 0.02, clearcoat: 0, sheen: 0 })),
   tamariskFoliage: unnamed(material.pbr({ color: "#38a68c", roughness: 0.76, metalness: 0.02, clearcoat: 0, sheen: 0 })),
@@ -252,14 +252,14 @@ export const DESERT_INST_MAT = {
   tamariskTrunk: unnamed(material.pbr({ color: "#684830", roughness: 0.88, metalness: 0.02, clearcoat: 0, sheen: 0 })),
   adobePlaster: unnamed(material.pbr({ color: "#ecd3ab", roughness: 0.87, metalness: 0.01, clearcoat: 0, sheen: 0 })),
   adobeTimberTerracotta: unnamed(material.pbr({ color: "#c2613e", roughness: 0.78, metalness: 0.03, clearcoat: 0, sheen: 0 })),
-  lanternBronze: unnamed(material.metal({ color: "#b8894a", roughness: 0.34, metalness: 0.86, clearcoat: 0, sheen: 0, envMapIntensity: 1.2 })),
-  monolithObsidian: unnamed(material.metal({ color: "#2d2621", roughness: 0.32, metalness: 0.86, clearcoat: 0, sheen: 0, envMapIntensity: 1.2 })),
+  lanternBronze: unnamed(material.patina({ color: "#b8894a", roughness: 0.44, metalness: 0.84, clearcoat: 0, sheen: 0, envMapIntensity: 1.2 })),
+  monolithObsidian: unnamed(material.castIron({ color: "#2d2621", roughness: 0.46, metalness: 0.86, clearcoat: 0, sheen: 0, envMapIntensity: 1.2 })),
   monolithBrassCap: unnamed(material.metal({ color: "#c59450", roughness: 0.26, metalness: 0.9, clearcoat: 0, sheen: 0, envMapIntensity: 1.35 })),
   solarPanelArray: unnamed(material.metal({ color: "#24486b", roughness: 0.22, metalness: 0.74, clearcoat: 0, sheen: 0, envMapIntensity: 1.35 })),
   relayDishBrass: unnamed(material.metal({ color: "#d4a256", roughness: 0.25, metalness: 0.88, clearcoat: 0, sheen: 0, envMapIntensity: 1.35 })),
   monolithJadeGlyph: unnamed(material.pbr({ color: SILT_PALETTE.jadeWhite, emissive: SILT_PALETTE.jade, emissiveIntensity: 2.3, practical: true, roughness: 0.3, metalness: 0, clearcoat: 0, sheen: 0 })),
   routePennantCloth: unnamed(material.pbr({ color: SILT_PALETTE.terracotta, roughness: 0.86, metalness: 0, clearcoat: 0, sheen: 0, doubleSided: true })),
-  ringSandstoneBrass: unnamed(material.pbr({ color: "#e4c596", roughness: 0.68, metalness: 0.24, clearcoat: 0, sheen: 0 }))
+  ringSandstoneBrass: unnamed(material.patina({ color: "#e4c596", roughness: 0.64, metalness: 0.34, clearcoat: 0, sheen: 0 }))
 } as const;
 
 /** Desert cloak/scarf sheen + sun-rim overrides for the rigged `courier.glb` (`skins=1`), preserving authored maps. */

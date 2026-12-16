@@ -847,7 +847,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
     // DG-S2 (part): the inked look stacks three rings tinted toward the fog (one merged draw); mesa and arch silhouettes are WP-36
     builder.add(geometry.custom(dynamicFrom(inked ? farDuneRings(0, mid, haze) : farDunes(0, mid, 1500, 2150, haze)), {
       name: "far-dunes", castShadow: false, receiveShadow: false,
-      material: pbr({ color: white, roughness: 1, envMapIntensity: 0.3 })
+      material: unnamed(material.sandRipples({ color: white, roughness: 0.94, envMapIntensity: 0.32 }))
     }).runtime({ id: "far-dunes" }));
   }
 
@@ -1002,7 +1002,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       // GU47 DG-M4 + WP-28 (inked): collared bronze relay masts with seeded verdigris patina
       ...(inked ? { colors: props.brass.map((_, i) => mastTint(i)) } : {}),
       material: inked
-        ? unnamed(material.metal({ color: MAST_BRONZE.color, roughness: MAST_BRONZE.roughness, metalness: MAST_BRONZE.metallic, clearcoat: 0, sheen: 0, envMapIntensity: 1.15 }))
+        ? unnamed(material.patina({ color: MAST_BRONZE.color, roughness: MAST_BRONZE.roughness, metalness: MAST_BRONZE.metallic, clearcoat: 0, sheen: 0, envMapIntensity: 1.15 }))
         : unnamed(material.metal({ color: "#b99455", roughness: 0.38, metalness: 0.85, clearcoat: 0, sheen: 0, envMapIntensity: 1.1 }))
     }));
   }

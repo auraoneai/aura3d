@@ -70,7 +70,9 @@ vec3 a3dWaterNormal(vec3 waveNormal, vec2 xz, float time) {
     speed *= 1.08;
   }
   gradient -= a3dWaterFlow(xz, time) * 0.6;
-  gradient *= u_normalScale * 0.35;
+  float camDist = length(xz - u_cameraPosition.xz);
+  float distFade = 1.0 / (1.0 + camDist * 0.0085);
+  gradient *= clamp(u_normalScale, 0.0, 2.5) * 0.35 * distFade;
   return normalize(vec3(waveNormal.x - gradient.x, waveNormal.y, waveNormal.z - gradient.y));
 }
 

@@ -11,7 +11,7 @@ Read first: [`threejs-to-aura3d.md`](threejs-to-aura3d.md) (if you would write X
 ## 1. Scaffold, wire MCP, and run
 
 ```bash
-npx create-aura3d@6.2.0 my-scene --template product-viewer   # 26 templates; writes .mcp.json, llms.txt & 14 skills
+npx create-aura3d@6.2.1 my-scene --template product-viewer   # 26 templates; writes .mcp.json, llms.txt & 14 skills
 cd my-scene && npm install
 npm run dev        # vite dev server (?present=1 for live orbit when using createPresentationMode)
 npm run build      # typecheck + vite build
@@ -42,7 +42,7 @@ createAuraApp("#app", {
 
 `looks.preset(id)` supplies environment light, key shadow, fog, background and grade; spread `looks.appOptions(id)` with the same id. The id is typed; valid ids: `outdoor-day`, `golden-hour`, `overcast`, `night-city`, `polar-night`, `alpine-snow`, `interior-warm`, `interior-neutral`, `interior-industrial`, `space`, `underwater`, `product-studio`, `character-showcase`, `arena-fight`, `neon-arcade`. Match the genre in `docs/agents/art-direction.md`. A scene with no look renders flat.
 
-For tactile surfaces without external texture files, Aura3D 6.2.0 ships 9 seamless toroidal PBR texture generators (`material.proceduralTextures.*`), 10 one-liner PBR materials (`material.damascusSteel`, `galvanizedZinc`, `turnedMetal`, `anodizedTitanium`, `powderCoat`, `castIron`, `tooledLeather`, `asphalt`, `patina`, `opal`, plus metallic-flake `material.carPaint({ flakes: true })`), and 4 WebGPU/WebGL2 TSL solid study nodes (`material.damascusNode`, `opalNode`, `patinaNode`, `rainRipplesNode`).
+For tactile surfaces without external texture files (`0 B` added to the `34.68 KB gz` minimal boot), Aura3D 6.2.1 ships 18 seamless toroidal PBR texture generators (`material.proceduralTextures.*` / `material.proceduralTexture(...)`), 19 one-liner PBR materials (`material.damascusSteel`, `galvanizedZinc`, `turnedMetal`, `anodizedTitanium`, `powderCoat`, `castIron`, `tooledLeather`, `asphalt`, `patina`, `opal`, plus 6.2.1 `carbonFiber`, `diamondPlate`, `brick`, `ceramicTile`, `marble`, `terrazzo`, `wovenFabric`, `bark`, `sandRipples`, and metallic-flake `material.carPaint({ flakes: true })`), and 8 WebGPU/WebGL2 TSL solid & VFX study nodes (`material.damascusNode`, `opalNode`, `patinaNode`, `rainRipplesNode`, `causticsNode`, `slopeCoverNode`, `energyShieldNode`, `hologramNode`).
 
 ### When a preview needs a manual clock
 
@@ -87,7 +87,7 @@ With `@aura3d/mcp` connected, run the 6-step closed loop (`build → scene_check
 2. `scene_check` (and `screenshot_compare` for before/after diffs) verifies non-blank pixels, active draw calls, framing, and zero console errors. Template routes also ship `tests/route-health.spec.ts` and `tests/screenshot.spec.ts` (`npm run test`).
 3. `material_preview` (or `aura3d materials preview`) runs the **Three Lights Check** (Afternoon Sun / Backlight / Dusk) on one contact sheet to catch flat roughness or plastic metals.
 4. For games, `playtest` replays `game.record()` / `game.replay()` tapes in headless WebGPU to flag soft-locks, dead controls, and silent audio, and `profile_scene` returns ranked millisecond-savings optimizations.
-5. `check_deploy` (or `npx @aura3d/cli@6.2.0 check-deploy --dist dist --browser`) before calling the route shippable.
+5. `check_deploy` (or `npx @aura3d/cli@6.2.1 check-deploy --dist dist --browser`) before calling the route shippable.
 6. Open `?diag=1` (safety net, in games), `?present=1` (when `createPresentationMode` is mounted), or `diagnostics: { overlay: true }` to inspect draw calls and warnings. Read console warnings: they name the cause.
 
 For a backend-specific test, record `app.backend` after `await app.ready()` inside an async function. To require WebGPU, pass `renderer: { backend: "webgpu", allowFallback: false }` in the app options. See [troubleshooting](troubleshooting.md) if startup fails. For games that restart in place, exercise start, restart and exit twice. Check that one input causes one action and that leaving the game stops its audio and frame callbacks.

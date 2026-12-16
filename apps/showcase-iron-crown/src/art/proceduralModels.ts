@@ -147,15 +147,14 @@ function sculptDrapedGarmentMesh(stations: readonly IcGarmentStation[], opts: Ic
 // ---------------------------------------------------------------------------
 
 export const IC_MATERIALS = {
-  // Forged & structural metals (6.1.4 brushed + clearcoat metallic punch)
-  forgedBlackIron: material.brushedMetal({
+  // Forged & structural metals (6.2.1 zero-MB procedural microstructure PBR)
+  forgedBlackIron: material.castIron({
     name: "ic-forged-black-iron",
     color: "#2b2834",
-    roughness: 0.24,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.14,
-    anisotropy: 0.34,
-    envMapIntensity: 1.15
+    roughness: 0.42,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.1
   }),
   gildedCrownGold: material.brushedMetal({
     name: "ic-gilded-crown-gold",
@@ -166,46 +165,48 @@ export const IC_MATERIALS = {
     anisotropy: 0.38,
     envMapIntensity: 1.25
   }),
-  sterlingTrophySilver: material.studioMetal({
+  sterlingTrophySilver: material.damascusSteel({
     name: "ic-sterling-trophy-silver",
     color: "#dce5f0",
-    roughness: 0.2,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.12,
+    roughness: 0.26,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.14,
     envMapIntensity: 1.2
   }),
-  castTempleBronze: material.studioMetal({
+  castTempleBronze: material.patina({
     name: "ic-cast-temple-bronze",
     color: "#a8763e",
-    roughness: 0.24,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.14,
+    roughness: 0.44,
+    metallic: 0.72,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.2,
     envMapIntensity: 1.15
   }),
-  weatheredGantrySteel: material.brushedMetal({
+  weatheredGantrySteel: material.castIron({
     name: "ic-weathered-gantry-steel",
     color: "#3d434d",
-    roughness: 0.44,
+    roughness: 0.46,
     clearcoat: 0,
-    anisotropy: 0.3,
-    envMapIntensity: 0.72
+    envMapIntensity: 0.78
   }),
-  rustedGirderIron: material.metal({
+  rustedGirderIron: material.castIron({
     name: "ic-rusted-girder-iron",
     color: "#6e3b26",
     roughness: 0.64,
     clearcoat: 0,
-    sheen: 0
+    sheen: 0,
+    envMapIntensity: 0.85
   }),
   jetStealthCoat: material.carPaint({
     name: "ic-jet-stealth-coat",
     color: "#2b313a",
     roughness: 0.24
   }),
-  jetTitaniumNozzle: material.studioMetal({
+  jetTitaniumNozzle: material.anodizedTitanium({
     name: "ic-jet-titanium-nozzle",
     color: "#8e99a8",
-    roughness: 0.26
+    roughness: 0.26,
+    iridescence: 0.85
   }),
 
   // Lacquered timber, imperial jade, glazed roof tile & woven textiles
@@ -2729,12 +2730,11 @@ function buildGladiatorMaterials(opts: GladiatorRigOptions): readonly AuraMateri
         ...rimSpec
       } as any)
     : fighterId === "sovereign"
-      ? material.brushedMetal({
+      ? material.damascusSteel({
           name: `${opts.nodeId}-primary-plate`,
           color: opts.primaryColor,
           roughness: Math.max(0.32, Math.min(0.42, opts.roughness)),
-          anisotropy: 0.28,
-          envMapIntensity: 0.38,
+          envMapIntensity: 0.42,
           ...rimSpec
         } as any)
       : fighterId === "kenji" || fighterId === "seraph" || fighterId === "jinx"
@@ -2773,12 +2773,11 @@ function buildGladiatorMaterials(opts: GladiatorRigOptions): readonly AuraMateri
   // 2: Warm human skin (or Sovereign darkened chainmaille) — zero clearcoat, tamed 0.10 envMapIntensity!
   const skinOrMailleMat: AuraMaterialSpec =
     fighterId === "sovereign"
-      ? material.brushedMetal({
+      ? material.castIron({
           name: `${opts.nodeId}-maille-undersuit`,
           color: b.skinHex,
-          roughness: 0.42,
-          anisotropy: 0.22,
-          envMapIntensity: 0.34
+          roughness: 0.46,
+          envMapIntensity: 0.38
         } as any)
       : material.pbr({
           name: `${opts.nodeId}-human-skin`,
@@ -2817,21 +2816,22 @@ function buildGladiatorMaterials(opts: GladiatorRigOptions): readonly AuraMateri
           sheenColor: "#e8e4dc",
           sheenRoughness: 0.82
         } as any)
-      : material.studioMetal({
+      : material.damascusSteel({
           name: `${opts.nodeId}-weapon-steel`,
           color: "#cfd8e3",
-          roughness: 0.28,
-          envMapIntensity: 0.4
+          roughness: 0.3,
+          clearcoat: 0.24,
+          envMapIntensity: 0.48
         } as any);
 
   // 5: Padded pro boxing glove leather (`volt`) or oiled war-leather — zero clearcoat & tamed envMapIntensity
-  const leatherMat = material.pbr({
+  const leatherMat = material.tooledLeather({
     name: `${opts.nodeId}-leather`,
     color: leatherColor,
     roughness: fighterId === "volt" ? 0.52 : 0.6,
-    metallic: 0.0,
     clearcoat: 0,
-    envMapIntensity: 0.11
+    sheen: 0.18,
+    envMapIntensity: 0.14
   } as any);
 
   // 6: Tamed practical accent (`practical: true` satisfies `emissive-fill` audit without bloom washout)

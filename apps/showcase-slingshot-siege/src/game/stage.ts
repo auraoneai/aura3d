@@ -251,12 +251,11 @@ export const SOLID_BLOCK_MATERIALS: Readonly<Record<SiegeMaterialId, AuraMateria
     metallic: 0,
     envMapIntensity: 1.24
   }),
-  stone: material.pbr({
+  stone: material.brick({
     name: "chiseled limestone",
     color: "#d4cec0",
-    roughness: 0.72,
-    metallic: 0,
-    envMapIntensity: 1.15
+    roughness: 0.76,
+    envMapIntensity: 0.95
   }),
   glass: material.studioGlass({
     name: "fortress glass pane",
@@ -296,13 +295,12 @@ export function solidBlockMaterial(id: SiegeMaterialId): AuraMaterialSpec {
   return SOLID_BLOCK_MATERIALS[id] ?? SOLID_BLOCK_MATERIALS.stone;
 }
 
-/** Forged blackened-iron strap & fuse hardware material for TNT powder barrels. */
-export const KEG_BAND_MATERIAL: AuraMaterialSpec = material.pbr({
+/** Forged cast-iron strap & fuse hardware material for TNT powder barrels. */
+export const KEG_BAND_MATERIAL: AuraMaterialSpec = material.castIron({
   name: "explosive keg iron strap",
   color: "#333944",
-  roughness: 0.28,
-  metallic: 0.78,
-  envMapIntensity: 1.42
+  roughness: 0.42,
+  envMapIntensity: 1.28
 });
 
 /** Debris chips take the colour of the material they broke off. */
@@ -536,7 +534,7 @@ export function beachDressingNodes(row: ChapterLook, options: StageOptions): Sta
     }),
     instances.custom(buildDriftwoodSpec(), {
       name: "dressing-driftwood",
-      material: pbr("#ffffff", { roughness: 0.88 }),
+      material: material.bark({ name: "coastal driftwood", color: "#ffffff", roughness: 0.9 }),
       transforms: d.driftwood,
       colors: tone(t.driftwood, d.driftwood.length, "#dfd2ba", 0.22),
       castShadow: false,
@@ -544,7 +542,7 @@ export function beachDressingNodes(row: ChapterLook, options: StageOptions): Sta
     }),
     instances.custom(buildQuayBollardSpec(), {
       name: "dressing-rope-posts",
-      material: pbr("#583924", { roughness: 0.72 }),
+      material: material.bark({ name: "quay timber bollard", color: "#583924", roughness: 0.82 }),
       transforms: d.ropePost,
       castShadow: false,
       receiveShadow: true
@@ -679,16 +677,14 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
   );
 
   // ------------------------------------------------------------- slingshot --
-  const saddleLeather = material.physical({
+  const saddleLeather = material.tooledLeather({
     name: "saddle leather pouch",
     color: "#5e3419",
-    roughness: 0.62,
-    metallic: 0,
+    roughness: 0.58,
     sheen: 0.36,
     sheenColor: "#b87b48",
     clearcoat: 0.22,
-    clearcoatRoughness: 0.35,
-    normal: material.proceduralTextures.fabric({ scale: 24, strength: 0.4, contrast: 0.65 })
+    clearcoatRoughness: 0.35
   });
 
   nodes.push(

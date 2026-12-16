@@ -34,6 +34,15 @@ export const SUPPORTED_MATERIAL_PRESETS = [
   "galvanizedZinc",
   "turnedMetal",
   "anodizedTitanium",
+  "carbonFiber",
+  "diamondPlate",
+  "brick",
+  "ceramicTile",
+  "marble",
+  "terrazzo",
+  "wovenFabric",
+  "bark",
+  "sandRipples",
   "rubber",
   "wood",
   "plastic",
@@ -223,7 +232,16 @@ const PRESET_FALLBACKS = {
   gold: (o = {}) => material.metal({ name: "gold", color: "#e5b84b", roughness: 0.16, metalness: 0.98, envMapIntensity: 1.25, ...o }),
   plastic: (o = {}) => material.pbr({ name: "plastic", color: "#2563eb", roughness: 0.3, metalness: 0.0, clearcoat: 0.38, clearcoatRoughness: 0.14, envMapIntensity: 0.95, ...o }),
   rubber: (o = {}) => typeof material.rubber === "function" ? material.rubber(o) : material.pbr({ name: "rubber", color: "#1a1f29", roughness: 0.88, metalness: 0.0, envMapIntensity: 0.32, ...o }),
-  chrome: (o = {}) => typeof material.chrome === "function" ? material.chrome(o) : material.metal({ name: "chrome", color: "#e8eef5", roughness: 0.05, metalness: 1.0, envMapIntensity: 1.35, ...o })
+  chrome: (o = {}) => typeof material.chrome === "function" ? material.chrome(o) : material.metal({ name: "chrome", color: "#e8eef5", roughness: 0.05, metalness: 1.0, envMapIntensity: 1.35, ...o }),
+  carbonFiber: (o = {}) => typeof material.carbonFiber === "function" ? material.carbonFiber(o) : material.pbr({ name: "carbonFiber", color: "#1a1f26", roughness: 0.24, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.35, ...o }),
+  diamondPlate: (o = {}) => typeof material.diamondPlate === "function" ? material.diamondPlate(o) : material.metal({ name: "diamondPlate", color: "#8e98a4", roughness: 0.32, metalness: 0.92, envMapIntensity: 1.25, ...o }),
+  brick: (o = {}) => typeof material.brick === "function" ? material.brick(o) : material.pbr({ name: "brick", color: "#8c4230", roughness: 0.84, metalness: 0, envMapIntensity: 0.52, ...o }),
+  ceramicTile: (o = {}) => typeof material.ceramicTile === "function" ? material.ceramicTile(o) : material.pbr({ name: "ceramicTile", color: "#ece9e1", roughness: 0.18, metalness: 0, clearcoat: 0.72, clearcoatRoughness: 0.08, envMapIntensity: 1.05, ...o }),
+  marble: (o = {}) => typeof material.marble === "function" ? material.marble(o) : material.pbr({ name: "marble", color: "#e9e6df", roughness: 0.14, metalness: 0, clearcoat: 0.65, clearcoatRoughness: 0.06, envMapIntensity: 1.15, ...o }),
+  terrazzo: (o = {}) => typeof material.terrazzo === "function" ? material.terrazzo(o) : material.pbr({ name: "terrazzo", color: "#d9d3c7", roughness: 0.28, metalness: 0, clearcoat: 0.32, clearcoatRoughness: 0.14, envMapIntensity: 0.88, ...o }),
+  wovenFabric: (o = {}) => typeof material.wovenFabric === "function" ? material.wovenFabric(o) : material.pbr({ name: "wovenFabric", color: "#435368", roughness: 0.88, metalness: 0, sheen: 0.55, sheenRoughness: 0.72, envMapIntensity: 0.45, ...o }),
+  bark: (o = {}) => typeof material.bark === "function" ? material.bark(o) : material.pbr({ name: "bark", color: "#4b392b", roughness: 0.92, metalness: 0, envMapIntensity: 0.38, ...o }),
+  sandRipples: (o = {}) => typeof material.sandRipples === "function" ? material.sandRipples(o) : material.pbr({ name: "sandRipples", color: "#d9c298", roughness: 0.86, metalness: 0, envMapIntensity: 0.52, ...o })
 };
 
 function resolveTargetMaterial(spec) {

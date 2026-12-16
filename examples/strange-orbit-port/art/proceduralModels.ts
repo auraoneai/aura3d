@@ -90,13 +90,14 @@ export function liveryClearcoatMaterial(
   rimIntensity: number
 ): AuraMaterialSpec {
   return unnamed(
-    material.clearcoatPaint({
+    material.carPaint({
       color,
-      roughness: 0.14,
-      metallic: 0.18,
+      flakes: true,
+      roughness: 0.16,
+      metallic: 0.24,
       clearcoat: 1,
       clearcoatRoughness: 0.045,
-      envMapIntensity: 1.05,
+      envMapIntensity: 1.08,
       rim: { color: rimColor, power: 3, intensity: rimIntensity }
     })
   );
@@ -106,11 +107,12 @@ export function accentCarPaintMaterial(color: string): AuraMaterialSpec {
   return unnamed(
     material.carPaint({
       color,
+      flakes: true,
       roughness: 0.22,
       metallic: 0.62,
       clearcoat: 1,
       clearcoatRoughness: 0.05,
-      envMapIntensity: 1.02
+      envMapIntensity: 1.05
     })
   );
 }
@@ -126,12 +128,12 @@ export function anisotropicAlloyMaterial(color = "#9aa5b4", roughness = 0.28): A
   );
 }
 
-export function polishedTitaniumMaterial(color = "#dce5ef", roughness = 0.14): AuraMaterialSpec {
+export function polishedTitaniumMaterial(color = "#dce5ef", roughness = 0.18): AuraMaterialSpec {
   return unnamed(
-    material.studioMetal({
+    material.anodizedTitanium({
       color,
-      roughness,
-      envMapIntensity: 1.15
+      roughness: Math.max(0.18, roughness),
+      envMapIntensity: 1.35
     })
   );
 }
@@ -224,15 +226,16 @@ export function racingSlickTireMaterial(color = "#171a20"): AuraMaterialSpec {
   );
 }
 
-/** Deep gloss carbon-lacquer lower aero belly pan & mudguard finish (`material.lacquer`). */
-export function carbonLacquerMaterial(color = "#151923"): AuraMaterialSpec {
+/** Deep gloss 2x2 twill carbon-fiber lower aero belly pan, spoiler & mudguard finish (`material.carbonFiber`). */
+export function carbonLacquerMaterial(color = "#1a1f29"): AuraMaterialSpec {
   return unnamed(
-    material.lacquer({
+    material.carbonFiber({
       color,
-      roughness: 0.18,
-      clearcoat: 0.94,
-      clearcoatRoughness: 0.045,
-      envMapIntensity: 1.04
+      roughness: 0.22,
+      metallic: 0.35,
+      clearcoat: 0.96,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.2
     })
   );
 }
@@ -255,7 +258,7 @@ export function darkSmokeWindscreenMaterial(color = "#101826", opacity = 0.62): 
 
 export function regolithBasaltMaterial(color = "#6d5b56", roughness = 0.92): AuraMaterialSpec {
   return unnamed(
-    material.matteClay({
+    material.sandRipples({
       color,
       roughness,
       envMapIntensity: 0.32
@@ -707,13 +710,13 @@ const cachedBikeRawParts = (() => {
 function buildBikeHullSlotsForRider(options: RiderVehicleNodeOptions): readonly MultiMatSlot[] {
   const raw = cachedBikeRawParts();
   const darkSuitTint = mixColorHex("#19202d", options.suitColor, 0.16);
-  // Consolidate into 4 crisp material slots (`coalesceColors: false` preserves `children[0].material` `.color`, `.rim`, `.clearcoat`):
-  // Slot 0: Primary livery clearcoat monocoque fairing & outer thigh armor (`liveryClearcoatMaterial`)
-  // Slot 1: Vertex-colored carbon-kevlar racing undersuit legs + dark carbon belly pan + saddle + accent bolster + boots
-  // Slot 2: Vertex-colored metallic twin-spar frame/swingarm/rearsets + gold forks + accent shin-plates & knee-sliders
+  // Consolidate into 5 crisp material slots (`coalesceColors: false` preserves `children[0].material` `.color`, `.rim`, `.clearcoat`):
+  // Slot 0: Primary livery metallic-flake clearcoat monocoque fairing & outer thigh armor (`liveryClearcoatMaterial`)
+  // Slot 1: Vertex-colored thermal racing undersuit legs + saddle + accent bolster + boots
+  // Slot 2: Vertex-colored anodized-titanium twin-spar frame/swingarm/rearsets + gold forks + accent shin-plates & knee-sliders
   // Slot 3: Practical ion glow headlamps, HUD dash, Tron fairing ribbons, knee/boot pips & tail blade
+  // Slot 4: Clearcoated 2x2 twill carbon-fiber lower aero belly pan, mudguards & rear spoiler (`carbonLacquerMaterial`)
   const matteMerged = mergeRawMeshesToRaw([
-    paintMeshColors(raw.carbonTrimMesh, "#141923"),
     paintMeshColors(raw.saddleMesh, "#171c27"),
     paintMeshColors(raw.saddleAccentMesh, options.accentColor),
     paintMeshColors(raw.suitLegsMesh, darkSuitTint),
@@ -728,7 +731,8 @@ function buildBikeHullSlotsForRider(options: RiderVehicleNodeOptions): readonly 
     { mesh: raw.liveryMesh, materialIndex: 0 },
     { mesh: matteMerged, materialIndex: 1 },
     { mesh: metalMerged, materialIndex: 2 },
-    { mesh: raw.glowMesh, materialIndex: 3 }
+    { mesh: raw.glowMesh, materialIndex: 3 },
+    { mesh: raw.carbonTrimMesh, materialIndex: 4 }
   ];
 }
 
@@ -876,8 +880,9 @@ export function buildHoverBikeChassisNode(
   const materials: readonly AuraMaterialSpec[] = [
     liveryClearcoatMaterial(options.primaryColor, rimColor, rimIntensity),
     evaThermalSuitMaterial("#ffffff", "#eef2f7"),
-    anisotropicAlloyMaterial("#ffffff", 0.25),
-    practicalIonGlowMaterial(glowColor, options.isHero ? 2.4 : 1.9)
+    polishedTitaniumMaterial("#ffffff", 0.24),
+    practicalIonGlowMaterial(glowColor, options.isHero ? 2.4 : 1.9),
+    carbonLacquerMaterial("#1a1f29")
   ];
   return assembleMultiMaterialNode(options.id, slots, materials, {
     id: options.id,
@@ -920,7 +925,7 @@ export function createLunarRiderVehicleNode(
   const materials: readonly AuraMaterialSpec[] = [
     liveryClearcoatMaterial(options.primaryColor, rimColor, rimIntensity),
     evaThermalSuitMaterial("#ffffff", "#eef2f7"),
-    anisotropicAlloyMaterial("#ffffff", 0.26),
+    polishedTitaniumMaterial("#ffffff", 0.25),
     practicalIonGlowMaterial(glowColor, options.isHero ? 2.5 : 2.0)
   ];
   return assembleMultiMaterialNode(options.id, slots, materials, {
@@ -1545,7 +1550,7 @@ export function buildThrusterPodNode(options: {
     options.id,
     meshes.nozzle,
     [
-      anisotropicAlloyMaterial("#ffffff", 0.22),
+      polishedTitaniumMaterial("#ffffff", 0.22),
       practicalIonGlowMaterial(glowHex, options.isHero ? 2.4 : 1.9)
     ],
     { id: options.id, castShadow: false, receiveShadow: false, coalesceColors: false }
@@ -2278,12 +2283,12 @@ export function createBatchedCourseGatesNode(
     "course-gates-batched",
     mergedSlots,
     [
-      anisotropicAlloyMaterial("#8e99a8", 0.27),
-      polishedTitaniumMaterial("#cfd8e4", 0.18),
+      unnamed(material.diamondPlate({ color: "#8e99a8", roughness: 0.3, envMapIntensity: 1.35 })),
+      polishedTitaniumMaterial("#cfd8e4", 0.2),
       regolithBasaltMaterial("#61514c", 0.92),
       practicalIonGlowMaterial("#f2b857", 2.6),
       practicalIonGlowMaterial("#93ead5", 2.6),
-      anisotropicAlloyMaterial("#b6a388", 0.26),
+      unnamed(material.diamondPlate({ color: "#b6a388", roughness: 0.28, envMapIntensity: 1.3 })),
       lunarCeramicMaterial("#efe9de")
     ],
     { castShadow: false, receiveShadow: false }
@@ -2357,7 +2362,7 @@ export function createCourseSideRocksInstancedNodes(
       castShadow: false,
       receiveShadow: false,
       material: unnamed(
-        material.pbr({ color: "#8b6355", roughness: 0.92, metallic: 0.03, clearcoat: 0, sheen: 0 })
+        material.sandRipples({ color: "#8b6355", roughness: 0.92, metallic: 0.03, clearcoat: 0, sheen: 0 })
       )
     }),
     spiresNode: instances.custom(specs.rimSpire, {
@@ -2370,7 +2375,7 @@ export function createCourseSideRocksInstancedNodes(
       castShadow: false,
       receiveShadow: false,
       material: unnamed(
-        material.pbr({ color: "#9c6750", roughness: 0.92, metallic: 0.03, clearcoat: 0, sheen: 0 })
+        material.sandRipples({ color: "#9c6750", roughness: 0.92, metallic: 0.03, clearcoat: 0, sheen: 0 })
       )
     })
   };
@@ -2442,7 +2447,7 @@ export function createRimScatterInstancedNodes(scatter: RimScatterInput) {
     }));
 
   const baseRockMat = unnamed(
-    material.pbr({ color: "#ffffff", roughness: 0.91, metallic: 0.03, clearcoat: 0, sheen: 0 })
+    material.sandRipples({ color: "#ffffff", roughness: 0.91, metallic: 0.03, clearcoat: 0, sheen: 0 })
   );
 
   return {
@@ -2488,7 +2493,7 @@ export function createTrackBeaconInstancedNodes(
       castShadow: false,
       receiveShadow: false,
       material: unnamed(
-        material.metal({ color: "#8e99a8", roughness: 0.29, metallic: 1, clearcoat: 0, sheen: 0, envMapIntensity: 1.45 })
+        material.diamondPlate({ color: "#8e99a8", roughness: 0.32, metallic: 0.92, clearcoat: 0, sheen: 0, envMapIntensity: 1.4 })
       )
     }),
     hoodsNode: instances.custom(specs.beaconHood, {
@@ -2497,7 +2502,7 @@ export function createTrackBeaconInstancedNodes(
       castShadow: false,
       receiveShadow: false,
       material: unnamed(
-        material.metal({ color: "#3d4652", roughness: 0.34, metallic: 1, clearcoat: 0, sheen: 0, envMapIntensity: 1.25 })
+        material.anodizedTitanium({ color: "#4d5e74", roughness: 0.26, metallic: 0.92, clearcoat: 0, sheen: 0, envMapIntensity: 1.35 })
       )
     }),
     lampsNode: instances

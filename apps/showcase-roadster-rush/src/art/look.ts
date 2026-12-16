@@ -48,7 +48,7 @@ export const APEX_SUN = { elevationDeg: 7, azimuthDeg: 175 } as const;
  * edges). Disc, corona, lens flare, sky and tower glint stay on APEX_SUN (the classic "sun cheat": the light is not where the
  * sun is drawn). Per row: `key` below.
  */
-export const APEX_KEY = { elevationDeg: 21, azimuthDeg: 168 } as const;
+export const APEX_KEY = { elevationDeg: 25, azimuthDeg: 164 } as const;
 /** Aura3D 5.7.2 texel-locked directional shadow rig for APEX_KEY: calibrated PCF softness + road-ahead ortho fit. */
 export const APEX_KEY_SHADOW = {
   cascades: 3,
@@ -129,7 +129,7 @@ export const APEX_LOOK: readonly [ApexLookRow, ApexLookRow, ApexLookRow] = [
     hdri: APEX_IBL_HDRI,
     // GU47 phase 4: IBL 1.0 -> 0.8, fill 0.6 -> 0.5, key 3.1 -> 3.6, so the key/ambient ratio lets the cast shadows read
     environmentIntensity: 0.8,
-    sun: { elevationDeg: 7, azimuthDeg: 175, color: "#ff9a4f", intensity: 3.6 },
+    sun: { elevationDeg: 7, azimuthDeg: 175, color: "#ff9a4f", intensity: 2.85 },
     key: { ...APEX_KEY },
     fill: { color: "#8ea2e0", intensity: 0.5 },
     fog: { color: "#c98a6a", ...APEX_FOG_RANGE },

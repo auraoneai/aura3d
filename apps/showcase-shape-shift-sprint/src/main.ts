@@ -369,9 +369,8 @@ async function boot(): Promise<void> {
     output: {
       toneMapping: "neutral",
       neutralCurve: "khronos",
-      // 6.0 pass 2: 1.04 -> 0.96 so the cream deck, walls and clouds stop clipping toward white and the 6.0 grade's
-      // saturation and the deeper AO read on the candy props and islands.
-      exposure: 0.96,
+      // 6.2.1: 0.96 -> 0.86 under Khronos Neutral so the sunlit cream skyway and walls stay cheerful with zero white blowout (clipW < 0.5%).
+      exposure: 0.86,
       lut: { texture: broadcastLut.texture, size: broadcastLut.size, intensity: 0.2 },
       dither: true,
       ...lab.output

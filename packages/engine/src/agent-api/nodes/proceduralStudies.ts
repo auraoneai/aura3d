@@ -217,3 +217,169 @@ export function rainRipplesNode({
   const secondary = layer(xz.mul(1.37).add(tsl.vec2(3.7, 6.1)), 0.53).mul(0.75);
   return primary.add(secondary).mul(strength).clamp(0, 1);
 }
+
+export interface AuraCausticsOptions {
+  /** Spatial frequency of caustic light filaments in world space (default 3.2). */
+  readonly scale?: number;
+  /** Animation drift speed multiplier (default 0.85). */
+  readonly speed?: number;
+  /** Caustic filament intensity multiplier (default 0.78). */
+  readonly intensity?: number;
+  /** Refracted caustic highlight tint color (default "#7ef2ff"). */
+  readonly tint?: string;
+  /** Deep underwater ambient base color (default "#0e4d66"). */
+  readonly base?: string;
+}
+
+/**
+ * Animated dual-wave refracted underwater caustics color node in world space
+ * (`tsl.positionWorld` + `tsl.time`), lowering identically to WebGPU WGSL and
+ * WebGL2 GLSL 300 es.
+ */
+export function causticsNode({
+  scale = 3.2,
+  speed = 0.85,
+  intensity = 0.78,
+  tint = "#7ef2ff",
+  base = "#0e4d66"
+}: AuraCausticsOptions = {}): TslNode {
+  assertPositive("material.causticsNode", scale);
+  assertFiniteNonNeg("material.causticsNode", [speed, intensity]);
+  const p = tsl.positionWorld.mul(scale);
+  const t = tsl.time.mul(speed);
+  const uA = p.x.add(p.z.mul(0.58)).add(p.y.mul(0.24)).add(t.mul(0.9));
+  const vA = p.z.sub(p.x.mul(0.62)).add(p.y.mul(0.18)).sub(t.mul(0.75));
+  const waveA = uA.add(vA.sin().mul(0.85)).sin().add(vA.add(uA.cos().mul(0.85)).cos()).mul(0.5);
+  const ridgeA = tsl.float(1).sub(waveA.abs()).clamp(0, 1);
+
+  const uB = p.x.mul(1.37).sub(p.z.mul(0.91)).add(p.y.mul(0.31)).sub(t.mul(0.68));
+  const vB = p.z.mul(1.29).add(p.x.mul(0.83)).sub(p.y.mul(0.22)).add(t.mul(0.82));
+  const waveB = uB.add(vB.cos().mul(0.75)).cos().add(vB.sub(uB.sin().mul(0.75)).sin()).mul(0.5);
+  const ridgeB = tsl.float(1).sub(waveB.abs()).clamp(0, 1);
+
+  const caustic = ridgeA.mul(ridgeB).pow(2.0).mul(intensity).clamp(0, 1);
+  return tsl.mix(tsl.color(base), tsl.color(tint), caustic);
+}
+
+export interface AuraSlopeCoverOptions {
+  /** Top accumulation cover color such as snow, moss, or dust (default "#eef4fa"). */
+  readonly cover?: string;
+  /** Underlying cliff/stone/ground base color (default "#5d5a54"). */
+  readonly base?: string;
+  /** World-up normal threshold where cover accumulates (default 0.58). */
+  readonly threshold?: number;
+  /** Smooth blending band width around `threshold` (default 0.22). */
+  readonly softness?: number;
+  /** Spatial frequency of world-space breakup noise (default 2.6). */
+  readonly noiseScale?: number;
+  /** Deterministic breakup noise seed (default 0). */
+  readonly seed?: number;
+}
+
+/**
+ * World-up slope-driven snow, moss, or dust accumulation color node using
+ * `tsl.normalWorld.y` perturbed by compact 3D breakup noise (`field3`).
+ */
+export function slopeCoverNode({
+  cover = "#eef4fa",
+  base = "#5d5a54",
+  threshold = 0.58,
+  softness = 0.22,
+  noiseScale = 2.6,
+  seed = 0
+}: AuraSlopeCoverOptions = {}): TslNode {
+  assertPositive("material.slopeCoverNode", noiseScale);
+  if (!Number.isFinite(threshold)) {
+    throw new RangeError("material.slopeCoverNode expects a finite threshold");
+  }
+  assertFiniteNonNeg("material.slopeCoverNode", [softness]);
+  const ph = seedPhase(seed);
+  const breakup = field3(tsl.positionWorld.mul(noiseScale), ph).mul(0.24);
+  const slope = tsl.normalWorld.y.add(breakup);
+  const halfSoft = Math.max(0.005, softness * 0.5);
+  const mask = tsl.smoothstep(threshold - halfSoft, threshold + halfSoft, slope);
+  return tsl.mix(tsl.color(base), tsl.color(cover), mask);
+}
+
+export interface AuraEnergyShieldOptions {
+  /** Fresnel rim and hex energy glow color (default "#38e8ff"). */
+  readonly color?: string;
+  /** Shield core tint color (default "#0a2540"). */
+  readonly coreColor?: string;
+  /** Grazing-angle Fresnel rim exponent (default 2.6). */
+  readonly rimPower?: number;
+  /** Spatial frequency of the triangular/hex interference lattice (default 7). */
+  readonly hexScale?: number;
+  /** Animated vertical energy pulse wave speed (default 1.8). */
+  readonly pulseSpeed?: number;
+}
+
+/**
+ * Sci-fi energy shield color node combining view-angle Fresnel rim, compact
+ * 60-degree triangular/hexagonal interference lattice, and vertical pulse wave.
+ */
+export function energyShieldNode({
+  color = "#38e8ff",
+  coreColor = "#0a2540",
+  rimPower = 2.6,
+  hexScale = 7,
+  pulseSpeed = 1.8
+}: AuraEnergyShieldOptions = {}): TslNode {
+  assertPositive("material.energyShieldNode", hexScale);
+  assertPositive("material.energyShieldNode", rimPower);
+  assertFiniteNonNeg("material.energyShieldNode", [pulseSpeed]);
+  const viewDir = tsl.cameraPosition.sub(tsl.positionWorld).normalize();
+  const ndotv = tsl.normalWorld.dot(viewDir).abs().clamp(0, 1);
+  const fresnel = tsl.float(1).sub(ndotv).pow(rimPower);
+
+  const p = tsl.positionLocal.mul(hexScale);
+  const a1 = p.x.add(p.z.mul(0.5)).mul(Math.PI).sin().abs();
+  const a2 = p.x.mul(0.5).add(p.y.mul(0.8660254)).sub(p.z.mul(0.5)).mul(Math.PI).sin().abs();
+  const a3 = p.x.mul(-0.5).add(p.y.mul(0.8660254)).add(p.z.mul(0.5)).mul(Math.PI).sin().abs();
+  const hexLine = tsl.float(1).sub(tsl.smoothstep(0.02, 0.16, a1.min(a2).min(a3)));
+
+  const pulse = tsl.positionWorld.y.mul(4.0).sub(tsl.time.mul(pulseSpeed * Math.PI)).sin().mul(0.5).add(0.5).pow(3.0);
+  const energy = fresnel.mul(0.85).add(hexLine.mul(0.45)).add(pulse.mul(0.28)).clamp(0, 1);
+  return tsl.mix(tsl.color(coreColor), tsl.color(color), energy);
+}
+
+export interface AuraHologramOptions {
+  /** Hologram glow and scanline color (default "#4df7c8"). */
+  readonly color?: string;
+  /** Dark interior hologram base color (default "#071a24"). */
+  readonly baseColor?: string;
+  /** World-Y scanline density (default 28). */
+  readonly scanlines?: number;
+  /** Scanline drift and shimmer speed multiplier (default 2.4). */
+  readonly speed?: number;
+  /** Fresnel silhouette rim exponent (default 2.0). */
+  readonly rimPower?: number;
+}
+
+/**
+ * Animated hologram color node combining scrolling world-Y scanlines, subtle
+ * shimmer, and a view-angle Fresnel silhouette.
+ */
+export function hologramNode({
+  color = "#4df7c8",
+  baseColor = "#071a24",
+  scanlines = 28,
+  speed = 2.4,
+  rimPower = 2.0
+}: AuraHologramOptions = {}): TslNode {
+  assertPositive("material.hologramNode", scanlines);
+  assertPositive("material.hologramNode", rimPower);
+  assertFiniteNonNeg("material.hologramNode", [speed]);
+  const viewDir = tsl.cameraPosition.sub(tsl.positionWorld).normalize();
+  const ndotv = tsl.normalWorld.dot(viewDir).abs().clamp(0, 1);
+  const fresnel = tsl.float(1).sub(ndotv).pow(rimPower);
+
+  const y = tsl.positionWorld.y;
+  const t = tsl.time.mul(speed);
+  const scanBand = tsl.smoothstep(0.25, 0.85, y.mul(scanlines).sub(t.mul(3.5)).sin().mul(0.5).add(0.5));
+  const sweep = y.mul(2.4).add(t.mul(1.3)).sin().mul(0.5).add(0.5).pow(3.0);
+  const shimmer = t.mul(9.7).sin().mul(0.06).add(0.94);
+
+  const glow = fresnel.mul(0.78).add(scanBand.mul(0.32)).add(sweep.mul(0.22)).mul(shimmer).clamp(0, 1);
+  return tsl.mix(tsl.color(baseColor), tsl.color(color), glow);
+}

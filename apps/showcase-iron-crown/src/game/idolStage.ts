@@ -39,7 +39,7 @@ export function idolSetPieces(pieces: readonly (AuraSceneNode | undefined)[]): A
 // the dock cranes slew, and the pines and battle standards bend in the wind (instance wind deform).
 // ---------------------------------------------------------------------------------------------------------------
 
-const STEEL = material.pbr({ color: "#4b4f55", roughness: 0.45, metallic: 0.85 });
+const STEEL = material.castIron({ color: "#4b4f55", roughness: 0.46, envMapIntensity: 0.95 });
 
 export type IdolStageMotionKind = "spin" | "slew";
 export interface IdolStageMotion {
@@ -81,8 +81,8 @@ function register(m: IdolStageMotion): string {
   return m.id;
 }
 
-const OLIVE = material.pbr({ color: "#4d5236", roughness: 0.7, metallic: 0.35 });
-const PANEL = material.pbr({ color: "#2c2f2a", roughness: 0.55, metallic: 0.6 });
+const OLIVE = material.powderCoat({ color: "#4d5236", roughness: 0.62, metallic: 0.35, clearcoat: 0.25 });
+const PANEL = material.castIron({ color: "#2c2f2a", roughness: 0.52, metallic: 0.72 });
 
 /** Procedural search-radar antenna: mast, yoke and a slatted reflector panel (the Idol antenna roll was unusable). */
 function radarAntennaParts(name: string): AuraSceneNode[] {

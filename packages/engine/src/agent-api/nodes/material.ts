@@ -16,14 +16,22 @@ import type { RawMaterialOptions } from "../compiler/rawShader.js";
 import { matcapNodeMaterial, normalNodeMaterial } from "./material.viewNodes.js";
 import { woodNode, type AuraWoodOptions } from "./wood.js";
 import {
+  causticsNode,
   damascusNode,
+  energyShieldNode,
+  hologramNode,
   opalNode,
   patinaNode,
   rainRipplesNode,
+  slopeCoverNode,
+  type AuraCausticsOptions,
   type AuraDamascusOptions,
+  type AuraEnergyShieldOptions,
+  type AuraHologramOptions,
   type AuraOpalOptions,
   type AuraPatinaOptions,
-  type AuraRainRipplesOptions
+  type AuraRainRipplesOptions,
+  type AuraSlopeCoverOptions
 } from "./proceduralStudies.js";
 import type { CharacterSurface, HairOptics, Renderer, SkinOptics } from "@aura3d/rendering";
 import { applyNodesHandler } from "./tsl/nodesCompiler.js";
@@ -570,6 +578,14 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   patinaNode,
   /** Animated concentric raindrop wave rings TSL scalar node in world XZ space. */
   rainRipplesNode,
+  /** Animated dual-wave refracted underwater caustics TSL color node in world space (WebGPU WGSL + WebGL2 GLSL). */
+  causticsNode,
+  /** World-up slope-driven snow, moss, or dust cover TSL color node (WebGPU WGSL + WebGL2 GLSL). */
+  slopeCoverNode,
+  /** Fresnel + 60-degree hex interference grid + vertical pulse energy shield TSL color node (WebGPU WGSL + WebGL2 GLSL). */
+  energyShieldNode,
+  /** Animated world-Y scanline + shimmer + Fresnel silhouette hologram TSL color node (WebGPU WGSL + WebGL2 GLSL). */
+  hologramNode,
   /** Ready-to-use iridescent precious opal material built over `opalNode` (WebGPU + WebGL2). */
   opal: (options: AuraOpalOptions = {}): AuraMaterialSpec =>
     nodeMaterial({
@@ -1476,6 +1492,106 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     roughnessMap: options.roughnessMap ?? proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.9, contrast: 0.82 }),
     envMapIntensity: options.envMapIntensity ?? 1.05
   }, options, material.metal),
+  /** Glossy clearcoated 2x2 diagonal twill carbon fiber composite weave. */
+  carbonFiber: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "carbon fiber",
+    color: options.color ?? "#1a1f26",
+    roughness: options.roughness ?? 0.24,
+    metallic: options.metallic ?? options.metalness ?? 0.35,
+    metalness: options.metalness ?? options.metallic ?? 0.35,
+    clearcoat: options.clearcoat ?? 1,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.06,
+    envMapIntensity: options.envMapIntensity ?? 1.35,
+    normal: options.normal ?? proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85 })
+  }, options, material.clearcoat),
+  /** Industrial stamped diamond-plate steel deck with alternating 45-degree lozenge treads. */
+  diamondPlate: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "diamond plate",
+    color: options.color ?? "#8e98a4",
+    roughness: options.roughness ?? 0.32,
+    metallic: options.metallic ?? options.metalness ?? 0.92,
+    metalness: options.metalness ?? options.metallic ?? 0.92,
+    envMapIntensity: options.envMapIntensity ?? 1.25,
+    normal: options.normal ?? proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9 })
+  }, options, material.metal),
+  /** Running-bond kiln-fired masonry brick with recessed mortar joints. */
+  brick: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "brick",
+    color: options.color ?? "#8c4230",
+    roughness: options.roughness ?? 0.84,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.52,
+    normal: options.normal ?? proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85 })
+  }, options, material.pbr),
+  /** Architectural glazed ceramic tile with chamfered grout joints and kiln-glaze sheen. */
+  ceramicTile: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "ceramic tile",
+    color: options.color ?? "#ece9e1",
+    roughness: options.roughness ?? 0.18,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.72,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.08,
+    envMapIntensity: options.envMapIntensity ?? 1.05,
+    normal: options.normal ?? proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8 })
+  }, options, material.clearcoat),
+  /** Polished architectural calcite marble with micro-rough mineral veining. */
+  marble: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "marble",
+    color: options.color ?? "#e9e6df",
+    roughness: options.roughness ?? 0.14,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.65,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.06,
+    envMapIntensity: options.envMapIntensity ?? 1.15,
+    roughnessMap: options.roughnessMap ?? proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88 })
+  }, options, material.clearcoat),
+  /** Honed architectural terrazzo with multi-scale speckled stone chips in cement matrix. */
+  terrazzo: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "terrazzo",
+    color: options.color ?? "#d9d3c7",
+    roughness: options.roughness ?? 0.28,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    clearcoat: options.clearcoat ?? 0.32,
+    clearcoatRoughness: options.clearcoatRoughness ?? 0.14,
+    envMapIntensity: options.envMapIntensity ?? 0.88,
+    roughnessMap: options.roughnessMap ?? proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85 })
+  }, options, material.clearcoat),
+  /** Matte over/under warp-and-weft woven upholstery textile with soft grazing sheen. */
+  wovenFabric: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "woven fabric",
+    color: options.color ?? "#435368",
+    roughness: options.roughness ?? 0.88,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    sheen: options.sheen ?? 0.55,
+    sheenRoughness: options.sheenRoughness ?? 0.72,
+    envMapIntensity: options.envMapIntensity ?? 0.45,
+    normal: options.normal ?? proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75 })
+  }, options, material.fabric),
+  /** Deep vertical furrowed organic tree bark surface. */
+  bark: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "bark",
+    color: options.color ?? "#4b392b",
+    roughness: options.roughness ?? 0.92,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.38,
+    normal: options.normal ?? proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85 })
+  }, options, material.pbr),
+  /** Asymmetric wind-sculpted aeolian desert sand ripples with fine grain speckle. */
+  sandRipples: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
+    name: options.name ?? "sand ripples",
+    color: options.color ?? "#d9c298",
+    roughness: options.roughness ?? 0.86,
+    metallic: options.metallic ?? options.metalness ?? 0,
+    metalness: options.metalness ?? options.metallic ?? 0,
+    envMapIntensity: options.envMapIntensity ?? 0.52,
+    normal: options.normal ?? proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78 })
+  }, options, material.pbr),
   /**
    * #80 (R-14-14 §8.1) / #258: planet surface presets, delegating to the solar-system preset table
    * (`nodes/solar.ts`) so both entry points share one definition. Caller options override the preset.
@@ -1549,7 +1665,25 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     /** 6.1.5: Crushed mineral aggregate asphalt tarmac normal map. */
     asphaltAggregate: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
     /** 6.1.5: Oxidized copper/bronze verdigris runoff roughness map. */
-    verdigrisPatina: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options })
+    verdigrisPatina: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options }),
+    /** 6.2.1: 2x2 diagonal twill carbon fiber weave normal map. */
+    carbonFiberTwill: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85, ...options }),
+    /** 6.2.1: Alternating orthogonal 45-degree raised steel diamond-plate normal map. */
+    diamondPlate: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9, ...options }),
+    /** 6.2.1: Running-bond half-offset brick masonry normal map. */
+    brickMasonry: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85, ...options }),
+    /** 6.2.1: Clean grid ceramic tile with chamfered grout joints normal map. */
+    ceramicTile: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8, ...options }),
+    /** 6.2.1: Multi-octave domain-warped calcite marble vein roughness map. */
+    marbleVein: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88, ...options }),
+    /** 6.2.1: Multi-scale Voronoi speckled terrazzo aggregate stone chips roughness map. */
+    terrazzoAggregate: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85, ...options }),
+    /** 6.2.1: Crisp over/under warp-and-weft woven textile normal relief. */
+    wovenFabric: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75, ...options }),
+    /** 6.2.1: Deep vertical domain-warped tree bark furrows and ridges normal map. */
+    treeBark: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85, ...options }),
+    /** 6.2.1: Asymmetric wind-sculpted aeolian sand ripples normal map. */
+    sandRipples: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78, ...options })
   },
   /**
    * Flattens a material into a named record of its thirteen editable numbers (`roughness`, `metalness`,
@@ -1671,7 +1805,16 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     fabric: material.fabric(),
     felt: material.felt(),
     lacquer: material.lacquer(),
-    carPaint: material.carPaint()
+    carPaint: material.carPaint(),
+    carbonFiber: material.carbonFiber(),
+    diamondPlate: material.diamondPlate(),
+    brick: material.brick(),
+    ceramicTile: material.ceramicTile(),
+    marble: material.marble(),
+    terrazzo: material.terrazzo(),
+    wovenFabric: material.wovenFabric(),
+    bark: material.bark(),
+    sandRipples: material.sandRipples()
   }),
   /**
    * Builds the data for a material editing panel: one entry per editable parameter with its current `value`, its

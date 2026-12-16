@@ -89,13 +89,11 @@ function ovalRing(rx: number, rz: number, y: number, segs = 12, cx = 0, cz = 0):
 // Shared Craft Materials Palette (Multi-Lobe PBR, zero ambient-fill violations)
 // ---------------------------------------------------------------------------
 
-const ashlarStoneMat = material.ceramic({
+const ashlarStoneMat = material.brick({
   name: "coursed ashlar limestone",
   color: "#dfd8c8",
-  roughness: 0.74,
-  clearcoat: 0.2,
-  clearcoatRoughness: 0.4,
-  envMapIntensity: 1.15
+  roughness: 0.78,
+  envMapIntensity: 0.95
 });
 
 export const CRAFT_MATS = {
@@ -128,36 +126,36 @@ export const CRAFT_MATS = {
     normal: material.proceduralTextures.fabric({ scale: 15, strength: 0.32, contrast: 0.62 }),
     envMapIntensity: 1.2
   }),
-  saddleLeather: material.matteClay({
+  saddleLeather: material.tooledLeather({
     name: "stitched saddle leather",
     color: "#613519",
-    roughness: 0.66
+    roughness: 0.62
   }),
   elasticRubber: material.blackRubber({
     name: "siege sling band rubber",
     color: "#382624",
     roughness: 0.76
   }),
-  forgedIron: material.brushedMetal({
+  forgedIron: material.castIron({
     name: "forged blackened iron",
     color: "#3d4552",
-    roughness: 0.32,
-    envMapIntensity: 1.42
+    roughness: 0.48,
+    envMapIntensity: 1.25
   }),
-  navalBrass: material.studioMetal({
-    name: "turned naval brass",
-    color: "#e4bc5c",
-    roughness: 0.22,
-    envMapIntensity: 1.55
+  navalBrass: material.patina({
+    name: "weathered coastal bronze",
+    color: "#c49c54",
+    roughness: 0.36,
+    metallic: 0.82,
+    envMapIntensity: 1.38
   }),
   ashlarStone: ashlarStoneMat,
   limestoneAshlar: ashlarStoneMat,
-  quoinStone: material.ceramic({
+  quoinStone: material.brick({
     name: "dressed quoin stone",
     color: "#c2b9a6",
-    roughness: 0.78,
-    clearcoat: 0.16,
-    clearcoatRoughness: 0.42
+    roughness: 0.82,
+    envMapIntensity: 0.85
   }),
   whitewashPlaster: material.ceramic({
     name: "coastal whitewash masonry",
@@ -166,13 +164,11 @@ export const CRAFT_MATS = {
     clearcoat: 0.2,
     clearcoatRoughness: 0.38
   }),
-  slateRoof: material.ceramic({
-    name: "coastal slate tiles",
-    color: "#36495c",
-    roughness: 0.46,
-    clearcoat: 0.48,
-    clearcoatRoughness: 0.24,
-    envMapIntensity: 1.28
+  slateRoof: material.patina({
+    name: "coastal weathered copper-slate roof",
+    color: "#436166",
+    roughness: 0.52,
+    envMapIntensity: 1.2
   }),
   terracottaRoof: material.ceramic({
     name: "terracotta ridge tiles",
@@ -219,12 +215,10 @@ export const CRAFT_MATS = {
     emissiveIntensity: 1.35,
     practical: true
   }),
-  pineBark: material.physical({
+  pineBark: material.bark({
     name: "monterey pine bark",
     color: "#5d4029",
-    roughness: 0.86,
-    metallic: 0,
-    normal: material.proceduralTextures.fabric({ scale: 20, strength: 0.42, contrast: 0.7 })
+    roughness: 0.88
   }),
   pineFoliage: material.physical({
     name: "coastal cypress needles",

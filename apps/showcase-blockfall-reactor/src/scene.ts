@@ -88,16 +88,17 @@ export function bayLayout(portrait: boolean): { hold: { position: AuraVec3; scal
 // ---------------------------------------------------------- materials --
 
 const mat = {
-  obsidian: material.clearcoat({ name: "obsidian lacquer", color: "#0c0f19", roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.08 }),
-  panel: material.pbr({ name: "inset panel", color: "#141a28", roughness: 0.55, metalness: 0.35 }),
-  gunmetal: material.pbr({ name: "gunmetal", color: "#2b3242", roughness: 0.34, metalness: 0.85 }),
-  steel: material.pbr({ name: "machined steel", color: "#8b97aa", roughness: 0.22, metalness: 1 }),
-  copper: material.pbr({ name: "coil copper", color: "#c8703c", roughness: 0.28, metalness: 1 }),
+  obsidian: material.powderCoat({ name: "obsidian powder coat", color: "#0c0f19", roughness: 0.32, metalness: 0.24, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
+  panel: material.powderCoat({ name: "inset panel", color: "#141a28", roughness: 0.48, metalness: 0.3 }),
+  gunmetal: material.castIron({ name: "gunmetal", color: "#2b3242", roughness: 0.44, metalness: 0.86, envMapIntensity: 1.1 }),
+  steel: material.turnedMetal({ name: "machined steel", color: "#8b97aa", roughness: 0.22 }),
+  titanium: material.anodizedTitanium({ name: "anodized reactor titanium", color: "#7289a8", roughness: 0.22, iridescence: 0.9, envMapIntensity: 1.5 }),
+  copper: material.turnedMetal({ name: "coil copper", color: "#c8703c", roughness: 0.26 }),
   rubber: material.rubber({ name: "black rubber", color: "#0d0f14" }),
-  hazard: material.pbr({ name: "hazard enamel", color: "#ff8a2a", roughness: 0.42, metalness: 0.05 }),
+  hazard: material.powderCoat({ name: "hazard enamel", color: "#ff8a2a", roughness: 0.38, metalness: 0.12 }),
   glass: material.glass({ name: "containment glass", color: "#bfeeff", opacity: 0.18, roughness: 0.03 }),
-  wall: material.pbr({ name: "bay wall", color: "#0a0d16", roughness: 0.62, metalness: 0.25 }),
-  floor: material.reflectiveFloor({ name: "reactor deck", color: "#0b0e17", roughness: 0.32 }),
+  wall: material.powderCoat({ name: "bay wall", color: "#0a0d16", roughness: 0.58, metalness: 0.25, clearcoat: 0.25 }),
+  floor: material.diamondPlate({ name: "reactor deck", color: "#0b0e17", roughness: 0.3, metalness: 0.88, envMapIntensity: 1.2 }),
   ion: material.neon({ name: "ion strip", color: ION, emissive: ION, emissiveIntensity: 2.2 }),
   ionDim: material.neon({ name: "ion trim", color: "#1c5f86", emissive: ION, emissiveIntensity: 0.35 }),
   grid: material.neon({ name: "well grid", color: "#13243a", emissive: "#2a5c8c", emissiveIntensity: 0.5 }),
@@ -183,9 +184,9 @@ function housing(side: -1 | 1): AuraNodeInput[] {
   }
   // Coil stack on the cap: a spinning group (struts make the turn visible) with copper windings round an ion core.
   const coilChildren: AuraNodeInput[] = [
-    cyl(`coil ${id} lower flange`, 0.98, 0.07, mat.gunmetal, [0, 0.04, 0]),
-    cyl(`coil ${id} upper flange`, 0.98, 0.07, mat.gunmetal, [0, 0.98, 0]),
-    cyl(`coil ${id} spindle`, 0.3, 0.96, mat.steel, [0, 0.5, 0]),
+    cyl(`coil ${id} lower flange`, 0.98, 0.07, mat.titanium, [0, 0.04, 0]),
+    cyl(`coil ${id} upper flange`, 0.98, 0.07, mat.titanium, [0, 0.98, 0]),
+    cyl(`coil ${id} spindle`, 0.3, 0.96, mat.titanium, [0, 0.5, 0]),
     ...Array.from({ length: 5 }, (_, i) => ring(`coil ${id} winding ${i}`, 0.86, mat.copper, [0, 0.18 + i * 0.16, 0], [Math.PI / 2, 0, 0], 0.075)),
     ...Array.from({ length: 4 }, (_, i) => {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -206,7 +207,7 @@ function coreVessel(): AuraNodeInput[] {
   const [cx, cy, cz] = CORE_POSITION;
   return [
     cyl("core cradle", 0.96, 0.12, mat.gunmetal, [cx, cy - 0.46, cz]),
-    cyl("core cradle collar", 0.6, 0.1, mat.steel, [cx, cy - 0.38, cz]),
+    cyl("core cradle collar", 0.6, 0.1, mat.titanium, [cx, cy - 0.38, cz]),
     cyl("core conduit left", 0.07, 0.5, mat.ionDim, [cx - 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
     cyl("core conduit right", 0.07, 0.5, mat.ionDim, [cx + 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
     primitives.sphere({ name: "core glass shell", material: mat.glass, castShadow: false, params: { widthSegments: 48, heightSegments: 32 } }).position(cx, cy, cz).scale(0.74),
@@ -214,9 +215,9 @@ function coreVessel(): AuraNodeInput[] {
       .position(cx, cy, cz)
       .scale(0.34)
       .runtime(game.runtimeNode("core-heart", { tags: ["core", "sim-driven"] })),
-    cyl("core cap", 0.3, 0.1, mat.steel, [cx, cy + 0.4, cz]),
+    cyl("core cap", 0.3, 0.1, mat.titanium, [cx, cy + 0.4, cz]),
     group("core vessel", [
-      ring("core gyro ring outer", 0.98, mat.steel, [0, 0, 0], [0, 0, 0], 0.045),
+      ring("core gyro ring outer", 0.98, mat.titanium, [0, 0, 0], [0, 0, 0], 0.045),
       ring("core gyro ring inner", 0.86, mat.copper, [0, 0, 0], [0, Math.PI / 2, 0], 0.05)
     ], { position: [cx, cy, cz] }).runtime(game.runtimeNode("core-vessel", { tags: ["core", "sim-driven"] }))
   ];
@@ -266,8 +267,8 @@ function warningPylon(side: -1 | 1): AuraNodeInput[] {
       .position(x, y0 + 1.25, z)
       .scale(0.2)
       .runtime(game.runtimeNode(`beacon-${id}`, { tags: ["beacon", "sim-driven"] })),
-    ring(`pylon ${id} beacon cage`, 0.3, mat.steel, [x, y0 + 1.25, z], [Math.PI / 2, 0, 0], 0.05),
-    cyl(`pylon ${id} cap`, 0.12, 0.05, mat.steel, [x, y0 + 1.37, z])
+    ring(`pylon ${id} beacon cage`, 0.3, mat.titanium, [x, y0 + 1.25, z], [Math.PI / 2, 0, 0], 0.05),
+    cyl(`pylon ${id} cap`, 0.12, 0.05, mat.titanium, [x, y0 + 1.37, z])
   ];
 }
 
@@ -377,7 +378,7 @@ export function boardFrameNodes(): AuraNodeInput[] {
   const rx = -boardOrigin.x + halfRail;
   const front = railDepth / 2 + 0.012;
   return [
-    box("well backplate", [subjectWidth, subjectHeight, 0.06], material.pbr({ name: "well backplate", color: "#070910", roughness: 0.4, metalness: 0.4 }), [0, boardCenterY, -0.16]),
+    box("well backplate", [subjectWidth, subjectHeight, 0.06], material.powderCoat({ name: "well backplate", color: "#070910", roughness: 0.42, metalness: 0.35 }), [0, boardCenterY, -0.16]),
     rb("well rail left", [railSize, subjectHeight, railDepth], mat.gunmetal, [-rx, boardCenterY, 0], { castShadow: false }),
     rb("well rail right", [railSize, subjectHeight, railDepth], mat.gunmetal, [rx, boardCenterY, 0], { castShadow: false }),
     rb("well rail floor", [subjectWidth, railSize, railDepth], mat.gunmetal, [0, boardOrigin.y - halfRail, 0], { castShadow: false }),
@@ -446,7 +447,7 @@ export function settledTransforms(board: Board): { body: AuraTransformSpec[]; co
 }
 
 /** 6.0 pass 2: a faint self-glow in each cell's own hue (instance colour drives base and emissive) under the lacquer. */
-export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06, emissive: "#ffffff", emissiveIntensity: 0.28 });
+export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06, emissive: "#ffffff", emissiveIntensity: 0.28, practical: true });
 export function cellCoreMaterial(intensity = 2.2) {
   return material.neon({ name: "cell core", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: intensity });
 }

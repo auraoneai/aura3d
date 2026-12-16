@@ -183,9 +183,14 @@ function printedBed(): AuraMaterialSpec {
 export const CABINET_LACQUER = material.lacquer({ name: "cabinet black lacquer", color: "#0a0810", roughness: 0.2, clearcoat: 1, envMapIntensity: 0.55 });
 /** Inner side boards: deep plum lacquer (a real cabinet's printed side art reads dark, never light grey). */
 const SIDEBOARD_LACQUER = material.pbr({ name: "cabinet sideboard plum satin", color: "#1a0a1d", roughness: 0.62, metallic: 0, envMapIntensity: 0.3 });
-/** Polished gold for rails, bezels and caps (a true metal, smooth: no procedural brushed maps). */
-export const VAULT_BRASS_RAIL = material.metal({ name: "vault polished gold", color: "#e0ac48", roughness: 0.2 });
-const GOLD_DEEP = material.metal({ name: "vault antique gold", color: "#a8741f", roughness: 0.32 });
+/** Machined gold for rails, bezels, bumper crowns and vault hardware (seamless toroidal lathe-turned grain). */
+export const VAULT_BRASS_RAIL = material.turnedMetal({
+  name: "vault polished gold",
+  color: "#e0ac48",
+  roughness: 0.22,
+  normal: material.proceduralTextures.radialBrushed({ scale: 18, strength: 0.34, contrast: 0.68 })
+});
+const GOLD_DEEP = material.turnedMetal({ name: "vault antique gold", color: "#a8741f", roughness: 0.28 });
 export const PINBALL_CHROME = material.chrome({ name: "pinball mirror steel", color: "#f8fafc", roughness: 0.03 });
 /**
  * §4.2.8 readability: the in-play ball is bright chrome with a cyan fresnel rim, so it reads against the dark
@@ -207,10 +212,12 @@ export const PINBALL_HERO_CHROME: AuraMaterialSpec = {
   rim: { color: "#e6fcff", power: 1.4, intensity: 2.6 }
 };
 const GUIDE_CHROME = material.chrome({ name: "lane guide chrome", color: "#dfe5ee", roughness: 0.12 });
-const VAULT_STEEL = material.metal({ name: "vault door steel", color: "#8a929f", roughness: 0.34 });
+const BUMPER_TITANIUM = material.anodizedTitanium({ name: "bumper anodized titanium", color: "#a5b8d0", roughness: 0.22, iridescence: 0.85, envMapIntensity: 1.5 });
+const VAULT_STEEL = material.turnedMetal({ name: "vault door steel", color: "#8a929f", roughness: 0.28 });
 /** Plain spec (no preset defaults) so `metallic` reaches the imported strongroom material. */
 const STRONGROOM_STEEL: AuraMaterialSpec = { name: "strongroom satin steel", color: "#9aa2ae", metallic: 0.9, roughness: 0.38, clearcoat: 0 };
-const VAULT_STEEL_DARK = material.metal({ name: "vault frame dark steel", color: "#3b414c", roughness: 0.42 });
+const VAULT_STEEL_DARK = material.castIron({ name: "vault frame dark steel", color: "#3b414c", roughness: 0.46, envMapIntensity: 1.1 });
+const VAULT_TREAD_PLATE = material.diamondPlate({ name: "vault diamond-plate trim", color: "#2d3340", roughness: 0.34, envMapIntensity: 1.2 });
 const RUBBER_WHITE = material.rubber({ name: "rubber ring white", color: "#eeeae0", roughness: 0.62 });
 const SLING_PLASTIC = material.lacquer({ name: "slingshot magenta plastic", color: "#6e0f57", roughness: 0.22, clearcoat: 1 });
 /**
@@ -375,7 +382,7 @@ function cabinetNodes(): AuraNodeInput[] {
     box("cabinet-wall-back-trim", GOLD_DEEP, [0, y + 1.12, -4.2], [6.4, 0.03, 0.06], 0, false),
     ...backboxNodes(),
     box("cabinet-wall-front-body", CABINET_LACQUER, [0, y + 0.02, 5.6], [20, 0.5, 2.6]),
-    box("cabinet-apron", CABINET_LACQUER, [0, y + 0.13, 4.3], [5.9, 0.26, 0.32]),
+    box("cabinet-apron", VAULT_TREAD_PLATE, [0, y + 0.13, 4.3], [5.9, 0.26, 0.32]),
     bar("cabinet-front-rail", VAULT_BRASS_RAIL, [0, y + 0.29, 4.42], 6.05, 0.12, 0)
   );
   return out;
@@ -437,7 +444,7 @@ const BUMPERS = [
 function popBumperNodes(): AuraNodeInput[] {
   const y = VISUAL_Y_OFFSET;
   return BUMPERS.flatMap(({ tag, x, z }) => [
-    cylinder(`bumper-skirt-${tag}`, GUIDE_CHROME, [x, y + 0.025, z], [0.64, 0.05, 0.64], { radiusTop: 0.42, radiusBottom: 0.5 }),
+    cylinder(`bumper-skirt-${tag}`, BUMPER_TITANIUM, [x, y + 0.025, z], [0.64, 0.05, 0.64], { radiusTop: 0.42, radiusBottom: 0.5 }),
     cylinder(`bumper-body-${tag}`, BUMPER_BODY, [x, y + 0.12, z], [0.46, 0.15, 0.46]),
     lamp("torus", `bumper-ring-${tag}`, BUMPER_NEON_RING, [x, y + 0.16, z], [0.62, 0.62, 1.6], [Math.PI / 2, 0, 0]),
     cylinder(`bumper-cap-${tag}`, BUMPER_CAP, [x, y + 0.24, z], [0.52, 0.06, 0.52], { radiusTop: 0.46, radiusBottom: 0.5 }),
@@ -534,7 +541,7 @@ function wireRampNodes(): AuraNodeInput[] {
   const wire = (name: string, dx: number, lift: number): AuraNodeInput =>
     primitives.tube({
       name,
-      material: GUIDE_CHROME,
+      material: BUMPER_TITANIUM,
       castShadow: true,
       receiveShadow: true,
       params: { path: path(dx).map(([px, py, pz]) => [px, py + lift, pz] as Vec3), radius: 0.011, tubularSegments: 96, radialSegments: 8 }
@@ -595,8 +602,8 @@ function vaultFrameNodes(): AuraNodeInput[] {
   out.push(
     box("vault-arch-crown", VAULT_BRASS_RAIL, VAULT_ARCH_CROWN.at, VAULT_ARCH_CROWN.size),
     lamp("box", "vault-portal-trim", VAULT_PORTAL_NEON, VAULT_PORTAL_TRIM.at, VAULT_PORTAL_TRIM.size),
-    // Chamber floor: dark steel tread plate inside the mouth.
-    box("vault-chamber-floor", VAULT_STEEL_DARK, [0, y + 0.004, -3.66], [0.6, 0.008, 0.68], 0, false)
+    // Chamber floor: dark steel diamond-plate tread inside the mouth.
+    box("vault-chamber-floor", VAULT_TREAD_PLATE, [0, y + 0.004, -3.66], [0.6, 0.008, 0.68], 0, false)
   );
   return out;
 }

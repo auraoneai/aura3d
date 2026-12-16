@@ -358,6 +358,18 @@ export function buildWorld(_options: WorldOptions): World {
         .runtime({ id })
     );
   };
+  const addMaterialBatch = (id: string, batch: Batch, mat: ReturnType<typeof material.pbr>, castShadow = false, receiveShadow = false): void => {
+    builder.add(
+      geometry
+        .custom(batch.geometry(), {
+          name: id,
+          material: mat,
+          castShadow,
+          receiveShadow
+        })
+        .runtime({ id })
+    );
+  };
 
   add(
     "sky",
@@ -453,11 +465,11 @@ export function buildWorld(_options: WorldOptions): World {
   const deckWarm = new Batch(translateMesh(deckHalfMesh(), -DECK_WIDTH / 4, 0, 0), CONFIG.POOL_SEGMENTS, LINEAR.deckWarm, ROAD_FRAME_BOUNDS);
   const deckCool = new Batch(translateMesh(deckHalfMesh(), DECK_WIDTH / 4, 0, 0), CONFIG.POOL_SEGMENTS, LINEAR.deckCoolDim, ROAD_FRAME_BOUNDS);
   const rails = new Batch(arenaBezelRailMesh(SEG_LEN), CONFIG.POOL_SEGMENTS * 2, LINEAR.railWarm, ROAD_FRAME_BOUNDS);
-  const dashes = new Batch(dashMesh(), 60, LINEAR.dash, ROAD_FRAME_BOUNDS);
+  const dashes = new Batch(dashMesh(), 60, null, ROAD_FRAME_BOUNDS);
   addBatch("deck-warm", deckWarm, deckSpec(), false, true);
   addBatch("deck-cool", deckCool, deckSpec(), false, true);
   addBatch("rails", rails, toonSpec([1, 1, 1], undefined, [0, 0, 0], true), false, true);
-  addBatch("dashes", dashes, toonSpec([1, 1, 1], undefined, [0, 0, 0], true), false, false);
+  addMaterialBatch("dashes", dashes, material.ceramicTile({ color: LOOK.dash, roughness: 0.22, clearcoat: 0.65, envMapIntensity: 1.15 }), false, false);
 
   const orbs = new Batch(dipoleCollectorOrbMesh(ORB_RADIUS), CONFIG.POOL_ORBS, LINEAR.red, CORRIDOR_BOUNDS);
   addBatch("orbs", orbs, plasmaOrbSpec({ withTone: true, iridescence: 1 }), true, false);
@@ -469,8 +481,8 @@ export function buildWorld(_options: WorldOptions): World {
   addBatch("orbs-minus", orbsMinus, flatSpec([1, 1, 1], 0.96, true), false, false);
   const orbShadows = new Batch(shadowMesh(), CONFIG.POOL_ORBS, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("orb-shadows", orbShadows, shadowSpec(), false, false);
-  const powerups = new Batch(crownPrismGemMesh(GEM_RADIUS), CONFIG.POOL_POWERUPS, LINEAR.gold, CORRIDOR_BOUNDS);
-  addBatch("powerups", powerups, plasmaOrbSpec({ withTone: true, iridescence: 1.2 }), true, false);
+  const powerups = new Batch(crownPrismGemMesh(GEM_RADIUS), CONFIG.POOL_POWERUPS, null, CORRIDOR_BOUNDS);
+  addMaterialBatch("powerups", powerups, material.opal({ scale: 5.5, flash: 1.05, seed: 3, body: "#e8f4ff" }), true, false);
   const particles = new Batch(particleMesh(), CONFIG.POOL_PARTICLES, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatch("particles", particles, toonSpec([1, 1, 1], undefined, [0, 0, 0], true), false, false);
   const plasmaBursts = new Batch(PLASMA_FRAMES[0]!, PLASMA_POOL, [1, 1, 1], CORRIDOR_BOUNDS);

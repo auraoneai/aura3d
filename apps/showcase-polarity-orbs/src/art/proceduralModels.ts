@@ -81,54 +81,52 @@ const TAU = Math.PI * 2;
 // 1. Magnetosphere Laboratory Physical Material Palette
 // ---------------------------------------------------------------------------
 
-/** Warm oxygen-free wound copper for Tesla secondary drums, helical primaries & exciter coils. */
-export const MAT_WOUND_COPPER: AuraMaterialSpec = material.brushedMetal({
+/** Warm oxygen-free lathe-turned wound copper for Tesla secondary drums, helical primaries & exciter coils. */
+export const MAT_WOUND_COPPER: AuraMaterialSpec = material.turnedMetal({
   name: "po wound tesla copper",
   color: "#dc7c3e",
   roughness: 0.25,
   anisotropy: 0.9,
-  anisotropyRotation: 0,
   envMapIntensity: 1.85,
   emissive: "#c86228",
   emissiveIntensity: 0.08
 });
 
-/** Precision CNC-machined anisotropic brushed titanium for gyro channels, bezels & gantries. */
-export const MAT_BRUSHED_TITANIUM: AuraMaterialSpec = material.brushedMetal({
+/** Precision CNC-machined anodized titanium for gyro channels, bezels & gantries. */
+export const MAT_BRUSHED_TITANIUM: AuraMaterialSpec = material.anodizedTitanium({
   name: "po brushed gyro titanium",
   color: "#cfdbe9",
   roughness: 0.22,
-  anisotropy: 0.88,
-  anisotropyRotation: 1.5708,
   envMapIntensity: 1.8,
   emissive: "#b8cae0",
   emissiveIntensity: 0.04
 });
 
-/** Dark anodized silicon-steel structural pedestal & yoke alloy. */
-export const MAT_LAMINATED_STEEL: AuraMaterialSpec = material.brushedMetal({
+/** Honed dark architectural terrazzo pedestal plinths & flux-gate bases. */
+export const MAT_LAMINATED_STEEL: AuraMaterialSpec = material.terrazzo({
   name: "po laminated steel pedestal",
   color: "#556276",
   roughness: 0.3,
-  anisotropy: 0.82,
-  anisotropyRotation: 1.5708,
-  envMapIntensity: 1.65,
+  metallic: 0.38,
+  clearcoat: 0.34,
+  clearcoatRoughness: 0.14,
+  envMapIntensity: 1.5,
   emissive: "#485468",
   emissiveIntensity: 0.035
 });
 
 /** Mirror-ground ferromagnetic silver pole shoes & spun high-voltage corona toroid top-loads. */
-export const MAT_POLE_SILVER: AuraMaterialSpec = material.studioMetal({
+export const MAT_POLE_SILVER: AuraMaterialSpec = material.turnedMetal({
   name: "po silver pole shoe chrome",
   color: "#edf4fc",
-  roughness: 0.12,
+  roughness: 0.14,
   envMapIntensity: 1.95,
   emissive: "#d4e6fa",
   emissiveIntensity: 0.045
 });
 
-/** High-voltage glazed white porcelain ceramic for warm-pole HV shed insulators. */
-export const MAT_HV_CERAMIC_WHITE: AuraMaterialSpec = material.ceramic({
+/** High-voltage glazed white porcelain ceramic tile for warm-pole HV shed insulators & pillars. */
+export const MAT_HV_CERAMIC_WHITE: AuraMaterialSpec = material.ceramicTile({
   name: "po hv glazed white ceramic",
   color: "#eef6ff",
   roughness: 0.16,
@@ -139,8 +137,8 @@ export const MAT_HV_CERAMIC_WHITE: AuraMaterialSpec = material.ceramic({
   emissiveIntensity: 0.04
 });
 
-/** High-voltage glazed ice-cyan porcelain ceramic for cool-pole HV shed insulators. */
-export const MAT_HV_CERAMIC_CYAN: AuraMaterialSpec = material.ceramic({
+/** High-voltage glazed ice-cyan porcelain ceramic tile for cool-pole HV shed insulators & pillars. */
+export const MAT_HV_CERAMIC_CYAN: AuraMaterialSpec = material.ceramicTile({
   name: "po hv glazed cyan ceramic",
   color: "#bceeff",
   roughness: 0.16,
@@ -205,16 +203,16 @@ export const MAT_BASALT_COOL: AuraMaterialSpec = material.matteClay({
   roughness: 0.84
 });
 
-export const MAT_ISLAND_CAP_WARM: AuraMaterialSpec = material.matteClay({
+export const MAT_ISLAND_CAP_WARM: AuraMaterialSpec = material.terrazzo({
   name: "po warm basalt terrace cap",
   color: "#523248",
-  roughness: 0.76
+  roughness: 0.42
 });
 
-export const MAT_ISLAND_CAP_COOL: AuraMaterialSpec = material.matteClay({
+export const MAT_ISLAND_CAP_COOL: AuraMaterialSpec = material.terrazzo({
   name: "po cool basalt terrace cap",
   color: "#284c6c",
-  roughness: 0.76
+  roughness: 0.42
 });
 
 /** Practical dipole plasma & glowing Tesla corona emissives (`practical: true` for auditArtDirection). */
@@ -263,17 +261,18 @@ export const MAT_CRYSTAL_PRISM_COOL: AuraMaterialSpec = material.physical({
   emissiveIntensity: 0.32
 });
 
-/** Dedicated `clearcoat: 0, sheen: 0` materials for `> 16` corridor `instances.custom` batches. */
-export const MAT_INST_BEZEL_ALLOY: AuraMaterialSpec = material.studioMetal({
+/** Dedicated `clearcoat: 0, sheen: 0` microstructure materials for `> 16` corridor `instances.custom` batches. */
+export const MAT_INST_BEZEL_ALLOY: AuraMaterialSpec = material.terrazzo({
   name: "po instanced steel bezel pedestal",
   color: "#606e82",
-  roughness: 0.28,
-  envMapIntensity: 1.65,
+  roughness: 0.3,
+  metallic: 0.32,
+  envMapIntensity: 1.45,
   clearcoat: 0,
   sheen: 0
 });
 
-export const MAT_INST_COPPER_BUS: AuraMaterialSpec = material.studioMetal({
+export const MAT_INST_COPPER_BUS: AuraMaterialSpec = material.turnedMetal({
   name: "po instanced copper winding busbar",
   color: "#dc7c3e",
   roughness: 0.26,
@@ -284,7 +283,7 @@ export const MAT_INST_COPPER_BUS: AuraMaterialSpec = material.studioMetal({
   sheen: 0
 });
 
-export const MAT_INST_CERAMIC_POST: AuraMaterialSpec = material.matteClay({
+export const MAT_INST_CERAMIC_POST: AuraMaterialSpec = material.ceramicTile({
   name: "po instanced ceramic insulator post",
   color: "#e6f4ff",
   roughness: 0.22,
@@ -292,47 +291,47 @@ export const MAT_INST_CERAMIC_POST: AuraMaterialSpec = material.matteClay({
   sheen: 0
 });
 
-/** Soft satin hero gyro-collar & gimbal materials (`clearcoat: 0`, low `envMapIntensity` for zero HDRI streaks). */
-const MAT_HERO_SATIN_TITANIUM: AuraMaterialSpec = material.pbr({
+/** Soft satin hero gyro-collar & gimbal microstructure materials (`clearcoat: 0`, controlled `envMapIntensity`). */
+const MAT_HERO_SATIN_TITANIUM: AuraMaterialSpec = material.anodizedTitanium({
   name: "po hero satin titanium",
   color: "#cfdbe9",
-  roughness: 0.48,
-  metallic: 0.58,
+  roughness: 0.36,
+  metallic: 0.74,
   clearcoat: 0,
-  envMapIntensity: 0.12,
+  envMapIntensity: 0.38,
   emissive: "#b8cae0",
   emissiveIntensity: 0.04
 });
 
-const MAT_HERO_SATIN_SILVER: AuraMaterialSpec = material.pbr({
+const MAT_HERO_SATIN_SILVER: AuraMaterialSpec = material.turnedMetal({
   name: "po hero satin silver",
   color: "#edf4fc",
-  roughness: 0.46,
-  metallic: 0.62,
+  roughness: 0.32,
+  metallic: 0.82,
   clearcoat: 0,
-  envMapIntensity: 0.14,
+  envMapIntensity: 0.42,
   emissive: "#d4e6fa",
   emissiveIntensity: 0.045
 });
 
-const MAT_HERO_SATIN_COPPER: AuraMaterialSpec = material.pbr({
+const MAT_HERO_SATIN_COPPER: AuraMaterialSpec = material.turnedMetal({
   name: "po hero satin copper",
   color: "#dc7c3e",
-  roughness: 0.5,
-  metallic: 0.56,
+  roughness: 0.36,
+  metallic: 0.78,
   clearcoat: 0,
-  envMapIntensity: 0.12,
+  envMapIntensity: 0.38,
   emissive: "#c86228",
   emissiveIntensity: 0.06
 });
 
-const MAT_HERO_SATIN_CERAMIC: AuraMaterialSpec = material.pbr({
+const MAT_HERO_SATIN_CERAMIC: AuraMaterialSpec = material.ceramicTile({
   name: "po hero satin ceramic",
   color: "#eef6ff",
-  roughness: 0.52,
+  roughness: 0.34,
   metallic: 0.06,
   clearcoat: 0,
-  envMapIntensity: 0.1,
+  envMapIntensity: 0.32,
   emissive: "#dcecff",
   emissiveIntensity: 0.04
 });
@@ -1353,15 +1352,15 @@ export const CORRIDOR_HARDWARE = {
   bus: { x: 5.92, toroidR: 0.38 + 0.078, insulatorR: 0.28 }
 } as const;
 
-/** Matte-satin titanium for overhead flux-gate arches (low anisotropy prevents moiré striping at chase distance). */
-const MAT_GATE_TITANIUM: AuraMaterialSpec = material.pbr({
+/** Satin anodized titanium for overhead flux-gate arches (thin-film oxide iridescence without moiré). */
+const MAT_GATE_TITANIUM: AuraMaterialSpec = material.anodizedTitanium({
   name: "po gate satin titanium",
   color: "#b8c7dc",
-  roughness: 0.38,
-  metalness: 0.72,
-  clearcoat: 0.15,
-  clearcoatRoughness: 0.35,
-  envMapIntensity: 1.25
+  roughness: 0.34,
+  metalness: 0.78,
+  clearcoat: 0.22,
+  clearcoatRoughness: 0.28,
+  envMapIntensity: 1.3
 });
 
 function buildCorridorArchedFluxGatesNode(groupId: string): AuraNodeBuilder<AuraSceneNode> {

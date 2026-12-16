@@ -73,7 +73,17 @@ export type AuraProceduralTextureKind =
   | "cast-iron-normal"
   | "tooled-leather-normal"
   | "asphalt-aggregate-normal"
-  | "verdigris-patina-roughness";
+  | "verdigris-patina-roughness"
+  /** 6.2.1 architectural, industrial & organic seamless toroidal PBR surface textures. */
+  | "carbon-fiber-twill-normal"
+  | "diamond-plate-normal"
+  | "brick-masonry-normal"
+  | "ceramic-tile-normal"
+  | "marble-vein-roughness"
+  | "terrazzo-aggregate-roughness"
+  | "woven-fabric-normal"
+  | "tree-bark-normal"
+  | "sand-ripples-normal";
 
 export interface AuraProceduralTextureSpec {
   readonly kind: "aura-procedural-texture";

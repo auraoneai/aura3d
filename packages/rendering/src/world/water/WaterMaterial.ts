@@ -212,7 +212,9 @@ fn a3dWaterNormal(waveNormal: vec3<f32>, xz: vec2<f32>, time: f32) -> vec3<f32> 
     speed *= 1.08;
   }
   gradient -= a3dWaterFlow(xz, time) * 0.6;
-  gradient *= aura.u_normalScale * 0.35;
+  let camDist = length(xz - aura.u_cameraPosition.xz);
+  let distFade = 1.0 / (1.0 + camDist * 0.0085);
+  gradient *= clamp(aura.u_normalScale, 0.0, 2.5) * 0.35 * distFade;
   return normalize(vec3<f32>(waveNormal.x - gradient.x, waveNormal.y, waveNormal.z - gradient.y));
 }
 fn a3dWaterFresnel(n: vec3<f32>, V: vec3<f32>) -> f32 { return 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0); }

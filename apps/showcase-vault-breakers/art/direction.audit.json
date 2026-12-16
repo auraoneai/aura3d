@@ -304,7 +304,7 @@
         "practical": false
       },
       {
-        "name": "cabinet black lacquer",
+        "name": "vault diamond-plate trim",
         "node": "cabinet-apron",
         "practical": false
       },
@@ -339,7 +339,7 @@
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "bumper-skirt-left",
         "practical": false
       },
@@ -351,11 +351,11 @@
       {
         "name": "bumper neon ring",
         "node": "bumper-ring-left",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 4.6,
         "practical": true
       },
       {
-        "name": "pop bumper pearl cap",
+        "name": "pop bumper pearl acrylic cap",
         "node": "bumper-cap-left",
         "practical": false
       },
@@ -370,7 +370,7 @@
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "bumper-skirt-right",
         "practical": false
       },
@@ -382,11 +382,11 @@
       {
         "name": "bumper neon ring",
         "node": "bumper-ring-right",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 4.6,
         "practical": true
       },
       {
-        "name": "pop bumper pearl cap",
+        "name": "pop bumper pearl acrylic cap",
         "node": "bumper-cap-right",
         "practical": false
       },
@@ -401,7 +401,7 @@
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "bumper-skirt-center",
         "practical": false
       },
@@ -413,11 +413,11 @@
       {
         "name": "bumper neon ring",
         "node": "bumper-ring-center",
-        "emissiveIntensity": 2.4,
+        "emissiveIntensity": 4.6,
         "practical": true
       },
       {
-        "name": "pop bumper pearl cap",
+        "name": "pop bumper pearl acrylic cap",
         "node": "bumper-cap-center",
         "practical": false
       },
@@ -444,7 +444,7 @@
       {
         "name": "slingshot neon accent",
         "node": "sling-neon-left",
-        "emissiveIntensity": 2.1,
+        "emissiveIntensity": 4,
         "practical": true
       },
       {
@@ -505,7 +505,7 @@
       {
         "name": "slingshot neon accent",
         "node": "sling-neon-right",
-        "emissiveIntensity": 2.1,
+        "emissiveIntensity": 4,
         "practical": true
       },
       {
@@ -744,17 +744,17 @@
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "wire-ramp-left-a",
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "wire-ramp-left-b",
         "practical": false
       },
       {
-        "name": "lane guide chrome",
+        "name": "bumper anodized titanium",
         "node": "wire-ramp-left-top",
         "practical": false
       },
@@ -1096,11 +1096,11 @@
       {
         "name": "vault portal neon",
         "node": "vault-portal-trim",
-        "emissiveIntensity": 2.3,
+        "emissiveIntensity": 4.4,
         "practical": true
       },
       {
-        "name": "vault frame dark steel",
+        "name": "vault diamond-plate trim",
         "node": "vault-chamber-floor",
         "practical": false
       },

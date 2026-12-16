@@ -348,8 +348,8 @@ function apexLookNode(): AuraSceneNode {
       fog: { color: sunset.fog.color, near: APEX_SCENE_FOG_PRESET.near, far: APEX_SCENE_FOG_PRESET.far },
       // AO-P1: the game's own grade replaces the look's (one grade stage); the white balance follows the time of day
       grade: { contrast: APEX_GRADE.contrast, saturation: APEX_GRADE.saturation, temperature: sunset.grade.temperature, tint: sunset.grade.tint },
-      // AO-P2 / 6.1.4: HDR threshold > 1.0 so brake lights, headlights, plumes and sun corona bloom cleanly without washing sunlit vans or tarmac
-      post: { bloom: { intensity: 0.66, threshold: 1.16, scatter: 0.56 } }
+      // AO-P2 / 6.2.1: HDR threshold 1.32 + moderated intensity/clampLuminance keeps brake bars, headlights, plumes and sun corona glowing while eliminating the grazing asphalt sun-reflection fireball.
+      post: { bloom: { intensity: 0.38, threshold: 1.32, scatter: 0.46 } }
     })
     .toJSON();
   const children = (look.children ?? []).map((child) => {
@@ -360,7 +360,7 @@ function apexLookNode(): AuraSceneNode {
       return { ...child, intensity: 1.05, radius: 0.9 } as AuraSceneNode;
     }
     if (child.kind === "effect" && child.name === "look bloom") {
-      return { ...child, intensity: 0.66, threshold: 1.16, scatter: 0.56, clampLuminance: 10 } as AuraSceneNode;
+      return { ...child, intensity: 0.38, threshold: 1.32, scatter: 0.46, clampLuminance: 4.5 } as AuraSceneNode;
     }
     if (child.kind === "effect" && child.name === "look fog") {
       return { ...child, mode: "linear", near: Math.max(150, APEX_SCENE_FOG_PRESET.near * 1.6), far: Math.max(520, APEX_SCENE_FOG_PRESET.far), maxOpacity: 0.26, affectsBackground: false } as unknown as AuraSceneNode; // fog `mode` is AuraHeightFogSpec["mode"] (engine FogNodeOptions), not the anti-alias mode AuraEffectNode declares
@@ -408,9 +408,9 @@ function buildRoadsterRushScene(): ReturnType<typeof scene> {
     // AO-L4: screen-space contact shadows from the sun replace the black disc under the hero (GU47 phase 4: 0.3 -> 0.7 m rays,
     // so the tyres and sills sit in the shadow instead of on it)
     .add(effects.contactShadows({ length: 0.75, thickness: 0.08, steps: 16, intensity: 1, lights: "sun" }))
-    // 6.1.4 per-pixel material-guided SSR: damp satin asphalt (roughness ~0.276 < 0.35) mirrors sunset sky, guardrails,
-    // traffic bodies, headlights, and crimson taillights cleanly while rough concrete barriers stay matte.
-    .add(effects.screenSpaceReflections({ intensity: 0.74, maxDistance: 60, roughness: 0.34, thickness: 0.3 }))
+    // 6.2.1 per-pixel material-guided SSR: damp satin asphalt (effective roughness ~0.30 < 0.36) mirrors sunset sky,
+    // guardrails, traffic bodies, headlights, and crimson taillights cleanly without compounding a blinding sun hotspot.
+    .add(effects.screenSpaceReflections({ intensity: 0.56, maxDistance: 60, roughness: 0.36, thickness: 0.3 }))
     // AO-P3 / AO-P4: motion blur (S7) and god rays through the haze (S4). art/post.ts switches both per tier: High and Ultra
     // only, never on a phone, and motion blur never under reduced motion. The inscatter density stays tiny: the look fog owns
     // the haze, this node only feeds the shafts (godRayDensity is decoupled from fog density, E-C EC-8).
@@ -916,8 +916,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     // A3 (lab only): `?backend=webgpu|auto` is forwarded now that every custom shader carries a WGSL twin (W6); absent,
     // the renderer options are exactly `{ quality: "auto" }` (WebGL2 default).
     renderer: { quality: "auto", ...lab.renderer },
-    // WP-06 Eevee AgX filmic output + subtle cinema-warm 3D strip LUT + dither; lab `?gamut=p3` merges cleanly.
-    output: { toneMapping: "agx", exposure: 1.22, dither: true, lut: { ...cinemaWarmLut, intensity: 0.22 }, ...lab.output } as never,
+    // WP-06 / 6.2.1 AgX filmic output + subtle cinema-warm 3D strip LUT + dither; exposure 1.08 prevents white specular clipping on damp asphalt.
+    output: { toneMapping: "agx", exposure: 1.08, dither: true, lut: { ...cinemaWarmLut, intensity: 0.22 }, ...lab.output } as never,
     // `?worker=1` (lab, default off): render in a worker; the game loop stays on the main thread. Fallback kept.
     ...(lab.worker ? { worker: lab.worker } : {}),
     qualityRebuild: { flags: ["game"] }
@@ -1270,8 +1270,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     wetRutsHandle.setUniform?.("rutSkyColor", look.skyMid as never);
     wetRutsHandle.setUniform?.("rutSunColor", look.sunColor as never);
     wetRutsHandle.setUniform?.("rutSunDir", look.sunDir as never);
-    // 6.1.4 uplift: subtle tire-track sheen complementing real per-pixel SSR without blowing out sunlit lanes
-    wetRutsHandle.setUniform?.("rutSunGain", round3(0.06 * (1 - look.nightAmount * 0.72)) as never);
+    // 6.2.1 uplift: subtle tire-track sheen complementing real per-pixel SSR without blowing out sunlit lanes
+    wetRutsHandle.setUniform?.("rutSunGain", round3(0.032 * (1 - look.nightAmount * 0.72)) as never);
 
     // AO-E2: the haze floor takes the row's haze colour and window-speck strength (cool lavender haze, no red-pink floor)
     const groundHex = lerpHexColor("#14141c", "#07080d", tod);

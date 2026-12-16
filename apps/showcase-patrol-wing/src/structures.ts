@@ -9,27 +9,28 @@ import { geometry, material, primitives, text3D, type AuraNodeInput } from "@aur
 import { latheGeometry } from "@aura3d/engine/procedural";
 import { worldHeight as islandHeight } from "./gameplay/terrain";
 
-const CONCRETE = material.pbr({ name: "base concrete", color: "#8d877c", roughness: 0.92, metalness: 0 });
-const CONCRETE_DARK = material.pbr({ name: "base concrete stained", color: "#6c665d", roughness: 0.95, metalness: 0 });
-const SHEET_CREAM = material.pbr({ name: "hangar painted sheet cream", color: "#cdbf9f", roughness: 0.62, metalness: 0.05, clearcoat: 0.2, clearcoatRoughness: 0.5, doubleSided: true });
-const SHEET_SHADE = material.pbr({ name: "hangar sheet rib shade", color: "#b1a385", roughness: 0.66, metalness: 0.05 });
-const OXIDE_ROOF = material.pbr({ name: "hangar oxide roof", color: "#8f3f28", roughness: 0.58, metalness: 0.1, clearcoat: 0.25, clearcoatRoughness: 0.45 });
-const STEEL_DARK = material.pbr({ name: "structural steel dark", color: "#3a3c3e", roughness: 0.5, metalness: 0.75 });
-const STEEL_RIB = material.pbr({ name: "hangar rib steel", color: "#5b5650", roughness: 0.48, metalness: 0.7 });
-const DOOR_PANEL = material.pbr({ name: "hangar door panel olive", color: "#4f5a3f", roughness: 0.64, metalness: 0.2 });
+const CONCRETE = material.asphalt({ name: "base concrete", color: "#8d877c", roughness: 0.88, normalScale: 0.42 });
+const CONCRETE_DARK = material.asphalt({ name: "base concrete stained", color: "#6c665d", roughness: 0.92, normalScale: 0.5 });
+const SHEET_CREAM = material.powderCoat({ name: "hangar painted sheet cream", color: "#cdbf9f", roughness: 0.56, metallic: 0.12, clearcoat: 0.24, clearcoatRoughness: 0.42, doubleSided: true });
+const SHEET_SHADE = material.powderCoat({ name: "hangar sheet rib shade", color: "#b1a385", roughness: 0.62, metallic: 0.12, clearcoat: 0.18, clearcoatRoughness: 0.48 });
+const OXIDE_ROOF = material.galvanizedZinc({ name: "hangar oxide roof", color: "#8f3f28", roughness: 0.56, metallic: 0.32, clearcoat: 0.2, clearcoatRoughness: 0.45 });
+const STEEL_DARK = material.castIron({ name: "structural steel dark", color: "#3a3c3e", roughness: 0.54, metallic: 0.82 });
+const STEEL_RIB = material.galvanizedZinc({ name: "hangar rib steel", color: "#5b5650", roughness: 0.48, metallic: 0.78 });
+const WALKWAY_DECK = material.diamondPlate({ name: "steel walkway diamond plate", color: "#5b626b", roughness: 0.38, metallic: 0.88 });
+const DOOR_PANEL = material.powderCoat({ name: "hangar door panel olive", color: "#4f5a3f", roughness: 0.58, metallic: 0.2, clearcoat: 0.32, clearcoatRoughness: 0.38 });
 const HAZARD_AMBER = material.pbr({ name: "hazard stripe amber", color: "#e0a22c", roughness: 0.55, metalness: 0 });
 const HAZARD_BLACK = material.pbr({ name: "hazard stripe black", color: "#1d1c1b", roughness: 0.6, metalness: 0 });
 const INTERIOR = material.pbr({ name: "hangar interior shadow", color: "#15130f", roughness: 0.95, metalness: 0 });
 const GLASS = material.pbr({ name: "window glass", color: "#2b3a44", roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04 });
-const SIGN_BOARD = material.pbr({ name: "hangar sign board", color: "#1f2a33", roughness: 0.55, metalness: 0.1 });
+const SIGN_BOARD = material.powderCoat({ name: "hangar sign board", color: "#1f2a33", roughness: 0.52, metallic: 0.12 });
 const SIGN_LETTER = material.pbr({ name: "hangar sign lettering", color: "#f1e6cc", roughness: 0.5, metalness: 0 });
-const TOWER_RED = material.pbr({ name: "tower paint signal red", color: "#b3321f", roughness: 0.55, metalness: 0.15 });
-const TOWER_WHITE = material.pbr({ name: "tower paint white", color: "#e8e2d6", roughness: 0.55, metalness: 0.1 });
-const DISH = material.pbr({ name: "radar dish aluminium", color: "#c9cdd0", roughness: 0.32, metalness: 0.85, doubleSided: true });
-const TANK_PAINT = material.pbr({ name: "fuel tank cream paint", color: "#c9bb98", roughness: 0.5, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.35 });
-const TANK_BAND = material.pbr({ name: "fuel tank band red", color: "#9b2f21", roughness: 0.55, metalness: 0.1 });
-const PIPE = material.pbr({ name: "fuel pipe galvanised", color: "#8e9294", roughness: 0.4, metalness: 0.8 });
-const RUBBER = material.pbr({ name: "rubber", color: "#151515", roughness: 0.85, metalness: 0 });
+const TOWER_RED = material.powderCoat({ name: "tower paint signal red", color: "#b3321f", roughness: 0.52, metallic: 0.15 });
+const TOWER_WHITE = material.powderCoat({ name: "tower paint white", color: "#e8e2d6", roughness: 0.52, metallic: 0.1 });
+const DISH = material.galvanizedZinc({ name: "radar dish aluminium", color: "#c9cdd0", roughness: 0.34, metallic: 0.85, doubleSided: true });
+const TANK_PAINT = material.powderCoat({ name: "fuel tank cream paint", color: "#c9bb98", roughness: 0.46, metallic: 0.12, clearcoat: 0.42, clearcoatRoughness: 0.28 });
+const TANK_BAND = material.powderCoat({ name: "fuel tank band red", color: "#9b2f21", roughness: 0.5, metallic: 0.14, clearcoat: 0.35, clearcoatRoughness: 0.32 });
+const PIPE = material.galvanizedZinc({ name: "fuel pipe galvanised", color: "#9ba1a6", roughness: 0.44, metallic: 0.86 });
+const RUBBER = material.blackRubber({ name: "rubber", color: "#151515", roughness: 0.88 });
 const SOCK = material.pbr({ name: "windsock fabric orange", color: "#e1561f", roughness: 0.8, metalness: 0, doubleSided: true });
 const LAMP_RED = material.emissive({ name: "aviation lamp red", color: "#ff3b26", emissive: "#ff3b26", emissiveIntensity: 2.2 });
 const LAMP_AMBER = material.emissive({ name: "apron lamp amber", color: "#ffb04a", emissive: "#ff9a1f", emissiveIntensity: 1.6 });
@@ -306,7 +307,7 @@ export function radarTowerParts(name: string, x: number, z: number, height: numb
   }
   const top = at(0, height, 0);
   nodes.push(
-    primitives.box({ name: `${name}-platform`, material: STEEL_DARK, castShadow: true, receiveShadow: true })
+    primitives.box({ name: `${name}-platform`, material: WALKWAY_DECK, castShadow: true, receiveShadow: true })
       .position(top[0], top[1] + 0.05, top[2]).rotate(0, yaw, 0).scale([1.6, 0.1, 1.6]),
     primitives.box({ name: `${name}-cabin`, material: TOWER_WHITE, castShadow: true, receiveShadow: true })
       .position(top[0], top[1] + 0.42, top[2]).rotate(0, yaw, 0).scale([0.9, 0.65, 0.8]),
@@ -403,7 +404,7 @@ export function fuelDepotParts(name: string, x: number, z: number, yaw: number):
   }
   // Walkway between the tanks with a ladder and a rail.
   nodes.push(
-    primitives.box({ name: `${name}-walkway`, material: STEEL_DARK, castShadow: true }).position(...at(0, tankY + 0.55, 0)).rotate(0, yaw, 0).scale([2.4, 0.05, 0.36]),
+    primitives.box({ name: `${name}-walkway`, material: WALKWAY_DECK, castShadow: true }).position(...at(0, tankY + 0.55, 0)).rotate(0, yaw, 0).scale([2.4, 0.05, 0.36]),
     strut(`${name}-ladder-l`, at(-1.35, 0, -0.12), at(-1.2, tankY + 0.55, -0.12), 0.04, PIPE),
     strut(`${name}-ladder-r`, at(-1.35, 0, 0.12), at(-1.2, tankY + 0.55, 0.12), 0.04, PIPE),
     strut(`${name}-rail-a`, at(-1.2, tankY + 1.0, 0.16), at(1.2, tankY + 1.0, 0.16), 0.03, PIPE, false),
@@ -461,9 +462,9 @@ export function windsockParts(x: number, z: number, windYaw: number): AuraNodeIn
 
 // ------------------------------------------------------------------ drones --
 
-const DRONE_HULL = material.pbr({ name: "drone hull black", color: "#1b1c1f", roughness: 0.38, metalness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2 });
-const DRONE_PANEL = material.pbr({ name: "drone panel orange", color: "#e2611c", roughness: 0.45, metalness: 0.1, clearcoat: 0.5, clearcoatRoughness: 0.25 });
-const DRONE_METAL = material.pbr({ name: "drone machined metal", color: "#8b8f94", roughness: 0.3, metalness: 0.9 });
+const DRONE_HULL = material.carbonFiber({ name: "drone hull black", color: "#1b1c1f", roughness: 0.32, metallic: 0.38, clearcoat: 0.65, clearcoatRoughness: 0.16 });
+const DRONE_PANEL = material.powderCoat({ name: "drone panel orange", color: "#e2611c", roughness: 0.42, metallic: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.24 });
+const DRONE_METAL = material.galvanizedZinc({ name: "drone machined metal", color: "#8b8f94", roughness: 0.34, metallic: 0.88 });
 const DRONE_ROTOR = material.pbr({ name: "drone rotor blur", color: "#2a2a2c", roughness: 0.6, metalness: 0.2, opacity: 0.45 });
 const DRONE_EYE = material.emissive({ name: "drone sensor eye", color: "#ff7a1f", emissive: "#ff5a0a", emissiveIntensity: 2.4 });
 

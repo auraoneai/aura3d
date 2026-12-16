@@ -694,6 +694,11 @@
         "practical": false
       },
       {
+        "name": "steel walkway diamond plate",
+        "node": "airbase-steel-walkway-diamond-plate",
+        "practical": false
+      },
+      {
         "name": "fuel pipe galvanised",
         "node": "airbase-fuel-pipe-galvanised",
         "practical": false

@@ -265,7 +265,7 @@ function buildArenaFloorDeck(id: StageId, palette: StagePalette): readonly AuraS
     primitives
       .box({
         name: `${id}-ring-lip-front`,
-        material: material.brushedMetal({ color: palette.skyline, roughness: 0.28 }),
+        material: material.damascusSteel({ color: palette.skyline, roughness: 0.32, envMapIntensity: 1.05 }),
         castShadow: false,
         receiveShadow: true
       })
@@ -275,7 +275,7 @@ function buildArenaFloorDeck(id: StageId, palette: StagePalette): readonly AuraS
     primitives
       .box({
         name: `${id}-ring-lip-back`,
-        material: material.brushedMetal({ color: palette.skyline, roughness: 0.3 }),
+        material: material.damascusSteel({ color: palette.skyline, roughness: 0.34, envMapIntensity: 1.05 }),
         castShadow: false,
         receiveShadow: true
       })
@@ -506,8 +506,8 @@ function buildTrophyCabinets(): readonly AuraSceneNode[] {
   const box = (name: string, mat: AuraMaterialSpec, inst: Part[]) =>
     primitives.box({ name, material: mat, instances: inst, castShadow: false, receiveShadow: true }).toJSON();
   const gobletSpec = trophyGobletSpec();
-  const goldBatchMat = material.brushedMetal({ color: "#c99332", roughness: 0.29, clearcoat: 0, anisotropy: 0.34, envMapIntensity: 0.78 });
-  const silverBatchMat = material.metal({ color: "#bfc9d6", roughness: 0.3, clearcoat: 0, sheen: 0, envMapIntensity: 0.75 });
+  const goldBatchMat = material.turnedMetal({ color: "#c99332", roughness: 0.28, clearcoat: 0, envMapIntensity: 0.82 });
+  const silverBatchMat = material.damascusSteel({ color: "#bfc9d6", roughness: 0.3, clearcoat: 0, envMapIntensity: 0.8 });
   return [
     box("cr-cabinet-frame", IC_MATERIALS.rosewoodLacquer, frame),
     box("cr-cabinet-back", material.fabric({ color: "#3b0a12", roughness: 0.9, sheen: 0.24, sheenColor: "#6e1320", sheenRoughness: 0.76, envMapIntensity: 0.24 }), back),
@@ -536,12 +536,12 @@ function buildThronePlinth(): readonly AuraSceneNode[] {
     envMapIntensity: 0.62,
     ...floorDetailFields("crown-arena")
   });
-  const brass = material.brushedMetal({
+  const brass = material.patina({
     color: "#c99332",
-    roughness: 0.29,
+    roughness: 0.36,
+    metallic: 0.78,
     clearcoat: 0,
-    anisotropy: 0.34,
-    envMapIntensity: 0.78
+    envMapIntensity: 0.85
   });
   const velvet = material.fabric({
     color: "#520a14",
@@ -570,7 +570,7 @@ function buildThronePlinth(): readonly AuraSceneNode[] {
  */
 function buildCrownTheater(palette: StagePalette): readonly AuraSceneNode[] {
   const nodes: AuraSceneNode[] = [];
-  const steel = material.brushedMetal({ color: "#17141e", roughness: 0.38, clearcoat: 0, anisotropy: 0.28, envMapIntensity: 0.6 });
+  const steel = material.castIron({ color: "#17141e", roughness: 0.44, clearcoat: 0, envMapIntensity: 0.68 });
   const darkCloth = material.fabric({ color: "#0e0a12", roughness: 0.94, sheen: 0.12, sheenColor: "#241628", sheenRoughness: 0.86, envMapIntensity: 0.2 });
 
   nodes.push(

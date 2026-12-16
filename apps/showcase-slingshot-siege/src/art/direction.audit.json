@@ -606,10 +606,12 @@
         "practical": false
       },
       {
+        "name": "coastal driftwood",
         "node": "dressing-driftwood",
         "practical": false
       },
       {
+        "name": "quay timber bollard",
         "node": "dressing-rope-posts",
         "practical": false
       },
@@ -817,7 +819,7 @@
         "practical": false
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-0-pole material 2",
         "practical": false
       },
@@ -828,7 +830,7 @@
         "practical": true
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-0-hub",
         "practical": false
       },
@@ -881,7 +883,7 @@
         "practical": false
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-1-pole material 2",
         "practical": false
       },
@@ -892,7 +894,7 @@
         "practical": true
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-1-hub",
         "practical": false
       },
@@ -945,7 +947,7 @@
         "practical": false
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-2-pole material 2",
         "practical": false
       },
@@ -956,7 +958,7 @@
         "practical": true
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "v-mill-2-hub",
         "practical": false
       },
@@ -1020,7 +1022,7 @@
         "practical": false
       },
       {
-        "name": "turned naval brass",
+        "name": "weathered coastal bronze",
         "node": "flag-finials",
         "practical": false
       },

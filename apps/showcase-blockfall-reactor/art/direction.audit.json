@@ -51,7 +51,7 @@
         "practical": false
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "housing left body",
         "practical": false
       },
@@ -78,13 +78,13 @@
       {
         "name": "ion strip",
         "node": "housing left ion strip a",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "ion strip",
         "node": "housing left ion strip b",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
@@ -110,51 +110,51 @@
       {
         "name": "ion strip",
         "node": "housing left scan line",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "node": "housing left vent slat 0",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing left vent slat 1",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing left vent slat 2",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing left vent slat 3",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing left vent slat 4",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing left vent slat 5",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
-        "name": "gunmetal",
+        "name": "anodized reactor titanium",
         "node": "coil left lower flange",
         "practical": false
       },
       {
-        "name": "gunmetal",
+        "name": "anodized reactor titanium",
         "node": "coil left upper flange",
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "coil left spindle",
         "practical": false
       },
@@ -214,7 +214,7 @@
         "practical": false
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "housing right body",
         "practical": false
       },
@@ -241,13 +241,13 @@
       {
         "name": "ion strip",
         "node": "housing right ion strip a",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "ion strip",
         "node": "housing right ion strip b",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
@@ -273,51 +273,51 @@
       {
         "name": "ion strip",
         "node": "housing right scan line",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "node": "housing right vent slat 0",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing right vent slat 1",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing right vent slat 2",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing right vent slat 3",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing right vent slat 4",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "housing right vent slat 5",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
-        "name": "gunmetal",
+        "name": "anodized reactor titanium",
         "node": "coil right lower flange",
         "practical": false
       },
       {
-        "name": "gunmetal",
+        "name": "anodized reactor titanium",
         "node": "coil right upper flange",
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "coil right spindle",
         "practical": false
       },
@@ -377,7 +377,7 @@
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "core cradle collar",
         "practical": false
       },
@@ -404,12 +404,12 @@
         "practical": true
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "core cap",
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "core gyro ring outer",
         "practical": false
       },
@@ -431,18 +431,18 @@
       {
         "name": "ion strip",
         "node": "console left trim",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "console left desk top",
         "practical": false
       },
       {
         "name": "console screen",
         "node": "console left screen",
-        "emissiveIntensity": 0.75,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
@@ -451,14 +451,14 @@
         "practical": true
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "console left hood",
         "practical": false
       },
       {
         "name": "console screen",
         "node": "console left hood display",
-        "emissiveIntensity": 0.75,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
@@ -474,18 +474,18 @@
       {
         "name": "ion strip",
         "node": "console right trim",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "console right desk top",
         "practical": false
       },
       {
         "name": "console screen",
         "node": "console right screen",
-        "emissiveIntensity": 0.75,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
@@ -494,14 +494,14 @@
         "practical": true
       },
       {
-        "name": "obsidian lacquer",
+        "name": "obsidian powder coat",
         "node": "console right hood",
         "practical": false
       },
       {
         "name": "console screen",
         "node": "console right hood display",
-        "emissiveIntensity": 0.75,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
@@ -541,16 +541,16 @@
       },
       {
         "node": "pylon left beacon",
-        "emissiveIntensity": 0.6,
+        "emissiveIntensity": 1.8,
         "practical": true
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "pylon left beacon cage",
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "pylon left cap",
         "practical": false
       },
@@ -591,16 +591,16 @@
       },
       {
         "node": "pylon right beacon",
-        "emissiveIntensity": 0.6,
+        "emissiveIntensity": 1.8,
         "practical": true
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "pylon right beacon cage",
         "practical": false
       },
       {
-        "name": "machined steel",
+        "name": "anodized reactor titanium",
         "node": "pylon right cap",
         "practical": false
       },
@@ -639,17 +639,17 @@
       {
         "name": "ion strip",
         "node": "well plinth light",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "node": "discharge vents left",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
         "node": "discharge vents right",
-        "emissiveIntensity": 0.3,
+        "emissiveIntensity": 0.6,
         "practical": true
       },
       {
@@ -680,25 +680,25 @@
       {
         "name": "ion strip",
         "node": "well ion edge left",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "ion strip",
         "node": "well ion edge right",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "ion strip",
         "node": "well ion edge floor",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "ion strip",
         "node": "well ion edge lintel",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
@@ -724,24 +724,25 @@
       {
         "name": "well grid",
         "node": "well grid",
-        "emissiveIntensity": 0.28,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "cell lacquer",
         "node": "settled cell bodies",
-        "practical": false
+        "emissiveIntensity": 0.28,
+        "practical": true
       },
       {
         "name": "cell core",
         "node": "settled cell cores",
-        "emissiveIntensity": 0.85,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "active cell body 0",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -757,7 +758,7 @@
       {
         "name": "active I lacquer",
         "node": "active cell body 1",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -773,7 +774,7 @@
       {
         "name": "active I lacquer",
         "node": "active cell body 2",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -789,7 +790,7 @@
       {
         "name": "active I lacquer",
         "node": "active cell body 3",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -873,7 +874,7 @@
       {
         "name": "ion strip",
         "node": "hold bay lintel light",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
@@ -885,25 +886,25 @@
       {
         "name": "active I lacquer",
         "node": "hold cell 0",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "hold cell 1",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "hold cell 2",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "hold cell 3",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -919,7 +920,7 @@
       {
         "name": "ion strip",
         "node": "next bay lintel light",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 2.2,
         "practical": true
       },
       {
@@ -931,73 +932,73 @@
       {
         "name": "active I lacquer",
         "node": "next cell 0",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 1",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 2",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 3",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 4",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 5",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 6",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 7",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 8",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 9",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 10",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "active I lacquer",
         "node": "next cell 11",
-        "emissiveIntensity": 0.12,
+        "emissiveIntensity": 0.5,
         "practical": true
       }
     ],

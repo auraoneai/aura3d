@@ -106,37 +106,37 @@ export const SPRINT_MATERIALS = {
     clearcoatRoughness: 0.024,
     envMapIntensity: 1.44
   }),
-  creamCeramic: material.ceramic({
+  creamCeramic: material.ceramicTile({
     name: "sss-cream-ceramic",
-    color: "#fff4e2",
-    roughness: 0.2,
-    clearcoat: 0.82,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.22
+    color: "#f3e5ce",
+    roughness: 0.24,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 0.92
   }),
-  blushCeramic: material.ceramic({
+  blushCeramic: material.ceramicTile({
     name: "sss-blush-ceramic",
-    color: "#ffc2b8",
-    roughness: 0.22,
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.18
+    color: "#f7bab0",
+    roughness: 0.24,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 0.95
   }),
-  mintCeramic: material.ceramic({
+  mintCeramic: material.ceramicTile({
     name: "sss-mint-ceramic",
-    color: "#b8f2dc",
-    roughness: 0.22,
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.18
+    color: "#aee8d2",
+    roughness: 0.24,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 0.95
   }),
-  lilacCeramic: material.ceramic({
+  lilacCeramic: material.ceramicTile({
     name: "sss-lilac-ceramic",
-    color: "#decaff",
-    roughness: 0.22,
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.18
+    color: "#d6c0f7",
+    roughness: 0.24,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 0.95
   }),
   coralPaint: material.clearcoatPaint({
     name: "sss-coral-paint",
@@ -238,21 +238,18 @@ export const SPRINT_MATERIALS = {
     clearcoat: 0,
     sheen: 0
   }),
-  timberBarkPbr: material.pbr({
+  timberBarkPbr: material.bark({
     name: "sss-timber-bark",
     color: "#8e5f44",
-    roughness: 0.84,
-    metallic: 0,
-    clearcoat: 0,
-    sheen: 0
+    roughness: 0.86
   }),
-  mineralPlinthPbr: material.pbr({
+  mineralPlinthPbr: material.terrazzo({
     name: "sss-mineral-plinth",
-    color: "#e6dccf",
-    roughness: 0.62,
-    metallic: 0.04,
-    clearcoat: 0,
-    sheen: 0
+    color: "#dfd3c2",
+    roughness: 0.34,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 0.82
   }),
   prismPortalPhysical: material.physical({
     name: "sss-prism-portal-glass",

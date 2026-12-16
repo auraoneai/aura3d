@@ -10,17 +10,22 @@ import { assets } from "./aura-assets";
 export const relays = [-6, -15, -24] as const;
 export const portraitEye: AuraVec3 = [1.98, 1.40, 3.35];
 export const portraitAim: AuraVec3 = [0, 0.98, 0];
-const steel = (color: string, roughness = 0.46, metalness = 0.56) => material.pbr({ color, roughness, metalness });
 const glow = (color: string, intensity = 2.0) => material.emissive({ color, emissive: color, emissiveIntensity: intensity });
 const surfaces = {
-  frame: steel("#112530", 0.34, 0.64),
-  // Rain-slicked wet steel deck plates catch mirror-like SSR reflections of the amber gates and courier.
-  floor: material.pbr({ color: "#0b1620", roughness: 0.08, metalness: 0.84, envMapIntensity: 0.48 }),
-  ledge: steel("#2a424d", 0.32, 0.6),
-  black: steel("#09151d", 0.36, 0.62),
-  crane: steel("#82452e", 0.42, 0.48),
-  stripe: material.pbr({ color: "#bd7627", roughness: 0.24, metalness: 0.32 }),
-  roof: steel("#1b323b", 0.44, 0.52),
+  frame: material.galvanizedZinc({ color: "#112530", roughness: 0.34, metalness: 0.74, envMapIntensity: 0.88 }),
+  // Rain-slicked wet steel diamond-plate deck catches mirror-like SSR reflections of the amber gates and courier.
+  floor: material.diamondPlate({
+    color: "#0b1620",
+    roughness: 0.12,
+    metalness: 0.86,
+    envMapIntensity: 0.52,
+    normal: material.proceduralTextures.diamondPlate({ scale: 8, strength: 0.36, contrast: 0.72 })
+  }),
+  ledge: material.diamondPlate({ color: "#2a424d", roughness: 0.26, metalness: 0.76, envMapIntensity: 0.92 }),
+  black: material.powderCoat({ color: "#09151d", roughness: 0.36, metalness: 0.52, clearcoat: 0.45, clearcoatRoughness: 0.22, envMapIntensity: 0.78 }),
+  crane: material.powderCoat({ color: "#82452e", roughness: 0.38, metalness: 0.36, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.92 }),
+  stripe: material.powderCoat({ color: "#bd7627", roughness: 0.24, metalness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.14, envMapIntensity: 0.95 }),
+  roof: material.galvanizedZinc({ color: "#1b323b", roughness: 0.42, metalness: 0.72, envMapIntensity: 0.95 }),
   gateAmber: material.emissive({ color: "#ff6614", emissive: "#ff4800", emissiveIntensity: 3.2 }),
   sodium: glow("#ffb454", 2.8),
   ice: glow("#7ceaff", 2.5),

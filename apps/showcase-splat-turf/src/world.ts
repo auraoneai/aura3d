@@ -338,12 +338,12 @@ export function buildWorld(options: WorldOptions): World {
       name: "key",
       position: [-9.2, 18.6, 14.8],
       target: [0, 0, -14],
-      intensity: 2.35,
+      intensity: 2.05,
       color: "#fff7e4",
       shadow: { cascades: 2, maxDistance: 88, mapSize: 2048, softness: 2.0 }
     })
   );
-  builder.add(environments.studio({ preset: "softbox", name: "environment", intensity: 0.82, background: false }));
+  builder.add(environments.studio({ preset: "softbox", name: "environment", intensity: 0.68, background: false }));
 
   const turfSplat = createTurfSplatSurface(CONFIG.RUN_LENGTH, CONFIG.GRID_COLS);
   const paintColorTable = LOOK.paintColors.map((hex) => hexToRgba8(hex, 255));
@@ -408,13 +408,13 @@ export function buildWorld(options: WorldOptions): World {
   addMesh(
     "roller-yoke",
     turfRollerYokeMesh(),
-    material.brushedMetal({ color: "#e8bb4e", roughness: 0.16, anisotropy: 0.88, anisotropyRotation: 0.42 }),
+    material.turnedMetal({ color: "#e8bb4e", roughness: 0.18, anisotropy: 0.88, envMapIntensity: 1.45 }),
     { cast: true, receive: true }
   );
   addMesh(
     "roller-caps",
     turfRollerCapsMesh(),
-    material.carPaint({ color: LOOK.roadEdge, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
+    material.powderCoat({ color: LOOK.roadEdge, roughness: 0.34, metallic: 0.28, clearcoat: 0.62, clearcoatRoughness: 0.14 }),
     { cast: true, receive: true }
   );
   builder.add(heroRoverNode());
@@ -430,7 +430,7 @@ export function buildWorld(options: WorldOptions): World {
       wetInkRibbonSpec({
         splatMap: turfSplat.texture,
         gradingLut: turfSplat.gradingLut,
-        gessoColor: linear("#f7f4ec"),
+        gessoColor: linear("#eae3d4"),
         sunDir: LOOK.sun,
         haze: NEAR_HAZE
       })
@@ -471,15 +471,16 @@ export function buildWorld(options: WorldOptions): World {
       glow: PROGRAMS.glow()
     },
     CONFIG.POOL_SEGMENTS,
-    EDGE_X
+    EDGE_X,
+    (id, batch, mat) => addPbrBatch(id, batch, mat)
   );
 
   // 6.0 uplift (F5): the gesso deck takes the shared sun-shadow include and is laid in raised 1.6 x 1 m tiles.
-  addBatch("road", road, sunShadowedDeck(PROGRAMS.toon("#f7f4ec"), DECK_CELLS), { cast: false, receive: true });
+  addBatch("road", road, sunShadowedDeck(PROGRAMS.toon("#eae3d4"), DECK_CELLS), { cast: false, receive: true });
   addPbrBatch(
     "edges",
     edges,
-    material.pbr({ color: LOOK.roadEdge, roughness: 0.48, metalness: 0.04, clearcoat: 0, sheen: 0 }),
+    material.terrazzo({ color: LOOK.roadEdge, roughness: 0.48, metalness: 0.04, clearcoat: 0, sheen: 0, envMapIntensity: 0.85 }),
     { cast: false, receive: true }
   );
   PAINT_BUCKET_KEYS.forEach((key, v) => builder.add(idolInstancedNode(PAINT_BUCKET_NODE_IDS[v]!, TURF_IDOL_ASSETS[key], PROP_POOL_CAPACITY)));

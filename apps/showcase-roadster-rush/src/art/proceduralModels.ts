@@ -248,6 +248,7 @@ export const APEX_PROCEDURAL_MATERIALS = {
   heroCobaltPaint: () =>
     material.carPaint({
       color: APEX_PALETTE.cobalt,
+      flakes: true,
       metalness: 0.62,
       roughness: 0.18,
       clearcoat: 1.0,
@@ -258,6 +259,7 @@ export const APEX_PROCEDURAL_MATERIALS = {
   heroTangerinePaint: () =>
     material.carPaint({
       color: APEX_PALETTE.tangerine,
+      flakes: true,
       metalness: 0.55,
       roughness: 0.2,
       clearcoat: 1.0,
@@ -265,13 +267,14 @@ export const APEX_PROCEDURAL_MATERIALS = {
       envMapIntensity: 1.15
     }),
   heroCarbonWeave: () =>
-    material.pbr({
+    material.carbonFiber({
+      name: "hero carbon weave",
       color: "#1b1e26",
       metalness: 0.38,
-      roughness: 0.38,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 0.48
+      roughness: 0.28,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 0.75
     }),
   heroCanopyGlass: () =>
     material.physical({
@@ -309,6 +312,7 @@ export const APEX_PROCEDURAL_MATERIALS = {
     const p = TRAFFIC_HULL_COLORS[vType];
     return material.carPaint({
       color: p.base,
+      flakes: true,
       metalness: p.metalness,
       roughness: p.roughness,
       clearcoat: 0.92,
@@ -378,20 +382,24 @@ export const APEX_PROCEDURAL_MATERIALS = {
       emissiveIntensity: 0.38,
       practical: true
     }),
-  /** Hardware-instanced (`22 > 20` slots) fluted Y-pier concrete: `clearcoat: 0`. */
+  /** Hardware-instanced (`22 > 20` slots) fluted Y-pier concrete: `clearcoat: 0` + procedural aggregate relief. */
   pylonColumnConcrete: () =>
-    material.pbr({
+    material.asphalt({
+      name: "pylon column aggregate",
       color: APEX_PALETTE.charcoal,
       roughness: 0.8,
       metalness: 0.06,
-      clearcoat: 0
+      clearcoat: 0,
+      normal: material.proceduralTextures.asphaltAggregate({ scale: 12, strength: 0.45, contrast: 0.68 })
     }),
   pylonCapConcrete: () =>
-    material.pbr({
+    material.asphalt({
+      name: "pylon cap aggregate",
       color: "#2c2f38",
       roughness: 0.76,
       metalness: 0.08,
-      clearcoat: 0
+      clearcoat: 0,
+      normal: material.proceduralTextures.asphaltAggregate({ scale: 12, strength: 0.45, contrast: 0.68 })
     }),
   /** Hardware-instanced (`22 > 20` slots) matte galvanized light standard + davit arm + hood: `clearcoat: 0`. */
   lightPoleSteel: () =>
@@ -466,12 +474,14 @@ export const APEX_PROCEDURAL_MATERIALS = {
       practical: true
     }),
   heroTailHousingMaterial: (): AuraMaterialSpec =>
-    material.pbr({
-      color: "#11131a",
-      roughness: 0.24,
-      metalness: 0.2,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.1
+    material.carbonFiber({
+      name: "hero taillight carbon housing",
+      color: "#141820",
+      roughness: 0.26,
+      metalness: 0.35,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.85
     }),
   heroHeadlightBladeMaterial: () =>
     material.emissive({
@@ -3418,7 +3428,7 @@ export function buildRoadsideCorridorNode(options: {
     }
   }
   const materials: AuraMaterialSpec[] = [
-    material.pbr({ color: "#4a4f5c", roughness: 0.46, metalness: 0.62, clearcoat: 0 }),
+    material.galvanizedZinc({ name: "parapet galvanized rail", color: "#525866", roughness: 0.46, metalness: 0.68, clearcoat: 0 }),
     material.emissive({ color: "#ffc72c", emissive: "#ffc72c", emissiveIntensity: 0.34, practical: true }),
     material.emissive({ color: "#e2e8f0", emissive: "#e2e8f0", emissiveIntensity: 0.28, practical: true }),
     material.emissive({ color: APEX_PALETTE.tangerine, emissive: APEX_PALETTE.tangerine, emissiveIntensity: 0.72, practical: true }),

@@ -329,12 +329,12 @@ export function buildWorld(options: WorldOptions): World {
   add("sky", sphereMesh(280, 32, 20), toySkySpec());
 
   // Studio hero IBL + single shadowed sun key with 5.7.2 `softness: 1.8` & corridor `shadow.fit` + cool sky rim fill.
-  builder.add(environments.productHero({ name: "world-environment", intensity: 0.95, background: false }));
+  builder.add(environments.productHero({ name: "world-environment", intensity: 0.78, background: false }));
   builder.add(lights.directional({
     name: "sun-key",
     position: [SUN_DIRECTION[0] * 100, SUN_DIRECTION[1] * 100, SUN_DIRECTION[2] * 100],
     target: [0, 0, -8],
-    intensity: 1.85,
+    intensity: 1.48,
     color: "#fff6e0",
     shadow: {
       cascades: 2,
@@ -348,21 +348,20 @@ export function buildWorld(options: WorldOptions): World {
     name: "sky-rim-fill",
     position: [-44, 34, -56],
     target: [0, 0, -10],
-    intensity: 0.44,
+    intensity: 0.36,
     color: "#b8dcff"
   }));
 
   const road = new Batch(roadSegmentMesh(), POOL.segments, roadTones(), SCROLL_BOUNDS);
-  // 6.0 uplift (F5): the track, skirt and walls take the shared sun-shadow include, so the runner, walls and pickups cast
-  // onto them; the cream deck is laid in raised lacquer panels (3 across, 2 per segment) with 2.5 cm seams.
-  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.06, clearcoat: 0.72, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025 }), false, true);
+  // 6.0 / 6.2.1 uplift: track, skirt and walls receive the shared sun shadow; tempered clearcoat preserves warm cream tone without white blowout.
+  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.04, clearcoat: 0.36, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025 }), false, true);
   add("road-skirt", skirtMesh(), toyToonSpec([1, 1, 1], {
-    rim: 0.14, clearcoat: 0.34, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
+    rim: 0.12, clearcoat: 0.28, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
   }), false, true);
 
   const wallMeshes = [wallCellMesh(0), wallCellMesh(1), wallCellMesh(2)] as const;
   const walls = new Batch(wallMeshes[0], POOL.rows * 3, null, SCROLL_BOUNDS);
-  addBatch("walls", walls, toyToonSpec(WALL_LINEAR, { rim: 0.14, clearcoat: 0.38, fogStart: GAME_FOG_START, receiveShadow: true }), true, true);
+  addBatch("walls", walls, toyToonSpec(WALL_LINEAR, { rim: 0.10, clearcoat: 0.24, fogStart: GAME_FOG_START, receiveShadow: true }), true, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
   addBatch("wall-contact", contact, contactSpec(0.32));
@@ -375,18 +374,14 @@ export function buildWorld(options: WorldOptions): World {
   const tokens = new Batch(tokenMeshes[0], POOL.tokens, [1, 1, 1], SCROLL_BOUNDS);
   addBatch("tokens", tokens, toyToonSpec([1, 1, 1], { tone: true, rim: 0.36, clearcoat: 1.0, fogStart: GAME_FOG_START }), false, false);
 
-  // Rotating clearcoat holographic mini-preview inside the nearest morph pickup ring showing the next target form.
+  // Rotating iridescent opal mini-preview inside the nearest morph pickup ring showing the next target form.
   for (const sIdx of [0, 1, 2] as const) {
     const previewColor = LOOK.shapes[sIdx]!;
-    const previewMat = material.clearcoatPaint({
-      name: `morph-preview-${sIdx}`,
-      color: previewColor,
-      roughness: 0.12,
-      metallic: 0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      emissive: previewColor,
-      emissiveIntensity: 0.65
+    const previewMat = material.opal({
+      body: previewColor,
+      scale: 5.5,
+      flash: 0.85,
+      seed: sIdx + 1
     });
     const prim =
       sIdx === 0 ? primitives.sphere({ name: `morph-preview-${sIdx}`, size: [0.34, 0.34, 0.34], material: previewMat, castShadow: false, receiveShadow: false })
@@ -558,11 +553,11 @@ export function buildWorld(options: WorldOptions): World {
       // rays, bloom over the cream deck (0.86 bloomed the sunlit deck and sky into a soft veil) and a richer grade.
       .add(effects.contactShadows({ length: 0.7, thickness: 0.06, steps: 16, intensity: 1, lights: "sun" }))
       .add(effects.ambientOcclusion({ name: "toybox ao", intensity: 2.2, radius: 1.2, falloff: 0.75 }))
-      .add(effects.cinematicBloom({ name: "bloom", threshold: 0.98, intensity: 0.6, radius: 0.48 }))
-      .add(effects.colorGrade({ name: "grade", contrast: 1.3, saturation: 1.3, ...TOYBOX_WORLDS[0]!.grade, lift: [-0.012, -0.012, -0.004], gain: [1.03, 1.0, 0.96] }))
+      .add(effects.cinematicBloom({ name: "bloom", threshold: 1.24, intensity: 0.32, radius: 0.42 }))
+      .add(effects.colorGrade({ name: "grade", contrast: 1.12, saturation: 1.24, ...TOYBOX_WORLDS[0]!.grade, lift: [-0.008, -0.008, -0.002], gain: [0.96, 0.95, 0.94] }))
       .add(effects.vignette({ name: "vignette", intensity: 0.34, smoothness: 2, color: "#2d2346" }));
   } else if (post === "bloom") {
-    builder.add(effects.cinematicBloom({ name: "bloom", threshold: 1.04, intensity: 0.26, radius: 0.38 }));
+    builder.add(effects.cinematicBloom({ name: "bloom", threshold: 1.22, intensity: 0.22, radius: 0.36 }));
   } else if (post === "lite") {
     builder
       .add(effects.contactShadows({ length: 0.22, thickness: 0.05, steps: 12, intensity: 0.52, lights: "sun" }))

@@ -413,7 +413,7 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_reflectionScale", opts.reflectionScale ?? 1],
           ["u_opacity", opts.opacity ?? 1],
           ["u_viewDepth", new Float32Array([-view[2]!, -view[6]!, -view[10]!, -view[14]!])],
-          ["u_normalScale", opts.normalScale ?? 1],
+          ["u_normalScale", Math.min(Math.max(Number.isFinite(opts.normalScale) ? (opts.normalScale as number) : 1, 0), 2.5)],
           ["u_absorption", new Float32Array(absorption)],
           ["u_scatterColor", new Float32Array([scatter[0]!, scatter[1]!, scatter[2]!])],
           ["u_deepColor", new Float32Array([deep[0]!, deep[1]!, deep[2]!])],

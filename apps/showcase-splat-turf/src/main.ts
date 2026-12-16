@@ -300,9 +300,9 @@ async function boot(): Promise<void> {
     resize: true,
     pixelRatio: { max: pixelRatio, min: 1 },
     renderer: { mode: "production", qualityProfile: "production", fallback: "safe-basic", ...lab.renderer },
-    // 6.0 pass 2: exposure 1.04 -> 0.92. AgX compressed the cream deck and pale sky into a milky pastel; a stop-fraction
-    // lower keeps them white while the grade's contrast and saturation reach the paint, kart and carnival props.
-    output: { preset: "daylight-outdoor", toneMapping: "agx", exposure: 0.92, dither: true, ...lab.output },
+    // 6.2.1 pass: exposure 0.92 -> 0.78 keeps the sunlit sky, clouds and primed gesso deck out of white clipping
+    // (meanLuma was 0.689) while preserving AgX punch on the acrylic paint, kart and carnival props.
+    output: { preset: "daylight-outdoor", toneMapping: "agx", exposure: 0.78, dither: true, ...lab.output },
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });

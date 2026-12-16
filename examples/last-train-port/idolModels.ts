@@ -185,8 +185,8 @@ export function buildTramWheelNodes(castShadow: boolean): AuraNodeBuilder<AuraSc
   cachedWheels ??= wheelMeshes();
   const parked = tramWheelHubs().map((): AuraTransformSpec => ({ position: [0, -400, 0] }));
   return [
-    instances.custom(rawGeom(cachedWheels.iron), { name: TRAM_WHEEL_IDS[0], transforms: parked, material: unnamed(material.studioMetal({ color: "#2a2f37", roughness: 0.46, metallic: 0.82 })), castShadow, receiveShadow: true, frustumCulled: false }).runtime({ id: TRAM_WHEEL_IDS[0] }) as unknown as AuraNodeBuilder<AuraSceneNode>,
-    instances.custom(rawGeom(cachedWheels.steel), { name: TRAM_WHEEL_IDS[1], transforms: parked, material: unnamed(material.studioMetal({ color: "#b9c0c8", roughness: 0.28, metallic: 0.95 })), castShadow, receiveShadow: true, frustumCulled: false }).runtime({ id: TRAM_WHEEL_IDS[1] }) as unknown as AuraNodeBuilder<AuraSceneNode>
+    instances.custom(rawGeom(cachedWheels.iron), { name: TRAM_WHEEL_IDS[0], transforms: parked, material: unnamed(material.castIron({ color: "#2a2f37", roughness: 0.52, metallic: 0.84 })), castShadow, receiveShadow: true, frustumCulled: false }).runtime({ id: TRAM_WHEEL_IDS[0] }) as unknown as AuraNodeBuilder<AuraSceneNode>,
+    instances.custom(rawGeom(cachedWheels.steel), { name: TRAM_WHEEL_IDS[1], transforms: parked, material: unnamed(material.turnedMetal({ color: "#b9c0c8", roughness: 0.24, metallic: 0.95 })), castShadow, receiveShadow: true, frustumCulled: false }).runtime({ id: TRAM_WHEEL_IDS[1] }) as unknown as AuraNodeBuilder<AuraSceneNode>
   ];
 }
 
@@ -296,13 +296,13 @@ export function buildIdolTramNode(name: string, bulbIntensity: number, castShado
     }),
     custom("saloon wood", saloon.wood, unnamed(material.pbr({ color: "#684128", roughness: 0.58, clearcoat: 0.18, clearcoatRoughness: 0.28 }))),
     custom("saloon ceiling", saloon.ceiling, unnamed(material.lacquer({ color: "#f5ebd6", roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.1 }))),
-    custom("saloon brass", saloon.brass, unnamed(material.studioMetal({ color: "#dbb056", roughness: 0.21, metallic: 0.93, envMapIntensity: 1.05 }))),
+    custom("saloon brass", saloon.brass, unnamed(material.turnedMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.93, envMapIntensity: 1.05 }))),
     custom("saloon lamps", saloon.glow, unnamed(material.emissive({ color: "#ffe5b6", emissive: "#ffc26e", emissiveIntensity: glowGain, practical: true }))),
-    custom("pantograph iron", panto.iron, unnamed(material.studioMetal({ color: "#232932", roughness: 0.42, metallic: 0.86, envMapIntensity: 0.85 })), true),
-    custom("pantograph brass", panto.brass, unnamed(material.studioMetal({ color: "#dbb056", roughness: 0.21, metallic: 0.93, envMapIntensity: 1.05 }))),
+    custom("pantograph iron", panto.iron, unnamed(material.castIron({ color: "#232932", roughness: 0.5, metallic: 0.86, envMapIntensity: 0.88 })), true),
+    custom("pantograph brass", panto.brass, unnamed(material.turnedMetal({ color: "#dbb056", roughness: 0.22, metallic: 0.93, envMapIntensity: 1.05 }))),
     custom("pantograph insulators", panto.ceramic, unnamed(material.ceramic({ color: "#f2ede2", roughness: 0.24 }))),
-    custom("cowcatcher", cowcatcher, unnamed(material.studioMetal({ color: "#232932", roughness: 0.42, metallic: 0.86, envMapIntensity: 0.85 })), true),
-    custom("bogies", bogies, unnamed(material.studioMetal({ color: "#232932", roughness: 0.42, metallic: 0.86, envMapIntensity: 0.85 })), true)
+    custom("cowcatcher", cowcatcher, unnamed(material.castIron({ color: "#232932", roughness: 0.5, metallic: 0.86, envMapIntensity: 0.88 })), true),
+    custom("bogies", bogies, unnamed(material.castIron({ color: "#232932", roughness: 0.5, metallic: 0.86, envMapIntensity: 0.88 })), true)
   ]).runtime({ id: name });
 }
 

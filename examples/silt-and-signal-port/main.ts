@@ -678,18 +678,20 @@ function wireScreens(): void {
 
 /**
  * The loading screen stays up until the textured materials have swapped in (or LOADING_CAP_MS of wall time passes), so a
- * slow device does not show the untextured first frames as the title. Only the renderer advances behind it. On the software-GL
- * runner the frame settles about 45 s after mount while one material stays pending for minutes, hence the cap.
+ * slow device does not show the untextured first frames as the title. Only the renderer advances behind it.
+ * `warmPrograms` already awaits pending texture upgrades up front; this post-sweep guard caps any remaining tail at
+ * 8 s and exits immediately when no textured rows remain pending (never hanging on empty diagnostics).
  */
-const LOADING_CAP_MS = 45_000;
+const LOADING_CAP_MS = 8_000;
 // A1: the shared loading-progress helper tracks the textured-material swap (monotonic fraction; no shell or bar element here)
 const loadingProgress = createLoadingProgress();
 async function hideLoadingWhenSettled(started: number): Promise<void> {
   while (app && !lifetime.signal.aborted) {
-    const rows = (app.diagnostics() as { renderer?: { runtime?: { texturedMaterials?: readonly { status: string }[] } } } | undefined)?.renderer?.runtime?.texturedMaterials ?? [];
+    const allRows = (app.diagnostics() as { renderer?: { runtime?: { texturedMaterials?: readonly { status: string }[] } } } | undefined)?.renderer?.runtime?.texturedMaterials ?? [];
+    const rows = allRows.filter((r) => r.status !== "none");
     const pending = rows.filter((r) => r.status === "pending").length;
     const elapsed = Date.now() - started;
-    if ((rows.length > 0 && pending === 0) || elapsed > LOADING_CAP_MS) {
+    if (pending === 0 || elapsed > LOADING_CAP_MS) {
       loadingProgress.done();
       $("loading").classList.add("hidden");
       (window as unknown as { __DUNEGLIDE_LOADED_MS__?: number }).__DUNEGLIDE_LOADED_MS__ = Math.round(elapsed);
@@ -706,7 +708,7 @@ async function hideLoadingWhenSettled(started: number): Promise<void> {
         lifetime.signal.removeEventListener("abort", finish);
         resolve();
       };
-      const timer = setTimeout(finish, 250);
+      const timer = setTimeout(finish, 80);
       lifetime.signal.addEventListener("abort", finish, { once: true });
     });
   }
@@ -743,6 +745,8 @@ const readWarmResult = () => warmResult;
 debug.__DUNEGLIDE_WARM__ = readWarmResult;
 
 async function boot(): Promise<void> {
+  // Overlap courier GLB skeleton preload with CPU terrain/world build and GPU mount instead of waiting sequentially after app.ready().
+  const riderDriverPreload = preloadRiderDriver(DUNE_IDOL.duneRiderRig.url);
   const size = (): void => {
     const maxDpr = isCoarseOrMobile() ? 1.25 : 1.5;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -823,11 +827,11 @@ async function boot(): Promise<void> {
   // finished. warmPrograms waits for the HDRI and every pending texture upgrade, then steps until the draw count is
   // stable (lessons-learned R2). QA pages keep the old no-wait boot.
   // the rigged courier's skeleton (read from its GLB) is ready before the first posed frame, QA pages included
-  await preloadRiderDriver(DUNE_IDOL.duneRiderRig.url);
+  await riderDriverPreload;
   if (lifetime.signal.aborted) return;
   if (!qa) {
     $("loading-status").textContent = "Painting the valley";
-    warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    warmResult = await warmPrograms(app, { environmentTimeoutMs: 12_000, textureTimeoutMs: 15_000, maxFrames: 12 });
     if (lifetime.signal.aborted) return;
     // Sweep canyon, viaduct, storm, and objective waypoints + one covered wake burst behind
     // #loading so gliding into far valley zones never lazily compiles ~20+ pipelines mid-flight.
@@ -891,7 +895,7 @@ async function boot(): Promise<void> {
         await stepWarm(0);
         if (lifetime.signal.aborted) return;
       }
-      warmResult = await warmPrograms(app, { waitForEnvironment: false, textureTimeoutMs: 30_000, maxFrames: 12 });
+      warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, frames: 0, stableFrames: 2, maxFrames: 4 });
       if (lifetime.signal.aborted) return;
     } finally {
       for (const b of warmBursts) { try { b.stop(); } catch { /* ignore */ } }
