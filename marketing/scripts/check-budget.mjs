@@ -35,7 +35,8 @@ else {
   if (!/\bfetchpriority=["']high["']/.test(hero)) failures.push("hero poster is missing fetchpriority=high");
   if (!/\bsrcset=["'][^"']*480w/.test(hero)) failures.push("hero poster is missing a 480w srcset candidate");
   const heroSrc = /\bsrc=["']([^"']+)["']/.exec(hero)?.[1];
-  const heroFile = heroSrc?.startsWith("/") ? join(distDir, heroSrc.replace(/^\//, "")) : null;
+  // The src may carry a ?v=<hash> cache key; the budget applies to the file it names.
+  const heroFile = heroSrc?.startsWith("/") ? join(distDir, heroSrc.replace(/^\//, "").split("?")[0]) : null;
   if (!heroFile || !existsSync(heroFile)) failures.push(`hero poster missing from dist: ${heroSrc ?? "(no src)"}`);
   else budget("hero poster", statSync(heroFile).size, 100 * 1024);
 }

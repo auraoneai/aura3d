@@ -41,6 +41,7 @@ const sceneSources = new Map<string, string>(sceneSourceEntries().map(([url, sou
 // addresses each capture by content hash. Returning visitors then see a new frame as soon as it ships.
 function versionCaptureUrls(html: string): string {
   const hashes = new Map<string, string>();
+  const heroVersions = new Map<string, string>();
   return html.replace(/\/previews\/showcase-index\/[A-Za-z0-9@._-]+\.webp(?![\w?])/g, (url) => {
     if (!hashes.has(url)) {
       const file = resolve(marketingDir, "public", url.slice(1));
@@ -48,7 +49,33 @@ function versionCaptureUrls(html: string): string {
     }
     const hash = hashes.get(url);
     return hash ? `${url}?v=${hash}` : url;
-  });
+  })
+    // Hero posters and preview clips are replaced in place when a game changes, and /previews/* is cached for a
+    // week. Each game gets one version, hashed over its three posters and its clip, so the URLs written here and
+    // the ones main.ts builds from data-poster and data-clip are the same strings.
+    .replace(/(\/previews\/hero\/[A-Za-z0-9_-]+?)(?:-480|@2x)?\.(?:webp|mp4)(?![\w?])/g, (url, base: string) => {
+      const version = heroMediaVersion(base);
+      return version ? `${url}?v=${version}` : url;
+    })
+    .replace(/data-poster="(\/previews\/hero\/[A-Za-z0-9_-]+)"/g, (attribute, base: string) => {
+      const version = heroMediaVersion(base);
+      return version ? `${attribute} data-media-version="${version}"` : attribute;
+    });
+
+  function heroMediaVersion(base: string): string {
+    if (!heroVersions.has(base)) {
+      const hash = createHash("sha256");
+      let found = false;
+      for (const suffix of ["-480.webp", ".webp", "@2x.webp", ".mp4"]) {
+        const file = resolve(marketingDir, "public", `${base}${suffix}`.slice(1));
+        if (!existsSync(file)) continue;
+        hash.update(readFileSync(file));
+        found = true;
+      }
+      heroVersions.set(base, found ? hash.digest("hex").slice(0, 12) : "");
+    }
+    return heroVersions.get(base) ?? "";
+  }
 }
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];

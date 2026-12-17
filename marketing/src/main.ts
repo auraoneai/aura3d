@@ -168,7 +168,16 @@ const stageSummary = heroStage?.querySelector<HTMLElement>("[data-stage-summary]
 const stageGuide = document.querySelector<HTMLAnchorElement>("[data-stage-guide]");
 const clipToggle = heroStage?.querySelector<HTMLButtonElement>("[data-clip-toggle]") ?? null;
 
-let clipBase = railButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.clip ?? "";
+// The build stamps each rail button with a content hash of its game's posters and clip (data-media-version).
+// Every URL built here carries it, so a re-shot poster or clip is never served from a week-old cache.
+function mediaQuery(button: HTMLButtonElement | undefined): string {
+  const version = button?.dataset.mediaVersion;
+  return version ? `?v=${version}` : "";
+}
+
+const pressedRail = railButtons.find((button) => button.getAttribute("aria-pressed") === "true");
+let clipBase = pressedRail?.dataset.clip ?? "";
+let clipQuery = mediaQuery(pressedRail);
 let clipVideo: HTMLVideoElement | null = null;
 let clipHeld = false;
 let clipReady = false;
@@ -206,7 +215,7 @@ function mountClip(): void {
   video.preload = "auto";
   video.tabIndex = -1;
   video.setAttribute("aria-hidden", "true");
-  video.src = `${clipBase}.mp4`;
+  video.src = `${clipBase}.mp4${clipQuery}`;
   video.addEventListener("playing", () => video.classList.add("is-playing"), { once: true });
   stagePoster.after(video);
   clipVideo = video;
@@ -229,13 +238,14 @@ function selectRailGame(button: HTMLButtonElement): void {
   const { play, title, summary, guide, poster, clip } = button.dataset;
   if (!play || !title || !poster) return;
 
+  const query = mediaQuery(button);
   closeDemo(heroStage, false);
   for (const other of railButtons) other.setAttribute("aria-pressed", String(other === button));
   heroStage.dataset.demoRoute = play;
   heroStage.dataset.demoName = title;
   if (stagePoster) {
-    stagePoster.srcset = `${poster}-480.webp 480w, ${poster}.webp 960w, ${poster}@2x.webp 1440w`;
-    stagePoster.src = `${poster}.webp`;
+    stagePoster.srcset = `${poster}-480.webp${query} 480w, ${poster}.webp${query} 960w, ${poster}@2x.webp${query} 1440w`;
+    stagePoster.src = `${poster}.webp${query}`;
     stagePoster.alt = `${title} gameplay`;
   }
   if (stageTitle) stageTitle.textContent = title;
@@ -247,6 +257,7 @@ function selectRailGame(button: HTMLButtonElement): void {
   if (frame) frame.title = `${title}, playable in this page`;
   if (stageGuide && guide) stageGuide.href = guide;
   clipBase = clip ?? "";
+  clipQuery = query;
   mountClip();
   track("hero_rail_select", { game: title });
 }
