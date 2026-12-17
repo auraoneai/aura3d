@@ -254,6 +254,26 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     }
   });
 
+  it("gives every game route a unique 25 to 60 character title, from the catalog where the name alone is too short", () => {
+    const catalog = JSON.parse(readFileSync(join(REPO_ROOT, "tools/site/games.catalog.json"), "utf8")) as {
+      games: Array<{ appFolder: string; title: string; seoTitle?: string }>;
+    };
+    const seen = new Set<string>();
+    for (const game of catalog.games) {
+      const html = readFileSync(join(REPO_ROOT, "apps", game.appFolder, "index.html"), "utf8");
+      const title = decode(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+      expect(title.length, `${game.appFolder} title "${title}"`).toBeGreaterThanOrEqual(25);
+      expect(title.length, `${game.appFolder} title "${title}"`).toBeLessThanOrEqual(60);
+      expect(seen.has(title), `duplicate game title "${title}"`).toBe(false);
+      seen.add(title);
+      if (game.seoTitle) {
+        expect(title, `${game.appFolder} title follows the catalog`).toBe(game.seoTitle);
+        expect(game.seoTitle.startsWith(game.title), `${game.appFolder} seoTitle leads with the game name`).toBe(true);
+        expect(decode(html.match(/<meta property="og:title" content="([^"]*)"/)?.[1] ?? "")).toBe(game.seoTitle);
+      }
+    }
+  });
+
   it("maintains bidirectional hub-to-spoke links on every major offering hub", () => {
     const hubExpectations: Record<string, string[]> = {
       "index.html": ["/docs/migrate-from-threejs", "/docs/3d-product-viewer-ecommerce", "/docs/react-3d-without-threejs", "/docs/gltf-glb-asset-pipeline"],

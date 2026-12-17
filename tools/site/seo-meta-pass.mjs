@@ -8,8 +8,10 @@
  *   application/ld+json block, and an <h1> (sr-only where the page has none).
  *
  * Sources of truth:
- *   - tools/site/games.catalog.json for the 30 games (title, url, genre, text,
- *     previewSlug -> marketing/public/previews/showcase-index/<slug>@2x.webp)
+ *   - tools/site/games.catalog.json for the games (title, url, genre, text,
+ *     previewSlug -> marketing/public/previews/showcase-index/<slug>@2x.webp).
+ *     A game whose name alone is under 25 characters carries "seoTitle": the
+ *     <title> a search result shows (25 to 60 characters, the name first).
  *   - EXTRA_ROUTES below for the gallery index and the interactive examples
  *
  * Run from the repo root:
@@ -78,9 +80,13 @@ const PUBLISHER_ORG = {
   sameAs: ["https://github.com/auraoneai/aura3d", "https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
 };
 
+const MIN_TITLE = 25;
+const MAX_TITLE = 60;
+
 const gameRoutes = catalog.games.map((g) => ({
   file: `apps/${g.appFolder}/index.html`,
   url: g.url,
+  title: g.seoTitle,
   ldType: "VideoGame",
   genre: genreLabel(g.genre).toLowerCase(),
   ld: {
@@ -155,8 +161,11 @@ const SR_ONLY =
   "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0";
 
 function normalizeHead(html, route) {
-  const title = html.match(/<title>([^<]*)<\/title>/)?.[1]?.trim();
-  if (!title) throw new Error(`${route.file}: missing <title>`);
+  const pageTitle = html.match(/<title>([^<]*)<\/title>/)?.[1]?.trim();
+  if (!pageTitle) throw new Error(`${route.file}: missing <title>`);
+  // A catalog seoTitle replaces the page's own <title>; every other route keeps the title it was written with.
+  const title = route.title ? escapeHtml(route.title) : pageTitle;
+  if (title !== pageTitle) html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
   const canonical = `${ORIGIN}${route.url}`;
   const existingDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i)?.[1];
   const description = fullDescription(existingDesc ? existingDesc : (route.fallbackDescription ?? route.ld.description ?? title), route);
@@ -213,7 +222,9 @@ function audit(html, route) {
   const descLen = unescapeHtml(html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)/i)?.[1] ?? "").length;
   need(descLen <= MAX_DESCRIPTION, `meta description ${descLen} > ${MAX_DESCRIPTION} chars`);
   const titleLen = unescapeHtml(html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? "").length;
-  need(titleLen <= 60, `title ${titleLen} > 60 chars`);
+  need(titleLen <= MAX_TITLE, `title ${titleLen} > ${MAX_TITLE} chars`);
+  need(titleLen >= MIN_TITLE, `title ${titleLen} < ${MIN_TITLE} chars (add "seoTitle" to the game in tools/site/games.catalog.json)`);
+  if (route.title) need(unescapeHtml(html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? "") === route.title, "title != catalog seoTitle");
   need((html.match(/<h1[\s>]/gi) ?? []).length === 1, "exactly one <h1>");
   need(html.includes(`<link rel="canonical" href="${ORIGIN}${route.url}"`), `canonical != ${route.url}`);
   need(/property=["']og:site_name["']/i.test(html), "og:site_name");
