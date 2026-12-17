@@ -842,8 +842,12 @@ function injectHeroAssetPreloads(onlyRoute, outDir = distDir) {
     });
     scoredGlbs.sort((a, b) => (b.score - a.score) || (a.index - b.index));
 
+    // Content-hashed GLBs from defineAuraAssets() fetch with credentials: "omit"
+    // to share the engine's cross-instance fetch/parse/texture caches; HTML
+    // <link rel="preload" as="fetch" crossorigin> sends credentials: "same-origin"
+    // on same-origin URLs, causing browsers to discard the preload and fetch the
+    // GLB twice. Only preload .hdr environment maps here.
     const selectedUrls = [
-      ...scoredGlbs.slice(0, 2).map((c) => c.url),
       ...hdrCandidates.slice(0, 1)
     ];
     if (selectedUrls.length === 0) continue;

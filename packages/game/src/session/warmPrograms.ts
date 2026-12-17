@@ -102,12 +102,22 @@ export async function warmPrograms(app: WarmableApp, options: WarmProgramsOption
   const frames = Math.max(0, Math.floor(options.frames ?? 1));
   const stableFrames = Math.max(2, Math.floor(options.stableFrames ?? 3));
   const maxFrames = Math.max(0, Math.floor(options.maxFrames ?? 12));
+  const yieldBrowserTurn = (): Promise<void> | void => {
+    // Let real browsers paint loading curtains and service rAF/input between
+    // multi-frame warmup passes instead of blocking one turn for 3-6+ seconds.
+    if (typeof requestAnimationFrame === "function") {
+      return new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  };
   let passes = 0;
   if (typeof app.precompile === "function") {
     await app.precompile();
     passes += 1;
   }
-  for (let i = 0; i < frames; i++) app.step(0);
+  for (let i = 0; i < frames; i++) {
+    if (i > 0) await yieldBrowserTurn();
+    app.step(0);
+  }
   if (typeof app.precompile === "function") {
     await app.precompile();
     passes += 1;
@@ -119,6 +129,7 @@ export async function warmPrograms(app: WarmableApp, options: WarmProgramsOption
     let last = Number.NaN;
     let run = 0;
     for (let pass = 0; pass < maxFrames; pass++) {
+      await yieldBrowserTurn();
       app.step(0);
       settleFrames += 1;
       const calls = app.diagnostics!().drawCalls;
