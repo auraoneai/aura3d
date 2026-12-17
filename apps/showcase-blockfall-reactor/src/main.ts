@@ -69,6 +69,8 @@ import {
   NEXT_COUNT,
   OVERLOAD_RED,
   QUAD_GOLD,
+  REACTOR_FORCE_FIELD,
+  REACTOR_LINE_SHOCKWAVE,
   REACTOR_PARTS,
   SPARK_POOL,
   STREAKS,
@@ -327,6 +329,10 @@ function resetBlockfallRun(): void {
   corePulse = 0;
   sparks.length = 0;
   shockwave = { t: 1, y: 0, quad: false };
+  REACTOR_LINE_SHOCKWAVE.update(1.0);
+  v64ShockwaveActive = false;
+  h.v64Shockwave?.setUniform?.("u_shockParams", [0, 1, 0, REACTOR_LINE_SHOCKWAVE.shockwave.ringWidth]);
+  REACTOR_FORCE_FIELD.effect.clearHits();
   dischargeCount = 0;
   lastDischargeLines = 0;
   quadCount = 0;
@@ -430,6 +436,8 @@ const h = {
   coreLight: app.nodes.require("core-light"),
   sparks: app.nodes.require("sparks") as InstancedHandle,
   shockwave: app.nodes.require("shockwave"),
+  v64Shockwave: app.nodes.get("reactor-v64-shockwave"),
+  containmentField: app.nodes.get("reactor-containment-field"),
   scans: [app.nodes.require("scan-left"), app.nodes.require("scan-right")],
   streaks: Array.from({ length: STREAKS }, (_, i) => app.nodes.require(`streak-${i}`))
 };
@@ -571,9 +579,30 @@ function renderSparks(dt: number): void {
 
 /** Cyan/amber plasma discharge shockwave ring and core pulse; both decay on real time. */
 let shockwave = { t: 1, y: 0, quad: false };
+let v64ShockwaveActive = false;
 let corePulse = 0;
 const SHOCKWAVE_S = 0.62;
 function renderShockwave(dt: number): void {
+  const step = paused ? 0 : Math.max(0, Math.min(0.1, dt));
+  // Aura3D 6.4.1 reactor containment field ripple sync & refractive shockwave ring update.
+  if (h.containmentField) {
+    REACTOR_FORCE_FIELD.update(step);
+    const ffU = REACTOR_FORCE_FIELD.effect.getUniforms();
+    h.containmentField.setUniform?.("u_ffParams1", [...(ffU.u_ffParams1!.value as readonly number[])]);
+    for (let hi = 0; hi < 4; hi += 1) {
+      const ho = ffU[`u_hitOrigin${hi}`];
+      const hp = ffU[`u_hitParam${hi}`];
+      if (ho) h.containmentField.setUniform?.(`u_hitOrigin${hi}`, [...(ho.value as readonly number[])]);
+      if (hp) h.containmentField.setUniform?.(`u_hitParam${hi}`, [...(hp.value as readonly number[])]);
+    }
+  }
+  if (v64ShockwaveActive && h.v64Shockwave) {
+    const progress = REACTOR_LINE_SHOCKWAVE.update(step);
+    const sw = REACTOR_LINE_SHOCKWAVE.shockwave;
+    h.v64Shockwave.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+    h.v64Shockwave.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+    if (progress >= 1) v64ShockwaveActive = false;
+  }
   if (shockwave.t >= 1) {
     h.shockwave.setVisible(false);
     return;
@@ -745,7 +774,7 @@ function renderBoard(state: KitState, dt: number): void {
     const sm = material.neon({ color: overload ? "#3a0c14" : "#0b2236", emissive: overload ? OVERLOAD_RED : "#3fb6ff", emissiveIntensity: 0.55 + pulse * 0.3 + ventGlow * 0.8 });
     h.consoleDisplays.forEach((node) => node.setMaterial(sm));
   }
-  // 6.4.0 shader uniforms: heat-tempered metallic housings & warm Nixie-tube filaments react live to heat & discharges
+  // 6.4.1 shader uniforms: heat-tempered metallic housings & warm Nixie-tube filaments react live to heat & discharges
   for (const body of h.housingBodies) {
     body.setUniform?.("uHeat", heat);
     body.setUniform?.("uVentGlow", ventGlow);
@@ -785,7 +814,18 @@ function recordKitEvents(state: KitState): void {
       corePulse = quad ? 1 : 0.35 + 0.12 * (event.lines ?? 1);
       if (!reducedMotion) {
         const ys = cleared.map((row) => cellPosition(0, row)[1]);
-        shockwave = { t: 0, y: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY, quad };
+        const clearY = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY;
+        shockwave = { t: 0, y: clearY, quad };
+        REACTOR_FORCE_FIELD.hit([0, clearY, -0.44], quad ? 2.2 : 1.25);
+        REACTOR_LINE_SHOCKWAVE.trigger([0, clearY, 0.36]);
+        v64ShockwaveActive = true;
+        if (h.v64Shockwave) {
+          const sw = REACTOR_LINE_SHOCKWAVE.shockwave;
+          h.v64Shockwave.setPosition(0, clearY, 0.36);
+          h.v64Shockwave.setUniform?.("u_shockTint", quad ? [1.0, 0.8, 0.22] : [0.22, 0.78, 1.0]);
+          h.v64Shockwave.setUniform?.("u_shockOrigin", [0, clearY, 0.36]);
+          h.v64Shockwave.setUniform?.("u_shockParams", [Math.max(0.12, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+        }
       }
       if (quad) {
         quadCount += 1;

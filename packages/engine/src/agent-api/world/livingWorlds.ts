@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-10) — Public Pure Builders for Living Worlds:
+ * Aura3D 6.4.1 (WP-10) — Public Pure Builders for Living Worlds:
  *   - `worldFlock`            — 1M+ spatial-hash GPU boids (birds, fish-school, butterflies)
  *   - `worldLeaves`           — turbulent curl-wind sakura, autumn leaves & confetti
  *   - `worldFireflies`        — Kuramoto phase-synchronized bioluminescent fireflies

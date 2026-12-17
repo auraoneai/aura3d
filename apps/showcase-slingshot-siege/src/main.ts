@@ -49,7 +49,12 @@ import { islandSurface, warmIslandViews } from "./art/surfaces";
 import { coastalSeaSpec, elasticBandMaterial } from "./game/shaders";
 import { sanitizeRenderParams } from "./game/urlGuard";
 import { AMMO_TRAIL_COLOR, FlipbookBurstController, SIEGE_VFX, abilityPreset, breakPreset, registerSiegeVfx } from "./game/vfx";
-import { SiegeImpactChunkPool } from "./game/coastalVisuals";
+import {
+  SiegeImpactChunkPool,
+  stepCoastalSeagullFlock,
+  stepImpactShockwaves,
+  triggerImpactShockwave
+} from "./game/coastalVisuals";
 import { SiegeDestructibleStructure } from "./game/destructible";
 import { chapterLook, sunDirection, useOriginalLook } from "./game/look";
 import { buildSceneOriginal } from "./game/stageOriginal";
@@ -1599,6 +1604,9 @@ function consumeEvents(): void {
           impactDirectionFor(ev.at),
           ev.material === "stone" || ev.material === "obsidian" ? 6 : 7
         );
+        if (ev.material === "stone" || ev.material === "obsidian" || chainCount === 1 || chainCount % 3 === 0) {
+          triggerImpactShockwave(ev.at, (id) => node(id));
+        }
         trauma = Math.min(1.4, trauma + 0.28);
         const sp = projectWorld(ev.at);
         hud.scorePopup(`+${ev.points}`, (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100);
@@ -1617,6 +1625,7 @@ function consumeEvents(): void {
         burst(SIEGE_VFX.boarHit, ev.at);
         flipbooks.spawnPlume(ev.at, 1.35);
         flipbooks.spawnBlast(ev.at, ev.lastGull ? 1.85 : 1.45);
+        triggerImpactShockwave(ev.at, (id) => node(id));
         trauma = Math.min(1.6, trauma + 0.5);
         const sp = projectWorld(ev.at);
         hud.scorePopup(`+${ev.points} SQUASHED!`, (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100, true);
@@ -1653,6 +1662,7 @@ function consumeEvents(): void {
         burst(abilityPreset(ev.ammo), ev.at);
         if (ev.ammo === "ember") avbdDestructible.applyImpact(ev.at, 1950, 4.5);
         flipbooks.spawnBlast(ev.at, ev.ammo === "ember" ? 2.1 : 1.35);
+        triggerImpactShockwave(ev.at, (id) => node(id));
         const sp = projectWorld(ev.at);
         hud.scorePopup(AMMO[ev.ammo].abilityName.toUpperCase() + "!", (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100, true);
         break;
@@ -1662,6 +1672,7 @@ function consumeEvents(): void {
         burst(SIEGE_VFX.windmillSmash, ev.at);
         flipbooks.spawnPlume(ev.at, 1.5);
         flipbooks.spawnBlast(ev.at, 1.5);
+        triggerImpactShockwave(ev.at, (id) => node(id));
         impactChunks.spawnDirectional("wood", ev.at, impactDirectionFor(ev.at), 9);
         trauma = Math.min(1.6, trauma + 0.45);
         audio.cue("windmill-snap");
@@ -1971,6 +1982,8 @@ gameApp.onFrame(({ dt }) => {
         trauma = Math.min(1.4, trauma + 0.08 * cap);
       }
       impactChunks.step(visualSimDt);
+      stepImpactShockwaves(dt, (id) => node(id));
+      stepCoastalSeagullFlock(REDUCED ? dt * 0.25 : dt, (id) => node(id));
       node("siege-shore-foam")?.setUniform?.("foamClock", elapsed);
       // Visual-only reads of the sim: end the shot ribbon before its node parks below the stage, splash the sea.
       if (shotTrail && !sim.activeProjectile()) stopShotTrail();

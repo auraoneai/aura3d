@@ -137,6 +137,7 @@ Object.assign(window, { __auraShowcase: showcaseState });
 async function boot() {
   syncHud();
   const worldRuntime = createDirectingStageWorld();
+  Object.assign(showcaseState, { explorer: worldRuntime.explorer });
   worldRuntime.snapBlend(state);
 
   const initialPose = desiredCameraPose(0, worldRuntime.explorer);
@@ -275,21 +276,36 @@ async function boot() {
         const mz = Math.cos(moveAng) * speed;
         const nx = ex.x + mx * stepDt;
         const nz = ex.z + mz * stepDt;
+        const onDeckNow = ex.y > 1.35 && isOnBridge(ex.x, ex.z);
+        const allowMove = (tx: number, tz: number) => {
+          if (!canExplorerStand(tx, tz)) return false;
+          // Keep car inside stone parapets while crossing bridge span; ramp freely at either abutment
+          if (onDeckNow && Math.abs(tx) < 7.6 && Math.abs(tz - 2.5) > 1.18) return false;
+          return true;
+        };
         let moved = 0;
-        if (canExplorerStand(nx, nz)) { ex.x = nx; ex.z = nz; moved = speed * stepDt; }
-        else if (canExplorerStand(nx, ex.z)) { ex.x = nx; moved = Math.abs(mx) * stepDt; }
-        else if (canExplorerStand(ex.x, nz)) { ex.z = nz; moved = Math.abs(mz) * stepDt; }
-        const waterBob = isInWater(ex.x, ex.z) ? Math.sin(time * 4.2) * 0.045 : 0;
-        ex.y = surfaceHeight(ex.x, ex.z) + waterBob;
-        ex.yaw += shortestAngle(ex.yaw, moveAng) * Math.min(1, stepDt * 8.5);
+        if (allowMove(nx, nz)) { ex.x = nx; ex.z = nz; moved = speed * stepDt; }
+        else if (allowMove(nx, ex.z)) { ex.x = nx; moved = Math.abs(mx) * stepDt; }
+        else if (allowMove(ex.x, nz)) { ex.z = nz; moved = Math.abs(mz) * stepDt; }
+        const underBridgeInRiver = !onDeckNow && ex.y < 1.1 && valleyHeight(ex.x, ex.z) < -0.10;
+        const baseY = underBridgeInRiver ? Math.max(valleyHeight(ex.x, ex.z), -0.44) : surfaceHeight(ex.x, ex.z);
+        const waterBob = (underBridgeInRiver || isInWater(ex.x, ex.z)) ? Math.sin(time * 3.8) * 0.028 : 0;
+        ex.y = baseY + waterBob;
+        const deltaYaw = shortestAngle(ex.yaw, moveAng);
+        ex.yaw += deltaYaw * Math.min(1, stepDt * 8.5);
+        const targetSteer = Math.max(-0.46, Math.min(0.46, deltaYaw * 1.15));
+        ex.steerAngle += (targetSteer - ex.steerAngle) * Math.min(1, stepDt * 12);
         if (!drag && fwd > 0) chase.yaw += shortestAngle(chase.yaw, ex.yaw) * Math.min(1, stepDt * 1.8);
         ex.vx = mx; ex.vz = mz;
-        ex.wheelSpin += moved / 0.39;
+        const dirSign = (Math.sin(ex.yaw) * mx + Math.cos(ex.yaw) * mz) >= 0 ? 1 : -1;
+        ex.wheelSpin += (dirSign * moved) / 0.352;
       } else {
         ex.vx *= 0.8; ex.vz *= 0.8;
+        ex.steerAngle *= Math.max(0, 1 - stepDt * 8);
       }
     } else {
       ex.vx = 0; ex.vz = 0;
+      ex.steerAngle *= Math.max(0, 1 - stepDt * 8);
     }
 
     applyDirectingState(app, state, time, stepDt);

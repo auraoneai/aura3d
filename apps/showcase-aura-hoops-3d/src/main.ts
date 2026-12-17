@@ -104,6 +104,7 @@ import { dualCourtSurfaceSpec, dualFlipbookBurstSpec } from "./hoopsShaders";
 import { mapleCourtMaps, stainedMapleColorMap } from "./art/courtTextures";
 import { SprayTags } from "./sprayTags";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
+import { createHoopsLivingArena, type HoopsLivingRuntime } from "./livingHoops";
 import { MESHY_ASSETS } from "./meshy-assets";
 import { courtEnclosureNodes, courtSetPieceNodes, courtsideTableNodes } from "./setPieces";
 import {
@@ -1207,8 +1208,14 @@ function buildVenueDressing(v: VenueSpec): any[] {
   for (const [x, z, s] of [[-1.8, 3.6, 1.5], [0, 8.6, 1.6]] as const) {
     nodes.push(decals.project({ name: `scuff-${x}-${z}`, color: "#000000", size: [s, s * 0.62], opacity: v.id === "venice" ? 0.08 : 0.14, position: [x, 0.014, z], normal: [0, 1, 0] }));
   }
+  activeHoopsLiving = LOOK_ORIGINAL
+    ? null
+    : createHoopsLivingArena({ venueId: v.id, accent: v.accent, courtZ0: COURT_Z0, rim: [RIM[0], RIM[1], RIM[2]] });
+  if (activeHoopsLiving) nodes.push(...activeHoopsLiving.nodes);
   return nodes;
 }
+
+let activeHoopsLiving: HoopsLivingRuntime | null = null;
 
 function buildCones(): any[] {
   const nodes: any[] = [];
@@ -1343,6 +1350,9 @@ let netSkirt: AnyHandle;
 let hoopClothNetHandle: AnyHandle;
 let rimSparksCard: AnyHandle;
 let scoreboardGlow: AnyHandle;
+let hoopsLivingCrowdHandle: AnyHandle;
+let hoopsLivingNeonHandle: AnyHandle;
+let hoopsLivingShockwaveHandle: AnyHandle;
 let planetEarth: AnyHandle;
 let trailNodes: AnyHandle[] = [];
 /** H47-E2: the storm court's lightning light (absent on other courts and on ?look=original) and its last level. */
@@ -1565,6 +1575,10 @@ function resolveHandles(): void {
   hoopClothNetHandle = req("hoop-cloth-net");
   rimSparksCard = LOOK_ORIGINAL ? undefined : req("rim-sparks-card");
   scoreboardGlow = req("scoreboard-glow");
+  hoopsLivingCrowdHandle = activeHoopsLiving ? req(activeHoopsLiving.crowdNodeId) : undefined;
+  hoopsLivingNeonHandle = activeHoopsLiving ? req(activeHoopsLiving.neonNodeId) : undefined;
+  hoopsLivingShockwaveHandle = activeHoopsLiving ? req(activeHoopsLiving.shockwaveNodeId) : undefined;
+  if (hoopsLivingShockwaveHandle) hoopsLivingShockwaveHandle.setVisible?.(false);
   planetEarth = req("planet-earth");
   lightningNode = LOOK_ORIGINAL ? undefined : auraApp.nodes.get(LIGHTNING_NODE_ID) as AnyHandle;
   lightningLevel = 0;
@@ -2086,6 +2100,7 @@ function rebuildScene(): void {
 let crowdLevel = 1;
 function crowdSwell(): void {
   crowdLevel = 2.2;
+  activeHoopsLiving?.swellCrowd();
   try { (audio as any)?.setCueLevel?.("crowd", { volume: crowdLevel }, 120); } catch { /* audio best-effort */ }
 }
 
@@ -2663,7 +2678,10 @@ function stepBallSim(dt: number): void {
       game_.jam = clamp(game_.jam + (swish ? 0.2 : 0.12), 0, 1);
       impactRig.trigger({ freezeSeconds: swish ? 0.028 : 0.016, trauma: swish ? 0.16 : 0.1, fovKickDeg: swish ? MAKE_FOV_KICK : 1.5 });
       triggerRimSparks(swish ? 1.05 : 0.72);
-      if (swish) { juiceFire("swish", { position: [RIM[0], RIM[1] - 0.2, RIM[2]] }); }
+      if (swish) {
+        activeHoopsLiving?.triggerShockwave([RIM[0], RIM[1] - 0.14, RIM[2]]);
+        juiceFire("swish", { position: [RIM[0], RIM[1] - 0.2, RIM[2]] });
+      }
       else { cue("swish"); }
       const scorer = athletes[ball.shooter];
       if (scorer) {
@@ -2727,6 +2745,7 @@ function stepBallSim(dt: number): void {
       ball.vx = 0; ball.vy = -3.2; ball.vz = 0.4;
       ball.scored = true; ball.looseT = 0; ball.flightT = 0;
       triggerHoopClothSwish(ball.vx, ball.vy, ball.vz, true);
+      activeHoopsLiving?.triggerShockwave([RIM[0], RIM[1] - 0.12, RIM[2]]);
       finishDunk(a);
     }
     return;
@@ -4332,6 +4351,18 @@ function frame(dtRaw: number): void {
     backboardNode.setPosition(Math.sin(game_.time * 61) * shake * 0.018, 3.35 + Math.sin(game_.time * 47) * shake * 0.012, BOARD_Z);
   }
   planetEarth?.setRotation(0, game_.time * 0.02, 0);
+  if (activeHoopsLiving) {
+    activeHoopsLiving.step(
+      dtRaw,
+      game_.time,
+      {
+        crowd: hoopsLivingCrowdHandle,
+        neon: hoopsLivingNeonHandle,
+        shockwave: hoopsLivingShockwaveHandle
+      },
+      reducedMotion
+    );
+  }
 
   // Cones
   for (let i = 0; i < CONE_COUNT; i++) {

@@ -4,6 +4,21 @@ Version: 6.4.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
+## 6.4.1 (2026-12-17)
+
+### Highlights
+
+- **Live WebGPU + WebGL2 Scene-Compiler Render Bridge for all 11 `6.4.0` Declarative World Primitives (`0 B` added to `one-cube`):**
+  - Added lazy-loaded GPU compilation, per-frame animation, and disposal handlers in `@aura3d/engine` (`v64WorldHandlers.ts`) for `world.flock` (`living-flock`), `world.fireflies` (`living-fireflies`), `world.leaves` (`living-leaves`), `world.understory` (`living-understory`), `world.crowd` (`living-crowd`), `world.flowerMeadow` (`flowerMeadow`), `prefabs.neonSign` (`neon-sign`), `effects.lightning` (`branchingLightning`), `world.snowCover` (`snowCover`), `world.aeolianSurface` (`aeolianSurface`), and `world.pcg` (`pcg-biome-graph` / `pcg`).
+  - Widened `scene().add(...)` / `addMany(...)` TypeScript types to accept all 11 builders directly without casts; minimal `one-cube` startup stays `33.32 KB gz` (`0 B` WASM).
+- **Directing Stage Interactive Supercar & Physical River Wake (`apps/directing-stage/`):**
+  - Split the bespoke Meshy PBR Emerald GT Supercar into body + 4 independent rolling and front-steering wheels mounted flush inside the wheel arches (zero sliding).
+  - Replaced floating splash spheres with genuine `WATER_Y - 0.44` river submersion and a paired GLSL + WGSL hull bow-wave / concentric ripple / Kelvin V-wake shader, plus matte weathered Highland granite boulders and bridge-parapet guidance.
+- **Wave 2 Deep Visual Integration Across All 36 Showcase Games + Core Showpieces (40/40 WebGPU Pixel-Verified):**
+  - **4 new bespoke Meshy PBR hero GLBs:** Wheel-split spinning/steering *Apex Hypercar* (`showcase-roadster-rush`), wheel-split spinning/steering *Saltwind Spyder* (`showcase-roadster-hours-port`), *Thermal Racer* (`showcase-heatsink`), and *Siege Catapult* (`showcase-slingshot-siege`).
+  - **Live `6.4.0`/`6.4.1` world systems across the entire 36-game fleet:** Relativistic `world.blackHole` & `sky.nebula` (*Polarity Orbs*, *Strange Orbit*), ringed Bruneton `world.planet` & `world.aeolianSurface` (*Craterline GP*, *Duneglide*, *Top Tennis*), `prefabs.neonSign` & `material.parallaxRoom` / `material.ledBillboard` (*Ember Courier*, *Gridlock Courier*, *Lamplight Line*, *Shadowstep Gauntlet*, *Beat Hopper*, *Vault Breakers*, *Blockfall Reactor*, *Aura Hoops 3D*, *Bank Shot*, *Bunker Zero*), `world.flock` / `world.flowerMeadow` / `world.leaves` / `world.fireflies` / `world.understory` (*Ramayan*, *Bellkeeper's Walk*, *Aura Links 3D*, *Pip's Big Leap*, *Tidebound*, *Slingshot Siege*, *Patrol Wing*, *Cross Hop*, *Cumulus Dash*, *Serpentine Sky Run*), and `world.crowd` cheering stands (*Aura FC 3D*, *Aura Diamond 3D*, *Iron Crown*, *Aura Hoops 3D*).
+  - **Anti-Slop Visual QA Pass:** Eliminated artificial cyan/neon character & vehicle rim halos (*Iron Crown*, *Apex Overdrive*, *Thermal Drift*, *Beat Hopper*, *Slingshot Siege*, *Aura FC 3D*), replaced white caustic webbing with natural sapphire/Caribbean blue water (*Tidebound*, *Aura Links 3D*, *Patrol Wing*, *Slingshot Siege*), upgraded *Bunker Zero* to supersonic `62 m/s` incandescent tracers, sharpened *Dot Dash 3D* obsidian-navy maze readability, and refreshed 101 WebGPU showcase/hero preview cards.
+
 ## [6.4.0] - 2026-12-17
 
 Aura3D 6.4.0 ships **26 major built-in WebGPU/WebGL2 engine systems** (18 frontier visual, world, physics & workflow systems + 8 Unreal Engine 5-class browser pillars), a **botanical multi-leaflet alpha-cutout `world.tree` foliage overhaul**, a brand-new **Live 60 FPS WebGPU 4-Toggle Directing Stage** (`/apps/directing-stage/`, zero external GLBs), and an **anti-slop visual reinvention across all 40 live routes** (`36` showcase games + `3` core showpieces + Directing Stage) — all verified on real Apple Metal-3 WebGPU with **`0` console errors**, **`0` 4xx/5xx**, and a **`33.53 KB gz` minimal WebGL2 startup (`0 B` WASM, smaller than 6.3.2's `34.84 KB gz`)**:

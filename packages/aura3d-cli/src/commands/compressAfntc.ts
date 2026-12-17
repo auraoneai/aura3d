@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — CLI command for AF-NTC Neural PBR Texture Compression:
+ * Aura3D 6.4.1 — CLI command for AF-NTC Neural PBR Texture Compression:
  *   `aura3d assets compress <input> --format afntc --out <file.afntc> [--verify] [--admit --name <id>]`
  *
  * Compresses 5-channel PBR material packs (albedo RGB, normal XY, roughness, metalness, AO)

@@ -800,7 +800,7 @@ void main() {
   outColor = vec4(graded, a);
 }`;
 
-/** 6.4.0 Soaring sky bird flock (48 gliding/flapping celestial cranes & swallows above the rolling sky ribbon). */
+/** 6.4.1 Soaring sky bird flock (48 gliding/flapping celestial cranes & swallows above the rolling sky ribbon). */
 export const SKY_FLOCK_VERTEX = /* glsl */ `
 #define A3D_REQUIRES_VERTEX_NORMAL 1
 out vec2 vBirdUv;
@@ -857,7 +857,7 @@ void main() {
   outColor = vec4(plumage * vBirdTint, mask);
 }`;
 
-/** 6.4.0 Boost speed warp streaks streaming around the outer peripheral frame during high-speed runs & Surge. */
+/** 6.4.1 Boost speed warp streaks streaming around the outer peripheral frame during high-speed runs & Surge. */
 export const WARP_STREAKS_VERTEX = /* glsl */ `
 #define A3D_REQUIRES_VERTEX_NORMAL 1
 out vec2 vStreakUv;

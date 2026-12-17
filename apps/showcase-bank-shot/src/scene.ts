@@ -8,16 +8,20 @@ import {
   defineAuraAssets,
   environments,
   game,
+  geometry,
   group,
   instances,
   lights,
   material,
   model,
+  prefabs,
   primitives,
   scene,
   shadows,
+  world,
   type AuraMaterialSpec,
-  type AuraNodeInput
+  type AuraNodeInput,
+  type AuraTransformSpec
 } from "@aura3d/engine";
 import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, PLAY_HALF_X, PLAY_HALF_Z, POCKET_CENTERS } from "./gameplay/table";
@@ -39,6 +43,18 @@ export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 1.06, 0]
 export const LAMP_SHADE_RIM_Y = 1.0;
 /** Runtime id of the lamp group (hidden while the free camera's eye or sightline passes near the canopy). */
 export const LAMP_NODE = "pendant-lamp";
+/** Runtime ids for v6.4.1 billiards lounge neon sign & warm floating chalk/dust motes. */
+export const NEON_LOUNGE_NODE = "hall-neon-8ball-tubes";
+export const CHALK_MOTES_NODE = "hall-chalk-dust-motes";
+
+export interface BankLoungeAtmosphere {
+  step(dt: number, timeSec: number, neonHandle: any, motesHandle: any): void;
+}
+
+let activeBankAtmosphere: BankLoungeAtmosphere | null = null;
+export function getBankLoungeAtmosphere(): BankLoungeAtmosphere | null {
+  return activeBankAtmosphere;
+}
 /** Room floor top (table legs stand on it). */
 export const FLOOR_Y = -0.79;
 
@@ -417,6 +433,104 @@ export function buildBankScene(hdriUrl: string) {
       .position(3.05, FLOOR_Y, -2.15).rotate(0, -0.7, 0).toJSON()
   );
 
+  // Aura3D 6.4.1 `prefabs.neonSign` — warm classic "8-BALL" billiards lounge neon sign mounted on the back brick wall
+  const neonColor = "#ff9c42";
+  const loungeNeon = prefabs.neonSign({
+    text: "8-BALL",
+    color: neonColor,
+    flicker: "buzz",
+    emissive: 3.4,
+    tubeRadius: 0.013,
+    letterHeight: 0.28,
+    backingFrame: true,
+    seed: 808
+  });
+  const neonParts: AuraNodeInput[] = [];
+  if (loungeNeon.spec.backingGeometry) {
+    const bg = loungeNeon.spec.backingGeometry;
+    neonParts.push(
+      geometry.custom(
+        geometry.define({ positions: bg.positions, normals: bg.normals, uvs: bg.uvs, indices: bg.indices }),
+        { name: "hall-neon-8ball-backing", material: material.pbr({ color: "#19120e", roughness: 0.55, metalness: 0.55 }), castShadow: false, receiveShadow: true }
+      ).toJSON()
+    );
+  }
+  const tg = loungeNeon.spec.tubeGeometry;
+  neonParts.push(
+    geometry.custom(
+      geometry.define({ positions: tg.positions, normals: tg.normals, uvs: tg.uvs, indices: tg.indices }),
+      {
+        name: NEON_LOUNGE_NODE,
+        material: material.pbr({ color: "#ffd39c", emissive: neonColor, emissiveIntensity: 3.4, roughness: 0.16 }),
+        castShadow: false,
+        receiveShadow: false
+      }
+    ).runtime(game.runtimeNode(NEON_LOUNGE_NODE)).toJSON()
+  );
+  nodes.push(
+    group("hall-neon-8ball-sign", neonParts, { position: [1.35, FLOOR_Y + 2.52, BACK_Z + 0.08] }).toJSON()
+  );
+
+  // Aura3D 6.4.1 `world.fireflies` — 48 subtle warm sunlit floating chalk/dust motes drifting through the overhead lamp cone
+  const moteCount = 48;
+  const chalkMotes = world.fireflies({
+    count: moteCount,
+    color: "#ffe3a8",
+    syncPulse: 0.45,
+    area: [3.2, 1.55, 2.1],
+    baseFrequency: 0.85,
+    frequencySpread: 0.42,
+    pulseSharpness: 1.8,
+    seed: 8192
+  });
+  const moteField = chalkMotes.field;
+  const moteTransforms: AuraTransformSpec[] = new Array(moteCount);
+  const packMotes = () => {
+    for (let i = 0; i < moteCount; i += 1) {
+      const i3 = i * 3;
+      const pulse = 0.45 + 0.75 * moteField.intensities[i]!;
+      const r = (0.0055 + (moteField.sizes[i]! - 0.08) * 0.04) * pulse;
+      moteTransforms[i] = {
+        position: [moteField.positions[i3]!, moteField.positions[i3 + 1]! - 0.12, moteField.positions[i3 + 2]!],
+        scale: [r, r, r]
+      };
+    }
+  };
+  packMotes();
+  nodes.push(
+    instances.sphere({
+      name: CHALK_MOTES_NODE,
+      transforms: moteTransforms,
+      material: material.pbr({
+        color: "#ffedc2",
+        emissive: "#ffd58a",
+        emissiveIntensity: 1.35,
+        opacity: 0.48,
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.3
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime(game.runtimeNode(CHALK_MOTES_NODE)).toJSON()
+  );
+
+  activeBankAtmosphere = {
+    step(dt: number, timeSec: number, neonHandle: any, motesHandle: any): void {
+      if (dt <= 0) return;
+      const clampedDt = Math.min(dt, 0.05);
+      if (neonHandle) {
+        const flick = loungeNeon.handle.sampleFlicker(timeSec);
+        neonHandle.setEmissive?.(neonColor, flick.effectiveEmissive);
+      }
+      if (motesHandle) {
+        chalkMotes.step(clampedDt);
+        packMotes();
+        motesHandle.setInstances?.(moteTransforms);
+      }
+    }
+  };
+
   // ---- pendant lamp -----------------------------------------------------------------------------
   // A long enamel canopy with brass trim and finials hung on two link chains; its opal diffuser glows from below.
   const enamelMat = material.lacquer({ name: "lamp-canopy-green-enamel", color: "#0f3a24", roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 });
@@ -560,12 +674,21 @@ export function buildBankScene(hdriUrl: string) {
         camera: { near: 0.15, far: 4.5 }
       }
     }).runtime({ id: KEY_SPOT_NODE }).toJSON(),
-    // Overhead LTC rectangular area light matching the 1.58 x 0.38 m brass pendant canopy diffuser for crisp elongated specular reflections on every glossy resin ball
-    lights.rect({ name: "pendant ltc brass lamp", color: "#ffe5b8", intensity: 4.8, width: 1.58, height: 0.38, position: [0, LAMP_SHADE_RIM_Y - 0.015, 0], target: [0, 0, 0] }).toJSON(),
+    // Aura3D 6.4.1 analytic Heitz LTC rectangular area light (`lights.area({ shape: "rect" })`) matching the 1.58 x 0.38 m brass pendant canopy diffuser
+    lights.area({
+      name: "pendant ltc brass lamp",
+      shape: "rect",
+      color: "#ffe5b8",
+      intensity: 4.8,
+      size: [1.58, 0.38],
+      position: [0, LAMP_SHADE_RIM_Y - 0.015, 0],
+      direction: [0, -1, 0],
+      up: [0, 0, -1]
+    }).toJSON(),
     lights.point({ name: "scoreboard wall sconce", color: "#ffa84d", intensity: 3.4, distance: 11.5, position: [-2.15, boardY + 0.55, BACK_Z + 0.72], shadow: false }).toJSON()
   );
 
-  // Subtle warm club atmosphere + Aura3D 6.4.0 WebGPU post stack: warm dimly-lit mahogany hall depth (zero pitch-black crush),
+  // Subtle warm club atmosphere + Aura3D 6.4.1 WebGPU post stack: warm dimly-lit mahogany hall depth (zero pitch-black crush),
   // thin-geometry-safe table contact AO, felt tungsten bounce, contact shadows, crisp SSR on rails/brass/resin balls,
   // glare-controlled HDR bloom, rich tungsten grade, and subtle club vignette.
   nodes.push(

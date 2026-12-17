@@ -305,7 +305,7 @@ export const skidSpec = (): CustomSpec => ({
 });
 
 /**
- * 6.4.0 Occluded city rain streaks (paired GLSL ES 3.00 + WebGPU WGSL):
+ * 6.4.1 Occluded city rain streaks (paired GLSL ES 3.00 + WebGPU WGSL):
  * Instanced slanted raindrop streaks wrapped smoothly around `rainOrigin` (the courier) and cleanly occluded
  * inside the 60 m city-block building & shopfront-awning footprints so streaks fall over wet streets & open sky.
  */

@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — UE5 Pillar 6: Public Pure Builders for Game AI (`ai.*` namespace):
+ * Aura3D 6.4.1 — UE5 Pillar 6: Public Pure Builders for Game AI (`ai.*` namespace):
  *  - `aiNavMesh` (`ai.navMesh`): Pure-TS zero-WASM Recast/Detour NavMesh + BV-tree + Funnel
  *  - `aiCrowdAgents` (`ai.crowdAgents`): Exact 2D/3D ORCA crowd simulator + shared RTS flow fields
  *  - `aiPerception` (`ai.perception`): Multi-sense vision FOV/occlusion + hearing + memory decay

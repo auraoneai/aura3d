@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-12) — Public Pure Builders for Native 3D Gaussian Splatting
+ * Aura3D 6.4.1 (WP-12) — Public Pure Builders for Native 3D Gaussian Splatting
  * (`splats.load`) and SDF Pixel-Splat Dioramas (`splats.sdfPixelDiorama`).
  *
  * Tree-shakeable standalone leaf module (`0 B` minimal WebGL2 cube startup overhead,
@@ -154,7 +154,7 @@ export type {
   SplatProjectionMode
 };
 
-/** Public `splats.load(asset, options?)` contract (Aura3D 6.4.0 PRD §3). */
+/** Public `splats.load(asset, options?)` contract (Aura3D 6.4.1 PRD §3). */
 export interface AuraSplatLoadOptions {
   readonly format?: SplatFormat;
   readonly projection?: SplatProjectionMode;
@@ -173,7 +173,7 @@ export interface AuraSplatLoadOptions {
   readonly scale?: number | AuraVec3;
 }
 
-/** Public `splats.sdfPixelDiorama(sdfScene, options?)` contract (Aura3D 6.4.0 PRD §3). */
+/** Public `splats.sdfPixelDiorama(sdfScene, options?)` contract (Aura3D 6.4.1 PRD §3). */
 export interface AuraSdfPixelDioramaOptions extends SdfPixelSplatDioramaOptions {
   readonly name?: string;
   readonly position?: AuraVec3;
@@ -466,7 +466,7 @@ export function splatsSdfPixelDiorama(
   return new AuraSdfPixelDioramaNodeBuilder(root.toJSON(), baked);
 }
 
-/** Public `splats.*` namespace object (Aura3D 6.4.0 PRD §3). */
+/** Public `splats.*` namespace object (Aura3D 6.4.1 PRD §3). */
 export const splats = Object.freeze({
   load: splatsLoad,
   sdfPixelDiorama: splatsSdfPixelDiorama,

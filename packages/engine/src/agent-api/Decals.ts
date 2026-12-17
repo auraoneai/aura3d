@@ -499,6 +499,6 @@ export const decals = {
   resetTelemetry: resetDecalTelemetry,
   maxDecals: AURA_DECAL_MAX_DECALS,
   budgetNote: AURA_DECAL_BUDGET_NOTE,
-  /** Aura3D 6.4.0 — Ring-buffered GPU instanced deferred decal pool. */
+  /** Aura3D 6.4.1 — Ring-buffered GPU instanced deferred decal pool. */
   gpuPool: decalsGpuPool,
 } as const;

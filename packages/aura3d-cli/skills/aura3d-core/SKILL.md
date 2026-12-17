@@ -55,7 +55,7 @@ without a look ships flat shading, void background and floating props.
    mapping and grade come from the look (`looks.appOptions`), environment from
    `environments.*`, and world/biome builders from `world.*`. 6.0+ turns AO, contact-hardening shadows, SSR, bloom and grade on by
    default: do not re-add them; opt out with `effects: { bloom: false }` etc. (see pitfalls).
-   In 6.4.0, reach directly for lazy-loaded dual WebGPU/WebGL2 subsystems:
+   In 6.4.1, reach directly for lazy-loaded dual WebGPU/WebGL2 subsystems:
    `looks.preset("sunfall-cinema" | "after-rain-*")`, `material.hexTile`,
    `world.tree` (botanical alpha-cutout canopies & dappled shadows), `world.pcg`,
    `shadows.vsm`, `renderer.virtualGeometry` (`lod.meshlets`), `renderer.upscaler`,

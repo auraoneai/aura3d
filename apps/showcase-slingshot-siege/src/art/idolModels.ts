@@ -8,8 +8,17 @@
  * presenter's pose/scale tweens, the replay data and the camera are untouched. Fortress blocks, crates, barrels and
  * planks in the physics pools stay procedural (their box dimensions are the collision shapes).
  */
-import { model, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { defineAuraAssets, model, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { assets } from "../aura-assets.route";
+
+const WAVE2_ASSETS = defineAuraAssets({
+  siegeCatapult: {
+    type: "model",
+    format: "glb",
+    url: "/models/wave2/siege-catapult.glb?v=28ef15657f06",
+    hash: "sha256-28ef15657f06f06832fe8398b2607aa374bcda5ecc8f36488f16dd3818db080f"
+  }
+} as const);
 import type { AmmoId } from "../game/ammo";
 import {
   FG_BARRELS,
@@ -191,12 +200,12 @@ export function idolRaiderNode(slot: number, runtimeId: string): NodeOut {
  * the tips land on the band anchors `FORK_TIPS` in main.ts ([-7.79, 1.89, +/-0.22]) and 0.88 tall so its foot sits in
  * the socket (y 0.82). The bands and the pouch stay the stage's own nodes.
  */
-export const SLING_BASE_PLACEMENT = { position: [-7.71, 0.3, -0.08] as V3, rotationY: 0, scale: 0.8 } as const;
+export const SLING_BASE_PLACEMENT = { position: [-7.54, 0.98, 0] as V3, rotationY: Math.PI, scale: 0.78 } as const;
 export const SLING_FORK_PLACEMENT = { position: [-7.79, 0.82, 0] as V3, rotationY: Math.PI * 0.5, scale: [0.68, 0.88, 0.68] as V3 } as const;
 
-/** Drop-in for `buildSiegeSlingshotRigNode` (keeps its runtime id and tag; the authored position is the Idol placement). */
+/** Hero Meshy PBR medieval siege catapult mounted flush onto the timber launch bastion, facing +X toward the fortress. */
 export function idolSlingshotBaseNode(runtimeId: string): NodeOut {
-  return model(assets.siegeSlingshotBase, {
+  return model(WAVE2_ASSETS.siegeCatapult, {
     name: "slingshot-base",
     position: SLING_BASE_PLACEMENT.position,
     rotation: [0, SLING_BASE_PLACEMENT.rotationY, 0],

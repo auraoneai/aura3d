@@ -11,6 +11,86 @@ import { nodeHandlerFor } from "../../contracts/compiler.js";
 import type { QrFlagName, QrFlags } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "./errors.js";
 
+export const V64_WORLD_NODE_KINDS = [
+  "living-flock",
+  "living-fireflies",
+  "living-leaves",
+  "living-understory",
+  "living-crowd",
+  "flowerMeadow",
+  "neon-sign",
+  "branchingLightning",
+  "snowCover",
+  "aeolianSurface",
+  "pcg-biome-graph",
+  "pcg"
+] as const;
+
+export type V64WorldNodeKind = (typeof V64_WORLD_NODE_KINDS)[number];
+
+const V64_WORLD_NODE_KIND_SET: ReadonlySet<string> = new Set(V64_WORLD_NODE_KINDS);
+
+export function isV64WorldNodeKind(kind: string): kind is V64WorldNodeKind {
+  return V64_WORLD_NODE_KIND_SET.has(kind);
+}
+
+let v64WorldHandlersLoaded: Readonly<Record<V64WorldNodeKind, AnyNodeHandler>> | undefined;
+let v64WorldHandlersLoading: Promise<Readonly<Record<V64WorldNodeKind, AnyNodeHandler>>> | undefined;
+
+/**
+ * Dynamically loads and registers the 6.4.1 scene-compiler handlers on demand so
+ * apps that do not use 6.4.0 living/weather/urban/PCG nodes pay zero critical-path
+ * bundle bytes while scenes that use them compile synchronously before frame 0.
+ */
+export function ensureV64WorldHandlers(): Promise<Readonly<Record<V64WorldNodeKind, AnyNodeHandler>>> {
+  if (v64WorldHandlersLoaded) return Promise.resolve(v64WorldHandlersLoaded);
+  if (!v64WorldHandlersLoading) {
+    v64WorldHandlersLoading = import("./v64WorldHandlers.js").then((mod) => {
+      v64WorldHandlersLoaded = mod.v64WorldNodeHandlers as Readonly<Record<V64WorldNodeKind, AnyNodeHandler>>;
+      return v64WorldHandlersLoaded;
+    });
+  }
+  return v64WorldHandlersLoading;
+}
+
+function v64LazyHandler<K extends V64WorldNodeKind>(kind: K): NodeHandler<{ readonly kind: K }> {
+  const compiledNodes = new WeakSet<object>();
+  const disposedNodes = new WeakSet<object>();
+  return {
+    kind: kind as { readonly kind: K }["kind"],
+    owner: "prd10",
+    compile(node, ctx, out) {
+      disposedNodes.delete(node as object);
+      const direct = (v64WorldHandlersLoaded?.[kind] ?? nodeHandlerFor(kind)) as NodeHandler<{ readonly kind: K }> | undefined;
+      if (direct && direct !== nodeHandlers[kind]) {
+        compiledNodes.add(node as object);
+        return direct.compile(node, ctx, out);
+      }
+      return ensureV64WorldHandlers().then((handlers) => {
+        if (disposedNodes.has(node as object)) return;
+        compiledNodes.add(node as object);
+        return (handlers[kind] as NodeHandler<{ readonly kind: K }>).compile(node, ctx, out);
+      });
+    },
+    update(node, handle, ctx, out, time) {
+      if (!compiledNodes.has(node as object)) return;
+      const direct = (v64WorldHandlersLoaded?.[kind] ?? nodeHandlerFor(kind)) as NodeHandler<{ readonly kind: K }> | undefined;
+      if (direct && direct !== nodeHandlers[kind]) {
+        direct.update?.(node, handle, ctx, out, time);
+      }
+    },
+    dispose(node) {
+      disposedNodes.add(node as object);
+      const wasCompiled = compiledNodes.delete(node as object);
+      if (!wasCompiled) return;
+      const direct = (v64WorldHandlersLoaded?.[kind] ?? nodeHandlerFor(kind)) as NodeHandler<{ readonly kind: K }> | undefined;
+      if (direct && direct !== nodeHandlers[kind]) {
+        direct.dispose?.(node);
+      }
+    }
+  };
+}
+
 export type NodeKindHandlers = {
   readonly [K in keyof AuraNodeKindMap]: NodeHandler<{ readonly kind: K & string }>;
 };
@@ -81,7 +161,22 @@ export const nodeHandlers: NodeKindHandlers = {
   lensflare: bridgeCompiled("lensflare"),
   // Acquired and owned by the compiled scene; renderer submission is per frame.
   "gaussian-splat": bridgeCompiled("gaussian-splat"),
-  "scalar-volume": bridgeCompiled("scalar-volume")
+  "scalar-volume": bridgeCompiled("scalar-volume"),
+  // 6.4.1: declarative world, urban, weather & PCG scene-compiler bridge handlers
+  // (split into an async chunk loaded by `compileScene` or on first compile so
+  // starter templates and minimal `one-cube` apps pay zero critical-path bytes).
+  "living-flock": v64LazyHandler("living-flock"),
+  "living-fireflies": v64LazyHandler("living-fireflies"),
+  "living-leaves": v64LazyHandler("living-leaves"),
+  "living-understory": v64LazyHandler("living-understory"),
+  "living-crowd": v64LazyHandler("living-crowd"),
+  flowerMeadow: v64LazyHandler("flowerMeadow"),
+  "neon-sign": v64LazyHandler("neon-sign"),
+  branchingLightning: v64LazyHandler("branchingLightning"),
+  snowCover: v64LazyHandler("snowCover"),
+  aeolianSurface: v64LazyHandler("aeolianSurface"),
+  "pcg-biome-graph": v64LazyHandler("pcg-biome-graph"),
+  pcg: v64LazyHandler("pcg")
 };
 
 /** True when `kind` is a declared node kind (a key of the C-36 AuraNodeKindMap). */

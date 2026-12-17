@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — Public 1-Line GPU Physics Scene Builders (`WP-13`).
+ * Aura3D 6.4.1 — Public 1-Line GPU Physics Scene Builders (`WP-13`).
  *
  * Pure, tree-shakeable scene builders for:
  *  - `physicsDeformable`: 26.8 KB FP16 WebGPU 3-level multigrid deformable mesh (`softbody`, `hairRods`, `tearingCloth`)

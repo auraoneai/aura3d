@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — UE5 Pillar 6: Pure-TS Zero-WASM Recast/Detour NavMesh,
+ * Aura3D 6.4.1 — UE5 Pillar 6: Pure-TS Zero-WASM Recast/Detour NavMesh,
  * Exact 2D/3D ORCA Crowd Avoidance (RVO2), Uniform Spatial Hash Grid,
  * and Shared Dijkstra Destination Flow Fields.
  *

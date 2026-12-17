@@ -1,4 +1,4 @@
-/** Aura Slam 3D, native showcase build with 6.4.0 GPU crowd sway, championship court shaders & Moon cosmic nebula sky. */
+/** Aura Slam 3D, native showcase build with 6.4.1 GPU crowd sway, championship court shaders & Moon cosmic nebula sky. */
 import "./noBoot";
 import "../../showcase-port-shared/quickbar.css";
 import "../../showcase-port-shared/worker-lab";

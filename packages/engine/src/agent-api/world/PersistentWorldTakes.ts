@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-20) — Persistent World Directing, Snapshots, Multi-System
+ * Aura3D 6.4.1 (WP-20) — Persistent World Directing, Snapshots, Multi-System
  * Deformation Reset, Toggleable Scene Layers, Declarative `camera.takes(...)` Registry,
  * Bullet-Time Integration, and Post-Upload Static GPU Buffer Residency Release.
  *

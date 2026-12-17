@@ -56,7 +56,9 @@ import {
 import {
   buildValleyProceduralGroveNodes,
   createValleyInteractiveGrass,
-  type ValleyInteractiveGrassRuntime
+  createValleyLivingWorlds,
+  type ValleyInteractiveGrassRuntime,
+  type ValleyLivingWorldsRuntime
 } from "./art/wave3Nature";
 import {
   MAT_BARK,
@@ -128,6 +130,7 @@ export interface ActWorldMeta {
   readonly ringIds: readonly number[];
   readonly wildlifeIds: readonly string[];
   readonly interactiveGrass?: ValleyInteractiveGrassRuntime;
+  readonly livingWorlds?: ValleyLivingWorldsRuntime;
 }
 
 function hashDet(n: number): number {
@@ -572,9 +575,11 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
 
   // 3. Act-specific terrain, architecture, instanced flora, landmarks
   let interactiveGrass: ValleyInteractiveGrassRuntime | undefined;
+  let livingWorlds: ValleyLivingWorldsRuntime | undefined;
   if (act === "valley") {
     interactiveGrass = createValleyInteractiveGrass();
-    addValleyWorld(s, sim, useIdol, interactiveGrass);
+    livingWorlds = createValleyLivingWorlds();
+    addValleyWorld(s, sim, useIdol, interactiveGrass, livingWorlds);
   } else if (act === "forest") {
     addForestWorld(s, sim, useIdol);
   } else if (act === "crag") {
@@ -676,11 +681,27 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
   const wildlifeIds = sim.wildlife.map((w) => w.id);
   return {
     scene: s,
-    meta: { act, useIdol, enemyIds, shrineIds, campIds, ringIds, wildlifeIds, ...(interactiveGrass ? { interactiveGrass } : {}) }
+    meta: {
+      act,
+      useIdol,
+      enemyIds,
+      shrineIds,
+      campIds,
+      ringIds,
+      wildlifeIds,
+      ...(interactiveGrass ? { interactiveGrass } : {}),
+      ...(livingWorlds ? { livingWorlds } : {})
+    }
   };
 }
 
-function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean, interactiveGrass?: ValleyInteractiveGrassRuntime): void {
+function addValleyWorld(
+  s: AuraSceneBuilder,
+  sim: EmberbowSim,
+  useIdol: boolean,
+  interactiveGrass?: ValleyInteractiveGrassRuntime,
+  livingWorlds?: ValleyLivingWorldsRuntime
+): void {
   const smooth = (a: number, b: number, x: number): number => {
     const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
     return u * u * (3 - 2 * u);
@@ -1066,6 +1087,11 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
   }
   if (interactiveGrass) {
     s.add(interactiveGrass.node);
+  }
+  if (livingWorlds) {
+    for (const livingNode of livingWorlds.nodes) {
+      s.add(livingNode);
+    }
   }
   for (const storyNode of buildValleyStorytellingNodes(useIdol)) {
     s.add(storyNode);
@@ -1662,6 +1688,7 @@ export function syncWorldHandles(
 
   if (sim.act === "valley") {
     meta.interactiveGrass?.update(app, shown.playerX, shown.playerZ, p.vx, p.vz, t);
+    meta.livingWorlds?.update(app, t);
     if (meta.useIdol) {
       driveElderSageIdol(app.nodes.get("elder-sage"), t);
     }

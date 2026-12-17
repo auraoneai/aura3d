@@ -5,11 +5,13 @@ import {
   game,
   gameFeel,
   geometry,
+  group,
   instances,
   lights,
   looks,
   material,
   model,
+  prefabs,
   primitives,
   renderer as auraRenderer,
   scene,
@@ -90,6 +92,8 @@ import {
   SKY_FANS,
   IDOL_TRAFFIC_FIT,
   IDOL_YAW,
+  WAVE2_APEX_ASSETS,
+  WAVE2_APEX_SPEC,
   gantryFit,
   idolHeroPaint,
   idolRivalPaint,
@@ -596,10 +600,27 @@ function buildRoadsterRushScene(
     instances
       .custom(dressingSpecs.billboardFrame, { name: "billboard-frames", material: APEX_PROCEDURAL_MATERIALS.billboardSpaceFrame(), castShadow: false, receiveShadow: false, transforms: parked(BILLBOARD_SLOTS) })
       .runtime(game.runtimeNode(poolId("billboard-frames"))),
-    instances
-      .box({ name: "billboard-faces", size: [...BILLBOARD_FACE_SIZE], material: billboardFaceMaterial(), castShadow: false, receiveShadow: false, transforms: parked(BILLBOARD_SLOTS) })
-      .runtime(game.runtimeNode(poolId("billboard-faces"))),
-    // AO-A1 / 6.4.0: grounded full-height sunset skyscrapers rising from the misty city deck (y = HAZE_FLOOR_Y = -28)
+    // 6.4.1 material.ledBillboard RGB subpixel trackside boards (individual non-instanced boxes for per-board u_modelMatrix)
+    ...Array.from({ length: BILLBOARD_SLOTS }, (_, i) =>
+      primitives
+        .box({
+          name: `billboard-led-${i}`,
+          size: [...BILLBOARD_FACE_SIZE],
+          material: material.ledBillboard({
+            scanlines: 0.34,
+            pixelPitch: 6.5,
+            glitch: 0.14,
+            emissiveIntensity: 1.75,
+            accentColor: i % 2 === 0 ? "#ff6b35" : "#22d3ee",
+            seed: 404 + i * 37
+          }),
+          castShadow: false,
+          receiveShadow: false
+        })
+        .position(0, -800, 0)
+        .runtime(game.runtimeNode(`billboard-led-${i}`))
+    ),
+    // AO-A1 / 6.4.1: grounded full-height sunset skyscrapers rising from the misty city deck (y = HAZE_FLOOR_Y = -28)
     // with paired GLSL+WGSL 3D parallax sunset-lit office/apartment windows (kills floating cut-off GLB stubs).
     ...TOWER_VARIANTS.map((variant) =>
       instances
@@ -635,18 +656,129 @@ function buildRoadsterRushScene(
     );
   });
 
-  // 3. Player Roadster Assembly (Primary Car + Lightbar + Headlights + Cold-Gas Plumes + Powerups + Shadow)
+  // 6.4.1 prefabs.neonSign gantry headers ("APEX" & "FINISH" 3D glass-tube strokes mounted on overhead gantries)
+  const gantryNeonConfigs = [
+    { id: "gantry-neon-0", text: "APEX", color: "#ff6b35", flicker: "buzz" as const, seed: 101 },
+    { id: "gantry-neon-1", text: "FINISH", color: "#22e5ff", flicker: "steady" as const, seed: 202 }
+  ] as const;
+  for (const cfg of gantryNeonConfigs) {
+    const neon = prefabs.neonSign({
+      text: cfg.text,
+      color: cfg.color,
+      flicker: cfg.flicker,
+      emissive: 4.0,
+      letterHeight: 1.05,
+      tubeRadius: 0.036,
+      backingFrame: true,
+      tubeLight: false,
+      seed: cfg.seed
+    });
+    const { tubeGeometry, backingGeometry } = neon.spec;
+    const parts = [
+      ...(backingGeometry
+        ? [
+            geometry.custom(
+              geometry.define({
+                positions: backingGeometry.positions,
+                normals: backingGeometry.normals,
+                uvs: backingGeometry.uvs,
+                indices: backingGeometry.indices
+              }),
+              {
+                name: `${cfg.id}-backing`,
+                material: material.pbr({ color: "#111622", roughness: 0.62, metalness: 0.58 }),
+                castShadow: false,
+                receiveShadow: false
+              }
+            )
+          ]
+        : []),
+      geometry.custom(
+        geometry.define({
+          positions: tubeGeometry.positions,
+          normals: tubeGeometry.normals,
+          uvs: tubeGeometry.uvs,
+          indices: tubeGeometry.indices
+        }),
+        {
+          name: `${cfg.id}-tubes`,
+          material: material.emissive({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 3.8, practical: true }),
+          castShadow: false,
+          receiveShadow: false
+        }
+      )
+    ];
+    s.add(group(cfg.id, parts, { position: [0, -800, 0] }).runtime(game.runtimeNode(cfg.id)));
+  }
+
+  // 3. Player Roadster Assembly (Wave 2 Meshy PBR wheel-split Apex Hypercar + Lights + Plumes + Powerups)
   // AO-M4: additive fresnel energy cones with scrolling noise and a hot core (src/art/plume.ts); same nodes, same draws
   const rearPlumeMat = material.custom(plumeSpec(APEX_PLUMES.rear, REDUCED_MOTION));
   const downPlumeMat = material.custom(plumeSpec(APEX_PLUMES.down, REDUCED_MOTION));
   const sidePlumeMat = material.custom(plumeSpec(APEX_PLUMES.side, REDUCED_MOTION));
 
+  const apexWheelSteerNode = (
+    steerId: string,
+    spinId: string,
+    wheelAsset: typeof WAVE2_APEX_ASSETS.apexHypercarWheelL | typeof WAVE2_APEX_ASSETS.apexHypercarWheelR,
+    x: number,
+    y: number,
+    z: number
+  ) =>
+    group(
+      steerId,
+      [
+        group(
+          spinId,
+          [model(wheelAsset, { scaleMode: "world", name: `${spinId}-mesh`, castShadow: true, receiveShadow: true })]
+        ).runtime(game.runtimeNode(spinId))
+      ],
+      { position: [x, y, z] }
+    ).runtime(game.runtimeNode(steerId));
+
+  const apexWheelRearNode = (
+    spinId: string,
+    wheelAsset: typeof WAVE2_APEX_ASSETS.apexHypercarWheelL | typeof WAVE2_APEX_ASSETS.apexHypercarWheelR,
+    x: number,
+    y: number,
+    z: number
+  ) =>
+    group(
+      spinId,
+      [model(wheelAsset, { scaleMode: "world", name: `${spinId}-mesh`, castShadow: true, receiveShadow: true })],
+      { position: [x, y, z] }
+    ).runtime(game.runtimeNode(spinId));
+
   s.addMany([
-    // Idol wow pass: the generated hypercar (canopy, splitter and wheels in the one GLB) under the procedural lamp overlays
-    model(IDOL_HERO, { scaleMode: "world", name: "player-roadster-car", castShadow: true, receiveShadow: true, materialOverrides: idolHeroPaint() })
-      .runtime({ id: "player-roadster-car", tags: ["primarySubject", "primaryVehicle", "player"] }),
+    // Wave 2 wheel-split Meshy PBR Apex Hypercar: model nose -X rotated Ry(-PI/2) -> game -Z, lifted -yMin*scale so tyres touch y=0.
+    group(
+      "player-roadster-car",
+      [
+        group(
+          "player-apex-frame",
+          [
+            model(WAVE2_APEX_ASSETS.apexHypercarBody, {
+              scaleMode: "world",
+              name: "player-apex-body",
+              castShadow: true,
+              receiveShadow: true
+            }),
+            apexWheelSteerNode("apex-wheel-fl-steer", "apex-wheel-fl-spin", WAVE2_APEX_ASSETS.apexHypercarWheelL, WAVE2_APEX_SPEC.frontX, WAVE2_APEX_SPEC.wheelCenterY, WAVE2_APEX_SPEC.mountZL),
+            apexWheelSteerNode("apex-wheel-fr-steer", "apex-wheel-fr-spin", WAVE2_APEX_ASSETS.apexHypercarWheelR, WAVE2_APEX_SPEC.frontX, WAVE2_APEX_SPEC.wheelCenterY, WAVE2_APEX_SPEC.mountZR),
+            apexWheelRearNode("apex-wheel-rl-spin", WAVE2_APEX_ASSETS.apexHypercarWheelL, WAVE2_APEX_SPEC.rearX, WAVE2_APEX_SPEC.wheelCenterY, WAVE2_APEX_SPEC.mountZL),
+            apexWheelRearNode("apex-wheel-rr-spin", WAVE2_APEX_ASSETS.apexHypercarWheelR, WAVE2_APEX_SPEC.rearX, WAVE2_APEX_SPEC.wheelCenterY, WAVE2_APEX_SPEC.mountZR)
+          ],
+          {
+            position: [0, -WAVE2_APEX_SPEC.yMin * WAVE2_APEX_SPEC.scale, 0],
+            rotation: [0, -Math.PI / 2, 0],
+            scale: [WAVE2_APEX_SPEC.scale, WAVE2_APEX_SPEC.scale, WAVE2_APEX_SPEC.scale]
+          }
+        )
+      ]
+    ).runtime({ id: "player-roadster-car", tags: ["primarySubject", "primaryVehicle", "player"] }),
     primitives
       .sphere({ name: "player-canopy-glass", size: [2, 2, 2], material: apexCanopyGlassMaterial(), castShadow: false, receiveShadow: false })
+      .scale(HIDDEN_SCALE)
       .runtime({ id: "player-canopy-glass" }),
     buildHeroTaillightHousingNode(),
     buildHeroTaillightBarNode(),
@@ -932,7 +1064,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   loading.set(0.08);
   const heroTireTrails = effects.tireTrails({ maxSegments: 240, width: 0.34, fadeSeconds: 5.5 });
   const builtScene = buildRoadsterRushScene(heroTireTrails);
-  // Aura3D 6.4.0: post-upload static GPU buffer residency tracker & impact crumple controller
+  // Aura3D 6.4.1: post-upload static GPU buffer residency tracker & impact crumple controller
   const residencyTracker = auraRenderer.residency({ releaseCpuBuffersAfterUpload: true });
   const bumperMeshNode = buildHeroTaillightHousingNode();
   const bumperCrumple = geometry.impactCrumple(bumperMeshNode, { maxDepth: 0.18, creaseSharpness: 0.65, stiffness: 1.1 });
@@ -1120,8 +1252,16 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const spanDecks = pool("span-decks", SPAN_SLOTS);
   const spanPiers = pool("span-piers", SPAN_SLOTS * 2);
   const billboardFrames = pool("billboard-frames", BILLBOARD_SLOTS);
-  const billboardFaces = pool("billboard-faces", BILLBOARD_SLOTS);
+  const billboardLedNodes = Array.from({ length: BILLBOARD_SLOTS }, (_, i) => auraApp.nodes.get(`billboard-led-${i}`));
   const gantryLabels = GANTRY_LABELS.slice(0, GANTRY_COUNT).map((_, i) => auraApp.nodes.get(`gantry-label-${i}`));
+  const gantryNeonNodes = [auraApp.nodes.get("gantry-neon-0"), auraApp.nodes.get("gantry-neon-1")];
+  const apexWheelSteer = [auraApp.nodes.get("apex-wheel-fl-steer"), auraApp.nodes.get("apex-wheel-fr-steer")];
+  const apexWheelSpin = [
+    auraApp.nodes.get("apex-wheel-fl-spin"),
+    auraApp.nodes.get("apex-wheel-fr-spin"),
+    auraApp.nodes.get("apex-wheel-rl-spin"),
+    auraApp.nodes.get("apex-wheel-rr-spin")
+  ];
   const towerHandles = {} as Record<TowerVariant, AuraRuntimeNodeHandle>;
   for (const variant of TOWER_VARIANTS) towerHandles[variant] = req(poolId(`tower-${variant}`));
   const pylonColumns = pool("pylon-columns", PYLON_ROWS * 2);
@@ -1203,7 +1343,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const nearScratch: any[] = [];
   const farScratch: any[] = [];
 
-  // Wire Aura3D 6.4.0 static GPU buffer residency tracking & deformation reset helper
+  // Wire Aura3D 6.4.1 static GPU buffer residency tracking & deformation reset helper
   const resetHeroDeformations = (): void => {
     auraWorld.resetDeformations({ categories: ["impact-crumple", "custom"] });
     bumperCrumple.reset();
@@ -1665,14 +1805,21 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     gantryBoards.commit();
     gantryTrims.commit();
     // AO-W1: one SDF label per gantry slot on the left board's face; empty slots hide theirs
+    // 6.4.1: overhead prefabs.neonSign ("APEX" / "FINISH") mounted cleanly on the right gantry board face
     for (let i = 0; i < gantryLabels.length; i++) {
       const label = gantryLabels[i];
-      if (!label) continue;
+      const neonNode = i < gantryNeonNodes.length ? gantryNeonNodes[i] : undefined;
       const wz = Number(worldGantries[i]?.position?.z ?? 1e5);
       const gz = rz(wz);
       const shown = wz < 1e4 && gz > -560 && gz < 40;
-      if (shown) label.setPosition(rx(GANTRY_LABEL_OFFSET[0]), ry(GANTRY_LABEL_OFFSET[1]), gz + GANTRY_LABEL_OFFSET[2]);
-      label.setVisible(shown);
+      if (label) {
+        if (shown) label.setPosition(rx(GANTRY_LABEL_OFFSET[0]), ry(GANTRY_LABEL_OFFSET[1]), gz + GANTRY_LABEL_OFFSET[2]);
+        label.setVisible(shown);
+      }
+      if (neonNode) {
+        if (shown) neonNode.setPosition(rx(5.35), ry(9.15), gz + 0.48);
+        neonNode.setVisible(shown);
+      }
     }
 
     // AO-W1: beacon rings, interchange spans and billboards (world-anchored rows)
@@ -1687,13 +1834,19 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     spanDecks.commit();
     spanPiers.commit();
     billboardFrames.begin();
-    billboardFaces.begin();
-    for (const b of billboardLayout(pz)) {
+    const billboards = billboardLayout(pz);
+    for (let bi = 0; bi < billboards.length; bi++) {
+      const b = billboards[bi]!;
       billboardFrames.add(rx(b.x), ry(b.y), rz(b.z));
-      billboardFaces.add(rx(b.x), ry(b.y), rz(b.z) + 0.3);
+      const ledNode = billboardLedNodes[bi];
+      if (ledNode) {
+        ledNode.setPosition(rx(b.x), ry(b.y), rz(b.z) + 0.3).setVisible(true);
+      }
+    }
+    for (let bi = billboards.length; bi < billboardLedNodes.length; bi++) {
+      billboardLedNodes[bi]?.setVisible(false);
     }
     billboardFrames.commit();
-    billboardFaces.commit();
 
     // Highway light poles (integrated shaft + davit arm + cobra-head shield hood), world-anchored rows
     polePool.begin();
@@ -1755,25 +1908,14 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     const bodyMat = bodyMatrixFromYXZ(pitch, yaw, roll);
     const [rotX, rotY, rotZ] = eulerZYXFromMat3(bodyMat, yaw);
 
-    // The Idol hero GLB faces +Z: compose its half turn onto the body attitude, and fit it to PLAYER_BOX under the squash
-    const [heroRx, heroRy, heroRz] = eulerZYXFromMat3(mulMat3(bodyMat, HALF_TURN_MAT3), yaw + Math.PI);
-    // the wheel-less body rides HERO_WHEELS.lift above the root (its wheels are the spinning hero wheel pool below)
-    const heroBodyAt = rotateOffsetByMat3(pRoot, bodyMat, [0, HERO_WHEELS.lift * squash[1], 0]);
+    // Wave 2 wheel-split Meshy Apex Hypercar: player-roadster-car inner frame already rotates -X nose to -Z and lifts tyres to y=0.
     playerHandles.car
-      .setPosition(heroBodyAt[0], heroBodyAt[1], heroBodyAt[2])
-      .setRotation(heroRx, heroRy, heroRz)
-      .setScale([squash[0] * IDOL_HERO_FIT[0], squash[1] * IDOL_HERO_FIT[1], squash[2] * IDOL_HERO_FIT[2]])
+      .setPosition(pRoot[0], pRoot[1], pRoot[2])
+      .setRotation(rotX, rotY, rotZ)
+      .setScale([squash[0], squash[1], squash[2]])
       .setVisible(true);
-    // clean glass canopy shell over the generated cockpit (GLB frame -> game frame: z flips under the half turn)
-    {
-      const c = HERO_CANOPY.center;
-      const canopyAt = rotateOffsetByMat3(pRoot, bodyMat, [-c[0] * IDOL_HERO_FIT[0] * squash[0], (c[1] * IDOL_HERO_FIT[1] + HERO_WHEELS.lift) * squash[1], -c[2] * IDOL_HERO_FIT[2] * squash[2]]);
-      playerHandles.canopy
-        .setPosition(canopyAt[0], canopyAt[1], canopyAt[2])
-        .setRotation(rotX, rotY, rotZ)
-        .setScale([HERO_CANOPY.radii[0] * IDOL_HERO_FIT[0] * squash[0], HERO_CANOPY.radii[1] * IDOL_HERO_FIT[1] * squash[1], HERO_CANOPY.radii[2] * IDOL_HERO_FIT[2] * squash[2]])
-        .setVisible(true);
-    }
+    // Keep legacy Idol canopy glass hidden since the Meshy Apex Hypercar carries its own sculpted PBR cockpit glass.
+    playerHandles.canopy.setVisible(false);
 
     const lbWorld = rotateOffsetByMat3(pRoot, bodyMat, [0, 0.72, 2.06]);
     playerHandles.lightbarHousing
@@ -1806,48 +1948,24 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     playerHandles.headlampConeL.setPosition(hlLeftW[0], hlLeftW[1] - 0.04, hlLeftW[2] - 0.2);
     playerHandles.headlampConeR.setPosition(hlRightW[0], hlRightW[1] - 0.04, hlRightW[2] - 0.2);
 
-    // Moving-parts pass: the hero's four Idol wheels ride the body attitude, roll with the distance flown along the deck and
-    // the front pair steers with the lateral speed of a lane change; blur discs above WHEEL_BLUR_RAD_S
+    // Wave 2 moving wheels: front pair steers inside wheel-steer groups and all 4 spin inside wheel-spin groups
     {
+      const apexWheelWorldRadius = WAVE2_APEX_SPEC.wheelRad * WAVE2_APEX_SPEC.scale;
       const dtW = heroPrevPz === null ? 0 : Math.max(1e-3, simTime - heroPrevT);
       if (heroPrevPz !== null && simTime > heroPrevT) {
         heroSpeed = Math.abs(pz - heroPrevPz) / dtW;
-        heroRollDist = shownRollDistance(heroRollDist, pz - heroPrevPz, dtW, HERO_WHEELS.axles[0]?.r ?? 0.27);
+        heroRollDist = shownRollDistance(heroRollDist, pz - heroPrevPz, dtW, apexWheelWorldRadius);
         const lateral = (px - heroPrevPx) / dtW;
         heroSteer = REDUCED_MOTION ? 0 : easeSteer(heroSteer, heroSteerTarget(lateral), dtW);
       }
       if (heroPrevPz === null || simTime !== heroPrevT) { heroPrevPz = pz; heroPrevPx = px; heroPrevT = simTime; }
+      const spinAngle = -heroRollDist / apexWheelWorldRadius;
+      for (const steerNode of apexWheelSteer) steerNode?.setRotation(0, heroSteer, 0);
+      for (const spinNode of apexWheelSpin) spinNode?.setRotation(0, 0, spinAngle);
       heroWheelPool.begin();
-      const hubs = wheelHubs(HERO_WHEELS);
-      const heroModel = WHEEL_MODELS.hero;
-      for (let hI = 0; hI < hubs.length; hI++) {
-        const h = hubs[hI]!;
-        const isFront = hI < 2 * (HERO_FRONT_AXLE + 1) && hI >= 2 * HERO_FRONT_AXLE;
-        const local: Vec3 = [h.hub[0] * squash[0], h.hub[1] * squash[1], h.hub[2] * squash[2]];
-        const at = rotateOffsetByMat3(pRoot, bodyMat, local);
-        const steerM = mat3FromEulerZYX(0, isFront ? heroSteer : 0, 0);
-        const wm = mulMat3(bodyMat, mulMat3(steerM, wheelLocalMat3(h.side, wheelRoll(heroRollDist, h.r))));
-        const [wrx, wry, wrz] = eulerZYXFromMat3(wm, yaw);
-        const k = (2 * h.r) / heroModel.diameter;
-        const kw = HERO_WHEELS.width / heroModel.width;
-        // the GLB origin is the tyre bottom: shift by -wm * (scale * centre) so the wheel turns about its hub
-        const [cx, cy, cz] = heroModel.centre;
-        const o = rotateOffsetByMat3([0, 0, 0], wm, [kw * cx, k * cy, k * cz]);
-        heroWheelPool.add(at[0] - o[0], at[1] - o[1], at[2] - o[2], wrx, wry, wrz, kw, k, k);
-      }
       heroWheelPool.commit();
-      heroWheelBlur = heroSpeed / (HERO_WHEELS.axles[0]?.r ?? 0.45) >= WHEEL_BLUR_RAD_S;
+      heroWheelBlur = heroSpeed / apexWheelWorldRadius >= WHEEL_BLUR_RAD_S;
       heroWheelBlurState.length = 0;
-      if (heroWheelBlur) {
-        for (let hI = 0; hI < hubs.length; hI++) {
-          const h = hubs[hI]!;
-          const out = h.side * (HERO_WHEELS.width * 0.5 + 0.004);
-          const at = rotateOffsetByMat3(pRoot, bodyMat, [h.hub[0] * squash[0] + out, h.hub[1] * squash[1], h.hub[2] * squash[2]]);
-          const isFront = hI < 2;
-          const m = mulMat3(bodyMat, mulMat3(mat3FromEulerZYX(0, isFront ? heroSteer : 0, 0), mat3FromEulerZYX(0, 0, Math.PI / 2)));
-          heroWheelBlurState.push({ at, rot: eulerZYXFromMat3(m, yaw), d: h.r * 1.62 });
-        }
-      }
     }
 
     // Cold-Gas Thruster Plumes (no 8.8 Hz flicker under reduced motion, audit RR-E4)

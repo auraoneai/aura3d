@@ -114,7 +114,9 @@ import {
   trajectoryRibbonMaterial
 } from "./shaders";
 import {
+  buildCoastalSeagullFlockNode,
   buildImpactChunkNodes,
+  buildImpactShockwaveNodes,
   buildSiegeShoreFoamNode,
   buildStylisedCoastalSkyNode,
   buildWildflowerBlossomNodes,
@@ -210,16 +212,16 @@ export const BLOCK_LOOKS: Readonly<Record<SiegeMaterialId, readonly AuraModelMat
   glass: [{
     color: "#bfe9f5", colorMode: "replace", replaceTextures: true, roughness: 0.06, metallic: 0, opacity: 0.55,
     clearcoat: 1, clearcoatRoughness: 0.04, transmission: 0.65, envMapIntensity: 1.48,
-    rim: { color: "#eafcff", power: 3, intensity: 0.62 }
+    rim: { color: "#fff3e0", power: 3.4, intensity: 0.08 }
   }],
   ice: [{
     color: "#d6f0ff", colorMode: "replace", replaceTextures: true, roughness: 0.18, metallic: 0, opacity: 0.82,
     clearcoat: 0.85, clearcoatRoughness: 0.08,
-    emissive: "#bfe6ff", emissiveIntensity: 0.35, rim: { color: "#f0fbff", power: 2.5, intensity: 0.52 }
+    emissive: "#bfe6ff", emissiveIntensity: 0.22, rim: { color: "#fff3e0", power: 3.2, intensity: 0.08 }
   }],
   obsidian: [{
     color: "#241d34", colorMode: "replace", replaceTextures: true, roughness: 0.1, metallic: 0.16,
-    clearcoat: 1, clearcoatRoughness: 0.03, rim: { color: "#a874ff", power: 4, intensity: 0.38 }
+    clearcoat: 1, clearcoatRoughness: 0.03, rim: { color: "#f5e8d8", power: 3.8, intensity: 0.09 }
   }]
 };
 
@@ -235,24 +237,24 @@ export function blockLook(id: SiegeMaterialId): readonly AuraModelMaterialOverri
 export const AMMO_GULL_LOOKS: Readonly<Record<AmmoId, readonly AuraModelMaterialOverride[]>> = {
   pebble: [{
     color: "#fff8eb", colorMode: "multiply", roughness: 0.56, metallic: 0, clearcoat: 0, envMapIntensity: 0.08,
-    rim: { color: "#ffd766", power: 2.8, intensity: 0.34 }
+    rim: { color: "#fff1d6", power: 3.2, intensity: 0.08 }
   }],
   stone: [{
     color: "#9db0c9", colorMode: "multiply", roughness: 0.50, metallic: 0.18, clearcoat: 0, envMapIntensity: 0.10,
-    rim: { color: "#e2eeff", power: 2.6, intensity: 0.44 }
+    rim: { color: "#fff1d6", power: 3.2, intensity: 0.08 }
   }],
   triple: [{
     color: "#7ad6ff", colorMode: "multiply", roughness: 0.54, metallic: 0, clearcoat: 0, envMapIntensity: 0.08,
-    rim: { color: "#e8fbff", power: 2.4, intensity: 0.46 }
+    rim: { color: "#fff1d6", power: 3.2, intensity: 0.08 }
   }],
   squid: [{
     color: "#ba94ff", colorMode: "multiply", roughness: 0.54, metallic: 0, clearcoat: 0, envMapIntensity: 0.08,
-    rim: { color: "#9ef7dc", power: 2.4, intensity: 0.48 }
+    rim: { color: "#fff1d6", power: 3.2, intensity: 0.08 }
   }],
   ember: [{
     color: "#ff883d", colorMode: "multiply", roughness: 0.52, metallic: 0, clearcoat: 0, envMapIntensity: 0.08,
     emissive: "#ff5c1c", emissiveIntensity: 0.08,
-    rim: { color: "#ffe082", power: 2.2, intensity: 0.54 }
+    rim: { color: "#ffe8b8", power: 3.0, intensity: 0.09 }
   }]
 };
 
@@ -298,7 +300,7 @@ export const SOLID_BLOCK_MATERIALS: Readonly<Record<SiegeMaterialId, AuraMateria
     thickness: 0.65,
     ior: 1.52,
     envMapIntensity: 1.48,
-    rim: { color: "#eafcff", power: 3, intensity: 0.6 }
+    rim: { color: "#fff3e0", power: 3.4, intensity: 0.08 }
   }),
   ice: material.pbr({
     name: "glacial ice block",
@@ -503,9 +505,9 @@ export function seaNode(row: ChapterLook, options: StageOptions): StageNode {
     optics: "sierra",
     clarity: 1.42,
     turbidity: 0.04,
-    shallowColor: row.chapter === 5 ? "#153652" : "#1fd5e3",
-    deepColor: row.chapter === 5 ? "#071426" : "#0a4c8c",
-    scatterColor: row.chapter === 5 ? "#0c2240" : "#0e74ad",
+    shallowColor: row.chapter === 5 ? "#153652" : "#1487a8",
+    deepColor: row.chapter === 5 ? "#071426" : "#062b5c",
+    scatterColor: row.chapter === 5 ? "#0c2240" : "#0b5485",
     waves: options.reducedMotion
       ? [{ directionDeg: 18, wavelength: 6.5, steepness: 0.012, speed: 0.25 }]
       : [
@@ -513,12 +515,12 @@ export function seaNode(row: ChapterLook, options: StageOptions): StageNode {
           { directionDeg: 82, wavelength: 3.6, steepness: 0.028, speed: 0.62 },
           { directionDeg: 158, wavelength: 2.0, steepness: 0.020, speed: 0.54 }
         ],
-    windStrength: 1.28,
-    sunGlint: 1.95,
-    reflectionScale: 1.15,
-    causticStrength: 0.95,
-    normalSpeed: options.reducedMotion ? 0.3 : 1.1,
-    foam: { shoreDepth: 0.48, crest: 0.66 },
+    windStrength: 1.05,
+    sunGlint: 1.55,
+    reflectionScale: 1.10,
+    causticStrength: 0.14,
+    normalSpeed: options.reducedMotion ? 0.3 : 0.95,
+    foam: { shoreDepth: 0.18, crest: 0.08 },
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: false, high: true, ultra: true }
   };
@@ -724,6 +726,8 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
       receiveShadow: true
     }),
     ...idolCoastalPinesNodes(pineTransforms),
+    buildCoastalSeagullFlockNode(options.reducedMotion),
+    ...buildImpactShockwaveNodes(),
     ...buildImpactChunkNodes()
   );
 

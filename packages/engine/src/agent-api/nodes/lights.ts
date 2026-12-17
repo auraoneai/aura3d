@@ -500,10 +500,10 @@ export const lights = {
       width: 3.2,
       height: 1.2
     }),
-  /** Aura3D 6.4.0 — Analytic Heitz LTC area light (`rect | tube | disc | sphere`, optional textured/anisotropic). */
+  /** Aura3D 6.4.1 — Analytic Heitz LTC area light (`rect | tube | disc | sphere`, optional textured/anisotropic). */
   area: (...args: Parameters<typeof lightsArea>): ReturnType<typeof lightsArea> =>
     requireLightsExtension("area")(...args),
-  /** Aura3D 6.4.0 — HDRI importance-sampled shadow-light extraction (+ residual SH9). */
+  /** Aura3D 6.4.1 — HDRI importance-sampled shadow-light extraction (+ residual SH9). */
   fromEnvironment: (...args: Parameters<typeof lightsFromEnvironment>): ReturnType<typeof lightsFromEnvironment> =>
     requireLightsExtension("fromEnvironment")(...args)
 } as const;

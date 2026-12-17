@@ -53,7 +53,7 @@ describe("heatsink scene", () => {
       expect(shadowed, id).toHaveLength(1);
       expect(shadowed[0]!.shadow).toMatchObject({ filter: "pcss", cascades: 2, mapSize: 2048, maxDistance: 65 });
       const directional = all.filter((n) => n.kind === "light" && n.light === "directional") as unknown as { name: string; color: string; intensity: number }[];
-      expect(directional.find((l) => l.name === "td coolant rim")).toMatchObject({ color: "#35d6ff", intensity: id === "grand" ? 0.55 : 0.35 });
+      expect(directional.find((l) => l.name === "td coolant rim")).toMatchObject(CIRCUIT_LOOKS[id].rim);
       expect(directional.some((l) => l.name === "td vent up-fill"), id).toBe(id === "vesper");
     }
     const key = nodes.find((n) => n.name === "td key light") as unknown as { color: string; intensity: number };
@@ -155,8 +155,13 @@ describe("heatsink scene", () => {
       const hull = nodes.find((n) => n.name === `${spec.nodeId}-hull`) as (Node & { asset?: { url?: string }; rotation?: number[]; scaleMode?: string }) | undefined;
       expect(hull?.kind, id).toBe("model");
       expect(hull?.scaleMode, id).toBe("world");
-      expect(hull?.rotation?.[1], id).toBeCloseTo(Math.PI, 6);
-      expect(JSON.stringify(hull), id).toContain(IDOL_DRONE_KEYS[id]);
+      if (id === "orion") {
+        expect(hull?.rotation?.[1], id).toBeCloseTo(-Math.PI / 2, 6);
+        expect(JSON.stringify(hull), id).toContain("thermal-racer.glb");
+      } else {
+        expect(hull?.rotation?.[1], id).toBeCloseTo(Math.PI, 6);
+        expect(JSON.stringify(hull), id).toContain(IDOL_DRONE_KEYS[id]);
+      }
       // the exhaust emitter's anchor sits on the Idol hull's measured nozzle pair (behind the tail, +Z)
       const exhaust = nodes.find((n) => n.name === `${spec.nodeId}-exhaust`) as (Node & { position?: number[] }) | undefined;
       expect(exhaust?.position, id).toEqual([0, IDOL_NOZZLES[id].y, IDOL_NOZZLES[id].back]);

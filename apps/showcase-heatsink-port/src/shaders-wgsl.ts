@@ -576,7 +576,7 @@ fn sampleFlip(idx: f32, uv: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(col * alpha, alpha);
 }`);
 
-/** 6.4.0 THERMAL_HAZE WGSL twin. */
+/** 6.4.1 THERMAL_HAZE WGSL twin. */
 export const THERMAL_HAZE_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
 struct ThermalVarying {
   @builtin(position) position: vec4<f32>,
@@ -619,7 +619,7 @@ export const THERMAL_HAZE_FRAGMENT_WGSL = stage(POW, /* wgsl */ `
   return vec4<f32>(col * a * 1.45, a);
 }`);
 
-/** 6.4.0 PLASMA_SPARKS WGSL twin. */
+/** 6.4.1 PLASMA_SPARKS WGSL twin. */
 export const PLASMA_SPARKS_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
 struct SparkVarying {
   @builtin(position) position: vec4<f32>,

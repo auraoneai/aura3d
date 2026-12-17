@@ -663,7 +663,7 @@ export function buildWorld(options: WorldOptions): World {
     attributes: { tone: { itemSize: 3, data: f32(new Array(PARTICLES * 3).fill(1)) }, aSize: { itemSize: 1, data: f32(new Array(PARTICLES).fill(0)) }, aAlpha: { itemSize: 1, data: f32(new Array(PARTICLES).fill(0)) } }
   }), { name: "particles", material: material.custom(particleSpec()) }).runtime({ id: "particles" }));
 
-  // 6.4.0 Swirling pink sakura petals drifting across Japanese rooftops & village street (1 draw, paired GLSL+WGSL).
+  // 6.4.1 Swirling pink sakura petals drifting across Japanese rooftops & village street (1 draw, paired GLSL+WGSL).
   builder.add(geometry.custom(buildSakuraPetalsGeometry(high ? 220 : 120), {
     name: "sakura-petals",
     material: material.custom(sakuraPetalsSpec()),
@@ -671,7 +671,7 @@ export function buildWorld(options: WorldOptions): World {
     receiveShadow: false
   }).runtime({ id: "sakura-petals" }));
 
-  // 6.4.0 Glowing backlit 3D parallax shoji lantern windows on village machiya & rooftop pavilions (1 merged static draw).
+  // 6.4.1 Glowing backlit 3D parallax shoji lantern windows on village machiya & rooftop pavilions (1 merged static draw).
   const shojiGeo = buildShojiParallaxWindows(modelSink);
   if (shojiGeo) {
     builder.add(geometry.custom(shojiGeo, {
@@ -682,7 +682,7 @@ export function buildWorld(options: WorldOptions): World {
     }).runtime({ id: "shoji-parallax-windows" }));
   }
 
-  // 6.4.0 Crisp sparking katana blade-clash radial needle burst (paired GLSL+WGSL, triggered on strikes/parries/slices).
+  // 6.4.1 Crisp sparking katana blade-clash radial needle burst (paired GLSL+WGSL, triggered on strikes/parries/slices).
   builder.add(geometry.custom(buildBladeClashGeometry(26), {
     name: "blade-clash-burst",
     position: [0, -500, 0],
@@ -720,7 +720,7 @@ function buildSliceTargetGeometry() {
   });
 }
 
-/** 6.4.0 Single-draw swirling pink sakura petal cloud wrapping around the runner across village & rooftops. */
+/** 6.4.1 Single-draw swirling pink sakura petal cloud wrapping around the runner across village & rooftops. */
 function buildSakuraPetalsGeometry(count: number) {
   const rng = seededRandom(6421);
   const positions: number[] = [];
@@ -755,7 +755,7 @@ function buildSakuraPetalsGeometry(count: number) {
   });
 }
 
-/** 6.4.0 Single-draw merged backlit 3D parallax shoji lantern windows mounted onto machiya houses & rooftop pavilions. */
+/** 6.4.1 Single-draw merged backlit 3D parallax shoji lantern windows mounted onto machiya houses & rooftop pavilions. */
 function buildShojiParallaxWindows(modelSink: ModelSink) {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -829,7 +829,7 @@ function buildShojiParallaxWindows(modelSink: ModelSink) {
   });
 }
 
-/** 6.4.0 Radial spark-needle burst geometry for crisp katana blade-clash sparks. */
+/** 6.4.1 Radial spark-needle burst geometry for crisp katana blade-clash sparks. */
 function buildBladeClashGeometry(count: number) {
   const rng = seededRandom(6427);
   const positions: number[] = [];
@@ -1313,7 +1313,7 @@ function bindRuntime(
       const flames = node("spirit-flames");
       flames.setUniform?.("flameTime", time);
       flames.setUniform?.("runnerS", s);
-      // 6.4.0 Update swirling sakura petals, glowing backlit shoji windows & sparking blade-clash burst.
+      // 6.4.1 Update swirling sakura petals, glowing backlit shoji windows & sparking blade-clash burst.
       const sakuraNode = app.nodes.get("sakura-petals");
       if (sakuraNode) {
         sakuraNode.setUniform?.("sakuraTime", options.reducedMotion ? time * 0.35 : time);

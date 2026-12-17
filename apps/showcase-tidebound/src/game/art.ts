@@ -47,9 +47,12 @@ import {
   buildCurlingShorelineFoamNode,
   buildLagoonFirefliesNode,
   buildSwimmingFishSchoolNodes,
+  buildTropicalSeabirdFlockNode,
+  buildTropicalShorelineBloomNodes,
   createLagoonSandMaterial,
   updateLagoonVisualUniforms,
-  updateSwimmingFishSchools
+  updateSwimmingFishSchools,
+  updateTropicalSeabirdFlock
 } from "./lagoonVisuals.js";
 
 const WATER_ID = "tidebound-water";
@@ -942,23 +945,7 @@ function buildShoreDressingNodes() {
 }
 
 function buildBirds() {
-  const random = rng(DEFAULT_SEED ^ 0x77e1);
-  return Array.from({ length: 7 }, (_, index) => {
-    const x = -4 + random() * 42;
-    const z = -34 + random() * 18;
-    const y = 7.5 + random() * 4.5;
-    const span = 0.55 + random() * 0.45;
-    return lines.segments({
-      name: `lagoon bird ${index}`,
-      points: [
-        [x - span, y, z],
-        [x, y + span * 0.32, z],
-        [x, y + span * 0.32, z],
-        [x + span, y, z]
-      ],
-      material: MAT.dark
-    });
-  });
+  return [buildTropicalSeabirdFlockNode()];
 }
 
 function buildBoat() {
@@ -1520,6 +1507,7 @@ export function buildScene(): AuraSceneSnapshot {
   const mangroves = buildMangroveNodes();
   const shoreFoam = buildCurlingShorelineFoamNode();
   const fireflies = buildLagoonFirefliesNode();
+  const shorelineBlooms = buildTropicalShorelineBloomNodes();
   const dressing = buildShoreDressingNodes();
   const dock = buildDockNodes();
   const shack = buildTackleShack();
@@ -1589,6 +1577,7 @@ export function buildScene(): AuraSceneSnapshot {
     .add(shack)
     .addMany(meshySurroundings)
     .addMany(dressing)
+    .addMany(shorelineBlooms)
     .addMany(buildCoconutPalmNodes())
     .add(fireflies)
     .addMany(birds)
@@ -1945,6 +1934,7 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       // animated underwater caustics, glowing coral pulse, curling shore foam, swimming fish schools & golden fireflies
       updateLagoonVisualUniforms(get, state.time);
       updateSwimmingFishSchools(get, state.time);
+      updateTropicalSeabirdFlock(get, step);
       for (const palm of AMBIENT_PALMS) {
         const swayX = Math.sin(state.time * 1.15 + palm.phase) * 0.028;
         const swayZ = Math.cos(state.time * 0.92 + palm.phase * 1.3) * 0.024;

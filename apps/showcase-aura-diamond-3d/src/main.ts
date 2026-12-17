@@ -171,6 +171,7 @@ import { FAN_MODEL, fanModelYaw, fanSeats, type FanSeat } from "../art/crowd";
 import { BoardThrottle, boardModel, homeRunPhase } from "../art/board";
 import { cheerHop, earthYaw } from "../art/ambient";
 import { boardTexture } from "./boardTexture";
+import { getActiveDiamondLiving } from "./livingDiamond";
 import { isDiamondVfxKind, juiceFxKind, landingFxKind, registerDiamondVfx, type DiamondVfxKind } from "../art/vfx";
 import { CameraDirector, halfInningShot, homeRunShot, introShot, walkupShot, type Shot } from "../art/cameraDirector";
 import { diamondCrops } from "../art/qaCrops";
@@ -691,6 +692,8 @@ function boot(): void {
       lunarEarth: tryReq("lunar-earth"),
       harborWater: tryReq("harbor-water"),
       standFans: tryReq("meshy-stand-fans"),
+      livingCrowd: tryReq("diamond-living-crowd"),
+      livingFlock: tryReq("diamond-sky-flock"),
       vfxDust: tryReq("vfx-plate-dust"),
       vfxSparks: tryReq("vfx-bat-sparks")
     };
@@ -2553,6 +2556,7 @@ function boot(): void {
         cue(distFt > 420 || park().id === "lunar" ? "homerBig" : "homer");
         juiceFire("homer", { position: landPos });
         fireHrBurst(landPos);
+        getActiveDiamondLiving()?.triggerCheerWave();
         playShot(homeRunShot(park(), landPos));
         applyRunnerPlan(planRunnerMoves("homerun"));
         tick(`${isPlayerHit ? "you" : clubById(G.cpuClub).abbr} go deep — ${distFt} ft (${runs} RBI)`, "success", distFt);
@@ -4642,6 +4646,12 @@ function boot(): void {
     // Evidence (and the per-frame grip probe that feeds it) is built at 4 Hz, or every frame with ?qa=1 (C12).
     evidenceDue = qaMode || now - lastEvidenceAt >= 0.25;
     updateActors(dt, simTime);
+    getActiveDiamondLiving()?.step(
+      dt,
+      simTime,
+      { crowd: H.livingCrowd, flock: H.livingFlock },
+      Boolean(sceneCtx.reducedMotion)
+    );
     updateCamera(dt);
     // HUD timers run on wall-clock seconds (capped at 1 s for a stalled tab), not on the clamped sim frame.
     updateHud(clamp(rawDt, 0, 1));

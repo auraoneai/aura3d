@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — Package 3: Next-Gen Lighting Quartet Public Builders
+ * Aura3D 6.4.1 — Package 3: Next-Gen Lighting Quartet Public Builders
  *
  * One-line, scene-graph compatible, dual WebGPU (WGSL) + WebGL2 (GLSL ES 3.00) builders for:
  * - `lightsArea` — Analytic Heitz LTC Rect, Tube, Disc, Sphere & Anisotropic Area Lights

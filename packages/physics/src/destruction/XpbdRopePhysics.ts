@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — Framerate-Independent Extended Position-Based Dynamics (XPBD)
+ * Aura3D 6.4.1 — Framerate-Independent Extended Position-Based Dynamics (XPBD)
  * Rope / Cable / Chain / Hose / Vine Solver with Distance + Bending Compliance,
  * Physical Tension `breakForce` Snapping & Twist-Free Parallel-Transport Bishop
  * Frame Tube Skinning.

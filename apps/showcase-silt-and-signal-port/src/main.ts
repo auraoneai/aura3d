@@ -1,4 +1,4 @@
-/** Silt & Signal — Aura3D port of the mechanics. Mounts examples/silt-and-signal-port/ without duplicating its code. */
+/** Silt & Signal (Duneglide) — Aura3D 6.4.1 route boot + v6.4.0 aeolian dunes, soaring hawks & desert chaff. */
 import "../../showcase-port-shared/diag";
 import "../../showcase-port-shared/worker-lab";
-import "../../../examples/silt-and-signal-port/main";
+import "./boot";

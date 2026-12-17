@@ -133,7 +133,7 @@ function dynamicFrom(m: MeshData, withPigments: boolean) {
   });
 }
 
-/** 6.4.0 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
+/** 6.4.1 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
 function buildBoostWarpGeometry(count = 68) {
   const rng = lehmer(6401);
   const positions: number[] = [];
@@ -172,7 +172,7 @@ function buildBoostWarpGeometry(count = 68) {
   });
 }
 
-/** 6.4.0 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
+/** 6.4.1 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
 function buildLunarDustGeometry(count = 160) {
   const rng = lehmer(6407);
   const positions: number[] = [];
@@ -571,7 +571,7 @@ export function buildWorld(options: WorldOptions): World {
     }
   }
   if (planet.ring) {
-    // 6.4.0 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
+    // 6.4.1 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
     const ringRot: [number, number, number] = [1.2, 0.35, 0.18];
     const ringInner = planet.size * 0.64;
     const ringOuter = planet.size * 1.02;
@@ -968,7 +968,7 @@ export function buildWorld(options: WorldOptions): World {
     material: solidMaterial(hexLinear("#93ead5"), hexLinear("#93ead5"), 1, 0, { transparent: true, blending: "additive", depthWrite: false })
   }).runtime({ id: "gravity-halo" }));
 
-  /* ---- 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
+  /* ---- 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
   if (look === "gouache") {
     builder.add(geometry.custom(buildBoostWarpGeometry(high ? 68 : 40), {
       name: "boost-warp-lines",
@@ -1623,7 +1623,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       app.effects.burst("streak", [Math.cos(a) * 700, 260 + skyRng() * 200, Math.sin(a) * 700], { count: 6, speed: 60, scale: 6, color: "#ffe6c4", camera: false });
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
-    /* 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust */
+    /* 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
       const rawStrength = menu || state.phase === "finished"

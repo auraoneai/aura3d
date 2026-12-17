@@ -218,7 +218,57 @@ const BUMPER_TITANIUM = material.anodizedTitanium({ name: "bumper anodized titan
 const VAULT_STEEL = material.turnedMetal({ name: "vault door steel", color: "#8a929f", roughness: 0.28 });
 /** Plain spec (no preset defaults) so `metallic` reaches the imported strongroom material. */
 const STRONGROOM_STEEL: AuraMaterialSpec = { name: "strongroom satin steel", color: "#9aa2ae", metallic: 0.9, roughness: 0.38, clearcoat: 0 };
-const VAULT_STEEL_DARK = material.castIron({ name: "vault frame dark steel", color: "#3b414c", roughness: 0.46, envMapIntensity: 1.1 });
+/** Aura3D 6.4.1 weathered chipped paint over primer & bare steel for heavy vault jambs and armor plates. */
+const VAULT_STEEL_DARK = material.chippedPaint({
+  baseColor: "#25303b",
+  primerColor: "#6d665a",
+  metalColor: "#b4bcc8",
+  chipAmount: 0.56,
+  wear: 0.42,
+  edgeSharpness: 2.5,
+  coatRoughness: 0.32,
+  metalRoughness: 0.26
+});
+/** Aura3D 6.4.1 animated hex energy containment barrier across the vault mouth (drops on breach). */
+export const VAULT_FORCE_FIELD = material.forceField({
+  pattern: "hex",
+  color: "#38e1ff",
+  opacity: 0.68,
+  fresnelPower: 2.1,
+  patternScale: 16,
+  depthIntersect: false,
+  rippleSpeed: 6.5,
+  rippleDuration: 0.65
+});
+/** Aura3D 6.4.1 tactical LED console billboards flanking the vault backbox wings. */
+const VAULT_CONSOLE_LED_LEFT = material.ledBillboard({
+  scanlines: 0.38,
+  pixelPitch: 5.5,
+  glitch: 0.16,
+  emissiveIntensity: 1.85,
+  accentColor: "#38e1ff",
+  seed: 6461
+});
+const VAULT_CONSOLE_LED_RIGHT = material.ledBillboard({
+  scanlines: 0.38,
+  pixelPitch: 5.5,
+  glitch: 0.18,
+  emissiveIntensity: 1.85,
+  accentColor: "#ff3df0",
+  seed: 6462
+});
+/** Aura3D 6.4.1 refractive shockwave builder for vault breaches, bank clears, and bumper impacts. */
+export const VAULT_BREACH_SHOCKWAVE = effects.shockwave({
+  name: "vault-breach-shockwave",
+  origin: [0, -500, 0],
+  maxRadius: 2.6,
+  distortion: 0.38,
+  duration: 0.55,
+  ringWidth: 0.15,
+  chromaticSplit: 0.22,
+  tint: "#ffd24d"
+});
+VAULT_BREACH_SHOCKWAVE.update(1.0);
 const VAULT_TREAD_PLATE = material.diamondPlate({ name: "vault diamond-plate trim", color: "#2d3340", roughness: 0.34, envMapIntensity: 1.2 });
 const RUBBER_WHITE = material.rubber({ name: "rubber ring white", color: "#eeeae0", roughness: 0.62 });
 const SLING_PLASTIC = material.lacquer({ name: "slingshot magenta plastic", color: "#6e0f57", roughness: 0.22, clearcoat: 1 });
@@ -692,6 +742,22 @@ function vaultFrameNodes(): AuraNodeInput[] {
   out.push(
     box("vault-arch-crown", VAULT_BRASS_RAIL, VAULT_ARCH_CROWN.at, VAULT_ARCH_CROWN.size),
     lamp("box", "vault-portal-trim", VAULT_PORTAL_NEON, VAULT_PORTAL_TRIM.at, VAULT_PORTAL_TRIM.size),
+    // Aura3D 6.4.1 animated vault energy containment barrier across the vault mouth (hidden once breached).
+    primitives.plane({ name: "vault-laser-barrier", material: VAULT_FORCE_FIELD, castShadow: false, receiveShadow: false })
+      .position(0, y + 0.3, -3.26)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([0.92, 1, 0.5])
+      .runtime(game.runtimeNode("vault-laser-barrier", { tags: ["vault-fx"] }))
+      .toJSON(),
+    // Aura3D 6.4.1 tactical LED console screens mounted on the cabinet outer flanks.
+    primitives.plane({ name: "vault-console-left", material: VAULT_CONSOLE_LED_LEFT, castShadow: false, receiveShadow: false })
+      .position(-4.85, y + 0.68, -2.5)
+      .rotate(0.55, 0.14, 0)
+      .scale([1.45, 1, 0.86]),
+    primitives.plane({ name: "vault-console-right", material: VAULT_CONSOLE_LED_RIGHT, castShadow: false, receiveShadow: false })
+      .position(4.85, y + 0.68, -2.5)
+      .rotate(0.55, -0.14, 0)
+      .scale([1.45, 1, 0.86]),
     // Chamber floor: dark steel diamond-plate tread inside the mouth.
     box("vault-chamber-floor", VAULT_TREAD_PLATE, [0, y + 0.004, -3.66], [0.6, 0.008, 0.68], 0, false)
   );
@@ -922,6 +988,25 @@ export function buildVaultScene(sim: TableSimulation) {
       .runtime(game.runtimeNode("plunger-captive-ball", { tags: ["waiting-ball"] })),
     ...sim.visuals.map(visualNode),
     ...ballDressingNodes(sim),
+    // Aura3D 6.4.1 refractive shockwave ring for vault breaches & high-energy impacts.
+    (() => {
+      const shockNode = VAULT_BREACH_SHOCKWAVE.toJSON();
+      const swU = VAULT_BREACH_SHOCKWAVE.shockwave.getUniforms();
+      const shockMat = shockNode.material?.kind === "custom" && shockNode.material.custom
+        ? {
+            ...shockNode.material,
+            custom: {
+              ...shockNode.material.custom,
+              uniforms: {
+                ...shockNode.material.custom.uniforms,
+                u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+                u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+              }
+            }
+          }
+        : shockNode.material;
+      return { ...shockNode, material: shockMat, frustumCulled: false, runtime: game.runtimeNode("vault-breach-shockwave", { tags: ["vault-fx"] }) };
+    })(),
     // Five bank lamps on the back rail (runtime: banksDown swaps them).
     ...Array.from({ length: 5 }, (_, index) =>
       primitives.box({ name: `bank-status-${index}`, material: BANK_LAMP_OFF })

@@ -986,3 +986,312 @@ export function createHighlandBirdFlock(count = 18): HighlandBirdFlockRuntime {
     }
   };
 }
+
+/* ========================================================================== */
+/* Aura3D 6.4.1 Living Worlds Ecosystem for Bellkeeper's Walk                 */
+/* (`world.flock`, `world.flowerMeadow`, `world.leaves`, `world.fireflies`,   */
+/*  `world.understory`)                                                       */
+/* ========================================================================== */
+
+export interface BellkeeperLivingWorldsRuntime {
+  readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
+  update(app: AuraApp, dt: number, motionScale: number, daylight: DaylightFrame): void;
+}
+
+function buildFernClusterGeometry(): AuraCustomGeometrySpec {
+  // 5 radiating arched mossy fern fronds (low-poly 10 tris per cluster, 1 instanced draw call)
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const fronds = 5;
+  for (let f = 0; f < fronds; f += 1) {
+    const ang = (f / fronds) * Math.PI * 2 + 0.31;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const rx = -sa;
+    const rz = ca;
+    const base = positions.length / 3;
+    const w = 0.14;
+    const mid = 0.34;
+    const tip = 0.62;
+    positions.push(
+      rx * -0.04, 0.0, rz * -0.04,
+      rx * 0.04, 0.0, rz * 0.04,
+      ca * mid - rx * w, 0.24, sa * mid - rz * w,
+      ca * mid + rx * w, 0.24, sa * mid + rz * w,
+      ca * tip, 0.14, sa * tip
+    );
+    for (let k = 0; k < 5; k += 1) {
+      normals.push(ca * 0.25, 0.96, sa * 0.25);
+    }
+    uvs.push(0.3, 0, 0.7, 0, 0, 0.55, 1, 0.55, 0.5, 1);
+    indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  return geometry.define({ positions, normals, uvs, indices });
+}
+
+export function createBellkeeperLivingWorlds(density = 1): BellkeeperLivingWorldsRuntime {
+  const scaleD = Math.max(0.5, Math.min(1, density));
+  const swallowCount = Math.max(16, Math.round(24 * scaleD));
+  const leafCount = Math.max(40, Math.round(64 * scaleD));
+  const fireflyCount = Math.max(40, Math.round(60 * scaleD));
+  const flowerTarget = Math.max(250, Math.round(340 * scaleD));
+
+  // 1. Valley swallows (`world.flock`)
+  const swallows = world.flock({
+    id: "bellkeeper-valley-swallows",
+    preset: "birds",
+    count: swallowCount,
+    bounds: { min: [-44, 6.5, -24], max: [44, 15.5, 16] },
+    species: 2,
+    wingFlapSpeed: 7.2,
+    minSpeed: 5.5,
+    maxSpeed: 10.5,
+    seed: 64200
+  });
+  const swallowMesh = swallows.handle.mesh;
+  const swallowGeo = geometry.define({
+    positions: swallowMesh.positions,
+    normals: swallowMesh.normals,
+    uvs: swallowMesh.uvs,
+    indices: Array.from(swallowMesh.indices)
+  });
+  const swallowTf: AuraTransformSpec[] = new Array(swallowCount);
+  const fillSwallows = (): AuraTransformSpec[] => {
+    const sys = swallows.system;
+    for (let i = 0; i < sys.count; i += 1) {
+      const i3 = i * 3;
+      const vx = sys.velocities[i3]!;
+      const vy = sys.velocities[i3 + 1]!;
+      const vz = sys.velocities[i3 + 2]!;
+      const horiz = Math.hypot(vx, vz) || 1;
+      const phase = sys.wingPhases[i] ?? 0;
+      const sc = 0.72 + (i % 3) * 0.08;
+      swallowTf[i] = {
+        position: [sys.positions[i3]!, sys.positions[i3 + 1]!, sys.positions[i3 + 2]!],
+        rotation: [-Math.atan2(vy, horiz) * 0.65, Math.atan2(vx, vz), Math.sin(phase * 0.5) * 0.18],
+        scale: [sc, sc * (0.68 + 0.38 * Math.sin(phase)), sc]
+      };
+    }
+    return swallowTf;
+  };
+  const swallowColors = Array.from({ length: swallowCount }, (_, i) =>
+    i % 2 === 0 ? "#2d3b54" : "#44546f"
+  );
+  const swallowsNode = instances
+    .custom(swallowGeo, {
+      name: "bellkeeper-valley-swallows",
+      material: material.pbr({ name: "valley swallow plumage", color: "#ffffff", roughness: 0.68, metalness: 0 }),
+      transforms: fillSwallows(),
+      colors: swallowColors,
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "bellkeeper-valley-swallows" });
+
+  // 2. Alpine wildflowers (`world.flowerMeadow`)
+  const meadow = world.flowerMeadow({
+    id: "bellkeeper-alpine-meadow",
+    budget: 1024,
+    species: 5,
+    worldExtent: 84,
+    originX: 0,
+    originZ: 2,
+    windStrength: 0.65,
+    seed: 64201,
+    heightAt: terrainHeight
+  });
+  const flowerTf: AuraTransformSpec[] = [];
+  const flowerColors: string[] = [];
+  const alpinePalette = ["#f7dd54", "#faf3e3", "#7aa9f5", "#b28be8", "#f28fb4"] as const;
+  for (let tx = 0; tx < 32 && flowerTf.length < flowerTarget; tx += 1) {
+    for (let tz = 0; tz < 32 && flowerTf.length < flowerTarget; tz += 2) {
+      const sample = meadow.handle.sampleFlower(tx, tz, 0, 0);
+      const x = sample.worldX;
+      const z = sample.worldZ;
+      if (z < -12.5 || z > 22 || Math.abs(x) > 52) continue;
+      if (sample.worldY < SEA_LEVEL + 0.45) continue;
+      if (Math.abs(z - pathZ(x)) < 1.25) continue;
+      if (streamInfo(x, z).dist < 1.55) continue;
+      if (Math.hypot(x - START.x, z - START.z) < 2.2 || Math.hypot(x - BELL.x, z - BELL.z) < 3.0) continue;
+      const sc = Math.max(0.065, Math.min(0.14, sample.height * 0.24));
+      flowerTf.push({
+        position: [x, sample.worldY + sc * 0.42, z],
+        rotation: [sample.windBendZ * 0.35, sample.yawRad, -sample.windBendX * 0.35],
+        scale: [sc * 1.35, sc * 0.78, sc * 1.35]
+      });
+      flowerColors.push(alpinePalette[sample.speciesIndex % alpinePalette.length]!);
+    }
+  }
+  const flowersNode = instances.sphere({
+    name: "bellkeeper-alpine-wildflowers",
+    size: [1, 1, 1],
+    material: material.pbr({ name: "alpine wildflower petals", color: "#ffffff", roughness: 0.70, metalness: 0 }),
+    transforms: flowerTf,
+    colors: flowerColors,
+    params: { widthSegments: 7, heightSegments: 5 },
+    castShadow: false,
+    receiveShadow: true
+  });
+
+  // 3. Golden windblown leaves (`world.leaves`)
+  const leaves = world.leaves({
+    id: "bellkeeper-golden-leaves",
+    preset: "autumn",
+    count: leafCount,
+    windTurbulence: 1.05,
+    swirlRadius: 34,
+    height: 9.5,
+    windDirection: [WIND_DIR[0], -0.06, WIND_DIR[1]],
+    seed: 64202
+  });
+  const leafTf: AuraTransformSpec[] = new Array(leafCount);
+  const fillLeaves = (): AuraTransformSpec[] => {
+    const f = leaves.field;
+    for (let i = 0; i < f.count; i += 1) {
+      const i3 = i * 3;
+      const wx = f.positions[i3]!;
+      const wz = f.positions[i3 + 2]! + 2.0;
+      const wy = Math.max(terrainHeight(wx, wz) + 0.35, f.positions[i3 + 1]!);
+      const sz = (f.sizes[i] ?? 0.11) * 1.4;
+      leafTf[i] = {
+        position: [wx, wy, wz],
+        rotation: [f.rotations[i3]!, f.rotations[i3 + 1]!, f.rotations[i3 + 2]!],
+        scale: [sz * 1.45, sz * 0.22, sz]
+      };
+    }
+    return leafTf;
+  };
+  const leafColors = Array.from({ length: leafCount }, (_, i) =>
+    i % 3 === 0 ? "#f2b830" : i % 3 === 1 ? "#e89228" : "#ffd66b"
+  );
+  const leavesNode = instances
+    .box({
+      name: "bellkeeper-golden-leaves",
+      size: [1, 1, 1],
+      material: material.pbr({ name: "windblown golden leaves", color: "#ffffff", roughness: 0.62, metalness: 0 }),
+      transforms: fillLeaves(),
+      colors: leafColors,
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "bellkeeper-golden-leaves" });
+
+  // 4. Dusk meadow glow fireflies (`world.fireflies`)
+  const fireflies = world.fireflies({
+    id: "bellkeeper-dusk-fireflies",
+    count: fireflyCount,
+    color: "#ffe074",
+    syncPulse: 1.75,
+    area: [56, 3.0, 26],
+    baseFrequency: 2.0,
+    frequencySpread: 0.35,
+    pulseSharpness: 2.5,
+    seed: 64203
+  });
+  const ffTf: AuraTransformSpec[] = new Array(fireflyCount);
+  const fillFireflies = (glowGain: number): AuraTransformSpec[] => {
+    const f = fireflies.field;
+    for (let i = 0; i < f.count; i += 1) {
+      const i3 = i * 3;
+      const wx = f.positions[i3]!;
+      const wz = f.positions[i3 + 2]! + 2.0;
+      const wy = Math.max(SEA_LEVEL + 0.4, terrainHeight(wx, wz)) + 0.45 + f.positions[i3 + 1]!;
+      const pulse = (0.35 + 0.85 * (f.intensities[i] ?? 0.5)) * glowGain;
+      const sz = (f.sizes[i] ?? 0.085) * 0.62 * pulse;
+      ffTf[i] = { position: [wx, wy, wz], scale: [sz, sz, sz] };
+    }
+    return ffTf;
+  };
+  const firefliesNode = instances
+    .sphere({
+      name: "bellkeeper-dusk-fireflies",
+      size: [1, 1, 1],
+      material: material.emissive({
+        name: "dusk meadow firefly",
+        color: "#fff3b8",
+        emissive: "#ffcb47",
+        emissiveIntensity: 2.5
+      }),
+      transforms: fillFireflies(0.85),
+      params: { widthSegments: 6, heightSegments: 4 },
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "bellkeeper-dusk-fireflies" });
+
+  // 5. Mossy fern clusters along paths (`world.understory`)
+  const understory = world.understory({
+    id: "bellkeeper-path-understory",
+    ferns: Math.max(120, Math.round(160 * scaleD)),
+    shrubs: Math.max(36, Math.round(48 * scaleD)),
+    hangingIvy: false,
+    area: [88, 30],
+    seed: 64204,
+    heightAt: terrainHeight
+  });
+  const fernTf: AuraTransformSpec[] = [];
+  const fernColors: string[] = [];
+  const toHex = (rgb: readonly [number, number, number]): string =>
+    "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")).join("");
+
+  for (const fern of understory.field.ferns) {
+    const x = fern.position[0];
+    // Anchor ferns organically right along both mossy verges of the walking path
+    const side = fern.yaw > Math.PI ? 1 : -1;
+    const vergeOffset = side * (1.28 + ((Math.abs(Math.sin(fern.yaw * 7.3)) * 2.4)));
+    const z = pathZ(x) + vergeOffset;
+    const y = terrainHeight(x, z);
+    if (y < SEA_LEVEL + 0.35 || Math.abs(x) > 52) continue;
+    if (streamInfo(x, z).dist < 1.25) continue;
+    if (Math.hypot(x - START.x, z - START.z) < 2.2 || Math.hypot(x - BELL.x, z - BELL.z) < 3.0) continue;
+    const sc = fern.scale * 0.72;
+    fernTf.push({
+      position: [x, y - 0.03, z],
+      rotation: [0, fern.yaw, 0],
+      scale: [sc, sc * 0.85, sc]
+    });
+    fernColors.push(toHex(fern.tint));
+  }
+  for (const shrub of understory.field.shrubs) {
+    const x = shrub.position[0];
+    const side = shrub.yaw > Math.PI ? 1 : -1;
+    const z = pathZ(x) + side * (2.6 + Math.abs(Math.cos(shrub.yaw * 5.1)) * 3.8);
+    const y = terrainHeight(x, z);
+    if (y < SEA_LEVEL + 0.4 || Math.abs(x) > 52) continue;
+    if (streamInfo(x, z).dist < 1.4) continue;
+    const sc = shrub.scale * 0.62;
+    fernTf.push({
+      position: [x, y - 0.04, z],
+      rotation: [0, shrub.yaw, 0],
+      scale: [sc * 1.15, sc * 0.95, sc * 1.15]
+    });
+    fernColors.push(toHex(shrub.tint));
+  }
+  const understoryNode = instances.custom(buildFernClusterGeometry(), {
+    name: "bellkeeper-path-understory",
+    material: material.pbr({ name: "mossy path ferns", color: "#ffffff", roughness: 0.82, metalness: 0, doubleSided: true }),
+    transforms: fernTf,
+    colors: fernColors,
+    castShadow: false,
+    receiveShadow: true
+  });
+
+  return {
+    nodes: [swallowsNode, flowersNode, leavesNode, firefliesNode, understoryNode],
+    update(app, dt, motionScale, daylight) {
+      const stepDt = Math.max(0, Math.min(0.05, dt)) * Math.max(0.2, motionScale);
+      if (stepDt <= 0) return;
+      swallows.step(stepDt);
+      leaves.step(stepDt);
+      fireflies.step(stepDt);
+      understory.step(stepDt, WIND_DIR[0], WIND_DIR[1]);
+      // Fireflies intensify smoothly as evening lanterns come on
+      const glowGain = 0.72 + 0.65 * (daylight.lanterns ?? 0);
+      app.nodes.get("bellkeeper-valley-swallows")?.setInstances(fillSwallows());
+      app.nodes.get("bellkeeper-golden-leaves")?.setInstances(fillLeaves());
+      app.nodes.get("bellkeeper-dusk-fireflies")?.setInstances(fillFireflies(glowGain));
+    }
+  };
+}

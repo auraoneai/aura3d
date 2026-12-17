@@ -237,7 +237,7 @@ export const flipbookBurstSpec = (atlas: FlipbookAtlasSpec = PLASMA_ATLAS, tint:
   side: "double"
 });
 
-/** 6.4.0 Subtle rising thermal heat-haze shimmer flanking the outer canyon thermal rails. */
+/** 6.4.1 Subtle rising thermal heat-haze shimmer flanking the outer canyon thermal rails. */
 export const thermalHazeSpec = (): CustomSpec => ({
   glsl: { vertex: THERMAL_HAZE_VERTEX, fragment: THERMAL_HAZE_FRAGMENT },
   wgsl: { vertex: THERMAL_HAZE_VERTEX_WGSL, fragment: THERMAL_HAZE_FRAGMENT_WGSL },
@@ -251,7 +251,7 @@ export const thermalHazeSpec = (): CustomSpec => ({
   side: "double"
 });
 
-/** 6.4.0 Depth-bouncing incandescent plasma vent sparks erupting along canyon thermal vents. */
+/** 6.4.1 Depth-bouncing incandescent plasma vent sparks erupting along canyon thermal vents. */
 export const plasmaSparksSpec = (): CustomSpec => ({
   glsl: { vertex: PLASMA_SPARKS_VERTEX, fragment: PLASMA_SPARKS_FRAGMENT },
   wgsl: { vertex: PLASMA_SPARKS_VERTEX_WGSL, fragment: PLASMA_SPARKS_FRAGMENT_WGSL },

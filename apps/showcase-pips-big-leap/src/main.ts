@@ -1610,6 +1610,14 @@ function present(frameSeconds: number): void {
       node(interactiveGrass.nodeId)
     );
   }
+  const livingMeadow = built.presentation.livingMeadow;
+  if (livingMeadow) {
+    livingMeadow.step(frameSeconds, px, drawnPlayer.y, pz, {
+      flock: node(livingMeadow.flockNodeId),
+      leaves: node(livingMeadow.leavesNodeId),
+      fireflies: node(livingMeadow.firefliesNodeId)
+    });
+  }
   const spinRot = run.worldClock * 1.8;
   for (const s of spec.seeds) {
     const h = node(nodeName.seed(s.id));

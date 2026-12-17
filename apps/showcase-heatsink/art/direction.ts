@@ -48,7 +48,7 @@ export default defineArtDirection({
   assets: [
     // Idol wow pass (Nov 2026): image-to-3D GLBs (speridlabs/idol/max, tools/idol/specs/heatsink.json) for the seven
     // drones, the foundry landmarks, track hazards and pickups; road, walls, skyline, lava/water set pieces stay procedural.
-    ...(["tdDroneOrion", "tdDroneVolt", "tdDroneBastion", "tdDroneSpectre", "tdDroneRazor", "tdDroneNighthawk", "tdDroneWraith"] as const).map((assetKey) => (
+    ...(["thermalRacer", "tdDroneOrion", "tdDroneVolt", "tdDroneBastion", "tdDroneSpectre", "tdDroneRazor", "tdDroneNighthawk", "tdDroneWraith"] as const).map((assetKey) => (
       { role: "vehicle" as const, assetKey, kit: "K2" as const, maxTriangles: 60000, minTriangles: 2000, textureSet: "BC+N+ORM" as const, maxTextureSize: 2048 as const }
     )),
     ...(["tdCoolingTower", "tdSmokestacks", "tdWaterTower", "tdLadleCrane", "tdReactorRing", "tdGantryStart"] as const).map((assetKey) => (

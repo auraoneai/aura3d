@@ -28,7 +28,13 @@ import { NO_MOTION, bodyMotion, followDrive } from "./gait-motion";
 import { STRIDE_SPEED, footstepCell } from "./locomotion";
 import { KITE_FLIGHT, addAnimatedModels, addStaticModels, availableModels, createHeroAnimator, type ModelSet } from "./models";
 import { computeBellkeeperRightHandLocal, createWindmillSailsNode } from "./art/proceduralModels";
-import { buildHillsideGroveNodes, createHighlandBirdFlock, createMeadowInteractiveGrass, syncBotanicalTreeDaylight } from "./art/wave3Meadow";
+import {
+  buildHillsideGroveNodes,
+  createBellkeeperLivingWorlds,
+  createHighlandBirdFlock,
+  createMeadowInteractiveGrass,
+  syncBotanicalTreeDaylight
+} from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -637,6 +643,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   const botanicalIds: string[] = [];
   const interactiveGrass = !original ? createMeadowInteractiveGrass(density) : null;
   const birdFlock = !original ? createHighlandBirdFlock(Math.max(8, Math.round(18 * density))) : null;
+  const livingWorlds = createBellkeeperLivingWorlds(density);
   if (interactiveGrass) {
     builder.add(interactiveGrass.node);
     for (const groveNode of buildHillsideGroveNodes(options.reducedMotion?.() === true, shadows, botanicalIds)) {
@@ -645,6 +652,9 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   }
   if (birdFlock) {
     builder.add(birdFlock.node);
+  }
+  for (const livingNode of livingWorlds.nodes) {
+    builder.add(livingNode);
   }
 
   /* ---- the stream: a ribbon of water laid in the carved bed ---- */
@@ -1110,6 +1120,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             interactiveGrass.update(app, x, z, walkDx, walkDz, state.moved || moved > 0.01, dt, swayTime, daylight.frame);
           }
           birdFlock?.update(app, swayTime, motion(), daylight.frame);
+          livingWorlds.update(app, dt, motion(), daylight.frame);
           // GU47 phase 4: the traveller's traced shadow on the grass and the ground (High GU47 look only; 0 keeps 4.6)
           node("terrain").setUniform?.("playerPos", [x, y, z]);
           node("foliage").setUniform?.("heroShadowAmt", heroShadow);

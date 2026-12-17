@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-20) — CLI USGS 3DEP / GeoTIFF Elevation Tile Downloader,
+ * Aura3D 6.4.1 (WP-20) — CLI USGS 3DEP / GeoTIFF Elevation Tile Downloader,
  * Resampler & Manifest-Admitted `.dem.bin` Packer:
  * `aura3d assets terrain --bbox <minLon,minLat,maxLon,maxLat> --source usgs-3dep --out <tile.dem.bin>`
  */

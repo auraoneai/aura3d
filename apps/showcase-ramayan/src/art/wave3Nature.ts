@@ -1,5 +1,5 @@
 /**
- * Ramayan 6.4.0 Flagship Nature System:
+ * Ramayan 6.4.1 Flagship Nature System:
  * - Multi-seed botanical procedural oak, palm & highland pine/cypress groves (`world.tree`)
  *   rendered with `built.materials.bark` and `built.materials.leaves` (paired GLSL + WGSL
  *   alpha-cutout multi-leaflet SDF sprays, hemispherical crown normals, inner-crown AO,
@@ -653,6 +653,230 @@ export function createValleyInteractiveGrass(): ValleyInteractiveGrassRuntime {
       const handle = app.nodes.get(nodeId);
       handle?.setUniform?.("grassTime", t);
       handle?.setUniform?.("stateExtent", [...grass.handle.state.packUniforms()]);
+    }
+  };
+}
+
+/* ========================================================================== */
+/* Aura3D 6.4.1 Living Worlds Ecosystem for Ramayan Sunlit Valley             */
+/* (`world.flock`, `world.fireflies`, `world.flowerMeadow`, `world.leaves`)   */
+/* ========================================================================== */
+
+export interface ValleyLivingWorldsRuntime {
+  readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
+  update(app: AuraApp, t: number): void;
+}
+
+const CRANE_COUNT = 24;
+const FIREFLY_COUNT = 64;
+const PETAL_COUNT = 64;
+const LOTUS_MEADOW_COUNT = 360;
+
+export function createValleyLivingWorlds(): ValleyLivingWorldsRuntime {
+  // 1. Soaring river cranes / sacred valley birds (`world.flock`)
+  const cranes = world.flock({
+    id: "ramayan-river-cranes",
+    preset: "birds",
+    count: CRANE_COUNT,
+    bounds: { min: [-28, 9.5, -34], max: [32, 21.0, 34] },
+    species: 2,
+    wingFlapSpeed: 5.4,
+    minSpeed: 4.5,
+    maxSpeed: 8.6,
+    seed: 64101
+  });
+  const craneMesh = cranes.handle.mesh;
+  const craneGeo = geometry.define({
+    positions: craneMesh.positions,
+    normals: craneMesh.normals,
+    uvs: craneMesh.uvs,
+    indices: Array.from(craneMesh.indices)
+  });
+  const craneTf: AuraTransformSpec[] = new Array(CRANE_COUNT);
+  const fillCranes = (): AuraTransformSpec[] => {
+    const sys = cranes.system;
+    for (let i = 0; i < sys.count; i += 1) {
+      const i3 = i * 3;
+      const vx = sys.velocities[i3]!;
+      const vy = sys.velocities[i3 + 1]!;
+      const vz = sys.velocities[i3 + 2]!;
+      const horiz = Math.hypot(vx, vz) || 1;
+      const phase = sys.wingPhases[i] ?? 0;
+      const sc = 0.92 + (i % 4) * 0.12;
+      craneTf[i] = {
+        position: [sys.positions[i3]!, sys.positions[i3 + 1]!, sys.positions[i3 + 2]!],
+        rotation: [-Math.atan2(vy, horiz) * 0.6, Math.atan2(vx, vz), Math.sin(phase * 0.5) * 0.15],
+        scale: [sc, sc * (0.72 + 0.34 * Math.sin(phase)), sc]
+      };
+    }
+    return craneTf;
+  };
+  const craneColors = Array.from({ length: CRANE_COUNT }, (_, i) =>
+    i % 3 === 0 ? "#fffaf0" : i % 3 === 1 ? "#f4ecd8" : "#e8dcc4"
+  );
+  const cranesNode = instances
+    .custom(craneGeo, {
+      name: "ramayan-river-cranes",
+      material: material.pbr({ name: "river crane plumage", color: "#ffffff", roughness: 0.72, metalness: 0 }),
+      transforms: fillCranes(),
+      colors: craneColors,
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "ramayan-river-cranes" });
+
+  // 2. Sacred twilight fireflies near shrines & riverbanks (`world.fireflies`)
+  const fireflies = world.fireflies({
+    id: "ramayan-sacred-fireflies",
+    count: FIREFLY_COUNT,
+    color: "#ffd966",
+    syncPulse: 1.9,
+    area: [34, 3.4, 46],
+    baseFrequency: 2.1,
+    frequencySpread: 0.35,
+    pulseSharpness: 2.4,
+    seed: 64102
+  });
+  const fireflyTf: AuraTransformSpec[] = new Array(FIREFLY_COUNT);
+  const fillFireflies = (): AuraTransformSpec[] => {
+    const f = fireflies.field;
+    for (let i = 0; i < f.count; i += 1) {
+      const i3 = i * 3;
+      const wx = f.positions[i3]! + 6.0;
+      const wz = f.positions[i3 + 2]! - 8.0;
+      const ground = Math.max(-0.55, valleyHeight(wx, wz));
+      const wy = ground + 0.55 + f.positions[i3 + 1]!;
+      const pulse = 0.35 + 0.95 * (f.intensities[i] ?? 0.5);
+      const sz = (f.sizes[i] ?? 0.09) * 0.65 * pulse;
+      fireflyTf[i] = {
+        position: [wx, wy, wz],
+        scale: [sz, sz, sz]
+      };
+    }
+    return fireflyTf;
+  };
+  const firefliesNode = instances
+    .sphere({
+      name: "ramayan-sacred-fireflies",
+      size: [1, 1, 1],
+      material: material.emissive({
+        name: "sacred twilight firefly",
+        color: "#fff0b3",
+        emissive: "#ffbe3b",
+        emissiveIntensity: 2.6
+      }),
+      transforms: fillFireflies(),
+      params: { widthSegments: 6, heightSegments: 4 },
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "ramayan-sacred-fireflies" });
+
+  // 3. Blooming riverside lotus & sacred valley wildflowers (`world.flowerMeadow`)
+  const meadow = world.flowerMeadow({
+    id: "ramayan-lotus-meadow",
+    budget: 1024,
+    species: 5,
+    worldExtent: 64,
+    originX: 4,
+    originZ: -6,
+    windStrength: 0.45,
+    seed: 64103,
+    heightAt: valleyHeight
+  });
+  const lotusTf: AuraTransformSpec[] = [];
+  const lotusColors: string[] = [];
+  const sacredPalette = ["#ff9f1c", "#ff5d8f", "#ffd166", "#fff4d6", "#ff758f"] as const;
+  const [kx, , kz] = VALLEY_LANDMARKS.spawn;
+  const [hx, , hz] = VALLEY_LANDMARKS.hut;
+  for (let tx = 0; tx < 32 && lotusTf.length < LOTUS_MEADOW_COUNT; tx += 1) {
+    for (let tz = 0; tz < 32 && lotusTf.length < LOTUS_MEADOW_COUNT; tz += 2) {
+      const sample = meadow.handle.sampleFlower(tx, tz, 0, 0);
+      const x = sample.worldX;
+      const z = sample.worldZ;
+      if (Math.hypot(x - kx, z - kz) < 6.8) continue;
+      if (Math.hypot(x - hx, z - hz) < 4.5) continue;
+      if (Math.abs(x) < 3.0 && z > -26 && z < 38) continue;
+      const rx = valleyRiverCenterX(z);
+      const rw = valleyRiverHalfWidth(z);
+      const riverDist = Math.abs(x - rx);
+      const isWaterLotus = riverDist < rw - 0.5 && riverDist > rw * 0.35 && !isOnValleyFord(x, z);
+      const isBankWildflower = riverDist >= rw + 0.6 && riverDist < rw + 14.0 && sample.worldY < 3.2;
+      if (!isWaterLotus && !isBankWildflower) continue;
+      const y = isWaterLotus ? -0.64 : sample.worldY + 0.08;
+      const sc = isWaterLotus ? 0.16 + (sample.speciesIndex % 3) * 0.03 : Math.max(0.08, Math.min(0.16, sample.height * 0.25));
+      lotusTf.push({
+        position: [x, y, z],
+        rotation: [0, sample.yawRad, 0],
+        scale: [sc * 1.35, sc * 0.68, sc * 1.35]
+      });
+      lotusColors.push(isWaterLotus ? (lotusTf.length % 2 === 0 ? "#ff8fb8" : "#fff2f6") : sacredPalette[sample.speciesIndex % sacredPalette.length]!);
+    }
+  }
+  const meadowNode = instances.sphere({
+    name: "ramayan-lotus-wildflowers",
+    size: [1, 1, 1],
+    material: material.pbr({ name: "sacred lotus & marigold petals", color: "#ffffff", roughness: 0.66, metalness: 0 }),
+    transforms: lotusTf,
+    colors: lotusColors,
+    params: { widthSegments: 7, heightSegments: 5 },
+    castShadow: false,
+    receiveShadow: true
+  });
+
+  // 4. Drifting golden & blossom petals (`world.leaves`)
+  const leaves = world.leaves({
+    id: "ramayan-blossom-petals",
+    preset: "sakura",
+    count: PETAL_COUNT,
+    windTurbulence: 0.85,
+    swirlRadius: 24,
+    height: 10.5,
+    windDirection: [0.82, -0.08, 0.56],
+    seed: 64104
+  });
+  const petalTf: AuraTransformSpec[] = new Array(PETAL_COUNT);
+  const fillPetals = (): AuraTransformSpec[] => {
+    const f = leaves.field;
+    for (let i = 0; i < f.count; i += 1) {
+      const i3 = i * 3;
+      const sz = (f.sizes[i] ?? 0.09) * 1.35;
+      petalTf[i] = {
+        position: [f.positions[i3]! - 2.0, f.positions[i3 + 1]! + 0.65, f.positions[i3 + 2]! - 14.0],
+        rotation: [f.rotations[i3]!, f.rotations[i3 + 1]!, f.rotations[i3 + 2]!],
+        scale: [sz * 1.4, sz * 0.22, sz]
+      };
+    }
+    return petalTf;
+  };
+  const petalColors = Array.from({ length: PETAL_COUNT }, (_, i) =>
+    i % 3 === 0 ? "#ffd166" : i % 3 === 1 ? "#ffb3c6" : "#ffe699"
+  );
+  const leavesNode = instances
+    .box({
+      name: "ramayan-blossom-petals",
+      size: [1, 1, 1],
+      material: material.pbr({ name: "drifting golden blossom petals", color: "#ffffff", roughness: 0.58, metalness: 0 }),
+      transforms: fillPetals(),
+      colors: petalColors,
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: "ramayan-blossom-petals" });
+
+  let lastT = -1;
+  return {
+    nodes: [cranesNode, firefliesNode, meadowNode, leavesNode],
+    update(app, t) {
+      const dt = lastT < 0 ? 1 / 60 : Math.max(0, Math.min(0.05, t - lastT));
+      lastT = t;
+      if (dt <= 0) return;
+      cranes.step(dt);
+      fireflies.step(dt);
+      leaves.step(dt);
+      app.nodes.get("ramayan-river-cranes")?.setInstances(fillCranes());
+      app.nodes.get("ramayan-sacred-fireflies")?.setInstances(fillFireflies());
+      app.nodes.get("ramayan-blossom-petals")?.setInstances(fillPetals());
     }
   };
 }

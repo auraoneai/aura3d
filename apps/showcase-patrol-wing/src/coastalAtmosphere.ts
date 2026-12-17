@@ -1,14 +1,24 @@
 /**
- * Patrol Wing — 6.4.0 Coastal Atmosphere & Living Sky Module.
+ * Patrol Wing — 6.4.1 Coastal Atmosphere & Living Sky Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) visual upgrades:
  * - Dramatic distant swirling coastal waterspout funnel rising from a foaming sea-spray ring
  * - Soaring coastal seabird thermal flocks gliding & flapping over cliffs, bay & sea stacks
  */
-import { geometry, material, type AuraMaterialSpec, type AuraNodeInput } from "@aura3d/engine";
-import { seededRandom } from "@aura3d/engine/procedural";
+import {
+  effects,
+  geometry,
+  instances,
+  material,
+  world,
+  type AuraMaterialSpec,
+  type AuraNodeInput,
+  type AuraRuntimeNodeHandle,
+  type AuraTransformSpec
+} from "@aura3d/engine";
 
-export const COASTAL_ATMO_IDS = ["patrol-waterspout", "patrol-seabirds"] as const;
+export const COASTAL_ATMO_IDS = ["patrol-waterspout"] as const;
+export const PATROL_FLOCK_NODE_ID = "patrol-seabirds";
 
 /* ========================================================================== */
 /* 1. Swirling Coastal Waterspout Funnel (Paired GLSL + WGSL)                 */
@@ -232,207 +242,161 @@ export function buildWaterspoutNode(): AuraNodeInput {
 }
 
 /* ========================================================================== */
-/* 2. Soaring Coastal Seabirds (Paired GLSL + WGSL, 1 Draw Call)              */
+/* 2. Aura3D 6.4.1 Living World: Soaring Coastal Seabirds (`world.flock`)     */
 /* ========================================================================== */
 
-const SEABIRD_VERTEX_GLSL = /* glsl */ `
-#define A3D_REQUIRES_VERTEX_NORMAL 1
-layout(location = 4) in vec4 a_color;
+const SEABIRD_COUNT = 26;
+let activePatrolFlock: ReturnType<typeof world.flock> | null = null;
+const patrolBirdTransforms: AuraTransformSpec[] = new Array(SEABIRD_COUNT);
 
-out vec3 vBirdNormal;
-out float vBirdWing;
-
-void main() {
-  // a_color encodes: r = orbit center X (-1..1 -> -760..-60), g = orbit center Z (-1..1 -> -120..220),
-  // b = orbit radius (28..96m), a = phase/speed seed
-  vec3 local = position;
-  float wingSpan = abs(local.x);
-  float phase = a_color.a * 6.2831853;
-  float flapFreq = 4.6 + fract(a_color.a * 17.3) * 2.4;
-  float flap = sin(atmoTime * flapFreq + phase) * (0.48 * wingSpan);
-  local.y += flap;
-
-  float cx = mix(-760.0, -60.0, a_color.r);
-  float cz = mix(-120.0, 220.0, a_color.g);
-  float radius = mix(28.0, 96.0, a_color.b);
-  float alt = mix(26.0, 74.0, fract(a_color.a * 9.17));
-  float omega = (0.14 + fract(a_color.a * 5.71) * 0.12) * (a_color.a > 0.5 ? 1.0 : -1.0);
-  float ang = atmoTime * omega + phase;
-
-  vec3 center = vec3(
-    cx + cos(ang) * radius,
-    alt + sin(atmoTime * 0.7 + phase) * 3.8,
-    cz + sin(ang) * radius
-  );
-  // Orient bird tangent to circular orbit with gentle bank
-  vec3 fwd = normalize(vec3(-sin(ang) * omega, 0.0, cos(ang) * omega));
-  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
-  float bank = omega > 0.0 ? -0.24 : 0.24;
-  vec3 up = normalize(vec3(0.0, cos(bank), 0.0) + right * sin(bank));
-  vec3 bankedRight = normalize(cross(fwd, up));
-
-  vec3 worldPos = center + bankedRight * local.x + up * local.y + fwd * local.z;
-  vec4 wp = modelMatrix * vec4(worldPos, 1.0);
-  vBirdNormal = normalize(bankedRight * normal.x + up * normal.y + fwd * normal.z);
-  vBirdWing = clamp(wingSpan / 1.45, 0.0, 1.0);
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-
-const SEABIRD_FRAGMENT_GLSL = /* glsl */ `
-in vec3 vBirdNormal;
-in float vBirdWing;
-out vec4 outColor;
-
-void main() {
-  vec3 N = normalize(gl_FrontFacing ? vBirdNormal : -vBirdNormal);
-  vec3 sunL = normalize(vec3(-0.91, 0.24, -0.33));
-  float ndl = clamp(dot(N, sunL) * 0.55 + 0.45, 0.0, 1.0);
-  // Crisp coastal gull plumage: warm sunlit white body/inner wing -> dark slate wingtips
-  vec3 plumage = mix(vec3(0.95, 0.94, 0.90), vec3(0.16, 0.21, 0.28), smoothstep(0.58, 0.96, vBirdWing));
-  vec3 lit = plumage * (0.42 + 0.85 * ndl * vec3(1.06, 0.94, 0.78));
-  outColor = vec4(lit, 1.0);
-}`;
-
-const SEABIRD_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
-override a3dZeroToOneProjection: bool = false;
-
-struct BirdVertexOut {
-  @builtin(position) position: vec4<f32>,
-  @location(0) normal: vec3<f32>,
-  @location(1) wing: f32,
-};
-
-@vertex
-fn vs_main(
-  @location(0) a_position: vec3<f32>,
-  @location(1) a_normal: vec3<f32>,
-  @location(4) a_color: vec4<f32>
-) -> BirdVertexOut {
-  let t = aura.u_atmoTime;
-  var local = a_position;
-  let wingSpan = abs(local.x);
-  let phase = a_color.a * 6.2831853;
-  let flapFreq = 4.6 + fract(a_color.a * 17.3) * 2.4;
-  let flap = sin(t * flapFreq + phase) * (0.48 * wingSpan);
-  local = vec3<f32>(local.x, local.y + flap, local.z);
-
-  let cx = mix(-760.0, -60.0, a_color.r);
-  let cz = mix(-120.0, 220.0, a_color.g);
-  let radius = mix(28.0, 96.0, a_color.b);
-  let alt = mix(26.0, 74.0, fract(a_color.a * 9.17));
-  let omega = (0.14 + fract(a_color.a * 5.71) * 0.12) * select(-1.0, 1.0, a_color.a > 0.5);
-  let ang = t * omega + phase;
-
-  let center = vec3<f32>(
-    cx + cos(ang) * radius,
-    alt + sin(t * 0.7 + phase) * 3.8,
-    cz + sin(ang) * radius
-  );
-  let fwd = normalize(vec3<f32>(-sin(ang) * omega, 0.0, cos(ang) * omega));
-  let right = normalize(cross(fwd, vec3<f32>(0.0, 1.0, 0.0)));
-  let bank = select(0.24, -0.24, omega > 0.0);
-  let up = normalize(vec3<f32>(0.0, cos(bank), 0.0) + right * sin(bank));
-  let bankedRight = normalize(cross(fwd, up));
-
-  let worldPos = center + bankedRight * local.x + up * local.y + fwd * local.z;
-  let wp = aura.u_modelMatrix * vec4<f32>(worldPos, 1.0);
-  let clip = aura.u_projectionMatrix * aura.u_viewMatrix * wp;
-  var out: BirdVertexOut;
-  out.normal = normalize(bankedRight * a_normal.x + up * a_normal.y + fwd * a_normal.z);
-  out.wing = clamp(wingSpan / 1.45, 0.0, 1.0);
-  out.position = vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
-  return out;
-}`;
-
-const SEABIRD_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
-
-@fragment
-fn fs_main(
-  @builtin(front_facing) frontFacing: bool,
-  @location(0) vBirdNormal: vec3<f32>,
-  @location(1) vBirdWing: f32
-) -> @location(0) vec4<f32> {
-  let N = normalize(select(-vBirdNormal, vBirdNormal, frontFacing));
-  let sunL = normalize(vec3<f32>(-0.91, 0.24, -0.33));
-  let ndl = clamp(dot(N, sunL) * 0.55 + 0.45, 0.0, 1.0);
-  let plumage = mix(vec3<f32>(0.95, 0.94, 0.90), vec3<f32>(0.16, 0.21, 0.28), smoothstep(0.58, 0.96, vBirdWing));
-  let lit = plumage * (vec3<f32>(0.42) + 0.85 * ndl * vec3<f32>(1.06, 0.94, 0.78));
-  return vec4<f32>(lit, 1.0);
-}`;
-
-function createSeabirdMaterial(): AuraMaterialSpec {
-  return material.custom({
-    glsl: { vertex: SEABIRD_VERTEX_GLSL, fragment: SEABIRD_FRAGMENT_GLSL },
-    wgsl: { vertex: SEABIRD_VERTEX_WGSL, fragment: SEABIRD_FRAGMENT_WGSL },
-    uniforms: { atmoTime: { type: "f32", value: 0 } },
-    side: "double",
-    fog: false
-  });
+function computePatrolBirdTransforms(flock: ReturnType<typeof world.flock>): AuraTransformSpec[] {
+  const sys = flock.system;
+  for (let i = 0; i < sys.count; i += 1) {
+    const i3 = i * 3;
+    const x = sys.positions[i3]!;
+    const y = sys.positions[i3 + 1]!;
+    const z = sys.positions[i3 + 2]!;
+    const vx = sys.velocities[i3]!;
+    const vy = sys.velocities[i3 + 1]!;
+    const vz = sys.velocities[i3 + 2]!;
+    const horiz = Math.hypot(vx, vz) || 1;
+    const yaw = Math.atan2(vx, vz);
+    const pitch = -Math.atan2(vy, horiz) * 0.55;
+    const phase = sys.wingPhases[i] ?? 0;
+    const flapY = 0.72 + 0.35 * Math.sin(phase);
+    const sc = 1.65 + (i % 4) * 0.25;
+    patrolBirdTransforms[i] = {
+      position: [x, y, z],
+      rotation: [pitch, yaw, Math.sin(phase * 0.45) * 0.18],
+      scale: [sc, sc * flapY, sc]
+    };
+  }
+  return patrolBirdTransforms;
 }
 
-/** Builds a single batched flock of 36 soaring coastal seabirds orbiting over cliffs, bay & sea stacks. */
+/** Builds a 26-bird soaring coastal seabird flock over the islands & departure bay (`world.flock`). */
 export function buildSeabirdFlockNode(): AuraNodeInput {
-  const rand = seededRandom(8841);
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  // 3 scenic thermal zones normalized to [-760..-60] x [-120..220]
-  const zones: readonly (readonly [number, number])[] = [
-    [0.64, 0.36], // over village & main ridge (-312, 2)
-    [0.86, 0.46], // over departure bay (-158, 36)
-    [0.24, 0.66]  // over sea stacks & open bay (-592, 104)
-  ];
-
-  const count = 36;
-  for (let i = 0; i < count; i += 1) {
-    const zone = zones[i % zones.length]!;
-    const cR = Math.min(0.98, Math.max(0.02, zone[0] + (rand() - 0.5) * 0.14));
-    const cG = Math.min(0.98, Math.max(0.02, zone[1] + (rand() - 0.5) * 0.14));
-    const cB = 0.22 + rand() * 0.72;
-    const cA = rand();
-    const s = 1.05 + rand() * 0.48;
-
-    const base = positions.length / 3;
-    // Gull silhouette: swept double-camber wings + slender body/tail
-    const pts: readonly (readonly [number, number, number])[] = [
-      [0, 0.08 * s, 0.75 * s],       // 0 nose
-      [0, 0.02 * s, -0.82 * s],      // 1 tail
-      [-0.75 * s, 0.18 * s, 0.12 * s], // 2 left mid-wing
-      [-1.52 * s, 0.02 * s, -0.26 * s], // 3 left tip
-      [-0.45 * s, 0.04 * s, -0.28 * s], // 4 left trailing
-      [0.75 * s, 0.18 * s, 0.12 * s],  // 5 right mid-wing
-      [1.52 * s, 0.02 * s, -0.26 * s], // 6 right tip
-      [0.45 * s, 0.04 * s, -0.28 * s]  // 7 right trailing
-    ];
-    for (const [px, py, pz] of pts) {
-      positions.push(px, py, pz);
-      colors.push(cR, cG, cB, cA);
-    }
-    indices.push(
-      base + 0, base + 2, base + 4,
-      base + 2, base + 3, base + 4,
-      base + 0, base + 4, base + 1,
-      base + 0, base + 7, base + 5,
-      base + 5, base + 7, base + 6,
-      base + 0, base + 1, base + 7
-    );
-  }
-
-  const baseGeo = geometry.define({ positions, colors, indices });
-  const birdGeo = geometry.define({
-    positions,
-    colors,
-    indices,
-    normals: geometry.computeNormals(baseGeo)
+  const flock = world.flock({
+    id: PATROL_FLOCK_NODE_ID,
+    preset: "birds",
+    count: SEABIRD_COUNT,
+    bounds: { min: [-360, 16, -90], max: [18, 56, 110] },
+    species: 2,
+    wingFlapSpeed: 5.8,
+    minSpeed: 8.0,
+    maxSpeed: 15.5,
+    seed: 8841
   });
-
-  return geometry
+  activePatrolFlock = flock;
+  const mesh = flock.handle.mesh;
+  const birdGeo = geometry.define({
+    positions: mesh.positions,
+    normals: mesh.normals,
+    uvs: mesh.uvs,
+    indices: Array.from(mesh.indices)
+  });
+  const colors = Array.from({ length: SEABIRD_COUNT }, (_, i) =>
+    i % 3 === 0 ? "#f8fafc" : i % 3 === 1 ? "#e8eef5" : "#d4dfe9"
+  );
+  return instances
     .custom(birdGeo, {
       name: "soaring coastal seabirds",
-      material: createSeabirdMaterial(),
+      material: material.pbr({ name: "coastal seabird plumage", color: "#ffffff", roughness: 0.74, metalness: 0 }),
+      transforms: computePatrolBirdTransforms(flock),
+      colors,
       castShadow: false,
       receiveShadow: false
     })
-    .runtime({ id: "patrol-seabirds", mutable: true }) as unknown as AuraNodeInput;
+    .runtime({ id: PATROL_FLOCK_NODE_ID, mutable: true }) as unknown as AuraNodeInput;
+}
+
+export function stepPatrolSeabirdFlock(
+  dt: number,
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  if (!activePatrolFlock || dt <= 0) return;
+  activePatrolFlock.step(Math.min(dt, 0.05));
+  resolve(PATROL_FLOCK_NODE_ID)?.setInstances(computePatrolBirdTransforms(activePatrolFlock));
+}
+
+/* ========================================================================== */
+/* 3. Aura3D 6.4.1 Explosion & Impact Shockwaves (`effects.shockwave`)        */
+/* ========================================================================== */
+
+const PATROL_SHOCKWAVE_SLOTS = 2;
+interface PatrolShockwaveSlot {
+  readonly id: string;
+  readonly builder: ReturnType<typeof effects.shockwave>;
+  active: boolean;
+}
+const patrolShockwaves: PatrolShockwaveSlot[] = [];
+let patrolShockCursor = 0;
+
+export function buildPatrolShockwaveNodes(): AuraNodeInput[] {
+  patrolShockwaves.length = 0;
+  patrolShockCursor = 0;
+  const nodes: AuraNodeInput[] = [];
+  for (let i = 0; i < PATROL_SHOCKWAVE_SLOTS; i += 1) {
+    const id = `patrol-shockwave-${i}`;
+    const builder = effects.shockwave({
+      name: id,
+      origin: [0, -140, 0],
+      maxRadius: i === 0 ? 11.5 : 15.0,
+      distortion: 0.36,
+      duration: i === 0 ? 0.56 : 0.72,
+      ringWidth: 0.16,
+      chromaticSplit: 0.14,
+      tint: i === 0 ? "#ffd48a" : "#ff9b54"
+    });
+    builder.update(builder.shockwave.duration);
+    patrolShockwaves.push({ id, builder, active: false });
+    nodes.push(
+      builder
+        .position(0, -140, 0)
+        .scale(builder.shockwave.maxRadius)
+        .runtime({ id, mutable: true }) as unknown as AuraNodeInput
+    );
+  }
+  return nodes;
+}
+
+export function triggerPatrolShockwave(
+  at: readonly number[],
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  if (patrolShockwaves.length === 0) return;
+  const slot = patrolShockwaves[patrolShockCursor++ % patrolShockwaves.length]!;
+  const origin: [number, number, number] = [at[0] ?? 0, Math.max(0.35, at[1] ?? 1.0), at[2] ?? 0];
+  slot.builder.trigger(origin);
+  slot.active = true;
+  const h = resolve(slot.id);
+  if (h) {
+    const u = slot.builder.shockwave.getUniforms();
+    h.setPosition(origin[0], origin[1], origin[2])
+      .setScale(slot.builder.shockwave.maxRadius)
+      .setVisible(true);
+    h.setUniform?.("u_shockOrigin", [...(u.u_shockOrigin!.value as number[])]);
+    h.setUniform?.("u_shockParams", [...(u.u_shockParams!.value as number[])]);
+  }
+}
+
+export function stepPatrolShockwaves(
+  dt: number,
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  for (const slot of patrolShockwaves) {
+    if (!slot.active) continue;
+    slot.builder.update(Math.min(dt, 0.1));
+    const h = resolve(slot.id);
+    if (!slot.builder.shockwave.isActive()) {
+      slot.active = false;
+      h?.setPosition(0, -140, 0).setVisible(false);
+      continue;
+    }
+    if (h) {
+      const u = slot.builder.shockwave.getUniforms();
+      h.setUniform?.("u_shockOrigin", [...(u.u_shockOrigin!.value as number[])]);
+      h.setUniform?.("u_shockParams", [...(u.u_shockParams!.value as number[])]);
+    }
+  }
 }

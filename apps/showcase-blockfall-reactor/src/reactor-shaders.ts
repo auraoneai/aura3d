@@ -1,5 +1,5 @@
 /**
- * Blockfall Reactor 6.4.0 visual reinvention shaders — paired GLSL ES 3.00 + WebGPU WGSL.
+ * Blockfall Reactor 6.4.1 visual reinvention shaders — paired GLSL ES 3.00 + WebGPU WGSL.
  *
  * 1. Heat-tempered industrial metallic sheen for reactor towers (brushed steel + thin-film thermal oxide temper + core heat glow).
  * 2. Warm Nixie-tube filament glow tubes for flanking reactor towers & coil cores (cathode mesh + glowing amber-orange plasma).

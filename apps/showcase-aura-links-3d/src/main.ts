@@ -143,9 +143,13 @@ import {
   createCourseInteractiveGrass,
   type CourseInteractiveGrassRuntime
 } from "./game/wave3Turf";
+import { createLinksLivingWorld, type LinksLivingWorldRuntime } from "./game/livingLinks";
 
 let activeCourseGrass: CourseInteractiveGrassRuntime | null = null;
 let courseGrassHandle: any = null;
+let activeLinksLiving: LinksLivingWorldRuntime | null = null;
+let linksFlockHandle: any = null;
+let linksLeavesHandle: any = null;
 
 type SierraWaterHandle = AuraWaterHandle & {
   ripple?(x: number, z: number, strength?: number, radius?: number): void;
@@ -563,12 +567,15 @@ function buildDressingNodes(course: CourseSpec, hole: HoleSpec, terrain: HoleTer
     nodes.push(...registerTreeBatches(batches, treeSpots));
     treeCollidersMounted = treeColliders(terrain, treeSpots, theme, idolArt ? "idol" : "original");
   }
+  activeLinksLiving = null;
   if (turfOn) {
     nodes.push(...buildCoursePerimeterTreeNodes(course, hole, terrain, state.reducedMotion));
     const seabirds = buildCoastalSeabirdsNode(course, hole, terrain, state.reducedMotion);
     if (seabirds) nodes.push(seabirds);
     const clouds = buildCoastalCumulusCloudsNode(course, hole, terrain, state.reducedMotion);
     if (clouds) nodes.push(clouds);
+    activeLinksLiving = createLinksLivingWorld(course, hole, terrain, treeSpots, clubSpot, state.reducedMotion);
+    if (activeLinksLiving) nodes.push(...activeLinksLiving.nodes);
   }
 
   // --- Stratified coastal / volcanic / lunar rock outcrops along rough ---
@@ -1316,6 +1323,8 @@ function resolveHoleHandles(): void {
   ballMarkerHandle = tryReq("ball-marker");
   flagstickHandle = tryReq("flagstick");
   courseGrassHandle = activeCourseGrass ? tryReq(activeCourseGrass.nodeId) : null;
+  linksFlockHandle = activeLinksLiving?.flockNodeId ? tryReq(activeLinksLiving.flockNodeId) : null;
+  linksLeavesHandle = activeLinksLiving?.leavesNodeId ? tryReq(activeLinksLiving.leavesNodeId) : null;
   treeClearanceKey = "";
   for (const b of treeBatches) b.hidden = "";
   sandPuffHandle = tryReq("vfx-sand-puff");
@@ -2963,6 +2972,9 @@ function frame(realDt: number): void {
         activeCourseGrass.stampBall(bp[0], bp[2], state.ball.vel[0], state.ball.vel[2], Math.max(0, bh));
       }
       activeCourseGrass.update(dt, bp[0], bp[2], now * 0.001, courseGrassHandle);
+    }
+    if (activeLinksLiving) {
+      activeLinksLiving.step(dt, linksFlockHandle, linksLeavesHandle);
     }
     const ss = clamp(1 - bh * 0.05, 0.4, 1);
     ballShadowHandle?.setPosition(bp[0], t.height(bp[0], bp[2]) + 0.02, bp[2]).setScale([ss, 1, ss]).setVisible(bh < 12);

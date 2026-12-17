@@ -5,7 +5,7 @@
  * plasma flipbooks, chase camera, SSR, contact shadows, AgX bloom and vignette.
  */
 import { createCameraShake, createImpactRig } from "@aura3d/engine/game";
-import { camera, cameras, effects, environments, geometry, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
+import { camera, cameras, effects, environments, geometry, lights, material, prefabs, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { CFG } from "../../../examples/heatsink-port/config";
 import { buildArchEdgeStrips, buildArches, buildDividers, buildGantryBanners, buildMedianCliff, buildProps, buildRails, buildRoad, buildShards, buildShoulders, groundQuad, hexLinear, padQuad, veilQuad, type MeshData } from "../../../examples/heatsink-port/meshes";
 import { PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, plasmaSparksSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, thermalHazeSpec, veilSpec, wakeSpec } from "./materials";
@@ -37,7 +37,7 @@ function dynamicFrom(m: MeshData) {
   return geometry.dynamic({ positions: f32(m.positions), normals: f32(m.normals), uvs: f32(m.uvs), indices: Uint32Array.from(m.indices), attributes });
 }
 
-/** 6.4.0 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
+/** 6.4.1 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
 function buildCanyonBillboardField(count: number, span: number, seedNum: number, bounds: { readonly min: [number, number, number]; readonly max: [number, number, number] }) {
   const rng = seededRandom(seedNum);
   const positions: number[] = [];
@@ -258,6 +258,77 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   b.add(geometry.custom(dynamicFrom(groundQuad(5000, minY - 90)), { ...noCast, name: "abyss", material: material.custom(solidSpec(hexLinear("#2a3a40"), hexLinear("#0b1a26"), 0.05)) }).runtime({ id: fogTracked("abyss", "abyss") }));
   /* the earlier black sky was the draw-skip on unused declared uniforms (fixed in 4.0.7); the dome is back-culled again */
   b.add(primitives.sphere({ ...noCast, name: "sky", size: 3000, material: material.custom(skySpec()) }).runtime({ id: "sky" }));
+  /* Aura3D 6.4.1 deep-space cosmic nebula sky dome, looming ringed Saturnian planet, aeolian crater regolith & "GP" start gantry neon marquee */
+  const startFrame = track.frame(0);
+  const startHeading = Math.atan2(startFrame.tx, startFrame.tz);
+  b.add(
+    sky.nebula({
+      name: "craterline-nebula",
+      palette: "orion",
+      milkyWay: 1.15,
+      starDensity: 1.25,
+      mode: "raymarched",
+      seed: 642
+    }).scale(5.6).runtime({ id: "craterline-nebula" })
+  );
+  b.add(
+    world.planet({
+      name: "craterline-ringed-planet",
+      preset: "saturn",
+      radius: 145,
+      position: [startFrame.x + startFrame.tx * 820 - startFrame.rx * 280, startFrame.y + 340, startFrame.z + startFrame.tz * 820 - startFrame.rz * 280],
+      atmosphere: "bruneton",
+      clouds: 0.38,
+      cityLights: 0,
+      rings: { inner: 1.32, outer: 2.28, divisions: 4, opacity: 0.88 },
+      sunDirection: [0.55, 0.32, -0.62]
+    }).rotate(0.28, -0.35, 0.36).runtime({ id: "craterline-ringed-planet" })
+  );
+  b.add(
+    world.aeolianSurface({
+      id: "craterline-regolith-left",
+      name: "craterline-regolith-left",
+      biome: "sand",
+      glints: true,
+      gusts: 0.65,
+      wind: [6.4, 0.35, 2.2],
+      rippleFrequency: 7.5,
+      rippleAmplitude: 0.28,
+      glintIntensity: 1.25,
+      seed: 6421
+    }).position(startFrame.x + startFrame.tx * 95 - startFrame.rx * 56, startFrame.y - 3.6, startFrame.z + startFrame.tz * 95 - startFrame.rz * 56).scale([2.2, 1.35, 2.6])
+  );
+  b.add(
+    world.aeolianSurface({
+      id: "craterline-regolith-right",
+      name: "craterline-regolith-right",
+      biome: "sand",
+      glints: true,
+      gusts: 0.6,
+      wind: [6.4, 0.35, 2.2],
+      rippleFrequency: 8.2,
+      rippleAmplitude: 0.26,
+      glintIntensity: 1.2,
+      seed: 6422
+    }).position(startFrame.x + startFrame.tx * 115 + startFrame.rx * 56, startFrame.y - 3.6, startFrame.z + startFrame.tz * 115 + startFrame.rz * 56).scale([2.2, 1.35, 2.6])
+  );
+  b.add(
+    prefabs.neonSign({
+      id: "craterline-gp-marquee",
+      name: "craterline-gp-marquee",
+      text: "GP",
+      color: "#38f0ff",
+      flicker: "buzz",
+      emissive: 6.4,
+      letterHeight: 2.8,
+      tubeRadius: 0.085,
+      backingFrame: true,
+      tubeLight: false,
+      seed: 6423
+    })
+      .position(startFrame.x + startFrame.tx * 18, startFrame.y + 11.4, startFrame.z + startFrame.tz * 18)
+      .rotate(0, startHeading + Math.PI, 0)
+  );
 
   /* the models are lit surfaces: a sky fill and the key; the custom (unlit) road/sky/neon shaders evaluate their own `lit()` */
   b.add(lights.hemisphere({ name: "sky-fill", skyColor: look.hemisphere.sky, groundColor: look.hemisphere.ground, intensity: look.hemisphere.intensity }));
@@ -438,7 +509,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     b.add(geometry.custom(spriteGeometry(n), { ...noCast, name: "spores", material: material.custom(pointsSpec(quads)) }).runtime({ id: "spores" }));
   }
 
-  /* 6.4.0 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
+  /* 6.4.1 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
   if (look.wake.enabled) {
     b.add(geometry.custom(buildCanyonBillboardField(high ? 22 : 12, 92, 6411, courseBounds), {
       name: "thermal-haze",
@@ -806,6 +877,7 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
     /* fresh arrays here on purpose: the controller keeps the override object by reference */
     cameraController.setPose({ position: camEyeFinal, target: dLook, up, fov: pose.fov }, { cut: false });
     node("sky").setPosition(dEye[0], dEye[1], dEye[2]);
+    app.nodes.get("craterline-nebula")?.setPosition(dEye[0], dEye[1], dEye[2]);
     if (row.post.lensFlare !== null) node("sun-flare").setPosition(dEye[0] + SUN_FLARE_OFFSET[0], dEye[1] + SUN_FLARE_OFFSET[1], dEye[2] + SUN_FLARE_OFFSET[2]);
 
     /* speed streaks radiate from the vanishing point: world-fixed lines along the heading, respawned ahead once passed */

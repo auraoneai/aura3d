@@ -40,7 +40,8 @@ import {
   latheMesh,
   mergeRawMeshes
 } from "../art/proceduralModels";
-import { idolBirdNode, idolRaiderNode } from "../art/idolModels";
+import { idolBirdNode, idolRaiderNode, idolSlingshotBaseNode } from "../art/idolModels";
+import { buildCoastalSeagullFlockNode, buildImpactShockwaveNodes } from "./coastalVisuals";
 import type { AmmoId } from "./ammo";
 import {
   POOL, PROP_IDS, SLING_IDS, barrelNodeId, bladeNodeId, blockNodeId, crateNodeId, debrisNodeId, dotNodeId, gullPartId,
@@ -113,8 +114,8 @@ function buildStageOriginal(chapter: OriginalChapterLook, options: StageOptions)
   nodes.push(
     lights.hemisphere({ name: "siege-hemi", skyColor: "#68a8e8", groundColor: "#3a5a34", intensity: 0.48, position: [0, 18, 0] }),
     lights.directional({ name: "siege-sun", color: "#ffe6bd", intensity: 0.85, position: [-10, 24, 16] }),
-    // Cool rim from behind separates the fort, rocks, and trees from the water band.
-    lights.directional({ name: "siege-rim", color: "#bfe0ff", intensity: 0.5, position: [12, 9, -16] }),
+    // Subtle neutral warm rim separates the fort, rocks, and trees without harsh cyan outlines.
+    lights.directional({ name: "siege-rim", color: "#fff0d8", intensity: 0.10, position: [12, 9, -16] }),
     lights.directional({ name: "siege-warm-bounce", color: "#ffd9a0", intensity: 0.28, position: [2, 6, 18] })
   );
 
@@ -229,11 +230,11 @@ function buildStageOriginal(chapter: OriginalChapterLook, options: StageOptions)
       .position(1.5, -0.17, 0).scale([18.5, 0.36, 14.5]),
     primitives.cylinder({ name: "stage-far-ground", material: pbr(mixHex(farColor, grassDark, 0.18), { roughness: 0.84, metallic: 0.02 }), castShadow: false, receiveShadow: true })
       .position(1.6, -0.26, -0.4).scale([19.6, 0.32, 15.2]).runtime({ id: "stage-far-ground", tags: ["stage"] }),
-    primitives.cylinder({ name: "stage-shallows", material: pbr(shallowColor, { roughness: 0.18, metallic: 0.15 }), castShadow: false, receiveShadow: true })
+    primitives.cylinder({ name: "stage-shallows", material: pbr("#1a7b9c", { roughness: 0.16, metallic: 0.12 }), castShadow: false, receiveShadow: true })
       .position(1.5, -0.315, -0.4).scale([22, 0.05, 17]),
-    primitives.cylinder({ name: "stage-ocean", material: pbr(mixHex(backdrop, "#0d2f4e", 0.55), { roughness: 0.22, metallic: 0.24 }), castShadow: false, receiveShadow: true })
+    primitives.cylinder({ name: "stage-ocean", material: pbr("#0c4375", { roughness: 0.18, metallic: 0.18 }), castShadow: false, receiveShadow: true })
       .position(1.5, -0.45, -2.0).scale([64, 0.24, 52]).runtime({ id: "stage-ocean", tags: ["stage"] }),
-    primitives.box({ name: "shore-foam", material: pbr("#ffffff", { roughness: 0.55 }), instances: foamInst, instanceColors: foamColors, castShadow: false, receiveShadow: false }),
+    primitives.box({ name: "shore-foam", material: pbr("#8ed4e2", { roughness: 0.35, opacity: 0.28 }), instances: foamInst, instanceColors: foamColors, castShadow: false, receiveShadow: false }),
     primitives.sphere({ name: "terrain-mounds", material: pbr("#ffffff", { roughness: 0.92, metallic: 0.02 }), instances: moundInst, instanceColors: moundSpecs.map((_, i) => moundColors[i % moundColors.length]!), castShadow: false, receiveShadow: true }),
     primitives.sphere({ name: "grass-patches", material: pbr("#ffffff", { roughness: 0.95 }), instances: patchSpecs.map((p) => ({ ...p, rotation: [0, 0, 0] as [number, number, number] })), instanceColors: patchColors, castShadow: false, receiveShadow: true }),
     primitives.box({ name: "dirt-path", material: pbr(dirtColor, { roughness: 0.96, metallic: 0 }), instances: pathInst, instanceColors: pathInst.map((_, i) => (i % 2 === 0 ? dirtColor : mixHex(dirtColor, groundColor, 0.28))), castShadow: false, receiveShadow: true }),
@@ -289,8 +290,11 @@ function buildStageOriginal(chapter: OriginalChapterLook, options: StageOptions)
   const plankSpec = buildProceduralPlankSpec();
   const hubSpec = mergeRawMeshes([latheMesh([[0, -0.6], [0.75, -0.5], [0.75, 0.5], [0, 0.6]], 12)]);
 
+  void buildSiegeSlingshotRigNode;
   nodes.push(
-    buildSiegeSlingshotRigNode([-7.4, 0.42, 0], 0.35, SLING_IDS.catapult),
+    idolSlingshotBaseNode(SLING_IDS.catapult),
+    buildCoastalSeagullFlockNode(options.reducedMotion),
+    ...buildImpactShockwaveNodes(),
     primitives.cylinder({ name: "sling-fork-l", material: pbr("#8a5a2e", { roughness: 0.75 }) })
       .position(-7.62, 1.5, -0.22).rotate(0, 0, 0.42).scale([0.055, 0.85, 0.055]).runtime({ id: SLING_IDS.forkL, tags: ["sling"] }),
     primitives.cylinder({ name: "sling-fork-r", material: pbr("#8a5a2e", { roughness: 0.75 }) })

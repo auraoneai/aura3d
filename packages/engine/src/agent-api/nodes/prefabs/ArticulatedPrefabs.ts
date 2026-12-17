@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-20) — Pure-Code Editable Articulated Procedural Rigs &
+ * Aura3D 6.4.1 (WP-20) — Pure-Code Editable Articulated Procedural Rigs &
  * Beveled Hard-Surface Geometry Forge (`rod`, `ring`, `vane`, `beveledPlate`, `collar`, `orb`).
  *
  * Every forge primitive emits chamfered / rolled-edge indexed meshes with continuous smooth

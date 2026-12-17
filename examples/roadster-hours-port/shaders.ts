@@ -552,7 +552,7 @@ void main() {
   vec3 albedo = mix(rock, turf, flat_ * high * 0.85);
   albedo = mix(albedo, sand, flat_ * (1.0 - high) * 0.9);
   albedo *= 1.0 + dAlb * 0.55;
-  // GU47 RH47-06 + 6.4.0: shoreline breaker wash where coastal rock/sand meets the sea (y = 0)
+  // GU47 RH47-06 + 6.4.1: shoreline breaker wash where coastal rock/sand meets the sea (y = 0)
   float foam = 0.0;
   if (surfAmt > 0.0) {
     float tt = u_time * surfSpeed;
@@ -571,7 +571,7 @@ void main() {
   outColor = vec4(finish(fogIt(lit, vWorld)), 1.0);
 }`;
 
-/** WP-25 + 6.4.0 Crisp hex-noise sedimentary coastal limestone / canyon sandstone strata shader for sea-stacks, mesas, cliffs & headland outcrops. */
+/** WP-25 + 6.4.1 Crisp hex-noise sedimentary coastal limestone / canyon sandstone strata shader for sea-stacks, mesas, cliffs & headland outcrops. */
 export const STRATA_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vWorld;
@@ -846,7 +846,7 @@ void main() {
   outColor = vec4(col, vAlpha * soft);
 }`;
 
-/** 6.4.0 Soaring coastal seagulls: merged single-draw flock with GPU wing-flapping (`uv.x` = wing span, `uv.y` = bird phase). */
+/** 6.4.1 Soaring coastal seagulls: merged single-draw flock with GPU wing-flapping (`uv.x` = wing span, `uv.y` = bird phase). */
 export const SEAGULL_VERTEX = /* glsl */ `
 out vec3 vNormal;
 out vec3 vWorld;

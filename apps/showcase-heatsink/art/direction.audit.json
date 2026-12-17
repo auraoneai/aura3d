@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-heatsink/art/direction.ts",
-  "sourceSha256": "67156bbd42a05d089b2d2f1575de48641bf5f83a600cbfaaf5135f8d18590b84",
+  "sourceSha256": "110652ed10fff35b057d8c87c5cdcb775f6d51d5393cb8b654a09768f3304d83",
   "id": "showcase-heatsink",
   "genre": "racing",
   "signatureEffect": "Refraction heat haze: drone exhausts, lava curtains and foundry vents bend the megacity behind them, and the screen edge runs a thermal ramp as the core overheats.",
@@ -30,7 +30,7 @@
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 0.55
+        "intensity": 0.2
       },
       {
         "type": "spot",
@@ -142,9 +142,9 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "tdDroneOrion",
+        "assetKey": "thermalRacer",
         "triangles": 0,
-        "textures": 3,
+        "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
@@ -442,6 +442,32 @@
         "practical": true
       },
       {
+        "node": "td-neon-heat-backing",
+        "practical": false
+      },
+      {
+        "node": "td-neon-heat-tubes",
+        "emissiveIntensity": 3.6,
+        "practical": true
+      },
+      {
+        "node": "td-neon-pit-backing",
+        "practical": false
+      },
+      {
+        "node": "td-neon-pit-tubes",
+        "emissiveIntensity": 3.6,
+        "practical": true
+      },
+      {
+        "node": "td-led-billboard-l",
+        "practical": false
+      },
+      {
+        "node": "td-led-billboard-r",
+        "practical": false
+      },
+      {
         "name": "td cryo coolant core",
         "node": "player-shockwave-ring",
         "emissiveIntensity": 3.74,
@@ -543,6 +569,15 @@
       "mobile": "both"
     },
     "assets": [
+      {
+        "role": "vehicle",
+        "assetKey": "thermalRacer",
+        "kit": "K2",
+        "maxTriangles": 60000,
+        "minTriangles": 2000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
       {
         "role": "vehicle",
         "assetKey": "tdDroneOrion",

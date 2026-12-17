@@ -1,5 +1,5 @@
 /**
- * Slingshot Siege — 6.4.0 Visual Reinvention Module.
+ * Slingshot Siege — 6.4.1 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) coastal upgrades:
  * - Luminous sunlit coastal azure sky with warm painted cumulus clouds (`sky.stylised`)
@@ -9,10 +9,12 @@
  * - Directional wood-grain splinter & chiseled stone debris chunk burst pool (100% presentation-only)
  */
 import {
+  effects,
   geometry,
   instances,
   material,
   sky,
+  world,
   type AuraMaterialSpec,
   type AuraNodeBuilder,
   type AuraRuntimeNodeHandle,
@@ -385,30 +387,50 @@ export function buildWildflowerMeadowNode(row: ChapterLook): AuraNodeBuilder<Aur
     .runtime({ id: "siege-wildflower-meadow", tags: ["stage"] });
 }
 
-/** 3D instanced coastal wildflower blossom clusters (buttercups, daisies, poppies) framing the meadow edges. */
+/** 3D instanced coastal wildflower meadow driven by Aura3D 6.4.1 `world.flowerMeadow` across the island hills & perimeter. */
 export function buildWildflowerBlossomNodes(row: ChapterLook): AuraNodeBuilder<AuraSceneNode> {
   const isNight = row.chapter === 5;
+  const meadow = world.flowerMeadow({
+    id: `siege-island-meadow-ch${row.chapter}`,
+    budget: 1024,
+    species: 5,
+    worldExtent: 20,
+    originX: 1.5,
+    originZ: 0,
+    windStrength: 0.55,
+    seed: 7301 + row.chapter * 17,
+    heightAt: () => 0.055
+  });
   const transforms: AuraTransformSpec[] = [];
   const colors: string[] = [];
-  const palette = isNight
-    ? ["#6b89c4", "#98b4e6", "#d4b378"]
-    : ["#ffd84d", "#fff8ea", "#f26449", "#ffe680"];
+  const nightPalette = ["#6b89c4", "#98b4e6", "#d4b378"] as const;
+  const toHex = (rgb: readonly [number, number, number]): string =>
+    "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")).join("");
 
-  for (let i = 0; i < 68; i += 1) {
-    const ang = (i / 68) * Math.PI * 2 + Math.sin(i * 3.7) * 0.14;
-    const band = 0.62 + ((i * 29) % 31) / 31 * 0.30;
-    const x = 1.5 + Math.cos(ang) * 8.4 * band;
-    const z = Math.sin(ang) * 6.4 * band;
-    // Keep clear of fortress footprint & bridge footpath
-    if (x > 2.2 && x < 9.5 && Math.abs(z) < 2.2) continue;
-    if (Math.abs(z) < 1.15 && x > -5.5 && x < 3.0) continue;
-    const s = 0.075 + ((i * 13) % 7) * 0.014;
-    transforms.push({
-      position: [x, 0.07 + s * 0.35, z],
-      rotation: [0, i * 1.4, 0],
-      scale: [s * 1.35, s * 0.8, s * 1.35]
-    });
-    colors.push(palette[i % palette.length]!);
+  const targetCount = 300;
+  let seq = 0;
+  for (let tx = 0; tx < 32 && transforms.length < targetCount; tx += 2) {
+    for (let tz = 0; tz < 32 && transforms.length < targetCount; tz += 2) {
+      for (let local = 0; local < 3 && transforms.length < targetCount; local += 1) {
+        const sample = meadow.handle.sampleFlower(tx, tz, local, 0);
+        const rx = (sample.worldX - 1.5) / 8.5;
+        const rz = sample.worldZ / 6.5;
+        const rad = Math.hypot(rx, rz);
+        if (rad < 0.24 || rad > 0.96) continue;
+        // Keep clear of fortress footprint, slingshot bastion & bridge footpath
+        if (sample.worldX > 1.8 && sample.worldX < 9.6 && Math.abs(sample.worldZ) < 2.35) continue;
+        if (Math.hypot(sample.worldX + 7.4, sample.worldZ) < 2.35) continue;
+        if (Math.abs(sample.worldZ) < 1.15 && sample.worldX > -5.5 && sample.worldX < 2.6) continue;
+        const s = Math.max(0.055, Math.min(0.14, sample.height * 0.24));
+        transforms.push({
+          position: [sample.worldX, sample.worldY + s * 0.35, sample.worldZ],
+          rotation: [sample.windBendZ * 0.35, sample.yawRad, -sample.windBendX * 0.35],
+          scale: [s * 1.32, s * 0.85, s * 1.32]
+        });
+        colors.push(isNight ? nightPalette[seq % nightPalette.length]! : toHex(sample.petalColor));
+        seq += 1;
+      }
+    }
   }
   return instances.sphere({
     name: "meadow-wildflowers",
@@ -465,9 +487,9 @@ void main() {
   float n1 = sfNoise(vSfWorld.xz * 1.65 + vec2(t * 0.28, -t * 0.18));
   float n2 = sfNoise(vSfWorld.xz * 4.4 - vec2(t * 0.42, t * 0.26));
   float surge = fract(vSfUv.y * 1.55 - t * 0.34 + n1 * 0.42);
-  float crest = smoothstep(0.54, 0.85, surge) * (1.0 - smoothstep(0.85, 0.99, surge));
-  float lace = smoothstep(0.30, 0.70, n1 * 0.6 + n2 * 0.55);
-  float alpha = clamp((crest * (0.62 + 0.62 * lace) + smoothstep(0.45, 0.82, vSfUv.y) * lace * 0.52) * edge, 0.0, 1.0) * 0.82;
+  float crest = smoothstep(0.66, 0.90, surge) * (1.0 - smoothstep(0.90, 0.99, surge));
+  float lace = smoothstep(0.45, 0.82, n1 * 0.55 + n2 * 0.45);
+  float alpha = clamp((crest * (0.48 + 0.38 * lace) + smoothstep(0.58, 0.88, vSfUv.y) * lace * 0.24) * edge, 0.0, 1.0) * 0.26;
   outColor = vec4(foamTint, alpha);
 }`;
 
@@ -523,9 +545,9 @@ fn fs_main(
   let n1 = sfNoise(vSfWorld.xz * 1.65 + vec2<f32>(t * 0.28, -t * 0.18));
   let n2 = sfNoise(vSfWorld.xz * 4.4 - vec2<f32>(t * 0.42, t * 0.26));
   let surge = fract(vSfUv.y * 1.55 - t * 0.34 + n1 * 0.42);
-  let crest = smoothstep(0.54, 0.85, surge) * (1.0 - smoothstep(0.85, 0.99, surge));
-  let lace = smoothstep(0.30, 0.70, n1 * 0.6 + n2 * 0.55);
-  let alpha = clamp((crest * (0.62 + 0.62 * lace) + smoothstep(0.45, 0.82, vSfUv.y) * lace * 0.52) * edge, 0.0, 1.0) * 0.82;
+  let crest = smoothstep(0.66, 0.90, surge) * (1.0 - smoothstep(0.90, 0.99, surge));
+  let lace = smoothstep(0.45, 0.82, n1 * 0.55 + n2 * 0.45);
+  let alpha = clamp((crest * (0.48 + 0.38 * lace) + smoothstep(0.58, 0.88, vSfUv.y) * lace * 0.24) * edge, 0.0, 1.0) * 0.26;
   return vec4<f32>(aura.u_foamTint, alpha);
 }`;
 
@@ -806,6 +828,170 @@ export class SiegeImpactChunkPool {
     for (const c of [...this.splinters, ...this.stones]) {
       c.active = false;
       this.resolve(c.id)?.setPosition(0, -120, 0).setVisible(false);
+    }
+  }
+}
+
+/* ========================================================================== */
+/* 5. Aura3D 6.4.1 Living World: Coastal Seagulls (`world.flock`)             */
+/* ========================================================================== */
+
+export const SEAGULL_FLOCK_NODE_ID = "siege-coastal-seagulls";
+
+const SEAGULL_COUNT = 22;
+let activeSeagullFlock: ReturnType<typeof world.flock> | null = null;
+const seagullTransforms: AuraTransformSpec[] = new Array(SEAGULL_COUNT);
+
+function computeSeagullTransforms(flock: ReturnType<typeof world.flock>): AuraTransformSpec[] {
+  const sys = flock.system;
+  for (let i = 0; i < sys.count; i += 1) {
+    const i3 = i * 3;
+    const x = sys.positions[i3]!;
+    const y = sys.positions[i3 + 1]!;
+    const z = sys.positions[i3 + 2]!;
+    const vx = sys.velocities[i3]!;
+    const vy = sys.velocities[i3 + 1]!;
+    const vz = sys.velocities[i3 + 2]!;
+    const horiz = Math.hypot(vx, vz) || 1;
+    const yaw = Math.atan2(vx, vz);
+    const pitch = -Math.atan2(vy, horiz) * 0.65;
+    const phase = sys.wingPhases[i] ?? 0;
+    const flapY = 0.68 + 0.36 * Math.sin(phase);
+    const sc = 0.34 + (i % 4) * 0.04;
+    seagullTransforms[i] = {
+      position: [x, y, z],
+      rotation: [pitch, yaw, Math.sin(phase * 0.5) * 0.16],
+      scale: [sc * 0.85, sc * 0.42 * flapY, sc * 0.48]
+    };
+  }
+  return seagullTransforms;
+}
+
+/** Instanced coastal seagull flock circling above the bay & sea-cliffs (`world.flock`). */
+export function buildCoastalSeagullFlockNode(reducedMotion: boolean): AuraNodeBuilder<AuraSceneNode> {
+  const flock = world.flock({
+    id: SEAGULL_FLOCK_NODE_ID,
+    preset: "birds",
+    count: SEAGULL_COUNT,
+    bounds: { min: [-18, 6.2, -16], max: [20, 12.2, 4] },
+    species: 2,
+    wingFlapSpeed: reducedMotion ? 1.5 : 6.4,
+    minSpeed: 3.8,
+    maxSpeed: 7.4,
+    seed: 4412
+  });
+  activeSeagullFlock = flock;
+  const mesh = flock.handle.mesh;
+  const birdGeo = geometry.define({
+    positions: mesh.positions,
+    normals: mesh.normals,
+    uvs: mesh.uvs,
+    indices: Array.from(mesh.indices)
+  });
+  const colors = Array.from({ length: SEAGULL_COUNT }, (_, i) =>
+    i % 3 === 0 ? "#f8fafc" : i % 3 === 1 ? "#e6edf5" : "#d9e2ec"
+  );
+  return instances
+    .custom(birdGeo, {
+      name: SEAGULL_FLOCK_NODE_ID,
+      material: material.pbr({ name: "coastal seagull plumage", color: "#ffffff", roughness: 0.72, metalness: 0 }),
+      transforms: computeSeagullTransforms(flock),
+      colors,
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: SEAGULL_FLOCK_NODE_ID, tags: ["living-world"] });
+}
+
+export function stepCoastalSeagullFlock(
+  dt: number,
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  if (!activeSeagullFlock || dt <= 0) return;
+  activeSeagullFlock.step(Math.min(dt, 0.05));
+  resolve(SEAGULL_FLOCK_NODE_ID)?.setInstances(computeSeagullTransforms(activeSeagullFlock));
+}
+
+/* ========================================================================== */
+/* 6. Aura3D 6.4.1 Boulder Impact Shockwaves (`effects.shockwave`)            */
+/* ========================================================================== */
+
+const SHOCKWAVE_SLOTS = 2;
+interface SiegeShockwaveSlot {
+  readonly id: string;
+  readonly builder: ReturnType<typeof effects.shockwave>;
+  active: boolean;
+}
+const activeShockwaves: SiegeShockwaveSlot[] = [];
+let shockwaveCursor = 0;
+
+/** Pooled Aura3D 6.4.1 refractive shockwave rings triggered on boulder & demolition impacts. */
+export function buildImpactShockwaveNodes(): AuraNodeBuilder<AuraSceneNode>[] {
+  activeShockwaves.length = 0;
+  shockwaveCursor = 0;
+  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  for (let i = 0; i < SHOCKWAVE_SLOTS; i += 1) {
+    const id = `siege-shockwave-${i}`;
+    const builder = effects.shockwave({
+      name: id,
+      origin: [0, -120, 0],
+      maxRadius: i === 0 ? 4.8 : 6.0,
+      distortion: 0.34,
+      duration: i === 0 ? 0.56 : 0.68,
+      ringWidth: 0.16,
+      chromaticSplit: 0.12,
+      tint: i === 0 ? "#ffe2aa" : "#ffc675"
+    });
+    // Start finished & parked below stage until an impact triggers it
+    builder.update(builder.shockwave.duration);
+    activeShockwaves.push({ id, builder, active: false });
+    nodes.push(
+      builder
+        .position(0, -120, 0)
+        .scale(builder.shockwave.maxRadius)
+        .runtime({ id, tags: ["vfx"] }) as unknown as AuraNodeBuilder<AuraSceneNode>
+    );
+  }
+  return nodes;
+}
+
+export function triggerImpactShockwave(
+  at: readonly number[],
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  if (activeShockwaves.length === 0) return;
+  const slot = activeShockwaves[shockwaveCursor++ % activeShockwaves.length]!;
+  const origin: [number, number, number] = [at[0] ?? 0, Math.max(0.14, (at[1] ?? 0.2) * 0.25 + 0.12), at[2] ?? 0];
+  slot.builder.trigger(origin);
+  slot.active = true;
+  const h = resolve(slot.id);
+  if (h) {
+    const u = slot.builder.shockwave.getUniforms();
+    h.setPosition(origin[0], origin[1], origin[2])
+      .setScale(slot.builder.shockwave.maxRadius)
+      .setVisible(true);
+    h.setUniform?.("u_shockOrigin", [...(u.u_shockOrigin!.value as number[])]);
+    h.setUniform?.("u_shockParams", [...(u.u_shockParams!.value as number[])]);
+  }
+}
+
+export function stepImpactShockwaves(
+  dt: number,
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined
+): void {
+  for (const slot of activeShockwaves) {
+    if (!slot.active) continue;
+    slot.builder.update(Math.min(dt, 0.1));
+    const h = resolve(slot.id);
+    if (!slot.builder.shockwave.isActive()) {
+      slot.active = false;
+      h?.setPosition(0, -120, 0).setVisible(false);
+      continue;
+    }
+    if (h) {
+      const u = slot.builder.shockwave.getUniforms();
+      h.setUniform?.("u_shockOrigin", [...(u.u_shockOrigin!.value as number[])]);
+      h.setUniform?.("u_shockParams", [...(u.u_shockParams!.value as number[])]);
     }
   }
 }

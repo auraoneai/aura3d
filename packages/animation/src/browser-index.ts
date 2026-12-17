@@ -99,7 +99,7 @@ export {
 export type { ThreeCompatAnimatedAssetDiagnostic } from "./threejs-compatibility/AnimationDiagnostics.js";
 export * from "./MD2Character.js";
 
-// Aura3D 6.4.0 — Procedural IK, Foot-Lock, VRM 1.0 SpringBones, Creature Gait, Transform Locomotion, Active Ragdoll, Motion Matching & ARKit-52 FaceRig
+// Aura3D 6.4.1 — Procedural IK, Foot-Lock, VRM 1.0 SpringBones, Creature Gait, Transform Locomotion, Active Ragdoll, Motion Matching & ARKit-52 FaceRig
 export * from "./ProceduralIkRig.js";
 export * from "./TerrainFootLock.js";
 export * from "./VrmSpringBoneSystem.js";

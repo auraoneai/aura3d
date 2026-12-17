@@ -12,7 +12,7 @@
  *   - Paired GLSL+WGSL `ringShockwaveSpec` + `createFlipbookAtlas("ripple")` & `createFlipbookAtlas("sparks")` VFX
  *   - Tight `CORRIDOR_BOUNDS` on all dynamic corridor batches.
  */
-import { camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, sky, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, instances, lights, material, model, prefabs, primitives, scene, sky, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -78,7 +78,7 @@ export const IDOL_BOT_HEIGHT = 1.72;
  * silhouette rim and crisp stage IBL so the skater pops cleanly against the dark runway.
  */
 export const IDOL_BOT_LOOK = {
-  color: "#ffffff", emissive: "#000000", emissiveIntensity: 0, rim: { color: "#9eeeff", power: 4.5, intensity: 0.36 }, envMapIntensity: 1.45
+  color: "#ffffff", emissive: "#000000", emissiveIntensity: 0, rim: { color: "#ffe6cc", power: 4.5, intensity: 0.08 }, envMapIntensity: 1.45
 } as const;
 /**
  * Spinning inline-skate wheels: four glowing wheels per boot, pinned to the ankle bones (bone_22 right, bone_26 left)
@@ -399,7 +399,7 @@ export function buildWorld(_options: WorldOptions): World {
     );
   };
 
-  /* 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) + synthwave stage dome */
+  /* 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) + synthwave stage dome + v6.4.1 concert aurora & neon stage marquees */
   builder.add(
     sky.gradient({
       name: "bh-gradient-sky",
@@ -411,6 +411,47 @@ export function buildWorld(_options: WorldOptions): World {
     min: [-SKY_RADIUS, -SKY_RADIUS, -SKY_RADIUS],
     max: [SKY_RADIUS, SKY_RADIUS, SKY_RADIUS]
   });
+  builder.add(
+    sky.aurora({
+      name: "bh-concert-aurora",
+      colors: ["#ff2e88", "#3ef2ff", "#ffd166"],
+      intensity: 1.05,
+      altitude: 95,
+      speed: 1.35,
+      groundTint: 0.14,
+      mode: "raymarched"
+    }).scale(1.38)
+  );
+  builder.add(
+    prefabs.neonSign({
+      id: "bh-stage-marquee-beat",
+      name: "bh-stage-marquee-beat",
+      text: "BEAT",
+      color: "#ff2e88",
+      flicker: "buzz",
+      emissive: 6.0,
+      letterHeight: 1.85,
+      tubeRadius: 0.068,
+      backingFrame: true,
+      tubeLight: false,
+      seed: 6491
+    }).position(0, 8.8, -26)
+  );
+  builder.add(
+    prefabs.neonSign({
+      id: "bh-stage-marquee-live",
+      name: "bh-stage-marquee-live",
+      text: "LIVE",
+      color: "#3ef2ff",
+      flicker: "steady",
+      emissive: 5.4,
+      letterHeight: 1.05,
+      tubeRadius: 0.042,
+      backingFrame: true,
+      tubeLight: false,
+      seed: 6492
+    }).position(0, 6.3, -26)
+  );
 
   /* Synthwave stage: floor, ridges, city, pylons, palms, raised chamfered arches, islands, equalizer, volumetric beams, motes */
   const stageGroups = new Map<string, AuraNodeBuilder<AuraSceneNode>[]>();
@@ -818,6 +859,37 @@ export function buildWorld(_options: WorldOptions): World {
   const particles = new Batch(sphereMesh(0.09, 4, 3), CONFIG.POOL_PARTICLES, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatchCustom("particles", particles, toonSpec([1, 1, 1], undefined, [0, 0, 0], true));
 
+  // Aura3D 6.4.1 refractive shockwave ring for rhythm hits, perfect clears & beat drops.
+  const rhythmShockwave = effects.shockwave({
+    name: "bh-rhythm-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 5.8,
+    distortion: 0.38,
+    duration: 0.46,
+    ringWidth: 0.15,
+    chromaticSplit: 0.24,
+    tint: "#ff2e88"
+  });
+  rhythmShockwave.update(1.0);
+  const bhShockJson = rhythmShockwave.toJSON();
+  const bhShockMat = bhShockJson.material?.kind === "custom" && bhShockJson.material.custom
+    ? (() => {
+        const swU = rhythmShockwave.shockwave.getUniforms();
+        return {
+          ...bhShockJson.material,
+          custom: {
+            ...bhShockJson.material.custom,
+            uniforms: {
+              ...bhShockJson.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : bhShockJson.material;
+  builder.add({ ...bhShockJson, material: bhShockMat, frustumCulled: false, runtime: { id: "bh-rhythm-shockwave" } });
+
   /* Eevee concert-stage post stack: deep midnight-indigo fog (near = 148, maxOpacity = 0.18 <= 0.22) + contactShadows + AO + SSR + crisp HDR-only white bloom + neutral grade */
   builder
     .add(effects.fog({
@@ -893,6 +965,19 @@ export function buildWorld(_options: WorldOptions): World {
       let skateSpin = 0;
       let lastJudgeAt = -10;
       let perfectFbTimer = 0;
+      let bhShockActive = false;
+      const triggerRhythmShockwave = (ox: number, oy: number, hexColor: string, isReduced: boolean): void => {
+        if (isReduced) return;
+        const [r, g, b] = linear(hexColor);
+        rhythmShockwave.trigger([ox, oy, 0]);
+        bhShockActive = true;
+        const h = app.nodes.get("bh-rhythm-shockwave");
+        const sw = rhythmShockwave.shockwave;
+        h?.setPosition(ox, oy, 0);
+        h?.setUniform?.("u_shockTint", [r, g, b]);
+        h?.setUniform?.("u_shockOrigin", [ox, oy, 0]);
+        h?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+      };
       let lastMilestones = 0;
       let lastOrbs = 0;
       const partShown: boolean[] = Array.from({ length: CONFIG.POOL_PARTICLES }, () => false);
@@ -1207,6 +1292,7 @@ export function buildWorld(_options: WorldOptions): World {
           spawnFlipRipple("#00f2ff", 5.2, 0.52);
           spawnFlipSparks(4, "#ffbe2e", 0.35 + y, 2.0);
           burst(12, "#00f2ff", 0.25 + y, 3.0);
+          triggerRhythmShockwave(px, Math.max(0.12, y + 0.08), "#00f2ff", reduced);
         }
         if (lastPose === "air" && pose !== "air" && o.phase === "playing") {
           const onBeat = pulse > 0.35;
@@ -1348,6 +1434,7 @@ export function buildWorld(_options: WorldOptions): World {
             spawnFlipRipple(LOOK.perfect, 5.4, 0.56);
             spawnFlipSparks(4, LOOK.perfect, 0.9 + y, 1.9);
             burst(16, LOOK.perfect, 0.8 + y, 3.2);
+            triggerRhythmShockwave(px, 0.14, LOOK.perfect, reduced);
             if (!reduced) {
               perfectFbTimer = 0.45;
               node("bh-perfect-ripple-fb").setVisible(true).setPosition(px, 0.14, 0).setScale(1.1);
@@ -1358,6 +1445,7 @@ export function buildWorld(_options: WorldOptions): World {
             spawnFlipRipple(LOOK.good, 4.2, 0.48);
             spawnFlipSparks(2, LOOK.good, 0.8 + y, 1.4);
             burst(8, LOOK.good, 0.7 + y, 2.2);
+            triggerRhythmShockwave(px, 0.14, LOOK.good, reduced);
           } else if (j.kind === "dodge") {
             spawnFlipRipple(LOOK.laneLine, 3.8, 0.44);
             spawnFlipSparks(2, LOOK.laneLine, 0.85 + y, 1.5);
@@ -1379,6 +1467,15 @@ export function buildWorld(_options: WorldOptions): World {
           spawnFlipSparks(5, LOOK.gold, 1.25, 2.4);
           burst(20, LOOK.gold, 1.2, 4);
           spawnRing(LOOK.gold, 0.055);
+          triggerRhythmShockwave(px, 0.16, LOOK.gold, reduced);
+        }
+        if (bhShockActive) {
+          const progress = rhythmShockwave.update(Math.max(0, Math.min(0.1, dt)));
+          const sw = rhythmShockwave.shockwave;
+          const h = app.nodes.get("bh-rhythm-shockwave");
+          h?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+          h?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+          if (progress >= 1) bhShockActive = false;
         }
         if (perfectFbTimer > 0) {
           perfectFbTimer = Math.max(0, perfectFbTimer - dt);

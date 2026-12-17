@@ -322,7 +322,7 @@ export function buildWorld(options: WorldOptions): World {
     builder.add(geometry.custom(batch.geometry(), { name: id, material: material.custom(spec), ...shadowFlags(spec, cast, receive) }).runtime({ id }));
   };
 
-  // 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) alongside the milestone sky dome.
+  // 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) alongside the v6.4.1 cosmic nebula sky dome.
   builder.add(
     sky.gradient({
       name: "sss-gradient-sky",
@@ -330,6 +330,69 @@ export function buildWorld(options: WorldOptions): World {
     })
   );
   add("sky", sphereMesh(280, 32, 20), toySkySpec());
+  builder.add(
+    sky.nebula({
+      name: "sss-cosmic-nebula",
+      palette: "carina",
+      milkyWay: 1.05,
+      starDensity: 1.15,
+      mode: "raymarched",
+      seed: 6410
+    }).scale(1.06)
+  );
+
+  // Aura3D 6.4.1 glowing hexagonal gate field accent + refractive gate-pass shockwave ring.
+  const gateForceField = material.forceField({
+    pattern: "hex",
+    color: "#38e8ff",
+    opacity: 0.52,
+    fresnelPower: 2.1,
+    patternScale: 16,
+    depthIntersect: false,
+    rippleSpeed: 7.0,
+    rippleDuration: 0.55
+  });
+  builder.add(
+    primitives.plane({
+      name: "sss-gate-field-accent",
+      material: gateForceField,
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(0, -50, -60)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([8.6, 1, 3.2])
+      .runtime({ id: "sss-gate-field-accent" })
+  );
+  const gateShockwave = effects.shockwave({
+    name: "sss-gate-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 5.2,
+    distortion: 0.36,
+    duration: 0.46,
+    ringWidth: 0.14,
+    chromaticSplit: 0.22,
+    tint: "#ffe066"
+  });
+  gateShockwave.update(1.0);
+  const sssShockJson = gateShockwave.toJSON();
+  const sssShockMat = sssShockJson.material?.kind === "custom" && sssShockJson.material.custom
+    ? (() => {
+        const swU = gateShockwave.shockwave.getUniforms();
+        return {
+          ...sssShockJson.material,
+          custom: {
+            ...sssShockJson.material.custom,
+            uniforms: {
+              ...sssShockJson.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : sssShockJson.material;
+  builder.add({ ...sssShockJson, material: sssShockMat, frustumCulled: false, runtime: { id: "sss-gate-shockwave" } });
 
   // Studio hero IBL + single shadowed sun key with 5.7.2 `softness: 1.8` & corridor `shadow.fit` + cool sky rim fill.
   builder.add(environments.productHero({ name: "world-environment", intensity: 0.78, background: false }));
@@ -356,7 +419,7 @@ export function buildWorld(options: WorldOptions): World {
   }));
 
   const road = new Batch(roadSegmentMesh(), POOL.segments, roadTones(), SCROLL_BOUNDS);
-  // 6.4.0 uplift: glossy reflective clearcoat runway with sky Fresnel reflections & crisp bevel specular.
+  // 6.4.1 uplift: glossy reflective clearcoat runway with sky Fresnel reflections & crisp bevel specular.
   addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.08, clearcoat: 0.86, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025, runwayGloss: true }), false, true);
   add("road-skirt", skirtMesh(), toyToonSpec([1, 1, 1], {
     rim: 0.12, clearcoat: 0.28, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
@@ -364,7 +427,7 @@ export function buildWorld(options: WorldOptions): World {
 
   const wallMeshes = [wallCellMesh(0), wallCellMesh(1), wallCellMesh(2)] as const;
   const walls = new Batch(wallMeshes[0], POOL.rows * 3, null, SCROLL_BOUNDS);
-  // 6.4.0 uplift: refractive iridescent dichroic architectural glass panels keeping sphere/cube/cone cutouts instant to read.
+  // 6.4.1 uplift: refractive iridescent dichroic architectural glass panels keeping sphere/cube/cone cutouts instant to read.
   addBatch("walls", walls, dichroicGateSpec(WALL_LINEAR, GAME_FOG_START), false, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
@@ -376,7 +439,7 @@ export function buildWorld(options: WorldOptions): World {
 
   const tokenMeshes = [tokenMesh(0), tokenMesh(1), tokenMesh(2), tokenMesh(3)] as const;
   const tokens = new Batch(tokenMeshes[0], POOL.tokens, [1, 1, 1], SCROLL_BOUNDS);
-  // 6.4.0 uplift: faceted dispersive crystal pickups catching prismatic rainbow rim & specular glints.
+  // 6.4.1 uplift: faceted dispersive crystal pickups catching prismatic rainbow rim & specular glints.
   addBatch("tokens", tokens, crystalPickupSpec(GAME_FOG_START), false, false);
 
   // Rotating iridescent opal mini-preview inside the nearest morph pickup ring showing the next target form.
@@ -602,6 +665,19 @@ export function buildWorld(options: WorldOptions): World {
       let sphereSpinZ = 0;
       let morphPopTimer = 0;
       let plasmaTimer = 0;
+      let sssShockActive = false;
+      let lastResolvedMatchedCount = 0;
+      const triggerGateShockwave = (ox: number, oy: number, oz: number, tintRgb: Rgb): void => {
+        gateShockwave.trigger([ox, oy, oz]);
+        sssShockActive = true;
+        const h = app.nodes.get("sss-gate-shockwave");
+        const sw = gateShockwave.shockwave;
+        h?.setPosition(ox, oy, oz);
+        h?.setUniform?.("u_shockTint", [tintRgb[0], tintRgb[1], tintRgb[2]]);
+        h?.setUniform?.("u_shockOrigin", [ox, oy, oz]);
+        h?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+        gateForceField.hit([ox, oy, oz], 1.4);
+      };
       let plasmaTint: Rgb = SHAPE_LINEAR[0] as Rgb;
       let worldCursor = 0;
       let lastUploadedWorld = -999;
@@ -689,6 +765,10 @@ export function buildWorld(options: WorldOptions): World {
           morphPopTimer = 0;
           plasmaTimer = 0;
           lastShapeIndex = o.shapeIndex;
+          lastResolvedMatchedCount = 0;
+          gateShockwave.update(1.0);
+          sssShockActive = false;
+          gateForceField.effect.clearHits();
         }
         lastElapsed = elapsed;
         lastDistance = o.distance;
@@ -706,6 +786,9 @@ export function buildWorld(options: WorldOptions): World {
           plasmaTimer = 0.42;
           plasmaTint = view.burstTrigger === "perfect" ? hexToLinear("#ffe066") : (SHAPE_LINEAR[o.shapeIndex] as Rgb);
           if (view.burstTrigger === "morph") morphPopTimer = 0.34;
+          if (!reduced && view.burstTrigger === "perfect") {
+            triggerGateShockwave(p.x, 0.25, p.z, plasmaTint);
+          }
         }
 
         /* road (scrolling frame) */
@@ -790,6 +873,40 @@ export function buildWorld(options: WorldOptions): World {
         walls.flush(node("walls"));
         contact.flush(node("wall-contact"), false);
         rims.flush(node("rims"));
+
+        // Aura3D 6.4.1 glowing gate force-field accent on the nearest approaching gate + clean-pass shockwave.
+        const resolvedMatched = simNow.rows.filter((r) => r.resolved && r.matchedLane >= 0).length;
+        if (!reduced && o.phase === "playing" && resolvedMatched > lastResolvedMatchedCount) {
+          triggerGateShockwave(p.x, 0.24, p.z, SHAPE_LINEAR[o.shapeIndex] as Rgb);
+        }
+        lastResolvedMatchedCount = resolvedMatched;
+        const gateFieldNode = app.nodes.get("sss-gate-field-accent");
+        if (gateFieldNode) {
+          const approaching = nearestRow && !nearestRow.resolved && nearestRow.z > -44 && nearestRow.z < p.z + 0.5 && o.phase === "playing";
+          gateFieldNode.setVisible(Boolean(approaching));
+          if (approaching && nearestRow) {
+            gateFieldNode.setPosition(0, 1.55, nearestRow.z + 0.08);
+            gateForceField.update(Math.max(0, Math.min(0.1, dt)));
+            const ffU = gateForceField.effect.getUniforms();
+            const shapeRgb = SHAPE_LINEAR[o.shapeIndex] as Rgb;
+            gateFieldNode.setUniform?.("u_ffColor", [shapeRgb[0], shapeRgb[1], shapeRgb[2]]);
+            gateFieldNode.setUniform?.("u_ffParams1", [...(ffU.u_ffParams1!.value as readonly number[])]);
+            for (let hi = 0; hi < 4; hi += 1) {
+              const ho = ffU[`u_hitOrigin${hi}`];
+              const hp = ffU[`u_hitParam${hi}`];
+              if (ho) gateFieldNode.setUniform?.(`u_hitOrigin${hi}`, [...(ho.value as readonly number[])]);
+              if (hp) gateFieldNode.setUniform?.(`u_hitParam${hi}`, [...(hp.value as readonly number[])]);
+            }
+          }
+        }
+        if (sssShockActive) {
+          const progress = gateShockwave.update(Math.max(0, Math.min(0.1, dt)));
+          const sw = gateShockwave.shockwave;
+          const h = app.nodes.get("sss-gate-shockwave");
+          h?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+          h?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+          if (progress >= 1) sssShockActive = false;
+        }
 
         /* sculpted 3D pickup medallions + rotating holographic next-shape mini-preview inside morph rings */
         let nearestMorph: Token | null = null;

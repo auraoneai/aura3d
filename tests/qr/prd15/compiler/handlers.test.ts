@@ -15,7 +15,11 @@ describe("C-36 nodeHandlers table", () => {
       "line", "points", "sprite", "batched", "lensflare", "gaussian-splat",
       // 5.0: `scalarVolume(...)` node (docs/migration/4-to-5.md "Gaussian
       // splats and scalar volumes"; aura3d-5.0-scope.md S5-IMP-19).
-      "scalar-volume"
+      "scalar-volume",
+      // 6.4.1: declarative world, urban, weather, and PCG bridge handlers.
+      "living-flock", "living-fireflies", "living-leaves", "living-understory", "living-crowd",
+      "flowerMeadow", "neon-sign", "branchingLightning", "snowCover", "aeolianSurface",
+      "pcg-biome-graph", "pcg"
     ].sort());
     for (const kind of Object.keys(nodeHandlers)) {
       expect(isKnownNodeKind(kind)).toBe(true);

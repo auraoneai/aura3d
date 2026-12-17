@@ -37,7 +37,7 @@ function dynamicFrom(m: MeshData) {
   return geometry.dynamic({ positions: f32(m.positions), normals: f32(m.normals), uvs: f32(m.uvs), indices: Uint32Array.from(m.indices), attributes });
 }
 
-/** 6.4.0 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
+/** 6.4.1 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
 function buildCanyonBillboardField(count: number, span: number, seedNum: number, bounds: { readonly min: [number, number, number]; readonly max: [number, number, number] }) {
   const rng = seededRandom(seedNum);
   const positions: number[] = [];
@@ -426,7 +426,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     b.add(geometry.custom(spriteGeometry(n), { ...noCast, name: "spores", material: material.custom(pointsSpec(quads)) }).runtime({ id: "spores" }));
   }
 
-  /* 6.4.0 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
+  /* 6.4.1 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
   if (look.wake.enabled) {
     b.add(geometry.custom(buildCanyonBillboardField(high ? 22 : 12, 92, 6411, courseBounds), {
       name: "thermal-haze",

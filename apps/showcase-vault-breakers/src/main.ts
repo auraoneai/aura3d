@@ -44,6 +44,8 @@ import {
   TARGET_FACE_Y,
   TARGET_ON,
   VAULT_BRASS_RAIL,
+  VAULT_BREACH_SHOCKWAVE,
+  VAULT_FORCE_FIELD,
   LAMP_MATERIALS,
   advanceVaultDoor,
   lowestBallZ,
@@ -238,6 +240,22 @@ let lastBumperAt = -Infinity;
 let lastSlingAt = -Infinity;
 const bumperBurstAt: Record<string, number> = { left: -Infinity, right: -Infinity, center: -Infinity };
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let vaultShockwaveActive = false;
+
+function triggerVaultShockwave(origin: readonly [number, number, number]): void {
+  if (reducedMotion) return;
+  VAULT_BREACH_SHOCKWAVE.trigger(origin);
+  vaultShockwaveActive = true;
+  const swNode = handle("vault-breach-shockwave");
+  const sw = VAULT_BREACH_SHOCKWAVE.shockwave;
+  swNode?.setPosition(origin[0], origin[1], origin[2]);
+  swNode?.setUniform?.("u_shockOrigin", [origin[0], origin[1], origin[2]]);
+  swNode?.setUniform?.("u_shockParams", [Math.max(0.08, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+}
+
+function pulseVaultForceField(origin: readonly [number, number, number], strength = 1.2): void {
+  VAULT_FORCE_FIELD.hit(origin, strength);
+}
 
 function handle(name: string): AuraRuntimeNodeHandle | undefined {
   if (!handles.has(name)) {
@@ -290,6 +308,8 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
           if (d < bestD) { bestD = d; nearest = b; }
         }
         bumperBurstAt[nearest.tag] = lampClock;
+        triggerVaultShockwave([nearest.x, 0.36, nearest.z]);
+        pulseVaultForceField([nearest.x, 0.56, -3.26], 0.9);
         break;
       }
       case "sling":
@@ -304,15 +324,20 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
       case "bank-clear":
         objective = `Bank clear. ${flow.snapshot().missionLine}`;
         cueDirectionEvent("mission");
+        triggerVaultShockwave([0, 0.38, -2.4]);
+        pulseVaultForceField([0, 0.58, -3.26], 1.5);
         break;
       case "vault-open":
         objective = "Vault is open — shoot the vault for multiball.";
         vaultDoorOpening = true;
         vaultGame.juice.fire("vault-open");
         cueDirectionEvent("mission");
+        triggerVaultShockwave([0, 0.42, -3.35]);
+        pulseVaultForceField([0, 0.58, -3.26], 2.2);
         break;
       case "multiball-start":
         objective = "Multiball! Keep every ball alive.";
+        triggerVaultShockwave([0, 0.42, -3.25]);
         break;
       case "ball-drain":
         drains += 1;
@@ -379,6 +404,10 @@ function resetTable(): void {
   lampSent.clear();
   lastBumperAt = lastSlingAt = -Infinity;
   bumperBurstAt.left = bumperBurstAt.right = bumperBurstAt.center = -Infinity;
+  VAULT_BREACH_SHOCKWAVE.update(1.0);
+  vaultShockwaveActive = false;
+  handle("vault-breach-shockwave")?.setUniform?.("u_shockParams", [0, 1, 0, VAULT_BREACH_SHOCKWAVE.shockwave.ringWidth]);
+  VAULT_FORCE_FIELD.effect.clearHits();
 }
 
 // ---------------------------------------------------------------- frame loop -
@@ -549,7 +578,7 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
       // Runtime light control off for this build: the emissive lamps still carry the table's life.
     }
   }
-  // 6.4.0 shader uniforms: warm brass sconce sheen, dispersive crystal bumper jewels, golden beams & molten spark bursts.
+  // 6.4.1 shader uniforms: warm brass sconce sheen, dispersive crystal bumper jewels, golden beams & molten spark bursts.
   const tClock = reducedMotion ? 0 : lampClock;
   const beamBoost = snap.multiball ? 0.19 : snap.vaultOpen ? 0.16 : 0.125;
   const beamPulse = reducedMotion ? 1 : 0.92 + 0.08 * Math.sin(lampClock * 1.6);
@@ -557,6 +586,30 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
     const beam = handle(`vault-beam-${side}`);
     beam?.setUniform?.("uClock", tClock);
     beam?.setUniform?.("uBeamIntensity", beamBoost * beamPulse);
+  }
+  // Aura3D 6.4.1 vault containment force-field barrier & breach shockwave update.
+  const barrier = handle("vault-laser-barrier");
+  if (barrier) {
+    barrier.setVisible(!snap.vaultOpen);
+    if (!snap.vaultOpen) {
+      VAULT_FORCE_FIELD.update(Math.max(0, Math.min(0.1, cameraDt)));
+      const ffUniforms = VAULT_FORCE_FIELD.effect.getUniforms();
+      barrier.setUniform?.("u_ffParams1", [...(ffUniforms.u_ffParams1!.value as readonly number[])]);
+      for (let hi = 0; hi < 4; hi += 1) {
+        const ho = ffUniforms[`u_hitOrigin${hi}`];
+        const hp = ffUniforms[`u_hitParam${hi}`];
+        if (ho) barrier.setUniform?.(`u_hitOrigin${hi}`, [...(ho.value as readonly number[])]);
+        if (hp) barrier.setUniform?.(`u_hitParam${hi}`, [...(hp.value as readonly number[])]);
+      }
+    }
+  }
+  if (vaultShockwaveActive) {
+    const progress = VAULT_BREACH_SHOCKWAVE.update(Math.max(0, Math.min(0.1, cameraDt)));
+    const sw = VAULT_BREACH_SHOCKWAVE.shockwave;
+    const swNode = handle("vault-breach-shockwave");
+    swNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+    swNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+    if (progress >= 1) vaultShockwaveActive = false;
   }
   const sconceGlow = 0.58 + (snap.vaultOpen ? 0.24 : 0) + (reducedMotion ? 0 : 0.08 * Math.sin(lampClock * 1.8));
   for (let i = 0; i < 4; i += 1) {

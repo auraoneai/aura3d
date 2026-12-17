@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — Dynamic Weather, Roof-Occluded Rain, Camera-Lens Raindrops, Snow Accumulation,
+ * Aura3D 6.4.1 — Dynamic Weather, Roof-Occluded Rain, Camera-Lens Raindrops, Snow Accumulation,
  * 3D Branching Lightning, Volumetric Tornado, Heat Haze & Aeolian Sand/Flower Meadow Agent API (WP-08):
  *   - `weatherRainOccluded({ occluded?, count?, heightMapSize?, splashes?, wind?, ripples? })`
  *   - `effectsLensRain({ intensity?, mist?, wind?, mergingDrops? })`

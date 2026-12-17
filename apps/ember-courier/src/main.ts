@@ -1,5 +1,5 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
-import { createAnimationController, createFixedStepLoop, type AuraVec3 } from "@aura3d/engine";
+import { createAnimationController, createFixedStepLoop, world, type AuraVec3 } from "@aura3d/engine";
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
@@ -38,6 +38,31 @@ async function openDeck() {
   const rim = app.nodes.require("courier-rim");
   rim.setLight?.({ direction: [0.613, -0.672, -0.417] });
   const signals = relays.map((_,i) => app.nodes.require("confirmed-"+i));
+  const emberFirefliesNode = app.nodes.get("ember-warm-fireflies");
+  const emberLeavesNode = app.nodes.get("ember-drifting-leaves");
+  const EMBER_FIREFLY_COUNT = 56;
+  const EMBER_LEAF_COUNT = 48;
+  const emberFireflies = world.fireflies({
+    count: EMBER_FIREFLY_COUNT,
+    color: "#ff9b3d",
+    syncPulse: 1.35,
+    area: [13, 5.2, 32],
+    baseFrequency: 1.75,
+    frequencySpread: 0.45,
+    pulseSharpness: 2.6,
+    seed: 801
+  });
+  const emberLeaves = world.leaves({
+    preset: "autumn",
+    count: EMBER_LEAF_COUNT,
+    windTurbulence: 1.25,
+    swirlRadius: 11,
+    height: 6.2,
+    windDirection: [-0.85, -0.25, 0.45],
+    seed: 802
+  });
+  const emberFireflyMatrices = new Float32Array(EMBER_FIREFLY_COUNT * 16);
+  const emberLeafMatrices = new Float32Array(EMBER_LEAF_COUNT * 16);
   const controller = createAnimationController({
     id:"courier-locomotion", clipRegistry: assets.courier, requiredClips:["idle","walk","run"], suppressRootMotion:true
   });
@@ -151,7 +176,58 @@ async function openDeck() {
   app.onFrame(({frame,dt,time})=>{
     if (signal.aborted) return;
     state.frames=state.frameCount=frame;
+    const clampedDt = Math.min(dt, 0.05);
     pose(Math.min(dt,0.12));
+    if (emberFirefliesNode) {
+      if (!reduced.matches) emberFireflies.step(clampedDt);
+      const pos = emberFireflies.field.positions;
+      const intensities = emberFireflies.field.intensities;
+      for (let i = 0; i < EMBER_FIREFLY_COUNT; i++) {
+        const p3 = i * 3;
+        const m = i * 16;
+        const s = 0.4 + (intensities[i] ?? 0.5) * 1.1;
+        emberFireflyMatrices[m + 0] = s; emberFireflyMatrices[m + 1] = 0; emberFireflyMatrices[m + 2] = 0; emberFireflyMatrices[m + 3] = 0;
+        emberFireflyMatrices[m + 4] = 0; emberFireflyMatrices[m + 5] = s; emberFireflyMatrices[m + 6] = 0; emberFireflyMatrices[m + 7] = 0;
+        emberFireflyMatrices[m + 8] = 0; emberFireflyMatrices[m + 9] = 0; emberFireflyMatrices[m + 10] = s; emberFireflyMatrices[m + 11] = 0;
+        emberFireflyMatrices[m + 12] = pos[p3]!;
+        emberFireflyMatrices[m + 13] = 0.35 + pos[p3 + 1]!;
+        emberFireflyMatrices[m + 14] = -12 + pos[p3 + 2]!;
+        emberFireflyMatrices[m + 15] = 1;
+      }
+      emberFirefliesNode.setInstanceMatrices(emberFireflyMatrices, EMBER_FIREFLY_COUNT);
+    }
+    if (emberLeavesNode) {
+      if (!reduced.matches) emberLeaves.step(clampedDt);
+      const pos = emberLeaves.field.positions;
+      const rot = emberLeaves.field.rotations;
+      const sizes = emberLeaves.field.sizes;
+      for (let i = 0; i < EMBER_LEAF_COUNT; i++) {
+        const p3 = i * 3;
+        const m = i * 16;
+        const s = Math.max(0.6, Math.min(1.45, (sizes[i] ?? 0.14) * 7.2));
+        const rx = rot[p3]!, ry = rot[p3 + 1]!, rz = rot[p3 + 2]!;
+        const cx = Math.cos(rx), sxr = Math.sin(rx);
+        const cy = Math.cos(ry), syr = Math.sin(ry);
+        const cz = Math.cos(rz), szr = Math.sin(rz);
+        emberLeafMatrices[m + 0] = cy * cz * s;
+        emberLeafMatrices[m + 1] = cy * szr * s;
+        emberLeafMatrices[m + 2] = -syr * s;
+        emberLeafMatrices[m + 3] = 0;
+        emberLeafMatrices[m + 4] = (sxr * syr * cz - cx * szr) * s;
+        emberLeafMatrices[m + 5] = (sxr * syr * szr + cx * cz) * s;
+        emberLeafMatrices[m + 6] = sxr * cy * s;
+        emberLeafMatrices[m + 7] = 0;
+        emberLeafMatrices[m + 8] = (cx * syr * cz + sxr * szr) * s;
+        emberLeafMatrices[m + 9] = (cx * syr * szr - sxr * cz) * s;
+        emberLeafMatrices[m + 10] = cx * cy * s;
+        emberLeafMatrices[m + 11] = 0;
+        emberLeafMatrices[m + 12] = state.player.x * 0.4 + pos[p3]!;
+        emberLeafMatrices[m + 13] = Math.max(0.15, pos[p3 + 1]!);
+        emberLeafMatrices[m + 14] = state.player.z - 6 + pos[p3 + 2]!;
+        emberLeafMatrices[m + 15] = 1;
+      }
+      emberLeavesNode.setInstanceMatrices(emberLeafMatrices, EMBER_LEAF_COUNT);
+    }
     if(!firstPresented || time<nextRead) return;
     nextRead=time+0.16;
     const d=app.diagnostics();

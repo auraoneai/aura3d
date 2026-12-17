@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-09) — Public Pure Builders for Underwater Biome, Underwater
+ * Aura3D 6.4.1 (WP-09) — Public Pure Builders for Underwater Biome, Underwater
  * Optical Post-Pass, Buoyant Dive Camera, Next-Gen Open Ocean / Stylized / Ripple-Tank
  * Water, and 3D Volumetric Backlit Waterfalls.
  *
@@ -899,7 +899,7 @@ export type AuraVolumetricWaterfallBuilder = AuraWorldNodeBuilder<AuraVolumetric
 };
 
 /**
- * Pure builder for the 3D volumetric backlit waterfall (`world.waterfall` 6.4.0 upgrade):
+ * Pure builder for the 3D volumetric backlit waterfall (`world.waterfall` 6.4.1 upgrade):
  * raymarched 3D vapor curtain, cascaded shadow-map self-lighting, sunlit Henyey-Greenstein
  * backscatter spray plumes, and depth-soft scene intersection fade.
  */

@@ -15,8 +15,10 @@ import {
   geometry,
   lights,
   material,
+  prefabs,
   scene,
   sky,
+  world,
   type AuraApp,
   type AuraMaterialSpec,
   type AuraSceneBuilder
@@ -572,6 +574,64 @@ export function buildWorld(options: WorldOptions): World {
       .runtime({ id: "roller-mist" })
   );
 
+  // Aura3D 6.4.1 soaring skyway birds (`world.flock`, zero floating mid-air crowd proxies), frameless "TURF" neon marquee, & capture shockwave.
+  builder.add(
+    world.flock({
+      id: "st-arena-flock",
+      name: "st-arena-flock",
+      preset: "birds",
+      count: 18,
+      bounds: { min: [-24, 9.0, -58], max: [24, 17.0, -12] },
+      minSpeed: 4.5,
+      maxSpeed: 8.5,
+      seed: 6412
+    })
+  );
+  builder.add(
+    prefabs.neonSign({
+      id: "st-turf-marquee",
+      name: "st-turf-marquee",
+      text: "TURF",
+      color: "#ff3898",
+      flicker: "steady",
+      emissive: 6.2,
+      letterHeight: 1.75,
+      tubeRadius: 0.065,
+      backingFrame: false,
+      tubeLight: false,
+      seed: 6412
+    }).position(0, 8.8, -28)
+  );
+  const turfShockwave = effects.shockwave({
+    name: "st-turf-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 5.4,
+    distortion: 0.36,
+    duration: 0.48,
+    ringWidth: 0.14,
+    chromaticSplit: 0.22,
+    tint: "#ff44aa"
+  });
+  turfShockwave.update(1.0);
+  const stShockJson = turfShockwave.toJSON();
+  const stShockMat = stShockJson.material?.kind === "custom" && stShockJson.material.custom
+    ? (() => {
+        const swU = turfShockwave.shockwave.getUniforms();
+        return {
+          ...stShockJson.material,
+          custom: {
+            ...stShockJson.material.custom,
+            uniforms: {
+              ...stShockJson.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : stShockJson.material;
+  builder.add({ ...stShockJson, material: stShockMat, frustumCulled: false, runtime: { id: "st-turf-shockwave" } });
+
   // Sunlit Eevee wet-paint post stack: contact shadows, SSAO, wet-ink SSR, cinematic bloom, grade & subtle vignette (haze handled per-material in NEAR/CLOUD/FAR_HAZE so sky dome stays 100% crisp).
   builder
     // 6.0 uplift: contact shadow and GTAO at production strength (were 0.52 / 0.38) so the kart, rollers, cans, buckets
@@ -730,11 +790,34 @@ export function buildWorld(options: WorldOptions): World {
           drop.squash = 0;
           drop.rgb = d % 3 === 0 ? altRgb : rgb;
         }
+        // Trigger Aura3D 6.4.1 refractive shockwave ring on turf captures / paint splashes.
+        if (!lastReduced) {
+          turfShockwave.trigger([laneX, 0.16, -0.2]);
+          stShockActive = true;
+          const swNode = app.nodes.get("st-turf-shockwave");
+          const sw = turfShockwave.shockwave;
+          swNode?.setPosition(laneX, 0.16, -0.2);
+          swNode?.setUniform?.("u_shockTint", [rgb[0], rgb[1], rgb[2]]);
+          swNode?.setUniform?.("u_shockOrigin", [laneX, 0.16, -0.2]);
+          swNode?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+        }
       }
 
+      let stShockActive = false;
+      let lastReduced = false;
+
       function updateInkBursts(dt: number, reduced: boolean): void {
+        lastReduced = reduced;
         const stepDt = Math.min(0.05, Math.max(0, dt));
         const safeStep = stepDt > 0 ? stepDt : 1 / 60;
+        if (stShockActive) {
+          const progress = turfShockwave.update(safeStep);
+          const sw = turfShockwave.shockwave;
+          const swNode = app.nodes.get("st-turf-shockwave");
+          swNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+          swNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+          if (progress >= 1) stShockActive = false;
+        }
         for (let i = 0; i < INK_BURST_POOL; i += 1) {
           const b = bursts[i]!;
           if (!b.active) continue;

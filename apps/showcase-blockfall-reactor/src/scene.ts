@@ -13,6 +13,7 @@ import {
   lights,
   looks,
   material,
+  prefabs,
   primitives,
   scene,
   text3D,
@@ -107,6 +108,31 @@ const mat = {
   screen: material.neon({ name: "console screen", color: "#0b2236", emissive: "#3fb6ff", emissiveIntensity: 1.4 }),
   label: material.neon({ name: "bay label", color: "#9fdcff", emissive: "#9fdcff", emissiveIntensity: 0.55 })
 } satisfies Record<string, AuraMaterialSpec>;
+
+/** Aura3D 6.4.1 glowing reactor containment force-field behind the playfield well. */
+export const REACTOR_FORCE_FIELD = material.forceField({
+  pattern: "hex",
+  color: ION,
+  opacity: 0.44,
+  fresnelPower: 2.0,
+  patternScale: 18,
+  depthIntersect: false,
+  rippleSpeed: 6.2,
+  rippleDuration: 0.7
+});
+
+/** Aura3D 6.4.1 refractive shockwave ring fired on every line clear. */
+export const REACTOR_LINE_SHOCKWAVE = effects.shockwave({
+  name: "reactor-v64-shockwave",
+  origin: [0, -500, 0],
+  maxRadius: 3.9,
+  distortion: 0.4,
+  duration: 0.58,
+  ringWidth: 0.15,
+  chromaticSplit: 0.24,
+  tint: ION
+});
+REACTOR_LINE_SHOCKWAVE.update(1.0);
 
 const RB = { radius: 0.08, widthSegments: 3 } as const;
 
@@ -321,6 +347,12 @@ function deckAndWall(): AuraNodeInput[] {
     box("bay wall", [17, 9.5, 0.2], mat.wall, [0, 1.3, -3.05]),
     ribs,
     wallLights,
+    // Aura3D 6.4.1 glowing containment force-field wall backing the reactor playfield well.
+    primitives.plane({ name: "reactor containment field", material: REACTOR_FORCE_FIELD, castShadow: false, receiveShadow: false })
+      .position(0, boardCenterY, -0.44)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([wellWidth + 0.36, 1, wellHeight + 0.36])
+      .runtime(game.runtimeNode("reactor-containment-field", { tags: ["reactor-fx"] })),
     // Well plinth: the well stands on a stepped base so it reads as part of the cabinet.
     rb("well plinth", [subjectWidth + 0.5, 0.3, 0.9], mat.gunmetal, [0, floorY + 0.15, -0.1]),
     box("well plinth light", [subjectWidth + 0.3, 0.025, 0.02], mat.ion, [0, floorY + 0.24, 0.36])
@@ -572,6 +604,25 @@ export function flashNodes(): AuraNodeInput[] {
       .rotate(Math.PI / 2, 0, 0)
       .scale([0.01, 1, 0.01])
       .runtime(game.runtimeNode("shockwave", { tags: ["flash", "runtime"] })),
+    // Aura3D 6.4.1 refractive shockwave ring for line-clear discharges.
+    (() => {
+      const shockNode = REACTOR_LINE_SHOCKWAVE.toJSON();
+      const swU = REACTOR_LINE_SHOCKWAVE.shockwave.getUniforms();
+      const shockMat = shockNode.material?.kind === "custom" && shockNode.material.custom
+        ? {
+            ...shockNode.material,
+            custom: {
+              ...shockNode.material.custom,
+              uniforms: {
+                ...shockNode.material.custom.uniforms,
+                u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+                u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+              }
+            }
+          }
+        : shockNode.material;
+      return { ...shockNode, material: shockMat, frustumCulled: false, runtime: game.runtimeNode("reactor-v64-shockwave", { tags: ["flash", "runtime"] }) };
+    })(),
     // Hard-drop streaks: one per piece column, fading from the drop start to the landing cell.
     ...Array.from({ length: STREAKS }, (_, index) =>
       primitives.box({ name: `drop streak ${index}`, material: streakMaterial(ION, 1), castShadow: false })
@@ -655,6 +706,21 @@ export function buildScene(board: Board) {
     .add(effects.contactShadows({ intensity: 1, length: 0.6, thickness: 0.2, steps: 16 }))
     .add(effects.vignette({ name: "reactor bay vignette", intensity: 0.28, smoothness: 2.2 }))
     .add(lights.point({ name: "core vessel practical", color: ION, intensity: CORE_LIGHT_BASE, position: [...CORE_LIGHT_CENTRE] }).runtime(game.runtimeNode("core-light", { tags: ["core", "sim-driven"] })))
+    .add(
+      prefabs.neonSign({
+        id: "reactor-bay-marquee",
+        name: "reactor-bay-marquee",
+        text: "REACTOR",
+        color: ION,
+        flicker: "steady",
+        emissive: 5.2,
+        letterHeight: 0.46,
+        tubeRadius: 0.019,
+        backingFrame: true,
+        tubeLight: false,
+        seed: 6471
+      }).position(0, boardTop + 1.56, -2.84)
+    )
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
     .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));
 }

@@ -106,7 +106,15 @@ import {
   SPAWN_RING_IDS,
   venueVignette
 } from "./game/arena";
-import { BladeClashSparkPool, PARRY_SHOCKWAVE_ID } from "./game/colosseumVisuals";
+import {
+  BladeClashSparkPool,
+  PARRY_SHOCKWAVE_ID,
+  exciteArenaSpectatorCrowd,
+  stepArenaDriftingEmbers,
+  stepArenaSpectatorCrowd,
+  stepArenaStrikeShockwaves,
+  triggerArenaStrikeShockwave
+} from "./game/colosseumVisuals";
 import { ringPhotometricProfile } from "./game/ringPhotometry";
 import {
   cinematicPost,
@@ -672,6 +680,7 @@ function updateCombatVisualOverlays(realDt: number, hideSpawnRings: boolean): vo
     swHandle.setUniform?.("shockColor", activeParryShockwave.color);
   }
   clashSparks.step(fxDt);
+  stepArenaStrikeShockwaves((id) => app.nodes.get(id) as (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number | readonly number[]): void }) | undefined, fxDt);
 
   // Aura3D 6.3.0 GPU Verlet/XPBD fluttering arena banners (`effects.cloth`)
   if (!reducedMotion) {
@@ -1664,6 +1673,12 @@ function handleEvents(): void {
       triggerSlashArc(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.7 : isHeavyHit ? 1.38 : 1.05, isHeavyHit ? -0.32 : 0.18, isSpecialHit ? 0.22 : 0.15);
       if (isHeavyHit || isSpecialHit) {
         triggerHeavyBladeSlash(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.26 : 1.05, isHeavyHit ? -0.28 : 0.16);
+        triggerArenaStrikeShockwave(
+          (id) => app.nodes.get(id) as (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number | readonly number[]): void }) | undefined,
+          ev.position,
+          false
+        );
+        exciteArenaSpectatorCrowd(isSpecialHit ? 0.92 : 0.78, isSpecialHit);
       }
       triggerFighterFlash(target.nodeId, isSpecialHit ? "#ffe08a" : "#ffb36b", isSpecialHit ? 0.95 : isHeavyHit ? 0.78 : 0.58, 0.036);
       if (state.phase === "fight" && attacker.side === "p1") {
@@ -1753,6 +1768,12 @@ function onKnockout(winner: "p1" | "cpu"): void {
   fxBurst("ic-ko-shower", [loser.body.position[0], loser.body.position[1] + 1.0, 0]);
   clashSparks.spawn([loser.body.position[0], loser.body.position[1] + 1.05, 0.1], 0, 18, 1.45);
   triggerParryShockwave([loser.body.position[0], loser.body.position[1] + 1.05, 0.1], [1.0, 0.82, 0.34], 2.65, 0.52);
+  triggerArenaStrikeShockwave(
+    (id) => app.nodes.get(id) as (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number | readonly number[]): void }) | undefined,
+    [loser.body.position[0], 0.08, 0],
+    true
+  );
+  exciteArenaSpectatorCrowd(1.0, true);
   // IC47-V3: the scorch lands under the loser and stays for the rest of the scene.
   const scorch = scorchAt(loser.body.position);
   (app.nodes.get(KO_SCORCH_ID) as AuraRuntimeNodeHandle | undefined)?.setPosition(scorch[0], scorch[1], scorch[2]);
@@ -2304,6 +2325,8 @@ app.onFrame(({ dt }) => {
     (app.nodes.get(CROWD_IDS.bodies) as AuraRuntimeNodeHandle | undefined)?.setPosition(0, crowdBob(now, now - crowdCheerAt, false), 0);
     (app.nodes.get(CROWD_IDS.heads) as AuraRuntimeNodeHandle | undefined)?.setPosition(0, crowdBob(now, now - crowdCheerAt, false, 0.06), 0);
   }
+  stepArenaSpectatorCrowd((id) => app.nodes.get(id) as AuraRuntimeNodeHandle | undefined, dt, reducedMotion);
+  stepArenaDriftingEmbers((id) => app.nodes.get(id) as AuraRuntimeNodeHandle | undefined, dt, reducedMotion);
   updatePanelFlicker();
   // Idol moving parts: radar antenna, HVAC fans, crane slew (game/idolStage.ts). Held still on reduced motion.
   if (!reducedMotion) stepIdolStageMotion(elapsedMs / 1000, (id) => app.nodes.get(id) as AuraRuntimeNodeHandle | undefined);

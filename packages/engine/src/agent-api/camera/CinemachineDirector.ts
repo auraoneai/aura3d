@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — Cinemachine Priority Virtual Camera Director.
+ * Aura3D 6.4.1 — Cinemachine Priority Virtual Camera Director.
  *
  * Implements priority-driven virtual cameras with `FollowBody`, `DollyTrackBody`
  * (Catmull-Rom dolly spline), `FixedBody`, `HardLookAtAim`, critically damped

@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (WP-20) — Zero-Credit Deterministic Offline 4K/60fps Film Exporter:
+ * Aura3D 6.4.1 (WP-20) — Zero-Credit Deterministic Offline 4K/60fps Film Exporter:
  * `aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080
  *   [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush]`
  *

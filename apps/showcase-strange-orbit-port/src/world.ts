@@ -5,7 +5,7 @@
  * sunlit crescent Earthrise + banded ochre gas giant, multi-lobe clearcoat/chrome/studioGlass
  * rovers with articulated cornering poses, low-G regolith dust plumes, and chase camera.
  */
-import { camera, effects, environments, geometry, instances, lights, material, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, instances, lights, material, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { MESHY_ASSETS } from "./meshy-assets";
 import {
   COURSE_LENGTH,
@@ -28,7 +28,7 @@ import { COLONY_STATIONS, dressingPlan, lehmer } from "../../../examples/strange
 import { hexLinear } from "../../../examples/strange-orbit-port/palette";
 import { loopFrame, type RaceState } from "../../../examples/strange-orbit-port/race";
 import type { GhostPose } from "../../../examples/strange-orbit-port/progress";
-import { atmosphereSpec, boostWarpSpec, earthriseSpec, lunarDustSpec, mineralSpec, planetRingSpec, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
+import { atmosphereSpec, boostWarpSpec, lunarDustSpec, mineralSpec, planetRingSpec, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
 import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "../../../examples/strange-orbit-port/track";
 import { Vec3 } from "../../../examples/strange-orbit-port/vec3";
@@ -133,7 +133,7 @@ function dynamicFrom(m: MeshData, withPigments: boolean) {
   });
 }
 
-/** 6.4.0 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
+/** 6.4.1 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
 function buildBoostWarpGeometry(count = 68) {
   const rng = lehmer(6401);
   const positions: number[] = [];
@@ -172,7 +172,7 @@ function buildBoostWarpGeometry(count = 68) {
   });
 }
 
-/** 6.4.0 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
+/** 6.4.1 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
 function buildLunarDustGeometry(count = 160) {
   const rng = lehmer(6407);
   const positions: number[] = [];
@@ -518,9 +518,19 @@ export function buildWorld(options: WorldOptions): World {
   builder.add(geometry.custom(dynamicFrom(buildRamps(vehicle), true), { name: "ramps", material: trackMaterial() }).runtime({ id: "ramps" }));
   if (vehicle === "skate") builder.add(geometry.custom(dynamicFrom(buildLoops(SKATE_LOOPS), true), { name: "loops", material: trackMaterial() }));
 
-  /* ---- sky: painted gradient, additive nebula dome, gas giant, sunlit crescent Earthrise, star layers ---- */
+  /* ---- sky: painted gradient, v6.4.1 cosmic nebula, Bruneton planet, relativistic black hole, gas giant, star layers ---- */
   if (!off.has("sky")) {
     if (look === "gouache") builder.add(sky.gradient(GOUACHE_SKY_GRADIENT));
+    builder.add(
+      sky.nebula({
+        name: "orbital-nebula",
+        palette: "carina",
+        milkyWay: 1.15,
+        starDensity: 1.15,
+        mode: "raymarched",
+        seed: 641
+      }).scale(7.2).runtime({ id: "orbital-nebula" })
+    );
     // No negative renderOrder: a blended dome ordered before the opaque phase is promoted into it, which conflicts
     // with the gradient's after-opaque sky pass (RENDER_ORDER_PHASE_CONFLICT). The additive gouache dome draws in the
     // transparent phase, after that pass, so it still layers over the painted gradient.
@@ -548,26 +558,37 @@ export function buildWorld(options: WorldOptions): World {
     size: planet.size * 1.06,
     material: material.custom(atmosphereSpec(hexLinear("#ffb48c")))
   }));
-  // Sunlit crescent Earthrise suspended over the forward-east crater rim (paired GLSL + WGSL shader + cerulean Rayleigh limb).
+  // Aura3D 6.4.1 atmospheric Bruneton Rayleigh/Mie/Ozone planet in the forward-east orbital vista.
   if (look === "gouache" && !off.has("earthrise")) {
-    builder.add(primitives.sphere({
-      name: "earthrise",
-      position: [...EARTHRISE_POSITION],
-      rotation: [0.22, -0.68, 0.16],
-      size: EARTHRISE_RADIUS * 2,
-      material: material.custom(earthriseSpec(1.4))
-    }));
-    if (!off.has("atmo")) {
-      builder.add(primitives.sphere({
-        name: "earthrise-atmosphere",
+    builder.add(
+      world.planet({
+        name: "orbital-bruneton-planet",
+        preset: "earth",
+        radius: EARTHRISE_RADIUS,
         position: [...EARTHRISE_POSITION],
-        size: EARTHRISE_RADIUS * 2 * 1.07,
-        material: material.custom(atmosphereSpec(hexLinear("#5eb2ff")))
-      }));
-    }
+        atmosphere: "bruneton",
+        clouds: 0.54,
+        cityLights: 0.75,
+        rings: false,
+        sunDirection: [0.68, 0.34, 0.64]
+      }).rotate(0.22, -0.68, 0.16)
+    );
+  }
+  // Aura3D 6.4.1 relativistic Kerr black hole with Doppler-beamed accretion disk in the deep-space quadrant.
+  if (!off.has("sky")) {
+    builder.add(
+      world.blackHole({
+        name: "orbital-black-hole",
+        radius: 13.5,
+        position: [220, 265, -720],
+        spin: 0.82,
+        mode: "kerr",
+        accretionDisk: { inner: 2.1, outer: 10.5, tempK: 7600, doppler: true }
+      })
+    );
   }
   if (planet.ring) {
-    // 6.4.0 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
+    // 6.4.1 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
     const ringRot: [number, number, number] = [1.2, 0.35, 0.18];
     const ringInner = planet.size * 0.64;
     const ringOuter = planet.size * 1.02;
@@ -964,7 +985,7 @@ export function buildWorld(options: WorldOptions): World {
     material: solidMaterial(hexLinear("#93ead5"), hexLinear("#93ead5"), 1, 0, { transparent: true, blending: "additive", depthWrite: false })
   }).runtime({ id: "gravity-halo" }));
 
-  /* ---- 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
+  /* ---- 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
   if (look === "gouache") {
     builder.add(geometry.custom(buildBoostWarpGeometry(high ? 68 : 40), {
       name: "boost-warp-lines",
@@ -980,10 +1001,41 @@ export function buildWorld(options: WorldOptions): World {
     }).runtime({ id: "lunar-dust-field" }));
   }
 
+  /* ---- 6.4.1 refractive shockwave ring for orbital boosts, gate crossings & sling pulses ---- */
+  const boostShockwave = effects.shockwave({
+    name: "orbital-boost-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 9.5,
+    distortion: 0.42,
+    duration: 0.65,
+    ringWidth: 0.14,
+    chromaticSplit: 0.22,
+    tint: "#58e8ff"
+  });
+  boostShockwave.update(1.0);
+  const boostShockNode = boostShockwave.toJSON();
+  const boostShockMat = boostShockNode.material?.kind === "custom" && boostShockNode.material.custom
+    ? (() => {
+        const swU = boostShockwave.shockwave.getUniforms();
+        return {
+          ...boostShockNode.material,
+          custom: {
+            ...boostShockNode.material.custom,
+            uniforms: {
+              ...boostShockNode.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : boostShockNode.material;
+  builder.add({ ...boostShockNode, material: boostShockMat, frustumCulled: false, runtime: { id: "orbital-boost-shockwave" } });
+
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
-      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled });
+      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave });
     }
   };
 }
@@ -1009,6 +1061,7 @@ interface BindInput {
   readonly headlight: boolean;
   readonly riderShadows: boolean;
   readonly dustPlume: boolean;
+  readonly boostShockwave: ReturnType<typeof effects.shockwave>;
 }
 
 interface Pose { position: Vec3; forward: Vec3; up: Vec3 }
@@ -1113,10 +1166,24 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const postDirector = createPostDirector(row, input.high, input.reducedMotion);
   const keyLight = app.nodes.get("key");
   const skyDome = app.nodes.get("sky-dome");
+  const orbitalNebulaNode = app.nodes.get("orbital-nebula");
+  const boostShockwaveNode = app.nodes.get("orbital-boost-shockwave");
   const planetNode = app.nodes.get("planet");
   const beaconLamps = app.nodes.get("beacon-lamps");
   const boostWarpNode = app.nodes.get("boost-warp-lines");
   const lunarDustNode = app.nodes.get("lunar-dust-field");
+  let wasBoosting = false;
+  let wasSling = false;
+  let shockwaveActive = false;
+  const triggerOrbitalShockwave = (ox: number, oy: number, oz: number): void => {
+    if (input.reducedMotion) return;
+    input.boostShockwave.trigger([ox, oy, oz]);
+    shockwaveActive = true;
+    const sw = input.boostShockwave.shockwave;
+    boostShockwaveNode?.setPosition(ox, oy, oz);
+    boostShockwaveNode?.setUniform?.("u_shockOrigin", [ox, oy, oz]);
+    boostShockwaveNode?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+  };
   let warpClock = 0;
   let lastWarpShown = false;
   let beaconStep = 0;
@@ -1564,12 +1631,29 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     }
 
     /* checkpoint veils (distance-culled & quantized so WebGPU bind groups are not recreated 10x/frame) */
+    let gateTriggered = false;
     state.events.forEach((e) => {
       if (e.type === "gate") {
         const i = GATES.findIndex((g) => g.s === e.gate);
         if (i >= 0) gatePulse[i] = 1;
+        gateTriggered = true;
       }
     });
+    const isBoostingNow = !menu && Boolean(state.boosting);
+    const isSlingNow = !menu && (state.gravityTime > 0 || state.flight?.mode === "sling");
+    if ((!wasBoosting && isBoostingNow) || (!wasSling && isSlingNow) || (!menu && gateTriggered)) {
+      triggerOrbitalShockwave(playerPose.position.x, playerPose.position.y + 0.35, playerPose.position.z);
+    }
+    wasBoosting = isBoostingNow;
+    wasSling = isSlingNow;
+    if (shockwaveActive) {
+      const progress = input.boostShockwave.update(Math.max(0, Math.min(0.1, dt)));
+      const sw = input.boostShockwave.shockwave;
+      boostShockwaveNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+      boostShockwaveNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+      if (progress >= 1) shockwaveActive = false;
+    }
+    orbitalNebulaNode?.setPosition(eye.x, eye.y, eye.z);
     const quantizedVeilTime = Math.floor(time * 8) * 0.125;
     gateVeils.forEach((veil, i) => {
       const nextPulse = Math.max(0, gatePulse[i]! - dt * 0.65);
@@ -1619,7 +1703,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       app.effects.burst("streak", [Math.cos(a) * 700, 260 + skyRng() * 200, Math.sin(a) * 700], { count: 6, speed: 60, scale: 6, color: "#ffe6c4", camera: false });
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
-    /* 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust */
+    /* 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
       const rawStrength = menu || state.phase === "finished"

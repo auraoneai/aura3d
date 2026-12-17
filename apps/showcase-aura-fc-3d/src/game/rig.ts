@@ -107,8 +107,8 @@ const idHash = (id: string): number => {
 
 /* ------------------------------------------------------------------ */
 
-/** FC47-M2 fabric rim term on shirts and garment panels (micromesh floodlight sheen). */
-export const KIT_FABRIC_RIM = { color: "#eef4fc", power: 3.6, intensity: 0.45 } as const;
+/** FC47-M2 fabric rim term on shirts and garment panels (subtle athletic floodlight sheen). */
+export const KIT_FABRIC_RIM = { color: "#eef4fc", power: 4.0, intensity: 0.26 } as const;
 
 /** Blob-disc opacity under each athlete: 0.32 (4.6.2); the phase-4 hybrid path, where the key casts real shadows, 0.14. */
 export const BLOB_OPACITY = 0.32;

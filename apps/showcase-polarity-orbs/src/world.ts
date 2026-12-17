@@ -9,7 +9,7 @@
  *   shockwave & grounded reticle, sinusoidal `fluxArcSpec` magnet streams, `dualEnergyFieldSpec` shield, and 32-frame
  *   `createFlipbookAtlas("plasma")` + `createGradingLut("cyber-neon")` polarity-discharge bursts.
  */
-import { camera, effects, environments, geometry, group, instances, lights, material, model, scene, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { MESHY_ASSETS } from "./meshy-assets";
 import { createFlipbookAtlas, createGradingLut } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
@@ -374,6 +374,27 @@ export function buildWorld(_options: WorldOptions): World {
     false,
     false
   );
+  // Aura3D 6.4.1 dramatic cosmic polarity chamber backdrop: deep-violet emission nebula + Kerr black hole.
+  builder.add(
+    sky.nebula({
+      name: "po-cosmic-nebula",
+      palette: "deep-violet",
+      milkyWay: 1.2,
+      starDensity: 1.15,
+      mode: "raymarched",
+      seed: 6413
+    }).scale(1.48)
+  );
+  builder.add(
+    world.blackHole({
+      name: "po-chamber-black-hole",
+      radius: 6.2,
+      position: [0, 34, -185],
+      spin: 0.84,
+      mode: "kerr",
+      accretionDisk: { inner: 2.0, outer: 9.5, tempK: 7400, doppler: true }
+    })
+  );
 
   builder.add(
     geometry
@@ -443,6 +464,57 @@ export function buildWorld(_options: WorldOptions): World {
   add("ball-shadow", shadowMesh(), shadowSpec(), false, false);
   add("shield", orbMesh(), shieldSpec, false, false);
   add("shockwave", fluxWaveMesh(), fluxRingSpec(LINEAR.red, NORTH_EDGE, LOOK.shockwave.alpha, 4.0), false, false);
+  // Aura3D 6.4.1 magnetic containment force-field shell & polarity-flip refractive shockwave ring.
+  const containmentField = material.forceField({
+    pattern: "plasma",
+    color: LOOK.red,
+    opacity: 0.44,
+    fresnelPower: 2.5,
+    patternScale: 14,
+    depthIntersect: false,
+    rippleSpeed: 6.8,
+    rippleDuration: 0.55
+  });
+  builder.add(
+    primitives.sphere({
+      name: "po-containment-shell",
+      size: BALL_RADIUS * 2.55,
+      material: containmentField,
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(0, BALL_RADIUS, 0)
+      .runtime({ id: "po-containment-shell" })
+  );
+  const flipShockwave = effects.shockwave({
+    name: "po-flip-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 5.6,
+    distortion: 0.42,
+    duration: 0.46,
+    ringWidth: 0.15,
+    chromaticSplit: 0.26,
+    tint: LOOK.red
+  });
+  flipShockwave.update(1.0);
+  const poShockJson = flipShockwave.toJSON();
+  const poShockMat = poShockJson.material?.kind === "custom" && poShockJson.material.custom
+    ? (() => {
+        const swU = flipShockwave.shockwave.getUniforms();
+        return {
+          ...poShockJson.material,
+          custom: {
+            ...poShockJson.material.custom,
+            uniforms: {
+              ...poShockJson.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : poShockJson.material;
+  builder.add({ ...poShockJson, material: poShockMat, frustumCulled: false, runtime: { id: "po-flip-shockwave" } });
 
   /*
    * Road-frame batches (deck halves, rails, dashes) sit at local z = -segment * SEG_LEN under a node moved to +distance,
@@ -607,6 +679,7 @@ export function buildWorld(_options: WorldOptions): World {
         rgb: LINEAR.red
       }));
       let nextBurst = 0;
+      let poShockActive = false;
 
       const spawnBurst = (x: number, y: number, z: number, size: number, maxAge: number, rgb: Rgb): void => {
         const slot = bursts[nextBurst % PLASMA_POOL]!;
@@ -806,6 +879,15 @@ export function buildWorld(_options: WorldOptions): World {
           node("shockwave").setUniform?.("edgeColor", [...ringEdge]);
           if (!reducedMotion) {
             spawnBurst(p.x, p.y + 0.12, p.z, 1.85 * p.scale, 0.34, ringRgb);
+            containmentField.hit([p.x, p.y, p.z], 1.6);
+            flipShockwave.trigger([p.x, 0.16, p.z]);
+            poShockActive = true;
+            const swNode = app.nodes.get("po-flip-shockwave");
+            const sw = flipShockwave.shockwave;
+            swNode?.setPosition(p.x, 0.16, p.z);
+            swNode?.setUniform?.("u_shockTint", [ringRgb[0], ringRgb[1], ringRgb[2]]);
+            swNode?.setUniform?.("u_shockOrigin", [p.x, 0.16, p.z]);
+            swNode?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
           }
         }
         snapArcTimer = Math.max(0, snapArcTimer - dt);
@@ -858,6 +940,31 @@ export function buildWorld(_options: WorldOptions): World {
           .setPosition(p.x, ballY, p.z)
           .setRotation(0, collarSpinY, -flipAngle)
           .setScale(p.scale);
+
+        // Aura3D 6.4.1 magnetic containment shell & polarity-flip shockwave update.
+        const shellNode = app.nodes.get("po-containment-shell");
+        if (shellNode) {
+          shellNode.setVisible(alive).setPosition(p.x, ballY, p.z).setScale(p.scale * (1 + 0.08 * shieldPulse));
+          const poleRgb = o.rainbowTimer > 0 ? LINEAR.gold : o.polarity === 1 ? LINEAR.red : LINEAR.blue;
+          containmentField.update(Math.max(0, Math.min(0.1, dt)));
+          const ffU = containmentField.effect.getUniforms();
+          shellNode.setUniform?.("u_ffColor", [poleRgb[0], poleRgb[1], poleRgb[2]]);
+          shellNode.setUniform?.("u_ffParams1", [...(ffU.u_ffParams1!.value as readonly number[])]);
+          for (let hi = 0; hi < 4; hi += 1) {
+            const ho = ffU[`u_hitOrigin${hi}`];
+            const hp = ffU[`u_hitParam${hi}`];
+            if (ho) shellNode.setUniform?.(`u_hitOrigin${hi}`, [...(ho.value as readonly number[])]);
+            if (hp) shellNode.setUniform?.(`u_hitParam${hi}`, [...(hp.value as readonly number[])]);
+          }
+        }
+        if (poShockActive) {
+          const progress = flipShockwave.update(Math.max(0, Math.min(0.1, dt)));
+          const sw = flipShockwave.shockwave;
+          const swNode = app.nodes.get("po-flip-shockwave");
+          swNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+          swNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+          if (progress >= 1) poShockActive = false;
+        }
 
         /* Dynamic under-ball polarity light (snaps cleanly to crimson +, cyan −, or gold rainbow) */
         const pLight = node("polarity-light");
@@ -1068,7 +1175,7 @@ export function buildWorld(_options: WorldOptions): World {
           flipSpellArc?.setVisible(false);
         }
 
-        /* 6.4.0 Branching electric snap arcs: active during magnet pull AND during polarity flips / orb capture chains */
+        /* 6.4.1 Branching electric snap arcs: active during magnet pull AND during polarity flips / orb capture chains */
         let count = 0;
         const arcActive = o.magnetTimer > 0 || (snapArcTimer > 0 && !reducedMotion && alive);
         if (arcActive) {

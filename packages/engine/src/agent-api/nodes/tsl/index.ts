@@ -191,7 +191,7 @@ export const TSL_SUPPORTED_NAMES = [
   ...TSL_UTIL_EXTRA_NAMES,
   ...TSL_FLOW_EXTRA_NAMES,
   ...TSL_STAGE_EXTRA_NAMES,
-  // Aura3D 6.4.0 — appended to preserve published tuple prefix order
+  // Aura3D 6.4.1 — appended to preserve published tuple prefix order
   "hexTileSample"
 ] as const;
 
@@ -300,7 +300,7 @@ const tslCore = {
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
   evaluate: evaluateTsl,
-  /** Aura3D 6.4.0 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
+  /** Aura3D 6.4.1 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
   hexTileSample: (...args: Parameters<typeof tslHexTileSample>): ReturnType<typeof tslHexTileSample> =>
     tslHexTileSample(...args),
   supportedNames: TSL_SUPPORTED_NAMES

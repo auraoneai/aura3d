@@ -359,12 +359,25 @@ export class AuraSceneBuilder {
     return this;
   }
 
-  add(node: AuraNodeBuilder<AuraSceneNode> | AuraSceneNode): this {
-    this.nodes.push(toSceneNode(node));
+  add(
+    node:
+      | AuraNodeBuilder<AuraSceneNode>
+      | AuraSceneNode
+      | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
+      | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+  ): this {
+    this.nodes.push(toSceneNode(node as AuraNodeBuilder<AuraSceneNode> | AuraSceneNode));
     return this;
   }
 
-  addMany(nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[]): this {
+  addMany(
+    nodes: readonly (
+      | AuraNodeBuilder<AuraSceneNode>
+      | AuraSceneNode
+      | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
+      | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+    )[]
+  ): this {
     for (const node of nodes) this.add(node);
     return this;
   }
@@ -433,7 +446,12 @@ export class AuraSceneBuilder {
 /** Optional one-shot construction for `scene({ ... })`; every field has a builder method with the same meaning. */
 export interface AuraSceneInit {
   readonly transparencyMode?: "sorted" | "weighted";
-  readonly children?: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
+  readonly children?: readonly (
+    | AuraNodeBuilder<AuraSceneNode>
+    | AuraSceneNode
+    | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
+    | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
+  )[];
   readonly background?: AuraColor | AuraSceneBackgroundImage;
   readonly camera?: AuraCameraSpec;
   readonly timeline?: AuraTimelineSpec;

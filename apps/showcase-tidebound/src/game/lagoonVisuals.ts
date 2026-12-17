@@ -1,5 +1,5 @@
 /**
- * Tidebound: Echo Lagoon — 6.4.0 Visual Reinvention Module.
+ * Tidebound: Echo Lagoon — 6.4.1 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) coastal visuals:
  * - Botanical `world.tree` coastal palms & oaks (`built.materials.{bark,leaves}`, dappled shadows)
@@ -23,7 +23,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { MESHY_ASSETS as MESHY_EXTRA } from "../meshy-extra-assets.js";
-import { DEFAULT_SEED, WORLD, clamp, type Ellipse } from "./contract.js";
+import { DEFAULT_SEED, WORLD, clamp, isOnDock, type Ellipse } from "./contract.js";
 
 /** Sun direction matching Tidebound's crisp outdoor-day lagoon lighting. */
 export const LAGOON_SUN_DIR: readonly [number, number, number] = [-0.52, 0.72, -0.46];
@@ -1251,4 +1251,243 @@ export function updateLagoonVisualUniforms(
   for (const id of LAGOON_UNIFORM_NODE_IDS) {
     get(id)?.setUniform?.("waveClock", time);
   }
+}
+
+/* ========================================================================== */
+/* 7. Aura3D 6.4.1 Living Worlds: Tropical Seabird Flock & Shoreline Blooms   */
+/* ========================================================================== */
+
+export const LAGOON_SEABIRD_FLOCK_ID = "lagoon-seabird-flock";
+const SEABIRD_COUNT = 22;
+
+interface LagoonSeabirdFlockState {
+  readonly flock: ReturnType<typeof world.flock>;
+  readonly transforms: AuraTransformSpec[];
+  elapsed: number;
+}
+
+let cachedSeabirdFlock: LagoonSeabirdFlockState | null = null;
+
+function ensureSeabirdFlockState(): LagoonSeabirdFlockState {
+  if (!cachedSeabirdFlock) {
+    const flock = world.flock({
+      name: "tidebound tropical seabirds",
+      preset: "birds",
+      count: SEABIRD_COUNT,
+      bounds: { min: [-38, 13.0, -38], max: [58, 19.5, -8] },
+      maxSpeed: 8.6,
+      minSpeed: 4.8,
+      separationRadius: 3.4,
+      neighborRadius: 11.5,
+      wingFlapSpeed: 5.8,
+      seed: 6405
+    });
+    const transforms: AuraTransformSpec[] = Array.from({ length: SEABIRD_COUNT }, () => ({
+      position: [12, 11, -16] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+      scale: [0.58, 0.58, 0.58] as [number, number, number]
+    }));
+    cachedSeabirdFlock = { flock, transforms, elapsed: 0 };
+    syncSeabirdTransforms(cachedSeabirdFlock);
+  }
+  return cachedSeabirdFlock;
+}
+
+function syncSeabirdTransforms(state: LagoonSeabirdFlockState): void {
+  const { positions, velocities, wingPhases, scales, count } = state.flock.system;
+  const elapsed = state.elapsed;
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const x = positions[o] ?? 12;
+    const y = positions[o + 1] ?? 11;
+    const z = positions[o + 2] ?? -16;
+    const vx = velocities[o] ?? 1;
+    const vy = velocities[o + 1] ?? 0;
+    const vz = velocities[o + 2] ?? 0;
+    const horiz = Math.hypot(vx, vz) || 1;
+    const yaw = Math.atan2(vx, vz);
+    const pitch = clamp(-Math.atan2(vy, horiz), -0.34, 0.34);
+    const phase = wingPhases[i] ?? elapsed * 5.8 + i * 0.91;
+    const bank = Math.sin(elapsed * 2.1 + i * 1.13) * 0.24;
+    const wingPulse = 0.92 + Math.sin(phase) * 0.14;
+    const span = (0.30 + (i % 4) * 0.035) * (scales[i] ?? 1);
+    state.transforms[i] = {
+      position: [x, y, z],
+      rotation: [pitch, yaw, bank],
+      scale: [span * wingPulse, span * 0.40, span * 0.52]
+    };
+  }
+}
+
+/** Builds a 22-bird Aura3D 6.4.1 `world.flock` tropical seabird node soaring over the cove. */
+export function buildTropicalSeabirdFlockNode(): AuraNodeBuilder<AuraSceneNode> {
+  const state = ensureSeabirdFlockState();
+  const mesh = state.flock.handle.mesh;
+  const birdGeo = geometry.define({
+    positions: Array.from(mesh.positions),
+    normals: Array.from(mesh.normals),
+    uvs: Array.from(mesh.uvs),
+    indices: Array.from(mesh.indices)
+  });
+  return instances
+    .custom(birdGeo, {
+      name: "tropical lagoon seabird flock",
+      transforms: state.transforms.map((t) => ({ ...t })),
+      material: material.physical({
+        name: "tropical seabird plumage",
+        color: "#fbf7ee",
+        roughness: 0.62,
+        metalness: 0.04,
+        clearcoat: 0
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+    .runtime({ id: LAGOON_SEABIRD_FLOCK_ID, mutable: true }) as unknown as AuraNodeBuilder<AuraSceneNode>;
+}
+
+/** Advances the `world.flock` tropical seabird simulation and pushes updated matrices. */
+export function updateTropicalSeabirdFlock(
+  get: (id: string) => AuraRuntimeNodeHandle | undefined,
+  dt: number
+): void {
+  const state = ensureSeabirdFlockState();
+  const stepDt = clamp(Number.isFinite(dt) ? dt : 1 / 60, 0, 0.05);
+  if (stepDt > 0) {
+    state.elapsed += stepDt;
+    state.flock.step(stepDt);
+    syncSeabirdTransforms(state);
+  }
+  get(LAGOON_SEABIRD_FLOCK_ID)?.setInstances?.(state.transforms);
+}
+
+let cachedTropicalBloomGeo: AuraCustomGeometrySpec | null = null;
+function tropicalBloomGeometry(): AuraCustomGeometrySpec {
+  if (!cachedTropicalBloomGeo) {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    // Low tropical calyx base + 5 star-cupped hibiscus/frangipani petals
+    const petals = 5;
+    const centerIdx = 0;
+    positions.push(0, 0.075, 0);
+    for (let p = 0; p < petals; p += 1) {
+      const a0 = (p / petals) * Math.PI * 2;
+      const aMid = a0 + Math.PI / petals;
+      const a1 = ((p + 1) / petals) * Math.PI * 2;
+      const base = positions.length / 3;
+      const innerR = 0.045;
+      const tipR = 0.175;
+      positions.push(
+        Math.cos(a0) * innerR, 0.06, Math.sin(a0) * innerR,
+        Math.cos(aMid) * tipR, 0.125, Math.sin(aMid) * tipR,
+        Math.cos(a1) * innerR, 0.06, Math.sin(a1) * innerR
+      );
+      indices.push(centerIdx, base, base + 1, centerIdx, base + 1, base + 2);
+      // Leafy stem base fin beneath bloom
+      const lBase = positions.length / 3;
+      positions.push(
+        Math.cos(a0) * 0.03, 0.0, Math.sin(a0) * 0.03,
+        Math.cos(aMid) * 0.11, 0.035, Math.sin(aMid) * 0.11,
+        Math.cos(a1) * 0.03, 0.0, Math.sin(a1) * 0.03
+      );
+      indices.push(lBase, lBase + 2, lBase + 1);
+    }
+    const raw = geometry.define({ positions, indices });
+    cachedTropicalBloomGeo = geometry.define({ positions, indices, normals: geometry.computeNormals(raw) });
+  }
+  return cachedTropicalBloomGeo;
+}
+
+function estimateIslandSurfaceY(radiusNorm: number, topY: number, angle: number, seed: number): number {
+  const beachY = Math.min(0.16, topY - 0.08);
+  if (radiusNorm <= 0.6) return topY + Math.sin(angle * 4 + seed) * 0.018;
+  if (radiusNorm <= 0.8) {
+    const t = (radiusNorm - 0.6) / 0.2;
+    return topY * (1 - t) + (topY - 0.07) * t;
+  }
+  return beachY + 0.05;
+}
+
+/**
+ * Builds ~290 lush tropical shoreline blooms (hibiscus, frangipani & bougainvillea) sampled
+ * through Aura3D 6.4.1 `world.flowerMeadow` across the home island and mangrove islet rims.
+ */
+export function buildTropicalShorelineBloomNodes(): AuraNodeBuilder<AuraSceneNode>[] {
+  const meadow = world.flowerMeadow({
+    name: "tidebound tropical shoreline blooms",
+    budget: 1024,
+    species: 6,
+    worldExtent: 120,
+    originX: 12,
+    originZ: -16,
+    windStrength: 0.45,
+    windDirection: [0.82, 0.57],
+    seed: 6406
+  });
+  const rand = mulberry(DEFAULT_SEED ^ 0x6406b);
+  const buckets: [AuraTransformSpec[], AuraTransformSpec[], AuraTransformSpec[]] = [[], [], []];
+
+  const scatterOnEllipse = (ellipse: Ellipse, topY: number, seed: number, count: number, minR: number, maxR: number, isHome: boolean) => {
+    let placed = 0;
+    let attempts = 0;
+    while (placed < count && attempts < count * 6) {
+      attempts += 1;
+      const sample = meadow.handle.sampleFlower(attempts % 32, (placed * 7 + attempts) % 32, placed, 0);
+      const ang = rand() * Math.PI * 2;
+      const rNorm = minR + Math.sqrt(rand()) * (maxR - minR);
+      const irregular = 1 + Math.sin(ang * 3 + seed) * 0.035 + Math.sin(ang * 7 + seed * 0.7) * 0.02;
+      const x = ellipse.x + Math.cos(ang) * ellipse.rx * rNorm * irregular;
+      const z = ellipse.z + Math.sin(ang) * ellipse.rz * rNorm * irregular;
+      if (isHome) {
+        // Keep tackle shack, shop reach, angler spawn, and dock approach cleanly walkable
+        if (Math.hypot(x - WORLD.shop.x, z - WORLD.shop.z) < 4.6) continue;
+        if (Math.hypot(x - WORLD.playerSpawn.x, z - WORLD.playerSpawn.z) < 2.9) continue;
+        if (isOnDock({ x, z }, 2.2)) continue;
+      }
+      const y = estimateIslandSurfaceY(rNorm, topY, ang, seed) + 0.015;
+      const scale = clamp((sample.height / 0.34) * (0.95 + rand() * 0.55), 0.75, 1.85);
+      const bucketIdx = sample.speciesIndex % 3;
+      buckets[bucketIdx]!.push({
+        position: [x, y, z],
+        rotation: [(rand() - 0.5) * 0.22, sample.yawRad, (rand() - 0.5) * 0.22],
+        scale: [scale, scale * (0.88 + rand() * 0.28), scale]
+      });
+      placed += 1;
+    }
+  };
+
+  scatterOnEllipse(WORLD.home, WORLD.groundY, DEFAULT_SEED, 128, 0.36, 0.82, true);
+  WORLD.mangroves.forEach((ellipse, index) => {
+    const share = ellipse.rx >= 7 ? 28 : 16;
+    scatterOnEllipse(ellipse, 0.24, DEFAULT_SEED + index * 97, share, 0.22, 0.76, false);
+  });
+
+  const geo = tropicalBloomGeometry();
+  const styles = [
+    { name: "tropical hibiscus coral blooms", color: "#ff5a72", emissive: "#5e1422", emissiveIntensity: 0.16 },
+    { name: "tropical frangipani gold blooms", color: "#ffd85e", emissive: "#6b4d0e", emissiveIntensity: 0.16 },
+    { name: "tropical bougainvillea blooms", color: "#e85ac4", emissive: "#521444", emissiveIntensity: 0.16 }
+  ] as const;
+
+  return styles
+    .map((style, idx) => {
+      const transforms = buckets[idx]!;
+      if (transforms.length === 0) return null;
+      return instances.custom(geo, {
+        name: style.name,
+        transforms,
+        material: material.physical({
+          name: style.name,
+          color: style.color,
+          emissive: style.emissive,
+          emissiveIntensity: style.emissiveIntensity,
+          roughness: 0.52,
+          metalness: 0.0,
+          clearcoat: 0.08
+        }),
+        castShadow: false,
+        receiveShadow: true
+      }) as unknown as AuraNodeBuilder<AuraSceneNode>;
+    })
+    .filter((node): node is AuraNodeBuilder<AuraSceneNode> => node !== null);
 }

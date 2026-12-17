@@ -23,7 +23,7 @@ import { createLandedMotion, landedPose, leavePad, stepFlying, stepLanded } from
 import { HULL_MAX, IMPACT_LIFE, LANDING, PatrolSortie, SPAWN, type SortieEvent, type SortieState } from "./gameplay/sortie";
 import { createAccessibleHud } from "./a11y-hud";
 import { eulerAlongY, eulerFromBasis as eulerFromBasisLocal, heroPose } from "./pose";
-import { COASTAL_ATMO_IDS } from "./coastalAtmosphere";
+import { COASTAL_ATMO_IDS, stepPatrolSeabirdFlock, stepPatrolShockwaves, triggerPatrolShockwave } from "./coastalAtmosphere";
 import {
   buildPatrolScene,
   createPatrolRig,
@@ -343,6 +343,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         pushEvent("shot-down", "shot-down", "warning");
         void patrolGame.sound?.cue("patrol-failed");
         patrolGame.juice.fire("crashed");
+        triggerPatrolShockwave(p, handle);
         break;
       case "wave":
         objective = `Drones inbound — wave ${event.wave + 1}. Space to fire.`;
@@ -353,7 +354,10 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         cueDirectionEvent("gunfire");
         break;
       case "cannon-hit":
-        if (event.at) patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 8, color: "#ffb14d" });
+        if (event.at) {
+          patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 8, color: "#ffb14d" });
+          triggerPatrolShockwave(event.at, handle);
+        }
         pushEvent("cannon-hit", `cannon-hit:${event.targetId}`);
         break;
       case "drone-down":
@@ -361,6 +365,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         patrolGame.juice.fire("drone-down");
         patrolGame.fx.burst("debris", [event.at[0], event.at[1], event.at[2]], { count: 18, speed: 5, color: "#ff6b4a" });
         patrolGame.fx.burst("spark", [event.at[0], event.at[1], event.at[2]], { count: 16, color: "#ffd166" });
+        triggerPatrolShockwave(event.at, handle);
         pushEvent("drone-down", `drone-down:${event.id}`, "success");
         if (sortie.swarm.liveCount === 0 && sortie.rings.complete) objective = "Sky clear. Land on the pad to grade the patrol.";
         break;
@@ -391,6 +396,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         void patrolGame.sound?.cue("patrol-failed");
         patrolGame.juice.fire("crashed");
         patrolGame.fx.burst("spark", [p[0], p[1], p[2]], { count: 16, color: "#ff5d4d" });
+        triggerPatrolShockwave(p, handle);
         break;
     }
   }
@@ -546,10 +552,13 @@ app.onFrame(({ dt }) => {
   }
   if (input.pressed("reset")) resetToPad(sortie.state === "complete" ? 1 : sortie.patrol);
 
-  atmoClock += Math.min(dt, 0.1);
+  const frameDt = Math.min(dt, 0.1);
+  atmoClock += frameDt;
   for (const atmoId of COASTAL_ATMO_IDS) {
     handle(atmoId)?.setUniform?.("atmoTime", atmoClock);
   }
+  stepPatrolSeabirdFlock(reducedMotion ? frameDt * 0.25 : frameDt, handle);
+  stepPatrolShockwaves(frameDt, handle);
   advanceLanded(Math.min(dt, 0.1));
   if (advanceAutoplayTerminal(dt)) {
     syncVisuals();

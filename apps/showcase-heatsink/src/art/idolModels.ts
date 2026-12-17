@@ -8,6 +8,7 @@
  * falls back to its procedural builder.
  */
 import {
+  defineAuraAssets,
   game,
   geometry,
   group,
@@ -20,6 +21,19 @@ import {
   type AuraSceneNode,
   type AuraTransformSpec
 } from "@aura3d/engine";
+
+/** Wave 2 Meshy PBR player hover-racer craft (nose -X, min [-0.951,-0.176,-0.541], max [0.952,0.183,0.54]). */
+const WAVE2_THERMAL_ASSETS = defineAuraAssets({
+  thermalRacer: {
+    type: "model",
+    format: "glb",
+    url: "/models/wave2/thermal-racer.glb?v=c48f931a4469",
+    hash: "sha256-c48f931a44696a6af5959842a04139bbdaf3a36d9dccb825ec1bf387543f8d3e",
+    bounds: [1.9033, 0.3597, 1.0814],
+    sizeBytes: 2399036
+  }
+});
+const THERMAL_RACER_SCALE = 3.8 / 1.9033;
 import { assets } from "../aura-assets.route";
 import type { DroneId, DroneSpec, SceneryAnchor } from "../data";
 import { mergeRawMeshes, tubeSweepMesh, type V4 } from "../../../showcase-port-shared/proceduralKernel";
@@ -139,17 +153,16 @@ export const IDOL_BATCH_KEYS: Readonly<Partial<Record<string, IdolKey>>> = {
   // heatsinkTunnelFrame stays procedural: the Idol portal came back as a 36 m-deep roofed tunnel, not a portal frame.
 };
 
-/** Aura3D 5.7.1 clearcoat drone hull finish: dielectric lacquer + warm foundry rim so hulls gleam cleanly in wet/night IBL. */
+/** Clearcoat drone hull finish: dielectric lacquer + restrained warm foundry rim so hulls read naturally lit without neon outline halos. */
 function droneClearcoatOverride(isPlayer: boolean): readonly AuraModelMaterialOverride[] {
   return [
     {
       metallic: isPlayer ? 0.16 : 0.12,
       roughness: 0.24,
       clearcoat: 1.0,
-      // 6.0 uplift: mirror-sharp lacquer (0.06 -> 0.03) and stronger env reflections (1.85 / 1.55 -> 2.2 / 1.8)
-      clearcoatRoughness: 0.03,
-      envMapIntensity: isPlayer ? 2.2 : 1.8,
-      rim: { color: "#ff8a1f", power: 2.6, intensity: isPlayer ? 1.45 : 0.9 }
+      clearcoatRoughness: 0.05,
+      envMapIntensity: isPlayer ? 1.35 : 1.1,
+      rim: { color: "#ffd8b0", power: 4.5, intensity: isPlayer ? 0.18 : 0.14 }
     }
   ];
 }
@@ -189,19 +202,32 @@ function buildDroneNacelleRingsSpec(id: DroneId): AuraCustomGeometrySpec {
 
 export function buildIdolDroneNode(id: DroneId, spec: DroneSpec): AuraNodeBuilder<AuraSceneNode> {
   const isPlayer = id === "orion";
-  return group(
-    spec.nodeId,
-    [
-      model(ref(IDOL_DRONE_KEYS[id]), {
+  const hullNode = isPlayer
+    ? // Wave 2 Meshy PBR Thermal Racer: nose -X rotated Ry(-PI/2) -> game -Z, native Meshy PBR (no materialOverrides)
+      model(WAVE2_THERMAL_ASSETS.thermalRacer, {
         name: `${spec.nodeId}-hull`,
         scaleMode: "world",
-        role: isPlayer ? "primaryCharacter" : "setDressing",
-        materialOverrides: droneClearcoatOverride(isPlayer),
-        castShadow: isPlayer,
+        role: "primaryCharacter",
+        castShadow: true,
+        receiveShadow: true
+      })
+        .position(0, 0.08, 0)
+        .rotate(0, -Math.PI / 2, 0)
+        .scale(THERMAL_RACER_SCALE)
+    : model(ref(IDOL_DRONE_KEYS[id]), {
+        name: `${spec.nodeId}-hull`,
+        scaleMode: "world",
+        role: "setDressing",
+        materialOverrides: droneClearcoatOverride(false),
+        castShadow: false,
         receiveShadow: true
       })
         .position(0, IDOL_DRONE_BELLY_Y, 0)
-        .rotate(0, Math.PI, 0),
+        .rotate(0, Math.PI, 0);
+  return group(
+    spec.nodeId,
+    [
+      hullNode,
       geometry.custom(buildDroneNacelleRingsSpec(id), {
         name: `${spec.nodeId}-nacelle-rings`,
         material: NACELLE_RING_MAT,

@@ -9,7 +9,7 @@ import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
 import { prepareBankHall } from "./hall-warmup";
-import { buildBankScene, BALL_DIAMETER, LAMP_NODE } from "./scene";
+import { buildBankScene, BALL_DIAMETER, CHALK_MOTES_NODE, LAMP_NODE, NEON_LOUNGE_NODE, getBankLoungeAtmosphere } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
 import { mountBankControls, type BankControls } from "./controls";
@@ -816,6 +816,12 @@ app.onFrame(({ dt }) => {
   }
   syncCamera(paused ? 0 : dt);
   syncVisuals();
+  getBankLoungeAtmosphere()?.step(
+    paused ? 0 : dt,
+    performance.now() * 0.001,
+    app.nodes.get(NEON_LOUNGE_NODE),
+    app.nodes.get(CHALK_MOTES_NODE)
+  );
   if (!controls) mountControls();
   const aimState = cueController.state();
   controls?.update(performance.now(), aimState.charge, aimState.charging);

@@ -481,6 +481,6 @@ export function horizonBankNodes(): AuraNodeInput[] {
 
 /** Sea floor plate under the archipelago, so shallow water reads over sand, never the sky. */
 export function seaFloorNode(): AuraNodeInput {
-  return primitives.box({ name: "sea-floor", material: material.pbr({ name: "sea floor", color: "#3d4a45", roughness: 1, metalness: 0 }), castShadow: false, receiveShadow: false })
+  return primitives.box({ name: "sea-floor", material: material.pbr({ name: "sea floor", color: "#122738", roughness: 1, metalness: 0 }), castShadow: false, receiveShadow: false })
     .position(-300, -31, -150).scale([9000, 1, 9000]);
 }

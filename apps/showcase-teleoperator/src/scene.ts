@@ -533,7 +533,7 @@ function hexToLinearRgb(hex: string): [number, number, number] {
 }
 
 /**
- * 6.4.0 Rich damp porous SF avenue asphalt shader (paired GLSL ES 3.00 + WebGPU WGSL):
+ * 6.4.1 Rich damp porous SF avenue asphalt shader (paired GLSL ES 3.00 + WebGPU WGSL):
  * Multi-scale porous mineral tarmac scrolling with `u_roadScrollZ`, tire-worn wheel lanes, damp marine-air sheen,
  * crisp curb contact shadow darkening along both gutters and cable-car slots, neutral cool sky reflections (zero orange wash),
  * and full SSR + shadow-map integration.
@@ -674,7 +674,7 @@ struct SfAsphaltVarying {
 }
 
 /**
- * 6.4.0 Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interiors (paired GLSL ES 3.00 + WGSL).
+ * 6.4.1 Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interiors (paired GLSL ES 3.00 + WGSL).
  */
 export function victorianParallaxWindowMaterial(look: SkyLook) {
   const glow = look.id === "night" ? 1.15 : look.id === "golden" ? 0.78 : look.id === "fog" ? 0.56 : 0.24;
@@ -824,7 +824,7 @@ struct WinVarying {
 }
 
 /**
- * 6.4.0 Subtle neutral cool San Francisco coastal bay mist veils (paired GLSL ES 3.00 + WGSL, zero orange wash).
+ * 6.4.1 Subtle neutral cool San Francisco coastal bay mist veils (paired GLSL ES 3.00 + WGSL, zero orange wash).
  */
 export function sfCoastalMistMaterial(look: SkyLook) {
   const mistRgb: [number, number, number] =
@@ -1011,7 +1011,13 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
       buildingNode(specR, `sf-bldg-r-${i}`, layR, look, layR.centerX, bz, i * 2 + 1)
     ]);
   }
-  // 5a. 6.4.0: Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interior panels + subtle neutral cool SF coastal bay mist
+  // 5a. 6.4.1: Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interior panels + control-room parallax bays + LED status boards + warm industrial motes + coastal mist
+  const controlRoomQuad = geometry.define({
+    positions: new Float32Array([-4.8, -2.7, 0, 4.8, -2.7, 0, 4.8, 2.7, 0, -4.8, 2.7, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: new Float32Array([0, 0, 4, 0, 4, 2, 0, 2]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3])
+  });
   s.addMany([
     instances.plane({
       name: "sf-victorian-windows",
@@ -1021,6 +1027,77 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
       receiveShadow: false,
       transforms: pool(BUILDING_PAIRS * 2)
     }).runtime(game.runtimeNode("sf-victorian-windows")),
+    ...Array.from({ length: 4 }, (_, i) =>
+      geometry
+        .custom(controlRoomQuad, {
+          name: `teleop-parallax-room-${i}`,
+          position: [i % 2 === 0 ? -19.05 : 19.05, 4.6, -24 - Math.floor(i / 2) * BUILDING_STRIDE_Z],
+          rotation: [0, i % 2 === 0 ? Math.PI / 2 : -Math.PI / 2, 0],
+          material: material.parallaxRoom({
+            grid: [4, 4],
+            depth: 1.35,
+            blinds: 0.22,
+            mullions: [2, 2],
+            nightLitRatio: 0.78,
+            midPlane: true,
+            midPlaneDepth: 0.48,
+            seed: 2100 + i * 53,
+            glassRoughness: 0.08,
+            glassIor: 1.52
+          }),
+          castShadow: false,
+          receiveShadow: false
+        })
+        .runtime(game.runtimeNode(`teleop-parallax-room-${i}`))
+    ),
+    primitives
+      .box({
+        name: "teleop-led-status-0",
+        size: [4.6, 2.0, 0.14],
+        position: [-14.2, 5.4, -36],
+        rotation: [0, 0.28, 0],
+        material: material.ledBillboard({
+          scanlines: 0.32,
+          pixelPitch: 5.5,
+          glitch: 0.1,
+          emissiveIntensity: 1.5,
+          accentColor: "#2ee6d6",
+          seed: 707
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime(game.runtimeNode("teleop-led-status-0")),
+    primitives
+      .box({
+        name: "teleop-led-status-1",
+        size: [4.6, 2.0, 0.14],
+        position: [14.2, 5.4, -84],
+        rotation: [0, -0.28, 0],
+        material: material.ledBillboard({
+          scanlines: 0.32,
+          pixelPitch: 5.5,
+          glitch: 0.1,
+          emissiveIntensity: 1.5,
+          accentColor: "#ff9b3d",
+          seed: 736
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime(game.runtimeNode("teleop-led-status-1")),
+    instances
+      .sphere({
+        name: "teleop-warm-motes",
+        size: 0.085,
+        params: { widthSegments: 5, heightSegments: 4 },
+        material: material.emissive({ color: "#ffd38a", emissive: "#ffba5a", emissiveIntensity: 2.1, practical: true }),
+        castShadow: false,
+        receiveShadow: false,
+        frustumCulled: false,
+        transforms: pool(48)
+      })
+      .runtime(game.runtimeNode("teleop-warm-motes")),
     instances.plane({
       name: "sf-coastal-mist",
       size: [92, 1, 22],

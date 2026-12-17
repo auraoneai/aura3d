@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — UE5 Pillar 8 Public `net` Namespace Builders (`net.room`, `net.sync`, `net.predict`).
+ * Aura3D 6.4.1 — UE5 Pillar 8 Public `net` Namespace Builders (`net.room`, `net.sync`, `net.predict`).
  *
  * Pure, zero top-level side effects, zero Three.js. WP-18 wires `net`, `netRoom`, `netSync`,
  * `netPredict`, and backing replication/rollback types into `@aura3d/engine`.

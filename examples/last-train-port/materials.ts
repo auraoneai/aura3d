@@ -104,7 +104,7 @@ export const flangeSparkSpec = (atlas: FlipbookAtlasSpec = FLANGE_SPARKS_ATLAS, 
   blending: "additive"
 });
 
-/** 6.4.0 Dusk harbor town facades with cozy backlit 3D parallax windows lighting up at twilight (paired GLSL + WGSL). */
+/** 6.4.1 Dusk harbor town facades with cozy backlit 3D parallax windows lighting up at twilight (paired GLSL + WGSL). */
 export const townFacadeSpec = (
   tint: readonly [number, number, number],
   windowGlow: number,
@@ -123,7 +123,7 @@ export const townFacadeSpec = (
   }
 });
 
-/** 6.4.0 Warm golden streetlamp halation billboards (paired GLSL + WGSL, instanced at lampAt). */
+/** 6.4.1 Warm golden streetlamp halation billboards (paired GLSL + WGSL, instanced at lampAt). */
 export const lampHaloSpec = (
   glow: number,
   tint: readonly [number, number, number] = [1.0, 0.80, 0.46]
@@ -140,7 +140,7 @@ export const lampHaloSpec = (
   blending: "additive"
 });
 
-/** 6.4.0 Soft harbor mist wisps hovering around coastal island rims & viaduct approaches (paired GLSL + WGSL). */
+/** 6.4.1 Soft harbor mist wisps hovering around coastal island rims & viaduct approaches (paired GLSL + WGSL). */
 export const harborMistSpec = (
   nightMix: number,
   tint: readonly [number, number, number] = [0.76, 0.78, 0.88],

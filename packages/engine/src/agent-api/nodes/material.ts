@@ -90,49 +90,49 @@ import type { materialLedBillboard, materialParallaxRoom } from "../world/urbanS
 import type { materialChippedPaint } from "./frontierSystems.js";
 
 export interface AuraMaterialV64Extensions {
-  /** Aura3D 6.4.0 — AF-NTC neural PBR compressed material with hardware-anisotropic latent decode. */
+  /** Aura3D 6.4.1 — AF-NTC neural PBR compressed material with hardware-anisotropic latent decode. */
   readonly neuralPBR: typeof materialNeuralPbr;
-  /** Aura3D 6.4.0 — Multi-layer instanced shell fur with wind sway & clump attenuation. */
+  /** Aura3D 6.4.1 — Multi-layer instanced shell fur with wind sway & clump attenuation. */
   readonly furShells: typeof materialFurShells;
-  /** Aura3D 6.4.0 — Dual-lobe Kajiya-Kay anisotropic hair shader with tangent shift. */
+  /** Aura3D 6.4.1 — Dual-lobe Kajiya-Kay anisotropic hair shader with tangent shift. */
   readonly hairKajiyaKay: typeof materialHairKajiyaKay;
-  /** Aura3D 6.4.0 — Corneal refraction, parallax iris & limbal ring realistic eye shader. */
+  /** Aura3D 6.4.1 — Corneal refraction, parallax iris & limbal ring realistic eye shader. */
   readonly realisticEye: typeof materialRealisticEye;
-  /** Aura3D 6.4.0 — Thin-walled subsurface scattering (skin, jade, wax, foliage) material. */
+  /** Aura3D 6.4.1 — Thin-walled subsurface scattering (skin, jade, wax, foliage) material. */
   readonly subsurface: typeof materialSubsurface;
-  /** Aura3D 6.4.0 — Charlie-sheen grazing velvet & microfiber fabric shader. */
+  /** Aura3D 6.4.1 — Charlie-sheen grazing velvet & microfiber fabric shader. */
   readonly velvet: typeof materialVelvet;
-  /** Aura3D 6.4.0 — Stochastic Neyret/MaterialX hex-tiling anti-repetition material. */
+  /** Aura3D 6.4.1 — Stochastic Neyret/MaterialX hex-tiling anti-repetition material. */
   readonly hexTile: typeof materialHexTile;
-  /** Aura3D 6.4.0 — Silhouette-clipping parallax occlusion relief mapping material. */
+  /** Aura3D 6.4.1 — Silhouette-clipping parallax occlusion relief mapping material. */
   readonly silhouetteRelief: typeof materialSilhouetteRelief;
-  /** Aura3D 6.4.0 — Procedural weathering wear-layer overlay (rust, moss, dust, mud, grime). */
+  /** Aura3D 6.4.1 — Procedural weathering wear-layer overlay (rust, moss, dust, mud, grime). */
   readonly wearLayer: typeof materialWearLayer;
-  /** Aura3D 6.4.0 — Curated procedural GLSL/WGSL material study library. */
+  /** Aura3D 6.4.1 — Curated procedural GLSL/WGSL material study library. */
   readonly study: typeof materialStudy;
-  /** Aura3D 6.4.0 — Multi-bounce internal-reflection dispersive gemstone shader. */
+  /** Aura3D 6.4.1 — Multi-bounce internal-reflection dispersive gemstone shader. */
   readonly gemstone: typeof materialGemstone;
-  /** Aura3D 6.4.0 — Thin-film interference iridescent soap bubble material. */
+  /** Aura3D 6.4.1 — Thin-film interference iridescent soap bubble material. */
   readonly soapBubble: typeof materialSoapBubble;
-  /** Aura3D 6.4.0 — Internal fracture & trapped-bubble subsurface ice crystal shader. */
+  /** Aura3D 6.4.1 — Internal fracture & trapped-bubble subsurface ice crystal shader. */
   readonly iceCrystal: typeof materialIceCrystal;
-  /** Aura3D 6.4.0 — Blackbody cooling crust over incandescent molten magma shader. */
+  /** Aura3D 6.4.1 — Blackbody cooling crust over incandescent molten magma shader. */
   readonly lavaCrust: typeof materialLavaCrust;
-  /** Aura3D 6.4.0 — Pulsing bioluminescent translucent organic vein shader. */
+  /** Aura3D 6.4.1 — Pulsing bioluminescent translucent organic vein shader. */
   readonly bioluminescent: typeof materialBioluminescent;
-  /** Aura3D 6.4.0 — Wobbling refractive gelatinous slime shader. */
+  /** Aura3D 6.4.1 — Wobbling refractive gelatinous slime shader. */
   readonly slimeGel: typeof materialSlimeGel;
-  /** Aura3D 6.4.0 — Animated hex-grid Fresnel energy force-field shader with hit ripples. */
+  /** Aura3D 6.4.1 — Animated hex-grid Fresnel energy force-field shader with hit ripples. */
   readonly forceField: typeof materialForceField;
-  /** Aura3D 6.4.0 — Noise-driven glowing edge-burn dissolve shader. */
+  /** Aura3D 6.4.1 — Noise-driven glowing edge-burn dissolve shader. */
   readonly dissolve: typeof materialDissolve;
-  /** Aura3D 6.4.0 — Technical CAD blueprint wireframe overlay shader. */
+  /** Aura3D 6.4.1 — Technical CAD blueprint wireframe overlay shader. */
   readonly blueprintWireframe: typeof materialBlueprintWireframe;
-  /** Aura3D 6.4.0 — Single-quad raycasted interior-mapping parallax room facade material. */
+  /** Aura3D 6.4.1 — Single-quad raycasted interior-mapping parallax room facade material. */
   readonly parallaxRoom: typeof materialParallaxRoom;
-  /** Aura3D 6.4.0 — Sub-pixel RGB diode LED billboard display material. */
+  /** Aura3D 6.4.1 — Sub-pixel RGB diode LED billboard display material. */
   readonly ledBillboard: typeof materialLedBillboard;
-  /** Aura3D 6.4.0 — Convex-edge curvature chipped paint over primer & bare metal material. */
+  /** Aura3D 6.4.1 — Convex-edge curvature chipped paint over primer & bare metal material. */
   readonly chippedPaint: typeof materialChippedPaint;
 }
 

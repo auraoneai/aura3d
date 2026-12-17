@@ -1,4 +1,4 @@
-// Aura3D 6.4.0 full `material` extension installer for all 22 new shader-study, neural-PBR,
+// Aura3D 6.4.1 full `material` extension installer for all 22 new shader-study, neural-PBR,
 // character-realism, optical, VFX, urban, and frontier material builders.
 // Keeps `nodes/material.ts` lean for internal engine callers (`prefabs/`, `character.ts`,
 // `city.ts`, `solar.ts`, `promptRecipes.ts`) so game templates do not retain unused shaders.

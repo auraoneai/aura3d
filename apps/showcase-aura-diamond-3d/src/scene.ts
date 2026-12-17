@@ -19,6 +19,7 @@ import { ballparkTurfShaderSpec, lunarNebulaSkyShaderSpec } from "./diamondShade
 import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { boardTexture } from "./boardTexture";
 import { windowTexture } from "./windowTexture";
+import { createDiamondLivingBallpark } from "./livingDiamond";
 import { horizonBand, horizonForTier, type HorizonBand } from "../art/horizon";
 import { FAN_MODEL, fanAttireColors, fanColors, fanModelYaw, fanSeats, fanTint, fanVariantB } from "../art/crowd";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -203,7 +204,7 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
   const nodes: any[] = [];
   const gu47 = ctx.variant === "gu47";
   const turf = PARK_LOOKS[park.id].turf;
-  // GU47 DIA-M1 + 6.4.0: MLB broadcast alternating mowed ballpark turf shader (paired GLSL 300 es + WGSL with real PCSS sun shadows)
+  // GU47 DIA-M1 + 6.4.1: MLB broadcast alternating mowed ballpark turf shader (paired GLSL 300 es + WGSL with real PCSS sun shadows)
   // on grass parks, neutral regolith PBR on Lunar, and raked warm-sienna infield dirt (albedo rake grain + normal + roughness maps).
   const lookRow = PARK_LOOKS[park.id];
   const elRad = (lookRow.sun.elevationDeg * Math.PI) / 180;
@@ -568,6 +569,10 @@ export function buildStandsNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFA
       );
     });
   }
+
+  // Aura3D 6.4.1 Living Ballpark: cheering world.crowd fans, material.ledBillboard jumbotron & world.flock sky birds
+  const living = createDiamondLivingBallpark(park, PARK_LOOKS[park.id].accent);
+  nodes.push(...living.nodes);
 
   return nodes;
 }

@@ -112,8 +112,8 @@ export const weather = {
       intensity: probe.flash.intensity
     };
   },
-  /** Aura3D 6.4.0 — Roof-occluded GPU rain & splash ripples backed by an orthographic heightmap. */
+  /** Aura3D 6.4.1 — Roof-occluded GPU rain & splash ripples backed by an orthographic heightmap. */
   rainOccluded: weatherRainOccluded,
-  /** Aura3D 6.4.0 — Rain builder supporting `{ occluded: true }` roof occlusion and splashes. */
+  /** Aura3D 6.4.1 — Rain builder supporting `{ occluded: true }` roof occlusion and splashes. */
   rain: (options: AuraOccludedRainOptions = {}): AuraOccludedRainBuilder => weatherRainOccluded(options)
 } as const;

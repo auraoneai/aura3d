@@ -1,6 +1,6 @@
 import "../../showcase-port-shared/hud-tokens.css";
 import "../../showcase-port-shared/quickbar.css";
-import { camera, createAuraApp, createFixedStepLoop, installQaHooks, material, type AuraModelMaterialHandle, type AuraOutputOptions, type AuraRuntimeNodeHandle, type AuraTransformSpec, type AuraVec3 } from "@aura3d/engine";
+import { camera, createAuraApp, createFixedStepLoop, installQaHooks, material, world, type AuraModelMaterialHandle, type AuraOutputOptions, type AuraRuntimeNodeHandle, type AuraTransformSpec, type AuraVec3 } from "@aura3d/engine";
 import { installBlackFrameGuard, installSafetyNet } from "@aura3d/debug";
 import {
   createAutoplayHarness,
@@ -254,6 +254,9 @@ function bindNodes(app: ReturnType<typeof createAuraApp>, sky: WeatherPreset) {
       return { left, right, xL: buildingLayoutLeft(i).centerX, xR: buildingLayoutRight(i).centerX };
     }),
     victorianWindows: req("sf-victorian-windows"),
+    parallaxControlRooms: Array.from({ length: 4 }, (_, i) => req(`teleop-parallax-room-${i}`)),
+    ledStatusBoards: [req("teleop-led-status-0"), req("teleop-led-status-1")] as const,
+    warmMotes: req("teleop-warm-motes"),
     beaconRing: req("taxi-beacon-ring"),
     beaconDisc: req("taxi-beacon-disc"),
     beaconRipple: req("taxi-beacon-ripple"),
@@ -311,6 +314,19 @@ async function bootGridDispatch(): Promise<void> {
   let N = bindNodes(auraApp, weather);
   /** Idol road wheels: distance rolled by the player and by each road user (presentation clock only). */
   let playerWheelDistance = 0;
+  // 6.4.1 world.fireflies subtle warm industrial dust/weld motes (48 instances in 1 draw call)
+  const MOTE_COUNT = 48;
+  const warmMotesField = world.fireflies({
+    count: MOTE_COUNT,
+    color: "#ffd38a",
+    syncPulse: 1.15,
+    area: [24, 6.5, 42],
+    baseFrequency: 1.45,
+    frequencySpread: 0.45,
+    pulseSharpness: 2.4,
+    seed: 919
+  });
+  const warmMoteMatrices = new Float32Array(MOTE_COUNT * 16);
   const userWheelDistance: number[] = [];
   /** Clip each sidewalk walker is playing (cleared on remount so it is re-sent). */
   const walkerClips: (string | null)[] = WALKERS.map(() => null);
@@ -980,6 +996,41 @@ async function bootGridDispatch(): Promise<void> {
       );
     });
     N.victorianWindows.setInstances(windowInstances);
+    // 6.4.1 architectural control-room material.parallaxRoom panels recycled on the nearest street blocks
+    for (let i = 0; i < N.parallaxControlRooms.length; i++) {
+      const pairIdx = Math.floor(i / 2);
+      const bz = rz(bldgBaseZ - pairIdx * BUILDING_STRIDE_Z);
+      const leftSide = i % 2 === 0;
+      N.parallaxControlRooms[i]!.setPosition(rx(leftSide ? -19.05 : 19.05), ry(4.6), bz);
+    }
+    // 6.4.1 curbside material.ledBillboard status displays anchored to upcoming intersections
+    for (let i = 0; i < N.ledStatusBoards.length; i++) {
+      const boardZ = iz[i] ?? rz(pose.pz - 36 - i * 48);
+      const leftSide = i % 2 === 0;
+      N.ledStatusBoards[i]!.setPosition(rx(leftSide ? -14.2 : 14.2), ry(5.4), boardZ - 11.5);
+    }
+    // 6.4.1 world.fireflies subtle warm industrial dust/weld motes drifting through the avenue
+    if (motionOk()) warmMotesField.step(Math.min(frameSeconds, 0.05));
+    {
+      const pos = warmMotesField.field.positions;
+      const intensities = warmMotesField.field.intensities;
+      const baseX = rx(0);
+      const baseY = ry(0.35);
+      const baseZ = rz(pose.pz - 18);
+      for (let i = 0; i < MOTE_COUNT; i++) {
+        const p3 = i * 3;
+        const m = i * 16;
+        const s = 0.45 + (intensities[i] ?? 0.5) * 0.95;
+        warmMoteMatrices[m + 0] = s; warmMoteMatrices[m + 1] = 0; warmMoteMatrices[m + 2] = 0; warmMoteMatrices[m + 3] = 0;
+        warmMoteMatrices[m + 4] = 0; warmMoteMatrices[m + 5] = s; warmMoteMatrices[m + 6] = 0; warmMoteMatrices[m + 7] = 0;
+        warmMoteMatrices[m + 8] = 0; warmMoteMatrices[m + 9] = 0; warmMoteMatrices[m + 10] = s; warmMoteMatrices[m + 11] = 0;
+        warmMoteMatrices[m + 12] = baseX + pos[p3]!;
+        warmMoteMatrices[m + 13] = baseY + pos[p3 + 1]!;
+        warmMoteMatrices[m + 14] = baseZ + pos[p3 + 2]!;
+        warmMoteMatrices[m + 15] = 1;
+      }
+      N.warmMotes.setInstanceMatrices(warmMoteMatrices, MOTE_COUNT);
+    }
     const lampBaseZ = Math.floor(pose.pz / LAMP_STRIDE_Z) * LAMP_STRIDE_Z + LAMP_STRIDE_Z;
     const lz = Array.from({ length: LAMP_PAIRS }, (_, i) => rz(lampBaseZ - i * LAMP_STRIDE_Z));
     N.lampPoles.setInstances(lz.flatMap((z) => [pos(rx(-11.2), ry(3.1), z), pos(rx(11.2), ry(3.1), z)]));
@@ -1120,7 +1171,7 @@ async function bootGridDispatch(): Promise<void> {
       N.sensorLaser.setScale(HIDDEN_SCALE).setVisible(false);
     }
     const tailMount = HULL_TAIL_MOUNT[S.car];
-    // GD-14 / 6.4.0: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
+    // GD-14 / 6.4.1: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
     const trailSegments = tailTrails.update({
       x: pose.px, z: pose.pz + CAR_DRAW_Z + size.length * tailMount.rearFrac, time: S.time, speed: S.player.speed,
       lampY: size.height * tailMount.heightFrac, spread: size.width * tailMount.spreadFrac,

@@ -19,8 +19,10 @@ describe("heatsink look table", () => {
     expect(CIRCUIT_LOOKS.grand.key).toEqual({ color: "#dce8ff", elevationDeg: 20, azimuthDeg: 150, intensity: 1.35 });
     expect(CIRCUIT_LOOKS.dustfall.key).toEqual({ color: "#ffbe82", elevationDeg: 9, azimuthDeg: 35, intensity: 1.65 });
     expect(CIRCUIT_LOOKS.vesper.key).toEqual({ color: "#b9a4ff", elevationDeg: 18, azimuthDeg: 300, intensity: 1 });
-    // GU47 phase 4: the MEGACITY rim is stronger (0.55) so the drone fronts facing the camera keep a cyan edge.
-    for (const id of CIRCUIT_ORDER) expect(CIRCUIT_LOOKS[id].rim).toEqual({ color: PALETTE.coolantCyan, intensity: id === "grand" ? 0.55 : 0.35 });
+    // Wave 2 6.4.1 anti-slop polish: muted neutral counter-rims (no harsh artificial cyan outline)
+    expect(CIRCUIT_LOOKS.grand.rim).toEqual({ color: "#b8d6ea", intensity: 0.2 });
+    expect(CIRCUIT_LOOKS.dustfall.rim).toEqual({ color: "#d8c4b0", intensity: 0.16 });
+    expect(CIRCUIT_LOOKS.vesper.rim).toEqual({ color: "#c2bce8", intensity: 0.18 });
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].upFill)).toEqual(["vesper"]);
   });
 

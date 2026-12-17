@@ -207,13 +207,32 @@ void main(){
   float rB=sFbm(flow*vec2(2.6,1.8)-vec2(t*0.32,t*0.78));
   float ripScale=0.14+wind*0.24+plunge*0.16;
   float drop=rain*(sRainRipple(wp*1.5,t)+sRainRipple(wp*2.1+vec2(3.4,7.2),t+0.5));
-  vec3 N=normalize(vec3((rA-0.5)*ripScale+(rB-0.5)*ripScale*0.85+sin(wp.x*18.0)*drop*0.45,1.0,(rB-0.5)*ripScale*1.1+cos(wp.y*18.0)*drop*0.45));
+  // Physical submerged car hull bow-wave, crisp cellular foam & trailing Kelvin V-wake (ZERO glowing halo!)
+  float carSub=carWakeA.w, carSpd=carWakeB.x;
+  vec2 dCar=wp-carWakeA.xy;
+  float cyaw=cos(carWakeA.z), syaw=sin(carWakeA.z);
+  float cFwd=dCar.x*syaw+dCar.y*cyaw;
+  float cSide=dCar.x*cyaw-dCar.y*syaw;
+  float hullDist=length(vec2(cSide/1.02,cFwd/2.26));
+  float ringZone=exp(-max(hullDist-0.98,0.0)*1.15)*smoothstep(0.75,1.04,hullDist)*carSub;
+  float ringWave=sin(hullDist*16.0-t*(4.6+carSpd*1.0))*ringZone*(0.32+min(carSpd*0.14,0.95));
+  float behind=max(-cFwd-1.1,0.0);
+  float vArm=abs(abs(cSide)-(0.88+behind*0.44));
+  float wakeLace=smoothstep(0.32,0.82,sNoise(wp*6.5+vec2(0.0,t*2.4))*0.55+rB*0.45);
+  float kelvin=exp(-vArm*vArm*3.2)*exp(-behind*0.15)*smoothstep(0.0,0.9,behind)*min(carSpd*0.18,1.0)*carSub;
+  float bowBias=mix(0.32,1.0,smoothstep(-0.6,1.8,cFwd));
+  float hRim=(hullDist-1.01)/0.075;
+  float collar=exp(-(hRim*hRim))*wakeLace*bowBias*(0.24+min(carSpd*0.09,0.52))*carSub;
+  float wakeFoam=collar + kelvin*wakeLace*0.85;
+  float hullShade=mix(0.62,1.0,smoothstep(0.86,1.28,hullDist)*carSub + (1.0-carSub));
+  vec2 wakeGrad=(hullDist>0.05?normalize(dCar):vec2(0.0))*ringWave*0.52;
+  vec3 N=normalize(vec3((rA-0.5)*ripScale+(rB-0.5)*ripScale*0.85+sin(wp.x*18.0)*drop*0.45+wakeGrad.x,1.0,(rB-0.5)*ripScale*1.1+cos(wp.y*18.0)*drop*0.45+wakeGrad.y));
   vec3 V=normalize(cameraPosition-vW), L=normalize(sunDir);
 
   vec3 T=exp(-vec3(0.32,0.068,0.048)*depthM*1.65);
   float caustic=smoothstep(0.56,0.92,rA*0.55+rB*0.45)*smoothstep(0.08,0.5,depthM)*exp(-depthM*0.65)*day;
   vec3 bed=vec3(0.22,0.18,0.11)*(0.75+0.4*sNoise(wp*3.2))*(mix(0.03,0.42,day)+sunColor*(0.45*day+caustic*1.15));
-  vec3 body=bed*T+mix(shallowColor,deepColor,smoothstep(0.15,2.2,depthM))*(vec3(1.0)-T)*1.25;
+  vec3 body=(bed*T+mix(shallowColor,deepColor,smoothstep(0.15,2.2,depthM))*(vec3(1.0)-T)*1.25)*hullShade;
 
   float cosV=clamp(dot(N,V),0.04,1.0);
   float F=0.02+0.98*pow(1.0-cosV,5.0);
@@ -228,7 +247,7 @@ void main(){
   float shoreFoam=smoothstep(0.72,0.98,bank)*(0.42+0.58*rB)+smoothstep(0.92,0.99,bank)*0.48;
   float poolFoam=plunge*smoothstep(0.36,0.80,rA*0.6+rB*0.4)*0.82;
   float gustCap=smoothstep(0.74,0.93,rB)*wind*0.30;
-  float foam=clamp(shoreFoam+poolFoam+gustCap,0.0,0.86);
+  float foam=clamp(shoreFoam+poolFoam+gustCap+wakeFoam,0.0,0.92);
   col=mix(col,foamColor*(skyHorizon*0.55+sunColor*0.55+vec3(0.06)*day),foam);
 
   float fogT=clamp((length(cameraPosition-vW)-44.0)/165.0,0.0,0.46);
@@ -266,13 +285,32 @@ fn sWaterLantern(wp: vec3<f32>, N: vec3<f32>, V: vec3<f32>, lp: vec4<f32>) -> ve
   let rB = sFbm(flow * vec2<f32>(2.6, 1.8) - vec2<f32>(t * 0.32, t * 0.78));
   let ripScale = 0.14 + wind * 0.24 + plunge * 0.16;
   let drop = rain * (sRainRipple(wp * 1.5, t) + sRainRipple(wp * 2.1 + vec2<f32>(3.4, 7.2), t + 0.5));
-  let N = normalize(vec3<f32>((rA - 0.5) * ripScale + (rB - 0.5) * ripScale * 0.85 + sin(wp.x * 18.0) * drop * 0.45, 1.0, (rB - 0.5) * ripScale * 1.1 + cos(wp.y * 18.0) * drop * 0.45));
+  let carSub = aura.u_carWakeA.w; let carSpd = aura.u_carWakeB.x;
+  let dCar = wp - aura.u_carWakeA.xy;
+  let cyaw = cos(aura.u_carWakeA.z); let syaw = sin(aura.u_carWakeA.z);
+  let cFwd = dCar.x * syaw + dCar.y * cyaw;
+  let cSide = dCar.x * cyaw - dCar.y * syaw;
+  let hullDist = length(vec2<f32>(cSide / 1.02, cFwd / 2.26));
+  let ringZone = exp(-max(hullDist - 0.98, 0.0) * 1.15) * smoothstep(0.75, 1.04, hullDist) * carSub;
+  let ringWave = sin(hullDist * 16.0 - t * (4.6 + carSpd * 1.0)) * ringZone * (0.32 + min(carSpd * 0.14, 0.95));
+  let behind = max(-cFwd - 1.1, 0.0);
+  let vArm = abs(abs(cSide) - (0.88 + behind * 0.44));
+  let wakeLace = smoothstep(0.32, 0.82, sNoise(wp * 6.5 + vec2<f32>(0.0, t * 2.4)) * 0.55 + rB * 0.45);
+  let kelvin = exp(-vArm * vArm * 3.2) * exp(-behind * 0.15) * smoothstep(0.0, 0.9, behind) * min(carSpd * 0.18, 1.0) * carSub;
+  let bowBias = mix(0.32, 1.0, smoothstep(-0.6, 1.8, cFwd));
+  let hRim = (hullDist - 1.01) / 0.075;
+  let collar = exp(-(hRim * hRim)) * wakeLace * bowBias * (0.24 + min(carSpd * 0.09, 0.52)) * carSub;
+  let wakeFoam = collar + kelvin * wakeLace * 0.85;
+  let hullShade = mix(0.62, 1.0, smoothstep(0.86, 1.28, hullDist) * carSub + (1.0 - carSub));
+  let dCarLen = max(length(dCar), 0.05);
+  let wakeGrad = (dCar / dCarLen) * (ringWave * 0.52);
+  let N = normalize(vec3<f32>((rA - 0.5) * ripScale + (rB - 0.5) * ripScale * 0.85 + sin(wp.x * 18.0) * drop * 0.45 + wakeGrad.x, 1.0, (rB - 0.5) * ripScale * 1.1 + cos(wp.y * 18.0) * drop * 0.45 + wakeGrad.y));
   let V = normalize(aura.u_cameraPosition - vW); let L = normalize(aura.u_sunDir);
 
   let T = exp(-vec3<f32>(0.32, 0.068, 0.048) * (depthM * 1.65));
   let caustic = smoothstep(0.56, 0.92, rA * 0.55 + rB * 0.45) * smoothstep(0.08, 0.5, depthM) * exp(-depthM * 0.65) * day;
   let bed = vec3<f32>(0.22, 0.18, 0.11) * (0.75 + 0.4 * sNoise(wp * 3.2)) * (vec3<f32>(mix(0.03, 0.42, day)) + aura.u_sunColor * (0.45 * day + caustic * 1.15));
-  let body = bed * T + mix(aura.u_shallowColor, aura.u_deepColor, smoothstep(0.15, 2.2, depthM)) * (vec3<f32>(1.0) - T) * 1.25;
+  let body = (bed * T + mix(aura.u_shallowColor, aura.u_deepColor, smoothstep(0.15, 2.2, depthM)) * (vec3<f32>(1.0) - T) * 1.25) * hullShade;
 
   let cosV = clamp(dot(N, V), 0.04, 1.0);
   let F = 0.02 + 0.98 * pow(max(1.0 - cosV, 0.0), 5.0);
@@ -287,7 +325,7 @@ fn sWaterLantern(wp: vec3<f32>, N: vec3<f32>, V: vec3<f32>, lp: vec4<f32>) -> ve
   let shoreFoam = smoothstep(0.72, 0.98, bank) * (0.42 + 0.58 * rB) + smoothstep(0.92, 0.99, bank) * 0.48;
   let poolFoam = plunge * smoothstep(0.36, 0.80, rA * 0.6 + rB * 0.4) * 0.82;
   let gustCap = smoothstep(0.74, 0.93, rB) * wind * 0.30;
-  let foam = clamp(shoreFoam + poolFoam + gustCap, 0.0, 0.86);
+  let foam = clamp(shoreFoam + poolFoam + gustCap + wakeFoam, 0.0, 0.92);
   col = mix(col, aura.u_foamColor * (aura.u_skyHorizon * 0.55 + aura.u_sunColor * 0.55 + vec3<f32>(0.06 * day)), foam);
 
   let fogT = clamp((length(aura.u_cameraPosition - vW) - 44.0) / 165.0, 0.0, 0.46);
@@ -575,7 +613,9 @@ export function createGorgeRiverMaterial(): AuraMaterialSpec {
       fogColor: { type: "color3", value: [0.46, 0.60, 0.78] },
       lanternA: { type: "vec4", value: [-4.2, 4.4, 4.1, 0.2] },
       lanternB: { type: "vec4", value: [4.2, 4.4, 4.1, 0.2] },
-      lanternC: { type: "vec4", value: [9.8, 5.4, 3.8, 0.2] }
+      lanternC: { type: "vec4", value: [9.8, 5.4, 3.8, 0.2] },
+      carWakeA: { type: "vec4", value: [0, 0, 0, 0] },
+      carWakeB: { type: "vec4", value: [0, 0, 0, 0] }
     },
     transparent: true, depthWrite: false, fog: false
   });

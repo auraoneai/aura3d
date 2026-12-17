@@ -1,4 +1,4 @@
-// Lean Symbol bridge for Aura3D 6.4.0 NPR, PixelArt3D, and Edinburgh/Sunfall look presets.
+// Lean Symbol bridge for Aura3D 6.4.1 NPR, PixelArt3D, and Edinburgh/Sunfall look presets.
 // Keeps `looks.ts` free of 130+ KB of GLSL/WGSL NPR/optics shader strings for game templates
 // that only use core look presets, while `public/fullSurface.ts` installs the full handlers.
 

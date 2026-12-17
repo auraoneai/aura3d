@@ -23,6 +23,9 @@ import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 import { prayerFlagNodes } from "./ambientMotion";
 import {
+  arenaDriftingEmbersNodes,
+  arenaSpectatorCrowdNodes,
+  arenaStrikeShockwaveNodes,
   bladeClashSparkNodes,
   brazierFloorBounceNode,
   crimsonArenaBannerNodes,
@@ -347,6 +350,7 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
       .runtime({ id: SLASH_ARC_IDS.parry })
       .toJSON(),
     steelParryShockwaveNode(),
+    ...arenaStrikeShockwaveNodes(),
     ...bladeClashSparkNodes()
   ];
 
@@ -575,6 +579,8 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...brazierFloorBounceNode(s.id),
       ...arenaBannerClothNodes(s, o.reducedMotion),
       ...crimsonArenaBannerNodes(s.id, o.reducedMotion),
+      ...arenaSpectatorCrowdNodes(s.id),
+      ...arenaDriftingEmbersNodes(s.id),
       ...(look.prayerFlags ? prayerFlagNodes(s.id, o.reducedMotion) : []),
       koScorchNode(),
       // Balanced ambient hemisphere fill (>= 0.55) so fighters, armor and arena architecture always read cleanly.
@@ -634,6 +640,8 @@ export function buildArenaScene(o: ArenaOptions) {
       ...brazierFloorBounceNode(s.id),
       ...arenaBannerClothNodes(s, o.reducedMotion),
       ...crimsonArenaBannerNodes(s.id, o.reducedMotion),
+      ...arenaSpectatorCrowdNodes(s.id),
+      ...arenaDriftingEmbersNodes(s.id),
       ...prayerFlagNodes(s.id, o.reducedMotion),
       ...stageFlareNodes(row, o.lowTier === true),
       koScorchNode(),

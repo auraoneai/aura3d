@@ -73,7 +73,7 @@ import { noteEnvironmentReadiness, runtimeEnvironmentTransition, explicitEnviron
 import { resolveEnvironment, type AuraEnvironmentSourceResolution } from "../../contracts/environment.js";
 import { prd02LightingOn, updateRuntimePhotometricLights, usePhotometricWorldPose } from "./lights.js";
 import { colorToLinearRgb } from "../colorUtils.js";
-import { isKnownNodeKind, nodeHandlers, resolveNodeHandler } from "./handlers.js";
+import { ensureV64WorldHandlers, isKnownNodeKind, isV64WorldNodeKind, nodeHandlers, resolveNodeHandler } from "./handlers.js";
 import { AuraRuntimeError } from "./errors.js";
 import { bindRuntimeCompiled, compilerSlot } from "../../contracts/compiler.js";
 import type { RuntimeCompiledSceneInternals } from "../../contracts/compiler.js";
@@ -2050,10 +2050,12 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
     if (splatFailure || mount.request?.signal?.aborted) throw splatFailure?.reason ?? mount.request?.signal?.reason ?? new Error("Renderer mount was cancelled");
     const hasProjectedSpot = flattened.some((node) => node.kind === "light" && node.light === "spot" && node.projectedImage !== undefined);
     const hasLineLike = flattened.some((node) => node.kind === "line" || node.kind === "points" || node.kind === "sprite");
-    if (hasProjectedSpot || hasLineLike) {
+    const hasV64World = flattened.some((node) => isV64WorldNodeKind(String((node as { kind?: string }).kind ?? "")));
+    if (hasProjectedSpot || hasLineLike || hasV64World) {
       await Promise.all([
         ...(hasProjectedSpot ? [projectedSpots.ensureFactory()] : []),
-        ...(hasLineLike ? [import("./lines.js")] : [])
+        ...(hasLineLike ? [import("./lines.js")] : []),
+        ...(hasV64World ? [ensureV64WorldHandlers()] : [])
       ]);
       if (mount.request?.signal?.aborted) throw mount.request.signal.reason ?? new Error("Renderer mount was cancelled");
     }

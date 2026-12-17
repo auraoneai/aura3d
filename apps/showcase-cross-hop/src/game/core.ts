@@ -33,6 +33,9 @@ import {
   buildWoodlandTrunkSpec
 } from "../art/proceduralModels";
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
+import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
+
+let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
 import {
   IDOL_ALONG_X, IDOL_POOL_ASSET, buildIdolCritterNode, buildIdolHawkNode, idolCritterKey, idolBodyLift, idolHeight, idolPool, IDOL_GROUND_SINK, IDOL_WATERLINE,
   idolScale, vehicleWheelPoses, type IdolPoolKey
@@ -1038,6 +1041,8 @@ function buildVividScene(): unknown {
     }).position(0, -999, 0).runtime(game.runtimeNode("vfx-fb-dust"))
   );
   s.add(buildSoftSplashNode());
+  activeCrossHopLiving = createCrossHopLiving();
+  s.addMany(activeCrossHopLiving.nodes as never[]);
   s.addMany(poolNodes(false, true, V0.floor) as never[]);
   return s.toJSON();
 }
@@ -1098,6 +1103,8 @@ function buildDioramaScene(): unknown {
       .position(flat.x, b.y, flat.z).rotate(Math.PI / 2, 0, 0).scale([BACKDROP_WIDTH, 1, b.height]).runtime(game.runtimeNode(`backdrop-${i}`)));
   });
   s.add(buildSoftSplashNode());
+  activeCrossHopLiving = createCrossHopLiving();
+  s.addMany(activeCrossHopLiving.nodes as never[]);
   s.addMany(poolNodes(true) as never[]);
   return s.toJSON();
 }
@@ -2430,6 +2437,7 @@ export function syncVisuals(alpha = 1): void {
   // camera — tighter, lower chase rig: the critter reads larger, lane edges
   // frame the shot, and the horizon replaces the empty foreground.
   syncFlipbooks(frameDt);
+  activeCrossHopLiving?.step(frameDt, tr, px, pz, st.themeIdx, nodes, reducedMotion);
   if (lookMode === "diorama") {
     syncCombo();
     syncDioramaCamera(px, pz, pose.y, warn);

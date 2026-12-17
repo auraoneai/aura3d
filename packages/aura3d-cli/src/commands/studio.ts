@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (UE5 Pillar 4) — Live Browser Viewport Studio & AST Code-Sync CLI Command:
+ * Aura3D 6.4.1 (UE5 Pillar 4) — Live Browser Viewport Studio & AST Code-Sync CLI Command:
  * `aura3d studio [entry] [--port 4178] [--mcp] [--apply-patch <patch.json>] [--dry-run] [--write-diff <out.diff>]`
  *
  * Provides:

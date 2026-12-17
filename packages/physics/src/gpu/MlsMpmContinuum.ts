@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — WebGPU 100k-Particle Moving Least Squares Material Point Method (MLS-MPM) Continuum Solver.
+ * Aura3D 6.4.1 — WebGPU 100k-Particle Moving Least Squares Material Point Method (MLS-MPM) Continuum Solver.
  *
  * Implements:
  *  - Native WGSL compute kernels (`MLS_MPM_WGSL`) with 4-pass fixed-point atomic P2G / Grid-Update / G2P

@@ -44,7 +44,7 @@ import { HERO_TARGET_MAX_DIMENSION } from "./pose";
 import { PAD_CENTER, PAD_HEADING_YAW, PAD_RADIUS, PAD_Y, RING_GATES } from "./gameplay/course-data";
 import { worldHeight } from "./gameplay/terrain";
 import { bakeStatic } from "./bake";
-import { buildSeabirdFlockNode, buildWaterspoutNode } from "./coastalAtmosphere";
+import { buildPatrolShockwaveNodes, buildSeabirdFlockNode, buildWaterspoutNode } from "./coastalAtmosphere";
 import { cloudNodes, forestNodes, horizonBankNodes, landmarkNodes, seaFloorNode, seaStackNodes, terrainNodes, WORLD_VIEW_FAR } from "./world";
 
 export { WORLD_VIEW_FAR } from "./world";
@@ -151,8 +151,8 @@ const sunDir = (() => {
   return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)] as const;
 })();
 
-const OCEAN_DEEP = "#062b5c";
-const OCEAN_SHALLOW = "#0f7ea6";
+const OCEAN_DEEP = "#05224b";
+const OCEAN_SHALLOW = "#0c567d";
 const ISLAND_GROUND = islandGroundMaterial();
 /** Drone variants baked to one mesh per material (parent-local, inside each runtime group). */
 const DRONE_QUAD = bakeStatic("quad", droneParts("quad"));
@@ -227,26 +227,26 @@ export function buildPatrolScene() {
     shape: { kind: "infinite", radius: 9000 },
     height: 0,
     optics: "sierra",
-    clarity: 1.32,
-    turbidity: 0.032,
+    clarity: 1.18,
+    turbidity: 0.045,
     shallowColor: OCEAN_SHALLOW,
     deepColor: OCEAN_DEEP,
-    scatterColor: "#0a5a8c",
+    scatterColor: "#09446e",
     absorption: [0.34, 0.085, 0.038],
     waves: [
-      { directionDeg: 20, wavelength: 18, steepness: 0.11, speed: 0.82 },
-      { directionDeg: 70, wavelength: 9.5, steepness: 0.085, speed: 0.92 },
-      { directionDeg: 160, wavelength: 4.8, steepness: 0.06, speed: 1.05 },
-      { directionDeg: 250, wavelength: 2.6, steepness: 0.04, speed: 1.18 }
+      { directionDeg: 20, wavelength: 18, steepness: 0.09, speed: 0.78 },
+      { directionDeg: 70, wavelength: 9.5, steepness: 0.07, speed: 0.88 },
+      { directionDeg: 160, wavelength: 4.8, steepness: 0.05, speed: 0.96 },
+      { directionDeg: 250, wavelength: 2.6, steepness: 0.03, speed: 1.08 }
     ],
-    normalScale: 1.05,
-    normalSpeed: 0.42,
-    windStrength: 1.65,
-    sunGlint: 1.95,
-    reflectionScale: 1.15,
-    causticStrength: 0.78,
-    // Curling shoreline foam band + crisp open-ocean whitecap glints.
-    foam: { shoreDepth: 0.85, crest: 0.64 },
+    normalScale: 0.92,
+    normalSpeed: 0.36,
+    windStrength: 0.92,
+    sunGlint: 1.25,
+    reflectionScale: 0.95,
+    causticStrength: 0.04,
+    // Subtle realistic shoreline kiss — zero bright white caustic webbing or fake flat foam.
+    foam: { shoreDepth: 0.14, crest: 0.03 },
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: false, high: false, ultra: false }
   };
@@ -282,6 +282,7 @@ export function buildPatrolScene() {
     ...seaStackNodes(),
     buildWaterspoutNode(),
     buildSeabirdFlockNode(),
+    ...buildPatrolShockwaveNodes(),
     ...forestNodes(),
     ...landmarkNodes(),
     ...cloudNodes(),
@@ -533,7 +534,7 @@ export function buildPatrolScene() {
         environmentRotationDeg: 0,
         // Camera-fitted cascades: the world is far larger than one fixed box.
         key: { color: "#ffc489", intensity: 3.1, shadow: { mapSize: 2048, softness: 2.5, cascades: 2, maxDistance: 260 } },
-        rim: { color: "#ffd2a0", intensity: 1.1, azimuthDeg: SUN.azimuthDeg - 160 },
+        rim: { color: "#ffe2be", intensity: 0.22, azimuthDeg: SUN.azimuthDeg - 160 },
         // Crisp coastal aerial perspective: keeps deep-sapphire ocean & near/mid mountain cliffs razor sharp
         // while gracefully layering distant archipelago ridges into luminous horizon mist.
         fog: { color: "#b6cde0", near: 420, far: 3400, height: { mode: "linear", near: 420, far: 3400, maxOpacity: 0.68 } },

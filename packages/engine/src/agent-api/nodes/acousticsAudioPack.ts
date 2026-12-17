@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 — UE5 Pillar 7 Public Pure Builders (`audio.*` pack):
+ * Aura3D 6.4.1 — UE5 Pillar 7 Public Pure Builders (`audio.*` pack):
  *  - `audioAcoustics` (`audio.acoustics`): hybrid WebGPU/CPU raytraced spatial acoustics,
  *    Kurze–Anderson diffraction, retarded-time Doppler, 4th-order Butterworth occlusion,
  *    Eyring RT60, 0 KB native HRTF probe & FOA ambisonics rotation.

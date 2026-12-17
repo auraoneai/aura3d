@@ -1,5 +1,5 @@
 /**
- * Vault Breakers 6.4.0 visual reinvention shaders — paired GLSL ES 3.00 + WebGPU WGSL.
+ * Vault Breakers 6.4.1 visual reinvention shaders — paired GLSL ES 3.00 + WebGPU WGSL.
  *
  * 1. Warm brushed Art Deco brass sconce specular sheen (anisotropic gold + warm lamp reflection).
  * 2. Multi-bounce dispersive crystal ruby/emerald bumper jewels (chromatic Fresnel dispersion + internal caustics + hit flash).

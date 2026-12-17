@@ -721,7 +721,7 @@ export const looks = {
    * required contract provided and its flag on; forced v1 emits the node even
    * when slots are stubbed (the handler then records `capability-degraded`).
    * Callers that pass `options` get the union type (v1 emission is opt-in).
-   * Also supports 6.4.0 NPR presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`,
+   * Also supports 6.4.1 NPR presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`,
    * `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`) and Edinburgh/Sunfall
    * optical daylight presets (`after-rain-white` .. `after-rain-loch`, `sunfall-cinema`).
    */
@@ -764,13 +764,13 @@ export const looks = {
 
   /** World-pinned stylized look modes (`painted-valley | oil-paint | watercolour | dither-ps1 | after-rain-calton`). */
   stylized: looksStylized,
-  /** Aura3D 6.4.0 — NPR stylized look presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`). */
+  /** Aura3D 6.4.1 — NPR stylized look presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`). */
   npr: (presetId: NprLookPresetId, overrides?: AuraNprPresetOptions): AuraNprLookBuilder =>
     requireLooksV64Extension("npr")(presetId, overrides),
-  /** Aura3D 6.4.0 — Dual-HDRI Edinburgh after-rain & `sunfall-cinema` optical daylight look presets. */
+  /** Aura3D 6.4.1 — Dual-HDRI Edinburgh after-rain & `sunfall-cinema` optical daylight look presets. */
   edinburgh: (preset: EdinburghOpticsPresetId, options?: AuraEdinburghLookOptions): AuraEdinburghLookBuilder =>
     requireLooksV64Extension("edinburgh")(preset, options),
-  /** Aura3D 6.4.0 — Crisp 3D pixel-art post pass with palette quantization & crease outlines. */
+  /** Aura3D 6.4.1 — Crisp 3D pixel-art post pass with palette quantization & crease outlines. */
   pixelArt3D: (options?: AuraPixelArt3DOptions): AuraPixelArt3DPass =>
     requireLooksV64Extension("pixelArt3D")(options),
 

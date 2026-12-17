@@ -1,5 +1,5 @@
 import {
-  camera, effects, environments, game, instances, lights, material, model, primitives, scene, sky,
+  camera, effects, environments, game, geometry, group, instances, lights, material, model, prefabs, primitives, scene, sky,
   type AuraTransformSpec, type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "./aura-assets";
@@ -367,6 +367,98 @@ export function buildStage() {
     receiveShadow: false
   }));
 
+  // 6.4.1 material.parallaxRoom lit apartment window bays mounted on the closest flanking facades along the corridor
+  const apartmentBayQuad = geometry.define({
+    positions: new Float32Array([-2.6, -2.4, 0, 2.6, -2.4, 0, 2.6, 2.4, 0, -2.6, 2.4, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: new Float32Array([0, 0, 3, 0, 3, 2, 0, 2]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3])
+  });
+  const apartmentBays: readonly { readonly id: string; readonly pos: AuraVec3; readonly yaw: number; readonly seed: number }[] = [
+    { id: "ember-parallax-bay-0", pos: [-13.32, 4.9, -13.5], yaw: Math.PI / 2, seed: 3101 },
+    { id: "ember-parallax-bay-1", pos: [-14.42, 5.6, -25.5], yaw: Math.PI / 2, seed: 3137 },
+    { id: "ember-parallax-bay-2", pos: [12.82, 5.1, -11.5], yaw: -Math.PI / 2, seed: 3181 },
+    { id: "ember-parallax-bay-3", pos: [13.32, 5.8, -24.0], yaw: -Math.PI / 2, seed: 3217 }
+  ];
+  for (const bay of apartmentBays) {
+    stage.add(
+      geometry.custom(apartmentBayQuad, {
+        name: bay.id,
+        position: bay.pos,
+        rotation: [0, bay.yaw, 0],
+        material: material.parallaxRoom({
+          grid: [4, 4],
+          depth: 1.25,
+          blinds: 0.28,
+          mullions: [2, 2],
+          nightLitRatio: 0.78,
+          midPlane: true,
+          midPlaneDepth: 0.48,
+          seed: bay.seed,
+          glassRoughness: 0.08,
+          glassIor: 1.52
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+  }
+
+  // 6.4.1 prefabs.neonSign warm street-market / lantern-district neon signage (real 3D tube strokes, tubeLight: false preserves 2-light contract)
+  const marketNeonSpecs = [
+    { id: "ember-neon-market", text: "MARKET", color: "#ff9636", pos: [-6.4, 3.65, -4.6] as AuraVec3, yaw: 0.48, seed: 411 },
+    { id: "ember-neon-lantern", text: "LANTERN", color: "#ff6d42", pos: [6.4, 2.55, -13.2] as AuraVec3, yaw: -0.44, seed: 433 }
+  ] as const;
+  for (const cfg of marketNeonSpecs) {
+    const neon = prefabs.neonSign({
+      text: cfg.text,
+      color: cfg.color,
+      flicker: "buzz",
+      emissive: 3.4,
+      letterHeight: 0.52,
+      tubeRadius: 0.018,
+      backingFrame: true,
+      tubeLight: false,
+      seed: cfg.seed
+    });
+    const { tubeGeometry, backingGeometry } = neon.spec;
+    const signParts = [
+      ...(backingGeometry
+        ? [
+            geometry.custom(
+              geometry.define({
+                positions: backingGeometry.positions,
+                normals: backingGeometry.normals,
+                uvs: backingGeometry.uvs,
+                indices: backingGeometry.indices
+              }),
+              {
+                name: `${cfg.id}-backing`,
+                material: deckMaterials.black,
+                castShadow: false,
+                receiveShadow: false
+              }
+            )
+          ]
+        : []),
+      geometry.custom(
+        geometry.define({
+          positions: tubeGeometry.positions,
+          normals: tubeGeometry.normals,
+          uvs: tubeGeometry.uvs,
+          indices: tubeGeometry.indices
+        }),
+        {
+          name: `${cfg.id}-tubes`,
+          material: material.emissive({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 3.1, practical: true }),
+          castShadow: false,
+          receiveShadow: false
+        }
+      )
+    ];
+    stage.add(group(cfg.id, signParts, { position: cfg.pos, rotation: [0, cfg.yaw, 0] }));
+  }
+
   // Crisp glowing industrial freight terminal neon & LED signage (catches calibrated anamorphic bloom).
   stage.add(buildTerminalNeonSign({
     name: "portside pier neon sign",
@@ -501,6 +593,43 @@ export function buildStage() {
     receiveShadow: false,
     frustumCulled: false
   }));
+
+  // 6.4.1 world.fireflies floating warm embers (56 Kuramoto oscillators in 1 instanced draw)
+  stage.add(
+    instances
+      .sphere({
+        name: "ember-warm-fireflies",
+        size: 0.085,
+        params: { widthSegments: 5, heightSegments: 4 },
+        transforms: Array.from({ length: 56 }, (_, i) => ({
+          position: [((i % 7) - 3) * 1.4, 0.8 + (i % 5) * 0.65, 2 - Math.floor(i / 2) * 1.1] as AuraVec3
+        })),
+        material: material.emissive({ color: "#ffa242", emissive: "#ff6d1f", emissiveIntensity: 3.2, practical: true }),
+        castShadow: false,
+        receiveShadow: false,
+        frustumCulled: false
+      })
+      .runtime(game.runtimeNode("ember-warm-fireflies"))
+  );
+
+  // 6.4.1 world.leaves drifting warm lantern-district autumn leaves (48 leaves in 1 instanced draw)
+  const emberLeafPalette = ["#d96b27", "#c4421d", "#e6a435", "#9f3a1e"] as const;
+  stage.add(
+    instances
+      .plane({
+        name: "ember-drifting-leaves",
+        size: [0.15, 1, 0.12],
+        transforms: Array.from({ length: 48 }, (_, i) => ({
+          position: [((i % 6) - 2.5) * 1.8, 1.2 + (i % 4) * 0.85, 2 - Math.floor(i / 2) * 1.2] as AuraVec3
+        })),
+        colors: Array.from({ length: 48 }, (_, i) => emberLeafPalette[i % emberLeafPalette.length]!),
+        material: material.pbr({ color: "#ffffff", roughness: 0.72, metalness: 0.0, doubleSided: true }),
+        castShadow: false,
+        receiveShadow: false,
+        frustumCulled: false
+      })
+      .runtime(game.runtimeNode("ember-drifting-leaves"))
+  );
 
   for (const [key, transforms] of batches) {
     stage.add(instances.box({

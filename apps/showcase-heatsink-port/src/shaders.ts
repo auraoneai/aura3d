@@ -339,7 +339,7 @@ float ridged(vec2 p) {
   for (int i = 0; i < 3; i++) { s += a * (1.0 - abs(vnoise(p) * 2.0 - 1.0)); p = p * 2.07 + 11.3; a *= 0.5; }
   return s * 1.15;
 }
-// 6.4.0 Non-repeating hex-jittered tile sample: blends rotated noise cells with per-cell hash offset to eliminate tiling.
+// 6.4.1 Non-repeating hex-jittered tile sample: blends rotated noise cells with per-cell hash offset to eliminate tiling.
 float hexRock(vec2 p) {
   vec2 cell = floor(p * 0.065);
   float h = hash21(cell);
@@ -585,7 +585,7 @@ void main() {
   outColor = vec4(col * alpha, alpha);
 }`;
 
-/** 6.4.0 Subtle rising thermal heat-haze shimmer columns flanking outer reactor rails & canyon thermal vents. */
+/** 6.4.1 Subtle rising thermal heat-haze shimmer columns flanking outer reactor rails & canyon thermal vents. */
 export const THERMAL_HAZE_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;
@@ -627,7 +627,7 @@ void main() {
   outColor = vec4(col * a * 1.45, a);
 }`;
 
-/** 6.4.0 Depth-bouncing incandescent plasma vent sparks erupting along canyon walls & bouncing off the canyon floor. */
+/** 6.4.1 Depth-bouncing incandescent plasma vent sparks erupting along canyon walls & bouncing off the canyon floor. */
 export const PLASMA_SPARKS_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vHeat;

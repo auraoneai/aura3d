@@ -1,5 +1,5 @@
 /**
- * Ramayan 6.4.0 Flagship Environmental Storytelling & VFX Primitives:
+ * Ramayan 6.4.1 Flagship Environmental Storytelling & VFX Primitives:
  * 1. Volumetric backlit river-headwaters waterfall (dual-curtain animated GLSL + WGSL white-water cascade,
  *    boiling plunge-pool ripples, sunlit mist spray plume, and carved sandstone framing cheeks).
  * 2. Ancient Deccan weathered terracotta-sandstone viaduct arches & ridge ruin silhouettes (1 batched draw).

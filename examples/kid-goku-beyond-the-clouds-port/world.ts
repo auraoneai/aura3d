@@ -475,7 +475,7 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
     cullables.push({ id: torii.name, centre: torii.pos, radius: 12, range: 380 });
     drawNodes++;
   }
-  /* 6.4.0 Branching storm-gate lightning arcs spanning the sanctuary gates & crackling storm overhead */
+  /* 6.4.1 Branching storm-gate lightning arcs spanning the sanctuary gates & crackling storm overhead */
   if (toriiPlacements.length > 0) {
     const arcCount = toriiPlacements.length;
     const lPos = new Float32Array(arcCount * 4 * 3);
@@ -514,7 +514,7 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
     }).runtime({ id: "storm-gate-lightning" }));
     drawNodes++;
   }
-  /* 6.4.0 Soaring sky bird flock circling high above the valley cliffs & bright cumulus track */
+  /* 6.4.1 Soaring sky bird flock circling high above the valley cliffs & bright cumulus track */
   {
     const birdCount = 44;
     const bPos = new Float32Array(birdCount * 8 * 3);

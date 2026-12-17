@@ -501,7 +501,7 @@ export const THREAT_FRAGMENT_WGSL = stage([], /* wgsl */ `
   return vec4<f32>(col, clamp(mask * (0.68 + 0.28 * aura.u_glow), 0.0, 1.0));
 }`);
 
-/** 6.4.0 SAKURA_PETALS WGSL twin. */
+/** 6.4.1 SAKURA_PETALS WGSL twin. */
 export const SAKURA_PETALS_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
 struct SakuraVarying {
   @builtin(position) position: vec4<f32>,
@@ -555,7 +555,7 @@ export const SAKURA_PETALS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
   return vec4<f32>(col, edge * aura.u_sakuraStrength * 0.92);
 }`);
 
-/** 6.4.0 SHOJI_WINDOW WGSL twin. */
+/** 6.4.1 SHOJI_WINDOW WGSL twin. */
 export const SHOJI_WINDOW_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
 struct ShojiVarying {
   @builtin(position) position: vec4<f32>,
@@ -607,7 +607,7 @@ export const SHOJI_WINDOW_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
   return vec4<f32>(col, 1.0);
 }`);
 
-/** 6.4.0 BLADE_CLASH WGSL twin. */
+/** 6.4.1 BLADE_CLASH WGSL twin. */
 export const BLADE_CLASH_VERTEX_WGSL = stage([CLIP, POW], /* wgsl */ `
 struct ClashVarying {
   @builtin(position) position: vec4<f32>,

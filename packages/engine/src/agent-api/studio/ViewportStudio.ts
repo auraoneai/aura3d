@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.0 (UE5 Pillar 4) — Live Browser Viewport Studio & AST Code-Sync Inspector.
+ * Aura3D 6.4.1 (UE5 Pillar 4) — Live Browser Viewport Studio & AST Code-Sync Inspector.
  *
  * Unified undoable command bus (`StudioCommandStack`) shared by human viewport actions & AI MCP
  * calls, non-destructive `ScenePatch` serialization, auto-reflected component inspector

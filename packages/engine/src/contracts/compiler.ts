@@ -32,7 +32,11 @@ export interface AuraNodeKindMap { model: unknown; primitive: unknown; group: un
   // "parity-not-implemented" until the lane's real handler lands.
   line: unknown; points: unknown; sprite: unknown; batched: unknown;
   // AD-15 (P2): lens flare — compiled per frame by `compiler/lensFlare.ts` (camera-dependent).
-  lensflare: unknown; "gaussian-splat": unknown; "scalar-volume": unknown; }
+  lensflare: unknown; "gaussian-splat": unknown; "scalar-volume": unknown;
+  // 6.4.1: declarative world, urban, weather, and PCG builders (`compiler/v64WorldHandlers.ts`).
+  "living-flock": unknown; "living-fireflies": unknown; "living-leaves": unknown; "living-understory": unknown; "living-crowd": unknown;
+  flowerMeadow: unknown; "neon-sign": unknown; branchingLightning: unknown; snowCover: unknown; aeolianSurface: unknown;
+  "pcg-biome-graph": unknown; pcg: unknown; }
 
 export interface AnyNodeHandler {
   readonly kind: string;

@@ -6,8 +6,8 @@
 // venue's post nodes. applyVenue still re-tints and toggles the dressing handles (null-safe) after a rebuild.
 
 import {
-  camera, decals, effects, game, geometry, instances, lights, looks, material, primitives, scene, sky, surfaces as engineSurfaces,
-  type AuraAssetRef, type AuraLookOverrides
+  camera, decals, effects, game, geometry, instances, lights, looks, material, primitives, scene, sky, surfaces as engineSurfaces, world,
+  type AuraAssetRef, type AuraColor, type AuraLookOverrides, type AuraTransformSpec
 } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "../aura-assets-v2";
@@ -571,7 +571,7 @@ function buildPolarAuroraCurtainGeometry(width: number, height: number, archDept
 }
 
 /**
- * FC47-V2 + 6.4.0: three animated aurora ribbons (`effects.auroraRibbon`) plus dual-backend GLSL+WGSL
+ * FC47-V2 + 6.4.1: three animated aurora ribbons (`effects.auroraRibbon`) plus dual-backend GLSL+WGSL
  * shimmering polar aurora curtains arching over the Glacier arena. Reduced motion cuts sway and shimmer to 30%.
  */
 export function auroraNodes(reducedMotion = false): any[] {
@@ -602,7 +602,33 @@ export function auroraNodes(reducedMotion = false): any[] {
       receiveShadow: false
     }).position(-8, 21.5, -(PITCH_HZ + 35)).runtime(gameRuntime("fc-glacier-polar-veil-1"))
   ];
-  return [...ribbons, ...veils];
+  const skyAuroraNode = sky.aurora({
+    name: "fc-glacier-sky-aurora",
+    mode: "ribbon",
+    intensity: 1.45,
+    altitude: 112,
+    speed: 0.8 * motion,
+    groundTint: 0.42,
+    colors: ["#3ef2a4", "#32c8e8", "#8b64ff"]
+  });
+  return [...ribbons, ...veils, skyAuroraNode];
+}
+
+function nightSkyAuroraNode(venue: VenueId, reducedMotion = false): any | null {
+  if (venue === "glacier") return null; // Glacier mounts its full auroraNodes() above
+  if (venue !== "munich" && venue !== "kyoto") return null;
+  const motion = reducedMotion ? 0.25 : 1;
+  return sky.aurora({
+    name: `fc-night-sky-aurora-${venue}`,
+    mode: "ribbon",
+    intensity: 0.44,
+    altitude: 135,
+    speed: 0.55 * motion,
+    groundTint: 0.12,
+    colors: venue === "kyoto"
+      ? ["#d67cb8", "#6d8fe0", "#4bb8d4"]
+      : ["#4fc6e8", "#3d9ad4", "#6b7ce0"]
+  });
 }
 
 export function atmosphereNodes(venue: VenueId, opts: FcSceneOptions = {}): any[] {
@@ -636,6 +662,8 @@ export function atmosphereNodes(venue: VenueId, opts: FcSceneOptions = {}): any[
     }
     nodes.push(...weatherNodes(hl.weather, reducedMotion, false));
     if (VENUES[venue].aurora) nodes.push(...auroraNodes(reducedMotion));
+    const nightAurora = nightSkyAuroraNode(venue, reducedMotion);
+    if (nightAurora) nodes.push(nightAurora);
     nodes.push(effects.vignette({ name: "fc-vignette", intensity: hl.vignette }));
     if (hl.grain > 0) nodes.push(effects.filmGrain({ name: "fc-grain", intensity: hl.grain }));
     if (hl.chromaticAberration > 0 && !reducedMotion) nodes.push(effects.chromaticAberration({ name: "fc-ca", intensity: hl.chromaticAberration }));
@@ -649,6 +677,8 @@ export function atmosphereNodes(venue: VenueId, opts: FcSceneOptions = {}): any[
   }
   nodes.push(...weatherNodes(vl.weather, reducedMotion));
   if (VENUES[venue].aurora) nodes.push(...auroraNodes(reducedMotion));
+  const nightAurora = nightSkyAuroraNode(venue, reducedMotion);
+  if (nightAurora) nodes.push(nightAurora);
   if (vl.shafts > 0) {
     // FC47-S2: haze shafts from the main-stand flood (S4 god rays; off below Medium, the cones are the Low cue)
     nodes.push(effects.volumetricFog({
@@ -743,7 +773,7 @@ export function surfaceMaterials(v: VenueSpec, mode?: FcLookMode) {
     return {
       ground: material.pbr({ color: v.ground, roughness: 0.96 }),
       apron: material.pbr({ color: v.apron, roughness: 0.88 }),
-      // 6.4.0 FIFA-broadcast mowed turf shader (paired GLSL 300 es + WGSL) with real PCSS cast shadows (`#include <a3d_shadow>`),
+      // 6.4.1 FIFA-broadcast mowed turf shader (paired GLSL 300 es + WGSL) with real PCSS cast shadows (`#include <a3d_shadow>`),
       // crisp 10-band alternating mower stripes, opposing blade-lean normal anisotropy, micro-blade sheen, and floodlight pools.
       pitch: hl.surface === "grass"
         ? material.custom(pitchTurfShaderSpec({
@@ -869,6 +899,19 @@ export function centreCircleTransforms(): { position: [number, number, number]; 
 type FcClothBuilder = ReturnType<typeof effects.cloth>;
 interface FcGoalClothEntry { readonly side: -1 | 1; readonly id: string; readonly cloth: FcClothBuilder }
 interface FcFlagClothEntry { readonly id: string; readonly cloth: FcClothBuilder }
+
+interface FcLivingCrowdEntry {
+  readonly id: string;
+  readonly crowd: ReturnType<typeof world.crowd>;
+  readonly transforms: AuraTransformSpec[];
+  readonly colors: AuraColor[];
+}
+let builtLivingCrowd: FcLivingCrowdEntry | null = null;
+
+function fcRgbToHex(r: number, g: number, b: number): AuraColor {
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0");
+  return `#${ch(r)}${ch(g)}${ch(b)}`;
+}
 
 let builtGoalClothNets: FcGoalClothEntry[] = [];
 let builtCornerClothFlags: FcFlagClothEntry[] = [];
@@ -1190,13 +1233,37 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
     );
   }
 
-  /* ---- Perimeter LED hoarding ribbon: one instanced sculpted cabinet batch (4 perimeter boards in 1 draw call) ---- */
+  /* ---- Perimeter LED hoarding ribbon: one instanced sculpted cabinet batch + v6.4.1 material.ledBillboard pitch-side displays ---- */
   const hoardingMat = isHybrid
     ? material.custom(hoardingLedShaderSpec(v.hoarding, v.accent))
     : material.emissive({ color: v.hoarding, emissive: v.accent, emissiveIntensity: 0.38, practical: true });
   nodes.push(
     instances.custom(buildHoardingCabinetGeometry(), { name: "fc-hoardings", transforms: hoardingTransforms(), material: hoardingMat, castShadow: false })
       .runtime(gameRuntime("fc-hoardings"))
+  );
+  const ledBoardMat = material.ledBillboard({
+    pixelPitch: 7.5,
+    scanlines: 0.32,
+    glitch: 0.08,
+    emissiveIntensity: 1.65,
+    accentColor: v.accent,
+    seed: 404 + v.id.length * 19
+  });
+  nodes.push(
+    primitives.plane({
+      name: "fc-led-billboard-left",
+      size: [24, 1.05],
+      material: ledBoardMat,
+      castShadow: false,
+      receiveShadow: false
+    }).position(-15.5, 0.62, -(PITCH_HZ + 2.02)).runtime(gameRuntime("fc-led-billboard-left")),
+    primitives.plane({
+      name: "fc-led-billboard-right",
+      size: [24, 1.05],
+      material: ledBoardMat,
+      castShadow: false,
+      receiveShadow: false
+    }).position(15.5, 0.62, -(PITCH_HZ + 2.02)).runtime(gameRuntime("fc-led-billboard-right"))
   );
 
   /* ---- Bleacher bowl: the venue's stepped tiers as one instanced batch (preserves exact venue tier counts) ---- */
@@ -1307,6 +1374,60 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
         material: legMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd-legs"))
+    );
+
+    // Aura3D 6.4.1 `world.crowd` cheering spectators in the upper stand concourse (156 seats, 1 draw call)
+    const upperSeats: [number, number, number][] = [];
+    const topTier = Math.max(0, tiers - 1);
+    const upperY = 0.96 + (topTier + 1) * 1.28;
+    const upperFarZ = -(PITCH_HZ + 4.8 + (topTier + 1) * 2.15);
+    const upperSideX = PITCH_HX + 4.8 + (topTier + 1) * 2.15;
+    for (let i = 0; i < 84; i += 1) {
+      const x = -(PITCH_HX + 2.5) + ((PITCH_HX + 2.5) * 2 * i) / 83;
+      upperSeats.push([x, upperY + (i % 2) * 0.48, upperFarZ - (i % 2) * 1.1]);
+    }
+    for (let i = 0; i < 36; i += 1) {
+      const z = -PITCH_HZ + (PITCH_HZ * 2 * i) / 35;
+      upperSeats.push([-upperSideX, upperY, z]);
+      upperSeats.push([upperSideX, upperY, z]);
+    }
+    const livingCrowd = world.crowd({
+      seats: upperSeats,
+      clips: ["idle", "cheer", "wave"],
+      mode: "vat",
+      excitement: 0.42,
+      seed: 64010 + v.id.length * 37
+    });
+    const ctrl = livingCrowd.controller;
+    const proxy = livingCrowd.handle.proxyMesh;
+    const proxyGeo = geometry.define({
+      positions: proxy.positions,
+      normals: proxy.normals,
+      uvs: proxy.uvs,
+      indices: proxy.indices
+    });
+    const livingTransforms: AuraTransformSpec[] = new Array(ctrl.count);
+    const livingColors: AuraColor[] = new Array(ctrl.count);
+    for (let i = 0; i < ctrl.count; i += 1) {
+      const i3 = i * 3;
+      const sc = ctrl.scales[i]!;
+      livingTransforms[i] = {
+        position: [ctrl.positions[i3]!, ctrl.positions[i3 + 1]!, ctrl.positions[i3 + 2]!],
+        rotation: [0, ctrl.yaws[i]!, 0],
+        scale: [sc, sc, sc]
+      };
+      livingColors[i] = fcRgbToHex(ctrl.tints[i3]!, ctrl.tints[i3 + 1]!, ctrl.tints[i3 + 2]!);
+    }
+    builtLivingCrowd = { id: "fc-living-crowd", crowd: livingCrowd, transforms: livingTransforms, colors: livingColors };
+    nodes.push(
+      instances.custom(proxyGeo, {
+        name: "fc-living-crowd",
+        transforms: livingTransforms,
+        colors: livingColors,
+        material: material.pbr({ color: "#ffffff", roughness: 0.78 }),
+        castShadow: false,
+        receiveShadow: false
+      }).runtime(gameRuntime("fc-living-crowd"))
     );
   }
 
@@ -1498,6 +1619,7 @@ export const ATHLETE_IDS = [
 /** Full scene graph — the venue look first (per look-recipes), then world, atmosphere and post. */
 export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {}) {
   builtGoalClothNets = [];
+  builtLivingCrowd = null;
   builtCornerClothFlags = [];
   buildIdol = opts.idol ?? idolBodiesEnabled();
   const v = VENUES[venue];
@@ -1615,6 +1737,7 @@ export interface WorldHandles {
   netBacks: any[];
   goalClothNets?: { readonly side: -1 | 1; readonly cloth: FcClothBuilder; readonly handle: any }[];
   cornerClothFlags?: { readonly cloth: FcClothBuilder; readonly handle: any }[];
+  livingCrowd?: { readonly entry: FcLivingCrowdEntry; readonly handle: any } | null;
   goalRing: any;
   turfSprayCard: any;
   goalSparks: any[];
@@ -1661,6 +1784,7 @@ export function resolveWorld(app: any): WorldHandles {
     netBacks: [tryReq(app, "net-back--1"), tryReq(app, "net-back-1")],
     goalClothNets: builtGoalClothNets.map((entry) => ({ side: entry.side, cloth: entry.cloth, handle: tryReq(app, entry.id) })),
     cornerClothFlags: builtCornerClothFlags.map((entry) => ({ cloth: entry.cloth, handle: tryReq(app, entry.id) })),
+    livingCrowd: builtLivingCrowd ? { entry: builtLivingCrowd, handle: tryReq(app, builtLivingCrowd.id) } : null,
     goalRing: tryReq(app, "fc-goal-ring"),
     turfSprayCard: tryReq(app, "fc-turf-spray-card"),
     goalSparks: [tryReq(app, "fc-goal-sparks-l"), tryReq(app, "fc-goal-sparks-r")],
@@ -1848,6 +1972,32 @@ export function tickWorld(
         flag.handle?.updateAttribute?.("position", { array: flag.cloth.simulation.positions, skipBoundsRefresh: true });
         flag.handle?.updateAttribute?.("normal", { array: flag.cloth.simulation.normals, skipBoundsRefresh: true });
       } catch { /* mock handle */ }
+    }
+    if (h.livingCrowd?.handle) {
+      const lc = h.livingCrowd.entry;
+      const ctrl = lc.crowd.controller;
+      ctrl.setExcitement(cheer ? 0.96 : 0.38);
+      if (cheer && !(h as any)._waveFired) {
+        (h as any)._waveFired = true;
+        ctrl.triggerStadiumWave(0, 1.8, 0.8);
+      } else if (!cheer) {
+        (h as any)._waveFired = false;
+      }
+      lc.crowd.step(clothDt);
+      for (let i = 0; i < ctrl.count; i += 1) {
+        const i3 = i * 3;
+        const sc = ctrl.scales[i]!;
+        const bw = ctrl.blendWeights[i]!;
+        const ph = ctrl.phaseOffsets[i]!;
+        const hop = Math.abs(Math.sin(t * (3.2 + bw * 3.5) + ph)) * (0.06 + bw * 0.24);
+        const stretch = 1 + hop * 0.38;
+        lc.transforms[i] = {
+          position: [ctrl.positions[i3]!, ctrl.positions[i3 + 1]! + hop, ctrl.positions[i3 + 2]!],
+          rotation: [0, ctrl.yaws[i]!, Math.sin(t * 2.8 + ph) * 0.06 * bw],
+          scale: [sc, sc * stretch, sc]
+        };
+      }
+      h.livingCrowd.handle.setInstances?.(lc.transforms, lc.colors);
     }
   }
   if (g !== 0 && k > 0) {

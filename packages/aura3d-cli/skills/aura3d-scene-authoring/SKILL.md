@@ -46,7 +46,7 @@ look renders flat on a void.
    lock X/Y/Z metric proportions and silhouette bounds before coding geometry;
    for externally clocked previews follow [6.1 stage timing](../aura3d-core/references/pitfalls.md).
 2. Pick the starting point in order: a template, a scene kit, `prefabs.*`
-   (including pure-code editable `prefabs.articulated` rigs), 6.4.0 world/render
+   (including pure-code editable `prefabs.articulated` rigs), 6.4.1 world/render
    builders (`world.pcg` biome/spline DAGs + SDF road/river exclusions, `world.tree`
    botanical alpha-cutout canopies & dappled shadows, `material.hexTile`,
    `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm`,

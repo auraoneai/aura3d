@@ -1,5 +1,5 @@
 /**
- * IRON CROWN — 6.4.0 Colosseum Visual Reinvention Module.
+ * IRON CROWN — 6.4.1 Colosseum Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) visual upgrades:
  * - Warm golden brazier firelight bounce onto the reflective veined marble arena floor
@@ -8,12 +8,17 @@
  * - Directional 3D blade-clash spark streak pool for hits, parries & dramatic slow-mo KO finishes
  */
 import {
+  effects,
   geometry,
+  instances,
   material,
   primitives,
+  world,
+  type AuraColor,
   type AuraMaterialSpec,
   type AuraRuntimeNodeHandle,
-  type AuraSceneNode
+  type AuraSceneNode,
+  type AuraTransformSpec
 } from "@aura3d/engine";
 import { WGSL_CLIP, WGSL_MATH, WGSL_NOISE, wgslStage } from "../../../showcase-port-shared/wgsl-twins";
 import type { IronStage } from "./stages";
@@ -640,4 +645,368 @@ export class BladeClashSparkPool {
       this.resolve(s.id)?.setPosition(0, -40, 0);
     }
   }
+}
+
+/* ========================================================================== */
+/* 5. Aura3D 6.4.1 Living Arena Crowd (`world.crowd`)                         */
+/* ========================================================================== */
+
+export const ARENA_CROWD_ID = "ic-living-crowd";
+
+interface ArenaCrowdRuntime {
+  readonly crowd: ReturnType<typeof world.crowd>;
+  readonly transforms: AuraTransformSpec[];
+  readonly baseY: Float32Array;
+  elapsed: number;
+  excitementTarget: number;
+}
+
+let activeArenaCrowd: ArenaCrowdRuntime | null = null;
+
+function buildArenaStandSeats(stageId: IronStage["id"]): readonly [number, number, number][] {
+  const seats: [number, number, number][] = [];
+  // Tiered upper amphitheater gallery & flanking colosseum stands framing the throne without blocking fighters
+  const tiers: readonly { readonly z: number; readonly y: number; readonly count: number; readonly xSpan: number; readonly centerGap: number }[] =
+    stageId === "colosseum-ruins"
+      ? [
+          { z: -6.4, y: 1.05, count: 32, xSpan: 11.2, centerGap: 1.5 },
+          { z: -7.9, y: 1.72, count: 40, xSpan: 12.6, centerGap: 1.1 },
+          { z: -9.4, y: 2.42, count: 48, xSpan: 13.8, centerGap: 0.0 }
+        ]
+      : [
+          { z: -6.35, y: 0.72, count: 30, xSpan: 11.4, centerGap: 2.4 },
+          { z: -7.65, y: 1.32, count: 42, xSpan: 12.4, centerGap: 1.6 },
+          { z: -10.35, y: 2.28, count: 48, xSpan: 13.4, centerGap: 0.0 }
+        ];
+  for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+    const tier = tiers[tIdx]!;
+    for (let i = 0; i < tier.count; i += 1) {
+      const u = tier.count > 1 ? i / (tier.count - 1) : 0.5;
+      const x = (u * 2 - 1) * tier.xSpan;
+      if (Math.abs(x) < tier.centerGap) continue;
+      const jitter = Math.sin(i * 12.9898 + tIdx * 78.233) * 0.16;
+      const arcZ = tier.z + (x * x) * 0.012;
+      seats.push([x + jitter, tier.y, arcZ]);
+    }
+  }
+  return seats;
+}
+
+function syncArenaCrowdTransforms(rt: ArenaCrowdRuntime): void {
+  const { positions, yaws, blendWeights, phaseOffsets, scales, count } = rt.crowd.controller;
+  const t = rt.elapsed;
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const x = positions[o] ?? 0;
+    const baseY = rt.baseY[i] ?? positions[o + 1] ?? 1.0;
+    const z = positions[o + 2] ?? -8.0;
+    const blend = blendWeights[i] ?? 0.3;
+    const phase = phaseOffsets[i] ?? i * 0.37;
+    const s = (scales[i] ?? 1) * 0.88;
+    const cheerHop = Math.max(0, Math.sin(t * (3.2 + blend * 4.8) + phase)) * (0.04 + blend * 0.22);
+    const lean = Math.sin(t * (2.4 + blend * 3.2) + phase * 1.3) * (0.04 + blend * 0.12);
+    const yaw = yaws[i] ?? -Math.atan2(x, Math.abs(z) + 1);
+    rt.transforms[i] = {
+      position: [x, baseY + cheerHop, z],
+      rotation: [lean * 0.45, yaw, lean],
+      scale: [s, s * (1 + cheerHop * 0.28), s]
+    };
+  }
+}
+
+/**
+ * Builds ~112 animated cheering arena spectators in the background stands powered by
+ * Aura3D 6.4.1 `world.crowd` (single instanced draw call using `crowd.handle.proxyMesh`).
+ */
+export function arenaSpectatorCrowdNodes(stageId: IronStage["id"]): AuraSceneNode[] {
+  if (stageId !== "crown-arena" && stageId !== "colosseum-ruins") {
+    activeArenaCrowd = null;
+    return [];
+  }
+  const seats = buildArenaStandSeats(stageId);
+  const crowd = world.crowd({
+    name: "iron-crown-arena-spectators",
+    seats,
+    clips: ["idle", "cheer", "wave"],
+    excitement: 0.42,
+    seed: 6420
+  });
+  const count = crowd.controller.count;
+  const baseY = new Float32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    baseY[i] = seats[i]?.[1] ?? crowd.controller.positions[i * 3 + 1] ?? 1.0;
+  }
+  const transforms: AuraTransformSpec[] = Array.from({ length: count }, (_, i) => ({
+    position: [seats[i]![0], seats[i]![1], seats[i]![2]] as [number, number, number],
+    rotation: [0, 0, 0] as [number, number, number],
+    scale: [0.88, 0.88, 0.88] as [number, number, number]
+  }));
+  activeArenaCrowd = { crowd, transforms, baseY, elapsed: 0, excitementTarget: 0.42 };
+  syncArenaCrowdTransforms(activeArenaCrowd);
+
+  const palette: readonly AuraColor[] = [
+    "#5c1d24",
+    "#3a2634",
+    "#6b4722",
+    "#2c2e42",
+    "#782b24",
+    "#473428"
+  ];
+  const colors: AuraColor[] = Array.from({ length: count }, (_, i) => palette[(i * 7 + (i % 5)) % palette.length]!);
+  const proxy = crowd.handle.proxyMesh;
+  const spectatorGeo = geometry.define({
+    positions: Array.from(proxy.positions),
+    normals: Array.from(proxy.normals),
+    uvs: Array.from(proxy.uvs),
+    indices: Array.from(proxy.indices)
+  });
+
+  return [
+    instances
+      .custom(spectatorGeo, {
+        name: "iron crown cheering arena spectators",
+        transforms: transforms.map((tr) => ({ ...tr })),
+        colors,
+        material: material.pbr({
+          name: "arena spectator tunics",
+          color: "#d8ccb8",
+          roughness: 0.88,
+          metallic: 0.04,
+          clearcoat: 0
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime({ id: ARENA_CROWD_ID })
+      .toJSON()
+  ];
+}
+
+/** Spikes arena crowd excitement & optionally fires a travelling stadium wave on heavy strikes / KOs. */
+export function exciteArenaSpectatorCrowd(level: number, triggerWave = false): void {
+  if (!activeArenaCrowd) return;
+  const clamped = Math.max(0.25, Math.min(1, level));
+  activeArenaCrowd.excitementTarget = Math.max(activeArenaCrowd.excitementTarget, clamped);
+  activeArenaCrowd.crowd.handle.setExcitement(activeArenaCrowd.excitementTarget);
+  if (triggerWave) {
+    activeArenaCrowd.crowd.handle.triggerStadiumWave(-Math.PI * 0.75, 2.2, 0.85);
+  }
+}
+
+/** Steps the `world.crowd` cheering arena spectators and uploads instanced matrices. */
+export function stepArenaSpectatorCrowd(
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined,
+  dt: number,
+  reducedMotion: boolean
+): void {
+  if (!activeArenaCrowd || reducedMotion) return;
+  const stepDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
+  if (stepDt <= 0) return;
+  activeArenaCrowd.elapsed += stepDt;
+  // Settle crowd hype smoothly back to baseline cheer after big strikes / KOs
+  activeArenaCrowd.excitementTarget = Math.max(0.38, activeArenaCrowd.excitementTarget - stepDt * 0.22);
+  activeArenaCrowd.crowd.handle.setExcitement(activeArenaCrowd.excitementTarget);
+  activeArenaCrowd.crowd.step(stepDt);
+  syncArenaCrowdTransforms(activeArenaCrowd);
+  resolve(ARENA_CROWD_ID)?.setInstances?.(activeArenaCrowd.transforms);
+}
+
+/* ========================================================================== */
+/* 6. Aura3D 6.4.1 Heavy Strike & KO Shockwaves (`effects.shockwave`)         */
+/* ========================================================================== */
+
+export const STRIKE_SHOCKWAVE_IDS = ["ic-v64-shockwave-0", "ic-v64-shockwave-1"] as const;
+
+interface StrikeShockwaveEntry {
+  readonly id: string;
+  readonly builder: ReturnType<typeof effects.shockwave>;
+  readonly maxRadius: number;
+  active: boolean;
+}
+
+const strikeShockwaveEntries: StrikeShockwaveEntry[] = [];
+let strikeShockwaveCursor = 0;
+
+/** Builds a 2-slot Aura3D 6.4.1 `effects.shockwave` ring pool for heavy strikes & KO impacts. */
+export function arenaStrikeShockwaveNodes(): AuraSceneNode[] {
+  strikeShockwaveEntries.length = 0;
+  return STRIKE_SHOCKWAVE_IDS.map((id, i) => {
+    const maxRadius = i === 0 ? 3.2 : 5.0;
+    const sw = effects.shockwave({
+      name: `iron crown impact shockwave ${i}`,
+      origin: [0, -40, 0],
+      maxRadius,
+      duration: i === 0 ? 0.36 : 0.56,
+      ringWidth: i === 0 ? 0.20 : 0.24,
+      distortion: i === 0 ? 0.34 : 0.52,
+      chromaticSplit: 0.20,
+      tint: i === 0 ? "#ffbe55" : "#ff8636"
+    });
+    sw.update(sw.shockwave.duration + 0.05);
+    strikeShockwaveEntries.push({ id, builder: sw, maxRadius, active: false });
+    return sw
+      .position(0, -40, 0)
+      .scale(maxRadius)
+      .runtime({ id })
+      .toJSON();
+  });
+}
+
+type UniformNodeHandle = AuraRuntimeNodeHandle & {
+  setUniform?(name: string, value: number | readonly number[]): void;
+};
+
+/** Triggers a warm gold/amber `effects.shockwave` ring across the arena floor on heavy/special/KO hits. */
+export function triggerArenaStrikeShockwave(
+  resolve: (id: string) => UniformNodeHandle | undefined,
+  at: readonly number[],
+  isKo = false
+): void {
+  if (strikeShockwaveEntries.length === 0) return;
+  const entry = isKo
+    ? strikeShockwaveEntries[1] ?? strikeShockwaveEntries[0]!
+    : strikeShockwaveEntries[strikeShockwaveCursor++ % strikeShockwaveEntries.length]!;
+  const x = at[0] ?? 0;
+  const y = 0.08;
+  const z = at[2] ?? 0;
+  entry.builder.trigger([x, y, z]);
+  entry.active = true;
+  const h = resolve(entry.id);
+  if (!h) return;
+  const u = entry.builder.shockwave.getUniforms();
+  h.setPosition(x, y, z).setScale(entry.maxRadius).setVisible(true);
+  h.setUniform?.("u_shockOrigin", u.u_shockOrigin!.value as readonly number[]);
+  h.setUniform?.("u_shockParams", u.u_shockParams!.value as readonly number[]);
+}
+
+/** Steps active `effects.shockwave` heavy-strike/KO rings each frame. */
+export function stepArenaStrikeShockwaves(
+  resolve: (id: string) => UniformNodeHandle | undefined,
+  dt: number
+): void {
+  const stepDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
+  if (stepDt <= 0) return;
+  for (const entry of strikeShockwaveEntries) {
+    if (!entry.active) continue;
+    entry.builder.update(stepDt);
+    const h = resolve(entry.id);
+    if (!entry.builder.shockwave.isActive()) {
+      entry.active = false;
+      h?.setVisible(false).setPosition(0, -40, 0);
+      continue;
+    }
+    const u = entry.builder.shockwave.getUniforms();
+    h?.setUniform?.("u_shockOrigin", u.u_shockOrigin!.value as readonly number[]);
+    h?.setUniform?.("u_shockParams", u.u_shockParams!.value as readonly number[]);
+  }
+}
+
+/* ========================================================================== */
+/* 7. Aura3D 6.4.1 Drifting Arena Embers (`world.leaves`)                     */
+/* ========================================================================== */
+
+export const ARENA_EMBERS_ID = "ic-drifting-embers";
+const ARENA_EMBER_COUNT = 56;
+
+interface ArenaEmberRuntime {
+  readonly leaves: ReturnType<typeof world.leaves>;
+  readonly transforms: AuraTransformSpec[];
+}
+
+let activeArenaEmbers: ArenaEmberRuntime | null = null;
+
+function syncArenaEmberTransforms(rt: ArenaEmberRuntime): void {
+  const { positions, rotations, sizes, count } = rt.leaves.field;
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const x = positions[o] ?? 0;
+    const y = Math.max(0.25, positions[o + 1] ?? 1.5);
+    const z = (positions[o + 2] ?? 0) * 0.55 - 1.2;
+    const rx = rotations[o] ?? 0;
+    const ry = rotations[o + 1] ?? 0;
+    const rz = rotations[o + 2] ?? 0;
+    const sz = Math.max(0.025, Math.min(0.09, (sizes[i] ?? 0.08) * 0.42));
+    rt.transforms[i] = {
+      position: [x, y, z],
+      rotation: [rx, ry, rz],
+      scale: [sz * 1.45, sz * 0.45, sz]
+    };
+  }
+}
+
+/** Builds 56 glowing swirling arena embers/ash flakes powered by Aura3D 6.4.1 `world.leaves`. */
+export function arenaDriftingEmbersNodes(stageId: IronStage["id"]): AuraSceneNode[] {
+  const leaves = world.leaves({
+    name: "iron-crown-arena-embers",
+    preset: "autumn",
+    count: ARENA_EMBER_COUNT,
+    windTurbulence: 1.35,
+    swirlRadius: 7.4,
+    height: 4.6,
+    windDirection: [0.68, 0.42, 0.22],
+    seed: 6422
+  });
+  const transforms: AuraTransformSpec[] = Array.from({ length: ARENA_EMBER_COUNT }, () => ({
+    position: [0, 1.5, -1.2] as [number, number, number],
+    rotation: [0, 0, 0] as [number, number, number],
+    scale: [0.05, 0.02, 0.04] as [number, number, number]
+  }));
+  activeArenaEmbers = { leaves, transforms };
+  syncArenaEmberTransforms(activeArenaEmbers);
+
+  // Tapered diamond ember/petal flake geometry
+  const rawGeo = geometry.define({
+    positions: [
+      -0.5, 0, 0,
+      0, 0.14, -0.35,
+      0.5, 0, 0,
+      0, -0.14, 0.35
+    ],
+    indices: [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]
+  });
+  const emberGeo = geometry.define({
+    positions: rawGeo.positions,
+    indices: rawGeo.indices,
+    normals: geometry.computeNormals(rawGeo)
+  });
+
+  const warmStage = stageId === "crown-arena" || stageId === "colosseum-ruins" || stageId === "desert-airbase";
+  const palette: readonly AuraColor[] = warmStage
+    ? ["#ffbe4f", "#ff8430", "#ffd97a", "#e85a20"]
+    : ["#ffe6b3", "#e6c690", "#ffbd66", "#d9d0c0"];
+  const colors: AuraColor[] = Array.from({ length: ARENA_EMBER_COUNT }, (_, i) => palette[i % palette.length]!);
+
+  return [
+    instances
+      .custom(emberGeo, {
+        name: "iron crown drifting arena embers",
+        transforms: transforms.map((tr) => ({ ...tr })),
+        colors,
+        material: material.emissive({
+          name: "drifting arena ember flakes",
+          color: warmStage ? "#ffae42" : "#f2e2c4",
+          emissive: warmStage ? "#ff681a" : "#d9a252",
+          emissiveIntensity: warmStage ? 1.45 : 0.85,
+          roughness: 0.45
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime({ id: ARENA_EMBERS_ID })
+      .toJSON()
+  ];
+}
+
+/** Advances the `world.leaves` drifting arena embers each frame. */
+export function stepArenaDriftingEmbers(
+  resolve: (id: string) => AuraRuntimeNodeHandle | undefined,
+  dt: number,
+  reducedMotion: boolean
+): void {
+  if (!activeArenaEmbers || reducedMotion) return;
+  const stepDt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
+  if (stepDt <= 0) return;
+  activeArenaEmbers.leaves.step(stepDt);
+  syncArenaEmberTransforms(activeArenaEmbers);
+  resolve(ARENA_EMBERS_ID)?.setInstances?.(activeArenaEmbers.transforms);
 }

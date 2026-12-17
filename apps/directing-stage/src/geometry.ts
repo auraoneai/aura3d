@@ -95,7 +95,7 @@ export function surfaceHeight(x: number, z: number): number {
     const bridged = Math.max(gy, gy * (1 - blend) + (bridgeDeckY(x) + 0.14) * blend);
     if (blend > 0.15) return bridged;
   }
-  return Math.max(gy, WATER_Y - 0.16);
+  return Math.max(gy, WATER_Y - 0.44);
 }
 
 // Continuous weathered warm limestone + lower mossy dampness vertex-color sampler (zero flat stripes!)
@@ -468,13 +468,14 @@ export function buildBoulderGeometry(): AuraCustomGeometrySpec {
     [0, 0], [0.58, 0.03], [0.84, 0.14], [0.96, 0.30], [0.98, 0.48], [0.93, 0.66],
     [0.84, 0.82], [0.71, 0.96], [0.54, 1.07], [0.34, 1.14], [0.16, 1.18], [0, 1.20]
   ];
-  const raw = latheMesh(profile, 24, true);
+  const raw = latheMesh(profile, 28, false);
   for (let i = 0; i < raw.positions.length; i += 3) {
     const x = raw.positions[i]!, y = raw.positions[i + 1]!, z = raw.positions[i + 2]!;
-    const w1 = 0.12 * Math.sin(x * 3.4 + y * 2.7 + 0.6) * Math.cos(z * 3.1 - y * 2.1);
-    const w2 = 0.055 * Math.sin(x * 7.8 - z * 6.4 + y * 5.2);
-    const w3 = 0.03 * Math.cos(y * 9.5 + x * 4.2 + z * 5.7);
-    const s = 1 + w1 + w2;
+    // Craggy multi-octave Highland river granite (non-ceramic weathered rock)
+    const w1 = 0.16 * Math.sin(x * 3.4 + y * 2.7 + 0.6) * Math.cos(z * 3.1 - y * 2.1);
+    const w2 = 0.095 * Math.sin(x * 7.8 - z * 6.4 + y * 5.2);
+    const w3 = 0.055 * Math.cos(y * 11.5 + x * 6.2 + z * 7.7);
+    const s = 1 + w1 + w2 + w3 * 0.45;
     raw.positions[i] = x * s;
     raw.positions[i + 1] = Math.max(0, y * (1 + w3));
     raw.positions[i + 2] = z * s * 0.86;
@@ -497,10 +498,10 @@ export function buildBoulderGeometry(): AuraCustomGeometrySpec {
     const n = 0.5 + 0.5 * Math.sin(pos[0] * 5.2 + pos[2] * 4.1) * Math.cos(pos[1] * 6.4 - pos[0] * 3.3);
     const strata = 0.5 + 0.5 * Math.sin(pos[1] * 11.5 + pos[0] * 2.4);
     const moss = Math.max(0, Math.min(1, (norm[1] - 0.56) * 2.6 * (0.45 + 0.55 * n)));
-    const gr = 0.24 + 0.14 * n + 0.06 * strata;
-    const r = gr * (1 - moss) + 0.16 * moss;
-    const g = (gr * 1.03) * (1 - moss) + 0.27 * moss;
-    const b = (gr * 1.08) * (1 - moss) + 0.11 * moss;
+    const gr = 0.36 + 0.16 * n + 0.08 * strata;
+    const r = gr * (1 - moss) + 0.22 * moss;
+    const g = (gr * 1.01) * (1 - moss) + 0.34 * moss;
+    const b = (gr * 0.96) * (1 - moss) + 0.16 * moss;
     return [r, g, b];
   });
   return mergeRawMeshes([bakeMeshCavityAO(colored, 0.36)]);

@@ -657,6 +657,35 @@
         "practical": false
       },
       {
+        "node": "teleop-parallax-room-0",
+        "practical": false
+      },
+      {
+        "node": "teleop-parallax-room-1",
+        "practical": false
+      },
+      {
+        "node": "teleop-parallax-room-2",
+        "practical": false
+      },
+      {
+        "node": "teleop-parallax-room-3",
+        "practical": false
+      },
+      {
+        "node": "teleop-led-status-0",
+        "practical": false
+      },
+      {
+        "node": "teleop-led-status-1",
+        "practical": false
+      },
+      {
+        "node": "teleop-warm-motes",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
         "node": "sf-coastal-mist",
         "practical": false
       },

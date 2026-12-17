@@ -10,7 +10,7 @@
 // gem caches, PCB texture or lens clutter). The sim and its rules are untouched; this file only draws.
 
 import {
-  game, lights, effects, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp, type AuraAssetRef
+  game, lights, effects, prefabs, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp, type AuraAssetRef
 } from "@aura3d/engine";
 import { MESHY_ASSETS } from "../meshy-assets";
 import { createFlipbookAtlas, createGradingLut, createSnapshotInterpolator, type SnapshotInterpolator } from "@aura3d/engine/game";
@@ -187,6 +187,22 @@ const pad = (n: number) => Array.from({ length: n }, () => ({ position: [0, -999
 // ---------------------------------------------------------------------------
 const SPARK_POOL_SIZE = 6;
 
+/** Aura3D 6.4.1 refractive shockwave ring triggered on power-pellet pickups (zero idle floor clutter). */
+const powerPelletShockwave = effects.shockwave({
+  name: "dotdash-power-shockwave",
+  origin: [0, -500, 0],
+  maxRadius: 4.6,
+  distortion: 0.36,
+  duration: 0.52,
+  ringWidth: 0.14,
+  chromaticSplit: 0.22,
+  tint: "#ffe066"
+});
+powerPelletShockwave.update(1.0);
+let powerShockActive = false;
+let prevOrbsMaze: MazeId | null = null;
+let prevOrbsState: boolean[] = [];
+
 export function buildScene(): unknown {
   const pose = fitArcadeRig(16 / 9);
   const s = scene()
@@ -311,8 +327,44 @@ export function buildScene(): unknown {
         loop: true,
         position: [0, -999, 0]
       }).runtime(game.runtimeNode(`spark-burst-${i}`))
-    )
+    ),
+    // Aura3D 6.4.1 refractive shockwave ring for power-pellet pickups (pre-expired, zero idle floor clutter).
+    (() => {
+      const shockNode = powerPelletShockwave.toJSON();
+      const swU = powerPelletShockwave.shockwave.getUniforms();
+      const shockMat = shockNode.material?.kind === "custom" && shockNode.material.custom
+        ? {
+            ...shockNode.material,
+            custom: {
+              ...shockNode.material.custom,
+              uniforms: {
+                ...shockNode.material.custom.uniforms,
+                u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+                u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+              }
+            }
+          }
+        : shockNode.material;
+      return { ...shockNode, material: shockMat, frustumCulled: false, runtime: game.runtimeNode("dotdash-power-shockwave") };
+    })()
   ]);
+
+  // Aura3D 6.4.1 "DOT DASH" neon arcade marquee mounted cleanly OUTSIDE the north outer maze perimeter wall.
+  s.add(
+    prefabs.neonSign({
+      id: "dotdash-arcade-marquee",
+      name: "dotdash-arcade-marquee",
+      text: "DOT DASH",
+      color: "#38f0ff",
+      flicker: "steady",
+      emissive: 4.8,
+      letterHeight: 0.9,
+      tubeRadius: 0.036,
+      backingFrame: true,
+      tubeLight: false,
+      seed: 6481
+    }).position(0, 1.35, -13.15).rotate(-0.62, 0, 0)
+  );
   return s.toJSON();
 }
 
@@ -757,13 +809,31 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
     inst("dot", wx(i % mw), 0.16, wz((i / mw) | 0), PELLET_SIZE, PELLET_SIZE, PELLET_SIZE, ARCADE.pellet);
   }
   const pulse = 0.5 + 0.5 * Math.sin(st.time * (calmFlash ? 2.2 : 7));
+  const mazeChanged = prevOrbsMaze !== st.mazeId || prevOrbsState.length !== m.orbs.length;
+  if (mazeChanged) {
+    prevOrbsMaze = st.mazeId;
+    prevOrbsState = m.orbs.map((idxOrb) => Boolean(st.orbs[idxOrb]));
+  }
+  const powerShockNode = nodes.get("dotdash-power-shockwave") as (ReturnType<typeof nodes.get> & { setUniform?(n: string, v: unknown): void }) | undefined;
   for (let o = 0; o < m.orbs.length; o++) {
     const i = m.orbs[o]!;
     const cellNode = o < 4 ? nodes.get(`meshy-cell-${o}`) : null;
-    if (!st.orbs[i]) {
+    const alive = Boolean(st.orbs[i]);
+    if (!alive) {
+      if (prevOrbsState[o] && !calmMotion && powerShockNode) {
+        const ox = wx(i % mw), oz = wz((i / mw) | 0);
+        powerPelletShockwave.trigger([ox, 0.2, oz]);
+        powerShockActive = true;
+        const sw = powerPelletShockwave.shockwave;
+        powerShockNode.setPosition(ox, 0.2, oz);
+        powerShockNode.setUniform?.("u_shockOrigin", [ox, 0.2, oz]);
+        powerShockNode.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+      }
+      prevOrbsState[o] = false;
       if (cellNode) { cellNode.setVisible(false); cellNode.setPosition(0, -999, 0); }
       continue;
     }
+    prevOrbsState[o] = true;
     const x = wx(i % mw), z = wz((i / mw) | 0);
     const k = CELL_SIZE * (0.84 + 0.24 * pulse * (calmMotion ? 0.4 : 1));
     if (cellNode) {
@@ -775,6 +845,13 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
       inst("cell", x, 0.26, z, k, k, k, ARCADE.cell, 0, 0.7 + 0.3 * pulse);
     }
     glowDisc(x, z, k * 2.4, ARCADE.cellGlow, 0.45 + 0.35 * pulse, 0.011);
+  }
+  if (powerShockActive && powerShockNode) {
+    const progress = powerPelletShockwave.update(Math.max(0, Math.min(0.1, dt)));
+    const sw = powerPelletShockwave.shockwave;
+    powerShockNode.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+    powerShockNode.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+    if (progress >= 1) powerShockActive = false;
   }
   if (st.school) {
     for (const g of st.ghosts) inst("marker", wx(g.target.x), 0.02, wz(g.target.y), 0.92, 0.04, 0.92, GHOST_TINT[g.id]);

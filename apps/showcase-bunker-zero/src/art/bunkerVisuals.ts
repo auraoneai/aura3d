@@ -1,5 +1,5 @@
 /**
- * Bunker Zero — 6.4.0 Visual Reinvention Module.
+ * Bunker Zero — 6.4.1 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) tactical bunker upgrades:
  * - Damp specular textured concrete floor catching real pools & wet reflections of overhead fluorescent tubes
@@ -10,6 +10,7 @@
  * Strictly environment-only: ZERO enemy/hound tinting (all hostiles stay 100% natural colored).
  */
 import {
+  effects,
   geometry,
   instances,
   material,
@@ -757,3 +758,313 @@ export class BunkerImpactMarkPool {
 }
 
 export const BZ_CELL_METRES = CELL;
+
+/* ========================================================================== */
+/* 5. Aura3D 6.4.1 Blast Shockwaves (`effects.shockwave`)                     */
+/* ========================================================================== */
+
+export const BZ_SHOCKWAVE_SLOTS = 2;
+export const blastShockwaveId = (i: number): string => `bz-blast-shockwave-${i}`;
+
+interface BlastShockwaveEntry {
+  readonly id: string;
+  readonly builder: ReturnType<typeof effects.shockwave>;
+  readonly maxRadius: number;
+  active: boolean;
+}
+
+const blastShockwaveEntries: BlastShockwaveEntry[] = [];
+
+/** Builds a 2-slot `effects.shockwave` ring pool triggered on rocket, grenade & barrel blasts. */
+export function buildBunkerBlastShockwaveNodes(
+  runtimeNode: (id: string, opts: { tags: string[] }) => Parameters<AuraNodeBuilder<AuraSceneNode>["runtime"]>[0]
+): AuraNodeBuilder<AuraSceneNode>[] {
+  blastShockwaveEntries.length = 0;
+  return Array.from({ length: BZ_SHOCKWAVE_SLOTS }, (_, i) => {
+    const maxRadius = i === 0 ? 5.2 : 6.4;
+    const sw = effects.shockwave({
+      name: `bunker blast shockwave ${i}`,
+      origin: [0, -50, 0],
+      maxRadius,
+      duration: 0.48,
+      ringWidth: 0.24,
+      distortion: 0.42,
+      chromaticSplit: 0.24,
+      tint: i === 0 ? "#ffa34d" : "#ff6b2e"
+    });
+    // Start fully expired and parked off-floor so frame 1 stays clean
+    sw.update(sw.shockwave.duration + 0.05);
+    blastShockwaveEntries.push({
+      id: blastShockwaveId(i),
+      builder: sw,
+      maxRadius,
+      active: false
+    });
+    return sw
+      .position(0, -50, 0)
+      .scale(maxRadius)
+      .runtime(runtimeNode(blastShockwaveId(i), { tags: ["vfx"] })) as unknown as AuraNodeBuilder<AuraSceneNode>;
+  });
+}
+
+type UniformCapableHandle = AuraRuntimeNodeHandle & {
+  setUniform?(name: string, value: number | readonly number[]): void;
+};
+
+/** Drives the 2-slot `effects.shockwave` pool for explosions and barrel/rocket blasts. */
+export class BunkerBlastShockwavePool {
+  private cursor = 0;
+
+  constructor(private readonly resolve: (id: string) => UniformCapableHandle | undefined) {}
+
+  trigger(x: number, y: number, z: number, scale = 1): void {
+    if (blastShockwaveEntries.length === 0) return;
+    const entry = blastShockwaveEntries[this.cursor++ % blastShockwaveEntries.length]!;
+    const origin: [number, number, number] = [x, y, z];
+    const radius = entry.maxRadius * Math.max(0.6, Math.min(1.5, scale));
+    entry.builder.trigger(origin);
+    entry.active = true;
+    const h = this.resolve(entry.id);
+    if (!h) return;
+    const u = entry.builder.shockwave.getUniforms();
+    h.setPosition(x, y, z).setScale(radius).setVisible(true);
+    h.setUniform?.("u_shockOrigin", u.u_shockOrigin!.value as readonly number[]);
+    h.setUniform?.("u_shockParams", u.u_shockParams!.value as readonly number[]);
+  }
+
+  tick(dt: number): void {
+    const step = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0));
+    if (step <= 0) return;
+    for (const entry of blastShockwaveEntries) {
+      if (!entry.active) continue;
+      entry.builder.update(step);
+      const h = this.resolve(entry.id);
+      if (!entry.builder.shockwave.isActive()) {
+        entry.active = false;
+        h?.setVisible(false).setPosition(0, -50, 0);
+        continue;
+      }
+      const u = entry.builder.shockwave.getUniforms();
+      h?.setUniform?.("u_shockOrigin", u.u_shockOrigin!.value as readonly number[]);
+      h?.setUniform?.("u_shockParams", u.u_shockParams!.value as readonly number[]);
+    }
+  }
+
+  clear(): void {
+    for (const entry of blastShockwaveEntries) {
+      entry.active = false;
+      entry.builder.update(entry.builder.shockwave.duration + 0.05);
+      this.resolve(entry.id)?.setVisible(false).setPosition(0, -50, 0);
+    }
+  }
+}
+
+/* ========================================================================== */
+/* 6. Aura3D 6.4.1 Tactical Bunker Monitors (`material.ledBillboard`)         */
+/* ========================================================================== */
+
+export interface TacticalMonitorPlacement {
+  readonly position: readonly [number, number, number];
+  readonly yaw: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Builds non-instanced tactical bunker wall displays & command-console monitors
+ * powered by Aura3D 6.4.1 `material.ledBillboard`.
+ */
+export function buildTacticalLedDisplayNodes(
+  slot: number,
+  wallCandidates: readonly AuraTransformSpec[],
+  consolePlacement: { readonly x: number; readonly z: number; readonly yaw: number } | null,
+  wallH: number,
+  staticTag: (suffix: string) => Parameters<AuraNodeBuilder<AuraSceneNode>["runtime"]>[0]
+): AuraNodeBuilder<AuraSceneNode>[] {
+  const accentColors = ["#3de08f", "#45c4e6", "#ff8740", "#d4b64a", "#56d6a2", "#78b8ff", "#ff6842"] as const;
+  const accentColor = accentColors[slot % accentColors.length] ?? "#3de08f";
+  const ledMat = material.ledBillboard({
+    accentColor,
+    scanlines: 0.44,
+    pixelPitch: 4.8,
+    glitch: slot === 2 || slot === 4 ? 0.24 : 0.14,
+    emissiveIntensity: 1.45,
+    resolution: [96, 56],
+    seed: 6410 + slot * 31
+  });
+
+  const placements: TacticalMonitorPlacement[] = [];
+  if (consolePlacement) {
+    // Mount overhead tactical screen directly above the floor's command console, hugging the back wall
+    const backX = -Math.sin(consolePlacement.yaw);
+    const backZ = -Math.cos(consolePlacement.yaw);
+    placements.push({
+      position: [
+        consolePlacement.x + backX * 0.28,
+        Math.min(wallH - 0.62, 1.72),
+        consolePlacement.z + backZ * 0.28
+      ],
+      yaw: consolePlacement.yaw,
+      width: 1.38,
+      height: 0.72
+    });
+  }
+
+  // Pick up to 2 spaced-apart corridor wall faces for tactical security/telemetry readouts
+  if (wallCandidates.length > 0) {
+    const stride = Math.max(1, Math.floor(wallCandidates.length / 3));
+    for (let k = 0; k < 2; k += 1) {
+      const idx = Math.min(wallCandidates.length - 1, Math.floor(stride * (k + 0.5)));
+      const w = wallCandidates[idx];
+      if (!w?.position) continue;
+      const yaw = w.rotation?.[1] ?? 0;
+      const nx = Math.sin(yaw);
+      const nz = Math.cos(yaw);
+      const px = w.position[0] + nx * 0.048;
+      const pz = w.position[2] + nz * 0.048;
+      // Avoid overlapping the console monitor
+      if (placements.some((p) => Math.hypot(p.position[0] - px, p.position[2] - pz) < 3.2)) continue;
+      placements.push({
+        position: [px, Math.min(wallH - 0.66, 1.74), pz],
+        yaw,
+        width: 1.26,
+        height: 0.68
+      });
+    }
+  }
+
+  return placements.map((p, idx) =>
+    primitives
+      .box({
+        name: `f${slot} tactical led monitor ${idx}`,
+        size: [p.width, p.height, 0.052],
+        material: ledMat,
+        castShadow: false,
+        receiveShadow: false
+      })
+      .position(p.position[0], p.position[1], p.position[2])
+      .rotate(0, p.yaw, 0)
+      .runtime(staticTag(`led-monitor-${idx}`)) as unknown as AuraNodeBuilder<AuraSceneNode>
+  );
+}
+
+/* ========================================================================== */
+/* 7. Aura3D 6.4.1 Battle-Scarred Armor Cover (`material.chippedPaint`)       */
+/* ========================================================================== */
+
+function appendUvBox(
+  positions: number[],
+  normals: number[],
+  uvs: number[],
+  indices: number[],
+  cx: number,
+  cy: number,
+  cz: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  yaw = 0
+): void {
+  const hx = sx * 0.5;
+  const hy = sy * 0.5;
+  const hz = sz * 0.5;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const rot = (x: number, z: number): [number, number] => [cx + x * c + z * s, cz - x * s + z * c];
+  const rotN = (nx: number, nz: number): [number, number] => [nx * c + nz * s, -nx * s + nz * c];
+
+  const faces: readonly {
+    n: [number, number, number];
+    pts: readonly [number, number, number][];
+  }[] = [
+    { n: [0, 0, 1], pts: [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]] },
+    { n: [0, 0, -1], pts: [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]] },
+    { n: [1, 0, 0], pts: [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]] },
+    { n: [-1, 0, 0], pts: [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]] },
+    { n: [0, 1, 0], pts: [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]] },
+    { n: [0, -1, 0], pts: [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]] }
+  ];
+
+  for (const face of faces) {
+    const base = positions.length / 3;
+    const [rnx, rnz] = rotN(face.n[0], face.n[2]);
+    for (const [lx, ly, lz] of face.pts) {
+      const [wx, wz] = rot(lx, lz);
+      positions.push(wx, cy + ly, wz);
+      normals.push(rnx, face.n[1], rnz);
+    }
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
+/**
+ * Single merged draw call per floor of battle-scarred armored bunker barricade plates &
+ * cover column blast aprons shaded with Aura3D 6.4.1 `material.chippedPaint`.
+ */
+export function buildBattleScarredArmorPlatingNode(
+  slot: number,
+  columns: readonly { readonly position: readonly [number, number, number]; readonly scale: readonly [number, number, number] }[],
+  wallCandidates: readonly AuraTransformSpec[],
+  staticTag: (suffix: string) => Parameters<AuraNodeBuilder<AuraSceneNode>["runtime"]>[0]
+): AuraNodeBuilder<AuraSceneNode> | null {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  // 1. Bolted ballistic armor collars around every structural cover column (`o` cells)
+  for (const col of columns) {
+    const cx = col.position[0];
+    const cz = col.position[2];
+    const side = col.scale[0] ?? 1.2;
+    const half = side * 0.5 + 0.032;
+    // Lower waist-high heavy blast skirt (0.04..1.08 m) + chamfered upper bumper flange
+    for (let f = 0; f < 4; f += 1) {
+      const yaw = (f * Math.PI) / 2;
+      const fx = cx + Math.sin(yaw) * half;
+      const fz = cz + Math.cos(yaw) * half;
+      appendUvBox(positions, normals, uvs, indices, fx, 0.56, fz, side + 0.08, 1.02, 0.068, yaw);
+      appendUvBox(positions, normals, uvs, indices, fx, 1.11, fz, side + 0.12, 0.09, 0.095, yaw);
+    }
+  }
+
+  // 2. Battle-scarred armored waist-high bunker blast bulkheads bolted along corridor cover walls
+  const maxWallPlates = Math.min(18, wallCandidates.length);
+  const stride = maxWallPlates > 0 ? Math.max(1, Math.floor(wallCandidates.length / maxWallPlates)) : 1;
+  for (let i = 0; i < maxWallPlates; i += 1) {
+    const w = wallCandidates[Math.min(wallCandidates.length - 1, i * stride)];
+    if (!w?.position) continue;
+    const yaw = w.rotation?.[1] ?? 0;
+    const nx = Math.sin(yaw);
+    const nz = Math.cos(yaw);
+    const bx = w.position[0] + nx * 0.044;
+    const bz = w.position[2] + nz * 0.044;
+    // Thick bolted olive-drab bunker kick-shield plate + upper blast lip
+    appendUvBox(positions, normals, uvs, indices, bx, 0.54, bz, 2.38, 0.96, 0.075, yaw);
+    appendUvBox(positions, normals, uvs, indices, bx + nx * 0.015, 1.04, bz + nz * 0.015, 2.46, 0.085, 0.105, yaw);
+  }
+
+  if (positions.length === 0) return null;
+
+  const baseColors = ["#3b4738", "#3d4a4c", "#4e3e34", "#464a3a", "#38434a", "#42483c", "#4a4035"] as const;
+  const armorMat = material.chippedPaint({
+    baseColor: baseColors[slot % baseColors.length] ?? "#3b4738",
+    primerColor: "#857c6c",
+    metalColor: "#929aa2",
+    chipAmount: 0.68,
+    wear: 0.48,
+    edgeSharpness: 3.0,
+    coatRoughness: 0.42,
+    metalRoughness: 0.28
+  });
+
+  return geometry
+    .custom(geometry.define({ positions, normals, uvs, indices }), {
+      name: `f${slot} battle-scarred armor plating`,
+      material: armorMat,
+      castShadow: false,
+      receiveShadow: true
+    })
+    .runtime(staticTag("armor-plating")) as unknown as AuraNodeBuilder<AuraSceneNode>;
+}

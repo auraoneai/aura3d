@@ -17,9 +17,12 @@ import {
   effects,
   environments,
   game,
+  geometry,
+  group,
   instances,
   lights,
   material,
+  prefabs,
   primitives,
   scene,
   sky,
@@ -536,7 +539,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.thrusters)),
     instances.box({ name: IDS.rotors, size: [ROTOR_DISC.size, 0.015, ROTOR_DISC.size], material: rotorBlurMaterial(ROTOR_DISC.size / 2, reducedMotion), transforms: along(INSTANCE_COUNTS.rotors, 0, -60, 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.rotors)),
-    // 6.4.0: slanted backlit falling rain curtains (active on wet Megacity rain) + depth-bouncing plasma thruster sparks
+    // 6.4.1: slanted backlit falling rain curtains (active on wet Megacity rain) + depth-bouncing plasma thruster sparks
     instances.plane({
       name: IDS.backlitRain,
       size: [0.06, 1, 2.2],
@@ -572,6 +575,96 @@ export function buildThermalDriftScene(options: SceneOptions) {
   for (const id of DRONE_ORDER) {
     s.add(buildIdolDroneNode(id, DRONE_SPECS[id]));
   }
+  // 6.4.1 prefabs.neonSign ("HEAT" / "PIT") tunnel & pit-gantry neon tube signage + material.ledBillboard pit/tunnel displays
+  const foundryNeons = [
+    { id: "td-neon-heat", text: "HEAT", color: "#ff7a24", flicker: "buzz" as const, seed: 301 },
+    { id: "td-neon-pit", text: "PIT", color: "#38d9ff", flicker: "steady" as const, seed: 302 }
+  ] as const;
+  for (const cfg of foundryNeons) {
+    const neon = prefabs.neonSign({
+      text: cfg.text,
+      color: cfg.color,
+      flicker: cfg.flicker,
+      emissive: 4.2,
+      letterHeight: 1.15,
+      tubeRadius: 0.036,
+      backingFrame: true,
+      tubeLight: false,
+      seed: cfg.seed
+    });
+    const { tubeGeometry, backingGeometry } = neon.spec;
+    const signParts = [
+      ...(backingGeometry
+        ? [
+            geometry.custom(
+              geometry.define({
+                positions: backingGeometry.positions,
+                normals: backingGeometry.normals,
+                uvs: backingGeometry.uvs,
+                indices: backingGeometry.indices
+              }),
+              {
+                name: `${cfg.id}-backing`,
+                material: material.pbr({ color: "#12151d", roughness: 0.65, metalness: 0.6 }),
+                castShadow: false,
+                receiveShadow: false
+              }
+            )
+          ]
+        : []),
+      geometry.custom(
+        geometry.define({
+          positions: tubeGeometry.positions,
+          normals: tubeGeometry.normals,
+          uvs: tubeGeometry.uvs,
+          indices: tubeGeometry.indices
+        }),
+        {
+          name: `${cfg.id}-tubes`,
+          material: material.emissive({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 3.6, practical: true }),
+          castShadow: false,
+          receiveShadow: false
+        }
+      )
+    ];
+    s.add(group(cfg.id, signParts, { position: [0, -60, 0] }).runtime(game.runtimeNode(cfg.id)));
+  }
+  s.addMany([
+    primitives
+      .box({
+        name: "td-led-billboard-l",
+        size: [7.6, 3.4, 0.16],
+        position: [0, -60, 0],
+        material: material.ledBillboard({
+          scanlines: 0.36,
+          pixelPitch: 6.0,
+          glitch: 0.16,
+          emissiveIntensity: 1.7,
+          accentColor: "#ff7a24",
+          seed: 511
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime(game.runtimeNode("td-led-billboard-l")),
+    primitives
+      .box({
+        name: "td-led-billboard-r",
+        size: [7.6, 3.4, 0.16],
+        position: [0, -60, 0],
+        material: material.ledBillboard({
+          scanlines: 0.36,
+          pixelPitch: 6.0,
+          glitch: 0.16,
+          emissiveIntensity: 1.7,
+          accentColor: "#38d9ff",
+          seed: 523
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .runtime(game.runtimeNode("td-led-billboard-r"))
+  ]);
   // Transient visibility-toggling ordnance & VFX quads placed last so toggling `.setVisible()` never shifts UniformArena offsets of steady draws.
   s.add(buildIdolMineNode(IDS.mine) ?? buildProximityMineNode(IDS.mine));
   const plasmaAtlas = getPlasmaFlipbookAtlas();
@@ -636,8 +729,8 @@ export function liftTowardsWhite(hex: string, amount: number): string {
   return `#${[ch(16), ch(8), ch(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const DRONE_HEAT_RIM = { color: "#ff8a3a", power: 4.2, intensity: 0.35 } as const;
-export const PLAYER_IRON = { towardsSoot: 0.45, metallic: 0.74, roughness: 0.26, rimIntensity: 0.45 } as const;
+export const DRONE_HEAT_RIM = { color: "#ffd8b0", power: 4.5, intensity: 0.14 } as const;
+export const PLAYER_IRON = { towardsSoot: 0.45, metallic: 0.74, roughness: 0.26, rimIntensity: 0.18 } as const;
 
 export function playerFoundryLivery(color: string): AuraModelMaterialOverride {
   const n = Number.parseInt(color.replace("#", ""), 16);

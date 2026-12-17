@@ -1,4 +1,4 @@
-/** Shadowstep Gauntlet: mounts examples/ninja-runner-port/ without duplicating its code. */
+/** Shadowstep Gauntlet: mounts Aura3D 6.4.1 route boot + v6.4.0 living-world enhancements. */
 import "../../showcase-port-shared/diag";
 import "../../showcase-port-shared/worker-lab";
-import "../../../examples/ninja-runner-port/main";
+import "./boot";

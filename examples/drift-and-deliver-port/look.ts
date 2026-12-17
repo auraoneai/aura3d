@@ -518,7 +518,7 @@ const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WG
   return vec4<f32>(a3dApplyEnvironmentFog(a3dFinite3(col), vWorld, fragCoord.xy), 1.0);
 }`);
 
-/** GC-M2 / 6.4.0: paired GLSL+WGSL 3D parallax lit apartment window facade over painted pastel stucco maps. */
+/** GC-M2 / 6.4.1: paired GLSL+WGSL 3D parallax lit apartment window facade over painted pastel stucco maps. */
 export function facadeMaterial(tex: Textures, key: string, windows: number) {
   const f = tex.facade[key]!;
   return material.custom({

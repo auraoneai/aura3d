@@ -254,6 +254,13 @@ async function boot(): Promise<void> {
     return { head, anchored };
   };
   let localLights = bindLocalLights(selectedCircuit);
+  const bindWave2Signage = () => ({
+    neonHeat: req("td-neon-heat"),
+    neonPit: req("td-neon-pit"),
+    ledLeft: req("td-led-billboard-l"),
+    ledRight: req("td-led-billboard-r")
+  });
+  let wave2Signage = bindWave2Signage();
   let keyHandle = req(RIG_IDS.key);
   let shownSector = "";
   const anchorDistance: Record<string, number> = {};
@@ -285,6 +292,7 @@ async function boot(): Promise<void> {
     thrusterHeat = -1;
     thrusterBoost = -1;
     localLights = bindLocalLights(circuit);
+    wave2Signage = bindWave2Signage();
     keyHandle = req(RIG_IDS.key);
     shownSector = "";
   }
@@ -298,7 +306,7 @@ async function boot(): Promise<void> {
 
   const plasmaBurst = { active: false, age: 0, duration: 0.42 };
   const sparksBurst = { active: false, age: 0, duration: 0.3, side: 1 };
-  // 6.4.0 Depth-bouncing plasma thruster sparks pool (spawn at nozzles, bounce off y=0.04 wet asphalt deck)
+  // 6.4.1 Depth-bouncing plasma thruster sparks pool (spawn at nozzles, bounce off y=0.04 wet asphalt deck)
   const bouncingSparks = Array.from({ length: INSTANCE_COUNTS.plasmaSparks }, () => ({
     x: 0, y: -60, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0
   }));
@@ -821,7 +829,7 @@ async function boot(): Promise<void> {
     writers.thrusters.end();
     writers.rotors.end();
 
-    // 6.4.0 Depth-bouncing plasma thruster sparks: spawn behind player nozzles, fall with gravity & bounce off y = 0.04 wet deck
+    // 6.4.1 Depth-bouncing plasma thruster sparks: spawn behind player nozzles, fall with gravity & bounce off y = 0.04 wet deck
     writers.plasmaSparks.begin();
     const sparkDt = Math.min(0.05, Math.max(0, frameSeconds));
     const heatNorm = Math.min(1, Math.max(0, p.heat / 100));
@@ -956,6 +964,34 @@ async function boot(): Promise<void> {
       const anchor = anchorById.get(spec.anchorId)!;
       track.place(anchorDistance[spec.anchorId] ?? 0, anchor.lateralX + spec.offset[0], anchor.baseY + spec.offset[1], pose2);
       handle.setPosition(pose2.x, pose2.y, pose2.z);
+    }
+
+    // 6.4.1 prefabs.neonSign ("HEAT" / "PIT") & material.ledBillboard pit/tunnel displays synced to track anchors
+    {
+      const tunnelA = anchorById.get("prop-tunnel-a");
+      if (tunnelA && wave2Signage.neonHeat) {
+        const d = anchorDistance[tunnelA.id] ?? 58;
+        track.place(d, 0, 9.6, pose2);
+        wave2Signage.neonHeat.setPosition(pose2.x, pose2.y, pose2.z).setRotation(0, -pose2.heading, 0);
+      }
+      const tunnelB = anchorById.get("prop-tunnel-b");
+      if (tunnelB && wave2Signage.neonPit) {
+        const d = anchorDistance[tunnelB.id] ?? 148;
+        track.place(d, 0, 9.6, pose2);
+        wave2Signage.neonPit.setPosition(pose2.x, pose2.y, pose2.z).setRotation(0, -pose2.heading, 0);
+      }
+      const bbL = anchorById.get("prop-billboard-left");
+      if (bbL && wave2Signage.ledLeft) {
+        const d = anchorDistance[bbL.id] ?? 60;
+        track.place(d, bbL.lateralX + 0.9, bbL.baseY + 0.4, pose2);
+        wave2Signage.ledLeft.setPosition(pose2.x, pose2.y, pose2.z).setRotation(0, -pose2.heading + bbL.yaw, 0);
+      }
+      const bbR = anchorById.get("prop-billboard-right");
+      if (bbR && wave2Signage.ledRight) {
+        const d = anchorDistance[bbR.id] ?? 130;
+        track.place(d, bbR.lateralX - 0.9, bbR.baseY + 0.4, pose2);
+        wave2Signage.ledRight.setPosition(pose2.x, pose2.y, pose2.z).setRotation(0, -pose2.heading + bbR.yaw, 0);
+      }
     }
 
     // Proximity mine

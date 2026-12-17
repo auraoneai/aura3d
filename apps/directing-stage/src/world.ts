@@ -75,6 +75,7 @@ export interface ExplorerPose {
   vx: number;
   vz: number;
   wheelSpin: number;
+  steerAngle: number;
 }
 
 type Vec4 = readonly [number, number, number, number];
@@ -209,7 +210,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
   const bridgeLanR: readonly [number, number, number] = [4.2, bridgeDeckY(4.2) + 1.65, BRIDGE_Z + 1.65];
   const wfX = riverCenterX(WATERFALL_Z);
 
-  const explorer: ExplorerPose = { x: -1.4, y: bridgeDeckY(-1.4) + 0.14, z: BRIDGE_Z, yaw: 1.22, vx: 0, vz: 0, wheelSpin: 0 };
+  const explorer: ExplorerPose = { x: -1.4, y: bridgeDeckY(-1.4) + 0.14, z: BRIDGE_Z, yaw: 1.22, vx: 0, vz: 0, wheelSpin: 0, steerAngle: 0 };
   const skyCorners = {
     sunClear: extractSkyUniforms(16.75, "fair", 0.34),
     sunRain: extractSkyUniforms(16.75, "rain", 0.88),
@@ -255,19 +256,41 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
   const viaductBeacons: AuraTransformSpec[] = [-24, -12, 0, 12, 24].map((vx) => ({ position: [vx, 12.6, VIADUCT_Z + 1.84], scale: [0.34, 0.40, 0.34] }));
 
   // Bespoke Meshy PBR luxury emerald grand tourer supercar (4.53 m x 2.04 m x 1.32 m)
+  // Body + 4 independent rolling & front-steering Meshy wheels aligned flush with wheel arches
+  const sc = 2.38;
+  const wheelY = 0.352;
+  const frontZ = 1.297;
+  const rearZ = -1.302;
+  const trackR = -0.693; // model -Z -> explorer -X (starboard / right)
+  const trackL = 0.694;  // model +Z -> explorer +X (port / left)
+  const mkWheel = (id: string, asset: typeof assets.supercarWheelL | typeof assets.supercarWheelR) =>
+    group(`wheel-spin-${id}`, [
+      model(asset, {
+        name: `wheel-mesh-${id}`,
+        scaleMode: "world",
+        scale: sc,
+        rotation: [0, Math.PI * 0.5, 0],
+        castShadow: true,
+        receiveShadow: true
+      })
+    ]).runtime({ id: `wheel-spin-${id}` });
   const explorerNode = group("explorer", [
-    model(assets.supercar, {
-      name: "explorer-supercar",
+    model(assets.supercarBody, {
+      name: "explorer-supercar-body",
       scaleMode: "world",
-      scale: 2.38,
+      scale: sc,
       position: [0, 0.658, 0],
       rotation: [0, Math.PI * 0.5, 0],
       castShadow: true,
       receiveShadow: true
-    })
+    }),
+    group("wheel-steer-fr", [mkWheel("fr", assets.supercarWheelL)], { position: [trackR, wheelY, frontZ] }).runtime({ id: "wheel-steer-fr" }),
+    group("wheel-steer-fl", [mkWheel("fl", assets.supercarWheelR)], { position: [trackL, wheelY, frontZ] }).runtime({ id: "wheel-steer-fl" }),
+    group("wheel-mount-rr", [mkWheel("rr", assets.supercarWheelL)], { position: [trackR, wheelY, rearZ] }),
+    group("wheel-mount-rl", [mkWheel("rl", assets.supercarWheelR)], { position: [trackL, wheelY, rearZ] })
   ], { position: [explorer.x, explorer.y, explorer.z], rotation: [0, explorer.yaw, 0] }).runtime({ id: "explorer" });
 
-  const birdCount = 12, moteCount = 38, rainCount = 130, splashCount = 36;
+  const birdCount = 12, moteCount = 38, rainCount = 130;
   const zeroTf = (n: number): AuraTransformSpec[] => Array.from({ length: n }, () => ({ position: [0, -20, 0], scale: 1 }));
 
   const sceneBuilder = scene()
@@ -290,13 +313,12 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     .addMany(bridgeLanternCores)
     .add(geometry.custom(buildShrineGeometry(), { name: "shrine", position: [SHRINE_POS[0], shrineY - 0.14, SHRINE_POS[2]], material: material.pbr({ color: "#ffffff", roughness: 0.84 }), castShadow: true, receiveShadow: true }))
     .add(primitives.sphere({ name: "shrine-flame", size: 0.34, position: shrineLightPos, material: material.pbr({ color: "#ffe5ae", emissive: "#ff9b34", emissiveIntensity: 2.2, roughness: 0.15 }) }).runtime({ id: "shrine-flame" }))
-    .add(instances.custom(buildBoulderGeometry(), { name: "boulders", transforms: boulderTf, material: material.pbr({ color: "#ffffff", roughness: 0.90 }), castShadow: true, receiveShadow: true }))
+    .add(instances.custom(buildBoulderGeometry(), { name: "boulders", transforms: boulderTf, material: material.pbr({ color: "#ffffff", roughness: 1.0, metalness: 0.0, specularIntensity: 0.06, envMapIntensity: 0.18 }), castShadow: true, receiveShadow: true }))
     .addMany(treeNodes)
     .add(explorerNode)
     .add(meadow.node)
     .add(instances.custom(buildBirdGeometry(), { name: "valley-birds", transforms: zeroTf(birdCount), material: material.pbr({ color: "#ffffff", roughness: 0.78 }) }).runtime({ id: "valley-birds" }))
     .add(instances.sphere({ name: "meadow-motes", transforms: zeroTf(moteCount), material: material.pbr({ color: "#ffe49c", emissive: "#ffba42", emissiveIntensity: 3.4, roughness: 0.2 }) }).runtime({ id: "meadow-motes" }))
-    .add(instances.sphere({ name: "water-splash", transforms: zeroTf(splashCount), material: material.pbr({ color: "#e8f7ff", emissive: "#9ed6f0", emissiveIntensity: 0.55, opacity: 0.72, transparent: true, roughness: 0.18 }) }).runtime({ id: "water-splash" }))
     .add(instances.custom(buildRainStreakGeometry(), { name: "rain-streaks", transforms: zeroTf(rainCount), material: material.pbr({ color: "#c2dcf4", emissive: "#8bb2d6", emissiveIntensity: 0.45, opacity: 0.42, transparent: true, roughness: 0.2 }) }).runtime({ id: "rain-streaks" }))
     .add(effects.bloom({ intensity: 0.28, threshold: 0.92, radius: 0.40 }))
     .add(effects.colorGrade({ contrast: 1.07, saturation: 1.08, vibrance: 0.14 }))
@@ -306,7 +328,6 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
   const birdTf: AuraTransformSpec[] = new Array(birdCount);
   const moteTf: AuraTransformSpec[] = new Array(moteCount);
   const rainTf: AuraTransformSpec[] = new Array(rainCount);
-  const splashTf: AuraTransformSpec[] = new Array(splashCount);
 
   function snapBlend(state: DirectingState) {
     blend.light = state.light === "lantern" ? 1 : 0;
@@ -437,36 +458,24 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     const exNode = app.nodes.get("explorer");
     const inWater = isInWater(explorer.x, explorer.z);
     const pitch = inWater
-      ? Math.sin(time * 3.4) * 0.035 - Math.min(0.08, spd * 0.008)
+      ? Math.sin(time * 3.1) * 0.025 - Math.min(0.055, spd * 0.0055)
       : Math.atan2(surfaceHeight(explorer.x - fwdX * 0.8, explorer.z - fwdZ * 0.8) - surfaceHeight(explorer.x + fwdX * 0.8, explorer.z + fwdZ * 0.8), 1.6);
-    const roll = inWater ? Math.cos(time * 2.8) * 0.025 : 0;
+    const roll = inWater ? Math.cos(time * 2.5) * 0.02 : -explorer.steerAngle * Math.min(0.14, spd * 0.015);
     exNode?.setPosition(explorer.x, explorer.y, explorer.z);
     exNode?.setRotation(pitch, explorer.yaw, roll);
 
-    // Dynamic whitewater rooster-tail & plunge-pool splash spray when driving in the river or under the waterfall
-    const splashNode = app.nodes.get("water-splash");
-    const nearWaterfall = Math.hypot(explorer.x - riverCenterX(WATERFALL_Z), explorer.z - (WATERFALL_Z + 2.5)) < 8.5;
-    if (inWater || nearWaterfall) {
-      splashNode?.setVisible(true);
-      const sideX = Math.cos(explorer.yaw), sideZ = -Math.sin(explorer.yaw);
-      const vigor = Math.max(nearWaterfall ? 0.95 : 0.35, Math.min(1.6, spd * 0.14));
-      for (let i = 0; i < splashCount; i += 1) {
-        const s1 = hashDet(i * 17 + 3), s2 = hashDet(i * 17 + 9);
-        const phase = (time * (2.6 + s1 * 1.4) + s2) % 1;
-        const sideSign = i % 2 === 0 ? 1 : -1;
-        const lateral = sideSign * (0.95 + phase * (1.2 + vigor * 0.95)) + (s1 - 0.5) * 0.45;
-        const back = -1.65 - phase * (1.2 + spd * 0.24) + (i % 4 === 0 ? 3.1 : 0);
-        const arcY = 0.06 + Math.sin(phase * Math.PI) * (0.48 + vigor * 0.72) * (0.65 + s1 * 0.55);
-        const r = (0.09 + s2 * 0.11) * (1 - phase * 0.55) * Math.min(1.45, 0.65 + vigor * 0.55);
-        splashTf[i] = {
-          position: [explorer.x + fwdX * back + sideX * lateral, arcY, explorer.z + fwdZ * back + sideZ * lateral],
-          scale: r
-        };
-      }
-      splashNode?.setInstances(splashTf);
-    } else {
-      splashNode?.setVisible(false);
-    }
+    // Real front wheel steering + physically coupled 4-wheel rotation (wheel radius 0.352 m)
+    app.nodes.get("wheel-steer-fl")?.setRotation(0, explorer.steerAngle, 0);
+    app.nodes.get("wheel-steer-fr")?.setRotation(0, explorer.steerAngle, 0);
+    app.nodes.get("wheel-spin-fl")?.setRotation(explorer.wheelSpin, 0, 0);
+    app.nodes.get("wheel-spin-fr")?.setRotation(explorer.wheelSpin, 0, 0);
+    app.nodes.get("wheel-spin-rl")?.setRotation(explorer.wheelSpin, 0, 0);
+    app.nodes.get("wheel-spin-rr")?.setRotation(explorer.wheelSpin, 0, 0);
+
+    // Physical submerged hull bow-wave, concentric water ripples & trailing Kelvin V-wake in river shader
+    const subDepth = inWater ? Math.max(0, Math.min(1, (-0.08 - explorer.y) / 0.40)) : 0;
+    riverH?.setUniform?.("carWakeA", [explorer.x, explorer.z, explorer.yaw, subDepth]);
+    riverH?.setUniform?.("carWakeB", [spd, inWater ? 1 : 0, 0, 0]);
 
     for (let i = 0; i < birdCount; i += 1) {
       const ang = time * lerp(0.24, 0.46, W) + i * 0.54, rad = 11 + (i % 4) * 5.2;

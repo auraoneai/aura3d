@@ -17,10 +17,12 @@ import {
   material,
   model,
   physics,
+  prefabs,
   primitives,
   scene,
   sky,
   texture,
+  world,
   type AuraApp,
   type AuraTransformSpec
 } from "@aura3d/engine";
@@ -581,7 +583,7 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("particles", particles, flatSpec([1, 1, 1], 1, true));
   const shards = new Batch(shardMesh(), CONFIG.SHARDS, LINEAR.shard, CORRIDOR_BOUNDS);
   addBatch("shards", shards, toonSpec([1, 1, 1], undefined, [0.05, 0.02, 0.1], true));
-  // 6.4.0: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
+  // 6.4.1: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
   const VORONOI_DEBRIS_COUNT = 28;
   const voronoiDebris = new Batch(shardMesh(), VORONOI_DEBRIS_COUNT, LINEAR.wall, CORRIDOR_BOUNDS);
   addBatch("voronoi-debris", voronoiDebris, crystalWallSpec(KEY_SUN_DIR));
@@ -657,6 +659,64 @@ export function buildWorld(options: WorldOptions): World {
 
   // Ground plane under the grid floor in deep midnight-violet so the horizon never shows grey washout.
   add("underlay", groundQuad(240, 480, 0, -15, -120), toonSpec(hexToLinear("#0d0820")));
+
+  // Aura3D 6.4.1 "SURGE" arcade neon marquee behind the track, subtle celebratory Kuramoto energy motes, and merge shockwave.
+  builder.add(
+    prefabs.neonSign({
+      id: "ns-surge-marquee",
+      name: "ns-surge-marquee",
+      text: "SURGE",
+      color: "#3ef2ff",
+      flicker: "buzz",
+      emissive: 6.0,
+      letterHeight: 2.1,
+      tubeRadius: 0.072,
+      backingFrame: true,
+      tubeLight: false,
+      seed: 6411
+    }).position(0, 9.2, -36)
+  );
+  builder.add(
+    world.fireflies({
+      id: "ns-energy-motes",
+      name: "ns-energy-motes",
+      count: 52,
+      color: "#3ef2ff",
+      syncPulse: 1.65,
+      area: [18, 6.5, 28],
+      baseFrequency: 2.2,
+      seed: 6411
+    }).position(0, 0.8, -14)
+  );
+  const mergeShockwave = effects.shockwave({
+    name: "ns-merge-shockwave",
+    origin: [0, -500, 0],
+    maxRadius: 5.8,
+    distortion: 0.4,
+    duration: 0.52,
+    ringWidth: 0.15,
+    chromaticSplit: 0.24,
+    tint: "#ffd84d"
+  });
+  mergeShockwave.update(1.0);
+  const nsShockJson = mergeShockwave.toJSON();
+  const nsShockMat = nsShockJson.material?.kind === "custom" && nsShockJson.material.custom
+    ? (() => {
+        const swU = mergeShockwave.shockwave.getUniforms();
+        return {
+          ...nsShockJson.material,
+          custom: {
+            ...nsShockJson.material.custom,
+            uniforms: {
+              ...nsShockJson.material.custom.uniforms,
+              u_shockOrigin: { type: "vec3" as const, value: [...(swU.u_shockOrigin!.value as readonly number[])] },
+              u_shockParams: { type: "vec4" as const, value: [...(swU.u_shockParams!.value as readonly number[])] }
+            }
+          }
+        };
+      })()
+    : nsShockJson.material;
+  builder.add({ ...nsShockJson, material: nsShockMat, frustumCulled: false, runtime: { id: "ns-merge-shockwave" } });
 
   const scenery = addScenery(builder);
   // GPU-instanced procedural roadside dressing (sleek low-profile side-curbs <= 0.35 m, outboard cyber-palms, sevens & dice).
@@ -758,6 +818,7 @@ export function buildWorld(options: WorldOptions): World {
       let lastShield = false;
       let lastBurstEvents = -1;
       let lastSmashEvents = -1;
+      let nsShockActive = false;
       let burstStartTime = -10;
       let plumeActiveUntil = -10;
       let burstX = 0;
@@ -1040,7 +1101,25 @@ export function buildWorld(options: WorldOptions): World {
           if (!view.reducedMotion) {
             celebrationPlume.emitBlock([burstX, 0.85, -0.35], [4, 3, 2], 0.16);
             if (isSmash) spawnVoronoiShatter(burstX);
+            if (isSmash || o.number >= 16) {
+              mergeShockwave.trigger([burstX, 0.22, -0.35]);
+              nsShockActive = true;
+              const swNode = app.nodes.get("ns-merge-shockwave");
+              const sw = mergeShockwave.shockwave;
+              swNode?.setPosition(burstX, 0.22, -0.35);
+              swNode?.setUniform?.("u_shockTint", isSmash ? [1.0, 0.85, 0.28] : [0.24, 0.95, 1.0]);
+              swNode?.setUniform?.("u_shockOrigin", [burstX, 0.22, -0.35]);
+              swNode?.setUniform?.("u_shockParams", [Math.max(0.15, sw.getCurrentRadius()), sw.getProgress(), sw.getCurrentDistortion(), sw.ringWidth]);
+            }
           }
+        }
+        if (nsShockActive) {
+          const progress = mergeShockwave.update(Math.max(0, Math.min(0.1, dtStep)));
+          const sw = mergeShockwave.shockwave;
+          const swNode = app.nodes.get("ns-merge-shockwave");
+          swNode?.setUniform?.("u_shockOrigin", [sw.origin[0], sw.origin[1], sw.origin[2]]);
+          swNode?.setUniform?.("u_shockParams", [sw.getCurrentRadius(), progress, sw.getCurrentDistortion(), sw.ringWidth]);
+          if (progress >= 1) nsShockActive = false;
         }
         const plumeHandle = node("gate-celebration-plume");
         if (time < plumeActiveUntil && !view.reducedMotion) {

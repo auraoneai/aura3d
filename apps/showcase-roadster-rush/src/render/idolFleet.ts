@@ -7,7 +7,7 @@
  * (IDOL_YAW) and each pool scales its model per axis onto the class's collision box, so roofs you can land on stay exactly
  * where the simulation puts them.
  */
-import type { AuraAssetRef, AuraModelMaterialOverride } from "@aura3d/engine";
+import { defineAuraAssets, type AuraAssetRef, type AuraModelMaterialOverride } from "@aura3d/engine";
 import { assets } from "../aura-assets.route";
 import { PLAYER_BOX, SKY_SPEC, VEHICLE_SPECS } from "../native/constants";
 import type { VehicleType } from "./pools";
@@ -108,19 +108,60 @@ export const IDOL_HERO_FIT: Vec3 = (() => {
 /** Row-major Ry(pi): composes the Idol half turn onto the hero's body matrix. */
 export const HALF_TURN_MAT3 = [-1, 0, 0, 0, 1, 0, 0, 0, -1] as const;
 
-/** Hero: 6.1.4 liquid-lacquer clearcoat over baked cobalt+tangerine albedo + warm golden-hour sunset rim. */
+/** Wave 2 Meshy PBR wheel-split Apex Hypercar (body + left/right hub-centered wheels; model nose is -X). */
+export const WAVE2_APEX_ASSETS = defineAuraAssets({
+  apexHypercarBody: {
+    type: "model",
+    format: "glb",
+    url: "/models/wave2/apex-hypercar-body.glb?v=0c65205f051b",
+    hash: "sha256-0c65205f051b0662e9c5741494ca04e79312834c38d735d643b40c249ab7d8d4",
+    bounds: [1.9034, 0.5091, 0.891],
+    sizeBytes: 1939268
+  },
+  apexHypercarWheelL: {
+    type: "model",
+    format: "glb",
+    url: "/models/wave2/apex-hypercar-wheel-l.glb?v=6997ea36a35a",
+    hash: "sha256-6997ea36a35a9dae8ed6cc9c2ab8ca8d3db7fe985098f46b13005976a4d222d7",
+    bounds: [0.3139, 0.3095, 0.1593],
+    sizeBytes: 645224
+  },
+  apexHypercarWheelR: {
+    type: "model",
+    format: "glb",
+    url: "/models/wave2/apex-hypercar-wheel-r.glb?v=338c5dcafcf6",
+    hash: "sha256-338c5dcafcf68d9511a6527e400809e315e8a56b89c84c9dd9b0b67855805e02",
+    bounds: [0.302, 0.3138, 0.1631],
+    sizeBytes: 648712
+  }
+});
+
+/** Measured model-space geometry of the Wave 2 Apex Hypercar (nose -X, rotated Ry(-PI/2) to face -Z). */
+export const WAVE2_APEX_SPEC = Object.freeze({
+  lengthModel: 1.9034,
+  scale: PLAYER_BOX.l / 1.9034,
+  yMin: -0.2543,
+  wheelRad: 0.145,
+  frontX: -0.509,
+  rearX: 0.594,
+  wheelCenterY: -0.1093,
+  mountZL: -0.3203,
+  mountZR: 0.3168
+});
+
+/** Hero: photoreal clearcoat finish with subtle warm neutral Fresnel grazing (no neon outline). */
 export function idolHeroPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.14, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.68, rim: { color: "#ffd2a6", power: 4.2, intensity: 0.26 } }];
+  return [{ metallic: 0.14, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.68, rim: { color: "#ffd8b8", power: 4.5, intensity: 0.12 } }];
 }
 
-/** Sky-lane rivals: crisp clearcoat graphite with reserved rival-red rim (AO-A2). */
+/** Sky-lane rivals: crisp clearcoat graphite with restrained warm neutral specular rim (no artificial neon halo). */
 export function idolRivalPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.18, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.05, rim: { color: APEX_PALETTE.rival, power: 2.4, intensity: 1.15 } }];
+  return [{ metallic: 0.18, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.92, rim: { color: "#ffd8b8", power: 4.5, intensity: 0.12 } }];
 }
 
-/** Traffic: 6.1.4 liquid-lacquer clearcoat and warm sunset rim; preserves baked texture detail while catching skyway reflections. */
+/** Traffic: photoreal clearcoat and restrained warm neutral rim; preserves baked texture detail while catching skyway reflections. */
 export function idolTrafficPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.08, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.65, rim: { color: "#ffd2a6", power: 4.0, intensity: 0.22 } }];
+  return [{ metallic: 0.08, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.65, rim: { color: "#ffd8b8", power: 4.4, intensity: 0.12 } }];
 }
 
 /**

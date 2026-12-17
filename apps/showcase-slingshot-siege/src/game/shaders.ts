@@ -64,50 +64,126 @@ struct SiegeVarying {
   return out;
 }`);
 
-/** Dual-backend Gerstner-ripple + GGX sun-glitter coastal ocean surface per chapter. */
+/** Dual-backend Gerstner-ripple + GGX sun-glitter coastal ocean surface per chapter (lush deep coastal blue, zero blotchy foam). */
 export function coastalSeaSpec(row: ChapterLook, reducedMotion: boolean): CustomMaterialSpec {
   const isNight = row.chapter === 5;
   const isWarm = row.chapter === 3 || row.chapter === 4;
-  const shallow = hexToRgb(row.terrain.shallows);
-  const sea = hexToRgb(row.terrain.sea);
   const deep: [number, number, number] = isNight
-    ? [0.008, 0.022, 0.055]
-    : [sea[0] * 0.20, sea[1] * 0.52, Math.min(1, sea[2] * 1.12)];
-  const shallowTuned: [number, number, number] = isNight
-    ? [0.02, 0.055, 0.11]
-    : [shallow[0] * 0.56, Math.min(1, shallow[1] * 1.12), Math.min(1, shallow[2] * 1.24)];
-  const foam: [number, number, number] = isNight
-    ? [0.16, 0.24, 0.38]
+    ? [0.008, 0.024, 0.068]
     : isWarm
-      ? [1.0, 0.90, 0.78]
-      : [0.95, 0.99, 1.0];
+      ? [0.014, 0.082, 0.195]
+      : [0.010, 0.095, 0.245];
+  const shallowTuned: [number, number, number] = isNight
+    ? [0.022, 0.062, 0.135]
+    : isWarm
+      ? [0.042, 0.225, 0.340]
+      : [0.028, 0.275, 0.435];
+  const glint: [number, number, number] = isNight
+    ? [0.34, 0.46, 0.72]
+    : isWarm
+      ? [1.0, 0.84, 0.62]
+      : [0.98, 0.96, 0.90];
+  const skyTint: [number, number, number] = isNight
+    ? [0.05, 0.10, 0.22]
+    : isWarm
+      ? [0.58, 0.46, 0.44]
+      : [0.28, 0.56, 0.88];
   const dir = sunDirection(row.sun);
-  const base = dualAnimatedWaterSpec({
-    deepColor: deep,
-    shallowColor: shallowTuned,
-    foamColor: foam,
-    sunDir: dir,
-    waveScale: 0.34,
-    waveSpeed: reducedMotion ? 0.22 : 1.35,
-    opacity: 1
-  });
-  const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(
-    "outColor = vec4(col, opacity);",
-    "a3dWriteSsrMaterial(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3(0.02));\n  outColor = vec4(col, opacity);"
-  )}`;
-  const wgslFragment = base.wgsl?.fragment
-    ? base.wgsl.fragment
-      .replace("/* @aura3d-bindings */", "/* @aura3d-bindings */\n#include <a3d_ssr>")
-      .replace(
-        "return vec4<f32>(fogged, aura.u_opacity);",
-        "a3dWriteSsrMaterialPbr(N, vWorld, mix(0.06, 0.36, foam), 0.0, vec3<f32>(0.02));\n  return vec4<f32>(fogged, aura.u_opacity);"
-      )
-    : undefined;
+  const waveSpeed = reducedMotion ? 0.18 : 1.05;
+
+  const fragmentGlsl = /* glsl */ `
+#include <a3d_ssr>
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec2 p = vWorld.xz * waveScale;
+  float t = uTime * waveSpeed;
+  float w1 = sin(p.x * 1.45 + p.y * 0.75 + t * 1.15);
+  float w2 = sin(p.x * -0.92 + p.y * 1.68 - t * 0.92);
+  float w3 = cos(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 0.45;
+  float w4 = sin(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.22;
+  float dx = (cos(p.x * 1.45 + p.y * 0.75 + t * 1.15) * 1.45
+            - cos(p.x * -0.92 + p.y * 1.68 - t * 0.92) * 0.92
+            - sin(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 1.08
+            + cos(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.85) * 0.055;
+  float dz = (cos(p.x * 1.45 + p.y * 0.75 + t * 1.15) * 0.75
+            + cos(p.x * -0.92 + p.y * 1.68 - t * 0.92) * 1.68
+            + sin(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 0.88
+            + cos(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.68) * 0.055;
+  vec3 N = normalize(vec3(-dx, 1.0, -dz));
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+  vec3 H = normalize(L + V);
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 5.0);
+  float swell = clamp((w1 + w2 + w3 + w4) * 0.18 + 0.5, 0.0, 1.0);
+  float islandDist = length((vWorld.xz - vec2(1.5, -0.2)) / vec2(11.5, 9.0));
+  float shallowMask = clamp(1.0 - smoothstep(0.88, 1.65, islandDist), 0.0, 1.0);
+  vec3 body = mix(deepColor, shallowColor, clamp(shallowMask * 0.72 + swell * 0.28, 0.0, 1.0));
+  float spec = pow(max(dot(N, H), 0.0), 180.0) * 1.45 + pow(max(dot(N, H), 0.0), 36.0) * 0.14;
+  vec3 col = mix(body, skyTint, fresnel * 0.48) + glintColor * spec;
+  a3dWriteSsrMaterial(N, vWorld, 0.08, 0.0, vec3(0.02));
+  outColor = vec4(col, opacity);
+}`;
+
+  const fragmentWgsl = wgslStage(["#include <a3d_ssr>", WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+  @builtin(position) fragCoord: vec4<f32>
+) -> @location(0) vec4<f32> {
+  let _n = vNormal;
+  let _uv = vUv;
+  let p = vWorld.xz * aura.u_waveScale;
+  let t = aura.u_time * aura.u_waveSpeed;
+  let w1 = sin(p.x * 1.45 + p.y * 0.75 + t * 1.15);
+  let w2 = sin(p.x * -0.92 + p.y * 1.68 - t * 0.92);
+  let w3 = cos(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 0.45;
+  let w4 = sin(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.22;
+  let dx = (cos(p.x * 1.45 + p.y * 0.75 + t * 1.15) * 1.45
+          - cos(p.x * -0.92 + p.y * 1.68 - t * 0.92) * 0.92
+          - sin(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 1.08
+          + cos(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.85) * 0.055;
+  let dz = (cos(p.x * 1.45 + p.y * 0.75 + t * 1.15) * 0.75
+          + cos(p.x * -0.92 + p.y * 1.68 - t * 0.92) * 1.68
+          + sin(p.x * 2.40 - p.y * 1.95 + t * 1.55) * 0.88
+          + cos(p.x * 3.85 + p.y * 3.10 - t * 2.05) * 0.68) * 0.055;
+  let N = normalize(vec3<f32>(-dx, 1.0, -dz));
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
+  let L = a3dSafeNormalize3(aura.u_sunDir, vec3<f32>(0.0, 1.0, 0.0));
+  let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
+  let ndotv = clamp(dot(N, V), 0.0, 1.0);
+  let fresnel = 0.02 + 0.98 * a3dPow(1.0 - ndotv, 5.0);
+  let swell = clamp((w1 + w2 + w3 + w4) * 0.18 + 0.5, 0.0, 1.0);
+  let islandDist = length((vWorld.xz - vec2<f32>(1.5, -0.2)) / vec2<f32>(11.5, 9.0));
+  let shallowMask = clamp(1.0 - smoothstep(0.88, 1.65, islandDist), 0.0, 1.0);
+  let body = mix(aura.u_deepColor, aura.u_shallowColor, clamp(shallowMask * 0.72 + swell * 0.28, 0.0, 1.0));
+  let spec = a3dPow(max(dot(N, H), 0.0), 180.0) * 1.45 + a3dPow(max(dot(N, H), 0.0), 36.0) * 0.14;
+  let col = mix(body, aura.u_skyTint, fresnel * 0.48) + aura.u_glintColor * spec;
+  let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
+  a3dWriteSsrMaterialPbr(N, vWorld, 0.08, 0.0, vec3<f32>(0.02));
+  return vec4<f32>(fogged, aura.u_opacity);
+}`);
+
+  void dualAnimatedWaterSpec;
   return {
-    ...base,
-    glsl: { ...base.glsl, fragment: glslFragment },
-    ...(base.wgsl && wgslFragment ? { wgsl: { ...base.wgsl, fragment: wgslFragment } } : {}),
-    transparent: false
+    glsl: { vertex: VARYING_GLSL, fragment: fragmentGlsl },
+    wgsl: { vertex: VARYING_WGSL, fragment: fragmentWgsl },
+    uniforms: {
+      deepColor: { type: "color3", value: [...deep] },
+      shallowColor: { type: "color3", value: [...shallowTuned] },
+      glintColor: { type: "color3", value: [...glint] },
+      skyTint: { type: "color3", value: [...skyTint] },
+      sunDir: { type: "vec3", value: [...dir] },
+      waveScale: { type: "f32", value: 0.34 },
+      waveSpeed: { type: "f32", value: waveSpeed },
+      opacity: { type: "f32", value: 1 }
+    },
+    transparent: false,
+    fog: true
   };
 }
 

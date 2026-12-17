@@ -101,11 +101,11 @@ export function pondWaterOptions(pond: ReflectivePond, water: string, reducedMot
     normalSpeed: reducedMotion ? 0 : 0.72,
     reflectionScale: 1.08,
     sunGlint: 1.45,
-    causticStrength: 1.1,
+    causticStrength: 0.24,
     causticScale: 3.4,
     caustics: true,
     reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" } as const,
-    foam: { shoreDepth: 0.24, crest: 0.88 },
+    foam: { shoreDepth: 0.24, crest: 0.24 },
     refraction: { low: false, medium: false, high: false, ultra: false } as const
   };
 }
@@ -274,14 +274,14 @@ void main() {
   body *= mix(0.80, 1.22, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
 
   float caustic = pow(clamp(1.0 - abs(n2 - n3) * 2.3, 0.0, 1.0), 3.0);
-  body += mix(pondShallow, vec3(0.76, 0.96, 1.0), 0.45) * caustic * mix(0.38, 0.10, smoothstep(0.95, 0.22, edgeDist));
+  body += mix(pondShallow, vec3(0.76, 0.96, 1.0), 0.35) * caustic * mix(0.16, 0.04, smoothstep(0.95, 0.22, edgeDist));
 
   // Darkened wet shoreline contact collar + delicate animated shore lapping foam
   float wetRim = smoothstep(0.86, 0.995, edgeDist);
   body *= mix(1.0, 0.56, wetRim);
   float ring = sin((1.0 - edgeDist) * 26.0 + t * 2.3 + n2 * 3.2) * 0.5 + 0.5;
   float shoreBand = smoothstep(0.79, 0.985, edgeDist);
-  float foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.44 + smoothstep(0.955, 0.998, edgeDist) * 0.32;
+  float foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.22 + smoothstep(0.955, 0.998, edgeDist) * 0.16;
 
   vec3 N = normalize(vec3(
     (wA * 0.38 + wC * 0.26 + wD * 0.18 + (n2 - 0.5) * 0.95) * 0.24,
@@ -302,7 +302,7 @@ void main() {
   float sheen = pow(ndoth, 38.0) * 0.36;
   float glint = pow(ndoth, 185.0) * 2.35 * (0.55 + 0.9 * smoothstep(0.24, 0.88, n3));
   col += vec3(1.0, 0.91, 0.72) * (sheen + glint);
-  col = mix(col, vec3(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.68));
+  col = mix(col, vec3(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.36));
 
   a3dWriteSsrMaterial(N, vW, mix(0.08, 0.18, clamp(foam, 0.0, 1.0)));
   outColor = vec4(col, 1.0);
@@ -355,13 +355,13 @@ const POND_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FO
   body = body * mix(0.80, 1.22, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
 
   let caustic = a3dPow(clamp(1.0 - abs(n2 - n3) * 2.3, 0.0, 1.0), 3.0);
-  body = body + mix(aura.u_pondShallow, vec3<f32>(0.76, 0.96, 1.0), 0.45) * caustic * mix(0.38, 0.10, smoothstep(0.95, 0.22, edgeDist));
+  body = body + mix(aura.u_pondShallow, vec3<f32>(0.76, 0.96, 1.0), 0.35) * caustic * mix(0.16, 0.04, smoothstep(0.95, 0.22, edgeDist));
 
   let wetRim = smoothstep(0.86, 0.995, edgeDist);
   body = body * mix(1.0, 0.56, wetRim);
   let ring = sin((1.0 - edgeDist) * 26.0 + t * 2.3 + n2 * 3.2) * 0.5 + 0.5;
   let shoreBand = smoothstep(0.79, 0.985, edgeDist);
-  let foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.44 + smoothstep(0.955, 0.998, edgeDist) * 0.32;
+  let foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.22 + smoothstep(0.955, 0.998, edgeDist) * 0.16;
 
   let N = normalize(vec3<f32>(
     (wA * 0.38 + wC * 0.26 + wD * 0.18 + (n2 - 0.5) * 0.95) * 0.24,
@@ -382,7 +382,7 @@ const POND_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FO
   let sheen = a3dPow(ndoth, 38.0) * 0.36;
   let glint = a3dPow(ndoth, 185.0) * 2.35 * (0.55 + 0.9 * smoothstep(0.24, 0.88, n3));
   col = col + vec3<f32>(1.0, 0.91, 0.72) * (sheen + glint);
-  col = mix(col, vec3<f32>(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.68));
+  col = mix(col, vec3<f32>(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.36));
 
   let fogged = a3dApplyEnvironmentFog(col, vW, fragCoord.xy);
   a3dWriteSsrMaterial(N, vW, mix(0.08, 0.18, clamp(foam, 0.0, 1.0)));

@@ -114,10 +114,14 @@ import {
   bunkerWardenVentMaterial
 } from "./art/shaders";
 import {
+  BunkerBlastShockwavePool,
   BunkerImpactMarkPool,
+  buildBattleScarredArmorPlatingNode,
+  buildBunkerBlastShockwaveNodes,
   buildCorridorSteamNode,
   buildImpactMarkNodes,
   buildRivetedWallPlatesInstances,
+  buildTacticalLedDisplayNodes,
   bunkerDampConcreteFloorMaterial
 } from "./art/bunkerVisuals";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
@@ -422,7 +426,7 @@ function buildScene() {
           color: ceilBase, texture: ceilTex.color, normal: ceilTex.normal, normalScale: 0.8, textureAnisotropy: 8, roughness: 0.92, metalness: 0,
           texTransforms: { baseColor: { scale: [w, h] }, normal: { scale: [w, h] } }
         }, maps) })),
-      // 6.4.0: damp specular textured concrete floor catching real overhead fluorescent tube light pools (paired GLSL + WGSL)
+      // 6.4.1: damp specular textured concrete floor catching real overhead fluorescent tube light pools (paired GLSL + WGSL)
       primitives.plane({
         name: `f${slot} damp-floor`,
         size: [w * CELL, 1, h * CELL],
@@ -801,6 +805,7 @@ function buildScene() {
     }
     // Tactical command console, cryo containment canister, and autonomous ceiling patrol drone per floor. Pass-through
     // pass: console and cryo are static obstacles in the sim (obstacles.ts footprints); the drone hangs above head height.
+    let consolePlacement: { readonly x: number; readonly z: number; readonly yaw: number } | null = null;
     for (const d of dressingPlacements(def, wallH)) {
       const wx = d.x + slot * FLOOR_SPAN;
       if (d.kind === "drone") {
@@ -813,6 +818,7 @@ function buildScene() {
             .runtime(staticNode(slot, "patrol-drone"))
         );
       } else if (d.kind === "console") {
+        consolePlacement = { x: wx, z: d.z, yaw: d.yaw };
         nodes.push(
           (idolPropNode("console", `f${slot} console`) ?? buildCommandConsoleNode(false, `f${slot} console`))
             .position(wx, d.y, d.z)
@@ -828,6 +834,12 @@ function buildScene() {
         );
       }
     }
+    // 6.4.1: tactical bunker LED telemetry displays (`material.ledBillboard`) + battle-scarred armor plating (`material.chippedPaint`)
+    nodes.push(
+      ...buildTacticalLedDisplayNodes(slot, rivetPlateInst, consolePlacement, wallH, (suffix) => staticNode(slot, suffix))
+    );
+    const battleArmor = buildBattleScarredArmorPlatingNode(slot, columnInst, rivetPlateInst, (suffix) => staticNode(slot, suffix));
+    if (battleArmor) nodes.push(battleArmor);
     // 5.7.2: flat circular `addBlob` decals retired — screen-space `contactShadows` (`length: 0.35, intensity: 0.9`) grounds props and hostiles naturally.
   }
 
@@ -915,6 +927,7 @@ function buildScene() {
     }).runtime(game.runtimeNode(bulletHoleId(i), { tags: ["decal"] })) as unknown as AuraNodeBuilder<AuraSceneNode>);
   }
   nodes.push(...buildImpactMarkNodes((id, opts) => game.runtimeNode(id, opts)));
+  nodes.push(...buildBunkerBlastShockwaveNodes((id, opts) => game.runtimeNode(id, opts)));
   // C8: enemy gunshots get a sculpted supersonic dart tracer; the muzzle flash at the shooter is bz-enemy-muzzle (BZ-03)
   for (let i = 0; i < ENEMY_TRACERS; i++)
     nodes.push(
@@ -1430,6 +1443,7 @@ function applyFloorLook(slot: number, transitionSeconds = 0) {
 /** BZ-10: move the floor-decal pool to this floor's 12 seeded poses (6 on Low) and clear the bullet holes. */
 const holeSpawnedAt: number[] = Array.from({ length: BZ_BULLET_HOLES }, () => -1e9);
 const impactMarks = new BunkerImpactMarkPool((id) => opt(id) ?? undefined);
+const blastShockwaves = new BunkerBlastShockwavePool((id) => opt(id) ?? undefined);
 function placeFloorDecals(slot: number) {
   const poses = floorDecals(floorDefOf(slot));
   const { floor } = decalsForTier(qualityTier());
@@ -1448,6 +1462,7 @@ function placeFloorDecals(slot: number) {
   }
   for (let i = 0; i < BZ_BULLET_HOLES; i++) { holeSpawnedAt[i] = -1e9; opt(bulletHoleId(i))?.setVisible(false); }
   impactMarks.clear();
+  blastShockwaves.clear();
 }
 /** BZ-10: a player shot that hit a wall leaves a hole on that face for 20 s (ring of 12, 6 on Low). */
 function addBulletHole(x: number, z: number) {
@@ -2390,6 +2405,7 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
   for (const e of sim.state.explosions) if (e.t < 0.22 && firstSight(e)) {
     fireVfx("rocket-or-barrel-blast", [e.x + ox, 1.0, e.z]);
     impactMarks.stampFloorBlast(e.x + ox, e.z, performance.now() / 1000);
+    blastShockwaves.trigger(e.x + ox, 0.14, e.z);
   }
   for (const s of sim.state.shots) {
     if (s.t >= 0.25 || !firstSight(s)) continue;
@@ -2558,6 +2574,7 @@ app.onFrame(({ dt }) => {
   if (mapOpen) { mapDrawT -= wallDt; if (mapDrawT <= 0) { mapDrawT = 0.2; drawMap(); } }
   tickCaPulse(now);
   expireBulletHoles(now / 1000);
+  blastShockwaves.tick(realStepDt);
 });
 
 // ---------------------------------------------------------------------------

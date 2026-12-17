@@ -119,7 +119,7 @@ export type {
 export { PBF_FLUID_MODES, PbfFluidSolver } from "./fluids/PbfParticleFluids.js";
 export type { PbfBounds, PbfFluidMode, PbfFluidOptions, PbfSphereObstacle, PbfStepMetrics } from "./fluids/PbfParticleFluids.js";
 
-// Aura3D 6.4.0 — Backend-neutral GPU Deformables, MLS-MPM Continuum, Graph-Colored GPU AVBD, Voxel Destruction, Voronoi Shatter, XPBD Ropes & Pacejka Vehicle Kit
+// Aura3D 6.4.1 — Backend-neutral GPU Deformables, MLS-MPM Continuum, Graph-Colored GPU AVBD, Voxel Destruction, Voronoi Shatter, XPBD Ropes & Pacejka Vehicle Kit
 export * from "./gpu/NeuralDeformables.js";
 export * from "./gpu/MlsMpmContinuum.js";
 export * from "./gpu/GpuAvbdSolver.js";

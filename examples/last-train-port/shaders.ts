@@ -210,7 +210,7 @@ void main() {
 }`;
 
 /**
- * 6.4.0 Dusk harbor town facades: plastered European townhouses with timber shutters, stone sills,
+ * 6.4.1 Dusk harbor town facades: plastered European townhouses with timber shutters, stone sills,
  * sash muntins, and tangent-space 3D parallax cozy backlit room interiors lighting up at twilight.
  */
 export const TOWN_FACADE_VERTEX = /* glsl */ `
@@ -330,7 +330,7 @@ void main() {
   outColor = vec4(a3dSrgbToLinear(min(col, vec3(6.0))), 1.0);
 }`;
 
-/** 6.4.0 Warm golden streetlamp atmospheric halation (merged camera-facing billboards; center in position, corner in normal.xy). */
+/** 6.4.1 Warm golden streetlamp atmospheric halation (merged camera-facing billboards; center in position, corner in normal.xy). */
 export const LAMP_HALO_VERTEX = /* glsl */ `
 out vec2 vUv;
 void main() {
@@ -359,7 +359,7 @@ void main() {
   outColor = vec4(a3dSrgbToLinear(col) * a, a);
 }`;
 
-/** 6.4.0 Soft harbor mist drifting along coastal island rims & viaduct approaches (merged camera-facing billboards). */
+/** 6.4.1 Soft harbor mist drifting along coastal island rims & viaduct approaches (merged camera-facing billboards). */
 export const HARBOR_MIST_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;
