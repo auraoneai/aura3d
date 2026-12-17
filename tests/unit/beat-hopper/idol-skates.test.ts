@@ -7,22 +7,25 @@ import { BeatHopperSim } from "../../../apps/showcase-beat-hopper/src/sim";
 import { IDOL_BOT_HEIGHT, IDOL_BOT_LOOK, IDOL_SKATE, buildWorld, skateAttachOffset } from "../../../apps/showcase-beat-hopper/src/world";
 
 /**
- * Beat Hopper skater readability + moving parts: the Idol bot carries a violet emissive lift and a cyan rim, is
- * 1.72 m tall (lane 2 m), and its inline-skate wheels are glowing procedural wheels pinned to the ankle bones
- * (engine bone attach) that spin every frame while rolling.
+ * Beat Hopper skater natural PBR presentation + moving parts: the Idol bot keeps its baked 2048px albedo/PBR
+ * textures free of purple emissive wash (with a tight subtle silhouette rim and crisp stage IBL), is 1.72 m tall
+ * (lane 2 m), and its inline-skate wheels are glowing procedural wheels pinned to the ankle bones (engine bone
+ * attach) that spin every frame while rolling.
  */
-type N = { name?: string; kind?: string; position?: number[]; children?: N[]; runtime?: { id?: string }; materialOverrides?: { emissiveIntensity?: number; rim?: { intensity?: number } }[] };
+type N = { name?: string; kind?: string; position?: number[]; children?: N[]; runtime?: { id?: string }; materialOverrides?: { emissiveIntensity?: number; envMapIntensity?: number; rim?: { intensity?: number; power?: number } }[] };
 const walk = (list: readonly N[], out: N[] = []): N[] => { for (const n of list) { out.push(n); if (n.children) walk(n.children, out); } return out; };
 
 describe("beat-hopper Idol skater readability and spinning skates", () => {
-  it("the bot carries an emissive lift and a cyan rim and fits the lane", () => {
+  it("the bot preserves natural PBR albedo without purple emissive wash and fits the lane", () => {
     const all = walk(buildWorld({ sim: new BeatHopperSim(7), aspect: 16 / 9 }).scene.toJSON().nodes as unknown as N[]);
     const bot = all.find((n) => n.name === "bot-idol")!;
-    const ov = bot.materialOverrides?.[0] as { target?: unknown; emissiveIntensity?: number; rim?: { intensity?: number } };
-    // no target = every material slot (a "*" target matched nothing: the GPU frame showed an unlit grey bot)
+    const ov = bot.materialOverrides?.[0] as { target?: unknown; emissiveIntensity?: number; envMapIntensity?: number; rim?: { intensity?: number; power?: number } };
+    // no target = every material slot
     expect(ov.target).toBeUndefined();
-    expect(bot.materialOverrides?.[0]?.emissiveIntensity).toBeGreaterThanOrEqual(1);
-    expect(bot.materialOverrides?.[0]?.rim?.intensity).toBeGreaterThan(2.5);
+    expect(ov.emissiveIntensity ?? 0).toBeLessThanOrEqual(0.05);
+    expect(ov.rim?.intensity ?? 0).toBeLessThanOrEqual(0.6);
+    expect(ov.rim?.power ?? 0).toBeGreaterThanOrEqual(3.5);
+    expect(ov.envMapIntensity ?? 1).toBeGreaterThanOrEqual(1.0);
     expect(IDOL_BOT_LOOK.emissive).toMatch(/^#/);
     expect(IDOL_BOT_HEIGHT).toBeGreaterThan(1.55);
     expect(IDOL_BOT_HEIGHT * 0.3).toBeLessThan(2); // arms-down body ~0.3 of height wide vs the 2 m lane

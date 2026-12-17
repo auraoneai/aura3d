@@ -25,7 +25,7 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 1.28
+        "intensity": 1.85
       },
       {
         "type": "point",
@@ -35,7 +35,7 @@
       {
         "type": "point",
         "shadow": false,
-        "intensity": 1.55
+        "intensity": 2.35
       }
     ],
     "hasAmbient": false,

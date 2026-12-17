@@ -72,11 +72,12 @@ const IDOL_BOT_ID = "bot-idol";
  */
 export const IDOL_BOT_HEIGHT = 1.72;
 /**
- * Readability on the dark violet runway: a violet emissive lift on the grey suit plus a strong cyan Fresnel rim, so
- * the bot reads as a bright neon silhouette (material overrides on every slot of the GLB).
+ * Natural PBR presentation on the night concert stage: preserve the GLB's baked 2048px white/silver armor,
+ * charcoal paneling, plum fabric, and cyan trim with zero purple emissive wash, paired with a tight grazing
+ * silhouette rim and crisp stage IBL so the skater pops cleanly against the dark runway.
  */
 export const IDOL_BOT_LOOK = {
-  color: "#ffffff", emissive: "#b45cff", emissiveIntensity: 1.1, rim: { color: "#3ef2ff", power: 1.6, intensity: 3.2 }, envMapIntensity: 1.6
+  color: "#ffffff", emissive: "#000000", emissiveIntensity: 0, rim: { color: "#9eeeff", power: 4.5, intensity: 0.36 }, envMapIntensity: 1.45
 } as const;
 /**
  * Spinning inline-skate wheels: four glowing wheels per boot, pinned to the ankle bones (bone_22 right, bone_26 left)
@@ -323,8 +324,8 @@ export function buildWorld(_options: WorldOptions): World {
     name: "moon-key",
     position: [-14, 22, 12],
     target: [0, 0, -12],
-    intensity: 1.28,
-    color: "#cee2ff",
+    intensity: 1.85,
+    color: "#e6f0ff",
     shadow: {
       cascades: 2,
       maxDistance: 85,
@@ -342,9 +343,9 @@ export function buildWorld(_options: WorldOptions): World {
   }));
   builder.add(lights.point({
     name: "stage-cyan-rim",
-    position: [2.2, 2.8, 5.4],
-    color: "#00f2ff",
-    intensity: 1.55,
+    position: [1.6, 2.9, 5.2],
+    color: "#d4f0ff",
+    intensity: 2.35,
     distance: 26
   }));
 
