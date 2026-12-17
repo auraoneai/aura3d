@@ -16,8 +16,8 @@ describe("heatsink look table", () => {
   });
 
   it("carries the HS-01 key rows, the cyan counter-rim and the VESPER-only up-fill", () => {
-    expect(CIRCUIT_LOOKS.grand.key).toEqual({ color: "#ffb070", elevationDeg: 20, azimuthDeg: 150, intensity: 2 });
-    expect(CIRCUIT_LOOKS.dustfall.key).toEqual({ color: "#ff9a4a", elevationDeg: 9, azimuthDeg: 35, intensity: 2.2 });
+    expect(CIRCUIT_LOOKS.grand.key).toEqual({ color: "#dce8ff", elevationDeg: 20, azimuthDeg: 150, intensity: 1.35 });
+    expect(CIRCUIT_LOOKS.dustfall.key).toEqual({ color: "#ffbe82", elevationDeg: 9, azimuthDeg: 35, intensity: 1.65 });
     expect(CIRCUIT_LOOKS.vesper.key).toEqual({ color: "#b9a4ff", elevationDeg: 18, azimuthDeg: 300, intensity: 1 });
     // GU47 phase 4: the MEGACITY rim is stronger (0.55) so the drone fronts facing the camera keep a cyan edge.
     for (const id of CIRCUIT_ORDER) expect(CIRCUIT_LOOKS[id].rim).toEqual({ color: PALETTE.coolantCyan, intensity: id === "grand" ? 0.55 : 0.35 });
@@ -25,18 +25,18 @@ describe("heatsink look table", () => {
   });
 
   it("carries the HS-03 environment intensities and the HS-05 fog rows; volumetric fog on DUSTFALL only", () => {
-    expect(CIRCUIT_ORDER.map((id) => CIRCUIT_LOOKS[id].environmentIntensity)).toEqual([0.7, 1.1, 0.7]);
-    expect(CIRCUIT_LOOKS.grand.fog).toEqual({ color: "#4a3a30", density: 0.02 });
-    expect(CIRCUIT_LOOKS.dustfall.fog).toEqual({ color: "#8a5a2e", density: 0.02 });
-    expect(CIRCUIT_LOOKS.vesper.fog).toEqual({ color: "#4a4670", density: 0.014 });
+    expect(CIRCUIT_ORDER.map((id) => CIRCUIT_LOOKS[id].environmentIntensity)).toEqual([0.45, 0.75, 0.48]);
+    expect(CIRCUIT_LOOKS.grand.fog).toEqual({ color: "#141b2c", density: 0.014 });
+    expect(CIRCUIT_LOOKS.dustfall.fog).toEqual({ color: "#5e4030", density: 0.016 });
+    expect(CIRCUIT_LOOKS.vesper.fog).toEqual({ color: "#252242", density: 0.012 });
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].volumetricFog)).toEqual(["dustfall"]);
   });
 
-  it("carries the HS-12 post rows at 6.0 strength: warm bloom 0.7/0.9, vignette 0.36, cruise and boost motion blur, grain on every circuit (GU47 phase 3), strongest on MEGACITY", () => {
+  it("carries crisp balanced post rows: neutral high-threshold bloom 0.34/1.35, vignette 0.36, cruise and boost motion blur, grain on every circuit", () => {
     for (const id of CIRCUIT_ORDER) {
       const look = CIRCUIT_LOOKS[id];
-      expect(look.bloom.intensity).toBe(0.7);
-      expect(look.bloom.threshold).toBe(0.9);
+      expect(look.bloom.intensity).toBe(0.34);
+      expect(look.bloom.threshold).toBe(1.35);
       expect(look.vignette).toBe(0.36);
       expect(look.cruiseMotionBlur).toBeGreaterThan(0);
       expect(look.boostMotionBlur).toBeGreaterThan(look.cruiseMotionBlur);

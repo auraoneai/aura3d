@@ -88,36 +88,34 @@ export const REFINED_LOOKS: Readonly<Partial<Record<StageId, RefinedVenueLook>>>
   },
   "crown-arena": {
     lookId: "arena-fight",
-    // Clean night/torch IBL without rectangular studio softbox glare on the wet flagstone deck & metallic armor.
-    hdri: "cobblestone_street_night",
-    background: "#0d0c14",
+    // Neutral studio IBL lets the carved grey dragon marble pillars, obsidian deck, and crimson throne show their true colours without orange cast.
+    hdri: "studio_small_08",
+    background: "#141519",
     overrides: {
-      accent: "#ffae38",
+      accent: "#ffd76a",
       exposureEv: 0,
-      fogDensityScale: 0.12,
+      fogDensityScale: 0.15,
       fog: {
-        color: "#0b0a12",
+        color: "#0d0b11",
         near: 95,
         far: 300,
-        height: { mode: "linear", near: 95, far: 300, maxOpacity: 0.14, affectsBackground: false }
+        height: { mode: "linear", near: 95, far: 300, maxOpacity: 0.16, affectsBackground: false }
       },
-      environmentIntensity: 0.54,
-      environmentRotationDeg: 185,
-      key: { color: "#ffdfb8", intensity: 2.5, shadow: { filter: "pcss", mapSize: 2048, softness: 1.35, fit: FIGHT_LANE_SHADOW_FIT } },
-      grade: { contrast: 1.24, saturation: 1.12, temperature: -0.02, tint: 0 }
+      environmentIntensity: 0.36,
+      key: { color: "#f3f5fa", intensity: 2.4, shadow: { filter: "pcss", mapSize: 2048, softness: 1.45, fit: FIGHT_LANE_SHADOW_FIT } },
+      grade: { contrast: 1.28, saturation: 1.14, temperature: -0.06, tint: 0 }
     },
-    // Crisp cool moonlight/sky back rims separating armored silhouettes cleanly from the warm torch-lit forge arena.
-    rim: { color: "#8ac6ff", intensity: 30 },
-    ringKey: { color: "#ffc98a", intensity: 8.5 },
-    ringFill: { color: "#7cb8ff", intensity: 8.5 },
+    // Cool neutral back rims cleanly separate fighters from the stone pillars and reflect in the obsidian floor.
+    rim: { color: "#dce9ff", intensity: 24 },
+    ringKey: { color: "#f6f1ea", intensity: 6 },
+    ringFill: { color: "#d6e4ff", intensity: 3.8 },
     cones: false,
-    vignette: 0.28,
-    bloom: { intensity: 0.36, threshold: 1.2 },
-    followSpot: { color: "#ffe4be", intensity: 28 },
-    // 6.1.4 per-pixel SSR across the wet-flagstone / worn-obsidian arena deck (roughness ~0.28–0.34).
+    vignette: 0.36,
+    bloom: { intensity: 0.22, threshold: 1.4 },
+    followSpot: { color: "#f6f6f4", intensity: 28 },
     mirror: 0.85,
-    spawnDisc: "#3b3544",
-    contact: { intensity: 1, length: 0.48 }
+    spawnDisc: "#4a434f",
+    contact: { intensity: 1, length: 0.45 }
   },
   "desert-airbase": {
     lookId: "overcast",

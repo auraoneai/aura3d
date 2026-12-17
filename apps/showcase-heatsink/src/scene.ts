@@ -256,7 +256,7 @@ export const LAVA_POOL_SCALE: readonly [number, number, number] = [
   LAVA_POOL.size[2] / GUTTER.size[2]
 ];
 /** Wall chevron emissive intensity, before the HS-15 heat gain. */
-export const CHEVRON_INTENSITY = 3.4; // 6.0 uplift: 1.65 -> 3.4 so the wall chevrons bloom and streak in the wet deck
+export const CHEVRON_INTENSITY = 1.75;
 
 /** Initial transforms spread along the road, so every instanced node starts with honest bounds. */
 const along = (count: number, x: number, y: number, spacing: number) =>
@@ -264,7 +264,7 @@ const along = (count: number, x: number, y: number, spacing: number) =>
 
 export const emissive = (color: string, intensity: number) =>
   material.emissive({ color, emissive: color, emissiveIntensity: intensity, practical: true });
-export const spineMaterial = (color: string) => emissive(color, 3.2); // 6.0 uplift: 1.45 -> 3.2
+export const spineMaterial = (color: string) => emissive(color, 1.65);
 
 export interface SceneOptions {
   readonly circuit: CircuitSpec;
@@ -449,12 +449,9 @@ export function circuitPost(look: CircuitLook, options: { readonly exposureEv?: 
       intensity: look.bloom.intensity,
       threshold: look.bloom.threshold,
       color: look.bloom.color,
-      // 6.0 uplift: wider glow on headlights, sodium lamps, slag gutters and nacelle rings (radius 0.26 -> 0.42). On the v2
-      // chain `maxIntensity` becomes the bloom input's `clampLuminance`: the old 0.62 cap (with threshold 0.8) starved the
-      // bloom to a 0.8-0.62 band, i.e. nothing glowed. 16 still clips single-pixel fireflies on the wet deck.
-      radius: 0.42,
+      radius: 0.28,
       antiBlowout: true,
-      maxIntensity: 16,
+      maxIntensity: 6,
       softKnee: 0.35,
       shoulder: 0.78
     }),
@@ -613,22 +610,22 @@ export function liftTowardsWhite(hex: string, amount: number): string {
   return `#${[ch(16), ch(8), ch(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const DRONE_HEAT_RIM = { color: "#ff6a1a", power: 2.6, intensity: 1.4 } as const;
-export const PLAYER_IRON = { towardsSoot: 0.55, metallic: 0.74, roughness: 0.24, rimIntensity: 2 } as const;
+export const DRONE_HEAT_RIM = { color: "#ff8a3a", power: 4.2, intensity: 0.35 } as const;
+export const PLAYER_IRON = { towardsSoot: 0.45, metallic: 0.74, roughness: 0.26, rimIntensity: 0.45 } as const;
 
 export function playerFoundryLivery(color: string): AuraModelMaterialOverride {
   const n = Number.parseInt(color.replace("#", ""), 16);
   const soot = Number.parseInt("14110f", 16);
   const ch = (shift: number) => Math.round(((n >> shift) & 255) * (1 - PLAYER_IRON.towardsSoot) + ((soot >> shift) & 255) * PLAYER_IRON.towardsSoot);
   const iron = `#${[ch(16), ch(8), ch(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-  const paint = material.carPaint({ color: iron, metallic: PLAYER_IRON.metallic, roughness: PLAYER_IRON.roughness, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
-  return { color: iron, colorMode: "multiply", clearcoat: paint.clearcoat ?? 1, clearcoatRoughness: paint.clearcoatRoughness ?? 0.03, metallic: paint.metallic ?? PLAYER_IRON.metallic, roughness: paint.roughness ?? PLAYER_IRON.roughness, envMapIntensity: paint.envMapIntensity ?? 2.2, rim: { ...DRONE_HEAT_RIM, intensity: PLAYER_IRON.rimIntensity } };
+  const paint = material.carPaint({ color: iron, metallic: PLAYER_IRON.metallic, roughness: PLAYER_IRON.roughness, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.05 });
+  return { color: iron, colorMode: "multiply", clearcoat: paint.clearcoat ?? 0.85, clearcoatRoughness: paint.clearcoatRoughness ?? 0.08, metallic: paint.metallic ?? PLAYER_IRON.metallic, roughness: paint.roughness ?? PLAYER_IRON.roughness, envMapIntensity: paint.envMapIntensity ?? 1.05, rim: { ...DRONE_HEAT_RIM, intensity: PLAYER_IRON.rimIntensity } };
 }
 
 export function droneLivery(color: string): AuraModelMaterialOverride {
-  const lifted = liftTowardsWhite(color, 0.3);
-  const paint = material.carPaint({ color: lifted, metallic: 0.52, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 2 });
-  return { color: lifted, colorMode: "multiply", clearcoat: paint.clearcoat ?? 1, clearcoatRoughness: paint.clearcoatRoughness ?? 0.04, metallic: paint.metallic ?? 0.52, roughness: paint.roughness ?? 0.28, envMapIntensity: paint.envMapIntensity ?? 2, rim: DRONE_HEAT_RIM };
+  const lifted = liftTowardsWhite(color, 0.22);
+  const paint = material.carPaint({ color: lifted, metallic: 0.52, roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.05 });
+  return { color: lifted, colorMode: "multiply", clearcoat: paint.clearcoat ?? 0.85, clearcoatRoughness: paint.clearcoatRoughness ?? 0.08, metallic: paint.metallic ?? 0.52, roughness: paint.roughness ?? 0.3, envMapIntensity: paint.envMapIntensity ?? 1.05, rim: DRONE_HEAT_RIM };
 }
 
 /**

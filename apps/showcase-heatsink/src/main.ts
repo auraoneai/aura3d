@@ -188,9 +188,9 @@ async function boot(): Promise<void> {
     ...(labOptions.renderer ? { renderer: { quality: { tier: "auto" as const }, ...labOptions.renderer } } : {}),
     output: {
       toneMapping: "agx",
-      exposure: 1.05,
+      exposure: 0.96,
       dither: true,
-      lut: { ...cyberNeonLut, intensity: 0.35 },
+      lut: { ...cyberNeonLut, intensity: 0.16 },
       ...(labOptions.output ?? {})
     } as AuraOutputOptions,
     ...(labOptions.worker ? { worker: labOptions.worker } : {}),
@@ -417,18 +417,9 @@ async function boot(): Promise<void> {
 
   let releaseAnamorphic: (() => void) | undefined;
   function mountAnamorphicFlare(): void {
+    // Thermal Drift already runs dedicated cinematicBloom + HeatHazeController; keep the frame crisp with no extra glare pass.
     releaseAnamorphic?.();
     releaseAnamorphic = undefined;
-    try {
-      releaseAnamorphic = auraApp.addPostPass?.(effects.anamorphicFlare({
-        intensity: 0.14,
-        threshold: 1.85,
-        streakLength: 0.2,
-        ghostIntensity: 0.06,
-        haloIntensity: 0.04,
-        chromaticFringe: 0.003
-      }));
-    } catch { /* post surface without custom pass support */ }
   }
 
   function remountCircuit(id: CircuitId): void {

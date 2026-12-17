@@ -134,9 +134,9 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           loop: true,
           prewarm: index * 0.43,
           color: p.color,
-          // HDR-hot forge flame cores crossing bloom threshold cleanly and reflecting via 6.1.4 SSR.
-          intensity: 3.4,
-          size: [p.scale * 0.82, p.scale * 1.15],
+          // Localized warm flame core without flooding the grey marble dragon pillars orange.
+          intensity: 1.85,
+          size: [p.scale * 0.78, p.scale * 1.08],
           blend: "additive"
         })
         .position(p.pos[0], p.pos[1], p.pos[2])
@@ -151,8 +151,8 @@ export function brazierFlameNodes(stageId: IronStage["id"], reducedMotion: boole
           loop: true,
           prewarm: 0.25 + index * 0.37,
           color: "#ffe18e",
-          intensity: 2.25,
-          size: [p.scale * 0.64, p.scale * 1.02],
+          intensity: 1.2,
+          size: [p.scale * 0.58, p.scale * 0.92],
           blend: "additive"
         })
         .position(p.pos[0], p.pos[1] + 0.16, p.pos[2] + 0.02)
@@ -571,10 +571,10 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#84b4f8", groundColor: "#3e2416", intensity: 0.62 }).toJSON(),
       ...(s.id === "crown-arena"
         ? [
-            // Warm forge point lights above both braziers + cool moonlight accent on the Iron Crown throne.
-            lights.point({ name: "crown brazier forge left", position: [-3.45, 2.48, -1.55], color: "#ff6e20", intensity: 9.5, distance: 9.5, decay: 1.65 }).toJSON(),
-            lights.point({ name: "crown brazier forge right", position: [3.45, 2.48, -1.55], color: "#ff6e20", intensity: 9.5, distance: 9.5, decay: 1.65 }).toJSON(),
-            lights.spot({ name: "crown throne moonlight", position: [0, 5.2, -1.1], target: [0, 1.35, -3.45], angle: 0.44, penumbra: 0.72, distance: 11, decay: 1.3, intensity: 11, color: "#8ec0ff" }).toJSON()
+            // Tightly localized brazier bowl glint (3.5 m range so carved grey stone pillars stay neutral marble) + cool moonlight throne accent.
+            lights.point({ name: "crown brazier forge left", position: [-3.45, 2.35, -1.65], color: "#ff7a30", intensity: 1.4, distance: 3.5, decay: 2 }).toJSON(),
+            lights.point({ name: "crown brazier forge right", position: [3.45, 2.35, -1.65], color: "#ff7a30", intensity: 1.4, distance: 3.5, decay: 2 }).toJSON(),
+            lights.spot({ name: "crown throne moonlight", position: [0, 5.2, -1.1], target: [0, 1.35, -3.45], angle: 0.44, penumbra: 0.72, distance: 11, decay: 1.3, intensity: 7.5, color: "#dce8ff" }).toJSON()
           ]
         : []),
       effects.ambientOcclusion({ name: "iron crown gtao", intensity: REFINED_GTAO.intensity, radius: REFINED_GTAO.radius, falloff: 0.55, multiBounce: true }).toJSON(),
