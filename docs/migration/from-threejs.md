@@ -2,16 +2,16 @@
 
 Version: 5.6.0
 
-The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 301 of 798 capabilities equivalent, 364 weaker, 86 missing, 47 not applicable, all measured on software rendering.
+The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 717 of the 751 applicable capabilities equivalent, 34 weaker, 0 missing, and 47 of the 798 rows not applicable (counted from `matrix.csv`).
 
-Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 256 rows: 37 exact, 205 approximate, 14 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
+Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 259 rows: 149 exact, 96 approximate, 14 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
 
 ## What you get with Aura3D
 
 - **Typed, hashed, licensed assets.** `model(assets.robot)` is a generated typed key; each model records source, licence, author and sha256, and in production an unverified model does not draw.
 - **Looks.** `looks.preset(id)` supplies HDRI lighting, a shadow-casting key light, grade and post effects in one call. A lit, framed, orbitable product is 10 lines ([evidence](../../evidence/vs-threejs/tagline-check/README.md)).
 - **A game kit.** HUD, touch, audio cues, a fixed-step loop, seeded replay, a safety net and smooth motion on 120 and 144 Hz displays.
-- **Agent docs.** `llms.txt`, 14 skills and compiled recipes are written into every new project.
+- **Agent docs.** `llms.txt`, 13 skills and compiled recipes are written into every new project.
 - **AI generation.** `aura3d assets generate` makes lifelike, optionally rigged GLBs on fal.ai and admits them as typed assets; `animation generate` and `animation import` give your characters text-to-motion and retargeted BVH/FBX clips.
 - **WebGPU and WebGL2 from the same code.** `renderer: { backend: "auto" }` picks WebGPU and falls back to WebGL2 on the same canvas.
 - **Deploy checks.** `aura3d check-deploy` fails the build on a missing hashed asset, unreferenced files and asset-validation errors; `--release` adds licence and quality gates.

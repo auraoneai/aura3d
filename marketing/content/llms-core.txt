@@ -40,7 +40,7 @@ Install: `npx create-aura3d@latest my-scene` · MCP: `claude mcp add aura3d -- n
 `renderer: { backend: "auto" }` gives WebGPU with automatic WebGL2 fallback; `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `definePromptPlan` / `promptPlanToScene` and Animation Studio (`--template animation-studio`) accelerate AI-native authoring; `aura3d import-three` bridges three.js scene factories into typed GLBs.
 
 ```bash
-npx create-aura3d@latest my-scene --template mini-game        # writes llms.txt and 14 Aura3D skills
+npx create-aura3d@latest my-scene --template mini-game        # writes llms.txt and 13 Aura3D skills
 cd my-scene && npm install
 npm run dev                                                   # Vite on 127.0.0.1
 npx @aura3d/cli@latest assets resolve "robot" --name robot    # then model(assets.robot) from ./src/aura-assets

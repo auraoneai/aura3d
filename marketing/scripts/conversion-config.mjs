@@ -2,10 +2,22 @@
 // Maps every docs route slug to its matching commercial/developer offer, scaffold command, attributed deep links,
 // secondary low-friction toolkit capture, and topical cluster.
 
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 export const ORIGIN = "https://aura3d.auraone.ai";
 export const GITHUB_URL = "https://github.com/auraoneai/aura3d";
 export const GITHUB_DISCUSSIONS_URL = "https://github.com/auraoneai/aura3d/discussions";
 export const NPM_URL = "https://www.npmjs.com/package/@aura3d/engine";
+
+// Counts in CTA copy are read from the repository so they cannot drift (tests/unit/marketing/seo-aeo-contract.test.ts
+// checks MIGRATION_ROW_COUNT against THREE_TO_A3D_MAPPINGS itself).
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const subfolders = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+export const TEMPLATE_COUNT = subfolders("packages/create-aura3d/templates").length;
+export const SKILL_COUNT = subfolders("packages/aura3d-cli/skills").filter((name) => existsSync(join(repoRoot, "packages/aura3d-cli/skills", name, "SKILL.md"))).length;
+export const MIGRATION_ROW_COUNT = (readFileSync(join(repoRoot, "packages/aura3d-cli/src/migrate-three/mappings.ts"), "utf8").match(/\bconstruct: "/g) ?? []).length;
 
 /**
  * @typedef {"engine-sdk"|"migration"|"react-adapter"|"asset-pipeline"|"product-viewer"|"game-kit"|"ai-workflow"|"performance"|"deployment"|"procedural"} OfferingTrack
@@ -35,7 +47,7 @@ const TRACKS = {
     body: "MIT licensed and free. Scaffold a Vite TypeScript project with studio lighting, a typed model, llms.txt and agent skills.",
     primaryLabel: "Open the quickstart",
     primaryPath: "/docs/agent-quickstart",
-    secondaryLabel: "Explore 26 templates",
+    secondaryLabel: `Explore ${TEMPLATE_COUNT} templates`,
     secondaryPath: "/docs/templates",
     commandTemplate: "npx create-aura3d@{{VERSION}} my-scene --template product-viewer",
     toolkitLabel: "Copy llms.txt agent context",
@@ -46,7 +58,7 @@ const TRACKS = {
     cluster: "comparisons-migration",
     intent: "migrate-from-threejs",
     headline: "Audit your Three.js project with one CLI pass.",
-    body: "Run aura3d migrate three to inspect 245 API mappings and get an annotated port worklist. Aura3D 6.0 turns ambient occlusion, contact-hardening shadows, reflections, bloom and grade on by default, so you can drop those composer passes.",
+    body: `Run aura3d migrate three to check your code against ${MIGRATION_ROW_COUNT} Three.js API mappings and get an annotated port worklist. Aura3D turns ambient occlusion, contact-hardening shadows, reflections, bloom and grade on by default, so you can drop those composer passes.`,
     primaryLabel: "Run the quickstart",
     primaryPath: "/docs/agent-quickstart",
     secondaryLabel: "Compare Aura3D vs three.js",
@@ -116,7 +128,7 @@ const TRACKS = {
     cluster: "assets-ai",
     intent: "build-with-ai-agent",
     headline: "Give Claude, Cursor or Codex a typed 3D engine.",
-    body: "Every create-aura3d scaffold writes llms.txt, 14 agent skills and compiled recipes so agents verify their own scenes.",
+    body: `Every create-aura3d scaffold writes llms.txt, ${SKILL_COUNT} agent skills and compiled recipes so agents verify their own scenes.`,
     primaryLabel: "Configure agent rules",
     primaryPath: "/docs/agent-rules",
     secondaryLabel: "Run the quickstart",

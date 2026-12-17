@@ -2,11 +2,15 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  MIGRATION_ROW_COUNT,
   ORIGIN,
+  SKILL_COUNT,
   SLUG_TO_TRACK,
+  TEMPLATE_COUNT,
   buildAttributedUrl,
   resolveDocsConversion,
 } from "../../../marketing/scripts/conversion-config.mjs";
+import { THREE_TO_A3D_MAPPINGS } from "../../../packages/aura3d-cli/src/migrate-three/mappings";
 import { resolveIndexNowConfig } from "../../../marketing/scripts/indexnow-submit.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
@@ -198,6 +202,55 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     const analyticsSrc = readFileSync(join(MARKETING_DIR, "scripts/add-analytics.mjs"), "utf8");
     for (const key of ["source", "from", "originRoute", "originCta", "product", "intent"]) {
       expect(analyticsSrc, `add-analytics.mjs must forward ${key}`).toContain(`"${key}"`);
+    }
+  });
+
+  it("states counts and versions that match their source of truth", () => {
+    const skillsDir = join(REPO_ROOT, "packages/aura3d-cli/skills");
+    const skills = readdirSync(skillsDir).filter((name) => existsSync(join(skillsDir, name, "SKILL.md"))).length;
+    const templates = readdirSync(join(REPO_ROOT, "packages/create-aura3d/templates"), { withFileTypes: true }).filter((e) => e.isDirectory()).length;
+    const packagesDir = join(REPO_ROOT, "packages");
+    const isPublic = (file: string) => existsSync(file) && !(JSON.parse(readFileSync(file, "utf8")) as { private?: boolean }).private;
+    const publicPackages = readdirSync(packagesDir).filter((dir) => isPublic(join(packagesDir, dir, "package.json"))).length
+      + (isPublic(join(REPO_ROOT, "package.json")) ? 1 : 0);
+    const verdicts = { exact: 0, approximate: 0, none: 0, pending: 0 } as Record<string, number>;
+    for (const row of THREE_TO_A3D_MAPPINGS) verdicts[row.mapping] = (verdicts[row.mapping] ?? 0) + 1;
+
+    // The CTA resolver reads the same folders and the same table.
+    expect(SKILL_COUNT).toBe(skills);
+    expect(TEMPLATE_COUNT).toBe(templates);
+    expect(MIGRATION_ROW_COUNT).toBe(THREE_TO_A3D_MAPPINGS.length);
+    expect(resolveDocsConversion("api", version).secondary.label).toBe(`Explore ${templates} templates`);
+    expect(resolveDocsConversion("showdown", version).body).toContain(`${THREE_TO_A3D_MAPPINGS.length} Three.js API mappings`);
+
+    const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => Number(m[1]));
+    const sources = ["marketing/index.html", "README.md", "docs/migration/from-threejs.md", "marketing/content/llms-core.txt", ...docFiles.map((f) => `marketing/docs/${f}`)];
+    for (const rel of sources) {
+      const text = stripTags(readFileSync(join(REPO_ROOT, rel), "utf8"));
+      for (const n of count(text, /\b(\d+) (?:agent |Aura3D )?skills\b/g)) expect(n, `${rel} skill count`).toBe(skills);
+      for (const n of count(text, /\b(\d+) public (?:Aura3D )?npm packages\b/g)) expect(n, `${rel} public package count`).toBe(publicPackages);
+      // The porting guide also reports per-file codemod results ("23 approximate rows" for one benchmark scene),
+      // so its table totals are checked by the exact sentence below instead of by pattern.
+      if (rel === "docs/migration/from-threejs.md") continue;
+      for (const n of count(text, /\b(\d+) exact\b/g)) expect(n, `${rel} exact codemod rows`).toBe(verdicts.exact);
+      for (const n of count(text, /\b(\d+) approx(?:imate)?\b/g)) expect(n, `${rel} approximate codemod rows`).toBe(verdicts.approximate);
+      for (const n of count(text, /\b(\d+) pending\b/g)) expect(n, `${rel} pending codemod rows`).toBe(verdicts.pending);
+      // Retired on the site: only 6 games call world.water, no game draws 200k grass blades, and the committed
+      // receipt (evidence/vs-threejs/6.1.4) measures 34.84 KB gz, 3.70x. README.md is not a site page.
+      if (rel !== "README.md") expect(text, `${rel} retired figure`).not.toMatch(/17 water games|200k(?:-blade| grass| interactive)|34\.68|34\.71|3\.72\s?(?:x|×)/i);
+    }
+    expect(readFileSync(join(REPO_ROOT, "docs/migration/from-threejs.md"), "utf8")).toContain(
+      `has ${THREE_TO_A3D_MAPPINGS.length} rows: ${verdicts.exact} exact, ${verdicts.approximate} approximate, ${verdicts.none} none, ${verdicts.pending} pending`,
+    );
+
+    // Every docs page stamps the current release; an older release may be named only as the source of a receipt.
+    for (const file of docFiles) {
+      const html = readFileSync(join(DOCS_DIR, file), "utf8");
+      for (const m of html.matchAll(/"softwareVersion":"([^"]+)"/g)) expect(m[1], `${file} softwareVersion`).toBe(version);
+      if (file.startsWith("migration/")) continue;
+      const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+      const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "";
+      for (const m of `${title} ${h1}`.matchAll(/\b(\d+\.\d+\.\d+)\b/g)) expect(m[1], `${file} title or h1 names a release`).toBe(version);
     }
   });
 

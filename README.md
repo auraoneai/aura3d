@@ -19,7 +19,7 @@ Built for agent-written browser 3D; engineers who write it by hand use the same 
 
 ## Built for Claude Code, Codex & Cursor · Official `@aura3d/mcp` Closed Loop
 
-Every `npx create-aura3d@6.3.2` project scaffolded with `--agent claude`, `--agent cursor`, or `--agent all` (default) automatically writes **`.mcp.json`**, **`llms.txt`**, and **14 Aura3D skills** — or wire the official 14-tool MCP server once:
+Every `npx create-aura3d@6.3.2` project scaffolded with `--agent claude`, `--agent cursor`, or `--agent all` (default) automatically writes **`.mcp.json`**, **`llms.txt`**, and **13 Aura3D skills** — or wire the official 14-tool MCP server once:
 
 ```bash
 # Claude Code
@@ -92,7 +92,7 @@ Three.js is a low-level rendering library: it stops at draw calls and asks every
 Stop the development server before running the final commands in the same terminal.
 
 ```bash
-npx create-aura3d@6.3.2 my-scene --template mini-game        # writes .mcp.json, llms.txt & 14 Aura3D skills
+npx create-aura3d@6.3.2 my-scene --template mini-game        # writes .mcp.json, llms.txt & 13 Aura3D skills
 cd my-scene && npm install
 npm run dev                                                  # Vite on 127.0.0.1 (?present=1 for live orbit)
 npx @aura3d/cli@6.3.2 assets resolve "robot" --name robot    # or assets add ./robot.glb; then model(assets.robot)
@@ -115,7 +115,7 @@ All **12 multi-day open-source visual systems** are now built into `@aura3d/engi
 - **Next-Gen AO (`effects.visibilityBitmaskAO` GT-VBAO / N8AO) & Real-Time Diffuse GI (`effects.globalIllumination` WebGPU DDGI + universal SSGI):** 32-bit horizon sector visibility bitmask AO and 3D octahedral Chebyshev probe GI + SSGI fallback — live lighting/AO upgrades on `Bank Shot`, `Vault Breakers`, and `Blockfall Reactor`.
 - **GPU Cloth, 3D Blade Slash Ribbons, Elemental Spells, AVBD Destruction, Solid Mesh Slicing & PBF Particle Fluids (`effects.cloth`, `effects.bladeSlash`, `effects.spell`, `effects.softParticles`, `world.destructible`, `geometry.sliceSolid`, `physics.particleFluids`):** Live visual upgrades on `Top Tennis`, `Heatsink`, and `Beat Hopper`.
 - **Carried-Forward 6.2.x & 6.1.4 Foundations:**
-  - **Official 14-Tool `@aura3d/mcp` Closed Loop & Zero-MB Procedural Materials:** `create-aura3d@6.3.2` writes `.mcp.json`, `llms.txt`, and 14 skills; `18` toroidal PBR generators, `19` PBR one-liners, `8` WebGPU/WebGL2 TSL solid & VFX nodes, `aura3d materials preview` Three Lights Check, `game.record()`/`replay()`, `createPresentationMode` (`?present=1`), and `createHotState` HMR preservation.
+  - **Official 14-Tool `@aura3d/mcp` Closed Loop & Zero-MB Procedural Materials:** `create-aura3d@6.3.2` writes `.mcp.json`, `llms.txt`, and 13 skills; `18` toroidal PBR generators, `19` PBR one-liners, `8` WebGPU/WebGL2 TSL solid & VFX nodes, `aura3d materials preview` Three Lights Check, `game.record()`/`replay()`, `createPresentationMode` (`?present=1`), and `createHotState` HMR preservation.
   - **Three.js `r187` Parity (`717/751` = `95.47%` Full `equivalent`, `0` Missing) & Speed:** `-42%` to `-80%` WebGL2 CPU speedups, `35/35` Apple Metal-3 WebGPU PASS (`0` errors, `0` steady-frame allocations), `-80%` to `-87%` cold game JS gzip (`160–379 KB gz`), and `817.45 MiB` (`-77.72%`) binary asset compression.
 
 ## Production rendering, on by default
@@ -186,7 +186,7 @@ Kit docs: [game kit](./docs/api/game-kit.md), [QA kit](./docs/api/qa-kit.md), [s
 
 ## If you are an AI agent
 
-Read [`llms.txt`](./llms.txt) first (one screen, the fast path), then [`docs/agents/agent-quickstart.md`](./docs/agents/agent-quickstart.md) and [`docs/agents/claims-and-boundaries.md`](./docs/agents/claims-and-boundaries.md). The index of every agent doc is [`docs/agents/README.md`](./docs/agents/README.md); 14 skills live in [`packages/aura3d-cli/skills/`](./packages/aura3d-cli/skills/). `npx create-aura3d@latest` and `npx @aura3d/cli@latest init --agent all` write the instruction files into your project.
+Read [`llms.txt`](./llms.txt) first (one screen, the fast path), then [`docs/agents/agent-quickstart.md`](./docs/agents/agent-quickstart.md) and [`docs/agents/claims-and-boundaries.md`](./docs/agents/claims-and-boundaries.md). The index of every agent doc is [`docs/agents/README.md`](./docs/agents/README.md); 13 skills live in [`packages/aura3d-cli/skills/`](./packages/aura3d-cli/skills/). `npx create-aura3d@latest` and `npx @aura3d/cli@latest init --agent all` write the instruction files into your project.
 
 One trap to know: never `await app.ready()` at module top level. It deadlocks a Vite production build and leaves a black page with no error. Wait inside a function or chain on it:
 
@@ -210,7 +210,7 @@ All 26 public packages share one version. `@aura3d/engine` is the root of this r
 | `@aura3d/engine` | Public runtime: `createAuraApp`, `createPresentationMode`, `createHotState`, `defineStage`, `definePromptPlan`, scene nodes, looks, procedural PBR & TSL nodes, effects, WebGPU compute, game kits (`game.record()`/`replay()`), subpaths (`/game`, `/animation`, `/audio`, `/sculpt`, `/worker`) |
 | `@aura3d/mcp` | Official 14-tool MCP server for Claude Code, Codex & Cursor (`scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, `assets_resolve`, `assets_generate`, `check_deploy`, plus 6 docs/symbol tools) |
 | `@aura3d/cli` | Typed assets, `materials preview` Three Lights Check, asset search, fal.ai generation, format conversion, motion import, look-dev, Animation Studio, `check-deploy`, `init`, `migrate three` |
-| `create-aura3d` | Vite project scaffolder with 26 templates, auto-generated `.mcp.json`, 14 agent skills and `llms.txt` |
+| `create-aura3d` | Vite project scaffolder with 26 templates, auto-generated `.mcp.json`, 13 agent skills and `llms.txt` |
 | `@aura3d/core`, `@aura3d/math`, `@aura3d/scene` | Lifecycle and deterministic stepping, math (`@aura3d/math/three`), scene graph |
 | `@aura3d/rendering` | Render device, WebGPU and WebGL2 backends, RuntimeQualityGovernor (`p95-120`), materials, passes |
 | `@aura3d/assets`, `@aura3d/asset-index` | Asset loading (`ObjectLoader`, `FBX`, `USD`, `Collada`, `LWO`, `AMF`, `VRML`, `UltraHDR`, glTF) and open-source asset search |
