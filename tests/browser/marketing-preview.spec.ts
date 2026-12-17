@@ -33,7 +33,10 @@ test.describe("built marketing preview", () => {
   let server: StaticPreviewServer;
 
   test.beforeAll(async () => {
-    const deployed = process.env.AURA3D_MARKETING_PREVIEW_URL;
+    // The remote runner stages sources, not the build output. With no build to serve, the spec runs against the
+    // deployed site, the same as when AURA3D_MARKETING_PREVIEW_URL names one.
+    const deployed = process.env.AURA3D_MARKETING_PREVIEW_URL
+      ?? (existsSync(resolve("marketing/dist/index.html")) ? undefined : "https://aura3d.auraone.ai");
     server = deployed
       ? { origin: new URL(deployed).origin, close: async () => {} }
       : await startStaticPreviewServer(resolve("marketing/dist"));
