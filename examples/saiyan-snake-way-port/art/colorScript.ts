@@ -66,49 +66,47 @@ export const SERPENT_VIBRANCE = 0.22;
 export const STAGE_LOOK: readonly StageLook[] = [
   {
     id: "rose", stage: "CHECK-IN", timeOfDay: "sun 9 deg, rose evening",
-    sun: { elevationDeg: 9, azimuthDeg: -12, color: "#ffc6a8", intensity: 2.4, disc: "#fff0dc", corona: 0.8 },
-    fill: { color: "#8a6ad8", intensity: 0.6 }, hemisphere: { sky: "#e0a8d0", ground: "#8a5a3a", intensity: 0.6 }, environmentIntensity: 0.6,
-    sky: { zenith: "#2a2166", upper: "#b0609e", horizon: "#ff9e8e", band: "#ffd6b8", stars: 0.15, moon: 0 },
-    cloud: { lit: "#ffdcae", mid: "#f0a088", dark: "#b06a7c" },
-    fog: { color: "#b84c72", near: 260, far: 1180 },
+    sun: { elevationDeg: 9, azimuthDeg: -12, color: "#ffd8c4", intensity: 1.85, disc: "#fff4e4", corona: 0.38 },
+    fill: { color: "#8a6ad8", intensity: 0.55 }, hemisphere: { sky: "#d8b4d4", ground: "#6e5248", intensity: 0.55 }, environmentIntensity: 0.5,
+    sky: { zenith: "#2a2166", upper: "#b0609e", horizon: "#e29ca0", band: "#f4d2c6", stars: 0.15, moon: 0 },
+    cloud: { lit: "#f5e4dc", mid: "#d8a49c", dark: "#9a6c82" },
+    fog: { color: "#8e6292", near: 320, far: 1320 },
     road: { pearl: "#f6eef8", jade: "#86e2c8", spine: "#f6c25a", belly: "#5a3c7a" },
-    exposure: 1.14, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.1, tint: 0.06, saturation: 1.1, contrast: 1.16 },
+    exposure: 0.96, bloom: { intensity: 0.34, threshold: 1.05 }, grade: { temperature: 0.02, tint: 0.03, saturation: 1.06, contrast: 1.1 },
     godRays: true, weather: "clear"
   },
   {
     id: "amber", stage: "THE LONG ROAD", timeOfDay: "sun 7 deg, amber",
-    sun: { elevationDeg: 7, azimuthDeg: 10, color: "#ffb466", intensity: 2.6, disc: "#fff2c8", corona: 0.9 },
-    fill: { color: "#7a62d0", intensity: 0.6 }, hemisphere: { sky: "#e8b07a", ground: "#7a4a22", intensity: 0.6 }, environmentIntensity: 0.6,
-    sky: { zenith: "#1c1640", upper: "#a8603e", horizon: "#ffa444", band: "#ffd676", stars: 0.08, moon: 0 },
-    cloud: { lit: "#ffd676", mid: "#f2b33d", dark: "#b06a34" },
-    fog: { color: "#cc7632", near: 260, far: 1180 },
+    sun: { elevationDeg: 7, azimuthDeg: 10, color: "#ffe0b8", intensity: 1.75, disc: "#fff6dc", corona: 0.35 },
+    fill: { color: "#7a62d0", intensity: 0.55 }, hemisphere: { sky: "#d0b8cc", ground: "#5c4a40", intensity: 0.55 }, environmentIntensity: 0.5,
+    sky: { zenith: "#1c1640", upper: "#a8603e", horizon: "#d89c78", band: "#efd4b0", stars: 0.08, moon: 0 },
+    cloud: { lit: "#f0dfd0", mid: "#c8a088", dark: "#84686e" },
+    fog: { color: "#8c7484", near: 320, far: 1300 },
     road: { pearl: "#f8f0e6", jade: "#7fe0c4", spine: "#f2b33d", belly: "#4a3266" },
-    exposure: 1.1, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.225, tint: 0.02, saturation: 1.08, contrast: 1.14 },
+    exposure: 0.92, bloom: { intensity: 0.32, threshold: 1.08 }, grade: { temperature: 0.05, tint: 0.01, saturation: 1.06, contrast: 1.1 },
     godRays: true, weather: "clear"
   },
   {
-    // GU47 phase 2: exposure 1.06 -> 1.4 and sun 2.2 -> 2.6 (after capture mean 109.6, band 140-170). The lifted haze, horizon
-    // and cloud sea of the first tune were reverted: they read as fog over the track.
-    // GU47 phase 3: upper sky, horizon, cloud sea and fog lifted one step (still dusty copper; capture mean 130, band 140-170).
+    // Balanced copper twilight: crisp contrast and sky depth without overexposed orange haze.
     id: "copper", stage: "TRAFFIC", timeOfDay: "sun 5 deg, dusty copper haze",
-    sun: { elevationDeg: 5, azimuthDeg: -6, color: "#ea8c54", intensity: 2.6, disc: "#ffd8b0", corona: 1.1 },
-    fill: { color: "#6a5ab8", intensity: 0.6 }, hemisphere: { sky: "#c89070", ground: "#5a3424", intensity: 0.6 }, environmentIntensity: 0.55,
-    sky: { zenith: "#2c3a5c", upper: "#8e7470", horizon: "#d4865a", band: "#eeac7a", stars: 0.05, moon: 0 },
-    cloud: { lit: "#f2bc8c", mid: "#c6865a", dark: "#a06a44" },
-    fog: { color: "#a45c3c", near: 240, far: 1120 },
+    sun: { elevationDeg: 5, azimuthDeg: -6, color: "#f0b48c", intensity: 1.85, disc: "#ffe4c8", corona: 0.42 },
+    fill: { color: "#6a5ab8", intensity: 0.55 }, hemisphere: { sky: "#b89ca4", ground: "#4c3834", intensity: 0.55 }, environmentIntensity: 0.5,
+    sky: { zenith: "#2c3a5c", upper: "#8e7470", horizon: "#c48c70", band: "#e2b898", stars: 0.05, moon: 0 },
+    cloud: { lit: "#e8ccb8", mid: "#b68c76", dark: "#84665c" },
+    fog: { color: "#866868", near: 300, far: 1260 },
     road: { pearl: "#efe2d8", jade: "#78c8b0", spine: "#e89a40", belly: "#4a3048" },
-    exposure: 1.4, bloom: { intensity: 0.72, threshold: 0.8 }, grade: { temperature: 0.175, tint: -0.02, saturation: 1.02, contrast: 1.14 },
+    exposure: 1.0, bloom: { intensity: 0.34, threshold: 1.05 }, grade: { temperature: 0.04, tint: -0.01, saturation: 1.02, contrast: 1.1 },
     godRays: true, weather: "clear"
   },
   {
     id: "lacquer", stage: "THE SERPENT HALL", timeOfDay: "sun 3.5 deg, red lacquer",
-    sun: { elevationDeg: 3.5, azimuthDeg: 8, color: "#ff6c4a", intensity: 2.0, disc: "#ffc4a0", corona: 1.0 },
-    fill: { color: "#7a4ac0", intensity: 0.6 }, hemisphere: { sky: "#d0605a", ground: "#4a1a1a", intensity: 0.55 }, environmentIntensity: 0.5,
-    sky: { zenith: "#3a0c2a", upper: "#8a1a2e", horizon: "#ea442e", band: "#ff8454", stars: 0.1, moon: 0 },
-    cloud: { lit: "#ff9c62", mid: "#c8422e", dark: "#3a1020" },
-    fog: { color: "#9c2e2a", near: 240, far: 1080 },
+    sun: { elevationDeg: 3.5, azimuthDeg: 8, color: "#ff8c6a", intensity: 1.75, disc: "#ffd0b4", corona: 0.45 },
+    fill: { color: "#7a4ac0", intensity: 0.55 }, hemisphere: { sky: "#c07072", ground: "#4a1a1a", intensity: 0.55 }, environmentIntensity: 0.5,
+    sky: { zenith: "#3a0c2a", upper: "#8a1a2e", horizon: "#d45a46", band: "#ef9472", stars: 0.1, moon: 0 },
+    cloud: { lit: "#f0b08a", mid: "#b85848", dark: "#3a1020" },
+    fog: { color: "#84383a", near: 280, far: 1180 },
     road: { pearl: "#f4e2e0", jade: "#6ad0b0", spine: "#ffb040", belly: "#3c1a30" },
-    exposure: 1.05, bloom: { intensity: 0.8, threshold: 0.77 }, grade: { temperature: 0.125, tint: 0.08, saturation: 1.1, contrast: 1.14 },
+    exposure: 0.96, bloom: { intensity: 0.36, threshold: 1.05 }, grade: { temperature: 0.05, tint: 0.05, saturation: 1.08, contrast: 1.1 },
     godRays: false, weather: "clear"
   },
   {

@@ -420,7 +420,14 @@ async function boot(): Promise<void> {
     releaseAnamorphic?.();
     releaseAnamorphic = undefined;
     try {
-      releaseAnamorphic = auraApp.addPostPass?.(effects.anamorphicFlare({ intensity: 0.28, threshold: 1.25 }));
+      releaseAnamorphic = auraApp.addPostPass?.(effects.anamorphicFlare({
+        intensity: 0.14,
+        threshold: 1.85,
+        streakLength: 0.2,
+        ghostIntensity: 0.06,
+        haloIntensity: 0.04,
+        chromaticFringe: 0.003
+      }));
     } catch { /* post surface without custom pass support */ }
   }
 
@@ -1166,7 +1173,7 @@ async function boot(): Promise<void> {
   // variants, and draws whose program is still compiling are skipped, so without this the first seconds of a race
   // showed missing drones and bare sky (lessons-learned R2). Steps run before onFrame is registered: no sim time passes.
   draw(STEP);
-  await warmPrograms(auraApp, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  await warmPrograms(auraApp, { environmentTimeoutMs: 10_000, textureTimeoutMs: 12_000, maxFrames: 6 });
   warmRaceGraphics(auraApp, chase.pose.target,
     [ringHandle, missileHandle, incomingHandle, mineHandle, plasmaBurstHandle, sparksBurstHandle,
       ...Object.values(droneHandles), ...sceneryHandles.map(({ handle }) => handle)],

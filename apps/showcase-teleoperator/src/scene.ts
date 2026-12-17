@@ -514,8 +514,12 @@ struct RippleVarying {
 export function createSodiumAnamorphicFlare() {
   return effects.anamorphicFlare({
     name: "sodium avenue anamorphic flare",
-    intensity: 0.2,
-    threshold: 1.4
+    intensity: 0.12,
+    threshold: 1.85,
+    streakLength: 0.2,
+    ghostIntensity: 0.06,
+    haloIntensity: 0.04,
+    chromaticFringe: 0.003
   });
 }
 

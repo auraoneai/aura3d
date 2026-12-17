@@ -213,8 +213,10 @@ export function buildIdolEnemyNode(
       castShadow,
       receiveShadow: true,
       scale: (spec.scale ?? 1) * (BZ_IDOL_RIGS_SCENE_SCALE[spec.key] ?? 1),
-      // Readability (R23): dark `#525a64` slate armor with crisp hostile red/amber rim separation (`intensity: 0.85`).
-      materialOverrides: [{ target: "*", color: ENEMY_KIT[kind].tint, colorMode: "multiply", rim: { color: ENEMY_KIT[kind].accent, intensity: 0.85, power: 2.2 } }]
+      // Keep every enemy GLB's natural physique, fur, skin, and tactical gear textures
+      // untinted (no heavy dark multiply or red body flood); only add a whisper-subtle
+      // neutral edge rim so silhouettes read cleanly in dim concrete corridors.
+      materialOverrides: [{ target: "*", rim: { color: "#dbe4f0", intensity: 0.12, power: 4.0 } }]
     } as never)
       .runtime(game.runtimeNode(idolEnemyBodyId(bodyId), { tags: ["enemy", kind, "idol"] })) as unknown as AuraSceneNode
   ];

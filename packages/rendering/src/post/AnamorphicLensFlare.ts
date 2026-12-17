@@ -253,8 +253,8 @@ float afLum(vec3 c) {
 
 vec3 afBrightPass(vec2 uv, float threshold, float antiFirefly) {
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec3(0.0);
-  vec2 tx = max(u_texelSize, vec2(1.0 / 2048.0));
-  // 5-tap Karis-weighted bright extraction eliminates single-pixel specular fireflies
+  vec2 tx = max(u_texelSize, vec2(1.0 / 2048.0)) * 2.0;
+  // 5-tap Karis-weighted bright extraction with soft vertical/horizontal pre-blur
   vec3 c0 = texture(u_color, uv).rgb;
   vec3 c1 = texture(u_color, uv + vec2(-tx.x, -tx.y)).rgb;
   vec3 c2 = texture(u_color, uv + vec2( tx.x, -tx.y)).rgb;
@@ -277,14 +277,29 @@ vec3 afBrightPass(vec2 uv, float threshold, float antiFirefly) {
   float knee = threshold * 0.35;
   float soft = clamp(lum - threshold + knee, 0.0, 2.0 * knee);
   soft = (soft * soft) / max(4.0 * knee, 1e-4);
-  float contrib = max(soft, lum - threshold) / max(lum, 1e-4);
-  return max(avg * contrib, vec3(0.0));
+  float excess = max(soft, lum - threshold);
+  // Soft HDR compression keeps blazing emissive windows/thrusters from blowing out into harsh artifacts
+  float compressed = excess / (1.0 + excess * 0.45);
+  return max(avg * (compressed / max(lum, 1e-4)), vec3(0.0));
+}
+
+vec3 afBlurredBright(vec2 uv, float radius, float threshold, float antiFirefly) {
+  float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x)
+             * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+  if (edge <= 0.001) return vec3(0.0);
+  vec3 s0 = afBrightPass(uv, threshold, antiFirefly);
+  vec3 s1 = afBrightPass(uv + vec2( radius,  radius * 0.6), threshold, antiFirefly);
+  vec3 s2 = afBrightPass(uv + vec2(-radius,  radius * 0.6), threshold, antiFirefly);
+  vec3 s3 = afBrightPass(uv + vec2( radius, -radius * 0.6), threshold, antiFirefly);
+  vec3 s4 = afBrightPass(uv + vec2(-radius, -radius * 0.6), threshold, antiFirefly);
+  return (s0 * 0.28 + (s1 + s2 + s3 + s4) * 0.18) * edge;
 }
 
 vec3 afSampleChromatic(vec2 uv, vec2 dir, float fringe, float threshold, float antiFirefly) {
-  float r = afBrightPass(uv + dir * fringe, threshold, antiFirefly).r;
-  float g = afBrightPass(uv, threshold, antiFirefly).g;
-  float b = afBrightPass(uv - dir * fringe, threshold, antiFirefly).b;
+  float safeFringe = min(fringe, 0.005);
+  float r = afBlurredBright(uv + dir * safeFringe, 0.014, threshold, antiFirefly).r;
+  float g = afBlurredBright(uv, 0.014, threshold, antiFirefly).g;
+  float b = afBlurredBright(uv - dir * safeFringe, 0.014, threshold, antiFirefly).b;
   return vec3(r, g, b);
 }
 
@@ -298,8 +313,8 @@ void main() {
 
   float threshold = u_afParams0.x;
   float intensity = u_afParams0.y;
-  float streakLen = u_afParams0.z;
-  float fringe = u_afParams0.w;
+  float streakLen = min(u_afParams0.z, 0.24);
+  float fringe = min(u_afParams0.w, 0.006);
   int ghostCount = int(u_afParams1.x + 0.5);
   float ghostDispersal = u_afParams1.y;
   float ghostIntensity = u_afParams1.z;
@@ -308,20 +323,22 @@ void main() {
   float haloRadius = u_afTint.w;
   float haloIntensity = u_afGhost.x;
 
-  // 1. Horizontal multi-tap anamorphic optical streak with subtle chromatic dispersion
+  // 1. Continuous smooth horizontal anamorphic optical streak (tightly spaced Gaussian taps, no separated squares)
   vec3 streak = vec3(0.0);
   float streakWeightSum = 0.0;
-  for (int i = -6; i <= 6; i++) {
-    float fi = float(i) / 6.0;
-    float w = exp(-abs(fi) * 2.65);
+  for (int i = -8; i <= 8; i++) {
+    float fi = float(i) / 8.0;
+    float w = exp(-fi * fi * 3.6);
     vec2 tapUv = vec2(v_uv.x + fi * streakLen * 0.5, v_uv.y);
-    vec3 tap = afSampleChromatic(tapUv, vec2(1.0, 0.0), fringe * 0.65, threshold, antiFirefly);
-    streak += tap * w;
+    vec3 tap = afBrightPass(tapUv, threshold, antiFirefly);
+    // Subtle optical blue-cyan coating dispersion along the streak wings
+    vec3 wingTint = mix(vec3(1.0), streakTint, clamp(abs(fi) * 1.15, 0.0, 1.0));
+    streak += tap * wingTint * w;
     streakWeightSum += w;
   }
-  streak = (streak / max(streakWeightSum, 1e-4)) * streakTint * 1.45;
+  streak = (streak / max(streakWeightSum, 1e-4)) * streakTint * 0.85;
 
-  // 2. Hexagonal aperture ghost halos reflected across optical center
+  // 2. Soft out-of-focus hexagonal aperture ghosts (no fract() wrapping, blurred bokeh, gentle chromatic shift)
   vec2 flipUv = vec2(1.0) - v_uv;
   vec2 ghostVec = (vec2(0.5) - flipUv) * ghostDispersal;
   vec2 ghostDir = normalize(ghostVec + vec2(1e-5, 0.0));
@@ -329,22 +346,22 @@ void main() {
   for (int g = 0; g < 8; g++) {
     if (g >= ghostCount) break;
     float fg = float(g + 1);
-    vec2 offset = fract(flipUv + ghostVec * fg);
+    vec2 offset = flipUv + ghostVec * fg;
+    if (offset.x < 0.02 || offset.x > 0.98 || offset.y < 0.02 || offset.y > 0.98) continue;
     vec2 centered = offset - vec2(0.5);
     float hexDist = afHexAperture(centered);
-    float radialFade = pow(clamp(1.0 - hexDist * 2.05, 0.0, 1.0), 2.2);
-    vec3 ghostSample = afSampleChromatic(offset, ghostDir, fringe * (0.7 + 0.25 * fg), threshold, antiFirefly);
-    // Subtle spectral coating shift per ghost bounce
-    vec3 bounceTint = mix(streakTint, vec3(1.0, 0.84, 0.62), mod(fg, 2.0) * 0.42);
+    float radialFade = pow(clamp(1.0 - hexDist * 2.15, 0.0, 1.0), 2.8);
+    vec3 ghostSample = afSampleChromatic(offset, ghostDir, fringe * 0.35, threshold, antiFirefly);
+    vec3 bounceTint = mix(streakTint, vec3(1.0, 0.86, 0.68), mod(fg, 2.0) * 0.35);
     ghosts += ghostSample * radialFade * bounceTint;
   }
-  ghosts *= ghostIntensity;
+  ghosts *= ghostIntensity * 0.22;
 
-  // 3. Outer diffraction halo ring with chromatic fringe
+  // 3. Soft outer diffraction halo ring (wide-blurred, bounds-checked, subtle)
   vec2 haloVec = normalize(vec2(0.5) - flipUv + vec2(1e-5, 0.0)) * haloRadius;
   vec2 haloUv = flipUv + haloVec;
-  float haloRing = pow(clamp(1.0 - abs(afHexAperture(haloUv - vec2(0.5)) - 0.18) * 3.8, 0.0, 1.0), 3.0);
-  vec3 halo = afSampleChromatic(haloUv, ghostDir, fringe * 1.35, threshold, antiFirefly) * haloRing * haloIntensity;
+  float haloRing = pow(clamp(1.0 - abs(afHexAperture(haloUv - vec2(0.5)) - 0.18) * 3.8, 0.0, 1.0), 3.2);
+  vec3 halo = afSampleChromatic(haloUv, ghostDir, fringe * 0.45, threshold, antiFirefly) * haloRing * haloIntensity * 0.18;
 
   vec3 flare = (streak + ghosts + halo) * intensity;
   outColor = vec4(max(src.rgb + flare, vec3(0.0)), src.a);
@@ -370,11 +387,12 @@ fn afBrightPass(uv: vec2<f32>, tx: vec2<f32>, threshold: f32, antiFirefly: f32) 
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     return vec3<f32>(0.0);
   }
+  let t2 = tx * 2.0;
   let c0 = textureSampleLevel(u_color, u_sampler, uv, 0.0).rgb;
-  let c1 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>(-tx.x, -tx.y), 0.0).rgb;
-  let c2 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>( tx.x, -tx.y), 0.0).rgb;
-  let c3 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>(-tx.x,  tx.y), 0.0).rgb;
-  let c4 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>( tx.x,  tx.y), 0.0).rgb;
+  let c1 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>(-t2.x, -t2.y), 0.0).rgb;
+  let c2 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>( t2.x, -t2.y), 0.0).rgb;
+  let c3 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>(-t2.x,  t2.y), 0.0).rgb;
+  let c4 = textureSampleLevel(u_color, u_sampler, uv + vec2<f32>( t2.x,  t2.y), 0.0).rgb;
 
   var avg: vec3<f32>;
   if (antiFirefly > 0.5) {
@@ -392,14 +410,30 @@ fn afBrightPass(uv: vec2<f32>, tx: vec2<f32>, threshold: f32, antiFirefly: f32) 
   let knee = threshold * 0.35;
   var soft = clamp(lum - threshold + knee, 0.0, 2.0 * knee);
   soft = (soft * soft) / max(4.0 * knee, 1e-4);
-  let contrib = max(soft, lum - threshold) / max(lum, 1e-4);
-  return max(avg * contrib, vec3<f32>(0.0));
+  let excess = max(soft, lum - threshold);
+  let compressed = excess / (1.0 + excess * 0.45);
+  return max(avg * (compressed / max(lum, 1e-4)), vec3<f32>(0.0));
+}
+
+fn afBlurredBright(uv: vec2<f32>, tx: vec2<f32>, radius: f32, threshold: f32, antiFirefly: f32) -> vec3<f32> {
+  let edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x)
+           * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+  if (edge <= 0.001) {
+    return vec3<f32>(0.0);
+  }
+  let s0 = afBrightPass(uv, tx, threshold, antiFirefly);
+  let s1 = afBrightPass(uv + vec2<f32>( radius,  radius * 0.6), tx, threshold, antiFirefly);
+  let s2 = afBrightPass(uv + vec2<f32>(-radius,  radius * 0.6), tx, threshold, antiFirefly);
+  let s3 = afBrightPass(uv + vec2<f32>( radius, -radius * 0.6), tx, threshold, antiFirefly);
+  let s4 = afBrightPass(uv + vec2<f32>(-radius, -radius * 0.6), tx, threshold, antiFirefly);
+  return (s0 * 0.28 + (s1 + s2 + s3 + s4) * 0.18) * edge;
 }
 
 fn afSampleChromatic(uv: vec2<f32>, tx: vec2<f32>, dir: vec2<f32>, fringe: f32, threshold: f32, antiFirefly: f32) -> vec3<f32> {
-  let r = afBrightPass(uv + dir * fringe, tx, threshold, antiFirefly).r;
-  let g = afBrightPass(uv, tx, threshold, antiFirefly).g;
-  let b = afBrightPass(uv - dir * fringe, tx, threshold, antiFirefly).b;
+  let safeFringe = min(fringe, 0.005);
+  let r = afBlurredBright(uv + dir * safeFringe, tx, 0.014, threshold, antiFirefly).r;
+  let g = afBlurredBright(uv, tx, 0.014, threshold, antiFirefly).g;
+  let b = afBlurredBright(uv - dir * safeFringe, tx, 0.014, threshold, antiFirefly).b;
   return vec3<f32>(r, g, b);
 }
 
@@ -419,8 +453,8 @@ fn afHexAperture(p: vec2<f32>) -> f32 {
 
   let threshold = p0.x;
   let intensity = p0.y;
-  let streakLen = p0.z;
-  let fringe = p0.w;
+  let streakLen = min(p0.z, 0.24);
+  let fringe = min(p0.w, 0.006);
   let ghostCount = i32(p1.x + 0.5);
   let ghostDispersal = p1.y;
   let ghostIntensity = p1.z;
@@ -429,20 +463,21 @@ fn afHexAperture(p: vec2<f32>) -> f32 {
   let haloRadius = tintCfg.w;
   let haloIntensity = ghostCfg.x;
 
-  // 1. Horizontal multi-tap anamorphic streak
+  // 1. Continuous smooth horizontal anamorphic optical streak (tightly spaced Gaussian taps, no separated squares)
   var streak = vec3<f32>(0.0);
   var streakWeightSum = 0.0;
-  for (var i = -6; i <= 6; i = i + 1) {
-    let fi = f32(i) / 6.0;
-    let w = exp(-abs(fi) * 2.65);
+  for (var i = -8; i <= 8; i = i + 1) {
+    let fi = f32(i) / 8.0;
+    let w = exp(-fi * fi * 3.6);
     let tapUv = vec2<f32>(uv.x + fi * streakLen * 0.5, uv.y);
-    let tap = afSampleChromatic(tapUv, tx, vec2<f32>(1.0, 0.0), fringe * 0.65, threshold, antiFirefly);
-    streak = streak + tap * w;
+    let tap = afBrightPass(tapUv, tx, threshold, antiFirefly);
+    let wingTint = mix(vec3<f32>(1.0), streakTint, clamp(abs(fi) * 1.15, 0.0, 1.0));
+    streak = streak + tap * wingTint * w;
     streakWeightSum = streakWeightSum + w;
   }
-  streak = (streak / max(streakWeightSum, 1e-4)) * streakTint * 1.45;
+  streak = (streak / max(streakWeightSum, 1e-4)) * streakTint * 0.85;
 
-  // 2. Hexagonal aperture ghost halos
+  // 2. Soft out-of-focus hexagonal aperture ghosts (no fract() wrapping, blurred bokeh, gentle chromatic shift)
   let flipUv = vec2<f32>(1.0) - uv;
   let ghostVec = (vec2<f32>(0.5) - flipUv) * ghostDispersal;
   let ghostDir = normalize(ghostVec + vec2<f32>(1e-5, 0.0));
@@ -450,22 +485,23 @@ fn afHexAperture(p: vec2<f32>) -> f32 {
   for (var g = 0; g < 8; g = g + 1) {
     if (g >= ghostCount) { break; }
     let fg = f32(g + 1);
-    let offset = fract(flipUv + ghostVec * fg);
+    let offset = flipUv + ghostVec * fg;
+    if (offset.x < 0.02 || offset.x > 0.98 || offset.y < 0.02 || offset.y > 0.98) { continue; }
     let centered = offset - vec2<f32>(0.5);
     let hexDist = afHexAperture(centered);
-    let radialFade = pow(clamp(1.0 - hexDist * 2.05, 0.0, 1.0), 2.2);
-    let ghostSample = afSampleChromatic(offset, tx, ghostDir, fringe * (0.7 + 0.25 * fg), threshold, antiFirefly);
+    let radialFade = pow(clamp(1.0 - hexDist * 2.15, 0.0, 1.0), 2.8);
+    let ghostSample = afSampleChromatic(offset, tx, ghostDir, fringe * 0.35, threshold, antiFirefly);
     let parity = fg - 2.0 * floor(fg * 0.5);
-    let bounceTint = mix(streakTint, vec3<f32>(1.0, 0.84, 0.62), parity * 0.42);
+    let bounceTint = mix(streakTint, vec3<f32>(1.0, 0.86, 0.68), parity * 0.35);
     ghosts = ghosts + ghostSample * radialFade * bounceTint;
   }
-  ghosts = ghosts * ghostIntensity;
+  ghosts = ghosts * ghostIntensity * 0.22;
 
-  // 3. Outer diffraction halo ring
+  // 3. Soft outer diffraction halo ring (wide-blurred, bounds-checked, subtle)
   let haloVec = normalize(vec2<f32>(0.5) - flipUv + vec2<f32>(1e-5, 0.0)) * haloRadius;
   let haloUv = flipUv + haloVec;
-  let haloRing = pow(clamp(1.0 - abs(afHexAperture(haloUv - vec2<f32>(0.5)) - 0.18) * 3.8, 0.0, 1.0), 3.0);
-  let halo = afSampleChromatic(haloUv, tx, ghostDir, fringe * 1.35, threshold, antiFirefly) * haloRing * haloIntensity;
+  let haloRing = pow(clamp(1.0 - abs(afHexAperture(haloUv - vec2<f32>(0.5)) - 0.18) * 3.8, 0.0, 1.0), 3.2);
+  let halo = afSampleChromatic(haloUv, tx, ghostDir, fringe * 0.45, threshold, antiFirefly) * haloRing * haloIntensity * 0.18;
 
   let flare = (streak + ghosts + halo) * intensity;
   return vec4<f32>(max(src.rgb + flare, vec3<f32>(0.0)), src.a);
