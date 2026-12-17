@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 
 export const ORIGIN = "https://aura3d.auraone.ai";
 export const GITHUB_URL = "https://github.com/auraoneai/aura3d";
-export const GITHUB_DISCUSSIONS_URL = "https://github.com/auraoneai/aura3d/discussions";
+// The address the site already publishes in every footer. GitHub Discussions is not enabled on the repository,
+// so a link to it returns 404; enterprise enquiries go to the inbox instead.
+export const SUPPORT_EMAIL = "support@auraone.ai";
 export const NPM_URL = "https://www.npmjs.com/package/@aura3d/engine";
 
 // Counts in CTA copy are read from the repository so they cannot drift (tests/unit/marketing/seo-aeo-contract.test.ts
@@ -293,7 +295,8 @@ export function resolveDocsConversion(slug, version = "6.0.0") {
     },
     enterpriseInquiry: {
       label: "Enterprise & custom support",
-      href: buildAttributedUrl(GITHUB_DISCUSSIONS_URL, ctx("enterprise-inquiry")),
+      // A mailto link cannot carry query attribution, so the subject names the offering and the page it came from.
+      href: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Aura3D enterprise support (${track.track}, from ${slug === "index" ? "/docs/" : `/docs/${slug}`})`)}`,
       cta: `${slug}-enterprise`,
     },
   };

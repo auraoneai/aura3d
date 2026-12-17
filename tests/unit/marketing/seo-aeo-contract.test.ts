@@ -6,6 +6,7 @@ import {
   ORIGIN,
   SKILL_COUNT,
   SLUG_TO_TRACK,
+  SUPPORT_EMAIL,
   TEMPLATE_COUNT,
   buildAttributedUrl,
   resolveDocsConversion,
@@ -208,6 +209,26 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
       expect(conv.primary.href).toContain(`product=${conv.track}`);
       expect(conv.primary.href).toContain(`intent=${conv.intent}`);
     }
+
+    let withEnterpriseLink = 0;
+    // The enterprise enquiry link must reach a real inbox: GitHub Discussions is not enabled on the repository,
+    // so a link to it is a dead end for a buyer. Each page's link names the offering and the page it came from.
+    for (const slug of docSlugs) {
+      const conv = resolveDocsConversion(slug, version);
+      const route = slug === "index" ? "/docs/" : `/docs/${slug}`;
+      expect(conv.enterpriseInquiry.href.startsWith(`mailto:${SUPPORT_EMAIL}?subject=`), `${slug} enterprise link`).toBe(true);
+      expect(decodeURIComponent(conv.enterpriseInquiry.href)).toContain(`(${conv.track}, from ${route})`);
+      const html = readFileSync(join(DOCS_DIR, `${slug}.html`), "utf8");
+      expect(html, `${slug} links to GitHub Discussions, which returns 404`).not.toContain("github.com/auraoneai/aura3d/discussions");
+      // Four hand-written pages (quickstart, Claude, Cursor, showdown) carry no enterprise link; where a page
+      // has one, it is the resolver's.
+      if (html.includes("Enterprise &amp; custom support")) {
+        expect(html, `${slug} enterprise link is the resolver's`).toContain(`href="${conv.enterpriseInquiry.href.replaceAll("&", "&amp;")}"`);
+        withEnterpriseLink += 1;
+      }
+      expect(html, `${slug} publishes the support address`).toContain(`mailto:${SUPPORT_EMAIL}`);
+    }
+    expect(withEnterpriseLink).toBeGreaterThanOrEqual(docSlugs.length - 4);
 
     const staticAsset = buildAttributedUrl("/llms.txt", {
       slug: "api",

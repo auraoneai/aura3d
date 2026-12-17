@@ -1,0 +1,9 @@
+{
+  "endpoint": "https://api.indexnow.org/indexnow",
+  "status": 200,
+  "ok": true,
+  "host": "aura3d.auraone.ai",
+  "keyLocation": "https://aura3d.auraone.ai/c73c7ebc0e9cb4a0352e93ee777e49fb.txt",
+  "submittedCount": 115,
+  "responseBody": ""
+}

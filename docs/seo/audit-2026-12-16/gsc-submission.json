@@ -1,0 +1,84 @@
+{
+ "at": "2026-12-17T07:20:38.149Z",
+ "property": "sc-domain:auraone.ai",
+ "sitemap": "https://aura3d.auraone.ai/sitemap.xml",
+ "put": {
+  "status": 204,
+  "body": ""
+ },
+ "status": {
+  "lastSubmitted": "2026-12-17T07:20:38.287Z",
+  "lastDownloaded": "2026-12-17T07:20:39.192Z",
+  "isPending": false,
+  "errors": "0",
+  "warnings": "0",
+  "contents": [
+   {
+    "type": "web",
+    "submitted": "115",
+    "indexed": "0"
+   }
+  ]
+ },
+ "inspection": [
+  {
+   "url": "https://aura3d.auraone.ai/",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "Crawled - currently not indexed",
+   "robotsTxtState": "ALLOWED",
+   "pageFetchState": "SUCCESSFUL",
+   "lastCrawlTime": "2026-11-20T20:43:00Z",
+   "googleCanonical": "https://aura3d.auraone.ai/",
+   "userCanonical": "https://aura3d.auraone.ai/"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/docs/",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/docs/mcp-server-for-3d-coding-agents",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/docs/test-3d-scenes-in-ci",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/docs/fix-black-webgl-canvas",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/docs/claims",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  },
+  {
+   "url": "https://aura3d.auraone.ai/apps/showcase-bank-shot/",
+   "http": 200,
+   "verdict": "NEUTRAL",
+   "coverageState": "URL is unknown to Google",
+   "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+   "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+  }
+ ]
+}
