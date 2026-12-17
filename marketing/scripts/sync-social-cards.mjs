@@ -3,7 +3,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import sharp from "sharp";
-import { cards, root, sitePublic, withBrandAssets, withSocialCard } from "../../tools/site/social-cards.mjs";
+import { cards, root, sitePublic, withBrandAssets, withCaptureVersions, withSocialCard } from "../../tools/site/social-cards.mjs";
 
 const distArg = process.argv.indexOf("--dist");
 const check = process.argv.includes("--check");
@@ -49,7 +49,9 @@ for (const file of new Set(pages)) {
     if (!dist || pages.indexOf(file) < cards.length) throw Error("Missing Open Graph image in " + file);
     continue;
   }
-  const result = withSocialCard(html);
+  // Site pages also pin their captures by content hash; game and example routes under apps/ keep their own markup.
+  const sitePage = !dist && file.startsWith(join(root, "marketing") + "/");
+  const result = sitePage ? withCaptureVersions(withSocialCard(html)) : withSocialCard(html);
   checked++;
   if (html === result) continue;
   if (check) throw Error("Stale social card metadata in " + file);

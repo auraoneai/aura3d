@@ -37,12 +37,14 @@ const frame = (slug) => join(sitePublic, "previews/showcase-index", slug + ".web
 const sceneImage = (slug) => join(sitePublic, "previews/showcase", slug + ".png");
 const brandPath = "/store-assets/brand/social/";
 const docs = readdirSync(join(root, "marketing/docs"), { recursive: true }).filter((p) => p.endsWith(".html")).sort();
+// The home card shows shipped gameplay; captions and alt text come from the catalog titles.
+const homeGames = ["where-the-wind-wanders-port", "roadster-rush", "iron-crown"].map((slug) => catalog.games.find((g) => g.previewSlug === slug));
 
 export const cards = [
-  { route: "/", file: "marketing/index.html", layout: "home", title: "Build playable 3D worlds.", label: "TypeScript 3D engine",
+  { route: "/", file: "marketing/index.html", layout: "home", title: "Three.js is a renderer. Aura3D is the engine.", label: "TypeScript 3D engine",
     output: brandPath + "og-1200x630.png", twitter: brandPath + "twitter-1200x630.png",
-    frames: ["ember-courier", "vesper-gt", "relay-workcell"].map(sceneImage),
-    alt: "Aura3D scenes showing an armored courier, the gloss oxblood Vesper GT and a six-axis industrial robot." },
+    frames: homeGames.map((g) => frame(g.previewSlug + "@2x")), captions: homeGames.map((g) => g.title),
+    alt: "Three.js is a renderer. Aura3D is the engine. Gameplay captured in " + homeGames.slice(0, -1).map((g) => g.title).join(", ") + " and " + homeGames.at(-1).title + ", all running on Aura3D." },
   { route: "/apps/showcase-index/", file: "apps/showcase-index/index.html", layout: "play", title: "The games", label: "Playable collection",
     output: "/previews/social/games.jpg", frame: frame("top-tennis@2x"), alt: "Aura3D game gallery featuring two Aura Slam players on a grass court." },
   ...interactiveExamples.map(({ slug, title }) => ({
@@ -80,8 +82,17 @@ function versioned(origin, path) {
 }
 
 export function withBrandAssets(html) {
-  return html.replace(/\b(src|href)=(["'])(\/(?:store-assets\/brand\/aura3d-logo(?:-light)?\.svg|fonts\/local\.css|games\/editorial\.css))(?:\?v=[\w.-]+)?\2/g,
+  return html.replace(/\b(src|href)=(["'])(\/(?:store-assets\/brand\/aura3d-logo(?:-light)?\.svg|fonts\/local\.css|games\/editorial\.css|site-chrome\.(?:css|js)))(?:\?v=[\w.-]+)?\2/g,
     (_attribute, name, quote, path) => name + "=" + quote + versioned("", path) + quote);
+}
+
+/**
+ * Game and scene captures keep their file name when re-shot and /previews/* is cached for a week, so site pages
+ * (gallery, game guides, docs) address every src and srcset candidate by content hash. Absolute URLs in metadata
+ * are left alone. Game and example routes under apps/ are not passed through this.
+ */
+export function withCaptureVersions(html) {
+  return html.replace(/(?<![\w.:-])(\/previews\/showcase-index\/[A-Za-z0-9@_-]+\.webp)(?:\?v=[\w.-]+)?(?![\w.-])/g, (_match, path) => versioned("", path));
 }
 
 /** Update share artwork only, preserving compiled scripts, editorial markup and other structured data. */

@@ -1,16 +1,14 @@
 import "./styles.css";
 
-// ─────────────────────────────────────────────────────────────
-// Homepage interactions
-// ─────────────────────────────────────────────────────────────
-// Demos are poster-first. No iframe gets a src until a visitor
-// presses Play; that same action enables pointer input. Page scroll
-// is never captured before Play.
+// Shared page script. The homepage and every docs page load it; each block looks for its own markup and does
+// nothing when that markup is absent. The header menu is not here: it lives in /site-chrome.js.
 
 type DemoState = "idle" | "interactive";
 
 const APP_BASE = (window as unknown as { APP_BASE?: string }).APP_BASE
   ?? window.location.origin;
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function track(event: string, detail: Record<string, unknown> = {}): void {
   window.dispatchEvent(new CustomEvent("aura:analytics", {
@@ -18,99 +16,18 @@ function track(event: string, detail: Record<string, unknown> = {}): void {
   }));
 }
 
-function isVisible(element: HTMLElement): boolean {
-  return element.getClientRects().length > 0;
+function plainClick(event: MouseEvent): boolean {
+  return !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
 }
-
-// ─────────────────────────────────────────────────────────────
-// Mobile navigation drawer
-// ─────────────────────────────────────────────────────────────
-
-const header = document.querySelector<HTMLElement>(".home-header");
-const menuToggle = document.querySelector<HTMLButtonElement>(".home-menu-toggle");
-const navMenu = document.getElementById("home-nav-menu");
-let menuOpen = false;
-
-function menuFocusables(): HTMLElement[] {
-  if (!navMenu) return [];
-  return [
-    ...navMenu.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
-    ...document.querySelectorAll<HTMLElement>(".home-nav-actions a[href], .home-nav-actions button")
-  ].filter(isVisible);
-}
-
-function setMenu(open: boolean, returnFocus = false): void {
-  if (!menuToggle || !navMenu) return;
-  menuOpen = open;
-  menuToggle.setAttribute("aria-expanded", String(open));
-  menuToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-  document.body.classList.toggle("menu-open", open);
-
-  if (open) {
-    track("nav_open");
-    window.requestAnimationFrame(() => {
-      navMenu.querySelector<HTMLElement>("a[href]")?.focus();
-    });
-  } else if (returnFocus) {
-    menuToggle.focus();
-  }
-}
-
-menuToggle?.addEventListener("click", () => setMenu(!menuOpen));
-
-header?.addEventListener("click", (event) => {
-  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-  if (!link) return;
-  track("nav_link_click", {
-    label: (link.textContent ?? "").trim(),
-    href: link.getAttribute("href") ?? ""
-  });
-  if (menuOpen) setMenu(false);
-});
-
-document.addEventListener("keydown", (event) => {
-  if (menuOpen) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      setMenu(false, true);
-      return;
-    }
-    if (event.key === "Tab") {
-      const nodes = menuFocusables();
-      if (nodes.length === 0) return;
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      const active = document.activeElement;
-      if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      } else if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      }
-    }
-    return;
-  }
-
-  if (event.key === "Escape") {
-    const openStages = demos.filter((stage) => stage.dataset.demoState === "interactive");
-    if (openStages.length === 0) return;
-    event.preventDefault();
-    for (const stage of openStages) closeDemo(stage, false);
-    const play = openStages[0].querySelector<HTMLElement>("[data-demo-play]");
-    play?.focus();
-  }
-});
-
-window.addEventListener("resize", () => {
-  if (menuOpen && window.innerWidth > 1100) setMenu(false);
-}, { passive: true });
 
 // ─────────────────────────────────────────────────────────────
 // Click-to-play demos
 // ─────────────────────────────────────────────────────────────
+// Demos are poster-first. No iframe gets a src until a visitor presses Play; that same action enables pointer
+// input. Page scroll is never captured before Play.
 
 const demos = [...document.querySelectorAll<HTMLElement>("[data-demo]")];
+const heroStage = demos.find((stage) => stage.dataset.demoKind === "hero") ?? null;
 let activeDemo: HTMLElement | null = null;
 
 function demoFrame(stage: HTMLElement): HTMLIFrameElement | null {
@@ -129,44 +46,28 @@ function setDemoState(stage: HTMLElement, state: DemoState): void {
   if (controls) controls.hidden = state === "idle";
 }
 
-function demoUrl(route: string, defaultsOff = false): string {
+function demoUrl(route: string): string {
   const separator = route.includes("?") ? "&" : "?";
-  const extra = defaultsOff && !route.includes("aura3d-defaults=") ? "&aura3d-defaults=off" : "";
-  return `${APP_BASE}${route}${separator}chrome=hidden${extra}`;
+  return `${APP_BASE}${route}${separator}chrome=hidden`;
 }
 
-function playDemo(stage: HTMLElement, defaultsOff = false): void {
+function playDemo(stage: HTMLElement): void {
   const frame = demoFrame(stage);
   const route = stage.dataset.demoRoute;
   if (!frame || !route) return;
 
   if (activeDemo && activeDemo !== stage) closeDemo(activeDemo, false);
 
-  stage.dataset.defaultsOff = defaultsOff ? "true" : "false";
   frame.allowFullscreen = true;
-  frame.src = demoUrl(route, defaultsOff);
+  frame.src = demoUrl(route);
   frame.tabIndex = 0;
   setDemoState(stage, "interactive");
-  const toggleBtn = stage.querySelector<HTMLButtonElement>("[data-demo-toggle-defaults]");
-  if (toggleBtn) {
-    toggleBtn.setAttribute("aria-pressed", String(defaultsOff));
-    toggleBtn.textContent = defaultsOff ? "Defaults: OFF (?aura3d-defaults=off)" : "Defaults: ON";
-  }
-  const openLink = stage.querySelector<HTMLAnchorElement>("[data-demo-open]");
-  if (openLink) {
-    openLink.href = defaultsOff ? `${route}${route.includes("?") ? "&" : "?"}aura3d-defaults=off` : route;
-    const relTokens = new Set((openLink.getAttribute("rel") ?? "").split(/\s+/).filter(Boolean));
-    if (defaultsOff || openLink.href.includes("?")) relTokens.add("nofollow");
-    else relTokens.delete("nofollow");
-    if (relTokens.size > 0) openLink.rel = [...relTokens].join(" ");
-    else openLink.removeAttribute("rel");
-  }
   activeDemo = stage;
+  if (stage === heroStage) mountClip();
 
   track("cta_play_game", {
     game: stage.dataset.demoName ?? "Aura3D demo",
     route,
-    defaultsOff,
     placement: stage.dataset.demoKind ?? "game-card"
   });
 
@@ -176,38 +77,48 @@ function playDemo(stage: HTMLElement, defaultsOff = false): void {
 }
 
 function closeDemo(stage: HTMLElement, returnFocus = true): void {
-  const state = stage.dataset.demoState;
+  if (stage.dataset.demoState !== "interactive") return;
   const frame = demoFrame(stage);
-  if (state !== "interactive") return;
-
   if (frame) {
-    frame.removeAttribute("src");
-    frame.tabIndex = -1;
+    // Replace the frame instead of clearing its src. Removing the element tears the game's document down at once,
+    // so a game that takes focus back when it loses it cannot pull focus out of the page after it has closed.
+    const fresh = frame.cloneNode(false) as HTMLIFrameElement;
+    fresh.removeAttribute("src");
+    fresh.tabIndex = -1;
+    frame.replaceWith(fresh);
+    watchDemoFrame(stage, fresh);
   }
   setDemoState(stage, "idle");
   if (activeDemo === stage) activeDemo = null;
+  if (stage === heroStage) mountClip();
   track("demo_close", { game: stage.dataset.demoName ?? "Aura3D demo" });
   if (returnFocus) demoPlayButton(stage)?.focus();
 }
 
+/** Escape pressed inside a same-origin game closes it, the same as Escape pressed on the page. */
+function watchDemoFrame(stage: HTMLElement, frame: HTMLIFrameElement): void {
+  frame.addEventListener("load", () => {
+    if (!frame.src) return;
+    try {
+      frame.contentWindow?.document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        closeDemo(stage, true);
+      });
+    } catch {
+      // Cross-origin demo: the visible Close game control remains available.
+    }
+  });
+}
+
 for (const stage of demos) {
   const frame = demoFrame(stage);
-  const route = stage.dataset.demoRoute;
+  if (frame) watchDemoFrame(stage, frame);
 
-  stage.querySelector<HTMLElement>("[data-demo-play]")?.addEventListener("click", (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  demoPlayButton(stage)?.addEventListener("click", (event) => {
+    if (!plainClick(event)) return;
     event.preventDefault();
-    playDemo(stage, false);
-  });
-
-  stage.querySelector<HTMLElement>("[data-demo-play-off]")?.addEventListener("click", (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    playDemo(stage, true);
-  });
-
-  stage.querySelector<HTMLButtonElement>("[data-demo-toggle-defaults]")?.addEventListener("click", () => {
-    playDemo(stage, stage.dataset.defaultsOff !== "true");
+    playDemo(stage);
   });
 
   stage.querySelector<HTMLButtonElement>("[data-demo-close]")?.addEventListener("click", () => {
@@ -218,27 +129,199 @@ for (const stage of demos) {
     link.addEventListener("click", () => {
       track("demo_fullscreen", {
         game: stage.dataset.demoName ?? "Aura3D demo",
-        route: route ?? ""
+        route: stage.dataset.demoRoute ?? ""
       });
     });
   }
+}
 
-  frame?.addEventListener("load", () => {
-    if (!frame.src) return;
-    try {
-      frame.contentWindow?.document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        closeDemo(stage, true);
-      });
-    } catch {
-      // Cross-origin demo: the visible Close demo control remains available.
-    }
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const openStages = demos.filter((stage) => stage.dataset.demoState === "interactive");
+  if (openStages.length === 0) return;
+  event.preventDefault();
+  for (const stage of openStages) closeDemo(stage, false);
+  demoPlayButton(openStages[0])?.focus();
+});
+
+// "Play a game" in the hero copy: scroll the stage into view and start the selected game.
+for (const starter of document.querySelectorAll<HTMLElement>("[data-demo-start]")) {
+  starter.addEventListener("click", (event) => {
+    if (!heroStage || !plainClick(event)) return;
+    event.preventDefault();
+    heroStage.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
+    playDemo(heroStage);
   });
 }
 
 // ─────────────────────────────────────────────────────────────
-// Hero split-screen comparison slider (pointer + touch + keyboard)
+// Hero rail and motion preview
+// ─────────────────────────────────────────────────────────────
+// The rail swaps which game the stage offers. A game with a data-clip gets a muted, looping preview over its
+// poster: created after the page has loaded, only while the stage is on screen, and never when the visitor asks
+// for reduced motion or reduced data. "Pause preview" stops it for the rest of the visit.
+
+const railButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-rail]")];
+const stagePoster = heroStage?.querySelector<HTMLImageElement>(".stage-poster") ?? null;
+const stageTitle = heroStage?.querySelector<HTMLElement>("[data-stage-title]") ?? null;
+const stageSummary = heroStage?.querySelector<HTMLElement>("[data-stage-summary]") ?? null;
+const stageGuide = document.querySelector<HTMLAnchorElement>("[data-stage-guide]");
+const clipToggle = heroStage?.querySelector<HTMLButtonElement>("[data-clip-toggle]") ?? null;
+
+let clipBase = railButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.clip ?? "";
+let clipVideo: HTMLVideoElement | null = null;
+let clipHeld = false;
+let clipReady = false;
+let stageInView = false;
+
+function motionAllowed(): boolean {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return !reducedMotion.matches && connection?.saveData !== true;
+}
+
+function clipOffered(): boolean {
+  return clipBase !== "" && motionAllowed() && heroStage?.dataset.demoState !== "interactive";
+}
+
+function removeClip(): void {
+  if (!clipVideo) return;
+  clipVideo.pause();
+  clipVideo.remove();
+  clipVideo = null;
+}
+
+function mountClip(): void {
+  removeClip();
+  if (clipToggle) {
+    clipToggle.hidden = !clipOffered();
+    clipToggle.textContent = clipHeld ? "Play preview" : "Pause preview";
+  }
+  if (!stagePoster || !clipReady || clipHeld || !stageInView || !clipOffered()) return;
+
+  const video = document.createElement("video");
+  video.className = "stage-clip";
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  video.tabIndex = -1;
+  video.setAttribute("aria-hidden", "true");
+  video.src = `${clipBase}.mp4`;
+  video.addEventListener("playing", () => video.classList.add("is-playing"), { once: true });
+  stagePoster.after(video);
+  clipVideo = video;
+  void video.play().catch(() => {
+    // Autoplay refused: the poster stays.
+  });
+}
+
+function resumeClip(): void {
+  if (!clipReady || clipHeld || !stageInView || document.hidden) return;
+  if (clipVideo) {
+    void clipVideo.play().catch(() => undefined);
+  } else {
+    mountClip();
+  }
+}
+
+function selectRailGame(button: HTMLButtonElement): void {
+  if (!heroStage) return;
+  const { play, title, summary, guide, poster, clip } = button.dataset;
+  if (!play || !title || !poster) return;
+
+  closeDemo(heroStage, false);
+  for (const other of railButtons) other.setAttribute("aria-pressed", String(other === button));
+  heroStage.dataset.demoRoute = play;
+  heroStage.dataset.demoName = title;
+  if (stagePoster) {
+    stagePoster.srcset = `${poster}-480.webp 480w, ${poster}.webp 960w, ${poster}@2x.webp 1440w`;
+    stagePoster.src = `${poster}.webp`;
+    stagePoster.alt = `${title} gameplay`;
+  }
+  if (stageTitle) stageTitle.textContent = title;
+  if (stageSummary) stageSummary.textContent = summary ?? "";
+  for (const link of heroStage.querySelectorAll<HTMLAnchorElement>("[data-demo-play], [data-demo-open]")) {
+    link.href = play;
+  }
+  const frame = demoFrame(heroStage);
+  if (frame) frame.title = `${title}, playable in this page`;
+  if (stageGuide && guide) stageGuide.href = guide;
+  clipBase = clip ?? "";
+  mountClip();
+  track("hero_rail_select", { game: title });
+}
+
+for (const [index, button] of railButtons.entries()) {
+  button.addEventListener("click", () => selectRailGame(button));
+  button.addEventListener("keydown", (event) => {
+    const last = railButtons.length - 1;
+    let next = -1;
+    if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
+    else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    if (next < 0) return;
+    event.preventDefault();
+    railButtons[next].focus();
+  });
+}
+
+clipToggle?.addEventListener("click", () => {
+  clipHeld = !clipHeld;
+  mountClip();
+  track("hero_preview_toggle", { paused: clipHeld });
+});
+
+if (heroStage && stagePoster && "IntersectionObserver" in window) {
+  new IntersectionObserver((entries) => {
+    stageInView = entries[entries.length - 1]?.isIntersecting ?? false;
+    if (stageInView) resumeClip();
+    else clipVideo?.pause();
+  }, { threshold: 0.35 }).observe(heroStage);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clipVideo?.pause();
+    else resumeClip();
+  });
+  reducedMotion.addEventListener("change", mountClip);
+
+  const startPreview = (): void => {
+    clipReady = true;
+    mountClip();
+  };
+  const whenIdle = (): void => {
+    if ("requestIdleCallback" in window) window.requestIdleCallback(startPreview, { timeout: 2000 });
+    else setTimeout(startPreview, 600);
+  };
+  if (document.readyState === "complete") whenIdle();
+  else window.addEventListener("load", whenIdle, { once: true });
+}
+
+// ─────────────────────────────────────────────────────────────
+// Game wall genre filter
+// ─────────────────────────────────────────────────────────────
+
+const wallFilters = [...document.querySelectorAll<HTMLButtonElement>("[data-wall-filter]")];
+const wallCards = [...document.querySelectorAll<HTMLElement>(".wall-card[data-genre]")];
+const wallStatus = document.querySelector<HTMLElement>("[data-wall-status]");
+
+for (const button of wallFilters) {
+  button.addEventListener("click", () => {
+    const genre = button.dataset.wallFilter ?? "all";
+    let shown = 0;
+    for (const card of wallCards) {
+      const match = genre === "all" || card.dataset.genre === genre;
+      card.hidden = !match;
+      if (match) shown += 1;
+    }
+    for (const other of wallFilters) other.setAttribute("aria-pressed", String(other === button));
+    if (wallStatus) wallStatus.textContent = `${(button.textContent ?? "").trim()}: ${shown} shown`;
+    track("wall_filter", { genre, shown });
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// Before/after comparison slider (pointer + touch + keyboard)
 // ─────────────────────────────────────────────────────────────
 
 for (const compare of document.querySelectorAll<HTMLElement>("[data-compare]")) {
@@ -261,7 +344,7 @@ for (const compare of document.querySelectorAll<HTMLElement>("[data-compare]")) 
   };
 
   compare.addEventListener("pointerdown", (event) => {
-    if (compare.dataset.demoState === "interactive" || event.button !== 0) return;
+    if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest("a, button:not([data-compare-handle])")) return;
     event.preventDefault();
     dragging = true;
@@ -464,10 +547,9 @@ measureScrollDepth();
 // Restrained reveal (skipped for reduced motion)
 // ─────────────────────────────────────────────────────────────
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const revealElements = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
 
-if (!reducedMotion && "IntersectionObserver" in window && revealElements.length > 0) {
+if (!reducedMotion.matches && "IntersectionObserver" in window && revealElements.length > 0) {
   document.body.classList.add("reveal-ready");
   const revealObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -475,6 +557,6 @@ if (!reducedMotion && "IntersectionObserver" in window && revealElements.length 
       entry.target.classList.add("is-in");
       revealObserver.unobserve(entry.target);
     }
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+  }, { rootMargin: "0px 0px -6% 0px", threshold: 0.04 });
   for (const element of revealElements) revealObserver.observe(element);
 }

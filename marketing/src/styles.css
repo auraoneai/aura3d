@@ -1,9 +1,11 @@
 /* ─────────────────────────────────────────────────────────────
-   Aura3D — Daylight design system (light default, paper + ink)
+   Aura3D site styles. Paper surface for /docs/*, stage surface for home, gallery and game guides
    Licensed typography: Aeonik Pro (text) · DIN Pro (documentation and metrics)
    · TT Commons Pro Mono (code and identifiers only)
    Preset: Marketing — 16px body, one hero, 13px floor.
    ───────────────────────────────────────────────────────────── */
+
+@import "../public/site-chrome.css";
 
 /* Text face — Aeonik Pro (fonts/README.md developer technology brand) */
 @font-face {
@@ -60,57 +62,7 @@
   font-display: swap;
 }
 
-:root {
-  /* Daylight surfaces — light default (paper) */
-  --bg:           #fbfbf8;
-  --bg-1:         #f4f4ef;
-  --bg-2:         #ecece5;
-  --bg-3:         #e3e3da;
-  --line:         rgba(26, 30, 38, 0.10);
-  --line-mid:     rgba(26, 30, 38, 0.18);
-  --line-strong:  rgba(14, 107, 124, 0.35);
-
-  /* Ink */
-  --ink:          #1a1e26;
-  --ink-1:        #30353f;
-  --ink-2:        #565d69;
-  --ink-3:        #5f6570; /* AA for small print: 5.31:1 on --bg-1, 4.54:1 on --bg-3 */
-  --ink-4:        #878d96;
-
-  /* Restrained accent (deep teal) + support colors */
-  --accent:       #0e6b7c;
-  --accent-2:     #0f7a58;
-  --accent-dim:   rgba(14, 107, 124, 0.10);
-  --accent-line:  rgba(14, 107, 124, 0.38);
-  --emerald:      #0f7a58;
-  --indigo:       #4c56b8;
-
-  /* Secondary syntax & telemetry (light-theme contrast) */
-  --amber:        #8a5a08;
-  --rose:         #b23a5b;
-  --blue:         #2a5cc8;
-
-  /* Media stages: game iframes / posters render dark content.
-     Page chrome is light; only true media surfaces use these. */
-  --stage:        #10141a;
-  --chip-bg:      rgba(12, 16, 22, 0.66);
-  --chip-line:    rgba(26, 30, 38, 0.22);
-  --chip-ink:     #eef2f6;
-
-  /* Licensed type stacks (single text face: Aeonik Pro) */
-  --sans:         "Aeonik Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-ui:      "Aeonik Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Aeonik Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-metric:  "DIN Pro", "Aeonik Pro", sans-serif;
-  --mono:         "TT Commons Pro Mono", "SF Mono", Menlo, ui-monospace, monospace;
-
-  /* Layout & density */
-  --container:    1320px;
-  --gutter:       28px;
-  --radius:       12px;
-  --radius-sm:    8px;
-  --section-y:    88px;
-}
+/* Tokens, header and footer: marketing/public/site-chrome.css (imported at the top of this file). */
 
 *,
 *::before,

@@ -3,8 +3,8 @@
  * Renders docs/migration/4-to-5.md into marketing/docs/migration/4-to-5.html, the page behind
  * https://aura3d.auraone.ai/docs/migration/4-to-5 (the URL the 4.x deprecation messages print).
  *
- * The marketing docs are static HTML pages that share one shell (head, nav, footer) and
- * marketing/src/styles.css; this script reuses that shell from marketing/docs/deployment.html and
+ * The marketing docs are static HTML pages that share one <head>, the site header and footer
+ * (tools/site/site-chrome.mjs) and marketing/src/docs.css; this script reuses the <head> of marketing/docs/deployment.html and
  * converts the guide's Markdown subset (headings, paragraphs, lists, task lists, tables, fenced code,
  * inline code, emphasis, links) without a Markdown dependency. Repository-relative links point at the
  * GitHub source; in-page anchors use GitHub heading slugs so `#4-breaking-changes` keeps working.
@@ -12,6 +12,7 @@
  * Run from the repo root:  node marketing/scripts/gen-migration-doc.mjs           (write)
  *                          node marketing/scripts/gen-migration-doc.mjs --check   (fail if stale)
  */
+import { siteFooter, siteNav } from "../../tools/site/site-chrome.mjs";
 import { withSocialCard } from "../../tools/site/social-cards.mjs";
 import { faqPageNode, safeJsonLd, techArticleNode } from "./seo-entity-graph.mjs";
 import { resolveDocsConversion } from "./conversion-config.mjs";
@@ -86,6 +87,10 @@ function tableCells(line) {
   return cells.map((cell) => cell.replace(/\\\|/g, "|"));
 }
 
+// Fenced blocks get a header with a copy button; marketing/src/main.ts wires [data-copy-target].
+let codeBlocks = 0;
+const CODE_LABELS = { bash: "Terminal", sh: "Terminal", shell: "Terminal", ts: "TypeScript", tsx: "TypeScript", js: "JavaScript", json: "JSON", diff: "Diff" };
+
 function renderBlocks(lines) {
   const out = [];
   let i = 0;
@@ -104,7 +109,10 @@ function renderBlocks(lines) {
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) code.push(lines[i].slice(fence[1].length)), (i += 1);
       i += 1;
       const lang = fence[2] ? ` data-lang="${escapeHtml(fence[2])}"` : "";
-      out.push(`<pre class="code doc-code"${lang}><code>${escapeHtml(code.join("\n"))}</code></pre>`);
+      const id = `migration-code-${(codeBlocks += 1)}`;
+      out.push(
+        `<div class="doc-code-block"><div class="guide-code-head"><span>${CODE_LABELS[fence[2]] ?? "Code"}</span><button type="button" data-copy-target="#${id}"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code doc-code" id="${id}"${lang} tabindex="0"><code>${escapeHtml(code.join("\n"))}</code></pre></div>`
+      );
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -121,7 +129,7 @@ function renderBlocks(lines) {
       const rows = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(tableCells(lines[i])), (i += 1);
       out.push(
-        `<div class="doc-table-wrap"><table>\n<thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead>\n<tbody>\n${rows
+        `<div class="doc-table-wrap" role="region" aria-label="${escapeHtml(head[0].replace(/[`*]/g, ""))} table" tabindex="0"><table>\n<thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead>\n<tbody>\n${rows
           .map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`)
           .join("\n")}\n</tbody>\n</table></div>`
       );
@@ -178,17 +186,16 @@ function render() {
   const bodyLines = lines.slice(titleLine + 1).filter((line) => !/^Version:\s/.test(line));
   const body = renderBlocks(bodyLines).join("\n");
   const toc = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)]
-    .map(([, id, html]) => `<a class="doc-pill" href="#${id}">${html.replace(/<[^>]+>/g, "")}</a>`)
-    .join("\n          ");
+    .map(([, id, html]) => `<a href="#${id}">${html.replace(/<[^>]+>/g, "")}</a>`)
+    .join("");
 
   const shell = readFileSync(SHELL, "utf8");
-  const headEnd = shell.indexOf("<header class=\"doc-hero\">");
-  const footerStart = shell.indexOf("<footer>");
-  if (headEnd < 0 || footerStart < 0) throw new Error(`gen-migration-doc: shell markers missing in ${SHELL}`);
+  const headEnd = shell.indexOf("</head>");
+  if (headEnd < 0 || !shell.includes('data-surface="paper"') || !shell.includes('src="/site-chrome.js')) throw new Error(`gen-migration-doc: shell <head> markers missing in ${SHELL}`);
   const title = "Migrate from Aura3D 4.x to 5";
   const description = "Upgrade from Aura3D 4.x to 5: who is affected, upgrade steps, breaking and behaviour changes, new opt-in features and removed deprecated APIs.";
   const canonical = `${ORIGIN}${ROUTE}`;
-  let head = shell.slice(0, headEnd);
+  let head = shell.slice(0, headEnd + "</head>".length);
   const replaceOnce = (pattern, value) => {
     if (!pattern.test(head)) throw new Error(`gen-migration-doc: shell head lacks ${pattern}`);
     head = head.replace(pattern, value);
@@ -223,36 +230,13 @@ function render() {
     /<script type="application\/ld\+json">[^<]*<\/script>/,
     `<script type="application/ld+json">${safeJsonLd(articleLd)}</script>\n<script type="application/ld+json" id="doc-faq-ld">${safeJsonLd(faqLd)}</script>`
   );
-  head = head.replace(
-    "</head>",
-    `<style>
-  .doc-prose { max-width: 960px; font-size: 16px; line-height: 1.6; color: var(--ink-1); }
-  .doc-prose h2 { font-family: var(--sans); font-weight: 500; font-size: 24px; line-height: 1.25; color: var(--ink); margin: 48px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 88px; }
-  .doc-prose h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-  .doc-prose h3 { font-weight: 500; font-size: 18px; line-height: 1.3; color: var(--ink); margin: 32px 0 8px; scroll-margin-top: 88px; }
-  .doc-prose p, .doc-prose ul, .doc-prose ol { margin: 0 0 14px; }
-  .doc-prose li { margin: 4px 0; }
-  .doc-prose li > p { margin: 0 0 8px; }
-  .doc-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-  .doc-prose strong { font-weight: 500; color: var(--ink); }
-  .doc-prose code { font-family: var(--mono); font-size: 0.9em; background: var(--bg-1); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
-  .doc-prose pre.code { margin: 12px 0 18px; }
-  .doc-prose pre.code code { background: none; border: 0; padding: 0; font-size: 13px; }
-  .doc-prose .doc-table-wrap { overflow-x: auto; margin: 12px 0 22px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-  .doc-prose table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
-  .doc-prose th { text-align: left; font-weight: 500; color: var(--ink); background: var(--bg-1); font-variant-caps: small-caps; }
-  .doc-prose th, .doc-prose td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .doc-prose tbody tr:last-child td { border-bottom: 0; }
-  .doc-prose .doc-task { list-style: none; margin-left: -20px; }
-</style>
-</head>`
-  );
-  const footer = "</main>\n" + shell.slice(footerStart);
+  const open = `\n<body class="guide-page">\n${siteNav({ surface: "paper", current: "docs", main: "#guide-content" })}\n<main id="guide-content">\n`;
+  const footer = `</main>\n${siteFooter({ surface: "paper" })}\n<script type="module" src="/marketing/src/main.ts"></script>\n</body>\n</html>\n`;
 
   const main = `<header class="doc-hero">
   <div class="wrap">
     <div>
-      <span class="hero-tag"><span class="pill">DOCS</span><b>Migration</b><span class="mute">Aura3D ${escapeHtml(version)}</span></span>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
       <h1>${escapeHtml(pageTitle)}</h1>
       <p class="hero-lede">Upgrade every <code>@aura3d/*</code> package together, fix the breaking changes listed below, then rebuild and run <code>check-deploy</code>. WebGL2 stays the default backend.</p>
       <div class="hero-cta">
@@ -263,14 +247,7 @@ function render() {
     </div>
   </div>
 </header>
-<section class="tape doc-tape">
-  <div class="wrap tape-inner">
-    <span class="tape-label">On this page</span>
-    <div class="doc-pill-row">
-          ${toc}
-    </div>
-  </div>
-</section>
+<nav class="guide-topics doc-toc" aria-label="On this page"><div class="wrap">${toc}</div></nav>
 <section class="section-tight">
   <div class="wrap">
     <h2 id="upgrade-summary" class="h2">How do you upgrade from Aura3D 4.x to 5?</h2>
@@ -282,14 +259,14 @@ ${body}
       <div class="faq-list">${faqPairs.map(([q, a]) => `<div class="faq-item"><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></div>`).join("")}</div>
     </section>
     <div class="doc-cta-band"><div><h2>${escapeHtml(conv.headline)}</h2><p>${escapeHtml(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${escapeHtml(conv.primary.href)}"${internalRel(conv.primary.href)} data-cta="${escapeHtml(conv.primary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.primary.label)}</a><a class="btn btn-ghost" href="${escapeHtml(conv.secondary.href)}"${internalRel(conv.secondary.href)} data-cta="${escapeHtml(conv.secondary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.secondary.label)}</a></div></div>
-    <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${escapeHtml(conv.toolkit.href)}"${internalRel(conv.toolkit.href)} data-cta="${escapeHtml(conv.toolkit.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.toolkit.label)}</a><a href="${escapeHtml(conv.github.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.github.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.github.label)}</a><a href="${escapeHtml(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.enterpriseInquiry.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.enterpriseInquiry.label)}</a></div></div>
+    <div class="doc-toolkit-strip"><span>Developer toolkit and team support:</span><div class="toolkit-links"><a href="${escapeHtml(conv.toolkit.href)}"${internalRel(conv.toolkit.href)} data-cta="${escapeHtml(conv.toolkit.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.toolkit.label)}</a><a href="${escapeHtml(conv.github.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.github.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.github.label)}</a><a href="${escapeHtml(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.enterpriseInquiry.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.enterpriseInquiry.label)}</a></div></div>
     <div class="guide-related"><a href="/docs/migrate-from-threejs">Migrate from three.js</a><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/deployment">Deploy checks</a><a href="/docs/agent-quickstart">Quickstart</a></div>
   </div>
 </section>
 
 `;
   const notice = `<!-- Generated by marketing/scripts/gen-migration-doc.mjs from ${SOURCE}; edit the Markdown and rerun. -->`;
-  return `${head.replace(/^(<!doctype html>\n)/i, `$1${notice}\n`)}${main}${footer}`;
+  return `${head.replace(/^(<!doctype html>\n)/i, `$1${notice}\n`)}${open}${main}${footer}`;
 }
 
 const html = withSocialCard(render());

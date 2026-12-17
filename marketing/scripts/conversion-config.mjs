@@ -184,6 +184,7 @@ export const SLUG_TO_TRACK = {
   cursor: "ai-workflow",
   "prompt-recipes": "procedural",
   "aura3d-vs-threejs": "migration",
+  showdown: "migration",
   "choose-a-browser-game-engine": "game-kit",
   "webgpu-vs-webgl2": "performance",
   "build-a-browser-game-with-ai": "ai-workflow",

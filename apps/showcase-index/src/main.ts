@@ -406,4 +406,60 @@ window.__AURA3D_SHOWCASE_INDEX__ = {
   }
 };
 
+// Genre filter. The chip row is plain anchors to the genre sections, so it works without scripting.
+// Here the same chips become toggle buttons that show one genre in place.
+const chips = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-genre-filter] a[data-genre]"));
+const genreSections = Array.from(document.querySelectorAll<HTMLElement>(".genre-section[data-genre]"));
+const genreStatus = document.querySelector<HTMLElement>("[data-genre-status]");
+const library = document.getElementById("games");
+
+function genreFromHash(): string {
+  return /^#genre-([a-z-]+)$/.exec(window.location.hash)?.[1] ?? "all";
+}
+
+function showGenre(requested: string, announce: boolean): string {
+  const genre = genreSections.some((section) => section.dataset.genre === requested) ? requested : "all";
+  let shown = 0;
+  let label = "";
+  for (const section of genreSections) {
+    const visible = genre === "all" || section.dataset.genre === genre;
+    section.hidden = !visible;
+    if (!visible) continue;
+    shown += section.querySelectorAll(".showcase-card.is-game").length;
+    label = (section.querySelector("h2")?.textContent ?? "").trim().toLowerCase();
+  }
+  for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.genre === genre));
+  if (announce && genreStatus) {
+    genreStatus.textContent = genre === "all" ? `Showing all ${shown} games` : `Showing ${shown} ${label} games`;
+  }
+  return genre;
+}
+
+function selectGenre(chip: HTMLAnchorElement): void {
+  const genre = showGenre(chip.dataset.genre ?? "all", true);
+  const { pathname, search } = window.location;
+  window.history.replaceState(null, "", genre === "all" ? pathname + search : `${pathname}${search}#genre-${genre}`);
+  chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // A shorter list must not leave the reader below it: return to the top of the library when it has scrolled past.
+  if (library && library.getBoundingClientRect().top < 0) library.scrollIntoView({ block: "start" });
+}
+
+if (chips.length > 0 && genreSections.length > 0) {
+  for (const chip of chips) {
+    chip.setAttribute("role", "button");
+    chip.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectGenre(chip);
+    });
+    chip.addEventListener("keydown", (event) => {
+      if (event.key !== " ") return;
+      event.preventDefault();
+      selectGenre(chip);
+    });
+  }
+  showGenre(genreFromHash(), false);
+  window.addEventListener("hashchange", () => showGenre(genreFromHash(), true));
+}
+
 document.documentElement.dataset.showcaseIndexReady = "true";

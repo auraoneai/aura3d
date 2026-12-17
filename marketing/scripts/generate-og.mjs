@@ -9,6 +9,8 @@ import { cards, root, sitePublic } from "../../tools/site/social-cards.mjs";
 const store = join(root, "store-assets/brand/social");
 const brandAssets = join(sitePublic, "store-assets/brand");
 const paper = "#fbfbf8", ink = "#1a1e26", teal = "#0e6b7c";
+// Stage surface of the site (site-chrome.css): --bg, --ink, --ink-2, --accent, --line-mid, --radius.
+const stage = "#070a0c", stageInk = "#f6f8f4", stageInk2 = "#aebcc0", mint = "#7ee8c4", hairline = "#2a363a", radius = 12;
 const width = 1200, height = 630;
 const canvas = (background) => sharp({ create: { width, height, channels: 3, background } });
 const shot = (file, w, h, position = "centre") => sharp(file).resize(w, h, { fit: "cover", position }).removeAlpha().png().toBuffer();
@@ -32,18 +34,29 @@ async function brand(left, top, color = ink) {
   const logo = await sharp(join(brandAssets, name), { density: 144 }).resize(184, 46).png().toBuffer();
   return [layer(logo, left, top)];
 }
+/** A capture at its own 16:10 shape, with the site's corner radius and hairline. */
+async function pane(file, w, h) {
+  const svg = (body) => Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' + body + "</svg>");
+  const mask = svg('<rect width="' + w + '" height="' + h + '" rx="' + radius + '"/>');
+  const edge = svg('<rect x="0.5" y="0.5" width="' + (w - 1) + '" height="' + (h - 1) + '" rx="' + (radius - 0.5) + '" fill="none" stroke="' + hairline + '"/>');
+  return sharp(file).resize(w, h, { fit: "cover" }).ensureAlpha().composite([{ input: mask, blend: "dest-in" }, { input: edge }]).png().toBuffer();
+}
 async function home(card) {
-  const imageTop = 190, imageHeight = 358;
-  const panes = [{ x: 48, w: 274 }, { x: 330, w: 540 }, { x: 878, w: 274 }];
-  const layers = await brand(48, 32);
-  const title = await words(card.title, 67, ink, "Bold");
-  layers.push(layer(title.data, 47, 100));
-  const caption = ["Ember Courier", "Vesper GT", "Relay Workcell"];
-  for (const [i, pane] of panes.entries()) {
-    layers.push(layer(await shot(card.frames[i], pane.w, imageHeight), pane.x, imageTop));
-    layers.push(layer((await words(caption[i], 23, ink, "Regular")).data, pane.x, 570));
+  const left = 48, gap = 12, paneWidth = 360, paneHeight = 225, paneTop = 322;
+  const layers = await brand(left, 44, paper);
+  // One sentence per line. Each line has a descender (j, g), so the lines are set by their bottom edge.
+  const lines = card.title.split(/(?<=\.)\s+/);
+  for (const [i, text] of lines.entries()) {
+    const line = await words(text, 74, i === lines.length - 1 ? mint : stageInk, "Bold");
+    if (line.info.width > width - 2 * left) throw Error("Home card line exceeds the card: " + text);
+    layers.push(layer(line.data, left - 1, 206 + i * 86 - line.info.height));
   }
-  return canvas(paper).composite(layers).png({ palette: true, colours: 256, quality: 95, effort: 6, dither: 0.35 }).toBuffer();
+  for (const [i, file] of card.frames.entries()) {
+    const x = left + i * (paneWidth + gap);
+    layers.push(layer(await pane(file, paneWidth, paneHeight), x, paneTop));
+    layers.push(layer((await words(card.captions[i], 20, stageInk2, "Regular")).data, x, paneTop + paneHeight + 16));
+  }
+  return canvas(stage).composite(layers).png({ palette: true, colours: 256, quality: 95, effort: 6, dither: 0.35 }).toBuffer();
 }
 async function playable(card) {
   const title = await words(card.title, 56, paper, "Medium", 820);

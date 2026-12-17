@@ -3,8 +3,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { withSocialCard } from "./social-cards.mjs";
+import { withCaptureVersions, withSocialCard } from "./social-cards.mjs";
 import { gameGuidePath } from "./game-guide.mjs";
+import { siteFooter, siteHead, siteNav } from "./site-chrome.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file) => readFileSync(join(root, file), "utf8");
@@ -20,17 +21,29 @@ const gallery = "/apps/showcase-index/";
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const unescapeHtml = (s) => s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
 const capture = (g) => `/previews/showcase-index/${g.previewSlug}`;
-const image = (g, priority = false) => `<img src="${capture(g)}.webp" srcset="${capture(g)}.webp 720w, ${capture(g)}@2x.webp 1440w" sizes="${priority ? "(max-width: 800px) 100vw, 68vw" : "(max-width: 640px) 94vw, (max-width: 980px) 46vw, 31vw"}" alt="${esc(g.title)} gameplay screenshot, a browser game built with Aura3D" width="720" height="450" ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
-const nav = `<a class="skip" href="#main">Skip to content</a>
-<nav class="nav" aria-label="Primary"><div class="wrap nav-inner">
-  <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26"></a>
-  <div class="nav-links"><a href="${gallery}">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
-  <a class="start" href="/docs/agent-quickstart">Start building</a>
-</div></nav>`;
-const footer = `<footer class="wrap footer"><a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26"></a><a href="${gallery}">Games</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><p class="footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></footer>`;
+
+const THEME = "#070a0c"; // --bg on the stage surface (marketing/public/site-chrome.css)
+const nav = siteNav({ surface: "stage", current: "games", main: "#main" });
+const footer = siteFooter({ surface: "stage" });
+const sourceUrl = (g) => `https://github.com/auraoneai/aura3d/blob/main/${g.guide.source}`;
+const playIcon = '<svg class="icon-play" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M2.5 1.2v9.6L10.6 6z" fill="currentColor"/></svg>';
+
+// One capture ships as 720w and 1440w. "sizes" names the slot the layout gives the image (see editorial.css).
+const SIZES = {
+  hero: "(min-width: 1360px) 1280px, 100vw",
+  lead: "(min-width: 1000px) min(66vw, 848px), 100vw",
+  half: "(min-width: 1000px) min(48vw, 632px), (min-width: 700px) 48vw, 100vw",
+  third: "(min-width: 1000px) min(32vw, 416px), (min-width: 700px) 48vw, 100vw",
+  wide: "(min-width: 1360px) 1280px, 100vw",
+  related: "(min-width: 760px) min(32vw, 416px), 132px",
+};
+function image(g, slot, { priority = false, decorative = false } = {}) {
+  const alt = decorative ? "" : `${esc(g.title)} gameplay screenshot, a browser game built with Aura3D`;
+  return `<img src="${capture(g)}.webp" srcset="${capture(g)}.webp 720w, ${capture(g)}@2x.webp 1440w" sizes="${SIZES[slot]}" alt="${alt}" width="720" height="450" ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
 
 function write(relative, contents) {
-  contents = withSocialCard(contents);
+  contents = withCaptureVersions(withSocialCard(contents));
   const file = join(root, relative);
   if (existsSync(file) && readFileSync(file, "utf8") === contents) return;
   if (check) throw new Error(`Stale ${relative}. Run node tools/site/gen-showcase-index.mjs`);
@@ -63,11 +76,10 @@ function guideFaq(g) {
   ];
 }
 
-// Illustrative flow (method, not a capture): player input → simulation step → render → HUD. Inline SVG keeps it crisp and CLS-free.
-const loopDiagram = (g) => `<figure class="loop-figure"><svg viewBox="0 0 640 120" role="img" aria-labelledby="loop-${g.previewSlug}"><title id="loop-${g.previewSlug}">How a frame of ${esc(g.title)} runs: input, fixed simulation step, render, HUD</title>
-<g fill="none" stroke="currentColor" stroke-width="1.5">${[0, 1, 2, 3].map((i) => `<rect x="${8 + i * 160}" y="30" width="136" height="60" rx="10"/>`).join("")}${[0, 1, 2].map((i) => `<path d="M${148 + i * 160} 60h20m-6-6 6 6-6 6"/>`).join("")}</g>
-${[["Input", "keys, touch, pad"], ["Simulation", "fixed 1/60 s step"], ["Render", "Aura3D scene"], ["HUD", "score and state"]].map(([a, b], i) => `<text x="${76 + i * 160}" y="57" text-anchor="middle" class="t1">${a}</text><text x="${76 + i * 160}" y="76" text-anchor="middle" class="t2">${b}</text>`).join("")}
-</svg><figcaption>Illustrative method: the loop most Aura3D games share. The game’s own rules live in the simulation step.</figcaption></figure>`;
+// The frame loop most Aura3D games share (method, not a capture). Real text, so it stays legible at 390px.
+const loopSteps = [["Input", "keys, touch, pad"], ["Simulation", "fixed 1/60 s step"], ["Render", "Aura3D scene"], ["HUD", "score and state"]];
+const loopDiagram = (g) => `<figure class="loop-figure"><ol aria-label="How a frame of ${esc(g.title)} runs: input, fixed simulation step, render, HUD">${loopSteps.map(([name, note]) => `<li><strong>${name}</strong><span>${note}</span></li>`).join("")}</ol>
+<figcaption>Illustrative method: the loop most Aura3D games share. The game’s own rules live in the simulation step.</figcaption></figure>`;
 
 function guide(g) {
   const { summary, heading, detail, source } = g.guide;
@@ -78,16 +90,17 @@ function guide(g) {
   const url = origin + gameGuidePath(g);
   const description = guideDescription(g);
   const faq = guideFaq(g);
+  const genre = catalog.genres[g.genre];
   const related = games.filter((o) => o.genre === g.genre && o !== g).slice(0, 3);
   const record = { "@context": "https://schema.org", "@type": "WebPage", "@id": `${url}#webpage`, name: title, url, description,
     publisher: { "@id": `${origin}/#organization` },
-    image: origin + capture(g) + "@2x.webp", about: { "@type": "VideoGame", "@id": `${origin}${g.url}#game`, name: g.title, url: origin + g.url, genre: catalog.genres[g.genre], gamePlatform: "Web browser", isAccessibleForFree: true } };
+    image: origin + capture(g) + "@2x.webp", about: { "@type": "VideoGame", "@id": `${origin}${g.url}#game`, name: g.title, url: origin + g.url, genre, gamePlatform: "Web browser", isAccessibleForFree: true } };
   const faqRecord = { "@context": "https://schema.org", "@type": "FAQPage", "@id": `${url}#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   const starter = g.genre === "racing" ? "racing-starter" : "mini-game";
   const starterIntro = g.genre === "racing" ? "Start with a car, a chase camera and a circuit with working checkpoints." : "Start with a playable platformer, keyboard controls and a scoring loop.";
   const code = `npx create-aura3d@${scaffoldVersion} my-game --template ${starter}\ncd my-game\nnpm install\nnpm run dev`;
   return `<!doctype html>
-<html lang="en"><head>
+<html lang="en" data-surface="stage"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -98,52 +111,88 @@ function guide(g) {
 <meta property="og:url" content="${url}"><meta property="og:image" content="${record.image}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${record.image}">
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/fonts/local.css"><link rel="stylesheet" href="/games/editorial.css">
+<meta name="theme-color" content="${THEME}">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/fonts/local.css">
+${siteHead()}
+<link rel="stylesheet" href="/games/editorial.css">
 <script type="application/ld+json">${JSON.stringify(record).replaceAll("<","\\u003c")}</script>
 <script type="application/ld+json">${JSON.stringify(faqRecord).replaceAll("<","\\u003c")}</script></head>
-<body>${nav}<main class="wrap" id="main">
-  <header class="spotlight guide-hero"><div class="spot-copy">
-    <a class="genre-link" href="${gallery}#genre-${g.genre}">${esc(catalog.genres[g.genre])}</a>
+<body>${nav}<main id="main">
+  <header class="hero guide-hero wrap"><div class="hero-copy">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="${gallery}">Games</a><span aria-hidden="true">/</span><a class="genre-link" href="${gallery}#genre-${g.genre}">${esc(genre)}</a></nav>
     <h1>${esc(g.title)}</h1><p class="lede">${esc(summary)}</p>
-    <div class="actions"><a class="primary" href="${g.url}" data-cta="guide-play-hero">Play ${esc(g.title)}</a><a href="#behind">How it works</a></div>
-  </div><a class="hero-frame" href="${g.url}" aria-label="Play ${esc(g.title)}">${image(g,true)}</a></header>
-  <section class="guide-about" aria-labelledby="about-title"><div><h2 id="about-title">What is ${esc(g.title)}?</h2><p class="answer">${esc(unescapeHtml(g.text))}</p></div>
-    <dl class="guide-facts"><div><dt>Genre</dt><dd><a href="${gallery}#genre-${g.genre}">${esc(catalog.genres[g.genre])}</a></dd></div><div><dt>Platform</dt><dd>Web browser, desktop and mobile</dd></div><div><dt>Price</dt><dd>Free to play</dd></div><div><dt>Engine</dt><dd><a href="/docs/">Aura3D ${esc(scaffoldVersion)}</a></dd></div><div><dt>Hands-free demo</dt><dd><a href="${g.url}?autoplay=1" rel="nofollow">${esc(g.url)}?autoplay=1</a></dd></div></dl></section>
-  <div class="build-grid" id="behind">
-    <section><h2>${esc(heading)}</h2><p>${esc(detail)}</p><a class="source-link" href="https://github.com/auraoneai/aura3d/blob/main/${source}">Read the implementation <span aria-hidden="true">↗</span></a>${loopDiagram(g)}</section>
-    <section><h2>Build your own game</h2><p>${starterIntro} Run these commands, then open the address printed in your terminal.</p>
-    <!--email_off--><pre tabindex="0" aria-label="Terminal commands"><code>${code}</code></pre><!--/email_off--><div class="actions"><a class="primary" href="/docs/agent-quickstart" data-cta="guide-quickstart">Open the quickstart</a><a href="/docs/templates">Explore the starter templates</a></div></section>
-  </div>
-  <section class="guide-faq" aria-labelledby="faq-title"><h2 id="faq-title">Questions about ${esc(g.title)}</h2><div class="faq-grid">${faq.map(([q, a]) => `<div><h3>${esc(q)}</h3><p>${esc(a)}</p></div>`).join("")}</div>
-    <p class="guide-next"><a class="primary" href="${g.url}" data-cta="guide-play-faq">Play ${esc(g.title)}</a><a href="/docs/build-a-browser-game-with-ai">Build a browser game with an AI agent</a></p></section>
-  ${related.length ? `<section class="guide-related-games" aria-labelledby="related-title"><h2 id="related-title">More ${esc(catalog.genres[g.genre].toLowerCase())} games</h2><ul>${related.map((o) => `<li><a href="${gameGuidePath(o)}">${esc(o.title)}</a><span>${esc(o.guide.summary)}</span></li>`).join("")}</ul></section>` : ""}
+    <div class="actions"><a class="primary" href="${g.url}" data-cta="guide-play-hero">${playIcon}Play ${esc(g.title)}</a><a class="secondary" href="#behind">How it works</a></div>
+  </div><a class="hero-frame" href="${g.url}" tabindex="-1" aria-label="Play ${esc(g.title)}">${image(g, "hero", { priority: true })}</a></header>
+  <section class="guide-section guide-about wrap" aria-labelledby="about-title"><div><h2 id="about-title">What is ${esc(g.title)}?</h2><p class="answer">${esc(unescapeHtml(g.text))}</p></div>
+    <dl class="guide-facts"><div><dt>Genre</dt><dd><a href="${gallery}#genre-${g.genre}">${esc(genre)}</a></dd></div><div><dt>Platform</dt><dd>Web browser, desktop and mobile</dd></div><div><dt>Price</dt><dd>Free to play</dd></div><div><dt>Engine</dt><dd><a href="/docs/">Aura3D ${esc(scaffoldVersion)}</a></dd></div><div><dt>Hands-free demo</dt><dd><a href="${g.url}?autoplay=1" rel="nofollow">${esc(g.url)}?autoplay=1</a></dd></div></dl></section>
+  <section class="guide-section guide-how wrap" id="behind" aria-labelledby="how-title"><div class="guide-how-copy"><h2 id="how-title">${esc(heading)}</h2><p>${esc(detail)}</p>
+    <p class="source"><a class="source-link" href="${sourceUrl(g)}">Read the implementation <span aria-hidden="true">↗</span></a><code class="source-path">${esc(source)}</code></p></div>${loopDiagram(g)}</section>
+  <section class="guide-build" aria-labelledby="build-title"><div class="wrap guide-build-inner"><div><h2 id="build-title">Build your own game</h2><p>${starterIntro} Run these commands, then open the address printed in your terminal.</p>
+    <div class="actions"><a class="primary" href="/docs/agent-quickstart" data-cta="guide-quickstart">Open the quickstart</a><a class="text-link" href="/docs/templates">Explore the starter templates</a></div></div>
+    <!--email_off--><pre tabindex="0" aria-label="Terminal commands"><code>${code}</code></pre><!--/email_off--></div></section>
+  <section class="guide-section guide-faq wrap" aria-labelledby="faq-title"><h2 id="faq-title">Questions about ${esc(g.title)}</h2><div class="faq-list">${faq.map(([q, a]) => `<div><h3>${esc(q)}</h3><p>${esc(a)}</p></div>`).join("")}
+    <p class="guide-next"><a class="primary" href="${g.url}" data-cta="guide-play-faq">${playIcon}Play ${esc(g.title)}</a><a class="text-link" href="/docs/build-a-browser-game-with-ai">Build a browser game with an AI agent</a></p></div></section>
+  ${related.length ? `<section class="guide-section guide-related-games wrap" aria-labelledby="related-title"><h2 id="related-title">More ${esc(genre.toLowerCase())} games</h2><ul>${related.map((o) => `<li><span class="related-shot">${image(o, "related", { decorative: true })}</span><a href="${gameGuidePath(o)}">${esc(o.title)}</a><p>${esc(o.guide.summary)}</p></li>`).join("")}</ul></section>` : ""}
 </main>${footer}</body></html>
 `;
 }
 
-function card(g) {
-  return `<article class="game"><a class="showcase-card is-game" href="${g.url}" data-preview="${g.previewSlug}" aria-label="Play ${esc(g.title)}"><figure class="showcase-card__media">${image(g)}<span class="play-icon" aria-hidden="true">▶</span></figure></a>
-  <h3><a href="${gameGuidePath(g)}">${esc(g.title)}</a></h3><p>${esc(g.guide.summary)}</p>
-  <div class="card-actions"><a href="${g.url}" aria-label="Play ${esc(g.title)}">Play game</a><a href="${gameGuidePath(g)}" aria-label="How ${esc(g.title)} was built">How it was built</a></div></article>`;
+// Mosaic slots for one genre: the first capture leads at two-thirds width beside a stacked pair, the rest run in
+// thirds, and a short last row is widened so no row ends in a gap.
+function slots(count) {
+  if (count < 3) return Array.from({ length: count }, () => (count === 1 ? "wide" : "half"));
+  const out = Array.from({ length: count }, (_, i) => (i === 0 ? "lead" : "third"));
+  const rest = count - 3;
+  if (rest % 3 === 1 && rest < 4) out[count - 1] = "wide";
+  else for (let i = count - (rest % 3 === 2 ? 2 : rest % 3 === 1 ? 4 : 0); i < count; i += 1) out[i] = "half";
+  return out;
 }
 
-const genres = Object.entries(catalog.genres);
-const sections = genres.map(([key, label]) => `<section class="genre-section" id="genre-${key}" aria-labelledby="title-${key}">
-  <h2 id="title-${key}">${esc(label)}</h2><div class="games-library">${games.filter((g) => g.genre === key).map(card).join("\n")}</div>
-</section>`).join("\n");
+function card(g, slot) {
+  const title = esc(g.title);
+  return `<article class="game game--${slot}"><div class="game-shot"><a class="showcase-card is-game" href="${g.url}" data-preview="${g.previewSlug}" aria-label="Play ${title}"><figure class="showcase-card__media">${image(g, slot)}</figure><span class="play-chip" aria-hidden="true">${playIcon}Play</span></a><h3>${title}</h3></div>
+  <p class="game-summary">${esc(g.guide.summary)}</p>
+  <div class="card-actions"><a href="${gameGuidePath(g)}" aria-label="How ${title} was built">How it was built</a><a href="${sourceUrl(g)}" aria-label="Source code for ${title}">Source</a></div></article>`;
+}
+
+const genres = Object.entries(catalog.genres).map(([key, label]) => ({ key, label, games: games.filter((g) => g.genre === key) }));
+const chip = (href, key, label, count) => `<a class="genre-chip" href="${href}" data-genre="${key}">${esc(label)} <span class="num">${count}</span></a>`;
+const sections = genres.map(({ key, label, games: list }) => {
+  const slot = slots(list.length);
+  return `<section class="genre-section wrap" id="genre-${key}" data-genre="${key}" aria-labelledby="title-${key}">
+  <div class="genre-head"><h2 id="title-${key}">${esc(label)}</h2><p class="genre-count"><span class="num">${list.length}</span> games</p></div>
+  <div class="games-library">${list.map((g, i) => card(g, slot[i])).join("\n")}</div>
+</section>`;
+}).join("\n");
 const featured = games.find((g) => g.previewSlug === "top-tennis");
-const body = `<body>${nav}<main id="main" class="wrap">
-<header class="gallery-intro"><h1>The games</h1><p class="lede">Pick a world, play a round, then open the code that makes it work. All ${games.length} run in your browser.</p></header>
-<section class="spotlight gallery-feature" aria-label="Featured game"><a class="hero-frame" href="${featured.url}" aria-label="Play ${esc(featured.title)}">${image(featured,true)}</a>
-  <div class="spot-copy"><span class="genre-link">Featured game</span><h2>${esc(featured.title)}</h2><p class="lede">${esc(featured.guide.summary)}</p>
-  <div class="actions"><a class="primary" href="${featured.url}">Play Aura Slam</a><a href="${gameGuidePath(featured)}">Inside the game</a></div></div>
-</section>
-<div class="browse" id="games"><h2 id="games-title">Browse by genre</h2><nav aria-label="Game genres">${genres.map(([key,label]) => `<a href="#genre-${key}">${esc(label)}</a>`).join("")}</nav></div>
-${sections}</main>${footer}<script type="module" src="./src/main.ts"></script></body>
+const body = `<body>${nav}<main id="main">
+<header class="gallery-intro wrap"><h1>The games</h1><p class="lede">Pick a world, play a round, then open the code that makes it work. All ${games.length} run in your browser.</p></header>
+<section class="hero hero--feature wrap" aria-labelledby="feature-title"><div class="hero-copy">
+  <p class="hero-kicker">Featured game</p><h2 id="feature-title">${esc(featured.title)}</h2><p class="lede">${esc(featured.guide.summary)}</p>
+  <div class="actions"><a class="primary" href="${featured.url}" data-cta="gallery-play-featured">${playIcon}Play ${esc(featured.title)}</a><a class="secondary" href="${gameGuidePath(featured)}">Inside the game</a></div>
+</div><a class="hero-frame" href="${featured.url}" tabindex="-1" aria-label="Play ${esc(featured.title)}">${image(featured, "hero", { priority: true })}</a></section>
+<div class="library" id="games">
+<nav class="genre-filter" aria-label="Game genres" data-genre-filter><div class="genre-filter-row">${chip("#games", "all", "All", games.length)}${genres.map(({ key, label, games: list }) => chip(`#genre-${key}`, key, label, list.length)).join("")}</div></nav>
+<p class="sr-only" role="status" data-genre-status></p>
+${sections}
+</div></main>${footer}<script type="module" src="./src/main.ts"></script></body>
 </html>
 `;
+
+// The gallery <head> is kept in place (tools/site/seo-meta-pass.mjs owns its metadata); only the surface, the
+// browser chrome colour and the shared chrome assets are set here. Each step is idempotent.
+function galleryHead(html) {
+  const styles = '    <link rel="stylesheet" href="./src/styles.css">';
+  const head = html.split(/<body[^>]*>/)[0]
+    .replace(/<html\b[^>]*>/, '<html lang="en" data-surface="stage">')
+    .replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/, `<meta name="theme-color" content="${THEME}" />`)
+    .replace(/[ \t]*<link rel="stylesheet" href="\/site-chrome\.css[^"]*"\s*\/?>\n/g, "")
+    .replace(/[ \t]*<script src="\/site-chrome\.js[^"]*" defer><\/script>\n/g, "");
+  if (!head.includes(styles) || !head.includes(`content="${THEME}"`)) throw new Error("Gallery head is missing its stylesheet link or theme-color meta");
+  return head.replace(styles, siteHead().split("\n").map((line) => "    " + line).join("\n") + "\n" + styles);
+}
+
 const indexPath = "apps/showcase-index/index.html";
-const head = read(indexPath).split(/<body[^>]*>/)[0];
-write(indexPath, head + body);
+write(indexPath, galleryHead(read(indexPath)) + body);
 for (const g of games) write(`marketing/public${gameGuidePath(g)}index.html`, guide(g));
 console.log(`Gallery and ${games.length} game guides ${check ? "verified" : "synchronized"}.`);

@@ -47,7 +47,7 @@ Aura3D public showcases should feel like compact, credible product demos for a b
 
 ### Font Stack
 
-Only the licensed house faces in `marketing/public/fonts/` ship (declared in `marketing/public/fonts/local.css` and `marketing/src/styles.css`). Do not add Inter, Roboto, Geist or any web-font service.
+Only the licensed house faces in `marketing/public/fonts/` ship (declared in `marketing/public/fonts/local.css` and `marketing/src/styles.css`; stacks are tokens in `marketing/public/site-chrome.css`). Do not add Inter, Roboto, Geist or any web-font service.
 
 | Role | Family | Files | Where |
 | --- | --- | --- | --- |
@@ -59,24 +59,55 @@ Only the licensed house faces in `marketing/public/fonts/` ship (declared in `ma
 - Fallback after the house face: `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` (text) and `"SF Mono", Menlo, ui-monospace, monospace` (code).
 - Social cards rasterize from the same font files (`marketing/scripts/render-card-type.py` verifies the family and cut).
 
-### Marketing site palette (`marketing/src/styles.css`)
+### Marketing site surfaces (`marketing/public/site-chrome.css`)
 
-The public site is a light paper surface; dark is reserved for media stages (game posters, iframes, terminals). The showcase-route palette in section 2 governs in-scene HUDs.
+The public site has two surfaces, set with `data-surface` on `<html>`. Tokens, the header and the footer live in one sheet, `marketing/public/site-chrome.css`; `marketing/src/styles.css` imports it, and the gallery and game guides link it directly.
 
-| Token | Value | Use | Contrast |
+| Surface | Pages | Reason |
+| --- | --- | --- |
+| `stage` (dark) | Home, `/apps/showcase-index/`, `/games/<slug>/`, 404 | Game captures are the content. A dark field keeps them the brightest thing on the page. |
+| `paper` (light) | `/docs/*` | Long-form reading and code. |
+
+| Token | Stage | Paper | Use |
 | --- | --- | --- | --- |
-| `--bg` / `--bg-1` / `--bg-2` / `--bg-3` | `#fbfbf8` / `#f4f4ef` / `#ecece5` / `#e3e3da` | Page, tinted bands, chips | |
-| `--ink` | `#1a1e26` | Headings, body | 16.1:1 on `--bg` |
-| `--ink-2` | `#565d69` | Supporting copy | 6.4:1 on `--bg`, 5.6:1 on `--bg-2` |
-| `--ink-3` | `#5f6570` | Small print, captions | 5.3:1 on `--bg-1`, 4.5:1 on `--bg-3` |
-| `--accent` | `#0e6b7c` (deep teal) | Links, active states, the one accent | 5.9:1 on `--bg`, 5.2:1 on `--bg-2` |
-| `--stage` | `#10141a` | Media stages and terminals | |
+| `--bg` / `--bg-1` / `--bg-2` / `--bg-3` | `#070a0c` / `#11171a` / `#172024` / `#1f2b30` | `#fbfbf8` / `#f4f4ef` / `#ecece5` / `#e3e3da` | Page, bands and cards, raised controls, chips |
+| `--ink` | `#f6f8f4` | `#1a1e26` | Headings, body |
+| `--ink-2` | `#aebcc0` | `#565d69` | Supporting copy |
+| `--ink-3` | `#8c9ba0` | `#5f6570` | Small print, captions |
+| `--line` / `--line-mid` | `#1b2528` / `#2a363a` | 10% / 18% ink | Dividers, card and control borders |
+| `--accent` | `#7ee8c4` (mint) | `#0e6b7c` (deep teal) | Links, active states, the one accent |
+| `--btn-bg` / `--btn-ink` | `#7ee8c4` / `#06231b` | `#1a1e26` / `#fbfbf8` | Primary button |
+| `--stage` | `#0c1114` | `#10141a` | Media wells: posters, iframes, terminals |
 
-Rule: one accent (teal). Support hues (`--emerald`, `--amber`, `--indigo`) mark code syntax and telemetry, never decoration.
+Stage values are the dark column of section 2. `--ink-3` on stage is lifted from the section 2 tertiary (`#718187`) so small print holds 4.5:1 on `--bg-2`; `#718187` stays as `--ink-4` for decorative and disabled text only.
+
+Rule: one accent per surface. Support hues (`--emerald`, `--amber`, `--indigo`, `--rose`, `--blue`) mark code syntax and telemetry, never decoration.
+
+### Marketing type scale
+
+| Role | Token | Size | Weight | Notes |
+| --- | --- | --- | --- | --- |
+| Display | `--type-display` | 44 to 92px | 700 | The home hero `h1` only. One bold display size on the site. |
+| Section heading | `--type-h2` | 30 to 52px | 500 | |
+| Card heading | `--type-h3` | 20 to 24px | 500 | |
+| Lede | `--type-lede` | 17 to 21px | 400 | One per section at most |
+| Body | `--type-body` | 16 to 17px | 400 | |
+| Small / caption | `--type-small` / `--type-caption` | 15px / 13px | 400 to 500 | 13px is the floor |
+| Metric numerals | `--font-metric` (DIN Pro) | set by the component | 500 | Counts, sizes and percentages only |
+
+Headings, buttons and labels are sentence case. Negative tracking (`--tracking-display`, `--tracking-heading`) applies to display and heading sizes only; body and UI text stay at 0. No uppercase-plus-tracking eyebrows. Monospace is for code and commands.
+
+### Site chrome
+
+One header and one footer serve every page family. The markup comes from `tools/site/site-chrome.mjs` (`siteNav()`, `siteFooter()`): generators import it, and hand-written pages carry it between `<!-- site-nav ... -->` and `<!-- site-footer ... -->` markers that `node tools/site/site-chrome.mjs --write` rewrites. `--check` fails when a page drifts.
+
+- Nav order: Games, Examples, vs Three.js, Docs, then the GitHub and npm icon links, then the Start building button. The two icons carry an `aria-label` and no visible text.
+- Below 861px the links move into a menu opened by a 44px toggle (`marketing/public/site-chrome.js`); Escape closes it and returns focus.
+- `public/site-chrome.css` and `public/site-chrome.js` mirror the `marketing/public/` files for the repo dev server; the same script keeps them in step.
 
 ### Rules
 
-- Letter spacing is `0` except where legacy route labels already use small-caps; new public route UI should avoid extra tracking.
+- Letter spacing is `0` for body and UI text. Marketing display and heading sizes use the tracking tokens above; legacy route labels that already use small-caps keep theirs.
 - Panel text must wrap or scroll inside its own surface. No overflow into neighboring panels.
 - JSON or evidence text is secondary and should not read as the hero content.
 

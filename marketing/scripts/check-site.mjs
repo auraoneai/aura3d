@@ -179,7 +179,8 @@ for (const [property, expectedWidth, expectedHeight] of [
 
 // Game-count truth: the inventory, the generated index page and every stated count must agree.
 // seo-meta-pass guards the per-route SEO/AEO block (canonical, OG/Twitter, JSON-LD, h1).
-for (const script of ["gen-game-inventory.mjs --check", "gen-showcase-index.mjs --check", "check-game-count.mjs", "seo-meta-pass.mjs --check"]) {
+// site-chrome guards the shared header and footer: every page carries the same nav, in the same order.
+for (const script of ["gen-game-inventory.mjs --check", "gen-showcase-index.mjs --check", "check-game-count.mjs", "seo-meta-pass.mjs --check", "site-chrome.mjs --check"]) {
   const [file, ...args] = script.split(" ");
   const result = spawnSync(process.execPath, [resolve(repoRoot, "tools", "site", file), ...args], { encoding: "utf8" });
   if (result.status !== 0) failures.push(`${file}: ${(result.stderr || result.stdout).trim()}`);

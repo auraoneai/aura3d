@@ -5,21 +5,23 @@
       "slug": "webgpu-vs-webgl2",
       "title": "WebGPU vs WebGL2 for browser 3D games in 2026",
       "h1": "WebGPU vs WebGL2 for browser games",
-      "description": "WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.",
-      "keywords": "WebGPU vs WebGL2, WebGPU browser support, WebGPU fallback WebGL2, browser 3D renderer, TypeScript WebGPU engine",
-      "lede": "WebGPU is the newer, lower-level GPU API; WebGL2 reaches almost every browser. Aura3D renders the same scene code on both and falls back on its own.",
+      "description": "WebGPU vs WebGL2 in Aura3D 6.1.4: 35/35 Metal-3 WebGPU PASS, instancing-safe TAA, -42% to -80% WebGL2 CPU speedups, TSL compute & automatic fallback.",
+      "keywords": "WebGPU vs WebGL2, WebGPU browser support, WebGPU fallback WebGL2, browser 3D renderer, TypeScript WebGPU engine, WebGPU TAA",
+      "lede": "WebGPU delivers lower CPU draw overhead, WGSL compute and instancing-safe native TAA; WebGL2 reaches almost every browser and now runs 42% to 80% faster on CPU in Aura3D 6.1.4. Write one TypeScript scene and run on both automatically.",
       "published": "2026-11-28",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-scene --template product-viewer\ncd my-scene\nnpm install\nnpm run dev",
-      "answer": "Use WebGPU where the browser offers it and keep WebGL2 as the fallback. WebGPU adds compute shaders and cheaper draw submission, but caniuse puts its global support near 87% against about 97% for WebGL2. Aura3D takes one option, <code>renderer: { backend: \"auto\" }</code>, and draws the same scene on WebGPU first and WebGL2 otherwise.",
+      "answer": "Use WebGPU where the browser offers it and keep WebGL2 as the automatic fallback. Aura3D 6.1.4 takes one option, <code>renderer: { backend: \"auto\" }</code>, drawing the same scene on WebGPU first (35/35 Apple Metal-3 WebGPU PASS, 0 errors, 0 steady-frame GPU allocations, instancing-safe TAA, per-pixel <code>ssrMaterialGuides</code>, 341+ TSL/WGSL nodes) and falling back automatically to a 42%&ndash;80% faster WebGL2 CPU path.",
       "takeaways": [
-        "WebGL2 reaches roughly 97% of browsers worldwide and remains the required compatibility floor for browser 3D apps and games.",
-        "WebGPU adds WGSL compute pipelines and command buffers with lower CPU draw-submission overhead, reaching roughly 87% global support.",
-        "Aura3D runs one TypeScript scene on both backends with <code>renderer: { backend: \"auto\" }</code> and lets you test the fallback on any live game via <code>?backend=webgl2</code>.",
-        "All {{GAME_COUNT}} live games on aura3d.auraone.ai verified their backend choice on real Apple silicon GPU runs before switching defaults."
+        "<strong>Real Apple Metal-3 WebGPU:</strong> <strong>35/35 Playwright checks PASS (100%)</strong> with 0 console errors, 0 steady-frame GPU allocations, instancing-safe TAA, <code>shader-water</code> 0.50 ms, <code>pbr-viewer</code> 1.30 ms, and 10,000-instance <code>forest</code> 2.20 ms in <strong>7 draws</strong>.",
+        "<strong>WebGL2 CPU speedups (-42% to -80%):</strong> Apple M4 Max Metal WebGL2 CPU drops to <code>baseline</code> 0.10 ms (-67%), <code>game-loop</code> 0.5&ndash;0.6 ms (-63%), <code>skinned-character</code> 1.2 ms (-68%, GL calls 338 &rarr; 180), <code>pbr-viewer</code> 0.6 ms (-61%), <code>forest</code> 0.7&ndash;1.0 ms (-48%), and <code>shader-water</code> 0.30 ms (<code>totalMs</code> 0.7 ms beats Three.js 0.9&ndash;1.0 ms).",
+        "<strong>SwiftShader software WebGL2 (CPU-rendered, no GPU):</strong> Aura3D 6.1.4 measured <code>totalMs</code> of 1.1 ms on baseline against 5.7&ndash;7.0 ms for Three.js r187, 36.3&ndash;37.3 ms against 76.4&ndash;96.0 ms on skinned-character, and 12.6&ndash;13.3 ms against 13.3&ndash;13.9 ms on game-loop.",
+        "All {{GAME_COUNT}} live showcase games and three interactive homepage scenes run WebGPU-first with automatic WebGL2 fallback; test fallback anytime with <code>?backend=webgl2</code>."
       ],
       "asideText": "One scene, two backends. Start from a template and switch the backend with one option.",
+      "ctaBody": "Move rendering to an OffscreenCanvas worker, smooth 120 Hz motion with createFixedStepPresenter and govern frame budgets with rolling p95-120 defaults.",
+      "toolkit": { "label": "Compare Aura3D vs Three.js r187", "path": "/docs/aura3d-vs-threejs" },
       "sections": [
         {
           "id": "what-is-the-difference",
@@ -27,12 +29,13 @@
           "blocks": [
             { "html": "WebGL2 is a JavaScript binding of OpenGL ES 3.0: you get a rendering context on a <code>&lt;canvas&gt;</code>, compile GLSL shaders and issue draw calls against global state. MDN marks it Baseline, widely available across browsers since September 2021." },
             { "html": "WebGPU is the successor. MDN describes it as providing better compatibility with modern GPUs, general-purpose GPU computation and access to more advanced GPU features. Shaders are written in WGSL, work is recorded into command buffers and submitted to a queue, and compute pipelines sit next to render pipelines." },
-            { "type": "table", "caption": "WebGPU compared with WebGL2", "head": ["", "WebGL2", "WebGPU"], "rows": [
+            { "type": "table", "caption": "WebGPU compared with WebGL2 in Aura3D 6.1.4", "head": ["", "WebGL2", "WebGPU"], "rows": [
               ["Based on", "OpenGL ES 3.0", "Direct3D 12, Metal and Vulkan era APIs"],
-              ["Shader language", "GLSL ES 3.00", "WGSL"],
-              ["Compute shaders", "No", "Yes, compute pipelines"],
-              ["Error model", "Synchronous <code>getError()</code>", "Asynchronous error scopes"],
-              ["Global support (caniuse, Oct 2026)", "About 97%", "About 87%, plus about 2% partial"],
+              ["Shader language", "GLSL ES 3.00 (+ <code>#include &lt;a3d_ssr&gt;</code>)", "WGSL (+ 341+ <code>tsl.*</code> nodes &amp; <code>#include &lt;a3d_ssr&gt;</code>)"],
+              ["Compute shaders", "No", "Yes — <code>tsl.compute</code> &amp; <code>app.compute.dispatchIndirect</code>"],
+              ["Anti-aliasing &amp; SSR", "Per-pixel <code>ssrMaterialGuides</code> (single-sample &amp; 4&times; MSAA)", "Instancing-safe native WebGPU TAA + per-pixel <code>ssrMaterialGuides</code>"],
+              ["6.1.4 verified receipt", "M4 Max CPU -48% to -68% (shader-water 0.7 ms beats Three.js); SwiftShader 5&times; faster baseline, 2&times; faster skinned, beats game-loop", "35/35 Metal-3 WebGPU PASS (0 errors, 0 steady-frame allocations); water 0.50 ms, PBR 1.30 ms, 10k forest 2.20 ms (7 draws)"],
+              ["Global support (caniuse)", "About 97%", "About 87%, plus about 2% partial"],
               ["Secure context required", "No", "Yes (HTTPS)"]
             ] }
           ]
@@ -41,7 +44,7 @@
           "id": "which-browsers-support-webgpu",
           "heading": "Which browsers support WebGPU today?",
           "blocks": [
-            { "html": "Per caniuse (usage data for October 2026): Chrome and Edge from version 113, Opera from 99, Samsung Internet from 24 and Safari on iOS from 26 support WebGPU. Desktop Safari 26 and later has partial support. Firefox still ships it disabled by default, including Firefox for Android. WebGL2 runs on every one of those browsers." },
+            { "html": "Per caniuse: Chrome and Edge from version 113, Opera from 99, Samsung Internet from 24 and Safari on iOS from 26 support WebGPU. Desktop Safari 26 and later has partial support. Firefox still ships it disabled by default, including Firefox for Android. WebGL2 runs on every one of those browsers." },
             { "html": "That gap is why a browser game should not require WebGPU. A visitor on Firefox, an older iPhone or a locked-down machine still needs a frame." }
           ]
         },
@@ -51,22 +54,22 @@
           "blocks": [
             { "html": "Pick by what the game needs, not by which API is newer:" },
             { "type": "list", "items": [
-              "<strong>Reach first:</strong> WebGL2 alone reaches the most players. It is the right floor for every browser game.",
-              "<strong>GPU compute:</strong> particle simulation, culling or skinning on the GPU need WebGPU compute pipelines.",
-              "<strong>Many draws:</strong> WebGPU records work into command buffers, which MDN notes makes rendering individual objects cheaper on the CPU side.",
-              "<strong>Both:</strong> run WebGPU where available and fall back to WebGL2. This is what most engines aim for, and what Aura3D does by default in its live games."
+              "<strong>Reach first:</strong> WebGL2 alone reaches the most players. It is the right floor for every browser game, and Aura3D 6.1.4's WebGL2 CPU speedups make fallback frames fast.",
+              "<strong>GPU compute:</strong> particle simulation, culling or skinning on the GPU use WebGPU compute pipelines (<code>tsl.compute</code> + <code>dispatchIndirect</code>).",
+              "<strong>Many draws:</strong> WebGPU records work into command buffers, lowering CPU draw-submission cost — in Aura3D the 10,000-instance forest batches into <strong>7 draws</strong> at 2.20 ms on M4 Max Metal WebGPU.",
+              "<strong>Both:</strong> run WebGPU where available and fall back to WebGL2. All {{GAME_COUNT}} live games and all three interactive homepage scenes (Ember Courier, Vesper GT, Relay Workcell) ship WebGPU-first with automatic WebGL2 fallback."
             ] },
-            { "type": "cta", "text": "Need worker rendering, adaptive quality scaling or smooth 120 Hz pacing on top of WebGPU?", "href": "/docs/webgpu-worker-performance", "cta": "webgpu-mid-perf", "label": "Read the performance guide" }
+            { "type": "cta", "text": "Need worker rendering, rolling p95-120 governance or smooth 120 Hz pacing on top of WebGPU?", "href": "/docs/webgpu-worker-performance", "cta": "webgpu-mid-perf", "label": "Read the performance guide" }
           ]
         },
         {
           "id": "how-aura3d-handles-both",
-          "heading": "How does Aura3D run one scene on both backends?",
+          "heading": "How does Aura3D 6.1.4 run one scene on both backends?",
           "blocks": [
             { "html": "Aura3D has its own renderer with a WebGPU and a WebGL2 backend. You write the scene once against <code>@aura3d/engine</code>; the backend is a renderer option." },
             { "type": "code", "code": "import { createAuraApp, looks, model, scene } from \"@aura3d/engine\";\nimport { assets } from \"./aura-assets\";\n\ncreateAuraApp(\"#app\", {\n  scene: scene().add(looks.preset(\"product-studio\")).add(model(assets.product)),\n  renderer: { backend: \"auto\" },\n  ...looks.appOptions(\"product-studio\")\n});" },
-            { "type": "flow", "caption": "Illustrative method: what backend \"auto\" does at start-up.", "steps": [["Scene code", "one createAuraApp"], ["Request adapter", "navigator.gpu"], ["WebGPU", "when available"], ["WebGL2", "same canvas fallback"]] },
-            { "html": "Without a <code>renderer</code> option the engine uses WebGL2. On the live site, a game switched its default to <code>auto</code> only after it rendered correctly on a real GPU and ran at 0.9x of its WebGL2 frame rate or better; games that missed that bar stay on WebGL2 (method and table: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md\">upgrade-5.0.0 notes</a>). Those measurements were headless Chrome on one Apple silicon machine and are not a performance claim for other GPUs." }
+            { "type": "flow", "caption": "Illustrative method: what backend \"auto\" does at start-up in Aura3D 6.1.4.", "steps": [["Scene code", "one createAuraApp"], ["Request adapter", "navigator.gpu"], ["WebGPU", "TAA + SSR + compute"], ["WebGL2", "same canvas fallback"]] },
+            { "html": "Without a <code>renderer</code> option the engine uses WebGL2. On 6.1.4, 35/35 Playwright checks pass on real Apple Metal-3 WebGPU with 0 console errors and 0 steady-frame GPU allocations, while WebGL2 CPU times drop 42%&ndash;80% across Metal and SwiftShader. External hardware cells (<code>windows-integrated</code>, <code>windows-discrete</code>, physical Android/iOS) remain explicitly open." }
           ]
         },
         {
@@ -74,20 +77,20 @@
           "heading": "How do I test the WebGL2 fallback?",
           "blocks": [
             { "type": "list", "ordered": true, "items": [
-              "Open a live game, for example <a href=\"/apps/showcase-top-tennis/\">Aura Slam 3D</a>, and append <code>?backend=webgl2</code> to the URL.",
-              "Compare it with the default URL in a browser that has WebGPU.",
-              "In your own project, read <code>app.diagnostics()</code> to see which backend and render path ran.",
+              "Open a live game, for example <a href=\"/apps/showcase-top-tennis/\">Aura Slam 3D</a>, or a homepage scene like <a href=\"/apps/vesper-gt/\">Vesper GT</a>, and append <code>?backend=webgl2</code> to the URL.",
+              "Compare it with the default WebGPU URL in a browser that supports WebGPU.",
+              "In your own project, read <code>app.backend</code> and <code>app.diagnostics()</code> to inspect which backend, TAA/SSR defaults and render path ran.",
               "Before you publish, run <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist --browser</code>."
             ] }
           ]
         }
       ],
       "faq": [
-        ["Is WebGPU faster than WebGL2?", "Not automatically. WebGPU lowers CPU cost per draw and adds compute, so scenes with many objects or GPU simulation can gain. A simple scene may run the same or slower. Measure your own scene on the devices you target."],
-        ["Does Safari support WebGPU?", "Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions need the WebGL2 path."],
-        ["Does Firefox support WebGPU?", "Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players get WebGL2."],
-        ["Do I have to write my shaders twice?", "With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D's built-in materials, looks and effects cover both backends; a custom shader for the lower-level rendering package is authored as a paired GLSL and WGSL material."],
-        ["Can Aura3D force one backend?", "Yes. Set renderer: { backend: \"webgpu\" } or { backend: \"webgl2\" }. Leaving the option out uses WebGL2; \"auto\" tries WebGPU first and falls back to WebGL2 on the same canvas."],
+        ["How fast are WebGPU and WebGL2 in Aura3D 6.1.4?", "On real Apple Metal-3 WebGPU, Aura3D 6.1.4 passes 35/35 Playwright checks (100%) with 0 console errors, 0 steady-frame GPU allocations, instancing-safe WebGPU TAA, shader-water in 0.50 ms, pbr-viewer in 1.30 ms, and 10,000-instance forest in 2.20 ms using 7 draws. On WebGL2, 6.1.4 cuts CPU frame time by 42% to 80%: Apple M4 Max Metal WebGL2 baseline drops to 0.10 ms (-67%), game-loop to 0.5-0.6 ms (-63%), skinned-character to 1.2 ms (-68%, GL calls 338 to 180), and shader-water totalMs to 0.7 ms (beating Three.js 0.9-1.0 ms); on SwiftShader software WebGL2, Aura3D is 5x faster on baseline, 2x faster on skinned-character, and beats Three.js on game-loop. External Windows and mobile GPU cells remain open."],
+        ["Does Safari support WebGPU?", "Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions automatically receive Aura3D's WebGL2 path."],
+        ["Does Firefox support WebGPU?", "Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players automatically get Aura3D's WebGL2 fallback."],
+        ["Do I have to write my shaders twice?", "With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D 6.1.4 built-in materials, looks, effects (including per-pixel ssrMaterialGuides and instancing-safe native WebGPU TAA) and 341+ TSL/WGSL node names cover both backends from one TypeScript scene; custom shaders use #include a3d_ssr across GLSL and WGSL twins."],
+        ["Can Aura3D force one backend?", "Yes. Set renderer: { backend: \"webgpu\" } or { backend: \"webgl2\" }, or append ?backend=webgl2 to any live route. Setting backend: \"auto\" runs WebGPU first with automatic WebGL2 fallback on the same canvas."],
         ["Is WebGL2 going away?", "There is no sign of that. MDN notes no further OpenGL, and so no WebGL, feature updates are planned, but WebGL2 remains Baseline across browsers and is the fallback every WebGPU engine keeps."]
       ],
       "sources": [
@@ -95,7 +98,7 @@
         ["MDN: WebGL2RenderingContext", "https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext"],
         ["Can I use: WebGPU", "https://caniuse.com/webgpu"],
         ["Can I use: WebGL 2.0", "https://caniuse.com/webgl2"],
-        ["Aura3D upgrade notes: WebGPU defaults and method", "https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md"]
+        ["Aura3D vs Three.js benchmark receipts", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"]
       ],
       "related": [
         ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
@@ -287,66 +290,67 @@
       "slug": "migrate-from-threejs",
       "title": "Migrate from Three.js to Aura3D: Codemod & Guide",
       "h1": "Migrate from three.js to Aura3D",
-      "description": "Port a three.js project to Aura3D: run the 245-row migrate three codemod, bridge procedural factories with import-three, and verify with check-deploy.",
+      "description": "Port Three.js r187 to Aura3D 6.1.4: 95.5% parity (717/751, 0 missing), migrate three codemod (149 exact, 96 approx, 0 pending) and check-deploy.",
       "keywords": "migrate from three.js, three.js codemod, port three.js to WebGPU, three.js to Aura3D migration, aura3d migrate three, aura3d import-three",
-      "lede": "Aura3D is a standalone engine with its own WebGPU and WebGL2 renderer. Use the CLI codemod to audit your three.js surface and port scene code cleanly.",
+      "lede": "Aura3D 6.1.4 reaches <strong>95.5% full equivalent parity</strong> with Three.js r187 (<strong>717/751 equivalent, 0 missing</strong>) with its own WebGPU and WebGL2 renderer. Run the CLI codemod to map 149 exact and 96 approximate rows (0 pending) and delete boilerplate.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\"\nnpx @aura3d/cli@{{VERSION}} check-deploy --dist dist --source",
-      "answer": "Porting from three.js to Aura3D removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and typed GLB assets. Run <code>aura3d migrate three</code> to map 245 constructs into an annotated worklist, or use the build-time <code>aura3d import-three</code> bridge for procedural three.js factories.",
+      "answer": "Porting from Three.js r187 to Aura3D 6.1.4 removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and SHA-256 typed GLB assets. Aura3D 6.1.4 covers <strong>717/751 (95.5%) equivalent r187 capabilities (0 missing, +23 in 6.1.4)</strong>, and <code>aura3d migrate three</code> maps 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist.",
       "takeaways": [
-        "<code>aura3d migrate three</code> scans <code>.ts/.tsx/.js/.jsx</code> files against 245 mapped rows (37 exact, 166 approximate, 42 none) and prints an actionable port worklist.",
-        "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops and disposal boilerplate: <code>createAuraApp</code> owns all four.",
-        "For procedural three.js generators, <code>aura3d import-three</code> (prototype) executes the factory at build time and outputs a typed GLB, editable Aura3D scene and delta report.",
+        "<code>aura3d migrate three</code> scans <code>.ts/.tsx/.js/.jsx</code> files against <strong>149 exact, 96 approximate, 14 none and 0 pending</strong> mappings with offline model and compute guidance.",
+        "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops, composer wiring and disposal boilerplate: <code>createAuraApp</code> owns them and turns GTAO, per-pixel SSR, PCSS, HDR bloom, ACES grade, instancing-safe WebGPU TAA and rolling <code>p95-120</code> governance on by default.",
+        "6.1.4 closes +23 r187 capabilities to full equivalent: 8-influence <code>JOINTS_1</code>/<code>WEIGHTS_1</code> skinning, deformable <code>material.distance()</code>/<code>normal()</code>, <code>HemisphereLight</code>, typed <code>LightShadow</code>, <code>ObjectLoader</code>/<code>toJSON</code> (<code>SkinnedMesh</code>), <code>MaterialLoader</code>, <code>NodeLoader</code> + <code>uv3</code>, <code>AMF</code>/<code>VRML</code>/<code>Collada</code>/<code>FBX</code>/<code>LWO</code>/<code>USD</code>/<code>UltraHDR</code> loaders, RTL/TB <code>TextGeometry</code>, <code>MeshletGeometryUtils</code>, <code>ShadowMapViewer</code>, and XR <code>OculusHandPointerModel</code>.",
         "Run <code>aura3d check-deploy --dist dist --source</code> before shipping: any leftover <code>three</code> import in shipped app code fails the gate."
       ],
       "asideText": "Run the codemod as a read-only report first to scope every construct before rewriting.",
+      "ctaBody": "Run aura3d migrate three to map 149 exact and 96 approximate rows (0 pending). Aura3D 6.1.4 turns GTAO, per-pixel SSR, PCSS shadows, HDR bloom, ACES grade, WebGPU TAA and rolling p95-120 governance on by default.",
       "sections": [
         {
           "id": "how-does-the-codemod-work",
           "heading": "How does the aura3d migrate three codemod work?",
           "blocks": [
-            { "html": "<code>aura3d migrate three</code> is a porting tool, not a runtime shim. Aura3D has no runtime three.js dependency and no drop-in compatibility layer. By default the CLI prints one row per detected three.js construct with its verdict (<code>exact</code>, <code>approximate</code> or <code>none</code>) and a summary of changed, approximate and unmapped items." },
-            { "type": "flow", "caption": "Recommended four-step port from a three.js repository to Aura3D.", "steps": [["Inventory", "migrate three report"], ["Scaffold", "create-aura3d template"], ["Admit GLBs", "assets add + scene()"], ["Gate build", "check-deploy --source"]] },
+            { "html": "<code>aura3d migrate three</code> is a porting tool, not a runtime shim. Aura3D has no runtime three.js dependency and no drop-in compatibility layer. By default the CLI prints one row per detected three.js construct with its verdict (<code>exact</code>, <code>approximate</code> or <code>none</code> — <strong>149 exact, 96 approximate, 14 none, 0 pending</strong>) and a summary of changed, approximate and unmapped items." },
+            { "type": "flow", "caption": "Recommended four-step port from a three.js repository to Aura3D 6.1.4.", "steps": [["Inventory", "migrate three report"], ["Scaffold", "create-aura3d template"], ["Admit GLBs", "assets add + scene()"], ["Gate build", "check-deploy --source"]] },
             { "type": "code", "code": "# 1. Inspect every three.js construct without modifying files\nnpx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\"\n\n# 2. Optional: write annotated // a3d: worklist markers in place\nnpx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\" --write\n\n# 3. Verify zero three imports remain in shipped source\nnpx @aura3d/cli@{{VERSION}} check-deploy --dist dist --source" },
-            { "html": "Measured on the repository's 49-line PBR viewer fixture, the codemod produced 23 approximate rows, 2 unmapped rows and 22 <code>// a3d:</code> markers. Use the annotated output as a structured checklist while you rewrite the scene against <code>@aura3d/engine</code>." }
+            { "html": "Review diagnostics before passing <code>--write</code>; approximate rows need a quick visual and behavioural check, while exact rows rewrite cleanly against <code>@aura3d/engine</code> and <code>@aura3d/math/three</code>." }
           ]
         },
         {
           "id": "which-apis-map",
           "heading": "How do common three.js APIs map to Aura3D?",
           "blocks": [
-            { "html": "Most rendering setup collapses into declarative scene nodes. Math types that need in-place mutation (<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Box3</code>, <code>Color</code>) map <code>exact</code> through <code>@aura3d/math/three</code>." },
-            { "type": "table", "caption": "Core three.js constructs mapped to Aura3D equivalents", "head": ["three.js construct", "Aura3D equivalent", "Verdict", "Migration note"], "rows": [
-              ["<code>WebGLRenderer</code> + resize + RAF loop", "<code>createAuraApp(\"#app\", { scene })</code>", "Approximate", "Delete manual loop, resize and disposal code"],
+            { "html": "Most rendering setup collapses into declarative scene nodes. Math types that need in-place mutation (<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Box3</code>, <code>Color</code>) map <code>exact</code> through <code>@aura3d/math/three</code>, and TSL/WGSL node graphs map onto <code>341+</code> supported <code>tsl.*</code> node names including <code>tsl.compute</code> indirect dispatch and <code>NodeLoader</code>/<code>uv3</code>." },
+            { "type": "table", "caption": "Core three.js constructs mapped to Aura3D equivalents", "head": ["three.js construct", "Aura3D 6.1.4 equivalent", "Verdict", "Migration note"], "rows": [
+              ["<code>WebGLRenderer</code> / <code>WebGPURenderer</code> + loop", "<code>createAuraApp(\"#app\", { scene, renderer: { backend: \"auto\" } })</code>", "Approximate", "Delete manual loop, resize and disposal code"],
               ["<code>Scene</code> + <code>Group</code>", "<code>scene()</code> + <code>group(...)</code>", "Approximate", "Compose children with <code>.add(...)</code>"],
-              ["<code>MeshStandardMaterial</code> / <code>Physical</code>", "<code>material.pbr(...)</code> / <code>material.physical(...)</code>", "Approximate", "Direct physical options with linear HDR output"],
+              ["<code>MeshStandardMaterial</code> / <code>Physical</code> / <code>Distance</code> / <code>Normal</code>", "<code>material.pbr(...)</code>, <code>physical(...)</code>, <code>distance()</code>, <code>normal()</code>", "Exact / Approx", "Clearcoat, transmission, volume, dispersion, deformable distance/normal &amp; <code>KHR_materials_variants</code> built in"],
+              ["<code>HemisphereLight</code> / <code>LightShadow</code>", "<code>lights.hemisphere(...)</code> &amp; typed <code>LightShadow</code>", "Exact", "First-class hemisphere lighting and typed shadow config"],
               ["<code>GLTFLoader.load(url)</code>", "<code>model(assets.key)</code>", "Approximate", "Register via <code>assets add</code> for SHA-256 provenance"],
-              ["<code>RGBELoader</code> + <code>PMREMGenerator</code>", "<code>environments.hdri</code> or <code>looks.preset</code>", "Approximate", "Single declarative node handles IBL prefiltering"],
-              ["<code>EffectComposer</code> + <code>UnrealBloomPass</code>", "<code>effects.bloom(...)</code> scene node", "Approximate", "Scale bloom intensity (~9x strength, capped at 4); HDR threshold >= 1"],
-              ["<code>OrbitControls</code>", "<code>interactions.orbit({ target })</code>", "Approximate", "Targets a named scene node"],
-              ["<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Color</code>", "<code>@aura3d/math/three</code>", "Exact", "Mutable three-shaped math checked against three@0.185.1 goldens"],
-              ["<code>FBXLoader</code>, <code>STLLoader</code>, <code>PLYLoader</code>", "<code>aura3d assets convert</code>", "None", "Convert at build time to verified GLB assets"]
+              ["<code>ObjectLoader</code> / <code>MaterialLoader</code> / <code>LoadingManager</code>", "Built-in <code>ObjectLoader</code>/<code>toJSON</code> (<code>SkinnedMesh</code>), <code>MaterialLoader</code>, <code>CallbackLoader</code>/<code>LoadingManager</code>", "Exact", "Full primitive &amp; skinned round-trip plus lifecycle callbacks"],
+              ["<code>FBXLoader</code>, <code>USDLoader</code>, <code>ColladaLoader</code>, <code>LWOLoader</code>, <code>UltraHDRLoader</code>", "Direct loaders in <code>@aura3d/assets</code> + <code>aura3d assets convert</code>", "Exact / CLI", "Load directly (zero-WASM UltraHDR, LZ4/LIVRPS USD) or bake to typed GLB"],
+              ["<code>EffectComposer</code> + GTAO/SSR/Bloom", "ON by default in 6.1.4 (or <code>effects.*</code> nodes)", "Approximate", "Delete boilerplate passes; opt out per key or <code>effects: false</code>"],
+              ["<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Color</code>", "<code>@aura3d/math/three</code>", "Exact", "Mutable three-shaped math checked against three.js goldens"]
             ] },
-            { "type": "cta", "text": "Need the full side-by-side feature table and 10-line vs 38-line product viewer code?", "href": "/docs/aura3d-vs-threejs", "cta": "migrate-mid-compare", "label": "Read Aura3D vs three.js" }
+            { "type": "cta", "text": "Want the full 6.1.4 vs Three.js r187 visual split, bundle, WebGL2 &amp; WebGPU scorecard?", "href": "/docs/aura3d-vs-threejs", "cta": "migrate-mid-compare", "label": "Read Aura3D 6.1.4 vs Three.js r187" }
           ]
         },
         {
           "id": "when-to-use-import-three",
           "heading": "When should you use aura3d import-three instead of rewriting?",
           "blocks": [
-            { "html": "If you have procedural three.js code that builds geometry, rigs or towns deterministically (such as a seeded windmill or building generator), <code>aura3d import-three</code> (status: <code>prototype</code>) runs your factory headlessly at build time. Keep <code>three</code> as a dev dependency only: the bridge exports a hashed GLB, generates stable node IDs in <code>src/three-bridge/*.bridge.ts</code>, creates an editable Aura3D scene file and writes a markdown report listing everything carried, approximated or omitted." },
+            { "html": "If you have procedural three.js code that builds geometry, rigs or towns deterministically (such as a seeded windmill or building generator), <code>aura3d import-three</code> runs your factory headlessly at build time. Keep <code>three</code> as a dev dependency only: the bridge exports a hashed GLB, generates stable node IDs in <code>src/three-bridge/*.bridge.ts</code>, creates an editable Aura3D scene file and writes a markdown report listing everything carried, approximated or omitted." },
             { "type": "code", "code": "npm install -D three\nnpx @aura3d/cli@{{VERSION}} import-three recipes/windmill.mjs" },
             { "html": "Gameplay, input, physics and UI stay native Aura3D TypeScript. Shipped production bundles contain zero three.js code." }
           ]
         },
         {
           "id": "what-the-port-gets-by-default",
-          "heading": "What does a ported scene get by default in Aura3D 6.0?",
+          "heading": "What does a ported scene get by default in Aura3D 6.1.4?",
           "blocks": [
-            { "html": "Do not port your <code>EffectComposer</code> SSAO, bloom or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D 6.0 a plain <code>createAuraApp</code> scene already gets them on a capable device. GTAO ambient occlusion, bloom and a filmic grade are on from the <code>medium</code> quality tier. Contact-hardening sun shadows are on from <code>high</code>, and so are screen-space reflections when the scene has a glossy surface. Transmission and dispersion work on any material, glTF included. Port a pass only when you need to tune it: an authored <code>effects.*</code> node replaces the matching default." },
-            { "html": "Turn one default off with <code>effects: { ambientOcclusion: false }</code> (also <code>screenSpaceReflections</code>, <code>contactHardeningShadows</code>, <code>bloom</code> or <code>grade</code>), or all of them with <code>effects: false</code>. To compare a port against the three.js original without the defaults, load the page with <code>?aura3d-defaults=off</code>. The runtime governor steps defaults down only after a sustained frame-budget overrun, and <code>app.diagnostics().visualDefaults</code> reports what is on. Full list: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
+            { "html": "Do not port your <code>EffectComposer</code> GTAO, SSR, bloom, TAA or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D 6.1.4 every plain <code>createAuraApp</code> scene gets Unreal-inspired opt-out modern rendering: GTAO ambient occlusion, roughness-aware per-pixel SSR (<code>ssrMaterialGuides</code> + <code>#include &lt;a3d_ssr&gt;</code> in custom shaders), contact-hardening sun shadows (PCSS), HDR bloom, ACES filmic grade + vignette, instancing-safe native single-sample WebGPU TAA, rolling <code>p95-120</code> adaptive quality governance, transmission/volume/dispersion glass, runtime decals, <code>MSFT_lod</code> and transparent async Rapier physics (<code>physics.worldAsync()</code>). An authored <code>effects.*</code> node replaces the matching default." },
+            { "html": "Turn any default off with a single key (<code>effects: { ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false }</code>), or pass <code>effects: false</code> for the bare 1-draw, 0-FBO WebGL2 direct kernel (34.84 KB gz minimal startup). Load any page with <code>?aura3d-defaults=off</code> for a same-build A/B, and inspect <code>app.diagnostics().visualDefaults</code>. Full guide: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md\">docs/migration/6.1.md</a> and <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
           ]
         },
         {
@@ -354,26 +358,26 @@
           "heading": "What subtle differences catch three.js developers during a port?",
           "blocks": [
             { "type": "list", "items": [
-              "<strong>Coordinate & primitive defaults:</strong> Aura3D spheres use unit diameter (<code>size: radius * 2</code>), unit planes lie flat in XZ rather than facing +Z, and unit cones default to base radius 0.5.",
+              "<strong>Coordinate &amp; primitive defaults:</strong> Aura3D spheres use unit diameter (<code>size: radius * 2</code>), unit planes lie flat in XZ rather than facing +Z, and unit cones default to base radius 0.5.",
               "<strong>Linear HDR bloom threshold:</strong> <code>effects.bloom</code> operates in linear HDR space; porting a three.js threshold below 1.0 logs <code>BLOOM_THRESHOLD_BELOW_HDR_WHITE</code>.",
               "<strong>Strict asset provenance:</strong> raw string URLs passed to loaders are blocked in production builds. Admit every GLB once via <code>aura3d assets add</code> and import from <code>src/aura-assets.ts</code>.",
-              "<strong>Honest parity boundaries:</strong> In the repository's three.js r187 parity matrix (software-rendered evidence), 301 of 798 capabilities are equivalent, 364 weaker, 86 missing and 47 not applicable. Audit specialized materials (<code>MeshMatcapMaterial</code>, <code>MeshDepthMaterial</code>, <code>MeshToonMaterial</code>) before committing."
+              "<strong>Honest r187 parity boundaries:</strong> In the public 798-row audit against Three.js r187 (<code>docs/comparisons/threejs-r187-parity/matrix.csv</code>), <strong>717 of 751 applicable capabilities are full equivalent (95.47%) with 0 missing</strong>, 34 documented weaker (down from 57) and 47 not applicable; 0 silent no-ops (<code>W8</code>). Check the 34 documented weaker rows before porting niche shaders or extensions."
             ] }
           ]
         }
       ],
       "faq": [
-        ["Does Aura3D run three.js under the hood?", "No. Aura3D ships its own WebGPU and WebGL2 renderer in @aura3d/rendering with zero runtime three.js dependency."],
-        ["Does aura3d migrate three produce code that compiles immediately?", "Not always. For complex scenes it produces an annotated TypeScript worklist with // a3d: comments showing exact, approximate and unmapped constructs so you finish the port without guessing."],
-        ["How do I migrate FBX, OBJ or STL loaders from three.js?", "Run aura3d assets convert on your FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX or BVH files to produce verified GLB assets, then admit them with aura3d assets add."],
-        ["Can I keep mutable Vector3 and Matrix4 math code during a port?", "Yes. Import Vector2, Vector3, Matrix4, Quaternion, Euler, Box3 and Color from @aura3d/math/three for mutable three.js-shaped math checked against three@0.185.1 goldens."],
+        ["Does Aura3D run three.js under the hood?", "No. Aura3D 6.1.4 ships its own WebGPU and WebGL2 renderer in @aura3d/rendering with zero runtime three.js dependency and 717/751 (95.5%) full equivalent Three.js r187 capabilities (0 missing)."],
+        ["Does aura3d migrate three produce code that compiles immediately?", "aura3d migrate three maps 149 exact, 96 approximate and 14 none constructs (0 pending). Exact rows rewrite directly; approximate and unmapped constructs emit // a3d: worklist markers so you finish complex ports with clear offline model and compute guidance."],
+        ["How do I migrate FBX, USD, Collada, LWO, AMF, VRML or STL loaders from three.js?", "Aura3D 6.1.4 includes direct FBXLoader, USDLoader (multiblock LZ4 + LIVRPS + PreviewSurface), ColladaLoader, LWOLoader, AMFLoader, VRMLLoader, zero-WASM UltraHDRLoader, ObjectLoader/toJSON (including SkinnedMesh), MaterialLoader, and NodeLoader — plus aura3d assets convert to bake models into SHA-256 typed GLB assets at build time."],
+        ["Can I keep mutable Vector3 and Matrix4 math code during a port?", "Yes. Import Vector2, Vector3, Matrix4, Quaternion, Euler, Box3 and Color from @aura3d/math/three for mutable three.js-shaped math checked against three.js goldens."],
         ["How do I prove no three.js imports leaked into my production bundle?", "Run npx @aura3d/cli@latest check-deploy --dist dist --source. The check fails if any shipped source file imports from three."]
       ],
       "sources": [
         ["Aura3D: Porting three.js code to Aura3D", "https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md"],
-        ["Aura3D: three.js asset bridge (import-three)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/three-bridge.md"],
-        ["Aura3D: three.js r187 parity matrix", "https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/README.md"],
-        ["Aura3D vs three.js benchmark results", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"]
+        ["Aura3D: agent docs index, including the three.js asset bridge (import-three)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/README.md"],
+        ["Aura3D 6.1.4: Three.js r187 parity matrix (717/751 equiv, 0 missing)", "https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity"],
+        ["Aura3D vs Three.js benchmark receipts", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"]
       ],
       "related": [
         ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"],

@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import sharp from "sharp";
 import { test } from "@playwright/test";
+import { renderGameWall, renderWallFilters } from "../../tools/site/home-game-wall.mjs";
 
 /**
  * Visual check of the static marketing pages (docs/design/marketing-site-update.md). Remote only
@@ -28,7 +29,10 @@ const MIME: Record<string, string> = {
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 function tokens(html: string): string {
-  const inventory = JSON.parse(readFileSync(join(REPO, "docs/workflows/game-inventory.json"), "utf8")) as { liveGameCount: number; games: Array<{ title: string; status: string }> };
+  const inventory = JSON.parse(readFileSync(join(REPO, "docs/workflows/game-inventory.json"), "utf8")) as { liveGameCount: number; games: Array<{ title: string; status: string; appFolder: string }> };
+  const catalogPath = join(REPO, "tools/site/games.catalog.json");
+  // The wall needs the catalog; a staged copy without it keeps the count tokens and leaves the wall empty.
+  const wall = existsSync(catalogPath) ? { inventory, catalog: JSON.parse(readFileSync(catalogPath, "utf8")) } : null;
   const live = inventory.games.filter((g) => g.status === "live");
   const featured = [...html.matchAll(/<h3 class="game-title">([^<]*)<\/h3>/g)].map((m) => (m[1] ?? "").replace(/&amp;/g, "&").trim());
   const others = live.map((g) => g.title).filter((t) => !featured.includes(t));
@@ -44,6 +48,8 @@ function tokens(html: string): string {
   const templates = staged ? staged.templates : existsSync(templatesDir) ? readdirSync(templatesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).length : 0;
   if (staged) packages = staged.packages;
   return html
+    .replaceAll("{{GAME_WALL_FILTERS}}", () => (wall ? renderWallFilters(wall) : ""))
+    .replaceAll("{{GAME_WALL}}", () => (wall ? renderGameWall(wall) : ""))
     .replaceAll("{{GAME_COUNT}}", String(inventory.liveGameCount))
     .replaceAll("{{GAME_FEATURED_COUNT_WORD}}", word)
     .replaceAll("{{GAME_FEATURED_COUNT_WORD_CAP}}", word.charAt(0).toUpperCase() + word.slice(1))

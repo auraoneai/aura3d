@@ -1900,11 +1900,10 @@ async function testProjectLinks(page) {
 }
 
 async function findCopyTarget(page) {
-  if (!await page.locator(".install-now").evaluate((el) => el.open)) await page.locator(".install-now > summary").click();
-  const control = page.locator(".install-now [data-copy-target]");
+  const control = page.locator('[data-copy-target="#scaffold-command"]');
   const selector = await control.getAttribute("data-copy-target");
   return {
-    selector: ".install-now [data-copy-target]",
+    selector: '[data-copy-target="#scaffold-command"]',
     command: await page.locator(selector).innerText()
   };
 }

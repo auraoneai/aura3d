@@ -55,7 +55,6 @@ test.describe("built marketing preview", () => {
     await expect(page.locator("[data-demo-frame]")).not.toHaveAttribute("src", /.+/);
     await expect(page.locator(".stage-poster")).toBeVisible();
     expect(await page.locator(".stage-poster").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await page.getByText("Install Aura3D", { exact: true }).first().click();
     await expect(page.locator("#scaffold-command")).toBeVisible();
     await expect(page.locator("#scaffold-command")).toContainText("--template product-viewer");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -70,10 +69,10 @@ test.describe("built marketing preview", () => {
   test("compares the same scene in source and leads to a working project", async ({ page }) => {
     await page.goto(server.origin);
     await page.getByRole("link", { name: "Compare the implementations" }).click();
-    await expect(page.getByRole("heading", { name: "Compare the scene files" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /How does a lit product scene compare/ })).toBeVisible();
     await expect(page.locator("pre").filter({ hasText: "import * as THREE" }).first()).toBeVisible();
     await expect(page.locator("pre").filter({ hasText: "createAuraApp(" }).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "How we measured" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^How we measured/ })).toBeVisible();
     await page.locator("a[href='/docs/agent-quickstart']").last().click();
     await expect(page.locator("pre").filter({ hasText: "--template product-viewer" }).first()).toContainText("npm install");
   });

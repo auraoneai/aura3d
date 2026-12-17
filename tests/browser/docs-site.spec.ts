@@ -33,11 +33,11 @@ test.describe("docs and marketing site", () => {
     await stubMarketingEmbeds(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${server.origin}/marketing/index.html`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("#hero-title")).toHaveText(/Make a world\s*worth exploring/i);
+    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is a renderer\.\s*Aura3D is the engine\./i);
     await expect(page.locator(".home-hero-grid")).toBeVisible();
     const heroDisplay = await page.locator(".home-hero-grid").evaluate((element) => getComputedStyle(element).display);
     expect(heroDisplay).toBe("grid");
-    await expect(page.locator(".home-nav")).toBeVisible();
+    await expect(page.locator(".site-nav")).toBeVisible();
     await expect(page.locator(".home-hero-media .demo-stage[data-demo-kind='hero']")).toBeVisible();
     await expect(page.locator(".home-hero-media iframe[data-demo-frame]")).toBeAttached();
     await expect(page.locator(".home-hero-copy")).toContainText("TypeScript");
@@ -67,17 +67,17 @@ test.describe("docs and marketing site", () => {
     await stubMarketingEmbeds(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${server.origin}/marketing/index.html`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("#hero-title")).toHaveText(/Make a world\s*worth exploring/i);
-    await expect(page.locator(".home-menu-toggle")).toBeVisible();
+    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is a renderer\.\s*Aura3D is the engine\./i);
+    await expect(page.locator(".site-menu-toggle")).toBeVisible();
     const mobileHero = page.locator(".home-hero-media .demo-stage[data-demo-kind='hero']");
     await expect(mobileHero).toBeVisible();
     await expect(mobileHero.locator("[data-demo-play]")).toBeVisible();
     await expect(page.locator("#templates")).toBeVisible();
     await expect(page.locator("#templates a[href='/docs/templates']")).toBeVisible();
-    await page.locator(".home-menu-toggle").click();
-    await expect(page.locator(".home-nav a[href='/docs/#examples']")).toBeVisible();
+    await page.locator(".site-menu-toggle").click();
+    await expect(page.locator(".site-nav a[href='/docs/#examples']")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator(".home-menu-toggle")).toBeFocused();
+    await expect(page.locator(".site-menu-toggle")).toBeFocused();
   });
 
   test("mobile homepage hero renders when WebGPU is unavailable", async ({ page }) => {
@@ -159,7 +159,7 @@ test.describe("docs and marketing site", () => {
     );
     expect(unnamedControls).toEqual([]);
 
-    const firstNavLink = page.locator(".home-nav a").first();
+    const firstNavLink = page.locator(".site-nav a").first();
     await firstNavLink.focus();
     await expect(firstNavLink).toBeFocused();
     const focusStyle = await firstNavLink.evaluate((element) => {
