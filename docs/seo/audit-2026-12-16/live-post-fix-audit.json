@@ -1,5 +1,5 @@
 {
-  "auditedAt": "2026-12-17T04:53:49.541Z",
+  "auditedAt": "2026-12-17T05:32:02.341Z",
   "origin": "https://aura3d.auraone.ai",
   "summary": {
     "totalRoutes": 105,
@@ -17,15 +17,13 @@
     "nonHomeTotal": 104,
     "jsonLdParseErrors": 0,
     "jsonLdIdCollisions": 0,
-    "uniqueLastmodDates": 1,
-    "llmsFullBytes": 68285,
+    "uniqueLastmodDates": 2,
+    "llmsFullBytes": 68312,
     "ogImagesChecked": 105,
-    "failureCount": 1,
+    "failureCount": 0,
     "warningCount": 8
   },
-  "failures": [
-    "sitemap.xml <lastmod> dates are not varied (1 unique date)"
-  ],
+  "failures": [],
   "warnings": [
     "/apps/showcase-slingshot-siege/: out-of-scope app title < 25 chars (24): Aura3D - Slingshot Siege",
     "/apps/showcase-number-surge/: out-of-scope app title < 25 chars (21): Number Surge — Aura3D",
