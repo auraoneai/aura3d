@@ -39,7 +39,7 @@ const docFrames = {
 };
 const sceneLabels = { "directing-stage": "Live WebGPU stage", "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {
-  "directing-stage": "a sunlit highland gorge with stone viaduct arches, cascading waterfall, botanical trees and live lighting/weather switches",
+  "directing-stage": "a sunlit highland gorge with stone viaduct arches, cascading waterfall, botanical trees, mossy granite boulders and a drivable emerald grand tourer",
   "ember-courier": "an armored courier in a rain-slicked night-shift port with parallax harbor towers",
   "vesper-gt": "a gloss oxblood grand touring coupe in a photography studio",
   "relay-workcell": "an industrial robot transferring a part in a parallax cleanroom workcell",

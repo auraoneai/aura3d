@@ -73,8 +73,8 @@ export const ACTOR = {
   pupil: 0.5
 } as const;
 /** Pellets and power cells (diameter, tiles). */
-export const PELLET_SIZE = 0.2;
-export const CELL_SIZE = 0.46;
+export const PELLET_SIZE = 0.28;
+export const CELL_SIZE = 0.54;
 /** Sentry star spin (rad/s): the moving part that keeps every drone alive on screen. */
 export const SENTRY_SPIN: Record<GhostId, number> = { blitz: 3.4, sly: -1.8, flick: 2.4, dim: -2.8 };
 const SENTRY_POOL: Record<GhostId, ArcadePoolKey> = { blitz: "sentryBlitz", sly: "sentrySly", flick: "sentryFlick", dim: "sentryDim" };

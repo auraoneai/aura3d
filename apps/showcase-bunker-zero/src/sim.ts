@@ -539,7 +539,7 @@ export function createSim(def: FloorDef, opts: { ox: number; mode: "descent" | "
         z: spawnZ,
         dx: dirX,
         dz: dirZ,
-        speed: isRocket ? 12 : 18,
+        speed: isRocket ? 16 : 62,
         dmg: wpn.dmg,
         splash: isRocket ? wpn.splash : 0,
         kind: isRocket ? "rocket" : p.weapon === "mg" ? "mg" : "bullet",
@@ -548,7 +548,7 @@ export function createSim(def: FloorDef, opts: { ox: number; mode: "descent" | "
       if (isRocket) emit("player:rocket");
       alertEnemies(p.x, p.z, NOISE_RANGE);
     }
-    state.muzzle = 0.06;
+    state.muzzle = 0.095;
   }
 
   function startReload() {

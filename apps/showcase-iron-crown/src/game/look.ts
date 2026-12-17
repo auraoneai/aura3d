@@ -531,8 +531,8 @@ export function stageLightNodes(
           penumbra: row.backRim.penumbra,
           distance: row.backRim.distance,
           decay: 1.3,
-          intensity: row.backRim.intensity,
-          color: rimColors[side]
+          intensity: row.backRim.intensity * 0.48,
+          color: "#ffecd0"
         })
         .runtime({ id: RIM_IDS[side] })
         .toJSON()

@@ -117,9 +117,9 @@ export function formatTacticalFeed(raw: string): string {
  * muzzle. The dart now stays hidden and still for BULLET_TRACER_HOLD_S after a new bullet takes its slot (longer than
  * the trail life, so the parked points expire before it jumps) and until the bullet is BULLET_TRACER_MIN_RANGE out.
  */
-export const BULLET_TRACER_HOLD_S = 0.18;
-export const BULLET_TRACER_MIN_RANGE = 1.6;
-export const BULLET_TRAIL_LIFE_S = 0.14;
+export const BULLET_TRACER_HOLD_S = 0.015;
+export const BULLET_TRACER_MIN_RANGE = 0.75;
+export const BULLET_TRAIL_LIFE_S = 0.07;
 export function bulletTracerVisible(heldFor: number, travelled: number): boolean {
   return heldFor >= BULLET_TRACER_HOLD_S && travelled >= BULLET_TRACER_MIN_RANGE;
 }

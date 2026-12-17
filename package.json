@@ -349,7 +349,7 @@
     "@aura3d/ecs": "workspace:*",
     "@aura3d/editor-runtime": "workspace:*",
     "@aura3d/engine-runtime": "workspace:*",
-    "@aura3d/showcase-engine": "npm:@aura3d/engine@6.1.4",
+    "@aura3d/showcase-engine": "npm:@aura3d/engine@6.4.0",
     "@aura3d/game": "workspace:*",
     "@aura3d/input": "workspace:*",
     "@aura3d/math": "workspace:*",

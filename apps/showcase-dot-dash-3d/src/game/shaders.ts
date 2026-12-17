@@ -192,42 +192,30 @@ void main() {
   vec2 local = fract(tileCoord + 0.5) - 0.5;
   float cellRand = hash21(cellId);
 
-  // Fine etched gold PCB bus traces: center corridor bus + 45-degree chamfered corner traces
-  float traceH = 1.0 - smoothstep(0.022, 0.042, abs(local.y));
-  float traceV = 1.0 - smoothstep(0.022, 0.042, abs(local.x));
-  float diag = abs(abs(local.x) - abs(local.y));
-  float miter = (1.0 - smoothstep(0.018, 0.036, diag)) * smoothstep(0.16, 0.34, length(local));
-  float traceMask = clamp(max(max(traceH, traceV) * 0.72, miter * step(0.45, cellRand) * 0.85), 0.0, 1.0);
+  // Deep midnight obsidian-navy substrate with ultra-subtle sapphire micro-traces (ZERO fake circular via-dots,
+  // so every golden edible pellet, power core, courier, and neon ghost reads with >= 12:1 figure-ground contrast).
+  float traceH = 1.0 - smoothstep(0.014, 0.028, abs(local.y));
+  float traceV = 1.0 - smoothstep(0.014, 0.028, abs(local.x));
+  float traceMask = clamp(max(traceH, traceV) * 0.45, 0.0, 1.0);
 
-  // Plated gold micro-via rings at tile corners
-  vec2 cornerD = abs(local) - vec2(0.36);
-  float viaR = length(cornerD);
-  float viaRing = (1.0 - smoothstep(0.042, 0.062, abs(viaR - 0.065))) * step(0.52, hash21(cellId + 9.3));
+  // Gentle cool sapphire clock pulse gliding along the subtle grid
+  float pulseWave = pow(max(0.5 + 0.5 * sin(tileCoord.x * 0.65 + tileCoord.y * 0.55 - uTime * 2.0), 0.0001), 6.0);
+  float surgeBoost = 1.0 + uSurge * 0.45;
 
-  // Subtle travelling golden clock-bus data pulse gliding along traces
-  float pulseWave = pow(max(0.5 + 0.5 * sin(tileCoord.x * 0.85 + tileCoord.y * 0.65 - uTime * 2.6), 0.0001), 6.0);
-  float surgeBoost = 1.0 + uSurge * 0.65;
-
-  // Iridescent silicon-wafer micro-grating diffraction sheen (restrained obsidian luminance)
-  float waferPhase = (vWorld.x * 0.16 - vWorld.z * 0.12) + ndv * 3.8 + uTime * 0.22;
-  vec3 irid = 0.5 + 0.5 * cos(waferPhase + vec3(0.0, 2.094, 4.188));
-  float dieGrid = 1.0 - smoothstep(0.012, 0.028, min(abs(fract(vWorld.x * 0.25) - 0.5), abs(fract(vWorld.z * 0.25) - 0.5)));
-
-  // Deep silicon substrate + subtle wafer sheen + crisp etched gold PCB traces
-  vec3 obsidian = vec3(0.007, 0.010, 0.022);
-  vec3 goldTrace = mix(vec3(0.34, 0.23, 0.055), vec3(0.95, 0.74, 0.24), 0.35 + 0.65 * pulseWave);
-  vec3 surgeTrace = vec3(0.18, 0.66, 0.96);
-  vec3 traceCol = mix(goldTrace, surgeTrace, uSurge * 0.55);
+  vec3 obsidian = vec3(0.004, 0.007, 0.018);
+  vec3 indigoTrace = mix(vec3(0.022, 0.052, 0.145), vec3(0.06, 0.16, 0.36), pulseWave);
+  vec3 surgeTrace = vec3(0.06, 0.28, 0.48);
+  vec3 traceCol = mix(indigoTrace, surgeTrace, uSurge * 0.55);
 
   vec3 col = obsidian;
-  col += irid * (0.018 + 0.052 * grazing) * (0.55 + 0.45 * dieGrid);
-  col += traceCol * (traceMask * (0.28 + 0.32 * pulseWave) + viaRing * 0.52) * surgeBoost;
+  col += vec3(0.008, 0.018, 0.042) * grazing;
+  col += traceCol * traceMask * (0.24 + 0.20 * pulseWave) * surgeBoost;
 
-  // Soft chamfered board-edge fade outside the 19x21 maze boundary
+  // Crisp subtle sapphire board perimeter frame
   vec2 edge = abs(vUv - 0.5) * 2.0;
   float border = 1.0 - smoothstep(0.88, 1.0, max(edge.x, edge.y));
   float frameLine = smoothstep(0.89, 0.915, max(edge.x, edge.y)) * (1.0 - smoothstep(0.925, 0.95, max(edge.x, edge.y)));
-  col += vec3(0.55, 0.42, 0.14) * frameLine * 0.45;
+  col += vec3(0.14, 0.34, 0.85) * frameLine * 0.42;
   outColor = vec4(col * border, border);
 }`;
 
@@ -252,36 +240,26 @@ fn hash21(pIn: vec2<f32>) -> f32 {
   let local = fract(tileCoord + vec2<f32>(0.5)) - vec2<f32>(0.5);
   let cellRand = hash21(cellId);
 
-  let traceH = 1.0 - smoothstep(0.022, 0.042, abs(local.y));
-  let traceV = 1.0 - smoothstep(0.022, 0.042, abs(local.x));
-  let diag = abs(abs(local.x) - abs(local.y));
-  let miter = (1.0 - smoothstep(0.018, 0.036, diag)) * smoothstep(0.16, 0.34, length(local));
-  let traceMask = clamp(max(max(traceH, traceV) * 0.72, miter * step(0.45, cellRand) * 0.85), 0.0, 1.0);
+  let traceH = 1.0 - smoothstep(0.014, 0.028, abs(local.y));
+  let traceV = 1.0 - smoothstep(0.014, 0.028, abs(local.x));
+  let traceMask = clamp(max(traceH, traceV) * 0.45, 0.0, 1.0);
 
-  let cornerD = abs(local) - vec2<f32>(0.36);
-  let viaR = length(cornerD);
-  let viaRing = (1.0 - smoothstep(0.042, 0.062, abs(viaR - 0.065))) * step(0.52, hash21(cellId + vec2<f32>(9.3)));
+  let pulseWave = a3dPow(max(0.5 + 0.5 * sin(tileCoord.x * 0.65 + tileCoord.y * 0.55 - aura.u_time * 2.0), 0.0001), 6.0);
+  let surgeBoost = 1.0 + aura.u_uSurge * 0.45;
 
-  let pulseWave = a3dPow(max(0.5 + 0.5 * sin(tileCoord.x * 0.85 + tileCoord.y * 0.65 - aura.u_time * 2.6), 0.0001), 6.0);
-  let surgeBoost = 1.0 + aura.u_uSurge * 0.65;
-
-  let waferPhase = (vWorld.x * 0.16 - vWorld.z * 0.12) + ndv * 3.8 + aura.u_time * 0.22;
-  let irid = vec3<f32>(0.5) + vec3<f32>(0.5) * cos(vec3<f32>(waferPhase) + vec3<f32>(0.0, 2.094, 4.188));
-  let dieGrid = 1.0 - smoothstep(0.012, 0.028, min(abs(fract(vWorld.x * 0.25) - 0.5), abs(fract(vWorld.z * 0.25) - 0.5)));
-
-  let obsidian = vec3<f32>(0.007, 0.010, 0.022);
-  let goldTrace = mix(vec3<f32>(0.34, 0.23, 0.055), vec3<f32>(0.95, 0.74, 0.24), 0.35 + 0.65 * pulseWave);
-  let surgeTrace = vec3<f32>(0.18, 0.66, 0.96);
-  let traceCol = mix(goldTrace, surgeTrace, aura.u_uSurge * 0.55);
+  let obsidian = vec3<f32>(0.004, 0.007, 0.018);
+  let indigoTrace = mix(vec3<f32>(0.022, 0.052, 0.145), vec3<f32>(0.06, 0.16, 0.36), pulseWave);
+  let surgeTrace = vec3<f32>(0.06, 0.28, 0.48);
+  let traceCol = mix(indigoTrace, surgeTrace, aura.u_uSurge * 0.55);
 
   var col = obsidian;
-  col = col + irid * (0.018 + 0.052 * grazing) * (0.55 + 0.45 * dieGrid);
-  col = col + traceCol * (traceMask * (0.28 + 0.32 * pulseWave) + viaRing * 0.52) * surgeBoost;
+  col = col + vec3<f32>(0.008, 0.018, 0.042) * grazing;
+  col = col + traceCol * traceMask * (0.24 + 0.20 * pulseWave) * surgeBoost;
 
   let edge = abs(vUv - vec2<f32>(0.5)) * 2.0;
   let border = 1.0 - smoothstep(0.88, 1.0, max(edge.x, edge.y));
   let frameLine = smoothstep(0.89, 0.915, max(edge.x, edge.y)) * (1.0 - smoothstep(0.925, 0.95, max(edge.x, edge.y)));
-  col = col + vec3<f32>(0.55, 0.42, 0.14) * frameLine * 0.45;
+  col = col + vec3<f32>(0.14, 0.34, 0.85) * frameLine * 0.42;
   return vec4<f32>(col * border, border);
 }`);
 

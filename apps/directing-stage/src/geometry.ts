@@ -81,15 +81,21 @@ export function isOnBridge(x: number, z: number): boolean {
   return Math.abs(x) <= BRIDGE_HALF_LEN + 0.4 && Math.abs(z - BRIDGE_Z) <= BRIDGE_HALF_W;
 }
 
+export function isInWater(x: number, z: number): boolean {
+  if (isOnBridge(x, z)) return false;
+  return valleyHeight(x, z) < WATER_Y - 0.10;
+}
+
 export function surfaceHeight(x: number, z: number): number {
   const gy = valleyHeight(x, z);
   if (Math.abs(x) <= BRIDGE_HALF_LEN + 0.8 && Math.abs(z - BRIDGE_Z) <= BRIDGE_HALF_W + 0.35) {
     const bx = 1 - smoothstep(BRIDGE_HALF_LEN - 0.5, BRIDGE_HALF_LEN + 0.8, Math.abs(x));
     const bz = 1 - smoothstep(BRIDGE_HALF_W - 0.25, BRIDGE_HALF_W + 0.35, Math.abs(z - BRIDGE_Z));
     const blend = bx * bz;
-    return Math.max(gy, gy * (1 - blend) + (bridgeDeckY(x) + 0.14) * blend);
+    const bridged = Math.max(gy, gy * (1 - blend) + (bridgeDeckY(x) + 0.14) * blend);
+    if (blend > 0.15) return bridged;
   }
-  return gy;
+  return Math.max(gy, WATER_Y - 0.16);
 }
 
 // Continuous weathered warm limestone + lower mossy dampness vertex-color sampler (zero flat stripes!)
@@ -458,13 +464,46 @@ export function buildExplorerPennantGeometry(): AuraCustomGeometrySpec {
 }
 
 export function buildBoulderGeometry(): AuraCustomGeometrySpec {
-  const raw = latheMesh([[0, 0], [0.78, 0.08], [0.96, 0.42], [0.84, 0.86], [0.46, 1.12], [0, 1.18]], 10, true);
+  const profile: readonly (readonly [number, number])[] = [
+    [0, 0], [0.58, 0.03], [0.84, 0.14], [0.96, 0.30], [0.98, 0.48], [0.93, 0.66],
+    [0.84, 0.82], [0.71, 0.96], [0.54, 1.07], [0.34, 1.14], [0.16, 1.18], [0, 1.20]
+  ];
+  const raw = latheMesh(profile, 24, true);
   for (let i = 0; i < raw.positions.length; i += 3) {
     const x = raw.positions[i]!, y = raw.positions[i + 1]!, z = raw.positions[i + 2]!;
-    const wobble = 1 + 0.16 * Math.sin(x * 4.3 + y * 3.1) * Math.cos(z * 3.7 - y * 2.2);
-    raw.positions[i] = x * wobble; raw.positions[i + 2] = z * wobble * 0.84;
+    const w1 = 0.12 * Math.sin(x * 3.4 + y * 2.7 + 0.6) * Math.cos(z * 3.1 - y * 2.1);
+    const w2 = 0.055 * Math.sin(x * 7.8 - z * 6.4 + y * 5.2);
+    const w3 = 0.03 * Math.cos(y * 9.5 + x * 4.2 + z * 5.7);
+    const s = 1 + w1 + w2;
+    raw.positions[i] = x * s;
+    raw.positions[i + 1] = Math.max(0, y * (1 + w3));
+    raw.positions[i + 2] = z * s * 0.86;
   }
-  return mergeRawMeshes([bakeMeshCavityAO(paintMeshColors(raw, (pos, norm) => weatheredLimestone(pos, norm, 0.3)), 0.30)]);
+  // Recompute smooth vertex normals after displacement
+  const nx = new Float32Array(raw.positions.length);
+  for (let t = 0; t < raw.indices.length; t += 3) {
+    const a = raw.indices[t]! * 3, b = raw.indices[t + 1]! * 3, c = raw.indices[t + 2]! * 3;
+    const ux = raw.positions[b]! - raw.positions[a]!, uy = raw.positions[b + 1]! - raw.positions[a + 1]!, uz = raw.positions[b + 2]! - raw.positions[a + 2]!;
+    const vx = raw.positions[c]! - raw.positions[a]!, vy = raw.positions[c + 1]! - raw.positions[a + 1]!, vz = raw.positions[c + 2]! - raw.positions[a + 2]!;
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { nx[k] += fx; nx[k + 1] += fy; nx[k + 2] += fz; }
+  }
+  for (let i = 0; i < raw.normals.length; i += 3) {
+    const l = Math.hypot(nx[i]!, nx[i + 1]!, nx[i + 2]!) || 1;
+    raw.normals[i] = nx[i]! / l; raw.normals[i + 1] = nx[i + 1]! / l; raw.normals[i + 2] = nx[i + 2]! / l;
+  }
+  // Mossy dark Highland granite shading (emerald-olive moss cap + weathered basalt granite sides)
+  const colored = paintMeshColors(raw, (pos, norm) => {
+    const n = 0.5 + 0.5 * Math.sin(pos[0] * 5.2 + pos[2] * 4.1) * Math.cos(pos[1] * 6.4 - pos[0] * 3.3);
+    const strata = 0.5 + 0.5 * Math.sin(pos[1] * 11.5 + pos[0] * 2.4);
+    const moss = Math.max(0, Math.min(1, (norm[1] - 0.56) * 2.6 * (0.45 + 0.55 * n)));
+    const gr = 0.24 + 0.14 * n + 0.06 * strata;
+    const r = gr * (1 - moss) + 0.16 * moss;
+    const g = (gr * 1.03) * (1 - moss) + 0.27 * moss;
+    const b = (gr * 1.08) * (1 - moss) + 0.11 * moss;
+    return [r, g, b];
+  });
+  return mergeRawMeshes([bakeMeshCavityAO(colored, 0.36)]);
 }
 
 export function buildBirdGeometry(): AuraCustomGeometrySpec {

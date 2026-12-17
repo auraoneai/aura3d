@@ -936,7 +936,7 @@ function buildScene() {
         name: `rocket smoke trail ${i}`, target: `rocket-${i}`, color: "#ff8a3a", intensity: 0.42, width: 0.075, maxPoints: 16, life: 0.22
       }) as unknown as AuraNodeBuilder<AuraSceneNode>,
       effects.trail({
-        name: `projectile trail ${i}`, target: `tracer-${i}`, color: "#ffb85c", intensity: 0.38, width: 0.045, maxPoints: 14, life: 0.14
+        name: `projectile trail ${i}`, target: `tracer-${i}`, color: "#ffbd59", intensity: 0.85, width: 0.032, maxPoints: 10, life: 0.07
       }) as unknown as AuraNodeBuilder<AuraSceneNode>
     );
   }
@@ -2348,9 +2348,9 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
       rocketNodes[i]!.setVisible(isRocket);
       if (tracerOwner[i] !== r) { tracerOwner[i] = r; tracerHeldSince[i] = sim.state.time; }
       if (isRocket || bulletTracerVisible(sim.state.time - tracerHeldSince[i]!, r.t * r.speed)) {
-        tracerNodes[i]!.setPosition(r.x + ox - r.dx * 0.16, ry, r.z - r.dz * 0.16);
+        tracerNodes[i]!.setPosition(r.x + ox - r.dx * 0.45, ry, r.z - r.dz * 0.45);
         tracerNodes[i]!.setRotation(0, projYaw, 0);
-        tracerNodes[i]!.setScale(isRocket ? [0.09, 0.09, 0.52] : [0.05, 0.05, 0.42]);
+        tracerNodes[i]!.setScale(isRocket ? [0.11, 0.11, 0.72] : [0.045, 0.045, 1.85]);
         tracerNodes[i]!.setVisible(true);
       } else {
         // held still and hidden where it is, so its trail's parked points expire before the dart jumps to the bullet

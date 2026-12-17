@@ -397,13 +397,15 @@ void main() {
     + baseCol * (hemi * 0.36 + vec3(0.16, 0.21, 0.22)) * shadowTint
     + spec;
 
-  // Animated sunlit underwater Voronoi caustics across lagoon bed & shallow sandbars
+  // Subtle natural sunlit caustics + tropical water depth tint on the submerged lagoon seabed
   if (submerged > 0.01) {
-    float cA = sCausticVoronoi(wp.xz * 0.62 + vec2(waveClock * 0.06, -waveClock * 0.045), waveClock);
-    float cB = sCausticVoronoi(wp.xz * 1.18 + vec2(-waveClock * 0.05, waveClock * 0.04) + vec2(13.7, 5.2), waveClock * 1.15);
-    float causticNet = max(cA * 0.72, cB * 0.48) + cA * cB * 0.45;
-    float depthFade = exp(-depth * 0.52) * smoothstep(0.01, 0.14, depth + 0.04);
-    vec3 causticGlow = vec3(0.38, 0.96, 0.92) * causticNet * depthFade * submerged * (0.42 + 0.58 * shadow) * 0.82;
+    float cA = sCausticVoronoi(wp.xz * 1.15 + vec2(waveClock * 0.08, -waveClock * 0.06), waveClock);
+    float cB = sCausticVoronoi(wp.xz * 1.95 + vec2(-waveClock * 0.06, waveClock * 0.05) + vec2(13.7, 5.2), waveClock * 1.15);
+    float causticNet = pow(clamp(cA * 0.55 + cB * 0.45, 0.0, 1.0), 1.6);
+    float depthFade = exp(-depth * 0.72) * smoothstep(0.02, 0.18, depth + 0.03);
+    vec3 aquaTint = mix(vec3(0.42, 0.84, 0.92), vec3(0.06, 0.34, 0.62), clamp(depth * 0.55, 0.0, 1.0));
+    lit = mix(lit, lit * aquaTint, clamp(submerged * (0.55 + 0.40 * clamp(depth, 0.0, 1.0)), 0.0, 0.92));
+    vec3 causticGlow = vec3(0.24, 0.76, 0.88) * causticNet * depthFade * submerged * (0.35 + 0.65 * shadow) * 0.16;
     lit += causticGlow;
   }
 
@@ -544,11 +546,13 @@ fn fs_main(
     + spec;
 
   if (submerged > 0.01) {
-    let cA = sCausticVoronoi(wp.xz * 0.62 + vec2<f32>(t * 0.06, -t * 0.045), t);
-    let cB = sCausticVoronoi(wp.xz * 1.18 + vec2<f32>(-t * 0.05, t * 0.04) + vec2<f32>(13.7, 5.2), t * 1.15);
-    let causticNet = max(cA * 0.72, cB * 0.48) + cA * cB * 0.45;
-    let depthFade = exp(-depth * 0.52) * smoothstep(0.01, 0.14, depth + 0.04);
-    let causticGlow = vec3<f32>(0.38, 0.96, 0.92) * causticNet * depthFade * submerged * (0.42 + 0.58 * shadow) * 0.82;
+    let cA = sCausticVoronoi(wp.xz * 1.15 + vec2<f32>(t * 0.08, -t * 0.06), t);
+    let cB = sCausticVoronoi(wp.xz * 1.95 + vec2<f32>(-t * 0.06, t * 0.05) + vec2<f32>(13.7, 5.2), t * 1.15);
+    let causticNet = pow(clamp(cA * 0.55 + cB * 0.45, 0.0, 1.0), 1.6);
+    let depthFade = exp(-depth * 0.72) * smoothstep(0.02, 0.18, depth + 0.03);
+    let aquaTint = mix(vec3<f32>(0.42, 0.84, 0.92), vec3<f32>(0.06, 0.34, 0.62), clamp(depth * 0.55, 0.0, 1.0));
+    lit = mix(lit, lit * aquaTint, clamp(submerged * (0.55 + 0.40 * clamp(depth, 0.0, 1.0)), 0.0, 0.92));
+    let causticGlow = vec3<f32>(0.24, 0.76, 0.88) * causticNet * depthFade * submerged * (0.35 + 0.65 * shadow) * 0.16;
     lit = lit + causticGlow;
   }
 
@@ -871,11 +875,11 @@ void main() {
   float n2 = fNoise(vFoamWorld.xz * 5.2 - vec2(waveClock * 0.34, waveClock * 0.24));
   float surge = fract(vFoamUv.y * 1.45 - waveClock * 0.28 + n1 * 0.38);
   float curlBand = smoothstep(0.55, 0.84, surge) * (1.0 - smoothstep(0.84, 0.99, surge));
-  float lace = smoothstep(0.32, 0.72, n1 * 0.62 + n2 * 0.55);
-  float shoreLine = smoothstep(0.42, 0.78, vFoamUv.y) * (1.0 - smoothstep(0.82, 0.99, vFoamUv.y));
+  float lace = smoothstep(0.48, 0.84, n1 * 0.62 + n2 * 0.55);
+  float shoreLine = smoothstep(0.50, 0.78, vFoamUv.y) * (1.0 - smoothstep(0.80, 0.98, vFoamUv.y));
 
-  float foamAlpha = clamp((curlBand * (0.55 + 0.65 * lace) + shoreLine * lace * 0.52) * edgeFade, 0.0, 1.0) * 0.76;
-  vec3 foamCol = mix(vec3(0.76, 0.94, 0.96), vec3(0.98, 0.99, 0.96), clamp(curlBand + 0.35, 0.0, 1.0));
+  float foamAlpha = clamp((curlBand * (0.32 + 0.48 * lace) + shoreLine * lace * 0.30) * edgeFade, 0.0, 1.0) * 0.28;
+  vec3 foamCol = mix(vec3(0.58, 0.88, 0.95), vec3(0.92, 0.97, 0.99), clamp(curlBand + 0.25, 0.0, 1.0));
   outColor = vec4(foamCol, foamAlpha);
 }`;
 
@@ -932,11 +936,11 @@ fn fs_main(
   let n2 = fNoise(vFoamWorld.xz * 5.2 - vec2<f32>(t * 0.34, t * 0.24));
   let surge = fract(vFoamUv.y * 1.45 - t * 0.28 + n1 * 0.38);
   let curlBand = smoothstep(0.55, 0.84, surge) * (1.0 - smoothstep(0.84, 0.99, surge));
-  let lace = smoothstep(0.32, 0.72, n1 * 0.62 + n2 * 0.55);
-  let shoreLine = smoothstep(0.42, 0.78, vFoamUv.y) * (1.0 - smoothstep(0.82, 0.99, vFoamUv.y));
+  let lace = smoothstep(0.48, 0.84, n1 * 0.62 + n2 * 0.55);
+  let shoreLine = smoothstep(0.50, 0.78, vFoamUv.y) * (1.0 - smoothstep(0.80, 0.98, vFoamUv.y));
 
-  let foamAlpha = clamp((curlBand * (0.55 + 0.65 * lace) + shoreLine * lace * 0.52) * edgeFade, 0.0, 1.0) * 0.76;
-  let foamCol = mix(vec3<f32>(0.76, 0.94, 0.96), vec3<f32>(0.98, 0.99, 0.96), clamp(curlBand + 0.35, 0.0, 1.0));
+  let foamAlpha = clamp((curlBand * (0.32 + 0.48 * lace) + shoreLine * lace * 0.30) * edgeFade, 0.0, 1.0) * 0.28;
+  let foamCol = mix(vec3<f32>(0.58, 0.88, 0.95), vec3<f32>(0.92, 0.97, 0.99), clamp(curlBand + 0.25, 0.0, 1.0));
   return vec4<f32>(foamCol, foamAlpha);
 }`;
 

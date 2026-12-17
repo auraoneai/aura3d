@@ -318,9 +318,9 @@ export function fighterSurface(palette: FighterPalette, fighterId?: FighterId): 
   const darkBoost = fighterId === "kenji" || fighterId === "sovereign";
   return {
     rim: {
-      color: darkBoost ? "#8ec8ff" : "#b8dcff",
-      power: darkBoost ? 2.6 : 3.1,
-      intensity: darkBoost ? 0.78 : 0.48
+      color: "#fff1dc",
+      power: 6.5,
+      intensity: 0.05
     },
     ...(lacquer || heavyArmor ? { clearcoat: { clearcoat: 0.62, clearcoatRoughness: 0.18 } } : {}),
     ...(fighterId === "sovereign"

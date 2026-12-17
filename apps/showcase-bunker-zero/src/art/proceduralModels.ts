@@ -1911,11 +1911,11 @@ export function buildRocketWarheadNode(name: string): AuraNodeBuilder<AuraGroupN
   }, { castShadow: false, receiveShadow: false });
 }
 
-/** Sleek aerodynamic supersonic tracer dart (`Z in [-0.5, +0.5]`, `practical: true` emissive capped `<= 0.45`). */
+/** Razor-thin supersonic incandescent ballistic tracer streak (`Z in [-0.5, +0.5]`, HDR emissive core for live gunfire bloom). */
 export function buildBallisticTracerNode(name: string, isEnemy: boolean): AuraNodeBuilder<AuraPrimitiveNode> {
   const spec = memoMergedSpec("proj-ballistic-tracer", () => {
-    const prof: V2[] = [[0, -0.5], [0.24, -0.36], [0.46, 0.08], [0.28, 0.36], [0, 0.5]];
-    return [transformMesh(latheMesh(prof, 10), { rot: [Math.PI * 0.5, 0, 0] })];
+    const prof: V2[] = [[0, -0.5], [0.06, -0.34], [0.15, 0.34], [0.11, 0.46], [0, 0.5]];
+    return [transformMesh(latheMesh(prof, 8), { rot: [Math.PI * 0.5, 0, 0] })];
   });
   return geometry.custom(spec, {
     name,
@@ -1923,10 +1923,10 @@ export function buildBallisticTracerNode(name: string, isEnemy: boolean): AuraNo
     castShadow: false,
     receiveShadow: false,
     material: material.emissive({
-      color: isEnemy ? "#ffd99a" : "#ffe9ab",
-      emissive: isEnemy ? "#eb7c22" : "#f09e24",
-      emissiveIntensity: isEnemy ? 0.44 : 0.4,
-      roughness: 0.24,
+      color: isEnemy ? "#ffaa62" : "#fff7d6",
+      emissive: isEnemy ? "#ff5218" : "#ff9e24",
+      emissiveIntensity: isEnemy ? 2.4 : 2.8,
+      roughness: 0.12,
       practical: true
     })
   });

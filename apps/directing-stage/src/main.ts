@@ -1,9 +1,10 @@
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
 import {
   SHRINE_POS,
+  VIADUCT_Z,
+  WATERFALL_Z,
+  isInWater,
   isOnBridge,
-  riverCenterX,
-  riverHalfWidth,
   surfaceHeight,
   valleyHeight
 } from "./geometry";
@@ -58,7 +59,7 @@ const CAMERA_PRESETS: Record<"close" | "high", { readonly pos: AuraVec3; readonl
 };
 
 const orbit = { yaw: -0.44, pitch: 0.34, distance: 23.0, target: [0.0, 3.2, -3.5] as [number, number, number], userInteracted: false };
-const chase = { yaw: 1.22, pitch: 0.28, distance: 7.4 };
+const chase = { yaw: 1.22, pitch: 0.24, distance: 8.6 };
 const camCurrent = {
   pos: [...CAMERA_PRESETS.close.pos] as [number, number, number],
   target: [...CAMERA_PRESETS.close.target] as [number, number, number],
@@ -72,7 +73,7 @@ function orbitEye(yaw: number, pitch: number, dist: number, target: readonly [nu
 
 function desiredCameraPose(time: number, explorer: { x: number; y: number; z: number }): { pos: [number, number, number]; target: [number, number, number]; fov: number } {
   if (state.playLive) {
-    const tgt: [number, number, number] = [explorer.x, explorer.y + 1.45, explorer.z];
+    const tgt: [number, number, number] = [explorer.x, explorer.y + 1.05, explorer.z];
     const pos = orbitEye(chase.yaw + Math.PI, chase.pitch, chase.distance, tgt);
     pos[1] = Math.max(pos[1], surfaceHeight(pos[0], pos[2]) + 1.2);
     return { pos, target: tgt, fov: 50 };
@@ -106,12 +107,18 @@ function shortestAngle(from: number, to: number): number {
 }
 
 function canExplorerStand(x: number, z: number): boolean {
-  if (x < -25 || x > 25 || z < -18 || z > 24) return false;
+  if (x < -28 || x > 28 || z < WATERFALL_Z + 0.8 || z > 26) return false;
   if (Math.hypot(x - SHRINE_POS[0], z - SHRINE_POS[2]) < 2.25) return false;
+  // Pass smoothly through every stone viaduct arch while colliding with the 6 masonry piers
+  if (Math.abs(z - VIADUCT_Z) < 1.85) {
+    for (const pierX of [-30, -18, -6, 6, 18, 30]) {
+      if (Math.abs(x - pierX) < 1.85) return false;
+    }
+  }
   if (isOnBridge(x, z)) return true;
-  if (Math.abs(x - riverCenterX(z)) < riverHalfWidth(z) + 0.65) return false;
+  if (isInWater(x, z)) return true;
   const h = valleyHeight(x, z);
-  return h > 0.35 && h < 6.4;
+  return h < 7.5;
 }
 
 const showcaseState = {
@@ -142,7 +149,7 @@ async function boot() {
     renderer: { backend: requestedBackend, allowFallback: requestedBackend !== "webgl2" },
     effects: { ambientOcclusion: false, screenSpaceReflections: false },
     pixelRatio: { max: 1.75 },
-    output: { toneMapping: "aces", exposure: 1.06, dither: true },
+    output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
 
@@ -261,7 +268,9 @@ async function boot() {
       const strafe = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
       if (fwd !== 0 || strafe !== 0) {
         const moveAng = chase.yaw + Math.atan2(-strafe, fwd);
-        const speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 8.6 : 5.4);
+        const inWater = isInWater(ex.x, ex.z);
+        const baseSpeed = inWater ? 8.2 : 9.4;
+        const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? baseSpeed * 1.58 : baseSpeed;
         const mx = Math.sin(moveAng) * speed;
         const mz = Math.cos(moveAng) * speed;
         const nx = ex.x + mx * stepDt;
@@ -270,8 +279,10 @@ async function boot() {
         if (canExplorerStand(nx, nz)) { ex.x = nx; ex.z = nz; moved = speed * stepDt; }
         else if (canExplorerStand(nx, ex.z)) { ex.x = nx; moved = Math.abs(mx) * stepDt; }
         else if (canExplorerStand(ex.x, nz)) { ex.z = nz; moved = Math.abs(mz) * stepDt; }
-        ex.y = surfaceHeight(ex.x, ex.z);
-        ex.yaw += shortestAngle(ex.yaw, moveAng) * Math.min(1, stepDt * 9.5);
+        const waterBob = isInWater(ex.x, ex.z) ? Math.sin(time * 4.2) * 0.045 : 0;
+        ex.y = surfaceHeight(ex.x, ex.z) + waterBob;
+        ex.yaw += shortestAngle(ex.yaw, moveAng) * Math.min(1, stepDt * 8.5);
+        if (!drag && fwd > 0) chase.yaw += shortestAngle(chase.yaw, ex.yaw) * Math.min(1, stepDt * 1.8);
         ex.vx = mx; ex.vz = mz;
         ex.wheelSpin += moved / 0.39;
       } else {

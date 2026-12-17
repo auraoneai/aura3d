@@ -7,6 +7,7 @@ import {
   instances,
   lights,
   material,
+  model,
   primitives,
   scene,
   sky,
@@ -18,6 +19,7 @@ import {
   type AuraSceneNode,
   type AuraTransformSpec
 } from "@aura3d/engine";
+import { assets } from "./aura-assets";
 import {
   BRIDGE_HALF_W,
   BRIDGE_Z,
@@ -28,9 +30,6 @@ import {
   buildBirdGeometry,
   buildBoulderGeometry,
   buildBridgeGeometry,
-  buildExplorerChassisGeometry,
-  buildExplorerPennantGeometry,
-  buildExplorerWheelGeometry,
   buildRainStreakGeometry,
   buildRiverGeometry,
   buildShrineGeometry,
@@ -38,6 +37,7 @@ import {
   buildViaductGeometry,
   buildWaterfallGeometry,
   buildWaterfallMistGeometry,
+  isInWater,
   isOnBridge,
   riverCenterX,
   riverHalfWidth,
@@ -254,20 +254,20 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
   }
   const viaductBeacons: AuraTransformSpec[] = [-24, -12, 0, 12, 24].map((vx) => ({ position: [vx, 12.6, VIADUCT_Z + 1.84], scale: [0.34, 0.40, 0.34] }));
 
-  // Detailed mini-expedition rover with twin recessed headlights, rotating lathe wheels & billowing pennant
-  const wheelGeo = buildExplorerWheelGeometry();
-  const wheelOffsets: readonly (readonly [number, number, number])[] = [[-0.76, 0.39, 0.74], [0.76, 0.39, 0.74], [-0.76, 0.39, -0.74], [0.76, 0.39, -0.74]];
-  const headlampMat = material.pbr({ color: "#fff2d0", emissive: "#ffd27d", emissiveIntensity: 1.8, roughness: 0.15 });
+  // Bespoke Meshy PBR luxury emerald grand tourer supercar (4.53 m x 2.04 m x 1.32 m)
   const explorerNode = group("explorer", [
-    geometry.custom(buildExplorerChassisGeometry(), { name: "explorer-body", material: material.pbr({ color: "#ffffff", roughness: 0.42, metalness: 0.28 }), castShadow: true, receiveShadow: true }),
-    ...wheelOffsets.map(([wx, wy, wz], i) => geometry.custom(wheelGeo, { name: `explorer-wheel-${i}`, position: [wx, wy, wz], material: material.pbr({ color: "#ffffff", roughness: 0.76, metalness: 0.18 }), castShadow: true }).runtime({ id: `explorer-wheel-${i}` })),
-    primitives.box({ name: "explorer-headlamp-l", size: [0.24, 0.11, 0.06], position: [-0.46, 0.74, 1.01], material: headlampMat }).runtime({ id: "explorer-headlamp-l" }),
-    primitives.box({ name: "explorer-headlamp-r", size: [0.24, 0.11, 0.06], position: [0.46, 0.74, 1.01], material: headlampMat }).runtime({ id: "explorer-headlamp-r" }),
-    primitives.box({ name: "explorer-taillamp", size: [0.84, 0.08, 0.06], position: [0, 0.80, -1.04], material: material.pbr({ color: "#ff4428", emissive: "#ff2a14", emissiveIntensity: 1.8, roughness: 0.2 }) }),
-    geometry.custom(buildExplorerPennantGeometry(), { name: "explorer-pennant", position: [-0.44, 2.20, -0.86], rotation: [0, Math.PI * 0.5, 0], material: createPennantMaterial() }).runtime({ id: "explorer-pennant" })
+    model(assets.supercar, {
+      name: "explorer-supercar",
+      scaleMode: "world",
+      scale: 2.38,
+      position: [0, 0.658, 0],
+      rotation: [0, Math.PI * 0.5, 0],
+      castShadow: true,
+      receiveShadow: true
+    })
   ], { position: [explorer.x, explorer.y, explorer.z], rotation: [0, explorer.yaw, 0] }).runtime({ id: "explorer" });
 
-  const birdCount = 12, moteCount = 38, rainCount = 130;
+  const birdCount = 12, moteCount = 38, rainCount = 130, splashCount = 36;
   const zeroTf = (n: number): AuraTransformSpec[] => Array.from({ length: n }, () => ({ position: [0, -20, 0], scale: 1 }));
 
   const sceneBuilder = scene()
@@ -284,9 +284,9 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     .add(geometry.custom(buildRiverGeometry(), { name: "river", material: createGorgeRiverMaterial() }).runtime({ id: "river" }))
     .add(geometry.custom(buildWaterfallGeometry(), { name: "waterfall", material: createWaterfallMaterial() }).runtime({ id: "waterfall" }))
     .add(geometry.custom(buildWaterfallMistGeometry(), { name: "waterfall-mist", material: createWaterfallMistMaterial(), castShadow: false }).runtime({ id: "waterfall-mist" }))
-    .add(geometry.custom(buildViaductGeometry(), { name: "viaduct", material: material.pbr({ color: "#ffffff", roughness: 0.88 }), castShadow: true, receiveShadow: true }))
+    .add(geometry.custom(buildViaductGeometry(), { name: "viaduct", material: material.pbr({ color: "#c9bea9", roughness: 0.86, metalness: 0.04 }), castShadow: true, receiveShadow: true }))
     .add(instances.box({ name: "viaduct-beacons", transforms: viaductBeacons, material: lanternMat }).runtime({ id: "viaduct-beacons" }))
-    .add(geometry.custom(buildBridgeGeometry(), { name: "bridge", material: material.pbr({ color: "#ffffff", roughness: 0.86 }), castShadow: true, receiveShadow: true }))
+    .add(geometry.custom(buildBridgeGeometry(), { name: "bridge", material: material.pbr({ color: "#c4b9a4", roughness: 0.84, metalness: 0.04 }), castShadow: true, receiveShadow: true }))
     .addMany(bridgeLanternCores)
     .add(geometry.custom(buildShrineGeometry(), { name: "shrine", position: [SHRINE_POS[0], shrineY - 0.14, SHRINE_POS[2]], material: material.pbr({ color: "#ffffff", roughness: 0.84 }), castShadow: true, receiveShadow: true }))
     .add(primitives.sphere({ name: "shrine-flame", size: 0.34, position: shrineLightPos, material: material.pbr({ color: "#ffe5ae", emissive: "#ff9b34", emissiveIntensity: 2.2, roughness: 0.15 }) }).runtime({ id: "shrine-flame" }))
@@ -296,14 +296,17 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     .add(meadow.node)
     .add(instances.custom(buildBirdGeometry(), { name: "valley-birds", transforms: zeroTf(birdCount), material: material.pbr({ color: "#ffffff", roughness: 0.78 }) }).runtime({ id: "valley-birds" }))
     .add(instances.sphere({ name: "meadow-motes", transforms: zeroTf(moteCount), material: material.pbr({ color: "#ffe49c", emissive: "#ffba42", emissiveIntensity: 3.4, roughness: 0.2 }) }).runtime({ id: "meadow-motes" }))
+    .add(instances.sphere({ name: "water-splash", transforms: zeroTf(splashCount), material: material.pbr({ color: "#e8f7ff", emissive: "#9ed6f0", emissiveIntensity: 0.55, opacity: 0.72, transparent: true, roughness: 0.18 }) }).runtime({ id: "water-splash" }))
     .add(instances.custom(buildRainStreakGeometry(), { name: "rain-streaks", transforms: zeroTf(rainCount), material: material.pbr({ color: "#c2dcf4", emissive: "#8bb2d6", emissiveIntensity: 0.45, opacity: 0.42, transparent: true, roughness: 0.2 }) }).runtime({ id: "rain-streaks" }))
-    .add(effects.bloom({ intensity: 0.34, threshold: 0.86, radius: 0.42 }))
+    .add(effects.bloom({ intensity: 0.28, threshold: 0.92, radius: 0.40 }))
+    .add(effects.colorGrade({ contrast: 1.07, saturation: 1.08, vibrance: 0.14 }))
     .add(effects.vignette({ intensity: 0.22 }));
 
   const blend = { light: 0, rain: 0, wind: 0 };
   const birdTf: AuraTransformSpec[] = new Array(birdCount);
   const moteTf: AuraTransformSpec[] = new Array(moteCount);
   const rainTf: AuraTransformSpec[] = new Array(rainCount);
+  const splashTf: AuraTransformSpec[] = new Array(splashCount);
 
   function snapBlend(state: DirectingState) {
     blend.light = state.light === "lantern" ? 1 : 0;
@@ -398,6 +401,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     mistH?.setUniform?.("skyColor", skyColorLin);
     mistH?.setUniform?.("fogColor", fogColorLin);
 
+    // Headlamp housing and beams track lighting mode
     const penH = app.nodes.get("explorer-pennant");
     penH?.setUniform?.("pennantEnv", [windStr, L, R, 0]);
     penH?.setUniform?.("sunColor", sunColorLin);
@@ -415,7 +419,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
 
     const spd = Math.hypot(explorer.vx, explorer.vz);
     if (!isOnBridge(explorer.x, explorer.z)) {
-      meadow.grass.stamp(explorer.x, explorer.z, spd > 0.2 ? 1.15 : 0.8, spd > 0.2 ? explorer.vx / spd : 0, spd > 0.2 ? explorer.vz / spd : 0, spd > 0.2 ? 0.95 : 0.45);
+      meadow.grass.stamp(explorer.x, explorer.z, spd > 0.2 ? 1.75 : 1.35, spd > 0.2 ? explorer.vx / spd : 0, spd > 0.2 ? explorer.vz / spd : 0, spd > 0.2 ? 0.98 : 0.55);
     }
     meadow.grass.step(Math.min(dt, 0.1), [explorer.x, explorer.z]);
     if (meadow.grass.handle.state.consumeDirtyRect() !== null) meadow.stateTex.needsUpdate = true;
@@ -431,10 +435,38 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     grassH?.setUniform?.("lanternB", lanHead);
 
     const exNode = app.nodes.get("explorer");
-    const pitch = Math.atan2(surfaceHeight(explorer.x - fwdX * 0.8, explorer.z - fwdZ * 0.8) - surfaceHeight(explorer.x + fwdX * 0.8, explorer.z + fwdZ * 0.8), 1.6);
+    const inWater = isInWater(explorer.x, explorer.z);
+    const pitch = inWater
+      ? Math.sin(time * 3.4) * 0.035 - Math.min(0.08, spd * 0.008)
+      : Math.atan2(surfaceHeight(explorer.x - fwdX * 0.8, explorer.z - fwdZ * 0.8) - surfaceHeight(explorer.x + fwdX * 0.8, explorer.z + fwdZ * 0.8), 1.6);
+    const roll = inWater ? Math.cos(time * 2.8) * 0.025 : 0;
     exNode?.setPosition(explorer.x, explorer.y, explorer.z);
-    exNode?.setRotation(pitch, explorer.yaw, 0);
-    for (let i = 0; i < 4; i += 1) app.nodes.get(`explorer-wheel-${i}`)?.setRotation(explorer.wheelSpin, 0, 0);
+    exNode?.setRotation(pitch, explorer.yaw, roll);
+
+    // Dynamic whitewater rooster-tail & plunge-pool splash spray when driving in the river or under the waterfall
+    const splashNode = app.nodes.get("water-splash");
+    const nearWaterfall = Math.hypot(explorer.x - riverCenterX(WATERFALL_Z), explorer.z - (WATERFALL_Z + 2.5)) < 8.5;
+    if (inWater || nearWaterfall) {
+      splashNode?.setVisible(true);
+      const sideX = Math.cos(explorer.yaw), sideZ = -Math.sin(explorer.yaw);
+      const vigor = Math.max(nearWaterfall ? 0.95 : 0.35, Math.min(1.6, spd * 0.14));
+      for (let i = 0; i < splashCount; i += 1) {
+        const s1 = hashDet(i * 17 + 3), s2 = hashDet(i * 17 + 9);
+        const phase = (time * (2.6 + s1 * 1.4) + s2) % 1;
+        const sideSign = i % 2 === 0 ? 1 : -1;
+        const lateral = sideSign * (0.95 + phase * (1.2 + vigor * 0.95)) + (s1 - 0.5) * 0.45;
+        const back = -1.65 - phase * (1.2 + spd * 0.24) + (i % 4 === 0 ? 3.1 : 0);
+        const arcY = 0.06 + Math.sin(phase * Math.PI) * (0.48 + vigor * 0.72) * (0.65 + s1 * 0.55);
+        const r = (0.09 + s2 * 0.11) * (1 - phase * 0.55) * Math.min(1.45, 0.65 + vigor * 0.55);
+        splashTf[i] = {
+          position: [explorer.x + fwdX * back + sideX * lateral, arcY, explorer.z + fwdZ * back + sideZ * lateral],
+          scale: r
+        };
+      }
+      splashNode?.setInstances(splashTf);
+    } else {
+      splashNode?.setVisible(false);
+    }
 
     for (let i = 0; i < birdCount; i += 1) {
       const ang = time * lerp(0.24, 0.46, W) + i * 0.54, rad = 11 + (i % 4) * 5.2;

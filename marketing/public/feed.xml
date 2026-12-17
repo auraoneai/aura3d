@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Aura3D developer documentation and guides</title>
+    <id>https://auraone.ai/aura3d/docs/</id>
+    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
+    <updated>2026-12-17T00:00:00Z</updated>
+    <summary>Aura3D 6.4.0 docs: 12 built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 14-tool loop, three.js migration &amp; deploy checks.</summary>
+  </entry>
+  <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/aura-diamond-3d/</id>
     <link href="https://auraone.ai/aura3d/games/aura-diamond-3d/" rel="alternate" type="text/html" />
@@ -261,13 +268,6 @@
     <link href="https://auraone.ai/aura3d/games/vault-breakers/" rel="alternate" type="text/html" />
     <updated>2026-12-17T00:00:00Z</updated>
     <summary>Clear five banks and the vault opens. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
-    <title>Aura3D developer documentation and guides</title>
-    <id>https://auraone.ai/aura3d/docs/</id>
-    <link href="https://auraone.ai/aura3d/docs/" rel="alternate" type="text/html" />
-    <updated>2026-12-17T00:00:00Z</updated>
-    <summary>Aura3D 6.4.0 docs: 12 built-in WebGPU/WebGL2 visual systems, 4-way showdown, @aura3d/mcp 14-tool loop, three.js migration &amp; deploy checks.</summary>
   </entry>
   <entry>
     <title>Quickstart: Build a 3D scene with Aura3D 6.4.0</title>
