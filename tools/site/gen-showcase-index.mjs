@@ -69,13 +69,14 @@ function guideDescription(g) {
 
 function guideFaq(g, tech, genre) {
   const topCapNames = tech.capabilities.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ");
-  const firstMod = tech.keyModules[0]?.path ?? g.guide.source;
+  const otherMod = tech.keyModules.find((m) => m.path !== g.guide.source)?.path;
+  const sourceMention = otherMod ? `${g.guide.source} and ${otherMod}` : g.guide.source;
   return [
     [`How do I play ${g.title} in the browser?`, `Open ${origin}${g.url} in any desktop or mobile browser supporting WebGPU or WebGL2. ${tech.controlsSummary}`],
     [`What makes ${g.title} different from other ${genre.toLowerCase()} demos?`, `${unescapeHtml(g.text)} ${g.guide.summary}`],
     [`Which Aura3D engine features power ${g.title}?`, `${g.title} runs on Aura3D ${scaffoldVersion}'s standalone WebGPU/WebGL2 renderer across ${tech.moduleCount} TypeScript modules (${tech.totalLines.toLocaleString("en-US")} lines), using ${topCapNames || "Aura3D's declarative scene and simulation APIs"}.`],
     [`Does ${g.title} support hands-free ?autoplay=1 verification?`, `Yes. Append ?autoplay=1 to ${origin}${g.url} and the built-in AI driver plays through a run automatically—useful both as a live browser demo and for deterministic headless Chrome CI regression tests.`],
-    [`Where is the TypeScript source code for ${g.title}?`, `All ${tech.moduleCount} modules live in the MIT-licensed Aura3D repository on GitHub, starting with ${firstMod} and ${g.guide.source}.`],
+    [`Where is the TypeScript source code for ${g.title}?`, `All ${tech.moduleCount} modules live in the MIT-licensed Aura3D repository on GitHub, starting with ${sourceMention}.`],
   ];
 }
 
