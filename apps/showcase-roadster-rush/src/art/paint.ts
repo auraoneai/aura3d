@@ -18,7 +18,7 @@ function paintOverride(tint: string | null, rim: { color: string; power: number;
     roughness: 0.18,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
-    envMapIntensity: 1.25
+    envMapIntensity: 0.78
   });
   return {
     ...(tint !== null ? { color: tint, colorMode: "multiply" as const } : {}),
@@ -36,7 +36,7 @@ function paintOverride(tint: string | null, rim: { color: string; power: number;
  * while inheriting multi-lobe clearcoat flake speculars and warm silhouette rim.
  */
 export function apexHeroPaint(retextured = true): readonly AuraModelMaterialOverride[] {
-  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: APEX_PALETTE.tangerine, power: 3.0, intensity: 0.74 })];
+  return [paintOverride(retextured ? null : APEX_HERO_TINT, { color: APEX_PALETTE.tangerine, power: 4.2, intensity: 0.28 })];
 }
 
 /** Sky-lane rival: graphite clearcoat with the reserved rival red on the rim (AO-A2). */
@@ -67,7 +67,7 @@ export function apexTrafficPaint(vehicleType: string): readonly AuraModelMateria
       clearcoat: cfg.clearcoat,
       clearcoatRoughness: cfg.clearcoatRoughness,
       ...(base.envMapIntensity !== undefined ? { envMapIntensity: base.envMapIntensity } : {}),
-      rim: { color: "#ffb272", power: 3.8, intensity: cfg.rimIntensity }
+      rim: { color: "#ffd2a6", power: 4.2, intensity: Number((cfg.rimIntensity * 0.55).toFixed(2)) }
     }
   ];
 }
@@ -92,8 +92,8 @@ export function apexCanopyGlassMaterial(): AuraMaterialSpec {
     attenuationDistance: 0.55,
     dispersion: 0.03,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.48
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 0.68
   });
 }
 

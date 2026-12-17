@@ -25,12 +25,12 @@
       {
         "type": "hemisphere",
         "shadow": false,
-        "intensity": 0.16
+        "intensity": 0.2
       },
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 5.5
+        "intensity": 2.5
       },
       {
         "type": "point",

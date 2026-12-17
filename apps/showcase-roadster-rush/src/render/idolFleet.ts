@@ -110,7 +110,7 @@ export const HALF_TURN_MAT3 = [-1, 0, 0, 0, 1, 0, 0, 0, -1] as const;
 
 /** Hero: 6.1.4 liquid-lacquer clearcoat over baked cobalt+tangerine albedo + warm golden-hour sunset rim. */
 export function idolHeroPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.14, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.95, rim: { color: "#ff9b48", power: 3.2, intensity: 0.62 } }];
+  return [{ metallic: 0.14, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.68, rim: { color: "#ffd2a6", power: 4.2, intensity: 0.26 } }];
 }
 
 /** Sky-lane rivals: crisp clearcoat graphite with reserved rival-red rim (AO-A2). */
@@ -120,7 +120,7 @@ export function idolRivalPaint(): readonly AuraModelMaterialOverride[] {
 
 /** Traffic: 6.1.4 liquid-lacquer clearcoat and warm sunset rim; preserves baked texture detail while catching skyway reflections. */
 export function idolTrafficPaint(): readonly AuraModelMaterialOverride[] {
-  return [{ metallic: 0.08, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.95, rim: { color: "#ffb272", power: 3.2, intensity: 0.42 } }];
+  return [{ metallic: 0.08, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 0.65, rim: { color: "#ffd2a6", power: 4.0, intensity: 0.22 } }];
 }
 
 /**

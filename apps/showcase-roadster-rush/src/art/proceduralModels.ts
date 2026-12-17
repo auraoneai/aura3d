@@ -253,8 +253,8 @@ export const APEX_PROCEDURAL_MATERIALS = {
       roughness: 0.18,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
-      envMapIntensity: 1.25,
-      rim: { color: "#ff9b48", power: 3.0, intensity: 0.68 }
+      envMapIntensity: 0.78,
+      rim: { color: "#ffd2a6", power: 4.2, intensity: 0.28 }
     }),
   heroTangerinePaint: () =>
     material.carPaint({
@@ -284,8 +284,8 @@ export const APEX_PROCEDURAL_MATERIALS = {
       metalness: 0.08,
       ior: 1.52,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.35
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 0.68
     }),
   forgedAlloyMetal: () =>
     material.studioMetal({

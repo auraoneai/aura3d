@@ -24,17 +24,17 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 2.4
+        "intensity": 1.85
       },
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 0.6
+        "intensity": 0.55
       },
       {
         "type": "hemisphere",
         "shadow": false,
-        "intensity": 0.6
+        "intensity": 0.55
       }
     ],
     "hasAmbient": false,

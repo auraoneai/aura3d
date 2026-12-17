@@ -48,7 +48,7 @@ export const APEX_SUN = { elevationDeg: 7, azimuthDeg: 175 } as const;
  * edges). Disc, corona, lens flare, sky and tower glint stay on APEX_SUN (the classic "sun cheat": the light is not where the
  * sun is drawn). Per row: `key` below.
  */
-export const APEX_KEY = { elevationDeg: 25, azimuthDeg: 164 } as const;
+export const APEX_KEY = { elevationDeg: 40, azimuthDeg: 142 } as const;
 /** Aura3D 5.7.2 texel-locked directional shadow rig for APEX_KEY: calibrated PCF softness + road-ahead ortho fit. */
 export const APEX_KEY_SHADOW = {
   cascades: 3,
@@ -71,8 +71,8 @@ export const APEX_SCENE_FOG_RANGE = {
 
 /** Own grade (AO-P1): one grade stage, written through the look's grade override. */
 export const APEX_GRADE = { contrast: 1.2, saturation: 1.3 } as const;
-/** 6.0 uplift: vibrance on the HDR grade (patched with the time-of-day white balance), so the paint and sky carry colour. */
-export const APEX_VIBRANCE = 0.35;
+/** 6.0 uplift: vibrance on the HDR grade (patched with the time-of-day white balance), keeping sunset vivid without orange clipping. */
+export const APEX_VIBRANCE = 0.14;
 /**
  * Racer bloom (AO-P2; 6.0 uplift): production strength so brake bars, sky halos, bolts, plumes and the sun corona glow.
  * The bloom node keeps `antiBlowout`; its `maxIntensity` (the bloom-input luminance clamp) is 10, because a cap near the
@@ -81,7 +81,7 @@ export const APEX_VIBRANCE = 0.35;
 export const APEX_BLOOM = { intensity: 0.82, threshold: 0.84, scatter: 0.62 } as const;
 /** High-tier post (AO-P3, AO-P4): motion blur strength and god-ray density; both off on reduced motion or below High. */
 export const APEX_MOTION_BLUR = 0.18;
-export const APEX_GOD_RAY_DENSITY = 0.06;
+export const APEX_GOD_RAY_DENSITY = 0.02;
 /** Output-overlay flashes (AO-P4): crash warm, rocket cyan; peak never above 0.3 (PRD §6.3 reduced flash). */
 export const APEX_FLASH_PEAK = 0.3;
 
@@ -129,15 +129,15 @@ export const APEX_LOOK: readonly [ApexLookRow, ApexLookRow, ApexLookRow] = [
     hdri: APEX_IBL_HDRI,
     // GU47 phase 4: IBL 1.0 -> 0.8, fill 0.6 -> 0.5, key 3.1 -> 3.6, so the key/ambient ratio lets the cast shadows read
     environmentIntensity: 0.8,
-    sun: { elevationDeg: 7, azimuthDeg: 175, color: "#ff9a4f", intensity: 2.85 },
+    sun: { elevationDeg: 7, azimuthDeg: 175, color: "#ffe1c9", intensity: 1.65 },
     key: { ...APEX_KEY },
-    fill: { color: "#8ea2e0", intensity: 0.5 },
-    fog: { color: "#c98a6a", ...APEX_FOG_RANGE },
+    fill: { color: "#92a9e6", intensity: 0.5 },
+    fog: { color: "#6c6c94", ...APEX_FOG_RANGE },
     post: "cinematic-film",
-    grade: { ...APEX_GRADE, temperature: 0.18, tint: 0.02 },
+    grade: { ...APEX_GRADE, temperature: 0.02, tint: 0.01 },
     bloom: { ...APEX_BLOOM },
-    dome: { horizon: "#ff8a3d", mid: "#6a4fa8", top: "#1f3fa8", sun: "#ffb066", glow: "#ff7a3a" },
-    signature: { hazeColor: "#6f6a86", windowSpecks: 0.25, sodium: 0, headlights: 0, tailGain: 1 }
+    dome: { horizon: "#d88a64", mid: "#534ca6", top: "#1a389c", sun: "#ffe6c8", glow: "#b87454" },
+    signature: { hazeColor: "#5c6082", windowSpecks: 0.25, sodium: 0, headlights: 0, tailGain: 1 }
   },
   {
     id: "dusk",
@@ -145,14 +145,14 @@ export const APEX_LOOK: readonly [ApexLookRow, ApexLookRow, ApexLookRow] = [
     sky: "apex-bluehour-dome",
     hdri: APEX_IBL_HDRI,
     environmentIntensity: 0.48,
-    sun: { elevationDeg: 3.5, azimuthDeg: 175, color: "#ff6a3a", intensity: 2.0 },
-    key: { elevationDeg: 13, azimuthDeg: 168 },
-    fill: { color: "#6f84d0", intensity: 0.45 },
-    fog: { color: "#4a4778", ...APEX_FOG_RANGE },
+    sun: { elevationDeg: 3.5, azimuthDeg: 175, color: "#ffc29e", intensity: 1.15 },
+    key: { elevationDeg: 28, azimuthDeg: 148 },
+    fill: { color: "#748ad4", intensity: 0.45 },
+    fog: { color: "#3f4270", ...APEX_FOG_RANGE },
     post: "cinematic-film",
-    grade: { ...APEX_GRADE, temperature: 0.02, tint: 0.03 },
+    grade: { ...APEX_GRADE, temperature: -0.02, tint: 0.01 },
     bloom: { ...APEX_BLOOM },
-    dome: { horizon: "#f2703a", mid: "#3c2f86", top: "#14246e", sun: "#ff7a3e", glow: "#ff8a3d" },
+    dome: { horizon: "#c46d4c", mid: "#352e82", top: "#132268", sun: "#ffbe8c", glow: "#c8784e" },
     signature: { hazeColor: "#3a3a62", windowSpecks: 0.6, sodium: 0.35, headlights: 1, tailGain: 1.35 }
   },
   {

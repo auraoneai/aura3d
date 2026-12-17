@@ -37,7 +37,7 @@ void main() {
   float up = max(d.y, 0.0);
   vec3 col = mix(mid, top, smoothstep(0.06, 0.62, up));
   float sunSide = 0.55 + 0.45 * a3dSaturate(dot(normalize(vec2(d.x, d.z) + 1e-5), normalize(sunDirXZ + 1e-5)));
-  float band = (1.0 - smoothstep(0.0, 0.105, up)) * sunSide;
+  float band = (1.0 - smoothstep(0.0, 0.075, up)) * sunSide * 0.72;
   col = mix(col, horizon, band);
   col = mix(col, horizon * 0.35, 1.0 - smoothstep(-0.08, 0.0, d.y));
 
@@ -51,17 +51,17 @@ void main() {
   vec3 lightTint = mix(sunTintLin, moonTint, nightAmount);
   float dens = smoothstep(0.5, 0.76, n) * smoothstep(0.0, 0.14, d.y) * (1.0 - nightAmount * 0.72);
   float lit = a3dSaturate(0.55 + (n - n2) * 5.0);
-  vec3 cloud = mix(mid * 0.55, lightTint * 1.25, lit);
-  col = mix(col, cloud, dens * 0.82);
+  vec3 cloud = mix(mid * 0.62, lightTint * 0.88, lit);
+  col = mix(col, cloud, dens * 0.78);
 
-  // sun disc, a bloom-sized corona (the racer bloom's 0.85 threshold catches the inner glow only) and horizon haze
+  // sun disc, a controlled golden corona (keeps bloom & SSR clean without an orange fireball) and horizon haze
   // (the sun turns into a dim moon at night)
   float sunPower = 1.0 - nightAmount * 0.82;
-  float disc = a3dSunDisc(d, sunDir, 0.04);
-  float glow = a3dSunGlow(d, sunDir, 34.0);
-  float wide = a3dSunGlow(d, sunDir, 6.0);
-  col += lightTint * (disc * 2.6 + glow * 0.8 + wide * 0.2) * sunPower;
-  col += a3dHorizonHaze(d, lightTint * 0.3, 0.09) * (1.0 - nightAmount * 0.7);
+  float disc = a3dSunDisc(d, sunDir, 0.036);
+  float glow = a3dSunGlow(d, sunDir, 38.0);
+  float wide = a3dSunGlow(d, sunDir, 8.0);
+  col += lightTint * (disc * 1.15 + glow * 0.32 + wide * 0.06) * sunPower;
+  col += a3dHorizonHaze(d, lightTint * 0.12, 0.065) * (1.0 - nightAmount * 0.7);
 
   // sodium city glow rising from under the horizon (strongest at night) and stars by night
   col += a3dSrgbToLinear(cityGlow) * (1.0 - smoothstep(0.0, 0.08, abs(d.y))) * (0.1 + nightAmount * 0.6);
@@ -98,7 +98,7 @@ fn starField(d: vec3<f32>) -> f32 {
   let up = max(d.y, 0.0);
   var col = mix(mid, top, smoothstep(0.06, 0.62, up));
   let sunSide = 0.55 + 0.45 * a3dSaturate(dot(normalize(vec2<f32>(d.x, d.z) + vec2<f32>(1e-5)), normalize(aura.u_sunDirXZ + vec2<f32>(1e-5))));
-  let band = (1.0 - smoothstep(0.0, 0.105, up)) * sunSide;
+  let band = (1.0 - smoothstep(0.0, 0.075, up)) * sunSide * 0.72;
   col = mix(col, horizon, band);
   col = mix(col, horizon * 0.35, 1.0 - smoothstep(-0.08, 0.0, d.y));
 
@@ -111,15 +111,15 @@ fn starField(d: vec3<f32>) -> f32 {
   let lightTint = mix(sunTintLin, moonTint, aura.u_nightAmount);
   let dens = smoothstep(0.5, 0.76, n) * smoothstep(0.0, 0.14, d.y) * (1.0 - aura.u_nightAmount * 0.72);
   let lit = a3dSaturate(0.55 + (n - n2) * 5.0);
-  let cloud = mix(mid * 0.55, lightTint * 1.25, lit);
-  col = mix(col, cloud, dens * 0.82);
+  let cloud = mix(mid * 0.62, lightTint * 0.88, lit);
+  col = mix(col, cloud, dens * 0.78);
 
   let sunPower = 1.0 - aura.u_nightAmount * 0.82;
-  let disc = a3dSunDisc(d, aura.u_sunDir, 0.04);
-  let glow = a3dSunGlow(d, aura.u_sunDir, 34.0);
-  let wide = a3dSunGlow(d, aura.u_sunDir, 6.0);
-  col = col + lightTint * (disc * 2.6 + glow * 0.8 + wide * 0.2) * sunPower;
-  col = col + a3dHorizonHaze(d, lightTint * 0.3, 0.09) * (1.0 - aura.u_nightAmount * 0.7);
+  let disc = a3dSunDisc(d, aura.u_sunDir, 0.036);
+  let glow = a3dSunGlow(d, aura.u_sunDir, 38.0);
+  let wide = a3dSunGlow(d, aura.u_sunDir, 8.0);
+  col = col + lightTint * (disc * 1.15 + glow * 0.32 + wide * 0.06) * sunPower;
+  col = col + a3dHorizonHaze(d, lightTint * 0.12, 0.065) * (1.0 - aura.u_nightAmount * 0.7);
 
   col = col + a3dSrgbToLinear(aura.u_cityGlow) * (1.0 - smoothstep(0.0, 0.08, abs(d.y))) * (0.1 + aura.u_nightAmount * 0.6);
   col = col + vec3<f32>(0.8, 0.88, 1.0) * starField(d) * aura.u_nightAmount * (1.0 - dens);

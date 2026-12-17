@@ -22,28 +22,28 @@ export const surfaces: AuraAssetMap<typeof definitions> = defineAuraAssets(defin
 
 /** Deck tiling (AO-M2): 6 x 95 repeats over the 24 x 380 m deck, i.e. one 4 m tile. */
 export const ASPHALT_REPEAT: readonly [number, number] = [6, 95];
-export const ASPHALT_ROUGHNESS = 0.40;
+export const ASPHALT_ROUGHNESS = 0.72;
 /** Minimum micro-roughness floor on wet wheel ruts to suppress grazing sun-glare pixel aliasing and specular blowout. */
-export const ASPHALT_MIN_MICRO_ROUGHNESS = 0.22;
+export const ASPHALT_MIN_MICRO_ROUGHNESS = 0.34;
 /** Barrier tiling along the 380 m run. */
 export const CONCRETE_REPEAT: readonly [number, number] = [95, 1];
 
 /**
- * The PBR deck: damp satin dark charcoal aggregate asphalt (effective roughness ~0.298 with apexAsphaltRoughness
- * mean 0.745, sitting inside the per-pixel SSR band so sunset sky, guardrails, traffic, headlights, and crimson
- * brake taillights mirror cleanly across the highway deck without forming a blinding grazing sun fireball).
+ * The PBR deck: weathered satin dark charcoal aggregate asphalt (effective roughness ~0.54 with apexAsphaltRoughness
+ * mean 0.745, catching subtle blue-hour twilight sky & traffic light sheen without creating a blinding orange
+ * grazing sun mirror stripe down the right highway lanes).
  */
 export function asphaltMaterial(): ReturnType<typeof material.pbr> {
   const scale = ASPHALT_REPEAT;
   return material.pbr({
-    color: "#272b36",
+    color: "#2a2f3b",
     roughness: Math.max(ASPHALT_MIN_MICRO_ROUGHNESS, ASPHALT_ROUGHNESS),
-    metalness: 0.04,
+    metalness: 0.02,
     clearcoat: 0,
-    envMapIntensity: 0.55,
+    envMapIntensity: 0.28,
     texture: surfaces.apexAsphaltColor,
     normal: surfaces.apexAsphaltNormal,
-    normalScale: 0.48,
+    normalScale: 0.56,
     roughnessMap: surfaces.apexAsphaltRoughness,
     texTransforms: { baseColor: { scale }, normal: { scale }, metallicRoughness: { scale } }
   });
@@ -111,8 +111,8 @@ void main() {
   float energyNorm = (specExp + 8.0) / 70.0;
   float sunSpec = pow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * rutSunGain;
   float fresnel = pow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.04 + 0.16 * polish);
-  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 0.22);
+  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.04 + 0.14 * polish);
+  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 0.045);
 
   float fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
   vec3 glaze = (skyCol + sunCol) * fade * polish;
@@ -160,8 +160,8 @@ const RUT_WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl
   let energyNorm = (specExp + 8.0) / 70.0;
   let sunSpec = a3dPow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * aura.u_rutSunGain;
   let fresnel = a3dPow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.04 + 0.16 * polish);
-  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 0.22);
+  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.04 + 0.14 * polish);
+  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 0.045);
 
   let fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
   let glaze = (skyCol + sunCol) * fade * polish;
@@ -177,7 +177,7 @@ export function asphaltRutSpec(): CustomSpec {
       rutSkyColor: { type: "vec3", value: [0.18, 0.36, 0.78] },
       rutSunColor: { type: "vec3", value: [1.0, 0.58, 0.26] },
       rutSunDir: { type: "vec3", value: [0.08, 0.14, -0.987] },
-      rutSunGain: { type: "f32", value: 0.032 }
+      rutSunGain: { type: "f32", value: 0.010 }
     },
     transparent: true,
     depthWrite: false,
