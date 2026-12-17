@@ -262,6 +262,21 @@ main a.genre-chip[aria-pressed="true"] { border-color: var(--accent-line); backg
 .guide-how { display: grid; gap: 36px; scroll-margin-top: var(--site-nav-h); }
 .guide-how-copy > p { max-width: 58ch; margin-top: 20px; color: var(--ink-2); }
 .guide-how-copy > .source { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 16px; }
+.guide-controls { max-width: 58ch; margin-top: 14px; color: var(--ink-2); font-size: var(--type-small); line-height: 1.55; }
+.guide-controls strong { color: var(--ink-1); font-weight: 500; }
+.guide-tech-head > p { max-width: 62ch; margin-top: 12px; color: var(--ink-2); }
+.guide-tech-grid { display: grid; gap: 36px; margin-top: 28px; }
+.guide-subsystems h3, .guide-modules h3 { font-size: var(--type-small); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); margin-bottom: 14px; }
+.guide-subsystems ul, .guide-modules ul { border-top: 1px solid var(--line-mid); }
+.guide-subsystems li { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.guide-subsystems li strong { display: block; font-weight: 500; color: var(--ink); }
+.guide-subsystems li p { margin-top: 6px; color: var(--ink-2); font-size: var(--type-small); line-height: 1.5; max-width: 60ch; }
+.guide-subsystems li .text-link { display: inline-block; margin-top: 8px; font-size: var(--type-small); color: var(--accent); }
+.guide-modules li { display: grid; gap: 4px; padding-block: 14px; border-bottom: 1px solid var(--line); }
+.guide-modules li a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.guide-modules li a:hover { text-decoration: underline; }
+.guide-modules li span { color: var(--ink-2); font-size: var(--type-small); }
+@media (min-width: 960px) { .guide-tech-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: start; } }
 .source-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); font-weight: 500; }
 main a.source-link:hover { color: var(--ink); }
 .source-path { color: var(--ink-3); font-size: var(--type-caption); overflow-wrap: anywhere; }

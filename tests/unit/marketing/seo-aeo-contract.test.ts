@@ -444,7 +444,7 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     }
 
     const indexNow = resolveIndexNowConfig(ORIGIN);
-    expect(indexNow.host).toBe("aura3d.auraone.ai");
+    expect(indexNow.host).toBe("auraone.ai");
     expect(indexNow.key).toMatch(/^[a-z0-9]{32}$/i);
     expect(indexNow.keyLocation).toBe(`${ORIGIN}/${indexNow.key}.txt`);
     expect(readFileSync(join(PUBLIC_DIR, "indexnow-key.txt"), "utf8").trim()).toBe(indexNow.key);

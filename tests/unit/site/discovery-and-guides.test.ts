@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 // Discovery files (sitemap, robots, llms.txt) and the long-form docs guides that answer engines quote.
 const root = process.cwd();
-const ORIGIN = "https://aura3d.auraone.ai";
+const ORIGIN = "https://auraone.ai/aura3d";
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
 const text = (html: string) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ")
   .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();

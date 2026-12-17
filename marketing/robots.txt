@@ -209,4 +209,4 @@ Disallow: /src/
 Disallow: /*.map$
 Disallow: /*route-health.json$
 
-Sitemap: https://aura3d.auraone.ai/sitemap.xml
+Sitemap: https://auraone.ai/aura3d/sitemap.xml

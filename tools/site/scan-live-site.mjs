@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { loadDeprecatedNames, scanText } from "./stale-rules.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const origin = (process.argv[2] ?? "https://aura3d.auraone.ai").replace(/\/+$/, "");
+const origin = (process.argv[2] ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const canonical = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
 const deprecatedNames = loadDeprecatedNames(repoRoot);
 
@@ -20,7 +20,9 @@ async function get(url) {
 
 const sitemap = await get(`${origin}/sitemap.xml`);
 // The sitemap lists absolute production URLs; map them onto the origin being scanned so a preview deployment can be checked too.
-const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => `${origin}${new URL(m[1].trim()).pathname}`);
+const basePath = new URL(origin).pathname.replace(/\/+$/, "");
+const stripBase = (p) => (basePath && p.startsWith(basePath) ? (p.slice(basePath.length) || "/") : p);
+const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => `${origin}${stripBase(new URL(m[1].trim()).pathname)}`);
 urls.push(`${origin}/llms.txt`, `${origin}/llms-full.txt`);
 
 let pagesWithProblems = 0;
@@ -36,7 +38,7 @@ for (const url of urls) {
   }
   total += 1;
   // docs/migration/* is exempt from the stale-version rules by definition (matches marketing/scripts/check-site.mjs).
-  if (new URL(url).pathname.startsWith("/docs/migration/")) continue;
+  if (stripBase(new URL(url).pathname).startsWith("/docs/migration/")) continue;
   const kind = url.endsWith(".txt") ? "text" : "html";
   const violations = scanText(body, { kind, canonical, deprecatedNames });
   if (violations.length > 0) {

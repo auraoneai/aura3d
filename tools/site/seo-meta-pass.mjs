@@ -27,7 +27,7 @@ import { interactiveExamples } from "./interactive-examples.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CHECK = process.argv.includes("--check");
-const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://aura3d.auraone.ai").replace(/\/+$/, "");
+const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const VERSION = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
 const catalog = JSON.parse(readFileSync(join(repoRoot, "tools", "site", "games.catalog.json"), "utf8"));
 const genreLabel = (key) => catalog.genres[key] ?? key;
@@ -77,7 +77,7 @@ const PUBLISHER_ORG = {
     url: "https://auraone.ai",
     sameAs: ["https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
   },
-  sameAs: ["https://github.com/auraoneai/aura3d", "https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
+  sameAs: ["https://github.com/auraoneai/aura3d", "https://www.npmjs.com/package/@aura3d/engine"],
 };
 
 const MIN_TITLE = 25;

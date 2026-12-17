@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const marketingDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(marketingDir, "dist");
-const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://aura3d.auraone.ai").replace(/\/+$/, "");
+const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
+const BASE_PATH = new URL(ORIGIN).pathname.replace(/\/+$/, "");
 const SKIP = new Set(["node_modules", "assets", "aura-assets", "aura-decoders", "aura-environments", "models", "hdri", "packs", "probes", "luts"]);
 const MARK = "aura3d-breadcrumbs";
 
@@ -47,7 +48,9 @@ for (const file of htmlFiles(dist)) {
   const canonical = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i)?.[1];
   if (!canonical?.startsWith(ORIGIN)) continue;
   if (/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex/i.test(html)) continue;
-  const items = trail(new URL(canonical).pathname, html);
+  const rawPath = new URL(canonical).pathname;
+  const routePath = BASE_PATH && rawPath.startsWith(BASE_PATH) ? (rawPath.slice(BASE_PATH.length) || "/") : rawPath;
+  const items = trail(routePath, html);
   if (!items) continue;
   const ld = {
     "@context": "https://schema.org",

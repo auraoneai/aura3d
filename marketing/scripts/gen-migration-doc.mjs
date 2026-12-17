@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const marketingDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(marketingDir, "..");
-const ORIGIN = "https://aura3d.auraone.ai";
+const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const SOURCE_REPO = "https://github.com/auraoneai/aura3d/blob/main";
 const SOURCE = "docs/migration/4-to-5.md";
 const OUTPUT = join(marketingDir, "docs", "migration", "4-to-5.html");

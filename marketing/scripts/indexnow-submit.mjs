@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Submit all live canonical sitemap URLs for https://aura3d.auraone.ai to IndexNow.
+// Submit all live canonical sitemap URLs for https://auraone.ai/aura3d to IndexNow.
 // Reads the active key from marketing/public/indexnow-key.txt (and verifies parity with /<key>.txt).
 // Usage:
-//   node marketing/scripts/indexnow-submit.mjs [--dry-run] [--origin https://aura3d.auraone.ai]
+//   node marketing/scripts/indexnow-submit.mjs [--dry-run] [--origin https://auraone.ai/aura3d]
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ const marketingDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(marketingDir, "public");
 const ORIGIN = (process.argv.includes("--origin")
   ? process.argv[process.argv.indexOf("--origin") + 1]
-  : process.env.AURA3D_SITE_URL ?? "https://aura3d.auraone.ai").replace(/\/+$/, "");
+  : process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const DRY_RUN = process.argv.includes("--dry-run");
 
 export function resolveIndexNowConfig(origin = ORIGIN) {

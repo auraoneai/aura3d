@@ -10,7 +10,7 @@ import { gameGuidePath } from "../../tools/site/game-guide.mjs";
 
 const marketingDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(marketingDir, "..");
-const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://aura3d.auraone.ai").replace(/\/+$/, "");
+const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const CHECK = process.argv.includes("--check");
 
 const AI_CRAWLERS = [
@@ -105,6 +105,8 @@ if (CHECK) {
   const key = readFileSync(indexNowPath, "utf8").trim();
   const namedKeyPath = join(dist, `${key}.txt`);
   if (!existsSync(namedKeyPath) || readFileSync(namedKeyPath, "utf8").trim() !== key) fail(`IndexNow key file ${key}.txt missing or mismatched`);
+  const feedPath = join(dist, "feed.xml");
+  if (!existsSync(feedPath)) fail("missing built feed.xml");
   for (const route of Object.keys(MANIFEST)) {
     if (!existsSync(builtPath(route))) fail(`missing built page: ${route}`);
     if (!llms.includes(`](${ORIGIN}${route})`)) fail(`llms-full.txt omits ${route}`);
@@ -251,11 +253,52 @@ const llms = readFileSync(join(marketingDir, "content", "llms-core.txt"), "utf8"
   .replaceAll("{{ORIGIN}}", ORIGIN)
   .replaceAll("{{LASTMOD}}", LASTMOD_MAX.slice(0, 10));
 
+// ---- feed.xml (Atom 1.0 discovery feed for guides and game breakdowns) -----
+
+const xmlEsc = (s = "") =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const feedRoutes = [
+  ...docRoutes,
+  ...showcaseRoutes,
+].sort((a, b) => (LASTMOD[b] ?? "").localeCompare(LASTMOD[a] ?? "") || a.localeCompare(b));
+
+const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Aura3D Guides, Releases &amp; Game Engineering</title>
+  <subtitle>Technical documentation, WebGPU/WebGL2 benchmarks, and browser 3D game breakdowns from Aura3D (AuraOne, Inc.).</subtitle>
+  <id>${ORIGIN}/feed.xml</id>
+  <link href="${ORIGIN}/feed.xml" rel="self" type="application/atom+xml" />
+  <link href="${ORIGIN}/" rel="alternate" type="text/html" />
+  <updated>${LASTMOD_MAX.slice(0, 10)}T00:00:00Z</updated>
+  <author>
+    <name>Aura3D by AuraOne, Inc.</name>
+    <uri>https://auraone.ai</uri>
+  </author>
+${feedRoutes.map((route) => {
+  const { title, description } = pageMeta(MANIFEST[route].source);
+  const updated = (LASTMOD[route] ?? LASTMOD_MAX).slice(0, 10);
+  return `  <entry>
+    <title>${xmlEsc(title || route)}</title>
+    <id>${ORIGIN}${route}</id>
+    <link href="${ORIGIN}${route}" rel="alternate" type="text/html" />
+    <updated>${updated}T00:00:00Z</updated>
+    <summary>${xmlEsc(description || title || route)}</summary>
+  </entry>`;
+}).join("\n")}
+</feed>
+`;
+
 // ---- write marketing files + identical repo-root copies --------------------
 
 const outputs = [
   [join(marketingDir, "robots.txt"), robots],
   [join(marketingDir, "sitemap.xml"), sitemap],
+  [join(marketingDir, "public", "feed.xml"), feedXml],
   [llmsPath, llms],
   [llmsFullPath, llmsFull],
   [join(marketingDir, "public", ".well-known", "llms.txt"), llms],
@@ -263,6 +306,7 @@ const outputs = [
   [join(repoRoot, "robots.txt"), robots],
   [join(repoRoot, "sitemap.xml"), sitemap],
   [join(repoRoot, "public", "sitemap.xml"), sitemap],
+  [join(repoRoot, "public", "feed.xml"), feedXml],
   [join(repoRoot, "llms.txt"), llms],
   [join(repoRoot, "llms-full.txt"), llmsFull],
   [join(repoRoot, "public", "llms.txt"), llms],

@@ -140,4 +140,4 @@ pinning a lower tier.
 - [Texture compression](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/texture-compression.md)
 - [Geometry, instancing, LOD, text](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/geometry-instancing-lod-text.md)
 - [Scatter and merge](https://github.com/auraoneai/aura3d/blob/main/docs/api/scatter-merge.md)
-- [Deployment](https://aura3d.auraone.ai/docs/deployment)
+- [Deployment](https://auraone.ai/aura3d/docs/deployment)

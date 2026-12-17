@@ -146,7 +146,7 @@ lighting you evaluate materials and silhouettes against.
 - [Boundaries](../aura3d-core/references/boundaries.md)
 - [Asset workflow](https://github.com/auraoneai/aura3d/blob/main/docs/agents/asset-workflow.md)
 - [Asset selection](https://github.com/auraoneai/aura3d/blob/main/docs/agents/asset-selection.md)
-- [Assets docs](https://aura3d.auraone.ai/docs/assets)
+- [Assets docs](https://auraone.ai/aura3d/docs/assets)
 - [Previewing assets under a look](references/preview-under-look.md)
 - [Generate, convert and post-process](references/generate-convert-post.md)
 - [CLI reference](https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-reference.md)

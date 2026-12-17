@@ -1,6 +1,6 @@
-// Single canonical Schema.org entity graph & XSS-safe JSON-LD serializer for https://aura3d.auraone.ai.
+// Single canonical Schema.org entity graph & XSS-safe JSON-LD serializer for https://auraone.ai/aura3d.
 // Eliminates duplicate inline Organization nodes across pages and guarantees zero @id collisions.
-export const ORIGIN = "https://aura3d.auraone.ai";
+export const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 export const ORG_ID = `${ORIGIN}/#organization`;
 export const WEBSITE_ID = `${ORIGIN}/#website`;
 export const SOFTWARE_ID = `${ORIGIN}/#software`;
@@ -9,8 +9,8 @@ export const SAME_AS = [
   "https://github.com/auraoneai/aura3d",
   "https://www.npmjs.com/package/@aura3d/engine",
   "https://www.npmjs.com/package/@aura3d/cli",
+  "https://www.npmjs.com/package/@aura3d/mcp",
   "https://www.npmjs.com/package/create-aura3d",
-  "https://auraone.ai",
 ];
 
 export const OFFERS = [
@@ -131,7 +131,7 @@ export function softwareApplicationNode(version, image = `${ORIGIN}/store-assets
       "Static and headless-Chromium deploy checks",
     ],
     publisher: { "@id": ORG_ID },
-    sameAs: SAME_AS.slice(0, 4),
+    sameAs: SAME_AS,
   };
 }
 

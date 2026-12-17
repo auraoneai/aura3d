@@ -281,7 +281,7 @@
         ["Aura3D: the verify loop", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verify-loop.md"],
         ["Aura3D: new-game checklist", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/new-game-checklist.md"],
         ["Aura3D: claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
-        ["Aura3D llms.txt", "https://aura3d.auraone.ai/llms.txt"]
+        ["Aura3D llms.txt", "https://auraone.ai/aura3d/llms.txt"]
       ],
       "related": [
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
@@ -467,7 +467,7 @@
       ],
       "sources": [
         ["Aura3D: @aura3d/react package README", "https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md"],
-        ["Aura3D: TypeScript scene API", "https://aura3d.auraone.ai/docs/api"],
+        ["Aura3D: TypeScript scene API", "https://auraone.ai/aura3d/docs/api"],
         ["Aura3D: Claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"]
       ],
       "related": [
@@ -716,7 +716,7 @@
         ["Is there a per-view fee or SaaS seat charge for hosting Aura3D product viewers?", "No. All Aura3D packages are MIT licensed and build to ordinary static files you host anywhere with zero per-seat or per-impression fees."]
       ],
       "sources": [
-        ["Aura3D: Vesper GT interactive automotive studio", "https://aura3d.auraone.ai/apps/vesper-gt/"],
+        ["Aura3D: Vesper GT interactive automotive studio", "https://auraone.ai/aura3d/apps/vesper-gt/"],
         ["Aura3D: Product viewer comparison evidence", "https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/tagline-check"],
         ["Aura3D: @aura3d/react embedding guide", "https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md"]
       ],
@@ -961,7 +961,7 @@
       "sources": [
         ["Aura3D: CLI asset tools & AI generation", "https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-asset-tools.md"],
         ["Aura3D: Claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
-        ["Aura3D: Build a game with an AI coding agent", "https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai"]
+        ["Aura3D: Build a game with an AI coding agent", "https://auraone.ai/aura3d/docs/build-a-browser-game-with-ai"]
       ],
       "related": [
         ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"],
@@ -1046,7 +1046,7 @@
         ["Aura3D: Game kit (@aura3d/engine/game)", "https://github.com/auraoneai/aura3d/blob/main/docs/api/game-kit.md"],
         ["Aura3D: QA and replay kit", "https://github.com/auraoneai/aura3d/blob/main/docs/api/qa-kit.md"],
         ["Aura3D: Genre kits reference", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/genre-kits.md"],
-        ["Aura3D: Live showcase games", "https://aura3d.auraone.ai/apps/showcase-index/"]
+        ["Aura3D: Live showcase games", "https://auraone.ai/aura3d/apps/showcase-index/"]
       ],
       "related": [
         ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
@@ -1131,7 +1131,7 @@
       "sources": [
         ["Aura3D: Procedural sculpting kernel (@aura3d/engine/sculpt)", "https://github.com/auraoneai/aura3d/blob/main/docs/api/sculpt.md"],
         ["Aura3D: Scene recipes (recipes 8 to 15)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md"],
-        ["Aura3D: The Bellkeeper's Walk showcase notes", "https://aura3d.auraone.ai/games/the-bellkeepers-walk/"]
+        ["Aura3D: The Bellkeeper's Walk showcase notes", "https://auraone.ai/aura3d/games/the-bellkeepers-walk/"]
       ],
       "related": [
         ["/docs/prompt-recipes", "Prompt recipes & scene kits"],

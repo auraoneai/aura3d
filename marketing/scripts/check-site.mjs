@@ -95,7 +95,8 @@ for (const file of htmlFiles) {
 
 // SEO crawl-budget guard: internal parameterized links (?...) and raw .glb links must carry rel="nofollow".
 {
-  const origin = "https://aura3d.auraone.ai";
+  const origin = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
+  const originHost = new URL(origin).origin;
   const auditFiles = [
     ...htmlFiles,
     ...readdirSync(resolve(marketingDir, "public", "games"), { withFileTypes: true })
@@ -119,7 +120,7 @@ for (const file of htmlFiles) {
       } catch {
         continue;
       }
-      if (parsed.origin !== origin) continue;
+      if (parsed.origin !== originHost) continue;
       const needsNofollow = parsed.search.length > 0 || parsed.pathname.toLowerCase().endsWith(".glb");
       if (!needsNofollow) continue;
       const rel = /\brel=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";
@@ -142,10 +143,11 @@ for (const [property, expectedWidth, expectedHeight] of [
     failures.push(`index.html: missing ${property} meta tag`);
     continue;
   }
-  const url = new URL(tag[1], "https://aura3d.auraone.ai");
+  const url = new URL(tag[1], "https://auraone.ai/aura3d/");
+  const relPath = url.pathname.replace(/^\/aura3d\//, "").replace(/^\//, "");
   const candidates = [
-    resolve(marketingDir, "public", url.pathname.slice(1)),
-    resolve(repoRoot, url.pathname.slice(1))
+    resolve(marketingDir, "public", relPath),
+    resolve(repoRoot, relPath)
   ];
   const asset = candidates.find(visibleFiles);
   checkedAssets += 1;

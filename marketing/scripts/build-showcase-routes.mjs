@@ -1088,7 +1088,7 @@ export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir, catal
     }
   }
 
-  const redirectHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/apps/showcase-index/"><meta name="robots" content="noindex, follow"><link rel="canonical" href="https://aura3d.auraone.ai/apps/showcase-index/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Moved: Aura3D browser games</title><script>window.location.replace("/apps/showcase-index/");</script></head><body style="background:#fbfbf8;color:#1a1e26;font-family:sans-serif;padding:24px">Redirecting to <a href="/apps/showcase-index/" style="color:#0e6b7c">Aura3D Showcase Index</a>...</body></html>\n`;
+  const redirectHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/apps/showcase-index/"><meta name="robots" content="noindex, follow"><link rel="canonical" href="https://auraone.ai/aura3d/apps/showcase-index/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Moved: Aura3D browser games</title><script>window.location.replace("/apps/showcase-index/");</script></head><body style="background:#fbfbf8;color:#1a1e26;font-family:sans-serif;padding:24px">Redirecting to <a href="/apps/showcase-index/" style="color:#0e6b7c">Aura3D Showcase Index</a>...</body></html>\n`;
 
   for (const route of retiredPrototypeRoutes) {
     const retiredDir = path.join(distDir, "apps", route);

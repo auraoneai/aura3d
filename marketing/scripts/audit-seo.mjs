@@ -8,7 +8,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-const CANONICAL_ORIGIN = "https://aura3d.auraone.ai";
+const CANONICAL_ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
+const CANONICAL_URL = new URL(CANONICAL_ORIGIN);
+const BASE_PATH = CANONICAL_URL.pathname.replace(/\/+$/, "");
+const stripBase = (p) => (BASE_PATH && p.startsWith(BASE_PATH) ? (p.slice(BASE_PATH.length) || "/") : p);
 const args = process.argv.slice(2);
 const originIdx = args.indexOf("--origin");
 const outIdx = args.indexOf("--out");
@@ -153,6 +156,9 @@ async function run() {
     }
   }
 
+  const feedRes = await fetchText("/feed.xml");
+  if (feedRes.status !== 200 || !feedRes.text.includes("<feed ")) failures.push(`GET /feed.xml failed (HTTP ${feedRes.status})`);
+
   const manifestRes = await fetchText("/site.webmanifest");
   if (manifestRes.status !== 200) failures.push(`GET /site.webmanifest returned HTTP ${manifestRes.status}`);
 
@@ -178,7 +184,7 @@ async function run() {
   };
 
   for (const canonicalUrl of sitemapUrls) {
-    const pathname = new URL(canonicalUrl).pathname;
+    const pathname = stripBase(new URL(canonicalUrl).pathname);
     const isHome = pathname === "/";
     const isDocs = pathname === "/docs/" || pathname.startsWith("/docs/");
     const isMarketing = isHome || isDocs;
@@ -250,7 +256,7 @@ async function run() {
     if (ogUrl !== canonicalUrl) routeFails.push(`og:url mismatch: ${ogUrl}`);
     if (!ogType) routeFails.push("missing og:type");
     if (!ogImage) routeFails.push("missing og:image");
-    else ogImagesToCheck.add(new URL(ogImage).pathname);
+    else ogImagesToCheck.add(stripBase(new URL(ogImage).pathname));
     if (!twCard) routeFails.push("missing twitter:card");
     if (!twImage) routeFails.push("missing twitter:image");
 
@@ -281,7 +287,7 @@ async function run() {
       } catch {
         continue;
       }
-      if (parsed.origin !== CANONICAL_ORIGIN) continue;
+      if (parsed.origin !== CANONICAL_URL.origin) continue;
       const needsNofollow = parsed.search.length > 0 || parsed.pathname.toLowerCase().endsWith(".glb");
       if (!needsNofollow) continue;
       const rel = /\brel=["']([^"']*)["']/i.exec(tag)?.[1] ?? "";

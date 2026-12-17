@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withCaptureVersions, withSocialCard } from "./social-cards.mjs";
 import { gameGuidePath } from "./game-guide.mjs";
+import { inspectAppTechContext } from "./game-tech-context.mjs";
 import { siteFooter, siteHead, siteNav } from "./site-chrome.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -16,7 +17,7 @@ const games = catalog.games.filter((game) => live.has(game.appFolder));
 if (games.length !== inventory.liveGameCount) throw new Error("Gallery and live game counts differ");
 const check = process.argv.includes("--check");
 const scaffoldVersion = JSON.parse(read("packages/create-aura3d/package.json")).version;
-const origin = "https://aura3d.auraone.ai";
+const origin = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const gallery = "/apps/showcase-index/";
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const unescapeHtml = (s) => s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
@@ -66,13 +67,15 @@ function guideDescription(g) {
   return fits[0] ?? g.guide.summary;
 }
 
-function guideFaq(g) {
+function guideFaq(g, tech, genre) {
+  const topCapNames = tech.capabilities.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ");
+  const firstMod = tech.keyModules[0]?.path ?? g.guide.source;
   return [
-    [`How do I play ${g.title}?`, `Open ${origin}${g.url} in a desktop or mobile browser. There is nothing to install or sign up for; the game loads and runs in the page.`],
-    [`Is ${g.title} free?`, `Yes. ${g.title} is free to play in the browser, and Aura3D, the engine it is built on, is MIT licensed on npm.`],
-    [`Can the computer play ${g.title} for me?`, `Yes. Add ?autoplay=1 to the game URL and the game plays itself through a run. Every Aura3D showcase game ships this hands-free mode as a demo and a QA mode.`],
-    [`What engine is ${g.title} built with?`, `Aura3D, a TypeScript engine for browser games and 3D apps with its own WebGPU and WebGL2 renderer. The implementation link above opens the game's own source.`],
-    [`Can I see the source code?`, `Yes. The implementation link on this page opens the file that does the work described above, in the public Aura3D repository on GitHub.`],
+    [`How do I play ${g.title} in the browser?`, `Open ${origin}${g.url} in any desktop or mobile browser supporting WebGPU or WebGL2. ${tech.controlsSummary}`],
+    [`What makes ${g.title} different from other ${genre.toLowerCase()} demos?`, `${unescapeHtml(g.text)} ${g.guide.summary}`],
+    [`Which Aura3D engine features power ${g.title}?`, `${g.title} runs on Aura3D ${scaffoldVersion}'s standalone WebGPU/WebGL2 renderer across ${tech.moduleCount} TypeScript modules (${tech.totalLines.toLocaleString("en-US")} lines), using ${topCapNames || "Aura3D's declarative scene and simulation APIs"}.`],
+    [`Does ${g.title} support hands-free ?autoplay=1 verification?`, `Yes. Append ?autoplay=1 to ${origin}${g.url} and the built-in AI driver plays through a run automatically—useful both as a live browser demo and for deterministic headless Chrome CI regression tests.`],
+    [`Where is the TypeScript source code for ${g.title}?`, `All ${tech.moduleCount} modules live in the MIT-licensed Aura3D repository on GitHub, starting with ${firstMod} and ${g.guide.source}.`],
   ];
 }
 
@@ -89,8 +92,9 @@ function guide(g) {
   const title = `${g.title} | Making the Aura3D game`;
   const url = origin + gameGuidePath(g);
   const description = guideDescription(g);
-  const faq = guideFaq(g);
   const genre = catalog.genres[g.genre];
+  const tech = inspectAppTechContext(root, { appFolder: g.appFolder, title: g.title, genre: g.genre, featuredSource: source });
+  const faq = guideFaq(g, tech, genre);
   const related = games.filter((o) => o.genre === g.genre && o !== g).slice(0, 3);
   const record = { "@context": "https://schema.org", "@type": "WebPage", "@id": `${url}#webpage`, name: title, url, description,
     publisher: { "@id": `${origin}/#organization` },
@@ -126,7 +130,15 @@ ${siteHead()}
   <section class="guide-section guide-about wrap" aria-labelledby="about-title"><div><h2 id="about-title">What is ${esc(g.title)}?</h2><p class="answer">${esc(unescapeHtml(g.text))}</p></div>
     <dl class="guide-facts"><div><dt>Genre</dt><dd><a href="${gallery}#genre-${g.genre}">${esc(genre)}</a></dd></div><div><dt>Platform</dt><dd>Web browser, desktop and mobile</dd></div><div><dt>Price</dt><dd>Free to play</dd></div><div><dt>Engine</dt><dd><a href="/docs/">Aura3D ${esc(scaffoldVersion)}</a></dd></div><div><dt>Hands-free demo</dt><dd><a href="${g.url}?autoplay=1" rel="nofollow">${esc(g.url)}?autoplay=1</a></dd></div></dl></section>
   <section class="guide-section guide-how wrap" id="behind" aria-labelledby="how-title"><div class="guide-how-copy"><h2 id="how-title">${esc(heading)}</h2><p>${esc(detail)}</p>
+    <p class="guide-controls"><strong>Controls &amp; modes:</strong> ${esc(tech.controlsSummary)}</p>
     <p class="source"><a class="source-link" href="${sourceUrl(g)}">Read the implementation <span aria-hidden="true">↗</span></a><code class="source-path">${esc(source)}</code></p></div>${loopDiagram(g)}</section>
+  <section class="guide-section guide-tech wrap" id="architecture" aria-labelledby="tech-title">
+    <div class="guide-tech-head"><h2 id="tech-title">Inside the ${tech.moduleCount}-file build</h2><p>Engine systems and source files behind ${esc(g.title)} on Aura3D ${esc(scaffoldVersion)}.</p></div>
+    <div class="guide-tech-grid">
+      <div class="guide-subsystems"><h3>Aura3D systems used</h3><ul>${tech.capabilities.slice(0, 4).map((c) => `<li><a class="text-link" href="${esc(c.docHref)}"><strong>${esc(c.name)}</strong></a><p>${esc(c.description)}</p></li>`).join("")}</ul></div>
+      <div class="guide-modules"><h3>Source modules</h3><ul>${tech.keyModules.slice(0, 4).map((m) => `<li><a href="https://github.com/auraoneai/aura3d/blob/main/${esc(m.path)}" target="_blank" rel="noopener"><code>${esc(m.path)}</code></a><span>${esc(m.role)}</span></li>`).join("")}</ul></div>
+    </div>
+  </section>
   <section class="guide-build" aria-labelledby="build-title"><div class="wrap guide-build-inner"><div><h2 id="build-title">Build your own game</h2><p>${starterIntro} Run these commands, then open the address printed in your terminal.</p>
     <div class="actions"><a class="primary" href="/docs/agent-quickstart" data-cta="guide-quickstart">Open the quickstart</a><a class="text-link" href="/docs/templates">Explore the starter templates</a></div></div>
     <!--email_off--><pre tabindex="0" aria-label="Terminal commands"><code>${code}</code></pre><!--/email_off--></div></section>

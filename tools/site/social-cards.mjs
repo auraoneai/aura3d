@@ -110,10 +110,13 @@ export function withSocialCard(html) {
   const canonical = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i)?.[1];
   if (!canonical) return html;
   const url = new URL(canonical);
-  const card = byRoute.get(url.pathname);
+  const hasSubpath = url.pathname === "/aura3d" || url.pathname.startsWith("/aura3d/");
+  const routePath = hasSubpath ? (url.pathname.slice("/aura3d".length) || "/") : url.pathname;
+  const siteOrigin = hasSubpath ? `${url.origin}/aura3d` : url.origin;
+  const card = byRoute.get(routePath);
   if (!card) return html;
-  const og = versioned(url.origin, card.output);
-  const twitter = versioned(url.origin, card.twitter ?? card.output);
+  const og = versioned(siteOrigin, card.output);
+  const twitter = versioned(siteOrigin, card.twitter ?? card.output);
   const tag = (attribute, name, value) => '<meta ' + attribute + '="' + name + '" content="' + escape(value) + '" />';
   const type = card.output.endsWith(".png") ? "image/png" : "image/jpeg";
   const imageTags = [

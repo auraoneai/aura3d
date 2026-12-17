@@ -15,7 +15,7 @@ import { buildAttributedUrl, resolveDocsConversion } from "../../marketing/scrip
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const check = process.argv.includes("--check");
-const origin = "https://aura3d.auraone.ai";
+const origin = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const inventory = JSON.parse(readFileSync(join(root, "docs/workflows/game-inventory.json"), "utf8"));
 const { pages } = JSON.parse(readFileSync(join(root, "tools/site/guide-pages.json"), "utf8"));

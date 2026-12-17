@@ -134,5 +134,5 @@ per round until every category reads 7+ or the loop exits flat (`aura3d-art-dire
 - [Known pitfalls](references/pitfalls.md)
 - [Agent guide llms.txt](https://github.com/auraoneai/aura3d/blob/main/llms.txt)
 - [Claims and boundaries](https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md)
-- [Agent quickstart](https://aura3d.auraone.ai/docs/agent-quickstart)
+- [Agent quickstart](https://auraone.ai/aura3d/docs/agent-quickstart)
 - [Agent tools: info, examples, validate, render](https://github.com/auraoneai/aura3d/blob/main/docs/agents/agent-tools.md)

@@ -560,7 +560,7 @@ measureScrollDepth();
 
 const revealElements = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
 
-if (!reducedMotion.matches && "IntersectionObserver" in window && revealElements.length > 0) {
+if (!reducedMotion.matches && !navigator.webdriver && "IntersectionObserver" in window && revealElements.length > 0) {
   document.body.classList.add("reveal-ready");
   const revealObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -570,4 +570,11 @@ if (!reducedMotion.matches && "IntersectionObserver" in window && revealElements
     }
   }, { rootMargin: "0px 0px -6% 0px", threshold: 0.04 });
   for (const element of revealElements) revealObserver.observe(element);
+  // Guarantee non-scrolling crawlers/renderers never see below-the-fold content stuck at opacity: 0.
+  window.setTimeout(() => {
+    for (const element of revealElements) {
+      element.classList.add("is-in");
+      revealObserver.unobserve(element);
+    }
+  }, 600);
 }

@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ORIGIN = "https://aura3d.auraone.ai";
+export const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://auraone.ai/aura3d").replace(/\/+$/, "");
 export const GITHUB_URL = "https://github.com/auraoneai/aura3d";
 // The address the site already publishes in every footer. GitHub Discussions is not enabled on the repository,
 // so a link to it returns 404; enterprise enquiries go to the inbox instead.

@@ -1,0 +1,14 @@
+name = "auraone-subpath-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "bd3fbe37a66521e496ea1b90f669f8b7"
+
+routes = [
+  { pattern = "auraone.ai/aura3d", zone_name = "auraone.ai" },
+  { pattern = "auraone.ai/aura3d/*", zone_name = "auraone.ai" },
+  { pattern = "auraone.ai/auraglass", zone_name = "auraone.ai" },
+  { pattern = "auraone.ai/auraglass/*", zone_name = "auraone.ai" },
+  { pattern = "auraone.ai/sitemap.xml", zone_name = "auraone.ai" },
+  { pattern = "aura3d.auraone.ai/*", zone_name = "auraone.ai" },
+  { pattern = "auraglass.auraone.ai/*", zone_name = "auraone.ai" },
+]
