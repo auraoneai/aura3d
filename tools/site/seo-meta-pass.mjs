@@ -160,6 +160,15 @@ const routes = [...gameRoutes, ...EXTRA_ROUTES];
 const SR_ONLY =
   "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0";
 
+function existingAbout(html) {
+  try {
+    const about = JSON.parse(html.match(/<script\s+type=["']application\/ld\+json["']>([\s\S]*?)<\/script>/i)?.[1] ?? "null")?.about;
+    return about && typeof about === "object" && !Array.isArray(about) ? about : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizeHead(html, route) {
   const pageTitle = html.match(/<title>([^<]*)<\/title>/)?.[1]?.trim();
   if (!pageTitle) throw new Error(`${route.file}: missing <title>`);
@@ -169,10 +178,19 @@ function normalizeHead(html, route) {
   const canonical = `${ORIGIN}${route.url}`;
   const existingDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i)?.[1];
   const description = fullDescription(existingDesc ? existingDesc : (route.fallbackDescription ?? route.ld.description ?? title), route);
-  const ld = { ...route.ld };
+  let ld = { ...route.ld };
   if (!ld.description) ld.description = description;
   if (!ld.image) ld.image = route.image;
   if (ld["@type"] === "VideoGame" || ld["@type"] === "WebApplication") ld.softwareVersion = VERSION;
+  // A page can carry an "about" node this tool does not generate (the gallery points at the site's #software
+  // entity). Keep it in place, and keep the release it names current.
+  const about = existingAbout(html);
+  if (about && !ld.about) {
+    const entries = Object.entries(ld);
+    const at = entries.findIndex(([key]) => key === "publisher");
+    entries.splice(at < 0 ? entries.length : at, 0, ["about", "softwareVersion" in about ? { ...about, softwareVersion: VERSION } : about]);
+    ld = Object.fromEntries(entries);
+  }
 
   const block = [
     `    <meta name="description" content="${escapeHtml(description)}" />`,

@@ -274,6 +274,28 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     }
   });
 
+  it("stamps the current release on every game and example route and keeps the gallery's software reference", () => {
+    const catalog = JSON.parse(readFileSync(join(REPO_ROOT, "tools/site/games.catalog.json"), "utf8")) as { games: Array<{ appFolder: string }> };
+    const folders = [...catalog.games.map((g) => g.appFolder), "showcase-index", "vesper-gt", "ember-courier", "relay-workcell"];
+    let stamped = 0;
+    for (const folder of folders) {
+      const html = readFileSync(join(REPO_ROOT, "apps", folder, "index.html"), "utf8");
+      for (const m of html.matchAll(/"softwareVersion":"([^"]+)"/g)) {
+        expect(m[1], `apps/${folder} softwareVersion`).toBe(version);
+        stamped += 1;
+      }
+    }
+    // Games and examples are built from the engine source in this repository, so each one names this release.
+    expect(stamped).toBeGreaterThanOrEqual(folders.length);
+
+    const gallery = parseJsonLdBlocks(readFileSync(join(REPO_ROOT, "apps/showcase-index/index.html"), "utf8")).find(
+      (b) => b["@type"] === "CollectionPage",
+    ) as { about?: { "@id"?: string; softwareVersion?: string }; mainEntity?: { numberOfItems?: number } } | undefined;
+    expect(gallery?.about?.["@id"]).toBe(`${ORIGIN}/#software`);
+    expect(gallery?.about?.softwareVersion).toBe(version);
+    expect(gallery?.mainEntity?.numberOfItems).toBe(catalog.games.length);
+  });
+
   it("maintains bidirectional hub-to-spoke links on every major offering hub", () => {
     const hubExpectations: Record<string, string[]> = {
       "index.html": ["/docs/migrate-from-threejs", "/docs/3d-product-viewer-ecommerce", "/docs/react-3d-without-threejs", "/docs/gltf-glb-asset-pipeline"],
