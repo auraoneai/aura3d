@@ -947,6 +947,22 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      vec2 rectStart = -asinh((rectHalf + rectFocus) / rectScale);",
     "      vec2 rectExtent = asinh((rectHalf - rectFocus) / rectScale) - rectStart;",
     `      ivec2 rectCells = ivec2(clamp(ceil(rectExtent / ${RECT_CELL_SPAN}), vec2(1.0), vec2(${RECT_MAX_CELLS}.0)));`,
+    // Rect lights pack their sample budget negated in a3dRectSize.z (shadow slot): shrink both grid axes in
+    // proportion until the four-samples-per-cell grid fits. Zero is the full adaptive budget.
+    "      if (a3dRectSize.z < 0.0) {",
+    "        float rectBudgetMaxCells = max(1.0, floor(-a3dRectSize.z / 4.0));",
+    "        float rectFullCells = float(rectCells.x * rectCells.y);",
+    "        if (rectFullCells > rectBudgetMaxCells) {",
+    "          rectCells = ivec2(max(floor(vec2(rectCells) * sqrt(rectBudgetMaxCells / rectFullCells)), vec2(1.0)));",
+    // Integer clamping can leave extreme aspect ratios over budget: walk the dominant axis down until the grid fits.
+    "          for (int rectBudgetGuard = 0; rectBudgetGuard < 40; ++rectBudgetGuard) {",
+    "            if (float(rectCells.x * rectCells.y) <= rectBudgetMaxCells) break;",
+    "            if (rectCells.x >= rectCells.y && rectCells.x > 1) rectCells.x -= 1;",
+    "            else if (rectCells.y > 1) rectCells.y -= 1;",
+    "            else break;",
+    "          }",
+    "        }",
+    "      }",
     "      vec2 rectStep = rectExtent / vec2(rectCells);",
     "      for (int a3dRectSample = 0; a3dRectSample < 4 * rectCells.x * rectCells.y; ++a3dRectSample) {",
     "        int rectCell = a3dRectSample / 4;",

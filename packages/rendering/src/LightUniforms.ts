@@ -133,7 +133,7 @@ export class LightUniforms {
       data[offset + 11] = kindToFloat(light.kind);
       data[offset + 12] = light.kind === "rect-area" ? light.width ?? 1 : light.spotAngle;
       data[offset + 13] = light.kind === "rect-area" ? light.height ?? 1 : light.penumbra;
-      data[offset + 14] = forwardShadowSupported && light.kind !== "rect-area" ? 1 : 0;
+      data[offset + 14] = light.kind === "rect-area" ? packedRectSampleBudget(light) : forwardShadowSupported ? 1 : 0;
       data[offset + 15] = light.layerMask;
       const right = light.right;
       data[offset + 16] = packedLightRightX(light);
@@ -379,7 +379,8 @@ function stableLightKey(light: CollectedLight): string {
     light.penumbra,
     light.castsShadow ? 1 : 0,
     light.layerMask,
-    light.twoSided === true ? 1 : 0
+    light.twoSided === true ? 1 : 0,
+    ...(light.sampleBudget !== undefined ? [light.sampleBudget] : [])
   ].join("|");
 }
 
@@ -464,4 +465,13 @@ export function auraLightsUniformBlock(
     },
     lightCount: packed.lightCount
   };
+}
+
+/**
+ * Rect area lights carry no shadow flag in slot 14 (spot.z), so it holds their sample budget, negated: every shader
+ * shadow test reads it as `>= 0.5` and a negative value stays "no shadow". 0 is the full adaptive budget, so a light
+ * without one packs the same bytes as before.
+ */
+export function packedRectSampleBudget(light: { readonly sampleBudget?: number }): number {
+  return light.sampleBudget !== undefined && light.sampleBudget > 0 ? -light.sampleBudget : 0;
 }

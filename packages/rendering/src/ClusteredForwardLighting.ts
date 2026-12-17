@@ -1,5 +1,5 @@
 import { type CollectedLight } from "./LightCollector";
-import { packedLightRightX, packedLocalShadowSlot } from "./LightUniforms";
+import { packedLightRightX, packedLocalShadowSlot, packedRectSampleBudget } from "./LightUniforms";
 import { registerClusterBins } from "./webgpu/ClusterBins";
 import { Sampler } from "./Sampler";
 import { Texture } from "./Texture";
@@ -260,7 +260,7 @@ export function createClusteredForwardLighting(
     scratch[11] = lightKind(light.kind);
     scratch[12] = light.kind === "rect-area" ? light.width ?? 1 : light.spotAngle;
     scratch[13] = light.kind === "rect-area" ? light.height ?? 1 : light.penumbra;
-    scratch[14] = light.castsShadow && light.kind !== "rect-area" ? 1 : 0;
+    scratch[14] = light.kind === "rect-area" ? packedRectSampleBudget(light) : light.castsShadow ? 1 : 0;
     scratch[15] = light.layerMask;
     scratch[16] = packedLightRightX(light);
     scratch[17] = light.right?.[1] ?? 0;

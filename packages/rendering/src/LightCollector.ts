@@ -44,6 +44,8 @@ export interface CollectedLight {
   readonly height?: number;
   /** Both faces of a rect, or both cones of its legacy spot proxy. */
   readonly twoSided?: boolean;
+  /** Rect area lights: the per-pixel sample cap (`RectAreaLight.sampleBudget`); absent is the full adaptive budget. */
+  readonly sampleBudget?: number;
   readonly spotAngle: number;
   readonly penumbra: number;
   /** Point and spot lights use this inverse-power exponent. The default is 2. */
@@ -237,6 +239,7 @@ export function collectLight(light: Light): CollectedLight {
     width,
     height,
     ...(light instanceof RectAreaLight && light.twoSided ? { twoSided: true } : {}),
+    ...(light instanceof RectAreaLight && light.sampleBudget !== undefined ? { sampleBudget: light.sampleBudget } : {}),
     spotAngle,
     penumbra,
     castsShadow: light.castsShadow,

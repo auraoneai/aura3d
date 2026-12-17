@@ -701,7 +701,7 @@ const RECT_LIGHT_WGSL = `struct GeneratedRectGrid {
   focus: vec2f, start: vec2f, stepSize: vec2f, cells: vec2u, scale: f32,
 }
 fn generatedRectGrid(delta: vec3f, normal: vec3f, right: vec3f, up: vec3f, dimensions: vec2f,
-  n: vec3f, view: vec3f, roughness: f32) -> GeneratedRectGrid {
+  n: vec3f, view: vec3f, roughness: f32, sampleBudget: f32) -> GeneratedRectGrid {
   let plane = dot(delta, normal);
   let ray = reflect(-view, n);
   let den = dot(ray, normal);
@@ -712,7 +712,23 @@ fn generatedRectGrid(delta: vec3f, normal: vec3f, right: vec3f, up: vec3f, dimen
   let scale = max(0.00001, abs(plane) * min(1.0, 2.0 * roughness * roughness * max(0.08, dot(n, view))));
   let start = -asinh((halfSize + focus) / scale);
   let extent = asinh((halfSize - focus) / scale) - start;
-  let cells = vec2u(clamp(ceil(extent / ${RECT_CELL_SPAN}), vec2f(1.0), vec2f(${RECT_MAX_CELLS}.0)));
+  var cells = vec2u(clamp(ceil(extent / ${RECT_CELL_SPAN}), vec2f(1.0), vec2f(${RECT_MAX_CELLS}.0)));
+  // Rect lights pack their sample budget negated in the shadow slot: shrink both grid axes in proportion until the
+  // four-samples-per-cell grid fits. Zero is the full adaptive budget.
+  if (sampleBudget < 0.0) {
+    let budgetMaxCells = max(1.0, floor(-sampleBudget / 4.0));
+    let fullCells = f32(cells.x * cells.y);
+    if (fullCells > budgetMaxCells) {
+      cells = vec2u(max(floor(vec2f(cells) * sqrt(budgetMaxCells / fullCells)), vec2f(1.0)));
+      // Integer clamping can leave extreme aspect ratios over budget: walk the dominant axis down until the grid fits.
+      for (var budgetGuard = 0; budgetGuard < 40; budgetGuard += 1) {
+        if (f32(cells.x * cells.y) <= budgetMaxCells) { break; }
+        if (cells.x >= cells.y && cells.x > 1u) { cells.x -= 1u; }
+        else if (cells.y > 1u) { cells.y -= 1u; }
+        else { break; }
+      }
+    }
+  }
   return GeneratedRectGrid(focus, start, extent / vec2f(cells), cells, scale);
 }
 fn generatedRectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind: vec4f,
@@ -1550,7 +1566,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
       if (areaUp.w <= 0.5 && dot(delta, directionKind.xyz) >= 0.0) { continue; }
       grid = generatedRectGrid(delta, directionKind.xyz / max(length(directionKind.xyz), 0.00001),
         areaRight.xyz / max(length(areaRight.xyz), 0.00001), areaUp.xyz / max(length(areaUp.xyz), 0.00001),
-        spot.xy, n, view, roughness);
+        spot.xy, n, view, roughness, spot.z);
       sampleCount = 4u * grid.cells.x * grid.cells.y;
     }
     for (var sampleIndex = 0u; sampleIndex < sampleCount; sampleIndex += 1u) {
