@@ -20,8 +20,11 @@ import {
 import {
   CONTACT_FRAGMENT_WGSL,
   CONTACT_VERTEX_WGSL,
+  CRYSTAL_PICKUP_FRAGMENT_WGSL,
+  DICHROIC_GATE_FRAGMENT_WGSL,
   DRIFT_VERTEX_WGSL,
   HYDRO_FRAGMENT_WGSL,
+  LIQUID_METAL_PULSE_WGSL,
   PLASMA_FRAGMENT_WGSL,
   RING_FRAGMENT_WGSL,
   SHIELD_FRAGMENT_WGSL,
@@ -86,7 +89,7 @@ void main() {
  * tinted by the active Toybox World's `sunTint`, subtle surface micro-grain, warm Fresnel vinyl rim, and
  * height-aware cloud-sea distance fog.
  */
-const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false): string => /* glsl */ `
+const FRAGMENT = (tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false): string => /* glsl */ `
 #include <a3d_ssr>
 ${shadow ? "#include <a3d_shadow>" : ""}
 in vec3 vNormal;
@@ -121,14 +124,20 @@ ${stripes ? "  base = mix(stripeA, stripeB, step(0.5, fract(vWorld.z / stripePer
   float ndh = max(dot(N, H), 0.0);
   float coatSpec = (pow(ndh, 68.0) * 0.26 + pow(ndh, 16.0) * 0.06) * clearcoat * sunVis;
   float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-  vec3 c = shoulder(base * lit + sunTint * coatSpec + mix(vec3(1.0, 0.88, 0.76), sunTint, 0.45) * rim * rimStrength);
+${runwayGloss ? `  vec3 R = reflect(-V, N);
+  vec3 skyRefl = mix(fogColor, vec3(0.68, 0.86, 1.0), smoothstep(0.0, 0.55, max(R.y, 0.0)));
+  float laneSheen = exp(-pow(abs(vWorld.x) / 3.4, 2.0)) * (0.55 + 0.45 * sin(vWorld.z * 0.35));
+  float glossFres = 0.08 + 0.92 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.4);
+  float mirrorSpec = pow(max(dot(N, normalize(vec3(0.0, 0.45, -1.0) + V)), 0.0001), 96.0) * 0.48 * sunVis;
+  vec3 runwaySpec = skyRefl * glossFres * 0.36 + sunTint * (mirrorSpec + coatSpec * 0.85) * (0.75 + 0.25 * laneSheen);
+  vec3 c = shoulder(base * lit + runwaySpec + mix(vec3(1.0, 0.88, 0.76), sunTint, 0.45) * rim * rimStrength);` : `  vec3 c = shoulder(base * lit + sunTint * coatSpec + mix(vec3(1.0, 0.88, 0.76), sunTint, 0.45) * rim * rimStrength);`}
   c += emissive;
   float d = length(toCam);
   float f = 1.0 - exp(-max(d - fogStart, 0.0) * fogDensity);
   float low = clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0);
   vec3 fc = mix(fogColor, fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.14, clamp(clearcoat, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, ${runwayGloss ? "0.06" : "mix(0.68, 0.14, clamp(clearcoat, 0.0, 1.0))"});
   outColor = vec4(mix(c, fc, f), alpha);
 }`;
 
@@ -162,6 +171,8 @@ export interface ToyToonOptions {
   readonly tone?: boolean;
   /** Surfaces that must stay crisp at gameplay distance (walls, road) can push the fog start out. */
   readonly fogStart?: number;
+  /** Glossy clearcoat reflective runway mode with sky Fresnel reflection & crisp mirror specular. */
+  readonly runwayGloss?: boolean;
 }
 
 /** The game's lit lacquer/toon surface program (road, walls, rims, tokens, particles and backdrop scenery). */
@@ -169,8 +180,8 @@ export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec
   const tone = options.tone ?? false;
   return {
     ...(options.receiveShadow ? { receiveShadow: true } : {}),
-    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined) },
-    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined) },
+    glsl: { vertex: VERTEX(tone), fragment: FRAGMENT(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true) },
+    wgsl: { vertex: toyVertexWgsl(tone), fragment: toyFragmentWgsl(tone, options.stripes !== undefined, options.receiveShadow === true, options.relief !== undefined, options.runwayGloss === true) },
     uniforms: {
       ...(options.relief ? {
         reliefCells: { type: "vec2" as const, value: [...options.relief] },
@@ -192,6 +203,156 @@ export function toyToonSpec(base: Rgb, options: ToyToonOptions = {}): CustomSpec
         stripePeriod: { type: "f32" as const, value: options.stripes[2] }
       } : {})
     },
+    side: "double"
+  };
+}
+
+const DICHROIC_GATE_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
+#include <a3d_shadow>
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+${SHOULDER}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 toCam = cameraPosition - vWorld;
+  if (dot(N, toCam) < 0.0) N = -N;
+  vec3 V = normalize(toCam);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fres = pow(max(1.0 - ndv, 0.0001), 2.6);
+
+  float phase = (1.0 - ndv) * 6.4 + vWorld.x * 0.42 + vWorld.y * 0.55 + uTime * 0.65;
+  vec3 dichroic = vec3(
+    0.58 + 0.42 * cos(phase),
+    0.58 + 0.42 * cos(phase + 2.094),
+    0.62 + 0.38 * cos(phase + 4.188)
+  );
+  float caustic = 0.5 + 0.5 * sin(vWorld.x * 4.5 + sin(vWorld.y * 3.8 + uTime * 0.9) * 1.4);
+  vec3 L1 = normalize(vec3(5.0, 11.0, 7.5));
+  vec3 H = normalize(L1 + V);
+  float sunVis = mix(0.55, 1.0, a3dSunShadowAuto(vWorld, N));
+  float specSharp = pow(max(dot(N, H), 0.0001), 92.0) * 0.72 * sunVis;
+  float specBroad = pow(max(dot(N, H), 0.0001), 18.0) * 0.16 * sunVis;
+
+  vec3 frostCore = mix(baseColor * 0.88, vec3(0.84, 0.90, 0.98), 0.24 + 0.14 * caustic);
+  vec3 iridSheen = dichroic * (0.24 + 0.76 * fres);
+  vec3 c = shoulder(mix(frostCore, iridSheen, 0.30 + 0.42 * fres) + sunTint * (specSharp + specBroad) + dichroic * fres * 0.55);
+  float edgeV = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+  c += mix(vec3(1.0), dichroic, 0.5) * (1.0 - edgeV) * 0.22;
+
+  float d = length(toCam);
+  float f = clamp(1.0 - exp(-max(d - fogStart, 0.0) * fogDensity), 0.0, 1.0);
+  vec3 fc = mix(fogColor, fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  a3dWriteSsrMaterial(N, vWorld, 0.08);
+  outColor = vec4(mix(c, fc, f), 1.0);
+}`;
+
+/** Refractive iridescent dichroic architectural glass for morph cutout gate panels. */
+export function dichroicGateSpec(base: Rgb, fogStart = 115): CustomSpec {
+  return {
+    receiveShadow: true,
+    glsl: { vertex: VERTEX(false), fragment: DICHROIC_GATE_FRAGMENT },
+    wgsl: { vertex: toyVertexWgsl(false), fragment: DICHROIC_GATE_FRAGMENT_WGSL },
+    uniforms: {
+      baseColor: { type: "color3", value: [...base] },
+      sunTint: { type: "color3", value: [...WORLD_0.sunTint] },
+      fogColor: { type: "color3", value: [...WORLD_0.fog] },
+      fogLow: { type: "color3", value: [...WORLD_0.fogLow] },
+      fogStart: { type: "f32", value: fogStart },
+      fogDensity: { type: "f32", value: SCENERY.fogDensity }
+    },
+    side: "double"
+  };
+}
+
+const CRYSTAL_PICKUP_FRAGMENT = /* glsl */ `
+#include <a3d_ssr>
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+in vec3 vTone;
+out vec4 outColor;
+${SHOULDER}
+void main() {
+  vec3 faceN = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+  vec3 N = normalize(mix(normalize(vNormal), faceN, 0.65));
+  vec3 toCam = cameraPosition - vWorld;
+  if (dot(N, toCam) < 0.0) N = -N;
+  vec3 V = normalize(toCam);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fres = pow(max(1.0 - ndv, 0.0001), 2.5);
+
+  vec3 L1 = normalize(vec3(5.0, 11.0, 7.5));
+  vec3 L2 = normalize(vec3(-6.0, 5.0, -4.0));
+  float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0001), 84.0);
+  float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0001), 36.0);
+
+  float dispPhase = (1.0 - ndv) * 8.5 + uTime * 2.4 + dot(N, vec3(3.0, 5.0, 4.0));
+  vec3 prism = vec3(0.5 + 0.5 * sin(dispPhase), 0.5 + 0.5 * sin(dispPhase + 2.094), 0.5 + 0.5 * sin(dispPhase + 4.188));
+  vec3 core = vTone * (0.68 + 0.55 * max(dot(N, L1), 0.0) + 0.35 * ndv);
+  vec3 c = shoulder(core + prism * fres * 0.85 + sunTint * vec3(1.45, 1.42, 1.38) * (spec1 * 1.15 + spec2 * 0.45) + vTone * fres * 0.55) + vec3(vUv, 0.0) * 0.0;
+
+  float d = length(toCam);
+  float f = clamp(1.0 - exp(-max(d - fogStart, 0.0) * fogDensity), 0.0, 1.0);
+  vec3 fc = mix(fogColor, fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  a3dWriteSsrMaterial(N, vWorld, 0.05);
+  outColor = vec4(mix(c, fc, f), 0.96);
+}`;
+
+/** Faceted dispersive gemstone pickups (`tokens` batch). */
+export function crystalPickupSpec(fogStart = 115): CustomSpec {
+  return {
+    glsl: { vertex: VERTEX(true), fragment: CRYSTAL_PICKUP_FRAGMENT },
+    wgsl: { vertex: toyVertexWgsl(true), fragment: CRYSTAL_PICKUP_FRAGMENT_WGSL },
+    uniforms: {
+      sunTint: { type: "color3", value: [...WORLD_0.sunTint] },
+      fogColor: { type: "color3", value: [...WORLD_0.fog] },
+      fogLow: { type: "color3", value: [...WORLD_0.fogLow] },
+      fogStart: { type: "f32", value: fogStart },
+      fogDensity: { type: "f32", value: SCENERY.fogDensity }
+    },
+    side: "double"
+  };
+}
+
+const LIQUID_METAL_PULSE_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float t = clamp(progress, 0.0, 1.0);
+  float life = (1.0 - t) * (1.0 - t);
+
+  float wobble = 0.032 * sin(a * 7.0 + uTime * 9.0) + 0.018 * cos(a * 11.0 - uTime * 13.0);
+  float ringR = 0.16 + t * 0.78 + wobble;
+  float mainRing = exp(-pow((r - ringR) * 14.0, 2.0));
+  float innerRipple = exp(-pow((r - max(0.06, ringR - 0.16)) * 16.0, 2.0)) * 0.65;
+
+  float chromePhase = (r - ringR) * 18.0 + a * 2.0 - uTime * 6.0;
+  vec3 mercury = mix(vec3(0.78, 0.86, 0.96), vec3(1.45, 1.48, 1.55), 0.5 + 0.5 * sin(chromePhase * 2.2));
+  vec3 irid = vec3(0.55 + 0.45 * cos(chromePhase), 0.55 + 0.45 * cos(chromePhase + 2.094), 0.55 + 0.45 * cos(chromePhase + 4.188));
+  vec3 col = mix(mercury, mix(irid, tintColor * 1.4, 0.55), 0.45) * (1.15 + 0.55 * mainRing);
+
+  float mask = 1.0 - smoothstep(0.86, 1.0, r);
+  float alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95);
+  outColor = vec4(col, alpha);
+}`;
+
+/** Expanding liquid-metal chrome shockwave pulse on shape morph & gate perfection. */
+export function liquidMetalPulseSpec(tint: Rgb = [1, 1, 1]): CustomSpec {
+  return {
+    glsl: { vertex: CONTACT_VERTEX, fragment: LIQUID_METAL_PULSE_FRAGMENT },
+    wgsl: { vertex: CONTACT_VERTEX_WGSL, fragment: LIQUID_METAL_PULSE_WGSL },
+    uniforms: {
+      tintColor: { type: "color3", value: [...tint] },
+      progress: { type: "f32", value: 1 }
+    },
+    transparent: true,
+    depthWrite: false,
     side: "double"
   };
 }
@@ -933,7 +1094,11 @@ export function sceneryProgramSpecs(): readonly { readonly name: string; readonl
     { name: "toy-sky", spec: toySkySpec() },
     { name: "toy-toon", spec: toyToonSpec([1, 1, 1]) },
     { name: "toy-toon-tone", spec: toyToonSpec([1, 1, 1], { tone: true }) },
+    { name: "toy-runway-gloss", spec: toyToonSpec([1, 1, 1], { tone: true, receiveShadow: true, relief: [3, 2], runwayGloss: true }) },
     { name: "toy-toon-stripes", spec: toyToonSpec([1, 1, 1], { stripes: [[1, 0, 0], [1, 1, 1], 4] }) },
+    { name: "dichroic-gate", spec: dichroicGateSpec([0.85, 0.85, 0.9]) },
+    { name: "crystal-pickup", spec: crystalPickupSpec() },
+    { name: "liquid-metal-pulse", spec: liquidMetalPulseSpec() },
     { name: "contact", spec: contactSpec() },
     { name: "drift", spec: driftSpec(0.2) }
   ];

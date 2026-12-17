@@ -72,23 +72,23 @@ export function coastalSeaSpec(row: ChapterLook, reducedMotion: boolean): Custom
   const sea = hexToRgb(row.terrain.sea);
   const deep: [number, number, number] = isNight
     ? [0.008, 0.022, 0.055]
-    : [sea[0] * 0.34, sea[1] * 0.42, sea[2] * 0.56];
+    : [sea[0] * 0.20, sea[1] * 0.52, Math.min(1, sea[2] * 1.12)];
   const shallowTuned: [number, number, number] = isNight
     ? [0.02, 0.055, 0.11]
-    : [shallow[0] * 0.92, shallow[1] * 0.95, shallow[2] * 0.98];
+    : [shallow[0] * 0.56, Math.min(1, shallow[1] * 1.12), Math.min(1, shallow[2] * 1.24)];
   const foam: [number, number, number] = isNight
     ? [0.16, 0.24, 0.38]
     : isWarm
-      ? [0.98, 0.84, 0.68]
-      : [0.9, 0.97, 1.0];
+      ? [1.0, 0.90, 0.78]
+      : [0.95, 0.99, 1.0];
   const dir = sunDirection(row.sun);
   const base = dualAnimatedWaterSpec({
     deepColor: deep,
     shallowColor: shallowTuned,
     foamColor: foam,
     sunDir: dir,
-    waveScale: 0.26,
-    waveSpeed: reducedMotion ? 0.22 : 1.15,
+    waveScale: 0.34,
+    waveSpeed: reducedMotion ? 0.22 : 1.35,
     opacity: 1
   });
   const glslFragment = `#include <a3d_ssr>\n${base.glsl.fragment.replace(

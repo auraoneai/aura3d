@@ -19,6 +19,7 @@ import { material } from "./materialTslBridge.js";
 import { auraColorToHex } from "../color.js";
 import { createStylisedSkyNode, type AuraStylisedSkyOptions, type AuraStylisedSkyWeather } from "./stylisedSky.js";
 import { skyHillaire, type SkyHillaireOptions } from "../world/clouds.js";
+import { skyAurora, skyNebula } from "./frontierSystems.js";
 
 export type { AuraStylisedSkyOptions, AuraStylisedSkyWeather, SkyHillaireOptions };
 
@@ -209,6 +210,10 @@ export const sky = {
    * with optional 3D volumetric clouds and Beer Shadow Maps (`pmndrs/sky`, `patch/clouds`, MIT).
    */
   hillaire: (options: SkyHillaireOptions = {}) => skyHillaire(options),
+  /** Aura3D 6.4.0 — Procedural volumetric aurora borealis/australis curtain sky dome. */
+  aurora: skyAurora,
+  /** Aura3D 6.4.0 — Multi-octave procedural deep-space emission nebula & starfield sky dome. */
+  nebula: skyNebula,
 
   /**
    * Time-of-day sky: with `A3D_QR_VFX_SKY` off, emits the legacy

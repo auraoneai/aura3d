@@ -80,7 +80,6 @@ import {
   buildDriftwoodSpec,
   buildFacetedSeaCliffMesh,
   buildFortressFoundationNode,
-  buildHorizonCloudsNode,
   buildLaunchBastionNode,
   buildLobsterPotSpec,
   buildPlankScatterNode,
@@ -114,6 +113,13 @@ import {
   SIEGE_SPARKS_ATLAS,
   trajectoryRibbonMaterial
 } from "./shaders";
+import {
+  buildImpactChunkNodes,
+  buildSiegeShoreFoamNode,
+  buildStylisedCoastalSkyNode,
+  buildWildflowerBlossomNodes,
+  buildWildflowerMeadowNode
+} from "./coastalVisuals";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 
 // ----------------------------------------------------------------- pools --
@@ -495,23 +501,25 @@ export function seaNode(row: ChapterLook, options: StageOptions): StageNode {
     shape: { kind: "infinite", radius: 360 },
     height: SEA_LEVEL,
     optics: "sierra",
-    clarity: 1.25,
-    turbidity: 0.07,
-    shallowColor: row.terrain.shallows,
-    deepColor: mixHex(row.terrain.sea, "#0b2a38", 0.35),
+    clarity: 1.42,
+    turbidity: 0.04,
+    shallowColor: row.chapter === 5 ? "#153652" : "#1fd5e3",
+    deepColor: row.chapter === 5 ? "#071426" : "#0a4c8c",
+    scatterColor: row.chapter === 5 ? "#0c2240" : "#0e74ad",
     waves: options.reducedMotion
       ? [{ directionDeg: 18, wavelength: 6.5, steepness: 0.012, speed: 0.25 }]
       : [
-          { directionDeg: 18, wavelength: 6.8, steepness: 0.042, speed: 0.65 },
-          { directionDeg: 82, wavelength: 3.6, steepness: 0.034, speed: 0.58 },
-          { directionDeg: 158, wavelength: 2.0, steepness: 0.024, speed: 0.52 }
+          { directionDeg: 18, wavelength: 6.8, steepness: 0.036, speed: 0.68 },
+          { directionDeg: 82, wavelength: 3.6, steepness: 0.028, speed: 0.62 },
+          { directionDeg: 158, wavelength: 2.0, steepness: 0.020, speed: 0.54 }
         ],
-    windStrength: 1.0,
-    sunGlint: 1.15,
-    causticStrength: 0.85,
-    normalSpeed: options.reducedMotion ? 0.3 : 1,
-    foam: { shoreDepth: 0.35, crest: 0.82 },
-    reflection: "ibl",
+    windStrength: 1.28,
+    sunGlint: 1.95,
+    reflectionScale: 1.15,
+    causticStrength: 0.95,
+    normalSpeed: options.reducedMotion ? 0.3 : 1.1,
+    foam: { shoreDepth: 0.48, crest: 0.66 },
+    reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: false, high: true, ultra: true }
   };
   const water = world.water(waterOptions);
@@ -601,7 +609,8 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
   const row = chapterLook(chapter.id);
 
   // Zero ambient/hemisphere lights: IBL + one PCSS shadowed sun + authored night/sunset practicals.
-  nodes.push(chapterLookNode(row), chapterSkyNode(row), ...chapterPracticals(row));
+  const stylisedSky = buildStylisedCoastalSkyNode(row);
+  nodes.push(chapterLookNode(row), chapterSkyNode(row), ...(stylisedSky ? [stylisedSky] : []), ...chapterPracticals(row));
 
   // ------------------------------------------------------------- terrain --
   const terrain = row.terrain;
@@ -641,6 +650,8 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
       castShadow: false,
       receiveShadow: true
     }).position(1.5, -0.185, 0).scale([18.2, 0.36, 14.2]).runtime({ id: "stage-ground", tags: ["stage"] }),
+    buildWildflowerMeadowNode(row),
+    buildWildflowerBlossomNodes(row),
     geometry.custom(buildTerracedIslandSpec(29, 0.065, true), {
       name: "stage-ground-rim",
       material: islandSurface("wetRock", rimColor, 0.88, textured),
@@ -654,10 +665,12 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
       receiveShadow: false
     }).position(1.6, -0.29, -0.4).scale([20.2, 0.34, 15.8]).runtime({ id: "stage-far-ground", tags: ["stage"] }),
     primitives.cylinder({ name: "stage-shallows", material: seaGloss(shallowColor, row.seaReflection), castShadow: false, receiveShadow: true })
-      .position(1.5, -0.315, -0.4).scale([22.5, 0.05, 17.5]).runtime({ id: "stage-shallows", tags: ["stage"] }),
+      .position(1.5, (options.worldWater ?? row.worldWater) ? -0.68 : -0.315, -0.4).scale([22.5, 0.05, 17.5]).runtime({ id: "stage-shallows", tags: ["stage"] }),
     // Animated dual-backend GLSL 300 es + WGSL coastal water (`dualAnimatedWaterSpec`) + optional Sierra `world.water` surface.
+    // When Sierra `world.water` is active, sink the fallback cylinder well below wave troughs so zero turquoise patch pokes through the open blue sea.
     primitives.cylinder({ name: "stage-ocean", material: coastalSeaMaterial(row, options.reducedMotion), castShadow: false, receiveShadow: true })
-      .position(1.5, -0.42, -2.0).scale([72, 0.24, 58]).runtime({ id: "stage-ocean", tags: ["stage"] }),
+      .position(1.5, (options.worldWater ?? row.worldWater) ? -1.65 : -0.42, -2.0).scale([72, 0.24, 58]).runtime({ id: "stage-ocean", tags: ["stage"] }),
+    buildSiegeShoreFoamNode(row),
     ...((options.worldWater ?? row.worldWater) ? [seaNode(row, options)] : []),
     instances.custom(buildSeaGrassClumpSpec(), {
       name: "grass-tufts",
@@ -711,7 +724,7 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
       receiveShadow: true
     }),
     ...idolCoastalPinesNodes(pineTransforms),
-    buildHorizonCloudsNode(row)
+    ...buildImpactChunkNodes()
   );
 
   // ------------------------------------------------------------- slingshot --

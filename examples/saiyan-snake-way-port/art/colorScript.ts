@@ -65,14 +65,14 @@ export const SERPENT_VIBRANCE = 0.22;
 // as a noise texture), and rose / amber / copper / sunburst get a little more exposure and contrast (milky, low-contrast).
 export const STAGE_LOOK: readonly StageLook[] = [
   {
-    id: "rose", stage: "CHECK-IN", timeOfDay: "sun 9 deg, rose evening",
-    sun: { elevationDeg: 9, azimuthDeg: -12, color: "#ffd8c4", intensity: 1.85, disc: "#fff4e4", corona: 0.38 },
-    fill: { color: "#8a6ad8", intensity: 0.55 }, hemisphere: { sky: "#d8b4d4", ground: "#6e5248", intensity: 0.55 }, environmentIntensity: 0.5,
-    sky: { zenith: "#2a2166", upper: "#b0609e", horizon: "#e29ca0", band: "#f4d2c6", stars: 0.15, moon: 0 },
-    cloud: { lit: "#f5e4dc", mid: "#d8a49c", dark: "#9a6c82" },
-    fog: { color: "#8e6292", near: 320, far: 1320 },
-    road: { pearl: "#f6eef8", jade: "#86e2c8", spine: "#f6c25a", belly: "#5a3c7a" },
-    exposure: 0.96, bloom: { intensity: 0.34, threshold: 1.05 }, grade: { temperature: 0.02, tint: 0.03, saturation: 1.06, contrast: 1.1 },
+    id: "rose", stage: "CHECK-IN", timeOfDay: "clear sunlit azure sky over cumulus sea",
+    sun: { elevationDeg: 14, azimuthDeg: -12, color: "#fff8ec", intensity: 1.85, disc: "#fffef8", corona: 0.26 },
+    fill: { color: "#7aa8e8", intensity: 0.55 }, hemisphere: { sky: "#cce6fc", ground: "#6888a8", intensity: 0.55 }, environmentIntensity: 0.5,
+    sky: { zenith: "#1c54b4", upper: "#4b90de", horizon: "#a8d8f6", band: "#e2f4ff", stars: 0.04, moon: 0 },
+    cloud: { lit: "#fffdfa", mid: "#e4f0fb", dark: "#7a9dc4" },
+    fog: { color: "#88bce4", near: 360, far: 1420 },
+    road: { pearl: "#f6f8fc", jade: "#78dec4", spine: "#f4c254", belly: "#4a5c88" },
+    exposure: 0.96, bloom: { intensity: 0.34, threshold: 1.05 }, grade: { temperature: 0.02, tint: 0.0, saturation: 1.08, contrast: 1.1 },
     godRays: true, weather: "clear"
   },
   {

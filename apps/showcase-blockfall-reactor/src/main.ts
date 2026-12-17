@@ -57,7 +57,7 @@ import {
   CORE_Z,
   HOUSING_FRONT,
   HOUSING_X,
-  dischargeBarMaterial,
+  floorY,
   scanLineY,
   streakMaterial,
   GAUGE_MAX,
@@ -326,7 +326,7 @@ function resetBlockfallRun(): void {
   ventGlow = 0;
   corePulse = 0;
   sparks.length = 0;
-  shockwave = { t: 1, y: 0 };
+  shockwave = { t: 1, y: 0, quad: false };
   dischargeCount = 0;
   lastDischargeLines = 0;
   quadCount = 0;
@@ -415,6 +415,8 @@ const h = {
   next: Array.from({ length: NEXT_COUNT * 4 }, (_, i) => app.nodes.require(`next-cell-${i}`)),
   coils: [app.nodes.require("coil-left"), app.nodes.require("coil-right")],
   coilGlow: [app.nodes.require("coil-glow-left"), app.nodes.require("coil-glow-right")],
+  housingBodies: [app.nodes.require("housing-body-left"), app.nodes.require("housing-body-right")],
+  nixies: [app.nodes.require("nixie-left"), app.nodes.require("nixie-right")],
   gauges: [app.nodes.require("gauge-left"), app.nodes.require("gauge-right")],
   vents: [
     app.nodes.require("vent-left"),
@@ -451,8 +453,8 @@ let lastVentKey = "";
 let lastBeaconKey = "";
 let lastCoreKey = "";
 let lastGaugeKey = "";
-let lastBarKey = "line";
 let scanPhase = 0;
+let shaderClock = 0;
 // The rules move the piece in whole cells at the 30 Hz tick; the drawn piece glides to each new cell over
 // PIECE_GLIDE_S so it presents at the display rate. Reduced motion snaps (duration 0).
 const pieceGlide = createPieceGlide(reducedMotion ? 0 : PIECE_GLIDE_S);
@@ -479,29 +481,55 @@ const rand = () => {
 };
 function emitSparks(rows: readonly number[], quad: boolean): void {
   if (reducedMotion) return;
-  const perRow = quad ? 18 : 10;
+  const perRow = quad ? 20 : 12;
   for (const row of rows) {
     const [, py] = cellPosition(0, row);
     for (let i = 0; i < perRow; i += 1) {
       if (sparks.length >= SPARK_POOL) sparks.shift();
       const fromLeft = i % 2 === 0;
       const x = fromLeft ? boardOrigin.x + rand() * wellWidth * 0.5 : -boardOrigin.x - rand() * wellWidth * 0.5;
-      const speed = (quad ? 3.4 : 2.4) * (0.5 + rand());
-      const max = 0.45 + rand() * (quad ? 0.5 : 0.3);
+      const speed = (quad ? 4.1 : 2.9) * (0.55 + rand());
+      const max = 0.65 + rand() * (quad ? 0.65 : 0.45);
+      const rColor = rand();
+      const color: AuraColor = quad
+        ? (rColor < 0.45 ? QUAD_GOLD : rColor < 0.78 ? HEAT_ORANGE : WARM_WHITE)
+        : (rColor < 0.42 ? ION : rColor < 0.78 ? HEAT_ORANGE : WARM_WHITE);
       sparks.push({
-        x, y: py, z: 0.25,
-        vx: (fromLeft ? -1 : 1) * speed * (0.4 + rand()),
-        vy: (rand() - 0.25) * speed,
-        vz: rand() * 1.2,
+        x, y: py, z: 0.28 + rand() * 0.16,
+        vx: (fromLeft ? -1 : 1) * speed * (0.45 + rand() * 0.9),
+        vy: (0.2 + rand() * 0.85) * speed,
+        vz: 0.75 + rand() * 2.4,
         life: max, max,
-        size: 0.05 + rand() * 0.05,
-        color: quad ? (rand() < 0.6 ? QUAD_GOLD : WARM_WHITE) : rand() < 0.7 ? ION : WARM_WHITE
+        size: 0.048 + rand() * 0.055,
+        color
+      });
+    }
+  }
+}
+function emitDropSparks(cells: readonly { x: number; y: number }[], color: AuraColor): void {
+  if (reducedMotion) return;
+  for (const cell of cells) {
+    const [px, py] = cellPosition(cell.x, cell.y);
+    for (let i = 0; i < 3; i += 1) {
+      if (sparks.length >= SPARK_POOL) sparks.shift();
+      const max = 0.35 + rand() * 0.28;
+      sparks.push({
+        x: px + (rand() - 0.5) * cellSize * 0.6,
+        y: py - cellSize * 0.35,
+        z: 0.24,
+        vx: (rand() - 0.5) * 2.6,
+        vy: 0.9 + rand() * 2.2,
+        vz: 0.5 + rand() * 1.4,
+        life: max, max,
+        size: 0.036 + rand() * 0.032,
+        color: rand() < 0.55 ? color : HEAT_ORANGE
       });
     }
   }
 }
 function renderSparks(dt: number): void {
   const step = paused ? 0 : dt;
+  const deckY = floorY + 0.045;
   for (let i = sparks.length - 1; i >= 0; i -= 1) {
     const sp = sparks[i]!;
     sp.life -= step;
@@ -509,10 +537,17 @@ function renderSparks(dt: number): void {
       sparks.splice(i, 1);
       continue;
     }
-    sp.vy -= 6 * step;
+    sp.vy -= 8.5 * step;
     sp.x += sp.vx * step;
     sp.y += sp.vy * step;
     sp.z += sp.vz * step;
+    // Depth-bouncing core sparks rebound elastically off the reactor floor deck & drag along Z
+    if (sp.y < deckY && sp.vy < 0) {
+      sp.y = deckY;
+      sp.vy = Math.abs(sp.vy) * 0.58;
+      sp.vx *= 0.84;
+      sp.vz *= 0.84;
+    }
   }
   if (!h.sparks.setInstances || (sparks.length === 0 && !sparksDrawn)) return;
   const transforms: AuraTransformSpec[] = [];
@@ -526,7 +561,7 @@ function renderSparks(dt: number): void {
     }
     const k = sp.life / sp.max;
     const s = sp.size * (0.35 + 0.65 * k);
-    const stretch = Math.min(3, 1 + Math.hypot(sp.vx, sp.vy) * 0.25);
+    const stretch = Math.min(3.6, 1 + Math.hypot(sp.vx, sp.vy) * 0.28);
     transforms.push({ position: [sp.x, sp.y, sp.z], rotation: [0, 0, Math.atan2(sp.vy, sp.vx)], scale: [s * stretch, s, s] });
     colors.push(sp.color);
   }
@@ -534,20 +569,23 @@ function renderSparks(dt: number): void {
   sparksDrawn = sparks.length > 0;
 }
 
-/** Quad shockwave ring and core pulse; both decay on real time. */
-let shockwave = { t: 1, y: 0 };
+/** Cyan/amber plasma discharge shockwave ring and core pulse; both decay on real time. */
+let shockwave = { t: 1, y: 0, quad: false };
 let corePulse = 0;
-const SHOCKWAVE_S = 0.7;
+const SHOCKWAVE_S = 0.62;
 function renderShockwave(dt: number): void {
   if (shockwave.t >= 1) {
     h.shockwave.setVisible(false);
     return;
   }
-  shockwave.t = Math.min(1, shockwave.t + (paused ? 0 : dt) / SHOCKWAVE_S);
+  shockwave.t = Math.min(1, shockwave.t + (paused ? 0 : dt) / (shockwave.quad ? SHOCKWAVE_S * 1.25 : SHOCKWAVE_S));
   const ease = 1 - (1 - shockwave.t) ** 3;
-  const size = 0.4 + ease * 7.5;
-  h.shockwave.setVisible(true).setPosition(0, shockwave.y, 0.3).setScale([size, size, 1]);
-  h.shockwave.setMaterial(material.neon({ color: QUAD_GOLD, emissive: QUAD_GOLD, emissiveIntensity: 2.2 * (1 - shockwave.t), opacity: 1 - shockwave.t }));
+  const maxSpan = shockwave.quad ? 8.8 : 5.4;
+  const size = 0.8 + ease * maxSpan;
+  h.shockwave.setVisible(true).setPosition(0, shockwave.y, 0.34).setScale([size, 1, size]);
+  h.shockwave.setUniform?.("uClock", shaderClock);
+  h.shockwave.setUniform?.("uProgress", shockwave.t);
+  h.shockwave.setUniform?.("uQuad", shockwave.quad ? 1 : 0);
 }
 
 /** Hard-drop streaks: a fading column from where the piece started to where it landed. */
@@ -618,14 +656,11 @@ function renderBoard(state: KitState, dt: number): void {
     [...h.activeBody, ...h.activeCore, ...h.ghost].forEach((node) => node.setVisible(false));
   }
 
+  const step = paused ? 0 : dt;
+  shaderClock += reducedMotion ? 0 : step;
   const flashing = now < flashRows.until;
-  const barKey = flashing && flashRows.quad ? "quad" : "line";
-  if (barKey !== lastBarKey) {
-    lastBarKey = barKey;
-    const m = dischargeBarMaterial(barKey === "quad");
-    h.flash.forEach((node) => node.setMaterial(m));
-  }
   const flashT = flashing ? (flashRows.until - now) / (FLASH_MS * (flashRows.quad ? 1.6 : 1)) : 0;
+  const burnProgress = flashing ? Math.max(0, Math.min(1, 1 - flashT)) : 1;
   h.flash.forEach((node, index) => {
     const row = flashRows.rows[index];
     if (!flashing || row === undefined) {
@@ -633,8 +668,11 @@ function renderBoard(state: KitState, dt: number): void {
       return;
     }
     const [, py] = cellPosition(0, row);
-    const widen = reducedMotion ? 1 : 1 + (1 - flashT) * (flashRows.quad ? 0.9 : 0.35);
-    node.setVisible(true).setPosition(0, py, 0.2).setScale([wellWidth * widen, cellSize * 0.85 * Math.max(0.15, flashT), 0.04]);
+    const widen = reducedMotion ? 1 : 1 + burnProgress * (flashRows.quad ? 0.52 : 0.24);
+    node.setVisible(true).setPosition(0, py, 0.22).setScale([wellWidth * widen, cellSize * (1.02 + burnProgress * 0.25), 0.05]);
+    node.setUniform?.("uClock", shaderClock);
+    node.setUniform?.("uProgress", burnProgress);
+    node.setUniform?.("uQuad", flashRows.quad ? 1 : 0);
   });
   renderSparks(dt);
   renderShockwave(dt);
@@ -660,7 +698,6 @@ function renderBoard(state: KitState, dt: number): void {
   // Sim-driven cabinet motion. Vents flare on discharge and decay; the core pulses; coils spin faster with core
   // heat; gauges rise with the stack; pylon beacons pulse orange then red.
   const heat = coreHeat(state.board);
-  const step = paused ? 0 : dt;
   ventGlow = Math.max(0, ventGlow - step * 1.6);
   corePulse = Math.max(0, corePulse - step * 1.8);
   const ambient = coreAmbient(corePhase, coreSpin, heat, step, reducedMotion, coreOrbit);
@@ -705,11 +742,18 @@ function renderBoard(state: KitState, dt: number): void {
     const color = overload ? OVERLOAD_RED : HEAT_ORANGE;
     const m = material.neon({ color, emissive: color, emissiveIntensity: 0.4 + pulse * (overload ? 2.6 : 0.9) });
     h.beacons.forEach((node) => node.setMaterial(m));
-    const coilColor = quadFlash ? QUAD_GOLD : ION;
-    const cm = material.neon({ color: coilColor, emissive: coilColor, emissiveIntensity: 1.1 + ventGlow * 2 + heat * 0.8 });
-    h.coilGlow.forEach((node) => node.setMaterial(cm));
     const sm = material.neon({ color: overload ? "#3a0c14" : "#0b2236", emissive: overload ? OVERLOAD_RED : "#3fb6ff", emissiveIntensity: 0.55 + pulse * 0.3 + ventGlow * 0.8 });
     h.consoleDisplays.forEach((node) => node.setMaterial(sm));
+  }
+  // 6.4.0 shader uniforms: heat-tempered metallic housings & warm Nixie-tube filaments react live to heat & discharges
+  for (const body of h.housingBodies) {
+    body.setUniform?.("uHeat", heat);
+    body.setUniform?.("uVentGlow", ventGlow);
+  }
+  for (const tube of [...h.nixies, ...h.coilGlow]) {
+    tube.setUniform?.("uClock", shaderClock);
+    tube.setUniform?.("uHeat", heat);
+    tube.setUniform?.("uVentGlow", ventGlow);
   }
 }
 
@@ -739,9 +783,9 @@ function recordKitEvents(state: KitState): void {
       requestedAudioEvents.add("line-clear");
       emitSparks(cleared, quad);
       corePulse = quad ? 1 : 0.35 + 0.12 * (event.lines ?? 1);
-      if (quad && !reducedMotion) {
+      if (!reducedMotion) {
         const ys = cleared.map((row) => cellPosition(0, row)[1]);
-        shockwave = { t: 0, y: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY };
+        shockwave = { t: 0, y: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY, quad };
       }
       if (quad) {
         quadCount += 1;
@@ -762,6 +806,7 @@ function recordKitEvents(state: KitState): void {
           return { x: cellPosition(c.x, c.y)[0], top, bottom };
         })
       };
+      emitDropSparks(landed, pieceColors[previousActive.kind]);
     }
     if (event.type === "move" || event.type === "rotate") void blockfallGame.sound?.cue(variantOf(event.type));
     if (event.type === "hard-drop" || event.type === "line-clear" || event.type === "game-over") {

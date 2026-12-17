@@ -310,6 +310,14 @@
         "practical": false
       },
       {
+        "node": "td-backlit-rain",
+        "practical": false
+      },
+      {
+        "node": "td-plasma-sparks",
+        "practical": false
+      },
+      {
         "name": "td batched foundry iron",
         "node": "batch-heatsink_thermalArchIron",
         "practical": false

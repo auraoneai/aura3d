@@ -311,28 +311,29 @@ export const ISLAND_INSTANCED_FRAGMENT_WGSL = stage([MATH, CLOUD_NOISE, ATMOSPHE
   let dither = fract(52.9829189 * fract(dot(floor(fragCoord.xy), vec2<f32>(0.06711056, 0.00583715))));
   if (nearClear < dither) { discard; }
   let tuft = cfbm3(vWorld.xz * 0.042 + vec2<f32>(aura.u_cloudTime * 0.018, -aura.u_cloudTime * 0.009));
-  let Ns = normalize(N + vec3<f32>(tuft - 0.5, 0.18 * tuft, 0.5 - tuft) * 0.38);
+  let finePuff = cn(vWorld.xz * 0.11 + vec2<f32>(-aura.u_cloudTime * 0.025, aura.u_cloudTime * 0.014));
+  let Ns = normalize(N + vec3<f32>(tuft - 0.5, 0.24 * tuft + 0.10 * finePuff, 0.5 - tuft) * 0.44);
   let facing = clamp(abs(dot(Ns, V)), 0.0, 1.0);
-  let optDepth = mix(0.32, 1.95, facing) * (0.74 + 0.36 * tuft);
-  let beerMs = exp(-optDepth * 0.82) + 0.36 * exp(-optDepth * 0.28);
-  let powder = 1.0 - 0.82 * exp(-optDepth * 2.25);
-  let beerPowder = 1.65 * beerMs * powder;
+  let optDepth = mix(0.28, 1.85, facing) * (0.72 + 0.36 * tuft);
+  let beerMs = exp(-optDepth * 0.78) + 0.42 * exp(-optDepth * 0.26);
+  let powder = 1.0 - 0.80 * exp(-optDepth * 2.25);
+  let beerPowder = 1.72 * beerMs * powder;
   let cosTheta = clamp(dot(-V, L), -1.0, 1.0);
-  let gF = 0.76;
+  let gF = 0.74;
   let gB = -0.24;
   let hgF = (1.0 - gF * gF) / (12.5663706 * a3dPow(max(1.0 + gF * gF - 2.0 * gF * cosTheta, 0.04), 1.5));
   let hgB = (1.0 - gB * gB) / (12.5663706 * a3dPow(max(1.0 + gB * gB - 2.0 * gB * cosTheta, 0.04), 1.5));
-  let hg = mix(hgB, hgF, 0.72);
-  let crown = smoothstep(-0.52, 0.72, Ns.y + (tuft - 0.5) * 0.35);
+  let hg = mix(hgB, hgF, 0.68);
+  let crown = smoothstep(-0.46, 0.74, Ns.y + (tuft - 0.48) * 0.42 + (finePuff - 0.5) * 0.16);
   let sunWrap = clamp(dot(Ns, L) * 0.5 + 0.5, 0.0, 1.0);
-  let lit = clamp(crown * (0.36 + 0.64 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
-  var body = mix(aura.u_islandDark * 0.84, aura.u_cloudMid, smoothstep(0.06, 0.64, lit));
-  body = mix(body, aura.u_islandLit, smoothstep(0.42, 0.94, lit));
+  let lit = clamp(crown * (0.42 + 0.58 * sunWrap) * (0.82 + 0.34 * tuft), 0.0, 1.0);
+  var body = mix(aura.u_islandDark * 0.88, aura.u_cloudMid, smoothstep(0.05, 0.56, lit));
+  body = mix(body, aura.u_islandLit, smoothstep(0.38, 0.90, lit));
   let rim = a3dPow(1.0 - facing, 2.0);
-  let silver = aura.u_islandSunColor * (min(hg, 3.0) * 0.38 + beerPowder * rim * 0.68) * (0.35 + 0.65 * sunWrap);
-  let bounce = mix(aura.u_islandFogColor, aura.u_islandSunColor, 0.32) * smoothstep(0.25, -0.75, Ns.y) * 0.24;
+  let silver = aura.u_islandSunColor * (min(hg, 2.4) * 0.30 + beerPowder * rim * 0.58) * (0.40 + 0.60 * sunWrap);
+  let bounce = mix(aura.u_islandFogColor, aura.u_cloudMid, 0.45) * smoothstep(0.25, -0.75, Ns.y) * 0.28;
   let col = body + silver + bounce;
-  let fog = clamp(max(fogAmount(dist * 0.88), vTint.r * 0.65), 0.0, 0.94);
+  let fog = clamp(max(fogAmount(dist * 0.84), vTint.r * 0.60), 0.0, 0.92);
   return vec4<f32>(mix(col, aura.u_islandFogColor, fog), 1.0);
 }`);
 
@@ -377,12 +378,12 @@ export const BLOB_FRAGMENT_WGSL = stage([], /* wgsl */ `
   var a = (1.0 - smoothstep(0.1, 1.0, d)) * aura.u_blobAlpha;
   if (aura.u_blobCast > 0.0) {
     let t = clamp(dot(v, aura.u_blobDir), 0.0, aura.u_blobCast);
-    let r = length(v - aura.u_blobDir * t) / (aura.u_blobRadius * mix(0.42, 0.62, t / aura.u_blobCast));
+    let r = length(v - aura.u_blobDir * t) / (aura.u_blobRadius * mix(0.36, 0.56, t / aura.u_blobCast));
     let k = t / aura.u_blobCast;
-    let castA = (1.0 - smoothstep(0.55, 1.0, r)) * mix(1.0, 0.45, k * k);
-    let feet = 1.0 - smoothstep(0.0, 0.55, length(v) / aura.u_blobRadius);
-    let core = 1.0 - smoothstep(0.0, 0.2, length(v) / aura.u_blobRadius);
-    a = min(1.0, max(castA, feet) * aura.u_blobAlpha + core * 0.35);
+    let castA = (1.0 - smoothstep(0.42, 0.96, r)) * mix(1.0, 0.40, k * k);
+    let feet = 1.0 - smoothstep(0.08, 0.50, length(v) / aura.u_blobRadius);
+    let core = 1.0 - smoothstep(0.04, 0.26, length(v) / aura.u_blobRadius);
+    a = min(0.94, max(castA, feet) * (aura.u_blobAlpha * 1.12) + core * 0.48);
   }
   if (a < 0.01) { discard; }
   return vec4<f32>(aura.u_blobShade, a);
@@ -638,16 +639,16 @@ fn scriptSky(dir: vec3<f32>, sd: f32) -> vec3<f32> {
   let airmass = exp(-dy * 5.8);
   let bandW = exp(-dy * 9.0);
   let miePhase = mix(skyHg(cosSun, -0.24), skyHg(cosSun, 0.78), 0.72);
-  col = mix(col, aura.u_skyBand, bandW * (0.35 + 0.65 * a3dPow(sd, 3.0)));
-  col = col + aura.u_skyBand * min(miePhase, 3.2) * 0.14 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * aura.u_skyMoon);
+  col = mix(col, aura.u_skyBand, bandW * (0.28 + 0.52 * a3dPow(sd, 3.0)));
+  col = col + aura.u_skyBand * min(miePhase, 2.2) * 0.085 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * aura.u_skyMoon);
   let cuv = dir.xz / (dy + 0.24) * vec2<f32>(0.55, 1.35) + vec2<f32>(aura.u_skyTime * 0.0025, -aura.u_skyTime * 0.0012);
-  let cirrus = smoothstep(0.54, 0.86, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
-  let cirrusCol = mix(aura.u_cloudMid, aura.u_cloudLit, 0.45 + 0.55 * a3dPow(sd, 2.0)) + aura.u_skySunDisc * min(miePhase, 2.5) * 0.18 * (1.0 - aura.u_skyMoon);
-  col = mix(col, cirrusCol, cirrus * 0.24 * (1.0 - 0.72 * aura.u_skyMoon));
+  let cirrus = smoothstep(0.52, 0.84, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
+  let cirrusCol = mix(aura.u_cloudMid, aura.u_cloudLit, 0.52 + 0.48 * a3dPow(sd, 2.0)) + aura.u_skySunDisc * min(miePhase, 1.8) * 0.10 * (1.0 - aura.u_skyMoon);
+  col = mix(col, cirrusCol, cirrus * 0.28 * (1.0 - 0.72 * aura.u_skyMoon));
   let disc = smoothstep(0.99955, 0.99975, sd);
-  let corona = a3dPow(sd, 90.0) * 0.9 + a3dPow(sd, 12.0) * 0.25;
+  let corona = a3dPow(sd, 110.0) * 0.65 + a3dPow(sd, 16.0) * 0.14;
   let maria = 0.82 + 0.18 * cn(dir.xy * 900.0);
-  let sunCol = mix(aura.u_skySunDisc * 3.0, aura.u_skySunDisc * 1.6 * maria, aura.u_skyMoon);
+  let sunCol = mix(aura.u_skySunDisc * 2.2, aura.u_skySunDisc * 1.6 * maria, aura.u_skyMoon);
   col = col + aura.u_skySunDisc * corona * aura.u_skyCorona * (1.0 - 0.7 * aura.u_skyMoon);
   col = col + aura.u_skySunDisc * a3dPow(sd, 400.0) * 0.6 * aura.u_skyMoon;
   col = mix(col, sunCol, disc);
@@ -804,4 +805,92 @@ fn sampleStripLut16(lin: vec3<f32>) -> vec3<f32> {
   let a = texel.a * aura.u_flipAlpha * (1.0 - fogAmount(dist));
   if (a < 0.008) { discard; }
   return vec4<f32>(graded, a);
+}`);
+
+export const SKY_FLOCK_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
+struct SkyFlockVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vBirdUv: vec2<f32>,
+  @location(1) vBirdTint: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> SkyFlockVarying {
+  let seed = a_normal.z;
+  let t = aura.u_flockTime;
+  let ph = seed * 6.2831853;
+  let orbitR = 14.0 + fract(seed * 7.13) * 26.0;
+  let speed = 0.28 + fract(seed * 4.71) * 0.22;
+  let a = t * speed + ph;
+  let center = a_position + vec3<f32>(
+    cos(a) * orbitR * 0.55,
+    sin(a * 1.7 + ph) * 3.4,
+    sin(a) * orbitR * 0.85
+  );
+  let vel = vec2<f32>(-sin(a) * orbitR * 0.55, cos(a) * orbitR * 0.85);
+  let yaw = atan2(vel.x, vel.y + 1e-4);
+
+  let glideGate = smoothstep(-0.2, 0.4, sin(t * 0.65 + ph * 2.0));
+  let flap = sin(t * (6.2 + fract(seed * 9.3) * 2.8) + ph * 4.0) * (0.34 + 0.52 * glideGate);
+  let span = abs(a_normal.x);
+  let side = select(-1.0, 1.0, a_normal.x >= 0.0);
+  let lift = sin(flap) * span * 0.88;
+  let localW = vec3<f32>(side * span * cos(flap * 0.55), lift, a_normal.y);
+
+  let cy = cos(yaw);
+  let sy = sin(yaw);
+  let rotW = vec3<f32>(localW.x * cy + localW.z * sy, localW.y, -localW.x * sy + localW.z * cy);
+
+  var out: SkyFlockVarying;
+  out.vBirdUv = a_uv;
+  out.vBirdTint = 0.82 + 0.18 * sin(flap);
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(center + rotW, 1.0));
+  return out;
+}`);
+
+export const SKY_FLOCK_FRAGMENT_WGSL = stage([], /* wgsl */ `
+@fragment fn fs_main(@location(0) vBirdUv: vec2<f32>, @location(1) vBirdTint: f32) -> @location(0) vec4<f32> {
+  let tipTaper = 1.0 - smoothstep(0.18, 0.96, vBirdUv.x);
+  let chordMid = 0.55 - vBirdUv.x * 0.24;
+  let halfChord = 0.12 + 0.34 * tipTaper;
+  let wingMask = 1.0 - smoothstep(halfChord * 0.82, halfChord, abs(vBirdUv.y - chordMid));
+  let bodyMask = (1.0 - smoothstep(0.05, 0.13, vBirdUv.x)) * (1.0 - smoothstep(0.28, 0.48, abs(vBirdUv.y - 0.52)));
+  let mask = max(wingMask, bodyMask);
+  if (mask < 0.25) { discard; }
+  let plumage = mix(vec3<f32>(0.96, 0.98, 1.0), vec3<f32>(0.14, 0.20, 0.34), smoothstep(0.68, 0.96, vBirdUv.x));
+  return vec4<f32>(plumage * vBirdTint, mask);
+}`);
+
+export const WARP_STREAKS_VERTEX_WGSL = stage([CLIP, MATH], /* wgsl */ `
+struct WarpStreakVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vStreakUv: vec2<f32>,
+  @location(1) vStreakFade: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> WarpStreakVarying {
+  let seed = a_normal.z;
+  let speed = 58.0 + fract(seed * 11.7) * 44.0;
+  let span = 96.0;
+  let zRun = a3dModF(a_position.z + aura.u_warpTime * speed + seed * span, span) - span * 0.72;
+  let streakLen = (3.8 + fract(seed * 7.3) * 4.2) * (0.65 + aura.u_warpIntensity * 1.15);
+
+  let radial = normalize(a_position.xy + vec2<f32>(1e-4, 0.0));
+  let tangent = vec2<f32>(-radial.y, radial.x);
+  let halfW = 0.035 + fract(seed * 5.9) * 0.035;
+  let p = vec3<f32>(a_position.xy + tangent * (a_normal.x * halfW), zRun + a_normal.y * streakLen);
+
+  var out: WarpStreakVarying;
+  out.vStreakUv = a_uv;
+  let zFade = smoothstep(-span * 0.72, -span * 0.50, zRun) * (1.0 - smoothstep(8.0, 22.0, zRun));
+  out.vStreakFade = zFade * aura.u_warpIntensity;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(p, 1.0));
+  return out;
+}`);
+
+export const WARP_STREAKS_FRAGMENT_WGSL = stage([MATH], /* wgsl */ `
+@fragment fn fs_main(@location(0) vStreakUv: vec2<f32>, @location(1) vStreakFade: f32) -> @location(0) vec4<f32> {
+  let across = 1.0 - abs(vStreakUv.x * 2.0 - 1.0);
+  let along = smoothstep(0.0, 0.25, vStreakUv.y) * (1.0 - smoothstep(0.65, 1.0, vStreakUv.y));
+  let a = a3dPow(max(across, 0.0), 1.8) * along * vStreakFade * 0.72;
+  if (a < 0.01) { discard; }
+  let col = mix(aura.u_warpEdgeColor, aura.u_warpCoreColor, smoothstep(0.35, 0.95, across * along));
+  return vec4<f32>(col, a);
 }`);

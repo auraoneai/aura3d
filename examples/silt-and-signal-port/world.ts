@@ -48,7 +48,13 @@ import {
 } from "./art/idolModels";
 import { createRiderAnimator, riderDriver } from "./art/idolRider";
 import { createColumnOcclusionFade, createOcclusionFade } from "./occlusionFade";
-import { buildCanalOasisPalmNodes, createDuneSandTrail } from "./art/wave3Dunes";
+import {
+  buildCanalOasisPalmNodes,
+  buildDesertBirdsNode,
+  buildDesertDustDevilNode,
+  buildDesertHorizonShimmerNode,
+  createDuneSandTrail
+} from "./art/wave3Dunes";
 import { SILT_PALETTE, chapterHdri, chapterLook, keyDirection, linearOf, type SiltLookMode } from "./art/look";
 import {
   DESERT_INST_MAT,
@@ -227,13 +233,13 @@ export const ringSpec = (active: boolean, color: Rgb = [1, 0.82, 0.42]): CustomS
   side: "double"
 });
 
-/** Paired GLSL 300 es + WGSL wind-rippled desert sand + mineral mica-glint shader (`veil = true` over terrain, `false` on banks). */
+/** Paired GLSL 300 es + WGSL sun-baked golden aeolian sand + quartz micro-glint shader (`veil = true` over dunes, `false` on plaza/banks). */
 export const duneSandSpec = (chapter: number, veil = true): CustomSpec => {
   const row = chapterLook(chapter);
   const original = usesOriginalTerrain(chapter);
-  const crest = row.night ? linearOf("#9b91b8") : linearOf("#f5cfa0");
-  const slope = row.night ? linearOf("#665d86") : linearOf("#df9e62");
-  const shadow = row.night ? linearOf("#242148") : linearOf("#75432d");
+  const crest = row.night ? linearOf("#9b91b8") : linearOf("#f8cf86");
+  const slope = row.night ? linearOf("#665d86") : linearOf("#e0994f");
+  const shadow = row.night ? linearOf("#242148") : linearOf("#7f4628");
   return {
     glsl: { vertex: DUNE_SAND_VERTEX, fragment: DUNE_SAND_FRAGMENT },
     wgsl: { vertex: DUNE_SAND_VERTEX_WGSL, fragment: DUNE_SAND_FRAGMENT_WGSL },
@@ -250,6 +256,7 @@ export const duneSandSpec = (chapter: number, veil = true): CustomSpec => {
       siltTime: { type: "f32", value: 0 },
       duneVeil: { type: "f32", value: veil ? 1 : 0 }
     },
+    receiveShadow: true,
     ...(veil ? { transparent: true, depthWrite: false } : {})
   };
 };
@@ -767,27 +774,34 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
     material: orchard
       ? pbr({ color: "#e4ead2", texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: UPLIFT.grassNormalScale, roughness: 0.92 })
       : inked
-      ? pbr({ color: look.night ? "#b7a48a" : "#f0dcc0", texture: assets.groundColor, normal: assets.groundNormal, roughnessMap: assets.groundRough, normalScale: UPLIFT.sandNormalScale, roughness: 1 })
+      ? pbr({ color: look.night ? "#b7a48a" : "#f4c584", texture: assets.groundColor, normal: assets.groundNormal, roughnessMap: assets.groundRough, normalScale: UPLIFT.sandNormalScale, roughness: 1 })
       : pbr({ color: grassTint, texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: 0.9, roughness: 1 })
   }).runtime({ id: "terrain" }));
-  // WP-29 paired GLSL+WGSL wind-rippled desert sand + sparkling mineral mica-glint veil over open dunes (opt-in via ?veil=1 to avoid full-valley transparent overdraw)
-  const duneVeilOn = inked && !orchard && !buildOptions.low && typeof location !== "undefined" && new URLSearchParams(location.search).get("veil") === "1";
+  // 6.4.0: paired GLSL+WGSL sun-baked golden aeolian sand ripples + sparkling quartz micro-glints across open dunes (opt-out via ?veil=0)
+  const duneVeilOn = inked && !orchard && !buildOptions.low && !(typeof location !== "undefined" && new URLSearchParams(location.search).get("veil") === "0");
   if (duneVeilOn) {
     const lifted = terrainMesh.positions.map((v, idx) => (idx % 3 === 1 ? v + 0.045 : v));
     builder.add(geometry.custom(dynamicFrom({ ...terrainMesh, positions: lifted }), {
       name: "dune-mica-veil",
       castShadow: false,
-      receiveShadow: false,
+      receiveShadow: true,
       material: material.custom(duneSandSpec(chapter, true))
     }).runtime({ id: "dune-mica-veil" }));
   }
-  // Wave-3 dunes: deformable toroidal sand wake (`world.groundTrail`) + procedural canal-bank oasis palms (`world.tree`, zero GLB preloads)
+  // Wave-3 dunes: deformable toroidal sand wake + botanical oasis palms + swirling dust devil + warm horizon shimmer + soaring desert birds
   const sandTrail = !orchard && !buildOptions.low ? createDuneSandTrail(chapter, terrain) : null;
   if (sandTrail) builder.add(sandTrail.node);
   for (const palmNode of buildCanalOasisPalmNodes(chapter, terrain, !!buildOptions.reducedMotion)) {
     builder.add(palmNode);
   }
+  const desertAtmoOn = inked && !orchard && !buildOptions.low;
+  if (desertAtmoOn) {
+    builder.add(buildDesertDustDevilNode(chapter, terrain, !!buildOptions.reducedMotion));
+    builder.add(buildDesertHorizonShimmerNode(chapter, !!buildOptions.reducedMotion));
+    builder.add(buildDesertBirdsNode(chapter, !!buildOptions.reducedMotion));
+  }
   const plaza = terrain.plazaMesh();
+  const plazaDuneOn = plaza.indices.length > 0 && inked && !orchard && !wet;
   if (plaza.indices.length) {
     builder.add(geometry.custom(dynamicFrom({ ...plaza, colors: plazaColors(plaza.positions, inked) }), {
       name: "plaza",
@@ -795,6 +809,8 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       receiveShadow: true,
       material: wet
         ? pbr({ color: WET_ROAD.color, texture: assets.pavingColor, normal: assets.pavingNormal, roughnessMap: assets.pavingRough, roughness: WET_ROAD.roughness, envMapIntensity: WET_ROAD.envMapIntensity })
+        : plazaDuneOn
+        ? material.custom(duneSandSpec(chapter, false))
         : pbr({ color: "#e9d2a8", texture: assets.pavingColor, normal: assets.pavingNormal, roughnessMap: assets.pavingRough, roughness: 1 })
     }).runtime({ id: "plaza" }));
   }
@@ -1475,7 +1491,15 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
           node("sky").setPosition(state.x, state.y, state.z);
           node("canal").setUniform?.("siltTime", WATER_PIN ?? time);
           if (duneVeilOn) node("dune-mica-veil").setUniform?.("siltTime", time);
+          if (plazaDuneOn) node("plaza").setUniform?.("siltTime", time);
           if (duneBankOn) node("bank").setUniform?.("siltTime", time);
+          if (desertAtmoOn) {
+            node("dune-dust-devil").setUniform?.("siltTime", time);
+            const shimmer = node("dune-horizon-shimmer");
+            shimmer.setPosition(state.x, 0, state.z);
+            shimmer.setUniform?.("siltTime", time);
+            node("dune-desert-birds").setUniform?.("siltTime", time);
+          }
           if (lightning) {
             const { flash, began } = lightning.step(time);
             for (const strike of began) { strikes++; options.onThunder?.(strike.thunderDelay, strike.peak); }

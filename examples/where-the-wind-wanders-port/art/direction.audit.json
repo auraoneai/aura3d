@@ -24,7 +24,7 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 2.6
+        "intensity": 3.05
       },
       {
         "type": "hemisphere",
@@ -39,7 +39,7 @@
       {
         "type": "point",
         "shadow": false,
-        "intensity": 9
+        "intensity": 6.5
       },
       {
         "type": "point",

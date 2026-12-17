@@ -254,19 +254,35 @@ function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; g: Canva
   return { canvas, g };
 }
 
-/** Op label: crisp high-contrast DIN Pro white text with deep midnight-violet keyline on transparent ground. */
+/** Op label: razor-sharp high-contrast DIN Pro arithmetic plaque (+, ×, -) with dark obsidian reading plate. */
 export function paintOpLabel(g: CanvasRenderingContext2D, text: string): void {
   const { width: w, height: h } = g.canvas;
   g.clearRect(0, 0, w, h);
+  const isMult = text.startsWith("×") || text.startsWith("x") || text.startsWith("*");
+  const isNeg = text.startsWith("-") || text.startsWith("−") || text.startsWith("÷") || text.startsWith("/");
+  const rimCol = isMult ? "#ffd84d" : isNeg ? "#ff4fd8" : "#3ef2ff";
+  const textCol = isMult ? "#fff3b8" : isNeg ? "#ffe0f6" : "#ffffff";
+  // Dark translucent obsidian plaque behind digits kills glare washout against the frosted gate
+  if (typeof g.beginPath === "function" && typeof g.roundRect === "function") {
+    g.save?.();
+    g.beginPath();
+    g.roundRect(14, 18, w - 28, h - 36, 26);
+    g.fillStyle = "rgba(7, 5, 24, 0.82)";
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = rimCol;
+    g.stroke();
+    g.restore?.();
+  }
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const size = text.length > 3 ? 90 : 112;
-  g.font = `600 ${size}px "DIN Pro", "Whitney", sans-serif`;
+  const size = text.length > 3 ? 88 : 110;
+  g.font = `700 ${size}px "DIN Pro", "Whitney", sans-serif`;
   g.lineJoin = "round";
-  g.lineWidth = 14;
-  g.strokeStyle = "#08061c";
+  g.lineWidth = 18;
+  g.strokeStyle = "#040212";
   g.strokeText(text, w / 2, h / 2 + 4);
-  g.fillStyle = "#ffffff";
+  g.fillStyle = textCol;
   g.fillText(text, w / 2, h / 2 + 4);
 }
 
@@ -565,6 +581,10 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("particles", particles, flatSpec([1, 1, 1], 1, true));
   const shards = new Batch(shardMesh(), CONFIG.SHARDS, LINEAR.shard, CORRIDOR_BOUNDS);
   addBatch("shards", shards, toonSpec([1, 1, 1], undefined, [0.05, 0.02, 0.1], true));
+  // 6.4.0: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
+  const VORONOI_DEBRIS_COUNT = 28;
+  const voronoiDebris = new Batch(shardMesh(), VORONOI_DEBRIS_COUNT, LINEAR.wall, CORRIDOR_BOUNDS);
+  addBatch("voronoi-debris", voronoiDebris, crystalWallSpec(KEY_SUN_DIR));
 
   // Procedural `createFlipbookAtlas("sparks" | "plasma")` + live `effects.flipbook({ texture })` for boss smashes + cyan speed ribbon.
   const sparksAtlas = createFlipbookAtlas("sparks", [255, 220, 118]);
@@ -694,6 +714,44 @@ export function buildWorld(options: WorldOptions): World {
       const bossGuardScratch = parkedTransforms(CONFIG.WALLS * 3);
       const goodCapScratch = parkedTransforms(CONFIG.GATES);
       const badHazardScratch = parkedTransforms(CONFIG.GATES * 2);
+      interface VoronoiChunk {
+        active: boolean; x: number; y: number; z: number;
+        vx: number; vy: number; vz: number;
+        rx: number; ry: number; vrot: number;
+        sx: number; sy: number; sz: number;
+        age: number; life: number;
+      }
+      const voronoiChunks: VoronoiChunk[] = Array.from({ length: VORONOI_DEBRIS_COUNT }, () => ({
+        active: false, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, vrot: 0, sx: 1, sy: 1, sz: 1, age: 0, life: 1
+      }));
+      let vorSeed = 0x91e10da5;
+      const vorRand = (): number => {
+        vorSeed = (Math.imul(vorSeed, 1664525) + 1013904223) >>> 0;
+        return vorSeed / 4294967296;
+      };
+      const spawnVoronoiShatter = (originX: number): void => {
+        for (let i = 0; i < VORONOI_DEBRIS_COUNT; i++) {
+          const c = voronoiChunks[i]!;
+          const col = (i % 7) - 3;
+          const row = Math.floor(i / 7);
+          c.active = true;
+          c.x = col * 0.72 + (vorRand() - 0.5) * 0.35;
+          c.y = 0.45 + row * 0.72 + (vorRand() - 0.5) * 0.25;
+          c.z = -0.35 - vorRand() * 0.5;
+          const dx = c.x - originX;
+          c.vx = dx * (1.8 + vorRand() * 1.4) + (vorRand() - 0.5) * 3.8;
+          c.vy = 4.2 + row * 1.45 + vorRand() * 4.5;
+          c.vz = -7.5 - vorRand() * 11.5;
+          c.rx = vorRand() * Math.PI * 2;
+          c.ry = vorRand() * Math.PI * 2;
+          c.vrot = (vorRand() - 0.5) * 14;
+          c.sx = 0.45 + vorRand() * 0.72;
+          c.sy = 0.42 + vorRand() * 0.68;
+          c.sz = 0.22 + vorRand() * 0.32;
+          c.age = 0;
+          c.life = 0.85 + vorRand() * 0.55;
+        }
+      };
 
       let roadAnchor = 0;
       let lastNumber = -1;
@@ -795,7 +853,7 @@ export function buildWorld(options: WorldOptions): World {
             const z = scrollFrameZ(runZ, roadAnchor);
             panels.place(slot, gate.x, 0, z, 0, 1, 1, 1);
             frames.place(slot, gate.x, 0, z, gateFrameYaw(gate.x), 1, 1, 1);
-            const bright = negative ? LINEAR.gateBad : LINEAR.gateGood;
+            const bright: Rgb = negative ? LINEAR.gateBad : gate.kind === "mul2" ? [1.28, 0.86, 0.14] : LINEAR.gateGood;
             panels.setTone(slot, bright);
             frames.setTone(slot, bright);
           }
@@ -981,6 +1039,7 @@ export function buildWorld(options: WorldOptions): World {
           burstTint = isSmash ? [1.65, 1.28, 0.42] : [0.55, 1.45, 1.65];
           if (!view.reducedMotion) {
             celebrationPlume.emitBlock([burstX, 0.85, -0.35], [4, 3, 2], 0.16);
+            if (isSmash) spawnVoronoiShatter(burstX);
           }
         }
         const plumeHandle = node("gate-celebration-plume");
@@ -1038,6 +1097,37 @@ export function buildWorld(options: WorldOptions): World {
           const k = Math.max(0.05, s.life / s.maxLife);
           shards.place(i, s.x, s.y, -s.z, s.spin * (s.maxLife - s.life), k, k, k);
         }
+        // Advance tumbling 3D Voronoi boss-wall shattering slabs with elastic deck bounce
+        let anyVoronoi = false;
+        for (let i = 0; i < VORONOI_DEBRIS_COUNT; i++) {
+          const c = voronoiChunks[i]!;
+          if (!c.active) {
+            voronoiDebris.collapse(i);
+            continue;
+          }
+          c.age += dtStep;
+          if (c.age >= c.life) {
+            c.active = false;
+            voronoiDebris.collapse(i);
+            continue;
+          }
+          c.vy -= 18.5 * dtStep;
+          c.x += c.vx * dtStep;
+          c.y += c.vy * dtStep;
+          c.z += c.vz * dtStep;
+          if (c.y < 0.14 && c.vy < 0) {
+            c.y = 0.14;
+            c.vy = Math.abs(c.vy) * 0.44;
+            c.vx *= 0.82;
+            c.vz *= 0.82;
+          }
+          c.ry += c.vrot * dtStep;
+          const k = Math.max(0.08, 1 - Math.pow(c.age / c.life, 2));
+          voronoiDebris.place(i, c.x, c.y, c.z, c.ry, c.sx * k, c.sy * k, c.sz * k);
+          voronoiDebris.setTone(i, i % 3 === 0 ? [1.65, 1.15, 0.28] : LINEAR.wall);
+          anyVoronoi = true;
+        }
+        if (anyVoronoi) node("voronoi-debris").setUniform?.("nsBreakRatio", 1.25);
 
         /* scrolling-frame node offsets + dirty-range uploads */
         for (const id of SCROLL_BATCH_IDS) {
@@ -1052,6 +1142,7 @@ export function buildWorld(options: WorldOptions): World {
         powerups.flush(node("powerups"));
         particles.flush(node("particles"), false);
         shards.flush(node("shards"));
+        voronoiDebris.flush(node("voronoi-debris"));
 
         /* camera + ImpactRig shake/roll/FOV blend */
         const cam = view.shown?.cam ?? {

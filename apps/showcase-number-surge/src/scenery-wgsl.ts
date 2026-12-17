@@ -170,25 +170,40 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, WGSL_A3D_SHADOW, "#i
   let line = 1.0 - min(min(a.x, a.y), 1.0);
   let pf = fract(g);
   let detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
-  let tileH = 0.03 * detail * smoothstep(0.0, 0.07, pf.x) * (1.0 - smoothstep(0.93, 1.0, pf.x)) * smoothstep(0.0, 0.07, pf.y) * (1.0 - smoothstep(0.93, 1.0, pf.y));
+  let bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y));
+  let tileH = 0.032 * detail * bevelMask;
   let bdx = dpdx(vWorld);
   let bdy = dpdy(vWorld);
   let br1 = cross(bdy, N);
   let br2 = cross(N, bdx);
   let bdet = dot(bdx, br1);
   N = normalize(abs(bdet) * N - sign(bdet) * (dpdx(tileH) * br1 + dpdy(tileH) * br2) + N * 1e-7);
+
+  let fc = vLocal.xz * 0.42;
+  let swirl = sin(fc.x * 2.4 + sin(fc.y * 1.9 + fc.x * 1.1) * 1.6) + 0.5 * cos(fc.y * 3.1 - fc.x * 1.7);
+  let forditeBand = fract(swirl * 1.65);
+  let agateA = vec3<f32>(0.10, 0.08, 0.28);
+  let agateB = vec3<f32>(0.05, 0.34, 0.52);
+  let agateC = vec3<f32>(0.46, 0.10, 0.42);
+  var fordite = mix(agateA, agateB, smoothstep(0.18, 0.52, forditeBand));
+  fordite = mix(fordite, agateC, smoothstep(0.62, 0.88, forditeBand));
+  let bevelGloss = 1.0 - bevelMask;
+
   let H = normalize(L + V);
   let sun = a3dSunShadowAuto(vWorld, N);
-  let fres = a3dPow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
-  let spec = a3dPow(max(dot(N, H), 0.0), 64.0) * 0.62 * sun;
+  let groutAo = mix(0.58, 1.0, bevelMask);
+  let fres = a3dPow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 3.4);
+  let specTight = a3dPow(max(dot(N, H), 0.0001), 96.0) * 0.92 * sun;
+  let specBroad = a3dPow(max(dot(N, H), 0.0001), 22.0) * 0.24 * sun;
   let laneRail = exp(-abs(abs(vWorld.x) - 1.55) * 5.5);
-  var col = aura.u_nsBase * (0.62 + 0.5 * max(dot(N, L), 0.0) * mix(0.35, 1.0, sun));
-  col = col + aura.u_nsLine * line * 0.22;
-  col = col + aura.u_nsLine * laneRail * 0.14;
-  col = col + vec3<f32>(0.95, 0.88, 1.0) * spec;
-  col = col + vec3<f32>(0.42, 0.62, 1.0) * 0.36 * fres;
+  let ceramicBase = mix(aura.u_nsBase, fordite, 0.28 + 0.22 * bevelGloss);
+  var col = ceramicBase * groutAo * (0.58 + 0.56 * max(dot(N, L), 0.0) * mix(0.28, 1.0, sun));
+  col = col + aura.u_nsLine * line * 0.26;
+  col = col + aura.u_nsLine * laneRail * 0.16;
+  col = col + vec3<f32>(0.96, 0.92, 1.0) * (specTight + specBroad);
+  col = col + mix(vec3<f32>(0.32, 0.72, 1.15), vec3<f32>(0.92, 0.42, 0.96), smoothstep(-3.0, 3.0, vWorld.x)) * 0.44 * fres;
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.20, 0.45, line));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.36, line));
   return vec4<f32>(col, 1.0);
 }`);
 
@@ -298,27 +313,30 @@ fn a3dPow3(x: vec3<f32>, y: vec3<f32>) -> vec3<f32> { return pow(max(abs(x), vec
   return vec4<f32>(aura.u_baseColor * lin, aura.u_alpha * t.a);
 }`);
 
-/** Translucent refractive/holographic gate panel (`FROSTED_GATE_FRAGMENT`). */
+/** Translucent refractive/holographic gate panel (`FROSTED_GATE_FRAGMENT`) with smoked center reading window. */
 export const FROSTED_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG], /* wgsl */ `
 @fragment fn fs_main(${LIT_INPUTS}, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
   let ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  let fres = 0.0426 + 0.9574 * a3dPow(1.0 - ndotv, 3.8);
-  let pUv = vUv + V.xy * 0.04;
+  let fres = 0.0426 + 0.9574 * a3dPow(max(1.0 - ndotv, 0.0001), 3.6);
+  let pUv = vUv + V.xy * 0.035;
   let gc = pUv * vec2<f32>(10.0, 12.0);
   let gw = fwidth(gc) * 1.15;
   let ga = abs(fract(gc - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(gw, vec2<f32>(1e-4));
   let grid = 1.0 - min(min(ga.x, ga.y), 1.0);
-  let scan = 0.5 + 0.5 * sin(vWorld.y * 16.0 - aura.u_time * 3.4);
-  let scanBand = smoothstep(0.45, 0.96, scan);
+  let scan = 0.5 + 0.5 * sin(vWorld.y * 18.0 - aura.u_time * 3.8);
+  let scanBand = smoothstep(0.50, 0.96, scan);
   let edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-  let border = 1.0 - smoothstep(0.016, 0.058, edgeDist);
-  let core = vTone * (0.30 + 0.20 * vUv.y) + vec3<f32>(0.008, 0.004, 0.028);
-  let rimCol = mix(vTone, vec3<f32>(1.0), 0.22);
-  var col = core + rimCol * (fres * 1.55 + border * 1.25 + scanBand * 0.14 + grid * 0.16);
+  let border = 1.0 - smoothstep(0.018, 0.068, edgeDist);
+  let innerFrame = (1.0 - smoothstep(0.075, 0.095, edgeDist)) * smoothstep(0.055, 0.072, edgeDist);
+  let centerMask = smoothstep(0.10, 0.32, edgeDist);
+  let smokedBack = vec3<f32>(0.012, 0.010, 0.042);
+  let core = mix(vTone * (0.34 + 0.18 * vUv.y), smokedBack + vTone * 0.12, centerMask * 0.78);
+  let rimCol = mix(vTone, vec3<f32>(1.0), 0.28);
+  var col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
   col = nsFogMix(col, vWorld, aura.u_nsDensity * 0.8);
-  let alpha = clamp(0.54 + fres * 0.38 + border * 0.44 + grid * 0.08 + scanBand * 0.05, 0.48, 0.96);
+  let alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96);
   return vec4<f32>(col, alpha);
 }`);
 
@@ -341,32 +359,53 @@ export const STANCHION_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_
   return vec4<f32>(col, 1.0);
 }`);
 
-/** Segmented crystal-masonry boss wall (`CRYSTAL_WALL_FRAGMENT`). */
+/** Segmented Voronoi-fracture crystal-masonry boss wall (`CRYSTAL_WALL_FRAGMENT`). */
 export const CRYSTAL_WALL_FRAGMENT_WGSL = wgslStage([WGSL_POW, FOG, "#include <a3d_ssr>"], /* wgsl */ `
+fn vorHash(pIn: vec2<f32>) -> vec2<f32> {
+  let p = vec2<f32>(dot(pIn, vec2<f32>(127.1, 311.7)), dot(pIn, vec2<f32>(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+fn voronoiEdge(x: vec2<f32>) -> f32 {
+  let n = floor(x);
+  let f = fract(x);
+  var md1 = 8.0;
+  var md2 = 8.0;
+  for (var j = -1; j <= 1; j = j + 1) {
+    for (var i = -1; i <= 1; i = i + 1) {
+      let g = vec2<f32>(f32(i), f32(j));
+      let o = vec2<f32>(0.18) + 0.64 * vorHash(n + g);
+      let r = g + o - f;
+      let d = dot(r, r);
+      if (d < md1) { md2 = md1; md1 = d; }
+      else if (d < md2) { md2 = d; }
+    }
+  }
+  return sqrt(md2) - sqrt(md1);
+}
 @fragment fn fs_main(${LIT_INPUTS}, @location(4) vTone: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vNormal);
   let V = normalize(aura.u_cameraPosition - vWorld);
   let L = normalize(aura.u_nsSunDir);
   let H = normalize(L + V);
   let ndotl = max(dot(N, L), 0.0);
-  let spec = a3dPow(max(dot(N, H), 0.0), 42.0);
-  let fres = a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.2);
+  let spec = a3dPow(max(dot(N, H), 0.0001), 46.0);
+  let fres = a3dPow(max(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 0.0001), 3.0);
   let edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   let mortar = 1.0 - smoothstep(0.02, 0.085, edgeDist);
-  let veinCoord = vLocal.x * 1.45 + sin(vLocal.y * 2.8) * 0.35;
-  let vw = fwidth(veinCoord) * 1.4 + 1e-4;
-  let vein = 1.0 - smoothstep(0.0, vw * 2.2, abs(fract(veinCoord) - 0.5));
+  let vorD = voronoiEdge(vLocal.xy * 1.45);
   let smashable = smoothstep(0.96, 1.04, aura.u_nsBreakRatio);
+  let crackWidth = mix(0.055, 0.125, smashable);
+  let vorCrack = 1.0 - smoothstep(0.012, crackWidth, vorD);
   let warnPulse = 0.72 + 0.28 * sin(aura.u_time * 5.2);
-  let goldPulse = 0.86 + 0.18 * sin(aura.u_time * 6.8 + vLocal.y * 2.0);
-  let dangerGlow = vec3<f32>(1.35, 0.14, 0.32) * warnPulse;
-  let smashGlow = vec3<f32>(1.45, 1.05, 0.26) * goldPulse;
+  let goldPulse = 0.86 + 0.22 * sin(aura.u_time * 8.2 + vLocal.y * 2.4);
+  let dangerGlow = vec3<f32>(1.55, 0.16, 0.36) * warnPulse;
+  let smashGlow = vec3<f32>(1.95, 1.38, 0.34) * goldPulse;
   let fissureCol = mix(dangerGlow, smashGlow, smashable);
-  let crystalBase = mix(vTone * 0.78, vec3<f32>(0.16, 0.36, 0.44), smashable * 0.45);
-  let fissureMask = clamp(mortar * 0.85 + vein * (0.35 + 0.45 * smashable), 0.0, 1.0);
-  var col = crystalBase * (0.38 + 0.72 * ndotl) + vec3<f32>(1.0, 0.95, 0.9) * (spec * 0.65) + fissureCol * (fissureMask * 0.92 + fres * 0.35);
+  let crystalBase = mix(vTone * 0.72, vec3<f32>(0.14, 0.34, 0.48), smashable * 0.5);
+  let fissureMask = clamp(mortar * 0.80 + vorCrack * (0.65 + 0.55 * smashable), 0.0, 1.0);
+  var col = crystalBase * (0.36 + 0.74 * ndotl) + vec3<f32>(1.0, 0.96, 0.92) * (spec * 0.78) + fissureCol * (fissureMask * 1.18 + fres * 0.42);
   col = nsFogMix(col, vWorld, aura.u_nsDensity);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.58, fissureMask));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.52, fissureMask));
   return vec4<f32>(col, 1.0);
 }`);
 

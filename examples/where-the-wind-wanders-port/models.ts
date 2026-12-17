@@ -78,9 +78,9 @@ export function availableModels(): ModelSet {
  * Static dressing: procedural multi-material Highland cottages, stone-and-timber belfry + resonant bronze bell,
  * windmill, packhorse bridge, wayside shrine, dry-stone walls, rune cairns, brass/glass lanterns, and wind-bent flora.
  */
-export function addStaticModels(builder: Scene, sc: Scenery, set: ModelSet, shadows = false, _painted = false): void {
+export function addStaticModels(builder: Scene, sc: Scenery, set: ModelSet, shadows = false, _painted = false, collectBotanicalIds?: string[]): void {
   const castShadow = shadows, receiveShadow = shadows;
-  mountProceduralStaticScenery(builder, sc, set, castShadow, receiveShadow, bellModelPose);
+  mountProceduralStaticScenery(builder, sc, set, castShadow, receiveShadow, bellModelPose, collectBotanicalIds);
 }
 
 /**

@@ -95,10 +95,13 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 // ---- baize ---------------------------------------------------------------------------
 /**
- * Worsted baize for uv-in-metres surfaces: a faint mottled value map (multiplies the green material colour, one tile
- * per `tileMetres`) and a fine directional nap normal (one tile per `napMetres`).
+ * Championship worsted-wool microfiber velvet billiard baize maps (`color`, `normal`, `roughness`):
+ * directional brushed nap + fine diagonal twill weave + subtle blue-chalk dust scuffs & rack-spot wear marks.
  */
-export function baizeMaps(tileMetres = 0.5, napMetres = 0.14): { readonly color: Handle; readonly normal: Handle } | null {
+export function baizeMaps(
+  tileMetres = 0.62,
+  napMetres = 0.11
+): { readonly color: Handle; readonly normal: Handle; readonly roughness: Handle } | null {
   const color = cached(`baize-color|${tileMetres}`, () => {
     const size = 256;
     const { canvas, ctx } = canvas2d(size, size);
@@ -106,11 +109,21 @@ export function baizeMaps(tileMetres = 0.5, napMetres = 0.14): { readonly color:
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const mottle = fbm(x / 32, y / 32, 8, 11, 4);
-        const fibre = hash(x, y, 5) * 0.5 + valueNoise(x / 2, y / 6, 128, 7) * 0.5;
-        const v = 0.86 + mottle * 0.1 + (fibre - 0.5) * 0.05;
+        const brushTrack = fbm(x / 64, y / 10, 4, 15, 3);
+        const fibre = hash(x, y, 5) * 0.45 + valueNoise(x / 2, y / 6, 128, 7) * 0.55;
+        const twill = 0.5 + 0.5 * Math.sin((x + y * 1.5) * 1.05);
+        // Subtle blue-white billiard chalk dust flecks & gentle worn nap trails
+        const chalkField = fbm(x / 22, y / 22, 12, 31, 3);
+        const chalkSpeck = Math.max(0, (chalkField - 0.66) * 2.4) * (0.45 + 0.55 * hash(x, y, 37));
+        const baseLuma = 0.80 + mottle * 0.12 + (brushTrack - 0.5) * 0.08 + (fibre - 0.5) * 0.06 + (twill - 0.5) * 0.025;
+        const r = clamp01(baseLuma * 0.94 + chalkSpeck * 0.11);
+        const g = clamp01(baseLuma * 1.01 + chalkSpeck * 0.15);
+        const b = clamp01(baseLuma * 0.96 + chalkSpeck * 0.24);
         const i = (y * size + x) * 4;
-        const byte = Math.round(clamp01(v) * 255);
-        img.data[i] = byte; img.data[i + 1] = byte; img.data[i + 2] = byte; img.data[i + 3] = 255;
+        img.data[i] = Math.round(r * 255);
+        img.data[i + 1] = Math.round(g * 255);
+        img.data[i + 2] = Math.round(b * 255);
+        img.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -118,13 +131,38 @@ export function baizeMaps(tileMetres = 0.5, napMetres = 0.14): { readonly color:
   });
   const normal = cached(`baize-normal|${napMetres}`, () => {
     const size = 256;
-    // Directional nap: short fibres stretched along the table's long axis plus a soft weave.
-    const canvas = normalFromHeight(size, (x, y) =>
-      valueNoise(x / 1.5, y / 5, 256 / 1.5, 21) * 0.6 + valueNoise(x / 4, y / 4, 64, 23) * 0.4 +
-      Math.sin((x + y) * 1.4) * 0.05, 1.6);
+    // Directional worsted wool nap stretched along the table's long axis + crisp twill micro-weave
+    const canvas = normalFromHeight(
+      size,
+      (x, y) =>
+        valueNoise(x / 1.4, y / 5.2, Math.round(256 / 1.4), 21) * 0.58 +
+        valueNoise(x / 3.5, y / 3.5, 73, 23) * 0.34 +
+        Math.sin((x + y * 1.5) * 1.2) * 0.08,
+      2.1
+    );
     return handleOf(canvas, "linear", "repeat", [1 / napMetres, 1 / napMetres]);
   });
-  return color && normal ? { color, normal } : null;
+  const roughness = cached(`baize-rough|${tileMetres}`, () => {
+    const size = 256;
+    const { canvas, ctx } = canvas2d(size, size);
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const mottle = fbm(x / 28, y / 28, 9, 43, 3);
+        const chalk = Math.max(0, (fbm(x / 22, y / 22, 12, 31, 3) - 0.64) * 2.2);
+        const rVal = clamp01(0.76 + (mottle - 0.5) * 0.14 + chalk * 0.18);
+        const byte = Math.round(rVal * 255);
+        const i = (y * size + x) * 4;
+        img.data[i] = byte;
+        img.data[i + 1] = byte;
+        img.data[i + 2] = byte;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return handleOf(canvas, "linear", "repeat", [1 / tileMetres, 1 / tileMetres]);
+  });
+  return color && normal && roughness ? { color, normal, roughness } : null;
 }
 
 // ---- walnut ------------------------------------------------------------------------

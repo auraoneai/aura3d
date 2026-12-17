@@ -16,6 +16,8 @@ import {
   FLUX_RING_FRAGMENT_WGSL,
   GLOW_FRAGMENT_WGSL,
   GLOW_VERTEX_WGSL,
+  HEX_SHIELD_FRAGMENT_WGSL,
+  HEX_SHIELD_VERTEX_WGSL,
   PLASMA_BURST_FRAGMENT_WGSL,
   PLASMA_BURST_VERTEX_WGSL,
   PLASMA_ORB_FRAGMENT_WGSL,
@@ -315,6 +317,15 @@ void main() {
   N = normalize(abs(bdet) * N - sign(bdet) * (dFdx(slateH) * br1 + dFdy(slateH) * br2) + N * 1e-7);
   float sun = a3dSunShadowAuto(vWorld, N);
 
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
+  float fres = 0.04 + 0.96 * pow(1.0 - ndotv, 4.2);
+  vec2 bisCell = abs(fract(vec2(vWorld.x * 0.72, vLocal.z * 0.36)) - vec2(0.5)) * 2.0;
+  float bisStep = max(bisCell.x, bisCell.y) * 5.0;
+  float bisTerrace = floor(bisStep) / 5.0;
+  float bisEdge = 1.0 - smoothstep(0.06, 0.16, abs(fract(bisStep) - 0.5));
+  vec3 bismuthIrid = vec3(0.5) + vec3(0.5) * cos(6.28318 * (vec3(bisTerrace * 0.78 + (1.0 - ndotv) * 1.45) + vec3(0.0, 0.33, 0.67)));
+  vec3 bismuthSheen = bismuthIrid * (0.07 + 0.24 * fres + 0.14 * bisEdge) * up * (1.0 - seam * 0.65);
+
   float dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.42 - uDrift * 2.6) * 0.85;
   float field = dipolePhase + cos(vLocal.z * 0.28 + vWorld.x * 0.9 - uDrift * 1.9) * 0.65;
   float isoCell = abs(fract(field * 1.35) - 0.5) * 2.0;
@@ -325,13 +336,19 @@ void main() {
   vec3 poleGlow = mix(${hexVec("#ff5468")}, ${hexVec("#38bdf8")}, isRight);
   vec3 conduitGlow = poleGlow * (isoLine * (0.14 + 0.34 * dominance) + laneLine * up * (0.12 + 0.24 * dominance));
 
+  float veinWarp = sin(vLocal.z * 0.58 - uDrift * 2.2) * 0.42 + cos(vLocal.z * 1.32 + vWorld.x * 1.7 - uDrift * 1.4) * 0.18;
+  float veinMain = 1.0 - smoothstep(0.015, 0.11, abs(fract((vWorld.x * 0.88 + veinWarp) * 1.15) - 0.5));
+  float veinFork = 1.0 - smoothstep(0.012, 0.085, abs(fract((vWorld.x * 1.45 - veinWarp * 1.3 + vLocal.z * 0.14) * 1.1) - 0.5));
+  float veinPulse = 0.48 + 0.52 * sin(vLocal.z * 0.85 + uDrift * 5.8 - abs(vWorld.x) * 1.6);
+  vec3 bioHue = mix(vec3(1.0, 0.34, 0.42), vec3(0.14, 0.94, 1.0), isRight);
+  vec3 bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up;
+
   vec3 L = normalize(vec3(-0.35, 0.82, 0.45));
   vec3 H = normalize(L + V);
   float lit = 0.62 + 0.44 * max(dot(N, L), 0.0) * mix(0.3, 1.0, sun);
-  float spec = pow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
-  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 4.2);
-  vec3 col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3(0.94, 0.97, 1.0) * spec;
-  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.18, 0.48, seam), up));
+  float spec = pow(max(dot(N, H), 0.0), 84.0) * 0.72 * up * sun;
+  vec3 col = base * lit + bismuthSheen + conduitGlow + bioVeins + vRefl * (0.09 + 0.54 * fres) * up + vec3(0.94, 0.97, 1.0) * spec;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.16, 0.48, seam), up));
   outColor = vec4(mix(col, vFog.rgb, vFog.a), 1.0);
 }`;
 
@@ -370,13 +387,29 @@ void main() {
   vec3 southCol = mix(northCol, poleSouthColor, uSplitPole);
   vec3 poleCol = mix(southCol, northCol, splitMask);
 
+  vec3 dirL = normalize(vLocal + vec3(1e-5));
+  vec3 facetSeed = normalize(floor(dirL * 4.5 + vec3(0.5)) / 4.5);
+  vec3 facetN = normalize(mix(N, normalize(N + (facetSeed - dirL) * 0.55), 0.42));
+  vec3 refR = refract(-V, facetN, 0.62);
+  vec3 refG = refract(-V, facetN, 0.67);
+  vec3 refB = refract(-V, facetN, 0.73);
+  float cR = 0.5 + 0.5 * sin(dot(refR, vec3(9.4, 7.2, 8.6)) + uTime * 3.6);
+  float cG = 0.5 + 0.5 * sin(dot(refG, vec3(9.8, 7.6, 8.2)) + uTime * 3.9 + 0.7);
+  float cB = 0.5 + 0.5 * sin(dot(refB, vec3(10.3, 6.9, 9.1)) + uTime * 4.2 + 1.4);
+  vec3 prismRaw = vec3(pow(cR, 2.2), pow(cG, 2.2), pow(cB, 2.2));
+
   float swirlA = sin(vLocal.x * 9.5 + vLocal.z * 7.5 + uTime * 3.8) * cos(vLocal.y * 8.5 - uTime * 2.9);
   float swirlB = sin((vLocal.x - vLocal.z) * 13.5 - uTime * 5.1);
   float plasma = clamp(0.5 + 0.34 * swirlA + 0.24 * swirlB, 0.0, 1.0);
   float coreDepth = pow(ndotv, 1.35);
-  vec3 deepGlass = poleCol * 0.30;
-  vec3 hotCore = mix(poleCol * 1.32, vec3(1.0, 0.96, 0.90), plasma * coreDepth * 0.22);
+  vec3 deepGlass = poleCol * 0.28;
+  vec3 hotCore = mix(poleCol * 1.36, vec3(1.0, 0.96, 0.90), plasma * coreDepth * 0.22);
   vec3 col = mix(deepGlass, hotCore, 0.36 + 0.64 * coreDepth * (0.48 + 0.52 * plasma));
+
+  float isWarm = step(poleCol.b, poleCol.r);
+  vec3 warmGem = vec3(1.15, 0.42, 0.20) * prismRaw.r + vec3(1.0, 0.86, 0.32) * prismRaw.g * 0.62 + vec3(1.0, 0.24, 0.44) * prismRaw.b * 0.48;
+  vec3 coolGem = vec3(0.20, 0.88, 1.15) * prismRaw.b + vec3(0.54, 1.0, 0.96) * prismRaw.g * 0.65 + vec3(0.30, 0.58, 1.15) * prismRaw.r * 0.45;
+  col += mix(coolGem, warmGem, isWarm) * (0.28 + 0.44 * (1.0 - ndotv * 0.45));
 
   float eqBand = (1.0 - smoothstep(0.024, 0.068, abs(axisDot))) * uSplitPole;
   col = mix(col, vec3(0.84, 0.90, 0.98), eqBand * 0.72);
@@ -386,14 +419,14 @@ void main() {
   vec3 L2 = normalize(vec3(0.52, 0.48, 0.68));
   vec3 H2 = normalize(L2 + V);
   float specSharp = pow(max(dot(N, H1), 0.0), 148.0) * 1.15;
+  float specFacet = pow(max(dot(facetN, H1), 0.0), 210.0) * 1.45;
   float specCoat = pow(max(dot(N, H1), 0.0), 28.0) * 0.18;
-  float specFill = pow(max(dot(N, H2), 0.0), 68.0) * 0.28;
-  float fres = 0.04 + 0.96 * pow(1.0 - ndotv, 3.6);
+  float specFill = pow(max(dot(facetN, H2), 0.0), 96.0) * 0.44;
+  float fres = 0.04 + 0.96 * pow(1.0 - ndotv, 3.4);
 
-  float isWarm = step(poleCol.b, poleCol.r);
   vec3 iridTint = mix(${hexVec("#66f2ff")}, ${hexVec("#ffbe48")}, isWarm);
-  col += mix(poleCol, iridTint, 0.52 * uIridescence) * (fres * 0.56);
-  col += vec3(1.0, 0.98, 0.95) * (specSharp + specCoat) + iridTint * specFill;
+  col += mix(poleCol, iridTint, 0.56 * uIridescence) * (fres * 0.62);
+  col += vec3(1.0, 0.98, 0.95) * (specSharp + specFacet + specCoat) + iridTint * specFill;
 
   float peak = max(col.r, max(col.g, col.b));
   float k = 0.88;
@@ -444,13 +477,78 @@ in vec3 vWorld;
 in vec2 vUv;
 out vec4 outColor;
 void main() {
-  float across = abs(vUv.y * 2.0 - 1.0);
-  float ribbon = 1.0 - smoothstep(0.05, 0.98, across);
-  float ends = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-  float pulse = 0.52 + 0.48 * sin(vUv.x * 22.0 - uTime * 18.0);
-  float hot = smoothstep(0.55, 0.98, pulse) * (1.0 - smoothstep(0.0, 0.55, across));
-  vec3 col = mix(coreColor, edgeColor, clamp(hot + 0.28 * pulse, 0.0, 1.0)) * (1.35 + hot * 0.9);
-  float alpha = clamp(uAlpha * ribbon * ends * (0.48 + 0.52 * pulse), 0.0, 0.96);
+  float x = clamp(vUv.x, 0.0, 1.0);
+  float y = vUv.y * 2.0 - 1.0;
+  float ends = sin(x * 3.14159265);
+  float jitter = (sin(x * 23.0 - uTime * 32.0) * 0.22 + sin(x * 59.0 + uTime * 47.0) * 0.11 + sin(x * 113.0 - uTime * 68.0) * 0.05) * ends;
+  float mainDist = abs(y - jitter);
+  float coreBolt = exp(-mainDist * 16.0);
+  float outerGlow = exp(-mainDist * 4.4);
+  float forkSide = sin(floor(uTime * 16.0) * 7.13) >= 0.0 ? 1.0 : -1.0;
+  float forkT = clamp((x - 0.24) / 0.58, 0.0, 1.0);
+  float forkMask = smoothstep(0.22, 0.30, x) * (1.0 - smoothstep(0.76, 0.90, x));
+  float forkPath = jitter + forkSide * (0.48 * forkT + sin(x * 67.0 + uTime * 54.0) * 0.09);
+  float forkBolt = exp(-abs(y - forkPath) * 20.0) * forkMask * 0.85;
+  float fork2T = clamp((x - 0.46) / 0.44, 0.0, 1.0);
+  float fork2Mask = smoothstep(0.46, 0.54, x) * (1.0 - smoothstep(0.84, 0.96, x));
+  float fork2Path = jitter - forkSide * (0.42 * fork2T + sin(x * 83.0 - uTime * 61.0) * 0.07);
+  float fork2Bolt = exp(-abs(y - fork2Path) * 22.0) * fork2Mask * 0.72;
+  float crackle = 0.72 + 0.28 * sin(uTime * 52.0 + x * 31.0);
+  float energy = clamp((coreBolt * 1.45 + forkBolt + fork2Bolt + outerGlow * 0.52) * crackle, 0.0, 2.0);
+  float hotCore = clamp(coreBolt + forkBolt * 0.75 + fork2Bolt * 0.65, 0.0, 1.0);
+  vec3 col = mix(coreColor, edgeColor, clamp(hotCore * 0.78 + 0.22, 0.0, 1.0)) * (1.25 + hotCore * 1.15)
+    + vec3(0.95, 0.98, 1.0) * pow(hotCore, 2.6) * 0.95;
+  float alpha = clamp(uAlpha * energy * ends, 0.0, 0.98);
+  outColor = vec4(col, alpha);
+}`;
+
+/* ------------------------------------------------------------------ 6.4.0 Crisp Reactive Hex Force-Field Shield (GLSL) */
+
+const HEX_SHIELD_VERTEX = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out vec3 vLocal;
+void main() {
+  vLocal = position;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const HEX_SHIELD_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec3 vLocal;
+out vec4 outColor;
+vec2 hexCellDist(vec2 uv) {
+  vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = uv - r * floor(uv / r) - h;
+  vec2 b = (uv - h) - r * floor((uv - h) / r) - h;
+  vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 q = abs(gv);
+  float edgeDist = 0.5 - max(dot(q, normalize(r)), q.x);
+  float idHash = fract(sin(dot(floor(uv - gv), vec2(127.1, 311.7))) * 43758.5453);
+  return vec2(edgeDist, idHash);
+}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float ndotv = abs(dot(N, V));
+  float fres = pow(1.0 - ndotv, 2.35);
+  vec3 d = normalize(vLocal + vec3(1e-5));
+  float phi = atan(d.z, d.x);
+  float theta = asin(clamp(d.y, -1.0, 1.0));
+  vec2 hexUv = vec2(phi * 2.86, theta * 4.55);
+  vec2 hx = hexCellDist(hexUv);
+  float hexLine = 1.0 - smoothstep(0.035, 0.095, hx.x);
+  float hexGlow = 1.0 - smoothstep(0.0, 0.24, hx.x);
+  float sweep = 0.5 + 0.5 * sin(d.y * 8.0 - uTime * 5.2 + hx.y * 6.28318);
+  float impactWave = uImpactPulse * (0.45 + 0.55 * sin(d.y * 14.0 - uTime * 16.0));
+  float cellFlash = smoothstep(0.68, 0.98, sweep) * (0.35 + 0.65 * uImpactPulse);
+  float energy = hexLine * (0.85 + 0.65 * sweep + impactWave) + fres * (0.95 + 0.55 * uImpactPulse) + hexGlow * cellFlash * 0.45;
+  vec3 col = mix(coreColor, edgeColor, clamp(fres * 0.72 + hexLine * 0.48 + impactWave * 0.35, 0.0, 1.0)) * (1.2 + energy * 0.65);
+  float alpha = clamp(uOpacity * (0.16 + energy * 0.88), 0.0, 0.94);
   outColor = vec4(col, alpha);
 }`;
 
@@ -544,6 +642,25 @@ export const fluxArcSpec = (coreColor: Rgb = LINEAR.purple, edgeColor: Rgb = [0.
     coreColor: { type: "color3", value: [...coreColor] },
     edgeColor: { type: "color3", value: [...edgeColor] },
     uAlpha: { type: "f32", value: alpha }
+  },
+  transparent: true,
+  depthWrite: false,
+  blending: "additive",
+  side: "double"
+});
+
+export const reactiveHexShieldSpec = (
+  coreColor: Rgb = LINEAR.mint,
+  edgeColor: Rgb = [0.75, 1.0, 0.96],
+  opacity = 0.62
+): CustomSpec => ({
+  glsl: { vertex: HEX_SHIELD_VERTEX, fragment: HEX_SHIELD_FRAGMENT },
+  wgsl: { vertex: HEX_SHIELD_VERTEX_WGSL, fragment: HEX_SHIELD_FRAGMENT_WGSL },
+  uniforms: {
+    coreColor: { type: "color3", value: [...coreColor] },
+    edgeColor: { type: "color3", value: [...edgeColor] },
+    uOpacity: { type: "f32", value: opacity },
+    uImpactPulse: { type: "f32", value: 0 }
   },
   transparent: true,
   depthWrite: false,

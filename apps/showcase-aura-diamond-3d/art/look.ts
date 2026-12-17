@@ -134,9 +134,9 @@ export interface ParkLook {
   readonly ssr?: number;
 }
 
-/** Core palette of the art direction (turf green, terracotta clay, chalk, dugout shade). */
+/** Core palette of the art direction (turf green, raked warm-sienna clay, chalk, dugout shade). */
 export const DIAMOND_PALETTE = {
-  primary: ["#3d7a35", "#b4623c", "#e8e2cf", "#24302a"],
+  primary: ["#3d7a35", "#9c6d4c", "#e8e2cf", "#24302a"],
   accent: "#f2a93b",
   /** The ball, and only the ball. */
   reservedObjective: "#f5f1e4"
@@ -157,7 +157,7 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
     sky: { model: "preetham", turbidity: 3.5, rayleigh: 2.4, sun: { elevationDeg: 9, azimuthDeg: 250 } },
     // GU47 phase 4: at 9 degrees the key grazed the clay (cos 81 = 0.16), so the IBL lit the ground and no cast shadow
     // read; 17 degrees and a stronger key over a dimmer IBL give the players long last-light shadows.
-    sun: { elevationDeg: 17, azimuthDeg: 225, color: "#ff9a52", intensity: 4.2, colorTemperatureK: 2600 },
+    sun: { elevationDeg: 17, azimuthDeg: 225, color: "#ffc082", intensity: 4.0, colorTemperatureK: 3100 },
     rim: { color: "#7fa6c9", intensity: 0.45, elevationDeg: 14, azimuthDeg: 70 },
     // Clear sunlit coastal air (`near >= 90, far >= 360`): zero haze on the clay diamond and emerald turf, warm horizon past the bay.
     fog: { color: "#e6b892", near: 130, far: 460, density: 0.0004, intensity: 0.05 },
@@ -169,14 +169,14 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       // 6.0 uplift round 2: AgX's flat shoulder and desaturated mids drew the milky veil on Harbor; ACES gives the
       // broadcast black point and saturated turf.
       toneMapping: "aces",
-      exposure: 0.92,
+      exposure: 0.94,
       bloom: { threshold: 1.0, intensity: 0.5 },
       grain: 0.03,
-      vignette: 0.28,
-      grade: { contrast: 1.28, saturation: 1.16, temperature: 0.2, tint: 0.02 },
+      vignette: 0.26,
+      grade: { contrast: 1.18, saturation: 1.07, temperature: 0.08, tint: 0.01 },
       lut: "diamond-harbor-last-light.cube"
     },
-    turf: { grass: "#357a26", stripe: "#438f2f", clay: "#c2673a", track: "#7a4a33", trackRoughness: 0.92, chalk: "#efe4cc", normalScale: { grass: 1.1, clay: 0.75 } },
+    turf: { grass: "#357a26", stripe: "#438f2f", clay: "#9c6d4c", track: "#6b4834", trackRoughness: 0.92, chalk: "#efe4cc", normalScale: { grass: 1.1, clay: 0.85 } },
     crowd: ["#c8553d", "#f2c14e", "#3b7ea1", "#e8e2cf", "#7d4e8f", "#d9883f", "#2f6b5e"],
     signature: { splinter: "#d9b78a", flash: "#ffe4b4", flashIntensity: 1.0, gravityScale: 1 },
     landingFx: "diamond-clay-puff",
@@ -244,7 +244,7 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
       grade: { contrast: 1.22, saturation: 1.04, temperature: 0.12, tint: 0 },
       lut: "diamond-canyon-noon.cube"
     },
-    turf: { grass: "#5c6d34", stripe: "#677a3a", clay: "#b5653f", track: "#8a4f33", trackRoughness: 0.96, chalk: "#f0e8d4" },
+    turf: { grass: "#5c6d34", stripe: "#677a3a", clay: "#a56e4d", track: "#8a4f33", trackRoughness: 0.96, chalk: "#f0e8d4" },
     crowd: ["#e3b448", "#b5653f", "#5d8fc4", "#efe8d8", "#8a3f2c", "#3f6f63", "#d98e64"],
     signature: { splinter: "#e0c393", flash: "#fff4d6", flashIntensity: 0.9, gravityScale: 1 },
     landingFx: "diamond-canyon-dust",
@@ -274,7 +274,7 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
     },
     // Blind panel: the 24-degree sun raked the clay normals into a camouflage pattern (still there at 0.15), so Ivy's
     // clay has no normal map (scale 0 drops it); the turf keeps flatter blades.
-    turf: { grass: "#3d7a35", stripe: "#468640", clay: "#b4623c", track: "#7c4630", trackRoughness: 0.9, chalk: "#e8e2cf", normalScale: { grass: 0.35, clay: 0 } },
+    turf: { grass: "#3d7a35", stripe: "#468640", clay: "#9f6a49", track: "#7c4630", trackRoughness: 0.9, chalk: "#e8e2cf", normalScale: { grass: 0.35, clay: 0 } },
     crowd: ["#6fbf6a", "#b23a2e", "#e8e2cf", "#2d4f8a", "#e6a640", "#5b3d2e", "#8fb8d6"],
     signature: { splinter: "#d6b282", flash: "#fff0d2", flashIntensity: 1.0, gravityScale: 1 },
     landingFx: "diamond-clay-puff",
@@ -291,7 +291,7 @@ export const PARK_LOOKS: Readonly<Record<ParkId, ParkLook>> = {
     fog: { color: "#3d4860", near: 98, far: 360, density: 0.0012, intensity: 0.18 },
     godRays: { density: 0.004, intensity: 0.55, color: "#c9d6f2", lightPosition: [12, 58, -30] },
     exposureEv: 0.3,
-    background: "#141820",
+    background: "#131721",
     accent: "#8f83f2",
     post: {
       preset: "arena-fight",

@@ -62,7 +62,7 @@ export function buildIdolTreeBatches(
         name,
         scaleMode: "world",
         transforms: sub,
-        castShadow: false,
+        castShadow: true,
         receiveShadow: true,
         ...(turfOn && !reducedMotion ? { wind: { strength: 0.06, assetHeight: 1.9 } } : {})
       });
@@ -80,7 +80,7 @@ export function buildIdolTreeBatches(
           name: `idol-trees-${key}`,
           scaleMode: "world",
           transforms: list,
-          castShadow: false,
+          castShadow: true,
           receiveShadow: true,
           // the procedural canopies swayed in the wind (strength 0.08; the wind spec has no speed term); the Idol trees sway the same way, bending
           // fully at the GLB's own crown height (metres) and not at all at the root
@@ -102,7 +102,7 @@ export function buildIdolClubhouseNode(course: CourseSpec, terrain: HoleTerrain,
   const y = groundUnder(terrain.height, x, z, 8.5) - IDOL_GROUND_SINK;
   const yaw = Math.atan2(terrain.cup[0] - x, terrain.cup[2] - z);
   const key = course.dressing.theme === "parkland" ? "linksIdolClubhouseTudor" : "linksIdolClubhouseStone";
-  return model(asset(key), { name: "clubhouse-lodge", scaleMode: "world", castShadow: false, receiveShadow: true })
+  return model(asset(key), { name: "clubhouse-lodge", scaleMode: "world", castShadow: true, receiveShadow: true })
     .position(x, y, z)
     .rotate(0, yaw, 0);
 }
@@ -127,7 +127,7 @@ export function buildIdolGallerySpectatorsNode(cx: number, cz: number, greenRadi
     }
     const yaw = Math.atan2(cx - x, cz - z);
     figures.push(
-      model(asset(IDOL_SPECTATORS[i % IDOL_SPECTATORS.length]!), { name: `gallery-fan-${i}`, scaleMode: "world", castShadow: false, receiveShadow: true })
+      model(asset(IDOL_SPECTATORS[i % IDOL_SPECTATORS.length]!), { name: `gallery-fan-${i}`, scaleMode: "world", castShadow: true, receiveShadow: true })
         .position(x, groundUnder(terrain.height, x, z, 0.25) - 0.03, z)
         .rotate(0, yaw, 0)
     );
@@ -156,7 +156,7 @@ export function buildIdolGallerySpectatorsNode(cx: number, cz: number, greenRadi
 export function buildIdolBallWasherNode(terrain: HoleTerrain): any {
   const x = terrain.tee[0] + 4.35;
   const z = terrain.tee[2] - 1.15;
-  return model(asset("linksIdolBallWasher"), { name: "tee-ball-washer", scaleMode: "world", castShadow: false, receiveShadow: true })
+  return model(asset("linksIdolBallWasher"), { name: "tee-ball-washer", scaleMode: "world", castShadow: true, receiveShadow: true })
     .position(x, groundUnder(terrain.height, x, z, 0.25) - 0.03, z)
     .rotate(0, terrain.lineYaw + Math.PI, 0);
 }

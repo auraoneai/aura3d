@@ -28,6 +28,7 @@ import { advanceVaultFrame, createVaultFrameClock, resetVaultFrameClock, type Va
 import {
   BANK_LAMP_OFF,
   BANK_LAMP_ON,
+  BUMPER_COORDS,
   buildVaultScene,
   CABINET_LACQUER,
   FLIPPER_CAR_PAINT,
@@ -235,6 +236,7 @@ let vaultDoorOpening = false;
 let lampClock = 0;
 let lastBumperAt = -Infinity;
 let lastSlingAt = -Infinity;
+const bumperBurstAt: Record<string, number> = { left: -Infinity, right: -Infinity, center: -Infinity };
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function handle(name: string): AuraRuntimeNodeHandle | undefined {
@@ -271,13 +273,25 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
         objective = "Ball in play. A/D flippers, S nudge.";
         cueDirectionEvent("plunger");
         break;
-      case "bumper":
+      case "bumper": {
         bumperHits += 1;
         bumperHitsThisBall += 1;
         lastBumperAt = lampClock;
         cueDirectionEvent("bumper");
-        vaultGame.fx.burst(IMPACT_FX.bumper.kind, fastestBallPosition() ?? [0, 0.42, -1.7], IMPACT_FX.bumper);
+        const hitPos = fastestBallPosition() ?? [0, 0.42, -1.7];
+        vaultGame.fx.burst(IMPACT_FX.bumper.kind, hitPos, IMPACT_FX.bumper);
+        // Vivid molten-gold radial sparks using the already-warmed spark pool
+        vaultGame.fx.burst("spark", hitPos, { color: "#ffdf5a", count: 14 });
+        // Trigger nearest bumper jewel flash & molten-gold burst wave
+        let nearest: (typeof BUMPER_COORDS)[number] = BUMPER_COORDS[0];
+        let bestD = Infinity;
+        for (const b of BUMPER_COORDS) {
+          const d = Math.hypot(hitPos[0] - b.x, hitPos[2] - b.z);
+          if (d < bestD) { bestD = d; nearest = b; }
+        }
+        bumperBurstAt[nearest.tag] = lampClock;
         break;
+      }
       case "sling":
         lastSlingAt = lampClock;
         vaultGame.fx.burst(IMPACT_FX.sling.kind, fastestBallPosition() ?? [0, 0.42, 2.1], IMPACT_FX.sling);
@@ -364,6 +378,7 @@ function resetTable(): void {
   }
   lampSent.clear();
   lastBumperAt = lastSlingAt = -Infinity;
+  bumperBurstAt.left = bumperBurstAt.right = bumperBurstAt.center = -Infinity;
 }
 
 // ---------------------------------------------------------------- frame loop -
@@ -532,6 +547,37 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
       node?.setLight?.({ intensity: quantised });
     } catch {
       // Runtime light control off for this build: the emissive lamps still carry the table's life.
+    }
+  }
+  // 6.4.0 shader uniforms: warm brass sconce sheen, dispersive crystal bumper jewels, golden beams & molten spark bursts.
+  const tClock = reducedMotion ? 0 : lampClock;
+  const beamBoost = snap.multiball ? 0.19 : snap.vaultOpen ? 0.16 : 0.125;
+  const beamPulse = reducedMotion ? 1 : 0.92 + 0.08 * Math.sin(lampClock * 1.6);
+  for (const side of ["left", "right"] as const) {
+    const beam = handle(`vault-beam-${side}`);
+    beam?.setUniform?.("uClock", tClock);
+    beam?.setUniform?.("uBeamIntensity", beamBoost * beamPulse);
+  }
+  const sconceGlow = 0.58 + (snap.vaultOpen ? 0.24 : 0) + (reducedMotion ? 0 : 0.08 * Math.sin(lampClock * 1.8));
+  for (let i = 0; i < 4; i += 1) {
+    const s = handle(`sconce-brass-${i}`);
+    s?.setUniform?.("uClock", tClock);
+    s?.setUniform?.("uWarmGlow", sconceGlow);
+  }
+  for (const b of BUMPER_COORDS) {
+    const since = lampClock - (bumperBurstAt[b.tag] ?? -Infinity);
+    const burstProgress = reducedMotion || !Number.isFinite(since) || since < 0 || since > 0.34 ? 1 : since / 0.34;
+    const hitFlash = burstProgress < 1 ? Math.pow(1 - burstProgress, 1.5) : 0;
+    const jewel = handle(`bumper-jewel-${b.tag}`);
+    jewel?.setUniform?.("uClock", tClock);
+    jewel?.setUniform?.("uHitFlash", hitFlash);
+    const crown = handle(`bumper-crown-${b.tag}`);
+    crown?.setUniform?.("uClock", tClock);
+    crown?.setUniform?.("uWarmGlow", 0.5 + hitFlash * 0.6);
+    const burst = handle(`bumper-burst-${b.tag}`);
+    if (burst) {
+      burst.setVisible(burstProgress < 1);
+      if (burstProgress < 1) burst.setUniform?.("uProgress", burstProgress);
     }
   }
 }

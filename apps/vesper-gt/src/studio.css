@@ -41,6 +41,7 @@ button:disabled { opacity: .65; cursor: wait; }
 button b { display: block; width: 9px; height: 9px; border: 1px solid #667180; border-radius: 50%; }
 .day { background: #c7daf0; }
 .warm { background: #efab6e; }
+.wet { background: linear-gradient(135deg, #6db6f5, #223b59); }
 .model { margin-left: auto; min-height: 42px; }
 .model span { font-size: 18px; }
 html[data-chrome=hidden] header, html[data-chrome=hidden] .controls, html[data-chrome=hidden] .title, html[data-chrome=hidden] #help, html[data-chrome=hidden] #status { display: none; }

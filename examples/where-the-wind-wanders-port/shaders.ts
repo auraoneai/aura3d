@@ -92,11 +92,12 @@ float sunVisibility(vec3 world, vec3 n) {
 vec3 lightSurface(vec3 albedo, vec3 n, float ao, float wrap, float sss, vec3 view, vec3 world) {
   float ndl = dot(n, sunDir);
   float lam = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
-  vec3 hemi = mix(gndCol, skyCol, n.y * 0.5 + 0.5) * 0.92;
   float vis = sunVisibility(world, n);
+  vec3 shadowPocket = mix(vec3(0.76, 0.82, 1.12), vec3(1.0), clamp(vis * 0.72 + lam * 0.28, 0.0, 1.0));
+  vec3 hemi = mix(gndCol, skyCol, n.y * 0.5 + 0.5) * 0.72 * shadowPocket;
   vec3 sun = sunCol * sunGain * lam * vis;
-  float back = sss * pow(clamp(dot(-view, sunDir), 0.0, 1.0), 2.0) * 0.8 * vis;
-  return albedo * (hemi * ao + sun * mix(1.0, ao, 0.7) + sunCol * back);
+  float back = sss * pow(clamp(dot(-view, sunDir), 0.0, 1.0), 2.2) * 0.92 * vis;
+  return albedo * (hemi * ao + sun * mix(1.0, ao, 0.65) + sunCol * back);
 }
 
 bool nearFade(vec3 world, float d0, float d1) {
@@ -106,13 +107,17 @@ bool nearFade(vec3 world, float d0, float d1) {
 }
 
 vec3 applyFog(vec3 c, vec3 world, float scale) {
-  float d = distance(cameraPosition, world);
+  vec3 toFrag = world - cameraPosition;
+  float d = length(toFrag);
+  vec3 rayDir = toFrag / max(d, 1e-4);
   float dScaled = d * scale;
-  float dFog = max(0.0, dScaled - 96.0);
-  float f = smoothstep(96.0, 360.0, dScaled) * (1.0 - exp(-pow(fogDensity * dFog * 1.25, 2.0)));
-  c = mix(c, fogCol, clamp(f, 0.0, 0.78));
+  float dFog = max(0.0, dScaled - 92.0);
+  float f = smoothstep(92.0, 360.0, dScaled) * (1.0 - exp(-pow(fogDensity * dFog * 1.25, 2.0)));
+  float sunScatter = pow(max(dot(rayDir, sunDir), 0.0), 4.0) * 0.42;
+  vec3 aerial = mix(fogCol, mix(fogCol, sunCol * 0.94, 0.55), sunScatter);
+  c = mix(c, aerial, clamp(f, 0.0, 0.74));
   // WW47-S3: low fog pooling over the far sea beyond 96 m at golden hour and dusk; 0 at midday
-  return a3dFogHeight(c, mix(fogCol, sunCol, 0.18), max(0.0, d - 96.0), world.y, 0.0, 0.012 * fogHeight * scale, -0.55, 0.9, 0.45 * fogHeight);
+  return a3dFogHeight(c, mix(aerial, sunCol, 0.20), max(0.0, d - 96.0), world.y, 0.0, 0.012 * fogHeight * scale, -0.55, 0.9, 0.45 * fogHeight);
 }
 `;
 
@@ -184,70 +189,116 @@ void main() {
   vec3 col = vTint;
   float ph = vPhase;
   if (k == 0) {
-    // grass tuft: seven gracefully curved highland blades with root-to-tip ambient occlusion
-    for (int i = 0; i < 7; i++) {
+    // grass tuft: nine slender gracefully arching highland blades with mossy root AO and sunlit oat-gold tips
+    float ribHi = 0.0;
+    for (int i = 0; i < 9; i++) {
       float fi = float(i);
-      float cx = 0.08 + fi * 0.14 + (hash21(vec2(ph, fi)) - 0.5) * 0.11;
-      float h = 0.60 + 0.40 * hash21(vec2(fi, ph * 1.7));
-      float lean = (hash21(vec2(ph + 3.0, fi)) - 0.5) * 0.38;
-      float x = uv.x - cx - lean * uv.y * uv.y;
-      float wdt = 0.088 * (1.0 - uv.y / h);
-      float inside = step(uv.y, h) * (1.0 - smoothstep(wdt * 0.52, wdt, abs(x)));
-      if (inside > cover) { cover = inside; tone = fi * 0.14 + uv.y / h * 0.64; }
+      float cx = 0.06 + fi * 0.11 + (hash21(vec2(ph, fi)) - 0.5) * 0.08;
+      float h = 0.54 + 0.46 * hash21(vec2(fi, ph * 1.7));
+      float lean = (hash21(vec2(ph + 3.0, fi)) - 0.5) * 0.46;
+      float u = clamp(uv.y / h, 0.0, 1.0);
+      float x = uv.x - cx - lean * u * u;
+      float wdt = 0.046 * pow(max(1.0 - u, 0.0), 0.76) + 0.004;
+      float inside = step(uv.y, h) * (1.0 - smoothstep(wdt * 0.46, wdt, abs(x)));
+      if (inside > cover) {
+        cover = inside;
+        tone = u;
+        ribHi = exp(-abs(x) / max(wdt * 0.35, 0.004)) * 0.18 * u;
+      }
     }
-    col = vTint * (0.46 + 0.88 * tone * 0.8 + 0.30 * uv.y);
+    vec3 rootTint = vTint * vec3(0.42, 0.54, 0.38);
+    vec3 tipTint = mix(vTint * vec3(1.18, 1.24, 0.84), vec3(0.68, 0.64, 0.24), smoothstep(0.62, 1.0, tone) * (0.28 + 0.32 * fract(ph * 3.7)));
+    col = mix(rootTint, tipTint, smoothstep(0.0, 0.92, tone)) + vec3(0.06, 0.07, 0.02) * ribHi;
   } else if (k == 1) {
-    // flower: stem, two leaves and a five-petal head
-    float stem = 1.0 - smoothstep(0.016, 0.03, abs(uv.x - 0.5 - 0.04 * sin(uv.y * 3.0 + ph)));
-    stem *= step(uv.y, 0.64);
-    vec2 hc = vec2(0.5, 0.74);
+    // flower: slender arching stem, paired botanical leaves and luminous five-petal head
+    float stem = 1.0 - smoothstep(0.011, 0.022, abs(uv.x - 0.5 - 0.045 * sin(uv.y * 3.1 + ph)));
+    stem *= step(uv.y, 0.68);
+    vec2 hc = vec2(0.5, 0.76);
     vec2 d = uv - hc;
+    float r = length(d);
     float ang = atan(d.y, d.x);
-    float petals = 0.2 * (0.78 + 0.22 * cos(5.0 * ang + ph));
-    float head = 1.0 - smoothstep(petals * 0.82, petals, length(d));
-    float core = 1.0 - smoothstep(0.045, 0.06, length(d));
-    float leaf = (1.0 - smoothstep(0.0, 0.05, seg(uv, vec2(0.5, 0.12), vec2(0.78, 0.3), 0.045, 0.0))) +
-                 (1.0 - smoothstep(0.0, 0.05, seg(uv, vec2(0.5, 0.2), vec2(0.2, 0.36), 0.045, 0.0)));
-    vec3 green = vec3(0.12, 0.26, 0.06) * (0.8 + 0.5 * uv.y);
-    vec3 petal = vTint * (0.78 + 0.35 * length(d) / 0.2);
+    float petals = 0.185 * (0.74 + 0.26 * cos(5.0 * ang + ph));
+    float head = 1.0 - smoothstep(petals * 0.78, petals, r);
+    float core = 1.0 - smoothstep(0.038, 0.056, r);
+    float leaf = (1.0 - smoothstep(0.0, 0.038, seg(uv, vec2(0.5, 0.12), vec2(0.75, 0.30), 0.034, 0.0))) +
+                 (1.0 - smoothstep(0.0, 0.038, seg(uv, vec2(0.5, 0.20), vec2(0.24, 0.36), 0.034, 0.0)));
+    vec3 green = vec3(0.09, 0.25, 0.07) * (0.75 + 0.55 * uv.y);
+    float petalShade = 0.76 + 0.42 * smoothstep(0.03, 0.18, r) + 0.10 * cos(5.0 * ang + ph);
+    vec3 petal = vTint * petalShade;
     col = mix(green, petal, head);
-    col = mix(col, vec3(0.95, 0.62, 0.08), core);
+    col = mix(col, vec3(0.98, 0.68, 0.12), core);
     cover = max(max(stem, clamp(leaf, 0.0, 1.0)), head);
   } else if (k == 2) {
-    // fern: arching rib with pinnate fronds
-    float rib = uv.x - 0.5 - 0.22 * uv.y * uv.y * sign(sin(ph));
-    float env = sin(clamp(uv.y, 0.0, 1.0) * 3.14159) * 0.42 * (1.0 - 0.35 * uv.y);
-    float teeth = 0.5 + 0.5 * sin(uv.y * 46.0 + abs(rib) * 14.0);
-    float frond = step(abs(rib), env * (0.45 + 0.55 * teeth)) * step(0.06, uv.y);
-    float midrib = 1.0 - smoothstep(0.012, 0.022, abs(rib));
-    cover = max(frond, midrib);
-    col = vTint * (0.55 + 0.7 * uv.y) * (0.82 + 0.3 * teeth);
+    // highland bracken fern: three arching pinnate fronds with deeply cut leaflets and woody rachis
+    vec2 fRoot = uv - vec2(0.5, 0.03);
+    float bestF = 0.0;
+    float rachis = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float ang = (fi - 1.0) * 0.56 + (hash21(vec2(ph, fi)) - 0.5) * 0.24;
+      vec2 dir = vec2(sin(ang), cos(ang));
+      float along = dot(fRoot, dir);
+      float arch = (fi - 1.0 + 0.35 * sign(sin(ph + fi))) * 0.20 * along * along;
+      float across = abs(dot(fRoot, vec2(dir.y, -dir.x)) - arch);
+      float len = 0.68 + 0.26 * (1.0 - abs(fi - 1.0) * 0.45) * hash21(vec2(fi + 3.0, ph));
+      float u = clamp(along / len, 0.0, 1.0);
+      float env = sin(u * 3.14159) * 0.20 * (1.0 - 0.42 * u);
+      float pinna = pow(0.5 + 0.5 * sin(along * 62.0 + across * 24.0 + fi * 1.4), 1.4);
+      float wdt = env * (0.14 + 0.86 * pinna) * step(0.05, u) * step(along, len);
+      float frond = 1.0 - smoothstep(wdt * 0.52, wdt + 0.008, across);
+      float midrib = (1.0 - smoothstep(0.006, 0.014, across)) * step(0.0, along) * step(along, len * 0.96);
+      float m = max(frond, midrib);
+      if (m > bestF) {
+        bestF = m;
+        tone = u;
+        rachis = midrib;
+      }
+    }
+    cover = bestF;
+    float fTex = vnoise(uv * 24.0 + ph) * 0.6 + vnoise(uv * 9.0 + ph * 1.7) * 0.4;
+    vec3 rootC = vTint * vec3(0.40, 0.54, 0.36);
+    vec3 tipC = mix(vTint * vec3(1.12, 1.18, 0.82), vec3(0.62, 0.58, 0.22), smoothstep(0.65, 1.0, tone) * 0.36);
+    col = mix(rootC, tipC, smoothstep(0.0, 0.92, tone)) * (0.82 + 0.34 * fTex);
+    col = mix(col, vec3(0.14, 0.22, 0.09), rachis * 0.55);
   } else if (k == 3) {
     // reed with a seed head on some plants
     float x = uv.x - 0.5 - 0.06 * sin(uv.y * 2.4 + ph);
-    float blade = step(uv.y, 0.96) * (1.0 - smoothstep(0.02 * (1.0 - uv.y) + 0.004, 0.035 * (1.0 - uv.y) + 0.012, abs(x)));
+    float blade = step(uv.y, 0.96) * (1.0 - smoothstep(0.018 * (1.0 - uv.y) + 0.004, 0.032 * (1.0 - uv.y) + 0.010, abs(x)));
     float seed = step(4.0, mod(ph, 6.0));
     vec2 d = vec2(x, (uv.y - 0.82) * 0.34);
-    float head = seed * (1.0 - smoothstep(0.035, 0.05, length(d * vec2(1.6, 1.0)))) * step(0.7, uv.y) * step(uv.y, 0.94);
+    float head = seed * (1.0 - smoothstep(0.032, 0.048, length(d * vec2(1.6, 1.0)))) * step(0.7, uv.y) * step(uv.y, 0.94);
     cover = max(blade, head);
-    col = mix(vTint * (0.5 + 0.8 * uv.y), vec3(0.28, 0.16, 0.07), head);
+    col = mix(vTint * (0.48 + 0.82 * uv.y), vec3(0.28, 0.16, 0.07), head);
   } else if (k == 5) {
-    // ground-cover rosette: broad overlapping leaves fanning out of one point
-    vec2 d = uv - vec2(0.5, 0.0);
+    // botanical wild-fern & clover herb spray (replaces flat triangular rosette paddles)
+    vec2 d = uv - vec2(0.5, 0.02);
     float best = 0.0;
-    for (int i = 0; i < 5; i++) {
-      float a = -1.35 + float(i) * 0.675 + (hash21(vec2(ph, float(i))) - 0.5) * 0.3;
+    float veinHi = 0.0;
+    float speck = 0.0;
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      float a = -1.12 + fi * 0.373 + (hash21(vec2(ph, fi)) - 0.5) * 0.18;
       vec2 dir = vec2(sin(a), cos(a));
       float along = dot(d, dir);
-      float across = abs(dot(d, vec2(dir.y, -dir.x)));
-      float len = 0.55 + 0.35 * hash21(vec2(float(i), ph));
-      float wdt = 0.17 * sin(clamp(along / len, 0.0, 1.0) * 3.14159) + 0.012;
-      float inside = step(0.0, along) * step(along, len) * (1.0 - smoothstep(wdt * 0.8, wdt, across));
-      if (inside > best) { best = inside; tone = along / len; }
+      float arch = (hash21(vec2(fi + 7.0, ph)) - 0.5) * 0.16 * along * along;
+      float across = abs(dot(d, vec2(dir.y, -dir.x)) - arch);
+      float len = 0.44 + 0.34 * hash21(vec2(fi, ph * 1.37));
+      float u = clamp(along / len, 0.0, 1.0);
+      float pinna = 0.5 + 0.5 * sin(along * 50.0 + fi * 1.9);
+      float wdt = (0.042 * sin(u * 3.14159) + 0.026 * pinna * smoothstep(0.12, 0.86, u)) * step(0.0, along) * step(along, len);
+      float inside = 1.0 - smoothstep(wdt * 0.5, wdt, across);
+      if (inside > best) {
+        best = inside;
+        tone = u;
+        veinHi = exp(-across * 42.0) * 0.22 * u;
+        speck = smoothstep(0.68, 0.94, u) * smoothstep(0.62, 0.86, vnoise(uv * 28.0 + vec2(ph + fi * 2.3)));
+      }
     }
     cover = best;
-    col = vTint * (0.5 + 0.8 * tone) * (0.85 + 0.3 * vnoise(uv * 18.0 + ph));
-    col = mix(col, vec3(0.1, 0.32, 0.22) * (0.6 + 0.7 * tone), 0.35);
+    float leafTex = vnoise(uv * 22.0 + ph) * 0.65 + vnoise(uv * 9.0 + ph * 1.7) * 0.35;
+    col = vTint * (0.40 + 0.68 * tone + 0.24 * leafTex) + vec3(0.05, 0.07, 0.02) * veinHi;
+    vec3 miniBloom = fract(ph * 2.9) < 0.5 ? vec3(0.96, 0.94, 0.82) : vec3(0.94, 0.82, 0.32);
+    col = mix(col, miniBloom, speck * 0.72);
   } else if (k == 6) {
     // flower spike (lupine-like): a stem carrying many small florets, densest at the base of the head
     float x = uv.x - 0.5 - 0.05 * sin(uv.y * 2.5 + ph);
@@ -264,23 +315,23 @@ void main() {
     vec3 green = vec3(0.1, 0.28, 0.07);
     col = mix(green, vTint * (0.8 + 0.5 * hash21(cell)), within);
   } else {
-    // highland heather & golden gorse sprig cluster: multi-stemmed fanning sprigs with organic blossom panicles
+    // highland heather & golden gorse sprig cluster: eight organic multi-stemmed sprays with blossom panicles
     vec2 root = uv - vec2(0.5, 0.02);
     float sprig = 0.0;
     float bloomAmt = 0.0;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
       float fi = float(i);
-      float ang = -0.95 + fi * 0.38 + (hash21(vec2(ph, fi)) - 0.5) * 0.22;
+      float ang = -1.06 + fi * 0.303 + (hash21(vec2(ph, fi)) - 0.5) * 0.20;
       vec2 dir = vec2(sin(ang), cos(ang));
       float along = dot(root, dir);
-      float curve = (hash21(vec2(fi + 4.0, ph)) - 0.5) * 0.18 * along * along;
+      float curve = (hash21(vec2(fi + 4.0, ph)) - 0.5) * 0.20 * along * along;
       float across = abs(dot(root, vec2(dir.y, -dir.x)) - curve);
-      float len = 0.56 + 0.34 * hash21(vec2(fi, ph * 1.3));
+      float len = 0.52 + 0.38 * hash21(vec2(fi, ph * 1.3));
       float u = clamp(along / len, 0.0, 1.0);
-      float needles = 0.5 + 0.5 * sin(along * 42.0 + fi * 2.1);
-      float wdt = (0.048 * (1.0 - 0.65 * u) + 0.032 * needles * smoothstep(0.18, 0.85, u)) * step(0.0, along) * step(along, len);
-      float sMask = 1.0 - smoothstep(wdt * 0.55, wdt, across);
-      float panicle = smoothstep(0.46, 0.78, u) * (1.0 - smoothstep(0.92, 1.0, u)) * smoothstep(0.38, 0.72, vnoise(uv * 24.0 + vec2(ph + fi * 3.1)));
+      float needles = 0.5 + 0.5 * sin(along * 48.0 + fi * 2.1);
+      float wdt = (0.040 * (1.0 - 0.62 * u) + 0.032 * needles * smoothstep(0.16, 0.86, u)) * step(0.0, along) * step(along, len);
+      float sMask = 1.0 - smoothstep(wdt * 0.52, wdt, across);
+      float panicle = smoothstep(0.42, 0.76, u) * (1.0 - smoothstep(0.92, 1.0, u)) * smoothstep(0.32, 0.68, vnoise(uv * 26.0 + vec2(ph + fi * 3.1)));
       if (sMask > sprig) {
         sprig = sMask;
         tone = u;
@@ -288,18 +339,18 @@ void main() {
       }
     }
     cover = sprig;
-    float foliageVar = vnoise(uv * 19.0 + ph) * 0.6 + vnoise(uv * 7.0 + ph * 1.9) * 0.4;
-    col = vTint * (0.42 + 0.58 * tone + 0.28 * foliageVar);
+    float foliageVar = vnoise(uv * 21.0 + ph) * 0.6 + vnoise(uv * 8.0 + ph * 1.9) * 0.4;
+    col = vTint * (0.36 + 0.62 * tone + 0.26 * foliageVar);
     float pick = fract(ph * 1.7);
-    vec3 blossom = pick < 0.38 ? vec3(0.66, 0.42, 0.74) : pick < 0.68 ? vec3(0.92, 0.72, 0.20) : pick < 0.86 ? vec3(0.86, 0.56, 0.68) : vec3(0.94, 0.88, 0.66);
-    col = mix(col, blossom * (0.82 + 0.32 * foliageVar), clamp(bloomAmt * 1.25, 0.0, 0.92));
+    vec3 blossom = pick < 0.40 ? vec3(0.70, 0.44, 0.80) : pick < 0.70 ? vec3(0.95, 0.76, 0.22) : pick < 0.88 ? vec3(0.90, 0.56, 0.70) : vec3(0.97, 0.92, 0.74);
+    col = mix(col, blossom * (0.84 + 0.32 * foliageVar), clamp(bloomAmt * 1.35, 0.0, 0.94));
   }
   if (cover < 0.5) discard;
   vec3 view = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vec3(0.0, 1.0, 0.0) + vec3((uv.x - 0.5) * 0.5, 0.0, 0.0));
-  // a passing gust bends the blades over and shows their paler undersides: a light sheen that travels downwind
-  col = mix(col, col * vec3(1.18, 1.16, 1.02) + vec3(0.03, 0.035, 0.015), vGust * uv.y * 0.85);
-  vec3 lit = lightSurface(col, n, 0.44 + 0.56 * uv.y, 0.62, 0.66, view, vWorld);
+  // a passing gust bends the blades over and shows their golden sunlit undersides: a luminous sheen travelling downwind
+  col = mix(col, col * vec3(1.24, 1.20, 0.96) + vec3(0.035, 0.038, 0.012), vGust * uv.y * 0.9);
+  vec3 lit = lightSurface(col, n, 0.38 + 0.62 * uv.y, 0.64, 0.72, view, vWorld);
 #ifdef WIND_HERO_SHADOW
   lit *= 1.0 - heroContact(vWorld);
 #endif
@@ -333,7 +384,7 @@ void main() {
   float brush = fbm(p * 1.6 + 3.1);
   float fine = vnoise(p * 7.5) * 0.6 + vnoise(p * 19.0) * 0.4;
   float stroke = vnoise(vec2(p.x * 11.0, p.y * 2.4 + broad * 5.0));
-  vec3 albedo = vTint * (0.7 + 0.5 * broad) * (0.86 + 0.2 * brush + 0.16 * (stroke - 0.5) + 0.1 * (fine - 0.5));
+  vec3 albedo = vTint * (0.58 + 0.58 * broad) * (0.84 + 0.22 * brush + 0.16 * (stroke - 0.5) + 0.1 * (fine - 0.5));
   float grassy = smoothstep(0.0, 0.1, vTint.g - vTint.r * 0.92) * (1.0 - smoothstep(0.55, 0.9, vTint.r));
   // tiny wild flowers painted into the turf
   vec2 cell = floor(p * 2.1);
@@ -352,17 +403,29 @@ void main() {
   float pathBand = exp(-(pathD * pathD) / 0.55) * step(-52.0, p.x) * step(p.x, 58.0);
   float pathEdge = smoothstep(0.25, 0.75, pathBand + (lay - 0.5) * 0.5);
   albedo = mix(albedo, vec3(0.6, 0.4, 0.15) * (0.9 + 0.2 * bristle), pathEdge * 0.42 * paintAmt);
-  // 6.0 uplift: real relief from the brush field (tussocks) plus a broad swell octave, so the meadow and slopes
-  // shade with the sun like a sculpted, normal-mapped terrain instead of a flat painted sheet
+  // 6.0 uplift + highland slope strata: sculpted tussock & swell relief, rocky crag ledges on steep valley slopes,
+  // warm sunlit grass ridges, cool mossy crevices, and damp shoreline darkening near SEA_LEVEL (-0.55)
   float e = 0.12;
   float h0 = vnoise(p * 2.4);
   float s0 = fbm(p * 0.6);
   vec2 tussock = vec2(vnoise(p * 2.4 + vec2(e, 0.0)) - h0, vnoise(p * 2.4 + vec2(0.0, e)) - h0) * 2.4;
   vec2 swell = vec2(fbm(p * 0.6 + vec2(e, 0.0)) - s0, fbm(p * 0.6 + vec2(0.0, e)) - s0) * 6.0;
-  vec2 relief = tussock + swell;
+  float slope = 1.0 - clamp(vNormal.y, 0.0, 1.0);
+  float cragMask = smoothstep(0.14, 0.42, slope + smoothstep(3.2, 8.5, vWorld.y) * 0.24 + (broad - 0.5) * 0.18);
+  float strata = 0.5 + 0.5 * sin(vWorld.y * 3.4 + brush * 4.2 + p.x * 0.18);
+  vec3 cragRock = mix(vec3(0.24, 0.24, 0.22), vec3(0.46, 0.43, 0.36), strata) * (0.82 + 0.34 * fine);
+  float mossCrev = smoothstep(0.46, 0.78, fbm(p * 0.85 + vec2(5.4, 2.1))) * (1.0 - smoothstep(0.55, 0.9, vNormal.y));
+  albedo = mix(albedo, cragRock, cragMask * 0.78);
+  albedo = mix(albedo, vec3(0.13, 0.24, 0.10) * (0.85 + 0.3 * fine), mossCrev * 0.45 * grassy);
+  // Warm golden sunlit ridge grass & damp stone shoreline bank
+  float ridgeWarm = smoothstep(1.2, 4.2, vWorld.y) * smoothstep(0.55, 0.92, vNormal.y) * grassy;
+  albedo = mix(albedo, albedo * vec3(1.16, 1.08, 0.78), ridgeWarm * 0.42);
+  float wetShore = 1.0 - smoothstep(-0.55, 0.08, vWorld.y);
+  albedo *= mix(1.0, 0.68, wetShore * 0.65);
+  vec2 relief = tussock + swell + vec2(strata - 0.5) * cragMask * 1.6;
   vec3 n = normalize(vNormal + vec3(relief.x, 0.0, relief.y));
   vec3 view = normalize(cameraPosition - vWorld);
-  vec3 lit = lightSurface(albedo, n, 0.9 + 0.1 * brush, 0.35, 0.0, view, vWorld);
+  vec3 lit = lightSurface(albedo, n, 0.84 + 0.16 * brush - mossCrev * 0.12, 0.32, 0.0, view, vWorld);
 #ifdef WIND_HERO_SHADOW
   lit *= 1.0 - heroContact(vWorld);
 #endif
@@ -450,34 +513,55 @@ float seaGgxD(float ndh, float alpha) {
   return a2 / max(3.14159265 * d * d, 1e-4);
 }
 
+vec3 seaSampleSky(vec3 dir, float t) {
+  float up = clamp(dir.y, 0.0, 1.0);
+  vec3 sky = mix(skyHorizon, skyMid, smoothstep(0.0, 0.28, up));
+  sky = mix(sky, skyZenith, smoothstep(0.20, 0.82, up));
+  float sunAmt = max(dot(dir, sunDir), 0.0);
+  sky += sunCol * (pow(sunAmt, 8.0) * 0.24 + pow(sunAmt, 64.0) * 0.55);
+  vec2 cp = dir.xz / max(dir.y + 0.11, 0.055) * 0.62 + vec2(t * 0.011, t * 0.004) + WIND_DIR * t * 0.006;
+  float c = fbm(cp * 1.15);
+  float cs = fbm((cp + sunDir.xz * 0.16) * 1.15);
+  float cov = smoothstep(0.58 + 0.07 * clearSky, 0.74 + 0.05 * clearSky, c + 0.08 * fbm(cp * 4.0));
+  cov *= smoothstep(0.01, 0.22, dir.y);
+  float lit = clamp(0.52 + (c - cs) * 5.8, 0.0, 1.0);
+  vec3 cloudShadowCol = mix(vec3(0.46, 0.56, 0.76), vec3(0.74, 0.82, 0.94), 0.5 * clearSky);
+  vec3 cloud = mix(cloudShadowCol, vec3(1.28, 1.18, 1.02), lit) * cloudTint;
+  return mix(sky, cloud, cov * 0.88);
+}
+
 void main() {
   vec2 p = vWorld.xz;
   float t = windTime;
   // Unconditional screen-footprint derivative LOD for alias-free alpine lake ripples.
   float foot = max(length(dFdx(p)), length(dFdy(p))) + 1e-4;
-  float causticLod = 1.0 - smoothstep(0.10, 0.75, foot);
-  float foamLod = 1.0 - smoothstep(0.18, 1.25, foot);
+  float causticLod = 1.0 - smoothstep(0.10, 0.80, foot);
+  float foamLod = 1.0 - smoothstep(0.18, 1.30, foot);
 
-  // Exact signed depth below SEA_LEVEL (-0.55) matching terrain.ts, eliminating straight-line shore cuts
+  // Exact signed depth below SEA_LEVEL (-0.55) matching terrain.ts, plus open-tarn basin deepening
   float bedY = terrainShoreY(p);
-  float waterDepth = max(0.0, -0.55 - bedY);
+  float shoreDepth = max(0.0, -0.55 - bedY);
+  float waterDepth = shoreDepth + smoothstep(-16.0, -68.0, p.y) * 4.8 * step(0.05, shoreDepth);
 
-  // Dual-band directional spectral alpine lake swells + capillary breeze wavelets
+  // Breeze-patch modulated multi-octave capillary & gentle alpine swell ripples (aligned to WIND_DIR)
+  float breezePatch = 0.52 + 0.48 * smoothstep(0.25, 0.85, fbm(p * 0.065 - WIND_DIR * t * 0.14)) * (0.7 + 0.3 * windGustBand(p * 0.6, t));
+  float baseWindAng = atan(WIND_DIR.y, WIND_DIR.x);
   vec2 grad = vec2(0.0);
   float lostVar = 0.0;
   float crest = 0.0;
   for (int i = 0; i < 8; i++) {
     float fi = float(i);
-    float wl = 14.0 / pow(1.58, fi);
-    float ang = -0.54 + fi * 2.399963;
+    float wl = 9.2 / pow(1.56, fi);
+    float spread = sin(fi * 2.399963 + 0.7) * mix(0.68, 1.35, fi / 7.0);
+    float ang = baseWindAng + spread;
     vec2 dir = vec2(cos(ang), sin(ang));
     float k = 6.2831853 / wl;
-    float omega = sqrt(9.81 * k) * mix(0.45, 0.62, step(3.5, fi));
-    float steep = mix(0.044, 0.028, fi / 7.0);
-    float vis = smoothstep(foot * 2.8, foot * 9.5, wl);
-    float ph = k * dot(dir, p) - omega * t + fi * 1.61;
+    float omega = sqrt(9.81 * k) * mix(0.38, 0.58, step(3.5, fi));
+    float steep = mix(0.024, 0.015, fi / 7.0) * mix(0.75, 1.25, breezePatch);
+    float vis = smoothstep(foot * 2.4, foot * 8.5, wl);
+    float ph = k * dot(dir, p) - omega * t + fi * 1.93;
     float s = sin(ph);
-    grad += dir * (steep * cos(ph) * exp(s * 0.30 - 0.14)) * vis;
+    grad += dir * (steep * cos(ph) * exp(s * 0.25 - 0.10)) * vis;
     lostVar += (1.0 - vis) * 0.5 * steep * steep;
     crest += s * vis * 0.14;
   }
@@ -501,77 +585,98 @@ void main() {
     }
   }
 
-  float calmNearShore = smoothstep(0.0, 0.85, waterDepth);
-  vec3 n = normalize(vec3(-grad.x * (0.42 + 0.58 * calmNearShore), 1.0, -grad.y * (0.42 + 0.58 * calmNearShore)));
+  float calmNearShore = smoothstep(0.0, 0.75, shoreDepth);
+  vec3 n = normalize(vec3(-grad.x * (0.36 + 0.64 * calmNearShore), 1.0, -grad.y * (0.36 + 0.64 * calmNearShore)));
   vec3 view = normalize(cameraPosition - vWorld);
-  float depth = smoothstep(0.0, 4.2, waterDepth);
+  float depth = smoothstep(0.0, 5.2, waterDepth);
 
-  // Sierra measured two-way Beer-Lambert alpine mountain-lake optics (n = 1.333)
-  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  // Physical Sierra alpine-tarn two-way Beer-Lambert optical absorption (n = 1.333):
+  // warm amber-stone shore -> crystal jade-teal -> deep reflective sapphire-indigo basin
+  vec3 sigmaA = vec3(0.46, 0.125, 0.068);
   float cosV = clamp(dot(n, view), 0.06, 1.0);
   float cosS = clamp(max(sunDir.y, 0.15), 0.15, 1.0);
   float cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
   float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
-  float optDepth = min(waterDepth * 1.35, 12.0);
+  float optDepth = min(waterDepth * 1.35, 14.0);
   vec3 T2 = exp(-sigmaA * (optDepth / cosTv + optDepth / cosTs));
   vec3 Tv = exp(-sigmaA * (optDepth / cosTv));
 
-  vec3 shallow = vec3(0.11, 0.64, 0.60);
-  vec3 deep = vec3(0.030, 0.36, 0.50);
+  vec3 shallow = vec3(0.030, 0.29, 0.33);
+  vec3 deep = vec3(0.005, 0.068, 0.178);
 
-  // Refracted golden alpine sand & gravel bed + true Jacobian optical focusing caustics
-  vec2 bedP = p - n.xz * (min(waterDepth, 3.0) * 0.24) - sunDir.xz * (min(waterDepth, 3.0) / max(cosS, 0.25)) * 0.30;
-  float pebble = vnoise(bedP * 2.6) * 0.6 + vnoise(bedP * 6.4) * 0.4;
-  vec3 bedSand = mix(vec3(0.58, 0.48, 0.30), vec3(0.32, 0.36, 0.28), smoothstep(0.4, 2.8, waterDepth)) * (0.85 + 0.30 * pebble);
-  float caustic = seaJacobianCaustic(bedP, t, waterDepth) * causticLod;
-  vec3 bedLight = skyCol * 0.42 + sunCol * (0.68 + caustic * 1.05) * max(sunGain, 0.18);
+  // Refracted warm alpine sand, gravel & mossy cobble bed + true Jacobian sun-glint caustics
+  vec2 bedP = p - n.xz * (min(shoreDepth, 2.8) * 0.26) - sunDir.xz * (min(shoreDepth, 2.8) / max(cosS, 0.25)) * 0.28;
+  float pebble = vnoise(bedP * 3.1) * 0.55 + vnoise(bedP * 8.2) * 0.45;
+  vec3 bedSand = mix(vec3(0.56, 0.43, 0.24), vec3(0.20, 0.25, 0.18), smoothstep(0.35, 2.4, shoreDepth)) * (0.82 + 0.36 * pebble);
+  float caustic = seaJacobianCaustic(bedP, t, shoreDepth) * causticLod;
+  vec3 bedLight = skyCol * 0.32 + sunCol * (0.74 + caustic * 1.45) * max(sunGain, 0.18);
   vec3 bedLit = bedSand * bedLight;
 
-  // Diffuse skylight column backscatter + sunlit wave-crest translucency
-  vec3 scatterTone = mix(shallow, deep, pow(depth, 0.72));
-  vec3 scatterLight = mix(vec3(0.85), skyCol * 0.55 + sunCol * max(sunGain, 0.15) * 0.38 + vec3(0.28), 0.55);
-  float sss = pow(clamp(dot(-view, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.1, 0.5, crest) * max(sunGain, 0.1) * 0.35;
-  vec3 col = bedLit * T2 + scatterTone * scatterLight * (vec3(1.0) - Tv) + shallow * sunCol * sss;
+  // Water-column volume scattering + sunlit jade wave-crest translucency
+  vec3 scatterTone = mix(shallow, deep, pow(depth, 0.65));
+  vec3 scatterLight = skyCol * 0.36 + sunCol * max(sunGain, 0.15) * 0.50 + vec3(0.04, 0.08, 0.14);
+  float sss = pow(clamp(dot(-view, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.08, 0.42, crest) * max(sunGain, 0.1) * 0.44;
+  vec3 col = bedLit * T2 + scatterTone * scatterLight * (vec3(1.0) - Tv) + vec3(0.06, 0.40, 0.38) * sunCol * sss;
 
-  // Physical Schlick Fresnel (F0 = 0.02) + sky reflection
+  // Crisp Schlick Fresnel (F0 = 0.02) reflecting the true blue-gold sky dome & drifting cumulus clouds
   float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
   vec3 refl = reflect(-view, n);
-  vec3 skyc = mix(mix(skyCol, fogCol, 0.35), skyCol * vec3(0.52, 0.72, 1.08), clamp(refl.y * 1.65, 0.0, 1.0));
-  col = mix(col, skyc, clamp(fres * 0.72, 0.02, 0.68));
-  // GU47 phase 4 (ibl_reflections): the far shore mirrored in the lake.
+  vec3 skyc = seaSampleSky(normalize(vec3(refl.x, max(refl.y, 0.01), refl.z)), t);
+  // GU47 phase 4 (ibl_reflections): softly rippled painterly reflection of far hillside, golden/emerald groves & mountains
 #ifdef SHORE_REFLECTION
   if (refl.z < -0.01) {
-    float th = (-98.0 - vWorld.z) / refl.z;
-    float hx = vWorld.x + refl.x * th;
-    float hy = vWorld.y + refl.y * th;
-    float crown = abs(sin(hx * 0.62 + 1.7 * vnoise(vec2(hx * 0.11, 2.0))));
-    float pineK = step(0.45, vnoise(vec2(hx * 0.21, 7.3)));
-    float treeTop = -0.55 + 4.2 + 2.6 * vnoise(vec2(hx * 0.05, 1.3)) + crown * mix(2.2, 4.0, pineK);
-    float onShore = (1.0 - smoothstep(treeTop - 0.5, treeTop + 0.5, hy)) * smoothstep(-160.0, -60.0, -th) * step(0.0, th);
-    float bank = 1.0 - smoothstep(-0.55 + 1.2, -0.55 + 2.4, hy);
-    vec3 crownAlb = mix(vec3(0.2, 0.38, 0.14), vec3(0.09, 0.22, 0.12), pineK) * (0.8 + 0.35 * crown);
-    vec3 shoreAlb = mix(crownAlb, vec3(0.3, 0.42, 0.16), bank);
-    vec3 shoreLit = shoreAlb * (skyCol * 0.85 + sunCol * sunGain * 0.3);
-    col = mix(col, mix(shoreLit, deep * 0.6, 0.2), onShore * 0.72);
+    // Distant alpine mountain ridge silhouette reflection (ripple-softened)
+    float tm = (-245.0 - vWorld.z) / refl.z;
+    float mx = vWorld.x + refl.x * tm + n.x * 38.0;
+    float my = vWorld.y + refl.y * tm + n.z * 18.0;
+    float mPeak = -0.55 + 14.0 + 18.0 * fbm(vec2(mx * 0.011, 1.7)) + 4.5 * sin(mx * 0.022);
+    float onMtn = (1.0 - smoothstep(mPeak - 2.4, mPeak + 2.4, my)) * smoothstep(-420.0, -140.0, -tm) * step(0.0, tm);
+    vec3 mtnCol = mix(fogCol * 0.58, mix(skyMid * 0.38, sunCol * 0.34, 0.24), smoothstep(4.0, 26.0, my));
+    skyc = mix(skyc, mtnCol, onMtn * 0.48);
+
+    // Nearer far-shore sunlit hillside, autumn-gold & emerald forest reflection (organic fbm crown silhouette, no vertical bars)
+    float th = (-104.0 - vWorld.z) / refl.z;
+    float hx = vWorld.x + refl.x * th + n.x * 26.0;
+    float hy = vWorld.y + refl.y * th + n.z * 14.0;
+    float canopyShape = fbm(vec2(hx * 0.048, 1.7)) * 0.68 + vnoise(vec2(hx * 0.16, 4.3)) * 0.32;
+    float kindN = fbm(vec2(hx * 0.075, 7.3));
+    float pineK = smoothstep(0.54, 0.68, kindN);
+    float aspenK = smoothstep(0.32, 0.46, kindN) * (1.0 - pineK);
+    float treeTop = -0.55 + 2.8 + 6.4 * canopyShape;
+    float onShore = (1.0 - smoothstep(treeTop - 1.6, treeTop + 1.4, hy)) * smoothstep(-185.0, -55.0, -th) * step(0.0, th);
+    float bank = 1.0 - smoothstep(-0.55 + 0.6, -0.55 + 2.4, hy);
+    vec3 oakAlb = vec3(0.11, 0.30, 0.11);
+    vec3 pineAlb = vec3(0.055, 0.175, 0.095);
+    vec3 aspenAlb = vec3(0.76, 0.50, 0.12);
+    vec3 crownAlb = mix(mix(oakAlb, aspenAlb, aspenK), pineAlb, pineK) * (0.76 + 0.46 * canopyShape);
+    vec3 rockBank = vec3(0.24, 0.23, 0.20);
+    vec3 shoreAlb = mix(crownAlb, mix(vec3(0.17, 0.30, 0.12), rockBank, smoothstep(0.45, 0.78, vnoise(vec2(hx * 0.14, 4.1)))), bank);
+    vec3 shoreLit = shoreAlb * (skyCol * 0.52 + sunCol * sunGain * 0.54);
+    // Ripple-shimmered reflection fades softly with distance so water reads as liquid glass
+    float rippleBreak = 0.70 + 0.30 * smoothstep(-0.08, 0.10, n.z);
+    skyc = mix(skyc, mix(shoreLit, deep * 0.85, 0.22), onShore * 0.74 * rippleBreak);
   }
 #endif
-  // Variance-preserving GGX sun specular sparkle (alias-free toward the distant mountains)
+  float reflMix = clamp(fres * 0.86, 0.05, 0.82) * mix(0.68, 1.0, calmNearShore);
+  col = mix(col, skyc, reflMix);
+
+  // Variance-preserving GGX golden sun specular glints + warm shimmering sun-path
   vec3 H = normalize(sunDir + view);
-  float alphaEff = clamp(sqrt(0.0024 + lostVar * 2.2), 0.045, 0.52);
-  float ggxSpec = min(seaGgxD(max(dot(n, H), 0.0), alphaEff) * fres * 0.55 * max(sunDir.y + 0.12, 0.0), 4.5);
-  float broadPath = pow(max(dot(refl, sunDir), 0.0), 34.0) * 0.22;
+  float alphaEff = clamp(sqrt(0.0012 + lostVar * 1.8), 0.028, 0.42);
+  float ggxSpec = min(seaGgxD(max(dot(n, H), 0.0), alphaEff) * fres * 0.92 * max(sunDir.y + 0.12, 0.0), 5.8);
+  float broadPath = pow(max(dot(refl, sunDir), 0.0), 34.0) * 0.38;
   col += sunCol * (ggxSpec + broadPath) * calmNearShore * max(sunGain, 0.12);
 
-  // Organic Voronoi bubble-edge shoreline foam hugging the true beach & cliff contour
-  float cap0 = fbm(p * 1.05 + vec2(t * 0.12, -t * 0.09));
-  float lap = 0.5 + 0.5 * sin(t * 1.25 - waterDepth * 6.4 + cap0 * 4.0);
-  float voroLace = mix(0.52, seaVoronoiEdge(p * 1.45 + vec2(t * 0.16, -t * 0.11), t), foamLod);
-  float shoreFoam = (1.0 - smoothstep(0.02, 0.58, waterDepth)) * (0.42 + 0.58 * lap) * (0.40 + 0.60 * voroLace);
-  shoreFoam += (1.0 - smoothstep(0.0, 0.16, abs(waterDepth - (0.30 + 0.26 * lap)))) * 0.42 * voroLace;
-  float foam = clamp(shoreFoam + wakeFoam * 0.80, 0.0, 0.88);
-  vec3 foamTint = mix(vec3(0.94, 0.96, 0.92), mix(skyCol, sunCol, 0.35) + vec3(0.45), 0.35);
+  // Soft organic Voronoi bubble-lace shoreline foam hugging the mossy bank & beach contour
+  float cap0 = fbm(p * 1.15 + vec2(t * 0.11, -t * 0.08));
+  float lap = 0.5 + 0.5 * sin(t * 1.3 - shoreDepth * 7.2 + cap0 * 4.2);
+  float voroLace = mix(0.50, seaVoronoiEdge(p * 1.65 + vec2(t * 0.15, -t * 0.10), t), foamLod);
+  float shoreFoam = (1.0 - smoothstep(0.01, 0.46, shoreDepth)) * (0.38 + 0.62 * lap) * (0.36 + 0.64 * voroLace);
+  shoreFoam += (1.0 - smoothstep(0.0, 0.13, abs(shoreDepth - (0.24 + 0.20 * lap)))) * 0.46 * voroLace;
+  float foam = clamp(shoreFoam * 0.82 + wakeFoam * 0.82, 0.0, 0.86);
+  vec3 foamTint = mix(vec3(0.95, 0.97, 0.95), mix(skyHorizon, sunCol, 0.35), 0.28);
   col = mix(col, foamTint, foam);
-  float alpha = smoothstep(0.0, 0.22, waterDepth) * mix(0.76, 0.98, smoothstep(0.0, 2.4, waterDepth));
+  float alpha = smoothstep(0.0, 0.18, shoreDepth) * mix(0.72, 0.98, smoothstep(0.0, 1.8, shoreDepth));
   outColor = vec4(applyFog(col, vWorld, 1.0), alpha);
 }`;
 
@@ -654,7 +759,7 @@ void main() {
   vec3 view = normalize(cameraPosition - vWorld);
 
   // Sierra measured two-way Beer-Lambert crystal brook optics (n = 1.333)
-  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  vec3 sigmaA = vec3(0.42, 0.11, 0.062);
   float cosV = clamp(dot(n, view), 0.06, 1.0);
   float cosS = clamp(max(sunDir.y, 0.16), 0.16, 1.0);
   float cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
@@ -662,20 +767,21 @@ void main() {
   vec3 T2 = exp(-sigmaA * (streamDepth / cosTv + streamDepth / cosTs));
   vec3 Tv = exp(-sigmaA * (streamDepth / cosTv));
 
-  float pebble = vnoise(wp * 4.5);
-  vec3 bedCol = mix(vec3(0.46, 0.40, 0.24), vec3(0.32, 0.44, 0.28), pebble);
-  float caustic = stJacobianCaustic(wp - n.xz * (streamDepth * 0.2), t, streamDepth) * causticLod;
-  vec3 bedLit = bedCol * (skyCol * 0.45 + sunCol * (0.72 + caustic * 1.1) * max(sunGain, 0.18));
+  float pebble = vnoise(wp * 4.5) * 0.6 + vnoise(wp * 11.0) * 0.4;
+  vec3 bedCol = mix(vec3(0.48, 0.38, 0.22), vec3(0.24, 0.34, 0.22), pebble);
+  float caustic = stJacobianCaustic(wp - n.xz * (streamDepth * 0.22), t, streamDepth) * causticLod;
+  vec3 bedLit = bedCol * (skyCol * 0.36 + sunCol * (0.76 + caustic * 1.35) * max(sunGain, 0.18));
 
-  vec3 deepC = vec3(0.06, 0.48, 0.52);
-  vec3 shallowC = vec3(0.24, 0.72, 0.66);
+  vec3 deepC = vec3(0.025, 0.24, 0.34);
+  vec3 shallowC = vec3(0.08, 0.44, 0.42);
   vec3 scatter = mix(shallowC, deepC, smoothstep(0.15, 0.85, streamDepth));
-  vec3 col = bedLit * T2 + scatter * (vec3(1.0) - Tv) * 1.15;
+  vec3 col = bedLit * T2 + scatter * (skyCol * 0.4 + sunCol * max(sunGain, 0.15) * 0.55) * (vec3(1.0) - Tv);
 
   float fres = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
   vec3 refl = reflect(-view, n);
-  vec3 skyRefl = mix(mix(skyCol, fogCol, 0.28), vec3(0.55, 0.78, 0.92), clamp(refl.y * 1.2, 0.0, 1.0));
-  col = mix(col, skyRefl, clamp(fres * 0.68, 0.03, 0.62));
+  float rup = clamp(refl.y, 0.0, 1.0);
+  vec3 skyRefl = mix(mix(skyHorizon, skyMid, smoothstep(0.0, 0.35, rup)), skyZenith, smoothstep(0.25, 0.85, rup));
+  col = mix(col, skyRefl, clamp(fres * 0.78, 0.04, 0.72));
 
   vec3 H = normalize(sunDir + view);
   float alphaEff = clamp(sqrt(0.0028 + lostVar * 2.2), 0.05, 0.45);
@@ -727,12 +833,15 @@ void main() {
   cp += skyPainted * WIND_DIR * windTime * 0.006;
   float c = fbm(cp * 1.15);
   float cs = fbm((cp + sunDir.xz * 0.16) * 1.15);
-  // phase 3: a fair-weather sky by day (clearSky): fewer clouds with brighter undersides; 0 keeps the dusk and night deck
-  float cov = smoothstep(0.6 + 0.07 * clearSky, 0.76 + 0.05 * clearSky, c + 0.08 * fbm(cp * 4.0));
+  // High-altitude wispy cirrus brushed along the wind
+  float cirrus = smoothstep(0.56, 0.82, fbm(vec2(dot(cp, WIND_DIR) * 0.75, dot(cp, vec2(-WIND_DIR.y, WIND_DIR.x)) * 2.9) + 4.2)) * smoothstep(0.08, 0.42, dir.y) * clearSky * 0.28;
+  sky = mix(sky, mix(horizon, cloudTint * 1.08, 0.68), cirrus);
+  // Sculpted painterly cumulus deck: golden-cream sunlit tops and cool silver-lilac shaded bellies
+  float cov = smoothstep(0.58 + 0.07 * clearSky, 0.74 + 0.05 * clearSky, c + 0.09 * fbm(cp * 4.2));
   cov *= smoothstep(0.0, 0.2, dir.y);
-  float lit = clamp(0.55 + (c - cs) * 5.5, 0.0, 1.0);
-  vec3 cloud = mix(mix(vec3(0.55, 0.64, 0.78), vec3(0.8, 0.87, 0.96), 0.55 * clearSky), vec3(1.25, 1.17, 1.02), lit) * cloudTint;
-  cloud = mix(cloud, horizon * 1.05, smoothstep(0.1, 0.0, dir.y) * 0.8);
+  float lit = clamp(0.50 + (c - cs) * 6.0, 0.0, 1.0);
+  vec3 cloud = mix(mix(vec3(0.46, 0.54, 0.74), vec3(0.74, 0.81, 0.94), 0.52 * clearSky), vec3(1.28, 1.18, 1.02), lit) * cloudTint;
+  cloud = mix(cloud, horizon * 1.04, smoothstep(0.1, 0.0, dir.y) * 0.78);
   // stars after the bell: the a3d_sky hash field, faded under clouds and toward the horizon
   sky += vec3(0.9, 0.92, 1.0) * a3dStars(dir, 0.012 * starAmt) * starAmt * 1.6 * (1.0 - cov);
   sky = mix(sky, cloud, cov * 0.92);
@@ -830,12 +939,18 @@ void main() {
     albedo = mix(vTint * tone, vec3(0.24, 0.37, 0.14), moss * 0.42) * mix(0.55, 1.0, edge) * mix(0.8, 1.0, side);
     wrap = 0.2;
   } else if (k == 5) {
-    float b = vnoise(wp.xz * 1.6 + wp.y * 1.1) * 0.6 + vnoise(wp.xz * 6.0 + wp.y * 4.0) * 0.4;
-    float crevice = smoothstep(0.28, 0.62, b);
-    float mossPatch = smoothstep(0.48, 0.80, vnoise(wp.xz * 2.4 + vec2(3.7, 8.1))) * clamp(n.y * 0.85 + 0.25, 0.0, 1.0);
-    albedo = mix(vTint * (0.62 + 0.52 * b), vec3(0.22, 0.36, 0.13), mossPatch * 0.46);
-    ao = 0.78 + 0.22 * crevice;
-    wrap = 0.18;
+    // Organic fractured highland stone, granite ledges & weathered masonry (zero regular horizontal stripes)
+    float fracA = fbm(wp.xz * 0.36 + vec2(wp.y * 0.42, wp.x * 0.11));
+    float fracB = vnoise(wp.xz * 1.9 + wp.y * 1.3) * 0.55 + vnoise(wp.xz * 6.5 + wp.y * 4.5) * 0.45;
+    float crack = smoothstep(0.24, 0.66, fracA * 0.55 + fracB * 0.45);
+    float mossPatch = smoothstep(0.42, 0.76, fbm(wp.xz * 0.55 + vec2(3.7, 8.1))) * clamp(n.y * 1.05 + 0.15, 0.0, 1.0);
+    float lichen = smoothstep(0.70, 0.90, vnoise(wp.xy * 3.8 + wp.zz * 2.9));
+    n = normalize(n + vec3((fracA - 0.5) * 0.45, (fracB - 0.5) * 0.28, (vnoise(wp.zy * 2.4) - 0.5) * 0.45));
+    albedo = vTint * (0.56 + 0.56 * crack) * (0.86 + 0.28 * fracB);
+    albedo = mix(albedo, vec3(0.16, 0.30, 0.11), mossPatch * 0.58);
+    albedo = mix(albedo, vec3(0.52, 0.54, 0.32), lichen * 0.22);
+    ao = 0.68 + 0.32 * crack;
+    wrap = 0.16;
   } else if (k == 6) {
     float plank = floor(wp.z * 1.85);
     float f = fract(wp.z * 1.85);
@@ -861,6 +976,31 @@ void main() {
   } else if (k == 10) {
     albedo = vTint;
     wrap = 0.5; sss = 0.3;
+  } else {
+    // k == 11 (KIND.paint): sculpted highland distant hills, coastal headlands & stratified mountain ranges
+    float broadH = fbm(wp.xz * 0.048 + vec2(1.4, 3.7));
+    float ridge = fbm(wp.xz * 0.14 + vec2(7.2, 2.3));
+    float fineH = vnoise(wp.xz * 0.65 + wp.y * 0.45);
+    float eps = 1.6;
+    float gx = fbm((wp.xz + vec2(eps, 0.0)) * 0.09) - fbm((wp.xz - vec2(eps, 0.0)) * 0.09);
+    float gz = fbm((wp.xz + vec2(0.0, eps)) * 0.09) - fbm((wp.xz - vec2(0.0, eps)) * 0.09);
+    float strataWave = sin(wp.y * 1.15 + ridge * 4.8 + wp.x * 0.055);
+    n = normalize(n + vec3(gx * 2.8, strataWave * 0.16, gz * 2.8));
+    float slope = 1.0 - clamp(n.y, 0.0, 1.0);
+    float isFarMtn = smoothstep(-180.0, -255.0, wp.z);
+    // Layered highland rock strata on steep faces & coastal crags
+    float rockMask = smoothstep(0.11, 0.40, slope + smoothstep(3.5, 14.0, wp.y) * 0.34 + (ridge - 0.5) * 0.30);
+    vec3 cliffCol = mix(vec3(0.20, 0.21, 0.22), vec3(0.42, 0.40, 0.34), 0.5 + 0.5 * strataWave) * (0.80 + 0.38 * fineH);
+    vec3 mtnRock = mix(vec3(0.18, 0.26, 0.36), vec3(0.46, 0.55, 0.64), smoothstep(8.0, 22.0, wp.y) * (0.5 + 0.5 * strataWave));
+    // Sunlit golden grass ridges, deep mossy gullies & highland purple heather drifts on the far shore hills
+    vec3 sunlitTurf = mix(vTint * (0.52 + 0.68 * broadH), vec3(0.48, 0.50, 0.16), smoothstep(0.48, 0.82, ridge) * (1.0 - isFarMtn) * 0.56);
+    float heatherPatch = smoothstep(0.52, 0.78, fbm(wp.xz * 0.085 + vec2(11.3, 4.9))) * (1.0 - isFarMtn);
+    sunlitTurf = mix(sunlitTurf, vec3(0.34, 0.22, 0.42), heatherPatch * 0.44);
+    vec3 mossyHollow = vec3(0.09, 0.20, 0.10);
+    sunlitTurf = mix(mossyHollow, sunlitTurf, smoothstep(0.16, 0.64, broadH));
+    albedo = mix(sunlitTurf, mix(cliffCol, mtnRock, isFarMtn), rockMask * 0.84);
+    ao = 0.66 + 0.34 * smoothstep(0.22, 0.78, ridge);
+    wrap = 0.20;
   }
   // WW47-M2 (GU47 only): triplanar brush grain on the painted props (not the glass, k 7, or the brass, k 8), strokes
   // stretched along one axis of each plane so plaster, wood and stone read as gouache rather than flat fills
@@ -975,11 +1115,17 @@ attribute vec3 tint;
 out vec2 vUv;
 out float vSeed;
 out vec3 vWorld;
+${WIND_GLSL}
 void main() {
   vUv = uv;
   vSeed = tint.x;
-  float t = windTime * 0.33 + tint.x * 40.0;
-  vec3 c = position + vec3(sin(t * 1.3) * 1.6 + sin(windTime * 0.07 + tint.x * 9.0) * 3.0, sin(t * 0.9) * 0.8, cos(t * 1.1) * 1.4);
+  float t = windTime * 0.36 + tint.x * 40.0;
+  float drift = mod(windTime * (0.45 + 0.35 * tint.x) + tint.x * 36.0, 28.0) - 14.0;
+  vec3 c = position + vec3(
+    WIND_DIR.x * drift * 0.55 + sin(t * 1.25) * 1.4,
+    sin(t * 0.85) * 0.95 + 0.35 * cos(t * 0.42 + tint.x * 11.0),
+    WIND_DIR.y * drift * 0.55 + cos(t * 1.05) * 1.25
+  );
   vec3 center = (modelMatrix * vec4(c, 1.0)).xyz;
   vec3 toCam = normalize(cameraPosition - center);
   vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
@@ -997,11 +1143,23 @@ in vec3 vWorld;
 out vec4 outColor;
 ${COMMON}
 void main() {
-  float r = length(vUv - 0.5) * 2.0;
-  float tw = 0.55 + 0.45 * sin(windTime * (1.2 + vSeed * 2.0) + vSeed * 60.0);
-  float a = pow(1.0 - clamp(r, 0.0, 1.0), 2.2) * tw * 0.8;
-  float fade = 1.0 - clamp(distance(cameraPosition, vWorld) / 90.0, 0.0, 1.0);
-  outColor = vec4(vec3(1.0, 0.93, 0.62) * a * fade, a * fade);
+  vec2 d = vUv - 0.5;
+  float r = length(d) * 2.0;
+  float tw = 0.52 + 0.48 * sin(windTime * (1.2 + vSeed * 2.2) + vSeed * 60.0);
+  // Larger motes read as sunlit dandelion-seed wisps (feathery pappus halo + slender seed stem); smaller as golden pollen
+  float isSeed = step(0.56, vSeed);
+  vec2 puffD = vUv - vec2(0.5, 0.64);
+  float ang = atan(puffD.y, puffD.x);
+  float rays = 0.62 + 0.38 * pow(0.5 + 0.5 * cos(ang * 9.0 + vSeed * 12.0), 2.0);
+  float puff = (1.0 - smoothstep(0.08, 0.34, length(puffD))) * rays;
+  float stem = (1.0 - smoothstep(0.014, 0.032, abs(d.x))) * step(0.18, vUv.y) * step(vUv.y, 0.64);
+  float achene = 1.0 - smoothstep(0.03, 0.07, length(vUv - vec2(0.5, 0.22)));
+  float seedShape = clamp(puff * 0.95 + stem * 0.55 + achene * 0.85, 0.0, 1.0);
+  float pollenShape = pow(1.0 - clamp(r, 0.0, 1.0), 2.2);
+  float a = mix(pollenShape * 0.82, seedShape * 0.76, isSeed) * tw;
+  float fade = (1.0 - clamp(distance(cameraPosition, vWorld) / 85.0, 0.0, 1.0)) * smoothstep(1.2, 3.2, distance(cameraPosition, vWorld));
+  vec3 tintCol = mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.97, 0.84), isSeed) * mix(vec3(1.0), sunCol * 1.12, 0.45);
+  outColor = vec4(tintCol * a * fade, a * fade);
 }`;
 
 export const HAZE_VERTEX = /* glsl */ `

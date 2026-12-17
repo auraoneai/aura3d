@@ -25,7 +25,15 @@ import { hexToRgb } from "./palette.js";
 import { ARCADE, FRAME_PULL_BACK, LOOK_HDRI } from "./look.js";
 import { REDUCED_AMPLITUDE, stepCourierPose, type CourierPose } from "./motion.js";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
-import { dualEnergyFieldSpec } from "./shaders.js";
+import {
+  allCourierShaderSpecs,
+  dualEnergyFieldSpec,
+  dualSentryScanLaserSpec,
+  dualShardBurstSpec,
+  dualSiliconPcbFloorSpec,
+  dualWarpPortalSpec
+} from "./shaders.js";
+export { allCourierShaderSpecs };
 
 /** Procedural cyber-neon grading LUT (vfx-pack): reported in the evidence payload. */
 export const CYBER_NEON_LUT = createGradingLut("cyber-neon");
@@ -202,8 +210,9 @@ export function buildScene(): unknown {
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: pose.position as [number, number, number], target: pose.target as [number, number, number], fov: pose.fov }));
 
   const doorMat = material.custom(dualEnergyFieldSpec({ coreColor: [1.0, 0.45, 0.78], edgeColor: [1.0, 0.85, 0.95], pulseSpeed: 3.4, scanScale: 15.0, opacity: 0.85 }));
-  const portalMat = material.custom(dualEnergyFieldSpec({ coreColor: [0.2, 0.42, 1.0], edgeColor: [0.7, 0.85, 1.0], pulseSpeed: 3.2, scanScale: 12.0, opacity: 0.5 }));
+  const portalMat = material.custom(dualWarpPortalSpec());
   const beamMat = material.custom(dualEnergyFieldSpec({ coreColor: [1.0, 0.68, 0.22], edgeColor: [1.0, 0.94, 0.64], pulseSpeed: 4.0, scanScale: 10.0, opacity: 0.5 }));
+  const siliconFloorMat = material.custom(dualSiliconPcbFloorSpec());
 
   const MESHY_SENTRY_ASSET = {
     blitz: MESHY_ASSETS.gcSentryHunter,
@@ -221,7 +230,11 @@ export function buildScene(): unknown {
   ];
 
   s.addMany([
-    // no floor mesh: the maze sits on the near-black cabinet clear colour (a lit floor read as a grey slab on the GPU)
+    // Etched gold PCB traces & iridescent obsidian silicon-wafer maze deck (deep dark substrate preserving >= 7:1 contrast)
+    primitives.plane({ name: "silicon-pcb-floor", material: siliconFloorMat, castShadow: false, receiveShadow: false })
+      .position(0, -0.02, 0)
+      .scale([21.6, 1, 23.6])
+      .runtime(game.runtimeNode("silicon-pcb-floor")),
     ...buildArcadePoolNodes(pad),
     // Meshy-6 3D hero courier drone + 4 distinct sentry drones + surge cores + bonus gem cache + mainframe perimeter
     model(MESHY_ASSETS.gcHeroDrone, { name: "meshy-courier", targetMaxDimension: 1.28, role: "primaryCharacter", castShadow: true, receiveShadow: true })
@@ -255,9 +268,34 @@ export function buildScene(): unknown {
       .position(0, -999, 0)
       .runtime(game.runtimeNode("school-beam")),
     ...Array.from({ length: 4 }, (_, i) =>
-      primitives.box({ name: `wrap-portal-${i}`, size: [0.12, 0.3, 0.96], material: portalMat, castShadow: false })
+      primitives.plane({ name: `wrap-portal-${i}`, material: portalMat, castShadow: false, receiveShadow: false })
         .position(0, -999, 0)
+        .scale([1.42, 1, 1.42])
         .runtime(game.runtimeNode(`portal-${i}`))
+    ),
+    // Volumetric sentry sightline scan lasers (paired GLSL + WGSL cones projecting ahead of each active sentry)
+    ...(["blitz", "sly", "flick", "dim"] as const).map((gid) =>
+      primitives.plane({
+        name: `sentry-scan-${gid}`,
+        material: material.custom(dualSentryScanLaserSpec(hexToRgb(SENTRY_ARCADE[gid]))),
+        castShadow: false,
+        receiveShadow: false
+      })
+        .position(0, -999, 0)
+        .scale([1.55, 1, 2.75])
+        .runtime(game.runtimeNode(`sentry-scan-${gid}`))
+    ),
+    // Pixel-crisp geometric diamond shard pickup bursts synchronized with pickup events
+    ...Array.from({ length: SPARK_POOL_SIZE }, (_, i) =>
+      primitives.plane({
+        name: `shard-burst-${i}`,
+        material: material.custom(dualShardBurstSpec()),
+        castShadow: false,
+        receiveShadow: false
+      })
+        .position(0, -999, 0)
+        .scale([1.35, 1, 1.35])
+        .runtime(game.runtimeNode(`shard-burst-${i}`))
     ),
     ...Array.from({ length: SPARK_POOL_SIZE }, (_, i) =>
       effects.flipbook({
@@ -310,21 +348,38 @@ function syncSparkBursts(dt: number): void {
   for (let i = 0; i < SPARK_POOL_SIZE; i++) {
     const slot = sparkPool[i]!;
     const h = nodes.get(`spark-burst-${i}`) as (ReturnType<typeof nodes.get> & { setUniform?(n: string, v: unknown): void }) | undefined;
-    if (!h) continue;
-    if (!slot.active) { h.setVisible(false); continue; }
+    const sb = nodes.get(`shard-burst-${i}`) as (ReturnType<typeof nodes.get> & { setUniform?(n: string, v: unknown): void }) | undefined;
+    if (!h && !sb) continue;
+    if (!slot.active) {
+      h?.setVisible(false);
+      sb?.setVisible(false);
+      continue;
+    }
     slot.age += Math.max(0, dt);
     const t = slot.age / Math.max(0.05, slot.duration);
     if (t >= 1) {
       slot.active = false;
-      h.setVisible(false);
-      h.setPosition(0, -999, 0);
+      h?.setVisible(false);
+      h?.setPosition(0, -999, 0);
+      sb?.setVisible(false);
+      sb?.setPosition(0, -999, 0);
       continue;
     }
-    h.setVisible(true);
-    h.setPosition(slot.x, slot.y, slot.z);
     const s = slot.scale * (0.72 + 0.52 * Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5));
     const fade = calmFlash ? (1 - t) * 0.55 : 1 - t * t;
-    h.setScale([s * Math.max(0.15, fade), s * Math.max(0.15, fade), s * Math.max(0.15, fade)]);
+    if (h) {
+      h.setVisible(true);
+      h.setPosition(slot.x, slot.y, slot.z);
+      h.setScale([s * Math.max(0.15, fade), s * Math.max(0.15, fade), s * Math.max(0.15, fade)]);
+    }
+    if (sb) {
+      const ds = slot.scale * (1.25 + 0.55 * t);
+      sb.setVisible(true);
+      sb.setPosition(slot.x, 0.24, slot.z);
+      sb.setScale([ds, 1, ds]);
+      sb.setUniform?.("uProgress", t);
+      sb.setUniform?.("uTint", [...slot.tint]);
+    }
   }
 }
 
@@ -614,8 +669,10 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
     const eaten = g.state === "eyes" || g.state === "entering";
     const place = (x: number, z: number, primary: boolean): void => {
       const sentryNode = primary ? app?.nodes?.get(`meshy-sentry-${g.id}`) : null;
+      const scanNode = primary ? (app?.nodes?.get(`sentry-scan-${g.id}`) as (ReturnType<NonNullable<typeof app>["nodes"]["get"]> & { setUniform?(n: string, v: unknown): void }) | undefined) : null;
       if (eaten) {
         if (sentryNode) { sentryNode.setVisible(false); sentryNode.setPosition(0, -999, 0); }
+        if (scanNode) { scanNode.setVisible(false); scanNode.setPosition(0, -999, 0); }
         drawEyes(x, 0.3, z, gyaw, ACTOR.sentry, "look");
         return;
       }
@@ -626,6 +683,24 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
       const h = ACTOR.sentryHeight * k;
       const hover = 0.06 + Math.sin(st.time * 6 + g.px) * 0.02 * amp;
       const spin = st.time * SENTRY_SPIN[g.id] * (calmMotion ? 0.25 : frightened ? 0.5 : 1);
+      if (scanNode) {
+        if (g.state === "active") {
+          const dirX = Math.sin(gyaw), dirZ = Math.cos(gyaw);
+          const scanLen = frightened ? 1.85 : 2.75;
+          scanNode.setVisible(true);
+          // Center of plane sits half a cone length ahead of the sentry along travel heading
+          scanNode.setPosition(x + dirX * (scanLen * 0.5 + 0.35), 0.045, z + dirZ * (scanLen * 0.5 + 0.35));
+          // Plane UV.y = 0 at +Z edge, 1 at -Z edge -> rotate by gyaw + PI so nose sits at sentry
+          scanNode.setRotation(0, gyaw + Math.PI, 0);
+          scanNode.setScale([frightened ? 1.2 : 1.55, 1, scanLen]);
+          const scanRgb = hexToRgb(frightened ? ARCADE.frightenedHalo : SENTRY_ARCADE[g.id]);
+          scanNode.setUniform?.("uScanColor", [...scanRgb]);
+          scanNode.setUniform?.("uIntensity", frightened ? 0.34 : 0.64);
+        } else {
+          scanNode.setVisible(false);
+          scanNode.setPosition(0, -999, 0);
+        }
+      }
       if (frightened) {
         // pulsing cyan/white halo separates deep indigo-violet frightened sentries from blue neon walls
         const pulseRate = st.fright < 1.8 ? (calmFlash ? 4 : 16) : (calmFlash ? 2 : 7);
@@ -671,6 +746,8 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
   }
   for (const k of DYNAMIC_POOLS) POOL[k].n = 0;
   syncSparkBursts(dt);
+  const floorNode = nodes.get("silicon-pcb-floor") as (ReturnType<typeof nodes.get> & { setUniform?(n: string, v: unknown): void }) | undefined;
+  floorNode?.setUniform?.("uSurge", st.fright > 0 ? 1 : 0);
 
   // pellets: small warm-white beads; power cells: larger beads that pulse (and blink, unless reduced flash)
   const mw = m.width;

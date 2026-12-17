@@ -7,7 +7,7 @@
 // Tiles entirely under the sea are skipped (the ocean covers them). The far
 // islands outside the play area are one coarse 24 m mesh each, faded by the
 // aerial-perspective fog toward the sky colour.
-import { geometry, groups, instances, material, model, primitives, type AuraNodeInput } from "@aura3d/engine";
+import { geometry, groups, instances, material, model, primitives, world, type AuraCustomGeometrySpec, type AuraMaterialSpec, type AuraNodeInput } from "@aura3d/engine";
 import { createFbm2D, seededRandom } from "@aura3d/engine/procedural";
 import { CORE, CORE_MAX_X, CORE_MAX_Z, coreGrid, ISLANDS, worldHeight, worldHeightAnalytic } from "./gameplay/terrain";
 import { LIGHTHOUSE, PINES, RADAR_SITE, VILLAGE_HOUSES } from "./gameplay/course-data";
@@ -203,34 +203,145 @@ export function seaStackNodes(): AuraNodeInput[] {
 
 // ---- forest ---------------------------------------------------------------------
 
-const PINE_BARK = material.pbr({ name: "pine bark", color: "#5b3c26", roughness: 0.92, metalness: 0 });
-const PINE_NEEDLES = material.felt({ name: "pine needles shade", color: "#223a26", roughness: 0.9 });
-const PINE_NEEDLES_LIGHT = material.felt({ name: "pine needles sunlit", color: "#46622f", roughness: 0.88 });
-
 type T = { position: V3; rotation?: V3; scale: V3 };
 
+interface CachedMaritimePine {
+  readonly trunk: AuraCustomGeometrySpec;
+  readonly leaves: AuraCustomGeometrySpec;
+  readonly barkMaterial: AuraMaterialSpec;
+  readonly leafMaterial: AuraMaterialSpec;
+  readonly nativeHeight: number;
+}
+
+const MARITIME_PINE_CACHE = new Map<number, CachedMaritimePine>();
+
+function cachedMaritimePine(seed: number, age = 1.08): CachedMaritimePine {
+  let cached = MARITIME_PINE_CACHE.get(seed);
+  if (!cached) {
+    const built = world.tree({
+      species: "pine",
+      season: "summer",
+      age,
+      wind: true,
+      seed,
+      castShadow: true,
+      materialOptions: {
+        sunDirection: [-0.91, 0.24, -0.33],
+        sunColor: [1.28, 1.02, 0.72],
+        skyColor: [0.38, 0.68, 1.06],
+        windDirection: [0.82, 0.56],
+        windStrength: 0.34,
+        translucency: 0.52,
+        mossStrength: 0.42,
+        barkGrooveDepth: 1.08,
+        castShadow: true
+      }
+    });
+    const { trunk, leaves } = built.geometry;
+    let maxY = 1;
+    for (let i = 1; i < leaves.positions.length; i += 3) {
+      if (leaves.positions[i]! > maxY) maxY = leaves.positions[i]!;
+    }
+    for (let i = 1; i < trunk.positions.length; i += 3) {
+      if (trunk.positions[i]! > maxY) maxY = trunk.positions[i]!;
+    }
+    cached = {
+      trunk: geometry.define({
+        positions: trunk.positions,
+        normals: trunk.normals,
+        uvs: trunk.uvs,
+        colors: trunk.colors,
+        indices: trunk.indices
+      }),
+      leaves: geometry.define({
+        positions: leaves.positions,
+        normals: leaves.normals,
+        uvs: leaves.uvs,
+        colors: leaves.colors,
+        indices: leaves.indices
+      }),
+      barkMaterial: built.materials.bark,
+      leafMaterial: built.materials.leaves,
+      nativeHeight: Math.max(2.5, maxY)
+    };
+    MARITIME_PINE_CACHE.set(seed, cached);
+  }
+  return cached;
+}
+
 /**
- * Coastal pines from the shared layout (gameplay/world-layout.ts; each is
- * also a collider): a tapering trunk and three stacked needle tiers in two
- * greens, three instanced draws for the whole forest.
+ * Coastal maritime pine forest across the archipelago: botanical `world.tree`
+ * maritime pines (`built.materials.{bark,leaves}`, alpha-cutout sprays + grooved
+ * bark casting dappled shadows) blended with the collidable `PINES` roster.
  */
 export function forestNodes(): AuraNodeInput[] {
-  const pines: T[] = [];
-  const cypresses: T[] = [];
+  const pineBotanicalA = cachedMaritimePine(607, 1.12);
+  const pineBotanicalB = cachedMaritimePine(643, 0.96);
+  const botATf: T[] = [];
+  const botBTf: T[] = [];
+  const meshyPines: T[] = [];
+  const meshyCypresses: T[] = [];
+
   for (const [i, p] of PINES.entries()) {
     const lean = (((i * 37) % 11) / 11 - 0.5) * 0.05;
     const yaw = (p.x * 1.7 + p.z * 0.9) % (Math.PI * 2);
-    const s = (p.h / 1.85) * (0.92 + ((i * 13) % 7) * 0.03);
-    const t: T = { position: [p.x, p.y - 0.35, p.z], rotation: [lean, yaw, -lean], scale: [s, s, s] };
-    if (i % 3 === 0) cypresses.push(t);
-    else pines.push(t);
+    const mod = i % 5;
+    if (mod === 0 || mod === 1) {
+      const s = (p.h / pineBotanicalA.nativeHeight) * (0.94 + ((i * 13) % 7) * 0.03);
+      botATf.push({ position: [p.x, p.y - 0.25, p.z], rotation: [lean, yaw, -lean], scale: [s, s, s] });
+    } else if (mod === 2 || mod === 3) {
+      const s = (p.h / pineBotanicalB.nativeHeight) * (0.94 + ((i * 17) % 7) * 0.03);
+      botBTf.push({ position: [p.x, p.y - 0.25, p.z], rotation: [lean, yaw, -lean], scale: [s, s, s] });
+    } else {
+      const s = (p.h / 1.85) * (0.92 + ((i * 13) % 7) * 0.03);
+      const t: T = { position: [p.x, p.y - 0.35, p.z], rotation: [lean, yaw, -lean], scale: [s, s, s] };
+      if (i % 10 === 4) meshyCypresses.push(t);
+      else meshyPines.push(t);
+    }
   }
+
+  // Extra scenic maritime pines crowning coastal headlands & ridge saddles visible in flight
+  const rand = seededRandom(5151);
+  for (let attempt = 0; attempt < 420 && botATf.length + botBTf.length < PINES.length + 110; attempt += 1) {
+    const x = -960 + rand() * 980;
+    const z = -260 + rand() * 440;
+    const y = worldHeight(x, z);
+    if (y < 6 || y > 78) continue;
+    const slope = Math.hypot(worldHeight(x + 3, z) - worldHeight(x - 3, z), worldHeight(x, z + 3) - worldHeight(x, z - 3)) / 6;
+    if (slope > 0.62) continue;
+    // Stay well clear of airfield plateau, hangar, runway, pad & village center
+    if (x > -135 && x < 55 && z > -35 && z < 65) continue;
+    if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 78) continue;
+    const h = 6.5 + rand() * 5.8;
+    const yaw = rand() * Math.PI * 2;
+    const lean = (rand() - 0.5) * 0.07;
+    if (attempt % 2 === 0) {
+      const s = h / pineBotanicalA.nativeHeight;
+      botATf.push({ position: [x, y - 0.3, z], rotation: [lean, yaw, -lean], scale: [s, s, s] });
+    } else {
+      const s = h / pineBotanicalB.nativeHeight;
+      botBTf.push({ position: [x, y - 0.3, z], rotation: [lean, yaw, -lean], scale: [s, s, s] });
+    }
+  }
+
   const out: AuraNodeInput[] = [];
-  if (pines.length) {
-    out.push(instances.model(MESHY_ASSETS.pwPineTree, { name: "meshy-pine-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: pines }) as unknown as AuraNodeInput);
+  if (botATf.length) {
+    out.push(
+      instances.custom(pineBotanicalA.trunk, { name: "maritime-pine-a-bark", transforms: botATf, material: pineBotanicalA.barkMaterial, castShadow: true, receiveShadow: true }) as unknown as AuraNodeInput,
+      instances.custom(pineBotanicalA.leaves, { name: "maritime-pine-a-leaves", transforms: botATf, material: pineBotanicalA.leafMaterial, castShadow: true, receiveShadow: true }) as unknown as AuraNodeInput
+    );
   }
-  if (cypresses.length) {
-    out.push(instances.model(MESHY_ASSETS.pwCypressTree, { name: "meshy-cypress-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: cypresses }) as unknown as AuraNodeInput);
+  if (botBTf.length) {
+    out.push(
+      instances.custom(pineBotanicalB.trunk, { name: "maritime-pine-b-bark", transforms: botBTf, material: pineBotanicalB.barkMaterial, castShadow: true, receiveShadow: true }) as unknown as AuraNodeInput,
+      instances.custom(pineBotanicalB.leaves, { name: "maritime-pine-b-leaves", transforms: botBTf, material: pineBotanicalB.leafMaterial, castShadow: true, receiveShadow: true }) as unknown as AuraNodeInput
+    );
+  }
+  if (meshyPines.length) {
+    out.push(instances.model(MESHY_ASSETS.pwPineTree, { name: "meshy-pine-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: meshyPines }) as unknown as AuraNodeInput);
+  }
+  if (meshyCypresses.length) {
+    out.push(instances.model(MESHY_ASSETS.pwCypressTree, { name: "meshy-cypress-forest", scaleMode: "world", role: "setDressing", castShadow: true, receiveShadow: true, transforms: meshyCypresses }) as unknown as AuraNodeInput);
   }
   return out;
 }

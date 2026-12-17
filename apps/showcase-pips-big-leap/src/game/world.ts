@@ -24,7 +24,11 @@ import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { deriveWorldMotion, type WorldMotion } from "./motion.js";
 import {
   buildMeadowStylisedSkyNode,
+  createMeadowButterfliesNode,
   createMeadowInteractiveGrass,
+  createMeadowPollenMotesNode,
+  isMeadowWorld,
+  meadowMossGroundMaterial,
   type PblInteractiveGrassRuntime
 } from "./wave3Meadow.js";
 import { legacySlabGeometry, type SlabTransform as SlabTransformSpec } from "./legacySlab.js";
@@ -737,9 +741,10 @@ function addDioramaPlatforms(builder: SceneBuilder, spec: WorldSpec, bobNodes: s
     const body = legacy
       ? geometry.custom(geometry.define(legacySlabGeometry(group.body as readonly SlabTransformSpec[], SLAB_RADIUS)), { name: `plats:${kind}`, material: surface.body, castShadow: true, receiveShadow: true })
       : instances.roundedBox({ name: `plats:${kind}`, transforms: group.body, params: { radius: SLAB_RADIUS }, material: instancedSurface(surface.body), castShadow: true, receiveShadow: true });
+    const useMossGround = kind === "grass" && isMeadowWorld(spec.id);
     const top = legacy
-      ? geometry.custom(geometry.define(legacySlabGeometry(group.top as readonly SlabTransformSpec[], 0.3)), { name: `plat-tops:${kind}`, material: surface.top, castShadow: false, receiveShadow: true })
-      : instances.roundedBox({ name: `plat-tops:${kind}`, transforms: group.top, params: { radius: 0.3 }, material: instancedSurface(surface.top), castShadow: false, receiveShadow: true });
+      ? geometry.custom(geometry.define(legacySlabGeometry(group.top as readonly SlabTransformSpec[], 0.3)), { name: `plat-tops:${kind}`, material: useMossGround ? meadowMossGroundMaterial(false) : surface.top, castShadow: false, receiveShadow: true })
+      : instances.roundedBox({ name: `plat-tops:${kind}`, transforms: group.top, params: { radius: 0.3 }, material: useMossGround ? meadowMossGroundMaterial(true) : instancedSurface(surface.top), castShadow: false, receiveShadow: true });
     if (BOBBING_PLATFORM_KINDS.has(kind)) {
       // PBL-AN1: the leaf pads bob as one draw each; the instance transforms are world
       // space, so the node's own position is the bob offset.
@@ -1069,6 +1074,10 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
     floraCount = layers.reduce((sum, layer) => sum + layer.transforms.length, 0);
     interactiveGrass = createMeadowInteractiveGrass(spec, scale.motion);
     if (interactiveGrass) builder.add(interactiveGrass.node);
+    const butterflies = createMeadowButterfliesNode(spec, scale.motion);
+    if (butterflies) builder.add(butterflies);
+    const pollenMotes = createMeadowPollenMotesNode(spec, scale.motion);
+    if (pollenMotes) builder.add(pollenMotes);
   }
 
   builder.camera(

@@ -19,7 +19,7 @@ import {
 } from "./art/idolModels";
 import { BODY_HALF_WIDTH, ENTITY_HALF_WIDTH, GATEHOUSE_FEET, LANTERN_FOOT, LANTERN_LATERAL, TORII_FEET, TORII_FOOT_FIT, groundedBase, toriiClearsLanes } from "./art/grounding";
 import {
-  PALETTE, auraSpec, blobSpec, boostGateSpec, cloudBillowInstancedSpec, flagInstancedSpec, flatSpec, flipbookSpec, glowInstancedSpec, glowSpec, hexLinear, islandInstancedSpec, roadSpec, skySpec, solidSpec, type CustomSpec, type Rgb
+  PALETTE, auraSpec, blobSpec, boostGateSpec, cloudBillowInstancedSpec, flagInstancedSpec, flatSpec, flipbookSpec, glowInstancedSpec, glowSpec, hexLinear, islandInstancedSpec, roadSpec, skyFlockSpec, skySpec, solidSpec, warpStreaksSpec, type CustomSpec, type Rgb
 } from "./materials";
 import { PROFILE, buildRoadMesh, buildRoadSamples, frameAt, onRoad, type RoadFrame, type V3 } from "./road";
 import { advanceRunPhase, stepChaseRig, withSample, type ChaseRig, type PresentSample } from "./presentation";
@@ -175,8 +175,8 @@ const GATE_PIECES = 2;
 const GATE_BOARD_CLEAR = 30;
 export const GATE_SLOTS = Math.ceil(VERGE_POSTS / 2 / GATE_EVERY) + 1;
 const GATE_RING_SLOTS = 6;
-export const CLOUD_BILLOW_COUNT = 108;
-const CLOUD_BILLOW_SPACING = 4.6;
+export const CLOUD_BILLOW_COUNT = 156;
+const CLOUD_BILLOW_SPACING = 3.8;
 export const DORSAL_SPINE_SPACING = 6;
 export const DORSAL_SPINE_PAIRS = 58;
 export const DORSAL_SPINE_SLOTS = DORSAL_SPINE_PAIRS * 2;
@@ -744,6 +744,79 @@ export function buildWorld(options: WorldOptions = {}): World {
       position: [0, -500, 0]
     }).runtime({ id: "boost-plasma-fx" }));
     builder.add(effects.auroraRibbon({ name: "celestial-ribbon", color: "#7fe0c4", colorTop: "#ffd36e", intensity: 0.78, width: 210, height: 28, segments: 64, sway: 0.65, shimmer: 0.65 }).position(0, -500, 0).runtime({ id: "celestial-ribbon" }));
+    // 6.4.0 Soaring sky bird flock (48 gliding cranes & swallows flanking the rolling sky ribbon)
+    {
+      const birdCount = 48;
+      const bPos = new Float32Array(birdCount * 8 * 3);
+      const bNorm = new Float32Array(birdCount * 8 * 3);
+      const bUv = new Float32Array(birdCount * 8 * 2);
+      const bIdx = new Uint16Array(birdCount * 12);
+      const bHash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+      for (let i = 0; i < birdCount; i++) {
+        const seed = bHash(i * 19 + 7);
+        const side = i % 2 === 0 ? 1 : -1;
+        const ax = side * (16 + bHash(i * 23 + 3) * 34);
+        const ay = 10 + bHash(i * 29 + 5) * 20;
+        const az = -18 - bHash(i * 31 + 11) * 95;
+        const span = 1.05 + bHash(i * 37 + 13) * 0.65;
+        const chord = span * 0.44;
+        const vB = i * 8;
+        const wV = (slot: number, sx: number, cz: number, u: number, v: number) => {
+          const vi = vB + slot;
+          bPos[vi * 3] = ax; bPos[vi * 3 + 1] = ay; bPos[vi * 3 + 2] = az;
+          bNorm[vi * 3] = sx; bNorm[vi * 3 + 1] = cz; bNorm[vi * 3 + 2] = seed;
+          bUv[vi * 2] = u; bUv[vi * 2 + 1] = v;
+        };
+        wV(0, 0.01, -chord, 0, 0); wV(1, span, -chord, 1, 0); wV(2, span, chord, 1, 1); wV(3, 0.01, chord, 0, 1);
+        wV(4, -0.01, -chord, 0, 0); wV(5, -span, -chord, 1, 0); wV(6, -span, chord, 1, 1); wV(7, -0.01, chord, 0, 1);
+        const o = i * 12;
+        bIdx[o] = vB; bIdx[o + 1] = vB + 1; bIdx[o + 2] = vB + 2;
+        bIdx[o + 3] = vB; bIdx[o + 4] = vB + 2; bIdx[o + 5] = vB + 3;
+        bIdx[o + 6] = vB + 4; bIdx[o + 7] = vB + 6; bIdx[o + 8] = vB + 5;
+        bIdx[o + 9] = vB + 4; bIdx[o + 10] = vB + 7; bIdx[o + 11] = vB + 6;
+      }
+      builder.add(geometry.custom(geometry.define({ positions: bPos, normals: bNorm, uvs: bUv, indices: bIdx }), {
+        name: "sky-bird-flock",
+        material: material.custom(skyFlockSpec()),
+        castShadow: false,
+        receiveShadow: false
+      }).runtime({ id: "sky-bird-flock" }));
+    }
+    // 6.4.0 Boost speed warp streaks streaming around the peripheral frame during fast runs & Surge
+    {
+      const streakCount = 64;
+      const wPos = new Float32Array(streakCount * 4 * 3);
+      const wNorm = new Float32Array(streakCount * 4 * 3);
+      const wUv = new Float32Array(streakCount * 4 * 2);
+      const wIdx = new Uint16Array(streakCount * 6);
+      const wHash = (n: number) => { const x = Math.sin(n * 91.7 + 217.3) * 43758.5453; return x - Math.floor(x); };
+      for (let i = 0; i < streakCount; i++) {
+        const seed = wHash(i * 17 + 3);
+        const ang = (i / streakCount) * Math.PI * 2 + wHash(i * 29) * 0.25;
+        const rad = 5.4 + wHash(i * 31 + 5) * 6.8;
+        const rx0 = Math.cos(ang) * rad;
+        const ry0 = 2.4 + Math.sin(ang) * rad * 0.62;
+        const rz0 = -wHash(i * 37 + 9) * 90;
+        const vB = i * 4;
+        const cs: readonly (readonly [number, number, number, number])[] = [[-1, -0.5, 0, 0], [1, -0.5, 1, 0], [1, 0.5, 1, 1], [-1, 0.5, 0, 1]];
+        for (let c = 0; c < 4; c++) {
+          const [nx, ny, u, v] = cs[c]!;
+          const vi = vB + c;
+          wPos[vi * 3] = rx0; wPos[vi * 3 + 1] = ry0; wPos[vi * 3 + 2] = rz0;
+          wNorm[vi * 3] = nx; wNorm[vi * 3 + 1] = ny; wNorm[vi * 3 + 2] = seed;
+          wUv[vi * 2] = u; wUv[vi * 2 + 1] = v;
+        }
+        const o = i * 6;
+        wIdx[o] = vB; wIdx[o + 1] = vB + 1; wIdx[o + 2] = vB + 2;
+        wIdx[o + 3] = vB; wIdx[o + 4] = vB + 2; wIdx[o + 5] = vB + 3;
+      }
+      builder.add(geometry.custom(geometry.define({ positions: wPos, normals: wNorm, uvs: wUv, indices: wIdx }), {
+        name: "boost-warp-streaks",
+        material: material.custom(warpStreaksSpec()),
+        castShadow: false,
+        receiveShadow: false
+      }).runtime({ id: "boost-warp-streaks" }));
+    }
   }
 
   /* entity pools: sculpted multi-material assemblies for obstacles, guardians & hospitality feasts */
@@ -1203,6 +1276,17 @@ export function buildWorld(options: WorldOptions = {}): World {
           const ribAt = onRoad(farF, 0, 92);
           const ribEuler = matrixEuler(frameBasis(farF));
           show("celestial-ribbon", true).setPosition(ribAt[0], ribAt[1], ribAt[2]).setRotation(ribEuler[0], ribEuler[1], ribEuler[2]);
+          const runEuler = matrixEuler(frameBasis(frame));
+          const flockNode = show("sky-bird-flock", true);
+          flockNode.setPosition(frame.p[0], frame.p[1], frame.p[2]).setRotation(runEuler[0], runEuler[1], runEuler[2]);
+          flockNode.setUniform?.("flockTime", reducedMotion ? time * 0.3 : time);
+          const warpAmt = reducedMotion ? 0 : Math.max(0, Math.min(1, (S.speed - 34) / 48 + surge * 0.55));
+          const warpNode = show("boost-warp-streaks", warpAmt > 0.03);
+          if (warpAmt > 0.03) {
+            warpNode.setPosition(frame.p[0], frame.p[1], frame.p[2]).setRotation(runEuler[0], runEuler[1], runEuler[2]);
+            warpNode.setUniform?.("warpTime", time);
+            warpNode.setUniform?.("warpIntensity", warpAmt);
+          }
         }
 
         /* GU47 SSR-11: flag lines strung between verge posts every 18 m, a lantern hanging at each post */
@@ -1301,25 +1385,25 @@ export function buildWorld(options: WorldOptions = {}): World {
           (node("verge-lanterns") as Partial<ReturnType<typeof node>>).setInstanceMatrices?.(lampBuf, li);
         }
 
-        /* WP-27: 192 GPU-instanced 3D subsurface-lit cumulus cloud billows flanking both sides of the viaduct coils */
+        /* 6.4.0 Layered sunlit cumulus cloud banks (4 altitude/lateral tiers sweeping along the rolling sky ribbon) */
         if (cloudBuf) {
           const span = CLOUD_BILLOW_COUNT * CLOUD_BILLOW_SPACING;
           const drift = reducedMotion ? time * 0.2 : time;
           for (let i = 0; i < CLOUD_BILLOW_COUNT; i++) {
             const hash = (k: number): number => { const x = Math.sin((i + 1) * 19.19 + k * 73.17) * 43758.5453; return x - Math.floor(x); };
-            const rel = mod(i * CLOUD_BILLOW_SPACING - S.s, span) - 55;
+            const rel = mod(i * CLOUD_BILLOW_SPACING - S.s, span) - 58;
             const sf = frameAt(samples, Math.min(Math.max(S.s + rel, -40), ROAD_LENGTH));
             const side = i % 2 ? 1 : -1;
-            const tier = i % 3;
-            const lat = (tier === 0 ? 22 : tier === 1 ? 56 : 104) + hash(1) * (tier === 2 ? 54 : 28);
-            const up = -(tier === 0 ? 8.5 : tier === 1 ? 15 : 23) - hash(2) * 8.5 + (reducedMotion ? 0 : Math.sin(drift * 0.32 + i * 0.9) * 1.1);
-            const sx = (tier === 0 ? 13 : tier === 1 ? 22 : 34) + hash(3) * 12;
-            const sy = sx * (0.44 + hash(4) * 0.18);
-            const sz = sx * (0.86 + hash(5) * 0.32);
+            const tier = i % 4;
+            const lat = (tier === 0 ? 18 : tier === 1 ? 42 : tier === 2 ? 78 : 126) + hash(1) * (tier === 3 ? 58 : 26);
+            const up = (tier === 0 ? -5.8 : tier === 1 ? -11.5 : tier === 2 ? -2.5 : -20.0) - hash(2) * (tier === 2 ? 6.0 : 8.5) + (reducedMotion ? 0 : Math.sin(drift * 0.32 + i * 0.9) * 1.15);
+            const sx = (tier === 0 ? 12 : tier === 1 ? 21 : tier === 2 ? 28 : 38) + hash(3) * 13;
+            const sy = sx * (tier === 2 ? 0.56 : 0.44 + hash(4) * 0.18);
+            const sz = sx * (0.86 + hash(5) * 0.34);
             const cb = frameBasis(sf, hash(6) * Math.PI * 2);
             const m: M3 = [cb[0] * sx, cb[1] * sx, cb[2] * sx, cb[3] * sy, cb[4] * sy, cb[5] * sy, cb[6] * sz, cb[7] * sz, cb[8] * sz];
             writeMatrix(cloudBuf.data, i * 16, m, onRoad(sf, side * lat, up), 1);
-            const fogFloor = tier === 2 ? 0.36 : tier === 1 ? 0.16 : 0.04;
+            const fogFloor = tier === 3 ? 0.34 : tier === 2 ? 0.18 : tier === 1 ? 0.10 : 0.03;
             cloudBuf.rgba[i * 4] = fogFloor; cloudBuf.rgba[i * 4 + 1] = 1; cloudBuf.rgba[i * 4 + 2] = 1; cloudBuf.rgba[i * 4 + 3] = 1;
           }
           const clouds = node("cloud-billows") as Partial<ReturnType<typeof node>>;

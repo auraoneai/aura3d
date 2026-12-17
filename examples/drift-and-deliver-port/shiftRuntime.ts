@@ -10,14 +10,14 @@
  *
  * Presentation only: every input is a read of the sim or the shift; nothing is written back (PRD D8).
  */
-import { effects, geometry, lights, material, type AuraApp } from "@aura3d/engine";
+import { effects, geometry, instances, lights, material, type AuraApp } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { dualEnergyFieldSpec } from "../../apps/showcase-port-shared/dual-shaders";
 import { createDaylight, followHeading, lookFrame, turnKey, type Daylight } from "./daylight";
 import { facadeMaterial, festoonMaterial, type LookRig } from "./look";
 import { festoonIntensity } from "./festoons";
 import { phaseAt, phaseIdAt, todSeconds, type PhaseId, type PhaseRow } from "./phases";
-import { COURIER_TEAL, FX_KINDS, SMOKE_RATE, DRIZZLE, SPEED_LINES, SkidMarks, deliveryKind, drizzleAt, drizzleSpawn, fxScale, registerCourierFx, skidSpec, speedLineSpawn } from "./fx";
+import { CITY_RAIN_COUNT, COURIER_TEAL, FX_KINDS, SMOKE_RATE, DRIZZLE, SPEED_LINES, SkidMarks, cityRainSpec, deliveryKind, drizzleAt, drizzleSpawn, fxScale, registerCourierFx, skidSpec, speedLineSpawn } from "./fx";
 import { HEADLIGHT, LAMP_HEAD_Y, REPICK_SECONDS, SODIUM_INTENSITY, SODIUM_POOL, nearestLamps } from "./lamps";
 
 type Handle = ReturnType<AuraApp["nodes"]["require"]>;
@@ -85,6 +85,18 @@ export function shiftSceneNodes(skid: SkidMarks, opts: { reducedFlash?: boolean 
     flipbookNode({ name: "drift-smoke-r", texture: dustAtlas.texture, spriteColumns: dustAtlas.columns, spriteRows: dustAtlas.rows, frameRate: 28, size: 1.65, color: "#e4eaf2", blend: "alpha", visible: false, prewarm: 0.35, position: [0, -60, 0] }).runtime({ id: "drift-smoke-r" }),
     flipbookNode({ name: "bump-sparks", texture: sparksAtlas.texture, spriteColumns: sparksAtlas.columns, spriteRows: sparksAtlas.rows, frameRate: 36, size: 1.45, color: "#ffce70", blend: "additive", visible: false, position: [0, -60, 0] }).runtime({ id: "bump-sparks" }),
     flipbookNode({ name: "delivery-ripple", texture: rippleAtlas.texture, spriteColumns: rippleAtlas.columns, spriteRows: rippleAtlas.rows, frameRate: 26, size: 5.2, color: COURIER_TEAL, blend: "additive", visible: false, position: [0, -60, 0] }).runtime({ id: "delivery-ripple" }),
+    // 6.4.0: Occluded city rain streaks wrapped around courier (occluded beneath building roofs & shopfront awnings)
+    instances.plane({
+      name: "city-rain-streaks",
+      size: [1, 1, 1],
+      material: material.custom(cityRainSpec(0.26)),
+      castShadow: false,
+      receiveShadow: false,
+      frustumCulled: false,
+      transforms: Array.from({ length: CITY_RAIN_COUNT }, (_, i) => ({
+        position: [((i * 19) % 64) - 32, (i * 7) % 20, ((i * 29) % 64) - 32] as [number, number, number]
+      }))
+    }).runtime({ id: "city-rain-streaks" }),
     // GC-L5: headlight flare for the results orbit (hidden in play; `main.ts` placeFlare). Crisp halogen-white, small cool ghosts.
     lights
       .lensFlare({
@@ -153,7 +165,11 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
     setPostEffect: (name, patch) => app.post?.setEffect(name, patch),
     setEnvironmentIntensity: (v) => app.lighting?.setEnvironmentIntensity(v),
     setWindows: (v) => {
-      for (const f of look.facadeNodes) node(f.id)?.setMaterial(facadeMaterial(look.textures, f.key, v));
+      for (const f of look.facadeNodes) {
+        const h = node(f.id);
+        if (h?.setUniform) h.setUniform("u_winGlow", v);
+        else h?.setMaterial(facadeMaterial(look.textures, f.key, v));
+      }
     }
   });
   let tod = 0;
@@ -208,6 +224,11 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
       writes = daylight.apply(f);
       node("sky-dome")?.setUniform?.("skyDrift", time * 0.004);
       node("harbour")?.setUniform?.("waterTime", time);
+      const rainNode = node("city-rain-streaks");
+      if (rainNode) {
+        rainNode.setUniform?.("rainOrigin", [car.x, 0, car.z]);
+        rainNode.setUniform?.("rainAlpha", opts.reducedMotion() ? 0 : 0.24 + (f.lamps ?? 0) * 0.14);
+      }
       // GC-V2 beacon strength, quantised (setMaterial)
       const b = Math.round(f.beacon * 10) / 10;
       if (b !== beaconShown) {
@@ -320,6 +341,12 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
         }
       }
       node("skid-marks")?.setUniform?.("skidNow", time);
+      if (skid.written > 0) {
+        const sm = node("skid-marks");
+        sm?.updateAttribute?.("position", { array: skid.positions, skipBoundsRefresh: true });
+        sm?.updateAttribute?.("uv", { array: skid.uvs, skipBoundsRefresh: true });
+        sm?.setVisible?.(true);
+      }
       if (car.boosting) {
         nitro -= dt;
         if (nitro <= 0) {
@@ -375,7 +402,9 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
       tireTrails.handle.clear();
       syncTireTrailsNode();
       const h = node("skid-marks");
+      h?.updateAttribute?.("position", { array: skid.positions });
       h?.updateAttribute?.("uv", { array: skid.uvs });
+      h?.setVisible?.(false);
       for (const id of ["drift-smoke-l", "drift-smoke-r", "bump-sparks", "delivery-ripple"]) {
         const n = node(id);
         n?.setPosition(0, -60, 0);

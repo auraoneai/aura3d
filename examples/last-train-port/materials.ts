@@ -2,14 +2,16 @@
 import { material as materialFactory, type material, type AuraMaterialSpec } from "@aura3d/engine";
 import type { ShaderGraphDocument } from "@aura3d/engine/shader-graph-runtime";
 import {
-  CATENARY_FRAGMENT, CATENARY_VERTEX, CLOUD_FRAGMENT, CLOUD_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX,
+  CATENARY_FRAGMENT, CATENARY_VERTEX, CLOUD_FRAGMENT, CLOUD_VERTEX, HARBOR_MIST_FRAGMENT, HARBOR_MIST_VERTEX,
+  LAMP_HALO_FRAGMENT, LAMP_HALO_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX,
   RAIN_FRAGMENT, RAIN_VERTEX, SIGNAL_LENS_FRAGMENT, SIGNAL_LENS_VERTEX, SKY_FRAGMENT, SKY_VERTEX,
-  SPARK_CARD_FRAGMENT, SPARK_CARD_VERTEX
+  SPARK_CARD_FRAGMENT, SPARK_CARD_VERTEX, TOWN_FACADE_FRAGMENT, TOWN_FACADE_VERTEX
 } from "./shaders";
 import {
-  CATENARY_FRAGMENT_WGSL, CATENARY_VERTEX_WGSL, CLOUD_FRAGMENT_WGSL, CLOUD_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL,
+  CATENARY_FRAGMENT_WGSL, CATENARY_VERTEX_WGSL, CLOUD_FRAGMENT_WGSL, CLOUD_VERTEX_WGSL, HARBOR_MIST_FRAGMENT_WGSL, HARBOR_MIST_VERTEX_WGSL,
+  LAMP_HALO_FRAGMENT_WGSL, LAMP_HALO_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL,
   RAIN_FRAGMENT_WGSL, RAIN_VERTEX_WGSL, SIGNAL_LENS_FRAGMENT_WGSL, SIGNAL_LENS_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL,
-  SPARK_CARD_FRAGMENT_WGSL, SPARK_CARD_VERTEX_WGSL
+  SPARK_CARD_FRAGMENT_WGSL, SPARK_CARD_VERTEX_WGSL, TOWN_FACADE_FRAGMENT_WGSL, TOWN_FACADE_VERTEX_WGSL
 } from "./shaders-wgsl";
 import { POINT_QUAD_SHADERS } from "./point-quads";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
@@ -102,6 +104,60 @@ export const flangeSparkSpec = (atlas: FlipbookAtlasSpec = FLANGE_SPARKS_ATLAS, 
   blending: "additive"
 });
 
+/** 6.4.0 Dusk harbor town facades with cozy backlit 3D parallax windows lighting up at twilight (paired GLSL + WGSL). */
+export const townFacadeSpec = (
+  tint: readonly [number, number, number],
+  windowGlow: number,
+  nightMix: number,
+  sunDir: readonly [number, number, number] = [0.6, 0.4, 0.6],
+  hazeColor: readonly [number, number, number] = [0.55, 0.50, 0.62]
+): CustomSpec => ({
+  glsl: { vertex: TOWN_FACADE_VERTEX, fragment: TOWN_FACADE_FRAGMENT },
+  wgsl: { vertex: TOWN_FACADE_VERTEX_WGSL, fragment: TOWN_FACADE_FRAGMENT_WGSL },
+  uniforms: {
+    facadeTint: { type: "color3", value: [...tint] },
+    windowGlow: { type: "f32", value: windowGlow },
+    nightMix: { type: "f32", value: nightMix },
+    sunDir: { type: "vec3", value: [...sunDir] },
+    hazeColor: { type: "color3", value: [...hazeColor] }
+  }
+});
+
+/** 6.4.0 Warm golden streetlamp halation billboards (paired GLSL + WGSL, instanced at lampAt). */
+export const lampHaloSpec = (
+  glow: number,
+  tint: readonly [number, number, number] = [1.0, 0.80, 0.46]
+): CustomSpec => ({
+  glsl: { vertex: LAMP_HALO_VERTEX, fragment: LAMP_HALO_FRAGMENT },
+  wgsl: { vertex: LAMP_HALO_VERTEX_WGSL, fragment: LAMP_HALO_FRAGMENT_WGSL },
+  uniforms: {
+    haloTint: { type: "color3", value: [...tint] },
+    haloGlow: { type: "f32", value: glow }
+  },
+  side: "double",
+  transparent: true,
+  depthWrite: false,
+  blending: "additive"
+});
+
+/** 6.4.0 Soft harbor mist wisps hovering around coastal island rims & viaduct approaches (paired GLSL + WGSL). */
+export const harborMistSpec = (
+  nightMix: number,
+  tint: readonly [number, number, number] = [0.76, 0.78, 0.88],
+  opacity = 0.18
+): CustomSpec => ({
+  glsl: { vertex: HARBOR_MIST_VERTEX, fragment: HARBOR_MIST_FRAGMENT },
+  wgsl: { vertex: HARBOR_MIST_VERTEX_WGSL, fragment: HARBOR_MIST_FRAGMENT_WGSL },
+  uniforms: {
+    mistTint: { type: "color3", value: [...tint] },
+    mistOpacity: { type: "f32", value: opacity },
+    nightMix: { type: "f32", value: nightMix }
+  },
+  side: "double",
+  transparent: true,
+  depthWrite: false
+});
+
 export const allProgramSpecs = (): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   { name: "sky", spec: skySpec() },
   { name: "clouds", spec: cloudSpec() },
@@ -110,7 +166,10 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
   { name: "rain-streaks", spec: rainSpec([0.75, 0.85, 1]) },
   { name: "catenary-wire", spec: catenarySpec() },
   { name: "signal-lens", spec: signalLensSpec() },
-  { name: "flange-sparks", spec: flangeSparkSpec() }
+  { name: "flange-sparks", spec: flangeSparkSpec() },
+  { name: "town-facade", spec: townFacadeSpec([0.96, 0.89, 0.84], 1.8, 0.45) },
+  { name: "lamp-halo", spec: lampHaloSpec(0.95) },
+  { name: "harbor-mist", spec: harborMistSpec(0.45) }
 ];
 
 /**

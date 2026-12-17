@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/engine",
-  "version": "6.3.2",
+  "version": "6.4.0",
   "packageManager": "pnpm@11.1.3",
   "engines": {
     "node": ">=22.12.0"
@@ -409,6 +409,7 @@
     "./dist/engine/agent-api/compiler/optionCoverage.js",
     "./dist/engine/agent-api/feel/lint/evidenceOnlyFeel.js",
     "./dist/engine/agent-api/looks/lookLint.js",
+    "./dist/engine/agent-api/looks/looksV64Install.js",
     "./dist/engine/agent-api/nodes/instancedMesh.js",
     "./dist/engine/agent-api/nodes/batched.js",
     "./dist/engine/agent-api/compiler/lines.js",

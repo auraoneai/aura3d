@@ -7,8 +7,8 @@ import { createFlipbookAtlas, createGradingLut, type FlipbookAtlasSpec } from "@
 import { LOOKS, type HeatsinkLookRow } from "./art/look";
 import { VESPER } from "./map";
 import { POINT_QUAD_SHADERS } from "./point-quads";
-import { BLOB_FRAGMENT, BLOB_VERTEX, FLIPBOOK_FRAGMENT, HOLO_FRAGMENT, POINTS_FRAGMENT, POINTS_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STREAK_FRAGMENT, STREAK_VERTEX, BEACON_FRAGMENT, BEACON_VERTEX, TERRAIN_FRAGMENT, VEIL_FRAGMENT, VEIL_VERTEX, WAKE_FRAGMENT, WAKE_VERTEX } from "./shaders";
-import { BEACON_FRAGMENT_WGSL, BEACON_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, FLIPBOOK_FRAGMENT_WGSL, HOLO_FRAGMENT_WGSL, ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL, STREAK_FRAGMENT_WGSL, TERRAIN_FRAGMENT_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, VEIL_VERTEX_WGSL, WAKE_FRAGMENT_WGSL, WAKE_VERTEX_WGSL } from "./shaders-wgsl";
+import { BLOB_FRAGMENT, BLOB_VERTEX, FLIPBOOK_FRAGMENT, HOLO_FRAGMENT, PLASMA_SPARKS_FRAGMENT, PLASMA_SPARKS_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STREAK_FRAGMENT, STREAK_VERTEX, BEACON_FRAGMENT, BEACON_VERTEX, TERRAIN_FRAGMENT, THERMAL_HAZE_FRAGMENT, THERMAL_HAZE_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, WAKE_FRAGMENT, WAKE_VERTEX } from "./shaders";
+import { BEACON_FRAGMENT_WGSL, BEACON_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, FLIPBOOK_FRAGMENT_WGSL, HOLO_FRAGMENT_WGSL, PLASMA_SPARKS_FRAGMENT_WGSL, PLASMA_SPARKS_VERTEX_WGSL, ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL, STREAK_FRAGMENT_WGSL, TERRAIN_FRAGMENT_WGSL, THERMAL_HAZE_FRAGMENT_WGSL, THERMAL_HAZE_VERTEX_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, VEIL_VERTEX_WGSL, WAKE_FRAGMENT_WGSL, WAKE_VERTEX_WGSL } from "./shaders-wgsl";
 
 export type CustomSpec = Parameters<typeof material.custom>[0];
 export type Rgb = readonly [number, number, number];
@@ -237,6 +237,34 @@ export const flipbookBurstSpec = (atlas: FlipbookAtlasSpec = PLASMA_ATLAS, tint:
   side: "double"
 });
 
+/** 6.4.0 Subtle rising thermal heat-haze shimmer flanking the outer canyon thermal rails. */
+export const thermalHazeSpec = (): CustomSpec => ({
+  glsl: { vertex: THERMAL_HAZE_VERTEX, fragment: THERMAL_HAZE_FRAGMENT },
+  wgsl: { vertex: THERMAL_HAZE_VERTEX_WGSL, fragment: THERMAL_HAZE_FRAGMENT_WGSL },
+  uniforms: {
+    hazeCenter: { type: "vec3", value: [0, 0, 0] },
+    hazeIntensity: { type: "f32", value: 0.65 }
+  },
+  transparent: true,
+  depthWrite: false,
+  blending: "additive",
+  side: "double"
+});
+
+/** 6.4.0 Depth-bouncing incandescent plasma vent sparks erupting along canyon thermal vents. */
+export const plasmaSparksSpec = (): CustomSpec => ({
+  glsl: { vertex: PLASMA_SPARKS_VERTEX, fragment: PLASMA_SPARKS_FRAGMENT },
+  wgsl: { vertex: PLASMA_SPARKS_VERTEX_WGSL, fragment: PLASMA_SPARKS_FRAGMENT_WGSL },
+  uniforms: {
+    sparkCenter: { type: "vec3", value: [0, 0, 0] },
+    sparkBoost: { type: "f32", value: 0 }
+  },
+  transparent: true,
+  depthWrite: false,
+  blending: "additive",
+  side: "double"
+});
+
 export const allProgramSpecs = (): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   ...withShading(LOOKS.twilight, () => [{ name: "road-twilight", spec: roadSpec() }, { name: "sky-twilight", spec: skySpec() }, { name: "terrain-twilight", spec: terrainSpec(80) }]),
   { name: "road", spec: roadSpec() },
@@ -255,6 +283,8 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
   { name: "hologram-banner", spec: hologramBannerSpec() },
   { name: "flipbook-plasma", spec: flipbookBurstSpec(PLASMA_ATLAS) },
   { name: "flipbook-sparks", spec: flipbookBurstSpec(SPARKS_ATLAS) },
+  { name: "thermal-haze", spec: thermalHazeSpec() },
+  { name: "plasma-sparks", spec: plasmaSparksSpec() },
   ...withShading(LOOKS.twilight, () => [{ name: "beacon-twilight", spec: beaconSpec() }])
 ];
 

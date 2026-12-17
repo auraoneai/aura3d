@@ -264,6 +264,10 @@
         "practical": false
       },
       {
+        "node": "crosshop-drifting-petals",
+        "practical": false
+      },
+      {
         "node": "player-hop-ring",
         "emissiveIntensity": 1.05,
         "practical": true
@@ -310,7 +314,6 @@
       },
       {
         "node": "s-lava",
-        "emissiveIntensity": 2.6,
         "practical": true
       }
     ],

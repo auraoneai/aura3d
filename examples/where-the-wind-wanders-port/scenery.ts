@@ -448,6 +448,94 @@ export function buildScenery(seed = 4242, replace: ReplacedByModels = {}): Scene
     addBlob(props, { x, y: SEA_LEVEL + 2, z: -300 - rand() * 40, rx: 110 + rand() * 40, ry: 14 + rand() * 12, rz: 50, rings: 6, seg: 16, bump: 0.16, kind: KIND.paint, color: lin("#4e7a74"), colorTop: lin("#8fb4b0"), rand, upNormal: 0.0 });
   }
 
+  /* ---------- highland outcrops, mossy dry-stone ruins, cairns & weathered far-shore viaduct ---------- */
+  // Dedicated PRNG so the walkable meadow's `rand` sequence and every collider stay 100% bit-for-bit unchanged.
+  {
+    const farRand = lehmer(918273);
+    // 1. Sculpted multi-peak highland mountain shoulders & crag spires breaking up the distant horizon
+    const peaks: readonly (readonly [number, number, number, number, number])[] = [
+      [-210, -258, 72, 26, 38], [-122, -274, 84, 34, 42], [-28, -264, 68, 29, 36],
+      [62, -280, 92, 37, 44], [156, -268, 78, 31, 40], [248, -276, 86, 28, 42]
+    ];
+    for (const [px, pz, rx, ry, rz] of peaks) {
+      addBlob(props, { x: px, y: SEA_LEVEL + 1.5, z: pz, rx, ry, rz, rings: 7, seg: 14, bump: 0.28, kind: KIND.paint, color: lin("#426476"), colorTop: lin("#7c9cb0"), rand: farRand, upNormal: 0.0 });
+      addBlob(props, { x: px + rx * 0.28, y: SEA_LEVEL + ry * 0.35, z: pz + rz * 0.25, rx: rx * 0.45, ry: ry * 0.58, rz: rz * 0.42, rings: 5, seg: 10, bump: 0.30, kind: KIND.stone, color: lin("#4e5a64"), colorTop: lin("#7e8a94"), rand: farRand, upNormal: 0.08 });
+    }
+    // 2. Angular low-profile stratified coastal crag ledges & boulders breaking up the far island & shoreline
+    const outcrops: readonly (readonly [number, number, number, number, number])[] = [
+      [-74, -108, 7.5, 2.2, 4.5], [-55, -105, 5.4, 1.8, 3.6], [-42, -104, 6.2, 2.1, 3.8],
+      [-28, -105, 5.6, 1.9, 3.5], [-16, -107, 6.4, 2.1, 3.8], [-6, -110, 7.4, 2.2, 4.2],
+      [18, -112, 6.6, 2.1, 3.8], [44, -114, 8.2, 2.5, 4.4], [74, -112, 7.4, 2.3, 4.2]
+    ];
+    for (const [ox, oz, rx, ry, rz] of outcrops) {
+      addBox(props, { x: ox, y: SEA_LEVEL + ry * 0.48, z: oz, w: rx * 1.35, h: ry * 1.15, d: rz * 1.05, yaw: (farRand() - 0.5) * 0.6, tiltZ: (farRand() - 0.5) * 0.14, kind: KIND.stone, color: lin("#4e4d47"), colorTop: lin("#7c7a6e"), jitter: 0.1, rand: farRand });
+      addBlob(props, { x: ox + rx * 0.45, y: SEA_LEVEL + ry * 0.34, z: oz + rz * 0.25, rx: rx * 0.58, ry: ry * 0.55, rz: rz * 0.54, rings: 3, seg: 6, bump: 0.34, kind: KIND.stone, color: lin("#484742"), colorTop: lin("#78756a"), rand: farRand, upNormal: 0.12 });
+      addBlob(props, { x: ox - rx * 0.38, y: SEA_LEVEL + ry * 0.26, z: oz + rz * 0.32, rx: rx * 0.46, ry: ry * 0.42, rz: rz * 0.44, rings: 3, seg: 6, bump: 0.32, kind: KIND.stone, color: lin("#54524a"), colorTop: lin("#848072"), rand: farRand, upNormal: 0.14 });
+    }
+    // 3. Weathered ancient stone viaducts rising clearly above the far-shore treeline against the alpine peaks
+    const buildViaduct = (startX: number, vz: number, baseY: number, spans: number, step: number, pierBaseH: number): void => {
+      for (let s = 0; s <= spans; s++) {
+        const px = startX + s * step;
+        const pierH = pierBaseH + (s === 2 ? 1.1 : 0) - (s === spans ? 2.0 : 0);
+        addBox(props, { x: px, y: baseY + pierH * 0.5, z: vz, w: 1.85, h: pierH, d: 2.3, kind: KIND.stone, color: lin("#666256"), colorTop: lin("#b0a790"), jitter: 0.08, rand: farRand });
+        addBox(props, { x: px, y: baseY + 0.9, z: vz, w: 2.4, h: 1.8, d: 2.8, kind: KIND.stone, color: lin("#585449"), colorTop: lin("#8e8776"), jitter: 0.06, rand: farRand });
+        if (s < spans) {
+          const midX = px + step * 0.5;
+          const broken = s === spans - 1;
+          const deckY = baseY + pierBaseH + 0.4;
+          if (!broken) {
+            addBox(props, { x: midX, y: deckY, z: vz, w: step - 0.4, h: 1.4, d: 2.15, kind: KIND.stone, color: lin("#7c7566"), colorTop: lin("#beb39b"), jitter: 0.08, rand: farRand });
+            addBox(props, { x: midX, y: deckY + 0.95, z: vz + 0.84, w: step - 1.1, h: 0.62, d: 0.38, kind: KIND.stone, color: lin("#726c5d"), colorTop: lin("#aaa08a"), jitter: 0.09, rand: farRand });
+          } else {
+            addBox(props, { x: px + 2.0, y: deckY - 0.2, z: vz, w: 2.7, h: 1.2, d: 2.05, kind: KIND.stone, color: lin("#7c7566"), colorTop: lin("#b4aa93"), jitter: 0.08, rand: farRand });
+          }
+          for (const side of [-1, 1] as const) {
+            if (broken && side > 0) continue;
+            addBox(props, { x: midX + side * (step * 0.27), y: deckY - 1.2, z: vz, w: 1.65, h: 1.65, d: 2.0, tiltZ: side * 0.40, kind: KIND.stone, color: lin("#6e685a"), colorTop: lin("#a49c87"), jitter: 0.07, rand: farRand });
+          }
+        }
+      }
+    };
+    // Hero high-pass viaduct framed above the golden/emerald far treeline against the alpine peaks (left of cottage)
+    buildViaduct(-52, -148, SEA_LEVEL + 5.8, 5, 7.6, 10.2);
+    // Eastern valley viaduct vista visible when walking toward the belltower
+    buildViaduct(22, -138, SEA_LEVEL + 4.8, 4, 7.4, 9.2);
+    // 4. Mossy dry-stone ruin walls & stacked highland ridge cairns on far headlands + outer valley flanks
+    const ruinWalls: readonly (readonly [number, number, number, number, number])[] = [
+      [-46, -106, 10.5, 1.8, 0.22],
+      [-64, -112, 11.5, 1.9, 0.24],
+      [-10, -117, 9.2, 2.1, -0.18],
+      [-68, 12, 9.6, 1.5, 1.15],
+      [66, 10, 10.4, 1.6, -1.08]
+    ];
+    for (const [wx, wz, len, h, yaw] of ruinWalls) {
+      const wy = wz < -60 ? SEA_LEVEL + 4.1 : terrainHeight(wx, wz) - 0.2;
+      addBox(props, { x: wx, y: wy + h * 0.5, z: wz, w: len, h, d: 0.85, yaw, kind: KIND.stone, color: lin("#605c50"), colorTop: lin("#9c9583"), jitter: 0.1, rand: farRand });
+      // Broken ruin gable pier + mossy coping stones
+      const [ex, ez] = rotate(len * 0.38, 0, yaw);
+      addBox(props, { x: wx + ex, y: wy + h * 0.88, z: wz + ez, w: 1.45, h: h * 1.1, d: 0.95, yaw, kind: KIND.stone, color: lin("#5c584c"), colorTop: lin("#a49c89"), jitter: 0.08, rand: farRand });
+    }
+    const cairns: readonly (readonly [number, number, number])[] = [
+      [-58, -113, 1.25], [-4, -114, 1.35], [58, -115, 1.2], [-64, 24, 1.15], [64, 22, 1.2]
+    ];
+    for (const [cx, cz, cs] of cairns) {
+      const cy = cz < -60 ? SEA_LEVEL + 4.4 : terrainHeight(cx, cz) - 0.1;
+      for (let k = 0; k < 4; k++) {
+        const r = (1.05 - k * 0.20) * cs;
+        addBlob(props, { x: cx, y: cy + (0.42 + k * 0.72) * cs, z: cz, rx: r * 1.12, ry: r * 0.58, rz: r, rings: 4, seg: 7, bump: 0.22, kind: KIND.stone, color: lin("#656154"), colorTop: lin("#aba390"), rand: farRand, upNormal: 0.15 });
+      }
+    }
+    // 5. Outer valley rocky crag outcrops framing the walkable meadow bowl (well outside BOUNDS)
+    const valleyCrags: readonly (readonly [number, number, number, number, number])[] = [
+      [-68, -2, 5.2, 3.6, 4.2], [-72, 18, 6.4, 4.4, 5.0], [-42, 36, 7.2, 4.2, 5.2],
+      [-6, 39, 8.0, 4.8, 5.4], [32, 36, 7.0, 4.0, 4.8], [68, 16, 6.2, 4.3, 4.8], [70, -4, 5.4, 3.8, 4.4]
+    ];
+    for (const [vx, vz, rx, ry, rz] of valleyCrags) {
+      const vy = terrainHeight(vx, vz) - 0.4;
+      addBlob(props, { x: vx, y: vy + ry * 0.45, z: vz, rx, ry, rz, rings: 5, seg: 9, bump: 0.28, kind: KIND.stone, color: lin("#5c584e"), colorTop: lin("#96907f"), rand: farRand, upNormal: 0.14 });
+    }
+  }
+
   /* ---------- the animated pieces, each authored about its own origin ---------- */
   const sails = newMesh();
   for (let i = 0; i < 4; i++) {

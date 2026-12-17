@@ -15,6 +15,7 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 
+import { soapBubbleSpec } from "../materials";
 type MultiMatNodeBuilder = ReturnType<typeof geometry.multiMaterial>;
 type InstancedNodeBuilder = ReturnType<typeof instances.custom>;
 import {
@@ -251,15 +252,8 @@ export const CUMULUS_MATERIALS = {
     roughness: 0.72
   }),
 
-  // Translucent crystal star-sphere & cottage porthole dome glass (castShadow: false)
-  starCrystalGlass: material.physical({
-    name: "star-sphere-amber-crystal",
-    color: "#ffb84d",
-    roughness: 0.05,
-    opacity: 0.55,
-    clearcoat: 1,
-    ior: 1.55
-  }),
+  // Translucent iridescent thin-film soap-bubble crystal sphere (paired GLSL + WGSL)
+  starCrystalGlass: material.custom(soapBubbleSpec()),
   portholeDomeGlass: material.physical({
     name: "hermit-porthole-dome-glass",
     color: "#ffd89a",

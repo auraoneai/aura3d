@@ -234,9 +234,15 @@ void main() {
     float yy = vWorld.y;
     vec3 col = mix(low, midC, smoothstep(-2.0, 5.0, yy));
     col = mix(col, hiC, smoothstep(7.0, 11.0, yy));
-    float faceLit = side * on;
-    glow += col * faceLit * (0.36 + 0.62 * uPulse) * smoothstep(-7.0, -3.0, yy);
-    glow += col * step(0.5, N.y) * (0.8 + 0.6 * uPulse);
+    float bandSel = clamp((vWorld.x + 28.0) / 56.0, 0.0, 1.0);
+    float fftEnergy = mix(mix(uFftBands.x, uFftBands.y, smoothstep(0.0, 0.45, bandSel)), mix(uFftBands.z, uFftBands.w, smoothstep(0.55, 1.0, bandSel)), smoothstep(0.35, 0.65, bandSel));
+    float meterCeiling = -3.0 + fftEnergy * 13.5 + uPulse * 2.5;
+    float activeMask = 1.0 - smoothstep(meterCeiling - 1.2, meterCeiling + 0.6, yy);
+    float peakHold = exp(-pow((yy - (meterCeiling + 0.45)) * 1.35, 2.0));
+    float faceLit = side * on * (0.28 + 0.72 * activeMask);
+    glow += col * faceLit * (0.42 + 0.75 * uPulse + 0.55 * fftEnergy) * smoothstep(-7.0, -3.0, yy);
+    glow += vec3(1.65, 1.18, 0.34) * side * peakHold * (0.7 + 0.6 * uFftBands.w);
+    glow += col * step(0.5, N.y) * (0.8 + 0.6 * uPulse + 0.45 * fftEnergy);
     lit *= 1.0 - faceLit * 0.6;
   }
   vec3 c = lit + glow;
@@ -271,28 +277,31 @@ void main() {
   float seamDist = abs(fract(seamG) - 0.5) / seamFw;
   float seam = (1.0 - clamp(seamDist * 0.65, 0.0, 1.0)) * topMask;
 
-  /* embedded 3-lane 132 BPM multi-hue equalizer bars beneath the dark obsidian glass */
+  /* embedded 3-lane 132 BPM live FFT multi-hue equalizer bars + glowing peak-hold caps beneath dark obsidian glass */
   float laneCoord = vWorld.x / 2.0;
   float laneIdx = clamp(round(laneCoord), -1.0, 1.0);
   float laneLocalX = abs(vWorld.x - laneIdx * 2.0);
-  float inLaneWell = smoothstep(0.84, 0.72, laneLocalX) * step(abs(vWorld.x), 3.05) * topMask;
+  float inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   float eqSeg = fract(scrollZ * 1.25);
-  float eqCell = smoothstep(0.14, 0.22, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
-  float eqWave = 0.5 + 0.5 * sin(scrollZ * 0.22 + uBeatPhase * 3.14159265 + laneIdx * 1.65);
-  float eqAmp = clamp(0.28 + 0.52 * eqWave + 0.38 * uPulse, 0.0, 1.25);
-  float eqWidth = smoothstep(0.72 * eqAmp, 0.56 * eqAmp, laneLocalX);
+  float eqCell = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
+  float laneBand = laneIdx < -0.5 ? uFftBands.x : (laneIdx > 0.5 ? uFftBands.z : uFftBands.y);
+  float eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + uBeatPhase * 3.14159265 + laneIdx * 1.65);
+  float eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * uPulse, 0.0, 1.32);
+  float eqWidth = 1.0 - smoothstep(0.54 * eqAmp, 0.72 * eqAmp, laneLocalX);
+  float peakCap = exp(-pow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * (0.45 + 0.85 * uFftBands.w);
   float edgeT = clamp(laneLocalX / 0.75, 0.0, 1.0);
-  vec3 eqLeft = mix(vec3(0.02, 0.88, 1.18), vec3(0.38, 0.22, 1.08), edgeT);
-  vec3 eqMid = mix(vec3(0.04, 0.92, 1.22), vec3(1.22, 0.74, 0.14), edgeT);
-  vec3 eqRight = mix(vec3(1.18, 0.68, 0.14), vec3(1.12, 0.10, 0.44), edgeT);
+  vec3 eqLeft = mix(vec3(0.02, 0.92, 1.24), vec3(0.42, 0.26, 1.18), edgeT);
+  vec3 eqMid = mix(vec3(0.06, 0.98, 1.28), vec3(1.32, 0.78, 0.16), edgeT);
+  vec3 eqRight = mix(vec3(1.24, 0.72, 0.16), vec3(1.18, 0.14, 0.48), edgeT);
   vec3 eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.34 + 0.56 * uPulse);
+  vec3 subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.38 + 0.62 * laneBand + 0.38 * uPulse)
+                  + vec3(1.65, 1.38, 0.68) * peakCap;
 
   /* z = 0 quarter-note beat-judgement threshold bar */
   float hitLine = exp(-pow(vWorld.z / 0.20, 2.0)) * topMask;
   float hitHalo = exp(-pow(vWorld.z / 0.85, 2.0)) * topMask;
-  vec3 hitCol = mix(vec3(0.08, 1.05, 1.44), vec3(1.56, 0.96, 0.24), 0.35 + 0.65 * uPulse);
+  vec3 hitCol = mix(vec3(0.08, 1.08, 1.48), vec3(1.62, 1.02, 0.26), 0.35 + 0.65 * clamp(uPulse + uFftBands.x * 0.35, 0.0, 1.0));
   float railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.2) * topMask;
   vec3 railCol = mix(vec3(0.06, 0.88, 1.20), vec3(1.20, 0.74, 0.18), step(0.0, vWorld.x));
 
@@ -448,14 +457,17 @@ out vec4 outColor;
 void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   float ndv = abs(dot(normalize(vNormal), V));
-  float dust = 0.84 + 0.16 * sin(vUv.y * 18.0 - uClock * 2.2 + vWorld.x * 0.22);
-  float beamEdge = pow(ndv, 2.15) * smoothstep(0.0, 0.05, vUv.y);
-  float beamAlong = pow(max(1.0 - vUv.y, 0.0), 1.85) * dust;
+  float dust = 0.80 + 0.20 * sin(vUv.y * 22.0 - uClock * 3.8 + vWorld.x * 0.24);
+  float beamSoft = pow(max(ndv, 0.0001), 2.1) * smoothstep(0.0, 0.05, vUv.y);
+  float laserCore = pow(max(ndv, 0.0001), 8.5) * (0.45 + 0.95 * uFftBands.w) * smoothstep(0.0, 0.04, vUv.y);
+  float beamEdge = beamSoft + laserCore * 0.85;
+  float beamAlong = pow(max(1.0 - vUv.y, 0.0001), 1.65) * dust;
   float edge = uBeam > 0.5 ? beamEdge : 1.0;
   float along = uBeam > 0.5 ? beamAlong : 1.0;
   float dist = length(vWorld - cameraPosition);
-  float fade = uBeam > 0.5 ? 1.0 : smoothstep(145.0, 28.0, dist);
-  vec3 c = baseColor * vTone * edge * along * fade * (0.82 + 0.46 * uPulse);
+  float fade = uBeam > 0.5 ? 1.0 : (1.0 - smoothstep(28.0, 145.0, dist));
+  float laserBeat = uBeam > 0.5 ? (1.05 + 0.95 * uPulse + 0.72 * uFftBands.x + 0.48 * uFftBands.z) : (0.85 + 0.50 * uPulse + 0.28 * uFftBands.y);
+  vec3 c = baseColor * vTone * edge * along * fade * laserBeat;
   outColor = vec4(c, 1.0);
 }`;
 
@@ -467,11 +479,13 @@ in vec3 vNormal;
 out vec4 outColor;
 void main() {
   float r = vUv.y;
-  float outerWave = exp(-pow((r - 0.72) / 0.14, 2.0));
-  float innerWave = exp(-pow((r - 0.30) / 0.12, 2.0)) * 0.68;
-  float shimmer = 0.88 + 0.12 * cos(vUv.x * 37.69911 + uClock * 9.0);
-  float profile = (outerWave + innerWave) * smoothstep(0.0, 0.08, r) * (1.0 - smoothstep(0.90, 1.0, r));
-  vec3 c = baseColor * vTone * profile * shimmer + (vWorld + vNormal) * 0.0;
+  float outerWave = exp(-pow((r - 0.78) / 0.10, 2.0));
+  float midWave   = exp(-pow((r - 0.50) / 0.09, 2.0)) * 0.85;
+  float innerWave = exp(-pow((r - 0.24) / 0.10, 2.0)) * 0.62;
+  float spokes = 0.82 + 0.32 * pow(max(abs(cos(vUv.x * 37.69911 + uClock * 11.0)), 0.0001), 4.0) * (0.5 + uFftBands.w);
+  float profile = (outerWave * 1.25 + midWave + innerWave) * smoothstep(0.0, 0.06, r) * (1.0 - smoothstep(0.92, 1.0, r));
+  vec3 hotRim = mix(vTone, vec3(1.55, 1.48, 1.35), outerWave * 0.48);
+  vec3 c = baseColor * hotRim * profile * spokes * (1.05 + 0.45 * uFftBands.x) + (vWorld + vNormal) * 0.0;
   outColor = vec4(c, 1.0);
 }`;
 
@@ -522,6 +536,7 @@ void main() {
 
 const color3 = (value: Rgb) => ({ type: "color3" as const, value: [...value] });
 const f32 = (value: number) => ({ type: "f32" as const, value });
+const vec4 = (value: readonly [number, number, number, number]) => ({ type: "vec4" as const, value: [...value] });
 
 export interface Haze { readonly color: Rgb; readonly density: number }
 
@@ -578,6 +593,7 @@ export const stageLitSpec = (o: LitOptions): CustomSpec => ({
     uMeter: f32(o.meter ? 1 : 0),
     uClock: f32(0),
     uPulse: f32(0),
+    uFftBands: vec4([0.35, 0.35, 0.35, 0.35]),
     uScrollZ: f32(0),
     uTiles: f32(o.tiles ? 1 : 0),
     uTileA: color3(o.tiles?.[0] ?? [1, 1, 1]),
@@ -599,6 +615,7 @@ export const deckRunwaySpec = (o: { readonly haze: Haze; readonly tiles: readonl
     uTileShift: f32(0),
     uBeatPhase: f32(0),
     uPulse: f32(0),
+    uFftBands: vec4([0.35, 0.35, 0.35, 0.35]),
     uScrollZ: f32(0),
     gradeLut: { type: "texture2d", value: cyberNeonLut().texture },
     ...hazeUniforms(o.haze)
@@ -613,6 +630,7 @@ export const gapChasmSpec = (haze: Haze): CustomSpec => ({
   uniforms: {
     uClock: f32(0),
     uPulse: f32(0),
+    uFftBands: vec4([0.35, 0.35, 0.35, 0.35]),
     uScrollZ: f32(0),
     ...hazeUniforms(haze)
   },
@@ -639,7 +657,15 @@ export const ridgeSpec = (haze: Haze): CustomSpec => ({
 export const glowSpec = (o: { readonly beam: boolean; readonly wobble: number; readonly gain: Rgb }): CustomSpec => ({
   glsl: { vertex: GLOW_VERTEX, fragment: GLOW_FRAGMENT },
   wgsl: { vertex: GLOW_VERTEX_WGSL, fragment: GLOW_FRAGMENT_WGSL },
-  uniforms: { baseColor: color3(o.gain), uBeam: f32(o.beam ? 1 : 0), uWobble: f32(o.wobble), uClock: f32(0), uPulse: f32(0), uScrollZ: f32(0) },
+  uniforms: {
+    baseColor: color3(o.gain),
+    uBeam: f32(o.beam ? 1 : 0),
+    uWobble: f32(o.wobble),
+    uClock: f32(0),
+    uPulse: f32(0),
+    uFftBands: vec4([0.35, 0.35, 0.35, 0.35]),
+    uScrollZ: f32(0)
+  },
   blending: "additive",
   transparent: true,
   castShadow: false,
@@ -650,7 +676,7 @@ export const glowSpec = (o: { readonly beam: boolean; readonly wobble: number; r
 export const ringShockwaveSpec = (gain: Rgb = [1.4, 1.4, 1.4]): CustomSpec => ({
   glsl: { vertex: GLOW_VERTEX, fragment: RING_FRAGMENT },
   wgsl: { vertex: GLOW_VERTEX_WGSL, fragment: RING_FRAGMENT_WGSL },
-  uniforms: { baseColor: color3(gain), uWobble: f32(0), uClock: f32(0), uScrollZ: f32(0) },
+  uniforms: { baseColor: color3(gain), uWobble: f32(0), uClock: f32(0), uFftBands: vec4([0.45, 0.45, 0.45, 0.45]), uScrollZ: f32(0) },
   blending: "additive",
   transparent: true,
   castShadow: false,

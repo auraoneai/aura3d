@@ -22,6 +22,7 @@ import {
 import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, PLAY_HALF_X, PLAY_HALF_Z, POCKET_CENTERS } from "./gameplay/table";
 import { ballMap, baizeMaps, brickMap, diffuserMap, floorBoardMap, leatherMap, reededGlassMap, rugMap, walnutMap } from "./art/textures";
+import { vintageMahoganyWainscotShaderSpec } from "./art/hallShaders";
 
 export const BALL_DIAMETER = BALL_RADIUS * 2;
 /** Boot pose (first frame before the free camera takes over): high three-quarter from the head-rail corner. */
@@ -124,28 +125,29 @@ export function buildBankScene(hdriUrl: string) {
   const nodes: AuraNodeInput[] = [];
 
   // ---- materials ------------------------------------------------------------------------------
+  // Rich Charlie microfiber velvet billiard baize (grazing velvet sheen + directional worsted nap + subtle chalk dust & wear marks)
   const baize = baizeMaps();
   const feltMat = material.felt({
     name: "tournament-baize-felt",
-    color: "#03452a",
-    roughness: 0.9,
+    color: "#05472a",
+    roughness: 0.86,
     metallic: 0,
-    sheen: 0.34,
-    sheenColor: "#147d52",
-    sheenRoughness: 0.8,
-    envMapIntensity: 0.1,
-    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.68 }))
+    sheen: 0.96,
+    sheenColor: "#3cd488",
+    sheenRoughness: 0.44,
+    envMapIntensity: 0.2,
+    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, roughnessMap: b.roughness, normalScale: 0.88 }))
   } as AuraMaterialSpec);
   const cushionFeltMat = material.felt({
     name: "cushion-nose-felt",
-    color: "#023721",
-    roughness: 0.9,
+    color: "#043821",
+    roughness: 0.88,
     metallic: 0,
-    sheen: 0.32,
-    sheenColor: "#106a45",
-    sheenRoughness: 0.8,
-    envMapIntensity: 0.1,
-    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, normalScale: 0.55 }))
+    sheen: 0.92,
+    sheenColor: "#32bd77",
+    sheenRoughness: 0.46,
+    envMapIntensity: 0.18,
+    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, roughnessMap: b.roughness, normalScale: 0.72 }))
   } as AuraMaterialSpec);
   const walnut = (key: string, repeat: readonly [number, number], rotation = 0, roughness = 0.18, envMapIntensity = 0.2) => {
     const map = walnutMap(key, repeat, rotation);
@@ -181,7 +183,7 @@ export function buildBankScene(hdriUrl: string) {
   } as AuraMaterialSpec);
   const pocketVoidMat = material.pbr({ name: "pocket-throat-shadow", color: "#050302", roughness: 1, metalness: 0 });
   const pearlMat = material.physical({ name: "mother-of-pearl-sight", color: "#f4eee0", roughness: 0.16, metallic: 0, clearcoat: 0.92, clearcoatRoughness: 0.04, iridescence: 0.85, envMapIntensity: 0.8 } as AuraMaterialSpec);
-  const cueCeramicMat = material.physical({ name: "cue-ball-ceramic", color: "#f6efe0", roughness: 0.06, metallic: 0, clearcoat: 1.0, clearcoatRoughness: 0.04, ior: 1.56, envMapIntensity: 1.15 } as AuraMaterialSpec);
+  const cueCeramicMat = material.physical({ name: "cue-ball-ceramic", color: "#f6efe0", roughness: 0.032, metallic: 0, clearcoat: 1.0, clearcoatRoughness: 0.018, ior: 1.58, envMapIntensity: 1.4 } as AuraMaterialSpec);
   const aimMat = material.pbr({ name: "aim-guide-mat", color: "#e0d6be", roughness: 0.85, metalness: 0, opacity: 0.34, envMapIntensity: 0.1 } as AuraMaterialSpec);
   const aimGhostMat = material.pbr({ name: "aim-ghost-mat", color: "#e8dfc8", roughness: 0.85, metalness: 0, opacity: 0.16, envMapIntensity: 0.08 } as AuraMaterialSpec);
 
@@ -282,27 +284,38 @@ export function buildBankScene(hdriUrl: string) {
   const brick = brickMap([5, 1.6]);
   const brickMat = material.physical({ name: "hall-brick", color: brick ? "#ffffff" : "#3a1a10", roughness: 0.9, metallic: 0, ...(brick ? { texture: brick } : {}) } as AuraMaterialSpec);
   const brickSideMat = material.physical({ name: "hall-brick-east", color: brick ? "#ffffff" : "#3a1a10", roughness: 0.9, metallic: 0, ...(brickMap([4, 1.6]) ? { texture: brickMap([4, 1.6]) } : {}) } as AuraMaterialSpec);
-  const wainscotMat = walnut("wainscot", [3, 1], 0, 0.34);
-  const panelMat = walnut("panel", [1, 1], 0, 0.3);
-  const shelfMat = walnut("shelf", [2, 0.3], 0, 0.3);
-  const feltBoardMat = material.felt({ name: "scoreboard-felt", color: "#0e3a22", sheen: 0.4 });
+  const wainscotMat = material.custom(vintageMahoganyWainscotShaderSpec());
+  const panelMat = walnut("panel", [1, 1], 0, 0.28, 0.28);
+  const shelfMat = walnut("shelf", [2, 0.3], 0, 0.28, 0.26);
+  const feltBoardMat = material.felt({ name: "scoreboard-felt", color: "#0e3a22", sheen: 0.68, sheenColor: "#32bd77", sheenRoughness: 0.52 });
 
-  const BACK_Z = -3.0, EAST_X = 3.9, WALL_H = 3.4, WAINSCOT_H = 1.05;
+  const BACK_Z = -2.85, EAST_X = 3.9, WEST_X = -3.75, WALL_H = 3.4, WAINSCOT_H = 1.48;
   nodes.push(
     primitives.plane({ name: "hall-floor", material: floorMat, castShadow: false, receiveShadow: true, size: [11, 9] } as never)
-      .position(0.4, FLOOR_Y, 0).toJSON(),
+      .position(0.1, FLOOR_Y, 0).toJSON(),
     primitives.plane({ name: "hall-rug", material: rugMat, castShadow: false, receiveShadow: true, size: [4.6, 3.2] } as never)
       .position(0, FLOOR_Y + 0.004, 0).toJSON(),
     shadows.contact({ name: "table-plinth-shadow", position: [0, FLOOR_Y + 0.008, 0], footprint: [3.6, 2.3], opacity: 0.6, color: "#030202" }).toJSON(),
-    // back (north) wall: brick above a panelled walnut wainscot with a brass chair rail
+    // back (north) wall: brick above dimly-lit vintage figured mahogany & inlaid brass wainscoting (kills upper-left pitch-black void)
     primitives.box({ name: "hall-wall-north-brick", material: brickMat, castShadow: false, receiveShadow: true })
-      .position(0.4, FLOOR_Y + WALL_H / 2, BACK_Z - 0.05).scale([11, WALL_H, 0.1]).toJSON(),
+      .position(0.1, FLOOR_Y + WALL_H / 2, BACK_Z - 0.05).scale([11, WALL_H, 0.1]).toJSON(),
     primitives.box({ name: "hall-wainscot-north", material: wainscotMat, castShadow: false, receiveShadow: true })
-      .position(0.4, FLOOR_Y + WAINSCOT_H / 2, BACK_Z + 0.02).scale([11, WAINSCOT_H, 0.06]).toJSON(),
-    primitives.box({ name: "hall-chair-rail-north", material: darkBrassMat, castShadow: false, receiveShadow: true })
-      .position(0.4, FLOOR_Y + WAINSCOT_H + 0.015, BACK_Z + 0.06).scale([11, 0.03, 0.04]).toJSON(),
+      .position(0.1, FLOOR_Y + WAINSCOT_H / 2, BACK_Z + 0.02).scale([11, WAINSCOT_H, 0.06]).toJSON(),
+    primitives.box({ name: "hall-chair-rail-north", material: brassMat, castShadow: false, receiveShadow: true })
+      .position(0.1, FLOOR_Y + WAINSCOT_H + 0.018, BACK_Z + 0.065).scale([11, 0.036, 0.048]).toJSON(),
+    primitives.box({ name: "hall-picture-rail-north", material: darkBrassMat, castShadow: false, receiveShadow: true })
+      .position(0.1, FLOOR_Y + 2.38, BACK_Z + 0.055).scale([11, 0.028, 0.04]).toJSON(),
     primitives.box({ name: "hall-skirting-north", material: shelfMat, castShadow: false, receiveShadow: true })
-      .position(0.4, FLOOR_Y + 0.06, BACK_Z + 0.06).scale([11, 0.12, 0.04]).toJSON(),
+      .position(0.1, FLOOR_Y + 0.06, BACK_Z + 0.06).scale([11, 0.12, 0.04]).toJSON(),
+    // west wall: encloses the upper-left billiards-hall corner with vintage mahogany wainscoting, brass rails & warm club sconces
+    primitives.box({ name: "hall-wall-west-brick", material: brickSideMat, castShadow: false, receiveShadow: true })
+      .position(WEST_X - 0.05, FLOOR_Y + WALL_H / 2, 0).scale([0.1, WALL_H, 9]).toJSON(),
+    primitives.box({ name: "hall-wainscot-west", material: wainscotMat, castShadow: false, receiveShadow: true })
+      .position(WEST_X + 0.02, FLOOR_Y + WAINSCOT_H / 2, 0).scale([0.06, WAINSCOT_H, 9]).toJSON(),
+    primitives.box({ name: "hall-chair-rail-west", material: brassMat, castShadow: false, receiveShadow: true })
+      .position(WEST_X + 0.065, FLOOR_Y + WAINSCOT_H + 0.018, 0).scale([0.048, 0.036, 9]).toJSON(),
+    primitives.box({ name: "hall-picture-rail-west", material: darkBrassMat, castShadow: false, receiveShadow: true })
+      .position(WEST_X + 0.055, FLOOR_Y + 2.38, 0).scale([0.04, 0.028, 9]).toJSON(),
     // east wall: brick, wainscot and the bar shelves
     primitives.box({ name: "hall-wall-east-brick", material: brickSideMat, castShadow: false, receiveShadow: true })
       .position(EAST_X + 0.05, FLOOR_Y + WALL_H / 2, 0).scale([0.1, WALL_H, 9]).toJSON(),
@@ -311,11 +324,12 @@ export function buildBankScene(hdriUrl: string) {
     primitives.box({ name: "hall-chair-rail-east", material: darkBrassMat, castShadow: false, receiveShadow: true })
       .position(EAST_X - 0.06, FLOOR_Y + WAINSCOT_H + 0.015, 0).scale([0.04, 0.03, 9]).toJSON()
   );
-  // raised wainscot panels (one instanced draw per wall)
-  const northPanels = Array.from({ length: 12 }, (_, i) => ({ position: [-4.5 + i * 0.82, FLOOR_Y + 0.55, BACK_Z + 0.06] as [number, number, number], scale: [0.66, 0.7, 0.025] as [number, number, number] }));
-  const eastPanels = Array.from({ length: 10 }, (_, i) => ({ position: [EAST_X - 0.06, FLOOR_Y + 0.55, -4 + i * 0.86] as [number, number, number], scale: [0.025, 0.7, 0.7] as [number, number, number] }));
+  // raised mahogany wainscot pilasters & framed brass wall plaques wrapping north, west and east walls (1 instanced draw)
+  const northPanels = Array.from({ length: 12 }, (_, i) => ({ position: [-4.1 + i * 0.82, FLOOR_Y + 0.72, BACK_Z + 0.06] as [number, number, number], scale: [0.66, 0.96, 0.025] as [number, number, number] }));
+  const westPanels = Array.from({ length: 10 }, (_, i) => ({ position: [WEST_X + 0.06, FLOOR_Y + 0.72, -3.6 + i * 0.86] as [number, number, number], scale: [0.025, 0.96, 0.7] as [number, number, number] }));
+  const eastPanels = Array.from({ length: 10 }, (_, i) => ({ position: [EAST_X - 0.06, FLOOR_Y + 0.72, -4 + i * 0.86] as [number, number, number], scale: [0.025, 0.96, 0.7] as [number, number, number] }));
   nodes.push(
-    instances.box({ name: "hall-wainscot-panels", material: panelMat, castShadow: false, receiveShadow: true, transforms: [...northPanels, ...eastPanels] } as never).toJSON()
+    instances.box({ name: "hall-wainscot-panels", material: panelMat, castShadow: false, receiveShadow: true, transforms: [...northPanels, ...westPanels, ...eastPanels] } as never).toJSON()
   );
 
   // Scoreboard: walnut frame, felt back, two brass wires of ivory and ebony beads.
@@ -370,9 +384,9 @@ export function buildBankScene(hdriUrl: string) {
       .position(EAST_X - 0.055, FLOOR_Y + 1.78, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON()
   );
 
-  // Brass wall sconces either side of the scoreboard (the left one carries the room practical light).
-  const sconceBulbMat = material.emissive({ name: "sconce-bulb-practical", color: "#fff2d4", emissive: "#ffbe6b", emissiveIntensity: 3.2, practical: true });
-  for (const x of [boardX - 1.25, boardX + 1.25]) {
+  // Brass wall sconces framing the scoreboard and the north-west & west vintage mahogany wainscoting
+  const sconceBulbMat = material.emissive({ name: "sconce-bulb-practical", color: "#fff2d4", emissive: "#ffbe6b", emissiveIntensity: 3.4, practical: true });
+  for (const x of [boardX - 2.35, boardX - 1.25, boardX + 1.25]) {
     nodes.push(
       primitives.roundedBox({ name: `hall-sconce-plate-${x.toFixed(2)}`, material: brassMat, castShadow: false, params: { radius: 0.01 } } as never)
         .position(x, boardY + 0.1, BACK_Z + 0.03).scale([0.09, 0.16, 0.02]).toJSON(),
@@ -380,6 +394,16 @@ export function buildBankScene(hdriUrl: string) {
         .position(x, boardY + 0.12, BACK_Z + 0.12).toJSON(),
       primitives.sphere({ name: `hall-sconce-bulb-${x.toFixed(2)}`, material: sconceBulbMat, castShadow: false })
         .position(x, boardY + 0.16, BACK_Z + 0.12).scale(0.05).toJSON()
+    );
+  }
+  for (const wz of [-1.45, 0.35] as const) {
+    nodes.push(
+      primitives.roundedBox({ name: `hall-west-sconce-plate-${wz.toFixed(2)}`, material: brassMat, castShadow: false, params: { radius: 0.01 } } as never)
+        .position(WEST_X + 0.03, boardY + 0.1, wz).scale([0.02, 0.16, 0.09]).toJSON(),
+      primitives.lathe({ name: `hall-west-sconce-shade-${wz.toFixed(2)}`, material: material.physical({ name: "sconce-glass", color: "#f3d9a6", roughness: 0.4, metallic: 0, side: "double" } as AuraMaterialSpec), castShadow: false, params: { points: [[0.03, 0], [0.045, 0.03], [0.07, 0.12]], radialSegments: 20 } } as never)
+        .position(WEST_X + 0.12, boardY + 0.12, wz).toJSON(),
+      primitives.sphere({ name: `hall-west-sconce-bulb-${wz.toFixed(2)}`, material: sconceBulbMat, castShadow: false })
+        .position(WEST_X + 0.12, boardY + 0.16, wz).scale(0.05).toJSON()
     );
   }
 
@@ -452,12 +476,12 @@ export function buildBankScene(hdriUrl: string) {
     const ballMat = material.physical({
       name: `${name}-resin`,
       color: skin ? "#ffffff" : number === 8 ? "#090a0d" : "#d41e1c",
-      roughness: 0.06,
+      roughness: 0.032,
       metallic: 0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      ior: 1.56,
-      envMapIntensity: 1.25,
+      clearcoatRoughness: 0.018,
+      ior: 1.58,
+      envMapIntensity: 1.45,
       ...(skin ? { texture: skin } : {})
     } as AuraMaterialSpec);
     nodes.push(
@@ -536,27 +560,27 @@ export function buildBankScene(hdriUrl: string) {
         camera: { near: 0.15, far: 4.5 }
       }
     }).runtime({ id: KEY_SPOT_NODE }).toJSON(),
-    lights.point({ name: "pendant diffuser glow", color: "#ffc878", intensity: 1.9, distance: 8.5, position: [0, LAMP_SHADE_RIM_Y + 0.18, 0], shadow: false }).toJSON(),
-    lights.point({ name: "scoreboard wall sconce", color: "#ff9e44", intensity: 2.6, distance: 9.0, position: [-1.4, boardY + 0.55, BACK_Z + 0.65], shadow: false }).toJSON()
+    // Overhead LTC rectangular area light matching the 1.58 x 0.38 m brass pendant canopy diffuser for crisp elongated specular reflections on every glossy resin ball
+    lights.rect({ name: "pendant ltc brass lamp", color: "#ffe5b8", intensity: 4.8, width: 1.58, height: 0.38, position: [0, LAMP_SHADE_RIM_Y - 0.015, 0], target: [0, 0, 0] }).toJSON(),
+    lights.point({ name: "scoreboard wall sconce", color: "#ffa84d", intensity: 3.4, distance: 11.5, position: [-2.15, boardY + 0.55, BACK_Z + 0.72], shadow: false }).toJSON()
   );
 
-  // Subtle warm club atmosphere + Aura3D 6.3.0 WebGPU post stack: thin-geometry-safe table contact AO
-  // (finite thickness keeps cue shaft & ball silhouettes halo-free), warm felt/tungsten indirect bounce,
-  // contact shadows, crisp SSR on lacquered mahogany rails / brass castings / mirror-gloss phenolic balls,
-  // glare-controlled HDR bloom, rich tungsten grade with cool-shadow / warm-highlight separation, and vignette.
+  // Subtle warm club atmosphere + Aura3D 6.4.0 WebGPU post stack: warm dimly-lit mahogany hall depth (zero pitch-black crush),
+  // thin-geometry-safe table contact AO, felt tungsten bounce, contact shadows, crisp SSR on rails/brass/resin balls,
+  // glare-controlled HDR bloom, rich tungsten grade, and subtle club vignette.
   nodes.push(
-    effects.fog({ name: "hall smoke", mode: "exp2", color: "#140c07", density: 0.038 } as never).toJSON(),
+    effects.fog({ name: "hall smoke", mode: "exp2", color: "#21130b", density: 0.022 } as never).toJSON(),
     effects.ambientOcclusion({ name: "table gtao", intensity: 1.55, radius: 0.18, thickness: 0.09, falloff: 0.55, multiBounce: true }).toJSON(),
-    effects.indirectLight({ name: "felt tungsten bounce", radius: 1.4, intensity: 0.28, depthCutoff: 0.06, diffuseColor: "#ffdcb0", probeColor: "#261b12" }).toJSON(),
+    effects.indirectLight({ name: "felt tungsten bounce", radius: 1.4, intensity: 0.32, depthCutoff: 0.06, diffuseColor: "#ffdcb0", probeColor: "#332116" }).toJSON(),
     effects.contactShadows({ length: 0.12, thickness: 0.018, steps: 16, intensity: 1, lights: "shadowed" }).toJSON(),
     effects.screenSpaceReflections({ name: "lacquer and resin reflections", intensity: 1.0, roughness: 0.22, maxDistance: 4.8, thickness: 0.045 }).toJSON(),
     effects.cinematicBloom({ threshold: 1.08, knee: 0.36, clampLuminance: 6.0, intensity: 0.44, maxIntensity: 0.72, radius: 0.48, color: "#ffca7a", antiBlowout: true }).toJSON(),
     effects.colorGrade({ name: "tungsten hall grade", contrast: 1.15, saturation: 1.15, vibrance: 0.22, temperature: 0.06, shadows: [0.97, 0.98, 1.02], highlights: [1.03, 1.0, 0.96], gain: [1.04, 1.01, 0.96] }).toJSON(),
-    effects.vignette({ name: "hall vignette", intensity: 0.24, smoothness: 2.2 }).toJSON()
+    effects.vignette({ name: "hall vignette", intensity: 0.2, smoothness: 2.3 }).toJSON()
   );
 
   return scene()
-    .background("#160e09")
+    .background("#1c1009")
     .camera(camera.perspective({ position: [...BANK_CAMERA_POSITION], target: [...BANK_CAMERA_TARGET], fov: BANK_CAMERA_FOV }))
     .addMany(nodes);
 }

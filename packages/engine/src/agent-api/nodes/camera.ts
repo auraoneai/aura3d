@@ -11,13 +11,29 @@ import { rigFactory } from "../camera/rigs/registry.js";
 import { frameCameraPose, type AuraFrameBounds, type AuraFramePose } from "../camera/frameSubject.js";
 import { isGroundLikeNode, worldBoundsOfNodes, type AuraCameraFrameOptions, type AuraFrameSubject } from "../camera/frameNodes.js";
 import { markAutoFrameSpec, type AuraCameraAutoOptions } from "../camera/autoFrame.js";
+import type { cameraDirector, cameraIsometricCutaway } from "./frontierSystems.js";
+import type { cameraBuoyant } from "../world/underwaterAndOcean.js";
+import type { cameraTakes } from "./directingPack.js";
+import { installCameraExtensions } from "./cameraBridge.js";
 
 const GAME_CAMERA_RIGS_KEY = Symbol.for("aura3d.camera.gameRigs");
 
-function requireGameCameraRig<K extends keyof typeof GameCameraRigsType>(key: K): (typeof GameCameraRigsType)[K] {
-  const rigs = (globalThis as Record<symbol, typeof GameCameraRigsType | undefined>)[GAME_CAMERA_RIGS_KEY];
-  if (!rigs) throw new Error(`camera.${String(key)} requires the full @aura3d/engine camera rig surface.`);
-  return rigs[key];
+type AuraCameraBridgeExtensions = typeof GameCameraRigsType & {
+  readonly director: typeof cameraDirector;
+  readonly isometricCutaway: typeof cameraIsometricCutaway;
+  readonly buoyant: typeof cameraBuoyant;
+  readonly takes: typeof cameraTakes;
+};
+
+function getCameraExtensions(): AuraCameraBridgeExtensions | undefined {
+  return (globalThis as Record<symbol, AuraCameraBridgeExtensions | undefined>)[GAME_CAMERA_RIGS_KEY];
+}
+
+function requireCameraExtension<K extends keyof AuraCameraBridgeExtensions>(key: K): AuraCameraBridgeExtensions[K] {
+  const rigs = getCameraExtensions();
+  const fn = rigs?.[key];
+  if (!fn) throw new Error(`camera.${String(key)} requires the full @aura3d/engine camera rig surface.`);
+  return fn;
 }
 
 function smoothingToHalflifePure(smoothing: number): number {
@@ -112,6 +128,64 @@ function createCameraRigFactories(): AuraCameraRigFactories {
   });
 }
 
+export interface AuraPerspectiveShiftOptions {
+  /** Architectural horizontal lens shift fraction (finite number; keeps vertical lines parallel). */
+  readonly shiftX?: number;
+  /** Architectural vertical lens shift fraction (finite number; raises/lowers horizon with parallel verticals). */
+  readonly shiftY?: number;
+}
+
+export type AuraPerspectiveCameraOptions = Omit<AuraCameraSpec, "mode"> & AuraPerspectiveShiftOptions;
+export type AuraPerspectiveCameraSpec = AuraCameraSpec & AuraPerspectiveShiftOptions;
+
+/**
+ * Applies an off-axis architectural shift-lens `(shiftX, shiftY)` (fraction of
+ * full frame width/height) to a column-major 4×4 perspective or orthographic
+ * projection matrix without mutating `projMatrix`.
+ */
+export function applyPerspectiveShiftProjection(
+  projMatrix: ArrayLike<number>,
+  shiftX = 0,
+  shiftY = 0
+): Float32Array {
+  if (!projMatrix || projMatrix.length < 16) {
+    throw new RangeError("applyPerspectiveShiftProjection requires a 16-element column-major 4x4 projection matrix.");
+  }
+  if (!Number.isFinite(shiftX) || !Number.isFinite(shiftY)) {
+    throw new RangeError("applyPerspectiveShiftProjection: shiftX and shiftY must be finite numbers.");
+  }
+  const out = new Float32Array(16);
+  for (let i = 0; i < 16; i += 1) {
+    const v = projMatrix[i]!;
+    if (!Number.isFinite(v)) {
+      throw new RangeError(`applyPerspectiveShiftProjection: non-finite entry at index ${i}.`);
+    }
+    out[i] = v;
+  }
+  const isPerspective = Math.abs(out[11]!) > 1e-6 || Math.abs(out[15]!) < 0.5;
+  if (isPerspective) {
+    out[8] = out[8]! + shiftX * 2.0;
+    out[9] = out[9]! + shiftY * 2.0;
+  } else {
+    out[12] = out[12]! - shiftX * 2.0;
+    out[13] = out[13]! - shiftY * 2.0;
+  }
+  return out;
+}
+
+function resolvePerspectiveShiftOptions(options: AuraPerspectiveShiftOptions): AuraPerspectiveShiftOptions {
+  if (options.shiftX !== undefined && !Number.isFinite(options.shiftX)) {
+    throw new RangeError(`camera.perspective: shiftX must be a finite number (got ${String(options.shiftX)}).`);
+  }
+  if (options.shiftY !== undefined && !Number.isFinite(options.shiftY)) {
+    throw new RangeError(`camera.perspective: shiftY must be a finite number (got ${String(options.shiftY)}).`);
+  }
+  return {
+    ...(options.shiftX !== undefined ? { shiftX: options.shiftX } : {}),
+    ...(options.shiftY !== undefined ? { shiftY: options.shiftY } : {})
+  };
+}
+
 function perspectiveProjectionOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCameraSpec, "viewOffset" | "focalLength" | "filmGauge" | "filmOffset"> {
   return {
     ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
@@ -128,24 +202,27 @@ function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCame
   };
 }
 
-export const camera = /* @__PURE__ */ lazyNamespace(() => ({
+export const camera = /* @__PURE__ */ lazyNamespace(() => {
+  const base = {
   /**
    * A fixed perspective camera at `position` (default `[0, 1.4, 4]`) looking at `target` (default `[0, 0.8, 0]`).
    * `fov` is the vertical field of view in degrees (default 45); `focalLength` in millimetres replaces it. `near`
-   * and `far` default to 0.05 and 100 world units. Returns a plain spec for `scene().camera(...)`. Throws
-   * `RangeError` when `near` is not positive or `far` is not greater than `near`.
+   * and `far` default to 0.05 and 100 world units. Optional `shiftX` / `shiftY` apply architectural shift-lens
+   * off-axis frustum shift (keeping vertical architectural lines parallel). Returns a plain spec for
+   * `scene().camera(...)`. Throws `RangeError` when `near` is not positive, `far` is not greater than `near`, or
+   * `shiftX`/`shiftY` are non-finite.
    *
    * @example
    * ```ts
    * import { camera, primitives, scene } from "@aura3d/engine";
    *
-   * const view = camera.perspective({ position: [0, 2, 6], target: [0, 1, 0], fov: 50, far: 200 });
+   * const view = camera.perspective({ position: [0, 2, 6], target: [0, 1, 0], fov: 50, far: 200, shiftY: 0.15 });
    * const world = scene()
    *   .add(primitives.box({ position: [0, 0.5, 0] }))
    *   .camera(view);
    * ```
    */
-  perspective: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => ({
+  perspective: (options: AuraPerspectiveCameraOptions = {}): AuraPerspectiveCameraSpec => ({
     mode: "perspective",
     ...resolveCameraClipping({ ...options, mode: "perspective" }),
     position: options.position ?? [0, 1.4, 4],
@@ -153,6 +230,7 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => ({
     fov: options.fov ?? 45,
     ...(options.up !== undefined ? { up: options.up } : {}),
     ...perspectiveProjectionOptions(options),
+    ...resolvePerspectiveShiftOptions(options),
     ...(options.depth !== undefined ? { depth: options.depth } : {}),
     ...(options.layers !== undefined ? { layers: options.layers } : {})
   }),
@@ -742,11 +820,36 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => ({
    * registry (see `createCameraRigFactories` above); `static`/`fromSpec` and any
    * unimported rig module fall back to the PR 0a stubs.
    */
-  rigs: createCameraRigFactories(),
-  shoulder: (...args: Parameters<(typeof GameCameraRigsType)["shoulder"]>) => requireGameCameraRig("shoulder")(...args),
-  collisionAwareOrbit: (...args: Parameters<(typeof GameCameraRigsType)["collisionAwareOrbit"]>) => requireGameCameraRig("collisionAwareOrbit")(...args),
-  shake: (...args: Parameters<(typeof GameCameraRigsType)["shake"]>) => requireGameCameraRig("shake")(...args),
-  punchIn: (...args: Parameters<(typeof GameCameraRigsType)["punchIn"]>) => requireGameCameraRig("punchIn")(...args),
-  followRig: (...args: Parameters<(typeof GameCameraRigsType)["followRig"]>) => requireGameCameraRig("followRig")(...args),
-  gameRig: (...args: Parameters<(typeof GameCameraRigsType)["gameRig"]>) => requireGameCameraRig("gameRig")(...args)
-} as const));
+  rigs: createCameraRigFactories()
+  } as const;
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+      if (typeof prop !== "string" || prop === "then" || prop === "toJSON") return undefined;
+      const ext = getCameraExtensions();
+      if (ext && Reflect.has(ext, prop)) return Reflect.get(ext, prop);
+      return (...a: unknown[]) => (requireCameraExtension(prop as keyof AuraCameraBridgeExtensions) as (...x: unknown[]) => unknown)(...a);
+    },
+    has(target, prop) {
+      const ext = getCameraExtensions();
+      return Reflect.has(target, prop) || (ext ? Reflect.has(ext, prop) : false);
+    },
+    ownKeys(target) {
+      const ext = getCameraExtensions();
+      return ext ? [...new Set([...Reflect.ownKeys(target), ...Reflect.ownKeys(ext)])] : Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      const own = Reflect.getOwnPropertyDescriptor(target, prop);
+      if (own) return own;
+      const ext = getCameraExtensions();
+      const desc = ext ? Reflect.getOwnPropertyDescriptor(ext, prop) : undefined;
+      return desc ? { ...desc, configurable: true } : undefined;
+    }
+  }) as typeof base & AuraCameraBridgeExtensions;
+});
+
+export function installFullCameraBridge(): void {
+  installCameraExtensions(camera);
+}
+
+installFullCameraBridge();

@@ -308,7 +308,6 @@
             "practical": false
           },
           {
-            "name": "felt (instanced)",
             "node": "plat-tops:grass",
             "practical": false
           },
@@ -432,6 +431,14 @@
           },
           {
             "node": "pbl-meadow-grass",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-butterflies",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-pollen",
             "practical": false
           }
         ],
@@ -883,7 +890,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "plat-tops:grass",
             "practical": false
           },
@@ -1046,6 +1052,14 @@
           },
           {
             "node": "pbl-meadow-grass",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-butterflies",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-pollen",
             "practical": false
           }
         ],
@@ -1510,6 +1524,14 @@
           {
             "node": "pbl-meadow-grass",
             "practical": false
+          },
+          {
+            "node": "pbl-meadow-butterflies",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-pollen",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -1946,6 +1968,14 @@
           {
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-butterflies",
+            "practical": false
+          },
+          {
+            "node": "pbl-meadow-pollen",
             "practical": false
           }
         ],

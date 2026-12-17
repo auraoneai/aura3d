@@ -4,7 +4,8 @@
  *
  * Zero external GLB/texture downloads; dual WebGL2 (GLSL 300 es) + WebGPU (WGSL).
  */
-import type { AuraVec3 } from "../nodes/types.js";
+import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec, AuraVec3 } from "../nodes/types.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
 import type { ShaderSources } from "@aura3d/rendering";
@@ -20,10 +21,16 @@ import {
   TREE_SEASONS,
   TREE_SPECIES,
   classifyForestLodBands,
+  createBotanicalTreeMaterialSpecs,
   createForestImpostorShaderSources,
   createProceduralTreeShaderSources,
   generateForestPlacement,
   generateProceduralTree,
+  type BotanicalTreeMaterialOptions,
+  type BotanicalTreeMaterialShaderSpec,
+  type BotanicalTreeMaterialSpecs,
+  type BotanicalTreeUniformSpec,
+  type BotanicalTreeUniformType,
   type ForestBoundsInput,
   type ForestLodClassification,
   type ForestLodDistances,
@@ -48,10 +55,16 @@ export {
   packErosionMapsRgba,
   createTriplanarTerrainShaderSources,
   createWaterfallShaderSources,
+  createBotanicalTreeMaterialSpecs,
   TREE_SPECIES,
   TREE_SEASONS
 };
 export type {
+  BotanicalTreeMaterialOptions,
+  BotanicalTreeMaterialShaderSpec,
+  BotanicalTreeMaterialSpecs,
+  BotanicalTreeUniformSpec,
+  BotanicalTreeUniformType,
   HydraulicErosionOptions,
   HydraulicErosionResult,
   TreeSpecies,
@@ -149,6 +162,11 @@ export interface InteractiveGrassRecord {
 
 // -------------------------------------------------- worldTree -------------
 
+export interface AuraTreeMaterials {
+  readonly bark: AuraMaterialSpec;
+  readonly leaves: AuraMaterialSpec;
+}
+
 export interface AuraTreeOptions extends AuraWorldNodeBase {
   readonly id?: string;
   readonly species?: TreeSpecies;
@@ -158,6 +176,10 @@ export interface AuraTreeOptions extends AuraWorldNodeBase {
   readonly position?: AuraVec3;
   readonly scale?: number | AuraVec3;
   readonly wind?: boolean | number;
+  /** Cast dappled botanical foliage & trunk shadows (default `true`). */
+  readonly castShadow?: boolean;
+  /** Optional shader overrides for the botanical alpha-cutout leaf spray & grooved bark materials. */
+  readonly materialOptions?: BotanicalTreeMaterialOptions;
 }
 
 export interface AuraTreeNode extends AuraWorldNodeBase {
@@ -166,6 +188,7 @@ export interface AuraTreeNode extends AuraWorldNodeBase {
   readonly options: AuraTreeOptions;
   readonly position?: AuraVec3;
   readonly scale?: number | AuraVec3;
+  readonly castShadow: boolean;
 }
 
 export interface AuraTreeHandle {
@@ -175,13 +198,16 @@ export interface AuraTreeHandle {
   readonly age: number;
   readonly seed: number;
   readonly windScale: number;
+  readonly castShadow: boolean;
   readonly geometry: ProceduralTreeGeometry;
+  readonly materials: AuraTreeMaterials;
   readonly shaderSources: ShaderSources;
 }
 
 export type AuraTreeBuilder = AuraWorldNodeBuilder<AuraTreeNode> & {
   readonly handle: AuraTreeHandle;
   readonly geometry: ProceduralTreeGeometry;
+  readonly materials: AuraTreeMaterials;
 };
 
 // ------------------------------------------------- worldForest ------------
@@ -199,12 +225,17 @@ export interface AuraForestOptions extends AuraWorldNodeBase {
   readonly lodDistances?: Partial<ForestLodDistances>;
   readonly heightAt?: AuraVegetationHeightSampler;
   readonly wind?: boolean | number;
+  /** Cast dappled botanical foliage & trunk shadows (default `true`). */
+  readonly castShadow?: boolean;
+  /** Optional shader overrides for the botanical alpha-cutout leaf spray & grooved bark materials. */
+  readonly materialOptions?: BotanicalTreeMaterialOptions;
 }
 
 export interface AuraForestNode extends AuraWorldNodeBase {
   readonly kind: "procedural-forest";
   readonly id: string;
   readonly options: AuraForestOptions;
+  readonly castShadow: boolean;
 }
 
 export interface AuraForestHandle {
@@ -213,8 +244,11 @@ export interface AuraForestHandle {
   readonly season: TreeSeason;
   readonly instanceCount: number;
   readonly windScale: number;
+  readonly castShadow: boolean;
   readonly placement: ForestPlacementResult;
   readonly speciesTemplates: Readonly<Partial<Record<TreeSpecies, ProceduralTreeGeometry>>>;
+  readonly speciesMaterials: Readonly<Partial<Record<TreeSpecies, AuraTreeMaterials>>>;
+  readonly materials: AuraTreeMaterials;
   readonly shaderSources: ShaderSources;
   readonly impostorShaderSources: ShaderSources;
   classifyLod(cameraXZ: readonly [number, number]): ForestLodClassification;
@@ -223,6 +257,7 @@ export interface AuraForestHandle {
 export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode> & {
   readonly handle: AuraForestHandle;
   readonly placement: ForestPlacementResult;
+  readonly materials: AuraTreeMaterials;
 };
 
 // ------------------------------------------------ worldWaterfall ----------
@@ -450,8 +485,57 @@ export function worldInteractiveGrass(options: AuraInteractiveGrassOptions = {})
   return builder;
 }
 
+function lowerBotanicalTreeSpec(spec: BotanicalTreeMaterialShaderSpec, owner: string): AuraMaterialSpec {
+  const uniforms: Record<string, AuraCustomUniformSpec> = {};
+  for (const [name, u] of Object.entries(spec.uniforms)) {
+    uniforms[name] = {
+      type: u.type,
+      value: Array.isArray(u.value) ? [...u.value] : u.value
+    } as AuraCustomUniformSpec;
+  }
+  const custom: AuraCustomMaterialSpec = {
+    glsl: { vertex: spec.glsl.vertex, fragment: spec.glsl.fragment },
+    wgsl: { vertex: spec.wgsl.vertex, fragment: spec.wgsl.fragment },
+    uniforms,
+    side: spec.doubleSided ? "double" : "front",
+    castShadow: spec.castShadow,
+    ...(spec.castShadow && spec.shadowDepth
+      ? { shadowDepth: { glsl: spec.shadowDepth.glsl, wgsl: spec.shadowDepth.wgsl } }
+      : {})
+  };
+  assertPureCustomMaterialSpec(custom, owner);
+  return {
+    kind: "custom",
+    custom,
+    side: spec.doubleSided ? "double" : "front",
+    userData: {
+      aura3dBotanicalTree: spec.id,
+      ...spec.metadata
+    }
+  };
+}
+
 /**
- * 1-line builder for a deterministic procedural 3D tree with zero GLB download.
+ * Pure, zero top-level side-effect helper returning ready-to-mount `AuraMaterialSpec`
+ * pairs (`{ bark, leaves }`) with procedural species-aware alpha-cutout multi-leaflet
+ * botanical sprays, distance-adaptive alpha cutoff, backlit golden SSS, dappled
+ * shadow-depth cutouts, and grooved moss-crevice bark (dual WebGL2 + WebGPU).
+ */
+export function createTreeMaterials(
+  species: TreeSpecies = "oak",
+  season: TreeSeason = "summer",
+  options: BotanicalTreeMaterialOptions = {}
+): AuraTreeMaterials {
+  const specs = createBotanicalTreeMaterialSpecs(species, season, options);
+  return Object.freeze({
+    bark: lowerBotanicalTreeSpec(specs.bark, `createTreeMaterials(${species}/${season}).bark`),
+    leaves: lowerBotanicalTreeSpec(specs.leaves, `createTreeMaterials(${species}/${season}).leaves`)
+  });
+}
+
+/**
+ * 1-line builder for a deterministic procedural 3D tree with zero GLB download,
+ * hemispherical crown normals, inner-crown AO, and ready-to-mount botanical materials.
  */
 export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
   const species: TreeSpecies = options.species ?? "oak";
@@ -466,8 +550,14 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
     : options.wind === false
       ? 0
       : 1.0;
+  const castShadow = options.castShadow ?? true;
 
   const geometry = generateProceduralTree({ species, season, age, seed });
+  const materials = createTreeMaterials(species, season, {
+    ...options.materialOptions,
+    windStrength: options.materialOptions?.windStrength ?? windScale * 0.35,
+    castShadow
+  });
   const shaderSources = createProceduralTreeShaderSources();
   const id = options.id ?? `tree-${species}-${++treeSeq}`;
 
@@ -476,6 +566,7 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
     id,
     name: options.name ?? id,
     options,
+    castShadow,
     ...(options.position ? { position: options.position } : {}),
     ...(options.scale !== undefined ? { scale: options.scale } : {})
   };
@@ -487,7 +578,9 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
     age,
     seed,
     windScale,
+    castShadow,
     geometry,
+    materials,
     shaderSources
   };
   treeRecords.set(id, handle);
@@ -495,7 +588,8 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
   const builder = new AuraWorldNodeBuilder<AuraTreeNode>({ ...node }) as AuraTreeBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
-    geometry: { value: geometry, enumerable: true }
+    geometry: { value: geometry, enumerable: true },
+    materials: { value: materials, enumerable: true }
   });
   return builder;
 }
@@ -529,6 +623,7 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     : options.wind === false
       ? 0
       : 1.0;
+  const castShadow = options.castShadow ?? true;
 
   const placement = generateForestPlacement({
     count,
@@ -544,14 +639,24 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     }
   });
 
-  // Pre-build one procedural geometry template per unique species in this forest (zero GLB).
+  // Pre-build one procedural geometry template & botanical material pair per unique species (zero GLB).
   const templates: Partial<Record<TreeSpecies, ProceduralTreeGeometry>> = {};
+  const speciesMaterials: Partial<Record<TreeSpecies, AuraTreeMaterials>> = {};
+  const matOptions: BotanicalTreeMaterialOptions = {
+    ...options.materialOptions,
+    windStrength: options.materialOptions?.windStrength ?? windScale * 0.35,
+    castShadow
+  };
   for (let i = 0; i < speciesList.length; i += 1) {
     const sp = speciesList[i]!;
     if (!templates[sp]) {
       templates[sp] = generateProceduralTree({ species: sp, season, seed: seed + i * 31 });
     }
+    if (!speciesMaterials[sp]) {
+      speciesMaterials[sp] = createTreeMaterials(sp, season, matOptions);
+    }
   }
+  const primaryMaterials = speciesMaterials[speciesList[0]!]!;
 
   const shaderSources = createProceduralTreeShaderSources();
   const impostorShaderSources = createForestImpostorShaderSources();
@@ -561,7 +666,8 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     kind: "procedural-forest",
     id,
     name: options.name ?? id,
-    options
+    options,
+    castShadow
   };
 
   const handle: AuraForestHandle = {
@@ -570,8 +676,11 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     season,
     instanceCount: placement.count,
     windScale,
+    castShadow,
     placement,
     speciesTemplates: templates,
+    speciesMaterials,
+    materials: primaryMaterials,
     shaderSources,
     impostorShaderSources,
     classifyLod: (cameraXZ) => classifyForestLodBands(placement, cameraXZ)
@@ -581,7 +690,8 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
   const builder = new AuraWorldNodeBuilder<AuraForestNode>({ ...node }) as AuraForestBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
-    placement: { value: placement, enumerable: true }
+    placement: { value: placement, enumerable: true },
+    materials: { value: primaryMaterials, enumerable: true }
   });
   return builder;
 }

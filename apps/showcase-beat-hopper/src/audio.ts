@@ -115,6 +115,28 @@ const TITLE_BED_GAIN = 0.28;
 /** Music bus level for a multiplier: intensity = multiplier (§3.6). */
 export const musicLevel = (mult: number): number => 0.035 * Math.max(1, Math.min(CONFIG.MAX_MULT, mult));
 
+/** 4-band normalized 132 BPM dance-track FFT spectrum: [subBass, lowMid, hiMid, sparkle] in 0..1. */
+export type SpectrumBands = readonly [number, number, number, number];
+
+/** Deterministic 132 BPM dance-track spectrum fallback (kick on beat, syncopated bass, arp mid, 8th-note hi-hat sparkle). */
+export function synthDanceSpectrum(beatTime: number, playing: boolean, mult: number): SpectrumBands {
+  const beatPos = beatTime / CONFIG.BEAT;
+  const f = ((beatPos % 1) + 1) % 1;
+  const f8 = (((beatPos * 2) % 1) + 1) % 1;
+  const step = ((Math.floor(beatPos) % 8) + 8) % 8;
+  const energy = playing ? Math.min(1.2, 0.68 + 0.1 * Math.max(1, mult)) : 0.36;
+  const kick = Math.exp(-f * 5.8);
+  const bassAmp = 0.35 + 0.65 * Math.exp(-(((beatPos * 1 + 0.5) % 1 + 1) % 1) * 4.2) * (0.65 + 0.06 * (BASS_STEPS[step] ?? 0));
+  const arpAmp = 0.3 + 0.7 * Math.exp(-f * 3.4) * (0.55 + 0.035 * (ARP_STEPS[step] ?? 0));
+  const hatAmp = 0.25 + 0.75 * Math.exp(-f8 * 8.5);
+  return [
+    Math.min(1, kick * energy),
+    Math.min(1, bassAmp * energy),
+    Math.min(1, arpAmp * energy),
+    Math.min(1, hatAmp * energy)
+  ];
+}
+
 export class BeatHopperSound {
   private readonly bank: SynthCueBank<BeatSound>;
   private lastBeat = -1;
@@ -123,6 +145,9 @@ export class BeatHopperSound {
   private readonly samples: SampleBank | null;
   private titleBed: SampleLoopHandle | null = null;
   private titleOn = true;
+  private analyser: AnalyserNode | null = null;
+  private fftBins: Uint8Array<ArrayBuffer> | null = null;
+  private smoothedBands: [number, number, number, number] = [0.25, 0.25, 0.25, 0.25];
 
   constructor(options: { context?: SynthContext; fetchBytes?: (url: string) => Promise<ArrayBuffer>; samples?: boolean } = {}) {
     this.bank = createCueBank<BeatSound>({ cues: CUES, noiseSeed: 0x51a7b3, muteKey: false, ...(options.context ? { context: options.context } : {}) });
@@ -148,6 +173,7 @@ export class BeatHopperSound {
   /** Must be called from a user gesture. Safe to call repeatedly. */
   async unlock(): Promise<void> {
     if (!(await this.bank.unlock())) return;
+    this.attachAnalyser();
     const samples = this.samples;
     if (!samples || samples.attached) return;
     samples.attach(this.bank.context);
@@ -155,6 +181,57 @@ export class BeatHopperSound {
     for (const cue of Object.values(SAMPLE_CUES)) for (const id of allSampleIds(cue)) ids.add(id);
     void samples.preload(ids);
     this.titleBed = samples.loop(TITLE_BED, this.bank.sfxDestination, this.titleOn ? TITLE_BED_GAIN : 0);
+  }
+
+  /** Wires a live Web Audio AnalyserNode when running in a real AudioContext (safe no-op on mock contexts). */
+  private attachAnalyser(): void {
+    if (this.analyser) return;
+    const ctx = this.bank.context as (AudioContext & { createAnalyser?: () => AnalyserNode }) | null;
+    if (!ctx || typeof ctx.createAnalyser !== "function") return;
+    try {
+      const node = ctx.createAnalyser();
+      node.fftSize = 128;
+      node.smoothingTimeConstant = 0.72;
+      const dest = (this.bank as unknown as { musicDestination?: AudioNode; sfxDestination?: AudioNode }).musicDestination ?? this.bank.sfxDestination;
+      if (dest && typeof (dest as AudioNode).connect === "function") {
+        (dest as AudioNode).connect(node);
+      }
+      this.analyser = node;
+      this.fftBins = new Uint8Array(new ArrayBuffer(node.frequencyBinCount));
+    } catch {
+      /* mock or restricted audio graph */
+    }
+  }
+
+  /**
+   * Live 4-band 132 BPM dance-track spectrum: reads real Web Audio FFT bins when live audio is active and blends
+   * cleanly with the deterministic 132 BPM harmonic beat clock so muted/autoplay runs stay tightly beat-synced.
+   */
+  sampleSpectrum(beatTime: number, playing: boolean, mult: number, reduced = false): SpectrumBands {
+    if (reduced) return [0.22, 0.22, 0.22, 0.22];
+    const synth = synthDanceSpectrum(beatTime, playing, mult);
+    let live: SpectrumBands | null = null;
+    if (this.analyser && this.fftBins && this.bank.running && !this.bank.muted) {
+      try {
+        this.analyser.getByteFrequencyData(this.fftBins);
+        const avg = (lo: number, hi: number): number => {
+          let sum = 0;
+          const end = Math.min(hi, this.fftBins!.length);
+          for (let i = lo; i < end; i++) sum += this.fftBins![i]! / 255;
+          return end > lo ? Math.min(1, (sum / (end - lo)) * 1.85) : 0;
+        };
+        const b0 = avg(0, 4);
+        const b1 = avg(4, 12);
+        const b2 = avg(12, 28);
+        const b3 = avg(28, 56);
+        if (b0 + b1 + b2 + b3 > 0.04) live = [b0, b1, b2, b3];
+      } catch { /* analyser optional */ }
+    }
+    for (let i = 0; i < 4; i++) {
+      const target = live ? Math.min(1, live[i]! * 0.62 + synth[i]! * 0.52) : synth[i]!;
+      this.smoothedBands[i] = this.smoothedBands[i]! * 0.42 + target * 0.58;
+    }
+    return [this.smoothedBands[0], this.smoothedBands[1], this.smoothedBands[2], this.smoothedBands[3]];
   }
   play(sound: BeatSound, level = 0): void {
     const samples = this.samples;

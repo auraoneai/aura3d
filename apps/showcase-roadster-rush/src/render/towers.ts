@@ -80,12 +80,14 @@ export function towerLayout(pz: number): TowerInstance[] {
 const VERTEX = /* glsl */ `
 out vec3 vW;
 out vec3 vN;
+out vec3 vLocalN;
 out vec3 vFacade;
 out float vTop;
 void main() {
   vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * normal));
+  vLocalN = normalize(normal);
   vec3 s = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vFacade = position * s;
   // metres below the roof line
@@ -93,10 +95,10 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-// GU47 phase 3 (rubric environment / materials / atmosphere): the 4.7.0 facade read as a coarse checkerboard of lit and dark
-// 2.4 x 3.6 m tiles. Now a ribbon curtain wall: per 3.6 m floor a 2.5 m glass band over a 1.1 m spandrel, thin mullions every
-// 1.5 m, each pane slightly tilted (so the reflected dome breaks into panes), a dark roof parapet with a tangerine crown line
-// toward dusk, few lit panes by day, and aerial perspective toward the haze colour with distance.
+// GU47 phase 3 + 6.4.0 Parallax Skyline: grounded full-height curtain-wall skyscrapers rising from the misty bayside
+// city deck (HAZE_FLOOR_Y = -28) with tangent-space 3D parallax sunset-lit office/apartment room interiors, mullions,
+// recessed ceiling troffers, partial venetian blinds, sun-catching vertical fins, cobalt/sunset glass Fresnel reflections,
+// glowing penthouse crowns, and cool aerial perspective toward the horizon haze.
 const FRAGMENT = /* glsl */ `
 #include <a3d_math>
 #include <a3d_noise>
@@ -104,6 +106,7 @@ const FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
 in vec3 vW;
 in vec3 vN;
+in vec3 vLocalN;
 in vec3 vFacade;
 in float vTop;
 out vec4 outColor;
@@ -111,59 +114,104 @@ void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vW);
   float roof = step(0.5, n.y);
-  float across = abs(n.x) > 0.5 ? vFacade.z : vFacade.x;
-  vec2 grid = vec2(across / 1.5, vFacade.y / 3.6);
-  vec2 cell = floor(grid);
-  vec2 f = fract(grid);
-  float mullionX = 1.0 - smoothstep(0.0, 0.05, f.x) * (1.0 - smoothstep(0.95, 1.0, f.x));
-  // GU47 phase 4 (sibling judge: "blocky striped-window skyscrapers" matched Roadster Hours): vertical emphasis. A thin 0.3 m
-  // slab edge per floor instead of the 1.1 m spandrel band, and a deep 0.45 m fin on every third mullion that catches the sun.
-  float spandrel = 1.0 - step(0.085, f.y) * (1.0 - step(0.985, f.y));
-  float finCol = 1.0 - step(0.5, mod(cell.x, 3.0));
-  float fin = finCol * (1.0 - smoothstep(0.24, 0.3, f.x));
+  float across = abs(vLocalN.x) > 0.5 ? vFacade.z : vFacade.x;
+  vec2 paneGrid = vec2(across / 1.5, vFacade.y / 3.6);
+  vec2 paneCell = floor(paneGrid);
+  vec2 pf = fract(paneGrid);
+  float mullionX = 1.0 - smoothstep(0.0, 0.055, pf.x) * (1.0 - smoothstep(0.945, 1.0, pf.x));
+  float spandrel = 1.0 - step(0.095, pf.y) * (1.0 - step(0.985, pf.y));
+  float finCol = 1.0 - step(0.5, mod(paneCell.x, 3.0));
+  float fin = finCol * (1.0 - smoothstep(0.22, 0.28, pf.x));
   float frame = max(max(mullionX, spandrel), fin);
-  // pane tilt: each pane reflects a slightly different part of the dome
-  float h = a3dHash31(vec3(cell, floor(vFacade.y / 40.0) + 7.0));
-  vec3 tilt = vec3((h - 0.5) * 0.08, (fract(h * 13.7) - 0.5) * 0.12, 0.0);
+
+  // 3D parallax room grid: 3.0 m wide x 3.6 m tall interior bays projected along the view ray
+  vec2 roomGrid = vec2(across / 3.0, vFacade.y / 3.6);
+  vec2 roomCell = floor(roomGrid);
+  vec2 rf = fract(roomGrid);
+  float towerSeed = floor((vW.x + vW.z) * 0.04) * 3.17;
+  float h = a3dHash31(vec3(roomCell, towerSeed + 7.0));
+  float h2 = a3dHash31(vec3(roomCell + vec2(19.0, 31.0), towerSeed + 13.0));
+  float h3 = a3dHash31(vec3(paneCell, floor(vFacade.y / 40.0) + 5.0));
+
+  vec3 T = a3dSafeNormalize(cross(vec3(0.0, 1.0, 0.0), n), vec3(1.0, 0.0, 0.0));
+  vec3 B = vec3(0.0, 1.0, 0.0);
+  vec3 rayT = vec3(dot(-v, T), dot(-v, B), dot(-v, n));
+  float rdz = min(rayT.z, -0.18);
+  float roomDepth = 0.78;
+  float tBack = -roomDepth / rdz;
+  float tX = rayT.x > 0.001 ? (1.0 - rf.x) / rayT.x : (rayT.x < -0.001 ? -rf.x / rayT.x : 1e4);
+  float tY = rayT.y > 0.001 ? (1.0 - rf.y) / rayT.y : (rayT.y < -0.001 ? -rf.y / rayT.y : 1e4);
+  float tMin = min(tBack, min(tX, tY));
+  vec2 hitUv = clamp(rf + rayT.xy * tMin, vec2(0.0), vec2(1.0));
+  float depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  float isBack = step(tBack - 0.002, tMin);
+  float isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+  float isFloor = (1.0 - isBack) * step(tY - 0.002, tMin) * step(rayT.y, 0.0);
+
+  // Sunset-lit room palette: warm amber hospitality & sunset-gold apartments mixed with cool cyan-white offices
+  float litFrac = 0.24 + 0.56 * windowsLit;
+  float roomLit = step(1.0 - litFrac, h);
+  vec3 warmRoom = mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.86, 0.62), h2);
+  vec3 coolRoom = mix(vec3(0.56, 0.78, 1.0), vec3(0.76, 0.90, 0.98), h2);
+  vec3 roomTint = mix(warmRoom, coolRoom, step(0.72, fract(h * 11.3)));
+
+  // Interior depth shading: recessed ceiling light strips, desk/partition shadow near floor, warm back-wall bounce
+  float ceilFixture = isCeil * smoothstep(0.18, 0.38, hitUv.x) * (1.0 - smoothstep(0.62, 0.82, hitUv.x));
+  float backWallGrad = 0.52 + 0.48 * smoothstep(0.12, 0.88, hitUv.y);
+  float furnitureSilhouette = isBack * step(hitUv.y, 0.24 + 0.16 * h2) * step(0.22, fract(hitUv.x * 2.5 + h));
+  float roomShade = mix(0.45, backWallGrad * (1.0 - 0.42 * furnitureSilhouette), isBack)
+    + isCeil * (0.62 + 0.85 * ceilFixture)
+    + isFloor * 0.24;
+  float aoDepth = mix(0.95, 0.58, depth01);
+
+  // Partial venetian blinds pulled down in ~42% of window bays
+  float hasBlinds = step(0.58, fract(h * 29.3));
+  float blindDrop = 0.46 + 0.38 * h2;
+  float blindMask = hasBlinds * step(blindDrop, rf.y);
+  float slats = 0.72 + 0.28 * sin(rf.y * 54.0);
+
+  vec3 interiorLit = roomTint * roomShade * aoDepth * (0.48 + 1.05 * windowsLit);
+  vec3 interiorDark = a3dSrgbToLinear(glassBody) * (0.28 + 0.22 * (1.0 - depth01));
+  vec3 interior = mix(interiorDark, interiorLit, roomLit);
+  interior = mix(interior, interior * 0.34 * slats + roomTint * roomLit * 0.12, blindMask);
+
+  // Pane tilt + outer glass sky dome & subtle sunset reflection
+  vec3 tilt = vec3((h3 - 0.5) * 0.06, (fract(h3 * 13.7) - 0.5) * 0.09, 0.0);
   vec3 r = reflect(-v, normalize(n + tilt));
-  // most panes see the cobalt upper dome; only the lowest reflections pick up the tangerine band
-  vec3 sky = mix(a3dSrgbToLinear(glassHorizon), a3dSrgbToLinear(glassSky), smoothstep(-0.12, 0.18, r.y + (h - 0.5) * 0.2));
-  // GU47 phase 4 (rubric ibl_reflections): more of the dome in the glass (base 0.12 -> 0.24)
-  float fres = 0.24 + 0.55 * pow(1.0 - a3dSaturate(dot(n, v)), 5.0);
+  vec3 sky = mix(a3dSrgbToLinear(glassHorizon) * 0.82, a3dSrgbToLinear(glassSky), smoothstep(-0.10, 0.22, r.y + (h3 - 0.5) * 0.18));
+  float fres = 0.18 + 0.58 * pow(1.0 - a3dSaturate(dot(n, v)), 5.0);
   vec3 body = a3dSrgbToLinear(glassBody);
-  vec3 glass = mix(body, sky, fres);
-  float glint = pow(a3dSaturate(dot(r, normalize(sunDirection))), 64.0) * sunGlint;
+  vec3 glass = mix(interior, sky, fres * mix(0.72, 0.48, roomLit));
+  float glint = pow(a3dSaturate(dot(r, normalize(sunDirection))), 72.0) * sunGlint * 0.75;
   glass += a3dSrgbToLinear(sunTint) * glint;
-  // lit panes: a few by day, most of the floors toward night
-  float win = fract(h * 91.7);
-  float litFrac = 0.015 + 0.55 * windowsLit * windowsLit;
-  float lit = step(1.0 - litFrac, win) * (1.0 - frame);
-  glass += mix(vec3(1.0, 0.7, 0.36), vec3(0.72, 0.8, 1.0), step(0.8, fract(win * 7.3))) * lit * (0.04 + 0.75 * windowsLit);
-  // spandrels and mullions: dark anodised metal catching a little of the sky
-  vec3 metal = body * 0.32 + sky * 0.04;
-  // fins: brushed aluminium lit on the sun side, so each tower reads as ribbed glass rather than stacked window strips
+
+  // Spandrels, mullions, and sun-catching vertical architectural fins
+  vec3 metal = body * 0.30 + sky * 0.05;
   float finSun = a3dSaturate(dot(n, normalize(vec3(sunDirection.x, 0.0, sunDirection.z))) * 0.5 + 0.5);
-  metal = mix(metal, body * 0.6 + a3dSrgbToLinear(sunTint) * 0.18 * finSun * sunGlint + sky * 0.12, fin);
+  metal = mix(metal, body * 0.56 + a3dSrgbToLinear(sunTint) * 0.14 * finSun * sunGlint + sky * 0.14, fin);
   vec3 col = mix(glass, metal, frame * (1.0 - roof));
-  // roof: dark parapet top, a 1.6 m parapet band, double illuminated penthouse crown bands and warm sky-lounge glow
-  col = mix(col, body * 0.35, roof);
+
+  // Roof parapet, double illuminated penthouse crown bands and warm sky-lounge glow
+  col = mix(col, body * 0.32, roof);
   float parapet = (1.0 - roof) * (1.0 - step(1.6, vTop));
-  col = mix(col, metal * 0.8, parapet);
+  col = mix(col, metal * 0.78, parapet);
   float crownUpper = (1.0 - roof) * (1.0 - smoothstep(0.0, 0.35, abs(vTop - 2.0)));
   float crownLower = (1.0 - roof) * (1.0 - smoothstep(0.0, 0.28, abs(vTop - 5.4))) * 0.55;
-  float penthouseGlow = (1.0 - roof) * smoothstep(5.6, 2.2, vTop) * step(1.9, vTop) * (1.0 - frame) * 0.28;
+  float penthouseGlow = (1.0 - roof) * (1.0 - smoothstep(2.2, 5.6, vTop)) * step(1.9, vTop) * (1.0 - frame) * 0.30;
   float crown = crownUpper + crownLower + penthouseGlow;
   col += a3dSrgbToLinear(crownColor) * crown * crownGain;
-  // the bases sink into the haze below the deck
+
+  // Grounded tower bases blend smoothly into the misty city deck below the freeway
   vec3 haze = a3dSrgbToLinear(hazeColor);
-  float floorHaze = 1.0 - smoothstep(-28.0, -6.0, vW.y);
-  col = mix(col, haze, floorHaze * 0.85);
-  // aerial perspective: far towers fade toward the haze/horizon mix, so the rows separate in depth
+  vec3 deckMist = mix(haze, a3dSrgbToLinear(glassSky) * 0.52, 0.38);
+  float floorHaze = 1.0 - smoothstep(-28.0, -4.0, vW.y);
+  col = mix(col, deckMist, floorHaze * 0.78);
+
+  // aerial perspective: far towers separate in cool twilight depth without browning out
   float dist = length(cameraPosition - vW);
-  // cool air: the row's haze leaning to the dome's upper colour (the warm horizon mix browned the dark glass)
-  vec3 air = mix(haze, a3dSrgbToLinear(glassSky), 0.4);
-  // Crisp skyline read: push aerial perspective start to 65 m over a 240 m scale (max 0.52) so far towers keep crisp contrast
-  col = mix(col, air, (1.0 - exp(-max(dist - 65.0, 0.0) / 240.0)) * 0.52);
+  vec3 air = mix(haze, a3dSrgbToLinear(glassSky), 0.42);
+  col = mix(col, air, (1.0 - exp(-max(dist - 70.0, 0.0) / 250.0)) * 0.48);
+
   float ssrRough = mix(mix(0.14, 0.42, frame), 0.85, roof);
   float ssrMetal = frame * (1.0 - roof) * 0.65;
   a3dWriteSsrMaterial(n, vW, ssrRough, ssrMetal, mix(vec3(0.04), body, ssrMetal));
@@ -171,17 +219,16 @@ void main() {
 }`;
 
 /**
- * A3/W6: the WGSL twin for the WebGPU backend; WebGL2 keeps drawing the GLSL above (same pixels as before). Input locations
- * follow the engine contract: geometry streams at their fixed locations (position 0, normal 1), the four instance-matrix
- * columns at 8-11 (the adapter declares them there).
+ * A3/W6 + 6.4.0: WGSL twin for WebGPU with exact 3D parallax sunset-lit interior parity.
  */
 const WGSL_VERTEX = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct TowerVarying {
   @builtin(position) position: vec4<f32>,
   @location(0) w: vec3<f32>,
   @location(1) n: vec3<f32>,
-  @location(2) facade: vec3<f32>,
-  @location(3) top: f32,
+  @location(2) localN: vec3<f32>,
+  @location(3) facade: vec3<f32>,
+  @location(4) top: f32,
 };
 @vertex fn vs_main(
   @location(0) a_position: vec3<f32>,
@@ -196,6 +243,7 @@ struct TowerVarying {
   let w = aura.u_modelMatrix * instanceMatrix * vec4<f32>(a_position, 1.0);
   out.w = w.xyz;
   out.n = normalize(a3dMat3Mul(aura.u_modelMatrix, a3dMat3Mul(instanceMatrix, a_normal)));
+  out.localN = normalize(a_normal);
   let s = vec3<f32>(length(a_instanceMatrix0.xyz), length(a_instanceMatrix1.xyz), length(a_instanceMatrix2.xyz));
   out.facade = a_position * s;
   out.top = (0.5 - a_position.y) * s.y;
@@ -204,50 +252,105 @@ struct TowerVarying {
 }`);
 
 const WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_SSR], /* wgsl */ `
-@fragment fn fs_main(@location(0) vW: vec3<f32>, @location(1) vN: vec3<f32>, @location(2) vFacade: vec3<f32>, @location(3) vTop: f32) -> @location(0) vec4<f32> {
+@fragment fn fs_main(
+  @location(0) vW: vec3<f32>,
+  @location(1) vN: vec3<f32>,
+  @location(2) vLocalN: vec3<f32>,
+  @location(3) vFacade: vec3<f32>,
+  @location(4) vTop: f32
+) -> @location(0) vec4<f32> {
   let n = normalize(vN);
   let v = normalize(aura.u_cameraPosition - vW);
   let roof = step(0.5, n.y);
-  let across = select(vFacade.x, vFacade.z, abs(n.x) > 0.5);
-  let grid = vec2<f32>(across / 1.5, vFacade.y / 3.6);
-  let cell = floor(grid);
-  let f = fract(grid);
-  let mullionX = 1.0 - smoothstep(0.0, 0.05, f.x) * (1.0 - smoothstep(0.95, 1.0, f.x));
-  let spandrel = 1.0 - step(0.085, f.y) * (1.0 - step(0.985, f.y));
-  let finCol = 1.0 - step(0.5, a3dModF(cell.x, 3.0));
-  let fin = finCol * (1.0 - smoothstep(0.24, 0.3, f.x));
+  let across = select(vFacade.x, vFacade.z, abs(vLocalN.x) > 0.5);
+  let paneGrid = vec2<f32>(across / 1.5, vFacade.y / 3.6);
+  let paneCell = floor(paneGrid);
+  let pf = fract(paneGrid);
+  let mullionX = 1.0 - smoothstep(0.0, 0.055, pf.x) * (1.0 - smoothstep(0.945, 1.0, pf.x));
+  let spandrel = 1.0 - step(0.095, pf.y) * (1.0 - step(0.985, pf.y));
+  let finCol = 1.0 - step(0.5, a3dModF(paneCell.x, 3.0));
+  let fin = finCol * (1.0 - smoothstep(0.22, 0.28, pf.x));
   let frameMask = max(max(mullionX, spandrel), fin);
-  let h = a3dHash31(vec3<f32>(cell, floor(vFacade.y / 40.0) + 7.0));
-  let tilt = vec3<f32>((h - 0.5) * 0.08, (fract(h * 13.7) - 0.5) * 0.12, 0.0);
-  let r = reflect(-v, normalize(n + tilt));
-  let sky = mix(a3dSrgbToLinear(aura.u_glassHorizon), a3dSrgbToLinear(aura.u_glassSky), smoothstep(-0.12, 0.18, r.y + (h - 0.5) * 0.2));
-  let fres = 0.24 + 0.55 * a3dPow(1.0 - a3dSaturate(dot(n, v)), 5.0);
+
+  let roomGrid = vec2<f32>(across / 3.0, vFacade.y / 3.6);
+  let roomCell = floor(roomGrid);
+  let rf = fract(roomGrid);
+  let towerSeed = floor((vW.x + vW.z) * 0.04) * 3.17;
+  let h = a3dHash31(vec3<f32>(roomCell, towerSeed + 7.0));
+  let h2 = a3dHash31(vec3<f32>(roomCell + vec2<f32>(19.0, 31.0), towerSeed + 13.0));
+  let h3 = a3dHash31(vec3<f32>(paneCell, floor(vFacade.y / 40.0) + 5.0));
+
+  let T = a3dSafeNormalize3(cross(vec3<f32>(0.0, 1.0, 0.0), n), vec3<f32>(1.0, 0.0, 0.0));
+  let B = vec3<f32>(0.0, 1.0, 0.0);
+  let rayT = vec3<f32>(dot(-v, T), dot(-v, B), dot(-v, n));
+  let rdz = min(rayT.z, -0.18);
+  let roomDepth = 0.78;
+  let tBack = -roomDepth / rdz;
+  let tX = select(select(1e4, -rf.x / rayT.x, rayT.x < -0.001), (1.0 - rf.x) / rayT.x, rayT.x > 0.001);
+  let tY = select(select(1e4, -rf.y / rayT.y, rayT.y < -0.001), (1.0 - rf.y) / rayT.y, rayT.y > 0.001);
+  let tMin = min(tBack, min(tX, tY));
+  let hitUv = clamp(rf + rayT.xy * tMin, vec2<f32>(0.0), vec2<f32>(1.0));
+  let depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  let isBack = step(tBack - 0.002, tMin);
+  let isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+  let isFloor = (1.0 - isBack) * step(tY - 0.002, tMin) * step(rayT.y, 0.0);
+
+  let litFrac = 0.24 + 0.56 * aura.u_windowsLit;
+  let roomLit = step(1.0 - litFrac, h);
+  let warmRoom = mix(vec3<f32>(1.0, 0.72, 0.36), vec3<f32>(1.0, 0.86, 0.62), h2);
+  let coolRoom = mix(vec3<f32>(0.56, 0.78, 1.0), vec3<f32>(0.76, 0.90, 0.98), h2);
+  let roomTint = mix(warmRoom, coolRoom, step(0.72, fract(h * 11.3)));
+
+  let ceilFixture = isCeil * smoothstep(0.18, 0.38, hitUv.x) * (1.0 - smoothstep(0.62, 0.82, hitUv.x));
+  let backWallGrad = 0.52 + 0.48 * smoothstep(0.12, 0.88, hitUv.y);
+  let furnitureSilhouette = isBack * step(hitUv.y, 0.24 + 0.16 * h2) * step(0.22, fract(hitUv.x * 2.5 + h));
+  let roomShade = mix(0.45, backWallGrad * (1.0 - 0.42 * furnitureSilhouette), isBack)
+    + isCeil * (0.62 + 0.85 * ceilFixture)
+    + isFloor * 0.24;
+  let aoDepth = mix(0.95, 0.58, depth01);
+
+  let hasBlinds = step(0.58, fract(h * 29.3));
+  let blindDrop = 0.46 + 0.38 * h2;
+  let blindMask = hasBlinds * step(blindDrop, rf.y);
+  let slats = 0.72 + 0.28 * sin(rf.y * 54.0);
+
   let body = a3dSrgbToLinear(aura.u_glassBody);
-  var glass = mix(body, sky, fres);
-  let glint = a3dPow(a3dSaturate(dot(r, normalize(aura.u_sunDirection))), 64.0) * aura.u_sunGlint;
+  let interiorLit = roomTint * roomShade * aoDepth * (0.48 + 1.05 * aura.u_windowsLit);
+  let interiorDark = body * (0.28 + 0.22 * (1.0 - depth01));
+  var interior = mix(interiorDark, interiorLit, roomLit);
+  interior = mix(interior, interior * 0.34 * slats + roomTint * roomLit * 0.12, blindMask);
+
+  let tilt = vec3<f32>((h3 - 0.5) * 0.06, (fract(h3 * 13.7) - 0.5) * 0.09, 0.0);
+  let r = reflect(-v, normalize(n + tilt));
+  let sky = mix(a3dSrgbToLinear(aura.u_glassHorizon) * 0.82, a3dSrgbToLinear(aura.u_glassSky), smoothstep(-0.10, 0.22, r.y + (h3 - 0.5) * 0.18));
+  let fres = 0.18 + 0.58 * a3dPow(1.0 - a3dSaturate(dot(n, v)), 5.0);
+  var glass = mix(interior, sky, fres * mix(0.72, 0.48, roomLit));
+  let glint = a3dPow(a3dSaturate(dot(r, normalize(aura.u_sunDirection))), 72.0) * aura.u_sunGlint * 0.75;
   glass = glass + a3dSrgbToLinear(aura.u_sunTint) * glint;
-  let win = fract(h * 91.7);
-  let litFrac = 0.015 + 0.55 * aura.u_windowsLit * aura.u_windowsLit;
-  let lit = step(1.0 - litFrac, win) * (1.0 - frameMask);
-  glass = glass + mix(vec3<f32>(1.0, 0.7, 0.36), vec3<f32>(0.72, 0.8, 1.0), step(0.8, fract(win * 7.3))) * lit * (0.04 + 0.75 * aura.u_windowsLit);
-  var metal = body * 0.32 + sky * 0.04;
+
+  var metal = body * 0.30 + sky * 0.05;
   let finSun = a3dSaturate(dot(n, normalize(vec3<f32>(aura.u_sunDirection.x, 0.0, aura.u_sunDirection.z))) * 0.5 + 0.5);
-  metal = mix(metal, body * 0.6 + a3dSrgbToLinear(aura.u_sunTint) * 0.18 * finSun * aura.u_sunGlint + sky * 0.12, fin);
+  metal = mix(metal, body * 0.56 + a3dSrgbToLinear(aura.u_sunTint) * 0.14 * finSun * aura.u_sunGlint + sky * 0.14, fin);
   var col = mix(glass, metal, frameMask * (1.0 - roof));
-  col = mix(col, body * 0.35, roof);
+
+  col = mix(col, body * 0.32, roof);
   let parapet = (1.0 - roof) * (1.0 - step(1.6, vTop));
-  col = mix(col, metal * 0.8, parapet);
+  col = mix(col, metal * 0.78, parapet);
   let crownUpper = (1.0 - roof) * (1.0 - smoothstep(0.0, 0.35, abs(vTop - 2.0)));
   let crownLower = (1.0 - roof) * (1.0 - smoothstep(0.0, 0.28, abs(vTop - 5.4))) * 0.55;
-  let penthouseGlow = (1.0 - roof) * smoothstep(5.6, 2.2, vTop) * step(1.9, vTop) * (1.0 - frameMask) * 0.28;
+  let penthouseGlow = (1.0 - roof) * (1.0 - smoothstep(2.2, 5.6, vTop)) * step(1.9, vTop) * (1.0 - frameMask) * 0.30;
   let crown = crownUpper + crownLower + penthouseGlow;
   col = col + a3dSrgbToLinear(aura.u_crownColor) * crown * aura.u_crownGain;
+
   let haze = a3dSrgbToLinear(aura.u_hazeColor);
-  let floorHaze = 1.0 - smoothstep(-28.0, -6.0, vW.y);
-  col = mix(col, haze, floorHaze * 0.85);
+  let deckMist = mix(haze, a3dSrgbToLinear(aura.u_glassSky) * 0.52, 0.38);
+  let floorHaze = 1.0 - smoothstep(-28.0, -4.0, vW.y);
+  col = mix(col, deckMist, floorHaze * 0.78);
+
   let dist = length(aura.u_cameraPosition - vW);
-  let air = mix(haze, a3dSrgbToLinear(aura.u_glassSky), 0.4);
-  col = mix(col, air, (1.0 - exp(-max(dist - 65.0, 0.0) / 240.0)) * 0.52);
+  let air = mix(haze, a3dSrgbToLinear(aura.u_glassSky), 0.42);
+  col = mix(col, air, (1.0 - exp(-max(dist - 70.0, 0.0) / 250.0)) * 0.48);
+
   let ssrRough = mix(mix(0.14, 0.42, frameMask), 0.85, roof);
   let ssrMetal = frameMask * (1.0 - roof) * 0.65;
   a3dWriteSsrMaterialPbr(n, vW, ssrRough, ssrMetal, mix(vec3<f32>(0.04), body, ssrMetal));

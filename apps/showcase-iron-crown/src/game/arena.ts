@@ -22,6 +22,12 @@ import {
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 import { prayerFlagNodes } from "./ambientMotion";
+import {
+  bladeClashSparkNodes,
+  brazierFloorBounceNode,
+  crimsonArenaBannerNodes,
+  steelParryShockwaveNode
+} from "./colosseumVisuals";
 import { crownRuneWardMaterialSpec, dualFlipbookAtlasBurstSpec, parrySlashArcMaterialSpec } from "./dualShaders";
 import { koScorchNode, stageFlareNodes } from "./flareScorch";
 import { createFighterNode, type FighterDef, type FighterPalette, type TypedFighterAssets } from "./fighters";
@@ -339,7 +345,9 @@ function combatOverlayNodes(liveFlipbooks: boolean): AuraSceneNode[] {
       .position(0, -40, 0)
       .scale([1.35, 1.35, 1])
       .runtime({ id: SLASH_ARC_IDS.parry })
-      .toJSON()
+      .toJSON(),
+    steelParryShockwaveNode(),
+    ...bladeClashSparkNodes()
   ];
 
   if (liveFlipbooks) {
@@ -564,7 +572,9 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...lightNodes,
       ...weatherNodes,
       ...brazierFlameNodes(s.id, o.reducedMotion),
+      ...brazierFloorBounceNode(s.id),
       ...arenaBannerClothNodes(s, o.reducedMotion),
+      ...crimsonArenaBannerNodes(s.id, o.reducedMotion),
       ...(look.prayerFlags ? prayerFlagNodes(s.id, o.reducedMotion) : []),
       koScorchNode(),
       // Balanced ambient hemisphere fill (>= 0.55) so fighters, armor and arena architecture always read cleanly.
@@ -621,7 +631,9 @@ export function buildArenaScene(o: ArenaOptions) {
       ...arenaShaftNodes(row),
       ...arenaWeatherNodes(row, o.reducedMotion, o.lowTier === true),
       ...brazierFlameNodes(s.id, o.reducedMotion),
+      ...brazierFloorBounceNode(s.id),
       ...arenaBannerClothNodes(s, o.reducedMotion),
+      ...crimsonArenaBannerNodes(s.id, o.reducedMotion),
       ...prayerFlagNodes(s.id, o.reducedMotion),
       ...stageFlareNodes(row, o.lowTier === true),
       koScorchNode(),

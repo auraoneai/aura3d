@@ -202,13 +202,15 @@ function render(live = false): void {
         /* stub post surface */
       }
     }
+    const fftBands = sound.sampleSpectrum(shown?.t ?? sim.o.t, sim.o.phase === "playing", sim.o.mult, reducedMotion);
     runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), {
       ...(shown ? { shown } : {}),
       camera,
       reducedMotion,
       fovKickDeg: impactState.fovDeltaDeg,
       shakeOffset: impactState.shakeOffset,
-      shakeRoll: impactState.shakeRoll
+      shakeRoll: impactState.shakeRoll,
+      fftBands
     });
     // Idol wow pass: advance the engine clock by the real frame time. The skater-bot's GLB clips play on the engine's
     // pose mixer, which advances by engine dt; `step(0)` froze it at the crossfade start (weight 0: bind T-pose).

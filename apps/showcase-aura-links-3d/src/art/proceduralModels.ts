@@ -2659,7 +2659,7 @@ export function buildCoastalLighthouseNode(pos: Vec3, yaw = 0.55): any {
     mergeRawMeshes([latheMesh([[1.42, 13.34], [1.42, 14.84]], 18)])
   );
   return group("landmark-lighthouse", [
-    assembleMultiMaterialNode("landmark-lighthouse-body", slots, mats, { castShadow: false }),
+    assembleMultiMaterialNode("landmark-lighthouse-body", slots, mats, { castShadow: true }),
     geometry.custom(lanternSpec, {
       name: "landmark-lighthouse-lantern",
       material: makeLinksWindowGlassMat("#dff2fc", 0.42),
@@ -3375,7 +3375,7 @@ export function buildDuneMarramBatch(
   });
   return instances.custom(marramSpec, {
     name,
-    material: material.pbr({ color: "#3b6240", roughness: 0.88, clearcoat: 0, sheen: 0 } as any),
+    material: material.pbr({ color: "#6d7d44", roughness: 0.88, clearcoat: 0, sheen: 0 } as any),
     transforms: transforms.map((t) => ({ position: [...t.position], rotation: [...t.rotation], scale: [...t.scale] })),
     castShadow: false
   });
@@ -3455,20 +3455,41 @@ export function buildGalleryRopeAndSpectatorBatches(
   const postPositions: { position: Vec3 }[] = [];
   const ropeMeshes: RawMesh[] = [];
   const spanZ = greenRadius * 0.85;
-  for (const side of [-1, 1] as const) {
-    const rx = cx + side * (greenRadius + 3.2);
-    const zStops = [cz - spanZ, cz, cz + spanZ];
-    for (const pz of zStops) {
-      postPositions.push({ position: [rx, terrain.height(rx, pz), pz] });
+  // Route gallery stanchions and ropes cleanly outside any green-side bunkers or ponds so white ropes never cut across sand bowls.
+  const clearRopePoint = (x0: number, z0: number, side: number): [number, number] => {
+    let x = x0;
+    const z = z0;
+    const isBlocked = (px: number, pz: number) => {
+      const z0k = terrain.zone(px, pz);
+      if (z0k === "sand" || z0k === "water" || z0k === "green" || z0k === "fringe") return true;
+      for (const ox of [-1.2, 1.2]) {
+        for (const oz of [-1.2, 1.2]) {
+          const zk = terrain.zone(px + ox, pz + oz);
+          if (zk === "sand" || zk === "water") return true;
+        }
+      }
+      return false;
+    };
+    for (let step = 0; step < 26 && isBlocked(x, z); step += 1) {
+      x += side * 0.65;
     }
-    for (let s = 0; s < zStops.length - 1; s += 1) {
-      const z0 = zStops[s]!;
-      const z1 = zStops[s + 1]!;
-      const zm = (z0 + z1) * 0.5;
-      const y0 = terrain.height(rx, z0) + 0.68;
-      const ym = terrain.height(rx, zm) + 0.56;
-      const y1 = terrain.height(rx, z1) + 0.68;
-      const curve = catmullRomSpline3([[rx, y0, z0], [rx, ym, zm], [rx, y1, z1]], 6);
+    return [x, z];
+  };
+  for (const side of [-1, 1] as const) {
+    const baseRx = cx + side * (greenRadius + 3.2);
+    const zStops = [cz - spanZ, cz, cz + spanZ];
+    const pts = zStops.map((pz) => clearRopePoint(baseRx, pz, side));
+    for (const [px, pz] of pts) {
+      postPositions.push({ position: [px, terrain.height(px, pz), pz] });
+    }
+    for (let s = 0; s < pts.length - 1; s += 1) {
+      const [x0, z0] = pts[s]!;
+      const [x1, z1] = pts[s + 1]!;
+      const [xm, zm] = clearRopePoint((x0 + x1) * 0.5, (z0 + z1) * 0.5, side);
+      const y0 = terrain.height(x0, z0) + 0.68;
+      const ym = terrain.height(xm, zm) + 0.56;
+      const y1 = terrain.height(x1, z1) + 0.68;
+      const curve = catmullRomSpline3([[x0, y0, z0], [xm, ym, zm], [x1, y1, z1]], 6);
       ropeMeshes.push(tubeSweepMesh(curve.map((p) => [p[0], p[1], p[2], 0.018] as V4), 6, true));
     }
   }

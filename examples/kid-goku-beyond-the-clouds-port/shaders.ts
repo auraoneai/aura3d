@@ -101,21 +101,29 @@ void main() {
   col *= rayleighOzone;
   col += sunTint * (min(miePhase, 3.2) * 0.16 * (0.35 + 0.65 * airmass) + pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.42);
   col += vec3(1.0, 0.95, 0.82) * smoothstep(0.9993, 0.9998, sd) * 2.5;
-  /* fair-weather volumetric cumulus with 2-tap Beer-Powder optical depth & dual-lobe HG silver lining */
+  /* multi-layered soft volumetric cumulus with 2-tap Beer-Powder optical depth & dual-lobe HG silver lining */
   if (h > -0.02) {
-    vec2 uv = d.xz / (max(h, 0.0) + 0.16) * 1.7 + vec2(cloudPhase * 0.012, 0.0);
-    float n = fbm(uv * 1.15);
-    float n2 = fbm(uv * 1.15 + sunDir.xz * 0.16);
-    float n3 = fbm(uv * 1.15 + sunDir.xz * 0.34);
-    float dens = smoothstep(0.54, 0.78, n);
-    float optDepth = max(0.0, (n2 * 0.62 + n3 * 0.38 - 0.38) * 3.4);
-    float beer = exp(-optDepth * 0.85) + 0.32 * exp(-optDepth * 0.28);
-    float powder = 1.0 - 0.72 * exp(-optDepth * 2.1);
-    float directLit = clamp(0.46 + (n - n2) * 4.8 + beer * powder * 0.44, 0.3, 1.25);
-    vec3 cc = mix(cloudShade * 0.92, cloudLight, clamp(directLit, 0.0, 1.0));
-    float silverEdge = (1.0 - dens * 0.55) * exp(-optDepth * 0.45) * min(miePhase, 3.0);
-    cc += sunTint * (pow(sd, 4.0) * 0.26 + silverEdge * 0.28) * dens;
-    col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.92);
+    vec2 uv = d.xz / (max(h, 0.0) + 0.16) * 1.65 + vec2(cloudPhase * 0.012, 0.0);
+    float n = fbm(uv * 1.12);
+    float n2 = fbm(uv * 1.12 + sunDir.xz * 0.16);
+    float n3 = fbm(uv * 1.12 + sunDir.xz * 0.34);
+    float dens = smoothstep(0.48, 0.78, n);
+    float optDepth = max(0.0, (n2 * 0.62 + n3 * 0.38 - 0.36) * 3.1);
+    float beer = exp(-optDepth * 0.80) + 0.38 * exp(-optDepth * 0.26);
+    float powder = 1.0 - 0.68 * exp(-optDepth * 2.1);
+    float directLit = clamp(0.50 + (n - n2) * 4.5 + beer * powder * 0.46, 0.34, 1.25);
+    vec3 cc = mix(cloudShade * 0.96, cloudLight, clamp(directLit, 0.0, 1.0));
+    float silverEdge = (1.0 - dens * 0.55) * exp(-optDepth * 0.42) * min(miePhase, 2.8);
+    cc += sunTint * (pow(sd, 4.0) * 0.24 + silverEdge * 0.26) * dens;
+    col = mix(col, cc, dens * smoothstep(0.0, 0.15, h) * 0.88);
+    /* second elevated soft cumulus layer drifting slowly overhead for true atmospheric parallax */
+    vec2 uvHi = d.xz / (max(h, 0.0) + 0.32) * 1.35 + vec2(-cloudPhase * 0.007, cloudPhase * 0.005 + 4.2);
+    float nh = fbm(uvHi * 1.35);
+    float nh2 = fbm(uvHi * 1.35 + sunDir.xz * 0.14);
+    float hiDens = smoothstep(0.52, 0.82, nh) * smoothstep(0.06, 0.28, h) * (1.0 - dens * 0.55);
+    vec3 hiCol = mix(mix(cloudShade, cloudLight, 0.55), vec3(1.0, 0.99, 0.97), clamp(0.58 + (nh - nh2) * 3.8, 0.0, 1.0));
+    hiCol += sunTint * pow(sd, 3.0) * 0.18;
+    col = mix(col, hiCol, hiDens * 0.68);
     /* crepuscular light shafts piercing through cloud gaps near the solar azimuth */
     vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir + vec3(1e-5, 0.0, 0.0)));
     vec3 sunUp = cross(sunDir, sunRight);
@@ -375,7 +383,10 @@ void main() {
   }
   vec3 col = base * lam;
   col = mix(col, vec3(0.78, 0.07, 0.06), stars);
-  col += vec3(1.0, 0.82, 0.5) * fres * 0.9;
+  /* thin-film soap-bubble spectral iridescence along the grazing Fresnel rim */
+  float ndv = clamp(dot(n, normalize(vV)), 0.0, 1.0);
+  vec3 irid = 0.5 + 0.5 * cos(6.2831853 * (1.65 * ndv + vL.y * 0.45 + vec3(0.0, 0.33, 0.67)));
+  col += mix(vec3(1.0, 0.82, 0.5), irid * 1.25, 0.68) * fres * 1.05;
   col += vec3(1.0, 0.95, 0.8) * pow(max(dot(reflect(-normalize(vV), n), normalize(vec3(0.4, 0.8, 0.5))), 0.0), 40.0) * 0.8;
   col *= ballGlow;
   /* emissive amber core and a fresnel halo that only the brightened rows (ballGlow > 1) add */
@@ -642,4 +653,147 @@ void main() {
   float a = smoothstep(1.0, 0.1, length(c)) * shadowAlpha;
   if (a < 0.004) discard;
   outColor = vec4(0.05, 0.08, 0.04, a);
+}`;
+
+/** 6.4.0 Iridescent thin-film soap-bubble sky pickup shell (Newton interference rainbow + sparkling catchlights). */
+export const SOAP_BUBBLE_VERTEX = /* glsl */ `
+out vec3 vLocal;
+out vec3 vN;
+out vec3 vV;
+void main() {
+  vLocal = normalize(position);
+  vN = normalize(mat3(modelMatrix) * normal);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vV = normalize(cameraPosition - w.xyz);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+export const SOAP_BUBBLE_FRAGMENT = /* glsl */ `
+in vec3 vLocal;
+in vec3 vN;
+in vec3 vV;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vN);
+  vec3 V = normalize(vV);
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fres = pow(1.0 - ndv, 2.2);
+  // Thin-film soap-bubble interference with slow gravity swirl
+  float swirl = sin(vLocal.y * 5.2 + uTime * 1.4 + vLocal.x * 3.1) * 0.35 + cos(vLocal.z * 4.4 - uTime * 1.1) * 0.25;
+  float film = 1.85 * ndv + swirl + 0.35;
+  vec3 rainbow = 0.52 + 0.48 * cos(6.2831853 * (film + vec3(0.0, 0.33, 0.67)));
+  vec3 L = normalize(vec3(0.42, 0.82, 0.40));
+  vec3 H = normalize(L + V);
+  float specPrimary = pow(max(dot(N, H), 0.0), 96.0) * 1.85;
+  float specSecondary = pow(max(dot(N, normalize(vec3(-0.5, 0.5, -0.7) + V)), 0.0), 36.0) * 0.55;
+  vec3 warmCore = vec3(1.0, 0.76, 0.36) * 0.35;
+  vec3 col = mix(warmCore, rainbow * 1.35, 0.42 + 0.58 * fres) + vec3(1.0, 0.99, 0.95) * (specPrimary + specSecondary);
+  float alpha = clamp(0.24 + fres * 0.68 + specPrimary * 0.45, 0.18, 0.92);
+  outColor = vec4(col, alpha);
+}`;
+
+/** 6.4.0 Branching storm-gate lightning arcs snapping across sanctuary gates & storm fronts. */
+export const STORM_LIGHTNING_VERTEX = /* glsl */ `
+out vec2 vBoltUv;
+out float vBoltSeed;
+void main() {
+  vBoltUv = uv;
+  vBoltSeed = normal.z;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+export const STORM_LIGHTNING_FRAGMENT = /* glsl */ `
+in vec2 vBoltUv;
+in float vBoltSeed;
+out vec4 outColor;
+${NOISE}
+float boltGlow(vec2 p, float center, float width) {
+  float d = abs(p.x - center);
+  return exp(-d * d / max(width * width, 1e-5));
+}
+void main() {
+  float t = boltClock;
+  // Intermittent crackling burst envelope per gate
+  float cycle = fract(t * 0.42 + vBoltSeed * 3.7);
+  float burstA = exp(-pow((cycle - 0.14) * 18.0, 2.0));
+  float burstB = exp(-pow((cycle - 0.23) * 24.0, 2.0)) * 0.85;
+  float burstC = exp(-pow((cycle - 0.68) * 16.0, 2.0)) * 0.65;
+  float flash = max(burstA, max(burstB, burstC)) * boltStrength;
+  if (flash < 0.03) discard;
+
+  float stepT = floor(t * 18.0 + vBoltSeed * 19.0);
+  float y = vBoltUv.y;
+  // Jagged main trunk curving between the storm gate pillars
+  float zig1 = (vn(vec2(y * 7.5 + stepT * 1.7, vBoltSeed * 11.0)) - 0.5) * 0.34;
+  float zig2 = (vn(vec2(y * 19.0 - stepT * 2.3, vBoltSeed * 23.0)) - 0.5) * 0.14;
+  float trunkX = 0.5 + (zig1 + zig2) * sin(y * 3.14159265);
+  float core = boltGlow(vBoltUv, trunkX, 0.018) * 1.65;
+  float halo = boltGlow(vBoltUv, trunkX, 0.085) * 0.72;
+
+  // Two secondary forked branches splitting off the main plasma trunk
+  float fork1Y = clamp((y - 0.28) / 0.44, 0.0, 1.0);
+  float fork1Mask = step(0.28, y) * (1.0 - smoothstep(0.62, 0.78, y));
+  float fork1X = trunkX + fork1Y * 0.30 + (vn(vec2(y * 16.0 + stepT, 4.1)) - 0.5) * 0.10;
+  float b1 = boltGlow(vBoltUv, fork1X, 0.014) * fork1Mask * 0.95 + boltGlow(vBoltUv, fork1X, 0.055) * fork1Mask * 0.38;
+
+  float fork2Y = clamp((y - 0.48) / 0.42, 0.0, 1.0);
+  float fork2Mask = step(0.48, y) * (1.0 - smoothstep(0.76, 0.92, y));
+  float fork2X = trunkX - fork2Y * 0.28 + (vn(vec2(y * 18.0 - stepT, 9.7)) - 0.5) * 0.10;
+  float b2 = boltGlow(vBoltUv, fork2X, 0.013) * fork2Mask * 0.85 + boltGlow(vBoltUv, fork2X, 0.050) * fork2Mask * 0.34;
+
+  float endFade = smoothstep(0.0, 0.08, y) * smoothstep(1.0, 0.92, y);
+  float energy = (core + halo + b1 + b2) * endFade * flash;
+  if (energy < 0.02) discard;
+  vec3 col = mix(vec3(0.36, 0.68, 1.25), vec3(0.95, 0.99, 1.35), clamp((core + b1 * 0.7 + b2 * 0.7) * 0.85, 0.0, 1.0));
+  outColor = vec4(col * (1.1 + energy * 0.65), clamp(energy, 0.0, 1.0));
+}`;
+
+/** 6.4.0 Soaring sky bird flock circling high above Cumulus Dash's sunlit valley & cloud track. */
+export const CUMULUS_FLOCK_VERTEX = /* glsl */ `
+out vec2 vFlockUv;
+out float vFlockLight;
+void main() {
+  float seed = normal.z;
+  float t = flockClock;
+  float ph = seed * 6.2831853;
+  float rX = 12.0 + fract(seed * 7.31) * 24.0;
+  float rZ = 16.0 + fract(seed * 5.17) * 28.0;
+  float a = t * (0.30 + fract(seed * 3.89) * 0.20) + ph;
+  vec3 center = position + vec3(
+    cos(a) * rX,
+    sin(a * 1.6 + ph) * 2.8,
+    sin(a) * rZ
+  );
+  vec2 vel = vec2(-sin(a) * rX, cos(a) * rZ);
+  float yaw = atan(vel.x, vel.y + 1e-4);
+
+  float glide = smoothstep(-0.15, 0.45, sin(t * 0.7 + ph * 2.0));
+  float flap = sin(t * (6.8 + fract(seed * 9.7) * 2.6) + ph * 3.0) * (0.32 + 0.54 * glide);
+  float span = abs(normal.x);
+  float side = normal.x >= 0.0 ? 1.0 : -1.0;
+  vec3 localW = vec3(side * span * cos(flap * 0.52), sin(flap) * span * 0.85, normal.y);
+
+  float cy = cos(yaw);
+  float sy = sin(yaw);
+  vec3 rotW = vec3(localW.x * cy + localW.z * sy, localW.y, -localW.x * sy + localW.z * cy);
+
+  vFlockUv = uv;
+  vFlockLight = 0.84 + 0.16 * sin(flap);
+  gl_Position = modelViewProjectionMatrix * vec4(center + rotW, 1.0);
+}`;
+
+export const CUMULUS_FLOCK_FRAGMENT = /* glsl */ `
+in vec2 vFlockUv;
+in float vFlockLight;
+out vec4 outColor;
+void main() {
+  float tipTaper = 1.0 - smoothstep(0.18, 0.96, vFlockUv.x);
+  float chordMid = 0.56 - vFlockUv.x * 0.24;
+  float halfChord = 0.11 + 0.35 * tipTaper;
+  float wingMask = 1.0 - smoothstep(halfChord * 0.80, halfChord, abs(vFlockUv.y - chordMid));
+  float bodyMask = (1.0 - smoothstep(0.05, 0.13, vFlockUv.x)) * (1.0 - smoothstep(0.26, 0.46, abs(vFlockUv.y - 0.52)));
+  float mask = max(wingMask, bodyMask);
+  if (mask < 0.25) discard;
+  vec3 plumage = mix(vec3(0.98, 0.99, 1.0), vec3(0.16, 0.24, 0.38), smoothstep(0.66, 0.96, vFlockUv.x));
+  outColor = vec4(plumage * vFlockLight, mask);
 }`;

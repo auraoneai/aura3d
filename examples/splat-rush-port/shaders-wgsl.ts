@@ -285,56 +285,70 @@ ${withMap ? "  base = base * srgbToLinear(textureSample(u_mapTexture, u_mapSampl
     base = base * (1.0 - 0.3 * railShade);
   }
   let splatMask = step(0.001, aura.u_crDry.z);
-  N = normalize(mix(N, vec3<f32>(0.0, 1.0, 0.0), splatMask));
-  let duv = vUv - vec2<f32>(0.5);
-  let splatRad = length(duv) * 2.0;
-  let rimDir = duv / max(length(duv), 1e-3);
-  let meniscus = exp(-((splatRad - 0.72) * (splatRad - 0.72)) / 0.032) * wet * splatMask * 0.10;
-  let Ns = normalize(N + vec3<f32>(rimDir.x * meniscus, 0.0, -rimDir.y * meniscus));
+  let splatN = normalize(vec3<f32>(N.x * 2.45, max(N.y, 0.58), N.z * 2.45));
+  let inkRippleX = cos(vWorld.x * 9.5 + sin(vWorld.z * 7.8) * 1.6) * 0.045 * wet * splatMask;
+  let inkRippleZ = cos(vWorld.z * 9.1 - sin(vWorld.x * 7.3) * 1.5) * 0.045 * wet * splatMask;
+  var Ns = normalize(mix(N, splatN, splatMask) + vec3<f32>(inkRippleX, 0.0, inkRippleZ));
+  let meniscusRim = smoothstep(0.04, 0.34, length(Ns.xz)) * splatMask;
+  N = normalize(mix(N, vec3<f32>(0.0, 1.0, 0.0), splatMask * 0.65));
   let ndv = abs(dot(Ns, V));
   let inkFw = max(fwidth(ndv) * 0.85, 0.02);
-  let vividSplat = vec3<f32>(a3dPow(max(base.x, 1e-4), 0.90), a3dPow(max(base.y, 1e-4), 0.90), a3dPow(max(base.z, 1e-4), 0.90)) * 1.10;
-  base = mix(base, vividSplat, splatMask);
+  let splatVivid = a3dPow3(max(base, vec3<f32>(1e-4)), vec3<f32>(0.88)) * (1.12 - 0.14 * meniscusRim + 0.10 * wet);
+  base = mix(base, splatVivid, splatMask);
 ${!withTone ? /* wgsl */ `
+  let slimeGel = step(0.60, aura.u_crGloss) * step(0.50, aura.u_crClearcoat.x) * (1.0 - splatMask);
   if (aura.u_crGloss > 0.45) {
     let swirl = 0.5 + 0.5 * sin(vLocal.x * 5.8 + sin(vLocal.y * 5.2 - vLocal.z * 4.4) * 1.85);
+    let gelWave = 0.5 + 0.5 * sin(vLocal.y * 9.2 + sin(vLocal.x * 7.4 + vLocal.z * 6.8) * 1.5);
     let meridian = 1.0 - smoothstep(0.032, 0.13, abs(vLocal.z));
-    let deepLacquer = a3dPow3(max(base, vec3<f32>(1e-4)), vec3<f32>(1.16)) * 0.84;
-    let pearlLacquer = mix(base * 1.18, vec3<f32>(1.0, 0.97, 0.94), 0.18);
-    base = mix(deepLacquer, pearlLacquer, smoothstep(0.18, 0.82, swirl));
-    base = mix(base, mix(base * 1.15, vec3<f32>(1.0, 0.98, 0.95), 0.24), meridian * 0.46);
+    let deepGel = a3dPow3(max(base, vec3<f32>(1e-4)), vec3<f32>(1.24)) * 0.78;
+    let brightGel = mix(base * 1.24, vec3<f32>(1.0, 0.98, 0.95), 0.22);
+    let coreThick = a3dPow(max(dot(Ns, V), 0.0), 1.35);
+    var marbled = mix(deepGel, brightGel, smoothstep(0.16, 0.84, swirl * 0.72 + gelWave * 0.28));
+    marbled = mix(marbled, mix(base * 1.18, vec3<f32>(1.0, 0.98, 0.96), 0.28), meridian * 0.44);
+    let gelBody = mix(brightGel * 1.08, marbled, 0.42 + 0.58 * coreThick);
+    base = mix(marbled, gelBody, slimeGel);
+    Ns = normalize(Ns + vec3<f32>(sin(vLocal.y * 8.4 + vLocal.z * 6.2), sin(vLocal.z * 7.8 - vLocal.x * 6.5), sin(vLocal.x * 8.1 + vLocal.y * 6.9)) * (0.028 * slimeGel));
   }` : ""}
   let d = dot(N, aura.u_crSunDir);
   let lit = band(d, 0.04) * 0.8 + band(d, 0.5) * 0.2;
-  let effLit = mix(lit, max(lit, 0.82), splatMask);
+  let effLit = mix(lit, max(lit, 0.84), splatMask);
   let hemi = mix(aura.u_crGround, aura.u_crSkyFill, 0.5 * N.y + 0.5);
   let bounce = aura.u_crBounce * band(dot(N, normalize(aura.u_crBounceDir)), 0.1);
-  var c = base * (hemi + aura.u_crSunColor * effLit + bounce) + base * (0.24 * splatMask);
+  var c = base * (hemi + aura.u_crSunColor * effLit + bounce) + base * ((0.24 + 0.18 * meniscusRim * wet) * splatMask);
   let fres = 1.0 - max(dot(Ns, V), 0.0);
   let rimSide = clamp(d + 0.6, 0.0, 1.0);
   c = c + aura.u_crRim * band(fres, aura.u_crRimThreshold) * (0.35 + 0.65 * rimSide);
+${!withTone ? /* wgsl */ `
+  if (slimeGel > 0.5) {
+    let sssBack = a3dPow(clamp(dot(V, normalize(-aura.u_crSunDir + Ns * 0.45)), 0.0, 1.0), 2.8);
+    let gelRim = a3dPow(fres, 2.2);
+    let sssTint = mix(base * 1.45, aura.u_crSunColor * 1.15, 0.35);
+    c = c + sssTint * (sssBack * 0.52 + gelRim * 0.34) * wet;
+  }` : ""}
   let H = normalize(aura.u_crSunDir + V);
   let nh = max(dot(Ns, H), 0.0);
-  let effGloss = mix(aura.u_crGloss + centerLane * 0.24, 0.44, splatMask);
-  let effShine = mix(aura.u_crShininess, 26.0, splatMask);
+  let effGloss = mix(aura.u_crGloss + centerLane * 0.24, 0.72 + 0.38 * meniscusRim, splatMask);
+  let effShine = mix(aura.u_crShininess, mix(62.0, 138.0, meniscusRim), splatMask);
   let spec = mix(band(a3dPow(nh, effShine), 0.45), a3dPow(nh, effShine), splatMask);
   let coatPin = a3dPow(nh, effShine * 2.4) * step(0.2, effGloss);
-  c = c + aura.u_crSunColor * (spec * effGloss * 1.35 + coatPin * effGloss * 0.45) * wet;
+  let meniscusPin = a3dPow(nh, 220.0) * (0.35 + 1.45 * meniscusRim) * splatMask;
+  c = c + aura.u_crSunColor * (spec * effGloss * 1.38 + coatPin * effGloss * 0.52 + meniscusPin * 1.55) * wet;
   let R = reflect(-V, Ns);
   let skyWin = band(R.y, 0.3) * (1.0 - band(fres, 0.78));
   let horizonLine = (band(R.y, -0.04) - band(R.y, 0.05)) * band(fres, 0.35);
   let skyRefl = mix(mix(aura.u_crFogColor, aura.u_crEnvRose, 0.6) * 0.75, mix(vec3<f32>(0.78, 0.84, 1.0), aura.u_crEnvTop * 1.6, 0.35) * 0.7, band(R.y, 0.5));
   c = c + (skyRefl * skyWin + aura.u_crFogColor * 0.9 * horizonLine) * effGloss * aura.u_crSkyReflect * wet;
-  let schlick = 0.035 + 0.965 * a3dPow(fres, 5.0) * (1.0 - 0.65 * splatMask);
+  let schlick = 0.035 + 0.965 * a3dPow(fres, 5.0) * (1.0 - 0.55 * splatMask);
   let dome = mix(aura.u_crFogColor, aura.u_crEnvTop, smoothstep(-0.05, 0.5, R.y));
-  let irid = (vec3<f32>(0.5) + 0.5 * cos(6.2831853 * (vec3<f32>(fres * 1.15) + vec3<f32>(0.0, 0.33, 0.67)))) * step(0.45, aura.u_crGloss) * (1.0 - splatMask) * 0.14;
-  c = c + dome * schlick * (aura.u_crEnv + centerLane * 0.35) + irid * schlick * wet;
-  let ccWeight = aura.u_crClearcoat.x * (1.0 - splatMask);
+  let irid = (vec3<f32>(0.5) + 0.5 * cos(6.2831853 * (vec3<f32>(fres * 1.25) + vec3<f32>(0.0, 0.33, 0.67)))) * step(0.45, aura.u_crGloss) * (1.0 - splatMask) * 0.22;
+  c = c + dome * schlick * (aura.u_crEnv + centerLane * 0.35 + meniscusRim * 0.95 * wet) + irid * schlick * wet;
+  let ccWeight = mix(aura.u_crClearcoat.x, 0.58 * meniscusRim, splatMask);
   let ccAlpha = max(aura.u_crClearcoat.y * aura.u_crClearcoat.y, 0.002);
   let ccDenom = nh * nh * (ccAlpha * ccAlpha - 1.0) + 1.0;
   let ccD = (ccAlpha * ccAlpha) / max(3.14159265 * ccDenom * ccDenom, 1e-4);
   let ccFres = 0.04 + 0.96 * a3dPow(fres, 5.0);
-  c = c + (aura.u_crSunColor * min(ccD * 0.08, 1.35) + dome * ccFres * 0.32) * ccWeight * wet;
+  c = c + (aura.u_crSunColor * min(ccD * 0.095, 1.65) + dome * ccFres * 0.42) * ccWeight * wet;
 ${mirror ? MIRROR_APPLY : ""}
   c = c * (1.0 - aura.u_crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, aura.u_crContact.x, vWorld.y)));
   let inkMask = step(0.001, aura.u_crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(aura.u_crInk.w - inkFw, aura.u_crInk.w + inkFw, ndv));
@@ -432,4 +446,135 @@ export const CARNIVAL_INK_FRAGMENT_WGSL = stage([POW, SRGB], /* wgsl */ `
   let tex = textureSample(u_mapTexture, u_mapSampler, suv);
   let ink = aura.u_baseColor * (1.12 + 0.42 * srgbToLinear(tex.rgb).r);
   return vec4<f32>(ink, tex.a * aura.u_alpha);
+}`);
+
+export const CARNIVAL_SHOCKWAVE_VERTEX_WGSL = stage([CLIP, POW], /* wgsl */ `
+struct ShockwaveVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vWorld: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>) -> ShockwaveVarying {
+  var out: ShockwaveVarying;
+  out.vUv = a_uv;
+  let t = clamp(aura.u_crBurst.x, 0.0, 1.0);
+  let ease = 1.0 - a3dPow(1.0 - t, 2.4);
+  let radius = mix(0.65, aura.u_crBurst.y, ease) * step(0.5, aura.u_crBurst.w);
+  let p = vec3<f32>(a_position.x * radius, a_position.y + 0.06 * sin(t * 3.14159265), a_position.z * radius);
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(p, 1.0)).xyz;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(p, 1.0));
+  return out;
+}`);
+
+export const CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
+  let _w = vWorld.y;
+  let t = clamp(aura.u_crBurst.x, 0.0, 1.0);
+  let isLive = step(0.5, aura.u_crBurst.w);
+  let q = vUv * 2.0 - vec2<f32>(1.0);
+  let r = length(q);
+  let ang = atan2(q.y, q.x);
+  let scallop = 0.032 * sin(ang * 10.0 + t * 9.0) + 0.018 * cos(ang * 16.0 - t * 6.5);
+  let front = mix(0.28, 0.88, 1.0 - a3dPow(1.0 - t, 1.8));
+  let rw = mix(0.11, 0.055, t);
+  let disp = mix(0.058, 0.022, t);
+  let dR = (r - (front + disp + scallop)) / rw;
+  let dG = (r - (front + scallop)) / (rw * 0.92);
+  let dB = (r - (front - disp + scallop)) / rw;
+  let dE = (r - (front * 0.68 - scallop * 0.6)) / (rw * 0.85);
+  let ringR = exp(-(dR * dR));
+  let ringG = exp(-(dG * dG));
+  let ringB = exp(-(dB * dB));
+  let echo = exp(-(dE * dE)) * 0.55;
+  let prism = vec3<f32>(ringR * 1.25, ringG * 1.15, ringB * 1.35);
+  let pigment = mix(aura.u_crColor * 1.35, vec3<f32>(1.0, 0.98, 0.95), 0.32 * ringG);
+  let col = pigment * (ringG * 0.85 + echo) + prism * mix(vec3<f32>(1.0), aura.u_crColor + vec3<f32>(0.35), 0.45) * 0.85;
+  let fade = (1.0 - smoothstep(0.45, 1.0, t)) * (1.0 - smoothstep(0.88, 1.0, r)) + _w * 0.0;
+  let a = clamp((max(max(ringR, ringG), ringB) + echo * 0.6) * fade * aura.u_crBurst.z * isLive, 0.0, 1.0);
+  if (a < 0.004) { discard; }
+  return vec4<f32>(col * aura.u_crBurst.z, a);
+}`);
+
+export const CARNIVAL_DROPLETS_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
+struct DropletVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vFade: f32,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>,
+  @location(3) tone: vec3<f32>
+) -> DropletVarying {
+  var out: DropletVarying;
+  let isLive = step(0.5, aura.u_crDrop.w);
+  let dur = max(aura.u_crDrop.y, 0.1);
+  let t = max(0.0, aura.u_crDrop.x - a_uv.y * 0.045);
+  let life = clamp(t / dur, 0.0, 1.0);
+  let az = tone.x;
+  let vRad = tone.y;
+  let vy0 = tone.z;
+  let g = max(aura.u_crDrop.z, 1.0);
+  let yStart = 0.72;
+  let floorY = 0.095;
+  let hDrop = max(yStart - floorY, 0.01);
+  let vImp1 = sqrt(vy0 * vy0 + 2.0 * g * hDrop);
+  let t1 = (vy0 + vImp1) / g;
+  let vy1 = vImp1 * 0.56;
+  let t2 = t1 + (2.0 * vy1) / g;
+  let vy2 = vy1 * 0.50;
+  var yPos = floorY;
+  var curVy = 0.0;
+  var squash = 0.0;
+  if (t < t1) {
+    yPos = yStart + vy0 * t - 0.5 * g * t * t;
+    curVy = vy0 - g * t;
+  } else if (t < t2) {
+    let tb = t - t1;
+    yPos = floorY + vy1 * tb - 0.5 * g * tb * tb;
+    curVy = vy1 - g * tb;
+    squash = exp(-tb * 28.0) * 0.42;
+  } else {
+    let tb = t - t2;
+    yPos = floorY + max(0.0, vy2 * tb - 0.5 * g * tb * tb);
+    curVy = vy2 - g * tb;
+    squash = exp(-tb * 24.0) * 0.28;
+  }
+  yPos = max(yPos, floorY);
+  let drag = 1.0 - exp(-t * 1.15);
+  let dist = vRad * (drag / 1.15);
+  let center = vec3<f32>(cos(az) * dist, yPos, sin(az) * dist);
+  let popIn = smoothstep(0.0, 0.04, life);
+  let popOut = 1.0 - smoothstep(0.68, 1.0, life);
+  let rScale = a_uv.x * popIn * popOut * isLive;
+  let stretchY = (1.0 + clamp(abs(curVy) * 0.035, 0.0, 0.48)) * (1.0 - squash);
+  let stretchXZ = (1.0 / sqrt(max(stretchY, 0.45))) * (1.0 + squash * 0.45);
+  let localP = vec3<f32>(a_position.x * stretchXZ, a_position.y * stretchY, a_position.z * stretchXZ) * rScale;
+  let p = center + localP;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(p, 1.0)).xyz;
+  let nScaled = normalize(vec3<f32>(a_normal.x / max(stretchXZ, 0.2), a_normal.y / max(stretchY, 0.2), a_normal.z / max(stretchXZ, 0.2)));
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, nScaled));
+  out.vFade = popOut * isLive;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(p, 1.0));
+  return out;
+}`);
+
+export const CARNIVAL_DROPLETS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vFade: f32) -> @location(0) vec4<f32> {
+  if (vFade < 0.01) { discard; }
+  var N = normalize(vNormal);
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  if (dot(N, V) < 0.0) { N = -N; }
+  let ndl = max(dot(N, aura.u_crSunDir), 0.0);
+  let fres = 1.0 - max(dot(N, V), 0.0);
+  let H = normalize(aura.u_crSunDir + V);
+  let nh = max(dot(N, H), 0.0);
+  let core = mix(aura.u_crColor * 0.85, aura.u_crColor * 1.38, 0.35 + 0.65 * smoothstep(0.05, 0.85, ndl));
+  let sss = a3dPow(clamp(dot(V, normalize(-aura.u_crSunDir + N * 0.4)), 0.0, 1.0), 2.5);
+  var col = core + aura.u_crColor * (sss * 0.55 + a3dPow(fres, 2.2) * 0.45);
+  let spec = a3dPow(nh, 64.0) * 0.95 + a3dPow(nh, 200.0) * 1.65;
+  col = col + aura.u_crSunColor * spec + vec3<f32>(0.95, 0.97, 1.0) * (0.08 + 0.55 * a3dPow(fres, 4.0));
+  return vec4<f32>(col, clamp(vFade * 0.96, 0.0, 1.0));
 }`);

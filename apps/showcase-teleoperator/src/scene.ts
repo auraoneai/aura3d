@@ -32,7 +32,7 @@ import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, TR
 import { CAR_DRAW_Z, CURB_BEACON_X, PLAYABLE_FLEET, PLAYABLE_IDS, SCENE_CAM_FOV_DEG, SCENE_CAM_POS, SCENE_CAM_TARGET, type PlayableCarId, type Vec3, type WeatherPreset } from "./rules";
 import { labCameraOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { dualEnergyFieldSpec } from "../../showcase-port-shared/dual-shaders";
-import { WGSL_CLIP, WGSL_MATH, wgslStage } from "../../showcase-port-shared/wgsl-twins";
+import { WGSL_CLIP, WGSL_ENVIRONMENT_FOG, WGSL_INSTANCE_INPUTS, WGSL_MATH, WGSL_NOISE, wgslStage } from "../../showcase-port-shared/wgsl-twins";
 
 export const HIDDEN_SCALE: Vec3 = [0.0001, 0.0001, 0.0001];
 /** GD-16 waiting passenger (rigged): node id, the one clip it ships and its kerb facing (toward the avenue and the approaching car). */
@@ -523,6 +523,373 @@ export function createSodiumAnamorphicFlare() {
   });
 }
 
+function hexToLinearRgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.replace("#", ""), 16);
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)];
+}
+
+/**
+ * 6.4.0 Rich damp porous SF avenue asphalt shader (paired GLSL ES 3.00 + WebGPU WGSL):
+ * Multi-scale porous mineral tarmac scrolling with `u_roadScrollZ`, tire-worn wheel lanes, damp marine-air sheen,
+ * crisp curb contact shadow darkening along both gutters and cable-car slots, neutral cool sky reflections (zero orange wash),
+ * and full SSR + shadow-map integration.
+ */
+export function sfAsphaltMaterial(look: SkyLook) {
+  const baseCol = hexToLinearRgb(look.street.asphalt.color);
+  const skyTint: [number, number, number] =
+    look.id === "night" ? [0.14, 0.22, 0.36]
+      : look.id === "fog" ? [0.46, 0.54, 0.62]
+        : look.id === "noon" ? [0.54, 0.64, 0.76]
+          : [0.36, 0.44, 0.56];
+  const damp = look.id === "night" ? 0.85 : look.id === "golden" ? 0.58 : look.id === "fog" ? 0.52 : 0.34;
+  const sunLift = look.id === "night" ? 0.24 : look.id === "fog" ? 0.55 : look.id === "noon" ? 0.88 : 0.72;
+  const glslVertex = `out vec3 vSfWorld;
+out vec3 vSfNormal;
+out vec3 vSfLocal;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vSfWorld = w.xyz;
+  vSfNormal = normalize(mat3(modelMatrix) * normal);
+  vSfLocal = position;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+  const glslFragment = `#include <a3d_math>
+#include <a3d_noise>
+#include <a3d_ssr>
+in vec3 vSfWorld;
+in vec3 vSfNormal;
+in vec3 vSfLocal;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vSfNormal);
+  vec3 V = a3dSafeNormalize(cameraPosition - vSfWorld, vec3(0.0, 0.3, 1.0));
+  float roadX = vSfLocal.x;
+  float worldZ = vSfLocal.z + u_roadScrollZ;
+  vec2 p = vec2(roadX, worldZ);
+
+  // Domain-warped porous SF aggregate grain + subtle tar seal variation
+  vec2 warp = vec2(a3dValueNoise(p * 0.24), a3dValueNoise(p * 0.24 + vec2(17.3, 9.1))) * 1.4;
+  float grainFine = a3dValueNoise(p * 7.8 + warp);
+  float grainMid = a3dValueNoise(p * 2.1 - warp * 0.65);
+  float porous = grainFine * 0.58 + grainMid * 0.42;
+  float dampPatch = smoothstep(0.36, 0.78, a3dValueNoise(vec2(roadX * 0.28, worldZ * 0.055) + warp * 0.5));
+
+  // Tire-worn travel tracks across the 4 avenue lanes + subtle brass cable-car slot shading
+  float laneX = abs(roadX);
+  float trackInner = exp(-pow((laneX - 2.6) / 0.75, 2.0)) + exp(-pow((laneX - 3.8) / 0.75, 2.0));
+  float trackOuter = exp(-pow((laneX - 6.8) / 0.85, 2.0)) + exp(-pow((laneX - 8.1) / 0.85, 2.0));
+  float wear = clamp((trackInner + trackOuter) * 0.55, 0.0, 1.0);
+
+  // Crisp curb contact shadow darkening along left/right granite gutters (|x| -> 10.8 m) & center divider seam
+  float curbShadow = 1.0 - 0.46 * smoothstep(8.2, 10.75, laneX);
+  float railGroove = 1.0 - 0.16 * (exp(-pow((laneX - 3.2) / 0.16, 2.0)) + exp(-pow((laneX - 0.0) / 0.18, 2.0)));
+
+  vec3 tarmac = u_asphaltBase * (0.76 + 0.42 * porous) * mix(1.0, 0.82, wear * 0.45 + dampPatch * u_damp * 0.35);
+  tarmac *= curbShadow * railGroove;
+
+  // Neutral SF sky fill + subtle sun diffuse (zero orange sunlight wash!)
+  float rough = clamp(mix(u_baseRough, 0.16, dampPatch * u_damp * 0.68 + wear * 0.24), 0.16, 0.90);
+  float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+  float sheen = fres * (1.0 - rough * 0.82) * (0.28 + 0.72 * dampPatch * u_damp) * curbShadow;
+  float distFade = 1.0 - smoothstep(45.0, 260.0, length(cameraPosition - vSfWorld));
+  vec3 col = tarmac * (0.42 + u_sunLift * 0.68) + u_skyRefl * sheen * (0.55 + 0.45 * distFade);
+  a3dWriteSsrMaterial(N, vSfWorld, rough);
+  outColor = vec4(a3dFinite(col), 1.0);
+}`;
+  const wgslVertex = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct SfAsphaltVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) world: vec3<f32>,
+  @location(1) normal: vec3<f32>,
+  @location(2) local: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>) -> SfAsphaltVarying {
+  var out: SfAsphaltVarying;
+  let w = aura.u_modelMatrix * vec4<f32>(a_position, 1.0);
+  out.world = w.xyz;
+  out.normal = normalize(a3dMat3Mul(aura.u_modelMatrix, a_normal));
+  out.local = a_position;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
+  return out;
+}`);
+  const wgslFragment = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
+@fragment fn fs_main(
+  @builtin(position) fragCoord: vec4<f32>,
+  @location(0) vSfWorld: vec3<f32>,
+  @location(1) vSfNormal: vec3<f32>,
+  @location(2) vSfLocal: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vSfNormal);
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vSfWorld, vec3<f32>(0.0, 0.3, 1.0));
+  let roadX = vSfLocal.x;
+  let worldZ = vSfLocal.z + aura.u_roadScrollZ;
+  let p = vec2<f32>(roadX, worldZ);
+
+  let warp = vec2<f32>(a3dValueNoise2(p * 0.24), a3dValueNoise2(p * 0.24 + vec2<f32>(17.3, 9.1))) * 1.4;
+  let grainFine = a3dValueNoise2(p * 7.8 + warp);
+  let grainMid = a3dValueNoise2(p * 2.1 - warp * 0.65);
+  let porous = grainFine * 0.58 + grainMid * 0.42;
+  let dampPatch = smoothstep(0.36, 0.78, a3dValueNoise2(vec2<f32>(roadX * 0.28, worldZ * 0.055) + warp * 0.5));
+
+  let laneX = abs(roadX);
+  let d1 = (laneX - 2.6) / 0.75;
+  let d2 = (laneX - 3.8) / 0.75;
+  let d3 = (laneX - 6.8) / 0.85;
+  let d4 = (laneX - 8.1) / 0.85;
+  let wear = clamp((exp(-(d1 * d1)) + exp(-(d2 * d2)) + exp(-(d3 * d3)) + exp(-(d4 * d4))) * 0.55, 0.0, 1.0);
+
+  let curbShadow = 1.0 - 0.46 * smoothstep(8.2, 10.75, laneX);
+  let dg1 = (laneX - 3.2) / 0.16;
+  let dg2 = laneX / 0.18;
+  let railGroove = 1.0 - 0.16 * (exp(-(dg1 * dg1)) + exp(-(dg2 * dg2)));
+
+  var tarmac = aura.u_asphaltBase * (0.76 + 0.42 * porous) * mix(1.0, 0.82, wear * 0.45 + dampPatch * aura.u_damp * 0.35);
+  tarmac = tarmac * (curbShadow * railGroove);
+
+  let rough = clamp(mix(aura.u_baseRough, 0.16, dampPatch * aura.u_damp * 0.68 + wear * 0.24), 0.16, 0.90);
+  let fres = 0.04 + 0.96 * a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+  let sheen = fres * (1.0 - rough * 0.82) * (0.28 + 0.72 * dampPatch * aura.u_damp) * curbShadow;
+  let distFade = 1.0 - smoothstep(45.0, 260.0, length(aura.u_cameraPosition - vSfWorld));
+  let col = tarmac * (0.42 + aura.u_sunLift * 0.68) + aura.u_skyRefl * sheen * (0.55 + 0.45 * distFade);
+  a3dWriteSsrMaterial(N, vSfWorld, rough);
+  return vec4<f32>(a3dApplyEnvironmentFog(a3dFinite3(col), vSfWorld, fragCoord.xy), 1.0);
+}`);
+  return material.custom({
+    glsl: { vertex: glslVertex, fragment: glslFragment },
+    wgsl: { vertex: wgslVertex, fragment: wgslFragment },
+    uniforms: {
+      u_asphaltBase: { type: "vec3", value: baseCol },
+      u_skyRefl: { type: "vec3", value: skyTint },
+      u_baseRough: { type: "f32", value: Math.max(0.22, look.street.asphalt.roughness) },
+      u_damp: { type: "f32", value: damp },
+      u_sunLift: { type: "f32", value: sunLift },
+      u_roadScrollZ: { type: "f32", value: 0 }
+    },
+    fog: true
+  });
+}
+
+/**
+ * 6.4.0 Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interiors (paired GLSL ES 3.00 + WGSL).
+ */
+export function victorianParallaxWindowMaterial(look: SkyLook) {
+  const glow = look.id === "night" ? 1.15 : look.id === "golden" ? 0.78 : look.id === "fog" ? 0.56 : 0.24;
+  const glslVertex = `out vec2 vWinUv;
+out vec3 vWinWorld;
+out vec3 vWinN;
+out float vWinSeed;
+void main() {
+  vWinUv = uv;
+  // Engine plane lies in XZ; stand upright in local XY facing +Z so facade rotations (+-PI/2) face the SF avenue.
+  vec3 upright = vec3(position.x, position.z, 0.0);
+  vec4 w = modelMatrix * instanceMatrix * vec4(upright, 1.0);
+  vWinWorld = w.xyz;
+  vWinN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0)));
+  vWinSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+  const glslFragment = `#include <a3d_math>
+#include <a3d_noise>
+in vec2 vWinUv;
+in vec3 vWinWorld;
+in vec3 vWinN;
+in float vWinSeed;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vWinN);
+  vec3 V = a3dSafeNormalize(cameraPosition - vWinWorld, vec3(0.0, 0.0, 1.0));
+  vec2 grid = vWinUv * vec2(3.0, 3.0);
+  vec2 cell = floor(grid);
+  vec2 f = fract(grid);
+
+  // Classic SF Victorian tall double-hung bay window aperture mask
+  float aperture = smoothstep(0.14, 0.19, f.x) * (1.0 - smoothstep(0.81, 0.86, f.x))
+    * smoothstep(0.10, 0.15, f.y) * (1.0 - smoothstep(0.86, 0.91, f.y));
+  if (aperture < 0.02) discard;
+
+  // Tangent-space 3D room depth ray-box projection
+  vec3 T = a3dSafeNormalize(cross(vec3(0.0, 1.0, 0.0), N), vec3(1.0, 0.0, 0.0));
+  vec3 B = vec3(0.0, 1.0, 0.0);
+  vec3 rayT = vec3(dot(-V, T), dot(-V, B), dot(-V, N));
+  float rdz = min(rayT.z, -0.20);
+  float roomDepth = 0.72;
+  float tBack = -roomDepth / rdz;
+  float tX = rayT.x > 0.001 ? (1.0 - f.x) / rayT.x : (rayT.x < -0.001 ? -f.x / rayT.x : 1e4);
+  float tY = rayT.y > 0.001 ? (1.0 - f.y) / rayT.y : (rayT.y < -0.001 ? -f.y / rayT.y : 1e4);
+  float tMin = min(tBack, min(tX, tY));
+  vec2 hitUv = clamp(f + rayT.xy * tMin, vec2(0.0), vec2(1.0));
+  float depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  float isBack = step(tBack - 0.002, tMin);
+  float isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+
+  float h = a3dHash21(cell + vec2(vWinSeed * 37.0, 11.3));
+  float lit = step(0.30, h);
+  vec3 warmInterior = mix(vec3(0.96, 0.68, 0.34), vec3(1.0, 0.84, 0.58), fract(h * 13.7));
+  float lampHalo = isBack * exp(-dot((hitUv - vec2(0.52, 0.42)) * vec2(2.2, 2.0), (hitUv - vec2(0.52, 0.42)) * vec2(2.2, 2.0)));
+  float shade = mix(0.36, 0.48 + 0.52 * smoothstep(0.1, 0.9, hitUv.y) + lampHalo * 0.65, isBack) + isCeil * 0.45;
+  vec3 roomCol = mix(vec3(0.06, 0.09, 0.13), warmInterior * shade * (0.45 + 0.85 * u_winGlow), lit) * mix(1.0, 0.58, depth01);
+
+  // Sheer lace curtain / venetian blind upper drape + crisp white Victorian sash muntins
+  float curtain = step(0.55, fract(h * 7.9)) * smoothstep(0.56, 0.66, f.y);
+  roomCol = mix(roomCol, roomCol * 0.42 + warmInterior * lit * 0.14, curtain * 0.72);
+  float sashBar = max(1.0 - smoothstep(0.0, 0.045, abs(f.y - 0.52)), 1.0 - smoothstep(0.0, 0.032, abs(f.x - 0.50)));
+  float fres = 0.08 + 0.52 * pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
+  vec3 glassCol = mix(roomCol, vec3(0.42, 0.54, 0.66), fres * 0.48);
+  vec3 col = mix(glassCol, vec3(0.76, 0.74, 0.70) * (0.35 + 0.35 * u_winGlow), sashBar * 0.85);
+  float alpha = aperture * (0.68 + 0.24 * lit);
+  outColor = vec4(a3dFinite(col), alpha);
+}`;
+  const wgslVertex = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct WinVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) world: vec3<f32>,
+  @location(2) n: vec3<f32>,
+  @location(3) seed: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>, ${WGSL_INSTANCE_INPUTS}) -> WinVarying {
+  var out: WinVarying;
+  let instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  let upright = vec3<f32>(a_position.x, a_position.z, 0.0);
+  let w = aura.u_modelMatrix * instanceMatrix * vec4<f32>(upright, 1.0);
+  out.uv = a_uv;
+  out.world = w.xyz;
+  out.n = normalize(a3dMat3Mul(aura.u_modelMatrix, a3dMat3Mul(instanceMatrix, vec3<f32>(0.0, 0.0, 1.0))));
+  out.seed = fract(sin(dot(a_instanceMatrix3.xz, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
+  return out;
+}`);
+  const wgslFragment = wgslStage([WGSL_MATH, WGSL_NOISE], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vWinUv: vec2<f32>,
+  @location(1) vWinWorld: vec3<f32>,
+  @location(2) vWinN: vec3<f32>,
+  @location(3) vWinSeed: f32
+) -> @location(0) vec4<f32> {
+  let N = normalize(vWinN);
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vWinWorld, vec3<f32>(0.0, 0.0, 1.0));
+  let grid = vWinUv * vec2<f32>(3.0, 3.0);
+  let cell = floor(grid);
+  let f = fract(grid);
+
+  let aperture = smoothstep(0.14, 0.19, f.x) * (1.0 - smoothstep(0.81, 0.86, f.x))
+    * smoothstep(0.10, 0.15, f.y) * (1.0 - smoothstep(0.86, 0.91, f.y));
+  if (aperture < 0.02) { discard; }
+
+  let T = a3dSafeNormalize3(cross(vec3<f32>(0.0, 1.0, 0.0), N), vec3<f32>(1.0, 0.0, 0.0));
+  let B = vec3<f32>(0.0, 1.0, 0.0);
+  let rayT = vec3<f32>(dot(-V, T), dot(-V, B), dot(-V, N));
+  let rdz = min(rayT.z, -0.20);
+  let roomDepth = 0.72;
+  let tBack = -roomDepth / rdz;
+  let tX = select(select(1e4, -f.x / rayT.x, rayT.x < -0.001), (1.0 - f.x) / rayT.x, rayT.x > 0.001);
+  let tY = select(select(1e4, -f.y / rayT.y, rayT.y < -0.001), (1.0 - f.y) / rayT.y, rayT.y > 0.001);
+  let tMin = min(tBack, min(tX, tY));
+  let hitUv = clamp(f + rayT.xy * tMin, vec2<f32>(0.0), vec2<f32>(1.0));
+  let depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  let isBack = step(tBack - 0.002, tMin);
+  let isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+
+  let h = a3dHash21(cell + vec2<f32>(vWinSeed * 37.0, 11.3));
+  let lit = step(0.30, h);
+  let warmInterior = mix(vec3<f32>(0.96, 0.68, 0.34), vec3<f32>(1.0, 0.84, 0.58), vec3<f32>(fract(h * 13.7)));
+  let lampD = (hitUv - vec2<f32>(0.52, 0.42)) * vec2<f32>(2.2, 2.0);
+  let lampHalo = isBack * exp(-dot(lampD, lampD));
+  let shade = mix(0.36, 0.48 + 0.52 * smoothstep(0.1, 0.9, hitUv.y) + lampHalo * 0.65, isBack) + isCeil * 0.45;
+  var roomCol = mix(vec3<f32>(0.06, 0.09, 0.13), warmInterior * shade * (0.45 + 0.85 * aura.u_winGlow), vec3<f32>(lit)) * mix(1.0, 0.58, depth01);
+
+  let curtain = step(0.55, fract(h * 7.9)) * smoothstep(0.56, 0.66, f.y);
+  roomCol = mix(roomCol, roomCol * 0.42 + warmInterior * lit * 0.14, vec3<f32>(curtain * 0.72));
+  let sashBar = max(1.0 - smoothstep(0.0, 0.045, abs(f.y - 0.52)), 1.0 - smoothstep(0.0, 0.032, abs(f.x - 0.50)));
+  let fres = 0.08 + 0.52 * a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
+  let glassCol = mix(roomCol, vec3<f32>(0.42, 0.54, 0.66), vec3<f32>(fres * 0.48));
+  let col = mix(glassCol, vec3<f32>(0.76, 0.74, 0.70) * (0.35 + 0.35 * aura.u_winGlow), vec3<f32>(sashBar * 0.85));
+  let alpha = aperture * (0.68 + 0.24 * lit);
+  return vec4<f32>(a3dFinite3(col), alpha);
+}`);
+  return material.custom({
+    glsl: { vertex: glslVertex, fragment: glslFragment },
+    wgsl: { vertex: wgslVertex, fragment: wgslFragment },
+    uniforms: {
+      u_winGlow: { type: "f32", value: glow }
+    },
+    transparent: true,
+    depthWrite: false,
+    side: "double"
+  });
+}
+
+/**
+ * 6.4.0 Subtle neutral cool San Francisco coastal bay mist veils (paired GLSL ES 3.00 + WGSL, zero orange wash).
+ */
+export function sfCoastalMistMaterial(look: SkyLook) {
+  const mistRgb: [number, number, number] =
+    look.id === "night" ? [0.16, 0.24, 0.34]
+      : look.id === "fog" ? [0.68, 0.76, 0.82]
+        : look.id === "noon" ? [0.72, 0.80, 0.88]
+          : [0.62, 0.70, 0.78];
+  const opacity = look.id === "fog" ? 0.26 : look.id === "night" ? 0.14 : 0.16;
+  const glslVertex = `out vec2 vMistUv;
+out float vMistSeed;
+void main() {
+  vMistUv = uv;
+  vMistSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 upright = vec3(position.x, position.z, 0.0);
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * instanceMatrix * vec4(upright, 1.0));
+}`;
+  const glslFragment = `#include <a3d_noise>
+in vec2 vMistUv;
+in float vMistSeed;
+out vec4 outColor;
+void main() {
+  vec2 centered = (vMistUv - 0.5) * 2.0;
+  float edge = (1.0 - smoothstep(0.25, 1.0, length(centered * vec2(1.0, 1.25))));
+  float drift = u_time * 0.035;
+  float wisp = a3dFbm(vMistUv * vec2(2.6, 1.8) + vec2(drift + vMistSeed * 7.0, vMistSeed * 3.0), 3);
+  float alpha = edge * smoothstep(0.25, 0.82, wisp) * u_mistOpacity;
+  outColor = vec4(u_mistTint, alpha);
+}`;
+  const wgslVertex = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct MistVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) seed: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>, ${WGSL_INSTANCE_INPUTS}) -> MistVarying {
+  var out: MistVarying;
+  let instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  out.uv = a_uv;
+  out.seed = fract(sin(dot(a_instanceMatrix3.xz, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+  let upright = vec3<f32>(a_position.x, a_position.z, 0.0);
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * (aura.u_modelMatrix * instanceMatrix * vec4<f32>(upright, 1.0)));
+  return out;
+}`);
+  const wgslFragment = wgslStage([WGSL_NOISE], /* wgsl */ `
+@fragment fn fs_main(@location(0) vMistUv: vec2<f32>, @location(1) vMistSeed: f32) -> @location(0) vec4<f32> {
+  let centered = (vMistUv - vec2<f32>(0.5)) * 2.0;
+  let edge = 1.0 - smoothstep(0.25, 1.0, length(centered * vec2<f32>(1.0, 1.25)));
+  let drift = aura.u_time * 0.035;
+  let wisp = a3dFbm2(vMistUv * vec2<f32>(2.6, 1.8) + vec2<f32>(drift + vMistSeed * 7.0, vMistSeed * 3.0), 3);
+  let alpha = edge * smoothstep(0.25, 0.82, wisp) * aura.u_mistOpacity;
+  return vec4<f32>(aura.u_mistTint, alpha);
+}`);
+  return material.custom({
+    glsl: { vertex: glslVertex, fragment: glslFragment },
+    wgsl: { vertex: wgslVertex, fragment: wgslFragment },
+    uniforms: {
+      u_mistTint: { type: "vec3", value: mistRgb },
+      u_mistOpacity: { type: "f32", value: opacity }
+    },
+    transparent: true,
+    depthWrite: false,
+    side: "double"
+  });
+}
+
 export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly motionOk?: boolean } = {}): ReturnType<typeof scene> {
   const w = WEATHER[weather];
   const look = SKY_LOOKS[weather];
@@ -559,8 +926,9 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
     "sf-sidewalk-left": [8.5, 0.18, 420],
     "sf-sidewalk-right": [8.5, 0.18, 420]
   };
+  const sfAsphaltMat = sfAsphaltMaterial(look);
   const stripMat = (id: string) =>
-    id === "sf-avenue-asphalt" ? material.pbr({ color: look.street.asphalt.color, roughness: look.street.asphalt.roughness, metalness: 0.08 })
+    id === "sf-avenue-asphalt" ? sfAsphaltMat
       : id.startsWith("sf-wet-gutter") ? wetGutterMat
         : id.startsWith("sf-center-yellow") ? yellowMat
           : id.startsWith("sf-cable-rail") ? brassRailMat
@@ -643,6 +1011,27 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
       buildingNode(specR, `sf-bldg-r-${i}`, layR, look, layR.centerX, bz, i * 2 + 1)
     ]);
   }
+  // 5a. 6.4.0: Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interior panels + subtle neutral cool SF coastal bay mist
+  s.addMany([
+    instances.plane({
+      name: "sf-victorian-windows",
+      size: [11.5, 1, 11.2],
+      material: victorianParallaxWindowMaterial(look),
+      castShadow: false,
+      receiveShadow: false,
+      transforms: pool(BUILDING_PAIRS * 2)
+    }).runtime(game.runtimeNode("sf-victorian-windows")),
+    instances.plane({
+      name: "sf-coastal-mist",
+      size: [92, 1, 22],
+      material: sfCoastalMistMaterial(look),
+      castShadow: false,
+      receiveShadow: false,
+      transforms: Array.from({ length: 10 }, (_, i) => ({
+        position: [((i % 5) - 2) * 58 + (i >= 5 ? 24 : -14), 8 + (i % 3) * 4.5, -185 - i * 13] as [number, number, number]
+      }))
+    })
+  ]);
 
   // 5b. GD-19 dressing: trolley catenary, procedural parked cars on the cross streets, SDF street-name signs (text = HUD cross street).
   const wireMat = material.pbr({ color: "#15181c", metalness: 0.4, roughness: 0.6, clearcoat: 0, sheen: 0 });

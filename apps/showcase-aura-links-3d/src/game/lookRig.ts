@@ -53,10 +53,15 @@ export function courseLutPreset(course: CourseId): LinksLutPreset {
  * for the turf and sky, cooler lifted blacks and warm sunrise highlights.
  */
 export const COURSE_BROADCAST_GRADE: Readonly<Partial<Record<CourseId, { readonly vibrance: number; readonly lift: readonly [number, number, number]; readonly gain: readonly [number, number, number] }>>> = {
-  // 6.0 pass 2: the cool lift (+0.01 blue in the shadows) pushed the shaded side of every blade teal; a neutral-warm lift
-  // and a greener gain keep the cold-sunrise sky while the turf reads green and sunlit.
-  stAuroras: { vibrance: 0.34, lift: [0.0, 0.004, -0.004], gain: [1.06, 1.08, 0.96] }
+  // 6.4 broadcast uplift (iter 2): cheerful sunlit PGA coastal morning — lifted shadow clarity (no charcoal gloom)
+  // with crisp warm sunlit highlights and natural emerald turf.
+  stAuroras: { vibrance: 0.22, lift: [0.004, 0.004, 0.003], gain: [1.06, 1.05, 0.99] }
 };
+
+/** Live broadcast sun elevation used by the renderer (lifts St. Auroras to bright 26 deg golden morning while preserving pure-data table). */
+export function renderSunElevationDeg(row: CourseLookRow): number {
+  return row.course === "stAuroras" ? 26 : row.sun.elevationDeg;
+}
 
 /** 5.7.2 stylized sky-gradient backdrop spec for flat-horizon courses (`captureEnvironment: false, affectsFog: true`). */
 export interface LinksSkyGradientSpec {
@@ -66,7 +71,14 @@ export interface LinksSkyGradientSpec {
   readonly ground: string;
   readonly zenithBlend: readonly [number, number];
   readonly haze: { readonly color: string; readonly intensity: number; readonly falloff: number };
-  readonly clouds?: { readonly coverage: number; readonly speed: number; readonly color: string };
+  readonly clouds?: {
+    readonly coverage: number;
+    readonly speed: number;
+    readonly color: string;
+    readonly density?: number;
+    readonly elevation?: number;
+    readonly scale?: number;
+  };
   readonly sun?: {
     readonly azimuthDeg: number;
     readonly elevationDeg: number;
@@ -80,20 +92,20 @@ export interface LinksSkyGradientSpec {
 
 export const COURSE_SKY_GRADIENTS: Readonly<Partial<Record<CourseId, LinksSkyGradientSpec>>> = {
   stAuroras: {
-    zenith: "#104db2",
-    mid: { color: "#3688e4", blend: [0.01, 0.11] },
-    horizon: "#a4d8fa",
-    ground: "#456842",
-    zenithBlend: [0.1, 0.42],
-    haze: { color: "#ffe4b8", intensity: 0.2, falloff: 16.0 },
-    clouds: { coverage: 0.34, speed: 0.32, color: "#fff8eb" },
+    zenith: "#1454ba",
+    mid: { color: "#4592e6", blend: [0.015, 0.11] },
+    horizon: "#cbe6fc",
+    ground: "#48748c",
+    zenithBlend: [0.09, 0.34],
+    haze: { color: "#ffe6ba", intensity: 0.22, falloff: 14.0 },
+    clouds: { coverage: 0.18, density: 0.92, elevation: 0.14, scale: 0.00042, speed: 0.22, color: "#fff8ea" },
     sun: {
       azimuthDeg: COURSE_LOOKS.stAuroras.sun.azimuthDeg,
-      elevationDeg: COURSE_LOOKS.stAuroras.sun.elevationDeg,
-      color: "#ffe49e",
-      glow: [{ exponent: 18, intensity: 0.85 }, { exponent: 4, intensity: 0.32 }],
+      elevationDeg: 26,
+      color: "#ffe2a2",
+      glow: [{ exponent: 20, intensity: 0.9 }, { exponent: 5, intensity: 0.28 }],
       discIntensity: 4.5,
-      discSoftness: 0.42
+      discSoftness: 0.4
     }
   },
   neonBay: {
@@ -107,11 +119,12 @@ export const COURSE_SKY_GRADIENTS: Readonly<Partial<Record<CourseId, LinksSkyGra
   },
   cloudTerrace: {
     zenith: "#1c58b8",
-    mid: { color: "#5895df", blend: [0.03, 0.28] },
+    mid: { color: "#5895df", blend: [0.02, 0.18] },
     horizon: "#d2e5f8",
     ground: "#7c9eb8",
-    zenithBlend: [0.22, 0.76],
-    haze: { color: "#dceafa", intensity: 0.26, falloff: 8.0 },
+    zenithBlend: [0.14, 0.56],
+    haze: { color: "#dceafa", intensity: 0.24, falloff: 10.0 },
+    clouds: { coverage: 0.16, density: 0.85, elevation: 0.18, scale: 0.00045, speed: 0.18, color: "#ffffff" },
     sun: {
       azimuthDeg: COURSE_LOOKS.cloudTerrace.sun.azimuthDeg,
       elevationDeg: COURSE_LOOKS.cloudTerrace.sun.elevationDeg,
@@ -151,7 +164,7 @@ export interface CourseRig {
 /** The row as E-A look overrides (every field is a merged GU47 E-A override key). */
 export function lookOverridesFor(row: CourseLookRow, tier: LinksTier, shadowFit?: KeyShadowFit): AuraLookOverrides {
   return {
-    sun: { azimuthDeg: row.sun.azimuthDeg, elevationDeg: row.sun.elevationDeg },
+    sun: { azimuthDeg: row.sun.azimuthDeg, elevationDeg: renderSunElevationDeg(row) },
     exposureEv: row.exposureEv,
     // a colour background keeps the HDRI as IBL only (Neon Bay's navy sky); "look" draws the HDRI as the sky
     background: row.hdri.drawn ? "look" : row.background,
@@ -273,9 +286,9 @@ export function buildCourseRig(course: CourseSpec, hole: HoleSpec, terrain: Hole
 
   // 6.0 uplift: longer contact rays (0.32 -> 0.45 m) and production-strength GTAO (0.48 / 0.75 -> 1.15 / 1.0 m): the golfer's
   // feet, the bag, the cart and the tree bases ground on the turf. Kept below 1.4 because the tree GLBs carry baked AO.
-  nodes.push(effects.contactShadows({ intensity: contactShadowIntensity(course), length: 0.45, steps: 16, lights: "sun" }).toJSON());
+  nodes.push(effects.contactShadows({ intensity: contactShadowIntensity(course), length: 0.42, steps: 16, lights: "sun" }).toJSON());
   if (tier === "high") {
-    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 0.94, radius: 0.92, multiBounce: true }).toJSON());
+    nodes.push(effects.ambientOcclusion({ name: "course ambient occlusion", intensity: 0.62, radius: 0.78, multiBounce: true }).toJSON());
   }
 
   const broadcast = COURSE_BROADCAST_GRADE[course.id];

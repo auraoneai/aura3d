@@ -40,7 +40,15 @@ import {
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 import { shadeMaterial } from "./shade";
 import { planAutopilot, planGamble, planSurvival, type ApPlan, type ApRules, type ApStep } from "./autopilot";
-import { broadcastCrispLutAsset, flipbookQuadMaterial, lavaMagmaMaterial, riverWaterMaterial } from "./surfaceShaders";
+import {
+  broadcastCrispLutAsset,
+  createCrossHopPetalsNode,
+  dampAsphaltMaterial,
+  flipbookQuadMaterial,
+  lavaMagmaMaterial,
+  neonBuildingParallaxMaterial,
+  riverWaterMaterial
+} from "./surfaceShaders";
 
 // ---------------- pool capacities ----------------
 const CAP = {
@@ -1202,7 +1210,8 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
     idolPool("treeB", "d-trees-blossom", "pool-treeB", pad(CAP.treeB), { castShadow: rich }),
     idolPool("bush", "d-bushes", "pool-bush", pad(CAP.bush), { castShadow: false }),
     instances.custom(buildRailTrackStripSpec(STRIP_W), { name: "m-rail-tracks", material: material.pbr({ color: "#ffffff", roughness: 0.42, metalness: 0.34, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.railTrack), castShadow: false, receiveShadow: true }).runtime(game.runtimeNode("pool-railTrack")),
-    instances.custom(buildVergeArchitectureSpec(), { name: "d-b", material: detailMat, transforms: pad(CAP.dressB), castShadow: rich, receiveShadow: true }).runtime(game.runtimeNode("pool-dressb")),
+    instances.custom(buildVergeArchitectureSpec(), { name: "d-b", material: rich ? neonBuildingParallaxMaterial() : detailMat, transforms: pad(CAP.dressB), castShadow: rich, receiveShadow: true }).runtime(game.runtimeNode("pool-dressb")),
+    createCrossHopPetalsNode(reducedMotion ? 0.3 : 1),
     buildIdolCritterNode("hop", { name: "player", targetHeight: 1.05, castShadow: true })
       .position(0, 0.12, 0)
       .rotate(0, Math.PI, 0)
@@ -1275,20 +1284,19 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
   if (!diorama && lookMode === "vivid") {
     out.push(
       instances.roundedBox({ name: "s-felt", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.92, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.felt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-felt")),
-      instances.box({ name: "s-asphalt", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.84, metalness: 0.02, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
+      instances.box({ name: "s-asphalt", size: [1, 1, 1], material: dampAsphaltMaterial(), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
       instances.box({ name: "v-water", size: [1, 1, 1], material: riverWaterMaterial(), transforms: pad(CAP.water), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-water")),
       instances.box({ name: "s-gravel", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.95, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.gravel), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-gravel")),
       instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
     );
   }
   if (diorama) {
-    const L0 = THEME_LOOKS[0]!;
     out.push(
       instances.roundedBox({ name: "s-felt", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.93, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.felt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-felt")),
-      instances.box({ name: "s-asphalt", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.88, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
+      instances.box({ name: "s-asphalt", size: [1, 1, 1], material: dampAsphaltMaterial(), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
       instances.box({ name: "s-water", size: [1, 1, 1], material: riverWaterMaterial(), transforms: pad(CAP.water), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-water")),
       instances.box({ name: "s-gravel", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.97, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.gravel), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-gravel")),
-      instances.box({ name: "s-lava", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", emissive: "#ff6a2a", emissiveIntensity: L0.surfaces.lavaEmissive, roughness: 0.6, clearcoat: 0, sheen: 0, practical: true }), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false, instanceColorTarget: "both" }).runtime(game.runtimeNode("pool-lava"))
+      instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
     );
   }
   return out;
@@ -2353,6 +2361,8 @@ export function syncVisuals(alpha = 1): void {
     if (floor) floor.setPosition(px * 0.3, FLOOR_Y, pz - 20);
     const amb = nodes.get("ambient");
     if (amb) amb.setPosition(px, 2.2, pz - 5);
+    const petals = nodes.get("crosshop-drifting-petals");
+    if (petals) petals.setPosition(px * 0.4, 0, pz - 3);
   } catch { /* no-op */ }
 
   // hawk + idle-hawk ground shadow circle + flashing red rail light cone

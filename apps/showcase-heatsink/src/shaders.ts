@@ -219,12 +219,14 @@ export function quantisedHeat(heat01: number): number {
  */
 const SKYLINE_VERTEX_GLSL = `out vec3 vTdBox;
 out vec3 vTdN;
+out vec3 vTdLocalN;
 out vec2 vTdSeed;
 out vec3 vTdWorld;
 void main() {
   vec3 s = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vTdBox = position * s + vec3(0.0, 0.5 * s.y, 0.0);
   vTdN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * normal));
+  vTdLocalN = normalize(normal);
   vTdSeed = instanceMatrix[3].xz;
   vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vTdWorld = world.xyz;
@@ -234,6 +236,7 @@ void main() {
 export const SKYLINE_FRAGMENT_GLSL = `#include <a3d_ssr>
 in vec3 vTdBox;
 in vec3 vTdN;
+in vec3 vTdLocalN;
 in vec2 vTdSeed;
 in vec3 vTdWorld;
 out vec4 outColor;
@@ -243,44 +246,98 @@ void main() {
   vec3 V = normalize(cameraPosition - vTdWorld);
   float v = vTdBox.y;
   float hNorm = smoothstep(0.0, 110.0, v);
-  vec3 body = u_body * mix(0.85, 1.35, hNorm);
-  float fresnel = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 2.6);
-  vec3 glassSheen = u_skySheen * fresnel * (0.25 + 0.75 * hNorm);
-  vec3 color = body + glassSheen + u_foot * exp(-v / 15.0);
+  vec3 body = u_body * mix(0.72, 1.18, hNorm);
+  float fresnel = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 3.0);
+  vec3 glassSheen = u_skySheen * fresnel * (0.30 + 0.85 * hNorm);
+  vec3 color = body + glassSheen + u_foot * exp(-v / 16.0);
   float ssrRough = 0.72;
   if (abs(n.y) < 0.5) {
-    float u = abs(n.z) > 0.5 ? vTdBox.x : vTdBox.z;
+    float u = abs(vTdLocalN.z) > 0.5 ? vTdBox.x : vTdBox.z;
     vec2 cell = vec2(u / u_cell.x, (v - 2.0) / u_cell.y);
     vec2 id = floor(cell);
     vec2 f = fract(cell);
-    float mullion = (1.0 - step(0.08, f.x) * step(f.x, 0.92)) + (1.0 - step(0.12, f.y) * step(f.y, 0.88));
-    color *= 1.0 - 0.32 * clamp(mullion, 0.0, 1.0);
-    float pane = step(0.14, f.x) * step(f.x, 0.86) * step(0.20, f.y) * step(f.y, 0.82) * step(0.0, cell.y);
-    ssrRough = mix(0.45, 0.16, pane * (1.0 - clamp(mullion, 0.0, 1.0)));
+
+    // Architectural mullions & structural floor slabs (recessed dark anodised frame)
+    float mullX = 1.0 - smoothstep(0.0, 0.07, f.x) * (1.0 - smoothstep(0.93, 1.0, f.x));
+    float mullY = 1.0 - smoothstep(0.0, 0.11, f.y) * (1.0 - smoothstep(0.90, 1.0, f.y));
+    float subMull = (1.0 - smoothstep(0.0, 0.032, abs(f.x - 0.5))) * 0.55;
+    float frame = clamp(max(max(mullX, mullY), subMull), 0.0, 1.0);
+    float paneMask = (1.0 - frame) * step(0.0, cell.y);
+    ssrRough = mix(0.46, 0.14, paneMask);
+
+    // 3D parallax cyberpunk apartment/office room interior ray-box projection
+    vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
+    vec3 B = vec3(0.0, 1.0, 0.0);
+    vec3 rayT = vec3(dot(-V, T), dot(-V, B), dot(-V, n));
+    float rdz = min(rayT.z, -0.18);
+    float roomDepth = 0.76;
+    float tBack = -roomDepth / rdz;
+    float tX = rayT.x > 0.001 ? (1.0 - f.x) / rayT.x : (rayT.x < -0.001 ? -f.x / rayT.x : 1e4);
+    float tY = rayT.y > 0.001 ? (1.0 - f.y) / rayT.y : (rayT.y < -0.001 ? -f.y / rayT.y : 1e4);
+    float tMin = min(tBack, min(tX, tY));
+    vec2 hitUv = clamp(f + rayT.xy * tMin, vec2(0.0), vec2(1.0));
+    float depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+    float isBack = step(tBack - 0.002, tMin);
+    float isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+    float isFloor = (1.0 - isBack) * step(tY - 0.002, tMin) * step(rayT.y, 0.0);
+
     float floorBand = step(0.76, tdCellHash(vec2(id.y * 0.71, vTdSeed.x * 0.19 + vTdSeed.y * 0.13)));
     float pick = tdCellHash(id + vTdSeed * 0.173 + n.xz * 7.1);
-    float lit = max(step(1.0 - u_lit, pick), floorBand * step(0.35, pick));
-    float tone = tdCellHash(id.yx * 1.7 + vTdSeed * 0.311);
-    float interiorGrad = 0.55 + 0.45 * smoothstep(0.2, 0.82, f.y);
-    vec3 window = mix(u_window, u_window2, tone) * u_glow * interiorGrad * (0.55 + 0.45 * fract(pick * 13.0));
-    color += window * pane * lit;
+    float pick2 = tdCellHash(id.yx * 1.7 + vTdSeed * 0.311);
+    float lit = max(step(1.0 - u_lit, pick), floorBand * step(0.38, pick));
+
+    // Warm foundry amber + cool cyberpunk cyan room hues (zero blown-out flat white stickers)
+    vec3 warmAmber = mix(u_window, vec3(1.0, 0.56, 0.18), 0.38);
+    vec3 coolCyan = mix(u_window2, vec3(0.08, 0.76, 1.0), 0.68);
+    vec3 roomHue = mix(warmAmber, coolCyan, step(0.56, pick2));
+
+    // Interior lighting: glowing recessed ceiling light bar, back-wall monitor glow, desk silhouette & depth AO
+    float ceilBar = isCeil * smoothstep(0.16, 0.32, hitUv.x) * (1.0 - smoothstep(0.68, 0.84, hitUv.x));
+    float deskSil = isBack * step(hitUv.y, 0.28 + 0.14 * pick2) * step(0.24, fract(hitUv.x * 2.2 + pick));
+    float backShade = (0.42 + 0.58 * smoothstep(0.1, 0.9, hitUv.y)) * (1.0 - 0.55 * deskSil);
+    float roomShade = mix(0.38, backShade, isBack) + isCeil * (0.55 + 0.95 * ceilBar) + isFloor * 0.22;
+    float depthAo = mix(0.95, 0.52, depth01);
+
+    // Partial horizontal venetian blinds on ~44% of bays
+    float hasBlinds = step(0.56, fract(pick * 23.7));
+    float blindDrop = 0.44 + 0.40 * pick2;
+    float blindMask = hasBlinds * step(blindDrop, f.y);
+    float blindSlats = 0.68 + 0.32 * sin(f.y * 58.0);
+
+    vec3 darkRoom = body * (0.36 + 0.24 * (1.0 - depth01)) + glassSheen * 0.65;
+    vec3 litRoom = roomHue * (min(u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0));
+    vec3 bayColor = mix(darkRoom, litRoom + glassSheen * 0.32, lit);
+    bayColor = mix(bayColor, bayColor * 0.30 * blindSlats + roomHue * lit * 0.10, blindMask);
+
+    vec3 frameColor = body * 0.45 + glassSheen * 0.18 + u_foot * exp(-v / 16.0) * 0.6;
+    color = mix(frameColor, bayColor, paneMask);
+
+    // Glowing cyberpunk neon signage strips (vertical edge totems & horizontal mid-tower ledges)
+    float towerHash = tdCellHash(vTdSeed * 0.073 + vec2(3.1, 9.7));
+    float neonVert = step(0.42, towerHash) * (1.0 - smoothstep(0.0, 0.38, abs(fract(u / 16.0) - 0.08))) * smoothstep(12.0, 22.0, v) * (1.0 - smoothstep(56.0, 74.0, v));
+    float neonHoriz = step(0.32, fract(towerHash * 7.3)) * (1.0 - smoothstep(0.0, 0.26, abs(v - (16.0 + floor(towerHash * 5.0) * 8.0)))) * step(0.18, fract(u / 14.0)) * step(fract(u / 14.0), 0.82);
+    vec3 neonTint = mix(vec3(0.08, 0.92, 1.35), mix(vec3(1.35, 0.18, 0.62), vec3(1.45, 0.56, 0.10), step(0.66, fract(towerHash * 3.7))), step(0.38, fract(towerHash * 5.1)));
+    color += neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4);
+
+    // Rooftop aviation & penthouse accent line
     float crown = smoothstep(52.0, 96.0, v) * step(0.92, fract(v / 32.0)) * step(0.82, abs(fract(u / 18.0) - 0.5) * 2.0);
-    color += vec3(2.6, 0.28, 0.12) * crown;
+    color += vec3(2.2, 0.28, 0.14) * crown;
   } else {
-    color *= 0.52;
+    color *= 0.48;
   }
   a3dWriteSsrMaterial(n, vTdWorld, ssrRough);
   outColor = vec4(color, 1.0);
 }`;
 
-/** A3/W6: WGSL twin of the skyline facade (see the note above `INSTANCED_VERTEX_WGSL`). */
+/** A3/W6 + 6.4.0: WGSL twin of the 3D parallax cyberpunk skyline facade. */
 const SKYLINE_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct SkylineVarying {
   @builtin(position) position: vec4<f32>,
   @location(0) box: vec3<f32>,
   @location(1) n: vec3<f32>,
-  @location(2) seed: vec2<f32>,
-  @location(3) world: vec3<f32>,
+  @location(2) localN: vec3<f32>,
+  @location(3) seed: vec2<f32>,
+  @location(4) world: vec3<f32>,
 };
 @vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, ${WGSL_INSTANCE_INPUTS}) -> SkylineVarying {
   var out: SkylineVarying;
@@ -288,6 +345,7 @@ struct SkylineVarying {
   out.box = a_position * s + vec3<f32>(0.0, 0.5 * s.y, 0.0);
   let instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
   out.n = normalize(a3dMat3Mul(aura.u_modelMatrix, a3dMat3Mul(instanceMatrix, a_normal)));
+  out.localN = normalize(a_normal);
   out.seed = a_instanceMatrix3.xz;
   let world = aura.u_modelMatrix * instanceMatrix * vec4<f32>(a_position, 1.0);
   out.world = world.xyz;
@@ -297,36 +355,89 @@ struct SkylineVarying {
 
 const SKYLINE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
 fn tdCellHash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453); }
-@fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) vTdBox: vec3<f32>, @location(1) vTdN: vec3<f32>, @location(2) vTdSeed: vec2<f32>, @location(3) vTdWorld: vec3<f32>) -> @location(0) vec4<f32> {
+@fragment fn fs_main(
+  @builtin(position) fragCoord: vec4<f32>,
+  @location(0) vTdBox: vec3<f32>,
+  @location(1) vTdN: vec3<f32>,
+  @location(2) vTdLocalN: vec3<f32>,
+  @location(3) vTdSeed: vec2<f32>,
+  @location(4) vTdWorld: vec3<f32>
+) -> @location(0) vec4<f32> {
   let n = normalize(vTdN);
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vTdWorld, vec3<f32>(0.0, 0.0, 1.0));
   let v = vTdBox.y;
   let hNorm = smoothstep(0.0, 110.0, v);
-  let body = aura.u_body * mix(0.85, 1.35, hNorm);
-  let fresnel = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 2.6);
-  let glassSheen = aura.u_skySheen * fresnel * (0.25 + 0.75 * hNorm);
-  var color = body + glassSheen + aura.u_foot * exp(-v / 15.0);
+  let body = aura.u_body * mix(0.72, 1.18, hNorm);
+  let fresnel = a3dPow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 3.0);
+  let glassSheen = aura.u_skySheen * fresnel * (0.30 + 0.85 * hNorm);
+  var color = body + glassSheen + aura.u_foot * exp(-v / 16.0);
   var ssrRough = 0.72;
   if (abs(n.y) < 0.5) {
-    let u = select(vTdBox.z, vTdBox.x, abs(n.z) > 0.5);
+    let u = select(vTdBox.z, vTdBox.x, abs(vTdLocalN.z) > 0.5);
     let cell = vec2<f32>(u / aura.u_cell.x, (v - 2.0) / aura.u_cell.y);
     let id = floor(cell);
     let f = fract(cell);
-    let mullion = (1.0 - step(0.08, f.x) * step(f.x, 0.92)) + (1.0 - step(0.12, f.y) * step(f.y, 0.88));
-    color = color * (1.0 - 0.32 * clamp(mullion, 0.0, 1.0));
-    let pane = step(0.14, f.x) * step(f.x, 0.86) * step(0.20, f.y) * step(f.y, 0.82) * step(0.0, cell.y);
-    ssrRough = mix(0.45, 0.16, pane * (1.0 - clamp(mullion, 0.0, 1.0)));
+
+    let mullX = 1.0 - smoothstep(0.0, 0.07, f.x) * (1.0 - smoothstep(0.93, 1.0, f.x));
+    let mullY = 1.0 - smoothstep(0.0, 0.11, f.y) * (1.0 - smoothstep(0.90, 1.0, f.y));
+    let subMull = (1.0 - smoothstep(0.0, 0.032, abs(f.x - 0.5))) * 0.55;
+    let frameMask = clamp(max(max(mullX, mullY), subMull), 0.0, 1.0);
+    let paneMask = (1.0 - frameMask) * step(0.0, cell.y);
+    ssrRough = mix(0.46, 0.14, paneMask);
+
+    let T = a3dSafeNormalize3(cross(vec3<f32>(0.0, 1.0, 0.0), n), vec3<f32>(1.0, 0.0, 0.0));
+    let B = vec3<f32>(0.0, 1.0, 0.0);
+    let rayT = vec3<f32>(dot(-V, T), dot(-V, B), dot(-V, n));
+    let rdz = min(rayT.z, -0.18);
+    let roomDepth = 0.76;
+    let tBack = -roomDepth / rdz;
+    let tX = select(select(1e4, -f.x / rayT.x, rayT.x < -0.001), (1.0 - f.x) / rayT.x, rayT.x > 0.001);
+    let tY = select(select(1e4, -f.y / rayT.y, rayT.y < -0.001), (1.0 - f.y) / rayT.y, rayT.y > 0.001);
+    let tMin = min(tBack, min(tX, tY));
+    let hitUv = clamp(f + rayT.xy * tMin, vec2<f32>(0.0), vec2<f32>(1.0));
+    let depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+    let isBack = step(tBack - 0.002, tMin);
+    let isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+    let isFloor = (1.0 - isBack) * step(tY - 0.002, tMin) * step(rayT.y, 0.0);
+
     let floorBand = step(0.76, tdCellHash(vec2<f32>(id.y * 0.71, vTdSeed.x * 0.19 + vTdSeed.y * 0.13)));
     let pick = tdCellHash(id + vTdSeed * 0.173 + n.xz * 7.1);
-    let lit = max(step(1.0 - aura.u_lit, pick), floorBand * step(0.35, pick));
-    let tone = tdCellHash(id.yx * 1.7 + vTdSeed * 0.311);
-    let interiorGrad = 0.55 + 0.45 * smoothstep(0.2, 0.82, f.y);
-    let window = mix(aura.u_window, aura.u_window2, vec3<f32>(tone)) * aura.u_glow * interiorGrad * (0.55 + 0.45 * fract(pick * 13.0));
-    color = color + window * pane * lit;
+    let pick2 = tdCellHash(id.yx * 1.7 + vTdSeed * 0.311);
+    let lit = max(step(1.0 - aura.u_lit, pick), floorBand * step(0.38, pick));
+
+    let warmAmber = mix(aura.u_window, vec3<f32>(1.0, 0.56, 0.18), 0.38);
+    let coolCyan = mix(aura.u_window2, vec3<f32>(0.08, 0.76, 1.0), 0.68);
+    let roomHue = mix(warmAmber, coolCyan, step(0.56, pick2));
+
+    let ceilBar = isCeil * smoothstep(0.16, 0.32, hitUv.x) * (1.0 - smoothstep(0.68, 0.84, hitUv.x));
+    let deskSil = isBack * step(hitUv.y, 0.28 + 0.14 * pick2) * step(0.24, fract(hitUv.x * 2.2 + pick));
+    let backShade = (0.42 + 0.58 * smoothstep(0.1, 0.9, hitUv.y)) * (1.0 - 0.55 * deskSil);
+    let roomShade = mix(0.38, backShade, isBack) + isCeil * (0.55 + 0.95 * ceilBar) + isFloor * 0.22;
+    let depthAo = mix(0.95, 0.52, depth01);
+
+    let hasBlinds = step(0.56, fract(pick * 23.7));
+    let blindDrop = 0.44 + 0.40 * pick2;
+    let blindMask = hasBlinds * step(blindDrop, f.y);
+    let blindSlats = 0.68 + 0.32 * sin(f.y * 58.0);
+
+    let darkRoom = body * (0.36 + 0.24 * (1.0 - depth01)) + glassSheen * 0.65;
+    let litRoom = roomHue * (min(aura.u_glow, 2.2) * 0.44) * roomShade * depthAo * (0.62 + 0.38 * fract(pick * 13.0));
+    var bayColor = mix(darkRoom, litRoom + glassSheen * 0.32, vec3<f32>(lit));
+    bayColor = mix(bayColor, bayColor * 0.30 * blindSlats + roomHue * lit * 0.10, vec3<f32>(blindMask));
+
+    let frameColor = body * 0.45 + glassSheen * 0.18 + aura.u_foot * exp(-v / 16.0) * 0.6;
+    color = mix(frameColor, bayColor, vec3<f32>(paneMask));
+
+    let towerHash = tdCellHash(vTdSeed * 0.073 + vec2<f32>(3.1, 9.7));
+    let neonVert = step(0.42, towerHash) * (1.0 - smoothstep(0.0, 0.38, abs(fract(u / 16.0) - 0.08))) * smoothstep(12.0, 22.0, v) * (1.0 - smoothstep(56.0, 74.0, v));
+    let neonHoriz = step(0.32, fract(towerHash * 7.3)) * (1.0 - smoothstep(0.0, 0.26, abs(v - (16.0 + floor(towerHash * 5.0) * 8.0)))) * step(0.18, fract(u / 14.0)) * step(fract(u / 14.0), 0.82);
+    let neonTint = mix(vec3<f32>(0.08, 0.92, 1.35), mix(vec3<f32>(1.35, 0.18, 0.62), vec3<f32>(1.45, 0.56, 0.10), vec3<f32>(step(0.66, fract(towerHash * 3.7)))), vec3<f32>(step(0.38, fract(towerHash * 5.1))));
+    color = color + neonTint * clamp(neonVert * 0.85 + neonHoriz * 1.15, 0.0, 1.4);
+
     let crown = smoothstep(52.0, 96.0, v) * step(0.92, fract(v / 32.0)) * step(0.82, abs(fract(u / 18.0) - 0.5) * 2.0);
-    color = color + vec3<f32>(2.6, 0.28, 0.12) * crown;
+    color = color + vec3<f32>(2.2, 0.28, 0.14) * crown;
   } else {
-    color = color * 0.52;
+    color = color * 0.48;
   }
   a3dWriteSsrMaterial(n, vTdWorld, ssrRough);
   return vec4<f32>(a3dApplyEnvironmentFog(color, vTdWorld, fragCoord.xy), 1.0);
@@ -642,6 +753,154 @@ export function flipbookBurstMaterial(flipbookTexture: AuraTextureRef): AuraMate
     uniforms: {
       flipbookMap: { type: "texture2d", value: flipbookTexture },
       [FLIPBOOK_BURST_UNIFORM]: { type: "vec4", value: [0, 0, 2.4, 0] }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: "additive",
+    side: "double"
+  });
+}
+
+/**
+ * 6.4.0 Slanted backlit falling rain streaks (paired GLSL ES 3.00 + WGSL): GPU-animated falling rain curtains angled
+ * into the crosswind and softly backlit by sodium lamps & neon towers over the wet Megacity causeway.
+ */
+const RAIN_CURTAIN_VERTEX_GLSL = `out vec2 vRainUv;
+out vec3 vRainWorld;
+out float vRainSeed;
+void main() {
+  vRainUv = uv;
+  vec3 center = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vRainSeed = fract(sin(dot(center.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = mod(u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * u_motion;
+  float fallY = mod(vRainSeed * 18.0 - t * (19.0 + 7.0 * vRainSeed), 18.0);
+  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 wp = vec3(center.x, fallY + 0.6, center.z) + camRight * position.x + vec3(0.14, 1.0, 0.0) * position.z;
+  vRainWorld = wp;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`;
+
+export const RAIN_CURTAIN_FRAGMENT_GLSL = `in vec2 vRainUv;
+in vec3 vRainWorld;
+in float vRainSeed;
+out vec4 outColor;
+void main() {
+  float across = 1.0 - smoothstep(0.0, 0.48, abs(vRainUv.x - 0.5));
+  float along = smoothstep(0.0, 0.22, vRainUv.y) * (1.0 - smoothstep(0.68, 1.0, vRainUv.y));
+  float dist = length(cameraPosition - vRainWorld);
+  float distFade = smoothstep(2.5, 9.0, dist) * (1.0 - smoothstep(42.0, 95.0, dist));
+  float deckFade = smoothstep(0.15, 1.4, vRainWorld.y);
+  vec3 tint = mix(vec3(0.45, 0.78, 1.15), vec3(1.10, 0.68, 0.34), smoothstep(0.55, 0.92, vRainSeed));
+  float a = across * along * distFade * deckFade * u_rainAlpha;
+  outColor = vec4(tint * a * 1.45, a);
+}`;
+
+const RAIN_CURTAIN_VERTEX_WGSL = wgslStage([WGSL_CLIP, WGSL_MATH], /* wgsl */ `
+struct RainCurtainVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) world: vec3<f32>,
+  @location(2) seed: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(2) a_uv: vec2<f32>, ${WGSL_INSTANCE_INPUTS}) -> RainCurtainVarying {
+  var out: RainCurtainVarying;
+  let instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  let center = (aura.u_modelMatrix * instanceMatrix * vec4<f32>(0.0, 0.0, 0.0, 1.0)).xyz;
+  let seed = fract(sin(dot(center.xz, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+  out.uv = a_uv;
+  out.seed = seed;
+  let t = a3dModF(aura.u_time, ${MOLTEN_TIME_WRAP.toFixed(1)}) * aura.u_motion;
+  let fallY = a3dModF(seed * 18.0 - t * (19.0 + 7.0 * seed), 18.0);
+  let camRight = vec3<f32>(aura.u_viewMatrix[0][0], aura.u_viewMatrix[1][0], aura.u_viewMatrix[2][0]);
+  let wp = vec3<f32>(center.x, fallY + 0.6, center.z) + camRight * a_position.x + vec3<f32>(0.14, 1.0, 0.0) * a_position.z;
+  out.world = wp;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(wp, 1.0));
+  return out;
+}`);
+
+const RAIN_CURTAIN_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+@fragment fn fs_main(@location(0) vRainUv: vec2<f32>, @location(1) vRainWorld: vec3<f32>, @location(2) vRainSeed: f32) -> @location(0) vec4<f32> {
+  let across = 1.0 - smoothstep(0.0, 0.48, abs(vRainUv.x - 0.5));
+  let along = smoothstep(0.0, 0.22, vRainUv.y) * (1.0 - smoothstep(0.68, 1.0, vRainUv.y));
+  let dist = length(aura.u_cameraPosition - vRainWorld);
+  let distFade = smoothstep(2.5, 9.0, dist) * (1.0 - smoothstep(42.0, 95.0, dist));
+  let deckFade = smoothstep(0.15, 1.4, vRainWorld.y);
+  let tint = mix(vec3<f32>(0.45, 0.78, 1.15), vec3<f32>(1.10, 0.68, 0.34), vec3<f32>(smoothstep(0.55, 0.92, vRainSeed)));
+  let a = across * along * distFade * deckFade * aura.u_rainAlpha;
+  return vec4<f32>(tint * a * 1.45, a);
+}`);
+
+export function backlitRainMaterial(alpha: number, reducedMotion = false): AuraMaterialSpec {
+  return material.custom({
+    glsl: { vertex: RAIN_CURTAIN_VERTEX_GLSL, fragment: RAIN_CURTAIN_FRAGMENT_GLSL },
+    wgsl: { vertex: RAIN_CURTAIN_VERTEX_WGSL, fragment: RAIN_CURTAIN_FRAGMENT_WGSL },
+    uniforms: {
+      u_rainAlpha: { type: "f32", value: reducedMotion ? 0 : alpha },
+      u_motion: { type: "f32", value: reducedMotion ? 0 : 1 }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: "additive",
+    side: "double"
+  });
+}
+
+/**
+ * 6.4.0 Depth-bouncing plasma thruster sparks (paired GLSL ES 3.00 + WGSL): velocity-stretched hot ion/amber spark
+ * bolts that bounce off the wet causeway deck behind the player drone and shift hotter as core thermal climbs.
+ */
+const PLASMA_SPARK_VERTEX_GLSL = `out vec3 vSparkLocal;
+void main() {
+  vSparkLocal = position;
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * instanceMatrix * vec4(position, 1.0));
+}`;
+
+export const PLASMA_SPARK_FRAGMENT_GLSL = `in vec3 vSparkLocal;
+out vec4 outColor;
+void main() {
+  float core = 1.0 - smoothstep(0.0, 0.55, length(vSparkLocal.xy) * 2.0);
+  float streak = 1.0 - smoothstep(0.0, 0.52, abs(vSparkLocal.z));
+  float hot = clamp(u_heat, 0.0, 1.0);
+  vec3 coolCol = vec3(0.32, 0.88, 1.35);
+  vec3 hotCol = vec3(1.55, 0.72, 0.16);
+  vec3 tint = mix(coolCol, hotCol, smoothstep(0.22, 0.82, hot));
+  vec3 col = mix(tint, vec3(1.85, 1.78, 1.55), core * 0.65);
+  float alpha = clamp((0.35 + 0.65 * core) * streak, 0.0, 1.0);
+  outColor = vec4(col * (1.8 + 0.9 * hot) * alpha, alpha);
+}`;
+
+const PLASMA_SPARK_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct SparkVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) local: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, ${WGSL_INSTANCE_INPUTS}) -> SparkVarying {
+  var out: SparkVarying;
+  let instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  out.local = a_position;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * (aura.u_modelMatrix * instanceMatrix * vec4<f32>(a_position, 1.0)));
+  return out;
+}`);
+
+const PLASMA_SPARK_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+@fragment fn fs_main(@location(0) vSparkLocal: vec3<f32>) -> @location(0) vec4<f32> {
+  let core = 1.0 - smoothstep(0.0, 0.55, length(vSparkLocal.xy) * 2.0);
+  let streak = 1.0 - smoothstep(0.0, 0.52, abs(vSparkLocal.z));
+  let hot = clamp(aura.u_heat, 0.0, 1.0);
+  let coolCol = vec3<f32>(0.32, 0.88, 1.35);
+  let hotCol = vec3<f32>(1.55, 0.72, 0.16);
+  let tint = mix(coolCol, hotCol, vec3<f32>(smoothstep(0.22, 0.82, hot)));
+  let col = mix(tint, vec3<f32>(1.85, 1.78, 1.55), vec3<f32>(core * 0.65));
+  let alpha = clamp((0.35 + 0.65 * core) * streak, 0.0, 1.0);
+  return vec4<f32>(col * (1.8 + 0.9 * hot) * alpha, alpha);
+}`);
+
+export function plasmaSparkMaterial(): AuraMaterialSpec {
+  return material.custom({
+    glsl: { vertex: PLASMA_SPARK_VERTEX_GLSL, fragment: PLASMA_SPARK_FRAGMENT_GLSL },
+    wgsl: { vertex: PLASMA_SPARK_VERTEX_WGSL, fragment: PLASMA_SPARK_FRAGMENT_WGSL },
+    uniforms: {
+      [THRUSTER_HEAT_UNIFORM]: { type: "f32", value: 0.25 }
     },
     transparent: true,
     depthWrite: false,

@@ -8,7 +8,7 @@
   "palette": {
     "primary": [
       "#3d7a35",
-      "#b4623c",
+      "#9c6d4c",
       "#e8e2cf",
       "#24302a"
     ],
@@ -25,7 +25,7 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 4.2
+        "intensity": 4
       },
       {
         "type": "directional",
@@ -800,7 +800,7 @@
     "palette": {
       "primary": [
         "#3d7a35",
-        "#b4623c",
+        "#9c6d4c",
         "#e8e2cf",
         "#24302a"
       ],
@@ -810,7 +810,7 @@
     "lighting": {
       "key": {
         "type": "directional",
-        "colorTemperatureK": 2600,
+        "colorTemperatureK": 3100,
         "shadow": true
       },
       "fill": "ibl",

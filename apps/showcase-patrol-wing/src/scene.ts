@@ -44,6 +44,7 @@ import { HERO_TARGET_MAX_DIMENSION } from "./pose";
 import { PAD_CENTER, PAD_HEADING_YAW, PAD_RADIUS, PAD_Y, RING_GATES } from "./gameplay/course-data";
 import { worldHeight } from "./gameplay/terrain";
 import { bakeStatic } from "./bake";
+import { buildSeabirdFlockNode, buildWaterspoutNode } from "./coastalAtmosphere";
 import { cloudNodes, forestNodes, horizonBankNodes, landmarkNodes, seaFloorNode, seaStackNodes, terrainNodes, WORLD_VIEW_FAR } from "./world";
 
 export { WORLD_VIEW_FAR } from "./world";
@@ -150,8 +151,8 @@ const sunDir = (() => {
   return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)] as const;
 })();
 
-const OCEAN_DEEP = "#0a1e2b";
-const OCEAN_SHALLOW = "#25505a";
+const OCEAN_DEEP = "#062b5c";
+const OCEAN_SHALLOW = "#0f7ea6";
 const ISLAND_GROUND = islandGroundMaterial();
 /** Drone variants baked to one mesh per material (parent-local, inside each runtime group). */
 const DRONE_QUAD = bakeStatic("quad", droneParts("quad"));
@@ -201,14 +202,14 @@ export function buildPatrolScene() {
       }
     }
   }
-  // Boulders along the airfield headland and its beach.
+  // Boulders along the airfield headland and its beach (strictly clear of hangar, apron, runway, pad & fuel depot).
   const boulders: T[] = [];
   for (let tries = 0; boulders.length < 60 && tries < 900; tries += 1) {
     const x = -130 + rand() * 140, z = -35 + rand() * 75;
     const y = drawnGroundHeight(x, z);
     if (y < -0.4 || y > 20) continue;
-    if (Math.abs(z - PAD_CENTER[2]) < RUNWAY.width + 1.5 && x > RUNWAY.westX - 3 && x < RUNWAY.eastX + 2) continue;
-    if (Math.hypot(x - HANGAR.x, z - HANGAR.z) < 5) continue;
+    if (x > RUNWAY.westX - 10 && x < RUNWAY.eastX + 14 && z > HANGAR.z - 12 && z < FUEL_DEPOT.z + 10) continue;
+    if (Math.hypot(x - HANGAR.x, z - HANGAR.z) < 12) continue;
     const s = 0.5 + rand() * 1.6;
     boulders.push({ position: [x, y + s * 0.15, z], rotation: [rand() * 3, rand() * 3, rand() * 3], scale: [s * 1.3, s * 0.8, s] });
   }
@@ -226,47 +227,50 @@ export function buildPatrolScene() {
     shape: { kind: "infinite", radius: 9000 },
     height: 0,
     optics: "sierra",
-    clarity: 1.15,
-    turbidity: 0.05,
+    clarity: 1.32,
+    turbidity: 0.032,
     shallowColor: OCEAN_SHALLOW,
     deepColor: OCEAN_DEEP,
+    scatterColor: "#0a5a8c",
+    absorption: [0.34, 0.085, 0.038],
     waves: [
-      { directionDeg: 20, wavelength: 14, steepness: 0.08, speed: 0.7 },
-      { directionDeg: 70, wavelength: 7, steepness: 0.06, speed: 0.8 },
-      { directionDeg: 160, wavelength: 3.6, steepness: 0.04, speed: 0.9 },
-      { directionDeg: 250, wavelength: 2.1, steepness: 0.03, speed: 1 }
+      { directionDeg: 20, wavelength: 18, steepness: 0.11, speed: 0.82 },
+      { directionDeg: 70, wavelength: 9.5, steepness: 0.085, speed: 0.92 },
+      { directionDeg: 160, wavelength: 4.8, steepness: 0.06, speed: 1.05 },
+      { directionDeg: 250, wavelength: 2.6, steepness: 0.04, speed: 1.18 }
     ],
-    normalScale: 0.65,
-    normalSpeed: 0.12,
-    windStrength: 1.25,
-    sunGlint: 1.35,
-    causticStrength: 0.65,
-    // Shoreline foam band where the water is under 1.6 m deep, plus open-ocean crest lace.
-    foam: { shoreDepth: 0.55, crest: 0.82 },
-    reflection: "ibl",
+    normalScale: 1.05,
+    normalSpeed: 0.42,
+    windStrength: 1.65,
+    sunGlint: 1.95,
+    reflectionScale: 1.15,
+    causticStrength: 0.78,
+    // Curling shoreline foam band + crisp open-ocean whitecap glints.
+    foam: { shoreDepth: 0.85, crest: 0.64 },
+    reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: false, high: false, ultra: false }
   };
 
   const nodes: AuraNodeInput[] = [
     sky.gradient({
       name: "golden hour sky",
-      zenith: "#24548c",
-      mid: { color: "#7ea7cf", blend: [0.03, 0.2] },
-      horizon: "#f3c48a",
-      ground: "#3a4a55",
-      zenithBlend: [0.18, 0.62],
+      zenith: "#184a8e",
+      mid: { color: "#5d9bd4", blend: [0.03, 0.22] },
+      horizon: "#f4c78e",
+      ground: "#123456",
+      zenithBlend: [0.16, 0.58],
       horizonHeight: -0.01,
       horizonSharpness: 1.4,
-      haze: { color: "#f0c391", intensity: 0.22, falloff: 10 },
+      haze: { color: "#e6c6a0", intensity: 0.16, falloff: 12 },
       sun: {
         elevationDeg: SUN.elevationDeg,
         azimuthDeg: SUN.azimuthDeg,
         color: "#ffd9a0",
-        glow: [{ exponent: 6, intensity: 0.28 }, { exponent: 60, intensity: 0.6 }],
+        glow: [{ exponent: 6, intensity: 0.28 }, { exponent: 60, intensity: 0.62 }],
         discIntensity: 6,
         discSoftness: 0.25
       },
-      clouds: { coverage: 0.62, speed: 0.35, color: "#ffd9b0" },
+      clouds: { coverage: 0.56, speed: 0.35, color: "#ffe0bd" },
       captureEnvironment: false,
       affectsFog: false
     }),
@@ -274,8 +278,10 @@ export function buildPatrolScene() {
     ...terrainNodes(ISLAND_GROUND),
     seaFloorNode(),
     world.water(patrolSeaOptions) as unknown as AuraNodeInput,
-    // Sea stacks off the cliffs, the pine forest, landmarks and cloud layers.
+    // Sea stacks off the cliffs, distant coastal waterspout, soaring seabirds, pine forest, landmarks and cloud layers.
     ...seaStackNodes(),
+    buildWaterspoutNode(),
+    buildSeabirdFlockNode(),
     ...forestNodes(),
     ...landmarkNodes(),
     ...cloudNodes(),
@@ -528,13 +534,10 @@ export function buildPatrolScene() {
         // Camera-fitted cascades: the world is far larger than one fixed box.
         key: { color: "#ffc489", intensity: 3.1, shadow: { mapSize: 2048, softness: 2.5, cascades: 2, maxDistance: 260 } },
         rim: { color: "#ffd2a0", intensity: 1.1, azimuthDeg: SUN.azimuthDeg - 160 },
-        // Aerial perspective: clear to 260 m, then a linear fade to the warm
-        // horizon colour by 3.4 km, so the far islands sink into the sky
-        // and the near field stays crisp.
-        // 6.0 uplift: a deeper aerial perspective under the 5.9 view-depth fog (smoothstep ramp): haze starts at
-        // 150 m and layers each ridge behind the next instead of only swallowing the horizon.
-        fog: { color: "#e3c4a2", near: 150, far: 2600, height: { mode: "linear", near: 150, far: 2600, maxOpacity: 0.9 } },
-        grade: { contrast: 1.12, saturation: 1.04, temperature: 0.08 },
+        // Crisp coastal aerial perspective: keeps deep-sapphire ocean & near/mid mountain cliffs razor sharp
+        // while gracefully layering distant archipelago ridges into luminous horizon mist.
+        fog: { color: "#b6cde0", near: 420, far: 3400, height: { mode: "linear", near: 420, far: 3400, maxOpacity: 0.68 } },
+        grade: { contrast: 1.14, saturation: 1.16, temperature: 0.05 },
         post: "daylight-outdoor"
       })
     )

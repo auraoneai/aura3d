@@ -37,11 +37,12 @@ const docFrames = {
   "procedural-pbr-materials-no-textures": "vesper-gt",
   "webgpu-water-sky-fire-typescript": "tidebound@2x",
 };
-const sceneLabels = { "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
+const sceneLabels = { "directing-stage": "Live WebGPU stage", "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {
-  "ember-courier": "an armored courier in a night-shift port",
+  "directing-stage": "a sunlit highland gorge with stone viaduct arches, cascading waterfall, botanical trees and live lighting/weather switches",
+  "ember-courier": "an armored courier in a rain-slicked night-shift port with parallax harbor towers",
   "vesper-gt": "a gloss oxblood grand touring coupe in a photography studio",
-  "relay-workcell": "an industrial robot transferring a part",
+  "relay-workcell": "an industrial robot transferring a part in a parallax cleanroom workcell",
 };
 const frame = (slug) => join(sitePublic, "previews/showcase-index", slug + ".webp");
 const sceneImage = (slug) => join(sitePublic, "previews/showcase", slug + ".png");

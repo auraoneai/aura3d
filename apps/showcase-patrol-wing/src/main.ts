@@ -23,6 +23,7 @@ import { createLandedMotion, landedPose, leavePad, stepFlying, stepLanded } from
 import { HULL_MAX, IMPACT_LIFE, LANDING, PatrolSortie, SPAWN, type SortieEvent, type SortieState } from "./gameplay/sortie";
 import { createAccessibleHud } from "./a11y-hud";
 import { eulerAlongY, eulerFromBasis as eulerFromBasisLocal, heroPose } from "./pose";
+import { COASTAL_ATMO_IDS } from "./coastalAtmosphere";
 import {
   buildPatrolScene,
   createPatrolRig,
@@ -249,6 +250,7 @@ const takeoffObjective = (): string =>
     : "Hold ↑ (or W) to take off. Steer with the arrows through the amber ring.";
 
 let frame = 0;
+let atmoClock = 0;
 let fixedAccumulator = 0;
 let gradeTimer = 0;
 let lastGrade: GradeBreakdown | null = null;
@@ -544,6 +546,10 @@ app.onFrame(({ dt }) => {
   }
   if (input.pressed("reset")) resetToPad(sortie.state === "complete" ? 1 : sortie.patrol);
 
+  atmoClock += Math.min(dt, 0.1);
+  for (const atmoId of COASTAL_ATMO_IDS) {
+    handle(atmoId)?.setUniform?.("atmoTime", atmoClock);
+  }
   advanceLanded(Math.min(dt, 0.1));
   if (advanceAutoplayTerminal(dt)) {
     syncVisuals();

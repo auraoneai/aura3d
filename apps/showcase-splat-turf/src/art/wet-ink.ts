@@ -555,22 +555,24 @@ void main() {
   float inkMask = smoothstep(0.28 - fw, 0.34 + fw, splatField);
   float washMask = clamp((1.0 - inkMask) * smoothstep(0.12, 0.48, rawAlpha), 0.0, 1.0);
 
-  // Raised 3D wet-paint meniscus lip from B-spline gradient + screen-space thickness derivatives + expanding impact ripples.
-  float meniscusScale = corridorMeta.w * (0.72 + 0.55 * dryingWet);
-  float meniscusBell = inkMask * (1.0 - smoothstep(0.34, 0.82, splatField));
+  // Raised 3D wet slime-gel meniscus lip from B-spline gradient + screen-space thickness derivatives + expanding impact ripples.
+  float meniscusScale = corridorMeta.w * (0.86 + 0.68 * dryingWet);
+  float meniscusBell = inkMask * (1.0 - smoothstep(0.32, 0.86, splatField));
+  float contactShadowRim = smoothstep(0.06, 0.28, splatField) * (1.0 - inkMask);
   float aL = texture(splatMap, clamp(vUv - vec2(invSize.x, 0.0), vec2(0.0), vec2(1.0))).a;
   float aR = texture(splatMap, clamp(vUv + vec2(invSize.x, 0.0), vec2(0.0), vec2(1.0))).a;
   float aD = texture(splatMap, clamp(vUv - vec2(0.0, invSize.y), vec2(0.0), vec2(1.0))).a;
   float aU = texture(splatMap, clamp(vUv + vec2(0.0, invSize.y), vec2(0.0), vec2(1.0))).a;
-  vec2 texGrad = vec2(aR - aL, aU - aD) * (1.85 * meniscusScale * inkMask);
+  vec2 texGrad = vec2(aR - aL, aU - aD) * (2.25 * meniscusScale * inkMask);
 
-  float rib = sin(laneFrac * 38.0 + sin(vLocal.z * 2.5) * 0.6) * 0.03 * inkMask;
-  float thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + meniscusBell * 0.16 * meniscusScale + rib;
+  float rib = sin(laneFrac * 36.0 + sin(vLocal.z * 2.7) * 0.65) * 0.036 * inkMask;
+  float gelDome = smoothstep(0.30, 0.74, splatField);
+  float thickness = inkMask * (0.72 + 0.28 * gelDome) + meniscusBell * 0.22 * meniscusScale + rib;
   float dx = dFdx(thickness);
   float dy = dFdy(thickness);
   vec3 impactRip = evalTurfRipples(vLocal.xz, corridorMeta.x, corridorMeta.z);
-  vec2 ripSlope = impactRip.xy * (inkMask * (0.55 + 0.85 * dryingWet) + washMask * 0.45);
-  vec3 N = normalize(vNormal + vec3(-dx * 3.45 - texGrad.x - ripSlope.x, 0.0, -dy * 3.45 - texGrad.y - ripSlope.y));
+  vec2 ripSlope = impactRip.xy * (inkMask * (0.65 + 0.95 * dryingWet) + washMask * 0.5);
+  vec3 N = normalize(vNormal + vec3(-dx * 4.1 - texGrad.x - ripSlope.x, 0.0, -dy * 4.1 - texGrad.y - ripSlope.y));
 
   // Sunlit primed gesso deck with subtle woven mineral grain, 6-lane expansion joints & 25 m gold chalk stretch markers.
   float grain = (h21(floor(vLocal.xz * 26.0)) - 0.5) * 0.032;
@@ -581,12 +583,12 @@ void main() {
   float stretchDist = abs(fract(-vLocal.z * 0.04 + 0.5) - 0.5) * 25.0;
   float stretchLine = (1.0 - smoothstep(0.09, 0.17, stretchDist)) * step(0.5, -vLocal.z);
   vec3 dryBase = clamp(gessoColor + vec3(grain) - vec3(0.075, 0.08, 0.095) * (laneSeam * dash) - vec3(0.055, 0.058, 0.068) * expJoint, vec3(0.0), vec3(1.0));
-  vec3 dryGesso = mix(dryBase, vec3(0.92, 0.66, 0.12), stretchLine * 0.78);
+  vec3 dryGesso = mix(dryBase, vec3(0.92, 0.66, 0.12), stretchLine * 0.78) * (1.0 - 0.18 * contactShadowRim);
 
-  // Thicker pigment absorption along the raised meniscus lip + wet-vs-satin saturation shift as paint dries.
-  float lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.45, 0.0, 1.0);
-  float wetRichness = mix(1.0, 0.91, dryingWet);
-  vec3 wetPigment = inkLinear * wetRichness * (0.9 + 0.14 * thickness - 0.13 * lipRim);
+  // Thicker slime-gel pigment absorption along the raised meniscus lip + wet-vs-satin saturation shift as paint dries.
+  float lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.52, 0.0, 1.0);
+  float wetRichness = mix(1.0, 0.89, dryingWet);
+  vec3 wetPigment = inkLinear * wetRichness * (0.88 + 0.18 * thickness - 0.14 * lipRim);
   vec3 albedo = mix(dryGesso, inkLinear, washMask * 0.65);
   albedo = mix(albedo, wetPigment, inkMask);
 
@@ -597,28 +599,32 @@ void main() {
   float ndotv = max(dot(N, V), 0.001);
   float ndoth = max(dot(N, H), 0.0);
 
-  // Glossy-to-satin wet-paint drying sheen: fresh wet ink has mirror clearcoat (~0.04 roughness),
-  // drying smoothly into satin-gloss cured acrylic (~0.24 roughness), contrasting matte primed gesso (~0.68).
-  float wetFactor = clamp(inkMask + washMask * 0.45, 0.0, 1.0);
-  float glossState = mix(0.32, 1.0, dryingWet) * inkMask + washMask * 0.55;
-  float specPower = mix(20.0, mix(56.0, 196.0, dryingWet), wetFactor);
-  float specStrength = mix(0.05, mix(0.58, 1.48, dryingWet), wetFactor);
+  // Glossy wet slime-gel clearcoat & raised meniscus specular: mirror-wet clearcoat (~0.03 roughness) on fresh ink,
+  // drying smoothly into satin-gloss cured acrylic (~0.20 roughness), contrasting matte primed gesso (~0.68).
+  float wetFactor = clamp(inkMask + washMask * 0.48, 0.0, 1.0);
+  float glossState = mix(0.42, 1.0, dryingWet) * inkMask + washMask * 0.58;
+  float specPower = mix(24.0, mix(96.0, 290.0, dryingWet), wetFactor);
+  float specStrength = mix(0.05, mix(0.75, 1.85, dryingWet), wetFactor);
   float spec = pow(ndoth, specPower) * specStrength;
-  float broadCoat = pow(ndoth, 28.0) * wetFactor * mix(0.16, 0.28, dryingWet);
-  float lipGlint = pow(ndoth, 92.0) * meniscusBell * (0.36 + 0.68 * dryingWet);
-  float rippleGlint = pow(ndoth, 112.0) * impactRip.z * wetFactor * (0.35 + 0.72 * dryingWet);
-  float fresnel = pow(1.0 - ndotv, 4.2) * glossState;
+  float broadCoat = pow(ndoth, 24.0) * wetFactor * mix(0.20, 0.36, dryingWet);
+  float lipGlint = pow(ndoth, 78.0) * meniscusBell * (0.52 + 0.92 * dryingWet);
+  float rippleGlint = pow(ndoth, 108.0) * impactRip.z * wetFactor * (0.45 + 0.88 * dryingWet);
+  float fresnel = pow(1.0 - ndotv, 3.6) * glossState;
+  float gelSss = inkMask * (0.14 + 0.28 * dryingWet) * (meniscusBell * 0.72 + pow(1.0 - ndotv, 2.2) * 0.38);
+  vec3 gelGlow = (inkLinear * 1.28 + vec3(0.03, 0.02, 0.04)) * gelSss;
+  vec3 skyReflect = mix(skySheen * 0.65, vec3(0.98, 0.99, 1.0), smoothstep(0.22, 0.82, fresnel)) * fresnel * (0.56 + 0.34 * dryingWet);
 
   vec3 skyFill = mix(vec3(0.52, 0.62, 0.78), vec3(0.94, 0.97, 1.0), 0.5 * N.y + 0.5);
   vec3 lit = albedo * (skyFill * 0.42 + sunTint * (0.68 * ndotl + 0.16))
+    + gelGlow
     + sunTint * (spec + broadCoat + lipGlint + rippleGlint)
-    + skySheen * (fresnel * 0.48);
+    + skyReflect;
 
   vec3 graded = mix(lit, gradeBroadcastLut(lit), 0.55);
   vec3 rolled = shoulderRoll(graded);
   float dist = length(cameraPosition - vWorld);
   float hz = smoothstep(hazeRange.x, hazeRange.y, dist) * hazeRange.z;
-  float ssrRough = mix(0.68, mix(0.24, 0.04, dryingWet), wetFactor);
+  float ssrRough = mix(0.68, mix(0.20, 0.03, dryingWet), wetFactor);
   a3dWriteSsrMaterial(N, vWorld, ssrRough);
   outColor = vec4(mix(rolled, hazeColor, hz), 1.0);
 }`;
@@ -718,21 +724,23 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let inkMask = smoothstep(0.28 - fw, 0.34 + fw, splatField);
   let washMask = clamp((1.0 - inkMask) * smoothstep(0.12, 0.48, rawAlpha), 0.0, 1.0);
 
-  let meniscusScale = aura.u_corridorMeta.w * (0.72 + 0.55 * dryingWet);
-  let meniscusBell = inkMask * (1.0 - smoothstep(0.34, 0.82, splatField));
+  let meniscusScale = aura.u_corridorMeta.w * (0.86 + 0.68 * dryingWet);
+  let meniscusBell = inkMask * (1.0 - smoothstep(0.32, 0.86, splatField));
+  let contactShadowRim = smoothstep(0.06, 0.28, splatField) * (1.0 - inkMask);
   let aL = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv - vec2<f32>(invSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0))).a;
   let aR = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv + vec2<f32>(invSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0))).a;
   let aD = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv - vec2<f32>(0.0, invSize.y), vec2<f32>(0.0), vec2<f32>(1.0))).a;
   let aU = textureSample(u_splatMapTexture, u_splatMapSampler, clamp(vUv + vec2<f32>(0.0, invSize.y), vec2<f32>(0.0), vec2<f32>(1.0))).a;
-  let texGrad = vec2<f32>(aR - aL, aU - aD) * (1.85 * meniscusScale * inkMask);
+  let texGrad = vec2<f32>(aR - aL, aU - aD) * (2.25 * meniscusScale * inkMask);
 
-  let rib = sin(laneFrac * 38.0 + sin(vLocal.z * 2.5) * 0.6) * 0.03 * inkMask;
-  let thickness = inkMask * (0.76 + 0.24 * smoothstep(0.32, 0.68, splatField)) + meniscusBell * 0.16 * meniscusScale + rib;
+  let rib = sin(laneFrac * 36.0 + sin(vLocal.z * 2.7) * 0.65) * 0.036 * inkMask;
+  let gelDome = smoothstep(0.30, 0.74, splatField);
+  let thickness = inkMask * (0.72 + 0.28 * gelDome) + meniscusBell * 0.22 * meniscusScale + rib;
   let dx = dpdx(thickness);
   let dy = dpdy(thickness);
   let impactRip = evalTurfRipples(vec2<f32>(vLocal.x, vLocal.z), aura.u_corridorMeta.x, aura.u_corridorMeta.z);
-  let ripSlope = impactRip.xy * (inkMask * (0.55 + 0.85 * dryingWet) + washMask * 0.45);
-  let N = normalize(vNormal + vec3<f32>(-dx * 3.45 - texGrad.x - ripSlope.x, 0.0, -dy * 3.45 - texGrad.y - ripSlope.y));
+  let ripSlope = impactRip.xy * (inkMask * (0.65 + 0.95 * dryingWet) + washMask * 0.5);
+  let N = normalize(vNormal + vec3<f32>(-dx * 4.1 - texGrad.x - ripSlope.x, 0.0, -dy * 4.1 - texGrad.y - ripSlope.y));
 
   let grain = (h21(floor(vec2<f32>(vLocal.x, vLocal.z) * 26.0)) - 0.5) * 0.032;
   let laneSeam = 1.0 - smoothstep(0.012, 0.034, abs(abs(laneFrac) - 0.5));
@@ -742,11 +750,11 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let stretchDist = abs(fract(-vLocal.z * 0.04 + 0.5) - 0.5) * 25.0;
   let stretchLine = (1.0 - smoothstep(0.09, 0.17, stretchDist)) * step(0.5, -vLocal.z);
   let dryBase = clamp(aura.u_gessoColor + vec3<f32>(grain) - vec3<f32>(0.075, 0.08, 0.095) * (laneSeam * dash) - vec3<f32>(0.055, 0.058, 0.068) * expJoint, vec3<f32>(0.0), vec3<f32>(1.0));
-  let dryGesso = mix(dryBase, vec3<f32>(0.92, 0.66, 0.12), vec3<f32>(stretchLine * 0.78));
+  let dryGesso = mix(dryBase, vec3<f32>(0.92, 0.66, 0.12), vec3<f32>(stretchLine * 0.78)) * (1.0 - 0.18 * contactShadowRim);
 
-  let lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.45, 0.0, 1.0);
-  let wetRichness = mix(1.0, 0.91, dryingWet);
-  let wetPigment = inkLinear * wetRichness * (0.9 + 0.14 * thickness - 0.13 * lipRim);
+  let lipRim = clamp(abs(dx) + abs(dy) + meniscusBell * 0.52, 0.0, 1.0);
+  let wetRichness = mix(1.0, 0.89, dryingWet);
+  let wetPigment = inkLinear * wetRichness * (0.88 + 0.18 * thickness - 0.14 * lipRim);
   var albedo = mix(dryGesso, inkLinear, washMask * 0.65);
   albedo = mix(albedo, wetPigment, inkMask);
 
@@ -757,26 +765,30 @@ fn gradeBroadcastLut(lin: vec3<f32>) -> vec3<f32> {
   let ndotv = max(dot(N, V), 0.001);
   let ndoth = max(dot(N, H), 0.0);
 
-  let wetFactor = clamp(inkMask + washMask * 0.45, 0.0, 1.0);
-  let glossState = mix(0.32, 1.0, dryingWet) * inkMask + washMask * 0.55;
-  let specPower = mix(20.0, mix(56.0, 196.0, dryingWet), wetFactor);
-  let specStrength = mix(0.05, mix(0.58, 1.48, dryingWet), wetFactor);
+  let wetFactor = clamp(inkMask + washMask * 0.48, 0.0, 1.0);
+  let glossState = mix(0.42, 1.0, dryingWet) * inkMask + washMask * 0.58;
+  let specPower = mix(24.0, mix(96.0, 290.0, dryingWet), wetFactor);
+  let specStrength = mix(0.05, mix(0.75, 1.85, dryingWet), wetFactor);
   let spec = a3dPow(ndoth, specPower) * specStrength;
-  let broadCoat = a3dPow(ndoth, 28.0) * wetFactor * mix(0.16, 0.28, dryingWet);
-  let lipGlint = a3dPow(ndoth, 92.0) * meniscusBell * (0.36 + 0.68 * dryingWet);
-  let rippleGlint = a3dPow(ndoth, 112.0) * impactRip.z * wetFactor * (0.35 + 0.72 * dryingWet);
-  let fresnel = a3dPow(1.0 - ndotv, 4.2) * glossState;
+  let broadCoat = a3dPow(ndoth, 24.0) * wetFactor * mix(0.20, 0.36, dryingWet);
+  let lipGlint = a3dPow(ndoth, 78.0) * meniscusBell * (0.52 + 0.92 * dryingWet);
+  let rippleGlint = a3dPow(ndoth, 108.0) * impactRip.z * wetFactor * (0.45 + 0.88 * dryingWet);
+  let fresnel = a3dPow(1.0 - ndotv, 3.6) * glossState;
+  let gelSss = inkMask * (0.14 + 0.28 * dryingWet) * (meniscusBell * 0.72 + a3dPow(1.0 - ndotv, 2.2) * 0.38);
+  let gelGlow = (inkLinear * 1.28 + vec3<f32>(0.03, 0.02, 0.04)) * gelSss;
+  let skyReflect = mix(aura.u_skySheen * 0.65, vec3<f32>(0.98, 0.99, 1.0), smoothstep(0.22, 0.82, fresnel)) * fresnel * (0.56 + 0.34 * dryingWet);
 
   let skyFill = mix(vec3<f32>(0.52, 0.62, 0.78), vec3<f32>(0.94, 0.97, 1.0), 0.5 * N.y + 0.5);
   let lit = albedo * (skyFill * 0.42 + aura.u_sunTint * (0.68 * ndotl + 0.16))
+    + gelGlow
     + aura.u_sunTint * (spec + broadCoat + lipGlint + rippleGlint)
-    + aura.u_skySheen * (fresnel * 0.48);
+    + skyReflect;
 
   let graded = mix(lit, gradeBroadcastLut(lit), 0.55);
   let rolled = shoulder(graded);
   let dist = length(aura.u_cameraPosition - vWorld);
   let hz = smoothstep(aura.u_hazeRange.x, aura.u_hazeRange.y, dist) * aura.u_hazeRange.z;
-  let ssrRough = mix(0.68, mix(0.24, 0.04, dryingWet), wetFactor);
+  let ssrRough = mix(0.68, mix(0.20, 0.03, dryingWet), wetFactor);
   a3dWriteSsrMaterial(N, vWorld, ssrRough);
   return vec4<f32>(mix(rolled, aura.u_hazeColor, hz), 1.0);
 }`);
@@ -991,6 +1003,208 @@ export function solventFoamSpec(solventColor: Rgb, haze: Haze): CustomSpec {
       foamColor: { type: "color3", value: [0.84, 0.98, 1.0] },
       borderColor: { type: "color3", value: [0.09, 0.04, 0.14] },
       foamTime: { type: "f32", value: 0 },
+      hazeColor: { type: "color3", value: [...haze.color] },
+      hazeRange: { type: "vec3", value: [haze.near, haze.far, haze.max] }
+    },
+    transparent: true,
+    depthWrite: false
+  };
+}
+
+/**
+ * 6.4.0 Glossy bouncing wet slime-gel splash droplets (paired GLSL ES 3.00 + WGSL).
+ * Per-instance `tone` supplies linear paint color; combines mirror clearcoat glint,
+ * translucent jelly subsurface wrap, sky Fresnel bounce, and dark ink silhouette rim.
+ */
+const WET_DROPLET_VERTEX_GLSL = /* glsl */ `
+in vec3 tone;
+out vec3 vNormal;
+out vec3 vWorld;
+out vec3 vTone;
+void main() {
+  vTone = tone;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const WET_DROPLET_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct WetDropletVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vTone: vec3<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(3) tone: vec3<f32>
+) -> WetDropletVarying {
+  var out: WetDropletVarying;
+  out.vTone = tone;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+const WET_DROPLET_FRAGMENT_GLSL = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec3 vTone;
+out vec4 outColor;
+vec3 shoulderDrop(vec3 c) {
+  const float k = 0.84;
+  vec3 over = max(c - vec3(k), vec3(0.0));
+  return min(c, vec3(k)) + (1.0 - k) * (vec3(1.0) - exp(-over / (1.0 - k)));
+}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(sunDir);
+  vec3 H = normalize(L + V);
+  float ndotl = dot(N, L);
+  float ndotv = max(dot(N, V), 0.001);
+  float ndoth = max(dot(N, H), 0.0);
+  float wrap = clamp((ndotl + 0.52) / 1.52, 0.0, 1.0);
+  float fresnel = pow(1.0 - ndotv, 3.0);
+  float specSharp = pow(ndoth, 192.0) * 2.1;
+  float specBroad = pow(ndoth, 26.0) * 0.42;
+  float skyWin = smoothstep(0.55, 0.92, dot(reflect(-V, N), vec3(0.0, 1.0, 0.25)));
+  vec3 jellyBase = vTone * (0.48 + 0.72 * wrap);
+  vec3 jellySss = (vTone * 1.38 + vec3(0.06, 0.04, 0.08)) * (0.28 * pow(1.0 - wrap, 1.4) + 0.34 * fresnel);
+  vec3 lit = jellyBase + jellySss + vec3(1.0, 0.98, 0.92) * (specSharp + specBroad) + vec3(0.86, 0.95, 1.0) * (skyWin * 0.46 + fresnel * 0.28);
+  float rimInk = 1.0 - smoothstep(0.10, 0.24, ndotv);
+  lit = mix(lit, inkRimColor, rimInk * 0.65);
+  vec3 col = shoulderDrop(lit);
+  float dist = length(cameraPosition - vWorld);
+  float hz = smoothstep(hazeRange.x, hazeRange.y, dist) * hazeRange.z;
+  outColor = vec4(mix(col, hazeColor, hz), 1.0);
+}`;
+
+const WET_DROPLET_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vTone: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let L = normalize(aura.u_sunDir);
+  let H = normalize(L + V);
+  let ndotl = dot(N, L);
+  let ndotv = max(dot(N, V), 0.001);
+  let ndoth = max(dot(N, H), 0.0);
+  let wrap = clamp((ndotl + 0.52) / 1.52, 0.0, 1.0);
+  let fresnel = a3dPow(1.0 - ndotv, 3.0);
+  let specSharp = a3dPow(ndoth, 192.0) * 2.1;
+  let specBroad = a3dPow(ndoth, 26.0) * 0.42;
+  let skyWin = smoothstep(0.55, 0.92, dot(reflect(-V, N), vec3<f32>(0.0, 1.0, 0.25)));
+  let jellyBase = vTone * (0.48 + 0.72 * wrap);
+  let jellySss = (vTone * 1.38 + vec3<f32>(0.06, 0.04, 0.08)) * (0.28 * a3dPow(1.0 - wrap, 1.4) + 0.34 * fresnel);
+  var lit = jellyBase + jellySss + vec3<f32>(1.0, 0.98, 0.92) * (specSharp + specBroad) + vec3<f32>(0.86, 0.95, 1.0) * (skyWin * 0.46 + fresnel * 0.28);
+  let rimInk = 1.0 - smoothstep(0.10, 0.24, ndotv);
+  lit = mix(lit, aura.u_inkRimColor, vec3<f32>(rimInk * 0.65));
+  let col = shoulder(lit);
+  let dist = length(aura.u_cameraPosition - vWorld);
+  let hz = smoothstep(aura.u_hazeRange.x, aura.u_hazeRange.y, dist) * aura.u_hazeRange.z;
+  return vec4<f32>(mix(col, aura.u_hazeColor, vec3<f32>(hz)), 1.0);
+}`);
+
+export function wetDropletSpec(sunDir: readonly [number, number, number], inkRimColor: Rgb, haze: Haze): CustomSpec {
+  return {
+    glsl: { vertex: WET_DROPLET_VERTEX_GLSL, fragment: WET_DROPLET_FRAGMENT_GLSL },
+    wgsl: { vertex: WET_DROPLET_VERTEX_WGSL, fragment: WET_DROPLET_FRAGMENT_WGSL },
+    uniforms: {
+      sunDir: { type: "vec3", value: [...sunDir] },
+      inkRimColor: { type: "color3", value: [...inkRimColor] },
+      hazeColor: { type: "color3", value: [...haze.color] },
+      hazeRange: { type: "vec3", value: [haze.near, haze.far, haze.max] }
+    }
+  };
+}
+
+/**
+ * 6.4.0 High-contrast Eraser-Bot under-chassis hazard ring & obsidian contact plate (paired GLSL ES 3.00 + WGSL).
+ * Separates rival eraser karts cleanly against both cream gesso and saturated neon paint lanes.
+ */
+const ERASER_RING_VERTEX_GLSL = /* glsl */ `
+out vec2 vUv;
+out vec3 vWorld;
+void main() {
+  vUv = uv;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+const ERASER_RING_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct EraserRingVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vWorld: vec3<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> EraserRingVarying {
+  var out: EraserRingVarying;
+  out.vUv = a_uv;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+const ERASER_RING_FRAGMENT_GLSL = /* glsl */ `
+in vec2 vUv;
+in vec3 vWorld;
+out vec4 outColor;
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  float ang = atan(p.y, p.x);
+  // Crisp dark obsidian contact plate directly under the kart + outer high-contrast hazard ring.
+  float innerShadow = (1.0 - smoothstep(0.28, 0.72, r)) * 0.62;
+  float darkBorder = smoothstep(0.62, 0.70, r) * (1.0 - smoothstep(0.92, 0.99, r));
+  float ringBand = smoothstep(0.68, 0.74, r) * (1.0 - smoothstep(0.84, 0.90, r));
+  float stripes = smoothstep(0.0, 0.25, sin(ang * 8.0 - ringClock * 5.2));
+  float pulse = 0.78 + 0.22 * sin(ringClock * 7.4);
+  vec3 hazardCol = mix(hazardAlert, hazardStripe, stripes) * (1.35 * pulse);
+  vec3 col = mix(vec3(0.04, 0.02, 0.07), hazardCol, ringBand);
+  float alpha = clamp(max(innerShadow, max(darkBorder * 0.92, ringBand * 0.96)), 0.0, 0.96);
+  float dist = length(cameraPosition - vWorld);
+  float hz = smoothstep(hazeRange.x, hazeRange.y, dist) * hazeRange.z;
+  outColor = vec4(mix(col, hazeColor, hz), alpha);
+}`;
+
+const ERASER_RING_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vUv: vec2<f32>,
+  @location(1) vWorld: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let p = vUv * 2.0 - vec2<f32>(1.0);
+  let r = length(p);
+  let ang = atan2(p.y, p.x);
+  let innerShadow = (1.0 - smoothstep(0.28, 0.72, r)) * 0.62;
+  let darkBorder = smoothstep(0.62, 0.70, r) * (1.0 - smoothstep(0.92, 0.99, r));
+  let ringBand = smoothstep(0.68, 0.74, r) * (1.0 - smoothstep(0.84, 0.90, r));
+  let stripes = smoothstep(0.0, 0.25, sin(ang * 8.0 - aura.u_ringClock * 5.2));
+  let pulse = 0.78 + 0.22 * sin(aura.u_ringClock * 7.4);
+  let hazardCol = mix(aura.u_hazardAlert, aura.u_hazardStripe, vec3<f32>(stripes)) * (1.35 * pulse);
+  let col = mix(vec3<f32>(0.04, 0.02, 0.07), hazardCol, vec3<f32>(ringBand));
+  let alpha = clamp(max(innerShadow, max(darkBorder * 0.92, ringBand * 0.96)), 0.0, 0.96);
+  let dist = length(aura.u_cameraPosition - vWorld);
+  let hz = smoothstep(aura.u_hazeRange.x, aura.u_hazeRange.y, dist) * aura.u_hazeRange.z;
+  return vec4<f32>(mix(col, aura.u_hazeColor, vec3<f32>(hz)), alpha);
+}`);
+
+export function eraserHazardRingSpec(haze: Haze): CustomSpec {
+  return {
+    glsl: { vertex: ERASER_RING_VERTEX_GLSL, fragment: ERASER_RING_FRAGMENT_GLSL },
+    wgsl: { vertex: ERASER_RING_VERTEX_WGSL, fragment: ERASER_RING_FRAGMENT_WGSL },
+    uniforms: {
+      hazardAlert: { type: "color3", value: [1.0, 0.14, 0.26] },
+      hazardStripe: { type: "color3", value: [1.0, 0.82, 0.08] },
+      ringClock: { type: "f32", value: 0 },
       hazeColor: { type: "color3", value: [...haze.color] },
       hazeRange: { type: "vec3", value: [haze.near, haze.far, haze.max] }
     },

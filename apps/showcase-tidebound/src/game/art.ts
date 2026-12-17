@@ -40,12 +40,22 @@ import {
   type SimEvent,
   type SimState
 } from "./contract.js";
+import {
+  buildBioluminescentReefNode,
+  buildBotanicalHomeGroves,
+  buildBotanicalMangroveGroves,
+  buildCurlingShorelineFoamNode,
+  buildLagoonFirefliesNode,
+  buildSwimmingFishSchoolNodes,
+  createLagoonSandMaterial,
+  updateLagoonVisualUniforms,
+  updateSwimmingFishSchools
+} from "./lagoonVisuals.js";
 
 const WATER_ID = "tidebound-water";
 const LINE_SEGMENTS = 12;
 const SPLASH_SLOTS = 6;
-const CAUSTIC_IDS = ["caustic-bed", ...Array.from({ length: 7 }, (_, index) => `caustic-sandbar-${index}`)] as const;
-const MATERIAL_COUNT = 9;
+const MATERIAL_COUNT = 12;
 
 const RUNTIME_IDS = [
   "boat",
@@ -90,7 +100,6 @@ const SWELL = SWELL_SPECS.map((spec, index) => {
     phase: index * 1.7
   };
 });
-const SWELL_PEAK = SWELL.reduce((sum, wave) => sum + wave.amplitude, 0);
 const SANDBARS: readonly Ellipse[] = [
   { x: 27, z: -25, rx: 6.5, rz: 2.4 },
   { x: 47, z: -7, rx: 5.2, rz: 2.8 },
@@ -100,196 +109,32 @@ const SANDBARS: readonly Ellipse[] = [
   { x: 31, z: -22, rx: 4.8, rz: 2.3 },
   { x: 39, z: -11, rx: 4.2, rz: 2.2 }
 ];
-const SWELL_GLSL = `
-const float LC_SWELL_PEAK = ${SWELL_PEAK.toFixed(6)};
-vec3 lcSwell(vec2 p, float t) {
-  vec3 result = vec3(0.0);
-  float phase;
-  ${SWELL.map((wave) => `  phase = dot(p, vec2(${wave.dx.toFixed(8)}, ${wave.dz.toFixed(8)})) * ${wave.k.toFixed(8)} - t * ${wave.omega.toFixed(8)} + ${wave.phase.toFixed(8)};
-  result += vec3(sin(phase), cos(phase) * ${wave.k.toFixed(8)} * vec2(${wave.dx.toFixed(8)}, ${wave.dz.toFixed(8)})) * ${wave.amplitude.toFixed(8)};`).join("\n")}
-  return result;
-}
-float lcSeaEnergy(float depth, float shade, vec2 p, vec4 lagoon) {
-  float inLagoon = 1.0 - smoothstep(0.7, 1.15, length((p - lagoon.xy) / lagoon.zw));
-  return (1.0 - 0.65 * shade) * (0.22 + 0.78 * smoothstep(0.1, 1.4, depth)) * (1.0 - 0.4 * inLagoon);
-}
-`;
-
-const WATER_VERTEX = /* glsl */ `
-#include <a3d_math>
-uniform float waveClock;
-in float waterDepth;
-in float waterShore;
-in float waterShade;
-uniform vec4 lagoon;
-out vec3 vWorld;
-out vec3 vSwell;
-out float vDepth;
-out float vShore;
-out float vShade;
-out float vEnergy;
-${SWELL_GLSL}
-void main() {
-  vec3 p = position;
-  vec3 swell = lcSwell(p.xz, waveClock);
-  float energy = lcSeaEnergy(waterDepth, waterShade, p.xz, lagoon);
-  p.y += swell.x * energy;
-  vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
-  vSwell = swell;
-  vDepth = waterDepth;
-  vShore = waterShore;
-  vShade = waterShade;
-  vEnergy = energy;
-  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
-}
-`;
-
-const WATER_FRAGMENT = /* glsl */ `
-#include <a3d_noise>
-uniform float waveClock;
-#include <a3d_math>
-#include <a3d_sky>
-#include <a3d_fog>
-#include <colorspace_decode>
-#include <a3d_shadow>
-in vec3 vWorld;
-in float vDepth;
-in float vShore;
-out vec4 outColor;
-
-void main() {
-  float depth = max(vDepth, 0.0);
-  float shore = a3dSaturate(vShore);
-  vec3 shallow = a3dSrgbToLinear(vec3(0.208, 0.839, 0.776));
-  vec3 deep = a3dSrgbToLinear(vec3(0.039, 0.604, 0.588));
-  vec3 color = mix(shallow, deep, smoothstep(0.35, 4.8, depth) * 0.72);
-  float sunVisibility = a3dSunShadowAuto(vWorld, vec3(0.0, 1.0, 0.0));
-  color *= mix(0.82, 1.0, sunVisibility);
-  vec3 viewDir = normalize(cameraPosition - vWorld);
-  float fresnel = clamp(1.0 - max(viewDir.y, 0.0), 0.0, 1.0);
-  color = mix(color, a3dSrgbToLinear(vec3(0.663, 0.812, 0.902)), fresnel * 0.16);
-  vec3 halfDir = normalize(viewDir + normalize(vec3(-0.8, 0.5, -0.33)));
-  float glint = pow(max(halfDir.y, 0.0), 96.0);
-  color += a3dSrgbToLinear(vec3(1.0, 0.88, 0.65)) * glint * 0.55;
-  float broad = a3dValueNoise(vWorld.xz * 0.35 + vec2(waveClock * 0.03, -waveClock * 0.02));
-  float sparkle = smoothstep(0.96, 0.995, a3dValueNoise(vWorld.xz * 6.0 + vec2(waveClock * 0.35, -waveClock * 0.22)));
-  color *= 0.94 + broad * 0.08;
-  color += a3dSrgbToLinear(vec3(1.0, 0.9, 0.7)) * sparkle * 0.25;
-
-  float foamNoise = a3dValueNoise(vWorld.xz * 3.2 + vec2(waveClock * 0.18, waveClock * 0.07)) * 0.65 +
-    a3dValueNoise(vWorld.xz * 8.5 - vec2(waveClock * 0.24, 0.0)) * 0.35;
-  float lace = (1.0 - smoothstep(0.015, 0.16 + shore * 0.18, depth)) * (0.25 + 0.75 * shore);
-  float foam = smoothstep(0.38, 0.58, lace * (0.35 + foamNoise * 0.95));
-  color = mix(color, a3dSrgbToLinear(vec3(1.0, 0.973, 0.918)) * (0.7 + 0.3 * sunVisibility), foam * 0.88);
-
-  color = a3dFogLinear(color, a3dSrgbToLinear(vec3(0.957, 0.863, 0.722)), length(cameraPosition - vWorld), 65.0, 180.0);
-  float alpha = mix(0.62, 0.9, smoothstep(0.25, 4.2, depth));
-  alpha = mix(alpha, 0.94, foam * 0.7);
-  outColor = vec4(color, clamp(alpha, 0.0, 1.0));
-}
-`;
-
-function createWaterMaterial(): AuraMaterialSpec {
-  return material.custom({
-    glsl: { vertex: WATER_VERTEX, fragment: WATER_FRAGMENT },
-    uniforms: {
-      lagoon: { type: "vec4", value: [WORLD.lagoon.x, WORLD.lagoon.z, WORLD.lagoon.rx, WORLD.lagoon.rz] },
-      waveClock: { type: "f32", value: 0 }
-    },
-    transparent: true,
-    depthWrite: false,
-    side: "double",
-    blending: "normal",
-    fog: false,
-    receiveShadow: true
-  });
-}
-
-const CAUSTIC_VERTEX = /* glsl */ `
-out vec3 vWorld;
-void main() {
-  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
-}
-`;
-
-const CAUSTIC_FRAGMENT = /* glsl */ `
-#include <a3d_math>
-uniform float waveClock;
-#include <a3d_noise>
-#include <colorspace_decode>
-in vec3 vWorld;
-out vec4 outColor;
-
-vec2 causticCell(vec2 p) {
-  vec2 base = floor(p);
-  vec2 fraction = fract(p);
-  float nearest = 8.0;
-  float second = 8.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 neighbor = vec2(float(x), float(y));
-      vec2 cell = base + neighbor;
-      float h1 = a3dHash21(cell);
-      float h2 = a3dHash21(cell + vec2(19.19, 7.71));
-      vec2 point = neighbor + 0.5 + 0.42 * vec2(
-        sin(waveClock * 0.62 + h1 * 6.2831853),
-        cos(waveClock * 0.52 + h2 * 6.2831853)
-      );
-      float distanceToPoint = length(point - fraction);
-      if (distanceToPoint < nearest) {
-        second = nearest;
-        nearest = distanceToPoint;
-      } else if (distanceToPoint < second) {
-        second = distanceToPoint;
-      }
-    }
-  }
-  return vec2(nearest, second - nearest);
-}
-
-void main() {
-  vec2 p = vWorld.xz;
-  vec2 broad = causticCell(p * 1.18 + vec2(waveClock * 0.025, -waveClock * 0.018));
-  vec2 fine = causticCell(p * 2.35 + vec2(-waveClock * 0.021, waveClock * 0.016) + 17.3);
-  float broadEdge = 1.0 - smoothstep(0.03, 0.22, broad.y);
-  float fineEdge = 1.0 - smoothstep(0.04, 0.25, fine.y);
-  float pattern = max(broadEdge * 0.62, fineEdge * 0.34);
-  float breakup = smoothstep(0.28, 0.72, a3dValueNoise(p * 2.8 + vec2(waveClock * 0.03, -waveClock * 0.02)));
-  float alpha = pattern * breakup * 0.14;
-  outColor = vec4(a3dSrgbToLinear(vec3(0.27, 0.8, 0.74)), alpha);
-}
-`;
-
-function createCausticMaterial(): AuraMaterialSpec {
-  return material.custom({
-    glsl: { vertex: CAUSTIC_VERTEX, fragment: CAUSTIC_FRAGMENT },
-    uniforms: { waveClock: { type: "f32", value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    side: "double",
-    blending: "normal",
-    depthTest: true,
-    fog: false
-  });
-}
 
 const MAT = {
-  terrain: material.physical({
-    name: "tidebound vertex-painted sand, turf, and canvas",
-    color: "#fff5dc",
-    roughness: 0.86,
+  terrain: createLagoonSandMaterial(),
+  cork: material.physical({
+    name: "tidebound natural cork and canvas",
+    color: "#e6cfa0",
+    roughness: 0.84,
     metalness: 0,
     clearcoat: 0
   }),
   leaf: material.physical({
-    name: "tidebound lush mangrove and palm leaf",
-    color: "#439c4c",
-    roughness: 0.68,
+    name: "tidebound coastal sedge and sea reed",
+    color: "#4b8c4a",
+    roughness: 0.74,
     metalness: 0,
-    sheen: 0.42,
-    sheenColor: "#a8e684",
+    sheen: 0.34,
+    sheenColor: "#9fd67a",
     doubleSided: true
+  }),
+  reedPlume: material.physical({
+    name: "tidebound tawny coastal sea-oat plume",
+    color: "#b89b64",
+    roughness: 0.86,
+    metalness: 0,
+    sheen: 0.22,
+    sheenColor: "#ead8ad"
   }),
   wood: material.physical({
     name: "tidebound salt-worn timber",
@@ -326,8 +171,6 @@ const MAT = {
     emissive: "#6b1f12",
     emissiveIntensity: 0.08
   }),
-  water: createWaterMaterial(),
-  caustic: createCausticMaterial(),
   foam: material.physical({
     name: "tidebound warm foam and line",
     color: "#ffffff",
@@ -440,11 +283,6 @@ function rng(seed: number): () => number {
 function rgba(hex: string): readonly [number, number, number, number] {
   const value = Number.parseInt(hex.replace("#", ""), 16);
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
-}
-
-function rgbVec3(hex: string): readonly [number, number, number] {
-  const color = rgba(hex);
-  return [color[0], color[1], color[2]];
 }
 
 function mixColor(a: string, b: string, t: number): readonly [number, number, number, number] {
@@ -655,13 +493,14 @@ function loftGeometry(stations: readonly LoftStation[], radialSegments: number) 
   return geometry.define({ positions, indices, normals: geometry.computeNormals(base) });
 }
 
-function islandNode(name: string, ellipse: Ellipse, topY: number, seed: number) {
-  return geometry.custom(islandGeometry(ellipse.rx, ellipse.rz, topY, seed), {
+function islandNode(name: string, ellipse: Ellipse, topY: number, seed: number, runtimeId?: string) {
+  const node = geometry.custom(islandGeometry(ellipse.rx, ellipse.rz, topY, seed), {
     name,
     material: MAT.terrain,
     castShadow: true,
     receiveShadow: true
   }).position(ellipse.x, 0, ellipse.z);
+  return runtimeId ? node.runtime({ id: runtimeId, mutable: true }) : node;
 }
 
 function seabedGeometry() {
@@ -701,73 +540,6 @@ function seabedGeometry() {
   return geometry.define({ positions, colors, indices, normals: geometry.computeNormals(base) });
 }
 
-function waterSurfaceGeometry() {
-  const minX = -52;
-  const maxX = 68;
-  const minZ = -52;
-  const maxZ = 38;
-  const columns = 160;
-  const rows = 120;
-  const vertexCount = (columns + 1) * (rows + 1);
-  const positions = new Float32Array(vertexCount * 3);
-  const depths = new Float32Array(vertexCount);
-  const shores = new Float32Array(vertexCount);
-  const shades = new Float32Array(vertexCount);
-  const indices = new Uint32Array(columns * rows * 6);
-  let vertex = 0;
-  let index = 0;
-
-  for (let row = 0; row <= rows; row += 1) {
-    const z = minZ + (row / rows) * (maxZ - minZ);
-    for (let column = 0; column <= columns; column += 1) {
-      const x = minX + (column / columns) * (maxX - minX);
-      const field = waterFieldAt(x, z);
-      positions[vertex * 3] = x;
-      positions[vertex * 3 + 1] = 0;
-      positions[vertex * 3 + 2] = z;
-      depths[vertex] = field.depth;
-      shores[vertex] = field.shore;
-      shades[vertex] = field.shade;
-      vertex += 1;
-    }
-  }
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      const a = row * (columns + 1) + column;
-      const b = a + columns + 1;
-      const c = a + 1;
-      const d = b + 1;
-      indices[index++] = a;
-      indices[index++] = b;
-      indices[index++] = c;
-      indices[index++] = c;
-      indices[index++] = b;
-      indices[index++] = d;
-    }
-  }
-
-  return geometry.define({
-    positions,
-    indices,
-    attributes: {
-      waterDepth: { itemSize: 1, data: depths },
-      waterShore: { itemSize: 1, data: shores },
-      waterShade: { itemSize: 1, data: shades }
-    }
-  });
-}
-
-function buildTransparentWaterSurface() {
-  return geometry.custom(waterSurfaceGeometry(), {
-    name: "transparent turquoise lagoon surface",
-    material: MAT.water,
-    renderOrder: 20,
-    castShadow: false,
-    receiveShadow: true
-  }).runtime({ id: "water", mutable: true });
-}
-
 function buildSubmergedNodes() {
   const random = rng(DEFAULT_SEED ^ 0x5ea7);
   const seabed = geometry.custom(seabedGeometry(), {
@@ -775,7 +547,7 @@ function buildSubmergedNodes() {
     material: MAT.terrain,
     castShadow: false,
     receiveShadow: true
-  });
+  }).runtime({ id: "lagoon-seabed", mutable: true });
   const sandbarNodes = SANDBARS.map((ellipse, index) => geometry.custom(
     islandGeometry(ellipse.rx, ellipse.rz, -0.58 - (index % 3) * 0.12, DEFAULT_SEED + index * 53, true),
     {
@@ -784,7 +556,7 @@ function buildSubmergedNodes() {
       castShadow: false,
       receiveShadow: true
     }
-  ).position(ellipse.x, 0, ellipse.z));
+  ).position(ellipse.x, 0, ellipse.z).runtime({ id: `lagoon-sandbar-${index}`, mutable: true }));
 
   const rocks: AuraTransformSpec[] = [];
   for (let index = 0; index < 34; index += 1) {
@@ -811,44 +583,10 @@ function buildSubmergedNodes() {
     });
   }
 
-  const fishBody = loftGeometry([
-    { x: -0.58, cy: 0, ry: 0.06, rz: 0.05 },
-    { x: -0.28, cy: 0, ry: 0.16, rz: 0.11 },
-    { x: 0.08, cy: 0, ry: 0.2, rz: 0.14 },
-    { x: 0.42, cy: 0, ry: 0.11, rz: 0.08 },
-    { x: 0.58, cy: 0, ry: 0.03, rz: 0.025 }
-  ], 7);
-  const fishTail = geometry.define({
-    positions: [[-0.52, 0, 0], [-0.82, 0.2, 0], [-0.82, -0.2, 0]],
-    indices: [0, 1, 2]
-  });
-  const fishTransforms: AuraTransformSpec[] = Array.from({ length: 15 }, (_, index) => {
-    const angle = random() * Math.PI * 2;
-    const radius = Math.sqrt(random()) * 0.72;
-    const scale = 0.32 + random() * 0.26;
-    return {
-      position: [
-        WORLD.lagoon.x + Math.cos(angle) * WORLD.lagoon.rx * radius,
-        -0.24 - random() * 0.2,
-        WORLD.lagoon.z + Math.sin(angle) * WORLD.lagoon.rz * radius
-      ],
-      rotation: [0, random() * Math.PI * 2, (random() - 0.5) * 0.12],
-      scale
-    };
-  });
-
-  const fishGlowTransforms = fishTransforms.filter((_, i) => i % 2 === 0).map((t) => ({
-    ...t,
-    scale: typeof t.scale === "number" ? t.scale * 0.85 : t.scale
-  }));
-  const fishSnapperTransforms = fishTransforms.filter((_, i) => i % 2 === 1).map((t) => ({
-    ...t,
-    scale: typeof t.scale === "number" ? t.scale * 0.85 : t.scale
-  }));
-
   return [
     seabed,
     ...sandbarNodes,
+    buildBioluminescentReefNode(seabedHeightAt),
     instances.model(MESHY_EXTRA.tbMeshyLagoonRock, {
       name: "underwater rocks",
       scaleMode: "world",
@@ -857,189 +595,12 @@ function buildSubmergedNodes() {
       castShadow: false,
       receiveShadow: true
     }),
-    instances.model(MESHY_EXTRA.tbMeshyFishGlow, {
-      name: "underwater fish glow",
-      scaleMode: "world",
-      role: "setDressing",
-      transforms: fishGlowTransforms,
-      castShadow: false,
-      receiveShadow: false
-    }),
-    instances.model(MESHY_EXTRA.tbMeshyFishSnapper, {
-      name: "underwater fish snapper",
-      scaleMode: "world",
-      role: "setDressing",
-      transforms: fishSnapperTransforms,
-      castShadow: false,
-      receiveShadow: false
-    })
+    ...buildSwimmingFishSchoolNodes()
   ];
-}
-
-function buildCausticOverlay() {
-  return [
-    geometry.custom(seabedGeometry(), {
-      name: "lagoon caustic overlay",
-      material: MAT.caustic,
-      renderOrder: 100,
-      castShadow: false,
-      receiveShadow: false
-    }).position(0, 0.65, 0).runtime({ id: "caustic-bed", mutable: true }),
-    ...SANDBARS.map((ellipse, index) => geometry.custom(
-      islandGeometry(ellipse.rx, ellipse.rz, 0.008, DEFAULT_SEED + index * 53, true),
-      {
-        name: `sandbar caustic overlay ${index}`,
-        material: MAT.caustic,
-        renderOrder: 100,
-        castShadow: false,
-        receiveShadow: false
-      }
-    ).position(ellipse.x, 0.66, ellipse.z).runtime({ id: `caustic-sandbar-${index}`, mutable: true }))
-  ];
-}
-
-function buildShorelineFoamNodes() {
-  return [WORLD.home, ...WORLD.mangroves].map((ellipse, index) => {
-    const points: AuraVec3[] = [];
-    for (let segment = 0; segment < 72; segment += 1) {
-      const angle = (segment / 72) * Math.PI * 2;
-      const radius = 1.018 + Math.sin(angle * 5 + index) * 0.008;
-      points.push([
-        ellipse.x + Math.cos(angle) * ellipse.rx * radius,
-        0.07,
-        ellipse.z + Math.sin(angle) * ellipse.rz * radius
-      ]);
-    }
-    points.push(points[0]!);
-    return lines.fat({
-      name: `shoreline foam loop ${index}`,
-      points,
-      material: MAT.foam,
-      width: 0.9
-    });
-  });
-}
-
-function palmFrondGeometry() {
-  const sections = 7;
-  const positions: number[] = [];
-  const indices: number[] = [];
-  for (let section = 0; section <= sections; section += 1) {
-    const t = section / sections;
-    const width = 0.095 * (1 - t) + 0.008;
-    const y = Math.sin(t * Math.PI) * 0.16 - t * t * 0.24;
-    positions.push(t, y, -width, t, y, width);
-  }
-  for (let section = 0; section < sections; section += 1) {
-    const a = section * 2;
-    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-  }
-  const base = geometry.define({ positions, indices });
-  return geometry.define({ positions, indices, normals: geometry.computeNormals(base) });
 }
 
 function buildCoconutPalmNodes() {
-  const random = rng(DEFAULT_SEED ^ 0xc0c0);
-  const trunks: AuraTransformSpec[] = [];
-  const fronds: AuraTransformSpec[] = [];
-  const frondColors: string[] = [];
-  const coconuts: AuraTransformSpec[] = [];
-  const candidates = [
-    [-33, -23], [-29, -27], [-20, -28], [-13, -21],
-    [-36, -14], [-12, -16], [-29, -9], [-36, -22],
-    [-38, -18], [-24, -29], [-12, -20], [-34, -8]
-  ] as const;
-  const dockDx = WORLD.dock.b.x - WORLD.dock.a.x;
-  const dockDz = WORLD.dock.b.z - WORLD.dock.a.z;
-  const dockLengthSq = dockDx * dockDx + dockDz * dockDz;
-
-  for (const [x, z] of candidates) {
-    const dockT = clamp(((x - WORLD.dock.a.x) * dockDx + (z - WORLD.dock.a.z) * dockDz) / dockLengthSq, 0, 1);
-    const dockDistance = Math.hypot(
-      x - (WORLD.dock.a.x + dockDx * dockT),
-      z - (WORLD.dock.a.z + dockDz * dockT)
-    );
-    if (Math.hypot(x - WORLD.shop.x, z - WORLD.shop.z) < 4.2
-      || Math.hypot(x - WORLD.playerSpawn.x, z - WORLD.playerSpawn.z) < 2.8
-      || dockDistance < 2.8) continue;
-
-    const height = 5.1 + random() * 1.8;
-    const leanX = (random() - 0.5) * 1.25;
-    const leanZ = (random() - 0.5) * 1.25;
-    const baseY = WORLD.groundY - 0.03;
-    const segments = 6;
-    for (let segment = 0; segment < segments; segment += 1) {
-      const t0 = segment / segments;
-      const t1 = (segment + 1) / segments;
-      const x0 = x + leanX * t0 * t0;
-      const z0 = z + leanZ * t0 * t0;
-      const x1 = x + leanX * t1 * t1;
-      const z1 = z + leanZ * t1 * t1;
-      const y0 = baseY + height * t0;
-      const y1 = baseY + height * t1;
-      const dx = x1 - x0;
-      const dy = y1 - y0;
-      const dz = z1 - z0;
-      const length = Math.hypot(dx, dy, dz);
-      const radius = 0.17 - t0 * 0.065;
-      trunks.push({
-        position: [(x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5],
-        rotation: [Math.atan2(dz, dy), 0, -Math.atan2(dx, dy)],
-        scale: [radius * 2, length, radius * 2]
-      });
-    }
-
-    const crownX = x + leanX;
-    const crownY = baseY + height;
-    const crownZ = z + leanZ;
-    for (let frond = 0; frond < 9; frond += 1) {
-      const yaw = (frond / 9) * Math.PI * 2 + random() * 0.18;
-      const length = 2.15 + random() * 1.05;
-      fronds.push({
-        position: [crownX, crownY, crownZ],
-        rotation: [-0.04 + random() * 0.08, yaw, -0.18 - random() * 0.16],
-        scale: length
-      });
-      frondColors.push(["#e7f4d8", "#cfe9bf", "#f2f8e8"][frond % 3]!);
-    }
-    for (let coconut = 0; coconut < 3; coconut += 1) {
-      const angle = (coconut / 3) * Math.PI * 2 + random() * 0.4;
-      coconuts.push({
-        position: [crownX + Math.cos(angle) * 0.24, crownY - 0.24, crownZ + Math.sin(angle) * 0.24],
-        rotation: [0, angle, 0],
-        scale: [0.2, 0.24, 0.2]
-      });
-    }
-  }
-
-  return [
-    instances.cylinder({
-      name: "coconut palm trunk segments",
-      size: [1, 1, 1],
-      material: MAT.wood,
-      transforms: trunks,
-      params: { radialSegments: 8 },
-      castShadow: true,
-      receiveShadow: true
-    }),
-    instances.custom(palmFrondGeometry(), {
-      name: "coconut palm fronds",
-      transforms: fronds,
-      colors: frondColors,
-      material: MAT.leaf,
-      castShadow: true,
-      receiveShadow: true
-    }),
-    instances.sphere({
-      name: "coconuts",
-      size: [1, 1, 1],
-      material: MAT.wood,
-      transforms: coconuts,
-      params: { widthSegments: 8, heightSegments: 5 },
-      castShadow: true,
-      receiveShadow: true
-    })
-  ];
+  return [...buildBotanicalHomeGroves()];
 }
 
 function buildDockNodes() {
@@ -1288,158 +849,17 @@ function _legacyBuildTackleShackUnused() {
   return shack;
 }
 
-function leafyCrownGeometry(seed = DEFAULT_SEED ^ 0x4ea7) {
-  const random = rng(seed);
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const tuftCount = 22;
-
-  for (let tuft = 0; tuft < tuftCount; tuft += 1) {
-    const phi = Math.acos(1 - 2 * ((tuft + 0.5) / tuftCount));
-    const theta = tuft * 2.3999632 + (random() - 0.5) * 0.45;
-    const radial = 0.22 + random() * 0.52;
-    const cx = Math.sin(phi) * Math.cos(theta) * radial * 1.15;
-    const cy = Math.cos(phi) * radial * 0.72;
-    const cz = Math.sin(phi) * Math.sin(theta) * radial * 1.1;
-    const rx = 0.26 + random() * 0.22;
-    const ry = 0.2 + random() * 0.16;
-    const rz = 0.26 + random() * 0.22;
-    const yaw = random() * Math.PI * 2;
-    const pitch = (random() - 0.5) * 0.7;
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    const cosP = Math.cos(pitch);
-    const sinP = Math.sin(pitch);
-
-    const localPts: readonly [number, number, number][] = [
-      [0, ry * 1.25, 0],
-      [rx, 0, 0],
-      [0, 0, rz],
-      [-rx, 0, 0],
-      [0, 0, -rz],
-      [0, -ry * 1.05, 0]
-    ];
-    const baseVertex = positions.length / 3;
-    for (const [lx, ly, lz] of localPts) {
-      const y1 = ly * cosP - lz * sinP;
-      const z1 = ly * sinP + lz * cosP;
-      const x2 = lx * cosY + z1 * sinY;
-      const z2 = -lx * sinY + z1 * cosY;
-      const wx = cx + x2;
-      const wy = cy + y1;
-      const wz = cz + z2;
-      positions.push(wx, wy, wz);
-      // Baked radial + vertical AO: deep shaded forest underside to sunlit olive-lime tips.
-      const heightShade = clamp((wy + 0.75) / 1.45, 0, 1);
-      const outerShade = clamp(Math.hypot(wx, wy, wz) / 0.95, 0, 1);
-      const lit = clamp(heightShade * 0.72 + outerShade * 0.28 + (random() - 0.5) * 0.08, 0, 1);
-      const c = lit < 0.45
-        ? mixLinearColor("#183b15", "#3d7021", lit / 0.45)
-        : mixLinearColor("#3d7021", "#92c639", (lit - 0.45) / 0.55);
-      colors.push(...c);
-    }
-    const faces: readonly [number, number, number][] = [
-      [0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4],
-      [5, 1, 2], [5, 2, 3], [5, 3, 4], [5, 4, 1]
-    ];
-    for (const [a, b, c] of faces) {
-      indices.push(baseVertex + a, baseVertex + b, baseVertex + c);
-    }
-  }
-
-  const base = geometry.define({ positions, colors, indices });
-  return geometry.define({ positions, colors, indices, normals: geometry.computeNormals(base) });
-}
-
 function buildMangroveNodes() {
-  const random = rng(DEFAULT_SEED ^ 0x51a7);
-  const trunks: AuraTransformSpec[] = [];
-  const canopies: AuraTransformSpec[] = [];
-  const canopyColors: string[] = [];
-  const islands: ReturnType<typeof islandNode>[] = [];
-  const counts = [36, 30, 24, 18, 18, 18, 16, 16] as const;
-  const canopyPalette = ["#c2d9a8", "#d6e8b8", "#e5f2c8", "#b2cc98", "#eef7d6", "#9eb884"] as const;
-
-  WORLD.mangroves.forEach((ellipse, ellipseIndex) => {
-    islands.push(islandNode(`mangrove island ${ellipseIndex}`, ellipse, 0.24, DEFAULT_SEED + ellipseIndex * 97));
-    const count = counts[ellipseIndex] ?? 12;
-    for (let tree = 0; tree < count; tree += 1) {
-      const angle = random() * Math.PI * 2;
-      const radius = Math.sqrt(random()) * 0.84;
-      const x = ellipse.x + Math.cos(angle) * ellipse.rx * radius;
-      const z = ellipse.z + Math.sin(angle) * ellipse.rz * radius;
-      const height = 1.45 + random() * 1.85;
-      const yaw = random() * Math.PI * 2;
-      const lean = (random() - 0.5) * 0.24;
-      trunks.push({
-        position: [x, 0.24 + height * 0.5, z],
-        rotation: [lean, yaw, lean],
-        scale: [0.16, height, 0.16]
-      });
-      for (let root = 0; root < 4; root += 1) {
-        const rootAngle = yaw + (root / 4) * Math.PI * 2;
-        trunks.push({
-          position: [x + Math.cos(rootAngle) * 0.28, 0.36, z + Math.sin(rootAngle) * 0.28],
-          rotation: [0.16, -rootAngle, 1.12],
-          scale: [0.07, 0.95, 0.07]
-        });
-      }
-      const crown = 0.82 + random() * 0.52;
-      // Rich lower shaded foliage mass
-      canopies.push({
-        position: [x, 0.24 + height * 0.85, z],
-        rotation: [0, yaw, 0],
-        scale: [1.45 * crown, 0.82 * crown, 1.32 * crown]
-      });
-      canopyColors.push(canopyPalette[5]);
-      // Sunlit multi-lobe leafy clusters on top and sides
-      for (let lobe = 0; lobe < 6; lobe += 1) {
-        const lobeAngle = yaw + (lobe / 6) * Math.PI * 2 + (random() - 0.5) * 0.4;
-        const dist = (0.35 + random() * 0.55) * crown;
-        const lift = (lobe < 2 ? 0.36 : 0.06 + random() * 0.24) * crown;
-        const puff = (0.55 + random() * 0.42) * crown;
-        canopies.push({
-          position: [
-            x + Math.cos(lobeAngle) * dist,
-            0.24 + height + lift,
-            z + Math.sin(lobeAngle) * dist
-          ],
-          rotation: [random() * 0.4, lobeAngle, random() * 0.4],
-          scale: [puff * 1.15, puff * 0.82, puff]
-        });
-        canopyColors.push(canopyPalette[lobe < 2 ? 4 : (lobe + ellipseIndex) % 4]!);
-      }
-    }
-  });
-
-  return [
-    ...islands,
-    instances.cylinder({
-      name: "mangrove trunks and prop roots",
-      size: [1, 1, 1],
-      material: MAT.wood,
-      transforms: trunks,
-      params: { radialSegments: 7 },
-      castShadow: true,
-      receiveShadow: true
-    }),
-    instances.custom(leafyCrownGeometry(), {
-      name: "mangrove crowns",
-      material: material.physical({
-        name: "tidebound mangrove canopy foliage",
-        color: "#ffffff",
-        roughness: 0.9,
-        metalness: 0,
-        sheen: 0.18,
-        sheenColor: "#98c948"
-      }),
-      transforms: canopies,
-      colors: canopyColors,
-      castShadow: true,
-      receiveShadow: true
-    })
-  ];
+  const islands = WORLD.mangroves.map((ellipse, ellipseIndex) =>
+    islandNode(
+      `mangrove island ${ellipseIndex}`,
+      ellipse,
+      0.24,
+      DEFAULT_SEED + ellipseIndex * 97,
+      `lagoon-mangrove-island-${ellipseIndex}`
+    )
+  );
+  return [...islands, ...buildBotanicalMangroveGroves()];
 }
 
 function buildShoreDressingNodes() {
@@ -1447,7 +867,6 @@ function buildShoreDressingNodes() {
   const rocks: AuraTransformSpec[] = [];
   const reedStems: AuraTransformSpec[] = [];
   const reedHeads: AuraTransformSpec[] = [];
-  const shrubs: AuraTransformSpec[] = [];
   const land: readonly { readonly ellipse: Ellipse; readonly topY: number; readonly count: number }[] = [
     { ellipse: WORLD.home, topY: WORLD.groundY, count: 36 },
     ...WORLD.mangroves.map((ellipse) => ({ ellipse, topY: 0.27, count: 18 }))
@@ -1467,44 +886,29 @@ function buildShoreDressingNodes() {
       });
     }
 
-    const reedClusters = patch.ellipse === WORLD.home ? 34 : 20;
+    const reedClusters = patch.ellipse === WORLD.home ? 24 : 12;
     for (let cluster = 0; cluster < reedClusters; cluster += 1) {
       const angle = random() * Math.PI * 2;
-      const radius = 0.72 + random() * 0.23;
+      const radius = 0.74 + random() * 0.2;
       const cx = patch.ellipse.x + Math.cos(angle) * patch.ellipse.rx * radius;
       const cz = patch.ellipse.z + Math.sin(angle) * patch.ellipse.rz * radius;
-      for (let stem = 0; stem < 6; stem += 1) {
-        const x = cx + (random() - 0.5) * 0.48;
-        const z = cz + (random() - 0.5) * 0.48;
-        const height = 0.55 + random() * 0.72;
-        const lean = (random() - 0.5) * 0.22;
+      for (let stem = 0; stem < 5; stem += 1) {
+        const x = cx + (random() - 0.5) * 0.45;
+        const z = cz + (random() - 0.5) * 0.45;
+        const height = 0.48 + random() * 0.58;
+        const lean = (random() - 0.5) * 0.24;
         reedStems.push({
           position: [x, patch.topY - 0.02 + height * 0.5, z],
           rotation: [lean, random() * Math.PI, lean],
-          scale: [0.03, height, 0.03]
+          scale: [0.028, height, 0.028]
         });
         reedHeads.push({
           position: [x + lean * height, patch.topY + height, z],
           rotation: [lean, 0, lean],
-          scale: [0.08, 0.19, 0.08]
+          scale: [0.055, 0.18, 0.055]
         });
       }
     }
-  }
-
-  for (let index = 0; index < 30; index += 1) {
-    const angle = random() * Math.PI * 2;
-    const radius = 0.42 + random() * 0.42;
-    const x = WORLD.home.x + Math.cos(angle) * WORLD.home.rx * radius;
-    const z = WORLD.home.z + Math.sin(angle) * WORLD.home.rz * radius;
-    if (Math.hypot(x - WORLD.shop.x, z - WORLD.shop.z) < 3.8
-      || Math.hypot(x - WORLD.playerSpawn.x, z - WORLD.playerSpawn.z) < 2.4) continue;
-    const size = 0.34 + random() * 0.5;
-    shrubs.push({
-      position: [x, WORLD.groundY + size * 0.28, z],
-      rotation: [0, random() * Math.PI, 0],
-      scale: [size * 1.2, size * 0.72, size]
-    });
   }
 
   return [
@@ -1529,24 +933,10 @@ function buildShoreDressingNodes() {
     instances.sphere({
       name: "reed heads",
       size: [1, 1, 1],
-      material: MAT.coral,
+      material: MAT.reedPlume,
       transforms: reedHeads,
       params: { widthSegments: 7, heightSegments: 5 },
       castShadow: false
-    }),
-    instances.custom(leafyCrownGeometry(DEFAULT_SEED ^ 0x9931), {
-      name: "home island understory",
-      material: material.physical({
-        name: "tidebound understory foliage",
-        color: "#6ec45e",
-        roughness: 0.72,
-        metalness: 0,
-        sheen: 0.32,
-        sheenColor: "#bcf290"
-      }),
-      transforms: shrubs,
-      castShadow: true,
-      receiveShadow: true
     })
   ];
 }
@@ -1902,7 +1292,7 @@ function buildRod() {
       size: [0.075, 0.36, 0.075],
       position: [0.16, 0, 0],
       rotation: [0, 0, -Math.PI * 0.5],
-      material: MAT.terrain,
+      material: MAT.cork,
       params: { radialSegments: 10 }
     }),
     primitives.torus({
@@ -2094,12 +1484,12 @@ export function buildScene(): AuraSceneSnapshot {
     shape: { kind: "polygon", points: [[-52, -52], [68, -52], [68, 38], [-52, 38]] },
     height: 0,
     optics: "sierra",
-    clarity: 1.45,
-    turbidity: 0.04,
+    clarity: 1.58,
+    turbidity: 0.032,
     shallowColor: "#22dce8",
     deepColor: "#055688",
     scatterColor: "#0a6e98",
-    absorption: [0.298, 0.058, 0.044],
+    absorption: [0.275, 0.054, 0.042],
     waves: [
       { directionDeg: 22, wavelength: 14, steepness: 0.068, speed: 0.62 },
       { directionDeg: 78, wavelength: 7.5, steepness: 0.048, speed: 0.52 },
@@ -2108,15 +1498,15 @@ export function buildScene(): AuraSceneSnapshot {
     normalScale: 0.65,
     normalSpeed: 0.55,
     windStrength: 0.9,
-    sunGlint: 1.25,
+    sunGlint: 1.28,
     reflectionScale: 1.08,
-    causticStrength: 0.95,
+    causticStrength: 1.15,
     causticScale: 3.4,
     // Screen-space reflections on the water surface from the high tier (rocks, palms and the skiff mirror into
     // the lagoon); crisp daylight sky IBL stays the fallback below it.
     reflection: { low: "ibl", medium: "ibl", high: "ssr", ultra: "ssr" },
     refraction: { low: false, medium: true, high: true, ultra: true },
-    foam: { shoreDepth: 0.24, crest: 0.86 },
+    foam: { shoreDepth: 0.28, crest: 0.88 },
     wake: true,
     underwater: true,
     caustics: true
@@ -2126,8 +1516,10 @@ export function buildScene(): AuraSceneSnapshot {
   sceneWaterHeight = water.handle.heightAt;
   const waterNode = water.toJSON() as unknown as AuraSceneNode;
   const submerged = buildSubmergedNodes();
-  const home = islandNode("home island", WORLD.home, WORLD.groundY, DEFAULT_SEED);
+  const home = islandNode("home island", WORLD.home, WORLD.groundY, DEFAULT_SEED, "lagoon-home-island");
   const mangroves = buildMangroveNodes();
+  const shoreFoam = buildCurlingShorelineFoamNode();
+  const fireflies = buildLagoonFirefliesNode();
   const dressing = buildShoreDressingNodes();
   const dock = buildDockNodes();
   const shack = buildTackleShack();
@@ -2190,6 +1582,7 @@ export function buildScene(): AuraSceneSnapshot {
     .addMany(lagoonPostNodes())
     .addMany(submerged)
     .add(waterNode)
+    .add(shoreFoam)
     .add(home)
     .addMany(mangroves)
     .addMany(dock)
@@ -2197,6 +1590,7 @@ export function buildScene(): AuraSceneSnapshot {
     .addMany(meshySurroundings)
     .addMany(dressing)
     .addMany(buildCoconutPalmNodes())
+    .add(fireflies)
     .addMany(birds)
     .add(buildBoat())
     .add(buildPlayer())
@@ -2547,7 +1941,10 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
         )
         .setRotation(boatRoll + idleRock, -boatHeading, boatPitch + idleBob * 0.65);
 
-      // Gentle coastal ambient life from frame 1: swaying palms, breathing/looking pelicans, buoyant buoys
+      // Gentle coastal ambient life from frame 1: swaying palms, breathing/looking pelicans, buoyant buoys,
+      // animated underwater caustics, glowing coral pulse, curling shore foam, swimming fish schools & golden fireflies
+      updateLagoonVisualUniforms(get, state.time);
+      updateSwimmingFishSchools(get, state.time);
       for (const palm of AMBIENT_PALMS) {
         const swayX = Math.sin(state.time * 1.15 + palm.phase) * 0.028;
         const swayZ = Math.cos(state.time * 0.92 + palm.phase * 1.3) * 0.024;

@@ -44,3 +44,27 @@ export * from "./space/shaders/planet.js";
 export { presetPackExposureFactor, presetPackSsimReference } from "../EnvironmentPresetPack.js";
 export type { PresetPackSsimReference } from "../EnvironmentPresetPack.js";
 export * from "../atmosphere/MediumIntegrator.js";
+
+// Aura3D 6.4.0 — Next-Gen World Systems (Weather, Underwater/FFT Ocean, Living Worlds, Marching Cubes, Urban, Space, Portals, DEM Terrain & PCG)
+export * from "./weather/OccludedRainAndLens.js";
+export * from "./weather/SnowAccumulationField.js";
+export * from "./weather/BranchingLightning.js";
+export * from "./weather/AeolianSandAndFlowers.js";
+export * from "./water/UnderwaterBiome.js";
+export * from "./water/OceanFftCompute.js";
+export * from "./water/StylizedWaterShader.js";
+export * from "./living/GpuBoidsFlock.js";
+export * from "./living/GpuCrowdVatImpostor.js";
+export * from "./living/UniversalOctahedralImpostor.js";
+export * from "./sdf/WebGpuMarchingCubes.js";
+export * from "./urban/ParallaxInteriorRoom.js";
+export * from "./urban/ProceduralCityAndRoads.js";
+export * from "./urban/OsmCityLoader.js";
+export * from "./urban/NeonAndLedSignage.js";
+export * from "./space/BrunetonPlanet.js";
+export * from "./space/RelativisticBlackHole.js";
+export * from "./space/AuroraAndNebula.js";
+export * from "./space/FloatingOrigin.js";
+export * from "./portals/NonEuclideanPortal.js";
+export * from "./terrain/UsgsDemTerrainLoader.js";
+export * from "./pcg/PcgBiomeGraph.js";

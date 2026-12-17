@@ -8,14 +8,17 @@
 import {
   geometry,
   group,
+  instances,
   material,
   primitives,
+  world,
   type AuraColor,
   type AuraCustomGeometrySpec,
   type AuraMaterialSpec,
   type AuraModelMaterialOverride,
   type AuraNodeBuilder,
   type AuraSceneNode,
+  type AuraTransformSpec,
   type AuraVec3
 } from "@aura3d/engine";
 import {
@@ -45,7 +48,6 @@ import {
   icosphereSmoothMesh,
   latheMesh,
   latticeTrussMesh,
-  layeredCanopyMesh,
   loftSectionsMesh,
   memoizeGeometry,
   mergeRawMeshes,
@@ -84,7 +86,12 @@ import {
   STANCHION_STRUT,
   STANCHION_STRUT_R
 } from "../courtObstacles";
-import { dualChainLinkFenceSpec, dualSwishNetSpec } from "../hoopsShaders";
+import {
+  dualChainLinkFenceSpec,
+  dualCheeringSpectatorSpec,
+  dualSwishNetSpec,
+  dualUrbanCourtSignSpec
+} from "../hoopsShaders";
 
 const sdfCapsule = (p: V3, a: V3, b: V3, r: number): number => sdfTaperedCapsule(p, a, b, r, r);
 const sdfSmoothUnion = sminPoly;
@@ -835,23 +842,23 @@ export function getStandingSpectatorSpec(variant: "B" | "C"): AuraCustomGeometry
 }
 
 export function standingCrowdPbrMaterial(): AuraMaterialSpec {
-  return material.pbr({ color: "#ffffff", roughness: 0.72, metalness: 0.04, clearcoat: 0 });
+  return material.custom(dualCheeringSpectatorSpec(0.72, 0.14));
 }
 
 export function standingCrowdTrimMaterial(): AuraMaterialSpec {
-  return material.pbr({ color: "#ffffff", roughness: 0.64, metalness: 0.06, clearcoat: 0 });
+  return material.custom(dualCheeringSpectatorSpec(0.62, 0.18));
 }
 
 export function standingCrowdSkinMaterial(): AuraMaterialSpec {
-  return material.pbr({ color: "#ffffff", roughness: 0.66, metalness: 0.02, clearcoat: 0 });
+  return material.custom(dualCheeringSpectatorSpec(0.66, 0.10));
 }
 
 export function standingCrowdHeadwearMaterial(): AuraMaterialSpec {
-  return material.pbr({ color: "#ffffff", roughness: 0.74, metalness: 0.03, clearcoat: 0 });
+  return material.custom(dualCheeringSpectatorSpec(0.74, 0.12));
 }
 
 export function standingCrowdBottomsMaterial(): AuraMaterialSpec {
-  return material.pbr({ color: "#ffffff", roughness: 0.84, metalness: 0.02, clearcoat: 0 });
+  return material.custom(dualCheeringSpectatorSpec(0.84, 0.08));
 }
 
 /** Multi-material courtside tubular chrome ball cart cradling 6 composite-leather basketballs. */
@@ -1756,8 +1763,8 @@ export function buildProceduralEnclosureNodes(courtId: CourtId): AuraNodeBuilder
   if (courtId === "rucker") {
     const fenceMat = material.custom(dualChainLinkFenceSpec("#8a9199"));
     const steelMat = material.brushedMetal({ color: "#8a9199", roughness: 0.34 });
-    const barkMat = material.matteClay({ color: "#3d2c22", roughness: 0.92 });
-    const leafMat = material.physical({ color: "#29402a", roughness: 0.82, sheen: 0.2, sheenColor: "#5a7d4c" });
+    const signFrameMat = material.studioMetal({ color: "#191e26", roughness: 0.28, envMapIntensity: 1.1 });
+    const urbanSignMat = material.custom(dualUrbanCourtSignSpec("#ff8c24", "#39d7ff"));
 
     const fenceFrameParts: RawMesh[] = [
       tube([[-22.4, 4.1, -21.2], [22.4, 4.1, -21.2]], 0.055, 8),
@@ -1780,40 +1787,121 @@ export function buildProceduralEnclosureNodes(courtId: CourtId): AuraNodeBuilder
       place(fenceQuad(42.2, 4.1), [-22.4, 2.05, -0.1], [0, Math.PI / 2, 0]),
       place(fenceQuad(42.2, 4.1), [22.4, 2.05, -0.1], [0, -Math.PI / 2, 0])
     ];
+
+    // Glowing urban Harlem streetball courtside LED signage boards mounted on the north fence flanking the backboard
+    const signBrackets: RawMesh[] = [];
+    const signFaces: RawMesh[] = [];
+    for (const sx of [-11.5, 11.5] as const) {
+      signBrackets.push(
+        place(box(4.8, 1.34, 0.14, 0.02), [sx, 2.68, -21.02]),
+        tube([[sx - 1.9, 1.95, -21.18], [sx - 1.9, 3.38, -21.18]], 0.036, 6),
+        tube([[sx + 1.9, 1.95, -21.18], [sx + 1.9, 3.38, -21.18]], 0.036, 6)
+      );
+      signFaces.push(place(fenceQuad(4.56, 1.12), [sx, 2.68, -20.93]));
+    }
     out.push(
       singleMeshNode("rucker-fences", mergedFences, fenceMat, { castShadow: false, receiveShadow: false }),
-      singleMeshNode("rucker-fence-posts", fenceFrameParts, steelMat, { castShadow: false, receiveShadow: true })
+      singleMeshNode("rucker-fence-posts", fenceFrameParts, steelMat, { castShadow: false, receiveShadow: true }),
+      singleMeshNode("rucker-sign-frames", signBrackets, signFrameMat, { castShadow: false, receiveShadow: true }),
+      singleMeshNode("rucker-courtside-signs", signFaces, urbanSignMat, { castShadow: false, receiveShadow: false })
     );
 
-    const treeSpots: readonly [number, number, number][] = [
-      [-28, -26, 1.05], [-16, -30, 1.18], [16, -30, 1.12], [28, -25, 1.0],
-      [-31, -6, 1.15], [31, -5, 1.08], [-29, 18, 1.04], [29, 19, 1.14]
-    ];
-    const allTrunks: RawMesh[] = [];
-    const allCrowns: RawMesh[] = [];
-    treeSpots.forEach(([tx, tz, s], idx) => {
-      const h = 4.6 * s;
-      const lean = (hash01(idx * 17 + 3) - 0.5) * 0.65;
-      const trunk = loftSuper([
-        { y: 0, rx: 0.36 * s, rz: 0.34 * s, roundness: 0.7 },
-        { y: h * 0.35, rx: 0.22 * s, rz: 0.21 * s, roundness: 0.85 },
-        { y: h, rx: 0.14 * s, rz: 0.14 * s, roundness: 0.9 }
-      ], 10, true);
-      const b1 = tube([[0, h * 0.72, 0], [-0.95 * s, h * 1.18, 0.4 * s]], 0.09 * s, 6);
-      const b2 = tube([[0, h * 0.76, 0], [0.88 * s, h * 1.22, -0.45 * s]], 0.085 * s, 6);
-      allTrunks.push(place(combineRaw([trunk, b1, b2]), [tx, 0, tz], [0, idx * 0.9, lean * 0.08]));
-      const canopy = subdivideSmoothMesh(layeredCanopyMesh({ radius: 2.9 * s, height: 3.6 * s, puffs: 8, seed: 41 + idx * 13 }), 1, 0.52);
-      allCrowns.push(place(canopy, [tx, h * 0.85, tz], [0, idx * 1.3, 0]));
+    // Real botanical `world.tree` oaks & golden-hour Harlem maples (`built.materials.{bark,leaves}`, `castShadow: true`)
+    const oakBuilt = world.tree({
+      species: "oak",
+      season: "summer",
+      age: 1.12,
+      wind: true,
+      seed: 711,
+      castShadow: true,
+      materialOptions: {
+        sunDirection: [0.36, 0.72, 0.59],
+        sunColor: [1.18, 0.88, 0.58],
+        skyColor: [0.38, 0.54, 0.86],
+        windDirection: [0.78, 0.62],
+        windStrength: 0.28,
+        translucency: 0.68,
+        mossStrength: 0.22,
+        barkGrooveDepth: 1.05,
+        castShadow: true
+      }
     });
+    const mapleBuilt = world.tree({
+      species: "ash",
+      season: "autumn",
+      age: 1.06,
+      wind: true,
+      seed: 733,
+      castShadow: true,
+      materialOptions: {
+        sunDirection: [0.36, 0.72, 0.59],
+        sunColor: [1.22, 0.86, 0.54],
+        skyColor: [0.38, 0.54, 0.86],
+        windDirection: [0.78, 0.62],
+        windStrength: 0.32,
+        translucency: 0.74,
+        mossStrength: 0.16,
+        barkGrooveDepth: 0.98,
+        castShadow: true
+      }
+    });
+    const toTreeGeom = (part: typeof oakBuilt.geometry.trunk) =>
+      geometry.define({
+        positions: part.positions,
+        normals: part.normals,
+        uvs: part.uvs,
+        colors: part.colors,
+        indices: part.indices
+      });
+    const oakTrunk = toTreeGeom(oakBuilt.geometry.trunk);
+    const oakLeaves = toTreeGeom(oakBuilt.geometry.leaves);
+    const mapleTrunk = toTreeGeom(mapleBuilt.geometry.trunk);
+    const mapleLeaves = toTreeGeom(mapleBuilt.geometry.leaves);
+
+    const oakSpots: readonly [number, number, number][] = [
+      [-28, -26, 1.38], [16, -30, 1.44], [-31, -6, 1.42], [29, 19, 1.38]
+    ];
+    const mapleSpots: readonly [number, number, number][] = [
+      [-16, -30, 1.46], [28, -25, 1.34], [31, -5, 1.36], [-29, 18, 1.34]
+    ];
+    const packTreeTransforms = (spots: readonly [number, number, number][], salt: number): AuraTransformSpec[] =>
+      spots.map(([tx, tz, sc], idx) => ({
+        position: [tx, -0.08, tz] as const,
+        rotation: [0, hash01(idx * 17 + salt) * Math.PI * 2, 0] as const,
+        scale: [sc, sc, sc] as const
+      }));
+    const oakTf = packTreeTransforms(oakSpots, 11);
+    const mapleTf = packTreeTransforms(mapleSpots, 29);
+
     out.push(
-      multiNode(
-        "rucker-trees",
-        [
-          { mesh: combineRaw(allTrunks), material: barkMat },
-          { mesh: combineRaw(allCrowns), material: leafMat }
-        ],
-        { castShadow: false, receiveShadow: true }
-      )
+      instances.custom(oakTrunk, {
+        name: "rucker-trees-oak-trunk",
+        transforms: oakTf,
+        material: oakBuilt.materials.bark,
+        castShadow: true,
+        receiveShadow: true
+      }) as unknown as AuraNodeBuilder<AuraSceneNode>,
+      instances.custom(oakLeaves, {
+        name: "rucker-trees-oak-leaves",
+        transforms: oakTf,
+        material: oakBuilt.materials.leaves,
+        castShadow: true,
+        receiveShadow: true
+      }) as unknown as AuraNodeBuilder<AuraSceneNode>,
+      instances.custom(mapleTrunk, {
+        name: "rucker-trees-maple-trunk",
+        transforms: mapleTf,
+        material: mapleBuilt.materials.bark,
+        castShadow: true,
+        receiveShadow: true
+      }) as unknown as AuraNodeBuilder<AuraSceneNode>,
+      instances.custom(mapleLeaves, {
+        name: "rucker-trees-maple-leaves",
+        transforms: mapleTf,
+        material: mapleBuilt.materials.leaves,
+        castShadow: true,
+        receiveShadow: true
+      }) as unknown as AuraNodeBuilder<AuraSceneNode>
     );
     return out;
   }

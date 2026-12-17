@@ -80,11 +80,11 @@ export function mowMaskTexels(size = 256, seed = 0xd1a0, stripes: number = TURF_
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
-      const along = band(u, stripes, 0.18);
-      const cross = band(v, stripes, 0.18);
+      const along = band(u, stripes, 0.08);
+      const cross = band(v, stripes, 0.14);
       const wear = tiledNoise(u, v, 4, seed) - 0.5;
-      const shade = 0.7 * along + 0.3 * cross;
-      const value = 226 + 29 * shade + 10 * wear;
+      const shade = 0.82 * along + 0.18 * cross;
+      const value = 224 + 31 * shade + 8 * wear;
       const i = (y * size + x) * 4;
       data[i] = value;
       data[i + 1] = value;
@@ -120,22 +120,47 @@ export function bladeNormalTexels(size = 256, seed = 0x6a55, strength = 0.42): T
   return { size, data };
 }
 
-/** Pebbled raked clay: drag-screen rake grooves plus round clay bumps and fine mineral grain. */
-export function clayNormalTexels(size = 256, seed = 0xc1a7, strength = 0.35): TexelBlock {
+/** Pebbled raked MLB clay: crisp drag-screen rake grooves plus fine mineral aggregate & grit. */
+export function clayNormalTexels(size = 256, seed = 0xc1a7, strength = 0.34): TexelBlock {
   const data = new Uint8ClampedArray(size * size * 4);
   const h = (u: number, v: number): number =>
-    0.58 * tiledNoise(u, v, 24, seed) +
+    0.44 * tiledNoise(u, v, 24, seed) +
     0.26 * tiledNoise(u, v, 96, seed + 7) +
-    0.16 * (0.5 + 0.5 * Math.sin((v * 14 + 0.12 * tiledNoise(u, v, 8, seed + 3)) * Math.PI * 2));
+    0.30 * (0.5 + 0.5 * Math.sin((v * 20 + 0.16 * tiledNoise(u, v, 8, seed + 3)) * Math.PI * 2));
   const e = 1 / size;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
-      const dx = (h(u + e, v) - h(u - e, v)) * size * 0.04;
-      const dy = (h(u, v + e) - h(u, v - e)) * size * 0.04;
+      const dx = (h(u + e, v) - h(u - e, v)) * size * 0.044;
+      const dy = (h(u, v + e) - h(u, v - e)) * size * 0.044;
       const l = Math.hypot(dx, dy, 1);
       writeNormal(data, (y * size + x) * 4, Math.max(-strength, Math.min(strength, -dx / l)), Math.max(-strength, Math.min(strength, -dy / l)));
+    }
+  }
+  return { size, data };
+}
+
+/**
+ * Subtle raked infield dirt albedo variation mask (sRGB, multiplies `turf.clay`):
+ * watered drag-screen rake lanes, subtle warm-sienna mineral speckles, and gentle organic mottling.
+ */
+export function clayColorTexels(size = 256, seed = 0xc1b5): TexelBlock {
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size;
+      const v = (y + 0.5) / size;
+      const damp = tiledNoise(u, v, 6, seed);
+      const rake = 0.5 + 0.5 * Math.sin((v * 20 + 0.14 * damp) * Math.PI * 2);
+      const grit = tiledNoise(u, v, 64, seed + 9) - 0.5;
+      const pebble = tiledNoise(u, v, 32, seed + 17) - 0.5;
+      const shade = 0.84 + 0.16 * damp + 0.055 * (rake - 0.5) + 0.08 * grit + 0.06 * pebble;
+      const i = (y * size + x) * 4;
+      data[i] = Math.max(165, Math.min(255, Math.round(shade * 246)));
+      data[i + 1] = Math.max(160, Math.min(255, Math.round(shade * 242)));
+      data[i + 2] = Math.max(152, Math.min(255, Math.round(shade * 234)));
+      data[i + 3] = 255;
     }
   }
   return { size, data };

@@ -214,11 +214,12 @@ export interface HazeFrameInput {
   readonly aspect: number;
 }
 
-/** The scalar uniforms of one frame. Reduced motion: no distortion and frozen noise (static tint only). */
+/** The scalar uniforms of one frame. Intensifies distortion cleanly as thermal climbs; reduced motion freezes noise. */
 export function hazeScalars(look: HeatHazeLook, input: HazeFrameInput): { u_tdTime: number; u_strength: number; u_motion: number; u_edge: number; u_aspect: number; u_ambient: number } {
+  const heatClimb = 1 + 0.65 * Math.min(1, Math.max(0, input.heat01));
   return {
     u_tdTime: input.reducedMotion ? 0 : input.timeSeconds % 600,
-    u_strength: look.strength * (input.lowTier ? 0.5 : 1),
+    u_strength: look.strength * heatClimb * (input.lowTier ? 0.5 : 1),
     u_motion: input.reducedMotion ? 0 : 1,
     u_edge: edgeRamp(input.heat01),
     u_aspect: input.aspect,

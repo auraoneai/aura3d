@@ -31,9 +31,9 @@ import {
   effects,
   scene,
   sky,
-  type AuraGroupNode,
   type AuraPrimitiveNode
 } from "@aura3d/engine";
+import type { AuraGroupNode } from "../../../packages/engine/src/agent-api/nodes/types.ts";
 import { AuraCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { createProductionRuntimePrimitiveEntries } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { WebGPUDevice } from "@aura3d/rendering/webgpu";
@@ -350,9 +350,7 @@ describe("Engine builders: effects.fire(...) and sky.stylised(...)", () => {
         })
       };
       const gpu = await WebGPUDevice.create({
-        gpu: { requestAdapter: async () => fakeAdapter } as unknown as Parameters<typeof WebGPUDevice.create>[0]["gpu"],
-        width: 64,
-        height: 64
+        gpu: { requestAdapter: async () => fakeAdapter } as unknown as NonNullable<Parameters<typeof WebGPUDevice.create>[0]>["gpu"]
       });
       try {
         const compiled = mat.compile(gpu);

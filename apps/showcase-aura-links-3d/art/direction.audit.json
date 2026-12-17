@@ -25,12 +25,12 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 5.75
+        "intensity": 3.1
       },
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 0.56
+        "intensity": 0.44
       }
     ],
     "hasAmbient": false,

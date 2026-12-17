@@ -61,7 +61,9 @@ float fbm3(vec3 p) {
 vec3 applyFog(vec3 color, vec3 world) {
   vec3 vd = normalize(world - cameraPosition);
   float sunward = pow(max(dot(normalize(vec3(vd.x, 0.0, vd.z) + vec3(1e-4, 0.0, 0.0)), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0), 3.0);
-  return a3dFogHeight(color, fogColor + hazeSun * sunward, length(world - cameraPosition), world.y, 0.0004, 0.0022, 18.0, 0.031, 0.96);
+  float horizonBand = 1.0 - smoothstep(0.0, 0.34, abs(vd.y));
+  vec3 canyonWarm = hazeSun * (sunward * 1.65 + horizonBand * 0.72);
+  return a3dFogHeight(color, fogColor + canyonWarm, length(world - cameraPosition), world.y, 0.0004, 0.0022, 18.0, 0.031, 0.96);
 }
 float gSun = 1.0; // sun-shadow factor, set per fragment by a3dSunShadowAuto in specs with receiveShadow: true
 vec3 gWorld = vec3(0.0); // fragment world position, set next to gSun (IC-02 glow pools)
@@ -340,37 +342,69 @@ float ridged(vec2 p) {
   for (int i = 0; i < 3; i++) { s += a * (1.0 - abs(vnoise(p) * 2.0 - 1.0)); p = p * 2.07 + 11.3; a *= 0.5; }
   return s * 1.15;
 }
+float hexRock(vec2 p) {
+  vec2 cell = floor(p * 0.065);
+  float h = hash21(cell);
+  float ang = h * 6.2831853;
+  float ca = cos(ang), sa = sin(ang);
+  vec2 rp = mat2(ca, -sa, sa, ca) * (p * 0.095) + vec2(h * 19.3, h * 7.7);
+  vec2 cell2 = floor(p * 0.065 + vec2(0.5, 0.5));
+  float h2 = hash21(cell2 + vec2(13.7, 5.1));
+  float ang2 = h2 * 6.2831853;
+  float ca2 = cos(ang2), sa2 = sin(ang2);
+  vec2 rp2 = mat2(ca2, -sa2, sa2, ca2) * (p * 0.145) + vec2(h2 * 11.1, h2 * 23.9);
+  vec2 f = abs(fract(p * 0.065) - 0.5) * 2.0;
+  float w = smoothstep(0.15, 0.95, max(f.x, f.y));
+  return mix(ridged(rp), ridged(rp2), w * 0.55);
+}
 void main() {
   vec3 N0 = normalize(vNormal);
-  // flats use the ground plane, slopes use (horizontal, height) so strata run across the face
-  vec2 pf = vWorld.xz;
-  float flatness = smoothstep(0.35, 0.85, N0.y);
-  vec2 pd = mix(vec2(vWorld.x + vWorld.z, vWorld.y * 1.6), pf, flatness);
-  float h0 = ridged(pd * 0.09) * 0.72 + ridged(pd * 0.24 + vec2(3.7, -5.1)) * 0.28;
-  // bump mapping from screen-space derivatives of the height field (Mikkelsen)
+  vec3 bw = pow(abs(N0), vec3(4.0));
+  bw /= (bw.x + bw.y + bw.z + 1e-5);
+  float triX = hexRock(vec2(vWorld.z, vWorld.y * 1.35));
+  float triY = hexRock(vWorld.xz);
+  float triZ = hexRock(vec2(vWorld.x, vWorld.y * 1.35));
+  float h0 = bw.x * triX + bw.y * triY + bw.z * triZ;
+  float geoWarp = fbm3(vWorld * 0.014) * 16.0;
+  float yStrata = vWorld.y + geoWarp;
+  float bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
+  float bandShelf = 0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4);
+  float bandFine = 0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2);
+  float relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
   vec3 dpdx = dFdx(vWorld), dpdy = dFdy(vWorld);
-  float dhx = dFdx(h0), dhy = dFdy(h0);
+  float dhx = dFdx(relief), dhy = dFdy(relief);
   vec3 r1 = cross(dpdy, N0), r2 = cross(N0, dpdx);
   float det = dot(dpdx, r1);
   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-  float bumpK = 5.4 * (1.0 - smoothstep(45.0, 240.0, length(vWorld - cameraPosition))); // preserve distant canyon peak relief
+  float bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - cameraPosition)));
   vec3 N = normalize(abs(det) * N0 - bumpK * grad);
-  float n = fbm(pf * 0.020);
-  vec3 rock = mix(vec3(0.16, 0.21, 0.28), vec3(0.36, 0.43, 0.52), n) * (0.82 + 0.36 * n);
-  rock *= 0.70 + 0.60 * h0;                                     // ridged strata and crevices
-  rock *= 0.9 + 0.2 * vnoise(vWorld.xz * 1.9 + vWorld.y * 0.7);  // speckle
-  float snow = smoothstep(0.55, 0.9, N0.y) * smoothstep(snowLine, snowLine + 90.0, vWorld.y);
-  vec3 albedo = mix(rock, vec3(0.50, 0.56, 0.63), snow * 0.55) * terrainTint;
-  float strata = 0.5 + 0.5 * sin(vWorld.y * 0.85 + n * 6.0);
-  float microStrata = 0.5 + 0.5 * sin(vWorld.y * 2.6 + h0 * 5.0);
-  albedo *= 0.86 + (0.14 * strata + 0.08 * microStrata) * (1.0 - N0.y);
-  float cavity = smoothstep(0.35, 0.75, h0);
-  float slopeMask = pow(1.0 - clamp(N0.y, 0.0, 1.0), 1.8);
-  float bioVein = smoothstep(0.76, 0.93, h0) * smoothstep(0.55, 0.88, microStrata) * slopeMask;
+  float macroVar = fbm3(vWorld * 0.019 + vec3(4.1, 1.3, 8.7));
+  vec3 darkBasalt = vec3(0.16, 0.08, 0.09);
+  vec3 terracotta = vec3(0.56, 0.19, 0.11);
+  vec3 burntSienna = vec3(0.76, 0.34, 0.15);
+  vec3 ochreMesa = vec3(0.88, 0.54, 0.26);
+  vec3 rock = mix(darkBasalt, terracotta, smoothstep(0.18, 0.72, h0 * 0.65 + bandMacro * 0.35));
+  rock = mix(rock, burntSienna, smoothstep(0.32, 0.84, bandMacro * 0.55 + macroVar * 0.45) * 0.78);
+  rock = mix(rock, ochreMesa, smoothstep(0.58, 0.92, bandShelf) * (0.45 + 0.55 * smoothstep(0.3, 0.8, N0.y)));
+  rock *= 0.76 + 0.34 * bandFine;
+  rock *= 0.88 + 0.24 * vnoise(vWorld.xz * 1.6 + vec2(vWorld.y * 0.85, 0.0));
+  float mesaDust = smoothstep(0.58, 0.92, N0.y) * smoothstep(snowLine - 40.0, snowLine + 95.0, vWorld.y);
+  float tintLum = clamp(dot(terrainTint, vec3(0.299, 0.587, 0.114)) * 1.35, 0.52, 1.25);
+  vec3 albedo = mix(rock, vec3(0.72, 0.44, 0.28), mesaDust * 0.42) * tintLum;
+  float cavity = smoothstep(0.24, 0.78, relief);
+  float slopeMask = pow(1.0 - clamp(N0.y, 0.0, 1.0), 1.6);
+  float thermalFissure = smoothstep(0.80, 0.96, h0) * smoothstep(0.60, 0.92, bandFine) * slopeMask;
   gSun = a3dSunShadowAuto(vWorld, N);
   gWorld = vWorld;
-  vec3 color = lit(albedo, N) * 1.25 * (0.75 + 0.35 * cavity);
-  color += vec3(0.05, 0.20, 0.24) * slopeMask + vec3(0.08, 0.52, 0.58) * bioVein * 0.42;
+  vec3 V = normalize(cameraPosition - vWorld);
+  float cliffRim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.8);
+  float warmSide = max(dot(N, normalize(sunDir)), 0.0);
+  vec3 color = lit(albedo, N) * 1.32 * (0.68 + 0.44 * cavity);
+  color += vec3(0.98, 0.44, 0.14) * warmSide * (0.28 + cliffRim * 0.72) * (0.35 + 0.65 * slopeMask);
+  color += vec3(0.10, 0.22, 0.36) * cliffRim * slopeMask * (1.0 - warmSide) * 0.45;
+  color += mix(vec3(1.0, 0.46, 0.12), vec3(0.12, 0.78, 0.96), step(0.55, macroVar)) * thermalFissure * 0.52;
+  float floorHaze = (1.0 - smoothstep(0.0, 48.0, max(vWorld.y + 12.0, 0.0))) * 0.18;
+  color += vec3(0.62, 0.24, 0.09) * floorHaze;
   outColor = vec4(applyFog(color, vWorld), 1.0);
 }`;
 
@@ -544,4 +578,98 @@ void main() {
   float alpha = texel.a * (1.0 - smoothstep(0.76, 1.0, p));
   vec3 col = srgbToLin(texel.rgb) * flipTint * flipGain;
   outColor = vec4(col * alpha, alpha);
+}`;
+
+/** 6.4.0 Subtle rising thermal heat-haze shimmer columns flanking outer reactor rails & canyon thermal vents. */
+export const THERMAL_HAZE_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vSeed;
+out float vDistFade;
+void main() {
+  float seed = normal.z;
+  vec3 span = vec3(92.0, 1.0, 92.0);
+  vec3 shifted = position - hazeCenter + span * 0.5;
+  vec3 wrapped = mod(shifted, span) - span * 0.5;
+  vec3 basePos = vec3(hazeCenter.x + wrapped.x, hazeCenter.y - 1.2 + position.y * 0.08, hazeCenter.z + wrapped.z);
+  vec3 toCam = normalize(cameraPosition - basePos);
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+  float wobble = sin(u_time * (2.8 + seed * 2.2) + uv.y * 8.5 + seed * 19.0) * 0.32 * uv.y;
+  float width = mix(1.9, 3.6, seed);
+  float height = mix(6.5, 13.5, fract(seed * 7.3));
+  vec3 worldPos = basePos + right * (normal.x * width + wobble) + vec3(0.0, (normal.y * 0.5 + 0.5) * height, 0.0);
+  vUv = uv;
+  vSeed = seed;
+  float dist = length(worldPos - cameraPosition);
+  vDistFade = smoothstep(7.0, 22.0, dist) * (1.0 - smoothstep(55.0, 96.0, dist));
+  gl_Position = modelViewProjectionMatrix * vec4(worldPos, 1.0);
+}`;
+
+export const THERMAL_HAZE_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vSeed;
+in float vDistFade;
+out vec4 outColor;
+void main() {
+  float xFade = 1.0 - smoothstep(0.18, 1.0, abs(vUv.x * 2.0 - 1.0));
+  float yFade = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+  float waveA = sin(vUv.y * 22.0 - u_time * (5.2 + vSeed * 2.5) + sin(vUv.x * 7.0 + u_time * 2.1) * 1.6);
+  float waveB = sin(vUv.y * 41.0 - u_time * 8.4 + vSeed * 31.0);
+  float shimmer = pow(max(0.0, 0.5 + 0.35 * waveA + 0.15 * waveB), 2.4);
+  float a = shimmer * xFade * yFade * vDistFade * hazeIntensity * 0.26;
+  if (a < 0.005) discard;
+  vec3 warmHaze = mix(vec3(1.0, 0.52, 0.18), vec3(1.0, 0.84, 0.56), shimmer);
+  vec3 col = mix(warmHaze, vec3(0.42, 0.88, 1.0), smoothstep(0.72, 0.96, vSeed) * 0.35);
+  outColor = vec4(col * a * 1.45, a);
+}`;
+
+/** 6.4.0 Depth-bouncing incandescent plasma vent sparks erupting along canyon walls & bouncing off the canyon floor. */
+export const PLASMA_SPARKS_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vHeat;
+out float vSeed;
+void main() {
+  float seed = normal.z;
+  float rate = 0.42 + fract(seed * 5.7) * 0.48;
+  float life = fract(u_time * rate + seed);
+  vec3 span = vec3(84.0, 1.0, 84.0);
+  vec3 drift = vec3(
+    sin(seed * 23.1) * life * 5.5,
+    0.0,
+    cos(seed * 17.9) * life * 5.5
+  );
+  vec3 shifted = position + drift - sparkCenter + span * 0.5;
+  vec3 wrapped = mod(shifted, span) - span * 0.5;
+  float bounceWave = abs(sin(life * 7.85398));
+  float decay = exp(-life * 1.45);
+  float peakH = mix(3.4, 9.8, fract(seed * 11.3));
+  float yBounce = bounceWave * peakH * decay;
+  vec3 center = vec3(sparkCenter.x + wrapped.x, sparkCenter.y - 0.65 + yBounce, sparkCenter.z + wrapped.z);
+  vec3 toCam = normalize(cameraPosition - center);
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+  vec3 up = cross(toCam, right);
+  float sizeW = mix(0.065, 0.14, fract(seed * 3.1)) * (1.0 + sparkBoost * 0.35);
+  float sizeH = sizeW * (1.3 + 2.4 * abs(cos(life * 7.85398)) * decay);
+  vec3 worldPos = center + right * (normal.x * sizeW) + up * (normal.y * sizeH);
+  vUv = uv;
+  vHeat = (1.0 - smoothstep(0.65, 1.0, life)) * (0.65 + 0.35 * bounceWave) * (1.0 + sparkBoost * 0.45);
+  vSeed = seed;
+  gl_Position = modelViewProjectionMatrix * vec4(worldPos, 1.0);
+}`;
+
+export const PLASMA_SPARKS_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vHeat;
+in float vSeed;
+out vec4 outColor;
+void main() {
+  vec2 c = vUv * 2.0 - 1.0;
+  float r2 = dot(c, c);
+  if (r2 > 1.0) discard;
+  float core = pow(max(1.0 - r2, 0.0), 2.4);
+  float halo = pow(max(1.0 - r2, 0.0), 1.1) * 0.45;
+  vec3 plasmaWarm = mix(vec3(1.0, 0.44, 0.08), vec3(1.0, 0.94, 0.72), core);
+  vec3 plasmaCyan = mix(vec3(0.14, 0.86, 1.0), vec3(0.92, 0.99, 1.0), core);
+  vec3 col = mix(plasmaWarm, plasmaCyan, step(0.76, vSeed));
+  float a = (core + halo) * vHeat;
+  outColor = vec4(col * a * 2.1, min(a, 1.0));
 }`;

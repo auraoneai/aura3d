@@ -113,6 +113,13 @@ import {
   bunkerRicochetSparksMaterial,
   bunkerWardenVentMaterial
 } from "./art/shaders";
+import {
+  BunkerImpactMarkPool,
+  buildCorridorSteamNode,
+  buildImpactMarkNodes,
+  buildRivetedWallPlatesInstances,
+  bunkerDampConcreteFloorMaterial
+} from "./art/bunkerVisuals";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
 installBlackFrameGuard();
@@ -306,8 +313,8 @@ function buildScene() {
     const floorBase = compensatedBase(shade(def.palette.floor, BZ_FLOOR_LIFT), tex.floor, BZ_SURFACE_GAIN.floor);
     const ceilBase = compensatedBase(shade(def.palette.ceil, 0.1), BZ_CEIL_TEXTURE, BZ_SURFACE_GAIN.ceiling);
     const ceilTex = bunkerTexture(BZ_CEIL_TEXTURE);
-    const wallMat = (maps: boolean) => pbrMaps({ color: wallBase, texture: wallTex.color, normal: wallTex.normal, normalScale: 0.9, textureAnisotropy: 8, roughness: metalWall ? 0.55 : 0.88, metalness: metalWall ? 0.25 : 0 }, maps);
-    const altMat = (maps: boolean) => pbrMaps({ color: altBase, texture: altTex.color, normal: altTex.normal, normalScale: 0.9, textureAnisotropy: 8, roughness: 0.8, metalness: tex.accent.startsWith("metal") ? 0.25 : 0 }, maps);
+    const wallMat = (maps: boolean) => pbrMaps({ color: wallBase, texture: wallTex.color, normal: wallTex.normal, normalScale: 1.95, textureAnisotropy: 8, roughness: metalWall ? 0.52 : 0.86, metalness: metalWall ? 0.28 : 0 }, maps);
+    const altMat = (maps: boolean) => pbrMaps({ color: altBase, texture: altTex.color, normal: altTex.normal, normalScale: 1.95, textureAnisotropy: 8, roughness: 0.78, metalness: tex.accent.startsWith("metal") ? 0.28 : 0 }, maps);
     const jitter = (x: number, z: number) => scaleHex(BZ_SURFACE_WHITE, 1 + (hash2(x, z) - 0.5) * 0.12);
     const wallInst: { position: [number, number, number]; scale: [number, number, number] }[] = [];
     const wallCol: string[] = [];
@@ -318,6 +325,7 @@ function buildScene() {
     const ceilInst: { position: [number, number, number]; scale: [number, number, number] }[] = [];
     const bulkheadInst: { position: [number, number, number]; scale: [number, number, number] }[] = [];
     const drainInst: { position: [number, number, number]; scale: [number, number, number] }[] = [];
+    const rivetPlateInst: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
     const aoNear: { position: [number, number, number]; scale: [number, number, number] }[] = [];
     const aoCeil: { position: [number, number, number]; scale: [number, number, number] }[] = [];
     const aoFar: { position: [number, number, number]; scale: [number, number, number] }[] = [];
@@ -387,6 +395,11 @@ function buildScene() {
             scale: [pipe.d, CELL, pipe.d]
           });
         }
+        rivetPlateInst.push({
+          position: [wx + dx * (CELL / 2 + 0.004), 0, wz + dz * (CELL / 2 + 0.004)],
+          rotation: [0, Math.atan2(dx, dz), 0],
+          scale: [1, wallH, 1]
+        });
       }
     }
     nodes.push(
@@ -409,8 +422,27 @@ function buildScene() {
           color: ceilBase, texture: ceilTex.color, normal: ceilTex.normal, normalScale: 0.8, textureAnisotropy: 8, roughness: 0.92, metalness: 0,
           texTransforms: { baseColor: { scale: [w, h] }, normal: { scale: [w, h] } }
         }, maps) })),
+      // 6.4.0: damp specular textured concrete floor catching real overhead fluorescent tube light pools (paired GLSL + WGSL)
+      primitives.plane({
+        name: `f${slot} damp-floor`,
+        size: [w * CELL, 1, h * CELL],
+        position: [slot * FLOOR_SPAN + w * CELL / 2, 0.003, h * CELL / 2],
+        castShadow: false,
+        receiveShadow: true,
+        material: bunkerDampConcreteFloorMaterial(def.palette.floor, look.lamp.color, wallH)
+      }).runtime(staticNode(slot, "damp-floor")),
       ...wallShade(def, aoNear, aoFar, aoCeil, slot)
     );
+    if (rivetPlateInst.length) {
+      nodes.push(
+        buildRivetedWallPlatesInstances(`f${slot} wall-rivets`, rivetPlateInst)
+          .runtime(staticNode(slot, "wall-rivets"))
+      );
+    }
+    const corridorSteam = buildCorridorSteamNode(`f${slot} corridor-steam`, drainInst, look.lamp.color);
+    if (corridorSteam) {
+      nodes.push(corridorSteam.runtime(staticNode(slot, "corridor-steam")));
+    }
     if (pipeInst.length) {
       nodes.push(
         buildConduitPipeInstances(`f${slot} service pipes`, pipeInst, def.id === 2 ? "#5a3a26" : BZ_PIPE_COLOR)
@@ -468,7 +500,7 @@ function buildScene() {
           `f${slot} work-lights`,
           ceilInst,
           look.lamp.color,
-          look.fixtures.height === "grate" ? 0.28 : 0.42
+          look.fixtures.height === "grate" ? 1.55 : 2.35
         ).runtime(staticNode(slot, "work-lights"))
       );
     }
@@ -882,6 +914,7 @@ function buildScene() {
       size: 0.16, position: [0, -50, 0], normal: [0, 1, 0]
     }).runtime(game.runtimeNode(bulletHoleId(i), { tags: ["decal"] })) as unknown as AuraNodeBuilder<AuraSceneNode>);
   }
+  nodes.push(...buildImpactMarkNodes((id, opts) => game.runtimeNode(id, opts)));
   // C8: enemy gunshots get a sculpted supersonic dart tracer; the muzzle flash at the shooter is bz-enemy-muzzle (BZ-03)
   for (let i = 0; i < ENEMY_TRACERS; i++)
     nodes.push(
@@ -1396,6 +1429,7 @@ function applyFloorLook(slot: number, transitionSeconds = 0) {
 }
 /** BZ-10: move the floor-decal pool to this floor's 12 seeded poses (6 on Low) and clear the bullet holes. */
 const holeSpawnedAt: number[] = Array.from({ length: BZ_BULLET_HOLES }, () => -1e9);
+const impactMarks = new BunkerImpactMarkPool((id) => opt(id) ?? undefined);
 function placeFloorDecals(slot: number) {
   const poses = floorDecals(floorDefOf(slot));
   const { floor } = decalsForTier(qualityTier());
@@ -1413,6 +1447,7 @@ function placeFloorDecals(slot: number) {
     node.setPosition(pose.position[0], pose.position[1], pose.position[2]).setRotation(0, pose.yaw, 0).setVisible(true);
   }
   for (let i = 0; i < BZ_BULLET_HOLES; i++) { holeSpawnedAt[i] = -1e9; opt(bulletHoleId(i))?.setVisible(false); }
+  impactMarks.clear();
 }
 /** BZ-10: a player shot that hit a wall leaves a hole on that face for 20 s (ring of 12, 6 on Low). */
 function addBulletHole(x: number, z: number) {
@@ -1423,13 +1458,16 @@ function addBulletHole(x: number, z: number) {
   const i = nextHoleSlot(ring);
   const node = opt(bulletHoleId(i));
   if (!node) return;
-  holeSpawnedAt[i] = performance.now() / 1000;
+  const nowSec = performance.now() / 1000;
+  holeSpawnedAt[i] = nowSec;
   node.setPosition(pose.position[0], pose.position[1], pose.position[2]).setRotation(pose.rotation[0], pose.rotation[1], pose.rotation[2]).setVisible(true);
+  impactMarks.stampWall(pose.position, pose.normal, pose.rotation, nowSec);
 }
 function expireBulletHoles(nowSeconds: number) {
   for (let i = 0; i < BZ_BULLET_HOLES; i++) {
     if (holeSpawnedAt[i]! > -1e8 && holeExpired(holeSpawnedAt[i]!, nowSeconds)) { holeSpawnedAt[i] = -1e9; opt(bulletHoleId(i))?.setVisible(false); }
   }
+  impactMarks.tick(nowSeconds);
 }
 /** BZ-09: 2-3 looping emitters on the active floor, none on the hidden ones (stopped and respawned per floor). */
 let atmosphere: { stop(o?: { immediate?: boolean }): void }[] = [];
@@ -2349,7 +2387,10 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
     }
   }
   // ---- BZ-03: blasts and impacts are one burst each + procedural flipbook ricochet spark cards
-  for (const e of sim.state.explosions) if (e.t < 0.22 && firstSight(e)) fireVfx("rocket-or-barrel-blast", [e.x + ox, 1.0, e.z]);
+  for (const e of sim.state.explosions) if (e.t < 0.22 && firstSight(e)) {
+    fireVfx("rocket-or-barrel-blast", [e.x + ox, 1.0, e.z]);
+    impactMarks.stampFloorBlast(e.x + ox, e.z, performance.now() / 1000);
+  }
   for (const s of sim.state.shots) {
     if (s.t >= 0.25 || !firstSight(s)) continue;
     fireVfx("bullet-impact", [s.x + ox, 1.18, s.z]);

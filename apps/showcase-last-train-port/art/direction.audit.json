@@ -929,6 +929,14 @@
         "practical": true
       },
       {
+        "node": "lamp-halos",
+        "practical": false
+      },
+      {
+        "node": "harbor-mist",
+        "practical": false
+      },
+      {
         "node": "benches",
         "practical": false
       },

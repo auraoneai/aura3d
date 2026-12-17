@@ -75,8 +75,10 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
    `primitives.tube`, `primitives.roundedBox`, `geometry.define`, `geometry.merge`,
    `geometry.multiMaterial`, `instances.custom`) instead of blurry single-mesh clay.
    Split procedural parts across 3–8 physical materials (`material.carPaint`,
-   `material.damascusSteel`, `material.anodizedTitanium`, `material.asphalt`,
-   `material.brushedMetal`, `material.ceramic`, `material.studioGlass`) so bevels,
+   `material.hexTile` for zero-repetition tracks/turf/terrain, `material.damascusSteel`,
+   `material.anodizedTitanium`, `material.asphalt`, `material.brushedMetal`,
+   `material.ceramic`, `material.studioGlass`) and mount `world.tree` (botanical
+   alpha-cutout leaf sprays & dappled shadows) or `world.pcg` biomes so bevels,
    rims, canopies, and foliage catch key light, specular highlights, and contact
    shadows. Never build 1-box cars, stick-figure humans, or raw cone trees; ground
    `model()` at `y + sy / 2` and wind `geometry.custom` triangles CCW from `+Y`.
@@ -104,10 +106,18 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
 9. Runtime evidence: pause, step one frame, then `game.evidence` over input,
    bodies, events, HUD, and look state — see `aura3d-evidence-review` (one link).
 10. Build the shell from the kits, not by hand: `@aura3d/engine/game` (HUD, touch, session, sound, plus 1-line deterministic `game.record()` / `game.replay()`), `installQaHooks` + `createFixedStepLoop`, `createHotState` / `preserveHotState` (zero-reset Vite HMR), `createPresentationMode` (`?present=1`), `createCueBank`, `installSafetyNet` (`?diag=1`), `createSnapshotInterpolator`, `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng`, `createFlipbookAtlas`, `createGradingLut`, `createHumanoidAnimator`, and `sky.gradient` with soft `shadow: { softness: 2 }` — [kits and hooks](references/kits-and-hooks.md).
+11. Upgrade heavy or AAA routes with 6.4.0 lazy subsystems instead of hand-rolling them:
+    `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm` + `shadows.contact`,
+    `renderer.virtualGeometry` (`lod.meshlets`) + `renderer.upscaler` + `renderer.residency`,
+    `animation.motionMatching` + `animation.inertialization` + `animation.faceRig` + `animation.ik` / `footLock` / `springBones` / `proceduralGait` / `activeRagdoll`,
+    pure-TS zero-WASM `ai.*` (`ai.navMesh`, `ai.crowdAgents`, `ai.perception`, `ai.queryEnvironment`, `ai.behaviorTree`, `ai.goap`),
+    `audio.acoustics` + `audio.reverbZones` + `audio.graph` + `audio.soundscape`,
+    `net.*` (`net.room`, `net.sync`, `net.predict` client prediction + GGPO rollback),
+    and live viewport LookDev/code-sync via `studio`.
 
 ## Look-dev loop
 
-Run `@aura3d/mcp` (`scene_check`, Three-Lights `material_preview`, headless WebGPU `playtest` on `game.record()` tapes for soft-locks/dead controls/silent audio, `profile_scene`) or `aura3d look capture` + `aura3d look lint` (`aura3d-art-direction`); one change per round until every category reads 7+, 6 rounds, or 2 flat rounds.
+Run `@aura3d/mcp` (`reference_grid` to lock metric silhouette & framing → `scene_check`, Three-Lights `material_preview`, `compare_takes` + `screenshot_compare` for lighting, grade & visual regression, headless WebGPU `playtest` on `game.record()` tapes for soft-locks/dead controls/silent audio, `profile_scene`) or `aura3d look capture` + `aura3d look lint` (`aura3d-art-direction`); one change per round until every category reads 7+, 6 rounds, or 2 flat rounds.
 
 ## Stop and report
 

@@ -245,22 +245,43 @@ export const mineralFragmentWgsl = (gouache: boolean): string => wgslStage(gouac
   let seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
   let layerTone = fract(sin(layer * 12.9898 + 4.1414) * 43758.5453);
   if (aura.u_opal < 0.5) {
-    let basalt = aura.u_baseColor * vec3<f32>(0.55, 0.58, 0.72);
-    let anorthosite = aura.u_baseColor * vec3<f32>(1.12, 1.15, 1.24);
-    let breccia = aura.u_baseColor * vec3<f32>(0.96, 0.82, 0.78);
-    var rockBand = mix(basalt, anorthosite, vec3<f32>(smoothstep(0.2, 0.82, layerTone)));
-    rockBand = mix(rockBand, breccia, vec3<f32>(smoothstep(0.58, 0.96, sin(layer * 2.3) * 0.5 + 0.5) * 0.42));
-    rockBand = rockBand * mix(0.56, 1.0, seam) * (0.90 + 0.18 * fbm(vWorld.xz * 0.18 + vec2<f32>(vWorld.y * 0.24, 0.0)));
-    let flatTalus = smoothstep(0.58, 0.88, abs(N.y));
-    albedo = mix(rockBand, aura.u_baseColor * vec3<f32>(0.76, 0.80, 0.90), vec3<f32>(flatTalus * 0.55));
+    let p1 = vWorld.xz * 0.0115;
+    let p2 = vec2<f32>(vWorld.x * 0.815 - vWorld.z * 0.579, vWorld.x * 0.579 + vWorld.z * 0.815) * 0.038 + vec2<f32>(11.3, 4.7);
+    let cr1 = regolithVoronoi(p1);
+    let cr2 = regolithVoronoi(p2);
+    let d1 = cr1.x;
+    let d2 = cr2.x;
+    let bowl1 = (1.0 - smoothstep(0.14, 0.46, d1)) * smoothstep(0.32, 0.88, cr1.y);
+    let rim1 = exp(-a3dPow((d1 - 0.42) / 0.085, 2.0)) * smoothstep(0.32, 0.88, cr1.y);
+    let bowl2 = (1.0 - smoothstep(0.12, 0.42, d2)) * smoothstep(0.28, 0.86, cr2.y);
+    let rim2 = exp(-a3dPow((d2 - 0.39) / 0.09, 2.0)) * smoothstep(0.28, 0.86, cr2.y);
+    let ang1 = atan2(cr1.w, cr1.z);
+    let ejecta = (0.5 + 0.5 * sin(ang1 * 7.0 + cr1.y * 19.0)) * (1.0 - smoothstep(0.36, 0.76, d1)) * smoothstep(0.28, 0.44, d1) * smoothstep(0.55, 0.92, cr1.y);
+    let regolithGrit = fbm(vWorld.xz * 0.22 + vec2<f32>(vWorld.y * 0.19, 3.1));
+    let mareBasalt = aura.u_baseColor * vec3<f32>(0.46, 0.50, 0.64);
+    let highlandDust = aura.u_baseColor * vec3<f32>(1.18, 1.22, 1.32);
+    let breccia = aura.u_baseColor * vec3<f32>(1.06, 0.90, 0.84);
+    var rockBand = mix(mareBasalt, highlandDust, vec3<f32>(smoothstep(0.20, 0.84, layerTone) * 0.65 + regolithGrit * 0.35));
+    rockBand = mix(rockBand, breccia, vec3<f32>(smoothstep(0.58, 0.96, sin(layer * 2.3 + cr1.y * 4.0) * 0.5 + 0.5) * 0.36));
+    rockBand = rockBand * mix(0.68, 1.0, seam);
+    rockBand = rockBand * (1.0 - (bowl1 * 0.34 + bowl2 * 0.24));
+    rockBand = rockBand + highlandDust * (rim1 * 0.46 + rim2 * 0.28 + ejecta * 0.24);
+    let flatTalus = smoothstep(0.52, 0.86, abs(N.y));
+    albedo = mix(rockBand, mix(highlandDust * 0.82, highlandDust * 1.12, vec3<f32>(clamp(rim1 + ejecta * 0.5, 0.0, 1.0))), vec3<f32>(flatTalus * 0.48));
   }
-  let cliffRelief = strata * 0.45 + warp * 0.55;
+  let cp1 = vWorld.xz * 0.0115;
+  let cp2 = vec2<f32>(vWorld.x * 0.815 - vWorld.z * 0.579, vWorld.x * 0.579 + vWorld.z * 0.815) * 0.038 + vec2<f32>(11.3, 4.7);
+  let vcr1 = regolithVoronoi(cp1);
+  let vcr2 = regolithVoronoi(cp2);
+  let craterRelief = (exp(-a3dPow((vcr1.x - 0.42) / 0.085, 2.0)) - (1.0 - smoothstep(0.14, 0.46, vcr1.x)) * 0.8) * 0.65
+    + (exp(-a3dPow((vcr2.x - 0.39) / 0.09, 2.0)) - (1.0 - smoothstep(0.12, 0.42, vcr2.x)) * 0.7) * 0.35;
+  let cliffRelief = strata * 0.28 + warp * 0.42 + select(craterRelief * 0.95, 0.0, aura.u_opal > 0.5);
   let dpx = dpdx(vWorld);
   let dpy = dpdy(vWorld);
   let r1 = cross(dpy, N);
   let r2 = cross(N, dpx);
   let det = dot(dpx, r1);
-  let bumpAmp = select(0.11, 0.05, aura.u_opal > 0.5);
+  let bumpAmp = select(0.16, 0.05, aura.u_opal > 0.5);
   N = normalize(abs(det) * N - bumpAmp * sign(det) * (dpdx(cliffRelief) * r1 + dpdy(cliffRelief) * r2));` : ""}
   let glow = select(0.025, 0.17, aura.u_opal > 0.5);
   let rough = ${gouache ? "select(0.84, 0.34, aura.u_opal > 0.5)" : "0.9"};
@@ -272,8 +293,20 @@ export const solidFragmentWgsl = (gouache: boolean): string => wgslStage([POW, N
 @fragment fn fs_main(@location(0) vObject: vec3<f32>, @location(1) vNormal: vec3<f32>, @location(2) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   var albedo = aura.u_baseColor;
   if (aura.u_banding > 0.0) {
-    let b = fbm(vec2<f32>(vObject.y * aura.u_banding, vObject.x * aura.u_banding * 0.4 + vObject.z * aura.u_banding * 0.3));
-    albedo = mix(aura.u_baseColor, aura.u_glowColor, vec3<f32>(b * 0.9));
+    let pdir = normalize(vObject + vec3<f32>(1e-5));
+    let lat = pdir.y;
+    let lon = atan2(pdir.z, pdir.x);
+    let jetShear = fbm(vec2<f32>(lat * 6.5, lon * 1.4 + sin(lat * 11.0) * 0.45));
+    let bandWave = sin((lat * 15.0 + jetShear * 2.6) * max(0.35, min(aura.u_banding * 0.25, 1.4))) * 0.5 + 0.5;
+    let fineCloud = fbm(vec2<f32>(lat * 18.0 + jetShear * 3.0, lon * 3.2 + jetShear * 2.0));
+    let stormD = length(vec2<f32>((lat + 0.22) * 3.4, sin(lon - 0.8) * 1.7));
+    let storm = 1.0 - smoothstep(0.08, 0.46, stormD);
+    let creamBelt = mix(aura.u_baseColor, vec3<f32>(1.0, 0.92, 0.80), vec3<f32>(0.42));
+    let rustBelt = mix(aura.u_glowColor, vec3<f32>(0.76, 0.28, 0.14), vec3<f32>(0.35));
+    let slateZone = mix(aura.u_baseColor * vec3<f32>(0.62, 0.76, 0.92), aura.u_glowColor * 0.7, vec3<f32>(0.35));
+    albedo = mix(rustBelt, creamBelt, vec3<f32>(smoothstep(0.18, 0.84, bandWave * 0.72 + fineCloud * 0.28)));
+    albedo = mix(albedo, slateZone, vec3<f32>(smoothstep(0.55, 0.92, abs(lat)) * 0.52));
+    albedo = mix(albedo, vec3<f32>(0.98, 0.48, 0.24), vec3<f32>(storm * (0.6 + 0.4 * fineCloud)));
   }
   var N = normalize(vNormal);
   if (dot(N, aura.u_cameraPosition - vWorld) < 0.0) { N = -N; }
@@ -287,7 +320,13 @@ export const solidFragmentWgsl = (gouache: boolean): string => wgslStage([POW, N
   var lit = shade(albedo, N, emissive, vWorld);
   lit = lit + vec3<f32>(0.42, 0.58, 0.95) * fres * 0.34 * unbanded;
   lit = lit + normalize(aura.u_a3dSunColor + vec3<f32>(1e-4)) * 1.6 * spec * 0.28 * gKey * unbanded;${gouache ? `
-  if (aura.u_banding > 0.0) { lit = max(lit, albedo * vec3<f32>(0.78, 0.5, 0.36)); }` : ""}
+  if (aura.u_banding > 0.0) {
+    let pSun = dot(N, keyDir);
+    let terminator = exp(-a3dPow((pSun + 0.06) * 4.0, 2.0));
+    let limb = a3dPow(1.0 - max(dot(N, V), 0.0), 2.5);
+    let rayleighRim = mix(vec3<f32>(0.32, 0.66, 1.0), vec3<f32>(1.0, 0.58, 0.28), vec3<f32>(terminator)) * limb * (0.35 + 1.15 * smoothstep(-0.35, 0.55, pSun));
+    lit = max(lit, albedo * vec3<f32>(0.68, 0.46, 0.38)) + rayleighRim * 0.85;
+  }` : ""}
   return vec4<f32>(mix(lit, haze(lit, vWorld), vec3<f32>(select(1.0, 0.35, aura.u_banding > 0.0))), 1.0);
 }`);
 
@@ -390,22 +429,48 @@ fn fbm3(p0: vec3<f32>) -> f32 {
 @fragment fn fs_main(@location(0) vDir: vec3<f32>) -> @location(0) vec4<f32> {
   let d = normalize(vDir);
   var col = ${gouache ? "mix(vec3<f32>(0.001, 0.002, 0.007), vec3<f32>(0.004, 0.009, 0.024), vec3<f32>(d.y * 0.5 + 0.5))" : "mix(vec3<f32>(0.012, 0.016, 0.045), vec3<f32>(0.035, 0.028, 0.085), vec3<f32>(d.y * 0.5 + 0.5))"};
-  let band = exp(-a3dPow(dot(d, normalize(vec3<f32>(0.28, 0.92, -0.26))) * 3.4, 2.0));
+  let band = exp(-a3dPow(dot(d, normalize(vec3<f32>(0.28, 0.92, -0.26))) * 3.1, 2.0));
+  let coreBulge = exp(-a3dPow(length(d - normalize(vec3<f32>(0.58, 0.20, 0.78))) * 2.2, 2.0));
   let c1 = fbm3(d * 2.4 + vec3<f32>(1.7, 0.3, 4.1));
-  let c2 = fbm3(d * 5.1 + vec3<f32>(c1 * 1.6) + vec3<f32>(9.2, 2.2, 0.7));
-  let cloud = a3dPow(clamp(c1 * 1.25, 0.0, 1.0), 2.4);
-  let purple = ${gouache ? "vec3<f32>(0.07, 0.14, 0.42)" : "vec3<f32>(0.30, 0.11, 0.46)"};
-  let teal = ${gouache ? "vec3<f32>(0.04, 0.38, 0.58)" : "vec3<f32>(0.04, 0.34, 0.42)"};
-  let amber = ${gouache ? "vec3<f32>(0.76, 0.34, 0.14)" : "vec3<f32>(0.66, 0.30, 0.11)"};
-  var neb = mix(purple, teal, vec3<f32>(smoothstep(0.30, 0.75, c2)));
-  neb = mix(neb, amber, vec3<f32>(smoothstep(0.62, 0.92, fbm3(d * 1.7 + vec3<f32>(3.3, 8.8, 1.1))) * 0.52));
-  col = col + neb * cloud * (${gouache ? "0.05 + 0.72 * band" : "0.10 + 0.55 * band"});
-  col = col + ${gouache ? "vec3<f32>(0.18, 0.24, 0.38)" : "vec3<f32>(0.20, 0.17, 0.30)"} * band * a3dPow(c2, 1.7) * ${gouache ? "0.34" : "0.5"};
-  let lane = smoothstep(0.52, 0.74, fbm3(d * 3.4 + vec3<f32>(5.5, 1.2, 7.7)));
-  col = col * (1.0 - 0.55 * lane * band);
+  let c2 = fbm3(d * 5.2 + vec3<f32>(c1 * 1.65) + vec3<f32>(9.2, 2.2, 0.7));
+  let c3 = fbm3(d * 9.6 + vec3<f32>(c2 * 1.2, 3.1, 5.4));
+  let cloud = a3dPow(clamp(c1 * 1.28, 0.0, 1.0), 2.1);
+  let purple = ${gouache ? "vec3<f32>(0.14, 0.16, 0.54)" : "vec3<f32>(0.30, 0.11, 0.46)"};
+  let teal = ${gouache ? "vec3<f32>(0.05, 0.48, 0.68)" : "vec3<f32>(0.04, 0.34, 0.42)"};
+  let rose = ${gouache ? "vec3<f32>(0.78, 0.22, 0.46)" : "vec3<f32>(0.55, 0.18, 0.36)"};
+  let amber = ${gouache ? "vec3<f32>(0.92, 0.48, 0.18)" : "vec3<f32>(0.66, 0.30, 0.11)"};
+  var neb = mix(purple, teal, vec3<f32>(smoothstep(0.28, 0.74, c2)));
+  neb = mix(neb, rose, vec3<f32>(smoothstep(0.54, 0.86, c3) * 0.48));
+  neb = mix(neb, amber, vec3<f32>(smoothstep(0.58, 0.90, fbm3(d * 1.7 + vec3<f32>(3.3, 8.8, 1.1))) * 0.56));
+  col = col + neb * cloud * (${gouache ? "0.07 + 0.92 * band" : "0.10 + 0.55 * band"});
+  col = col + ${gouache ? "vec3<f32>(0.36, 0.42, 0.58)" : "vec3<f32>(0.20, 0.17, 0.30)"} * band * a3dPow(c2, 1.6) * ${gouache ? "0.46" : "0.5"};
+  col = col + ${gouache ? "vec3<f32>(1.0, 0.82, 0.58) * coreBulge * band * (0.38 + 0.42 * c2)" : "vec3<f32>(0.0)"};
+  let starDust = a3dPow(clamp(fbm3(d * 34.0 + vec3<f32>(2.1, 6.7, 1.3)), 0.0, 1.0), 4.2);
+  col = col + ${gouache ? "vec3<f32>(0.78, 0.88, 1.0) * starDust * band * 1.15" : "vec3<f32>(0.0)"};
+  let lane = smoothstep(0.50, 0.72, fbm3(d * 3.6 + vec3<f32>(5.5, 1.2, 7.7)));
+  col = col * (1.0 - 0.62 * lane * band);
   let a = aura.u_nebulaShift * 6.2831853;
   let k = vec3<f32>(0.57735);
-  col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));
+  col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));${gouache ? `
+  let lensDir = normalize(vec3<f32>(0.26, 0.36, 0.896));
+  let lensRight = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), lensDir));
+  let lensUp = cross(lensDir, lensRight);
+  let lp = vec2<f32>(dot(d, lensRight), dot(d, lensUp));
+  let lAhead = smoothstep(0.65, 0.92, dot(d, lensDir));
+  let lRot = vec2<f32>(lp.x * 0.951 - lp.y * 0.309, lp.x * 0.309 + lp.y * 0.951);
+  let lr = length(lRot);
+  let shadowMask = smoothstep(0.0155, 0.0195, lr);
+  col = mix(col, col * shadowMask, vec3<f32>(lAhead));
+  let photonRing = exp(-a3dPow((lr - 0.0205) / 0.0022, 2.0));
+  let einsteinHalo = exp(-a3dPow((lr - 0.025) / 0.0085, 2.0)) * 0.45;
+  let discY = lRot.y * 5.2;
+  let discR = length(vec2<f32>(lRot.x, discY));
+  let discBand = exp(-a3dPow((discR - 0.036) / 0.013, 2.0)) * smoothstep(0.017, 0.023, lr);
+  let doppler = mix(0.62, 1.55, smoothstep(-0.045, 0.045, -lRot.x));
+  let lensedArch = exp(-a3dPow((lr - 0.0245) / 0.0042, 2.0)) * smoothstep(0.004, 0.018, abs(lRot.y));
+  let discCol = mix(vec3<f32>(1.0, 0.42, 0.14), vec3<f32>(0.95, 0.94, 1.0), vec3<f32>(smoothstep(0.55, 1.45, doppler)));
+  let ringCol = vec3<f32>(1.0, 0.86, 0.64) * photonRing * 2.1 + vec3<f32>(0.45, 0.72, 1.0) * einsteinHalo;
+  col = col + (ringCol + discCol * (discBand * doppler * 1.35 + lensedArch * 0.95)) * lAhead;` : ""}
   return vec4<f32>(max(col, vec3<f32>(0.0)), 1.0);
 }`);
 
@@ -428,9 +493,19 @@ export const ATMOS_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
 @fragment fn fs_main(@location(0) vN: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let N = normalize(vN);
   let V = normalize(aura.u_cameraPosition - vWorld);
-  let f = a3dPow(1.0 - max(dot(N, V), 0.0), 2.4);
-  let sun = clamp(dot(N, normalize(aura.u_a3dSunDirection)) * 0.6 + 0.55, 0.0, 1.0);
-  return vec4<f32>(aura.u_atmoColor * f * (0.4 + 1.5 * sun), f * 0.9);
+  let sunDir = normalize(aura.u_a3dSunDirection);
+  let ndotv = max(dot(N, V), 0.0);
+  let ndotl = dot(N, sunDir);
+  let limb = a3dPow(1.0 - ndotv, 2.35);
+  let outerHalo = a3dPow(1.0 - ndotv, 4.6);
+  let dayMask = smoothstep(-0.32, 0.45, ndotl);
+  let terminator = exp(-a3dPow((ndotl + 0.04) * 3.6, 2.0));
+  let mie = a3dPow(max(dot(-V, sunDir), 0.0), 7.0) * limb;
+  let rayleigh = mix(aura.u_atmoColor, vec3<f32>(0.38, 0.74, 1.0), vec3<f32>(0.35));
+  let sunset = vec3<f32>(1.0, 0.54, 0.24);
+  let col = mix(rayleigh, sunset, vec3<f32>(terminator * 0.58)) * limb * (0.35 + 1.45 * dayMask)
+    + vec3<f32>(1.0, 0.88, 0.72) * (mie * 0.75 + outerHalo * dayMask * 0.55);
+  return vec4<f32>(col, clamp(limb * (0.45 + 0.55 * dayMask), 0.0, 0.95));
 }`);
 
 /** shaders.ts `EARTHRISE_FRAGMENT` WGSL twin (shares `OBJECT_VERTEX_WGSL`). */
@@ -481,4 +556,124 @@ fn efbm3(p0: vec3<f32>) -> f32 {
   let night = surface * vec3<f32>(0.03, 0.05, 0.09) + vec3<f32>(0.02, 0.05, 0.11) * limb;
   let col = mix(night, day, vec3<f32>(crescent)) + vec3<f32>(0.26, 0.62, 1.0) * limb * (0.22 + 0.95 * smoothstep(-0.22, 0.45, ndotl));
   return vec4<f32>(col * aura.u_earthGain, 1.0);
+}`);
+
+/** 6.4.0 PLANET_RING WGSL twin. */
+export const PLANET_RING_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct RingVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) object: vec3<f32>,
+  @location(1) world: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>) -> RingVarying {
+  var out: RingVarying;
+  out.object = a_position;
+  out.world = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const PLANET_RING_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vObject: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
+  let r = length(vObject.xy);
+  let u = clamp((r - aura.u_ringMetrics.y) / max(aura.u_ringMetrics.z - aura.u_ringMetrics.y, 1.0), 0.0, 1.0);
+  let edgeFade = smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.92, 1.0, u));
+  let bandA = 0.5 + 0.5 * sin(u * 88.0 + sin(u * 23.0) * 1.4);
+  let bandB = 0.5 + 0.5 * sin(u * 210.0 + 1.7);
+  let cassini = 1.0 - 0.88 * exp(-a3dPow((u - 0.65) / 0.042, 2.0));
+  let encke = 1.0 - 0.68 * exp(-a3dPow((u - 0.86) / 0.014, 2.0));
+  let cRing = mix(0.38, 1.0, smoothstep(0.06, 0.24, u));
+  let density = (0.55 + 0.30 * bandA + 0.15 * bandB) * cassini * encke * cRing * edgeFade;
+  let sunDir = normalize(aura.u_a3dSunDirection);
+  let rel = vWorld - aura.u_ringPlanetCenter;
+  let proj = dot(rel, sunDir);
+  let perpSq = dot(rel, rel) - proj * proj;
+  let pRad = aura.u_ringMetrics.x;
+  let inShadow = select(0.0, 1.0 - smoothstep(pRad * pRad * 0.90, pRad * pRad * 1.08, perpSq), proj < 0.0);
+  let litMask = 1.0 - inShadow * 0.78;
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let mie = a3dPow(max(dot(-V, sunDir), 0.0), 5.0);
+  let innerTone = vec3<f32>(0.76, 0.62, 0.52);
+  let mainTone = vec3<f32>(0.98, 0.86, 0.70);
+  let iceRim = vec3<f32>(0.84, 0.92, 1.0);
+  var col = mix(innerTone, mainTone, vec3<f32>(smoothstep(0.12, 0.55, u)));
+  col = mix(col, iceRim, vec3<f32>(smoothstep(0.72, 0.98, u) * 0.48));
+  col = col * (0.62 + 0.46 * bandA) * (0.28 + 0.98 * litMask);
+  col = col + vec3<f32>(1.0, 0.90, 0.76) * mie * litMask * 0.48;
+  return vec4<f32>(col, clamp(density * 0.88, 0.0, 0.92));
+}`);
+
+/** 6.4.0 BOOST_WARP WGSL twin. */
+export const BOOST_WARP_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct WarpVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) seed: f32,
+  @location(2) fade: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> WarpVarying {
+  var out: WarpVarying;
+  let seed = a_normal.x;
+  let speed = 1.4 + a_normal.y * 1.8;
+  let cycle = fract(seed + aura.u_warpTime * speed);
+  var p = a_position;
+  let streakLen = mix(3.2, 11.5, clamp(aura.u_warpStrength, 0.0, 1.0));
+  p.z = mix(18.0, -4.5, cycle) + (a_uv.x - 0.5) * streakLen;
+  out.uv = a_uv;
+  out.seed = seed;
+  out.fade = smoothstep(0.0, 0.16, cycle) * (1.0 - smoothstep(0.76, 1.0, cycle));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(p, 1.0));
+  return out;
+}`);
+
+export const BOOST_WARP_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vFade: f32) -> @location(0) vec4<f32> {
+  let along = smoothstep(0.0, 0.35, vUv.x) * (1.0 - smoothstep(0.70, 1.0, vUv.x));
+  let across = 1.0 - smoothstep(0.0, 0.5, abs(vUv.y - 0.5));
+  let core = a3dPow(max(across, 0.0), 2.2) * along * vFade * clamp(aura.u_warpStrength, 0.0, 1.0);
+  if (core < 0.01) { discard; }
+  var col = mix(vec3<f32>(0.32, 0.86, 1.0), vec3<f32>(1.0, 0.86, 0.58), vec3<f32>(step(0.68, vSeed)));
+  col = mix(col, vec3<f32>(1.0), vec3<f32>(across * 0.55));
+  return vec4<f32>(col * 1.65, core * 0.68);
+}`);
+
+/** 6.4.0 LUNAR_DUST WGSL twin. */
+export const LUNAR_DUST_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct DustVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) twinkle: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> DustVarying {
+  var out: DustVarying;
+  let span = vec3<f32>(32.0, 11.0, 32.0);
+  let seed = a_normal.z;
+  let drift = vec3<f32>(
+    sin(aura.u_dustTime * (0.45 + seed * 0.35) + seed * 17.3) * 1.4,
+    fract(a_position.y / span.y + aura.u_dustTime * (0.04 + seed * 0.045) + seed) * span.y - span.y * 0.35,
+    cos(aura.u_dustTime * (0.40 + seed * 0.30) + seed * 29.1) * 1.4
+  );
+  let raw = a_position + vec3<f32>(drift.x, 0.0, drift.z);
+  let shifted = raw - aura.u_dustCenter + span * 0.5;
+  let wrapped = shifted - span * floor(shifted / span) - span * 0.5;
+  let center = aura.u_dustCenter + vec3<f32>(wrapped.x, drift.y, wrapped.z);
+  let toCam = normalize(aura.u_cameraPosition - center);
+  let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), toCam));
+  let up = cross(toCam, right);
+  let size = mix(0.045, 0.115, seed) * (1.0 + clamp(aura.u_dustSpeed / 55.0, 0.0, 0.55));
+  let worldPos = center + right * (a_normal.x * size) + up * (a_normal.y * size);
+  out.uv = a_uv;
+  out.twinkle = 0.55 + 0.45 * sin(aura.u_dustTime * (2.6 + seed * 3.8) + seed * 41.0);
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(worldPos, 1.0));
+  return out;
+}`);
+
+export const LUNAR_DUST_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vTwinkle: f32) -> @location(0) vec4<f32> {
+  let c = vUv * 2.0 - vec2<f32>(1.0);
+  let r2 = dot(c, c);
+  if (r2 > 1.0) { discard; }
+  let soft = a3dPow(max(1.0 - r2, 0.0), 1.9);
+  let col = mix(vec3<f32>(0.84, 0.90, 1.0), vec3<f32>(1.0, 0.92, 0.78), vec3<f32>(vTwinkle));
+  return vec4<f32>(col * 1.35, soft * vTwinkle * 0.68);
 }`);

@@ -28,7 +28,7 @@ import { COLONY_STATIONS, dressingPlan, lehmer } from "../../../examples/strange
 import { hexLinear } from "../../../examples/strange-orbit-port/palette";
 import { loopFrame, type RaceState } from "../../../examples/strange-orbit-port/race";
 import type { GhostPose } from "../../../examples/strange-orbit-port/progress";
-import { atmosphereSpec, earthriseSpec, mineralSpec, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
+import { atmosphereSpec, boostWarpSpec, earthriseSpec, lunarDustSpec, mineralSpec, planetRingSpec, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
 import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "../../../examples/strange-orbit-port/track";
 import { Vec3 } from "../../../examples/strange-orbit-port/vec3";
@@ -130,6 +130,79 @@ function dynamicFrom(m: MeshData, withPigments: boolean) {
     uvs: f32(m.uvs),
     indices: Uint32Array.from(m.indices),
     attributes
+  });
+}
+
+/** 6.4.0 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
+function buildBoostWarpGeometry(count = 68) {
+  const rng = lehmer(6401);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+    const radius = 3.2 + rng() * 4.4;
+    const cx = Math.cos(angle) * radius;
+    const cy = Math.sin(angle) * radius * 0.72;
+    const halfW = 0.022 + rng() * 0.032;
+    const tx = -Math.sin(angle) * halfW;
+    const ty = Math.cos(angle) * halfW;
+    const seed = rng();
+    const speedSeed = rng();
+    const base = i * 4;
+    const corners: readonly (readonly [number, number, number, number])[] = [
+      [cx - tx, cy - ty, 0, 0],
+      [cx + tx, cy + ty, 0, 1],
+      [cx + tx, cy + ty, 1, 1],
+      [cx - tx, cy - ty, 1, 0]
+    ];
+    for (const [x, y, u, v] of corners) {
+      positions.push(x, y, 0);
+      normals.push(seed, speedSeed, 0);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return geometry.dynamic({
+    positions: f32(positions),
+    normals: f32(normals),
+    uvs: f32(uvs),
+    indices: Uint32Array.from(indices)
+  });
+}
+
+/** 6.4.0 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
+function buildLunarDustGeometry(count = 160) {
+  const rng = lehmer(6407);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const quad: readonly (readonly [number, number, number, number])[] = [
+    [-1, -1, 0, 0],
+    [1, -1, 1, 0],
+    [1, 1, 1, 1],
+    [-1, 1, 0, 1]
+  ];
+  for (let i = 0; i < count; i++) {
+    const px = (rng() - 0.5) * 32;
+    const py = rng() * 11;
+    const pz = (rng() - 0.5) * 32;
+    const seed = rng();
+    const base = i * 4;
+    for (const [cx, cy, u, v] of quad) {
+      positions.push(px, py, pz);
+      normals.push(cx, cy, seed);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return geometry.dynamic({
+    positions: f32(positions),
+    normals: f32(normals),
+    uvs: f32(uvs),
+    indices: Uint32Array.from(indices)
   });
 }
 
@@ -494,20 +567,24 @@ export function buildWorld(options: WorldOptions): World {
     }
   }
   if (planet.ring) {
-    // Banded ring: an opaque painted band plus (High only) an additive outer edge (+1 draw each).
+    // 6.4.0 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
     const ringRot: [number, number, number] = [1.2, 0.35, 0.18];
+    const ringInner = planet.size * 0.64;
+    const ringOuter = planet.size * 1.02;
     builder.add(primitives.ring({
       name: "planet-ring",
       position: [...planet.position],
       rotation: ringRot,
-      params: { innerRadius: planet.size * 0.66, outerRadius: planet.size * 0.98, thetaSegments: 96 },
-      material: solidMaterial(hexLinear("#e8c7a4"), hexLinear("#a8705a"), 0, 0.05)
+      params: { innerRadius: ringInner, outerRadius: ringOuter, thetaSegments: 96 },
+      material: look === "gouache"
+        ? material.custom(planetRingSpec(planet.position, planet.size * 0.5, ringInner, ringOuter))
+        : solidMaterial(hexLinear("#e8c7a4"), hexLinear("#a8705a"), 0, 0.05)
     }));
     if (high) builder.add(primitives.ring({
       name: "planet-ring-edge",
       position: [...planet.position],
       rotation: ringRot,
-      params: { innerRadius: planet.size * 0.98, outerRadius: planet.size * 1.03, thetaSegments: 96 },
+      params: { innerRadius: ringOuter * 0.99, outerRadius: ringOuter * 1.045, thetaSegments: 96 },
       material: solidMaterial(hexLinear("#ffd9b4"), hexLinear("#ffcf9e"), 0.9, 0, { transparent: true, blending: "additive", depthWrite: false })
     }));
   }
@@ -887,6 +964,22 @@ export function buildWorld(options: WorldOptions): World {
     material: solidMaterial(hexLinear("#93ead5"), hexLinear("#93ead5"), 1, 0, { transparent: true, blending: "additive", depthWrite: false })
   }).runtime({ id: "gravity-halo" }));
 
+  /* ---- 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
+  if (look === "gouache") {
+    builder.add(geometry.custom(buildBoostWarpGeometry(high ? 68 : 40), {
+      name: "boost-warp-lines",
+      material: material.custom(boostWarpSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "boost-warp-lines" }));
+    builder.add(geometry.custom(buildLunarDustGeometry(high ? 160 : 96), {
+      name: "lunar-dust-field",
+      material: material.custom(lunarDustSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "lunar-dust-field" }));
+  }
+
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
@@ -1022,6 +1115,10 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const skyDome = app.nodes.get("sky-dome");
   const planetNode = app.nodes.get("planet");
   const beaconLamps = app.nodes.get("beacon-lamps");
+  const boostWarpNode = app.nodes.get("boost-warp-lines");
+  const lunarDustNode = app.nodes.get("lunar-dust-field");
+  let warpClock = 0;
+  let lastWarpShown = false;
   let beaconStep = 0;
   let lastPost = "";
   let lastShift = Number.NaN;
@@ -1522,6 +1619,35 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       app.effects.burst("streak", [Math.cos(a) * 700, 260 + skyRng() * 200, Math.sin(a) * 700], { count: 6, speed: 60, scale: 6, color: "#ffe6c4", camera: false });
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
+    /* 6.4.0 boost warp speed-lines & sunlit low-G lunar regolith dust */
+    if (boostWarpNode) {
+      const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
+      const rawStrength = menu || state.phase === "finished"
+        ? 0
+        : Math.min(1, speedNorm * 0.42 + (state.boosting ? 0.68 : 0) + (state.flight ? 0.35 : 0));
+      const strength = input.reducedMotion ? rawStrength * 0.25 : rawStrength;
+      const showWarp = strength > 0.03;
+      if (showWarp !== lastWarpShown) {
+        boostWarpNode.setVisible(showWarp);
+        lastWarpShown = showWarp;
+      }
+      if (showWarp) {
+        warpClock += Math.max(0, dt) * (1.2 + strength * 2.4);
+        const fCam = look.clone().sub(eye).normalize();
+        const rCam = new Vec3().crossVectors(fCam, cu).normalize();
+        const uCam = new Vec3().crossVectors(rCam, fCam).normalize();
+        const we = euler(basisMatrix(rCam, uCam, fCam));
+        boostWarpNode.setPosition(eye.x, eye.y, eye.z);
+        boostWarpNode.setRotation(we[0], we[1], we[2]);
+        boostWarpNode.setUniform?.("warpTime", warpClock);
+        boostWarpNode.setUniform?.("warpStrength", strength);
+      }
+    }
+    if (lunarDustNode) {
+      lunarDustNode.setUniform?.("dustTime", time);
+      lunarDustNode.setUniform?.("dustCenter", [playerPose.position.x, playerPose.position.y, playerPose.position.z]);
+      lunarDustNode.setUniform?.("dustSpeed", menu ? 6 : state.speed);
+    }
     // SO47-W2: the beacons pulse while the player leads (a steady glow under reduced flash/motion).
     if (beaconLamps) {
       const leading = state.phase === "racing" && state.mode !== "trial" && state.place === 1 && !input.reducedMotion;

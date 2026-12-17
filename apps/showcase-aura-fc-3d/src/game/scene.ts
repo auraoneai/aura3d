@@ -68,9 +68,12 @@ import {
 import { labCameraOptions, readLabFlags } from "../../../showcase-port-shared/lab-flags";
 import { WGSL_CLIP, WGSL_INSTANCE_INPUTS, wgslStage } from "../../../showcase-port-shared/wgsl-twins";
 import {
+  glacierAuroraCurtainShaderSpec,
   goalNetShaderSpec,
   hexToLinearRgb,
-  hoardingLedShaderSpec
+  hoardingLedShaderSpec,
+  pitchTurfShaderSpec,
+  stadiumCrowdShaderSpec
 } from "./shaders";
 
 export { VENUE_LOOKS } from "./look";
@@ -533,23 +536,73 @@ function weatherNodes(weather: FcVenueLook["weather"], reducedMotion: boolean, s
   }
 }
 
+function buildPolarAuroraCurtainGeometry(width: number, height: number, archDepth: number) {
+  const segsX = 36;
+  const segsY = 6;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= segsY; j++) {
+    const v = j / segsY;
+    const y = (v - 0.5) * height;
+    for (let i = 0; i <= segsX; i++) {
+      const u = i / segsX;
+      const x = (u - 0.5) * width;
+      const z = Math.sin(u * Math.PI) * archDepth + Math.sin(u * Math.PI * 3.0) * (archDepth * 0.22);
+      positions.push(x, y, z);
+      normals.push(0, 0, 1);
+      uvs.push(u, v);
+      if (j < segsY && i < segsX) {
+        const a = j * (segsX + 1) + i;
+        const b = a + 1;
+        const c = a + (segsX + 1);
+        const d = c + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+  return geometry.define({
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint16Array(indices)
+  });
+}
+
 /**
- * FC47-V2: three animated aurora curtains over the far stand (effects.auroraRibbon, beam pass) replace the three flat
- * emissive planes. Reduced motion keeps the curtains but cuts sway and shimmer to 30% (PRD 6.3).
+ * FC47-V2 + 6.4.0: three animated aurora ribbons (`effects.auroraRibbon`) plus dual-backend GLSL+WGSL
+ * shimmering polar aurora curtains arching over the Glacier arena. Reduced motion cuts sway and shimmer to 30%.
  */
 export function auroraNodes(reducedMotion = false): any[] {
   const motion = reducedMotion ? 0.3 : 1;
   const bands = [
-    { x: -20, y: 21, z: -(PITCH_HZ + 26), color: "#54f0a8", top: "#3fd0c8", width: 46 },
-    { x: 4, y: 24, z: -(PITCH_HZ + 32), color: "#7fe8c9", top: "#7a5cff", width: 54 },
-    { x: 26, y: 20, z: -(PITCH_HZ + 24), color: "#5ef0b0", top: "#b06cff", width: 40 }
+    { x: -20, y: 17, z: -(PITCH_HZ + 24), color: "#54f0a8", top: "#3fd0c8", width: 48 },
+    { x: 4, y: 20, z: -(PITCH_HZ + 30), color: "#7fe8c9", top: "#7a5cff", width: 58 },
+    { x: 26, y: 16, z: -(PITCH_HZ + 22), color: "#5ef0b0", top: "#b06cff", width: 42 }
   ];
-  return bands.map((b, i) =>
+  const ribbons = bands.map((b, i) =>
     effects.auroraRibbon({
       name: `fc-aurora-ribbon-${i}`, position: [b.x, b.y, b.z], color: b.color, colorTop: b.top,
-      intensity: 1.2, width: b.width, height: 11, segments: 96, sway: 0.9 * motion, shimmer: 0.6 * motion
+      intensity: 1.35, width: b.width, height: 12, segments: 96, sway: 0.9 * motion, shimmer: 0.6 * motion
     } as any).runtime(gameRuntime(`fc-aurora-ribbon-${i}`))
   );
+  const veilMat = material.custom(glacierAuroraCurtainShaderSpec(motion));
+  const veils = [
+    geometry.custom(buildPolarAuroraCurtainGeometry(92, 16, 8.5), {
+      name: "fc-glacier-polar-veil-0",
+      material: veilMat,
+      castShadow: false,
+      receiveShadow: false
+    }).position(0, 17.5, -(PITCH_HZ + 27)).runtime(gameRuntime("fc-glacier-polar-veil-0")),
+    geometry.custom(buildPolarAuroraCurtainGeometry(78, 14, -7.0), {
+      name: "fc-glacier-polar-veil-1",
+      material: veilMat,
+      castShadow: false,
+      receiveShadow: false
+    }).position(-8, 21.5, -(PITCH_HZ + 35)).runtime(gameRuntime("fc-glacier-polar-veil-1"))
+  ];
+  return [...ribbons, ...veils];
 }
 
 export function atmosphereNodes(venue: VenueId, opts: FcSceneOptions = {}): any[] {
@@ -690,11 +743,15 @@ export function surfaceMaterials(v: VenueSpec, mode?: FcLookMode) {
     return {
       ground: material.pbr({ color: v.ground, roughness: 0.96 }),
       apron: material.pbr({ color: v.apron, roughness: 0.88 }),
-      // 6.0 uplift: the hybrid grass pitch is the normal-mapped acg-grass005 PBR turf (was an unlit custom shader that
-      // received no key shadow, AO-only grounding, and no normal relief); it takes the fitted key's cast shadows, the
-      // contact-hardening and SSR stages, and the mow pattern comes from the stripe batch.
+      // 6.4.0 FIFA-broadcast mowed turf shader (paired GLSL 300 es + WGSL) with real PCSS cast shadows (`#include <a3d_shadow>`),
+      // crisp 10-band alternating mower stripes, opposing blade-lean normal anisotropy, micro-blade sheen, and floodlight pools.
       pitch: hl.surface === "grass"
-        ? pitchMaterial(v, "grass", HYBRID_TURF_ROUGHNESS, HYBRID_TURF_NORMAL_SCALE)
+        ? material.custom(pitchTurfShaderSpec({
+            pitchHex: v.pitch,
+            pitchAltHex: v.pitchAlt,
+            floodHex: v.floodColor,
+            wetness: v.id === "kyoto" ? 0.48 : 0.34
+          }))
         : hl.surface === "plain"
           ? material.pbr({ color: hl.pitchColor ?? v.pitch, roughness: hl.turfRoughness })
           : hl.surface === "dirt"
@@ -841,8 +898,8 @@ function pitchNodes(v: VenueSpec, mode?: FcLookMode): any[] {
     nodes.push(engineSurfaces.mirror({ name: "fc-mirror", size: [PITCH_HX * 2, PITCH_HZ * 2], resolution: mirror.resolution, tint: mirror.tint, position: [0, 0.006, 0] }));
   }
 
-  // 10 mow stripes across the length of the pitch (one instanced batch; hidden on venues without stripes)
-  if (v.stripes) {
+  // 10 mow stripes across the length of the pitch (hybrid grass venues render crisp anti-aliased stripes directly in pitchTurfShaderSpec)
+  if (v.stripes && !hybridGrassPitch(v, m)) {
     const st = stripeInstances(v, m);
     nodes.push((instances as any).plane({ name: "fc-stripes", size: [1, 1, 1], transforms: st.transforms, colors: st.colors, material: stripeMaterial(v, mode), ...groundShadow })
       .runtime(gameRuntime("fc-stripes")));
@@ -1158,17 +1215,19 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
     );
   }
 
-  /* ---- Crowd — articulated 5-slot supporter batches (`articulatedFolkSlots` + `instances.custom`, <= 6 crowd draws) ---- */
+  /* ---- Crowd — lively multi-colored GPU-animated cheering stadium supporter batches (<= 6 crowd draws) ---- */
   const crowdT: any[] = [];
   const coatColors: string[] = [];
   const scarfColors: string[] = [];
   const skinColors: string[] = [];
   const hairColors: string[] = [];
-  const warm = ["#b2352f", "#1e293b", "#2a374b", "#c56b3d", "#9f312c", "#35465c", "#d9e8f7"];
-  const cool = ["#1e2b3c", "#2b3d54", "#b2352f", "#3a5373", "#182230", "#d9e8f7", "#537895"];
+  const legColors: string[] = [];
+  const warm = ["#d62828", "#f4b91a", "#2888e8", "#eef2f6", "#ec601c", "#1ba360", "#214cce", v.accent, "#c81e45"];
+  const cool = ["#d62828", "#2888e8", "#eef2f6", "#f4b91a", "#1ba360", "#214cce", "#ec601c", v.accent, "#38bdf8"];
   const skinCols = ["#c68a5a", "#8a5f42", "#e0b48a", "#6e4a30", "#d09a6a"];
-  const scarfCols = ["#b2352f", "#d9e8f7", v.accent, "#f2f0e2"];
-  const hairCols = ["#1c1917", "#3b281c", "#6b442a", "#b2352f", "#16233e", v.accent];
+  const scarfCols = ["#e63946", "#f4b91a", v.accent, "#38bdf8", "#f2f0e2"];
+  const hairCols = ["#1c1917", "#3b281c", "#6b442a", "#c81e2b", "#1d4ed8", v.accent];
+  const legCols = ["#243044", "#1d2738", "#313b4b", "#2a3548", "#3a3532"];
   const cols = v.crowdWarm ? warm : cool;
   const crowdRng = (() => {
     let s = 0xa1f3c9;
@@ -1181,6 +1240,7 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
     scarfColors.push(scarfCols[(idx + tier * 2) % scarfCols.length]);
     skinColors.push(skinCols[(idx + tier * 3) % skinCols.length]);
     hairColors.push(hairCols[(idx * 5 + tier) % hairCols.length]);
+    legColors.push(legCols[(idx * 3 + tier) % legCols.length]);
   };
   const tiers = v.standCount > 0 ? Math.min(MAX_TIERS, v.standCount) : 0;
   for (let tier = 0; tier < tiers; tier++) {
@@ -1206,39 +1266,45 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
   }
   if (v.standCount > 0 && crowdT.length > 0) {
     const folk = buildSupporterCrowdSlotGeometries();
+    const coatMat = isHybrid ? material.custom(stadiumCrowdShaderSpec(0.74, 0.14, 1, "#ffffff")) : FC_MAT.supporterKitCloth;
+    const scarfMat = isHybrid ? material.custom(stadiumCrowdShaderSpec(0.66, 0.16, 0, "#ffffff")) : FC_MAT.supporterScarfCloth;
+    const headMat = isHybrid ? material.custom(stadiumCrowdShaderSpec(0.62, 0.08, 0, "#ffffff")) : material.pbr({ color: "#ffffff", roughness: 0.62, clearcoat: 0, sheen: 0 });
+    const hairMat = isHybrid ? material.custom(stadiumCrowdShaderSpec(0.76, 0.10, 0, "#ffffff")) : material.pbr({ color: "#ffffff", roughness: 0.76, clearcoat: 0, sheen: 0 });
+    const legMat = isHybrid ? material.custom(stadiumCrowdShaderSpec(0.84, 0.06, 0, "#ffffff")) : FC_MAT.supporterDenim;
     nodes.push(
       instances.custom(folk.coat, {
         name: "fc-crowd",
         transforms: crowdT,
         colors: coatColors,
-        material: FC_MAT.supporterKitCloth,
+        material: coatMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd")),
       instances.custom(folk.scarfTrim, {
         name: "fc-crowd-scarves",
         transforms: crowdT,
         colors: scarfColors,
-        material: FC_MAT.supporterScarfCloth,
+        material: scarfMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd-scarves")),
       instances.custom(folk.skin, {
         name: "fc-crowd-heads",
         transforms: crowdT,
         colors: skinColors,
-        material: material.pbr({ color: "#ffffff", roughness: 0.62, clearcoat: 0, sheen: 0 }),
+        material: headMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd-heads")),
       instances.custom(folk.hairHat, {
         name: "fc-crowd-hair",
         transforms: crowdT,
         colors: hairColors,
-        material: material.pbr({ color: "#ffffff", roughness: 0.76, clearcoat: 0, sheen: 0 }),
+        material: hairMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd-hair")),
       instances.custom(folk.lower, {
         name: "fc-crowd-legs",
         transforms: crowdT,
-        material: FC_MAT.supporterDenim,
+        colors: legColors,
+        material: legMat,
         castShadow: false
       }).runtime(gameRuntime("fc-crowd-legs"))
     );
@@ -1584,7 +1650,11 @@ export function resolveWorld(app: any): WorldHandles {
     fans: PITCH_FANS.map((_, i) => tryReq(app, `fc-fan-${i}`)).filter((n) => n !== null),
     fanClips: [],
     lookup,
-    auroras: [0, 1, 2].map((i) => tryReq(app, `fc-aurora-ribbon-${i}`)),
+    auroras: [
+      ...[0, 1, 2].map((i) => tryReq(app, `fc-aurora-ribbon-${i}`)),
+      tryReq(app, "fc-glacier-polar-veil-0"),
+      tryReq(app, "fc-glacier-polar-veil-1")
+    ],
     wavers: tryReq(app, "fc-wavers"),
     confetti: tryReq(app, "fc-confetti"),
     goalMeshes: [tryReq(app, "fc-goal-mesh--1"), tryReq(app, "fc-goal-mesh-1")],
@@ -1621,9 +1691,12 @@ export function applyVenue(h: WorldHandles, v: VenueSpec, mode: FcLookMode = fcL
     }
   }
   if (h.stripes) {
-    const st = stripeInstances(v, mode);
-    h.stripes.setInstances?.(st.transforms, st.colors);
-    h.stripes.setVisible(v.stripes);
+    const showStripes = v.stripes && !hybridGrassPitch(v, mode);
+    if (showStripes) {
+      const st = stripeInstances(v, mode);
+      h.stripes.setInstances?.(st.transforms, st.colors);
+    }
+    h.stripes.setVisible(showStripes);
   }
   for (const c of h.cages) c?.setMaterial(cageWallMaterial(v)).setScale(v.walled ? [1, 1, 1] : [HIDDEN, HIDDEN, HIDDEN]).setVisible(v.walled);
   for (const c of h.cageRails) c?.setMaterial(material.emissive({ color: v.accent, emissive: v.accent, emissiveIntensity: 0.5 })).setScale(v.walled ? [1, 1, 1] : [HIDDEN, HIDDEN, HIDDEN]).setVisible(v.walled);
@@ -1707,6 +1780,13 @@ export function tickWorld(
     h.wavers.setInstanceMatrices(fillWaverMatrices(t, cheer, waverMatrixScratch), WAVERS);
   } else {
     h.wavers?.setInstances?.(waverTransforms(t, cheer));
+  }
+  const crowdCheer = cheer ? 1.0 : 0.34;
+  if (Math.abs(crowdCheer - ((h as any)._crowdCheer ?? -1)) > 0.02) {
+    (h as any)._crowdCheer = crowdCheer;
+    for (const batch of [h.crowd, h.crowdScarves, h.crowdHeads, h.crowdHair, h.crowdLegs]) {
+      try { batch?.setUniform?.("cheerStrength", crowdCheer); } catch { /* PBR fallback on non-hybrid */ }
+    }
   }
   // Front-row articulated fans switch clip only on a change and pose their joints statelessly every frame
   for (let i = 0; i < (h.fans?.length ?? 0); i++) {

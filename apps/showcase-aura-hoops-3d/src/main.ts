@@ -2075,6 +2075,7 @@ function rebuildScene(): void {
       .then((r) => { warmResult = r; }, () => undefined);
     disableBlurPostEffects();
     resolveHandles();
+    lastCrowdCheer = -1;
     mountCourtFx();
   } catch (e) {
     console.warn("[hoops] scene rebuild failed", e);
@@ -2250,7 +2251,10 @@ function enterLive(): void {
   pushEvent("phase", "ball is live", "info");
 }
 
-/** Visual only: animates the 6 procedural seated courtside fans statelessly via "ZYX" Euler angles; no sim, RNG or input reads. */
+const CROWD_BATCH_IDS = ["crowd-folk-coat", "crowd-folk-trim", "crowd-folk-skin", "crowd-folk-headwear", "crowd-folk-trousers"] as const;
+let lastCrowdCheer = -1;
+
+/** Visual only: animates the 6 procedural seated courtside fans statelessly via "ZYX" Euler angles + GPU bleacher wave; no sim, RNG or input reads. */
 function updateLiveFans(): void {
   if (LOOK_ORIGINAL) return;
   const cheering = game_.time < liveFansCheerUntil && liveFansCheerUntil - game_.time <= LIVE_FAN_CHEER_SECONDS;
@@ -2261,6 +2265,13 @@ function updateLiveFans(): void {
     const spd = cheering ? 0.92 + 0.04 * (i % 3) : idle.speed;
     poseArticulatedSeatedFan(lookupRigNode, id, i, clip, game_.time, spd);
   });
+  const targetCheer = reducedMotion ? 0.06 : cheering ? 1.0 : 0.3;
+  if (Math.abs(targetCheer - lastCrowdCheer) > 0.02) {
+    lastCrowdCheer = targetCheer;
+    for (const id of CROWD_BATCH_IDS) {
+      try { (lookupRigNode(id) as any)?.setUniform?.("cheerStrength", targetCheer); } catch { /* custom uniform best-effort */ }
+    }
+  }
 }
 
 function awardPoints(team: TeamId, pts: number, label: string): void {

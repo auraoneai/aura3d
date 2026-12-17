@@ -64,7 +64,7 @@ export function roadProfile(level: Level, s: number): RoadSample {
 import { CAR_GROUPS, CAR_FOR_PIECE, carGroup, carNativeSize, type CarGroup, type CarKey } from "./cars";
 import { LEVELS } from "./data";
 import { hexLinear, lookFor, type Look } from "./look";
-import { beamSpec, blobFadeFor, blobSpec, citySpec, coveWaterSpec, plumeSpec, spraySpec, rampSpec, roadSpec, skySpec, solidSpec, strataSpec, surfAmount, surfSpeedFor, terrainSpec, towerSpec, townSpec, waterSpec, type FogLook } from "./materials";
+import { beamSpec, blobFadeFor, blobSpec, citySpec, coveWaterSpec, plumeSpec, spraySpec, rampSpec, roadSpec, seagullSpec, skySpec, solidSpec, strataSpec, surfAmount, surfSpeedFor, terrainSpec, towerSpec, townSpec, waterSpec, type FogLook } from "./materials";
 import {
   ROADSTER_FRONT_Z, ROADSTER_HALF_H, ROADSTER_HEIGHT, ROADSTER_HALF_L, ROADSTER_HALF_W, ROADSTER_REAR_Z, ROADSTER_TRACK_X, ROADSTER_WHEEL_RADIUS, ROADSTER_WHEEL_WIDTH,
   composeChassisEuler, computeWheelWorldPose, getRoadsterRigGeometries, type RoadsterMesh
@@ -1890,6 +1890,149 @@ export function buildWorld(
     builder.add(geometry.custom(plumeGeometry(SPRAY_POINTS, 9), { name: "crosswind-spray", material: material.custom(spray), castShadow: false }).runtime({ id: "crosswind-spray" }));
   }
 
+  /* ---- 6.4.0 Soaring coastal seagulls wheeling above sea-cliffs & sapphire breakers (single merged draw) ---- */
+  const SEAGULL_COUNT = 20;
+  const gullSeeds = look.style === "coast"
+    ? Array.from({ length: SEAGULL_COUNT }, (_, i) => ({
+        sOff: 38 + i * 22 + hash2(i, 1, seed + 881) * 16,
+        latBase: look.seaSide * (width + 8 + hash2(i, 2, seed + 881) * 52),
+        alt: 9.5 + hash2(i, 3, seed + 881) * 20,
+        radius: 10 + hash2(i, 4, seed + 881) * 16,
+        omega: (0.28 + hash2(i, 5, seed + 881) * 0.24) * (i % 2 === 0 ? 1 : -1),
+        phase: hash2(i, 6, seed + 881) * Math.PI * 2,
+        scale: 1.35 + hash2(i, 7, seed + 881) * 0.55
+      }))
+    : [];
+  const gullUnit = ((): MeshData => {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const pushTri = (a: Vec3, b: Vec3, c: Vec3): void => {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      const base = positions.length / 3;
+      for (const p of [a, b, c]) {
+        positions.push(p[0], p[1], p[2]);
+        normals.push(nx / nl, ny / nl, nz / nl);
+        uvs.push(Math.min(1, Math.abs(p[0])), 0);
+      }
+      indices.push(base, base + 1, base + 2);
+    };
+    const beak: Vec3 = [0, 0.01, -0.52];
+    const chestL: Vec3 = [-0.09, 0.04, -0.14];
+    const chestR: Vec3 = [0.09, 0.04, -0.14];
+    const hipL: Vec3 = [-0.07, 0.02, 0.16];
+    const hipR: Vec3 = [0.07, 0.02, 0.16];
+    const tailL: Vec3 = [-0.14, 0.01, 0.44];
+    const tailR: Vec3 = [0.14, 0.01, 0.44];
+    pushTri(beak, chestL, chestR);
+    pushTri(chestL, hipL, chestR);
+    pushTri(chestR, hipL, hipR);
+    pushTri(hipL, tailL, tailR);
+    pushTri(hipL, tailR, hipR);
+    for (const s of [-1, 1] as const) {
+      const rootF: Vec3 = [s * 0.08, 0.04, -0.14];
+      const rootB: Vec3 = [s * 0.07, 0.02, 0.15];
+      const elbowF: Vec3 = [s * 0.48, 0.11, -0.20];
+      const elbowB: Vec3 = [s * 0.46, 0.08, 0.08];
+      const tip: Vec3 = [s * 0.96, 0.03, 0.18];
+      if (s > 0) {
+        pushTri(rootF, rootB, elbowF);
+        pushTri(elbowF, rootB, elbowB);
+        pushTri(elbowF, elbowB, tip);
+      } else {
+        pushTri(rootF, elbowF, rootB);
+        pushTri(elbowF, elbowB, rootB);
+        pushTri(elbowF, tip, elbowB);
+      }
+    }
+    return { positions, normals, uvs, indices };
+  })();
+  const gullVertCount = gullUnit.positions.length / 3;
+  const gullFlockPos = new Float32Array(gullSeeds.length * gullVertCount * 3);
+  const gullFlockNorm = new Float32Array(gullSeeds.length * gullVertCount * 3);
+  const gullFlockUv = new Float32Array(gullSeeds.length * gullVertCount * 2);
+  const gullFlockIdx = new Uint32Array(gullSeeds.length * gullUnit.indices.length);
+  const writeGullFlock = (runS: number, gt: number): void => {
+    const span = 440;
+    const baseS = Math.floor(runS / span) * span;
+    for (let i = 0; i < gullSeeds.length; i++) {
+      const g = gullSeeds[i]!;
+      let anchorS = baseS + g.sOff;
+      if (anchorS < runS - 30) anchorS += span;
+      const clampedS = Math.max(0, Math.min(level.length - 10, anchorS));
+      const ang = gt * g.omega + g.phase;
+      const ox = Math.cos(ang) * g.radius;
+      const os = Math.sin(ang) * g.radius * 1.15;
+      const bob = Math.sin(gt * 0.85 + g.phase * 1.7) * 1.4;
+      const pos = roadPoint(level, Math.max(0, Math.min(level.length - 10, clampedS + os)), g.latBase + ox, g.alt + bob);
+      const heading = roadProfile(level, clampedS).heading;
+      const yaw = Math.atan2(-Math.sin(ang) * g.omega, Math.cos(ang) * g.omega) - heading;
+      const bank = Math.sign(g.omega) * 0.28;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cb = Math.cos(bank), sb = Math.sin(bank);
+      const sc = g.scale;
+      const vBase = i * gullVertCount;
+      for (let v = 0; v < gullVertCount; v++) {
+        const lx = gullUnit.positions[v * 3]! * sc;
+        const ly = gullUnit.positions[v * 3 + 1]! * sc;
+        const lz = gullUnit.positions[v * 3 + 2]! * sc;
+        // Bank (Rz) then Yaw (Ry)
+        const bx = lx * cb - ly * sb;
+        const by = lx * sb + ly * cb;
+        const wx = bx * cy + lz * sy;
+        const wz = -bx * sy + lz * cy;
+        const o3 = (vBase + v) * 3;
+        gullFlockPos[o3] = pos[0] + wx;
+        gullFlockPos[o3 + 1] = pos[1] + by;
+        gullFlockPos[o3 + 2] = pos[2] + wz;
+        const nx0 = gullUnit.normals[v * 3]!;
+        const ny0 = gullUnit.normals[v * 3 + 1]!;
+        const nz0 = gullUnit.normals[v * 3 + 2]!;
+        const nbx = nx0 * cb - ny0 * sb;
+        const nby = nx0 * sb + ny0 * cb;
+        gullFlockNorm[o3] = nbx * cy + nz0 * sy;
+        gullFlockNorm[o3 + 1] = nby;
+        gullFlockNorm[o3 + 2] = -nbx * sy + nz0 * cy;
+      }
+    }
+  };
+  if (gullSeeds.length > 0) {
+    for (let i = 0; i < gullSeeds.length; i++) {
+      const g = gullSeeds[i]!;
+      const vBase = i * gullVertCount;
+      for (let v = 0; v < gullVertCount; v++) {
+        const o2 = (vBase + v) * 2;
+        gullFlockUv[o2] = gullUnit.uvs[v * 2]!;
+        gullFlockUv[o2 + 1] = g.phase;
+      }
+      const iBase = i * gullUnit.indices.length;
+      for (let k = 0; k < gullUnit.indices.length; k++) gullFlockIdx[iBase + k] = vBase + gullUnit.indices[k]!;
+    }
+    writeGullFlock(0, 0);
+    builder.add(
+      geometry.custom(
+        geometry.dynamic({
+          positions: gullFlockPos,
+          normals: gullFlockNorm,
+          uvs: gullFlockUv,
+          indices: gullFlockIdx,
+          bounds: { min: [-4000, -100, -12000], max: [4000, 400, 1000] }
+        }),
+        {
+          name: "coastal-seagulls",
+          material: material.custom(seagullSpec(look)),
+          castShadow: false,
+          receiveShadow: false,
+          frustumCulled: false
+        }
+      ).runtime({ id: "coastal-seagulls" })
+    );
+  }
+
   for (const far of lodFarNodes) builder.add(far);
 
   return {
@@ -1957,6 +2100,7 @@ export function buildWorld(
         tireTrailsNode.setVisible(buf.activeSegments > 0);
       };
       const sprayNode = spray && enabled("spray") ? node("crosswind-spray") : null;
+      const gullsNode = gullSeeds.length > 0 ? node("coastal-seagulls") : null;
       // RH47-13: the preset pack (re-registered when reduced motion changes; reduced flash follows reduced motion)
       const vfx = row && enabled("vfx") ? app.effects : undefined;
       let fxKinds = registerSaltwindFx(vfx, row);
@@ -2135,6 +2279,7 @@ export function buildWorld(
           fxKinds = registerSaltwindFx(vfx, row, { reducedMotion: on, reducedFlash: on });
           if (row && surfAmount(look) > 0) node("flank-sea").setUniform?.("surfSpeed", surfSpeedFor(on));
           if (sprayNode && row) { sprayNode.setUniform?.("spAmount", sprayAmount(row.spray, { reducedMotion: on })); sprayNode.setUniform?.("spWind", sprayWind(row.spray, on)); }
+          if (gullsNode) gullsNode.setUniform?.("flapSpeed", on ? 1.4 : 5.4);
         },
         probeBatchedDraws() {
           const draws = (): number => { app.step(0); return app.diagnostics().drawCalls ?? 0; };
@@ -2272,6 +2417,11 @@ export function buildWorld(
             const ax = ahead[0] - o[0], az = ahead[2] - o[2], al = Math.hypot(ax, az) || 1;
             sprayNode.setUniform?.("spAlong", [ax / al, 0, az / al]);
             sprayNode.setUniform?.("spAcross", [right[0] - o[0], right[1] - o[1], right[2] - o[2]]);
+          }
+          if (gullsNode) {
+            writeGullFlock(run.s, time * (reducedMotionOn ? 0.25 : 1));
+            gullsNode.updateAttribute?.("position", { array: gullFlockPos, skipBoundsRefresh: true });
+            gullsNode.updateAttribute?.("normal", { array: gullFlockNorm, skipBoundsRefresh: true });
           }
           if (blob) {
             const under = roadPoint(level, run.s, run.l, 0.04);

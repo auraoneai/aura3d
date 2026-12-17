@@ -561,10 +561,10 @@ export function buildValleyRiverWaterMaterial(): AuraMaterialSpec {
       shallowColor: { type: "color3", value: "#2cd0d0" },
       deepColor: { type: "color3", value: "#064e7c" },
       foamColor: { type: "color3", value: "#f6feff" },
-      skyHorizon: { type: "color3", value: "#68c2ee" },
-      skyZenith: { type: "color3", value: "#1862cc" },
-      sunDir: { type: "vec3", value: [-0.38, 0.54, 0.75] },
-      fogColor: { type: "color3", value: "#c8daf0" }
+      skyHorizon: { type: "color3", value: "#78c8f8" },
+      skyZenith: { type: "color3", value: "#124cc4" },
+      sunDir: { type: "vec3", value: [-0.3214, 0.4553, 0.8303] },
+      fogColor: { type: "color3", value: "#9cbfe8" }
     },
     transparent: true,
     depthWrite: false,

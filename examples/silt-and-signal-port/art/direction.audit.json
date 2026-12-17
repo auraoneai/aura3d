@@ -176,15 +176,47 @@
         "practical": false
       },
       {
+        "node": "dune-mica-veil",
+        "practical": false
+      },
+      {
         "node": "dune-sand-trail",
         "practical": false
       },
       {
-        "node": "oasis-palms-trunk",
+        "node": "oasis-palms-trunk-0",
         "practical": false
       },
       {
-        "node": "oasis-palms-leaves",
+        "node": "oasis-palms-leaves-0",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-trunk-1",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-leaves-1",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-trunk-2",
+        "practical": false
+      },
+      {
+        "node": "oasis-palms-leaves-2",
+        "practical": false
+      },
+      {
+        "node": "dune-dust-devil",
+        "practical": false
+      },
+      {
+        "node": "dune-horizon-shimmer",
+        "practical": false
+      },
+      {
+        "node": "dune-desert-birds",
         "practical": false
       },
       {

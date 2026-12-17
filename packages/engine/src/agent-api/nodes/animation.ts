@@ -16,6 +16,8 @@ import { performance } from "../performanceEvidence.js";
 import { storyboard } from "../PromptAnimationContract.js";
 import { shotTimeline } from "../ShotTimeline.js";
 import { lazyNamespace } from "../lazyNamespace.js";
+import { proceduralAnimationBuilders } from "./proceduralAnimation.js";
+import { motionMatchingFaceRigBuilders } from "./motionMatchingFaceRig.js";
 
 
 export const animation = /* @__PURE__ */ lazyNamespace(() => ({
@@ -48,7 +50,9 @@ export const animation = /* @__PURE__ */ lazyNamespace(() => ({
   validateRouteProof: validateAnimationRouteProof,
   episodePackage: createAnimationEpisodePackageManifest,
   validateEpisodePackage: validateAnimationEpisodePackage,
-  evidence: collectPromptAnimationEvidence
+  evidence: collectPromptAnimationEvidence,
+  ...proceduralAnimationBuilders,
+  ...motionMatchingFaceRigBuilders
 } as const));
 
 export const animationStudio = animation;

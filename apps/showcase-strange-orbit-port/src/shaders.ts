@@ -258,21 +258,43 @@ void main() {
   float seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
   float layerTone = fract(sin(layer * 12.9898 + 4.1414) * 43758.5453);
   if (opal < 0.5) {
-    // Dramatic dark charcoal-basalt & silver-anorthosite lunar crater geology catching solar key & cerulean Earthshine.
-    vec3 basalt = baseColor * vec3(0.55, 0.58, 0.72);
-    vec3 anorthosite = baseColor * vec3(1.12, 1.15, 1.24);
-    vec3 breccia = baseColor * vec3(0.96, 0.82, 0.78);
-    vec3 rockBand = mix(basalt, anorthosite, smoothstep(0.2, 0.82, layerTone));
-    rockBand = mix(rockBand, breccia, smoothstep(0.58, 0.96, sin(layer * 2.3) * 0.5 + 0.5) * 0.42);
-    rockBand *= mix(0.56, 1.0, seam) * (0.90 + 0.18 * fbm(vWorld.xz * 0.18 + vec2(vWorld.y * 0.24, 0.0)));
-    float flatTalus = smoothstep(0.58, 0.88, abs(N.y));
-    albedo = mix(rockBand, baseColor * vec3(0.76, 0.80, 0.90), flatTalus * 0.55);
+    // 6.4.0 Non-repeating multi-scale world-space regolith crater terrain: rotated 2-octave Voronoi impact craters + ejecta rays.
+    vec2 p1 = vWorld.xz * 0.0115;
+    vec2 p2 = vec2(vWorld.x * 0.815 - vWorld.z * 0.579, vWorld.x * 0.579 + vWorld.z * 0.815) * 0.038 + vec2(11.3, 4.7);
+    vec4 cr1 = regolithVoronoi(p1);
+    vec4 cr2 = regolithVoronoi(p2);
+    float d1 = cr1.x;
+    float d2 = cr2.x;
+    float bowl1 = (1.0 - smoothstep(0.14, 0.46, d1)) * smoothstep(0.32, 0.88, cr1.y);
+    float rim1 = exp(-pow((d1 - 0.42) / 0.085, 2.0)) * smoothstep(0.32, 0.88, cr1.y);
+    float bowl2 = (1.0 - smoothstep(0.12, 0.42, d2)) * smoothstep(0.28, 0.86, cr2.y);
+    float rim2 = exp(-pow((d2 - 0.39) / 0.09, 2.0)) * smoothstep(0.28, 0.86, cr2.y);
+    float ang1 = atan(cr1.w, cr1.z);
+    float ejecta = (0.5 + 0.5 * sin(ang1 * 7.0 + cr1.y * 19.0)) * (1.0 - smoothstep(0.36, 0.76, d1)) * smoothstep(0.28, 0.44, d1) * smoothstep(0.55, 0.92, cr1.y);
+    float regolithGrit = fbm(vWorld.xz * 0.22 + vec2(vWorld.y * 0.19, 3.1));
+    vec3 mareBasalt = baseColor * vec3(0.46, 0.50, 0.64);
+    vec3 highlandDust = baseColor * vec3(1.18, 1.22, 1.32);
+    vec3 breccia = baseColor * vec3(1.06, 0.90, 0.84);
+    vec3 rockBand = mix(mareBasalt, highlandDust, smoothstep(0.20, 0.84, layerTone) * 0.65 + regolithGrit * 0.35);
+    rockBand = mix(rockBand, breccia, smoothstep(0.58, 0.96, sin(layer * 2.3 + cr1.y * 4.0) * 0.5 + 0.5) * 0.36);
+    rockBand *= mix(0.68, 1.0, seam);
+    // Darken impact bowl interiors, brighten raised regolith crater rims & radial highland ejecta streaks.
+    rockBand *= 1.0 - (bowl1 * 0.34 + bowl2 * 0.24);
+    rockBand += highlandDust * (rim1 * 0.46 + rim2 * 0.28 + ejecta * 0.24);
+    float flatTalus = smoothstep(0.52, 0.86, abs(N.y));
+    albedo = mix(rockBand, mix(highlandDust * 0.82, highlandDust * 1.12, rim1 + ejecta * 0.5), flatTalus * 0.48);
   }
-  float cliffRelief = strata * 0.45 + warp * 0.55;
+  vec2 cp1 = vWorld.xz * 0.0115;
+  vec2 cp2 = vec2(vWorld.x * 0.815 - vWorld.z * 0.579, vWorld.x * 0.579 + vWorld.z * 0.815) * 0.038 + vec2(11.3, 4.7);
+  vec4 vcr1 = regolithVoronoi(cp1);
+  vec4 vcr2 = regolithVoronoi(cp2);
+  float craterRelief = (exp(-pow((vcr1.x - 0.42) / 0.085, 2.0)) - (1.0 - smoothstep(0.14, 0.46, vcr1.x)) * 0.8) * 0.65
+    + (exp(-pow((vcr2.x - 0.39) / 0.09, 2.0)) - (1.0 - smoothstep(0.12, 0.42, vcr2.x)) * 0.7) * 0.35;
+  float cliffRelief = strata * 0.28 + warp * 0.42 + (opal < 0.5 ? craterRelief * 0.95 : 0.0);
   vec3 dpx = dFdx(vWorld), dpy = dFdy(vWorld);
   vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
   float det = dot(dpx, r1);
-  N = normalize(abs(det) * N - (opal > 0.5 ? 0.05 : 0.11) * sign(det) * (dFdx(cliffRelief) * r1 + dFdy(cliffRelief) * r2));` : ""}
+  N = normalize(abs(det) * N - (opal > 0.5 ? 0.05 : 0.16) * sign(det) * (dFdx(cliffRelief) * r1 + dFdy(cliffRelief) * r2));` : ""}
   float glow = opal > 0.5 ? 0.17 : 0.025;
   float rough = ${gouache ? "(opal > 0.5 ? 0.34 : 0.84)" : "0.9"};
   outColor = vec4(haze(shadeRough(albedo, N, albedo * glow, vWorld, rough), vWorld), 1.0);
@@ -301,8 +323,21 @@ ${lighting(gouache)}
 void main() {
   vec3 albedo = baseColor;
   if (banding > 0.0) {
-    float b = fbm(vec2(vObject.y * banding, vObject.x * banding * 0.4 + vObject.z * banding * 0.3));
-    albedo = mix(baseColor, glowColor, b * 0.9);
+    // 6.4.0 Turbulent Bruneton-style ringed gas giant cloud deck: zonal jet-streams, cyclonic eddies & ivory/ochre/rust belts.
+    vec3 pdir = normalize(vObject + vec3(1e-5));
+    float lat = pdir.y;
+    float lon = atan(pdir.z, pdir.x);
+    float jetShear = fbm(vec2(lat * 6.5, lon * 1.4 + sin(lat * 11.0) * 0.45));
+    float bandWave = sin((lat * 15.0 + jetShear * 2.6) * max(0.35, min(banding * 0.25, 1.4))) * 0.5 + 0.5;
+    float fineCloud = fbm(vec2(lat * 18.0 + jetShear * 3.0, lon * 3.2 + jetShear * 2.0));
+    float stormD = length(vec2((lat + 0.22) * 3.4, (sin(lon - 0.8)) * 1.7));
+    float storm = smoothstep(0.46, 0.08, stormD);
+    vec3 creamBelt = mix(baseColor, vec3(1.0, 0.92, 0.80), 0.42);
+    vec3 rustBelt = mix(glowColor, vec3(0.76, 0.28, 0.14), 0.35);
+    vec3 slateZone = mix(baseColor * vec3(0.62, 0.76, 0.92), glowColor * 0.7, 0.35);
+    albedo = mix(rustBelt, creamBelt, smoothstep(0.18, 0.84, bandWave * 0.72 + fineCloud * 0.28));
+    albedo = mix(albedo, slateZone, smoothstep(0.55, 0.92, abs(lat)) * 0.52);
+    albedo = mix(albedo, vec3(0.98, 0.48, 0.24), storm * (0.6 + 0.4 * fineCloud));
   }
   vec3 N = normalize(vNormal);
   if (dot(N, cameraPosition - vWorld) < 0.0) N = -N;
@@ -315,9 +350,14 @@ void main() {
   vec3 lit = shade(albedo, N, emissive, vWorld);
   lit += vec3(0.42, 0.58, 0.95) * fres * 0.34 * (banding > 0.0 ? 0.0 : 1.0);
   lit += normalize(u_a3dSunColor + 1e-4) * 1.6 * spec * 0.28 * gKey * (banding > 0.0 ? 0.0 : 1.0);${gouache ? `
-  // GU47 phase 3: the gas giant and its ring are painted, not lit: their night side kept a black disc in the grid and
-  // countdown shots (it read as a void). A warm painted floor keeps the bands visible from every side.
-  if (banding > 0.0) lit = max(lit, albedo * vec3(0.78, 0.5, 0.36));` : ""}
+  if (banding > 0.0) {
+    // Bruneton-style planetary limb Rayleigh glow + warm sunset twilight terminator scattering.
+    float pSun = dot(N, keyDir);
+    float terminator = exp(-pow((pSun + 0.06) * 4.0, 2.0));
+    float limb = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    vec3 rayleighRim = mix(vec3(0.32, 0.66, 1.0), vec3(1.0, 0.58, 0.28), terminator) * limb * (0.35 + 1.15 * smoothstep(-0.35, 0.55, pSun));
+    lit = max(lit, albedo * vec3(0.68, 0.46, 0.38)) + rayleighRim * 0.85;
+  }` : ""}
   // Banded bodies (the gas giant) sit far out: they take a third of the haze so the planet stays a painted disc.
   outColor = vec4(mix(lit, haze(lit, vWorld), banding > 0.0 ? 0.35 : 1.0), 1.0);
 }`;
@@ -408,23 +448,54 @@ void main() {
   // GU47 phase 4 (gouache, PRD 6.1 row G15 palette "terracotta, deep teal, chalk"): an ink-teal dome with jade and
   // terracotta dust; the violet nebula was the sibling judge's main tell against Heatsink, Last Train and Silt and Signal.
   vec3 col = ${gouache ? "mix(vec3(0.001, 0.002, 0.007), vec3(0.004, 0.009, 0.024), d.y * 0.5 + 0.5)" : "mix(vec3(0.012, 0.016, 0.045), vec3(0.035, 0.028, 0.085), d.y * 0.5 + 0.5)"};
-  float band = exp(-pow(dot(d, normalize(vec3(0.28, 0.92, -0.26))) * 3.4, 2.0));
+  float band = exp(-pow(dot(d, normalize(vec3(0.28, 0.92, -0.26))) * 3.1, 2.0));
+  float coreBulge = exp(-pow(length(d - normalize(vec3(0.58, 0.20, 0.78))) * 2.2, 2.0));
   float c1 = fbm3(d * 2.4 + vec3(1.7, 0.3, 4.1));
-  float c2 = fbm3(d * 5.1 + c1 * 1.6 + vec3(9.2, 2.2, 0.7));
-  float cloud = pow(clamp(c1 * 1.25, 0.0, 1.0), 2.4);
-  vec3 purple = ${gouache ? "vec3(0.07, 0.14, 0.42)" : "vec3(0.30, 0.11, 0.46)"};
-  vec3 teal = ${gouache ? "vec3(0.04, 0.38, 0.58)" : "vec3(0.04, 0.34, 0.42)"};
-  vec3 amber = ${gouache ? "vec3(0.76, 0.34, 0.14)" : "vec3(0.66, 0.30, 0.11)"};
-  vec3 neb = mix(purple, teal, smoothstep(0.30, 0.75, c2));
-  neb = mix(neb, amber, smoothstep(0.62, 0.92, fbm3(d * 1.7 + vec3(3.3, 8.8, 1.1))) * 0.52);
-  col += neb * cloud * (${gouache ? "0.05 + 0.72 * band" : "0.10 + 0.55 * band"});
-  col += ${gouache ? "vec3(0.18, 0.24, 0.38)" : "vec3(0.20, 0.17, 0.30)"} * band * pow(c2, 1.7) * ${gouache ? "0.34" : "0.5"};
-  float lane = smoothstep(0.52, 0.74, fbm3(d * 3.4 + vec3(5.5, 1.2, 7.7)));
-  col *= 1.0 - 0.55 * lane * band;
+  float c2 = fbm3(d * 5.2 + c1 * 1.65 + vec3(9.2, 2.2, 0.7));
+  float c3 = fbm3(d * 9.6 + vec3(c2 * 1.2, 3.1, 5.4));
+  float cloud = pow(clamp(c1 * 1.28, 0.0, 1.0), 2.1);
+  vec3 purple = ${gouache ? "vec3(0.14, 0.16, 0.54)" : "vec3(0.30, 0.11, 0.46)"};
+  vec3 teal = ${gouache ? "vec3(0.05, 0.48, 0.68)" : "vec3(0.04, 0.34, 0.42)"};
+  vec3 rose = ${gouache ? "vec3(0.78, 0.22, 0.46)" : "vec3(0.55, 0.18, 0.36)"};
+  vec3 amber = ${gouache ? "vec3(0.92, 0.48, 0.18)" : "vec3(0.66, 0.30, 0.11)"};
+  vec3 neb = mix(purple, teal, smoothstep(0.28, 0.74, c2));
+  neb = mix(neb, rose, smoothstep(0.54, 0.86, c3) * 0.48);
+  neb = mix(neb, amber, smoothstep(0.58, 0.90, fbm3(d * 1.7 + vec3(3.3, 8.8, 1.1))) * 0.56);
+  col += neb * cloud * (${gouache ? "0.07 + 0.92 * band" : "0.10 + 0.55 * band"});
+  col += ${gouache ? "vec3(0.36, 0.42, 0.58)" : "vec3(0.20, 0.17, 0.30)"} * band * pow(c2, 1.6) * ${gouache ? "0.46" : "0.5"};
+  col += ${gouache ? "vec3(1.0, 0.82, 0.58) * coreBulge * band * (0.38 + 0.42 * c2)" : "vec3(0.0)"};
+  // Fine unresolved Milky Way star-cloud dust sparkle along the galactic river.
+  float starDust = pow(clamp(fbm3(d * 34.0 + vec3(2.1, 6.7, 1.3)), 0.0, 1.0), 4.2);
+  col += ${gouache ? "vec3(0.78, 0.88, 1.0) * starDust * band * 1.15" : "vec3(0.0)"};
+  float lane = smoothstep(0.50, 0.72, fbm3(d * 3.6 + vec3(5.5, 1.2, 7.7)));
+  col *= 1.0 - 0.62 * lane * band;
   // SO47-E2: the nebula hue turns with the painted sector (nebulaShift in turns; 0 keeps the authored colours).
   float a = nebulaShift * 6.2831853;
   vec3 k = vec3(0.57735);
-  col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));
+  col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));${gouache ? `
+  // 6.4.0 Distant relativistic gravitational lensing halo & Einstein photon ring perched in upper forward sky.
+  vec3 lensDir = normalize(vec3(0.26, 0.36, 0.896));
+  vec3 lensRight = normalize(cross(vec3(0.0, 1.0, 0.0), lensDir));
+  vec3 lensUp = cross(lensDir, lensRight);
+  vec2 lp = vec2(dot(d, lensRight), dot(d, lensUp));
+  float lAhead = smoothstep(0.65, 0.92, dot(d, lensDir));
+  // Tilt accretion disc 18 deg for iconic cinematic silhouette.
+  vec2 lRot = vec2(lp.x * 0.951 - lp.y * 0.309, lp.x * 0.309 + lp.y * 0.951);
+  float lr = length(lRot);
+  float shadowMask = smoothstep(0.0155, 0.0195, lr);
+  col = mix(col, col * shadowMask, lAhead);
+  float photonRing = exp(-pow((lr - 0.0205) / 0.0022, 2.0));
+  float einsteinHalo = exp(-pow((lr - 0.025) / 0.0085, 2.0)) * 0.45;
+  // Primary relativistic accretion disc + Doppler beaming (brighter approaching left limb).
+  float discY = lRot.y * 5.2;
+  float discR = length(vec2(lRot.x, discY));
+  float discBand = exp(-pow((discR - 0.036) / 0.013, 2.0)) * smoothstep(0.017, 0.023, lr);
+  float doppler = mix(0.62, 1.55, smoothstep(-0.045, 0.045, -lRot.x));
+  // Secondary gravitationally lensed upper & lower arches curving over/under the black-hole shadow.
+  float lensedArch = exp(-pow((lr - 0.0245) / 0.0042, 2.0)) * smoothstep(0.004, 0.018, abs(lRot.y));
+  vec3 discCol = mix(vec3(1.0, 0.42, 0.14), vec3(0.95, 0.94, 1.0), smoothstep(0.55, 1.45, doppler));
+  vec3 ringCol = vec3(1.0, 0.86, 0.64) * photonRing * 2.1 + vec3(0.45, 0.72, 1.0) * einsteinHalo;
+  col += (ringCol + discCol * (discBand * doppler * 1.35 + lensedArch * 0.95)) * lAhead;` : ""}
   outColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 export const NEBULA_FRAGMENT = nebulaFragment(false);
@@ -448,9 +519,20 @@ out vec4 outColor;
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(cameraPosition - vWorld);
-  float f = pow(1.0 - max(dot(N, V), 0.0), 2.4);
-  float sun = clamp(dot(N, normalize(u_a3dSunDirection)) * 0.6 + 0.55, 0.0, 1.0);
-  outColor = vec4(atmoColor * f * (0.4 + 1.5 * sun), f * 0.9);
+  vec3 sunDir = normalize(u_a3dSunDirection);
+  float ndotv = max(dot(N, V), 0.0);
+  float ndotl = dot(N, sunDir);
+  // Bruneton-style dual Rayleigh + Mie atmospheric limb halo with warm sunset terminator dispersion.
+  float limb = pow(1.0 - ndotv, 2.35);
+  float outerHalo = pow(1.0 - ndotv, 4.6);
+  float dayMask = smoothstep(-0.32, 0.45, ndotl);
+  float terminator = exp(-pow((ndotl + 0.04) * 3.6, 2.0));
+  float mie = pow(max(dot(-V, sunDir), 0.0), 7.0) * limb;
+  vec3 rayleigh = mix(atmoColor, vec3(0.38, 0.74, 1.0), 0.35);
+  vec3 sunset = vec3(1.0, 0.54, 0.24);
+  vec3 col = mix(rayleigh, sunset, terminator * 0.58) * limb * (0.35 + 1.45 * dayMask)
+    + vec3(1.0, 0.88, 0.72) * (mie * 0.75 + outerHalo * dayMask * 0.55);
+  outColor = vec4(col, clamp(limb * (0.45 + 0.55 * dayMask), 0.0, 0.95));
 }`;
 
 /**
@@ -539,4 +621,122 @@ void main() {
   vec3 night = surface * vec3(0.03, 0.05, 0.09) + vec3(0.02, 0.05, 0.11) * limb;
   vec3 col = mix(night, day, crescent) + vec3(0.26, 0.62, 1.0) * limb * (0.22 + 0.95 * smoothstep(-0.22, 0.45, ndotl));
   outColor = vec4(col * earthGain, 1.0);
+}`;
+
+/** 6.4.0 Translucent Saturnian icy planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
+export const PLANET_RING_VERTEX = /* glsl */ `
+out vec3 vObject;
+out vec3 vWorld;
+void main() {
+  vObject = position;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+export const PLANET_RING_FRAGMENT = /* glsl */ `
+#include <a3d_scene>
+in vec3 vObject;
+in vec3 vWorld;
+out vec4 outColor;
+void main() {
+  float r = length(vObject.xy);
+  float u = clamp((r - ringMetrics.y) / max(ringMetrics.z - ringMetrics.y, 1.0), 0.0, 1.0);
+  float edgeFade = smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.92, 1.0, u));
+  // Concentric multi-frequency icy ringlets + Cassini Division & Encke Gap.
+  float bandA = 0.5 + 0.5 * sin(u * 88.0 + sin(u * 23.0) * 1.4);
+  float bandB = 0.5 + 0.5 * sin(u * 210.0 + 1.7);
+  float cassini = 1.0 - 0.88 * exp(-pow((u - 0.65) / 0.042, 2.0));
+  float encke = 1.0 - 0.68 * exp(-pow((u - 0.86) / 0.014, 2.0));
+  float cRing = mix(0.38, 1.0, smoothstep(0.06, 0.24, u));
+  float density = (0.55 + 0.30 * bandA + 0.15 * bandB) * cassini * encke * cRing * edgeFade;
+  // Analytic ray-sphere shadow cast by the gas giant onto its own rings.
+  vec3 sunDir = normalize(u_a3dSunDirection);
+  vec3 rel = vWorld - ringPlanetCenter;
+  float proj = dot(rel, sunDir);
+  float perpSq = dot(rel, rel) - proj * proj;
+  float pRad = ringMetrics.x;
+  float inShadow = (proj < 0.0) ? (1.0 - smoothstep(pRad * pRad * 0.90, pRad * pRad * 1.08, perpSq)) : 0.0;
+  float litMask = 1.0 - inShadow * 0.78;
+  vec3 V = normalize(cameraPosition - vWorld);
+  float mie = pow(max(dot(-V, sunDir), 0.0), 5.0);
+  vec3 innerTone = vec3(0.76, 0.62, 0.52);
+  vec3 mainTone = vec3(0.98, 0.86, 0.70);
+  vec3 iceRim = vec3(0.84, 0.92, 1.0);
+  vec3 col = mix(innerTone, mainTone, smoothstep(0.12, 0.55, u));
+  col = mix(col, iceRim, smoothstep(0.72, 0.98, u) * 0.48);
+  col *= (0.62 + 0.46 * bandA) * (0.28 + 0.98 * litMask);
+  col += vec3(1.0, 0.90, 0.76) * mie * litMask * 0.48;
+  outColor = vec4(col, clamp(density * 0.88, 0.0, 0.92));
+}`;
+
+/** 6.4.0 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
+export const BOOST_WARP_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vSeed;
+out float vFade;
+void main() {
+  float seed = normal.x;
+  float speed = 1.4 + normal.y * 1.8;
+  float cycle = fract(seed + warpTime * speed);
+  // Push each streak rapidly past the peripheral viewport cone along local +Z.
+  vec3 p = position;
+  float streakLen = mix(3.2, 11.5, clamp(warpStrength, 0.0, 1.0));
+  p.z = mix(18.0, -4.5, cycle) + (uv.x - 0.5) * streakLen;
+  vUv = uv;
+  vSeed = seed;
+  vFade = smoothstep(0.0, 0.16, cycle) * (1.0 - smoothstep(0.76, 1.0, cycle));
+  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
+}`;
+
+export const BOOST_WARP_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vSeed;
+in float vFade;
+out vec4 outColor;
+void main() {
+  float along = smoothstep(0.0, 0.35, vUv.x) * (1.0 - smoothstep(0.70, 1.0, vUv.x));
+  float across = 1.0 - smoothstep(0.0, 0.5, abs(vUv.y - 0.5));
+  float core = pow(max(across, 0.0), 2.2) * along * vFade * clamp(warpStrength, 0.0, 1.0);
+  if (core < 0.01) discard;
+  vec3 col = mix(vec3(0.32, 0.86, 1.0), vec3(1.0, 0.86, 0.58), step(0.68, vSeed));
+  col = mix(col, vec3(1.0), across * 0.55);
+  outColor = vec4(col * 1.65, core * 0.68);
+}`;
+
+/** 6.4.0 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
+export const LUNAR_DUST_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vTwinkle;
+void main() {
+  vec3 span = vec3(32.0, 11.0, 32.0);
+  float seed = normal.z;
+  vec3 drift = vec3(
+    sin(dustTime * (0.45 + seed * 0.35) + seed * 17.3) * 1.4,
+    fract(position.y / span.y + dustTime * (0.04 + seed * 0.045) + seed) * span.y - span.y * 0.35,
+    cos(dustTime * (0.40 + seed * 0.30) + seed * 29.1) * 1.4
+  );
+  vec3 raw = position + vec3(drift.x, 0.0, drift.z);
+  vec3 wrapped = mod(raw - dustCenter + span * 0.5, span) - span * 0.5;
+  vec3 center = dustCenter + vec3(wrapped.x, drift.y, wrapped.z);
+  vec3 toCam = normalize(cameraPosition - center);
+  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam));
+  vec3 up = cross(toCam, right);
+  float size = mix(0.045, 0.115, seed) * (1.0 + clamp(dustSpeed / 55.0, 0.0, 0.55));
+  vec3 worldPos = center + right * (normal.x * size) + up * (normal.y * size);
+  vUv = uv;
+  vTwinkle = 0.55 + 0.45 * sin(dustTime * (2.6 + seed * 3.8) + seed * 41.0);
+  gl_Position = modelViewProjectionMatrix * vec4(worldPos, 1.0);
+}`;
+
+export const LUNAR_DUST_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vTwinkle;
+out vec4 outColor;
+void main() {
+  vec2 c = vUv * 2.0 - 1.0;
+  float r2 = dot(c, c);
+  if (r2 > 1.0) discard;
+  float soft = pow(max(1.0 - r2, 0.0), 1.9);
+  vec3 col = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.92, 0.78), vTwinkle);
+  outColor = vec4(col * 1.35, soft * vTwinkle * 0.68);
 }`;

@@ -1,10 +1,10 @@
 /** `material.custom` specs and the look constants (sky, haze, light) for Cumulus Dash. */
 import type { material } from "@aura3d/engine";
 import { ACTIVE_LOOK, lookRow, type CumulusLookRow } from "./art/look";
-import { BALL_FRAGMENT, BALL_VERTEX, CLOUD_SSS_FRAGMENT, CLOUD_SSS_VERTEX, SCENERY_FRAGMENT, SCENERY_SHADOWED_FRAGMENT, SCENERY_VERTEX, WARN_FRAGMENT, WARN_VERTEX, SHADOW_FRAGMENT, GLOW_FRAGMENT, GLOW_QUAD_FRAGMENT, GLOW_VERTEX, PUFF_FRAGMENT, PUFF_QUAD_FRAGMENT, SPRITE_QUAD_VERTEX, PUDDLE_FRAGMENT, PUDDLE_VERTEX, SKY_FRAGMENT, SKY_VERTEX, STORM_SKY_FRAGMENT, VALLEY_FRAGMENT, VALLEY_VERTEX, WATER_FRAGMENT, WATER_VERTEX, WATERFALL_FRAGMENT, WATERFALL_VERTEX } from "./shaders";
+import { BALL_FRAGMENT, BALL_VERTEX, CLOUD_SSS_FRAGMENT, CLOUD_SSS_VERTEX, CUMULUS_FLOCK_FRAGMENT, CUMULUS_FLOCK_VERTEX, SCENERY_FRAGMENT, SCENERY_SHADOWED_FRAGMENT, SCENERY_VERTEX, SOAP_BUBBLE_FRAGMENT, SOAP_BUBBLE_VERTEX, STORM_LIGHTNING_FRAGMENT, STORM_LIGHTNING_VERTEX, WARN_FRAGMENT, WARN_VERTEX, SHADOW_FRAGMENT, GLOW_FRAGMENT, GLOW_QUAD_FRAGMENT, GLOW_VERTEX, PUFF_FRAGMENT, PUFF_QUAD_FRAGMENT, SPRITE_QUAD_VERTEX, PUDDLE_FRAGMENT, PUDDLE_VERTEX, SKY_FRAGMENT, SKY_VERTEX, STORM_SKY_FRAGMENT, VALLEY_FRAGMENT, VALLEY_VERTEX, WATER_FRAGMENT, WATER_VERTEX, WATERFALL_FRAGMENT, WATERFALL_VERTEX } from "./shaders";
 import {
-  BALL_FRAGMENT_WGSL, BALL_VERTEX_WGSL, CLOUD_SSS_FRAGMENT_WGSL, CLOUD_SSS_VERTEX_WGSL, GLOW_QUAD_FRAGMENT_WGSL, PUDDLE_FRAGMENT_WGSL, PUFF_QUAD_FRAGMENT_WGSL, SCENERY_FRAGMENT_WGSL, SCENERY_SHADOWED_FRAGMENT_WGSL,
-  SCENERY_VERTEX_WGSL, SHADOW_FRAGMENT_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SPRITE_QUAD_VERTEX_WGSL, STORM_SKY_FRAGMENT_WGSL, UV_WORLD_VERTEX_WGSL, VALLEY_FRAGMENT_WGSL,
+  BALL_FRAGMENT_WGSL, BALL_VERTEX_WGSL, CLOUD_SSS_FRAGMENT_WGSL, CLOUD_SSS_VERTEX_WGSL, CUMULUS_FLOCK_FRAGMENT_WGSL, CUMULUS_FLOCK_VERTEX_WGSL, GLOW_QUAD_FRAGMENT_WGSL, PUDDLE_FRAGMENT_WGSL, PUFF_QUAD_FRAGMENT_WGSL, SCENERY_FRAGMENT_WGSL, SCENERY_SHADOWED_FRAGMENT_WGSL,
+  SCENERY_VERTEX_WGSL, SHADOW_FRAGMENT_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOAP_BUBBLE_FRAGMENT_WGSL, SOAP_BUBBLE_VERTEX_WGSL, SPRITE_QUAD_VERTEX_WGSL, STORM_LIGHTNING_FRAGMENT_WGSL, STORM_LIGHTNING_VERTEX_WGSL, STORM_SKY_FRAGMENT_WGSL, UV_WORLD_VERTEX_WGSL, VALLEY_FRAGMENT_WGSL,
   VALLEY_VERTEX_WGSL, WARN_FRAGMENT_WGSL, WARN_VERTEX_WGSL, WATER_FRAGMENT_WGSL, WATERFALL_FRAGMENT_WGSL
 } from "./shaders-wgsl";
 
@@ -196,8 +196,39 @@ export const shadowSpec = (): CustomSpec => ({
   depthWrite: false
 });
 
+export const soapBubbleSpec = (): CustomSpec => ({
+  glsl: { vertex: SOAP_BUBBLE_VERTEX, fragment: SOAP_BUBBLE_FRAGMENT },
+  wgsl: { vertex: SOAP_BUBBLE_VERTEX_WGSL, fragment: SOAP_BUBBLE_FRAGMENT_WGSL },
+  transparent: true,
+  depthWrite: false,
+  side: "double"
+});
+
+export const stormLightningSpec = (): CustomSpec => ({
+  glsl: { vertex: STORM_LIGHTNING_VERTEX, fragment: STORM_LIGHTNING_FRAGMENT },
+  wgsl: { vertex: STORM_LIGHTNING_VERTEX_WGSL, fragment: STORM_LIGHTNING_FRAGMENT_WGSL },
+  uniforms: {
+    boltClock: { type: "f32", value: 0 },
+    boltStrength: { type: "f32", value: 1 }
+  },
+  transparent: true,
+  depthWrite: false,
+  blending: "additive",
+  side: "double"
+});
+
+export const cumulusFlockSpec = (): CustomSpec => ({
+  glsl: { vertex: CUMULUS_FLOCK_VERTEX, fragment: CUMULUS_FLOCK_FRAGMENT },
+  wgsl: { vertex: CUMULUS_FLOCK_VERTEX_WGSL, fragment: CUMULUS_FLOCK_FRAGMENT_WGSL },
+  uniforms: {
+    flockClock: { type: "f32", value: 0 }
+  },
+  side: "double"
+});
+
 export const allProgramSpecs = (): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   { name: "sky", spec: skySpec(lookRow("storm-washed")) }, { name: "sky-original", spec: skySpec(lookRow("original")) }, { name: "valley", spec: valleySpec() }, { name: "puddle", spec: puddleSpec() }, { name: "water", spec: waterSpec() }, { name: "waterfall", spec: waterfallSpec() },
   { name: "ball", spec: ballSpec(4) }, { name: "cloud", spec: cloudSpec() }, { name: "scenery", spec: scenerySpec({}, lookRow("storm-washed")) }, { name: "scenery-original", spec: scenerySpec({}, lookRow("original")) }, { name: "warn", spec: warnSpec(false) }, { name: "shadow", spec: shadowSpec() }, { name: "glow", spec: glowSpec() }, { name: "puff", spec: puffSpec() },
-  { name: "glow-quads", spec: glowSpec(true) }, { name: "puff-quads", spec: puffSpec(true) }
+  { name: "glow-quads", spec: glowSpec(true) }, { name: "puff-quads", spec: puffSpec(true) },
+  { name: "soap-bubble", spec: soapBubbleSpec() }, { name: "storm-lightning", spec: stormLightningSpec() }, { name: "cumulus-flock", spec: cumulusFlockSpec() }
 ];

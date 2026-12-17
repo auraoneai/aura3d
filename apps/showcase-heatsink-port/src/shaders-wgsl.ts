@@ -83,7 +83,9 @@ fn fbm3(p0: vec3<f32>) -> f32 {
 fn applyFog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
   let vd = normalize(world - aura.u_cameraPosition);
   let sunward = a3dPow(max(dot(normalize(vec3<f32>(vd.x, 0.0, vd.z) + vec3<f32>(1e-4, 0.0, 0.0)), normalize(vec3<f32>(aura.u_sunDir.x, 0.0, aura.u_sunDir.z))), 0.0), 3.0);
-  return a3dFogHeight(color, aura.u_fogColor + aura.u_hazeSun * sunward, length(world - aura.u_cameraPosition), world.y, 0.0004, 0.0022, 18.0, 0.031, 0.96);
+  let horizonBand = 1.0 - smoothstep(0.0, 0.34, abs(vd.y));
+  let canyonWarm = aura.u_hazeSun * (sunward * 1.65 + horizonBand * 0.72);
+  return a3dFogHeight(color, aura.u_fogColor + canyonWarm, length(world - aura.u_cameraPosition), world.y, 0.0004, 0.0022, 18.0, 0.031, 0.96);
 }
 var<private> gSun: f32 = 1.0;
 var<private> gWorld: vec3<f32> = vec3<f32>(0.0);
@@ -369,42 +371,75 @@ fn ridged(p0: vec2<f32>) -> f32 {
   for (var i = 0; i < 3; i = i + 1) { s = s + a * (1.0 - abs(vnoise(p) * 2.0 - 1.0)); p = p * 2.07 + vec2<f32>(11.3); a = a * 0.5; }
   return s * 1.15;
 }
+fn hexRock(p: vec2<f32>) -> f32 {
+  let cell = floor(p * 0.065);
+  let h = hash21(cell);
+  let ang = h * 6.2831853;
+  let ca = cos(ang);
+  let sa = sin(ang);
+  let rp = mat2x2<f32>(ca, sa, -sa, ca) * (p * 0.095) + vec2<f32>(h * 19.3, h * 7.7);
+  let cell2 = floor(p * 0.065 + vec2<f32>(0.5, 0.5));
+  let h2 = hash21(cell2 + vec2<f32>(13.7, 5.1));
+  let ang2 = h2 * 6.2831853;
+  let ca2 = cos(ang2);
+  let sa2 = sin(ang2);
+  let rp2 = mat2x2<f32>(ca2, sa2, -sa2, ca2) * (p * 0.145) + vec2<f32>(h2 * 11.1, h2 * 23.9);
+  let f = abs(fract(p * 0.065) - vec2<f32>(0.5)) * 2.0;
+  let w = smoothstep(0.15, 0.95, max(f.x, f.y));
+  return mix(ridged(rp), ridged(rp2), w * 0.55);
+}
 @fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vNormal: vec3<f32>) -> @location(0) vec4<f32> {
   let N0 = normalize(vNormal);
-  let pf = vWorld.xz;
-  let flatness = smoothstep(0.35, 0.85, N0.y);
-  let pd = mix(vec2<f32>(vWorld.x + vWorld.z, vWorld.y * 1.6), pf, flatness);
-  let h0 = ridged(pd * 0.09) * 0.72 + ridged(pd * 0.24 + vec2<f32>(3.7, -5.1)) * 0.28;
+  let an = abs(N0);
+  let bw0 = an * an * an * an;
+  let bw = bw0 / (bw0.x + bw0.y + bw0.z + 1e-5);
+  let triX = hexRock(vec2<f32>(vWorld.z, vWorld.y * 1.35));
+  let triY = hexRock(vWorld.xz);
+  let triZ = hexRock(vec2<f32>(vWorld.x, vWorld.y * 1.35));
+  let h0 = bw.x * triX + bw.y * triY + bw.z * triZ;
+  let geoWarp = fbm3(vWorld * 0.014) * 16.0;
+  let yStrata = vWorld.y + geoWarp;
+  let bandMacro = 0.5 + 0.5 * sin(yStrata * 0.28 + sin(yStrata * 0.11) * 1.8);
+  let bandShelf = 0.5 + 0.5 * sin(yStrata * 0.92 + h0 * 2.4);
+  let bandFine = 0.5 + 0.5 * sin(yStrata * 2.75 + h0 * 4.2);
+  let relief = h0 * 0.58 + bandShelf * 0.28 + bandFine * 0.14;
   let dpdx0 = dpdx(vWorld);
   let dpdy0 = dpdy(vWorld);
-  let dhx = dpdx(h0);
-  let dhy = dpdy(h0);
+  let dhx = dpdx(relief);
+  let dhy = dpdy(relief);
   let r1 = cross(dpdy0, N0);
   let r2 = cross(N0, dpdx0);
   let det = dot(dpdx0, r1);
   let grad = sign(det) * (dhx * r1 + dhy * r2);
-  let bumpK = 5.4 * (1.0 - smoothstep(45.0, 240.0, length(vWorld - aura.u_cameraPosition)));
+  let bumpK = 6.2 * (1.0 - smoothstep(55.0, 290.0, length(vWorld - aura.u_cameraPosition)));
   let N = normalize(abs(det) * N0 - bumpK * grad);
-  let n = fbm(pf * 0.020);
-  var rock = mix(vec3<f32>(0.08, 0.11, 0.17), vec3<f32>(0.20, 0.26, 0.36), n) * (0.82 + 0.36 * n);
-  rock = rock * (0.66 + 0.64 * h0);
-  rock = rock * (0.9 + 0.2 * vnoise(vWorld.xz * 1.9 + vec2<f32>(vWorld.y * 0.7)));
-  let snow = smoothstep(0.55, 0.9, N0.y) * smoothstep(aura.u_snowLine, aura.u_snowLine + 90.0, vWorld.y);
-  var albedo = mix(rock, vec3<f32>(0.32, 0.40, 0.50), snow * 0.42) * aura.u_terrainTint;
-  let strata = 0.5 + 0.5 * sin(vWorld.y * 0.85 + n * 6.0);
-  let microStrata = 0.5 + 0.5 * sin(vWorld.y * 2.6 + h0 * 5.0);
-  albedo = albedo * (0.84 + (0.16 * strata + 0.08 * microStrata) * (1.0 - N0.y));
-  let cavity = smoothstep(0.35, 0.75, h0);
-  let slopeMask = a3dPow(1.0 - clamp(N0.y, 0.0, 1.0), 1.8);
-  let bioVein = smoothstep(0.76, 0.93, h0) * smoothstep(0.55, 0.88, microStrata) * slopeMask;
+  let macroVar = fbm3(vWorld * 0.019 + vec3<f32>(4.1, 1.3, 8.7));
+  let darkBasalt = vec3<f32>(0.16, 0.08, 0.09);
+  let terracotta = vec3<f32>(0.56, 0.19, 0.11);
+  let burntSienna = vec3<f32>(0.76, 0.34, 0.15);
+  let ochreMesa = vec3<f32>(0.88, 0.54, 0.26);
+  var rock = mix(darkBasalt, terracotta, smoothstep(0.18, 0.72, h0 * 0.65 + bandMacro * 0.35));
+  rock = mix(rock, burntSienna, smoothstep(0.32, 0.84, bandMacro * 0.55 + macroVar * 0.45) * 0.78);
+  rock = mix(rock, ochreMesa, smoothstep(0.58, 0.92, bandShelf) * (0.45 + 0.55 * smoothstep(0.3, 0.8, N0.y)));
+  rock = rock * (0.76 + 0.34 * bandFine);
+  rock = rock * (0.88 + 0.24 * vnoise(vWorld.xz * 1.6 + vec2<f32>(vWorld.y * 0.85, 0.0)));
+  let mesaDust = smoothstep(0.58, 0.92, N0.y) * smoothstep(aura.u_snowLine - 40.0, aura.u_snowLine + 95.0, vWorld.y);
+  let tintLum = clamp(dot(aura.u_terrainTint, vec3<f32>(0.299, 0.587, 0.114)) * 1.35, 0.52, 1.25);
+  let albedo = mix(rock, vec3<f32>(0.72, 0.44, 0.28), mesaDust * 0.42) * tintLum;
+  let cavity = smoothstep(0.24, 0.78, relief);
+  let slopeMask = a3dPow(1.0 - clamp(N0.y, 0.0, 1.0), 1.6);
+  let thermalFissure = smoothstep(0.80, 0.96, h0) * smoothstep(0.60, 0.92, bandFine) * slopeMask;
   gSun = a3dSunShadowAuto(vWorld, N);
   gWorld = vWorld;
   let V = normalize(aura.u_cameraPosition - vWorld);
-  let cliffRim = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
+  let cliffRim = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.8);
   let warmSide = max(dot(N, normalize(aura.u_sunDir)), 0.0);
-  var color = lit(albedo, N) * 1.18 * (0.72 + 0.38 * cavity);
-  color = color + vec3<f32>(0.04, 0.16, 0.30) * cliffRim * slopeMask * 0.85 + vec3<f32>(0.95, 0.38, 0.08) * warmSide * cliffRim * 0.55;
-  color = color + vec3<f32>(0.08, 0.72, 0.95) * bioVein * 0.58;
+  var color = lit(albedo, N) * 1.32 * (0.68 + 0.44 * cavity);
+  color = color + vec3<f32>(0.98, 0.44, 0.14) * warmSide * (0.28 + cliffRim * 0.72) * (0.35 + 0.65 * slopeMask);
+  color = color + vec3<f32>(0.10, 0.22, 0.36) * cliffRim * slopeMask * (1.0 - warmSide) * 0.45;
+  color = color + mix(vec3<f32>(1.0, 0.46, 0.12), vec3<f32>(0.12, 0.78, 0.96), step(0.55, macroVar)) * thermalFissure * 0.52;
+  let floorHaze = (1.0 - smoothstep(0.0, 48.0, max(vWorld.y + 12.0, 0.0))) * 0.18;
+  color = color + vec3<f32>(0.62, 0.24, 0.09) * floorHaze;
   return vec4<f32>(applyFog(color, vWorld), 1.0);
 }`);
 
@@ -539,4 +574,100 @@ fn sampleFlip(idx: f32, uv: vec2<f32>) -> vec4<f32> {
   let alpha = texel.a * (1.0 - smoothstep(0.76, 1.0, p));
   let col = srgbToLin3(texel.rgb) * aura.u_flipTint * aura.u_flipGain;
   return vec4<f32>(col * alpha, alpha);
+}`);
+
+/** 6.4.0 THERMAL_HAZE WGSL twin. */
+export const THERMAL_HAZE_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct ThermalVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) seed: f32,
+  @location(2) distFade: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> ThermalVarying {
+  var out: ThermalVarying;
+  let seed = a_normal.z;
+  let span = vec3<f32>(92.0, 1.0, 92.0);
+  let shifted = a_position - aura.u_hazeCenter + span * 0.5;
+  let wrapped = shifted - span * floor(shifted / span) - span * 0.5;
+  let basePos = vec3<f32>(aura.u_hazeCenter.x + wrapped.x, aura.u_hazeCenter.y - 1.2 + a_position.y * 0.08, aura.u_hazeCenter.z + wrapped.z);
+  let toCam = normalize(aura.u_cameraPosition - basePos);
+  let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), toCam));
+  let wobble = sin(aura.u_time * (2.8 + seed * 2.2) + a_uv.y * 8.5 + seed * 19.0) * 0.32 * a_uv.y;
+  let width = mix(1.9, 3.6, seed);
+  let height = mix(6.5, 13.5, fract(seed * 7.3));
+  let worldPos = basePos + right * (a_normal.x * width + wobble) + vec3<f32>(0.0, (a_normal.y * 0.5 + 0.5) * height, 0.0);
+  out.uv = a_uv;
+  out.seed = seed;
+  let dist = length(worldPos - aura.u_cameraPosition);
+  out.distFade = smoothstep(7.0, 22.0, dist) * (1.0 - smoothstep(55.0, 96.0, dist));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(worldPos, 1.0));
+  return out;
+}`);
+
+export const THERMAL_HAZE_FRAGMENT_WGSL = stage(POW, /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vDistFade: f32) -> @location(0) vec4<f32> {
+  let xFade = 1.0 - smoothstep(0.18, 1.0, abs(vUv.x * 2.0 - 1.0));
+  let yFade = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+  let waveA = sin(vUv.y * 22.0 - aura.u_time * (5.2 + vSeed * 2.5) + sin(vUv.x * 7.0 + aura.u_time * 2.1) * 1.6);
+  let waveB = sin(vUv.y * 41.0 - aura.u_time * 8.4 + vSeed * 31.0);
+  let shimmer = a3dPow(max(0.0, 0.5 + 0.35 * waveA + 0.15 * waveB), 2.4);
+  let a = shimmer * xFade * yFade * vDistFade * aura.u_hazeIntensity * 0.26;
+  if (a < 0.005) { discard; }
+  let warmHaze = mix(vec3<f32>(1.0, 0.52, 0.18), vec3<f32>(1.0, 0.84, 0.56), shimmer);
+  let col = mix(warmHaze, vec3<f32>(0.42, 0.88, 1.0), smoothstep(0.72, 0.96, vSeed) * 0.35);
+  return vec4<f32>(col * a * 1.45, a);
+}`);
+
+/** 6.4.0 PLASMA_SPARKS WGSL twin. */
+export const PLASMA_SPARKS_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct SparkVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) heat: f32,
+  @location(2) seed: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> SparkVarying {
+  var out: SparkVarying;
+  let seed = a_normal.z;
+  let rate = 0.42 + fract(seed * 5.7) * 0.48;
+  let life = fract(aura.u_time * rate + seed);
+  let span = vec3<f32>(84.0, 1.0, 84.0);
+  let drift = vec3<f32>(
+    sin(seed * 23.1) * life * 5.5,
+    0.0,
+    cos(seed * 17.9) * life * 5.5
+  );
+  let shifted = a_position + drift - aura.u_sparkCenter + span * 0.5;
+  let wrapped = shifted - span * floor(shifted / span) - span * 0.5;
+  let bounceWave = abs(sin(life * 7.85398));
+  let decay = exp(-life * 1.45);
+  let peakH = mix(3.4, 9.8, fract(seed * 11.3));
+  let yBounce = bounceWave * peakH * decay;
+  let center = vec3<f32>(aura.u_sparkCenter.x + wrapped.x, aura.u_sparkCenter.y - 0.65 + yBounce, aura.u_sparkCenter.z + wrapped.z);
+  let toCam = normalize(aura.u_cameraPosition - center);
+  let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), toCam));
+  let up = cross(toCam, right);
+  let sizeW = mix(0.065, 0.14, fract(seed * 3.1)) * (1.0 + aura.u_sparkBoost * 0.35);
+  let sizeH = sizeW * (1.3 + 2.4 * abs(cos(life * 7.85398)) * decay);
+  let worldPos = center + right * (a_normal.x * sizeW) + up * (a_normal.y * sizeH);
+  out.uv = a_uv;
+  out.heat = (1.0 - smoothstep(0.65, 1.0, life)) * (0.65 + 0.35 * bounceWave) * (1.0 + aura.u_sparkBoost * 0.45);
+  out.seed = seed;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(worldPos, 1.0));
+  return out;
+}`);
+
+export const PLASMA_SPARKS_FRAGMENT_WGSL = stage(POW, /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vHeat: f32, @location(2) vSeed: f32) -> @location(0) vec4<f32> {
+  let c = vUv * 2.0 - vec2<f32>(1.0);
+  let r2 = dot(c, c);
+  if (r2 > 1.0) { discard; }
+  let core = a3dPow(max(1.0 - r2, 0.0), 2.4);
+  let halo = a3dPow(max(1.0 - r2, 0.0), 1.1) * 0.45;
+  let plasmaWarm = mix(vec3<f32>(1.0, 0.44, 0.08), vec3<f32>(1.0, 0.94, 0.72), core);
+  let plasmaCyan = mix(vec3<f32>(0.14, 0.86, 1.0), vec3<f32>(0.92, 0.99, 1.0), core);
+  let col = mix(plasmaWarm, plasmaCyan, step(0.76, vSeed));
+  let a = (core + halo) * vHeat;
+  return vec4<f32>(col * a * 2.1, min(a, 1.0));
 }`);

@@ -5,13 +5,13 @@
  */
 import type { material, texture } from "@aura3d/engine";
 import {
-  AURA_FRAGMENT, BALL_FRAGMENT, BALL_VERTEX, FALLS_FRAGMENT, FALLS_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, PARTICLE_FRAGMENT,
-  PARTICLE_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SLASH_FRAGMENT, SLASH_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, SPARKS_FRAGMENT, SPARKS_VERTEX, THREAT_FRAGMENT,
+  AURA_FRAGMENT, BALL_FRAGMENT, BALL_VERTEX, BLADE_CLASH_FRAGMENT, BLADE_CLASH_VERTEX, FALLS_FRAGMENT, FALLS_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, PARTICLE_FRAGMENT,
+  PARTICLE_VERTEX, SAKURA_PETALS_FRAGMENT, SAKURA_PETALS_VERTEX, SHOJI_WINDOW_FRAGMENT, SHOJI_WINDOW_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SLASH_FRAGMENT, SLASH_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, SPARKS_FRAGMENT, SPARKS_VERTEX, THREAT_FRAGMENT,
   THREAT_VERTEX, WATER_FRAGMENT, WATER_VERTEX
 } from "./shaders";
 import {
-  AURA_FRAGMENT_WGSL, BALL_FRAGMENT_WGSL, BALL_VERTEX_WGSL, FALLS_FRAGMENT_WGSL, FALLS_VERTEX_WGSL, FLAME_FRAGMENT_WGSL, FLAME_VERTEX_WGSL, GROUND_FRAGMENT_WGSL,
-  GROUND_VERTEX_WGSL, PARTICLE_FRAGMENT_WGSL, PARTICLE_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SLASH_FRAGMENT_WGSL, SLASH_VERTEX_WGSL, SOLID_FRAGMENT_WGSL,
+  AURA_FRAGMENT_WGSL, BALL_FRAGMENT_WGSL, BALL_VERTEX_WGSL, BLADE_CLASH_FRAGMENT_WGSL, BLADE_CLASH_VERTEX_WGSL, FALLS_FRAGMENT_WGSL, FALLS_VERTEX_WGSL, FLAME_FRAGMENT_WGSL, FLAME_VERTEX_WGSL, GROUND_FRAGMENT_WGSL,
+  GROUND_VERTEX_WGSL, PARTICLE_FRAGMENT_WGSL, PARTICLE_VERTEX_WGSL, SAKURA_PETALS_FRAGMENT_WGSL, SAKURA_PETALS_VERTEX_WGSL, SHOJI_WINDOW_FRAGMENT_WGSL, SHOJI_WINDOW_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SLASH_FRAGMENT_WGSL, SLASH_VERTEX_WGSL, SOLID_FRAGMENT_WGSL,
   SOLID_VERTEX_WGSL, SPARKS_FRAGMENT_WGSL, SPARKS_VERTEX_WGSL, THREAT_FRAGMENT_WGSL, THREAT_VERTEX_WGSL, WATER_FRAGMENT_WGSL, WATER_VERTEX_WGSL
 } from "./shaders-wgsl";
 import type { Rgb } from "./palette";
@@ -157,6 +157,46 @@ export const threatRingSpec = (): CustomSpec => ({
   side: "double"
 });
 
+/** 6.4.0 Swirling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
+export const sakuraPetalsSpec = (): CustomSpec => ({
+  glsl: { vertex: SAKURA_PETALS_VERTEX, fragment: SAKURA_PETALS_FRAGMENT },
+  wgsl: { vertex: SAKURA_PETALS_VERTEX_WGSL, fragment: SAKURA_PETALS_FRAGMENT_WGSL },
+  uniforms: {
+    sakuraTime: { type: "f32", value: 0 },
+    sakuraCenter: { type: "vec3", value: [0, 0, 0] },
+    sakuraStrength: { type: "f32", value: 1 }
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double",
+  blending: "normal"
+});
+
+/** 6.4.0 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
+export const shojiWindowSpec = (): CustomSpec => ({
+  glsl: { vertex: SHOJI_WINDOW_VERTEX, fragment: SHOJI_WINDOW_FRAGMENT },
+  wgsl: { vertex: SHOJI_WINDOW_VERTEX_WGSL, fragment: SHOJI_WINDOW_FRAGMENT_WGSL },
+  uniforms: {
+    shojiTime: { type: "f32", value: 0 },
+    shojiGlow: { type: "f32", value: 1.45 }
+  },
+  side: "double"
+});
+
+/** 6.4.0 Crisp sparking katana blade-clash radial needle burst. */
+export const bladeClashSpec = (): CustomSpec => ({
+  glsl: { vertex: BLADE_CLASH_VERTEX, fragment: BLADE_CLASH_FRAGMENT },
+  wgsl: { vertex: BLADE_CLASH_VERTEX_WGSL, fragment: BLADE_CLASH_FRAGMENT_WGSL },
+  uniforms: {
+    clashProgress: { type: "f32", value: 1 },
+    clashColor: { type: "color3", value: [0.42, 0.90, 1.0] }
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double",
+  blending: "additive"
+});
+
 /** One of each distinct program the scene draws (the flame needs a texture, so callers pass one in). */
 export const allProgramSpecs = (flameMap: TextureHandle): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   { name: "ground", spec: groundSpec() },
@@ -171,5 +211,8 @@ export const allProgramSpecs = (flameMap: TextureHandle): readonly { readonly na
   { name: "flame", spec: flameSpec(flameMap) },
   { name: "particles", spec: particleSpec() },
   { name: "slash", spec: slashSpec() },
-  { name: "threat-ring", spec: threatRingSpec() }
+  { name: "threat-ring", spec: threatRingSpec() },
+  { name: "sakura-petals", spec: sakuraPetalsSpec() },
+  { name: "shoji-window", spec: shojiWindowSpec() },
+  { name: "blade-clash", spec: bladeClashSpec() }
 ];

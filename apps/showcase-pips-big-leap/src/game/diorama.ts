@@ -919,22 +919,27 @@ void main() {
   vec3 body = bedLit * T2 + scatter * (vec3(1.0) - Tv) * 1.10;
   body *= mix(0.92, 1.08, clamp(crest * 1.1 + 0.5, 0.0, 1.0));
 
-  // Physical Schlick Fresnel (F0 = 0.02) + gentle GGX golden sun glints
+  // Physical Schlick Fresnel (F0 = 0.02) + gentle GGX golden sun glints + crisp storybook diamond sparkles
   float F = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
-  float alphaEff = clamp(sqrt(0.0022 + lostVar * 2.2), 0.045, 0.44);
-  float spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.55 * max(L.y, 0.0), 3.0);
+  float alphaEff = clamp(sqrt(0.0020 + lostVar * 2.1), 0.042, 0.42);
+  float spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.68 * max(L.y, 0.0), 3.4);
+  vec2 spCell = floor(p * 5.8 + vec2(t * 0.45, -t * 0.32));
+  float spSeed = mpHash21(spCell);
+  float spTwinkle = pow(max(0.0, sin(t * (3.2 + spSeed * 4.5) + spSeed * 25.13)), 8.0);
+  float spDot = smoothstep(0.86, 0.99, spSeed) * (1.0 - smoothstep(0.08, 0.34, length(fract(p * 5.8 + vec2(t * 0.45, -t * 0.32)) - 0.5)));
+  float storybookSparkle = spDot * spTwinkle * (0.45 + 0.95 * max(dot(N, H), 0.0)) * causticLod * 1.65;
 
   // Delicate Voronoi bubble-edge foam hugging the pond rim so center stays mirror-clear for lilypads
   vec2 foamUv = p * 1.85 + vec2(t * 0.12, -t * 0.09);
   float voro = mix(0.50, mpVoronoiEdge(foamUv, t) * 0.72 + mpVoronoiEdge(foamUv * 2.1 + vec2(2.4, 1.1), t * 1.15) * 0.40, foamLod);
-  float rimBand = 1.0 - smoothstep(0.0, 0.14, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
-  float bankFoam = rimBand * smoothstep(0.18, 0.78, voro * 0.85 + rimBand * 0.48) * 0.82;
-  float rippleFleck = smoothstep(0.62, 0.92, crest) * voro * 0.16;
-  float foam = clamp(bankFoam + rippleFleck, 0.0, 0.86);
+  float rimBand = 1.0 - smoothstep(0.0, 0.15, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
+  float bankFoam = rimBand * smoothstep(0.16, 0.74, voro * 0.88 + rimBand * 0.50) * 0.88;
+  float rippleFleck = smoothstep(0.58, 0.90, crest) * voro * 0.22;
+  float foam = clamp(bankFoam + rippleFleck, 0.0, 0.90);
 
-  vec3 skyCol = vec3(0.76, 0.88, 0.94);
-  vec3 col = mix(body, skyCol, clamp(F * 0.52, 0.02, 0.46)) + sunWarm * spec;
-  col = mix(col, foamColor, foam * 0.82);
+  vec3 skyCol = vec3(0.74, 0.90, 0.98);
+  vec3 col = mix(body, skyCol, clamp(F * 0.54, 0.02, 0.48)) + sunWarm * (spec + storybookSparkle);
+  col = mix(col, foamColor, foam * 0.85);
 
   float alpha = clamp(opacity * mix(0.78, 1.24, smoothstep(0.0, 0.30, edgeDist) * 0.45 + F * 0.58) + foam * 0.45, 0.28, 0.88);
   outColor = vec4(col, alpha);
@@ -1070,19 +1075,24 @@ fn mpGgxD(ndh: f32, alpha: f32) -> f32 {
   body = body * mix(0.92, 1.08, clamp(crest * 1.1 + 0.5, 0.0, 1.0));
 
   let F = 0.02 + 0.98 * a3dPow(1.0 - cosV, 5.0);
-  let alphaEff = clamp(sqrt(0.0022 + lostVar * 2.2), 0.045, 0.44);
-  let spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.55 * max(L.y, 0.0), 3.0);
+  let alphaEff = clamp(sqrt(0.0020 + lostVar * 2.1), 0.042, 0.42);
+  let spec = min(mpGgxD(max(dot(N, H), 0.0), alphaEff) * F * 0.68 * max(L.y, 0.0), 3.4);
+  let spUv = p * 5.8 + vec2<f32>(t * 0.45, -t * 0.32);
+  let spSeed = mpHash21(floor(spUv));
+  let spTwinkle = a3dPow(max(0.0, sin(t * (3.2 + spSeed * 4.5) + spSeed * 25.13)), 8.0);
+  let spDot = smoothstep(0.86, 0.99, spSeed) * (1.0 - smoothstep(0.08, 0.34, length(fract(spUv) - vec2<f32>(0.5))));
+  let storybookSparkle = spDot * spTwinkle * (0.45 + 0.95 * max(dot(N, H), 0.0)) * causticLod * 1.65;
 
   let foamUv = p * 1.85 + vec2<f32>(t * 0.12, -t * 0.09);
   let voro = mix(0.50, mpVoronoiEdge(foamUv, t) * 0.72 + mpVoronoiEdge(foamUv * 2.1 + vec2<f32>(2.4, 1.1), t * 1.15) * 0.40, foamLod);
-  let rimBand = 1.0 - smoothstep(0.0, 0.14, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
-  let bankFoam = rimBand * smoothstep(0.18, 0.78, voro * 0.85 + rimBand * 0.48) * 0.82;
-  let rippleFleck = smoothstep(0.62, 0.92, crest) * voro * 0.16;
-  let foam = clamp(bankFoam + rippleFleck, 0.0, 0.86);
+  let rimBand = 1.0 - smoothstep(0.0, 0.15, edgeDist + (mpNoise(foamUv * 0.7) - 0.5) * 0.03);
+  let bankFoam = rimBand * smoothstep(0.16, 0.74, voro * 0.88 + rimBand * 0.50) * 0.88;
+  let rippleFleck = smoothstep(0.58, 0.90, crest) * voro * 0.22;
+  let foam = clamp(bankFoam + rippleFleck, 0.0, 0.90);
 
-  let skyCol = vec3<f32>(0.76, 0.88, 0.94);
-  var col = mix(body, skyCol, clamp(F * 0.52, 0.02, 0.46)) + sunWarm * spec;
-  col = mix(col, aura.u_foamColor, foam * 0.82);
+  let skyCol = vec3<f32>(0.74, 0.90, 0.98);
+  var col = mix(body, skyCol, clamp(F * 0.54, 0.02, 0.48)) + sunWarm * (spec + storybookSparkle);
+  col = mix(col, aura.u_foamColor, foam * 0.85);
 
   let fogged = a3dApplyEnvironmentFog(col, vWorld, fragCoord.xy);
   let alpha = clamp(aura.u_opacity * mix(0.78, 1.24, smoothstep(0.0, 0.30, edgeDist) * 0.45 + F * 0.58) + foam * 0.45, 0.28, 0.88);

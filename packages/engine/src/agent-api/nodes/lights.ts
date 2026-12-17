@@ -7,6 +7,22 @@ import { AuraNodeBuilder } from "./builder.js";
 import { createLensFlareNode } from "./lensFlare.js";
 import { assertAuraColorOption } from "../color.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
+import type { lightsArea, lightsFromEnvironment } from "./nextGenLighting.js";
+
+const LIGHTS_EXTENSIONS_KEY = Symbol.for("aura3d.lights.extensions");
+
+interface AuraLightsExtensions {
+  readonly area: typeof lightsArea;
+  readonly fromEnvironment: typeof lightsFromEnvironment;
+}
+
+function requireLightsExtension<K extends keyof AuraLightsExtensions>(key: K): AuraLightsExtensions[K] {
+  const ext = (globalThis as Record<symbol, AuraLightsExtensions | undefined>)[LIGHTS_EXTENSIONS_KEY];
+  if (!ext?.[key]) {
+    throw new Error(`lights.${String(key)} requires the full @aura3d/engine lighting surface.`);
+  }
+  return ext[key];
+}
 
 /** Validate every colour option of a light at its API entry (throws COLOR_INVALID naming `where`); contributes no fields. */
 function checkedColors(where: string, options: { readonly color?: unknown; readonly skyColor?: unknown; readonly groundColor?: unknown }): Record<string, never> {
@@ -483,5 +499,11 @@ export const lights = {
       color: "#ffffff",
       width: 3.2,
       height: 1.2
-    })
+    }),
+  /** Aura3D 6.4.0 — Analytic Heitz LTC area light (`rect | tube | disc | sphere`, optional textured/anisotropic). */
+  area: (...args: Parameters<typeof lightsArea>): ReturnType<typeof lightsArea> =>
+    requireLightsExtension("area")(...args),
+  /** Aura3D 6.4.0 — HDRI importance-sampled shadow-light extraction (+ residual SH9). */
+  fromEnvironment: (...args: Parameters<typeof lightsFromEnvironment>): ReturnType<typeof lightsFromEnvironment> =>
+    requireLightsExtension("fromEnvironment")(...args)
 } as const;

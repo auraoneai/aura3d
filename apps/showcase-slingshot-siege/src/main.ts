@@ -49,6 +49,7 @@ import { islandSurface, warmIslandViews } from "./art/surfaces";
 import { coastalSeaSpec, elasticBandMaterial } from "./game/shaders";
 import { sanitizeRenderParams } from "./game/urlGuard";
 import { AMMO_TRAIL_COLOR, FlipbookBurstController, SIEGE_VFX, abilityPreset, breakPreset, registerSiegeVfx } from "./game/vfx";
+import { SiegeImpactChunkPool } from "./game/coastalVisuals";
 import { SiegeDestructibleStructure } from "./game/destructible";
 import { chapterLook, sunDirection, useOriginalLook } from "./game/look";
 import { buildSceneOriginal } from "./game/stageOriginal";
@@ -421,10 +422,25 @@ const flipbooks = new FlipbookBurstController(
   (id) => node(id),
   REDUCED
 );
+const impactChunks = new SiegeImpactChunkPool((id) => node(id), REDUCED);
 const impactRig = createImpactRig({ reducedMotion: REDUCED });
 let lastImpactState = impactRig.step(0);
+let collapseSlowMoT = 0;
 let bossToppleTimer = 0;
 let bossToppleAt: [number, number, number] = [7.2, 1.5, 0];
+
+function impactDirectionFor(at: readonly number[]): readonly [number, number, number] {
+  const proj = sim.activeProjectile();
+  if (proj) {
+    const v = proj.body.velocity;
+    const mag = Math.hypot(v[0], v[1], v[2]);
+    if (mag > 0.6) return [v[0] / mag, Math.max(0.22, v[1] / mag), v[2] / mag];
+  }
+  const dx = (at[0] ?? 7) - SLING_REST[0];
+  const dz = (at[2] ?? 0);
+  const len = Math.hypot(dx, dz) || 1;
+  return [dx / len, 0.42, dz / len];
+}
 
 let level = sim.level;
 let activeChapterId = chapter.id;
@@ -1392,6 +1408,8 @@ function watchSplashes(): void {
 function clearRuntimeVfx(): void {
   stopShotTrail();
   lastHeights.clear();
+  impactChunks.clear();
+  collapseSlowMoT = 0;
   try { app.effects?.clear(); } catch { /* presentation only */ }
 }
 
@@ -1575,6 +1593,12 @@ function consumeEvents(): void {
         avbdDestructible.applyImpact(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1350 : 920, 3.1);
         burst(breakPreset(ev.material), ev.at);
         flipbooks.spawnPlume(ev.at, ev.material === "stone" || ev.material === "obsidian" ? 1.4 : 1.15);
+        impactChunks.spawnDirectional(
+          ev.material === "stone" || ev.material === "obsidian" ? "stone" : "wood",
+          ev.at,
+          impactDirectionFor(ev.at),
+          ev.material === "stone" || ev.material === "obsidian" ? 6 : 7
+        );
         trauma = Math.min(1.4, trauma + 0.28);
         const sp = projectWorld(ev.at);
         hud.scorePopup(`+${ev.points}`, (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100);
@@ -1599,7 +1623,12 @@ function consumeEvents(): void {
         audio.cue("gull-squash");
         if (ev.lastGull) {
           hud.toast("LAST RAIDER!", "gold");
-          impactRig.trigger({ freezeSeconds: 0.055, trauma: 0.45, fovKickDeg: 2.2 });
+          bossToppleTimer = 1.1;
+          bossToppleAt = [ev.at[0], ev.at[1], ev.at[2]];
+          if (!REDUCED) collapseSlowMoT = Math.max(collapseSlowMoT, 0.92);
+          impactRig.trigger({ freezeSeconds: 0.068, trauma: 0.56, fovKickDeg: 3.1 });
+          impactChunks.spawnDirectional("wood", ev.at, impactDirectionFor(ev.at), 8);
+          impactChunks.spawnDirectional("stone", ev.at, impactDirectionFor(ev.at), 6);
         }
         break;
       }
@@ -1633,6 +1662,7 @@ function consumeEvents(): void {
         burst(SIEGE_VFX.windmillSmash, ev.at);
         flipbooks.spawnPlume(ev.at, 1.5);
         flipbooks.spawnBlast(ev.at, 1.5);
+        impactChunks.spawnDirectional("wood", ev.at, impactDirectionFor(ev.at), 9);
         trauma = Math.min(1.6, trauma + 0.45);
         audio.cue("windmill-snap");
         hud.toast("WINDMILL SMASHED +150");
@@ -1644,8 +1674,9 @@ function consumeEvents(): void {
         break;
       }
       case "slowmo": {
-        impactRig.trigger({ freezeSeconds: 0.05, trauma: 0.32, fovKickDeg: 1.8 });
-        if (!REDUCED) hud.toast("SLOW-MO FINISH", "gold");
+        if (!REDUCED) collapseSlowMoT = Math.max(collapseSlowMoT, 0.85);
+        impactRig.trigger({ freezeSeconds: 0.062, trauma: 0.46, fovKickDeg: 2.6 });
+        if (!REDUCED) hud.toast("SLOW-MO COLLAPSE", "gold");
         break;
       }
       case "sea-splash": {
@@ -1917,22 +1948,30 @@ gameApp.onFrame(({ dt }) => {
     justPressedKeys.clear();
 
     lastImpactState = impactRig.step(dt);
+    if (collapseSlowMoT > 0) collapseSlowMoT = Math.max(0, collapseSlowMoT - dt);
+    const collapseScale = collapseSlowMoT > 0 && !REDUCED
+      ? 0.26 + 0.74 * Math.pow(1 - Math.min(1, collapseSlowMoT / 0.92), 2.2)
+      : 1;
+    const visualSimDt = lastImpactState.simDt * collapseScale;
     if (chainWindowT > 0) chainWindowT = Math.max(0, chainWindowT - dt);
     if ((DEMO || autoPlay) && !paused) demoTick(dt);
     if (!paused) {
-      sim.update(lastImpactState.simDt);
+      sim.update(visualSimDt);
       presenter.afterStep();
       consumeEvents();
-      const avbdFractures = avbdDestructible.step(lastImpactState.simDt);
+      const avbdFractures = avbdDestructible.step(visualSimDt);
       if (avbdFractures.length > 0) {
         const cap = Math.min(avbdFractures.length, 3);
         for (let i = 0; i < cap; i += 1) {
           const f = avbdFractures[i]!;
           burst(breakPreset(f.material === "brick" ? "stone" : "wood"), f.anchor, 0.8);
           flipbooks.spawnPlume(f.anchor, f.material === "brick" ? 1.25 : 0.98);
+          impactChunks.spawnDirectional(f.material === "brick" ? "stone" : "wood", f.anchor, impactDirectionFor(f.anchor), 3);
         }
         trauma = Math.min(1.4, trauma + 0.08 * cap);
       }
+      impactChunks.step(visualSimDt);
+      node("siege-shore-foam")?.setUniform?.("foamClock", elapsed);
       // Visual-only reads of the sim: end the shot ribbon before its node parks below the stage, splash the sea.
       if (shotTrail && !sim.activeProjectile()) stopShotTrail();
       watchSplashes();

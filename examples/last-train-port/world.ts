@@ -82,7 +82,7 @@ import { IDOL_SINK, groundedBase } from "./grounding";
 import { FOLK_KEYS, HOUSE_KEYS, IDOL_ART, IDOL_TRAM, idolHalfFootprint, landmarkSlim, IDOL_TRAM_RIDER_DROP, RIDER_ORIGIN_ABOVE_FEET, RIDER_KEYS, TRAM_WHEEL_IDS, advanceWheelSpin, buildTramWheelNodes, idolReady, tramWheelTransforms, buildIdolClockTowerNode, buildIdolCratesNode, buildIdolLandmarkNode, buildIdolLighthouseNode, buildIdolMotormanNode, buildIdolPassengerNode, buildIdolTramNode, createFolkInstancer, createHouseInstancer } from "./idolModels";
 import { MESHY_ASSETS } from "../../apps/showcase-last-train-port/src/meshy-assets";
 import { applyMat3, axisRotation, matrixToEulerZYX, multiplyMat3, tramRotation, type V3 } from "./orient";
-import { FLANGE_SPARKS_ATLAS, catenarySpec, cloudSpec, flangeSparkSpec, pointQuadSpec, pointsSpec, rainGraphSpec, rainSpec, signalLensSpec, skySpec } from "./materials";
+import { FLANGE_SPARKS_ATLAS, catenarySpec, cloudSpec, flangeSparkSpec, harborMistSpec, lampHaloSpec, pointQuadSpec, pointsSpec, rainGraphSpec, rainSpec, signalLensSpec, skySpec, townFacadeSpec } from "./materials";
 import { portableCloudMaterial } from "./portable";
 import { readPortableFlag } from "../shared/portable-flag";
 import { MeshData, boxAt, cylinderX, roofDome, gableRoof, groundDisc, makeTownTextures, stoneArch, wallBox, type TownTextures } from "./townkit";
@@ -620,6 +620,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   const islandTop: Inst[] = [], islandRim: Inst[] = [], islandRock: Inst[] = [], islandColors: string[] = [];
   const platformAt: Inst[] = [], platformEdgeAt: Inst[] = [], canopyBoxAt: Inst[] = [], canopyBoxColors: string[] = [], canopyTrimAt: Inst[] = [];
   const lampAt: Inst[] = [], benchAt: Inst[] = [], signAt: Inst[] = [];
+  const harborMistAt: { position: V3; scale: V3 }[] = [];
   const signalAt: Inst[] = [], signalHeadAt: Inst[] = [], signalColors: string[] = [], festoonAt: Inst[] = [];
   const townBatch = createStaticTownBatcher();
   /* grounding sweep: every Idol set piece sits on the lowest ground under its footprint, sunk IDOL_SINK (grounding.ts) */
@@ -643,6 +644,14 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     for (let k = 0; k < 34; k++) {
       const a = rand() * Math.PI * 2, r = 54 + rand() * 40;
       puffs.push({ position: [s0.x + Math.cos(a) * r, top - 30 - rand() * 55, s0.z + Math.sin(a) * r], scale: 11 + rand() * 20 });
+    }
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + i * 0.43;
+      const r = 46 + (k % 3) * 11;
+      harborMistAt.push({
+        position: [s0.x + Math.cos(a) * r, top - 1.8 + (k % 2) * 3.4, s0.z + Math.sin(a) * r],
+        scale: [30 + (k % 3) * 7, 11 + (k % 2) * 3.5, 1]
+      });
     }
     const yaw = Math.atan2(fx, fz);
     platformAt.push({ position: [s0.x + sx * 4.6, s0.y + 0.3, s0.z + sz * 4.6], rotation: [0, yaw, 0] });
@@ -831,6 +840,42 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   b.add(primitives.box({ name: "canopies", size: [5.4, 0.3, 24], instances: canopyBoxAt, instanceColors: canopyBoxColors, material: pbr("#ffffff", 0.6), castShadow: true }));
   b.add(primitives.box({ name: "canopy-trims", size: [5.6, 0.14, 24.4], instances: canopyTrimAt, material: pbr("#f4ead2", 0.6), castShadow: false }));
   b.add(primitives.sphere({ name: "lamps", size: 0.42, instances: lampAt, material: glow("#ffd89a", row ? row.practicals.lampEmissive : night ? 3 : 0.5), castShadow: false }).runtime({ id: "lamps" }));
+  const buildBillboardBatch = (items: readonly { readonly position: V3; readonly halfW: number; readonly halfH: number; readonly seed: number }[]) => {
+    const pos: number[] = [];
+    const norm: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    items.forEach((it, bi) => {
+      const base = bi * 4;
+      const [cx, cy, cz] = it.position;
+      const corners: readonly [number, number, number, number][] = [
+        [-it.halfW, -it.halfH, 0, 0],
+        [it.halfW, -it.halfH, 1, 0],
+        [it.halfW, it.halfH, 1, 1],
+        [-it.halfW, it.halfH, 0, 1]
+      ];
+      for (const [ox, oy, u, v] of corners) {
+        pos.push(cx, cy, cz);
+        norm.push(ox, oy, it.seed);
+        uv.push(u, v);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+    return geometry.dynamic({ positions: f32(pos), normals: f32(norm), uvs: f32(uv), indices: Uint32Array.from(idx) });
+  };
+  const haloGlow = row
+    ? (row.id === "A" ? 0.34 : row.id === "B" ? 0.58 : Math.min(1.22, 0.78 + row.practicals.lampEmissive * 0.16))
+    : (night ? 1.05 : 0.35);
+  b.add(geometry.custom(
+    buildBillboardBatch(lampAt.map((l, idx) => ({ position: l.position, halfW: 2.2, halfH: 2.2, seed: (idx * 0.173) % 1 }))),
+    { name: "lamp-halos", material: material.custom(lampHaloSpec(haloGlow)), castShadow: false, receiveShadow: false }
+  ));
+  const bandNightMix = row ? (row.id === "E" ? 1 : row.id === "D" ? 0.72 : row.id === "C" ? 0.42 : row.id === "B" ? 0.16 : 0) : (night ? 1 : 0);
+  const mistTint: readonly [number, number, number] = row ? rgb(row.fog.color) : (night ? [0.22, 0.28, 0.46] : [0.84, 0.88, 0.94]);
+  b.add(geometry.custom(
+    buildBillboardBatch(harborMistAt.map((m, idx) => ({ position: m.position, halfW: m.scale[0] * 0.5, halfH: m.scale[1] * 0.5, seed: ((idx * 0.317) % 1) }))),
+    { name: "harbor-mist", material: material.custom(harborMistSpec(bandNightMix, mistTint, bandNightMix > 0.3 ? 0.20 : 0.15)), castShadow: false, receiveShadow: false }
+  ));
   b.add(primitives.box({ name: "benches", size: [0.6, 0.12, 2.0], instances: benchAt, material: pbr("#8a5a35", 0.8), castShadow: false }));
   if (row) {
     // GU47 LT-12 + WP-24: merged copper-bronze catenary wire + paired GLSL/WGSL corona, signal posts/heads + Fresnel lenses, festoon bulbs
@@ -845,9 +890,13 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   b.add(instances.custom(buildCoastalBushSpec(), { name: "bushes", transforms: bushAt, colors: bushColors, material: unnamed(material.pbr({ color: "#ffffff", roughness: 0.92, clearcoat: 0 })), castShadow: false }));
   b.add(instances.custom(buildCloudPuffSpec(), { name: "cloud-puffs", transforms: puffs, material: unnamed(material.pbr({ color: "#fbfaf6", roughness: 1, clearcoat: 0, emissive: "#e8ecf6", emissiveIntensity: row ? 0.06 : 0.28 })), castShadow: false }));
   const asRef = (t: unknown): never => t as never;
-  const facadeMat = (tint: string, glowK: number) => tex
-    ? material.pbr({ color: tint, roughness: 0.86, texture: asRef(tex.facade), emissiveMap: tex.facadeEmissive as never, emissive: "#ffffff", emissiveIntensity: glowK, textureAnisotropy: 8, ...(row ? { practical: true } : {}) })
-    : pbr(tint, 0.86);
+  const facadeSun = row ? skySunDirection(row) : (night ? MOON_NIGHT : SUN_DAY);
+  const facadeHaze: readonly [number, number, number] = row ? rgb(row.fog.color) : (night ? [0.16, 0.22, 0.36] : [0.86, 0.88, 0.92]);
+  const facadeMat = (tint: string, glowK: number) => row
+    ? material.custom(townFacadeSpec(hexToRgb(tint), Math.max(0.25, glowK), bandNightMix, facadeSun, facadeHaze))
+    : tex
+      ? material.pbr({ color: tint, roughness: 0.86, texture: asRef(tex.facade), emissiveMap: tex.facadeEmissive as never, emissive: "#ffffff", emissiveIntensity: glowK, textureAnisotropy: 8 })
+      : pbr(tint, 0.86);
   const texMat = (t: unknown, color: string, roughness: number) => t ? material.pbr({ color, roughness, texture: asRef(t), textureAnisotropy: 8 }) : pbr(color, roughness);
   FACADE_TINTS.forEach((tint, k) => b.add(geometry.custom(facadeMesh[k]!.toGeometry(), { name: `facades-${k}`, material: facadeMat(tint, row ? row.practicals.windowEmissive : night ? 1.8 : 0), castShadow: true, receiveShadow: true }).runtime({ id: `facades-${k}` })));
   ROOF_TINTS.forEach((tint, k) => b.add(geometry.custom(roofMesh[k]!.toGeometry(), { name: `roofs-${k}`, material: texMat(tex?.roof, tint, 0.72), castShadow: true, receiveShadow: true })));
@@ -1325,16 +1374,18 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
     cropTown = poolTown(data, sim.leg, sim.distance, sim.phase);
     cropHeadlamp = headlampPose(here, f).position;
 
-    /* rain (Monsoon Exchange, index 4) or snow (Drowned Observatory, index 3) near those towns */
+    /* rain (Monsoon Exchange, index 4) or gentle twilight drizzle (bands C/D/E) or snow (Drowned Observatory, index 3) */
     const weatherNow = FORCE_RAIN ? "rain" : weatherOf(data, sim);
     const raining = weatherNow === "rain", snowing = weatherNow === "snow";
+    const twilightDrizzle = !raining && !snowing && !rm && (shownBand === "C" || shownBand === "D" || shownBand === "E");
+    const rainActive = raining || twilightDrizzle;
     /* GU47 LT-09 + WP-24: wet platforms in Monsoon rain (roughness 0.16) vs damp twilight stone (0.24 / 0.34), setMaterial only when weather changes */
     if (shownBand !== null && raining !== platformsWet) {
       platformsWet = raining;
       const dampRough = BANDS[shownBand].practicals.platformPoint > 0 ? 0.24 : 0.34;
       node("platforms").setMaterial(material.pbr({ color: raining ? "#b9b2a2" : "#cfc5b0", roughness: raining ? 0.16 : dampRough }));
     }
-    const amount = raining || snowing ? 1 : 0;
+    const amount = rainActive || snowing ? 1 : 0;
     // In clear weather the rain and snow buffers are uploaded once with every fade at 0, then left alone (E-04).
     const weatherOn = amount > 0;
     const uploadWeather = weatherOn || weatherWasOn;
@@ -1350,17 +1401,21 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
       weather.updateAttribute?.("position", { array: wpos, offset: 0 });
       weather.updateAttribute?.("fade", { array: wfade, offset: 0 });
       weather.updateAttribute?.("size", { array: wsize, offset: 0 });
+      const rainSpeed = raining ? 46 : 26;
+      const rainSlant = raining ? 0.12 : 0.08;
+      const rainAlpha = raining ? 0.54 : twilightDrizzle ? 0.24 : 0;
       for (let i = 0; i < RAIN_COUNT; i++) {
         const [sx, sy, sz, ss] = seeds[i % WEATHER_COUNT]!;
-        const x = eye[0] + (sx - 0.5) * 70 + (raining ? seconds * 1.5 : 0) % 1, z = eye[2] + (sz - 0.5) * 70;
-        const y = eye[1] + ((sy * 50 - seconds * 46) % 50 + 50) % 50 - 20, len = 1.4 + ss * 1.4;
-        const dx = eye[0] - x, dz = eye[2] - z, l = Math.hypot(dx, dz) || 1, rx = (-dz / l) * 0.04, rz = (dx / l) * 0.04;
+        const x = eye[0] + (sx - 0.5) * 70 + (rainActive ? (seconds * 1.5) % 1 : 0), z = eye[2] + (sz - 0.5) * 70;
+        const y = eye[1] + ((sy * 50 - seconds * rainSpeed) % 50 + 50) % 50 - 20;
+        const len = raining ? 1.4 + ss * 1.4 : 1.0 + ss * 0.9;
+        const dx = eye[0] - x, dz = eye[2] - z, l = Math.hypot(dx, dz) || 1, rx = (-dz / l) * 0.036, rz = (dx / l) * 0.036;
         const o = i * 12;
         rpos[o] = x - rx; rpos[o + 1] = y; rpos[o + 2] = z - rz;
         rpos[o + 3] = x + rx; rpos[o + 4] = y; rpos[o + 5] = z + rz;
-        rpos[o + 6] = x + rx; rpos[o + 7] = y + len; rpos[o + 8] = z + rz;
-        rpos[o + 9] = x - rx; rpos[o + 10] = y + len; rpos[o + 11] = z - rz;
-        const a = raining ? 0.5 : 0;
+        rpos[o + 6] = x + rx + rainSlant * len; rpos[o + 7] = y + len; rpos[o + 8] = z + rz;
+        rpos[o + 9] = x - rx + rainSlant * len; rpos[o + 10] = y + len; rpos[o + 11] = z - rz;
+        const a = rainAlpha;
         if (RAIN_PORTABLE) { for (let k = 0; k < 4; k++) { ruv[i * 8 + k * 2] = k >= 2 ? a : 0; } }
         else { rfade[i * 4] = 0; rfade[i * 4 + 1] = 0; rfade[i * 4 + 2] = a; rfade[i * 4 + 3] = a; }
       }
@@ -1368,12 +1423,13 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
       if (RAIN_PORTABLE) rain.updateAttribute?.("uv", { array: ruv, offset: 0 });
       else rain.updateAttribute?.("fade", { array: rfade, offset: 0 });
     }
+    const moteScale = raining || snowing ? 0 : twilightDrizzle ? 0.65 : 1;
     for (let i = 0; i < MOTE_COUNT; i++) {
       const [sx, sy, sz, ss] = moteSeeds[i]!;
       mpos[i * 3] = eye[0] + (sx - 0.5) * 70 + Math.sin(seconds * 0.4 + ss * 9) * 3;
       mpos[i * 3 + 1] = eye[1] - 6 + sy * 26 + Math.sin(seconds * 0.6 + ss * 7) * 1.5;
       mpos[i * 3 + 2] = eye[2] + (sz - 0.5) * 70 + Math.cos(seconds * 0.35 + ss * 5) * 3;
-      mfade[i] = amount ? 0 : 0.55 + 0.4 * Math.sin(seconds * 1.7 + ss * 20);
+      mfade[i] = moteScale * (0.55 + 0.4 * Math.sin(seconds * 1.7 + ss * 20));
       msize[i] = 2.4 + ss * 2 + nightLevel * 2;
     }
     motes.updateAttribute?.("position", { array: mpos, offset: 0 });

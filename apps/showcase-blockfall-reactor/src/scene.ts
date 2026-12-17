@@ -23,6 +23,8 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { BOARD_HEIGHT, BOARD_WIDTH, HIDDEN_ROWS, VISIBLE_ROWS, type Board, type Piece } from "./sim";
+import { allReactorShaderSpecs, burnDissolveSpec, nixieTubeSpec, plasmaShockwaveSpec, temperedMetalSpec } from "./reactor-shaders";
+export { allReactorShaderSpecs };
 
 export const LOOK_ID = "neon-arcade" as const;
 export const cellSize = 0.24;
@@ -157,11 +159,27 @@ function housing(side: -1 | 1): AuraNodeInput[] {
   const top = baseY + HOUSING_BODY[1];
   const nodes: AuraNodeInput[] = [
     rb(`housing ${id} plinth`, [1.72, 0.36, 1.5], mat.gunmetal, [x, floorY + 0.18, HOUSING_Z]),
-    rb(`housing ${id} body`, HOUSING_BODY, mat.obsidian, [x, bodyY, HOUSING_Z]),
+    primitives.roundedBox({
+      name: `housing ${id} body`,
+      size: HOUSING_BODY,
+      material: material.custom(temperedMetalSpec()),
+      params: RB,
+      castShadow: true,
+      receiveShadow: true
+    }).position(x, bodyY, HOUSING_Z).runtime(game.runtimeNode(`housing-body-${id}`, { tags: ["housing", "sim-driven"] })),
     rb(`housing ${id} cap`, [1.56, 0.2, 1.34], mat.gunmetal, [x, top + 0.1, HOUSING_Z]),
     box(`housing ${id} lower band`, [1.46, 0.07, 1.26], mat.steel, [x, baseY + 0.5, HOUSING_Z]),
     box(`housing ${id} upper band`, [1.46, 0.07, 1.26], mat.steel, [x, top - 0.36, HOUSING_Z]),
     box(`housing ${id} inset panel`, [1.02, 2.5, 0.05], mat.panel, [x, bodyY + 0.05, front + 0.02]),
+    // Warm Nixie-tube industrial filament columns framing the reactor tower discharge vents
+    primitives.cylinder({
+      name: `housing ${id} nixie column`,
+      material: material.custom(nixieTubeSpec()),
+      castShadow: false,
+      receiveShadow: false,
+      params: { radialSegments: 24 }
+    }).position(x + side * 0.58, bodyY + 0.05, front + 0.06).scale([0.13, 2.25, 0.13])
+      .runtime(game.runtimeNode(`nixie-${id}`, { tags: ["nixie", "sim-driven"] })),
     box(`housing ${id} ion strip a`, [0.035, 2.3, 0.03], mat.ion, [x - 0.44, bodyY + 0.05, front + 0.05]),
     box(`housing ${id} ion strip b`, [0.035, 2.3, 0.03], mat.ion, [x + 0.44, bodyY + 0.05, front + 0.05]),
     // Heat gauge: a glass tube on the well-facing flank whose ion fill rises with core heat.
@@ -195,7 +213,13 @@ function housing(side: -1 | 1): AuraNodeInput[] {
   ];
   nodes.push(
     group(`coil stack ${id}`, coilChildren, { position: [x, top + 0.2, HOUSING_Z] }).runtime(game.runtimeNode(`coil-${id}`, { tags: ["coil", "sim-driven"] })),
-    cyl(`coil ${id} ion core`, 0.16, 1.02, material.neon({ color: ION, emissive: ION, emissiveIntensity: 1.4 }), [x, top + 0.7, HOUSING_Z], false)
+    primitives.cylinder({
+      name: `coil ${id} ion core`,
+      material: material.custom(nixieTubeSpec()),
+      castShadow: false,
+      receiveShadow: false,
+      params: { radialSegments: 24 }
+    }).position(x, top + 0.7, HOUSING_Z).scale([0.22, 1.02, 0.22])
       .runtime(game.runtimeNode(`coil-glow-${id}`, { tags: ["coil", "sim-driven"] }))
   );
   return nodes;
@@ -525,26 +549,28 @@ export function dischargeBarMaterial(quad: boolean) {
 
 export function flashNodes(): AuraNodeInput[] {
   return [
+    // Fiery burn-dissolve row-clear fronts (paired GLSL+WGSL noise-threshold flame dissolve)
     ...Array.from({ length: 4 }, (_, index) =>
-      primitives.box({ name: `discharge bar ${index}`, material: dischargeBarMaterial(false), castShadow: false })
-        .position(0, -50, 0.2)
-        .scale([wellWidth, cellSize * 0.7, 0.04])
+      primitives.box({ name: `discharge bar ${index}`, material: material.custom(burnDissolveSpec()), castShadow: false })
+        .position(0, -50, 0.22)
+        .scale([wellWidth, cellSize * 0.96, 0.05])
         .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
     ),
-    // Spark pool: one instanced draw, transforms rewritten each frame while sparks live.
+    // Spark pool: one instanced draw, transforms rewritten each frame while sparks live (with 3D depth bounce off deck).
     instances.roundedBox({
       name: "discharge sparks",
-      material: material.neon({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 1.6 }),
+      material: material.neon({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 2.1 }),
       params: CORE_PARAMS,
       castShadow: false,
       instanceColorTarget: "both",
       transforms: Array.from({ length: SPARK_POOL }, () => ({ position: [0, -50, 0] as AuraVec3, scale: 0 })),
       colors: Array.from({ length: SPARK_POOL }, () => ION)
     }).runtime(game.runtimeNode("sparks", { tags: ["spark", "runtime"] })),
-    // Quad shockwave: a gold ring that expands from the cleared rows across the cabinet.
-    primitives.torus({ name: "quad shockwave", material: material.neon({ color: QUAD_GOLD, emissive: QUAD_GOLD, emissiveIntensity: 1.8 }), castShadow: false, params: { tube: 0.02, radialSegments: 96, tubularSegments: 8 } })
-      .position(0, -50, 0.3)
-      .scale(0.01)
+    // Cyan/amber dual-band plasma discharge shockwave plane facing the camera
+    primitives.plane({ name: "quad shockwave", material: material.custom(plasmaShockwaveSpec()), castShadow: false, receiveShadow: false })
+      .position(0, -50, 0.34)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([0.01, 1, 0.01])
       .runtime(game.runtimeNode("shockwave", { tags: ["flash", "runtime"] })),
     // Hard-drop streaks: one per piece column, fading from the drop start to the landing cell.
     ...Array.from({ length: STREAKS }, (_, index) =>

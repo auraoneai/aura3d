@@ -76,19 +76,23 @@ export interface PitchTurfShaderOptions {
 }
 
 /**
- * Mowed floodlit grass shader: 10 crisp 6 m mower bands with opposing blade-lean normal anisotropy,
- * subtle organic turf grain, calibrated damp floodlight sheen (zero high-frequency JPEG salt noise),
- * and environment fog integration.
+ * FIFA-broadcast mowed floodlit grass shader (paired GLSL 300 es + WGSL):
+ * - 10 crisp 6 m alternating mower bands with opposing blade-lean normal anisotropy & subtle cross-mow diamond sheen
+ * - High-frequency organic micro-blade grain + grazing Charlie-style velvet grass sheen + goalmouth wear
+ * - Real PCSS sun/key cast shadows (`#include <a3d_shadow>` + `#include <a3d_scene>`) & 4-corner stadium floodlight pools
+ * - Calibrated SSR guide output (`#include <a3d_ssr>`) and environment fog integration
  */
 export function pitchTurfShaderSpec(opts: PitchTurfShaderOptions): CustomMaterialSpec {
   const turfA = hexToLinearRgb(opts.pitchHex);
   const turfB = hexToLinearRgb(opts.pitchAltHex);
   const floodCol = hexToLinearRgb(opts.floodHex);
   const sunDir = opts.sunDir ?? [0.56, 0.54, -0.63];
-  const wetness = opts.wetness ?? 0.42;
+  const wetness = opts.wetness ?? 0.34;
   const stripeWidth = (PITCH_HX * 2) / 10;
 
   const fragmentGlsl = /* glsl */ `
+#include <a3d_scene>
+#include <a3d_shadow>
 #include <a3d_ssr>
 in vec3 vNormal;
 in vec3 vWorld;
@@ -109,43 +113,62 @@ float vnoise(vec2 p) {
 void main() {
   float sx = (vWorld.x + ${PITCH_HX.toFixed(1)}) / ${stripeWidth.toFixed(3)};
   float wave = cos(sx * 3.14159265);
-  float fw = fwidth(sx) * 1.4 + 0.015;
+  float fw = clamp(fwidth(sx) * 1.15 + 0.012, 0.012, 0.35);
   float stripe = smoothstep(-fw, fw, wave);
 
-  float macro = vnoise(vWorld.xz * 0.24);
-  float blade = vnoise(vWorld.xz * 3.4) * 0.55 + vnoise(vWorld.xz * 7.9 + vec2(4.1, -2.7)) * 0.45;
-  float crossMow = smoothstep(-0.35, 0.35, cos((vWorld.z + 18.0) * 0.5235988)) * 0.06;
+  float sz = (vWorld.z + 18.0) / 6.0;
+  float crossWave = cos(sz * 3.14159265);
+  float crossStripe = smoothstep(-0.14, 0.14, crossWave);
 
-  float lean = mix(-0.13, 0.13, stripe);
-  vec3 N = normalize(vec3(lean + (blade - 0.5) * 0.06, 1.0, (macro - 0.5) * 0.05));
+  float macro = vnoise(vWorld.xz * 0.22);
+  float blade = vnoise(vWorld.xz * 4.2) * 0.55 + vnoise(vWorld.xz * 11.4 + vec2(4.1, -2.7)) * 0.45;
+  float microFiber = vnoise(vWorld.xz * 26.0 + vec2(stripe * 5.0, 0.0));
+
+  // Authentic subtle wear inside goalmouths and around center spot
+  float goalDistL = length((vWorld.xz - vec2(-${(PITCH_HX - 1.2).toFixed(1)}, 0.0)) * vec2(0.45, 0.26));
+  float goalDistR = length((vWorld.xz - vec2(${(PITCH_HX - 1.2).toFixed(1)}, 0.0)) * vec2(0.45, 0.26));
+  float wear = clamp((1.0 - smoothstep(0.6, 1.75, min(goalDistL, goalDistR))) * 0.34, 0.0, 0.34);
+
+  // Opposing mower-roll blade-lean normal anisotropy creates broadcast alternating stripe sheen
+  float lean = mix(-0.17, 0.17, stripe);
+  vec3 N = normalize(vec3(lean + (blade - 0.5) * 0.075, 1.0, (crossStripe - 0.5) * 0.045 + (macro - 0.5) * 0.05));
   vec3 V = normalize(cameraPosition - vWorld);
-  vec3 L = normalize(sunDir);
+  vec3 L = normalize(length(u_a3dSunDirection) > 0.1 ? u_a3dSunDirection : sunDir);
   vec3 H = normalize(L + V);
 
+  float shadow = a3dSunShadowAuto(vWorld, vec3(0.0, 1.0, 0.0));
   float ndotl = max(dot(N, L), 0.0);
-  float ndotv = max(dot(N, V), 0.0);
+  float ndotv = clamp(max(dot(N, V), 0.0), 0.0, 1.0);
   float ndoth = max(dot(N, H), 0.0);
 
-  // Damp turf pockets reflect smooth floodlight pools without noisy subpixel sparkles
-  float damp = clamp(wetness * (0.62 + 0.38 * smoothstep(0.32, 0.78, macro)), 0.0, 0.85);
-  float rough = mix(0.68, 0.31, damp);
-  float spec = pow(ndoth, mix(18.0, 68.0, damp)) * mix(0.05, 0.28, damp);
-  float sheen = pow(1.0 - ndotv, 3.6) * (0.14 + 0.22 * damp);
+  // Crisp FIFA-broadcast stripe contrast: deep lush bentgrass vs sunlit forward-combed green
+  vec3 darkCut = turfB * vec3(0.76, 0.84, 0.78);
+  vec3 lightCut = turfA * vec3(1.16, 1.22, 0.98);
+  vec3 base = mix(darkCut, lightCut, clamp(stripe * 0.88 + crossStripe * 0.12, 0.0, 1.0));
+  base = mix(base, vec3(0.16, 0.13, 0.08), wear * (0.55 + 0.45 * macro));
+  base *= 0.89 + 0.16 * blade + 0.07 * (microFiber - 0.5) + 0.05 * (macro - 0.5);
 
-  // Subtle stadium corner floodlight vignette across the pitch
-  vec2 normPitch = vWorld.xz / vec2(31.0, 19.0);
-  float bowlFalloff = 1.0 - 0.14 * clamp(dot(normPitch, normPitch) * 0.45, 0.0, 1.0);
+  // Calibrated 4-corner stadium floodlight atmosphere (warm-to-cool pools, zero whiteout blowout)
+  vec2 normPitch = vWorld.xz / vec2(30.0, 18.0);
+  float centerFocus = exp(-dot(normPitch, normPitch) * 0.34);
+  float floodAtmo = 0.84 + 0.24 * centerFocus;
 
-  vec3 base = mix(turfA, turfB, clamp(stripe + crossMow, 0.0, 1.0));
-  base *= 0.91 + 0.16 * blade + 0.06 * (macro - 0.5);
-  vec3 lit = base * (0.34 + 0.78 * ndotl) * bowlFalloff
-           + floodCol * (spec + sheen * 0.48)
-           + base * sheen * 0.55;
+  // Grazing microfiber blade sheen & controlled dew specular
+  float damp = clamp(wetness * (0.55 + 0.45 * smoothstep(0.32, 0.78, macro)), 0.0, 0.65);
+  float rough = mix(0.74, 0.42, damp);
+  float spec = pow(ndoth, mix(22.0, 72.0, damp)) * mix(0.025, 0.14, damp) * shadow;
+  float sheen = pow(1.0 - ndotv, 3.2) * (0.14 + 0.14 * stripe);
+
+  vec3 ambientFill = mix(vec3(0.16, 0.21, 0.27), vec3(0.26, 0.31, 0.36), floodAtmo * 0.5);
+  vec3 directLight = (vec3(0.92, 0.96, 1.0) * 0.55 + floodCol * 0.45) * (0.86 * ndotl * shadow);
+  vec3 lit = base * (ambientFill + directLight) * floodAtmo
+           + floodCol * (spec + sheen * 0.18)
+           + base * sheen * 0.42;
   a3dWriteSsrMaterial(N, vWorld, rough);
   outColor = vec4(lit, 1.0);
 }`;
 
-  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
+  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_PBR_MICRO, WGSL_ENVIRONMENT_FOG, "#include <a3d_scene>", "#include <a3d_shadow>", "#include <a3d_ssr>"], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -156,36 +179,53 @@ void main() {
   let _uv = vUv;
   let sx = (vWorld.x + ${PITCH_HX.toFixed(1)}) / ${stripeWidth.toFixed(3)};
   let wave = cos(sx * 3.14159265);
-  let fw = fwidth(sx) * 1.4 + 0.015;
+  let fw = clamp(fwidth(sx) * 1.15 + 0.012, 0.012, 0.35);
   let stripe = smoothstep(-fw, fw, wave);
 
-  let macroNoise = a3dValueNoise2(vWorld.xz * 0.24);
-  let blade = a3dValueNoise2(vWorld.xz * 3.4) * 0.55 + a3dValueNoise2(vWorld.xz * 7.9 + vec2<f32>(4.1, -2.7)) * 0.45;
-  let crossMow = smoothstep(-0.35, 0.35, cos((vWorld.z + 18.0) * 0.5235988)) * 0.06;
+  let sz = (vWorld.z + 18.0) / 6.0;
+  let crossWave = cos(sz * 3.14159265);
+  let crossStripe = smoothstep(-0.14, 0.14, crossWave);
 
-  let lean = mix(-0.13, 0.13, stripe);
-  let N = normalize(vec3<f32>(lean + (blade - 0.5) * 0.06, 1.0, (macroNoise - 0.5) * 0.05));
+  let macroNoise = a3dValueNoise2(vWorld.xz * 0.22);
+  let blade = a3dValueNoise2(vWorld.xz * 4.2) * 0.55 + a3dValueNoise2(vWorld.xz * 11.4 + vec2<f32>(4.1, -2.7)) * 0.45;
+  let microFiber = a3dValueNoise2(vWorld.xz * 26.0 + vec2<f32>(stripe * 5.0, 0.0));
+
+  let goalDistL = length((vWorld.xz - vec2<f32>(-${(PITCH_HX - 1.2).toFixed(1)}, 0.0)) * vec2<f32>(0.45, 0.26));
+  let goalDistR = length((vWorld.xz - vec2<f32>(${(PITCH_HX - 1.2).toFixed(1)}, 0.0)) * vec2<f32>(0.45, 0.26));
+  let wear = clamp((1.0 - smoothstep(0.6, 1.75, min(goalDistL, goalDistR))) * 0.34, 0.0, 0.34);
+
+  let lean = mix(-0.17, 0.17, stripe);
+  let N = normalize(vec3<f32>(lean + (blade - 0.5) * 0.075, 1.0, (crossStripe - 0.5) * 0.045 + (macroNoise - 0.5) * 0.05));
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
-  let L = a3dSafeNormalize3(aura.u_sunDir, vec3<f32>(0.0, 1.0, 0.0));
+  let hasSceneSun = length(aura.u_a3dSunDirection) > 0.1;
+  let L = a3dSafeNormalize3(select(aura.u_sunDir, aura.u_a3dSunDirection, hasSceneSun), vec3<f32>(0.0, 1.0, 0.0));
   let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
 
+  let shadow = a3dSunShadowPx(vWorld, vec3<f32>(0.0, 1.0, 0.0), L, fragCoord.xy);
   let ndotl = max(dot(N, L), 0.0);
-  let ndotv = max(dot(N, V), 0.0);
+  let ndotv = clamp(max(dot(N, V), 0.0), 0.0, 1.0);
   let ndoth = max(dot(N, H), 0.0);
 
-  let damp = clamp(aura.u_wetness * (0.62 + 0.38 * smoothstep(0.32, 0.78, macroNoise)), 0.0, 0.85);
-  let rough = mix(0.68, 0.31, damp);
-  let spec = a3dPow(ndoth, mix(18.0, 68.0, damp)) * mix(0.05, 0.28, damp);
-  let sheen = a3dPow(1.0 - ndotv, 3.6) * (0.14 + 0.22 * damp);
+  let darkCut = aura.u_turfB * vec3<f32>(0.76, 0.84, 0.78);
+  let lightCut = aura.u_turfA * vec3<f32>(1.16, 1.22, 0.98);
+  var base = mix(darkCut, lightCut, clamp(stripe * 0.88 + crossStripe * 0.12, 0.0, 1.0));
+  base = mix(base, vec3<f32>(0.16, 0.13, 0.08), wear * (0.55 + 0.45 * macroNoise));
+  base = base * (0.89 + 0.16 * blade + 0.07 * (microFiber - 0.5) + 0.05 * (macroNoise - 0.5));
 
-  let normPitch = vWorld.xz / vec2<f32>(31.0, 19.0);
-  let bowlFalloff = 1.0 - 0.14 * clamp(dot(normPitch, normPitch) * 0.45, 0.0, 1.0);
+  let normPitch = vWorld.xz / vec2<f32>(30.0, 18.0);
+  let centerFocus = exp(-dot(normPitch, normPitch) * 0.34);
+  let floodAtmo = 0.84 + 0.24 * centerFocus;
 
-  var base = mix(aura.u_turfA, aura.u_turfB, clamp(stripe + crossMow, 0.0, 1.0));
-  base = base * (0.91 + 0.16 * blade + 0.06 * (macroNoise - 0.5));
-  let lit = base * (0.34 + 0.78 * ndotl) * bowlFalloff
-          + aura.u_floodCol * (spec + sheen * 0.48)
-          + base * sheen * 0.55;
+  let damp = clamp(aura.u_wetness * (0.55 + 0.45 * smoothstep(0.32, 0.78, macroNoise)), 0.0, 0.65);
+  let rough = mix(0.74, 0.42, damp);
+  let spec = a3dPow(ndoth, mix(22.0, 72.0, damp)) * mix(0.025, 0.14, damp) * shadow;
+  let sheen = a3dPow(1.0 - ndotv, 3.2) * (0.14 + 0.14 * stripe);
+
+  let ambientFill = mix(vec3<f32>(0.16, 0.21, 0.27), vec3<f32>(0.26, 0.31, 0.36), floodAtmo * 0.5);
+  let directLight = (vec3<f32>(0.92, 0.96, 1.0) * 0.55 + aura.u_floodCol * 0.45) * (0.86 * ndotl * shadow);
+  let lit = base * (ambientFill + directLight) * floodAtmo
+          + aura.u_floodCol * (spec + sheen * 0.18)
+          + base * sheen * 0.42;
   let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
   a3dWriteSsrMaterial(N, vWorld, rough);
   return vec4<f32>(fogged, 1.0);
@@ -201,6 +241,7 @@ void main() {
       sunDir: { type: "vec3", value: [...sunDir] },
       wetness: { type: "f32", value: wetness }
     },
+    receiveShadow: true,
     fog: true
   };
 }
@@ -900,6 +941,323 @@ fn fcJacobianCaustic(p: vec2<f32>, t: f32) -> f32 {
     },
     transparent: true,
     depthWrite: false,
+    side: "double"
+  };
+}
+
+/**
+ * Paired GLSL 300 es + WGSL GPU-animated cheering stadium supporter shader (`instances.custom` compatible).
+ * Replaces rigid chess-pawn stands with lively Mexican-wave & cheering hop/sway motion anchored at the feet,
+ * vivid jersey color separation, subtle chest-band kit accents, and stadium floodlight rim highlights.
+ */
+export function stadiumCrowdShaderSpec(
+  roughness = 0.74,
+  specStrength = 0.12,
+  jerseyBand = 0,
+  baseTintHex = "#ffffff"
+): CustomMaterialSpec {
+  const baseTint = hexToLinearRgb(baseTintHex);
+
+  const vertexGlsl = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out vec3 vInstColor;
+out vec2 vLocalPos;
+float fcCrowdHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+void main() {
+  mat4 inst = instanceMatrix;
+  vec3 origin = inst[3].xyz;
+  float seed = fcCrowdHash(origin.xz * 1.13 + vec2(origin.y * 1.9, 7.1));
+  float ringAngle = atan(origin.z, origin.x);
+  float phase = seed * 6.2831853 + origin.x * 0.24 + origin.z * 0.22;
+  float upper = smoothstep(0.12, 0.58, position.y);
+  float torso = smoothstep(0.55, 1.48, position.y);
+
+  // Rolling stadium Mexican wave + staggered individual cheering bounce & shoulder sway
+  float waveBand = pow(0.5 + 0.5 * sin(uTime * 1.9 - ringAngle * 2.5 - origin.y * 0.35), 4.0);
+  float freq = mix(2.6, 5.4, seed) * mix(1.0, 1.45, cheerStrength);
+  float hop = abs(sin(uTime * freq + phase)) * (0.045 + 0.16 * cheerStrength) * upper;
+  float waveLift = waveBand * (0.065 + 0.14 * cheerStrength) * upper;
+  float swayX = sin(uTime * (1.9 + seed * 1.5) + phase) * (0.032 + 0.048 * cheerStrength) * torso;
+  float swayZ = cos(uTime * (2.2 + seed * 1.1) + phase * 0.7) * (0.022 + 0.038 * cheerStrength) * torso;
+
+  vec3 pos = position;
+  pos.y += hop + waveLift;
+  pos.x += swayX;
+  pos.z += swayZ;
+
+  vec4 w = modelMatrix * inst * vec4(pos, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(normalMatrix * (mat3(inst) * normal));
+  vInstColor = instanceColor.rgb * baseTint;
+  vLocalPos = vec2(position.y, seed);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+  const vertexWgsl = wgslStage([WGSL_CLIP, WGSL_MATH], /* wgsl */ `
+struct FcCrowdVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vInstColor: vec3<f32>,
+  @location(3) vLocalPos: vec2<f32>,
+};
+fn fcCrowdHash(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+  p3 = p3 + dot(p3, p3.yzx + vec3<f32>(33.33));
+  return fract((p3.x + p3.y) * p3.z);
+}
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  ${WGSL_INSTANCE_INPUTS},
+  @location(12) a_instanceColor: vec4<f32>
+) -> FcCrowdVarying {
+  var out: FcCrowdVarying;
+  let inst = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  let origin = a_instanceMatrix3.xyz;
+  let seed = fcCrowdHash(origin.xz * 1.13 + vec2<f32>(origin.y * 1.9, 7.1));
+  let ringAngle = atan2(origin.z, origin.x);
+  let phase = seed * 6.2831853 + origin.x * 0.24 + origin.z * 0.22;
+  let upper = smoothstep(0.12, 0.58, a_position.y);
+  let torso = smoothstep(0.55, 1.48, a_position.y);
+  let cheer = aura.u_cheerStrength;
+
+  let waveBand = a3dPow(0.5 + 0.5 * sin(aura.u_time * 1.9 - ringAngle * 2.5 - origin.y * 0.35), 4.0);
+  let freq = mix(2.6, 5.4, seed) * mix(1.0, 1.45, cheer);
+  let hop = abs(sin(aura.u_time * freq + phase)) * (0.045 + 0.16 * cheer) * upper;
+  let waveLift = waveBand * (0.065 + 0.14 * cheer) * upper;
+  let swayX = sin(aura.u_time * (1.9 + seed * 1.5) + phase) * (0.032 + 0.048 * cheer) * torso;
+  let swayZ = cos(aura.u_time * (2.2 + seed * 1.1) + phase * 0.7) * (0.022 + 0.038 * cheer) * torso;
+
+  let pos = vec3<f32>(a_position.x + swayX, a_position.y + hop + waveLift, a_position.z + swayZ);
+  let w = aura.u_modelMatrix * inst * vec4<f32>(pos, 1.0);
+  out.vWorld = w.xyz;
+  let instN = (inst * vec4<f32>(a_normal, 0.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, instN));
+  out.vInstColor = a_instanceColor.rgb * aura.u_baseTint;
+  out.vLocalPos = vec2<f32>(a_position.y, seed);
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
+  return out;
+}`);
+
+  const fragmentGlsl = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec3 vInstColor;
+in vec2 vLocalPos;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 L = normalize(vec3(0.45, 0.74, -0.50));
+  vec3 L2 = normalize(vec3(-0.42, 0.62, 0.66));
+  vec3 H = normalize(L + V);
+
+  float ndotl = max(dot(N, L), 0.0);
+  float ndotl2 = max(dot(N, L2), 0.0);
+  float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float ndoth = max(dot(N, H), 0.0);
+
+  // Subtle football jersey chest stripe / shoulder contrast for club-kit realism
+  vec3 albedo = vInstColor;
+  if (matParams.z > 0.5) {
+    float chestBand = smoothstep(0.94, 0.99, vLocalPos.x) * (1.0 - smoothstep(1.13, 1.18, vLocalPos.x));
+    float stripeOn = step(0.42, vLocalPos.y);
+    vec3 trimCol = mix(vec3(0.92, 0.94, 0.98), vec3(0.98, 0.84, 0.24), step(0.72, vLocalPos.y));
+    albedo = mix(albedo, trimCol, chestBand * stripeOn * 0.68);
+  }
+
+  float ao = mix(0.66, 1.08, clamp(vLocalPos.x / 1.65, 0.0, 1.0));
+  vec3 hemi = mix(vec3(0.14, 0.17, 0.24), vec3(0.56, 0.64, 0.78), 0.5 * N.y + 0.5);
+  float spec = pow(ndoth, mix(12.0, 48.0, 1.0 - matParams.x)) * matParams.y;
+  float rim = pow(1.0 - ndotv, 2.8) * 0.24;
+  vec3 lit = albedo * (hemi * 0.62 + vec3(0.95, 0.97, 1.0) * (0.72 * ndotl + 0.34 * ndotl2)) * ao
+           + vec3(0.88, 0.94, 1.0) * (spec + rim * 0.65);
+  outColor = vec4(lit, 1.0);
+}`;
+
+  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_ENVIRONMENT_FOG], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vInstColor: vec3<f32>,
+  @location(3) vLocalPos: vec2<f32>,
+  @builtin(position) fragCoord: vec4<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 1.0, 0.0));
+  let L = normalize(vec3<f32>(0.45, 0.74, -0.50));
+  let L2 = normalize(vec3<f32>(-0.42, 0.62, 0.66));
+  let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
+
+  let ndotl = max(dot(N, L), 0.0);
+  let ndotl2 = max(dot(N, L2), 0.0);
+  let ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  let ndoth = max(dot(N, H), 0.0);
+
+  var albedo = vInstColor;
+  if (aura.u_matParams.z > 0.5) {
+    let chestBand = smoothstep(0.94, 0.99, vLocalPos.x) * (1.0 - smoothstep(1.13, 1.18, vLocalPos.x));
+    let stripeOn = step(0.42, vLocalPos.y);
+    let trimCol = mix(vec3<f32>(0.92, 0.94, 0.98), vec3<f32>(0.98, 0.84, 0.24), step(0.72, vLocalPos.y));
+    albedo = mix(albedo, trimCol, chestBand * stripeOn * 0.68);
+  }
+
+  let ao = mix(0.66, 1.08, clamp(vLocalPos.x / 1.65, 0.0, 1.0));
+  let hemi = mix(vec3<f32>(0.14, 0.17, 0.24), vec3<f32>(0.56, 0.64, 0.78), 0.5 * N.y + 0.5);
+  let spec = a3dPow(ndoth, mix(12.0, 48.0, 1.0 - aura.u_matParams.x)) * aura.u_matParams.y;
+  let rim = a3dPow(1.0 - ndotv, 2.8) * 0.24;
+  let lit = albedo * (hemi * 0.62 + vec3<f32>(0.95, 0.97, 1.0) * (0.72 * ndotl + 0.34 * ndotl2)) * ao
+          + vec3<f32>(0.88, 0.94, 1.0) * (spec + rim * 0.65);
+  let fogged = a3dApplyEnvironmentFog(lit, vWorld, fragCoord.xy);
+  return vec4<f32>(fogged, 1.0);
+}`);
+
+  return {
+    glsl: { vertex: vertexGlsl, fragment: fragmentGlsl },
+    wgsl: { vertex: vertexWgsl, fragment: fragmentWgsl },
+    uniforms: {
+      baseTint: { type: "color3", value: baseTint },
+      cheerStrength: { type: "f32", value: 0.32 },
+      matParams: { type: "vec3", value: [roughness, specStrength, jerseyBand] }
+    },
+    fog: true
+  };
+}
+
+/**
+ * Paired GLSL 300 es + WGSL shimmering polar aurora borealis curtain veil shader for Glacier Arena.
+ * Renders undulating luminous magnetic plasma rays (emerald bottom -> polar cyan mid -> violet upper fringe).
+ */
+export function glacierAuroraCurtainShaderSpec(motionScale = 1.0): CustomMaterialSpec {
+  const vertexGlsl = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  vec3 pos = position;
+  float t = uTime * auroraParams.x;
+  float sway = sin(pos.x * 0.08 + t * 0.65) * 2.4 + cos(pos.x * 0.14 - t * 0.48) * 1.4;
+  pos.z += sway * (0.35 + 0.65 * uv.y);
+  pos.y += sin(pos.x * 0.05 + t * 0.4) * 0.85;
+  vWorld = (modelMatrix * vec4(pos, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  gl_Position = modelViewProjectionMatrix * vec4(pos, 1.0);
+}`;
+
+  const vertexWgsl = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct AuroraVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> AuroraVarying {
+  var out: AuroraVarying;
+  out.vUv = a_uv;
+  let t = aura.u_time * aura.u_auroraParams.x;
+  let sway = sin(a_position.x * 0.08 + t * 0.65) * 2.4 + cos(a_position.x * 0.14 - t * 0.48) * 1.4;
+  let pos = vec3<f32>(
+    a_position.x,
+    a_position.y + sin(a_position.x * 0.05 + t * 0.4) * 0.85,
+    a_position.z + sway * (0.35 + 0.65 * a_uv.y)
+  );
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(pos, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(pos, 1.0));
+  return out;
+}`);
+
+  const fragmentGlsl = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in vec2 vUv;
+out vec4 outColor;
+float auH21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float auNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(auH21(i), auH21(i + vec2(1.0, 0.0)), u.x),
+             mix(auH21(i + vec2(0.0, 1.0)), auH21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+void main() {
+  float t = uTime * auroraParams.x;
+  float edgeX = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+  float bottomArc = smoothstep(0.02, 0.22, vUv.y);
+  float topFade = 1.0 - smoothstep(0.45, 0.98, vUv.y);
+  float fold = sin(vUv.x * 16.0 + t * 0.85) * 0.5 + sin(vUv.x * 31.0 - t * 1.15) * 0.3;
+  float rays = auNoise(vec2(vUv.x * 24.0 + fold * 0.7, vUv.y * 1.8 - t * 0.28)) * 0.65
+             + auNoise(vec2(vUv.x * 52.0 - t * 0.6, vUv.y * 3.2 - t * 0.42)) * 0.35;
+  float shimmer = 0.72 + 0.28 * sin(vUv.x * 42.0 - t * 2.4 + rays * 5.0);
+  float curtain = clamp(bottomArc * topFade * edgeX * smoothstep(0.26, 0.86, rays) * shimmer, 0.0, 1.0);
+
+  // Authentic polar auroral emission spectrum: luminous green oxygen bottom -> teal -> violet nitrogen top
+  vec3 emerald = vec3(0.14, 1.45, 0.68);
+  vec3 cyan = vec3(0.16, 1.08, 1.32);
+  vec3 violet = vec3(0.72, 0.28, 1.35);
+  vec3 spectrum = mix(emerald, cyan, smoothstep(0.14, 0.52, vUv.y));
+  spectrum = mix(spectrum, violet, smoothstep(0.48, 0.88, vUv.y));
+  float lowerRibbon = exp(-pow((vUv.y - 0.18) * 6.5, 2.0)) * 0.85;
+  vec3 col = (spectrum + emerald * lowerRibbon) * (0.9 + 0.6 * rays);
+  float alpha = clamp(curtain * auroraParams.y, 0.0, 0.82);
+  if (alpha < 0.008) discard;
+  outColor = vec4(col, alpha);
+}`;
+
+  const fragmentWgsl = wgslStage([WGSL_MATH, WGSL_NOISE], /* wgsl */ `
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vUv: vec2<f32>
+) -> @location(0) vec4<f32> {
+  let _n = vNormal;
+  let _w = vWorld;
+  let t = aura.u_time * aura.u_auroraParams.x;
+  let edgeX = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+  let bottomArc = smoothstep(0.02, 0.22, vUv.y);
+  let topFade = 1.0 - smoothstep(0.45, 0.98, vUv.y);
+  let fold = sin(vUv.x * 16.0 + t * 0.85) * 0.5 + sin(vUv.x * 31.0 - t * 1.15) * 0.3;
+  let rays = a3dValueNoise2(vec2<f32>(vUv.x * 24.0 + fold * 0.7, vUv.y * 1.8 - t * 0.28)) * 0.65
+           + a3dValueNoise2(vec2<f32>(vUv.x * 52.0 - t * 0.6, vUv.y * 3.2 - t * 0.42)) * 0.35;
+  let shimmer = 0.72 + 0.28 * sin(vUv.x * 42.0 - t * 2.4 + rays * 5.0);
+  let curtain = clamp(bottomArc * topFade * edgeX * smoothstep(0.26, 0.86, rays) * shimmer, 0.0, 1.0);
+
+  let emerald = vec3<f32>(0.14, 1.45, 0.68);
+  let cyan = vec3<f32>(0.16, 1.08, 1.32);
+  let violet = vec3<f32>(0.72, 0.28, 1.35);
+  var spectrum = mix(emerald, cyan, smoothstep(0.14, 0.52, vUv.y));
+  spectrum = mix(spectrum, violet, smoothstep(0.48, 0.88, vUv.y));
+  let lowerRibbon = exp(-a3dPow((vUv.y - 0.18) * 6.5, 2.0)) * 0.85;
+  let col = (spectrum + emerald * lowerRibbon) * (0.9 + 0.6 * rays);
+  let alpha = clamp(curtain * aura.u_auroraParams.y, 0.0, 0.82);
+  if (alpha < 0.008) { discard; }
+  return vec4<f32>(col, alpha);
+}`);
+
+  return {
+    glsl: { vertex: vertexGlsl, fragment: fragmentGlsl },
+    wgsl: { vertex: vertexWgsl, fragment: fragmentWgsl },
+    uniforms: {
+      auroraParams: { type: "vec2", value: [motionScale, 0.78] }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: "additive",
     side: "double"
   };
 }

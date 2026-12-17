@@ -4,11 +4,11 @@
  */
 import type { material } from "@aura3d/engine";
 import {
-  ATMOS_FRAGMENT, ATMOS_VERTEX, EARTHRISE_FRAGMENT, EARTHRISE_VERTEX, MINERAL_VERTEX, NEBULA_FRAGMENT, NEBULA_FRAGMENT_GOUACHE, NEBULA_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, SOLID_VERTEX,
+  ATMOS_FRAGMENT, ATMOS_VERTEX, BOOST_WARP_FRAGMENT, BOOST_WARP_VERTEX, EARTHRISE_FRAGMENT, EARTHRISE_VERTEX, LUNAR_DUST_FRAGMENT, LUNAR_DUST_VERTEX, MINERAL_VERTEX, NEBULA_FRAGMENT, NEBULA_FRAGMENT_GOUACHE, NEBULA_VERTEX, PLANET_RING_FRAGMENT, PLANET_RING_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX, SOLID_VERTEX,
   RIDER_SHADOW_FRAGMENT, RIDER_SHADOW_VERTEX, TRACK_VERTEX, VEIL_FRAGMENT, VEIL_VERTEX, mineralFragment, solidFragment, trackFragment
 } from "./shaders";
 import {
-  ATMOS_FRAGMENT_WGSL, ATMOS_VERTEX_WGSL, EARTHRISE_FRAGMENT_WGSL, NEBULA_VERTEX_WGSL, OBJECT_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL, RIDER_SHADOW_FRAGMENT_WGSL,
+  ATMOS_FRAGMENT_WGSL, ATMOS_VERTEX_WGSL, BOOST_WARP_FRAGMENT_WGSL, BOOST_WARP_VERTEX_WGSL, EARTHRISE_FRAGMENT_WGSL, LUNAR_DUST_FRAGMENT_WGSL, LUNAR_DUST_VERTEX_WGSL, NEBULA_VERTEX_WGSL, OBJECT_VERTEX_WGSL, PLANET_RING_FRAGMENT_WGSL, PLANET_RING_VERTEX_WGSL, POINTS_FRAGMENT_WGSL, POINTS_VERTEX_WGSL, RIDER_SHADOW_FRAGMENT_WGSL,
   TRACK_VERTEX_WGSL, UV_VERTEX_WGSL, VEIL_FRAGMENT_WGSL, mineralFragmentWgsl, nebulaFragmentWgsl, solidFragmentWgsl, trackFragmentWgsl
 } from "./shaders-wgsl";
 import { POINT_QUAD_SHADERS } from "./point-quads";
@@ -127,6 +127,54 @@ export const riderShadowSpec = (strength = 0.7): CustomSpec => ({
   blending: "normal"
 });
 
+/** 6.4.0 Translucent Saturnian planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
+export const planetRingSpec = (
+  planetCenter: readonly [number, number, number],
+  planetRadius: number,
+  innerRadius: number,
+  outerRadius: number
+): CustomSpec => ({
+  glsl: { vertex: PLANET_RING_VERTEX, fragment: PLANET_RING_FRAGMENT },
+  wgsl: { vertex: PLANET_RING_VERTEX_WGSL, fragment: PLANET_RING_FRAGMENT_WGSL },
+  uniforms: {
+    ringPlanetCenter: { type: "vec3", value: [...planetCenter] },
+    ringMetrics: { type: "vec3", value: [planetRadius, innerRadius, outerRadius] }
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double",
+  blending: "normal"
+});
+
+/** 6.4.0 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
+export const boostWarpSpec = (): CustomSpec => ({
+  glsl: { vertex: BOOST_WARP_VERTEX, fragment: BOOST_WARP_FRAGMENT },
+  wgsl: { vertex: BOOST_WARP_VERTEX_WGSL, fragment: BOOST_WARP_FRAGMENT_WGSL },
+  uniforms: {
+    warpTime: { type: "f32", value: 0 },
+    warpStrength: { type: "f32", value: 0 }
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double",
+  blending: "additive"
+});
+
+/** 6.4.0 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
+export const lunarDustSpec = (): CustomSpec => ({
+  glsl: { vertex: LUNAR_DUST_VERTEX, fragment: LUNAR_DUST_FRAGMENT },
+  wgsl: { vertex: LUNAR_DUST_VERTEX_WGSL, fragment: LUNAR_DUST_FRAGMENT_WGSL },
+  uniforms: {
+    dustTime: { type: "f32", value: 0 },
+    dustCenter: { type: "vec3", value: [0, 0, 0] },
+    dustSpeed: { type: "f32", value: 0 }
+  },
+  transparent: true,
+  depthWrite: false,
+  side: "double",
+  blending: "additive"
+});
+
 /** One of each distinct program the scene uses (solid/mineral/points have two variants each; lit ones also per look). */
 export const allProgramSpecs = (): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   { name: "track-original", spec: trackSpec("original") },
@@ -148,5 +196,8 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
   { name: "sky-gouache", spec: skySpec(0, "gouache") },
   { name: "atmosphere", spec: atmosphereSpec([1, 0.7, 0.55]) },
   { name: "earthrise", spec: earthriseSpec() },
-  { name: "rider-shadow", spec: riderShadowSpec() }
+  { name: "rider-shadow", spec: riderShadowSpec() },
+  { name: "planet-ring", spec: planetRingSpec([-880, 70, 120], 260, 330, 530) },
+  { name: "boost-warp", spec: boostWarpSpec() },
+  { name: "lunar-dust", spec: lunarDustSpec() }
 ];

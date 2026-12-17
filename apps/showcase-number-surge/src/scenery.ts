@@ -326,23 +326,40 @@ void main() {
   float line = 1.0 - min(min(a.x, a.y), 1.0);
   vec2 pf = fract(g);
   float detail = 1.0 - smoothstep(0.12, 0.4, max(w.x, w.y));
-  float tileH = 0.03 * detail * smoothstep(0.0, 0.07, pf.x) * (1.0 - smoothstep(0.93, 1.0, pf.x)) * smoothstep(0.0, 0.07, pf.y) * (1.0 - smoothstep(0.93, 1.0, pf.y));
+  float bevelMask = smoothstep(0.0, 0.08, pf.x) * (1.0 - smoothstep(0.92, 1.0, pf.x)) * smoothstep(0.0, 0.08, pf.y) * (1.0 - smoothstep(0.92, 1.0, pf.y));
+  float tileH = 0.032 * detail * bevelMask;
   vec3 bdx = dFdx(vWorld), bdy = dFdy(vWorld);
   vec3 br1 = cross(bdy, N), br2 = cross(N, bdx);
   float bdet = dot(bdx, br1);
   N = normalize(abs(bdet) * N - sign(bdet) * (dFdx(tileH) * br1 + dFdy(tileH) * br2) + N * 1e-7);
+
+  // Glossy kiln-fired ceramic + layered Fordite mineral agate strata bands gleaming inside the glaze
+  vec2 fc = vLocal.xz * 0.42;
+  float swirl = sin(fc.x * 2.4 + sin(fc.y * 1.9 + fc.x * 1.1) * 1.6) + 0.5 * cos(fc.y * 3.1 - fc.x * 1.7);
+  float forditeBand = fract(swirl * 1.65);
+  vec3 agateA = vec3(0.10, 0.08, 0.28);
+  vec3 agateB = vec3(0.05, 0.34, 0.52);
+  vec3 agateC = vec3(0.46, 0.10, 0.42);
+  vec3 fordite = mix(agateA, agateB, smoothstep(0.18, 0.52, forditeBand));
+  fordite = mix(fordite, agateC, smoothstep(0.62, 0.88, forditeBand));
+  float bevelGloss = 1.0 - bevelMask;
+
   vec3 H = normalize(L + V);
   float sun = a3dSunShadowAuto(vWorld, N);
-  float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.6);
-  float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.62 * sun;
+  // Grounded ceramic grout contact AO + darkened shadow trough along tile seams
+  float groutAo = mix(0.58, 1.0, bevelMask);
+  float fres = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 3.4);
+  float specTight = pow(max(dot(N, H), 0.0001), 96.0) * 0.92 * sun;
+  float specBroad = pow(max(dot(N, H), 0.0001), 22.0) * 0.24 * sun;
   float laneRail = exp(-abs(abs(vWorld.x) - 1.55) * 5.5);
-  vec3 col = nsBase * (0.62 + 0.5 * max(dot(N, L), 0.0) * mix(0.35, 1.0, sun));
-  col += nsLine * line * 0.22;
-  col += nsLine * laneRail * 0.14;
-  col += vec3(0.95, 0.88, 1.0) * spec;
-  col += vec3(0.42, 0.62, 1.0) * 0.36 * fres;
+  vec3 ceramicBase = mix(nsBase, fordite, 0.28 + 0.22 * bevelGloss);
+  vec3 col = ceramicBase * groutAo * (0.58 + 0.56 * max(dot(N, L), 0.0) * mix(0.28, 1.0, sun));
+  col += nsLine * line * 0.26;
+  col += nsLine * laneRail * 0.16;
+  col += vec3(0.96, 0.92, 1.0) * (specTight + specBroad);
+  col += mix(vec3(0.32, 0.72, 1.15), vec3(0.92, 0.42, 0.96), smoothstep(-3.0, 3.0, vWorld.x)) * 0.44 * fres;
   col = nsFogMix(col, vWorld, nsDensity);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.20, 0.45, line));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.08, 0.36, line));
   outColor = vec4(col, 1.0);
 }`;
 
@@ -528,21 +545,25 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
   float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fres = 0.0426 + 0.9574 * pow(1.0 - ndotv, 3.8);
-  vec2 pUv = vUv + V.xy * 0.04;
+  float fres = 0.0426 + 0.9574 * pow(max(1.0 - ndotv, 0.0001), 3.6);
+  vec2 pUv = vUv + V.xy * 0.035;
   vec2 gc = pUv * vec2(10.0, 12.0);
   vec2 gw = fwidth(gc) * 1.15;
   vec2 ga = abs(fract(gc - 0.5) - 0.5) / max(gw, vec2(1e-4));
   float grid = 1.0 - min(min(ga.x, ga.y), 1.0);
-  float scan = 0.5 + 0.5 * sin(vWorld.y * 16.0 - uTime * 3.4);
-  float scanBand = smoothstep(0.45, 0.96, scan);
+  float scan = 0.5 + 0.5 * sin(vWorld.y * 18.0 - uTime * 3.8);
+  float scanBand = smoothstep(0.50, 0.96, scan);
   float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-  float border = 1.0 - smoothstep(0.016, 0.058, edgeDist);
-  vec3 core = vTone * (0.30 + 0.20 * vUv.y) + vec3(0.008, 0.004, 0.028);
-  vec3 rimCol = mix(vTone, vec3(1.0), 0.22);
-  vec3 col = core + rimCol * (fres * 1.55 + border * 1.25 + scanBand * 0.14 + grid * 0.16);
+  float border = 1.0 - smoothstep(0.018, 0.068, edgeDist);
+  float innerFrame = (1.0 - smoothstep(0.075, 0.095, edgeDist)) * smoothstep(0.055, 0.072, edgeDist);
+  // Deep smoked-indigo reading window in center maximizes contrast behind +, x, - 3D arithmetic numerals
+  float centerMask = smoothstep(0.10, 0.32, edgeDist);
+  vec3 smokedBack = vec3(0.012, 0.010, 0.042);
+  vec3 core = mix(vTone * (0.34 + 0.18 * vUv.y), smokedBack + vTone * 0.12, centerMask * 0.78);
+  vec3 rimCol = mix(vTone, vec3(1.0), 0.28);
+  vec3 col = core + rimCol * (fres * 1.45 + border * 1.65 + innerFrame * 0.85 + scanBand * 0.10 + grid * 0.12);
   col = nsFogMix(col, vWorld, nsDensity * 0.8);
-  float alpha = clamp(0.54 + fres * 0.38 + border * 0.44 + grid * 0.08 + scanBand * 0.05, 0.48, 0.96);
+  float alpha = clamp(0.68 + fres * 0.28 + border * 0.32 + grid * 0.06, 0.62, 0.96);
   outColor = vec4(col, alpha);
 }`;
 
@@ -602,30 +623,52 @@ in vec3 vLocal;
 in vec2 vUv;
 out vec4 outColor;
 ${FOG_GLSL}
+vec2 vorHash(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+float voronoiEdge(vec2 x) {
+  vec2 n = floor(x);
+  vec2 f = fract(x);
+  float md1 = 8.0;
+  float md2 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.18 + 0.64 * vorHash(n + g);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md1) { md2 = md1; md1 = d; }
+      else if (d < md2) { md2 = d; }
+    }
+  }
+  return sqrt(md2) - sqrt(md1);
+}
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 L = normalize(nsSunDir);
   vec3 H = normalize(L + V);
   float ndotl = max(dot(N, L), 0.0);
-  float spec = pow(max(dot(N, H), 0.0), 42.0);
-  float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.2);
+  float spec = pow(max(dot(N, H), 0.0001), 46.0);
+  float fres = pow(max(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 0.0001), 3.0);
   float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   float mortar = 1.0 - smoothstep(0.02, 0.085, edgeDist);
-  float veinCoord = vLocal.x * 1.45 + sin(vLocal.y * 2.8) * 0.35;
-  float vw = fwidth(veinCoord) * 1.4 + 1e-4;
-  float vein = 1.0 - smoothstep(0.0, vw * 2.2, abs(fract(veinCoord) - 0.5));
+  // True Voronoi cellular fracture plate seams glowing incandescent as breach approaches
+  float vorD = voronoiEdge(vLocal.xy * 1.45);
   float smashable = smoothstep(0.96, 1.04, nsBreakRatio);
+  float crackWidth = mix(0.055, 0.125, smashable);
+  float vorCrack = 1.0 - smoothstep(0.012, crackWidth, vorD);
   float warnPulse = 0.72 + 0.28 * sin(uTime * 5.2);
-  float goldPulse = 0.86 + 0.18 * sin(uTime * 6.8 + vLocal.y * 2.0);
-  vec3 dangerGlow = vec3(1.35, 0.14, 0.32) * warnPulse;
-  vec3 smashGlow = vec3(1.45, 1.05, 0.26) * goldPulse;
+  float goldPulse = 0.86 + 0.22 * sin(uTime * 8.2 + vLocal.y * 2.4);
+  vec3 dangerGlow = vec3(1.55, 0.16, 0.36) * warnPulse;
+  vec3 smashGlow = vec3(1.95, 1.38, 0.34) * goldPulse;
   vec3 fissureCol = mix(dangerGlow, smashGlow, smashable);
-  vec3 crystalBase = mix(vTone * 0.78, vec3(0.16, 0.36, 0.44), smashable * 0.45);
-  float fissureMask = clamp(mortar * 0.85 + vein * (0.35 + 0.45 * smashable), 0.0, 1.0);
-  vec3 col = crystalBase * (0.38 + 0.72 * ndotl) + vec3(1.0, 0.95, 0.9) * (spec * 0.65) + fissureCol * (fissureMask * 0.92 + fres * 0.35);
+  vec3 crystalBase = mix(vTone * 0.72, vec3(0.14, 0.34, 0.48), smashable * 0.5);
+  float fissureMask = clamp(mortar * 0.80 + vorCrack * (0.65 + 0.55 * smashable), 0.0, 1.0);
+  vec3 col = crystalBase * (0.36 + 0.74 * ndotl) + vec3(1.0, 0.96, 0.92) * (spec * 0.78) + fissureCol * (fissureMask * 1.18 + fres * 0.42);
   col = nsFogMix(col, vWorld, nsDensity);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.18, 0.58, fissureMask));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.14, 0.52, fissureMask));
   outColor = vec4(col, 1.0);
 }`;
 

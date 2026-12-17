@@ -221,9 +221,19 @@ export const LIT_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HASH, HAZE], /* wgsl 
     let yy = vWorld.y;
     var col = mix(low, midC, smoothstep(-2.0, 5.0, yy));
     col = mix(col, hiC, smoothstep(7.0, 11.0, yy));
-    let faceLit = side * on;
-    glow = glow + col * faceLit * (0.36 + 0.62 * aura.u_uPulse) * smoothstep(-7.0, -3.0, yy);
-    glow = glow + col * step(0.5, N.y) * (0.8 + 0.6 * aura.u_uPulse);
+    let bandSel = clamp((vWorld.x + 28.0) / 56.0, 0.0, 1.0);
+    let fftEnergy = mix(
+      mix(aura.u_uFftBands.x, aura.u_uFftBands.y, smoothstep(0.0, 0.45, bandSel)),
+      mix(aura.u_uFftBands.z, aura.u_uFftBands.w, smoothstep(0.55, 1.0, bandSel)),
+      smoothstep(0.35, 0.65, bandSel)
+    );
+    let meterCeiling = -3.0 + fftEnergy * 13.5 + aura.u_uPulse * 2.5;
+    let activeMask = 1.0 - smoothstep(meterCeiling - 1.2, meterCeiling + 0.6, yy);
+    let peakHold = exp(-a3dPow((yy - (meterCeiling + 0.45)) * 1.35, 2.0));
+    let faceLit = side * on * (0.28 + 0.72 * activeMask);
+    glow = glow + col * faceLit * (0.42 + 0.75 * aura.u_uPulse + 0.55 * fftEnergy) * smoothstep(-7.0, -3.0, yy);
+    glow = glow + vec3<f32>(1.65, 1.18, 0.34) * side * peakHold * (0.7 + 0.6 * aura.u_uFftBands.w);
+    glow = glow + col * step(0.5, N.y) * (0.8 + 0.6 * aura.u_uPulse + 0.45 * fftEnergy);
     lit = lit * (1.0 - faceLit * 0.6);
   }
   let c = lit + glow;
@@ -252,28 +262,31 @@ export const DECK_FRAGMENT_WGSL = wgslStage([SSR, WGSL_POW, HAZE, CYBER_LUT_WGSL
   let seamDist = abs(fract(seamG) - 0.5) / seamFw;
   let seam = (1.0 - clamp(seamDist * 0.65, 0.0, 1.0)) * topMask;
 
-  /* embedded 3-lane 132 BPM multi-hue equalizer bars beneath the dark obsidian glass */
+  /* embedded 3-lane 132 BPM live FFT multi-hue equalizer bars + glowing peak-hold caps beneath dark obsidian glass */
   let laneCoord = vWorld.x / 2.0;
   let laneIdx = clamp(round(laneCoord), -1.0, 1.0);
   let laneLocalX = abs(vWorld.x - laneIdx * 2.0);
-  let inLaneWell = smoothstep(0.84, 0.72, laneLocalX) * step(abs(vWorld.x), 3.05) * topMask;
+  let inLaneWell = (1.0 - smoothstep(0.72, 0.84, laneLocalX)) * step(abs(vWorld.x), 3.05) * topMask;
   let eqSeg = fract(scrollZ * 1.25);
-  let eqCell = smoothstep(0.14, 0.22, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
-  let eqWave = 0.5 + 0.5 * sin(scrollZ * 0.22 + aura.u_uBeatPhase * 3.14159265 + laneIdx * 1.65);
-  let eqAmp = clamp(0.28 + 0.52 * eqWave + 0.38 * aura.u_uPulse, 0.0, 1.25);
-  let eqWidth = smoothstep(0.72 * eqAmp, 0.56 * eqAmp, laneLocalX);
+  let eqCell = smoothstep(0.12, 0.20, eqSeg) * (1.0 - smoothstep(0.82, 0.90, eqSeg));
+  let laneBand = select(select(aura.u_uFftBands.y, aura.u_uFftBands.z, laneIdx > 0.5), aura.u_uFftBands.x, laneIdx < -0.5);
+  let eqWave = 0.5 + 0.5 * sin(scrollZ * 0.26 + aura.u_uBeatPhase * 3.14159265 + laneIdx * 1.65);
+  let eqAmp = clamp(0.26 + 0.36 * eqWave + 0.56 * laneBand + 0.28 * aura.u_uPulse, 0.0, 1.32);
+  let eqWidth = 1.0 - smoothstep(0.54 * eqAmp, 0.72 * eqAmp, laneLocalX);
+  let peakCap = exp(-a3dPow((laneLocalX - 0.64 * eqAmp) * 14.0, 2.0)) * inLaneWell * eqCell * (0.45 + 0.85 * aura.u_uFftBands.w);
   let edgeT = clamp(laneLocalX / 0.75, 0.0, 1.0);
-  let eqLeft = mix(vec3<f32>(0.02, 0.88, 1.18), vec3<f32>(0.38, 0.22, 1.08), edgeT);
-  let eqMid = mix(vec3<f32>(0.04, 0.92, 1.22), vec3<f32>(1.22, 0.74, 0.14), edgeT);
-  let eqRight = mix(vec3<f32>(1.18, 0.68, 0.14), vec3<f32>(1.12, 0.10, 0.44), edgeT);
+  let eqLeft = mix(vec3<f32>(0.02, 0.92, 1.24), vec3<f32>(0.42, 0.26, 1.18), edgeT);
+  let eqMid = mix(vec3<f32>(0.06, 0.98, 1.28), vec3<f32>(1.32, 0.78, 0.16), edgeT);
+  let eqRight = mix(vec3<f32>(1.24, 0.72, 0.16), vec3<f32>(1.18, 0.14, 0.48), edgeT);
   var eqColor = mix(eqMid, eqLeft, clamp(-laneIdx, 0.0, 1.0));
   eqColor = mix(eqColor, eqRight, clamp(laneIdx, 0.0, 1.0));
-  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.34 + 0.56 * aura.u_uPulse);
+  let subGlassEq = eqColor * inLaneWell * eqCell * eqWidth * (0.38 + 0.62 * laneBand + 0.38 * aura.u_uPulse)
+                 + vec3<f32>(1.65, 1.38, 0.68) * peakCap;
 
   /* z = 0 quarter-note beat-judgement threshold bar + sub-beat guide ticks */
   let hitLine = exp(-a3dPow(vWorld.z / 0.20, 2.0)) * topMask;
   let hitHalo = exp(-a3dPow(vWorld.z / 0.85, 2.0)) * topMask;
-  let hitCol = mix(vec3<f32>(0.08, 1.05, 1.44), vec3<f32>(1.56, 0.96, 0.24), 0.35 + 0.65 * aura.u_uPulse);
+  let hitCol = mix(vec3<f32>(0.08, 1.08, 1.48), vec3<f32>(1.62, 1.02, 0.26), 0.35 + 0.65 * clamp(aura.u_uPulse + aura.u_uFftBands.x * 0.35, 0.0, 1.0));
   let railReflect = exp(-abs(abs(vWorld.x) - 3.15) * 3.2) * topMask;
   let railCol = mix(vec3<f32>(0.06, 0.88, 1.20), vec3<f32>(1.20, 0.74, 0.18), step(0.0, vWorld.x));
 
@@ -403,34 +416,39 @@ export const GLOW_VERTEX_WGSL = wgslStage([WGSL_CLIP, GLOW_VARYING], /* wgsl */ 
   return out;
 }`);
 
-/** Volumetric concert laser cones (`uBeam > 0.5`) with smooth Fresnel edge + haze shimmer, plus additive stage glow. */
+/** Volumetric concert laser cones (`uBeam > 0.5`) with smooth Fresnel edge + live FFT laser core pulse, plus additive stage glow. */
 export const GLOW_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
 @fragment fn fs_main(@location(0) vTone: vec3<f32>, @location(1) vUv: vec2<f32>, @location(2) vWorld: vec3<f32>, @location(3) vNormal: vec3<f32>) -> @location(0) vec4<f32> {
   let V = normalize(aura.u_cameraPosition - vWorld);
   let beam = aura.u_uBeam > 0.5;
   let ndv = abs(dot(normalize(vNormal), V));
-  let dust = 0.84 + 0.16 * sin(vUv.y * 18.0 - aura.u_uClock * 2.2 + vWorld.x * 0.22);
-  let beamEdge = a3dPow(ndv, 2.15) * smoothstep(0.0, 0.05, vUv.y);
-  let beamAlong = a3dPow(max(1.0 - vUv.y, 0.0), 1.85) * dust;
+  let dust = 0.80 + 0.20 * sin(vUv.y * 22.0 - aura.u_uClock * 3.8 + vWorld.x * 0.24);
+  let beamSoft = a3dPow(max(ndv, 0.0001), 2.1) * smoothstep(0.0, 0.05, vUv.y);
+  let laserCore = a3dPow(max(ndv, 0.0001), 8.5) * (0.45 + 0.95 * aura.u_uFftBands.w) * smoothstep(0.0, 0.04, vUv.y);
+  let beamEdge = beamSoft + laserCore * 0.85;
+  let beamAlong = a3dPow(max(1.0 - vUv.y, 0.0001), 1.65) * dust;
   let edge = select(1.0, beamEdge, beam);
   let along = select(1.0, beamAlong, beam);
   let dist = length(vWorld - aura.u_cameraPosition);
-  let fade = select(smoothstep(145.0, 28.0, dist), 1.0, beam);
-  let c = aura.u_baseColor * vTone * edge * along * fade * (0.82 + 0.46 * aura.u_uPulse);
+  let fade = select(1.0 - smoothstep(28.0, 145.0, dist), 1.0, beam);
+  let laserBeat = select(0.85 + 0.50 * aura.u_uPulse + 0.28 * aura.u_uFftBands.y, 1.05 + 0.95 * aura.u_uPulse + 0.72 * aura.u_uFftBands.x + 0.48 * aura.u_uFftBands.z, beam);
+  let c = aura.u_baseColor * vTone * edge * along * fade * laserBeat;
   return vec4<f32>(c, 1.0);
 }`);
 
-/** Feathered dual-crest harmonic shockwave ring (`rings` batch). */
+/** Feathered triple-crest harmonic on-beat shockwave ring (`rings` batch). */
 export const RING_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
 @fragment fn fs_main(@location(0) vTone: vec3<f32>, @location(1) vUv: vec2<f32>, @location(2) vWorld: vec3<f32>, @location(3) vNormal: vec3<f32>) -> @location(0) vec4<f32> {
   let _w = vWorld;
   let _n = vNormal;
   let r = vUv.y;
-  let outerWave = exp(-a3dPow((r - 0.72) / 0.14, 2.0));
-  let innerWave = exp(-a3dPow((r - 0.30) / 0.12, 2.0)) * 0.68;
-  let shimmer = 0.88 + 0.12 * cos(vUv.x * 37.69911 + aura.u_uClock * 9.0);
-  let profile = (outerWave + innerWave) * smoothstep(0.0, 0.08, r) * (1.0 - smoothstep(0.90, 1.0, r));
-  let c = aura.u_baseColor * vTone * profile * shimmer;
+  let outerWave = exp(-a3dPow((r - 0.78) / 0.10, 2.0));
+  let midWave   = exp(-a3dPow((r - 0.50) / 0.09, 2.0)) * 0.85;
+  let innerWave = exp(-a3dPow((r - 0.24) / 0.10, 2.0)) * 0.62;
+  let spokes = 0.82 + 0.32 * a3dPow(max(abs(cos(vUv.x * 37.69911 + aura.u_uClock * 11.0)), 0.0001), 4.0) * (0.5 + aura.u_uFftBands.w);
+  let profile = (outerWave * 1.25 + midWave + innerWave) * smoothstep(0.0, 0.06, r) * (1.0 - smoothstep(0.92, 1.0, r));
+  let hotRim = mix(vTone, vec3<f32>(1.55, 1.48, 1.35), outerWave * 0.48);
+  let c = aura.u_baseColor * hotRim * profile * spokes * (1.05 + 0.45 * aura.u_uFftBands.x);
   return vec4<f32>(c, 1.0);
 }`);
 

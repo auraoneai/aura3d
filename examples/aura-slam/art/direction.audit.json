@@ -30,7 +30,7 @@
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 0.45
+        "intensity": 0.54
       },
       {
         "type": "spot",

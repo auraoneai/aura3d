@@ -10,7 +10,8 @@ import {
 import marketing from '../../../marketing/package.json';
 import {assets} from './aura-assets';
 import {buildWorkcell,cameraEye,cameraTarget,fov,joints,pathPoints,rotation} from './stage';
-import {dropDefault,duration,home,pickDefault,poseAt,validate,type Point} from './kinematics';
+import {dropDefault,duration,home,pickDefault,poseAt,solve,validate,type Point} from './kinematics';
+import {UMBILICAL_CLAMPS, UMBILICAL_JOINTS, UMBILICAL_SEGMENTS, UmbilicalHarnessSolver} from './umbilical';
 
 type Station='pick'|'drop';
 type Cycle='ready'|'running'|'paused'|'complete'|'blocked';
@@ -151,8 +152,17 @@ async function start(){
     presentation.pushActivity({agent:'aura-agent',tool:'aura.playtest',summary:'0 errors · 60 FPS · pick-and-place verified',status:'pass',durationMs:412});
   }
   const node=(id:string)=>app.nodes.require(id);
-  function applyPose(){
+  let activeJointRadians: number[] = solve(home)!;
+  const umbilical = new UmbilicalHarnessSolver(activeJointRadians);
+  function uploadUmbilical() {
+    node('umbilical-segments').setInstanceMatrices(umbilical.segmentMatrices, UMBILICAL_SEGMENTS);
+    node('umbilical-joints').setInstanceMatrices(umbilical.jointMatrices, UMBILICAL_JOINTS);
+    node('umbilical-clamps').setInstanceMatrices(umbilical.clampMatrices, UMBILICAL_CLAMPS);
+  }
+  uploadUmbilical();
+  function applyPose(dtSeconds = 1 / 60, settle = false){
     const pose=poseAt(state.cycleTime,state.pick,state.drop);
+    activeJointRadians = pose.joints;
     state.tcp=pose.tcp;state.joints=pose.joints.map(v=>v*180/Math.PI);
     state.partPosition=[...pose.partPosition];state.grip=pose.grip;state.attached=pose.attached;state.placed=pose.placed;
     state.phase=state.cycleState==='ready'?'Ready':state.cycleState==='blocked'?'Outside reach':state.cycleState==='complete'?'Complete':pose.phase;
@@ -161,6 +171,9 @@ async function start(){
     const gap=.047-.017*pose.grip;
     node('jawL').setPosition(gap,.07,0);node('jawR').setPosition(-gap,.07,0);
     node('part').setPosition(...pose.partPosition);
+    if (settle) umbilical.warmSettle(activeJointRadians, 28);
+    else umbilical.step(activeJointRadians, dtSeconds);
+    uploadUmbilical();
   }
   function editRecipe(){
     const issue=validate(state.pick,state.drop);
@@ -168,7 +181,7 @@ async function start(){
     statusLine.textContent=issue || 'Path reachable. Ready to run.';
     for(const id of stationIds)node(id).setPosition(state[id][0],0,state[id][2]);
     pathPoints(state.pick,state.drop).forEach((p,i)=>node('path-'+i).setPosition(...p));
-    applyPose();syncControls();
+    applyPose(1 / 60, true);syncControls();
   }
   fields.forEach(field=>{
     const change=()=>{
@@ -184,13 +197,13 @@ async function start(){
   // Each run is anchored to monotonic wall time. Sparse frames can skip poses
   // without stretching the programmed cycle or accumulating integration error.
   let cycleOriginMs=0;
-  function sampleRun(now:number){
+  function sampleRun(now:number, dtSeconds = 1 / 60){
     state.cycleTime=Math.min(duration,Math.max(0,(now-cycleOriginMs)/1000));
     if(state.cycleTime>=duration){
       state.cycleState='complete';state.cycleCount++;
       statusLine.textContent='Transfer complete. Replay to load a new blank.';
     }
-    applyPose();
+    applyPose(dtSeconds);
   }
   function pauseRun(message:string){
     if(state.cycleState!=='running')return;
@@ -243,11 +256,16 @@ async function start(){
   },{signal});
   canvas.addEventListener('lostpointercapture',()=>drag=null,{signal});
   let ready=false,nextSample=0;
-  app.onFrame(({frame})=>{
+  app.onFrame(({frame,dt})=>{
     state.frameCount=frame;
     if(!ready||state.status==='error')return;
     const now=performance.now();
-    if(state.cycleState==='running')sampleRun(now);
+    if(state.cycleState==='running')sampleRun(now,dt);
+    else if(state.status==='running'){
+      // Let the flexible umbilical conduit relax smoothly even after pause/stop.
+      umbilical.step(activeJointRadians,dt);
+      uploadUmbilical();
+    }
     if(now<nextSample)return;
     nextSample=now+90;
     const d=app.diagnostics();

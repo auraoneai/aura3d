@@ -47,8 +47,11 @@ import {
   SKIRT_DIMS,
   bubbleShieldSpec,
   contactSpec,
+  crystalPickupSpec,
+  dichroicGateSpec,
   driftSpec,
   hydroGlowSpec,
+  liquidMetalPulseSpec,
   mergedCloudSeaGeometry,
   mergedParallaxLayersGeometry,
   backdropPose,
@@ -353,26 +356,28 @@ export function buildWorld(options: WorldOptions): World {
   }));
 
   const road = new Batch(roadSegmentMesh(), POOL.segments, roadTones(), SCROLL_BOUNDS);
-  // 6.0 / 6.2.1 uplift: track, skirt and walls receive the shared sun shadow; tempered clearcoat preserves warm cream tone without white blowout.
-  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.04, clearcoat: 0.36, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025 }), false, true);
+  // 6.4.0 uplift: glossy reflective clearcoat runway with sky Fresnel reflections & crisp bevel specular.
+  addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.08, clearcoat: 0.86, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025, runwayGloss: true }), false, true);
   add("road-skirt", skirtMesh(), toyToonSpec([1, 1, 1], {
     rim: 0.12, clearcoat: 0.28, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
   }), false, true);
 
   const wallMeshes = [wallCellMesh(0), wallCellMesh(1), wallCellMesh(2)] as const;
   const walls = new Batch(wallMeshes[0], POOL.rows * 3, null, SCROLL_BOUNDS);
-  addBatch("walls", walls, toyToonSpec(WALL_LINEAR, { rim: 0.10, clearcoat: 0.24, fogStart: GAME_FOG_START, receiveShadow: true }), true, true);
+  // 6.4.0 uplift: refractive iridescent dichroic architectural glass panels keeping sphere/cube/cone cutouts instant to read.
+  addBatch("walls", walls, dichroicGateSpec(WALL_LINEAR, GAME_FOG_START), false, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
   addBatch("wall-contact", contact, contactSpec(0.32));
 
   const rimMeshes = [rimMesh(0), rimMesh(1), rimMesh(2)] as const;
   const rims = new Batch(rimMeshes[0], POOL.rows * 3, [1, 1, 1], SCROLL_BOUNDS);
-  addBatch("rims", rims, toyToonSpec([1, 1, 1], { tone: true, rim: 0.24, clearcoat: 0.64, fogStart: GAME_FOG_START }), false, false);
+  addBatch("rims", rims, toyToonSpec([1, 1, 1], { tone: true, rim: 0.34, clearcoat: 0.92, fogStart: GAME_FOG_START }), false, false);
 
   const tokenMeshes = [tokenMesh(0), tokenMesh(1), tokenMesh(2), tokenMesh(3)] as const;
   const tokens = new Batch(tokenMeshes[0], POOL.tokens, [1, 1, 1], SCROLL_BOUNDS);
-  addBatch("tokens", tokens, toyToonSpec([1, 1, 1], { tone: true, rim: 0.36, clearcoat: 1.0, fogStart: GAME_FOG_START }), false, false);
+  // 6.4.0 uplift: faceted dispersive crystal pickups catching prismatic rainbow rim & specular glints.
+  addBatch("tokens", tokens, crystalPickupSpec(GAME_FOG_START), false, false);
 
   // Rotating iridescent opal mini-preview inside the nearest morph pickup ring showing the next target form.
   for (const sIdx of [0, 1, 2] as const) {
@@ -432,6 +437,7 @@ export function buildWorld(options: WorldOptions): World {
   add("hydro-glow", groundQuad(2.2, 2.5), hydroGlowSpec(hexToLinear("#38e8ff"), hexToLinear(LOOK.shapes[1]!), 0.62));
   add("shield", sphereMesh(1, 24, 16), bubbleShieldSpec(hexToLinear(LOOK.tokenColors.shield), 0.52));
   add("wildcard-ring", groundQuad(2.05, 2.05), ringSpec(hexToLinear(LOOK.tokenColors.wildcard), 0.88));
+  add("morph-liquid-ring", groundQuad(4.2, 4.2), liquidMetalPulseSpec(SHAPE_LINEAR[0] as Rgb));
   add("morph-plasma", billboardQuad(2.7, 2.7), morphPlasmaSpec(MORPH_PLASMA_ATLAS));
   builder.add(
     effects.flipbook({
@@ -936,9 +942,10 @@ export function buildWorld(options: WorldOptions): World {
             .setScale(1.04 + 0.08 * Math.sin(elapsed * 6));
         }
 
-        /* 8x4 live-texture flipbook bursts (`sparks` + `ripple`) + plasma + aurora shockwave ribbon on morph / PERFECT */
+        /* 8x4 live-texture flipbook bursts (`sparks` + `ripple`) + plasma + liquid-metal morph shockwave + aurora ribbon */
         const plasmaOn = !reduced && plasmaTimer > 0 && o.phase === "playing";
         const plasmaNode = node("morph-plasma").setVisible(plasmaOn);
+        const liquidRingNode = node("morph-liquid-ring").setVisible(plasmaOn);
         const ribbonNode = node("morph-ribbon").setVisible(plasmaOn);
         const sparksFb = node("morph-sparks-fb").setVisible(plasmaOn);
         const rippleFb = node("morph-ripple-fb").setVisible(plasmaOn);
@@ -950,6 +957,11 @@ export function buildWorld(options: WorldOptions): World {
             .setScale(burstScale);
           plasmaNode.setUniform?.("progress", progress);
           plasmaNode.setUniform?.("tintColor", [...plasmaTint]);
+          liquidRingNode
+            .setPosition(p.x, 0.085, p.z)
+            .setScale(p.scale * (0.85 + 1.15 * progress));
+          liquidRingNode.setUniform?.("progress", progress);
+          liquidRingNode.setUniform?.("tintColor", [...plasmaTint]);
           sparksFb
             .setPosition(p.x, playerCenterY + 0.2, p.z + 0.08)
             .setScale(p.scale * (0.85 + 0.65 * progress));
@@ -1024,7 +1036,7 @@ export function buildWorld(options: WorldOptions): World {
 
       const batches = [road, walls, rims, tokens, particles, clouds, contact];
       const warmIds = [
-        "shield", "wildcard-ring", "hydro-glow", "morph-plasma", "morph-sparks-fb", "morph-ripple-fb",
+        "shield", "wildcard-ring", "hydro-glow", "morph-liquid-ring", "morph-plasma", "morph-sparks-fb", "morph-ripple-fb",
         "morph-preview-0", "morph-preview-1", "morph-preview-2",
         "morph-ribbon", "rival-0", "rival-1", ...PLAYER_IDS,
         ...Array.from({ length: POOL.rows }, (_, slot) => `gate-portal-${slot}`),

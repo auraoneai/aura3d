@@ -4,11 +4,11 @@ import type { Look } from "./look";
 import { DETAIL_ASSETS, DETAIL_TILES } from "./art/detail";
 import { SPRAY_FRAGMENT, SPRAY_VERTEX, SPRAY_WINDOW, sprayAmount, sprayWind } from "./art/spray";
 import {
-  BEAM_FRAGMENT, BEAM_VERTEX, BLOB_FRAGMENT, CITY_FRAGMENT, PLUME_FRAGMENT, PLUME_VERTEX, RAMP_FRAGMENT, ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STRATA_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TOWER_FRAGMENT, TOWN_FRAGMENT, TOWN_VERTEX, WATER_FRAGMENT, WATER_VERTEX
+  BEAM_FRAGMENT, BEAM_VERTEX, BLOB_FRAGMENT, CITY_FRAGMENT, PLUME_FRAGMENT, PLUME_VERTEX, RAMP_FRAGMENT, ROAD_FRAGMENT, ROAD_VERTEX, SEAGULL_FRAGMENT, SEAGULL_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, STRATA_FRAGMENT, TERRAIN_FRAGMENT, TERRAIN_VERTEX, TOWER_FRAGMENT, TOWN_FRAGMENT, TOWN_VERTEX, WATER_FRAGMENT, WATER_VERTEX
 } from "./shaders";
 import {
   BEAM_FRAGMENT_WGSL, BEAM_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, CITY_FRAGMENT_WGSL, PLUME_FRAGMENT_WGSL, PLUME_VERTEX_WGSL, RAMP_FRAGMENT_WGSL, ROAD_FRAGMENT_WGSL,
-  ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SOLID_FRAGMENT_WGSL, SPRAY_FRAGMENT_WGSL, SPRAY_VERTEX_WGSL, STRATA_FRAGMENT_WGSL, SURFACE_VERTEX_WGSL, TERRAIN_FRAGMENT_WGSL, TOWER_FRAGMENT_WGSL,
+  ROAD_VERTEX_WGSL, SEAGULL_FRAGMENT_WGSL, SEAGULL_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SOLID_FRAGMENT_WGSL, SPRAY_FRAGMENT_WGSL, SPRAY_VERTEX_WGSL, STRATA_FRAGMENT_WGSL, SURFACE_VERTEX_WGSL, TERRAIN_FRAGMENT_WGSL, TOWER_FRAGMENT_WGSL,
   TOWN_FRAGMENT_WGSL, WATER_FRAGMENT_WGSL, WORLD_VERTEX_WGSL
 } from "./shaders-wgsl";
 
@@ -150,7 +150,7 @@ void main() {
   float cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
   float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
 
-  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  vec3 sigmaA = vec3(0.44, 0.115, 0.036);
   vec3 T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
   vec3 Tv = exp(-sigmaA * (depthM / cosTv));
 
@@ -158,10 +158,10 @@ void main() {
   float caustic = cvJacobianCaustic(bedP, wt, depthM) * causticLod;
   vec3 bedCol = mix(vec3(0.62, 0.54, 0.38), shallowWater * 1.05, 0.36);
   vec3 bedLit = bedCol * (ambSky * 1.1 + sunColor * (0.42 + caustic * 0.92) * max(L.y, 0.05));
-  vec3 colScatter = mix(shallowWater, deepWater, smoothstep(0.6, 4.0, depthM));
+  vec3 colScatter = mix(shallowWater, mix(deepWater, vec3(0.010, 0.064, 0.175), 0.38), smoothstep(0.6, 4.0, depthM));
   vec3 body = bedLit * T2 + colScatter * (ambSky * 1.35 + sunColor * 0.22 * max(L.y, 0.0)) * (vec3(1.0) - Tv);
 
-  float F = 0.02 + 0.98 * pow(1.0 - cosV, 5.0);
+  float F = 0.02 + 0.98 * pow(max(1.0 - cosV, 0.0), 5.0);
   vec3 H = normalize(L + V);
   float alphaEff = clamp(sqrt(0.0028 + lost * 2.2), 0.05, 0.52);
   float a2 = alphaEff * alphaEff;
@@ -173,8 +173,9 @@ void main() {
   vec3 col = mix(body, skyCol, clamp(F * 0.72, 0.02, 0.68)) + sunColor * spec;
 
   float voro = mix(0.50, cvVoronoiEdge(p * 0.18 + vec2(wt * 0.18, -wt * 0.14), wt), foamLod);
-  float surfRing = smoothstep(0.55, 0.95, shelfMask) * smoothstep(0.32, 0.84, voro) * 0.34;
-  col = mix(col, vec3(0.95, 0.97, 0.96) * (ambSky * 1.45 + sunColor * 0.3 * max(L.y, 0.0) + 0.04), surfRing);
+  float curlWave = smoothstep(0.62, 0.94, sin(r2 * 11.0 - wt * 1.45 + voro * 2.2)) * smoothstep(0.32, 0.88, shelfMask);
+  float surfRing = clamp(smoothstep(0.52, 0.95, shelfMask) * smoothstep(0.30, 0.82, voro) * 0.42 + curlWave * 0.48, 0.0, 0.85);
+  col = mix(col, vec3(0.96, 0.98, 0.99) * (ambSky * 1.52 + sunColor * 0.34 * max(L.y, 0.0) + 0.05), surfRing);
 
   float dist = length(vWorld - cameraPosition);
   float fogF = clamp((dist - fogNear) / max(fogFar - fogNear, 1.0), 0.0, 1.0);
@@ -273,7 +274,7 @@ fn cvJacobianCaustic(q: vec2<f32>, wt: f32, depthM: f32) -> f32 {
   let cosTv = sqrt(max(1.0 - (1.0 - cosV * cosV) / 1.776889, 0.08));
   let cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
 
-  let sigmaA = vec3<f32>(0.298, 0.058, 0.044);
+  let sigmaA = vec3<f32>(0.44, 0.115, 0.036);
   let T2 = exp(-sigmaA * (depthM / cosTv + depthM / cosTs));
   let Tv = exp(-sigmaA * (depthM / cosTv));
 
@@ -281,7 +282,7 @@ fn cvJacobianCaustic(q: vec2<f32>, wt: f32, depthM: f32) -> f32 {
   let caustic = cvJacobianCaustic(bedP, wt, depthM) * causticLod;
   let bedCol = mix(vec3<f32>(0.62, 0.54, 0.38), aura.u_shallowWater * 1.05, 0.36);
   let bedLit = bedCol * (aura.u_ambSky * 1.1 + aura.u_sunColor * (0.42 + caustic * 0.92) * max(L.y, 0.05));
-  let colScatter = mix(aura.u_shallowWater, aura.u_deepWater, smoothstep(0.6, 4.0, depthM));
+  let colScatter = mix(aura.u_shallowWater, mix(aura.u_deepWater, vec3<f32>(0.010, 0.064, 0.175), 0.38), smoothstep(0.6, 4.0, depthM));
   let body = bedLit * T2 + colScatter * (aura.u_ambSky * 1.35 + aura.u_sunColor * 0.22 * max(L.y, 0.0)) * (vec3<f32>(1.0) - Tv);
 
   let F = 0.02 + 0.98 * pow(max(1.0 - cosV, 0.0), 5.0);
@@ -296,8 +297,9 @@ fn cvJacobianCaustic(q: vec2<f32>, wt: f32, depthM: f32) -> f32 {
   var col = mix(body, skyCol, clamp(F * 0.72, 0.02, 0.68)) + aura.u_sunColor * spec;
 
   let voro = mix(0.50, cvVoronoiEdge(p * 0.18 + vec2<f32>(wt * 0.18, -wt * 0.14), wt), foamLod);
-  let surfRing = smoothstep(0.55, 0.95, shelfMask) * smoothstep(0.32, 0.84, voro) * 0.34;
-  col = mix(col, vec3<f32>(0.95, 0.97, 0.96) * (aura.u_ambSky * 1.45 + aura.u_sunColor * 0.3 * max(L.y, 0.0) + vec3<f32>(0.04)), surfRing);
+  let curlWave = smoothstep(0.62, 0.94, sin(r2 * 11.0 - wt * 1.45 + voro * 2.2)) * smoothstep(0.32, 0.88, shelfMask);
+  let surfRing = clamp(smoothstep(0.52, 0.95, shelfMask) * smoothstep(0.30, 0.82, voro) * 0.42 + curlWave * 0.48, 0.0, 0.85);
+  col = mix(col, vec3<f32>(0.96, 0.98, 0.99) * (aura.u_ambSky * 1.52 + aura.u_sunColor * 0.34 * max(L.y, 0.0) + vec3<f32>(0.05)), surfRing);
 
   let dist = length(vWorld - aura.u_cameraPosition);
   let fogF = clamp((dist - aura.u_fogNear) / max(aura.u_fogFar - aura.u_fogNear, 1.0), 0.0, 1.0);
@@ -471,6 +473,14 @@ export const spraySpec = (look: Look, halfWidth: number, reducedMotion = false):
   };
 };
 
+/** 6.4.0 Soaring coastal seagulls (paired GLSL + WGSL instanced wing-flap shader). */
+export const seagullSpec = (look: Look, reducedMotion = false): CustomSpec => ({
+  glsl: { vertex: SEAGULL_VERTEX, fragment: SEAGULL_FRAGMENT },
+  wgsl: { vertex: SEAGULL_VERTEX_WGSL, fragment: SEAGULL_FRAGMENT_WGSL },
+  uniforms: { flapSpeed: f32(reducedMotion ? 1.4 : 5.4), ...atmosphereUniforms(look) },
+  side: "double"
+});
+
 /** One of each distinct program the scene uses. */
 export const allProgramSpecs = (look: Look): readonly { readonly name: string; readonly spec: CustomSpec }[] => [
   { name: "road", spec: roadSpec(look, [0.9, 0.9, 0.85], [0.2, 0.8, 0.9]) },
@@ -480,6 +490,7 @@ export const allProgramSpecs = (look: Look): readonly { readonly name: string; r
   { name: "terrain", spec: terrainSpec(look) },
   { name: "strata", spec: strataSpec(look) },
   { name: "cove-water", spec: coveWaterSpec(look) },
+  { name: "seagull", spec: seagullSpec(look) },
   { name: "solid", spec: solidSpec(look, [0.6, 0.6, 0.65], [0.1, 0.8, 0.9], 0) },
   { name: "solid-glow", spec: solidSpec(look, [0.2, 0.8, 0.9], [0.2, 0.9, 1.0], 1.4) },
   { name: "tower", spec: towerSpec(look) },

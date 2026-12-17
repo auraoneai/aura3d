@@ -109,7 +109,7 @@ import { applyGolferFit, buildGolferNodes, golferTelemetry, golferVariantFromSea
 import { sweptClubContact, type ClubContact } from "./game/contact";
 import { commitStroke } from "./game/strokeCommit";
 import { COURSE_LOOKS, contactShadowIntensity, courseFill, flagFlutterAmplitude, hasBlackSky, type LinksTier } from "./game/lighting";
-import { buildCourseRig, courseLutPreset } from "./game/lookRig";
+import { buildCourseRig, courseLutPreset, renderSunElevationDeg } from "./game/lookRig";
 import { landingVfxFor, registerLinksVfx, type LinksVfxId } from "./game/vfx";
 import { IMPACT_FOV_KICK_DEG, cupCamPose, flyoverAllowed, flyoverShots, holeOverview, tracerCamPose, wantsCupCam, wantsTracerCam } from "./game/broadcast";
 import { warmGreen } from "./game/greenWarm";
@@ -119,7 +119,13 @@ import { discOnTerrain, flatPad, ribbonAlongPath, terrainToMeshSpec, type Surfac
 import { MASK_COLOR_LIFT, TURF_SURFACES, type LinksSurfaceSlot } from "./game/turf";
 import { surfaceMarkTexture, turfTexture } from "./game/turfTextures";
 import { coverWind, groundCover } from "./game/groundCover";
-import { HORIZON_SPECS, horizonRing } from "./game/horizon";
+import {
+  HORIZON_SPECS,
+  buildCoastalSeaGeometry,
+  buildLayeredHorizonBackdrop,
+  coastalHorizonSeaSpec,
+  horizonRidgeTreeSpots
+} from "./game/horizon";
 import {
   buildPondDiscGeometry,
   coastalPondWaterSpec,
@@ -129,7 +135,11 @@ import {
   type ReflectivePond
 } from "./game/water";
 import {
+  buildBotanicalCorridorTreeBatches,
+  buildCoastalCumulusCloudsNode,
+  buildCoastalSeabirdsNode,
   buildCoursePerimeterTreeNodes,
+  buildHorizonRidgeTreeNodes,
   createCourseInteractiveGrass,
   type CourseInteractiveGrassRuntime
 } from "./game/wave3Turf";
@@ -345,35 +355,30 @@ if (turfOn) (globalThis as { __A3D_SHADOW_FIT__?: string }).__A3D_SHADOW_FIT__ =
  * the mean), its normal tile (High tier only; Low keeps the masks) and the cut-grass sheen; otherwise the 4.6.2 colour
  * and roughness. Without canvases (no DOM) the textures drop out and the colour stays.
  */
-/** 6.0 pass 2: engine grass-normal tiling (repeats per metre of uv0) and strength per mown slot. */
+/** 6.4 broadcast uplift: crisp directional grass-blade detail normal tiling per mown slot. */
 const GRASS_NORMAL: Partial<Record<LinksSurfaceSlot, { readonly scale: number; readonly strength: number }>> = {
-  firstCut: { scale: 0.8, strength: 0.6 },
-  fairway: { scale: 1, strength: 0.5 },
-  fringe: { scale: 1.6, strength: 0.42 },
-  green: { scale: 2, strength: 0.3 }
+  firstCut: { scale: 0.95, strength: 0.68 },
+  fairway: { scale: 1.15, strength: 0.56 },
+  fringe: { scale: 1.8, strength: 0.48 },
+  green: { scale: 2.2, strength: 0.36 }
 };
-/** 6.0 pass 2: albedo lift on the mown slots (the turf read too dark under the 6.0 AO and grade). */
-const GRASS_COLOR_LIFT = 1.14;
+/** 6.4 broadcast uplift (iter 2): cheerful sunlit chlorophyll lift (1.12) with luminous coastal sky fill (0.85) — zero gloom or plastic glare. */
+const GRASS_COLOR_LIFT = 1.12;
 
 function surfaceMaterial(course: CourseSpec, slot: LinksSurfaceSlot, color: string, legacyRoughness: number) {
   if (!turfOn) return material.pbr({ color, roughness: legacyRoughness });
   const s = TURF_SURFACES[course.dressing.theme][slot];
   const mask = s.mask ? turfTexture(s.mask) : null;
-  // 6.0 pass 2: the mown slots (first cut, fairway, fringe, green) take the engine's 6.0 grass-blade detail normal
-  // (`material.proceduralTextures.grass`, tiled per metre on the world-metre uv0) instead of the canvas blade tile; the
-  // canvas tile's steep relief tilted most texels away from the low sunrise key and read as dark grey-teal turf.
   const grassNormal = GRASS_NORMAL[slot];
   const normal = s.normal && presentationTier === "high" ? (s.normal.kind === "blades" && grassNormal ? material.proceduralTextures.grass(grassNormal) : turfTexture(s.normal)) : null;
   return material.physical({
     color: mask && s.mask ? shade(color, MASK_COLOR_LIFT[s.mask.kind] * (grassNormal ? GRASS_COLOR_LIFT : 1)) : grassNormal ? shade(color, GRASS_COLOR_LIFT) : color,
     roughness: s.roughness,
-    // 6.0 uplift (round 2): grass is not a mirror; at grazing view the full-strength sky IBL specular greyed the turf.
-    // Pass 2: 0.6 -> 0.8 lifts the shaded side of the blades with sky fill without the grey sheen.
-    ...(slot === "bunker" ? {} : { envMapIntensity: 0.8 }),
+    ...(slot === "bunker" ? { envMapIntensity: 0.8 } : { envMapIntensity: 0.85 }),
     ...(mask ? { texture: mask as any } : {}),
     ...(normal && s.normal ? { normal: normal as any, normalScale: grassNormal && s.normal.kind === "blades" ? 1 : s.normal.scale } : {}),
-    ...(s.sheen > 0 ? { sheen: s.sheen, sheenRoughness: slot === "green" ? 0.44 : 0.58, sheenColor: shade(color, 1.38) } : {}),
-    ...(s.clearcoat && s.clearcoat > 0 ? { clearcoat: s.clearcoat, clearcoatRoughness: s.clearcoatRoughness ?? 0.42 } : {})
+    ...(s.sheen > 0 ? { sheen: s.sheen, sheenRoughness: slot === "green" ? 0.52 : 0.64, sheenColor: shade(color, 1.24) } : {}),
+    ...(s.clearcoat && s.clearcoat > 0 ? { clearcoat: s.clearcoat, clearcoatRoughness: s.clearcoatRoughness ?? 0.44 } : {})
   });
 }
 
@@ -550,14 +555,20 @@ function buildDressingNodes(course: CourseSpec, hole: HoleSpec, terrain: HoleTer
   treeCollidersMounted = [];
   const treeSpots = courseTreeSpots(course, hole, terrain, rng);
   if (treeSpots.length > 0) {
-    const batches = idolArt
-      ? buildIdolTreeBatches(terrain, treeSpots, theme, turfOn, state.reducedMotion)
-      : buildCourseTreeBatches(terrain, treeSpots, theme, turfOn, state.reducedMotion);
+    const batches = turfOn
+      ? buildBotanicalCorridorTreeBatches(course, terrain, treeSpots, state.reducedMotion)
+      : idolArt
+        ? buildIdolTreeBatches(terrain, treeSpots, theme, turfOn, state.reducedMotion)
+        : buildCourseTreeBatches(terrain, treeSpots, theme, turfOn, state.reducedMotion);
     nodes.push(...registerTreeBatches(batches, treeSpots));
     treeCollidersMounted = treeColliders(terrain, treeSpots, theme, idolArt ? "idol" : "original");
   }
   if (turfOn) {
     nodes.push(...buildCoursePerimeterTreeNodes(course, hole, terrain, state.reducedMotion));
+    const seabirds = buildCoastalSeabirdsNode(course, hole, terrain, state.reducedMotion);
+    if (seabirds) nodes.push(seabirds);
+    const clouds = buildCoastalCumulusCloudsNode(course, hole, terrain, state.reducedMotion);
+    if (clouds) nodes.push(clouds);
   }
 
   // --- Stratified coastal / volcanic / lunar rock outcrops along rough ---
@@ -628,24 +639,94 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
 
   // --- Base heightfield (rough) + outer ground shell ---
   const base = terrainToMeshSpec(terrain, 112, 96, -0.04, surfaceUv);
+  // Carve overlapping turf vertices underneath every concave bunker bowl so coarse chords of rough, fairway, first-cut,
+  // green collar, fringe, or putting green NEVER bridge across and poke green islands through ANY fairway or green-side bunker.
+  const carveBunkerClearance = (mesh: { positions: [number, number, number][] }, depth = 0.52, pad = 1.05) => {
+    for (let vi = 0; vi < mesh.positions.length; vi += 1) {
+      const p = mesh.positions[vi]!;
+      const px = p[0];
+      const pz = p[2];
+      let drop = 0;
+      for (const b of lay.bunkers) {
+        const d = Math.hypot(px - b.center[0], pz - b.center[1]);
+        const outer = b.radius + pad;
+        if (d < outer) {
+          const inner = b.radius * 0.9;
+          const span = Math.max(0.35, outer - inner);
+          const t = d <= inner ? 1 : 1 - (d - inner) / span;
+          const s = t * t * (3 - 2 * t);
+          drop = Math.max(drop, depth * s);
+        }
+      }
+      if (drop > 0) p[1] -= drop;
+    }
+  };
+  carveBunkerClearance(base, 0.52, 1.15);
+  // On coastal St. Auroras, gently tuck the outermost 10 m rough skirt down toward sea level so the bounds rectangle
+  // never reads as a hard straight dark-green horizon bar.
+  const isCoastalLinks = course.id === "stAuroras" && turfOn;
+  if (isCoastalLinks) {
+    for (let vi = 0; vi < base.positions.length; vi += 1) {
+      const p = base.positions[vi]!;
+      const edgeDist = Math.min(
+        p[0] - terrain.bounds.minX,
+        terrain.bounds.maxX - p[0],
+        p[2] - terrain.bounds.minZ,
+        terrain.bounds.maxZ - p[2]
+      );
+      if (edgeDist < 10) {
+        const et = Math.max(0, 1 - edgeDist / 10);
+        p[1] -= 3.8 * et * et;
+      }
+    }
+  }
   nodes.push(
     geometry.custom(base, { name: "terrain-rough", material: surfaceMaterial(course, "rough", pal.rough, 0.92), castShadow: false })
   );
-  const outerY = Math.min(terrain.tee[1], terrain.cup[1]) - 6;
+  const outerY = Math.min(terrain.tee[1], terrain.cup[1]) - (isCoastalLinks ? 12 : 6);
   nodes.push(
     primitives.plane({ name: "outer-ground", size: [terrain.bounds.maxX * 4, terrain.bounds.maxZ * 4, 1], material: material.pbr({ color: theme4(course) === "lunar" ? "#43454c" : theme4(course) === "volcanic" ? "#2e2a26" : pal.rough, roughness: 0.96 }), castShadow: false }).position(0, outerY, (terrain.bounds.minZ + terrain.bounds.maxZ) / 2)
   );
 
-  // --- GU47 phase 4: the distant landform ring (dune ridges, wooded rise, crater walls); one draw, GU47 look only ---
+  const lookRow = COURSE_LOOKS[course.id];
+  const sunAz = (lookRow.sun.azimuthDeg * Math.PI) / 180;
+  const sunEl = (renderSunElevationDeg(lookRow) * Math.PI) / 180;
+  const sunDirVec: [number, number, number] = [Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)];
+
+  // --- 6.4 geological headland horizon backdrop (stratified cliffs, heather slopes, misty far range, coastal sea & ridge pines) ---
   const horizon = turfOn ? HORIZON_SPECS[course.id] : undefined;
   if (horizon) {
+    const horizonNormalKind = course.id === "cinderRim" ? "basalt" : course.id === "mareCourse" ? "regolith" : "clumps";
+    const horizonNormal = presentationTier === "high" ? turfTexture({ kind: horizonNormalKind, tileMetres: 14 }) : null;
     nodes.push(
-      geometry.custom(horizonRing(terrain, horizon), {
+      geometry.custom(buildLayeredHorizonBackdrop(course.id, terrain, horizon), {
         name: "horizon-landforms",
-        material: material.pbr({ color: horizon.color, roughness: horizon.roughness, doubleSided: true } as any),
-        castShadow: false
+        material: material.physical({
+          color: "#ffffff",
+          vertexColors: "on",
+          roughness: horizon.roughness,
+          envMapIntensity: 0.65,
+          ...(horizonNormal ? { normal: horizonNormal as any, normalScale: 0.85 } : {}),
+          doubleSided: true
+        } as any),
+        castShadow: false,
+        receiveShadow: false
       })
     );
+    if (course.id === "stAuroras") {
+      nodes.push(
+        geometry.custom(buildCoastalSeaGeometry(terrain, horizon), {
+          name: "coastal-horizon-sea",
+          material: material.custom(coastalHorizonSeaSpec({ sunDir: sunDirVec, reducedMotion: state.reducedMotion }) as any),
+          castShadow: false,
+          receiveShadow: false
+        })
+      );
+    }
+    const ridgeSpots = horizonRidgeTreeSpots(course.id, terrain, horizon);
+    if (ridgeSpots.length > 0) {
+      nodes.push(...buildHorizonRidgeTreeNodes(course, ridgeSpots, state.reducedMotion));
+    }
   }
 
   // --- LINKS-09 ground cover (GU47 only): two instanced draws in the rough, the theme's tufts and its colour note ---
@@ -729,22 +810,28 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
   // --- Fairway ribbon (first-cut collar + two mow stripes) ---
   // (LINKS-05: on the GU47 look the mow stripes are the fairway's mask, banded across the line of play, so the
   // longitudinal stripe ribbon `fairway-b` is gone: one draw fewer)
-  const fairEdge = ribbonAlongPath(terrain, lay.path, lay.fairwayWidth / 2 + 1.7, 0.022, undefined, undefined, surfaceUv);
-  const fairA = ribbonAlongPath(terrain, lay.path, lay.fairwayWidth / 2, 0.035, undefined, undefined, surfaceUv);
+  const fairEdge = ribbonAlongPath(terrain, lay.path, lay.fairwayWidth / 2 + 1.7, 0.022, 2.5, 15, surfaceUv);
+  const fairA = ribbonAlongPath(terrain, lay.path, lay.fairwayWidth / 2, 0.035, 2.5, 15, surfaceUv);
+  carveBunkerClearance(fairEdge, 0.52, 0.9);
+  carveBunkerClearance(fairA, 0.52, 0.75);
   nodes.push(
     geometry.custom(fairEdge, { name: "fairway-first-cut", material: surfaceMaterial(course, "firstCut", shade(pal.fairway, 0.8), 0.9), ...overlayShadow }),
     geometry.custom(fairA, { name: "fairway-a", material: surfaceMaterial(course, "fairway", pal.fairway, 0.84), ...overlayShadow })
   );
   if (!turfOn) {
     const fairB = ribbonAlongPath(terrain, lay.path, lay.fairwayWidth / 2 - 3.2, 0.05);
+    carveBunkerClearance(fairB, 0.52, 0.65);
     nodes.push(geometry.custom(fairB, { name: "fairway-b", material: material.pbr({ color: shade(pal.fairway, 1.22), roughness: 0.82 }), castShadow: false }));
   }
 
   // --- Green + collar + fringe ---
   const [gx, gz] = [terrain.cup[0], terrain.cup[2]];
-  const collar = discOnTerrain(terrain, gx, gz, lay.greenRadius + 4.4, 0.045, 36, lay.greenRadius + 2.3, surfaceUv);
-  const green = discOnTerrain(terrain, gx, gz, lay.greenRadius, 0.065, 36, 0, surfaceUv);
-  const fringe = discOnTerrain(terrain, gx, gz, lay.greenRadius + 2.5, 0.055, 36, lay.greenRadius * 0.96, surfaceUv);
+  const collar = discOnTerrain(terrain, gx, gz, lay.greenRadius + 4.4, 0.045, 72, lay.greenRadius + 2.3, surfaceUv);
+  const green = discOnTerrain(terrain, gx, gz, lay.greenRadius, 0.065, 64, 0, surfaceUv);
+  const fringe = discOnTerrain(terrain, gx, gz, lay.greenRadius + 2.5, 0.055, 72, lay.greenRadius * 0.96, surfaceUv);
+  carveBunkerClearance(collar, 0.54, 0.85);
+  carveBunkerClearance(fringe, 0.54, 0.65);
+  carveBunkerClearance(green, 0.5, 0.35);
   nodes.push(
     geometry.custom(collar, { name: "green-collar", material: surfaceMaterial(course, "firstCut", shade(pal.fringe, 0.82), 0.88), ...overlayShadow }),
     geometry.custom(fringe, { name: "fringe", material: surfaceMaterial(course, "fringe", pal.fringe, 0.85), ...overlayShadow }),
@@ -796,19 +883,48 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     }
   }
 
-  // --- Bunkers (merged sand bowls + merged grass lips -> 2 draws instead of 2*N + coastal marram eyebrows) ---
+  // --- Bunkers (high-resolution 7-ring sculpted sand bowls + crisp beveled turf-sand lips + coastal marram eyebrows) ---
+  const buildSculptedBunkerBowlSpec = (bx: number, bz: number, radius: number, lift: number, segs = 36) => {
+    const positions: [number, number, number][] = [];
+    const normals: [number, number, number][] = [];
+    const uvs: [number, number][] = [];
+    const indices: number[] = [];
+    const rings = [0, 0.2, 0.4, 0.6, 0.78, 0.92, 1.0].map((f) => radius * f);
+    for (const r of rings) {
+      for (let s = 0; s <= segs; s += 1) {
+        const a = (s / segs) * Math.PI * 2;
+        const x = bx + Math.cos(a) * r;
+        const z = bz + Math.sin(a) * r;
+        const [sx, sz] = terrain.slope(x, z);
+        const inv = 1 / Math.hypot(sx, 1, sz);
+        positions.push([x, terrain.height(x, z) + lift, z]);
+        normals.push([-sx * inv, inv, -sz * inv]);
+        uvs.push(surfaceUv === "metres" ? [x, z] : [0.5 + (Math.cos(a) * r) / (radius * 2), 0.5 + (Math.sin(a) * r) / (radius * 2)]);
+      }
+    }
+    const stride = segs + 1;
+    for (let ri = 0; ri < rings.length - 1; ri += 1) {
+      const baseA = ri * stride;
+      const baseB = (ri + 1) * stride;
+      for (let s = 0; s < segs; s += 1) {
+        const a0 = baseA + s, a1 = baseA + s + 1, b0 = baseB + s, b1 = baseB + s + 1;
+        indices.push(a0, a1, b0, a1, b1, b0);
+      }
+    }
+    return { kind: "aura-custom-geometry" as const, positions, normals, uvs, indices };
+  };
   const bunkerEyebrowTransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
   const bunkerBowlSpecs: ReturnType<typeof discOnTerrain>[] = [];
   const bunkerLipSpecs: ReturnType<typeof discOnTerrain>[] = [];
   lay.bunkers.forEach((b, i) => {
-    bunkerBowlSpecs.push(discOnTerrain(terrain, b.center[0], b.center[1], b.radius, 0.09, 28, 0, surfaceUv));
-    bunkerLipSpecs.push(discOnTerrain(terrain, b.center[0], b.center[1], b.radius + 0.72, 0.075, 28, b.radius * 0.92));
-    if (turfOn && course.dressing.theme === "dunes" && presentationTier === "high" && i < 4) {
-      for (let k = 0; k < 4; k++) {
-        const ang = terrain.lineYaw - 0.55 + k * 0.36 + i * 0.4;
-        const rx = b.center[0] + Math.sin(ang) * (b.radius + 0.68);
-        const rz = b.center[1] + Math.cos(ang) * (b.radius + 0.68);
-        const sc = 0.72 + ((i + k) % 3) * 0.12;
+    bunkerBowlSpecs.push(buildSculptedBunkerBowlSpec(b.center[0], b.center[1], b.radius, 0.105, 36));
+    bunkerLipSpecs.push(discOnTerrain(terrain, b.center[0], b.center[1], b.radius + 1.15, 0.088, 36, b.radius * 0.94));
+    if (turfOn && course.dressing.theme === "dunes" && presentationTier === "high" && i < 6) {
+      for (let k = 0; k < 5; k++) {
+        const ang = terrain.lineYaw - 0.65 + k * 0.34 + i * 0.4;
+        const rx = b.center[0] + Math.sin(ang) * (b.radius + 0.85);
+        const rz = b.center[1] + Math.cos(ang) * (b.radius + 0.85);
+        const sc = 0.76 + ((i + k) % 3) * 0.14;
         bunkerEyebrowTransforms.push({
           position: [rx, terrain.height(rx, rz) - 0.03, rz],
           rotation: [0, ang * 1.7, 0],
@@ -821,12 +937,12 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     nodes.push(
       geometry.custom(mergeTerrainDiscSpecs(bunkerLipSpecs), {
         name: "bunker-lips",
-        material: material.physical({ color: shade(pal.sand, 0.62), roughness: 0.94 }),
+        material: material.physical({ color: shade(pal.sand, 0.56), roughness: 0.95, envMapIntensity: 0.6 }),
         ...overlayShadow
       }),
       geometry.custom(mergeTerrainDiscSpecs(bunkerBowlSpecs), {
         name: "bunkers-sand",
-        material: surfaceMaterial(course, "bunker", shade(pal.sand, 1.08), 0.84),
+        material: surfaceMaterial(course, "bunker", shade(pal.sand, 1.04), 0.88),
         ...overlayShadow
       })
     );
@@ -835,19 +951,15 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     nodes.push(buildDuneMarramBatch("bunker-eyebrow-marram", bunkerEyebrowTransforms));
   }
 
-  // --- Water (dark wet bank, deep bed rim, then Sierra world.water reflecting ponds or shimmering coastal fallback) ---
+  // --- Water (darkened wet shoreline bank, deep bed rim, then Sierra world.water reflecting ponds or shimmering coastal fallback) ---
   activePondWaters = [];
   const reflecting = reflectivePonds(terrain, hole, course.dressing.theme, { tier: presentationTier, look: lookMode });
   const lava = lookMode !== "original" && theme4(course) === "volcanic" ? material.custom(lavaSpec(state.reducedMotion) as any) : null;
-  const lookSun = COURSE_LOOKS[course.id].sun;
-  const sunAz = (lookSun.azimuthDeg * Math.PI) / 180;
-  const sunEl = (lookSun.elevationDeg * Math.PI) / 180;
-  const sunDirVec: [number, number, number] = [Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)];
   const coastalPondMat = !lava
     ? material.custom(
         coastalPondWaterSpec({
-          deepColor: hexLinearRgb(shade(pal.water, 0.34)),
-          shallowColor: hexLinearRgb(shade(pal.water, 1.38)),
+          deepColor: hexLinearRgb(shade(pal.water, 0.28)),
+          shallowColor: hexLinearRgb(shade(pal.water, 1.36)),
           sunDir: sunDirVec,
           reducedMotion: state.reducedMotion,
           isNight
@@ -868,16 +980,16 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     const pond = reflecting.find((p) => p.index === i);
     if (pond) {
       nodes.push(
-        geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.56), roughness: 0.94 }), castShadow: false }),
-        primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.28), roughness: 0.45, metalness: 0.1 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
+        geometry.custom(bank, { name: `pond-bank-${i}`, material: material.physical({ color: shade(pal.rough, 0.38), roughness: 0.42, envMapIntensity: 0.9 }), castShadow: false }),
+        primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.22), roughness: 0.36, metalness: 0.12 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
         registerPondWater(pond, world.water(pondWaterOptions(pond, pal.water, state.reducedMotion))) as any
       );
       return;
     }
     const waterDisc = buildPondDiscGeometry(pondDiameter * 0.5);
     nodes.push(
-      geometry.custom(bank, { name: `pond-bank-${i}`, material: material.pbr({ color: shade(pal.rough, 0.56), roughness: 0.94 }), castShadow: false }),
-      primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.28), roughness: 0.45, metalness: 0.1 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
+      geometry.custom(bank, { name: `pond-bank-${i}`, material: material.physical({ color: shade(pal.rough, 0.38), roughness: 0.42, envMapIntensity: 0.9 }), castShadow: false }),
+      primitives.cylinder({ name: `pond-rim-${i}`, size: [rimDiameter, 0.06, rimDiameter], material: material.pbr({ color: shade(pal.water, 0.22), roughness: 0.36, metalness: 0.12 }), castShadow: false }).position(w.center[0], y - 0.06, w.center[1]),
       geometry.custom(waterDisc, { name: `pond-${i}`, material: coastalPondMat!, castShadow: false, receiveShadow: true }).position(w.center[0], y + 0.03, w.center[1])
     );
   });
@@ -976,12 +1088,18 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
     .background(rig.background);
 }
 
+/** Camera clip range: engine defaults to `far: 100`, which clipped Hole 1's far fairway, clubhouse, coastal headlands & sea! */
+const LINKS_CAMERA_NEAR = 0.15;
+const LINKS_CAMERA_FAR = 2200;
+
 /** The hole's opening camera (the address cam takes over on the first frame). */
 function holeOpeningCamera(terrain: HoleTerrain) {
   return camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"),
     position: [terrain.tee[0] - 2.0, terrain.tee[1] + 5.8, terrain.tee[2] - 8.6],
     target: [terrain.tee[0] + Math.sin(terrain.lineYaw) * 40, terrain.tee[1] + 0.5, terrain.tee[2] + Math.cos(terrain.lineYaw) * 40],
-    fov: 40
+    fov: 40,
+    near: LINKS_CAMERA_NEAR,
+    far: LINKS_CAMERA_FAR
   });
 }
 
@@ -1377,7 +1495,9 @@ function camApply(): void {
   (auraApp as any)?.camera?.setPose?.({
     position: [cam.eye[0] + sx, cam.eye[1] + sy, cam.eye[2]],
     target: cam.target,
-    fov: clamp(cam.fov + df, 24, 68)
+    fov: clamp(cam.fov + df, 24, 68),
+    near: LINKS_CAMERA_NEAR,
+    far: LINKS_CAMERA_FAR
   });
 }
 
@@ -1413,7 +1533,7 @@ async function warmHoleOverview(): Promise<void> {
   const current = () => !signal.aborted && revision === warmRevision && mounted === mountedHoleSig;
   const settle = () => warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 });
   try {
-    app.camera.setPose(overview, { cut: true });
+    app.camera.setPose({ ...overview, near: LINKS_CAMERA_NEAR, far: LINKS_CAMERA_FAR }, { cut: true });
     setBroadcastDof(presentationTier === "high", overview.position[1] - overview.target[1]);
     markers.forEach((handle, index) => {
       const x = terrain.cup[0] + index % 6 - 2;
@@ -1432,7 +1552,7 @@ async function warmHoleOverview(): Promise<void> {
     if (current()) {
       for (const handle of markers) handle?.setScale(HIDDEN_SCALE).setVisible(false);
       setBroadcastDof(false);
-      app.camera.setPose({ position: [...cam.eye], target: [...cam.target], fov: cam.fov, up: [0, 1, 0] }, { cut: true });
+      app.camera.setPose({ position: [...cam.eye], target: [...cam.target], fov: cam.fov, up: [0, 1, 0], near: LINKS_CAMERA_NEAR, far: LINKS_CAMERA_FAR }, { cut: true });
     }
   }
 }

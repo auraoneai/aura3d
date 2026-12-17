@@ -169,12 +169,16 @@ void main() {
   float along = dot(dl, carDir);
   float side = dl.x * carDir.y - dl.y * carDir.x;
   float beam = smoothstep(0.5, 4.0, along) * exp(-along / 44.0) * exp(-sq(side / (1.5 + along * 0.2))) * beamAmt;
-  // tail-lamp pool: ?look=original keeps today's 7 m pool with a hard edge at the bumper (tailSoft 0); the GU47 looks draw a
-  // short soft glow that fades in behind the bumper (phase 3: the hard-edged pool read as a red/purple slab to the frame edge)
+  // tail-lamp pool: ?look=original keeps today's 7 m pool with a hard edge at the bumper (tailSoft 0); the GU47 looks draw
+  // subtle dual-lamp golden-ruby taillight halation kissing the damp coastal asphalt behind the roadster.
+  float dualLobe = 0.58 * (exp(-sq((side - 0.64) / 0.54)) + exp(-sq((side + 0.64) / 0.54))) + 0.32 * exp(-sq(side / 1.12));
   float tail = (tailSoft > 0.5
-    ? (1.0 - smoothstep(-2.8, -1.6, along)) * exp(min(along + 2.2, 0.0) / 2.4) * exp(-sq(side / 1.15))
+    ? (1.0 - smoothstep(-2.8, -1.55, along)) * exp(min(along + 2.1, 0.0) / 2.65) * dualLobe
     : step(along, 0.0) * exp(along / 7.0) * exp(-sq(side / 2.2))) * beamAmt * tailAmt;
-  emis += albedo * vec3(1.0, 0.92, 0.75) * beam * 2.6 + vec3(1.0, 0.1, 0.05) * tail * 0.5;
+  vec3 tailTint = tailSoft > 0.5
+    ? mix(vec3(1.0, 0.16, 0.06), vec3(1.0, 0.56, 0.16), 0.38 * exp(-abs(along + 2.2) * 0.45))
+    : vec3(1.0, 0.1, 0.05);
+  emis += albedo * vec3(1.0, 0.92, 0.75) * beam * 2.6 + tailTint * tail * 0.58;
   // GU47 phase 3 (Halo, lampPool > 0): mercury street-lamp pools under the poles (every 64 m from s = 90, alternating
   // sides) plus a faint city-glow wash, so the asphalt behind the car reads at blue hour; 0 elsewhere and on ?look=original
   float dLamp = mod(arc - 90.0 + 32.0, 64.0) - 32.0;
@@ -273,49 +277,54 @@ void main() {
   float causticLod = 1.0 - smoothstep(0.35, 3.2, foot);
   float foamLod = 1.0 - smoothstep(0.45, 4.5, foot);
 
-  // Dual-band Sierra directional ocean swells (5 macro swells + 3 capillary wind wavelets)
+  // Dual-band animated coastal wind swells (wind-driven trochoidal swells + skewed cross-swells + capillary ripples)
+  vec2 wdir = normalize(windVec + vec2(1e-4, 0.0));
+  vec2 wperp = vec2(-wdir.y, wdir.x);
   vec2 g = vec2(0.0);
   float lost = 0.0;
   float crest = 0.0;
-  vec2 pw = p + 6.5 * vec2(sin(p.y * 0.019 + u_time * 0.05), cos(p.x * 0.016 - u_time * 0.04));
+  vec2 pw = p + 7.5 * vec2(sin(p.y * 0.017 + u_time * 0.06), cos(p.x * 0.015 - u_time * 0.05));
   for (int i = 0; i < 8; i++) {
     float fi = float(i);
-    float wl = 165.0 / pow(1.76, fi);
-    float ang = 0.35 + fi * 2.399963;
+    float wl = 152.0 / pow(1.72, fi);
+    float ang = atan(wdir.y, wdir.x) + (fi < 2.5 ? (fi - 1.0) * 0.34 : 0.48 + fi * 2.399963);
     vec2 dir = vec2(cos(ang), sin(ang));
     float k = 6.2831853 / wl;
-    float w = sqrt(9.81 * k) * mix(0.52, 0.70, step(4.5, fi));
-    float steep = (0.019 + 0.0058 * fi) * 6.2831853 * 0.50;
-    float vis = smoothstep(foot * 2.8, foot * 9.5, wl);
-    float ph = k * dot(dir, pw) + w * u_time + fi * 2.1;
+    float w = sqrt(9.81 * k) * mix(0.58, 0.76, step(4.5, fi));
+    float steep = (0.024 + 0.0064 * fi) * 6.2831853 * 0.50;
+    float vis = smoothstep(foot * 2.6, foot * 9.0, wl);
+    float ph = k * dot(dir, pw) - w * u_time + fi * 2.17;
     float s = sin(ph);
     float c = cos(ph);
-    g += dir * (steep * c * exp(s * 0.28 - 0.14)) * vis;
+    g += dir * (steep * c * exp(s * 0.38 - 0.16)) * vis;
     lost += (1.0 - vis) * 0.5 * steep * steep;
-    crest += s * vis * 0.14;
+    crest += s * vis * 0.16;
   }
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
   float ndv = clamp(dot(N, V), 0.05, 1.0);
   // Physical Schlick Fresnel (F0 = 0.02 for n = 1.333)
-  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  float F = 0.02 + 0.98 * pow(max(1.0 - ndv, 0.0), 5.0);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y) + 0.005;
   R = normalize(R);
   vec3 reflected = skyAt(R);
 
   // Variance-preserving GGX golden coastal sun glitter + warm azimuth path
-  float alpha = clamp(sqrt(0.0024 + lost * 2.1 + sq(foot / max(dist, 1.0)) * 3.0), 0.06, 0.58);
+  float alpha = clamp(sqrt(0.0022 + lost * 2.1 + sq(foot / max(dist, 1.0)) * 3.0), 0.055, 0.56);
   vec3 H = normalize(sunDir + V);
   float sunVis = max(sunDir.y + 0.15, 0.0);
-  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.48 * sunVis;
+  float glitter = ggx(max(dot(N, H), 0.0), alpha) * F * 0.52 * sunVis;
   vec3 Rg = reflect(-V, N);
   float path = pow(max(dot(Rg, sunDir), 0.0), 48.0) * min(whitecaps * 1.4, 1.0) * max(sunDir.y + 0.12, 0.0);
   vec3 sunSpec = sunColor * (min(glitter, 22.0) + path * 0.95);
 
-  // Sierra measured two-way Beer-Lambert coastal ocean optics (n = 1.333)
-  float shoal = smoothstep(0.40, 0.80, rhFbm(p * 0.0032 + 3.7)) * min(whitecaps * 2.0, 1.0);
-  float depthM = mix(16.0, 0.55, pow(clamp(shoal, 0.0, 1.0), 1.15));
-  vec3 sigmaA = vec3(0.298, 0.058, 0.044);
+  // Deep physical depth-absorbed sapphire coastal ocean optics (n = 1.333, Beer-Lambert absorption)
+  float shoalNoise = rhFbm(p * 0.0034 + vec2(3.7, 1.9));
+  float shoreShelf = smoothstep(0.36, 0.78, shoalNoise + 0.14 * sin(dot(p, wperp) * 0.0085));
+  float shoal = shoreShelf * min(whitecaps * 2.0, 1.0);
+  float depthM = mix(22.0, 0.42, pow(clamp(shoal, 0.0, 1.0), 1.18));
+  // Physical clear marine water absorption (strong red/mid-green attenuation -> rich sapphire blue at depth)
+  vec3 sigmaA = vec3(0.44, 0.115, 0.036);
   float cosS = clamp(max(sunDir.y, 0.15), 0.15, 1.0);
   float cosTv = sqrt(max(1.0 - (1.0 - ndv * ndv) / 1.776889, 0.08));
   float cosTs = sqrt(max(1.0 - (1.0 - cosS * cosS) / 1.776889, 0.08));
@@ -325,30 +334,39 @@ void main() {
   // Refracted golden coastal shoal reef + true Jacobian optical focusing caustics
   vec2 bedP = p - N.xz * (min(depthM, 4.0) * 0.25) - sunDir.xz * (min(depthM, 4.0) * 0.28);
   float caustic = rhJacobianCaustic(bedP, u_time, depthM) * shoal * causticLod;
-  vec3 shoalBed = mix(vec3(0.56, 0.48, 0.34), shallowWater * 1.1, 0.38);
-  vec3 bedLit = shoalBed * (ambSky * 1.15 + sunColor * (0.34 + caustic * 0.85) * max(sunDir.y, 0.05));
+  vec3 shoalBed = mix(vec3(0.60, 0.52, 0.36), shallowWater * 1.15, 0.40);
+  vec3 bedLit = shoalBed * (ambSky * 1.15 + sunColor * (0.38 + caustic * 0.92) * max(sunDir.y, 0.05));
 
-  // Diffuse skylight column backscatter + backlit turquoise wave-crest subsurface translucency
-  float depthMix = clamp(0.45 + crest * 1.2, 0.0, 1.0);
-  vec3 colScatter = mix(deepWater, shallowWater, clamp(depthMix * 0.45 + shoal * 0.65, 0.0, 1.0));
-  float sss = pow(clamp(dot(-V, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.15, 0.75, crest) * 0.56;
+  // Rich sapphire deep-water column backscatter + turquoise shallow scatter + backlit wave-crest translucency
+  vec3 sapphireDeep = mix(deepWater, vec3(0.010, 0.064, 0.175), 0.42 * (1.0 - nightAmt));
+  vec3 turquoiseShallow = mix(shallowWater, vec3(0.04, 0.32, 0.38), 0.26 * (1.0 - nightAmt));
+  float depthMix = clamp(0.32 + crest * 1.15, 0.0, 1.0);
+  vec3 colScatter = mix(sapphireDeep, turquoiseShallow, clamp(depthMix * 0.36 + shoal * 0.72, 0.0, 1.0));
+  float sss = pow(clamp(dot(-V, sunDir), 0.0, 1.0), 3.0) * smoothstep(-0.10, 0.72, crest) * 0.64;
   vec3 lit = bedLit * T2
-    + colScatter * (ambSky * 1.48 + sunColor * 0.24 * max(sunDir.y, 0.0)) * (vec3(1.0) - Tv)
-    + shallowWater * sunColor * (sss * 0.38);
+    + colScatter * (ambSky * 1.45 + sunColor * 0.24 * max(sunDir.y, 0.0)) * (vec3(1.0) - Tv)
+    + turquoiseShallow * sunColor * (sss * 0.44);
 
-  vec3 col = mix(lit, reflected, clamp(F, 0.0, 0.96)) + sunSpec;
+  vec3 col = mix(lit, reflected, clamp(F * 0.90, 0.0, 0.92)) + sunSpec;
 
-  // Organic Voronoi bubble-edge wind whitecaps + shoreward coastal surf foam, footprint-LOD faded
+  // Curling shore breakers, frothy lacy Voronoi beach foam & open-sea wind whitecaps (footprint-LOD faded)
   if (whitecaps > 0.0) {
-    vec2 wdir = normalize(windVec + vec2(1e-4, 0.0));
-    vec2 fq = vec2(dot(p, wdir) * 0.05, dot(p, vec2(-wdir.y, wdir.x)) * 0.14) + windVec * u_time * 0.02;
-    float voro = mix(0.54, rhVoronoiEdge(p * 0.12 + windVec * u_time * 0.04, u_time), foamLod);
-    float caps = smoothstep(0.56, 0.84, rhFbm(fq) + crest * 0.55) * (0.55 + 0.45 * voro);
-    float breaker = smoothstep(0.72, 0.94, sin(dot(p, wdir) * 0.042 - u_time * 1.15 + rhNoise(p * 0.016) * 3.0)) * shoal * (0.45 + 0.55 * voro) * 0.72;
-    caps = clamp(caps + breaker, 0.0, 1.0) * clamp(9.0 / (foot * 36.0 + 1.0), 0.15, 1.0);
-    vec3 foamLit = vec3(0.95, 0.96, 0.94) * (ambSky * 1.58 + sunColor * 0.34 * max(sunDir.y, 0.0) + 0.04);
-    col = mix(col, foamLit, caps * whitecaps * 0.88);
-    alpha = mix(alpha, 0.85, caps * whitecaps);
+    vec2 fq = vec2(dot(p, wdir) * 0.048, dot(p, wperp) * 0.13) + windVec * u_time * 0.022;
+    float voro = mix(0.52, rhVoronoiEdge(p * 0.13 + windVec * u_time * 0.045, u_time), foamLod);
+    float fineLace = mix(0.45, rhVoronoiEdge(p * 0.32 - windVec * u_time * 0.03, u_time * 1.3), foamLod);
+    float caps = smoothstep(0.54, 0.82, rhFbm(fq) + crest * 0.62) * (0.52 + 0.48 * voro);
+    // Curling shoreward breaker trains rolling across the coastal shelf
+    float rollWarp = rhNoise(p * 0.015 + vec2(u_time * 0.04, 0.0)) * 3.6 + rhNoise(p * 0.045) * 1.1;
+    float breakerPhase = dot(p, wdir) * 0.056 - u_time * 1.38 + rollWarp;
+    float sBreak = sin(breakerPhase);
+    float curlLip = smoothstep(0.68, 0.94, sBreak) * smoothstep(0.18, 0.72, shoal);
+    float surfTrail = smoothstep(0.10, 0.74, sin(breakerPhase - 0.85)) * smoothstep(0.32, 0.88, shoal) * (0.35 + 0.65 * fineLace);
+    float beachWash = smoothstep(0.62, 0.96, shoal) * (0.42 + 0.58 * voro) * (0.65 + 0.35 * sin(u_time * 1.1 + dot(p, wperp) * 0.03));
+    float surf = clamp(curlLip * (0.65 + 0.35 * voro) * 0.95 + surfTrail * 0.55 + beachWash * 0.72, 0.0, 1.0);
+    caps = clamp(caps * 0.78 + surf, 0.0, 1.0) * clamp(10.0 / (foot * 34.0 + 1.0), 0.16, 1.0);
+    vec3 foamLit = vec3(0.96, 0.98, 0.99) * (ambSky * 1.62 + sunColor * (0.38 + curlLip * 0.28) * max(sunDir.y, 0.0) + 0.05);
+    col = mix(col, foamLit, caps * whitecaps * 0.92);
+    alpha = mix(alpha, 0.88, caps * whitecaps);
   }
   // 6.0 per-pixel SSR guides (a3d_ssr): roughness from the GGX width above, water F0.
   a3dWriteSsrMaterial(N, vWorld, sqrt(alpha), 0.0, vec3(0.02));
@@ -411,7 +429,7 @@ void main() {
   if (mountainAmt > 0.0 && v.y > -0.02) {
     float az = atan(v.x, v.z);
     float ridge = 0.018 + 0.05 * rhFbm(vec2(az * 1.9, 3.0)) + 0.025 * rhFbm(vec2(az * 6.0, 9.0));
-    float edge = smoothstep(ridge + 0.002, ridge - 0.002, v.y);
+    float edge = 1.0 - smoothstep(ridge - 0.002, ridge + 0.002, v.y);
     vec3 rock = mix(horizonColor, zenithColor * 0.7, 0.45) * mix(0.8, 1.15, rhFbm(vec2(az * 9.0, v.y * 40.0)));
     col = mix(col, rock, edge * mountainAmt * (1.0 - smoothstep(0.0, 0.12, v.y - ridge) ));
   }
@@ -465,6 +483,23 @@ void main() {
   gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
 }`;
 
+const hexCliffChunk = /* glsl */ `
+// Crisp non-repeating hexagonal fracture lattice for stratified coastal cliffs (tone, crevice edge, slope).
+vec3 rhHexCliff(vec2 p) {
+  vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = mod(p, r) - h;
+  vec2 b = mod(p - h, r) - h;
+  vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 id = floor(p - gv + 0.5);
+  float edgeDist = 0.5 - max(abs(gv.x), dot(abs(gv), normalize(r)));
+  float tone = rhHash(id * 1.37 + vec2(4.2, 9.7));
+  float edge = smoothstep(0.015, 0.12, edgeDist);
+  float slope = clamp(gv.x * 2.4, -1.0, 1.0) * (rhHash(id + vec2(17.1, 3.3)) - 0.5) * 2.0;
+  return vec3(tone, edge, slope);
+}
+`;
+
 export const TERRAIN_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
 in vec3 vNormal;
@@ -472,6 +507,7 @@ in vec3 vWorld;
 out vec4 outColor;
 ${ATMOS}
 ${detailChunk}
+${hexCliffChunk}
 void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 N = normalize(vNormal);
@@ -487,13 +523,26 @@ void main() {
   float fade = 1.0 - smoothstep(0.5, 6.0, foot);
   float blotch = rhFbm(vWorld.xz * 0.024 + vWorld.y * 0.015);
   float warp = rhFbm(vec2(vWorld.x * 0.018 + vWorld.z * 0.015, vWorld.y * 0.045));
-  float layerCoord = vWorld.y * 0.28 + warp * 2.2 + blotch * 0.85;
+  float layerCoord = vWorld.y * 0.30 + warp * 2.2 + blotch * 0.85;
   float within = fract(layerCoord);
   float strata = 0.5 + 0.5 * sin(layerCoord * 6.2831853);
-  float bands = smoothstep(0.24, 0.76, strata);
-  float seamMask = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
-  vec3 rock = mix(rockA, rockB, clamp(bands * 0.62 + blotch * 0.42 - 0.06, 0.0, 1.0));
-  rock *= mix(0.68, 1.0, mix(1.0, seamMask, fade * 0.75));
+  float bands = smoothstep(0.22, 0.78, strata);
+  float seamMask = smoothstep(0.0, 0.09, within) * (1.0 - smoothstep(0.91, 1.0, within));
+
+  // Crisp 2-scale hexagonal rock-cleavage noise projected on steep cliff faces (zero grid repetition)
+  vec2 cliffProj = abs(N.x) > abs(N.z) ? vec2(vWorld.z, vWorld.y * 1.15) : vec2(vWorld.x, vWorld.y * 1.15);
+  vec2 cliffWarp = vec2(rhNoise(cliffProj * 0.09), rhNoise(cliffProj * 0.09 + 7.3)) - 0.5;
+  vec3 hexMacro = rhHexCliff(cliffProj * 0.16 + cliffWarp * 0.55);
+  vec3 hexMicro = rhHexCliff(cliffProj * 0.48 + vec2(3.1, -5.4) + cliffWarp * 0.35);
+  float hexCrevice = mix(1.0, hexMacro.y * (0.72 + 0.28 * hexMicro.y), fade * 0.82);
+  float cliffSteep = 1.0 - smoothstep(0.48, 0.82, N.y);
+  // Crisp faceted rock normal perturbation on steep coastal cliffs
+  vec3 rockBump = vec3(hexMacro.z * 0.22 + hexMicro.z * 0.14, (hexMicro.x - 0.5) * 0.18, hexMacro.z * 0.16);
+  N = normalize(N + rockBump * fade * cliffSteep);
+
+  vec3 rock = mix(rockA, rockB, clamp(bands * 0.54 + hexMacro.x * 0.26 + blotch * 0.28 - 0.04, 0.0, 1.0));
+  rock *= mix(0.64, 1.0, mix(1.0, seamMask, fade * 0.78));
+  rock *= mix(0.70, 1.08, hexCrevice) * (0.90 + 0.20 * hexMicro.x * fade);
   float fine = rhNoise(vec2((vWorld.x + vWorld.z) * 0.38, vWorld.y * 2.1));
   float fine2 = rhNoise(vec2((vWorld.x - vWorld.z) * 0.75, vWorld.y * 4.2));
   rock *= 1.0 + ((fine - 0.5) * 0.14 + (fine2 - 0.5) * 0.08) * fade;
@@ -503,32 +552,32 @@ void main() {
   vec3 albedo = mix(rock, turf, flat_ * high * 0.85);
   albedo = mix(albedo, sand, flat_ * (1.0 - high) * 0.9);
   albedo *= 1.0 + dAlb * 0.55;
-  // GU47 RH47-06: shoreline foam where the rock meets the sea (water plane at y = 0): a wash band that surges up the rock
-  // with the swell, broken by wind-driven froth; low-frequency terms only, the froth fades by the pixel footprint.
+  // GU47 RH47-06 + 6.4.0: shoreline breaker wash where coastal rock/sand meets the sea (y = 0)
   float foam = 0.0;
   if (surfAmt > 0.0) {
     float tt = u_time * surfSpeed;
-    float surge = 0.35 + 0.3 * sin(tt * 0.9 + vWorld.x * 0.045 + vWorld.z * 0.037) + 0.15 * sin(tt * 1.7 + vWorld.x * 0.11);
-    float band = smoothstep(-0.6, -0.05, vWorld.y) * (1.0 - smoothstep(0.1, 0.25 + surge, vWorld.y));
-    float froth = rhNoise(vWorld.xz * 0.9 + vec2(tt * 0.35, -tt * 0.2)) * 0.6 + rhNoise(vWorld.xz * 2.7 - tt * 0.5) * 0.4;
-    froth = mix(0.6, smoothstep(0.3, 0.7, froth), 1.0 - smoothstep(0.4, 2.0, foot));
-    foam = clamp(band * froth * surfAmt, 0.0, 1.0);
+    float surge = 0.42 + 0.34 * sin(tt * 0.95 + vWorld.x * 0.045 + vWorld.z * 0.037) + 0.18 * sin(tt * 1.85 + vWorld.x * 0.11);
+    float band = smoothstep(-0.65, -0.05, vWorld.y) * (1.0 - smoothstep(0.12, 0.32 + surge, vWorld.y));
+    float froth = rhNoise(vWorld.xz * 0.9 + vec2(tt * 0.35, -tt * 0.2)) * 0.55 + rhNoise(vWorld.xz * 2.7 - tt * 0.5) * 0.45;
+    froth = mix(0.62, smoothstep(0.28, 0.68, froth), 1.0 - smoothstep(0.4, 2.0, foot));
+    foam = clamp(band * froth * surfAmt * 1.15, 0.0, 1.0);
   }
-  albedo = mix(albedo, vec3(0.86, 0.9, 0.88), foam);
+  albedo = mix(albedo, vec3(0.92, 0.95, 0.96), foam);
   float ao = mix(0.62, 1.0, smoothstep(-2.0, 14.0, vWorld.y)) * (0.8 + 0.2 * blotch);
   gSunShadow = a3dSunShadowAuto(vWorld, N);
-  vec3 lit = lightSurface(albedo * mix(ao, 1.0, foam), N, V, mix(0.9, 0.6, foam), 0.0, vec3(0.0));
+  vec3 lit = lightSurface(albedo * mix(ao, 1.0, foam), N, V, mix(0.9, 0.55, foam), 0.0, vec3(0.0));
   // 6.0 per-pixel SSR guides (a3d_ssr): rock and turf are matte, so S3 skips them instead of mirroring at the frame value.
-  a3dWriteSsrMaterial(N, vWorld, mix(0.9, 0.6, foam));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.9, 0.55, foam));
   outColor = vec4(finish(fogIt(lit, vWorld)), 1.0);
 }`;
 
-/** WP-25 Sedimentary coastal limestone / canyon sandstone strata shader for sea-stacks, mesas, cliffs & headland outcrops. */
+/** WP-25 + 6.4.0 Crisp hex-noise sedimentary coastal limestone / canyon sandstone strata shader for sea-stacks, mesas, cliffs & headland outcrops. */
 export const STRATA_FRAGMENT = /* glsl */ `
 in vec3 vNormal;
 in vec3 vWorld;
 out vec4 outColor;
 ${ATMOS}
+${hexCliffChunk}
 void main() {
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 N = normalize(vNormal);
@@ -540,11 +589,16 @@ void main() {
   float layer = floor(f);
   float within = f - layer;
   float jitter = rhHash(vec2(layer * 3.17, 11.3)) - 0.5;
-  float toneMix = clamp(0.5 + 0.5 * sin(layer * 1.9 + warp) + jitter * 0.35, 0.0, 1.0);
+  vec2 cliffProj = abs(N.x) > abs(N.z) ? vec2(vWorld.z, vWorld.y * 1.1) : vec2(vWorld.x, vWorld.y * 1.1);
+  vec3 hexMacro = rhHexCliff(cliffProj * 0.18 + vec2(warp * 0.4, layer * 0.23));
+  vec3 hexMicro = rhHexCliff(cliffProj * 0.52 + vec2(5.1, -2.7));
+  float cliffSteep = 1.0 - smoothstep(0.52, 0.86, N.y);
+  N = normalize(N + vec3(hexMacro.z * 0.22, (hexMicro.x - 0.5) * 0.14, hexMicro.z * 0.16) * fade * cliffSteep);
+  float toneMix = clamp(0.46 + 0.42 * sin(layer * 1.9 + warp) + jitter * 0.28 + (hexMacro.x - 0.5) * 0.26, 0.0, 1.0);
   vec3 albedo = mix(rockA, rockB, toneMix);
-  albedo *= 1.0 + jitter * 0.26;
+  albedo *= (1.0 + jitter * 0.24) * mix(1.0, 0.72 + 0.34 * hexMacro.y * (0.75 + 0.25 * hexMicro.y), fade * 0.85);
   float seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
-  albedo *= mix(1.0, 0.58 + 0.42 * seam, strataSeam * fade);
+  albedo *= mix(1.0, 0.55 + 0.45 * seam, strataSeam * fade);
   float grain = rhNoise(vec2((vWorld.x + vWorld.z) * 0.55, vWorld.y * 2.6)) - 0.5;
   albedo *= 1.0 + grain * 0.18 * fade;
   float capMix = smoothstep(0.62, 0.9, N.y);
@@ -790,4 +844,43 @@ void main() {
   float soft = (1.0 - d) * (1.0 - d);
   vec3 col = ptColor * (0.8 + 0.5 * vHeat * ptGlow);
   outColor = vec4(col, vAlpha * soft);
+}`;
+
+/** 6.4.0 Soaring coastal seagulls: merged single-draw flock with GPU wing-flapping (`uv.x` = wing span, `uv.y` = bird phase). */
+export const SEAGULL_VERTEX = /* glsl */ `
+out vec3 vNormal;
+out vec3 vWorld;
+out float vWing;
+void main() {
+  float wingSpan = smoothstep(0.10, 0.96, uv.x);
+  float phase = uv.y;
+  float glideCycle = smoothstep(-0.25, 0.65, sin(u_time * 0.42 + phase * 1.7));
+  float beat = sin(u_time * flapSpeed + phase) * mix(0.18, 0.48, glideCycle);
+  vec3 p = position;
+  p.y += wingSpan * beat + wingSpan * 0.10 * (1.0 - glideCycle);
+  vec4 w = modelMatrix * vec4(p, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(normalMatrix * normal);
+  vWing = clamp(uv.x, 0.0, 1.0);
+  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
+}`;
+
+export const SEAGULL_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in float vWing;
+out vec4 outColor;
+${ATMOS}
+void main() {
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 N = normalize(vNormal);
+  if (dot(N, V) < 0.0) N = -N;
+  float upper = smoothstep(-0.15, 0.35, N.y);
+  vec3 plumage = vec3(0.95, 0.96, 0.98);
+  vec3 mantle = vec3(0.46, 0.52, 0.60);
+  vec3 wingTip = vec3(0.10, 0.12, 0.15);
+  vec3 albedo = mix(plumage, mantle, upper * smoothstep(0.16, 0.42, vWing));
+  albedo = mix(albedo, wingTip, smoothstep(0.68, 0.84, vWing));
+  vec3 lit = lightSurface(albedo, N, V, 0.72, 0.0, vec3(0.0));
+  outColor = vec4(finish(fogIt(lit, vWorld)), 1.0);
 }`;

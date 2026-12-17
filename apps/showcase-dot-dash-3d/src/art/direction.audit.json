@@ -148,6 +148,10 @@
     ],
     "materials": [
       {
+        "node": "silicon-pcb-floor",
+        "practical": false
+      },
+      {
         "name": "actor glow disc",
         "node": "actor glow discs",
         "emissiveIntensity": 1.4,
@@ -328,6 +332,46 @@
       },
       {
         "node": "wrap-portal-3",
+        "practical": false
+      },
+      {
+        "node": "sentry-scan-blitz",
+        "practical": false
+      },
+      {
+        "node": "sentry-scan-sly",
+        "practical": false
+      },
+      {
+        "node": "sentry-scan-flick",
+        "practical": false
+      },
+      {
+        "node": "sentry-scan-dim",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-0",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-1",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-2",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-3",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-4",
+        "practical": false
+      },
+      {
+        "node": "shard-burst-5",
         "practical": false
       }
     ],

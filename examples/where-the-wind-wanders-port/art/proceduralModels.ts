@@ -66,6 +66,7 @@ import { SEA_LEVEL, terrainHeight } from "../terrain";
 import type { Scenery } from "../scenery";
 import { JETTY_LANTERN, PATH_LANTERNS, SHRINE_SPOT, VILLAGER_SPOTS } from "../decor-layout";
 import { IDOL_FIT, IDOL_MODELS, createIdolBellkeeperNode, idolBellNode, idolBoatNode, idolCottageNode, idolLanternPosts, idolStaticNode, idolVillagerNode, idolWindmillNode } from "./idolModels";
+import { cachedBotanicalTree } from "./wave3Meadow";
 import { MESHY_ASSETS } from "../../../apps/showcase-where-the-wind-wanders-port/src/meshy-assets";
 
 type SceneBuilder = ReturnType<typeof scene>;
@@ -1241,15 +1242,44 @@ export function addProceduralFloraBatches(
   builder: SceneBuilder,
   sc: Scenery,
   castShadow: boolean,
-  receiveShadow: boolean
+  receiveShadow: boolean,
+  collectBotanicalIds?: string[]
 ): void {
-  const specs = getFloraSpecs();
-  const floraMats = getInstFloraMats();
   const toXf = (x: number, y: number, z: number, yaw: number, scVal: number): AuraTransformSpec => ({
     position: [x, y, z],
     rotation: [0, yaw, 0],
     scale: [scVal, scVal, scVal]
   });
+
+  const mountBotanical = (
+    idPrefix: string,
+    tpl: ReturnType<typeof cachedBotanicalTree>,
+    xfs: AuraTransformSpec[],
+    cast: boolean
+  ): void => {
+    if (xfs.length === 0) return;
+    const trunkId = `${idPrefix}-trunk`;
+    const leavesId = `${idPrefix}-leaves`;
+    collectBotanicalIds?.push(trunkId, leavesId);
+    builder.add(
+      instances.custom(tpl.trunk, {
+        name: trunkId,
+        material: tpl.barkMaterial,
+        transforms: xfs,
+        castShadow: cast,
+        receiveShadow
+      }).runtime({ id: trunkId })
+    );
+    builder.add(
+      instances.custom(tpl.leaves, {
+        name: leavesId,
+        material: tpl.leavesMaterial,
+        transforms: xfs,
+        castShadow: cast,
+        receiveShadow
+      }).runtime({ id: leavesId })
+    );
+  };
 
   const scotsPines = sc.placements.pines.filter((p) => (p.variant ?? 0) === 0);
   const cypresses = sc.placements.pines.filter((p) => (p.variant ?? 0) !== 0);
@@ -1268,24 +1298,35 @@ export function addProceduralFloraBatches(
     );
   }
   if (cypresses.length > 0) {
-    const xfs = cypresses.map((p) => toXf(p.x, p.y, p.z, p.yaw, (p.h ?? 6) / 6));
-    const cols: AuraColor[] = cypresses.map((_, i) => (i % 2 === 0 ? "#3c7e54" : "#4b9264"));
-    builder.add(instances.custom(specs.cypressTrunk, { name: "cypress-trunks", material: floraMats.bark, transforms: xfs, castShadow: false, receiveShadow }));
-    builder.add(instances.custom(specs.cypressBoughs, { name: "cypresses", material: floraMats.cypress, transforms: xfs, colors: cols, castShadow: false, receiveShadow }));
+    const pineTpl = cachedBotanicalTree("pine", "summer", 457, { castShadow });
+    const xfs = cypresses.map((p) => toXf(p.x, p.y - 0.08, p.z, p.yaw, (p.h ?? 6) / pineTpl.height));
+    mountBotanical("flora-botanical-pines", pineTpl, xfs, castShadow);
   }
   if (sc.placements.oaks.length > 0) {
-    const xfs = sc.placements.oaks.map((p) => toXf(p.x, p.y, p.z, p.yaw, (p.h ?? 6) / 6));
-    const barkCols: AuraColor[] = sc.placements.oaks.map((p) => (p.variant === 1 ? "#d4ccb7" : "#664a31"));
-    const leafCols: AuraColor[] = sc.placements.oaks.map((p) =>
-      p.variant === 2 ? "#d6b848" : p.variant === 1 ? "#7ed45b" : "#5ab84a"
-    );
-    builder.add(instances.custom(specs.oakTrunk, { name: "oaks-trunks", material: floraMats.bark, transforms: xfs, colors: barkCols, castShadow: false, receiveShadow }));
-    builder.add(instances.custom(specs.oakCanopy, { name: "oaks", material: floraMats.canopy, transforms: xfs, colors: leafCols, castShadow, receiveShadow }));
+    const oaksEmerald = sc.placements.oaks.filter((p) => (p.variant ?? 0) === 0);
+    const birches = sc.placements.oaks.filter((p) => p.variant === 1);
+    const autumnMaples = sc.placements.oaks.filter((p) => p.variant === 2);
+
+    if (oaksEmerald.length > 0) {
+      const oakTpl = cachedBotanicalTree("oak", "summer", 401, { castShadow });
+      const xfs = oaksEmerald.map((p) => toXf(p.x, p.y - 0.08, p.z, p.yaw, (p.h ?? 6) / oakTpl.height));
+      mountBotanical("flora-botanical-oaks", oakTpl, xfs, castShadow);
+    }
+    if (birches.length > 0) {
+      const birchTpl = cachedBotanicalTree("aspen", "spring", 419, { castShadow });
+      const xfs = birches.map((p) => toXf(p.x, p.y - 0.08, p.z, p.yaw, (p.h ?? 6) / birchTpl.height));
+      mountBotanical("flora-botanical-birches", birchTpl, xfs, castShadow);
+    }
+    if (autumnMaples.length > 0) {
+      const autumnTpl = cachedBotanicalTree("aspen", "autumn", 433, { castShadow });
+      const xfs = autumnMaples.map((p) => toXf(p.x, p.y - 0.08, p.z, p.yaw, (p.h ?? 6) / autumnTpl.height));
+      mountBotanical("flora-botanical-maples", autumnTpl, xfs, castShadow);
+    }
   }
   if (sc.placements.shrubs.length > 0) {
-    const xfs = sc.placements.shrubs.map((p) => toXf(p.x, p.y, p.z, p.yaw, p.s));
-    const shrubCols: AuraColor[] = sc.placements.shrubs.map((_, i) => (i % 3 === 0 ? "#7ed45b" : i % 3 === 1 ? "#5ab84a" : "#6ec952"));
-    builder.add(instances.custom(specs.shrub, { name: "shrubs", material: floraMats.shrub, transforms: xfs, colors: shrubCols, castShadow: false, receiveShadow }));
+    const bushTpl = cachedBotanicalTree("bush", "summer", 307, { castShadow: false });
+    const xfs = sc.placements.shrubs.map((p) => toXf(p.x, p.y - 0.04, p.z, p.yaw, (1.12 / bushTpl.height) * p.s));
+    mountBotanical("flora-botanical-shrubs", bushTpl, xfs, false);
   }
 }
 
@@ -3427,7 +3468,8 @@ export function mountProceduralStaticScenery(
   flags: { bell: boolean; bellModel?: boolean; cottage: boolean; trees: boolean; stones: boolean; shrubs: boolean },
   castShadow: boolean,
   receiveShadow: boolean,
-  bellPoseOf: (tower: { x: number; y: number; z: number; h?: number }) => { position: [number, number, number]; scale: number }
+  bellPoseOf: (tower: { x: number; y: number; z: number; h?: number }) => { position: [number, number, number]; scale: number },
+  collectBotanicalIds?: string[]
 ): void {
   const specs = getFloraSpecs();
   const batchMats = getInstFloraMats();
@@ -3535,9 +3577,9 @@ export function mountProceduralStaticScenery(
     builder.add((IDOL_MODELS
       ? idolStaticNode("bkOak", { name: "grand-ancient-oak", position: oakAt, axis: 1, size: IDOL_FIT.oakHeight, castShadow, receiveShadow, ground: true })
       : null) ?? createGrandAncientOakNode({ name: "grand-ancient-oak", position: oakAt, castShadow, receiveShadow }));
-    addProceduralFloraBatches(builder, sc, castShadow, receiveShadow);
+    addProceduralFloraBatches(builder, sc, castShadow, receiveShadow, collectBotanicalIds);
   } else if (flags.shrubs) {
-    addProceduralFloraBatches(builder, { ...sc, placements: { ...sc.placements, pines: [], oaks: [] } }, false, receiveShadow);
+    addProceduralFloraBatches(builder, { ...sc, placements: { ...sc.placements, pines: [], oaks: [] } }, false, receiveShadow, collectBotanicalIds);
   }
   if (flags.stones) {
     const stoneXfs: AuraTransformSpec[] = [

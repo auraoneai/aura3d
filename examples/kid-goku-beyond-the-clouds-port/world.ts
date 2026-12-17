@@ -13,7 +13,7 @@ import { createCameraClearance, createImpactRig, createLocomotion } from "@aura3
 import { Fx } from "./fx";
 import type { Game } from "./game";
 import { appendGroundShadows, BOULDER_SHADOW, TREE_SHADOW } from "./groundShadows";
-import { ACTIVE, cloudSpec, puddleSpec, glowSpec, scenerySpec, shadowSpec, skySpec, valleySpec, waterSpec, waterfallSpec, warnSpec } from "./materials";
+import { ACTIVE, cloudSpec, cumulusFlockSpec, puddleSpec, glowSpec, scenerySpec, shadowSpec, skySpec, stormLightningSpec, valleySpec, waterSpec, waterfallSpec, warnSpec } from "./materials";
 import { ACTIVE_LOOK, sunPosition, type CumulusLookRow } from "./art/look";
 import {
   COIN_POOL_CAP,
@@ -469,9 +469,87 @@ export function buildWorld(ch: Chapter, rockMap: unknown, grassMap: unknown): Wo
     drawNodes++;
   }
   /* WP-29: crimson sanctuary torii gates framing checkpoints and the home threshold outside the road shoulders */
-  for (const torii of buildSanctuaryToriiPlacements(ch)) {
+  const toriiPlacements = buildSanctuaryToriiPlacements(ch);
+  for (const torii of toriiPlacements) {
     b.add(IDOL ? idolShrineGateNode(torii.name, torii.pos, torii.yaw, groundPillarsY(ch, torii.s, SHRINE_PILLAR_X)) : buildSanctuaryToriiNode(torii.name, torii.pos, torii.yaw));
     cullables.push({ id: torii.name, centre: torii.pos, radius: 12, range: 380 });
+    drawNodes++;
+  }
+  /* 6.4.0 Branching storm-gate lightning arcs spanning the sanctuary gates & crackling storm overhead */
+  if (toriiPlacements.length > 0) {
+    const arcCount = toriiPlacements.length;
+    const lPos = new Float32Array(arcCount * 4 * 3);
+    const lNorm = new Float32Array(arcCount * 4 * 3);
+    const lUv = new Float32Array(arcCount * 4 * 2);
+    const lIdx = new Uint16Array(arcCount * 6);
+    toriiPlacements.forEach((torii, i) => {
+      const cy = Math.cos(torii.yaw), sy = Math.sin(torii.yaw);
+      const rx = cy * 4.4, rz = -sy * 4.4;
+      const baseY = torii.pos[1] + 5.2;
+      const topY = torii.pos[1] + 15.8;
+      const seed = ((i + 1) * 0.371) % 1;
+      const vB = i * 4;
+      const verts: readonly (readonly [number, number, number, number, number])[] = [
+        [torii.pos[0] - rx, baseY, torii.pos[2] - rz, 0, 0],
+        [torii.pos[0] + rx, baseY, torii.pos[2] + rz, 1, 0],
+        [torii.pos[0] + rx, topY, torii.pos[2] + rz, 1, 1],
+        [torii.pos[0] - rx, topY, torii.pos[2] - rz, 0, 1]
+      ];
+      for (let c = 0; c < 4; c++) {
+        const [vx, vy, vz, u, v] = verts[c]!;
+        const vi = vB + c;
+        lPos[vi * 3] = vx; lPos[vi * 3 + 1] = vy; lPos[vi * 3 + 2] = vz;
+        lNorm[vi * 3] = 0; lNorm[vi * 3 + 1] = 1; lNorm[vi * 3 + 2] = seed;
+        lUv[vi * 2] = u; lUv[vi * 2 + 1] = v;
+      }
+      const o = i * 6;
+      lIdx[o] = vB; lIdx[o + 1] = vB + 1; lIdx[o + 2] = vB + 2;
+      lIdx[o + 3] = vB; lIdx[o + 4] = vB + 2; lIdx[o + 5] = vB + 3;
+    });
+    b.add(geometry.custom(geometry.define({ positions: lPos, normals: lNorm, uvs: lUv, indices: lIdx }), {
+      name: "storm-gate-lightning",
+      material: material.custom(stormLightningSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "storm-gate-lightning" }));
+    drawNodes++;
+  }
+  /* 6.4.0 Soaring sky bird flock circling high above the valley cliffs & bright cumulus track */
+  {
+    const birdCount = 44;
+    const bPos = new Float32Array(birdCount * 8 * 3);
+    const bNorm = new Float32Array(birdCount * 8 * 3);
+    const bUv = new Float32Array(birdCount * 8 * 2);
+    const bIdx = new Uint16Array(birdCount * 12);
+    const bHash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < birdCount; i++) {
+      const seed = bHash(i * 19 + 5);
+      const ax = (bHash(i * 23 + 3) - 0.5) * 64;
+      const ay = 11 + bHash(i * 29 + 7) * 18;
+      const az = (bHash(i * 31 + 11) - 0.5) * 72;
+      const span = 0.85 + bHash(i * 37 + 13) * 0.55;
+      const chord = span * 0.44;
+      const vB = i * 8;
+      const wV = (slot: number, sx: number, cz: number, u: number, v: number) => {
+        const vi = vB + slot;
+        bPos[vi * 3] = ax; bPos[vi * 3 + 1] = ay; bPos[vi * 3 + 2] = az;
+        bNorm[vi * 3] = sx; bNorm[vi * 3 + 1] = cz; bNorm[vi * 3 + 2] = seed;
+        bUv[vi * 2] = u; bUv[vi * 2 + 1] = v;
+      };
+      wV(0, 0.01, -chord, 0, 0); wV(1, span, -chord, 1, 0); wV(2, span, chord, 1, 1); wV(3, 0.01, chord, 0, 1);
+      wV(4, -0.01, -chord, 0, 0); wV(5, -span, -chord, 1, 0); wV(6, -span, chord, 1, 1); wV(7, -0.01, chord, 0, 1);
+      const o = i * 12;
+      bIdx[o] = vB; bIdx[o + 1] = vB + 1; bIdx[o + 2] = vB + 2;
+      bIdx[o + 3] = vB; bIdx[o + 4] = vB + 2; bIdx[o + 5] = vB + 3;
+      bIdx[o + 6] = vB + 4; bIdx[o + 7] = vB + 6; bIdx[o + 8] = vB + 5;
+      bIdx[o + 9] = vB + 4; bIdx[o + 10] = vB + 7; bIdx[o + 11] = vB + 6;
+    }
+    b.add(geometry.custom(geometry.define({ positions: bPos, normals: bNorm, uvs: bUv, indices: bIdx }), {
+      name: "cumulus-sky-flock",
+      material: material.custom(cumulusFlockSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "cumulus-sky-flock" }));
     drawNodes++;
   }
   addMesh(buildCheckpointFlags(ch), "checkpoint-flags", scenerySpec({ rim: 0.3, sun: 1.3 }));
@@ -1221,6 +1299,17 @@ function bindRuntime(app: AuraApp, ch: Chapter, fx: Fx, stats: WorldStats, culla
       valley.setPosition(shook[0], f.point[1] - 43, shook[2]);
       valley.setUniform?.("cloudPhase", seaPhase);
       if (cinematic) for (const cid of cloudIds) node(cid).setUniform?.("cloudPhase", seaPhase);
+      const lightningNode = app.nodes.get("storm-gate-lightning");
+      if (lightningNode) {
+        lightningNode.setUniform?.("boltClock", clock * drift);
+        lightningNode.setUniform?.("boltStrength", g.reducedMotion ? 0.35 : 1.0);
+      }
+      const flockNode = app.nodes.get("cumulus-sky-flock");
+      if (flockNode) {
+        const ahead = at(Math.min(ch.length, s.s + 38), 0, 0);
+        flockNode.setPosition(ahead[0], ahead[1], ahead[2]);
+        flockNode.setUniform?.("flockClock", clock * drift);
+      }
 
       fx.update(dt, app);
     }

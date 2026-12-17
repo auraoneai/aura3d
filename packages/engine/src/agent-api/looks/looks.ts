@@ -23,6 +23,19 @@ import { effects } from "../nodes/effects.composite.js";
 import { environments } from "../nodes/environments.composite.js";
 import { lights } from "../nodes/lights.js";
 import { looksStylized } from "../nodes/stylizedAndLighting.js";
+import type {
+  AuraNprLookBuilder,
+  AuraNprPresetOptions,
+  AuraPixelArt3DOptions,
+  AuraPixelArt3DPass,
+  NprLookPresetId
+} from "../nodes/vfxNprTextPack.js";
+import type {
+  AuraEdinburghLookBuilder,
+  AuraEdinburghLookOptions,
+  EdinburghOpticsPresetId
+} from "../nodes/frontierSystems.js";
+import { requireLooksV64Extension } from "./looksV64Bridge.js";
 import type { AuraHdriId, AuraLookDiagnostics, AuraLookId, AuraLookNode, AuraLookOverrides } from "../../contracts/looks.js";
 import type { AuraDirectionalShadowOptions } from "../../contracts/lighting.js";
 import type { AuraHeightFogSpec } from "../../contracts/atmosphere.js";
@@ -640,14 +653,40 @@ function profileId(id: ProfileId): AuraLookId {
   return id === "studio" || id === "interior" || id === "daylight" ? profileIds[id] : id;
 }
 
+const NPR_LOOK_PRESET_ID_SET = new Set<string>([
+  "moebius-ink",
+  "engraving-hatch",
+  "comic-halftone",
+  "sumi-e-wash",
+  "anime-cel",
+  "ps1-retro",
+  "oil-impasto-strokes"
+]);
+
+const EDINBURGH_LOOK_PRESET_ID_SET = new Set<string>([
+  "after-rain-white",
+  "after-rain-haar",
+  "after-rain-silver",
+  "after-rain-firth",
+  "after-rain-gilt",
+  "after-rain-loch",
+  "sunfall-cinema"
+]);
+
 function presetImpl(
-  id: ProfileId | "plain",
-  overrides?: AuraLookOverrides,
+  id: ProfileId | "plain" | NprLookPresetId | EdinburghOpticsPresetId,
+  overrides?: AuraLookOverrides | AuraNprPresetOptions | AuraEdinburghLookOptions,
   options?: AuraLookBuildOptions
 ): AuraNodeBuilder<AuraGroupNode> | AuraLookNode {
-  if (id === "plain") return plainLook(overrides);
-  const preset = describeOrThrow(profileId(id));
-  const clamped = clampLookOverrides(overrides);
+  if (NPR_LOOK_PRESET_ID_SET.has(id)) {
+    return requireLooksV64Extension("npr")(id as NprLookPresetId, overrides as AuraNprPresetOptions | undefined);
+  }
+  if (EDINBURGH_LOOK_PRESET_ID_SET.has(id)) {
+    return requireLooksV64Extension("edinburgh")(id as EdinburghOpticsPresetId, overrides as AuraEdinburghLookOptions | undefined);
+  }
+  if (id === "plain") return plainLook(overrides as AuraLookOverrides | undefined);
+  const preset = describeOrThrow(profileId(id as ProfileId));
+  const clamped = clampLookOverrides(overrides as AuraLookOverrides | undefined);
   const expansion = resolveLookExpansion(options);
   if (expansion.expansion === "v1-contracts") {
     return { kind: "look", look: preset.id, ...(clamped ? { overrides: clamped } : {}) };
@@ -682,8 +721,13 @@ export const looks = {
    * required contract provided and its flag on; forced v1 emits the node even
    * when slots are stubbed (the handler then records `capability-degraded`).
    * Callers that pass `options` get the union type (v1 emission is opt-in).
+   * Also supports 6.4.0 NPR presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`,
+   * `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`) and Edinburgh/Sunfall
+   * optical daylight presets (`after-rain-white` .. `after-rain-loch`, `sunfall-cinema`).
    */
   preset: presetImpl as {
+    (id: NprLookPresetId, overrides?: AuraNprPresetOptions): AuraNprLookBuilder;
+    (id: EdinburghOpticsPresetId, overrides?: AuraEdinburghLookOptions): AuraEdinburghLookBuilder;
     (id: ProfileId | "plain", overrides?: AuraLookOverrides): AuraNodeBuilder<AuraGroupNode>;
     (
       id: ProfileId | "plain",
@@ -720,6 +764,15 @@ export const looks = {
 
   /** World-pinned stylized look modes (`painted-valley | oil-paint | watercolour | dither-ps1 | after-rain-calton`). */
   stylized: looksStylized,
+  /** Aura3D 6.4.0 — NPR stylized look presets (`moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`). */
+  npr: (presetId: NprLookPresetId, overrides?: AuraNprPresetOptions): AuraNprLookBuilder =>
+    requireLooksV64Extension("npr")(presetId, overrides),
+  /** Aura3D 6.4.0 — Dual-HDRI Edinburgh after-rain & `sunfall-cinema` optical daylight look presets. */
+  edinburgh: (preset: EdinburghOpticsPresetId, options?: AuraEdinburghLookOptions): AuraEdinburghLookBuilder =>
+    requireLooksV64Extension("edinburgh")(preset, options),
+  /** Aura3D 6.4.0 — Crisp 3D pixel-art post pass with palette quantization & crease outlines. */
+  pixelArt3D: (options?: AuraPixelArt3DOptions): AuraPixelArt3DPass =>
+    requireLooksV64Extension("pixelArt3D")(options),
 
   /**
    * Which look a snapshot actually carries (§7.1 source labels). Authored

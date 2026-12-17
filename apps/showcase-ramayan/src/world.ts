@@ -47,6 +47,12 @@ import {
   riggedScaleFor
 } from "./art/idolRuntime";
 import { buildValleyRiverGeometry, buildValleyRiverWaterMaterial } from "./art/riverWater";
+import { buildValleyTerrainMaterial } from "./art/valleyTerrainMaterial";
+import {
+  buildRadiantBurstMaterial,
+  buildRadiantBurstSpec,
+  buildValleyStorytellingNodes
+} from "./art/valleyStorytelling";
 import {
   buildValleyProceduralGroveNodes,
   createValleyInteractiveGrass,
@@ -314,42 +320,42 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
     s.add(
       sky.gradient({
         style: "stylized",
-        zenith: "#1858cc",
+        zenith: "#124cc4",
         mid: [
-          { color: "#3d86e8", blend: [0.16, 0.58] },
-          { color: "#92c8fa", blend: [0.0, 0.24] }
+          { color: "#3482ea", blend: [0.16, 0.58] },
+          { color: "#8ac6fc", blend: [0.0, 0.24] }
         ],
-        horizon: "#ffebc2",
-        ground: "#4f7a36",
-        haze: { color: "#fae0a8", intensity: 0.22, falloff: 7 },
-        clouds: { coverage: 0.32, speed: 0.45, color: "#fff8e6" },
+        horizon: "#ffebc6",
+        ground: "#3f6930",
+        haze: { color: "#dce8f8", intensity: 0.18, falloff: 8 },
+        clouds: { coverage: 0.30, speed: 0.42, color: "#fffaf0" },
         sun: {
           elevationDeg: 28,
           azimuthDeg: 24,
-          color: "#ffe6a0",
-          intensity: 1.78,
+          color: "#ffe8aa",
+          intensity: 1.72,
           glow: [
-            { exponent: 10, intensity: 0.44 },
-            { exponent: 90, intensity: 0.98 }
+            { exponent: 12, intensity: 0.36 },
+            { exponent: 95, intensity: 0.92 }
           ],
-          discSize: 0.058,
-          discSoftness: 0.35,
-          discIntensity: 3.4
+          discSize: 0.054,
+          discSoftness: 0.34,
+          discIntensity: 3.2
         },
         captureEnvironment: false,
         affectsFog: false
       })
     )
-      .add(environments.preset("outdoor", { intensity: 0.66, background: false }))
-      .add(lights.hemisphere({ skyColor: "#a4d4ff", groundColor: "#485e36", intensity: 0.84 }))
+      .add(environments.preset("outdoor", { intensity: 0.58, background: false }))
+      .add(lights.hemisphere({ skyColor: "#78b8ff", groundColor: "#334730", intensity: 0.64 }))
       .add(
         lights.directional({
           name: "sun-key",
           position: [-24, 34, 48],
           target: [0, 0, -14],
-          color: "#ffd98c",
-          intensity: 3.85,
-          shadow: { filter: "pcss", lightSize: 0.52, softness: 1.35, bias: 0.0014, intensity: 0.88, contactHardening: true, fit: { center: [-1, 0, -12], extent: 52 } }
+          color: "#ffe09e",
+          intensity: 4.15,
+          shadow: { filter: "pcss", lightSize: 0.44, softness: 1.25, bias: 0.0012, intensity: 0.94, contactHardening: true, fit: { center: [-1, 0, -10], extent: 56 } }
         })
       )
       .add(
@@ -357,8 +363,8 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           name: "valley-rim-fill",
           position: [26, 16, -42],
           target: [0, 1.5, -18],
-          color: "#ffe4b5",
-          intensity: 0.72
+          color: "#cfe6ff",
+          intensity: 0.38
         })
       )
       .add(
@@ -366,15 +372,27 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
           name: "valley-sun-godrays",
           mode: "radial",
           source: "sun",
-          intensity: 0.68,
-          decay: 0.96,
-          density: 0.9,
-          medium: 0.08,
-          color: "#ffe396",
+          intensity: 0.46,
+          decay: 0.95,
+          density: 0.88,
+          medium: 0.06,
+          color: "#ffe5a3",
           samples: 48
         })
       )
-      .addMany([...actAtmosphere({ color: "#c8daf0", near: 96, far: 270, maxOpacity: 0.28 }, { threshold: 1.08, intensity: 0.24, radius: 0.52 })]);
+      .add(
+        effects.colorGrade({
+          name: "valley-polarized-grade",
+          exposure: 1.02,
+          contrast: 1.08,
+          saturation: 1.10,
+          vibrance: 0.14,
+          shadows: [0.92, 0.96, 1.06],
+          midtones: [1.01, 1.0, 0.99],
+          highlights: [1.05, 1.01, 0.94]
+        })
+      )
+      .addMany([...actAtmosphere({ color: "#9cbfe8", near: 82, far: 215, maxOpacity: 0.36 }, { threshold: 1.12, intensity: 0.20, radius: 0.48 })]);
   } else if (act === "forest") {
     s.add(
       sky.gradient({
@@ -638,23 +656,18 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
     );
   }
 
-  // 8. Pooled burst VFX spheres/rings (translucent luminous aura pulses so bursts never occlude the camera!)
-  const burstSpec = mergeRawMeshes([icosphereSmoothMesh(1.0, 2)]);
-  // 6.0 pass 2: the 6.0 bloom (x2) and the near-camera melee slash/hit pulses (a sphere flattened to a 2-3 m disc at the
-  // hero's chest) read as an opaque pink/orange plate behind the prince when an ember and a shrine pulse overlapped. The
-  // pulses are now faint additive-looking glows: low opacity, no depth write (overlaps add instead of stacking a solid
-  // fill) and half bloom weight, so they flash without hiding the hero or the trail.
-  const burstGlow = { opacity: 0.16, depthWrite: false, bloom: 0.5 } as const;
-  const matBurstEmber = material.glowingEmissive({ color: "#ff9b2e", emissive: "#ff6e14", emissiveIntensity: 1.8, ...burstGlow });
-  const matBurstShrine = material.glowingEmissive({ color: "#7ce0ff", emissive: "#35b6ff", emissiveIntensity: 1.6, ...burstGlow });
-  const matBurstGold = material.glowingEmissive({ color: "#ffe78c", emissive: "#ffcb3b", emissiveIntensity: 1.7, ...burstGlow });
+  // 8. Pooled burst VFX: sleek hollow radiant filigree rings + directional spark rays (zero opaque/muddy blobs!)
+  const burstSpec = buildRadiantBurstSpec();
+  const matBurstEmber = buildRadiantBurstMaterial([1.22, 0.46, 0.08], [1.62, 1.14, 0.42]);
+  const matBurstShrine = buildRadiantBurstMaterial([0.22, 0.78, 1.35], [0.82, 1.34, 1.65]);
+  const matBurstGold = buildRadiantBurstMaterial([1.32, 0.94, 0.22], [1.65, 1.48, 0.86]);
   for (let i = 0; i < POOL_BURSTS; i++) {
     const mat = i % 3 === 0 ? matBurstEmber : i % 3 === 1 ? matBurstShrine : matBurstGold;
     s.add(
       geometry
-        .custom(burstSpec, { name: `burst-${i}`, material: mat, castShadow: false })
+        .custom(burstSpec, { name: `burst-${i}`, material: mat, castShadow: false, receiveShadow: false })
         .position(0, -100, 0)
-        .scale([0.01, 0.01, 0.01])
+        .scale([0.001, 0.001, 0.001])
         .runtime({ id: `burst-${i}` })
     );
   }
@@ -668,15 +681,15 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
 }
 
 function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean, interactiveGrass?: ValleyInteractiveGrassRuntime): void {
-  const cGrass = srgbTuple("#58a82e");
-  const cLush = srgbTuple("#7cc942");
-  const cEarth = srgbTuple("#a47242");
-  const cEarthSun = srgbTuple("#c79358");
-  const cCliff = srgbTuple("#ca825a");
-  const cSand = srgbTuple("#d8b980");
+  const smooth = (a: number, b: number, x: number): number => {
+    const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
 
+  // Vertex colors carry smooth biome masks [r = earthen trail/courtyard, g = meadow lushness, b = riverbank sand/pebble]
+  // consumed by the paired GLSL+WGSL world-space triplanar + multi-octave hex-noise terrain shader.
   const terrainSpec = buildTerrainMeshSpec(
-    "ramayan-terrain-valley-v4",
+    "ramayan-terrain-valley-v5",
     136,
     136,
     120,
@@ -688,32 +701,24 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
       const rx = valleyRiverCenterX(z);
       const rw = valleyRiverHalfWidth(z);
       const dRiver = Math.abs(x - rx);
+
       const dYard = Math.hypot(x + 2.2, z + 23.8);
-      const onMainPath =
-        dYard < 8.4 ||
-        (Math.abs(x) < 3.2 && z > -26 && z < 41) ||
-        (Math.abs(z + 12) < 3.4 && x > -2 && x < 30) ||
-        Math.hypot(x + 22.5, z - 22) < 5.5;
-      if (y > 4.2) return mixRgb(cCliff, cGrass, 0.25);
-      if (dRiver < rw + 1.2) return isOnValleyFord(x, z) ? cSand : mixRgb(cSand, cEarth, 0.42);
-      const n = Math.sin(x * 0.21 + z * 0.17) * 0.5 + 0.5;
-      if (onMainPath) return mixRgb(cEarth, cEarthSun, n * 0.72);
-      return mixRgb(cGrass, cLush, n);
+      const yardMask = 1 - smooth(6.2, 9.8, dYard);
+      const northPath = (1 - smooth(1.6, 3.8, Math.abs(x))) * smooth(-28, -23, z) * (1 - smooth(38, 42, z));
+      const fordPath = (1 - smooth(1.8, 4.0, Math.abs(z + 12))) * smooth(-3, 1, x) * (1 - smooth(27, 32, x));
+      const campClear = 1 - smooth(3.4, 6.4, Math.hypot(x + 22.5, z - 22));
+      const highFade = 1 - smooth(2.6, 4.4, y);
+      const bankMask = 1 - smooth(rw * 0.78, rw + 2.8, dRiver);
+      const fordMask = isOnValleyFord(x, z) ? 0.65 : 0;
+      const pathMask = Math.max(yardMask, northPath, fordPath, campClear) * highFade * (1 - bankMask * 0.65);
+      const lush = Math.sin(x * 0.14 + z * 0.12) * 0.5 + 0.5;
+      return [pathMask, lush, Math.min(1, Math.max(bankMask, fordMask))] as const;
     }
   );
   s.add(
     geometry.custom(terrainSpec, {
       name: "valley-terrain",
-      material: material.pbr({
-        color: "#ffffff",
-        texture: assets.rmValleyDetail,
-        bumpMap: assets.rmValleyDetail,
-        bumpFactor: RAMAYAN_UPLIFT.terrainBump,
-        sampling: { wrap: "repeat" },
-        textureAnisotropy: 8,
-        roughness: 0.94,
-        metallic: 0.0
-      }),
+      material: buildValleyTerrainMaterial(),
       receiveShadow: true,
       castShadow: false
     })
@@ -749,12 +754,12 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
       position: [-5.5, 13.5, -19.5],
       direction: [0.36, -0.82, -0.44],
       length: 19,
-      endRadius: 3.4,
-      color: "#ffe394",
-      intensity: 1.28,
-      falloff: 1.25,
-      edgeSoftness: 0.68,
-      noise: 0.32
+      endRadius: 3.1,
+      color: "#ffe7a4",
+      intensity: 0.88,
+      falloff: 1.35,
+      edgeSoftness: 0.72,
+      noise: 0.30
     })
   );
   s.add(
@@ -763,12 +768,12 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
       position: [1.8, 14.5, -16.5],
       direction: [0.32, -0.84, -0.43],
       length: 21,
-      endRadius: 3.8,
-      color: "#ffdc84",
-      intensity: 1.18,
-      falloff: 1.3,
-      edgeSoftness: 0.7,
-      noise: 0.34
+      endRadius: 3.5,
+      color: "#ffe296",
+      intensity: 0.82,
+      falloff: 1.38,
+      edgeSoftness: 0.74,
+      noise: 0.32
     })
   );
   s.add(
@@ -777,12 +782,12 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
       position: [8.5, 15.0, -7],
       direction: [0.32, -0.86, -0.39],
       length: 24,
-      endRadius: 5.2,
-      color: "#ffe8ad",
-      intensity: 0.96,
-      falloff: 1.35,
-      edgeSoftness: 0.72,
-      noise: 0.3
+      endRadius: 4.8,
+      color: "#ffecb4",
+      intensity: 0.72,
+      falloff: 1.42,
+      edgeSoftness: 0.75,
+      noise: 0.28
     })
   );
   s.add(
@@ -1052,12 +1057,18 @@ function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean,
     s.add(geometry.custom(buildDistantCitadelSpec(), { name: "valley-citadel", material: MAT_SANDSTONE, castShadow: false }).position(-58, 12, 108).rotate(0, 0.45, 0));
   }
 
-  // Wave-3 nature: subtle procedural oak & palm valley-edge grove (`world.tree`) + touch-reactive GPU grass (`world.interactiveGrass`).
+  // Wave-3/6.4 nature & environmental storytelling:
+  // - Multi-seed botanical oak, palm & pine groves (`world.tree` alpha-cutout sprays + grooved bark)
+  // - 10,000-blade shadowed touch-reactive GPU meadow grass (`world.interactiveGrass`)
+  // - Backlit headwaters waterfall, ancient Deccan viaduct arches, mossy riverside boulders, golden motes & sky birds
   for (const groveNode of buildValleyProceduralGroveNodes()) {
     s.add(groveNode);
   }
   if (interactiveGrass) {
     s.add(interactiveGrass.node);
+  }
+  for (const storyNode of buildValleyStorytellingNodes(useIdol)) {
+    s.add(storyNode);
   }
 }
 
@@ -1802,7 +1813,7 @@ export function syncWorldHandles(
     pn?.setScale([0.001, 0.001, 0.001]);
   }
 
-  // 9. Pooled burst VFX (incl. sweeping golden horizontal melee slash crescent!)
+  // 9. Pooled burst VFX: crisp hollow radiant filigree rings + directional spark rays (never an opaque oval!)
   for (let i = 0; i < POOL_BURSTS; i++) {
     const bn = app.nodes.get(`burst-${i}`);
     if (!bn) continue;
@@ -1813,16 +1824,24 @@ export function syncWorldHandles(
       continue;
     }
     const frac = Math.min(1, b.age / Math.max(0.05, b.duration));
-    // 6.0 pass 2: a hearth or camp fire burst (5-11 m) around the chase camera filled the whole frame with an orange
-    // wash; a pulse never grows past 80% of its distance to the camera, so it stays a glow in front of the lens.
+    const envelope = Math.sin(frac * Math.PI);
     const camDist = Math.hypot(b.x - shown.camera.posX, b.y - shown.camera.posY, b.z - shown.camera.posZ);
-    const r = Math.min(b.radius * (0.3 + frac * 0.85) * (1 - frac * 0.42), camDist * 0.8);
+    const expand = 0.28 + frac * 0.78;
+    const r = Math.min(b.radius * expand * (0.35 + 0.65 * envelope), camDist * 0.58);
     bn.setPosition(b.x, b.y, b.z);
     if (b.kind === "slash") {
-      // A thin sweep, not a plate: 6 cm thick and 0.85 of the burst radius.
-      bn.setScale([r * 0.85, 0.06, r * 0.85]);
+      // Sweeping horizontal bow-staff filigree crescent ring
+      bn.setRotation(0.08, t * 14.0 + i * 1.3, 0);
+      bn.setScale([r * 0.82, Math.max(0.06, 0.16 * envelope), r * 0.82]);
+    } else if (b.kind === "hit") {
+      // Compact razor-crisp divine spark halo at bow release / arrow impact (never occludes Rama!)
+      const compact = Math.min(r * 0.48, 0.42);
+      bn.setRotation(Math.PI * 0.42, t * 12.0 + i * 0.9, frac * 2.2);
+      bn.setScale([compact, Math.max(0.04, compact * 0.36), compact]);
     } else {
-      bn.setScale([r, b.kind === "slam" || b.kind === "wind" ? r * 0.25 : r * 0.72, r]);
+      // Expanding horizontal shockwave / blessing / hearth / wind filigree ring
+      bn.setRotation(0, t * 3.8 + i * 1.1, 0);
+      bn.setScale([r * 0.78, Math.max(0.12, r * 0.26 * envelope), r * 0.78]);
     }
   }
 }

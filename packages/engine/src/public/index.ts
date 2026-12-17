@@ -18,7 +18,7 @@ export { createAuraApp } from "../agent-api/app/createAuraApp.js";
 // consumers (`createAuraApp`, `scene`, `camera`, `lights`, `environments`, `primitives`,
 // `material`) do not eagerly pull the entire `coreExports.ts` barrel.
 export { AuraSceneBuilder, scene } from "../agent-api/nodes/scene.js";
-export { camera } from "../agent-api/nodes/camera.js";
+export { camera } from "../agent-api/nodes/cameraBridge.js";
 export { lights } from "./shims/sceneLeaves.js";
 export { environments } from "../agent-api/nodes/environments.composite.js";
 export { primitives } from "../agent-api/nodes/primitives.js";
@@ -316,3 +316,14 @@ export { defineModelViewer } from "./fullSurface.js";
 export { defineStage } from "./defineStage.js";
 
 export { rippleMaterial, skyDomeMaterial } from "./fullSurface.js";
+
+// Aura3D 6.4.0 — Unified top-level leaf namespaces (exported directly from clean leaves so minimal cube adds 0 B).
+export { animation } from "../agent-api/nodes/animation.js";
+export { splats } from "../agent-api/nodes/splats.js";
+export { lod } from "../agent-api/nodes/lod.js";
+export { text } from "../agent-api/nodes/textGpu.js";
+export { time } from "../agent-api/nodes/timeNamespace.js";
+export { audio } from "../agent-api/nodes/audioNamespace.js";
+export { ai } from "../agent-api/nodes/gameAiPack.js";
+export { net } from "../agent-api/nodes/multiplayerPack.js";
+export { studio } from "../agent-api/studio/ViewportStudio.js";

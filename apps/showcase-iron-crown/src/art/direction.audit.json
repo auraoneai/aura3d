@@ -44,12 +44,12 @@
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 30
+        "intensity": 24
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 30
+        "intensity": 24
       },
       {
         "type": "hemisphere",
@@ -59,27 +59,27 @@
       {
         "type": "point",
         "shadow": false,
-        "intensity": 9.5
+        "intensity": 1.4
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 9.5
+        "intensity": 1.4
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 11
+        "intensity": 7.5
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 8.5
+        "intensity": 6
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 8.5
+        "intensity": 3.8
       }
     ],
     "hasAmbient": false,
@@ -430,6 +430,118 @@
         "practical": false
       },
       {
+        "node": "steel parry shockwave ring",
+        "practical": false
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-0",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-1",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-2",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-3",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-4",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-5",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-6",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-7",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-8",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-9",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-10",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-11",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-12",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-13",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-14",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-15",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-16",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "steel blade clash spark",
+        "node": "ic-clash-spark-17",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
         "node": "crown-arena-brazier-volumetric-fire-0 volume",
         "practical": false
       },
@@ -438,11 +550,23 @@
         "practical": false
       },
       {
+        "node": "colosseum brazier marble firelight bounce",
+        "practical": false
+      },
+      {
         "node": "ic-arena-banner-cloth-l",
         "practical": false
       },
       {
         "node": "ic-arena-banner-cloth-r",
+        "practical": false
+      },
+      {
+        "node": "ic-crimson-banner-l",
+        "practical": false
+      },
+      {
+        "node": "ic-crimson-banner-r",
         "practical": false
       },
       {

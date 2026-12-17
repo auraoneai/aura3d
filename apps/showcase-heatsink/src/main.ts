@@ -217,7 +217,8 @@ async function boot(): Promise<void> {
     bolts: new InstanceWriter(req(IDS.bolts), INSTANCE_COUNTS.bolts),
     shadows: new InstanceWriter(req(IDS.shadows), INSTANCE_COUNTS.shadows),
     thrusters: new InstanceWriter(req(IDS.thrusters), INSTANCE_COUNTS.thrusters),
-    rotors: new InstanceWriter(req(IDS.rotors), INSTANCE_COUNTS.rotors)
+    rotors: new InstanceWriter(req(IDS.rotors), INSTANCE_COUNTS.rotors),
+    plasmaSparks: new InstanceWriter(req(IDS.plasmaSparks), INSTANCE_COUNTS.plasmaSparks)
   });
   const makeScenery = () => SINGLE_SCENERY_ANCHORS.map((anchor) => ({ anchor, handle: req(anchor.id) }));
   const makeSceneryBatches = () => SCENERY_BATCHES.map((batch) => ({ batch, writer: new InstanceWriter(req(batch.id), batch.anchors.length) }));
@@ -233,6 +234,7 @@ async function boot(): Promise<void> {
   let thrusterJetHandles = [req(IDS.thrusterJetL), req(IDS.thrusterJetR)] as const;
   let thrusterHandle = req(IDS.thrusters);
   let rotorHandle = req(IDS.rotors);
+  let plasmaSparksHandle = req(IDS.plasmaSparks);
   let sceneryHandles = makeScenery();
   let sceneryBatches = makeSceneryBatches();
   let chevronHandles = [req(IDS.chevA), req(IDS.chevB), req(IDS.vents)];
@@ -275,6 +277,7 @@ async function boot(): Promise<void> {
     thrusterJetHandles = [req(IDS.thrusterJetL), req(IDS.thrusterJetR)] as const;
     thrusterHandle = req(IDS.thrusters);
     rotorHandle = req(IDS.rotors);
+    plasmaSparksHandle = req(IDS.plasmaSparks);
     sceneryHandles = makeScenery();
     sceneryBatches = makeSceneryBatches();
     chevronHandles = [req(IDS.chevA), req(IDS.chevB), req(IDS.vents)];
@@ -295,6 +298,17 @@ async function boot(): Promise<void> {
 
   const plasmaBurst = { active: false, age: 0, duration: 0.42 };
   const sparksBurst = { active: false, age: 0, duration: 0.3, side: 1 };
+  // 6.4.0 Depth-bouncing plasma thruster sparks pool (spawn at nozzles, bounce off y=0.04 wet asphalt deck)
+  const bouncingSparks = Array.from({ length: INSTANCE_COUNTS.plasmaSparks }, () => ({
+    x: 0, y: -60, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0
+  }));
+  let sparkSpawnAccum = 0;
+  let sparkCursor = 0;
+  let sparkRng = 1337;
+  const nextSparkRand = (): number => {
+    sparkRng = (sparkRng * 1664525 + 1013904223) >>> 0;
+    return sparkRng / 4294967296;
+  };
   function triggerPlasmaBurst(duration = 0.42): void {
     plasmaBurst.active = true;
     plasmaBurst.age = 0;
@@ -474,6 +488,7 @@ async function boot(): Promise<void> {
     wasBoosting = false;
     plasmaBurst.active = false;
     sparksBurst.active = false;
+    for (const sp of bouncingSparks) { sp.life = 0; sp.age = 1; sp.y = -60; }
     setNodeVisible(plasmaBurstHandle, false);
     setNodeVisible(sparksBurstHandle, false);
     setNodeVisible(ringHandle, false);
@@ -806,6 +821,57 @@ async function boot(): Promise<void> {
     writers.thrusters.end();
     writers.rotors.end();
 
+    // 6.4.0 Depth-bouncing plasma thruster sparks: spawn behind player nozzles, fall with gravity & bounce off y = 0.04 wet deck
+    writers.plasmaSparks.begin();
+    const sparkDt = Math.min(0.05, Math.max(0, frameSeconds));
+    const heatNorm = Math.min(1, Math.max(0, p.heat / 100));
+    if (!reduced && p.respawn <= 0 && playerVisible && race.phase === "racing") {
+      const rate = 20 + heatNorm * 36 + (isBoosting ? 34 : 0) + (p.hyper > 0 ? 22 : 0);
+      sparkSpawnAccum += rate * sparkDt;
+      const nozzle = IDOL_NOZZLES[race.drone];
+      while (sparkSpawnAccum >= 1) {
+        sparkSpawnAccum -= 1;
+        const sp = bouncingSparks[sparkCursor % bouncingSparks.length]!;
+        sparkCursor += 1;
+        const side = (sparkCursor & 1) === 0 ? -1 : 1;
+        placeLocalOffset(pose.x, bobY, pose.z, pPitch, pWorldYaw, pRoll, side * nozzle.lateral, nozzle.y, nozzle.back + 0.12, attachPt);
+        sp.x = attachPt[0] + (nextSparkRand() - 0.5) * 0.16;
+        sp.y = attachPt[1] + (nextSparkRand() - 0.5) * 0.10;
+        sp.z = attachPt[2];
+        sp.vx = (nextSparkRand() - 0.5) * (3.6 + heatNorm * 2.4) + side * 0.9;
+        sp.vy = -1.2 - nextSparkRand() * 2.6;
+        sp.vz = 10.5 + nextSparkRand() * 9.5 + (isBoosting ? 6.5 : 0);
+        sp.age = 0;
+        sp.life = 0.34 + nextSparkRand() * 0.34;
+      }
+    }
+    for (let i = 0; i < bouncingSparks.length; i += 1) {
+      const sp = bouncingSparks[i]!;
+      if (reduced || sp.age >= sp.life || sp.life <= 0) {
+        writers.plasmaSparks.park();
+        continue;
+      }
+      sp.age += sparkDt;
+      sp.vy -= 21.0 * sparkDt;
+      sp.x += sp.vx * sparkDt;
+      sp.y += sp.vy * sparkDt;
+      sp.z += sp.vz * sparkDt;
+      if (sp.y < 0.045) {
+        sp.y = 0.045;
+        sp.vy = Math.abs(sp.vy) * 0.58 + 1.1;
+        sp.vx *= 0.84;
+        sp.vz *= 0.88;
+      }
+      const lifeLeft = Math.max(0, 1 - sp.age / sp.life);
+      const speedLen = Math.hypot(sp.vx, sp.vy, sp.vz);
+      const yawSp = Math.atan2(sp.vx, sp.vz);
+      const pitchSp = -Math.atan2(sp.vy, Math.hypot(sp.vx, sp.vz) || 1);
+      const stretch = Math.min(2.6, Math.max(0.45, speedLen * 0.09)) * (0.45 + 0.55 * lifeLeft);
+      const thick = 0.55 + 0.65 * lifeLeft;
+      writers.plasmaSparks.pushPose(sp.x, sp.y, sp.z, pitchSp, yawSp, 0, thick, thick, stretch);
+    }
+    writers.plasmaSparks.end();
+
     // Road tiles
     const progress = shown.player[0]!;
     const firstTile = Math.floor((progress - 20) / ROAD_TILE_SPACING);
@@ -1042,6 +1108,7 @@ async function boot(): Promise<void> {
       thrusterHeat = heatQ;
       thrusterHandle.setUniform?.(THRUSTER_HEAT_UNIFORM, heatQ);
       rotorHandle.setUniform?.(THRUSTER_HEAT_UNIFORM, heatQ);
+      plasmaSparksHandle.setUniform?.(THRUSTER_HEAT_UNIFORM, heatQ);
     }
     const boostVal = p.hyper > 0 ? 1 : isBoosting ? 0.72 : 0;
     if (boostVal !== thrusterBoost) {
@@ -1049,11 +1116,21 @@ async function boot(): Promise<void> {
       thrusterHandle.setUniform?.(THRUSTER_BOOST_UNIFORM, boostVal);
     }
 
-    // Heat haze sources
+    // Heat haze sources — expand radius & refraction strength as thermal climbs
     const hs = haze.sources;
     hs.begin();
-    exhaustAt[0] = dronePos[0]; exhaustAt[1] = dronePos[1] + IDOL_NOZZLES[race.drone].y; exhaustAt[2] = dronePos[2] + IDOL_NOZZLES[race.drone].back + 0.2;
-    if (p.respawn <= 0) hs.add(camPose, aspect, exhaustAt, 1.3, 0.55 + (isBoosting ? 0.25 : 0) + heat01 * 0.35);
+    const nozzleSpec = IDOL_NOZZLES[race.drone];
+    exhaustAt[0] = dronePos[0]; exhaustAt[1] = dronePos[1] + nozzleSpec.y; exhaustAt[2] = dronePos[2] + nozzleSpec.back + 0.2;
+    if (p.respawn <= 0) {
+      const exhaustRadius = 1.25 + heat01 * 1.15 + (isBoosting ? 0.35 : 0);
+      const exhaustStrength = Math.min(1, 0.52 + (isBoosting ? 0.25 : 0) + heat01 * 0.45);
+      hs.add(camPose, aspect, exhaustAt, exhaustRadius, exhaustStrength);
+      if (heat01 > 0.35) {
+        const wingHaze = (heat01 - 0.35) * 0.85;
+        hs.add(camPose, aspect, [dronePos[0] - nozzleSpec.lateral, exhaustAt[1], exhaustAt[2] + 0.35], 0.95 + heat01 * 0.5, wingHaze);
+        hs.add(camPose, aspect, [dronePos[0] + nozzleSpec.lateral, exhaustAt[1], exhaustAt[2] + 0.35], 0.95 + heat01 * 0.5, wingHaze);
+      }
+    }
     for (let i = 0; i < hotRivalCount; i += 1) hs.add(camPose, aspect, hotRivals[i]!, 1.1, 0.5);
     if (lavaVisible) hs.add(camPose, aspect, lavaAt, 6, 0.9);
     if (m.active) hs.add(camPose, aspect, missileAt, 0.8, 0.7);

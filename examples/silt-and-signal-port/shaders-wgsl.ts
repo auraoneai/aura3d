@@ -298,43 +298,63 @@ export const RING_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
 
 export const DUNE_SAND_VERTEX_WGSL = LIT_WORLD_VERTEX_WGSL;
 
-export const DUNE_SAND_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", POW, SURFACE_NOISE, ROAD_WGSL], /* wgsl */ `
+export const DUNE_SAND_FRAGMENT_WGSL = wgslStage(["#include <a3d_ssr>", "#include <a3d_shadow>", POW, SURFACE_NOISE, ROAD_WGSL], /* wgsl */ `
 @fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>) -> @location(0) vec4<f32> {
   let L = normalize(aura.u_sunDir);
   let V = normalize(aura.u_cameraPosition - vWorld);
   let dist = length(aura.u_cameraPosition - vWorld);
-  let warp = fbm(vWorld.xz * 0.045);
-  let ripA = sin(vWorld.x * 2.15 + vWorld.z * 0.68 + warp * 5.6);
-  let ripB = sin(vWorld.x * 0.92 - vWorld.z * 1.85 + fbm(vWorld.xz * 0.09 + vec2<f32>(4.3)) * 3.8);
-  let ripple = ripA * 0.68 + ripB * 0.32;
-  let ripFade = 1.0 - smoothstep(45.0, 260.0, dist);
-  let N = normalize(vNormal + vec3<f32>(cos(vWorld.x * 2.15 + vWorld.z * 0.68 + warp * 5.6) * 0.22, 0.0, ripB * 0.11) * ripFade);
+
+  let warp = fbm(vWorld.xz * 0.042 + vec2<f32>(3.1, 1.7));
+  let phaseA = vWorld.x * 2.45 + vWorld.z * 0.88 + warp * 6.4;
+  let phaseB = vWorld.x * 1.15 - vWorld.z * 2.10 + fbm(vWorld.xz * 0.085 + vec2<f32>(4.3)) * 4.2;
+  let waveA = 0.5 + 0.5 * sin(phaseA);
+  let asymA = a3dPow(max(waveA, 0.0001), 1.55) * 2.0 - 1.0;
+  let asymB = sin(phaseB) * 0.55 + sin(phaseA * 2.1 - phaseB * 0.5) * 0.25;
+  let ripple = asymA * 0.72 + asymB * 0.28;
+  let broadDune = fbm(vWorld.xz * 0.011 + vec2<f32>(9.2, 5.4));
+  let fineGrain = vnoise(vWorld.xz * 14.0) * 0.6 + vnoise(vWorld.xz * 32.0 + vec2<f32>(7.1)) * 0.4;
+
+  let ripFade = 1.0 - smoothstep(55.0, 320.0, dist);
+  let dWave = cos(phaseA) * a3dPow(max(waveA, 0.0001), 0.55) * 0.34;
+  let dCross = cos(phaseB) * 0.14;
+  let N = normalize(vNormal + vec3<f32>(dWave + (fineGrain - 0.5) * 0.08, 0.0, dCross + (fineGrain - 0.5) * 0.08) * ripFade);
+
   let ndl = clamp(dot(N, L), 0.0, 1.0);
-  let crest = smoothstep(-0.35, 0.65, ripple);
-  var sandBase = mix(aura.u_sandShadow, mix(aura.u_sandSlope, aura.u_sandCrest, vec3<f32>(crest)), vec3<f32>(smoothstep(0.02, 0.78, ndl * 0.85 + 0.15)));
-  let fres = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
-  sandBase = sandBase + aura.u_sunColor * fres * (0.14 + 0.18 * max(0.0, dot(-V, L)));
+  let sunVis = a3dSunShadow(vWorld, N, L);
+  let crest = smoothstep(-0.32, 0.68, ripple);
+  let litTone = mix(aura.u_sandSlope, aura.u_sandCrest, vec3<f32>(clamp(crest * 0.78 + broadDune * 0.32, 0.0, 1.0)));
+  var sandBase = mix(aura.u_sandShadow, litTone, vec3<f32>(smoothstep(0.02, 0.80, ndl * (0.34 + 0.66 * sunVis) * 0.88 + 0.14)));
+  sandBase = sandBase * mix(0.91, 1.09, fineGrain);
+
+  let fres = a3dPow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 2.8);
+  sandBase = sandBase + aura.u_sunColor * fres * (0.16 + 0.20 * max(0.0, dot(-V, L))) * (0.35 + 0.65 * sunVis);
+
   let H = normalize(L + V);
-  let spec = a3dPow(max(0.0, dot(N, H)), 24.0);
-  let g1 = hash21(floor(vWorld.xz * 24.0));
-  let g2 = hash21(floor(vWorld.xz * 39.0 + vec2<f32>(13.7, 7.9)));
-  let twinkle = 0.5 + 0.5 * sin(g1 * 62.83 + aura.u_siltTime * 2.6 + dot(vWorld.xz, V.xz) * 4.5);
-  let mica = (step(0.968, g1) + step(0.982, g2) * 0.85) * twinkle * (0.35 + 1.65 * spec) * smoothstep(0.06, 0.45, ndl) * (1.0 - smoothstep(18.0, 185.0, dist));
-  var c = sandBase + mix(vec3<f32>(1.0, 0.93, 0.78), aura.u_sunColor, vec3<f32>(0.45)) * mica * 1.85;
+  let spec = a3dPow(max(0.0, dot(N, H)), 20.0);
+  let q1 = hash21(floor(vWorld.xz * 26.0));
+  let q2 = hash21(floor(vWorld.xz * 44.0 + vec2<f32>(13.7, 7.9)));
+  let q3 = hash21(floor(vWorld.xz * 68.0 + vec2<f32>(29.3, 19.1)));
+  let parallax = dot(vWorld.xz, V.xz) * 5.2 + aura.u_siltTime * 2.4;
+  let tw1 = 0.5 + 0.5 * sin(q1 * 62.83 + parallax);
+  let tw2 = 0.5 + 0.5 * sin(q2 * 62.83 - parallax * 1.15);
+  let quartz = (step(0.960, q1) * tw1 + step(0.974, q2) * tw2 * 0.95 + step(0.986, q3) * 0.85)
+    * (0.42 + 1.85 * spec) * smoothstep(0.05, 0.42, ndl) * (0.28 + 0.72 * sunVis)
+    * (1.0 - smoothstep(16.0, 190.0, dist));
+  var c = sandBase + mix(vec3<f32>(1.0, 0.95, 0.82), aura.u_sunColor, vec3<f32>(0.40)) * quartz * 2.15;
+
   let fogT = smoothstep(280.0, max(1450.0, aura.u_fogFar), dist);
-  c = mix(c, aura.u_fogColor, vec3<f32>(fogT * fogT * 0.28));
+  c = mix(c, aura.u_fogColor, vec3<f32>(fogT * fogT * 0.26));
   var alpha = 1.0;
   if (aura.u_duneVeil > 0.5) {
     let rx = roadX(vWorld.z);
-    let clearRoad = smoothstep(9.5, 17.5, abs(vWorld.x - rx));
-    let clearCanal = smoothstep(aura.u_canalHalf + 1.0, aura.u_canalHalf + 8.5, abs(vWorld.x - (rx - aura.u_canalShift)));
-    let clearPlaza = 1.0 - (1.0 - smoothstep(-145.0, -95.0, vWorld.z)) * (1.0 - smoothstep(78.0, 128.0, abs(vWorld.x))) * step(-95.0, vWorld.z);
-    let slopeMask = smoothstep(0.45, 0.82, N.y);
-    let camClear = smoothstep(14.0, 38.0, dist);
-    let nearFade = 1.0 - smoothstep(220.0, 520.0, dist);
-    alpha = clamp((0.22 + 0.16 * crest + min(0.32, mica * 0.65)) * clearRoad * clearCanal * clearPlaza * slopeMask * camClear * nearFade, 0.0, 0.42);
+    let clearRoad = smoothstep(7.5, 14.5, abs(vWorld.x - rx));
+    let clearCanal = smoothstep(aura.u_canalHalf + 0.6, aura.u_canalHalf + 6.5, abs(vWorld.x - (rx - aura.u_canalShift)));
+    let slopeMask = smoothstep(0.32, 0.72, N.y);
+    let farFade = 1.0 - smoothstep(320.0, 680.0, dist);
+    alpha = clamp(0.92 * clearRoad * clearCanal * slopeMask * farFade, 0.0, 0.94);
+    if (alpha < 0.02) { discard; }
   }
-  a3dWriteSsrMaterial(N, vWorld, mix(0.88, 0.32, clamp(mica, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.86, 0.26, clamp(quartz, 0.0, 1.0)));
   return vec4<f32>(c, alpha);
 }`);
 

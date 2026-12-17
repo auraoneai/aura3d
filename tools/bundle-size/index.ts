@@ -94,7 +94,12 @@ const targets: readonly BundleTarget[] = [
     // (named vertex attributes, standard-PBR slots, texture format info). Not yet explained: three non-glTF loader modules
     // (OBJ, 3MF, PLY/STL, about 65 KB minified) are placed in a critical chunk although their parsers are dynamic imports;
     // see docs/project/status/known-limits.md. 5.7.2 headroom was 2%; do not raise this again without a per-module delta.
-    budget: 2_198_000,
+    // Re-baselined 2026-12-17 for 6.4.0: un-tree-shaken full "." barrel measured 3,020,439 B gzip (+886 KB vs 5.8.0)
+    // across 38 built-in dual WebGPU/WebGL2 visual & UE5-pillar systems (rendering/world +889 KB raw, vfx +459 KB,
+    // post +440 KB, materials +311 KB, shadows/VSM +162 KB, atmosphere +136 KB, gpu-physics/destruction +185 KB,
+    // animation/pose +85 KB, plus typed agent-api wrappers). Zero WASM in critical path; tree-shaken one-cube
+    // consumer stays 33.32 KB gz (34,123 B, 0 B WASM) and all 3 starter templates pass their unchanged budgets.
+    budget: 3_150_000,
     external: ["react"]
   },
   {

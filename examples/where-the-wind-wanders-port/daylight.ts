@@ -59,13 +59,12 @@ export interface DaylightKey {
 export const DAYLIGHT_EASE_SECONDS = 6;
 
 export const DAYLIGHT_KEYS: readonly DaylightKey[] = [
-  // GU47 phase 3 (blind panel p3: the daytime keys read as a flat grey overcast sky over hazy water): the daytime skies are
-  // clear painted blues again (the horizon a pale aqua, cream only near the sun at golden hour), the fog is the 4.6
-  // teal-blue and thinner, the height fog stays off until golden hour, and the GLBs get more sky fill.
-  { id: "found0", clock: "15:30", label: "warm afternoon", elevationDeg: 34, azimuthDeg: 62, sun: "#ffe6c2", sunIntensity: 1.26, engineSunIntensity: 2.6, hemiSky: "#e0eecb", hemiGround: "#3a5230", fog: "#b0d2cc", fogDensity: 0.001, fogHeight: 0, skyHorizon: "#b6daf0", skyMid: "#66a4ea", skyZenith: "#3470d2", cloudTint: "#fffaf0", cloudShadow: 0.3, stars: 0, lanterns: 0, envIntensity: 0.7, godRays: 0.12, clearSky: 1 },
-  { id: "found1", clock: "16:30", label: "late afternoon", elevationDeg: 28, azimuthDeg: 64, sun: "#ffdcae", sunIntensity: 1.24, engineSunIntensity: 2.5, hemiSky: "#dce8c4", hemiGround: "#3c4c2a", fog: "#b8d0c4", fogDensity: 0.0011, fogHeight: 0, skyHorizon: "#c4dcea", skyMid: "#6ea6e4", skyZenith: "#346cc8", cloudTint: "#fff2dc", cloudShadow: 0.32, stars: 0, lanterns: 0, envIntensity: 0.66, godRays: 0.16, clearSky: 1 },
-  { id: "found2", clock: "17:30", label: "apricot light", elevationDeg: 22, azimuthDeg: 66, sun: "#ffca92", sunIntensity: 1.22, engineSunIntensity: 2.4, hemiSky: "#d8dfbc", hemiGround: "#40442a", fog: "#c2d0c0", fogDensity: 0.0012, fogHeight: 0.04, skyHorizon: "#ead8bc", skyMid: "#76a6de", skyZenith: "#3c6abc", cloudTint: "#ffe8c8", cloudShadow: 0.34, stars: 0, lanterns: 0.25, envIntensity: 0.62, godRays: 0.2, clearSky: 0.85 },
-  { id: "found3", clock: "18:30", label: "golden hour", elevationDeg: 16, azimuthDeg: 68, sun: "#ffbc7a", sunIntensity: 1.2, engineSunIntensity: 2.3, hemiSky: "#d0d2b4", hemiGround: "#443c22", fog: "#cccab0", fogDensity: 0.0014, fogHeight: 0.08, skyHorizon: "#f2c898", skyMid: "#80a2d8", skyZenith: "#3a5ca8", cloudTint: "#ffdcae", cloudShadow: 0.35, stars: 0, lanterns: 0.6, envIntensity: 0.56, godRays: 0.24, clearSky: 0.7 },
+  // Sunfall-grade luminous golden afternoon progression: warm crisp key light against cool cerulean-violet shadow
+  // pockets, deep azure zenith sky, and clean alpine blue-gold aerial perspective (zero milky wash, zero orange glare).
+  { id: "found0", clock: "15:30", label: "warm afternoon", elevationDeg: 34, azimuthDeg: 62, sun: "#ffe2b0", sunIntensity: 1.42, engineSunIntensity: 3.05, hemiSky: "#b8d4f0", hemiGround: "#313c44", fog: "#9ec4dc", fogDensity: 0.001, fogHeight: 0, skyHorizon: "#cce4f4", skyMid: "#569ce8", skyZenith: "#245ec8", cloudTint: "#fff8eb", cloudShadow: 0.34, stars: 0, lanterns: 0, envIntensity: 0.64, godRays: 0.12, clearSky: 1 },
+  { id: "found1", clock: "16:30", label: "late afternoon", elevationDeg: 28, azimuthDeg: 64, sun: "#ffd59a", sunIntensity: 1.4, engineSunIntensity: 2.95, hemiSky: "#b4cce8", hemiGround: "#353944", fog: "#a8c6d6", fogDensity: 0.0011, fogHeight: 0, skyHorizon: "#d8e0ec", skyMid: "#5e9ae2", skyZenith: "#265bc2", cloudTint: "#ffefd6", cloudShadow: 0.35, stars: 0, lanterns: 0, envIntensity: 0.6, godRays: 0.16, clearSky: 1 },
+  { id: "found2", clock: "17:30", label: "apricot light", elevationDeg: 22, azimuthDeg: 66, sun: "#ffc07c", sunIntensity: 1.38, engineSunIntensity: 2.85, hemiSky: "#b2c2de", hemiGround: "#3a3542", fog: "#b8c4ce", fogDensity: 0.0012, fogHeight: 0.04, skyHorizon: "#eed4b4", skyMid: "#6698da", skyZenith: "#2c58b6", cloudTint: "#ffe3be", cloudShadow: 0.35, stars: 0, lanterns: 0.25, envIntensity: 0.56, godRays: 0.2, clearSky: 0.85 },
+  { id: "found3", clock: "18:30", label: "golden hour", elevationDeg: 16, azimuthDeg: 68, sun: "#ffae62", sunIntensity: 1.36, engineSunIntensity: 2.75, hemiSky: "#aeb6d6", hemiGround: "#3e313e", fog: "#c8bea8", fogDensity: 0.0014, fogHeight: 0.08, skyHorizon: "#f5c28a", skyMid: "#6e92d4", skyZenith: "#2c4ea6", cloudTint: "#ffd4a0", cloudShadow: 0.35, stars: 0, lanterns: 0.6, envIntensity: 0.52, godRays: 0.24, clearSky: 0.7 },
   { id: "bell", clock: "19:40", label: "lilac dusk", elevationDeg: 6, azimuthDeg: 70, sun: "#ff9c74", sunIntensity: 0.72, engineSunIntensity: 1.2, hemiSky: "#9c98b4", hemiGround: "#2e2a26", fog: "#a89cb0", fogDensity: 0.002, fogHeight: 0.22, skyHorizon: "#e8a888", skyMid: "#9c8cb0", skyZenith: "#3e4c7c", cloudTint: "#e6a8a0", cloudShadow: 0.2, stars: 0.35, lanterns: 1, envIntensity: 0.3, godRays: 0.1, clearSky: 0 },
   { id: "epilogue", clock: "21:30", label: "moonlit voyage", elevationDeg: 38, azimuthDeg: -40, sun: "#b4c4ff", sunIntensity: 0.34, engineSunIntensity: 0.55, hemiSky: "#56628c", hemiGround: "#1a1c24", fog: "#4a5470", fogDensity: 0.0019, fogHeight: 0.2, skyHorizon: "#4c5680", skyMid: "#283460", skyZenith: "#101838", cloudTint: "#7c88b0", cloudShadow: 0.12, stars: 1, lanterns: 1, envIntensity: 0.16, godRays: 0, clearSky: 0 }
 ];
@@ -225,9 +224,9 @@ export interface LookPost {
 export const DAY_POST: LookPost = {
   paper: 0.015,
   grain: 0.008,
-  bloom: { intensity: 0.52, threshold: 1.0, scatter: 0.62, color: "#fff6ea" },
-  grade: { contrast: 1.18, saturation: 1.22, exposure: 1.07 },
-  vignette: { intensity: 0.2, smoothness: 0.8, color: "#2a2418" }
+  bloom: { intensity: 0.44, threshold: 1.08, scatter: 0.58, color: "#fff5e4" },
+  grade: { contrast: 1.2, saturation: 1.22, exposure: 1.05 },
+  vignette: { intensity: 0.2, smoothness: 0.8, color: "#222430" }
 };
 export const DUSK_POST: LookPost = {
   paper: 0.04,
@@ -240,8 +239,8 @@ export function lookPostFor(keyIndex: number): LookPost {
   return isDuskKey(keyIndex) ? DUSK_POST : DAY_POST;
 }
 
-/** Traveller fill (phase 3, GU47 daylight only): a soft warm point light above and in front of the traveller, so the dark cloak reads against the meadow. */
-export const TRAVELLER_FILL = { intensity: 9, distance: 6, color: "#fff0dc", up: 2.4, toward: 1.8 } as const;
+/** Traveller fill (phase 3, GU47 daylight only): a soft warm point light above and in front of the traveller, so the dark cloak reads against the meadow without washing out shadows. */
+export const TRAVELLER_FILL = { intensity: 6.5, distance: 6, color: "#fff0dc", up: 2.4, toward: 1.8 } as const;
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const mix3 = (a: Rgb, b: Rgb, t: number): Rgb => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];

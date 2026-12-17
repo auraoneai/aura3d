@@ -253,6 +253,7 @@ function bindNodes(app: ReturnType<typeof createAuraApp>, sky: WeatherPreset) {
       const right = req(`sf-bldg-r-${i}`).setRotation(0, -Math.PI / 2, 0);
       return { left, right, xL: buildingLayoutLeft(i).centerX, xR: buildingLayoutRight(i).centerX };
     }),
+    victorianWindows: req("sf-victorian-windows"),
     beaconRing: req("taxi-beacon-ring"),
     beaconDisc: req("taxi-beacon-disc"),
     beaconRipple: req("taxi-beacon-ripple"),
@@ -910,7 +911,10 @@ async function bootGridDispatch(): Promise<void> {
       dispatchBoost: motionOk() ? dispatchPulse : 0
     });
     // Road strips follow the same lateral shift as everything else, so the car stays in its lane (C2).
-    for (const strip of N.strips) strip.h.setPosition(rx(strip.x), ry(strip.y), -160 + camOff.z);
+    for (const strip of N.strips) {
+      strip.h.setPosition(rx(strip.x), ry(strip.y), -160 + camOff.z);
+      if (strip.id === "sf-avenue-asphalt") strip.h.setUniform?.("u_roadScrollZ", pose.pz);
+    }
 
     const dashBaseZ = Math.floor(pose.pz / DASH_STRIDE_Z) * DASH_STRIDE_Z + DASH_STRIDE_Z;
     N.dashes.setInstances(DASH_LINES_X.flatMap((lx) => Array.from({ length: DASH_ROWS }, (_, i) => pos(rx(lx), ry(0.018), rz(dashBaseZ - i * DASH_STRIDE_Z)))));
@@ -965,11 +969,17 @@ async function bootGridDispatch(): Promise<void> {
     N.bollards.setInstances(iz.flatMap((z) => CURB_BOLLARD_OFFSETS.map(([bx, dz]) => pos(rx(bx), ry(0), z + dz))));
 
     const bldgBaseZ = Math.floor(pose.pz / BUILDING_STRIDE_Z) * BUILDING_STRIDE_Z + BUILDING_STRIDE_Z;
+    const windowInstances: AuraTransformSpec[] = [];
     N.buildings.forEach((b, i) => {
       const bz = rz(bldgBaseZ - i * BUILDING_STRIDE_Z);
       b.left.setPosition(rx(-b.xL), ry(0), bz);
       b.right.setPosition(rx(b.xR), ry(0), bz);
+      windowInstances.push(
+        { position: [rx(-19.25), ry(8.2), bz], rotation: [0, Math.PI / 2, 0] },
+        { position: [rx(19.25), ry(8.2), bz], rotation: [0, -Math.PI / 2, 0] }
+      );
     });
+    N.victorianWindows.setInstances(windowInstances);
     const lampBaseZ = Math.floor(pose.pz / LAMP_STRIDE_Z) * LAMP_STRIDE_Z + LAMP_STRIDE_Z;
     const lz = Array.from({ length: LAMP_PAIRS }, (_, i) => rz(lampBaseZ - i * LAMP_STRIDE_Z));
     N.lampPoles.setInstances(lz.flatMap((z) => [pos(rx(-11.2), ry(3.1), z), pos(rx(11.2), ry(3.1), z)]));
@@ -1110,12 +1120,12 @@ async function bootGridDispatch(): Promise<void> {
       N.sensorLaser.setScale(HIDDEN_SCALE).setVisible(false);
     }
     const tailMount = HULL_TAIL_MOUNT[S.car];
-    // GD-14: world-anchored lamp history, transformed like the street; roof/bumper cameras do not see the rear.
+    // GD-14 / 6.4.0: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
     const trailSegments = tailTrails.update({
       x: pose.px, z: pose.pz + CAR_DRAW_Z + size.length * tailMount.rearFrac, time: S.time, speed: S.player.speed,
       lampY: size.height * tailMount.heightFrac, spread: size.width * tailMount.spreadFrac,
       enabled: S.phase === "driving" && camMode < 2 && auraApp.effects?.runtime !== "off",
-      motionOk: motionOk(), lowTier, rx, ry, rz
+      motionOk: motionOk(), lowTier, braking: S.brakeLamp, rx, ry, rz
     });
     if (trailSegments.length) N.tailTrails.setInstances(trailSegments).setVisible(true);
     else N.tailTrails.setVisible(false);

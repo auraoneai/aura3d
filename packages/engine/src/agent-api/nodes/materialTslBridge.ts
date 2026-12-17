@@ -25,8 +25,12 @@ export type MaterialFullExtensions = {
 
 const MATERIAL_EXTENSIONS_KEY = Symbol.for("aura3d.material.extensions");
 
-export function installMaterialExtensions(extensions: MaterialFullExtensions): void {
-  (globalThis as Record<symbol, MaterialFullExtensions | undefined>)[MATERIAL_EXTENSIONS_KEY] = extensions;
+export function installMaterialExtensions(extensions: Partial<MaterialFullExtensions>): void {
+  const prev = (globalThis as Record<symbol, MaterialFullExtensions | undefined>)[MATERIAL_EXTENSIONS_KEY];
+  (globalThis as Record<symbol, MaterialFullExtensions | undefined>)[MATERIAL_EXTENSIONS_KEY] = {
+    ...(prev ?? {}),
+    ...extensions
+  } as MaterialFullExtensions;
 }
 
 function getExtensions(): MaterialFullExtensions | undefined {

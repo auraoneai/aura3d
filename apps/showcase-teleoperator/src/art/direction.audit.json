@@ -653,6 +653,14 @@
         "practical": false
       },
       {
+        "node": "sf-victorian-windows",
+        "practical": false
+      },
+      {
+        "node": "sf-coastal-mist",
+        "practical": false
+      },
+      {
         "node": "sf-catenary-wires",
         "practical": false
       },

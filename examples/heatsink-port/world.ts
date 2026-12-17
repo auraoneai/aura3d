@@ -8,7 +8,7 @@ import { createCameraShake, createImpactRig } from "@aura3d/engine/game";
 import { camera, cameras, effects, environments, geometry, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
 import { CFG } from "./config";
 import { buildArchEdgeStrips, buildArches, buildDividers, buildGantryBanners, buildMedianCliff, buildProps, buildRails, buildRoad, buildShards, buildShoulders, groundQuad, hexLinear, padQuad, veilQuad, type MeshData } from "./meshes";
-import { PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, veilSpec, wakeSpec } from "./materials";
+import { PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, plasmaSparksSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, thermalHazeSpec, veilSpec, wakeSpec } from "./materials";
 import { bankRoll, createIonWake, createSporeField, sporeField } from "./art/wake";
 import { districtFog, fogApproach } from "./art/look";
 import { afterburnerKick, directCamera, HEAT_STEPS, heatStep, ION_IDLE, SWEEP, VIGNETTE_PULSE, vignettePulse } from "./art/director";
@@ -35,6 +35,35 @@ function dynamicFrom(m: MeshData) {
   const attributes: Record<string, { itemSize: 1 | 2 | 3 | 4; data: Float32Array }> = {};
   for (const [k, v] of Object.entries(m.attrs)) if (v.length) attributes[k] = { itemSize: k === "roadUv" ? 2 : 3, data: f32(v) };
   return geometry.dynamic({ positions: f32(m.positions), normals: f32(m.normals), uvs: f32(m.uvs), indices: Uint32Array.from(m.indices), attributes });
+}
+
+/** 6.4.0 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
+function buildCanyonBillboardField(count: number, span: number, seedNum: number, bounds: { readonly min: [number, number, number]; readonly max: [number, number, number] }) {
+  const rng = seededRandom(seedNum);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const corners: readonly (readonly [number, number, number, number])[] = [
+    [-1, -1, 0, 0],
+    [1, -1, 1, 0],
+    [1, 1, 1, 1],
+    [-1, 1, 0, 1]
+  ];
+  for (let i = 0; i < count; i++) {
+    const px = (rng() - 0.5) * span;
+    const py = rng() * 4;
+    const pz = (rng() - 0.5) * span;
+    const s = rng();
+    const base = i * 4;
+    for (const [cx, cy, u, v] of corners) {
+      positions.push(px, py, pz);
+      normals.push(cx, cy, s);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return geometry.dynamic({ positions: f32(positions), normals: f32(normals), uvs: f32(uvs), indices: Uint32Array.from(indices), bounds });
 }
 
 const FOG_NODES: string[] = [];
@@ -395,6 +424,22 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   if (look.dressing.spores > 0) {
     const n = look.dressing.spores;
     b.add(geometry.custom(spriteGeometry(n), { ...noCast, name: "spores", material: material.custom(pointsSpec(quads)) }).runtime({ id: "spores" }));
+  }
+
+  /* 6.4.0 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
+  if (look.wake.enabled) {
+    b.add(geometry.custom(buildCanyonBillboardField(high ? 22 : 12, 92, 6411, courseBounds), {
+      name: "thermal-haze",
+      material: material.custom(thermalHazeSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "thermal-haze" }));
+    b.add(geometry.custom(buildCanyonBillboardField(high ? 144 : 80, 84, 6419, courseBounds), {
+      name: "plasma-sparks",
+      material: material.custom(plasmaSparksSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "plasma-sparks" }));
   }
 
   /* WP-23: deep cosmic dark-indigo #0b0d1c linear fog (near >= 90, far >= 340) on twilight; original keeps exact 3-effect stack */
@@ -1090,6 +1135,16 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
 
     /* WP-22 plasma nozzle plumes & rail/impact spark flipbook billboards */
     if (twilight) {
+      const thNode = app.nodes.get("thermal-haze");
+      if (thNode) {
+        thNode.setUniform?.("hazeCenter", [p.position.x, roadY, p.position.z]);
+        thNode.setUniform?.("hazeIntensity", motion.reduced ? 0.25 : 0.62 + 0.28 * hotBoostMix);
+      }
+      const spNode = app.nodes.get("plasma-sparks");
+      if (spNode) {
+        spNode.setUniform?.("sparkCenter", [p.position.x, roadY, p.position.z]);
+        spNode.setUniform?.("sparkBoost", motion.reduced ? 0.2 : hotBoostMix);
+      }
       let cdx = dLook[0] - dEye[0], cdy = dLook[1] - dEye[1], cdz = dLook[2] - dEye[2];
       const clen = Math.hypot(cdx, cdy, cdz) || 1;
       cdx /= clen; cdy /= clen; cdz /= clen;

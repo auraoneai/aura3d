@@ -106,6 +106,7 @@ import {
   SPAWN_RING_IDS,
   venueVignette
 } from "./game/arena";
+import { BladeClashSparkPool, PARRY_SHOCKWAVE_ID } from "./game/colosseumVisuals";
 import { ringPhotometricProfile } from "./game/ringPhotometry";
 import {
   cinematicPost,
@@ -536,6 +537,28 @@ const activeFlipbooks = {
   dust: { timer: 0, duration: 0.26, at: [0, -40, 0] as [number, number, number], yaw: 0 },
   ripple: { timer: 0, duration: 0.22, at: [0, -40, 0] as [number, number, number], yaw: 0 }
 };
+const activeParryShockwave = {
+  timer: 0,
+  duration: 0.28,
+  at: [0, -40, 0] as [number, number, number],
+  scale: 1.85,
+  color: [0.68, 0.92, 1.0] as [number, number, number]
+};
+const clashSparks = new BladeClashSparkPool((id) => app.nodes.get(id) as AuraRuntimeNodeHandle | undefined, reducedMotion);
+
+function triggerParryShockwave(
+  at: readonly number[],
+  color: readonly [number, number, number] = [0.68, 0.92, 1.0],
+  scale = 1.85,
+  duration = 0.28
+): void {
+  if (reducedFlash) return;
+  activeParryShockwave.timer = duration;
+  activeParryShockwave.duration = duration;
+  activeParryShockwave.at = [at[0] ?? 0, at[1] ?? 1.05, (at[2] ?? 0) + 0.22];
+  activeParryShockwave.scale = scale;
+  activeParryShockwave.color = [color[0], color[1], color[2]];
+}
 const fighterFlashTimer: Record<"player" | "rival", { timer: number; duration: number; color: string; peak: number }> = {
   player: { timer: 0, duration: 0.04, color: "#ffd76a", peak: 0 },
   rival: { timer: 0, duration: 0.04, color: "#ffd76a", peak: 0 }
@@ -631,6 +654,24 @@ function updateCombatVisualOverlays(realDt: number, hideSpawnRings: boolean): vo
       }
     }
   }
+
+  // Crisp steel parry / KO shockwave ring & directional 3D blade-clash spark streaks (dilated softly during KO slow-mo)
+  const koVisualScale = state.phase === "ko" && !reducedMotion ? 0.32 : 1;
+  const fxDt = realDt * koVisualScale;
+  const swHandle = app.nodes.get(PARRY_SHOCKWAVE_ID) as
+    | (AuraRuntimeNodeHandle & { setUniform?(name: string, value: number | readonly number[]): void })
+    | undefined;
+  if (swHandle && activeParryShockwave.timer > 0) {
+    activeParryShockwave.timer = Math.max(0, activeParryShockwave.timer - fxDt);
+    const prog = 1 - activeParryShockwave.timer / Math.max(0.01, activeParryShockwave.duration);
+    const alive = activeParryShockwave.timer > 0;
+    const grow = activeParryShockwave.scale * (0.72 + 0.55 * prog);
+    swHandle.setPosition(activeParryShockwave.at[0], alive ? activeParryShockwave.at[1] : -40, activeParryShockwave.at[2]);
+    swHandle.setScale([grow, grow, 1]);
+    swHandle.setUniform?.("shockProgress", alive ? prog : 1);
+    swHandle.setUniform?.("shockColor", activeParryShockwave.color);
+  }
+  clashSparks.step(fxDt);
 
   // Aura3D 6.3.0 GPU Verlet/XPBD fluttering arena banners (`effects.cloth`)
   if (!reducedMotion) {
@@ -1618,6 +1659,7 @@ function handleEvents(): void {
       const wasPunish = Boolean(targetAttack && target.clipTime >= targetHold * 0.55 && !targetAttack.connected);
       runtimeEffects.hitSpark(ev.position, { ownerId: ev.attackerId, intensity: 1.05 });
       fxBurst("ic-forge-spark", [ev.position[0] + hitDir * 0.16, ev.position[1], ev.position[2]]);
+      clashSparks.spawn(ev.position, hitDir, isSpecialHit ? 14 : isHeavyHit ? 10 : 6, isSpecialHit ? 1.3 : 1.0);
       triggerFlipbook("sparks", ev.position, isSpecialHit ? 0.28 : 0.2, hitDir);
       triggerSlashArc(attacker.side === "p1" ? "p1" : "p2", ev.position, hitDir, isSpecialHit ? 1.7 : isHeavyHit ? 1.38 : 1.05, isHeavyHit ? -0.32 : 0.18, isSpecialHit ? 0.22 : 0.15);
       if (isHeavyHit || isSpecialHit) {
@@ -1658,6 +1700,8 @@ function handleEvents(): void {
       const blockDir = facingTo(target, attacker);
       runtimeEffects.blockSpark(ev.position, { ownerId: ev.attackerId, intensity: 0.7 });
       fxBurst("ic-guard-ember", ev.position);
+      clashSparks.spawn(ev.position, -blockDir, 10, 1.05);
+      triggerParryShockwave(ev.position, [0.58, 0.92, 1.0], 1.75, 0.26);
       triggerFlipbook("ripple", ev.position, 0.22, -blockDir);
       triggerSlashArc("parry", ev.position, blockDir, 1.32, 0.05, 0.18);
       triggerFighterFlash(target.nodeId, "#6ee7ff", 0.65, 0.034);
@@ -1707,6 +1751,8 @@ function onKnockout(winner: "p1" | "cpu"): void {
   triggerFlipbook("dust", [loser.body.position[0], 0.28, 0], 0.36);
   triggerFighterFlash(loser.nodeId, "#ff6b4a", 1.25, 0.2);
   fxBurst("ic-ko-shower", [loser.body.position[0], loser.body.position[1] + 1.0, 0]);
+  clashSparks.spawn([loser.body.position[0], loser.body.position[1] + 1.05, 0.1], 0, 18, 1.45);
+  triggerParryShockwave([loser.body.position[0], loser.body.position[1] + 1.05, 0.1], [1.0, 0.82, 0.34], 2.65, 0.52);
   // IC47-V3: the scorch lands under the loser and stays for the rest of the scene.
   const scorch = scorchAt(loser.body.position);
   (app.nodes.get(KO_SCORCH_ID) as AuraRuntimeNodeHandle | undefined)?.setPosition(scorch[0], scorch[1], scorch[2]);

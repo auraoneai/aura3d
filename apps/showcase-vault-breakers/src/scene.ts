@@ -25,6 +25,8 @@ import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, quatToEuler, type Euler, type PropVisual, type TableSimulation } from "./gameplay/table";
 import { blendBallPosition, type VaultFrameClock } from "./gameplay/frame-clock";
 import { BACKGLASS_ASPECT, PRINT_HALF_DEPTH, PRINT_HALF_WIDTH, backglassArt, playfieldPrint } from "./playfield-art";
+import { allVaultShaderSpecs, brassSconceSpec, bumperJewelSpec, goldBurstSpec, goldenBeamSpec } from "./vault-shaders";
+export { allVaultShaderSpecs };
 
 // §6.1: interior-warm (black lacquer, polished gold, magenta, cyan, bank-vault green).
 export const LOOK_ID = "interior-warm" as const;
@@ -435,21 +437,109 @@ function backboxNodes(): AuraNodeInput[] {
 // ------------------------------------------------------------ table mechanics --
 
 const BUMPERS = [
-  { tag: "left", x: -0.9, z: -1.7 },
-  { tag: "right", x: 0.9, z: -1.7 },
-  { tag: "center", x: 0, z: -0.7 }
+  { tag: "left", x: -0.9, z: -1.7, jewel: "ruby" as const, seed: 1.3 },
+  { tag: "right", x: 0.9, z: -1.7, jewel: "emerald" as const, seed: 2.7 },
+  { tag: "center", x: 0, z: -0.7, jewel: "imperial" as const, seed: 4.1 }
 ] as const;
 
-/** Pop bumper (sim collider 0.48 m square): chrome skirt, black body, lit gold ring (runtime lamp), pearl cap, gold crown. */
+export const BUMPER_COORDS = BUMPERS;
+
+/** Art Deco warm brass wall sconces & subtle volumetric golden spotlight beams sweeping across the vault deck. */
+function artDecoSconceAndBeamNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const out: AuraNodeInput[] = [];
+  const sconceZ = [-1.4, 0.55] as const;
+  let sconceIdx = 0;
+  for (const side of [-1, 1] as const) {
+    const tag = side < 0 ? "left" : "right";
+    for (const sz of sconceZ) {
+      const id = `sconce-brass-${sconceIdx}`;
+      sconceIdx += 1;
+      // Stepped Art Deco fluted brass sconce bracket mounted along the inner brass rail
+      out.push(
+        primitives.cylinder({
+          name: id,
+          material: material.custom(brassSconceSpec(0.68)),
+          castShadow: false,
+          receiveShadow: true,
+          params: { radiusTop: 0.42, radiusBottom: 0.62 }
+        })
+          .position(side * 2.84, y + 0.54, sz)
+          .scale([0.16, 0.24, 0.24])
+          .runtime(game.runtimeNode(id, { tags: ["sconce", "brass-sheen"] }))
+          .toJSON(),
+        primitives.sphere({
+          name: `sconce-lens-${tag}-${sconceIdx}`,
+          material: material.neon({ name: "sconce amber glass", color: "#ffcf66", emissive: "#ffb338", emissiveIntensity: 2.6 }),
+          castShadow: false,
+          receiveShadow: false
+        })
+          .position(side * 2.76, y + 0.52, sz)
+          .scale([0.11, 0.14, 0.14])
+      );
+    }
+    // Subtle volumetric golden spotlight cone sweeping from the upper brass sconce toward the central vault dial
+    const beamId = `vault-beam-${tag}`;
+    out.push(
+      primitives.cylinder({
+        name: beamId,
+        material: material.custom(goldenBeamSpec(0.13)),
+        castShadow: false,
+        receiveShadow: false,
+        params: { radiusTop: 0.12, radiusBottom: 1.05, openEnded: true }
+      })
+        .position(side * 1.38, y + 0.44, -0.82)
+        .rotate(0.16, side * 0.22, side * 1.24)
+        .scale([1.15, 3.05, 1.15])
+        .runtime(game.runtimeNode(beamId, { tags: ["volumetric-beam"] }))
+        .toJSON()
+    );
+  }
+  return out;
+}
+
+/** Pop bumper (sim collider 0.48 m square): chrome skirt, black body, lit gold ring (runtime lamp), dispersive crystal jewel dome, brass collar & spark burst disc. */
 function popBumperNodes(): AuraNodeInput[] {
   const y = VISUAL_Y_OFFSET;
-  return BUMPERS.flatMap(({ tag, x, z }) => [
+  return BUMPERS.flatMap(({ tag, x, z, jewel, seed }) => [
     cylinder(`bumper-skirt-${tag}`, BUMPER_TITANIUM, [x, y + 0.025, z], [0.64, 0.05, 0.64], { radiusTop: 0.42, radiusBottom: 0.5 }),
     cylinder(`bumper-body-${tag}`, BUMPER_BODY, [x, y + 0.12, z], [0.46, 0.15, 0.46]),
     lamp("torus", `bumper-ring-${tag}`, BUMPER_NEON_RING, [x, y + 0.16, z], [0.62, 0.62, 1.6], [Math.PI / 2, 0, 0]),
-    cylinder(`bumper-cap-${tag}`, BUMPER_CAP, [x, y + 0.24, z], [0.52, 0.06, 0.52], { radiusTop: 0.46, radiusBottom: 0.5 }),
-    cylinder(`bumper-crown-${tag}`, VAULT_BRASS_RAIL, [x, y + 0.285, z], [0.2, 0.03, 0.2]),
-    flatRing(`bumper-cap-rim-${tag}`, VAULT_BRASS_RAIL, [x, y + 0.272, z], 0.24, false)
+    cylinder(`bumper-cap-${tag}`, BUMPER_CAP, [x, y + 0.235, z], [0.52, 0.05, 0.52], { radiusTop: 0.46, radiusBottom: 0.5 }),
+    // Multi-bounce dispersive ruby/emerald crystal jewel dome catching chromatic light & flashing on impact
+    primitives.sphere({
+      name: `bumper-jewel-${tag}`,
+      material: material.custom(bumperJewelSpec(jewel)),
+      castShadow: false,
+      receiveShadow: false,
+      params: { widthSegments: 24, heightSegments: 16 }
+    })
+      .position(x, y + 0.268, z)
+      .scale([0.42, 0.16, 0.42])
+      .runtime(game.runtimeNode(`bumper-jewel-${tag}`, { tags: ["bumper-jewel"] }))
+      .toJSON(),
+    primitives.cylinder({
+      name: `bumper-crown-${tag}`,
+      material: material.custom(brassSconceSpec(0.55)),
+      castShadow: false,
+      receiveShadow: true
+    })
+      .position(x, y + 0.345, z)
+      .scale([0.14, 0.025, 0.14])
+      .runtime(game.runtimeNode(`bumper-crown-${tag}`, { tags: ["brass-sheen"] }))
+      .toJSON(),
+    flatRing(`bumper-cap-rim-${tag}`, VAULT_BRASS_RAIL, [x, y + 0.272, z], 0.24, false),
+    // Molten-gold impact shockwave & radial spark-flare disc triggered on bumper strikes
+    primitives.plane({
+      name: `bumper-burst-${tag}`,
+      material: material.custom(goldBurstSpec(seed)),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(x, y + 0.26, z)
+      .scale([1.45, 1, 1.45])
+      .runtime(game.runtimeNode(`bumper-burst-${tag}`, { tags: ["bumper-burst"] }))
+      .toJSON()
   ]);
 }
 
@@ -777,6 +867,7 @@ export function buildVaultScene(sim: TableSimulation) {
   const nodes: AuraNodeInput[] = [
     ...cabinetNodes(),
     ...playfieldNodes(),
+    ...artDecoSconceAndBeamNodes(),
     ...popBumperNodes(),
     ...slingNodes(),
     ...laneGuideNodes(),

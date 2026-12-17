@@ -514,71 +514,82 @@ function appendTaperedTube(
   void ringStride;
 }
 
-function appendLeafCard(
+function applyClusterHueShift(base: TreeRgb, clusterHue: number): TreeRgb {
+  // Subtle per-cluster botanical hue shift: negative -> cool emerald, positive -> warm olive.
+  const h = clamp(clusterHue, -1, 1);
+  const rScale = h >= 0 ? 1.0 + 0.10 * h : 1.0 + 0.07 * h;
+  const gScale = h >= 0 ? 1.0 + 0.02 * h : 1.0 - 0.04 * h;
+  const bScale = h >= 0 ? 1.0 - 0.10 * h : 1.0 - 0.08 * h;
+  return [
+    Math.max(0, base[0] * rScale),
+    Math.max(0, base[1] * gScale),
+    Math.max(0, base[2] * bScale)
+  ];
+}
+
+function appendOrientedLeafCard(
   mesh: MeshBuilder,
   center: Vec3,
-  normalDir: Vec3,
+  right: Vec3,
+  up: Vec3,
+  faceNormal: Vec3,
   size: number,
   color: TreeRgb,
   heightNorm: number,
-  phase: number,
-  twistRad: number
+  phase: number
 ): void {
-  const n = normalize3(normalDir[0], normalDir[1], normalDir[2]);
-  const { right: r0, forward: f0 } = buildOrthonormalBasis(n);
-  const ct = Math.cos(twistRad);
-  const st = Math.sin(twistRad);
-  const right: Vec3 = [
-    r0[0] * ct + f0[0] * st,
-    r0[1] * ct + f0[1] * st,
-    r0[2] * ct + f0[2] * st
-  ];
-  const up: Vec3 = [
-    -r0[0] * st + f0[0] * ct,
-    -r0[1] * st + f0[1] * ct,
-    -r0[2] * st + f0[2] * ct
-  ];
-
-  const halfW = size * 0.52;
-  const halfH = size * 0.58;
+  // Generous card footprint compensates for negative space carved out by the botanical SDF alpha cutout.
+  const halfW = size * 0.62;
+  const baseDrop = size * 0.36;
+  const tipReach = size * 0.88;
   const bend = clamp(center[1] / Math.max(heightNorm, 0.5), 0.15, 1.0);
   const baseWind = clamp(0.45 + 0.35 * bend, 0, 0.92);
   const tipWind = clamp(0.75 + 0.25 * bend, 0, 1.0);
 
-  // Gently cup the quad vertices slightly along normal so leaf silhouettes feel volumetric.
-  const cup = size * 0.08;
+  // Gently cup the quad vertices along faceNormal so leaf sprays feel volumetric.
+  const cup = size * 0.11;
+  const n = faceNormal;
+
   const v0 = mesh.addVertex(
-    center[0] - right[0] * halfW - up[0] * halfH,
-    center[1] - right[1] * halfW - up[1] * halfH,
-    center[2] - right[2] * halfW - up[2] * halfH,
-    n[0] - right[0] * 0.25, n[1] - right[1] * 0.25, n[2] - right[2] * 0.25,
+    center[0] - right[0] * halfW - up[0] * baseDrop,
+    center[1] - right[1] * halfW - up[1] * baseDrop,
+    center[2] - right[2] * halfW - up[2] * baseDrop,
+    n[0] - right[0] * 0.28 - up[0] * 0.12,
+    n[1] - right[1] * 0.28 - up[1] * 0.12,
+    n[2] - right[2] * 0.28 - up[2] * 0.12,
     0, 0,
-    color[0] * 0.85, color[1] * 0.85, color[2] * 0.85,
-    baseWind, bend, 0.45, phase, 0.65
+    color[0] * 0.94, color[1] * 0.94, color[2] * 0.94,
+    baseWind, bend, 0.35, phase, 0.65
   );
   const v1 = mesh.addVertex(
-    center[0] + right[0] * halfW - up[0] * halfH,
-    center[1] + right[1] * halfW - up[1] * halfH,
-    center[2] + right[2] * halfW - up[2] * halfH,
-    n[0] + right[0] * 0.25, n[1] + right[1] * 0.25, n[2] + right[2] * 0.25,
+    center[0] + right[0] * halfW - up[0] * baseDrop,
+    center[1] + right[1] * halfW - up[1] * baseDrop,
+    center[2] + right[2] * halfW - up[2] * baseDrop,
+    n[0] + right[0] * 0.28 - up[0] * 0.12,
+    n[1] + right[1] * 0.28 - up[1] * 0.12,
+    n[2] + right[2] * 0.28 - up[2] * 0.12,
     1, 0,
-    color[0] * 0.9, color[1] * 0.9, color[2] * 0.9,
-    baseWind, bend, 0.5, phase, 0.72
+    color[0] * 0.96, color[1] * 0.96, color[2] * 0.96,
+    baseWind, bend, 0.40, phase, 0.72
   );
   const v2 = mesh.addVertex(
-    center[0] + right[0] * halfW + up[0] * halfH + n[0] * cup,
-    center[1] + right[1] * halfW + up[1] * halfH + n[1] * cup,
-    center[2] + right[2] * halfW + up[2] * halfH + n[2] * cup,
-    n[0] + right[0] * 0.2 + up[0] * 0.2, n[1] + right[1] * 0.2 + up[1] * 0.2, n[2] + right[2] * 0.2 + up[2] * 0.2,
+    center[0] + right[0] * halfW + up[0] * tipReach + n[0] * cup,
+    center[1] + right[1] * halfW + up[1] * tipReach + n[1] * cup,
+    center[2] + right[2] * halfW + up[2] * tipReach + n[2] * cup,
+    n[0] + right[0] * 0.24 + up[0] * 0.22,
+    n[1] + right[1] * 0.24 + up[1] * 0.22,
+    n[2] + right[2] * 0.24 + up[2] * 0.22,
     1, 1,
-    color[0] * 1.08, color[1] * 1.08, color[2] * 1.08,
+    color[0] * 1.06, color[1] * 1.06, color[2] * 1.06,
     tipWind, bend, 1.0, phase, 1.0
   );
   const v3 = mesh.addVertex(
-    center[0] - right[0] * halfW + up[0] * halfH + n[0] * cup,
-    center[1] - right[1] * halfW + up[1] * halfH + n[1] * cup,
-    center[2] - right[2] * halfW + up[2] * halfH + n[2] * cup,
-    n[0] - right[0] * 0.2 + up[0] * 0.2, n[1] - right[1] * 0.2 + up[1] * 0.2, n[2] - right[2] * 0.2 + up[2] * 0.2,
+    center[0] - right[0] * halfW + up[0] * tipReach + n[0] * cup,
+    center[1] - right[1] * halfW + up[1] * tipReach + n[1] * cup,
+    center[2] - right[2] * halfW + up[2] * tipReach + n[2] * cup,
+    n[0] - right[0] * 0.24 + up[0] * 0.22,
+    n[1] - right[1] * 0.24 + up[1] * 0.22,
+    n[2] - right[2] * 0.24 + up[2] * 0.22,
     0, 1,
     color[0] * 1.04, color[1] * 1.04, color[2] * 1.04,
     tipWind, bend, 0.95, phase, 0.95
@@ -586,6 +597,149 @@ function appendLeafCard(
 
   mesh.addTriangle(v0, v1, v2);
   mesh.addTriangle(v0, v2, v3);
+}
+
+/**
+ * Emit a true 3D orthogonal X-crossed twin leaf-spray pair sharing the spray stem axis
+ * so foliage holds a rich 360-degree silhouette without edge-on disappearance.
+ */
+function appendCrossedLeafPair(
+  mesh: MeshBuilder,
+  center: Vec3,
+  sprayDir: Vec3,
+  size: number,
+  color: TreeRgb,
+  heightNorm: number,
+  phase: number,
+  twistRad: number
+): void {
+  const up = normalize3(sprayDir[0], sprayDir[1], sprayDir[2]);
+  const { right: r0, forward: f0 } = buildOrthonormalBasis(up);
+  const ct = Math.cos(twistRad);
+  const st = Math.sin(twistRad);
+  const uAxis: Vec3 = [
+    r0[0] * ct + f0[0] * st,
+    r0[1] * ct + f0[1] * st,
+    r0[2] * ct + f0[2] * st
+  ];
+  const vAxis: Vec3 = [
+    -r0[0] * st + f0[0] * ct,
+    -r0[1] * st + f0[1] * ct,
+    -r0[2] * st + f0[2] * ct
+  ];
+
+  // Primary card lies in (uAxis, up) plane with face normal vAxis.
+  appendOrientedLeafCard(mesh, center, uAxis, up, vAxis, size, color, heightNorm, phase);
+
+  // Crossed twin card rotated 90 degrees around the stem axis in (vAxis, up) plane with face normal -uAxis.
+  const twinNormal: Vec3 = [-uAxis[0], -uAxis[1], -uAxis[2]];
+  const twinColor: TreeRgb = [color[0] * 0.96, color[1] * 0.97, color[2] * 0.96];
+  appendOrientedLeafCard(mesh, center, vAxis, up, twinNormal, size * 0.94, twinColor, heightNorm, phase);
+}
+
+/**
+ * Post-pass on generated leaf geometry:
+ * 1. Blends every leaf vertex normal with 70% outward radial vector from the canopy crown
+ *    center + 30% cupped card normal for smooth volumetric hemispherical crown shading.
+ * 2. Bakes smooth radial inner-to-outer canopy AO (0.42 dark core -> 1.12 sunlit outer tips)
+ *    plus warm golden sunlit outer-tip tint into vertex colors and canopyAO wind channel.
+ */
+function applyCrownNormalsAndCanopyAo(leaves: ProceduralTreeSubmesh): void {
+  const count = leaves.vertexCount;
+  if (count === 0) return;
+
+  const pos = leaves.positions;
+  const nrm = leaves.normals;
+  const col = leaves.colors;
+  const wch = leaves.windChannels;
+
+  let sumX = 0;
+  let sumY = 0;
+  let sumZ = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const x = pos[o]!;
+    const y = pos[o + 1]!;
+    const z = pos[o + 2]!;
+    sumX += x;
+    sumY += y;
+    sumZ += z;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+
+  const cx = sumX / count;
+  const cy = sumY / count;
+  const cz = sumZ / count;
+  const rx = Math.max((maxX - minX) * 0.5, 0.25);
+  const ry = Math.max((maxY - minY) * 0.5, 0.25);
+  const rz = Math.max((maxZ - minZ) * 0.5, 0.25);
+
+  let maxDist = 1e-4;
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const d = Math.hypot(pos[o]! - cx, pos[o + 1]! - cy, pos[o + 2]! - cz);
+    if (d > maxDist) maxDist = d;
+  }
+
+  const INNER_AO = 0.42;
+  const OUTER_AO = 1.12;
+
+  for (let i = 0; i < count; i += 1) {
+    const o = i * 3;
+    const dx = pos[o]! - cx;
+    const dy = pos[o + 1]! - cy;
+    const dz = pos[o + 2]! - cz;
+    const dist = Math.hypot(dx, dy, dz);
+
+    // 70% outward radial vector from canopy crown center + 30% cupped card normal.
+    const radX = dist > 1e-6 ? dx / dist : 0;
+    const radY = dist > 1e-6 ? dy / dist : 1;
+    const radZ = dist > 1e-6 ? dz / dist : 0;
+    const cardNx = nrm[o]!;
+    const cardNy = nrm[o + 1]!;
+    const cardNz = nrm[o + 2]!;
+    const [blendedNx, blendedNy, blendedNz] = normalize3(
+      radX * 0.70 + cardNx * 0.30,
+      radY * 0.70 + cardNy * 0.30,
+      radZ * 0.70 + cardNz * 0.30
+    );
+    nrm[o] = blendedNx;
+    nrm[o + 1] = blendedNy;
+    nrm[o + 2] = blendedNz;
+
+    // Smooth radial inner-to-outer canopy AO (0.42 deep core -> 1.12 bright sunlit outer tips).
+    const rEuclid = clamp(dist / maxDist, 0, 1);
+    const rEllip = clamp(Math.hypot(dx / rx, dy / ry, dz / rz) / 1.32, 0, 1);
+    const radialT = clamp(0.65 * rEuclid + 0.35 * rEllip, 0, 1);
+    const skyBias = clamp((dy / ry) * 0.5 + 0.5, 0, 1);
+    const aoProgress = clamp(radialT * 0.88 + skyBias * 0.12, 0, 1);
+    const aoFactor = INNER_AO + (OUTER_AO - INNER_AO) * aoProgress;
+
+    // Subtle golden sunlit tip shift on upper outer canopy + cool deep shade inside core.
+    const sunTip = clamp((radialT - 0.52) / 0.48, 0, 1) * clamp((skyBias - 0.35) / 0.65, 0, 1);
+    const coreCool = (1.0 - radialT) * 0.06;
+
+    const r = col[o]! * aoFactor * (1.0 + 0.09 * sunTip - coreCool * 0.4);
+    const g = col[o + 1]! * aoFactor * (1.0 + 0.04 * sunTip);
+    const b = col[o + 2]! * aoFactor * (1.0 - 0.06 * sunTip + coreCool);
+    col[o] = Math.max(0, r);
+    col[o + 1] = Math.max(0, g);
+    col[o + 2] = Math.max(0, b);
+
+    wch[i * 4 + 3] = clamp(INNER_AO + (1.0 - INNER_AO) * aoProgress, 0, 1);
+  }
 }
 
 /**
@@ -622,6 +776,7 @@ export function generateProceduralTree(options: ProceduralTreeOptions = {}): Pro
 
   const emitFoliageCluster = (tipPos: Vec3, tipDir: Vec3, count: number, cardSize: number): void => {
     if (isBareWinter || count <= 0) return;
+    const clusterHue = (rng() - 0.5) * 2.0;
     for (let i = 0; i < count; i += 1) {
       const az = (i / count) * TAU + rng() * 0.9;
       const elev = (rng() - 0.25) * 1.1;
@@ -630,18 +785,16 @@ export function generateProceduralTree(options: ProceduralTreeOptions = {}): Pro
       const oy = Math.sin(elev) * spread * 0.65 + cardSize * 0.12;
       const oz = Math.sin(az) * Math.cos(elev) * spread;
       const center: Vec3 = [tipPos[0] + ox, tipPos[1] + oy, tipPos[2] + oz];
-      const outward = normalize3(
-        ox + tipDir[0] * 0.35 + (rng() - 0.5) * 0.4,
-        Math.max(0.25, oy + 0.55),
-        oz + tipDir[2] * 0.35 + (rng() - 0.5) * 0.4
+      const sprayAxis = normalize3(
+        ox + tipDir[0] * 0.45 + (rng() - 0.5) * 0.35,
+        Math.max(0.22, oy + 0.42 + tipDir[1] * 0.25),
+        oz + tipDir[2] * 0.45 + (rng() - 0.5) * 0.35
       );
-      const col = lerpRgb(leafDark, leafBright, clamp(0.25 + 0.55 * rng() + 0.2 * (center[1] / Math.max(approxHeight, 1)), 0, 1));
-      const sz = cardSize * (0.75 + 0.45 * rng()) * (0.7 + 0.3 * age);
+      const baseCol = lerpRgb(leafDark, leafBright, clamp(0.28 + 0.50 * rng() + 0.22 * (center[1] / Math.max(approxHeight, 1)), 0, 1));
+      const col = applyClusterHueShift(baseCol, clamp(clusterHue * 0.72 + (rng() - 0.5) * 0.56, -1, 1));
+      const sz = cardSize * (0.78 + 0.42 * rng()) * (0.7 + 0.3 * age);
       const phase = rng();
-      appendLeafCard(leafMesh, center, outward, sz, col, approxHeight, phase, rng() * TAU);
-      // Crossed companion card for full 3D silhouette from oblique angles.
-      const perpNormal = normalize3(-outward[2], outward[1] * 0.8 + 0.25, outward[0]);
-      appendLeafCard(leafMesh, center, perpNormal, sz * 0.92, col, approxHeight, phase, rng() * TAU);
+      appendCrossedLeafPair(leafMesh, center, sprayAxis, sz, col, approxHeight, phase, rng() * TAU);
       leafCardCount += 2;
     }
   };
@@ -698,20 +851,25 @@ export function generateProceduralTree(options: ProceduralTreeOptions = {}): Pro
         rachis.push({ pos: [fx, fy, fz], dir, radius: r, t });
 
         if (s > 0) {
-          // Paired feathered leaflet blades radiating out along both sides of the rachis.
+          // Paired crossed feathered leaflet blades radiating out along both sides of the rachis.
           const sideX = -Math.sin(az);
           const sideZ = Math.cos(az);
           const leafletLen = preset.leafCardSize * Math.sin(t * Math.PI * 0.92 + 0.15) * (0.85 + 0.25 * age);
-          const col = lerpRgb(leafDark, leafBright, 0.3 + 0.5 * t + 0.2 * rng());
+          const baseCol = lerpRgb(leafDark, leafBright, 0.3 + 0.5 * t + 0.2 * rng());
+          const col = applyClusterHueShift(baseCol, (rng() - 0.5) * 1.4);
           for (const side of [-1, 1] as const) {
             const center: Vec3 = [
               fx + sideX * side * leafletLen * 0.42,
-              fy - leafletLen * 0.14,
+              fy - leafletLen * 0.10,
               fz + sideZ * side * leafletLen * 0.42
             ];
-            const nrm = normalize3(sideX * side * 0.35 + dir[0] * 0.15, 0.92, sideZ * side * 0.35 + dir[2] * 0.15);
-            appendLeafCard(leafMesh, center, nrm, leafletLen, col, approxHeight, fPhase, az + side * 0.45);
-            leafCardCount += 1;
+            const sprayAxis = normalize3(
+              sideX * side * 0.78 + dir[0] * 0.42,
+              0.22 - t * 0.38,
+              sideZ * side * 0.78 + dir[2] * 0.42
+            );
+            appendCrossedLeafPair(leafMesh, center, sprayAxis, leafletLen, col, approxHeight, fPhase, az + side * 0.45);
+            leafCardCount += 2;
           }
         }
         fx += dir[0] * fStep;
@@ -890,6 +1048,7 @@ export function generateProceduralTree(options: ProceduralTreeOptions = {}): Pro
 
   const trunk = trunkMesh.build();
   const leaves = leafMesh.build();
+  applyCrownNormalsAndCanopyAo(leaves);
 
   // Compute tight axis-aligned & bounding-sphere extents across both submeshes.
   let minX = Infinity, minY = Infinity, minZ = Infinity;
@@ -1365,26 +1524,101 @@ uniform vec4 u_foliageParams;
 
 out vec4 o_color;
 
-void main() {
-  // Procedural leaf-card silhouette alpha cutout when rendering foliage submesh.
-  if (u_foliageParams.x > 0.5) {
-    vec2 centered = v_uv * 2.0 - 1.0;
-    float leafShape = 1.0 - dot(centered * vec2(1.15, 0.92), centered * vec2(1.15, 0.92));
-    float lobe = 0.14 * sin(atan(centered.y, centered.x) * 5.0);
-    if (leafShape + lobe < u_foliageParams.z) discard;
-  }
+float a3dTreeHash21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
 
-  vec3 N = normalize(gl_FrontFacing ? v_normal : -v_normal);
+float a3dTreeNoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(a3dTreeHash21(i), a3dTreeHash21(i + vec2(1.0, 0.0)), u.x),
+    mix(a3dTreeHash21(i + vec2(0.0, 1.0)), a3dTreeHash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+vec2 a3dTreeLeafBlade(vec2 uv, vec2 pivot, float angle, vec2 scale, float lobeFreq, float lobeAmp) {
+  vec2 d = uv - pivot;
+  float ca = cos(angle);
+  float sa = sin(angle);
+  vec2 p = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  float lx = p.x / scale.x;
+  float ly = p.y / scale.y;
+  if (ly < -0.05 || ly > 1.06) return vec2(0.0);
+  float t = clamp(ly, 0.0, 1.0);
+  float baseCurve = pow(max(sin(t * 3.14159265), 0.0), 0.65) * (0.72 + 0.36 * smoothstep(0.0, 0.65, t));
+  float halfW = max(0.02, baseCurve + lobeAmp * sin(t * lobeFreq - 0.5) * sin(t * 3.14159265));
+  float edge = 1.0 - abs(lx) / halfW;
+  float yCaps = smoothstep(-0.02, 0.08, ly) * smoothstep(1.04, 0.90, ly);
+  float cov = clamp(smoothstep(-0.06, 0.22, edge) * yCaps, 0.0, 1.0);
+  float midrib = exp(-abs(lx) * 24.0) * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.15, t);
+  float lat = pow(max(0.0, 1.0 - abs(fract(t * 14.0 - abs(lx) * 9.0) - 0.5) * 4.5), 2.0) * (1.0 - abs(lx) / max(halfW, 0.05));
+  float vein = clamp(midrib * 0.85 + lat * 0.42, 0.0, 1.0) * cov;
+  return vec2(cov, vein);
+}
+
+void main() {
   vec3 V = normalize(u_cameraPosition - v_worldPos);
   vec3 L = normalize(u_sunDirection);
+  vec3 N = normalize(gl_FrontFacing ? v_normal : -v_normal);
+  vec3 albedo = v_color;
+  float veinMask = 0.0;
 
-  float ndl = clamp((dot(N, L) + 0.25 * u_foliageParams.x) / (1.0 + 0.25 * u_foliageParams.x), 0.0, 1.0);
-  float backLight = pow(clamp(dot(V, -L), 0.0, 1.0), 3.5) * u_foliageParams.x * u_foliageParams.y;
-  vec3 sss = v_color * vec3(1.1, 1.25, 0.45) * backLight * u_sunColor;
-  vec3 hemi = mix(v_color * 0.28, u_skyColor * 0.48, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  float ao = mix(0.68, 1.0, v_windWeight);
+  // Procedural multi-leaflet botanical spray cutout with distance-adaptive alpha threshold.
+  if (u_foliageParams.x > 0.5) {
+    float cov = 0.0;
+    float shade = 1.0;
+    vec2 b0 = a3dTreeLeafBlade(v_uv, vec2(0.48, 0.18), 0.90, vec2(0.22, 0.42), 16.0, 0.22);
+    vec2 b1 = a3dTreeLeafBlade(v_uv, vec2(0.52, 0.22), -0.86, vec2(0.22, 0.42), 16.0, 0.22);
+    vec2 b2 = a3dTreeLeafBlade(v_uv, vec2(0.48, 0.42), 0.54, vec2(0.24, 0.45), 16.0, 0.22);
+    vec2 b3 = a3dTreeLeafBlade(v_uv, vec2(0.52, 0.46), -0.52, vec2(0.24, 0.45), 16.0, 0.22);
+    vec2 b4 = a3dTreeLeafBlade(v_uv, vec2(0.50, 0.50), 0.04, vec2(0.25, 0.44), 16.0, 0.22);
+    if (b0.x > cov) { cov = b0.x; veinMask = b0.y; shade = 0.85; }
+    if (b1.x > cov) { cov = b1.x; veinMask = b1.y; shade = 0.89; }
+    if (b2.x > cov) { cov = b2.x; veinMask = b2.y; shade = 0.98; }
+    if (b3.x > cov) { cov = b3.x; veinMask = b3.y; shade = 1.02; }
+    if (b4.x > cov) { cov = b4.x; veinMask = b4.y; shade = 1.12; }
+    float stem = smoothstep(0.024, 0.008, abs(v_uv.x - 0.5 - 0.015 * sin(v_uv.y * 5.0))) * smoothstep(0.02, 0.08, v_uv.y) * smoothstep(0.76, 0.66, v_uv.y);
+    cov = max(cov, stem * 0.85);
+    float borderFade = smoothstep(0.0, 0.045, v_uv.x) * smoothstep(0.0, 0.045, 1.0 - v_uv.x)
+                     * smoothstep(0.0, 0.045, v_uv.y) * smoothstep(0.0, 0.045, 1.0 - v_uv.y);
+    cov *= borderFade;
 
-  vec3 color = (v_color * (hemi + u_sunColor * ndl) + sss) * ao;
+    float camDist = length(u_cameraPosition - v_worldPos);
+    float distFactor = smoothstep(35.0, 180.0, camDist);
+    float adaptiveCutoff = mix(u_foliageParams.z, u_foliageParams.z * 0.34, distFactor);
+    if (cov < adaptiveCutoff) discard;
+
+    albedo = v_color * shade * mix(vec3(1.0), vec3(1.14, 1.18, 0.82), veinMask * 0.45);
+  } else {
+    // Grooved vertical bark fissures + crevice moss + root-flare darkening.
+    vec2 bUv = vec2(v_uv.x * 16.0, v_uv.y * 4.2);
+    float groove = a3dTreeNoise2(bUv) * 0.65 + a3dTreeNoise2(bUv * 2.3 + vec2(3.1, 1.7)) * 0.35;
+    float grooveDx = a3dTreeNoise2(bUv + vec2(0.18, 0.0)) * 0.65 + a3dTreeNoise2((bUv + vec2(0.18, 0.0)) * 2.3 + vec2(3.1, 1.7)) * 0.35;
+    float grooveDy = a3dTreeNoise2(bUv + vec2(0.0, 0.18)) * 0.65 + a3dTreeNoise2((bUv + vec2(0.0, 0.18)) * 2.3 + vec2(3.1, 1.7)) * 0.35;
+    vec3 upRef = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 T = normalize(cross(upRef, N));
+    vec3 B = cross(N, T);
+    N = normalize(N + (T * (groove - grooveDx) + B * (groove - grooveDy)) * 1.45);
+    float creviceAo = mix(0.58, 1.08, smoothstep(0.22, 0.82, groove));
+    float rootDark = mix(0.52, 1.0, smoothstep(0.0, 0.24, v_uv.y));
+    float mossNoise = a3dTreeNoise2(v_worldPos.xz * 2.4 + vec2(v_worldPos.y * 1.5, 0.0));
+    float mossMask = clamp((smoothstep(0.2, 0.75, N.y) * 0.6 + (1.0 - groove) * 0.45 * (1.0 - smoothstep(0.0, 0.55, v_uv.y))) * smoothstep(0.35, 0.75, mossNoise) * 0.65, 0.0, 0.8);
+    albedo = mix(v_color * creviceAo, vec3(0.12, 0.27, 0.08), mossMask) * rootDark;
+  }
+
+  float wrap = 0.32 * u_foliageParams.x;
+  float ndl = clamp((dot(N, L) + wrap) / (1.0 + wrap), 0.0, 1.0);
+  float backLight = pow(max(dot(-L, V), 0.0), 3.0) * u_foliageParams.x * u_foliageParams.y * (0.78 + 0.42 * veinMask);
+  vec3 sss = albedo * vec3(1.28, 1.16, 0.46) * backLight * u_sunColor;
+  vec3 hemi = mix(albedo * 0.26, u_skyColor * 0.48, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+  float ao = mix(0.76, 1.0, v_windWeight);
+
+  vec3 color = (albedo * (hemi + u_sunColor * ndl) + sss) * ao;
   o_color = vec4(color, 1.0);
 }
 `;
@@ -1449,30 +1683,102 @@ const TREE_FRAG_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
 ${TREE_VARYINGS_WGSL}
 
+fn a3dTreeHash21(p0: vec2<f32>) -> f32 {
+  var p = fract(p0 * vec2<f32>(127.1, 311.7));
+  p = p + vec2<f32>(dot(p, p + vec2<f32>(34.23)));
+  return fract(p.x * p.y);
+}
+
+fn a3dTreeNoise2(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+  return mix(
+    mix(a3dTreeHash21(i), a3dTreeHash21(i + vec2<f32>(1.0, 0.0)), u.x),
+    mix(a3dTreeHash21(i + vec2<f32>(0.0, 1.0)), a3dTreeHash21(i + vec2<f32>(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+fn a3dTreeLeafBlade(uv: vec2<f32>, pivot: vec2<f32>, angle: f32, scale: vec2<f32>, lobeFreq: f32, lobeAmp: f32) -> vec2<f32> {
+  let d = uv - pivot;
+  let ca = cos(angle);
+  let sa = sin(angle);
+  let p = vec2<f32>(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  let lx = p.x / scale.x;
+  let ly = p.y / scale.y;
+  if (ly < -0.05 || ly > 1.06) { return vec2<f32>(0.0); }
+  let t = clamp(ly, 0.0, 1.0);
+  let baseCurve = pow(max(sin(t * 3.14159265), 0.0), 0.65) * (0.72 + 0.36 * smoothstep(0.0, 0.65, t));
+  let halfW = max(0.02, baseCurve + lobeAmp * sin(t * lobeFreq - 0.5) * sin(t * 3.14159265));
+  let edge = 1.0 - abs(lx) / halfW;
+  let yCaps = smoothstep(-0.02, 0.08, ly) * smoothstep(1.04, 0.90, ly);
+  let cov = clamp(smoothstep(-0.06, 0.22, edge) * yCaps, 0.0, 1.0);
+  let midrib = exp(-abs(lx) * 24.0) * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.15, t);
+  let lat = pow(max(0.0, 1.0 - abs(fract(t * 14.0 - abs(lx) * 9.0) - 0.5) * 4.5), 2.0) * (1.0 - abs(lx) / max(halfW, 0.05));
+  let vein = clamp(midrib * 0.85 + lat * 0.42, 0.0, 1.0) * cov;
+  return vec2<f32>(cov, vein);
+}
+
 @fragment fn fs_main(
   in: TreeVarying,
   @builtin(front_facing) frontFacing: bool
 ) -> @location(0) vec4<f32> {
-  if (aura.u_foliageParams.x > 0.5) {
-    let centered = in.uv * 2.0 - vec2<f32>(1.0);
-    let scaled = centered * vec2<f32>(1.15, 0.92);
-    let leafShape = 1.0 - dot(scaled, scaled);
-    let lobe = 0.14 * sin(atan2(centered.y, centered.x) * 5.0);
-    if (leafShape + lobe < aura.u_foliageParams.z) { discard; }
-  }
-
-  let N = normalize(select(-in.normal, in.normal, frontFacing));
   let V = normalize(aura.u_cameraPosition - in.worldPos);
   let L = normalize(aura.u_sunDirection);
+  var N = normalize(select(-in.normal, in.normal, frontFacing));
+  var albedo = in.color;
+  var veinMask: f32 = 0.0;
 
-  let wrap = 0.25 * aura.u_foliageParams.x;
+  if (aura.u_foliageParams.x > 0.5) {
+    var cov: f32 = 0.0;
+    var shade: f32 = 1.0;
+    let b0 = a3dTreeLeafBlade(in.uv, vec2<f32>(0.48, 0.18), 0.90, vec2<f32>(0.22, 0.42), 16.0, 0.22);
+    let b1 = a3dTreeLeafBlade(in.uv, vec2<f32>(0.52, 0.22), -0.86, vec2<f32>(0.22, 0.42), 16.0, 0.22);
+    let b2 = a3dTreeLeafBlade(in.uv, vec2<f32>(0.48, 0.42), 0.54, vec2<f32>(0.24, 0.45), 16.0, 0.22);
+    let b3 = a3dTreeLeafBlade(in.uv, vec2<f32>(0.52, 0.46), -0.52, vec2<f32>(0.24, 0.45), 16.0, 0.22);
+    let b4 = a3dTreeLeafBlade(in.uv, vec2<f32>(0.50, 0.50), 0.04, vec2<f32>(0.25, 0.44), 16.0, 0.22);
+    if (b0.x > cov) { cov = b0.x; veinMask = b0.y; shade = 0.85; }
+    if (b1.x > cov) { cov = b1.x; veinMask = b1.y; shade = 0.89; }
+    if (b2.x > cov) { cov = b2.x; veinMask = b2.y; shade = 0.98; }
+    if (b3.x > cov) { cov = b3.x; veinMask = b3.y; shade = 1.02; }
+    if (b4.x > cov) { cov = b4.x; veinMask = b4.y; shade = 1.12; }
+    let stem = smoothstep(0.024, 0.008, abs(in.uv.x - 0.5 - 0.015 * sin(in.uv.y * 5.0))) * smoothstep(0.02, 0.08, in.uv.y) * smoothstep(0.76, 0.66, in.uv.y);
+    cov = max(cov, stem * 0.85);
+    let borderFade = smoothstep(0.0, 0.045, in.uv.x) * smoothstep(0.0, 0.045, 1.0 - in.uv.x)
+                   * smoothstep(0.0, 0.045, in.uv.y) * smoothstep(0.0, 0.045, 1.0 - in.uv.y);
+    cov = cov * borderFade;
+
+    let camDist = length(aura.u_cameraPosition - in.worldPos);
+    let distFactor = smoothstep(35.0, 180.0, camDist);
+    let adaptiveCutoff = mix(aura.u_foliageParams.z, aura.u_foliageParams.z * 0.34, distFactor);
+    if (cov < adaptiveCutoff) { discard; }
+
+    albedo = in.color * shade * mix(vec3<f32>(1.0), vec3<f32>(1.14, 1.18, 0.82), veinMask * 0.45);
+  } else {
+    let bUv = vec2<f32>(in.uv.x * 16.0, in.uv.y * 4.2);
+    let groove = a3dTreeNoise2(bUv) * 0.65 + a3dTreeNoise2(bUv * 2.3 + vec2<f32>(3.1, 1.7)) * 0.35;
+    let grooveDx = a3dTreeNoise2(bUv + vec2<f32>(0.18, 0.0)) * 0.65 + a3dTreeNoise2((bUv + vec2<f32>(0.18, 0.0)) * 2.3 + vec2<f32>(3.1, 1.7)) * 0.35;
+    let grooveDy = a3dTreeNoise2(bUv + vec2<f32>(0.0, 0.18)) * 0.65 + a3dTreeNoise2((bUv + vec2<f32>(0.0, 0.18)) * 2.3 + vec2<f32>(3.1, 1.7)) * 0.35;
+    let upRef = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(N.y) < 0.92);
+    let T = normalize(cross(upRef, N));
+    let B = cross(N, T);
+    N = normalize(N + (T * (groove - grooveDx) + B * (groove - grooveDy)) * 1.45);
+    let creviceAo = mix(0.58, 1.08, smoothstep(0.22, 0.82, groove));
+    let rootDark = mix(0.52, 1.0, smoothstep(0.0, 0.24, in.uv.y));
+    let mossNoise = a3dTreeNoise2(in.worldPos.xz * 2.4 + vec2<f32>(in.worldPos.y * 1.5, 0.0));
+    let mossMask = clamp((smoothstep(0.2, 0.75, N.y) * 0.6 + (1.0 - groove) * 0.45 * (1.0 - smoothstep(0.0, 0.55, in.uv.y))) * smoothstep(0.35, 0.75, mossNoise) * 0.65, 0.0, 0.8);
+    albedo = mix(in.color * creviceAo, vec3<f32>(0.12, 0.27, 0.08), mossMask) * rootDark;
+  }
+
+  let wrap = 0.32 * aura.u_foliageParams.x;
   let ndl = clamp((dot(N, L) + wrap) / (1.0 + wrap), 0.0, 1.0);
-  let backLight = pow(clamp(dot(V, -L), 0.0, 1.0), 3.5) * aura.u_foliageParams.x * aura.u_foliageParams.y;
-  let sss = in.color * vec3<f32>(1.1, 1.25, 0.45) * backLight * aura.u_sunColor;
-  let hemi = mix(in.color * 0.28, aura.u_skyColor * 0.48, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let ao = mix(0.68, 1.0, in.windWeight);
+  let backLight = pow(max(dot(-L, V), 0.0), 3.0) * aura.u_foliageParams.x * aura.u_foliageParams.y * (0.78 + 0.42 * veinMask);
+  let sss = albedo * vec3<f32>(1.28, 1.16, 0.46) * backLight * aura.u_sunColor;
+  let hemi = mix(albedo * 0.26, aura.u_skyColor * 0.48, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+  let ao = mix(0.76, 1.0, in.windWeight);
 
-  let color = (in.color * (hemi + aura.u_sunColor * ndl) + sss) * ao;
+  let color = (albedo * (hemi + aura.u_sunColor * ndl) + sss) * ao;
   return vec4<f32>(color, 1.0);
 }
 `;
@@ -1701,4 +2007,1251 @@ export function createForestImpostorShaderSources(label = "prd10-forest-impostor
     },
     portableBindings: IMPOSTOR_PORTABLE_BINDINGS
   };
+}
+
+// ---------- Botanical Alpha-Cutout Leaf Spray & Grooved Bark Material Specs -
+
+export type BotanicalTreeUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
+
+export interface BotanicalTreeUniformSpec {
+  readonly type: BotanicalTreeUniformType;
+  readonly value: number | boolean | readonly number[];
+}
+
+export interface BotanicalTreeMaterialShaderSpec {
+  readonly id: "botanical-tree-leaves" | "botanical-tree-bark";
+  readonly species: TreeSpecies;
+  readonly season: TreeSeason;
+  /** Aura3D `material.custom` compatible stages (engine prepends `#version 300 es` + prelude). */
+  readonly glsl: {
+    readonly vertex: string;
+    readonly fragment: string;
+  };
+  /** Standalone GLSL ES 3.00 stages (`#version 300 es`) directly valid in WebGL2 and `glslangValidator`. */
+  readonly standaloneGlsl: {
+    readonly vertex: string;
+    readonly fragment: string;
+  };
+  /** Native WebGPU WGSL stages matching Aura3D's `/* @aura3d-bindings *\/` portable material ABI. */
+  readonly wgsl: {
+    readonly vertex: string;
+    readonly fragment: string;
+  };
+  /** Paired alpha-cutout shadow depth stages for dappled botanical shadows (`material.custom({ castShadow: true, shadowDepth })`). */
+  readonly shadowDepth?: {
+    readonly glsl: string;
+    readonly wgsl: string;
+    readonly standaloneGlsl: string;
+  };
+  readonly uniforms: Readonly<Record<string, BotanicalTreeUniformSpec>>;
+  readonly doubleSided: boolean;
+  readonly castShadow: boolean;
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+
+export interface BotanicalTreeMaterialOptions {
+  readonly windStrength?: number;
+  readonly windDirection?: readonly [number, number];
+  readonly sunDirection?: readonly [number, number, number];
+  readonly sunColor?: readonly [number, number, number];
+  readonly skyColor?: readonly [number, number, number];
+  readonly alphaCutoff?: number;
+  readonly translucency?: number;
+  readonly mossStrength?: number;
+  readonly barkGrooveDepth?: number;
+  readonly castShadow?: boolean;
+}
+
+export interface BotanicalTreeMaterialSpecs {
+  readonly species: TreeSpecies;
+  readonly season: TreeSeason;
+  readonly bark: BotanicalTreeMaterialShaderSpec;
+  readonly leaves: BotanicalTreeMaterialShaderSpec;
+}
+
+const BOTANICAL_SPECIES_CODE: Readonly<Record<TreeSpecies, number>> = Object.freeze({
+  oak: 0,
+  pine: 1,
+  palm: 2,
+  aspen: 3,
+  ash: 4,
+  mangrove: 5,
+  bush: 6
+});
+
+const BOTANICAL_SEASON_CODE: Readonly<Record<TreeSeason, number>> = Object.freeze({
+  spring: 0,
+  summer: 1,
+  autumn: 2,
+  winter: 3
+});
+
+const BOTANICAL_SPECIES_TUNING: Readonly<Record<TreeSpecies, {
+  readonly translucency: number;
+  readonly alphaCutoff: number;
+  readonly mossStrength: number;
+  readonly barkGrooveDepth: number;
+}>> = Object.freeze({
+  oak: Object.freeze({ translucency: 0.84, alphaCutoff: 0.46, mossStrength: 0.62, barkGrooveDepth: 0.95 }),
+  pine: Object.freeze({ translucency: 0.62, alphaCutoff: 0.42, mossStrength: 0.48, barkGrooveDepth: 0.86 }),
+  palm: Object.freeze({ translucency: 0.88, alphaCutoff: 0.44, mossStrength: 0.22, barkGrooveDepth: 0.74 }),
+  aspen: Object.freeze({ translucency: 0.92, alphaCutoff: 0.45, mossStrength: 0.34, barkGrooveDepth: 0.46 }),
+  ash: Object.freeze({ translucency: 0.82, alphaCutoff: 0.45, mossStrength: 0.56, barkGrooveDepth: 0.84 }),
+  mangrove: Object.freeze({ translucency: 0.68, alphaCutoff: 0.46, mossStrength: 0.78, barkGrooveDepth: 0.80 }),
+  bush: Object.freeze({ translucency: 0.80, alphaCutoff: 0.44, mossStrength: 0.50, barkGrooveDepth: 0.58 })
+});
+
+const BOTANICAL_GLSL_UNIFORM_TYPES: Readonly<Record<BotanicalTreeUniformType, string>> = Object.freeze({
+  f32: "float",
+  i32: "int",
+  u32: "uint",
+  bool: "bool",
+  vec2: "vec2",
+  vec3: "vec3",
+  vec4: "vec4"
+});
+
+function buildStandaloneBotanicalGlsl(
+  vertexBody: string,
+  fragmentBody: string,
+  uniforms: Readonly<Record<string, BotanicalTreeUniformSpec>>,
+  shadowDepthBody?: string
+): { readonly vertex: string; readonly fragment: string; readonly shadowDepth?: string } {
+  const uniformDecls = Object.entries(uniforms)
+    .map(([name, spec]) => `uniform ${BOTANICAL_GLSL_UNIFORM_TYPES[spec.type]} ${name};`)
+    .join("\n");
+
+  const sharedBuiltins = `uniform mat4 u_modelViewProjection;
+uniform mat4 u_modelMatrix;
+uniform mat4 u_normalMatrix;
+uniform mat4 u_viewMatrix;
+uniform mat4 u_projectionMatrix;
+uniform vec3 u_cameraPosition;
+uniform float u_time;
+uniform vec2 u_resolution;
+${uniformDecls}
+#define uTime u_time
+#define uResolution u_resolution
+#define modelMatrix u_modelMatrix
+#define viewMatrix u_viewMatrix
+#define projectionMatrix u_projectionMatrix
+#define modelViewMatrix (u_viewMatrix * u_modelMatrix)
+#define modelViewProjectionMatrix u_modelViewProjection
+#define normalMatrix mat3(u_normalMatrix)
+#define cameraPosition u_cameraPosition
+`;
+
+  const vertexPrelude = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 a_position;
+layout(location = 1) in vec3 a_normal;
+layout(location = 2) in vec2 a_uv;
+uniform float u_a3dInstancing;
+layout(location = 8) in vec4 a_instanceMatrix0;
+layout(location = 9) in vec4 a_instanceMatrix1;
+layout(location = 10) in vec4 a_instanceMatrix2;
+layout(location = 11) in vec4 a_instanceMatrix3;
+#define instanceMatrix (u_a3dInstancing > 0.5 ? mat4(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) : mat4(1.0))
+#define position a_position
+#define normal a_normal
+#define uv a_uv
+${sharedBuiltins}
+`;
+
+  const fragmentPrelude = `#version 300 es
+precision highp float;
+precision highp int;
+${sharedBuiltins}
+`;
+
+  return Object.freeze({
+    vertex: `${vertexPrelude}${vertexBody}`,
+    fragment: `${fragmentPrelude}${fragmentBody}`,
+    ...(shadowDepthBody !== undefined ? { shadowDepth: `${fragmentPrelude}${shadowDepthBody}` } : {})
+  });
+}
+
+// ---------- Botanical Leaf Spray Vertex & SDF Shaders (GLSL ES 3.00 + WGSL) -
+
+const BOTANICAL_LEAF_VERTEX_GLSL = /* glsl */ `
+#define A3D_REQUIRES_VERTEX_NORMAL 1
+layout(location = 4) in vec4 a_color;
+
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec3 vLocalPos;
+out vec2 vUv;
+out vec3 vColor;
+
+void main() {
+  mat4 instM = instanceMatrix;
+  vec4 wp = modelMatrix * instM * vec4(position, 1.0);
+  vec2 windDir = normalize(u_windParams.xy + vec2(1e-5, 0.0));
+  float windStr = max(u_windParams.z, 0.0);
+  float hNorm = clamp(position.y / max(u_windParams.w, 0.5), 0.0, 1.0);
+
+  // Harmonic crown sway + leaf-tip flutter (zero at stem base uv.y = 0, extra shimmer on aspen).
+  float aspenBoost = (u_botanicalParams.x > 2.5 && u_botanicalParams.x < 3.5) ? 1.45 : 1.0;
+  float gustPhase = dot(wp.xz, windDir) * 0.16 - uTime * 1.55;
+  float sway = (0.55 + 0.45 * sin(gustPhase) + 0.22 * sin(gustPhase * 2.17 + wp.x * 0.23)) * windStr * hNorm * hNorm;
+  float flutterPhase = uTime * 6.8 + dot(wp.xyz, vec3(2.9, 2.3, 3.4)) + uv.x * 6.2831853;
+  float flutter = sin(flutterPhase) * 0.042 * windStr * aspenBoost * clamp(uv.y, 0.0, 1.0) * (0.35 + 0.65 * hNorm);
+
+  wp.xz += windDir * (sway * 0.48) + vec2(-windDir.y, windDir.x) * flutter;
+  wp.y += flutter * 0.32 - sway * sway * 0.04;
+
+  mat3 instBasis = mat3(instM);
+  vec3 instN = abs(determinant(instBasis)) > 1e-12
+    ? transpose(inverse(instBasis)) * normal
+    : instBasis * normal;
+
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(normalMatrix * instN);
+  vLocalPos = position;
+  vUv = uv;
+  vColor = dot(a_color.rgb, a_color.rgb) > 1e-5 ? a_color.rgb : u_baseColor;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const BOTANICAL_LEAF_SDF_GLSL = /* glsl */ `
+vec2 a3dEvalSingleLeaflet(vec2 uv, vec2 pivot, float angle, vec2 scale, float lobeFreq, float lobeAmp, float tipSharp) {
+  vec2 d = uv - pivot;
+  float ca = cos(angle);
+  float sa = sin(angle);
+  vec2 p = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  float lx = p.x / scale.x;
+  float ly = p.y / scale.y;
+  if (ly < -0.05 || ly > 1.08) return vec2(0.0);
+  float t = clamp(ly, 0.0, 1.0);
+  float baseCurve = pow(max(sin(t * 3.14159265), 0.0), tipSharp) * (0.72 + 0.38 * smoothstep(0.0, 0.65, t));
+  float lobeWave = lobeAmp * sin(t * lobeFreq - 0.5) * sin(t * 3.14159265);
+  float halfW = max(0.02, baseCurve + lobeWave);
+  float edge = 1.0 - abs(lx) / halfW;
+  float yCaps = smoothstep(-0.02, 0.08, ly) * smoothstep(1.04, 0.90, ly);
+  float cov = clamp(smoothstep(-0.06, 0.22, edge) * yCaps, 0.0, 1.0);
+  float midrib = exp(-abs(lx) * 26.0) * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.15, t);
+  float veinCoord = t * 14.0 - abs(lx) * 9.5;
+  float latVein = pow(max(0.0, 1.0 - abs(fract(veinCoord) - 0.5) * 4.5), 2.0)
+                * smoothstep(0.08, 0.25, t) * smoothstep(0.95, 0.65, t)
+                * (1.0 - abs(lx) / max(halfW, 0.05));
+  float vein = clamp(midrib * 0.88 + latVein * 0.45, 0.0, 1.0) * cov;
+  return vec2(cov, vein);
+}
+
+vec2 a3dEvalPineFan(vec2 uv, vec2 node, float aimAngle, float fanRadius, float needleCount) {
+  vec2 d = uv - node;
+  float ca = cos(aimAngle);
+  float sa = sin(aimAngle);
+  vec2 p = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  float r = length(p);
+  if (r > fanRadius * 1.15) return vec2(0.0);
+  float theta = atan(p.x, max(p.y, -0.05));
+  float angMask = smoothstep(-1.42, -0.82, theta) * smoothstep(1.42, 0.82, theta);
+  float ridge = 0.5 + 0.5 * cos(theta * needleCount + r * 4.2);
+  float needles = pow(max(ridge, 0.0), 1.45);
+  float needleReach = fanRadius * (0.64 + 0.36 * needles);
+  float radial = smoothstep(0.0, 0.04, r) * smoothstep(needleReach + 0.03, needleReach - 0.08, r);
+  float cov = clamp(radial * angMask * (0.48 + 0.62 * needles), 0.0, 1.0);
+  float sheenVein = pow(max(ridge, 0.0), 3.0) * radial * angMask;
+  return vec2(cov, sheenVein);
+}
+
+// Returns vec4(coverage, veinMask, leafShade, accentMask).
+vec4 a3dBotanicalLeafSpray(vec2 uv, float speciesCode, float seasonCode) {
+  float cov = 0.0;
+  float vein = 0.0;
+  float shade = 1.0;
+  float accent = 0.0;
+
+  if (speciesCode < 0.5) {
+    // 0: OAK — lobed multi-leaf cluster radiating along a curved twig.
+    float stemCurve = 0.5 + 0.018 * sin(uv.y * 5.2);
+    float stem = smoothstep(0.022, 0.007, abs(uv.x - stemCurve)) * smoothstep(0.02, 0.08, uv.y) * smoothstep(0.76, 0.66, uv.y);
+    cov = stem * 0.85;
+    shade = 0.72;
+    vec2 l0 = a3dEvalSingleLeaflet(uv, vec2(0.48, 0.16),  0.94, vec2(0.22, 0.42), 16.0, 0.24, 0.68);
+    vec2 l1 = a3dEvalSingleLeaflet(uv, vec2(0.52, 0.20), -0.90, vec2(0.22, 0.42), 16.0, 0.24, 0.68);
+    vec2 l2 = a3dEvalSingleLeaflet(uv, vec2(0.48, 0.40),  0.56, vec2(0.24, 0.46), 16.0, 0.24, 0.68);
+    vec2 l3 = a3dEvalSingleLeaflet(uv, vec2(0.52, 0.44), -0.54, vec2(0.24, 0.46), 16.0, 0.24, 0.68);
+    vec2 l4 = a3dEvalSingleLeaflet(uv, vec2(0.50, 0.48),  0.04, vec2(0.25, 0.46), 16.0, 0.24, 0.68);
+    if (l0.x > cov) { cov = l0.x; vein = l0.y; shade = 0.84; }
+    if (l1.x > cov) { cov = l1.x; vein = l1.y; shade = 0.88; }
+    if (l2.x > cov) { cov = l2.x; vein = l2.y; shade = 0.98; }
+    if (l3.x > cov) { cov = l3.x; vein = l3.y; shade = 1.03; }
+    if (l4.x > cov) { cov = l4.x; vein = l4.y; shade = 1.13; }
+  } else if (speciesCode < 1.5) {
+    // 1: PINE — radiating conifer needle bough with splayed needle fans.
+    float shoot = smoothstep(0.024, 0.008, abs(uv.x - 0.5)) * smoothstep(0.03, 0.09, uv.y) * smoothstep(0.86, 0.72, uv.y);
+    cov = shoot * 0.82;
+    shade = 0.70;
+    vec2 f0 = a3dEvalPineFan(uv, vec2(0.47, 0.20),  0.58, 0.36, 26.0);
+    vec2 f1 = a3dEvalPineFan(uv, vec2(0.53, 0.24), -0.58, 0.36, 26.0);
+    vec2 f2 = a3dEvalPineFan(uv, vec2(0.48, 0.46),  0.40, 0.38, 28.0);
+    vec2 f3 = a3dEvalPineFan(uv, vec2(0.52, 0.50), -0.40, 0.38, 28.0);
+    vec2 f4 = a3dEvalPineFan(uv, vec2(0.50, 0.60),  0.00, 0.36, 24.0);
+    if (f0.x > cov) { cov = f0.x; vein = f0.y; shade = 0.86; }
+    if (f1.x > cov) { cov = f1.x; vein = f1.y; shade = 0.90; }
+    if (f2.x > cov) { cov = f2.x; vein = f2.y; shade = 0.98; }
+    if (f3.x > cov) { cov = f3.x; vein = f3.y; shade = 1.03; }
+    if (f4.x > cov) { cov = f4.x; vein = f4.y; shade = 1.12; }
+    if (seasonCode > 2.5) accent = smoothstep(0.52, 0.90, uv.y) * cov * 0.65; // Winter snow frost on pine tips.
+  } else if (speciesCode < 2.5) {
+    // 2: PALM — serrated tropical feather frond with paired sweeping pinnae.
+    float t = clamp(uv.y, 0.0, 1.0);
+    float xCenter = 0.5 + 0.035 * sin(t * 3.14159265);
+    float side = abs(uv.x - xCenter);
+    float rachisW = mix(0.028, 0.008, t);
+    float rachis = smoothstep(rachisW, rachisW * 0.35, side) * smoothstep(0.01, 0.06, t) * smoothstep(0.99, 0.92, t);
+    float frondSpan = 0.45 * sin(t * 2.95 + 0.14);
+    float pinnaPhase = t * 14.0 - side * 7.6;
+    float pinnaWave = 0.5 + 0.5 * cos(pinnaPhase * 6.2831853);
+    float splitMask = mix(0.28, 0.92, smoothstep(0.04, max(frondSpan, 0.08), side));
+    float bladeWidth = frondSpan * (0.72 + 0.28 * pinnaWave);
+    float withinSpan = smoothstep(bladeWidth + 0.02, bladeWidth - 0.06, side);
+    float pinnaCov = withinSpan * smoothstep(splitMask * 0.48, splitMask * 0.48 + 0.28, pinnaWave);
+    cov = clamp(max(rachis, pinnaCov * smoothstep(0.03, 0.10, t) * smoothstep(0.98, 0.88, t)), 0.0, 1.0);
+    float pinnaRib = pow(max(pinnaWave, 0.0), 4.0) * withinSpan;
+    vein = clamp(rachis * 0.9 + pinnaRib * 0.65, 0.0, 1.0);
+    shade = mix(0.84, 1.12, smoothstep(0.0, 0.42, side)) * (0.94 + 0.12 * pinnaWave);
+  } else if (speciesCode < 3.5) {
+    // 3: ASPEN — quaking heart-shaped multi-leaf birch/aspen spray with fine serration.
+    float stem = smoothstep(0.016, 0.005, abs(uv.x - 0.5)) * smoothstep(0.03, 0.09, uv.y) * smoothstep(0.80, 0.70, uv.y);
+    cov = stem * 0.80;
+    shade = 0.76;
+    vec2 a0 = a3dEvalSingleLeaflet(uv, vec2(0.46, 0.16),  1.05, vec2(0.18, 0.30), 26.0, 0.06, 0.52);
+    vec2 a1 = a3dEvalSingleLeaflet(uv, vec2(0.54, 0.20), -1.02, vec2(0.18, 0.30), 26.0, 0.06, 0.52);
+    vec2 a2 = a3dEvalSingleLeaflet(uv, vec2(0.42, 0.38),  0.72, vec2(0.19, 0.31), 26.0, 0.06, 0.52);
+    vec2 a3 = a3dEvalSingleLeaflet(uv, vec2(0.58, 0.40), -0.68, vec2(0.19, 0.31), 26.0, 0.06, 0.52);
+    vec2 a4 = a3dEvalSingleLeaflet(uv, vec2(0.46, 0.56),  0.38, vec2(0.18, 0.30), 26.0, 0.06, 0.52);
+    vec2 a5 = a3dEvalSingleLeaflet(uv, vec2(0.54, 0.58), -0.35, vec2(0.18, 0.30), 26.0, 0.06, 0.52);
+    vec2 a6 = a3dEvalSingleLeaflet(uv, vec2(0.50, 0.62),  0.02, vec2(0.19, 0.32), 26.0, 0.06, 0.52);
+    if (a0.x > cov) { cov = a0.x; vein = a0.y; shade = 0.86; }
+    if (a1.x > cov) { cov = a1.x; vein = a1.y; shade = 0.89; }
+    if (a2.x > cov) { cov = a2.x; vein = a2.y; shade = 0.96; }
+    if (a3.x > cov) { cov = a3.x; vein = a3.y; shade = 1.00; }
+    if (a4.x > cov) { cov = a4.x; vein = a4.y; shade = 1.06; }
+    if (a5.x > cov) { cov = a5.x; vein = a5.y; shade = 1.09; }
+    if (a6.x > cov) { cov = a6.x; vein = a6.y; shade = 1.14; }
+  } else if (speciesCode < 4.5) {
+    // 4: ASH — pinnate compound spray with narrow opposite serrated leaflets + apical tip.
+    float rachis = smoothstep(0.017, 0.006, abs(uv.x - 0.5)) * smoothstep(0.02, 0.08, uv.y) * smoothstep(0.76, 0.66, uv.y);
+    cov = rachis * 0.82;
+    shade = 0.74;
+    vec2 s0 = a3dEvalSingleLeaflet(uv, vec2(0.49, 0.18),  1.05, vec2(0.12, 0.36), 24.0, 0.05, 0.78);
+    vec2 s1 = a3dEvalSingleLeaflet(uv, vec2(0.51, 0.18), -1.05, vec2(0.12, 0.36), 24.0, 0.05, 0.78);
+    vec2 s2 = a3dEvalSingleLeaflet(uv, vec2(0.49, 0.40),  0.88, vec2(0.12, 0.38), 24.0, 0.05, 0.78);
+    vec2 s3 = a3dEvalSingleLeaflet(uv, vec2(0.51, 0.40), -0.88, vec2(0.12, 0.38), 24.0, 0.05, 0.78);
+    vec2 s4 = a3dEvalSingleLeaflet(uv, vec2(0.49, 0.60),  0.62, vec2(0.11, 0.34), 24.0, 0.05, 0.78);
+    vec2 s5 = a3dEvalSingleLeaflet(uv, vec2(0.51, 0.60), -0.62, vec2(0.11, 0.34), 24.0, 0.05, 0.78);
+    vec2 s6 = a3dEvalSingleLeaflet(uv, vec2(0.50, 0.62),  0.00, vec2(0.12, 0.34), 24.0, 0.05, 0.78);
+    if (s0.x > cov) { cov = s0.x; vein = s0.y; shade = 0.85; }
+    if (s1.x > cov) { cov = s1.x; vein = s1.y; shade = 0.88; }
+    if (s2.x > cov) { cov = s2.x; vein = s2.y; shade = 0.96; }
+    if (s3.x > cov) { cov = s3.x; vein = s3.y; shade = 1.00; }
+    if (s4.x > cov) { cov = s4.x; vein = s4.y; shade = 1.06; }
+    if (s5.x > cov) { cov = s5.x; vein = s5.y; shade = 1.09; }
+    if (s6.x > cov) { cov = s6.x; vein = s6.y; shade = 1.14; }
+  } else if (speciesCode < 5.5) {
+    // 5: MANGROVE — glossy leathery broad-elliptical coastal rosette.
+    float node = smoothstep(0.026, 0.008, length(uv - vec2(0.5, 0.36)));
+    cov = node * 0.80;
+    shade = 0.76;
+    vec2 m0 = a3dEvalSingleLeaflet(uv, vec2(0.49, 0.34),  1.18, vec2(0.18, 0.40), 4.0, 0.02, 0.56);
+    vec2 m1 = a3dEvalSingleLeaflet(uv, vec2(0.51, 0.34), -1.18, vec2(0.18, 0.40), 4.0, 0.02, 0.56);
+    vec2 m2 = a3dEvalSingleLeaflet(uv, vec2(0.49, 0.38),  0.56, vec2(0.20, 0.45), 4.0, 0.02, 0.56);
+    vec2 m3 = a3dEvalSingleLeaflet(uv, vec2(0.51, 0.38), -0.56, vec2(0.20, 0.45), 4.0, 0.02, 0.56);
+    vec2 m4 = a3dEvalSingleLeaflet(uv, vec2(0.50, 0.42),  0.00, vec2(0.21, 0.48), 4.0, 0.02, 0.56);
+    if (m0.x > cov) { cov = m0.x; vein = m0.y; shade = 0.86; }
+    if (m1.x > cov) { cov = m1.x; vein = m1.y; shade = 0.90; }
+    if (m2.x > cov) { cov = m2.x; vein = m2.y; shade = 1.00; }
+    if (m3.x > cov) { cov = m3.x; vein = m3.y; shade = 1.04; }
+    if (m4.x > cov) { cov = m4.x; vein = m4.y; shade = 1.13; }
+  } else {
+    // 6: BUSH — dense hedgerow multi-leaf cluster with optional spring blossom accents.
+    vec2 h0 = a3dEvalSingleLeaflet(uv, vec2(0.44, 0.14),  1.05, vec2(0.18, 0.32), 20.0, 0.07, 0.58);
+    vec2 h1 = a3dEvalSingleLeaflet(uv, vec2(0.56, 0.16), -1.02, vec2(0.18, 0.32), 20.0, 0.07, 0.58);
+    vec2 h2 = a3dEvalSingleLeaflet(uv, vec2(0.38, 0.36),  0.76, vec2(0.20, 0.34), 20.0, 0.07, 0.58);
+    vec2 h3 = a3dEvalSingleLeaflet(uv, vec2(0.62, 0.36), -0.74, vec2(0.20, 0.34), 20.0, 0.07, 0.58);
+    vec2 h4 = a3dEvalSingleLeaflet(uv, vec2(0.46, 0.50),  0.34, vec2(0.20, 0.36), 20.0, 0.07, 0.58);
+    vec2 h5 = a3dEvalSingleLeaflet(uv, vec2(0.54, 0.52), -0.32, vec2(0.20, 0.36), 20.0, 0.07, 0.58);
+    vec2 h6 = a3dEvalSingleLeaflet(uv, vec2(0.50, 0.56),  0.02, vec2(0.21, 0.36), 20.0, 0.07, 0.58);
+    if (h0.x > cov) { cov = h0.x; vein = h0.y; shade = 0.84; }
+    if (h1.x > cov) { cov = h1.x; vein = h1.y; shade = 0.88; }
+    if (h2.x > cov) { cov = h2.x; vein = h2.y; shade = 0.96; }
+    if (h3.x > cov) { cov = h3.x; vein = h3.y; shade = 1.00; }
+    if (h4.x > cov) { cov = h4.x; vein = h4.y; shade = 1.06; }
+    if (h5.x > cov) { cov = h5.x; vein = h5.y; shade = 1.09; }
+    if (h6.x > cov) { cov = h6.x; vein = h6.y; shade = 1.14; }
+    if (seasonCode < 0.5) {
+      float blossom = smoothstep(0.11, 0.03, length(uv - vec2(0.50, 0.78)))
+                    + smoothstep(0.09, 0.025, length(uv - vec2(0.32, 0.58)))
+                    + smoothstep(0.09, 0.025, length(uv - vec2(0.68, 0.60)));
+      accent = clamp(blossom, 0.0, 1.0) * cov;
+    }
+  }
+
+  // Soft quad-border fade ensures zero hard card edges even at far adaptive cutoff.
+  float borderFade = smoothstep(0.0, 0.045, uv.x) * smoothstep(0.0, 0.045, 1.0 - uv.x)
+                   * smoothstep(0.0, 0.045, uv.y) * smoothstep(0.0, 0.045, 1.0 - uv.y);
+  return vec4(cov * borderFade, vein * borderFade, shade, accent);
+}
+`;
+
+const BOTANICAL_LEAF_FRAGMENT_GLSL = /* glsl */ `
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec3 vLocalPos;
+in vec2 vUv;
+in vec3 vColor;
+
+out vec4 outColor;
+
+${BOTANICAL_LEAF_SDF_GLSL}
+
+void main() {
+  float speciesCode = u_botanicalParams.x;
+  float translucency = u_botanicalParams.y;
+  float baseCutoff = u_botanicalParams.z;
+  float seasonCode = u_botanicalParams.w;
+
+  vec4 spray = a3dBotanicalLeafSpray(vUv, speciesCode, seasonCode);
+
+  // Distance-adaptive alpha cutoff so distant crowns remain dense instead of thinning into bare sticks.
+  float camDist = length(cameraPosition - vWorldPos);
+  float distFactor = smoothstep(35.0, 180.0, camDist);
+  float adaptiveCutoff = mix(baseCutoff, baseCutoff * 0.34, distFactor);
+  if (spray.x < adaptiveCutoff) discard;
+
+  // Double-sided normal flip + subtle vein micro-relief.
+  vec3 N = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+  vec3 L = normalize(u_sunDirection);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+
+  vec3 baseAlbedo = vColor * spray.z;
+  // Crisp center-vein & serration micro-detail: lighter yellow-green veins on live foliage.
+  baseAlbedo = mix(baseAlbedo, baseAlbedo * vec3(1.16, 1.22, 0.80), spray.y * 0.45);
+  // Seasonal species accents (winter pine snow-frost tips or spring shrub blossom flecks).
+  if (spray.w > 0.01) {
+    vec3 accentCol = seasonCode > 2.5 ? vec3(0.84, 0.90, 0.95) : vec3(0.95, 0.72, 0.82);
+    baseAlbedo = mix(baseAlbedo, accentCol, spray.w * 0.62);
+  }
+
+  // Soft wrapped diffuse across hemispherical crown normal.
+  float ndl = clamp((dot(N, L) + 0.32) / 1.32, 0.0, 1.0);
+
+  // Warm golden backlit subsurface translucency through thin leaves & veins.
+  float backLight = pow(max(dot(-L, V), 0.0), 3.0);
+  float thinForward = clamp(dot(-N, L) * 0.5 + 0.5, 0.0, 1.0);
+  float sssMask = (backLight * 0.85 + thinForward * 0.22) * translucency * (0.76 + 0.44 * spray.y);
+  vec3 sss = baseAlbedo * vec3(1.28, 1.16, 0.46) * sssMask * u_sunColor;
+
+  // Waxy cuticle botanical specular sheen (stronger on glossy mangrove & conifer needles).
+  float glossy = (speciesCode > 0.5 && speciesCode < 1.5) || (speciesCode > 4.5 && speciesCode < 5.5) ? 1.0 : 0.45;
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), mix(22.0, 44.0, glossy)) * (0.04 + 0.07 * glossy) * ndl;
+
+  // Hemispherical sky + shaded forest-floor bounce ambient.
+  vec3 groundBounce = baseAlbedo * vec3(0.24, 0.28, 0.16);
+  vec3 hemi = mix(groundBounce, u_skyColor * 0.46, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+
+  vec3 color = baseAlbedo * (hemi + u_sunColor * (0.94 * ndl)) + sss + u_sunColor * spec;
+  outColor = vec4(max(color, vec3(0.0)), 1.0);
+}
+`;
+
+const BOTANICAL_LEAF_SHADOW_GLSL = /* glsl */ `
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec3 vLocalPos;
+in vec2 vUv;
+in vec3 vColor;
+
+out vec4 a3dDepthColor;
+
+${BOTANICAL_LEAF_SDF_GLSL}
+
+void main() {
+  vec4 spray = a3dBotanicalLeafSpray(vUv, u_botanicalParams.x, u_botanicalParams.w);
+  float camDist = length(cameraPosition - vWorldPos);
+  float distFactor = smoothstep(35.0, 180.0, camDist);
+  float adaptiveCutoff = mix(u_botanicalParams.z * 0.92, u_botanicalParams.z * 0.36, distFactor);
+  if (spray.x < adaptiveCutoff) discard;
+  a3dDepthColor = vec4(vec3(gl_FragCoord.z), 1.0);
+}
+`;
+
+const BOTANICAL_TREE_VARYINGS_WGSL = /* wgsl */ `
+struct BotanicalTreeVertexOutput {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorldPos: vec3<f32>,
+  @location(1) vWorldNormal: vec3<f32>,
+  @location(2) vLocalPos: vec3<f32>,
+  @location(3) vUv: vec2<f32>,
+  @location(4) vColor: vec3<f32>,
+};`;
+
+const BOTANICAL_LEAF_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+override a3dZeroToOneProjection: bool = false;
+fn a3dBotanicalRasterPos(clip: vec4<f32>) -> vec4<f32> {
+  return vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}
+${BOTANICAL_TREE_VARYINGS_WGSL}
+
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>,
+  @location(4) a_color: vec4<f32>,
+  @location(8) a_instanceMatrix0: vec4<f32>,
+  @location(9) a_instanceMatrix1: vec4<f32>,
+  @location(10) a_instanceMatrix2: vec4<f32>,
+  @location(11) a_instanceMatrix3: vec4<f32>
+) -> BotanicalTreeVertexOutput {
+  let instM = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  var wp = aura.u_modelMatrix * instM * vec4<f32>(a_position, 1.0);
+  let windDir = normalize(aura.u_windParams.xy + vec2<f32>(1e-5, 0.0));
+  let windStr = max(aura.u_windParams.z, 0.0);
+  let hNorm = clamp(a_position.y / max(aura.u_windParams.w, 0.5), 0.0, 1.0);
+
+  let aspenBoost = select(1.0, 1.45, aura.u_botanicalParams.x > 2.5 && aura.u_botanicalParams.x < 3.5);
+  let gustPhase = dot(wp.xz, windDir) * 0.16 - aura.u_time * 1.55;
+  let sway = (0.55 + 0.45 * sin(gustPhase) + 0.22 * sin(gustPhase * 2.17 + wp.x * 0.23)) * windStr * hNorm * hNorm;
+  let flutterPhase = aura.u_time * 6.8 + dot(wp.xyz, vec3<f32>(2.9, 2.3, 3.4)) + a_uv.x * 6.2831853;
+  let flutter = sin(flutterPhase) * 0.042 * windStr * aspenBoost * clamp(a_uv.y, 0.0, 1.0) * (0.35 + 0.65 * hNorm);
+
+  wp = vec4<f32>(
+    wp.x + windDir.x * (sway * 0.48) - windDir.y * flutter,
+    wp.y + flutter * 0.32 - sway * sway * 0.04,
+    wp.z + windDir.y * (sway * 0.48) + windDir.x * flutter,
+    1.0
+  );
+
+  let c0 = instM[0].xyz;
+  let c1 = instM[1].xyz;
+  let c2 = instM[2].xyz;
+  let co = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1));
+  let det = dot(c0, co[0]);
+  var instN = mat3x3<f32>(c0, c1, c2) * a_normal;
+  if (abs(det) > 1e-12) {
+    instN = (co * a_normal) / det;
+  }
+
+  var out: BotanicalTreeVertexOutput;
+  out.vWorldPos = wp.xyz;
+  out.vWorldNormal = normalize((aura.u_normalMatrix * vec4<f32>(instN, 0.0)).xyz);
+  out.vLocalPos = a_position;
+  out.vUv = a_uv;
+  out.vColor = select(aura.u_baseColor, a_color.rgb, dot(a_color.rgb, a_color.rgb) > 1e-5);
+  out.position = a3dBotanicalRasterPos(aura.u_projectionMatrix * aura.u_viewMatrix * wp);
+  return out;
+}
+`;
+
+const BOTANICAL_LEAF_SDF_WGSL = /* wgsl */ `
+fn a3dEvalSingleLeaflet(uv: vec2<f32>, pivot: vec2<f32>, angle: f32, scale: vec2<f32>, lobeFreq: f32, lobeAmp: f32, tipSharp: f32) -> vec2<f32> {
+  let d = uv - pivot;
+  let ca = cos(angle);
+  let sa = sin(angle);
+  let p = vec2<f32>(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  let lx = p.x / scale.x;
+  let ly = p.y / scale.y;
+  if (ly < -0.05 || ly > 1.08) { return vec2<f32>(0.0); }
+  let t = clamp(ly, 0.0, 1.0);
+  let baseCurve = pow(max(sin(t * 3.14159265), 0.0), tipSharp) * (0.72 + 0.38 * smoothstep(0.0, 0.65, t));
+  let lobeWave = lobeAmp * sin(t * lobeFreq - 0.5) * sin(t * 3.14159265);
+  let halfW = max(0.02, baseCurve + lobeWave);
+  let edge = 1.0 - abs(lx) / halfW;
+  let yCaps = smoothstep(-0.02, 0.08, ly) * smoothstep(1.04, 0.90, ly);
+  let cov = clamp(smoothstep(-0.06, 0.22, edge) * yCaps, 0.0, 1.0);
+  let midrib = exp(-abs(lx) * 26.0) * smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.15, t);
+  let veinCoord = t * 14.0 - abs(lx) * 9.5;
+  let latVein = pow(max(0.0, 1.0 - abs(fract(veinCoord) - 0.5) * 4.5), 2.0)
+              * smoothstep(0.08, 0.25, t) * smoothstep(0.95, 0.65, t)
+              * (1.0 - abs(lx) / max(halfW, 0.05));
+  let vein = clamp(midrib * 0.88 + latVein * 0.45, 0.0, 1.0) * cov;
+  return vec2<f32>(cov, vein);
+}
+
+fn a3dEvalPineFan(uv: vec2<f32>, node: vec2<f32>, aimAngle: f32, fanRadius: f32, needleCount: f32) -> vec2<f32> {
+  let d = uv - node;
+  let ca = cos(aimAngle);
+  let sa = sin(aimAngle);
+  let p = vec2<f32>(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  let r = length(p);
+  if (r > fanRadius * 1.15) { return vec2<f32>(0.0); }
+  let theta = atan2(p.x, max(p.y, -0.05));
+  let angMask = smoothstep(-1.42, -0.82, theta) * smoothstep(1.42, 0.82, theta);
+  let ridge = 0.5 + 0.5 * cos(theta * needleCount + r * 4.2);
+  let needles = pow(max(ridge, 0.0), 1.45);
+  let needleReach = fanRadius * (0.64 + 0.36 * needles);
+  let radial = smoothstep(0.0, 0.04, r) * smoothstep(needleReach + 0.03, needleReach - 0.08, r);
+  let cov = clamp(radial * angMask * (0.48 + 0.62 * needles), 0.0, 1.0);
+  let sheenVein = pow(max(ridge, 0.0), 3.0) * radial * angMask;
+  return vec2<f32>(cov, sheenVein);
+}
+
+fn a3dBotanicalLeafSpray(uv: vec2<f32>, speciesCode: f32, seasonCode: f32) -> vec4<f32> {
+  var cov: f32 = 0.0;
+  var vein: f32 = 0.0;
+  var shade: f32 = 1.0;
+  var accent: f32 = 0.0;
+
+  if (speciesCode < 0.5) {
+    let stemCurve = 0.5 + 0.018 * sin(uv.y * 5.2);
+    let stem = smoothstep(0.022, 0.007, abs(uv.x - stemCurve)) * smoothstep(0.02, 0.08, uv.y) * smoothstep(0.76, 0.66, uv.y);
+    cov = stem * 0.85;
+    shade = 0.72;
+    let l0 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.48, 0.16),  0.94, vec2<f32>(0.22, 0.42), 16.0, 0.24, 0.68);
+    let l1 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.52, 0.20), -0.90, vec2<f32>(0.22, 0.42), 16.0, 0.24, 0.68);
+    let l2 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.48, 0.40),  0.56, vec2<f32>(0.24, 0.46), 16.0, 0.24, 0.68);
+    let l3 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.52, 0.44), -0.54, vec2<f32>(0.24, 0.46), 16.0, 0.24, 0.68);
+    let l4 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.50, 0.48),  0.04, vec2<f32>(0.25, 0.46), 16.0, 0.24, 0.68);
+    if (l0.x > cov) { cov = l0.x; vein = l0.y; shade = 0.84; }
+    if (l1.x > cov) { cov = l1.x; vein = l1.y; shade = 0.88; }
+    if (l2.x > cov) { cov = l2.x; vein = l2.y; shade = 0.98; }
+    if (l3.x > cov) { cov = l3.x; vein = l3.y; shade = 1.03; }
+    if (l4.x > cov) { cov = l4.x; vein = l4.y; shade = 1.13; }
+  } else if (speciesCode < 1.5) {
+    let shoot = smoothstep(0.024, 0.008, abs(uv.x - 0.5)) * smoothstep(0.03, 0.09, uv.y) * smoothstep(0.86, 0.72, uv.y);
+    cov = shoot * 0.82;
+    shade = 0.70;
+    let f0 = a3dEvalPineFan(uv, vec2<f32>(0.47, 0.20),  0.58, 0.36, 26.0);
+    let f1 = a3dEvalPineFan(uv, vec2<f32>(0.53, 0.24), -0.58, 0.36, 26.0);
+    let f2 = a3dEvalPineFan(uv, vec2<f32>(0.48, 0.46),  0.40, 0.38, 28.0);
+    let f3 = a3dEvalPineFan(uv, vec2<f32>(0.52, 0.50), -0.40, 0.38, 28.0);
+    let f4 = a3dEvalPineFan(uv, vec2<f32>(0.50, 0.60),  0.00, 0.36, 24.0);
+    if (f0.x > cov) { cov = f0.x; vein = f0.y; shade = 0.86; }
+    if (f1.x > cov) { cov = f1.x; vein = f1.y; shade = 0.90; }
+    if (f2.x > cov) { cov = f2.x; vein = f2.y; shade = 0.98; }
+    if (f3.x > cov) { cov = f3.x; vein = f3.y; shade = 1.03; }
+    if (f4.x > cov) { cov = f4.x; vein = f4.y; shade = 1.12; }
+    if (seasonCode > 2.5) { accent = smoothstep(0.52, 0.90, uv.y) * cov * 0.65; }
+  } else if (speciesCode < 2.5) {
+    let t = clamp(uv.y, 0.0, 1.0);
+    let xCenter = 0.5 + 0.035 * sin(t * 3.14159265);
+    let side = abs(uv.x - xCenter);
+    let rachisW = mix(0.028, 0.008, t);
+    let rachis = smoothstep(rachisW, rachisW * 0.35, side) * smoothstep(0.01, 0.06, t) * smoothstep(0.99, 0.92, t);
+    let frondSpan = 0.45 * sin(t * 2.95 + 0.14);
+    let pinnaPhase = t * 14.0 - side * 7.6;
+    let pinnaWave = 0.5 + 0.5 * cos(pinnaPhase * 6.2831853);
+    let splitMask = mix(0.28, 0.92, smoothstep(0.04, max(frondSpan, 0.08), side));
+    let bladeWidth = frondSpan * (0.72 + 0.28 * pinnaWave);
+    let withinSpan = smoothstep(bladeWidth + 0.02, bladeWidth - 0.06, side);
+    let pinnaCov = withinSpan * smoothstep(splitMask * 0.48, splitMask * 0.48 + 0.28, pinnaWave);
+    cov = clamp(max(rachis, pinnaCov * smoothstep(0.03, 0.10, t) * smoothstep(0.98, 0.88, t)), 0.0, 1.0);
+    let pinnaRib = pow(max(pinnaWave, 0.0), 4.0) * withinSpan;
+    vein = clamp(rachis * 0.9 + pinnaRib * 0.65, 0.0, 1.0);
+    shade = mix(0.84, 1.12, smoothstep(0.0, 0.42, side)) * (0.94 + 0.12 * pinnaWave);
+  } else if (speciesCode < 3.5) {
+    let stem = smoothstep(0.016, 0.005, abs(uv.x - 0.5)) * smoothstep(0.03, 0.09, uv.y) * smoothstep(0.80, 0.70, uv.y);
+    cov = stem * 0.80;
+    shade = 0.76;
+    let a0 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.46, 0.16),  1.05, vec2<f32>(0.18, 0.30), 26.0, 0.06, 0.52);
+    let a1 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.54, 0.20), -1.02, vec2<f32>(0.18, 0.30), 26.0, 0.06, 0.52);
+    let a2 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.42, 0.38),  0.72, vec2<f32>(0.19, 0.31), 26.0, 0.06, 0.52);
+    let a3 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.58, 0.40), -0.68, vec2<f32>(0.19, 0.31), 26.0, 0.06, 0.52);
+    let a4 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.46, 0.56),  0.38, vec2<f32>(0.18, 0.30), 26.0, 0.06, 0.52);
+    let a5 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.54, 0.58), -0.35, vec2<f32>(0.18, 0.30), 26.0, 0.06, 0.52);
+    let a6 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.50, 0.62),  0.02, vec2<f32>(0.19, 0.32), 26.0, 0.06, 0.52);
+    if (a0.x > cov) { cov = a0.x; vein = a0.y; shade = 0.86; }
+    if (a1.x > cov) { cov = a1.x; vein = a1.y; shade = 0.89; }
+    if (a2.x > cov) { cov = a2.x; vein = a2.y; shade = 0.96; }
+    if (a3.x > cov) { cov = a3.x; vein = a3.y; shade = 1.00; }
+    if (a4.x > cov) { cov = a4.x; vein = a4.y; shade = 1.06; }
+    if (a5.x > cov) { cov = a5.x; vein = a5.y; shade = 1.09; }
+    if (a6.x > cov) { cov = a6.x; vein = a6.y; shade = 1.14; }
+  } else if (speciesCode < 4.5) {
+    let rachis = smoothstep(0.017, 0.006, abs(uv.x - 0.5)) * smoothstep(0.02, 0.08, uv.y) * smoothstep(0.76, 0.66, uv.y);
+    cov = rachis * 0.82;
+    shade = 0.74;
+    let s0 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.49, 0.18),  1.05, vec2<f32>(0.12, 0.36), 24.0, 0.05, 0.78);
+    let s1 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.51, 0.18), -1.05, vec2<f32>(0.12, 0.36), 24.0, 0.05, 0.78);
+    let s2 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.49, 0.40),  0.88, vec2<f32>(0.12, 0.38), 24.0, 0.05, 0.78);
+    let s3 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.51, 0.40), -0.88, vec2<f32>(0.12, 0.38), 24.0, 0.05, 0.78);
+    let s4 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.49, 0.60),  0.62, vec2<f32>(0.11, 0.34), 24.0, 0.05, 0.78);
+    let s5 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.51, 0.60), -0.62, vec2<f32>(0.11, 0.34), 24.0, 0.05, 0.78);
+    let s6 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.50, 0.62),  0.00, vec2<f32>(0.12, 0.34), 24.0, 0.05, 0.78);
+    if (s0.x > cov) { cov = s0.x; vein = s0.y; shade = 0.85; }
+    if (s1.x > cov) { cov = s1.x; vein = s1.y; shade = 0.88; }
+    if (s2.x > cov) { cov = s2.x; vein = s2.y; shade = 0.96; }
+    if (s3.x > cov) { cov = s3.x; vein = s3.y; shade = 1.00; }
+    if (s4.x > cov) { cov = s4.x; vein = s4.y; shade = 1.06; }
+    if (s5.x > cov) { cov = s5.x; vein = s5.y; shade = 1.09; }
+    if (s6.x > cov) { cov = s6.x; vein = s6.y; shade = 1.14; }
+  } else if (speciesCode < 5.5) {
+    let node = smoothstep(0.026, 0.008, length(uv - vec2<f32>(0.5, 0.36)));
+    cov = node * 0.80;
+    shade = 0.76;
+    let m0 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.49, 0.34),  1.18, vec2<f32>(0.18, 0.40), 4.0, 0.02, 0.56);
+    let m1 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.51, 0.34), -1.18, vec2<f32>(0.18, 0.40), 4.0, 0.02, 0.56);
+    let m2 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.49, 0.38),  0.56, vec2<f32>(0.20, 0.45), 4.0, 0.02, 0.56);
+    let m3 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.51, 0.38), -0.56, vec2<f32>(0.20, 0.45), 4.0, 0.02, 0.56);
+    let m4 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.50, 0.42),  0.00, vec2<f32>(0.21, 0.48), 4.0, 0.02, 0.56);
+    if (m0.x > cov) { cov = m0.x; vein = m0.y; shade = 0.86; }
+    if (m1.x > cov) { cov = m1.x; vein = m1.y; shade = 0.90; }
+    if (m2.x > cov) { cov = m2.x; vein = m2.y; shade = 1.00; }
+    if (m3.x > cov) { cov = m3.x; vein = m3.y; shade = 1.04; }
+    if (m4.x > cov) { cov = m4.x; vein = m4.y; shade = 1.13; }
+  } else {
+    let h0 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.44, 0.14),  1.05, vec2<f32>(0.18, 0.32), 20.0, 0.07, 0.58);
+    let h1 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.56, 0.16), -1.02, vec2<f32>(0.18, 0.32), 20.0, 0.07, 0.58);
+    let h2 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.38, 0.36),  0.76, vec2<f32>(0.20, 0.34), 20.0, 0.07, 0.58);
+    let h3 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.62, 0.36), -0.74, vec2<f32>(0.20, 0.34), 20.0, 0.07, 0.58);
+    let h4 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.46, 0.50),  0.34, vec2<f32>(0.20, 0.36), 20.0, 0.07, 0.58);
+    let h5 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.54, 0.52), -0.32, vec2<f32>(0.20, 0.36), 20.0, 0.07, 0.58);
+    let h6 = a3dEvalSingleLeaflet(uv, vec2<f32>(0.50, 0.56),  0.02, vec2<f32>(0.21, 0.36), 20.0, 0.07, 0.58);
+    if (h0.x > cov) { cov = h0.x; vein = h0.y; shade = 0.84; }
+    if (h1.x > cov) { cov = h1.x; vein = h1.y; shade = 0.88; }
+    if (h2.x > cov) { cov = h2.x; vein = h2.y; shade = 0.96; }
+    if (h3.x > cov) { cov = h3.x; vein = h3.y; shade = 1.00; }
+    if (h4.x > cov) { cov = h4.x; vein = h4.y; shade = 1.06; }
+    if (h5.x > cov) { cov = h5.x; vein = h5.y; shade = 1.09; }
+    if (h6.x > cov) { cov = h6.x; vein = h6.y; shade = 1.14; }
+    if (seasonCode < 0.5) {
+      let blossom = smoothstep(0.11, 0.03, length(uv - vec2<f32>(0.50, 0.78)))
+                  + smoothstep(0.09, 0.025, length(uv - vec2<f32>(0.32, 0.58)))
+                  + smoothstep(0.09, 0.025, length(uv - vec2<f32>(0.68, 0.60)));
+      accent = clamp(blossom, 0.0, 1.0) * cov;
+    }
+  }
+
+  let borderFade = smoothstep(0.0, 0.045, uv.x) * smoothstep(0.0, 0.045, 1.0 - uv.x)
+                 * smoothstep(0.0, 0.045, uv.y) * smoothstep(0.0, 0.045, 1.0 - uv.y);
+  return vec4<f32>(cov * borderFade, vein * borderFade, shade, accent);
+}
+`;
+
+const BOTANICAL_LEAF_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+${BOTANICAL_TREE_VARYINGS_WGSL}
+${BOTANICAL_LEAF_SDF_WGSL}
+
+@fragment fn fs_main(
+  in: BotanicalTreeVertexOutput,
+  @builtin(front_facing) frontFacing: bool
+) -> @location(0) vec4<f32> {
+  let speciesCode = aura.u_botanicalParams.x;
+  let translucency = aura.u_botanicalParams.y;
+  let baseCutoff = aura.u_botanicalParams.z;
+  let seasonCode = aura.u_botanicalParams.w;
+
+  let spray = a3dBotanicalLeafSpray(in.vUv, speciesCode, seasonCode);
+
+  let camDist = length(aura.u_cameraPosition - in.vWorldPos);
+  let distFactor = smoothstep(35.0, 180.0, camDist);
+  let adaptiveCutoff = mix(baseCutoff, baseCutoff * 0.34, distFactor);
+  if (spray.x < adaptiveCutoff) { discard; }
+
+  let N = normalize(select(-in.vWorldNormal, in.vWorldNormal, frontFacing));
+  let L = normalize(aura.u_sunDirection);
+  let V = normalize(aura.u_cameraPosition - in.vWorldPos);
+
+  var baseAlbedo = in.vColor * spray.z;
+  baseAlbedo = mix(baseAlbedo, baseAlbedo * vec3<f32>(1.16, 1.22, 0.80), spray.y * 0.45);
+  if (spray.w > 0.01) {
+    let accentCol = select(vec3<f32>(0.95, 0.72, 0.82), vec3<f32>(0.84, 0.90, 0.95), seasonCode > 2.5);
+    baseAlbedo = mix(baseAlbedo, accentCol, spray.w * 0.62);
+  }
+
+  let ndl = clamp((dot(N, L) + 0.32) / 1.32, 0.0, 1.0);
+  let backLight = pow(max(dot(-L, V), 0.0), 3.0);
+  let thinForward = clamp(dot(-N, L) * 0.5 + 0.5, 0.0, 1.0);
+  let sssMask = (backLight * 0.85 + thinForward * 0.22) * translucency * (0.76 + 0.44 * spray.y);
+  let sss = baseAlbedo * vec3<f32>(1.28, 1.16, 0.46) * sssMask * aura.u_sunColor;
+
+  let isGlossy = (speciesCode > 0.5 && speciesCode < 1.5) || (speciesCode > 4.5 && speciesCode < 5.5);
+  let glossy = select(0.45, 1.0, isGlossy);
+  let H = normalize(L + V);
+  let spec = pow(max(dot(N, H), 0.0), mix(22.0, 44.0, glossy)) * (0.04 + 0.07 * glossy) * ndl;
+
+  let groundBounce = baseAlbedo * vec3<f32>(0.24, 0.28, 0.16);
+  let hemi = mix(groundBounce, aura.u_skyColor * 0.46, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+
+  let color = baseAlbedo * (hemi + aura.u_sunColor * (0.94 * ndl)) + sss + aura.u_sunColor * spec;
+  return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);
+}
+`;
+
+const BOTANICAL_LEAF_SHADOW_WGSL = /* wgsl */ `/* @aura3d-bindings */
+${BOTANICAL_TREE_VARYINGS_WGSL}
+${BOTANICAL_LEAF_SDF_WGSL}
+
+@fragment fn fs_main(in: BotanicalTreeVertexOutput) -> @location(0) vec4<f32> {
+  let spray = a3dBotanicalLeafSpray(in.vUv, aura.u_botanicalParams.x, aura.u_botanicalParams.w);
+  let camDist = length(aura.u_cameraPosition - in.vWorldPos);
+  let distFactor = smoothstep(35.0, 180.0, camDist);
+  let adaptiveCutoff = mix(aura.u_botanicalParams.z * 0.92, aura.u_botanicalParams.z * 0.36, distFactor);
+  if (spray.x < adaptiveCutoff) { discard; }
+  return vec4<f32>(in.position.z, in.position.z, in.position.z, 1.0);
+}
+`;
+
+// ---------- Grooved Bark Vertex & Fragment Shaders (GLSL ES 3.00 + WGSL) ----
+
+const BOTANICAL_BARK_VERTEX_GLSL = /* glsl */ `
+#define A3D_REQUIRES_VERTEX_NORMAL 1
+layout(location = 4) in vec4 a_color;
+
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec3 vLocalPos;
+out vec2 vUv;
+out vec3 vColor;
+
+void main() {
+  mat4 instM = instanceMatrix;
+  vec4 wp = modelMatrix * instM * vec4(position, 1.0);
+  vec2 windDir = normalize(u_windParams.xy + vec2(1e-5, 0.0));
+  float windStr = max(u_windParams.z, 0.0);
+  // Root anchored at y <= 0; branches sway in lockstep with foliage canopy.
+  float hNorm = clamp(position.y / max(u_windParams.w, 0.5), 0.0, 1.0);
+  float gustPhase = dot(wp.xz, windDir) * 0.16 - uTime * 1.55;
+  float sway = (0.55 + 0.45 * sin(gustPhase) + 0.22 * sin(gustPhase * 2.17 + wp.x * 0.23)) * windStr * hNorm * hNorm;
+  wp.xz += windDir * (sway * 0.42);
+  wp.y -= sway * sway * 0.03;
+
+  mat3 instBasis = mat3(instM);
+  vec3 instN = abs(determinant(instBasis)) > 1e-12
+    ? transpose(inverse(instBasis)) * normal
+    : instBasis * normal;
+
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(normalMatrix * instN);
+  vLocalPos = position;
+  vUv = uv;
+  vColor = dot(a_color.rgb, a_color.rgb) > 1e-5 ? a_color.rgb : u_baseColor;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const BOTANICAL_BARK_FRAGMENT_GLSL = /* glsl */ `
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec3 vLocalPos;
+in vec2 vUv;
+in vec3 vColor;
+
+out vec4 outColor;
+
+float a3dBarkHash21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float a3dBarkNoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(a3dBarkHash21(i), a3dBarkHash21(i + vec2(1.0, 0.0)), u.x),
+    mix(a3dBarkHash21(i + vec2(0.0, 1.0)), a3dBarkHash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float a3dBarkFbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    s += a * a3dBarkNoise2(p);
+    p = p * 2.05 + vec2(7.3, 13.1);
+    a *= 0.5;
+  }
+  return s;
+}
+
+float a3dBarkHeight(vec2 uv, float speciesCode, float localY) {
+  // Wrap horizontal bark coordinate seamlessly around cylindrical branch circumference.
+  float uWrap = uv.x * 6.2831853;
+  vec2 cyl = vec2(cos(uWrap), sin(uWrap));
+  vec2 warp = vec2(a3dBarkNoise2(vec2(cyl.x * 2.2 + cyl.y * 1.4, localY * 1.6)) * 0.65, 0.0);
+
+  if (speciesCode > 1.5 && speciesCode < 2.5) {
+    // PALM: distinct horizontal annular leaf-scar rings + vertical fibers.
+    float ring = 0.5 + 0.5 * sin(localY * 14.5 + a3dBarkNoise2(vec2(uv.x * 8.0, localY * 2.0)) * 1.4);
+    float fiber = a3dBarkFbm(vec2(uv.x * 26.0, localY * 2.8));
+    return clamp(ring * 0.62 + fiber * 0.38, 0.0, 1.0);
+  } else if (speciesCode > 2.5 && speciesCode < 3.5) {
+    // ASPEN: smooth chalky birch bark with horizontal dark lenticel bands & rough basal cork.
+    float lenticel = smoothstep(0.62, 0.88, a3dBarkNoise2(vec2(uv.x * 5.0, localY * 18.0 + cyl.x * 1.8)));
+    float basalRough = (1.0 - smoothstep(0.2, 1.6, localY)) * (1.0 - a3dBarkFbm(vec2(uv.x * 18.0, localY * 5.0)));
+    return clamp(0.86 - lenticel * 0.55 - basalRough * 0.45, 0.0, 1.0);
+  } else if (speciesCode > 0.5 && speciesCode < 1.5) {
+    // PINE: scaly plated vertical bark plates separated by deep warm crevices.
+    float plateX = a3dBarkFbm(vec2(uv.x * 15.0, localY * 2.2) + warp);
+    float crossCrack = a3dBarkNoise2(vec2(uv.x * 9.0, localY * 5.5));
+    float ridge = smoothstep(0.24, 0.72, plateX) * smoothstep(0.18, 0.52, crossCrack);
+    return clamp(ridge, 0.0, 1.0);
+  } else {
+    // OAK / ASH / MANGROVE / BUSH: deep furrowed longitudinal bark ridges & crisscrossing fissures.
+    float furrow = a3dBarkFbm(vec2(uv.x * 19.0 + warp.x * 2.2, localY * 2.4));
+    float fineGrain = a3dBarkNoise2(vec2(uv.x * 38.0, localY * 7.5));
+    float ridge = smoothstep(0.22, 0.78, furrow * 0.78 + fineGrain * 0.22);
+    return clamp(ridge, 0.0, 1.0);
+  }
+}
+
+void main() {
+  float speciesCode = u_barkParams.x;
+  float mossStrength = u_barkParams.y;
+  float grooveDepth = u_barkParams.z;
+  float seasonCode = u_barkParams.w;
+
+  vec3 N = normalize(vWorldNormal);
+  vec3 L = normalize(u_sunDirection);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+
+  // Finite-difference bark fissure gradient -> tangent-space normal perturbation.
+  float hC = a3dBarkHeight(vUv, speciesCode, vLocalPos.y);
+  float hU = a3dBarkHeight(vUv + vec2(0.012, 0.0), speciesCode, vLocalPos.y);
+  float hV = a3dBarkHeight(vUv, speciesCode, vLocalPos.y + 0.045);
+
+  vec3 upRef = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 T = normalize(cross(upRef, N));
+  vec3 B = cross(N, T);
+  vec3 perturbedN = normalize(N + (T * (hC - hU) * 2.8 + B * (hC - hV) * 1.9) * grooveDepth);
+
+  // Darken deep vertical bark fissures, warm highlight on timber ridges.
+  float creviceAo = mix(0.50, 1.10, hC);
+  vec3 barkAlbedo = vColor * creviceAo;
+  if (speciesCode > 0.5 && speciesCode < 1.5) {
+    // Subtle warm cinnamon inner-crevice tint on pine bark plates.
+    barkAlbedo = mix(barkAlbedo * vec3(1.18, 0.86, 0.72), barkAlbedo, smoothstep(0.15, 0.65, hC));
+  }
+
+  // Moss-crevice upward-normal tint (thrives on upper branch faces and lower damp crevices).
+  float upMask = smoothstep(0.16, 0.76, perturbedN.y);
+  float lowerDamp = 1.0 - smoothstep(0.35, 5.2, vLocalPos.y);
+  float mossNoise = a3dBarkFbm(vWorldPos.xz * 2.1 + vec2(vLocalPos.y * 1.35, 0.0));
+  float mossMask = clamp((upMask * 0.68 + (1.0 - hC) * 0.48 * lowerDamp) * smoothstep(0.30, 0.70, mossNoise) * mossStrength, 0.0, 0.85);
+  vec3 mossCol = seasonCode > 2.5 ? vec3(0.32, 0.39, 0.34) : vec3(0.11, 0.27, 0.08);
+  barkAlbedo = mix(barkAlbedo, mossCol, mossMask);
+
+  // Root-flare soil & moisture darkening near trunk ground contact.
+  float rootDarken = mix(0.44, 1.0, smoothstep(-0.15, 1.25, vLocalPos.y));
+  float soilStain = smoothstep(0.55, -0.05, vLocalPos.y);
+  barkAlbedo = mix(barkAlbedo, barkAlbedo * vec3(0.76, 0.68, 0.56), soilStain * 0.55) * rootDarken;
+
+  // Timber matte shading + subtle grazing rim from sky hemisphere.
+  float ndl = max(dot(perturbedN, L), 0.0);
+  vec3 H = normalize(L + V);
+  float barkSpec = pow(max(dot(perturbedN, H), 0.0), 12.0) * (0.025 + 0.03 * hC) * ndl;
+  vec3 groundBounce = barkAlbedo * vec3(0.22, 0.19, 0.15);
+  vec3 hemi = mix(groundBounce, u_skyColor * 0.40, clamp(perturbedN.y * 0.5 + 0.5, 0.0, 1.0));
+
+  vec3 color = barkAlbedo * (hemi + u_sunColor * (0.90 * ndl)) + u_sunColor * barkSpec;
+  outColor = vec4(max(color, vec3(0.0)), 1.0);
+}
+`;
+
+const BOTANICAL_BARK_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+override a3dZeroToOneProjection: bool = false;
+fn a3dBarkRasterPos(clip: vec4<f32>) -> vec4<f32> {
+  return vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}
+${BOTANICAL_TREE_VARYINGS_WGSL}
+
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>,
+  @location(4) a_color: vec4<f32>,
+  @location(8) a_instanceMatrix0: vec4<f32>,
+  @location(9) a_instanceMatrix1: vec4<f32>,
+  @location(10) a_instanceMatrix2: vec4<f32>,
+  @location(11) a_instanceMatrix3: vec4<f32>
+) -> BotanicalTreeVertexOutput {
+  let instM = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);
+  var wp = aura.u_modelMatrix * instM * vec4<f32>(a_position, 1.0);
+  let windDir = normalize(aura.u_windParams.xy + vec2<f32>(1e-5, 0.0));
+  let windStr = max(aura.u_windParams.z, 0.0);
+  let hNorm = clamp(a_position.y / max(aura.u_windParams.w, 0.5), 0.0, 1.0);
+  let gustPhase = dot(wp.xz, windDir) * 0.16 - aura.u_time * 1.55;
+  let sway = (0.55 + 0.45 * sin(gustPhase) + 0.22 * sin(gustPhase * 2.17 + wp.x * 0.23)) * windStr * hNorm * hNorm;
+  wp = vec4<f32>(
+    wp.x + windDir.x * (sway * 0.42),
+    wp.y - sway * sway * 0.03,
+    wp.z + windDir.y * (sway * 0.42),
+    1.0
+  );
+
+  let c0 = instM[0].xyz;
+  let c1 = instM[1].xyz;
+  let c2 = instM[2].xyz;
+  let co = mat3x3<f32>(cross(c1, c2), cross(c2, c0), cross(c0, c1));
+  let det = dot(c0, co[0]);
+  var instN = mat3x3<f32>(c0, c1, c2) * a_normal;
+  if (abs(det) > 1e-12) {
+    instN = (co * a_normal) / det;
+  }
+
+  var out: BotanicalTreeVertexOutput;
+  out.vWorldPos = wp.xyz;
+  out.vWorldNormal = normalize((aura.u_normalMatrix * vec4<f32>(instN, 0.0)).xyz);
+  out.vLocalPos = a_position;
+  out.vUv = a_uv;
+  out.vColor = select(aura.u_baseColor, a_color.rgb, dot(a_color.rgb, a_color.rgb) > 1e-5);
+  out.position = a3dBarkRasterPos(aura.u_projectionMatrix * aura.u_viewMatrix * wp);
+  return out;
+}
+`;
+
+const BOTANICAL_BARK_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+${BOTANICAL_TREE_VARYINGS_WGSL}
+
+fn a3dBarkHash21(p0: vec2<f32>) -> f32 {
+  var p = fract(p0 * vec2<f32>(127.1, 311.7));
+  p = p + vec2<f32>(dot(p, p + vec2<f32>(34.23)));
+  return fract(p.x * p.y);
+}
+
+fn a3dBarkNoise2(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+  return mix(
+    mix(a3dBarkHash21(i), a3dBarkHash21(i + vec2<f32>(1.0, 0.0)), u.x),
+    mix(a3dBarkHash21(i + vec2<f32>(0.0, 1.0)), a3dBarkHash21(i + vec2<f32>(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+fn a3dBarkFbm(p0: vec2<f32>) -> f32 {
+  var p = p0;
+  var s: f32 = 0.0;
+  var a: f32 = 0.5;
+  for (var i: i32 = 0; i < 4; i = i + 1) {
+    s = s + a * a3dBarkNoise2(p);
+    p = p * 2.05 + vec2<f32>(7.3, 13.1);
+    a = a * 0.5;
+  }
+  return s;
+}
+
+fn a3dBarkHeight(uv: vec2<f32>, speciesCode: f32, localY: f32) -> f32 {
+  let uWrap = uv.x * 6.2831853;
+  let cyl = vec2<f32>(cos(uWrap), sin(uWrap));
+  let warp = vec2<f32>(a3dBarkNoise2(vec2<f32>(cyl.x * 2.2 + cyl.y * 1.4, localY * 1.6)) * 0.65, 0.0);
+
+  if (speciesCode > 1.5 && speciesCode < 2.5) {
+    let ring = 0.5 + 0.5 * sin(localY * 14.5 + a3dBarkNoise2(vec2<f32>(uv.x * 8.0, localY * 2.0)) * 1.4);
+    let fiber = a3dBarkFbm(vec2<f32>(uv.x * 26.0, localY * 2.8));
+    return clamp(ring * 0.62 + fiber * 0.38, 0.0, 1.0);
+  } else if (speciesCode > 2.5 && speciesCode < 3.5) {
+    let lenticel = smoothstep(0.62, 0.88, a3dBarkNoise2(vec2<f32>(uv.x * 5.0, localY * 18.0 + cyl.x * 1.8)));
+    let basalRough = (1.0 - smoothstep(0.2, 1.6, localY)) * (1.0 - a3dBarkFbm(vec2<f32>(uv.x * 18.0, localY * 5.0)));
+    return clamp(0.86 - lenticel * 0.55 - basalRough * 0.45, 0.0, 1.0);
+  } else if (speciesCode > 0.5 && speciesCode < 1.5) {
+    let plateX = a3dBarkFbm(vec2<f32>(uv.x * 15.0, localY * 2.2) + warp);
+    let crossCrack = a3dBarkNoise2(vec2<f32>(uv.x * 9.0, localY * 5.5));
+    return clamp(smoothstep(0.24, 0.72, plateX) * smoothstep(0.18, 0.52, crossCrack), 0.0, 1.0);
+  } else {
+    let furrow = a3dBarkFbm(vec2<f32>(uv.x * 19.0 + warp.x * 2.2, localY * 2.4));
+    let fineGrain = a3dBarkNoise2(vec2<f32>(uv.x * 38.0, localY * 7.5));
+    return clamp(smoothstep(0.22, 0.78, furrow * 0.78 + fineGrain * 0.22), 0.0, 1.0);
+  }
+}
+
+@fragment fn fs_main(in: BotanicalTreeVertexOutput) -> @location(0) vec4<f32> {
+  let speciesCode = aura.u_barkParams.x;
+  let mossStrength = aura.u_barkParams.y;
+  let grooveDepth = aura.u_barkParams.z;
+  let seasonCode = aura.u_barkParams.w;
+
+  let N = normalize(in.vWorldNormal);
+  let L = normalize(aura.u_sunDirection);
+  let V = normalize(aura.u_cameraPosition - in.vWorldPos);
+
+  let hC = a3dBarkHeight(in.vUv, speciesCode, in.vLocalPos.y);
+  let hU = a3dBarkHeight(in.vUv + vec2<f32>(0.012, 0.0), speciesCode, in.vLocalPos.y);
+  let hV = a3dBarkHeight(in.vUv, speciesCode, in.vLocalPos.y + 0.045);
+
+  let upRef = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(N.y) < 0.92);
+  let T = normalize(cross(upRef, N));
+  let B = cross(N, T);
+  let perturbedN = normalize(N + (T * (hC - hU) * 2.8 + B * (hC - hV) * 1.9) * grooveDepth);
+
+  let creviceAo = mix(0.50, 1.10, hC);
+  var barkAlbedo = in.vColor * creviceAo;
+  if (speciesCode > 0.5 && speciesCode < 1.5) {
+    barkAlbedo = mix(barkAlbedo * vec3<f32>(1.18, 0.86, 0.72), barkAlbedo, smoothstep(0.15, 0.65, hC));
+  }
+
+  let upMask = smoothstep(0.16, 0.76, perturbedN.y);
+  let lowerDamp = 1.0 - smoothstep(0.35, 5.2, in.vLocalPos.y);
+  let mossNoise = a3dBarkFbm(in.vWorldPos.xz * 2.1 + vec2<f32>(in.vLocalPos.y * 1.35, 0.0));
+  let mossMask = clamp((upMask * 0.68 + (1.0 - hC) * 0.48 * lowerDamp) * smoothstep(0.30, 0.70, mossNoise) * mossStrength, 0.0, 0.85);
+  let mossCol = select(vec3<f32>(0.11, 0.27, 0.08), vec3<f32>(0.32, 0.39, 0.34), seasonCode > 2.5);
+  barkAlbedo = mix(barkAlbedo, mossCol, mossMask);
+
+  let rootDarken = mix(0.44, 1.0, smoothstep(-0.15, 1.25, in.vLocalPos.y));
+  let soilStain = smoothstep(0.55, -0.05, in.vLocalPos.y);
+  barkAlbedo = mix(barkAlbedo, barkAlbedo * vec3<f32>(0.76, 0.68, 0.56), soilStain * 0.55) * rootDarken;
+
+  let ndl = max(dot(perturbedN, L), 0.0);
+  let H = normalize(L + V);
+  let barkSpec = pow(max(dot(perturbedN, H), 0.0), 12.0) * (0.025 + 0.03 * hC) * ndl;
+  let groundBounce = barkAlbedo * vec3<f32>(0.22, 0.19, 0.15);
+  let hemi = mix(groundBounce, aura.u_skyColor * 0.40, clamp(perturbedN.y * 0.5 + 0.5, 0.0, 1.0));
+
+  let color = barkAlbedo * (hemi + aura.u_sunColor * (0.90 * ndl)) + aura.u_sunColor * barkSpec;
+  return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);
+}
+`;
+
+/**
+ * Build ready-to-use dual WebGL2 (GLSL ES 3.00) + WebGPU (WGSL) custom material shader specs
+ * for procedural botanical alpha-cutout leaf sprays (with dappled shadow-depth cutout,
+ * distance-adaptive alpha cutoff, veins, and warm backlit SSS) and grooved moss-crevice bark.
+ */
+export function createBotanicalTreeMaterialSpecs(
+  species: TreeSpecies = "oak",
+  season: TreeSeason = "summer",
+  options: BotanicalTreeMaterialOptions = {}
+): BotanicalTreeMaterialSpecs {
+  if (!(species in TREE_SPECIES_PRESETS)) {
+    throw new RangeError(`createBotanicalTreeMaterialSpecs: unsupported species "${String(species)}"`);
+  }
+  if (!TREE_SEASONS.includes(season)) {
+    throw new RangeError(`createBotanicalTreeMaterialSpecs: unsupported season "${String(season)}"`);
+  }
+
+  const preset = TREE_SPECIES_PRESETS[species];
+  const tuning = BOTANICAL_SPECIES_TUNING[species];
+  const speciesCode = BOTANICAL_SPECIES_CODE[species];
+  const seasonCode = BOTANICAL_SEASON_CODE[season];
+  const castShadow = options.castShadow ?? true;
+
+  const windDirRaw = options.windDirection ?? [0.88, 0.47];
+  const windLen = Math.hypot(windDirRaw[0], windDirRaw[1]);
+  const windDirX = windLen > 1e-6 ? windDirRaw[0] / windLen : 1;
+  const windDirZ = windLen > 1e-6 ? windDirRaw[1] / windLen : 0;
+  const windStrength = Number.isFinite(options.windStrength) ? Math.max(0, options.windStrength!) : 0.35;
+  const canopyHeight = Math.max(1.0, preset.trunkHeight * (species === "palm" ? 1.15 : 1.45));
+
+  const sunRaw = options.sunDirection ?? [0.46, 0.78, 0.42];
+  const sunDir = normalize3(sunRaw[0], sunRaw[1], sunRaw[2]);
+  const sunColor: readonly [number, number, number] = options.sunColor ?? [1.05, 0.96, 0.80];
+  const skyColor: readonly [number, number, number] = options.skyColor ?? [0.58, 0.76, 0.98];
+
+  const translucency = Number.isFinite(options.translucency)
+    ? clamp(options.translucency!, 0, 2.0)
+    : tuning.translucency;
+  const alphaCutoff = Number.isFinite(options.alphaCutoff)
+    ? clamp(options.alphaCutoff!, 0.05, 0.95)
+    : tuning.alphaCutoff;
+  const mossStrength = Number.isFinite(options.mossStrength)
+    ? clamp(options.mossStrength!, 0, 1.5)
+    : tuning.mossStrength;
+  const barkGrooveDepth = Number.isFinite(options.barkGrooveDepth)
+    ? clamp(options.barkGrooveDepth!, 0, 2.5)
+    : tuning.barkGrooveDepth;
+
+  const [leafDark, leafBright] = preset.seasonalFoliage[season];
+  const fallbackLeafColor = lerpRgb(leafDark, leafBright, 0.55);
+  const fallbackBarkColor = lerpRgb(preset.barkBaseColor, preset.barkTipColor, 0.35);
+
+  const leafUniforms: Readonly<Record<string, BotanicalTreeUniformSpec>> = Object.freeze({
+    u_windParams: Object.freeze({ type: "vec4" as const, value: [windDirX, windDirZ, windStrength, canopyHeight] }),
+    u_botanicalParams: Object.freeze({ type: "vec4" as const, value: [speciesCode, translucency, alphaCutoff, seasonCode] }),
+    u_sunDirection: Object.freeze({ type: "vec3" as const, value: [sunDir[0], sunDir[1], sunDir[2]] }),
+    u_sunColor: Object.freeze({ type: "vec3" as const, value: [sunColor[0], sunColor[1], sunColor[2]] }),
+    u_skyColor: Object.freeze({ type: "vec3" as const, value: [skyColor[0], skyColor[1], skyColor[2]] }),
+    u_baseColor: Object.freeze({ type: "vec3" as const, value: [fallbackLeafColor[0], fallbackLeafColor[1], fallbackLeafColor[2]] })
+  });
+
+  const barkUniforms: Readonly<Record<string, BotanicalTreeUniformSpec>> = Object.freeze({
+    u_windParams: Object.freeze({ type: "vec4" as const, value: [windDirX, windDirZ, windStrength, canopyHeight] }),
+    u_barkParams: Object.freeze({ type: "vec4" as const, value: [speciesCode, mossStrength, barkGrooveDepth, seasonCode] }),
+    u_sunDirection: Object.freeze({ type: "vec3" as const, value: [sunDir[0], sunDir[1], sunDir[2]] }),
+    u_sunColor: Object.freeze({ type: "vec3" as const, value: [sunColor[0], sunColor[1], sunColor[2]] }),
+    u_skyColor: Object.freeze({ type: "vec3" as const, value: [skyColor[0], skyColor[1], skyColor[2]] }),
+    u_baseColor: Object.freeze({ type: "vec3" as const, value: [fallbackBarkColor[0], fallbackBarkColor[1], fallbackBarkColor[2]] })
+  });
+
+  const leafStandalone = buildStandaloneBotanicalGlsl(
+    BOTANICAL_LEAF_VERTEX_GLSL,
+    BOTANICAL_LEAF_FRAGMENT_GLSL,
+    leafUniforms,
+    BOTANICAL_LEAF_SHADOW_GLSL
+  );
+  const barkStandalone = buildStandaloneBotanicalGlsl(
+    BOTANICAL_BARK_VERTEX_GLSL,
+    BOTANICAL_BARK_FRAGMENT_GLSL,
+    barkUniforms
+  );
+
+  const leaves: BotanicalTreeMaterialShaderSpec = Object.freeze({
+    id: "botanical-tree-leaves",
+    species,
+    season,
+    glsl: Object.freeze({
+      vertex: BOTANICAL_LEAF_VERTEX_GLSL,
+      fragment: BOTANICAL_LEAF_FRAGMENT_GLSL
+    }),
+    standaloneGlsl: Object.freeze({
+      vertex: leafStandalone.vertex,
+      fragment: leafStandalone.fragment
+    }),
+    wgsl: Object.freeze({
+      vertex: BOTANICAL_LEAF_VERTEX_WGSL,
+      fragment: BOTANICAL_LEAF_FRAGMENT_WGSL
+    }),
+    shadowDepth: Object.freeze({
+      glsl: BOTANICAL_LEAF_SHADOW_GLSL,
+      wgsl: BOTANICAL_LEAF_SHADOW_WGSL,
+      standaloneGlsl: leafStandalone.shadowDepth!
+    }),
+    uniforms: leafUniforms,
+    doubleSided: true,
+    castShadow,
+    metadata: Object.freeze({
+      species,
+      season,
+      speciesCode,
+      seasonCode,
+      alphaCutoff,
+      translucency,
+      distanceAdaptiveCutoffRange: [35, 180] as const
+    })
+  });
+
+  const bark: BotanicalTreeMaterialShaderSpec = Object.freeze({
+    id: "botanical-tree-bark",
+    species,
+    season,
+    glsl: Object.freeze({
+      vertex: BOTANICAL_BARK_VERTEX_GLSL,
+      fragment: BOTANICAL_BARK_FRAGMENT_GLSL
+    }),
+    standaloneGlsl: Object.freeze({
+      vertex: barkStandalone.vertex,
+      fragment: barkStandalone.fragment
+    }),
+    wgsl: Object.freeze({
+      vertex: BOTANICAL_BARK_VERTEX_WGSL,
+      fragment: BOTANICAL_BARK_FRAGMENT_WGSL
+    }),
+    uniforms: barkUniforms,
+    doubleSided: false,
+    castShadow,
+    metadata: Object.freeze({
+      species,
+      season,
+      speciesCode,
+      seasonCode,
+      mossStrength,
+      barkGrooveDepth
+    })
+  });
+
+  return Object.freeze({
+    species,
+    season,
+    bark,
+    leaves
+  });
 }

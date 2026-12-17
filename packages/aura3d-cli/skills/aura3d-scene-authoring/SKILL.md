@@ -41,14 +41,19 @@ look renders flat on a void.
 ## Procedure
 
 1. Restate the prompt as scene intent: subject, scene family, camera, lighting,
-   effects, interaction, and what a screenshot must visibly show.
-   For an externally clocked primitive preview, check the installed exports and
-   follow the [6.1 stage timing example](../aura3d-core/references/pitfalls.md).
-2. Pick the starting point in this order: a template, then a scene kit, then
-   `prefabs.*`, and when no clean GLB exists, sculpt multi-part, multi-material
-   procedural `@aura3d/engine` models (`primitives.extrude`, `primitives.lathe`,
-   `primitives.tube`, `primitives.roundedBox`, `geometry.define`,
-   `geometry.merge`, `geometry.multiMaterial`) rather than 1-box placeholders or single-mesh clay.
+   effects, interaction, and what a screenshot must visibly show. When matching
+   a concept image or blueprint, call `@aura3d/mcp` `reference_grid` first to
+   lock X/Y/Z metric proportions and silhouette bounds before coding geometry;
+   for externally clocked previews follow [6.1 stage timing](../aura3d-core/references/pitfalls.md).
+2. Pick the starting point in order: a template, a scene kit, `prefabs.*`
+   (including pure-code editable `prefabs.articulated` rigs), 6.4.0 world/render
+   builders (`world.pcg` biome/spline DAGs + SDF road/river exclusions, `world.tree`
+   botanical alpha-cutout canopies & dappled shadows, `material.hexTile`,
+   `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm`,
+   `renderer.virtualGeometry`, `studio` live LookDev/code-sync), or multi-part
+   multi-material procedural `@aura3d/engine` models (`primitives.extrude`,
+   `primitives.lathe`, `primitives.tube`, `primitives.roundedBox`, `geometry.define`,
+   `geometry.merge`, `geometry.multiMaterial`) rather than 1-box placeholders or clay.
 
    | Prompt family | Start from | Screenshot must show |
    | --- | --- | --- |
@@ -113,9 +118,7 @@ look renders flat on a void.
 
 ## Look-dev loop
 
-`aura3d look capture` → judge against `quality-bar.md` → `aura3d look lint` →
-one change per round (lint first, then the weakest category). Full loop spec:
-`aura3d-art-direction`.
+`@aura3d/mcp` proportion-locked loop: `reference_grid` (metric silhouette & framing) → `compare_takes` (multi-take contact sheet, lighting & grade deltas across `camera.takes`) + `screenshot_compare` (pixel-diff & clipping regression), or `aura3d look capture` → judge against `quality-bar.md` → `aura3d look lint` → one change per round (lint first, then weakest category). Full spec: `aura3d-art-direction`.
 
 ## Stop and report
 

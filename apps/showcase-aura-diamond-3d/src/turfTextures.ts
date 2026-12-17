@@ -6,13 +6,15 @@
  */
 import { texture } from "@aura3d/engine";
 import { createFlipbookAtlas, type FlipbookAtlasSpec } from "@aura3d/engine/game";
-import { TURF_LAYOUT, bladeNormalTexels, clayNormalTexels, clayRoughnessTexels, hash01, mowMaskTexels, tileRepeat, type TexelBlock } from "../art/turf";
+import { TURF_LAYOUT, bladeNormalTexels, clayColorTexels, clayNormalTexels, clayRoughnessTexels, hash01, mowMaskTexels, tileRepeat, type TexelBlock } from "../art/turf";
 
 export interface TurfTextures {
   /** Grey mowing mask, multiplied over the turf colour (sRGB). */
   readonly mowMask: unknown;
   /** Grass blade normals, one tile per 2 m. */
   readonly bladeNormal: unknown;
+  /** Raked infield clay albedo grain mask (sRGB, multiplies turf.clay). */
+  readonly clayColor: unknown;
   /** Infield clay normals. */
   readonly clayNormal: unknown;
   /** Damp-vs-dry clay roughness variation map (linear). */
@@ -58,6 +60,7 @@ export function turfTextures(): TurfTextures | null {
       mowMask: canvasTexture(mowMaskTexels(), "srgb", tileRepeat(TURF_LAYOUT.planeMetres, TURF_LAYOUT.tileMetres)),
       bladeNormal: canvasTexture(bladeNormalTexels(), "linear", tileRepeat(TURF_LAYOUT.planeMetres, TURF_LAYOUT.bladeTileMetres)),
       // The infield cylinder is 26 m across; its cap maps the texture once, so the clay tile repeats about ten times.
+      clayColor: canvasTexture(clayColorTexels(), "srgb", tileRepeat(26, TURF_LAYOUT.clayTileMetres * 1.6)),
       clayNormal: canvasTexture(clayNormalTexels(), "linear", tileRepeat(26, TURF_LAYOUT.clayTileMetres)),
       clayRoughness: canvasTexture(clayRoughnessTexels(), "linear", tileRepeat(26, TURF_LAYOUT.clayTileMetres * 2))
     };

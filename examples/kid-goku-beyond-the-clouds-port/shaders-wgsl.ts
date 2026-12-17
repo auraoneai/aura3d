@@ -112,19 +112,26 @@ fn stormHg(c: f32, g: f32) -> f32 {
   col = col + aura.u_sunTint * (min(miePhase, 3.2) * 0.16 * (0.35 + 0.65 * airmass) + a3dPow(sd, 6.0) * 0.22 + a3dPow(sd, 48.0) * 0.42);
   col = col + vec3<f32>(1.0, 0.95, 0.82) * smoothstep(0.9993, 0.9998, sd) * 2.5;
   if (h > -0.02) {
-    let uv = d.xz / (max(h, 0.0) + 0.16) * 1.7 + vec2<f32>(aura.u_cloudPhase * 0.012, 0.0);
-    let n = fbm(uv * 1.15);
-    let n2 = fbm(uv * 1.15 + aura.u_sunDir.xz * 0.16);
-    let n3 = fbm(uv * 1.15 + aura.u_sunDir.xz * 0.34);
-    let dens = smoothstep(0.54, 0.78, n);
-    let optDepth = max(0.0, (n2 * 0.62 + n3 * 0.38 - 0.38) * 3.4);
-    let beer = exp(-optDepth * 0.85) + 0.32 * exp(-optDepth * 0.28);
-    let powder = 1.0 - 0.72 * exp(-optDepth * 2.1);
-    let directLit = clamp(0.46 + (n - n2) * 4.8 + beer * powder * 0.44, 0.3, 1.25);
-    var cc = mix(aura.u_cloudShade * 0.92, aura.u_cloudLight, clamp(directLit, 0.0, 1.0));
-    let silverEdge = (1.0 - dens * 0.55) * exp(-optDepth * 0.45) * min(miePhase, 3.0);
-    cc = cc + aura.u_sunTint * (a3dPow(sd, 4.0) * 0.26 + silverEdge * 0.28) * dens;
-    col = mix(col, cc, dens * smoothstep(0.0, 0.16, h) * 0.92);
+    let uv = d.xz / (max(h, 0.0) + 0.16) * 1.65 + vec2<f32>(aura.u_cloudPhase * 0.012, 0.0);
+    let n = fbm(uv * 1.12);
+    let n2 = fbm(uv * 1.12 + aura.u_sunDir.xz * 0.16);
+    let n3 = fbm(uv * 1.12 + aura.u_sunDir.xz * 0.34);
+    let dens = smoothstep(0.48, 0.78, n);
+    let optDepth = max(0.0, (n2 * 0.62 + n3 * 0.38 - 0.36) * 3.1);
+    let beer = exp(-optDepth * 0.80) + 0.38 * exp(-optDepth * 0.26);
+    let powder = 1.0 - 0.68 * exp(-optDepth * 2.1);
+    let directLit = clamp(0.50 + (n - n2) * 4.5 + beer * powder * 0.46, 0.34, 1.25);
+    var cc = mix(aura.u_cloudShade * 0.96, aura.u_cloudLight, clamp(directLit, 0.0, 1.0));
+    let silverEdge = (1.0 - dens * 0.55) * exp(-optDepth * 0.42) * min(miePhase, 2.8);
+    cc = cc + aura.u_sunTint * (a3dPow(sd, 4.0) * 0.24 + silverEdge * 0.26) * dens;
+    col = mix(col, cc, dens * smoothstep(0.0, 0.15, h) * 0.88);
+    let uvHi = d.xz / (max(h, 0.0) + 0.32) * 1.35 + vec2<f32>(-aura.u_cloudPhase * 0.007, aura.u_cloudPhase * 0.005 + 4.2);
+    let nh = fbm(uvHi * 1.35);
+    let nh2 = fbm(uvHi * 1.35 + aura.u_sunDir.xz * 0.14);
+    let hiDens = smoothstep(0.52, 0.82, nh) * smoothstep(0.06, 0.28, h) * (1.0 - dens * 0.55);
+    var hiCol = mix(mix(aura.u_cloudShade, aura.u_cloudLight, 0.55), vec3<f32>(1.0, 0.99, 0.97), clamp(0.58 + (nh - nh2) * 3.8, 0.0, 1.0));
+    hiCol = hiCol + aura.u_sunTint * a3dPow(sd, 3.0) * 0.18;
+    col = mix(col, hiCol, hiDens * 0.68);
     let sunRight = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), aura.u_sunDir + vec3<f32>(1e-5, 0.0, 0.0)));
     let sunUp = cross(aura.u_sunDir, sunRight);
     let rayAng = atan2(dot(d, sunUp), dot(d, sunRight));
@@ -349,7 +356,9 @@ fn starAt(l: vec3<f32>, axis: vec3<f32>, R: f32) -> f32 {
   }
   var col = base * lam;
   col = mix(col, vec3<f32>(0.78, 0.07, 0.06), stars);
-  col = col + vec3<f32>(1.0, 0.82, 0.5) * fres * 0.9;
+  let ndv = clamp(dot(n, normalize(vV)), 0.0, 1.0);
+  let irid = vec3<f32>(0.5) + vec3<f32>(0.5) * cos(6.2831853 * (vec3<f32>(1.65 * ndv + vL.y * 0.45) + vec3<f32>(0.0, 0.33, 0.67)));
+  col = col + mix(vec3<f32>(1.0, 0.82, 0.5), irid * 1.25, 0.68) * fres * 1.05;
   col = col + vec3<f32>(1.0, 0.95, 0.8) * a3dPow(max(dot(reflect(-normalize(vV), n), normalize(vec3<f32>(0.4, 0.8, 0.5))), 0.0), 40.0) * 0.8;
   col = col * aura.u_ballGlow;
   let boost = max(aura.u_ballGlow - 1.0, 0.0);
@@ -664,4 +673,147 @@ export const SHADOW_FRAGMENT_WGSL = stage(/* wgsl */ `
   let a = smoothstep(1.0, 0.1, length(c)) * aura.u_shadowAlpha;
   if (a < 0.004) { discard; }
   return vec4<f32>(0.05, 0.08, 0.04, a);
+}`);
+
+export const SOAP_BUBBLE_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct SoapBubbleVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) localPos: vec3<f32>,
+  @location(1) n: vec3<f32>,
+  @location(2) v: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>) -> SoapBubbleVarying {
+  var out: SoapBubbleVarying;
+  out.localPos = normalize(a_position);
+  out.n = normalize((aura.u_modelMatrix * vec4<f32>(a_normal, 0.0)).xyz);
+  let w = aura.u_modelMatrix * vec4<f32>(a_position, 1.0);
+  out.v = normalize(aura.u_cameraPosition - w.xyz);
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const SOAP_BUBBLE_FRAGMENT_WGSL = stage(COMMON, /* wgsl */ `
+@fragment fn fs_main(@location(0) vLocal: vec3<f32>, @location(1) vN: vec3<f32>, @location(2) vV: vec3<f32>) -> @location(0) vec4<f32> {
+  let N = normalize(vN);
+  let V = normalize(vV);
+  let ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  let fres = a3dPow(1.0 - ndv, 2.2);
+  let swirl = sin(vLocal.y * 5.2 + aura.u_time * 1.4 + vLocal.x * 3.1) * 0.35 + cos(vLocal.z * 4.4 - aura.u_time * 1.1) * 0.25;
+  let film = 1.85 * ndv + swirl + 0.35;
+  let rainbow = vec3<f32>(0.52) + vec3<f32>(0.48) * cos(6.2831853 * (vec3<f32>(film) + vec3<f32>(0.0, 0.33, 0.67)));
+  let L = normalize(vec3<f32>(0.42, 0.82, 0.40));
+  let H = normalize(L + V);
+  let specPrimary = a3dPow(max(dot(N, H), 0.0), 96.0) * 1.85;
+  let specSecondary = a3dPow(max(dot(N, normalize(vec3<f32>(-0.5, 0.5, -0.7) + V)), 0.0), 36.0) * 0.55;
+  let warmCore = vec3<f32>(1.0, 0.76, 0.36) * 0.35;
+  let col = mix(warmCore, rainbow * 1.35, 0.42 + 0.58 * fres) + vec3<f32>(1.0, 0.99, 0.95) * (specPrimary + specSecondary);
+  let alpha = clamp(0.24 + fres * 0.68 + specPrimary * 0.45, 0.18, 0.92);
+  return vec4<f32>(col, alpha);
+}`);
+
+export const STORM_LIGHTNING_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct BoltVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) boltUv: vec2<f32>,
+  @location(1) boltSeed: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> BoltVarying {
+  var out: BoltVarying;
+  out.boltUv = a_uv;
+  out.boltSeed = a_normal.z;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const STORM_LIGHTNING_FRAGMENT_WGSL = stage(COMMON, /* wgsl */ `
+fn boltGlow(p: vec2<f32>, center: f32, width: f32) -> f32 {
+  let d = abs(p.x - center);
+  return exp(-d * d / max(width * width, 1e-5));
+}
+@fragment fn fs_main(@location(0) vBoltUv: vec2<f32>, @location(1) vBoltSeed: f32) -> @location(0) vec4<f32> {
+  let t = aura.u_boltClock;
+  let cycle = fract(t * 0.42 + vBoltSeed * 3.7);
+  let dA = (cycle - 0.14) * 18.0;
+  let dB = (cycle - 0.23) * 24.0;
+  let dC = (cycle - 0.68) * 16.0;
+  let burstA = exp(-(dA * dA));
+  let burstB = exp(-(dB * dB)) * 0.85;
+  let burstC = exp(-(dC * dC)) * 0.65;
+  let flash = max(burstA, max(burstB, burstC)) * aura.u_boltStrength;
+  if (flash < 0.03) { discard; }
+
+  let stepT = floor(t * 18.0 + vBoltSeed * 19.0);
+  let y = vBoltUv.y;
+  let zig1 = (vn(vec2<f32>(y * 7.5 + stepT * 1.7, vBoltSeed * 11.0)) - 0.5) * 0.34;
+  let zig2 = (vn(vec2<f32>(y * 19.0 - stepT * 2.3, vBoltSeed * 23.0)) - 0.5) * 0.14;
+  let trunkX = 0.5 + (zig1 + zig2) * sin(y * 3.14159265);
+  let core = boltGlow(vBoltUv, trunkX, 0.018) * 1.65;
+  let halo = boltGlow(vBoltUv, trunkX, 0.085) * 0.72;
+
+  let fork1Y = clamp((y - 0.28) / 0.44, 0.0, 1.0);
+  let fork1Mask = step(0.28, y) * (1.0 - smoothstep(0.62, 0.78, y));
+  let fork1X = trunkX + fork1Y * 0.30 + (vn(vec2<f32>(y * 16.0 + stepT, 4.1)) - 0.5) * 0.10;
+  let b1 = boltGlow(vBoltUv, fork1X, 0.014) * fork1Mask * 0.95 + boltGlow(vBoltUv, fork1X, 0.055) * fork1Mask * 0.38;
+
+  let fork2Y = clamp((y - 0.48) / 0.42, 0.0, 1.0);
+  let fork2Mask = step(0.48, y) * (1.0 - smoothstep(0.76, 0.92, y));
+  let fork2X = trunkX - fork2Y * 0.28 + (vn(vec2<f32>(y * 18.0 - stepT, 9.7)) - 0.5) * 0.10;
+  let b2 = boltGlow(vBoltUv, fork2X, 0.013) * fork2Mask * 0.85 + boltGlow(vBoltUv, fork2X, 0.050) * fork2Mask * 0.34;
+
+  let endFade = smoothstep(0.0, 0.08, y) * smoothstep(1.0, 0.92, y);
+  let energy = (core + halo + b1 + b2) * endFade * flash;
+  if (energy < 0.02) { discard; }
+  let col = mix(vec3<f32>(0.36, 0.68, 1.25), vec3<f32>(0.95, 0.99, 1.35), clamp((core + b1 * 0.7 + b2 * 0.7) * 0.85, 0.0, 1.0));
+  return vec4<f32>(col * (1.1 + energy * 0.65), clamp(energy, 0.0, 1.0));
+}`);
+
+export const CUMULUS_FLOCK_VERTEX_WGSL = stage(CLIP, /* wgsl */ `
+struct CumulusFlockVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) flockUv: vec2<f32>,
+  @location(1) flockLight: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> CumulusFlockVarying {
+  let seed = a_normal.z;
+  let t = aura.u_flockClock;
+  let ph = seed * 6.2831853;
+  let rX = 12.0 + fract(seed * 7.31) * 24.0;
+  let rZ = 16.0 + fract(seed * 5.17) * 28.0;
+  let a = t * (0.30 + fract(seed * 3.89) * 0.20) + ph;
+  let center = a_position + vec3<f32>(
+    cos(a) * rX,
+    sin(a * 1.6 + ph) * 2.8,
+    sin(a) * rZ
+  );
+  let vel = vec2<f32>(-sin(a) * rX, cos(a) * rZ);
+  let yaw = atan2(vel.x, vel.y + 1e-4);
+
+  let glide = smoothstep(-0.15, 0.45, sin(t * 0.7 + ph * 2.0));
+  let flap = sin(t * (6.8 + fract(seed * 9.7) * 2.6) + ph * 3.0) * (0.32 + 0.54 * glide);
+  let span = abs(a_normal.x);
+  let side = select(-1.0, 1.0, a_normal.x >= 0.0);
+  let localW = vec3<f32>(side * span * cos(flap * 0.52), sin(flap) * span * 0.85, a_normal.y);
+
+  let cy = cos(yaw);
+  let sy = sin(yaw);
+  let rotW = vec3<f32>(localW.x * cy + localW.z * sy, localW.y, -localW.x * sy + localW.z * cy);
+
+  var out: CumulusFlockVarying;
+  out.flockUv = a_uv;
+  out.flockLight = 0.84 + 0.16 * sin(flap);
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(center + rotW, 1.0));
+  return out;
+}`);
+
+export const CUMULUS_FLOCK_FRAGMENT_WGSL = stage(/* wgsl */ `
+@fragment fn fs_main(@location(0) vFlockUv: vec2<f32>, @location(1) vFlockLight: f32) -> @location(0) vec4<f32> {
+  let tipTaper = 1.0 - smoothstep(0.18, 0.96, vFlockUv.x);
+  let chordMid = 0.56 - vFlockUv.x * 0.24;
+  let halfChord = 0.11 + 0.35 * tipTaper;
+  let wingMask = 1.0 - smoothstep(halfChord * 0.80, halfChord, abs(vFlockUv.y - chordMid));
+  let bodyMask = (1.0 - smoothstep(0.05, 0.13, vFlockUv.x)) * (1.0 - smoothstep(0.26, 0.46, abs(vFlockUv.y - 0.52)));
+  let mask = max(wingMask, bodyMask);
+  if (mask < 0.25) { discard; }
+  let plumage = mix(vec3<f32>(0.98, 0.99, 1.0), vec3<f32>(0.16, 0.24, 0.38), smoothstep(0.66, 0.96, vFlockUv.x));
+  return vec4<f32>(plumage * vFlockLight, mask);
 }`);

@@ -462,11 +462,14 @@ export const SLASH_FRAGMENT_WGSL = stage([NOISE], /* wgsl */ `
 @fragment fn fs_main(@location(0) vUv: vec2<f32>) -> @location(0) vec4<f32> {
   let head = clamp(aura.u_slashProgress * 1.35, 0.0, 1.25);
   let sweep = smoothstep(head - 0.78, head - 0.06, vUv.x) * (1.0 - smoothstep(head - 0.04, head + 0.06, vUv.x));
-  let streak = 0.65 + 0.35 * vnoise(vec2<f32>(vUv.x * 14.0 - aura.u_slashTime * 16.0, vUv.y * 5.0));
-  let blade = smoothstep(0.24, 0.90, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
-  let glint = smoothstep(0.72, 0.94, vUv.y);
-  let col = mix(aura.u_slashInk, aura.u_slashEdge * 1.65, glint * 0.85 + 0.15 * streak);
-  let alpha = clamp(sweep * blade * streak * (1.15 - aura.u_slashProgress * 0.55), 0.0, 1.0);
+  let streak = 0.65 + 0.35 * vnoise(vec2<f32>(vUv.x * 16.0 - aura.u_slashTime * 18.0, vUv.y * 5.0));
+  let blade = smoothstep(0.22, 0.90, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
+  let glint = smoothstep(0.70, 0.94, vUv.y);
+  let sparkNoise = vnoise(vec2<f32>(vUv.x * 42.0 - aura.u_slashTime * 28.0, vUv.y * 18.0));
+  let sparks = smoothstep(0.78, 0.96, sparkNoise) * smoothstep(0.55, 0.95, vUv.y);
+  var col = mix(aura.u_slashInk * 0.85, aura.u_slashEdge * 1.95, glint * 0.88 + 0.12 * streak);
+  col = col + vec3<f32>(1.0, 0.86, 0.52) * sparks * 2.4;
+  let alpha = clamp(sweep * blade * streak * (1.2 - aura.u_slashProgress * 0.55) + sparks * sweep * 0.6, 0.0, 1.0);
   if (alpha < 0.01) { discard; }
   return vec4<f32>(col, alpha);
 }`);
@@ -496,4 +499,151 @@ export const THREAT_FRAGMENT_WGSL = stage([], /* wgsl */ `
   if (mask < 0.04) { discard; }
   let col = mix(aura.u_inkColor, aura.u_ringColor * (1.05 + 0.55 * aura.u_glow), clamp(outer + ticks * 0.8, 0.0, 1.0));
   return vec4<f32>(col, clamp(mask * (0.68 + 0.28 * aura.u_glow), 0.0, 1.0));
+}`);
+
+/** 6.4.0 SAKURA_PETALS WGSL twin. */
+export const SAKURA_PETALS_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
+struct SakuraVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vSeed: f32,
+  @location(2) vBacklit: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> SakuraVarying {
+  var out: SakuraVarying;
+  let seed = a_normal.z;
+  let span = vec3<f32>(34.0, 12.5, 34.0);
+  let t = aura.u_sakuraTime * (0.55 + fract(seed * 7.1) * 0.55);
+  let drift = vec3<f32>(
+    sin(t * 0.85 + seed * 19.3) * 2.8 + t * 1.45,
+    -t * (1.15 + fract(seed * 3.7) * 0.65) + sin(t * 2.4 + seed * 11.1) * 0.45,
+    cos(t * 0.72 + seed * 29.7) * 2.4 - t * 0.85
+  );
+  let raw = a_position + drift;
+  let shifted = raw - aura.u_sakuraCenter + span * 0.5;
+  let wrapped = shifted - span * floor(shifted / span) - span * 0.5;
+  let center = aura.u_sakuraCenter + vec3<f32>(wrapped.x, wrapped.y + 3.2, wrapped.z);
+  let yaw = aura.u_sakuraTime * (1.8 + seed * 2.4) + seed * 17.0;
+  let pitch = sin(aura.u_sakuraTime * (2.6 + seed * 2.1) + seed * 9.3) * 1.15;
+  let right = vec3<f32>(cos(yaw), sin(pitch) * 0.65, sin(yaw));
+  let up = normalize(cross(right, vec3<f32>(-sin(yaw) * 0.4, cos(pitch), cos(yaw) * 0.4)));
+  let sz = mix(0.085, 0.165, fract(seed * 13.7));
+  let worldPos = center + right * (a_normal.x * sz * 1.28) + up * (a_normal.y * sz);
+  out.vUv = a_uv;
+  out.vSeed = seed;
+  let pN = normalize(cross(right, up));
+  let V = normalize(aura.u_cameraPosition - worldPos);
+  out.vBacklit = 0.45 + 0.55 * abs(dot(pN, V));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(worldPos, 1.0));
+  return out;
+}`);
+
+export const SAKURA_PETALS_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vBacklit: f32) -> @location(0) vec4<f32> {
+  let p = vUv * 2.0 - vec2<f32>(1.0);
+  let widthProfile = mix(0.32, 0.92, smoothstep(-1.0, 0.25, p.y)) * (1.0 - smoothstep(0.55, 1.0, p.y) * 0.45);
+  let notch = smoothstep(0.42, 0.95, p.y) * exp(-a3dPow(p.x * 4.2, 2.0)) * 0.36;
+  let d = length(vec2<f32>(p.x / max(widthProfile, 0.08), p.y + notch));
+  if (d > 1.0) { discard; }
+  let edge = 1.0 - smoothstep(0.76, 1.0, d);
+  let baseBlush = vec3<f32>(1.0, 0.90, 0.94);
+  let midSakura = mix(vec3<f32>(1.0, 0.62, 0.78), vec3<f32>(1.0, 0.74, 0.86), fract(vSeed * 5.3));
+  let tipRose = vec3<f32>(0.95, 0.38, 0.62);
+  var col = mix(baseBlush, midSakura, smoothstep(-0.7, 0.35, p.y));
+  col = mix(col, tipRose, smoothstep(0.35, 0.95, p.y) * 0.52);
+  col = col * (0.95 + 0.55 * vBacklit);
+  return vec4<f32>(col, edge * aura.u_sakuraStrength * 0.92);
+}`);
+
+/** 6.4.0 SHOJI_WINDOW WGSL twin. */
+export const SHOJI_WINDOW_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
+struct ShojiVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorld: vec3<f32>,
+  @location(1) vNormal: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> ShojiVarying {
+  var out: ShojiVarying;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.vUv = a_uv;
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const SHOJI_WINDOW_FRAGMENT_WGSL = stage([POW, NOISE], /* wgsl */ `
+@fragment fn fs_main(@location(0) vWorld: vec3<f32>, @location(1) vNormal: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let T = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), N));
+  let B = cross(N, T);
+  let vTan = vec3<f32>(dot(V, T), dot(V, B), max(dot(V, N), 0.18));
+  let roomDepth = 0.62;
+  let parUv = vUv - (vTan.xy / vTan.z) * (roomDepth * 0.35);
+  let winSeed = hash21(floor(vWorld.xz * 0.25) + vec2<f32>(floor(vWorld.y * 0.4), 3.7));
+  let lanternX = 0.34 + 0.32 * winSeed;
+  let lanternY = 0.52 + 0.18 * fract(winSeed * 5.7);
+  let dLantern = length((parUv - vec2<f32>(lanternX, lanternY)) * vec2<f32>(1.0, 0.78));
+  let lanternCore = exp(-a3dPow(dLantern * 4.4, 2.0));
+  let roomGlow = exp(-a3dPow(dLantern * 1.65, 2.0));
+  let screenWave = sin(parUv.x * 16.0 + winSeed * 12.0 + sin(parUv.y * 7.0) * 0.6);
+  let interiorShadow = smoothstep(0.55, 0.85, screenWave) * (1.0 - smoothstep(0.25, 0.88, parUv.y)) * 0.28;
+  let fiber = 0.90 + 0.10 * fbm(vUv * 18.0 + vec2<f32>(winSeed * 9.0, 1.3));
+  let breathe = 0.92 + 0.08 * sin(aura.u_shojiTime * (2.2 + winSeed * 2.5) + winSeed * 27.0);
+  let grid = abs(fract(vUv * vec2<f32>(3.0, 4.0)) - vec2<f32>(0.5));
+  let barX = 1.0 - smoothstep(0.42, 0.47, grid.x);
+  let barY = 1.0 - smoothstep(0.43, 0.48, grid.y);
+  let frame = smoothstep(0.055, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 0.945, vUv.x))
+    * smoothstep(0.06, 0.085, vUv.y) * (1.0 - smoothstep(0.915, 0.94, vUv.y));
+  let paneMask = barX * barY * frame;
+  let cedarWood = vec3<f32>(0.09, 0.048, 0.028);
+  let warmPaper = mix(vec3<f32>(1.0, 0.50, 0.16), vec3<f32>(1.0, 0.86, 0.52), clamp(roomGlow * 0.75 + lanternCore * 0.65, 0.0, 1.0));
+  let backlit = warmPaper * (0.48 + 0.95 * roomGlow + 1.35 * lanternCore) * (1.0 - interiorShadow) * fiber * breathe * aura.u_shojiGlow;
+  var col = mix(cedarWood, backlit, paneMask);
+  let dist = length(aura.u_cameraPosition - vWorld);
+  let fogF = clamp((dist - 85.0) / 260.0, 0.0, 0.82);
+  col = mix(col, vec3<f32>(0.28, 0.24, 0.30), fogF);
+  return vec4<f32>(col, 1.0);
+}`);
+
+/** 6.4.0 BLADE_CLASH WGSL twin. */
+export const BLADE_CLASH_VERTEX_WGSL = stage([CLIP, POW], /* wgsl */ `
+struct ClashVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vSeed: f32,
+  @location(2) vFade: f32,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> ClashVarying {
+  var out: ClashVarying;
+  let seed = a_normal.z;
+  let p = clamp(aura.u_clashProgress, 0.0, 1.0);
+  let dir = normalize(a_position + vec3<f32>(1e-5));
+  let speed = mix(1.4, 3.6, fract(seed * 7.3));
+  let travel = (1.0 - a3dPow(1.0 - p, 2.2)) * speed;
+  let center = dir * travel;
+  let worldCenter = (aura.u_modelMatrix * vec4<f32>(center, 1.0)).xyz;
+  let toCam = normalize(aura.u_cameraPosition - worldCenter);
+  let axisL = normalize(a3dMat3Mul(aura.u_modelMatrix, dir));
+  let axisW = normalize(cross(toCam, axisL) + vec3<f32>(1e-4, 0.0, 0.0));
+  let len = mix(0.28, 0.62, fract(seed * 3.7)) * (1.0 - p * 0.65);
+  let wid = mix(0.022, 0.048, seed) * (1.0 - p * 0.45);
+  let worldPos = worldCenter + axisL * (a_normal.x * len) + axisW * (a_normal.y * wid);
+  out.vUv = a_uv;
+  out.vSeed = seed;
+  out.vFade = (1.0 - smoothstep(0.55, 1.0, p)) * smoothstep(0.0, 0.08, p);
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(worldPos, 1.0));
+  return out;
+}`);
+
+export const BLADE_CLASH_FRAGMENT_WGSL = stage([POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>, @location(1) vSeed: f32, @location(2) vFade: f32) -> @location(0) vec4<f32> {
+  let c = vUv * 2.0 - vec2<f32>(1.0);
+  let needle = (1.0 - smoothstep(0.0, 1.0, abs(c.y))) * (1.0 - smoothstep(0.0, 1.0, abs(c.x)));
+  let core = a3dPow(max(needle, 0.0), 1.8);
+  if (core * vFade < 0.01) { discard; }
+  let goldSpark = mix(vec3<f32>(1.0, 0.56, 0.14), vec3<f32>(1.0, 0.96, 0.84), core);
+  let col = mix(goldSpark, aura.u_clashColor * 1.45, step(0.66, vSeed));
+  return vec4<f32>(col * 2.4 * core * vFade, clamp(core * vFade, 0.0, 1.0));
 }`);

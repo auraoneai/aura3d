@@ -4620,7 +4620,7 @@ function bulkheadRibParts(): readonly RawMesh[] {
   ];
 }
 
-/** Recessed ceiling lamp filament tube (`1.24 x 0.052 m`, `emissiveIntensity <= 0.42`, `clearcoat: 0`, `practical: true`). */
+/** Recessed ceiling fluorescent lamp filament tube (`1.24 x 0.052 m`, luminous above bloom threshold, `clearcoat: 0`, `practical: true`). */
 export function buildWorkLightInstances(
   name: string,
   transforms: readonly AuraTransformSpec[],
@@ -4628,7 +4628,7 @@ export function buildWorkLightInstances(
   emissiveIntensity: number
 ): AuraNodeBuilder<AuraPrimitiveNode> {
   const spec = memoMergedSpec("inst-work-light", () => [
-    transformMesh(latheMesh([[0, -0.62], [0.026, -0.6], [0.026, 0.6], [0, 0.62]], 10), { pos: [0, -0.012, 0], rot: [0, 0, Math.PI * 0.5] })
+    transformMesh(latheMesh([[0, -0.62], [0.028, -0.6], [0.028, 0.6], [0, 0.62]], 10), { pos: [0, -0.012, 0], rot: [0, 0, Math.PI * 0.5] })
   ]);
   return instances.custom(spec, {
     name,
@@ -4636,10 +4636,10 @@ export function buildWorkLightInstances(
     castShadow: false,
     receiveShadow: false,
     material: material.emissive({
-      color: lampColor,
+      color: "#fff8ec",
       emissive: lampColor,
-      emissiveIntensity: Math.min(0.42, emissiveIntensity),
-      roughness: 0.34,
+      emissiveIntensity: Math.min(2.6, Math.max(1.25, emissiveIntensity)),
+      roughness: 0.22,
       clearcoat: 0,
       practical: true
     })

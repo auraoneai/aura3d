@@ -57,21 +57,34 @@ export const TEXEL_SIZE: Record<LinksMaskKind | LinksNormalKind, number> = {
 
 /** One mow stripe pair per 18 m of the line of play (two 9 m stripes). */
 export const MOW_TILE_METRES = 18;
+/** Championship putting-green mow stripe pair (two 2.25 m directional cut bands). */
+export const GREEN_MOW_TILE_METRES = 4.5;
 
-// 6.0 uplift: blade normal relief up ~50% (firstCut 0.55 -> 0.75, fairway 0.45 -> 0.7, fringe 0.38 -> 0.55, green 0.28 -> 0.4)
-const turf = (roughKind: LinksNormalKind, roughScale: number, bunkerKind: LinksNormalKind, opts: { roughness?: number; sheen?: number } = {}): Record<LinksSurfaceSlot, LinksSurface> => ({
-  rough: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: roughKind, tileMetres: 1, scale: roughScale }, roughness: opts.roughness ?? 0.9, sheen: 0 },
-  firstCut: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: "blades", tileMetres: 1, scale: 0.75 }, roughness: 0.84, sheen: opts.sheen !== undefined ? opts.sheen * 0.55 : 0.18 },
-  fairway: { mask: { kind: "mow", tileMetres: MOW_TILE_METRES }, normal: { kind: "blades", tileMetres: 1, scale: 0.7 }, roughness: 0.76, sheen: opts.sheen ?? 0.38 },
-  fringe: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.55 }, roughness: 0.68, sheen: (opts.sheen ?? 0.38) * 0.85 },
-  green: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.4 }, roughness: 0.52, sheen: (opts.sheen ?? 0.38) + 0.1 },
+// 6.4 broadcast uplift: crisp directional mow stripes on BOTH fairway and putting green, matte velvety turf roughness
+// (no plastic mirror glare), stronger micro-blade normal relief, and deeply raked silica bunker sand.
+const turf = (
+  roughKind: LinksNormalKind,
+  roughScale: number,
+  bunkerKind: LinksNormalKind,
+  opts: { roughness?: number; sheen?: number; greenStripes?: boolean } = {}
+): Record<LinksSurfaceSlot, LinksSurface> => ({
+  rough: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: roughKind, tileMetres: 1, scale: roughScale }, roughness: opts.roughness ?? 0.94, sheen: 0 },
+  firstCut: { mask: { kind: "patch", tileMetres: 1 }, normal: { kind: "blades", tileMetres: 1, scale: 0.8 }, roughness: 0.86, sheen: opts.sheen !== undefined ? opts.sheen * 0.45 : 0.1 },
+  fairway: { mask: { kind: "mow", tileMetres: MOW_TILE_METRES }, normal: { kind: "blades", tileMetres: 1, scale: 0.76 }, roughness: 0.78, sheen: opts.sheen ?? 0.18 },
+  fringe: { mask: null, normal: { kind: "blades", tileMetres: 0.5, scale: 0.6 }, roughness: 0.72, sheen: (opts.sheen ?? 0.18) * 0.9 },
+  green: {
+    mask: opts.greenStripes === false ? null : { kind: "mow", tileMetres: GREEN_MOW_TILE_METRES },
+    normal: { kind: "blades", tileMetres: 0.5, scale: 0.48 },
+    roughness: 0.66,
+    sheen: (opts.sheen ?? 0.18) + 0.08
+  },
   bunker: {
     mask: null,
-    normal: { kind: bunkerKind, tileMetres: bunkerKind === "regolith" ? 2 : 1, scale: 0.68 },
-    roughness: bunkerKind === "regolith" ? 0.94 : 0.82,
-    sheen: bunkerKind === "regolith" ? 0 : 0.16,
-    clearcoat: bunkerKind === "regolith" ? 0 : 0.14,
-    clearcoatRoughness: 0.42
+    normal: { kind: bunkerKind, tileMetres: bunkerKind === "regolith" ? 2 : 1, scale: 0.85 },
+    roughness: bunkerKind === "regolith" ? 0.95 : 0.88,
+    sheen: bunkerKind === "regolith" ? 0 : 0.1,
+    clearcoat: bunkerKind === "regolith" ? 0 : 0.12,
+    clearcoatRoughness: 0.44
   }
 });
 
@@ -81,14 +94,14 @@ const turf = (roughKind: LinksNormalKind, roughScale: number, bunkerKind: LinksN
  * regolith on Mare (dusty: no fairway sheen).
  */
 export const TURF_SURFACES: Record<CourseTheme, Record<LinksSurfaceSlot, LinksSurface>> = {
-  // 6.0 uplift (round 2): less cut-grass sheen on the dunes (0.38 -> 0.24): at the tee camera's grazing angle the pale
-  // sheen over a pale sky read as a milky veil on the fairway
-  dunes: turf("clumps", 0.8, "sand", { sheen: 0.24 }),
-  parkland: turf("clumps", 0.6, "sand", { sheen: 0.3 }),
-  volcanic: turf("basalt", 0.75, "sand", { roughness: 0.96 }),
-  alpine: turf("clumps", 0.55, "sand"),
-  nightCity: turf("blades", 0.5, "sand", { sheen: 0.35 }),
-  lunar: turf("regolith", 0.7, "regolith", { roughness: 0.97, sheen: 0 })
+  // 6.4 broadcast uplift: low grazing sheen (0.14) eliminates the pale milky veil at low sunrise angles while preserving
+  // crisp morning-dew blade highlights on the putting green.
+  dunes: turf("clumps", 0.85, "sand", { sheen: 0.14 }),
+  parkland: turf("clumps", 0.68, "sand", { sheen: 0.18 }),
+  volcanic: turf("basalt", 0.78, "sand", { roughness: 0.96, sheen: 0.12 }),
+  alpine: turf("clumps", 0.62, "sand", { sheen: 0.16 }),
+  nightCity: turf("blades", 0.55, "sand", { sheen: 0.24 }),
+  lunar: turf("regolith", 0.72, "regolith", { roughness: 0.97, sheen: 0, greenStripes: false })
 };
 
 /** Texels per metre of a slot (texel size / tile metres). */
@@ -174,17 +187,21 @@ function band(t: number, stripes: number, edge: number): number {
   return p < 1 ? 0.5 + 0.5 * s : 0.5 - 0.5 * s;
 }
 
-/** Mowing mask: light stripes near 255, dark near 222 (about 14% darker once decoded), banded along u only. */
+/** Mowing mask: crisp PGA-broadcast light vs dark directional grass-grain bands along u (184..252), with subtle roller grain. */
 export function mowStripeTexels(size = TEXEL_SIZE.mow, seed = 0x11a5): TexelBlock {
-  // 6.0 uplift: broadcast-visible stripes (222..255 -> 205..255)
-  return greyBlock(size, (u, v) => 205 + 50 * band(u, 2, 0.2) + 6 * (tiledNoise(u, v, 4, seed) - 0.5));
+  // 6.4 broadcast uplift: higher-contrast directional mower grain (184..252) with tighter 0.13 stripe transition
+  return greyBlock(size, (u, v) => {
+    const stripe = band(u, 2, 0.13);
+    const grain = 5 * (tiledNoise(u, v, 8, seed, 4) - 0.5) + 3 * (tiledNoise(u, v, 32, seed + 5, 8) - 0.5);
+    return Math.max(176, Math.min(255, Math.round(184 + 68 * stripe + grain)));
+  });
 }
 
-/** Rough mottling: tuft-scale clumps and a finer grain, 196..255 (multiplied over the rough colour). */
+/** Rough mottling: rich organic tuft-scale clumps, fescue variation and fine grain, 174..255 (multiplied over rough colour). */
 export function patchTexels(size = TEXEL_SIZE.patch, seed = 0x7a7c): TexelBlock {
   return greyBlock(size, (u, v) => {
-    const n = 0.65 * tiledNoise(u, v, 8, seed) + 0.35 * tiledNoise(u, v, 32, seed + 3);
-    return 196 + 59 * n;
+    const n = 0.52 * tiledNoise(u, v, 6, seed) + 0.3 * tiledNoise(u, v, 20, seed + 3) + 0.18 * tiledNoise(u, v, 48, seed + 9);
+    return Math.max(168, Math.min(255, Math.round(174 + 81 * n)));
   });
 }
 
@@ -192,13 +209,20 @@ export function patchTexels(size = TEXEL_SIZE.patch, seed = 0x7a7c): TexelBlock 
 export function normalTexels(kind: LinksNormalKind, size = TEXEL_SIZE[kind]): TexelBlock {
   switch (kind) {
     case "blades":
-      // fine streaks: high frequency across the blades, lower along them
-      return normalBlock(size, (u, v) => 0.6 * tiledNoise(u, v, 96, 0xb1a0) + 0.4 * tiledNoise(u, v, 128, 0xb1a1, 16), 2);
+      // fine streaks: high frequency across the blades, lower along them for broadcast turf grain
+      return normalBlock(size, (u, v) => 0.58 * tiledNoise(u, v, 96, 0xb1a0) + 0.42 * tiledNoise(u, v, 128, 0xb1a1, 16), 2.35);
     case "clumps":
-      return normalBlock(size, (u, v) => 0.6 * tiledNoise(u, v, 12, 0xc1c0) + 0.4 * tiledNoise(u, v, 64, 0xc1c1), 4);
+      return normalBlock(size, (u, v) => 0.55 * tiledNoise(u, v, 12, 0xc1c0) + 0.45 * tiledNoise(u, v, 64, 0xc1c1), 4.2);
     case "sand":
-      // wind ripples with a wobble, plus grain
-      return normalBlock(size, (u, v) => 0.55 * Math.sin(2 * Math.PI * (6 * v + 0.6 * (tiledNoise(u, v, 4, 0x5a0d) - 0.5))) * 0.5 + 0.3 * tiledNoise(u, v, 128, 0x5a0e), 3.5);
+      // crisp sculpted bunker-rake furrows with gentle organic curve plus fine silica sand grain
+      return normalBlock(
+        size,
+        (u, v) =>
+          0.62 * Math.sin(2 * Math.PI * (8 * v + 0.45 * (tiledNoise(u, v, 4, 0x5a0d) - 0.5))) * 0.5 +
+          0.16 * Math.sin(2 * Math.PI * (16 * v + 0.45 * (tiledNoise(u, v, 4, 0x5a0d) - 0.5))) * 0.25 +
+          0.26 * tiledNoise(u, v, 128, 0x5a0e),
+        4.1
+      );
     case "basalt":
       return normalBlock(size, (u, v) => basaltHeight(u, v), 6);
     case "regolith":
@@ -267,5 +291,5 @@ export function courseTextureBytes(theme: CourseTheme): number {
  * sRGB lift for a material colour under a grey mask, so the masked surface keeps about the 4.6.2 mean colour (255 over the
  * mask's mean byte: mow stripes about 238, rough patches about 228).
  */
-// 6.0 uplift: mow 1.07 -> 1.11 keeps the fairway mean with the deeper 205..255 stripes
-export const MASK_COLOR_LIFT: Record<LinksMaskKind, number> = { mow: 1.11, patch: 1.12 };
+// 6.4 broadcast uplift: mow 1.15 / patch 1.16 preserve the course mean luminance while showing crisp broadcast stripe contrast
+export const MASK_COLOR_LIFT: Record<LinksMaskKind, number> = { mow: 1.15, patch: 1.16 };

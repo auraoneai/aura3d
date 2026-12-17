@@ -73,10 +73,12 @@ import { ballSquash, contactShadowSpec, glossyBallSpec } from "./art/ball";
 import {
   createTurfSplatSurface,
   dualWetInkSurfaceSpec,
+  eraserHazardRingSpec,
   inkFlipbookSpec,
   packInkBurstTone,
   paintRibbonMesh,
   solventFoamSpec,
+  wetDropletSpec,
   wetInkRibbonSpec
 } from "./art/wet-ink";
 
@@ -95,6 +97,7 @@ export const BATCH_IDS = [
   "strips",
   "can-halos",
   "can-beacons",
+  "eraser-rings",
   "particles"
 ] as const;
 
@@ -136,9 +139,9 @@ export function knockClearance(botX: number, laneOffset: number): number {
 /** Rival karts yaw their nose this far (rad) into their lateral slide (the brush swings with it; sim footprint covers it). */
 export const BOT_STEER_YAW = 0.16;
 
-/** Rival kart instance tint once it has been hit (multiplies the baked albedo; white = untouched). */
+/** Rival kart instance tints: crisp cool-obsidian contrast while active, muted slate once knocked off. */
+const BOT_ACTIVE_TINT = [0.76, 0.80, 0.88] as const;
 const BOT_HIT_TINT = [0.36, 0.36, 0.44] as const;
-const WHITE = [1, 1, 1] as const;
 
 /** Roadside paint pots: one every PROP_SPACING m on each side, sized and tinted from the row (no RNG). */
 export const PROP_SPACING = 10;
@@ -271,7 +274,7 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
         haze: NEAR_HAZE,
         lanes: CONFIG.GRID_COLS,
         runLength: 8,
-        meniscusStrength: 1.15
+        meniscusStrength: 1.45
       })
     },
     {
@@ -283,6 +286,8 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
       }) as CustomSpec
     },
     { name: "ink-flipbook", spec: inkFlipbookSpec(sampleSplat.inkAtlas) },
+    { name: "wet-droplet", spec: wetDropletSpec(LOOK.sun, linear(LOOK.ink), NEAR_HAZE) },
+    { name: "eraser-hazard-ring", spec: eraserHazardRingSpec(NEAR_HAZE) },
     { name: "ball", spec: PROGRAMS.ball() },
     { name: "contact-shadow", spec: contactShadowSpec() },
     { name: "cloud", spec: PROGRAMS.cloud() },
@@ -307,6 +312,7 @@ function staticGeometryFrom(m: MeshData, bounds?: { readonly min: [number, numbe
 
 const PARTICLE_COLORS: Record<number, string> = { 1: LOOK.ball, 2: LOOK.can, 3: LOOK.solvent, 4: LOOK.eraser };
 const INK_BURST_POOL = 18;
+const SPLASH_DROPLET_POOL = 36;
 
 interface InkBurstState {
   active: boolean;
@@ -319,6 +325,22 @@ interface InkBurstState {
   vy: number;
   vz: number;
   size: number;
+  rgb: readonly [number, number, number];
+}
+
+interface SplashDropletState {
+  active: boolean;
+  age: number;
+  duration: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  radius: number;
+  bounces: number;
+  squash: number;
   rgb: readonly [number, number, number];
 }
 
@@ -442,7 +464,7 @@ export function buildWorld(options: WorldOptions): World {
         haze: NEAR_HAZE,
         lanes: CONFIG.GRID_COLS,
         runLength: CONFIG.RUN_LENGTH,
-        meniscusStrength: 1.15
+        meniscusStrength: 1.45
       })
     ),
     {
@@ -464,7 +486,12 @@ export function buildWorld(options: WorldOptions): World {
   const canHalos = new Batch(cylinderMesh(0.78, 0.02, 32), CONFIG.POOL_CANS, linear(LOOK.ball), RUN_FRAME_BOUNDS);
   const canBeacons = new Batch(translateMesh(cylinderMesh(0.07, 2.4, 10), 0, 1.2, 0), CONFIG.POOL_CANS, linear(LOOK.can), RUN_FRAME_BOUNDS);
   const bots = new IdolPool(CONFIG.POOL_BOTS);
+  const eraserRings = new Batch(quadMesh(2.05, 2.25), CONFIG.POOL_BOTS, null, RUN_FRAME_BOUNDS);
   const particles = new Batch(teardropMesh(0.085, 0.24, 10, 8), CONFIG.POOL_PARTICLES, [1, 1, 1], RUN_FRAME_BOUNDS);
+  const splashDroplets = new Batch(teardropMesh(0.11, 0.28, 10, 8), SPLASH_DROPLET_POOL, [1, 1, 1], {
+    min: [-18, -4, -36],
+    max: [18, 16, 16]
+  });
   const inkBursts = new Batch(billboardQuadMesh(1), INK_BURST_POOL, [1, 1, 1], {
     min: [-16, -8, -48],
     max: [16, 16, 16]
@@ -499,9 +526,12 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("can-beacons", canBeacons, glowSpec(2.4));
   builder.add(idolInstancedNode("cans", TURF_IDOL_ASSETS.turfAerosolCan, CONFIG.POOL_CANS, { cast: true, receive: true }));
   builder.add(idolInstancedNode("bots", TURF_IDOL_ASSETS.turfRivalKartShell, CONFIG.POOL_BOTS, { cast: true, receive: true }));
+  addBatch("eraser-rings", eraserRings, eraserHazardRingSpec(NEAR_HAZE));
   builder.add(idolInstancedNode("kart-wheels", TURF_IDOL_ASSETS.turfKartWheel, KART_WHEEL_CAPACITY, { cast: true, receive: true }));
   builder.add(idolInstancedNode("bot-brushes", TURF_IDOL_ASSETS.turfScrubBrush, CONFIG.POOL_BOTS, { cast: true, receive: true }));
-  addBatch("particles", particles, PROGRAMS.toonTone());
+  const dropletMat = wetDropletSpec(LOOK.sun, linear(LOOK.ink), NEAR_HAZE);
+  addBatch("particles", particles, dropletMat);
+  addBatch("splash-droplets", splashDroplets, dropletMat);
   addBatch("ink-bursts", inkBursts, inkFlipbookSpec(turfSplat.inkAtlas));
   // 5.7.0 live-texture flipbook burst emitter (`effects.flipbook({ texture: turfSplat.inkAtlas.texture })`)
   builder.add(
@@ -573,7 +603,7 @@ export function buildWorld(options: WorldOptions): World {
       const stripKey = Array.from({ length: CONFIG.POOL_STRIPS }, () => "");
       const canKey = Array.from({ length: CONFIG.POOL_CANS }, () => "");
       const botShown = Array.from({ length: CONFIG.POOL_BOTS }, () => false);
-      const botHit = Array.from({ length: CONFIG.POOL_BOTS }, () => false);
+      const botHit = new Int8Array(CONFIG.POOL_BOTS).fill(-1);
       const botKnockFrom = new Float64Array(CONFIG.POOL_BOTS).fill(Number.NaN);
       const botKnockSide = new Int8Array(CONFIG.POOL_BOTS);
       const botKnockClear = new Float64Array(CONFIG.POOL_BOTS);
@@ -592,7 +622,23 @@ export function buildWorld(options: WorldOptions): World {
         size: 1,
         rgb: [1, 0.2, 0.55]
       }));
+      const droplets: SplashDropletState[] = Array.from({ length: SPLASH_DROPLET_POOL }, () => ({
+        active: false,
+        age: 0,
+        duration: 0.72,
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        radius: 1,
+        bounces: 0,
+        squash: 0,
+        rgb: [1, 0.2, 0.55]
+      }));
       let burstCursor = 0;
+      let dropletCursor = 0;
       let burstSerial = 0;
       let lastBurstClock = 0;
       let splashFlipbookLeft = 0;
@@ -660,14 +706,39 @@ export function buildWorld(options: WorldOptions): World {
           slot.size = kind === "eraser" ? 1.55 : kind === "solvent" ? 1.35 : 1.2;
           slot.rgb = rgb;
         }
+
+        // Erupt glossy 3D bouncing wet-paint droplets that arc upward and rebound elastically off the turf deck.
+        const dropCount = kind === "finish" ? 18 : kind === "eraser" ? 16 : kind === "solvent" ? 13 : 10;
+        const altRgb = linear(kind === "eraser" ? LOOK.ball : kind === "solvent" ? "#ffffff" : paintColorFor(Math.floor(lastDistance)));
+        for (let d = 0; d < dropCount; d += 1) {
+          const drop = droplets[dropletCursor % SPLASH_DROPLET_POOL]!;
+          dropletCursor += 1;
+          burstSerial += 1;
+          const phi = ((burstSerial * 2.39996 + d * 0.41) % (Math.PI * 2));
+          const speed = (kind === "eraser" || kind === "finish" ? 2.8 : 2.1) + ((d * 37) % 10) * 0.22;
+          drop.active = true;
+          drop.age = 0;
+          drop.duration = 0.62 + ((d * 19) % 7) * 0.055;
+          drop.x = laneX + Math.cos(phi) * 0.24;
+          drop.y = 0.36 + (d % 3) * 0.14;
+          drop.z = -0.18 + Math.sin(phi) * 0.22;
+          drop.vx = Math.cos(phi) * speed;
+          drop.vy = 3.6 + ((d * 29) % 9) * 0.38;
+          drop.vz = Math.sin(phi) * speed - 1.2;
+          drop.radius = 0.85 + ((d * 13) % 6) * 0.16;
+          drop.bounces = 0;
+          drop.squash = 0;
+          drop.rgb = d % 3 === 0 ? altRgb : rgb;
+        }
       }
 
       function updateInkBursts(dt: number, reduced: boolean): void {
         const stepDt = Math.min(0.05, Math.max(0, dt));
+        const safeStep = stepDt > 0 ? stepDt : 1 / 60;
         for (let i = 0; i < INK_BURST_POOL; i += 1) {
           const b = bursts[i]!;
           if (!b.active) continue;
-          b.age += stepDt > 0 ? stepDt : 1 / 60;
+          b.age += safeStep;
           if (b.age >= b.duration || reduced) {
             b.active = false;
             inkBursts.collapse(i);
@@ -683,6 +754,43 @@ export function buildWorld(options: WorldOptions): World {
           inkBursts.setTone(i, packInkBurstTone(frame, b.rgb));
         }
         inkBursts.flush(node("ink-bursts"), false);
+
+        for (let i = 0; i < SPLASH_DROPLET_POOL; i += 1) {
+          const d = droplets[i]!;
+          if (!d.active) continue;
+          d.age += safeStep;
+          if (d.age >= d.duration || reduced) {
+            d.active = false;
+            splashDroplets.collapse(i);
+            continue;
+          }
+          d.vy -= 15.8 * safeStep;
+          d.x += d.vx * safeStep;
+          d.y += d.vy * safeStep;
+          d.z += d.vz * safeStep;
+          d.squash = Math.max(0, d.squash - safeStep * 5.5);
+          const floorY = CELL_Y + 0.06;
+          if (d.y <= floorY && d.vy < 0) {
+            d.y = floorY;
+            d.vy = Math.abs(d.vy) * 0.54;
+            d.vx *= 0.82;
+            d.vz *= 0.82;
+            d.squash = 1.0;
+            if (d.bounces === 0 && Math.abs(d.x) <= CONFIG.LANE_LIMIT + 0.45) {
+              turfSplat.triggerRipple(d.x, -lastDistance + d.z, 0.72, 0.58, lastTime);
+            }
+            d.bounces += 1;
+          }
+          const fade = Math.max(0.18, 1 - d.age / d.duration);
+          const base = d.radius * fade;
+          const stretch = Math.min(1.65, 1 + Math.abs(d.vy) * 0.09);
+          const sx = base * (1 + d.squash * 0.52);
+          const sy = base * (d.squash > 0.05 ? 1 - d.squash * 0.44 : stretch);
+          const yaw = Math.atan2(d.vx, d.vz);
+          splashDroplets.place(i, d.x, d.y, d.z, yaw, sx, sy, sx);
+          splashDroplets.setTone(i, d.rgb);
+        }
+        splashDroplets.flush(node("splash-droplets"), false);
         const splashNode = app.nodes.get?.("ink-splash-flipbook");
         if (splashNode) {
           if (splashFlipbookLeft > 0 && !reduced) {
@@ -812,12 +920,13 @@ export function buildWorld(options: WorldOptions): World {
           const b = o.bots[i]!;
           if (b.active && b.hit && Number.isNaN(botKnockFrom[i]!)) strikeClear = Math.max(strikeClear, knockClearance(b.x, laneOffset));
         }
-        // Rival eraser karts face the approaching player (+Z) and slide laterally every frame; a hit kart greys out.
+        // Rival eraser karts face the approaching player (+Z) and slide laterally every frame; active karts wear a crisp obsidian/hazard ground halo.
         for (let i = 0; i < o.bots.length; i++) {
           const b = o.bots[i]!;
           if (!b.active) {
             if (botShown[i]) {
               bots.collapse(i);
+              eraserRings.collapse(i);
               botShown[i] = false;
             }
             continue;
@@ -832,11 +941,17 @@ export function buildWorld(options: WorldOptions): World {
           const knock = b.hit ? eraserKnock(distance - botKnockFrom[i]!, botKnockSide[i]!, reduced, botKnockClear[i]!) : { dx: 0, dy: 0, spin: 0 };
           const bx = b.x + knock.dx;
           bots.place(i, bx, knock.dy, -b.row, steer + knock.spin);
+          if (!b.hit) {
+            eraserRings.place(i, bx, CELL_Y + 0.018, -b.row, steer, 1, 1, 1);
+          } else {
+            eraserRings.collapse(i);
+          }
           botFrames.push({ x: bx, y: knock.dy, z: -b.row, yaw: steer + knock.spin, dir: b.dir, slot: i });
           botShown[i] = true;
-          if (botHit[i] !== b.hit) {
-            botHit[i] = b.hit;
-            bots.setTint(i, b.hit ? BOT_HIT_TINT : WHITE);
+          const hitState = b.hit ? 1 : 0;
+          if (botHit[i] !== hitState) {
+            botHit[i] = hitState;
+            bots.setTint(i, b.hit ? BOT_HIT_TINT : BOT_ACTIVE_TINT);
           }
         }
 
@@ -869,11 +984,13 @@ export function buildWorld(options: WorldOptions): World {
         propPools.forEach((pool, v) => pool.flush(node(PAINT_BUCKET_NODE_IDS[v]!), false, roadFrame));
         strips.flush(node("strips"), false);
         node("strips").setUniform?.("foamTime", reduced ? 0 : time);
-        node("paint").setUniform?.("corridorMeta", [CONFIG.GRID_COLS, CONFIG.RUN_LENGTH, -distance, 1.15]);
+        node("paint").setUniform?.("corridorMeta", [CONFIG.GRID_COLS, CONFIG.RUN_LENGTH, -distance, 1.45]);
         canHalos.flush(node("can-halos"), false);
         canBeacons.flush(node("can-beacons"), false);
         cans.flush(node("cans"), false, roadFrame);
         bots.flush(node("bots"), false, roadFrame);
+        eraserRings.flush(node("eraser-rings"), false);
+        node("eraser-rings").setUniform?.("ringClock", reduced ? 0 : time);
         particles.flush(node("particles"));
         scenery.update(node, roadZ, distance, time, reduced);
 
@@ -1003,7 +1120,9 @@ export function buildWorld(options: WorldOptions): World {
         strips,
         canHalos,
         canBeacons,
+        eraserRings,
         particles,
+        splashDroplets,
         inkBursts,
         ...scenery.batches
       ];
@@ -1020,24 +1139,31 @@ export function buildWorld(options: WorldOptions): World {
           strips.place(0, 0, -50, -60, 0, 1, 1, 1);
           cans.place(0, 0, -50, -60, 0);
           bots.place(0, 0, -50, -60, 0);
+          eraserRings.place(0, 0, -50, -60, 0, 1, 1, 1);
           particles.place(0, 0, -50, -60, 0, 1, 1, 1);
+          splashDroplets.place(0, 0, -50, -60, 0, 1, 1, 1);
           inkBursts.place(0, 0, -50, -60, 0, 1, 1, 1);
         } else {
           propPools.forEach((pool, variant) => pool.flush(node(PAINT_BUCKET_NODE_IDS[variant]!), true, [0, 0, lastDistance]));
           strips.collapse(0);
           cans.collapse(0);
           bots.collapse(0);
+          eraserRings.collapse(0);
           particles.collapse(0);
+          splashDroplets.collapse(0);
           inkBursts.collapse(0);
           stripKey.fill("");
           canKey.fill("");
           botShown.fill(false);
+          botHit.fill(-1);
           particleShown.fill(false);
         }
         strips.flush(node("strips"), false);
         cans.flush(node("cans"), true);
         bots.flush(node("bots"), true);
+        eraserRings.flush(node("eraser-rings"), false);
         particles.flush(node("particles"));
+        splashDroplets.flush(node("splash-droplets"), false);
         inkBursts.flush(node("ink-bursts"), false);
       }
 

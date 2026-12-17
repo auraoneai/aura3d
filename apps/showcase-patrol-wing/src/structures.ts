@@ -95,7 +95,7 @@ export interface HangarSpec {
 export function hangarParts(spec: HangarSpec): { readonly nodes: AuraNodeInput[]; readonly floorY: number; readonly frontZ: number } {
   const { x, z, width: w, depth: d, height: h } = spec;
   const ground = footprint(x, z, w + 0.8, d + 0.8);
-  const floorY = Math.round((ground.mean + 0.15) * 100) / 100;
+  const floorY = Math.round(Math.max(ground.max + 0.08, ground.mean + 0.15) * 100) / 100;
   const r = d / 2;
   const nodes: AuraNodeInput[] = [
     plinth("hangar-plinth", x, z, w + 0.9, d + 0.9, floorY, ground.min),

@@ -16,8 +16,8 @@ export interface WetCtx {
   fill(): void;
 }
 
-/** Roughness values (0..1) the map encodes. */
-export const WET = { asphalt: 0.44, puddle: 0.04, pavement: 0.85, block: 0.8 } as const;
+/** Roughness values (0..1) the map encodes: richer wet tarmac drift sheen + glossy puddles. */
+export const WET = { asphalt: 0.34, puddle: 0.04, pavement: 0.85, block: 0.8 } as const;
 
 const grey = (v: number): string => {
   const b = Math.round(Math.max(0, Math.min(1, v)) * 255);
@@ -62,17 +62,17 @@ export function wetRoad(g: WetCtx, px: number): void {
   const m = (v: number): number => v * S;
   g.globalCompositeOperation = "multiply";
   g.globalAlpha = 1;
-  g.fillStyle = "#686d77";
+  g.fillStyle = "#5c626d";
   asphaltBands(g, m);
-  g.globalAlpha = 0.65;
-  g.fillStyle = "#565d68";
+  g.globalAlpha = 0.7;
+  g.fillStyle = "#4b525e";
   for (const p of puddles()) {
     g.beginPath();
-    g.ellipse(m(p.x), m(p.z), m(p.rx * 1.12), m(p.rz * 1.12), p.rot, 0, Math.PI * 2);
+    g.ellipse(m(p.x), m(p.z), m(p.rx * 1.14), m(p.rz * 1.14), p.rot, 0, Math.PI * 2);
     g.fill();
   }
   g.globalAlpha = 1;
-  g.fillStyle = "#3e444f";
+  g.fillStyle = "#323844";
   for (const p of puddles()) {
     g.beginPath();
     g.ellipse(m(p.x), m(p.z), m(p.rx), m(p.rz), p.rot, 0, Math.PI * 2);

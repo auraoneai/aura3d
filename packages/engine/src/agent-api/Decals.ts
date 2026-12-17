@@ -41,6 +41,7 @@ import type { AuraAssetRef, AuraColor, AuraMaterialSpec, AuraPrimitiveNode, Aura
 import { defineAuraCustomGeometry } from "./RootGeometry.js";
 import { material } from "./nodes/material.js";
 import { primitive } from "./nodes/primitives.js";
+import { decalsGpuPool } from "./nodes/gpuDecalsAndPaint.js";
 
 /** Root authoring budget: forward-rendered transparent decals, one draw each. */
 export const AURA_DECAL_MAX_DECALS = 32;
@@ -498,4 +499,6 @@ export const decals = {
   resetTelemetry: resetDecalTelemetry,
   maxDecals: AURA_DECAL_MAX_DECALS,
   budgetNote: AURA_DECAL_BUDGET_NOTE,
+  /** Aura3D 6.4.0 — Ring-buffered GPU instanced deferred decal pool. */
+  gpuPool: decalsGpuPool,
 } as const;

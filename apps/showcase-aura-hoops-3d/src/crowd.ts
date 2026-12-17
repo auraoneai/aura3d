@@ -173,15 +173,17 @@ export function courtCrowdNodes(
     transforms: typeof trsAll,
     colors: readonly AuraColor[],
     mat: AuraMaterialSpec
-  ) =>
-    instances.custom(spec, {
+  ) => {
+    const node = instances.custom(spec, {
       name,
       castShadow: false,
       receiveShadow: true,
       material: mat,
       transforms,
       colors
-    }) as unknown as AuraNodeBuilder<AuraSceneNode>;
+    });
+    return (runtimeFactory ? (node as any).runtime(runtimeFactory(name)) : node) as unknown as AuraNodeBuilder<AuraSceneNode>;
+  };
 
   // Seated live fans: static lower bodies batched into 1 draw + 6 articulated cheering upper bodies.
   const liveTrs = liveFanTransforms();

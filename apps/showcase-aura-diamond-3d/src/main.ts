@@ -167,6 +167,7 @@ import {
   type DiamondSceneContext
 } from "./scene";
 import { PARK_LOOKS, hudAccent, lookPlan, parkLookVariant, resolveDiamondTier, resolveSkyMode } from "../art/look";
+import { FAN_MODEL, fanModelYaw, fanSeats, type FanSeat } from "../art/crowd";
 import { BoardThrottle, boardModel, homeRunPhase } from "../art/board";
 import { cheerHop, earthYaw } from "../art/ambient";
 import { boardTexture } from "./boardTexture";
@@ -656,6 +657,10 @@ function boot(): void {
   }
   let waverArmsL: AnyHandle[] = [];
   let waverArmsR: AnyHandle[] = [];
+  let cachedStandPark: ParkId | null = null;
+  let cachedStandTier: string | null = null;
+  let cachedStandSeats: readonly FanSeat[] = [];
+  let standFanMatrices: Float32Array | null = null;
   let windowFlashed = false;
   const WINDOW_FLASH_MAT = material.emissive({ color: "#ffd76a", emissive: "#ffd76a", emissiveIntensity: 2.2, practical: true });
   const WINDOW_IDLE_MAT = material.emissive({ color: "#16324a", emissive: "#35d6ff", emissiveIntensity: 0.55, practical: true });
@@ -685,6 +690,7 @@ function boot(): void {
       flairBurst: tryReq("flair-burst"),
       lunarEarth: tryReq("lunar-earth"),
       harborWater: tryReq("harbor-water"),
+      standFans: tryReq("meshy-stand-fans"),
       vfxDust: tryReq("vfx-plate-dust"),
       vfxSparks: tryReq("vfx-bat-sparks")
     };
@@ -3523,6 +3529,12 @@ function boot(): void {
     swingDrive.prevTau = 0;
     swingDrive.prevTauL = 0;
     swingDrive.prevGamma = 0;
+    // Batter back-foot dig-in chalk-dust impact puff right at the batter's box line on every swing
+    if (gu47Fx && !reducedFlash) {
+      const boxPos: Vec3 = [-0.76 + G.batterAimX, 0.08, 0.34 + G.batterAimZ];
+      burstVfx("diamond-chalk-puff", boxPos);
+      triggerFlipbookBurst("dust", boxPos, 0.28);
+    }
     return true;
   }
 
@@ -3861,14 +3873,49 @@ function boot(): void {
 
     // Waver crowd — front-row procedural spectators grounded at y = 0 with animated arm waves
     const crowd = crowdPlacements(pk);
+    const nowSec = performance.now() / 1000;
+    const hrAge = nowSec - boardHrAt;
     ((H.wavers as AnyHandle[]) ?? []).forEach((w, i) => {
       if (!w) return;
       const c = crowd[i];
-      const hop = sceneCtx.variant === "gu47" ? cheerHop(i, performance.now() / 1000 - boardHrAt, reducedMotion) : 0;
+      const hop = sceneCtx.variant === "gu47" ? cheerHop(i, hrAge, reducedMotion) : 0;
       if (c) w.setPosition(c.x, hop, c.z).setRotation(0, c.yaw, 0);
       poseArticulatedBallparkWaver(waverArmsL[i], waverArmsR[i], i, t, hop, reducedMotion);
     });
-    if (sceneCtx.variant === "gu47" && pk.id === "lunar") (H.lunarEarth as AnyHandle)?.setRotation(0, earthYaw(performance.now() / 1000, reducedMotion), 0);
+    // Animated grandstand fans — rolling stadium wave + subtle rhythmic cheer hops across all 588 seated fans (zero per-frame allocations)
+    const standFansHandle = H.standFans as AnyHandle | undefined;
+    if (sceneCtx.variant === "gu47" && standFansHandle && !reducedMotion && typeof standFansHandle.setInstanceMatrices === "function") {
+      if (cachedStandPark !== pk.id || cachedStandTier !== sceneCtx.tier) {
+        cachedStandPark = pk.id;
+        cachedStandTier = sceneCtx.tier;
+        cachedStandSeats = fanSeats(pk, sceneCtx.tier);
+        standFanMatrices = new Float32Array(cachedStandSeats.length * 16);
+      }
+      if (standFanMatrices && cachedStandSeats.length > 0) {
+        const s = 0.85;
+        const cheerBoost = hrAge >= 0 && hrAge < 4.5 ? Math.max(0, 1 - hrAge / 4.5) : 0;
+        for (let i = 0; i < cachedStandSeats.length; i++) {
+          const seat = cachedStandSeats[i]!;
+          const yaw = fanModelYaw(seat.yaw);
+          const cy = Math.cos(yaw);
+          const sy = Math.sin(yaw);
+          const waveAngle = Math.atan2(seat.position[0], -seat.position[2]);
+          const wave = Math.pow(0.5 + 0.5 * Math.sin(t * 2.1 - waveAngle * 3.4 - seat.section * 0.45), 5.0);
+          const bob = Math.abs(Math.sin(t * (2.8 + (i % 7) * 0.31) + i * 0.93)) * (0.045 + 0.16 * cheerBoost);
+          const lift = wave * (0.08 + 0.18 * cheerBoost) + bob;
+          const off = i * 16;
+          standFanMatrices[off] = cy * s;      standFanMatrices[off + 1] = 0;  standFanMatrices[off + 2] = -sy * s; standFanMatrices[off + 3] = 0;
+          standFanMatrices[off + 4] = 0;       standFanMatrices[off + 5] = s;  standFanMatrices[off + 6] = 0;       standFanMatrices[off + 7] = 0;
+          standFanMatrices[off + 8] = sy * s;  standFanMatrices[off + 9] = 0;  standFanMatrices[off + 10] = cy * s; standFanMatrices[off + 11] = 0;
+          standFanMatrices[off + 12] = seat.position[0];
+          standFanMatrices[off + 13] = seat.position[1] - FAN_MODEL.height * FAN_MODEL.seat + lift;
+          standFanMatrices[off + 14] = seat.position[2];
+          standFanMatrices[off + 15] = 1;
+        }
+        standFansHandle.setInstanceMatrices(standFanMatrices, cachedStandSeats.length);
+      }
+    }
+    if (sceneCtx.variant === "gu47" && pk.id === "lunar") (H.lunarEarth as AnyHandle)?.setRotation(0, earthYaw(nowSec, reducedMotion), 0);
 
     // Ball + shadow + trail dots: drawn between the last two sim steps (fixed-step presenter, C14).
     const presented = presenter.present(simLoop, appReady && !simLoop.manual && !simPaused());

@@ -7,7 +7,9 @@
 // references, TypeScript types, and eager bridge registration for Vitest and
 // full-engine consumers.
 
-import { installFullMaterialBridge } from "../agent-api/nodes/material.js";
+import { installFullMaterialBridge } from "../agent-api/nodes/materialFull.js";
+import { installFullCameraBridge } from "../agent-api/nodes/camera.js";
+import { registerLooksV64Extensions } from "../agent-api/looks/looksV64Install.js";
 import { stubCameraRigFactories as _bridgeStubCameraRigFactories } from "../contracts/camera.js";
 import { gameCameraRigs as _bridgeGameCameraRigs } from "../agent-api/GameCameraRigs.js";
 import {
@@ -57,12 +59,23 @@ import { strokePath as _strokePath, strokeSegments as _strokeSegments, wireframe
 import { clips as _clips, materials as _materials } from "./shims/assetsRuntime.js";
 import { defineModelViewer as _defineModelViewer } from "./defineModelViewer.js";
 import { rippleMaterial as _rippleMaterial, skyDomeMaterial as _skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
+import { lightsArea as _bridgeLightsArea, lightsFromEnvironment as _bridgeLightsFromEnvironment } from "../agent-api/nodes/nextGenLighting.js";
+import { cameraDirector as _bridgeCameraDirector, cameraIsometricCutaway as _bridgeCameraIsometricCutaway } from "../agent-api/nodes/frontierSystems.js";
+import { cameraBuoyant as _bridgeCameraBuoyant } from "../agent-api/world/underwaterAndOcean.js";
+import { cameraTakes as _bridgeCameraTakes } from "../agent-api/nodes/directingPack.js";
 
 // Install full material, camera-rig, color-error, PMREM, and object-document bridges
 // whenever the full public surface is loaded (Vitest and non-minimal consumers).
 installFullMaterialBridge();
+installFullCameraBridge();
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.camera.stubRigFactories")] = _bridgeStubCameraRigFactories;
-(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.camera.gameRigs")] = _bridgeGameCameraRigs;
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.camera.gameRigs")] = {
+  ..._bridgeGameCameraRigs,
+  director: _bridgeCameraDirector,
+  isometricCutaway: _bridgeCameraIsometricCutaway,
+  buoyant: _bridgeCameraBuoyant,
+  takes: _bridgeCameraTakes
+};
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.color.parseErrorClass")] = _bridgeAuraColorParseError;
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.color.fullParser")] = {
   parseSrgb: _bridgeParseAuraColorSrgb,
@@ -74,6 +87,11 @@ installFullMaterialBridge();
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.flags.resolveQrFlags")] = _bridgeResolveQrFlags;
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.assets.loadObjectDocument")] = _bridgeLoadObjectDocument;
 (globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.assets.geometryJsonLoaders")] = _bridgeGeometryJsonLoaders;
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.lights.extensions")] = {
+  area: _bridgeLightsArea,
+  fromEnvironment: _bridgeLightsFromEnvironment
+};
+registerLooksV64Extensions();
 
 export const lights: typeof _lights = _lights;
 export const instances: typeof _instances = _instances;

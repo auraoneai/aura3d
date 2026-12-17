@@ -179,7 +179,7 @@ export { resolveCanvas, configureCanvas } from "./app/canvas.js";
 export { AuraRuntimeError, createAuraAssetLoadError } from "./app/errors.js";
 export * from "./index.surface.js";
 export { defineAuraAssets } from "./nodes/assets.js";
-export { effects } from "./nodes/effects.composite.js";
+export { effects } from "./nodes/effects.full.js";
 export { interactions } from "./nodes/interactions.js";
 // SH-04 / L1-12: public WebGPU-only compute surface (WGSL required).
 export { compute, createComputeSurface } from "./nodes/compute.js";
@@ -196,7 +196,7 @@ export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingO
 export type { AuraHdriBuilder, AuraHdriUrlOptions } from "./nodes/environments.js";
 export { physics, createRuntimeScenePhysics, eulerToQuat, preloadPhysics, resolveNodePhysicsShape } from "./nodes/physics.js";
 export { createGameRacingTopDownCamera } from "./nodes/prefabs/gamePresentation.js";
-export { prefabs } from "./nodes/prefabs/index.js";
+export { prefabs } from "./nodes/prefabs/full.js";
 export { primitive, primitives } from "./nodes/primitives.js";
 export { product } from "./nodes/product.js";
 export { definePromptPlan, compilePromptPlan, promptPlanToScene } from "./nodes/prompt/promptPlan.js";
@@ -408,8 +408,8 @@ export type { AuraInstanceAttribute, AuraInstanceAttributes, AuraInstanceAttribu
 export { instancedMesh, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";
 export type { AuraInstancedMeshBoundingSphere, AuraInstancedBufferView, AuraInstancedGeometryInput } from "./nodes/instancedMesh.js";
 export { lights } from "./nodes/lights.js";
-export { looks } from "./looks/looks.js";
-export { material } from "./nodes/material.js";
+export { looks } from "./looks/looksFull.js";
+export { material } from "./nodes/materialFull.js";
 export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "./nodes/material.js";
 // SH-01 / L1-11: TSL-subset node graph (`tsl.*`, `material.node`); lowers to GLSL and WGSL.
 export { tsl } from "./nodes/tsl/index.js";

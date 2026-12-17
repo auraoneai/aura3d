@@ -49,6 +49,7 @@ import { tslLighting } from "./lighting.js";
 import { tslMaterialX } from "./materialX.js";
 import { buildDepthPass, buildPostPass, buildToonOutlinePass, type TslPassInputs } from "./display.js";
 import { TSL_UTIL_EXTRA_NAMES, TSL_UTIL_NAMES, tslUtils } from "./utils.js";
+import { tslHexTileSample } from "../proceduralStudiesWave2.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
@@ -189,7 +190,9 @@ export const TSL_SUPPORTED_NAMES = [
   ...TSL_ACCESSOR_EXTRA_NAMES,
   ...TSL_UTIL_EXTRA_NAMES,
   ...TSL_FLOW_EXTRA_NAMES,
-  ...TSL_STAGE_EXTRA_NAMES
+  ...TSL_STAGE_EXTRA_NAMES,
+  // Aura3D 6.4.0 — appended to preserve published tuple prefix order
+  "hexTileSample"
 ] as const;
 
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
@@ -297,6 +300,9 @@ const tslCore = {
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
   evaluate: evaluateTsl,
+  /** Aura3D 6.4.0 — Portable 3-tap Neyret/MaterialX stochastic hex-tiling TSL sampler (`vec4`). */
+  hexTileSample: (...args: Parameters<typeof tslHexTileSample>): ReturnType<typeof tslHexTileSample> =>
+    tslHexTileSample(...args),
   supportedNames: TSL_SUPPORTED_NAMES
 };
 

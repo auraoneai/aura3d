@@ -21,7 +21,7 @@ import { AURA_NORMALIZED_MODEL_MAX_DIMENSION, boundsFromAsset, boundsHeight, bou
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
 import { envSourceBuilders } from "./environments.js";
 import { isStudioMaterial } from "./studioMaterial.js";
-import { camera } from "./camera.js";
+import { camera } from "./cameraBridge.js";
 import { applyOrbitInteraction } from "./orbitInteraction.js";
 import { autoFrameOptionsOf, resolveAutoFrameSpec } from "../camera/autoFrame.js";
 import {

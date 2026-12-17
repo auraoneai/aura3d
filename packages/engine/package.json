@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/engine-runtime",
-  "version": "6.3.2",
+  "version": "6.4.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -81,6 +81,7 @@
     "./src/agent-api/compiler/optionCoverage.ts",
     "./src/agent-api/feel/lint/evidenceOnlyFeel.ts",
     "./src/agent-api/looks/lookLint.ts",
+    "./src/agent-api/looks/looksV64Install.ts",
     "./src/agent-api/nodes/instancedMesh.ts",
     "./src/agent-api/nodes/batched.ts",
     "./src/agent-api/compiler/lines.ts",
@@ -101,6 +102,7 @@
     "./dist/agent-api/compiler/optionCoverage.js",
     "./dist/agent-api/feel/lint/evidenceOnlyFeel.js",
     "./dist/agent-api/looks/lookLint.js",
+    "./dist/agent-api/looks/looksV64Install.js",
     "./dist/agent-api/nodes/instancedMesh.js",
     "./dist/agent-api/nodes/batched.js",
     "./dist/agent-api/compiler/lines.js",

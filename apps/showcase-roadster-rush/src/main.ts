@@ -11,8 +11,10 @@ import {
   material,
   model,
   primitives,
+  renderer as auraRenderer,
   scene,
   text3D,
+  world as auraWorld,
   type AuraRuntimeNodeHandle,
   type AuraSceneNode
 } from "@aura3d/engine";
@@ -109,7 +111,6 @@ import {
   spanLayout
 } from "./render/dressing";
 import { TOWER_CAPACITY_PER_VARIANT, TOWER_CROWN_CAPACITY, TOWER_VARIANTS, bayRidgeTransforms, towerCrownLayout, towerGlassSpec, towerLayout, type TowerVariant } from "./render/towers";
-import { MESHY_ASSETS } from "./meshy-assets";
 import { SKY_DOME_SIZE, skyLook, skySpec } from "./art/sky";
 import { createCameraShake, createHitStop, createImpactRig, installGameBeacon, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import {
@@ -598,13 +599,14 @@ function buildRoadsterRushScene(
     instances
       .box({ name: "billboard-faces", size: [...BILLBOARD_FACE_SIZE], material: billboardFaceMaterial(), castShadow: false, receiveShadow: false, transforms: parked(BILLBOARD_SLOTS) })
       .runtime(game.runtimeNode(poolId("billboard-faces"))),
-    // AO-A1: Meshy-6 sculpted sunset megacity skyscrapers rising from the haze (3 instanced pools). No shadows.
+    // AO-A1 / 6.4.0: grounded full-height sunset skyscrapers rising from the misty city deck (y = HAZE_FLOOR_Y = -28)
+    // with paired GLSL+WGSL 3D parallax sunset-lit office/apartment windows (kills floating cut-off GLB stubs).
     ...TOWER_VARIANTS.map((variant) =>
       instances
-        .model(variant === "stepped" ? MESHY_ASSETS.aoSkyscraperB : MESHY_ASSETS.aoSkyscraperA, {
+        .box({
           name: `skyline-tower-${variant}`,
-          scaleMode: "world",
-          role: "setDressing",
+          size: [1, 1, 1],
+          material: material.custom(towerGlassSpec(variant)),
           castShadow: false,
           receiveShadow: false,
           transforms: parked(TOWER_CAPACITY_PER_VARIANT)
@@ -824,7 +826,7 @@ function buildRoadsterRushScene(
       .plane({ name: "apex-rival-wakes", material: material.custom(wakeSpec(RIVAL_WAKE_COLOR, 1, [140, 320])), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
       .runtime(game.runtimeNode(poolId("rival-wakes"))),
     instances
-      .plane({ name: "tail-light-ribbons", material: material.custom(wakeSpec(APEX_PALETTE.tail, 0.16, [28, 72])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
+      .plane({ name: "tail-light-ribbons", material: material.custom(wakeSpec(APEX_PALETTE.tail, 0.075, [18, 46])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
       .runtime(game.runtimeNode(poolId("tail-ribbons"))),
     instances
       .plane({ name: "wingtip-vortex-ribbons", material: material.custom(wakeSpec("#bae6fd", 0.12, [34, 84])), castShadow: false, receiveShadow: false, transforms: parked(APEX_WAKE_CAPACITY) })
@@ -930,6 +932,11 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   loading.set(0.08);
   const heroTireTrails = effects.tireTrails({ maxSegments: 240, width: 0.34, fadeSeconds: 5.5 });
   const builtScene = buildRoadsterRushScene(heroTireTrails);
+  // Aura3D 6.4.0: post-upload static GPU buffer residency tracker & impact crumple controller
+  const residencyTracker = auraRenderer.residency({ releaseCpuBuffersAfterUpload: true });
+  const bumperMeshNode = buildHeroTaillightHousingNode();
+  const bumperCrumple = geometry.impactCrumple(bumperMeshNode, { maxDepth: 0.18, creaseSharpness: 0.65, stiffness: 1.1 });
+  let bumperDeformed = false;
   loading.set(0.2);
   const lab = labRendererAndOutput();
   const auraApp = createAuraApp(canvas, {
@@ -1177,7 +1184,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const smokeBurstHandle = req("vfx-smoke-burst");
   const wakeHandles = [req(poolId("player-wake")), req(poolId("rival-wakes")), req(poolId("tail-ribbons")), req(poolId("wingtip-vortices"))];
   const playerWakeOptions = { life: wakeLife(APEX_PLAYER_WAKE.life, REDUCED_MOTION), headWidth: APEX_PLAYER_WAKE.headWidth, tailWidth: APEX_PLAYER_WAKE.tailWidth };
-  const tailRibbonOptions = { life: wakeLife(0.22, REDUCED_MOTION), headWidth: 0.09, tailWidth: 0.02 };
+  const tailRibbonOptions = { life: wakeLife(0.085, REDUCED_MOTION), headWidth: 0.14, tailWidth: 0.04 };
   const wingtipVortexOptions = { life: wakeLife(0.3, REDUCED_MOTION), headWidth: 0.1, tailWidth: 0.02 };
   const rivalWakeLife = wakeLife(APEX_RIVAL_WAKE.life, REDUCED_MOTION);
   const wakeTrails = APEX_PLAYER_WAKE.nozzles.map(() => new WakeTrail(playerWakeOptions.life, APEX_PLAYER_WAKE.segments));
@@ -1195,6 +1202,31 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const skySlots: any[] = [];
   const nearScratch: any[] = [];
   const farScratch: any[] = [];
+
+  // Wire Aura3D 6.4.0 static GPU buffer residency tracking & deformation reset helper
+  const resetHeroDeformations = (): void => {
+    auraWorld.resetDeformations({ categories: ["impact-crumple", "custom"] });
+    bumperCrumple.reset();
+    bumperDeformed = false;
+    playerHandles.lightbarHousing.updateAttribute?.("position", { array: bumperCrumple.deformedPositions, offset: 0 });
+    playerHandles.lightbarHousing.updateAttribute?.("normal", { array: bumperCrumple.deformedNormals, offset: 0 });
+    heroTireTrails.handle.clear();
+  };
+  {
+    const ridgeGeom = buildBayRidgeMountainSpec();
+    const barrierGeom = buildRoadsideBarrierPairSpec(380, PARAPET_X);
+    residencyTracker.markUploaded({
+      id: "coastal-bay-ridge",
+      positions: ridgeGeom.positions instanceof Float32Array ? ridgeGeom.positions : Float32Array.from(ridgeGeom.positions as ArrayLike<number>),
+      normals: ridgeGeom.normals instanceof Float32Array ? ridgeGeom.normals : undefined
+    });
+    residencyTracker.markUploaded({
+      id: "freeway-barriers",
+      hasCollider: true,
+      positions: barrierGeom.positions instanceof Float32Array ? barrierGeom.positions : Float32Array.from(barrierGeom.positions as ArrayLike<number>),
+      normals: barrierGeom.normals instanceof Float32Array ? barrierGeom.normals : undefined
+    });
+  }
 
   // State Tracking
   let activeGameRef: any = null;
@@ -1468,6 +1500,12 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       hitStop.trigger(110);
       impactRig.trigger({ freezeSeconds: 0.11, trauma: 0.72, fovKickDeg: -2.5 });
       startFlash("crash");
+      bumperCrumple.impact([clamp(px * 0.08, -0.75, 0.75), 0.02, 0.08], [px < 0 ? 0.65 : -0.65, 0.14, -1.65], 1.15);
+      bumperDeformed = true;
+      playerHandles.lightbarHousing.updateAttribute?.("position", { array: bumperCrumple.deformedPositions, offset: 0 });
+      playerHandles.lightbarHousing.updateAttribute?.("normal", { array: bumperCrumple.deformedNormals, offset: 0 });
+    } else if (real.mode === "playing" && lastMode !== "playing" && (bumperDeformed || lastMode === "crashed")) {
+      resetHeroDeformations();
     }
     lastMode = real.mode;
     const rocketActive = Number(real.player.rocketTimer ?? 0) > 0;
@@ -1576,6 +1614,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     asphaltDeckHandle.setPosition(rx(0), ry(-0.06), centerZ);
     wetRutsHandle.setPosition(rx(0), ry(0.005), centerZ);
     wetRutsHandle.setUniform?.("roadScrollZ", pz as never);
+    wetRutsHandle.setUniform?.("heroRoadPos", [rx(px), Math.max(0, py), -1.15] as never);
+    wetRutsHandle.setUniform?.("heroTailBoost", (g.mode === "playing" ? ((p._brake ?? 0) > 0.15 || (p.boostVisual ?? p.boosting) ? 1.15 : 0.72) : 0.42) as never);
     freewayBarriersHandle.setPosition(rx(0), ry(0), centerZ);
     freewayCorridorHandle.setPosition(rx(0), ry(0), centerZ);
 

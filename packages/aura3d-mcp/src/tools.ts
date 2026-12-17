@@ -11,6 +11,8 @@ import { runSceneCheck } from "./critic.js";
 import { runMaterialPreview, runScreenshotCompare, SUPPORTED_MATERIAL_PRESETS } from "./threeLights.js";
 import { runPlaytest, type PlaytestInputStep } from "./playtest.js";
 import { runProfileScene } from "./profiler.js";
+import { handleReferenceGridTool } from "./referenceGrid.js";
+import { handleCompareTakesTool, type CompareTakeInputSpec } from "./compareTakes.js";
 
 export const MAX_ANSWER_CHARS = 8900;
 
@@ -590,6 +592,92 @@ const assetsGenerateTool: ToolDef = {
   }
 };
 
+const referenceGridTool: ToolDef = {
+  name: "reference_grid",
+  description: "Overlay calibrated X/Y/Z metric grid lines, tick labels, optional perspective vanishing guides, and silhouette proportion bounds onto a reference PNG or blueprint canvas for proportion-locked 3D code authoring.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      imagePath: { type: "string", description: "Optional PNG image path relative to projectDir. When omitted, synthesizes a calibrated blueprint canvas." },
+      width: { type: "number", description: "Canvas width in pixels when imagePath is omitted (default 960)." },
+      height: { type: "number", description: "Canvas height in pixels when imagePath is omitted (default 600)." },
+      axisExtentsMeters: {
+        type: "array",
+        description: "Physical metric extents [widthMeters, heightMeters] or [xMeters, yMeters, zMeters].",
+        items: { type: "number" }
+      },
+      divisions: { type: "number", description: "Grid divisions per axis in [2, 64] (default 10)." },
+      perspectiveVanishing: {
+        type: "array",
+        description: "Optional vanishing point [x, y] in normalized [0, 1] or pixel coordinates.",
+        items: { type: "number" }
+      },
+      outPngPath: { type: "string", description: "Optional output path to write the overlaid PNG." },
+      outSvgPath: { type: "string", description: "Optional output path to write the calibrated SVG overlay." },
+      projectDir: projectDirProp
+    },
+    required: ["axisExtentsMeters"]
+  },
+  call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    try {
+      const report = handleReferenceGridTool(args, projectDir);
+      return { text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)) };
+    } catch (error) {
+      return {
+        text: clip(JSON.stringify({ ok: false, version: stamp(ctx, projectDir), error: (error as Error).message }, null, 2)),
+        isError: true
+      };
+    }
+  }
+};
+
+const compareTakesTool: ToolDef = {
+  name: "compare_takes",
+  description: "Multi-take director comparison tool returning a side-by-side contact sheet manifest, frame-time telemetry deltas, and perceptual luminance/pixel diff metrics across named camera takes.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Optional scene URL where takes are hosted." },
+      takes: {
+        type: "array",
+        description: "At least 2 take names or take telemetry/image objects [{ name, pngPath?, frameTimeMs?, drawCalls?, triangles?, lightingOverride?, weatherOverride? }].",
+        items: {}
+      },
+      frameTimes: {
+        type: "array",
+        description: "Optional sample timestamps in seconds (default [0]).",
+        items: { type: "number" }
+      },
+      captureClips: { type: "boolean", description: "Record clip capture metadata alongside stills (default false)." },
+      outContactSheetPath: { type: "string", description: "Optional output PNG path for the side-by-side stitched contact sheet." },
+      projectDir: projectDirProp
+    },
+    required: ["takes"]
+  },
+  call(args, ctx) {
+    const projectDir = projectDirOf(args, ctx);
+    try {
+      const takes = Array.isArray(args.takes) ? (args.takes as CompareTakeInputSpec[]) : [];
+      const frameTimes = Array.isArray(args.frameTimes) ? (args.frameTimes as number[]) : undefined;
+      const report = handleCompareTakesTool({
+        url: str(args, "url"),
+        takes,
+        frameTimes,
+        captureClips: args.captureClips === true,
+        outContactSheetPath: str(args, "outContactSheetPath"),
+        projectDir
+      });
+      return { text: clip(JSON.stringify({ version: stamp(ctx, projectDir), ...report }, null, 2)) };
+    } catch (error) {
+      return {
+        text: clip(JSON.stringify({ ok: false, version: stamp(ctx, projectDir), error: (error as Error).message }, null, 2)),
+        isError: true
+      };
+    }
+  }
+};
+
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   "aura.scene.check": "scene_check",
   "aura.playtest": "playtest",
@@ -619,7 +707,9 @@ export const TOOLS: readonly ToolDef[] = [
   screenshotCompareTool,
   playtestTool,
   profileSceneTool,
-  assetsGenerateTool
+  assetsGenerateTool,
+  referenceGridTool,
+  compareTakesTool
 ];
 
 export interface ResourceDef {

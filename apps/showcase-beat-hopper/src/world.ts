@@ -22,6 +22,7 @@ import {
   type CustomSpec, type MeshData
 } from "../../../examples/shared/runner-kit/index";
 import { CONFIG, LANES, laneBit, laneX, obstacleZ, type BeatHopperSim, type ObstacleType, type Pose } from "./sim";
+import { synthDanceSpectrum, type SpectrumBands } from "./audio";
 import { LOOK, beatPulse, linear } from "./look";
 import {
   DASH_SIZE, ORB_RADIUS, ROAD_WIDTH, SEGMENT_LENGTH,
@@ -179,6 +180,8 @@ export interface WorldView {
   readonly fovKickDeg?: number;
   readonly shakeOffset?: readonly [number, number, number];
   readonly shakeRoll?: number;
+  /** Live 4-band 132 BPM Web Audio FFT spectrum `[subBass, lowMid, hiMid, sparkle]` (0..1). */
+  readonly fftBands?: SpectrumBands;
 }
 
 export interface WorldRuntime {
@@ -417,7 +420,7 @@ export function buildWorld(_options: WorldOptions): World {
     else if (mount === "static") builder.add(g);
     else {
       const list = stageGroups.get(mount.group) ?? [];
-      list.push(g);
+      list.push(g.runtime({ id }));
       stageGroups.set(mount.group, list);
     }
   }, {
@@ -997,21 +1000,26 @@ export function buildWorld(_options: WorldOptions): World {
         const beatPhase = t / CONFIG.BEAT;
         const pulse = reduced ? 0 : beatPulse(t, CONFIG.BEAT);
         const gain = LOOK.pulseGain * pulse;
+        const fftBands: SpectrumBands = reduced
+          ? [0.22, 0.22, 0.22, 0.22]
+          : (view.fftBands ?? synthDanceSpectrum(t, o.phase === "playing", o.mult));
+        const fftArray = [...fftBands];
 
         if (!reduced && dt > 0 && o.phase === "playing") {
           const scrollDz = dt * o.speed;
           for (const tr of skateTrails) tr.translate?.(0, 0, scrollDz);
         }
 
-        /* Wet dark-glass equalizer deck + pulsing `studioGlass` / `lacquer` beat-threshold pads */
+        /* Wet dark-glass live-FFT equalizer deck + pulsing `studioGlass` / `lacquer` beat-threshold pads */
         node("deck").setUniform?.("uTileShift", dist % (SEGMENT_LENGTH * 2));
         node("deck").setUniform?.("uBeatPhase", beatPhase);
         node("deck").setUniform?.("uPulse", pulse);
+        node("deck").setUniform?.("uFftBands", fftArray);
         node("deck").setUniform?.("emissive", [0.015 * gain, 0.045 * gain, 0.085 * gain]);
-        node("beat-pad-glass").setScale([1, 1 + 0.35 * pulse, 1 + 0.06 * pulse]);
-        node("beat-pad-lacquer").setScale([1 + 0.02 * pulse, 1 + 0.45 * pulse, 1]);
-        node("beat-threshold-gate").setScale([1, 1 + 0.032 * pulse, 1]);
-        node("rails").setScale([1, 1 + 0.08 * pulse, 1]);
+        node("beat-pad-glass").setScale([1, 1 + 0.35 * pulse + 0.22 * fftBands[0], 1 + 0.06 * pulse]);
+        node("beat-pad-lacquer").setScale([1 + 0.02 * pulse, 1 + 0.45 * pulse + 0.25 * fftBands[1], 1]);
+        node("beat-threshold-gate").setScale([1, 1 + 0.032 * pulse + 0.025 * fftBands[0], 1]);
+        node("rails").setScale([1, 1 + 0.08 * pulse + 0.06 * fftBands[2], 1]);
 
         /* Beat-grid stripes */
         const beatNow = Math.floor(t / CONFIG.BEAT + 1e-9);
@@ -1031,8 +1039,9 @@ export function buildWorld(_options: WorldOptions): World {
         node("grp-eq").setPosition(0, 0, dist % EQ_PERIOD);
         for (let b = 0; b < EQ_HARMONIC_BANDS; b++) {
           const phase = eqBanks.bandPhases[b] ?? 0;
-          const dance = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(phase + beatPhase * Math.PI);
-          node(`eq-band-${b}`).setScale([1, 0.52 + 0.68 * dance, 1]);
+          const fftSlot = fftBands[b % 4] ?? 0.35;
+          const dance = reduced ? 0.5 : Math.min(1.2, 0.28 + 0.42 * (0.5 + 0.5 * Math.sin(phase + beatPhase * Math.PI)) + 0.65 * fftSlot);
+          node(`eq-band-${b}`).setScale([1, 0.44 + 0.92 * dance, 1]);
         }
 
         /* Stage scenery + GPU-instanced concert line-array speaker towers & DJ consoles */
@@ -1040,7 +1049,7 @@ export function buildWorld(_options: WorldOptions): World {
         clock += lastWall < 0 ? 0 : Math.min(0.1, Math.max(0, wall - lastWall));
         lastWall = wall;
         const animClock = reduced ? 0 : clock;
-        stageRt.update(dist, beatPhase, pulse, animClock, reduced);
+        stageRt.update(dist, beatPhase, pulse, animClock, reduced, fftBands);
         dressingRt.update(dist, pulse);
         const telegraphPulse = Math.min(1, pulse * 1.18 + 0.14);
         node("sky").setUniform?.("uClock", animClock);
@@ -1052,6 +1061,7 @@ export function buildWorld(_options: WorldOptions): World {
         node("wall-glow").setUniform?.("uPulse", telegraphPulse);
         node("orb-glow").setUniform?.("uPulse", pulse);
         node("rings").setUniform?.("uClock", animClock);
+        node("rings").setUniform?.("uFftBands", fftArray);
         node("underglow").setUniform?.("emissive", [linear("#00f2ff")[0] * (0.55 + gain), linear("#00f2ff")[1] * (0.55 + gain), linear("#00f2ff")[2] * (0.55 + gain)]);
 
         /* 132 BPM Cyber-DJ Street Hover-Skater choreography (`grounded`, `duck` < 0.75 m, `air`, and `bigJump` ~2.35 m booster flare) */
@@ -1199,7 +1209,14 @@ export function buildWorld(_options: WorldOptions): World {
           burst(12, "#00f2ff", 0.25 + y, 3.0);
         }
         if (lastPose === "air" && pose !== "air" && o.phase === "playing") {
-          spawnFlipRipple(lastBigJump ? "#ffbe2e" : LOOK.player, lastBigJump ? 4.4 : 3.2, 0.42);
+          const onBeat = pulse > 0.35;
+          const landCol = lastBigJump || onBeat ? "#ffbe2e" : "#00f2ff";
+          spawnRing(landCol, 0.055);
+          spawnFlipRipple(landCol, lastBigJump ? 5.1 : onBeat ? 4.4 : 3.4, 0.46);
+          if (!reduced && (lastBigJump || onBeat)) {
+            spawnFlipSparks(3, landCol, 0.25, 1.5);
+            burst(10, landCol, 0.18, 2.4);
+          }
         }
         lastPose = pose;
         lastBigJump = isBigJump;

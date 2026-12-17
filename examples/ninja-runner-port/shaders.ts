@@ -455,11 +455,15 @@ ${NOISE}
 void main() {
   float head = clamp(slashProgress * 1.35, 0.0, 1.25);
   float sweep = smoothstep(head - 0.78, head - 0.06, vUv.x) * (1.0 - smoothstep(head - 0.04, head + 0.06, vUv.x));
-  float streak = 0.65 + 0.35 * vnoise(vec2(vUv.x * 14.0 - slashTime * 16.0, vUv.y * 5.0));
-  float blade = smoothstep(0.24, 0.90, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
-  float glint = smoothstep(0.72, 0.94, vUv.y);
-  vec3 col = mix(slashInk, slashEdge * 1.65, glint * 0.85 + 0.15 * streak);
-  float alpha = clamp(sweep * blade * streak * (1.15 - slashProgress * 0.55), 0.0, 1.0);
+  float streak = 0.65 + 0.35 * vnoise(vec2(vUv.x * 16.0 - slashTime * 18.0, vUv.y * 5.0));
+  float blade = smoothstep(0.22, 0.90, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
+  float glint = smoothstep(0.70, 0.94, vUv.y);
+  // 6.4.0 Crisp metallic spark flecks crackling along the forged blade arc.
+  float sparkNoise = vnoise(vec2(vUv.x * 42.0 - slashTime * 28.0, vUv.y * 18.0));
+  float sparks = smoothstep(0.78, 0.96, sparkNoise) * smoothstep(0.55, 0.95, vUv.y);
+  vec3 col = mix(slashInk * 0.85, slashEdge * 1.95, glint * 0.88 + 0.12 * streak);
+  col += vec3(1.0, 0.86, 0.52) * sparks * 2.4;
+  float alpha = clamp(sweep * blade * streak * (1.2 - slashProgress * 0.55) + sparks * sweep * 0.6, 0.0, 1.0);
   if (alpha < 0.01) discard;
   outColor = vec4(col, alpha);
 }`;
@@ -487,4 +491,161 @@ void main() {
   if (mask < 0.04) discard;
   vec3 col = mix(inkColor, ringColor * (1.05 + 0.55 * glow), clamp(outer + ticks * 0.8, 0.0, 1.0));
   outColor = vec4(col, clamp(mask * (0.68 + 0.28 * glow), 0.0, 1.0));
+}`;
+
+/** 6.4.0 Swirling 3D-tumbling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
+export const SAKURA_PETALS_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vSeed;
+out float vBacklit;
+void main() {
+  float seed = normal.z;
+  vec3 span = vec3(34.0, 12.5, 34.0);
+  float t = sakuraTime * (0.55 + fract(seed * 7.1) * 0.55);
+  // Sweeping sakura wind gusts with gentle helical cross-swirl and slow downward flutter.
+  vec3 drift = vec3(
+    sin(t * 0.85 + seed * 19.3) * 2.8 + t * 1.45,
+    -t * (1.15 + fract(seed * 3.7) * 0.65) + sin(t * 2.4 + seed * 11.1) * 0.45,
+    cos(t * 0.72 + seed * 29.7) * 2.4 - t * 0.85
+  );
+  vec3 raw = position + drift;
+  vec3 wrapped = mod(raw - sakuraCenter + span * 0.5, span) - span * 0.5;
+  vec3 center = sakuraCenter + vec3(wrapped.x, wrapped.y + 3.2, wrapped.z);
+  // 3D tumbling petal basis so each blossom flutters organically in light instead of flat camera billboards.
+  float yaw = sakuraTime * (1.8 + seed * 2.4) + seed * 17.0;
+  float pitch = sin(sakuraTime * (2.6 + seed * 2.1) + seed * 9.3) * 1.15;
+  vec3 right = vec3(cos(yaw), sin(pitch) * 0.65, sin(yaw));
+  vec3 up = normalize(cross(right, vec3(-sin(yaw) * 0.4, cos(pitch), cos(yaw) * 0.4)));
+  float sz = mix(0.085, 0.165, fract(seed * 13.7));
+  vec3 worldPos = center + right * (normal.x * sz * 1.28) + up * (normal.y * sz);
+  vUv = uv;
+  vSeed = seed;
+  vec3 pN = normalize(cross(right, up));
+  vec3 V = normalize(cameraPosition - worldPos);
+  vBacklit = 0.45 + 0.55 * abs(dot(pN, V));
+  gl_Position = modelViewProjectionMatrix * vec4(worldPos, 1.0);
+}`;
+
+export const SAKURA_PETALS_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vSeed;
+in float vBacklit;
+out vec4 outColor;
+void main() {
+  // Organic notched cherry-blossom petal SDF (tapered base at v=0, soft heart notch at v=1).
+  vec2 p = vUv * 2.0 - 1.0;
+  float widthProfile = mix(0.32, 0.92, smoothstep(-1.0, 0.25, p.y)) * (1.0 - smoothstep(0.55, 1.0, p.y) * 0.45);
+  float notch = smoothstep(0.42, 0.95, p.y) * exp(-pow(p.x * 4.2, 2.0)) * 0.36;
+  float d = length(vec2(p.x / max(widthProfile, 0.08), p.y + notch));
+  if (d > 1.0) discard;
+  float edge = 1.0 - smoothstep(0.76, 1.0, d);
+  vec3 baseBlush = vec3(1.0, 0.90, 0.94);
+  vec3 midSakura = mix(vec3(1.0, 0.62, 0.78), vec3(1.0, 0.74, 0.86), fract(vSeed * 5.3));
+  vec3 tipRose = vec3(0.95, 0.38, 0.62);
+  vec3 col = mix(baseBlush, midSakura, smoothstep(-0.7, 0.35, p.y));
+  col = mix(col, tipRose, smoothstep(0.35, 0.95, p.y) * 0.52);
+  // Warm sunlit evening rim translucency so pink sakura petals pop against indigo kawara rooftops.
+  col *= (0.95 + 0.55 * vBacklit);
+  outColor = vec4(col, edge * sakuraStrength * 0.92);
+}`;
+
+/** 6.4.0 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
+export const SHOJI_WINDOW_VERTEX = /* glsl */ `
+out vec3 vWorld;
+out vec3 vNormal;
+out vec2 vUv;
+void main() {
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normal);
+  vUv = uv;
+  gl_Position = modelViewProjectionMatrix * vec4(position, 1.0);
+}`;
+
+export const SHOJI_WINDOW_FRAGMENT = /* glsl */ `
+in vec3 vWorld;
+in vec3 vNormal;
+in vec2 vUv;
+out vec4 outColor;
+${NOISE}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  // Local tangent frame on the vertical shoji facade for true 3D interior room parallax.
+  vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+  vec3 B = cross(N, T);
+  vec3 vTan = vec3(dot(V, T), dot(V, B), max(dot(V, N), 0.18));
+  float roomDepth = 0.62;
+  vec2 parUv = vUv - (vTan.xy / vTan.z) * (roomDepth * 0.35);
+  // Per-window hash so neighboring pavilions vary warm lantern position & glow warmth.
+  float winSeed = hash21(floor(vWorld.xz * 0.25) + vec2(floor(vWorld.y * 0.4), 3.7));
+  float lanternX = 0.34 + 0.32 * winSeed;
+  float lanternY = 0.52 + 0.18 * fract(winSeed * 5.7);
+  // Hanging glowing paper lantern (andon/chochin) + soft interior silhouette depth behind shoji paper.
+  float dLantern = length((parUv - vec2(lanternX, lanternY)) * vec2(1.0, 0.78));
+  float lanternCore = exp(-pow(dLantern * 4.4, 2.0));
+  float roomGlow = exp(-pow(dLantern * 1.65, 2.0));
+  // Recessed interior shadow silhouette (curved bonsai/bamboo screen shifted by 3D parallax).
+  float screenWave = sin(parUv.x * 16.0 + winSeed * 12.0 + sin(parUv.y * 7.0) * 0.6);
+  float interiorShadow = smoothstep(0.55, 0.85, screenWave) * (1.0 - smoothstep(0.25, 0.88, parUv.y)) * 0.28;
+  // Washi handmade paper fiber texture + subtle warm candle breath.
+  float fiber = 0.90 + 0.10 * fbm(vUv * 18.0 + vec2(winSeed * 9.0, 1.3));
+  float breathe = 0.92 + 0.08 * sin(shojiTime * (2.2 + winSeed * 2.5) + winSeed * 27.0);
+  // Authentic Japanese hinoki cedar kumiko shoji lattice (3 cols x 4 rows + outer frame sash).
+  vec2 grid = abs(fract(vUv * vec2(3.0, 4.0)) - 0.5);
+  float barX = 1.0 - smoothstep(0.42, 0.47, grid.x);
+  float barY = 1.0 - smoothstep(0.43, 0.48, grid.y);
+  float frame = smoothstep(0.055, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 0.945, vUv.x))
+    * smoothstep(0.06, 0.085, vUv.y) * (1.0 - smoothstep(0.915, 0.94, vUv.y));
+  float paneMask = barX * barY * frame;
+  vec3 cedarWood = vec3(0.09, 0.048, 0.028);
+  vec3 warmPaper = mix(vec3(1.0, 0.50, 0.16), vec3(1.0, 0.86, 0.52), clamp(roomGlow * 0.75 + lanternCore * 0.65, 0.0, 1.0));
+  vec3 backlit = warmPaper * (0.48 + 0.95 * roomGlow + 1.35 * lanternCore) * (1.0 - interiorShadow) * fiber * breathe * shojiGlow;
+  vec3 col = mix(cedarWood, backlit, paneMask);
+  // Distance fog fade so distant houses stay cohesive with the evening atmosphere.
+  float dist = length(cameraPosition - vWorld);
+  float fogF = clamp((dist - 85.0) / 260.0, 0.0, 0.82);
+  col = mix(col, vec3(0.28, 0.24, 0.30), fogF);
+  outColor = vec4(col, 1.0);
+}`;
+
+/** 6.4.0 Crisp sparking blade-clash burst (radial metallic spark needles + cross-star katana glint). */
+export const BLADE_CLASH_VERTEX = /* glsl */ `
+out vec2 vUv;
+out float vSeed;
+out float vFade;
+void main() {
+  float seed = normal.z;
+  float p = clamp(clashProgress, 0.0, 1.0);
+  // Radial burst direction encoded in position (unit dir on sphere) + quad corner in normal.xy.
+  vec3 dir = normalize(position + vec3(1e-5));
+  float speed = mix(1.4, 3.6, fract(seed * 7.3));
+  float travel = (1.0 - pow(1.0 - p, 2.2)) * speed;
+  vec3 center = dir * travel;
+  // Align needle quad along radial velocity and perpendicular to camera view.
+  vec3 worldCenter = (modelMatrix * vec4(center, 1.0)).xyz;
+  vec3 toCam = normalize(cameraPosition - worldCenter);
+  vec3 axisL = normalize(mat3(modelMatrix) * dir);
+  vec3 axisW = normalize(cross(toCam, axisL) + vec3(1e-4, 0.0, 0.0));
+  float len = mix(0.28, 0.62, fract(seed * 3.7)) * (1.0 - p * 0.65);
+  float wid = mix(0.022, 0.048, seed) * (1.0 - p * 0.45);
+  vec3 worldPos = worldCenter + axisL * (normal.x * len) + axisW * (normal.y * wid);
+  vUv = uv;
+  vSeed = seed;
+  vFade = (1.0 - smoothstep(0.55, 1.0, p)) * smoothstep(0.0, 0.08, p);
+  gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+}`;
+
+export const BLADE_CLASH_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in float vSeed;
+in float vFade;
+out vec4 outColor;
+void main() {
+  vec2 c = vUv * 2.0 - 1.0;
+  float needle = (1.0 - smoothstep(0.0, 1.0, abs(c.y))) * (1.0 - smoothstep(0.0, 1.0, abs(c.x)));
+  float core = pow(max(needle, 0.0), 1.8);
+  if (core * vFade < 0.01) discard;
+  vec3 goldSpark = mix(vec3(1.0, 0.56, 0.14), vec3(1.0, 0.96, 0.84), core);
+  vec3 col = mix(goldSpark, clashColor * 1.45, step(0.66, vSeed));
+  outColor = vec4(col * 2.4 * core * vFade, clamp(core * vFade, 0.0, 1.0));
 }`;

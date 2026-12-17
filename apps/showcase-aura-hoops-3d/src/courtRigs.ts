@@ -41,6 +41,7 @@ type SierraWaterOptions = AuraWaterOptions & {
   readonly wake?: boolean;
 };
 import { buildManilaFestoonLampNodes, buildProceduralBleacherNodes } from "./art/proceduralModels";
+import { dualBrownstoneFacadeSpec, dualParallaxApartmentWindowSpec } from "./hoopsShaders";
 
 export type CourtId = "rucker" | "venice" | "athens" | "manila" | "shanghai" | "orbit";
 export const COURT_IDS: readonly CourtId[] = ["rucker", "venice", "athens", "manila", "shanghai", "orbit"];
@@ -1013,13 +1014,22 @@ export function courtBackdropNodes(rig: CourtRig): AuraNodeBuilder<AuraSceneNode
   const spec = COURT_BACKDROP[rig.id];
   if (!spec) return [];
   const { blocks, windows, darkWindows } = courtBackdropLayout(rig.id);
-  // Keep >20-instance backdrop pools on material.pbr with clearcoat: 0 so they submit as single-draw hardware instancing.
-  const wallMat = material.pbr({ color: spec.wall, roughness: 0.88, metalness: 0, clearcoat: 0 });
-  const glass = material.pbr({ color: spec.lit ? "#151a24" : spec.window, roughness: 0.1, metalness: 0.52, envMapIntensity: 1.35, clearcoat: 0 });
+  // Paired GLSL 300 es + WGSL coursed brownstone brick walls & 3D parallax apartment interiors (single-draw hardware instancing).
+  const wallMat = material.custom(dualBrownstoneFacadeSpec(String(spec.wall), spec.lit));
+  const glass = material.custom(dualParallaxApartmentWindowSpec(String(spec.window), false, spec.lit));
   const nodes = [
     instances.box({ name: `${rig.id}-walkups`, transforms: blocks, castShadow: false, material: wallMat }) as AuraNodeBuilder<AuraSceneNode>,
     instances.box({ name: `${rig.id}-walkup-glass`, transforms: spec.lit ? darkWindows : [...windows, ...darkWindows], castShadow: false, material: glass }) as AuraNodeBuilder<AuraSceneNode>
   ];
-  if (spec.lit) nodes.push(instances.box({ name: `${rig.id}-walkup-lit`, transforms: windows, castShadow: false, material: material.emissive({ color: "#3a2a14", emissive: spec.window, emissiveIntensity: 1.15 }) }) as AuraNodeBuilder<AuraSceneNode>);
+  if (spec.lit) {
+    nodes.push(
+      instances.box({
+        name: `${rig.id}-walkup-lit`,
+        transforms: windows,
+        castShadow: false,
+        material: material.custom(dualParallaxApartmentWindowSpec(String(spec.window), true, true))
+      }) as AuraNodeBuilder<AuraSceneNode>
+    );
+  }
   return nodes;
 }

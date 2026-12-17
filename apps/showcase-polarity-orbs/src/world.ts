@@ -19,7 +19,6 @@ import { Batch, CORRIDOR_BOUNDS, OPEN_BOUNDS, Slots, scrollFrameZ, type MeshData
 export const ROAD_FRAME_BOUNDS = OPEN_BOUNDS;
 import { hexToLinear, type Rgb } from "../../../examples/shared/runner-kit/look-utils";
 import { flatSpec, shadowSpec, toonSpec, type CustomSpec } from "../../../examples/shared/runner-kit/shaders";
-import { dualEnergyFieldSpec } from "../../showcase-port-shared/dual-shaders";
 import { CONFIG, type PolarityOrbsSim, type PowerupKind } from "./sim";
 import { LINEAR, LOOK, mixRgb } from "./look";
 import {
@@ -34,6 +33,7 @@ import {
   layerScroll,
   plasmaBurstSpec,
   plasmaOrbSpec,
+  reactiveHexShieldSpec,
   sceneSkySpec,
   sceneryGlowSpec,
   sceneryLitSpec
@@ -174,13 +174,7 @@ export function allProgramSpecs(): readonly { readonly name: string; readonly sp
     { name: "flux-arc", spec: fluxArcSpec() },
     {
       name: "energy-shield",
-      spec: dualEnergyFieldSpec({
-        coreColor: LINEAR.mint,
-        edgeColor: [0.75, 1.0, 0.95],
-        pulseSpeed: 3.4,
-        scanScale: 12.0,
-        opacity: 0.52
-      })
+      spec: reactiveHexShieldSpec(LINEAR.mint, [0.75, 1.0, 0.96], 0.62)
     },
     { name: "plasma-burst", spec: plasmaBurstSpec(PLASMA_ATLAS.texture, CYBER_LUT.texture) },
     { name: "toon-tone", spec: toonSpec([1, 1, 1], undefined, [0, 0, 0], true) },
@@ -219,13 +213,7 @@ function dynamicFrom(m: MeshData) {
 }
 
 export function buildWorld(_options: WorldOptions): World {
-  const shieldSpec = dualEnergyFieldSpec({
-    coreColor: LINEAR.mint,
-    edgeColor: [0.75, 1.0, 0.95],
-    pulseSpeed: 3.4,
-    scanScale: 12.0,
-    opacity: 0.52
-  });
+  const shieldSpec = reactiveHexShieldSpec(LINEAR.mint, [0.75, 1.0, 0.96], 0.62);
 
   const builder = scene()
     .background(LOOK.background)
@@ -666,6 +654,8 @@ export function buildWorld(_options: WorldOptions): World {
       let flipStartAngle = 0;
       let flipTargetAngle = 0;
       let flipAngle = 0;
+      let snapArcTimer = 0;
+      let shieldPulse = 0;
       let streamCount = 0;
       let ballModeKey = "";
       let lightKey = "";
@@ -810,12 +800,16 @@ export function buildWorld(_options: WorldOptions): World {
           }
           ringRgb = o.polarity === 1 ? LINEAR.red : LINEAR.blue;
           ringEdge = o.polarity === 1 ? NORTH_EDGE : SOUTH_EDGE;
+          snapArcTimer = 0.28;
+          shieldPulse = 1.0;
           node("shockwave").setUniform?.("baseColor", [...ringRgb]);
           node("shockwave").setUniform?.("edgeColor", [...ringEdge]);
           if (!reducedMotion) {
             spawnBurst(p.x, p.y + 0.12, p.z, 1.85 * p.scale, 0.34, ringRgb);
           }
         }
+        snapArcTimer = Math.max(0, snapArcTimer - dt);
+        shieldPulse = Math.max(0, shieldPulse - dt * 2.8);
         flipT += dt;
         const flipDur = 0.18;
         let hopY = 0;
@@ -896,6 +890,9 @@ export function buildWorld(_options: WorldOptions): World {
         shield.setVisible(o.shieldActive && alive);
         if (o.shieldActive) {
           shield.setPosition(p.x, ballY, p.z).setScale(BALL_RADIUS * 2.65 * o.ballScale * (1 + 0.045 * Math.sin(8 * elapsed)));
+          shield.setUniform?.("uImpactPulse", reducedMotion ? 0 : shieldPulse);
+          const shieldEdge = o.rainbowTimer > 0 ? LINEAR.gold : o.polarity === 1 ? NORTH_EDGE : SOUTH_EDGE;
+          shield.setUniform?.("edgeColor", [...mixRgb([0.75, 1.0, 0.96], shieldEdge, 0.38 + 0.42 * shieldPulse)]);
         }
 
         /* Live +/- polarity badge above hero orb */
@@ -975,6 +972,8 @@ export function buildWorld(_options: WorldOptions): World {
 
         /* Trigger `createFlipbookAtlas("plasma")` polarity-discharge bursts on absorption, shield block, wrong hit & trackside coils */
         if (o.orbsCollected > lastCollected) {
+          snapArcTimer = Math.max(snapArcTimer, 0.24);
+          shieldPulse = Math.max(shieldPulse, 0.72);
           if (!reducedMotion) {
             const burstTone = o.rainbowTimer > 0 ? LINEAR.gold : o.polarity === 1 ? LINEAR.red : LINEAR.blue;
             spawnBurst(p.x, ballY + 0.15, p.z - 0.55, 1.55 + Math.min(0.8, o.mult * 0.12), 0.36, burstTone);
@@ -1069,21 +1068,31 @@ export function buildWorld(_options: WorldOptions): World {
           flipSpellArc?.setVisible(false);
         }
 
-        /* Curved sinusoidal dipole flux arcs during magnet attraction */
+        /* 6.4.0 Branching electric snap arcs: active during magnet pull AND during polarity flips / orb capture chains */
         let count = 0;
-        if (o.magnetTimer > 0) {
-          const arcCore = o.polarity === 1 ? LINEAR.red : LINEAR.blue;
-          const arcEdge = o.polarity === 1 ? NORTH_EDGE : SOUTH_EDGE;
-          node("streams").setUniform?.("coreColor", [...mixRgb(LINEAR.purple, arcCore, 0.45)]);
+        const arcActive = o.magnetTimer > 0 || (snapArcTimer > 0 && !reducedMotion && alive);
+        if (arcActive) {
+          const arcCore = o.rainbowTimer > 0 ? LINEAR.gold : o.polarity === 1 ? LINEAR.red : LINEAR.blue;
+          const arcEdge = o.rainbowTimer > 0 ? ([1, 0.96, 0.72] as Rgb) : o.polarity === 1 ? NORTH_EDGE : SOUTH_EDGE;
+          node("streams").setUniform?.("coreColor", [...(o.magnetTimer > 0 ? mixRgb(LINEAR.purple, arcCore, 0.48) : arcCore)]);
           node("streams").setUniform?.("edgeColor", [...arcEdge]);
+          node("streams").setUniform?.("uAlpha", o.magnetTimer > 0 ? LOOK.magnet.alpha : Math.min(0.95, 0.42 + snapArcTimer * 2.2));
+          const maxRange = o.magnetTimer > 0 ? CONFIG.MAGNET_RADIUS : 9.2;
           for (const orb of simNow.orbs) {
-            if (!orb.active || orb.z >= 0 || (orb.polarity !== o.polarity && o.rainbowTimer <= 0)) continue;
-            const dx = p.x - orb.x, dz = -orb.z;
+            if (!orb.active || orb.z >= 0.4 || (orb.polarity !== o.polarity && o.rainbowTimer <= 0)) continue;
+            const dx = p.x - orb.x, dz = p.z - orb.z;
             const len = Math.hypot(dx, dz);
-            if (len > CONFIG.MAGNET_RADIUS || len < 0.2 || count >= LOOK.magnet.streams) continue;
+            if (len > maxRange || len < 0.25 || count >= LOOK.magnet.streams) continue;
             const yaw = Math.atan2(dx, dz);
             streams.place(count, orb.x + dx / 2, 0.88, orb.z + dz / 2, yaw, 1, 1, len);
             count++;
+          }
+          // On a fresh polarity flip, snap twin lightning bolts sideways to the corridor energy rails if slots remain.
+          if (snapArcTimer > 0.10 && count + 2 <= LOOK.magnet.streams) {
+            const leftDx = p.x - (-DECK_WIDTH * 0.5);
+            const rightDx = p.x - (DECK_WIDTH * 0.5);
+            streams.place(count++, (-DECK_WIDTH * 0.5 + p.x) * 0.5, 0.56, p.z - 0.6, Math.atan2(leftDx, 0.6), 0.75, 0.75, Math.hypot(leftDx, 0.6));
+            streams.place(count++, (DECK_WIDTH * 0.5 + p.x) * 0.5, 0.56, p.z - 0.6, Math.atan2(rightDx, 0.6), 0.75, 0.75, Math.hypot(rightDx, 0.6));
           }
         }
         for (let i = count; i < streamCount; i++) streams.collapse(i);

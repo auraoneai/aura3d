@@ -76,12 +76,12 @@ export function siegeVfxPresets(options: SiegeVfxOptions): Readonly<Record<Siege
   const spec = (name: SiegeVfxName, layers: Layer[]): AuraVfxEffectSpec => ({ name, layers });
   return {
     [SIEGE_VFX.breakWood]: spec(SIEGE_VFX.breakWood, [
-      { type: "emitter", preset: "debris", count: n(12), sprite: "debris-chips", color: "#b67b42", size: [0.08, 0.18] },
-      { type: "emitter", preset: "dust", count: n(9), sprite: "smoke-a", color: "#dfcaa2", size: [0.26, 0.54] }
+      { type: "emitter", preset: "debris", count: n(20), sprite: "debris-chips", color: "#c98b49", size: [0.09, 0.22] },
+      { type: "emitter", preset: "dust", count: n(11), sprite: "smoke-a", color: "#e8d5b0", size: [0.26, 0.56] }
     ]),
     [SIEGE_VFX.breakStone]: spec(SIEGE_VFX.breakStone, [
-      { type: "emitter", preset: "debris", count: n(10), sprite: "debris-chips", color: "#c9c4b8", size: [0.06, 0.15] },
-      { type: "emitter", preset: "dust", count: n(14), sprite: "smoke-b", color: "#d6d1c6", size: [0.32, 0.68] }
+      { type: "emitter", preset: "debris", count: n(18), sprite: "debris-chips", color: "#d1cbbd", size: [0.08, 0.19] },
+      { type: "emitter", preset: "dust", count: n(16), sprite: "smoke-b", color: "#ded9cc", size: [0.34, 0.72] }
     ]),
     [SIEGE_VFX.breakGlass]: spec(SIEGE_VFX.breakGlass, [
       { type: "emitter", preset: "spark", count: n(18), sprite: "spark-streak", color: "#e4f8ff", intensity: 1.7 },

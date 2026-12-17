@@ -6,6 +6,12 @@ import { primitive, primitives } from "./primitives.js";
 import { material } from "./materialTslBridge.js";
 import { defineAuraDynamicGeometry } from "../RootGeometry.js";
 import { planarGeometry, type AuraPlanarShadowOptions } from "./planarShadow.js";
+import {
+  shadowsContact,
+  type AuraWavefrontContactShadowBuilder,
+  type AuraWavefrontContactShadowOptions
+} from "./nextGenLighting.js";
+import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "./virtualShadows.js";
 
 /** Add this world-space mesh at the scene root. Each depth-passing fragment claims its stencil bit once per frame. */
 function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPrimitiveNode> {
@@ -26,31 +32,68 @@ function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPri
   });
 }
 
+export interface AuraLegacyContactShadowOptions {
+  readonly name?: string;
+  readonly position?: AuraVec3;
+  readonly footprint?: readonly [number, number];
+  readonly opacity?: number;
+  readonly color?: AuraColor;
+}
+
+function legacyFootprintContactShadow(options: AuraLegacyContactShadowOptions = {}): AuraNodeBuilder<AuraPrimitiveNode> {
+  const footprint = options.footprint ?? [1.2, 0.72];
+  const pos = options.position ?? ([0, 0.002, 0] as const);
+  return primitives.cylinder({
+    name: options.name ?? "soft footprint contact shadow",
+    material: material.pbr({
+      color: options.color ?? "#02040a",
+      roughness: 0.99,
+      metallic: 0,
+      opacity: Math.min(options.opacity ?? 0.16, 0.18)
+    })
+  })
+    .position(pos[0], Math.min(pos[1], 0.003), pos[2])
+    .scale([footprint[0], 0.0015, footprint[1]]);
+}
+
+function unifiedContactShadow(
+  options: AuraLegacyContactShadowOptions & (
+    | { readonly footprint: readonly [number, number] }
+    | { readonly position: AuraVec3 }
+    | { readonly opacity: number }
+    | { readonly color: AuraColor }
+  )
+): AuraNodeBuilder<AuraPrimitiveNode>;
+function unifiedContactShadow(options?: AuraWavefrontContactShadowOptions): AuraWavefrontContactShadowBuilder;
+function unifiedContactShadow(
+  options: AuraLegacyContactShadowOptions | AuraWavefrontContactShadowOptions = {}
+): AuraNodeBuilder<AuraPrimitiveNode> | AuraWavefrontContactShadowBuilder {
+  if (
+    "footprint" in options ||
+    "position" in options ||
+    "opacity" in options ||
+    "color" in options
+  ) {
+    return legacyFootprintContactShadow(options as AuraLegacyContactShadowOptions);
+  }
+  return shadowsContact(options as AuraWavefrontContactShadowOptions);
+}
+
 export const shadows = {
   planar: planarShadow,
   planarGeometry,
-  /** @deprecated use `decals.blobShadow` (Q-07-1 pending) / `shadows.blobShadow`. */
-  contact: (options: {
-    readonly name?: string;
-    readonly position?: AuraVec3;
-    readonly footprint?: readonly [number, number];
-    readonly opacity?: number;
-    readonly color?: AuraColor;
-  } = {}): AuraNodeBuilder<AuraPrimitiveNode> => {
-    const footprint = options.footprint ?? [1.2, 0.72];
-    const pos = options.position ?? ([0, 0.002, 0] as const);
-    return primitives.cylinder({
-      name: options.name ?? "soft footprint contact shadow",
-      material: material.pbr({
-        color: options.color ?? "#02040a",
-        roughness: 0.99,
-        metallic: 0,
-        opacity: Math.min(options.opacity ?? 0.16, 0.18)
-      })
-    })
-      .position(pos[0], Math.min(pos[1], 0.003), pos[2])
-      .scale([footprint[0], 0.0015, footprint[1]]);
-  },
+  /**
+   * Aura3D 6.4.0 — Wavefront screen-space contact shadows (+ umbra-safe mask & PCSS `onPlane`).
+   * Legacy footprint blob options (`footprint`, `position`, `opacity`, `color`) continue to return
+   * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
+   */
+  contact: unifiedContactShadow,
+  /** Aura3D 6.4.0 — Virtual Shadow Maps (`16k²` clipmap virtual pages with physical LRU cache). */
+  vsm: shadowsVsm,
+  /** Aura3D 6.4.0 — Dynamic screen-coverage multi-light shadow atlas with fail-open budget policy. */
+  atlas: shadowsAtlas,
+  /** Aura3D 6.4.0 — Hardware/compute ray-traced soft area shadows with blue-noise denoiser. */
+  rayTraced: shadowsRayTraced,
   /** Blob footprint shadow — the PRD-02 name for `contact` (C-10). */
   blobShadow: (options: {
     readonly name?: string;

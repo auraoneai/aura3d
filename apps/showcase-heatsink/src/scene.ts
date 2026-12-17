@@ -48,9 +48,11 @@ import { ASPHALT_ROUGHNESS_MEAN, HDRI_BY_ID, luts, textures } from "./aura-asset
 import { DRONE_ORDER, DRONE_SPECS, SCENERY_ANCHORS, type CircuitSpec, type SceneryAnchor } from "./data";
 import { CIRCUIT_LOOKS, rimPosition, sunPosition, type CircuitLook } from "./look";
 import {
+  backlitRainMaterial,
   chevronHeatMaterial,
   contactShadowMaterial,
   moltenMaterial,
+  plasmaSparkMaterial,
   rotorBlurMaterial,
   thrusterPlumeMaterial
 } from "./shaders";
@@ -148,7 +150,9 @@ export const IDS = {
   plasmaBurst: "vfx-plasma-flipbook",
   sparksBurst: "vfx-sparks-flipbook",
   thrusterJetL: "drone-thruster-jet-l",
-  thrusterJetR: "drone-thruster-jet-r"
+  thrusterJetR: "drone-thruster-jet-r",
+  backlitRain: "td-backlit-rain",
+  plasmaSparks: "td-plasma-sparks"
 } as const;
 
 /** HS-20: anchors drawn without a shadow caster (far side towers, emissive holo, checkpoint ring, lava curtain, pickups & hazards). */
@@ -226,7 +230,9 @@ export const INSTANCE_COUNTS = {
   archBatch: 2,
   tunnelBatch: 2,
   towerLBatch: 2,
-  billboardBatch: 2
+  billboardBatch: 2,
+  backlitRain: 44,
+  plasmaSparks: 28
 } as const;
 
 /** Soft contact shadow under each drone: a soft disc on the deck (metres; height above the deck). */
@@ -529,7 +535,27 @@ export function buildThermalDriftScene(options: SceneOptions) {
     instances.custom(buildThrusterPlumeSpec(THRUSTER_PLUME.length / 2, THRUSTER_PLUME.radius), { name: IDS.thrusters, material: thrusterPlumeMaterial(THRUSTER_PLUME.length / 2, reducedMotion), transforms: along(INSTANCE_COUNTS.thrusters, 0, -60, 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.thrusters)),
     instances.box({ name: IDS.rotors, size: [ROTOR_DISC.size, 0.015, ROTOR_DISC.size], material: rotorBlurMaterial(ROTOR_DISC.size / 2, reducedMotion), transforms: along(INSTANCE_COUNTS.rotors, 0, -60, 2), ...unshadowed })
-      .runtime(game.runtimeNode(IDS.rotors))
+      .runtime(game.runtimeNode(IDS.rotors)),
+    // 6.4.0: slanted backlit falling rain curtains (active on wet Megacity rain) + depth-bouncing plasma thruster sparks
+    instances.plane({
+      name: IDS.backlitRain,
+      size: [0.06, 1, 2.2],
+      material: backlitRainMaterial(look.weather === "rain" ? 0.34 : 0, reducedMotion),
+      transforms: Array.from({ length: INSTANCE_COUNTS.backlitRain }, (_, i) => {
+        const lane = ((i * 7) % 11) - 5;
+        const depth = -4 - ((i * 13) % 72);
+        const sideJitter = ((i * 3) % 5) * 0.42 - 0.84;
+        return { position: [lane * 2.1 + sideJitter, 6, depth] as [number, number, number], rotation: [0, 0, -0.14] as [number, number, number] };
+      }),
+      ...unshadowed
+    }).runtime(game.runtimeNode(IDS.backlitRain)),
+    instances.box({
+      name: IDS.plasmaSparks,
+      size: [0.045, 0.045, 0.48],
+      material: plasmaSparkMaterial(),
+      transforms: along(INSTANCE_COUNTS.plasmaSparks, 0, -60, 1),
+      ...unshadowed
+    }).runtime(game.runtimeNode(IDS.plasmaSparks))
   ]);
 
   // Repeated track-side arches, tunnels, iron towers, and holo billboards batched into GPU `instances.custom` pools (always visible -> stable UniformArena slots).

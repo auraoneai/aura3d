@@ -45,8 +45,8 @@ const RELIEF_WGSL = /* wgsl */ `
   let rdet = dot(rdx, rr1);
   N = normalize(abs(rdet) * N - sign(rdet) * (dpdx(rH) * rr1 + dpdy(rH) * rr2) + N * 1e-7);`;
 
-/** `FRAGMENT(tone, stripes)` with dual-lobe clearcoat highlight + milestone world sunTint. */
-export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false): string {
+/** `FRAGMENT(tone, stripes, shadow, relief, runwayGloss)` with dual-lobe clearcoat highlight + glossy skyway reflection. */
+export function toyFragmentWgsl(tone: boolean, stripes = false, shadow = false, relief = false, runwayGloss = false): string {
   return wgslStage(shadow ? [WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"] : [WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `
 fn ramp(d: f32) -> f32 {
   let c = d * 0.5 + 0.5;
@@ -74,17 +74,117 @@ ${stripes ? "  base = mix(aura.u_stripeA, aura.u_stripeB, step(0.5, fract(vWorld
   let ndh = max(dot(N, H), 0.0);
   let coatSpec = (a3dPow(ndh, 68.0) * 0.26 + a3dPow(ndh, 16.0) * 0.06) * aura.u_clearcoat * sunVis;
   let rim = a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-  var c = shoulder(base * lit + aura.u_sunTint * coatSpec + mix(vec3<f32>(1.0, 0.88, 0.76), aura.u_sunTint, 0.45) * rim * aura.u_rimStrength);
+${runwayGloss ? `  let R = reflect(-V, N);
+  let skyRefl = mix(aura.u_fogColor, vec3<f32>(0.68, 0.86, 1.0), smoothstep(0.0, 0.55, max(R.y, 0.0)));
+  let laneSheen = exp(-a3dPow(abs(vWorld.x) / 3.4, 2.0)) * (0.55 + 0.45 * sin(vWorld.z * 0.35));
+  let glossFres = 0.08 + 0.92 * a3dPow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.4);
+  let mirrorSpec = a3dPow(max(dot(N, normalize(vec3<f32>(0.0, 0.45, -1.0) + V)), 0.0001), 96.0) * 0.48 * sunVis;
+  let runwaySpec = skyRefl * glossFres * 0.36 + aura.u_sunTint * (mirrorSpec + coatSpec * 0.85) * (0.75 + 0.25 * laneSheen);
+  var c = shoulder(base * lit + runwaySpec + mix(vec3<f32>(1.0, 0.88, 0.76), aura.u_sunTint, 0.45) * rim * aura.u_rimStrength);` : `  var c = shoulder(base * lit + aura.u_sunTint * coatSpec + mix(vec3<f32>(1.0, 0.88, 0.76), aura.u_sunTint, 0.45) * rim * aura.u_rimStrength);`}
   c = c + aura.u_emissive;
   let d = length(toCam);
   var f = 1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity);
   let low = clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0);
   let fc = mix(aura.u_fogColor, aura.u_fogLow, low);
   f = clamp(max(f, low * 0.08), 0.0, 1.0);
-  a3dWriteSsrMaterial(N, vWorld, mix(0.68, 0.14, clamp(aura.u_clearcoat, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, ${runwayGloss ? "0.06" : "mix(0.68, 0.14, clamp(aura.u_clearcoat, 0.0, 1.0))"});
   return vec4<f32>(mix(c, fc, f), aura.u_alpha);
 }`);
 }
+
+/** Refractive iridescent dichroic architectural glass for morph cutout gate walls (preserves instant hole readability). */
+export const DICHROIC_GATE_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, WGSL_A3D_SHADOW, "#include <a3d_ssr>"], /* wgsl */ `
+@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  var N = normalize(vNormal);
+  let toCam = aura.u_cameraPosition - vWorld;
+  if (dot(N, toCam) < 0.0) { N = -N; }
+  let V = normalize(toCam);
+  let ndv = clamp(dot(N, V), 0.0, 1.0);
+  let fres = a3dPow(max(1.0 - ndv, 0.0001), 2.6);
+
+  // Subtle refractive glass prism interference bands shifting cyan -> rose -> warm gold
+  let phase = (1.0 - ndv) * 6.4 + vWorld.x * 0.42 + vWorld.y * 0.55 + aura.u_time * 0.65;
+  let dichroic = vec3<f32>(
+    0.58 + 0.42 * cos(phase),
+    0.58 + 0.42 * cos(phase + 2.094),
+    0.62 + 0.38 * cos(phase + 4.188)
+  );
+  // Crisp glass bevel ribs & subtle frosted crystalline caustics
+  let caustic = 0.5 + 0.5 * sin(vWorld.x * 4.5 + sin(vWorld.y * 3.8 + aura.u_time * 0.9) * 1.4);
+  let L1 = normalize(vec3<f32>(5.0, 11.0, 7.5));
+  let H = normalize(L1 + V);
+  let sunVis = mix(0.55, 1.0, a3dSunShadowAuto(vWorld, N));
+  let specSharp = a3dPow(max(dot(N, H), 0.0001), 92.0) * 0.72 * sunVis;
+  let specBroad = a3dPow(max(dot(N, H), 0.0001), 18.0) * 0.16 * sunVis;
+
+  // Frosted ivory-pearl architectural glass core keeps red/gold/blue cutout rims unmistakably legible
+  let frostCore = mix(aura.u_baseColor * 0.88, vec3<f32>(0.84, 0.90, 0.98), 0.24 + 0.14 * caustic);
+  let iridSheen = dichroic * (0.24 + 0.76 * fres);
+  var c = shoulder(mix(frostCore, iridSheen, 0.30 + 0.42 * fres) + aura.u_sunTint * (specSharp + specBroad) + dichroic * fres * 0.55);
+  let edgeV = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+  c = c + mix(vec3<f32>(1.0), dichroic, 0.5) * (1.0 - edgeV) * 0.22;
+
+  let d = length(toCam);
+  let f = clamp(1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity), 0.0, 1.0);
+  let fc = mix(aura.u_fogColor, aura.u_fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  a3dWriteSsrMaterial(N, vWorld, 0.08);
+  return vec4<f32>(mix(c, fc, f), 1.0);
+}`);
+
+/** Faceted dispersive crystal pickups (`tokens` batch) with flat-facet sparkle and chromatic prism dispersion. */
+export const CRYSTAL_PICKUP_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_SHOULDER, "#include <a3d_ssr>"], /* wgsl */ `
+@fragment fn fs_main(@location(0) vNormal: vec3<f32>, @location(1) vWorld: vec3<f32>, @location(2) vUv: vec2<f32>, @location(3) vTone: vec3<f32>) -> @location(0) vec4<f32> {
+  let _uv = vUv;
+  let faceN = normalize(cross(dpdx(vWorld), dpdy(vWorld)));
+  var N = normalize(mix(normalize(vNormal), faceN, 0.65));
+  let toCam = aura.u_cameraPosition - vWorld;
+  if (dot(N, toCam) < 0.0) { N = -N; }
+  let V = normalize(toCam);
+  let ndv = clamp(dot(N, V), 0.0, 1.0);
+  let fres = a3dPow(max(1.0 - ndv, 0.0001), 2.5);
+
+  let L1 = normalize(vec3<f32>(5.0, 11.0, 7.5));
+  let L2 = normalize(vec3<f32>(-6.0, 5.0, -4.0));
+  let spec1 = a3dPow(max(dot(N, normalize(L1 + V)), 0.0001), 84.0);
+  let spec2 = a3dPow(max(dot(N, normalize(L2 + V)), 0.0001), 36.0);
+
+  let dispPhase = (1.0 - ndv) * 8.5 + aura.u_time * 2.4 + dot(N, vec3<f32>(3.0, 5.0, 4.0));
+  let prism = vec3<f32>(0.5 + 0.5 * sin(dispPhase), 0.5 + 0.5 * sin(dispPhase + 2.094), 0.5 + 0.5 * sin(dispPhase + 4.188));
+  let core = vTone * (0.68 + 0.55 * max(dot(N, L1), 0.0) + 0.35 * ndv);
+  var c = shoulder(core + prism * fres * 0.85 + aura.u_sunTint * vec3<f32>(1.45, 1.42, 1.38) * (spec1 * 1.15 + spec2 * 0.45) + vTone * fres * 0.55);
+
+  let d = length(toCam);
+  let f = clamp(1.0 - exp(-max(d - aura.u_fogStart, 0.0) * aura.u_fogDensity), 0.0, 1.0);
+  let fc = mix(aura.u_fogColor, aura.u_fogLow, clamp((-vWorld.y - 6.0) / 26.0, 0.0, 1.0));
+  a3dWriteSsrMaterial(N, vWorld, 0.05);
+  return vec4<f32>(mix(c, fc, f), 0.96);
+}`);
+
+/** Expanding liquid-metal chrome shockwave pulse on shape morph & perfect gate pass. */
+export const LIQUID_METAL_PULSE_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+@fragment fn fs_main(@location(0) vUv: vec2<f32>) -> @location(0) vec4<f32> {
+  let p = vUv * 2.0 - vec2<f32>(1.0);
+  let r = length(p);
+  let a = atan2(p.y, p.x);
+  let t = clamp(aura.u_progress, 0.0, 1.0);
+  let life = (1.0 - t) * (1.0 - t);
+
+  // Liquid mercury wave crest with organic metallic ripples
+  let wobble = 0.032 * sin(a * 7.0 + aura.u_time * 9.0) + 0.018 * cos(a * 11.0 - aura.u_time * 13.0);
+  let ringR = 0.16 + t * 0.78 + wobble;
+  let mainRing = exp(-a3dPow((r - ringR) * 14.0, 2.0));
+  let innerRipple = exp(-a3dPow((r - max(0.06, ringR - 0.16)) * 16.0, 2.0)) * 0.65;
+
+  // Iridescent chrome liquid-metal specular banding
+  let chromePhase = (r - ringR) * 18.0 + a * 2.0 - aura.u_time * 6.0;
+  let mercury = mix(vec3<f32>(0.78, 0.86, 0.96), vec3<f32>(1.45, 1.48, 1.55), 0.5 + 0.5 * sin(chromePhase * 2.2));
+  let irid = vec3<f32>(0.55 + 0.45 * cos(chromePhase), 0.55 + 0.45 * cos(chromePhase + 2.094), 0.55 + 0.45 * cos(chromePhase + 4.188));
+  let col = mix(mercury, mix(irid, aura.u_tintColor * 1.4, 0.55), 0.45) * (1.15 + 0.55 * mainRing);
+
+  let mask = 1.0 - smoothstep(0.86, 1.0, r);
+  let alpha = clamp((mainRing * 1.1 + innerRipple) * life * mask, 0.0, 0.95);
+  return vec4<f32>(col, alpha);
+}`);
 
 export const SKY_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct SkyVarying {

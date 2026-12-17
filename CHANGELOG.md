@@ -1,8 +1,30 @@
 # Changelog
 
-Version: 6.3.2
+Version: 6.4.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## [6.4.0] - 2026-12-17
+
+Aura3D 6.4.0 ships **26 major built-in WebGPU/WebGL2 engine systems** (18 frontier visual, world, physics & workflow systems + 8 Unreal Engine 5-class browser pillars), a **botanical multi-leaflet alpha-cutout `world.tree` foliage overhaul**, a brand-new **Live 60 FPS WebGPU 4-Toggle Directing Stage** (`/apps/directing-stage/`, zero external GLBs), and an **anti-slop visual reinvention across all 40 live routes** (`36` showcase games + `3` core showpieces + Directing Stage) — all verified on real Apple Metal-3 WebGPU with **`0` console errors**, **`0` 4xx/5xx**, and a **`33.53 KB gz` minimal WebGL2 startup (`0 B` WASM, smaller than 6.3.2's `34.84 KB gz`)**:
+
+- **18 Core 6.4.0 Visual, World, Physics & CLI Systems (`WP-01`..`WP-17`, `WP-20`):**
+  - **FFT Ocean & Wave Optics (`world.water`, `OceanFftCompute.ts`):** WebGPU radix-2 Stockham compute FFT heightfield + folding-crest foam, `world.underwater()` biome optics (god rays, suspended plankton, thermal plumes), and `world.stylizedWater()` (`ghibli | wind-waker | cel-foam`).
+  - **Interactive Weather & Living Ecosystems:** Height-map occluded rain & wet-lens streaks (`effects.rain`, `effects.lensRain`), persistent snow accumulation (`world.snow`), branching lightning (`effects.lightning`), GPU boids flocks (`world.flock`), VAT/octahedral GPU crowds (`world.crowd`, `instances.impostor`), aeolian sand ripples & wind-swaying wildflower meadows (`world.dunes`, `world.meadow`).
+  - **Procedural Architecture, Cities, Interiors & Space:** Zero-photo parallax interior rooms (`surfaces.parallaxRoom`), procedural road/city blocks (`world.city`), neon/LED signage (`surfaces.neonSign`), Bruneton ringed planetary atmospheres & relativistic lensing (`sky.planet`, `effects.gravitationalLens`), and real-time SDF Marching Cubes terrain/sculpting (`world.sdfMesh`).
+  - **Active Ragdoll, Procedural IK, GPU Soft Bodies & Volumetric Audio:** Spring-driven active ragdolls (`physics.activeRagdoll`), 2-bone/FABRIK procedural IK rigs (`animation.proceduralIk`), GPU XPBD soft-body & cable harnesses (`physics.xpbdCable`), FFT audio-reactive drivers (`audio.reactive`), stylized NPR/pixel-art 3D looks (`looks.npr`, `looks.pixelArt3D`, `looks.edinburgh`), and standalone CLI commands (`aura3d assets compress`, `assets terrain`, `render take`, `build --standalone`, `studio`).
+- **8 Browser UE5-Class Engine Pillars (`UE5-01`..`UE5-08`):**
+  - **Browser Virtualized Meshlet LOD & Hi-Z Occlusion (`rendering/virtualMesh`):** Meshlet DAG clustering, screen-space error LOD selection, and GPU Hi-Z occlusion culling.
+  - **Virtual Shadow Maps & Contact RT Shadows (`shadows/VirtualShadowMap.ts`):** Clipmap page table allocation, shadow cache invalidation, and screen-space contact shadows.
+  - **Composable PCG Biome Graph (`world/pcg/PcgBiomeGraph.ts`):** Deterministic slope/altitude/noise/spline scatter pipelines for rocks, flora, and props.
+  - **Interactive Viewport Studio & AST Writeback (`studio/ViewportStudio.ts`):** Live scene outliner, transform gizmos, and source-location metadata bindings.
+  - **Pure-TS Motion Matching & ARKit-52 FaceRig (`animation/MotionMatching.ts`, `FaceRig.ts`):** Trajectory-matching pose search and 52-blendshape facial retargeting.
+  - **Pure-TS NavMesh, ORCA Crowds & Game AI (`ai/NavMeshAndCrowds.ts`):** Zero-WASM navigation mesh pathfinding, funnel smoothing, and ORCA local collision avoidance.
+  - **Raytraced Acoustics & MetaSounds Node Graph (`audio/AcousticsAndMetaSounds.ts`):** Early-reflection acoustic occlusion/reverb probes and modular Web Audio synthesis graphs.
+  - **Deterministic Multiplayer Replication & Rollback (`net/MultiplayerReplication.ts`):** Snapshot delta compression, client-side prediction, and input rollback reconciliation.
+- **Botanical `world.tree` Foliage Overhaul ([ProceduralTreeGenerator.ts](packages/rendering/src/world/vegetation/ProceduralTreeGenerator.ts)):** Replaced faceted blocky blob canopies with true alpha-cutout multi-leaflet SDF foliage cards (oak, pine, aspen, maple, sakura, palm, birch) with backlit subsurface scattering, wind flutter, and matching alpha-tested shadow depth.
+- **Live 60 FPS WebGPU 4-Toggle Directing Stage ([apps/directing-stage/](apps/directing-stage/)):** New zero-GLB showpiece highland gorge with a curved 5-arch stone viaduct, backlit waterfall, botanical trees, 10k wildflower meadow, rover exploration (`WASD`), and real-time `Low Sun/Lantern`, `Clear/Rain`, `Still/Gust`, and `Close/High/Orbit` switches running at `61 fps` on Apple Metal-3 WebGPU.
+- **40/40 Live App Visual Reinvention & Pixel Audit:** Rebuilt materials, shaders (paired GLSL ES 3.00 + WebGPU WGSL), sky/lighting balance, botanical trees, parallax interiors, wet roads, and visual effects across all 36 showcase games and 3 core showpieces (`The Bellkeeper's Walk`, `Ember Courier`, `Vesper GT`, `Relay Workcell`, `Ramayan`, `Aura Links 3D`, plus all 30 remaining games) — fixing `Pip's Big Leap` WGSL reserved-word pipeline errors, `Aura FC 3D` WebGPU `@location(12)` instancing validation, `Aura Links 3D` far-clipping, `Thermal Drift` megacity shaders, `Serpentine Sky Run` / `Apex Overdrive` / `Grid Dispatch` lighting balance, and refreshing all 40 showcase cards & social OG artwork.
 
 ## [6.3.2] - 2026-12-16
 

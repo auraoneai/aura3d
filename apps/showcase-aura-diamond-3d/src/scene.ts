@@ -15,6 +15,7 @@ type SierraWaterOptions = AuraWaterOptions & {
 };
 import { GU47_CONTACT_SHADOWS, PARK_LOOKS, TURF_NORMAL_SCALE, lookPlan, parkPracticals, type DiamondLookPlan, type DiamondLookVariant, type DiamondSkyMode, type DiamondTier } from "../art/look";
 import { baseballSeamTextures, batWoodTexture, flipbookAtlasSpec, ivyBrickTexture, turfTextures } from "./turfTextures";
+import { ballparkTurfShaderSpec, lunarNebulaSkyShaderSpec } from "./diamondShaders";
 import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { boardTexture } from "./boardTexture";
 import { windowTexture } from "./windowTexture";
@@ -202,30 +203,50 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
   const nodes: any[] = [];
   const gu47 = ctx.variant === "gu47";
   const turf = PARK_LOOKS[park.id].turf;
-  // GU47 DIA-M1 + WP-03: mown-turf physical sheen plane (checkerboard mowing mask + 2 m grass blade normals + fiber sheen)
-  // and damp-vs-dry raked clay; without a DOM (unit tests) the materials fall back cleanly to plain colour.
+  // GU47 DIA-M1 + 6.4.0: MLB broadcast alternating mowed ballpark turf shader (paired GLSL 300 es + WGSL with real PCSS sun shadows)
+  // on grass parks, neutral regolith PBR on Lunar, and raked warm-sienna infield dirt (albedo rake grain + normal + roughness maps).
+  const lookRow = PARK_LOOKS[park.id];
+  const elRad = (lookRow.sun.elevationDeg * Math.PI) / 180;
+  const azRad = (lookRow.sun.azimuthDeg * Math.PI) / 180;
+  const parkSunDir: readonly [number, number, number] = [
+    Math.cos(elRad) * Math.sin(azRad),
+    Math.sin(elRad),
+    Math.cos(elRad) * Math.cos(azRad)
+  ];
   const tex = gu47 ? turfTextures() : null;
   const grassSheenColor = park.id === "dome" ? "#6ec0f0" : park.id === "lunar" ? "#8c95b0" : park.id === "canyon" ? "#a8986c" : "#89ba68";
   const grass = gu47
-    ? material.physical({
-        color: tex ? turf.stripe : turf.grass,
-        roughness: 0.88,
-        metallic: 0,
-        sheen: 0.42,
-        sheenRoughness: 0.54,
-        sheenColor: grassSheenColor,
-        ...(tex ? { texture: tex.mowMask as any, normal: tex.bladeNormal as any, normalScale: turf.normalScale?.grass ?? TURF_NORMAL_SCALE.grass } : {})
-      })
+    ? park.id !== "lunar"
+      ? material.custom(
+          ballparkTurfShaderSpec({
+            grassHex: turf.grass,
+            stripeHex: turf.stripe,
+            sheenHex: grassSheenColor,
+            sunDir: parkSunDir,
+            sunHex: lookRow.sun.color,
+            isNight: NIGHT_LOOK[park.id]
+          })
+        )
+      : material.physical({
+          color: tex ? turf.stripe : turf.grass,
+          roughness: 0.88,
+          metallic: 0,
+          sheen: 0.42,
+          sheenRoughness: 0.54,
+          sheenColor: grassSheenColor,
+          ...(tex ? { texture: tex.mowMask as any, normal: tex.bladeNormal as any, normalScale: turf.normalScale?.grass ?? TURF_NORMAL_SCALE.grass } : {})
+        })
     : material.pbr({ color: park.grass, roughness: 0.94 });
   const grassAlt = material.pbr({ color: park.grassAlt, roughness: 0.94 });
-  const clayClearcoat = park.id === "skyline" ? 0.24 : 0.09;
+  const clayClearcoat = park.id === "skyline" ? 0.24 : 0.06;
   const dirt = gu47
     ? material.physical({
         color: turf.clay,
-        roughness: turf.clayRoughness ?? 0.86,
+        roughness: turf.clayRoughness ?? 0.88,
         metallic: 0,
         clearcoat: clayClearcoat,
-        clearcoatRoughness: 0.56,
+        clearcoatRoughness: 0.62,
+        ...(tex ? { texture: tex.clayColor as any } : {}),
         ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
           ? { normal: tex.clayNormal as any, normalScale: turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay, roughnessMap: tex.clayRoughness as any }
           : {})
@@ -234,10 +255,11 @@ export function buildFieldNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
   const moundDirt = gu47
     ? material.physical({
         color: turf.clay,
-        roughness: Math.max(0.48, (turf.clayRoughness ?? 0.86) - 0.14),
+        roughness: Math.max(0.54, (turf.clayRoughness ?? 0.88) - 0.12),
         metallic: 0,
-        clearcoat: clayClearcoat + 0.07,
-        clearcoatRoughness: 0.48,
+        clearcoat: clayClearcoat + 0.06,
+        clearcoatRoughness: 0.52,
+        ...(tex ? { texture: tex.clayColor as any } : {}),
         ...(tex && (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) > 0
           ? { normal: tex.clayNormal as any, normalScale: (turf.normalScale?.clay ?? TURF_NORMAL_SCALE.clay) * 1.15, roughnessMap: tex.clayRoughness as any }
           : {})
@@ -500,7 +522,7 @@ export function buildStandsNodes(park: ParkSpec, ctx: DiamondSceneContext = DEFA
         castShadow: false,
         receiveShadow: true,
         transforms: allTransforms.map((t) => ({ position: t.position, rotation: t.rotation, scale: [0.85, 0.85, 0.85] as Vec3 }))
-      })
+      }).runtime(game.runtimeNode("meshy-stand-fans"))
     );
     const archSpots = [-34, -18, 18, 34].map((ax) => ({
       position: [ax, 0, -96] as Vec3,
@@ -856,6 +878,18 @@ export function buildParkExtras(park: ParkSpec, ctx: DiamondSceneContext = DEFAU
       break;
     }
     case "lunar": {
+      if (gu47) {
+        nodes.push(
+          primitives.sphere({
+            name: "lunar-nebula-sky-dome",
+            size: [880, 880, 880],
+            params: { widthSegments: 32, heightSegments: 20 },
+            castShadow: false,
+            receiveShadow: false,
+            material: material.custom(lunarNebulaSkyShaderSpec())
+          } as any).position(0, 0, -40)
+        );
+      }
       nodes.push(
         createLunarEarthNode([-30, 66, -260]),
         idolSet("lunarRover") ? idolFitPiece(idolSet("lunarRover")!, "lunar-rover", [-17, 0, 9], 0.8, IDOL_SET_FIT.lunarRover, true) : createLunarRoverNode([-17, 0, 9], 0.8),

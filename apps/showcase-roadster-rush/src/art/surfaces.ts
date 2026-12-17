@@ -36,14 +36,14 @@ export const CONCRETE_REPEAT: readonly [number, number] = [95, 1];
 export function asphaltMaterial(): ReturnType<typeof material.pbr> {
   const scale = ASPHALT_REPEAT;
   return material.pbr({
-    color: "#2a2f3b",
+    color: "#1e232e",
     roughness: Math.max(ASPHALT_MIN_MICRO_ROUGHNESS, ASPHALT_ROUGHNESS),
     metalness: 0.02,
     clearcoat: 0,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.24,
     texture: surfaces.apexAsphaltColor,
     normal: surfaces.apexAsphaltNormal,
-    normalScale: 0.56,
+    normalScale: 0.62,
     roughnessMap: surfaces.apexAsphaltRoughness,
     texTransforms: { baseColor: { scale }, normal: { scale }, metallicRoughness: { scale } }
   });
@@ -64,9 +64,9 @@ export function concreteMaterial(): ReturnType<typeof material.pbr> {
 }
 
 /**
- * Paired GLSL 3.00 + WGSL wet-shoulder & tire-polished wheel-rut micro-roughness specular glaze (`road-wet-ruts`).
- * Models 10 polished wheel ruts across the 5 lanes (roughness ~0.20 in ruts vs ~0.66 coarse aggregate between ruts) plus
- * coastal-mist damp shoulders outside +-8.8 m, catching both the low golden-hour sun ribbon and cobalt twilight dome.
+ * Paired GLSL 3.00 + WGSL non-repeating damp tarmac micro-roughness, wheel-rut sheen & subtle hero taillight halation.
+ * Models 10 tire-polished wheel ruts across the 5 lanes plus coastal-mist damp patches & subtle crimson taillight
+ * halation reflected behind the hero roadster, with strict specular AA and zero orange sunlight glare.
  */
 const RUT_VERTEX = /* glsl */ `
 out vec3 vW;
@@ -93,29 +93,42 @@ void main() {
   float rutMask = exp(-pow((abs(laneCenterDist) - 0.76) / 0.34, 2.0)) * inRoad;
   float shoulderWet = smoothstep(8.4, 9.6, abs(vDeckX)) * (1.0 - smoothstep(10.3, 10.7, abs(vDeckX)));
   float worldZ = vW.z + roadScrollZ;
-  float aggregate = a3dValueNoise(vec2(vDeckX * 3.4, worldZ * 0.85));
-  float patchWet = smoothstep(0.38, 0.78, a3dValueNoise(vec2(vDeckX * 0.42, worldZ * 0.055)));
-  float polish = a3dSaturate(rutMask * (0.68 + 0.32 * patchWet) + shoulderWet * (0.55 + 0.45 * patchWet));
+  // Non-repeating domain-warped multi-scale damp tarmac aggregate
+  vec2 warp = vec2(a3dValueNoise(vec2(vDeckX * 0.27, worldZ * 0.041)), a3dValueNoise(vec2(vDeckX * 0.31 + 11.3, worldZ * 0.053))) * 1.65;
+  float aggFine = a3dValueNoise(vec2(vDeckX * 5.2, worldZ * 1.35) + warp);
+  float aggMid = a3dValueNoise(vec2(vDeckX * 1.45 - 7.1, worldZ * 0.24) + warp * 0.6);
+  float aggregate = aggFine * 0.58 + aggMid * 0.42;
+  float patchWet = smoothstep(0.34, 0.76, a3dValueNoise(vec2(vDeckX * 0.38, worldZ * 0.048) + warp * 0.4));
+  float polish = a3dSaturate(rutMask * (0.66 + 0.34 * patchWet) + shoulderWet * (0.52 + 0.48 * patchWet) + patchWet * 0.14 * inRoad);
   float dist = length(cameraPosition - vW);
-  // Specular AA: clamp micro-roughness >= 0.24 and widen roughness with screen-space footprint to kill grazing sun speckles
+  // Specular AA: clamp micro-roughness >= 0.24 and widen roughness with screen-space footprint to kill grazing glare
   float footprint = length(fwidth(vW.xz));
   float aaRough = a3dSaturate(footprint * 0.22 + smoothstep(14.0, 95.0, dist) * 0.24);
-  float rough = clamp(max(0.24, mix(0.68, 0.28, polish)) + aaRough * 0.34, 0.24, 0.92);
+  float rough = clamp(max(0.24, mix(0.68, 0.26, polish)) + aaRough * 0.34, 0.24, 0.92);
 
   vec3 v = a3dSafeNormalize(cameraPosition - vW, vec3(0.0, 0.2, 1.0));
-  float normalTilt = (aggregate - 0.5) * 0.018 * (1.0 - polish * 0.65) * (1.0 - smoothstep(10.0, 60.0, dist));
+  float normalTilt = (aggregate - 0.5) * 0.024 * (1.0 - polish * 0.60) * (1.0 - smoothstep(10.0, 65.0, dist));
   vec3 n = a3dSafeNormalize(vec3(normalTilt, 1.0, 0.0), vec3(0.0, 1.0, 0.0));
   vec3 l = a3dSafeNormalize(rutSunDir, vec3(0.0, 0.14, -0.99));
   vec3 h = a3dSafeNormalize(v + l, vec3(0.0, 1.0, 0.0));
   float specExp = mix(14.0, 62.0, 1.0 - rough);
   float energyNorm = (specExp + 8.0) / 70.0;
-  float sunSpec = pow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * rutSunGain;
+  float sunSpec = pow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.12 + 0.64 * polish) * rutSunGain;
   float fresnel = pow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.04 + 0.14 * polish);
-  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 0.045);
+  vec3 skyCol = a3dSrgbToLinear(rutSkyColor) * fresnel * (0.045 + 0.15 * polish) * (0.85 + 0.30 * aggregate);
+  vec3 sunCol = a3dSrgbToLinear(rutSunColor) * min(sunSpec, 0.030);
 
-  float fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
-  vec3 glaze = (skyCol + sunCol) * fade * polish;
+  // Subtle dual-lamp crimson taillight halation cast softly onto the damp tarmac behind the hero roadster
+  float dxL = (vW.x - (heroRoadPos.x - 0.68)) / 0.85;
+  float dxR = (vW.x - (heroRoadPos.x + 0.68)) / 0.85;
+  float dzBehind = vW.z - (heroRoadPos.z + 1.95);
+  float zFalloff = smoothstep(-1.4, 0.4, dzBehind) * exp(-max(dzBehind, 0.0) * 0.38);
+  float groundProximity = 1.0 - smoothstep(0.15, 2.6, max(heroRoadPos.y, 0.0));
+  float tailHalation = (exp(-(dxL * dxL)) + exp(-(dxR * dxR))) * zFalloff * groundProximity * (0.55 + 0.45 * polish) * heroTailBoost;
+  vec3 tailBounce = vec3(0.82, 0.06, 0.04) * tailHalation * 0.19;
+
+  float fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(1.8, 7.0, dist);
+  vec3 glaze = (skyCol + sunCol) * fade * polish + tailBounce * (1.0 - smoothstep(32.0, 75.0, dist));
   outColor = vec4(a3dFinite(glaze), 1.0);
 }`;
 
@@ -143,28 +156,39 @@ const RUT_WGSL_FRAGMENT = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR], /* wgsl
   let rutMask = exp(-(dRut * dRut)) * inRoad;
   let shoulderWet = smoothstep(8.4, 9.6, abs(vDeckX)) * (1.0 - smoothstep(10.3, 10.7, abs(vDeckX)));
   let worldZ = vW.z + aura.u_roadScrollZ;
-  let aggregate = a3dValueNoise2(vec2<f32>(vDeckX * 3.4, worldZ * 0.85));
-  let patchWet = smoothstep(0.38, 0.78, a3dValueNoise2(vec2<f32>(vDeckX * 0.42, worldZ * 0.055)));
-  let polish = a3dSaturate(rutMask * (0.68 + 0.32 * patchWet) + shoulderWet * (0.55 + 0.45 * patchWet));
+  let warp = vec2<f32>(a3dValueNoise2(vec2<f32>(vDeckX * 0.27, worldZ * 0.041)), a3dValueNoise2(vec2<f32>(vDeckX * 0.31 + 11.3, worldZ * 0.053))) * 1.65;
+  let aggFine = a3dValueNoise2(vec2<f32>(vDeckX * 5.2, worldZ * 1.35) + warp);
+  let aggMid = a3dValueNoise2(vec2<f32>(vDeckX * 1.45 - 7.1, worldZ * 0.24) + warp * 0.6);
+  let aggregate = aggFine * 0.58 + aggMid * 0.42;
+  let patchWet = smoothstep(0.34, 0.76, a3dValueNoise2(vec2<f32>(vDeckX * 0.38, worldZ * 0.048) + warp * 0.4));
+  let polish = a3dSaturate(rutMask * (0.66 + 0.34 * patchWet) + shoulderWet * (0.52 + 0.48 * patchWet) + patchWet * 0.14 * inRoad);
   let dist = length(aura.u_cameraPosition - vW);
   let footprint = length(fwidth(vW.xz));
   let aaRough = a3dSaturate(footprint * 0.22 + smoothstep(14.0, 95.0, dist) * 0.24);
-  let rough = clamp(max(0.24, mix(0.68, 0.28, polish)) + aaRough * 0.34, 0.24, 0.92);
+  let rough = clamp(max(0.24, mix(0.68, 0.26, polish)) + aaRough * 0.34, 0.24, 0.92);
 
   let v = a3dSafeNormalize3(aura.u_cameraPosition - vW, vec3<f32>(0.0, 0.2, 1.0));
-  let normalTilt = (aggregate - 0.5) * 0.018 * (1.0 - polish * 0.65) * (1.0 - smoothstep(10.0, 60.0, dist));
+  let normalTilt = (aggregate - 0.5) * 0.024 * (1.0 - polish * 0.60) * (1.0 - smoothstep(10.0, 65.0, dist));
   let n = a3dSafeNormalize3(vec3<f32>(normalTilt, 1.0, 0.0), vec3<f32>(0.0, 1.0, 0.0));
   let l = a3dSafeNormalize3(aura.u_rutSunDir, vec3<f32>(0.0, 0.14, -0.99));
   let h = a3dSafeNormalize3(v + l, vec3<f32>(0.0, 1.0, 0.0));
   let specExp = mix(14.0, 62.0, 1.0 - rough);
   let energyNorm = (specExp + 8.0) / 70.0;
-  let sunSpec = a3dPow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.14 + 0.72 * polish) * aura.u_rutSunGain;
+  let sunSpec = a3dPow(max(dot(n, h), 0.0), specExp) * energyNorm * (0.12 + 0.64 * polish) * aura.u_rutSunGain;
   let fresnel = a3dPow(1.0 - a3dSaturate(dot(n, v)), 4.0);
-  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.04 + 0.14 * polish);
-  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 0.045);
+  let skyCol = a3dSrgbToLinear(aura.u_rutSkyColor) * fresnel * (0.045 + 0.15 * polish) * (0.85 + 0.30 * aggregate);
+  let sunCol = a3dSrgbToLinear(aura.u_rutSunColor) * min(sunSpec, 0.030);
 
-  let fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(2.0, 8.0, dist);
-  let glaze = (skyCol + sunCol) * fade * polish;
+  let dxL = (vW.x - (aura.u_heroRoadPos.x - 0.68)) / 0.85;
+  let dxR = (vW.x - (aura.u_heroRoadPos.x + 0.68)) / 0.85;
+  let dzBehind = vW.z - (aura.u_heroRoadPos.z + 1.95);
+  let zFalloff = smoothstep(-1.4, 0.4, dzBehind) * exp(-max(dzBehind, 0.0) * 0.38);
+  let groundProximity = 1.0 - smoothstep(0.15, 2.6, max(aura.u_heroRoadPos.y, 0.0));
+  let tailHalation = (exp(-(dxL * dxL)) + exp(-(dxR * dxR))) * zFalloff * groundProximity * (0.55 + 0.45 * polish) * aura.u_heroTailBoost;
+  let tailBounce = vec3<f32>(0.82, 0.06, 0.04) * tailHalation * 0.19;
+
+  let fade = (1.0 - smoothstep(85.0, 215.0, dist)) * smoothstep(1.8, 7.0, dist);
+  let glaze = (skyCol + sunCol) * fade * polish + tailBounce * (1.0 - smoothstep(32.0, 75.0, dist));
   return vec4<f32>(a3dFinite3(glaze), 1.0);
 }`);
 
@@ -177,7 +201,9 @@ export function asphaltRutSpec(): CustomSpec {
       rutSkyColor: { type: "vec3", value: [0.18, 0.36, 0.78] },
       rutSunColor: { type: "vec3", value: [1.0, 0.58, 0.26] },
       rutSunDir: { type: "vec3", value: [0.08, 0.14, -0.987] },
-      rutSunGain: { type: "f32", value: 0.010 }
+      rutSunGain: { type: "f32", value: 0.008 },
+      heroRoadPos: { type: "vec3", value: [0, 0, -1.15] },
+      heroTailBoost: { type: "f32", value: 0.68 }
     },
     transparent: true,
     depthWrite: false,

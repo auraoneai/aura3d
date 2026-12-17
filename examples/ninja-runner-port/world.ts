@@ -11,7 +11,8 @@
  */
 import { attachRootRenderSource, camera, cameras, effects, geometry, instances, material, primitives, scene, texture, type AuraApp, type TypedGLBActor } from "@aura3d/engine";
 import { groundFrame, laneOffset, smooth, COURSE_LENGTH } from "./course";
-import { auraSpec, ballSpec, fallsSpec, flameSpec, particleSpec, skySpec, slashSpec, solidSpec, sparksSpec, threatRingSpec, waterSpec } from "./materials";
+import { auraSpec, ballSpec, bladeClashSpec, fallsSpec, flameSpec, particleSpec, sakuraPetalsSpec, shojiWindowSpec, skySpec, slashSpec, solidSpec, sparksSpec, threatRingSpec, waterSpec } from "./materials";
+import { PROP_MANIFEST, type PropId } from "./assets/props/manifest";
 import { buildFallsCascade, buildRouteGroups, buildSheet, buildTownFloor, buildWater, type FallsLayer } from "./meshes";
 import { hexLinear, type Rgb } from "./palette";
 import { LAYERS, buildProceduralCourseAccents, buildScenery, cameraEye, type LayerSpec, type ModelSink, type ShapeId, type SurfaceKey } from "./scenery";
@@ -662,6 +663,34 @@ export function buildWorld(options: WorldOptions): World {
     attributes: { tone: { itemSize: 3, data: f32(new Array(PARTICLES * 3).fill(1)) }, aSize: { itemSize: 1, data: f32(new Array(PARTICLES).fill(0)) }, aAlpha: { itemSize: 1, data: f32(new Array(PARTICLES).fill(0)) } }
   }), { name: "particles", material: material.custom(particleSpec()) }).runtime({ id: "particles" }));
 
+  // 6.4.0 Swirling pink sakura petals drifting across Japanese rooftops & village street (1 draw, paired GLSL+WGSL).
+  builder.add(geometry.custom(buildSakuraPetalsGeometry(high ? 220 : 120), {
+    name: "sakura-petals",
+    material: material.custom(sakuraPetalsSpec()),
+    castShadow: false,
+    receiveShadow: false
+  }).runtime({ id: "sakura-petals" }));
+
+  // 6.4.0 Glowing backlit 3D parallax shoji lantern windows on village machiya & rooftop pavilions (1 merged static draw).
+  const shojiGeo = buildShojiParallaxWindows(modelSink);
+  if (shojiGeo) {
+    builder.add(geometry.custom(shojiGeo, {
+      name: "shoji-parallax-windows",
+      material: material.custom(shojiWindowSpec()),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "shoji-parallax-windows" }));
+  }
+
+  // 6.4.0 Crisp sparking katana blade-clash radial needle burst (paired GLSL+WGSL, triggered on strikes/parries/slices).
+  builder.add(geometry.custom(buildBladeClashGeometry(26), {
+    name: "blade-clash-burst",
+    position: [0, -500, 0],
+    material: material.custom(bladeClashSpec()),
+    castShadow: false,
+    receiveShadow: false
+  }).runtime({ id: "blade-clash-burst" }));
+
   const lanternIndex = indexLanterns(lanternSpots);
   if (evening) {
     // NR-16: soft light cones under the four gate lanterns (+4 draws, additive, no depth write); `?cones=0` drops them.
@@ -688,6 +717,153 @@ function buildSliceTargetGeometry() {
     normals: new Float32Array(box.normals),
     uvs: new Float32Array(box.uvs),
     indices: new Uint32Array(box.indices)
+  });
+}
+
+/** 6.4.0 Single-draw swirling pink sakura petal cloud wrapping around the runner across village & rooftops. */
+function buildSakuraPetalsGeometry(count: number) {
+  const rng = seededRandom(6421);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const quad: readonly (readonly [number, number, number, number])[] = [
+    [-1, -1, 0, 0],
+    [1, -1, 1, 0],
+    [1, 1, 1, 1],
+    [-1, 1, 0, 1]
+  ];
+  for (let i = 0; i < count; i++) {
+    const px = (rng() - 0.5) * 34;
+    const py = rng() * 12.5;
+    const pz = (rng() - 0.5) * 34;
+    const seed = rng();
+    const base = i * 4;
+    for (const [cx, cy, u, v] of quad) {
+      positions.push(px, py, pz);
+      normals.push(cx, cy, seed);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return geometry.dynamic({
+    positions: f32(positions),
+    normals: f32(normals),
+    uvs: f32(uvs),
+    indices: Uint32Array.from(indices),
+    bounds: { min: [-1200, -60, -3200], max: [1200, 180, 400] }
+  });
+}
+
+/** 6.4.0 Single-draw merged backlit 3D parallax shoji lantern windows mounted onto machiya houses & rooftop pavilions. */
+function buildShojiParallaxWindows(modelSink: ModelSink) {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pushQuad = (
+    cx: number, cy: number, cz: number,
+    tx: number, tz: number,
+    nx: number, nz: number,
+    w: number, h: number
+  ): void => {
+    const hw = w * 0.5, hh = h * 0.5;
+    const base = positions.length / 3;
+    const corners: readonly (readonly [number, number, number, number])[] = [
+      [-hw, -hh, 0, 0],
+      [hw, -hh, 1, 0],
+      [hw, hh, 1, 1],
+      [-hw, hh, 0, 1]
+    ];
+    for (const [lx, ly, u, v] of corners) {
+      positions.push(cx + tx * lx, cy + ly, cz + tz * lx);
+      normals.push(nx, 0, nz);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const buildingIds: readonly PropId[] = ["houseA", "houseB", "houseC", "houseD", "teahouse", "tower"];
+  for (const id of buildingIds) {
+    const list = modelSink[id];
+    if (!list || list.length === 0) continue;
+    const m = PROP_MANIFEST[id];
+    const isPavilion = id === "teahouse" || id === "tower";
+    for (const p of list) {
+      const W = p.scale[0] * m.size[0];
+      const H = p.scale[1] * m.size[1];
+      const D = p.scale[2] * m.size[2];
+      const nx = Math.sin(p.yaw);
+      const nz = Math.cos(p.yaw);
+      const tx = Math.cos(p.yaw);
+      const tz = -Math.sin(p.yaw);
+      const front = D * (isPavilion ? 0.42 : 0.44);
+      const winW = Math.min(isPavilion ? 2.3 : 1.55, W * (isPavilion ? 0.46 : 0.34));
+      const winH = Math.min(isPavilion ? 1.5 : 1.25, H * 0.21);
+      // Lower & upper story street-facing shoji windows.
+      if (isPavilion) {
+        pushQuad(p.position[0] + nx * front, p.position[1] + H * 0.34, p.position[2] + nz * front, tx, tz, nx, nz, winW, winH);
+        pushQuad(p.position[0] + nx * front, p.position[1] + H * 0.61, p.position[2] + nz * front, tx, tz, nx, nz, winW * 0.92, winH * 0.92);
+        // Flanking pavilion side shoji lanterns so rooftop pavilions glow from every approach angle.
+        const sideDist = W * 0.42;
+        for (const sgn of [-1, 1] as const) {
+          const snx = tx * sgn, snz = tz * sgn;
+          const stx = -nx * sgn, stz = -nz * sgn;
+          pushQuad(p.position[0] + snx * sideDist, p.position[1] + H * 0.56, p.position[2] + snz * sideDist, stx, stz, snx, snz, Math.min(1.9, D * 0.42), winH * 0.9);
+        }
+      } else {
+        const bayOff = W * 0.20;
+        pushQuad(p.position[0] + nx * front - tx * bayOff, p.position[1] + H * 0.32, p.position[2] + nz * front - tz * bayOff, tx, tz, nx, nz, winW, winH);
+        pushQuad(p.position[0] + nx * front + tx * bayOff, p.position[1] + H * 0.32, p.position[2] + nz * front + tz * bayOff, tx, tz, nx, nz, winW, winH);
+        if (H > 6.5) {
+          pushQuad(p.position[0] + nx * front, p.position[1] + H * 0.58, p.position[2] + nz * front, tx, tz, nx, nz, winW * 1.15, winH * 0.92);
+        }
+      }
+    }
+  }
+  if (positions.length === 0) return null;
+  return geometry.define({
+    positions: f32(positions),
+    normals: f32(normals),
+    uvs: f32(uvs),
+    indices: Uint32Array.from(indices)
+  });
+}
+
+/** 6.4.0 Radial spark-needle burst geometry for crisp katana blade-clash sparks. */
+function buildBladeClashGeometry(count: number) {
+  const rng = seededRandom(6427);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const quad: readonly (readonly [number, number, number, number])[] = [
+    [-1, -1, 0, 0],
+    [1, -1, 1, 0],
+    [1, 1, 1, 1],
+    [-1, 1, 0, 1]
+  ];
+  for (let i = 0; i < count; i++) {
+    const theta = rng() * Math.PI * 2;
+    const u = rng() * 2 - 1;
+    const r = Math.sqrt(Math.max(0, 1 - u * u));
+    const dx = r * Math.cos(theta);
+    const dy = u * 0.85 + 0.15;
+    const dz = r * Math.sin(theta);
+    const seed = rng();
+    const base = i * 4;
+    for (const [cx, cy, uu, vv] of quad) {
+      positions.push(dx, dy, dz);
+      normals.push(cx, cy, seed);
+      uvs.push(uu, vv);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return geometry.dynamic({
+    positions: f32(positions),
+    normals: f32(normals),
+    uvs: f32(uvs),
+    indices: Uint32Array.from(indices),
+    bounds: { min: [-5, -5, -5], max: [5, 5, 5] }
   });
 }
 
@@ -838,16 +1014,18 @@ function bindRuntime(
     const posH = node(`sliced-half-${idx}-pos`);
     const negH = node(`sliced-half-${idx}-neg`);
     try {
+      const toFloatUvs = (uvs: typeof sliced.positive.uvs): Float32Array | undefined =>
+        uvs instanceof Float32Array ? uvs : Array.isArray(uvs) ? new Float32Array(uvs.flat() as number[]) : undefined;
       posH.setGeometry?.({
         positions: sliced.positive.positions,
         normals: sliced.positive.normals,
-        uvs: sliced.positive.uvs,
+        uvs: toFloatUvs(sliced.positive.uvs),
         indices: sliced.positive.indices
       });
       negH.setGeometry?.({
         positions: sliced.negative.positions,
         normals: sliced.negative.normals,
-        uvs: sliced.negative.uvs,
+        uvs: toFloatUvs(sliced.negative.uvs),
         indices: sliced.negative.indices
       });
     } catch { /* optional on mock handle */ }
@@ -871,7 +1049,20 @@ function bindRuntime(
   const sparkBursts: FlipBurst[] = Array.from({ length: FLIPBOOK_POOL }, () => ({ left: 0, x: 0, y: -500, z: 0 }));
   const smokeBursts: FlipBurst[] = Array.from({ length: FLIPBOOK_POOL }, () => ({ left: 0, x: 0, y: -500, z: 0 }));
   let sparkHead = 0, smokeHead = 0;
+  let clashAge = 99;
+  const clashDuration = 0.34;
+  const triggerBladeClash = (wx: number, wy: number, wz: number, cyan = false): void => {
+    const ch = app.nodes.get("blade-clash-burst");
+    if (!ch) return;
+    clashAge = 0;
+    ch.setVisible(true);
+    ch.setPosition(wx, wy, wz);
+    ch.setUniform?.("clashProgress", 0.02);
+    ch.setUniform?.("clashColor", cyan ? [0.42, 0.92, 1.0] : [1.0, 0.58, 0.22]);
+  };
+  app.nodes.get("blade-clash-burst")?.setVisible(false);
   const fireSparkFlipbook = (wx: number, wy: number, wz: number): void => {
+    triggerBladeClash(wx, wy, wz, false);
     if (!evening) return;
     const slotIdx = sparkHead; sparkHead = (sparkHead + 1) % FLIPBOOK_POOL;
     const b = sparkBursts[slotIdx]!;
@@ -1122,6 +1313,31 @@ function bindRuntime(
       const flames = node("spirit-flames");
       flames.setUniform?.("flameTime", time);
       flames.setUniform?.("runnerS", s);
+      // 6.4.0 Update swirling sakura petals, glowing backlit shoji windows & sparking blade-clash burst.
+      const sakuraNode = app.nodes.get("sakura-petals");
+      if (sakuraNode) {
+        sakuraNode.setUniform?.("sakuraTime", options.reducedMotion ? time * 0.35 : time);
+        sakuraNode.setUniform?.("sakuraCenter", [heroHeadingFrame.x, heroHeadingFrame.y, heroHeadingFrame.z]);
+        sakuraNode.setUniform?.("sakuraStrength", options.reducedMotion ? 0.55 : 1.0);
+      }
+      const shojiNode = app.nodes.get("shoji-parallax-windows");
+      if (shojiNode) {
+        const curLook = lookAtDistance(s);
+        shojiNode.setUniform?.("shojiTime", time);
+        shojiNode.setUniform?.("shojiGlow", evening ? 1.15 + curLook.lanterns * 0.95 : 0.72);
+      }
+      if (clashAge < clashDuration) {
+        clashAge += animDt;
+        const ch = app.nodes.get("blade-clash-burst");
+        if (ch) {
+          if (clashAge >= clashDuration) {
+            ch.setVisible(false);
+            ch.setPosition(0, -500, 0);
+          } else {
+            ch.setUniform?.("clashProgress", clashAge / clashDuration);
+          }
+        }
+      }
 
       /* events -> particles, pickups, flipbook blade sparks, smoke-step dust & katana slash arcs */
       for (const ev of events) {

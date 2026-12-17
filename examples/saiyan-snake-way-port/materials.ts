@@ -14,13 +14,13 @@ import {
   AURA_FRAGMENT, AURA_VERTEX, BLOB_FRAGMENT, BLOB_VERTEX, BOOST_GATE_FRAGMENT, BOOST_GATE_VERTEX,
   FLAG_INSTANCED_FRAGMENT, FLAG_INSTANCED_VERTEX, FLAT_FRAGMENT, FLAT_VERTEX, FLIPBOOK_FRAGMENT, FLIPBOOK_VERTEX,
   GLOW_FRAGMENT, GLOW_INSTANCED_FRAGMENT, GLOW_INSTANCED_VERTEX, GLOW_VERTEX, ISLAND_INSTANCED_FRAGMENT, ISLAND_INSTANCED_VERTEX,
-  ROAD_FRAGMENT, ROAD_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX
+  ROAD_FRAGMENT, ROAD_VERTEX, SKY_FLOCK_FRAGMENT, SKY_FLOCK_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX, WARP_STREAKS_FRAGMENT, WARP_STREAKS_VERTEX
 } from "./shaders";
 import {
   AURA_FRAGMENT_WGSL, AURA_VERTEX_WGSL, BLOB_FRAGMENT_WGSL, BLOB_VERTEX_WGSL, BOOST_GATE_FRAGMENT_WGSL, BOOST_GATE_VERTEX_WGSL,
   FLAG_INSTANCED_FRAGMENT_WGSL, FLAG_INSTANCED_VERTEX_WGSL, FLAT_FRAGMENT_WGSL, FLAT_VERTEX_WGSL, FLIPBOOK_FRAGMENT_WGSL, FLIPBOOK_VERTEX_WGSL,
   GLOW_FRAGMENT_WGSL, GLOW_INSTANCED_FRAGMENT_WGSL, GLOW_INSTANCED_VERTEX_WGSL, GLOW_VERTEX_WGSL, ISLAND_INSTANCED_FRAGMENT_WGSL, ISLAND_INSTANCED_VERTEX_WGSL,
-  ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL
+  ROAD_FRAGMENT_WGSL, ROAD_VERTEX_WGSL, SKY_FLOCK_FRAGMENT_WGSL, SKY_FLOCK_VERTEX_WGSL, SKY_FRAGMENT_WGSL, SKY_VERTEX_WGSL, SOLID_FRAGMENT_WGSL, SOLID_VERTEX_WGSL, WARP_STREAKS_FRAGMENT_WGSL, WARP_STREAKS_VERTEX_WGSL
 } from "./shaders-wgsl";
 
 /**
@@ -302,6 +302,30 @@ export const flipbookSpec = (
   };
 };
 
+export const skyFlockSpec = (): CustomSpec => ({
+  glsl: { vertex: SKY_FLOCK_VERTEX, fragment: SKY_FLOCK_FRAGMENT },
+  wgsl: { vertex: SKY_FLOCK_VERTEX_WGSL, fragment: SKY_FLOCK_FRAGMENT_WGSL },
+  uniforms: {
+    flockTime: { type: "f32", value: 0 }
+  },
+  side: "double"
+});
+
+export const warpStreaksSpec = (): CustomSpec => ({
+  glsl: { vertex: WARP_STREAKS_VERTEX, fragment: WARP_STREAKS_FRAGMENT },
+  wgsl: { vertex: WARP_STREAKS_VERTEX_WGSL, fragment: WARP_STREAKS_FRAGMENT_WGSL },
+  uniforms: {
+    warpTime: { type: "f32", value: 0 },
+    warpIntensity: { type: "f32", value: 0 },
+    warpCoreColor: { type: "color3", value: [...hexLinear(0xf2fff8)] },
+    warpEdgeColor: { type: "color3", value: [...hexLinear(0x6de8dc)] }
+  },
+  side: "double",
+  transparent: true,
+  depthWrite: false,
+  blending: "additive"
+});
+
 /** Every distinct program the app draws with, for the GLSL compile test. */
 export function allProgramSpecs(): { name: string; spec: CustomSpec }[] {
   const c = hexLinear;
@@ -317,6 +341,8 @@ export function allProgramSpecs(): { name: string; spec: CustomSpec }[] {
     { name: "flat", spec: flatSpec(c(PALETTE.kiCore), 0.4) },
     { name: "blob", spec: blobSpec(1.6, 0.5) },
     { name: "boost-gate", spec: boostGateSpec() },
-    { name: "flipbook", spec: flipbookSpec() }
+    { name: "flipbook", spec: flipbookSpec() },
+    { name: "sky-flock", spec: skyFlockSpec() },
+    { name: "warp-streaks", spec: warpStreaksSpec() }
   ];
 }

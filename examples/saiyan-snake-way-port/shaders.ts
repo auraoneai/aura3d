@@ -275,28 +275,29 @@ void main() {
     float dither = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
     if (nearClear < dither) discard;
     float tuft = cfbm3(vWorld.xz * 0.042 + vec2(cloudTime * 0.018, -cloudTime * 0.009));
-    vec3 Ns = normalize(N + vec3(tuft - 0.5, 0.18 * tuft, 0.5 - tuft) * 0.38);
+    float finePuff = cn(vWorld.xz * 0.11 + vec2(-cloudTime * 0.025, cloudTime * 0.014));
+    vec3 Ns = normalize(N + vec3(tuft - 0.5, 0.24 * tuft + 0.10 * finePuff, 0.5 - tuft) * 0.44);
     float facing = clamp(abs(dot(Ns, V)), 0.0, 1.0);
-    float optDepth = mix(0.32, 1.95, facing) * (0.74 + 0.36 * tuft);
-    float beerMs = exp(-optDepth * 0.82) + 0.36 * exp(-optDepth * 0.28);
-    float powder = 1.0 - 0.82 * exp(-optDepth * 2.25);
-    float beerPowder = 1.65 * beerMs * powder;
+    float optDepth = mix(0.28, 1.85, facing) * (0.72 + 0.36 * tuft);
+    float beerMs = exp(-optDepth * 0.78) + 0.42 * exp(-optDepth * 0.26);
+    float powder = 1.0 - 0.80 * exp(-optDepth * 2.25);
+    float beerPowder = 1.72 * beerMs * powder;
     float cosTheta = clamp(dot(-V, L), -1.0, 1.0);
-    float gF = 0.76;
+    float gF = 0.74;
     float gB = -0.24;
     float hgF = (1.0 - gF * gF) / (12.5663706 * pow(max(1.0 + gF * gF - 2.0 * gF * cosTheta, 0.04), 1.5));
     float hgB = (1.0 - gB * gB) / (12.5663706 * pow(max(1.0 + gB * gB - 2.0 * gB * cosTheta, 0.04), 1.5));
-    float hg = mix(hgB, hgF, 0.72);
-    float crown = smoothstep(-0.52, 0.72, Ns.y + (tuft - 0.5) * 0.35);
+    float hg = mix(hgB, hgF, 0.68);
+    float crown = smoothstep(-0.46, 0.74, Ns.y + (tuft - 0.48) * 0.42 + (finePuff - 0.5) * 0.16);
     float sunWrap = clamp(dot(Ns, L) * 0.5 + 0.5, 0.0, 1.0);
-    float lit = clamp(crown * (0.36 + 0.64 * sunWrap) * (0.78 + 0.36 * tuft), 0.0, 1.0);
-    vec3 body = mix(islandDark * 0.84, cloudMid, smoothstep(0.06, 0.64, lit));
-    body = mix(body, islandLit, smoothstep(0.42, 0.94, lit));
+    float lit = clamp(crown * (0.42 + 0.58 * sunWrap) * (0.82 + 0.34 * tuft), 0.0, 1.0);
+    vec3 body = mix(islandDark * 0.88, cloudMid, smoothstep(0.05, 0.56, lit));
+    body = mix(body, islandLit, smoothstep(0.38, 0.90, lit));
     float rim = pow(1.0 - facing, 2.0);
-    vec3 silver = islandSunColor * (min(hg, 3.0) * 0.38 + beerPowder * rim * 0.68) * (0.35 + 0.65 * sunWrap);
-    vec3 bounce = mix(islandFogColor, islandSunColor, 0.32) * smoothstep(0.25, -0.75, Ns.y) * 0.24;
+    vec3 silver = islandSunColor * (min(hg, 2.4) * 0.30 + beerPowder * rim * 0.58) * (0.40 + 0.60 * sunWrap);
+    vec3 bounce = mix(islandFogColor, cloudMid, 0.45) * smoothstep(0.25, -0.75, Ns.y) * 0.28;
     vec3 col = body + silver + bounce;
-    float fog = clamp(max(fogAmount(dist * 0.88), vTint.r * 0.65), 0.0, 0.94);
+    float fog = clamp(max(fogAmount(dist * 0.84), vTint.r * 0.60), 0.0, 0.92);
     outColor = vec4(mix(col, islandFogColor, fog), 1.0);
   }
 }`;
@@ -339,13 +340,13 @@ void main() {
   // along the ground away from the sun (blobCast metres long), darker at the feet and fading toward its tip.
   if (blobCast > 0.0) {
     float t = clamp(dot(v, blobDir), 0.0, blobCast);
-    float r = length(v - blobDir * t) / (blobRadius * mix(0.42, 0.62, t / blobCast));
+    float r = length(v - blobDir * t) / (blobRadius * mix(0.36, 0.56, t / blobCast));
     float k = t / blobCast;
-    float castA = (1.0 - smoothstep(0.55, 1.0, r)) * mix(1.0, 0.45, k * k);
-    float feet = 1.0 - smoothstep(0.0, 0.55, length(v) / blobRadius);
-    // GU47 phase 4 (rubric: contact shadows): a tight dark core right under the feet grounds the runner
-    float core = 1.0 - smoothstep(0.0, 0.2, length(v) / blobRadius);
-    a = min(1.0, max(castA, feet) * blobAlpha + core * 0.35);
+    float castA = (1.0 - smoothstep(0.42, 0.96, r)) * mix(1.0, 0.40, k * k);
+    float feet = 1.0 - smoothstep(0.08, 0.50, length(v) / blobRadius);
+    // Crisp high-contrast contact occlusion core directly beneath the runner's boots
+    float core = 1.0 - smoothstep(0.04, 0.26, length(v) / blobRadius);
+    a = min(0.94, max(castA, feet) * (blobAlpha * 1.12) + core * 0.48);
   }
   if (a < 0.01) discard;
   outColor = vec4(blobShade, a);
@@ -629,18 +630,18 @@ vec3 scriptSky(vec3 dir, float sd) {
   float airmass = exp(-dy * 5.8);
   float bandW = exp(-dy * 9.0);
   float miePhase = mix(skyHg(cosSun, -0.24), skyHg(cosSun, 0.78), 0.72);
-  col = mix(col, skyBand, bandW * (0.35 + 0.65 * pow(sd, 3.0)));
-  col += skyBand * min(miePhase, 3.2) * 0.14 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * skyMoon);
+  col = mix(col, skyBand, bandW * (0.28 + 0.52 * pow(sd, 3.0)));
+  col += skyBand * min(miePhase, 2.2) * 0.085 * (0.3 + 0.7 * airmass) * (1.0 - 0.8 * skyMoon);
   /* Subtle high-altitude cirrus veil catching backlit forward scatter */
   vec2 cuv = dir.xz / (dy + 0.24) * vec2(0.55, 1.35) + vec2(skyTime * 0.0025, -skyTime * 0.0012);
-  float cirrus = smoothstep(0.54, 0.86, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
-  vec3 cirrusCol = mix(cloudMid, cloudLit, 0.45 + 0.55 * pow(sd, 2.0)) + skySunDisc * min(miePhase, 2.5) * 0.18 * (1.0 - skyMoon);
-  col = mix(col, cirrusCol, cirrus * 0.24 * (1.0 - 0.72 * skyMoon));
+  float cirrus = smoothstep(0.52, 0.84, cfbm3(cuv * 2.4)) * smoothstep(0.06, 0.28, dy) * (1.0 - smoothstep(0.62, 0.92, dy));
+  vec3 cirrusCol = mix(cloudMid, cloudLit, 0.52 + 0.48 * pow(sd, 2.0)) + skySunDisc * min(miePhase, 1.8) * 0.10 * (1.0 - skyMoon);
+  col = mix(col, cirrusCol, cirrus * 0.28 * (1.0 - 0.72 * skyMoon));
   float disc = smoothstep(0.99955, 0.99975, sd);
-  float corona = pow(sd, 90.0) * 0.9 + pow(sd, 12.0) * 0.25;
+  float corona = pow(sd, 110.0) * 0.65 + pow(sd, 16.0) * 0.14;
   // moon: pale disc with soft maria; no corona, a cold halo
   float maria = 0.82 + 0.18 * cn(dir.xy * 900.0);
-  vec3 sunCol = mix(skySunDisc * 3.0, skySunDisc * 1.6 * maria, skyMoon);
+  vec3 sunCol = mix(skySunDisc * 2.2, skySunDisc * 1.6 * maria, skyMoon);
   col += skySunDisc * corona * skyCorona * (1.0 - 0.7 * skyMoon);
   col += skySunDisc * pow(sd, 400.0) * 0.6 * skyMoon;
   col = mix(col, sunCol, disc);
@@ -797,4 +798,98 @@ void main() {
   vec3 base = texel.rgb * flipTint;
   vec3 graded = mix(base, sampleStripLut16(base) * 1.45, lutMix);
   outColor = vec4(graded, a);
+}`;
+
+/** 6.4.0 Soaring sky bird flock (48 gliding/flapping celestial cranes & swallows above the rolling sky ribbon). */
+export const SKY_FLOCK_VERTEX = /* glsl */ `
+#define A3D_REQUIRES_VERTEX_NORMAL 1
+out vec2 vBirdUv;
+out float vBirdTint;
+void main() {
+  // position = local orbit anchor around runner; normal = (wingSpanSigned, chordOffset, seed)
+  float seed = normal.z;
+  float t = flockTime;
+  float ph = seed * 6.2831853;
+  float orbitR = 14.0 + fract(seed * 7.13) * 26.0;
+  float speed = 0.28 + fract(seed * 4.71) * 0.22;
+  float a = t * speed + ph;
+  // Soaring lazy thermal figure-8 arcs flanking the sky ribbon
+  vec3 center = position + vec3(
+    cos(a) * orbitR * 0.55,
+    sin(a * 1.7 + ph) * 3.4,
+    sin(a) * orbitR * 0.85
+  );
+  vec2 vel = vec2(-sin(a) * orbitR * 0.55, cos(a) * orbitR * 0.85);
+  float yaw = atan(vel.x, vel.y + 1e-4);
+
+  // Rhythmic wingbeat with soaring glide intervals
+  float glideGate = smoothstep(-0.2, 0.4, sin(t * 0.65 + ph * 2.0));
+  float flap = sin(t * (6.2 + fract(seed * 9.3) * 2.8) + ph * 4.0) * (0.34 + 0.52 * glideGate);
+  float span = abs(normal.x);
+  float side = normal.x >= 0.0 ? 1.0 : -1.0;
+  float lift = sin(flap) * span * 0.88;
+  vec3 localW = vec3(side * span * cos(flap * 0.55), lift, normal.y);
+
+  float cy = cos(yaw);
+  float sy = sin(yaw);
+  vec3 rotW = vec3(localW.x * cy + localW.z * sy, localW.y, -localW.x * sy + localW.z * cy);
+
+  vBirdUv = uv;
+  vBirdTint = 0.82 + 0.18 * sin(flap);
+  gl_Position = modelViewProjectionMatrix * vec4(center + rotW, 1.0);
+}`;
+
+export const SKY_FLOCK_FRAGMENT = /* glsl */ `
+in vec2 vBirdUv;
+in float vBirdTint;
+out vec4 outColor;
+void main() {
+  // vBirdUv.x = 0 at body spine -> 1 at wingtip; vBirdUv.y = 0 trailing edge -> 1 leading edge
+  float tipTaper = 1.0 - smoothstep(0.18, 0.96, vBirdUv.x);
+  float chordMid = 0.55 - vBirdUv.x * 0.24;
+  float halfChord = 0.12 + 0.34 * tipTaper;
+  float wingMask = 1.0 - smoothstep(halfChord * 0.82, halfChord, abs(vBirdUv.y - chordMid));
+  float bodyMask = (1.0 - smoothstep(0.05, 0.13, vBirdUv.x)) * (1.0 - smoothstep(0.28, 0.48, abs(vBirdUv.y - 0.52)));
+  float mask = max(wingMask, bodyMask);
+  if (mask < 0.25) discard;
+  // Crisp sunlit snowy crane plumage with dark slate wingtips for clean sky readability
+  vec3 plumage = mix(vec3(0.96, 0.98, 1.0), vec3(0.14, 0.20, 0.34), smoothstep(0.68, 0.96, vBirdUv.x));
+  outColor = vec4(plumage * vBirdTint, mask);
+}`;
+
+/** 6.4.0 Boost speed warp streaks streaming around the outer peripheral frame during high-speed runs & Surge. */
+export const WARP_STREAKS_VERTEX = /* glsl */ `
+#define A3D_REQUIRES_VERTEX_NORMAL 1
+out vec2 vStreakUv;
+out float vStreakFade;
+void main() {
+  // position = radial tube ring center (x, y, zBase); normal = (thicknessOffset, alongSign, seed)
+  float seed = normal.z;
+  float speed = 58.0 + fract(seed * 11.7) * 44.0;
+  float span = 96.0;
+  float zRun = mod(position.z + warpTime * speed + seed * span, span) - span * 0.72;
+  float streakLen = (3.8 + fract(seed * 7.3) * 4.2) * (0.65 + warpIntensity * 1.15);
+
+  vec2 radial = normalize(position.xy + vec2(1e-4, 0.0));
+  vec2 tangent = vec2(-radial.y, radial.x);
+  float halfW = 0.035 + fract(seed * 5.9) * 0.035;
+  vec3 p = vec3(position.xy + tangent * (normal.x * halfW), zRun + normal.y * streakLen);
+
+  vStreakUv = uv;
+  float zFade = smoothstep(-span * 0.72, -span * 0.50, zRun) * (1.0 - smoothstep(8.0, 22.0, zRun));
+  vStreakFade = zFade * warpIntensity;
+  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
+}`;
+
+export const WARP_STREAKS_FRAGMENT = /* glsl */ `
+in vec2 vStreakUv;
+in float vStreakFade;
+out vec4 outColor;
+void main() {
+  float across = 1.0 - abs(vStreakUv.x * 2.0 - 1.0);
+  float along = smoothstep(0.0, 0.25, vStreakUv.y) * (1.0 - smoothstep(0.65, 1.0, vStreakUv.y));
+  float a = pow(max(across, 0.0), 1.8) * along * vStreakFade * 0.72;
+  if (a < 0.01) discard;
+  vec3 col = mix(warpEdgeColor, warpCoreColor, smoothstep(0.35, 0.95, across * along));
+  outColor = vec4(col, a);
 }`;

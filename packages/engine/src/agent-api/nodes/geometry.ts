@@ -36,6 +36,7 @@ import type { geometry as GeometryJSONType } from "@aura3d/assets/runtime";
 const GEOMETRY_JSON_LOADERS_KEY = Symbol.for("aura3d.assets.geometryJsonLoaders");
 import { lazyNamespace } from "../lazyNamespace.js";
 import { geometrySliceSolid } from "./combatAndPhysicsFx.js";
+import { geometryImpactCrumple } from "./directingPack.js";
 
 
 export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
@@ -331,7 +332,9 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   setDrawRange: (source: AuraCustomGeometrySpec, start: number, count: number): AuraCustomGeometrySpec =>
     setAuraGeometryDrawRange(source, start, count),
   /** Exact plane mesh slicing with ear-clipped planar interior cap UVs (MIT `blendi/slice-anything`). */
-  sliceSolid: geometrySliceSolid
+  sliceSolid: geometrySliceSolid,
+  /** Aura3D 6.4.0 — Real-time impact crumple vertex deformation with normal recomputation & wear masks. */
+  impactCrumple: geometryImpactCrumple
 } as const));
 
 function splitAuraGeometryGroups(

@@ -184,19 +184,20 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     // white; belfast_sunset_puresky then read as a grey-pink overcast under the haar (blind panel 0-3 vs 4.6.2:
     // "heavy grey-white fog, muddy, grass desaturated"). Blind-panel fix: the kloppenheim_06 pure sky (blue sky, low
     // cold sun, peak 19.6 at 4.9 deg elevation, brightest texel u 0.612 = 57.8 deg in the engine frame).
-    // 6.0 uplift (round 3): the HDRI lights the course but is no longer drawn; the 6.0 frame of the drawn pure sky read as a
-    // flat grey overcast. The authored cold-sunrise gradient (lookRig COURSE_SKY_GRADIENTS) is the visible sky.
-    hdri: { id: "kloppenheim_06_puresky", intensity: 0.72, drawn: false, sunAzimuthInHdriDeg: 57.8, want2k: false },
-    sun: { azimuthDeg: 95, elevationDeg: 22 },
-    key: { color: "#ffdf9e", intensity: 5.75, colorTemperatureK: 4400 },
-    rim: { color: "#ffd088", intensity: 0.56, azimuthDeg: 268 },
-    exposureEv: 0.22,
-    background: "#1c62c4",
-    fog: { color: "#9ec8ee", mode: "height", near: 185, far: 580, density: 0.00024, maxOpacity: 0.035, heightDensity: 0.0007, heightFalloff: 0.28, heightReference: 0 },
+    // 6.4 broadcast uplift (iter 2): bright, luminous, cheerful PGA golden-morning sunlight — 0.78 clear coastal HDRI fill,
+    // warm golden key sun (rendered at 26 deg elevation in lookRig so fairway, rough & golfer glow with crisp long shadows),
+    // cool sky rim, zero gloom or neon washout.
+    hdri: { id: "kloppenheim_06_puresky", intensity: 0.78, drawn: false, sunAzimuthInHdriDeg: 57.8, want2k: false },
+    sun: { azimuthDeg: 95, elevationDeg: 12 },
+    key: { color: "#ffd896", intensity: 3.1, colorTemperatureK: 4200 },
+    rim: { color: "#9dc8f0", intensity: 0.44, azimuthDeg: 275 },
+    exposureEv: -0.02,
+    background: "#2068c8",
+    fog: { color: "#a8d2f4", mode: "height", near: 210, far: 680, density: 0.00018, maxOpacity: 0.04, heightDensity: 0.0005, heightFalloff: 0.32, heightReference: 0 },
     godRays: null,
-    grade: { contrast: 1.22, saturation: 1.28, temperature: 0.06, tint: 0 },
-    bloom: { intensity: 0.38, threshold: 1.05, scatter: 0.64 },
-    vignette: { intensity: 0.14, color: "#0d1a22" },
+    grade: { contrast: 1.14, saturation: 1.14, temperature: -0.02, tint: 0 },
+    bloom: { intensity: 0.26, threshold: 1.1, scatter: 0.56 },
+    vignette: { intensity: 0.1, color: "#0e1d2b" },
     grain: null,
     accent: "#4fd6a0",
     palette: ["#5f7d6a", "#c4cfd6", "#d6c39a"],
@@ -210,18 +211,18 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     place: "parkland maples over still ponds",
     timeOfDay: "warm late afternoon",
     base: "golden-hour",
-    hdri: { id: "autumn_field_puresky", intensity: 0.62, drawn: true, sunAzimuthInHdriDeg: 53.6, want2k: true },
+    hdri: { id: "autumn_field_puresky", intensity: 0.44, drawn: true, sunAzimuthInHdriDeg: 53.6, want2k: true },
     sun: { azimuthDeg: 235, elevationDeg: 30 },
-    // GU47 phase 4 (shadows): stronger sun over a dimmer sky, as St Auroras
-    key: { color: "#ffc58a", intensity: 3.9, colorTemperatureK: 3900 },
-    rim: { color: "#9db7d6", intensity: 0.22, azimuthDeg: 55 },
-    exposureEv: 0,
+    // 6.4 broadcast uplift: crisp golden late-afternoon sun casting deep sculpted tree shadows over dimmer sky fill
+    key: { color: "#ffbf78", intensity: 5.4, colorTemperatureK: 3800 },
+    rim: { color: "#8fb3dc", intensity: 0.24, azimuthDeg: 55 },
+    exposureEv: 0.12,
     background: "#d7b48c",
-    fog: { color: "#d9b48a", mode: "exp2", near: 150, far: 500, density: 0.0012, maxOpacity: 0.22 },
+    fog: { color: "#d4b28a", mode: "exp2", near: 165, far: 540, density: 0.0008, maxOpacity: 0.14 },
     godRays: null,
-    // GU47 phase 3: the 4.7.0 frame read as a cool noon; warmer late-afternoon grade
-    grade: { contrast: 1.08, saturation: 1.14, temperature: 0.3, tint: 0.02 },
-    bloom: { intensity: 0.36, threshold: 0.74, scatter: 0.62 },
+    // 6.4 broadcast uplift: rich autumn contrast without milky wash
+    grade: { contrast: 1.16, saturation: 1.14, temperature: 0.22, tint: 0.02 },
+    bloom: { intensity: 0.32, threshold: 0.96, scatter: 0.58 },
     vignette: { intensity: 0.14, color: "#1d1208" },
     grain: { intensity: 0.045, size: 1.4 },
     // lifted from #ff5c7f so it holds 4.5:1 on the HUD panel over the warm Maple sky
@@ -261,20 +262,17 @@ export const COURSE_LOOKS: Readonly<Record<CourseId, CourseLookRow>> = {
     place: "alpine terraces above a cloud sea",
     timeOfDay: "hard cobalt noon",
     base: "alpine-snow",
-    hdri: { id: "outdoor-midday", intensity: 0.8, drawn: true, sunAzimuthInHdriDeg: 49.4, want2k: true },
+    hdri: { id: "outdoor-midday", intensity: 0.6, drawn: true, sunAzimuthInHdriDeg: 49.4, want2k: true },
     sun: { azimuthDeg: 160, elevationDeg: 62 },
-    // GU47 phase 4 (shadows): a harder noon sun over a dimmer sky (luma band LINKS-03 re-measured on the recapture)
-    key: { color: "#fffaf0", intensity: 3.7, colorTemperatureK: 5800 },
-    rim: { color: "#d6e8ff", intensity: 0.18, azimuthDeg: 340 },
-    // GU47 phase 3: -0.1 EV gave mean luma 198 and a washed white sky and mint tee (PRD LINKS-03 band: mean 145-175,
-    // clip <= 0.02); thinner haze and more saturation bring back the cobalt noon; -0.5 EV still gave 183.5 (run
-    // g10p3-r3-2), so -0.95 EV
-    exposureEv: -0.95,
-    background: "#4f86d9",
-    fog: { color: "#bcd6f2", mode: "exp2", near: 140, far: 560, density: 0.0005, maxOpacity: 0.16 },
+    // 6.4 broadcast uplift: crisper alpine cobalt noon contrast
+    key: { color: "#fffaf0", intensity: 4.5, colorTemperatureK: 5800 },
+    rim: { color: "#b6d8ff", intensity: 0.2, azimuthDeg: 340 },
+    exposureEv: -0.66,
+    background: "#447ed4",
+    fog: { color: "#b8d4f0", mode: "exp2", near: 160, far: 580, density: 0.00042, maxOpacity: 0.13 },
     godRays: null,
-    grade: { contrast: 1.14, saturation: 1.16, temperature: -0.04, tint: 0 },
-    bloom: { intensity: 0.24, threshold: 0.86, scatter: 0.55 },
+    grade: { contrast: 1.16, saturation: 1.14, temperature: -0.04, tint: 0 },
+    bloom: { intensity: 0.22, threshold: 0.98, scatter: 0.52 },
     vignette: null,
     grain: null,
     // lifted from #4d8bff so it holds 4.5:1 on the HUD panel over the cobalt sky
@@ -378,26 +376,24 @@ export function keyShadowFor(
   tier: LinksTier,
   course?: CourseId
 ): { readonly filter: "pcss" | "pcf"; readonly cascades: 1 | 3; readonly mapSize: 1024 | 2048; readonly softness: number } {
-  const softness = course === "mareCourse" ? 0.4 : 1.5;
+  const softness = course === "mareCourse" ? 0.4 : 1.25;
   return tier === "low"
     ? { filter: "pcf", cascades: 1, mapSize: 1024, softness }
     : { filter: "pcss", cascades: 3, mapSize: 2048, softness };
 }
 
 /**
- * GU47 phase 3 + 5.7.2: the floodlit and lunar tees showed parallel shadow-acne bands across the flat tee deck and turf
- * (Neon Bay key 45 deg over 3 cascades to the camera far plane; Mare 25 deg; runs g10p3-r4-2 and g10p3-r8-2, software WebGL2).
- * Those two rows pull the cascades in to 140 m and double the normal offset (engine default 1.5 texels); 5.7.2 adds explicit
- * penumbra softness (`1.5` on Earth courses, crisp `0.4` on airless lunar `mareCourse`) and optional per-shot `fit`.
+ * GU47 phase 3 + 5.7.2 + 6.4: tight cascade range (140 m) with crisp Earth penumbra softness (`1.25`) and normal bias
+ * (`1.5`) so golfer, flagstick, clubhouse, and botanical tree dappled shadows read sharply across the turf.
  */
 export function keyShadowTuning(
   course: CourseId,
   fit?: KeyShadowFit
 ): { readonly normalBias?: number; readonly maxDistance?: number; readonly softness: number; readonly fit?: KeyShadowFit } {
-  const softness = course === "mareCourse" ? 0.4 : 1.5;
+  const softness = course === "mareCourse" ? 0.4 : 1.25;
   const base = course === "neonBay" || course === "mareCourse"
     ? { normalBias: 3, maxDistance: 140, softness }
-    : { normalBias: 1.8, maxDistance: 140, softness };
+    : { normalBias: 1.5, maxDistance: 140, softness };
   return fit ? { ...base, fit } : base;
 }
 

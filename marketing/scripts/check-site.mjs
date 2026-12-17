@@ -105,7 +105,7 @@ for (const file of htmlFiles) {
       .filter(visibleFiles),
     resolve(repoRoot, "apps", "showcase-index", "index.html"),
     ...gameCatalog.games.map((game) => resolve(repoRoot, "apps", game.appFolder, "index.html")).filter(visibleFiles),
-    ...["vesper-gt", "ember-courier", "relay-workcell"].map((slug) => resolve(repoRoot, "apps", slug, "index.html")).filter(visibleFiles),
+    ...["directing-stage", "vesper-gt", "ember-courier", "relay-workcell"].map((slug) => resolve(repoRoot, "apps", slug, "index.html")).filter(visibleFiles),
   ];
   for (const file of new Set(auditFiles)) {
     if (!visibleFiles(file)) continue;

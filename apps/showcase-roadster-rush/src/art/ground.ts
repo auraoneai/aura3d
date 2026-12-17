@@ -88,30 +88,35 @@ void main() {
   float causticLod = 1.0 - smoothstep(0.28, 2.4, foot);
   float foamLod = 1.0 - smoothstep(0.35, 3.4, foot);
 
-  // Inner waterfront city grid & lit window specks beneath the skyway and tower piers
-  vec2 block = floor(p / 36.0);
-  vec2 inBlock = fract(p / 36.0);
-  float street = step(inBlock.x, 0.16) + step(inBlock.y, 0.12);
-  vec2 cell = floor(p / 2.6);
-  vec2 f = fract(p / 2.6);
+  // Inner waterfront city grid, rooftop architecture, lit boulevard arteries & window clusters below the skyway
+  vec2 block = floor(p / 32.0);
+  vec2 inBlock = fract(p / 32.0);
+  float street = step(inBlock.x, 0.16) + step(inBlock.y, 0.14);
+  float avenue = step(mod(block.x, 3.0), 0.5) * step(inBlock.x, 0.16) + step(mod(block.y, 3.0), 0.5) * step(inBlock.y, 0.14);
+  float blockTone = 0.72 + 0.52 * a3dHash31(vec3(block, 19.0));
+  float roofDeck = step(0.24, inBlock.x) * step(inBlock.x, 0.92) * step(0.22, inBlock.y) * step(inBlock.y, 0.90);
+  vec2 cell = floor(p / 2.4);
+  vec2 f = fract(p / 2.4);
   float h = a3dHash31(vec3(cell, a3dHash31(vec3(block, 7.0)) * 31.0));
-  float lit = step(1.0 - (0.08 + 0.3 * windowSpecks), h) * (1.0 - a3dSaturate(street));
-  float speck = lit * step(0.3, f.x) * step(f.x, 0.7) * step(0.32, f.y) * step(f.y, 0.68);
-  speck *= 1.0 - smoothstep(70.0, 240.0, dist);
+  float lit = step(1.0 - (0.14 + 0.36 * windowSpecks), h) * (1.0 - a3dSaturate(street));
+  float speck = lit * step(0.26, f.x) * step(f.x, 0.74) * step(0.28, f.y) * step(f.y, 0.72);
+  speck *= 1.0 - smoothstep(110.0, 360.0, dist);
   vec3 warm = a3dSrgbToLinear(speckWarm);
-  vec3 cool = vec3(0.62, 0.72, 0.9);
-  vec3 windows = mix(warm, cool, step(0.82, fract(h * 13.7))) * speck * (0.35 + 1.6 * windowSpecks);
-  vec3 streetGlow = warm * a3dSaturate(street) * 0.05 * windowSpecks;
-  vec3 cityCol = a3dSrgbToLinear(groundColor) + windows + streetGlow;
+  vec3 cool = vec3(0.58, 0.76, 0.96);
+  vec3 windows = mix(warm, cool, step(0.76, fract(h * 13.7))) * speck * (0.55 + 1.85 * windowSpecks);
+  float lampDot = a3dSaturate(street) * (1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5))) * (1.0 - smoothstep(80.0, 300.0, dist));
+  vec3 streetGlow = warm * (a3dSaturate(street) * 0.08 + a3dSaturate(avenue) * 0.12 + lampDot * 0.26) * (0.45 + 0.85 * windowSpecks);
+  vec3 baseCity = a3dSrgbToLinear(groundColor) * mix(0.65, 1.18 * blockTone, roofDeck);
+  vec3 cityCol = baseCity + windows + streetGlow;
 
   // Sweeping bayside waterfront coastline flanking the expressway toward the coastal bay ridges
-  float coastWave = sin(p.y * 0.0085) * 26.0 + cos(p.y * 0.019 + 1.3) * 14.0;
-  float seawallEast = 76.0 + coastWave;
-  float seawallWest = 90.0 - coastWave * 0.85;
+  float coastWave = sin(p.y * 0.0085) * 22.0 + cos(p.y * 0.019 + 1.3) * 12.0;
+  float seawallEast = 58.0 + coastWave;
+  float seawallWest = 68.0 - coastWave * 0.85;
   float bayDist = (p.x >= 0.0) ? (p.x - seawallEast) : (-p.x - seawallWest);
   float bayMask = smoothstep(-1.4, 2.2, bayDist);
-  float seawallTrim = (1.0 - smoothstep(0.0, 3.2, abs(bayDist))) * (1.0 - bayMask);
-  cityCol += warm * seawallTrim * (0.08 + 0.24 * windowSpecks);
+  float seawallTrim = (1.0 - smoothstep(0.0, 3.6, abs(bayDist))) * (1.0 - bayMask);
+  cityCol += warm * seawallTrim * (0.14 + 0.34 * windowSpecks);
 
   // Dual-band Sierra directional coastal bay swells + harbor wind chop (alias-free to horizon)
   vec2 g = vec2(0.0);
@@ -196,9 +201,10 @@ void main() {
   waterCol = mix(waterCol, foamCol, foam);
 
   vec3 col = mix(cityCol, waterCol, bayMask);
-  // the haze between the deck and the bayside floor: crisp near-field waterfront, gentle distance veil
-  float haze = a3dSaturate(0.24 + 0.58 * (1.0 - exp(-dist * groundFogDensity)));
-  col = mix(col, a3dSrgbToLinear(groundFogColor), haze);
+  // Rich twilight mist below the elevated freeway: crisp near/mid city & bay depth instead of flat pale grey wash
+  float haze = a3dSaturate(0.08 + 0.54 * (1.0 - exp(-max(dist - 40.0, 0.0) * groundFogDensity)));
+  vec3 deckMist = mix(a3dSrgbToLinear(groundFogColor), skyTopLin * 0.55, 0.42);
+  col = mix(col, deckMist, haze);
 
   vec3 ssrN = normalize(mix(vec3(0.0, 1.0, 0.0), waterN, bayMask));
   float ssrRough = mix(0.88, clamp(sqrt(alphaEff) + foam * 0.35, 0.10, 0.72), bayMask);
@@ -276,28 +282,33 @@ fn bayGgxD(ndh: f32, alpha: f32) -> f32 {
   let causticLod = 1.0 - smoothstep(0.28, 2.4, foot);
   let foamLod = 1.0 - smoothstep(0.35, 3.4, foot);
 
-  let block = floor(p / 36.0);
-  let inBlock = fract(p / 36.0);
-  let street = step(inBlock.x, 0.16) + step(inBlock.y, 0.12);
-  let cell = floor(p / 2.6);
-  let f = fract(p / 2.6);
+  let block = floor(p / 32.0);
+  let inBlock = fract(p / 32.0);
+  let street = step(inBlock.x, 0.16) + step(inBlock.y, 0.14);
+  let avenue = step(a3dModF(block.x, 3.0), 0.5) * step(inBlock.x, 0.16) + step(a3dModF(block.y, 3.0), 0.5) * step(inBlock.y, 0.14);
+  let blockTone = 0.72 + 0.52 * a3dHash31(vec3<f32>(block, 19.0));
+  let roofDeck = step(0.24, inBlock.x) * step(inBlock.x, 0.92) * step(0.22, inBlock.y) * step(inBlock.y, 0.90);
+  let cell = floor(p / 2.4);
+  let f = fract(p / 2.4);
   let h = a3dHash31(vec3<f32>(cell, a3dHash31(vec3<f32>(block, 7.0)) * 31.0));
-  let lit = step(1.0 - (0.08 + 0.3 * aura.u_windowSpecks), h) * (1.0 - a3dSaturate(street));
-  var speck = lit * step(0.3, f.x) * step(f.x, 0.7) * step(0.32, f.y) * step(f.y, 0.68);
-  speck = speck * (1.0 - smoothstep(70.0, 240.0, dist));
+  let lit = step(1.0 - (0.14 + 0.36 * aura.u_windowSpecks), h) * (1.0 - a3dSaturate(street));
+  var speck = lit * step(0.26, f.x) * step(f.x, 0.74) * step(0.28, f.y) * step(f.y, 0.72);
+  speck = speck * (1.0 - smoothstep(110.0, 360.0, dist));
   let warm = a3dSrgbToLinear(aura.u_speckWarm);
-  let cool = vec3<f32>(0.62, 0.72, 0.9);
-  let windows = mix(warm, cool, step(0.82, fract(h * 13.7))) * speck * (0.35 + 1.6 * aura.u_windowSpecks);
-  let streetGlow = warm * a3dSaturate(street) * 0.05 * aura.u_windowSpecks;
-  var cityCol = a3dSrgbToLinear(aura.u_groundColor) + windows + streetGlow;
+  let cool = vec3<f32>(0.58, 0.76, 0.96);
+  let windows = mix(warm, cool, step(0.76, fract(h * 13.7))) * speck * (0.55 + 1.85 * aura.u_windowSpecks);
+  let lampDot = a3dSaturate(street) * (1.0 - smoothstep(0.18, 0.42, abs(fract(p.y * 0.08) - 0.5))) * (1.0 - smoothstep(80.0, 300.0, dist));
+  let streetGlow = warm * (a3dSaturate(street) * 0.08 + a3dSaturate(avenue) * 0.12 + lampDot * 0.26) * (0.45 + 0.85 * aura.u_windowSpecks);
+  let baseCity = a3dSrgbToLinear(aura.u_groundColor) * mix(0.65, 1.18 * blockTone, roofDeck);
+  var cityCol = baseCity + windows + streetGlow;
 
-  let coastWave = sin(p.y * 0.0085) * 26.0 + cos(p.y * 0.019 + 1.3) * 14.0;
-  let seawallEast = 76.0 + coastWave;
-  let seawallWest = 90.0 - coastWave * 0.85;
+  let coastWave = sin(p.y * 0.0085) * 22.0 + cos(p.y * 0.019 + 1.3) * 12.0;
+  let seawallEast = 58.0 + coastWave;
+  let seawallWest = 68.0 - coastWave * 0.85;
   let bayDist = select(-p.x - seawallWest, p.x - seawallEast, p.x >= 0.0);
   let bayMask = smoothstep(-1.4, 2.2, bayDist);
-  let seawallTrim = (1.0 - smoothstep(0.0, 3.2, abs(bayDist))) * (1.0 - bayMask);
-  cityCol = cityCol + warm * seawallTrim * (0.08 + 0.24 * aura.u_windowSpecks);
+  let seawallTrim = (1.0 - smoothstep(0.0, 3.6, abs(bayDist))) * (1.0 - bayMask);
+  cityCol = cityCol + warm * seawallTrim * (0.14 + 0.34 * aura.u_windowSpecks);
 
   var g = vec2<f32>(0.0);
   var lostVar = 0.0;
@@ -374,8 +385,9 @@ fn bayGgxD(ndh: f32, alpha: f32) -> f32 {
   waterCol = mix(waterCol, foamCol, foam);
 
   var col = mix(cityCol, waterCol, bayMask);
-  let haze = a3dSaturate(0.24 + 0.58 * (1.0 - exp(-dist * aura.u_groundFogDensity)));
-  col = mix(col, a3dSrgbToLinear(aura.u_groundFogColor), haze);
+  let haze = a3dSaturate(0.08 + 0.54 * (1.0 - exp(-max(dist - 40.0, 0.0) * aura.u_groundFogDensity)));
+  let deckMist = mix(a3dSrgbToLinear(aura.u_groundFogColor), skyTopLin * 0.55, 0.42);
+  col = mix(col, deckMist, haze);
 
   let ssrN = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), waterN, bayMask));
   let ssrRough = mix(0.88, clamp(sqrt(alphaEff) + foam * 0.35, 0.10, 0.72), bayMask);

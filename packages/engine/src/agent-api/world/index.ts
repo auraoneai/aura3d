@@ -22,7 +22,7 @@ export * from "./vegetation.js";
 export * from "./trails.js";
 
 import { worldTerrain } from "./terrain.js";
-import { worldWater } from "./water.js";
+import { worldWater, type AuraWaterBuilder, type AuraWaterOptions } from "./water.js";
 import { worldScatter, worldGrass } from "./scatter.js";
 import { worldSpline, worldExtrude } from "./spline.js";
 import { worldKits } from "./kits.js";
@@ -32,11 +32,75 @@ import { worldStreet } from "./street.js";
 import { worldBiome, worldBiomes, worldTimeOfDay, worldWind } from "./timeOfDay.js";
 import { setWorldBuilderFlags, withWorldBuilderFlags } from "./flags.js";
 import { worldClouds } from "./clouds.js";
-import { worldInteractiveGrass, worldTree, worldForest, worldWaterfall, erodeHeightfield } from "./vegetation.js";
+import { createTreeMaterials, worldInteractiveGrass, worldTree, worldForest, worldWaterfall, erodeHeightfield } from "./vegetation.js";
 import { worldPaintSurface, worldGroundTrail } from "./trails.js";
 import { worldDestructible } from "../nodes/combatAndPhysicsFx.js";
+import { worldAeolianSurface, worldFlowerMeadow, worldSnowCover } from "./weatherSystems.js";
+import {
+  worldUnderwater,
+  worldWaterNextGen,
+  worldWaterfallVolumetric,
+  type AuraWaterNextGenBuilder,
+  type AuraWaterNextGenOptions,
+  type InteractiveTankBuilderOptions
+} from "./underwaterAndOcean.js";
+import {
+  worldCrowd,
+  worldFireflies,
+  worldFlock,
+  worldFoliageRustle,
+  worldLeaves,
+  worldLivingTree,
+  worldUnderstory
+} from "./livingWorlds.js";
+import {
+  worldMetaballs,
+  worldSdfVolume,
+  worldVoxelDestructible
+} from "./destructionAndSdf.js";
+import { worldMeshCache } from "../nodes/volumetricMedia.js";
+import { worldCity, worldOsmCity, worldRoadSpline } from "./urbanSystems.js";
+import {
+  worldBlackHole,
+  worldFloatingOrigin,
+  worldPlanet,
+  worldPortal
+} from "../nodes/frontierSystems.js";
+import {
+  worldLayers,
+  worldResetDeformations,
+  worldRestore,
+  worldSnapshot,
+  worldTerrainDem
+} from "../nodes/directingPack.js";
+import { worldPcg } from "./pcgWorld.js";
 
 export { setWorldBuilderFlags, withWorldBuilderFlags, worldBuilderFlags, type AuraWorldBuilderFlagSource } from "./flags.js";
+
+function unifiedWorldWater(
+  options: AuraWaterNextGenOptions & { readonly mode: "oceanFFT" | "stylized" }
+): AuraWaterNextGenBuilder;
+function unifiedWorldWater(
+  options: AuraWaterNextGenOptions & { readonly interactiveTank: true | InteractiveTankBuilderOptions }
+): AuraWaterNextGenBuilder;
+function unifiedWorldWater(options: AuraWaterOptions): AuraWaterBuilder;
+function unifiedWorldWater(
+  options: AuraWaterOptions | AuraWaterNextGenOptions
+): AuraWaterBuilder | AuraWaterNextGenBuilder {
+  const nextGen = options as AuraWaterNextGenOptions;
+  if (
+    nextGen.mode === "oceanFFT" ||
+    nextGen.mode === "stylized" ||
+    nextGen.interactiveTank !== undefined ||
+    nextGen.seaState !== undefined ||
+    nextGen.cascades !== undefined ||
+    nextGen.shoreBreakers !== undefined ||
+    nextGen.stylized !== undefined
+  ) {
+    return worldWaterNextGen(nextGen);
+  }
+  return worldWater(options);
+}
 
 /**
  * §7.1 `world.*` builder namespace. GU47 E-G (WP-7): exported from the
@@ -51,18 +115,49 @@ export const world = {
   environmentProfile,
   environmentFrame,
   terrain: worldTerrain,
-  water: worldWater,
+  water: unifiedWorldWater,
+  waterNextGen: worldWaterNextGen,
+  underwater: worldUnderwater,
+  waterfallVolumetric: worldWaterfallVolumetric,
   clouds: worldClouds,
   scatter: worldScatter,
   grass: worldGrass,
   interactiveGrass: worldInteractiveGrass,
   tree: worldTree,
   forest: worldForest,
+  createTreeMaterials,
   waterfall: worldWaterfall,
   erodeHeightfield,
   paintSurface: worldPaintSurface,
   groundTrail: worldGroundTrail,
   destructible: worldDestructible,
+  snowCover: worldSnowCover,
+  aeolianSurface: worldAeolianSurface,
+  flowerMeadow: worldFlowerMeadow,
+  flock: worldFlock,
+  leaves: worldLeaves,
+  fireflies: worldFireflies,
+  crowd: worldCrowd,
+  foliageRustle: worldFoliageRustle,
+  understory: worldUnderstory,
+  livingTree: worldLivingTree,
+  voxelDestructible: worldVoxelDestructible,
+  metaballs: worldMetaballs,
+  sdfVolume: worldSdfVolume,
+  meshCache: worldMeshCache,
+  city: worldCity,
+  roadSpline: worldRoadSpline,
+  osmCity: worldOsmCity,
+  planet: worldPlanet,
+  blackHole: worldBlackHole,
+  floatingOrigin: worldFloatingOrigin,
+  portal: worldPortal,
+  terrainDem: worldTerrainDem,
+  snapshot: worldSnapshot,
+  restore: worldRestore,
+  resetDeformations: worldResetDeformations,
+  layers: worldLayers,
+  pcg: worldPcg,
   spline: worldSpline,
   extrude: worldExtrude,
   kits: worldKits,

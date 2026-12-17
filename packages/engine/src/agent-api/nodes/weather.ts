@@ -11,6 +11,11 @@ import { primitives } from "./primitives.js";
 import { createWeatherState, describeWetMaterial, type WeatherType } from "@aura3d/rendering";
 import { lights } from "./lights.js";
 import { material } from "./materialTslBridge.js";
+import {
+  weatherRainOccluded,
+  type AuraOccludedRainBuilder,
+  type AuraOccludedRainOptions
+} from "../world/weatherSystems.js";
 
 const legacyTag = (n: number) => ({ id: `prd07.legacyWeather.${n}`, tags: ["prd07.legacyWeather"] });
 
@@ -106,5 +111,9 @@ export const weather = {
         : [],
       intensity: probe.flash.intensity
     };
-  }
+  },
+  /** Aura3D 6.4.0 — Roof-occluded GPU rain & splash ripples backed by an orthographic heightmap. */
+  rainOccluded: weatherRainOccluded,
+  /** Aura3D 6.4.0 — Rain builder supporting `{ occluded: true }` roof occlusion and splashes. */
+  rain: (options: AuraOccludedRainOptions = {}): AuraOccludedRainBuilder => weatherRainOccluded(options)
 } as const;

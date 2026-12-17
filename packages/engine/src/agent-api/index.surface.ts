@@ -38,7 +38,8 @@ export { renderDiagnosticPreviewToCanvas, shouldRenderOverlay, createDiagnostics
 export { validateSceneAssets, createAssetProvenance, createInitialDiagnostics, snapshotDiagnostics } from "./diagnostics.js";
 export { lazySystems } from "./public/devtools.js";
 export { performance } from "./performanceEvidence.js";
-export { renderer, createRendererDiagnosticReport, resolveRendererSceneCategory } from "./rendererDiagnostics.js";
+export { createRendererDiagnosticReport, resolveRendererSceneCategory } from "./rendererDiagnostics.js";
+export { renderer } from "./nodes/rendererNamespace.js";
 export { createAuraRouteHealthSnapshot } from "./public/devtools.js";
 export type { AuraRouteHealthSnapshotOptions } from "./public/devtools.js";
 export { createRuntimeNodeImportedAssetEvidence } from "./RuntimeNodeHandle.js";
@@ -128,3 +129,11 @@ export { points } from "./nodes/points.js";
 
 export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "./nodes/strokes.js";
 export type { AuraLineNodes } from "./nodes/lines.js";
+export { splats } from "./nodes/splats.js";
+export { lod } from "./nodes/lod.js";
+export { text } from "./nodes/textGpu.js";
+export { time } from "./nodes/timeNamespace.js";
+export { audio } from "./nodes/audioNamespace.js";
+export { ai } from "./nodes/gameAiPack.js";
+export { net } from "./nodes/multiplayerPack.js";
+export { studio } from "./studio/ViewportStudio.js";

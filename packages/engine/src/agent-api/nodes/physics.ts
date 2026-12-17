@@ -3,6 +3,7 @@ import type { AuraSceneSnapshot } from "./types.js";
 import type { PhysicsWorldAccess } from "../physics/PhysicsWorldProvider.js";
 import { legacyPhysicsWorldAccess } from "../../public/legacy-physics-access.js";
 import { createPhysicsWithAccess, createRuntimeScenePhysicsWithAccess, type AuraRuntimeScenePhysics } from "./physics-core.js";
+import { physicsV64Extensions } from "./physicsExtensions.js";
 
 export * from "./physics-core.js";
 
@@ -48,7 +49,10 @@ const legacyNamespaceAccess: PhysicsWorldAccess = {
 
 // Annotated explicitly: an inferred type would let tsc spell the physics types through the `@aura3d/physics` root barrel, whose
 // declarations reach the optional Rapier peer. `physics-core` names them from the solver-free `@aura3d/physics/solverless`.
-export const physics: ReturnType<typeof createPhysicsWithAccess> = createPhysicsWithAccess(legacyNamespaceAccess);
+export const physics: ReturnType<typeof createPhysicsWithAccess> & typeof physicsV64Extensions = {
+  ...createPhysicsWithAccess(legacyNamespaceAccess),
+  ...physicsV64Extensions
+};
 
 export function createRuntimeScenePhysics(snapshot: AuraSceneSnapshot): AuraRuntimeScenePhysics | undefined {
   return createRuntimeScenePhysicsWithAccess(legacyPhysicsWorldAccess, snapshot);

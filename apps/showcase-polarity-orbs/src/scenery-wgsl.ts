@@ -282,7 +282,16 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW, "#includ
   N = normalize(abs(bdet) * N - sign(bdet) * (dpdx(slateH) * br1 + dpdy(slateH) * br2) + N * 1e-7);
   let sun = a3dSunShadowAuto(vWorld, N);
 
-  /* Animated magnetic dipole isolines across the polished dark-glass / ferrofluid slate board */
+  /* 6.4.0 Iridescent bismuth-crystal hopper terraces + bioluminescent pulsing energy veins & magnetic dipole isolines */
+  let ndotv = clamp(dot(N, V), 0.0, 1.0);
+  let fres = 0.04 + 0.96 * a3dPow(1.0 - ndotv, 4.2);
+  let bisCell = abs(fract(vec2<f32>(vWorld.x * 0.72, vLocal.z * 0.36)) - vec2<f32>(0.5)) * 2.0;
+  let bisStep = max(bisCell.x, bisCell.y) * 5.0;
+  let bisTerrace = floor(bisStep) / 5.0;
+  let bisEdge = 1.0 - smoothstep(0.06, 0.16, abs(fract(bisStep) - 0.5));
+  let bismuthIrid = vec3<f32>(0.5) + vec3<f32>(0.5) * cos(6.28318 * (vec3<f32>(bisTerrace * 0.78 + (1.0 - ndotv) * 1.45) + vec3<f32>(0.0, 0.33, 0.67)));
+  let bismuthSheen = bismuthIrid * (0.07 + 0.24 * fres + 0.14 * bisEdge) * up * (1.0 - seam * 0.65);
+
   let dipolePhase = vWorld.x * 2.15 + sin(vLocal.z * 0.42 - aura.u_uDrift * 2.6) * 0.85;
   let field = dipolePhase + cos(vLocal.z * 0.28 + vWorld.x * 0.9 - aura.u_uDrift * 1.9) * 0.65;
   let isoCell = abs(fract(field * 1.35) - 0.5) * 2.0;
@@ -293,13 +302,19 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW, "#includ
   let poleGlow = mix(${hexVec("#ff5468")}, ${hexVec("#38bdf8")}, isRight);
   let conduitGlow = poleGlow * (isoLine * (0.14 + 0.34 * dominance) + laneLine * up * (0.12 + 0.24 * dominance));
 
+  let veinWarp = sin(vLocal.z * 0.58 - aura.u_uDrift * 2.2) * 0.42 + cos(vLocal.z * 1.32 + vWorld.x * 1.7 - aura.u_uDrift * 1.4) * 0.18;
+  let veinMain = 1.0 - smoothstep(0.015, 0.11, abs(fract((vWorld.x * 0.88 + veinWarp) * 1.15) - 0.5));
+  let veinFork = 1.0 - smoothstep(0.012, 0.085, abs(fract((vWorld.x * 1.45 - veinWarp * 1.3 + vLocal.z * 0.14) * 1.1) - 0.5));
+  let veinPulse = 0.48 + 0.52 * sin(vLocal.z * 0.85 + aura.u_uDrift * 5.8 - abs(vWorld.x) * 1.6);
+  let bioHue = mix(vec3<f32>(1.0, 0.34, 0.42), vec3<f32>(0.14, 0.94, 1.0), isRight);
+  let bioVeins = bioHue * (veinMain * 0.36 + veinFork * 0.22) * veinPulse * (0.45 + 0.75 * dominance) * up;
+
   let L = normalize(vec3<f32>(-0.35, 0.82, 0.45));
   let H = normalize(L + V);
   let lit = 0.62 + 0.44 * max(dot(N, L), 0.0) * mix(0.3, 1.0, sun);
-  let spec = a3dPow(max(dot(N, H), 0.0), 84.0) * 0.7 * up * sun;
-  let fres = 0.04 + 0.96 * a3dPow(1.0 - max(dot(N, V), 0.0), 4.2);
-  var col = base * lit + conduitGlow + vRefl * (0.09 + 0.58 * fres) * up + vec3<f32>(0.94, 0.97, 1.0) * spec;
-  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.18, 0.48, seam), up));
+  let spec = a3dPow(max(dot(N, H), 0.0), 84.0) * 0.72 * up * sun;
+  var col = base * lit + bismuthSheen + conduitGlow + bioVeins + vRefl * (0.09 + 0.54 * fres) * up + vec3<f32>(0.94, 0.97, 1.0) * spec;
+  a3dWriteSsrMaterial(N, vWorld, mix(0.52, mix(0.16, 0.48, seam), up));
   return vec4<f32>(mix(col, vFog.rgb, vFog.a), 1.0);
 }`);
 
@@ -348,34 +363,50 @@ export const PLASMA_ORB_FRAGMENT_WGSL = wgslStage([WGSL_POW, "#include <a3d_ssr>
   let southCol = mix(northCol, aura.u_poleSouthColor, aura.u_uSplitPole);
   let poleCol = mix(southCol, northCol, splitMask);
 
-  /* Swirling internal dipole plasma filaments inside glazed ceramic + clearcoat shell */
+  /* 6.4.0 Dispersive glowing crystal/gemstone internal refraction + swirling dipole plasma core */
   let t = aura.u_time;
+  let dirL = normalize(vLocal + vec3<f32>(1e-5, 1e-5, 1e-5));
+  let facetSeed = normalize(floor(dirL * 4.5 + vec3<f32>(0.5)) / 4.5);
+  let facetN = normalize(mix(N, normalize(N + (facetSeed - dirL) * 0.55), 0.42));
+  let refR = refract(-V, facetN, 0.62);
+  let refG = refract(-V, facetN, 0.67);
+  let refB = refract(-V, facetN, 0.73);
+  let cR = 0.5 + 0.5 * sin(dot(refR, vec3<f32>(9.4, 7.2, 8.6)) + t * 3.6);
+  let cG = 0.5 + 0.5 * sin(dot(refG, vec3<f32>(9.8, 7.6, 8.2)) + t * 3.9 + 0.7);
+  let cB = 0.5 + 0.5 * sin(dot(refB, vec3<f32>(10.3, 6.9, 9.1)) + t * 4.2 + 1.4);
+  let prismRaw = vec3<f32>(a3dPow(cR, 2.2), a3dPow(cG, 2.2), a3dPow(cB, 2.2));
+
   let swirlA = sin(vLocal.x * 9.5 + vLocal.z * 7.5 + t * 3.8) * cos(vLocal.y * 8.5 - t * 2.9);
   let swirlB = sin((vLocal.x - vLocal.z) * 13.5 - t * 5.1);
   let plasma = clamp(0.5 + 0.34 * swirlA + 0.24 * swirlB, 0.0, 1.0);
   let coreDepth = a3dPow(ndotv, 1.35);
-  let deepGlass = poleCol * 0.30;
-  let hotCore = mix(poleCol * 1.32, vec3<f32>(1.0, 0.96, 0.90), plasma * coreDepth * 0.22);
+  let deepGlass = poleCol * 0.28;
+  let hotCore = mix(poleCol * 1.36, vec3<f32>(1.0, 0.96, 0.90), plasma * coreDepth * 0.22);
   var col = mix(deepGlass, hotCore, 0.36 + 0.64 * coreDepth * (0.48 + 0.52 * plasma));
+
+  let isWarm = step(poleCol.b, poleCol.r);
+  let warmGem = vec3<f32>(1.15, 0.42, 0.20) * prismRaw.r + vec3<f32>(1.0, 0.86, 0.32) * prismRaw.g * 0.62 + vec3<f32>(1.0, 0.24, 0.44) * prismRaw.b * 0.48;
+  let coolGem = vec3<f32>(0.20, 0.88, 1.15) * prismRaw.b + vec3<f32>(0.54, 1.0, 0.96) * prismRaw.g * 0.65 + vec3<f32>(0.30, 0.58, 1.15) * prismRaw.r * 0.45;
+  col = col + mix(coolGem, warmGem, isWarm) * (0.28 + 0.44 * (1.0 - ndotv * 0.45));
 
   /* Precision brushed-titanium equatorial groove highlight on split-pole hero orb */
   let eqBand = (1.0 - smoothstep(0.024, 0.068, abs(axisDot))) * aura.u_uSplitPole;
   col = mix(col, vec3<f32>(0.84, 0.90, 0.98), eqBand * 0.72);
 
-  /* Dual studio softbox + key clearcoat specular & thin-film cyan/amber iridescence */
+  /* Dual crystal-facet diamond glints + studio softbox clearcoat & polarity-locked iridescence */
   let L1 = normalize(vec3<f32>(-0.35, 0.84, 0.44));
   let H1 = normalize(L1 + V);
   let L2 = normalize(vec3<f32>(0.52, 0.48, 0.68));
   let H2 = normalize(L2 + V);
   let specSharp = a3dPow(max(dot(N, H1), 0.0), 148.0) * 1.15;
+  let specFacet = a3dPow(max(dot(facetN, H1), 0.0), 210.0) * 1.45;
   let specCoat = a3dPow(max(dot(N, H1), 0.0), 28.0) * 0.18;
-  let specFill = a3dPow(max(dot(N, H2), 0.0), 68.0) * 0.28;
-  let fres = 0.04 + 0.96 * a3dPow(1.0 - ndotv, 3.6);
+  let specFill = a3dPow(max(dot(facetN, H2), 0.0), 96.0) * 0.44;
+  let fres = 0.04 + 0.96 * a3dPow(1.0 - ndotv, 3.4);
 
-  let isWarm = step(poleCol.b, poleCol.r);
   let iridTint = mix(${hexVec("#66f2ff")}, ${hexVec("#ffbe48")}, isWarm);
-  col = col + mix(poleCol, iridTint, 0.52 * aura.u_uIridescence) * (fres * 0.56);
-  col = col + vec3<f32>(1.0, 0.98, 0.95) * (specSharp + specCoat) + iridTint * specFill;
+  col = col + mix(poleCol, iridTint, 0.56 * aura.u_uIridescence) * (fres * 0.62);
+  col = col + vec3<f32>(1.0, 0.98, 0.95) * (specSharp + specFacet + specCoat) + iridTint * specFill;
 
   /* Chroma-preserving max-channel shoulder so crimson & cyan never bleach to white */
   let peak = max(col.r, max(col.g, col.b));
@@ -432,7 +463,7 @@ export const FLUX_RING_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   return vec4<f32>(col, alpha);
 }`);
 
-export const FLUX_ARC_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
+export const FLUX_ARC_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
 @fragment fn fs_main(
   @location(0) vNormal: vec3<f32>,
   @location(1) vWorld: vec3<f32>,
@@ -440,13 +471,89 @@ export const FLUX_ARC_FRAGMENT_WGSL = wgslStage([], /* wgsl */ `
 ) -> @location(0) vec4<f32> {
   let _n = vNormal;
   let _w = vWorld;
-  let across = abs(vUv.y * 2.0 - 1.0);
-  let ribbon = 1.0 - smoothstep(0.05, 0.98, across);
-  let ends = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-  let pulse = 0.52 + 0.48 * sin(vUv.x * 22.0 - aura.u_time * 18.0);
-  let hot = smoothstep(0.55, 0.98, pulse) * (1.0 - smoothstep(0.0, 0.55, across));
-  let col = mix(aura.u_coreColor, aura.u_edgeColor, clamp(hot + 0.28 * pulse, 0.0, 1.0)) * (1.35 + hot * 0.9);
-  let alpha = clamp(aura.u_uAlpha * ribbon * ends * (0.48 + 0.52 * pulse), 0.0, 0.96);
+  let x = clamp(vUv.x, 0.0, 1.0);
+  let y = vUv.y * 2.0 - 1.0;
+  let ends = sin(x * 3.14159265);
+  let t = aura.u_time;
+  let jitter = (sin(x * 23.0 - t * 32.0) * 0.22 + sin(x * 59.0 + t * 47.0) * 0.11 + sin(x * 113.0 - t * 68.0) * 0.05) * ends;
+  let mainDist = abs(y - jitter);
+  let coreBolt = exp(-mainDist * 16.0);
+  let outerGlow = exp(-mainDist * 4.4);
+  let forkSide = select(-1.0, 1.0, sin(floor(t * 16.0) * 7.13) >= 0.0);
+  let forkT = clamp((x - 0.24) / 0.58, 0.0, 1.0);
+  let forkMask = smoothstep(0.22, 0.30, x) * (1.0 - smoothstep(0.76, 0.90, x));
+  let forkPath = jitter + forkSide * (0.48 * forkT + sin(x * 67.0 + t * 54.0) * 0.09);
+  let forkBolt = exp(-abs(y - forkPath) * 20.0) * forkMask * 0.85;
+  let fork2T = clamp((x - 0.46) / 0.44, 0.0, 1.0);
+  let fork2Mask = smoothstep(0.46, 0.54, x) * (1.0 - smoothstep(0.84, 0.96, x));
+  let fork2Path = jitter - forkSide * (0.42 * fork2T + sin(x * 83.0 - t * 61.0) * 0.07);
+  let fork2Bolt = exp(-abs(y - fork2Path) * 22.0) * fork2Mask * 0.72;
+  let crackle = 0.72 + 0.28 * sin(t * 52.0 + x * 31.0);
+  let energy = clamp((coreBolt * 1.45 + forkBolt + fork2Bolt + outerGlow * 0.52) * crackle, 0.0, 2.0);
+  let hotCore = clamp(coreBolt + forkBolt * 0.75 + fork2Bolt * 0.65, 0.0, 1.0);
+  let col = mix(aura.u_coreColor, aura.u_edgeColor, clamp(hotCore * 0.78 + 0.22, 0.0, 1.0)) * (1.25 + hotCore * 1.15)
+    + vec3<f32>(0.95, 0.98, 1.0) * a3dPow(hotCore, 2.6) * 0.95;
+  let alpha = clamp(aura.u_uAlpha * energy * ends, 0.0, 0.98);
+  return vec4<f32>(col, alpha);
+}`);
+
+/* ------------------------------------------------------------------ 6.4.0 Crisp Reactive Hex Force-Field Shield (WGSL) */
+
+const HEX_SHIELD_VARYING = /* wgsl */ `
+struct HexShieldVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vLocal: vec3<f32>,
+};`;
+
+export const HEX_SHIELD_VERTEX_WGSL = wgslStage([WGSL_CLIP, HEX_SHIELD_VARYING], /* wgsl */ `
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>
+) -> HexShieldVarying {
+  var out: HexShieldVarying;
+  out.vLocal = a_position;
+  out.vWorld = (aura.u_modelMatrix * vec4<f32>(a_position, 1.0)).xyz;
+  out.vNormal = normalize(a3dMat3Mul(aura.u_normalMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_modelViewProjection * vec4<f32>(a_position, 1.0));
+  return out;
+}`);
+
+export const HEX_SHIELD_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
+fn hexCellDist(uv: vec2<f32>) -> vec2<f32> {
+  let r = vec2<f32>(1.0, 1.7320508);
+  let h = r * 0.5;
+  let a = uv - r * floor(uv / r) - h;
+  let b = (uv - h) - r * floor((uv - h) / r) - h;
+  let gv = select(b, a, dot(a, a) < dot(b, b));
+  let q = abs(gv);
+  let edgeDist = 0.5 - max(dot(q, normalize(r)), q.x);
+  let idHash = fract(sin(dot(floor(uv - gv), vec2<f32>(127.1, 311.7))) * 43758.5453);
+  return vec2<f32>(edgeDist, idHash);
+}
+@fragment fn fs_main(
+  @location(0) vNormal: vec3<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vLocal: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let V = normalize(aura.u_cameraPosition - vWorld);
+  let ndotv = abs(dot(N, V));
+  let fres = a3dPow(1.0 - ndotv, 2.35);
+  let d = normalize(vLocal + vec3<f32>(1e-5, 1e-5, 1e-5));
+  let phi = atan2(d.z, d.x);
+  let theta = asin(clamp(d.y, -1.0, 1.0));
+  let hexUv = vec2<f32>(phi * 2.86, theta * 4.55);
+  let hx = hexCellDist(hexUv);
+  let hexLine = 1.0 - smoothstep(0.035, 0.095, hx.x);
+  let hexGlow = 1.0 - smoothstep(0.0, 0.24, hx.x);
+  let sweep = 0.5 + 0.5 * sin(d.y * 8.0 - aura.u_time * 5.2 + hx.y * 6.28318);
+  let impactWave = aura.u_uImpactPulse * (0.45 + 0.55 * sin(d.y * 14.0 - aura.u_time * 16.0));
+  let cellFlash = smoothstep(0.68, 0.98, sweep) * (0.35 + 0.65 * aura.u_uImpactPulse);
+  let energy = hexLine * (0.85 + 0.65 * sweep + impactWave) + fres * (0.95 + 0.55 * aura.u_uImpactPulse) + hexGlow * cellFlash * 0.45;
+  let col = mix(aura.u_coreColor, aura.u_edgeColor, clamp(fres * 0.72 + hexLine * 0.48 + impactWave * 0.35, 0.0, 1.0)) * (1.2 + energy * 0.65);
+  let alpha = clamp(aura.u_uOpacity * (0.16 + energy * 0.88), 0.0, 0.94);
   return vec4<f32>(col, alpha);
 }`);
 

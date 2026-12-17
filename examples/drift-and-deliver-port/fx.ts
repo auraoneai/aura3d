@@ -263,10 +263,10 @@ out vec4 outColor;
 void main() {
   float age = skidNow - vUv.y;
   float lifeFade = clamp(1.0 - age / skidLife, 0.0, 1.0);
-  float edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-  float tread = 0.74 + 0.26 * smoothstep(0.16, 0.52, abs(sin(vUv.x * 9.424778)));
-  float a = 0.64 * lifeFade * edge * tread;
-  outColor = vec4(vec3(0.024, 0.025, 0.03), (a == a) ? a : 0.0);
+  float edge = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
+  float tread = 0.72 + 0.28 * smoothstep(0.16, 0.52, abs(sin(vUv.x * 9.424778)));
+  float a = 0.74 * lifeFade * edge * tread;
+  outColor = vec4(vec3(0.02, 0.022, 0.028), (a == a) ? a : 0.0);
 }`;
 
 /** A3/W6: WGSL twin for the WebGPU backend; WebGL2 keeps drawing the GLSL. Line for line. */
@@ -286,10 +286,10 @@ export const SKID_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
 @fragment fn fs_main(@location(0) vUv: vec2<f32>) -> @location(0) vec4<f32> {
   let age = aura.u_skidNow - vUv.y;
   let lifeFade = clamp(1.0 - age / aura.u_skidLife, 0.0, 1.0);
-  let edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-  let tread = 0.74 + 0.26 * smoothstep(0.16, 0.52, abs(sin(vUv.x * 9.424778)));
-  let a = 0.64 * lifeFade * edge * tread;
-  return vec4<f32>(vec3<f32>(0.024, 0.025, 0.03), a3dFinite1(a));
+  let edge = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
+  let tread = 0.72 + 0.28 * smoothstep(0.16, 0.52, abs(sin(vUv.x * 9.424778)));
+  let a = 0.74 * lifeFade * edge * tread;
+  return vec4<f32>(vec3<f32>(0.02, 0.022, 0.028), a3dFinite1(a));
 }`);
 
 /** `skidNow` is written each frame with `setUniform` (no recompiles); `time` is avoided (an engine built-in). */
@@ -301,5 +301,115 @@ export const skidSpec = (): CustomSpec => ({
   depthWrite: false,
   depthTest: true,
   blending: "normal",
+  side: "double"
+});
+
+/**
+ * 6.4.0 Occluded city rain streaks (paired GLSL ES 3.00 + WebGPU WGSL):
+ * Instanced slanted raindrop streaks wrapped smoothly around `rainOrigin` (the courier) and cleanly occluded
+ * inside the 60 m city-block building & shopfront-awning footprints so streaks fall over wet streets & open sky.
+ */
+export const CITY_RAIN_COUNT = 128;
+
+export const CITY_RAIN_VERTEX = /* glsl */ `
+out vec2 vRainUv;
+out vec3 vRainWorld;
+out float vRainSeed;
+void main() {
+  vRainUv = uv;
+  vec3 off = instanceMatrix[3].xyz;
+  vRainSeed = fract(sin(dot(off.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  float t = mod(u_time, 1200.0);
+  float wx = rainOrigin.x + mod(off.x - rainOrigin.x + 32.0, 64.0) - 32.0;
+  float wz = rainOrigin.z + mod(off.z - rainOrigin.z + 32.0, 64.0) - 32.0;
+  float wy = mod(off.y + vRainSeed * 20.0 - t * (16.5 + 5.5 * vRainSeed), 20.0) + 0.5;
+  vec3 toCam = cameraPosition - vec3(wx, wy, wz);
+  vec2 side2 = normalize(vec2(-toCam.z, toCam.x) + vec2(1e-4, 0.0));
+  vec3 wp = vec3(wx, wy, wz)
+    + vec3(side2.x, 0.0, side2.y) * (position.x * 0.048)
+    + vec3(0.08, 1.0, 0.04) * (position.z * (1.25 + 0.55 * vRainSeed));
+  vRainWorld = wp;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`;
+
+export const CITY_RAIN_FRAGMENT = /* glsl */ `
+in vec2 vRainUv;
+in vec3 vRainWorld;
+in float vRainSeed;
+out vec4 outColor;
+void main() {
+  // Occlude rain beneath building roofs & shopfront awnings on the 60 m block grid
+  vec2 blkRel = abs(mod(vRainWorld.xz + vec2(30.0), 60.0) - vec2(30.0));
+  float underRoof = step(blkRel.x, 18.6) * step(blkRel.y, 18.6) * step(vRainWorld.y, 14.0);
+  if (underRoof > 0.5) discard;
+  float across = 1.0 - smoothstep(0.0, 0.48, abs(vRainUv.x - 0.5));
+  float along = smoothstep(0.0, 0.24, vRainUv.y) * (1.0 - smoothstep(0.68, 1.0, vRainUv.y));
+  float dist = length(cameraPosition - vRainWorld);
+  float fade = smoothstep(2.2, 7.5, dist) * (1.0 - smoothstep(28.0, 56.0, dist)) * smoothstep(0.25, 1.6, vRainWorld.y);
+  vec3 tint = mix(vec3(0.62, 0.80, 0.98), vec3(0.95, 0.82, 0.62), smoothstep(0.62, 0.95, vRainSeed) * 0.55);
+  float a = across * along * fade * rainAlpha;
+  outColor = vec4(tint * a * 1.3, a);
+}`;
+
+export const CITY_RAIN_VERTEX_WGSL = wgslStage([WGSL_CLIP, WGSL_MATH], /* wgsl */ `
+struct CityRainVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) world: vec3<f32>,
+  @location(2) seed: f32,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(2) a_uv: vec2<f32>,
+  @location(8) a_instanceMatrix0: vec4<f32>,
+  @location(9) a_instanceMatrix1: vec4<f32>,
+  @location(10) a_instanceMatrix2: vec4<f32>,
+  @location(11) a_instanceMatrix3: vec4<f32>
+) -> CityRainVarying {
+  var out: CityRainVarying;
+  let _mKeep = a_instanceMatrix0.x + a_instanceMatrix1.y + a_instanceMatrix2.z;
+  let off = a_instanceMatrix3.xyz + vec3<f32>(0.0 * _mKeep);
+  let seed = fract(sin(dot(off.xz, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+  let t = a3dModF(aura.u_time, 1200.0);
+  let wx = aura.u_rainOrigin.x + a3dModF(off.x - aura.u_rainOrigin.x + 32.0, 64.0) - 32.0;
+  let wz = aura.u_rainOrigin.z + a3dModF(off.z - aura.u_rainOrigin.z + 32.0, 64.0) - 32.0;
+  let wy = a3dModF(off.y + seed * 20.0 - t * (16.5 + 5.5 * seed), 20.0) + 0.5;
+  let toCam = aura.u_cameraPosition - vec3<f32>(wx, wy, wz);
+  let side2 = normalize(vec2<f32>(-toCam.z, toCam.x) + vec2<f32>(1e-4, 0.0));
+  let wp = vec3<f32>(wx, wy, wz)
+    + vec3<f32>(side2.x, 0.0, side2.y) * (a_position.x * 0.048)
+    + vec3<f32>(0.08, 1.0, 0.04) * (a_position.z * (1.25 + 0.55 * seed));
+  out.uv = a_uv;
+  out.world = wp;
+  out.seed = seed;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * vec4<f32>(wp, 1.0));
+  return out;
+}`);
+
+export const CITY_RAIN_FRAGMENT_WGSL = wgslStage([WGSL_MATH], /* wgsl */ `
+@fragment fn fs_main(@location(0) vRainUv: vec2<f32>, @location(1) vRainWorld: vec3<f32>, @location(2) vRainSeed: f32) -> @location(0) vec4<f32> {
+  let bx = abs(a3dModF(vRainWorld.x + 30.0, 60.0) - 30.0);
+  let bz = abs(a3dModF(vRainWorld.z + 30.0, 60.0) - 30.0);
+  let underRoof = step(bx, 18.6) * step(bz, 18.6) * step(vRainWorld.y, 14.0);
+  if (underRoof > 0.5) { discard; }
+  let across = 1.0 - smoothstep(0.0, 0.48, abs(vRainUv.x - 0.5));
+  let along = smoothstep(0.0, 0.24, vRainUv.y) * (1.0 - smoothstep(0.68, 1.0, vRainUv.y));
+  let dist = length(aura.u_cameraPosition - vRainWorld);
+  let fade = smoothstep(2.2, 7.5, dist) * (1.0 - smoothstep(28.0, 56.0, dist)) * smoothstep(0.25, 1.6, vRainWorld.y);
+  let tint = mix(vec3<f32>(0.62, 0.80, 0.98), vec3<f32>(0.95, 0.82, 0.62), vec3<f32>(smoothstep(0.62, 0.95, vRainSeed) * 0.55));
+  let a = across * along * fade * aura.u_rainAlpha;
+  return vec4<f32>(tint * a * 1.3, a);
+}`);
+
+export const cityRainSpec = (alpha = 0.26): CustomSpec => ({
+  glsl: { vertex: CITY_RAIN_VERTEX, fragment: CITY_RAIN_FRAGMENT },
+  wgsl: { vertex: CITY_RAIN_VERTEX_WGSL, fragment: CITY_RAIN_FRAGMENT_WGSL },
+  uniforms: {
+    rainOrigin: { type: "vec3", value: [0, 0, 0] },
+    rainAlpha: { type: "f32", value: alpha }
+  },
+  transparent: true,
+  depthWrite: false,
+  blending: "additive",
   side: "double"
 });

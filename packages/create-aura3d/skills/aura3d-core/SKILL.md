@@ -5,7 +5,7 @@ description: Orients an agent in Aura3D, maps three.js habits to `@aura3d/engine
 
 # Aura3D core
 
-Aura3D is a complete engine for browser games and interactive 3D apps, built for coding agents: one `@aura3d/engine` import covers WebGPU and WebGL2 rendering, PBR, IBL, shadows, post-processing, particles, water, sky and weather, Rapier physics, animation with retargeting, and game kits; the CLI finds, converts, generates (`assets generate`, `animation generate`) and admits typed assets; templates, diagnostics, `@aura3d/mcp`, and `check-deploy` close the loop. `createAuraApp(...)` owns renderer, scene graph, camera, and frame loop, so there is no three.js plumbing to write. Every scene gets a look (environment light, key shadow, fog, background, grade). Shared rules live once in [references/boundaries.md](references/boundaries.md).
+Aura3D is a complete engine for browser games and interactive 3D apps, built for coding agents: one `@aura3d/engine` import covers WebGPU and WebGL2 rendering, PBR, IBL, paged VSM & contact shadows, virtual geometry meshlets, post-processing, GPU particles, water, sky/weather, PCG biomes, Rapier & GPU physics, motion-matching/IK animation, pure-TS AI/NavMesh, raytraced acoustics, multiplayer replication, live viewport `studio`, and game kits; the CLI finds, converts, generates (`assets generate`, `animation generate`) and admits typed assets; templates, diagnostics, `@aura3d/mcp`, and `check-deploy` close the loop. `createAuraApp(...)` owns renderer, scene graph, camera, and frame loop, so there is no three.js plumbing to write. Every scene gets a look (environment light, key shadow, fog, background, grade). Shared rules live once in [references/boundaries.md](references/boundaries.md).
 
 ## Look target
 
@@ -15,7 +15,7 @@ without a look ships flat shading, void background and floating props.
 
 ## Establish the contract
 
-1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the monorepo) and use only listed commands/flags (`aura3d help --json` prints the catalog). When `@aura3d/mcp` is connected (`.mcp.json` is auto-written by `create-aura3d` for `--agent claude|cursor|all`), use its 14 tools: `get_symbol`, `search_docs`, `get_recipe`, `scaffold`, `assets_resolve`, `assets_generate`, `assets_inspect`, `explain_error`, plus closed-loop `scene_check`, `material_preview`, `screenshot_compare`, `playtest`, `profile_scene`, and `check_deploy`. [Upgrade notes](references/pitfalls.md).
+1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the monorepo) and use only listed commands/flags (`aura3d help --json` prints the catalog). When `@aura3d/mcp` is connected (`.mcp.json` is auto-written by `create-aura3d` for `--agent claude|cursor|all`), use its 16 tools: `get_symbol`, `search_docs`, `get_recipe`, `scaffold`, `assets_resolve`, `assets_generate`, `assets_inspect`, `explain_error`, plus closed-loop `reference_grid`, `scene_check`, `material_preview`, `compare_takes`, `screenshot_compare`, `playtest`, `profile_scene`, and `check_deploy`. [Upgrade notes](references/pitfalls.md).
 2. Run `aura3d info` for the installed versions and the engine's namespaces and
    members; `aura3d info --name material.pbr` prints one builder's option keys.
    Do not name an export `aura3d info` does not list.
@@ -51,10 +51,16 @@ without a look ships flat shading, void background and floating props.
    three.js, write Y" (every Aura3D line is type-checked against the engine):
    [threejs-to-aura3d.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/threejs-to-aura3d.md). Signatures for the common
    roots: [api-signatures.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/api-signatures.md); read them instead of
-   opening `node_modules` type files. There is no root `output` or `world`
-   namespace: tone mapping and grade come from the look (`looks.appOptions`),
-   environment from `environments.*`. 6.0 turns AO, contact-hardening shadows, SSR, bloom and grade on by
+   opening `node_modules` type files. There is no root `output` namespace: tone
+   mapping and grade come from the look (`looks.appOptions`), environment from
+   `environments.*`, and world/biome builders from `world.*`. 6.0+ turns AO, contact-hardening shadows, SSR, bloom and grade on by
    default: do not re-add them; opt out with `effects: { bloom: false }` etc. (see pitfalls).
+   In 6.4.0, reach directly for lazy-loaded dual WebGPU/WebGL2 subsystems:
+   `looks.preset("sunfall-cinema" | "after-rain-*")`, `material.hexTile`,
+   `world.tree` (botanical alpha-cutout canopies & dappled shadows), `world.pcg`,
+   `shadows.vsm`, `renderer.virtualGeometry` (`lod.meshlets`), `renderer.upscaler`,
+   `animation.motionMatching`, `ai.*` (`ai.navMesh`, `ai.crowdAgents`, `ai.behaviorTree`, `ai.goap`),
+   `audio.acoustics`, `net.*` (`net.room`, `net.sync`, `net.predict`), and live LookDev/code-sync via `studio`.
 
 4. If the prompt names a real object, run `assets resolve` before writing
    model code (load `aura3d-assets`).
@@ -110,10 +116,12 @@ permission to improvise its procedure.
 
 ## Look-dev loop
 
-Close the loop with `@aura3d/mcp` (`build` → `scene_check` / `screenshot_compare`
-→ Three-Lights `material_preview` → `playtest` → `profile_scene` → `check_deploy`)
-or `aura3d look capture` + `aura3d look lint`, fixing one highest-leverage issue
-per round until every category reads 7+ or the loop exits flat (`aura3d-art-direction`).
+Close the loop with `@aura3d/mcp` (`reference_grid` to lock metric silhouette &
+framing → build → `scene_check` / `compare_takes` / `screenshot_compare` for
+lighting, grade & pixel-diff checks → Three-Lights `material_preview` →
+`playtest` → `profile_scene` → `check_deploy`) or `aura3d look capture` +
+`aura3d look lint`, fixing one highest-leverage issue per round until every
+category reads 7+ or the loop exits flat (`aura3d-art-direction`).
 
 ## Stop and report
 

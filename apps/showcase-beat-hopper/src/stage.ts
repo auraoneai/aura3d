@@ -184,7 +184,7 @@ export interface StageOptions {
 }
 
 export interface StageRuntime {
-  update(dist: number, beatPhase: number, pulse: number, clock: number, reduced: boolean): void;
+  update(dist: number, beatPhase: number, pulse: number, clock: number, reduced: boolean, fftBands?: readonly [number, number, number, number]): void;
 }
 
 interface Layer { readonly id: string; readonly period: number; readonly parallax: number }
@@ -426,13 +426,13 @@ export function addStage(add: (id: string, geom: ReturnType<typeof geometry.dyna
     const zL = -150 - (kL % 3) * 25 - BEAM_PIVOT_Z;
     const tL = linear(beamPalette[sIdx % 4]!);
     beamsL.place(sIdx, xL, 0, zL, -0.22 + sIdx * 0.16, 1, 1, 1);
-    beamsL.setTone(sIdx, [tL[0] * 0.11, tL[1] * 0.11, tL[2] * 0.11]);
+    beamsL.setTone(sIdx, [tL[0] * 0.22, tL[1] * 0.22, tL[2] * 0.22]);
 
     const xR = (40 + sIdx * 22) - BEAM_PIVOT_X;
     const zR = -150 - (kR % 3) * 25 - BEAM_PIVOT_Z;
     const tR = linear(beamPalette[(sIdx + 1) % 4]!);
     beamsR.place(sIdx, xR, 0, zR, 0.22 - sIdx * 0.16, 1, 1, 1);
-    beamsR.setTone(sIdx, [tR[0] * 0.11, tR[1] * 0.11, tR[2] * 0.11]);
+    beamsR.setTone(sIdx, [tR[0] * 0.22, tR[1] * 0.22, tR[2] * 0.22]);
   }
   add("stage-beams-l", beamsL.geometry(), glowSpec({ beam: true, wobble: 0, gain: [0.95, 0.95, 0.95] }), { group: "grp-beams-l" });
   add("stage-beams-r", beamsR.geometry(), glowSpec({ beam: true, wobble: 0, gain: [0.95, 0.95, 0.95] }), { group: "grp-beams-r" });
@@ -440,18 +440,33 @@ export function addStage(add: (id: string, geom: ReturnType<typeof geometry.dyna
   return {
     bind(node: (id: string) => NodeHandle): StageRuntime {
       return {
-        update(dist, _beatPhase, pulse, clock, reduced) {
+        update(dist, beatPhase, pulse, clock, reduced, fftBands = [0.35, 0.35, 0.35, 0.35]) {
           for (const l of layers) node(l.id).setPosition(0, 0, (dist * l.parallax) % l.period);
           node("stage-floor").setUniform?.("uScroll", -dist);
           node("stage-floor").setUniform?.("uPulse", pulse);
-          const yawL = reduced ? 0 : Math.sin(clock * 0.29) * 0.42;
-          const yawR = reduced ? 0 : -Math.sin(clock * 0.33 + 1.1) * 0.42;
+          const fft = [...fftBands];
+          for (const id of ["stage-beams-l", "stage-beams-r", "stage-arch-glow", "stage-motes"] as const) {
+            const h = node(id);
+            h.setUniform?.("uClock", clock);
+            h.setUniform?.("uPulse", pulse);
+            h.setUniform?.("uFftBands", fft);
+          }
+          for (const id of ["stage-city", "stage-arches", "stage-isles"] as const) {
+            const h = node(id);
+            h.setUniform?.("uClock", clock);
+            h.setUniform?.("uPulse", pulse);
+            h.setUniform?.("uFftBands", fft);
+          }
+          const beatSway = reduced ? 0 : Math.sin(beatPhase * Math.PI * 0.5) * 0.14 * (0.5 + fftBands[0]);
+          const yawL = reduced ? 0 : Math.sin(clock * 0.34) * 0.42 + beatSway;
+          const yawR = reduced ? 0 : -Math.sin(clock * 0.38 + 1.1) * 0.42 - beatSway;
+          const pitchPulse = reduced ? 0 : 0.06 * pulse + 0.05 * fftBands[2];
           node("grp-beams-l")
             .setPosition(-BEAM_PIVOT_X, FLOOR_Y, BEAM_PIVOT_Z)
-            .setRotation(0, yawL, 0);
+            .setRotation(pitchPulse, yawL, 0);
           node("grp-beams-r")
             .setPosition(BEAM_PIVOT_X, FLOOR_Y, BEAM_PIVOT_Z)
-            .setRotation(0, yawR, 0);
+            .setRotation(pitchPulse, yawR, 0);
         }
       };
     },

@@ -1,15 +1,16 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
-import { createAuraApp } from "@aura3d/engine";
+import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
-import { buildStudio, eye, fov, lightSetups, views } from "./stage";
+import { buildStudio, createVesperStudioShaderSpecs, eye, fov, lightSetups, views } from "./stage";
 
 type View = keyof typeof views;
 type Light = keyof typeof lightSetups;
 const canvas = document.querySelector<HTMLCanvasElement>("#viewport")!;
 const statusLine = document.querySelector<HTMLElement>("#status")!;
 const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button"));
-const camera = { view: "body" as View, ...views.body, distance: 7 };
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const camera = { view: "body" as View, ...views.body, target: [...views.body.target] as AuraVec3, distance: 7 };
 const state = {
   appId: "vesper-gt", enginePackage: "@aura3d/engine", engineVersion: marketing.dependencies["@aura3d/engine"],
   camera, light: "daylight" as Light, frameCount: 0, drawCalls: 0, triangles: 0, renderer: "",
@@ -50,11 +51,22 @@ function fail(error: unknown) {
   buttons.forEach(button => { button.disabled = true; });
 }
 
+function shortestAngleDelta(from: number, to: number): number {
+  let delta = (to - from) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
+
 async function openStudio() {
-  function fitDistance() {
+  function distanceFor(view: View, width: number) {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-    const wheel = camera.view === "wheel";
-    camera.distance = Math.max(wheel ? 1.8 : 5.7, camera.width / (2 * Math.tan(fov * Math.PI / 360) * Math.max(0.35, aspect)) + (wheel ? 0.12 : 0.65));
+    const minDist = view === "wheel" ? 1.8 : view === "tail" ? 2.85 : 5.7;
+    const pad = view === "wheel" ? 0.12 : view === "tail" ? 0.25 : 0.65;
+    return Math.max(minDist, width / (2 * Math.tan(fov * Math.PI / 360) * Math.max(0.35, aspect)) + pad);
+  }
+  function fitDistance() {
+    camera.distance = distanceFor(camera.view, camera.width);
   }
   fitDistance();
   const app = createAuraApp(canvas, {
@@ -63,14 +75,46 @@ async function openStudio() {
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
+  const releaseAnamorphic = app.post?.addPostPass?.(createVesperStudioShaderSpecs().anamorphic);
   function positionCamera() {
     app.camera?.setPose({ position: eye(camera.yaw, camera.pitch, camera.distance, camera.target), target: camera.target, fov });
   }
+
+  let cameraGoal: { yaw: number; pitch: number; target: AuraVec3; distance: number } | null = null;
+  let currentWetness = lightSetups.daylight.cyclorama.wetness;
+  let targetWetness = currentWetness;
+  let currentTop: [number, number, number] = [...lightSetups.daylight.cyclorama.backdropTop];
+  let targetTop: readonly [number, number, number] = lightSetups.daylight.cyclorama.backdropTop;
+  let currentHorizon: [number, number, number] = [...lightSetups.daylight.cyclorama.backdropHorizon];
+  let targetHorizon: readonly [number, number, number] = lightSetups.daylight.cyclorama.backdropHorizon;
+  let currentFloor: [number, number, number] = [...lightSetups.daylight.cyclorama.floorColor];
+  let targetFloor: readonly [number, number, number] = lightSetups.daylight.cyclorama.floorColor;
+  let currentAccent: [number, number, number] = [...lightSetups.daylight.cyclorama.accentTint];
+  let targetAccent: readonly [number, number, number] = lightSetups.daylight.cyclorama.accentTint;
+  let moodTransitioning = false;
+
+  function applyCycloramaUniforms() {
+    const cyclo = app.nodes.require("cyclorama");
+    cyclo.setUniform?.("backdropTop", [...currentTop]);
+    cyclo.setUniform?.("backdropHorizon", [...currentHorizon]);
+    cyclo.setUniform?.("floorColor", [...currentFloor]);
+    cyclo.setUniform?.("accentTint", [...currentAccent]);
+    cyclo.setUniform?.("studioParams", [currentWetness, 0, 0, 0]);
+  }
+
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  const resize = new ResizeObserver(() => { fitDistance(); positionCamera(); });
+  const resize = new ResizeObserver(() => {
+    if (cameraGoal) {
+      cameraGoal.distance = distanceFor(camera.view, camera.width);
+    } else {
+      fitDistance();
+      positionCamera();
+    }
+  });
   resize.observe(canvas);
   function orbit(dx: number, dy: number) {
+    cameraGoal = null;
     camera.yaw += dx;
     camera.pitch = Math.max(0.045, Math.min(1.15, camera.pitch + dy));
     positionCamera();
@@ -97,19 +141,49 @@ async function openStudio() {
     const view = button.dataset.view as View | undefined;
     const light = button.dataset.light as Light | undefined;
     if (view) {
-      Object.assign(camera, views[view], { view });
-      fitDistance();
-      positionCamera();
+      const preset = views[view];
+      camera.view = view;
+      camera.width = preset.width;
+      const goalDist = distanceFor(view, preset.width);
+      if (reducedMotion.matches) {
+        cameraGoal = null;
+        camera.yaw = preset.yaw;
+        camera.pitch = preset.pitch;
+        camera.target = [...preset.target];
+        camera.distance = goalDist;
+        positionCamera();
+      } else {
+        cameraGoal = { yaw: preset.yaw, pitch: preset.pitch, target: [...preset.target], distance: goalDist };
+      }
     }
     if (light) {
       state.light = light;
-      const options = { transitionSeconds: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.35 };
-      app.nodes.require("key").setLight?.(lightSetups[light].key, options);
-      app.nodes.require("rim").setLight?.(lightSetups[light].rim, options);
-      app.nodes.require("side").setLight?.(lightSetups[light].side, options);
-      app.nodes.require("bounce").setLight?.(lightSetups[light].bounce, options);
-      app.nodes.require("wash").setLight?.(lightSetups[light].wash, options);
-      app.nodes.require("kicker").setLight?.(lightSetups[light].kicker, options);
+      const setup = lightSetups[light];
+      const options = { transitionSeconds: reducedMotion.matches ? 0 : 0.4 };
+      app.nodes.require("key").setLight?.(setup.key, options);
+      app.nodes.require("overhead").setLight?.(setup.overhead, options);
+      app.nodes.require("rim").setLight?.(setup.rim, options);
+      app.nodes.require("side").setLight?.(setup.side, options);
+      app.nodes.require("bounce").setLight?.(setup.bounce, options);
+      app.nodes.require("wash").setLight?.(setup.wash, options);
+      app.nodes.require("kicker").setLight?.(setup.kicker, options);
+      app.nodes.require("ceiling-strip").setEmissive?.(setup.ceilingStrip.color, setup.ceilingStrip.intensity);
+      targetTop = setup.cyclorama.backdropTop;
+      targetHorizon = setup.cyclorama.backdropHorizon;
+      targetFloor = setup.cyclorama.floorColor;
+      targetAccent = setup.cyclorama.accentTint;
+      targetWetness = setup.cyclorama.wetness;
+      if (reducedMotion.matches) {
+        currentTop = [...targetTop];
+        currentHorizon = [...targetHorizon];
+        currentFloor = [...targetFloor];
+        currentAccent = [...targetAccent];
+        currentWetness = targetWetness;
+        moodTransitioning = false;
+        applyCycloramaUniforms();
+      } else {
+        moodTransitioning = true;
+      }
     }
     for (const option of buttons) {
       option.setAttribute("aria-pressed", String(option.dataset.view === camera.view || option.dataset.light === state.light));
@@ -117,8 +191,54 @@ async function openStudio() {
   }, { signal }));
   let firstFrame = false;
   let nextSample = 0;
-  app.onFrame(({ frame, time }) => {
+  app.onFrame(({ frame, dt, time }) => {
     state.frameCount = frame;
+    const stepDt = Math.min(dt, 0.1);
+    if (cameraGoal && state.status === "running") {
+      const k = 1 - Math.exp(-stepDt * 6.5);
+      const dyaw = shortestAngleDelta(camera.yaw, cameraGoal.yaw);
+      const dpitch = cameraGoal.pitch - camera.pitch;
+      const ddist = cameraGoal.distance - camera.distance;
+      const dtx = cameraGoal.target[0] - camera.target[0];
+      const dty = cameraGoal.target[1] - camera.target[1];
+      const dtz = cameraGoal.target[2] - camera.target[2];
+      if (Math.abs(dyaw) < 1e-4 && Math.abs(dpitch) < 1e-4 && Math.abs(ddist) < 1e-3 && Math.hypot(dtx, dty, dtz) < 1e-3) {
+        camera.yaw = cameraGoal.yaw;
+        camera.pitch = cameraGoal.pitch;
+        camera.distance = cameraGoal.distance;
+        camera.target = [...cameraGoal.target];
+        cameraGoal = null;
+      } else {
+        camera.yaw += dyaw * k;
+        camera.pitch += dpitch * k;
+        camera.distance += ddist * k;
+        camera.target = [camera.target[0] + dtx * k, camera.target[1] + dty * k, camera.target[2] + dtz * k];
+      }
+      positionCamera();
+    }
+    if (moodTransitioning && state.status === "running") {
+      const k = 1 - Math.exp(-stepDt * 5.2);
+      const lerp3 = (cur: [number, number, number], dst: readonly [number, number, number]) => {
+        cur[0] += (dst[0] - cur[0]) * k;
+        cur[1] += (dst[1] - cur[1]) * k;
+        cur[2] += (dst[2] - cur[2]) * k;
+      };
+      lerp3(currentTop, targetTop);
+      lerp3(currentHorizon, targetHorizon);
+      lerp3(currentFloor, targetFloor);
+      lerp3(currentAccent, targetAccent);
+      currentWetness += (targetWetness - currentWetness) * k;
+      if (Math.abs(currentWetness - targetWetness) < 1e-3
+        && Math.hypot(currentHorizon[0] - targetHorizon[0], currentHorizon[1] - targetHorizon[1], currentHorizon[2] - targetHorizon[2]) < 2e-4) {
+        currentTop = [...targetTop];
+        currentHorizon = [...targetHorizon];
+        currentFloor = [...targetFloor];
+        currentAccent = [...targetAccent];
+        currentWetness = targetWetness;
+        moodTransitioning = false;
+      }
+      applyCycloramaUniforms();
+    }
     if (!firstFrame || state.status === "error" || time < nextSample) return;
     nextSample = time + 0.2;
     const diagnostics = app.diagnostics();
@@ -149,6 +269,7 @@ async function openStudio() {
   app.onRenderTermination?.(event => {
     if (event.state !== "disposed") return;
     lifetime.abort();
+    releaseAnamorphic?.();
     clearTimeout(openingTimer);
     resize.disconnect();
     state.status = "disposed";

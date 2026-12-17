@@ -218,7 +218,9 @@ function reactToFrame(): void {
       if (b.shake > 0) chase.addShake(b.shake);
       if (!config.manual && !pilot) {
         if (b.cue === "smash") {
-          impactRig.trigger({ freezeSeconds: 0.055, trauma: 0.48, fovKickDeg: 3.6 });
+          impactRig.trigger({ freezeSeconds: 0.045, trauma: 0.54, fovKickDeg: 4.2 });
+          breachSlowMoTimer = 0.24;
+          breachStepBudget = 0;
         } else if (b.cue === "wallBlock") {
           impactRig.trigger({ freezeSeconds: 0.028, trauma: 0.32, fovKickDeg: 1.8 });
         } else if (
@@ -257,6 +259,9 @@ function updateHud(): void {
 /* ------------------------------------------------------------------ frame */
 
 let lastRenderMs = -1;
+/** Brief punchy slow-mo breach timer (s) triggered when smashing through a boss wall. */
+let breachSlowMoTimer = 0;
+let breachStepBudget = 0;
 
 function render(live = false): void {
   if (!app || !runtime || renderFailed || isPageHidden()) return;
@@ -301,6 +306,13 @@ const loop = createFixedStepLoop({
   step() {
     if (isPageHidden()) return;
     if (impactState.frozen && !config.manual && !pilot) return;
+    // Brief punchy slow-mo breach (~0.32x for 0.24 s) while Voronoi boss-wall debris explodes across camera
+    if (breachSlowMoTimer > 0 && !config.manual && !pilot && !reducedMotion) {
+      breachSlowMoTimer = Math.max(0, breachSlowMoTimer - CONFIG.DT);
+      breachStepBudget += 0.34;
+      if (breachStepBudget < 1) return;
+      breachStepBudget -= 1;
+    }
     if (keyDir !== 0 && sim.o.phase === "playing") pending.dx += keyDir * 0.22;
     const input: Input = pilot ? pilot.next(sim, steps) : { ...pending };
     pending.start = pending.down = pending.up = false;

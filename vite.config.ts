@@ -78,6 +78,81 @@ export default {
       },
     },
     {
+      name: "a3d-serve-aura-decoders",
+      configureServer(server: ViteDevServer) {
+        server.middlewares.use("/aura-decoders", (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+          const rel = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").replace(/^\/+/, "");
+          if (!rel || rel.includes("..")) {
+            next();
+            return;
+          }
+          const candidates = [
+            resolve(repoRoot, "public/aura-decoders", rel),
+            ...(rel === "basis/ktx2.worker.js" ? [resolve(repoRoot, "packages/assets/dist/workers/ktx2.worker.js")] : [])
+          ];
+          const found = candidates.find((candidate) => existsSync(candidate));
+          if (!found) {
+            next();
+            return;
+          }
+          const extension = extname(found);
+          response.setHeader(
+            "Content-Type",
+            extension === ".wasm"
+              ? "application/wasm"
+              : extension === ".mjs" || extension === ".js"
+                ? "application/javascript; charset=utf-8"
+                : "application/octet-stream"
+          );
+          createReadStream(found).pipe(response);
+        });
+        server.middlewares.use("/models", (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+          const rel = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").replace(/^\/+/, "");
+          if (!rel || rel.includes("..")) { next(); return; }
+          const found = resolve(repoRoot, "marketing/public/models", rel);
+          if (!existsSync(found)) { next(); return; }
+          const ext = extname(found);
+          response.setHeader("Content-Type", ext === ".glb" ? "model/gltf-binary" : ext === ".hdr" ? "application/octet-stream" : "application/octet-stream");
+          createReadStream(found).pipe(response);
+        });
+        server.middlewares.use("/hdri", (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+          const rel = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").replace(/^\/+/, "");
+          if (!rel || rel.includes("..")) { next(); return; }
+          const found = [
+            resolve(repoRoot, "public/hdri", rel),
+            resolve(repoRoot, "marketing/public/hdri", rel),
+            resolve(repoRoot, "packages/create-aura3d/hdri", rel)
+          ].find((c) => existsSync(c));
+          if (!found) { next(); return; }
+          response.setHeader("Content-Type", "application/octet-stream");
+          createReadStream(found).pipe(response);
+        });
+        server.middlewares.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
+          const urlPath = decodeURIComponent((request.url ?? "").split("?")[0] ?? "");
+          if (!urlPath.startsWith("/") || urlPath.startsWith("/apps/") || urlPath.startsWith("/packages/") || urlPath.startsWith("/examples/") || urlPath.startsWith("/@") || urlPath.includes("..")) {
+            next();
+            return;
+          }
+          const referer = String(request.headers.referer ?? "");
+          const appMatch = /\/apps\/([^/?#]+)\//.exec(referer);
+          if (!appMatch) { next(); return; }
+          const rel = urlPath.replace(/^\/+/, "");
+          const candidate = resolve(repoRoot, "apps", appMatch[1]!, "public", rel);
+          if (!existsSync(candidate)) { next(); return; }
+          const ext = extname(candidate).toLowerCase();
+          const mimeMap: Record<string, string> = {
+            ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".wasm": "application/wasm",
+            ".js": "application/javascript; charset=utf-8", ".mjs": "application/javascript; charset=utf-8",
+            ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".svg": "image/svg+xml", ".json": "application/json", ".ktx2": "image/ktx2",
+            ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".hdr": "application/octet-stream"
+          };
+          response.setHeader("Content-Type", mimeMap[ext] ?? "application/octet-stream");
+          createReadStream(candidate).pipe(response);
+        });
+      }
+    },
+    {
       name: "a3d-serve-draco-decoder",
       configureServer(server: ViteDevServer) {
         server.middlewares.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {

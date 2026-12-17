@@ -24,16 +24,18 @@ import { gateSquash, gateMatched, type Shown } from "./presentation";
 import { BACKDROP_KEY_ID, BACKDROP_KEY_SCALE, PAINT_POT_PIECES, PIECES, addBackdrop, backdropPose, updateBackdrop } from "./backdrop";
 import { addPickups, hidePickups, pickupNodeIds, updatePickups } from "./pickups";
 import {
-  CARNIVAL_CLOUD_FRAGMENT, CARNIVAL_CURTAIN_FRAGMENT, CARNIVAL_GATE_VERTEX, CARNIVAL_INK_FRAGMENT, CARNIVAL_SEA_FRAGMENT,
-  CARNIVAL_SKY_FRAGMENT, CARNIVAL_TONE_VERTEX, CARNIVAL_VERTEX, FLAT_FRAGMENT, FLAT_TONE_FRAGMENT, FLAT_TONE_VERTEX,
-  FLAT_VERTEX, GATE_SHADOW_FRAGMENT, SHADOW_FRAGMENT, SHADOW_VERTEX, SKY_VERTEX, TOON_TONE_VERTEX,
-  TOON_VERTEX, carnivalToonFragment, toonFragment
+  CARNIVAL_CLOUD_FRAGMENT, CARNIVAL_CURTAIN_FRAGMENT, CARNIVAL_DROPLETS_FRAGMENT, CARNIVAL_DROPLETS_VERTEX,
+  CARNIVAL_GATE_VERTEX, CARNIVAL_INK_FRAGMENT, CARNIVAL_SEA_FRAGMENT, CARNIVAL_SHOCKWAVE_FRAGMENT,
+  CARNIVAL_SHOCKWAVE_VERTEX, CARNIVAL_SKY_FRAGMENT, CARNIVAL_TONE_VERTEX, CARNIVAL_VERTEX, FLAT_FRAGMENT,
+  FLAT_TONE_FRAGMENT, FLAT_TONE_VERTEX, FLAT_VERTEX, GATE_SHADOW_FRAGMENT, SHADOW_FRAGMENT, SHADOW_VERTEX,
+  SKY_VERTEX, TOON_TONE_VERTEX, TOON_VERTEX, carnivalToonFragment, toonFragment
 } from "./shaders";
 import {
-  CARNIVAL_CLOUD_FRAGMENT_WGSL, CARNIVAL_CURTAIN_FRAGMENT_WGSL, CARNIVAL_INK_FRAGMENT_WGSL, CARNIVAL_SEA_FRAGMENT_WGSL,
-  CARNIVAL_SKY_FRAGMENT_WGSL, FLAT_FRAGMENT_WGSL, FLAT_TONE_FRAGMENT_WGSL, FLAT_TONE_VERTEX_WGSL, FLAT_VERTEX_WGSL,
-  GATE_SHADOW_FRAGMENT_WGSL, SHADOW_FRAGMENT_WGSL, SHADOW_VERTEX_WGSL, SKY_VERTEX_WGSL,
-  carnivalToonFragmentWgsl, carnivalVertexWgsl, toonFragmentWgsl, toonVertexWgsl
+  CARNIVAL_CLOUD_FRAGMENT_WGSL, CARNIVAL_CURTAIN_FRAGMENT_WGSL, CARNIVAL_DROPLETS_FRAGMENT_WGSL,
+  CARNIVAL_DROPLETS_VERTEX_WGSL, CARNIVAL_INK_FRAGMENT_WGSL, CARNIVAL_SEA_FRAGMENT_WGSL,
+  CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL, CARNIVAL_SHOCKWAVE_VERTEX_WGSL, CARNIVAL_SKY_FRAGMENT_WGSL, FLAT_FRAGMENT_WGSL,
+  FLAT_TONE_FRAGMENT_WGSL, FLAT_TONE_VERTEX_WGSL, FLAT_VERTEX_WGSL, GATE_SHADOW_FRAGMENT_WGSL, SHADOW_FRAGMENT_WGSL,
+  SHADOW_VERTEX_WGSL, SKY_VERTEX_WGSL, carnivalToonFragmentWgsl, carnivalVertexWgsl, toonFragmentWgsl, toonVertexWgsl
 } from "./shaders-wgsl";
 import { LOOKS, hexToLinear, sunDirection, timeOfDay, timeOfDayKey, type SplatLook, type TimeOfDay } from "./look";
 import { createInkFlipbook, createRippleFlipbook, createSparksFlipbook } from "./vfx3d";
@@ -310,6 +312,79 @@ export const carnivalInkSpec = (map: TextureHandle | ReturnType<typeof texture.d
   side: "double"
 });
 
+/** 6.4.0 Chromatic prism gate-burst shockwave ring (paired GLSL + WGSL). */
+export const carnivalShockwaveSpec = (): CustomSpec => ({
+  glsl: { vertex: CARNIVAL_SHOCKWAVE_VERTEX, fragment: CARNIVAL_SHOCKWAVE_FRAGMENT },
+  wgsl: { vertex: CARNIVAL_SHOCKWAVE_VERTEX_WGSL, fragment: CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL },
+  uniforms: {
+    crBurst: { type: "vec4", value: [0, 5.4, 1.15, 0] },
+    crColor: { type: "color3", value: [1, 0.45, 0.35] }
+  },
+  transparent: true,
+  blending: "additive",
+  depthWrite: false,
+  side: "double"
+});
+
+/** 6.4.0 Single-draw GPU-animated bouncing 3D glossy paint droplets (paired GLSL + WGSL). */
+export const carnivalDropletsSpec = (look: SplatLook): CustomSpec => {
+  const tod = timeOfDay(look, 0) as TimeOfDay;
+  return {
+    glsl: { vertex: CARNIVAL_DROPLETS_VERTEX, fragment: CARNIVAL_DROPLETS_FRAGMENT },
+    wgsl: { vertex: CARNIVAL_DROPLETS_VERTEX_WGSL, fragment: CARNIVAL_DROPLETS_FRAGMENT_WGSL },
+    uniforms: {
+      crDrop: { type: "vec4", value: [0, 0.92, 18.5, 0] },
+      crColor: { type: "color3", value: [1, 0.45, 0.35] },
+      crSunDir: { type: "vec3", value: [...tod.sunDirection] },
+      crSunColor: { type: "color3", value: scale3(tod.sunColor, tod.sunIntensity) }
+    },
+    transparent: true,
+    side: "double"
+  };
+};
+
+/** Horizontal quad for the chromatic gate-burst shockwave ring (`[-1..1]` expanded in vertex shader). */
+function shockwaveDiscMesh(): MeshData {
+  return {
+    positions: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1],
+    normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+    uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+    indices: [0, 2, 1, 0, 3, 2]
+  };
+}
+
+/** Single-draw mesh of 48 glossy bouncing paint droplets (`tone` = `(azimuth, radialSpeed, launchVelY)`). */
+function bouncingDropletsMesh(): { readonly mesh: MeshData; readonly tones: number[] } {
+  const unit = sphereMesh(0.145, 8, 6);
+  const count = 48;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const tones: number[] = [];
+  const indices: number[] = [];
+  const vPer = unit.positions.length / 3;
+  const h = (n: number): number => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  for (let i = 0; i < count; i++) {
+    const baseV = i * vPer;
+    const az = (i / count) * Math.PI * 2 + (h(i * 3 + 1) - 0.5) * 0.28;
+    const radialSpeed = 2.4 + h(i * 3 + 2) * 4.6;
+    const launchVy = 3.8 + h(i * 3 + 3) * 4.8;
+    const radiusScale = 0.62 + h(i * 5 + 7) * 0.92;
+    const delaySeed = h(i * 7 + 13);
+    for (let v = 0; v < vPer; v++) {
+      positions.push(unit.positions[v * 3]!, unit.positions[v * 3 + 1]!, unit.positions[v * 3 + 2]!);
+      normals.push(unit.normals[v * 3]!, unit.normals[v * 3 + 1]!, unit.normals[v * 3 + 2]!);
+      uvs.push(radiusScale, delaySeed);
+      tones.push(az, radialSpeed, launchVy);
+    }
+    for (const idx of unit.indices) indices.push(baseV + idx);
+  }
+  return { mesh: { positions, normals, uvs, indices }, tones };
+}
+
 /** One of each distinct program, so a unit test can compile exactly what the app draws with. */
 export const allProgramSpecs = (): readonly { readonly name: string; readonly spec: CustomSpec }[] => {
   const unitTex = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }) as unknown as TextureHandle;
@@ -328,7 +403,9 @@ export const allProgramSpecs = (): readonly { readonly name: string; readonly sp
     { name: "carnival-sky", spec: carnivalSkySpec(LOOKS.carnival) },
     { name: "carnival-sea", spec: carnivalSeaSpec(LOOKS.carnival) },
     { name: "carnival-curtain", spec: carnivalCurtainSpec(LOOKS.carnival) },
-    { name: "carnival-ink", spec: carnivalInkSpec(unitTex) }
+    { name: "carnival-ink", spec: carnivalInkSpec(unitTex) },
+    { name: "carnival-shockwave", spec: carnivalShockwaveSpec() },
+    { name: "carnival-droplets", spec: carnivalDropletsSpec(LOOKS.carnival) }
   ];
 };
 
@@ -1083,6 +1160,16 @@ export function buildWorld(options: WorldOptions): World {
       loop: false,
       position: [0, -500, 0]
     }).runtime({ id: "ripple-burst" }));
+    /* 6.4.0 Chromatic gate-burst shockwave ring + bouncing 3D glossy paint droplets (carnival only, +2 draws) */
+    const swMesh = shockwaveDiscMesh();
+    builder.add(geometry.custom(geometry.dynamic({
+      positions: f32(swMesh.positions), normals: f32(swMesh.normals), uvs: f32(swMesh.uvs), indices: Uint32Array.from(swMesh.indices), bounds: OPEN_BOUNDS
+    }), { name: "gate-shockwave", material: material.custom(carnivalShockwaveSpec()), castShadow: false, receiveShadow: false }).runtime({ id: "gate-shockwave" }));
+    const drops = bouncingDropletsMesh();
+    builder.add(geometry.custom(geometry.dynamic({
+      positions: f32(drops.mesh.positions), normals: f32(drops.mesh.normals), uvs: f32(drops.mesh.uvs), indices: Uint32Array.from(drops.mesh.indices), bounds: OPEN_BOUNDS,
+      attributes: { tone: { itemSize: 3, data: f32(drops.tones) } }
+    }), { name: "gate-droplets", material: material.custom(carnivalDropletsSpec(look)), castShadow: false, receiveShadow: false }).runtime({ id: "gate-droplets" }));
   }
 
   /* Post stack (carnival): warm cinematic bloom, grade, vignette, fused post-AA (4x MSAA <= 2.4 Mpx / FXAA on Retina > 2.4 Mpx),
@@ -1129,6 +1216,8 @@ export function buildWorld(options: WorldOptions): World {
         node("ink-burst").setVisible(false);
         node("sparks-burst").setVisible(false);
         node("ripple-burst").setVisible(false);
+        node("gate-shockwave").setVisible(false);
+        node("gate-droplets").setVisible(false);
       }
 
       const segSlots = new Slots<Segment>(MAX_SEG);
@@ -1158,6 +1247,10 @@ export function buildWorld(options: WorldOptions): World {
       const mirrorOn = carnival && (look.toon?.mirror ?? null) !== null;
       let phaseName = "";
       let phaseStart = 0;
+      let burstStart = -999;
+      let burstX = 0;
+      let burstRoadZ = 0;
+      let burstColor: Rgb = [1, 0.45, 0.35];
       /* CR-P3: the authored DOF node starts enabled (the app opens on the title) */
       let dofOn = true;
       let dofLast = -1;
@@ -1181,6 +1274,8 @@ export function buildWorld(options: WorldOptions): World {
           node("cloud-sea").setUniform?.("crFogColor", [...tod.horizon]);
         }
         const d = tod.sunDirection;
+        node("gate-droplets").setUniform?.("crSunDir", [...d]);
+        node("gate-droplets").setUniform?.("crSunColor", scale3(tod.sunColor, tod.sunIntensity));
         node(BACKDROP_KEY_ID).setLight?.({
           position: [d[0] * 100, d[1] * 100, d[2] * 100],
           intensity: BACKDROP_KEY_SCALE * tod.sunIntensity,
@@ -1331,7 +1426,15 @@ export function buildWorld(options: WorldOptions): World {
           if (squashSeconds > 0 && !gatePassed[slot] && g.passed) {
             gatePassed[slot] = true;
             /* reduced motion: the matched gate goes at once, without the squash */
-            if (gateMatched(o, g)) gateSquashAt[slot] = view.reducedMotion ? -Infinity : elapsed;
+            if (gateMatched(o, g)) {
+              gateSquashAt[slot] = view.reducedMotion ? -Infinity : elapsed;
+              if (carnival && !view.reducedMotion) {
+                burstStart = elapsed;
+                burstX = x;
+                burstRoadZ = r;
+                burstColor = o.isRainbowActive ? rainbow(elapsed) : hexLinear(COLORS[g.colorIndex] as string);
+              }
+            }
           }
           if (!gateGone[slot] && !Number.isNaN(gateSquashAt[slot])) {
             const sq = gateSquash(elapsed - (gateSquashAt[slot] as number), squashSeconds);
@@ -1522,6 +1625,28 @@ export function buildWorld(options: WorldOptions): World {
             sparks.setVisible(false);
             ripple.setVisible(false);
           }
+          /* 6.4.0 Chromatic gate-burst shockwave & bouncing 3D glossy paint droplets */
+          const swNode = node("gate-shockwave");
+          const drNode = node("gate-droplets");
+          const burstAge = o.phase === "playing" && !view.reducedMotion ? elapsed - burstStart : 999;
+          const swDur = 0.56;
+          const drDur = 0.92;
+          if (burstAge >= 0 && burstAge < swDur) {
+            swNode.setVisible(true).setPosition(burstX, 0.24, burstRoadZ + roadZ);
+            swNode.setUniform?.("crBurst", [burstAge / swDur, 5.4, 1.25, 1]);
+            swNode.setUniform?.("crColor", [...burstColor]);
+          } else {
+            swNode.setVisible(false);
+            swNode.setUniform?.("crBurst", [0, 5.4, 0, 0]);
+          }
+          if (burstAge >= 0 && burstAge < drDur) {
+            drNode.setVisible(true).setPosition(burstX, 0, burstRoadZ + roadZ);
+            drNode.setUniform?.("crDrop", [burstAge, drDur, 18.5, 1]);
+            drNode.setUniform?.("crColor", [...burstColor]);
+          } else {
+            drNode.setVisible(false);
+            drNode.setUniform?.("crDrop", [0, drDur, 18.5, 0]);
+          }
         }
         /* camera */
         if (o.phase !== phaseName) { phaseName = o.phase; phaseStart = elapsed; }
@@ -1550,7 +1675,7 @@ export function buildWorld(options: WorldOptions): World {
         }
       }
       const batches = [deck, rails, dashes, gates, ...(gateCurtains ? [gateCurtains] : []), ...(gateShadows ? [gateShadows] : []), gateSymbols, ballSymbol, splats, particles, clouds, streaks];
-      const parked = [...pickupNodeIds(), "shield", "guide", "ball-symbol", ...(carnival ? ["ink-burst", "sparks-burst", "ripple-burst"] : [])];
+      const parked = [...pickupNodeIds(), "shield", "guide", "ball-symbol", ...(carnival ? ["ink-burst", "sparks-burst", "ripple-burst", "gate-shockwave", "gate-droplets"] : [])];
       function warm(on: boolean): void {
         for (const id of parked) {
           const h = node(id).setVisible(on);

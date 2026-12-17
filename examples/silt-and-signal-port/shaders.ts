@@ -309,9 +309,9 @@ void main() {
 }`;
 
 /**
- * Wind-rippled desert dune sand & sparkling mineral mica-glint shader (paired 1:1 with `DUNE_SAND_*_WGSL`).
- * Draws analytical aeolian wind ripples, warm sunlit crest vs cool dusk trough shading, and glancing-angle HDR
- * mica sparkles across open dunes while feathering cleanly around paved plazas, roads, and the oasis canal.
+ * Sun-baked golden aeolian desert dune sand & sparkling quartz micro-glint shader (paired 1:1 with `DUNE_SAND_*_WGSL`).
+ * Draws wind-sculpted asymmetric aeolian sand ripples, sunlit golden-ochre crests vs deep terracotta troughs,
+ * crisp sun shadows (`#include <a3d_shadow>`), and sparkling multi-scale quartz crystal glints.
  */
 export const DUNE_SAND_VERTEX = /* glsl */ `
 out vec3 vNormal;
@@ -325,6 +325,7 @@ void main() {
 
 export const DUNE_SAND_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
+#include <a3d_shadow>
 in vec3 vNormal;
 in vec3 vWorld;
 out vec4 outColor;
@@ -334,40 +335,62 @@ void main() {
   vec3 L = normalize(sunDir);
   vec3 V = normalize(cameraPosition - vWorld);
   float dist = length(cameraPosition - vWorld);
-  float warp = fbm(vWorld.xz * 0.045);
-  float ripA = sin(vWorld.x * 2.15 + vWorld.z * 0.68 + warp * 5.6);
-  float ripB = sin(vWorld.x * 0.92 - vWorld.z * 1.85 + fbm(vWorld.xz * 0.09 + 4.3) * 3.8);
-  float ripple = ripA * 0.68 + ripB * 0.32;
-  float ripFade = 1.0 - smoothstep(45.0, 260.0, dist);
-  vec3 N = normalize(vNormal + vec3(cos(vWorld.x * 2.15 + vWorld.z * 0.68 + warp * 5.6) * 0.22, 0.0, ripB * 0.11) * ripFade);
+
+  // Wind-sculpted asymmetric aeolian sand ripples + cross-wind secondary micro-ripples + broad dune drift
+  float warp = fbm(vWorld.xz * 0.042 + vec2(3.1, 1.7));
+  float phaseA = vWorld.x * 2.45 + vWorld.z * 0.88 + warp * 6.4;
+  float phaseB = vWorld.x * 1.15 - vWorld.z * 2.10 + fbm(vWorld.xz * 0.085 + 4.3) * 4.2;
+  float waveA = 0.5 + 0.5 * sin(phaseA);
+  // Asymmetric slip-face profile: crisp sunlit leeward ridges + broader gentle troughs
+  float asymA = pow(max(waveA, 0.0001), 1.55) * 2.0 - 1.0;
+  float asymB = sin(phaseB) * 0.55 + sin(phaseA * 2.1 - phaseB * 0.5) * 0.25;
+  float ripple = asymA * 0.72 + asymB * 0.28;
+  float macroDune = fbm(vWorld.xz * 0.011 + vec2(9.2, 5.4));
+  float fineGrain = vnoise(vWorld.xz * 14.0) * 0.6 + vnoise(vWorld.xz * 32.0 + 7.1) * 0.4;
+
+  float ripFade = 1.0 - smoothstep(55.0, 320.0, dist);
+  float dWave = cos(phaseA) * pow(max(waveA, 0.0001), 0.55) * 0.34;
+  float dCross = cos(phaseB) * 0.14;
+  vec3 N = normalize(vNormal + vec3(dWave + (fineGrain - 0.5) * 0.08, 0.0, dCross + (fineGrain - 0.5) * 0.08) * ripFade);
+
   float ndl = clamp(dot(N, L), 0.0, 1.0);
-  float crest = smoothstep(-0.35, 0.65, ripple);
-  vec3 sandBase = mix(sandShadow, mix(sandSlope, sandCrest, crest), smoothstep(0.02, 0.78, ndl * 0.85 + 0.15));
-  // grazing velvet desert sheen on backlit dune ridges
-  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
-  sandBase += sunColor * fres * (0.14 + 0.18 * max(0.0, dot(-V, L)));
-  // sparkling mineral mica-glints on sunlit dune slopes
+  float sunVis = a3dSunShadow(vWorld, N, L);
+  float crest = smoothstep(-0.32, 0.68, ripple);
+  vec3 litTone = mix(sandSlope, sandCrest, clamp(crest * 0.78 + macroDune * 0.32, 0.0, 1.0));
+  vec3 sandBase = mix(sandShadow, litTone, smoothstep(0.02, 0.80, ndl * (0.34 + 0.66 * sunVis) * 0.88 + 0.14));
+  sandBase *= mix(0.91, 1.09, fineGrain);
+
+  // Grazing warm velvet desert sheen along sunlit dune crests
+  float fres = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 2.8);
+  sandBase += sunColor * fres * (0.16 + 0.20 * max(0.0, dot(-V, L))) * (0.35 + 0.65 * sunVis);
+
+  // Sparkling quartz micro-glints catching direct sunlight across wind-rippled grains
   vec3 H = normalize(L + V);
-  float spec = pow(max(0.0, dot(N, H)), 24.0);
-  float g1 = hash21(floor(vWorld.xz * 24.0));
-  float g2 = hash21(floor(vWorld.xz * 39.0 + vec2(13.7, 7.9)));
-  float twinkle = 0.5 + 0.5 * sin(g1 * 62.83 + siltTime * 2.6 + dot(vWorld.xz, V.xz) * 4.5);
-  float mica = (step(0.968, g1) + step(0.982, g2) * 0.85) * twinkle * (0.35 + 1.65 * spec) * smoothstep(0.06, 0.45, ndl) * (1.0 - smoothstep(18.0, 185.0, dist));
-  vec3 c = sandBase + mix(vec3(1.0, 0.93, 0.78), sunColor, 0.45) * mica * 1.85;
+  float spec = pow(max(0.0, dot(N, H)), 20.0);
+  float q1 = hash21(floor(vWorld.xz * 26.0));
+  float q2 = hash21(floor(vWorld.xz * 44.0 + vec2(13.7, 7.9)));
+  float q3 = hash21(floor(vWorld.xz * 68.0 + vec2(29.3, 19.1)));
+  float parallax = dot(vWorld.xz, V.xz) * 5.2 + siltTime * 2.4;
+  float tw1 = 0.5 + 0.5 * sin(q1 * 62.83 + parallax);
+  float tw2 = 0.5 + 0.5 * sin(q2 * 62.83 - parallax * 1.15);
+  float quartz = (step(0.960, q1) * tw1 + step(0.974, q2) * tw2 * 0.95 + step(0.986, q3) * 0.85)
+    * (0.42 + 1.85 * spec) * smoothstep(0.05, 0.42, ndl) * (0.28 + 0.72 * sunVis)
+    * (1.0 - smoothstep(16.0, 190.0, dist));
+  vec3 c = sandBase + mix(vec3(1.0, 0.95, 0.82), sunColor, 0.40) * quartz * 2.15;
+
   float fogT = smoothstep(280.0, max(1450.0, fogFar), dist);
-  c = mix(c, fogColor, fogT * fogT * 0.28);
+  c = mix(c, fogColor, fogT * fogT * 0.26);
   float alpha = 1.0;
   if (duneVeil > 0.5) {
     float rx = roadX(vWorld.z);
-    float clearRoad = smoothstep(9.5, 17.5, abs(vWorld.x - rx));
-    float clearCanal = smoothstep(canalHalf + 1.0, canalHalf + 8.5, abs(vWorld.x - (rx - canalShift)));
-    float clearPlaza = 1.0 - (1.0 - smoothstep(-145.0, -95.0, vWorld.z)) * (1.0 - smoothstep(78.0, 128.0, abs(vWorld.x))) * step(-95.0, vWorld.z);
-    float slopeMask = smoothstep(0.45, 0.82, N.y);
-    float camClear = smoothstep(14.0, 38.0, dist);
-    float nearFade = 1.0 - smoothstep(220.0, 520.0, dist);
-    alpha = clamp((0.22 + 0.16 * crest + min(0.32, mica * 0.65)) * clearRoad * clearCanal * clearPlaza * slopeMask * camClear * nearFade, 0.0, 0.42);
+    float clearRoad = smoothstep(7.5, 14.5, abs(vWorld.x - rx));
+    float clearCanal = smoothstep(canalHalf + 0.6, canalHalf + 6.5, abs(vWorld.x - (rx - canalShift)));
+    float slopeMask = smoothstep(0.32, 0.72, N.y);
+    float farFade = 1.0 - smoothstep(320.0, 680.0, dist);
+    alpha = clamp(0.92 * clearRoad * clearCanal * slopeMask * farFade, 0.0, 0.94);
+    if (alpha < 0.02) discard;
   }
-  a3dWriteSsrMaterial(N, vWorld, mix(0.88, 0.32, clamp(mica, 0.0, 1.0)));
+  a3dWriteSsrMaterial(N, vWorld, mix(0.86, 0.26, clamp(quartz, 0.0, 1.0)));
   outColor = vec4(c, alpha);
 }`;
 

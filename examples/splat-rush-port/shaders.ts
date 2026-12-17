@@ -303,60 +303,77 @@ ${withMap ? "  base *= srgbToLinear(texture(map, vUv).rgb);" : ""}
     float railShade = max(1.0 - band(vUv.x, 0.085), band(vUv.x, 0.972)) * step(0.5, N.y);
     base *= 1.0 - 0.3 * railShade;
   }
-  /* Upward unit normal [0, 1, 0] + vivid pigment lift (~0.24) & dielectric roughness ~0.26 on ground splatters */
+  /* Raised 3D wet-ink meniscus specular on ground splatters (preserving sculpted 3D puddle & crown droplet normals) */
   float splatMask = step(0.001, crDry.z);
-  N = normalize(mix(N, vec3(0.0, 1.0, 0.0), splatMask));
-  vec2 duv = vUv - vec2(0.5);
-  float splatRad = length(duv) * 2.0;
-  vec2 rimDir = duv / max(length(duv), 1e-3);
-  float meniscus = exp(-((splatRad - 0.72) * (splatRad - 0.72)) / 0.032) * wet * splatMask * 0.10;
-  vec3 Ns = normalize(N + vec3(rimDir.x * meniscus, 0.0, -rimDir.y * meniscus));
+  vec3 splatN = normalize(vec3(N.x * 2.45, max(N.y, 0.58), N.z * 2.45));
+  float inkRippleX = cos(vWorld.x * 9.5 + sin(vWorld.z * 7.8) * 1.6) * 0.045 * wet * splatMask;
+  float inkRippleZ = cos(vWorld.z * 9.1 - sin(vWorld.x * 7.3) * 1.5) * 0.045 * wet * splatMask;
+  vec3 Ns = normalize(mix(N, splatN, splatMask) + vec3(inkRippleX, 0.0, inkRippleZ));
+  float meniscusRim = smoothstep(0.04, 0.34, length(Ns.xz)) * splatMask;
+  N = normalize(mix(N, vec3(0.0, 1.0, 0.0), splatMask * 0.65));
   float ndv = abs(dot(Ns, V));
   float inkFw = max(fwidth(ndv) * 0.85, 0.02);
-  base = mix(base, pow(max(base, vec3(1e-4)), vec3(0.90)) * 1.10, splatMask);
+  vec3 splatVivid = pow(max(base, vec3(1e-4)), vec3(0.88)) * (1.12 - 0.14 * meniscusRim + 0.10 * wet);
+  base = mix(base, splatVivid, splatMask);
 ${!withTone ? /* glsl */ `
-  /* Dual-tone studio lacquer marbling + rolling meridian pearl stripe on the hero orb */
+  /* Glossy translucent wet slime-gel orb shading (hero paint ball) vs enamel rails */
+  float slimeGel = step(0.60, crGloss) * step(0.50, crClearcoat.x) * (1.0 - splatMask);
   if (crGloss > 0.45) {
     float swirl = 0.5 + 0.5 * sin(vLocal.x * 5.8 + sin(vLocal.y * 5.2 - vLocal.z * 4.4) * 1.85);
+    float gelWave = 0.5 + 0.5 * sin(vLocal.y * 9.2 + sin(vLocal.x * 7.4 + vLocal.z * 6.8) * 1.5);
     float meridian = 1.0 - smoothstep(0.032, 0.13, abs(vLocal.z));
-    vec3 deepLacquer = pow(max(base, vec3(1e-4)), vec3(1.16)) * 0.84;
-    vec3 pearlLacquer = mix(base * 1.18, vec3(1.0, 0.97, 0.94), 0.18);
-    base = mix(deepLacquer, pearlLacquer, smoothstep(0.18, 0.82, swirl));
-    base = mix(base, mix(base * 1.15, vec3(1.0, 0.98, 0.95), 0.24), meridian * 0.46);
+    vec3 deepGel = pow(max(base, vec3(1e-4)), vec3(1.24)) * 0.78;
+    vec3 brightGel = mix(base * 1.24, vec3(1.0, 0.98, 0.95), 0.22);
+    float coreThick = pow(max(dot(Ns, V), 0.0), 1.35);
+    vec3 marbled = mix(deepGel, brightGel, smoothstep(0.16, 0.84, swirl * 0.72 + gelWave * 0.28));
+    marbled = mix(marbled, mix(base * 1.18, vec3(1.0, 0.98, 0.96), 0.28), meridian * 0.44);
+    /* Translucent slime-gel depth: richer jelly core, luminous refracted subsurface margin */
+    vec3 gelBody = mix(brightGel * 1.08, marbled, 0.42 + 0.58 * coreThick);
+    base = mix(marbled, gelBody, slimeGel);
+    Ns = normalize(Ns + vec3(sin(vLocal.y * 8.4 + vLocal.z * 6.2), sin(vLocal.z * 7.8 - vLocal.x * 6.5), sin(vLocal.x * 8.1 + vLocal.y * 6.9)) * (0.028 * slimeGel));
   }` : ""}
   float d = dot(N, crSunDir);
   float lit = band(d, 0.04) * 0.8 + band(d, 0.5) * 0.2;
-  float effLit = mix(lit, max(lit, 0.82), splatMask);
+  float effLit = mix(lit, max(lit, 0.84), splatMask);
   vec3 hemi = mix(crGround, crSkyFill, 0.5 * N.y + 0.5);
   vec3 bounce = crBounce * band(dot(N, normalize(crBounceDir)), 0.1);
-  vec3 c = base * (hemi + crSunColor * effLit + bounce) + base * (0.24 * splatMask);
+  vec3 c = base * (hemi + crSunColor * effLit + bounce) + base * ((0.24 + 0.18 * meniscusRim * wet) * splatMask);
   float fres = 1.0 - max(dot(Ns, V), 0.0);
   float rimSide = clamp(d + 0.6, 0.0, 1.0);
   c += crRim * band(fres, crRimThreshold) * (0.35 + 0.65 * rimSide);
+${!withTone ? /* glsl */ `
+  /* Translucent slime-gel subsurface backlighting + internal caustic glow on the hero orb */
+  if (slimeGel > 0.5) {
+    float sssBack = pow(clamp(dot(V, normalize(-crSunDir + Ns * 0.45)), 0.0, 1.0), 2.8);
+    float gelRim = pow(fres, 2.2);
+    vec3 sssTint = mix(base * 1.45, crSunColor * 1.15, 0.35);
+    c += sssTint * (sssBack * 0.52 + gelRim * 0.34) * wet;
+  }` : ""}
   vec3 H = normalize(crSunDir + V);
   float nh = max(dot(Ns, H), 0.0);
-  float effGloss = mix(crGloss + centerLane * 0.24, 0.44, splatMask);
-  float effShine = mix(crShininess, 26.0, splatMask);
+  float effGloss = mix(crGloss + centerLane * 0.24, 0.72 + 0.38 * meniscusRim, splatMask);
+  float effShine = mix(crShininess, mix(62.0, 138.0, meniscusRim), splatMask);
   float spec = mix(band(pow(nh, effShine), 0.45), pow(nh, effShine), splatMask);
   float coatPin = pow(nh, effShine * 2.4) * step(0.2, effGloss);
-  c += crSunColor * (spec * effGloss * 1.35 + coatPin * effGloss * 0.45) * wet;
+  float meniscusPin = pow(nh, 220.0) * (0.35 + 1.45 * meniscusRim) * splatMask;
+  c += crSunColor * (spec * effGloss * 1.38 + coatPin * effGloss * 0.52 + meniscusPin * 1.55) * wet;
   vec3 R = reflect(-V, Ns);
   float skyWin = band(R.y, 0.3) * (1.0 - band(fres, 0.78));
   float horizonLine = (band(R.y, -0.04) - band(R.y, 0.05)) * band(fres, 0.35);
   vec3 skyRefl = mix(mix(crFogColor, crEnvRose, 0.6) * 0.75, mix(vec3(0.78, 0.84, 1.0), crEnvTop * 1.6, 0.35) * 0.7, band(R.y, 0.5));
   c += (skyRefl * skyWin + crFogColor * 0.9 * horizonLine) * effGloss * crSkyReflect * wet;
-  /* GU47 phase 4: dielectric F0 <= 0.04 environment reflection + subtle grazing clearcoat iridescence */
-  float schlick = 0.035 + 0.965 * pow(fres, 5.0) * (1.0 - 0.65 * splatMask);
+  /* GU47 phase 4: dielectric F0 <= 0.04 environment reflection + wet meniscus Fresnel & slime-gel iridescence */
+  float schlick = 0.035 + 0.965 * pow(fres, 5.0) * (1.0 - 0.55 * splatMask);
   vec3 dome = mix(crFogColor, crEnvTop, smoothstep(-0.05, 0.5, R.y));
-  vec3 irid = (0.5 + 0.5 * cos(6.2831853 * (fres * 1.15 + vec3(0.0, 0.33, 0.67)))) * step(0.45, crGloss) * (1.0 - splatMask) * 0.14;
-  c += dome * schlick * (crEnv + centerLane * 0.35) + irid * schlick * wet;
-  /* 5.7.1 dielectric clearcoat gloss on player ball & gate frames (clearcoat: 1.0, clearcoatRoughness: 0.06) */
-  float ccWeight = crClearcoat.x * (1.0 - splatMask);
+  vec3 irid = (0.5 + 0.5 * cos(6.2831853 * (fres * 1.25 + vec3(0.0, 0.33, 0.67)))) * step(0.45, crGloss) * (1.0 - splatMask) * 0.22;
+  c += dome * schlick * (crEnv + centerLane * 0.35 + meniscusRim * 0.95 * wet) + irid * schlick * wet;
+  /* 5.7.1 dielectric clearcoat gloss on player ball, gate frames & raised wet-ink meniscus lip */
+  float ccWeight = mix(crClearcoat.x, 0.58 * meniscusRim, splatMask);
   float ccAlpha = max(crClearcoat.y * crClearcoat.y, 0.002);
   float ccDenom = nh * nh * (ccAlpha * ccAlpha - 1.0) + 1.0;
   float ccD = (ccAlpha * ccAlpha) / max(3.14159265 * ccDenom * ccDenom, 1e-4);
   float ccFres = 0.04 + 0.96 * pow(fres, 5.0);
-  c += (crSunColor * min(ccD * 0.08, 1.35) + dome * ccFres * 0.32) * ccWeight * wet;
+  c += (crSunColor * min(ccD * 0.095, 1.65) + dome * ccFres * 0.42) * ccWeight * wet;
 ${mirror ? MIRROR_APPLY : ""}
   c *= 1.0 - crContact.y * (1.0 - splatMask) * (1.0 - smoothstep(0.0, crContact.x, vWorld.y));
   float inkMask = step(0.001, crInk.w) * (1.0 - splatMask) * (1.0 - smoothstep(crInk.w - inkFw, crInk.w + inkFw, ndv));
@@ -496,4 +513,142 @@ void main() {
   vec4 tex = texture(map, suv);
   vec3 ink = baseColor * (1.12 + 0.42 * srgbToLinear(tex.rgb).r);
   outColor = vec4(ink, tex.a * alpha);
+}`;
+
+/**
+ * 6.4.0 Chromatic gate-burst shockwave ring: expanding RGB prism-dispersed shockwave + scalloped wet-paint ripple corona
+ * fired on every matched gate crossing in carnival mode.
+ * `crBurst` = (progress 0..1, maxRadius, intensity, activeFlag).
+ */
+export const CARNIVAL_SHOCKWAVE_VERTEX = /* glsl */ `
+out vec2 vUv;
+out vec3 vWorld;
+void main() {
+  vUv = uv;
+  float t = clamp(crBurst.x, 0.0, 1.0);
+  float ease = 1.0 - pow(1.0 - t, 2.4);
+  float radius = mix(0.65, crBurst.y, ease) * step(0.5, crBurst.w);
+  vec3 p = vec3(position.x * radius, position.y + 0.06 * sin(t * 3.14159265), position.z * radius);
+  vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
+  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
+}`;
+
+export const CARNIVAL_SHOCKWAVE_FRAGMENT = /* glsl */ `
+in vec2 vUv;
+in vec3 vWorld;
+out vec4 outColor;
+void main() {
+  float t = clamp(crBurst.x, 0.0, 1.0);
+  float isLive = step(0.5, crBurst.w);
+  vec2 q = vUv * 2.0 - 1.0;
+  float r = length(q);
+  float ang = atan(q.y, q.x);
+  float scallop = 0.032 * sin(ang * 10.0 + t * 9.0) + 0.018 * cos(ang * 16.0 - t * 6.5);
+  float front = mix(0.28, 0.88, 1.0 - pow(1.0 - t, 1.8));
+  float rw = mix(0.11, 0.055, t);
+  float disp = mix(0.058, 0.022, t);
+  /* RGB chromatic dispersion split rings */
+  float dR = (r - (front + disp + scallop)) / rw;
+  float dG = (r - (front + scallop)) / (rw * 0.92);
+  float dB = (r - (front - disp + scallop)) / rw;
+  float dE = (r - (front * 0.68 - scallop * 0.6)) / (rw * 0.85);
+  float ringR = exp(-(dR * dR));
+  float ringG = exp(-(dG * dG));
+  float ringB = exp(-(dB * dB));
+  /* Trailing secondary caustic ripple */
+  float echo = exp(-(dE * dE)) * 0.55;
+  vec3 prism = vec3(ringR * 1.25, ringG * 1.15, ringB * 1.35);
+  vec3 pigment = mix(crColor * 1.35, vec3(1.0, 0.98, 0.95), 0.32 * ringG);
+  vec3 col = pigment * (ringG * 0.85 + echo) + prism * mix(vec3(1.0), crColor + vec3(0.35), 0.45) * 0.85;
+  float fade = (1.0 - smoothstep(0.45, 1.0, t)) * (1.0 - smoothstep(0.88, 1.0, r)) + vWorld.y * 0.0;
+  float a = clamp((max(max(ringR, ringG), ringB) + echo * 0.6) * fade * crBurst.z * isLive, 0.0, 1.0);
+  if (a < 0.004) discard;
+  outColor = vec4(col * crBurst.z, a);
+}`;
+
+/**
+ * 6.4.0 Single-draw GPU-animated bouncing glossy 3D paint droplets exploding radially from matched gates with
+ * multi-bounce elastic gravity arcs off the deck plane + velocity squash-and-stretch + clearcoat wet specular.
+ * `tone` attribute encodes `(azimuthRad, radialSpeed, launchVelY)` per droplet; `uv.x` = radius scale, `uv.y` = delay/seed.
+ * `crDrop` = (ageSec, durationSec, gravity, activeFlag).
+ */
+export const CARNIVAL_DROPLETS_VERTEX = /* glsl */ `
+in vec3 tone;
+out vec3 vNormal;
+out vec3 vWorld;
+out float vFade;
+void main() {
+  float isLive = step(0.5, crDrop.w);
+  float dur = max(crDrop.y, 0.1);
+  float t = max(0.0, crDrop.x - uv.y * 0.045);
+  float life = clamp(t / dur, 0.0, 1.0);
+  float az = tone.x;
+  float vRad = tone.y;
+  float vy0 = tone.z;
+  float g = max(crDrop.z, 1.0);
+  float yStart = 0.72;
+  float floorY = 0.095;
+  /* Exact 3-arc elastic bounce trajectory off y = floorY */
+  float hDrop = max(yStart - floorY, 0.01);
+  float vImp1 = sqrt(vy0 * vy0 + 2.0 * g * hDrop);
+  float t1 = (vy0 + vImp1) / g;
+  float vy1 = vImp1 * 0.56;
+  float t2 = t1 + (2.0 * vy1) / g;
+  float vy2 = vy1 * 0.50;
+  float yPos = floorY;
+  float curVy = 0.0;
+  float squash = 0.0;
+  if (t < t1) {
+    yPos = yStart + vy0 * t - 0.5 * g * t * t;
+    curVy = vy0 - g * t;
+  } else if (t < t2) {
+    float tb = t - t1;
+    yPos = floorY + vy1 * tb - 0.5 * g * tb * tb;
+    curVy = vy1 - g * tb;
+    squash = exp(-tb * 28.0) * 0.42;
+  } else {
+    float tb = t - t2;
+    yPos = floorY + max(0.0, vy2 * tb - 0.5 * g * tb * tb);
+    curVy = vy2 - g * tb;
+    squash = exp(-tb * 24.0) * 0.28;
+  }
+  yPos = max(yPos, floorY);
+  /* Radial travel with gentle ground-bounce drag */
+  float drag = 1.0 - exp(-t * 1.15);
+  float dist = vRad * (drag / 1.15);
+  vec3 center = vec3(cos(az) * dist, yPos, sin(az) * dist);
+  float popIn = smoothstep(0.0, 0.04, life);
+  float popOut = 1.0 - smoothstep(0.68, 1.0, life);
+  float rScale = uv.x * popIn * popOut * isLive;
+  float stretchY = (1.0 + clamp(abs(curVy) * 0.035, 0.0, 0.48)) * (1.0 - squash);
+  float stretchXZ = (1.0 / sqrt(max(stretchY, 0.45))) * (1.0 + squash * 0.45);
+  vec3 localP = vec3(position.x * stretchXZ, position.y * stretchY, position.z * stretchXZ) * rScale;
+  vec3 p = center + localP;
+  vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
+  vNormal = normalize(normalMatrix * normalize(vec3(normal.x / max(stretchXZ, 0.2), normal.y / max(stretchY, 0.2), normal.z / max(stretchXZ, 0.2))));
+  vFade = popOut * isLive;
+  gl_Position = modelViewProjectionMatrix * vec4(p, 1.0);
+}`;
+
+export const CARNIVAL_DROPLETS_FRAGMENT = /* glsl */ `
+in vec3 vNormal;
+in vec3 vWorld;
+in float vFade;
+out vec4 outColor;
+void main() {
+  if (vFade < 0.01) discard;
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  if (dot(N, V) < 0.0) N = -N;
+  float ndl = max(dot(N, crSunDir), 0.0);
+  float fres = 1.0 - max(dot(N, V), 0.0);
+  vec3 H = normalize(crSunDir + V);
+  float nh = max(dot(N, H), 0.0);
+  /* Glossy wet slime-paint droplet shading */
+  vec3 core = mix(crColor * 0.85, crColor * 1.38, 0.35 + 0.65 * smoothstep(0.05, 0.85, ndl));
+  float sss = pow(clamp(dot(V, normalize(-crSunDir + N * 0.4)), 0.0, 1.0), 2.5);
+  vec3 col = core + crColor * (sss * 0.55 + pow(fres, 2.2) * 0.45);
+  float spec = pow(nh, 64.0) * 0.95 + pow(nh, 200.0) * 1.65;
+  col += crSunColor * spec + vec3(0.95, 0.97, 1.0) * (0.08 + 0.55 * pow(fres, 4.0));
+  outColor = vec4(col, clamp(vFade * 0.96, 0.0, 1.0));
 }`;

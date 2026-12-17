@@ -61,6 +61,97 @@ import {
   wetPavement,
   wiperGlass
 } from "./wetUrbanMaterials.js";
+import type { materialNeuralPbr } from "./neuralPbr.js";
+import type {
+  materialFurShells,
+  materialHairKajiyaKay,
+  materialRealisticEye,
+  materialSubsurface,
+  materialVelvet
+} from "./characterRealism.js";
+import type {
+  materialBioluminescent,
+  materialGemstone,
+  materialHexTile,
+  materialIceCrystal,
+  materialLavaCrust,
+  materialSilhouetteRelief,
+  materialSlimeGel,
+  materialSoapBubble,
+  materialStudy,
+  materialWearLayer
+} from "./proceduralStudiesWave2.js";
+import type {
+  materialBlueprintWireframe,
+  materialDissolve,
+  materialForceField
+} from "./vfxNprTextPack.js";
+import type { materialLedBillboard, materialParallaxRoom } from "../world/urbanSystems.js";
+import type { materialChippedPaint } from "./frontierSystems.js";
+
+export interface AuraMaterialV64Extensions {
+  /** Aura3D 6.4.0 — AF-NTC neural PBR compressed material with hardware-anisotropic latent decode. */
+  readonly neuralPBR: typeof materialNeuralPbr;
+  /** Aura3D 6.4.0 — Multi-layer instanced shell fur with wind sway & clump attenuation. */
+  readonly furShells: typeof materialFurShells;
+  /** Aura3D 6.4.0 — Dual-lobe Kajiya-Kay anisotropic hair shader with tangent shift. */
+  readonly hairKajiyaKay: typeof materialHairKajiyaKay;
+  /** Aura3D 6.4.0 — Corneal refraction, parallax iris & limbal ring realistic eye shader. */
+  readonly realisticEye: typeof materialRealisticEye;
+  /** Aura3D 6.4.0 — Thin-walled subsurface scattering (skin, jade, wax, foliage) material. */
+  readonly subsurface: typeof materialSubsurface;
+  /** Aura3D 6.4.0 — Charlie-sheen grazing velvet & microfiber fabric shader. */
+  readonly velvet: typeof materialVelvet;
+  /** Aura3D 6.4.0 — Stochastic Neyret/MaterialX hex-tiling anti-repetition material. */
+  readonly hexTile: typeof materialHexTile;
+  /** Aura3D 6.4.0 — Silhouette-clipping parallax occlusion relief mapping material. */
+  readonly silhouetteRelief: typeof materialSilhouetteRelief;
+  /** Aura3D 6.4.0 — Procedural weathering wear-layer overlay (rust, moss, dust, mud, grime). */
+  readonly wearLayer: typeof materialWearLayer;
+  /** Aura3D 6.4.0 — Curated procedural GLSL/WGSL material study library. */
+  readonly study: typeof materialStudy;
+  /** Aura3D 6.4.0 — Multi-bounce internal-reflection dispersive gemstone shader. */
+  readonly gemstone: typeof materialGemstone;
+  /** Aura3D 6.4.0 — Thin-film interference iridescent soap bubble material. */
+  readonly soapBubble: typeof materialSoapBubble;
+  /** Aura3D 6.4.0 — Internal fracture & trapped-bubble subsurface ice crystal shader. */
+  readonly iceCrystal: typeof materialIceCrystal;
+  /** Aura3D 6.4.0 — Blackbody cooling crust over incandescent molten magma shader. */
+  readonly lavaCrust: typeof materialLavaCrust;
+  /** Aura3D 6.4.0 — Pulsing bioluminescent translucent organic vein shader. */
+  readonly bioluminescent: typeof materialBioluminescent;
+  /** Aura3D 6.4.0 — Wobbling refractive gelatinous slime shader. */
+  readonly slimeGel: typeof materialSlimeGel;
+  /** Aura3D 6.4.0 — Animated hex-grid Fresnel energy force-field shader with hit ripples. */
+  readonly forceField: typeof materialForceField;
+  /** Aura3D 6.4.0 — Noise-driven glowing edge-burn dissolve shader. */
+  readonly dissolve: typeof materialDissolve;
+  /** Aura3D 6.4.0 — Technical CAD blueprint wireframe overlay shader. */
+  readonly blueprintWireframe: typeof materialBlueprintWireframe;
+  /** Aura3D 6.4.0 — Single-quad raycasted interior-mapping parallax room facade material. */
+  readonly parallaxRoom: typeof materialParallaxRoom;
+  /** Aura3D 6.4.0 — Sub-pixel RGB diode LED billboard display material. */
+  readonly ledBillboard: typeof materialLedBillboard;
+  /** Aura3D 6.4.0 — Convex-edge curvature chipped paint over primer & bare metal material. */
+  readonly chippedPaint: typeof materialChippedPaint;
+}
+
+const MATERIAL_V64_EXTENSIONS_KEY = Symbol.for("aura3d.material.v64Extensions");
+
+export function installMaterialV64Extensions(extensions: AuraMaterialV64Extensions): void {
+  (globalThis as Record<symbol, AuraMaterialV64Extensions | undefined>)[MATERIAL_V64_EXTENSIONS_KEY] = extensions;
+}
+
+function getMaterialV64Extensions(): AuraMaterialV64Extensions | undefined {
+  return (globalThis as Record<symbol, AuraMaterialV64Extensions | undefined>)[MATERIAL_V64_EXTENSIONS_KEY];
+}
+
+function requireMaterialV64<K extends keyof AuraMaterialV64Extensions>(key: K): AuraMaterialV64Extensions[K] {
+  const ext = getMaterialV64Extensions();
+  const fn = ext?.[key];
+  if (!fn) throw new Error(`material.${String(key)} requires the full @aura3d/engine material surface.`);
+  return fn;
+}
 
 const MIN_NORMAL_FLOAT32 = 1.1754943508222875e-38;
 
@@ -559,7 +650,8 @@ const DEPTH_PREVIEW_CARRY = {
   }
 } as const;
 
-export const material = /* @__PURE__ */ lazyNamespace(() => ({
+export const material = /* @__PURE__ */ lazyNamespace(() => {
+  const base = {
   /** Copy a material specification, retaining live texture and asset handles. */
   copy: (source: AuraMaterialSpec): AuraMaterialSpec => copyMaterialSpec(source),
   /** Replace selected options without changing the source or its preset provenance. */
@@ -1904,7 +1996,32 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   interiorWindow,
   /** Deterministic seamless RGBA8 gravity-damped runoff weathering mask generator. */
   generateRunoffWeatheringAtlas
-} as const));
+} as const;
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+      if (typeof prop !== "string" || prop === "then" || prop === "toJSON") return undefined;
+      const ext = getMaterialV64Extensions();
+      if (ext && Reflect.has(ext, prop)) return Reflect.get(ext, prop);
+      return (...a: unknown[]) => (requireMaterialV64(prop as keyof AuraMaterialV64Extensions) as (...x: unknown[]) => unknown)(...a);
+    },
+    has(target, prop) {
+      const ext = getMaterialV64Extensions();
+      return Reflect.has(target, prop) || (ext ? Reflect.has(ext, prop) : false);
+    },
+    ownKeys(target) {
+      const ext = getMaterialV64Extensions();
+      return ext ? [...new Set([...Reflect.ownKeys(target), ...Reflect.ownKeys(ext)])] : Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      const own = Reflect.getOwnPropertyDescriptor(target, prop);
+      if (own) return own;
+      const ext = getMaterialV64Extensions();
+      const desc = ext ? Reflect.getOwnPropertyDescriptor(ext, prop) : undefined;
+      return desc ? { ...desc, configurable: true } : undefined;
+    }
+  }) as typeof base & AuraMaterialV64Extensions;
+});
 
 export function installFullMaterialBridge(): void {
   (globalThis as Record<symbol, unknown>)[PURE_COLOR_ERROR_CLASS_KEY] = AuraColorParseError;

@@ -28,6 +28,7 @@ import { paintFacade, paintLaneMarkings, paintPalette, paintPark, paintPlaza, pa
 import type { Block, Building, Pickup, TrafficCar } from "./world";
 import type { Solid } from "./sim";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
+import { WGSL_CLIP, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, WGSL_MATH, WGSL_NOISE, wgslStage } from "../shared/wgsl-twins";
 
 type TextureHandle = ReturnType<typeof texture.canvas>;
 type Matrix = number[];
@@ -321,7 +322,7 @@ export const SHIFT_MOTION_BLUR = { shutter: 0.2, maxBlur: 9 } as const;
  * sky rather than an amber sunset cast, with clean road reflections on wet slate asphalt.
  */
 export const SHIFT_ENV_TINT = "#9ec8ff";
-export const SHIFT_ROAD_ENV = 0.42;
+export const SHIFT_ROAD_ENV = 0.56;
 
 /** 5.7.2 zero-asset cinema-warm strip LUT for the shift look (`@aura3d/engine/game`). */
 export const createShiftGradingLut = () => createGradingLut("cinema-warm", 16);
@@ -350,13 +351,186 @@ export const GOD_RAYS = { density: 0.012, color: "#f6f9ff", intensity: 0, godRay
 /** GC-V3: festoon bulb material at a festoon strength 0..1 (quantised). */
 export const festoonMaterial = (strength: number) => material.emissive({ color: FESTOON.color, emissive: FESTOON.color, emissiveIntensity: festoonIntensity(strength) });
 
-/** GC-M2: facade material with glossy clearcoat sky-reflection glass panes (0.15 by day to 1.4 at blue hour). */
+const GC_FACADE_VERTEX_GLSL = /* glsl */ `
+out vec2 vUv;
+out vec3 vWorld;
+out vec3 vNormal;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const GC_FACADE_FRAGMENT_GLSL = /* glsl */ `
+#include <a3d_math>
+#include <a3d_noise>
+#include <colorspace_decode>
+#include <a3d_ssr>
+in vec2 vUv;
+in vec3 vWorld;
+in vec3 vNormal;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = a3dSafeNormalize(cameraPosition - vWorld, vec3(0.0, 0.0, 1.0));
+  vec2 tiledUv = fract(vUv);
+  vec3 alb = a3dSrgbToLinear(texture(facadeAlbedo, tiledUv).rgb);
+  vec3 emTex = a3dSrgbToLinear(texture(facadeEmissive, tiledUv).rgb);
+
+  // Detect painted window panes (either lit in emissive map or recessed cool-dark pane inside the 4x4 bay grid)
+  vec2 cellGrid = vUv * 4.0;
+  vec2 cellId = floor(cellGrid);
+  vec2 f = fract(cellGrid);
+  float emLum = max(emTex.r, max(emTex.g, emTex.b));
+  float paneBox = smoothstep(0.14, 0.20, f.x) * (1.0 - smoothstep(0.80, 0.86, f.x))
+    * smoothstep(0.16, 0.22, f.y) * (1.0 - smoothstep(0.82, 0.88, f.y));
+  float albLum = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+  float isWindow = clamp(max(smoothstep(0.04, 0.16, emLum), paneBox * (1.0 - smoothstep(0.14, 0.34, albLum))), 0.0, 1.0);
+
+  // Tangent-space 3D parallax apartment room projection inside every window pane
+  vec3 T = a3dSafeNormalize(cross(vec3(0.0, 1.0, 0.0), N), vec3(1.0, 0.0, 0.0));
+  vec3 B = vec3(0.0, 1.0, 0.0);
+  vec3 rayT = vec3(dot(-V, T), dot(-V, B), dot(-V, N));
+  float rdz = min(rayT.z, -0.20);
+  float roomDepth = 0.74;
+  float tBack = -roomDepth / rdz;
+  float tX = rayT.x > 0.001 ? (1.0 - f.x) / rayT.x : (rayT.x < -0.001 ? -f.x / rayT.x : 1e4);
+  float tY = rayT.y > 0.001 ? (1.0 - f.y) / rayT.y : (rayT.y < -0.001 ? -f.y / rayT.y : 1e4);
+  float tMin = min(tBack, min(tX, tY));
+  vec2 hitUv = clamp(f + rayT.xy * tMin, vec2(0.0), vec2(1.0));
+  float depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  float isBack = step(tBack - 0.002, tMin);
+  float isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+
+  float seed = a3dHash21(cellId + floor(vWorld.xz * 0.08));
+  float litRoom = max(smoothstep(0.05, 0.18, emLum), step(0.62, seed));
+  vec3 warmApt = mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.88, 0.64), fract(seed * 7.3));
+  vec3 coolOffice = vec3(0.58, 0.82, 0.96);
+  vec3 roomHue = mix(warmApt, coolOffice, step(0.80, fract(seed * 13.1)));
+  float ceilGlow = isCeil * smoothstep(0.20, 0.40, hitUv.x) * (1.0 - smoothstep(0.60, 0.80, hitUv.x));
+  float backShade = 0.48 + 0.52 * smoothstep(0.12, 0.88, hitUv.y);
+  float roomShade = mix(0.38, backShade, isBack) + isCeil * (0.55 + 0.75 * ceilGlow);
+  float blinds = step(0.62, fract(seed * 19.7)) * step(0.50 + 0.32 * fract(seed * 5.1), f.y);
+
+  vec3 darkRoom = vec3(0.04, 0.06, 0.09) * (0.65 + 0.35 * (1.0 - depth01));
+  vec3 interior = mix(darkRoom, roomHue * roomShade * mix(1.0, 0.55, depth01) * (0.35 + 0.95 * u_winGlow), litRoom);
+  interior = mix(interior, interior * 0.35 + roomHue * litRoom * 0.10, blinds * 0.78);
+
+  // Clean sunlit stucco lighting + Fresnel sky glass reflections
+  vec3 sunDir = normalize(vec3(0.42, 0.66, 0.62));
+  float ndl = max(dot(N, sunDir), 0.0);
+  float hemi = 0.5 + 0.5 * N.y;
+  float dayLit = mix(0.95, 0.38, clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
+  vec3 stuccoLit = alb * (mix(vec3(0.22, 0.24, 0.28), vec3(0.44, 0.52, 0.64), hemi) * dayLit + vec3(0.76, 0.74, 0.70) * ndl * dayLit + vec3(0.06, 0.08, 0.11));
+
+  float fres = 0.10 + 0.68 * pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
+  vec3 skyRefl = mix(vec3(0.34, 0.48, 0.66), vec3(0.14, 0.22, 0.38), clamp((u_winGlow - 0.15) / 1.25, 0.0, 1.0));
+  vec3 paneCol = mix(interior, skyRefl, fres * mix(0.68, 0.36, litRoom));
+  vec3 col = mix(stuccoLit, paneCol, isWindow);
+
+  float rough = mix(0.80, 0.10, isWindow);
+  a3dWriteSsrMaterial(N, vWorld, rough);
+  outColor = vec4(a3dFinite(col), 1.0);
+}`;
+
+const GC_FACADE_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
+struct GcFacadeVarying {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) world: vec3<f32>,
+  @location(2) normal: vec3<f32>,
+};
+@vertex fn vs_main(@location(0) a_position: vec3<f32>, @location(1) a_normal: vec3<f32>, @location(2) a_uv: vec2<f32>) -> GcFacadeVarying {
+  var out: GcFacadeVarying;
+  let w = aura.u_modelMatrix * vec4<f32>(a_position, 1.0);
+  out.uv = a_uv;
+  out.world = w.xyz;
+  out.normal = normalize(a3dMat3Mul(aura.u_modelMatrix, a_normal));
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * w);
+  return out;
+}`);
+
+const GC_FACADE_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_COLOR, WGSL_ENVIRONMENT_FOG, "#include <a3d_ssr>"], /* wgsl */ `
+@fragment fn fs_main(
+  @builtin(position) fragCoord: vec4<f32>,
+  @location(0) vUv: vec2<f32>,
+  @location(1) vWorld: vec3<f32>,
+  @location(2) vNormal: vec3<f32>
+) -> @location(0) vec4<f32> {
+  let N = normalize(vNormal);
+  let V = a3dSafeNormalize3(aura.u_cameraPosition - vWorld, vec3<f32>(0.0, 0.0, 1.0));
+  let tiledUv = fract(vUv);
+  let alb = a3dSrgbToLinear(textureSample(u_facadeAlbedoTexture, u_facadeAlbedoSampler, tiledUv).rgb);
+  let emTex = a3dSrgbToLinear(textureSample(u_facadeEmissiveTexture, u_facadeEmissiveSampler, tiledUv).rgb);
+
+  let cellGrid = vUv * 4.0;
+  let cellId = floor(cellGrid);
+  let f = fract(cellGrid);
+  let emLum = max(emTex.r, max(emTex.g, emTex.b));
+  let paneBox = smoothstep(0.14, 0.20, f.x) * (1.0 - smoothstep(0.80, 0.86, f.x))
+    * smoothstep(0.16, 0.22, f.y) * (1.0 - smoothstep(0.82, 0.88, f.y));
+  let albLum = dot(alb, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let isWindow = clamp(max(smoothstep(0.04, 0.16, emLum), paneBox * (1.0 - smoothstep(0.14, 0.34, albLum))), 0.0, 1.0);
+
+  let T = a3dSafeNormalize3(cross(vec3<f32>(0.0, 1.0, 0.0), N), vec3<f32>(1.0, 0.0, 0.0));
+  let B = vec3<f32>(0.0, 1.0, 0.0);
+  let rayT = vec3<f32>(dot(-V, T), dot(-V, B), dot(-V, N));
+  let rdz = min(rayT.z, -0.20);
+  let roomDepth = 0.74;
+  let tBack = -roomDepth / rdz;
+  let tX = select(select(1e4, -f.x / rayT.x, rayT.x < -0.001), (1.0 - f.x) / rayT.x, rayT.x > 0.001);
+  let tY = select(select(1e4, -f.y / rayT.y, rayT.y < -0.001), (1.0 - f.y) / rayT.y, rayT.y > 0.001);
+  let tMin = min(tBack, min(tX, tY));
+  let hitUv = clamp(f + rayT.xy * tMin, vec2<f32>(0.0), vec2<f32>(1.0));
+  let depth01 = clamp((-rdz * tMin) / roomDepth, 0.0, 1.0);
+  let isBack = step(tBack - 0.002, tMin);
+  let isCeil = (1.0 - isBack) * step(tY - 0.002, tMin) * step(0.0, rayT.y);
+
+  let seed = a3dHash21(cellId + floor(vWorld.xz * 0.08));
+  let litRoom = max(smoothstep(0.05, 0.18, emLum), step(0.62, seed));
+  let warmApt = mix(vec3<f32>(1.0, 0.74, 0.40), vec3<f32>(1.0, 0.88, 0.64), vec3<f32>(fract(seed * 7.3)));
+  let coolOffice = vec3<f32>(0.58, 0.82, 0.96);
+  let roomHue = mix(warmApt, coolOffice, vec3<f32>(step(0.80, fract(seed * 13.1))));
+  let ceilGlow = isCeil * smoothstep(0.20, 0.40, hitUv.x) * (1.0 - smoothstep(0.60, 0.80, hitUv.x));
+  let backShade = 0.48 + 0.52 * smoothstep(0.12, 0.88, hitUv.y);
+  let roomShade = mix(0.38, backShade, isBack) + isCeil * (0.55 + 0.75 * ceilGlow);
+  let blinds = step(0.62, fract(seed * 19.7)) * step(0.50 + 0.32 * fract(seed * 5.1), f.y);
+
+  let darkRoom = vec3<f32>(0.04, 0.06, 0.09) * (0.65 + 0.35 * (1.0 - depth01));
+  var interior = mix(darkRoom, roomHue * roomShade * mix(1.0, 0.55, depth01) * (0.35 + 0.95 * aura.u_winGlow), vec3<f32>(litRoom));
+  interior = mix(interior, interior * 0.35 + roomHue * litRoom * 0.10, vec3<f32>(blinds * 0.78));
+
+  let sunDir = normalize(vec3<f32>(0.42, 0.66, 0.62));
+  let ndl = max(dot(N, sunDir), 0.0);
+  let hemi = 0.5 + 0.5 * N.y;
+  let dayLit = mix(0.95, 0.38, clamp((aura.u_winGlow - 0.15) / 1.25, 0.0, 1.0));
+  let stuccoLit = alb * (mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.44, 0.52, 0.64), vec3<f32>(hemi)) * dayLit + vec3<f32>(0.76, 0.74, 0.70) * ndl * dayLit + vec3<f32>(0.06, 0.08, 0.11));
+
+  let fres = 0.10 + 0.68 * a3dPow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.0);
+  let skyRefl = mix(vec3<f32>(0.34, 0.48, 0.66), vec3<f32>(0.14, 0.22, 0.38), vec3<f32>(clamp((aura.u_winGlow - 0.15) / 1.25, 0.0, 1.0)));
+  let paneCol = mix(interior, skyRefl, vec3<f32>(fres * mix(0.68, 0.36, litRoom)));
+  let col = mix(stuccoLit, paneCol, vec3<f32>(isWindow));
+
+  let rough = mix(0.80, 0.10, isWindow);
+  a3dWriteSsrMaterial(N, vWorld, rough);
+  return vec4<f32>(a3dApplyEnvironmentFog(a3dFinite3(col), vWorld, fragCoord.xy), 1.0);
+}`);
+
+/** GC-M2 / 6.4.0: paired GLSL+WGSL 3D parallax lit apartment window facade over painted pastel stucco maps. */
 export function facadeMaterial(tex: Textures, key: string, windows: number) {
   const f = tex.facade[key]!;
-  const glass = f.orm
-    ? { roughness: 1, metallic: 1, roughnessMap: asRef(f.orm), metalnessMap: asRef(f.orm), clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.9 }
-    : { roughness: 0.82, metallic: 0.02 };
-  return material.pbr({ color: "#ffffff", ...glass, texture: asRef(f.albedo), emissiveMap: f.emissive, emissive: "#ffffff", emissiveIntensity: windows, textureAnisotropy: 8, ...(f.normal ? { normal: asRef(f.normal), normalScale: 1 } : {}) });
+  return material.custom({
+    glsl: { vertex: GC_FACADE_VERTEX_GLSL, fragment: GC_FACADE_FRAGMENT_GLSL },
+    wgsl: { vertex: GC_FACADE_VERTEX_WGSL, fragment: GC_FACADE_FRAGMENT_WGSL },
+    uniforms: {
+      facadeAlbedo: { type: "texture2d", value: asRef(f.albedo) },
+      facadeEmissive: { type: "texture2d", value: asRef(f.emissive) },
+      u_winGlow: { type: "f32", value: windows }
+    },
+    fog: true
+  });
 }
 
 export function buildLook(world: { blocks: readonly Block[]; buildings: readonly Building[]; traffic: readonly TrafficCar[]; pickups: readonly Pickup[] }, opts: LookOptions): LookRig {

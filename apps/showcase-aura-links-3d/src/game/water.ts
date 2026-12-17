@@ -55,27 +55,27 @@ function liftHex(hex: string, k: number): string {
   return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
-/** Shallow colour: rich sunlit coastal aqua; deep: jewel coastal sapphire. */
+/** Shallow colour: translucent sunlit coastal aqua; deep: jewel coastal sapphire. */
 export function pondColors(water: string): {
   readonly shallowColor: string;
   readonly deepColor: string;
   readonly scatterColor: string;
 } {
   return {
-    shallowColor: liftHex(water, 0.18),
-    deepColor: liftHex(water, -0.52),
-    scatterColor: liftHex(water, -0.18)
+    shallowColor: liftHex(water, 0.22),
+    deepColor: liftHex(water, -0.62),
+    scatterColor: liftHex(water, -0.22)
   };
 }
 
 /**
- * Lively coastal pond ripples (~3–4 cm chop) that catch sky reflections and
- * golden sun glints without clipping troughs below the pond floor.
+ * Crisp wind-driven coastal pond ripples (< 3 cm amplitude) that catch sky reflections and
+ * dancing golden sun sparkles without clipping troughs below the pond floor.
  */
 export const POND_RIPPLES = [
-  { directionDeg: 24, wavelength: 3.4, steepness: 0.055, speed: 0.72 },
-  { directionDeg: 112, wavelength: 1.9, steepness: 0.045, speed: 0.65 },
-  { directionDeg: 208, wavelength: 1.15, steepness: 0.03, speed: 0.58 }
+  { directionDeg: 22, wavelength: 2.8, steepness: 0.052, speed: 0.78 },
+  { directionDeg: 108, wavelength: 1.75, steepness: 0.044, speed: 0.68 },
+  { directionDeg: 214, wavelength: 1.05, steepness: 0.032, speed: 0.62 }
 ] as const;
 
 export const POND_STILL = [{ directionDeg: 0, wavelength: 3.2, steepness: 0, speed: 0 }] as const;
@@ -91,21 +91,21 @@ export function pondWaterOptions(pond: ReflectivePond, water: string, reducedMot
     shape: { kind: "circle" as const, center: pond.center, radius: pond.radius },
     height: pond.y,
     optics: "sierra" as const,
-    clarity: 1.35,
-    turbidity: 0.05,
+    clarity: 1.6,
+    turbidity: 0.04,
     ...pondColors(water),
-    absorption: [1.05, 0.3, 0.14] as const,
+    absorption: [1.18, 0.34, 0.15] as const,
     // `world.water` requires at least one wave: reduced motion keeps a single flat (steepness 0, speed 0) wave.
     waves: reducedMotion ? POND_STILL : POND_RIPPLES,
-    normalScale: 0.56,
-    normalSpeed: reducedMotion ? 0 : 0.65,
-    reflectionScale: 1.0,
-    sunGlint: 1.15,
-    causticStrength: 0.9,
-    causticScale: 3.2,
+    normalScale: 0.68,
+    normalSpeed: reducedMotion ? 0 : 0.72,
+    reflectionScale: 1.08,
+    sunGlint: 1.45,
+    causticStrength: 1.1,
+    causticScale: 3.4,
     caustics: true,
     reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "planar" } as const,
-    foam: { shoreDepth: 0.2, crest: 0.86 },
+    foam: { shoreDepth: 0.24, crest: 0.88 },
     refraction: { low: false, medium: false, high: false, ultra: false } as const
   };
 }
@@ -261,42 +261,48 @@ void main() {
   float n2 = pNoise(wp * 1.15 - vec2(t * 0.56, t * 0.36) + vec2(9.4, 3.1));
   float n3 = pNoise(wp * 2.45 + vec2(t * 0.72, -t * 0.64) + vec2(4.2, 11.7));
 
-  float wA = sin(wp.x * 1.35 + wp.y * 0.85 + t * 1.65 + n1 * 2.4);
-  float wB = cos(wp.x * 1.95 - wp.y * 1.65 - t * 1.4 + n2 * 2.1);
-  float wC = sin((wp.x - wp.y) * 2.5 + t * 2.1 + n3 * 1.6);
-  float ripple = wA * 0.45 + wB * 0.35 + wC * 0.2;
+  float wA = sin(wp.x * 1.45 + wp.y * 0.92 + t * 1.75 + n1 * 2.5);
+  float wB = cos(wp.x * 2.15 - wp.y * 1.75 - t * 1.48 + n2 * 2.2);
+  float wC = sin((wp.x - wp.y) * 2.8 + t * 2.25 + n3 * 1.8);
+  float wD = cos((wp.x * 0.7 + wp.y * 1.9) * 3.4 - t * 2.6 + n3 * 2.4);
+  float ripple = wA * 0.38 + wB * 0.30 + wC * 0.20 + wD * 0.12;
 
-  float depthFactor = smoothstep(0.96, 0.22, edgeDist);
-  vec3 body = mix(pondShallow, pondDeep, depthFactor);
-  body *= mix(0.76, 1.24, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
+  // True Beer-Lambert depth absorption from translucent shallow edge to dark jewel core
+  float waterDepth = smoothstep(0.98, 0.16, edgeDist) * 2.6;
+  vec3 absorb = exp(-waterDepth * vec3(1.18, 0.38, 0.16));
+  vec3 body = mix(pondDeep, pondShallow, absorb);
+  body *= mix(0.80, 1.22, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
 
-  float caustic = pow(clamp(1.0 - abs(n2 - n3) * 2.2, 0.0, 1.0), 3.0);
-  body += mix(pondShallow, vec3(0.72, 0.94, 1.0), 0.45) * caustic * mix(0.32, 0.12, depthFactor);
+  float caustic = pow(clamp(1.0 - abs(n2 - n3) * 2.3, 0.0, 1.0), 3.0);
+  body += mix(pondShallow, vec3(0.76, 0.96, 1.0), 0.45) * caustic * mix(0.38, 0.10, smoothstep(0.95, 0.22, edgeDist));
 
-  float ring = sin((1.0 - edgeDist) * 24.0 + t * 2.2 + n2 * 3.0) * 0.5 + 0.5;
-  float shoreBand = smoothstep(0.76, 0.985, edgeDist);
-  float foam = shoreBand * smoothstep(0.45, 0.86, ring * (0.6 + n3 * 0.6)) * 0.48 + smoothstep(0.94, 0.998, edgeDist) * 0.42;
+  // Darkened wet shoreline contact collar + delicate animated shore lapping foam
+  float wetRim = smoothstep(0.86, 0.995, edgeDist);
+  body *= mix(1.0, 0.56, wetRim);
+  float ring = sin((1.0 - edgeDist) * 26.0 + t * 2.3 + n2 * 3.2) * 0.5 + 0.5;
+  float shoreBand = smoothstep(0.79, 0.985, edgeDist);
+  float foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.44 + smoothstep(0.955, 0.998, edgeDist) * 0.32;
 
   vec3 N = normalize(vec3(
-    (wA * 0.42 + wC * 0.28 + (n2 - 0.5) * 0.9) * 0.22,
+    (wA * 0.38 + wC * 0.26 + wD * 0.18 + (n2 - 0.5) * 0.95) * 0.24,
     1.0,
-    (wB * 0.42 - wC * 0.24 + (n3 - 0.5) * 0.9) * 0.22
+    (wB * 0.38 - wC * 0.22 + wD * 0.18 + (n3 - 0.5) * 0.95) * 0.24
   ));
   vec3 V = normalize(cameraPosition - vW);
   float ndotv = max(dot(N, V), 0.0);
-  float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - ndotv, 0.0, 1.0), 3.8);
+  float fresnel = 0.04 + 0.96 * pow(clamp(1.0 - ndotv, 0.0, 1.0), 4.0);
 
   vec3 R = reflect(-V, N);
-  vec3 skyRefl = mix(pondSkyHorizon, pondSkyZenith, clamp(R.y * 0.85 + 0.15, 0.0, 1.0));
-  vec3 col = mix(body, skyRefl, clamp(fresnel * 0.55 + 0.08, 0.0, 0.58));
+  vec3 skyRefl = mix(pondSkyHorizon, pondSkyZenith, clamp(R.y * 0.9 + 0.12, 0.0, 1.0));
+  vec3 col = mix(body, skyRefl, clamp(fresnel * 0.68 + 0.06, 0.0, 0.72));
 
   vec3 L = normalize(pondSunDir);
   vec3 H = normalize(L + V);
   float ndoth = max(dot(N, H), 0.0);
-  float sheen = pow(ndoth, 34.0) * 0.3;
-  float glint = pow(ndoth, 140.0) * 1.65 * (0.6 + 0.8 * smoothstep(0.25, 0.9, n3));
-  col += vec3(1.0, 0.93, 0.78) * (sheen + glint);
-  col = mix(col, vec3(0.86, 0.95, 0.98), clamp(foam, 0.0, 0.7));
+  float sheen = pow(ndoth, 38.0) * 0.36;
+  float glint = pow(ndoth, 185.0) * 2.35 * (0.55 + 0.9 * smoothstep(0.24, 0.88, n3));
+  col += vec3(1.0, 0.91, 0.72) * (sheen + glint);
+  col = mix(col, vec3(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.68));
 
   a3dWriteSsrMaterial(N, vW, mix(0.08, 0.18, clamp(foam, 0.0, 1.0)));
   outColor = vec4(col, 1.0);
@@ -337,42 +343,46 @@ const POND_FRAGMENT_WGSL = wgslStage([WGSL_MATH, WGSL_NOISE, WGSL_ENVIRONMENT_FO
   let n2 = a3dValueNoise2(wp * 1.15 - vec2<f32>(t * 0.56, t * 0.36) + vec2<f32>(9.4, 3.1));
   let n3 = a3dValueNoise2(wp * 2.45 + vec2<f32>(t * 0.72, -t * 0.64) + vec2<f32>(4.2, 11.7));
 
-  let wA = sin(wp.x * 1.35 + wp.y * 0.85 + t * 1.65 + n1 * 2.4);
-  let wB = cos(wp.x * 1.95 - wp.y * 1.65 - t * 1.4 + n2 * 2.1);
-  let wC = sin((wp.x - wp.y) * 2.5 + t * 2.1 + n3 * 1.6);
-  let ripple = wA * 0.45 + wB * 0.35 + wC * 0.2;
+  let wA = sin(wp.x * 1.45 + wp.y * 0.92 + t * 1.75 + n1 * 2.5);
+  let wB = cos(wp.x * 2.15 - wp.y * 1.75 - t * 1.48 + n2 * 2.2);
+  let wC = sin((wp.x - wp.y) * 2.8 + t * 2.25 + n3 * 1.8);
+  let wD = cos((wp.x * 0.7 + wp.y * 1.9) * 3.4 - t * 2.6 + n3 * 2.4);
+  let ripple = wA * 0.38 + wB * 0.30 + wC * 0.20 + wD * 0.12;
 
-  let depthFactor = smoothstep(0.96, 0.22, edgeDist);
-  var body = mix(aura.u_pondShallow, aura.u_pondDeep, depthFactor);
-  body = body * mix(0.76, 1.24, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
+  let waterDepth = smoothstep(0.98, 0.16, edgeDist) * 2.6;
+  let absorb = exp(-waterDepth * vec3<f32>(1.18, 0.38, 0.16));
+  var body = mix(aura.u_pondDeep, aura.u_pondShallow, absorb);
+  body = body * mix(0.80, 1.22, clamp(ripple * 0.5 + 0.5, 0.0, 1.0));
 
-  let caustic = pow(clamp(1.0 - abs(n2 - n3) * 2.2, 0.0, 1.0), 3.0);
-  body = body + mix(aura.u_pondShallow, vec3<f32>(0.72, 0.94, 1.0), 0.45) * caustic * mix(0.32, 0.12, depthFactor);
+  let caustic = a3dPow(clamp(1.0 - abs(n2 - n3) * 2.3, 0.0, 1.0), 3.0);
+  body = body + mix(aura.u_pondShallow, vec3<f32>(0.76, 0.96, 1.0), 0.45) * caustic * mix(0.38, 0.10, smoothstep(0.95, 0.22, edgeDist));
 
-  let ring = sin((1.0 - edgeDist) * 24.0 + t * 2.2 + n2 * 3.0) * 0.5 + 0.5;
-  let shoreBand = smoothstep(0.76, 0.985, edgeDist);
-  let foam = shoreBand * smoothstep(0.45, 0.86, ring * (0.6 + n3 * 0.6)) * 0.48 + smoothstep(0.94, 0.998, edgeDist) * 0.42;
+  let wetRim = smoothstep(0.86, 0.995, edgeDist);
+  body = body * mix(1.0, 0.56, wetRim);
+  let ring = sin((1.0 - edgeDist) * 26.0 + t * 2.3 + n2 * 3.2) * 0.5 + 0.5;
+  let shoreBand = smoothstep(0.79, 0.985, edgeDist);
+  let foam = shoreBand * smoothstep(0.48, 0.88, ring * (0.62 + n3 * 0.58)) * 0.44 + smoothstep(0.955, 0.998, edgeDist) * 0.32;
 
   let N = normalize(vec3<f32>(
-    (wA * 0.42 + wC * 0.28 + (n2 - 0.5) * 0.9) * 0.22,
+    (wA * 0.38 + wC * 0.26 + wD * 0.18 + (n2 - 0.5) * 0.95) * 0.24,
     1.0,
-    (wB * 0.42 - wC * 0.24 + (n3 - 0.5) * 0.9) * 0.22
+    (wB * 0.38 - wC * 0.22 + wD * 0.18 + (n3 - 0.5) * 0.95) * 0.24
   ));
   let V = a3dSafeNormalize3(aura.u_cameraPosition - vW, vec3<f32>(0.0, 1.0, 0.0));
   let ndotv = max(dot(N, V), 0.0);
-  let fresnel = 0.04 + 0.96 * pow(clamp(1.0 - ndotv, 0.0, 1.0), 3.8);
+  let fresnel = 0.04 + 0.96 * a3dPow(clamp(1.0 - ndotv, 0.0, 1.0), 4.0);
 
   let R = reflect(-V, N);
-  let skyRefl = mix(aura.u_pondSkyHorizon, aura.u_pondSkyZenith, clamp(R.y * 0.85 + 0.15, 0.0, 1.0));
-  var col = mix(body, skyRefl, clamp(fresnel * 0.55 + 0.08, 0.0, 0.58));
+  let skyRefl = mix(aura.u_pondSkyHorizon, aura.u_pondSkyZenith, clamp(R.y * 0.9 + 0.12, 0.0, 1.0));
+  var col = mix(body, skyRefl, clamp(fresnel * 0.68 + 0.06, 0.0, 0.72));
 
   let L = a3dSafeNormalize3(aura.u_pondSunDir, vec3<f32>(0.4, 0.8, 0.4));
   let H = a3dSafeNormalize3(L + V, vec3<f32>(0.0, 1.0, 0.0));
   let ndoth = max(dot(N, H), 0.0);
-  let sheen = pow(ndoth, 34.0) * 0.3;
-  let glint = pow(ndoth, 140.0) * 1.65 * (0.6 + 0.8 * smoothstep(0.25, 0.9, n3));
-  col = col + vec3<f32>(1.0, 0.93, 0.78) * (sheen + glint);
-  col = mix(col, vec3<f32>(0.86, 0.95, 0.98), clamp(foam, 0.0, 0.7));
+  let sheen = a3dPow(ndoth, 38.0) * 0.36;
+  let glint = a3dPow(ndoth, 185.0) * 2.35 * (0.55 + 0.9 * smoothstep(0.24, 0.88, n3));
+  col = col + vec3<f32>(1.0, 0.91, 0.72) * (sheen + glint);
+  col = mix(col, vec3<f32>(0.88, 0.95, 0.98), clamp(foam, 0.0, 0.68));
 
   let fogged = a3dApplyEnvironmentFog(col, vW, fragCoord.xy);
   a3dWriteSsrMaterial(N, vW, mix(0.08, 0.18, clamp(foam, 0.0, 1.0)));

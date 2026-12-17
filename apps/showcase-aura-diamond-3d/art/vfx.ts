@@ -82,11 +82,12 @@ export function diamondVfxPresets(park: ParkId, options: DiamondVfxOptions): Rea
         { type: "emitter", preset: "dust-clay", sprite: "smoke-a", count: count(12, options), speed: [0.6, 1.6], life: [0.6, 1.1], gravity: -0.3, color: row.turf.clay, size: [0.18, 0.4], spread: 0.8, maxScreen: 0.06, additive: false }
       ]
     },
-    // A ball landing on a foul line kicks up chalk.
+    // A ball landing on a foul line or batter planting in the box kicks up crisp white chalk dust.
     "diamond-chalk-puff": {
       name: "diamond-chalk-puff",
       layers: [
-        { type: "emitter", preset: "dust", sprite: "smoke-b", count: count(8, options), speed: [0.4, 1.1], life: [0.5, 0.9], gravity: -0.2, color: row.turf.chalk, size: [0.12, 0.26], spread: 0.6, maxScreen: 0.05, additive: false }
+        { type: "emitter", preset: "dust", sprite: "smoke-b", count: count(12, options), speed: [0.55, 1.45], life: [0.55, 1.05], gravity: -0.25, color: row.turf.chalk, size: [0.16, 0.34], spread: 0.72, maxScreen: 0.06, additive: false },
+        { type: "emitter", preset: "debris", sprite: "dust-mote", count: count(10, options), speed: [0.9, 2.2], life: [0.35, 0.75], gravity: -2.4, color: row.turf.chalk, size: [0.03, 0.075], spread: 0.85, maxScreen: 0.025, additive: false }
       ]
     },
     // Home run over the wall: two shells of gold streaks in the park accent, the second 0.25 s later.

@@ -28,7 +28,7 @@ import { NO_MOTION, bodyMotion, followDrive } from "./gait-motion";
 import { STRIDE_SPEED, footstepCell } from "./locomotion";
 import { KITE_FLIGHT, addAnimatedModels, addStaticModels, availableModels, createHeroAnimator, type ModelSet } from "./models";
 import { computeBellkeeperRightHandLocal, createWindmillSailsNode } from "./art/proceduralModels";
-import { buildHillsideGroveNodes, createMeadowInteractiveGrass } from "./art/wave3Meadow";
+import { buildHillsideGroveNodes, createHighlandBirdFlock, createMeadowInteractiveGrass, syncBotanicalTreeDaylight } from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -113,7 +113,16 @@ export const seaSpec = (shoreReflection = true): CustomSpec => ({
   glsl: { vertex: PAINT_VERTEX, fragment: SEA_FRAGMENT },
   wgsl: { vertex: PAINT_VERTEX_WGSL, fragment: seaFragmentWgsl(shoreReflection) },
   ...(shoreReflection ? { defines: { SHORE_REFLECTION: 1 } } : {}),
-  uniforms: { ...daylightUniforms(), windTime: { type: "f32", value: 0 }, boatWake: { type: "vec4", value: [0, 0, 0, 0] } },
+  uniforms: {
+    ...daylightUniforms(),
+    windTime: { type: "f32", value: 0 },
+    boatWake: { type: "vec4", value: [0, 0, 0, 0] },
+    skyHorizon: { type: "vec3", value: [...ORIGINAL.skyHorizon] },
+    skyMid: { type: "vec3", value: [...ORIGINAL.skyMid] },
+    skyZenith: { type: "vec3", value: [...ORIGINAL.skyZenith] },
+    cloudTint: { type: "vec3", value: [1, 1, 1] },
+    clearSky: { type: "f32", value: 0 }
+  },
   transparent: true,
   depthWrite: false
 });
@@ -193,7 +202,13 @@ export const hazeSpec = (phase: number): CustomSpec => ({
 export const streamSpec = (): CustomSpec => ({
   glsl: { vertex: HAZE_VERTEX, fragment: STREAM_FRAGMENT },
   wgsl: { vertex: HAZE_VERTEX_WGSL, fragment: STREAM_FRAGMENT_WGSL },
-  uniforms: { ...daylightUniforms(), windTime: { type: "f32", value: 0 } },
+  uniforms: {
+    ...daylightUniforms(),
+    windTime: { type: "f32", value: 0 },
+    skyHorizon: { type: "vec3", value: [...ORIGINAL.skyHorizon] },
+    skyMid: { type: "vec3", value: [...ORIGINAL.skyMid] },
+    skyZenith: { type: "vec3", value: [...ORIGINAL.skyZenith] }
+  },
   transparent: true,
   depthWrite: false,
   side: "double"
@@ -523,11 +538,11 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   const inStream = (x: number, z: number, r = 2.5): boolean => streamInfo(x, z).dist < r;
   const blocked = (x: number, z: number, pad = 0): boolean =>
     sc.keepClear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + pad) || Math.hypot(x - START.x, z - START.z) < 1.4;
-  const grassCols: Rgb[] = ["#4ea83e", "#5ab84a", "#7ed45b", "#439938", "#88db62", "#66c24e", "#95dc5c"].map(lin);
+  const grassCols: Rgb[] = ["#367f30", "#45963a", "#58aa42", "#2f702b", "#6ab448", "#7dbe4c", "#98be4a"].map(lin);
   const flowerCols: Rgb[] = ["#f5db4c", "#faf4e6", "#7aa8f5", "#f08fb4", "#ad8ce6", "#f5a242", "#eb6856"].map(lin);
-  const rosetteCols: Rgb[] = ["#48a254", "#5ab84a", "#3f904c", "#7ed45b"].map(lin);
+  const rosetteCols: Rgb[] = ["#327536", "#3e8940", "#2a6734", "#4f9c44"].map(lin);
   const spikeCols: Rgb[] = ["#5b7be0", "#8a63d6", "#c05ad0", "#e8e8f2", "#4f8ae8"].map(lin);
-  const shrubCols: Rgb[] = ["#5ab84a", "#4aa23e", "#7ed45b", "#4da848"].map(lin);
+  const shrubCols: Rgb[] = ["#327236", "#2d6432", "#488a3d", "#3b7c38"].map(lin);
   let cardCount = 0;
   const lowX = (x: number): boolean => x > -58 && x < 58;
   const put = (x: number, z: number, w: number, h: number, color: Rgb, sway: number, kind: number, phaseOverride?: number): void => {
@@ -555,16 +570,16 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     }
   };
   const onPath = (x: number, z: number, r = 1.0): boolean => Math.abs(z - pathZ(x)) < r && x > -52 && x < 58;
-  // grass: dense everywhere on the meadow, the worn path stays open
+  // grass: slender organic highland meadow tufts, the worn path stays open
   scatter(6500, { x0: -60, x1: 60, z0: -15, z1: 24 }, (x, z) => {
     if (onPath(x, z) && rand() < 0.8) return;
-    const tall = 0.8 + 0.5 * Math.sin(x * 0.17) * Math.cos(z * 0.21);
-    put(x, z, 1.2 + rand() * 0.7, (0.9 + rand() * 0.7) * tall, grassCols[Math.floor(rand() * grassCols.length)]!, 0.14, FOLIAGE_KIND.grass);
+    const tall = 0.8 + 0.45 * Math.sin(x * 0.17) * Math.cos(z * 0.21);
+    put(x, z, 0.78 + rand() * 0.44, (0.50 + rand() * 0.44) * tall, grassCols[Math.floor(rand() * grassCols.length)]!, 0.14, FOLIAGE_KIND.grass);
   });
-  // broad-leaf ground cover
+  // low ground-hugging botanical fern & clover herb cover (compact silhouette, zero cardboard wedges)
   scatter(1300, { x0: -60, x1: 60, z0: -15, z1: 24 }, (x, z) => {
     if (onPath(x, z, 0.8)) return;
-    put(x, z, 1.5 + rand() * 0.9, 0.9 + rand() * 0.6, rosetteCols[Math.floor(rand() * rosetteCols.length)]!, 0.04, FOLIAGE_KIND.rosette);
+    put(x, z, 0.64 + rand() * 0.34, 0.36 + rand() * 0.24, rosetteCols[Math.floor(rand() * rosetteCols.length)]!, 0.05, FOLIAGE_KIND.rosette);
   });
   // wild flowers in drifts
   for (let c = 0; c < 85; c++) {
@@ -590,8 +605,8 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       put(x, z, 0.8 + rand() * 0.3, 1.5 + rand() * 0.9, col, 0.1, FOLIAGE_KIND.spike);
     }
   }
-  scatter(150, { x0: -60, x1: -30, z0: -14, z1: 24 }, (x, z) => put(x, z, 1.9 + rand() * 0.8, 1.2 + rand() * 0.7, grassCols[Math.floor(rand() * 3)]!, 0.12, FOLIAGE_KIND.fern));
-  scatter(150, { x0: 36, x1: 60, z0: -12, z1: 24 }, (x, z) => put(x, z, 1.9 + rand() * 0.8, 1.2 + rand() * 0.7, grassCols[Math.floor(rand() * 3)]!, 0.12, FOLIAGE_KIND.fern));
+  scatter(150, { x0: -60, x1: -30, z0: -14, z1: 24 }, (x, z) => put(x, z, 1.05 + rand() * 0.45, 0.68 + rand() * 0.36, grassCols[Math.floor(rand() * 3)]!, 0.11, FOLIAGE_KIND.fern));
+  scatter(150, { x0: 36, x1: 60, z0: -12, z1: 24 }, (x, z) => put(x, z, 1.05 + rand() * 0.45, 0.68 + rand() * 0.36, grassCols[Math.floor(rand() * 3)]!, 0.11, FOLIAGE_KIND.fern));
   // reeds along the lake edge and the stream banks
   scatter(160, { x0: -58, x1: 58, z0: -21, z1: -11 }, (x, z) => put(x, z, 0.8 + rand() * 0.4, 1.8 + rand() * 0.9, grassCols[Math.floor(rand() * grassCols.length)]!, 0.16, FOLIAGE_KIND.reed), SEA_LEVEL - 0.15, 0, true);
   for (let i = 0; i < Math.round(160 * density); i++) {
@@ -602,10 +617,10 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     if (blocked(x, z, 0)) continue;
     put(x, z, 0.8 + rand() * 0.4, 1.5 + rand() * 0.9, grassCols[Math.floor(rand() * grassCols.length)]!, 0.16, rand() < 0.65 ? FOLIAGE_KIND.reed : FOLIAGE_KIND.rosette);
   }
-  // highland heather & golden gorse clusters: compact low-profile tufts across the meadow
+  // highland heather & golden gorse clusters: compact low-profile botanical sprays across the meadow
   scatter(330, { x0: -58, x1: 58, z0: -14, z1: 22 }, (x, z) => {
     if (onPath(x, z, 1.4)) return;
-    put(x, z, 0.78 + rand() * 0.36, 0.68 + rand() * 0.34, shrubCols[Math.floor(rand() * shrubCols.length)]!, 0.09, FOLIAGE_KIND.shrub);
+    put(x, z, 0.74 + rand() * 0.36, 0.56 + rand() * 0.32, shrubCols[Math.floor(rand() * shrubCols.length)]!, 0.09, FOLIAGE_KIND.shrub);
   }, SEA_LEVEL + 0.4, 1.0);
   const foliageGeometry = geometry.dynamic({
     positions: f32(f.positions),
@@ -618,13 +633,18 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   });
   builder.add(geometry.custom(foliageGeometry, { name: "foliage", material: material.custom(windSpec(phase4)) }).runtime({ id: lit("foliage") }));
 
-  // Wave-3 meadow: touch-reactive 8,000-blade GPU grass (`world.interactiveGrass`) + procedural autumn pine & aspen hillside grove (`world.tree`)
+  // Living-world highland meadow: 14,000-blade interactive GPU grass + botanical multi-species groves + soaring bird flock
+  const botanicalIds: string[] = [];
   const interactiveGrass = !original ? createMeadowInteractiveGrass(density) : null;
+  const birdFlock = !original ? createHighlandBirdFlock(Math.max(8, Math.round(18 * density))) : null;
   if (interactiveGrass) {
     builder.add(interactiveGrass.node);
-    for (const groveNode of buildHillsideGroveNodes(options.reducedMotion?.() === true)) {
+    for (const groveNode of buildHillsideGroveNodes(options.reducedMotion?.() === true, shadows, botanicalIds)) {
       builder.add(groveNode);
     }
+  }
+  if (birdFlock) {
+    builder.add(birdFlock.node);
   }
 
   /* ---- the stream: a ribbon of water laid in the carved bed ---- */
@@ -662,7 +682,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   }
   builder.add(geometry.custom(dynamic(sc.bellMesh), { name: "bell", material: material.custom(propSpec(false, phase4)) }).runtime({ id: lit("bell") }));
   if (!set.boat) builder.add(geometry.custom(dynamic(sc.boat), { name: "boat", material: material.custom(propSpec(false, phase4)) }).runtime({ id: lit("boat") }));
-  addStaticModels(builder, sc, set, shadows, !original);
+  addStaticModels(builder, sc, set, shadows, !original, botanicalIds);
   LETTERS.forEach((_, i) => {
     if (!set.letter) builder.add(geometry.custom(dynamic(sc.envelope), { name: `letter-${i}`, material: material.custom(propSpec(false, phase4)) }).runtime({ id: lit(`letter-${i}`) }));
     builder.add(geometry.custom(geometry.dynamic(quad(1.5)), { name: `letter-glow-${i}`, material: material.custom(glowSpec(lin("#ffe9a0"), 1.5, i * 2.1)) }).runtime({ id: lit(`letter-glow-${i}`) }));
@@ -716,14 +736,15 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     }).runtime({ id: "bell-ripple-ground" }));
   }
 
-  /* ---- floating pollen ---- */
+  /* ---- floating sunlit dandelion seeds & golden pollen motes ---- */
   {
-    const n = Math.round(240 * density);
+    const n = Math.round(380 * density);
     const pos: number[] = [], uv: number[] = [], tint: number[] = [], idx: number[] = [];
     for (let i = 0; i < n; i++) {
       const x = -56 + rand() * 112, z = -14 + rand() * 36;
-      const y = Math.max(terrainHeight(x, z), SEA_LEVEL) + 0.6 + rand() * 7;
-      const seed = rand(), size = 0.12 + rand() * 0.2;
+      const y = Math.max(terrainHeight(x, z), SEA_LEVEL) + 0.55 + rand() * 7.5;
+      const seed = rand();
+      const size = seed > 0.56 ? 0.20 + rand() * 0.22 : 0.11 + rand() * 0.16;
       const b = pos.length / 3;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { pos.push(x, y, z); uv.push(u, v); tint.push(seed, size, 0); }
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
@@ -744,11 +765,10 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
     const post = lookPostFor(options.daylightKey ?? 0);
     const duskBoot = isDuskKey(options.daylightKey ?? 0);
     builder
-      // 6.0 uplift: atmospheric valley haze under the 5.9 view-depth linear fog: it starts at 90 m, so the far bank,
-      // windmill ridge and hills layer back into blue-green air instead of only the horizon fading
-      .add(effects.fog({ name: "valley-fog", mode: "linear", color: "#cfe4dc", near: 90, far: 480, maxOpacity: 0.34 }))
+      // Luminous alpine valley aerial perspective (starts at 95 m so the far ridges recede cleanly in blue-gold air without milky wash)
+      .add(effects.fog({ name: "valley-fog", mode: "linear", color: "#a8cde0", near: 95, far: 500, maxOpacity: 0.28 }))
       .add(effects.bloom({ name: "bloom", ...post.bloom, knee: 0.35, clampLuminance: 8 }))
-      .add(effects.colorGrade({ name: "grade", ...post.grade, temperature: duskBoot ? 0.12 : 0.07, shadows: [0.97, 0.99, 1.03], highlights: [1.03, 1.01, 0.97] }))
+      .add(effects.colorGrade({ name: "grade", ...post.grade, temperature: duskBoot ? 0.12 : 0.06, shadows: [0.95, 0.97, 1.05], highlights: [1.04, 1.01, 0.96] }))
       .add(effects.vignette({ name: "vignette", ...post.vignette }));
     if (options.quality !== "low") {
       // 6.0 uplift: production-strength grounding (contact shadows, GTAO on the cottage, fences, props and grass roots)
@@ -933,6 +953,17 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
         sky.setUniform?.("cloudTint", f.cloudTint);
         sky.setUniform?.("starAmt", f.stars);
         if (!original) sky.setUniform?.("clearSky", f.clearSky);
+        const sea = node("sea");
+        sea.setUniform?.("skyHorizon", f.skyHorizon);
+        sea.setUniform?.("skyMid", f.skyMid);
+        sea.setUniform?.("skyZenith", f.skyZenith);
+        sea.setUniform?.("cloudTint", f.cloudTint);
+        if (!original) sea.setUniform?.("clearSky", f.clearSky);
+        const stream = node("stream");
+        stream.setUniform?.("skyHorizon", f.skyHorizon);
+        stream.setUniform?.("skyMid", f.skyMid);
+        stream.setUniform?.("skyZenith", f.skyZenith);
+        syncBotanicalTreeDaylight(app, botanicalIds, f);
         if (original) return;
         // WW47-L4: the engine sun follows the day (E-B setLight); its direction is the uniform's, negated (light travel)
         node("sun").setLight?.({ direction: [-f.sunDir[0], -f.sunDir[1], -f.sunDir[2]], color: linearToHex(f.sunColor), intensity: f.engineSunIntensity });
@@ -1078,6 +1109,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             const walkDz = Math.cos(yaw);
             interactiveGrass.update(app, x, z, walkDx, walkDz, state.moved || moved > 0.01, dt, swayTime, daylight.frame);
           }
+          birdFlock?.update(app, swayTime, motion(), daylight.frame);
           // GU47 phase 4: the traveller's traced shadow on the grass and the ground (High GU47 look only; 0 keeps 4.6)
           node("terrain").setUniform?.("playerPos", [x, y, z]);
           node("foliage").setUniform?.("heroShadowAmt", heroShadow);

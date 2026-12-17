@@ -1623,3 +1623,196 @@ export * from "./post/VisibilityBitmaskAO";
 export * from "./lighting/DiffuseGI";
 export * from "./materials/WetUrbanShaders";
 export * from "./post/AnamorphicLensFlare";
+
+// Aura3D 6.4.0 — 26-System Next-Gen Rendering, Lighting, Materials, VFX, Splats, Path Tracing, Audio, Virtual Geometry & VSM
+export * from "./post/TemporalUpscaler";
+export * from "./post/RealTimeDenoiser";
+export * from "./materials/NeuralPbrCompression";
+export {
+  LTC_LUT_SIZE as LTC_AREA_LUT_SIZE,
+  normalizeAreaLightSpec,
+  generateLtcLutTables,
+  getLtcLutTables,
+  sampleLtcLut,
+  evaluateLtcRect,
+  evaluateLtcTube,
+  evaluateLtcDisc,
+  evaluateLtcSphere,
+  evaluateLtcAreaLight,
+  packLtcAreaLightUniforms,
+  LTC_AREA_LIGHTS_WGSL,
+  LTC_AREA_LIGHTS_GLSL,
+  LTC_AREA_LIGHTS_SHADER_SOURCES
+} from "./lighting/LtcAreaLights";
+export type {
+  LtcAreaLightShape,
+  LtcVec3,
+  LtcLutTables,
+  LtcSample,
+  LtcAreaLightSpec,
+  NormalizedLtcAreaLight,
+  LtcSurfaceSample,
+  LtcEvaluationResult,
+  LtcAreaLightUniformPack
+} from "./lighting/LtcAreaLights";
+export * from "./lighting/VoxelConeReflections";
+export * from "./lighting/WavefrontContactShadows";
+export * from "./lighting/ClusteredLightGrid";
+export * from "./vfx/GpuDecalSystem";
+export * from "./vfx/UvMeshPaint";
+export * from "./materials/CharacterRealismShaders";
+export * from "./materials/HexTilingAndSpom";
+export * from "./materials/ProceduralStudiesWave2";
+export * from "./materials/RefractiveOpticsShaders";
+export * from "./vfx/GpuComputeParticles";
+export * from "./vfx/EnergyCombatVfx";
+export * from "./vfx/AudioReactiveDriver";
+export * from "./vfx/PixelVfxCatalog";
+export * from "./post/NprStylizedLooks";
+export * from "./post/OpticalFilmPost";
+export * from "./text/GpuSlugMsdfText";
+export * from "./splats/GaussianSplatEngine";
+export * from "./splats/SdfPixelSplatDiorama";
+export * from "./vfx/OpenVdbVolume";
+export {
+  FROXEL_DEFAULT_WIDTH,
+  FROXEL_DEFAULT_HEIGHT,
+  FROXEL_DEFAULT_DEPTH,
+  FROXEL_DEFAULT_NEAR,
+  FROXEL_DEFAULT_FAR,
+  FROXEL_MAX_VOLUMES,
+  FROXEL_MAX_SPOT_LIGHTS,
+  FROXEL_FOG_SHAPES,
+  createFroxelGridConfig,
+  toVolumetricFogPassGridSpec,
+  froxelSliceToDepth,
+  depthToFroxelSlice,
+  worldToFroxelUvz,
+  froxelUvzToWorld,
+  henyeyGreensteinPhase as froxelHenyeyGreensteinPhase,
+  computeFroxelTemporalJitter,
+  normalizeFroxelFogVolume,
+  normalizeFroxelSpotLight,
+  rayConeSegment,
+  evaluateFroxelVolumeDensity,
+  toPrd07FogVolume,
+  packFroxelFogVolumeBuffer,
+  packFroxelSpotLightBuffer,
+  FROXEL_INJECT_WGSL,
+  FROXEL_ACCUMULATE_WGSL,
+  FROXEL_APPLY_WGSL,
+  FROXEL_FALLBACK_GLSL,
+  FROXEL_FALLBACK_WGSL,
+  createFroxelFallbackShaderSpec,
+  FroxelFogVolumeSystem
+} from "./vfx/FroxelFogVolumes";
+export type {
+  FroxelVec3,
+  FroxelFogShape,
+  FroxelGridConfig,
+  FroxelGridConfigOptions,
+  FroxelCameraMatrices,
+  FroxelUvz,
+  FroxelFogVolumeInput,
+  FroxelFogVolumeDescriptor,
+  FroxelSpotLightInput,
+  FroxelSpotLightDescriptor,
+  FroxelFallbackShaderSpec,
+  FroxelRayAccumulation
+} from "./vfx/FroxelFogVolumes";
+export * from "./pathtracing/WebGpuPathTracer";
+export {
+  EDINBURGH_OPTICS_PRESETS,
+  EDINBURGH_AFTER_RAIN_PRESET_IDS,
+  EDINBURGH_OPTICS_GLSL,
+  EDINBURGH_OPTICS_WGSL,
+  SHUTTER_BLUR_GLSL,
+  SHUTTER_BLUR_WGSL,
+  evaluateEdinburghPresetGrade,
+  evaluateSunfallCinemaGrade,
+  createEdinburghOpticsPass,
+  createShutterBlurPass,
+  createChippedPaintShaderSpec
+} from "./post/EdinburghOpticsExt";
+export type {
+  EdinburghAfterRainPresetId,
+  EdinburghOpticsPresetId,
+  DualHdriSkySplitConfig,
+  EdinburghOpticsGradeParams,
+  EdinburghOpticsPresetDescriptor,
+  EdinburghOpticsPassOptions,
+  EdinburghOpticsPassDescriptor,
+  ShutterBlurOptions,
+  ShutterBlurPassDescriptor,
+  ChippedPaintOptions,
+  ChippedPaintShaderSpec,
+  OpticsUniformType as EdinburghOpticsUniformType,
+  OpticsUniformSpec as EdinburghOpticsUniformSpec
+} from "./post/EdinburghOpticsExt";
+export * from "./vfx/ImpactCrumpleAndSplinters";
+export * from "./audio/ProceduralSoundscape";
+export * from "./audio/RaytracedAcoustics";
+export * from "./audio/MetaSoundsAudioGraph";
+export * from "./virtualgeometry/VirtualGeometryMeshlets";
+export {
+  VSM_CLIPMAP_LEVELS,
+  VSM_VIRTUAL_PAGES_PER_AXIS,
+  VSM_PAGE_TEXELS,
+  VSM_LEVEL0_EXTENT_METERS,
+  VSM_LEVEL_SCALE_FACTOR,
+  VSM_DESKTOP_POOL_SIZE,
+  VSM_MOBILE_POOL_SIZE,
+  VSM_PAGE_INDEX_MASK,
+  VSM_PAGE_ALLOCATED,
+  VSM_PAGE_DIRTY,
+  VSM_PAGE_STATIC_CACHED,
+  VSM_PAGE_DYNAMIC_OVERLAY,
+  VSM_PAGE_REQUESTED,
+  packVsmPageEntry,
+  unpackVsmPageEntry,
+  snapSunClipmapOrigin,
+  normalizeVirtualShadowMapOptions,
+  VirtualShadowMapController,
+  normalizeShadowAtlasBuddyOptions,
+  ShadowAtlasBuddyAllocator,
+  buildBlasBvh,
+  buildTlasBvh,
+  normalizeRayTracedShadowOptions,
+  RayTracedShadowSystem,
+  VSM_MARK_ALLOC_WGSL,
+  VSM_RECEIVER_WGSL,
+  VSM_FALLBACK_GLSL,
+  RT_SHADOW_EDGE_DETECT_WGSL,
+  RT_SHADOW_TRACE_WGSL,
+  RT_SHADOW_ANYHIT_GLSL,
+  VIRTUAL_SHADOWS_SHADER_SOURCES
+} from "./shadows/VirtualShadowMaps";
+export type {
+  VsmVec3,
+  VsmPoolProfile,
+  VsmAabb,
+  VsmPageEntry,
+  SnappedClipmapOrigin,
+  VirtualShadowMapOptions,
+  NormalizedVirtualShadowMapOptions,
+  VsmPageRequest,
+  VsmClipmapLevelState,
+  VsmFrameStats,
+  ShadowAtlasBuddyOptions,
+  NormalizedShadowAtlasBuddyOptions,
+  ShadowAtlasLightRequest,
+  ShadowAtlasSlot as VsmShadowAtlasSlot,
+  ShadowAtlasUpdateStats,
+  ShadowAtlasUpdateResult,
+  BvhNode,
+  BlasMeshInput,
+  BlasBvh,
+  RayTracedInstanceInput,
+  TlasInstance,
+  TlasBvh,
+  RayTracedShadowOptions,
+  NormalizedRayTracedShadowOptions,
+  ShadowEdgeMaskResult,
+  RayTracedShadowFrameInput,
+  RayTracedShadowFrameResult
+} from "./shadows/VirtualShadowMaps";

@@ -1,4 +1,4 @@
-import { prefabs as _prefabs } from "../prefabs/index.js";
+import { prefabs as _prefabs } from "../prefabs/full.js";
 import { character as _character } from "../character.js";
 import { charts as _charts } from "../charts.js";
 import { city as _city } from "../city.js";
