@@ -127,9 +127,22 @@ function gitLastmod(repoRelativeFile) {
   return statSync(join(repoRoot, repoRelativeFile)).mtime.toISOString();
 }
 
+// A page that states when its content last changed (JSON-LD dateModified) is dated by that statement, so the
+// sitemap never contradicts the page. A sitewide restyle touches every file on one day without changing what the
+// pages say, and dating every URL by that commit would tell crawlers all of them changed.
+function declaredLastmod(repoRelativeFile) {
+  const html = readFileSync(join(repoRoot, repoRelativeFile), "utf8");
+  const dates = [...html.matchAll(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})/g)].map((match) => match[1]).sort();
+  return dates.at(-1) ?? null;
+}
+
 const maxIso = (a, b) => (a >= b ? a : b);
+// Routes with a lastmodPath (games, examples, the gallery) change when their app folder does, so git dates them.
 const LASTMOD = Object.fromEntries(
-  Object.entries(MANIFEST).map(([route, { source, lastmodPath }]) => [route, gitLastmod(lastmodPath ?? source)]),
+  Object.entries(MANIFEST).map(([route, { source, lastmodPath }]) => [
+    route,
+    lastmodPath ? gitLastmod(lastmodPath) : declaredLastmod(source) ?? gitLastmod(source),
+  ]),
 );
 const LASTMOD_MAX = Object.values(LASTMOD).reduce(maxIso);
 
