@@ -38,7 +38,7 @@ function readWorkspaceFile(path: string): string {
 describe("root material claim boundaries", () => {
   it("labels material lab expectations with root material proof status", () => {
     const llms = readWorkspaceFile("llms.txt");
-    expect(llms).toContain("https://aura3d.auraone.ai/llms-full.txt");
+    expect(llms).toContain("https://auraone.ai/aura3d/llms-full.txt");
     const materialLabLine = readWorkspaceFile("llms-full.txt")
       .split("\n")
       .find((line) => line.startsWith("| Material lab |"));

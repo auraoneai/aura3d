@@ -152,7 +152,7 @@ the affected scenes before removing the backups.
 
 ## Links
 
-- Website: https://aura3d.auraone.ai
+- Website: https://auraone.ai/aura3d
 - Repository: https://github.com/auraoneai/aura3d
 - Engine package: https://www.npmjs.com/package/@aura3d/engine
 - Scaffolder package: https://www.npmjs.com/package/create-aura3d

@@ -40,7 +40,7 @@
     "playtest",
     "profiler"
   ],
-  "homepage": "https://aura3d.auraone.ai",
+  "homepage": "https://auraone.ai/aura3d",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/auraoneai/aura3d.git",

@@ -9,13 +9,13 @@
 
 Built for agent-written browser 3D; engineers who write it by hand use the same typed API. Open-source MIT licensed. Zero `three` runtime dependency. Zero waitlist.
 
-**Aura3D 6.3.2** · [4-Way Engine Showdown (vs Three.js, UE5 & Talos)](https://aura3d.auraone.ai/docs/showdown) · [Built for Claude Code, Codex & Cursor (`@aura3d/mcp`)](#built-for-claude-code-codex--cursor--official-aura3dmcp-closed-loop) · [Live 50/50 Visual Slider](https://aura3d.auraone.ai/) · [What's New in 6.3.2](#whats-new-in-aura3d-630) · [Start in 5 Commands](#start-in-five-commands)
+**Aura3D 6.3.2** · [4-Way Engine Showdown (vs Three.js, UE5 & Talos)](https://auraone.ai/aura3d/docs/showdown) · [Built for Claude Code, Codex & Cursor (`@aura3d/mcp`)](#built-for-claude-code-codex--cursor--official-aura3dmcp-closed-loop) · [Live 50/50 Visual Slider](https://auraone.ai/aura3d/) · [What's New in 6.3.2](#whats-new-in-aura3d-630) · [Start in 5 Commands](#start-in-five-commands)
 
-[![Three.js r187 bare default (left) vs Aura3D 6.3.2 WebGPU default (right) — identical scene, camera, lights, HDRI, and GLB](https://aura3d.auraone.ai/previews/hero-split-50-50.webp)](https://aura3d.auraone.ai/)
+[![Three.js r187 bare default (left) vs Aura3D 6.3.2 WebGPU default (right) — identical scene, camera, lights, HDRI, and GLB](https://auraone.ai/aura3d/previews/hero-split-50-50.webp)](https://auraone.ai/aura3d/)
 
-*Identical scene, camera, lights, HDRI, and GLB — zero manual post-processing code in Aura3D. **Left:** Three.js `r187` (`0.187.0`) bare default. **Right:** Aura3D `6.3.2` WebGPU default (GTAO, per-pixel SSR, PCSS sun shadows, HDR bloom, ACES filmic grade, native WebGPU TAA). **[Drag the interactive 50/50 slider live on aura3d.auraone.ai →](https://aura3d.auraone.ai/)***
+*Identical scene, camera, lights, HDRI, and GLB — zero manual post-processing code in Aura3D. **Left:** Three.js `r187` (`0.187.0`) bare default. **Right:** Aura3D `6.3.2` WebGPU default (GTAO, per-pixel SSR, PCSS sun shadows, HDR bloom, ACES filmic grade, native WebGPU TAA). **[Drag the interactive 50/50 slider live on auraone.ai/aura3d →](https://auraone.ai/aura3d/)***
 
-**[Website & Live Slider](https://aura3d.auraone.ai)** · **[4-Way Showdown](https://aura3d.auraone.ai/docs/showdown)** · **[Docs](https://aura3d.auraone.ai/docs/)** · **[Play the 36 Games](https://aura3d.auraone.ai/apps/showcase-index/)** · **[Aura3D vs Three.js r187](https://aura3d.auraone.ai/docs/aura3d-vs-threejs)** · **[r187 Parity Matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity)** · **[llms.txt](https://aura3d.auraone.ai/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
+**[Website & Live Slider](https://auraone.ai/aura3d)** · **[4-Way Showdown](https://auraone.ai/aura3d/docs/showdown)** · **[Docs](https://auraone.ai/aura3d/docs/)** · **[Play the 36 Games](https://auraone.ai/aura3d/apps/showcase-index/)** · **[Aura3D vs Three.js r187](https://auraone.ai/aura3d/docs/aura3d-vs-threejs)** · **[r187 Parity Matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity)** · **[llms.txt](https://auraone.ai/aura3d/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
 
 ## Built for Claude Code, Codex & Cursor · Official `@aura3d/mcp` Closed Loop
 
@@ -36,7 +36,7 @@ Your agent closes the full visual and gameplay loop autonomously: **`build → s
 
 ## Aura3D 6.3.2 vs Three.js r187 vs Unreal Engine 5 vs Talos Engine
 
-Full 11-dimension comparison: **[AI-Native 3D Engine Showdown](https://aura3d.auraone.ai/docs/showdown)**.
+Full 11-dimension comparison: **[AI-Native 3D Engine Showdown](https://auraone.ai/aura3d/docs/showdown)**.
 
 | Dimension | Aura3D 6.3.2 | Three.js r187 (`0.187.0`) | Unreal Engine 5 (Web) | Talos Engine |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ Every figure below comes from committed single-release receipts in [`docs/compar
 | Capability / Benchmark | Aura3D 6.3.2 | Three.js r187 (`0.187.0`) | Verified Delta & Scope |
 | --- | --- | --- | --- |
 | **Three.js r187 Feature Parity** | **`717 / 751` (`95.47%`) `equivalent`**, **`0` `missing`**, `34` documented `weaker`, `47` `n/a` (`798` rows audited); **`341+`** TSL/WGSL node names + 8 solid/VFX study nodes; **`0`** silent no-ops (`W8`) | Reference (`0.187.0`) | **`95.5%` full equivalent parity**, **`0` missing** |
-| **Visual Quality & 12 Built-In Systems** | **Opt-out defaults ON** (GTAO, SSR, PCSS, HDR bloom, ACES, WebGPU TAA, `p95-120` governor) + **12 built-in 1-line WebGPU/WebGL2 visual systems** (Sierra water ON by default across 17 water games, Hillaire sky/clouds, fire, wet urban/auto, 200k grass/trees/erosion, trails, stylized/35mm/bodycam, GT-VBAO, DDGI/SSGI, cloth/spells/AVBD/slicing/PBF fluids) | Bare canvas: no environment, shadows, post, physical water, volumetric clouds/fire, vegetation, GI, or destruction until built by hand | Multi-day open-source visual systems reduced to 1-line typed primitives ([drag the 50/50 split live](https://aura3d.auraone.ai/)) |
+| **Visual Quality & 12 Built-In Systems** | **Opt-out defaults ON** (GTAO, SSR, PCSS, HDR bloom, ACES, WebGPU TAA, `p95-120` governor) + **12 built-in 1-line WebGPU/WebGL2 visual systems** (Sierra water ON by default across 17 water games, Hillaire sky/clouds, fire, wet urban/auto, 200k grass/trees/erosion, trails, stylized/35mm/bodycam, GT-VBAO, DDGI/SSGI, cloth/spells/AVBD/slicing/PBF fluids) | Bare canvas: no environment, shadows, post, physical water, volumetric clouds/fire, vegetation, GI, or destruction until built by hand | Multi-day open-source visual systems reduced to 1-line typed primitives ([drag the 50/50 split live](https://auraone.ai/aura3d/)) |
 | **Minimal Startup Bundle** | **`34.68 KB gz`** (`<= 34.87 KB gz`, **`0 B` WASM**, `5` chunks / `6` requests; **`0 B`** added by 6.3.2 visual systems & procedural materials) | `129.08 KB gz` (`132,183 B`) | **`3.7×` smaller** minimal boot kernel (`effects: false` direct path) |
 | **Apple M4 Max Metal WebGL2 CPU** | `baseline` **`0.10 ms`** (`-67%`), `game-loop` **`0.5–0.6 ms`** (`-63%`), `skinned-character` **`1.2 ms`** (`-68%`, GL calls `338 → 180`), `pbr-viewer` **`0.6 ms`** (`-61%`), `forest` **`0.7–1.0 ms`** (`-48%`), `shader-water` **`0.30 ms`** (`-57%`, `totalMs` **`0.7 ms`**) | `shader-water` `0.9–1.0 ms` `totalMs` | **`-48%` to `-68%`** WebGL2 CPU speedup; **`shader-water` beats Three.js** |
 | **SwiftShader Software WebGL2** | `baseline` `totalMs` **`1.1 ms`** (`P2` `0.1–0.2 ms`), `game-loop` **`12.6–13.3 ms`**, `skinned-character` **`36.3–37.3 ms`** | `baseline` `5.7–7.0 ms`, `game-loop` `13.3–13.9 ms`, `skinned-character` `76.4–96.0 ms` | **`5×` faster** baseline, **`2×` faster** skinned character, **beats Three.js on game-loop** |
@@ -226,10 +226,10 @@ All 26 public packages share one version. `@aura3d/engine` is the root of this r
 - [`docs/agents/README.md`](./docs/agents/README.md): agent docs index
 - [`docs/api/public-api.md`](./docs/api/public-api.md): public API
 - [`docs/api/cli-reference.md`](./docs/api/cli-reference.md): every CLI command and flag (generated from `aura3d help --json`)
-- [`docs/comparisons/threejs-positioning.md`](./docs/comparisons/threejs-positioning.md), [`docs/comparisons/threejs-r187-parity`](./docs/comparisons/threejs-r187-parity), [`evidence/vs-threejs/`](./evidence/vs-threejs/), and [4-Way Engine Showdown](https://aura3d.auraone.ai/docs/showdown): Aura3D 6.3.2 vs Three.js r187, Unreal Engine 5 & Talos Engine parity, positioning and receipts
+- [`docs/comparisons/threejs-positioning.md`](./docs/comparisons/threejs-positioning.md), [`docs/comparisons/threejs-r187-parity`](./docs/comparisons/threejs-r187-parity), [`evidence/vs-threejs/`](./evidence/vs-threejs/), and [4-Way Engine Showdown](https://auraone.ai/aura3d/docs/showdown): Aura3D 6.3.2 vs Three.js r187, Unreal Engine 5 & Talos Engine parity, positioning and receipts
 - [`docs/migration/from-threejs.md`](./docs/migration/from-threejs.md): porting a Three.js project
 - Upgrading from an earlier version: [`CHANGELOG.md`](./CHANGELOG.md) · [`docs/migration/6.1.md`](./docs/migration/6.1.md)
-- Site: https://aura3d.auraone.ai · Published by [AuraOne, Inc.](https://auraone.ai) ([Wikidata Q140935081](https://www.wikidata.org/wiki/Q140935081))
+- Site: https://auraone.ai/aura3d · Published by [AuraOne, Inc.](https://auraone.ai) ([Wikidata Q140935081](https://www.wikidata.org/wiki/Q140935081))
 
 ## Contributing
 

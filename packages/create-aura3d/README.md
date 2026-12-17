@@ -148,7 +148,7 @@ Large template models and sounds (files of 256 KB or more, listed with their sha
 
 ## Links
 
-- Website: https://aura3d.auraone.ai
+- Website: https://auraone.ai/aura3d
 - Repository: https://github.com/auraoneai/aura3d
 - Engine package: https://www.npmjs.com/package/@aura3d/engine
 - CLI package: https://www.npmjs.com/package/@aura3d/cli
