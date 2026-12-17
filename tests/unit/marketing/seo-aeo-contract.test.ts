@@ -83,8 +83,26 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
       "procedural-3d-modeling-typescript",
     ];
 
+    // Second round, published 2026-12 (docs/seo/audit-2026-12-16/content-engine-playbook.md).
+    const secondRound = [
+      "mcp-server-for-3d-coding-agents",
+      "test-3d-scenes-in-ci",
+      "fix-black-webgl-canvas",
+      "browser-3d-post-processing-effects",
+      "instancing-lod-large-3d-scenes",
+      "procedural-game-audio-web-audio",
+      "tsl-node-materials-webgpu-webgl2",
+      "game-feel-hit-stop-screen-shake",
+      "procedural-pbr-materials-no-textures",
+      "webgpu-water-sky-fire-typescript",
+    ];
+    expect(guideData.pages.length).toBe(3 + expectedFlagships.length + secondRound.length);
+    expect(new Set(guideData.pages.map((p) => p.slug)).size, "guide slugs are unique").toBe(guideData.pages.length);
+    expect(new Set(guideData.pages.map((p) => p.title)).size, "guide titles are unique").toBe(guideData.pages.length);
+    expect(new Set(guideData.pages.map((p) => p.description)).size, "guide descriptions are unique").toBe(guideData.pages.length);
+
     const slugs = new Set(guideData.pages.map((p) => p.slug));
-    for (const slug of expectedFlagships) {
+    for (const slug of [...expectedFlagships, ...secondRound]) {
       expect(slugs.has(slug), `missing flagship guide ${slug}`).toBe(true);
       expect(existsSync(join(DOCS_DIR, `${slug}.html`)), `missing HTML for ${slug}`).toBe(true);
       expect(existsSync(join(PUBLIC_DIR, "previews/docs", `${slug}.jpg`)), `missing social card for ${slug}`).toBe(true);
@@ -320,6 +338,53 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
       "docs/build-a-browser-game-with-ai.html": ["/docs/ai-3d-model-generation-workflow", "/docs/browser-3d-game-architecture"],
       "docs/prompt-recipes.html": ["/docs/procedural-3d-modeling-typescript", "/docs/browser-3d-physics-rapier"],
     };
+    // Hubs for the second round of guides: every new guide is linked from the docs hub and from the hub it supports.
+    const secondRoundHubs: Record<string, string[]> = {
+      "docs/index.html": [
+        "/docs/mcp-server-for-3d-coding-agents",
+        "/docs/test-3d-scenes-in-ci",
+        "/docs/fix-black-webgl-canvas",
+        "/docs/browser-3d-post-processing-effects",
+        "/docs/instancing-lod-large-3d-scenes",
+        "/docs/procedural-game-audio-web-audio",
+        "/docs/tsl-node-materials-webgpu-webgl2",
+        "/docs/game-feel-hit-stop-screen-shake",
+        "/docs/procedural-pbr-materials-no-textures",
+        "/docs/webgpu-water-sky-fire-typescript",
+      ],
+      "docs/api.html": ["/docs/browser-3d-post-processing-effects", "/docs/instancing-lod-large-3d-scenes", "/docs/tsl-node-materials-webgpu-webgl2", "/docs/webgpu-water-sky-fire-typescript"],
+      "docs/claude.html": ["/docs/mcp-server-for-3d-coding-agents", "/docs/test-3d-scenes-in-ci"],
+      "docs/cursor.html": ["/docs/mcp-server-for-3d-coding-agents"],
+      "docs/agent-rules.html": ["/docs/mcp-server-for-3d-coding-agents"],
+      "docs/deployment.html": ["/docs/test-3d-scenes-in-ci", "/docs/fix-black-webgl-canvas"],
+      "docs/evidence.html": ["/docs/test-3d-scenes-in-ci", "/docs/fix-black-webgl-canvas"],
+      "docs/claims.html": ["/docs/mcp-server-for-3d-coding-agents", "/docs/webgpu-water-sky-fire-typescript"],
+      "docs/templates.html": ["/docs/procedural-game-audio-web-audio", "/docs/game-feel-hit-stop-screen-shake"],
+      "docs/assets.html": ["/docs/procedural-pbr-materials-no-textures", "/docs/instancing-lod-large-3d-scenes"],
+      "docs/prompt-recipes.html": ["/docs/procedural-pbr-materials-no-textures"],
+      "docs/aura3d-vs-threejs.html": ["/docs/browser-3d-post-processing-effects", "/docs/tsl-node-materials-webgpu-webgl2"],
+      "docs/webgpu-vs-webgl2.html": ["/docs/tsl-node-materials-webgpu-webgl2", "/docs/browser-3d-post-processing-effects"],
+      "docs/build-a-browser-game-with-ai.html": ["/docs/mcp-server-for-3d-coding-agents", "/docs/test-3d-scenes-in-ci"],
+      "docs/browser-3d-game-architecture.html": ["/docs/procedural-game-audio-web-audio", "/docs/game-feel-hit-stop-screen-shake"],
+      "docs/webgpu-worker-performance.html": ["/docs/instancing-lod-large-3d-scenes", "/docs/fix-black-webgl-canvas"],
+      "docs/3d-product-viewer-ecommerce.html": ["/docs/procedural-pbr-materials-no-textures"],
+    };
+    for (const [file, targets] of Object.entries(secondRoundHubs)) hubExpectations[file] = [...(hubExpectations[file] ?? []), ...targets];
+
+    // Every guide is reachable from at least two other docs pages, and the hub's ItemList names every docs page.
+    const guidePages = (JSON.parse(readFileSync(join(REPO_ROOT, "tools/site/guide-pages.json"), "utf8")) as { pages: Array<{ slug: string }> }).pages;
+    const docsHtml = new Map(docFiles.map((f) => [f, readFileSync(join(DOCS_DIR, f), "utf8")]));
+    for (const { slug } of guidePages) {
+      const inbound = [...docsHtml].filter(([f, html]) => f !== `${slug}.html` && html.includes(`href="/docs/${slug}"`)).length;
+      expect(inbound, `/docs/${slug} inbound links from other docs pages`).toBeGreaterThanOrEqual(2);
+    }
+    const hubList = parseJsonLdBlocks(docsHtml.get("index.html")!).find((b) => b["@type"] === "CollectionPage") as {
+      mainEntity: { itemListElement: Array<{ position: number; url: string }> };
+    };
+    const listed = hubList.mainEntity.itemListElement.map((item) => item.url);
+    expect(new Set(listed).size, "hub ItemList has no duplicates").toBe(listed.length);
+    expect(hubList.mainEntity.itemListElement.map((item) => item.position)).toEqual(listed.map((_, i) => i + 1));
+    for (const slug of docSlugs.filter((s) => s !== "index")) expect(listed, `hub ItemList names /docs/${slug}`).toContain(`${ORIGIN}/docs/${slug}`);
 
     for (const [file, targets] of Object.entries(hubExpectations)) {
       const html = readFileSync(join(MARKETING_DIR, file), "utf8");

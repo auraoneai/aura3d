@@ -212,6 +212,17 @@ export const SLUG_TO_TRACK = {
   "ai-3d-model-generation-workflow": "ai-workflow",
   "browser-3d-game-architecture": "game-kit",
   "procedural-3d-modeling-typescript": "procedural",
+  // 10 guides added 2026-12 (docs/seo/audit-2026-12-16/content-engine-playbook.md):
+  "mcp-server-for-3d-coding-agents": "ai-workflow",
+  "test-3d-scenes-in-ci": "deployment",
+  "fix-black-webgl-canvas": "deployment",
+  "browser-3d-post-processing-effects": "performance",
+  "instancing-lod-large-3d-scenes": "performance",
+  "procedural-game-audio-web-audio": "game-kit",
+  "tsl-node-materials-webgpu-webgl2": "engine-sdk",
+  "game-feel-hit-stop-screen-shake": "game-kit",
+  "procedural-pbr-materials-no-textures": "product-viewer",
+  "webgpu-water-sky-fire-typescript": "engine-sdk",
 };
 
 /**

@@ -1,0 +1,853 @@
+{
+ "capturedAt": "2026-12-17T05:24:14.068Z",
+ "gsc": {
+  "queries90d": {
+   "status": 200,
+   "data": {
+    "responseAggregationType": "byPage"
+   }
+  },
+  "pages90d": {
+   "status": 200,
+   "data": {
+    "responseAggregationType": "byPage"
+   }
+  },
+  "queryPage90d": {
+   "status": 200,
+   "data": {
+    "responseAggregationType": "byPage"
+   }
+  },
+  "pages28d": {
+   "status": 200,
+   "data": {
+    "responseAggregationType": "byPage"
+   }
+  },
+  "sitemaps": {
+   "status": 200,
+   "sitemap": [
+    {
+     "path": "https://aura3d.auraone.ai/sitemap.xml",
+     "lastSubmitted": "2026-12-16T19:13:30.378Z",
+     "isPending": false,
+     "isSitemapsIndex": false,
+     "type": "sitemap",
+     "lastDownloaded": "2026-12-16T19:13:31.764Z",
+     "warnings": "0",
+     "errors": "0",
+     "contents": [
+      {
+       "type": "web",
+       "submitted": "105",
+       "indexed": "0"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "bing": {
+  "site": {
+   "status": 200,
+   "entry": [
+    {
+     "Url": "https://aura3d.auraone.ai/",
+     "IsVerified": true
+    }
+   ]
+  },
+  "queryStats": {
+   "status": 200,
+   "data": {
+    "d": [
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 6,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 10,
+      "Query": "site:aura3d.auraone.ai"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 8,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 2,
+      "Query": "aura clash ui"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 8,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 2,
+      "Query": "aura3d.vercel.app"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 8,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 2,
+      "Query": "beat hopper"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 10,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1,
+      "Query": "damaged helmet glb"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 9,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1,
+      "Query": "briwser games wuth aura"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 4,
+      "Clicks": 1,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 2,
+      "Query": "shape shift sprint"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 9,
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 3,
+      "Query": "aura clash ui"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 10,
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 1,
+      "Query": "dune game glider"
+     }
+    ]
+   }
+  },
+  "pageStats": {
+   "status": 200,
+   "data": {
+    "d": [
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 6,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 3,
+      "Query": "https://aura3d.auraone.ai/apps/showcase-index/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 8,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 2,
+      "Query": "https://aura3d.auraone.ai/showcase/aura-clash/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 8,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 2,
+      "Query": "https://aura3d.auraone.ai/apps/showcase-beat-hopper/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 9,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/games/aura-links-3d/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 10,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/apps/wow-damaged-helmet-pbr-detail/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 1,
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/docs/templates"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 4,
+      "Clicks": 1,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/games/shape-shift-sprint/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 9,
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 3,
+      "Query": "https://aura3d.auraone.ai/showcase/aura-clash/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 10,
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/games/duneglide/"
+     },
+     {
+      "__type": "QueryStats:#Microsoft.Bing.Webmaster.Api",
+      "AvgClickPosition": -1,
+      "AvgImpressionPosition": 3,
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 1,
+      "Query": "https://aura3d.auraone.ai/apps/showcase-shape-shift-sprint/"
+     }
+    ]
+   }
+  },
+  "rankAndTraffic": {
+   "status": 200,
+   "data": {
+    "d": [
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795219200000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795305600000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795392000000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795478400000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795564800000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795651200000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795737600000)/",
+      "Impressions": 1
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795824000000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795910400000)/",
+      "Impressions": 1
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1795996800000)/",
+      "Impressions": 4
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796083200000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796169600000)/",
+      "Impressions": 11
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796256000000)/",
+      "Impressions": 1
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796342400000)/",
+      "Impressions": 1
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796428800000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796515200000)/",
+      "Impressions": 2
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796601600000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796688000000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796774400000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 1,
+      "Date": "/Date(1796860800000)/",
+      "Impressions": 3
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1796947200000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1797033600000)/",
+      "Impressions": 0
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 1,
+      "Date": "/Date(1797120000000)/",
+      "Impressions": 2
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1797206400000)/",
+      "Impressions": 2
+     },
+     {
+      "__type": "RankAndTrafficStats:#Microsoft.Bing.Webmaster.Api",
+      "Clicks": 0,
+      "Date": "/Date(1797292800000)/",
+      "Impressions": 0
+     }
+    ]
+   }
+  },
+  "crawlStats": {
+   "status": 200,
+   "data": {
+    "d": [
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 12,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 88,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 83,
+      "CrawlErrors": 0,
+      "Date": "/Date(1795392000000)/",
+      "DnsFailures": 0,
+      "InIndex": 62,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 12,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 98,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 13,
+      "CrawlErrors": 0,
+      "Date": "/Date(1795478400000)/",
+      "DnsFailures": 0,
+      "InIndex": 68,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 12,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 98,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 9,
+      "CrawlErrors": 1,
+      "Date": "/Date(1795564800000)/",
+      "DnsFailures": 0,
+      "InIndex": 68,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 13,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 97,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 7,
+      "CrawlErrors": 0,
+      "Date": "/Date(1795651200000)/",
+      "DnsFailures": 0,
+      "InIndex": 67,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 13,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 98,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 3,
+      "CrawlErrors": 1,
+      "Date": "/Date(1795737600000)/",
+      "DnsFailures": 0,
+      "InIndex": 68,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 13,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 99,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 5,
+      "CrawlErrors": 0,
+      "Date": "/Date(1795824000000)/",
+      "DnsFailures": 0,
+      "InIndex": 68,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 13,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 99,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 7,
+      "CrawlErrors": 2,
+      "Date": "/Date(1795910400000)/",
+      "DnsFailures": 0,
+      "InIndex": 69,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 16,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 97,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 4,
+      "CrawlErrors": 1,
+      "Date": "/Date(1795996800000)/",
+      "DnsFailures": 0,
+      "InIndex": 68,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 16,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 100,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 22,
+      "CrawlErrors": 2,
+      "Date": "/Date(1796083200000)/",
+      "DnsFailures": 0,
+      "InIndex": 71,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 16,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 100,
+      "Code301": 11,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 8,
+      "CrawlErrors": 2,
+      "Date": "/Date(1796169600000)/",
+      "DnsFailures": 0,
+      "InIndex": 71,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 17,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 100,
+      "Code301": 12,
+      "Code302": 0,
+      "Code4xx": 2,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 14,
+      "CrawlErrors": 3,
+      "Date": "/Date(1796256000000)/",
+      "DnsFailures": 0,
+      "InIndex": 70,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 17,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 105,
+      "Code301": 12,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 7,
+      "CrawlErrors": 2,
+      "Date": "/Date(1796428800000)/",
+      "DnsFailures": 0,
+      "InIndex": 73,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 16,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 108,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 3,
+      "CrawlErrors": 1,
+      "Date": "/Date(1796515200000)/",
+      "DnsFailures": 0,
+      "InIndex": 74,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 17,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 109,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 6,
+      "CrawlErrors": 0,
+      "Date": "/Date(1796601600000)/",
+      "DnsFailures": 0,
+      "InIndex": 75,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 17,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 108,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 8,
+      "CrawlErrors": 0,
+      "Date": "/Date(1796688000000)/",
+      "DnsFailures": 0,
+      "InIndex": 75,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 16,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 109,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 6,
+      "CrawlErrors": 0,
+      "Date": "/Date(1796774400000)/",
+      "DnsFailures": 0,
+      "InIndex": 78,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 17,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 107,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 13,
+      "CrawlErrors": 2,
+      "Date": "/Date(1796860800000)/",
+      "DnsFailures": 0,
+      "InIndex": 78,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 18,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 103,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 16,
+      "CrawlErrors": 1,
+      "Date": "/Date(1796947200000)/",
+      "DnsFailures": 0,
+      "InIndex": 78,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 19,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 105,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 10,
+      "CrawlErrors": 1,
+      "Date": "/Date(1797033600000)/",
+      "DnsFailures": 0,
+      "InIndex": 80,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 19,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 106,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 1,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 13,
+      "CrawlErrors": 1,
+      "Date": "/Date(1797120000000)/",
+      "DnsFailures": 0,
+      "InIndex": 81,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 20,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 104,
+      "Code301": 14,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 7,
+      "CrawlErrors": 0,
+      "Date": "/Date(1797206400000)/",
+      "DnsFailures": 0,
+      "InIndex": 82,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 21,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 105,
+      "Code301": 13,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 11,
+      "CrawlErrors": 0,
+      "Date": "/Date(1797292800000)/",
+      "DnsFailures": 0,
+      "InIndex": 82,
+      "InLinks": 14
+     },
+     {
+      "__type": "CrawlStats:#Microsoft.Bing.Webmaster.Api",
+      "AllOtherCodes": 22,
+      "BlockedByRobotsTxt": 0,
+      "Code2xx": 103,
+      "Code301": 12,
+      "Code302": 0,
+      "Code4xx": 0,
+      "Code5xx": 0,
+      "ConnectionTimeout": 0,
+      "ContainsMalware": 0,
+      "CrawledPages": 4,
+      "CrawlErrors": 0,
+      "Date": "/Date(1797379200000)/",
+      "DnsFailures": 0,
+      "InIndex": 82,
+      "InLinks": 14
+     }
+    ]
+   }
+  },
+  "feeds": {
+   "status": 200,
+   "data": {
+    "d": [
+     {
+      "__type": "Feed:#Microsoft.Bing.Webmaster.Api",
+      "Compressed": false,
+      "FileSize": 0,
+      "LastCrawled": "/Date(1797297396000)/",
+      "Status": "Success",
+      "Submitted": "/Date(1797448423492)/",
+      "Type": "Sitemap",
+      "Url": "https://aura3d.auraone.ai/sitemap.xml",
+      "UrlCount": 104
+     }
+    ]
+   }
+  },
+  "urlQuota": {
+   "status": 200,
+   "data": {
+    "d": {
+     "__type": "UrlSubmissionQuota:#Microsoft.Bing.Webmaster.Api",
+     "DailyQuota": 100,
+     "MonthlyQuota": 1500
+    }
+   }
+  }
+ }
+}

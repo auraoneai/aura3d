@@ -26,6 +26,16 @@ const docFrames = {
   "browser-3d-game-architecture": "top-tennis@2x",
   "procedural-3d-modeling-typescript": "where-the-wind-wanders-port@2x",
   showdown: "ember-courier",
+  "mcp-server-for-3d-coding-agents": "relay-workcell",
+  "test-3d-scenes-in-ci": "cross-hop@2x",
+  "fix-black-webgl-canvas": "bunker-zero@2x",
+  "browser-3d-post-processing-effects": "vesper-gt",
+  "instancing-lod-large-3d-scenes": "ramayan@2x",
+  "procedural-game-audio-web-audio": "beat-hopper@2x",
+  "tsl-node-materials-webgpu-webgl2": "polarity-orbs@2x",
+  "game-feel-hit-stop-screen-shake": "iron-crown@2x",
+  "procedural-pbr-materials-no-textures": "vesper-gt",
+  "webgpu-water-sky-fire-typescript": "tidebound@2x",
 };
 const sceneLabels = { "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {

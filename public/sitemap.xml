@@ -45,6 +45,10 @@
     <lastmod>2026-12-09</lastmod>
   </url>
   <url>
+    <loc>https://aura3d.auraone.ai/docs/browser-3d-post-processing-effects</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
     <loc>https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai</loc>
     <lastmod>2026-12-09</lastmod>
   </url>
@@ -73,11 +77,27 @@
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
+    <loc>https://aura3d.auraone.ai/docs/fix-black-webgl-canvas</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/game-feel-hit-stop-screen-shake</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
     <loc>https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline</loc>
     <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/docs/</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/instancing-lod-large-3d-scenes</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/mcp-server-for-3d-coding-agents</loc>
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
@@ -91,6 +111,14 @@
   <url>
     <loc>https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript</loc>
     <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/procedural-game-audio-web-audio</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures</loc>
+    <lastmod>2026-12-16</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/docs/prompt-recipes</loc>
@@ -109,7 +137,19 @@
     <lastmod>2026-12-09</lastmod>
   </url>
   <url>
+    <loc>https://aura3d.auraone.ai/docs/test-3d-scenes-in-ci</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/tsl-node-materials-webgpu-webgl2</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
     <loc>https://aura3d.auraone.ai/docs/webgpu-vs-webgl2</loc>
+    <lastmod>2026-12-16</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript</loc>
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>

@@ -52,6 +52,10 @@ describe("discovery routes", () => {
 });
 
 describe("long-form docs guides", () => {
+  const sitemap = read("marketing/sitemap.xml");
+  const catalogGames = (JSON.parse(read("tools/site/games.catalog.json")) as { games: Array<{ url: string }> }).games;
+  const appRoutes = new Set([...catalogGames.map((g) => g.url), "/apps/showcase-index/", "/apps/vesper-gt/", "/apps/ember-courier/", "/apps/relay-workcell/"]);
+
   it("are fresh against their source", () => {
     const result = spawnSync(process.execPath, [resolve(root, "tools/site/gen-guide-pages.mjs"), "--check"], { encoding: "utf8" });
     expect(result.stderr).toBe("");
@@ -95,6 +99,37 @@ describe("long-form docs guides", () => {
           expect(existsSync(resolve(root, `marketing/docs/${slug}.html`))).toBe(true);
         }
         expect(html).toContain('href="/docs/agent-quickstart"');
+      });
+
+      it("declares in its JSON-LD the dates and release it shows the reader", () => {
+        const article = jsonLd(html).find((d) => d["@type"] === "TechArticle");
+        expect(article.datePublished).toBe(page.published);
+        expect(article.dateModified).toBe(page.updated);
+        expect(html).toContain(`Updated <time datetime="${page.updated}">`);
+        expect(sitemap).toContain(`<loc>${ORIGIN}/docs/${page.slug}</loc>\n    <lastmod>${page.updated}</lastmod>`);
+      });
+
+      it("is in llms.txt and links only to docs, games and examples that exist", () => {
+        expect(read("marketing/public/llms.txt")).toContain(`${ORIGIN}/docs/${page.slug}`);
+        for (const [, href] of html.matchAll(/href="(\/(?:docs|games|apps)\/[^"#?]*)/g)) {
+          const target = href!.startsWith("/docs/")
+            ? `marketing/docs/${href!.slice("/docs/".length) || "index"}.html`
+            : href!.startsWith("/games/") ? `marketing/public${href}index.html` : undefined;
+          if (target) expect(existsSync(resolve(root, target)), `${page.slug} links to ${href}`).toBe(true);
+          else expect(appRoutes.has(href!), `${page.slug} links to ${href}`).toBe(true);
+        }
+      });
+
+      it("says that Aura3D has its own renderer wherever it names Three.js", () => {
+        // A reader must never conclude that Aura3D runs on the Three.js renderer. A page may ask that question
+        // (an FAQ heading ending in "?") only when the text that follows answers "No".
+        const claim = /(?:built|runs?|based|sits) on (?:top of )?three\.js|\bruns? three\.js|three\.js (?:under the hood|inside|renderer underneath)|powered by three\.js|wrapper (?:around|for|over) three\.js/gi;
+        for (const match of body.matchAll(claim)) {
+          // Read to the end of the sentence the phrase is in, then the first word of the next one.
+          const rest = body.slice(match.index! + match[0].length, match.index! + match[0].length + 200);
+          expect(rest, `${page.slug}: "${match[0]}" must be a question answered with No`).toMatch(/^[^.?!]*\?\s+No\b/);
+        }
+        if (/three\.js is only a renderer/i.test(body)) expect(body).toMatch(/full engine/i);
       });
 
       it("dates are real and ordered", () => {

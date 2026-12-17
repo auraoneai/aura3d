@@ -104,7 +104,9 @@
         ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
         ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
         ["/docs/migrate-from-threejs", "Migrate from three.js to Aura3D"],
-        ["/docs/deployment", "Deploy a browser 3D app"]
+        ["/docs/deployment", "Deploy a browser 3D app"],
+        ["/docs/tsl-node-materials-webgpu-webgl2", "Node materials on both backends"],
+        ["/docs/browser-3d-post-processing-effects", "Post-processing effects"]
       ]
     },
     {
@@ -193,7 +195,9 @@
         ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"],
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
         ["/docs/migrate-from-threejs", "Migrate from three.js"],
-        ["/docs/react-3d-without-threejs", "React 3D without three.js"]
+        ["/docs/react-3d-without-threejs", "React 3D without three.js"],
+        ["/docs/mcp-server-for-3d-coding-agents", "MCP server for coding agents"],
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"]
       ]
     },
     {
@@ -283,7 +287,9 @@
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
         ["/docs/agent-rules", "Configure agent rules"],
-        ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"]
+        ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
+        ["/docs/mcp-server-for-3d-coding-agents", "MCP server for coding agents"],
+        ["/docs/test-3d-scenes-in-ci", "Test a 3D scene in CI"]
       ]
     },
     {
@@ -383,7 +389,9 @@
         ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/react-3d-without-threejs", "React 3D without three.js"],
-        ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"]
+        ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"],
+        ["/docs/browser-3d-post-processing-effects", "Post-processing effects"],
+        ["/docs/tsl-node-materials-webgpu-webgl2", "Node materials on both backends"]
       ]
     },
     {
@@ -466,7 +474,8 @@
         ["/docs/3d-product-viewer-ecommerce", "Build a 3D product viewer for e-commerce"],
         ["/docs/migrate-from-threejs", "Migrate from three.js"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
-        ["/docs/api", "Aura3D TypeScript scene API"]
+        ["/docs/api", "Aura3D TypeScript scene API"],
+        ["/docs/fix-black-webgl-canvas", "Fix a black WebGL canvas"]
       ]
     },
     {
@@ -547,7 +556,8 @@
         ["/docs/assets", "Typed assets overview"],
         ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
-        ["/docs/deployment", "Deploy a browser 3D app"]
+        ["/docs/deployment", "Deploy a browser 3D app"],
+        ["/docs/instancing-lod-large-3d-scenes", "Instancing, LOD and culling"]
       ]
     },
     {
@@ -631,7 +641,8 @@
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
         ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
         ["/docs/api", "Aura3D TypeScript scene API"],
-        ["/docs/templates", "Starter templates"]
+        ["/docs/templates", "Starter templates"],
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"]
       ]
     },
     {
@@ -713,7 +724,9 @@
         ["/docs/react-3d-without-threejs", "React 3D without three.js"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/agent-quickstart", "Quickstart: your first 3D scene"],
-        ["/docs/deployment", "Deploy a browser 3D app"]
+        ["/docs/deployment", "Deploy a browser 3D app"],
+        ["/docs/procedural-pbr-materials-no-textures", "Procedural PBR materials"],
+        ["/docs/browser-3d-post-processing-effects", "Post-processing effects"]
       ]
     },
     {
@@ -785,7 +798,8 @@
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
-        ["/docs/api", "Aura3D TypeScript scene API"]
+        ["/docs/api", "Aura3D TypeScript scene API"],
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"]
       ]
     },
     {
@@ -872,7 +886,10 @@
         ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"],
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
         ["/docs/browser-3d-physics-rapier", "Browser 3D physics with Rapier"],
-        ["/docs/deployment", "Deploy a browser 3D app"]
+        ["/docs/deployment", "Deploy a browser 3D app"],
+        ["/docs/instancing-lod-large-3d-scenes", "Instancing, LOD and culling"],
+        ["/docs/fix-black-webgl-canvas", "Fix a black WebGL canvas"],
+        ["/docs/browser-3d-post-processing-effects", "Post-processing effects"]
       ]
     },
     {
@@ -950,7 +967,8 @@
         ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
-        ["/docs/procedural-3d-modeling-typescript", "Procedural 3D modeling in TypeScript"]
+        ["/docs/procedural-3d-modeling-typescript", "Procedural 3D modeling in TypeScript"],
+        ["/docs/mcp-server-for-3d-coding-agents", "MCP server for coding agents"]
       ]
     },
     {
@@ -1034,7 +1052,10 @@
         ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
         ["/docs/browser-3d-physics-rapier", "Browser 3D physics with Rapier"],
         ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
-        ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"]
+        ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"],
+        ["/docs/procedural-game-audio-web-audio", "Procedural game audio"],
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"],
+        ["/docs/test-3d-scenes-in-ci", "Test a 3D scene in CI"]
       ]
     },
     {
@@ -1116,7 +1137,2306 @@
         ["/docs/prompt-recipes", "Prompt recipes & scene kits"],
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
-        ["/docs/api", "Aura3D TypeScript scene API"]
+        ["/docs/api", "Aura3D TypeScript scene API"],
+        ["/docs/procedural-pbr-materials-no-textures", "Procedural PBR materials"],
+        ["/docs/instancing-lod-large-3d-scenes", "Instancing, LOD and culling"]
+      ]
+    },
+    {
+      "slug": "mcp-server-for-3d-coding-agents",
+      "title": "MCP server for 3D coding agents: @aura3d/mcp",
+      "h1": "An MCP server for 3D coding agents",
+      "description": "@aura3d/mcp gives Claude Code, Codex and Cursor 14 tools to look up the Aura3D API, check a scene before a browser opens, playtest it and profile frames.",
+      "keywords": "MCP server 3D, Model Context Protocol WebGPU, Claude Code 3D game, Cursor MCP 3D engine, Codex MCP, AI agent 3D scene verification",
+      "lede": "Three.js is only a renderer. Aura3D is the full engine, and <code>@aura3d/mcp</code> is how a coding agent drives it: exact signatures, typed assets, a static scene check, a headless playtest and a frame profile, over one stdio server.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "claude mcp add aura3d -- npx -y @aura3d/mcp",
+      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 14 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six, added in release 6.2.0, close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator.",
+      "takeaways": [
+        "Register it once with <code>claude mcp add aura3d -- npx -y @aura3d/mcp</code>. A project scaffolded by <code>create-aura3d</code> with <code>--agent claude</code>, <code>cursor</code> or <code>all</code> already has a <code>.mcp.json</code>.",
+        "<code>scene_check</code> is a static check. It reads source and runs before a browser opens, so an agent catches a raw <code>three</code> import or an invented asset URL without paying for a render.",
+        "Every answer is stamped with the docs version and the installed engine version, and stays under 2,500 tokens.",
+        "<code>assets_resolve</code> and <code>assets_generate</code> are dry runs by default, so an agent sees the plan and the cost before anything is written."
+      ],
+      "asideText": "Scaffold a project and the MCP configuration is written for you.",
+      "sections": [
+        {
+          "id": "what-mcp-adds",
+          "heading": "What does an MCP server add to a 3D coding agent?",
+          "blocks": [
+            {
+              "html": "A language model writes plausible 3D code from memory: an option that was renamed, a model path that does not exist, a scene that compiles and then draws black. The <a href=\"https://modelcontextprotocol.io/\">Model Context Protocol</a> lets the agent call tools instead of guessing. <code>@aura3d/mcp</code> answers from the <code>@aura3d/*</code> packages installed in the project, so the signature the agent reads is the one the compiler will check."
+            },
+            {
+              "html": "Because Aura3D is a full engine with its own WebGPU and WebGL2 renderer, one server can answer about assets, materials, game kits and deploy checks as well as drawing."
+            },
+            {
+              "type": "flow",
+              "caption": "The loop an agent runs with @aura3d/mcp.",
+              "steps": [
+                [
+                  "Look up",
+                  "get_symbol, get_recipe"
+                ],
+                [
+                  "Write",
+                  "TypeScript scene"
+                ],
+                [
+                  "Check",
+                  "scene_check (static)"
+                ],
+                [
+                  "Play",
+                  "playtest (headless)"
+                ],
+                [
+                  "Profile",
+                  "profile_scene"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "which-tools",
+          "heading": "Which tools does @aura3d/mcp expose?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "The 14 tools of @aura3d/mcp and what each returns",
+              "head": [
+                "Tool",
+                "What it returns"
+              ],
+              "rows": [
+                [
+                  "<code>get_symbol</code>",
+                  "Exact public signature, doc comment, defaults and an example from the installed type declarations"
+                ],
+                [
+                  "<code>search_docs</code>",
+                  "Ranked search over llms.txt, the quickstart, recipes, API signatures, the Three.js translation table and error codes"
+                ],
+                [
+                  "<code>get_recipe</code>",
+                  "The best working scene source for a task, with one-line signatures of its imports"
+                ],
+                [
+                  "<code>scaffold</code>",
+                  "A new project created through <code>create-aura3d</code>"
+                ],
+                [
+                  "<code>assets_resolve</code>",
+                  "A typed asset for a plain-language need (dry run by default)"
+                ],
+                [
+                  "<code>assets_inspect</code>",
+                  "What is inside a local GLB or glTF file"
+                ],
+                [
+                  "<code>assets_generate</code>",
+                  "A generation plan and cost preview (dry run by default)"
+                ],
+                [
+                  "<code>check_deploy</code>",
+                  "<code>{ ok, failures, warnings }</code> for a built <code>dist</code> folder"
+                ],
+                [
+                  "<code>explain_error</code>",
+                  "Cause and fix for an Aura3D error or warning code"
+                ],
+                [
+                  "<code>scene_check</code>",
+                  "Static findings: Three.js imports, invented URLs, blowout or dark-scene risk, missing <code>dispose()</code>, manifest drift"
+                ],
+                [
+                  "<code>material_preview</code>",
+                  "A material under three lights, with luminance, clipping and glare measurements"
+                ],
+                [
+                  "<code>screenshot_compare</code>",
+                  "A diff against baseline images: RMSE, MAE, percentage of changed pixels, luminance delta"
+                ],
+                [
+                  "<code>playtest</code>",
+                  "A headless run with scripted input: console and HTTP errors, dead controls, soft locks, silent audio"
+                ],
+                [
+                  "<code>profile_scene</code>",
+                  "Frame percentiles from 60 or more frames and a hotspot list ranked by estimated saving"
+                ]
+              ]
+            },
+            {
+              "html": "<code>tools/list</code> shows these snake_case names. <code>tools/call</code> also accepts dot aliases such as <code>aura.scene.check</code> and <code>aura.playtest</code>. Four resources are served alongside: <code>aura3d://llms.txt</code>, <code>aura3d://docs/threejs-to-aura3d</code>, <code>aura3d://docs/api-signatures</code> and <code>aura3d://docs/error-codes</code>."
+            }
+          ]
+        },
+        {
+          "id": "how-to-connect",
+          "heading": "How do you connect it to Claude Code, Codex or Cursor?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "# Claude Code\nclaude mcp add aura3d -- npx -y @aura3d/mcp\n\n# Any project, through the Aura3D CLI\nnpx @aura3d/cli@{{VERSION}} mcp --project ."
+            },
+            {
+              "html": "Cursor and other clients read a JSON file. This is the <code>.mcp.json</code> that <code>create-aura3d</code> writes:"
+            },
+            {
+              "type": "code",
+              "code": "{ \"mcpServers\": { \"aura3d\": { \"command\": \"npx\", \"args\": [\"-y\", \"@aura3d/mcp\"] } } }"
+            },
+            {
+              "html": "Codex takes the same command in TOML, with the project path as an argument:"
+            },
+            {
+              "type": "code",
+              "code": "[mcp_servers.aura3d]\ncommand = \"npx\"\nargs = [\"-y\", \"@aura3d/mcp\", \"--project\", \"/path/to/your/project\"]"
+            },
+            {
+              "type": "cta",
+              "text": "Setting up Claude Code from an empty folder?",
+              "href": "/docs/claude",
+              "cta": "mcp-mid-claude",
+              "label": "Open the Claude Code setup"
+            }
+          ]
+        },
+        {
+          "id": "what-the-loop-catches",
+          "heading": "What does the closed loop catch that a compile does not?",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "<strong>Before a browser opens:</strong> <code>scene_check</code> reads the source and flags Three.js imports, invented asset URLs, exposure and bloom settings that risk a blown-out or dark frame, missing disposal and asset manifest drift.",
+                "<strong>Materials:</strong> <code>material_preview</code> renders a preset under afternoon sun, backlight and dusk and measures luminance, clipping, dynamic range and clearcoat glare.",
+                "<strong>Regressions:</strong> <code>screenshot_compare</code> captures one or three viewpoints and diffs them against baseline images.",
+                "<strong>Playability:</strong> <code>playtest</code> replays input and reports controls that change no pixels, soft locks, silent audio and any console, page or HTTP error.",
+                "<strong>Frame cost:</strong> <code>profile_scene</code> samples 60 or more frames, reports p50, p95 and p99, and ranks hotspots by estimated milliseconds saved."
+              ]
+            },
+            {
+              "html": "The browser tools run headless Chrome with WebGPU on the machine that runs the server. They report what that machine rendered. They are not evidence for other GPUs or for phones."
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Is @aura3d/mcp free?",
+          "Yes. It is MIT licensed and published on npm as @aura3d/mcp. Run it with npx -y @aura3d/mcp. There is no account and no hosted service."
+        ],
+        [
+          "Which agents can use it?",
+          "Any client that speaks the Model Context Protocol over stdio. The repository documents Claude Code, Codex and Cursor."
+        ],
+        [
+          "Does scene_check open a browser?",
+          "No. scene_check is static: it reads the project source and reports problems before any browser starts. material_preview, screenshot_compare, playtest and profile_scene are the tools that launch headless Chrome."
+        ],
+        [
+          "Can an agent spend money by calling assets_generate?",
+          "Not by default. assets_generate wraps aura3d assets generate as a dry run, so the agent sees the plan and the cost first. A real generation is a separate, explicit call."
+        ],
+        [
+          "How does the server stay accurate when Aura3D changes?",
+          "It reads signatures from the @aura3d packages installed in your project and stamps each answer with the docs version and the installed engine version, so an answer names the release it describes."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: @aura3d/mcp README (tools, aliases, install snippets)",
+          "https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-mcp/README.md"
+        ],
+        [
+          "Aura3D: changelog, release 6.2.0 (the six closed-loop tools)",
+          "https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md"
+        ],
+        [
+          "Aura3D: the verify loop and its finding codes",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verify-loop.md"
+        ],
+        [
+          "Model Context Protocol: introduction",
+          "https://modelcontextprotocol.io/"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/claude",
+          "Build with Claude Code"
+        ],
+        [
+          "/docs/cursor",
+          "Build with Cursor"
+        ],
+        [
+          "/docs/agent-rules",
+          "Agent setup and rules"
+        ],
+        [
+          "/docs/build-a-browser-game-with-ai",
+          "Build a game with an AI agent"
+        ],
+        [
+          "/docs/test-3d-scenes-in-ci",
+          "Test a 3D scene in CI"
+        ]
+      ]
+    },
+    {
+      "slug": "test-3d-scenes-in-ci",
+      "title": "How to test a browser 3D scene in CI",
+      "h1": "Test a browser 3D scene in CI",
+      "description": "Test a WebGL or WebGPU scene in CI: typecheck, lint and build it, render two frames in headless Chrome, then fail on a black frame or a console error.",
+      "keywords": "test WebGL in CI, headless Chrome WebGL test, test three.js scene, WebGPU CI testing, 3D scene regression test, browser game QA automation",
+      "lede": "A scene can pass every unit test and still present a black canvas. Test the built output in a real browser, and assert on what the page reports and what the pixels show.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} verify --json --out report.json --frames-dir frames",
+      "answer": "Unit tests cannot tell you a 3D scene draws. Build the production output, load it in headless Chrome, and assert on what the page reports and what the pixels show. <code>aura3d verify</code> does this in one command: it typechecks, lints, builds, serves, captures two frames about a second apart, and exits 1 on a black frame, a console error or a failed request.",
+      "takeaways": [
+        "<code>aura3d verify --json</code> ends in one report (<code>aura3d.verify/1</code>) with stable finding codes. Each carries a cause and a fix a script or an agent can switch on.",
+        "The render step drives a locally installed Chrome over a loopback DevTools port. It does not use Playwright and downloads nothing.",
+        "Software GL proves correctness and draw counts, not frame rate. Label a SwiftShader run as software GL and get a real-GPU capture before claiming performance.",
+        "For games, drive the simulation through <code>installQaHooks</code> with a fixed-step loop and a seeded random stream, so a replay asserts exact state."
+      ],
+      "asideText": "Run one command in the project folder and read one JSON report.",
+      "sections": [
+        {
+          "id": "why-unit-tests-miss",
+          "heading": "Why do unit tests miss broken 3D scenes?",
+          "blocks": [
+            {
+              "html": "The failures that reach users happen after the code is correct: a shader that fails to compile on one driver, a model URL that returns 404 in the built output, a ready signal that never settles. A simulation state that advances is not proof the scene draws. So test the production build, not the dev server, and assert four things: a non-blank canvas, more than zero draw calls, zero console errors, and a 200 for every asset URL."
+            },
+            {
+              "type": "flow",
+              "caption": "The seven steps of aura3d verify, grouped.",
+              "steps": [
+                [
+                  "Typecheck",
+                  "tsc --noEmit"
+                ],
+                [
+                  "Assets + lint",
+                  "static scene rules"
+                ],
+                [
+                  "Build + serve",
+                  "dist, no SPA fallback"
+                ],
+                [
+                  "Render",
+                  "2 frames in Chrome"
+                ],
+                [
+                  "Inspect",
+                  "frames + diagnostics"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "what-verify-checks",
+          "heading": "What does aura3d verify check, step by step?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Steps of aura3d verify in their fixed order",
+              "head": [
+                "Step",
+                "What runs",
+                "Example findings"
+              ],
+              "rows": [
+                [
+                  "<code>typecheck</code>",
+                  "<code>tsc --noEmit</code>, up to 20 errors with file, line and column",
+                  "<code>TYPECHECK_ERROR</code>"
+                ],
+                [
+                  "<code>assets</code>",
+                  "Asset validation when <code>aura.assets.json</code> exists, plus asset lint",
+                  "<code>ASSET_PATH_INVENTED</code>, <code>ASSET_KEY_UNKNOWN</code>"
+                ],
+                [
+                  "<code>lint</code>",
+                  "Static scene rules on the TypeScript syntax tree of <code>src/</code>",
+                  "<code>LINT_TOP_LEVEL_AWAIT_READY</code>, <code>LINT_SHADOW_NO_RECEIVER</code>"
+                ],
+                [
+                  "<code>build</code>",
+                  "<code>npm run build</code>, then deploy-check logic when a manifest exists",
+                  "<code>BUILD_FAILED</code>, <code>DEPLOY_CHECK_FAILED</code>"
+                ],
+                [
+                  "<code>serve</code>",
+                  "A plain static server over <code>dist/</code>, so a missing file is a real 404",
+                  "<code>SERVE_FAILED</code>"
+                ],
+                [
+                  "<code>render</code>",
+                  "Loads the page, waits for the ready marker, captures two frames",
+                  "<code>RENDER_NEVER_READY</code>, <code>RENDERER_MOUNT_FAILED</code>"
+                ],
+                [
+                  "<code>inspect</code>",
+                  "Reads engine diagnostics, console, exceptions and requests; analyses the frames",
+                  "<code>FRAME_BLACK</code>, <code>CONSOLE_ERROR</code>, <code>REQUEST_FAILED</code>"
+                ]
+              ]
+            },
+            {
+              "type": "code",
+              "code": "npx @aura3d/cli@{{VERSION}} verify                 # summary; exit 0 ok, 1 on any error finding, 2 on usage error\nnpx @aura3d/cli@{{VERSION}} verify --json --out report.json --frames-dir frames\nnpx @aura3d/cli@{{VERSION}} verify --only lint     # static rules only, no browser\nnpx @aura3d/cli@{{VERSION}} verify --software-gl   # force SwiftShader on a machine without a GPU\nnpx @aura3d/cli@{{VERSION}} verify --explain FRAME_BLACK"
+            }
+          ]
+        },
+        {
+          "id": "how-to-read-the-report",
+          "heading": "How do you read the report in a pipeline?",
+          "blocks": [
+            {
+              "html": "The report has <code>ok</code>, a <code>steps</code> array, a <code>findings</code> array and a <code>render</code> block with the backend, the draw-call count and the frame metrics. Three rules make it safe to automate against: findings are in step order, a code never changes meaning, and <code>cause</code> and <code>fix</code> are keyed by code, not by message."
+            },
+            {
+              "type": "list",
+              "items": [
+                "<code>FRAME_BLACK</code> and <code>FRAME_FLAT</code> are errors: the frame is black, or one flat colour.",
+                "<code>FRAME_EMPTY</code> and <code>FRAME_DIM</code> are warnings: no scene texture, or a very dim frame.",
+                "<code>MOTION_NONE</code> is a warning: nothing moved between the two frames. A static scene is never an error."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "how-to-test-gameplay",
+          "heading": "How do you test gameplay, not just the first frame?",
+          "blocks": [
+            {
+              "html": "Expose the simulation through standard hooks, run it on a fixed step, and draw every random number from a counted, seeded stream. A spec then calls <code>window.__AURA_MY_GAME__.stepFrames(120)</code> and compares <code>state()</code> with a recorded reference, including the exact number of random draws."
+            },
+            {
+              "type": "code",
+              "code": "import { createCountedRng, createFixedStepLoop, installQaHooks, readQaParams } from \"@aura3d/engine\";\n\nconst config = readQaParams({ seed: { type: \"number\", default: 1 }, manual: { type: \"flag\" } });\nlet rng = createCountedRng(config.seed);\nlet score = 0;\nconst step = () => { if (rng.next() > 0.5) score += 1; };\n\nconst loop = createFixedStepLoop({ manual: config.manual, step, render: () => {} });\ninstallQaHooks(\"my-game\", {\n  ready: () => true,\n  seed: config.seed,\n  state: () => ({ score, draws: rng.count }),\n  stepFrames: (n) => { for (let i = 0; i < n; i += 1) step(); },\n  reset: (seed) => { rng = createCountedRng(seed ?? config.seed); score = 0; }\n});\nloop.start();"
+            },
+            {
+              "type": "cta",
+              "text": "Structuring a whole game around a fixed step, seeded replays and autoplay?",
+              "href": "/docs/browser-3d-game-architecture",
+              "cta": "testing-mid-architecture",
+              "label": "Read browser 3D game architecture"
+            }
+          ]
+        },
+        {
+          "id": "what-software-gl-proves",
+          "heading": "What does a software-rendered pass prove?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "What each kind of evidence proves",
+              "head": [
+                "Evidence",
+                "Proves",
+                "Does not prove"
+              ],
+              "rows": [
+                [
+                  "Software GL (SwiftShader)",
+                  "Correctness and draw-call counts",
+                  "Real-GPU behaviour or frame rate"
+                ],
+                [
+                  "Real-GPU capture",
+                  "The page renders on that GPU",
+                  "Any other GPU or device"
+                ],
+                [
+                  "<code>aura3d check-deploy --dist dist</code>",
+                  "The asset side: every hashed asset exists and nothing unreferenced ships",
+                  "That a frame draws."
+                ],
+                [
+                  "<code>aura3d check-deploy --dist dist --browser</code>",
+                  "Each route loads in headless Chromium with no HTTP errors, failed requests, uncaught errors or console errors",
+                  "Visual quality"
+                ]
+              ]
+            },
+            {
+              "html": "Label a software-only run as software GL in whatever you publish, and get a real-GPU capture before you say a page works on GPUs."
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Do I need Playwright to test a 3D scene in CI?",
+          "Not for aura3d verify. Its default driver launches a locally installed Chrome in headless mode on a loopback DevTools port and drives one page over a small client. The Playwright suites that ship in the templates are a separate, heavier gate."
+        ],
+        [
+          "Can CI without a GPU render WebGL?",
+          "Yes. Pass --software-gl to force SwiftShader. Treat the result as proof of correctness and draw-call counts only, and label it software GL."
+        ],
+        [
+          "What exit code does aura3d verify return?",
+          "0 when no finding has severity error, 1 when any error finding exists, and 2 on a usage error."
+        ],
+        [
+          "How do I find out what a finding code means?",
+          "Run aura3d verify --explain with the code for its cause and fix, or aura3d verify --list-codes for the whole table as JSON."
+        ],
+        [
+          "Does a passing run mean the scene looks good?",
+          "No. It means the scene built, loaded, drew a frame that is neither black nor flat, and reported no errors. Visual quality needs a person to open the captured frames."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: the verify loop (steps, report schema, finding codes)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verify-loop.md"
+        ],
+        [
+          "Aura3D: verification, in order of cost",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verification.md"
+        ],
+        [
+          "Aura3D: QA and replay kit",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/qa-kit.md"
+        ],
+        [
+          "Chrome for Developers: headless mode",
+          "https://developer.chrome.com/docs/chromium/headless"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/deployment",
+          "Deployment and checks"
+        ],
+        [
+          "/docs/evidence",
+          "Evidence and checks"
+        ],
+        [
+          "/docs/browser-3d-game-architecture",
+          "Browser 3D game architecture"
+        ],
+        [
+          "/docs/fix-black-webgl-canvas",
+          "Fix a black WebGL canvas"
+        ],
+        [
+          "/docs/mcp-server-for-3d-coding-agents",
+          "MCP server for coding agents"
+        ]
+      ]
+    },
+    {
+      "slug": "fix-black-webgl-canvas",
+      "title": "Fix a black or blank WebGL canvas in production",
+      "h1": "Fix a black or blank WebGL canvas",
+      "description": "Why a WebGL or WebGPU canvas renders black, how to read the cause from diagnostics, and how to detect and recover from black frames on real devices.",
+      "keywords": "WebGL black screen, blank canvas WebGL, WebGL canvas not rendering, WebGPU black frame, shader compile error WebGL, WebGL context lost",
+      "lede": "A black canvas has a short list of causes. Read the diagnostics before you change code, and add the safety net for the one cause you cannot reproduce on your own machine.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} verify --explain FRAME_BLACK",
+      "answer": "A black canvas has a short list of causes: the renderer never mounted, an asset failed to load, a shader failed to compile, or one driver presents a black frame the others do not. Read <code>app.diagnostics()</code> first. It names the mount error, each asset's load state and every failed shader. For the driver case, install the opt-in safety net, which detects a persistent black frame and reloads one quality rung down.",
+      "takeaways": [
+        "Await <code>app.ready()</code> inside a function, then read <code>app.diagnostics().errors</code>. In the non-strict path <code>ready()</code> can settle after a mount failure, so resolution alone is not proof of a frame.",
+        "A failed custom shader does not blank the frame. The failing draw is skipped, every other draw continues, and the failure lands in <code>diagnostics().shaderFailures</code>.",
+        "A production model without a valid SHA-256 hash is refused and draws nothing. That is a provenance error, not a rendering bug.",
+        "<code>installSafetyNet</code> judges frames conservatively: black, not dark; 12 consecutive samples; at least 4 seconds; one step down per page load."
+      ],
+      "asideText": "Ask the CLI what a black-frame finding means and how to fix it.",
+      "sections": [
+        {
+          "id": "why-is-it-black",
+          "heading": "Why is my WebGL canvas black?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Symptoms of a black or missing render, the code that names each, and the fix",
+              "head": [
+                "Symptom",
+                "Code",
+                "Fix"
+              ],
+              "rows": [
+                [
+                  "Nothing appears; an error is thrown at start",
+                  "<code>missing-canvas</code>",
+                  "Add <code>&lt;canvas id=&quot;app&quot;&gt;</code> or pass the canvas element, and create the app in the browser only"
+                ],
+                [
+                  "Blank frame right after mount",
+                  "<code>RENDERER_MOUNT_FAILED</code>",
+                  "Await <code>app.ready()</code>, then inspect <code>diagnostics().errors</code> and the reported backend"
+                ],
+                [
+                  "One model is missing, the rest draws",
+                  "<code>missing-asset</code>, <code>failed-glb-load</code>",
+                  "Admit the file with <code>aura3d assets add</code> and run <code>aura3d assets validate</code>"
+                ],
+                [
+                  "A model draws in development, not in production",
+                  "<code>invalid-model-assets</code>",
+                  "Give every model a 64-character hex SHA-256 and keep files under <code>public/aura-assets/</code>"
+                ],
+                [
+                  "One object is missing",
+                  "<code>CUSTOM_SHADER_COMPILE_FAILED</code>",
+                  "Read <code>shaderFailures[i].locations</code> for the driver line and your authored line"
+                ],
+                [
+                  "The production build never shows a first frame",
+                  "<code>LINT_TOP_LEVEL_AWAIT_READY</code>",
+                  "Move <code>await app.ready()</code> out of module scope"
+                ],
+                [
+                  "Black on one device only",
+                  "<code>SAFETY_BLACK_FRAME</code>",
+                  "Install the safety net and ask for a <code>?diag=1</code> screenshot"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "read-the-diagnostics",
+          "heading": "How do you read the cause from diagnostics?",
+          "blocks": [
+            {
+              "html": "<code>app.diagnostics()</code> returns <code>warnings</code>, <code>errors</code>, <code>drawCalls</code>, the load state of each asset and, when a custom shader failed, <code>shaderFailures</code> with the code, material, stage, driver log and source lines."
+            },
+            {
+              "type": "code",
+              "code": "import { createAuraApp, lights, primitives, scene } from \"@aura3d/engine\";\nimport { installSafetyNet } from \"@aura3d/debug\";\n\nconst canvas = document.querySelector<HTMLCanvasElement>(\"#app\")!;\nconst app = createAuraApp(canvas, { scene: scene().add(lights.key()).add(primitives.box()) });\nconst net = installSafetyNet({ safety: true, canvas, app });\n\nvoid app.ready().then(() => {\n  const { errors, drawCalls, shaderFailures } = app.diagnostics();\n  if (errors.length > 0 || drawCalls === 0) console.error(\"scene did not draw\", errors, shaderFailures);\n});\n\nlet frames = 0;\napp.onFrame(() => net.sample(++frames));"
+            },
+            {
+              "html": "For shaders you can choose what the failing draw does with <code>renderer: { shaderFailures }</code>: <code>skip</code> (the default), <code>magenta</code>, which draws the object in a flat debug colour and is the default when the URL carries <code>?diag=1</code>, or <code>throw</code>."
+            }
+          ]
+        },
+        {
+          "id": "black-versus-dark",
+          "heading": "How does the safety net tell a black frame from a dark scene?",
+          "blocks": [
+            {
+              "html": "Real browsers and GPUs differ from the software renderers used in CI. A page can submit its draw calls and still present a black frame on one driver. The safety net in <code>@aura3d/debug</code> is opt-in and deliberately conservative, because a false positive would reload a healthy page at lower quality."
+            },
+            {
+              "type": "list",
+              "items": [
+                "<strong>Ready first.</strong> Nothing is judged until the document has loaded, no loading overlay is visible, no asset fetch is in flight and your own <code>isReady()</code> agrees.",
+                "<strong>Black, not dark.</strong> The canvas is sampled on a 48 by 32 grid. A frame is black only if at most 0.2 percent of the samples have a colour channel above 4. A dim but valid scene is not black.",
+                "<strong>Persistent.</strong> Black must repeat for 12 consecutive samples and last at least 4 seconds, or 40 times the median frame time if that is longer.",
+                "<strong>Once per load.</strong> The page steps down exactly one rung per load: <code>no-aa</code>, <code>no-post</code>, <code>aces-tone</code>, <code>no-env</code>, <code>no-shadow</code>, <code>low-quality</code>.",
+                "<strong>Relaxes when healthy.</strong> After three lit samples the watch drops to occasional sampling."
+              ]
+            },
+            {
+              "html": "Sampling happens in the task that drew the frame. A WebGL canvas created without <code>preserveDrawingBuffer</code> only holds its pixels until the browser composites, so a read from any other task returns zeros and would look black."
+            }
+          ]
+        },
+        {
+          "id": "url-switches",
+          "heading": "Which URL switches help reproduce a device report?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Quality URL switches parsed by resolveQualitySwitches",
+              "head": [
+                "Query",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "<code>?post=0</code>, <code>?shadow=0</code>, <code>?env=0</code>, <code>?sky=0</code>, <code>?aa=0</code>",
+                  "The matching switch is off"
+                ],
+                [
+                  "<code>?quality=low</code>",
+                  "Low quality"
+                ],
+                [
+                  "<code>?tm=aces</code>",
+                  "ACES tone mapping"
+                ],
+                [
+                  "<code>?heal=0</code>",
+                  "Turns the black-frame self-heal off"
+                ],
+                [
+                  "<code>?diag=1</code>",
+                  "Shows the diagnostics panel"
+                ]
+              ]
+            },
+            {
+              "html": "A game decides what each switch changes in its own options. An explicit URL parameter always wins over the rung the self-heal chose. The <code>?diag=1</code> panel shows the GPU renderer string, WebGL limits and extensions, the backend, draw calls, shader failures, WebGL context loss and the last console errors."
+            },
+            {
+              "type": "cta",
+              "text": "Want to catch a black frame before a player does?",
+              "href": "/docs/test-3d-scenes-in-ci",
+              "cta": "black-mid-testing",
+              "label": "Test the scene in CI"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Why does my scene render in development but go black in production?",
+          "The two usual causes are a model that was never admitted as a typed asset, which the production bridge refuses, and a module-level await app.ready() that deadlocks a production bundle. Run aura3d verify against the built output to see which."
+        ],
+        [
+          "Does a failed shader crash the whole frame?",
+          "No. By default the failing draw is skipped and every other draw continues. The failure is logged once and stored in app.diagnostics().shaderFailures. Strict mode throws instead."
+        ],
+        [
+          "Is the safety net on by default?",
+          "No. It is opt-in. Without safety: true the returned handle is inert, although the URL switches are still parsed so a game can read them."
+        ],
+        [
+          "Can the safety net lower quality on a healthy page by mistake?",
+          "It is built to avoid that. A frame counts as black only when almost no sampled texel has colour, the condition must hold for 12 consecutive samples and at least 4 seconds, and the page steps down at most one rung per load."
+        ],
+        [
+          "What should I ask a player to send when they report a black screen?",
+          "A screenshot of the page with ?diag=1 added to the URL. The panel shows the GPU renderer string, the backend, draw calls, shader failures, context loss and the last console errors."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: runtime safety net (@aura3d/debug)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/safety-net.md"
+        ],
+        [
+          "Aura3D: shader diagnostics",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/shader-diagnostics.md"
+        ],
+        [
+          "Aura3D: troubleshooting, by error code",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/troubleshooting.md"
+        ],
+        [
+          "MDN: the webglcontextlost event",
+          "https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/webglcontextlost_event"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/test-3d-scenes-in-ci",
+          "Test a 3D scene in CI"
+        ],
+        [
+          "/docs/webgpu-worker-performance",
+          "Workers, adaptive quality and 120 Hz"
+        ],
+        [
+          "/docs/deployment",
+          "Deployment and checks"
+        ],
+        [
+          "/docs/webgpu-vs-webgl2",
+          "WebGPU vs WebGL2"
+        ],
+        [
+          "/docs/tsl-node-materials-webgpu-webgl2",
+          "Node materials on both backends"
+        ]
+      ]
+    },
+    {
+      "slug": "browser-3d-post-processing-effects",
+      "title": "Post-processing in browser 3D: bloom, SSAO and SSR",
+      "h1": "Post-processing for browser 3D",
+      "description": "How bloom, ambient occlusion, reflections and depth of field work in a browser 3D scene, which are on by default in Aura3D, and how to turn each off.",
+      "keywords": "WebGL post-processing, WebGPU bloom, SSAO browser, screen-space reflections WebGL, depth of field three.js alternative, EffectComposer alternative",
+      "lede": "Post-processing is what turns a correct frame into a finished one. In Aura3D the common stages are part of the engine and on by default, each with one switch.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} post-scene --template postprocess-scene\ncd post-scene\nnpm install\nnpm run dev",
+      "answer": "Post-processing runs after the scene is drawn, on the rendered image and its depth. In Aura3D the common stages are on by default on capable hardware: ambient occlusion, screen-space reflections, contact-hardening sun shadows, HDR bloom and a filmic grade, plus temporal anti-aliasing on WebGPU. Each has one opt-out key, an authored effect replaces the default of its kind, and <code>effects: false</code> returns a plain scene to a single direct pass.",
+      "takeaways": [
+        "The defaults follow a quality tier: ambient occlusion, bloom and grade from <code>medium</code>, reflections and contact-hardening shadows from <code>high</code>. Without <code>renderer.quality</code> the tier is <code>medium</code> on a coarse pointer and <code>high</code> elsewhere.",
+        "Reflections switch on only in scenes with a glossy surface. A matte-only scene gets none.",
+        "<code>?aura3d-defaults=off</code> turns every visual default off for one page load, for a same-build comparison.",
+        "A missing input is reported as <code>POSTPROCESS_INPUT_UNAVAILABLE</code> instead of being replaced by a blank texture."
+      ],
+      "asideText": "Scaffold the post-processing starter and edit one effect at a time.",
+      "sections": [
+        {
+          "id": "what-is-post-processing",
+          "heading": "What is post-processing in a 3D scene?",
+          "blocks": [
+            {
+              "html": "A renderer first draws geometry into an image and a depth buffer. Post-processing then reads those and writes a new image: it darkens creases, adds reflections the lighting pass could not see, spreads light from very bright pixels, and maps high dynamic range to the display."
+            },
+            {
+              "html": "Three.js is only a renderer, so there these stages are an add-on chain you assemble and maintain yourself. Aura3D is the full engine, with its own WebGPU and WebGL2 renderer, so the stages are part of the frame and are chosen from the scene and the device."
+            },
+            {
+              "type": "flow",
+              "caption": "Illustrative: the stages a default frame can include.",
+              "steps": [
+                [
+                  "Scene",
+                  "colour + depth"
+                ],
+                [
+                  "Occlusion",
+                  "GTAO"
+                ],
+                [
+                  "Reflections",
+                  "glossy surfaces only"
+                ],
+                [
+                  "Bloom",
+                  "HDR highlights"
+                ],
+                [
+                  "Grade",
+                  "filmic + vignette"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "which-are-on-by-default",
+          "heading": "Which effects are on by default, and from which quality tier?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Default post-processing stages and the key that turns each off",
+              "head": [
+                "Stage",
+                "On from tier",
+                "Opt-out"
+              ],
+              "rows": [
+                [
+                  "Ambient occlusion (GTAO)",
+                  "<code>medium</code>; off on <code>low</code> and <code>safe-basic</code>",
+                  "<code>effects: { ambientOcclusion: false }</code>"
+                ],
+                [
+                  "Screen-space reflections",
+                  "<code>high</code>, only in scenes with a glossy surface",
+                  "<code>effects: { screenSpaceReflections: false }</code>"
+                ],
+                [
+                  "Contact-hardening sun shadows",
+                  "<code>high</code>, for a shadowed directional sun with a soft filter",
+                  "<code>effects: { contactHardeningShadows: false }</code>"
+                ],
+                [
+                  "HDR bloom",
+                  "<code>medium</code>, when neither the scene nor its look authors bloom",
+                  "<code>effects: { bloom: false }</code>"
+                ],
+                [
+                  "Filmic grade and vignette",
+                  "<code>medium</code>, when neither the scene nor its look authors a grade",
+                  "<code>effects: { grade: false }</code>"
+                ],
+                [
+                  "Temporal anti-aliasing on WebGPU",
+                  "<code>high</code>, on single-sample frames; skipped with MSAA",
+                  "<code>effects: { antiAlias: false }</code>"
+                ]
+              ]
+            },
+            {
+              "html": "The first five have been on by default since release 6.0. Temporal anti-aliasing on WebGPU joined them in 6.1.3."
+            },
+            {
+              "html": "<code>app.diagnostics().visualDefaults</code> reports the tier, which defaults are enabled, which you opted out of, and which the scene's own content replaced."
+            }
+          ]
+        },
+        {
+          "id": "turn-off-or-author",
+          "heading": "How do you turn a default off or author your own effect?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { createAuraApp, effects, lights, primitives, scene } from \"@aura3d/engine\";\n\n// Defaults on: ambient occlusion, reflections, contact-hardening shadows, bloom and grade.\ncreateAuraApp(\"#a\", { scene: scene().add(lights.key()).add(primitives.sphere()) });\n\n// Turn one default off, or all five.\ncreateAuraApp(\"#b\", { scene: scene().add(primitives.sphere()), effects: { bloom: false } });\ncreateAuraApp(\"#c\", { scene: scene().add(primitives.sphere()), effects: false });\n\n// An authored effect replaces the default of the same kind.\ncreateAuraApp(\"#d\", {\n  scene: scene()\n    .add(primitives.sphere())\n    .add(effects.bloom({ intensity: 0.7, threshold: 1, scatter: 0.55 }))\n    .add(effects.depthOfField())\n});"
+            },
+            {
+              "html": "<code>effects.bloom</code> reads <code>intensity</code> (0 to 4), <code>threshold</code> (linear HDR, 0 to 64), <code>knee</code>, <code>scatter</code>, <code>color</code> and <code>clampLuminance</code>. Any other field is rejected with <code>POST_FIELD_UNSUPPORTED</code>. A threshold below 1 is honoured but reports <code>BLOOM_THRESHOLD_BELOW_HDR_WHITE</code>, because it lets lit diffuse surfaces bloom."
+            }
+          ]
+        },
+        {
+          "id": "webgpu-and-webgl2",
+          "heading": "Which effects run on WebGPU as well as WebGL2?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Built-in effects, the inputs each reads, and backend support",
+              "head": [
+                "Effect",
+                "Reads",
+                "WebGL2",
+                "WebGPU"
+              ],
+              "rows": [
+                [
+                  "Bloom, tone mapping, colour grade, FXAA, SMAA, outline",
+                  "Colour",
+                  "Yes",
+                  "Yes"
+                ],
+                [
+                  "Ambient occlusion (GTAO, SSAO)",
+                  "Linear depth",
+                  "Yes",
+                  "Yes"
+                ],
+                [
+                  "Screen-space reflections",
+                  "Colour, linear depth, material guides",
+                  "Yes",
+                  "Yes"
+                ],
+                [
+                  "Depth of field",
+                  "Colour, linear depth",
+                  "Yes",
+                  "Yes, for supported combinations"
+                ],
+                [
+                  "Temporal anti-aliasing",
+                  "Colour, velocity, linear depth, history",
+                  "Yes",
+                  "Single-sample frames only"
+                ],
+                [
+                  "Motion blur, chromatic aberration, contact shadows",
+                  "Colour, linear depth",
+                  "Yes",
+                  "Refused: <code>WEBGPU_POSTPROCESS_UNSUPPORTED</code>"
+                ]
+              ]
+            },
+            {
+              "html": "An unsupported combination reports a code instead of drawing a wrong result. The 6.1.4 receipts record 35 of 35 Playwright checks passing on Apple Metal-3 WebGPU, four of them post-processing checks."
+            }
+          ]
+        },
+        {
+          "id": "frame-budget",
+          "heading": "What happens when the frame budget is missed?",
+          "blocks": [
+            {
+              "html": "On <code>quality: &quot;auto&quot;</code> a governor watches frame time and lowers cost only when the overrun is sustained. The default policy takes the 95th percentile of the last 120 presented frames, re-evaluated every 30 frames. Three consecutive windows over the target frame time cause one reduction, and six consecutive windows under 80% of it restore one. Reductions go one control at a time, in this order:"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "Probe cadence.",
+                "Particle resolution.",
+                "Ray count for reflections and ambient occlusion.",
+                "Shadow taps.",
+                "Render scale, in steps of 1.0, 0.92, 0.85, 0.78 and 0.70."
+              ]
+            },
+            {
+              "html": "Settings you authored are preserved, and an app that names <code>renderer.quality</code> is not governed. <code>renderer: { runtimeQualityPolicy: &quot;off&quot; }</code> turns the governor off."
+            },
+            {
+              "type": "cta",
+              "text": "Tuning frame pacing, workers and 120 Hz displays?",
+              "href": "/docs/webgpu-worker-performance",
+              "cta": "post-mid-performance",
+              "label": "Read the performance guide"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Does post-processing slow a browser game down?",
+          "It costs frame time, which is why the defaults follow a quality tier and a governor lowers cost under sustained load. By default it reduces one control at a time: probe cadence, particle resolution, the ray count for reflections and ambient occlusion, shadow taps, then render scale."
+        ],
+        [
+          "How do I get the plain picture with no effects?",
+          "Pass effects: false to createAuraApp, or quality: safe-basic. Both turn the five post defaults off, and a plain scene then draws straight to the canvas."
+        ],
+        [
+          "Will the defaults override effects I authored?",
+          "No. An authored or look-supplied stage always replaces the default of the same kind, and the governor preserves settings you authored."
+        ],
+        [
+          "Why did my bloom threshold produce a warning?",
+          "A threshold below 1 is honoured but reports BLOOM_THRESHOLD_BELOW_HDR_WHITE, because it lets lit diffuse surfaces bloom. Surfaces meant to glow need emissive luminance above the threshold."
+        ],
+        [
+          "Does every effect run on WebGPU?",
+          "Most do. Motion blur, chromatic aberration and contact shadows are refused on the native WebGPU depth route and report a code. Temporal anti-aliasing runs on single-sample WebGPU frames only."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: renderer postprocess (options, units, input audit)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/rendering/postprocess.md"
+        ],
+        [
+          "Aura3D: changelog, release 6.0 defaults and quality governor",
+          "https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md"
+        ],
+        [
+          "Aura3D: upgrading from 5 to 6",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md"
+        ],
+        [
+          "Aura3D: migrating from 6.0 to 6.1 (opt-out defaults in 6.1.3)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md"
+        ],
+        [
+          "Aura3D: runtime quality governor",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md"
+        ],
+        [
+          "Three.js documentation",
+          "https://threejs.org/docs/"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/webgpu-worker-performance",
+          "Workers, adaptive quality and 120 Hz"
+        ],
+        [
+          "/docs/webgpu-vs-webgl2",
+          "WebGPU vs WebGL2"
+        ],
+        [
+          "/docs/api",
+          "TypeScript scene API"
+        ],
+        [
+          "/docs/3d-product-viewer-ecommerce",
+          "3D product viewer"
+        ],
+        [
+          "/docs/tsl-node-materials-webgpu-webgl2",
+          "Node materials on both backends"
+        ]
+      ]
+    },
+    {
+      "slug": "instancing-lod-large-3d-scenes",
+      "title": "Instancing, LOD and culling for large 3D scenes",
+      "h1": "Instancing, LOD and culling for large scenes",
+      "description": "Draw thousands of objects in a browser 3D scene: GPU instancing, distance LOD, frustum culling and static merging in Aura3D, with measured draw counts.",
+      "keywords": "WebGL instancing, instanced rendering WebGPU, level of detail browser 3D, frustum culling JavaScript, reduce draw calls WebGL, large 3D scene performance",
+      "lede": "A large scene is a draw-call problem before it is a triangle problem. Share draws between copies, show less detail far away, and never submit what the camera cannot see.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} big-scene --template large-scene\ncd big-scene\nnpm install\nnpm run dev",
+      "answer": "A large scene stays fast when repeated objects share draw calls and unseen objects are never submitted. In Aura3D, <code>instances.*</code> draws a list of transforms as one node, <code>distanceLod</code> swaps detail by camera distance, frustum culling rejects what the camera cannot see, and <code>mergeStatic</code> bakes scenery that never moves into one geometry.",
+      "takeaways": [
+        "In the repository's browser check, 80 lit boxes submitted through <code>instances.box</code> draw in no more than two recorded draws.",
+        "In a 1,600-object scene, CPU frustum culling kept 192 objects and rejected 1,408, so draws fell from 1,600 to 192.",
+        "<code>distanceLod</code> takes a <code>hysteresis</code> band, so camera noise cannot flap between levels.",
+        "Aura3D does not implement occlusion culling. Hidden objects inside the view frustum are still submitted."
+      ],
+      "asideText": "Start from the large-scene template and count draws as you add objects.",
+      "sections": [
+        {
+          "id": "why-draw-calls",
+          "heading": "Why do draw calls limit a large 3D scene?",
+          "blocks": [
+            {
+              "html": "Every draw call carries fixed work on the CPU and in the driver before the GPU shades a pixel. A thousand separate boxes cost a thousand of those, however few triangles each has. Four techniques cut the count, and they compose:"
+            },
+            {
+              "type": "flow",
+              "caption": "Four ways to submit less, in the order you usually apply them.",
+              "steps": [
+                [
+                  "Place",
+                  "seeded scatter"
+                ],
+                [
+                  "Instance",
+                  "instances.*"
+                ],
+                [
+                  "Level of detail",
+                  "distanceLod"
+                ],
+                [
+                  "Cull",
+                  "frustum + BVH"
+                ],
+                [
+                  "Merge",
+                  "mergeStatic"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "one-call-many-copies",
+          "heading": "How do you draw many copies in one call?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { createAuraApp, distanceLod, instances, material, scene } from \"@aura3d/engine\";\n\nconst transforms = Array.from({ length: 80 }, (_, index) => ({\n  position: [(index % 10) * 0.6, 0, Math.floor(index / 10) * 0.6] as const,\n  scale: 0.7\n}));\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(instances.box({ transforms, material: material.pbr({ color: \"#34d8ff\", roughness: 0.35 }) }))\n    .add(distanceLod({\n      hysteresis: 0.5,\n      levels: [\n        { name: \"near\", maxDistance: 5, primitive: \"sphere\", material: material.pbr({ color: \"#38d9ff\" }) },\n        { name: \"far\", primitive: \"box\", material: material.pbr({ color: \"#ff8e3c\" }) }\n      ]\n    }))\n});"
+            },
+            {
+              "html": "<code>instances.box</code>, <code>sphere</code>, <code>plane</code>, <code>cylinder</code>, <code>capsule</code> and <code>torus</code> each create one scene node from a list of transforms and an optional matching list of colours. <code>instances.model</code> does the same for a typed GLB asset."
+            },
+            {
+              "html": "The one-draw path uses the renderer's instanced PBR material. Advanced PBR extensions it cannot represent are not dropped: those instances keep the full material and are drawn as separate draws, so the picture stays correct."
+            }
+          ]
+        },
+        {
+          "id": "distance-lod",
+          "heading": "How does distance LOD avoid popping back and forth?",
+          "blocks": [
+            {
+              "html": "<code>distanceLod</code> selects one of an ordered list of levels by camera distance. Each <code>maxDistance</code> must be larger than the last, and the final level may omit it. <code>hysteresis</code> creates a symmetric hold band around each boundary, so a camera hovering at the threshold keeps the level it has. For models, a glTF <code>MSFT_lod</code> chain is used by default since release 6.0, with a dither fade between levels."
+            }
+          ]
+        },
+        {
+          "id": "frustum-culling",
+          "heading": "What does frustum culling save, and what does it not do?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Recorded large-scene culling run from the repository's browser check",
+              "head": [
+                "Measured",
+                "Value"
+              ],
+              "rows": [
+                [
+                  "Scene renderables",
+                  "1,600"
+                ],
+                [
+                  "Kept by frustum culling",
+                  "192"
+                ],
+                [
+                  "Rejected",
+                  "1,408"
+                ],
+                [
+                  "Static bounding-volume hierarchy",
+                  "511 nodes; one query visited 135 nodes and ran 282 leaf tests"
+                ],
+                [
+                  "Frame cost on that machine",
+                  "7.1 ms with culling, 18.9 ms without"
+                ]
+              ]
+            },
+            {
+              "html": "The timings are directional. They describe one machine and are not a portable guarantee. The strategy is CPU frustum culling with a static bounding-volume hierarchy as a broad phase. There are no GPU occlusion queries, no hierarchical-Z, no portal culling and no software occluder rasterizer, so an object hidden behind a wall but inside the frustum is still submitted."
+            }
+          ]
+        },
+        {
+          "id": "merge-or-instance",
+          "heading": "When should you merge static meshes instead of instancing?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Which technique fits which content",
+              "head": [
+                "Technique",
+                "Use it for",
+                "Draws"
+              ],
+              "rows": [
+                [
+                  "<code>instances.*</code>",
+                  "Many copies of one shape, which may move or change",
+                  "One node per shape"
+                ],
+                [
+                  "<code>mergeStatic</code>",
+                  "Different shapes that share one material and never move",
+                  "One"
+                ],
+                [
+                  "<code>mergeStaticByKey</code>",
+                  "Static scenery with several materials",
+                  "One per key"
+                ],
+                [
+                  "<code>distanceLod</code>",
+                  "A subject seen from near and far",
+                  "One level at a time"
+                ]
+              ]
+            },
+            {
+              "html": "<code>scatterAlongPath</code> and <code>scatterInArea</code> place props from a seed, and <code>splitScatterByDistance</code> splits the result into distance bands, so near trees can be full models and far ones instanced cones."
+            },
+            {
+              "type": "cta",
+              "text": "Preparing the models themselves for the web?",
+              "href": "/docs/gltf-glb-asset-pipeline",
+              "cta": "instancing-mid-assets",
+              "label": "Read the GLB asset pipeline"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "How many objects can a browser 3D scene draw?",
+          "There is no fixed number. It depends on draw calls, triangles and the device. Sharing draws through instancing and not submitting off-screen objects are the two changes that matter most. In the repository's 1,600-object test, culling cut draws to 192."
+        ],
+        [
+          "Is every instanced material drawn in one call?",
+          "No. The one-draw path uses the renderer's instanced PBR material. Advanced PBR extensions it cannot represent keep the full material and are drawn as separate draws, so the result stays correct."
+        ],
+        [
+          "Does Aura3D do occlusion culling?",
+          "No. It does CPU frustum culling with a static bounding-volume hierarchy as a broad phase. It has no GPU occlusion queries, hierarchical-Z, portal culling or software occluder rasterizer."
+        ],
+        [
+          "Can I instance a GLB model, not just a primitive?",
+          "Yes. instances.model takes a typed asset and a list of transforms. Options named lod, maxInstancesPerDraw, static, chunkSize, shadowLod and impostor are accepted but ignored on it, and aura3d verify reports that as LINT_EFFECT_OPTION_IGNORED."
+        ],
+        [
+          "Will the same seed scatter props the same way on every machine?",
+          "Yes. The scatter functions draw their random numbers in a fixed order and run filters after the draws, so the same seed gives the same layout everywhere, and adding an exclusion zone never moves the placements that survive."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: geometry, instancing, LOD, culling and text",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/rendering/geometry-instancing-lod-text.md"
+        ],
+        [
+          "Aura3D: scatter planning and static merge",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/scatter-merge.md"
+        ],
+        [
+          "Aura3D: the verify loop (lint rules)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verify-loop.md"
+        ],
+        [
+          "MDN: WebGL2RenderingContext.drawArraysInstanced()",
+          "https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/drawArraysInstanced"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/webgpu-worker-performance",
+          "Workers, adaptive quality and 120 Hz"
+        ],
+        [
+          "/docs/gltf-glb-asset-pipeline",
+          "GLB and glTF asset pipeline"
+        ],
+        [
+          "/docs/procedural-3d-modeling-typescript",
+          "Procedural 3D modeling"
+        ],
+        [
+          "/docs/api",
+          "TypeScript scene API"
+        ],
+        [
+          "/docs/browser-3d-post-processing-effects",
+          "Post-processing effects"
+        ]
+      ]
+    },
+    {
+      "slug": "procedural-game-audio-web-audio",
+      "title": "Procedural game audio in the browser: no samples",
+      "h1": "Procedural game audio with the Web Audio API",
+      "description": "Synthesise game sound in the browser with no audio files: a cue bank, a step sequencer and tone loops on one Web Audio context, plus offline level checks.",
+      "keywords": "procedural game audio, Web Audio API game sound, synthesised sound effects JavaScript, browser game audio unlock, game audio without samples, step sequencer Web Audio",
+      "lede": "Sound effects do not have to be files. Describe each one as a few oscillators and some filtered noise, and the browser synthesises it the moment it plays.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
+      "answer": "Procedural audio synthesises each sound from oscillators and filtered noise when it plays, so a game ships no audio files. Aura3D's audio kit, at <code>@aura3d/engine/audio</code>, adds a cue bank, a step sequencer and tone loops on the page's single audio context, unlocks on the first gesture, and can be rendered offline so a test can measure level and clipping.",
+      "takeaways": [
+        "A cue is a list of layers: an oscillator with an envelope and an optional pitch glide, or filtered noise with an optional cutoff sweep.",
+        "<code>bank.install()</code> unlocks audio on the first pointer, key or touch event and binds M to mute.",
+        "The noise source is a seeded generator, never <code>Math.random</code>, so audio leaves a simulation's random stream untouched.",
+        "<code>play()</code> returns <code>false</code> when the bank is locked, muted, cooling down or over its voice budget, so callers never check state."
+      ],
+      "asideText": "The mini-game template is a small game to add your first cue bank to.",
+      "sections": [
+        {
+          "id": "why-synthesise",
+          "heading": "Why synthesise game sound instead of loading audio files?",
+          "blocks": [
+            {
+              "html": "A coin, a jump, a crash and an engine drone are short, simple sounds. Synthesised, they need no download and no decode, they can change pitch with a combo or a speed, and a new one is a few lines of data. Three.js is only a renderer: it ships positional audio primitives and no game sound layer. Aura3D is the full engine, so the sound layer is part of it."
+            },
+            {
+              "type": "flow",
+              "caption": "How a cue reaches the speakers.",
+              "steps": [
+                [
+                  "Gesture",
+                  "unlock the context"
+                ],
+                [
+                  "Cue",
+                  "tone + noise layers"
+                ],
+                [
+                  "Voice budget",
+                  "24 by default"
+                ],
+                [
+                  "Buses",
+                  "effects + music"
+                ],
+                [
+                  "Output",
+                  "one audio context"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "define-and-play",
+          "heading": "How do you define and play a cue?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { createCueBank, noteFrom, SCALES, scaleSemitones } from \"@aura3d/engine/audio\";\n\nconst note = noteFrom(523.25); // C5\nconst bank = createCueBank({\n  cues: {\n    coin: { layers: [{ freq: note(12), type: \"triangle\", dur: 0.14, gain: 0.2, slideTo: note(19) }] },\n    // A layer function reads the level passed to play(): the pitch climbs with a combo.\n    match: { layers: ({ level }) => [{ freq: note(scaleSemitones(SCALES.pentatonic, level)), type: \"triangle\", dur: 0.16 }] },\n    crash: {\n      layers: [\n        { freq: 190, type: \"sawtooth\", dur: 0.32, slideTo: 55 },\n        { kind: \"noise\", dur: 0.26, gain: 0.11, freq: 430, q: 0.7, slideTo: 110 }\n      ],\n      priority: 1,\n      duckMusic: { amount: 0.6, ms: 700 }\n    }\n  }\n});\n\nbank.install(); // the first pointerdown, keydown or touchstart unlocks audio; M toggles mute\nbank.play(\"coin\");\nbank.play(\"match\", { level: 3 });"
+            },
+            {
+              "html": "Each cue can set a <code>priority</code>, a <code>cooldownMs</code>, a <code>maxConcurrent</code> count and <code>duckMusic</code>, which dips the music bus while the cue sounds. A cue with a priority above 0 may use one and a half times the voice budget."
+            }
+          ]
+        },
+        {
+          "id": "music-and-beds",
+          "heading": "How do you add music and continuous beds?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "The parts of the audio kit beyond one-shot cues",
+              "head": [
+                "Export",
+                "What it is"
+              ],
+              "rows": [
+                [
+                  "<code>createStepSequencer</code>",
+                  "A lookahead scheduler on the music bus. Your step callback schedules notes at sample-accurate times; <code>start()</code>, <code>stop()</code> and <code>setBpm()</code> control it"
+                ],
+                [
+                  "<code>createToneLoop</code>",
+                  "A continuous bed such as an engine drone, wind or a pad. <code>set({ pitch, cutoff, gain, noiseGain })</code> moves it smoothly each frame"
+                ],
+                [
+                  "<code>createSampleSlices</code>",
+                  "For recorded sounds: several takes in one sprite sheet, played one slice at a time, never the same take twice in a row"
+                ],
+                [
+                  "<code>createProceduralSfx</code>",
+                  "Six ready-made cues in the game kit: pickup, perfect, impact, boost, whoosh and tick"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "silent-until-gesture",
+          "heading": "Why does browser audio stay silent until a gesture?",
+          "blocks": [
+            {
+              "html": "Browsers do not let a page start an audio context before the user interacts with it. A sound triggered earlier is lost. The bank handles this once: <code>install()</code> listens for the first <code>pointerdown</code>, <code>keydown</code> or <code>touchstart</code>, then creates the graph and resumes the context. It ignores key repeats, modified keys and key presses inside form fields. A mute set before the unlock is honoured."
+            },
+            {
+              "html": "The kit sits on the page's single audio context manager and never constructs a context itself, so a game, its music and its interface share one context."
+            }
+          ]
+        },
+        {
+          "id": "test-without-listening",
+          "heading": "How do you test game audio without listening to it?",
+          "blocks": [
+            {
+              "html": "<code>createQaOfflineAudio</code> gives the game an offline audio context whose clock follows the simulation. After a scripted run, <code>analyzeQaAudioSamples</code> reports peak and RMS level in dBFS and the number of clipped samples, with the same maths in Node and in the browser. A test can then assert that a level is audible and that the mix never clips."
+            },
+            {
+              "type": "cta",
+              "text": "Wiring sound into a full game shell with a HUD, touch controls and pause?",
+              "href": "/docs/browser-3d-game-architecture",
+              "cta": "audio-mid-architecture",
+              "label": "Read browser 3D game architecture"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Do I need audio files for a browser game?",
+          "No. Tone and noise layers are synthesised when they play, so a game can ship with no samples. For recorded sounds such as a racket hit, createSampleSlices plays takes from one sprite sheet on the same buses."
+        ],
+        [
+          "Why is there no sound until the player clicks?",
+          "Browsers do not start an audio context before a user gesture. bank.install() listens for the first pointerdown, keydown or touchstart, then creates the graph and resumes the context."
+        ],
+        [
+          "How many sounds can play at once?",
+          "The voice budget defaults to 24. A cue with a priority above 0 may use one and a half times the budget, and each cue can set a cooldown and a maximum number of concurrent plays."
+        ],
+        [
+          "Does procedural audio break deterministic replays?",
+          "No. The noise layer uses its own seeded generator instead of Math.random, so playing a sound never consumes a number from the simulation's random stream."
+        ],
+        [
+          "Can a test check that the mix does not clip?",
+          "Yes. createQaOfflineAudio renders the game's audio through an offline context that follows the simulation clock, and analyzeQaAudioSamples reports peak and RMS level in dBFS and the number of clipped samples."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: audio synth kit",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/audio-synth.md"
+        ],
+        [
+          "Aura3D: QA and replay kit (offline audio checks)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/qa-kit.md"
+        ],
+        [
+          "Aura3D: game feel kit (procedural sound effects)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/game-feel.md"
+        ],
+        [
+          "MDN: Web Audio API best practices",
+          "https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/browser-3d-game-architecture",
+          "Browser 3D game architecture"
+        ],
+        [
+          "/docs/game-feel-hit-stop-screen-shake",
+          "Game feel: hit-stop and shake"
+        ],
+        [
+          "/docs/templates",
+          "Starter templates"
+        ],
+        [
+          "/docs/build-a-browser-game-with-ai",
+          "Build a game with an AI agent"
+        ],
+        [
+          "/docs/test-3d-scenes-in-ci",
+          "Test a 3D scene in CI"
+        ]
+      ]
+    },
+    {
+      "slug": "tsl-node-materials-webgpu-webgl2",
+      "title": "Node materials on WebGPU and WebGL2 from one source",
+      "h1": "Node materials for WebGPU and WebGL2",
+      "description": "Write one node material in TypeScript and draw it on WebGPU and WebGL2: how Aura3D lowers a node tree to WGSL and GLSL, and how closely the two match.",
+      "keywords": "TSL node material, WGSL GLSL one source, WebGPU shader TypeScript, three.js shading language alternative, node material WebGL2, custom shader WebGPU fallback",
+      "lede": "WebGPU reads WGSL and WebGL2 reads GLSL. A node material is one description of a surface that becomes both.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} shader-lab --template material-authoring\ncd shader-lab\nnpm install\nnpm run dev",
+      "answer": "A node material describes a surface as a tree of typed nodes instead of shader text. Aura3D lowers one <code>material.node</code> source to GLSL ES 3.00 for WebGL2 and to WGSL for WebGPU, and attaches both to the material. The node system is Aura3D's own implementation with a surface similar to the Three.js Shading Language; it does not import Three.js.",
+      "takeaways": [
+        "Colour, emissive light, opacity and vertex position are slots: <code>colorNode</code>, <code>emissiveNode</code>, <code>opacityNode</code> and <code>positionNode</code>.",
+        "A named uniform is written at run time with <code>setUniform</code>, without recompiling the program.",
+        "The comparison between the two backends ran on software renderers. It shows the generated WGSL compiles and draws the expected colours, not how a real GPU performs.",
+        "Hand-written GLSL in <code>material.custom</code> needs a WGSL twin to draw on WebGPU. Without one the draw is skipped and reported as <code>CUSTOM_SHADER_WGSL_MISSING</code>."
+      ],
+      "asideText": "The material-authoring template is a scene built for trying materials.",
+      "sections": [
+        {
+          "id": "what-is-a-node-material",
+          "heading": "What is a node material, and why not write GLSL?",
+          "blocks": [
+            {
+              "html": "Shader text is tied to one language. A scene that must run on WebGPU where it exists and fall back to WebGL2 needs the same surface in WGSL and in GLSL, kept in step by hand. A node tree is built from typed values such as <code>tsl.uv()</code>, <code>tsl.time</code> and <code>tsl.sin</code>, so the engine can emit both languages from it. Aura3D has its own WebGPU and WebGL2 renderer, and both programs are generated by it."
+            },
+            {
+              "type": "flow",
+              "caption": "From one node tree to a draw on either backend.",
+              "steps": [
+                [
+                  "Node tree",
+                  "material.node"
+                ],
+                [
+                  "Lower",
+                  "GLSL ES 3.00 + WGSL"
+                ],
+                [
+                  "Attach",
+                  "both programs"
+                ],
+                [
+                  "Draw",
+                  "WebGL2 or WebGPU"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "write-once",
+          "heading": "How do you write a material that runs on both backends?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { camera, createAuraApp, material, primitives, scene, tsl } from \"@aura3d/engine\";\n\nconst tint = tsl.uniform(\"#ff8800\", { name: \"uTint\" });\nconst stripes = tsl.oscTriangle(tsl.uv().y.mul(6).add(tsl.time.mul(0.25)));\nconst surface = material.node({\n  colorNode: tint.mul(stripes.mul(0.6).add(0.4)),\n  emissiveNode: tsl.vec3(0.1, 0.3, 1).mul(tsl.pow(tsl.oneMinus(tsl.normalView.z.saturate()), 3)),\n  positionNode: tsl.positionLocal.add(tsl.normalLocal.mul(tsl.sin(tsl.positionLocal.y.mul(4).add(tsl.time)).mul(0.05)))\n});\n\nconst app = createAuraApp(\"#app\", {\n  renderer: { backend: \"webgpu\", allowFallback: true },\n  scene: scene()\n    .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }))\n    .add(primitives.sphere({ name: \"probe\", size: 2, material: surface }).runtime({ id: \"probe\" }))\n});\n\n// A named uniform is written at run time without recompiling the program.\nvoid app.ready().then(() => app.nodes.require(\"probe\").setUniform?.(\"uTint\", [0.2, 0.8, 1]));"
+            },
+            {
+              "html": "<code>backend: &quot;webgpu&quot;</code> draws the WGSL the tree lowers to, and <code>allowFallback</code> lets the same material draw its GLSL on WebGL2. The source of the material does not change."
+            }
+          ]
+        },
+        {
+          "id": "how-closely-they-match",
+          "heading": "How closely do the two backends match?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Largest root mean square error between backends, in 0 to 255 colour units, inside the material",
+              "head": [
+                "Case",
+                "Frames",
+                "Largest RMSE"
+              ],
+              "rows": [
+                [
+                  "UV gradient",
+                  "1",
+                  "0.40"
+                ],
+                [
+                  "Added math functions",
+                  "6",
+                  "0.89"
+                ],
+                [
+                  "<code>Fn</code>, <code>If</code>, <code>Loop</code>",
+                  "1",
+                  "0.50"
+                ],
+                [
+                  "Texture sampling",
+                  "2",
+                  "0"
+                ],
+                [
+                  "A node material on an instanced mesh",
+                  "3",
+                  "0.82"
+                ],
+                [
+                  "Lit slots (<code>normalNode</code>, <code>roughnessNode</code>, <code>metalnessNode</code>)",
+                  "8",
+                  "3.48"
+                ]
+              ]
+            },
+            {
+              "html": "Each case was rendered at 128 by 128 with tone mapping off, on WebGL2 through SwiftShader and on WebGPU through the SwiftShader Vulkan adapter, then compared with each other and with the CPU value of the same tree. The lit frames differ more because on WebGL2 the renderer stores a material's linear colour in 8 bits before encoding it, and on WebGPU it does not. That is a difference in the output path, not in the node material."
+            },
+            {
+              "html": "This is evidence that the generated WGSL compiles in Chrome and draws the expected colours. It is not evidence for a real GPU, a phone, or WebGPU on hardware."
+            }
+          ]
+        },
+        {
+          "id": "when-hand-written",
+          "heading": "When do you still need hand-written shaders?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Material paths and where each one draws",
+              "head": [
+                "Path",
+                "You write",
+                "WebGL2",
+                "WebGPU"
+              ],
+              "rows": [
+                [
+                  "<code>material.pbr</code> and the built-in presets",
+                  "Options",
+                  "Yes",
+                  "Yes"
+                ],
+                [
+                  "<code>material.node</code>",
+                  "A node tree in TypeScript",
+                  "Yes, as GLSL ES 3.00",
+                  "Yes, as WGSL"
+                ],
+                [
+                  "<code>material.custom</code>",
+                  "GLSL, with optional <code>#include</code> chunks",
+                  "Yes",
+                  "Only with a WGSL twin"
+                ],
+                [
+                  "<code>compute.*</code>",
+                  "WGSL",
+                  "No",
+                  "Yes; it needs a WebGPU device"
+                ]
+              ]
+            },
+            {
+              "html": "For <code>material.custom</code>, tested helper chunks are pulled in with <code>#include</code>: <code>a3d_noise</code>, <code>a3d_fog</code>, <code>a3d_triplanar</code>, <code>a3d_toon</code> and others. Most are GLSL ES 3.00 only; <code>a3d_shadow</code>, <code>a3d_scene</code> and <code>a3d_ssr</code> also expand in a WGSL twin."
+            },
+            {
+              "type": "cta",
+              "text": "Choosing between the two backends in the first place?",
+              "href": "/docs/webgpu-vs-webgl2",
+              "cta": "tsl-mid-backends",
+              "label": "Read WebGPU vs WebGL2"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Is this the same shading language as in Three.js?",
+          "No. It is Aura3D's own implementation with a similar surface, so the idioms carry over, and it does not import Three.js. Aura3D has its own WebGPU and WebGL2 renderer."
+        ],
+        [
+          "Do I have to write a shader twice for WebGPU and WebGL2?",
+          "Not with material.node. One node tree is lowered to GLSL ES 3.00 and to WGSL. Hand-written GLSL in material.custom does need a WGSL twin for WebGPU."
+        ],
+        [
+          "Can I change a uniform every frame?",
+          "Yes. Give the uniform a name and call setUniform on the node handle. The value changes without recompiling the program."
+        ],
+        [
+          "Was the WebGPU output checked on a real GPU?",
+          "The node material comparison ran on software renderers: SwiftShader for WebGL2 and the SwiftShader Vulkan adapter for WebGPU. That shows the generated WGSL compiles and draws the expected colours. It is not evidence for a real GPU or a phone."
+        ],
+        [
+          "What happens if a custom shader fails to compile?",
+          "The failing draw is skipped and every other draw continues. The failure is logged once with the driver line and your authored line, and stored in app.diagnostics().shaderFailures."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: node materials on WebGL2 and WebGPU (method and results)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/parity-tsl-webgpu.md"
+        ],
+        [
+          "Aura3D: GLSL author chunks for material.custom",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/glsl-chunks.md"
+        ],
+        [
+          "Aura3D: shader diagnostics",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/shader-diagnostics.md"
+        ],
+        [
+          "W3C: WebGPU Shading Language",
+          "https://www.w3.org/TR/WGSL/"
+        ],
+        [
+          "Three.js wiki: Three.js Shading Language",
+          "https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/webgpu-vs-webgl2",
+          "WebGPU vs WebGL2"
+        ],
+        [
+          "/docs/api",
+          "TypeScript scene API"
+        ],
+        [
+          "/docs/procedural-pbr-materials-no-textures",
+          "Procedural PBR materials"
+        ],
+        [
+          "/docs/browser-3d-post-processing-effects",
+          "Post-processing effects"
+        ],
+        [
+          "/docs/migrate-from-threejs",
+          "Migrate from three.js"
+        ]
+      ]
+    },
+    {
+      "slug": "game-feel-hit-stop-screen-shake",
+      "title": "Game feel in the browser: hit-stop, shake and juice",
+      "h1": "Game feel: hit-stop, screen shake and juice",
+      "description": "Add hit-stop, screen shake, FOV kicks, flashes and a chase camera to a browser game without freezing the simulation or ignoring reduced motion.",
+      "keywords": "game feel, hit stop JavaScript, screen shake browser game, game juice, chase camera TypeScript, reduced motion game effects",
+      "lede": "A hit that changes only a number feels like nothing. A few hundredths of a second of freeze, a shake and a sound make the same hit land.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-racer --template racing-starter\ncd my-racer\nnpm install\nnpm run dev",
+      "answer": "Game feel is the short feedback that makes a hit land: a freeze of a few hundredths of a second, a camera shake, a field-of-view kick, a flash and a sound. Aura3D's game kit provides them as one impact rig that runs on real frame time, so a freeze always ends, and it caps flashes for players who ask for reduced motion.",
+      "takeaways": [
+        "<code>createImpactRig</code> caps a freeze at 0.14 seconds, clamps trauma to 1 and the field-of-view kick to between -8 and 10 degrees.",
+        "Step the rig with the real frame delta and feed its <code>simDt</code> to the simulation. It is 0 while the hit-stop holds.",
+        "<code>flashStrength</code> caps a flash at 0.1 under reduced motion.",
+        "<code>cameras.chase</code> is a pure rig with no DOM, clock or randomness, so a replay reproduces the camera."
+      ],
+      "asideText": "The racing starter has a chase camera and a HUD to tune against.",
+      "sections": [
+        {
+          "id": "what-makes-a-hit-feel-good",
+          "heading": "What makes a hit feel good in a browser game?",
+          "blocks": [
+            {
+              "html": "Feedback has to arrive in the same frame as the contact, on several channels at once, and then get out of the way. Three.js is only a renderer and has no layer for this. Aura3D is the full engine, and its game kit at <code>@aura3d/engine/game</code> carries the pieces."
+            },
+            {
+              "type": "flow",
+              "caption": "One hit, five kinds of feedback.",
+              "steps": [
+                [
+                  "Contact",
+                  "onHit(strength)"
+                ],
+                [
+                  "Freeze",
+                  "up to 0.14 s"
+                ],
+                [
+                  "Camera",
+                  "shake + FOV kick"
+                ],
+                [
+                  "Screen + sound",
+                  "flash + cue"
+                ],
+                [
+                  "Resume",
+                  "simDt returns"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit-stop-without-freezing",
+          "heading": "How do you add hit-stop without freezing the game for good?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { cameras } from \"@aura3d/engine\";\nimport { createImpactRig, createProceduralSfx, flashStrength, ScreenFx } from \"@aura3d/engine/game\";\n\nconst rig = createImpactRig();\nconst sfx = createProceduralSfx();\nconst fx = new ScreenFx();\nconst chase = cameras.chase({ offset: { back: 5.9, up: 2.5, lead: 5 }, lag: { heading: 2.7, eye: 8, look: 10 } });\n\nexport function onHit(strength: number, reducedMotion: boolean) {\n  rig.trigger({ freezeSeconds: 0.045, trauma: 0.5 * strength, fovKickDeg: 3 });\n  sfx.play(\"impact\", strength);\n  fx.flash(\"#ffd36b\", flashStrength(0.4, reducedMotion));\n}\n\nexport function frame(realDt: number, car: { position: [number, number, number]; heading: number; speed: number }) {\n  const f = rig.step(realDt);          // real frame time, so a freeze always ends\n  const pose = chase.step(car, f.simDt);\n  return { simDt: f.simDt, eye: pose.eye, look: pose.look, shake: f.shakeOffset, fovDelta: f.fovDeltaDeg };\n}"
+            },
+            {
+              "html": "The classic bug is a freeze timer counted on game time, which stops during the freeze, so the game never resumes. The rig takes the real frame delta, clamps it to between 0 and 0.1 seconds, and returns <code>simDt</code>: 0 while the freeze holds, the frame delta otherwise."
+            }
+          ]
+        },
+        {
+          "id": "what-each-piece-does",
+          "heading": "What does each piece of the kit do?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Game feel exports and what each is for",
+              "head": [
+                "Export",
+                "Purpose"
+              ],
+              "rows": [
+                [
+                  "<code>createImpactRig</code>",
+                  "Hit-stop, camera shake and field-of-view kick, on real frame time"
+                ],
+                [
+                  "<code>createProceduralSfx</code>",
+                  "Six synthesised cues: pickup, perfect, impact, boost, whoosh and tick"
+                ],
+                [
+                  "<code>ScreenFx</code>",
+                  "Click-through flash, reveal and vignette layers. A flash fades in 0.35 seconds"
+                ],
+                [
+                  "<code>drainPopups</code>",
+                  "Reads score popups by sequence number, so the display does not stall when the list of 64 is full"
+                ],
+                [
+                  "<code>GameRng</code>",
+                  "A seeded, counted random stream owned by the simulation"
+                ],
+                [
+                  "<code>cameras.chase</code>",
+                  "A deterministic chase camera with lag, field-of-view kick and shake"
+                ]
+              ]
+            },
+            {
+              "html": "The shake decays at 1.8 per second, with a maximum offset of 0.22 metres and 0.04 radians of roll. Everything in the table is presentation except <code>GameRng</code>, which the simulation owns."
+            }
+          ]
+        },
+        {
+          "id": "chase-camera",
+          "heading": "How should a chase camera follow the player?",
+          "blocks": [
+            {
+              "html": "<code>cameras.chase</code> returns a pose each frame from the followed target. In offset mode the eye sits behind the smoothed heading, the look point leads the target, and the field of view opens with speed. In framed mode you compute the framing and the rig only smooths it."
+            },
+            {
+              "html": "A lag value is a per-second exponential rate: <code>current += (target - current) * (1 - exp(-rate * dt))</code>. Written that way the camera follows the same at 60 Hz and 144 Hz. The first step, a <code>cut</code> and <code>reset()</code> snap the pose instead of easing into it."
+            }
+          ]
+        },
+        {
+          "id": "reduced-motion",
+          "heading": "How do you respect reduced motion and photosensitivity?",
+          "blocks": [
+            {
+              "html": "Flashing content can trigger seizures. WCAG success criterion 2.3.1 says a page should not contain anything that flashes more than three times in any one second, unless the flash is below set thresholds. Some players also set a system preference for reduced motion. Read that preference and pass it on: <code>flashStrength(strength, reducedMotion)</code> caps a flash at 0.1, <code>createImpactRig</code> accepts <code>reducedMotion</code>, and <code>createAccessibility</code> in the game kit covers reduced motion, reduced flash and high contrast."
+            },
+            {
+              "type": "cta",
+              "text": "Pairing each hit with a synthesised sound?",
+              "href": "/docs/procedural-game-audio-web-audio",
+              "cta": "feel-mid-audio",
+              "label": "Read procedural game audio"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "What is hit-stop?",
+          "A freeze of a few hundredths of a second at the moment of contact, which makes an impact read as heavy. In the impact rig a freeze is requested in seconds and capped at 0.14."
+        ],
+        [
+          "Why did my game stay frozen after a hit?",
+          "The freeze timer was counted on game time, which stops during the freeze. Run the rig on the real frame delta and pass its simDt to the simulation. simDt is 0 while the freeze holds, and the timer still runs out."
+        ],
+        [
+          "How strong should screen shake be?",
+          "Start small and scale it with the strength of the hit. The rig clamps trauma to 1, and its shake decays at 1.8 per second with a maximum offset of 0.22 metres and 0.04 radians of roll."
+        ],
+        [
+          "Does camera shake break deterministic replays?",
+          "No. The rig and the screen effects are presentation only. The simulation owns its random stream through GameRng, and cameras.chase uses no clock or randomness, so a replay produces the same camera."
+        ],
+        [
+          "How do I make effects safe for players sensitive to flashing?",
+          "Read the reduced motion preference and pass it to flashStrength, which caps a flash at 0.1. createAccessibility in the game kit covers reduced motion, reduced flash and high contrast."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: game feel kit",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/game-feel.md"
+        ],
+        [
+          "Aura3D: cameras.chase gameplay camera rig",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/camera-rig.md"
+        ],
+        [
+          "Aura3D: game kit (@aura3d/engine/game)",
+          "https://github.com/auraoneai/aura3d/blob/main/docs/api/game-kit.md"
+        ],
+        [
+          "W3C: WCAG 2.1, Guideline 2.3 Seizures and Physical Reactions (success criterion 2.3.1)",
+          "https://www.w3.org/TR/WCAG21/#seizures-and-physical-reactions"
+        ],
+        [
+          "MDN: prefers-reduced-motion",
+          "https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/browser-3d-game-architecture",
+          "Browser 3D game architecture"
+        ],
+        [
+          "/docs/procedural-game-audio-web-audio",
+          "Procedural game audio"
+        ],
+        [
+          "/docs/browser-3d-character-animation",
+          "3D character animation and IK"
+        ],
+        [
+          "/docs/templates",
+          "Starter templates"
+        ],
+        [
+          "/docs/webgpu-worker-performance",
+          "Workers, adaptive quality and 120 Hz"
+        ]
+      ]
+    },
+    {
+      "slug": "procedural-pbr-materials-no-textures",
+      "title": "Procedural PBR materials with no texture files",
+      "h1": "Procedural PBR materials without texture files",
+      "description": "Use 19 one-line PBR materials and 18 seamless texture generators in Aura3D, with no image downloads, and check each under three lights before you ship.",
+      "keywords": "procedural PBR materials, procedural textures WebGL, carbon fiber material WebGPU, materials without textures, PBR material library TypeScript, material preview lighting check",
+      "lede": "A convincing metal, weave or stone usually means a set of image files per material. A procedural material computes the same detail from a few numbers.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} materials --template material-authoring\ncd materials\nnpm install\nnpm run dev",
+      "answer": "A procedural material computes its surface detail instead of downloading images. Aura3D ships 19 one-line PBR materials, among them carbon fibre, Damascus steel, marble and brick, built on 18 seamless texture generators, plus 8 solid node materials that run on WebGPU and WebGL2. A scene that does not use them does not pay for them: they add 0 B to the minimal startup bundle.",
+      "takeaways": [
+        "Each one-liner returns an ordinary material spec, so <code>material.carbonFiber({ roughness: 0.3 })</code> overrides one value and keeps the rest.",
+        "<code>aura3d materials preview</code> renders a material under afternoon sun, backlight and dusk and measures clipping and crushed blacks.",
+        "The texture generators tile seamlessly, so a pattern can repeat across a large surface without a visible seam.",
+        "The shader studies the presets build on are MIT licensed and credited in <code>THIRD_PARTY_NOTICES.md</code>."
+      ],
+      "asideText": "The material-authoring template is a studio for comparing materials side by side.",
+      "sections": [
+        {
+          "id": "procedural-or-texture-set",
+          "heading": "What is a procedural material, and when is it better than a texture set?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "A texture set compared with a procedural material",
+              "head": [
+                "",
+                "Texture set",
+                "Procedural material"
+              ],
+              "rows": [
+                [
+                  "What ships",
+                  "Image files for each material",
+                  "Code only"
+                ],
+                [
+                  "Seams when tiled",
+                  "Depend on how the images were authored",
+                  "None: the generators are seamless"
+                ],
+                [
+                  "Changing a look",
+                  "Re-author or re-export the images",
+                  "Change an option"
+                ],
+                [
+                  "Best for",
+                  "Scanned or hand-painted surfaces",
+                  "Metals, composites, masonry, fabric and other patterned surfaces"
+                ]
+              ]
+            },
+            {
+              "html": "Both use the same physically based model, so they sit together in one scene under the same lights."
+            }
+          ]
+        },
+        {
+          "id": "which-are-built-in",
+          "heading": "Which materials are built in?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "The 19 one-line PBR materials, by family",
+              "head": [
+                "Family",
+                "Materials"
+              ],
+              "rows": [
+                [
+                  "Metals",
+                  "<code>damascusSteel</code>, <code>galvanizedZinc</code>, <code>turnedMetal</code>, <code>anodizedTitanium</code>, <code>castIron</code>, <code>diamondPlate</code>"
+                ],
+                [
+                  "Coatings and composites",
+                  "<code>powderCoat</code>, <code>carbonFiber</code>, <code>patina</code>"
+                ],
+                [
+                  "Stone and masonry",
+                  "<code>marble</code>, <code>terrazzo</code>, <code>brick</code>, <code>ceramicTile</code>, <code>asphalt</code>"
+                ],
+                [
+                  "Organic, fabric and gem",
+                  "<code>tooledLeather</code>, <code>wovenFabric</code>, <code>bark</code>, <code>sandRipples</code>, <code>opal</code>"
+                ]
+              ]
+            },
+            {
+              "html": "<code>material.carPaint({ flakes: true })</code> adds metallic flake to the existing car paint. Eight solid node materials cover effects a texture cannot: <code>damascusNode</code>, <code>opalNode</code>, <code>patinaNode</code>, <code>rainRipplesNode</code>, <code>causticsNode</code>, <code>slopeCoverNode</code>, <code>energyShieldNode</code> and <code>hologramNode</code>."
+            }
+          ]
+        },
+        {
+          "id": "use-one",
+          "heading": "How do you use one in a scene?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { createAuraApp, lights, material, primitives, scene } from \"@aura3d/engine\";\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.key())\n    .add(primitives.sphere({ name: \"blade steel\", position: [-1.2, 0.5, 0], material: material.damascusSteel() }))\n    .add(primitives.sphere({ name: \"weave\", position: [0, 0.5, 0], material: material.carbonFiber({ roughness: 0.3 }) }))\n    .add(primitives.sphere({ name: \"paint\", position: [1.2, 0.5, 0], material: material.carPaint({ flakes: true }) }))\n    .add(primitives.plane({ name: \"floor\", size: [8, 8], material: material.terrazzo() }))\n});"
+            },
+            {
+              "html": "Because each call returns a material spec, the presets work anywhere a material does: on primitives, on instanced nodes, or as an override on a loaded model."
+            }
+          ]
+        },
+        {
+          "id": "check-before-shipping",
+          "heading": "How do you check a material before you ship it?",
+          "blocks": [
+            {
+              "html": "A material that looks right under one light can blow out under another. The Three Lights Check renders it on a studio shader ball under afternoon sun, backlight and dusk in headless Chrome, then reports luminance, white clipping, crushed blacks and suggested parameter changes."
+            },
+            {
+              "type": "code",
+              "code": "npx @aura3d/cli@{{VERSION}} materials preview carPaint --out .aura3d/material-preview/carpaint --json"
+            },
+            {
+              "html": "Coding agents reach the same check through the <code>material_preview</code> tool of <code>@aura3d/mcp</code>. Release 6.2.0 recalibrated the Vesper GT studio lighting, lowering exposure from 1.3 to 1.04, and records 0.000% clipped white."
+            },
+            {
+              "type": "cta",
+              "text": "See clearcoat paint, glass and brushed metal in a live studio.",
+              "href": "/apps/vesper-gt/",
+              "cta": "materials-mid-vesper",
+              "label": "Open the Vesper GT studio"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Do procedural materials need any image downloads?",
+          "No. The texture generators compute their patterns, so these materials need no external texture files."
+        ],
+        [
+          "How much do they add to my bundle?",
+          "Nothing if you do not use them. The changelog records 0 B added to the minimal startup bundle, because unused materials are removed at build time."
+        ],
+        [
+          "Can I change the colour or roughness of a preset?",
+          "Yes. Each one-liner takes the same options as any material and returns a material spec, so you can override colour, roughness, metalness or clearcoat and keep the rest of the preset."
+        ],
+        [
+          "Do the materials work on both WebGPU and WebGL2?",
+          "Yes. The eight solid node materials are lowered to WGSL for WebGPU and GLSL for WebGL2, and the one-liners are ordinary PBR materials on the engine's standard path."
+        ],
+        [
+          "What is the Three Lights Check?",
+          "A preview that renders a material under afternoon sun, backlight and dusk in headless Chrome, then reports luminance, white clipping, crushed blacks and suggested fixes. Run it with aura3d materials preview or the material_preview MCP tool."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: changelog, releases 6.2.0 and 6.2.1 (materials, generators, node materials)",
+          "https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md"
+        ],
+        [
+          "Aura3D: @aura3d/mcp README (material_preview)",
+          "https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-mcp/README.md"
+        ],
+        [
+          "Aura3D: third-party notices",
+          "https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md"
+        ],
+        [
+          "Khronos: physically based rendering in glTF",
+          "https://www.khronos.org/gltf/pbr"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/3d-product-viewer-ecommerce",
+          "3D product viewer"
+        ],
+        [
+          "/docs/procedural-3d-modeling-typescript",
+          "Procedural 3D modeling"
+        ],
+        [
+          "/docs/tsl-node-materials-webgpu-webgl2",
+          "Node materials on both backends"
+        ],
+        [
+          "/docs/prompt-recipes",
+          "Prompt recipes"
+        ],
+        [
+          "/docs/mcp-server-for-3d-coding-agents",
+          "MCP server for coding agents"
+        ]
+      ]
+    },
+    {
+      "slug": "webgpu-water-sky-fire-typescript",
+      "title": "Water, sky and fire for WebGPU and WebGL2 scenes",
+      "h1": "Water, sky and fire in one call each",
+      "description": "Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.",
+      "keywords": "WebGPU water shader, WebGL ocean TypeScript, physical sky atmosphere browser, volumetric clouds WebGPU, raymarched fire WebGL, buoyancy water JavaScript",
+      "lede": "Water, an atmosphere and fire are three of the hardest things to make convincing. In Aura3D each is one call, and the water also tells your game where its surface is.",
+      "published": "2026-12-16",
+      "updated": "2026-12-16",
+      "updatedLabel": "December 16, 2026",
+      "command": "npx create-aura3d@{{VERSION}} coast --template starter-outdoor\ncd coast\nnpm install\nnpm run dev",
+      "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a scattering atmosphere with optional volumetric clouds, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
+      "takeaways": [
+        "<code>world.water</code> is live in Tidebound: Echo Lagoon, Patrol Wing, Slingshot Siege, Aura Links 3D, Aura Diamond 3D and Aura Hoops 3D.",
+        "<code>water.handle.heightAt</code> runs the same wave sum as the vertex shader, so a boat floats where the surface is drawn.",
+        "Physical water optics are the default. <code>optics: &quot;classic&quot;</code> opts out.",
+        "<code>effects.fire</code> has six presets and attaches a synchronised warm point light unless you pass <code>light: false</code>."
+      ],
+      "asideText": "The outdoor starter is a lit landscape to add water and sky to.",
+      "sections": [
+        {
+          "id": "what-they-replace",
+          "heading": "What do built-in water, sky and fire replace?",
+          "blocks": [
+            {
+              "html": "In a renderer-only stack each of these is a separate shader that you adopt and then wire into your scene, your lighting, your physics and your quality settings. Three.js is only a renderer. Aura3D is the full engine, with its own WebGPU and WebGL2 renderer, so the three are engine features that share its lighting, fog and quality tiers."
+            },
+            {
+              "type": "flow",
+              "caption": "Three calls, one scene, either backend.",
+              "steps": [
+                [
+                  "world.water",
+                  "waves + optics"
+                ],
+                [
+                  "sky.hillaire",
+                  "atmosphere + clouds"
+                ],
+                [
+                  "effects.fire",
+                  "flame + light"
+                ],
+                [
+                  "One scene",
+                  "WebGPU or WebGL2"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "add-all-three",
+          "heading": "How do you add all three to a scene?",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "import { createAuraApp, effects, lights, primitives, scene, sky, world, type AuraNodeInput } from \"@aura3d/engine\";\n\nconst lake = world.water({\n  kind: \"lake\",\n  shape: { kind: \"circle\", center: [0, -8], radius: 7 },\n  waves: \"calm\"\n});\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: \"earth\", volumetricClouds: { style: \"cumulus\", coverage: 0.5 } }))\n    .add(lights.key())\n    .add(primitives.box({ name: \"jetty\", size: [2, 0.2, 6], position: [0, 0.1, -3] }))\n    .add(lake as unknown as AuraNodeInput) // world builders are unwrapped by scene.add; the cast satisfies its type\n    .add(effects.fire({ kind: \"campfire\", position: [3, 0, 1] }))\n});\n\n// The wave sum that moves the pixels also answers gameplay queries.\nconst surfaceY = lake.handle.heightAt(0, -8, 0);\nlake.handle.ripple(0, -8, 1);\nconsole.log(surfaceY);"
+            },
+            {
+              "html": "One detail of the current types: a <code>world.*</code> builder is unwrapped by <code>scene().add</code> at run time, but its type is not yet in the node union, so the call needs the cast shown."
+            }
+          ]
+        },
+        {
+          "id": "water-options",
+          "heading": "Which options shape the water?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Main options of world.water",
+              "head": [
+                "Option",
+                "Values",
+                "Effect"
+              ],
+              "rows": [
+                [
+                  "<code>kind</code>",
+                  "<code>ocean</code>, <code>lake</code>, <code>river</code>, <code>pool</code>",
+                  "The kind of water body"
+                ],
+                [
+                  "<code>shape</code>",
+                  "Circle, polygon, spline or infinite",
+                  "Where the surface exists"
+                ],
+                [
+                  "<code>waves</code>",
+                  "<code>calm</code>, <code>moderate</code>, <code>rough</code>, or a list of waves",
+                  "The wave field"
+                ],
+                [
+                  "<code>optics</code>",
+                  "<code>sierra</code> (default) or <code>classic</code>",
+                  "Physical optics, or the earlier look"
+                ],
+                [
+                  "<code>clarity</code>, <code>turbidity</code>",
+                  "Numbers; turbidity is 0 to 1",
+                  "How clear or silty the water is"
+                ],
+                [
+                  "<code>wake</code>",
+                  "<code>true</code> (default) or <code>false</code>",
+                  "Interactive wakes and splash ripples"
+                ],
+                [
+                  "<code>reflection</code>",
+                  "<code>ibl</code>, <code>ssr</code>, <code>planar</code>",
+                  "How reflections are produced"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "water-and-gameplay",
+          "heading": "How does water drive gameplay?",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "<code>heightAt(x, z, t)</code> and <code>normalAt(x, z, t)</code> return the surface height and normal at a point and time.",
+                "<code>isUnderwater(point, t)</code> tells a camera or a character which side of the surface it is on.",
+                "<code>ripple(x, z, strength, radius)</code> emits a splash ring where something lands.",
+                "<code>setWake(id, x, z, dirX, dirZ, speed, beam)</code> tracks a moving hull and <code>clearWake(id)</code> stops it.",
+                "<code>sampleBuoyancy(x, z, t, length, beam, yaw)</code> samples bow, stern, port and starboard and returns heave, pitch, roll and the surface normal."
+              ]
+            },
+            {
+              "type": "cta",
+              "text": "See a skiff ride the waves with buoyancy and a wake.",
+              "href": "/apps/showcase-tidebound/",
+              "cta": "water-mid-tidebound",
+              "label": "Play Tidebound: Echo Lagoon"
+            }
+          ]
+        },
+        {
+          "id": "sky-and-fire-options",
+          "heading": "What do the sky and fire options control?",
+          "blocks": [
+            {
+              "type": "table",
+              "caption": "Main options of sky.hillaire, world.clouds and effects.fire",
+              "head": [
+                "Call",
+                "Options"
+              ],
+              "rows": [
+                [
+                  "<code>sky.hillaire</code>",
+                  "<code>sunElevationDeg</code> and <code>sunAzimuthDeg</code>; <code>planet</code>: earth, mars or titan; <code>preset</code>, which adds dusk and golden-hour; <code>turbidity</code>; <code>ozone</code>; <code>volumetricClouds</code>"
+                ],
+                [
+                  "<code>world.clouds</code>",
+                  "<code>coverage</code> from 0 to 1; <code>style</code>: cumulus, stratus, anvil or stylised; <code>altitude</code>; <code>thickness</code>; <code>wind</code>"
+                ],
+                [
+                  "<code>effects.fire</code>",
+                  "<code>kind</code>: campfire, torch, bonfire, jet, candle or brazier; <code>intensity</code> from 0.2 to 2.2; <code>wind</code>; <code>smoke</code> from 0 to 2; <code>light</code>"
+                ]
+              ]
+            },
+            {
+              "html": "<code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering."
+            }
+          ]
+        }
+      ],
+      "faq": [
+        [
+          "Do water, sky and fire work on WebGL2 as well as WebGPU?",
+          "Yes. Each system ships as WGSL for WebGPU and GLSL ES 3.00 for WebGL2, and the changelog records 0 B added to the minimal startup bundle."
+        ],
+        [
+          "Can a boat float on the water surface?",
+          "Yes. water.handle.sampleBuoyancy samples bow, stern, port and starboard and returns heave, pitch, roll and the surface normal. Tidebound's skiff uses it together with setWake for its wake."
+        ],
+        [
+          "How do I get the earlier water look back?",
+          "Pass optics: classic to world.water. Physical optics are the default."
+        ],
+        [
+          "Which fire presets are there?",
+          "Six: campfire, torch, bonfire, jet, candle and brazier. Intensity runs from 0.2 for smouldering to 2.2 for roaring, and smoke takes a multiplier from 0 to 2."
+        ],
+        [
+          "Can the sky show another planet?",
+          "Yes. sky.hillaire takes planet earth, mars or titan, and presets that add dusk and golden-hour. The sun is set by elevation and azimuth in degrees."
+        ]
+      ],
+      "sources": [
+        [
+          "Aura3D: changelog, release 6.3.0 (built-in visual systems)",
+          "https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md"
+        ],
+        [
+          "Aura3D: world.water options and handle (source)",
+          "https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/world/water.ts"
+        ],
+        [
+          "Aura3D: third-party notices",
+          "https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md"
+        ],
+        [
+          "Hillaire: A Scalable and Production Ready Sky and Atmosphere Rendering Technique (EGSR 2020)",
+          "https://sebh.github.io/publications/egsr2020.pdf"
+        ]
+      ],
+      "related": [
+        [
+          "/docs/api",
+          "TypeScript scene API"
+        ],
+        [
+          "/docs/browser-3d-post-processing-effects",
+          "Post-processing effects"
+        ],
+        [
+          "/docs/procedural-pbr-materials-no-textures",
+          "Procedural PBR materials"
+        ],
+        [
+          "/docs/showdown",
+          "Engine showdown"
+        ],
+        [
+          "/docs/instancing-lod-large-3d-scenes",
+          "Instancing, LOD and culling"
+        ]
       ]
     }
   ]

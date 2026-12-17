@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-surface="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Water, sky and fire for WebGPU and WebGL2 scenes</title>
+<meta name="description" content="Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Water, sky and fire for WebGPU and WebGL2 scenes" />
+<meta property="og:description" content="Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript" />
+<meta property="article:published_time" content="2026-12-16" />
+<meta property="article:modified_time" content="2026-12-16" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-water-sky-fire-typescript.jpg?v=2f52de31b66f" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Water, sky and fire in one call each — Aura3D documentation featuring a frame from Tidebound: Echo Lagoon." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-water-sky-fire-typescript.jpg?v=2f52de31b66f" /><meta name="twitter:image:alt" content="Water, sky and fire in one call each — Aura3D documentation featuring a frame from Tidebound: Echo Lagoon." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Water, sky and fire for WebGPU and WebGL2 scenes" />
+<meta name="twitter:description" content="Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Medium.woff2" as="font" type="font/woff2" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript#article","headline":"Water, sky and fire for WebGPU and WebGL2 scenes","description":"Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.","url":"https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript#webpage","url":"https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.3.2"},"keywords":"WebGPU water shader, WebGL ocean TypeScript, physical sky atmosphere browser, volumetric clouds WebGPU, raymarched fire WebGL, buoyancy water JavaScript","citation":["https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md","https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/world/water.ts","https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md","https://sebh.github.io/publications/egsr2020.pdf"],"image":"https://aura3d.auraone.ai/previews/docs/webgpu-water-sky-fire-typescript.jpg?v=2f52de31b66f"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/webgpu-water-sky-fire-typescript#faq","mainEntity":[{"@type":"Question","name":"Do water, sky and fire work on WebGL2 as well as WebGPU?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each system ships as WGSL for WebGPU and GLSL ES 3.00 for WebGL2, and the changelog records 0 B added to the minimal startup bundle."}},{"@type":"Question","name":"Can a boat float on the water surface?","acceptedAnswer":{"@type":"Answer","text":"Yes. water.handle.sampleBuoyancy samples bow, stern, port and starboard and returns heave, pitch, roll and the surface normal. Tidebound's skiff uses it together with setWake for its wake."}},{"@type":"Question","name":"How do I get the earlier water look back?","acceptedAnswer":{"@type":"Answer","text":"Pass optics: classic to world.water. Physical optics are the default."}},{"@type":"Question","name":"Which fire presets are there?","acceptedAnswer":{"@type":"Answer","text":"Six: campfire, torch, bonfire, jet, candle and brazier. Intensity runs from 0.2 for smouldering to 2.2 for roaring, and smoke takes a multiplier from 0 to 2."}},{"@type":"Question","name":"Can the sky show another planet?","acceptedAnswer":{"@type":"Answer","text":"Yes. sky.hillaire takes planet earth, mars or titan, and presets that add dusk and golden-hour. The sun is set by elevation and azimuth in degrees."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+<script src="/site-chrome.js?v=9e6082219ea9" defer></script>
+</head>
+<body class="guide-page">
+<!-- site-nav surface="paper" current="docs" main="#guide-content" -->
+<a class="site-skip" href="#guide-content">Skip to content</a>
+<header class="site-header">
+  <nav class="site-nav" aria-label="Primary">
+    <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" decoding="async"></a>
+    <div class="site-nav-links" id="site-nav-menu">
+      <a href="/apps/showcase-index/">Games</a>
+      <a href="/docs/#examples">Examples</a>
+      <a href="/docs/aura3d-vs-threejs">vs Three.js</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <div class="site-nav-icons"><a class="site-nav-icon" href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener" aria-label="Aura3D on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.22-3.37-1.22-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.2-2.71 0 0 .84-.28 2.75 1.05A9.27 9.27 0 0 1 12 6.98c.85 0 1.7.12 2.5.34 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.95.68 1.92 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.05 10.05 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg></a><a class="site-nav-icon" href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener" aria-label="@aura3d/engine on npm"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h20v20H2z M5.5 5.5h13v13h-3.25V8.75H12v9.75H5.5z"/></svg></a></div>
+    </div>
+    <a class="site-start" href="/docs/agent-quickstart" data-cta="nav-start" data-product="engine-sdk" data-intent="evaluate-sdk">Start building</a>
+    <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav-menu" aria-label="Open menu"><span></span><span></span><span></span></button>
+  </nav>
+</header>
+<!-- /site-nav -->
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Water, sky and fire in one call each</h1>
+      <p class="hero-lede">Water, an atmosphere and fire are three of the hardest things to make convincing. In Aura3D each is one call, and the water also tells your game where its surface is.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=hero-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="webgpu-water-sky-fire-typescript-hero-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Open the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="webgpu-water-sky-fire-typescript-hero-games" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Play the games</a></div>
+      <p class="doc-updated">Published <time datetime="2026-12-16">December 16, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time> · Aura3D 6.3.2</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@6.3.2 coast --template starter-outdoor
+cd coast
+npm install
+npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a scattering atmosphere with optional volumetric clouds, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li><code>world.water</code> is live in Tidebound: Echo Lagoon, Patrol Wing, Slingshot Siege, Aura Links 3D, Aura Diamond 3D and Aura Hoops 3D.</li><li><code>water.handle.heightAt</code> runs the same wave sum as the vertex shader, so a boat floats where the surface is drawn.</li><li>Physical water optics are the default. <code>optics: &quot;classic&quot;</code> opts out.</li><li><code>effects.fire</code> has six presets and attaches a synchronised warm point light unless you pass <code>light: false</code>.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="what-they-replace">What do built-in water, sky and fire replace?</h2>
+      <p>In a renderer-only stack each of these is a separate shader that you adopt and then wire into your scene, your lighting, your physics and your quality settings. Three.js is only a renderer. Aura3D is the full engine, with its own WebGPU and WebGL2 renderer, so the three are engine features that share its lighting, fog and quality tiers.</p>
+      <figure class="doc-figure"><div class="doc-figure-scroll"><svg viewBox="0 0 738 106" role="img" aria-label="Three calls, one scene, either backend."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">world.water</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">waves + optics</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">sky.hillaire</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">atmosphere + clouds</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">effects.fire</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">flame + light</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">One scene</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">WebGPU or WebGL2</text></g></svg></div><figcaption>Three calls, one scene, either backend.</figcaption></figure>
+      <h2 id="add-all-three">How do you add all three to a scene?</h2>
+      <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-1"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-1" tabindex="0"><code>import { createAuraApp, effects, lights, primitives, scene, sky, world, type AuraNodeInput } from &quot;@aura3d/engine&quot;;
+
+const lake = world.water({
+  kind: &quot;lake&quot;,
+  shape: { kind: &quot;circle&quot;, center: [0, -8], radius: 7 },
+  waves: &quot;calm&quot;
+});
+
+createAuraApp(&quot;#app&quot;, {
+  scene: scene()
+    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: &quot;earth&quot;, volumetricClouds: { style: &quot;cumulus&quot;, coverage: 0.5 } }))
+    .add(lights.key())
+    .add(primitives.box({ name: &quot;jetty&quot;, size: [2, 0.2, 6], position: [0, 0.1, -3] }))
+    .add(lake as unknown as AuraNodeInput) // world builders are unwrapped by scene.add; the cast satisfies its type
+    .add(effects.fire({ kind: &quot;campfire&quot;, position: [3, 0, 1] }))
+});
+
+// The wave sum that moves the pixels also answers gameplay queries.
+const surfaceY = lake.handle.heightAt(0, -8, 0);
+lake.handle.ripple(0, -8, 1);
+console.log(surfaceY);</code></pre></div>
+      <p>One detail of the current types: a <code>world.*</code> builder is unwrapped by <code>scene().add</code> at run time, but its type is not yet in the node union, so the call needs the cast shown.</p>
+      <h2 id="water-options">Which options shape the water?</h2>
+      <div class="doc-table-wrap" role="region" aria-label="Main options of world.water" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Option</th><th scope="col">Values</th><th scope="col">Effect</th></tr></thead><tbody><tr><th scope="row"><code>kind</code></th><td><code>ocean</code>, <code>lake</code>, <code>river</code>, <code>pool</code></td><td>The kind of water body</td></tr><tr><th scope="row"><code>shape</code></th><td>Circle, polygon, spline or infinite</td><td>Where the surface exists</td></tr><tr><th scope="row"><code>waves</code></th><td><code>calm</code>, <code>moderate</code>, <code>rough</code>, or a list of waves</td><td>The wave field</td></tr><tr><th scope="row"><code>optics</code></th><td><code>sierra</code> (default) or <code>classic</code></td><td>Physical optics, or the earlier look</td></tr><tr><th scope="row"><code>clarity</code>, <code>turbidity</code></th><td>Numbers; turbidity is 0 to 1</td><td>How clear or silty the water is</td></tr><tr><th scope="row"><code>wake</code></th><td><code>true</code> (default) or <code>false</code></td><td>Interactive wakes and splash ripples</td></tr><tr><th scope="row"><code>reflection</code></th><td><code>ibl</code>, <code>ssr</code>, <code>planar</code></td><td>How reflections are produced</td></tr></tbody></table></div>
+      <h2 id="water-and-gameplay">How does water drive gameplay?</h2>
+      <ul><li><code>heightAt(x, z, t)</code> and <code>normalAt(x, z, t)</code> return the surface height and normal at a point and time.</li><li><code>isUnderwater(point, t)</code> tells a camera or a character which side of the surface it is on.</li><li><code>ripple(x, z, strength, radius)</code> emits a splash ring where something lands.</li><li><code>setWake(id, x, z, dirX, dirZ, speed, beam)</code> tracks a moving hull and <code>clearWake(id)</code> stops it.</li><li><code>sampleBuoyancy(x, z, t, length, beam, yaw)</code> samples bow, stern, port and starboard and returns heave, pitch, roll and the surface normal.</li></ul>
+      <div class="doc-mid-cta"><p>See a skiff ride the waves with buoyancy and a wake.</p><a href="/apps/showcase-tidebound/" data-cta="water-mid-tidebound">Play Tidebound: Echo Lagoon</a></div>
+      <h2 id="sky-and-fire-options">What do the sky and fire options control?</h2>
+      <div class="doc-table-wrap" role="region" aria-label="Main options of sky.hillaire, world.clouds and effects.fire" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Call</th><th scope="col">Options</th></tr></thead><tbody><tr><th scope="row"><code>sky.hillaire</code></th><td><code>sunElevationDeg</code> and <code>sunAzimuthDeg</code>; <code>planet</code>: earth, mars or titan; <code>preset</code>, which adds dusk and golden-hour; <code>turbidity</code>; <code>ozone</code>; <code>volumetricClouds</code></td></tr><tr><th scope="row"><code>world.clouds</code></th><td><code>coverage</code> from 0 to 1; <code>style</code>: cumulus, stratus, anvil or stylised; <code>altitude</code>; <code>thickness</code>; <code>wind</code></td></tr><tr><th scope="row"><code>effects.fire</code></th><td><code>kind</code>: campfire, torch, bonfire, jet, candle or brazier; <code>intensity</code> from 0.2 to 2.2; <code>wind</code>; <code>smoke</code> from 0 to 2; <code>light</code></td></tr></tbody></table></div>
+      <p><code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering.</p>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Do water, sky and fire work on WebGL2 as well as WebGPU?</h3><p>Yes. Each system ships as WGSL for WebGPU and GLSL ES 3.00 for WebGL2, and the changelog records 0 B added to the minimal startup bundle.</p></div><div class="faq-item"><h3>Can a boat float on the water surface?</h3><p>Yes. water.handle.sampleBuoyancy samples bow, stern, port and starboard and returns heave, pitch, roll and the surface normal. Tidebound's skiff uses it together with setWake for its wake.</p></div><div class="faq-item"><h3>How do I get the earlier water look back?</h3><p>Pass optics: classic to world.water. Physical optics are the default.</p></div><div class="faq-item"><h3>Which fire presets are there?</h3><p>Six: campfire, torch, bonfire, jet, candle and brazier. Intensity runs from 0.2 for smouldering to 2.2 for roaring, and smoke takes a multiplier from 0 to 2.</p></div><div class="faq-item"><h3>Can the sky show another planet?</h3><p>Yes. sky.hillaire takes planet earth, mars or titan, and presets that add dusk and golden-hour. The sun is set by elevation and azimuth in degrees.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Start a typed WebGPU scene in one command.</h2><p>MIT licensed and free. Scaffold a Vite TypeScript project with studio lighting, a typed model, llms.txt and agent skills.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=after-faq-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="webgpu-water-sky-fire-typescript-after-faq-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Open the quickstart</a><a class="btn btn-ghost" href="/docs/templates?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=after-faq-secondary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="webgpu-water-sky-fire-typescript-after-faq-secondary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Explore 26 templates</a></div></div>
+      <div class="doc-toolkit-strip"><span>Developer toolkit and team support:</span><div class="toolkit-links"><a href="/llms.txt" data-cta="webgpu-water-sky-fire-typescript-toolkit" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Copy llms.txt agent context</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=github-star&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="webgpu-water-sky-fire-typescript-github" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=enterprise-inquiry&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="webgpu-water-sky-fire-typescript-enterprise" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md">Aura3D: changelog, release 6.3.0 (built-in visual systems)</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/agent-api/world/water.ts">Aura3D: world.water options and handle (source)</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md">Aura3D: third-party notices</a></li><li><a href="https://sebh.github.io/publications/egsr2020.pdf">Hillaire: A Scalable and Production Ready Sky and Atmosphere Rendering Technique (EGSR 2020)</a></li></ul></section>
+      <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the author and publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>, San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
+      <div class="guide-related"><a href="/docs/api">TypeScript scene API</a><a href="/docs/browser-3d-post-processing-effects">Post-processing effects</a><a href="/docs/procedural-pbr-materials-no-textures">Procedural PBR materials</a><a href="/docs/showdown">Engine showdown</a><a href="/docs/instancing-lod-large-3d-scenes">Instancing, LOD and culling</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>The outdoor starter is a lit landscape to add water and sky to.</p>
+      <pre><code>npx create-aura3d@6.3.2 coast --template starter-outdoor
+cd coast
+npm install
+npm run dev</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Awebgpu-water-sky-fire-typescript&amp;originRoute=%2Fdocs%2Fwebgpu-water-sky-fire-typescript&amp;originCta=sidebar-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="webgpu-water-sky-fire-typescript-sidebar-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Open the quickstart</a>
+      <a class="btn btn-ghost" href="/llms.txt" data-cta="webgpu-water-sky-fire-typescript-sidebar-toolkit" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:webgpu-water-sky-fire-typescript">Copy llms.txt agent context</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<!-- site-footer surface="paper" -->
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <div class="site-footer-brand">
+      <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" loading="lazy" decoding="async"></a>
+      <p>The TypeScript 3D engine for browser games and interactive apps. MIT licensed.</p>
+    </div>
+    <nav class="site-footer-nav" aria-label="Footer">
+      <div><p class="site-footer-title">Explore</p><ul><li><a href="/apps/showcase-index/">Games</a></li><li><a href="/docs/#examples">Examples</a></li><li><a href="/docs/aura3d-vs-threejs">vs Three.js</a></li><li><a href="/docs/showdown">Engine showdown</a></li><li><a href="/docs/templates">Templates</a></li></ul></div>
+      <div><p class="site-footer-title">Build</p><ul><li><a href="/docs/">Documentation</a></li><li><a href="/docs/agent-quickstart">Quickstart</a></li><li><a href="/docs/deployment">Deployment</a></li><li><a href="/docs/#editorial-transparency">Editorial standards</a></li><li><a href="/llms.txt">llms.txt</a></li><li><a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener">npm</a></li></ul></div>
+    </nav>
+    <p class="site-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>) · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p>
+  </div>
+</footer>
+<!-- /site-footer -->
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

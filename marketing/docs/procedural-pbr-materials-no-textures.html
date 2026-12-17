@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-surface="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Procedural PBR materials with no texture files</title>
+<meta name="description" content="Use 19 one-line PBR materials and 18 seamless texture generators in Aura3D, with no image downloads, and check each under three lights before you ship." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Procedural PBR materials with no texture files" />
+<meta property="og:description" content="Use 19 one-line PBR materials and 18 seamless texture generators in Aura3D, with no image downloads, and check each under three lights before you ship." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures" />
+<meta property="article:published_time" content="2026-12-16" />
+<meta property="article:modified_time" content="2026-12-16" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/procedural-pbr-materials-no-textures.jpg?v=ede7c50ca3f3" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Procedural PBR materials without texture files — Aura3D documentation featuring a gloss oxblood grand touring coupe in a photography studio." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/procedural-pbr-materials-no-textures.jpg?v=ede7c50ca3f3" /><meta name="twitter:image:alt" content="Procedural PBR materials without texture files — Aura3D documentation featuring a gloss oxblood grand touring coupe in a photography studio." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Procedural PBR materials with no texture files" />
+<meta name="twitter:description" content="Use 19 one-line PBR materials and 18 seamless texture generators in Aura3D, with no image downloads, and check each under three lights before you ship." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Medium.woff2" as="font" type="font/woff2" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures#article","headline":"Procedural PBR materials with no texture files","description":"Use 19 one-line PBR materials and 18 seamless texture generators in Aura3D, with no image downloads, and check each under three lights before you ship.","url":"https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures#webpage","url":"https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-16","dateModified":"2026-12-16","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.3.2"},"keywords":"procedural PBR materials, procedural textures WebGL, carbon fiber material WebGPU, materials without textures, PBR material library TypeScript, material preview lighting check","citation":["https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md","https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-mcp/README.md","https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md","https://www.khronos.org/gltf/pbr"],"image":"https://aura3d.auraone.ai/previews/docs/procedural-pbr-materials-no-textures.jpg?v=ede7c50ca3f3"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/procedural-pbr-materials-no-textures#faq","mainEntity":[{"@type":"Question","name":"Do procedural materials need any image downloads?","acceptedAnswer":{"@type":"Answer","text":"No. The texture generators compute their patterns, so these materials need no external texture files."}},{"@type":"Question","name":"How much do they add to my bundle?","acceptedAnswer":{"@type":"Answer","text":"Nothing if you do not use them. The changelog records 0 B added to the minimal startup bundle, because unused materials are removed at build time."}},{"@type":"Question","name":"Can I change the colour or roughness of a preset?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each one-liner takes the same options as any material and returns a material spec, so you can override colour, roughness, metalness or clearcoat and keep the rest of the preset."}},{"@type":"Question","name":"Do the materials work on both WebGPU and WebGL2?","acceptedAnswer":{"@type":"Answer","text":"Yes. The eight solid node materials are lowered to WGSL for WebGPU and GLSL for WebGL2, and the one-liners are ordinary PBR materials on the engine's standard path."}},{"@type":"Question","name":"What is the Three Lights Check?","acceptedAnswer":{"@type":"Answer","text":"A preview that renders a material under afternoon sun, backlight and dusk in headless Chrome, then reports luminance, white clipping, crushed blacks and suggested fixes. Run it with aura3d materials preview or the material_preview MCP tool."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+<script src="/site-chrome.js?v=9e6082219ea9" defer></script>
+</head>
+<body class="guide-page">
+<!-- site-nav surface="paper" current="docs" main="#guide-content" -->
+<a class="site-skip" href="#guide-content">Skip to content</a>
+<header class="site-header">
+  <nav class="site-nav" aria-label="Primary">
+    <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" decoding="async"></a>
+    <div class="site-nav-links" id="site-nav-menu">
+      <a href="/apps/showcase-index/">Games</a>
+      <a href="/docs/#examples">Examples</a>
+      <a href="/docs/aura3d-vs-threejs">vs Three.js</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <div class="site-nav-icons"><a class="site-nav-icon" href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener" aria-label="Aura3D on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.22-3.37-1.22-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.2-2.71 0 0 .84-.28 2.75 1.05A9.27 9.27 0 0 1 12 6.98c.85 0 1.7.12 2.5.34 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.95.68 1.92 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.05 10.05 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg></a><a class="site-nav-icon" href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener" aria-label="@aura3d/engine on npm"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2h20v20H2z M5.5 5.5h13v13h-3.25V8.75H12v9.75H5.5z"/></svg></a></div>
+    </div>
+    <a class="site-start" href="/docs/agent-quickstart" data-cta="nav-start" data-product="engine-sdk" data-intent="evaluate-sdk">Start building</a>
+    <button class="site-menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav-menu" aria-label="Open menu"><span></span><span></span><span></span></button>
+  </nav>
+</header>
+<!-- /site-nav -->
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Procedural PBR materials without texture files</h1>
+      <p class="hero-lede">A convincing metal, weave or stone usually means a set of image files per material. A procedural material computes the same detail from a few numbers.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=hero-primary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-hero-primary" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Scaffold product-viewer</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="procedural-pbr-materials-no-textures-hero-games" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Play the games</a></div>
+      <p class="doc-updated">Published <time datetime="2026-12-16">December 16, 2026</time> · Updated <time datetime="2026-12-16">December 16, 2026</time> · Aura3D 6.3.2</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@6.3.2 materials --template material-authoring
+cd materials
+npm install
+npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> A procedural material computes its surface detail instead of downloading images. Aura3D ships 19 one-line PBR materials, among them carbon fibre, Damascus steel, marble and brick, built on 18 seamless texture generators, plus 8 solid node materials that run on WebGPU and WebGL2. A scene that does not use them does not pay for them: they add 0 B to the minimal startup bundle.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>Each one-liner returns an ordinary material spec, so <code>material.carbonFiber({ roughness: 0.3 })</code> overrides one value and keeps the rest.</li><li><code>aura3d materials preview</code> renders a material under afternoon sun, backlight and dusk and measures clipping and crushed blacks.</li><li>The texture generators tile seamlessly, so a pattern can repeat across a large surface without a visible seam.</li><li>The shader studies the presets build on are MIT licensed and credited in <code>THIRD_PARTY_NOTICES.md</code>.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="procedural-or-texture-set">What is a procedural material, and when is it better than a texture set?</h2>
+      <div class="doc-table-wrap" role="region" aria-label="A texture set compared with a procedural material" tabindex="0"><table class="doc-table"><thead><tr><th scope="col"></th><th scope="col">Texture set</th><th scope="col">Procedural material</th></tr></thead><tbody><tr><th scope="row">What ships</th><td>Image files for each material</td><td>Code only</td></tr><tr><th scope="row">Seams when tiled</th><td>Depend on how the images were authored</td><td>None: the generators are seamless</td></tr><tr><th scope="row">Changing a look</th><td>Re-author or re-export the images</td><td>Change an option</td></tr><tr><th scope="row">Best for</th><td>Scanned or hand-painted surfaces</td><td>Metals, composites, masonry, fabric and other patterned surfaces</td></tr></tbody></table></div>
+      <p>Both use the same physically based model, so they sit together in one scene under the same lights.</p>
+      <h2 id="which-are-built-in">Which materials are built in?</h2>
+      <div class="doc-table-wrap" role="region" aria-label="The 19 one-line PBR materials, by family" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Family</th><th scope="col">Materials</th></tr></thead><tbody><tr><th scope="row">Metals</th><td><code>damascusSteel</code>, <code>galvanizedZinc</code>, <code>turnedMetal</code>, <code>anodizedTitanium</code>, <code>castIron</code>, <code>diamondPlate</code></td></tr><tr><th scope="row">Coatings and composites</th><td><code>powderCoat</code>, <code>carbonFiber</code>, <code>patina</code></td></tr><tr><th scope="row">Stone and masonry</th><td><code>marble</code>, <code>terrazzo</code>, <code>brick</code>, <code>ceramicTile</code>, <code>asphalt</code></td></tr><tr><th scope="row">Organic, fabric and gem</th><td><code>tooledLeather</code>, <code>wovenFabric</code>, <code>bark</code>, <code>sandRipples</code>, <code>opal</code></td></tr></tbody></table></div>
+      <p><code>material.carPaint({ flakes: true })</code> adds metallic flake to the existing car paint. Eight solid node materials cover effects a texture cannot: <code>damascusNode</code>, <code>opalNode</code>, <code>patinaNode</code>, <code>rainRipplesNode</code>, <code>causticsNode</code>, <code>slopeCoverNode</code>, <code>energyShieldNode</code> and <code>hologramNode</code>.</p>
+      <h2 id="use-one">How do you use one in a scene?</h2>
+      <div class="doc-code-block"><div class="guide-code-head"><span>TypeScript</span><button type="button" data-copy-target="#guide-code-1"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-1" tabindex="0"><code>import { createAuraApp, lights, material, primitives, scene } from &quot;@aura3d/engine&quot;;
+
+createAuraApp(&quot;#app&quot;, {
+  scene: scene()
+    .add(lights.key())
+    .add(primitives.sphere({ name: &quot;blade steel&quot;, position: [-1.2, 0.5, 0], material: material.damascusSteel() }))
+    .add(primitives.sphere({ name: &quot;weave&quot;, position: [0, 0.5, 0], material: material.carbonFiber({ roughness: 0.3 }) }))
+    .add(primitives.sphere({ name: &quot;paint&quot;, position: [1.2, 0.5, 0], material: material.carPaint({ flakes: true }) }))
+    .add(primitives.plane({ name: &quot;floor&quot;, size: [8, 8], material: material.terrazzo() }))
+});</code></pre></div>
+      <p>Because each call returns a material spec, the presets work anywhere a material does: on primitives, on instanced nodes, or as an override on a loaded model.</p>
+      <h2 id="check-before-shipping">How do you check a material before you ship it?</h2>
+      <p>A material that looks right under one light can blow out under another. The Three Lights Check renders it on a studio shader ball under afternoon sun, backlight and dusk in headless Chrome, then reports luminance, white clipping, crushed blacks and suggested parameter changes.</p>
+      <div class="doc-code-block"><div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-code-2"><span data-copy-label aria-live="polite">Copy</span></button></div><pre class="code" id="guide-code-2" tabindex="0"><code>npx @aura3d/cli@6.3.2 materials preview carPaint --out .aura3d/material-preview/carpaint --json</code></pre></div>
+      <p>Coding agents reach the same check through the <code>material_preview</code> tool of <code>@aura3d/mcp</code>. Release 6.2.0 recalibrated the Vesper GT studio lighting, lowering exposure from 1.3 to 1.04, and records 0.000% clipped white.</p>
+      <div class="doc-mid-cta"><p>See clearcoat paint, glass and brushed metal in a live studio.</p><a href="/apps/vesper-gt/" data-cta="materials-mid-vesper">Open the Vesper GT studio</a></div>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Do procedural materials need any image downloads?</h3><p>No. The texture generators compute their patterns, so these materials need no external texture files.</p></div><div class="faq-item"><h3>How much do they add to my bundle?</h3><p>Nothing if you do not use them. The changelog records 0 B added to the minimal startup bundle, because unused materials are removed at build time.</p></div><div class="faq-item"><h3>Can I change the colour or roughness of a preset?</h3><p>Yes. Each one-liner takes the same options as any material and returns a material spec, so you can override colour, roughness, metalness or clearcoat and keep the rest of the preset.</p></div><div class="faq-item"><h3>Do the materials work on both WebGPU and WebGL2?</h3><p>Yes. The eight solid node materials are lowered to WGSL for WebGPU and GLSL for WebGL2, and the one-liners are ordinary PBR materials on the engine's standard path.</p></div><div class="faq-item"><h3>What is the Three Lights Check?</h3><p>A preview that renders a material under afternoon sun, backlight and dusk in headless Chrome, then reports luminance, white clipping, crushed blacks and suggested fixes. Run it with aura3d materials preview or the material_preview MCP tool.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Ship a 10-line 3D product studio for your catalog.</h2><p>Start with studio HDRI lighting, framed orbit controls, typed GLB provenance and static CDN deploy verification.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=after-faq-primary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-after-faq-primary" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Scaffold product-viewer</a><a class="btn btn-ghost" href="/apps/vesper-gt/?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=after-faq-secondary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-after-faq-secondary" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Inspect live Vesper GT studio</a></div></div>
+      <div class="doc-toolkit-strip"><span>Developer toolkit and team support:</span><div class="toolkit-links"><a href="/docs/react-3d-without-threejs?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=toolkit-secondary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-toolkit" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Embed in React with @aura3d/react</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=github-star&amp;product=product-viewer&amp;intent=build-product-viewer" target="_blank" rel="noopener" data-cta="procedural-pbr-materials-no-textures-github" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=enterprise-inquiry&amp;product=product-viewer&amp;intent=build-product-viewer" target="_blank" rel="noopener" data-cta="procedural-pbr-materials-no-textures-enterprise" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/CHANGELOG.md">Aura3D: changelog, releases 6.2.0 and 6.2.1 (materials, generators, node materials)</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-mcp/README.md">Aura3D: @aura3d/mcp README (material_preview)</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/THIRD_PARTY_NOTICES.md">Aura3D: third-party notices</a></li><li><a href="https://www.khronos.org/gltf/pbr">Khronos: physically based rendering in glTF</a></li></ul></section>
+      <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the author and publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>, San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
+      <div class="guide-related"><a href="/docs/3d-product-viewer-ecommerce">3D product viewer</a><a href="/docs/procedural-3d-modeling-typescript">Procedural 3D modeling</a><a href="/docs/tsl-node-materials-webgpu-webgl2">Node materials on both backends</a><a href="/docs/prompt-recipes">Prompt recipes</a><a href="/docs/mcp-server-for-3d-coding-agents">MCP server for coding agents</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>The material-authoring template is a studio for comparing materials side by side.</p>
+      <pre><code>npx create-aura3d@6.3.2 materials --template material-authoring
+cd materials
+npm install
+npm run dev</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=sidebar-primary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-sidebar-primary" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Scaffold product-viewer</a>
+      <a class="btn btn-ghost" href="/docs/react-3d-without-threejs?source=docs&amp;from=docs%3Aprocedural-pbr-materials-no-textures&amp;originRoute=%2Fdocs%2Fprocedural-pbr-materials-no-textures&amp;originCta=toolkit-secondary&amp;product=product-viewer&amp;intent=build-product-viewer" rel="nofollow" data-cta="procedural-pbr-materials-no-textures-sidebar-toolkit" data-product="product-viewer" data-intent="build-product-viewer" data-from="docs:procedural-pbr-materials-no-textures">Embed in React with @aura3d/react</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<!-- site-footer surface="paper" -->
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <div class="site-footer-brand">
+      <a class="site-brand" href="/" aria-label="Aura3D home"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" loading="lazy" decoding="async"></a>
+      <p>The TypeScript 3D engine for browser games and interactive apps. MIT licensed.</p>
+    </div>
+    <nav class="site-footer-nav" aria-label="Footer">
+      <div><p class="site-footer-title">Explore</p><ul><li><a href="/apps/showcase-index/">Games</a></li><li><a href="/docs/#examples">Examples</a></li><li><a href="/docs/aura3d-vs-threejs">vs Three.js</a></li><li><a href="/docs/showdown">Engine showdown</a></li><li><a href="/docs/templates">Templates</a></li></ul></div>
+      <div><p class="site-footer-title">Build</p><ul><li><a href="/docs/">Documentation</a></li><li><a href="/docs/agent-quickstart">Quickstart</a></li><li><a href="/docs/deployment">Deployment</a></li><li><a href="/docs/#editorial-transparency">Editorial standards</a></li><li><a href="/llms.txt">llms.txt</a></li><li><a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://www.npmjs.com/package/@aura3d/engine" target="_blank" rel="noopener">npm</a></li></ul></div>
+    </nav>
+    <p class="site-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> (<a href="https://www.wikidata.org/wiki/Q140935081" target="_blank" rel="noopener">Wikidata Q140935081</a>) · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p>
+  </div>
+</footer>
+<!-- /site-footer -->
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>
