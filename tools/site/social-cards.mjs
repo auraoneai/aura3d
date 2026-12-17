@@ -41,10 +41,10 @@ const docs = readdirSync(join(root, "marketing/docs"), { recursive: true }).filt
 const homeGames = ["where-the-wind-wanders-port", "roadster-rush", "iron-crown"].map((slug) => catalog.games.find((g) => g.previewSlug === slug));
 
 export const cards = [
-  { route: "/", file: "marketing/index.html", layout: "home", title: "Three.js is a renderer. Aura3D is the engine.", label: "TypeScript 3D engine",
+  { route: "/", file: "marketing/index.html", layout: "home", title: "Three.js is only a renderer. Aura3D is the full engine.", label: "TypeScript 3D engine",
     output: brandPath + "og-1200x630.png", twitter: brandPath + "twitter-1200x630.png",
     frames: homeGames.map((g) => frame(g.previewSlug + "@2x")), captions: homeGames.map((g) => g.title),
-    alt: "Three.js is a renderer. Aura3D is the engine. Gameplay captured in " + homeGames.slice(0, -1).map((g) => g.title).join(", ") + " and " + homeGames.at(-1).title + ", all running on Aura3D." },
+    alt: "Three.js is only a renderer. Aura3D is the full engine. Gameplay captured in " + homeGames.slice(0, -1).map((g) => g.title).join(", ") + " and " + homeGames.at(-1).title + ", all running on Aura3D." },
   { route: "/apps/showcase-index/", file: "apps/showcase-index/index.html", layout: "play", title: "The games", label: "Playable collection",
     output: "/previews/social/games.jpg", frame: frame("top-tennis@2x"), alt: "Aura3D game gallery featuring two Aura Slam players on a grass court." },
   ...interactiveExamples.map(({ slug, title }) => ({

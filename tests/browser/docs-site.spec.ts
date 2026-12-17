@@ -33,7 +33,7 @@ test.describe("docs and marketing site", () => {
     await stubMarketingEmbeds(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${server.origin}/marketing/index.html`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is a renderer\.\s*Aura3D is the engine\./i);
+    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is only a renderer\.\s*Aura3D is the full engine\./i);
     await expect(page.locator(".home-hero-grid")).toBeVisible();
     const heroDisplay = await page.locator(".home-hero-grid").evaluate((element) => getComputedStyle(element).display);
     expect(heroDisplay).toBe("grid");
@@ -67,7 +67,7 @@ test.describe("docs and marketing site", () => {
     await stubMarketingEmbeds(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${server.origin}/marketing/index.html`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is a renderer\.\s*Aura3D is the engine\./i);
+    await expect(page.locator("#hero-title")).toHaveText(/Three\.js is only a renderer\.\s*Aura3D is the full engine\./i);
     await expect(page.locator(".site-menu-toggle")).toBeVisible();
     const mobileHero = page.locator(".home-hero-media .demo-stage[data-demo-kind='hero']");
     await expect(mobileHero).toBeVisible();

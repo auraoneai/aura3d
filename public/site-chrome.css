@@ -53,7 +53,7 @@
   --mono:         "TT Commons Pro Mono", "SF Mono", Menlo, ui-monospace, monospace;
 
   /* Type scale: 16 to 17px body, one bold display size (the hero), 13px floor. */
-  --type-display: clamp(2.75rem, 1.35rem + 5.6vw, 5.75rem);
+  --type-display: clamp(1.875rem, 0.6rem + 5.4vw, 4.5rem);
   --type-h2:      clamp(1.875rem, 1.2rem + 2.6vw, 3.25rem);
   --type-h3:      clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
   --type-lede:    clamp(1.0625rem, 0.95rem + 0.5vw, 1.3125rem);

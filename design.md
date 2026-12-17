@@ -87,7 +87,7 @@ Rule: one accent per surface. Support hues (`--emerald`, `--amber`, `--indigo`, 
 
 | Role | Token | Size | Weight | Notes |
 | --- | --- | --- | --- | --- |
-| Display | `--type-display` | 44 to 92px | 700 | The home hero `h1` only. One bold display size on the site. |
+| Display | `--type-display` | 30 to 72px | 700 | The home hero `h1` only. One bold display size on the site. |
 | Section heading | `--type-h2` | 30 to 52px | 500 | |
 | Card heading | `--type-h3` | 20 to 24px | 500 | |
 | Lede | `--type-lede` | 17 to 21px | 400 | One per section at most |
