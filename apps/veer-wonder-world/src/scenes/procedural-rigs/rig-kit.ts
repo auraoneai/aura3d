@@ -253,48 +253,48 @@ export function craftMaterial(
       const tex = getCraftTexture(opts.craftTexture ?? "feltBoucle");
       return material.felt({
         color,
-        roughness: opts.roughness ?? 0.86,
-        sheen: 0.36,
-        sheenRoughness: 0.64,
+        roughness: opts.roughness ?? 0.84,
+        sheen: 0.72,
+        sheenRoughness: 0.56,
         sheenColor: "#FFFDF8",
         texture: tex,
-        normal: material.proceduralTextures.fabric({ scale: 34, strength: 0.16, contrast: 0.44 }),
-        envMapIntensity: 0.44,
+        normal: material.proceduralTextures.fabric({ scale: 38, strength: 0.22, contrast: 0.52 }),
+        envMapIntensity: 0.52,
         ...emissivePatch
       });
     }
     case "velvet": {
       return material.velvet({
         color,
-        sheenColor: "#FFFDF8",
-        sheenWeight: 0.54,
-        fuzzRoughness: 0.54,
-        baseRoughness: opts.roughness ?? 0.86,
-        subsurface: 0.24
+        sheenColor: "#FFFDF9",
+        sheenWeight: 0.76,
+        fuzzRoughness: 0.46,
+        baseRoughness: opts.roughness ?? 0.82,
+        subsurface: 0.34
       });
     }
     case "furShells": {
       return material.furShells({
         rootColor: color,
         tipColor: opts.tipColor ?? "#FFFDF9",
-        length: opts.furLength ?? 0.013,
-        density: opts.furDensity ?? 88,
-        layers: opts.furLayers ?? 6,
-        shellLayerOverride: opts.shellLayerOverride ?? 3,
-        droop: 0.16,
-        windStrength: 0.04
+        length: opts.furLength ?? 0.019,
+        density: opts.furDensity ?? 108,
+        layers: opts.furLayers ?? 8,
+        shellLayerOverride: opts.shellLayerOverride ?? 4,
+        droop: 0.14,
+        windStrength: 0.05
       });
     }
     case "subsurface": {
       return material.subsurface({
         preset: opts.subsurfacePreset ?? "wax",
         color,
-        scatterColor: opts.scatterColor ?? "#FFD8C8",
-        thickness: opts.subsurfaceThickness ?? 0.62,
-        power: opts.subsurfacePower ?? 2.2,
-        scale: opts.subsurfaceScale ?? 0.72,
-        wrap: 0.52,
-        roughness: opts.roughness ?? 0.42
+        scatterColor: opts.scatterColor ?? "#FFD4BC",
+        thickness: opts.subsurfaceThickness ?? 0.72,
+        power: opts.subsurfacePower ?? 2.0,
+        scale: opts.subsurfaceScale ?? 0.84,
+        wrap: 0.58,
+        roughness: opts.roughness ?? 0.38
       });
     }
     case "realisticEye": {
@@ -426,10 +426,10 @@ export function craftMaterial(
     }
     case "soapBubble": {
       return material.soapBubble({
-        filmThicknessNm: [230, 540],
-        swirlSpeed: 0.42,
+        filmThicknessNm: [240, 620],
+        swirlSpeed: 0.55,
         filmIor: 1.333,
-        baseOpacity: opts.opacity ?? 0.24
+        baseOpacity: opts.opacity ?? 0.3
       });
     }
     case "warmGlow": {

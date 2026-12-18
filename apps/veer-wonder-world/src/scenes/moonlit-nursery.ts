@@ -3,8 +3,8 @@ import {
   geometry,
   instances,
   lights,
+  material,
   primitives,
-  sky,
   world,
   type AuraColor,
   type AuraNodeBuilder,
@@ -14,11 +14,11 @@ import {
 import { path2d, type ComposePart, type ProceduralVec2, type ProceduralVec3 } from "@aura3d/engine/procedural";
 import {
   brushedMetalMat,
+  buildNightStarfieldNodes,
   buildPleatedCurtainPanel,
   cachedDioramaSpec,
   ceramicMat,
   clayMat,
-  clearGlassMat,
   composeGeometry,
   cylinderSpec,
   dioramaGroup,
@@ -28,6 +28,7 @@ import {
   fabricMat,
   feltMat,
   instanceWoodMat,
+  lowGlareWindowGlassMat,
   plushCloudMat,
   roundedBoxSpec,
   sculptCurvedLimb,
@@ -658,9 +659,9 @@ export function buildMoonlitNurseryDiorama(
   // 2. Braided oval nursery rug (y === 0.000 at stage center)
   nodes.push(...buildBraidedNurseryRugNodes());
 
-  // 3. Cozy dusk plaster walls + warm cedar baseboard, dado rail, wainscoting & crown cornice
-  const duskPlaster = clayMat("#E2DAE6", false);
-  const cedarTrim = woodMat("#B28762", false);
+  // 3. Cozy twilight-lavender plaster walls + rich walnut baseboard, dado rail, wainscoting & crown cornice
+  const duskPlaster = clayMat("#9E8DB6", false);
+  const cedarTrim = woodMat("#9B6E4A", false);
 
   nodes.push(
     primitives.box({
@@ -799,7 +800,7 @@ export function buildMoonlitNurseryDiorama(
     instances.roundedBox({
       name: "nursery cedar wainscoting panels",
       size: [1.08, 0.7, 0.04],
-      material: instanceWoodMat("#BE926C"),
+      material: instanceWoodMat("#A27550"),
       transforms: wainscotTransforms,
       castShadow: false,
       receiveShadow: true
@@ -838,34 +839,90 @@ export function buildMoonlitNurseryDiorama(
     ]);
   });
 
+  const auroraVeilA = cachedDioramaSpec("moonlit-nursery-window-aurora-a", () =>
+    sculptCurvedLimb(
+      [
+        [-2.35, 2.38, -5.85],
+        [-1.7, 2.66, -5.82],
+        [-1.05, 2.48, -5.8],
+        [-0.35, 2.74, -5.84],
+        [0.15, 2.52, -5.86]
+      ],
+      (t) => 0.14 + Math.sin(t * Math.PI) * 0.12,
+      { steps: 24, radialSegments: 10, profileScaleX: 1.0, profileScaleY: 0.42 }
+    )
+  );
+  const auroraVeilB = cachedDioramaSpec("moonlit-nursery-window-aurora-b", () =>
+    sculptCurvedLimb(
+      [
+        [-2.25, 1.98, -5.88],
+        [-1.55, 2.22, -5.85],
+        [-0.85, 2.08, -5.84],
+        [-0.15, 2.34, -5.88]
+      ],
+      (t) => 0.11 + Math.sin(t * Math.PI) * 0.1,
+      { steps: 24, radialSegments: 10, profileScaleX: 1.0, profileScaleY: 0.38 }
+    )
+  );
+
   nodes.push(
     geometry
       .custom(nightBackdropSpec, {
         name: "nursery-window-night-backdrop",
-        material: warmPracticalGlowMat("#191438", "#231E4E", 0.36),
+        material: material.standard({
+          color: "#090D2E",
+          roughness: 0.95,
+          metallic: 0,
+          emissive: "#101644",
+          emissiveIntensity: 0.09,
+          envMapIntensity: 0.05
+        }),
         castShadow: false,
         receiveShadow: false
       })
-      .position(-1.15, 2.2, -52)
-      .scale(9.2),
-    sky
-      .aurora({
-        name: "nursery-window-pastel-aurora",
-        mode: "raymarched",
-        colors: ["#7CE8CC", "#B89CF8", "#F4A4D8"],
-        intensity: 1.05,
-        altitude: 100,
-        speed: ctx.reducedMotion ? 0 : 0.18,
-        groundTint: 0.06
-      })
-      .rotation(0.26, Math.PI * 0.5, 0)
-      .scale(0.21),
+      .position(-1.15, 2.15, -6.15)
+      .scale(1.45),
+    geometry.custom(auroraVeilA, {
+      name: "nursery-window-aurora-teal",
+      material: material.standard({
+        color: "#52F2CC",
+        roughness: 0.3,
+        opacity: 0.34,
+        alphaMode: "blend",
+        emissive: "#58F5D4",
+        emissiveIntensity: 0.095,
+        envMapIntensity: 0.1
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }),
+    geometry.custom(auroraVeilB, {
+      name: "nursery-window-aurora-violet",
+      material: material.standard({
+        color: "#A484FF",
+        roughness: 0.3,
+        opacity: 0.32,
+        alphaMode: "blend",
+        emissive: "#C092FF",
+        emissiveIntensity: 0.095,
+        envMapIntensity: 0.1
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }),
+    buildNightStarfieldNodes({
+      id: "nursery-window-starfield",
+      seed: 8191,
+      count: 42,
+      arcBounds: { x: [-2.45, 0.2], y: [1.35, 3.15], z: [-5.92, -5.68] },
+      sizeRange: [0.022, 0.055]
+    }),
     buildWindowMoonAndStarsNode(),
     primitives.box({
       name: "nursery cedar window sill",
       size: [2.42, 0.08, 0.34],
       position: [-1.15, 0.95, -4.2],
-      material: woodMat("#B28762"),
+      material: woodMat("#9B6E4A"),
       castShadow: true,
       receiveShadow: true
     }),
@@ -873,7 +930,7 @@ export function buildMoonlitNurseryDiorama(
       name: "nursery window clear glass pane",
       size: [2.06, 1.96, 0.02],
       position: [-1.15, 1.95, -4.34],
-      material: clearGlassMat("#C8E0FF"),
+      material: lowGlareWindowGlassMat("#B8D4FF"),
       castShadow: false,
       receiveShadow: false
     }),
@@ -943,7 +1000,7 @@ export function buildMoonlitNurseryDiorama(
         side: c.side,
         width: 0.62,
         height: 2.34,
-        color: "#8B698C",
+        color: "#604478",
         cordColor: "#E4BD72",
         useVelvet: true
       })
@@ -993,12 +1050,12 @@ export function buildMoonlitNurseryDiorama(
         .scale(0.22),
       effects.lightCone({
         name: "nursery-window-moonbeam",
-        color: "#C4DCFF",
-        intensity: 0.16,
+        color: "#BCD8FF",
+        intensity: 0.26,
         position: [-1.15, 2.52, -4.18],
         direction: [0.18, -0.52, 0.83],
-        length: 5.2,
-        coneAngle: 0.44,
+        length: 5.5,
+        coneAngle: 0.46,
         softness: 0.92
       })
     );

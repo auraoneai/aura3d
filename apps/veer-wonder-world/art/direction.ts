@@ -72,7 +72,7 @@ const directionSpec: GameArtDirection = {
     { event: "celebrate-turn", cue: "giggle_warm", variants: 1 }
   ],
   signatureEffect:
-    "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+    "Warm Pixar-storybook miniature diorama lighting on Aura3D 6.4.1: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, volumetric painted cumulus sky.stylised domes and pastel sky.aurora night curtains, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS + VSM shadows, botanical world.tree groves, lush single-draw wind-swayed clover meadows, shimmering crystal world.water, tactile velvet/furShells/subsurface/soapBubble/realisticEye rigs, close-range contact shadows, calm live-texture flipbook bursts, and syllable-envelope articulated procedural puppetry with zero vignette.",
   criticalCategories: [
     "environment_world",
     "material_quality",

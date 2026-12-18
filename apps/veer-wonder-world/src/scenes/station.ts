@@ -1,9 +1,9 @@
 import {
+  effects,
   geometry,
-  instances,
   lights,
   primitives,
-  type AuraColor,
+  world,
   type AuraNodeBuilder,
   type AuraSceneNode
 } from "@aura3d/engine";
@@ -11,7 +11,11 @@ import { path2d, type ComposePart, type ProceduralVec2, type ProceduralVec3 } fr
 import {
   brushedMetalMat,
   buildBackdropHillNode,
+  buildHorizonCumulusBankNodes,
   buildIslandPlinthNode,
+  buildLushStorybookGrassNodes,
+  buildStorybookWildflowerBedNodes,
+  buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   ceramicMat,
   clayMat,
@@ -19,33 +23,29 @@ import {
   clockDialMat,
   composeGeometry,
   coneSpec,
+  createBackdropHillHeightSampler,
+  createIslandPlinthHeightSampler,
   cylinderSpec,
   dioramaGroup,
   extrudeContour,
   fabricMat,
-  feltMat,
-  gentleBreezeWind,
-  instanceClayMat,
-  plushCloudMat,
+  meadowFloorMat,
   railTrackSleepers,
   roundedBoxSpec,
   sculptCurvedLimb,
-  sculptFbmOrganicPuffs,
   sculptOrganicLathe,
-  splitInstancePlacements,
-  srgbHexToLinearRgba,
   stoneMat,
   torusSpec,
   warmPracticalGlowMat,
-  woodMat,
-  type AuraInstanceInput
+  woodMat
 } from "./diorama-terrain.js";
 import type { Vec3 } from "./motion.js";
 import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 /** The front straight railway track runs along `z = TRACK_Z`, under the back spots. */
@@ -302,22 +302,68 @@ function buildWroughtIronLamppost(): readonly AuraNodeBuilder<AuraSceneNode>[] {
 }
 
 export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
-  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
-  // 1. Meadow-sage felt island plinth (strictly y = 0.000 inside r <= 3.75m)
+  const stationPlinthSpec = {
+    seed: 404,
+    span: [46, 30] as const,
+    segments: [38, 36] as const,
+    flatStageRadius: 3.75,
+    islandRadius: 14.6,
+    islandRadiusX: 21.6,
+    outerSwellAmplitude: 0.36,
+    plinthBaseY: -1.1
+  };
+  const stationLeftMountain = {
+    seed: 411,
+    position: [-6.8, -0.15, -4.6] as const,
+    size: [9.2, 7.8] as const,
+    peakHeight: 2.25,
+    rotationY: 0.22
+  };
+  const stationWestHill = {
+    seed: 414,
+    position: [-10.4, -0.2, -9.4] as const,
+    size: [16.8, 9.0] as const,
+    peakHeight: 2.4,
+    rotationY: 0.16
+  };
+  const stationNorthRidge = {
+    seed: 412,
+    position: [0, -0.22, -12.2] as const,
+    size: [22.8, 10.2] as const,
+    peakHeight: 3.05
+  };
+  const stationEastHill = {
+    seed: 413,
+    position: [9.8, -0.2, -9.4] as const,
+    size: [18.0, 9.2] as const,
+    peakHeight: 2.45,
+    rotationY: -0.18
+  };
+  const samplePlinthY = createIslandPlinthHeightSampler(stationPlinthSpec);
+  const hillSamplers = [
+    createBackdropHillHeightSampler(stationLeftMountain),
+    createBackdropHillHeightSampler(stationWestHill),
+    createBackdropHillHeightSampler(stationNorthRidge),
+    createBackdropHillHeightSampler(stationEastHill)
+  ];
+  const sampleBackdropY = (x: number, z: number): number => {
+    let best = samplePlinthY(x, z);
+    for (const s of hillSamplers) {
+      const hy = s(x, z);
+      if (hy > best) best = hy;
+    }
+    return best;
+  };
+
+  // 1. Meadow-sage clover island plinth (strictly y = 0.000 inside r <= 3.75m)
   nodes.push(
     buildIslandPlinthNode({
       name: "station sage island plinth",
-      seed: 404,
-      material: feltMat("#8FBB7D"),
-      span: [46, 30],
-      segments: [38, 36],
-      flatStageRadius: 3.75,
-      islandRadius: 14.6,
-      islandRadiusX: 21.6,
-      outerSwellAmplitude: 0.36,
-      plinthBaseY: -1.1
+      material: meadowFloorMat("#80B26E"),
+      ...stationPlinthSpec
     }),
     primitives.cylinder({
       name: "station clay plinth base",
@@ -333,38 +379,23 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   nodes.push(
     buildBackdropHillNode({
       name: "station left tunnel mountain",
-      seed: 411,
-      position: [-6.8, -0.15, -4.6],
-      size: [9.2, 7.8],
-      peakHeight: 2.25,
-      material: feltMat("#84B076", false),
-      rotationY: 0.22
+      material: meadowFloorMat("#74A662", false),
+      ...stationLeftMountain
     }),
     buildBackdropHillNode({
       name: "station west valley hill",
-      seed: 414,
-      position: [-10.4, -0.2, -9.4],
-      size: [16.8, 9.0],
-      peakHeight: 2.4,
-      material: feltMat("#7CA86F", false),
-      rotationY: 0.16
+      material: meadowFloorMat("#6E9E5E", false),
+      ...stationWestHill
     }),
     buildBackdropHillNode({
       name: "station north valley ridge",
-      seed: 412,
-      position: [0, -0.22, -12.2],
-      size: [22.8, 10.2],
-      peakHeight: 3.05,
-      material: feltMat("#739E68", false)
+      material: meadowFloorMat("#669458", false),
+      ...stationNorthRidge
     }),
     buildBackdropHillNode({
       name: "station east meadow hill",
-      seed: 413,
-      position: [9.8, -0.2, -9.4],
-      size: [18.0, 9.2],
-      peakHeight: 2.45,
-      material: feltMat("#80AB73", false),
-      rotationY: -0.18
+      material: meadowFloorMat("#72A262", false),
+      ...stationEastHill
     })
   );
 
@@ -547,82 +578,129 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     })
   });
 
-  // 6. Single-draw instanced sculpted hillside conifer pines (with GPU wind) & drifting cumulus clouds
-  const pineTreeSpec = cachedDioramaSpec("station-sculpted-conifer", () =>
-    composeGeometry([
-      { geometry: cylinderSpec(0.08, 0.11, 0.42, 12), position: [0, 0.21, 0], color: srgbHexToLinearRgba("#7E5838") },
-      { geometry: coneSpec(0.5, 0.92, 16, 0.04), position: [0, 0.72, 0], color: srgbHexToLinearRgba("#FFFFFF") },
-      { geometry: coneSpec(0.39, 0.82, 16, 0.035), position: [0, 1.2, 0], color: srgbHexToLinearRgba("#FFFFFF") },
-      { geometry: coneSpec(0.28, 0.68, 16, 0.03), position: [0, 1.62, 0], color: srgbHexToLinearRgba("#FFFFFF") }
-    ])
-  );
-
-  const pinePositions: readonly [number, number, number, number][] = [
-    [-6.6, 0.45, -5.8, 1.08],
-    [-4.8, 0.35, -7.8, 1.24],
-    [-2.4, 0.38, -9.2, 1.2],
-    [2.6, 0.38, -9.1, 1.22],
-    [4.9, 0.32, -7.4, 1.14],
-    [6.8, 0.25, -6.2, 1.1],
-    [-5.8, 0.06, -3.7, 0.92],
-    [6.3, 0.18, -2.9, 0.9]
-  ];
-  const pineShades: readonly AuraColor[] = ["#568F63", "#649E6F", "#4D835A"];
-  const pineInstances: AuraInstanceInput[] = pinePositions.map(([px, py, pz, s], idx) => ({
-    position: [px, py, pz],
-    rotation: [0, idx * 0.9, 0],
-    scale: s,
-    color: pineShades[idx % pineShades.length]!
-  }));
-  const pineWind = gentleBreezeWind(ctx.reducedMotion, 0.18, 1.8, 30);
+  // 6. Aura3D 6.4.1 alpine storybook valley: 1-draw swaying meadow grass, wildflowers,
+  //    botanical evergreen pines, spring valley oaks, trackside bushes & soaring songbirds.
   nodes.push(
-    instances.custom(pineTreeSpec, {
-      name: "station hillside pine crowns",
-      material: instanceClayMat("#FFFFFF"),
-      ...splitInstancePlacements(pineInstances),
-      ...(pineWind ? { wind: pineWind } : {}),
+    buildHorizonCumulusBankNodes({
+      id: "station-pixar-horizon-clouds",
+      seed: 4117,
+      clouds: [
+        { position: [-9.0, 5.5, -19.2], scale: [1.5, 0.94, 0.85] },
+        { position: [-0.8, 6.0, -21.6], scale: [1.8, 1.0, 0.9] },
+        { position: [8.8, 5.4, -19.5], scale: [1.5, 0.92, 0.85] }
+      ]
+    }),
+    buildLushStorybookGrassNodes({
+      id: "station-alpine-meadow-grass",
+      seed: 4049,
+      count: 1750,
+      bounds: { min: [-12.5, -10.8], max: [12.5, 4.2] },
+      heightAt: sampleBackdropY,
+      excludeCircles: [
+        { center: [0, 0.25], radius: 2.1 },
+        { center: [3.25, -3.45], radius: 2.7 },
+        { center: [-5.8, TRACK_Z], radius: 1.55 },
+        { center: [-4.6, 0.1], radius: 1.0 },
+        { center: [4.6, 0.1], radius: 1.0 }
+      ],
+      excludePolyline: {
+        points: OVAL_TRACK_CENTERLINE.map(([x, , z]): readonly [number, number] => [x, z]),
+        halfWidth: 0.72
+      },
+      rootColor: "#3D7C42",
+      midColor: "#6CB264",
+      tipColor: "#BCE888",
+      palette: ["#D8F0B8", "#C4E4A0", "#E2F4C4", "#B6DC96"],
+      scaleRange: [0.85, 1.55],
+      reducedMotion: ctx.reducedMotion
+    }),
+    buildStorybookWildflowerBedNodes({
+      id: "station-alpine-wildflowers",
+      seed: 4057,
+      heightAt: sampleBackdropY,
+      clusters: [
+        { center: [-3.45, -3.35], radius: 1.1, count: 26 },
+        { center: [-3.85, 1.95], radius: 1.2, count: 24 },
+        { center: [3.95, 1.95], radius: 1.2, count: 24 },
+        { center: [-1.25, -3.55], radius: 1.15, count: 26 },
+        { center: [6.4, -2.5], radius: 1.1, count: 22 },
+        { center: [-6.4, -4.6], radius: 1.4, count: 24 },
+        { center: [0.2, -5.8], radius: 1.5, count: 24 }
+      ],
+      palette: ["#FFFDF8", "#FFE872", "#FFACC6", "#A4D2FA", "#D8BEFA"],
+      reducedMotion: ctx.reducedMotion
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "station-alpine-pines",
+      species: "pine",
+      season: "summer",
+      age: 0.68,
+      seed: 4073,
       castShadow: true,
-      receiveShadow: true
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-6.6, sampleBackdropY(-6.6, -5.8) - 0.08, -5.8], rotationY: 0.4, scale: 0.42 },
+        { position: [-4.6, sampleBackdropY(-4.6, -7.8) - 0.08, -7.8], rotationY: 1.5, scale: 0.48 },
+        { position: [-2.1, sampleBackdropY(-2.1, -9.2) - 0.08, -9.2], rotationY: 2.3, scale: 0.46 },
+        { position: [2.4, sampleBackdropY(2.4, -9.1) - 0.08, -9.1], rotationY: 0.9, scale: 0.46 },
+        { position: [5.0, sampleBackdropY(5.0, -7.5) - 0.08, -7.5], rotationY: 3.1, scale: 0.45 },
+        { position: [7.1, sampleBackdropY(7.1, -5.9) - 0.08, -5.9], rotationY: 1.8, scale: 0.43 },
+        { position: [-5.6, sampleBackdropY(-5.6, -3.7) - 0.05, -3.7], rotationY: 2.7, scale: 0.36 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "station-valley-oaks",
+      species: "oak",
+      season: "spring",
+      age: 0.62,
+      seed: 4081,
+      castShadow: true,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-0.2, sampleBackdropY(-0.2, -7.8) - 0.08, -7.8], rotationY: 0.8, scale: 0.44 },
+        { position: [7.6, sampleBackdropY(7.6, -8.2) - 0.08, -8.2], rotationY: 2.4, scale: 0.46 },
+        { position: [-8.2, sampleBackdropY(-8.2, -7.2) - 0.08, -7.2], rotationY: 1.2, scale: 0.46 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "station-trackside-bushes",
+      species: "bush",
+      season: "summer",
+      age: 0.56,
+      seed: 4091,
+      castShadow: true,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-3.65, sampleBackdropY(-3.65, -3.75) - 0.02, -3.75], rotationY: 0.5, scale: 0.34 },
+        { position: [6.4, sampleBackdropY(6.4, -3.25) - 0.02, -3.25], rotationY: 1.9, scale: 0.34 }
+      ]
     })
   );
 
-  const cloudPuffMat = plushCloudMat("#FFFDF9");
-  const stationCloudSpec = cachedDioramaSpec("station-cumulus-puff", () => {
-    const built = sculptFbmOrganicPuffs(
-      [
-        { position: [0, 0, 0], scale: [1.5, 0.84, 0.98] },
-        { position: [-0.68, -0.06, 0.04], scale: [1.05, 0.68, 0.84] },
-        { position: [0.7, -0.05, -0.04], scale: [1.1, 0.72, 0.86] }
-      ],
-      { seed: 431, amplitude: 0.025, frequency: 2.4 }
-    );
-    return built.geometry;
-  });
-
-  const stationClouds: readonly { readonly id: string; readonly at: Vec3; readonly amp: number; readonly speed: number }[] = [
-    { id: "station-cloud-drift-1", at: [-3.8, 4.7, -9.2], amp: 0.44, speed: 0.15 },
-    { id: "station-cloud-drift-2", at: [3.4, 5.0, -9.8], amp: 0.48, speed: 0.13 }
-  ];
-  stationClouds.forEach((c, idx) => {
+  if (!ctx.reducedMotion) {
     nodes.push(
-      geometry
-        .custom(stationCloudSpec, {
-          name: c.id,
-          material: cloudPuffMat,
-          castShadow: false,
-          receiveShadow: false
-        })
-        .position(c.at[0], c.at[1], c.at[2])
-        .runtime({ id: c.id, tags: ["diorama", "cloud"], mutable: true })
-    );
-    animated.push({
-      id: c.id,
-      restPosition: c.at,
-      sample: (t) => ({
-        position: [c.at[0] + Math.sin(t * c.speed + idx * 1.9) * c.amp, c.at[1], c.at[2]]
+      world.flock({
+        id: "station-valley-birds",
+        name: "station gentle soaring birds",
+        preset: "birds",
+        count: 8,
+        minSpeed: 0.9,
+        maxSpeed: 2.1,
+        wingFlapSpeed: 3.4,
+        bounds: { min: [-7.5, 3.2, -10.0], max: [7.5, 5.2, -4.5] }
+      }),
+      effects.lightCone({
+        name: "station-valley-sunbeam",
+        color: "#FFF2CE",
+        intensity: 0.14,
+        position: [-2.4, 4.8, -5.2],
+        direction: [0.34, -0.82, 0.46],
+        length: 6.5,
+        coneAngle: 0.38,
+        softness: 0.92
       })
-    });
-  });
+    );
+  }
 
   return {
     nodes,
@@ -632,25 +710,24 @@ export function stationScene(ctx: WorldDioramaContext): WorldDioramaSlice {
 }
 
 /**
- * GoGo Station — meadow-sage island, continuous `railTrackSleepers` loop with
- * batched oak sleepers & swept steel I-rails entering the brick `tunnel`,
- * bevelled stone platform with vintage wooden luggage trolley & 2 stitched
- * suitcases, wrought-iron lamppost with warm practical lantern, dial clock,
+ * GoGo Station — alpine sage clover valley, lush 1-draw swaying meadow grass,
+ * botanical evergreen pines & spring oaks, continuous `railTrackSleepers` loop,
+ * bevelled stone platform with luggage trolley, wrought-iron lamppost, clock,
  * and nodding semaphore.
  */
 export const station: WorldDefinition = {
   id: "station",
   workingTitle: "GoGo Station",
-  ground: { color: "#8FBB7D", size: 70 },
+  ground: { color: "#80B26E", size: 70 },
   musicBed: "stationBed",
   buildDiorama: stationScene,
   dressing: [
     { kind: "model", key: "station", at: [3.45, 0.2, -4.05], heightM: 2.55 },
     { kind: "model", key: "tunnel", at: [-5.8, 0, TRACK_Z], heightM: 1.85, yaw: Math.PI / 2 },
-    { kind: "model", key: "bush", at: [-3.6, 0, -3.7], heightM: 0.76 },
-    { kind: "model", key: "bush", at: [6.4, 0, -3.2], heightM: 0.76 },
-    { kind: "model", key: "tree", at: [-6.5, 0, -7.0], heightM: 2.9 },
-    { kind: "model", key: "tree", at: [7.4, 0, -8.0], heightM: 2.75 },
-    { kind: "model", key: "cloud", at: [0.2, 4.85, -8.6], yaw: 0.08, heightM: 0.96, castShadow: false }
+    { kind: "model", key: "bush", at: [-3.6, 0, -3.7], heightM: 0.76, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [6.4, 0, -3.2], heightM: 0.76, replacedByDiorama: true },
+    { kind: "model", key: "tree", at: [-6.5, 0, -7.0], heightM: 2.9, replacedByDiorama: true },
+    { kind: "model", key: "tree", at: [7.4, 0, -8.0], heightM: 2.75, replacedByDiorama: true },
+    { kind: "model", key: "cloud", at: [0.2, 4.85, -8.6], yaw: 0.08, heightM: 0.96, castShadow: false, replacedByDiorama: true }
   ]
 };

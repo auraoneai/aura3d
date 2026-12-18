@@ -1,7 +1,9 @@
 import {
+  effects,
   geometry,
   instances,
   primitives,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode,
@@ -13,27 +15,32 @@ import {
   buildAnimatedWaterMaterial,
   buildBackdropHillNode,
   buildCalmPondNode,
+  buildHorizonCumulusBankNodes,
   buildIslandPlinthNode,
+  buildLushStorybookGrassNodes,
+  buildStorybookWildflowerBedNodes,
+  buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   ceramicMat,
   clayMat,
   clearcoatPaintMat,
   composeGeometry,
   coneSpec,
+  createBackdropHillHeightSampler,
   createDeterministicRng,
+  createIslandPlinthHeightSampler,
   cylinderSpec,
   dioramaGroup,
   ellipsoidSpec,
-  feltMat,
+  galvanizedZincMat,
   gentleBreezeWind,
   instanceClayMat,
   instanceStoneMat,
   instanceWoodMat,
-  plushCloudMat,
+  meadowFloorMat,
   ribbonAlongSpline,
   roundedBoxSpec,
   sculptCurvedLimb,
-  sculptFbmOrganicPuffs,
   sculptOrganicLathe,
   splitInstancePlacements,
   srgbHexToLinearRgba,
@@ -324,24 +331,62 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
+  const barnPlinthSpec = {
+    seed: 505,
+    span: [46, 30] as const,
+    segments: [38, 36] as const,
+    flatStageRadius: 3.5,
+    islandRadius: 14.2,
+    islandRadiusX: 21.6,
+    outerSwellAmplitude: 0.36,
+    basin: {
+      center: POND_CENTER,
+      radius: POND_RADIUS,
+      depth: 0.24
+    },
+    plinthBaseY: -1.1
+  };
+  const barnWestHill = {
+    seed: 511,
+    position: [-9.8, -0.2, -9.6] as const,
+    size: [18.4, 9.2] as const,
+    peakHeight: 2.3,
+    rotationY: 0.2
+  };
+  const barnNorthHill = {
+    seed: 512,
+    position: [0.4, -0.22, -11.9] as const,
+    size: [21.6, 10.2] as const,
+    peakHeight: 2.85
+  };
+  const barnEastHill = {
+    seed: 513,
+    position: [9.9, -0.2, -9.4] as const,
+    size: [18.2, 9.2] as const,
+    peakHeight: 2.25,
+    rotationY: -0.18
+  };
+  const samplePlinthY = createIslandPlinthHeightSampler(barnPlinthSpec);
+  const hillSamplers = [
+    createBackdropHillHeightSampler(barnWestHill),
+    createBackdropHillHeightSampler(barnNorthHill),
+    createBackdropHillHeightSampler(barnEastHill)
+  ];
+  const sampleBackdropY = (x: number, z: number): number => {
+    let best = samplePlinthY(x, z);
+    for (const s of hillSamplers) {
+      const hy = s(x, z);
+      if (hy > best) best = hy;
+    }
+    return best;
+  };
+
   // 1. Golden-green morning pasture island plinth with recessed duck-pond basin
   nodes.push(
     buildIslandPlinthNode({
       name: "barn golden pasture island plinth",
-      seed: 505,
-      material: feltMat("#A5BD68"),
-      span: [46, 30],
-      segments: [38, 36],
-      flatStageRadius: 3.5,
-      islandRadius: 14.2,
-      islandRadiusX: 21.6,
-      outerSwellAmplitude: 0.36,
-      basin: {
-        center: POND_CENTER,
-        radius: POND_RADIUS,
-        depth: 0.24
-      },
-      plinthBaseY: -1.1
+      material: meadowFloorMat("#98B65E"),
+      ...barnPlinthSpec
     }),
     primitives.cylinder({
       name: "barn clay plinth base",
@@ -357,29 +402,18 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   nodes.push(
     buildBackdropHillNode({
       name: "barn west sunrise hill",
-      seed: 511,
-      position: [-9.8, -0.2, -9.6],
-      size: [18.4, 9.2],
-      peakHeight: 2.3,
-      material: feltMat("#B3C670", false),
-      rotationY: 0.2
+      material: meadowFloorMat("#A8C268", false),
+      ...barnWestHill
     }),
     buildBackdropHillNode({
       name: "barn north orchard hill",
-      seed: 512,
-      position: [0.4, -0.22, -11.9],
-      size: [21.6, 10.2],
-      peakHeight: 2.85,
-      material: feltMat("#98B25E", false)
+      material: meadowFloorMat("#8CA852", false),
+      ...barnNorthHill
     }),
     buildBackdropHillNode({
       name: "barn east pasture hill",
-      seed: 513,
-      position: [9.9, -0.2, -9.4],
-      size: [18.2, 9.2],
-      peakHeight: 2.25,
-      material: feltMat("#B8CA76", false),
-      rotationY: -0.18
+      material: meadowFloorMat("#B0C66E", false),
+      ...barnEastHill
     })
   );
 
@@ -425,7 +459,7 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
           name: "barn silo dome roof",
           size: [1.24, 0.86, 1.24],
           position: [0, 2.85, 0],
-          material: clearcoatPaintMat("#C94A3E"),
+          material: galvanizedZincMat("#D4DFE8"),
           castShadow: true,
           receiveShadow: true
         })
@@ -757,44 +791,121 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     })
   );
 
-  // 8. Drifting sculpted sunrise cumulus clouds
-  const cloudMat = plushCloudMat("#FFF7EB", { color: "#FFE0B2", power: 2.4, intensity: 0.3 });
-  const barnCloudSpec = cachedDioramaSpec("barn-cumulus-puff", () => {
-    const built = sculptFbmOrganicPuffs(
-      [
-        { position: [0, 0, 0], scale: [1.52, 0.85, 1.0] },
-        { position: [-0.7, -0.06, 0.04], scale: [1.08, 0.7, 0.86] },
-        { position: [0.72, -0.05, -0.04], scale: [1.12, 0.72, 0.88] }
+  // 8. Aura3D 6.4.1 lush pasture grass carpet, botanical apple-orchard oaks, orchard bushes & wildflowers
+  nodes.push(
+    buildHorizonCumulusBankNodes({
+      id: "barn-pixar-horizon-clouds",
+      seed: 5217,
+      tint: "#FFFBF2",
+      clouds: [
+        { position: [-9.8, 5.2, -18.8], scale: [1.5, 0.95, 0.85] },
+        { position: [-1.6, 5.9, -21.2], scale: [1.7, 0.98, 0.9] },
+        { position: [8.4, 5.0, -19.0], scale: [1.55, 0.94, 0.85] }
+      ]
+    }),
+    buildLushStorybookGrassNodes({
+      id: "barn-living-pasture-grass",
+      seed: 5057,
+      count: 1750,
+      bounds: { min: [-12.0, -10.5], max: [12.0, 4.2] },
+      heightAt: sampleBackdropY,
+      excludeCircles: [
+        { center: [0, 0.25], radius: 2.05 },
+        { center: [0, -5.8], radius: 2.4 },
+        { center: POND_CENTER, radius: POND_RADIUS + 0.35 },
+        { center: [3.25, -5.45], radius: 1.0 },
+        { center: [-4.6, 0.1], radius: 1.0 },
+        { center: [4.6, 0.1], radius: 1.0 }
       ],
-      { seed: 523, amplitude: 0.025, frequency: 2.4 }
-    );
-    return built.geometry;
-  });
+      excludePolyline: {
+        points: [
+          [0, -5.2],
+          [0.15, -2.75],
+          [1.9, 2.48],
+          [4.8, 2.65],
+          [6.8, 1.4]
+        ],
+        halfWidth: 0.78
+      },
+      rootColor: "#508634",
+      midColor: "#86BE52",
+      tipColor: "#D8F284",
+      palette: ["#E6F5B8", "#D9EC9C", "#F0F8C4", "#CDE490"],
+      scaleRange: [0.85, 1.52],
+      reducedMotion: ctx.reducedMotion
+    }),
+    buildStorybookWildflowerBedNodes({
+      id: "barn-pasture-buttercups",
+      seed: 5063,
+      heightAt: sampleBackdropY,
+      clusters: [
+        { center: [-3.9, -1.6], radius: 1.0, count: 24 },
+        { center: [3.95, -1.65], radius: 1.0, count: 24 },
+        { center: [-3.2, 2.15], radius: 1.1, count: 26 },
+        { center: [3.35, 1.65], radius: 1.1, count: 24 },
+        { center: [-5.2, -4.6], radius: 1.4, count: 26 },
+        { center: [5.3, -4.4], radius: 1.4, count: 26 },
+        { center: [-1.85, -3.55], radius: 0.85, count: 20 },
+        { center: [2.1, -3.85], radius: 0.9, count: 20 }
+      ],
+      palette: ["#FFE45E", "#FFFDF6", "#FFD078", "#FFB2C6", "#FFF2A2"],
+      reducedMotion: ctx.reducedMotion
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "barn-apple-orchard-oaks",
+      species: "oak",
+      season: "spring",
+      age: 0.65,
+      seed: 5071,
+      castShadow: true,
+      fruitColor: "#E84A42",
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-4.65, sampleBackdropY(-4.65, -4.3) - 0.04, -4.3], rotationY: 0.4, scale: 0.37 },
+        { position: [5.65, sampleBackdropY(5.65, -4.9) - 0.05, -4.9], rotationY: 2.1, scale: 0.39 },
+        { position: [-7.2, sampleBackdropY(-7.2, -8.3) - 0.08, -8.3], rotationY: 1.3, scale: 0.5 },
+        { position: [7.4, sampleBackdropY(7.4, -8.1) - 0.08, -8.1], rotationY: 2.9, scale: 0.48 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "barn-orchard-bushes",
+      species: "bush",
+      season: "summer",
+      age: 0.58,
+      seed: 5077,
+      castShadow: true,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-2.35, sampleBackdropY(-2.35, -4.05) - 0.02, -4.05], rotationY: 0.4, scale: 0.31 },
+        { position: [2.25, sampleBackdropY(2.25, -4.05) - 0.02, -4.05], rotationY: 1.9, scale: 0.31 },
+        { position: [-4.9, sampleBackdropY(-4.9, 1.9) - 0.02, 1.9], rotationY: 0.8, scale: 0.3 }
+      ]
+    })
+  );
 
-  const barnClouds: readonly { readonly id: string; readonly at: Vec3; readonly amp: number; readonly speed: number }[] = [
-    { id: "barn-cloud-drift-1", at: [-3.9, 4.6, -8.9], amp: 0.42, speed: 0.14 },
-    { id: "barn-cloud-drift-2", at: [3.7, 4.9, -9.5], amp: 0.46, speed: 0.12 }
-  ];
-  barnClouds.forEach((c, idx) => {
+  if (!ctx.reducedMotion) {
     nodes.push(
-      geometry
-        .custom(barnCloudSpec, {
-          name: c.id,
-          material: cloudMat,
-          castShadow: false,
-          receiveShadow: false
-        })
-        .position(c.at[0], c.at[1], c.at[2])
-        .runtime({ id: c.id, tags: ["diorama", "cloud"], mutable: true })
-    );
-    animated.push({
-      id: c.id,
-      restPosition: c.at,
-      sample: (t) => ({
-        position: [c.at[0] + Math.sin(t * c.speed + idx * 2.1) * c.amp, c.at[1], c.at[2]]
+      world.flock({
+        id: "barn-meadow-butterflies",
+        name: "barn sunny pasture butterflies",
+        preset: "butterflies",
+        count: 10,
+        maxSpeed: 1.0,
+        wingFlapSpeed: 4.5,
+        bounds: { min: [-5.5, 1.3, -5.2], max: [5.5, 2.8, -1.5] }
+      }),
+      effects.lightCone({
+        name: "barn-morning-sunbeam",
+        color: "#FFF1C8",
+        intensity: 0.14,
+        position: [-3.4, 4.6, -4.8],
+        direction: [0.36, -0.82, 0.44],
+        length: 6.4,
+        coneAngle: 0.38,
+        softness: 0.92
       })
-    });
-  });
+    );
+  }
 
   return {
     nodes,
@@ -804,23 +915,23 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
 }
 
 /**
- * Peekaboo Barn — golden-green sunrise pasture, classic warm-red barn courtyard
- * with fodder silo & animated timber windmill (`barn-windmill-rotor`), wooden
- * water trough with shimmering water, turned milk churns, spoked wagon wheel,
- * golden wheat tufts, and cattail reeds around the animated duck pond.
+ * Peekaboo Barn — golden-green sunrise pasture, lush 1-draw swaying grass carpet,
+ * apple-orchard botanical oaks, galvanized-dome fodder silo, animated timber
+ * windmill, wooden water trough, turned milk churns, spoked wagon wheel,
+ * golden wheat tufts, and crystal shimmering duck pond.
  */
 export const peekabooBarn: WorldDefinition = {
   id: "peekaboo-barn",
   workingTitle: "Peeko Peekaboo Barn",
-  ground: { color: "#A5BD68", size: 70 },
+  ground: { color: "#98B65E", size: 70 },
   musicBed: "barnBed",
   buildDiorama: peekabooBarnScene,
   dressing: [
     { kind: "model", key: "barn", at: [0, 0, -5.85], heightM: 3.3, tint: "#E26A5C" },
-    { kind: "model", key: "tree", at: [-4.55, 0, -4.2], yaw: 0.35, heightM: 2.65 },
-    { kind: "model", key: "bush", at: [-2.35, 0, -4.05], yaw: 0.4, heightM: 0.62 },
-    { kind: "model", key: "bush", at: [2.25, 0, -4.05], yaw: -0.4, heightM: 0.62 },
+    { kind: "model", key: "tree", at: [-4.55, 0, -4.2], yaw: 0.35, heightM: 2.65, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [-2.35, 0, -4.05], yaw: 0.4, heightM: 0.62, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [2.25, 0, -4.05], yaw: -0.4, heightM: 0.62, replacedByDiorama: true },
     { kind: "model", key: "flower", at: [3.28, 0, 1.55], yaw: -0.3, heightM: 0.42 },
-    { kind: "model", key: "cloud", at: [0.3, 4.85, -8.5], yaw: -0.1, heightM: 0.98, castShadow: false }
+    { kind: "model", key: "cloud", at: [0.3, 4.85, -8.5], yaw: -0.1, heightM: 0.98, castShadow: false, replacedByDiorama: true }
   ]
 };

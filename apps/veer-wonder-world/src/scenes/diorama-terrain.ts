@@ -108,6 +108,66 @@ export function feltMat(color: AuraColor, rim: AuraMaterialRimSpec | false = WAR
   };
 }
 
+/** Sunlit organic storybook clover-and-moss ground material (mottled greens, rich soil depth, zero plastic flatness). */
+export function meadowFloorMat(
+  color: AuraColor,
+  rim: AuraMaterialRimSpec | false = false
+): AuraMaterialSpec {
+  return {
+    ...material.felt({
+      color,
+      roughness: 0.92,
+      sheen: 0.42,
+      sheenRoughness: 0.84,
+      sheenColor: "#E8FAD2",
+      texture: getCraftTexture("meadowCloverGround"),
+      normal: material.proceduralTextures.fabric({ scale: 22, strength: 0.24, contrast: 0.56 })
+    }),
+    ...(rim ? { rim } : {})
+  };
+}
+
+/** Silky opalescent cloud-floor material for dreamy quilted cloud kingdoms. */
+export function cloudSilkMat(
+  color: AuraColor,
+  rim: AuraMaterialRimSpec | false = { color: "#FFF6FF", power: 2.3, intensity: 0.36 }
+): AuraMaterialSpec {
+  return {
+    ...material.felt({
+      color,
+      roughness: 0.82,
+      sheen: 0.88,
+      sheenRoughness: 0.68,
+      sheenColor: "#FFF6FF",
+      texture: getCraftTexture("cloudSilk"),
+      normal: material.proceduralTextures.fabric({ scale: 28, strength: 0.14, contrast: 0.42 })
+    }),
+    ...(rim ? { rim } : {})
+  };
+}
+
+/** Crystalline spangled galvanized zinc metal for authentic farmyard silos and dairy vessels. */
+export function galvanizedZincMat(color: AuraColor = "#D4DDE6"): AuraMaterialSpec {
+  return material.galvanizedZinc({
+    color,
+    roughness: 0.34,
+    metallic: 0.82,
+    envMapIntensity: 0.95
+  });
+}
+
+/** Ultra-clean low-glare window glass so night skies and sunlit gardens stay vivid behind panes. */
+export function lowGlareWindowGlassMat(color: AuraColor = "#E6F4FF"): AuraMaterialSpec {
+  return material.standard({
+    color,
+    roughness: 0.12,
+    metallic: 0,
+    opacity: 0.08,
+    alphaMode: "blend",
+    envMapIntensity: 0.16
+  });
+}
+
 /** Charlie microfiber velvet material for cozy cushions, drapes, and bolsters (zero harsh glare). */
 export function velvetMat(color: AuraColor, sheenColor: AuraColor = "#FFFDF8"): AuraMaterialSpec {
   return material.velvet({
@@ -771,6 +831,7 @@ export interface StorybookWorldTreeOptions {
   readonly age?: number;
   readonly seed: number;
   readonly reducedMotion: boolean;
+  readonly castShadow?: boolean;
   readonly placements: readonly {
     readonly position: Vec3;
     readonly rotationY: number;
@@ -779,6 +840,8 @@ export interface StorybookWorldTreeOptions {
   readonly sunDirection?: AuraVec3;
   readonly sunColor?: readonly [number, number, number];
   readonly skyColor?: readonly [number, number, number];
+  /** Optional canopy fruit or blossom accent spheres (e.g. rosy orchard apples or sakura blooms). */
+  readonly fruitColor?: AuraColor;
 }
 
 /**
@@ -788,6 +851,7 @@ export interface StorybookWorldTreeOptions {
 export function buildStorybookWorldTreeNodes(
   options: StorybookWorldTreeOptions
 ): readonly AuraNodeBuilder<AuraSceneNode>[] {
+  const castShadow = options.castShadow ?? true;
   const built = world.tree({
     id: options.id,
     species: options.species,
@@ -795,14 +859,14 @@ export function buildStorybookWorldTreeNodes(
     age: options.age ?? 0.62,
     seed: options.seed,
     wind: !options.reducedMotion,
-    castShadow: false,
+    castShadow,
     materialOptions: {
-      sunDirection: options.sunDirection ?? [0.42, 0.72, 0.55],
-      sunColor: options.sunColor ?? [1.14, 1.08, 0.96],
-      skyColor: options.skyColor ?? [0.68, 0.86, 1.0],
+      sunDirection: options.sunDirection ?? [0.42, 0.74, 0.52],
+      sunColor: options.sunColor ?? [1.24, 1.16, 0.98],
+      skyColor: options.skyColor ?? [0.74, 0.9, 1.0],
       windDirection: [0.8, 0.54],
-      windStrength: options.reducedMotion ? 0 : 0.14,
-      castShadow: false
+      windStrength: options.reducedMotion ? 0 : 0.16,
+      castShadow
     }
   });
 
@@ -827,22 +891,467 @@ export function buildStorybookWorldTreeNodes(
     scale: [p.scale, p.scale, p.scale]
   }));
 
-  return [
+  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [
     instances.custom(trunkGeo, {
       name: `${options.id}-bark`,
       transforms,
       material: built.materials.bark,
-      castShadow: false,
+      castShadow,
       receiveShadow: true
     }),
     instances.custom(leafGeo, {
       name: `${options.id}-leaves`,
       transforms,
       material: built.materials.leaves,
-      castShadow: false,
+      castShadow,
       receiveShadow: true
     })
   ];
+
+  if (options.fruitColor && options.placements.length > 0 && built.geometry.leaves.positions.length >= 18) {
+    // Sample actual leaf vertices so every orchard apple / blossom nests strictly inside real foliage.
+    const leafPos = built.geometry.leaves.positions;
+    const leafVertCount = Math.floor(leafPos.length / 3);
+    const fruitRng = createDeterministicRng(options.seed ^ 0x51f23);
+    const sampledOffsets: [number, number, number][] = [];
+    for (let k = 0; k < 7; k += 1) {
+      const vi = Math.floor(fruitRng() * leafVertCount) * 3;
+      const lx = leafPos[vi] ?? 0;
+      const ly = leafPos[vi + 1] ?? 1;
+      const lz = leafPos[vi + 2] ?? 0;
+      sampledOffsets.push([lx * 0.88, ly, lz * 0.88]);
+    }
+    const fruitTransforms: AuraTransformSpec[] = [];
+    for (const p of options.placements) {
+      const cosY = Math.cos(p.rotationY);
+      const sinY = Math.sin(p.rotationY);
+      for (const [ox, oy, oz] of sampledOffsets) {
+        const rx = ox * cosY - oz * sinY;
+        const rz = ox * sinY + oz * cosY;
+        const sz = (0.078 + fruitRng() * 0.025) * Math.max(0.55, p.scale * 2.0);
+        fruitTransforms.push({
+          position: [p.position[0] + rx * p.scale, p.position[1] + oy * p.scale, p.position[2] + rz * p.scale],
+          scale: [sz, sz * 0.95, sz]
+        });
+      }
+    }
+    nodes.push(
+      instances.sphere({
+        name: `${options.id}-canopy-accents`,
+        size: [1, 1, 1],
+        transforms: fruitTransforms,
+        material: instanceSatinMat(options.fruitColor),
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+  }
+
+  return nodes;
+}
+
+export interface LushGrassExcludeCircle {
+  readonly center: readonly [number, number];
+  readonly radius: number;
+}
+
+export interface LushStorybookGrassOptions {
+  readonly id: string;
+  readonly seed: number;
+  readonly count: number;
+  readonly bounds: { readonly min: readonly [number, number]; readonly max: readonly [number, number] };
+  readonly heightAt: (x: number, z: number) => number;
+  readonly excludeCircles?: readonly LushGrassExcludeCircle[];
+  readonly excludePolyline?: {
+    readonly points: readonly (readonly [number, number])[];
+    readonly halfWidth: number;
+  };
+  readonly rootColor?: string;
+  readonly midColor?: string;
+  readonly tipColor?: string;
+  readonly palette?: readonly AuraColor[];
+  readonly scaleRange?: readonly [number, number];
+  readonly reducedMotion: boolean;
+}
+
+/**
+ * WebGPU + WebGL2 native 1-draw-call lush sculpted 5-blade curved clover-grass carpet
+ * with root-to-tip sunlit gradient and GPU gentle breeze wave sway.
+ */
+export function buildLushStorybookGrassNodes(
+  options: LushStorybookGrassOptions
+): AuraNodeBuilder<AuraSceneNode> {
+  const rootHex = options.rootColor ?? "#3E8433";
+  const midHex = options.midColor ?? "#6BC04E";
+  const tipHex = options.tipColor ?? "#BCEF74";
+  const specKey = `storybook-lush-grass:${rootHex}:${midHex}:${tipHex}`;
+
+  const tuftSpec = cachedDioramaSpec(specKey, () => {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+    const rootC = srgbHexToLinearRgba(rootHex);
+    const midC = srgbHexToLinearRgba(midHex);
+    const tipC = srgbHexToLinearRgba(tipHex);
+
+    // 7 fine curved arched blades arranged in a soft velvety storybook tuft (1 GPU draw call)
+    const blades: readonly {
+      readonly yaw: number;
+      readonly ox: number;
+      readonly oz: number;
+      readonly h: number;
+      readonly w: number;
+      readonly lean: number;
+    }[] = [
+      { yaw: 0.15, ox: 0.0, oz: 0.0, h: 0.19, w: 0.025, lean: 0.068 },
+      { yaw: 1.04, ox: -0.048, oz: 0.028, h: 0.16, w: 0.023, lean: 0.078 },
+      { yaw: 1.94, ox: 0.046, oz: 0.036, h: 0.175, w: 0.024, lean: 0.075 },
+      { yaw: 2.86, ox: -0.04, oz: -0.042, h: 0.15, w: 0.022, lean: 0.07 },
+      { yaw: 3.78, ox: 0.042, oz: -0.038, h: 0.17, w: 0.023, lean: 0.076 },
+      { yaw: 4.68, ox: -0.018, oz: 0.052, h: 0.145, w: 0.021, lean: 0.064 },
+      { yaw: 5.56, ox: 0.024, oz: -0.054, h: 0.155, w: 0.022, lean: 0.068 }
+    ];
+
+    const pushVert = (
+      x: number,
+      y: number,
+      z: number,
+      nx: number,
+      ny: number,
+      nz: number,
+      u: number,
+      v: number,
+      c: readonly [number, number, number, number]
+    ): number => {
+      const idx = positions.length / 3;
+      positions.push(x, y, z);
+      normals.push(nx, ny, nz);
+      uvs.push(u, v);
+      colors.push(c[0], c[1], c[2], c[3]);
+      return idx;
+    };
+
+    for (const b of blades) {
+      const cs = Math.cos(b.yaw);
+      const sn = Math.sin(b.yaw);
+      // Blade right vector & outward lean direction
+      const rx = cs;
+      const rz = sn;
+      const fx = -sn;
+      const fz = cs;
+      const n0x = fx * 0.35;
+      const n0y = 0.94;
+      const n0z = fz * 0.35;
+
+      // 3-tier arched blade (base -> mid -> tip) + front & back faces via double-sided indices
+      const v0 = pushVert(b.ox - rx * b.w * 0.5, 0, b.oz - rz * b.w * 0.5, n0x, n0y, n0z, 0, 0, rootC);
+      const v1 = pushVert(b.ox + rx * b.w * 0.5, 0, b.oz + rz * b.w * 0.5, n0x, n0y, n0z, 1, 0, rootC);
+      const mLean = b.lean * 0.36;
+      const v2 = pushVert(
+        b.ox + fx * mLean - rx * b.w * 0.34,
+        b.h * 0.54,
+        b.oz + fz * mLean - rz * b.w * 0.34,
+        n0x * 0.6,
+        0.8,
+        n0z * 0.6,
+        0.15,
+        0.54,
+        midC
+      );
+      const v3 = pushVert(
+        b.ox + fx * mLean + rx * b.w * 0.34,
+        b.h * 0.54,
+        b.oz + fz * mLean + rz * b.w * 0.34,
+        n0x * 0.6,
+        0.8,
+        n0z * 0.6,
+        0.85,
+        0.54,
+        midC
+      );
+      const v4 = pushVert(
+        b.ox + fx * b.lean,
+        b.h,
+        b.oz + fz * b.lean,
+        0,
+        1,
+        0,
+        0.5,
+        1,
+        tipC
+      );
+
+      // Front + back faces so blades read lush from every angle without culling gaps
+      indices.push(v0, v1, v3, v0, v3, v2, v2, v3, v4);
+      indices.push(v0, v3, v1, v0, v2, v3, v2, v4, v3);
+    }
+
+    return {
+      kind: "aura-custom-geometry",
+      positions: Float32Array.from(positions),
+      normals: Float32Array.from(normals),
+      uvs: Float32Array.from(uvs),
+      colors: Float32Array.from(colors),
+      indices: Uint16Array.from(indices)
+    };
+  });
+
+  const rng = createDeterministicRng(options.seed);
+  const [minX, minZ] = options.bounds.min;
+  const [maxX, maxZ] = options.bounds.max;
+  const [minS, maxS] = options.scaleRange ?? [0.78, 1.48];
+  const palette: readonly AuraColor[] = options.palette ?? [
+    "#DDF6B8",
+    "#CBEB9E",
+    "#E6F9C6",
+    "#BDE496",
+    "#F2F9C2"
+  ];
+  const placements: AuraInstanceInput[] = [];
+  const maxAttempts = options.count * 5;
+
+  for (let attempt = 0; attempt < maxAttempts && placements.length < options.count; attempt += 1) {
+    const x = minX + rng() * (maxX - minX);
+    const z = minZ + rng() * (maxZ - minZ);
+    const rCenter = Math.hypot(x, z);
+    if (rCenter > 13.8) continue;
+
+    let excluded = false;
+    if (options.excludeCircles) {
+      for (const c of options.excludeCircles) {
+        if (Math.hypot(x - c.center[0], z - c.center[1]) < c.radius) {
+          excluded = true;
+          break;
+        }
+      }
+    }
+    if (!excluded && options.excludePolyline) {
+      if (distToPolyline2D(x, z, options.excludePolyline.points) < options.excludePolyline.halfWidth) {
+        excluded = true;
+      }
+    }
+    if (excluded) continue;
+
+    const y = options.heightAt(x, z);
+    if (!Number.isFinite(y) || y < -0.35) continue;
+
+    // Slightly shorter blades near foreground play border, taller & fuller on banks and hills
+    const edgeBoost = smoothstep(2.0, 6.5, rCenter);
+    const sBase = minS + rng() * (maxS - minS);
+    const sx = sBase * (0.88 + rng() * 0.34);
+    const sy = sBase * (0.76 + edgeBoost * 0.52 + rng() * 0.28);
+    placements.push({
+      position: [x, y - 0.015, z],
+      rotation: [(rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14],
+      scale: [sx, sy, sx],
+      color: palette[placements.length % palette.length]!
+    });
+  }
+
+  const wind = gentleBreezeWind(options.reducedMotion, 0.26, 0.28, 36);
+  return instances.custom(tuftSpec, {
+    name: options.id,
+    material: instanceClayMat("#FFFFFF"),
+    ...splitInstancePlacements(placements),
+    ...(wind ? { wind } : {}),
+    castShadow: false,
+    receiveShadow: true
+  });
+}
+
+export interface WildflowerBedOptions {
+  readonly id: string;
+  readonly seed: number;
+  readonly clusters: readonly {
+    readonly center: readonly [number, number];
+    readonly radius: number;
+    readonly count: number;
+  }[];
+  readonly heightAt: (x: number, z: number) => number;
+  readonly palette?: readonly AuraColor[];
+  readonly reducedMotion: boolean;
+}
+
+/**
+ * 1-draw-call botanical wildflower clusters (daisies, buttercups, pastel blooms)
+ * tucked naturally around bridges, creek banks, tree roots, and meadow borders.
+ */
+export function buildStorybookWildflowerBedNodes(
+  options: WildflowerBedOptions
+): AuraNodeBuilder<AuraSceneNode> {
+  const blossomSpec = cachedDioramaSpec("storybook-botanical-wildflower-bed", () => {
+    const parts: ComposePart[] = [];
+    const stem = sculptCurvedLimb(
+      [
+        [0, 0, 0],
+        [0.01, 0.1, 0.008],
+        [0, 0.21, 0]
+      ],
+      0.013,
+      { steps: 6, radialSegments: 6 }
+    );
+    parts.push({ geometry: stem, color: srgbHexToLinearRgba("#589E4A") });
+    const leaf = ellipsoidSpec(0.044, 0.012, 0.022, 8, 6);
+    parts.push(
+      {
+        geometry: leaf,
+        position: [0.032, 0.075, 0],
+        rotation: [0, 0.3, 0.35],
+        color: srgbHexToLinearRgba("#64AC54")
+      },
+      {
+        geometry: leaf,
+        position: [-0.03, 0.1, 0.01],
+        rotation: [0, -0.4, -0.35],
+        color: srgbHexToLinearRgba("#5AA34C")
+      }
+    );
+    const petal = ellipsoidSpec(0.045, 0.014, 0.025, 10, 6);
+    for (let p = 0; p < 6; p += 1) {
+      const ang = (p / 6) * Math.PI * 2;
+      parts.push({
+        geometry: petal,
+        position: [Math.cos(ang) * 0.048, 0.215, Math.sin(ang) * 0.048],
+        rotation: [0.14, -ang, 0],
+        color: srgbHexToLinearRgba("#FFFFFF")
+      });
+    }
+    parts.push({
+      geometry: ellipsoidSpec(0.03, 0.02, 0.03, 10, 6),
+      position: [0, 0.226, 0],
+      color: srgbHexToLinearRgba("#FBC93D")
+    });
+    return composeGeometry(parts);
+  });
+
+  const rng = createDeterministicRng(options.seed);
+  const palette: readonly AuraColor[] = options.palette ?? [
+    "#FFFDF8",
+    "#FFE86E",
+    "#FFAAC4",
+    "#D7BEFA",
+    "#FFD58A",
+    "#9AD6FA"
+  ];
+  const placements: AuraInstanceInput[] = [];
+  for (const cluster of options.clusters) {
+    const clusterColor = palette[Math.floor(rng() * palette.length)]!;
+    for (let i = 0; i < cluster.count; i += 1) {
+      const ang = rng() * Math.PI * 2;
+      const dist = Math.sqrt(rng()) * cluster.radius;
+      const fx = cluster.center[0] + Math.cos(ang) * dist;
+      const fz = cluster.center[1] + Math.sin(ang) * dist;
+      const fy = options.heightAt(fx, fz);
+      if (!Number.isFinite(fy) || fy < -0.3) continue;
+      placements.push({
+        position: [fx, fy - 0.01, fz],
+        rotation: [(rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14],
+        scale: 0.72 + rng() * 0.55,
+        color: rng() < 0.72 ? clusterColor : palette[Math.floor(rng() * palette.length)]!
+      });
+    }
+  }
+
+  const wind = gentleBreezeWind(options.reducedMotion, 0.24, 0.25, 42);
+  return instances.custom(blossomSpec, {
+    name: options.id,
+    material: instanceClayMat("#FFFFFF"),
+    ...splitInstancePlacements(placements),
+    ...(wind ? { wind } : {}),
+    castShadow: false,
+    receiveShadow: true
+  });
+}
+
+export interface NightStarfieldOptions {
+  readonly id: string;
+  readonly seed: number;
+  readonly count: number;
+  readonly arcBounds: {
+    readonly x: readonly [number, number];
+    readonly y: readonly [number, number];
+    readonly z: readonly [number, number];
+  };
+  readonly sizeRange?: readonly [number, number];
+}
+
+/** 1-draw-call sunlit creamy Pixar horizon cumulus cloud bank (zero stipple noise, warm golden rim). */
+export function buildHorizonCumulusBankNodes(options: {
+  readonly id: string;
+  readonly seed: number;
+  readonly tint?: AuraColor;
+  readonly clouds: readonly { readonly position: Vec3; readonly scale: readonly [number, number, number] }[];
+}): AuraNodeBuilder<AuraSceneNode> {
+  const cloudSpec = cachedDioramaSpec(`pixar-horizon-cumulus:${options.seed}`, () => {
+    const built = sculptFbmOrganicPuffs(
+      [
+        { position: [0, 0.18, 0], scale: [1.85, 0.92, 0.98] },
+        { position: [-1.15, -0.04, 0.08], scale: [1.32, 0.72, 0.86] },
+        { position: [1.18, -0.02, -0.06], scale: [1.36, 0.74, 0.88] },
+        { position: [-0.42, 0.44, -0.05], scale: [1.15, 0.72, 0.82] },
+        { position: [0.55, 0.36, 0.04], scale: [1.05, 0.66, 0.78] }
+      ],
+      { seed: options.seed, amplitude: 0.022, frequency: 2.1 }
+    );
+    return built.geometry;
+  });
+
+  const transforms: AuraTransformSpec[] = options.clouds.map((c) => ({
+    position: c.position,
+    scale: [c.scale[0], c.scale[1], c.scale[2]]
+  }));
+
+  return instances.custom(cloudSpec, {
+    name: options.id,
+    transforms,
+    material: material.standard({
+      color: options.tint ?? "#FFFDF9",
+      roughness: 0.94,
+      metallic: 0,
+      diffuseRoughness: 0.96,
+      emissive: "#FFF7EA",
+      emissiveIntensity: 0.095,
+      envMapIntensity: 0.42
+    }),
+    castShadow: false,
+    receiveShadow: false
+  });
+}
+
+/** 1-draw-call twinkling pastel-gold & diamond-white 3D starfield arc (zero extra practical lights). */
+export function buildNightStarfieldNodes(
+  options: NightStarfieldOptions
+): AuraNodeBuilder<AuraSceneNode> {
+  const rng = createDeterministicRng(options.seed);
+  const [minS, maxS] = options.sizeRange ?? [0.055, 0.16];
+  const palette: readonly AuraColor[] = ["#FFF8DC", "#FFE9A8", "#E6F0FF", "#FDE8F8", "#FFFDF4"];
+  const transforms: AuraTransformSpec[] = [];
+  const colors: AuraColor[] = [];
+  for (let i = 0; i < options.count; i += 1) {
+    const x = options.arcBounds.x[0] + rng() * (options.arcBounds.x[1] - options.arcBounds.x[0]);
+    const y = options.arcBounds.y[0] + rng() * (options.arcBounds.y[1] - options.arcBounds.y[0]);
+    const z = options.arcBounds.z[0] + rng() * (options.arcBounds.z[1] - options.arcBounds.z[0]);
+    const s = minS + Math.pow(rng(), 1.8) * (maxS - minS);
+    transforms.push({ position: [x, y, z], scale: [s, s, s] });
+    colors.push(palette[i % palette.length]!);
+  }
+  return instances.sphere({
+    name: options.id,
+    size: [1, 1, 1],
+    transforms,
+    colors,
+    material: material.standard({
+      color: "#FFFFFF",
+      roughness: 0.25,
+      emissive: "#FFF5D6",
+      emissiveIntensity: 0.095,
+      envMapIntensity: 1.2
+    }),
+    castShadow: false,
+    receiveShadow: false
+  });
 }
 
 export interface TubeAlongSplineOptions {
@@ -1034,41 +1543,44 @@ void main() {
   float bankEdge = clamp(abs(centered.y), 0.0, 1.0);
   float edgeDist = mix(radialEdge, bankEdge, clamp(shoreMode, 0.0, 1.0));
 
-  float waveA = sin(vWaterWorld.x * 5.8 + vWaterWorld.z * 3.4 + t * 1.75);
-  float waveB = cos(vWaterWorld.x * 3.9 - vWaterWorld.z * 6.2 - t * 1.35);
-  float waveC = sin((vWaterWorld.x - vWaterWorld.z) * 4.6 + t * 1.1);
-  float caustic = smoothstep(0.28, 0.94, (waveA + waveB * 0.85 + waveC * 0.45) * 0.46 + 0.18);
+  float waveA = sin(vWaterWorld.x * 7.2 + vWaterWorld.z * 4.4 + t * 2.1);
+  float waveB = cos(vWaterWorld.x * 4.8 - vWaterWorld.z * 7.6 - t * 1.65);
+  float waveC = sin((vWaterWorld.x * 1.15 - vWaterWorld.z * 0.92) * 6.4 + t * 1.35);
+  float waveD = cos((vWaterWorld.x * 0.8 + vWaterWorld.z * 1.25) * 9.8 - t * 2.4);
+  float causticNet = pow(clamp(1.0 - abs(waveA * 0.52 + waveB * 0.48), 0.0, 1.0), 3.2) * 0.72
+                   + pow(clamp(1.0 - abs(waveC * 0.55 + waveD * 0.45), 0.0, 1.0), 4.0) * 0.48;
 
   vec3 shallowLin = waterSrgbToLinear(shallowColor);
   vec3 deepLin = waterSrgbToLinear(deepColor);
   vec3 foamLin = waterSrgbToLinear(foamColor);
-  vec3 skyReflectLin = waterSrgbToLinear(vec3(0.76, 0.91, 0.99));
+  vec3 skyReflectLin = waterSrgbToLinear(vec3(0.56, 0.84, 0.99));
 
-  float depthFactor = smoothstep(0.95, 0.14, edgeDist);
-  vec3 waterRgb = mix(shallowLin, deepLin, depthFactor);
-  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.48), caustic * 0.26);
+  float depthFactor = smoothstep(0.96, 0.16, edgeDist);
+  vec3 waterRgb = mix(shallowLin, deepLin, pow(depthFactor, 0.82));
+  vec3 causticTint = mix(shallowLin, vec3(1.0, 0.98, 0.88), 0.55);
+  waterRgb += causticTint * causticNet * (0.28 + (1.0 - depthFactor) * 0.24);
 
-  float ringPhase = sin((1.0 - edgeDist) * ringFreq + t * 2.15);
-  float shoreBand = smoothstep(0.68, 0.97, edgeDist);
-  float foamRing = shoreBand * smoothstep(0.36, 0.88, ringPhase) * 0.54 + smoothstep(0.91, 0.995, edgeDist) * 0.68;
-  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.85));
+  float ringPhase = sin((1.0 - edgeDist) * ringFreq + t * 2.25);
+  float shoreBand = smoothstep(0.76, 0.98, edgeDist);
+  float foamRing = shoreBand * smoothstep(0.45, 0.9, ringPhase) * 0.34 + smoothstep(0.94, 0.995, edgeDist) * 0.42;
+  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.58));
 
-  vec3 nrm = normalize(vWaterNormal + vec3((waveA + waveC * 0.5) * 0.05, 1.0, (waveB - waveC * 0.4) * 0.05));
+  vec3 nrm = normalize(vWaterNormal + vec3((waveA + waveC * 0.65) * 0.11, 1.0, (waveB - waveD * 0.55) * 0.11));
   vec3 viewDir = normalize(cameraPosition - vWaterWorld);
   float ndotv = max(dot(nrm, viewDir), 0.0);
-  float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.5);
+  float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.8);
   vec3 sunDir = normalize(vec3(0.42, 0.78, 0.46));
   vec3 halfVec = normalize(sunDir + viewDir);
   float ndoth = max(dot(nrm, halfVec), 0.0);
-  float silkSheen = pow(ndoth, 22.0) * 0.22;
-  float crispGlint = pow(ndoth, 88.0) * 0.44;
+  float silkSheen = pow(ndoth, 28.0) * 0.32;
+  float crispGlint = pow(ndoth, 110.0) * 0.78;
 
   vec3 reflDir = reflect(-viewDir, nrm);
-  float skyGrad = clamp(reflDir.y * 0.65 + 0.35, 0.0, 1.0);
-  vec3 skyEnv = mix(mix(shallowLin, foamLin, 0.58), skyReflectLin, skyGrad);
-  vec3 sunWarm = waterSrgbToLinear(vec3(1.0, 0.97, 0.88));
-  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.48) + sunWarm * (silkSheen + crispGlint);
-  float alpha = mix(0.88, 0.97, clamp(fresnel * 0.85 + foamRing * 0.45, 0.0, 1.0));
+  float skyGrad = clamp(reflDir.y * 0.75 + 0.25, 0.0, 1.0);
+  vec3 skyEnv = mix(deepLin * 0.85, skyReflectLin, skyGrad);
+  vec3 sunWarm = waterSrgbToLinear(vec3(1.0, 0.96, 0.84));
+  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.62) + sunWarm * (silkSheen + crispGlint);
+  float alpha = mix(0.62, 0.9, clamp(depthFactor * 0.65 + fresnel * 0.65 + foamRing * 0.35, 0.0, 1.0));
   outColor = vec4(waterRgb, alpha);
 }`;
 
@@ -1121,41 +1633,44 @@ fn fs_main(
   let bankEdge = clamp(abs(centered.y), 0.0, 1.0);
   let edgeDist = mix(radialEdge, bankEdge, clamp(aura.u_shoreMode, 0.0, 1.0));
 
-  let waveA = sin(world.x * 5.8 + world.z * 3.4 + t * 1.75);
-  let waveB = cos(world.x * 3.9 - world.z * 6.2 - t * 1.35);
-  let waveC = sin((world.x - world.z) * 4.6 + t * 1.1);
-  let caustic = smoothstep(0.28, 0.94, (waveA + waveB * 0.85 + waveC * 0.45) * 0.46 + 0.18);
+  let waveA = sin(world.x * 7.2 + world.z * 4.4 + t * 2.1);
+  let waveB = cos(world.x * 4.8 - world.z * 7.6 - t * 1.65);
+  let waveC = sin((world.x * 1.15 - world.z * 0.92) * 6.4 + t * 1.35);
+  let waveD = cos((world.x * 0.8 + world.z * 1.25) * 9.8 - t * 2.4);
+  let causticNet = pow(clamp(1.0 - abs(waveA * 0.52 + waveB * 0.48), 0.0, 1.0), 3.2) * 0.72
+                 + pow(clamp(1.0 - abs(waveC * 0.55 + waveD * 0.45), 0.0, 1.0), 4.0) * 0.48;
 
   let shallowLin = waterSrgbToLinear(aura.u_shallowColor);
   let deepLin = waterSrgbToLinear(aura.u_deepColor);
   let foamLin = waterSrgbToLinear(aura.u_foamColor);
-  let skyReflectLin = waterSrgbToLinear(vec3<f32>(0.76, 0.91, 0.99));
+  let skyReflectLin = waterSrgbToLinear(vec3<f32>(0.56, 0.84, 0.99));
 
-  let depthFactor = smoothstep(0.95, 0.14, edgeDist);
-  var waterRgb = mix(shallowLin, deepLin, depthFactor);
-  waterRgb = mix(waterRgb, mix(shallowLin, foamLin, 0.48), caustic * 0.26);
+  let depthFactor = smoothstep(0.96, 0.16, edgeDist);
+  var waterRgb = mix(shallowLin, deepLin, pow(depthFactor, 0.82));
+  let causticTint = mix(shallowLin, vec3<f32>(1.0, 0.98, 0.88), 0.55);
+  waterRgb = waterRgb + causticTint * causticNet * (0.28 + (1.0 - depthFactor) * 0.24);
 
-  let ringPhase = sin((1.0 - edgeDist) * aura.u_ringFreq + t * 2.15);
-  let shoreBand = smoothstep(0.68, 0.97, edgeDist);
-  let foamRing = shoreBand * smoothstep(0.36, 0.88, ringPhase) * 0.54 + smoothstep(0.91, 0.995, edgeDist) * 0.68;
-  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.85));
+  let ringPhase = sin((1.0 - edgeDist) * aura.u_ringFreq + t * 2.25);
+  let shoreBand = smoothstep(0.76, 0.98, edgeDist);
+  let foamRing = shoreBand * smoothstep(0.45, 0.9, ringPhase) * 0.34 + smoothstep(0.94, 0.995, edgeDist) * 0.42;
+  waterRgb = mix(waterRgb, foamLin, clamp(foamRing, 0.0, 0.58));
 
-  let nrm = normalize(normal + vec3<f32>((waveA + waveC * 0.5) * 0.05, 1.0, (waveB - waveC * 0.4) * 0.05));
+  let nrm = normalize(normal + vec3<f32>((waveA + waveC * 0.65) * 0.11, 1.0, (waveB - waveD * 0.55) * 0.11));
   let viewDir = normalize(aura.u_cameraPosition - world);
   let ndotv = max(dot(nrm, viewDir), 0.0);
-  let fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.5);
+  let fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 2.8);
   let sunDir = normalize(vec3<f32>(0.42, 0.78, 0.46));
   let halfVec = normalize(sunDir + viewDir);
   let ndoth = max(dot(nrm, halfVec), 0.0);
-  let silkSheen = pow(ndoth, 22.0) * 0.22;
-  let crispGlint = pow(ndoth, 88.0) * 0.44;
+  let silkSheen = pow(ndoth, 28.0) * 0.32;
+  let crispGlint = pow(ndoth, 110.0) * 0.78;
 
   let reflDir = reflect(-viewDir, nrm);
-  let skyGrad = clamp(reflDir.y * 0.65 + 0.35, 0.0, 1.0);
-  let skyEnv = mix(mix(shallowLin, foamLin, 0.58), skyReflectLin, skyGrad);
-  let sunWarm = waterSrgbToLinear(vec3<f32>(1.0, 0.97, 0.88));
-  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.48) + sunWarm * (silkSheen + crispGlint);
-  let alpha = mix(0.88, 0.97, clamp(fresnel * 0.85 + foamRing * 0.45, 0.0, 1.0));
+  let skyGrad = clamp(reflDir.y * 0.75 + 0.25, 0.0, 1.0);
+  let skyEnv = mix(deepLin * 0.85, skyReflectLin, skyGrad);
+  let sunWarm = waterSrgbToLinear(vec3<f32>(1.0, 0.96, 0.84));
+  waterRgb = mix(waterRgb, skyEnv, fresnel * 0.62) + sunWarm * (silkSheen + crispGlint);
+  let alpha = mix(0.62, 0.9, clamp(depthFactor * 0.65 + fresnel * 0.65 + foamRing * 0.35, 0.0, 1.0));
   return vec4<f32>(waterRgb, alpha);
 }`;
 
@@ -1217,8 +1732,9 @@ export function buildCalmPondNode(options: DuckPondOptions): ReturnType<typeof w
   const calmWaves = options.reducedMotion
     ? [{ directionDeg: 0, wavelength: 4.0, amplitude: 0, steepness: 0 }]
     : [
-        { directionDeg: 35, wavelength: 1.45, amplitude: 0.0024, steepness: 0.08 },
-        { directionDeg: 118, wavelength: 0.95, amplitude: 0.0016, steepness: 0.06 }
+        { directionDeg: 35, wavelength: 1.15, amplitude: 0.0042, steepness: 0.14 },
+        { directionDeg: 118, wavelength: 0.72, amplitude: 0.0028, steepness: 0.12 },
+        { directionDeg: 215, wavelength: 0.48, amplitude: 0.0018, steepness: 0.1 }
       ];
   return world.water({
     id: options.id,
@@ -1231,14 +1747,14 @@ export function buildCalmPondNode(options: DuckPondOptions): ReturnType<typeof w
     },
     height: options.height ?? 0.014,
     optics: "sierra",
-    shallowColor: options.shallowColor ?? "#76E4F4",
-    deepColor: options.deepColor ?? "#2B94BC",
-    clarity: 1.38,
-    turbidity: 0.06,
-    sunGlint: 0.14,
-    windStrength: options.reducedMotion ? 0 : 0.22,
+    shallowColor: options.shallowColor ?? "#54D2E4",
+    deepColor: options.deepColor ?? "#15648E",
+    clarity: 1.95,
+    turbidity: 0.035,
+    sunGlint: 0.3,
+    windStrength: options.reducedMotion ? 0 : 0.32,
     waves: calmWaves,
-    foam: { shoreDepth: 0.06, crest: 0.99 },
+    foam: { shoreDepth: 0.045, crest: 0.995 },
     reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "ibl" },
     refraction: { low: false, medium: false, high: false, ultra: false },
     wake: false,

@@ -14,7 +14,9 @@ export type CraftTextureId =
   | "storybookBrickMasonry"
   | "quiltedStitch"
   | "clockAndGaugeDial"
-  | "glazedCeramicSpeckle";
+  | "glazedCeramicSpeckle"
+  | "meadowCloverGround"
+  | "cloudSilk";
 
 const SIZE = 256;
 const TAU = Math.PI * 2;
@@ -276,6 +278,52 @@ export function glazedCeramicSpeckleTexture(): AuraTextureRef {
   return tex;
 }
 
+/** 9. Organic sunlit storybook clover & moss meadow ground (mottled greens, warm earth variation, zero tile seams). */
+export function meadowCloverGroundTexture(): AuraTextureRef {
+  const cached = cache.get("meadowCloverGround");
+  if (cached) return cached;
+  const macro = makeSeamlessNoise(9103, 2.2);
+  const patch = makeSeamlessNoise(9209, 5.5);
+  const blades = makeSeamlessNoise(9311, 18.0);
+  const rng = seededRandom(9413);
+  const cloverDots = new Float32Array(SIZE * SIZE);
+  for (let i = 0; i < cloverDots.length; i += 1) {
+    const roll = rng();
+    cloverDots[i] = roll > 0.994 ? 0.065 : roll < 0.015 ? -0.055 : (roll - 0.5) * 0.022;
+  }
+  const tex = buildRgbaTexture("repeat", (u, v, ix, iy) => {
+    const m = macro(u, v);
+    const p = patch(u, v);
+    const b = blades(u, v);
+    const dot = cloverDots[iy * SIZE + ix] ?? 0;
+    const sunPatch = smoothstep(-0.25, 0.55, m * 0.65 + p * 0.35);
+    const lushShade = 0.855 + sunPatch * 0.14 + b * 0.045 + dot;
+    const warmR = lushShade * (0.955 + sunPatch * 0.055);
+    const richG = lushShade * (1.015 + sunPatch * 0.02);
+    const coolB = lushShade * (0.895 - sunPatch * 0.04);
+    return [warmR, richG, coolB, 1];
+  });
+  cache.set("meadowCloverGround", tex);
+  return tex;
+}
+
+/** 10. Soft iridescent silk-fleece cloud swirl texture for dreamy quilted cloud kingdoms. */
+export function cloudSilkTexture(): AuraTextureRef {
+  const cached = cache.get("cloudSilk");
+  if (cached) return cached;
+  const billow = makeSeamlessNoise(9511, 3.0);
+  const wisp = makeSeamlessNoise(9613, 8.5);
+  const tex = buildRgbaTexture("repeat", (u, v) => {
+    const b = billow(u, v);
+    const w = wisp(u, v);
+    const ridge = smoothstep(-0.3, 0.55, b * 0.72 + w * 0.28);
+    const lum = 0.91 + ridge * 0.085;
+    return [lum + ridge * 0.014, lum + 0.002, lum + (1 - ridge) * 0.026, 1];
+  });
+  cache.set("cloudSilk", tex);
+  return tex;
+}
+
 export function getCraftTexture(id: CraftTextureId): AuraTextureRef {
   switch (id) {
     case "feltBoucle":
@@ -294,5 +342,9 @@ export function getCraftTexture(id: CraftTextureId): AuraTextureRef {
       return clockAndGaugeDialTexture();
     case "glazedCeramicSpeckle":
       return glazedCeramicSpeckleTexture();
+    case "meadowCloverGround":
+      return meadowCloverGroundTexture();
+    case "cloudSilk":
+      return cloudSilkTexture();
   }
 }

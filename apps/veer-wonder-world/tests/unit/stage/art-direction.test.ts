@@ -121,9 +121,16 @@ describe("Wonder World 5.7.2 art direction (C-35)", () => {
 
     for (const worldId of WORLD_IDS) {
       const nodes = worldLookNodes(worldId).map((node) => node.toJSON());
-      const hasSky = nodes.some((node) => String(node.kind) === "sky");
+      const hasSky = nodes.some(
+        (node) =>
+          String(node.kind) === "sky" ||
+          ("userData" in node &&
+            typeof node.userData === "object" &&
+            node.userData !== null &&
+            "auraStylisedSky" in node.userData)
+      );
       if (WORLD_LOOKS[worldId].sky !== null) {
-        expect(hasSky, `${worldId} emits GPU stylized sky.gradient`).toBe(true);
+        expect(hasSky, `${worldId} emits GPU stylized sky.stylised or sky.gradient`).toBe(true);
       } else {
         expect(hasSky, `${worldId} interior omits sky`).toBe(false);
       }

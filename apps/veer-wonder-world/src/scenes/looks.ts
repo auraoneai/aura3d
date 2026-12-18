@@ -674,13 +674,13 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     contactShadows: { intensity: 0.58, length: 0.24 },
     sky: {
       style: "stylized",
-      zenith: "#1E1B4B",
-      mid: { color: "#3A3170", blend: [0.02, 0.28] },
-      horizon: "#705BA0",
-      ground: "#352A5E",
+      zenith: "#0B0E2E",
+      mid: { color: "#1E1A52", blend: [0.02, 0.34] },
+      horizon: "#463578",
+      ground: "#241D48",
       zenithBlend: [0.22, 0.62],
       groundBlend: [0, 0.24],
-      haze: { color: "#8B74B8", intensity: 0.24, falloff: 8.5 },
+      haze: { color: "#58448C", intensity: 0.22, falloff: 8.5 },
       sun: {
         elevationDeg: 22,
         azimuthDeg: -24,
@@ -728,14 +728,6 @@ export function lookAppOptions(
   }
   return looks.appOptions(WORLD_LOOKS[world].look);
 }
-
-const OUTDOOR_DAYTIME_SKY_HOURS: Readonly<Partial<Record<WorldId, number>>> = {
-  meadow: 10.8,
-  "music-garden": 10.6,
-  "peekaboo-barn": 9.8,
-  station: 11.2,
-  "learning-cloud": 11.5
-};
 
 function sunDirectionFromLook(spec: WorldLook): AuraVec3 {
   const azDeg = spec.overrides.sun?.azimuthDeg ?? 32;
@@ -831,32 +823,21 @@ export function worldLookNodes(
 
   if (!isSoftware && spec.sky !== null) {
     nodes.push(buildStorybookSkyNode(world, spec.sky));
-    const paintedHour = OUTDOOR_DAYTIME_SKY_HOURS[world];
-    if (paintedHour !== undefined) {
-      nodes.push(
-        sky.stylised({
-          name: `${world} painted cumulus sky`,
-          hour: paintedHour,
-          weather: "fair",
-          coverage: 0.28,
-          windSpeed: options.reducedMotion ? 0 : 4.2,
-          paint: 0.36
-        })
-      );
-    } else if (world === "starlight-cloud") {
+    if (world === "starlight-cloud") {
+      // Keep the raymarched aurora sphere inside `fog.near` (78m) so fog never washes it out.
       nodes.push(
         sky
           .aurora({
             name: "starlight-pastel-aurora",
             mode: "raymarched",
-            colors: ["#7CE8CC", "#B89CF8", "#F4A4D8"],
-            intensity: 0.85,
-            altitude: 105,
-            speed: options.reducedMotion ? 0 : 0.2,
-            groundTint: 0.08
+            colors: ["#52F5D0", "#9E82FF", "#FF8AD6"],
+            intensity: 1.95,
+            altitude: 50,
+            speed: options.reducedMotion ? 0 : 0.22,
+            groundTint: 0.14
           })
-          .rotation(0.28, Math.PI * 0.5, 0)
-          .scale(0.36)
+          .rotation(-0.02, 0.22, 0)
+          .scale(0.24)
       );
     }
   }

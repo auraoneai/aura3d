@@ -3,6 +3,7 @@ import {
   geometry,
   instances,
   lights,
+  material,
   primitives,
   world,
   type AuraColor,
@@ -13,15 +14,16 @@ import { type ComposePart, type ProceduralVec2, type ProceduralVec3 } from "@aur
 import {
   brushedMetalMat,
   buildIslandPlinthNode,
+  buildNightStarfieldNodes,
   cachedDioramaSpec,
   ceramicMat,
+  cloudSilkMat,
   composeGeometry,
   createDeterministicRng,
   cylinderSpec,
   dioramaGroup,
   ellipsoidSpec,
   extrudeContourSpec,
-  feltMat,
   instanceFeltMat,
   plushCloudMat,
   sculptCurvedLimb,
@@ -241,10 +243,10 @@ export function buildStarlightCloudDiorama(
   const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
-  const quiltedIslandMat = feltMat("#DDD2F6", {
+  const quiltedIslandMat = cloudSilkMat("#CBB8EE", {
     color: "#FFF2DC",
-    power: 2.3,
-    intensity: 0.36
+    power: 2.2,
+    intensity: 0.42
   });
 
   // 1. Quilted lavender-and-cream cloud island (`flatStageRadius: 3.6`, `y === 0.000` at center)
@@ -410,30 +412,121 @@ export function buildStarlightCloudDiorama(
     }
   });
 
-  // 5. Slow warm floating lullaby fireflies (pastel `sky.aurora` is paired in `looks.ts`)
+  // 5. Sparkling 3D starfield arc + luminous northern-lights aurora sweep across the midnight-indigo sky + lullaby fireflies
+  const auroraRibbonA = cachedDioramaSpec("starlight-aurora-sweep-teal", () =>
+    sculptCurvedLimb(
+      [
+        [-14.5, 3.8, -16.8],
+        [-7.5, 5.4, -16.2],
+        [-0.8, 4.4, -15.8],
+        [5.8, 5.9, -16.4],
+        [13.8, 4.3, -17.0]
+      ],
+      (t) => 0.42 + Math.sin(t * Math.PI) * 0.56,
+      { steps: 40, radialSegments: 12, profileScaleX: 1.0, profileScaleY: 0.36 }
+    )
+  );
+  const auroraRibbonB = cachedDioramaSpec("starlight-aurora-sweep-violet", () =>
+    sculptCurvedLimb(
+      [
+        [-13.5, 2.8, -17.2],
+        [-6.2, 4.2, -16.6],
+        [0.6, 3.5, -16.2],
+        [7.2, 4.8, -16.8],
+        [14.2, 3.2, -17.4]
+      ],
+      (t) => 0.34 + Math.sin(t * Math.PI) * 0.48,
+      { steps: 40, radialSegments: 12, profileScaleX: 1.0, profileScaleY: 0.34 }
+    )
+  );
+  const auroraRibbonC = cachedDioramaSpec("starlight-aurora-sweep-rose", () =>
+    sculptCurvedLimb(
+      [
+        [-10.8, 5.1, -17.5],
+        [-3.4, 6.4, -17.0],
+        [3.6, 5.5, -16.8],
+        [11.2, 6.6, -17.4]
+      ],
+      (t) => 0.28 + Math.sin(t * Math.PI) * 0.4,
+      { steps: 36, radialSegments: 10, profileScaleX: 1.0, profileScaleY: 0.32 }
+    )
+  );
+
+  nodes.push(
+    geometry.custom(auroraRibbonA, {
+      name: "starlight-aurora-curtain-teal",
+      material: material.standard({
+        color: "#4FF2CC",
+        roughness: 0.28,
+        opacity: 0.34,
+        alphaMode: "blend",
+        emissive: "#58F5D4",
+        emissiveIntensity: 0.095,
+        envMapIntensity: 0.1
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }),
+    geometry.custom(auroraRibbonB, {
+      name: "starlight-aurora-curtain-violet",
+      material: material.standard({
+        color: "#A484FF",
+        roughness: 0.28,
+        opacity: 0.32,
+        alphaMode: "blend",
+        emissive: "#BC96FF",
+        emissiveIntensity: 0.095,
+        envMapIntensity: 0.1
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }),
+    geometry.custom(auroraRibbonC, {
+      name: "starlight-aurora-curtain-rose",
+      material: material.standard({
+        color: "#F894D6",
+        roughness: 0.28,
+        opacity: 0.28,
+        alphaMode: "blend",
+        emissive: "#FFA6E0",
+        emissiveIntensity: 0.095,
+        envMapIntensity: 0.1
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }),
+    buildNightStarfieldNodes({
+      id: "starlight-cloud-sky-starfield",
+      seed: 8821,
+      count: 96,
+      arcBounds: { x: [-15.5, 15.5], y: [2.2, 9.2], z: [-18.0, -13.0] },
+      sizeRange: [0.055, 0.16]
+    })
+  );
+
   if (!ctx.reducedMotion) {
     nodes.push(
       world
         .fireflies({
           id: "starlight-cloud-fireflies",
           name: "starlight cloud lullaby fireflies",
-          count: 24,
-          area: [46, 10.5, 24],
+          count: 34,
+          area: [44, 10.5, 22],
           color: "#FFE89E",
-          baseFrequency: 0.5,
+          baseFrequency: 0.48,
           syncPulse: 0.42,
           pulseSharpness: 1.55,
-          position: [0, 0.9, -4.0]
+          position: [0, 1.0, -3.6]
         })
-        .scale(0.22),
+        .scale(0.24),
       effects.lightCone({
         name: "starlight-cloud-moon-shaft",
-        color: "#D8E4FF",
-        intensity: 0.12,
+        color: "#C8E0FF",
+        intensity: 0.2,
         position: [-2.2, 4.8, -5.2],
         direction: [0.3, -0.78, 0.54],
-        length: 6.4,
-        coneAngle: 0.42,
+        length: 6.6,
+        coneAngle: 0.44,
         softness: 0.94
       })
     );
@@ -465,7 +558,8 @@ export const starlightCloud: WorldDefinition = {
       at: [-3.35, 4.65, -8.1],
       yaw: 0.1,
       heightM: 0.96,
-      castShadow: false
+      castShadow: false,
+      replacedByDiorama: true
     },
     {
       kind: "model",
@@ -473,7 +567,8 @@ export const starlightCloud: WorldDefinition = {
       at: [3.45, 4.9, -8.4],
       yaw: -0.12,
       heightM: 1.04,
-      castShadow: false
+      castShadow: false,
+      replacedByDiorama: true
     },
     {
       kind: "model",
@@ -481,7 +576,8 @@ export const starlightCloud: WorldDefinition = {
       at: [-0.85, 5.2, -11.2],
       yaw: 0.06,
       heightM: 1.32,
-      castShadow: false
+      castShadow: false,
+      replacedByDiorama: true
     },
     {
       kind: "model",

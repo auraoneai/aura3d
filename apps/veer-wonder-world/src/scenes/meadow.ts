@@ -13,7 +13,10 @@ import {
   archStoneBridge,
   buildAnimatedBrookNode,
   buildBackdropHillNode,
+  buildHorizonCumulusBankNodes,
   buildIslandPlinthNode,
+  buildLushStorybookGrassNodes,
+  buildStorybookWildflowerBedNodes,
   buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   clayMat,
@@ -23,16 +26,14 @@ import {
   createDeterministicRng,
   createIslandPlinthHeightSampler,
   ellipsoidSpec,
-  feltMat,
   gentleBreezeWind,
   instanceClayMat,
   instanceStoneMat,
   instanceWoodMat,
-  plushCloudMat,
+  meadowFloorMat,
   ribbonAlongSpline,
   roundedBoxSpec,
   sculptCurvedLimb,
-  sculptFbmOrganicPuffs,
   splitInstancePlacements,
   srgbHexToLinearRgba,
   type AuraInstanceInput
@@ -65,33 +66,6 @@ const BROOK_CHANNEL_2D: readonly (readonly [number, number])[] = [
 ];
 
 const BROOK_SPLINE_3D: readonly ProceduralVec3[] = BROOK_CHANNEL_2D.map(([x, z]) => [x, -0.012, z]);
-
-function buildSculptedCloudNode(id: string, at: Vec3, scale = 1): AuraNodeBuilder<AuraSceneNode> {
-  const puffMat = plushCloudMat("#FFFDF9", { color: "#FFEBD2", power: 2.4, intensity: 0.28 });
-  const spec = cachedDioramaSpec("meadow-cumulus-puff", () => {
-    const built = sculptFbmOrganicPuffs(
-      [
-        { position: [0, 0, 0], scale: [1.58, 0.88, 1.04] },
-        { position: [-0.72, -0.08, 0.06], scale: [1.12, 0.72, 0.88] },
-        { position: [0.74, -0.06, -0.04], scale: [1.16, 0.76, 0.9] },
-        { position: [0.08, 0.28, 0.02], scale: [0.95, 0.68, 0.82] }
-      ],
-      { seed: 117, amplitude: 0.026, frequency: 2.4 }
-    );
-    return built.geometry;
-  });
-
-  return geometry
-    .custom(spec, {
-      name: id,
-      material: puffMat,
-      castShadow: false,
-      receiveShadow: false
-    })
-    .position(at[0], at[1], at[2])
-    .scale(scale)
-    .runtime({ id, tags: ["diorama", "cloud"], mutable: true });
-}
 
 export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   const rng = createDeterministicRng(0x51a7e1);
@@ -147,12 +121,12 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     return best;
   };
 
-  // 1. Sculpted felt clover-green island plinth (strictly y = 0.000 inside r <= 3.75m)
+  // 1. Sculpted organic clover-green island plinth (strictly y = 0.000 inside r <= 3.75m)
   //    with a carved creek channel in the outer mid-ground for the animated brook.
   nodes.push(
     buildIslandPlinthNode({
       name: "meadow felt island plinth",
-      material: feltMat("#7FBC6B"),
+      material: meadowFloorMat("#74B65E"),
       ...meadowPlinthSpec
     }),
     primitives.cylinder({
@@ -169,40 +143,40 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   nodes.push(
     buildBackdropHillNode({
       name: "meadow west hill",
-      material: feltMat("#8CC875", false),
+      material: meadowFloorMat("#82C26A", false),
       ...meadowWestHill
     }),
     buildBackdropHillNode({
       name: "meadow center hill",
-      material: feltMat("#76B364", false),
+      material: meadowFloorMat("#6BA856", false),
       ...meadowCenterHill
     }),
     buildBackdropHillNode({
       name: "meadow east hill",
-      material: feltMat("#95CE7D", false),
+      material: meadowFloorMat("#8CC872", false),
       ...meadowEastHill
     })
   );
 
-  // 3. Winding animated storybook brook + pebble banks + arched timber-and-cobble footbridge
+  // 3. Winding crystal-clear animated storybook brook + submerged river stones + arched footbridge
   nodes.push(
     ribbonAlongSpline({
       name: "meadow creek sandy bed",
-      points: BROOK_CHANNEL_2D.map(([x, z]): ProceduralVec3 => [x, -0.14, z]),
-      halfWidthBottom: 0.72,
-      halfWidthTop: 0.64,
+      points: BROOK_CHANNEL_2D.map(([x, z]): ProceduralVec3 => [x, -0.15, z]),
+      halfWidthBottom: 0.78,
+      halfWidthTop: 0.68,
       height: 0.03,
       baseY: -0.04,
       segments: 48,
-      material: clayMat("#DFCAA6", false)
+      material: clayMat("#C9AE82", false)
     }),
     buildAnimatedBrookNode({
       name: "meadow babbling brook surface",
       points: BROOK_SPLINE_3D,
-      halfWidth: 0.6,
-      segments: 52,
-      shallowColor: "#7CE6F8",
-      deepColor: "#2A8EC2",
+      halfWidth: 0.62,
+      segments: 56,
+      shallowColor: "#5CE0EC",
+      deepColor: "#146B96",
       reducedMotion: ctx.reducedMotion
     }),
     archStoneBridge({
@@ -490,141 +464,152 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     })
   );
 
-  // 7. Soft drifting sculpted cumulus clouds
-  const cloudSpecs: readonly {
-    readonly id: string;
-    readonly at: Vec3;
-    readonly scale: number;
-    readonly amp: number;
-    readonly speed: number;
-    readonly phase: number;
-  }[] = [
-    { id: "meadow-cloud-drift-1", at: [-4.2, 4.5, -8.8], scale: 1.05, amp: 0.42, speed: 0.18, phase: 0.2 },
-    { id: "meadow-cloud-drift-2", at: [0.8, 5.1, -10.4], scale: 1.22, amp: 0.5, speed: 0.14, phase: 1.7 },
-    { id: "meadow-cloud-drift-3", at: [4.6, 4.4, -8.6], scale: 0.96, amp: 0.38, speed: 0.2, phase: 3.1 }
-  ];
-
   const animated: WorldAnimatedNodeSpec[] = [];
-  for (const c of cloudSpecs) {
-    nodes.push(buildSculptedCloudNode(c.id, c.at, c.scale));
-    animated.push({
-      id: c.id,
-      restPosition: c.at,
-      sample: (t) => ({
-        position: [
-          c.at[0] + Math.sin(t * c.speed + c.phase) * c.amp,
-          c.at[1] + Math.cos(t * c.speed * 0.7 + c.phase) * 0.06,
-          c.at[2]
-        ]
-      })
-    });
-  }
 
-  // 8. Aura3D 6.4.1 living meadow diorama: ground-hugging pastel grass, rear-hill wildflowers,
-  //    spring botanical sakura/birch storybook trees, gentle drifting petals & slow butterflies.
+  // 7. Aura3D 6.4.1 Pixar-storybook living meadow: 1-draw WebGPU+WebGL2 lush swaying clover grass
+  //    carpeting foreground/banks/hills, botanical wildflower beds, full-canopy hero `world.tree`
+  //    oaks/aspens/bushes casting leafy dappled shadows, gentle butterflies & sunlit pollen motes.
   nodes.push(
-    world.grass({
-      id: "meadow-living-grass",
-      name: "meadow living pastel grass",
-      bounds: { min: [-9.4, -7.0], max: [9.4, 4.0] },
-      bladeHeight: [0.09, 0.17],
-      bladeWidth: 0.026,
-      tipColor: "#BCE694",
-      density: { low: 0, medium: 7, high: 12, ultra: 16 },
-      radius: { low: 8, medium: 14, high: 18, ultra: 20 },
-      heightAt: samplePlinthY,
-      exclude: [
-        { kind: "circle", center: [0, 0], radius: 4.05 },
-        { kind: "circle", center: [-4.6, 0.1], radius: 1.45 },
-        { kind: "circle", center: [4.6, 0.1], radius: 1.45 },
-        ...BROOK_CHANNEL_2D.map(([bx, bz]) => ({
-          kind: "circle" as const,
-          center: [bx, bz] as const,
-          radius: 1.15
-        })),
-        { kind: "circle", center: [-4.2, 2.6], radius: 0.95 },
-        { kind: "circle", center: [0.2, 2.62], radius: 0.95 },
-        { kind: "circle", center: [4.4, 2.6], radius: 0.95 }
+    buildHorizonCumulusBankNodes({
+      id: "meadow-pixar-horizon-clouds",
+      seed: 1117,
+      clouds: [
+        { position: [-9.2, 5.2, -18.5], scale: [1.45, 0.92, 0.85] },
+        { position: [-2.2, 5.7, -21.0], scale: [1.75, 1.0, 0.9] },
+        { position: [6.8, 5.1, -19.2], scale: [1.55, 0.94, 0.85] },
+        { position: [14.5, 4.6, -20.5], scale: [1.35, 0.86, 0.8] }
       ]
     }),
-    world
-      .flowerMeadow({
-        id: "meadow-hill-wildflowers",
-        name: "meadow rear hill wildflower meadow",
-        originX: 0,
-        originZ: -10.4 / 0.28,
-        worldExtent: 15.5 / 0.28,
-        seed: 1019,
-        windStrength: ctx.reducedMotion ? 0 : 0.16,
-        heightAt: (lx, lz) => sampleBackdropY(lx * 0.28, lz * 0.28) / 0.28
-      })
-      .scale(0.28),
+    buildLushStorybookGrassNodes({
+      id: "meadow-living-grass-carpet",
+      seed: 1017,
+      count: 1950,
+      bounds: { min: [-12.5, -10.8], max: [12.5, 4.4] },
+      heightAt: sampleBackdropY,
+      excludeCircles: [
+        { center: [0, 0.15], radius: 2.05 },
+        { center: [-1.88, -3.5], radius: 1.05 },
+        { center: [-4.6, 0.1], radius: 1.05 },
+        { center: [4.6, 0.1], radius: 1.05 }
+      ],
+      excludePolyline: {
+        points: BROOK_CHANNEL_2D,
+        halfWidth: 0.72
+      },
+      rootColor: "#3D8232",
+      midColor: "#6EC24D",
+      tipColor: "#C4F278",
+      scaleRange: [0.85, 1.55],
+      reducedMotion: ctx.reducedMotion
+    }),
+    buildStorybookWildflowerBedNodes({
+      id: "meadow-botanical-wildflowers",
+      seed: 1019,
+      heightAt: sampleBackdropY,
+      clusters: [
+        { center: [-3.4, -2.55], radius: 1.1, count: 28 },
+        { center: [3.35, -2.65], radius: 1.15, count: 30 },
+        { center: [-4.5, 1.65], radius: 1.25, count: 26 },
+        { center: [4.45, 1.55], radius: 1.25, count: 26 },
+        { center: [-0.25, -4.95], radius: 1.2, count: 26 },
+        { center: [2.65, -4.75], radius: 1.15, count: 24 },
+        { center: [-5.8, -5.2], radius: 1.5, count: 26 },
+        { center: [5.6, -4.9], radius: 1.5, count: 26 },
+        { center: [-2.8, 2.35], radius: 0.95, count: 18 },
+        { center: [2.9, 2.35], radius: 0.95, count: 18 }
+      ],
+      palette: ["#FFFDF8", "#FFE668", "#FFA6C4", "#D8BEFA", "#FFD082", "#9CD8FF"],
+      reducedMotion: ctx.reducedMotion
+    }),
     ...buildStorybookWorldTreeNodes({
-      id: "meadow-oak-grove",
+      id: "meadow-hero-oak-grove",
       species: "oak",
       season: "spring",
-      age: 0.58,
+      age: 0.64,
       seed: 1021,
+      castShadow: true,
       reducedMotion: ctx.reducedMotion,
       placements: [
-        { position: [-7.2, sampleBackdropY(-7.2, -7.8) - 0.08, -7.8], rotationY: 0.4, scale: 0.46 },
-        { position: [7.4, sampleBackdropY(7.4, -7.6) - 0.08, -7.6], rotationY: 2.3, scale: 0.44 }
+        { position: [-4.15, sampleBackdropY(-4.15, -3.7) - 0.05, -3.7], rotationY: 0.45, scale: 0.37 },
+        { position: [4.25, sampleBackdropY(4.25, -3.85) - 0.05, -3.85], rotationY: 2.35, scale: 0.35 },
+        { position: [-7.4, sampleBackdropY(-7.4, -7.8) - 0.08, -7.8], rotationY: 1.2, scale: 0.5 },
+        { position: [7.6, sampleBackdropY(7.6, -7.6) - 0.08, -7.6], rotationY: 3.1, scale: 0.48 }
       ]
     }),
     ...buildStorybookWorldTreeNodes({
-      id: "meadow-aspen-grove",
+      id: "meadow-blossom-aspen-grove",
       species: "aspen",
       season: "spring",
       age: 0.62,
       seed: 1029,
+      castShadow: true,
+      fruitColor: "#FFB6D0",
       reducedMotion: ctx.reducedMotion,
       placements: [
-        { position: [0.9, sampleBackdropY(0.9, -10.0) - 0.08, -10.0], rotationY: 1.1, scale: 0.48 }
+        { position: [0.55, sampleBackdropY(0.55, -5.35) - 0.06, -5.35], rotationY: 1.1, scale: 0.42 },
+        { position: [-3.2, sampleBackdropY(-3.2, -9.8) - 0.08, -9.8], rotationY: 2.2, scale: 0.5 },
+        { position: [3.6, sampleBackdropY(3.6, -9.5) - 0.08, -9.5], rotationY: 0.6, scale: 0.48 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "meadow-botanical-shrubs",
+      species: "bush",
+      season: "summer",
+      age: 0.58,
+      seed: 1037,
+      castShadow: true,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-3.35, sampleBackdropY(-3.35, -2.55) - 0.02, -2.55], rotationY: 0.5, scale: 0.34 },
+        { position: [3.35, sampleBackdropY(3.35, -2.65) - 0.02, -2.65], rotationY: 1.8, scale: 0.32 },
+        { position: [-4.55, sampleBackdropY(-4.55, 1.85) - 0.02, 1.85], rotationY: 2.4, scale: 0.3 },
+        { position: [4.6, sampleBackdropY(4.6, 1.8) - 0.02, 1.8], rotationY: 0.9, scale: 0.28 }
       ]
     })
   );
 
   if (!ctx.reducedMotion) {
     nodes.push(
-      world
-        .leaves({
-          id: "meadow-drifting-petals",
-          name: "meadow gentle drifting sakura petals",
-          preset: "sakura",
-          count: 16,
-          windTurbulence: 0.28,
-          swirlRadius: 12.5,
-          height: 8.2,
-          position: [0, 0.7, -6.2]
-        })
-        .scale(0.38),
       world.flock({
         id: "meadow-storybook-butterflies",
         name: "meadow slow pastel butterflies",
         preset: "butterflies",
-        count: 12,
+        count: 14,
         maxSpeed: 1.1,
         wingFlapSpeed: 4.6,
-        bounds: { min: [-6.0, 1.4, -6.2], max: [6.0, 3.0, -2.6] }
+        bounds: { min: [-5.8, 1.25, -5.8], max: [5.8, 2.9, -1.8] }
       }),
+      world
+        .fireflies({
+          id: "meadow-sunlit-pollen",
+          name: "meadow warm sunlit pollen motes",
+          count: 18,
+          area: [38, 8.5, 22],
+          color: "#FFF4C4",
+          baseFrequency: 0.42,
+          syncPulse: 0.35,
+          pulseSharpness: 1.4,
+          position: [0, 1.0, -3.5]
+        })
+        .scale(0.24),
       effects.lightCone({
         name: "meadow-canopy-sunbeam-west",
         color: "#FFF1CA",
-        intensity: 0.14,
+        intensity: 0.16,
         position: [-3.1, 4.4, -4.6],
         direction: [0.34, -0.84, 0.42],
         length: 6.2,
-        coneAngle: 0.36,
+        coneAngle: 0.38,
         softness: 0.92
       }),
       effects.lightCone({
         name: "meadow-canopy-sunbeam-east",
         color: "#FFF3D2",
-        intensity: 0.12,
+        intensity: 0.14,
         position: [2.8, 4.5, -4.8],
         direction: [0.28, -0.86, 0.42],
         length: 6.0,
-        coneAngle: 0.34,
+        coneAngle: 0.36,
         softness: 0.92
       })
     );
@@ -638,28 +623,29 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
 }
 
 /**
- * Sunny Meadow — felt clover island, animated crystal brook with arched cobble
- * & timber footbridge, stepping-stone flower path, split-rail cedar fence,
- * single-draw multi-petal swaying wildflowers, and drifting cumulus clouds.
+ * Sunny Meadow — organic clover island, lush 1-draw swaying grass carpet,
+ * botanical spring oaks/aspens/shrubs, crystal-clear shimmering brook with
+ * arched cobble & timber footbridge, stepping-stone flower path, split-rail
+ * cedar fence, and painted cumulus sky.
  */
 export const meadow: WorldDefinition = {
   id: "meadow",
   workingTitle: "Momo Meadow",
-  ground: { color: "#7FBC6B", size: 70 },
+  ground: { color: "#74B65E", size: 70 },
   musicBed: "meadowBed",
   buildDiorama: meadowScene,
   dressing: [
-    { kind: "model", key: "tree", at: [-3.9, 0, -3.5], yaw: 0.3, heightM: 2.65 },
-    { kind: "model", key: "tree", at: [4.0, 0, -3.7], yaw: -0.42, heightM: 2.45 },
-    { kind: "model", key: "tree", at: [0.45, 0, -5.1], yaw: 0.85, heightM: 2.95 },
-    { kind: "model", key: "bush", at: [-3.25, 0, -2.55], yaw: 0.5, heightM: 0.68 },
-    { kind: "model", key: "bush", at: [3.25, 0, -2.65], yaw: -0.6, heightM: 0.64 },
-    { kind: "model", key: "bush", at: [-4.45, 0, 1.8], yaw: 1.1, heightM: 0.6 },
+    { kind: "model", key: "tree", at: [-3.9, 0, -3.5], yaw: 0.3, heightM: 2.65, replacedByDiorama: true },
+    { kind: "model", key: "tree", at: [4.0, 0, -3.7], yaw: -0.42, heightM: 2.45, replacedByDiorama: true },
+    { kind: "model", key: "tree", at: [0.45, 0, -5.1], yaw: 0.85, heightM: 2.95, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [-3.25, 0, -2.55], yaw: 0.5, heightM: 0.68, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [3.25, 0, -2.65], yaw: -0.6, heightM: 0.64, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [-4.45, 0, 1.8], yaw: 1.1, heightM: 0.6, replacedByDiorama: true },
     { kind: "model", key: "flower", at: [-3.08, 0, 1.55], yaw: 0.2, heightM: 0.42 },
     { kind: "model", key: "flower", at: [3.12, 0, 1.48], yaw: -0.4, heightM: 0.42 },
     { kind: "model", key: "flower", at: [-2.35, 0, -2.85], yaw: 0.7, heightM: 0.4 },
     { kind: "model", key: "flower", at: [2.45, 0, -2.85], yaw: -0.8, heightM: 0.4 },
-    { kind: "model", key: "cloud", at: [-2.8, 4.35, -7.4], yaw: 0.1, heightM: 0.92, castShadow: false },
-    { kind: "model", key: "cloud", at: [3.1, 4.75, -8.1], yaw: -0.15, heightM: 1.05, castShadow: false }
+    { kind: "model", key: "cloud", at: [-2.8, 4.35, -7.4], yaw: 0.1, heightM: 0.92, castShadow: false, replacedByDiorama: true },
+    { kind: "model", key: "cloud", at: [3.1, 4.75, -8.1], yaw: -0.15, heightM: 1.05, castShadow: false, replacedByDiorama: true }
   ]
 };

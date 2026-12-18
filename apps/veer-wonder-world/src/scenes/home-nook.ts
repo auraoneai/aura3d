@@ -4,6 +4,7 @@ import {
   instances,
   lights,
   primitives,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode,
@@ -13,11 +14,11 @@ import { path2d, type ComposePart, type ProceduralVec2, type ProceduralVec3 } fr
 import {
   brushedMetalMat,
   buildPleatedCurtainPanel,
+  buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   ceramicMat,
   clayMat,
   clearcoatPaintMat,
-  clearGlassMat,
   clockDialMat,
   composeGeometry,
   coneSpec,
@@ -28,6 +29,7 @@ import {
   fabricMat,
   feltMat,
   instanceWoodMat,
+  lowGlareWindowGlassMat,
   roundedBoxSpec,
   sculptCurvedLimb,
   sculptFbmOrganicPuffs,
@@ -44,7 +46,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 const DADO_MOLDING_PROFILE = path2d()
@@ -385,16 +388,16 @@ export function homeNookScene(
     available: () => false
   }
 ): WorldDioramaSlice {
-  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
-  // 1. Honey-oak plank floor (flush top at y = 0.000) + bevelled room plinth
+  // 1. Rich honey-caramel oak plank floor (flush top at y = 0.000) + bevelled room plinth
   nodes.push(
     primitives.box({
       name: "nook subfloor plinth",
       size: [22.8, 0.26, 11.4],
       position: [0, -0.15, 0.4],
-      material: woodMat("#B98452", false),
+      material: woodMat("#A67242", false),
       castShadow: false,
       receiveShadow: true
     })
@@ -402,7 +405,7 @@ export function homeNookScene(
 
   const plankTransforms: AuraTransformSpec[] = [];
   const plankColors: AuraColor[] = [];
-  const oakTones: readonly AuraColor[] = ["#DCA974", "#D39E68", "#E3B27E", "#CCA070", "#DAA56F"];
+  const oakTones: readonly AuraColor[] = ["#D29458", "#C4844A", "#DA9F64", "#BC7E45", "#CC8E52"];
   const plankCount = 50;
   const plankWidth = 0.46;
   for (let i = 0; i < plankCount; i += 1) {
@@ -427,10 +430,10 @@ export function homeNookScene(
   // 2. Cozy braided concentric rug rings (wafer-thin <= 0.011m so active stage floor stays flat at y ≈ 0)
   nodes.push(...buildBraidedConcentricRugNodes());
 
-  // 3. Cream-plaster walls + baseboard, dado rail, wainscoting panels & crown mouldings
-  const wallPlaster = clayMat("#FAF0DF", false);
-  const wainscotCream = clayMat("#EFE1CA", false);
-  const trimWood = woodMat("#DFC7A7", false);
+  // 3. Warm buttercream plaster walls + rich honey-oak baseboard, dado rail, wainscoting & crown cornice
+  const wallPlaster = clayMat("#F5E6CE", false);
+  const wainscotCream = clayMat("#EAD7BA", false);
+  const trimWood = woodMat("#C99B6B", false);
 
   nodes.push(
     primitives.box({
@@ -631,7 +634,7 @@ export function homeNookScene(
     geometry
       .custom(backdropDiscSpec, {
         name: "home-nook-outside-backdrop",
-        material: warmPracticalGlowMat("#8ECEFF", "#B4DFFF", 0.42),
+        material: warmPracticalGlowMat("#62B8FA", "#8ED2FF", 0.52),
         castShadow: false,
         receiveShadow: false
       })
@@ -640,17 +643,31 @@ export function homeNookScene(
     geometry
       .custom(gardenShrubSpec, {
         name: "nook exterior garden hedgerow",
-        material: feltMat("#88C67A", false),
+        material: feltMat("#6EB860", false),
         castShadow: false,
         receiveShadow: false
       })
       .position(-1.2, 1.18, -5.28),
+    ...buildStorybookWorldTreeNodes({
+      id: "nook-window-exterior-garden-trees",
+      species: "oak",
+      season: "spring",
+      age: 0.58,
+      seed: 6103,
+      castShadow: false,
+      fruitColor: "#FFB4CC",
+      reducedMotion: _ctx.reducedMotion,
+      placements: [
+        { position: [-1.85, 0.85, -5.45], rotationY: 0.4, scale: 0.28 },
+        { position: [-0.45, 0.8, -5.52], rotationY: 2.1, scale: 0.26 }
+      ]
+    }),
     buildOutdoorWindowFlowerBox(),
     primitives.box({
       name: "nook honey oak window sill",
       size: [2.42, 0.08, 0.34],
       position: [-1.2, 0.95, -4.2],
-      material: woodMat("#CFA06E"),
+      material: woodMat("#C69360"),
       castShadow: true,
       receiveShadow: true
     }),
@@ -658,7 +675,7 @@ export function homeNookScene(
       name: "nook window clear glass pane",
       size: [2.06, 1.96, 0.02],
       position: [-1.2, 1.95, -4.34],
-      material: clearGlassMat("#EAF7FF"),
+      material: lowGlareWindowGlassMat("#EAF7FF"),
       castShadow: false,
       receiveShadow: false
     }),
@@ -827,14 +844,27 @@ export function homeNookScene(
     nodes.push(
       effects.lightCone({
         name: "home-nook-window-beam",
-        color: "#FFEAC0",
-        intensity: 0.19,
+        color: "#FFE6AE",
+        intensity: 0.28,
         position: [-1.2, 2.55, -4.15],
         direction: [0.24, -0.56, 0.79],
-        length: 5.0,
-        coneAngle: 0.46,
+        length: 5.4,
+        coneAngle: 0.48,
         softness: 0.9
-      })
+      }),
+      world
+        .fireflies({
+          id: "home-nook-sunbeam-motes",
+          name: "nook sunlit dust motes",
+          count: 14,
+          area: [24, 7.5, 16],
+          color: "#FFF4CC",
+          baseFrequency: 0.36,
+          syncPulse: 0.28,
+          pulseSharpness: 1.35,
+          position: [-0.8, 1.1, -2.4]
+        })
+        .scale(0.2)
     );
   }
 
@@ -955,18 +985,6 @@ export function homeNookScene(
     return sculptOrganicLathe(profile, { segments: 24 });
   });
 
-  const indoorFoliageSpec = cachedDioramaSpec("home-nook-potted-foliage", () => {
-    const built = sculptFbmOrganicPuffs(
-      [
-        { position: [0, 0.5, 0], scale: [0.24, 0.19, 0.24] },
-        { position: [0.13, 0.66, 0.05], scale: [0.19, 0.16, 0.19] },
-        { position: [-0.12, 0.62, -0.04], scale: [0.18, 0.15, 0.18] }
-      ],
-      { seed: 734, amplitude: 0.016, frequency: 3.0 }
-    );
-    return built.geometry;
-  });
-
   nodes.push(
     dioramaGroup(
       "nook wooden toy shelf",
@@ -1038,16 +1056,20 @@ export function homeNookScene(
           material: clayMat("#D47E5A"),
           castShadow: true,
           receiveShadow: true
-        }),
-        geometry.custom(indoorFoliageSpec, {
-          name: "nook plant leaf cluster",
-          material: feltMat("#7BB976"),
-          castShadow: true,
-          receiveShadow: true
         })
       ],
       { position: [-4.15, 0, -2.55] }
-    )
+    ),
+    ...buildStorybookWorldTreeNodes({
+      id: "nook-botanical-potted-ficus",
+      species: "bush",
+      season: "summer",
+      age: 0.56,
+      seed: 6119,
+      castShadow: true,
+      reducedMotion: _ctx.reducedMotion,
+      placements: [{ position: [-4.15, 0.28, -2.55], rotationY: 0.45, scale: 0.34 }]
+    })
   );
 
   return {
@@ -1058,16 +1080,15 @@ export function homeNookScene(
 }
 
 /**
- * Home Nook — honey-oak plank floor, cozy braided concentric rug rings,
+ * Home Nook — warm honey-oak plank floor, cozy braided concentric rug rings,
  * baseboard, dado & crown cornice mouldings, arched sunlit garden window with
- * outdoor flower-box, pleated `parametricSurface` curtains & soft afternoon
- * `effects.lightCone`, carved wooden wall clock (`clockAndGaugeDial`), turned
- * floor lamp (`lights.point`), framed pastel reliefs, and toy cubby shelf.
+ * botanical trees outside & outdoor flower-box, velvet curtains, warm afternoon
+ * sunbeam, carved wall clock, turned floor lamp, and botanical potted tree.
  */
 export const homeNook: WorldDefinition = {
   id: "home-nook",
   workingTitle: "Home Nook",
-  ground: { color: "#DCA974", size: 40 },
+  ground: { color: "#D29458", size: 40 },
   musicBed: "homeBed",
   buildDiorama: homeNookScene,
   dressing: [
@@ -1104,7 +1125,8 @@ export const homeNook: WorldDefinition = {
       kind: "model",
       key: "bush",
       at: [-4.15, 0.38, -2.55],
-      heightM: 0.72
+      heightM: 0.72,
+      replacedByDiorama: true
     }
   ]
 };

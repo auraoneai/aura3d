@@ -1,7 +1,9 @@
 import {
+  effects,
   geometry,
   instances,
   primitives,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode
@@ -9,9 +11,11 @@ import {
 import { type ComposePart, type ProceduralVec2, type ProceduralVec3 } from "@aura3d/engine/procedural";
 import {
   brushedMetalMat,
+  buildHorizonCumulusBankNodes,
   buildIslandPlinthNode,
   cachedDioramaSpec,
   ceramicMat,
+  cloudSilkMat,
   composeGeometry,
   createDeterministicRng,
   cylinderSpec,
@@ -19,7 +23,6 @@ import {
   ellipsoidSpec,
   extrudeContourSpec,
   fabricMat,
-  feltMat,
   instanceFeltMat,
   lacquerMat,
   pastelRainbowRibbons,
@@ -35,7 +38,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 function starPolygon2D(outerR: number, innerR: number, points = 5): readonly ProceduralVec2[] {
@@ -207,15 +211,17 @@ function buildStarPrismMobile(
   ).runtime({ id, tags: ["diorama", "mobile"], mutable: true });
 }
 
-export function learningCloudScene(_ctx?: WorldDioramaContext): WorldDioramaSlice {
+export function learningCloudScene(
+  ctx: WorldDioramaContext = { reducedMotion: false, available: () => false }
+): WorldDioramaSlice {
   const rng = createDeterministicRng(0x636c6f75);
-  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
-  const cloudIslandMat = feltMat("#9BB8FA", {
-    color: "#FFC6EB",
-    power: 2.3,
-    intensity: 0.38
+  const cloudIslandMat = cloudSilkMat("#C8D8FF", {
+    color: "#FFE6F6",
+    power: 2.2,
+    intensity: 0.42
   });
 
   // 1. Sculpted plush quilted cloud-island floor (`y = 0.000` inside `r <= 3.75m`)
@@ -258,12 +264,12 @@ export function learningCloudScene(_ctx?: WorldDioramaContext): WorldDioramaSlic
 
   const billowInstances: AuraInstanceInput[] = [];
   const billowPalette: readonly AuraColor[] = [
-    "#DCE6FF",
-    "#E4DAFF",
-    "#FCE0F2",
-    "#D4EBFF"
+    "#FFFDFD",
+    "#F6F0FF",
+    "#FFF2F9",
+    "#ECF6FF"
   ];
-  const billowCount = 18;
+  const billowCount = 24;
   for (let i = 0; i < billowCount; i += 1) {
     const angle = (i / billowCount) * Math.PI * 2 + 0.12;
     const isFront = Math.sin(angle) > 0.42;
@@ -459,6 +465,57 @@ export function learningCloudScene(_ctx?: WorldDioramaContext): WorldDioramaSlic
     });
   });
 
+  nodes.push(
+    buildHorizonCumulusBankNodes({
+      id: "learning-cloud-horizon-cumulus",
+      seed: 6817,
+      tint: "#FFF9FE",
+      clouds: [
+        { position: [-10.5, 4.4, -18.5], scale: [1.75, 1.05, 0.9] },
+        { position: [-2.8, 5.2, -21.0], scale: [1.9, 1.08, 0.95] },
+        { position: [5.4, 4.8, -19.8], scale: [1.7, 1.02, 0.9] },
+        { position: [12.5, 4.2, -18.2], scale: [1.55, 0.95, 0.85] }
+      ]
+    })
+  );
+
+  if (!ctx.reducedMotion) {
+    nodes.push(
+      world
+        .fireflies({
+          id: "learning-cloud-stardust",
+          name: "learning cloud golden rainbow stardust",
+          count: 24,
+          area: [44, 10.0, 22],
+          color: "#FFF2B8",
+          baseFrequency: 0.45,
+          syncPulse: 0.38,
+          pulseSharpness: 1.5,
+          position: [0, 1.35, -4.5]
+        })
+        .scale(0.22),
+      world.flock({
+        id: "learning-cloud-butterflies",
+        name: "learning cloud pastel butterflies",
+        preset: "butterflies",
+        count: 10,
+        maxSpeed: 1.0,
+        wingFlapSpeed: 4.4,
+        bounds: { min: [-5.6, 1.6, -5.8], max: [5.6, 3.2, -2.2] }
+      }),
+      effects.lightCone({
+        name: "learning-cloud-rainbow-sunbeam",
+        color: "#FFF4DC",
+        intensity: 0.14,
+        position: [-2.2, 4.9, -5.4],
+        direction: [0.28, -0.82, 0.49],
+        length: 6.4,
+        coneAngle: 0.4,
+        softness: 0.92
+      })
+    );
+  }
+
   return {
     nodes,
     animated,
@@ -509,8 +566,8 @@ export const learningCloud: WorldDefinition = {
       castShadow: false,
       replacedByDiorama: true
     },
-    { kind: "model", key: "cloud", at: [-3.2, 4.65, -7.8], yaw: 0.1, heightM: 0.96, castShadow: false },
-    { kind: "model", key: "cloud", at: [3.3, 4.95, -8.2], yaw: -0.12, heightM: 1.04, castShadow: false },
-    { kind: "model", key: "cloud", at: [-1.1, 5.25, -11.4], yaw: 0.06, heightM: 1.38, castShadow: false }
+    { kind: "model", key: "cloud", at: [-3.2, 4.65, -7.8], yaw: 0.1, heightM: 0.96, castShadow: false, replacedByDiorama: true },
+    { kind: "model", key: "cloud", at: [3.3, 4.95, -8.2], yaw: -0.12, heightM: 1.04, castShadow: false, replacedByDiorama: true },
+    { kind: "model", key: "cloud", at: [-1.1, 5.25, -11.4], yaw: 0.06, heightM: 1.38, castShadow: false, replacedByDiorama: true }
   ]
 };

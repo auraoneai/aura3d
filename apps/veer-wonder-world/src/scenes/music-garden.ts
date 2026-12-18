@@ -15,7 +15,10 @@ import {
   brushedMetalMat,
   buildBackdropHillNode,
   buildCalmPondNode,
+  buildHorizonCumulusBankNodes,
   buildIslandPlinthNode,
+  buildLushStorybookGrassNodes,
+  buildStorybookWildflowerBedNodes,
   buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   ceramicMat,
@@ -28,12 +31,12 @@ import {
   dioramaGroup,
   ellipsoidSpec,
   extrudeContourSpec,
-  feltMat,
   gentleBreezeWind,
   instanceClayMat,
   instanceSatinMat,
   instanceStoneMat,
   lacquerMat,
+  meadowFloorMat,
   pergolaTrellis,
   ribbonAlongSpline,
   roundedBoxSpec,
@@ -210,11 +213,11 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     return best;
   };
 
-  // 1. Seafoam felt island plinth (strictly y = 0.000 inside r <= 3.75m) + recessed lotus pond basin
+  // 1. Seafoam clover island plinth (strictly y = 0.000 inside r <= 3.75m) + recessed lotus pond basin
   nodes.push(
     buildIslandPlinthNode({
       name: "music garden seafoam island plinth",
-      material: feltMat("#84C6A8"),
+      material: meadowFloorMat("#74BE9A"),
       ...gardenPlinthSpec
     }),
     primitives.cylinder({
@@ -240,17 +243,17 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   nodes.push(
     buildBackdropHillNode({
       name: "music garden left hill",
-      material: feltMat("#92D0B4", false),
+      material: meadowFloorMat("#82C8A4", false),
       ...gardenLeftHill
     }),
     buildBackdropHillNode({
       name: "music garden center hill",
-      material: feltMat("#78BA9C", false),
+      material: meadowFloorMat("#68B08C", false),
       ...gardenCenterHill
     }),
     buildBackdropHillNode({
       name: "music garden right hill",
-      material: feltMat("#92D0B4", false),
+      material: meadowFloorMat("#82C8A4", false),
       ...gardenRightHill
     })
   );
@@ -635,54 +638,73 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     })
   );
 
-  // 9. Aura3D 6.4.1 living music garden: ground-hugging seafoam grass, rear-hill wildflowers,
-  //    spring sakura/birch groves, drifting petals, gentle butterflies & warm fireflies.
+  // 9. Aura3D 6.4.1 Pixar-storybook music garden: 1-draw WebGPU+WebGL2 swaying emerald-mint grass,
+  //    pastel wildflower beds, full-canopy blossom oaks/birches/shrubs, butterflies & chime fireflies.
   nodes.push(
-    world.grass({
-      id: "music-garden-living-grass",
-      name: "music garden living pastel grass",
-      bounds: { min: [-9.2, -7.0], max: [9.2, 4.0] },
-      bladeHeight: [0.09, 0.16],
-      bladeWidth: 0.026,
-      tipColor: "#BCEAD2",
-      density: { low: 0, medium: 7, high: 12, ultra: 15 },
-      radius: { low: 8, medium: 14, high: 18, ultra: 20 },
-      heightAt: samplePlinthY,
-      exclude: [
-        { kind: "circle", center: [0, 0], radius: 4.15 },
-        { kind: "circle", center: [-4.6, 0.1], radius: 1.45 },
-        { kind: "circle", center: [4.6, 0.1], radius: 1.45 },
-        { kind: "circle", center: LOTUS_POND_CENTER, radius: LOTUS_POND_RADIUS + 0.55 },
-        { kind: "circle", center: [0, -4.6], radius: 3.1 },
+    buildHorizonCumulusBankNodes({
+      id: "music-garden-pixar-horizon-clouds",
+      seed: 3117,
+      clouds: [
+        { position: [-8.6, 5.4, -18.6], scale: [1.45, 0.92, 0.85] },
+        { position: [1.2, 5.8, -21.0], scale: [1.75, 0.98, 0.9] },
+        { position: [9.4, 5.2, -19.2], scale: [1.5, 0.9, 0.85] }
+      ]
+    }),
+    buildLushStorybookGrassNodes({
+      id: "music-garden-living-grass-carpet",
+      seed: 3023,
+      count: 1750,
+      bounds: { min: [-12.0, -10.4], max: [12.0, 4.2] },
+      heightAt: sampleBackdropY,
+      excludeCircles: [
+        { center: [0, 0.05], radius: 2.15 },
+        { center: [0, -3.55], radius: 2.65 },
+        { center: LOTUS_POND_CENTER, radius: LOTUS_POND_RADIUS + 0.35 },
+        { center: [-4.6, 0.1], radius: 1.05 },
+        { center: [4.6, 0.1], radius: 1.05 },
         ...STOMP_PAD_SPECS.map((pad) => ({
-          kind: "circle" as const,
           center: [pad.at[0], pad.at[2]] as const,
           radius: 0.72
         }))
-      ]
+      ],
+      rootColor: "#358460",
+      midColor: "#62BA8E",
+      tipColor: "#BCEFD0",
+      palette: ["#D8F6E6", "#C4ECD6", "#E2F9EC", "#B4E4CC"],
+      scaleRange: [0.82, 1.48],
+      reducedMotion: ctx.reducedMotion
     }),
-    world
-      .flowerMeadow({
-        id: "music-garden-hill-wildflowers",
-        name: "music garden rear hill wildflower meadow",
-        originX: 0,
-        originZ: -10.5 / 0.28,
-        worldExtent: 15.0 / 0.28,
-        seed: 3029,
-        windStrength: ctx.reducedMotion ? 0 : 0.16,
-        heightAt: (lx, lz) => sampleBackdropY(lx * 0.28, lz * 0.28) / 0.28
-      })
-      .scale(0.28),
+    buildStorybookWildflowerBedNodes({
+      id: "music-garden-botanical-wildflowers",
+      seed: 3029,
+      heightAt: sampleBackdropY,
+      clusters: [
+        { center: [-4.1, 1.75], radius: 1.25, count: 28 },
+        { center: [4.1, 1.75], radius: 1.25, count: 28 },
+        { center: [-5.1, -3.2], radius: 1.3, count: 26 },
+        { center: [5.1, -3.2], radius: 1.3, count: 26 },
+        { center: [-2.85, 2.35], radius: 0.95, count: 20 },
+        { center: [2.85, 2.35], radius: 0.95, count: 20 },
+        { center: [-6.0, -5.8], radius: 1.5, count: 24 },
+        { center: [6.0, -5.8], radius: 1.5, count: 24 }
+      ],
+      palette: ["#FFA4C6", "#FDE078", "#CCAFFA", "#FFFDF8", "#9AD2FA", "#96E4BE"],
+      reducedMotion: ctx.reducedMotion
+    }),
     ...buildStorybookWorldTreeNodes({
-      id: "music-garden-oak-grove",
+      id: "music-garden-hero-oak-grove",
       species: "oak",
       season: "spring",
-      age: 0.58,
+      age: 0.62,
       seed: 3037,
+      castShadow: true,
+      fruitColor: "#FFB2CC",
       reducedMotion: ctx.reducedMotion,
       placements: [
-        { position: [-7.0, sampleBackdropY(-7.0, -8.2) - 0.08, -8.2], rotationY: 0.7, scale: 0.45 },
-        { position: [7.0, sampleBackdropY(7.0, -8.2) - 0.08, -8.2], rotationY: 2.1, scale: 0.45 }
+        { position: [-4.35, sampleBackdropY(-4.35, -3.75) - 0.04, -3.75], rotationY: 0.55, scale: 0.36 },
+        { position: [4.35, sampleBackdropY(4.35, -3.75) - 0.04, -3.75], rotationY: 2.25, scale: 0.36 },
+        { position: [-7.2, sampleBackdropY(-7.2, -8.2) - 0.08, -8.2], rotationY: 1.1, scale: 0.48 },
+        { position: [7.2, sampleBackdropY(7.2, -8.2) - 0.08, -8.2], rotationY: 2.6, scale: 0.48 }
       ]
     }),
     ...buildStorybookWorldTreeNodes({
@@ -691,53 +713,58 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       season: "spring",
       age: 0.6,
       seed: 3041,
+      castShadow: true,
+      fruitColor: "#FFE498",
       reducedMotion: ctx.reducedMotion,
       placements: [
-        { position: [0.0, sampleBackdropY(0.0, -10.1) - 0.08, -10.1], rotationY: 1.4, scale: 0.47 }
+        { position: [0.0, sampleBackdropY(0.0, -9.9) - 0.08, -9.9], rotationY: 1.4, scale: 0.48 },
+        { position: [-3.5, sampleBackdropY(-3.5, -9.6) - 0.08, -9.6], rotationY: 0.6, scale: 0.44 },
+        { position: [3.5, sampleBackdropY(3.5, -9.6) - 0.08, -9.6], rotationY: 2.1, scale: 0.44 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "music-garden-flowering-shrubs",
+      species: "bush",
+      season: "summer",
+      age: 0.56,
+      seed: 3049,
+      castShadow: true,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-3.75, sampleBackdropY(-3.75, -2.35) - 0.02, -2.35], rotationY: 0.3, scale: 0.3 },
+        { position: [3.75, sampleBackdropY(3.75, -2.35) - 0.02, -2.35], rotationY: 1.7, scale: 0.3 }
       ]
     })
   );
 
   if (!ctx.reducedMotion) {
     nodes.push(
-      world
-        .leaves({
-          id: "music-garden-drifting-petals",
-          name: "music garden gentle drifting petals",
-          preset: "sakura",
-          count: 14,
-          windTurbulence: 0.26,
-          swirlRadius: 11.8,
-          height: 8.0,
-          position: [0, 0.75, -6.2]
-        })
-        .scale(0.36),
       world.flock({
         id: "music-garden-butterflies",
         name: "music garden slow pastel butterflies",
         preset: "butterflies",
-        count: 10,
+        count: 12,
         maxSpeed: 1.05,
         wingFlapSpeed: 4.5,
-        bounds: { min: [-5.8, 1.45, -6.0], max: [5.8, 3.1, -2.6] }
+        bounds: { min: [-5.6, 1.35, -5.8], max: [5.6, 3.0, -2.0] }
       }),
       world
         .fireflies({
           id: "music-garden-fireflies",
           name: "music garden warm chime fireflies",
-          count: 20,
+          count: 22,
           area: [42, 9.5, 20],
           color: "#FFE89E",
           baseFrequency: 0.55,
           syncPulse: 0.45,
           pulseSharpness: 1.6,
-          position: [0, 0.85, -4.8]
+          position: [0, 0.9, -4.4]
         })
         .scale(0.22),
       effects.lightCone({
         name: "music-garden-pergola-sunbeam",
         color: "#FFF2D0",
-        intensity: 0.13,
+        intensity: 0.16,
         position: [-1.4, 3.85, -5.0],
         direction: [0.36, -0.78, 0.51],
         length: 6.2,
@@ -755,15 +782,15 @@ export function musicGardenScene(ctx: WorldDioramaContext): WorldDioramaSlice {
 }
 
 /**
- * Music Garden — seafoam felt island, terraced stone amphitheater rim,
- * turned-column wooden pergola with climbing ivy garlands, animated lotus pond
- * with 3D lotus blossoms on lily pads, 18 bevelled lacquered piano keys, 5
- * pastel `stompStone` pads, and a sculpted brass chime arch.
+ * Music Garden — seafoam clover island, lush 1-draw swaying emerald grass,
+ * spring blossom botanical oaks & birches, terraced stone amphitheater rim,
+ * pergola with climbing ivy, crystal lotus pond, 18 lacquered piano keys, 5
+ * pastel `stompStone` pads, and sculpted brass chime arch.
  */
 export const musicGarden: WorldDefinition = {
   id: "music-garden",
   workingTitle: "Lulu Music Garden",
-  ground: { color: "#84C6A8", size: 70 },
+  ground: { color: "#74BE9A", size: 70 },
   musicBed: "gardenBed",
   buildDiorama: musicGardenScene,
   dressing: [
@@ -775,10 +802,10 @@ export const musicGarden: WorldDefinition = {
       heightM: 0.18,
       tint: pad.color
     })),
-    { kind: "model", key: "tree", at: [-4.25, 0, -3.7], yaw: 0.4, heightM: 2.55 },
-    { kind: "model", key: "tree", at: [4.25, 0, -3.7], yaw: -0.4, heightM: 2.55 },
-    { kind: "model", key: "bush", at: [-3.65, 0, -2.25], yaw: 0.3, heightM: 0.64 },
-    { kind: "model", key: "bush", at: [3.65, 0, -2.25], yaw: -0.3, heightM: 0.64 },
+    { kind: "model", key: "tree", at: [-4.25, 0, -3.7], yaw: 0.4, heightM: 2.55, replacedByDiorama: true },
+    { kind: "model", key: "tree", at: [4.25, 0, -3.7], yaw: -0.4, heightM: 2.55, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [-3.65, 0, -2.25], yaw: 0.3, heightM: 0.64, replacedByDiorama: true },
+    { kind: "model", key: "bush", at: [3.65, 0, -2.25], yaw: -0.3, heightM: 0.64, replacedByDiorama: true },
     { kind: "model", key: "flower", at: [-3.25, 0, 1.55], yaw: 0.2, heightM: 0.44 },
     { kind: "model", key: "flower", at: [3.25, 0, 1.55], yaw: -0.2, heightM: 0.44 }
   ]

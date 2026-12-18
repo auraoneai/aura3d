@@ -52,6 +52,12 @@ export interface DressingModel {
   readonly yaw?: number;
   readonly tint?: string;
   readonly castShadow?: boolean;
+  /**
+   * When true, the declarative entry remains inspectable in `WORLDS[id].dressing`
+   * (e.g. for `worldDressingKeys` & layout tests) while botanical `world.tree`
+   * or `sky.stylised` diorama elements render in its place.
+   */
+  readonly replacedByDiorama?: boolean;
 }
 
 /** A single primitive (ground details, hills, walls, rugs). `at` is its centre. */
@@ -335,6 +341,7 @@ export function buildWorldNodes(
       nodes.push(instancesNode(item, `${id}:${item.name}`, reducedMotion));
       return;
     }
+    if (item.replacedByDiorama) return;
     const heightM = item.heightM ?? defaultHeightM(item.key);
     const radialDist = Math.hypot(item.at[0], item.at[2]);
     const mobileSkipShadow =

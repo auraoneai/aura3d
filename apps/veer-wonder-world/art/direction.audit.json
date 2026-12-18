@@ -1,10 +1,10 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/veer-wonder-world/art/direction.ts",
-  "sourceSha256": "7eacd31ed3f8556dfc7ee0c4ba979b28f25c2c8ce1c40f5956cb9102792bfcff",
+  "sourceSha256": "4e67e5531822b65b014c76e6cdeb93637819a7472c72575c434ea502d791107c",
   "id": "wonder-world",
   "genre": "maze-arcade",
-  "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+  "signatureEffect": "Warm Pixar-storybook miniature diorama lighting on Aura3D 6.4.1: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, volumetric painted cumulus sky.stylised domes and pastel sky.aurora night curtains, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS + VSM shadows, botanical world.tree groves, lush single-draw wind-swayed clover meadows, shimmering crystal world.water, tactile velvet/furShells/subsurface/soapBubble/realisticEye rigs, close-range contact shadows, calm live-texture flipbook bursts, and syllable-envelope articulated procedural puppetry with zero vignette.",
   "palette": {
     "primary": [
       "#FBF6EC",
@@ -49,10 +49,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "meadow painted cumulus sky",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "meadow felt island plinth",
@@ -130,118 +126,44 @@
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "meadow-cloud-drift-1",
+            "node": "meadow-pixar-horizon-clouds",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "meadow-cloud-drift-2",
+            "node": "meadow-living-grass-carpet",
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "meadow-cloud-drift-3",
+            "node": "meadow-botanical-wildflowers",
             "practical": false
           },
           {
-            "node": "meadow-oak-grove-bark",
+            "node": "meadow-hero-oak-grove-bark",
             "practical": false
           },
           {
-            "node": "meadow-oak-grove-leaves",
+            "node": "meadow-hero-oak-grove-leaves",
             "practical": false
           },
           {
-            "node": "meadow-aspen-grove-bark",
+            "node": "meadow-blossom-aspen-grove-bark",
             "practical": false
           },
           {
-            "node": "meadow-aspen-grove-leaves",
+            "node": "meadow-blossom-aspen-grove-leaves",
             "practical": false
           },
           {
-            "node": "meadow:dressing-0-dressing0-0",
+            "node": "meadow-blossom-aspen-grove-canopy-accents",
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "meadow:dressing-0-dressing1-1",
+            "node": "meadow-botanical-shrubs-bark",
             "practical": false
           },
           {
-            "name": "lacquer",
-            "node": "meadow:dressing-0-dressing2-2",
-            "practical": false
-          },
-          {
-            "node": "meadow:dressing-1-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-1-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "meadow:dressing-1-dressing2-2",
-            "practical": false
-          },
-          {
-            "node": "meadow:dressing-2-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-2-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "meadow:dressing-2-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-3-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "meadow:dressing-3-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "meadow:dressing-3-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-4-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "meadow:dressing-4-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "meadow:dressing-4-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-5-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "meadow:dressing-5-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "meadow:dressing-5-dressing2-2",
+            "node": "meadow-botanical-shrubs-leaves",
             "practical": false
           },
           {
@@ -298,26 +220,6 @@
           {
             "name": "glazed ceramic",
             "node": "meadow:dressing-9-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-10-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "meadow:dressing-10-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "meadow:dressing-11-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "meadow:dressing-11-dressing1-1",
             "practical": false
           },
           {
@@ -459,10 +361,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "music-garden painted cumulus sky",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "music garden seafoam island plinth",
@@ -626,11 +524,28 @@
             "practical": false
           },
           {
-            "node": "music-garden-oak-grove-bark",
+            "node": "music-garden-pixar-horizon-clouds",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "node": "music-garden-oak-grove-leaves",
+            "node": "music-garden-living-grass-carpet",
+            "practical": false
+          },
+          {
+            "node": "music-garden-botanical-wildflowers",
+            "practical": false
+          },
+          {
+            "node": "music-garden-hero-oak-grove-bark",
+            "practical": false
+          },
+          {
+            "node": "music-garden-hero-oak-grove-leaves",
+            "practical": false
+          },
+          {
+            "node": "music-garden-hero-oak-grove-canopy-accents",
             "practical": false
           },
           {
@@ -639,6 +554,18 @@
           },
           {
             "node": "music-garden-aspen-grove-leaves",
+            "practical": false
+          },
+          {
+            "node": "music-garden-aspen-grove-canopy-accents",
+            "practical": false
+          },
+          {
+            "node": "music-garden-flowering-shrubs-bark",
+            "practical": false
+          },
+          {
+            "node": "music-garden-flowering-shrubs-leaves",
             "practical": false
           },
           {
@@ -689,62 +616,6 @@
           {
             "name": "glazed ceramic",
             "node": "music-garden:dressing-4-dressing1-1",
-            "practical": false
-          },
-          {
-            "node": "music-garden:dressing-5-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "music-garden:dressing-5-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "music-garden:dressing-5-dressing2-2",
-            "practical": false
-          },
-          {
-            "node": "music-garden:dressing-6-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "music-garden:dressing-6-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "music-garden:dressing-6-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "music-garden:dressing-7-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "music-garden:dressing-7-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "music-garden:dressing-7-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "music-garden:dressing-8-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "music-garden:dressing-8-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "music-garden:dressing-8-dressing2-2",
             "practical": false
           },
           {
@@ -946,10 +817,6 @@
         "models": [],
         "materials": [
           {
-            "node": "peekaboo-barn painted cumulus sky",
-            "practical": false
-          },
-          {
             "name": "felt",
             "node": "barn golden pasture island plinth",
             "practical": false
@@ -990,7 +857,7 @@
             "practical": false
           },
           {
-            "name": "clearcoat paint",
+            "name": "galvanized zinc",
             "node": "barn silo dome roof",
             "practical": false
           },
@@ -1064,13 +931,36 @@
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "barn-cloud-drift-1",
+            "node": "barn-pixar-horizon-clouds",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "barn-cloud-drift-2",
+            "node": "barn-living-pasture-grass",
+            "practical": false
+          },
+          {
+            "node": "barn-pasture-buttercups",
+            "practical": false
+          },
+          {
+            "node": "barn-apple-orchard-oaks-bark",
+            "practical": false
+          },
+          {
+            "node": "barn-apple-orchard-oaks-leaves",
+            "practical": false
+          },
+          {
+            "node": "barn-apple-orchard-oaks-canopy-accents",
+            "practical": false
+          },
+          {
+            "node": "barn-orchard-bushes-bark",
+            "practical": false
+          },
+          {
+            "node": "barn-orchard-bushes-leaves",
             "practical": false
           },
           {
@@ -1093,48 +983,6 @@
             "practical": false
           },
           {
-            "node": "peekaboo-barn:dressing-1-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "peekaboo-barn:dressing-1-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "peekaboo-barn:dressing-1-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "peekaboo-barn:dressing-2-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "peekaboo-barn:dressing-2-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "peekaboo-barn:dressing-2-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "peekaboo-barn:dressing-3-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "peekaboo-barn:dressing-3-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "peekaboo-barn:dressing-3-dressing2-2",
-            "practical": false
-          },
-          {
             "name": "matte clay",
             "node": "peekaboo-barn:dressing-4-dressing0-0",
             "practical": false
@@ -1146,16 +994,6 @@
           {
             "name": "glazed ceramic",
             "node": "peekaboo-barn:dressing-4-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "peekaboo-barn:dressing-5-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "peekaboo-barn:dressing-5-dressing1-1",
             "practical": false
           },
           {
@@ -1406,10 +1244,6 @@
         "models": [],
         "materials": [
           {
-            "node": "station painted cumulus sky",
-            "practical": false
-          },
-          {
             "name": "felt",
             "node": "station sage island plinth",
             "practical": false
@@ -1559,17 +1393,40 @@
             "practical": false
           },
           {
-            "node": "station hillside pine crowns",
+            "node": "station-pixar-horizon-clouds",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "station-cloud-drift-1",
+            "node": "station-alpine-meadow-grass",
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "station-cloud-drift-2",
+            "node": "station-alpine-wildflowers",
+            "practical": false
+          },
+          {
+            "node": "station-alpine-pines-bark",
+            "practical": false
+          },
+          {
+            "node": "station-alpine-pines-leaves",
+            "practical": false
+          },
+          {
+            "node": "station-valley-oaks-bark",
+            "practical": false
+          },
+          {
+            "node": "station-valley-oaks-leaves",
+            "practical": false
+          },
+          {
+            "node": "station-trackside-bushes-bark",
+            "practical": false
+          },
+          {
+            "node": "station-trackside-bushes-leaves",
             "practical": false
           },
           {
@@ -1618,72 +1475,6 @@
           {
             "name": "brushed metal",
             "node": "station:dressing-1-dressing3-3",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "station:dressing-2-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "station:dressing-2-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "station:dressing-2-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "station:dressing-3-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "station:dressing-3-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "station:dressing-3-dressing2-2",
-            "practical": false
-          },
-          {
-            "node": "station:dressing-4-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "station:dressing-4-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "station:dressing-4-dressing2-2",
-            "practical": false
-          },
-          {
-            "node": "station:dressing-5-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "station:dressing-5-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "station:dressing-5-dressing2-2",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "station:dressing-6-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "station:dressing-6-dressing1-1",
             "practical": false
           },
           {
@@ -1978,10 +1769,6 @@
         "models": [],
         "materials": [
           {
-            "node": "learning-cloud painted cumulus sky",
-            "practical": false
-          },
-          {
             "name": "felt",
             "node": "learning cloud plush quilted island",
             "practical": false
@@ -2165,33 +1952,8 @@
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "learning-cloud:dressing-3-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "learning-cloud:dressing-3-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "learning-cloud:dressing-4-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "learning-cloud:dressing-4-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "learning-cloud:dressing-5-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "learning-cloud:dressing-5-dressing1-1",
+            "node": "learning-cloud-horizon-cumulus",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
@@ -2553,12 +2315,24 @@
           },
           {
             "node": "home-nook-outside-backdrop",
-            "emissiveIntensity": 0.42,
+            "emissiveIntensity": 0.52,
             "practical": true
           },
           {
             "name": "felt",
             "node": "nook exterior garden hedgerow",
+            "practical": false
+          },
+          {
+            "node": "nook-window-exterior-garden-trees-bark",
+            "practical": false
+          },
+          {
+            "node": "nook-window-exterior-garden-trees-leaves",
+            "practical": false
+          },
+          {
+            "node": "nook-window-exterior-garden-trees-canopy-accents",
             "practical": false
           },
           {
@@ -2703,8 +2477,11 @@
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "nook plant leaf cluster",
+            "node": "nook-botanical-potted-ficus-bark",
+            "practical": false
+          },
+          {
+            "node": "nook-botanical-potted-ficus-leaves",
             "practical": false
           },
           {
@@ -2738,20 +2515,6 @@
           {
             "name": "glazed ceramic",
             "node": "home-nook:dressing-3-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "home-nook:dressing-4-dressing0-0",
-            "practical": false
-          },
-          {
-            "node": "home-nook:dressing-4-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "lacquer",
-            "node": "home-nook:dressing-4-dressing2-2",
             "practical": false
           },
           {
@@ -3048,11 +2811,22 @@
           },
           {
             "node": "nursery-window-night-backdrop",
-            "emissiveIntensity": 0.36,
-            "practical": true
+            "emissiveIntensity": 0.09,
+            "practical": false
           },
           {
-            "node": "nursery-window-pastel-aurora-dome",
+            "node": "nursery-window-aurora-teal",
+            "emissiveIntensity": 0.095,
+            "practical": false
+          },
+          {
+            "node": "nursery-window-aurora-violet",
+            "emissiveIntensity": 0.095,
+            "practical": false
+          },
+          {
+            "node": "nursery-window-starfield",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
@@ -3627,33 +3401,23 @@
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "starlight-cloud:dressing-0-dressing0-0",
+            "node": "starlight-aurora-curtain-teal",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "matte clay",
-            "node": "starlight-cloud:dressing-0-dressing1-1",
+            "node": "starlight-aurora-curtain-violet",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "felt",
-            "node": "starlight-cloud:dressing-1-dressing0-0",
+            "node": "starlight-aurora-curtain-rose",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
-            "name": "matte clay",
-            "node": "starlight-cloud:dressing-1-dressing1-1",
-            "practical": false
-          },
-          {
-            "name": "felt",
-            "node": "starlight-cloud:dressing-2-dressing0-0",
-            "practical": false
-          },
-          {
-            "name": "matte clay",
-            "node": "starlight-cloud:dressing-2-dressing1-1",
+            "node": "starlight-cloud-sky-starfield",
+            "emissiveIntensity": 0.095,
             "practical": false
           },
           {
@@ -4195,7 +3959,7 @@
         "variants": 1
       }
     ],
-    "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+    "signatureEffect": "Warm Pixar-storybook miniature diorama lighting on Aura3D 6.4.1: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, volumetric painted cumulus sky.stylised domes and pastel sky.aurora night curtains, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS + VSM shadows, botanical world.tree groves, lush single-draw wind-swayed clover meadows, shimmering crystal world.water, tactile velvet/furShells/subsurface/soapBubble/realisticEye rigs, close-range contact shadows, calm live-texture flipbook bursts, and syllable-envelope articulated procedural puppetry with zero vignette.",
     "criticalCategories": [
       "environment_world",
       "material_quality",
