@@ -11,17 +11,16 @@
  * env constants), so one warm page can serve preview and full renders interchangeably.
  */
 
+import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
+import type { Writable, Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { quantizeToonBand } from "@aura3d/engine/renderer";
-// WS-2.3: the ffmpeg encoder is a Node-only entry point. These render scripts run under Node, so this
-// is the correct import; the browser barrel no longer carries `node:` builtins.
-import { createFfmpegFrameEncoderAdapter } from "@aura3d/engine/media-node";
 import type { Page } from "@playwright/test";
-import type { EpisodeDocument } from "../src/episode-document.js";
+import type { DialogueLine, DialogueTrack, EpisodeDocument } from "../src/episode-document.js";
 
 export interface RenderProfile {
   readonly width: number;
@@ -255,13 +254,418 @@ export async function compositeCaptionPng(png: Uint8Array, text: string, width: 
   return new Uint8Array(out);
 }
 
+/** Resolve an ffmpeg-family binary (`ffmpeg` / `ffprobe`), preferring bundled packages, else PATH. */
+export function resolveFfBinary(name: "ffmpeg" | "ffprobe"): string {
+  const require = createRequire(import.meta.url);
+  if (name === "ffmpeg") {
+    try {
+      const installer = require("@ffmpeg-installer/ffmpeg") as { path?: string };
+      if (installer.path && existsSync(installer.path)) return installer.path;
+    } catch {
+      /* fall through */
+    }
+    try {
+      const ffmpegStatic = require("ffmpeg-static") as string | { default?: string };
+      const p = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic.default;
+      if (p && existsSync(p)) return p;
+    } catch {
+      /* fall through */
+    }
+  }
+  return name;
+}
+
+export interface StreamingFfmpegPipeOptions {
+  readonly width: number;
+  readonly height: number;
+  readonly fps: number;
+  readonly outPath: string;
+  readonly format: "mp4" | "webm";
+  readonly alpha?: boolean;
+  readonly crf?: number;
+  readonly inputCodec?: "png" | "mjpeg";
+  readonly ffmpegPath?: string;
+}
+
+export interface StreamingFfmpegPipeResult {
+  readonly outPath: string;
+  readonly bytes: number;
+  readonly frameCount: number;
+}
+
+export interface StreamingFfmpegPipe {
+  readonly outPath: string;
+  readonly format: "mp4" | "webm";
+  readonly alpha: boolean;
+  writeFrame(imageBytes: Uint8Array | Buffer): Promise<void>;
+  finalize(): Promise<StreamingFfmpegPipeResult>;
+  abort(): void;
+}
+
+/**
+ * O(1)-RAM streaming FFmpeg `image2pipe` video encoder with stdin backpressure (`drain`).
+ * Supports H.264 `yuv420p` (`mp4`, `+faststart`), VP9 `yuv420p` (`webm`), and VP9 `yuva420p`
+ * (`webm` with `alpha: true`).
+ */
+export function createStreamingFfmpegPipe(opts: StreamingFfmpegPipeOptions): StreamingFfmpegPipe {
+  const width = Math.max(2, Math.floor(opts.width));
+  const height = Math.max(2, Math.floor(opts.height));
+  const fps = Math.max(1, Number.isFinite(opts.fps) ? opts.fps : 30);
+  const alpha = Boolean(opts.alpha) && opts.format === "webm";
+  const inputCodec = alpha ? "png" : opts.inputCodec ?? "png";
+  const outPath = resolve(opts.outPath);
+  mkdirSync(dirname(outPath), { recursive: true });
+
+  const evenW = width % 2 === 0 ? width : width - 1;
+  const evenH = height % 2 === 0 ? height : height - 1;
+  const scaleFilter =
+    evenW !== width || evenH !== height ? ["-vf", `scale=${evenW}:${evenH}`] : [];
+
+  const codecArgs: string[] =
+    opts.format === "mp4"
+      ? [
+          ...scaleFilter,
+          "-c:v",
+          "libx264",
+          "-pix_fmt",
+          "yuv420p",
+          "-preset",
+          "medium",
+          "-crf",
+          String(opts.crf ?? 18),
+          "-movflags",
+          "+faststart",
+          "-an",
+          outPath
+        ]
+      : alpha
+        ? [
+            ...scaleFilter,
+            "-c:v",
+            "libvpx-vp9",
+            "-pix_fmt",
+            "yuva420p",
+            "-auto-alt-ref",
+            "0",
+            "-crf",
+            String(opts.crf ?? 24),
+            "-b:v",
+            "0",
+            "-deadline",
+            "good",
+            "-cpu-used",
+            "4",
+            "-an",
+            outPath
+          ]
+        : [
+            ...scaleFilter,
+            "-c:v",
+            "libvpx-vp9",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            String(opts.crf ?? 28),
+            "-b:v",
+            "0",
+            "-deadline",
+            "good",
+            "-cpu-used",
+            "4",
+            "-an",
+            outPath
+          ];
+
+  const args = [
+    "-y",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-f",
+    "image2pipe",
+    "-c:v",
+    inputCodec,
+    "-framerate",
+    String(fps),
+    "-i",
+    "-",
+    ...codecArgs
+  ];
+
+  const bin = opts.ffmpegPath ?? resolveFfBinary("ffmpeg");
+  const child = spawn(bin, args, {
+    stdio: ["pipe", "ignore", "pipe"]
+  }) as ChildProcessByStdio<Writable, null, Readable>;
+
+  const stderrChunks: Buffer[] = [];
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderrChunks.push(chunk);
+  });
+
+  let spawnErr: Error | null = null;
+  let exitCode: number | null = null;
+  let exitSignal: NodeJS.Signals | null = null;
+  let exited = false;
+  let frameCount = 0;
+  let finalized = false;
+
+  const exitPromise = new Promise<void>((res) => {
+    child.on("error", (err) => {
+      spawnErr = err;
+      exited = true;
+      res();
+    });
+    child.on("close", (code, signal) => {
+      exitCode = code;
+      exitSignal = signal;
+      exited = true;
+      res();
+    });
+  });
+
+  const stderrText = (): string => Buffer.concat(stderrChunks).toString("utf8").trim();
+
+  return {
+    outPath,
+    format: opts.format,
+    alpha,
+    async writeFrame(imageBytes: Uint8Array | Buffer): Promise<void> {
+      if (finalized) throw new Error(`StreamingFfmpegPipe(${outPath}): already finalized.`);
+      if (spawnErr) throw spawnErr;
+      if (exited) {
+        throw new Error(`ffmpeg exited early (code=${exitCode}, signal=${exitSignal}): ${stderrText()}`);
+      }
+      const buf = Buffer.isBuffer(imageBytes)
+        ? imageBytes
+        : Buffer.from(imageBytes.buffer, imageBytes.byteOffset, imageBytes.byteLength);
+      frameCount += 1;
+      const canContinue = child.stdin.write(buf);
+      if (!canContinue) {
+        await new Promise<void>((res, rej) => {
+          const onDrain = (): void => {
+            cleanup();
+            res();
+          };
+          const onError = (err: Error): void => {
+            cleanup();
+            rej(err);
+          };
+          const onClose = (): void => {
+            cleanup();
+            if (spawnErr) rej(spawnErr);
+            else if (exitCode && exitCode !== 0) rej(new Error(`ffmpeg exited (code=${exitCode}): ${stderrText()}`));
+            else res();
+          };
+          const cleanup = (): void => {
+            child.stdin.off("drain", onDrain);
+            child.stdin.off("error", onError);
+            child.off("close", onClose);
+          };
+          child.stdin.once("drain", onDrain);
+          child.stdin.once("error", onError);
+          child.once("close", onClose);
+        });
+      }
+    },
+    async finalize(): Promise<StreamingFfmpegPipeResult> {
+      if (finalized) {
+        const bytes = existsSync(outPath) ? statSync(outPath).size : 0;
+        return { outPath, bytes, frameCount };
+      }
+      finalized = true;
+      if (!exited && !child.stdin.destroyed && !child.stdin.writableEnded) {
+        child.stdin.end();
+      }
+      await exitPromise;
+      if (spawnErr) throw spawnErr;
+      if (exitCode !== 0) {
+        throw new Error(
+          `ffmpeg image2pipe failed (format=${opts.format}, code=${exitCode}, signal=${exitSignal}): ${stderrText()}`
+        );
+      }
+      if (!existsSync(outPath)) {
+        throw new Error(`ffmpeg finished cleanly but output file is missing: ${outPath}`);
+      }
+      const bytes = statSync(outPath).size;
+      if (bytes <= 0) {
+        throw new Error(`ffmpeg produced 0-byte output: ${outPath}`);
+      }
+      return { outPath, bytes, frameCount };
+    },
+    abort(): void {
+      finalized = true;
+      try {
+        if (!child.stdin.destroyed) child.stdin.destroy();
+      } catch {}
+      try {
+        if (!exited) child.kill("SIGKILL");
+      } catch {}
+    }
+  };
+}
+
+function formatCaptionTime(seconds: number, decimalSep: "." | ","): string {
+  const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const totalMs = Math.round(safe * 1000);
+  const ms = totalMs % 1000;
+  const totalSec = Math.floor(totalMs / 1000);
+  const sec = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const min = totalMin % 60;
+  const hr = Math.floor(totalMin / 60);
+  return `${String(hr).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}${decimalSep}${String(ms).padStart(3, "0")}`;
+}
+
+/**
+ * Emit both WebVTT (`captions.vtt`) and SubRip (`captions.srt`) caption sidecars into `outDir`.
+ * Uses word-level grouping when `DialogueLine.words` contains long utterances (> 12 words),
+ * otherwise emits one clean cue per spoken line.
+ */
+export function writeCaptionsVttSrt(
+  dialogue: DialogueTrack | readonly DialogueLine[] | undefined,
+  outDir: string
+): { readonly vttPath: string; readonly srtPath: string; readonly cueCount: number } {
+  mkdirSync(outDir, { recursive: true });
+  const rawLines: readonly DialogueLine[] = Array.isArray(dialogue)
+    ? dialogue
+    : (dialogue as DialogueTrack | undefined)?.lines ?? [];
+
+  interface CueItem {
+    readonly start: number;
+    readonly end: number;
+    readonly text: string;
+  }
+
+  const cues: CueItem[] = [];
+  for (const line of rawLines) {
+    const cleanText = (line.text ?? "").trim();
+    if (!cleanText) continue;
+    const words = line.words;
+    if (words && words.length > 12) {
+      const chunkSize = 7;
+      for (let i = 0; i < words.length; i += chunkSize) {
+        const slice = words.slice(i, i + chunkSize);
+        const start = slice[0]!.startTime;
+        const end = Math.max(start + 0.1, slice[slice.length - 1]!.endTime);
+        cues.push({ start, end, text: slice.map((w) => w.word).join(" ") });
+      }
+    } else {
+      const start = Math.max(0, line.startTime);
+      const end = Math.max(start + 0.1, line.endTime);
+      cues.push({ start, end, text: cleanText });
+    }
+  }
+
+  cues.sort((a, b) => a.start - b.start);
+
+  const vttBlocks = ["WEBVTT", ""];
+  const srtBlocks: string[] = [];
+  cues.forEach((cue, idx) => {
+    vttBlocks.push(`${idx + 1}`);
+    vttBlocks.push(`${formatCaptionTime(cue.start, ".")} --> ${formatCaptionTime(cue.end, ".")}`);
+    vttBlocks.push(cue.text);
+    vttBlocks.push("");
+
+    srtBlocks.push(`${idx + 1}`);
+    srtBlocks.push(`${formatCaptionTime(cue.start, ",")} --> ${formatCaptionTime(cue.end, ",")}`);
+    srtBlocks.push(cue.text);
+    srtBlocks.push("");
+  });
+
+  const vttPath = resolve(outDir, "captions.vtt");
+  const srtPath = resolve(outDir, "captions.srt");
+  writeFileSync(vttPath, `${vttBlocks.join("\n").trimEnd()}\n`, "utf8");
+  writeFileSync(srtPath, srtBlocks.length > 0 ? `${srtBlocks.join("\n").trimEnd()}\n` : "", "utf8");
+  return { vttPath, srtPath, cueCount: cues.length };
+}
+
+/**
+ * Pure synchronous 64-bit perceptual difference hash (dHash) over raw RGBA/RGB/grayscale pixels.
+ * Downsamples `(width x height)` into a `9 x 8` box-averaged grayscale grid and compares adjacent
+ * horizontal samples into a 16-character lowercase hex string.
+ */
+export function computePerceptualDHash(
+  rgbaBuf: Uint8Array | Buffer,
+  width: number,
+  height: number,
+  channels: 1 | 3 | 4 = 4
+): string {
+  const w = Math.floor(width);
+  const h = Math.floor(height);
+  if (w <= 0 || h <= 0) {
+    throw new Error(`computePerceptualDHash: invalid dimensions ${width}x${height}`);
+  }
+  const expected = w * h * channels;
+  if (!rgbaBuf || rgbaBuf.length < expected) {
+    throw new Error(
+      `computePerceptualDHash: buffer too short for ${w}x${h}x${channels} (need >= ${expected}, got ${rgbaBuf?.length ?? 0})`
+    );
+  }
+  const gridW = 9;
+  const gridH = 8;
+  const grid = new Float64Array(gridW * gridH);
+  for (let gy = 0; gy < gridH; gy += 1) {
+    const y0 = Math.floor((gy * h) / gridH);
+    const y1 = Math.max(y0 + 1, Math.floor(((gy + 1) * h) / gridH));
+    for (let gx = 0; gx < gridW; gx += 1) {
+      const x0 = Math.floor((gx * w) / gridW);
+      const x1 = Math.max(x0 + 1, Math.floor(((gx + 1) * w) / gridW));
+      let sum = 0;
+      let count = 0;
+      for (let y = y0; y < y1 && y < h; y += 1) {
+        const rowOff = y * w * channels;
+        for (let x = x0; x < x1 && x < w; x += 1) {
+          const off = rowOff + x * channels;
+          if (channels === 1) {
+            sum += rgbaBuf[off]!;
+          } else {
+            sum += 0.299 * rgbaBuf[off]! + 0.587 * rgbaBuf[off + 1]! + 0.114 * rgbaBuf[off + 2]!;
+          }
+          count += 1;
+        }
+      }
+      grid[gy * gridW + gx] = count > 0 ? sum / count : 0;
+    }
+  }
+  let bits = 0n;
+  for (let gy = 0; gy < gridH; gy += 1) {
+    const row = gy * gridW;
+    for (let gx = 0; gx < 8; gx += 1) {
+      bits = (bits << 1n) | (grid[row + gx]! > grid[row + gx + 1]! ? 1n : 0n);
+    }
+  }
+  return bits.toString(16).padStart(16, "0");
+}
+
+/** Exact 64-bit Hamming distance between two 16-char hex perceptual dHashes (0..64). */
+export function hammingDistance64(a: string, b: string): number {
+  const cleanA = (a ?? "").trim();
+  const cleanB = (b ?? "").trim();
+  if (!/^[0-9a-f]{1,16}$/i.test(cleanA) || !/^[0-9a-f]{1,16}$/i.test(cleanB)) {
+    throw new Error(`hammingDistance64: invalid hex hashes "${a}" vs "${b}"`);
+  }
+  let diff = BigInt(`0x${cleanA}`) ^ BigInt(`0x${cleanB}`);
+  let count = 0;
+  while (diff > 0n) {
+    count += Number(diff & 1n);
+    diff >>= 1n;
+  }
+  return count;
+}
+
 /** Seek the route at `time` and read back the canvas as raw RGBA, plus the seek proof. */
 export async function seekAndReadPixels(page: Page, time: number, width: number, height: number): Promise<{ proof: { caption?: { text?: string }; shot?: { shotId?: string } }; raw: Uint8Array }> {
   const result = await page.evaluate(
-    ({ t, w, h }) => {
-      const win = window as unknown as { __auraSeek__: (time: number) => unknown };
-      const proof = win.__auraSeek__(t);
+    async ({ t, w, h }) => {
+      const win = window as unknown as {
+        __auraSeek__: (time: number) => unknown | Promise<unknown>;
+        __auraCapturePng__?: () => Promise<string>;
+      };
+      const proof = await win.__auraSeek__(t);
       const canvas = document.querySelector("#live-canvas") as HTMLCanvasElement;
+      if (typeof win.__auraCapturePng__ === "function" && canvas.width === w && canvas.height === h) {
+        return { proof, dataUrl: await win.__auraCapturePng__() };
+      }
       const copy = document.createElement("canvas");
       copy.width = w; copy.height = h;
       copy.getContext("2d")!.drawImage(canvas, 0, 0, w, h);
@@ -289,8 +693,7 @@ export interface RangeResult {
 
 /**
  * Capture [firstSec, lastSec) of an already-ready page, toon-treat + caption every frame,
- * and encode a webm into `outDir`. The page must already have the target document mounted
- * (the route's __auraSeek__ hook ready). Returns the output paths + frame count.
+ * and stream directly into `episode-3d.webm` via O(1)-RAM `image2pipe`.
  */
 export async function renderRange(
   page: Page,
@@ -301,39 +704,44 @@ export async function renderRange(
   mkdirSync(framesDir, { recursive: true });
   const firstFrame = Math.max(0, Math.round(opts.firstSec * frameRate));
   const lastFrame = Math.min(Math.round(opts.document.duration * frameRate), Math.round(opts.lastSec * frameRate));
+  if (lastFrame <= firstFrame) throw new Error("renderRange captured no frames.");
 
-  const frames: { time: number; png: Uint8Array }[] = [];
-  for (let i = firstFrame; i < lastFrame; i += 1) {
-    const t = i / frameRate;
-    const { proof, raw } = await seekAndReadPixels(page, t, width, height);
-    const capText = (proof.caption?.text ?? "").trim();
-    const treated = applyToonTreatment(raw, width, height, lowFi);
-    const basePng = await rawRgbaToPng(treated, width, height);
-    const png = await compositeCaptionPng(basePng, capText, width, height);
-    frames.push({ time: t, png });
-  }
-  if (frames.length === 0) throw new Error("renderRange captured no frames.");
-  writeFileSync(resolve(framesDir, "first.png"), frames[0]!.png);
-  writeFileSync(resolve(framesDir, "final.png"), frames[frames.length - 1]!.png);
-
-  const encoder = await createFfmpegFrameEncoderAdapter({ codec: "vp9", container: "webm", frameRate });
-  for (let index = 0; index < frames.length; index += 1) {
-    encoder.encode({ frame: index, time: frames[index]!.time, viewport: { width, height }, image: frames[index]!.png });
-  }
-  const finalized = await encoder.finalize({
-    codec: "vp9", container: "webm", mimeType: "video/webm; codecs=vp9", frameRate,
-    viewport: { width, height }, frameCount: frames.length, duration: frames.length / frameRate, byteLength: 0, chunks: []
-  });
-  if (!(finalized instanceof Uint8Array) || finalized.byteLength === 0) throw new Error("ffmpeg produced no video bytes.");
   const videoPath = resolve(opts.outDir, "episode-3d.webm");
-  writeFileSync(videoPath, finalized);
-  return { frameCount: frames.length, video: videoPath, framesDir, firstSec: opts.firstSec, lastSec: opts.lastSec, profile: opts.profile };
+  const pipe = createStreamingFfmpegPipe({ width, height, fps: frameRate, outPath: videoPath, format: "webm" });
+  let capturedCount = 0;
+  let lastPng: Uint8Array | null = null;
+  try {
+    for (let i = firstFrame; i < lastFrame; i += 1) {
+      const t = i / frameRate;
+      const { proof, raw } = await seekAndReadPixels(page, t, width, height);
+      const capText = (proof.caption?.text ?? "").trim();
+      const treated = applyToonTreatment(raw, width, height, lowFi);
+      const basePng = await rawRgbaToPng(treated, width, height);
+      const png = await compositeCaptionPng(basePng, capText, width, height);
+      if (capturedCount === 0) writeFileSync(resolve(framesDir, "first.png"), png);
+      lastPng = png;
+      await pipe.writeFrame(png);
+      capturedCount += 1;
+    }
+    if (lastPng) writeFileSync(resolve(framesDir, "final.png"), lastPng);
+    await pipe.finalize();
+  } catch (err) {
+    pipe.abort();
+    throw err;
+  }
+  return { frameCount: capturedCount, video: videoPath, framesDir, firstSec: opts.firstSec, lastSec: opts.lastSec, profile: opts.profile };
 }
 
 /** Start a Vite dev server rooted at the template, aliasing @aura3d/* to the in-repo dist build. */
 export async function startWarmVite(templateRoot: string, monorepoRoot: string): Promise<ViteDevServer> {
   const DIST = (p: string): string => resolve(monorepoRoot, "dist", p);
-  const distBuildExists = existsSync(DIST("engine/advanced-runtime/index.js"));
+  const distBuildExists = existsSync(DIST("engine/public/index.js")) || existsSync(DIST("engine/advanced-runtime/index.js"));
+  const engineEntry = existsSync(DIST("engine/public/index.js"))
+    ? DIST("engine/public/index.js")
+    : DIST("engine/agent-api/index.js");
+  const rendererEntry = existsSync(DIST("engine/public/renderer.js"))
+    ? DIST("engine/public/renderer.js")
+    : DIST("rendering/index.js");
   const server = await createServer({
     root: templateRoot,
     configFile: false,
@@ -341,12 +749,14 @@ export async function startWarmVite(templateRoot: string, monorepoRoot: string):
       ? {
           resolve: {
             alias: [
-              { find: /^@aura3d\/engine$/, replacement: DIST("engine/agent-api/index.js") },
+              { find: /^@aura3d\/engine$/, replacement: engineEntry },
+              { find: /^@aura3d\/engine\/renderer$/, replacement: rendererEntry },
               { find: /^@aura3d\/engine\/advanced-runtime$/, replacement: DIST("engine/advanced-runtime/index.js") },
               { find: /^@aura3d\/engine\/production-runtime$/, replacement: DIST("engine/production-runtime/index.js") },
               { find: /^@aura3d\/engine\/assets\/browser$/, replacement: DIST("assets/browser-index.js") },
               { find: /^@aura3d\/engine\/rendering$/, replacement: DIST("rendering/index.js") },
               { find: /^@aura3d\/engine\/scene$/, replacement: DIST("scene/index.js") },
+              { find: /^@aura3d\/animation$/, replacement: DIST("animation/index.js") },
               { find: /^@aura3d\/rendering$/, replacement: DIST("rendering/index.js") },
               { find: /^@aura3d\/scene$/, replacement: DIST("scene/index.js") },
               { find: /^@aura3d\/assets\/browser$/, replacement: DIST("assets/browser-index.js") }

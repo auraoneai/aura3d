@@ -14,9 +14,46 @@
  * generalization = a Director GENERATES documents; studio = an agent EDITS documents.
  */
 
-import { mountScenePlayer } from "./scene-player";
+import { mountScenePlayer, type MountScenePlayerOptions } from "./scene-player";
 import { emptyDocument, EMPTY_DOCUMENT_NOTICE } from "./empty-document";
 import type { EpisodeDocument } from "./episode-document";
+
+function parseRouteOptionsFromUrl(): MountScenePlayerOptions {
+  const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+  const rawAspect = params.get("aspect")?.trim();
+  const aspect = rawAspect === "9:16" ? "9:16" : rawAspect === "16:9" ? "16:9" : undefined;
+
+  const rawAlpha = params.get("alpha")?.trim().toLowerCase();
+  const alphaMode =
+    rawAlpha === "1" || rawAlpha === "true" || rawAlpha === "premultiplied"
+      ? "premultiplied"
+      : rawAlpha === "0" || rawAlpha === "false" || rawAlpha === "opaque"
+        ? "opaque"
+        : undefined;
+
+  const rawBackend = params.get("backend")?.trim().toLowerCase();
+  const backend =
+    rawBackend === "webgpu" || rawBackend === "webgl2" || rawBackend === "auto"
+      ? rawBackend
+      : undefined;
+
+  const rawWidth = Number(params.get("width") ?? "");
+  const rawHeight = Number(params.get("height") ?? "");
+  const width = Number.isFinite(rawWidth) && rawWidth >= 64 ? Math.floor(rawWidth) : undefined;
+  const height = Number.isFinite(rawHeight) && rawHeight >= 64 ? Math.floor(rawHeight) : undefined;
+
+  const rawQuality = params.get("quality")?.trim().toLowerCase();
+  const quality = rawQuality === "final" ? "final" : rawQuality === "preview" ? "preview" : undefined;
+
+  return {
+    ...(aspect ? { aspect } : {}),
+    ...(alphaMode ? { alphaMode } : {}),
+    ...(backend ? { backend } : {}),
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+    ...(quality ? { quality } : {})
+  };
+}
 
 // The capture script / studio injects the scene to render (any document) via this global.
 // If nothing is injected we fall back to the generic EMPTY placeholder — never a fixture.
@@ -26,7 +63,7 @@ if (!injected) {
   console.warn(EMPTY_DOCUMENT_NOTICE);
 }
 
-void mountScenePlayer(documentToPlay).catch((error: unknown) => {
+void mountScenePlayer(documentToPlay, parseRouteOptionsFromUrl()).catch((error: unknown) => {
   const diagnostics = (error as { diagnostics?: readonly string[] })?.diagnostics;
   const baseMessage = error instanceof Error ? error.message : String(error);
   const message = diagnostics && diagnostics.length > 0 ? `${baseMessage} :: ${diagnostics.join(" | ")}` : baseMessage;

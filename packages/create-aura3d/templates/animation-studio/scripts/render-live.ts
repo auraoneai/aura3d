@@ -1,238 +1,312 @@
 /**
- * render-live.ts — headless capture + toon post-pass + real video encode for the
- * Animation Studio LIVE 3D render route (`src/render-live-route.ts`).
+ * render-live.ts — Headless real-GPU capture + streaming FFmpeg `image2pipe` encoder
+ * for the Aura3D 6.4.1 Animation & YouTube Broadcast Factory (`src/render-live-route.ts`).
  *
- * Pipeline (every stage touches real bytes — nothing is faked):
- *  1. Serve the `live-route.html` route with a real Vite dev server.
- *  2. Drive it with Playwright (Chromium, WebGL2). Wait for the route's
- *     `__AURA_LIVE_ROUTE_READY__` proof, then call its `__auraSeek__(time)` hook
- *     at N distinct animation times. Each seek poses BOTH skinned GLB skeletons
- *     and renders one frame; we read the canvas back as raw RGBA pixels
- *     (gl.readPixels via a 2D copy → ImageData), so the captured bytes are the
- *     actual rendered, skinned characters.
- *  3. Apply the REAL toon treatment from `@aura3d/rendering` (monorepo source):
- *     - band-quantize each pixel's luma with `quantizeToonBand` (the exact cel
- *       math the AnimationToonMaterial GLSL mirrors), giving posterized shading,
- *     - run the Sobel `outlinePixels` ink pass + `colorGradePixels` storybook
- *       grade that `applyAnimationRenderPreset` prescribes.
- *  4. Save the 4 representative frames as PNGs named for the fidelity gate
- *     (first/dialogue/action/final) AND encode ALL frames into a real
- *     `episode-3d.webm` via `createFfmpegFrameEncoderAdapter` (libvpx-vp9).
- *
- * IMPORTANT — run this from the MONOREPO ROOT so `@aura3d/rendering` /
- * `@aura3d/engine` resolve to the SOURCE build (which ships AnimationToonMaterial +
- * the animation shader/post-passes). The template's own published `@aura3d/engine`
- * lacks those exports; the in-browser route only needs the renderer + skinning,
- * which the published build DOES have. Invoke as:
- *   pnpm exec tsx --tsconfig tsconfig.base.json \
- *     packages/create-aura3d/templates/animation-studio/scripts/render-live.ts
+ * Supports:
+ *  - Native 16:9 (`1920x1080` final / `480x270` preview), independent 9:16 (`1080x1920` final / `270x480` preview), or `--aspect both`
+ *  - DPR = 1 at 1080p / 1080x1920 (strictly under `MSAA_PIXEL_GUARD` 2.4M px ceiling)
+ *  - O(1)-RAM streaming `ffmpeg -f image2pipe` for MP4 (H.264 `yuv420p` `+faststart`) and/or WebM (VP9 / `yuva420p` alpha)
+ *  - OS-aware real-GPU Chromium flags (macOS Apple Silicon Metal WebGPU vs Linux NVIDIA ANGLE Vulkan WebGL2)
+ *  - Strict Real-GPU Guard (refuses SwiftShader/llvmpipe, `dpr < 1`, or `frameStride > 1` on `final`)
+ *  - Zero-Warning Guard (fails on `WGSL_TRANSLATION_PENDING`, `WEBGPU_DOF_COMBINATION_UNSUPPORTED`, `VFX_*_WGSL_MISSING`, `OPTION_IGNORED`, or Dawn errors)
+ *  - Emits `plate-manifest.json` (`Aura3DPlateManifest`), `captions.vtt`, `captions.srt`, 4 fidelity stills, optional `frames/seq/frame-%04d.png`, and `render-live-summary.json` (100% back-compatible with all 17 `tools/animation-studio-*` gates).
  */
 
-import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
-import { createServer, type ViteDevServer } from "vite";
-// WS-2.3: the ffmpeg encoder is a Node-only entry point. These render scripts run under Node, so this
-// is the correct import; the browser barrel no longer carries `node:` builtins.
-import { createFfmpegFrameEncoderAdapter } from "@aura3d/engine/media-node";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, extname, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "@playwright/test";
 import { emptyDocument, EMPTY_DOCUMENT_NOTICE } from "../src/empty-document.js";
-import type { EpisodeDocument } from "../src/episode-document.js";
-// PHASE 5.3: the CPU toon post-pass lives ONCE in render-core.ts (the canonical home).
-// render-live imports the shared functions instead of carrying its own copies.
+import type { Aura3DPlateManifest, EpisodeDocument } from "../src/episode-document.js";
 import {
-  sharp,
-  rawRgbaToPng,
+  applyToonTreatment as applyToonTreatmentCore,
   compositeCaptionPng,
-  applyToonTreatment as applyToonTreatmentCore
+  computePerceptualDHash,
+  createStreamingFfmpegPipe,
+  hammingDistance64,
+  rawRgbaToPng,
+  sharp,
+  startWarmVite,
+  writeCaptionsVttSrt,
+  type StreamingFfmpegPipe
 } from "./render-core.js";
-// B2 — skeleton-overlay strip (3-frame bone-projection PNG per character). Browser/GPU-free FK on a
-// canonical rig driven by the SAME shared standard-library clip the player retargets.
 import { buildSkeletonStrip } from "./skeleton-overlay.js";
-// I2 — render-mode VERIFICATION (toon/wireframe/storyboard + toon/pbr style). An unknown flag throws
-// here rather than silently rendering the wrong view; the resolved mode is recorded in the summary.
-import { resolveRenderMode, renderModeNotes } from "../src/render-modes.js";
+import { renderModeNotes, resolveRenderMode } from "../src/render-modes.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 const TEMPLATE_ROOT = resolve(__dirname, "..");
-const OUTPUT_DIR = resolve(TEMPLATE_ROOT, process.env.AURA_OUTPUT_DIR ?? "dist/episodes/live-3d");
-const FRAMES_DIR = resolve(OUTPUT_DIR, "frames");
-const VIDEO_PATH = resolve(OUTPUT_DIR, "episode-3d.webm");
+const MONOREPO_ROOT = resolve(TEMPLATE_ROOT, "../../../..");
 
-// SSE render-progress contract (read by the studio dev server's /api/render-progress).
-const PROGRESS_PATH = resolve(OUTPUT_DIR, "progress.json");
-/**
- * Atomic progress write: temp file + rename so the 200 ms SSE reader can never observe a
- * partially written JSON (which it would surface as a bogus {label:"unknown", pct:0}).
- * Guards total <= 0 so a zero-frame range can't produce Infinity/NaN pct.
- */
-function writeProgress(current: number, total: number, label: string): void {
+export type QualityTier = "preview" | "final";
+export type AspectArg = "16:9" | "9:16" | "both";
+export type FormatArg = "webm" | "mp4" | "both";
+export type BackendArg = "auto" | "webgpu" | "webgl2";
+
+export interface RenderLiveCliConfig {
+  readonly documentPath?: string;
+  readonly outputDir: string;
+  readonly quality: QualityTier;
+  readonly aspect: AspectArg;
+  readonly fps?: number;
+  readonly exportPlates: boolean;
+  readonly alpha: boolean;
+  readonly format?: FormatArg;
+  readonly requireRealGpu: boolean;
+  readonly allowSwiftshader: boolean;
+  readonly backend?: BackendArg;
+  readonly range?: readonly [number, number];
+}
+
+const SOFTWARE_RENDERER_RE = /swiftshader|llvmpipe|software|softpipe|microsoft basic render|mesa offscreen/i;
+const BANNED_ENGINE_WARNING_RE =
+  /WGSL_TRANSLATION_PENDING|WEBGPU_DOF_COMBINATION_UNSUPPORTED|VFX_[A-Z0-9_]*WGSL_MISSING|CUSTOM_SHADER_WGSL_MISSING|OPTION_IGNORED/;
+const DAWN_WARNING_RE =
+  /\[Dawn\]|GPUValidationError|Tint\b|WebGPU validation|Error while parsing WGSL|Invalid ShaderModule|Device lost/i;
+
+function parseRangeSpec(raw: string | undefined): readonly [number, number] | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  const parts = raw.trim().split("-").map((s) => Number(s));
+  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
+    throw new Error(`Invalid --range / AURA_PREVIEW_RANGE "${raw}". Expected "<start>-<end>" in seconds.`);
+  }
+  return [Math.max(0, parts[0]!), Math.max(parts[0]!, parts[1]!)];
+}
+
+export function parseRenderLiveConfig(
+  argv: readonly string[] = process.argv.slice(2),
+  env: Record<string, string | undefined> = process.env
+): RenderLiveCliConfig {
+  let documentPath = env.AURA_DOCUMENT ? resolve(env.AURA_DOCUMENT) : undefined;
+  let outputDir = resolve(TEMPLATE_ROOT, env.AURA_OUTPUT_DIR ?? "dist/episodes/live-3d");
+  let quality: QualityTier =
+    env.AURA_LOW_FIDELITY === "1" ? "preview" : env.AURA_QUALITY === "final" ? "final" : "preview";
+  let aspect: AspectArg =
+    env.AURA_ASPECT === "9:16" || env.AURA_ASPECT === "both" ? env.AURA_ASPECT : "16:9";
+  let fps: number | undefined =
+    env.AURA_FPS && Number.isFinite(Number(env.AURA_FPS)) ? Number(env.AURA_FPS) : undefined;
+  let exportPlates = env.AURA_EXPORT_PLATES === "1" || env.AURA_EXPORT_PLATES === "true";
+  let alpha = env.AURA_ALPHA === "1" || env.AURA_ALPHA === "true";
+  let format: FormatArg | undefined =
+    env.AURA_FORMAT === "mp4" || env.AURA_FORMAT === "webm" || env.AURA_FORMAT === "both"
+      ? env.AURA_FORMAT
+      : undefined;
+  let allowSwiftshader = env.AURA_ALLOW_SWIFTSHADER === "1" || env.AURA_ALLOW_SWIFTSHADER === "true";
+  let requireRealGpuExplicit: boolean | undefined =
+    env.AURA_REQUIRE_REAL_GPU === "1" || env.AURA_REQUIRE_REAL_GPU === "true"
+      ? true
+      : env.AURA_REQUIRE_REAL_GPU === "0" || env.AURA_REQUIRE_REAL_GPU === "false"
+        ? false
+        : undefined;
+  let backend: BackendArg | undefined =
+    env.AURA_BACKEND === "auto" || env.AURA_BACKEND === "webgpu" || env.AURA_BACKEND === "webgl2"
+      ? env.AURA_BACKEND
+      : undefined;
+  let range = parseRangeSpec(env.AURA_PREVIEW_RANGE);
+
+  const readVal = (idx: number, flag: string): string => {
+    const v = argv[idx + 1];
+    if (!v || v.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+    return v;
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (arg === "--document" || arg === "--doc") {
+      documentPath = resolve(readVal(i, arg));
+      i += 1;
+    } else if (arg.startsWith("--document=")) {
+      documentPath = resolve(arg.slice("--document=".length));
+    } else if (arg === "--out" || arg === "--out-dir") {
+      outputDir = resolve(readVal(i, arg));
+      i += 1;
+    } else if (arg.startsWith("--out-dir=")) {
+      outputDir = resolve(arg.slice("--out-dir=".length));
+    } else if (arg.startsWith("--out=")) {
+      outputDir = resolve(arg.slice("--out=".length));
+    } else if (arg === "--quality") {
+      const v = readVal(i, arg);
+      if (v !== "preview" && v !== "final") throw new Error(`Invalid --quality "${v}" (expected preview|final)`);
+      quality = v;
+      i += 1;
+    } else if (arg.startsWith("--quality=")) {
+      const v = arg.slice("--quality=".length);
+      if (v !== "preview" && v !== "final") throw new Error(`Invalid --quality "${v}" (expected preview|final)`);
+      quality = v;
+    } else if (arg === "--aspect") {
+      const v = readVal(i, arg);
+      if (v !== "16:9" && v !== "9:16" && v !== "both") throw new Error(`Invalid --aspect "${v}" (expected 16:9|9:16|both)`);
+      aspect = v;
+      i += 1;
+    } else if (arg.startsWith("--aspect=")) {
+      const v = arg.slice("--aspect=".length);
+      if (v !== "16:9" && v !== "9:16" && v !== "both") throw new Error(`Invalid --aspect "${v}" (expected 16:9|9:16|both)`);
+      aspect = v;
+    } else if (arg === "--fps") {
+      const v = Number(readVal(i, arg));
+      if (!Number.isFinite(v) || v <= 0) throw new Error(`Invalid --fps "${argv[i + 1]}"`);
+      fps = Math.round(v);
+      i += 1;
+    } else if (arg.startsWith("--fps=")) {
+      const v = Number(arg.slice("--fps=".length));
+      if (!Number.isFinite(v) || v <= 0) throw new Error(`Invalid --fps "${arg}"`);
+      fps = Math.round(v);
+    } else if (arg === "--export-plates") {
+      exportPlates = true;
+    } else if (arg === "--alpha") {
+      alpha = true;
+    } else if (arg === "--format") {
+      const v = readVal(i, arg);
+      if (v !== "webm" && v !== "mp4" && v !== "both") throw new Error(`Invalid --format "${v}" (expected webm|mp4|both)`);
+      format = v;
+      i += 1;
+    } else if (arg.startsWith("--format=")) {
+      const v = arg.slice("--format=".length);
+      if (v !== "webm" && v !== "mp4" && v !== "both") throw new Error(`Invalid --format "${v}" (expected webm|mp4|both)`);
+      format = v;
+    } else if (arg === "--require-real-gpu") {
+      requireRealGpuExplicit = true;
+    } else if (arg === "--allow-swiftshader") {
+      allowSwiftshader = true;
+      requireRealGpuExplicit = false;
+    } else if (arg === "--backend") {
+      const v = readVal(i, arg);
+      if (v !== "auto" && v !== "webgpu" && v !== "webgl2") throw new Error(`Invalid --backend "${v}" (expected auto|webgpu|webgl2)`);
+      backend = v;
+      i += 1;
+    } else if (arg.startsWith("--backend=")) {
+      const v = arg.slice("--backend=".length);
+      if (v !== "auto" && v !== "webgpu" && v !== "webgl2") throw new Error(`Invalid --backend "${v}" (expected auto|webgpu|webgl2)`);
+      backend = v;
+    } else if (arg === "--range") {
+      range = parseRangeSpec(readVal(i, arg));
+      i += 1;
+    } else if (arg.startsWith("--range=")) {
+      range = parseRangeSpec(arg.slice("--range=".length));
+    }
+  }
+
+  const requireRealGpu = allowSwiftshader
+    ? false
+    : requireRealGpuExplicit !== undefined
+      ? requireRealGpuExplicit
+      : quality === "final";
+
+  return {
+    documentPath,
+    outputDir,
+    quality,
+    aspect,
+    fps,
+    exportPlates,
+    alpha,
+    format,
+    requireRealGpu,
+    allowSwiftshader,
+    backend,
+    range
+  };
+}
+
+function dimensionsFor(aspect: "16:9" | "9:16", quality: QualityTier): { readonly width: number; readonly height: number } {
+  if (aspect === "9:16") {
+    return quality === "final" ? { width: 1080, height: 1920 } : { width: 270, height: 480 };
+  }
+  return quality === "final" ? { width: 1920, height: 1080 } : { width: 480, height: 270 };
+}
+
+/** OS-aware Chromium launch flags & default backend (Metal WebGPU on macOS, ANGLE Vulkan WebGL2 on Linux GPU). */
+export function resolveChromiumGpuConfig(opts: {
+  readonly platform?: NodeJS.Platform;
+  readonly backend?: BackendArg;
+  readonly forceSwiftshader?: boolean;
+}): { readonly args: readonly string[]; readonly defaultBackend: BackendArg } {
+  const platform = opts.platform ?? process.platform;
+  if (opts.forceSwiftshader) {
+    return {
+      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swdecoder", "--ignore-gpu-blocklist"],
+      defaultBackend: "webgl2"
+    };
+  }
+  if (platform === "darwin") {
+    return {
+      args: ["--headless=new", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal"],
+      defaultBackend: opts.backend ?? "auto"
+    };
+  }
+  if (platform === "linux") {
+    // Headless Linux Vulkan WebGPU can drop swapchain frames on NVIDIA L4; default to ANGLE Vulkan WebGL2
+    // unless `--backend webgpu` is explicitly requested.
+    const args = ["--headless=new", "--use-gl=angle", "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"];
+    if (opts.backend === "webgpu") args.push("--enable-unsafe-webgpu");
+    return {
+      args,
+      defaultBackend: opts.backend ?? "webgl2"
+    };
+  }
+  return {
+    args: ["--headless=new", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+    defaultBackend: opts.backend ?? "auto"
+  };
+}
+
+function resolveBrowserExecutablePath(): string | undefined {
+  const override = process.env.AURA_CHROME_PATH || process.env.A3D_WEBGPU_BROWSER_EXECUTABLE;
+  if (override && existsSync(override)) return override;
+  if (process.env.A3D_DISABLE_SYSTEM_WEBGPU_BROWSER !== "true") {
+    const candidates =
+      process.platform === "darwin"
+        ? [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium"
+          ]
+        : [
+            "/usr/bin/google-chrome",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser"
+          ];
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
+async function loadEpisodeDocument(docPath: string | undefined): Promise<{ readonly doc: EpisodeDocument; readonly usingEmptyFallback: boolean }> {
+  if (!docPath) {
+    return { doc: emptyDocument, usingEmptyFallback: true };
+  }
+  const abs = resolve(docPath);
+  const ext = extname(abs).toLowerCase();
+  if (ext === ".ts" || ext === ".mts" || ext === ".js" || ext === ".mjs") {
+    const mod = (await import(pathToFileURL(abs).href)) as Record<string, unknown>;
+    const candidate =
+      mod.default ??
+      Object.values(mod).find(
+        (v) =>
+          Boolean(v) &&
+          typeof v === "object" &&
+          typeof (v as { id?: unknown }).id === "string" &&
+          typeof (v as { duration?: unknown }).duration === "number" &&
+          Array.isArray((v as { shots?: unknown }).shots)
+      );
+    if (!candidate) {
+      throw new Error(`No EpisodeDocument export found in module: ${abs}`);
+    }
+    return { doc: candidate as EpisodeDocument, usingEmptyFallback: false };
+  }
+  return { doc: JSON.parse(readFileSync(abs, "utf8")) as EpisodeDocument, usingEmptyFallback: false };
+}
+
+function writeProgress(progressPath: string, current: number, total: number, label: string): void {
   try {
     const pct = total <= 0 ? 100 : Math.round((current / total) * 100);
-    const tmp = `${PROGRESS_PATH}.tmp`;
+    const tmp = `${progressPath}.tmp`;
     writeFileSync(tmp, JSON.stringify({ current, total, label, pct, ts: Date.now() }));
-    renameSync(tmp, PROGRESS_PATH);
+    renameSync(tmp, progressPath);
   } catch {}
 }
-// FIRST action of the script: publish an initial 0% entry so the SSE reader never replays a
-// previous render's final 100% (and the stale-file window shrinks to the tsx startup time).
-mkdirSync(OUTPUT_DIR, { recursive: true });
-writeProgress(0, 1, "starting");
 
-// M5 — RESOLUTION / OUTPUT TIERS via AURA_QUALITY:
-//   preview  (DEFAULT) = low-fi 480x270 @ 8fps, cheaper post — fast studio iteration.
-//   final               = 1080p (1920x1080) @ 24fps with the full post pass and no preview
-//                         shortcuts: device-scale supersampling for anti-aliasing, the full
-//                         (non-low-fi) toon/grade pass, higher fps.
-// AURA_LOW_FIDELITY=1 stays a working ALIAS for the preview tier (back-compat).
-type QualityTier = "preview" | "final";
-// AURA_LOW_FIDELITY=1 is an explicit alias for the preview tier and overrides AURA_QUALITY.
-const QUALITY: QualityTier =
-  process.env.AURA_LOW_FIDELITY === "1" ? "preview" : process.env.AURA_QUALITY === "final" ? "final" : "preview";
-// LOW_FI gates the cheaper CPU post-pass; the preview tier (and the legacy alias) are low-fi,
-// the final tier runs the full pass. AURA_LOW_FIDELITY=1 forces preview even without AURA_QUALITY.
-const LOW_FI = QUALITY === "preview";
-const WIDTH = QUALITY === "final" ? 1920 : 480;
-const HEIGHT = QUALITY === "final" ? 1080 : 270;
-const FRAME_RATE = QUALITY === "final" ? 24 : 8;
-// Final renders supersample (deviceScaleFactor > 1) for anti-aliasing; preview renders 1:1.
-const DEVICE_SCALE = QUALITY === "final" ? 2 : 1;
-
-// I2 — resolve + VERIFY the render mode/style up front (throws on an unknown/dead flag). The CPU
-// toon post-pass + the in-shader cel only apply when this is the toon mode + toon style.
-const RENDER_MODE = resolveRenderMode();
-
-// Render the REAL episode timeline: the full 0..EPISODE_DURATION (60s) at FRAME_RATE,
-// so the video plays as an actual animation — shots held for their real durations, cuts
-// at the right moments, captions on their real cue times, characters animating
-// continuously (clips auto-loop). 12 fps is the classic "on twos" animation cadence and
-// keeps the frame count (and render time) sane vs 24/30.
-// The scene to render: an EXPLICIT document from AURA_DOCUMENT, otherwise the generic
-// EMPTY placeholder — NEVER a content fixture. (To render the Moon Garden example, point
-// AURA_DOCUMENT at a serialized copy of src/examples/moon-garden.example.ts.)
-// Read on the Node side so the duration + AuraVoice handoff come from THIS scene.
-const USING_EMPTY_FALLBACK = !process.env.AURA_DOCUMENT;
-const SCENE_DOCUMENT: EpisodeDocument = process.env.AURA_DOCUMENT
-  ? (JSON.parse(readFileSync(resolve(process.env.AURA_DOCUMENT), "utf8")) as EpisodeDocument)
-  : emptyDocument;
-if (USING_EMPTY_FALLBACK) console.warn(EMPTY_DOCUMENT_NOTICE);
-const EPISODE_DURATION = SCENE_DOCUMENT.duration;
-const FRAME_COUNT = Math.max(1, Math.round(EPISODE_DURATION * FRAME_RATE));
-// PREVIEW RANGE: render only a time window for fast studio iteration, e.g.
-// AURA_PREVIEW_RANGE="0-12" renders the first 12s. Default = the whole episode.
-const PREVIEW_PARTS = process.env.AURA_PREVIEW_RANGE?.split("-").map((s) => Number(s));
-const FIRST_FRAME = PREVIEW_PARTS ? Math.max(0, Math.round((PREVIEW_PARTS[0] ?? 0) * FRAME_RATE)) : 0;
-const LAST_FRAME = PREVIEW_PARTS ? Math.min(FRAME_COUNT, Math.round((PREVIEW_PARTS[1] ?? EPISODE_DURATION) * FRAME_RATE)) : FRAME_COUNT;
-const FIDELITY_FRAME_IDS = ["first", "dialogue", "action", "final"] as const;
-// Representative episode times for the 4 named still frames, as FRACTIONS of the actual episode
-// duration so they always fall inside the scene (a 24s generated scene and a 60s authored one both
-// get a valid first/dialogue/action/final). Hardcoded seconds (e.g. action=31s) silently skip those
-// frames on any scene shorter than 31s, leaving the fidelity/visual-quality gate without them.
-const FIDELITY_TIMES: Record<(typeof FIDELITY_FRAME_IDS)[number], number> = {
-  first: Math.max(0, EPISODE_DURATION * 0.08),
-  dialogue: EPISODE_DURATION * 0.42,
-  action: EPISODE_DURATION * 0.66,
-  final: EPISODE_DURATION * 0.92
-};
-
-/**
- * Toon treatment for render-live's proof instrumentation. The pixel math is the SINGLE
- * canonical implementation in render-core (`applyToonTreatmentCore`); here we just call
- * it with this script's module-level LOW_FI and wrap the result in the metadata object
- * render-live's summary/logging expects (bands/outline/colorGrade are the constants the
- * canonical pass always produces: 6 bands, ink outline on, color grade on).
- */
-function applyToonTreatment(pixels: Uint8Array, width: number, height: number): {
-  readonly pixels: Uint8Array;
-  readonly bands: number;
-  readonly outline: boolean;
-  readonly colorGrade: boolean;
-} {
-  const treated = applyToonTreatmentCore(pixels, width, height, LOW_FI);
-  return { pixels: treated, bands: 6, outline: true, colorGrade: true };
-}
-
-/** Resolve an ffmpeg-family binary (`ffmpeg` / `ffprobe`), preferring the bundled
- * `@ffmpeg-installer`/`ffmpeg-static` if present, else the one on PATH. */
-function resolveFfBinary(name: "ffmpeg" | "ffprobe"): string {
-  const require = createRequire(import.meta.url);
-  try {
-    if (name === "ffmpeg") {
-      const installer = require("@ffmpeg-installer/ffmpeg") as { path?: string };
-      if (installer.path && existsSync(installer.path)) return installer.path;
-    }
-  } catch {
-    /* fall through to PATH */
-  }
-  try {
-    if (name === "ffmpeg") {
-      const ffmpegStatic = require("ffmpeg-static") as string | { default?: string };
-      const p = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic.default;
-      if (p && existsSync(p)) return p;
-    }
-  } catch {
-    /* fall through to PATH */
-  }
-  return name; // rely on PATH
-}
-
-// NOTE: Aura3D owns no audio. There is intentionally no TTS, no ambient bed, and no
-// audio-mux here — narration/voice/visemes are AuraVoice's responsibility (it drives
-// this engine via the @aura3d/engine AuraVoice bridge). The rendered video is silent.
-
-// Monorepo root (…/aura3d). Resolved from this script's location so the dev
-// server can alias `@aura3d/*` to the freshly-built `dist/` (same approach the
-// working aura-clash showcase uses). The template's own published `@aura3d/engine`
-// (v1.1.0) has a stricter/older material binder that rejects unbound PBR env-map
-// textures, so we resolve the in-repo build that the renderer is validated against.
-const MONOREPO_ROOT = resolve(TEMPLATE_ROOT, "../../../..");
-const DIST = (p: string): string => resolve(MONOREPO_ROOT, "dist", p);
-
-async function startViteServer(): Promise<ViteDevServer> {
-  const distBuildExists = existsSync(DIST("engine/advanced-runtime/index.js"));
-  const server = await createServer({
-    root: TEMPLATE_ROOT,
-    configFile: false,
-    ...(distBuildExists
-      ? {
-          resolve: {
-            alias: [
-              { find: /^@aura3d\/engine$/, replacement: DIST("engine/agent-api/index.js") },
-              { find: /^@aura3d\/engine\/advanced-runtime$/, replacement: DIST("engine/advanced-runtime/index.js") },
-              { find: /^@aura3d\/engine\/production-runtime$/, replacement: DIST("engine/production-runtime/index.js") },
-              { find: /^@aura3d\/engine\/assets\/browser$/, replacement: DIST("assets/browser-index.js") },
-              { find: /^@aura3d\/engine\/rendering$/, replacement: DIST("rendering/index.js") },
-              { find: /^@aura3d\/engine\/scene$/, replacement: DIST("scene/index.js") },
-              { find: /^@aura3d\/rendering$/, replacement: DIST("rendering/index.js") },
-              { find: /^@aura3d\/scene$/, replacement: DIST("scene/index.js") },
-              { find: /^@aura3d\/assets\/browser$/, replacement: DIST("assets/browser-index.js") }
-            ]
-          }
-        }
-      : {}),
-    // HMR off: a deterministic frame capture must not reload mid-render if a file is
-    // touched (e.g. by a linter), which would transiently clear the route's seek hook.
-    server: { host: "127.0.0.1", port: 0, hmr: false },
-    logLevel: "warn"
-  });
-  await server.listen();
-  return server;
-}
-
-interface CapturedFrame {
-  readonly time: number;
-  /** Final toon-treated + captioned PNG. We discard the 2MB raw bytes as we go so the
-   * full 60s @ 12fps (~720 frames) never holds the whole movie in memory. */
-  readonly png: Uint8Array;
-}
-
-/**
- * B1/B2 — the per-character/per-beat clip-decision record emitted by `scene-player`'s seek proof.
- * `bodyBoneRotationRad` is the rig-neutral body-bone rotation amplitude (radians) this frame,
- * EXCLUDING mouth morph + captions + camera — exactly what a body-motion gate consumes.
- */
 interface ClipDecisionRecord {
   readonly characterId: string;
   readonly time: number;
@@ -247,7 +321,6 @@ interface ClipDecisionRecord {
   readonly reachedGLBRuntime: boolean;
 }
 
-/** Body bones whose per-frame rotation range we summarize in render-live-summary.json (B2). */
 const BODY_BONE_KEYS = [
   "hips",
   "spine",
@@ -263,7 +336,6 @@ const BODY_BONE_KEYS = [
   "rightLowerArm"
 ] as const;
 
-/** Per-character body-motion accumulator across the sampled frames (B2). */
 interface BodyMotionAccumulator {
   characterId: string;
   frames: number;
@@ -273,20 +345,12 @@ interface BodyMotionAccumulator {
   maxRotAmplitudeRad: number;
   maxTransAmplitude: number;
   maxRootTranslation: number;
-  /** Frames in which this character's pose actually reached the GLB skeleton (B1). */
   reachedGLBRuntimeFrames: number;
-  /** Per-bone min/max rotation amplitude (rad) seen across frames. */
   bones: Record<string, { min: number; max: number; sumAbs: number; samples: number }>;
 }
 
-const seekProofs: unknown[] = [];
-const bodyMotionByCharacter = new Map<string, BodyMotionAccumulator>();
-/** Per-character/per-beat clip-decision log (B1) — every sampled frame's decision record. */
-const clipDecisionLog: ClipDecisionRecord[] = [];
-
-/** Fold one frame's clip-decision into the per-character body-motion accumulator (B2). */
-function accumulateBodyMotion(decision: ClipDecisionRecord): void {
-  let acc = bodyMotionByCharacter.get(decision.characterId);
+function accumulateBodyMotion(map: Map<string, BodyMotionAccumulator>, decision: ClipDecisionRecord): void {
+  let acc = map.get(decision.characterId);
   if (!acc) {
     acc = {
       characterId: decision.characterId,
@@ -300,7 +364,7 @@ function accumulateBodyMotion(decision: ClipDecisionRecord): void {
       reachedGLBRuntimeFrames: 0,
       bones: {}
     };
-    bodyMotionByCharacter.set(decision.characterId, acc);
+    map.set(decision.characterId, acc);
   }
   acc.frames += 1;
   acc.clipSources[decision.source] = (acc.clipSources[decision.source] ?? 0) + 1;
@@ -320,126 +384,64 @@ function accumulateBodyMotion(decision: ClipDecisionRecord): void {
   }
 }
 
-interface SeekReadResult {
-  readonly proof: unknown;
-  readonly raw: Uint8Array;
+interface ReadyProofShape {
+  readonly ready: true;
+  readonly backend: string;
+  readonly glRenderer?: string;
+  readonly aspect?: "16:9" | "9:16";
+  readonly alphaMode?: "opaque" | "premultiplied";
+  readonly renderHost?: "aura-app" | "low-level";
+  readonly lookPostPass?: string;
+  readonly engineWarnings?: readonly string[];
+  readonly characters: readonly { readonly id: string }[];
 }
 
-interface CaptionBurnResult {
-  /** Caption text actually drawn into the frame. */
-  readonly text: string;
-  /** Mean luma (0..1) of the caption plate region BEFORE the text was drawn. */
-  readonly backgroundLuma: number;
-  /** Luma (0..1) of the caption text fill. */
-  readonly textLuma: number;
-  /** WCAG-style contrast ratio (1..21) between text and its plate background. */
-  readonly contrastRatio: number;
+interface SeekProofShape {
+  readonly drawCalls: number;
+  readonly skinnedRenderItems: number;
+  readonly shot?: { readonly shotId: string; readonly presetId: string; readonly cameraPosition: number[] };
+  readonly caption?: { readonly text: string };
+  readonly debugOverlay?: string[];
+  readonly characters?: {
+    readonly id: string;
+    readonly position?: number[];
+    readonly sweeping?: boolean;
+    readonly clip?: string;
+    readonly mouthOpenness: number;
+    readonly clipDecision?: ClipDecisionRecord;
+  }[];
 }
 
-/** Drive the route's seek hook at `time` (with optional mouth override), BURN the
- * active caption text into the captured frame (so the exported video carries
- * visible captions, not just a DOM overlay), and read back raw RGBA bytes. Returns
- * the caption-contrast measurement so the script can log/verify it. */
 async function seekAndReadPixels(
-  page: import("@playwright/test").Page,
+  page: Page,
   time: number,
-  options?: { mouthOverride?: number; burnCaption?: boolean }
-): Promise<SeekReadResult & { caption?: CaptionBurnResult }> {
-  const burnCaption = options?.burnCaption !== false;
+  width: number,
+  height: number,
+  options?: { readonly mouthOverride?: number }
+): Promise<{ readonly proof: SeekProofShape; readonly raw: Uint8Array }> {
   const result = await page.evaluate(
-    ({ t, w, h, opts, burn }) => {
+    async ({ t, w, h, opts }) => {
       const win = window as unknown as {
-        __auraSeek__: (time: number, options?: { mouthOverride?: number }) => { caption?: { text?: string } };
+        __auraSeek__: (time: number, options?: { mouthOverride?: number }) => SeekProofShape | Promise<SeekProofShape>;
+        __auraCapturePng__?: () => Promise<string>;
         __AURA_LIVE_SEEK_LAST__?: unknown;
       };
-      const proof = win.__auraSeek__(t, { mouthOverride: opts?.mouthOverride });
+      const proof = await win.__auraSeek__(t, { mouthOverride: opts?.mouthOverride });
       win.__AURA_LIVE_SEEK_LAST__ = proof;
       const canvas = document.querySelector("#live-canvas") as HTMLCanvasElement;
-      // Copy the WebGL canvas into a 2D canvas to read back stable RGBA bytes.
+      if (typeof win.__auraCapturePng__ === "function" && canvas.width === w && canvas.height === h) {
+        const dataUrl = await win.__auraCapturePng__();
+        return { proof, dataUrl };
+      }
       const copy = document.createElement("canvas");
       copy.width = w;
       copy.height = h;
       const ctx = copy.getContext("2d")!;
       ctx.drawImage(canvas, 0, 0, w, h);
-
-      // ---- BURNED-IN CAPTION (accessibility) ----
-      // Draw the active caption text from the seek proof onto the captured frame so
-      // the exported video has visible captions baked into the pixels.
-      let caption: CaptionBurnResult | undefined;
-      const text = (proof.caption?.text ?? "").trim();
-      if (burn && text.length > 0) {
-        // Bottom-center high-contrast rounded plate (matches the episode captionStyle).
-        const fontPx = Math.round(h * 0.042);
-        ctx.font = `600 ${fontPx}px -apple-system, "Segoe UI", Roboto, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const metrics = ctx.measureText(text);
-        const padX = 22;
-        const padY = 12;
-        const plateW = Math.min(w - 24, metrics.width + padX * 2);
-        const plateH = fontPx + padY * 2;
-        const cx = w / 2;
-        const plateY = h - plateH - 20;
-        const plateX = cx - plateW / 2;
-
-        // Measure the plate-region background luma BEFORE drawing (contrast check).
-        // sRGB->linear relative luminance is inlined (no nested fns: tsx/esbuild's
-        // keepNames helper is not available inside page.evaluate).
-        const bg = ctx.getImageData(plateX, plateY, Math.max(1, plateW), Math.max(1, plateH)).data;
-        let bgSum = 0;
-        for (let i = 0; i < bg.length; i += 4) {
-          const sr = bg[i]! / 255;
-          const sg = bg[i + 1]! / 255;
-          const sb = bg[i + 2]! / 255;
-          const lr = sr <= 0.03928 ? sr / 12.92 : Math.pow((sr + 0.055) / 1.055, 2.4);
-          const lg = sg <= 0.03928 ? sg / 12.92 : Math.pow((sg + 0.055) / 1.055, 2.4);
-          const lb = sb <= 0.03928 ? sb / 12.92 : Math.pow((sb + 0.055) / 1.055, 2.4);
-          bgSum += 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
-        }
-        const backgroundLuma = bgSum / (bg.length / 4);
-
-        // Dark rounded plate so high-contrast white text reads over any scene pixels.
-        ctx.fillStyle = "rgba(6, 10, 22, 0.82)";
-        const r = 14;
-        ctx.beginPath();
-        ctx.moveTo(plateX + r, plateY);
-        ctx.arcTo(plateX + plateW, plateY, plateX + plateW, plateY + plateH, r);
-        ctx.arcTo(plateX + plateW, plateY + plateH, plateX, plateY + plateH, r);
-        ctx.arcTo(plateX, plateY + plateH, plateX, plateY, r);
-        ctx.arcTo(plateX, plateY, plateX + plateW, plateY, r);
-        ctx.closePath();
-        ctx.fill();
-
-        // White caption text with a subtle dark stroke for edge contrast.
-        ctx.lineWidth = Math.max(2, fontPx * 0.12);
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-        ctx.strokeText(text, cx, plateY + plateH / 2);
-        ctx.fillStyle = "rgba(248, 255, 242, 1)"; // #f8fff2 from the episode palette
-        ctx.fillText(text, cx, plateY + plateH / 2);
-
-        // Contrast is text (#f8fff2, near-white) vs the dark plate. Both luminances
-        // are computed inline; the near-white text over a near-black plate yields a
-        // very high WCAG ratio (well past AA 4.5:1).
-        const textLuma = 0.2126 * Math.pow((248 / 255 + 0.055) / 1.055, 2.4) +
-          0.7152 * Math.pow((255 / 255 + 0.055) / 1.055, 2.4) +
-          0.0722 * Math.pow((242 / 255 + 0.055) / 1.055, 2.4);
-        // Plate is rgba(6,10,22) at 0.82 over the (dark) scene; approximate as the
-        // plate color itself (near-black), whose linear luminance is ~0.
-        const pr = (6 / 255) <= 0.03928 ? (6 / 255) / 12.92 : Math.pow((6 / 255 + 0.055) / 1.055, 2.4);
-        const pg = (10 / 255) <= 0.03928 ? (10 / 255) / 12.92 : Math.pow((10 / 255 + 0.055) / 1.055, 2.4);
-        const pb = (22 / 255) <= 0.03928 ? (22 / 255) / 12.92 : Math.pow((22 / 255 + 0.055) / 1.055, 2.4);
-        const plateLuma = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
-        const contrastRatio = (Math.max(textLuma, plateLuma) + 0.05) / (Math.min(textLuma, plateLuma) + 0.05);
-        caption = { text, backgroundLuma, textLuma, contrastRatio };
-      }
-
-      return { proof, dataUrl: copy.toDataURL("image/png"), caption };
+      return { proof, dataUrl: copy.toDataURL("image/png") };
     },
-    { t: time, w: WIDTH, h: HEIGHT, opts: options ?? {}, burn: burnCaption }
+    { t: time, w: width, h: height, opts: options ?? {} }
   );
-  // #1 PERF: transfer a compressed PNG (~100KB) across the Playwright/CDP bridge
-  // instead of a 2,073,600-element pixel array, then decode to raw RGBA in Node with
-  // sharp. The giant per-frame array serialization was the dominant render cost.
   const b64 = result.dataUrl.slice(result.dataUrl.indexOf(",") + 1);
   const decoded = await (
     sharp as unknown as (b: Buffer) => {
@@ -451,266 +453,417 @@ async function seekAndReadPixels(
     .toBuffer({ resolveWithObject: true });
   return {
     proof: result.proof,
-    raw: new Uint8Array(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength),
-    ...(result.caption ? { caption: result.caption } : {})
+    raw: new Uint8Array(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength)
   };
 }
 
-async function main(): Promise<void> {
-  // Clear stale frames first: representative stills (action/final) that a shorter scene
-  // doesn't re-capture must NOT linger from a previous render and pose as current evidence.
-  rmSync(FRAMES_DIR, { recursive: true, force: true });
-  mkdirSync(FRAMES_DIR, { recursive: true });
+interface AspectRenderOutcome {
+  readonly aspect: "16:9" | "9:16";
+  readonly outDir: string;
+  readonly manifestPath: string;
+  readonly manifest: Aura3DPlateManifest;
+  readonly summaryPath: string;
+  readonly videoWebmPath?: string;
+  readonly videoMp4Path?: string;
+}
 
-  const server = await startViteServer();
-  const address = server.httpServer?.address();
-  if (!address || typeof address === "string") {
-    throw new Error("Vite dev server did not expose a numeric port.");
+async function renderSingleAspect(params: {
+  readonly doc: EpisodeDocument;
+  readonly docPath?: string;
+  readonly aspect: "16:9" | "9:16";
+  readonly outDir: string;
+  readonly progressPath: string;
+  readonly config: RenderLiveCliConfig;
+  readonly renderMode: ReturnType<typeof resolveRenderMode>;
+  readonly serverPort: number;
+}): Promise<AspectRenderOutcome> {
+  const { doc, aspect, outDir, progressPath, config, renderMode, serverPort } = params;
+  const quality = config.quality;
+  const lowFi = quality === "preview";
+  const { width, height } = dimensionsFor(aspect, quality);
+  // DPR = 1 at 1920x1080 & 1080x1920 keeps pixel count at 2.07M (under 2.4M px MSAA_PIXEL_GUARD).
+  const deviceScale = 1;
+  const frameStride = 1;
+
+  // Format resolution: default "both" when `--export-plates` or `doc.editorial`, else "webm" for back-compat.
+  let effectiveFormat: FormatArg =
+    config.format ?? (config.exportPlates || Boolean(doc.editorial) ? "both" : "webm");
+  if (config.alpha && effectiveFormat === "mp4") {
+    // Transparent alpha plates require VP9 yuva420p WebM alongside any MP4 request.
+    effectiveFormat = "both";
   }
-  const url = `http://127.0.0.1:${address.port}/live-route.html`;
-  console.log(`vite dev server: ${url}`);
+  const wantMp4 = effectiveFormat === "mp4" || effectiveFormat === "both";
+  const wantWebm = effectiveFormat === "webm" || effectiveFormat === "both";
 
-  const browser = await chromium.launch({
-    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swdecoder", "--ignore-gpu-blocklist"]
-  });
-  const captured: CapturedFrame[] = [];
-  const captionProofs: { time: number; shotId: string; text: string; start: number; end: number }[] = [];
-  // Per-beat staged-position record (proves the body moves between beats in pixels).
-  const stagingByBeat = new Map<string, { shotId: string; time: number; characters: { id: string; position: number[]; clip: string; sweeping: boolean }[] }>();
-  const seenCaptions = new Set<string>();
+  // Frame rate resolution: explicit --fps wins; else 30fps for final broadcast/mp4/9:16/editorial,
+  // 24fps for legacy final webm, 8fps for preview.
+  const frameRate =
+    config.fps ??
+    (quality === "final"
+      ? wantMp4 || aspect === "9:16" || Boolean(doc.editorial)
+        ? 30
+        : 24
+      : 8);
+
+  const framesDir = resolve(outDir, "frames");
+  const seqDir = resolve(framesDir, "seq");
+  rmSync(framesDir, { recursive: true, force: true });
+  mkdirSync(framesDir, { recursive: true });
+  if (config.exportPlates) mkdirSync(seqDir, { recursive: true });
+
+  const episodeDuration = doc.duration;
+  const totalTimelineFrames = Math.max(1, Math.round(episodeDuration * frameRate));
+  const firstFrame = config.range ? Math.max(0, Math.round(config.range[0] * frameRate)) : 0;
+  const lastFrame = config.range
+    ? Math.min(totalTimelineFrames, Math.max(firstFrame + 1, Math.round(config.range[1] * frameRate)))
+    : totalTimelineFrames;
+
+  const FIDELITY_FRAME_IDS = ["first", "dialogue", "action", "final"] as const;
+  const FIDELITY_TIMES: Record<(typeof FIDELITY_FRAME_IDS)[number], number> = {
+    first: Math.max(0, episodeDuration * 0.08),
+    dialogue: episodeDuration * 0.42,
+    action: episodeDuration * 0.66,
+    final: episodeDuration * 0.92
+  };
   const fidelityFrameIndex = new Map<number, (typeof FIDELITY_FRAME_IDS)[number]>();
-  for (const id of FIDELITY_FRAME_IDS) fidelityFrameIndex.set(Math.round(FIDELITY_TIMES[id] * FRAME_RATE), id);
-  let toonInfo = { bands: 0, outline: false, colorGrade: false };
-  let readyProof: unknown;
-  let mouthProof: {
-    time: number;
-    shot: unknown;
-    changedPixels: number;
-    meanRgbDiff: number;
-    openProof: unknown;
-    closedProof: unknown;
-  } | undefined;
+  for (const id of FIDELITY_FRAME_IDS) fidelityFrameIndex.set(Math.round(FIDELITY_TIMES[id] * frameRate), id);
+
+  const forceSw = process.env.AURA_FORCE_SWIFTSHADER === "1";
+  const gpuCfg = resolveChromiumGpuConfig({ backend: config.backend, forceSwiftshader: forceSw });
+  const routeBackend = config.backend ?? gpuCfg.defaultBackend;
+
+  const query = new URLSearchParams({
+    aspect,
+    alpha: config.alpha ? "1" : "0",
+    backend: routeBackend,
+    width: String(width),
+    height: String(height),
+    quality
+  });
+  const routeUrl = `http://127.0.0.1:${serverPort}/live-route.html?${query.toString()}`;
+
+  const dawnWarnings: string[] = [];
+  const engineWarnings: string[] = [];
+
+  const executablePath = resolveBrowserExecutablePath();
+  const launchAndOpen = async (launchArgs: readonly string[]): Promise<{ browser: Browser; page: Page; ready: ReadyProofShape }> => {
+    const browser = await chromium.launch({
+      headless: true,
+      ...(executablePath ? { executablePath } : {}),
+      args: [...launchArgs]
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: width + 40, height: height + 40 },
+        deviceScaleFactor: deviceScale
+      });
+      page.on("console", (msg) => {
+        const text = msg.text();
+        if (msg.type() === "error") console.error(`[page] ${text}`);
+        if (DAWN_WARNING_RE.test(text)) dawnWarnings.push(text);
+        if (BANNED_ENGINE_WARNING_RE.test(text)) engineWarnings.push(text);
+      });
+      page.on("pageerror", (err) => {
+        console.error(`[pageerror] ${err.message}`);
+        if (DAWN_WARNING_RE.test(err.message)) dawnWarnings.push(err.message);
+        if (BANNED_ENGINE_WARNING_RE.test(err.message)) engineWarnings.push(err.message);
+      });
+
+      await page.addInitScript(() => {
+        (window as unknown as { __AURA_LIVE_ROUTE_HEADLESS__: boolean }).__AURA_LIVE_ROUTE_HEADLESS__ = true;
+      });
+      await page.addInitScript((d) => {
+        (window as unknown as { __AURA_EPISODE_DOCUMENT__: unknown }).__AURA_EPISODE_DOCUMENT__ = d;
+      }, doc as unknown);
+
+      await page.goto(routeUrl, { waitUntil: "load", timeout: 60_000 });
+      await page.waitForFunction(
+        () => {
+          const w = window as unknown as { __AURA_LIVE_ROUTE_READY__?: unknown; __AURA_LIVE_ROUTE_ERROR__?: string };
+          if (w.__AURA_LIVE_ROUTE_ERROR__) throw new Error(`route error: ${w.__AURA_LIVE_ROUTE_ERROR__}`);
+          return Boolean(w.__AURA_LIVE_ROUTE_READY__);
+        },
+        { timeout: 90_000 }
+      );
+      const ready = await page.evaluate(
+        () => (window as unknown as { __AURA_LIVE_ROUTE_READY__: ReadyProofShape }).__AURA_LIVE_ROUTE_READY__
+      );
+      return { browser, page, ready };
+    } catch (err) {
+      await browser.close().catch(() => undefined);
+      throw err;
+    }
+  };
+
+  let session: { browser: Browser; page: Page; ready: ReadyProofShape };
   try {
-    const page = await browser.newPage({ viewport: { width: WIDTH + 40, height: HEIGHT + 40 }, deviceScaleFactor: DEVICE_SCALE });
-    page.on("console", (msg) => {
-      if (msg.type() === "error") console.error(`[page] ${msg.text()}`);
-    });
-    page.on("pageerror", (err) => console.error(`[pageerror] ${err.message}`));
+    session = await launchAndOpen(gpuCfg.args);
+  } catch (err) {
+    if (config.requireRealGpu || forceSw) throw err;
+    console.warn(`[render-live] Real-GPU launch failed (${(err as Error).message}); retrying with SwiftShader fallback.`);
+    const swCfg = resolveChromiumGpuConfig({ forceSwiftshader: true });
+    session = await launchAndOpen(swCfg.args);
+  }
 
-    await page.addInitScript(() => {
-      (window as unknown as { __AURA_LIVE_ROUTE_HEADLESS__: boolean }).__AURA_LIVE_ROUTE_HEADLESS__ = true;
-    });
-    // Inject the scene document so the generic player renders it (any scene, one player).
-    await page.addInitScript((d) => {
-      (window as unknown as { __AURA_EPISODE_DOCUMENT__: unknown }).__AURA_EPISODE_DOCUMENT__ = d;
-    }, SCENE_DOCUMENT as unknown);
+  const { browser, page, ready: readyProof } = session;
+  const glRenderer = String(readyProof.glRenderer ?? "").trim();
+  const activeBackend: "webgpu" | "webgl2" = readyProof.backend === "webgpu" ? "webgpu" : "webgl2";
+  const renderHost = readyProof.renderHost ?? "low-level";
+  const alphaMode: "opaque" | "premultiplied" = readyProof.alphaMode ?? (config.alpha ? "premultiplied" : "opaque");
+
+  for (const w of readyProof.engineWarnings ?? []) {
+    if (DAWN_WARNING_RE.test(w)) dawnWarnings.push(w);
+    else engineWarnings.push(w);
+  }
+
+  // Strict Real-GPU Guard: fail fast on SwiftShader/llvmpipe, dpr < 1, or frameStride > 1.
+  const isSoftwareRenderer = glRenderer.length === 0 || SOFTWARE_RENDERER_RE.test(glRenderer);
+  const realGpuVerified = !isSoftwareRenderer && deviceScale >= 1 && frameStride === 1;
+  if (config.requireRealGpu && !realGpuVerified) {
+    await browser.close().catch(() => undefined);
+    throw new Error(
+      `REAL_GPU_REQUIRED: refused software/throttled renderer (backend=${activeBackend}, glRenderer="${glRenderer || "unknown"}", dpr=${deviceScale}, frameStride=${frameStride}). Pass --allow-swiftshader only for non-production local tests.`
+    );
+  }
+
+  console.log(
+    `quality: ${quality} (${width}x${height} @ ${frameRate}fps, aspect=${aspect}, host=${renderHost}, backend=${activeBackend}, gpu="${glRenderer}", realGpu=${realGpuVerified}, dpr=${deviceScale})`
+  );
+  console.log(
+    `render mode: ${renderMode.mode} / style ${renderMode.style} — format=${effectiveFormat} plates=${config.exportPlates} alpha=${alphaMode}`
+  );
+  console.log(`document: ${doc.id} (${episodeDuration}s)${params.docPath ? ` from ${params.docPath}` : " (empty placeholder)"}`);
+  console.log("route ready:", JSON.stringify(readyProof));
+
+  const videoWebmPath = wantWebm ? resolve(outDir, "episode-3d.webm") : undefined;
+  const videoMp4Path = wantMp4 ? resolve(outDir, "episode-3d.mp4") : undefined;
+  const activePipes: StreamingFfmpegPipe[] = [];
+  if (videoWebmPath) {
+    activePipes.push(
+      createStreamingFfmpegPipe({
+        width,
+        height,
+        fps: frameRate,
+        outPath: videoWebmPath,
+        format: "webm",
+        alpha: config.alpha
+      })
+    );
+  }
+  if (videoMp4Path) {
+    activePipes.push(
+      createStreamingFfmpegPipe({
+        width,
+        height,
+        fps: frameRate,
+        outPath: videoMp4Path,
+        format: "mp4"
+      })
+    );
+  }
+
+  const seekProofs: unknown[] = [];
+  const bodyMotionByCharacter = new Map<string, BodyMotionAccumulator>();
+  const clipDecisionLog: ClipDecisionRecord[] = [];
+  const captionProofs: { time: number; shotId: string; text: string; start: number; end: number }[] = [];
+  const stagingByBeat = new Map<
+    string,
+    { shotId: string; time: number; characters: { id: string; position: number[]; clip: string; sweeping: boolean }[] }
+  >();
+  const seenCaptions = new Set<string>();
+  const writtenFidelity = new Set<string>();
+  const dHashSamples: { readonly frame: number; readonly time: number; readonly dHash: string }[] = [];
+
+  // Hybrid 80/20 rule: burn legacy captions on classic character toon scenes (without --export-plates);
+  // keep clean 3D plates on `aura-app` broadcast host, `--export-plates`, and `--alpha` (Remotion owns captions!).
+  const applyCpuToon = renderHost !== "aura-app" && renderMode.celApplies && doc.set.inShaderCel !== false;
+  const applyCpuPbrGrade = renderHost !== "aura-app" && !applyCpuToon && !config.alpha;
+  const burnStaticCaptions = renderHost !== "aura-app" && !config.exportPlates && !config.alpha;
+
+  let toonInfo = { bands: applyCpuToon ? 6 : 0, outline: applyCpuToon, colorGrade: applyCpuToon || applyCpuPbrGrade };
+  let capturedCount = 0;
+  let firstCapturedPng: Uint8Array | null = null;
+  let midCapturedPng: Uint8Array | null = null;
+  let lateCapturedPng: Uint8Array | null = null;
+  let lastCapturedPng: Uint8Array | null = null;
+  let mouthProof:
+    | {
+        time: number;
+        shot: unknown;
+        changedPixels: number;
+        meanRgbDiff: number;
+        openProof: unknown;
+        closedProof: unknown;
+      }
+    | undefined;
+
+  const totalToCapture = Math.max(1, lastFrame - firstFrame);
+  const dHashStep = Math.max(1, Math.floor(totalToCapture / 8));
+
+  try {
     console.log(
-      `quality: ${QUALITY} (${WIDTH}x${HEIGHT} @ ${FRAME_RATE}fps, post=${LOW_FI ? "preview/low-fi" : "full"}, deviceScale=${DEVICE_SCALE})`
+      `streaming frames ${firstFrame}..${lastFrame} (${totalToCapture} frames) @ ${frameRate}fps` +
+        `${config.range ? " [range]" : ` over ${episodeDuration}s`} via image2pipe ...`
     );
-    console.log(
-      `render mode: ${RENDER_MODE.mode} / style ${RENDER_MODE.style} — cel ${RENDER_MODE.celApplies ? "ON (in-shader material + CPU toon post-pass)" : "OFF"}`
-    );
-    console.log(`document: ${SCENE_DOCUMENT.id} (${EPISODE_DURATION}s)${process.env.AURA_DOCUMENT ? ` from ${process.env.AURA_DOCUMENT}` : " (empty placeholder — no scene loaded)"}`);
-    await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    writeProgress(progressPath, 0, totalToCapture, "seeking");
 
-    // Wait until the route has loaded both skinned GLBs and exposed the seek hook.
-    await page.waitForFunction(
-      () => {
-        const w = window as unknown as { __AURA_LIVE_ROUTE_READY__?: unknown; __AURA_LIVE_ROUTE_ERROR__?: string };
-        if (w.__AURA_LIVE_ROUTE_ERROR__) throw new Error(`route error: ${w.__AURA_LIVE_ROUTE_ERROR__}`);
-        return Boolean(w.__AURA_LIVE_ROUTE_READY__);
-      },
-      { timeout: 60_000 }
-    );
-    readyProof = await page.evaluate(() => (window as unknown as { __AURA_LIVE_ROUTE_READY__: unknown }).__AURA_LIVE_ROUTE_READY__);
-    console.log("route ready:", JSON.stringify(readyProof));
-
-    console.log(
-      `rendering frames ${FIRST_FRAME}..${LAST_FRAME} (${LAST_FRAME - FIRST_FRAME} frames) @ ${FRAME_RATE}fps` +
-        `${PREVIEW_PARTS ? " [preview range]" : ` over ${EPISODE_DURATION}s`} ...`
-    );
-    writeProgress(0, LAST_FRAME - FIRST_FRAME, "seeking");
-
-    for (let i = FIRST_FRAME; i < LAST_FRAME; i += 1) {
-      const t = i / FRAME_RATE;
-      const result = await seekAndReadPixels(page, t, { burnCaption: false });
-      const proof = result.proof as {
-        drawCalls: number;
-        skinnedRenderItems: number;
-        shot?: { shotId: string; presetId: string; cameraPosition: number[] };
-        caption?: { text: string };
-        debugOverlay?: string[];
-        characters?: {
-          id: string;
-          position?: number[];
-          sweeping?: boolean;
-          clip?: string;
-          mouthOpenness: number;
-          clipDecision?: ClipDecisionRecord;
-        }[];
-      };
+    for (let i = firstFrame; i < lastFrame; i += 1) {
+      const t = i / frameRate;
+      const result = await seekAndReadPixels(page, t, width, height);
+      const proof = result.proof;
       const shotId = proof.shot?.shotId ?? "unknown";
-      // The caption from the episode track at this episode time (the AuraVoice contract).
       const capText = (proof.caption?.text ?? "").trim();
 
-      // Record staging once per beat + keep the open/teamwork raw frames for the proof.
       if (!stagingByBeat.has(shotId)) {
         stagingByBeat.set(shotId, {
           shotId,
           time: t,
-          characters: (proof.characters ?? []).map((c) => ({ id: c.id, position: c.position ?? [], clip: c.clip ?? "", sweeping: Boolean(c.sweeping) }))
+          characters: (proof.characters ?? []).map((c) => ({
+            id: c.id,
+            position: c.position ?? [],
+            clip: c.clip ?? "",
+            sweeping: Boolean(c.sweeping)
+          }))
         });
       }
       if (capText && !seenCaptions.has(capText)) {
         seenCaptions.add(capText);
-        // Echo the caption's on-screen WINDOW (start/end) from the document so the subtitle-timing
-        // gate can verify it tracks the speech-duration estimate (the doc owns the timing; K2).
-        const line = SCENE_DOCUMENT.dialogue?.lines.find((l) => l.text.trim() === capText);
+        const line = doc.dialogue?.lines.find((l) => l.text.trim() === capText);
         captionProofs.push({ time: t, shotId, text: capText, start: line?.startTime ?? t, end: line?.endTime ?? t });
       }
-
-      // B1/B2: read the posed-skeleton body-bone data from the actor's clip decision for EVERY
-      // character this sampled frame (rig-neutral body-bone rotation amplitudes + clip source),
-      // EXCLUDING mouth morph + captions + camera. Fold into the per-character body-motion ranges.
       for (const c of proof.characters ?? []) {
         if (!c.clipDecision) continue;
         clipDecisionLog.push(c.clipDecision);
-        accumulateBodyMotion(c.clipDecision);
+        accumulateBodyMotion(bodyMotionByCharacter, c.clipDecision);
       }
 
-      // Toon-treat + composite the crisp subtitle NOW; store only the final PNG.
-      const treated = applyToonTreatment(result.raw, WIDTH, HEIGHT);
-      toonInfo = { bands: treated.bands, outline: treated.outline, colorGrade: treated.colorGrade };
-      const basePng = await rawRgbaToPng(treated.pixels, WIDTH, HEIGHT);
-      const png = await compositeCaptionPng(basePng, capText, WIDTH, HEIGHT);
-      captured.push({ time: t, png });
-      writeProgress(i - FIRST_FRAME + 1, LAST_FRAME - FIRST_FRAME, "capturing");
+      const pixelsForEncode = applyCpuToon
+        ? applyToonTreatmentCore(result.raw, width, height, lowFi, "toon")
+        : applyCpuPbrGrade
+          ? applyToonTreatmentCore(result.raw, width, height, lowFi, "pbr")
+          : result.raw;
+
+      if (capturedCount % dHashStep === 0 || i === lastFrame - 1) {
+        dHashSamples.push({
+          frame: i,
+          time: Number(t.toFixed(3)),
+          dHash: computePerceptualDHash(pixelsForEncode, width, height, 4)
+        });
+      }
+
+      const basePng = await rawRgbaToPng(pixelsForEncode, width, height);
+      const png = burnStaticCaptions ? await compositeCaptionPng(basePng, capText, width, height) : basePng;
+
+      // Stream frame directly into active FFmpeg pipe(s) — O(1) RAM!
+      for (const pipe of activePipes) {
+        await pipe.writeFrame(png);
+      }
+
+      if (config.exportPlates) {
+        const seqName = `frame-${String(capturedCount + 1).padStart(4, "0")}.png`;
+        writeFileSync(resolve(seqDir, seqName), png);
+      }
+
+      if (capturedCount === 0) firstCapturedPng = png;
+      if (capturedCount === Math.floor(totalToCapture * 0.4)) midCapturedPng = png;
+      if (capturedCount === Math.floor(totalToCapture * 0.7)) lateCapturedPng = png;
+      lastCapturedPng = png;
 
       const fidelityId = fidelityFrameIndex.get(i);
-      if (fidelityId) writeFileSync(resolve(FRAMES_DIR, `${fidelityId}.png`), png);
+      if (fidelityId) {
+        writeFileSync(resolve(framesDir, `${fidelityId}.png`), png);
+        writtenFidelity.add(fidelityId);
+      }
 
-      if (i % FRAME_RATE === 0) {
+      capturedCount += 1;
+      writeProgress(progressPath, capturedCount, totalToCapture, "capturing");
+
+      if (i % frameRate === 0) {
         seekProofs.push(proof);
-        const miko = proof.characters?.find((c) => c.id === "miko");
         console.log(
-          `  t=${t.toFixed(1)}s [${shotId}] cam=${proof.shot?.presetId} ` +
-            `miko@[${miko?.position?.map((v) => v.toFixed(1)).join(",")}] cap="${capText.replace(/\n/g, " ").slice(0, 42)}"`
+          `  t=${t.toFixed(1)}s [${shotId}] cam=${proof.shot?.presetId} draws=${proof.drawCalls} cap="${capText.replace(/\n/g, " ").slice(0, 42)}"`
         );
       }
     }
 
-    writeProgress(LAST_FRAME - FIRST_FRAME, LAST_FRAME - FIRST_FRAME, "finishing");
-    console.log("\n--- staged performance (per beat) ---");
-    for (const beat of stagingByBeat.values()) {
-      const m = beat.characters.find((c) => c.id === "miko");
-      console.log(`  ${beat.shotId}: miko@[${m?.position.map((v) => v.toFixed(2)).join(",")}] clip=${m?.clip}`);
-    }
-    console.log("--- captions (per cue) ---");
-    for (const c of captionProofs) console.log(`  [${c.time.toFixed(0)}s ${c.shotId}] "${c.text.replace(/\n/g, " ").slice(0, 56)}"`);
-
-    // ISOLATED LIP-SYNC A/B PROOF: render the SAME pose + SAME close-up camera with
-    // the mouth forced fully open vs fully closed, so the ONLY difference between the
-    // two frames is the mouth indicator. This proves the lip-sync alone moves pixels
-    // (the per-frame captures above also vary skeleton/camera, which would otherwise
-    // confound an isolated mouth measurement).
-    const MOUTH_PROOF_TIME = FIDELITY_TIMES.final; // close-up shot (miko fills frame)
-    const mouthClosed = await seekAndReadPixels(page, MOUTH_PROOF_TIME, { mouthOverride: 0, burnCaption: false });
-    const mouthOpen = await seekAndReadPixels(page, MOUTH_PROOF_TIME, { mouthOverride: 1, burnCaption: false });
-    const closedPng = await rawRgbaToPng(applyToonTreatment(mouthClosed.raw, WIDTH, HEIGHT).pixels, WIDTH, HEIGHT);
-    const openPng = await rawRgbaToPng(applyToonTreatment(mouthOpen.raw, WIDTH, HEIGHT).pixels, WIDTH, HEIGHT);
-    writeFileSync(resolve(FRAMES_DIR, "mouth-closed.png"), closedPng);
-    writeFileSync(resolve(FRAMES_DIR, "mouth-open.png"), openPng);
-    let changedPixels = 0;
-    let totalDiff = 0;
-    for (let i = 0; i < mouthClosed.raw.length; i += 4) {
-      const d =
-        Math.abs(mouthClosed.raw[i]! - mouthOpen.raw[i]!) +
-        Math.abs(mouthClosed.raw[i + 1]! - mouthOpen.raw[i + 1]!) +
-        Math.abs(mouthClosed.raw[i + 2]! - mouthOpen.raw[i + 2]!);
-      totalDiff += d;
-      if (d > 30) changedPixels += 1;
-    }
-    mouthProof = {
-      time: MOUTH_PROOF_TIME,
-      shot: (mouthOpen.proof as { shot?: unknown }).shot,
-      changedPixels,
-      meanRgbDiff: totalDiff / (mouthClosed.raw.length / 4) / 3,
-      openProof: (mouthOpen.proof as { characters?: unknown }).characters,
-      closedProof: (mouthClosed.proof as { characters?: unknown }).characters
+    // Ensure all 4 fidelity stills always exist (even on short `--range 0-2` captures).
+    const fallbacks: Record<(typeof FIDELITY_FRAME_IDS)[number], Uint8Array | null> = {
+      first: firstCapturedPng,
+      dialogue: midCapturedPng ?? firstCapturedPng,
+      action: lateCapturedPng ?? lastCapturedPng ?? firstCapturedPng,
+      final: lastCapturedPng ?? firstCapturedPng
     };
-    console.log(
-      `\nlip-sync A/B (same pose+camera, mouth open vs closed): changedPixels=${changedPixels} ` +
-        `meanRgbDiff=${mouthProof.meanRgbDiff.toFixed(3)} -> frames mouth-open.png / mouth-closed.png`
-    );
+    for (const id of FIDELITY_FRAME_IDS) {
+      if (!writtenFidelity.has(id) && fallbacks[id]) {
+        writeFileSync(resolve(framesDir, `${id}.png`), fallbacks[id]!);
+      }
+    }
+
+    // Isolated lip-sync A/B proof ONLY when the scene actually has characters.
+    if (doc.assets.characters.length > 0 && renderHost !== "aura-app") {
+      const mouthTime = FIDELITY_TIMES.final;
+      const mouthClosed = await seekAndReadPixels(page, mouthTime, width, height, { mouthOverride: 0 });
+      const mouthOpen = await seekAndReadPixels(page, mouthTime, width, height, { mouthOverride: 1 });
+      const closedPixels = applyCpuToon
+        ? applyToonTreatmentCore(mouthClosed.raw, width, height, lowFi, "toon")
+        : mouthClosed.raw;
+      const openPixels = applyCpuToon
+        ? applyToonTreatmentCore(mouthOpen.raw, width, height, lowFi, "toon")
+        : mouthOpen.raw;
+      writeFileSync(resolve(framesDir, "mouth-closed.png"), await rawRgbaToPng(closedPixels, width, height));
+      writeFileSync(resolve(framesDir, "mouth-open.png"), await rawRgbaToPng(openPixels, width, height));
+      let changedPixels = 0;
+      let totalDiff = 0;
+      for (let i = 0; i < mouthClosed.raw.length; i += 4) {
+        const d =
+          Math.abs(mouthClosed.raw[i]! - mouthOpen.raw[i]!) +
+          Math.abs(mouthClosed.raw[i + 1]! - mouthOpen.raw[i + 1]!) +
+          Math.abs(mouthClosed.raw[i + 2]! - mouthOpen.raw[i + 2]!);
+        totalDiff += d;
+        if (d > 30) changedPixels += 1;
+      }
+      mouthProof = {
+        time: mouthTime,
+        shot: mouthOpen.proof.shot,
+        changedPixels,
+        meanRgbDiff: totalDiff / (mouthClosed.raw.length / 4) / 3,
+        openProof: mouthOpen.proof.characters,
+        closedProof: mouthClosed.proof.characters
+      };
+    }
+
+    writeProgress(progressPath, totalToCapture, totalToCapture, "finishing");
+  } catch (err) {
+    for (const pipe of activePipes) pipe.abort();
+    throw err;
   } finally {
-    await browser.close();
-    await server.close();
+    await browser.close().catch(() => undefined);
   }
 
-  if (captured.length === 0) throw new Error("No frames were captured.");
+  if (capturedCount === 0) throw new Error("No frames were captured.");
 
-  // Encode the already-toon-treated + captioned frames into the episode video.
-  const encoder = await createFfmpegFrameEncoderAdapter({ codec: "vp9", container: "webm", frameRate: FRAME_RATE });
-  for (let index = 0; index < captured.length; index += 1) {
-    encoder.encode({
-      frame: index,
-      time: captured[index]!.time,
-      viewport: { width: WIDTH, height: HEIGHT },
-      image: captured[index]!.png
-    });
+  // Zero-Warning Guard: fail if any Dawn or banned engine warning fired.
+  const uniqueDawnWarnings = [...new Set(dawnWarnings)];
+  const uniqueEngineWarnings = [...new Set(engineWarnings)];
+
+  // Finalize streaming FFmpeg pipes.
+  const pipeResults = await Promise.all(activePipes.map((p) => p.finalize()));
+  const webmResult = pipeResults.find((r) => r.outPath === videoWebmPath);
+  const mp4Result = pipeResults.find((r) => r.outPath === videoMp4Path);
+
+  // Emit captions.vtt & captions.srt.
+  const captionsInfo = writeCaptionsVttSrt(doc.dialogue, outDir);
+
+  // Compute perceptual dHash motion delta summary.
+  let dHashMaxHamming = 0;
+  for (let i = 1; i < dHashSamples.length; i += 1) {
+    const dist = hammingDistance64(dHashSamples[i - 1]!.dHash, dHashSamples[i]!.dHash);
+    if (dist > dHashMaxHamming) dHashMaxHamming = dist;
   }
 
-  const durationSeconds = captured.length / FRAME_RATE;
-  const finalized = await encoder.finalize({
-    codec: "vp9",
-    container: "webm",
-    mimeType: "video/webm; codecs=vp9",
-    frameRate: FRAME_RATE,
-    viewport: { width: WIDTH, height: HEIGHT },
-    frameCount: captured.length,
-    duration: durationSeconds,
-    byteLength: 0,
-    chunks: []
-  });
-  if (!(finalized instanceof Uint8Array) || finalized.byteLength === 0) {
-    throw new Error(`ffmpeg produced no usable video bytes (got ${typeof finalized}).`);
-  }
-  const video = finalized;
-  writeFileSync(VIDEO_PATH, video);
-
-  // AURAVOICE HANDOFF CONTRACT (not "no handoff"): Aura3D does NOT generate audio
-  // (no TTS), but it DOES produce the timed script/caption/viseme data that is the
-  // synchronization contract AuraVoice consumes to generate the voice AFTER THE FACT,
-  // locked to this same timeline. The structured tracks live in src/render-plan.ts
-  // (dialogueTrack + captionTrack + visemeTrack + createAuraVoiceBridgePackage); the
-  // video's animation + lip-sync timing are derived from the SAME dialogue track, so
-  // the later-generated voice lines up. Here we surface a pointer + counts so the
-  // render evidence shows the contract is produced. Only the AUDIO is AuraVoice's.
-  const auraVoiceHandoff = {
-    audioOwnedBy: "auravoice",
-    engineTts: false,
-    // The data Aura3D hands to AuraVoice (words + timing + lip-sync cues):
-    dialogueLines: SCENE_DOCUMENT.dialogue?.lines.length ?? 0,
-    captionCues: SCENE_DOCUMENT.dialogue?.lines.length ?? 0,
-    language: SCENE_DOCUMENT.dialogue?.language ?? "en",
-    bridgeContract: "createAuraVoiceBridgePackage (src/render-plan.ts: dialogueTrack + captionTrack + visemeTrack)",
-    note: "Silent render by design. Aura3D produces the timed dialogue/caption/viseme track (the sync contract); AuraVoice consumes it to generate the voice and mux audio onto this video. Aura3D never runs TTS."
-  };
-  const muxedBytes = video.byteLength;
-  console.log(
-    `\nauravoice handoff: dialogueLines=${auraVoiceHandoff.dialogueLines} captionCues=${auraVoiceHandoff.captionCues} ` +
-      `lang=${auraVoiceHandoff.language} -> ${auraVoiceHandoff.bridgeContract}. ` +
-      `Video is SILENT; AuraVoice generates the voice from this timed track and muxes it.`
-  );
-
-  // B2 — per-character BODY-bone motion summary across the sampled frames. The key bones
-  // (hips/spine/head/shoulders/arms) carry rotation ranges (+ root translation) so a downstream
-  // gate can prove the body moves EXCLUDING mouth morph + captions + camera. `clipSource` records
-  // which library each character's motion came from (extracted catalog vs procedural vs embedded).
+  // Body-motion summary & skeleton overlays (skipped cleanly when characters.length === 0).
   const bodyMotion = Array.from(bodyMotionByCharacter.values()).map((acc) => {
-    // The dominant clip source across frames is the character's effective motion source.
-    const clipSource =
-      Object.entries(acc.clipSources).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unknown";
+    const clipSource = Object.entries(acc.clipSources).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "unknown";
     const bones = Object.fromEntries(
       BODY_BONE_KEYS.map((bone) => {
         const s = acc.bones[bone];
@@ -730,29 +883,12 @@ async function main(): Promise<void> {
       maxRotAmplitudeRad: +acc.maxRotAmplitudeRad.toFixed(5),
       maxTransAmplitude: +acc.maxTransAmplitude.toFixed(5),
       maxRootTranslation: +acc.maxRootTranslation.toFixed(5),
-      // B1 — did this character's motion reach the GLB skeleton at runtime in EVERY sampled frame?
       reachedGLBRuntimeFrames: acc.reachedGLBRuntimeFrames,
       reachedGLBRuntime: acc.frames > 0 && acc.reachedGLBRuntimeFrames === acc.frames,
       bodyBoneRanges: bones
     };
   });
 
-  console.log("\n--- B2 per-character BODY-bone motion (mouth/caption/camera-EXCLUDED) ---");
-  for (const c of bodyMotion) {
-    const movers = BODY_BONE_KEYS.filter((b) => (c.bodyBoneRanges[b]?.maxRad ?? 0) > 0.0087)
-      .map((b) => `${b}=${c.bodyBoneRanges[b]!.maxRad.toFixed(3)}rad`)
-      .join(" ");
-    console.log(
-      `  ${c.characterId}: clipSource=${c.clipSource} maxBonesTouched=${c.maxBonesTouched} ` +
-        `maxRot=${c.maxRotAmplitudeRad.toFixed(3)}rad rootΔ=${c.maxRootTranslation.toFixed(3)} | ${movers || "(no body bones moved)"}`
-    );
-  }
-
-  // B2 — save a 3-frame (first / mid / final) skeleton-overlay strip PER CHARACTER to the episode
-  // dir. The strip visualizes the character's DOMINANT body intent as a bone-projection stick
-  // figure across the clip, so the proof shows MOTION as a moving skeleton (not a raw pixel-diff).
-  const skeletonDir = resolve(OUTPUT_DIR, "skeleton-overlays");
-  mkdirSync(skeletonDir, { recursive: true });
   const skeletonStrips: {
     characterId: string;
     intent: string;
@@ -760,80 +896,243 @@ async function main(): Promise<void> {
     panelJointCounts: readonly number[];
     firstFinalMaxDiff: number;
   }[] = [];
-  for (const c of bodyMotion) {
-    // The character's dominant body intent (most-sampled non-idle intent; idle if nothing else).
-    const ranked = Object.entries(c.intentCounts).sort((a, b) => b[1] - a[1]);
-    const dominant = ranked.find(([id]) => id !== "idle")?.[0] ?? ranked[0]?.[0] ?? "idle";
-    try {
-      const strip = buildSkeletonStrip({ intent: dominant });
-      const png = await rawRgbaToPng(strip.rgba, strip.width, strip.height);
-      const stripPath = resolve(skeletonDir, `${c.characterId}.png`);
-      writeFileSync(stripPath, png);
-      skeletonStrips.push({
-        characterId: c.characterId,
-        intent: strip.intent,
-        path: stripPath,
-        panelJointCounts: strip.panelJointCounts,
-        firstFinalMaxDiff: strip.firstFinalMaxDiff
-      });
-      console.log(
-        `  skeleton-overlay ${c.characterId}: intent=${strip.intent} joints=${strip.panelJointCounts.join("/")} ` +
-          `firstFinalDiff=${strip.firstFinalMaxDiff} -> ${stripPath}`
-      );
-    } catch (err) {
-      console.warn(`  skeleton-overlay ${c.characterId}: SKIPPED (${(err as Error).message}).`);
+  if (bodyMotion.length > 0) {
+    const skeletonDir = resolve(outDir, "skeleton-overlays");
+    mkdirSync(skeletonDir, { recursive: true });
+    for (const c of bodyMotion) {
+      const ranked = Object.entries(c.intentCounts).sort((a, b) => b[1] - a[1]);
+      const dominant = ranked.find(([id]) => id !== "idle")?.[0] ?? ranked[0]?.[0] ?? "idle";
+      try {
+        const strip = buildSkeletonStrip({ intent: dominant });
+        const png = await rawRgbaToPng(strip.rgba, strip.width, strip.height);
+        const stripPath = resolve(skeletonDir, `${c.characterId}.png`);
+        writeFileSync(stripPath, png);
+        skeletonStrips.push({
+          characterId: c.characterId,
+          intent: strip.intent,
+          path: stripPath,
+          panelJointCounts: strip.panelJointCounts,
+          firstFinalMaxDiff: strip.firstFinalMaxDiff
+        });
+      } catch (err) {
+        console.warn(`  skeleton-overlay ${c.characterId}: SKIPPED (${(err as Error).message}).`);
+      }
     }
   }
+
+  // Write `plate-manifest.json` (`Aura3DPlateManifest` schema 1.1).
+  const rel = (p: string): string => relative(outDir, p).replace(/\\/g, "/");
+  const renderedDurationSec = Number((capturedCount / frameRate).toFixed(3));
+  const plateManifest: Aura3DPlateManifest = {
+    schema: "aura3d.plate-manifest/1.1",
+    engineVersion: "6.4.1",
+    backend: activeBackend,
+    glRenderer,
+    realGpuVerified,
+    dpr: deviceScale,
+    frameStride,
+    aspect,
+    alphaMode,
+    fps: frameRate,
+    width,
+    height,
+    durationSec: renderedDurationSec,
+    frameCount: capturedCount,
+    ...(videoWebmPath ? { videoWebm: rel(videoWebmPath) } : {}),
+    videoMp4: videoMp4Path ? rel(videoMp4Path) : rel(videoWebmPath!),
+    ...(config.exportPlates ? { framePattern: "frames/seq/frame-%04d.png" } : {}),
+    stills: {
+      first: "frames/first.png",
+      dialogue: "frames/dialogue.png",
+      action: "frames/action.png",
+      final: "frames/final.png"
+    },
+    captionsVtt: rel(captionsInfo.vttPath),
+    captionsSrt: rel(captionsInfo.srtPath),
+    dialogue: (doc.dialogue?.lines ?? []).map((l) => ({
+      id: l.lineId,
+      speaker: l.speakerId,
+      text: l.text,
+      startSec: l.startTime,
+      endSec: l.endTime,
+      ...(l.words ? { words: l.words } : {})
+    })),
+    shots: doc.shots.map((sh) => ({
+      shotId: sh.shotId,
+      startSec: sh.startTime,
+      endSec: sh.endTime,
+      ...(sh.chapterTitle ? { chapterTitle: sh.chapterTitle } : {})
+    })),
+    audioOwnedBy: doc.audioMaster ? "prism" : "auravoice",
+    engineTts: false
+  };
+  const manifestPath = resolve(outDir, "plate-manifest.json");
+  writeFileSync(manifestPath, `${JSON.stringify(plateManifest, null, 2)}\n`, "utf8");
+
+  const primaryVideoPath = videoWebmPath ?? videoMp4Path!;
+  const primaryVideoBytes = webmResult?.bytes ?? mp4Result?.bytes ?? 0;
+
+  const auraVoiceHandoff = {
+    audioOwnedBy: doc.audioMaster ? "prism" : "auravoice",
+    engineTts: false,
+    dialogueLines: doc.dialogue?.lines.length ?? 0,
+    captionCues: captionsInfo.cueCount,
+    language: doc.dialogue?.language ?? "en",
+    bridgeContract: "createAuraVoiceBridgePackage (src/render-plan.ts: dialogueTrack + captionTrack + visemeTrack)",
+    note: "Silent 3D plate by design. AuraVoice / Kiro Prism owns TTS & broadcast audio mixing."
+  };
 
   const summary = {
     kind: "animation-studio-live-3d-render",
     route: "live-route.html",
-    // M5 — output tier the frames/video were rendered at (preview low-fi vs final 1080p/24fps).
-    quality: { tier: QUALITY, width: WIDTH, height: HEIGHT, frameRate: FRAME_RATE, deviceScale: DEVICE_SCALE, fullPost: !LOW_FI },
-    // I2 — the VERIFIED render mode/style + the honest cel-vs-post-pass contract (one canonical home).
-    renderMode: { mode: RENDER_MODE.mode, style: RENDER_MODE.style, celApplies: RENDER_MODE.celApplies, notes: renderModeNotes() },
-    framesDir: FRAMES_DIR,
-    video: VIDEO_PATH,
-    videoBytes: muxedBytes,
-    silentVideoBytes: video.byteLength,
-    frameRate: FRAME_RATE,
-    episodeDuration: EPISODE_DURATION,
-    frameCount: captured.length,
+    renderHost,
+    aspect,
+    alphaMode,
+    quality: { tier: quality, width, height, frameRate, deviceScale, fullPost: !lowFi },
+    renderMode: { mode: renderMode.mode, style: renderMode.style, celApplies: renderMode.celApplies, notes: renderModeNotes() },
+    framesDir,
+    video: primaryVideoPath,
+    videoBytes: primaryVideoBytes,
+    silentVideoBytes: primaryVideoBytes,
+    ...(videoMp4Path ? { videoMp4: videoMp4Path, videoMp4Bytes: mp4Result?.bytes ?? 0 } : {}),
+    ...(videoWebmPath ? { videoWebm: videoWebmPath, videoWebmBytes: webmResult?.bytes ?? 0 } : {}),
+    plateManifest: manifestPath,
+    captionsVtt: captionsInfo.vttPath,
+    captionsSrt: captionsInfo.srtPath,
+    frameRate,
+    episodeDuration,
+    frameCount: capturedCount,
     toon: toonInfo,
     ready: readyProof,
-    // AuraVoice handoff: the timed dialogue/caption/viseme track Aura3D produces as the
-    // synchronization contract AuraVoice consumes to generate the voice after the fact.
-    // (Aura3D runs no TTS; the video is silent until AuraVoice muxes its audio.)
+    realGpuVerified,
+    dawnWarnings: uniqueDawnWarnings,
+    engineWarnings: uniqueEngineWarnings,
+    dHashSamples,
+    dHashMaxHamming,
     auraVoiceHandoff,
-    // Staged performance: per-beat character positions + clips captured during render.
     stagedPerformance: Array.from(stagingByBeat.values()),
-    // Burned-in captions: per-beat caption text drawn into the frame pixels
-    // with a text-vs-plate contrast measurement (accessibility).
     captionProofs,
-    // Per-frame seek proofs: per-shot camera framing + per-character lip-sync state
-    // (AuraVoice mouthOpenness, primitive mouth-indicator open height, GLB morph weight).
     seekProofs,
-    // Isolated lip-sync A/B proof (same pose + camera, mouth open vs closed).
     mouthProof,
-    // B2 — per-character BODY-bone motion summary (key bones rotation ranges + root translation
-    // + clipSource), so a downstream gate can measure body motion EXCLUDING mouth/caption/camera.
     bodyMotion,
-    // B2 — per-character 3-frame (first/mid/final) skeleton-overlay strips saved to the episode dir.
     skeletonStrips,
-    // B1 — full per-character/per-beat clip-decision log (intent/clipId/source/bonesTouched/…).
     clipDecisionLog
   };
-  writeFileSync(resolve(OUTPUT_DIR, "render-live-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  const summaryPath = resolve(outDir, "render-live-summary.json");
+  writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
 
-  console.log("\n--- render-live complete ---");
-  console.log(`frames dir: ${FRAMES_DIR}`);
-  console.log(`fidelity PNGs: ${FIDELITY_FRAME_IDS.map((id) => `${id}.png`).join(", ")}`);
-  console.log(`video: ${VIDEO_PATH} (${muxedBytes} bytes, SILENT — voice owned by AuraVoice)`);
-  console.log(`audio: none in-engine; AuraVoice generates voice from the handoff track (${auraVoiceHandoff.note})`);
-  console.log(`toon: bands=${toonInfo.bands} outline=${toonInfo.outline} colorGrade=${toonInfo.colorGrade}`);
+  if (uniqueDawnWarnings.length > 0 || uniqueEngineWarnings.length > 0) {
+    throw new Error(
+      `ZERO_WARNING_GUARD_FAILED: dawnWarnings=${uniqueDawnWarnings.length}, engineWarnings=${uniqueEngineWarnings.length} :: ${[
+        ...uniqueDawnWarnings,
+        ...uniqueEngineWarnings
+      ].join(" | ")}`
+    );
+  }
+
+  console.log(`\n--- render-live (${aspect}) complete ---`);
+  console.log(`host: ${renderHost} | backend: ${activeBackend} | gpu: ${glRenderer}`);
+  console.log(`plate-manifest: ${manifestPath}`);
+  if (videoMp4Path) console.log(`mp4: ${videoMp4Path} (${mp4Result?.bytes ?? 0} bytes)`);
+  if (videoWebmPath) console.log(`webm: ${videoWebmPath} (${webmResult?.bytes ?? 0} bytes)`);
+  console.log(`dHash samples: ${dHashSamples.length}, maxHamming=${dHashMaxHamming}, dawnWarnings=0, engineWarnings=0`);
+
+  return {
+    aspect,
+    outDir,
+    manifestPath,
+    manifest: plateManifest,
+    summaryPath,
+    videoWebmPath,
+    videoMp4Path
+  };
 }
 
-main().catch((error: unknown) => {
-  console.error("render-live failed:", error instanceof Error ? error.stack ?? error.message : error);
-  process.exitCode = 1;
-});
+export async function runRenderLive(config: RenderLiveCliConfig): Promise<readonly AspectRenderOutcome[]> {
+  mkdirSync(config.outputDir, { recursive: true });
+  const rootProgressPath = resolve(config.outputDir, "progress.json");
+  writeProgress(rootProgressPath, 0, 1, "starting");
+
+  const renderMode = resolveRenderMode();
+  const { doc, usingEmptyFallback } = await loadEpisodeDocument(config.documentPath);
+  const USING_EMPTY_FALLBACK = !process.env.AURA_DOCUMENT && usingEmptyFallback;
+  if (USING_EMPTY_FALLBACK) console.warn(EMPTY_DOCUMENT_NOTICE);
+
+  const server = await startWarmVite(TEMPLATE_ROOT, MONOREPO_ROOT);
+  const address = server.httpServer?.address();
+  if (!address || typeof address === "string") {
+    await server.close();
+    throw new Error("Vite dev server did not expose a numeric port.");
+  }
+
+  const targetAspects: readonly ("16:9" | "9:16")[] =
+    config.aspect === "both" ? ["16:9", "9:16"] : [config.aspect];
+
+  const outcomes: AspectRenderOutcome[] = [];
+  try {
+    for (const aspect of targetAspects) {
+      const ratioTag = aspect === "9:16" ? "9x16" : "16x9";
+      const aspectDir = targetAspects.length > 1 ? resolve(config.outputDir, ratioTag) : config.outputDir;
+      mkdirSync(aspectDir, { recursive: true });
+      const outcome = await renderSingleAspect({
+        doc,
+        docPath: config.documentPath,
+        aspect,
+        outDir: aspectDir,
+        progressPath: rootProgressPath,
+        config,
+        renderMode,
+        serverPort: address.port
+      });
+      outcomes.push(outcome);
+
+      // When rendering `--aspect both`, also write top-level `plate-manifest-16x9.json` & `plate-manifest-9x16.json`
+      // with paths relative to `config.outputDir` so Remotion `compose-editorial.ts` resolves them directly.
+      if (targetAspects.length > 1) {
+        const prefixed = (p: string): string => `${ratioTag}/${p.replace(/^\.\//, "")}`;
+        const topManifest: Aura3DPlateManifest = {
+          ...outcome.manifest,
+          ...(outcome.manifest.videoWebm ? { videoWebm: prefixed(outcome.manifest.videoWebm) } : {}),
+          videoMp4: prefixed(outcome.manifest.videoMp4),
+          ...(outcome.manifest.framePattern ? { framePattern: prefixed(outcome.manifest.framePattern) } : {}),
+          stills: {
+            first: prefixed(outcome.manifest.stills.first),
+            dialogue: prefixed(outcome.manifest.stills.dialogue),
+            action: prefixed(outcome.manifest.stills.action),
+            final: prefixed(outcome.manifest.stills.final)
+          },
+          captionsVtt: prefixed(outcome.manifest.captionsVtt),
+          captionsSrt: prefixed(outcome.manifest.captionsSrt)
+        };
+        writeFileSync(
+          resolve(config.outputDir, `plate-manifest-${ratioTag}.json`),
+          `${JSON.stringify(topManifest, null, 2)}\n`,
+          "utf8"
+        );
+        if (aspect === "16:9") {
+          writeFileSync(
+            resolve(config.outputDir, "plate-manifest.json"),
+            `${JSON.stringify(topManifest, null, 2)}\n`,
+            "utf8"
+          );
+        }
+      }
+    }
+  } finally {
+    await server.close();
+  }
+
+  return outcomes;
+}
+
+const isDirectExecution =
+  typeof process.argv[1] === "string" &&
+  resolve(process.argv[1]) === resolve(__filename);
+
+if (isDirectExecution) {
+  const cfg = parseRenderLiveConfig(process.argv.slice(2), process.env);
+  runRenderLive(cfg).catch((error: unknown) => {
+    console.error("render-live failed:", error instanceof Error ? error.stack ?? error.message : error);
+    process.exitCode = 1;
+  });
+}

@@ -83,7 +83,10 @@ Commands:
   aura3d assets search <query> [--profile ${profileUsage}] [--license cc0|cc-by] [--max-tris N] [--animated] [--json]
   aura3d assets resolve <query> --name <name> [--profile ${profileUsage}] [--license cc0|cc-by] [--max-tris N] [--animated] [--index N] [--candidate-id ID]
   aura3d animation plan|preview|render|package|review|verify [--dry-run]
-  aura3d animation scene <new|show|cast add|prop add|set|block|camera|shot|dialogue|render|...>  (agent-native Scene-Tool CLI)
+  aura3d animation scene <verb> [args] [--dry-run]   (unified 6.4.1 Animation & YouTube Broadcast Factory Scene-Tool CLI)
+      Authoring: new, show, cast add, prop add, set, block, camera, gesture, dress, clear-props, shot, dialogue, retime, scale, undo, validate.
+      Look & audio: set-look (--style, --post, --cosmic, --diorama, --vsm, --foliage, --water, --aurora), audio-sync (--provider elevenlabs|cartesia, --voice, --music-stem, --music-prompt, --repace, --dry-run), repace (--format short|long-form, --min-shot, --max-shot).
+      Editorial & broadcast: editorial set|overlay|cutaway|fetch-cutaway, render (--aspect 16:9|9:16|both, --fps, --export-plates, --alpha, --parallel, --require-real-gpu), compose (--composition, --ratio 16:9|9:16|both, --render-plates), mix, qc, thumbnail, publish (--privacy unlisted, --dry-run, --unpublish).
   aura3d doctor
   aura3d check-deploy --dist dist [--release] [--source [src]] [--asset assetId|--no-assets]
       Static check of the build output against aura.assets.json (hashed assets, unreferenced files, licence gates with --release).
@@ -138,6 +141,22 @@ const animationScriptVerbs: readonly (readonly [string, string])[] = [
 /** `aura3d animation <verb>` → the project npm script it runs (cli.ts dispatch reads this too). */
 export const ANIMATION_SCRIPT_BY_VERB: Readonly<Record<string, string>> = Object.fromEntries(animationScriptVerbs);
 
+const animationSceneUsage = `aura3d animation scene <new|show|cast add|prop add|set|block|camera|gesture|dress|clear-props|shot|dialogue|retime|scale|undo|validate|set-look|audio-sync|repace|editorial|render|compose|mix|qc|thumbnail|publish> [args] [--dry-run]
+  Unified 6.4.1 Animation & YouTube Broadcast Factory verbs:
+    set-look [--style toon|pbr] [--post <id>] [--cosmic <preset>] [--diorama <archetype>] [--vsm on|off] [--foliage on|off] [--water on|off] [--aurora on|off]
+    audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."] [--repace] [--dry-run]
+    repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]
+    editorial set [--composition <id>] [--fps 24|30|60] [--ratios 16:9,9:16] [--brand "..."] [--captions on|off] [--word-highlight on|off] [--shorts-safe on|off]
+    editorial overlay --id <id> --kind <title|chapter|lower-third|date-stamp|callout|metric|end-card> --headline "..." --start <s> --end <s> [--remove]
+    editorial cutaway --id <id> --image <path> --layout <pip|split|full-frame> --start <s> --end <s> [--caption "..."] [--credit "..."] [--remove]
+    editorial fetch-cutaway --query "..." --id <id> --start <s> --end <s> [--source nasa|wikimedia|prism-image] [--layout pip|split|full-frame] [--dry-run]
+    render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader]
+    compose [--composition <id>] [--ratio 16:9|9:16|both] [--render-plates]
+    mix [--video <mp4>] [--beat-sheet <json>] [--out <mp4>]
+    qc [--dir <dir>] [--allow-swiftshader] [--allow-silent]
+    thumbnail [--at <s>] [--from-frame <png>] [--title "..."] [--subtitle "..."] [--out <png>]
+    publish [--dir <dir>] [--privacy unlisted|private|public] [--publish-at <iso>] [--dry-run] [--unpublish <videoId>]`;
+
 /** Every verb cli.ts dispatches itself (not through the C-39 registry). */
 export function builtinCommands(profileUsage: string): readonly BuiltinCommandHelp[] {
   return [
@@ -164,7 +183,7 @@ export function builtinCommands(profileUsage: string): readonly BuiltinCommandHe
         ? "Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `scene` npm script)."
         : `Run the project's \`${script}\` npm script (animation episode projects).`,
       usage: verb === "scene"
-        ? "aura3d animation scene <new|show|cast add|prop add|set|block|camera|shot|dialogue|render|...> [args] [--dry-run]"
+        ? animationSceneUsage
         : `aura3d animation ${verb} [args] [--dry-run]`
     })),
     { name: "doctor", summary: "Check the project's Aura3D setup and asset manifest; --look runs the look lint (aura3d look lint).", usage: "aura3d doctor [--look [look lint flags]]" },

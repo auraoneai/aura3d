@@ -18,8 +18,14 @@
   "exclude": [
     "src/render-live-route.ts",
     "src/scene-player.ts",
+    "src/broadcast-stage-host.ts",
+    "src/scene-director-runtime.ts",
+    "src/set-641-builder.ts",
+    "src/set-641-textures.ts",
+    "src/set-templates.ts",
+    "src/procedural-hdri.ts",
     "src/episode-document.ts",
-    "src/examples/moon-garden.example.ts",
+    "src/examples",
     "src/animation-episode-validator.ts",
     "src/director",
     "src/studio"

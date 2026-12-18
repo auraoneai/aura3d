@@ -1,8 +1,8 @@
-/* Topbar — logo + version, breadcrumb, saved status, view toggle, share, Render. */
+/* Topbar — logo + version, breadcrumb, saved status, view toggle, Render. */
 import { Icon, Logo } from "./Icon";
 import type { ViewMode } from "../state/types";
 
-const VIEW_MODES: ViewMode[] = ["Render", "Wireframe", "Storyboard"];
+const VIEW_MODES: ViewMode[] = ["Render", "Wireframe", "Storyboard", "Editorial"];
 
 export interface TopbarProps {
   scene: string;
@@ -28,8 +28,6 @@ export function Topbar({ scene, onRender, rendering, viewMode, setViewMode, save
       <div className="crumb">
         <span className="proj">Animations</span>
         <span className="sep">/</span>
-        {/* No scene-switcher menu exists, so the dead down-chevron (which implied a
-            dropdown) was removed — only the live scene name remains. */}
         <span className="scene">{scene}</span>
         <div className="save">
           <span className="dot" style={saved ? undefined : { background: "var(--warn)", boxShadow: "0 0 8px var(--warn)" }} />
@@ -42,7 +40,10 @@ export function Topbar({ scene, onRender, rendering, viewMode, setViewMode, save
       <div className="seg">
         {VIEW_MODES.map((m) => (
           <button key={m} className={viewMode === m ? "on" : ""} onClick={() => setViewMode(m)}>
-            <Icon name={m === "Render" ? "film" : m === "Wireframe" ? "cube" : "grid"} size={14} />
+            <Icon
+              name={m === "Render" ? "film" : m === "Wireframe" ? "cube" : m === "Storyboard" ? "grid" : "layers"}
+              size={14}
+            />
             {m}
           </button>
         ))}
@@ -50,9 +51,6 @@ export function Topbar({ scene, onRender, rendering, viewMode, setViewMode, save
 
       <div className="grow" />
 
-      {/* Removed the dead History button, the FAKE collaborator avatars (no multi-user collab
-          exists — they were pure decoration), and the dead Share button. Only real, wired controls
-          remain: the view-mode toggle and Render. */}
       <button className="btn btn-warm" onClick={onRender} disabled={rendering}>
         <Icon
           name={rendering ? "render" : "play2"}

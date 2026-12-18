@@ -1,0 +1,24 @@
+{
+  "name": "aura3d-animation-studio-editorial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "compositions": "remotion compositions src/index.ts",
+    "compose:16x9": "remotion render src/index.ts DocMaster16x9 ../dist/episodes/editorial/DocMaster16x9-16x9.mp4 --codec=h264 --pixel-format=yuv420p --concurrency=1",
+    "compose:9x16": "remotion render src/index.ts ShortsVertical ../dist/episodes/editorial/ShortsVertical-9x16.mp4 --codec=h264 --pixel-format=yuv420p --concurrency=1",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.543",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.543"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.0",
+    "@types/react-dom": "19.0.0",
+    "typescript": "5.9.3"
+  }
+}

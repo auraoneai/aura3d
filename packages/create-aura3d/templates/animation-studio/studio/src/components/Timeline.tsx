@@ -32,7 +32,7 @@ function Clip({
   DUR: number;
   sel: boolean;
   onClick: (e: React.MouseEvent) => void;
-  trackRef: React.RefObject<HTMLDivElement>;
+  trackRef: React.RefObject<HTMLDivElement | null>;
   zoom: number;
   onRetime?: (clipId: string, newDuration: number) => void;
 }) {

@@ -1,153 +1,144 @@
 ---
 name: aura3d-animation-studio
-description: Directs an Animation Studio episode end to end: previs, prompt-to-EpisodeDocument, cast and set binding, blocking, camera, timed dialogue, validation, and a silent render handed to AuraVoice. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, or publishing an animated episode.
+description: Directs the unified Aura3D 6.4.1 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.1 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, -14 LUFS mastering, 8-gate dHash broadcast QC, 1280x720 thumbnails, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
 ---
 
-# Aura3D Animation Studio (director loop)
+# Aura3D 6.4.1 Animation & YouTube Broadcast Factory
 
-You are the director. There is no separate model or API key: every Scene-Tool
-verb edits one `EpisodeDocument` at `dist/scene/working.document.json` through
-validated scene tools and is rejected if it would break the scene. Shared rules
-(claim labels, forbidden patterns, typed assets, benchmark mode) are in
+You are the director. Every Scene-Tool verb edits one validated `EpisodeDocument`
+at `dist/scene/working.document.json` (50-step `undo` history) and rejects edits
+that break scene coherence. Shared boundaries and claim labels live in
 [../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md).
+
+**Hard guardrails:** `$0` generative video cost (deterministic Aura3D 6.4.1 +
+Chromium + FFmpeg + Remotion TSX), `0` Three.js / R3F / `@remotion/three`, `0`
+paid `fal.ai` video lane (`fal-music-video`, `fal-media-pipeline`,
+`music-video-director`), and `0` local AI weights (no Whisper, Kokoro, ComfyUI,
+or ACE-Step — all narration and music flow via AuraVoice / Kiro Prism).
 
 ## Look target
 
-An episode holds one look across shots: pick the look preset (usually
-`golden-hour` or `night-city` for drama) before storyboard, keep the grade and
-fog consistent between cuts, and light each shot's key to the same direction
-so intercut frames share a single palette and mood.
+Hold one coherent look across every shot: choose the base set, lighting mood,
+palette, and post-pass (`kodak-2383`, `tungsten-500t`, `edinburgh-35mm`,
+`engraving-hatch`, `painted-valley`, `oil-paint`, `watercolour`, `moebius-ink`)
+before blocking. Keep key direction, shadow grounding, contrast, and atmosphere
+consistent across cuts so intercut `16:9` and `9:16` shots share one world.
 
 ## Establish the contract
 
-1. Run `npx @aura3d/cli@latest --help` and confirm the `animation scene` line.
-   `aura3d animation scene <verb> ...` forwards to the template's `scene` npm
-   script (run from the `animation-studio` directory; `pnpm scene` is equivalent).
-2. Run `npx @aura3d/cli@latest animation scene show --dry-run` first: it prints
-   the delegated script, runner, and cwd before anything edits.
-3. Read `src/aura-assets.ts` and `aura.assets.json`. Cast and prop GLBs you
-   bring yourself must be typed assets first (load `aura3d-assets`).
-4. Know where rendering works. The live renderer needs the Aura3D monorepo root
-   (it resolves the source build and runs headless Chromium plus ffmpeg).
-   Authoring and `validate` work in any scaffold; `render` does not.
-5. Benchmark mode: `npm install && npm run build`, then stop. No `render`, no
-   gate suite, no screenshots.
+1. Run `npx @aura3d/cli@latest --help` and `npx @aura3d/cli@latest animation scene show --dry-run`.
+   `aura3d animation scene <verb>` forwards directly to the template's `pnpm scene <verb>` script.
+2. Read `src/aura-assets.ts` and `aura.assets.json`. Any custom character or prop
+   GLB must be admitted as a typed asset first (load `aura3d-assets`).
+3. Live rendering needs the Aura3D monorepo root (Chromium + FFmpeg) and a real
+   GPU for `final`. Authoring and `validate` work in any scaffold.
+4. Benchmark mode: `npm install && npm run build`, then stop (no render or gates).
 
 ## Procedure
 
-Previs (before any blocking):
+### Stage 1 — Previs, 10 Built-In 6.4.1 Sets & Audio-First Master Clock
 
-1. Write four one-line directions (A/B/C/D) that differ in tone, set, or
-   staging. Pick one and record why.
-2. Write a one-line beat sheet: one beat per planned shot, each with who acts
-   and what changes on screen.
-3. Lock the cast: a stable id per character (for example `worker-1`) that
-
-Author the document:
-
-4. Start from the prompt. `aura3d animation scene new --prompt "..." --full`
-   produces a complete draft (cast, dialogue, camera, per-beat actions). Omit
-   `--full` for an empty-cast skeleton you populate. `new` with no prompt is an
-   error; there is no default scene. Clone with `new --from <doc.json>`.
-5. Bind the cast. `--full` binds the curated A-grade humanoid cast, never the
-   Moon Garden characters. Override a slot from the catalog or a local rig,
-   and adjust size:
+1. Write four one-line directions (A/B/C/D) differing in tone, set, or framing;
+   pick one and sketch a one-line beat sheet before editing.
+2. Start from a prompt (`--full` populates cast, shots, dialogue, actions; omit
+   for an empty-cast skeleton; clone with `--from <doc.json>`):
 
    ```sh
-   aura3d animation scene cast add --id worker-1 --query "office worker in a shirt"
-   aura3d animation scene cast add --id worker-2 --file ./assets/hero.glb
-   aura3d animation scene scale --character worker-2 --to 1.1
+   aura3d animation scene new --prompt "Spinning black hole science short" --full
+   aura3d animation scene set cosmic-stage
+   pnpm scene set-look --style pbr --post kodak-2383 --cosmic kerr-black-hole --vsm on
    ```
-6. Pick the set. The prompt routes through `pickSetForPrompt`; override with
-   `set <studio|garage|office|kitchen|moon-garden|space-station|meadow>` or
-   `set --query "..."`. Moon Garden is never the fallback; the neutral
-   `studio` is. Dress it with `dress --prop <id> --at x,z`, swap a prop for a
-   real GLB with `prop add --id <id> --query "..."`, and use `clear-props`.
-7. Stage each beat, then add or change shots. Every character needs its own
-   motion per beat; a lone lip flap is not a performance.
+
+   **10 built-in 6.4.1 sets:** 7 upgraded classic sets (`studio`, `garage`,
+   `office`, `kitchen`, `moon-garden`, `space-station`, `meadow`) plus 3
+   dedicated broadcast stages (`cosmic-stage`, `history-diorama`,
+   `broadcast-desk`). Broadcast stages, active `--post` passes, or per-episode
+   `dynamicInputs` (real USGS DEM tiles, OSM city blocks, planet/black-hole
+   parameters, resolved hero GLBs) automatically mount the true `createAuraApp`
+   Broadcast Stage Host with `world.planet`, `world.blackHole`, `world.terrainDem`,
+   `world.osmCity`, `sky.nebula`, `effects.warpLines`, `effects.filmStock`, and
+   `looks.npr` (preserving the low-level toon host for character-dialogue scenes).
+3. Bind cast/props (`cast add --id <id> --query "..."|--file <glb>`, `scale`,
+   `prop add`, `dress`, `clear-props`), stage beats (`block`, `gesture`, `camera`,
+   `shot add`), and author dialogue lines (`dialogue --line l0 --speaker ... --text "..." --start 0.4`, `retime`).
+4. **Audio-First Master Clock** (mandatory for YouTube broadcast; omit for silent
+   previs where `audioOwnedBy: "auravoice"` and `engineTts: false`):
 
    ```sh
-   aura3d animation scene block --character worker-1 --shot shot-1 --to -1,0 --yaw 0.4 --clip talk
-   aura3d animation scene gesture --character worker-2 --shot shot-2 --clip point
-   aura3d animation scene camera --shot shot-3 --preset close-up
-   aura3d animation scene shot add --id shot-4 --preset two-shot --duration 6
+   pnpm scene audio-sync --provider elevenlabs --voice <id> --music-stem <id> --repace
+   pnpm scene repace --format short --min-shot 1.8 --max-shot 3.5
    ```
 
-   Camera presets are `establishing`, `two-shot`, and `close-up`.
-8. Write dialogue yourself, one line per command:
-   `aura3d animation scene dialogue --line l0 --speaker worker-1 --text "We ship Friday." --start 0.4`.
-   `--end` is optional and computed from speech duration. Remove a line with
-   `dialogue --remove --line <id>`. Run `retime` to re-sequence all lines
-   back to back. This single track is the subtitles and the AuraVoice
-   lip-sync contract.
-9. `show` to read the summary, `undo` to step back (50 documents of history),
-   then `validate`. It must print `coherence: PASS` before you render.
+   `audio-sync` calls Kiro Prism ElevenLabs (`/with-timestamps`) for long-form
+   docs or Cartesia Sonic for daily Shorts plus reusable Eleven Music channel
+   stems (automatic `PAID_TIERS` rights check; `--dry-run` estimates cost), writes
+   `dist/episodes/audio/beat-sheet.json`, and locks word timestamps. `repace`
+   aligns shot cuts to spoken beats (`1.8–3.5s` Shorts; `4–8s` Docs).
+5. Run `aura3d animation scene show` and `aura3d animation scene validate`; confirm
+   `coherence: PASS` before rendering.
 
-Render and hand off:
+### Stage 2 — Real-GPU Streaming `image2pipe` 3D Plate Render
 
-10. From the monorepo template directory, preview a window, then render final
-    (`AURA_RENDER_STYLE=pbr` for realistic shading):
+6. Capture preview windows first, then real-GPU `final` plates (`16:9` `1920x1080`
+   and independent `9:16` `1080x1920` portrait framing — never blind center-crop):
 
-    ```sh
-    aura3d animation scene render --range 0-12
-    AURA_QUALITY=final AURA_RENDER_STYLE=toon aura3d animation scene render
-    ```
+   ```sh
+   aura3d animation scene render --range 0-12 --aspect 9:16
+   AURA_QUALITY=final aura3d animation scene render --aspect both --fps 30 --export-plates --parallel 4 --require-real-gpu
+   ```
 
-    Run final renders on a remote worker or CI where possible; they launch
-    Chromium and encode VP9.
-11. Outputs land in `dist/episodes/scene/`: `episode-3d.webm`, the stills
-    `frames/first.png`, `dialogue.png`, `action.png`, `final.png`, the
-    `mouth-open.png` / `mouth-closed.png` pair, skeleton-overlay strips, and
-    `render-live-summary.json`.
-12. The video is silent by design. Aura3D never runs TTS or muxes audio.
-    Confirm the summary records `audioOwnedBy: "auravoice"`, `engineTts: false`,
-    and non-zero dialogue line and caption cue counts. AuraVoice generates the
-    voice from the same dialogue track afterward.
-13. Captions: author them only as dialogue lines. Never add caption text as
-    scene geometry, labels, or DOM. The renderer derives burned-in captions
-    for the exported video from the dialogue track; the fidelity stills and
-    mouth pair are captured without captions.
-14. Run the gate suite against this render from the monorepo root:
+   Uses O(1)-RAM streaming FFmpeg `image2pipe`, shot-boundary `--parallel`
+   sharding (`doc.shots`, never mid-shot), optional `--alpha` premultiplied
+   plates, and automatic camera-cut TAA resets. **Zero SwiftShader on final:**
+   `--require-real-gpu` enforces Apple Silicon Metal WebGPU or Linux NVIDIA
+   ANGLE Vulkan WebGL2 (`dpr=1`, `frameStride=1`, zero Dawn warnings) and emits
+   `episode-3d.{mp4,webm}`, captions (`vtt`/`srt`), stills, and `plate-manifest.json`.
 
-    ```sh
-    pnpm exec tsx --tsconfig tsconfig.base.json tools/animation-studio-gate-suite/index.ts \
-      --summary packages/create-aura3d/templates/animation-studio/dist/episodes/scene/render-live-summary.json \
-      --out tests/reports/animation-studio/gate-suite.json
-    ```
+### Stage 3 — Remotion Hybrid Editorial, `-14 LUFS` Mix, 8-Gate QC & Upload
 
-    It is the AND of body-motion, lip-sync timing, subtitle timing, prompt
-    specificity, motion and visual quality, performance budget, readiness,
-    and no-fake-proof gates. Also run `pnpm scene:determinism`.
-15. Publish checklist, every item with an artifact: real route playback,
-    independently moving characters, visible mouth motion during dialogue,
-    exported captions from the dialogue track, a passing gate suite, and
-    review artifacts. Hand the claim label decision to
-    `aura3d-evidence-review`.
+7. Configure `editorial/` (9 zero-Three.js compositions: `ShortsVertical`,
+   `DocMaster16x9`, `EpisodeCut`, `Demo30`, `Trailer15`, `Hero3D12`, `Data15`,
+   `Portrait12`, `Voice20` consuming `<Aura3DPlate>`), add word-highlighted
+   captions, local plates (`editorial cutaway`), or public-domain NASA/Wikimedia
+   archival cutaways (`editorial fetch-cutaway`), then composite:
+
+   ```sh
+   pnpm scene editorial set --composition ShortsVertical --fps 30 --ratios 9:16 --word-highlight on --shorts-safe on
+   pnpm scene editorial overlay --id hook --kind title --headline "Inside a Spinning Black Hole" --start 0 --end 2.5
+   pnpm scene editorial fetch-cutaway --query "M87 black hole EHT" --id eht-1 --source nasa --layout pip --start 8 --end 13
+   pnpm scene compose --composition ShortsVertical --ratio 9:16
+   ```
+
+8. Master audio, pass 8-gate broadcast QC, build the `1280x720` `< 2 MB`
+   thumbnail, and upload `Unlisted`-first for YouTube Content ID Checks:
+
+   ```sh
+   pnpm scene mix
+   pnpm scene qc
+   pnpm scene thumbnail --title "Spinning Black Hole" --at 4.5
+   pnpm scene publish --privacy unlisted --dry-run   # revert with --unpublish <videoId>
+   ```
+
+   `mix` runs 48 kHz stereo `-14 LUFS` / `-1.0 dBTP` mastering with `120ms`/`280ms`
+   look-ahead speech ducking (`<= 33 ms` sync). `qc` checks 8 gates (`ffprobeStream`,
+   `realGpuProvenance`, non-duplicate `dHashMotionDelta`, `audioLoudness`, `avSync`,
+   `flashSafetyWcag`, `paidTierRights`, `captionsAndVariety`). For character-episode
+   renders, also run `pnpm scene:determinism` and `tools/animation-studio-gate-suite/index.ts`,
+   then hand the claim label to `aura3d-evidence-review`.
 
 ## Stop and report
 
-- `validate` fails and a scene-tool edit cannot fix it: stop and report the
-  errors verbatim. Do not hand-edit `working.document.json` to force a pass.
-- No A-grade or catalog rig binds for a cast slot: stop and name the slot
-  rejected candidates. Do not substitute the Moon Garden cast, a still image,
-  or a primitive stand-in.
-- You are outside the monorepo, or no remote worker is available, so `render`
-  cannot run: stop after `validate`, label the episode `prototype`, and list
-  the render and gate commands still owed.
-- Any gate in the suite fails, or evidence is missing (the suite fails
-  closed): label the episode `prototype` and name the failing gate.
-- Someone needs a caption-free video master: there is no render flag for it
-  today. Report it as a gap.
-- Never present a still with CSS pan, zoom, or subtitles, a `sourceOnly: true`
-  plan, or an `image-puppet` route as animation. Never claim voice, TTS, or
-  audio from Aura3D.
+- `validate` fails and a Scene-Tool edit cannot repair it: report errors verbatim;
+  never hand-edit `working.document.json` to fake a pass.
+- No real GPU is available for `final`, or `realGpuProvenance` / `dHashMotionDelta`
+  fails: stop and label `prototype` — never ship SwiftShader or frozen-dHash output.
+- Any of the 8 broadcast QC gates or 17 animation-studio gates fails: stop, label
+  `prototype`, and name the failing gate.
+- Never substitute Three.js/R3F, paid `fal.ai` video, local AI weights, or static
+  CSS pan/zoom stills as Aura3D animation.
 
 ## References
 
-- [Animation Studio guide (commands, schema, rendering)](https://github.com/auraoneai/aura3d/blob/main/docs/animation-studio/guide.md)
-- [Episode production workflow](https://github.com/auraoneai/aura3d/blob/main/docs/workflows/animation-episode-production.md)
-- [Quality gates and limitations](https://github.com/auraoneai/aura3d/blob/main/docs/animation-studio/quality-and-limitations.md)
-- [AuraVoice bridge contract](https://github.com/auraoneai/aura3d/blob/main/docs/api/auravoice-bridge.md)
-- [Scene-Tool CLI source](https://github.com/auraoneai/aura3d/blob/main/packages/create-aura3d/templates/animation-studio/scripts/animation-scene.ts)
-- Rig inspection, clip maps, visemes: load `aura3d-character-animation`.
-- [Episode look continuity](references/shot-looks.md)
+- [Animation Studio guide](https://github.com/auraoneai/aura3d/blob/main/docs/animation-studio/guide.md) · [Episode production workflow](https://github.com/auraoneai/aura3d/blob/main/docs/workflows/animation-episode-production.md)
+- [Quality gates & limitations](https://github.com/auraoneai/aura3d/blob/main/docs/animation-studio/quality-and-limitations.md) · [AuraVoice bridge contract](https://github.com/auraoneai/aura3d/blob/main/docs/api/auravoice-bridge.md)
+- [Scene-Tool CLI source](https://github.com/auraoneai/aura3d/blob/main/packages/create-aura3d/templates/animation-studio/scripts/animation-scene.ts) · [Episode look continuity](references/shot-looks.md) · Rigging & visemes: `aura3d-character-animation`

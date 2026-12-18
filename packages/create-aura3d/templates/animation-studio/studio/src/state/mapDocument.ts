@@ -10,14 +10,23 @@
 
 import type {
   Beat,
+  BroadcastAudioSpec,
   CastMember,
   CastSource,
+  CosmicStagePreset,
+  DioramaArchetype,
+  EditorialSpec,
   EpisodeDocument,
   PropEntity,
   SetEntity,
+  SetLookPostPassId,
+  SetLookSummary,
+  SetRenderHost,
+  SetTemplate641Id,
   Shot,
   TimelineSpan,
-  Turn
+  Turn,
+  YouTubeReleaseSpec
 } from "./types";
 import {
   gradeSceneFidelity,
@@ -86,6 +95,22 @@ export interface RuntimeProp {
   attribution?: string;
 }
 
+export interface RuntimeSetSpec {
+  inShaderCel?: boolean;
+  realShadows?: boolean;
+  enhancement641?: {
+    templateId?: SetTemplate641Id;
+    renderHost?: SetRenderHost;
+    lookPostPass?: SetLookPostPassId;
+    cosmicPreset?: CosmicStagePreset;
+    dioramaArchetype?: DioramaArchetype;
+    vsmShadows?: boolean;
+    botanicalFoliage?: boolean;
+    crystalWater?: boolean;
+    auroraNightSky?: boolean;
+  };
+}
+
 export interface RuntimeDocument {
   id?: string;
   duration?: number;
@@ -93,10 +118,13 @@ export interface RuntimeDocument {
     characters?: RuntimeCharacter[];
     props?: RuntimeProp[];
   };
-  set?: unknown;
+  set?: RuntimeSetSpec;
   shots?: RuntimeShot[];
   blocking?: RuntimeCharacterBlocking[];
   dialogue?: { language?: string; lines?: RuntimeDialogueLine[] };
+  editorial?: EditorialSpec;
+  audioMaster?: BroadcastAudioSpec;
+  youtube?: YouTubeReleaseSpec;
 }
 
 export interface DocumentResponse {
@@ -280,9 +308,33 @@ export function mapDocument(doc: RuntimeDocument): EpisodeDocument {
     };
   });
 
-  // The set is a single spec on the document — surface it as one outliner entry.
+  // The set is a single spec on the document — surface it as one outliner entry with 6.4.1 metadata.
+  const enh = doc.set?.enhancement641;
+  const look: SetLookSummary | undefined = doc.set
+    ? {
+        templateId: enh?.templateId ?? "studio",
+        style: doc.set.inShaderCel ? "toon" : "pbr",
+        renderHost: enh?.renderHost ?? "auto",
+        lookPostPass: enh?.lookPostPass ?? "none",
+        cosmicPreset: enh?.cosmicPreset,
+        dioramaArchetype: enh?.dioramaArchetype,
+        vsmShadows: Boolean(enh?.vsmShadows ?? doc.set.realShadows),
+        botanicalFoliage: Boolean(enh?.botanicalFoliage),
+        crystalWater: Boolean(enh?.crystalWater),
+        auroraNightSky: Boolean(enh?.auroraNightSky)
+      }
+    : undefined;
+
   const sets: SetEntity[] = doc.set
-    ? [{ id: doc.id ? doc.id + "-set" : "set", name: doc.id ? cap(doc.id) + " — Set" : "Set", meta: "scene set", icon: "globe" }]
+    ? [
+        {
+          id: doc.id ? doc.id + "-set" : "set",
+          name: enh?.templateId ? cap(enh.templateId.replace(/-/g, " ")) : doc.id ? cap(doc.id) + " — Set" : "Set",
+          meta: look ? `${look.templateId} · ${look.style.toUpperCase()}` : "scene set",
+          icon: enh?.templateId === "cosmic-stage" || enh?.templateId === "space-station" ? "planet" : "globe",
+          look
+        }
+      ]
     : [];
 
   const props: PropEntity[] = dedupeProps(rProps);
@@ -365,7 +417,11 @@ export function mapDocument(doc: RuntimeDocument): EpisodeDocument {
     gestures,
     fx,
     DUR,
-    fidelity: sceneFidelity
+    fidelity: sceneFidelity,
+    look,
+    editorial: doc.editorial,
+    audioMaster: doc.audioMaster,
+    youtube: doc.youtube
   };
 }
 

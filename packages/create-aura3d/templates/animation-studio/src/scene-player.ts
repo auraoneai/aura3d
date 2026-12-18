@@ -15,7 +15,6 @@
 
 import { Renderer, TextureBinding as EngineTextureBinding } from "@aura3d/engine/renderer";
 import { createPerformanceGovernor, createSideViewGameRenderPreset, createStudioLighting, createTypedGLBActor, type TypedGLBActor } from "@aura3d/engine/renderer";
-import { createCameraPathFromPreset, sampleCameraPath, type CameraPath } from "@aura3d/engine";
 // I1 clean-room correctness: import the rendering/scene PRIMITIVES from the engine's own subpaths
 // (`@aura3d/engine/renderer` / `@aura3d/engine/scene`) — the SAME copy the Renderer uses — NOT
 // the standalone `@aura3d/rendering` / `@aura3d/scene` packages. In a clean-room (tarball) install
@@ -33,13 +32,24 @@ import {
   sampleCaption,
   sampleVisemeOpenness,
   sampleWorldStateGlow,
-  shotAtTime,
   type EpisodeDocument,
   type SetPiece,
   type Vec3
 } from "./episode-document";
 // I2 — GLOBAL BLEND/alpha ghost fix policy + cel/render-mode clarification (one canonical home).
 import { forceOpaqueAcrossRenderItems } from "./render-modes";
+import {
+  applyCharacterFaceRig,
+  createSceneDirectorRuntime,
+  type AspectRatioId
+} from "./scene-director-runtime";
+import {
+  detectGpuRendererLabel,
+  mountBroadcastStageHost,
+  type BroadcastStageHostOptions
+} from "./broadcast-stage-host";
+import { buildSet641RenderItems } from "./set-641-builder";
+import { makeSet641Material } from "./set-641-textures";
 import {
   loadSharedClipLibrary,
   createPerformanceRig,
@@ -115,6 +125,11 @@ interface LiveRouteSeekProof {
 interface LiveRouteReadyProof {
   readonly ready: true;
   readonly backend: string;
+  readonly glRenderer: string;
+  readonly aspect: AspectRatioId;
+  readonly alphaMode: "opaque" | "premultiplied";
+  readonly renderHost: "low-level" | "aura-app";
+  readonly engineWarnings: readonly string[];
   readonly characters: readonly {
     readonly id: string;
     readonly url: string;
@@ -123,6 +138,37 @@ interface LiveRouteReadyProof {
     readonly skinningBindingCount: number;
     readonly skinnedRenderItemCount: number;
   }[];
+}
+
+export type MountScenePlayerOptions = BroadcastStageHostOptions;
+
+const AURA_APP_STAGE_TEMPLATES = new Set(["cosmic-stage", "history-diorama", "broadcast-desk"]);
+
+/**
+ * Decide whether `doc` should mount on the true `createAuraApp` Broadcast Stage Host
+ * (`broadcast-stage-host.ts`) vs. the classic low-level `Renderer` path.
+ */
+export function shouldUseAuraAppHost(doc: EpisodeDocument): boolean {
+  const enh = doc.set.enhancement641;
+  if (!enh) return false;
+  if (enh.renderHost === "aura-app") return true;
+  if (enh.renderHost === "low-level") return false;
+  if (AURA_APP_STAGE_TEMPLATES.has(enh.templateId)) return true;
+  const dyn = enh.dynamicInputs;
+  if (
+    dyn &&
+    (dyn.demTile ||
+      dyn.osmCity ||
+      dyn.planetParams ||
+      dyn.blackHoleParams ||
+      (dyn.heroAssets && dyn.heroAssets.length > 0))
+  ) {
+    return true;
+  }
+  if (enh.lookPostPass && enh.lookPostPass !== "none" && doc.assets.characters.length === 0) {
+    return true;
+  }
+  return false;
 }
 
 interface LiveSeekOptions {
@@ -210,18 +256,24 @@ function lookAtViewMatrix(eye: Vec3, target: Vec3, up: Vec3 = [0, 1, 0]): Mat4 {
   ];
 }
 
-function cameraViewProjection(
-  path: CameraPath,
-  time: number,
+function poseToViewProjection(
+  pose: { readonly position: Vec3; readonly target: Vec3; readonly fov: number; readonly near: number; readonly far: number },
   aspect: number
-): { readonly viewProjectionMatrix: Mat4; readonly position: Vec3; readonly fov: number } {
-  const sample = sampleCameraPath(path, time);
-  const view = lookAtViewMatrix(sample.position as Vec3, sample.target as Vec3);
-  const projection = perspectiveMat4((sample.fov * Math.PI) / 180, aspect, 0.1, 100);
+): {
+  readonly viewProjectionMatrix: Mat4;
+  readonly viewMatrix: Mat4;
+  readonly projectionMatrix: Mat4;
+  readonly position: Vec3;
+  readonly fov: number;
+} {
+  const view = lookAtViewMatrix(pose.position, pose.target);
+  const projection = perspectiveMat4((pose.fov * Math.PI) / 180, aspect, pose.near, pose.far);
   return {
     viewProjectionMatrix: multiplyMat4(projection, view),
-    position: sample.position as Vec3,
-    fov: sample.fov
+    viewMatrix: view,
+    projectionMatrix: projection,
+    position: pose.position,
+    fov: pose.fov
   };
 }
 
@@ -238,15 +290,35 @@ const SHADOW_MATERIAL = new PBRMaterial({
  * Mount the generic player for `doc`. Loads its assets, builds its set/lights/props,
  * exposes the headless `__auraSeek__` hook + ready proof, and renders.
  */
-export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
+export async function mountScenePlayer(
+  doc: EpisodeDocument,
+  opts: MountScenePlayerOptions = {}
+): Promise<void> {
+  // Delegate Broadcast Stages (`cosmic-stage`, `history-diorama`, `broadcast-desk`),
+  // `renderHost: "aura-app"`, `dynamicInputs`, or 0-character `lookPostPass` scenes
+  // to the true `createAuraApp` Broadcast Stage Host (`broadcast-stage-host.ts`).
+  if (shouldUseAuraAppHost(doc)) {
+    await mountBroadcastStageHost(doc, opts);
+    return;
+  }
+
+  const aspectId: AspectRatioId = opts.aspect ?? "16:9";
+  const alphaMode: "opaque" | "premultiplied" = opts.alphaMode ?? "opaque";
+  const requestedBackend: "auto" | "webgpu" | "webgl2" = opts.backend ?? "auto";
+  const defaultWidth = aspectId === "9:16" ? 540 : 960;
+  const defaultHeight = aspectId === "9:16" ? 960 : 540;
+  const canvasWidth = Math.max(64, Math.floor(opts.width ?? defaultWidth));
+  const canvasHeight = Math.max(64, Math.floor(opts.height ?? defaultHeight));
+  const bgCss = alphaMode === "premultiplied" ? "transparent" : "#0b0f1a";
+
   const root = document.querySelector<HTMLDivElement>("#app");
   if (!root) throw new Error("scene-player: missing #app root element.");
   root.innerHTML = `
-    <main style="margin:0;background:#0b0f1a;min-height:100vh;display:grid;place-items:center;position:relative;">
-      <canvas id="live-canvas" width="960" height="540"
-        style="width:960px;height:540px;display:block;background:#0b0f1a;"></canvas>
+    <main style="margin:0;background:${bgCss};min-height:100vh;display:grid;place-items:center;position:relative;">
+      <canvas id="live-canvas" width="${canvasWidth}" height="${canvasHeight}"
+        style="width:${canvasWidth}px;height:${canvasHeight}px;display:block;background:${bgCss};"></canvas>
       <pre id="aura-debug-overlay" aria-hidden="true" style="
-        position:absolute;left:8px;top:8px;margin:0;padding:6px 8px;max-width:944px;
+        position:absolute;left:8px;top:8px;margin:0;padding:6px 8px;max-width:${canvasWidth - 16}px;
         font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9effa2;
         background:rgba(8,12,22,0.72);border:1px solid rgba(158,255,162,0.35);border-radius:6px;
         white-space:pre-wrap;pointer-events:none;display:none;"></pre>
@@ -286,7 +358,7 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
     // each opaque-but-BLENDed material OPAQUE (blend off, depth write/test on) so its real
     // textures show solid. The SAME policy runs on props + set dressing below, so the fix is
     // provably global (not character-only).
-    forceOpaqueAcrossRenderItems(actor.collectRenderItems());
+    forceOpaqueAcrossRenderItems(actor.collectRenderItems() as Parameters<typeof forceOpaqueAcrossRenderItems>[0]);
     const snapshot = actor.snapshot();
     if (snapshot.clips.length < 1) throw new Error(`scene-player: ${spec.id} GLB exposes no animation clips.`);
     const scene = actor.pipeline.resources.scene;
@@ -373,7 +445,7 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
     const propActor = await createTypedGLBActor({ asset: { url: prop.url }, id: prop.id, name: prop.id, width, height });
     // Same GLOBAL ghost fix as characters: catalog prop GLBs can also ship opaque-but-BLENDed
     // materials that render as translucent ghosts; force them opaque here too.
-    forceOpaqueAcrossRenderItems(propActor.collectRenderItems());
+    forceOpaqueAcrossRenderItems(propActor.collectRenderItems() as Parameters<typeof forceOpaqueAcrossRenderItems>[0]);
     propActors.set(prop.id, propActor);
   }
   function collectSetDressing(): RenderItem[] {
@@ -423,8 +495,12 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
   } else {
     console.info(`[scene-player] inShaderCel OFF → PBR set pieces (${renderStylePbr ? "VITE_AURA_RENDER_STYLE=pbr" : "doc.set.inShaderCel=false"}).`);
   }
+  const has641Enhancement = Boolean(doc.set.enhancement641);
   const glowPieces: { material: PBRMaterial; dim: number; full: number }[] = [];
-  const setItems: RenderItem[] = doc.set.pieces.map((piece) => {
+  const activeLegacyPieces = has641Enhancement
+    ? doc.set.pieces.filter((piece) => !piece.replacedBy641)
+    : doc.set.pieces;
+  const setItems: RenderItem[] = activeLegacyPieces.map((piece) => {
     const rgba = [...piece.baseColor];
     const material: RenderItem["material"] =
       CelMaterial && !piece.glow
@@ -442,14 +518,26 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
             rimPower: 3,
             rimIntensity: 0.4
           })
-        : new PBRMaterial({
-            name: `set-${piece.id}`,
-            baseColor: [...piece.baseColor],
-            metallic: piece.metallic ?? 0,
-            roughness: piece.roughness ?? 0.85,
-            emissiveColor: piece.emissiveColor ? [...piece.emissiveColor] : [0, 0, 0],
-            emissiveStrength: piece.glow ? piece.glow.dim : piece.emissiveStrength ?? 0
-          });
+        : !piece.glow && piece.materialFamily
+          ? makeSet641Material({
+              name: `set-${piece.id}`,
+              baseColor: [rgba[0] ?? 0, rgba[1] ?? 0, rgba[2] ?? 0, rgba[3] ?? 1],
+              family: piece.materialFamily,
+              style: "pbr",
+              seed: doc.set.enhancement641?.seed,
+              metallic: piece.metallic,
+              roughness: piece.roughness,
+              emissiveColor: piece.emissiveColor,
+              emissiveStrength: piece.emissiveStrength
+            })
+          : new PBRMaterial({
+              name: `set-${piece.id}`,
+              baseColor: [...piece.baseColor],
+              metallic: piece.metallic ?? 0,
+              roughness: piece.roughness ?? 0.85,
+              emissiveColor: piece.emissiveColor ? [...piece.emissiveColor] : [0, 0, 0],
+              emissiveStrength: piece.glow ? piece.glow.dim : piece.emissiveStrength ?? 0
+            });
     if (piece.glow && material instanceof PBRMaterial) glowPieces.push({ material, dim: piece.glow.dim, full: piece.glow.full });
     return {
       label: piece.id,
@@ -459,6 +547,20 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
       includeInAutoFrame: piece.includeInAutoFrame ?? false
     };
   });
+  let currentSet641Items: RenderItem[] = [];
+  function updateSet641Items(time: number): void {
+    if (!has641Enhancement) {
+      currentSet641Items = [];
+      return;
+    }
+    currentSet641Items = buildSet641RenderItems(doc.set, time, {
+      quality: opts.quality ?? "final",
+      style: inShaderCel ? "toon" : "pbr",
+      aspect: aspectId
+    });
+    forceOpaqueAcrossRenderItems(currentSet641Items as Parameters<typeof forceOpaqueAcrossRenderItems>[0]);
+  }
+  updateSet641Items(0);
   /** Drive every glow piece's emissive from the eased dim→sparkle world-state. */
   function applyWorldGlow(eased: number): void {
     for (const g of glowPieces) g.material.setParameter("u_emissiveStrength", g.dim + (g.full - g.dim) * eased);
@@ -521,29 +623,44 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
     return items;
   }
 
-  // 6. Per-shot camera paths (framing from the document).
-  const cameraPathByShot = new Map<string, CameraPath>(
-    doc.shots.map((shot) => [
-      shot.shotId,
-      createCameraPathFromPreset({
-        id: `live-cam:${shot.shotId}`,
-        presetId: shot.presetId,
-        startTime: shot.startTime,
-        endTime: shot.endTime,
-        subjectPosition: [...shot.cameraSubject]
-      })
-    ])
-  );
+  // 6. SceneDirectorRuntime (evaluates 16:9 rails, independent 9:16 cameraPortrait & preset paths).
+  const director = createSceneDirectorRuntime(doc, { aspect: aspectId, near: 0.1, far: 160 });
 
   // 7. Renderer + render source.
-  const renderer = await Renderer.create({
-    canvas,
-    width,
-    height,
-    backend: "webgl2",
-    alpha: false,
-    clearColor: [...doc.set.clearColor]
-  });
+  // Classic low-level `Renderer` scenes with `createTypedGLBActor` legacy skinned PBR shaders
+  // default `auto` to hardware WebGL2 (ANGLE Metal / ANGLE Vulkan) because `Renderer.create`
+  // does not install `createAuraApp`'s `A3D_QR_CORE_GENERATOR` WGSL shader generator (avoiding
+  // `CUSTOM_SHADER_WGSL_MISSING` skipped draws on skinned GLB materials). Explicit `?backend=webgpu`
+  // is still respected when requested; `createAuraApp` broadcast stages run WebGPU-first.
+  const rendererClearColor: [number, number, number, number] =
+    alphaMode === "premultiplied"
+      ? [0, 0, 0, 0]
+      : [doc.set.clearColor[0], doc.set.clearColor[1], doc.set.clearColor[2], doc.set.clearColor[3]];
+  const rendererAlpha = alphaMode === "premultiplied";
+  const primaryBackend: "webgpu" | "webgl2" = requestedBackend === "webgpu" ? "webgpu" : "webgl2";
+  let renderer: Renderer;
+  try {
+    renderer = await Renderer.create({
+      canvas,
+      width,
+      height,
+      backend: primaryBackend,
+      alpha: rendererAlpha,
+      clearColor: rendererClearColor
+    });
+  } catch (err) {
+    if (primaryBackend === "webgl2") throw err;
+    console.warn(`[scene-player] backend="${primaryBackend}" failed (${(err as Error).message}); falling back to webgl2.`);
+    renderer = await Renderer.create({
+      canvas,
+      width,
+      height,
+      backend: "webgl2",
+      alpha: rendererAlpha,
+      clearColor: rendererClearColor
+    });
+  }
+  const glRenderer = await detectGpuRendererLabel(canvas, renderer.device.kind);
 
   // M3 IBL — if the set carries an `hdri` spec, BAKE a 1024×512 equirectangular environment image
   // and wire it as the engine's real `environmentMapTexture` (image-based lighting for PBR mode). It
@@ -613,6 +730,7 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
   const source: RenderSource = {
     collectRenderItems: () => [
       ...setItems,
+      ...currentSet641Items,
       ...collectSetDressing(),
       ...collectCharacterShadows(),
       ...characters.flatMap((c) => c.actor.collectRenderItems())
@@ -649,9 +767,11 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
     const nowMs = performance.now();
     const frameMs = lastPoseAtMs === 0 ? 1000 / 60 : Math.min(250, Math.max(0, nowMs - lastPoseAtMs));
     lastPoseAtMs = nowMs;
-    const shot = shotAtTime(doc, time);
+    const frameState = director.evaluateFrame(time, aspectId);
+    const shot = frameState.shot;
     const gardenGlow = sampleWorldStateGlow(doc, time);
     applyWorldGlow(gardenGlow);
+    updateSet641Items(time);
 
     // Resolve the active speaker (the AuraVoice dialogue contract) once per frame: it drives both
     // the per-character intent (talk vs react/listen) and the look-at (everyone faces the speaker).
@@ -786,12 +906,15 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
       shadowState.set(character.id, { position: blocking.position, scale: character.scale });
 
       let mouthMorphWeight = -1;
-      if (character.mouthMorphIndex >= 0) {
+      if (character.mouthMorphIndex >= 0 || character.morphRenderables.length > 0) {
         mouthMorphWeight = mouthOpenness;
-        for (const renderable of character.morphRenderables) {
-          while (renderable.morphWeights.length <= character.mouthMorphIndex) renderable.morphWeights.push(0);
-          renderable.morphWeights[character.mouthMorphIndex] = mouthMorphWeight;
-        }
+        applyCharacterFaceRig(
+          {
+            morphRenderables: character.morphRenderables,
+            mouthMorphIndex: character.mouthMorphIndex
+          },
+          mouthOpenness
+        );
       }
 
       return {
@@ -814,9 +937,12 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
     const captionCue = sampleCaption(doc, time);
     const caption = { text: captionCue.text, speakerId: captionCue.speakerId, captionId: captionCue.lineId };
 
-    const path = cameraPathByShot.get(shot.shotId)!;
-    const camera = cameraViewProjection(path, time, aspect);
-    const diagnostics = renderer.render(source, { viewProjectionMatrix: camera.viewProjectionMatrix });
+    const camera = poseToViewProjection(frameState.camera, aspect);
+    const diagnostics = renderer.render(source, {
+      viewProjectionMatrix: camera.viewProjectionMatrix,
+      viewMatrix: camera.viewMatrix,
+      projectionMatrix: camera.projectionMatrix
+    });
 
     const skinnedRenderItems = characters.reduce(
       (sum, character) => sum + character.actor.collectRenderItems().filter((item) => item.skinning).length,
@@ -868,6 +994,11 @@ export async function mountScenePlayer(doc: EpisodeDocument): Promise<void> {
   liveWindow.__AURA_LIVE_ROUTE_READY__ = {
     ready: true,
     backend: renderer.device.kind,
+    glRenderer,
+    aspect: aspectId,
+    alphaMode,
+    renderHost: "low-level",
+    engineWarnings: [],
     characters: characters.map((character) => {
       const snapshot = character.actor.snapshot();
       return {

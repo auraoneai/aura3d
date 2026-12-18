@@ -59,7 +59,8 @@ export default defineConfig({
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",
       "tests/assets/**/*.test.ts",
-      "tests/qr/**/*.test.ts"
+      "tests/qr/**/*.test.ts",
+      "packages/create-aura3d/templates/animation-studio/tests/**/*.test.ts"
     ],
     setupFiles: [],
     sequence: { sequencer: LongRunningFirstSequencer },

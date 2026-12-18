@@ -63,6 +63,117 @@ export interface PropAsset extends AssetProvenance {
 // ---------------------------------------------------------------------------
 export type GeometryKind = "cube" | "sphere" | "cylinder";
 
+export type SetTemplate641Id =
+  | "studio"
+  | "garage"
+  | "office"
+  | "kitchen"
+  | "moon-garden"
+  | "space-station"
+  | "meadow"
+  | "cosmic-stage"
+  | "history-diorama"
+  | "broadcast-desk";
+
+export type SetMaterialFamily =
+  | "standard"
+  | "velvet"
+  | "subsurface"
+  | "carPaint"
+  | "galvanizedZinc"
+  | "wetPavement"
+  | "brushedMetal"
+  | "ceramic"
+  | "wood"
+  | "meadowClover";
+
+export type SetLookPostPassId =
+  | "none"
+  | "kodak-2383"
+  | "tungsten-500t"
+  | "edinburgh-35mm"
+  | "engraving-hatch"
+  | "painted-valley"
+  | "oil-paint"
+  | "watercolour"
+  | "moebius-ink";
+
+export type CosmicStagePreset = "earth-saturn-rings" | "kerr-black-hole" | "mars-orbit" | "nebula-deep";
+
+export type DioramaArchetype =
+  | "tactical-map"
+  | "artifact-pedestal"
+  | "architectural-relief"
+  | "naval-coast"
+  | "timeline-zoom";
+
+export type SetRenderHost = "auto" | "aura-app" | "low-level";
+
+export type DemAutoBiome = "temperate" | "alpine" | "desert" | "volcanic" | "mars" | "lunar";
+
+export type DynamicPlanetPreset = "earth" | "mars" | "saturn" | "titan" | "exoplanet";
+
+export interface DynamicSceneInputsSpec {
+  /** Real-world USGS 3DEP / GeoTIFF / elevation tile for world.terrainDem (e.g. Normandy, Rome, Olympus Mons). */
+  readonly demTile?: {
+    readonly source: string;
+    readonly locationName?: string;
+    readonly boundsMeters?: readonly [number, number];
+    readonly verticalExaggeration?: number;
+    readonly autoBiome?: DemAutoBiome;
+  };
+  /** Real-world OpenStreetMap urban block for world.osmCity explainers. */
+  readonly osmCity?: {
+    readonly source: string;
+    readonly locationName?: string;
+    readonly buildingHeightScale?: number;
+  };
+  /** Parametric planet overrides for world.planet. */
+  readonly planetParams?: {
+    readonly preset?: DynamicPlanetPreset;
+    readonly rings?: boolean;
+    readonly cloudCoverage?: number;
+    readonly nightLights?: boolean;
+    readonly axialTiltDeg?: number;
+  };
+  /** Parametric Kerr/Schwarzschild overrides for world.blackHole. */
+  readonly blackHoleParams?: {
+    readonly spin?: number;
+    readonly inclinationDeg?: number;
+    readonly diskTempK?: number;
+    readonly warpLines?: boolean;
+  };
+  /** Topic-specific hero GLB models resolved via aura3d assets resolve / catalog. */
+  readonly heroAssets?: readonly {
+    readonly id: string;
+    readonly query?: string;
+    readonly url: string;
+    readonly position?: Vec3;
+    readonly scale?: number;
+  }[];
+}
+
+export interface Set641EnhancementSpec {
+  readonly templateId: SetTemplate641Id;
+  /** Render host selector: "aura-app" uses full createAuraApp (world.* + app.post); "low-level" preserves legacy Renderer; "auto" picks aura-app for broadcast stages / lookPostPass / dynamicInputs. */
+  readonly renderHost?: SetRenderHost;
+  readonly vsmShadows?: boolean;
+  readonly botanicalFoliage?: boolean;
+  readonly lushGrass?: boolean;
+  readonly crystalWater?: boolean;
+  readonly auroraNightSky?: boolean;
+  readonly atmosphericVfx?: boolean;
+  /** Space stage hero mode (cosmic-stage). */
+  readonly cosmicPreset?: CosmicStagePreset;
+  /** History diorama archetype (history-diorama) to avoid repetitive daily templates. */
+  readonly dioramaArchetype?: DioramaArchetype;
+  /** Optional 6.4.1 post-processing film/NPR pass mounted via SceneDirectorRuntime / broadcast-stage-host. */
+  readonly lookPostPass?: SetLookPostPassId;
+  /** Per-episode real-world DEM/OSM/planet/black-hole/hero-asset overrides preventing Week-1 template fatigue. */
+  readonly dynamicInputs?: DynamicSceneInputsSpec;
+  readonly seed?: number;
+}
+
 /** Dim→full emissive strengths a glow piece ramps between as the world-state advances. */
 export interface GlowSpec {
   readonly dim: number;
@@ -84,6 +195,10 @@ export interface SetPiece {
   /** Optional z-roll (radians) for tilted props like the broom handle. */
   readonly roll?: number;
   readonly includeInAutoFrame?: boolean;
+  /** Optional 6.4.1 PBR material family for rich physical shading in PBR mode. */
+  readonly materialFamily?: SetMaterialFamily;
+  /** When true and set.enhancement641 is active, scene-player skips this legacy primitive piece. */
+  readonly replacedBy641?: boolean;
 }
 
 export interface LightSpec {
@@ -159,11 +274,30 @@ export interface SetSpec {
    */
   readonly inShaderCel?: boolean;
   readonly realShadows?: boolean;
+  /** Optional Aura3D 6.4.1 procedural environment enhancement spec. */
+  readonly enhancement641?: Set641EnhancementSpec;
 }
 
 // ---------------------------------------------------------------------------
 // Shots + camera
 // ---------------------------------------------------------------------------
+export interface ShotCameraRailSpec {
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly lookAtFrom?: Vec3;
+  readonly lookAtTo?: Vec3;
+  readonly fovFrom?: number;
+  readonly fovTo?: number;
+  readonly ease?: "linear" | "smoothstep" | "ease-in-out";
+}
+
+export interface ShotPortraitCameraSpec {
+  readonly presetId?: CameraPresetId;
+  readonly cameraSubject?: Vec3;
+  readonly fov?: number;
+  readonly rail?: ShotCameraRailSpec;
+}
+
 export interface ShotSpec {
   readonly shotId: string;
   readonly presetId: CameraPresetId;
@@ -172,6 +306,14 @@ export interface ShotSpec {
   readonly endTime: number;
   /** World point the camera frames for this shot (auto-framed or directed). */
   readonly cameraSubject: Vec3;
+  /** Optional deterministic camera rail (from→to) evaluated over this shot window. */
+  readonly cameraRail?: ShotCameraRailSpec;
+  /** Independent 9:16 vertical camera framing (never blind center-crop). */
+  readonly cameraPortrait?: ShotPortraitCameraSpec;
+  /** Hard cuts automatically invoke camera.cut() / TemporalHistory reset. */
+  readonly transitionIn?: "cut" | "fade" | "onetake-carry";
+  /** Optional documentary chapter title (auto-emits YouTube chapter timestamps). */
+  readonly chapterTitle?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,17 +360,156 @@ export interface WorldStateTrack {
 // Dialogue (the script — also the AuraVoice contract). Lives IN the document so a
 // generated/edited scene carries its own captions/lip-sync, not the Moon Garden's.
 // ---------------------------------------------------------------------------
+export interface WordTimestamp {
+  readonly word: string;
+  readonly startTime: number;
+  readonly endTime: number;
+}
+
 export interface DialogueLine {
   readonly lineId: string;
   readonly speakerId: string;
   readonly text: string;
   readonly startTime: number;
   readonly endTime: number;
+  readonly audioFile?: string;
+  /** Word-level timestamps from ElevenLabs /with-timestamps or Cartesia Sonic. */
+  readonly words?: readonly WordTimestamp[];
 }
 
 export interface DialogueTrack {
   readonly language: string;
   readonly lines: readonly DialogueLine[];
+}
+
+// ---------------------------------------------------------------------------
+// Editorial (Remotion 2D hybrid compositor), Broadcast Audio & YouTube Release
+// ---------------------------------------------------------------------------
+export type EditorialCompositionId =
+  | "EpisodeCut"
+  | "ShortsVertical"
+  | "DocMaster16x9"
+  | "Demo30"
+  | "Trailer15"
+  | "Hero3D12"
+  | "Data15"
+  | "Portrait12"
+  | "Voice20";
+
+export interface EditorialOverlayCard {
+  readonly id: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly kind: "title" | "chapter" | "lower-third" | "date-stamp" | "callout" | "metric" | "end-card";
+  readonly headline: string;
+  readonly subtext?: string;
+  readonly metricValue?: string;
+  readonly position?: "top-left" | "top-right" | "bottom-left" | "bottom-center" | "center";
+}
+
+export interface EditorialCutawayCard {
+  readonly id: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  /** Local image path (public-domain NASA/Wikimedia archival or optional editorial still). */
+  readonly imagePath: string;
+  readonly layout: "pip" | "split" | "full-frame";
+  readonly caption?: string;
+  readonly sourceCredit?: string;
+}
+
+export interface ThumbnailSpec {
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly atSec?: number;
+  readonly accentColor?: string;
+}
+
+export interface EditorialSpec {
+  readonly composition: EditorialCompositionId;
+  readonly fps: 24 | 30 | 60;
+  readonly aspectRatios: readonly ("16:9" | "9:16")[];
+  readonly brandTitle?: string;
+  readonly accentColor?: string;
+  readonly burnCaptions?: boolean;
+  /** Highlight spoken words one-by-one when DialogueLine.words[] is present. */
+  readonly wordHighlightCaptions?: boolean;
+  /** Reserve YouTube Shorts right-rail & bottom-bar safe margins in 9:16 compositions. */
+  readonly shortsSafeArea?: boolean;
+  readonly transitionStyle?: "onetake-carry" | "cut" | "cross-dissolve";
+  readonly overlays: readonly EditorialOverlayCard[];
+  readonly cutaways?: readonly EditorialCutawayCard[];
+  readonly thumbnail?: ThumbnailSpec;
+  readonly plateSource?: string;
+}
+
+export interface BroadcastAudioSpec {
+  readonly voiceProvider: "elevenlabs" | "cartesia";
+  readonly voiceId: string;
+  readonly modelId?: string;
+  /** Path or stem ID for Eleven Music background bed (reusable channel stems preferred). */
+  readonly musicBedId?: string;
+  readonly musicPrompt?: string;
+  readonly targetLufs?: number;
+  readonly truePeakDbtp?: number;
+  readonly duckAttackMs?: number;
+  readonly duckReleaseMs?: number;
+}
+
+export interface YouTubeReleaseSpec {
+  readonly format: "short" | "long-form";
+  readonly title: string;
+  readonly description: string;
+  readonly tags: readonly string[];
+  readonly categoryId?: string;
+  readonly madeForKids?: boolean;
+  readonly containsSyntheticMedia?: boolean;
+  readonly privacyStatus?: "unlisted" | "private" | "public";
+  readonly publishAt?: string;
+}
+
+export interface Aura3DPlateManifest {
+  readonly schema: "aura3d.plate-manifest/1.1";
+  readonly engineVersion: "6.4.1";
+  readonly backend: "webgpu" | "webgl2";
+  readonly glRenderer: string;
+  readonly realGpuVerified: boolean;
+  readonly dpr: number;
+  readonly frameStride: number;
+  readonly aspect: "16:9" | "9:16";
+  readonly alphaMode?: "opaque" | "premultiplied";
+  readonly fps: number;
+  readonly width: number;
+  readonly height: number;
+  readonly durationSec: number;
+  readonly frameCount: number;
+  readonly videoWebm?: string;
+  readonly videoMp4: string;
+  readonly framePattern?: string;
+  readonly stills: {
+    readonly first: string;
+    readonly dialogue: string;
+    readonly action: string;
+    readonly final: string;
+  };
+  readonly captionsVtt: string;
+  readonly captionsSrt: string;
+  readonly dialogue: readonly {
+    readonly id: string;
+    readonly speaker: string;
+    readonly text: string;
+    readonly startSec: number;
+    readonly endSec: number;
+    readonly words?: readonly WordTimestamp[];
+  }[];
+  readonly shots: readonly {
+    readonly shotId: string;
+    readonly startSec: number;
+    readonly endSec: number;
+    readonly chapterTitle?: string;
+  }[];
+  readonly audioOwnedBy: "auravoice" | "prism";
+  readonly engineTts: false;
 }
 
 // ---------------------------------------------------------------------------
@@ -282,6 +563,12 @@ export interface EpisodeDocument {
   readonly worldState: WorldStateTrack;
   /** The script + captions + lip-sync source — the AuraVoice contract for THIS scene. */
   readonly dialogue?: DialogueTrack;
+  /** Optional Remotion 2D hybrid broadcast editorial specification. */
+  readonly editorial?: EditorialSpec;
+  /** Optional Kiro Prism Audio-First master clock & broadcast mix specification. */
+  readonly audioMaster?: BroadcastAudioSpec;
+  /** Optional YouTube Data API v3 release & disclosure metadata. */
+  readonly youtube?: YouTubeReleaseSpec;
 }
 
 // ---------------------------------------------------------------------------

@@ -22,6 +22,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 
 | Command | What it does | Monorepo-only |
 | --- | --- | --- |
+| [`aura3d build`](#aura3d-build) | Bundle a built Aura3D application into a single self-contained offline standalone HTML file (--standalone). |  |
 | [`aura3d check-deploy`](#aura3d-check-deploy) | Check the build output against aura.assets.json; --browser also loads routes in headless Chromium. |  |
 | [`aura3d codemod`](#aura3d-codemod) | Run a registered codemod over a file glob (renderer-imports, …). | yes for pin-emissive-defaults, animation-3.1: needs tools/codemods/pin-emissive-defaults.mjs, tools/codemods/animation-3.1.mjs from an Aura3D repository checkout |
 | [`aura3d doctor`](#aura3d-doctor) | Check the project's Aura3D setup and asset manifest; --look runs the look lint (aura3d look lint). |  |
@@ -30,7 +31,11 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d import-three`](#aura3d-import-three) | Bridge a three.js scene factory into a typed GLB asset, Aura3D scene source and a compatibility report. |  |
 | [`aura3d info`](#aura3d-info) | Installed Aura3D versions and the @aura3d/engine API surface (namespaces and members) read from the installed types; --name <export> for signatures. |  |
 | [`aura3d init`](#aura3d-init) | Write agent instruction files, Aura3D agent skills and llms.txt; never overwrites user-edited files. |  |
+| [`aura3d materials preview`](#aura3d-materials-preview) | Render a material preset, custom PBR JSON, or live route under the Three Lights Check (afternoon-sun, backlight, dusk) with luminance and clipping metrics. |  |
+| [`aura3d mcp`](#aura3d-mcp) | Start the @aura3d/mcp closed-loop stdio MCP server for coding agents. |  |
 | [`aura3d render`](#aura3d-render) | Build, serve and screenshot the app in headless Chrome; diagnostics JSON with errors, codes, luma/saturation and subject fill. |  |
+| [`aura3d render take`](#aura3d-render-take) | Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding. |  |
+| [`aura3d studio`](#aura3d-studio) | Launch or dry-run the Aura3D Viewport Studio bridge server, AST source provenance stamper, and ScenePatch TypeScript write-back tool. |  |
 | [`aura3d validate`](#aura3d-validate) | Static checks of scene source: colours, unknown options/members/exports, invented assets, framing, lighting. |  |
 | [`aura3d verify`](#aura3d-verify) | Typecheck, asset check, lint, build, serve, render in Chrome and inspect a project; emit one JSON report (--json). |  |
 | [`aura3d assets add`](#aura3d-assets-add) | Register a local GLB/glTF, texture, environment, audio, navigation, LUT or scalar-volume file as a typed asset with licence and provenance. |  |
@@ -39,6 +44,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d assets bake-impostor`](#aura3d-assets-bake-impostor) | Bake octahedral impostor atlases (albedo+alpha, normal+depth) for a model asset | yes: needs tools/impostor-bake/index.js from an Aura3D repository checkout |
 | [`aura3d assets bind-game-route-evidence`](#aura3d-assets-bind-game-route-evidence) | Bind route screenshots, geometry, composition and visual-review evidence to game assets. |  |
 | [`aura3d assets certify-game-geometry`](#aura3d-assets-certify-game-geometry) | Certify asset geometry for a game category (one asset writes the certification; --assets is read-only). |  |
+| [`aura3d assets compress`](#aura3d-assets-compress) | Compress a PBR texture set into an AF-NTC neural texture bundle (.afntc) with optional PSNR verification and manifest admission. |  |
 | [`aura3d assets convert`](#aura3d-assets-convert) | Convert FBX/OBJ/DAE/USD/PLY/STL/3MF/VOX/BVH to a verified GLB via Aura3D's bounded importers (partial parity, diagnostics reported). |  |
 | [`aura3d assets export`](#aura3d-assets-export) | Export an Aura interchange scene with a loss report. |  |
 | [`aura3d assets generate`](#aura3d-assets-generate) | Generate a game-ready GLB on fal.ai (Idol: prompt or reference image, optional rig + clips), post-process and admit it as a candidate. |  |
@@ -58,6 +64,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d assets search`](#aura3d-assets-search) | Search open-source asset catalogs for a model (read-only). |  |
 | [`aura3d assets serve`](#aura3d-assets-serve) | Print where the manifest's output directory is served from (read-only). |  |
 | [`aura3d assets slim`](#aura3d-assets-slim) | Re-encode PNG normal maps (or other slots) in GLBs as JPEG q92 (shrinks files 40-60%); normal maps on glossy materials stay PNG unless --allow-glossy. |  |
+| [`aura3d assets terrain`](#aura3d-assets-terrain) | Fetch or ingest USGS 3DEP / GeoTIFF elevation data and pack a deterministic terrain .dem.bin tile. |  |
 | [`aura3d assets thumbnail`](#aura3d-assets-thumbnail) | Write PNG thumbnails (CPU base-colour previews) for admitted GLB models and point the manifest at them. |  |
 | [`aura3d assets typegen`](#aura3d-assets-typegen) | Regenerate src/aura-assets.ts (or a route's typed asset module with --route) from aura.assets.json. |  |
 | [`aura3d assets validate`](#aura3d-assets-validate) | Validate the manifest and typed assets; --route runs the G1–G11 admission table per referenced asset; --skin checks skinned meshes; --pbr adds PBR_* material warnings. |  |
@@ -91,6 +98,18 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d prd08 motion-report`](#aura3d-prd08-motion-report) | Render the PRD-08 S9 motion-scene capture report (strips + trajectory metrics) as markdown; fails on incomplete evidence. |  |
 
 ## Project, agent and deploy
+
+<a id="aura3d-build"></a>
+
+### `aura3d build`
+
+Bundle a built Aura3D application into a single self-contained offline standalone HTML file (--standalone).
+
+```text
+aura3d build --standalone --out <game.html> [--dist dist] [--entry index.html] [--title "My Game"] [--no-compress] [--json]
+```
+
+Flags: `--dist`, `--entry`, `--json`, `--no-compress`, `--out`, `--standalone`, `--title`.
 
 <a id="aura3d-check-deploy"></a>
 
@@ -196,6 +215,38 @@ aura3d init [--agent claude|cursor|copilot|generic|all] [--skills core|all|none]
 
 Flags: `--agent`, `--skills`, `--template`.
 
+<a id="aura3d-materials-preview"></a>
+
+### `aura3d materials preview`
+
+Render a material preset, custom PBR JSON, or live route under the Three Lights Check (afternoon-sun, backlight, dusk) with luminance and clipping metrics.
+
+```text
+aura3d materials preview <preset-or-json> [--out <dir>] [--url <url>] [--dist <dir>] [--route <path>] [--width <n>] [--height <n>] [--json]
+  Three Lights Check: renders an Aura3D material preset (28+ presets including architectural/organic PBR: carPaint,
+  damascusSteel, opal, patina, brushedMetal, gold, chrome, glass, tooledLeather, asphalt, powderCoat, castIron,
+  galvanizedZinc, turnedMetal, anodizedTitanium, carbonFiber, diamondPlate, brick, ceramicTile, marble, terrazzo,
+  wovenFabric, bark, sandRipples, rubber, wood, plastic, pbr) or custom PBR JSON — or a live --url / --dist route —
+  under 3 standard lighting rigs (afternoon-sun, backlight, dusk) in headless Chrome WebGPU, saving PNGs and emitting
+  luminance/clipping metrics.
+  Exit 0 when no error-level critic or console issue, 1 on failure, 2 on usage error.
+```
+
+Flags: `--dist`, `--height`, `--json`, `--out`, `--route`, `--url`, `--width`.
+
+<a id="aura3d-mcp"></a>
+
+### `aura3d mcp`
+
+Start the @aura3d/mcp closed-loop stdio MCP server for coding agents.
+
+```text
+aura3d mcp [--project <dir>]
+  Launch the @aura3d/mcp closed-loop stdio MCP server (resolved from node_modules/.bin/aura3d-mcp, monorepo build, or npx @aura3d/mcp).
+```
+
+Flags: `--project`.
+
 <a id="aura3d-render"></a>
 
 ### `aura3d render`
@@ -215,6 +266,30 @@ aura3d render [projectDir] [--json] [--screenshot|--image] [--out shot.png] [--f
 ```
 
 Flags: `--chrome`, `--dist`, `--full`, `--height`, `--image`, `--json`, `--no-build`, `--out`, `--ready-timeout-ms`, `--route`, `--screenshot`, `--settle-ms`, `--software-gl`, `--url`, `--width`.
+
+<a id="aura3d-render-take"></a>
+
+### `aura3d render take`
+
+Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding.
+
+```text
+aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res 1920x1080 [--shutter-samples 8 --shutter-angle 170 --audio --path-trace --hush --duration 4 --codec h264|prores --dry-run --json]
+```
+
+Flags: `--audio`, `--codec`, `--dry-run`, `--duration`, `--fps`, `--hush`, `--json`, `--mp4`, `--path-trace`, `--res`, `--shutter-angle`, `--shutter-samples`, `--take`.
+
+<a id="aura3d-studio"></a>
+
+### `aura3d studio`
+
+Launch or dry-run the Aura3D Viewport Studio bridge server, AST source provenance stamper, and ScenePatch TypeScript write-back tool.
+
+```text
+aura3d studio [entry] [--port 4178] [--host 127.0.0.1] [--mcp] [--apply-patch <patch.json>] [--write-diff <out.diff>] [--dry-run] [--serve] [--cwd <dir>] [--json]
+```
+
+Flags: `--apply-patch`, `--cwd`, `--dry-run`, `--host`, `--json`, `--mcp`, `--port`, `--serve`, `--write-diff`.
 
 <a id="aura3d-validate"></a>
 
@@ -359,6 +434,18 @@ aura3d assets certify-game-geometry --assets <id,id,...> --category racing|platf
 ```
 
 Flags: `--asset`, `--assets`, `--category`.
+
+<a id="aura3d-assets-compress"></a>
+
+### `aura3d assets compress`
+
+Compress a PBR texture set into an AF-NTC neural texture bundle (.afntc) with optional PSNR verification and manifest admission.
+
+```text
+aura3d assets compress <input> --format afntc --out <file.afntc> [--verify] [--aniso 1..16] [--latent-width N] [--latent-height N] [--iterations N] [--wrap clamp|repeat] [--min-psnr dB] [--admit --name <id> --project-dir <dir>] [--json]
+```
+
+Flags: `--admit`, `--aniso`, `--format`, `--iterations`, `--json`, `--latent-height`, `--latent-width`, `--min-psnr`, `--name`, `--out`, `--project-dir`, `--verify`, `--wrap`.
 
 <a id="aura3d-assets-convert"></a>
 
@@ -634,6 +721,18 @@ aura3d assets slim <file.glb> [more.glb ...] [--quality 92] [--slots normal[,occ
 
 Flags: `--allow-glossy`, `--json`, `--out`, `--quality`, `--slots`.
 
+<a id="aura3d-assets-terrain"></a>
+
+### `aura3d assets terrain`
+
+Fetch or ingest USGS 3DEP / GeoTIFF elevation data and pack a deterministic terrain .dem.bin tile.
+
+```text
+aura3d assets terrain --bbox <minLon,minLat,maxLon,maxLat> --source usgs-3dep --out <tile.dem.bin> [--size 257x257] [--resample bicubic|bilinear] [--precision u16|f32] [--biome temperate|alpine|coastal|desert|none] [--input file.tif] [--dry-run] [--json]
+```
+
+Flags: `--bbox`, `--biome`, `--dry-run`, `--input`, `--json`, `--out`, `--precision`, `--resample`, `--size`, `--source`.
+
 <a id="aura3d-assets-thumbnail"></a>
 
 ### `aura3d assets thumbnail`
@@ -837,7 +936,21 @@ Flags: `--dry-run`.
 Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `scene` npm script).
 
 ```text
-aura3d animation scene <new|show|cast add|prop add|set|block|camera|shot|dialogue|render|...> [args] [--dry-run]
+aura3d animation scene <new|show|cast add|prop add|set|block|camera|gesture|dress|clear-props|shot|dialogue|retime|scale|undo|validate|set-look|audio-sync|repace|editorial|render|compose|mix|qc|thumbnail|publish> [args] [--dry-run]
+  Unified 6.4.1 Animation & YouTube Broadcast Factory verbs:
+    set-look [--style toon|pbr] [--post <id>] [--cosmic <preset>] [--diorama <archetype>] [--vsm on|off] [--foliage on|off] [--water on|off] [--aurora on|off]
+    audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."] [--repace] [--dry-run]
+    repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]
+    editorial set [--composition <id>] [--fps 24|30|60] [--ratios 16:9,9:16] [--brand "..."] [--captions on|off] [--word-highlight on|off] [--shorts-safe on|off]
+    editorial overlay --id <id> --kind <title|chapter|lower-third|date-stamp|callout|metric|end-card> --headline "..." --start <s> --end <s> [--remove]
+    editorial cutaway --id <id> --image <path> --layout <pip|split|full-frame> --start <s> --end <s> [--caption "..."] [--credit "..."] [--remove]
+    editorial fetch-cutaway --query "..." --id <id> --start <s> --end <s> [--source nasa|wikimedia|prism-image] [--layout pip|split|full-frame] [--dry-run]
+    render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader]
+    compose [--composition <id>] [--ratio 16:9|9:16|both] [--render-plates]
+    mix [--video <mp4>] [--beat-sheet <json>] [--out <mp4>]
+    qc [--dir <dir>] [--allow-swiftshader] [--allow-silent]
+    thumbnail [--at <s>] [--from-frame <png>] [--title "..."] [--subtitle "..."] [--out <png>]
+    publish [--dir <dir>] [--privacy unlisted|private|public] [--publish-at <iso>] [--dry-run] [--unpublish <videoId>]
 ```
 
 Flags: `--dry-run`.

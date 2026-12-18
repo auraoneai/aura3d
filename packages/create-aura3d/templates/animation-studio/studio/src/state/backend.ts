@@ -2,11 +2,19 @@
  * Dev backend client — the LOCAL studio control surface.
  *
  * Talks to the Vite dev-server middleware (see `vite.config.ts`) which shells the
- * REAL agent-native Scene-Tool CLI (`animation-scene.ts`) and the render pipeline
- * against the shared working document. This is dev-only: the user's own coding agent
- * remains the director. Command mode runs raw scene-tool commands here; Prompt mode
- * only displays the intent (the agent drives the actual commands).
+ * REAL agent-native Scene-Tool CLI (`animation-scene.ts`), the Remotion editorial
+ * compositor, and the generalized YouTube broadcast pipeline against the shared
+ * working document.
  */
+
+import type {
+  BroadcastStepId,
+  EditorialCompositionId,
+  EditorialOutputs,
+  EditorialRatioTarget,
+  EditorialStateResponse,
+  PlateManifestInfo
+} from "./types";
 
 export interface SceneResult {
   ok: boolean;
@@ -28,6 +36,30 @@ export interface RenderResult {
   poster?: string | null;
   hash?: string;
   error?: string;
+}
+
+export interface ComposeEditorialResult {
+  ok: boolean;
+  output?: string;
+  error?: string;
+  ms?: number;
+  hash?: string;
+  artifacts?: {
+    outputs?: EditorialOutputs;
+    plateManifest16x9?: PlateManifestInfo | null;
+    plateManifest9x16?: PlateManifestInfo | null;
+    editorialSummary?: unknown;
+  };
+}
+
+export interface BroadcastRunResult {
+  ok: boolean;
+  step?: BroadcastStepId;
+  output?: string;
+  error?: string;
+  report?: unknown;
+  ms?: number;
+  hash?: string;
 }
 
 /** Fetch the REAL working document (or { exists:false } when none has been authored). */
@@ -53,6 +85,35 @@ export async function fetchExistingRender(): Promise<{ video?: string | null; po
   }
 }
 
+/** Fetch unified Editorial, Plate Manifest, Broadcast QC, and Output URL state. */
+export async function fetchEditorialState(): Promise<EditorialStateResponse> {
+  try {
+    const r = await fetch("/api/editorial");
+    if (!r.ok) {
+      return {
+        editorial: null,
+        audioMaster: null,
+        youtube: null,
+        plateManifest16x9: null,
+        plateManifest9x16: null,
+        qcReport: null,
+        outputs: {}
+      };
+    }
+    return (await r.json()) as EditorialStateResponse;
+  } catch {
+    return {
+      editorial: null,
+      audioMaster: null,
+      youtube: null,
+      plateManifest16x9: null,
+      plateManifest9x16: null,
+      qcReport: null,
+      outputs: {}
+    };
+  }
+}
+
 /** Run one validated Scene-Tool command against the working document. */
 export async function runSceneCommand(command: string): Promise<SceneResult> {
   try {
@@ -68,7 +129,15 @@ export async function runSceneCommand(command: string): Promise<SceneResult> {
 }
 
 /** Render the working document (low-fi by default) via the real pipeline. */
-export async function runRender(opts: { lowFi?: boolean; range?: string } = {}): Promise<RenderResult> {
+export async function runRender(
+  opts: {
+    lowFi?: boolean;
+    range?: string;
+    aspect?: EditorialRatioTarget;
+    exportPlates?: boolean;
+    format?: "webm" | "mp4" | "both";
+  } = {}
+): Promise<RenderResult> {
   try {
     const r = await fetch("/api/render", {
       method: "POST",
@@ -81,12 +150,47 @@ export async function runRender(opts: { lowFi?: boolean; range?: string } = {}):
   }
 }
 
+/** Trigger Remotion hybrid editorial compositing via `POST /api/editorial/compose`. */
+export async function composeEditorial(opts: {
+  composition?: EditorialCompositionId;
+  ratio?: EditorialRatioTarget;
+  renderPlates?: boolean;
+  dryRun?: boolean;
+}): Promise<ComposeEditorialResult> {
+  try {
+    const r = await fetch("/api/editorial/compose", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(opts)
+    });
+    return (await r.json()) as ComposeEditorialResult;
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Run a generalized broadcast pipeline step via `POST /api/broadcast/run`. */
+export async function runBroadcastStep(
+  step: BroadcastStepId,
+  options: Record<string, unknown> = {}
+): Promise<BroadcastRunResult> {
+  try {
+    const r = await fetch("/api/broadcast/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ step, options })
+    });
+    return (await r.json()) as BroadcastRunResult;
+  } catch (e) {
+    return { ok: false, step, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Parse a committed/rejected CLI result into a card header verb + args + diff lines. */
 export function parseCliResult(command: string, res: SceneResult): {
   diffs: { op: "+" | "~" | "!"; k: "add" | "mod" | "del"; t: string }[];
 } {
   if (!res.ok || res.rejected) {
-    // The CLI prints "REJECTED — edit would break the scene:\n - reason\n - reason".
     const lines = res.output
       .split("\n")
       .map((l) => l.replace(/^\s*-\s*/, "").trim())
@@ -94,7 +198,6 @@ export function parseCliResult(command: string, res: SceneResult): {
     const reasons = lines.length ? lines : [res.output.replace(/^REJECTED[^:]*:?/i, "").trim() || "rejected"];
     return { diffs: reasons.map((r) => ({ op: "!", k: "del", t: escapeHtml(r) })) };
   }
-  // On success the CLI prints "ok" / "cast … ← …" / "set → …" plus warnings.
   const lines = res.output.split("\n").map((l) => l.trim()).filter(Boolean);
   const diffs = lines
     .filter((l) => l !== "ok")

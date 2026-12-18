@@ -47,13 +47,13 @@ export function Palette({ open, setOpen, data, api, onJumpShot, onSelectEntity, 
     const out: PaletteItem[] = [];
     out.push({ g: "Actions", nm: "Render full sequence", ds: "Low-fi preview of all shots", ic: "play2", kw: "render export preview", run: () => onRender("sequence") });
     out.push({ g: "Actions", nm: "Render current shot", ds: "Preview just the active shot", ic: "film", kw: "render shot preview", run: () => onRender("shot") });
-    (["Render", "Wireframe", "Storyboard"] as ViewMode[]).forEach((m) =>
+    (["Render", "Wireframe", "Storyboard", "Editorial"] as ViewMode[]).forEach((m) =>
       out.push({
         g: "Actions",
         nm: "View: " + m,
-        ds: "Switch viewport mode",
-        ic: m === "Render" ? "film" : m === "Wireframe" ? "cube" : "grid",
-        kw: "view mode " + m,
+        ds: m === "Editorial" ? "Open Remotion Editorial & Broadcast Factory" : "Switch viewport mode",
+        ic: m === "Render" ? "film" : m === "Wireframe" ? "cube" : m === "Storyboard" ? "grid" : "layers",
+        kw: "view mode " + m + (m === "Editorial" ? " broadcast youtube remotion shorts" : ""),
         run: () => onView(m)
       })
     );
@@ -65,12 +65,12 @@ export function Palette({ open, setOpen, data, api, onJumpShot, onSelectEntity, 
     );
     (
       [
-        ["cast add Pip", "Cast a new character"],
-        ["shot retime --id shot-2 --duration 30", "Retime a shot + ripple"],
-        ["cam orbit", "Set active shot camera"],
-        ["fx add rim light", "Add an effect to the timeline"],
-        ["set station --hdr dawn", "Re-light the active set"],
-        ["shot add --after shot-2", "Block a new shot"]
+        ["set cosmic-stage", "Switch to Cosmic Stage (Wedge #1)"],
+        ["set history-diorama", "Switch to History Diorama (Wedge #2)"],
+        ["set-look --style pbr --post kodak-2383", "Apply PBR + Kodak 2383 film pass"],
+        ["editorial set --composition ShortsVertical --ratios 9:16", "Configure YouTube Shorts 9:16"],
+        ["editorial set --composition DocMaster16x9 --ratios 16:9", "Configure Mini-Doc 16:9"],
+        ["shot retime --id shot-2 --duration 30", "Retime a shot + ripple"]
       ] as Array<[string, string]>
     ).forEach(([cmd, ds]) =>
       out.push({ g: "Run command", nm: cmd, ds, mono: true, ic: "bolt", kw: "command " + cmd, run: () => api.current.run?.(cmd, true) })

@@ -9,9 +9,227 @@
 import type { CharacterFidelity, SceneFidelity } from "./fidelity";
 
 export type SelectionType = "shot" | "cast" | "set" | "prop";
-export type ViewMode = "Render" | "Wireframe" | "Storyboard";
+export type ViewMode = "Render" | "Wireframe" | "Storyboard" | "Editorial";
 export type ComposerMode = "Prompt" | "Command";
 export type IconName = string;
+
+export type SetTemplate641Id =
+  | "studio"
+  | "garage"
+  | "office"
+  | "kitchen"
+  | "moon-garden"
+  | "space-station"
+  | "meadow"
+  | "cosmic-stage"
+  | "history-diorama"
+  | "broadcast-desk";
+
+export type SetLookPostPassId =
+  | "none"
+  | "kodak-2383"
+  | "tungsten-500t"
+  | "edinburgh-35mm"
+  | "engraving-hatch"
+  | "painted-valley"
+  | "oil-paint"
+  | "watercolour"
+  | "moebius-ink";
+
+export type SetRenderHost = "auto" | "aura-app" | "low-level";
+
+export type CosmicStagePreset = "earth-saturn-rings" | "kerr-black-hole" | "mars-orbit" | "nebula-deep";
+
+export type DioramaArchetype =
+  | "tactical-map"
+  | "artifact-pedestal"
+  | "architectural-relief"
+  | "naval-coast"
+  | "timeline-zoom";
+
+export type EditorialCompositionId =
+  | "ShortsVertical"
+  | "DocMaster16x9"
+  | "EpisodeCut"
+  | "Demo30"
+  | "Trailer15"
+  | "Hero3D12"
+  | "Data15"
+  | "Portrait12"
+  | "Voice20";
+
+export type EditorialAspectRatio = "16:9" | "9:16";
+export type EditorialRatioTarget = EditorialAspectRatio | "both";
+
+export interface EditorialOverlayCard {
+  id: string;
+  startSec: number;
+  endSec: number;
+  kind: "title" | "chapter" | "lower-third" | "date-stamp" | "callout" | "metric" | "end-card";
+  headline: string;
+  subtext?: string;
+  metricValue?: string;
+  position?: "top-left" | "top-right" | "bottom-left" | "bottom-center" | "center";
+}
+
+export interface EditorialCutawayCard {
+  id: string;
+  startSec: number;
+  endSec: number;
+  imagePath: string;
+  layout: "pip" | "split" | "full-frame";
+  caption?: string;
+  sourceCredit?: string;
+}
+
+export interface ThumbnailSpec {
+  title: string;
+  subtitle?: string;
+  atSec?: number;
+  accentColor?: string;
+}
+
+export interface EditorialSpec {
+  composition: EditorialCompositionId;
+  fps: 24 | 30 | 60;
+  aspectRatios: EditorialAspectRatio[];
+  brandTitle?: string;
+  accentColor?: string;
+  burnCaptions?: boolean;
+  wordHighlightCaptions?: boolean;
+  shortsSafeArea?: boolean;
+  transitionStyle?: "onetake-carry" | "cut" | "cross-dissolve";
+  overlays: EditorialOverlayCard[];
+  cutaways?: EditorialCutawayCard[];
+  thumbnail?: ThumbnailSpec;
+  plateSource?: string;
+}
+
+export interface BroadcastAudioSpec {
+  voiceProvider: "elevenlabs" | "cartesia";
+  voiceId: string;
+  modelId?: string;
+  musicBedId?: string;
+  musicPrompt?: string;
+  targetLufs?: number;
+  truePeakDbtp?: number;
+  duckAttackMs?: number;
+  duckReleaseMs?: number;
+}
+
+export interface YouTubeReleaseSpec {
+  format: "short" | "long-form";
+  title: string;
+  description: string;
+  tags: string[];
+  categoryId?: string;
+  madeForKids?: boolean;
+  containsSyntheticMedia?: boolean;
+  privacyStatus?: "unlisted" | "private" | "public";
+  publishAt?: string;
+}
+
+export interface SetLookSummary {
+  templateId: SetTemplate641Id;
+  style: "toon" | "pbr";
+  renderHost: SetRenderHost;
+  lookPostPass: SetLookPostPassId;
+  cosmicPreset?: CosmicStagePreset;
+  dioramaArchetype?: DioramaArchetype;
+  vsmShadows: boolean;
+  botanicalFoliage: boolean;
+  crystalWater: boolean;
+  auroraNightSky: boolean;
+}
+
+export interface PlateManifestInfo {
+  schema?: string;
+  engineVersion?: string;
+  backend?: "webgpu" | "webgl2";
+  glRenderer?: string;
+  realGpuVerified?: boolean;
+  dpr?: number;
+  frameStride?: number;
+  aspect?: EditorialAspectRatio;
+  fps?: number;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  frameCount?: number;
+  videoMp4?: string;
+  videoWebm?: string;
+}
+
+export interface BroadcastQcGateInfo {
+  passed: boolean;
+  skipped?: boolean;
+  reason?: string;
+  integratedLufs?: number;
+  truePeakDbtp?: number;
+  minHammingDistance?: number;
+  maxHammingDistance?: number;
+  glRenderer?: string;
+  driftSec?: number;
+  maxGeneralFlashesPerSec?: number;
+  [key: string]: unknown;
+}
+
+export interface BroadcastQcReport {
+  schema?: string;
+  episodeId?: string | null;
+  checkedAt?: string;
+  videoPath?: string;
+  passed: boolean;
+  gates: {
+    ffprobeStream: BroadcastQcGateInfo;
+    realGpuProvenance: BroadcastQcGateInfo;
+    dHashMotionDelta: BroadcastQcGateInfo;
+    audioLoudness: BroadcastQcGateInfo;
+    avSync: BroadcastQcGateInfo;
+    flashSafetyWcag: BroadcastQcGateInfo;
+    paidTierRights: BroadcastQcGateInfo;
+    captionsAndVariety: BroadcastQcGateInfo;
+  };
+}
+
+export interface BeatSheetSummary {
+  episodeId?: string;
+  dryRun?: boolean;
+  totalDurationSec?: number;
+  totalCharacters?: number;
+  estimatedCostUsd?: number;
+  provenance?: {
+    provider?: string;
+    tier?: string;
+    paidTierVerified?: boolean;
+  };
+}
+
+export interface EditorialOutputs {
+  mp416x9?: string;
+  mp49x16?: string;
+  masterMp4?: string;
+  thumbnailPng?: string;
+}
+
+export interface EditorialStateResponse {
+  editorial: EditorialSpec | null;
+  audioMaster: BroadcastAudioSpec | null;
+  youtube: YouTubeReleaseSpec | null;
+  plateManifest16x9: PlateManifestInfo | null;
+  plateManifest9x16: PlateManifestInfo | null;
+  qcReport: BroadcastQcReport | null;
+  beatSheet?: BeatSheetSummary | null;
+  outputs: EditorialOutputs;
+}
+
+export type BroadcastStepId =
+  | "audio-sync"
+  | "repace"
+  | "mix"
+  | "qc"
+  | "thumbnail"
+  | "publish-dry-run";
 
 export interface Selection {
   type: SelectionType;
@@ -55,6 +273,7 @@ export interface SetEntity {
   name: string;
   meta: string;
   icon: IconName;
+  look?: SetLookSummary;
 }
 
 export interface PropEntity {
@@ -117,6 +336,14 @@ export interface EpisodeDocument {
   DUR: number;
   /** M7 — scene-level fidelity tier (floor of the cast). C scene is labeled "previz". */
   fidelity: SceneFidelity;
+  /** Active 6.4.1 set look & render host metadata. */
+  look?: SetLookSummary;
+  /** Active Remotion 2D hybrid editorial specification. */
+  editorial?: EditorialSpec;
+  /** Active Kiro Prism audio master configuration. */
+  audioMaster?: BroadcastAudioSpec;
+  /** Active YouTube release metadata. */
+  youtube?: YouTubeReleaseSpec;
 }
 
 /* ---- Director Console transcript model ---- */

@@ -469,16 +469,26 @@ void main() {
 
   nebula = mix(nebula, u_nebDust.rgb, clamp(dust * 0.78, 0.0, 0.85));
 
-  // Multi-band procedural starfield
+  // Multi-band procedural pinpoint starfield (jittered radial Gaussian cores — never square voxel blocks)
   vec3 stars = vec3(0.0);
   for (int b = 0; b < 3; b++) {
-    float scale = 55.0 + float(b) * 48.0;
-    vec3 cell = floor(d * scale + seedOff * 10.0);
-    float h = nbHash31(cell + vec3(float(b) * 19.3));
-    float thresh = 0.994 - clamp(starDensity, 0.0, 4.0) * 0.0025;
-    float s = smoothstep(thresh, 0.9998, h) * (1.0 - dust * 0.65);
-    vec3 sCol = mix(vec3(0.68, 0.82, 1.0), vec3(1.0, 0.84, 0.62), nbHash31(cell + vec3(3.1)));
-    stars += sCol * s * (1.6 - float(b) * 0.35);
+    float fb = float(b);
+    float scale = 95.0 + fb * 68.0;
+    vec3 p = d * scale + seedOff * (8.0 + fb * 3.0);
+    vec3 cell = floor(p);
+    vec3 f = fract(p) - 0.5;
+    float h = nbHash31(cell + vec3(fb * 19.3));
+    float thresh = 0.972 - clamp(starDensity, 0.0, 4.0) * 0.008;
+    float starMask = smoothstep(thresh, 0.9995, h) * (1.0 - dust * 0.65);
+    vec3 jitter = vec3(
+      nbHash31(cell + vec3(1.7 + fb)),
+      nbHash31(cell + vec3(5.3 + fb)),
+      nbHash31(cell + vec3(9.1 + fb))
+    ) * 0.52 - 0.26;
+    float dist = length(f - jitter);
+    float pinpoint = exp(-dist * dist * (84.0 + fb * 36.0));
+    vec3 sCol = mix(vec3(0.70, 0.84, 1.0), vec3(1.0, 0.85, 0.64), nbHash31(cell + vec3(3.1)));
+    stars += sCol * starMask * pinpoint * (2.6 - fb * 0.55);
   }
 
   outColor = vec4(max(nebula + stars, vec3(0.0)), 1.0);
@@ -561,13 +571,22 @@ fn nbFbm(p0: vec3<f32>) -> f32 {
   var stars = vec3<f32>(0.0);
   for (var b = 0; b < 3; b = b + 1) {
     let fb = f32(b);
-    let scale = 55.0 + fb * 48.0;
-    let cell = floor(d * scale + seedOff * 10.0);
+    let scale = 95.0 + fb * 68.0;
+    let p = d * scale + seedOff * (8.0 + fb * 3.0);
+    let cell = floor(p);
+    let f = fract(p) - vec3<f32>(0.5);
     let h = nbHash31(cell + vec3<f32>(fb * 19.3));
-    let thresh = 0.994 - clamp(starDensity, 0.0, 4.0) * 0.0025;
-    let s = smoothstep(thresh, 0.9998, h) * (1.0 - dust * 0.65);
-    let sCol = mix(vec3<f32>(0.68, 0.82, 1.0), vec3<f32>(1.0, 0.84, 0.62), nbHash31(cell + vec3<f32>(3.1)));
-    stars = stars + sCol * s * (1.6 - fb * 0.35);
+    let thresh = 0.972 - clamp(starDensity, 0.0, 4.0) * 0.008;
+    let starMask = smoothstep(thresh, 0.9995, h) * (1.0 - dust * 0.65);
+    let jitter = vec3<f32>(
+      nbHash31(cell + vec3<f32>(1.7 + fb)),
+      nbHash31(cell + vec3<f32>(5.3 + fb)),
+      nbHash31(cell + vec3<f32>(9.1 + fb))
+    ) * 0.52 - vec3<f32>(0.26);
+    let dist = length(f - jitter);
+    let pinpoint = exp(-(dist * dist) * (84.0 + fb * 36.0));
+    let sCol = mix(vec3<f32>(0.70, 0.84, 1.0), vec3<f32>(1.0, 0.85, 0.64), nbHash31(cell + vec3<f32>(3.1)));
+    stars = stars + sCol * starMask * pinpoint * (2.6 - fb * 0.55);
   }
 
   return vec4<f32>(max(nebula + stars, vec3<f32>(0.0)), 1.0);

@@ -120,12 +120,27 @@ export interface ShotPlaybackRuntimeNodeHandle {
   setScale?(scale: number | AuraVec3): unknown;
   setVisible?(visible: boolean): unknown;
   play?(clip: string, options?: { readonly loop?: boolean; readonly restart?: boolean; readonly speed?: number }): unknown;
+  setMorphTargets?(weights: Record<string, number>): unknown;
+}
+
+export interface ShotPlaybackRuntimeCameraPose {
+  readonly position?: AuraVec3 | undefined;
+  readonly target?: AuraVec3 | undefined;
+  readonly fov?: number | undefined;
+}
+
+export interface ShotPlaybackRuntimeCameraHandle {
+  setPose?(pose: ShotPlaybackRuntimeCameraPose, options?: { readonly cut?: boolean }): unknown;
+  setFov?(fov: number): unknown;
+  cut?(): unknown;
 }
 
 export interface ShotPlaybackRuntimeApp {
   readonly nodes: {
     get(id: string): ShotPlaybackRuntimeNodeHandle | undefined;
   };
+  readonly camera?: ShotPlaybackRuntimeCameraHandle | undefined;
+  cutCamera?(): unknown;
   onFrame(callback: (frame: { readonly dt: number; readonly time: number; readonly frame: number; readonly paused: boolean }) => void): () => void;
 }
 
@@ -184,6 +199,8 @@ export interface ApplyShotPlaybackFrameOptions {
   readonly primitiveMouthNodeByCharacterId?: Record<string, PromptAnimationId> | undefined;
   readonly onCaption?: ((caption: CaptionCue | undefined, framePlan: ShotPlaybackFramePlan) => void) | undefined;
   readonly playAnimationClips?: boolean | undefined;
+  readonly previousShotId?: PromptAnimationId | undefined;
+  readonly applyCamera?: boolean | undefined;
 }
 
 export interface InstallShotPlaybackOptions extends ApplyShotPlaybackFrameOptions {
@@ -302,11 +319,31 @@ export function sampleShotPlaybackPlan(
   };
 }
 
+const lastAppliedShotByApp = new WeakMap<object, PromptAnimationId>();
+
 export function applyShotPlaybackFrame(
-  app: { readonly nodes: { get(id: string): ShotPlaybackRuntimeNodeHandle | undefined } },
+  app: {
+    readonly nodes: { get(id: string): ShotPlaybackRuntimeNodeHandle | undefined };
+    readonly camera?: ShotPlaybackRuntimeCameraHandle | undefined;
+    cutCamera?(): unknown;
+  },
   framePlan: ShotPlaybackFramePlan,
   options: ApplyShotPlaybackFrameOptions = {}
 ): void {
+  const currentShotId = framePlan.shotId ?? framePlan.shot?.shotId;
+  const previousShotId =
+    options.previousShotId !== undefined ? options.previousShotId : lastAppliedShotByApp.get(app);
+  const isNewShot =
+    currentShotId !== undefined && previousShotId !== undefined && previousShotId !== currentShotId;
+  const isCut = isNewShot && framePlan.shot?.transitionIn !== "hold";
+  if (currentShotId !== undefined) {
+    lastAppliedShotByApp.set(app, currentShotId);
+  }
+
+  if (options.applyCamera !== false && framePlan.shot && (app.camera || app.cutCamera)) {
+    applyShotCameraUpdate(app, framePlan.shot, framePlan.time, isCut);
+  }
+
   for (const update of framePlan.nodeUpdates) {
     const node = app.nodes.get(update.nodeId);
     if (node) applyNodeUpdate(node, update, options.playAnimationClips ?? true);
@@ -482,12 +519,59 @@ function facingRotation(facing: ShotCharacterBlocking["facing"]): AuraVec3 | und
   return undefined;
 }
 
+function resolveShotCameraPosition(camera: ShotCameraInstruction, progress: number): AuraVec3 | undefined {
+  if (camera.from && camera.to) {
+    const t = Math.min(1, Math.max(0, progress));
+    return [
+      camera.from[0] + (camera.to[0] - camera.from[0]) * t,
+      camera.from[1] + (camera.to[1] - camera.from[1]) * t,
+      camera.from[2] + (camera.to[2] - camera.from[2]) * t
+    ];
+  }
+  return camera.position ?? camera.from ?? camera.to;
+}
+
+function applyShotCameraUpdate(
+  app: {
+    readonly camera?: ShotPlaybackRuntimeCameraHandle | undefined;
+    cutCamera?(): unknown;
+  },
+  shot: ShotTimelineShot,
+  time: PromptAnimationSeconds,
+  isCut: boolean
+): void {
+  if (isCut) {
+    if (app.camera?.cut) app.camera.cut();
+    else app.cutCamera?.();
+  }
+  const camera = shot.camera;
+  if (!camera) return;
+
+  const span = shot.endTime - shot.startTime;
+  const progress = span > 1e-6 ? Math.min(1, Math.max(0, (time - shot.startTime) / span)) : 0;
+  const position = resolveShotCameraPosition(camera, progress);
+  const pose: { position?: AuraVec3; target?: AuraVec3; fov?: number } = {};
+  if (position) pose.position = position;
+  if (camera.target) pose.target = camera.target;
+  if (camera.fov !== undefined) pose.fov = camera.fov;
+
+  if (pose.position || pose.target || pose.fov !== undefined) {
+    app.camera?.setPose?.(pose, { cut: isCut });
+  }
+  if (camera.fov !== undefined) {
+    app.camera?.setFov?.(camera.fov);
+  }
+}
+
 function applyNodeUpdate(node: ShotPlaybackRuntimeNodeHandle, update: ShotPlaybackNodeUpdate, playAnimationClips: boolean): void {
   if (update.visible !== undefined) node.setVisible?.(update.visible);
   if (update.position) node.setPosition?.(update.position[0], update.position[1], update.position[2]);
   if (update.rotation) node.setRotation?.(update.rotation[0], update.rotation[1], update.rotation[2]);
   if (update.scale !== undefined) node.setScale?.(update.scale);
   if (playAnimationClips && update.animationClip) node.play?.(update.animationClip, { loop: true });
+  if (update.mouth?.blendshapeWeights && Object.keys(update.mouth.blendshapeWeights).length > 0) {
+    node.setMorphTargets?.(update.mouth.blendshapeWeights);
+  }
 }
 
 function applyPrimitiveMouthUpdate(

@@ -434,8 +434,8 @@ void main() {
   float t2 = ehStroke((px.x * 0.866 + px.y * 0.5) * s * 2.0 + 0.25, 0.16);
   float t3 = ehStroke((px.x * 0.5 - px.y * 0.866) * s, 0.16);
   float t4 = ehStroke((px.x * 0.5 - px.y * 0.866) * s * 2.0 + 0.35, 0.18);
-  float t5 = ehStroke(px.y * s * 2.2, 0.20);
-  float t6 = ehStroke(px.x * s * 2.5, 0.24);
+  float t5 = ehStroke((px.x * 0.707 + px.y * 0.707) * s * 1.9, 0.15);
+  float t6 = ehStroke((px.x * 0.707 - px.y * 0.707) * s * 2.1, 0.16);
 
   // Smoothly blend the 6 tonal weights across luminance [0..1]
   float shade = clamp(1.0 - lum, 0.0, 1.0) * 6.0;
@@ -453,8 +453,10 @@ void main() {
   float gY = ehLuma(texture(u_color, v_uv + vec2(0.0, tx.y)).rgb) - ehLuma(texture(u_color, v_uv - vec2(0.0, tx.y)).rgb);
   float contour = smoothstep(u_ehParams.z, u_ehParams.z * 2.4, length(vec2(gX, gY)) * 2.2);
 
-  vec3 parchment = mix(vec3(0.95, 0.92, 0.85), src.rgb * 0.4 + vec3(0.58, 0.55, 0.49), 1.0 - u_ehParams.y);
-  float inkAmt = clamp(max(hatch, contour) * u_ehInk.w, 0.0, 1.0);
+  float darkWash = smoothstep(0.02, 0.16, lum);
+  vec3 parchmentBase = mix(vec3(0.24, 0.20, 0.17), vec3(0.94, 0.90, 0.82), darkWash);
+  vec3 parchment = mix(parchmentBase, src.rgb * 0.65 + parchmentBase * 0.35, 1.0 - u_ehParams.y);
+  float inkAmt = clamp(max(hatch * (0.35 + 0.65 * darkWash), contour) * u_ehInk.w, 0.0, 1.0);
   outColor = vec4(mix(parchment, u_ehInk.rgb, inkAmt), src.a);
 }
 `;
@@ -488,8 +490,8 @@ fn ehStroke(coord: f32, width: f32) -> f32 {
   let t2 = ehStroke((px.x * 0.866 + px.y * 0.5) * s * 2.0 + 0.25, 0.16);
   let t3 = ehStroke((px.x * 0.5 - px.y * 0.866) * s, 0.16);
   let t4 = ehStroke((px.x * 0.5 - px.y * 0.866) * s * 2.0 + 0.35, 0.18);
-  let t5 = ehStroke(px.y * s * 2.2, 0.20);
-  let t6 = ehStroke(px.x * s * 2.5, 0.24);
+  let t5 = ehStroke((px.x * 0.707 + px.y * 0.707) * s * 1.9, 0.15);
+  let t6 = ehStroke((px.x * 0.707 - px.y * 0.707) * s * 2.1, 0.16);
 
   let shade = clamp(1.0 - lum, 0.0, 1.0) * 6.0;
   let w1 = clamp(shade - 0.0, 0.0, 1.0);
@@ -506,8 +508,10 @@ fn ehStroke(coord: f32, width: f32) -> f32 {
            ehLuma(textureSampleLevel(u_color, u_sampler, uv - vec2<f32>(0.0, tx.y), 0.0).rgb);
   let contour = smoothstep(params.z, params.z * 2.4, length(vec2<f32>(gX, gY)) * 2.2);
 
-  let parchment = mix(vec3<f32>(0.95, 0.92, 0.85), src.rgb * 0.4 + vec3<f32>(0.58, 0.55, 0.49), 1.0 - params.y);
-  let inkAmt = clamp(max(hatch, contour) * ink.w, 0.0, 1.0);
+  let darkWash = smoothstep(0.02, 0.16, lum);
+  let parchmentBase = mix(vec3<f32>(0.24, 0.20, 0.17), vec3<f32>(0.94, 0.90, 0.82), darkWash);
+  let parchment = mix(parchmentBase, src.rgb * 0.65 + parchmentBase * 0.35, 1.0 - params.y);
+  let inkAmt = clamp(max(hatch * (0.35 + 0.65 * darkWash), contour) * ink.w, 0.0, 1.0);
   return vec4<f32>(mix(parchment, ink.rgb, inkAmt), src.a);
 }
 `;
@@ -1747,11 +1751,11 @@ export function buildNprLookUniforms(
       return Object.freeze({
         u_ehInk: Object.freeze([
           ...resolveRgb(overrides.inkColor, [0.11, 0.09, 0.08], "inkColor"),
-          assertNum(overrides.inkStrength ?? 0.92, 0, 1, "inkStrength")
+          assertNum(overrides.inkStrength ?? 0.76, 0, 1, "inkStrength")
         ]),
         u_ehParams: Object.freeze([
           assertNum(overrides.hatchDensity ?? 8.0, 1, 32, "hatchDensity"),
-          assertNum(overrides.paperGrain ?? 0.72, 0, 1, "paperGrain"),
+          assertNum(overrides.paperGrain ?? 0.48, 0, 1, "paperGrain"),
           assertNum(overrides.inkThreshold ?? 0.16, 0.01, 1, "inkThreshold"),
           0
         ])

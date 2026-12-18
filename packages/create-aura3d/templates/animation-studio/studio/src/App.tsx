@@ -18,6 +18,7 @@ import { Topbar } from "./components/Topbar";
 import { Outliner } from "./components/Outliner";
 import { Inspector } from "./components/Inspector";
 import { Stage } from "./components/Stage";
+import { EditorialPanel } from "./components/EditorialPanel";
 import { Timeline } from "./components/Timeline";
 import { Console, type ConsoleApi } from "./components/Console";
 import { Palette } from "./components/Palette";
@@ -166,7 +167,7 @@ export function App() {
         return;
       }
       const tag = (document.activeElement && document.activeElement.tagName) || "";
-      if (e.code === "Space" && tag !== "TEXTAREA" && tag !== "INPUT") {
+      if (e.code === "Space" && tag !== "TEXTAREA" && tag !== "INPUT" && tag !== "SELECT") {
         e.preventDefault();
         setPlaying((p) => !p);
       }
@@ -286,6 +287,22 @@ export function App() {
     }
     setSel({ type: "shot", id });
     showToast("Shot added — same cast & set. Direct it, or tell the AI what happens next.", "ok");
+  };
+
+  // Inspector 6.4.1 Set / Look / RenderHost controls execute real CLI commands and re-hydrate.
+  const runInspectorCommand = async (cmd: string) => {
+    if (generating || rendering || !docExists) return;
+    const res = await runSceneCommand(cmd);
+    if (!res.ok) {
+      showToast(res.output || "Scene edit rejected", "tip");
+      return;
+    }
+    try {
+      await hydrate();
+      showToast(`Applied: ${cmd}`, "ok");
+    } catch {
+      showToast("Edit saved, but refreshing the scene failed — reload to see it", "tip");
+    }
   };
 
   // Drag-retime from the Timeline's Shots track: issues the real `shot retime` CLI
@@ -440,25 +457,36 @@ export function App() {
             onOpenPalette={() => setPaletteOpen(true)}
             onAddCast={addCast}
           />
-          <Inspector data={data} sel={sel} />
+          <Inspector data={data} sel={sel} onRunCommand={docExists ? (cmd) => void runInspectorCommand(cmd) : undefined} />
         </div>
         <div className="col center">
-          <Stage
-            data={data}
-            shot={currentShot}
-            time={time}
-            playing={playing}
-            onPlay={() => setPlaying((p) => !p)}
-            onScrub={setTime}
-            onStep={stepShot}
-            viewMode={viewMode}
-            rendering={rendering}
-            renderPct={renderPct}
-            renderVideo={renderVideo}
-            renderPoster={renderPoster}
-            empty={!docExists}
-          />
-          <Timeline data={data} time={time} onScrub={setTime} selShot={currentShot?.id ?? null} onSelShot={selectShot} onRetime={(shotId, newDuration) => void retimeShot(shotId, newDuration)} />
+          {viewMode === "Editorial" ? (
+            <EditorialPanel
+              data={data}
+              docExists={docExists}
+              onRefreshDocument={hydrate}
+              onToast={showToast}
+            />
+          ) : (
+            <>
+              <Stage
+                data={data}
+                shot={currentShot}
+                time={time}
+                playing={playing}
+                onPlay={() => setPlaying((p) => !p)}
+                onScrub={setTime}
+                onStep={stepShot}
+                viewMode={viewMode}
+                rendering={rendering}
+                renderPct={renderPct}
+                renderVideo={renderVideo}
+                renderPoster={renderPoster}
+                empty={!docExists}
+              />
+              <Timeline data={data} time={time} onScrub={setTime} selShot={currentShot?.id ?? null} onSelShot={selectShot} onRetime={(shotId, newDuration) => void retimeShot(shotId, newDuration)} />
+            </>
+          )}
         </div>
         <div className="col">
           <Console

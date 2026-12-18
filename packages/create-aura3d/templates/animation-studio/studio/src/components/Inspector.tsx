@@ -1,13 +1,67 @@
-/* Inspector / Properties — context panel for the current selection. */
+/* Inspector / Properties — context panel for the current selection + 6.4.1 Set & Look controls. */
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { cap, fmt, shade } from "../state/util";
-import type { EpisodeDocument, Selection } from "../state/types";
+import type {
+  CosmicStagePreset,
+  DioramaArchetype,
+  EpisodeDocument,
+  Selection,
+  SetLookPostPassId,
+  SetRenderHost,
+  SetTemplate641Id
+} from "../state/types";
 
 const STANDARD_CLIP_IDS = [
   "idle", "talk", "gesture", "point", "nod", "wave",
   "walk", "run", "react",
   "sit", "shrug", "cross_arms", "salute", "shake_head"
+];
+
+const SET_TEMPLATES_641: readonly { id: SetTemplate641Id; label: string }[] = [
+  { id: "studio", label: "Studio Cyclorama" },
+  { id: "garage", label: "Garage Workshop" },
+  { id: "office", label: "Sunlit Office" },
+  { id: "kitchen", label: "Warm Kitchen" },
+  { id: "moon-garden", label: "Moon Garden" },
+  { id: "space-station", label: "Space Station" },
+  { id: "meadow", label: "Clover Meadow" },
+  { id: "cosmic-stage", label: "Cosmic Stage (Wedge #1)" },
+  { id: "history-diorama", label: "History Diorama (Wedge #2)" },
+  { id: "broadcast-desk", label: "Broadcast Desk (Wedge #3)" }
+];
+
+const LOOK_POST_PASSES: readonly { id: SetLookPostPassId; label: string }[] = [
+  { id: "none", label: "None (Clean)" },
+  { id: "kodak-2383", label: "Kodak 2383 Film" },
+  { id: "tungsten-500t", label: "Tungsten 500T" },
+  { id: "edinburgh-35mm", label: "Edinburgh 35mm" },
+  { id: "engraving-hatch", label: "Engraving Hatch (NPR)" },
+  { id: "painted-valley", label: "Painted Valley" },
+  { id: "oil-paint", label: "Oil Paint" },
+  { id: "watercolour", label: "Watercolour" },
+  { id: "moebius-ink", label: "Moebius Ink" }
+];
+
+const RENDER_HOSTS: readonly { id: SetRenderHost; label: string }[] = [
+  { id: "auto", label: "Auto (6.4.1 Smart)" },
+  { id: "aura-app", label: "createAuraApp (Full 6.4.1)" },
+  { id: "low-level", label: "Low-Level Renderer" }
+];
+
+const COSMIC_PRESETS: readonly CosmicStagePreset[] = [
+  "earth-saturn-rings",
+  "kerr-black-hole",
+  "mars-orbit",
+  "nebula-deep"
+];
+
+const DIORAMA_ARCHETYPES: readonly DioramaArchetype[] = [
+  "tactical-map",
+  "artifact-pedestal",
+  "architectural-relief",
+  "naval-coast",
+  "timeline-zoom"
 ];
 
 function Field({
@@ -55,9 +109,10 @@ function Sec({ children }: { children: ReactNode }) {
 export interface InspectorProps {
   data: EpisodeDocument;
   sel: Selection | null;
+  onRunCommand?: (cmd: string) => void;
 }
 
-export function Inspector({ data, sel }: InspectorProps) {
+export function Inspector({ data, sel, onRunCommand }: InspectorProps) {
   if (!sel) {
     return (
       <section className="panel insp">
@@ -80,6 +135,7 @@ export function Inspector({ data, sel }: InspectorProps) {
     const s = data.shots.find((x) => x.id === sel.id) || data.shots[0];
     const idx = data.shots.indexOf(s) + 1;
     const beats = data.beats.filter((b) => b.shot === s.id);
+    const look = data.look;
     body = (
       <Fragment>
         <div className="insp-hero" style={{ backgroundImage: "url(" + s.frame + ")" }}>
@@ -99,6 +155,69 @@ export function Inspector({ data, sel }: InspectorProps) {
         <div className="prop-grid one">
           <Field label="Framing" icon="frame" value={s.cam.split("·")[0]} />
         </div>
+        {look && (
+          <Fragment>
+            <Sec>Stage &amp; Look (6.4.1)</Sec>
+            <div className="prop-grid one">
+              <Field
+                label="Set (10 templates)"
+                icon="globe"
+                value={
+                  <select
+                    className="insp-select"
+                    value={look.templateId}
+                    disabled={!onRunCommand}
+                    onChange={(e) => onRunCommand?.(`set ${e.target.value}`)}
+                  >
+                    {SET_TEMPLATES_641.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                }
+              />
+            </div>
+            <div className="prop-grid">
+              <Field
+                label="Post-Pass"
+                icon="sparkles"
+                value={
+                  <select
+                    className="insp-select"
+                    value={look.lookPostPass}
+                    disabled={!onRunCommand}
+                    onChange={(e) => onRunCommand?.(`set-look --post ${e.target.value}`)}
+                  >
+                    {LOOK_POST_PASSES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                }
+              />
+              <Field
+                label="Render Host"
+                icon="bolt"
+                value={
+                  <select
+                    className="insp-select"
+                    value={look.renderHost}
+                    disabled={!onRunCommand}
+                    onChange={(e) => onRunCommand?.(`set-look --render-host ${e.target.value}`)}
+                  >
+                    {RENDER_HOSTS.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.label}
+                      </option>
+                    ))}
+                  </select>
+                }
+              />
+            </div>
+          </Fragment>
+        )}
         <Sec>Cast in shot</Sec>
         <div className="castrow">
           {s.who.map((id) => {
@@ -221,9 +340,178 @@ export function Inspector({ data, sel }: InspectorProps) {
         </div>
       </Fragment>
     );
+  } else if (sel.type === "set") {
+    const o = data.sets.find((x) => x.id === sel.id) || data.sets[0];
+    const look = o?.look ?? data.look;
+    body = (
+      <Fragment>
+        <div className="insp-avatar" style={{ background: "linear-gradient(150deg,#2b3350,#1a2032)", fontSize: 22 }}>
+          <Icon name={o?.icon ?? "globe"} size={26} style={{ color: "var(--acc)" }} />
+        </div>
+        <div className="insp-name">{o?.name ?? "Set"}</div>
+        <div className="insp-sub">{"Aura3D 6.4.1 Set · " + (look?.templateId ?? "studio")}</div>
+
+        <Sec>Set Template (10 Built-In)</Sec>
+        <div className="prop-grid one">
+          <Field
+            label="Template"
+            icon="globe"
+            value={
+              <select
+                className="insp-select"
+                value={look?.templateId ?? "studio"}
+                disabled={!onRunCommand}
+                onChange={(e) => onRunCommand?.(`set ${e.target.value}`)}
+              >
+                {SET_TEMPLATES_641.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            }
+          />
+        </div>
+
+        <Sec>6.4.1 Look &amp; Render Host</Sec>
+        <div className="prop-grid">
+          <Field
+            label="Style"
+            icon="wand"
+            value={
+              <select
+                className="insp-select"
+                value={look?.style ?? "pbr"}
+                disabled={!onRunCommand}
+                onChange={(e) => onRunCommand?.(`set-look --style ${e.target.value}`)}
+              >
+                <option value="pbr">PBR 6.4.1</option>
+                <option value="toon">Toon Cel</option>
+              </select>
+            }
+          />
+          <Field
+            label="Render Host"
+            icon="bolt"
+            value={
+              <select
+                className="insp-select"
+                value={look?.renderHost ?? "auto"}
+                disabled={!onRunCommand}
+                onChange={(e) => onRunCommand?.(`set-look --render-host ${e.target.value}`)}
+              >
+                {RENDER_HOSTS.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.label}
+                  </option>
+                ))}
+              </select>
+            }
+          />
+        </div>
+
+        <div className="prop-grid one">
+          <Field
+            label="Film / NPR Post-Pass"
+            icon="sparkles"
+            value={
+              <select
+                className="insp-select"
+                value={look?.lookPostPass ?? "none"}
+                disabled={!onRunCommand}
+                onChange={(e) => onRunCommand?.(`set-look --post ${e.target.value}`)}
+              >
+                {LOOK_POST_PASSES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            }
+          />
+        </div>
+
+        {look?.templateId === "cosmic-stage" && (
+          <div className="prop-grid one">
+            <Field
+              label="Cosmic Preset"
+              icon="planet"
+              value={
+                <select
+                  className="insp-select"
+                  value={look.cosmicPreset ?? "earth-saturn-rings"}
+                  disabled={!onRunCommand}
+                  onChange={(e) => onRunCommand?.(`set-look --cosmic ${e.target.value}`)}
+                >
+                  {COSMIC_PRESETS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              }
+            />
+          </div>
+        )}
+
+        {look?.templateId === "history-diorama" && (
+          <div className="prop-grid one">
+            <Field
+              label="Diorama Archetype"
+              icon="layers"
+              value={
+                <select
+                  className="insp-select"
+                  value={look.dioramaArchetype ?? "tactical-map"}
+                  disabled={!onRunCommand}
+                  onChange={(e) => onRunCommand?.(`set-look --diorama ${e.target.value}`)}
+                >
+                  {DIORAMA_ARCHETYPES.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              }
+            />
+          </div>
+        )}
+
+        <Sec>6.4.1 Environment Toggles</Sec>
+        <div className="insp-toggles">
+          <button
+            className={"ed-toggle" + (look?.vsmShadows ? " on" : "")}
+            disabled={!onRunCommand}
+            onClick={() => onRunCommand?.(`set-look --vsm ${look?.vsmShadows ? "off" : "on"}`)}
+          >
+            VSM Shadows
+          </button>
+          <button
+            className={"ed-toggle" + (look?.botanicalFoliage ? " on" : "")}
+            disabled={!onRunCommand}
+            onClick={() => onRunCommand?.(`set-look --foliage ${look?.botanicalFoliage ? "off" : "on"}`)}
+          >
+            Foliage
+          </button>
+          <button
+            className={"ed-toggle" + (look?.crystalWater ? " on" : "")}
+            disabled={!onRunCommand}
+            onClick={() => onRunCommand?.(`set-look --water ${look?.crystalWater ? "off" : "on"}`)}
+          >
+            Water
+          </button>
+          <button
+            className={"ed-toggle" + (look?.auroraNightSky ? " on" : "")}
+            disabled={!onRunCommand}
+            onClick={() => onRunCommand?.(`set-look --aurora ${look?.auroraNightSky ? "off" : "on"}`)}
+          >
+            Aurora
+          </button>
+        </div>
+      </Fragment>
+    );
   } else {
-    const list = sel.type === "set" ? data.sets : data.props;
-    const o = list.find((x) => x.id === sel.id) || list[0];
+    const o = data.props.find((x) => x.id === sel.id) || data.props[0];
     body = (
       <Fragment>
         <div className="insp-avatar" style={{ background: "linear-gradient(150deg,#2b3350,#1a2032)", fontSize: 22 }}>
@@ -234,7 +522,7 @@ export function Inspector({ data, sel }: InspectorProps) {
         <div className="prop-grid">
           <Field label="Type" value={o.meta} mono />
         </div>
-        <div className="insp-note">Linked into the working document. Re-light or swap from the console with “set …”.</div>
+        <div className="insp-note">Linked into the working document. Place or clear props via “dress …” / “clear-props”.</div>
       </Fragment>
     );
   }

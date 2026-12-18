@@ -429,11 +429,37 @@ float bhNoise3(vec3 p) {
 }
 
 vec3 bhStars(vec3 d) {
-  vec3 cell = floor(d * 90.0);
-  float h = bhHash31(cell);
-  float star = smoothstep(0.992, 0.9995, h);
-  vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.68), bhHash31(cell + vec3(17.3)));
-  return tint * star * 2.2;
+  vec3 p1 = d * 115.0;
+  vec3 cell1 = floor(p1);
+  vec3 f1 = fract(p1) - 0.5;
+  float h1 = bhHash31(cell1);
+  vec3 j1 = vec3(bhHash31(cell1 + 1.3), bhHash31(cell1 + 5.7), bhHash31(cell1 + 9.2)) * 0.5 - 0.25;
+  float d1 = length(f1 - j1);
+  float star1 = smoothstep(0.968, 0.9995, h1) * exp(-d1 * d1 * 95.0);
+  vec3 tint1 = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.85, 0.66), bhHash31(cell1 + vec3(17.3)));
+
+  vec3 p2 = d * 210.0 + vec3(41.7);
+  vec3 cell2 = floor(p2);
+  vec3 f2 = fract(p2) - 0.5;
+  float h2 = bhHash31(cell2);
+  vec3 j2 = vec3(bhHash31(cell2 + 2.1), bhHash31(cell2 + 6.4), bhHash31(cell2 + 8.9)) * 0.5 - 0.25;
+  float d2 = length(f2 - j2);
+  float star2 = smoothstep(0.975, 0.9997, h2) * exp(-d2 * d2 * 120.0) * 0.65;
+  vec3 tint2 = mix(vec3(0.78, 0.86, 1.0), vec3(0.98, 0.88, 0.76), bhHash31(cell2 + vec3(9.1)));
+  return tint1 * star1 * 2.8 + tint2 * star2 * 1.9;
+}
+
+vec3 bhNebula(vec3 d) {
+  float band = exp(-pow(d.y * 2.4 + d.x * 0.45, 2.0));
+  float n1 = bhNoise3(d * 2.8 + vec3(1.7, -0.9, 2.3));
+  float n2 = bhNoise3(d * 6.2 + vec3(-3.1, 1.4, 0.8));
+  float cloud = smoothstep(0.28, 0.82, n1 * 0.65 + n2 * 0.35);
+  vec3 deepIndigo = vec3(0.032, 0.038, 0.115);
+  vec3 violetDust = vec3(0.115, 0.055, 0.195);
+  vec3 cyanWisps = vec3(0.045, 0.095, 0.185);
+  vec3 col = mix(deepIndigo, violetDust, cloud) * (0.42 + 0.78 * band);
+  col += cyanWisps * smoothstep(0.55, 0.92, n2) * band * 0.52;
+  return col;
 }
 
 void main() {
@@ -455,11 +481,12 @@ void main() {
   float bRs = sqrt(h2) / max(rs, 1e-4);
 
   vec3 accumDisk = vec3(0.0);
+  float frontTrans = 1.0;
   float captured = 0.0;
   float minR = 1e9;
-  float stepSize = max(rs * 0.22, length(ro) * 0.018);
+  float stepSize = max(rs * 0.19, length(ro) * 0.016);
 
-  for (int i = 0; i < 48; i++) {
+  for (int i = 0; i < 56; i++) {
     float r = length(pos);
     minR = min(minR, r);
     if (r < rs * 1.02) {
@@ -475,7 +502,7 @@ void main() {
     vec3 accel = -1.5 * rs * h2 * pow(invR, 5.0) * pos;
     vec3 frameDrag = cross(vec3(0.0, spin * rs * rs * pow(invR, 3.0) * 0.45, 0.0), vel);
     vec3 prevPos = pos;
-    float dt = stepSize * clamp(r / (rs * 3.5), 0.18, 2.2);
+    float dt = stepSize * clamp(r / (rs * 3.5), 0.16, 2.1);
     vel = normalize(vel + (accel + frameDrag) * dt);
     pos += vel * dt;
 
@@ -488,29 +515,37 @@ void main() {
         float uRad = (rad - diskInner) / max(diskOuter - diskInner, 1e-4);
         float angle = atan(hit.z, hit.x);
         float orbitalOmega = sqrt(rs / max(rad, rs)) * 2.2;
-        float swirl = angle + orbitalOmega * uTime + log(max(rad / rs, 1.0)) * (4.0 + spin * 2.0);
-        float turb = bhNoise3(vec3(cos(swirl) * 2.5, rad / rs * 1.6, sin(swirl) * 2.5));
-        float turb2 = bhNoise3(vec3(cos(swirl * 2.0) * 4.0, rad / rs * 3.2, sin(swirl * 2.0) * 4.0));
-        float density = smoothstep(0.0, 0.08, uRad) * pow(max(1.0 - uRad, 0.0), 1.6) * (0.45 + 0.55 * turb * 0.7 + 0.3 * turb2);
+        float swirl = angle + orbitalOmega * uTime + log(max(rad / rs, 1.0)) * (4.4 + spin * 2.2);
+        float turb = bhNoise3(vec3(cos(swirl) * 2.6, rad / rs * 1.7, sin(swirl) * 2.6));
+        float turb2 = bhNoise3(vec3(cos(swirl * 2.2) * 4.5, rad / rs * 3.4, sin(swirl * 2.2) * 4.5));
+        float rings = 0.78 + 0.22 * sin(rad / rs * 6.2 + turb * 3.2);
+        float density = smoothstep(0.0, 0.07, uRad) * pow(max(1.0 - uRad, 0.0), 1.55) * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
 
-        // Relativistic Doppler beaming (approaching side hotter/bluer/brighter)
+        // Relativistic Doppler beaming (approaching side hotter/gold-white/brighter, receding crimson-amber)
         vec3 tangent = normalize(vec3(-hit.z, 0.0, hit.x));
         float beta = clamp(sqrt(0.5 * rs / max(rad, rs * 1.1)), 0.0, 0.75);
         float cosSight = dot(tangent, -rd);
-        float gFactor = mix(1.0, sqrt(max(1.0 - rs / rad, 0.05)) * sqrt(1.0 - beta * beta) / max(0.15, 1.0 - beta * cosSight), dopplerOn);
-        float beaming = pow(clamp(gFactor, 0.25, 2.6), 3.0);
+        float gFactor = mix(1.0, sqrt(max(1.0 - rs / rad, 0.05)) * sqrt(1.0 - beta * beta) / max(0.16, 1.0 - beta * cosSight), dopplerOn);
+        float beaming = pow(clamp(gFactor, 0.25, 2.35), 2.85);
 
-        vec3 hotCol = mix(u_diskColorOuter.rgb, u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.75));
-        vec3 shiftedCol = mix(hotCol * vec3(1.15, 0.72, 0.45), hotCol * vec3(0.85, 0.96, 1.25), clamp((gFactor - 0.65) * 1.1, 0.0, 1.0));
-        accumDisk += shiftedCol * density * beaming * 1.35;
+        vec3 hotCol = mix(u_diskColorOuter.rgb, u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.7));
+        vec3 shiftedCol = mix(hotCol * vec3(1.22, 0.62, 0.26), hotCol * vec3(1.05, 0.96, 0.88), clamp((gFactor - 0.62) * 1.05, 0.0, 1.0));
+        accumDisk += shiftedCol * density * beaming * 1.45 * frontTrans;
+        if (dot(hit, ro) > 0.0) {
+          frontTrans *= (1.0 - clamp(density * 1.65, 0.0, 0.94));
+        }
       }
     }
   }
 
-  // Photon sphere & Einstein ring glow near b_crit = 2.598 Rs
-  float photonRing = exp(-pow((bRs - 2.598) / 0.14, 2.0)) * (1.0 - captured * 0.5);
-  vec3 bg = (1.0 - captured) * bhStars(normalize(vel));
-  vec3 ringGlow = u_diskColorInner.rgb * photonRing * 1.85;
+  // Razor-thin golden-amber photon ring hugging the true Kerr shadow silhouette (never inside captured horizon, occluded by foreground disk)
+  float minROverRs = minR / max(rs, 1e-4);
+  float dp = (minROverRs - 1.36) / 0.2;
+  float photonRing = exp(-(dp * dp)) * (1.0 - captured) * frontTrans;
+  vec3 lensedDir = normalize(vel);
+  vec3 bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * frontTrans;
+  vec3 ringTint = mix(u_diskColorOuter.rgb, u_diskColorInner.rgb, 0.55) * vec3(1.18, 0.82, 0.44);
+  vec3 ringGlow = ringTint * photonRing * 0.72;
   vec3 finalCol = bg + accumDisk + ringGlow;
   outColor = vec4(max(finalCol, vec3(0.0)), 1.0);
 }
@@ -550,11 +585,38 @@ fn bhNoise3(p: vec3<f32>) -> f32 {
 }
 
 fn bhStars(d: vec3<f32>) -> vec3<f32> {
-  let cell = floor(d * 90.0);
-  let h = bhHash31(cell);
-  let star = smoothstep(0.992, 0.9995, h);
-  let tint = mix(vec3<f32>(0.75, 0.85, 1.0), vec3<f32>(1.0, 0.86, 0.68), bhHash31(cell + vec3<f32>(17.3)));
-  return tint * star * 2.2;
+  let p1 = d * 115.0;
+  let cell1 = floor(p1);
+  let f1 = fract(p1) - vec3<f32>(0.5);
+  let h1 = bhHash31(cell1);
+  let j1 = vec3<f32>(bhHash31(cell1 + vec3<f32>(1.3)), bhHash31(cell1 + vec3<f32>(5.7)), bhHash31(cell1 + vec3<f32>(9.2))) * 0.5 - vec3<f32>(0.25);
+  let d1 = length(f1 - j1);
+  let star1 = smoothstep(0.968, 0.9995, h1) * exp(-(d1 * d1) * 95.0);
+  let tint1 = mix(vec3<f32>(0.72, 0.84, 1.0), vec3<f32>(1.0, 0.85, 0.66), bhHash31(cell1 + vec3<f32>(17.3)));
+
+  let p2 = d * 210.0 + vec3<f32>(41.7);
+  let cell2 = floor(p2);
+  let f2 = fract(p2) - vec3<f32>(0.5);
+  let h2 = bhHash31(cell2);
+  let j2 = vec3<f32>(bhHash31(cell2 + vec3<f32>(2.1)), bhHash31(cell2 + vec3<f32>(6.4)), bhHash31(cell2 + vec3<f32>(8.9))) * 0.5 - vec3<f32>(0.25);
+  let d2 = length(f2 - j2);
+  let star2 = smoothstep(0.975, 0.9997, h2) * exp(-(d2 * d2) * 120.0) * 0.65;
+  let tint2 = mix(vec3<f32>(0.78, 0.86, 1.0), vec3<f32>(0.98, 0.88, 0.76), bhHash31(cell2 + vec3<f32>(9.1)));
+  return tint1 * star1 * 2.8 + tint2 * star2 * 1.9;
+}
+
+fn bhNebula(d: vec3<f32>) -> vec3<f32> {
+  let bandArg = d.y * 2.4 + d.x * 0.45;
+  let band = exp(-(bandArg * bandArg));
+  let n1 = bhNoise3(d * 2.8 + vec3<f32>(1.7, -0.9, 2.3));
+  let n2 = bhNoise3(d * 6.2 + vec3<f32>(-3.1, 1.4, 0.8));
+  let cloud = smoothstep(0.28, 0.82, n1 * 0.65 + n2 * 0.35);
+  let deepIndigo = vec3<f32>(0.032, 0.038, 0.115);
+  let violetDust = vec3<f32>(0.115, 0.055, 0.195);
+  let cyanWisps = vec3<f32>(0.045, 0.095, 0.185);
+  var col = mix(deepIndigo, violetDust, cloud) * (0.42 + 0.78 * band);
+  col = col + cyanWisps * smoothstep(0.55, 0.92, n2) * band * 0.52;
+  return col;
 }
 
 @fragment fn fs_main(input: BlackHoleVertOut) -> @location(0) vec4<f32> {
@@ -575,11 +637,14 @@ fn bhStars(d: vec3<f32>) -> vec3<f32> {
   let bRs = sqrt(h2) / max(rs, 1e-4);
 
   var accumDisk = vec3<f32>(0.0);
+  var frontTrans = 1.0;
   var captured = 0.0;
-  let stepSize = max(rs * 0.22, length(ro) * 0.018);
+  var minR = 1e9;
+  let stepSize = max(rs * 0.19, length(ro) * 0.016);
 
-  for (var i = 0; i < 48; i = i + 1) {
+  for (var i = 0; i < 56; i = i + 1) {
     let r = length(pos);
+    minR = min(minR, r);
     if (r < rs * 1.02) {
       captured = 1.0;
       break;
@@ -594,7 +659,7 @@ fn bhStars(d: vec3<f32>) -> vec3<f32> {
     let accel = -1.5 * rs * h2 * invR5 * pos;
     let frameDrag = cross(vec3<f32>(0.0, spin * rs * rs * invR3 * 0.45, 0.0), vel);
     let prevPos = pos;
-    let dt = stepSize * clamp(r / (rs * 3.5), 0.18, 2.2);
+    let dt = stepSize * clamp(r / (rs * 3.5), 0.16, 2.1);
     vel = normalize(vel + (accel + frameDrag) * dt);
     pos = pos + vel * dt;
 
@@ -606,28 +671,35 @@ fn bhStars(d: vec3<f32>) -> vec3<f32> {
         let uRad = (rad - diskInner) / max(diskOuter - diskInner, 1e-4);
         let angle = atan2(hit.z, hit.x);
         let orbitalOmega = sqrt(rs / max(rad, rs)) * 2.2;
-        let swirl = angle + orbitalOmega * aura.u_time + log(max(rad / rs, 1.0)) * (4.0 + spin * 2.0);
-        let turb = bhNoise3(vec3<f32>(cos(swirl) * 2.5, rad / rs * 1.6, sin(swirl) * 2.5));
-        let turb2 = bhNoise3(vec3<f32>(cos(swirl * 2.0) * 4.0, rad / rs * 3.2, sin(swirl * 2.0) * 4.0));
-        let density = smoothstep(0.0, 0.08, uRad) * pow(max(1.0 - uRad, 0.0), 1.6) * (0.45 + 0.55 * turb * 0.7 + 0.3 * turb2);
+        let swirl = angle + orbitalOmega * aura.u_time + log(max(rad / rs, 1.0)) * (4.4 + spin * 2.2);
+        let turb = bhNoise3(vec3<f32>(cos(swirl) * 2.6, rad / rs * 1.7, sin(swirl) * 2.6));
+        let turb2 = bhNoise3(vec3<f32>(cos(swirl * 2.2) * 4.5, rad / rs * 3.4, sin(swirl * 2.2) * 4.5));
+        let rings = 0.78 + 0.22 * sin(rad / rs * 6.2 + turb * 3.2);
+        let density = smoothstep(0.0, 0.07, uRad) * pow(max(1.0 - uRad, 0.0), 1.55) * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
 
         let tangent = normalize(vec3<f32>(-hit.z, 0.0, hit.x));
         let beta = clamp(sqrt(0.5 * rs / max(rad, rs * 1.1)), 0.0, 0.75);
         let cosSight = dot(tangent, -rd);
-        let gFactor = mix(1.0, sqrt(max(1.0 - rs / rad, 0.05)) * sqrt(1.0 - beta * beta) / max(0.15, 1.0 - beta * cosSight), dopplerOn);
-        let beaming = pow(clamp(gFactor, 0.25, 2.6), 3.0);
+        let gFactor = mix(1.0, sqrt(max(1.0 - rs / rad, 0.05)) * sqrt(1.0 - beta * beta) / max(0.16, 1.0 - beta * cosSight), dopplerOn);
+        let beaming = pow(clamp(gFactor, 0.25, 2.35), 2.85);
 
-        let hotCol = mix(aura.u_diskColorOuter.rgb, aura.u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.75));
-        let shiftedCol = mix(hotCol * vec3<f32>(1.15, 0.72, 0.45), hotCol * vec3<f32>(0.85, 0.96, 1.25), clamp((gFactor - 0.65) * 1.1, 0.0, 1.0));
-        accumDisk = accumDisk + shiftedCol * density * beaming * 1.35;
+        let hotCol = mix(aura.u_diskColorOuter.rgb, aura.u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.7));
+        let shiftedCol = mix(hotCol * vec3<f32>(1.22, 0.62, 0.26), hotCol * vec3<f32>(1.05, 0.96, 0.88), clamp((gFactor - 0.62) * 1.05, 0.0, 1.0));
+        accumDisk = accumDisk + shiftedCol * density * beaming * 1.45 * frontTrans;
+        if (dot(hit, ro) > 0.0) {
+          frontTrans = frontTrans * (1.0 - clamp(density * 1.65, 0.0, 0.94));
+        }
       }
     }
   }
 
-  let dp = (bRs - 2.598) / 0.14;
-  let photonRing = exp(-(dp * dp)) * (1.0 - captured * 0.5);
-  let bg = (1.0 - captured) * bhStars(normalize(vel));
-  let ringGlow = aura.u_diskColorInner.rgb * photonRing * 1.85;
+  let minROverRs = minR / max(rs, 1e-4);
+  let dp = (minROverRs - 1.36) / 0.2;
+  let photonRing = exp(-(dp * dp)) * (1.0 - captured) * frontTrans;
+  let lensedDir = normalize(vel);
+  let bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * frontTrans;
+  let ringTint = mix(aura.u_diskColorOuter.rgb, aura.u_diskColorInner.rgb, 0.55) * vec3<f32>(1.18, 0.82, 0.44);
+  let ringGlow = ringTint * photonRing * 0.72;
   return vec4<f32>(max(bg + accumDisk + ringGlow, vec3<f32>(0.0)), 1.0);
 }
 `;
