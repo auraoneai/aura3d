@@ -94,7 +94,7 @@ export const camera: typeof FullCameraNamespace = /* @__PURE__ */ lazyNamespace(
       if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
       if (typeof prop !== "string" || prop === "then" || prop === "toJSON") return undefined;
       const ext = getCameraExtensions();
-      if (ext) return Reflect.get(ext, prop);
+      if (ext && Reflect.has(ext, prop)) return Reflect.get(ext, prop);
       return (...a: unknown[]) => (requireCameraExt(prop as keyof CameraFullExtensions) as (...x: unknown[]) => unknown)(...a);
     },
     has(target, prop) {

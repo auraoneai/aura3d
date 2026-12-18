@@ -22,7 +22,7 @@ if (!BASE.startsWith("/")) {
   throw new Error(`apply-subpath: AURA3D_BASE_PATH must start with '/', got "${BASE}"`);
 }
 
-const SKIP_DIRS = new Set(["aura-assets", "aura-decoders", "aura-environments", "models", "hdri", "fonts", "previews", "store-assets", "packs", "probes", "luts"]);
+const SKIP_DIRS = new Set(["aura-assets", "aura-decoders", "aura-environments", "models", "hdri", "previews", "store-assets", "packs", "probes", "luts"]);
 const TEXT_EXT = /\.(?:html|css|js|mjs|webmanifest)$/;
 
 // Every root-relative directory or top-level file served by Aura3D marketing/dist.
@@ -34,6 +34,12 @@ const ASSET_PREFIXES = [
   "apps/",
   "docs/",
   "fonts/",
+  "pbl-fonts/",
+  "rr-fonts/",
+  "td-fonts/",
+  "fc-fonts/",
+  "dd-fonts/",
+  "gd-fonts/",
   "games/",
   "hdri/",
   "models/",

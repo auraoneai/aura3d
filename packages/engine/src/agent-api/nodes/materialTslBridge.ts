@@ -223,7 +223,7 @@ export const material: typeof FullMaterialNamespace = /* @__PURE__ */ lazyNamesp
       if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
       if (typeof prop !== "string" || prop === "then" || prop === "toJSON") return undefined;
       const ext = getExtensions();
-      if (ext) return Reflect.get(ext, prop);
+      if (ext && Reflect.has(ext, prop)) return Reflect.get(ext, prop);
       return (...a: unknown[]) => (requireExt(prop as keyof MaterialFullExtensions) as (...x: unknown[]) => unknown)(...a);
     },
     has(target, prop) {

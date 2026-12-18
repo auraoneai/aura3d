@@ -280,7 +280,15 @@ function writeViteConfig(tempDir) {
   const browserPhysicsAccessPath = path.join(repoRoot, "packages", "engine", "src", "public", "browser-physics-access.ts");
   const rapierInitOnDemandPath = path.join(repoRoot, "packages", "physics-rapier", "src", "rapierInit.ondemand.ts");
   const leanLanesEntry = path.join(repoRoot, "packages", "engine", "src", "lanes", "gameEntry.ts");
-  const materialFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "material.ts");
+  const materialFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialFull.ts");
+  const cameraFullEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "camera.ts");
+  const stubCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "contracts", "camera.ts");
+  const gameCameraRigsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "GameCameraRigs.ts");
+  const frontierSystemsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "frontierSystems.ts");
+  const underwaterOceanEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "world", "underwaterAndOcean.ts");
+  const directingPackEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "directingPack.ts");
+  const nextGenLightingEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "nextGenLighting.ts");
+  const looksV64InstallEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "looks", "looksV64Install.ts");
   const materialPurePresetsEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "materialPurePresets.ts");
   const instancesPureEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instances.ts");
   const instancedMeshEntry = path.join(repoRoot, "packages", "engine", "src", "agent-api", "nodes", "instancedMesh.ts");
@@ -298,11 +306,26 @@ const retargetWorkerTarget = ${JSON.stringify(retargetWorkerPath)};
 const browserPhysicsAccessTarget = ${JSON.stringify(browserPhysicsAccessPath)};
 const rapierInitOnDemandTarget = ${JSON.stringify(rapierInitOnDemandPath)};
 const materialFullTarget = ${JSON.stringify(materialFullEntry)};
+const cameraFullTarget = ${JSON.stringify(cameraFullEntry)};
+const stubCameraRigsTarget = ${JSON.stringify(stubCameraRigsEntry)};
+const gameCameraRigsTarget = ${JSON.stringify(gameCameraRigsEntry)};
+const frontierSystemsTarget = ${JSON.stringify(frontierSystemsEntry)};
+const underwaterOceanTarget = ${JSON.stringify(underwaterOceanEntry)};
+const directingPackTarget = ${JSON.stringify(directingPackEntry)};
+const nextGenLightingTarget = ${JSON.stringify(nextGenLightingEntry)};
+const looksV64InstallTarget = ${JSON.stringify(looksV64InstallEntry)};
 const materialPurePresetsTarget = ${JSON.stringify(materialPurePresetsEntry)};
 const instancesPureTarget = ${JSON.stringify(instancesPureEntry)};
 const instancedMeshTarget = ${JSON.stringify(instancedMeshEntry)};
 const VIRTUAL_PURE_MAT = "\\0aura3d-pure-material-presets";
 const VIRTUAL_FULL_MAT = "\\0aura3d-full-material-bridge";
+const VIRTUAL_FULL_CAMERA = "\\0aura3d-full-camera-bridge";
+const VIRTUAL_FULL_LIGHTS = "\\0aura3d-full-lights-bridge";
+const VIRTUAL_FULL_LOOKS = "\\0aura3d-full-looks-bridge";
+const FULL_MATERIAL_CALL_RE = /\\bmaterial(?:Factory)?\\.(?:node|nodeInstance|graphRegistry|importNodeObjects|inspector|capabilityDiagnostics|visualQA|toon|lambert|phong|matcap|matcapNode|normal|normalNode|depth|distance|shadow|woodNode|damascusNode|opalNode|patinaNode|rainRipplesNode|causticsNode|energyShieldNode|hologramNode|slopeCoverNode|pbrHooks|velocity|clippedCustom|raw|wetPavement|wetCarPaint|weatheredFacade|interiorWindow|wiperGlass|prismLens|generateRunoffWeatheringAtlas|neuralPBR|furShells|hairKajiyaKay|realisticEye|subsurface|velvet|hexTile|silhouetteRelief|wearLayer|study|gemstone|soapBubble|iceCrystal|lavaCrust|bioluminescent|slimeGel|forceField|dissolve|blueprintWireframe|parallaxRoom|ledBillboard|chippedPaint)\\s*\\(/;
+const FULL_CAMERA_CALL_RE = /\\bcamera\\.(?:orthographic|rigs|frame|follow|chase|topDown|shoulder|rail|static|director|isometricCutaway|buoyant|takes|auto|fit|flight|fighting|altitude|follow2d)\\b/;
+const FULL_LIGHTS_CALL_RE = /\\blights\\.(?:area|fromEnvironment)\\s*\\(/;
+const FULL_LOOKS_CALL_RE = /\\blooks\\.preset\\s*\\(/;
 
 // Build exact moduleSideEffects predicate from workspace packages/*/package.json#sideEffects
 // so Rollup tree-shakes monorepo source aliases identically to published npm packages.
@@ -331,7 +354,7 @@ for (const dir of fs.readdirSync(path.join(repoRootDir, "packages"))) {
 }
 
 function moduleSideEffects(rawId) {
-  if (rawId === VIRTUAL_PURE_MAT || rawId === VIRTUAL_FULL_MAT) return true;
+  if (rawId === VIRTUAL_PURE_MAT || rawId === VIRTUAL_FULL_MAT || rawId === VIRTUAL_FULL_CAMERA || rawId === VIRTUAL_FULL_LIGHTS || rawId === VIRTUAL_FULL_LOOKS) return true;
   const id = rawId.replaceAll("\\\\", "/").split("?")[0];
   if (id.endsWith(".css")) return true;
   const prefix = repoRootDir + "/packages/";
@@ -374,6 +397,9 @@ function resolveLeanBrowserRuntime() {
     resolveId(id, importer) {
       if (id === VIRTUAL_PURE_MAT) return { id: VIRTUAL_PURE_MAT, moduleSideEffects: true };
       if (id === VIRTUAL_FULL_MAT) return { id: VIRTUAL_FULL_MAT, moduleSideEffects: true };
+      if (id === VIRTUAL_FULL_CAMERA) return { id: VIRTUAL_FULL_CAMERA, moduleSideEffects: true };
+      if (id === VIRTUAL_FULL_LIGHTS) return { id: VIRTUAL_FULL_LIGHTS, moduleSideEffects: true };
+      if (id === VIRTUAL_FULL_LOOKS) return { id: VIRTUAL_FULL_LOOKS, moduleSideEffects: true };
       const norm = id.replaceAll("\\\\", "/");
       const impNorm = importer ? importer.replaceAll("\\\\", "/") : "";
       if (
@@ -409,27 +435,52 @@ function resolveLeanBrowserRuntime() {
       if (id === VIRTUAL_FULL_MAT) {
         return "import { installFullMaterialBridge } from " + JSON.stringify(materialFullTarget) + ";\\ninstallFullMaterialBridge();\\n";
       }
+      if (id === VIRTUAL_FULL_CAMERA) {
+        return [
+          "import { installFullCameraBridge } from " + JSON.stringify(cameraFullTarget) + ";",
+          "import { stubCameraRigFactories } from " + JSON.stringify(stubCameraRigsTarget) + ";",
+          "import { gameCameraRigs } from " + JSON.stringify(gameCameraRigsTarget) + ";",
+          "import { cameraDirector, cameraIsometricCutaway } from " + JSON.stringify(frontierSystemsTarget) + ";",
+          "import { cameraBuoyant } from " + JSON.stringify(underwaterOceanTarget) + ";",
+          "import { cameraTakes } from " + JSON.stringify(directingPackTarget) + ";",
+          "installFullCameraBridge();",
+          "globalThis[Symbol.for(\\"aura3d.camera.stubRigFactories\\")] = stubCameraRigFactories;",
+          "globalThis[Symbol.for(\\"aura3d.camera.gameRigs\\")] = { ...gameCameraRigs, director: cameraDirector, isometricCutaway: cameraIsometricCutaway, buoyant: cameraBuoyant, takes: cameraTakes };"
+        ].join("\\n") + "\\n";
+      }
+      if (id === VIRTUAL_FULL_LIGHTS) {
+        return "import { lightsArea, lightsFromEnvironment } from " + JSON.stringify(nextGenLightingTarget) + ";\\nglobalThis[Symbol.for(\\"aura3d.lights.extensions\\")] = { area: lightsArea, fromEnvironment: lightsFromEnvironment };\\n";
+      }
+      if (id === VIRTUAL_FULL_LOOKS) {
+        return "import { registerLooksV64Extensions } from " + JSON.stringify(looksV64InstallTarget) + ";\\nregisterLooksV64Extensions();\\n";
+      }
       return null;
     },
     transform(code, id) {
       const norm = id.replaceAll("\\\\", "/").split("?")[0];
+      let prefix = "";
       if (routeEntryFiles.has(norm)) {
-        return {
-          code: "import " + JSON.stringify(VIRTUAL_PURE_MAT) + ";\\n" + code,
-          map: null
-        };
+        prefix += "import " + JSON.stringify(VIRTUAL_PURE_MAT) + ";\\n";
       }
-      if ((norm.includes("/apps/") || norm.includes("/examples/")) && /\\bmaterial(?:Factory)?\\.node\\s*\\(/.test(code)) {
-        return {
-          code: "import " + JSON.stringify(VIRTUAL_FULL_MAT) + ";\\n" + code,
-          map: null
-        };
+      if (norm.includes("/apps/") || norm.includes("/examples/")) {
+        if (FULL_MATERIAL_CALL_RE.test(code)) {
+          prefix += "import " + JSON.stringify(VIRTUAL_FULL_MAT) + ";\\n";
+        }
+        if (FULL_CAMERA_CALL_RE.test(code)) {
+          prefix += "import " + JSON.stringify(VIRTUAL_FULL_CAMERA) + ";\\n";
+        }
+        if (FULL_LIGHTS_CALL_RE.test(code)) {
+          prefix += "import " + JSON.stringify(VIRTUAL_FULL_LIGHTS) + ";\\n";
+        }
+        if (FULL_LOOKS_CALL_RE.test(code)) {
+          prefix += "import " + JSON.stringify(VIRTUAL_FULL_LOOKS) + ";\\n";
+        }
+        if (/\\binstances\\.mesh\\s*\\(/.test(code)) {
+          prefix += "import " + JSON.stringify(instancedMeshTarget) + ";\\n";
+        }
       }
-      if ((norm.includes("/apps/") || norm.includes("/examples/")) && /\\binstances\\.mesh\\s*\\(/.test(code)) {
-        return {
-          code: "import " + JSON.stringify(instancedMeshTarget) + ";\\n" + code,
-          map: null
-        };
+      if (prefix) {
+        return { code: prefix + code, map: null };
       }
       return null;
     }

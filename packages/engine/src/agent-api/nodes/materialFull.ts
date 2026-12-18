@@ -65,7 +65,7 @@ const MATERIAL_V64_EXTENSIONS = {
 export function installFullMaterialBridge(): void {
   installMaterialV64Extensions(MATERIAL_V64_EXTENSIONS);
   installBaseMaterialBridge();
-  installMaterialExtensions(material);
+  installMaterialExtensions({ ...material, ...MATERIAL_V64_EXTENSIONS });
 }
 
 installFullMaterialBridge();
