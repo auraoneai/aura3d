@@ -60,6 +60,7 @@ import {
   type ValleyInteractiveGrassRuntime,
   type ValleyLivingWorldsRuntime
 } from "./art/wave3Nature";
+import { createRamayanV64Enhancements, type RamayanV64Runtime } from "./art/ramayanV64";
 import {
   MAT_BARK,
   MAT_BARK_DARK,
@@ -131,6 +132,7 @@ export interface ActWorldMeta {
   readonly wildlifeIds: readonly string[];
   readonly interactiveGrass?: ValleyInteractiveGrassRuntime;
   readonly livingWorlds?: ValleyLivingWorldsRuntime;
+  readonly v64?: RamayanV64Runtime;
 }
 
 function hashDet(n: number): number {
@@ -679,6 +681,10 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
 
   const ringIds = sim.rings.map((r) => r.id);
   const wildlifeIds = sim.wildlife.map((w) => w.id);
+  const v64 = createRamayanV64Enhancements(act, sim);
+  for (const v64Node of v64.nodes) {
+    s.add(v64Node);
+  }
   return {
     scene: s,
     meta: {
@@ -690,7 +696,8 @@ export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta
       ringIds,
       wildlifeIds,
       ...(interactiveGrass ? { interactiveGrass } : {}),
-      ...(livingWorlds ? { livingWorlds } : {})
+      ...(livingWorlds ? { livingWorlds } : {}),
+      v64
     }
   };
 }
@@ -1685,6 +1692,15 @@ export function syncWorldHandles(
       }
     }
   }
+
+  meta.v64?.update(
+    app,
+    sim,
+    [shown.camera.posX, shown.camera.posY, shown.camera.posZ],
+    [shown.playerX, shown.playerY, shown.playerZ],
+    sim.act === "flight" ? shown.playerYaw : shown.playerBodyYaw,
+    t
+  );
 
   if (sim.act === "valley") {
     meta.interactiveGrass?.update(app, shown.playerX, shown.playerZ, p.vx, p.vz, t);

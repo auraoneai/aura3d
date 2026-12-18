@@ -105,6 +105,7 @@ import { mapleCourtMaps, stainedMapleColorMap } from "./art/courtTextures";
 import { SprayTags } from "./sprayTags";
 import { LIVE_FAN_IDLE, LIVE_FAN_IDS, courtCrowdNodes } from "./crowd";
 import { createHoopsLivingArena, type HoopsLivingRuntime } from "./livingHoops";
+import { HoopsV64Runtime, buildHoopsV64SceneNodes, snapHoopsVsm } from "./hoopsV64";
 import { MESHY_ASSETS } from "./meshy-assets";
 import { courtEnclosureNodes, courtSetPieceNodes, courtsideTableNodes } from "./setPieces";
 import {
@@ -290,9 +291,10 @@ if (typeof document !== "undefined") {
     for (const [k, v] of Object.entries(HUD_THEMES["sports-broadcast"])) rootStyle.setProperty(k, v);
   }
 }
-const impactRig = createImpactRig({
+  const impactRig = createImpactRig({
   reducedMotion: typeof window !== "undefined" && (new URLSearchParams(window.location.search).has("reducedMotion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false))
 });
+const hoopsV64 = new HoopsV64Runtime();
 let lastImpactStep = impactRig.step(0);
 let rimSparksT = 0;
 let rimSparksStrength = 1;
@@ -1279,6 +1281,7 @@ function buildScene(v: VenueSpec): any {
     .addMany(buildBallNodes())
     .addMany(buildCrowd(v))
     .addMany(buildVenueDressing(v))
+    .addMany(buildHoopsV64SceneNodes(v.id, BOARD_Z, BOARD_Y1))
     .addMany(buildCones())
     .addMany(buildAthlete("p0", "home"))
     .addMany(buildAthlete("p1", "home"))
@@ -1519,6 +1522,7 @@ function setNodeClip(id: string, handle: AnyHandle, clip: string, speed = 1.0): 
 }
 
 function resolveHandles(): void {
+  if (auraApp) hoopsV64.bindSceneHandles(auraApp);
   lastClipByActor.clear();
   // the live fans mount on their idle clip (crowd.ts); a court rebuild starts them there again
   liveFanClip.clear();
@@ -3969,6 +3973,7 @@ function drawCameraPose(eye: readonly number[], target: readonly number[], fov: 
   drawnPose.target = [target[0]! + sx * 0.35, target[1]! + sy * 0.35, target[2]!];
   drawnPose.fov = fov + df;
   try { (auraApp as any).camera?.setPose?.({ position: drawnPose.eye, target: drawnPose.target, fov: drawnPose.fov }); } catch { /* camera ext optional */ }
+  snapHoopsVsm(drawnPose.eye);
 }
 /** QA crops for E-I's luma capture: feet of the controlled athlete, the ball, the rim, the court floor and the lamp. */
 function publishQaCrops(): void {
@@ -4064,6 +4069,7 @@ function publishEvidence(force = false): void {
     studio: { ...game_.fit },
     eventLog: eventLog.snapshot(),
     audio: audio?.evidence ? { unlocked: audio.evidence.unlocked, cueCount: audio.evidence.cueCount, playedCueCount: audio.evidence.playedCueCount } : null,
+    v64: hoopsV64.telemetry(),
     touch: touchControls?.evidence?.() ?? null,
     deterministic: { rng: "lcg:0xa3d5", ballSim: "route-local analytic + contact model" },
     assets: []
@@ -4266,8 +4272,25 @@ function frame(dtRaw: number): void {
   // Ball + athletes
   stepBallSim(dt);
   updateVisualSeparation();
+  hoopsV64.stepMotionMatching(athletes, dt);
   for (const a of athletes) syncAthlete(a, dt);
   refreshHeldBall();
+
+  // Aura3D 6.4.1 shot-clock Slug/SDF readout + hardwood gym acoustics + offline loopback sync
+  const labMode = game_.mode === "dunklab" || game_.mode === "handleslab";
+  const shotClockRemaining = 24 - (game_.matchT % 24);
+  hoopsV64.updateShotClock(shotClockRemaining, game_.scoreHome, game_.scoreAway, labMode);
+  hoopsV64.sampleAcoustics([ball.x, ball.y, ball.z], drawnPose.eye, rimShake > 0.2);
+  {
+    const homeLead = athletes[0];
+    const awayLead = athletes[5];
+    const encodeMove = (a: AthleteState | undefined) =>
+      (a && a.vx < -0.4 ? 1 : 0) |
+      (a && a.vx > 0.4 ? 2 : 0) |
+      (a && a.vz < -0.4 ? 4 : 0) |
+      (a && a.vz > 0.4 ? 8 : 0);
+    hoopsV64.stepRollback(encodeMove(homeLead), encodeMove(awayLead), dt, performance.now());
+  }
 
   // Ball visuals
   if (ball.state === "flight" || ball.state === "loose" || ball.state === "pass") {
@@ -4818,6 +4841,7 @@ let warmResult: Awaited<ReturnType<typeof warmPrograms>> | null = null;
 auraApp.onRenderTermination?.(({ state }) => {
   if (state !== "disposed") return;
   routeLifetime.abort();
+  hoopsV64.dispose();
   gameBeacon?.dispose();
   appReady = false;
   window.clearTimeout(msgHideTimer);

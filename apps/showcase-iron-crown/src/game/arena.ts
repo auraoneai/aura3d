@@ -34,6 +34,7 @@ import {
 import { crownRuneWardMaterialSpec, dualFlipbookAtlasBurstSpec, parrySlashArcMaterialSpec } from "./dualShaders";
 import { koScorchNode, stageFlareNodes } from "./flareScorch";
 import { createFighterNode, type FighterDef, type FighterPalette, type TypedFighterAssets } from "./fighters";
+import { buildIronCrownV64Nodes } from "./ironCrownV64";
 import { backRimPose, FOLLOW_SPOT_ID, followSpotPose, NEUTRAL_BLOOM_TINT, RIM_IDS, stageLightNodes, stageLook, stageLookNode, streakLimitFor, weatherParticlesFor, type StageLookRow } from "./look";
 import { ORIGINAL_LOOKS, ORIGINAL_VIGNETTE, type VenueLookMode } from "./originalLook";
 import { groundDressing, markDeckPracticals, refinedLook, refinedLookOverrides, type RefinedVenueLook } from "./refinedLook";
@@ -501,6 +502,7 @@ export function buildOriginalArenaScene(o: ArenaOptions) {
     .add(createFighterNode("player", o.p1, `${o.p1.name} (P1)`, o.playerStart, 1, o.typedFighterAssets, o.p1Tint, false))
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint, false))
     .addMany([
+      ...buildIronCrownV64Nodes(s, o.lowTier === true),
       ...(o.contactShadows ? [effects.contactShadows({ intensity: 0.75, length: 0.3 })] : []),
       effects.vignette({ intensity: ORIGINAL_VIGNETTE, smoothness: 0.65 }),
       effects.bloom({ intensity: 0.24, threshold: 0.86 }),
@@ -573,6 +575,7 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
     .add(createFighterNode("player", o.p1, `${o.p1.name} (P1)`, o.playerStart, 1, o.typedFighterAssets, o.p1Tint, true))
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint, true))
     .addMany([
+      ...buildIronCrownV64Nodes(s, o.lowTier === true),
       ...lightNodes,
       ...weatherNodes,
       ...brazierFlameNodes(s.id, o.reducedMotion),
@@ -632,6 +635,7 @@ export function buildArenaScene(o: ArenaOptions) {
     .add(createFighterNode("player", o.p1, `${o.p1.name} (P1)`, o.playerStart, 1, o.typedFighterAssets, o.p1Tint))
     .add(createFighterNode("rival", o.cpu, `${o.cpu.name} (CPU)`, o.rivalStart, -1, o.typedFighterAssets, o.cpuTint))
     .addMany([
+      ...buildIronCrownV64Nodes(s, o.lowTier === true),
       ...stageLightNodes(row, rims, { p1: o.playerStart[0], p2: o.playerStart[0] === o.rivalStart[0] ? 2.2 : o.rivalStart[0] }),
       lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#8eb8f8", groundColor: "#462c1c", intensity: 0.62 }).toJSON(),
       ...arenaShaftNodes(row),

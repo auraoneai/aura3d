@@ -49,10 +49,12 @@ interface Placement {
 }
 
 /** `place` without a world transform: the model at a group's origin (the group carries position, yaw and runtime id). */
-function placeLocal(key: IdolModelKey, name: string, height?: number, castShadow = false): AuraSceneNode {
+function placeLocal(key: IdolModelKey, name: string, height?: number, castShadow = false, runtimeId?: string): AuraSceneNode {
   const asset = idolModels[key];
   const k = height ? height / asset.bounds[1] : 1;
-  return model(asset, { name, role: "setDressing", scaleMode: "world", castShadow, receiveShadow: true }).scale([k, k, k]).toJSON() as AuraSceneNode;
+  let b = model(asset, { name, role: "setDressing", scaleMode: "world", castShadow, receiveShadow: true }).scale([k, k, k]);
+  if (runtimeId) b = b.runtime(game.runtimeNode(runtimeId));
+  return b.toJSON() as AuraSceneNode;
 }
 
 /** Flat discs (radius r) facing +Z at the given centres, merged into one mesh (one draw). */
@@ -134,7 +136,7 @@ export function idolNetPostNodes(): AuraSceneNode[] {
 
 export function idolUmpireNodes(): AuraSceneNode[] {
   return [
-    place({ key: "slamUmpireChair", name: "wt-umpire-stand", position: [UMPIRE_CHAIR_X, 0, 0], yaw: FACE_COURT_FROM_LEFT }),
+    place({ key: "slamUmpireChair", name: "wt-umpire-stand", position: [UMPIRE_CHAIR_X, 0, 0], yaw: FACE_COURT_FROM_LEFT, runtimeId: "wt-umpire-stand" }),
     buildUmpireIdolNode(baseY(UMPIRE_CHAIR_X, 0))
   ];
 }
@@ -172,12 +174,13 @@ export const IDOL_SCOREBOARD_HEIGHT = 4.4;
 /** LED accent strips along the top and bottom of the Idol board's screen (normalised GLB: screen y 2.95-4.8, x +-3.05, face z 0.57). */
 const SCORE_STRIPS = [2.86, 4.9].map((y) => ({ size: [6.0, 0.06, 0.03] as Vec3, at: [0, y, 0.6] as Vec3 }));
 
-export function idolScoreboardNode(position: Vec3): AuraSceneNode {
+export function idolScoreboardNode(position: Vec3, deferLedVisible = false): AuraSceneNode {
   const k = IDOL_SCOREBOARD_HEIGHT / idolModels.slamScoreboard.bounds[1];
+  const led = geometry.custom(slabsGeometry(SCORE_STRIPS.map((s) => ({ size: [s.size[0] * k, s.size[1] * k, s.size[2]], at: [s.at[0] * k, s.at[1] * k, s.at[2] * k] as Vec3 }))),
+    { name: "stadium-scoreboard-leds", material: SCORE_LED, castShadow: false, receiveShadow: false });
   return group("stadium-scoreboard-gantry", [
-    placeLocal("slamScoreboard", "stadium-scoreboard-board", IDOL_SCOREBOARD_HEIGHT),
-    geometry.custom(slabsGeometry(SCORE_STRIPS.map((s) => ({ size: [s.size[0] * k, s.size[1] * k, s.size[2]], at: [s.at[0] * k, s.at[1] * k, s.at[2] * k] as Vec3 }))),
-      { name: "stadium-scoreboard-leds", material: SCORE_LED, castShadow: false, receiveShadow: false })
+    placeLocal("slamScoreboard", "stadium-scoreboard-board", IDOL_SCOREBOARD_HEIGHT, false, deferLedVisible ? "stadium-scoreboard-board" : undefined),
+    deferLedVisible ? led.scale([0.0001, 0.0001, 0.0001]).runtime(game.runtimeNode("stadium-scoreboard-leds")) : led
   ], { position: [position[0], IDOL_GANTRY_Y + (position[1] < 0 ? position[1] : 0), position[2]] })
     .runtime(game.runtimeNode("stadium-scoreboard-gantry")).toJSON() as AuraSceneNode;
 }

@@ -1222,7 +1222,7 @@ export function applyRuntimePostOverrides<TNode extends AuraSceneNode>(nodes: re
  */
 export const POST_EFFECT_COMMON_FIELDS: readonly string[] = [
   "kind", "effect", "name", "id", "intensity", "enabled", "animation", "postAuthored", "postIntensity",
-  "position", "pivot", "rotation", "scale", "lookAt", "rotationOrder", "quaternion"
+  "position", "pivot", "rotation", "scale", "lookAt", "rotationOrder", "quaternion", "userData"
 ];
 
 /**

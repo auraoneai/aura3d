@@ -237,10 +237,13 @@ const mobileHandset =
 
 /** Set in `boot()` before `buildScene()` when `?lights=ies` (dynamic import keeps the IES parser out of the default bundle). */
 let iesProfile: AuraPhotometricProfile | undefined;
+let deferredWalkerBatches: unknown[][] = [];
+let deferredTextBatch: unknown[] = [];
 function buildScene() {
   const row = phaseAt(todSeconds(shift.elapsed, shift.length, config.at));
+  const deferTier1 = !config.manual;
   takeFadeLayers();
-  look = buildLook({ blocks, buildings, traffic, pickups }, { models: config.models, quality: config.quality, ao: config.ao, env: config.env, shadow: config.shadow, fog: config.fog, post: config.post, aa: config.aa, sky: config.sky, sun: config.sun, skyFill: config.skyFill, neutral: config.neutral, roadCells: config.roadCells, start: { x: car.x, z: car.z }, look: config.look, row, mobileTrim: mobileHandset, idol: config.idol, reducedMotion: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) || params.get("motion") === "reduced", ...(iesProfile ? { headlightProfile: iesProfile } : {}) });
+  look = buildLook({ blocks, buildings, traffic, pickups }, { models: config.models, quality: config.quality, ao: config.ao, env: config.env, shadow: config.shadow, fog: config.fog, post: config.post, aa: config.aa, sky: config.sky, sun: config.sun, skyFill: config.skyFill, neutral: config.neutral, roadCells: config.roadCells, start: { x: car.x, z: car.z }, look: config.look, row, mobileTrim: mobileHandset, idol: config.idol, deferTier1, reducedMotion: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) || params.get("motion") === "reduced", ...(iesProfile ? { headlightProfile: iesProfile } : {}) });
   cameraTops.clear();
   buildings.forEach((b, i) => {
     const roof = look.roofs?.[i];
@@ -254,12 +257,20 @@ function buildScene() {
   Object.assign(camState, snapChase({ x: car.x, z: car.z, y: 0, heading: car.heading, speed: 0, boosting: false, shake: 0 }));
   const s = look.builder;
   if (look.shift) for (const n of shiftSceneNodes(skid, { reducedFlash: config.reducedFlash })) s.add(n);
+  deferredWalkerBatches = [];
+  deferredTextBatch = [];
   if (config.models && config.idol) {
     // Idol courier: wheel-less body + the procedural hero wheels at its measured arches (spin by speed, front pair steers)
     s.add(idolCourierNode("car-rig", true, look.shift ? "YXZ" : "ZYX"));
     for (const w of IDOL_COURIER_WHEELS) s.add(buildHeroCourierWheelNode(w.id, w.side, look.shift));
     // Idol walkers: 16 pooled rigged people strolling / idling on the sidewalks around the courier (render only)
-    for (const n of walkerNodes()) s.add(n);
+    const walkers = walkerNodes();
+    if (deferTier1) {
+      // Group 4 pooled slots per variant (1 unique GLB per batch of 4) so walkers stream without blocking Frame 1
+      for (let i = 0; i < walkers.length; i += 4) deferredWalkerBatches.push(walkers.slice(i, i + 4));
+    } else {
+      for (const n of walkers) s.add(n);
+    }
   } else if (config.models) {
     s.add(buildHeroCourierRigNode("car-rig", true, look.shift ? "YXZ" : "ZYX"));
     for (const w of HERO_COURIER_WHEEL_POSES) {
@@ -277,12 +288,17 @@ function buildScene() {
   s.add(buildDropoffParcelKioskNode("dropoff-kiosk"));
   s.add(primitives.cylinder({ name: "dropoff-beacon", size: look.shift ? [1.6, 70, 1.6] : [0.9, 70, 0.9], position: [car.x, -60, car.z], material: look.shift ? beaconMaterial(row.beacon) : material.emissive({ color: "#9cefff", emissive: "#46d6ff", emissiveIntensity: 1.8 }), castShadow: false, receiveShadow: false }).runtime({ id: "dropoff-beacon" }));
   if (look.shift) s.add(primitives.torus({ name: "dropoff-ring", size: [2 * DROP_PAD_RADIUS + 1.2, 0.5, 2 * DROP_PAD_RADIUS + 1.2], position: [car.x, -60, car.z], rotation: [Math.PI / 2, 0, 0], material: ringMaterial(), castShadow: false, receiveShadow: false }).runtime({ id: "dropoff-ring" }));
-  // GC-H2: three SDF district banners over the avenues (static, +6 draws)
-  if (look.shift) for (const n of bannerNodes()) s.add(n);
+  // GC-H2: three SDF district banners over the avenues (static, +6 draws); defer SDF text3D atlas rasterization past Frame 1 on live boot
+  if (look.shift) {
+    if (deferTier1) deferredTextBatch.push(...bannerNodes());
+    else for (const n of bannerNodes()) s.add(n);
+  }
   if (look.shift) {
     // GC-V2 address board: an SDF "DROP-OFF" sign on a dark teal panel by the pillar, turned to the camera (+2 draws)
     s.add(primitives.box({ name: "dropoff-board", size: [BOARD.panel[0], BOARD.panel[1], BOARD.panel[2]], position: [car.x, -60, car.z], material: material.emissive({ color: "#123c40", emissive: "#0c2f33", emissiveIntensity: 0.6 }), castShadow: false, receiveShadow: false }).runtime({ id: "dropoff-board" }));
-    s.add(text3D(BOARD.text, { name: "dropoff-board-text", size: BOARD.size, depth: 0.06, backend: "sdf", material: material.emissive({ color: "#efe3cf", emissive: "#efe3cf", emissiveIntensity: 1.6 }), castShadow: false, receiveShadow: false }).position(car.x, -60, car.z).runtime({ id: "dropoff-board-text" }));
+    const boardTextNode = text3D(BOARD.text, { name: "dropoff-board-text", size: BOARD.size, depth: 0.06, backend: "sdf", material: material.emissive({ color: "#efe3cf", emissive: "#efe3cf", emissiveIntensity: 1.6 }), castShadow: false, receiveShadow: false }).position(car.x, -60, car.z).runtime({ id: "dropoff-board-text" });
+    if (deferTier1) deferredTextBatch.push(boardTextNode);
+    else s.add(boardTextNode);
   }
   if (config.props) {
     const extra = [...furnitureSolids(look.furniture), ...look.propSolids];
@@ -323,6 +339,16 @@ const node = (id: string) => {
   if (!h) handles.set(id, (h = app!.nodes.require(id)));
   return h;
 };
+const optNode = (id: string) => {
+  let h = handles.get(id);
+  if (!h) {
+    const found = app?.nodes.get(id);
+    if (found) handles.set(id, (h = found));
+  }
+  return h;
+};
+const noopHandle = { setPosition() { return noopHandle; }, setRotation() { return noopHandle; }, setVisible() { return noopHandle; }, setAnimation() { return noopHandle; } };
+const walkerNode = (id: string) => optNode(id) ?? noopHandle;
 const kmh = (): number => Math.round(3.6 * Math.abs(car.speed));
 const pickupState = () => ({ collected: game.collected, score: game.score, combo: car.combo, comboTimer: car.comboTimer, boost: car.boost });
 
@@ -461,14 +487,14 @@ function placeTraffic(shown: Float64Array, dt = 1 / 60): void {
       t.rotation[1] = shown[3 * i + 2]!;
     });
     for (const layerId of group.layerIds ?? [group.id]) {
-      node(layerId).setInstances?.(list);
+      optNode(layerId)?.setInstances?.(list);
     }
   }
   // Idol pass: every traffic car's wheels roll by the distance it moved this frame (two instanced draws)
   if (look.trafficWheels) {
     const wheels = stepTrafficWheels(look.trafficWheels, shown, dt);
-    node(TRAFFIC_WHEEL_IDS.tyre).setInstances?.(wheels);
-    node(TRAFFIC_WHEEL_IDS.rim).setInstances?.(wheels);
+    optNode(TRAFFIC_WHEEL_IDS.tyre)?.setInstances?.(wheels);
+    optNode(TRAFFIC_WHEEL_IDS.rim)?.setInstances?.(wheels);
   }
 }
 const trafficTransforms = new Map<string, { position: [number, number, number]; rotation: [number, number, number]; scale: number }[]>();
@@ -504,7 +530,11 @@ function placeBoard(eye: readonly [number, number, number]): void {
   const pose = boardPose(shift.job, eye);
   node("dropoff-board").setPosition(pose.x, pose.y, pose.z).setRotation(0, pose.yaw, 0);
   const o = textOrigin(pose, BOARD_TEXT_W, BOARD.size);
-  node("dropoff-board-text").setPosition(o[0], o[1], o[2]).setRotation(0, pose.yaw, 0);
+  const textHandle = handles.get("dropoff-board-text") ?? app?.nodes.get("dropoff-board-text");
+  if (textHandle) {
+    handles.set("dropoff-board-text", textHandle);
+    textHandle.setPosition(o[0], o[1], o[2]).setRotation(0, pose.yaw, 0);
+  }
 }
 
 function placeNodes(dt: number, shown: Presented): void {
@@ -668,7 +698,7 @@ function render(dt: number, alpha = 1): void {
     if (config.models && config.idol) {
       // presentation clock only: the walkers never feed back into the sim, solids or replay
       walkerClock += dt;
-      placeWalkers(node, shown.car.x, shown.car.z, walkerClock, walkerClips);
+      placeWalkers(walkerNode, shown.car.x, shown.car.z, walkerClock, walkerClips);
     }
     if (look.shift && (game.phase === "intro" || game.phase === "results")) placeCinema(dt, shown);
     if (look.shift && game.phase !== "results") placeFlare(null);
@@ -1180,16 +1210,25 @@ async function boot(): Promise<void> {
   mark("appReady");
   loadingProgress.set(0.6);
   bootPhase = "Compiling shaders";
-  // a draw whose program is still compiling is skipped: settle the programs so the first frame is the whole city.
-  // Start unlocks once the programs settle; the sky HDRI and texture upgrades keep streaming in behind the splash
-  // (on software GL the HDRI took over 45 s, and Start used to wait for it).
-  if (config.warm) warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
+  // a draw whose program is still compiling is skipped: settle the Tier-0 programs so the first frame is crisp.
+  // Start unlocks once Tier-0 programs settle; Tier-1 traffic/walkers/landmarks, SDF text & HDRI stream cleanly after Frame 1.
+  const deferTier1 = !config.manual;
+  if (config.warm) {
+    if (deferTier1) {
+      const t0 = performance.now();
+      await app.precompile?.();
+      app.step(STEP);
+      warmResult = { passes: 1, frames: 1, settleFrames: 0, settled: true, environmentFrames: 0, environmentReady: true, textureFrames: 0, texturesReady: true, durationMs: performance.now() - t0 };
+    } else {
+      warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false });
+    }
+  }
   if (disposed) return;
-  if (config.warm && config.models && config.idol) {
+  if (!deferTier1 && config.warm && config.models && config.idol) {
     await warmWalkerPalettes(node, car, app, () => disposed);
     if (disposed) return;
   }
-  if (config.warm && introWanted(shiftLook, config.manual, config.autostart, document.body.classList.contains("reduced-motion"))) {
+  if (!deferTier1 && config.warm && introWanted(shiftLook, config.manual, config.autostart, document.body.classList.contains("reduced-motion"))) {
     const renderer = app;
     const camera = renderer.camera!;
     const pose = camera.presented();
@@ -1212,6 +1251,52 @@ async function boot(): Promise<void> {
   $("loading").classList.add("hidden");
   start.focus();
   if (config.autostart) begin();
+  // Tier-1 progressive background stream: traffic fleet, sidewalk walkers, pedestrians, distant landmarks, towers, SDF text & HDRI IBL
+  if (deferTier1) {
+    const allBatches: readonly (readonly unknown[])[] = [
+      ...look.tier1Batches,
+      ...deferredWalkerBatches,
+      ...(deferredTextBatch.length ? [deferredTextBatch] : [])
+    ];
+    const walkerStartIndex = look.tier1Batches.length;
+    const walkerEndIndex = walkerStartIndex + deferredWalkerBatches.length;
+    const addNode = app.nodes.add?.bind(app.nodes);
+    const envUpgrade = look.deferredEnv;
+    void (async () => {
+      const yieldBatch = () => new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const t = setTimeout(finish, 120);
+        requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, 40));
+      });
+      await yieldBatch();
+      if (addNode && allBatches.length > 0) {
+        for (let bi = 0; bi < allBatches.length; bi++) {
+          if (disposed) return;
+          for (const n of allBatches[bi]!) {
+            if (disposed) return;
+            try { addNode(n as never); } catch { /* node optional */ }
+          }
+          // Reset walker clips once walkers mount so each newly-added slot starts its walk/idle clip immediately
+          if (bi >= walkerStartIndex && bi < walkerEndIndex) walkerClips.fill(null);
+          if (bi + 1 < allBatches.length) await yieldBatch();
+        }
+      }
+      if (!disposed && envUpgrade) {
+        await yieldBatch();
+        if (!disposed) {
+          try {
+            app?.lighting?.setEnvironment?.(envUpgrade.texture, { intensity: envUpgrade.intensity, rotationDeg: envUpgrade.rotationDeg, background: false, crossfadeSeconds: 0.4 });
+          } catch { /* optional */ }
+        }
+      }
+      if (!disposed) {
+        mark("fullySettled");
+        settled = true;
+      }
+    })();
+    return;
+  }
   const envStatus = $("env-status");
   if (config.warm && (config.warmEnv || config.warmTex)) {
     envStatus.classList.remove("hidden");

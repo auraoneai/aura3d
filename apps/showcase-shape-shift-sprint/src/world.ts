@@ -9,7 +9,7 @@
  * - Crisp studio post-processing (`contactShadows` + `ambientOcclusion` + `screenSpaceReflections` + `cinematicBloom` + `godRays`, zero `depthOfField`),
  * - 6 Milestone Toybox Worlds smoothly blended via dual-backend GLSL + WGSL uniforms.
  */
-import { camera, effects, environments, geometry, group, lights, material, model, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, lights, material, model, primitives, scene, sky, text, text3D, type AuraApp } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -341,6 +341,123 @@ export function buildWorld(options: WorldOptions): World {
     }).scale(1.06)
   );
 
+  // Aura3D 6.4.1 material.iceCrystal — crystalline speed-gate pylons flanking approaching gates & runway entrance.
+  const icePylonMat = material.iceCrystal({
+    crackDepth: 0.42,
+    frostAmount: 0.34,
+    subsurfaceColor: "#54e8ff",
+    bubbles: 0.48,
+    ior: 1.31
+  });
+  const iceRunwaySpots: readonly [number, number, number][] = [
+    [-4.85, 1.85, -9.5],
+    [4.85, 1.85, -9.5],
+    [-4.85, 1.85, -24.5],
+    [4.85, 1.85, -24.5]
+  ];
+  for (let i = 0; i < iceRunwaySpots.length; i++) {
+    const sp = iceRunwaySpots[i]!;
+    builder.add(
+      group(`sss-ice-runway-${i}`, [
+        primitives.cylinder({
+          name: `sss-ice-runway-${i}-shaft`,
+          size: [0.68, 3.2, 0.68],
+          params: { radialSegments: 6 },
+          position: [0, 0, 0],
+          material: icePylonMat,
+          castShadow: false,
+          receiveShadow: true
+        }),
+        primitives.cone({
+          name: `sss-ice-runway-${i}-cap`,
+          size: [0.84, 1.15, 0.84],
+          params: { radialSegments: 6 },
+          position: [0, 2.15, 0],
+          material: icePylonMat,
+          castShadow: false,
+          receiveShadow: false
+        })
+      ]).position(sp[0], sp[1], sp[2])
+    );
+  }
+  for (const side of ["l", "r"] as const) {
+    builder.add(
+      group(`sss-gate-ice-pylon-${side}`, [
+        primitives.cylinder({
+          name: `sss-gate-ice-pylon-${side}-shaft`,
+          size: [0.76, 3.5, 0.76],
+          params: { radialSegments: 6 },
+          material: icePylonMat,
+          castShadow: false,
+          receiveShadow: true
+        }),
+        primitives.polyhedron({
+          name: `sss-gate-ice-pylon-${side}-crest`,
+          params: { variant: "octahedron", radius: 0.56, detail: 0 },
+          position: [0, 2.35, 0],
+          material: icePylonMat,
+          castShadow: false,
+          receiveShadow: false
+        })
+      ])
+        .position(side === "l" ? -4.75 : 4.75, -50, -60)
+        .runtime({ id: `sss-gate-ice-pylon-${side}` })
+    );
+  }
+
+  // Aura3D 6.4.1 material.dissolve — dynamic shape-morph edge-burn aura shell driven by morph progress.
+  builder.add(
+    primitives.sphere({
+      name: "sss-morph-dissolve-shell",
+      size: 1.52,
+      params: { widthSegments: 24, heightSegments: 16 },
+      material: material.dissolve({
+        progress: 0.0,
+        mode: "noise",
+        baseColor: "#54e8ff",
+        edgeColor: "#ff6e2a",
+        edgeWidth: 0.12,
+        emberIntensity: 5.2,
+        noiseScale: 5.5
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(0, -50, -60)
+      .runtime({ id: "sss-morph-dissolve-shell" })
+  );
+
+  // Aura3D 6.4.1 forward-facing 3D sprint banner/speed readout backed by `text.gpu` + `reshape()` + SDF `text3D`.
+  const sprintGpuBanner = text.gpu({
+    content: "SPHERE  14 M/S  X1",
+    backend: "slug",
+    size: 1.05,
+    color: "#ffe474",
+    outlineColor: "#241840",
+    align: "center",
+    tabular: true,
+    position: [0, 6.2, -26]
+  });
+  builder.add(
+    text3D(sprintGpuBanner.layout.content, {
+      name: "sss-sprint-banner",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.92,
+      depth: 0.02,
+      material: material.emissive({
+        color: "#ffe474",
+        emissive: "#ffd24a",
+        emissiveIntensity: 0.85,
+        practical: true
+      }),
+      castShadow: false
+    })
+      .position(0, 6.2, -26)
+      .runtime({ id: "sss-sprint-banner" })
+  );
+
   // Aura3D 6.4.1 glowing hexagonal gate field accent + refractive gate-pass shockwave ring.
   const gateForceField = material.forceField({
     pattern: "hex",
@@ -664,9 +781,12 @@ export function buildWorld(options: WorldOptions): World {
       let steerBank = 0;
       let sphereSpinZ = 0;
       let morphPopTimer = 0;
+      let morphDissolveTimer = 0;
       let plasmaTimer = 0;
       let sssShockActive = false;
       let lastResolvedMatchedCount = 0;
+      let lastSprintBannerText = sprintGpuBanner.layout.content;
+      const SHAPE_BANNER_NAMES = ["SPHERE", "CUBE", "CONE"] as const;
       const triggerGateShockwave = (ox: number, oy: number, oz: number, tintRgb: Rgb): void => {
         gateShockwave.trigger([ox, oy, oz]);
         sssShockActive = true;
@@ -763,6 +883,7 @@ export function buildWorld(options: WorldOptions): World {
           steerBank = 0;
           sphereSpinZ = 0;
           morphPopTimer = 0;
+          morphDissolveTimer = 0;
           plasmaTimer = 0;
           lastShapeIndex = o.shapeIndex;
           lastResolvedMatchedCount = 0;
@@ -775,9 +896,10 @@ export function buildWorld(options: WorldOptions): World {
 
         syncMilestoneWorld(o.milestone, dt, restarted || reduced);
 
-        /* Trigger snappy morph/perfect plasma burst + elastic pop */
+        /* Trigger snappy morph/perfect plasma burst + elastic pop + material.dissolve edge-burn shell */
         if (o.phase === "playing" && o.shapeIndex !== lastShapeIndex && lastShapeIndex >= 0) {
           morphPopTimer = 0.34;
+          morphDissolveTimer = 0.48;
           plasmaTimer = 0.42;
           plasmaTint = SHAPE_LINEAR[o.shapeIndex] as Rgb;
         }
@@ -785,7 +907,10 @@ export function buildWorld(options: WorldOptions): World {
         if (view.burstTrigger === "morph" || view.burstTrigger === "perfect") {
           plasmaTimer = 0.42;
           plasmaTint = view.burstTrigger === "perfect" ? hexToLinear("#ffe066") : (SHAPE_LINEAR[o.shapeIndex] as Rgb);
-          if (view.burstTrigger === "morph") morphPopTimer = 0.34;
+          if (view.burstTrigger === "morph") {
+            morphPopTimer = 0.34;
+            morphDissolveTimer = 0.48;
+          }
           if (!reduced && view.burstTrigger === "perfect") {
             triggerGateShockwave(p.x, 0.25, p.z, plasmaTint);
           }
@@ -881,9 +1006,20 @@ export function buildWorld(options: WorldOptions): World {
         }
         lastResolvedMatchedCount = resolvedMatched;
         const gateFieldNode = app.nodes.get("sss-gate-field-accent");
+        const iceLeftNode = app.nodes.get("sss-gate-ice-pylon-l");
+        const iceRightNode = app.nodes.get("sss-gate-ice-pylon-r");
+        const approachingGate = Boolean(nearestRow && !nearestRow.resolved && nearestRow.z > -44 && nearestRow.z < p.z + 0.5 && o.phase === "playing");
+        if (iceLeftNode && iceRightNode) {
+          iceLeftNode.setVisible(approachingGate);
+          iceRightNode.setVisible(approachingGate);
+          if (approachingGate && nearestRow) {
+            iceLeftNode.setPosition(-4.75, 1.75, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : elapsed * 0.9, 0);
+            iceRightNode.setPosition(4.75, 1.75, nearestRow.z + 0.1).setRotation(0, reduced ? 0 : -elapsed * 0.9, 0);
+          }
+        }
         if (gateFieldNode) {
-          const approaching = nearestRow && !nearestRow.resolved && nearestRow.z > -44 && nearestRow.z < p.z + 0.5 && o.phase === "playing";
-          gateFieldNode.setVisible(Boolean(approaching));
+          const approaching = approachingGate;
+          gateFieldNode.setVisible(approaching);
           if (approaching && nearestRow) {
             gateFieldNode.setPosition(0, 1.55, nearestRow.z + 0.08);
             gateForceField.update(Math.max(0, Math.min(0.1, dt)));
@@ -953,6 +1089,7 @@ export function buildWorld(options: WorldOptions): World {
           steerBank = Math.max(-0.32, Math.min(0.32, steerBank));
           sphereSpinZ = (sphereSpinZ - vx * dt * 1.4) % (Math.PI * 2);
           if (morphPopTimer > 0) morphPopTimer = Math.max(0, morphPopTimer - dt);
+          if (morphDissolveTimer > 0) morphDissolveTimer = Math.max(0, morphDissolveTimer - dt);
           if (plasmaTimer > 0) plasmaTimer = Math.max(0, plasmaTimer - dt);
         }
 
@@ -1090,6 +1227,31 @@ export function buildWorld(options: WorldOptions): World {
             .setScale(0.65 + 0.55 * progress);
         }
 
+        /* Aura3D 6.4.1 material.dissolve edge-burn shell driven dynamically by shape-morph progress */
+        const dissolveNode = app.nodes.get("sss-morph-dissolve-shell");
+        if (dissolveNode) {
+          const dissolveOn = !reduced && morphDissolveTimer > 0 && o.phase === "playing";
+          dissolveNode.setVisible(dissolveOn);
+          if (dissolveOn) {
+            const dProg = Math.min(0.99, Math.max(0.01, 1 - morphDissolveTimer / 0.48));
+            const shapeCol = SHAPE_LINEAR[o.shapeIndex] as Rgb;
+            dissolveNode
+              .setPosition(p.x, playerCenterY, p.z)
+              .setRotation(0, elapsed * 3.2, 0)
+              .setScale(p.scale * (1.02 + 0.34 * dProg));
+            dissolveNode.setUniform?.("u_disParams0", [dProg, 0, 0.12, 5.2]);
+            dissolveNode.setUniform?.("u_disEdgeColor", [shapeCol[0], shapeCol[1], shapeCol[2]]);
+          }
+        }
+
+        const shapeLabel = SHAPE_BANNER_NAMES[o.shapeIndex] ?? "SPHERE";
+        const nextSprintBanner = `${shapeLabel}  ${Math.round(o.speed)} M/S  X${o.multiplier}`;
+        if (nextSprintBanner !== lastSprintBannerText) {
+          lastSprintBannerText = nextSprintBanner;
+          sprintGpuBanner.reshape(nextSprintBanner);
+          (node("sss-sprint-banner") as NodeHandle & { setText?(value: string): void }).setText?.(nextSprintBanner);
+        }
+
         /* sim burst particles (world space) */
         simNow.particles.forEach((part, i) => {
           if (part.visible) {
@@ -1155,6 +1317,7 @@ export function buildWorld(options: WorldOptions): World {
       const warmIds = [
         "shield", "wildcard-ring", "hydro-glow", "morph-liquid-ring", "morph-plasma", "morph-sparks-fb", "morph-ripple-fb",
         "morph-preview-0", "morph-preview-1", "morph-preview-2",
+        "sss-morph-dissolve-shell", "sss-gate-ice-pylon-l", "sss-gate-ice-pylon-r",
         "morph-ribbon", "rival-0", "rival-1", ...PLAYER_IDS,
         ...Array.from({ length: POOL.rows }, (_, slot) => `gate-portal-${slot}`),
         ...Array.from({ length: PILLAR_COUNT }, (_, slot) => `pillar-${slot}`),

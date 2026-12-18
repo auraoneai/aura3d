@@ -248,14 +248,13 @@ export const IC_MATERIALS = {
     clearcoat: 0,
     sheen: 0
   }),
-  royalCrimsonVelvet: material.fabric({
-    name: "ic-royal-crimson-velvet",
+  royalCrimsonVelvet: material.velvet({
     color: "#580b16",
-    roughness: 0.88,
-    sheen: 0.28,
-    sheenColor: "#8c1a28",
-    sheenRoughness: 0.72,
-    envMapIntensity: 0.26
+    sheenColor: "#a62234",
+    fuzzRoughness: 0.42,
+    subsurface: 0.18,
+    sheenWeight: 0.85,
+    baseRoughness: 0.88
   }),
   dockIndigoNoren: material.fabric({
     name: "ic-dock-indigo-noren",
@@ -776,20 +775,20 @@ export function buildNeoTokyoStreetLamp(name: string, pos: V3, rotY = 0, lampCol
 }
 
 export function buildSearchlightPylon(name: string, pos: V3, rotY = 0, beamColor: AuraColor = "#ffe3ad"): AuraSceneNode {
-  const drum = latheMesh([[0, -0.22], [0.28, -0.2], [0.34, 0.18], [0.31, 0.22], [0, 0.18]], 16);
+  const drum = latheMesh([[0, -0.16], [0.16, -0.14], [0.19, 0.12], [0.17, 0.15], [0, 0.12]], 16);
   const slots: MultiMatSlot[] = [
-    { mesh: transformMesh(bevelBoxMesh(0.84, 0.18, 0.84, 0.03), { pos: [0, 0.09, 0] }), materialIndex: 0 },
-    { mesh: transformMesh(latticeTrussMesh({ span: [0.44, 1.65, 0.44], bays: 4, chordRadius: 0.024 }), { pos: [0, 0.98, 0] }), materialIndex: 0 },
-    { mesh: transformMesh(drum, { pos: [0, 2.02, 0.04], rot: [1.18, 0, 0] }), materialIndex: 1 },
+    { mesh: transformMesh(bevelBoxMesh(0.72, 0.16, 0.72, 0.03), { pos: [0, 0.08, 0] }), materialIndex: 0 },
+    { mesh: transformMesh(latticeTrussMesh({ span: [0.38, 1.55, 0.38], bays: 4, chordRadius: 0.022 }), { pos: [0, 0.92, 0] }), materialIndex: 0 },
+    { mesh: transformMesh(drum, { pos: [0, 1.88, 0.03], rot: [0.78, 0, 0] }), materialIndex: 1 },
     {
-      mesh: transformMesh(latheMesh([[0, 0], [0.28, 0], [0.28, 0.03], [0, 0.03]], 16), { pos: [0, 2.09, 0.22], rot: [1.18, 0, 0] }),
+      mesh: transformMesh(latheMesh([[0, 0], [0.14, 0], [0.14, 0.025], [0, 0.025]], 16), { pos: [0, 1.94, 0.14], rot: [0.78, 0, 0] }),
       materialIndex: 2
     }
   ];
   return mountMultiMat(
     name,
     slots,
-    [IC_MATERIALS.weatheredGantrySteel, IC_MATERIALS.forgedBlackIron, practicalGlow(`${name}-beam`, beamColor, 0.82)],
+    [IC_MATERIALS.weatheredGantrySteel, IC_MATERIALS.forgedBlackIron, practicalGlow(`${name}-beam`, beamColor, 1.35)],
     pos,
     rotY
   );
@@ -2857,17 +2856,14 @@ function buildGladiatorMaterials(opts: GladiatorRigOptions): readonly AuraMateri
           anisotropy: 0.26,
           envMapIntensity: 0.36
         } as any)
-      : material.pbr({
-          name: `${opts.nodeId}-sculpted-hair`,
-          color: b.hairHex,
-          roughness: 0.6,
-          metallic: 0.0,
-          clearcoat: 0,
-          envMapIntensity: 0.09,
-          sheen: 0.24,
-          sheenColor: fighterId === "jinx" ? "#e8e2ff" : "#444c61",
-          sheenRoughness: 0.68
-        } as any);
+      : material.hairKajiyaKay({
+          rootColor: b.hairHex,
+          tipColor: fighterId === "jinx" ? "#e8e2ff" : "#444c61",
+          secondaryTint: fighterId === "jinx" ? "#c2b6f0" : "#6c768c",
+          primaryShift: -0.07,
+          secondaryShift: 0.08,
+          strandRoughness: 0.42
+        });
 
   // 8: Crisp dark irises, brows & rubber boot outsoles
   const darkFeatureMat = material.pbr({
@@ -2879,14 +2875,15 @@ function buildGladiatorMaterials(opts: GladiatorRigOptions): readonly AuraMateri
     envMapIntensity: 0.14
   } as any);
 
-  // 9: Clean porcelain eye sclera
-  const scleraMat = material.ceramic({
-    name: `${opts.nodeId}-sclera`,
-    color: "#f4f6fb",
-    roughness: 0.36,
-    clearcoat: 0,
-    envMapIntensity: 0.1
-  } as any);
+  // 9: Procedural parallax eyeball realism (sclera/iris/cornea)
+  const scleraMat = material.realisticEye({
+    irisColor: fighterId === "volt" ? "#3b8bc4" : fighterId === "seraph" ? "#3e9a7e" : "#785432",
+    limbusColor: "#171210",
+    scleraColor: "#f4f6fb",
+    pupilDilation: 0.32,
+    irisDepthMm: 0.68,
+    tearWetness: 0.42
+  });
 
   return [
     primaryMat,

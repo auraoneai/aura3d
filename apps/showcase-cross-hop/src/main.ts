@@ -1,7 +1,7 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
 import { game, createFixedStepLoop, looks } from "@aura3d/engine";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
-import { buildScene, probeScene, bindApp, step, syncVisuals, stageGameplayResources, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
+import { buildScene, probeScene, bindApp, step, syncVisuals, stageGameplayResources, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, triggerCrossHopAudioGraph, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
 import { modelProgressFraction, modelLabel, MODEL_PROGRESS_CEIL } from "./game/loadingUx";
 import { defaultLookFor, p4DressFor } from "./game/look";
@@ -297,7 +297,7 @@ let frames = 0;
 let prevDead = false, prevHop = false, prevCoins = 0, prevTheme = 0, prevRescues = 0, prevRailAlert = false, prevNearMisses = 0;
 
 function fireTransitions(): void {
-  if (st.hop.active && !prevHop) { playCue("hop"); g.juice.fire("hop"); }
+  if (st.hop.active && !prevHop) { playCue("hop"); triggerCrossHopAudioGraph("hop"); g.juice.fire("hop"); }
   if (!st.hop.active && prevHop) playCue("land");
   prevHop = st.hop.active;
   if (st.coins !== prevCoins) { if (st.coins > prevCoins) { g.sound?.cue("coin"); g.juice.fire("coin"); } prevCoins = st.coins; }
@@ -317,6 +317,7 @@ function fireTransitions(): void {
   if (!prevDead && st.dead) {
     const cueMap = { squashed: "splat", flattened: "splat", drowned: "splash", burned: "burn", snatched: "hawk" } as const;
     const c = cueMap[st.dead.kind];
+    if (c === "splash") triggerCrossHopAudioGraph("splash");
     g.sound?.cue(c);
     g.sound?.cue("run-over");
     g.juice.fire(c);

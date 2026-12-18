@@ -118,7 +118,36 @@ const blackRubberPreset = (options: AuraMaterialSpec = {}): AuraMaterialSpec => 
   envMapIntensity: options.envMapIntensity ?? 0.22
 }, options, baseMaterial.rubber);
 
-const pureMaterialPresets: Partial<MaterialFullExtensions> = {
+export const proceduralTextures: MaterialFullExtensions["proceduralTextures"] = {
+  fabric: (options = {}) => proceduralTexture("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62, ...options }),
+  rubber: (options = {}) => proceduralTexture("rubber-roughness", { scale: 28, strength: 0.7, contrast: 0.82, ...options }),
+  brushedMetal: (options = {}) => proceduralTexture("brushed-metal-anisotropy", { scale: 42, strength: 0.44, contrast: 0.68, direction: [1, 0, 0], ...options }),
+  plastic: (options = {}) => proceduralTexture("plastic-micro-scratch", { scale: 22, strength: 0.26, contrast: 0.5, ...options }),
+  grass: (options = {}) => proceduralTexture("grass-normal", { scale: 4, strength: 0.55, contrast: 0.55, ...options }),
+  rock: (options = {}) => proceduralTexture("rock-normal", { scale: 3, strength: 0.7, contrast: 0.6, ...options }),
+  sand: (options = {}) => proceduralTexture("sand-ripple-normal", { scale: 10, strength: 0.45, contrast: 0.5, ...options }),
+  soil: (options = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options }),
+  carPaintFlakes: (options = {}) => proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78, ...options }),
+  damascusSteel: (options = {}) => proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.85, contrast: 0.82, ...options }),
+  galvanizedZinc: (options = {}) => proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.82, contrast: 0.78, ...options }),
+  radialBrushed: (options = {}) => proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.48, contrast: 0.72, ...options }),
+  powderCoat: (options = {}) => proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68, ...options }),
+  castIron: (options = {}) => proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78, ...options }),
+  tooledLeather: (options = {}) => proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76, ...options }),
+  asphaltAggregate: (options = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
+  verdigrisPatina: (options = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options }),
+  carbonFiberTwill: (options = {}) => proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85, ...options }),
+  diamondPlate: (options = {}) => proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9, ...options }),
+  brickMasonry: (options = {}) => proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85, ...options }),
+  ceramicTile: (options = {}) => proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8, ...options }),
+  marbleVein: (options = {}) => proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88, ...options }),
+  terrazzoAggregate: (options = {}) => proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85, ...options }),
+  wovenFabric: (options = {}) => proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75, ...options }),
+  treeBark: (options = {}) => proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85, ...options }),
+  sandRipples: (options = {}) => proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78, ...options })
+};
+
+export const pureMaterialPresets: Partial<MaterialFullExtensions> = {
   copy: (source: AuraMaterialSpec) => copyMaterialSpec(source),
   with: (source: AuraMaterialSpec, options: Partial<AuraMaterialSpec>) => ({ ...copyMaterialSpec(source), ...options }),
   strata: (options = {}) => carryPureRenderOptions("material.strata", options as Record<string, unknown>, (r) => strataMaterial(r as never), true),
@@ -509,34 +538,7 @@ const pureMaterialPresets: Partial<MaterialFullExtensions> = {
     envMapIntensity: options.envMapIntensity ?? 0
   }, options, baseMaterial.emissive),
   proceduralTexture,
-  proceduralTextures: {
-    fabric: (options = {}) => proceduralTexture("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62, ...options }),
-    rubber: (options = {}) => proceduralTexture("rubber-roughness", { scale: 28, strength: 0.7, contrast: 0.82, ...options }),
-    brushedMetal: (options = {}) => proceduralTexture("brushed-metal-anisotropy", { scale: 42, strength: 0.44, contrast: 0.68, direction: [1, 0, 0], ...options }),
-    plastic: (options = {}) => proceduralTexture("plastic-micro-scratch", { scale: 22, strength: 0.26, contrast: 0.5, ...options }),
-    grass: (options = {}) => proceduralTexture("grass-normal", { scale: 4, strength: 0.55, contrast: 0.55, ...options }),
-    rock: (options = {}) => proceduralTexture("rock-normal", { scale: 3, strength: 0.7, contrast: 0.6, ...options }),
-    sand: (options = {}) => proceduralTexture("sand-ripple-normal", { scale: 10, strength: 0.45, contrast: 0.5, ...options }),
-    soil: (options = {}) => proceduralTexture("soil-normal", { scale: 4, strength: 0.6, contrast: 0.55, ...options }),
-    carPaintFlakes: (options = {}) => proceduralTexture("car-paint-flakes-normal", { scale: 28, strength: 0.55, contrast: 0.78, ...options }),
-    damascusSteel: (options = {}) => proceduralTexture("damascus-steel-roughness", { scale: 8, strength: 0.85, contrast: 0.82, ...options }),
-    galvanizedZinc: (options = {}) => proceduralTexture("galvanized-zinc-roughness", { scale: 10, strength: 0.82, contrast: 0.78, ...options }),
-    radialBrushed: (options = {}) => proceduralTexture("radial-brushed-anisotropy", { scale: 18, strength: 0.48, contrast: 0.72, ...options }),
-    powderCoat: (options = {}) => proceduralTexture("powder-coat-normal", { scale: 18, strength: 0.52, contrast: 0.68, ...options }),
-    castIron: (options = {}) => proceduralTexture("cast-iron-normal", { scale: 16, strength: 0.72, contrast: 0.78, ...options }),
-    tooledLeather: (options = {}) => proceduralTexture("tooled-leather-normal", { scale: 16, strength: 0.62, contrast: 0.76, ...options }),
-    asphaltAggregate: (options = {}) => proceduralTexture("asphalt-aggregate-normal", { scale: 14, strength: 0.64, contrast: 0.74, ...options }),
-    verdigrisPatina: (options = {}) => proceduralTexture("verdigris-patina-roughness", { scale: 8, strength: 0.88, contrast: 0.8, ...options }),
-    carbonFiberTwill: (options = {}) => proceduralTexture("carbon-fiber-twill-normal", { scale: 18, strength: 0.72, contrast: 0.85, ...options }),
-    diamondPlate: (options = {}) => proceduralTexture("diamond-plate-normal", { scale: 12, strength: 0.88, contrast: 0.9, ...options }),
-    brickMasonry: (options = {}) => proceduralTexture("brick-masonry-normal", { scale: 6, strength: 0.82, contrast: 0.85, ...options }),
-    ceramicTile: (options = {}) => proceduralTexture("ceramic-tile-normal", { scale: 8, strength: 0.65, contrast: 0.8, ...options }),
-    marbleVein: (options = {}) => proceduralTexture("marble-vein-roughness", { scale: 3, strength: 0.72, contrast: 0.88, ...options }),
-    terrazzoAggregate: (options = {}) => proceduralTexture("terrazzo-aggregate-roughness", { scale: 8, strength: 0.68, contrast: 0.85, ...options }),
-    wovenFabric: (options = {}) => proceduralTexture("woven-fabric-normal", { scale: 22, strength: 0.58, contrast: 0.75, ...options }),
-    treeBark: (options = {}) => proceduralTexture("tree-bark-normal", { scale: 5, strength: 0.9, contrast: 0.85, ...options }),
-    sandRipples: (options = {}) => proceduralTexture("sand-ripples-normal", { scale: 6, strength: 0.68, contrast: 0.78, ...options })
-  }
+  proceduralTextures
 };
 
 /** Install pure material presets + full CSS color parser if the full material bridge is not yet active. */

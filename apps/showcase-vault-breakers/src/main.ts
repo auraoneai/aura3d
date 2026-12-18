@@ -3,7 +3,7 @@
 // dispatcher is deleted. Gameplay is the salvaged `src/gameplay` tree surface
 // verbatim (table/ball-flow/flippers/plunger/missions/scoring, one widened
 // asset-id type at the port cut); the scene, HUD, input and evidence are new.
-import { game, installQaHooks, type AuraMaterialSpec, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { audio, game, installQaHooks, type AuraMaterialSpec, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
@@ -43,9 +43,14 @@ import {
   TARGET_DROP_DEPTH,
   TARGET_FACE_Y,
   TARGET_ON,
+  VAULT_BLUEPRINT_NODE,
   VAULT_BRASS_RAIL,
   VAULT_BREACH_SHOCKWAVE,
+  VAULT_DISSOLVE_SHIELD_NODE,
   VAULT_FORCE_FIELD,
+  VAULT_MULTIPLIER_GPU_TEXT,
+  VAULT_MULTIPLIER_TEXT_NODE,
+  VAULT_SDF_DIORAMA_NODE,
   LAMP_MATERIALS,
   advanceVaultDoor,
   lowestBallZ,
@@ -241,6 +246,30 @@ let lastSlingAt = -Infinity;
 const bumperBurstAt: Record<string, number> = { left: -Infinity, right: -Infinity, center: -Infinity };
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 let vaultShockwaveActive = false;
+let lastMultiplierSign = "VAULT 1X";
+let heistDspEnergy = 0;
+// Aura3D 6.4.1 `audio.graph` — MetaSounds procedural heist synth/impact DSP graph triggered on bumper hits, bank clears & vault breach
+const heistSynthGraph = audio.graph({
+  preset: "pluck",
+  frequency: 330,
+  rt60: 1.5,
+  gain: 0.65
+});
+const heistDspScratch = new Float32Array(128);
+
+function triggerHeistSynth(frequencyHz: number, drive = 2.4): void {
+  heistSynthGraph.setParam("osc", "frequency", frequencyHz);
+  heistSynthGraph.setParam("fold", "drive", drive);
+  heistSynthGraph.triggerGate("env", true);
+  heistSynthGraph.renderBlock(heistDspScratch);
+  let peak = 0;
+  for (let i = 0; i < heistDspScratch.length; i += 1) {
+    const a = Math.abs(heistDspScratch[i]!);
+    if (a > peak) peak = a;
+  }
+  heistDspEnergy = Math.min(1, peak);
+  heistSynthGraph.triggerGate("env", false);
+}
 
 function triggerVaultShockwave(origin: readonly [number, number, number]): void {
   if (reducedMotion) return;
@@ -310,6 +339,7 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
         bumperBurstAt[nearest.tag] = lampClock;
         triggerVaultShockwave([nearest.x, 0.36, nearest.z]);
         pulseVaultForceField([nearest.x, 0.56, -3.26], 0.9);
+        triggerHeistSynth(310 + (bumperHits % 5) * 65, 2.6);
         break;
       }
       case "sling":
@@ -326,6 +356,7 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
         cueDirectionEvent("mission");
         triggerVaultShockwave([0, 0.38, -2.4]);
         pulseVaultForceField([0, 0.58, -3.26], 1.5);
+        triggerHeistSynth(520, 3.1);
         break;
       case "vault-open":
         objective = "Vault is open — shoot the vault for multiball.";
@@ -334,6 +365,7 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
         cueDirectionEvent("mission");
         triggerVaultShockwave([0, 0.42, -3.35]);
         pulseVaultForceField([0, 0.58, -3.26], 2.2);
+        triggerHeistSynth(660, 3.6);
         break;
       case "multiball-start":
         objective = "Multiball! Keep every ball alive.";
@@ -587,7 +619,7 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
     beam?.setUniform?.("uClock", tClock);
     beam?.setUniform?.("uBeamIntensity", beamBoost * beamPulse);
   }
-  // Aura3D 6.4.1 vault containment force-field barrier & breach shockwave update.
+  // Aura3D 6.4.1 vault containment force-field barrier, dissolve security shield, blueprint schematic, SDF diorama & GPU multiplier text.
   const barrier = handle("vault-laser-barrier");
   if (barrier) {
     barrier.setVisible(!snap.vaultOpen);
@@ -603,6 +635,28 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
       }
     }
   }
+  const dissolveShield = handle(VAULT_DISSOLVE_SHIELD_NODE);
+  if (dissolveShield) {
+    const bumperSpike = Number.isFinite(lampClock - lastBumperAt) ? Math.max(0, 1 - (lampClock - lastBumperAt) / 0.45) * 0.28 : 0;
+    const baseDissolve = snap.vaultOpen ? Math.min(1, 0.35 + vaultDoorOpen * 0.65) : Math.min(0.88, 0.08 + (snap.banksDown / 5) * 0.58 + bumperSpike);
+    dissolveShield.setVisible(baseDissolve < 0.99);
+    dissolveShield.setUniform?.("u_disParams0", [baseDissolve, 0, 0.12, 4.8 + heistDspEnergy * 1.4]);
+  }
+  const nextSign = snap.multiball
+    ? `MULTIBALL ${snap.multiplier}X`
+    : snap.vaultOpen
+      ? `BREACH ${snap.multiplier}X`
+      : `VAULT ${snap.multiplier}X`;
+  if (nextSign !== lastMultiplierSign) {
+    lastMultiplierSign = nextSign;
+    const reshaped = VAULT_MULTIPLIER_GPU_TEXT.reshape(nextSign);
+    handle(VAULT_MULTIPLIER_TEXT_NODE)?.setText?.(reshaped.content);
+  }
+  if (!reducedMotion) {
+    handle(VAULT_BLUEPRINT_NODE)?.setRotation(0.28, 0.36 + tClock * 0.42, 0);
+    handle(VAULT_SDF_DIORAMA_NODE)?.setRotation(0, -tClock * 0.65, 0);
+  }
+  heistDspEnergy *= Math.exp(-Math.max(0, cameraDt) * 6);
   if (vaultShockwaveActive) {
     const progress = VAULT_BREACH_SHOCKWAVE.update(Math.max(0, Math.min(0.1, cameraDt)));
     const sw = VAULT_BREACH_SHOCKWAVE.shockwave;

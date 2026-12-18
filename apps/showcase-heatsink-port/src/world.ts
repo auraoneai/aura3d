@@ -5,7 +5,7 @@
  * plasma flipbooks, chase camera, SSR, contact shadows, AgX bloom and vignette.
  */
 import { createCameraShake, createImpactRig } from "@aura3d/engine/game";
-import { camera, cameras, effects, environments, geometry, lights, material, prefabs, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
+import { camera, cameras, defineAuraAssets, effects, environments, geometry, lights, material, prefabs, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
 import { CFG } from "../../../examples/heatsink-port/config";
 import { buildArchEdgeStrips, buildArches, buildDividers, buildGantryBanners, buildMedianCliff, buildProps, buildRails, buildRoad, buildShards, buildShoulders, groundQuad, hexLinear, padQuad, veilQuad, type MeshData } from "../../../examples/heatsink-port/meshes";
 import { PLASMA_ATLAS, SPARKS_ATLAS, beaconSpec, blobSpec, flipbookBurstSpec, hologramBannerSpec, plasmaSparksSpec, pointsSpec, roadSpec, setShading, skySpec, solidSpec, streakSpec, terrainSpec, thermalHazeSpec, veilSpec, wakeSpec } from "./materials";
@@ -27,6 +27,7 @@ import { labCameraOptions, readLabFlags, resolveLabBackend } from "../../../exam
 import { Track, type Frame } from "../../../examples/heatsink-port/track";
 import type { CameraPoseInput, HudValues } from "../../../examples/heatsink-port/hud";
 import { lookFromSearch, lowTier, SHADER_SUN_DIR, type HeatsinkLookRow } from "./art/look";
+import { createHeatsinkV64Pack, type HeatsinkV64Pack } from "./v640-world";
 
 type Scene = ReturnType<typeof scene>;
 const f32 = (a: readonly number[]): Float32Array => Float32Array.from(a);
@@ -136,6 +137,7 @@ export const BLOOM = { intensity: 0.6, threshold: 1.0 } as const;
 export const NEUTRAL_FILL = 1.0;
 /** IC-04: the twilight IBL (E-A catalogue, served at /hdri/sunset-dramatic_1k.hdr); IBL only, never the background */
 export const TWILIGHT_HDRI = { type: "texture", format: "hdr", url: "/hdri/sunset-dramatic_1k.hdr" } as const;
+const TWILIGHT_HDRI_ASSET = defineAuraAssets({ twilightHdri: TWILIGHT_HDRI }).twilightHdri;
 
 /** HP-13: motion the player can turn down (and `prefers-reduced-motion` turns down by default) */
 export interface MotionSettings {
@@ -164,6 +166,8 @@ export interface WorldRuntime {
    * point lights key programs by light count). False when the look has no engine effects.
    */
   warmBurst(kind: "hit" | "kill" | "barrel"): boolean;
+  /** Starts progressive background streaming of Tier-1 deferred GLB batches after Frame 1 lifts `#loading`. */
+  startTier1Streaming?(): void;
   readonly nodeCount: number;
 }
 
@@ -186,6 +190,8 @@ export interface BuildWorldOptions {
    * size). On whenever the game requests WebGPU, which it does by default (`backend: "auto"`); `?backend=webgl2` keeps points.
    */
   readonly pointQuads?: boolean;
+  /** Defer non-hero Tier-1 GLB canyon scenery, targets, pickups, and barrels into progressive post-boot batches. */
+  readonly deferTier1?: boolean;
 }
 
 export function buildWorld(track: Track, quality: "high" | "low" = "high", lookInput?: HeatsinkLookRow | string, options: BuildWorldOptions = {}): World {
@@ -340,8 +346,13 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
    * dome is unverified on custom-material domes (E-G, phase 2), so the HDRI is the PRD's fallback; `?env=capture` tries it.
    */
   const envParam = typeof location !== "undefined" ? new URLSearchParams(location.search).get("env") : null;
+  let deferTwilightEnv = false;
   if (look.environment.kind === "neutral") b.add(environments.neutral({ name: "model-fill", intensity: look.environment.intensity }));
   else if (envParam === "capture") b.add(environments.capture({ name: "model-fill", intensity: look.environment.intensity, background: false, include: "all", resolution: 128, update: "once" }));
+  else if (options.deferTier1 === true) {
+    b.add(environments.neutral({ name: "model-fill", intensity: look.environment.intensity }));
+    deferTwilightEnv = true;
+  }
   /* 5.8.0: the URL form loads the HDRI; the earlier plain-object texture cast was never loaded as an asset */
   else b.add(environments.hdri({ name: "model-fill", url: TWILIGHT_HDRI.url, intensity: look.environment.intensity, rotation: (look.environment.rotationDeg * Math.PI) / 180, background: false }));
   /*
@@ -386,7 +397,14 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   /* IC-02: moving points for the lit GLBs: electric-cyan craft thruster glow & molten-amber reactor pool glow */
   if (look.glow.points > 0) b.add(lights.point({ name: "drone-glow", position: [0, -500, 0], intensity: 5.5, distance: 14, color: "#36eeff" }).runtime({ id: "drone-glow" }));
   if (look.glow.points > 1) b.add(lights.point({ name: "pool-glow", position: [0, -500, 0], intensity: 8.5, distance: 22, color: "#ff7a1c" }).runtime({ id: "pool-glow" }));
-  for (const n of idolSceneryNodes(track, quality === "low")) b.add(n);
+  const deferTier1 = options.deferTier1 === true;
+  const tier1Batches: unknown[][] = [];
+  const deferredScenery = idolSceneryNodes(track, quality === "low");
+  if (deferTier1) {
+    for (let i = 0; i < deferredScenery.length; i += 2) tier1Batches.push(deferredScenery.slice(i, i + 2));
+  } else {
+    for (const n of deferredScenery) b.add(n);
+  }
 
   /* checkpoint gates: veil across the road + two pylons */
   track.checkpoints.forEach((s, i) => {
@@ -403,12 +421,19 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   });
 
   /* pickups and barrels */
+  const deferredShieldPickups: unknown[] = [];
+  const deferredRepairPickups: unknown[] = [];
+  const deferredBarrels: unknown[] = [];
   track.pickups.forEach((p, i) => {
     const shield = p.kind === "shield";
-    b.add(idolPickup(i, shield).runtime({ id: fogTracked(`pickup-${i}`, `pickup-${i}`) }));
+    const pickupNode = idolPickup(i, shield).runtime({ id: fogTracked(`pickup-${i}`, `pickup-${i}`) });
+    if (deferTier1) (shield ? deferredShieldPickups : deferredRepairPickups).push(pickupNode);
+    else b.add(pickupNode);
   });
   track.barrels.forEach((_, i) => {
-    b.add(idolBarrel(i).runtime({ id: fogTracked(`barrel-${i}`, `barrel-${i}`) }));
+    const barrelNode = idolBarrel(i).runtime({ id: fogTracked(`barrel-${i}`, `barrel-${i}`) });
+    if (deferTier1) deferredBarrels.push(barrelNode);
+    else b.add(barrelNode);
     b.add(primitives.torus({ name: `barrel-ring-${i}`, size: [1.62, 0.16, 0.16], material: material.custom(solidSpec(hexLinear("#3a0814"), hexLinear("#ff2a55"), 3.2)), castShadow: false }).runtime({ id: `barrel-ring-${i}` }));
   });
 
@@ -418,20 +443,38 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
    * shrinks with its remaining hit points.
    */
   const strike = new Operation(track);
+  const deferredSentries: unknown[] = [];
+  const deferredHeavies: unknown[] = [];
   for (const t of strike.targets) {
     const heavy = t.kind === "heavy";
     const r = STRIKE.radius[t.kind];
     const core = material.custom(solidSpec(hexLinear(heavy ? "#5a1414" : "#c82828"), hexLinear("#ff5a3a"), heavy ? 1.8 : 2.5));
-    b.add((heavy
+    const useModel = heavy ? look.assets.heavyModel : look.assets.sentryModel;
+    const targetNode = (heavy
       ? look.assets.heavyModel
         ? idolHeavy(t.id)
         : primitives.box({ name: `target-${t.id}`, size: [r * 1.5, r * 1.5, r * 1.5], material: core, castShadow: false })
       : look.assets.sentryModel
         ? idolSentry(t.id)
-        : primitives.sphere({ name: `target-${t.id}`, size: r * 2.3, material: core, castShadow: false })).runtime({ id: `target-${t.id}` }));
+        : primitives.sphere({ name: `target-${t.id}`, size: r * 2.3, material: core, castShadow: false })).runtime({ id: `target-${t.id}` });
+    if (deferTier1 && useModel) (heavy ? deferredHeavies : deferredSentries).push(targetNode);
+    else b.add(targetNode);
     b.add(primitives.torus({ name: `target-ring-${t.id}`, size: [r * 2.65, 0.34, 0.34], material: material.custom(solidSpec(hexLinear("#0b2430"), hexLinear(heavy ? "#ff9a2e" : "#40f4ff"), 3.5)), castShadow: false }).runtime({ id: `target-ring-${t.id}` }));
     if (heavy) b.add(primitives.torus({ name: `target-ring2-${t.id}`, size: [r * 2.35, 0.36, 0.36], material: material.custom(solidSpec(hexLinear("#360818"), hexLinear("#ff2a6d"), 3.5)), castShadow: false }).runtime({ id: `target-ring2-${t.id}` }));
     b.add(primitives.torus({ name: `target-hp-${t.id}`, size: [r * 1.55, 0.15, 0.15], material: material.custom(solidSpec(hexLinear("#0e2a16"), hexLinear("#6dffb0"), 2.8)), castShadow: false }).runtime({ id: `target-hp-${t.id}` }));
+  }
+  const v64Pack = createHeatsinkV64Pack(track, !high);
+  if (deferTier1) {
+    if (deferredSentries.length) tier1Batches.push(deferredSentries);
+    if (deferredHeavies.length) tier1Batches.push(deferredHeavies);
+    if (deferredBarrels.length) tier1Batches.push(deferredBarrels);
+    if (deferredShieldPickups.length) tier1Batches.push(deferredShieldPickups);
+    if (deferredRepairPickups.length) tier1Batches.push(deferredRepairPickups);
+    for (let i = 0; i < v64Pack.tier1Nodes.length; i += 4) {
+      tier1Batches.push(v64Pack.tier1Nodes.slice(i, i + 4));
+    }
+  } else {
+    for (const n of v64Pack.tier1Nodes) b.add(n as never);
   }
 
   /* bolt tracers: a pooled strip of camera-facing quads in bright electric cyan-white plasma, rebuilt every frame */
@@ -553,7 +596,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     ] }));
   }
 
-  return { scene: b, track, look, bind: (app) => bindRuntime(app, track, POINTS, look, quads) };
+  return { scene: b, track, look, bind: (app) => bindRuntime(app, track, POINTS, look, quads, tier1Batches, deferTwilightEnv, v64Pack) };
 }
 
 /** IC-07: the flare source sits this far along the shader sun from the eye (inside the 4200 m far plane) */
@@ -569,7 +612,16 @@ function rgbHex(c: readonly [number, number, number]): string {
   return `#${((1 << 24) | (enc(c[0]) << 16) | (enc(c[1]) << 8) | enc(c[2])).toString(16).slice(1)}`;
 }
 
-function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLookRow, quads = false): WorldRuntime {
+function bindRuntime(
+  app: AuraApp,
+  track: Track,
+  points: number,
+  row: HeatsinkLookRow,
+  quads = false,
+  tier1Batches: readonly (readonly unknown[])[] = [],
+  deferTwilightEnv = false,
+  v64Pack?: HeatsinkV64Pack
+): WorldRuntime {
   const twilight = row.wake.enabled;
   if (twilight) { try { if (app.effects) registerHeatsinkVfx(app as { effects: NonNullable<AuraApp["effects"]> }); } catch { /* effects runtime unavailable: the game's own points still burst */ } }
   const wake = twilight ? createIonWake(row) : null;
@@ -639,6 +691,69 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
     let h = handles.get(id);
     if (!h) handles.set(id, h = app.nodes.require(id));
     return h;
+  };
+  const optNode = (id: string) => {
+    let h = handles.get(id);
+    if (!h) {
+      const found = app.nodes.get?.(id);
+      if (found) handles.set(id, (h = found));
+    }
+    return h;
+  };
+  let tier1Started = false;
+  let tier1Disposed = false;
+  app.onRenderTermination?.(({ state }) => {
+    if (state === "disposed") {
+      tier1Disposed = true;
+      v64Pack?.dispose();
+    }
+  });
+  const startTier1Streaming = (): void => {
+    if (tier1Started) return;
+    tier1Started = true;
+    const addNode = app.nodes.add?.bind(app.nodes);
+    if (!addNode || tier1Batches.length === 0) {
+      v64Pack?.activateTier1(app);
+      return;
+    }
+    void (async () => {
+      const yieldBatch = () => new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const t = setTimeout(finish, 120);
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, 40));
+        } else {
+          clearTimeout(t);
+          setTimeout(finish, 40);
+        }
+      });
+      await yieldBatch();
+      for (let bi = 0; bi < tier1Batches.length; bi++) {
+        if (tier1Disposed) return;
+        for (const n of tier1Batches[bi]!) {
+          if (tier1Disposed) return;
+          try { addNode(n as never); } catch { /* node optional */ }
+        }
+        if (bi + 1 < tier1Batches.length) await yieldBatch();
+      }
+      if (!tier1Disposed) {
+        v64Pack?.activateTier1(app);
+      }
+      if (!tier1Disposed && deferTwilightEnv && row.environment.kind === "hdri") {
+        await yieldBatch();
+        if (!tier1Disposed) {
+          try {
+            app.lighting?.setEnvironment?.(TWILIGHT_HDRI_ASSET, {
+              intensity: row.environment.intensity,
+              rotationDeg: row.environment.rotationDeg,
+              background: false,
+              crossfadeSeconds: 0.4
+            });
+          } catch { /* optional */ }
+        }
+      }
+    })();
   };
   /* the exhaust / spore handles: point arrays, written to the quad corners when the sprites are quads */
   const spriteUpdaters = new Map<string, ReturnType<typeof quadUpdater>>();
@@ -944,7 +1059,8 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
     /* pickups and barrels (positions written into one scratch object: no per-frame allocation, HP-18) */
     for (let i = 0; i < race.pickups.length; i++) {
       const pk = race.pickups[i]!;
-      const h = node(`pickup-${i}`);
+      const h = optNode(`pickup-${i}`);
+      if (!h) continue;
       h.setVisible(pk.respawn <= 0);
       if (pk.respawn > 0) continue;
       const w = track.toWorld(pk.s, pk.x, track.frame(pk.s, scratchFrame).y + 1.6 + Math.sin(time * 2 + i) * 0.25, scratchWorld);
@@ -955,13 +1071,13 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
     }
     for (let i = 0; i < race.barrels.length; i++) {
       const bar = race.barrels[i]!;
-      const h = node(`barrel-${i}`);
+      const h = optNode(`barrel-${i}`);
       const hr = node(`barrel-ring-${i}`);
-      h.setVisible(bar.alive);
+      h?.setVisible(bar.alive);
       hr.setVisible(bar.alive);
       if (!bar.alive) continue;
       const w = track.toWorld(bar.s, bar.x, bar.y + 1.1, scratchWorld);
-      h.setPosition(w.x, w.y, w.z);
+      h?.setPosition(w.x, w.y, w.z);
       hr.setPosition(w.x, w.y + 0.45 + Math.sin(time * 3.2 + i) * 0.14, w.z);
       hr.setRotation(Math.PI / 2 + Math.sin(time * 1.8 + i) * 0.18, time * 2.4 + i, 0);
     }
@@ -1031,9 +1147,9 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
         }
       }
       for (const t of ops.targets) {
-        const core = node(`target-${t.id}`), ring = node(`target-ring-${t.id}`), hp = node(`target-hp-${t.id}`);
+        const core = optNode(`target-${t.id}`), ring = node(`target-ring-${t.id}`), hp = node(`target-hp-${t.id}`);
         const ring2 = t.kind === "heavy" ? node(`target-ring2-${t.id}`) : null;
-        core.setVisible(t.alive);
+        core?.setVisible(t.alive);
         ring.setVisible(t.alive);
         ring2?.setVisible(t.alive);
         /* the health ring shows only once the target is damaged, shrinking with its hit points */
@@ -1043,17 +1159,17 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
         if (!t.alive) continue;
         const bob = Math.sin(time * 1.7 + t.id) * 0.35;
         const flashAmt = targetFlash[t.id] ?? 0;
-        core.setPosition(t.world.x, t.world.y + bob, t.world.z);
+        core?.setPosition(t.world.x, t.world.y + bob, t.world.z);
         const modelCore = t.kind === "heavy" ? row.assets.heavyModel : row.assets.sentryModel;
-        if (!modelCore) core.setUniform?.("flash", flashAmt);
-        if (t.kind === "heavy" && !modelCore) core.setRotation(time * 0.7 + t.id, Math.PI / 4 + time * 0.5, Math.PI / 4);
+        if (!modelCore) core?.setUniform?.("flash", flashAmt);
+        if (t.kind === "heavy" && !modelCore) core?.setRotation(time * 0.7 + t.id, Math.PI / 4 + time * 0.5, Math.PI / 4);
         /* WP-36 sentry and heavy models: face back down the track toward the oncoming drone, with a slow scan sway */
         else if (modelCore) {
           const tf = track.frame(t.s, scratchFrame);
-          core.setRotation(0, Math.atan2(-tf.tx, -tf.tz) + Math.sin(time * 0.9 + t.id) * 0.35, 0);
+          core?.setRotation(0, Math.atan2(-tf.tx, -tf.tz) + Math.sin(time * 0.9 + t.id) * 0.35, 0);
           /* the wingtip duct fans spin (counter-rotating pair); only targets near the drone, the rest are fogged out */
-          if (Math.abs(track.wrapDelta(t.s, p.s)) < TARGET_FAN_RANGE) {
-            for (let j = 0; j < TARGET_FANS; j++) node(`target-${t.id}-fan-${j}`).setRotation(0, (j === 0 ? 1 : -1) * targetFanAngle + t.id * 0.6, 0);
+          if (core && Math.abs(track.wrapDelta(t.s, p.s)) < TARGET_FAN_RANGE) {
+            for (let j = 0; j < TARGET_FANS; j++) optNode(`target-${t.id}-fan-${j}`)?.setRotation(0, (j === 0 ? 1 : -1) * targetFanAngle + t.id * 0.6, 0);
           }
         }
         ring.setPosition(t.world.x, t.world.y + bob, t.world.z);
@@ -1288,6 +1404,14 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
         sn.setUniform?.("flipGain", 2.3);
       }
     }
+    v64Pack?.update({
+      dt,
+      eye: dEye,
+      fovDeg: lastCamPose.fovDeg,
+      droneSpeed: p.v,
+      forwardX: fx,
+      forwardZ: fz
+    });
     void hud;
   }
 
@@ -1347,6 +1471,7 @@ function bindRuntime(app: AuraApp, track: Track, points: number, row: HeatsinkLo
       engineBurst(HEATSINK_VFX[kind], lastCamPose.look[0], lastCamPose.look[1], lastCamPose.look[2]);
       return true;
     },
+    startTier1Streaming,
     get nodeCount() { return handles.size; }
   };
 }

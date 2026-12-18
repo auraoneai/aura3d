@@ -719,6 +719,44 @@ function shadeSlamForm(mesh: RawMesh, yLow: number, yHigh: number, topBoost = 0.
   });
 }
 
+/** Lightweight racket-only specs (zero SDF marching cubes): used at boot when Idol GLB athletes replace the procedural body. */
+export function getAthleteRacketSpecs(): Pick<AthleteRigGeometrySpecs, "racketHandle" | "racketThroat" | "racketHoop" | "racketStrings"> {
+  const racketHandle = memoizeGeometry("slam:rig-racket-handle", () =>
+    mergeRawMeshes([
+      bakeMeshCavityAO(
+        latheMesh([[0, -0.5], [0.7, -0.48], [0.68, -0.43], [0.53, -0.38], [0.5, 0.36], [0.44, 0.48], [0, 0.5]], 8, false),
+        0.28
+      )
+    ])
+  );
+  const racketThroat = memoizeGeometry("slam:rig-racket-throat:v2", () =>
+    mergeRawMeshes([
+      bakeMeshCavityAO(
+        taubinSmoothMesh(
+          subdivideSmoothMesh(
+            loftSectionsMesh(
+              [
+                ellipseRingXZ(0, -0.5, 0, 0.46, 0.68, 14),
+                ellipseRingXZ(0, 0, 0, 0.42, 0.72, 14),
+                ellipseRingXZ(0, 0.5, 0, 0.39, 0.64, 14)
+              ],
+              true,
+              false
+            ),
+            1,
+            0.44
+          ),
+          2
+        ),
+        0.24
+      )
+    ])
+  );
+  const racketHoop = memoizeGeometry("slam:rig-racket-hoop", () => mergeRawMeshes([buildRacketHoopMesh()]));
+  const racketStrings = memoizeGeometry("slam:rig-racket-strings", () => mergeRawMeshes([buildWovenRacketStringsMesh()]));
+  return { racketHandle, racketThroat, racketHoop, racketStrings };
+}
+
 export function getAthleteRigSpecs(isPlayer = true): AthleteRigGeometrySpecs {
   if (isPlayer && cachedPlayerRigSpecs) return cachedPlayerRigSpecs;
   if (!isPlayer && cachedRivalRigSpecs) return cachedRivalRigSpecs;
@@ -1453,39 +1491,7 @@ export function getAthleteRigSpecs(isPlayer = true): AthleteRigGeometrySpecs {
   });
 
   // Octagonal beveled tour grip with flared butt cap & smooth aero twin-shaft throat
-  const racketHandle = memoizeGeometry("slam:rig-racket-handle", () =>
-    mergeRawMeshes([
-      bakeMeshCavityAO(
-        latheMesh([[0, -0.5], [0.7, -0.48], [0.68, -0.43], [0.53, -0.38], [0.5, 0.36], [0.44, 0.48], [0, 0.5]], 8, false),
-        0.28
-      )
-    ])
-  );
-  const racketThroat = memoizeGeometry("slam:rig-racket-throat:v2", () =>
-    mergeRawMeshes([
-      bakeMeshCavityAO(
-        taubinSmoothMesh(
-          subdivideSmoothMesh(
-            loftSectionsMesh(
-              [
-                ellipseRingXZ(0, -0.5, 0, 0.46, 0.68, 14),
-                ellipseRingXZ(0, 0, 0, 0.42, 0.72, 14),
-                ellipseRingXZ(0, 0.5, 0, 0.39, 0.64, 14)
-              ],
-              true,
-              false
-            ),
-            1,
-            0.44
-          ),
-          2
-        ),
-        0.24
-      )
-    ])
-  );
-  const racketHoop = memoizeGeometry("slam:rig-racket-hoop", () => mergeRawMeshes([buildRacketHoopMesh()]));
-  const racketStrings = memoizeGeometry("slam:rig-racket-strings", () => mergeRawMeshes([buildWovenRacketStringsMesh()]));
+  const { racketHandle, racketThroat, racketHoop, racketStrings } = getAthleteRacketSpecs();
 
   const built: AthleteRigGeometrySpecs = {
     torso,

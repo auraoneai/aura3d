@@ -393,6 +393,7 @@ export function riderRig(index: number, vehicle: Vehicle, look: OrbitLook): Ride
 
 export interface WorldRuntime {
   warmRace(state: RaceState, aspect: number, signal: AbortSignal): Promise<void>;
+  streamDeferredProps?(): void;
   update(state: RaceState, dt: number, time: number, view: "chase" | "wide", aspect: number, shake?: { readonly x: number; readonly y: number; readonly roll: number; readonly fovDelta?: number }, ghost?: GhostPose | null): void;
   resetCamera(): void;
   /** A zero-G crash along `normal`: push the drawn rider out along it for `IMPACT_REBOUND.seconds`. */
@@ -665,12 +666,15 @@ export function buildWorld(options: WorldOptions): World {
     const g = groundHeight(s, lateral, "main") ?? 0;
     return Math.min(drop, g - 0.35);
   };
-  const addIslets = (key: SetPieceKey, name: string, position: [number, number, number], rotation: [number, number, number], scale: number, s: number): void => {
+  const deferredNodes: Parameters<typeof builder.add>[0][] = [];
+  const addIslets = (key: SetPieceKey, name: string, position: [number, number, number], rotation: [number, number, number], scale: number, s: number, target?: Parameters<typeof builder.add>[0][]): void => {
     const collar = key === "cgGantry" ? -0.03 : 0.35 / Math.max(0.5, scale);
     SET_PIECE_ISLETS[key].forEach((islet, k) => {
-      builder.add(geometry.custom(dynamicFrom(buildIslet(islet.x, islet.z, islet.r, islet.r * 1.6, s, k + name.length, collar), true), {
+      const node = geometry.custom(dynamicFrom(buildIslet(islet.x, islet.z, islet.r, islet.r * 1.6, s, k + name.length, collar), true), {
         name: `${name}-islet-${k}`, position, rotation, scale, material: isletMaterial, castShadow: false, receiveShadow: true
-      }));
+      });
+      if (target) target.push(node);
+      else builder.add(node);
     });
   };
 
@@ -778,12 +782,20 @@ export function buildWorld(options: WorldOptions): World {
     const base = multiplyMat3(basisMatrix(f.tangent, f.up, f.side), axisRotation("y", d.spin));
     if (d.kind === "lander") {
       const o = { name: d.name, position: [p.x, p.y, p.z] as [number, number, number], rotation: euler(base), size: d.size };
-      builder.add(look === "gouache" ? createIdolLanderNode(o) : createLunarLanderNode(o));
-      if (look === "gouache") addIslets("cgLander", d.name, o.position, o.rotation, d.size, d.s);
+      if (look === "gouache") {
+        deferredNodes.push(createIdolLanderNode(o));
+        addIslets("cgLander", d.name, o.position, o.rotation, d.size, d.s, deferredNodes);
+      } else {
+        builder.add(createLunarLanderNode(o));
+      }
     } else if (d.kind === "observatory") {
       const o = { name: d.name, position: [p.x, p.y, p.z] as [number, number, number], rotation: euler(base), size: d.size };
-      builder.add(look === "gouache" ? createIdolObservatoryNode(o) : createLunarObservatoryNode(o));
-      if (look === "gouache") addIslets("cgObservatory", d.name, o.position, o.rotation, d.size, d.s);
+      if (look === "gouache") {
+        deferredNodes.push(createIdolObservatoryNode(o));
+        addIslets("cgObservatory", d.name, o.position, o.rotation, d.size, d.s, deferredNodes);
+      } else {
+        builder.add(createLunarObservatoryNode(o));
+      }
     } else if (!off.has("rocks")) {
       const item = {
         position: [p.x, p.y, p.z] as [number, number, number],
@@ -821,13 +833,21 @@ export function buildWorld(options: WorldOptions): World {
       const p = f.p.clone().addScaledVector(f.side, c.lateral).addScaledVector(f.up, drop);
       const rot = euler(multiplyMat3(basisMatrix(f.tangent, f.up, f.side), axisRotation("y", c.yaw)));
       const opts = { name: c.name, position: [p.x, p.y, p.z] as [number, number, number], rotation: rot, scale: c.scale };
-      // Idol pass: image-to-3D colony props (same names, placements and scales as the procedural outposts).
-      if (c.kind === "habitat") builder.add(createIdolHabitatNode(opts));
-      else if (c.kind === "dish") builder.add(createIdolDishNode(opts));
-      else if (c.kind === "solar") builder.add(createIdolSolarArrayNode(opts));
-      else if (c.kind === "trailer") builder.add(createIdolTrailerNode(opts));
-      else builder.add(createIdolFuelTankNode(opts));
-      addIslets(COLONY_KEYS[c.kind], c.name, opts.position, rot, c.scale, c.s);
+      // Tier-0: keep title-visible start-grid habitat & trailer upfront; stream down-track colony stations post-first-frame.
+      const defer = c.s > 45;
+      const stationNode =
+        c.kind === "habitat" ? createIdolHabitatNode(opts)
+        : c.kind === "dish" ? createIdolDishNode(opts)
+        : c.kind === "solar" ? createIdolSolarArrayNode(opts)
+        : c.kind === "trailer" ? createIdolTrailerNode(opts)
+        : createIdolFuelTankNode(opts);
+      if (defer) {
+        deferredNodes.push(stationNode);
+        addIslets(COLONY_KEYS[c.kind], c.name, opts.position, rot, c.scale, c.s, deferredNodes);
+      } else {
+        builder.add(stationNode);
+        addIslets(COLONY_KEYS[c.kind], c.name, opts.position, rot, c.scale, c.s);
+      }
     }
   }
 
@@ -1035,7 +1055,7 @@ export function buildWorld(options: WorldOptions): World {
   return {
     scene: builder,
     bind(app: AuraApp): WorldRuntime {
-      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave });
+      return bindRuntime(app, { vehicle, riders, idolRiders: idolBikes ? idolRiders : null, meteors, dustBase, dustUp, dustItems, exhaust: EXHAUST, quads: spriteQuads, ghost: Boolean(options.ghost), reducedMotion: Boolean(options.reducedMotion), motionBlur: look === "gouache" && high && !options.reducedMotion && !off.has("motionblur"), look, high, headlight: look === "gouache" && !off.has("headlight") && !off.has("lights"), riderShadows, dustPlume: dustPlumeEnabled, boostShockwave, deferredNodes });
     }
   };
 }
@@ -1062,6 +1082,7 @@ interface BindInput {
   readonly riderShadows: boolean;
   readonly dustPlume: boolean;
   readonly boostShockwave: ReturnType<typeof effects.shockwave>;
+  readonly deferredNodes: readonly unknown[];
 }
 
 interface Pose { position: Vec3; forward: Vec3; up: Vec3 }
@@ -1859,8 +1880,6 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       ring = app.effects?.burst(ORBIT_VFX.gateRing, [p.x, p.y, p.z], { camera: false });
       await app.stepAsync(1 / 60);
       if (signal.aborted) return;
-      await app.precompile?.(undefined, { signal });
-      if (signal.aborted) return;
       pose(gate + 15, true);
       await app.stepAsync(1 / 60);
     } finally {
@@ -1881,9 +1900,27 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
     }
   }
 
+  let deferredStreamed = false;
+  function streamDeferredProps(): void {
+    if (deferredStreamed || !app.nodes.add || input.deferredNodes.length === 0) return;
+    deferredStreamed = true;
+    const queue = input.deferredNodes.slice();
+    const pump = (): void => {
+      if (!app.nodes.add || queue.length === 0) return;
+      const batch = queue.splice(0, 4);
+      for (const n of batch) {
+        try { app.nodes.add(n as Parameters<NonNullable<typeof app.nodes.add>>[0]); } catch { /* disposed */ }
+      }
+      if (queue.length > 0 && typeof requestAnimationFrame === "function") requestAnimationFrame(pump);
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(pump);
+    else pump();
+  }
+
   return {
     update,
     warmRace,
+    streamDeferredProps,
     resetCamera() { rig = null; rebound.t = 0; camY = null; },
     projectRider(index, aspect) {
       const p = riderAt[index];

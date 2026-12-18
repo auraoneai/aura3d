@@ -25,6 +25,7 @@ import {
   prefabs,
   primitives,
   scene,
+  shadows,
   sky,
   type AuraLutAssetRef,
   type AuraMaterialSpec,
@@ -155,7 +156,11 @@ export const IDS = {
   thrusterJetL: "drone-thruster-jet-l",
   thrusterJetR: "drone-thruster-jet-r",
   backlitRain: "td-backlit-rain",
-  plasmaSparks: "td-plasma-sparks"
+  plasmaSparks: "td-plasma-sparks",
+  carbonApron: "td-carbon-hex-apron",
+  apexWearCurbs: "td-apex-wear-curbs",
+  thermalCrustStrips: "td-thermal-crust-strips",
+  tireTrails: "td-tire-trails"
 } as const;
 
 /** HS-20: anchors drawn without a shadow caster (far side towers, emissive holo, checkpoint ring, lava curtain, pickups & hazards). */
@@ -235,8 +240,29 @@ export const INSTANCE_COUNTS = {
   towerLBatch: 2,
   billboardBatch: 2,
   backlitRain: 44,
-  plasmaSparks: 28
+  plasmaSparks: 28,
+  carbonApron: ROAD_TILE_COUNT * 2,
+  apexWearCurbs: ROAD_TILE_COUNT * 2,
+  thermalCrustStrips: WALL_SEGMENT_COUNT * 2
 } as const;
+
+/** Aura3D 6.4.1 `effects.tireTrails` — zero-allocation ring-buffer drift skidmarks ribbon on the thermal asphalt deck. */
+export const THERMAL_TIRE_TRAILS = effects.tireTrails({
+  maxSegments: 220,
+  width: 0.34,
+  fadeSeconds: 4.5,
+  maxSegmentLength: 18
+});
+
+let activeThermalVsm: ReturnType<typeof shadows.vsm> | null = null;
+let activeThermalVsmController: ReturnType<ReturnType<typeof shadows.vsm>["createController"]> | null = null;
+
+/** Snap the active circuit's toroidal Virtual Shadow Map clipmap origin to the chase camera. */
+export function snapThermalVsm(cameraPosition: readonly [number, number, number]): void {
+  if (!activeThermalVsm) return;
+  activeThermalVsm.snapOrigin(cameraPosition, 0);
+  void activeThermalVsmController;
+}
 
 /** Soft contact shadow under each drone: a soft disc on the deck (metres; height above the deck). */
 export const CONTACT_SHADOW = { y: 0.035, size: 3.4, opacity: 0.62 } as const;
@@ -498,6 +524,53 @@ export function buildThermalDriftScene(options: SceneOptions) {
     .addMany(circuitReflections(look))
     .addMany(circuitWeather(look, reducedMotion));
 
+  // Aura3D 6.4.1 `shadows.vsm` — track toroidal Virtual Shadow Maps + live controller snapped to chase camera
+  const sunVec = sunPosition(look.key.elevationDeg, look.key.azimuthDeg);
+  const sunLen = Math.hypot(sunVec[0], sunVec[1], sunVec[2]) || 1;
+  activeThermalVsm = shadows.vsm({
+    name: "td-track-vsm",
+    sunDirection: [-sunVec[0] / sunLen, -sunVec[1] / sunLen, -sunVec[2] / sunLen],
+    intensity: 0.38,
+    poolProfile: "desktop"
+  });
+  activeThermalVsmController = activeThermalVsm.createController();
+  s.add(activeThermalVsm);
+
+  // Aura3D 6.4.1 `material.hexTile`, `material.wearLayer`, `material.lavaCrust` — crisp dark carbon service shoulders,
+  // scuffed apex heat-wear curbing plates, and superheated thermal-vent edge strips (preserving clean asphalt & drone palette)
+  const carbonApronMat = material.hexTile(
+    material.pbr({ color: "#1d222b", roughness: 0.44, metalness: 0.34 }),
+    {
+      scale: 4.5,
+      blend: 0.35,
+      rotation: true,
+      histogramPreserve: true,
+      seed: 19,
+      baseColor: "#1d222b",
+      roughness: 0.44,
+      metallic: 0.34
+    }
+  );
+  const apexWearCurbMat = material.wearLayer(
+    material.pbr({ color: "#2b303a", roughness: 0.46, metalness: 0.28 }),
+    {
+      kind: "scuff",
+      amount: 0.52,
+      seed: 31,
+      scale: 3.2,
+      color: "#14161b",
+      baseColor: "#2b303a",
+      baseRoughness: 0.46,
+      baseMetallic: 0.28
+    }
+  );
+  const thermalCrustMat = material.lavaCrust({
+    flowSpeed: reducedMotion ? 0.18 : 0.62,
+    crustRatio: 0.48,
+    temperatureK: 1680,
+    scale: 3.4
+  });
+
   // Abyssal foundry plain far below the elevated causeway.
   s.add(
     primitives.box({ name: IDS.floor, size: [520, 0.5, 460], material: material.pbr({ color: look.ground, roughness: 0.88, metalness: 0.18 }), castShadow: false })
@@ -531,6 +604,12 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.chevB)),
     instances.box({ name: IDS.gutters, size: GUTTER.size, material: moltenMaterial({ ...look.molten, reducedMotion }), transforms: along(INSTANCE_COUNTS.gutters, GUTTER.lateral, GUTTER.y, WALL_SPACING / 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.gutters)),
+    instances.box({ name: IDS.carbonApron, size: [1.85, 0.12, ROAD_TILE_LENGTH], material: carbonApronMat, transforms: along(INSTANCE_COUNTS.carbonApron, 9.7, -0.04, ROAD_TILE_SPACING / 2), ...unshadowed })
+      .runtime(game.runtimeNode(IDS.carbonApron)),
+    instances.box({ name: IDS.apexWearCurbs, size: [0.68, 0.08, ROAD_TILE_SPACING * 0.78], material: apexWearCurbMat, transforms: along(INSTANCE_COUNTS.apexWearCurbs, 8.65, 0.02, ROAD_TILE_SPACING / 2), ...unshadowed })
+      .runtime(game.runtimeNode(IDS.apexWearCurbs)),
+    instances.box({ name: IDS.thermalCrustStrips, size: [0.46, 0.075, 5.2], material: thermalCrustMat, transforms: along(INSTANCE_COUNTS.thermalCrustStrips, 9.55, 0.04, WALL_SPACING / 2), ...unshadowed })
+      .runtime(game.runtimeNode(IDS.thermalCrustStrips)),
     instances.box({ name: IDS.shadows, size: [CONTACT_SHADOW.size, 0.01, CONTACT_SHADOW.size], material: contactShadowMaterial(CONTACT_SHADOW.opacity, CONTACT_SHADOW.size / 2), transforms: along(INSTANCE_COUNTS.shadows, 0, -60, 4), ...unshadowed })
       .runtime(game.runtimeNode(IDS.shadows)),
     instances.custom(buildLaserBoltSpec(), { name: IDS.bolts, material: MAT_LASER_BOLT, transforms: along(INSTANCE_COUNTS.bolts, 0, 1.4, 20), ...unshadowed })
@@ -717,7 +796,30 @@ export function buildThermalDriftScene(options: SceneOptions) {
       intensity: 1.35,
       smoke: 0.12,
       light: false
-    }).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode(IDS.thrusterJetR))
+    }).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode(IDS.thrusterJetR)),
+    // Aura3D 6.4.1 `effects.tireTrails` — live drift tire skidmarks ribbon synced per frame
+    (() => {
+      const tireTrailBuf = THERMAL_TIRE_TRAILS.handle.geometryBuffers();
+      return geometry
+        .custom(
+          geometry.dynamic({
+            positions: tireTrailBuf.positions,
+            normals: tireTrailBuf.normals,
+            uvs: tireTrailBuf.uvs,
+            colors: tireTrailBuf.colors,
+            indices: tireTrailBuf.indices,
+            bounds: { min: [-2000, -100, -500000], max: [2000, 100, 500000] }
+          }),
+          {
+            name: IDS.tireTrails,
+            material: material.custom(THERMAL_TIRE_TRAILS.handle.shaderSpec({ treadContrast: 0.6, opacity: 0.88 })),
+            castShadow: false,
+            receiveShadow: false,
+            frustumCulled: false
+          }
+        )
+        .runtime(game.runtimeNode(IDS.tireTrails));
+    })()
   ]);
   return s;
 }

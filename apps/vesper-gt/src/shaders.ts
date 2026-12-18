@@ -1,4 +1,4 @@
-import { material, type AuraMaterialSpec } from "@aura3d/engine";
+import { material, texture, type AuraMaterialSpec, type AuraTextureRef } from "@aura3d/engine";
 
 // Paired GLSL ES 3.00 + WebGPU WGSL seamless automotive studio cyclorama shader.
 // Transitions smoothly from a satin-gloss SSR-guided epoxy floor (with optional rain-wet
@@ -317,4 +317,101 @@ export function createAutomotiveCycloramaMaterial(mood: CycloramaMoodUniforms): 
       studioParams: { type: "vec4", value: [mood.wetness, 0.0, 0.0, 0.0] }
     }
   });
+}
+
+function makeCarbonMap(
+  size: number,
+  colorSpace: "srgb" | "linear",
+  paint: (ctx: CanvasRenderingContext2D, size: number) => void,
+  fallbackRgba: readonly [number, number, number, number]
+): AuraTextureRef {
+  if (typeof document === "undefined") {
+    const data = new Uint8Array(16 * 16 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = fallbackRgba[0];
+      data[i + 1] = fallbackRgba[1];
+      data[i + 2] = fallbackRgba[2];
+      data[i + 3] = fallbackRgba[3];
+    }
+    return texture.data({ data, width: 16, height: 16, colorSpace });
+  }
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  if (ctx) paint(ctx, size);
+  const t = texture.canvas({ canvas: c, colorSpace, flipY: false });
+  t.wrapS = "repeat";
+  t.wrapT = "repeat";
+  return t;
+}
+
+/** Aura3D 6.4.1 AF-NTC Neural PBR woven 2x2 twill carbon composite material for trim & studio finish plinth. */
+export function createCarbonNeuralPbrMaterial(): { readonly material: AuraMaterialSpec; readonly albedoTexture: AuraTextureRef } {
+  const albedo = makeCarbonMap(128, "srgb", (ctx, s) => {
+    ctx.fillStyle = "#171b22";
+    ctx.fillRect(0, 0, s, s);
+    const step = 8;
+    for (let y = 0; y < s; y += step) {
+      for (let x = 0; x < s; x += step) {
+        const diag = ((x / step) + (y / step)) & 3;
+        const bright = diag < 2;
+        ctx.fillStyle = bright ? "#262d38" : "#12161c";
+        ctx.fillRect(x, y, step - 1, step - 1);
+      }
+    }
+  }, [28, 33, 42, 255]);
+
+  const normal = makeCarbonMap(128, "linear", (ctx, s) => {
+    ctx.fillStyle = "rgb(128,128,255)";
+    ctx.fillRect(0, 0, s, s);
+    const step = 8;
+    for (let y = 0; y < s; y += step) {
+      for (let x = 0; x < s; x += step) {
+        const diag = ((x / step) + (y / step)) & 3;
+        ctx.fillStyle = diag < 2 ? "rgb(142,134,250)" : "rgb(114,122,250)";
+        ctx.fillRect(x, y, step - 1, step - 1);
+      }
+    }
+  }, [128, 128, 255, 255]);
+
+  const roughnessMap = makeCarbonMap(128, "linear", (ctx, s) => {
+    ctx.fillStyle = "rgb(82,82,82)";
+    ctx.fillRect(0, 0, s, s);
+    const step = 8;
+    for (let y = 0; y < s; y += step) {
+      for (let x = 0; x < s; x += step) {
+        const diag = ((x / step) + (y / step)) & 3;
+        const v = diag < 2 ? 64 : 96;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, step - 1, step - 1);
+      }
+    }
+  }, [82, 82, 82, 255]);
+
+  const neuralSpec = material.neuralPBR({
+    asset: "vesper-carbon-twill.afntc",
+    aniso: 8,
+    scale: [4, 4],
+    fallback: { texture: albedo, normal, roughnessMap }
+  });
+
+  return {
+    albedoTexture: albedo,
+    material: {
+      ...material.pbr({
+        color: "#2a313d",
+        roughness: 0.34,
+        metalness: 0.24,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 0.72,
+        texture: neuralSpec.texture,
+        normal: neuralSpec.normal,
+        roughnessMap: neuralSpec.roughnessMap,
+        textureAnisotropy: neuralSpec.textureAnisotropy
+      }),
+      userData: neuralSpec.userData
+    }
+  };
 }

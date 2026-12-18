@@ -8,14 +8,17 @@ import {
   camera,
   effects,
   game,
+  geometry,
   group,
   instances,
   lights,
+  lod,
   looks,
   material,
   prefabs,
   primitives,
   scene,
+  text,
   text3D,
   type AuraColor,
   type AuraMaterialSpec,
@@ -119,6 +122,107 @@ export const REACTOR_FORCE_FIELD = material.forceField({
   depthIntersect: false,
   rippleSpeed: 6.2,
   rippleDuration: 0.7
+});
+
+/** Aura3D 6.4.1 `material.lavaCrust` — molten containment ring crowning the reactor core vessel. */
+const REACTOR_LAVA_CRUST = material.lavaCrust({
+  flowSpeed: 0.72,
+  crustRatio: 0.44,
+  temperatureK: 1750,
+  scale: 3.6
+});
+
+/** Aura3D 6.4.1 `material.iceCrystal` — cryo-coolant crystal cells flanking the reactor chamber. */
+const REACTOR_CRYO_CRYSTAL = material.iceCrystal({
+  crackDepth: 0.65,
+  frostAmount: 0.36,
+  subsurfaceColor: "#58dcff",
+  bubbles: 0.5,
+  ior: 1.31
+});
+
+/** Aura3D 6.4.1 `material.bioluminescent` — pulsing coolant conduits feeding the reactor frame. */
+const REACTOR_COOLANT_CONDUIT = material.bioluminescent({
+  pulseHz: 0.85,
+  veinColor: "#36e2ff",
+  baseColor: "#0a2238",
+  translucency: 0.58,
+  scale: 3.4
+});
+
+/** Aura3D 6.4.1 `material.dissolve` — glowing edge-burn dissolve sweep driven by line-clear flash progress. */
+const REACTOR_LINE_DISSOLVE = material.dissolve({
+  progress: 0.99,
+  mode: "vertical",
+  baseColor: "#14385c",
+  edgeColor: "#ff9233",
+  edgeWidth: 0.14,
+  emberIntensity: 5.0,
+  noiseScale: 4.8,
+  verticalRange: [-1.0, 1.0]
+});
+
+/** Aura3D 6.4.1 `text.gpu` — live GPU Slug/MSDF layout backing the forward-facing 3D reactor status readout. */
+export const REACTOR_STATUS_GPU_TEXT = text.gpu({
+  content: "CORE 00-24 L1",
+  backend: "slug",
+  size: 0.24,
+  color: "#4fe3ff",
+  outlineColor: "#05070c",
+  align: "center",
+  tabular: true,
+  position: [0, boardTop + 1.12, -0.25]
+});
+export const REACTOR_STATUS_TEXT_NODE = "reactor-status-3d";
+export const REACTOR_DISSOLVE_SWEEP_NODE = "reactor-dissolve-sweep";
+
+/** Builds a detailed faceted torus containment ring (576 triangles) partitioned into a Cluster LOD DAG via `lod.meshlets`. */
+function buildContainmentRingGeometry(majorR = 0.56, minorR = 0.085, radialSegs = 24, tubularSegs = 12) {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= radialSegs; i += 1) {
+    const u = i / radialSegs;
+    const phi = u * Math.PI * 2;
+    const cosPhi = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+    for (let j = 0; j <= tubularSegs; j += 1) {
+      const v = j / tubularSegs;
+      const theta = v * Math.PI * 2;
+      const cosTheta = Math.cos(theta);
+      const sinTheta = Math.sin(theta);
+      const r = majorR + minorR * cosTheta;
+      positions.push(r * cosPhi, minorR * sinTheta, r * sinPhi);
+      normals.push(cosTheta * cosPhi, sinTheta, cosTheta * sinPhi);
+      uvs.push(u * 3, v);
+    }
+  }
+  const stride = tubularSegs + 1;
+  for (let i = 0; i < radialSegs; i += 1) {
+    for (let j = 0; j < tubularSegs; j += 1) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  return geometry.define({
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices)
+  });
+}
+
+/** Aura3D 6.4.1 `lod.meshlets` — Cluster LOD DAG reactor containment ring mounted directly around the core vessel. */
+export const REACTOR_CONTAINMENT_MESHLETS = lod.meshlets(buildContainmentRingGeometry(), {
+  name: "reactor-containment-meshlets",
+  material: REACTOR_LAVA_CRUST,
+  position: [0, boardTop + 0.34, -0.55],
+  castShadow: false,
+  receiveShadow: true
 });
 
 /** Aura3D 6.4.1 refractive shockwave ring fired on every line clear. */
@@ -239,6 +343,24 @@ function housing(side: -1 | 1): AuraNodeInput[] {
   ];
   nodes.push(
     group(`coil stack ${id}`, coilChildren, { position: [x, top + 0.2, HOUSING_Z] }).runtime(game.runtimeNode(`coil-${id}`, { tags: ["coil", "sim-driven"] })),
+    // Aura3D 6.4.1 `material.bioluminescent` — pulsing vertical coolant conduit running along the inner flank of each housing
+    cyl(`housing ${id} coolant conduit`, 0.11, 3.1, REACTOR_COOLANT_CONDUIT, [x - side * 0.86, bodyY + 0.08, HOUSING_Z + 0.08], false),
+    // Aura3D 6.4.1 `material.iceCrystal` — flanking cryo-coolant crystal cell seated beside the reactor chamber below the side bays
+    cyl(`cryo cell ${id} pedestal`, 0.44, 0.22, mat.gunmetal, [side * 2.12, floorY + 0.11, -0.45], false),
+    primitives.cylinder({
+      name: `cryo cell ${id} crystal`,
+      material: REACTOR_CRYO_CRYSTAL,
+      castShadow: false,
+      receiveShadow: true,
+      params: { radialSegments: 6 }
+    }).position(side * 2.12, floorY + 1.05, -0.45).scale([0.34, 1.68, 0.34]),
+    primitives.sphere({
+      name: `cryo cell ${id} crown`,
+      material: REACTOR_CRYO_CRYSTAL,
+      castShadow: false,
+      receiveShadow: false,
+      params: { widthSegments: 8, heightSegments: 6 }
+    }).position(side * 2.12, floorY + 1.94, -0.45).scale([0.28, 0.32, 0.28]),
     primitives.cylinder({
       name: `coil ${id} ion core`,
       material: material.custom(nixieTubeSpec()),
@@ -258,8 +380,23 @@ function coreVessel(): AuraNodeInput[] {
   return [
     cyl("core cradle", 0.96, 0.12, mat.gunmetal, [cx, cy - 0.46, cz]),
     cyl("core cradle collar", 0.6, 0.1, mat.titanium, [cx, cy - 0.38, cz]),
-    cyl("core conduit left", 0.07, 0.5, mat.ionDim, [cx - 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
-    cyl("core conduit right", 0.07, 0.5, mat.ionDim, [cx + 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
+    // Aura3D 6.4.1 `material.bioluminescent` — pulsing bioluminescent coolant conduits feeding the reactor core
+    cyl("core conduit left", 0.08, 0.52, REACTOR_COOLANT_CONDUIT, [cx - 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
+    cyl("core conduit right", 0.08, 0.52, REACTOR_COOLANT_CONDUIT, [cx + 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
+    // Aura3D 6.4.1 `material.lavaCrust` — glowing molten containment ring seated around the core vessel base
+    ring("core molten containment ring", 1.12, REACTOR_LAVA_CRUST, [cx, cy - 0.22, cz], [Math.PI / 2, 0, 0], 0.08),
+    // Aura3D 6.4.1 `text.gpu` + forward-facing SDF `text3D` — live reactor core status readout facing the camera
+    text3D(REACTOR_STATUS_GPU_TEXT.layout.content, {
+      name: REACTOR_STATUS_TEXT_NODE,
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.24,
+      depth: 0.02,
+      material: material.emissive({ color: "#4fe3ff", emissive: "#4fe3ff", emissiveIntensity: 0.85, practical: true }),
+      castShadow: false
+    }).position(cx, boardTop + 1.12, -0.25)
+      .runtime(game.runtimeNode(REACTOR_STATUS_TEXT_NODE, { tags: ["core", "sim-driven"] })),
     primitives.sphere({ name: "core glass shell", material: mat.glass, castShadow: false, params: { widthSegments: 48, heightSegments: 32 } }).position(cx, cy, cz).scale(0.74),
     primitives.sphere({ name: "core ion heart", material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 1.6 }), castShadow: false, params: { widthSegments: 32, heightSegments: 24 } })
       .position(cx, cy, cz)
@@ -588,6 +725,12 @@ export function flashNodes(): AuraNodeInput[] {
         .scale([wellWidth, cellSize * 0.96, 0.05])
         .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
     ),
+    // Aura3D 6.4.1 `material.dissolve` — glowing vertical edge-burn dissolve sweep synced to line-clear flash progress
+    primitives.plane({ name: REACTOR_DISSOLVE_SWEEP_NODE, material: REACTOR_LINE_DISSOLVE, castShadow: false, receiveShadow: false })
+      .position(0, -50, 0.26)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([wellWidth * 1.04, 1, cellSize * 3.2])
+      .runtime(game.runtimeNode(REACTOR_DISSOLVE_SWEEP_NODE, { tags: ["flash", "runtime"] })),
     // Spark pool: one instanced draw, transforms rewritten each frame while sparks live (with 3D depth bounce off deck).
     instances.roundedBox({
       name: "discharge sparks",
@@ -721,6 +864,7 @@ export function buildScene(board: Board) {
         seed: 6471
       }).position(0, boardTop + 1.56, -2.84)
     )
+    .add(REACTOR_CONTAINMENT_MESHLETS)
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
     .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));
 }

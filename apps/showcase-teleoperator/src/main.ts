@@ -77,6 +77,7 @@ import {
   WEATHER,
   beaconEnergyMaterial,
   buildGridDispatchScene,
+  type GridDispatchTier1Out,
   buildingLayoutLeft,
   buildingLayoutRight,
   createSodiumAnamorphicFlare,
@@ -108,10 +109,11 @@ import { mountTouchPads } from "./touch";
 import { bezelState } from "./bezel";
 import { HULL_TAIL_MOUNT, SIGNAL_COLORS, SIGNAL_FADE_S, carBodyEulerZYX, conformalRearLampTransforms, createPitchSpring, roofSensorCrownPose, signalFadeColor } from "./carMotion";
 import { INTRO_SHOT_S, introEnabled, introShots, resultsDof } from "./intro";
-import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, districtAt, parkedLayout, signAssignments, signNodeId, warmStreetNodes } from "./dressing";
+import { CATENARY, CURB_BOLLARD_OFFSETS, DISTRICTS, PARKED, SIGN, SIGN_SLOTS, districtAt, parkedLayout, signAssignments, signNodeId } from "./dressing";
 import { STATIC_CROPS, carCrop, type QaCrop } from "./qaCrops";
 import { FOV_KICK_HALFLIFE_S, FOV_KICK_MAX_DEG, ROLL_HALFLIFE_S, cameraFeel, nearTrafficClearance } from "./cameraFeel";
 import { createTailTrails, TAIL_TRAIL_ID } from "./tailTrails";
+import { createTeleopV64Controller } from "./teleopV64";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
 export type { AutopilotLevel, PlayableCarId, WeatherPreset } from "./rules";
@@ -215,11 +217,37 @@ function initSpeedometerDial(isIce: boolean): void {
   document.body.classList.toggle("ice", isIce);
 }
 
+/** Lazy runtime handle for Tier-1 deferred nodes: chains cleanly as a no-op until `app.nodes.add` mounts the node. */
+function lazyNodeHandle(app: ReturnType<typeof createAuraApp>, id: string): AuraRuntimeNodeHandle {
+  let cached: AuraRuntimeNodeHandle | undefined;
+  const resolve = (): AuraRuntimeNodeHandle | undefined => cached ?? (cached = app.nodes.get(id));
+  const proxy: AuraRuntimeNodeHandle = new Proxy({ id } as unknown as AuraRuntimeNodeHandle, {
+    get(_target, prop) {
+      if (prop === "id") return id;
+      const real = resolve();
+      if (real) {
+        const val = Reflect.get(real, prop);
+        if (typeof val === "function") {
+          return (...args: unknown[]) => {
+            const out = (val as (...a: unknown[]) => unknown).apply(real, args);
+            return out === real ? proxy : out;
+          };
+        }
+        return val;
+      }
+      if (prop === "visible") return false;
+      return (..._args: unknown[]) => proxy;
+    }
+  });
+  return proxy;
+}
+
 /** Every runtime handle the presentation writes, looked up once per scene mount (weather changes remount the scene). */
 function bindNodes(app: ReturnType<typeof createAuraApp>, sky: WeatherPreset) {
   const req = (id: string): AuraRuntimeNodeHandle => app.nodes.require(id);
+  const opt = (id: string): AuraRuntimeNodeHandle => app.nodes.get(id) ?? lazyNodeHandle(app, id);
   const nodes = {
-    cars: Object.fromEntries(PLAYABLE_IDS.map((id) => [id, req(`player-car-${id}`)])) as Record<PlayableCarId, AuraRuntimeNodeHandle>,
+    cars: Object.fromEntries(PLAYABLE_IDS.map((id) => [id, opt(`player-car-${id}`)])) as Record<PlayableCarId, AuraRuntimeNodeHandle>,
     strips: ROAD_STRIPS.map((strip) => ({ ...strip, h: req(strip.id) })),
     dashes: req("sf-dashes"),
     roadPatches: req("sf-road-patches"),
@@ -229,17 +257,17 @@ function bindNodes(app: ReturnType<typeof createAuraApp>, sky: WeatherPreset) {
     manholes: req("sf-manholes"),
     wires: req("sf-catenary-wires"),
     spans: req("sf-catenary-spans"),
-    parked: PARKED.map((_, k) => req(`sf-parked-${k}`)),
+    parked: PARKED.map((_, k) => opt(`sf-parked-${k}`)),
     signPlates: req("sf-sign-plates"),
     signBrackets: req("sf-sign-brackets"),
-    signs: new Map(DISTRICTS.flatMap((_, d) => Array.from({ length: SIGN_SLOTS }, (_, slot) => [signNodeId(d, slot), req(signNodeId(d, slot))] as const))),
+    signs: new Map(DISTRICTS.flatMap((_, d) => Array.from({ length: SIGN_SLOTS }, (_, slot) => [signNodeId(d, slot), opt(signNodeId(d, slot))] as const))),
     signalPoles: req("sf-signal-poles"),
     signalArms: req("sf-signal-arms"),
     signalLights: req("sf-signal-lights"),
     bollards: req("sf-curb-bollards"),
     lampPoles: req("sf-lamp-poles"),
     lampGlobes: req("sf-lamp-globes"),
-    trunks: req("sf-tree-trunks"),
+    trunks: opt("sf-tree-trunks"),
     crowns: req("sf-tree-crowns"),
     ribbons: req("route-ribbons"),
     tailLamps: req("player-tail-lamps"),
@@ -263,10 +291,10 @@ function bindNodes(app: ReturnType<typeof createAuraApp>, sky: WeatherPreset) {
     beaconRippleDrop: req("taxi-beacon-ripple-drop"),
     beaconBeam: req("taxi-beacon-beam"),
     beaconCore: req("taxi-beacon-core"),
-    passenger: req(PASSENGER_NODE),
-    users: [...Array.from({ length: TRAFFIC_COUNT }, (_, i) => req(`traffic-${i}`)), ...RIVALS.map((_, k) => req(`rival-car-${k}`))],
+    passenger: opt(PASSENGER_NODE),
+    users: [...Array.from({ length: TRAFFIC_COUNT }, (_, i) => opt(`traffic-${i}`)), ...RIVALS.map((_, k) => opt(`rival-car-${k}`))],
     wheels: req(WHEELS_NODE),
-    walkers: WALKERS.map((_, k) => req(walkerNodeId(k)))
+    walkers: WALKERS.map((_, k) => opt(walkerNodeId(k)))
   };
   return nodes;
 }
@@ -301,9 +329,13 @@ async function bootGridDispatch(): Promise<void> {
   const labOpts = labAppOptions(lab, { backend: "auto", createWorker: createWorkerRendererWorker });
   const coarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
   const coarseMobileDpr = coarsePointer ? Math.min(window.devicePixelRatio || 1, 1.35) : undefined;
+  let activeTier1: GridDispatchTier1Out = { batches: [], fleetCars: {} };
+  let sceneGen = 0;
+  const mountedTier1Nodes = new WeakSet<object>();
+  let teleopV64 = createTeleopV64Controller();
   const auraApp = createAuraApp(canvas, {
     ...(coarseMobileDpr !== undefined ? { pixelRatio: coarseMobileDpr } : {}),
-    scene: buildGridDispatchScene(weather, { motionOk: motionOk() }),
+    scene: buildGridDispatchScene(weather, { motionOk: motionOk(), deferTier1Out: activeTier1 }),
     renderer: { ...GRID_DISPATCH_RENDERER, ...(labOpts.renderer ?? {}) },
     qualityRebuild: { flags: GRID_DISPATCH_FLAGS },
     ...(labOpts.output ? { output: labOpts.output } : {}),
@@ -586,8 +618,75 @@ async function bootGridDispatch(): Promise<void> {
     }
   }
 
+  function ensureFleetCarMounted(carId: PlayableCarId): void {
+    const node = activeTier1.fleetCars[carId];
+    if (!node || typeof node !== "object" || mountedTier1Nodes.has(node)) return;
+    if (auraApp.nodes.has(`player-car-${carId}`)) {
+      mountedTier1Nodes.add(node);
+      return;
+    }
+    mountedTier1Nodes.add(node);
+    try {
+      auraApp.nodes.add?.(node as never);
+      applyMaterialOverrides();
+    } catch { /* optional */ }
+  }
+
+  function startTier1Streaming(tier1: GridDispatchTier1Out, gen: number): void {
+    const addNode = auraApp.nodes.add?.bind(auraApp.nodes);
+    if (!addNode || tier1.batches.length === 0) return;
+    void (async () => {
+      const yieldBatch = () => new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const t = setTimeout(finish, 120);
+        requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, 45));
+      });
+      await yieldBatch();
+      for (let bi = 0; bi < tier1.batches.length; bi++) {
+        if (gen !== sceneGen) return;
+        for (const n of tier1.batches[bi]!) {
+          if (gen !== sceneGen) return;
+          if (n && typeof n === "object") {
+            if (mountedTier1Nodes.has(n)) continue;
+            mountedTier1Nodes.add(n);
+          }
+          try { addNode(n as never); } catch { /* node optional */ }
+        }
+        walkerClips.fill(null);
+        passengerClip = null;
+        applyMaterialOverrides();
+        if (bi + 1 < tier1.batches.length) await yieldBatch();
+      }
+      if (gen === sceneGen && tier1.deferredEnv) {
+        await yieldBatch();
+        if (gen === sceneGen) {
+          const env = tier1.deferredEnv;
+          try {
+            auraApp.lighting?.setEnvironment?.(env.texture, { intensity: env.intensity, rotationDeg: env.rotationDeg, background: false, crossfadeSeconds: 0.4 });
+          } catch { /* optional */ }
+        }
+      }
+      if (gen === sceneGen) {
+        // Aura3D 6.4.1 Tier-1 mount: wetCarPaint roof pod, wearLayer curbs, tireTrails, text.gpu SDF sign, VSM post-pass & ai.navMesh
+        await yieldBatch();
+        if (gen === sceneGen) {
+          for (const n of teleopV64.buildTier1Nodes(weather)) {
+            if (gen !== sceneGen) return;
+            try { addNode(n as never); } catch { /* node optional */ }
+          }
+          teleopV64.activateTier1(auraApp);
+        }
+      }
+      if (gen === sceneGen) {
+        setTimeout(() => { if (gen === sceneGen) applyMaterialOverrides(); }, 600);
+      }
+    })();
+  }
+
   let appliedCar: PlayableCarId | null = null;
   function applyCarVisibility(): void {
+    ensureFleetCarMounted(S.car);
     for (const id of PLAYABLE_IDS) {
       if (id !== S.car) N.cars[id].setPosition(HIDDEN_POS[0], HIDDEN_POS[1], HIDDEN_POS[2]).setScale(HIDDEN_SCALE).setVisible(false);
     }
@@ -662,7 +761,12 @@ async function bootGridDispatch(): Promise<void> {
     remounting = true;
     syncSkyDock(next);
     $("skyChange")?.classList.add("on");
-    auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk() }));
+    sceneGen += 1;
+    teleopV64.dispose();
+    teleopV64 = createTeleopV64Controller();
+    const nextTier1: GridDispatchTier1Out = { batches: [], fleetCars: {} };
+    activeTier1 = nextTier1;
+    auraApp.setScene(buildGridDispatchScene(next, { motionOk: motionOk(), activeCar: S.car, deferTier1Out: nextTier1 }));
     syncSodiumFlare(next);
     applySkyOutput();
     N = bindNodes(auraApp, next);
@@ -675,12 +779,20 @@ async function bootGridDispatch(): Promise<void> {
     lastBrakeLamp = null;
     lastHeadlightX = Number.NaN;
     try {
-      await Promise.race([auraApp.ready().then(() => { applyWindowGlow(); applyMaterialOverrides(); return warmPrograms(auraApp); }), new Promise((resolve) => setTimeout(resolve, 60_000))]);
+      await Promise.race([
+        auraApp.ready().then(() => {
+          applyWindowGlow();
+          applyMaterialOverrides();
+          return warmPrograms(auraApp, { waitForEnvironment: false, waitForTextures: false, maxFrames: 4, stableFrames: 2 });
+        }),
+        new Promise((resolve) => setTimeout(resolve, 15_000))
+      ]);
     } catch (error) {
       console.error("[grid-dispatch] sky change remount failed; continuing with what rendered", error);
     }
     remounting = false;
     $("skyChange")?.classList.remove("on");
+    startTier1Streaming(nextTier1, sceneGen);
     hud.toast(WEATHER[next].label, "Lights, fog and sky changed together");
   }
 
@@ -1170,6 +1282,22 @@ async function bootGridDispatch(): Promise<void> {
       N.sensorHousing.setScale(HIDDEN_SCALE).setVisible(false);
       N.sensorLaser.setScale(HIDDEN_SCALE).setVisible(false);
     }
+    teleopV64.update(auraApp, {
+      dt: frameSeconds,
+      posePx: pose.px,
+      posePz: pose.pz,
+      speed: S.player.speed,
+      steer: S.player.steer,
+      braking: S.brakeLamp,
+      level: S.level,
+      district: DISTRICTS[districtAt(pose.pz)]?.[0] ?? "SF TELEOP",
+      beaconZ: S.ride.beaconZ,
+      intersectionZ: iz[0] ?? rz(pose.pz - INTERSECTION_STRIDE_Z),
+      crown,
+      rx,
+      ry,
+      rz
+    });
     const tailMount = HULL_TAIL_MOUNT[S.car];
     // GD-14 / 6.4.1: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
     const trailSegments = tailTrails.update({
@@ -1518,29 +1646,14 @@ async function bootGridDispatch(): Promise<void> {
   const bootDiag = auraApp.diagnostics() as unknown as { backend?: string; post?: { tier?: string } };
   lowTier = bootDiag.post?.tier === "low";
   sensor.syncBackend(bootDiag.backend, SKY_LOOKS[weather]);
-  // Settle every shader program before the boot screen goes (a draw whose program is still compiling is skipped).
-  // Place the street first so the settle pass draws what the first game frame shows.
+  // Settle Tier-0 shader programs quickly before lifting #boot; Tier-1 traffic, rivals, passenger, walkers, signs, landmarks, HDRI & alternate fleet cars stream in right after Frame 1.
   present(0);
   try {
-    await warmStreetNodes(
-      [...N.signs.values(), ...N.walkers, N.passenger, ...N.users],
-      () => warmPrograms(auraApp),
-      dt => auraApp.stepAsync(dt)
-    );
+    await auraApp.precompile?.();
+    auraApp.step(0);
   } catch (error) {
-    console.error("[grid-dispatch] warmPrograms failed", error);
+    console.error("[grid-dispatch] precompile failed", error);
   }
-  // Let the automatic loop present the restored street on its own animation
-  // clock. A hidden tab can suspend frames, so release the listener then too.
-  await new Promise<void>((resolve) => {
-    const finish = () => {
-      unsubscribe();
-      clearTimeout(timeout);
-      resolve();
-    };
-    const unsubscribe = auraApp.onFrame(finish);
-    const timeout = setTimeout(finish, 500);
-  });
   bootProgress(100);
   auraApp.onFrame(() => {
     loop.tick(performance.now());
@@ -1552,6 +1665,7 @@ async function bootGridDispatch(): Promise<void> {
   if (resolveLabBackend(lab, "auto") || lab.gamut) void publishBackendReport(auraApp, legacy as unknown as Record<string, unknown>).catch(() => undefined);
   canvas.dataset.ready = "true";
   auraApp.resume();
+  startTier1Streaming(activeTier1, sceneGen);
   if (autoplay) setAutopilotLevel("L5");
   // GD-17: skippable 3-shot intro over the live first seconds (the sim is untouched); any key or tap skips it.
   if (introEnabled({ motionOk: motionOk(), params }) && auraApp.camera) {

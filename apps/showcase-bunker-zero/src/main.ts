@@ -124,6 +124,20 @@ import {
   buildTacticalLedDisplayNodes,
   bunkerDampConcreteFloorMaterial
 } from "./art/bunkerVisuals";
+import {
+  BZ_BLUEPRINT_SUFFIX,
+  BZ_DISSOLVE_BARRIER_SUFFIX,
+  BZ_KILL_DISSOLVE_ID,
+  buildBunkerBlueprintHologramNode,
+  buildBunkerDissolveBarrierNode,
+  buildBunkerSilhouetteReliefWalls,
+  buildBunkerVsmNode,
+  buildKillDissolveEchoNode,
+  createBunkerAcousticsRuntime,
+  snapBunkerVsm,
+  updateBunkerDissolveUniform,
+  type BunkerAcousticsRuntime
+} from "./bunkerV64";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
 
 installBlackFrameGuard();
@@ -835,11 +849,20 @@ function buildScene() {
       }
     }
     // 6.4.1: tactical bunker LED telemetry displays (`material.ledBillboard`) + battle-scarred armor plating (`material.chippedPaint`)
+    // + deep-parallax concrete blast walls (`material.silhouetteRelief`) + barycentric command-table wireframe (`material.blueprintWireframe`)
+    // + dynamic security barrier dissolve (`material.dissolve`)
     nodes.push(
       ...buildTacticalLedDisplayNodes(slot, rivetPlateInst, consolePlacement, wallH, (suffix) => staticNode(slot, suffix))
     );
     const battleArmor = buildBattleScarredArmorPlatingNode(slot, columnInst, rivetPlateInst, (suffix) => staticNode(slot, suffix));
     if (battleArmor) nodes.push(battleArmor);
+    const reliefWalls = buildBunkerSilhouetteReliefWalls(slot, rivetPlateInst, def.palette.wall, (suffix) => staticNode(slot, suffix));
+    if (reliefWalls) nodes.push(reliefWalls);
+    const fallbackHoloPos: readonly [number, number, number] = [cellX(slot, 2), 0.96, cellCenter(2)];
+    nodes.push(
+      buildBunkerBlueprintHologramNode(slot, consolePlacement, fallbackHoloPos, (suffix) => staticNode(slot, suffix)),
+      buildBunkerDissolveBarrierNode(slot, consolePlacement, fallbackHoloPos, (suffix) => staticNode(slot, suffix))
+    );
     // 5.7.2: flat circular `addBlob` decals retired — screen-space `contactShadows` (`length: 0.35, intensity: 0.9`) grounds props and hostiles naturally.
   }
 
@@ -928,6 +951,7 @@ function buildScene() {
   }
   nodes.push(...buildImpactMarkNodes((id, opts) => game.runtimeNode(id, opts)));
   nodes.push(...buildBunkerBlastShockwaveNodes((id, opts) => game.runtimeNode(id, opts)));
+  nodes.push(buildKillDissolveEchoNode((id, opts) => game.runtimeNode(id, opts)));
   // C8: enemy gunshots get a sculpted supersonic dart tracer; the muzzle flash at the shooter is bz-enemy-muzzle (BZ-03)
   for (let i = 0; i < ENEMY_TRACERS; i++)
     nodes.push(
@@ -956,6 +980,7 @@ function buildScene() {
 
   return b.addMany(nodes)
     .add(effects.fog(bunkerSceneFog(boot)))
+    .add(buildBunkerVsmNode())
     // 6.0: longer, full-strength contact shadows under the guards, crates and the viewmodel's targets
     .add(effects.contactShadows({ length: 0.6, thickness: 0.08, steps: 16, intensity: 1, lights: "shadowed" }))
     // 6.3.0: GT-VBAO horizon visibility bitmask AO + SSGI single-bounce corridor indirect illumination
@@ -1294,6 +1319,8 @@ function setMusic(which: "play" | "menu"): void {
 // sim + node-handle caches
 type NodeHandle = ReturnType<typeof app.nodes.require>;
 let sim: Sim;
+let bunkerAcoustics: BunkerAcousticsRuntime | null = null;
+const killDissolveState = { active: false, x: 0, z: 0, progress: 0.98 };
 let mode: "descent" | "killhouse" = "descent";
 let floorIdx = 0;
 let dogtag = "RAZOR-6";
@@ -1655,6 +1682,10 @@ function startFloor(idx: number, m: "descent" | "killhouse", opts: StartOptions 
   entryLoadout = opts.loadout ?? (opts.newRun || m === "killhouse" ? defaultLoadout() : entryLoadout);
   const def = m === "killhouse" ? KILL_HOUSE : FLOORS[idx]!;
   sim = createSim(def, { ox: (m === "killhouse" ? 6 : idx) * FLOOR_SPAN, mode: m, seed: 1337 + idx * 97 + (m === "killhouse" ? 7 : 0), loadout: entryLoadout });
+  bunkerAcoustics = createBunkerAcousticsRuntime(def);
+  killDissolveState.active = false;
+  killDissolveState.progress = 0.98;
+  opt(BZ_KILL_DISSOLVE_ID)?.setPosition(0, -50, 0);
   pilot = createAutopilot();
   // GU47 g11 phase 10: a floor that was not prepared ahead (menu jump, QA hook) mounts its mapped surfaces now
   if (appReady) SURFACES.prepare(activeSlot());
@@ -2062,14 +2093,47 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
   // BZ-16: death roll 12 deg (reduced motion: none); no sprint in the sim, so no sprint FOV
   if (p.alive) deadAt = -1; else if (deadAt < 0) deadAt = sim.state.time;
   const sinceDeath = deadAt < 0 ? 0 : sim.state.time - deadAt;
+  const camPos: [number, number, number] = [p.x + ox + interpDx + impX, eyeY + drawPitch * 0.4 + impY, p.z + interpDz + impZ];
   app.camera?.setPose({
     // +Y up every frame: setPose merges into the presented pose, so the overhead warm's up vector would otherwise persist
     up: [0, 1, 0],
-    position: [p.x + ox + interpDx + impX, eyeY + drawPitch * 0.4 + impY, p.z + interpDz + impZ],
+    position: camPos,
     target: [p.x + ox + interpDx + impX + fx, eyeY + Math.tan(drawPitch) + impY, p.z + interpDz + impZ + fz],
     roll: deathRoll(sinceDeath, reducedMotion()) + impactFrame.shakeRoll * feelScale,
     fov: framing.fov + impactFrame.fovDeltaDeg * feelScale
   });
+  snapBunkerVsm(camPos);
+  // 6.4.1 concrete corridor acoustics + reverb zones + tactical wireframe rotation + dynamic dissolve progress
+  const activeFloorSlot = activeSlot();
+  const holoHandle = opt(`f${activeFloorSlot}-s-${BZ_BLUEPRINT_SUFFIX}`);
+  if (holoHandle && !reducedMotion()) {
+    holoHandle.setRotation(0, sim.state.time * 0.55, 0);
+  }
+  const barrierHandle = opt(`f${activeFloorSlot}-s-${BZ_DISSOLVE_BARRIER_SUFFIX}`);
+  if (barrierHandle) {
+    const clearRatio = sim.state.totalEnemies > 0 ? sim.state.kills / sim.state.totalEnemies : 0;
+    const keyBoost = p.key ? 0.35 : 0;
+    const pulse = Math.sin(sim.state.time * 2.2) * 0.03;
+    updateBunkerDissolveUniform(barrierHandle, Math.min(0.95, 0.14 + clearRatio * 0.55 + keyBoost + pulse), 0, 0.09, 4.4);
+  }
+  if (killDissolveState.active) {
+    killDissolveState.progress += poseDt * 0.78;
+    const kdHandle = opt(BZ_KILL_DISSOLVE_ID);
+    if (killDissolveState.progress >= 0.98) {
+      killDissolveState.active = false;
+      kdHandle?.setPosition(0, -50, 0);
+    } else if (kdHandle) {
+      kdHandle.setPosition(killDissolveState.x + ox, 0.85, killDissolveState.z);
+      updateBunkerDissolveUniform(kdHandle, killDissolveState.progress, 1, 0.11, 5.2);
+    }
+  }
+  if (bunkerAcoustics) {
+    const nearestEnemy = sim.state.enemies.find((e) => e.state !== "dead");
+    const srcPos: readonly [number, number, number] = nearestEnemy
+      ? [nearestEnemy.x, 1.35, nearestEnemy.z]
+      : [p.x + fx * 3, EYE, p.z + fz * 3];
+    bunkerAcoustics.evaluate([p.x, EYE, p.z], srcPos, sim.state.doors, sim.state.muzzle > 0.04);
+  }
   deathFadeLevel = deathFade(sinceDeath, reducedMotion());
   try { mg.sound?.setListener?.({ position: [p.x + ox + interpDx, EYE, p.z + interpDz], forward: [fx, 0, fz], up: [0, 1, 0] }); } catch { /* audio not ready */ }
   // BZ-01: the rig follows the camera (carried lamp, fixture pool, flicker, F6 beacon); cosmetic, never the sim's RNG
@@ -2601,6 +2665,15 @@ function handleEvent(ev: string) {
       mg.juice?.fire("kill");
       recoilKick = Math.min(1.5, recoilKick + 0.32);
       impactRig.trigger({ freezeSeconds: 0.04, trauma: 0.22, fovKickDeg: 1.4 });
+      {
+        const recentDead = sim.state.enemies.find((e) => e.state === "dead" && e.deathT < 0.25);
+        if (recentDead) {
+          killDissolveState.active = true;
+          killDissolveState.x = recentDead.x;
+          killDissolveState.z = recentDead.z;
+          killDissolveState.progress = 0.06;
+        }
+      }
       feed(`kill confirmed — ${a}`);
       break;
     case "hurt":
@@ -3039,6 +3112,10 @@ function publishEvidence(force = false) {
     look: {
       id: LOOK_ID, hdri: BZ_HDRI, variant: BZ_VARIANTS[activeSlot()], lamp: lookOfSlot(activeSlot()).lamp.color,
       rigPool: lightRig.pool(), vfxBursts, vfxLive: app.effects?.liveCount ?? null
+    },
+    v64: {
+      tacticalAi: sim.tacticalAiTelemetry?.() ?? null,
+      acoustics: bunkerAcoustics?.lastSnapshot() ?? null
     }
   };
   window.__gameEvidence = payload;

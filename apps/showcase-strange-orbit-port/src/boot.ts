@@ -42,6 +42,7 @@ import { createOrbitPresenter, viewOf } from "../../../examples/strange-orbit-po
 import { staticColliders } from "../../../examples/strange-orbit-port/obstacles";
 import { setActiveCourse } from "../../../examples/strange-orbit-port/track";
 import { GOUACHE_LIVERIES, buildWorld, type WorldRuntime } from "./world";
+import { mountOrbitalV64Layer, type OrbitalV64Layer } from "./v640-orbital";
 import { lookExposure, lookFromSearch } from "./art/look";
 import { barsWanted } from "./art/director";
 import { mountOrbitHud } from "../../../examples/strange-orbit-port/art/hud";
@@ -82,6 +83,7 @@ const presenter = createOrbitPresenter(() => race);
 let view: "chase" | "wide" = "chase";
 let app: AuraApp | undefined;
 let runtime: WorldRuntime | undefined;
+let orbitalV64: OrbitalV64Layer | undefined;
 let ready = false;
 const lifetime = new AbortController();
 const { signal } = lifetime;
@@ -415,6 +417,7 @@ function render(dt: number, live = false): void {
       ? { x: baseShake.x + lastFeelStep.shakeOffset[0], y: baseShake.y + lastFeelStep.shakeOffset[1], roll: baseShake.roll + lastFeelStep.shakeRoll, fovDelta: lastFeelStep.fovDeltaDeg }
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
+    orbitalV64?.update(shown, dt);
     bars.sync();
     // Let the renderer retire checkpoint lights, exhaust and ribbon points.
     app.step(config.manual ? 0 : dt);
@@ -728,6 +731,8 @@ async function boot(): Promise<void> {
     lifetime.abort();
     stopTick();
     ready = false;
+    orbitalV64?.dispose();
+    orbitalV64 = undefined;
     runtime = undefined;
     app = undefined;
     hooks.uninstall();
@@ -742,13 +747,14 @@ async function boot(): Promise<void> {
   if (signal.aborted) return;
   loadingBar.set(0.65, "Uploading the models");
   runtime = world.bind(app);
+  orbitalV64 = mountOrbitalV64Layer(app);
   render(0);
   // Settle the shader programs before the first visible frame (lesson R2).
   $("loading-status").textContent = "Warming the shaders";
   loadingBar.set(0.8, "Warming the shaders");
   await runtime.warmRace(race, canvas.clientWidth / Math.max(1, canvas.clientHeight), signal);
   if (signal.aborted) return;
-  await warmPrograms(app);
+  await warmPrograms(app, { maxFrames: 2, stableFrames: 1, environmentTimeoutMs: 600, textureTimeoutMs: 900 });
   if (signal.aborted) return;
   loadingBar.done("Ready");
   ready = true;
@@ -757,6 +763,7 @@ async function boot(): Promise<void> {
   render(0);
   updateHud(0);
   beacon.refresh();
+  runtime.streamDeferredProps?.();
   if (config.autostart) begin();
 }
 

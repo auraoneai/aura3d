@@ -237,6 +237,8 @@ export interface WorldRuntime {
   qaCrops(aspect: number): QaCrop[];
   /** Forces the band scene for the current state now (QA `setTimeOfDay`, `?band=`). */
   syncBand(sim: SimState): void;
+  /** Starts progressive background streaming of Tier-1 deferred GLB batches after Frame 1 lifts `#loading`. */
+  startTier1Streaming?(): void;
 }
 
 /** Sun and moon rig directions (the directional lights are re-aimed, not toggled). */
@@ -436,10 +438,10 @@ export const GRAIN = 0.03;
 export const GOD_RAY_DENSITY = 0.006;
 
 /** GU47 bands A-E (bands.ts): band HDRI, 5.7.2 soft PCF key with station shadow fit, hemisphere bounce, practical pool (C/D/E), fog and post. */
-function addBandLighting(b: Scene, data: SimData, band: BandId, includeProbes: boolean): void {
+function addBandLighting(b: Scene, data: SimData, band: BandId, includeProbes: boolean, deferEnv = false): void {
   const row = BANDS[band];
   const s0 = sampleRoute(data.route, 0, 0);
-  b.add(FX.has("nohdri") ? environments.neutral({ intensity: row.envIntensity }) : environments.hdri({ name: "env-sky", texture: BAND_HDRI[row.hdri], intensity: row.envIntensity, rotation: envRotationRad(row), background: false }));
+  b.add(FX.has("nohdri") || deferEnv ? environments.neutral({ intensity: row.envIntensity }) : environments.hdri({ name: "env-sky", texture: BAND_HDRI[row.hdri], intensity: row.envIntensity, rotation: envRotationRad(row), background: false }));
   b.add(lights.directional({
     name: row.key.name,
     position: keyPosition(row),
@@ -538,7 +540,18 @@ function getCachedRouteTrack(data: SimData): CachedRouteTrack {
   return entry;
 }
 
-function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, includeProbes: boolean): Scene {
+function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, includeProbes: boolean, deferTier1Out?: unknown[][]): Scene {
+  const deferTier1 = Boolean(deferTier1Out);
+  const deferredClockTowers: unknown[] = [];
+  const deferredLandmarks: unknown[] = [];
+  const deferredLighthouses: unknown[] = [];
+  const deferredCrates: unknown[] = [];
+  const deferredTown0Near: unknown[] = [];
+  const deferredHouses: unknown[] = [];
+  const deferredSnowHouses: unknown[] = [];
+  const deferredFolk: unknown[] = [];
+  const deferredWalkers: unknown[] = [];
+  const deferredPaxByTemp: Record<Temperament, unknown[]> = { easy: [], sightseer: [], rushed: [], sleeper: [] };
   const original = look === "day" || look === "night";
   const row = original ? null : BANDS[look];
   const night = look === "night";
@@ -547,12 +560,12 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     .background(row ? row.sky.top : night ? "#0b1230" : "#a9d4ee")
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), position: [0, 30, 60], target: [0, 20, 0], fov: 58, near: 0.3, far: 7500 }));
 
-  if (row) addBandLighting(b, data, row.id, includeProbes);
+  if (row) addBandLighting(b, data, row.id, includeProbes, deferTier1);
   else {
   /* ---- lighting (?look=original): HDRI IBL, cascaded-shadow sun, moon fill, fog, AO, bloom, grade, vignette ---- */
   // `?fx=nohdri` (look-dev) swaps the sky HDRI for the built-in neutral environment: since 4.5.0 a scene with lights and no
   // environment node gets no implicit fill, so dropping the only environment would darken the frame instead of isolating the HDRI.
-  b.add(FX.has("nohdri") ? environments.neutral({ intensity: night ? 0.2 : 0.8 }) : environments.hdri({ name: "env-sky", texture: ASSETS.skyHdr, intensity: night ? 0.2 : 0.8, background: false }));
+  b.add(FX.has("nohdri") || deferTier1 ? environments.neutral({ intensity: night ? 0.2 : 0.8 }) : environments.hdri({ name: "env-sky", texture: ASSETS.skyHdr, intensity: night ? 0.2 : 0.8, background: false }));
   if (night) b.add(lights.directional({ name: "moon", position: MOON_NIGHT, target: [0, 0, 0], intensity: 1.7, color: "#9db4ff", shadow: FX.has("noshadow") ? false : { cascades: 3, maxDistance: 190, blend: 0.12 } }));
   else b.add(lights.directional({ name: "sun", position: SUN_DAY, target: [0, 0, 0], intensity: 2.8, color: "#ffe8c0", shadow: FX.has("noshadow") ? false : { cascades: 3, maxDistance: 190, blend: 0.12 } }));
   if (!FX.has("nofog")) b.add(effects.fog({ name: "haze", mode: "linear", color: night ? FOG_NIGHT : FOG_DAY, near: 260, far: 980, maxOpacity: 0.3, density: night ? 0.00018 : 0.00014 }));
@@ -666,8 +679,10 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     for (const k of [-6, 0, 6]) benchAt.push({ position: [s0.x + sx * 6.4 + fx * k, s0.y + 1.15, s0.z + sz * 6.4 + fz * k], rotation: [0, yaw, 0] });
     signAt.push({ position: [s0.x + sx * 8.1 + fx * 12, s0.y + 2.6, s0.z + sz * 8.1 + fz * 12], rotation: [0, yaw + Math.PI / 2, 0] });
     if (row) {
-      // GU47 LT-12: SDF nameboard on the station sign (track-facing side), one text3D node per town
-      b.add(text3D(town.name.toUpperCase(), { name: `nameboard-${i}`, size: 0.34, depth: 0.03, backend: "sdf", position: [s0.x + sx * 7.98 + fx * 13.4, s0.y + 2.5, s0.z + sz * 7.98 + fz * 13.4], rotation: [0, yaw - Math.PI / 2, 0], material: pbr("#f3e6cc", 0.5), castShadow: false }));
+      // GU47 LT-12: SDF nameboard on the station sign (track-facing side), one text3D node per town; defer SDF atlas past Frame 1 on live boot
+      const boardNode = text3D(town.name.toUpperCase(), { name: `nameboard-${i}`, size: 0.34, depth: 0.03, backend: "sdf", position: [s0.x + sx * 7.98 + fx * 13.4, s0.y + 2.5, s0.z + sz * 7.98 + fz * 13.4], rotation: [0, yaw - Math.PI / 2, 0], material: pbr("#f3e6cc", 0.5), castShadow: false });
+      if (deferTier1) deferredTown0Near.push(boardNode);
+      else b.add(boardNode);
       // LT-12 signal posts: one red (stop) behind the platform, one green (clear) at the departure end + optical Fresnel lens quads
       for (const [k, al] of [[0, -16], [1, 20]] as const) {
         const sgx = s0.x - sx * 2.9 + fx * al, sgy = s0.y + 4.5, sgz = s0.z - sz * 2.9 + fz * al;
@@ -729,7 +744,13 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     buildRow(-1, 46, -34, 34, 4, 6);
     {
       const [tx, tz] = at(-21, TOWER_ALONG);
-      b.add(idolReady("llClockTower") ? buildIdolClockTowerNode(`clock-tower-${i}`, [tx, ground(tx, tz, ...idolHalfFootprint(snowTown ? "llClockTowerSnow" : "llClockTower"), Math.atan2(sx, sz)), tz], Math.atan2(sx, sz), winGlow, snowTown, true) : buildClockTowerNode(`clock-tower-${i}`, [tx, top, tz], Math.atan2(sx, sz), winGlow, snowTown, true, townBatch));
+      const clockNode = idolReady("llClockTower") ? buildIdolClockTowerNode(`clock-tower-${i}`, [tx, ground(tx, tz, ...idolHalfFootprint(snowTown ? "llClockTowerSnow" : "llClockTower"), Math.atan2(sx, sz)), tz], Math.atan2(sx, sz), winGlow, snowTown, true) : buildClockTowerNode(`clock-tower-${i}`, [tx, top, tz], Math.atan2(sx, sz), winGlow, snowTown, true, townBatch);
+      if (deferTier1 && idolReady("llClockTower")) {
+        if (i === 0) deferredTown0Near.push(clockNode);
+        else deferredClockTowers.push(clockNode);
+      } else {
+        b.add(clockNode);
+      }
     }
     {
       const trackY = sampleRoute(data.route, i, 52).y;
@@ -777,17 +798,24 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     const landmarkVariant = (["keep", "keep", "tower", "tower", "tower", "keep"] as const)[i]!;
     const lx = 36 * (i % 2 ? 1 : -1), la = -26 + (i % 3) * 18;
     placed.push([lx, la]);
-    b.add(idolReady(landmarkVariant === "keep" ? "llKeep" : "llWatchtower")
+    const landmarkNode = idolReady(landmarkVariant === "keep" ? "llKeep" : "llWatchtower")
       ? buildIdolLandmarkNode(landmarkVariant, `landmark-${i}`, [s0.x + sx * lx + fx * la, ground(s0.x + sx * lx + fx * la, s0.z + sz * lx + fz * la, ...idolHalfFootprint(landmarkVariant === "keep" ? "llKeep" : "llWatchtower", landmarkSlim(landmarkVariant)), yaw + i), s0.z + sz * lx + fz * la], yaw + i, false)
-      : buildCoastalLandmarkNode(landmarkVariant, `landmark-${i}`, [s0.x + sx * lx + fx * la, top, s0.z + sz * lx + fz * la], yaw + i, winGlow, snowTown, false, townBatch));
+      : buildCoastalLandmarkNode(landmarkVariant, `landmark-${i}`, [s0.x + sx * lx + fx * la, top, s0.z + sz * lx + fz * la], yaw + i, winGlow, snowTown, false, townBatch);
+    if (deferTier1 && idolReady(landmarkVariant === "keep" ? "llKeep" : "llWatchtower")) deferredLandmarks.push(landmarkNode);
+    else b.add(landmarkNode);
     for (const [k, al] of [[0, PLATFORM_CRATES.along], [1, -PLATFORM_CRATES.along]] as const) {
       const [cx, cz] = at(PLATFORM_CRATES.lateral, al);
-      b.add(idolReady("llCrates") ? buildIdolCratesNode(`crates-${i}-${k}`, [cx, ground(cx, cz, ...idolHalfFootprint("llCrates"), yaw + k * 1.9) + IDOL_SINK - 0.04, cz], yaw + k * 1.9, false) : buildFreightCratesNode(`crates-${i}-${k}`, [cx, s0.y + 0.75, cz], yaw + k * 1.9, false, townBatch));
+      const crateNode = idolReady("llCrates") ? buildIdolCratesNode(`crates-${i}-${k}`, [cx, ground(cx, cz, ...idolHalfFootprint("llCrates"), yaw + k * 1.9) + IDOL_SINK - 0.04, cz], yaw + k * 1.9, false) : buildFreightCratesNode(`crates-${i}-${k}`, [cx, s0.y + 0.75, cz], yaw + k * 1.9, false, townBatch);
+      // Defer freight crates (1.39 MB GLB) to Tier 1: Town 0 crates stream first right after Frame 1, Towns 1-5 later.
+      if (deferTier1 && idolReady("llCrates")) (i === 0 ? deferredTown0Near : deferredCrates).push(crateNode);
+      else b.add(crateNode);
     }
     if (i % 3 === 1) {
       const [lx2, lz2] = at(-40, 44);
       const beamGain = row ? (row.practicals.headlamp > 0 ? 0.44 : 0.14) : night ? 0.5 : 0.12;
-      b.add(idolReady("llLighthouse") ? buildIdolLighthouseNode(`lighthouse-${i}`, [lx2, ground(lx2, lz2, ...idolHalfFootprint("llLighthouse"), yaw + i), lz2], yaw + i, beamGain, true) : buildLighthouseNode(`lighthouse-${i}`, [lx2, top, lz2], yaw + i, beamGain, true));
+      const lhNode = idolReady("llLighthouse") ? buildIdolLighthouseNode(`lighthouse-${i}`, [lx2, ground(lx2, lz2, ...idolHalfFootprint("llLighthouse"), yaw + i), lz2], yaw + i, beamGain, true) : buildLighthouseNode(`lighthouse-${i}`, [lx2, top, lz2], yaw + i, beamGain, true);
+      if (deferTier1 && idolReady("llLighthouse")) deferredLighthouses.push(lhNode);
+      else b.add(lhNode);
     }
     for (let k = 0; k < 22; k++) {
       for (let tries = 0; tries < 10; tries++) {
@@ -821,12 +849,31 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   });
   for (const staticTownNode of townBatch.buildNodes("town-static")) b.add(staticTownNode);
   {
-    for (const n of houseIdol.nodes(row ? row.practicals.windowEmissive : night ? 1.8 : 0, cast)) b.add(n);
+    const hNodes = houseIdol.nodes(row ? row.practicals.windowEmissive : night ? 1.8 : 0, cast);
+    if (deferTier1) {
+      for (const n of hNodes) {
+        const name = (n as { toJSON?: () => { name?: string } }).toJSON?.()?.name ?? "";
+        if (name.includes("snow")) deferredSnowHouses.push(n);
+        else deferredHouses.push(n);
+      }
+    } else {
+      for (const n of hNodes) b.add(n);
+    }
     if (meshyTownA.length) b.add(instances.model(MESHY_ASSETS.llTownhouseA, { name: "meshy-townhouses-a", scaleMode: "world", role: "setDressing", castShadow: cast, receiveShadow: true, transforms: meshyTownA }));
-    if (meshyTownB.length) b.add(instances.model(MESHY_ASSETS.llTownhouseB, { name: "meshy-townhouses-b", scaleMode: "world", role: "setDressing", castShadow: cast, receiveShadow: true, transforms: meshyTownB }));
-    for (const n of folkIdol.nodes()) b.add(n);
+    if (meshyTownB.length) {
+      const tb = instances.model(MESHY_ASSETS.llTownhouseB, { name: "meshy-townhouses-b", scaleMode: "world", role: "setDressing", castShadow: cast, receiveShadow: true, transforms: meshyTownB });
+      if (deferTier1) deferredTown0Near.push(tb);
+      else b.add(tb);
+    }
+    const fNodes = folkIdol.nodes();
+    if (deferTier1) deferredFolk.push(...fNodes);
+    else for (const n of fNodes) b.add(n);
     // Idol walkers: 16 pooled rigged townsfolk strolling the platform and plaza of the town nearest the tram (render only)
-    if (IDOL_ART && walkersReady()) for (const n of walkerNodes()) b.add(n);
+    if (IDOL_ART && walkersReady()) {
+      const wNodes = walkerNodes();
+      if (deferTier1) deferredWalkers.push(...wNodes);
+      else for (const n of wNodes) b.add(n);
+    }
   }
   b.add(primitives.cylinder({ name: "islands", size: [150, 6, 150], instances: islandTop, instanceColors: islandColors, material: pbr("#ffffff", 0.95), castShadow: false }));
   b.add(primitives.cylinder({ name: "island-rims", size: [146, 3.2, 146], instances: islandRim, material: pbr("#b59a78", 1), castShadow: false }));
@@ -924,7 +971,12 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     }
   }
   SEATS.forEach((_, i) => {
-    for (const t of TEMPERAMENTS) b.add(figureReady(RIDER_FIGURE[t]) ? buildRiggedFigure(`pax-${i}-${t}`, RIDER_FIGURE[t], false) : idolReady(RIDER_KEYS[t]) ? buildIdolPassengerNode(t, `pax-${i}-${t}`, false) : buildPassengerNode(t, `pax-${i}-${t}`, false));
+    for (const t of TEMPERAMENTS) {
+      const hasGlb = figureReady(RIDER_FIGURE[t]) || idolReady(RIDER_KEYS[t]);
+      const paxNode = figureReady(RIDER_FIGURE[t]) ? buildRiggedFigure(`pax-${i}-${t}`, RIDER_FIGURE[t], false) : idolReady(RIDER_KEYS[t]) ? buildIdolPassengerNode(t, `pax-${i}-${t}`, false) : buildPassengerNode(t, `pax-${i}-${t}`, false);
+      if (deferTier1 && hasGlb) deferredPaxByTemp[t].push(paxNode);
+      else b.add(paxNode);
+    }
   });
 
   /* ---- GU47 LT-13 signature: earned sky lanterns + WP-24 warm brass headlamp volumetric cone & wheel-flange spark flipbooks ---- */
@@ -960,14 +1012,40 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
     }
   }), { name: "motes", material: spriteMaterial([1, 0.93, 0.7]) }).runtime({ id: "motes" }));
 
+  if (deferTier1Out) {
+    const pushChunks = (items: readonly unknown[], size: number) => {
+      for (let i = 0; i < items.length; i += size) deferTier1Out.push(items.slice(i, i + size));
+    };
+    // Priority after Frame 1: Town 0 nearby props & folk -> coastal houses -> walkers -> seated riders (1 GLB/batch) -> snow & distant towns
+    pushChunks([...deferredTown0Near, ...deferredFolk.slice(0, 2)], 4);
+    pushChunks(deferredFolk.slice(2), 4);
+    pushChunks(deferredHouses, 3);
+    pushChunks(deferredWalkers, 4);
+    for (const t of TEMPERAMENTS) {
+      if (deferredPaxByTemp[t].length) deferTier1Out.push(deferredPaxByTemp[t]);
+    }
+    pushChunks([...deferredSnowHouses, ...deferredClockTowers], 3);
+    pushChunks([...deferredLandmarks, ...deferredLighthouses, ...deferredCrates], 4);
+  }
   return b;
 }
 
-export function buildWorld(data: SimData, look: "bands" | "original" = LOOK, options?: { readonly probes?: boolean }): World {
+export function buildWorld(data: SimData, look: "bands" | "original" = LOOK, options?: { readonly probes?: boolean; readonly deferTier1?: boolean }): World {
   const tex = getTownTextures();
   const includeProbes = options?.probes ?? !FX.has("noprobes");
+  const deferTier1 = options?.deferTier1 === true;
   const cache = new Map<SceneLook, Scene>();
-  const sceneFor = (l: SceneLook): Scene => { let sc = cache.get(l); if (!sc) cache.set(l, sc = buildScene(data, l, tex, includeProbes)); return sc; };
+  const deferredByLook = new Map<SceneLook, unknown[][]>();
+  const sceneFor = (l: SceneLook): Scene => {
+    let sc = cache.get(l);
+    if (!sc) {
+      const batches: unknown[][] | undefined = deferTier1 ? [] : undefined;
+      sc = buildScene(data, l, tex, includeProbes, batches);
+      cache.set(l, sc);
+      if (batches) deferredByLook.set(l, batches);
+    }
+    return sc;
+  };
   const first: SceneLook = look === "original" ? "day" : bandFor(0, "day", PINNED_BAND);
   const nightLook: SceneLook = look === "original" ? "night" : bandFor(0, "night", PINNED_BAND);
   return {
@@ -975,7 +1053,7 @@ export function buildWorld(data: SimData, look: "bands" | "original" = LOOK, opt
     get nightScene() { return sceneFor(nightLook); },
     look,
     sceneFor,
-    bind: (app, d, startNight = false) => bindRuntime(app, d, sceneFor, look, startNight)
+    bind: (app, d, startNight = false) => bindRuntime(app, d, sceneFor, look, startNight, deferredByLook)
   };
 }
 
@@ -995,7 +1073,14 @@ export function dockForward(data: SimData, leg: number, distance: number): V3 {
   return [dx / l, dy / l, dz / l];
 }
 
-function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) => Scene, look: "bands" | "original", startNight: boolean): WorldRuntime {
+function bindRuntime(
+  app: AuraApp,
+  data: SimData,
+  sceneFor: (look: SceneLook) => Scene,
+  look: "bands" | "original",
+  startNight: boolean,
+  deferredByLook?: ReadonlyMap<SceneLook, unknown[][]>
+): WorldRuntime {
   const maybeCamera = app.camera;
   if (!maybeCamera) throw new Error("last-train-port: the app exposes no camera controller");
   const cam: NonNullable<typeof maybeCamera> = maybeCamera;
@@ -1003,6 +1088,62 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
   const handles = new Map<string, Handle>();
   const seenIds = new Set<string>();
   const node = (id: string): Handle => { seenIds.add(id); let h = handles.get(id); if (!h) handles.set(id, h = app.nodes.require(id)); return h; };
+  const optNode = (id: string): Handle | undefined => {
+    let h = handles.get(id);
+    if (!h) {
+      const found = app.nodes.get?.(id);
+      if (found) { seenIds.add(id); handles.set(id, (h = found)); }
+    }
+    return h;
+  };
+  const noopHandle = { setPosition() { return noopHandle; }, setRotation() { return noopHandle; }, setVisible() { return noopHandle; }, setAnimation() { return noopHandle; }, setAnimationPose() { return noopHandle; } } as unknown as Handle;
+  const walkerNode = (id: string): Handle => optNode(id) ?? noopHandle;
+  let streamGen = 0;
+  let tier1Enabled = false;
+  const currentSceneLook = (): SceneLook => (shownBand !== null ? shownBand : shownNight ? "night" : "day");
+  const startStreamForLook = (sceneLook: SceneLook): void => {
+    if (!tier1Enabled || !deferredByLook) return;
+    const batches = deferredByLook.get(sceneLook);
+    const addNode = app.nodes.add?.bind(app.nodes);
+    if (!addNode || !batches || batches.length === 0) return;
+    const gen = ++streamGen;
+    void (async () => {
+      const yieldBatch = () => new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const t = setTimeout(finish, 120);
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, 40));
+        } else {
+          clearTimeout(t);
+          setTimeout(finish, 40);
+        }
+      });
+      await yieldBatch();
+      for (let bi = 0; bi < batches.length; bi++) {
+        if (gen !== streamGen) return;
+        for (const n of batches[bi]!) {
+          if (gen !== streamGen) return;
+          try { addNode(n as never); } catch { /* node optional / already mounted */ }
+        }
+        walkerClips.fill(null);
+        if (bi + 1 < batches.length) await yieldBatch();
+      }
+      if (gen === streamGen && !FX.has("nohdri")) {
+        await yieldBatch();
+        if (gen === streamGen) {
+          try {
+            if (sceneLook === "day" || sceneLook === "night") {
+              app.lighting?.setEnvironment?.(ASSETS.skyHdr, { intensity: sceneLook === "night" ? 0.2 : 0.8, background: false, crossfadeSeconds: 0.4 });
+            } else {
+              const row = BANDS[sceneLook];
+              app.lighting?.setEnvironment?.(BAND_HDRI[row.hdri], { intensity: row.envIntensity, rotationDeg: (envRotationRad(row) * 180) / Math.PI, background: false, crossfadeSeconds: 0.4 });
+            }
+          } catch { /* optional */ }
+        }
+      }
+    })();
+  };
   const towns = data.tables.towns;
   /** Idol walkers: station frames per town and the clip each pooled slot plays (cleared when a band swap remounts). */
   const walkerFrames = towns.map((_, i) => townFrame(data, i));
@@ -1027,6 +1168,7 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
     motes = spriteHandle(node("motes"));
     rain = node("rain");
     weatherWasOn = true;
+    startStreamForLook(currentSceneLook());
   };
   const rpos = new Float32Array(RAIN_COUNT * 12), rfade = new Float32Array(RAIN_COUNT * 4), ruv = new Float32Array(RAIN_COUNT * 8);
   let shownNight = startNight ? 1 : 0;
@@ -1105,7 +1247,7 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
     if (Math.abs(nightLevel - night) < 0.01) nightLevel = night;
 
     const here = sampleRoute(data.route, sim.leg, sim.distance);
-    if (IDOL_ART && walkersReady()) placeWalkers(node, walkerFrames, here.x, here.z, seconds, walkerClips);
+    if (IDOL_ART && walkersReady()) placeWalkers(walkerNode, walkerFrames, here.x, here.z, seconds, walkerClips);
     /* GU47 LT-15: rider counter-lean with a 0.25 s lag and a 1.5 cm tram bob (band look only; reduced motion 30%) */
     const rm = options.reducedMotion === true;
     const riderLean = shownBand !== null ? riders.step(sim.roll, dt, rm) : 0;
@@ -1159,7 +1301,8 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
     SEATS.forEach((seat, i) => {
       const trip = sim.trips.find((t) => t.seat === i);
       for (const t of TEMPERAMENTS) {
-        const h = node(`pax-${i}-${t}`);
+        const h = optNode(`pax-${i}-${t}`);
+        if (!h) continue;
         const rigged = figureReady(RIDER_FIGURE[t]);
         const driver = rigged ? figureDriver(RIDER_FIGURE[t]) : undefined;
         const on = seated.has(i) && trip?.temperament === t && (!rigged || driver !== undefined);
@@ -1174,7 +1317,7 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
           h.setRotation(paxEuler[0], paxEuler[1], paxEuler[2]);
           const sway = Math.max(-0.22, Math.min(0.22, accelSmooth * 0.05)) * (seat[0] < 0 ? -1 : 1) * (rm ? 0.3 : 1);
           const posed = seatAnims[i]!.update(dt, seatedRiderInput({ kind: t, seat: i, t: seconds, sway, pitch: sp.pitch, gaze: sp.yawOffset }), `${t}-${trip?.id ?? i}`, 0.16);
-          node(figureBodyId(`pax-${i}-${t}`)).setAnimationPose(driver.pose(posed) as never);
+          optNode(figureBodyId(`pax-${i}-${t}`))?.setAnimationPose(driver.pose(posed) as never);
         } else if (on) {
           if (shownBand !== null) {
             const sp = seatedRiderPose(i, seat[0], t, seconds, riderLean, rm);
@@ -1447,7 +1590,11 @@ function bindRuntime(app: AuraApp, data: SimData, sceneFor: (look: SceneLook) =>
     skipShot() { shots.skip(); },
     qaCrops(aspect: number) { return lamplightCrops(shownPose, aspect, platformLightPositions(data, cropTown), cropHeadlamp); },
     get lanterns() { return { aloft: lanternSky.aloft(), released: lanternSky.released }; },
-    syncBand(sim: SimState) { forceSwap = true; update(sim, lastSeconds); }
+    syncBand(sim: SimState) { forceSwap = true; update(sim, lastSeconds); },
+    startTier1Streaming() {
+      tier1Enabled = true;
+      startStreamForLook(currentSceneLook());
+    }
   };
 }
 

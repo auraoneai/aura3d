@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { build } from "esbuild";
+import { build as viteBuild } from "vite";
 import { describe, expect, it } from "vitest";
 import { auraConsumer } from "../../../tools/packed-consumer-check/r187-profiles.js";
 import {
@@ -22,43 +22,56 @@ const CUBE_STARTUP_TARGET_BYTES = 50 * 1024;
 
 describe("WP-3b: @aura3d/engine cube barrel tree-shaking", () => {
   it("bundles exact r187-profiles auraConsumer('cube') with <= 50 KB gz startup, 0 WASM, <= 7 chunks, and 0 rendering/HDRI bytes", async () => {
+    // Rollup/Vite (used by create-aura3d & production browser builds) tree-shakes `export * as`
+    // namespaces per member; stock esbuild retains whole namespaces on member access (evanw/esbuild#1737).
     const outDir = mkdtempSync(join(tmpdir(), "aura-cube-treeshake-"));
     try {
-      const source = auraConsumer("cube");
-      const result = await build({
-        stdin: {
-          contents: source,
-          resolveDir: REPO_ROOT,
-          loader: "ts",
-          sourcefile: "cube-consumer.ts"
+      const entryFile = join(outDir, "cube-consumer.ts");
+      const distDir = join(outDir, "dist");
+      writeFileSync(entryFile, auraConsumer("cube"), "utf8");
+      const builtPublicEntry = join(REPO_ROOT, "dist", "engine", "public", "index.js");
+      const built = await viteBuild({
+        root: outDir,
+        logLevel: "silent",
+        resolve: {
+          alias: [{ find: /^@aura3d\/engine$/, replacement: builtPublicEntry }]
         },
-        outdir: outDir,
-        bundle: true,
-        format: "esm",
-        platform: "browser",
-        target: "es2022",
-        splitting: true,
-        minify: true,
-        treeShaking: true,
-        metafile: true,
-        tsconfig: join(REPO_ROOT, "tsconfig.base.json"),
-        external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/*"],
-        logLevel: "silent"
+        build: {
+          outDir: distDir,
+          emptyOutDir: true,
+          minify: "esbuild",
+          rollupOptions: {
+            input: entryFile,
+            treeshake: true,
+            external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/generators"],
+            output: {
+              entryFileNames: "cube.mjs",
+              chunkFileNames: "chunk-[name]-[hash].mjs"
+            }
+          }
+        }
       });
+      const rollOutput = Array.isArray(built) ? built[0] : built;
+      const chunks = rollOutput && "output" in rollOutput ? rollOutput.output : [];
+      type RollupChunk = Extract<(typeof chunks)[number], { readonly type: "chunk" }>;
+      const chunkMap = new Map<string, RollupChunk>();
+      let entryChunk: RollupChunk | undefined;
+      for (const item of chunks) {
+        if (item.type === "chunk") {
+          chunkMap.set(item.fileName, item);
+          if (item.isEntry) entryChunk = item;
+        }
+      }
+      expect(entryChunk).toBeTruthy();
 
-      const outputs = result.metafile!.outputs;
-      const entryPath = Object.keys(outputs).find((key) => outputs[key]!.entryPoint === "cube-consumer.ts");
-      expect(entryPath).toBeTruthy();
-
-      const startupPaths = new Set<string>();
-      const queue = [entryPath!];
+      const startupNames = new Set<string>();
+      const queue = [entryChunk!.fileName];
       while (queue.length > 0) {
         const current = queue.pop()!;
-        if (startupPaths.has(current)) continue;
-        startupPaths.add(current);
-        for (const imp of outputs[current]?.imports ?? []) {
-          if (imp.kind !== "dynamic-import" && !imp.external) queue.push(imp.path);
-        }
+        if (startupNames.has(current)) continue;
+        startupNames.add(current);
+        const ch = chunkMap.get(current);
+        for (const imp of ch?.imports ?? []) queue.push(imp);
       }
 
       let startupJsGzip = 0;
@@ -67,33 +80,35 @@ describe("WP-3b: @aura3d/engine cube barrel tree-shaking", () => {
       const renderingInputs: string[] = [];
       const assetsInputs: string[] = [];
 
-      for (const outPath of startupPaths) {
-        const bytes = readFileSync(outPath);
-        const gz = gzipSync(bytes, { level: 9 }).length;
-        if (outPath.endsWith(".wasm")) {
-          startupWasmGzip += gz;
-        } else {
-          startupJsGzip += gz;
-          const text = bytes.toString("utf8");
-          if (/neutralEmbedded|softboxEmbedded/.test(text)) hasEmbeddedHdri = true;
+      for (const fileName of readdirSync(distDir)) {
+        if (fileName.endsWith(".wasm")) {
+          startupWasmGzip += gzipSync(readFileSync(join(distDir, fileName)), { level: 9 }).length;
         }
-        for (const input of Object.keys(outputs[outPath]?.inputs ?? {})) {
-          if (input.startsWith("packages/rendering/")) renderingInputs.push(input);
-          if (input.startsWith("packages/assets/")) assetsInputs.push(input);
+      }
+      for (const name of startupNames) {
+        const bytes = readFileSync(join(distDir, name));
+        startupJsGzip += gzipSync(bytes, { level: 9 }).length;
+        const text = bytes.toString("utf8");
+        if (/neutralEmbedded|softboxEmbedded/.test(text)) hasEmbeddedHdri = true;
+        const ch = chunkMap.get(name);
+        for (const modId of Object.keys(ch?.modules ?? {})) {
+          const norm = modId.replaceAll("\\", "/");
+          if (norm.includes("/dist/rendering/") || norm.includes("/packages/rendering/")) renderingInputs.push(norm);
+          if (norm.includes("/dist/assets/") || norm.includes("/packages/assets/")) assetsInputs.push(norm);
         }
       }
 
       expect(startupWasmGzip).toBe(0);
       expect(startupJsGzip + startupWasmGzip).toBeLessThanOrEqual(THREE_CUBE_GZIP_BYTES);
       expect(startupJsGzip + startupWasmGzip).toBeLessThanOrEqual(CUBE_STARTUP_TARGET_BYTES);
-      expect(startupPaths.size).toBeLessThanOrEqual(7); // <= 8 HTTP requests including HTML
+      expect(startupNames.size).toBeLessThanOrEqual(7); // <= 8 HTTP requests including HTML
       expect(hasEmbeddedHdri).toBe(false);
       expect(renderingInputs).toEqual([]);
       expect(assetsInputs).toEqual([]);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, 120_000);
 
   it("preserves scene(), material.basic(), material.pbr(), and environments.none() runtime behavior", () => {
     const basicMat = material.basic({ color: "#d86a3a" });

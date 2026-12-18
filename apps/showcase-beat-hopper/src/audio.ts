@@ -15,6 +15,7 @@
  * and its downbeat offset and tempo are not guaranteed. The ElevenLabs bed (`music-title`) plays only on the splash and
  * game-over cards, where no sim beat exists, and fades out the moment a run starts.
  */
+import { audio } from "@aura3d/engine";
 import { createCueBank, noteFrom, type CueSpec, type SynthContext, type SynthCueBank } from "@aura3d/engine/audio";
 import { allSampleIds, createSampleBank, packBase, sampleIds, type SampleBank, type SampleCue, type SampleLoopHandle, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 import { CONFIG, type Phase, type Pose } from "./sim";
@@ -148,6 +149,29 @@ export class BeatHopperSound {
   private analyser: AnalyserNode | null = null;
   private fftBins: Uint8Array<ArrayBuffer> | null = null;
   private smoothedBands: [number, number, number, number] = [0.25, 0.25, 0.25, 0.25];
+  // Aura3D 6.4.1 `audio.graph` — procedural MetaSounds rhythm synth DSP node triggered on beats & hops
+  private readonly rhythmSynthGraph = audio.graph({
+    preset: "pluck",
+    frequency: 261.63,
+    rt60: 1.4,
+    gain: 0.62
+  });
+  private readonly dspBlock = new Float32Array(128);
+  private dspPulseEnergy = 0;
+
+  private triggerRhythmGraph(frequencyHz: number, drive = 2.1): void {
+    this.rhythmSynthGraph.setParam("osc", "frequency", frequencyHz);
+    this.rhythmSynthGraph.setParam("fold", "drive", drive);
+    this.rhythmSynthGraph.triggerGate("env", true);
+    this.rhythmSynthGraph.renderBlock(this.dspBlock);
+    let peak = 0;
+    for (let i = 0; i < this.dspBlock.length; i++) {
+      const a = Math.abs(this.dspBlock[i]!);
+      if (a > peak) peak = a;
+    }
+    this.dspPulseEnergy = Math.min(1, Math.max(this.dspPulseEnergy * 0.65, peak));
+    this.rhythmSynthGraph.triggerGate("env", false);
+  }
 
   constructor(options: { context?: SynthContext; fetchBytes?: (url: string) => Promise<ArrayBuffer>; samples?: boolean } = {}) {
     this.bank = createCueBank<BeatSound>({ cues: CUES, noiseSeed: 0x51a7b3, muteKey: false, ...(options.context ? { context: options.context } : {}) });
@@ -228,9 +252,11 @@ export class BeatHopperSound {
       } catch { /* analyser optional */ }
     }
     for (let i = 0; i < 4; i++) {
-      const target = live ? Math.min(1, live[i]! * 0.62 + synth[i]! * 0.52) : synth[i]!;
+      const dspBoost = i >= 1 ? this.dspPulseEnergy * 0.14 : this.dspPulseEnergy * 0.08;
+      const target = live ? Math.min(1, live[i]! * 0.62 + synth[i]! * 0.52 + dspBoost) : Math.min(1, synth[i]! + dspBoost);
       this.smoothedBands[i] = this.smoothedBands[i]! * 0.42 + target * 0.58;
     }
+    this.dspPulseEnergy *= 0.88;
     return [this.smoothedBands[0], this.smoothedBands[1], this.smoothedBands[2], this.smoothedBands[3]];
   }
   play(sound: BeatSound, level = 0): void {
@@ -258,7 +284,13 @@ export class BeatHopperSound {
    * step per elapsed sim beat. Restart (beat going backwards) re-arms the scheduler without scheduling a burst.
    */
   onFrame(prev: FrameState | null, next: FrameState): void {
-    for (const event of diffSounds(prev, next)) this.play(event.sound, event.level);
+    for (const event of diffSounds(prev, next)) {
+      this.play(event.sound, event.level);
+      if (event.sound === "hop") this.triggerRhythmGraph(392, 2.0);
+      else if (event.sound === "perfect") this.triggerRhythmGraph(ladder(event.level), 2.8);
+      else if (event.sound === "good") this.triggerRhythmGraph(ladder(event.level) * 0.75, 2.2);
+      else if (event.sound === "milestone") this.triggerRhythmGraph(note(12), 3.2);
+    }
     this.lastCombo = next.combo;
     const title = next.phase === "splash" || next.phase === "gameOver";
     if (title !== this.titleOn) {
@@ -273,6 +305,10 @@ export class BeatHopperSound {
     if (next.phase !== "playing" && next.phase !== "bursting") {
       this.lastBeat = next.beatIndex;
       return;
+    }
+    if (next.beatIndex > this.lastBeat) {
+      const step = ((next.beatIndex % 8) + 8) % 8;
+      this.triggerRhythmGraph(note(ARP_STEPS[step] as number), 1.9 + Math.min(1.2, next.mult * 0.2));
     }
     const ctx = this.bank.context;
     if (!ctx || !this.bank.running) {

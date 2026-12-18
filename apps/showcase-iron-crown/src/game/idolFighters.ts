@@ -224,6 +224,9 @@ export interface IdolPoseState extends GladiatorPoseState {
    * opponent's body surface. Attacks lunge the body toward it so the strike lands on the opponent at the hit frame.
    */
   readonly reachTo?: number;
+  /** Subtle ARKit-52 faceRig head battle-expression pitch/yaw accent (radians). */
+  readonly faceHeadPitch?: number;
+  readonly faceHeadYaw?: number;
 }
 
 /** `?icmocap=0` drives the Idol fighters from the old procedural joint pose instead of the motion-captured clips. */
@@ -266,6 +269,12 @@ export function idolFighterPose(skel: IdolSkeleton, fighter: FighterId, state: I
     blend
   );
   let drive = mocapDrive(skel, sample, fighterArmElevation(fighter), FIGHTER_SPINE_BEND[fighter] ?? Infinity, FIGHTER_ARM_BACK[fighter] ?? Infinity);
+  if (state.faceHeadPitch || state.faceHeadYaw) {
+    drive = {
+      ...drive,
+      head: qMul(drive.head, qEulerZYX([state.faceHeadPitch ?? 0, state.faceHeadYaw ?? 0, 0]))
+    };
+  }
   const lunge = strikeLunge(skel, fighter, state);
   if (lunge > 0) {
     const b = idolBind(skel);

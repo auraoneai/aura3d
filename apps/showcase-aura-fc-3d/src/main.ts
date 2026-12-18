@@ -34,6 +34,7 @@ import { halfPitchWarmPose, warmStadiumMotion, type WarmHalf } from "./game/stad
 import { fitCameraToAspect, stadiumWarmPose, broadcastPose, originalBroadcastPose, hybridBroadcastPose, introRailPose, replayPose, fullTimeOrbitPose, INTRO_RAIL_S } from "./game/camera";
 import { createReplayBuffer, type ReplayFrame, type ReplayPlayback } from "./game/replay";
 import { bindScoreboardText, shownScore } from "./game/scoreboard3d";
+import { FcV64Runtime, bindFcGpuBanner, snapFcVsm } from "./game/fcV64";
 import { loadSave } from "./game/save";
 import { resolveAthlete, applyAthleteKit, poseAthlete, skinFor, teamKitForId, type AthleteRig } from "./game/rig";
 import { createHud, clubFor } from "./game/hud";
@@ -202,6 +203,8 @@ function boot(): void {
   let world = resolveWorld(app);
   // FC47-H1: the gantry screen's SDF score reel (re-bound after each venue rebuild)
   let scoreReel = bindScoreboardText(app);
+  let gpuBanner = bindFcGpuBanner(app);
+  const fcV64 = new FcV64Runtime();
   let reelShown: ReadonlySet<string> = new Set();
   const rigs = new Map<string, AthleteRig>();
   for (const id of ATHLETE_IDS) rigs.set(id, resolveAthlete(app, id));
@@ -272,6 +275,7 @@ function boot(): void {
       registerFcVfxPack((app as any).effects, venue, vfxOpts);
       world = resolveWorld(app);
       scoreReel = bindScoreboardText(app);
+      gpuBanner = bindFcGpuBanner(app);
       for (const id of ATHLETE_IDS) rigs.set(id, resolveAthlete(app, id));
       // the rebuilt venue remounts every model and swaps the look / IBL: re-settle its programs and texture uploads
       void warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 12 }).catch(reportProgramFailure).then(async (r) => {
@@ -580,6 +584,7 @@ function boot(): void {
       : [fit.eye[0] + impactShakeOffset[0], fit.eye[1] + impactShakeOffset[1], fit.eye[2] + impactShakeOffset[2]];
     const posedFov = qaFrozen ? fit.fov : clamp(fit.fov + impactFovDelta, 24, 78);
     (app as any).camera?.setPose?.({ position: posedEye, target: cam.target, fov: posedFov }, cut ? { cut: true } : undefined);
+    snapFcVsm(posedEye);
   }
   function hasUserInput(): boolean {
     return inputFrame.move[0] !== 0 || inputFrame.move[1] !== 0 || inputFrame.passShort || inputFrame.passDriven || inputFrame.shootHeld || inputFrame.switchPlayer;
@@ -855,6 +860,13 @@ function boot(): void {
         while (stepAcc >= SIM_DT - 1e-9) {
           stepAcc -= SIM_DT;
           for (const ev of sim.step(SIM_DT, inputFrame)) events.push(ev);
+          const awayLead = sim.state.players.find((pl) => pl.team === 1 && !pl.isKeeper);
+          const awayBits =
+            (awayLead && awayLead.vx < -0.5 ? 1 : 0) |
+            (awayLead && awayLead.vx > 0.5 ? 2 : 0) |
+            (awayLead && awayLead.vz < -0.5 ? 4 : 0) |
+            (awayLead && awayLead.vz > 0.5 ? 8 : 0);
+          fcV64.stepRollback(inputFrame, awayBits, SIM_DT * 1000, now * 1000);
           presenter.afterStep();
           clearEdges();
         }
@@ -899,6 +911,7 @@ function boot(): void {
 
       /* ---- render athletes ---- */
       const t = now;
+      fcV64.stepLocomotion(shownPlayers, dt);
       const seen = new Set<string>();
       for (const p of shownPlayers) {
         const rig = rigs.get(p.id);
@@ -977,6 +990,7 @@ function boot(): void {
       /* ---- HUD ---- */
       const home = clubFor(modes.cfg?.homeClub ?? modes.studio.club);
       const away = clubFor(modes.cfg?.awayClub ?? "iron");
+      gpuBanner.update(home.short, away.short, s.score, s.clock);
       hud.update(s, {
         home, away,
         tag: !appReady ? "Loading 3D Stadium & Athletes..." : (ctx.tag ?? modes.cfg?.circuitTag),
@@ -1052,6 +1066,10 @@ function boot(): void {
         winner: s.winner,
         cameraMode: cam.mode,
         inWorldScore: shownScore(reelShown),
+        v64: {
+          ...fcV64.telemetry(),
+          gpuBanner: gpuBanner.telemetry()
+        },
         broadcast: { introPlayed, cuts: camCuts, replay: replay ? { from: replay.plan.from, to: replay.plan.to, duration: replay.plan.duration, elapsed: replay.elapsed } : null, replayBufferSpan: replayBuf.span() },
         camera: { position: [...cam.shownEye], target: [...cam.target], fov: cam.shownFov, authoredFov: cam.fov },
         goalpostsInView: {
@@ -1309,6 +1327,7 @@ function boot(): void {
       if (canvas) canvas.dataset.ready = "true";
       const home = clubFor(modes.cfg?.homeClub ?? modes.studio.club);
       const away = clubFor(modes.cfg?.awayClub ?? "iron");
+      gpuBanner.update(home.short, away.short, sim.state.score, sim.state.clock);
       hud.banner(`${home.name} vs ${away.name}`, 2400, "gold");
     });
 }

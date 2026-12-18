@@ -890,14 +890,48 @@ struct MistVarying {
   });
 }
 
-export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly motionOk?: boolean } = {}): ReturnType<typeof scene> {
+export interface GridDispatchTier1Out {
+  readonly batches: unknown[][];
+  readonly fleetCars: Partial<Record<PlayableCarId, unknown>>;
+  deferredEnv?: { readonly texture: (typeof SKY_HDRI)[keyof typeof SKY_HDRI]; readonly intensity: number; readonly rotationDeg: number };
+}
+
+export function buildGridDispatchScene(
+  weather: WeatherPreset,
+  opts: { readonly motionOk?: boolean; readonly activeCar?: PlayableCarId; readonly deferTier1Out?: GridDispatchTier1Out } = {}
+): ReturnType<typeof scene> {
   const w = WEATHER[weather];
   const look = SKY_LOOKS[weather];
+  const defer = opts.deferTier1Out;
+  const activeCar: PlayableCarId = opts.activeCar ?? PLAYABLE_IDS[0]!;
+  const deferredLandmarks: unknown[] = [];
+  const deferredTrees: unknown[] = [];
+  const deferredParked: unknown[] = [];
+  const deferredSigns: unknown[] = [];
+  const deferredPassenger: unknown[] = [];
+  const deferredTraffic: unknown[] = [];
+  const deferredRivals: unknown[] = [];
+  const deferredWalkers: unknown[] = [];
+  const deferredFleet: unknown[] = [];
+  const initialRig = defer
+    ? [
+        environments.neutral({ name: `grid ibl ${look.hdri.id}`, intensity: look.hdri.intensity }),
+        lights.hemisphere({ name: "grid hemisphere", skyColor: look.hemisphere.sky, groundColor: look.hemisphere.ground, intensity: look.hemisphere.intensity }),
+        lights.directional({ name: "grid key light", color: look.key.color, intensity: look.key.intensity, position: keyLightPosition(look), target: [0, 0, 0], shadow: KEY_SHADOW })
+      ]
+    : [...skyRig(look)];
+  if (defer) {
+    defer.deferredEnv = {
+      texture: SKY_HDRI[HDRI_BY_ID[look.hdri.id]],
+      intensity: look.hdri.intensity,
+      rotationDeg: look.hdri.rotationDeg
+    };
+  }
   const s = scene()
     .background(w.sky)
     .camera(camera.perspective({ ...labCameraOptions(readLabFlags(), "reversed"), fov: SCENE_CAM_FOV_DEG, near: 0.25, far: 620, position: SCENE_CAM_POS, target: SCENE_CAM_TARGET }))
     // No ambient light: the sky's HDRI fills the shadows, and an extra ambient blew out the white hero car (C14).
-    .addMany([...skyRig(look)])
+    .addMany(initialRig)
     .add(marineHaze(look))
     .addMany([...godRayNodes(look)])
     .addMany([...drizzleNodes(look, opts.motionOk ?? true), ...wetReflectionNodes(look)])
@@ -948,13 +982,16 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
   // International-Orange suspension bridge towers + parabolic catenary span, Embarcadero Ferry clocktower, and Coit fluted tower.
   const BRIDGE_Z = -315;
   const BRIDGE_TOWER_X = 88;
+  const pyramidNode = buildIdolPyramidTowerNode([44, 0, -210]);
+  const ferryNode = buildIdolFerryTerminalNode([0, 0, -268]);
+  if (defer) deferredLandmarks.push(pyramidNode, ferryNode);
   s.addMany([
-    buildIdolPyramidTowerNode([44, 0, -210]),
+    ...(defer ? [] : [pyramidNode]),
     buildSkylineTowerNode("glass", "sf-glass-landmark", look, [-70, 0, -235], 110),
     buildSuspensionBridgeTowerNode("sf-bridge-tower-l", [-BRIDGE_TOWER_X, 0, BRIDGE_Z], Math.PI / 2),
     buildSuspensionBridgeTowerNode("sf-bridge-tower-r", [BRIDGE_TOWER_X, 0, BRIDGE_Z], -Math.PI / 2),
     buildSuspensionBridgeSpanNode([0, 30.2, BRIDGE_Z], BRIDGE_TOWER_X),
-    buildIdolFerryTerminalNode([0, 0, -268]),
+    ...(defer ? [] : [ferryNode]),
     buildCoitTowerLandmarkNode(look, [-48, 0, -222])
   ]);
 
@@ -987,7 +1024,11 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
     instances.custom(streetLampGlobeGeometrySpec(), { name: "sf-lamp-globes", material: lampMat, castShadow: false, receiveShadow: false, transforms: pool(LAMP_PAIRS * 2) }).runtime(game.runtimeNode("sf-lamp-globes")),
     instances.custom(curbBollardGeometrySpec(), { name: "sf-curb-bollards", material: INSTANCED_STREET_MATERIALS.castIronPole, castShadow: false, receiveShadow: false, transforms: pool(INTERSECTION_COUNT * CURB_BOLLARD_OFFSETS.length) }).runtime(game.runtimeNode("sf-curb-bollards")),
     // Idol wow pass: one instanced Idol plane tree (trunk + leaf canopy) per sidewalk tree; the procedural crown pool stays mounted but hidden.
-    buildIdolStreetTreePool(pool(LAMP_PAIRS * 2)).runtime(game.runtimeNode("sf-tree-trunks")),
+    ...(() => {
+      const trees = buildIdolStreetTreePool(pool(LAMP_PAIRS * 2)).runtime(game.runtimeNode("sf-tree-trunks"));
+      if (defer) { deferredTrees.push(trees); return []; }
+      return [trees];
+    })(),
     instances.custom(streetTreeCrownGeometrySpec(), {
       name: "sf-tree-crowns",
       material: INSTANCED_STREET_MATERIALS.treeFoliage,
@@ -1116,11 +1157,13 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
   s.addMany([
     instances.box({ name: "sf-catenary-wires", size: CATENARY.wire, material: wireMat, castShadow: false, receiveShadow: false, transforms: pool(CATENARY.wiresX.length) }).runtime(game.runtimeNode("sf-catenary-wires")),
     instances.box({ name: "sf-catenary-spans", size: CATENARY.span, material: wireMat, castShadow: false, receiveShadow: false, transforms: pool(LAMP_PAIRS) }).runtime(game.runtimeNode("sf-catenary-spans")),
-    ...PARKED.map((p, k) => {
+    ...PARKED.flatMap((p, k) => {
       const count = INTERSECTION_COUNT * p.slots.length;
       // Idol wow pass: instanced Idol pearl sedan / white hatch, tinted per instance by the same palette.
-      return buildIdolParkedPool(k, count, Array.from({ length: count }, (_, idx) => parkedPalette[(idx + k * 2) % parkedPalette.length]!), pool)
+      const node = buildIdolParkedPool(k, count, Array.from({ length: count }, (_, idx) => parkedPalette[(idx + k * 2) % parkedPalette.length]!), pool)
         .runtime(game.runtimeNode(`sf-parked-${k}`));
+      if (defer) { deferredParked.push(node); return []; }
+      return [node];
     }),
     instances.box({ name: "sf-sign-plates", size: SIGN.plate, material: material.pbr({ color: SIGN.plateColor, roughness: 0.45, metalness: 0.18, clearcoat: 0, sheen: 0 }), castShadow: false, receiveShadow: false, transforms: pool(INTERSECTION_COUNT) }).runtime(game.runtimeNode("sf-sign-plates")),
     instances.box({ name: "sf-sign-brackets", size: [0.08, 0.36, 0.08], material: INSTANCED_STREET_MATERIALS.gantrySteel, castShadow: false, receiveShadow: false, transforms: pool(INTERSECTION_COUNT) }).runtime(game.runtimeNode("sf-sign-brackets"))
@@ -1129,7 +1172,9 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
   for (let d = 0; d < DISTRICTS.length; d++) {
     for (let slot = 0; slot < SIGN_SLOTS; slot++) {
       const id = signNodeId(d, slot);
-      s.add(text3D(crossStreetName(d), { name: id, size: SIGN.size, depth: 0.02, backend: "sdf", material: signMat }).position(0, -50, 200).runtime(game.runtimeNode(id)));
+      const signNode = text3D(crossStreetName(d), { name: id, size: SIGN.size, depth: 0.02, backend: "sdf", material: signMat }).position(0, -50, 200).runtime(game.runtimeNode(id));
+      if (defer) deferredSigns.push(signNode);
+      else s.add(signNode);
     }
   }
 
@@ -1172,23 +1217,34 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
     primitives.cylinder({ name: "taxi-beacon-core", size: [0.16, 36, 0.16], material: material.emissive({ color: "#ffffff", emissive: "#8ff0e6", emissiveIntensity: 2.4 }), castShadow: false, receiveShadow: false }).position(CURB_BEACON_X, 18, -38).runtime(game.runtimeNode("taxi-beacon-core")),
     // GD-16: sculpted multi-material procedural Urban Commuter Rig grounded on the sidewalk (`y = 0.18`), waving & boarding cleanly.
     // Idol wow pass: rigged Idol commuter (idle / walk clips + a code-driven hail-wave overlay), same kerb transform.
-    buildIdolCommuterNode({
-      id: PASSENGER_NODE,
-      position: [11.35, 0.18, -38],
-      rotation: [0, PASSENGER_YAW, 0]
-    })
+    ...(() => {
+      const pax = buildIdolCommuterNode({
+        id: PASSENGER_NODE,
+        position: [11.35, 0.18, -38],
+        rotation: [0, PASSENGER_YAW, 0]
+      });
+      if (defer) { deferredPassenger.push(pax); return []; }
+      return [pax];
+    })()
   ]);
 
   // 7. Five sculpted playable AV fleet cars + WebGPU-safe spinning 10 Hz roof LiDAR crown + conformal rear LED lightbars.
   s.addMany([
-    ...PLAYABLE_IDS.map((id, i) =>
-      buildIdolPlayableCarNode(id, {
+    ...PLAYABLE_IDS.flatMap((id) => {
+      const isPrimary = id === activeCar;
+      const node = buildIdolPlayableCarNode(id, {
         nodeId: `player-car-${id}`,
-        position: [i === 0 ? 0 : HIDDEN_POS[0], i === 0 ? 0 : HIDDEN_POS[1], i === 0 ? -0.8 : HIDDEN_POS[2]],
-        scale: i === 0 ? [1, 1, 1] : HIDDEN_SCALE,
-        tags: i === 0 ? ["primarySubject", "primaryVehicle", "player"] : undefined
-      })
-    ),
+        position: [isPrimary ? 0 : HIDDEN_POS[0], isPrimary ? 0 : HIDDEN_POS[1], isPrimary ? -0.8 : HIDDEN_POS[2]],
+        scale: isPrimary ? [1, 1, 1] : HIDDEN_SCALE,
+        tags: isPrimary ? ["primarySubject", "primaryVehicle", "player"] : undefined
+      });
+      if (defer && !isPrimary) {
+        defer.fleetCars[id] = node;
+        deferredFleet.push(node);
+        return [];
+      }
+      return [node];
+    }),
     geometry
       .custom(podSensorHousingGeometrySpec(), {
         name: "pod-sensor-housing",
@@ -1214,15 +1270,37 @@ export function buildGridDispatchScene(weather: WeatherPreset, opts: { readonly 
     // Idol wow pass: spinning road wheels for every Idol body (one instanced draw, placed per frame in main.ts)
     wheelPoolNode(pool),
     // Idol wow pass: 12 rigged sidewalk walkers (walk / idle clips), placed per frame in main.ts
-    ...walkerNodes()
+    ...(() => {
+      const walkers = walkerNodes();
+      if (defer) { deferredWalkers.push(...walkers); return []; }
+      return walkers;
+    })()
   ]);
 
   // 8. Five sculpted AI rivals (including SF Powell-Mason Cable Car) and ten traffic cars across 6 SF traffic classes.
   RIVALS.forEach((r, k) => {
-    s.add(buildIdolRivalCarNode(k, [r.laneX, 0, r.z]));
+    const node = buildIdolRivalCarNode(k, [r.laneX, 0, r.z]);
+    if (defer) deferredRivals.push(node);
+    else s.add(node);
   });
   TRAFFIC_SPECS.forEach((t, i) => {
-    s.add(buildIdolTrafficCarNode(i, t.asset, [0, 0, -80]));
+    const node = buildIdolTrafficCarNode(i, t.asset, [0, 0, -80]);
+    // Keep slot 9 (the oncoming box truck visible on Frame 1) in Tier 0; stream all other traffic in Tier 1.
+    if (defer && i !== TRAFFIC_SPECS.length - 1) deferredTraffic.push(node);
+    else s.add(node);
   });
+  if (defer) {
+    const pushChunks = (items: readonly unknown[], size: number) => {
+      for (let i = 0; i < items.length; i += size) defer.batches.push(items.slice(i, i + size));
+    };
+    // Stream in priority order: kerb passenger + street traffic & trees -> rivals & parked cars -> landmarks & walkers -> signs & alternate fleet cars
+    pushChunks([...deferredPassenger, ...deferredTraffic.slice(0, 3), ...deferredTrees], 4);
+    pushChunks(deferredTraffic.slice(3), 3);
+    pushChunks([...deferredRivals, ...deferredParked], 3);
+    pushChunks(deferredLandmarks, 2);
+    pushChunks(deferredWalkers, 3);
+    if (deferredSigns.length) defer.batches.push(deferredSigns);
+    pushChunks(deferredFleet, 2);
+  }
   return s;
 }

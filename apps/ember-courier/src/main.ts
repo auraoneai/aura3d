@@ -3,7 +3,9 @@ import { createAnimationController, createFixedStepLoop, world, type AuraVec3 } 
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
-import { buildRelayAnamorphicFlare, buildStage, portraitAim, portraitEye, relays } from "./stage";
+import {
+  buildRelayAnamorphicFlare, buildStage, createFreightDeckNavMesh, createHarborAcoustics, createHarborVsm, portraitAim, portraitEye, relays
+} from "./stage";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const viewport = element("viewport");
@@ -24,20 +26,175 @@ const state = {
 };
 Object.assign(window, { __auraShowcase: state, __a3dWowRuntime: state });
 
+function createHarborSpatialAudio(acoustics: ReturnType<typeof createHarborAcoustics>) {
+  let ctx: AudioContext | null = null;
+  let bus: GainNode | null = null;
+  let rainGain: GainNode | null = null;
+
+  function unlock(listenerPos: AuraVec3) {
+    if (ctx || typeof window === "undefined") return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      ctx = new AudioCtx();
+      const ir = acoustics.traceImpulseResponse([0, 2.2, -15], listenerPos, { rayCount: 24, maxBounces: 3, seed: 811 });
+      const rt60 = acoustics.computeEyringRt60({
+        volumeM3: 17 * 8 * 44,
+        surfaces: [
+          { areaM2: 1050, material: "metal" },
+          { areaM2: 240, material: "concrete" }
+        ]
+      });
+      const decay = Math.max(0.45, Math.min(1.9, rt60.rt60MidSeconds));
+      const irLen = Math.max(2048, Math.floor(ctx.sampleRate * decay));
+      const irBuf = ctx.createBuffer(2, irLen, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const d = irBuf.getChannelData(ch);
+        for (const tap of ir.earlyReflections) {
+          const idx = Math.min(irLen - 1, Math.max(0, Math.floor(tap.delaySeconds * ctx.sampleRate)));
+          d[idx] += (tap.energyBands[1] ?? 0.08) * (ch === 0 ? 0.34 : 0.30);
+        }
+        let s = (ch + 1) * 5107;
+        for (let i = 0; i < irLen; i += 1) {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+          d[i] += ((s / 4294967295) * 2 - 1) * Math.exp((-6.8 * i) / irLen) * 0.14;
+        }
+      }
+      const convolver = ctx.createConvolver();
+      convolver.buffer = irBuf;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.34;
+      const dry = ctx.createGain();
+      dry.gain.value = 0.66;
+      bus = ctx.createGain();
+      bus.gain.value = 0.52;
+      bus.connect(dry);
+      bus.connect(convolver);
+      convolver.connect(wet);
+      dry.connect(ctx.destination);
+      wet.connect(ctx.destination);
+
+      // Subtle night coastal rain bed on wet steel deck
+      const nLen = ctx.sampleRate * 2;
+      const nBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+      const nd = nBuf.getChannelData(0);
+      let ns = 31337;
+      for (let i = 0; i < nLen; i += 1) {
+        ns = (Math.imul(ns, 1664525) + 1013904223) >>> 0;
+        nd[i] = (ns / 4294967295) * 2 - 1;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = nBuf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.value = 1450;
+      hp.Q.value = 0.7;
+      rainGain = ctx.createGain();
+      rainGain.gain.value = 0.016;
+      src.connect(hp);
+      hp.connect(rainGain);
+      rainGain.connect(bus);
+      src.start();
+    } catch {
+      ctx = null;
+    }
+  }
+
+  function playDash(sourcePos: AuraVec3, listenerPos: AuraVec3) {
+    unlock(listenerPos);
+    if (!ctx || !bus || ctx.state === "suspended") return;
+    const direct = acoustics.traceDirectPath(sourcePos, listenerPos);
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.16);
+    g.gain.setValueAtTime(0.055 * Math.max(0.3, direct.combinedBands[1]), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = Math.min(900, direct.cutoffHz);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.20);
+  }
+
+  function playRelayLink(gateZ: number, listenerPos: AuraVec3, dronePos: AuraVec3, droneVel: AuraVec3) {
+    unlock(listenerPos);
+    if (!ctx || !bus || ctx.state === "suspended") return;
+    const doppler = acoustics.evaluateDoppler({
+      sourcePosition: dronePos,
+      sourceVelocity: droneVel,
+      listenerPosition: listenerPos,
+      listenerVelocity: [0, 0, 0]
+    });
+    const pitch = Math.max(0.85, Math.min(1.18, doppler.pitchRatio));
+    const now = ctx.currentTime;
+    for (const [offset, freq] of [[0, 520], [0.075, 780]] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq * pitch, now + offset);
+      g.gain.setValueAtTime(0.05, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.28);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.30);
+    }
+    void gateZ;
+  }
+
+  function dispose() {
+    void ctx?.close().catch(() => {});
+    ctx = null;
+    bus = null;
+    rainGain = null;
+  }
+
+  return { unlock, playDash, playRelayLink, dispose };
+}
+
 async function openDeck() {
+  const harborVsm = createHarborVsm();
+  const harborAcoustics = createHarborAcoustics();
+  const harborAudio = createHarborSpatialAudio(harborAcoustics);
+  const deckNavMesh = createFreightDeckNavMesh();
   const game = createGame({
-    id: "ember-courier", target: viewport, scene: buildStage, renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" },
+    id: "ember-courier", target: viewport, scene: () => buildStage(harborVsm), renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" },
     pixelRatio: { max: 1.5 }, output: { toneMapping: "aces", exposure: 1.12, dither: true },
     input: { actions: { forward:["KeyW","ArrowUp"], back:["KeyS","ArrowDown"], left:["KeyA","ArrowLeft"],
       right:["KeyD","ArrowRight"], dash:["Space","ShiftLeft"], restart:["KeyR"] }, bufferMs: 150 },
     touch: { preset: "dpad-2btn", bindings: { "stick.up":"forward", "stick.down":"back", "stick.left":"left", "stick.right":"right", jump:"dash" } }
   });
   const app = game.app;
+  const releaseVsm = app.post?.addPostPass?.(harborVsm.postPass);
   const releaseAnamorphicFlare = app.post?.addPostPass?.(buildRelayAnamorphicFlare());
+  harborVsm.snapOrigin(portraitEye, 0);
   const courier = app.nodes.require("courier");
   const rim = app.nodes.require("courier-rim");
   rim.setLight?.({ direction: [0.613, -0.672, -0.417] });
   const signals = relays.map((_,i) => app.nodes.require("confirmed-"+i));
+  const patrolDroneNode = app.nodes.get("harbor-patrol-drone");
+  // Dynamic ai.navMesh patrol circuit across the freight deck around the relay pylons.
+  const patrolGoals: readonly AuraVec3[] = [
+    [-1.4, 0, -5.5],
+    [1.3, 0, -14.8],
+    [-1.2, 0, -23.8],
+    [1.5, 0, -18.5],
+    [-1.3, 0, -9.8]
+  ];
+  let patrolGoalIdx = 1;
+  const drone = { x: -1.4, y: 2.05, z: -5.5, vx: 0, vz: 0, yaw: Math.PI };
+  let droneWaypoints: readonly (readonly [number, number, number])[] = deckNavMesh.findPath(
+    [drone.x, 0, drone.z],
+    patrolGoals[patrolGoalIdx]!
+  ).path;
+  let droneWpIdx = 0;
   const emberFirefliesNode = app.nodes.get("ember-warm-fireflies");
   const emberLeavesNode = app.nodes.get("ember-drifting-leaves");
   const EMBER_FIREFLY_COUNT = 56;
@@ -109,7 +266,10 @@ async function openDeck() {
   }
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  launch.addEventListener("click", start, { signal });
+  const unlockHarborAudio = () => harborAudio.unlock([state.player.x, 1.5, state.player.z + 3]);
+  window.addEventListener("pointerdown", unlockHarborAudio, { once: true, signal });
+  window.addEventListener("keydown", unlockHarborAudio, { once: true, signal });
+  launch.addEventListener("click", () => { unlockHarborAudio(); start(); }, { signal });
   element("restart").addEventListener("click", () => { reset(); start(); }, { signal });
   function step(dt: number) {
     if (signal.aborted) return;
@@ -130,6 +290,7 @@ async function openDeck() {
       burstZ = length ? z : Math.cos(facing);
       state.dashRemaining = 0.36;
       state.dashCooldown = 0.75;
+      harborAudio.playDash([state.player.x, 1.0, state.player.z], [state.player.x + 0.64, 2.28, state.player.z + 4.18]);
     }
     const bursting = state.dashRemaining>0;
     if(bursting) { x=burstX; z=burstZ; }
@@ -141,8 +302,23 @@ async function openDeck() {
     controller.update(dt);
     const goalZ=relays[state.relays];
     if(bursting && goalZ!==undefined && Math.abs(state.player.z-goalZ)<=1.5 && Math.abs(state.player.x)<1.65) {
+      harborAudio.playRelayLink(
+        goalZ,
+        [state.player.x + 0.64, 2.28, state.player.z + 4.18],
+        [drone.x, drone.y, drone.z],
+        [drone.vx, 0, drone.vz]
+      );
       state.relays++;
       updateProgress();
+      // Re-plan patrol drone route dynamically via ai.navMesh toward the next active relay sector.
+      const nextGateZ = relays[state.relays];
+      if (nextGateZ !== undefined) {
+        const replan = deckNavMesh.findPath([drone.x, 0, drone.z], [state.relays % 2 === 0 ? -1.3 : 1.3, 0, nextGateZ + 0.6]);
+        if (replan.found && replan.path.length > 0) {
+          droneWaypoints = replan.path;
+          droneWpIdx = 0;
+        }
+      }
     }
     state.dashRemaining=Math.max(0,state.dashRemaining-dt);
   }
@@ -161,8 +337,10 @@ async function openDeck() {
     const introEye: AuraVec3 = narrow ? [1.68,1.48,3.85] : portraitEye;
     const introAim: AuraVec3 = narrow ? [0,0.94,0] : portraitAim;
     const mix = (a:number,b:number)=>a+(b-a)*cameraMix;
-    app.camera?.setPose({position:[x+mix(introEye[0],0.64),mix(introEye[1],2.28),z+mix(introEye[2],4.18)],
+    const camPos: AuraVec3 = [x+mix(introEye[0],0.64),mix(introEye[1],2.28),z+mix(introEye[2],4.18)];
+    app.camera?.setPose({position:camPos,
       target:[x+mix(introAim[0],0),mix(introAim[1],1.08),z-mix(0,1.75)], fov:mix(40,51) });
+    harborVsm.snapOrigin(camPos, 0);
     const goal=relays[state.relays];
     if(state.gameState==="running" && goal!==undefined) {
       const delta=state.player.z-goal;
@@ -178,6 +356,34 @@ async function openDeck() {
     state.frames=state.frameCount=frame;
     const clampedDt = Math.min(dt, 0.05);
     pose(Math.min(dt,0.12));
+    if (patrolDroneNode && !reduced.matches) {
+      if (droneWaypoints.length === 0 || droneWpIdx >= droneWaypoints.length) {
+        patrolGoalIdx = (patrolGoalIdx + 1) % patrolGoals.length;
+        const planned = deckNavMesh.findPath([drone.x, 0, drone.z], patrolGoals[patrolGoalIdx]!);
+        droneWaypoints = planned.found && planned.path.length > 0 ? planned.path : [patrolGoals[patrolGoalIdx]!];
+        droneWpIdx = 0;
+      }
+      const wp = droneWaypoints[droneWpIdx]!;
+      const dx = wp[0] - drone.x;
+      const dz = wp[2] - drone.z;
+      const dist = Math.hypot(dx, dz);
+      const droneSpeed = 3.2;
+      if (dist < 0.35) {
+        droneWpIdx += 1;
+      } else {
+        drone.vx = (dx / dist) * droneSpeed;
+        drone.vz = (dz / dist) * droneSpeed;
+        drone.x += drone.vx * clampedDt;
+        drone.z += drone.vz * clampedDt;
+        const targetYaw = Math.atan2(dx, dz);
+        let dYaw = (targetYaw - drone.yaw) % (Math.PI * 2);
+        if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        drone.yaw += dYaw * Math.min(1, clampedDt * 5.0);
+      }
+      drone.y = 2.08 + Math.sin(time * 2.4) * 0.14;
+      patrolDroneNode.setPosition(drone.x, drone.y, drone.z).setRotation(0.06, drone.yaw, 0);
+    }
     if (emberFirefliesNode) {
       if (!reduced.matches) emberFireflies.step(clampedDt);
       const pos = emberFireflies.field.positions;
@@ -251,7 +457,9 @@ async function openDeck() {
     state.status = "disposed";
     delete document.body.dataset.sceneReady;
     lifetime.abort();
+    releaseVsm?.();
     releaseAnamorphicFlare?.();
+    harborAudio.dispose();
     loop.stop();
     controller.dispose();
   });

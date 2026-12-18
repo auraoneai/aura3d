@@ -34,8 +34,14 @@ import {
 } from "../art/proceduralModels";
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
+import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
+let activeCrossHopV64: CrossHopV64Runtime | null = null;
+
+export function triggerCrossHopAudioGraph(kind: "hop" | "splash"): void {
+  activeCrossHopV64?.triggerAudioGraph(kind);
+}
 import {
   IDOL_ALONG_X, IDOL_POOL_ASSET, buildIdolCritterNode, buildIdolHawkNode, idolCritterKey, idolBodyLift, idolHeight, idolPool, IDOL_GROUND_SINK, IDOL_WATERLINE,
   idolScale, vehicleWheelPoses, type IdolPoolKey
@@ -1043,6 +1049,9 @@ function buildVividScene(): unknown {
   s.add(buildSoftSplashNode());
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
+  activeCrossHopV64?.dispose();
+  activeCrossHopV64 = createCrossHopV64Enhancements();
+  s.addMany(activeCrossHopV64.nodes as never[]);
   s.addMany(poolNodes(false, true, V0.floor) as never[]);
   return s.toJSON();
 }
@@ -1105,6 +1114,9 @@ function buildDioramaScene(): unknown {
   s.add(buildSoftSplashNode());
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
+  activeCrossHopV64?.dispose();
+  activeCrossHopV64 = createCrossHopV64Enhancements();
+  s.addMany(activeCrossHopV64.nodes as never[]);
   s.addMany(poolNodes(true) as never[]);
   return s.toJSON();
 }
@@ -2438,6 +2450,7 @@ export function syncVisuals(alpha = 1): void {
   // frame the shot, and the horizon replaces the empty foreground.
   syncFlipbooks(frameDt);
   activeCrossHopLiving?.step(frameDt, tr, px, pz, st.themeIdx, nodes, reducedMotion);
+  activeCrossHopV64?.step(frameDt, tr, px, pz, st.playerRow, lo, hi, lane, surfaceTopY, nodes, reducedMotion);
   if (lookMode === "diorama") {
     syncCombo();
     syncDioramaCamera(px, pz, pose.y, warn);

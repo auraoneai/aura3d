@@ -8,7 +8,7 @@
 import { game, model, type AuraRuntimeNodeHandle, type AuraSceneNode } from "@aura3d/engine";
 import type { PoseResult } from "../contract";
 import type { ActorState } from "../contract/sim";
-import { buildAthleteNodes, resolveAthleteRig, updateAthleteRig, resolveAppearanceFromGlobal, type AthleteRigHandles, type ResolveAppearance, type RigNodeResolver } from "./athleteRig";
+import { buildAthleteBodyNodes, buildAthleteNodes, buildAthleteRacketNodes, resolveAthleteRacketOnlyRig, resolveAthleteRig, updateAthleteRig, resolveAppearanceFromGlobal, type AthleteRigHandles, type ResolveAppearance, type RigNodeResolver } from "./athleteRig";
 import { IDOL_BINDS } from "./idolBind.generated";
 import { createIdolHumanoid, qAxis, qMul, vAdd, vSub, type IdolHumanoid, type Q, type V3 } from "./idolHumanoid";
 import { hasIdolModel, idolModels, type IdolModelKey } from "./assets";
@@ -141,14 +141,17 @@ export function solveAthletePose(h: IdolHumanoid, k: number, pose: Pick<PoseResu
 }
 
 interface IdolAthleteHandles {
-  readonly base: AthleteRigHandles;
+  base: AthleteRigHandles;
   /** the base handles with every body part inert (racket and shadow stay live) */
   readonly racketOnly: AthleteRigHandles;
-  readonly models: ReadonlyArray<{ variant: AthleteVariant & { readonly key: IdolModelKey }; handle: AuraRuntimeNodeHandle; k: number; humanoid: IdolHumanoid }>;
+  readonly models: ReadonlyArray<{ variant: AthleteVariant & { readonly key: IdolModelKey }; handle: AuraRuntimeNodeHandle | null; k: number; humanoid: IdolHumanoid; deferredNode?: AuraSceneNode }>;
   mode: "idol" | "procedural" | null;
   active: string | null;
   readonly motion: AthleteMotionState;
   lastNow: number | null;
+  bodyMounted: boolean;
+  readonly prefix: "player" | "rival";
+  readonly resolver: RigNodeResolver;
 }
 
 const RACKET_PARTS = new Set<keyof AthleteRigHandles>(["racketHandle", "racketThroatLeft", "racketThroatRight", "racketHoop", "racketStrings", "shadowDisc"]);
@@ -162,32 +165,53 @@ const modelId = (prefix: string, key: string): string => `${prefix}-idol-${key}`
  * The renderer's athlete rig port with the Idol GLB athletes. `enabled: false` (or `?look=original` / `?idol=0` upstream) is
  * exactly the procedural rig.
  */
-export function createIdolPoseRig(options: { resolveAppearance?: ResolveAppearance; enabled?: boolean } = {}): AthleteRigPort<AthleteRigHandles | IdolAthleteHandles> {
+export function createIdolPoseRig(options: {
+  resolveAppearance?: ResolveAppearance;
+  enabled?: boolean;
+  /** Skip building hidden 22-part SDF procedural body meshes on boot (lazy-mounted only if the user enters Moon). */
+  deferProceduralBody?: boolean;
+  /** When true, secondary GLB kit variants (e.g. fallback `slamAthleteRival`) are lazy-mounted on demand only if selected. */
+  deferAltVariants?: boolean;
+  /** Optional runtime hook to dynamically add lazy Moon body / alt-variant nodes via `app.nodes.add`. */
+  addNode?: (node: AuraSceneNode) => void;
+} = {}): AthleteRigPort<AthleteRigHandles | IdolAthleteHandles> {
   const resolveAppearance = options.resolveAppearance ?? resolveAppearanceFromGlobal;
   const enabled = options.enabled !== false && ATHLETE_VARIANTS.player.length > 0 && ATHLETE_VARIANTS.rival.length > 0;
+  const deferBody = enabled && options.deferProceduralBody === true;
+  const deferredNodesByKey = new Map<string, AuraSceneNode>();
   const caches = { player: { lastKey: "" }, rival: { lastKey: "" } };
   return {
     build(prefix, isPlayer): NodeInput[] {
-      const nodes: NodeInput[] = buildAthleteNodes(prefix, isPlayer) as NodeInput[];
+      const nodes: NodeInput[] = (deferBody ? buildAthleteRacketNodes(prefix, isPlayer) : buildAthleteNodes(prefix, isPlayer)) as NodeInput[];
       if (!enabled) return nodes;
-      for (const v of ATHLETE_VARIANTS[prefix]) {
+      ATHLETE_VARIANTS[prefix].forEach((v, idx) => {
         const k = athleteNodeScale(v.key);
-        nodes.push(model(idolModels[v.key], { name: modelId(prefix, v.key), role: "primaryCharacter", scaleMode: "world", castShadow: true, receiveShadow: true })
-          .position(0, 0, isPlayer ? 6.8 : -6.8)
+        const mNode = model(idolModels[v.key], { name: modelId(prefix, v.key), role: "primaryCharacter", scaleMode: "world", castShadow: true, receiveShadow: true })
+          .position(0, idx > 0 && options.deferAltVariants ? -60 : 0, isPlayer ? 6.8 : -6.8)
           .rotate(0, isPlayer ? Math.PI : 0, 0)
           .scale([k, k, k])
           .runtime(game.runtimeNode(modelId(prefix, v.key)))
-          .toJSON() as AuraSceneNode as NodeInput);
-      }
+          .toJSON() as AuraSceneNode;
+        if (options.deferAltVariants && idx > 0) {
+          deferredNodesByKey.set(modelId(prefix, v.key), mNode);
+        } else {
+          nodes.push(mNode as NodeInput);
+        }
+      });
       return nodes;
     },
     resolve(app: RigNodeResolver, prefix) {
-      const base = resolveAthleteRig(app, prefix);
-      if (!enabled) return base;
+      if (!enabled) return resolveAthleteRig(app, prefix);
+      const base = deferBody ? resolveAthleteRacketOnlyRig(app, prefix) : resolveAthleteRig(app, prefix);
       const racketOnly = Object.fromEntries(Object.entries(base).map(([k, h]) => [k, RACKET_PARTS.has(k as keyof AthleteRigHandles) ? h : inert(h)])) as unknown as AthleteRigHandles;
-      const models = ATHLETE_VARIANTS[prefix].map((variant) => ({ variant, handle: app.nodes.require(modelId(prefix, variant.key)), k: athleteNodeScale(variant.key), humanoid: athleteHumanoid(variant.key) }));
-      for (const m of models) m.handle.setVisible(false);
-      return { base, racketOnly, models, mode: null, active: null, motion: createAthleteMotionState(), lastNow: null } satisfies IdolAthleteHandles;
+      const models = ATHLETE_VARIANTS[prefix].map((variant) => {
+        const id = modelId(prefix, variant.key);
+        let handle: AuraRuntimeNodeHandle | null = null;
+        try { handle = app.nodes.require(id); } catch { handle = null; }
+        handle?.setVisible(false);
+        return { variant, handle, k: athleteNodeScale(variant.key), humanoid: athleteHumanoid(variant.key), deferredNode: deferredNodesByKey.get(id) };
+      });
+      return { base, racketOnly, models, mode: null, active: null, motion: createAthleteMotionState(), lastNow: null, bodyMounted: !deferBody, prefix, resolver: app } satisfies IdolAthleteHandles;
     },
     update(handles, actor: Readonly<ActorState>, pose: PoseResult, ctx) {
       const cache = ctx.isPlayer ? caches.player : caches.rival;
@@ -195,14 +219,22 @@ export function createIdolPoseRig(options: { resolveAppearance?: ResolveAppearan
         updateAthleteRig(handles as AthleteRigHandles, actor, pose, ctx.isPlayer, ctx.isMoon, cache, resolveAppearance);
         return;
       }
-      // The Moon keeps the procedural Apollo athletes (helmet and pack are rig parts).
+      // The Moon keeps the procedural Apollo athletes (helmet and pack are rig parts); lazy-mount the SDF body parts on first Moon entry.
       const mode = ctx.isMoon ? "procedural" : "idol";
+      if (mode === "procedural" && !handles.bodyMounted && options.addNode) {
+        handles.bodyMounted = true;
+        for (const bodyNode of buildAthleteBodyNodes(handles.prefix, ctx.isPlayer)) {
+          try { options.addNode(bodyNode); } catch { /* already mounted */ }
+        }
+        try { handles.base = resolveAthleteRig(handles.resolver, handles.prefix); } catch { /* optional */ }
+        cache.lastKey = "";
+      }
       if (mode !== handles.mode) {
         handles.mode = mode;
         if (mode === "idol") {
           for (const [key, h] of Object.entries(handles.base)) if (!RACKET_PARTS.has(key as keyof AthleteRigHandles)) h.setScale(HIDDEN).setVisible(false);
         } else {
-          for (const m of handles.models) m.handle.setVisible(false);
+          for (const m of handles.models) m.handle?.setVisible(false);
           handles.active = null;
           cache.lastKey = "";
         }
@@ -213,10 +245,26 @@ export function createIdolPoseRig(options: { resolveAppearance?: ResolveAppearan
       }
       const look = resolveAppearance(actor?.appearance, ctx.isPlayer ? "player" : "ai") ?? {};
       const variant = pickAthleteVariant(handles.models.map((m) => m.variant), look);
-      const active = handles.models.find((m) => m.variant.key === variant.key)!;
-      if (handles.active !== variant.key) {
-        for (const m of handles.models) m.handle.setVisible(m === active);
-        handles.active = variant.key;
+      let active = handles.models.find((m) => m.variant.key === variant.key)!;
+      if (!active.handle) {
+        if (active.deferredNode && options.addNode) {
+          const toAdd = active.deferredNode;
+          (active as { deferredNode?: AuraSceneNode }).deferredNode = undefined;
+          try { options.addNode(toAdd); } catch { /* already mounted */ }
+        }
+        try {
+          const resolved = handles.resolver.nodes.require(modelId(handles.prefix, active.variant.key));
+          resolved.setVisible(false);
+          (active as { handle: AuraRuntimeNodeHandle | null }).handle = resolved;
+        } catch {
+          // Variant still loading on demand: stay on the mounted primary GLB so the athlete is never invisible.
+          active = handles.models.find((m) => m.handle !== null) ?? active;
+        }
+      }
+      if (!active.handle) return;
+      if (handles.active !== active.variant.key) {
+        for (const m of handles.models) m.handle?.setVisible(m === active);
+        handles.active = active.variant.key;
       }
       const rootPos: V3 = [(actor?.x ?? 0) * COURT_X, 0, (actor?.y ?? (ctx.isPlayer ? 0.86 : -0.86)) * COURT_Z];
       const baseYaw = (actor?.end ?? (ctx.isPlayer ? 1 : -1)) > 0 ? 0 : Math.PI;
@@ -227,7 +275,7 @@ export function createIdolPoseRig(options: { resolveAppearance?: ResolveAppearan
       const now = typeof performance !== "undefined" ? performance.now() / 1000 : 0;
       const dt = handles.lastNow === null ? 1 / 60 : Math.max(0, Math.min(0.1, now - handles.lastNow));
       handles.lastNow = now;
-      const driver = athleteDriver(variant.key);
+      const driver = athleteDriver(active.variant.key);
       let bones: unknown = solved.bones;
       let palm: V3 = solved.palmRModel;
       if (driver) {

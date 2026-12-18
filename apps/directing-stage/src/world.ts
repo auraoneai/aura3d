@@ -1,4 +1,5 @@
 import {
+  audio,
   camera,
   effects,
   environments,
@@ -10,11 +11,14 @@ import {
   model,
   primitives,
   scene,
+  shadows,
   sky,
   texture,
   world,
   type AuraApp,
+  type AuraCustomGeometrySpec,
   type AuraNodeBuilder,
+  type AuraNodeInput,
   type AuraSceneBuilder,
   type AuraSceneNode,
   type AuraTransformSpec
@@ -88,9 +92,9 @@ const SKY_KEYS = [
 
 // All tree coordinates strictly inside safe terrain bounds (|x| <= 36, z in [-40, 22]) on solid slopes/benches
 const TREE_SPECS = [
-  { id: "grove-oak-sum", species: "oak" as const, season: "summer" as const, seed: 301, age: 1.06, canopyH: 7.0, spots: [[-15.5, 11.2, 1.15], [-19.0, -3.5, 1.24], [15.8, -5.5, 1.18], [-12.5, -16.5, 1.12], [17.2, 11.5, 1.10], [-23.0, 15.0, 1.20]] },
-  { id: "grove-oak-aut", species: "oak" as const, season: "autumn" as const, seed: 319, age: 0.98, canopyH: 6.8, spots: [[14.5, 5.2, 1.08], [-13.2, 4.8, 1.05], [13.2, -16.0, 1.15], [-18.5, -12.0, 1.10]] },
-  { id: "grove-aspen-aut", species: "aspen" as const, season: "autumn" as const, seed: 409, age: 1.04, canopyH: 8.8, spots: [[-10.4, -7.2, 1.06], [10.6, -9.8, 1.12], [-11.8, 14.5, 1.02], [12.4, 10.6, 1.05], [10.8, -21.5, 1.14], [-14.2, -21.0, 1.08]] },
+  { id: "grove-oak-sum", species: "oak" as const, season: "summer" as const, seed: 301, age: 1.06, canopyH: 7.0, spots: [[-21.5, 13.5, 1.15], [-21.0, -3.5, 1.24], [19.8, -5.5, 1.18], [-15.5, -16.5, 1.12], [20.5, 12.5, 1.10], [-24.0, 16.5, 1.20]] },
+  { id: "grove-oak-aut", species: "oak" as const, season: "autumn" as const, seed: 319, age: 0.98, canopyH: 6.8, spots: [[19.5, 4.6, 1.08], [-19.8, 5.4, 1.05], [15.8, -16.5, 1.15], [-20.5, -12.5, 1.10]] },
+  { id: "grove-aspen-aut", species: "aspen" as const, season: "autumn" as const, seed: 409, age: 1.04, canopyH: 8.8, spots: [[-13.4, -8.2, 1.06], [13.6, -10.8, 1.12], [-19.2, 17.5, 1.02], [19.8, 14.0, 1.05], [13.8, -21.5, 1.14], [-15.8, -21.0, 1.08]] },
   { id: "grove-pine-sum", species: "pine" as const, season: "summer" as const, seed: 511, age: 1.16, canopyH: 12.2, spots: [[-25.5, -18.0, 1.24], [25.0, -16.5, 1.28], [-27.0, -32.0, 1.28], [23.5, -33.0, 1.26], [-15.5, -38.5, 1.22], [13.0, -39.0, 1.24], [-30.0, 4.0, 1.26], [28.5, 6.0, 1.24], [-21.0, -37.5, 1.24], [18.5, -38.0, 1.22]] }
 ] as const;
 
@@ -110,6 +114,122 @@ function groundedTreeY(x: number, z: number): number {
     valleyHeight(x, z - 1.0)
   );
   return minFoot - 0.90;
+}
+
+/** Sculpted 6-frond translucent highland fern rosette for `material.subsurface({ preset: "foliage" })`. */
+function buildSubsurfaceFernGeometry(): AuraCustomGeometrySpec {
+  const fronds = 6;
+  const segs = 4;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let f = 0; f < fronds; f += 1) {
+    const yaw = (f / fronds) * Math.PI * 2 + (f % 2) * 0.18;
+    const len = 0.62 + (f % 3) * 0.11;
+    const maxW = 0.15 + (f % 2) * 0.03;
+    const archH = 0.28 + (f % 3) * 0.06;
+    const dx = Math.cos(yaw), dz = Math.sin(yaw);
+    const rx = -dz, rz = dx;
+    const base = positions.length / 3;
+    for (let s = 0; s <= segs; s += 1) {
+      const t = s / segs;
+      const dist = t * len;
+      const y = Math.sin(t * Math.PI * 0.78) * archH;
+      const w = Math.sin(Math.pow(t, 0.75) * Math.PI) * maxW;
+      const ny = Math.cos(t * Math.PI * 0.65) * 0.85 + 0.35;
+      const nx = -dx * 0.32, nz = -dz * 0.32;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      positions.push(dx * dist - rx * w, y, dz * dist - rz * w);
+      positions.push(dx * dist + rx * w, y, dz * dist + rz * w);
+      normals.push(nx / nl, ny / nl, nz / nl, nx / nl, ny / nl, nz / nl);
+      uvs.push(0, t, 1, t);
+      if (s < segs) {
+        const r0 = base + s * 2;
+        const r1 = r0 + 2;
+        indices.push(r0, r0 + 1, r1, r0 + 1, r1 + 1, r1);
+      }
+    }
+  }
+  return geometry.define({
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    uvs: Float32Array.from(uvs),
+    indices: Uint16Array.from(indices)
+  });
+}
+
+/** Faceted mineral quartz prism cluster for wet waterfall boulder outcrops (`material.iceCrystal`). */
+function buildMineralQuartzGeometry(): AuraCustomGeometrySpec {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const crystals: readonly [number, number, number, number, number, number][] = [
+    [0, 0, 0.24, 0.82, 0.08, 0.06],
+    [0.18, 0.10, 0.16, 0.56, 0.24, -0.18],
+    [-0.17, 0.12, 0.15, 0.50, -0.22, 0.20],
+    [0.05, -0.18, 0.14, 0.44, -0.16, -0.24]
+  ];
+  const sides = 6;
+  for (const [ox, oz, rad, h, tx, tz] of crystals) {
+    const base = positions.length / 3;
+    const tipX = ox + tx * h, tipY = h, tipZ = oz + tz * h;
+    for (let i = 0; i < sides; i += 1) {
+      const a0 = (i / sides) * Math.PI * 2;
+      const a1 = ((i + 1) / sides) * Math.PI * 2;
+      const c0x = ox + Math.cos(a0) * rad, c0z = oz + Math.sin(a0) * rad;
+      const c1x = ox + Math.cos(a1) * rad, c1z = oz + Math.sin(a1) * rad;
+      const s0x = ox + tx * h * 0.68 + Math.cos(a0) * rad * 0.86;
+      const s0z = oz + tz * h * 0.68 + Math.sin(a0) * rad * 0.86;
+      const s1x = ox + tx * h * 0.68 + Math.cos(a1) * rad * 0.86;
+      const s1z = oz + tz * h * 0.68 + Math.sin(a1) * rad * 0.86;
+      const midA = (a0 + a1) * 0.5;
+      const nx = Math.cos(midA), nz = Math.sin(midA);
+      const b0 = positions.length / 3;
+      // Lower prism shaft face
+      positions.push(c0x, -0.14, c0z, c1x, -0.14, c1z, s1x, h * 0.68, s1z, s0x, h * 0.68, s0z);
+      for (let k = 0; k < 4; k += 1) normals.push(nx, 0.14, nz);
+      uvs.push(i / sides, 0, (i + 1) / sides, 0, (i + 1) / sides, 0.68, i / sides, 0.68);
+      indices.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+      // Pyramid crown facet
+      const b1 = positions.length / 3;
+      positions.push(s0x, h * 0.68, s0z, s1x, h * 0.68, s1z, tipX, tipY, tipZ);
+      for (let k = 0; k < 3; k += 1) normals.push(nx * 0.72, 0.69, nz * 0.72);
+      uvs.push(i / sides, 0.68, (i + 1) / sides, 0.68, (i + 0.5) / sides, 1);
+      indices.push(b1, b1 + 1, b1 + 2);
+    }
+    void base;
+  }
+  return geometry.define({
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    uvs: Float32Array.from(uvs),
+    indices: Uint16Array.from(indices)
+  });
+}
+
+const GORGE_MEADOW_FLOOR_ACOUSTIC = {
+  name: "meadow-soil",
+  absorption: [0.18, 0.36, 0.58] as const,
+  transmission: [0.06, 0.03, 0.01] as const,
+  scattering: 0.55
+};
+
+export function createGorgeAcoustics() {
+  return audio.acoustics({
+    rayCount: 192,
+    maxBounces: 4,
+    maxDistanceMeters: 160,
+    listenerRadiusMeters: 6.0,
+    earlySplitSeconds: 0.36,
+    walls: [
+      { id: "gorge-cliff-west", center: [-22, 10, -12], normal: [1, 0.15, 0], widthMeters: 74, heightMeters: 26, material: "stone" },
+      { id: "gorge-cliff-east", center: [22, 10, -12], normal: [-1, 0.15, 0], widthMeters: 74, heightMeters: 26, material: "stone" },
+      { id: "waterfall-headwall", center: [0, 11, WATERFALL_Z - 1.5], normal: [0, 0.1, 1], widthMeters: 52, heightMeters: 26, material: "stone" },
+      { id: "gorge-floor", center: [0, 0, -10], normal: [0, 1, 0], widthMeters: 56, heightMeters: 74, material: GORGE_MEADOW_FLOOR_ACOUSTIC }
+    ]
+  });
 }
 
 function extractSkyUniforms(hour: number, weather: "fair" | "rain", coverage: number): SkyUniformTable {
@@ -190,6 +310,9 @@ function buildInteractiveMeadow() {
 
 export interface DirectingWorldRuntime {
   readonly sceneBuilder: AuraSceneBuilder;
+  readonly vsm: ReturnType<typeof shadows.vsm>;
+  readonly acoustics: ReturnType<typeof createGorgeAcoustics>;
+  readonly waterfallPos: readonly [number, number, number];
   readonly explorer: ExplorerPose;
   readonly shrinePos: readonly [number, number, number];
   readonly blend: { light: number; rain: number; wind: number };
@@ -246,6 +369,131 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
   const boulderTf: AuraTransformSpec[] = boulderSpots.map(([x, z, s], i) => ({
     position: [x, valleyHeight(x, z) - 0.35 * s, z], rotation: [0, hashDet(i * 23) * 6.28, 0], scale: [s, s * 0.78, s * 0.9]
   }));
+
+  // Aura3D 6.4.1 `material.subsurface` translucent sunlit fern rosettes tucked around dry-bank boulders & shrine base.
+  const subsurfaceFernMat = material.subsurface({
+    preset: "foliage",
+    color: "#396930",
+    scatterColor: "#8ec44a",
+    thickness: 0.40,
+    distortion: 0.32,
+    power: 2.8,
+    scale: 0.78,
+    wrap: 0.56,
+    roughness: 0.58
+  });
+  const subsurfaceFernTf: AuraTransformSpec[] = [];
+  for (let i = 4; i < boulderSpots.length; i += 1) {
+    const [bx, bz, bs] = boulderSpots[i]!;
+    for (let k = 0; k < 3; k += 1) {
+      const ang = hashDet(i * 31 + k * 13) * Math.PI * 2;
+      const dist = bs * 0.82 + 0.35;
+      const fx = bx + Math.cos(ang) * dist;
+      const fz = bz + Math.sin(ang) * dist;
+      const fy = valleyHeight(fx, fz);
+      if (fy < 0.35 || isOnBridge(fx, fz)) continue;
+      const scF = 0.85 + hashDet(i * 19 + k * 7) * 0.55;
+      subsurfaceFernTf.push({
+        position: [fx, fy - 0.04, fz],
+        rotation: [0, hashDet(i * 11 + k * 5) * Math.PI * 2, 0],
+        scale: [scF, scF, scF]
+      });
+    }
+  }
+  for (let k = 0; k < 5; k += 1) {
+    const ang = (k / 5) * Math.PI * 2 + 0.3;
+    const fx = SHRINE_POS[0] + Math.cos(ang) * 2.15;
+    const fz = SHRINE_POS[2] + Math.sin(ang) * 2.15;
+    subsurfaceFernTf.push({
+      position: [fx, valleyHeight(fx, fz) - 0.04, fz],
+      rotation: [0, ang + 0.7, 0],
+      scale: [0.95, 0.9, 0.95]
+    });
+  }
+
+  // Aura3D 6.4.1 `material.iceCrystal` subtle wet mineral quartz rock veins nestled into the waterfall plunge-pool boulders.
+  const waterfallQuartzMat = material.iceCrystal({
+    crackDepth: 0.26,
+    frostAmount: 0.14,
+    subsurfaceColor: "#4a6d76",
+    bubbles: 0.14,
+    ior: 1.54
+  });
+  const waterfallQuartzTf: AuraTransformSpec[] = boulderSpots.slice(0, 4).map(([bx, bz, bs], i) => {
+    const inward = bx < wfX ? 1 : -1;
+    const qx = bx + inward * (bs * 0.58);
+    const qz = bz + 0.65;
+    return {
+      position: [qx, valleyHeight(qx, qz) - 0.18, qz],
+      rotation: [0.06 * inward, hashDet(i * 41 + 9) * Math.PI * 2, -0.08 * inward],
+      scale: [0.95 + (i % 2) * 0.22, 0.9 + (i % 2) * 0.2, 0.95]
+    };
+  });
+
+  // Aura3D 6.4.1 `world.grass` dense highland bank meadow clusters grounded cleanly to `valleyHeight`.
+  const leftBankGrass = world.grass({
+    id: "gorge-bank-grass-west",
+    name: "west gorge bank grass",
+    heightAt: valleyHeight,
+    bounds: { min: [-21, -15], max: [-7.8, 17] },
+    density: { low: 8, medium: 14, high: 22, ultra: 28 },
+    radius: { low: 20, medium: 32, high: 46, ultra: 56 },
+    bladeHeight: [0.20, 0.44],
+    bladeWidth: 0.032,
+    tipColor: "#7ea84c",
+    exclude: [{ kind: "circle", center: [0, BRIDGE_Z], radius: 9.6 }]
+  });
+  const rightBankGrass = world.grass({
+    id: "gorge-bank-grass-east",
+    name: "east gorge bank grass",
+    heightAt: valleyHeight,
+    bounds: { min: [8.2, -15], max: [21, 17] },
+    density: { low: 8, medium: 14, high: 22, ultra: 28 },
+    radius: { low: 20, medium: 32, high: 46, ultra: 56 },
+    bladeHeight: [0.20, 0.44],
+    bladeWidth: 0.032,
+    tipColor: "#7ea84c",
+    exclude: [{ kind: "circle", center: [SHRINE_POS[0], SHRINE_POS[2]], radius: 3.4 }]
+  });
+
+  // Aura3D 6.4.1 `world.understory` botanical ferns, woodland shrubs & mossy forest pebbles grounded on both banks.
+  const westBankUnderstory = world.understory({
+    id: "gorge-understory-west",
+    name: "west bank botanical understory",
+    position: [-14.2, 0, 10.5],
+    area: [9.5, 11.5],
+    ferns: 64,
+    shrubs: 22,
+    hangingIvy: false,
+    seed: 911,
+    heightAt: (lx, lz) => valleyHeight(-14.2 + lx, 10.5 + lz) - 0.05
+  });
+  const eastBankUnderstory = world.understory({
+    id: "gorge-understory-east",
+    name: "east bank botanical understory",
+    position: [13.8, 0, -5.5],
+    area: [9.5, 11.5],
+    ferns: 64,
+    shrubs: 22,
+    hangingIvy: false,
+    seed: 977,
+    heightAt: (lx, lz) => valleyHeight(13.8 + lx, -5.5 + lz) - 0.05
+  });
+
+  // Aura3D 6.4.1 `shadows.vsm` + `audio.acoustics` for highland gorge canyon shadows & spatial waterfall soundscape.
+  const vsm = shadows.vsm({
+    name: "highland gorge vsm",
+    sunDirection: [-42, 27.5, -63],
+    levels: 6,
+    level0ExtentMeters: 24,
+    poolProfile: "desktop",
+    bias: 0.0014,
+    normalBias: 0.02,
+    pcfRadius: 1.5,
+    intensity: 0.28
+  });
+  const acoustics = createGorgeAcoustics();
+  const waterfallPos: readonly [number, number, number] = [wfX, 5.2, WATERFALL_Z + 1.2];
 
   const lanternMat = material.pbr({ color: "#ffe1a6", emissive: "#ff9c38", emissiveIntensity: 1.8, roughness: 0.22 });
   const bridgeLanternCores: AuraNodeBuilder<AuraSceneNode>[] = [];
@@ -314,6 +562,13 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     .add(geometry.custom(buildShrineGeometry(), { name: "shrine", position: [SHRINE_POS[0], shrineY - 0.14, SHRINE_POS[2]], material: material.pbr({ color: "#ffffff", roughness: 0.84 }), castShadow: true, receiveShadow: true }))
     .add(primitives.sphere({ name: "shrine-flame", size: 0.34, position: shrineLightPos, material: material.pbr({ color: "#ffe5ae", emissive: "#ff9b34", emissiveIntensity: 2.2, roughness: 0.15 }) }).runtime({ id: "shrine-flame" }))
     .add(instances.custom(buildBoulderGeometry(), { name: "boulders", transforms: boulderTf, material: material.pbr({ color: "#ffffff", roughness: 1.0, metalness: 0.0, specularIntensity: 0.06, envMapIntensity: 0.18 }), castShadow: true, receiveShadow: true }))
+    .add(instances.custom(buildSubsurfaceFernGeometry(), { name: "subsurface-bank-ferns", transforms: subsurfaceFernTf, material: subsurfaceFernMat, castShadow: false, receiveShadow: true }))
+    .add(instances.custom(buildMineralQuartzGeometry(), { name: "waterfall-quartz-veins", transforms: waterfallQuartzTf, material: waterfallQuartzMat, castShadow: true, receiveShadow: true }))
+    .add(leftBankGrass as unknown as AuraNodeInput)
+    .add(rightBankGrass as unknown as AuraNodeInput)
+    .add(westBankUnderstory as unknown as AuraNodeInput)
+    .add(eastBankUnderstory as unknown as AuraNodeInput)
+    .add(vsm)
     .addMany(treeNodes)
     .add(explorerNode)
     .add(meadow.node)
@@ -507,7 +762,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     }
   }
 
-  const runtime: DirectingWorldRuntime = { sceneBuilder, explorer, shrinePos: shrineLightPos, blend, snapBlend, stepWorld };
+  const runtime: DirectingWorldRuntime = { sceneBuilder, vsm, acoustics, waterfallPos, explorer, shrinePos: shrineLightPos, blend, snapBlend, stepWorld };
   activeRuntime = runtime;
   return runtime;
 }

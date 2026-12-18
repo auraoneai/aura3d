@@ -2,7 +2,9 @@ import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flag
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
-import { buildStudio, createVesperStudioShaderSpecs, eye, fov, lightSetups, views } from "./stage";
+import {
+  buildStudio, createVesperStudioAcoustics, createVesperStudioShaderSpecs, createVesperStudioVsm, eye, fov, lightSetups, views
+} from "./stage";
 
 type View = keyof typeof views;
 type Light = keyof typeof lightSetups;
@@ -58,6 +60,113 @@ function shortestAngleDelta(from: number, to: number): number {
   return delta;
 }
 
+function createShowroomAcousticsAudio(acoustics: ReturnType<typeof createVesperStudioAcoustics>) {
+  let ctx: AudioContext | null = null;
+  let convolver: ConvolverNode | null = null;
+  let master: GainNode | null = null;
+
+  function ensureUnlocked(listenerPos: AuraVec3) {
+    if (ctx || typeof window === "undefined") return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      ctx = new AudioCtx();
+      const ir = acoustics.traceImpulseResponse([0, 0.55, -1.8], listenerPos, { rayCount: 24, maxBounces: 3, seed: 641 });
+      const rt60 = acoustics.computeEyringRt60({
+        volumeM3: 16 * 5.2 * 16,
+        surfaces: [
+          { areaM2: 256, material: "concrete" },
+          { areaM2: 256, material: "acousticFoam" },
+          { areaM2: 180, material: "drywall" }
+        ]
+      });
+      const decay = Math.max(0.24, Math.min(1.1, rt60.rt60MidSeconds));
+      const len = Math.max(1024, Math.floor(ctx.sampleRate * decay));
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const d = buf.getChannelData(ch);
+        for (const tap of ir.earlyReflections) {
+          const idx = Math.min(len - 1, Math.max(0, Math.floor(tap.delaySeconds * ctx.sampleRate)));
+          d[idx] += (tap.energyBands[1] ?? 0.06) * (ch === 0 ? 0.28 : 0.25);
+        }
+        let s = (ch + 1) * 4219;
+        for (let i = 0; i < len; i += 1) {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+          d[i] += ((s / 4294967295) * 2 - 1) * Math.exp((-7.2 * i) / len) * 0.08;
+        }
+      }
+      convolver = ctx.createConvolver();
+      convolver.buffer = buf;
+      master = ctx.createGain();
+      master.gain.value = 0.28;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.28;
+      const dry = ctx.createGain();
+      dry.gain.value = 0.72;
+      master.connect(dry);
+      master.connect(convolver);
+      convolver.connect(wet);
+      dry.connect(ctx.destination);
+      wet.connect(ctx.destination);
+    } catch {
+      ctx = null;
+    }
+  }
+
+  function triggerEnginePulse(listenerPos: AuraVec3) {
+    ensureUnlocked(listenerPos);
+    if (!ctx || !master || ctx.state === "suspended") return;
+    const direct = acoustics.traceDirectPath([0, 0.45, -1.9], listenerPos);
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(Math.min(480, direct.cutoffHz), now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.09 * Math.max(0.35, direct.combinedBands[1]), now + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.035, now + 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+    for (const [type, f0, f1, f2] of [["sawtooth", 56, 124, 62], ["triangle", 112, 248, 124]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(f2, now + 0.95);
+      osc.connect(lp);
+      osc.start(now);
+      osc.stop(now + 1.08);
+    }
+    lp.connect(g);
+    g.connect(master);
+  }
+
+  function triggerStudioRelay(listenerPos: AuraVec3) {
+    ensureUnlocked(listenerPos);
+    if (!ctx || !master || ctx.state === "suspended") return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.035);
+    g.gain.setValueAtTime(0.025, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.045);
+  }
+
+  function dispose() {
+    void ctx?.close().catch(() => {});
+    ctx = null;
+    convolver = null;
+    master = null;
+  }
+
+  return { triggerEnginePulse, triggerStudioRelay, dispose };
+}
+
 async function openStudio() {
   function distanceFor(view: View, width: number) {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
@@ -69,15 +178,23 @@ async function openStudio() {
     camera.distance = distanceFor(camera.view, camera.width);
   }
   fitDistance();
+  const studioVsm = createVesperStudioVsm();
+  const studioAcoustics = createVesperStudioAcoustics();
+  const studioAudio = createShowroomAcousticsAudio(studioAcoustics);
+  const initialEye = eye(camera.yaw, camera.pitch, camera.distance, camera.target);
   const app = createAuraApp(canvas, {
-    scene: buildStudio(eye(camera.yaw, camera.pitch, camera.distance, camera.target)),
+    scene: buildStudio(initialEye, studioVsm),
     renderer: labAppOptions(readLabFlags()).renderer ?? { backend: "auto" }, pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
+  const releaseVsm = app.post?.addPostPass?.(studioVsm.postPass);
   const releaseAnamorphic = app.post?.addPostPass?.(createVesperStudioShaderSpecs().anamorphic);
+  studioVsm.snapOrigin(initialEye, 0);
   function positionCamera() {
-    app.camera?.setPose({ position: eye(camera.yaw, camera.pitch, camera.distance, camera.target), target: camera.target, fov });
+    const camPos = eye(camera.yaw, camera.pitch, camera.distance, camera.target);
+    app.camera?.setPose({ position: camPos, target: camera.target, fov });
+    studioVsm.snapOrigin(camPos, 0);
   }
 
   let cameraGoal: { yaw: number; pitch: number; target: AuraVec3; distance: number } | null = null;
@@ -100,6 +217,8 @@ async function openStudio() {
     cyclo.setUniform?.("floorColor", [...currentFloor]);
     cyclo.setUniform?.("accentTint", [...currentAccent]);
     cyclo.setUniform?.("studioParams", [currentWetness, 0, 0, 0]);
+    // Synchronize the wetCarPaint inspection speedform's rain beading with the showroom wetness mood.
+    app.nodes.get("wet-paint-swatch")?.setUniform?.("u_paintParams", [0.12 + currentWetness * 0.72, 0.04 + currentWetness * 0.14, 1.0, 1.0]);
   }
 
   const lifetime = new AbortController();
@@ -135,12 +254,19 @@ async function openStudio() {
   canvas.addEventListener("lostpointercapture", () => { drag = undefined; }, { signal });
   const arrows: Record<string, [number, number]> = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowDown: [0, -0.075], ArrowUp: [0, 0.075] };
   canvas.addEventListener("keydown", event => {
-    if (state.status === "running" && arrows[event.key]) { event.preventDefault(); orbit(...arrows[event.key]); }
+    if (state.status !== "running") return;
+    if (arrows[event.key]) { event.preventDefault(); orbit(...arrows[event.key]); }
+    else if (event.key.toLowerCase() === "e") {
+      studioAudio.triggerEnginePulse(eye(camera.yaw, camera.pitch, camera.distance, camera.target));
+    }
   }, { signal });
   buttons.forEach(button => button.addEventListener("click", () => {
     const view = button.dataset.view as View | undefined;
     const light = button.dataset.light as Light | undefined;
+    const listenerPos = eye(camera.yaw, camera.pitch, camera.distance, camera.target);
     if (view) {
+      if (view === "tail") studioAudio.triggerEnginePulse(listenerPos);
+      else studioAudio.triggerStudioRelay(listenerPos);
       const preset = views[view];
       camera.view = view;
       camera.width = preset.width;
@@ -157,6 +283,7 @@ async function openStudio() {
       }
     }
     if (light) {
+      studioAudio.triggerStudioRelay(listenerPos);
       state.light = light;
       const setup = lightSetups[light];
       const options = { transitionSeconds: reducedMotion.matches ? 0 : 0.4 };
@@ -269,7 +396,9 @@ async function openStudio() {
   app.onRenderTermination?.(event => {
     if (event.state !== "disposed") return;
     lifetime.abort();
+    releaseVsm?.();
     releaseAnamorphic?.();
+    studioAudio.dispose();
     clearTimeout(openingTimer);
     resize.disconnect();
     state.status = "disposed";

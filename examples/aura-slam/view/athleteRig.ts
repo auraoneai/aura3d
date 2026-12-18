@@ -4,7 +4,7 @@
  * computed by ./pose. Costume colours come from an injectable appearance resolver (Phase 2 roster/appearance data).
  */
 import { game, geometry, material, primitives, racketSports, type AuraRuntimeNodeHandle, type AuraSceneNode } from "@aura3d/engine";
-import { getAthleteRigSpecs } from "../art/proceduralModels";
+import { getAthleteRacketSpecs, getAthleteRigSpecs } from "../art/proceduralModels";
 import type { PoseResult } from "../contract";
 
 type Vec3 = [number, number, number];
@@ -270,6 +270,86 @@ export function buildAthleteNodes(prefix: string, isPlayer: boolean): AuraSceneN
   );
 
   return nodes;
+}
+
+/** Fast Tier-0 subset when Idol GLBs supply the body: only the 6 racket + shadow disc nodes (0 SDF marching cubes). */
+export function buildAthleteRacketNodes(prefix: string, isPlayer: boolean): AuraSceneNode[] {
+  const specs = getAthleteRacketSpecs();
+  const carbonMat = material.clearcoatPaint({ color: "#1d2927", metalness: 0.35, roughness: 0.28, clearcoat: 0.92, clearcoatRoughness: 0.1 });
+  return [
+    primitives
+      .cylinder({
+        name: `${prefix}-shadow`,
+        castShadow: SMALL_CAST,
+        size: [0.84, 0.008, 0.84],
+        material: material.pbr({ color: "#102024", roughness: 0.95 })
+      })
+      .position(0, 0.006, isPlayer ? 6.8 : -6.8)
+      .runtime(game.runtimeNode(`${prefix}-shadow`))
+      .toJSON(),
+    geometry.custom(specs.racketHandle, { name: `${prefix}-racket-handle`, castShadow: SMALL_CAST, material: carbonMat }).runtime(game.runtimeNode(`${prefix}-racket-handle`)).toJSON(),
+    geometry.custom(specs.racketThroat, { name: `${prefix}-racket-throat-left`, castShadow: SMALL_CAST, material: carbonMat }).runtime(game.runtimeNode(`${prefix}-racket-throat-left`)).toJSON(),
+    geometry.custom(specs.racketThroat, { name: `${prefix}-racket-throat-right`, castShadow: SMALL_CAST, material: carbonMat }).runtime(game.runtimeNode(`${prefix}-racket-throat-right`)).toJSON(),
+    geometry.custom(specs.racketHoop, { name: `${prefix}-racket-hoop`, castShadow: SMALL_CAST, material: carbonMat }).runtime(game.runtimeNode(`${prefix}-racket-hoop`)).toJSON(),
+    geometry.custom(specs.racketStrings, { name: `${prefix}-racket-strings`, castShadow: SMALL_CAST, material: material.pbr({ color: "#e4e4cd", roughness: 0.5 }) }).runtime(game.runtimeNode(`${prefix}-racket-strings`)).toJSON()
+  ];
+}
+
+const RACKET_NODE_SUFFIXES = new Set(["-shadow", "-racket-handle", "-racket-throat-left", "-racket-throat-right", "-racket-hoop", "-racket-strings"]);
+
+/** Procedural body-only nodes (lazy-mounted only if the player switches to the Moon Apollo venue). */
+export function buildAthleteBodyNodes(prefix: string, isPlayer: boolean): AuraSceneNode[] {
+  return buildAthleteNodes(prefix, isPlayer).filter((n) => {
+    const name = (n as { name?: string }).name ?? "";
+    return !RACKET_NODE_SUFFIXES.has(name.slice(prefix.length));
+  });
+}
+
+function noopAthleteHandle(id: string): AuraRuntimeNodeHandle {
+  const self: AuraRuntimeNodeHandle = new Proxy({ id } as unknown as AuraRuntimeNodeHandle, {
+    get(_target, prop) {
+      if (prop === "id") return id;
+      if (prop === "visible") return false;
+      return () => self;
+    }
+  });
+  return self;
+}
+
+/** Resolves only the 6 racket + shadow disc handles, returning inert no-op handles for the unmounted procedural body. */
+export function resolveAthleteRacketOnlyRig(app: RigNodeResolver, prefix: string): AthleteRigHandles {
+  const req = (id: string) => app.nodes.require(id);
+  const noop = (suffix: string) => noopAthleteHandle(`${prefix}${suffix}`);
+  return {
+    torso: noop("-torso"),
+    collar: noop("-collar"),
+    hips: noop("-hips"),
+    head: noop("-head"),
+    hairCap: noop("-hair"),
+    visorBrim: noop("-visor"),
+    apolloHelmet: noop("-apollo-helmet"),
+    apolloPack: noop("-apollo-pack"),
+    leftUpperLeg: noop("-left-upper-leg"),
+    leftLowerLeg: noop("-left-lower-leg"),
+    leftKnee: noop("-left-knee"),
+    leftShoe: noop("-left-shoe"),
+    rightUpperLeg: noop("-right-upper-leg"),
+    rightLowerLeg: noop("-right-lower-leg"),
+    rightKnee: noop("-right-knee"),
+    rightShoe: noop("-right-shoe"),
+    leftUpperArm: noop("-left-upper-arm"),
+    leftLowerArm: noop("-left-lower-arm"),
+    leftHand: noop("-left-hand"),
+    rightUpperArm: noop("-right-upper-arm"),
+    rightLowerArm: noop("-right-lower-arm"),
+    rightHand: noop("-right-hand"),
+    racketHandle: req(`${prefix}-racket-handle`),
+    racketThroatLeft: req(`${prefix}-racket-throat-left`),
+    racketThroatRight: req(`${prefix}-racket-throat-right`),
+    racketHoop: req(`${prefix}-racket-hoop`),
+    racketStrings: req(`${prefix}-racket-strings`),
+    shadowDisc: req(`${prefix}-shadow`)
+  };
 }
 
 export function resolveAthleteRig(app: RigNodeResolver, prefix: string): AthleteRigHandles {

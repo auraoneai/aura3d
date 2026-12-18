@@ -58,7 +58,7 @@ const CAMERA_PRESETS: Record<"close" | "high", { readonly pos: AuraVec3; readonl
   high: { pos: [-21.5, 20.5, 25.5], target: [0.0, 3.6, -12.5], fov: 48 }
 };
 
-const orbit = { yaw: -0.44, pitch: 0.34, distance: 23.0, target: [0.0, 3.2, -3.5] as [number, number, number], userInteracted: false };
+const orbit = { yaw: -0.35, pitch: 0.42, distance: 16.2, target: [0.0, 3.1, -3.5] as [number, number, number], userInteracted: false };
 const chase = { yaw: 1.22, pitch: 0.24, distance: 8.6 };
 const camCurrent = {
   pos: [...CAMERA_PRESETS.close.pos] as [number, number, number],
@@ -79,8 +79,10 @@ function desiredCameraPose(time: number, explorer: { x: number; y: number; z: nu
     return { pos, target: tgt, fov: 50 };
   }
   if (state.camera === "orbit") {
-    const yaw = orbit.yaw + (orbit.userInteracted || reducedMotion.matches ? 0 : time * 0.14);
-    return { pos: orbitEye(yaw, orbit.pitch, orbit.distance, orbit.target), target: [...orbit.target], fov: 47 };
+    const yaw = orbit.userInteracted || reducedMotion.matches ? orbit.yaw : orbit.yaw + Math.sin(time * 0.24) * 0.58;
+    const pos = orbitEye(yaw, orbit.pitch, orbit.distance, orbit.target);
+    pos[1] = Math.max(pos[1], surfaceHeight(pos[0], pos[2]) + 4.2);
+    return { pos, target: [...orbit.target], fov: 47 };
   }
   const preset = CAMERA_PRESETS[state.camera];
   const drift = reducedMotion.matches ? 0 : Math.sin(time * 0.35) * 0.22;
@@ -134,6 +136,147 @@ const showcaseState = {
 };
 Object.assign(window, { __auraShowcase: showcaseState });
 
+function createGorgeSpatialSoundscape(
+  acoustics: ReturnType<typeof createDirectingStageWorld>["acoustics"],
+  waterfallPos: readonly [number, number, number]
+) {
+  let ctx: AudioContext | null = null;
+  let waterfallGain: GainNode | null = null;
+  let windGain: GainNode | null = null;
+  let rainGain: GainNode | null = null;
+  let wfFilter: BiquadFilterNode | null = null;
+  let windFilter: BiquadFilterNode | null = null;
+  let wfPanner: StereoPannerNode | null = null;
+
+  function unlock(listenerPos: readonly [number, number, number]) {
+    if (ctx || typeof window === "undefined") return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      ctx = new AudioCtx();
+      const ir = acoustics.traceImpulseResponse(waterfallPos, listenerPos, { rayCount: 24, maxBounces: 3, seed: 707 });
+      const rt60 = acoustics.computeEyringRt60({
+        volumeM3: 56 * 22 * 68,
+        surfaces: [
+          { areaM2: 2800, material: "stone" },
+          { areaM2: 3800, material: { name: "meadow-soil", absorption: [0.18, 0.36, 0.58], transmission: [0.06, 0.03, 0.01], scattering: 0.55 } }
+        ]
+      });
+      const decay = Math.max(0.45, Math.min(2.1, rt60.rt60MidSeconds));
+      const irLen = Math.max(2048, Math.floor(ctx.sampleRate * decay));
+      const irBuf = ctx.createBuffer(2, irLen, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const d = irBuf.getChannelData(ch);
+        for (const tap of ir.earlyReflections) {
+          const idx = Math.min(irLen - 1, Math.max(0, Math.floor(tap.delaySeconds * ctx.sampleRate)));
+          d[idx] += (tap.energyBands[1] ?? 0.08) * (ch === 0 ? 0.34 : 0.30);
+        }
+        let s = (ch + 1) * 9091;
+        for (let i = 0; i < irLen; i += 1) {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+          d[i] += ((s / 4294967295) * 2 - 1) * Math.exp((-6.9 * i) / irLen) * 0.14;
+        }
+      }
+      const noiseLen = ctx.sampleRate * 2;
+      const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+      const nd = noiseBuf.getChannelData(0);
+      let ns = 64109;
+      for (let i = 0; i < noiseLen; i += 1) {
+        ns = (Math.imul(ns, 1664525) + 1013904223) >>> 0;
+        nd[i] = (ns / 4294967295) * 2 - 1;
+      }
+
+      const convolver = ctx.createConvolver();
+      convolver.buffer = irBuf;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      const dry = ctx.createGain();
+      dry.gain.value = 0.68;
+      const bus = ctx.createGain();
+      bus.gain.value = 0.55;
+      bus.connect(dry);
+      bus.connect(convolver);
+      convolver.connect(wet);
+      dry.connect(ctx.destination);
+      wet.connect(ctx.destination);
+
+      // Rushing waterfall spatial stem
+      const wfSrc = ctx.createBufferSource();
+      wfSrc.buffer = noiseBuf;
+      wfSrc.loop = true;
+      wfFilter = ctx.createBiquadFilter();
+      wfFilter.type = "lowpass";
+      wfFilter.frequency.value = 540;
+      waterfallGain = ctx.createGain();
+      waterfallGain.gain.value = 0.018;
+      wfPanner = ctx.createStereoPanner();
+      wfSrc.connect(wfFilter);
+      wfFilter.connect(waterfallGain);
+      waterfallGain.connect(wfPanner);
+      wfPanner.connect(bus);
+      wfSrc.start();
+
+      // Highland gorge wind stem
+      const windSrc = ctx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+      windFilter = ctx.createBiquadFilter();
+      windFilter.type = "bandpass";
+      windFilter.frequency.value = 280;
+      windFilter.Q.value = 2.6;
+      windGain = ctx.createGain();
+      windGain.gain.value = 0.008;
+      windSrc.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(bus);
+      windSrc.start();
+
+      // Rain shower stem
+      const rainSrc = ctx.createBufferSource();
+      rainSrc.buffer = noiseBuf;
+      rainSrc.loop = true;
+      const rainFilter = ctx.createBiquadFilter();
+      rainFilter.type = "highpass";
+      rainFilter.frequency.value = 1800;
+      rainGain = ctx.createGain();
+      rainGain.gain.value = 0.0001;
+      rainSrc.connect(rainFilter);
+      rainFilter.connect(rainGain);
+      rainGain.connect(bus);
+      rainSrc.start();
+    } catch {
+      ctx = null;
+    }
+  }
+
+  function update(listenerPos: readonly [number, number, number], rain: number, wind: number) {
+    if (!ctx || !waterfallGain || !windGain || !rainGain || !wfFilter || !windFilter || !wfPanner) return;
+    if (ctx.state === "suspended") return;
+    const direct = acoustics.traceDirectPath(waterfallPos, listenerPos);
+    const now = ctx.currentTime;
+    const distScale = Math.max(0.18, Math.min(1.0, 26 / Math.max(8, direct.directDistanceMeters)));
+    waterfallGain.gain.setTargetAtTime((0.022 + rain * 0.012) * distScale, now, 0.12);
+    wfFilter.frequency.setTargetAtTime(Math.max(320, Math.min(1400, direct.cutoffHz * 0.16 + 380)), now, 0.12);
+    wfPanner.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, (waterfallPos[0] - listenerPos[0]) * 0.02)), now, 0.1);
+    windGain.gain.setTargetAtTime(0.006 + wind * 0.024, now, 0.15);
+    windFilter.frequency.setTargetAtTime(240 + wind * 320, now, 0.15);
+    rainGain.gain.setTargetAtTime(0.0001 + rain * 0.018, now, 0.15);
+  }
+
+  function dispose() {
+    void ctx?.close().catch(() => {});
+    ctx = null;
+    waterfallGain = null;
+    windGain = null;
+    rainGain = null;
+    wfFilter = null;
+    windFilter = null;
+    wfPanner = null;
+  }
+
+  return { unlock, update, dispose };
+}
+
 async function boot() {
   syncHud();
   const worldRuntime = createDirectingStageWorld();
@@ -145,14 +288,19 @@ async function boot() {
   camCurrent.target = [...initialPose.target];
   camCurrent.fov = initialPose.fov;
 
+  const gorgeAudio = createGorgeSpatialSoundscape(worldRuntime.acoustics, worldRuntime.waterfallPos);
+
   const app = createAuraApp(viewport, {
     scene: worldRuntime.sceneBuilder,
     renderer: { backend: requestedBackend, allowFallback: requestedBackend !== "webgl2" },
     effects: { ambientOcclusion: false, screenSpaceReflections: false },
+    qualityRebuild: { flags: ["A3D_QR_WORLD_TERRAIN"] },
     pixelRatio: { max: 1.75 },
     output: { toneMapping: "aces", exposure: 1.04, dither: true },
     diagnostics: false
   });
+  const releaseVsm = app.post?.addPostPass?.(worldRuntime.vsm.postPass);
+  worldRuntime.vsm.snapOrigin(camCurrent.pos, 0);
 
   function syncBackendBadge() {
     const active = app.backend === "webgpu" ? "webgpu" : "webgl2";
@@ -168,6 +316,9 @@ async function boot() {
   const keys = new Set<string>();
   const ac = new AbortController();
   const { signal } = ac;
+  const unlockGorgeAudio = () => gorgeAudio.unlock(camCurrent.pos);
+  window.addEventListener("pointerdown", unlockGorgeAudio, { once: true, signal });
+  window.addEventListener("keydown", unlockGorgeAudio, { once: true, signal });
 
   for (const btn of toggleButtons) {
     btn.addEventListener("click", () => {
@@ -215,9 +366,9 @@ async function boot() {
       const dx = camCurrent.pos[0] - orbit.target[0];
       const dy = camCurrent.pos[1] - orbit.target[1];
       const dz = camCurrent.pos[2] - orbit.target[2];
-      orbit.distance = Math.max(10, Math.min(46, Math.hypot(dx, dy, dz)));
+      orbit.distance = Math.max(10, Math.min(22, Math.hypot(dx, dy, dz)));
       orbit.yaw = Math.atan2(dx, dz);
-      orbit.pitch = Math.max(0.12, Math.min(1.22, Math.asin(Math.max(-1, Math.min(1, dy / orbit.distance)))));
+      orbit.pitch = Math.max(0.24, Math.min(1.22, Math.asin(Math.max(-1, Math.min(1, dy / orbit.distance)))));
       orbit.userInteracted = true;
       state.camera = "orbit";
       syncHud();
@@ -236,7 +387,7 @@ async function boot() {
     } else {
       orbit.userInteracted = true;
       orbit.yaw -= dx * 0.0065;
-      orbit.pitch = Math.max(0.10, Math.min(1.24, orbit.pitch + dy * 0.0048));
+      orbit.pitch = Math.max(0.22, Math.min(1.24, orbit.pitch + dy * 0.0048));
     }
   }, { signal });
 
@@ -318,6 +469,8 @@ async function boot() {
     }
     camCurrent.fov += (goal.fov - camCurrent.fov) * ck;
     app.camera?.setPose({ position: [...camCurrent.pos], target: [...camCurrent.target], fov: camCurrent.fov });
+    worldRuntime.vsm.snapOrigin(camCurrent.pos, 0);
+    gorgeAudio.update(camCurrent.pos, worldRuntime.blend.rain, worldRuntime.blend.wind);
 
     if (!firstFrame) {
       firstFrame = true;
@@ -345,7 +498,12 @@ async function boot() {
 
   await app.ready();
   syncBackendBadge();
-  window.addEventListener("pagehide", () => { ac.abort(); app.dispose(); }, { once: true });
+  window.addEventListener("pagehide", () => {
+    ac.abort();
+    releaseVsm?.();
+    gorgeAudio.dispose();
+    app.dispose();
+  }, { once: true });
 }
 
 void boot().catch((err: unknown) => {

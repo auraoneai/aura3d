@@ -18,18 +18,18 @@ export { createAuraApp } from "../agent-api/app/createAuraApp.js";
 // consumers (`createAuraApp`, `scene`, `camera`, `lights`, `environments`, `primitives`,
 // `material`) do not eagerly pull the entire `coreExports.ts` barrel.
 export { AuraSceneBuilder, scene } from "../agent-api/nodes/scene.js";
-export { camera } from "../agent-api/nodes/cameraBridge.js";
-export { lights } from "./shims/sceneLeaves.js";
+export * as camera from "./shims/cameraPublic.js";
+export * as lights from "./shims/lightsPublic.js";
 export { environments } from "../agent-api/nodes/environments.composite.js";
 export { primitives } from "../agent-api/nodes/primitives.js";
-export { material } from "../agent-api/nodes/materialTslBridge.js";
+export * as material from "./shims/materialPublic.js";
 // Registration side-effects for dense/batched builders live on the `instances` and `batched` shims
 // so minimal scenes that do not import `instances` or `batched` do not retain batched mesh runtime.
 export { instances } from "../agent-api/nodes/shims/instances.js";
 export { batched } from "../agent-api/nodes/shims/batched.js";
 export { atmosphere } from "./fullSurface.js";
 export { compute } from "./fullSurface.js";
-export { looks } from "../agent-api/looks/looksRootShim.js";
+export * as looks from "./shims/looksPublic.js";
 export { AnimationController, createAnimationController } from "../agent-api/AnimationController.rootShim.js";
 export { AnimationAction } from "./shims/animation.js";
 export { computeLineDistances, fat, helpers, line, lines, loop, normalizeLinePositions, points, pointStreamOf, segments, sprite, sprites } from "../agent-api/nodes/shims/lines.js";

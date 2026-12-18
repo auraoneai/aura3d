@@ -19,7 +19,6 @@ import { KEY_DISTANCE, lookFrame } from "./daylight";
 import { waterSpec } from "./water";
 import { paintWetRoughness, wetRoad } from "./wet";
 import { HALO_COLOR, haloCount } from "./brakes";
-import { heightField, heightToNormal } from "./facadeNormal";
 import { FESTOON, festoonBulbs, festoonIntensity } from "./festoons";
 import { HEADLIGHT, SODIUM_COLOR, SODIUM_POOL, SODIUM_RANGE } from "./lamps";
 import { PALETTE_SLOTS, Palette, bakePaletteUVs, createMesh, quad, toArrays, type MeshData } from "./mesh";
@@ -161,11 +160,9 @@ export function paintTextures(quality: "high" | "low", look: LookMode = "origina
     walls[kind].forEach((wall, v) => {
       const a = canvas(facadePx, facadePx);
       const e = canvas(facadePx, facadePx);
-      // GU47 phase 4: glossy window glass in the shift look (metal-rough map at half the albedo size)
-      const o = look === "shift" ? canvas(facadePx / 2, facadePx / 2) : null;
-      o?.g.scale(0.5, 0.5);
-      paintFacade(kind, a.g, e.g, facadePx, k * 7 + v + 1, wall, o?.g);
-      facade[facadeKey(kind, v)] = { albedo: repeating(texture.canvas({ canvas: a.c, colorSpace: "srgb" })), emissive: repeating(texture.canvas({ canvas: e.c, colorSpace: "srgb" })), ...(look === "shift" ? { normal: facadeNormal(a.g, facadePx) } : {}), ...(o ? { orm: repeating(texture.canvas({ canvas: o.c, colorSpace: "linear" })) } : {}) };
+      // 6.4.1 parallax facade shader (`facadeMaterial`) samples albedo + emissive directly; skip unused normal/ORM pixel passes.
+      paintFacade(kind, a.g, e.g, facadePx, k * 7 + v + 1, wall);
+      facade[facadeKey(kind, v)] = { albedo: repeating(texture.canvas({ canvas: a.c, colorSpace: "srgb" })), emissive: repeating(texture.canvas({ canvas: e.c, colorSpace: "srgb" })) };
     });
   });
   const sa = canvas(1024, 256);
@@ -180,14 +177,6 @@ export function paintTextures(quality: "high" | "low", look: LookMode = "origina
     facade,
     shop: { albedo: repeating(texture.canvas({ canvas: sa.c, colorSpace: "srgb" })), emissive: repeating(texture.canvas({ canvas: se.c, colorSpace: "srgb" })) }
   };
-}
-
-/** GC-M2: the facade relief normal map at half the albedo size (linear, repeating). */
-function facadeNormal(albedo: CanvasRenderingContext2D, px: number): TextureHandle {
-  const field = heightField(albedo.getImageData(0, 0, px, px).data, px, px, 2);
-  const n = canvas(field.w, field.h);
-  n.g.putImageData(new ImageData(heightToNormal(field) as Uint8ClampedArray<ArrayBuffer>, field.w, field.h), 0, 0);
-  return repeating(texture.canvas({ canvas: n.c, colorSpace: "linear" }));
 }
 
 /* ------------------------------------------------------------------ build */
@@ -239,6 +228,10 @@ export interface LookRig {
   facadeNodes: readonly { id: string; key: string }[];
   /** True when the time-of-day shift look was built. */
   shift: boolean;
+  /** Tier-1 deferred GLB batches streamed progressively after Frame 1 via `app.nodes.add`. */
+  tier1Batches: readonly (readonly unknown[])[];
+  /** Optional deferred HDRI IBL upgrade applied right after Frame 1 paints (avoids blocking boot on CPU PMREM). */
+  deferredEnv?: { texture: typeof ASSETS.veniceHdr | typeof ASSETS.skyHdr; intensity: number; rotationDeg: number };
   stats: { cityTriangles: number; chunks: number; awnings: number; tallest: number; lamps: number; trees: number; pedestrians: number; propTriangles: number };
 }
 
@@ -306,6 +299,8 @@ export interface LookOptions {
   idol?: boolean;
   /** OS / `?motion=reduced` reduced motion at build time: no camera motion blur. */
   reducedMotion?: boolean;
+  /** Defer non-hero Tier-1 GLB set pieces, pedestrians, skyline towers, and traffic into progressive post-boot batches. */
+  deferTier1?: boolean;
 }
 
 /**
@@ -573,9 +568,17 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     );
 
   // ---- light rig, atmosphere and post ----
+  let deferredEnv: LookRig["deferredEnv"];
   if (frame && row) {
     // GU47 WP-28 (GC-L1/L2/L6/S1/S3/P1): venice_sunset IBL, one shadowed key driven per frame, linear Mediterranean aerial fog
-    if (opts.env) b.add(environments.hdri({ name: "env-sky", texture: ASSETS.veniceHdr, intensity: row.environmentIntensity, background: false, rotation: environmentRotationFor(row.sun.azimuthDeg), color: SHIFT_ENV_TINT }));
+    if (opts.env) {
+      if (opts.deferTier1) {
+        b.add(environments.neutral({ name: "env-sky", intensity: row.environmentIntensity }));
+        deferredEnv = { texture: ASSETS.veniceHdr, intensity: row.environmentIntensity, rotationDeg: (environmentRotationFor(row.sun.azimuthDeg) * 180) / Math.PI };
+      } else {
+        b.add(environments.hdri({ name: "env-sky", texture: ASSETS.veniceHdr, intensity: row.environmentIntensity, background: false, rotation: environmentRotationFor(row.sun.azimuthDeg), color: SHIFT_ENV_TINT }));
+      }
+    }
     const neutral = neutralFillIntensity(opts.env, opts.neutral);
     if (neutral > 0) b.add(environments.neutral({ name: "env-room", intensity: neutral }));
     const toKey = lightDir(row.key);
@@ -610,7 +613,14 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     }
     if (opts.sky) b.add(primitives.sphere({ name: "sky-dome", size: 3600, material: material.custom(shiftSkySpec({ ...frame.sky, skyDrift: 0 })), castShadow: false, receiveShadow: false }).runtime({ id: "sky-dome" }));
   } else {
-    if (opts.env) b.add(environments.hdri({ name: "env-sky", texture: ASSETS.skyHdr, intensity: ORIGINAL.environmentIntensity, background: false, color: "#eef5ff" }));
+    if (opts.env) {
+      if (opts.deferTier1) {
+        b.add(environments.neutral({ name: "env-sky", intensity: ORIGINAL.environmentIntensity }));
+        deferredEnv = { texture: ASSETS.skyHdr, intensity: ORIGINAL.environmentIntensity, rotationDeg: 0 };
+      } else {
+        b.add(environments.hdri({ name: "env-sky", texture: ASSETS.skyHdr, intensity: ORIGINAL.environmentIntensity, background: false, color: "#eef5ff" }));
+      }
+    }
     const neutral = neutralFillIntensity(opts.env, opts.neutral);
     if (neutral > 0) b.add(environments.neutral({ name: "env-room", intensity: neutral }));
     b.add(lights.directional({ name: "sun", position: [-62, 78, -54], target: [0, 0, 0], intensity: opts.sun, color: ORIGINAL.key.color, shadow: high && opts.shadow ? { cascades: 2, maxDistance: 150, blend: 0.12, mapSize: mobileTrim ? 1024 : 2048 } : false }).runtime({ id: "sun" }));
@@ -707,6 +717,14 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     }
   }
 
+  const deferTier1 = Boolean(opts.deferTier1);
+  const tier1Batches: unknown[][] = [];
+  const pushTier1Chunked = (items: readonly unknown[], chunkSize = 3): void => {
+    for (let i = 0; i < items.length; i += chunkSize) {
+      tier1Batches.push(items.slice(i, i + chunkSize));
+    }
+  };
+
   // ---- Meshy-6 sculpted skyline centerpiece towers inside downtown/midtown block cores (zero street collision change) ----
   const towerATransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
   const towerBTransforms: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
@@ -719,31 +737,49 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     if ((blk.i + blk.j) % 2 === 0) towerATransforms.push(xf);
     else towerBTransforms.push(xf);
   }
+  const meshyTowerNodes: unknown[] = [];
   if (towerATransforms.length) {
-    b.add(instances.model(MESHY_ASSETS.gcCityTowerA, { name: "meshy-city-towers-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerATransforms }));
+    meshyTowerNodes.push(instances.model(MESHY_ASSETS.gcCityTowerA, { name: "meshy-city-towers-a", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerATransforms }));
   }
   if (towerBTransforms.length) {
-    b.add(instances.model(MESHY_ASSETS.gcCityTowerB, { name: "meshy-city-towers-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerBTransforms }));
+    meshyTowerNodes.push(instances.model(MESHY_ASSETS.gcCityTowerB, { name: "meshy-city-towers-b", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: true, transforms: towerBTransforms }));
+  }
+  if (!deferTier1) {
+    for (const n of meshyTowerNodes) b.add(n as never);
   }
 
   // ---- street furniture, trees and pedestrians: one merged static mesh in palette colours (Idol pass: people are instanced models) ----
-  if (idol) for (const n of idolPedestrianNodes(furniture.pedestrians)) b.add(n);
+  const deferredPeds: unknown[] = [];
+  if (idol) {
+    const peds = idolPedestrianNodes(furniture.pedestrians);
+    if (deferTier1) deferredPeds.push(...peds);
+    else for (const n of peds) b.add(n);
+  }
   b.add(geometry.custom(geo(props, "props"), { name: "props", material: material.pbr({ color: "#ffffff", roughness: 0.82, texture: asRef(paletteTex) }), castShadow: false, receiveShadow: true }));
 
   // ---- procedural multi-material props: near-field lamps, signals, trees, hydrants, shelters, shopfronts & landmarks ----
   // GC-L2: in the shift look the near-field lamps, signals, shelters and landmarks cast into the raking sun
+  const deferredProps: unknown[] = [];
   if (propPlan) {
-    for (const n of propNodes(propPlan, shift, idol, mobileTrim)) b.add(n);
+    for (const n of propNodes(propPlan, shift, idol, mobileTrim, deferTier1 ? deferredProps : undefined)) b.add(n);
   }
 
   // ---- traffic: 6-class multi-material procedural city fleet (or `?models=0` low-poly fallback shells) ----
   const modelTraffic: TrafficGroup[] = [];
   let trafficWheels: TrafficWheelRig | null = null;
+  const deferredTraffic: unknown[] = [];
   if (opts.models) {
     const fleet = idol ? buildIdolTrafficFleet(world.traffic, shift && !mobileTrim) : buildProceduralTrafficFleet(world.traffic, shift && !mobileTrim);
-    for (const n of fleet.nodes) b.add(n);
+    if (deferTier1 && idol) deferredTraffic.push(...fleet.nodes);
+    else for (const n of fleet.nodes) b.add(n);
     if ("wheels" in fleet) trafficWheels = fleet.wheels;
     modelTraffic.push(...fleet.groups);
+  }
+  if (deferTier1) {
+    // Priority order after Frame 1: traffic fleet (with wheels) -> pedestrians -> distant props & skyline towers
+    pushTier1Chunked(deferredTraffic, 4);
+    pushTier1Chunked(deferredPeds, 3);
+    pushTier1Chunked([...deferredProps, ...meshyTowerNodes], 3);
   }
   const traffic: TrafficRig[] = (opts.models ? [] : CAR_KINDS).map((kind) => {
     const cars = world.traffic.map((_, i) => i).filter((i) => i % CAR_KINDS.length === CAR_KINDS.indexOf(kind));
@@ -792,6 +828,8 @@ export function buildLook(world: { blocks: readonly Block[]; buildings: readonly
     textures: tex,
     facadeNodes,
     shift,
+    tier1Batches,
+    ...(deferredEnv ? { deferredEnv } : {}),
     stats: { cityTriangles: city.stats.triangles, chunks: city.stats.chunks, awnings: city.stats.awnings, tallest: city.stats.tallest, lamps: furniture.lamps.length, trees: furniture.streetTrees.length + furniture.parkTrees.length, pedestrians: furniture.pedestrians.length, propTriangles: props.indices.length / 3 }
   };
 }

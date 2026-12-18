@@ -4,6 +4,7 @@
  * Presentation only: it never touches the simulation. The engine bed sits at 90-300 Hz under a low-pass and fades
  * out whenever the race is not running, so no fixed-level drone plays under a menu (lessons: game-audio buzz).
  */
+import { audio } from "@aura3d/engine";
 import { AudioContextManager, createCueBank, createToneLoop, type CueSpec, type ToneLayer } from "@aura3d/engine/audio";
 import { createPackAudio, type PackVoice } from "../../showcase-port-shared/pack-audio";
 import type { SimEvent } from "./sim";
@@ -100,6 +101,8 @@ export interface EngineFrame {
   readonly speedKmh: number;
   readonly boosting: boolean;
   readonly heat01?: number;
+  readonly dronePos?: readonly [number, number, number];
+  readonly cameraPos?: readonly [number, number, number];
 }
 
 export interface ThermalDriftAudio {
@@ -117,6 +120,27 @@ export function createThermalDriftAudio(onMuteChange?: (muted: boolean) => void)
     return { install() {}, unlock() {}, toggleMute: () => true, muted: true, events() {}, play() {}, update() {} };
   }
   const bank = createCueBank({ cues: CUES, manager: new AudioContextManager(), masterGain: 0.7, sfxGain: 1, muteKey: "KeyM" });
+  // Aura3D 6.4.1 `audio.acoustics` — thermal drift industrial canyon/tunnel acoustics modulating engine filter & reflection tail
+  const trackAcoustics = audio.acoustics({
+    walls: [
+      { id: "canyon-wall-left", center: [-11.3, 4.5, -18], normal: [1, 0, 0], widthMeters: 80, heightMeters: 9, material: "concrete" },
+      { id: "canyon-wall-right", center: [11.3, 4.5, -18], normal: [-1, 0, 0], widthMeters: 80, heightMeters: 9, material: "concrete" },
+      { id: "track-deck", center: [0, 0, -18], normal: [0, 1, 0], widthMeters: 22.6, heightMeters: 80, material: "stone" },
+      { id: "tunnel-gantry-roof", center: [0, 10.5, -24], normal: [0, -1, 0], widthMeters: 22.6, heightMeters: 24, material: "metal" }
+    ],
+    rayCount: 24,
+    maxBounces: 3
+  });
+  const canyonRt60 = trackAcoustics.computeEyringRt60({
+    volumeM3: 22.6 * 10.5 * 80,
+    surfaces: [
+      { areaM2: 1440, material: "concrete" },
+      { areaM2: 1808, material: "stone" },
+      { areaM2: 542, material: "metal" },
+      { areaM2: 1266, material: "openAir" }
+    ]
+  });
+  const acousticsBrightness = Math.min(1.18, Math.max(0.85, 0.92 + canyonRt60.rt60MidSeconds * 0.14));
   const engine = createToneLoop(bank, {
     voices: [{ type: "sawtooth", freq: 92, gain: 0.5 }, { type: "triangle", freq: 138, detune: 7, gain: 0.35 }, { type: "sine", freq: 184, gain: 0.25 }],
     filter: { type: "lowpass", freq: 700 },
@@ -185,11 +209,16 @@ export function createThermalDriftAudio(onMuteChange?: (muted: boolean) => void)
       if (!engine.running) return;
       const rev = Math.min(1.6, Math.max(0.6, frame.speedKmh / 560));
       const heat = Math.min(1, Math.max(0, frame.heat01 ?? 0));
+      const directPath = trackAcoustics.traceDirectPath(
+        frame.dronePos ? [frame.dronePos[0], frame.dronePos[1], frame.dronePos[2]] : [0, 1.0, -0.4],
+        frame.cameraPos ? [frame.cameraPos[0], frame.cameraPos[1], frame.cameraPos[2]] : [0, 4.2, 9.5]
+      );
+      const acousticAtten = Math.min(1.1, Math.max(0.76, (10.5 / Math.max(6.5, directPath.directDistanceMeters)) * (1 - directPath.occlusionFactor * 0.25)));
       // Escalate turbine whine across 70-95% core heat so imminent thermal overload is audible before the redline.
       const heatWhine = heat > 0.7 ? Math.min(1, (heat - 0.7) / 0.25) : 0;
       const pitch = rev + heatWhine * 0.34;
-      const cutoff = 500 + rev * 900 + (frame.boosting ? 600 : 0) + heatWhine * 950;
-      const gain = frame.racing ? 0.05 + rev * 0.03 + heatWhine * 0.015 : 0.0001;
+      const cutoff = Math.min(directPath.cutoffHz, (500 + rev * 900 + (frame.boosting ? 600 : 0) + heatWhine * 950) * acousticsBrightness);
+      const gain = frame.racing ? (0.05 + rev * 0.03 + heatWhine * 0.015) * acousticAtten : 0.0001;
       if (engineSample?.playing) {
         // The turbine sample follows the same speed and heat mapping: playbackRate is the synth's pitch multiplier.
         engineSample.setRate(pitch, 0.08);

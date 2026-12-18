@@ -49,45 +49,52 @@ function resolveShift(options: AuraPerspectiveShiftOptions): AuraPerspectiveShif
   };
 }
 
+export function perspective(options: AuraPerspectiveCameraOptions = {}): AuraPerspectiveCameraSpec {
+  return {
+    mode: "perspective",
+    ...resolveCameraClipping({ ...options, mode: "perspective" }),
+    position: options.position ?? [0, 1.4, 4],
+    target: options.target ?? [0, 0.8, 0],
+    fov: options.fov ?? 45,
+    ...(options.up !== undefined ? { up: options.up } : {}),
+    ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
+    ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
+    ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
+    ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
+    ...resolveShift(options),
+    ...(options.depth !== undefined ? { depth: options.depth } : {}),
+    ...(options.layers !== undefined ? { layers: options.layers } : {})
+  };
+}
+
+export function orbit(options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec {
+  const ext = getCameraExtensions();
+  if (ext?.orbit) return ext.orbit(options);
+  const distance = options.distance ?? 4;
+  const target = options.target ?? [0, 0.8, 0];
+  return {
+    mode: "orbit",
+    ...resolveCameraClipping({ ...options, mode: "orbit" }),
+    position: options.position ?? [target[0] + distance * 0.62, target[1] + distance * 0.42, target[2] + distance * 0.78],
+    target,
+    distance,
+    fov: options.fov ?? 45,
+    ...(options.autoRotate !== undefined ? { autoRotate: options.autoRotate } : {}),
+    ...(options.captureTime !== undefined ? { captureTime: options.captureTime } : {}),
+    ...(options.up !== undefined ? { up: options.up } : {}),
+    ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
+    ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
+    ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
+    ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
+    ...(options.depth !== undefined ? { depth: options.depth } : {}),
+    ...(options.layers !== undefined ? { layers: options.layers } : {})
+  };
+}
+
 export const camera: typeof FullCameraNamespace = /* @__PURE__ */ lazyNamespace(() => {
   const ns: Record<string, unknown> = {
-    perspective: (options: AuraPerspectiveCameraOptions = {}): AuraPerspectiveCameraSpec => ({
-      mode: "perspective",
-      ...resolveCameraClipping({ ...options, mode: "perspective" }),
-      position: options.position ?? [0, 1.4, 4],
-      target: options.target ?? [0, 0.8, 0],
-      fov: options.fov ?? 45,
-      ...(options.up !== undefined ? { up: options.up } : {}),
-      ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
-      ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
-      ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
-      ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
-      ...resolveShift(options),
-      ...(options.depth !== undefined ? { depth: options.depth } : {}),
-      ...(options.layers !== undefined ? { layers: options.layers } : {})
-    }),
-    orbit: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => {
-      const ext = getCameraExtensions();
-      if (ext?.orbit) return ext.orbit(options);
-      const distance = options.distance ?? 4;
-      const target = options.target ?? [0, 0.8, 0];
-      return {
-        mode: "orbit",
-        ...resolveCameraClipping({ ...options, mode: "orbit" }),
-        position: options.position ?? [target[0] + distance * 0.62, target[1] + distance * 0.42, target[2] + distance * 0.78],
-        target,
-        distance,
-        fov: options.fov ?? 45,
-        autoRotate: options.autoRotate,
-        ...(options.up !== undefined ? { up: options.up } : {}),
-        ...(options.viewOffset !== undefined ? { viewOffset: options.viewOffset } : {}),
-        ...(options.focalLength !== undefined ? { focalLength: options.focalLength } : {}),
-        ...(options.filmGauge !== undefined ? { filmGauge: options.filmGauge } : {}),
-        ...(options.filmOffset !== undefined ? { filmOffset: options.filmOffset } : {}),
-        ...(options.depth !== undefined ? { depth: options.depth } : {}),
-        ...(options.layers !== undefined ? { layers: options.layers } : {})
-      };
-    }
+    perspective,
+    orbit
   };
   return new Proxy(ns, {
     get(target, prop, receiver) {

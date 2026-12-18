@@ -45,7 +45,11 @@ import { PAD_CENTER, PAD_HEADING_YAW, PAD_RADIUS, PAD_Y, RING_GATES } from "./ga
 import { worldHeight } from "./gameplay/terrain";
 import { bakeStatic } from "./bake";
 import { buildPatrolShockwaveNodes, buildSeabirdFlockNode, buildWaterspoutNode } from "./coastalAtmosphere";
+import { createPatrolV64Enhancements, type PatrolV64Runtime } from "./patrolV64";
 import { cloudNodes, forestNodes, horizonBankNodes, landmarkNodes, seaFloorNode, seaStackNodes, terrainNodes, WORLD_VIEW_FAR } from "./world";
+
+let activePatrolV64: PatrolV64Runtime | null = null;
+export function getPatrolV64Runtime(): PatrolV64Runtime | null { return activePatrolV64; }
 
 export { WORLD_VIEW_FAR } from "./world";
 
@@ -217,6 +221,13 @@ export function buildPatrolScene() {
   const hangar = hangarParts(HANGAR);
   const apronTopZ = hangar.frontZ + 0.5;
   const runwayNorthZ = PAD_CENTER[2] - RUNWAY.width / 2 - 0.6;
+  const apronSurfaceY = hangar.floorY + (PAD_Y + 0.07 - hangar.floorY) * (1.1 / Math.max(0.1, runwayNorthZ - apronTopZ));
+  activePatrolV64 = createPatrolV64Enhancements({
+    sunDir,
+    hangar: HANGAR,
+    apronY: apronSurfaceY,
+    apronZ: apronTopZ
+  });
 
   const patrolSeaOptions: SierraWaterOptions = {
     id: "patrol-sea",
@@ -545,6 +556,7 @@ export function buildPatrolScene() {
     // 6.0 uplift: production GTAO for the village, hangars, forest floor and terrain folds at chase-camera scale.
     .add(effects.ambientOcclusion({ name: "patrol ao", intensity: 1.5, radius: 2.4, falloff: 0.8, multiBounce: false }))
     .addMany(nodes)
+    .addMany(activePatrolV64.nodes)
     .camera(
       camera.perspective({
         position: [initialPose.position[0], initialPose.position[1], initialPose.position[2]],

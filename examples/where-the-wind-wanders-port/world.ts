@@ -36,6 +36,7 @@ import {
   syncBotanicalTreeDaylight
 } from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
+import { createValleyV64Enhancements } from "../../apps/showcase-where-the-wind-wanders-port/src/valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
 type CustomSpec = Parameters<typeof material.custom>[0];
@@ -656,6 +657,19 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
   for (const livingNode of livingWorlds.nodes) {
     builder.add(livingNode);
   }
+  const initialDaylight = frameOfKey(DAYLIGHT_KEYS[options.daylightKey ?? 0] ?? DAYLIGHT_KEYS[0]!);
+  const valleyV64 = !original
+    ? createValleyV64Enhancements({
+        sunDir: initialDaylight.sunDir,
+        lanterns: sc.lanterns,
+        quality: options.quality ?? "high"
+      })
+    : null;
+  if (valleyV64) {
+    for (const v64Node of valleyV64.nodes) {
+      builder.add(v64Node);
+    }
+  }
 
   /* ---- the stream: a ribbon of water laid in the carved bed ---- */
   {
@@ -1226,6 +1240,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             else { const ka = 1 - Math.exp(-5 * dt); voyageEye = [voyageEye[0] + (goal[0] - voyageEye[0]) * ka, voyageEye[1] + (goal[1] - voyageEye[1]) * ka, voyageEye[2] + (goal[2] - voyageEye[2]) * ka]; }
             const ep: [number, number, number] = [voyageEye[0], voyageEye[1], voyageEye[2]];
             node("sky").setPosition(ep[0], ep[1], ep[2]);
+            valleyV64?.update(app, ep, time);
             cam.setPose({ position: ep, target: [look.x, look.y, look.z], up: [0, 1, 0], fov: vf.fov }, { cut: false });
             applyStoryPost(ep, [look.x, look.y, look.z]);
             return;
@@ -1290,6 +1305,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             : shown.position;
           const eyeFov = impact && !CAPTURE_CAMVIEW ? shown.fov + impact.fovDeltaDeg : shown.fov;
           node("sky").setPosition(eyePos[0], eyePos[1], eyePos[2]);
+          valleyV64?.update(app, eyePos, time);
           cam.setPose({
             position: eyePos,
             target: shown.target,

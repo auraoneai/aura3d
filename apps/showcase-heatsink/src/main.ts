@@ -57,6 +57,8 @@ import {
   ROTOR_DISC,
   SCENERY_BATCHES,
   SINGLE_SCENERY_ANCHORS,
+  snapThermalVsm,
+  THERMAL_TIRE_TRAILS,
   THERMAL_VENT,
   THRUSTER_PLUME,
   WALL_SEGMENT_COUNT,
@@ -218,7 +220,10 @@ async function boot(): Promise<void> {
     shadows: new InstanceWriter(req(IDS.shadows), INSTANCE_COUNTS.shadows),
     thrusters: new InstanceWriter(req(IDS.thrusters), INSTANCE_COUNTS.thrusters),
     rotors: new InstanceWriter(req(IDS.rotors), INSTANCE_COUNTS.rotors),
-    plasmaSparks: new InstanceWriter(req(IDS.plasmaSparks), INSTANCE_COUNTS.plasmaSparks)
+    plasmaSparks: new InstanceWriter(req(IDS.plasmaSparks), INSTANCE_COUNTS.plasmaSparks),
+    carbonApron: new InstanceWriter(req(IDS.carbonApron), INSTANCE_COUNTS.carbonApron),
+    apexWearCurbs: new InstanceWriter(req(IDS.apexWearCurbs), INSTANCE_COUNTS.apexWearCurbs),
+    thermalCrustStrips: new InstanceWriter(req(IDS.thermalCrustStrips), INSTANCE_COUNTS.thermalCrustStrips)
   });
   const makeScenery = () => SINGLE_SCENERY_ANCHORS.map((anchor) => ({ anchor, handle: req(anchor.id) }));
   const makeSceneryBatches = () => SCENERY_BATCHES.map((batch) => ({ batch, writer: new InstanceWriter(req(batch.id), batch.anchors.length) }));
@@ -235,6 +240,20 @@ async function boot(): Promise<void> {
   let thrusterHandle = req(IDS.thrusters);
   let rotorHandle = req(IDS.rotors);
   let plasmaSparksHandle = req(IDS.plasmaSparks);
+  let tireTrailsHandle = req(IDS.tireTrails);
+  tireTrailsHandle.setVisible(false);
+  let lastTireTrailRev = -1;
+  let lastTireProgress: number | null = null;
+  const syncTireTrailsNode = (): void => {
+    const buf = THERMAL_TIRE_TRAILS.handle.geometryBuffers();
+    if (buf.revision === lastTireTrailRev) return;
+    lastTireTrailRev = buf.revision;
+    tireTrailsHandle.updateAttribute?.("position", { array: buf.positions, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("normal", { array: buf.normals, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("uv", { array: buf.uvs, skipBoundsRefresh: true });
+    tireTrailsHandle.updateAttribute?.("color", { array: buf.colors, skipBoundsRefresh: true });
+    tireTrailsHandle.setVisible(buf.activeSegments > 0);
+  };
   let sceneryHandles = makeScenery();
   let sceneryBatches = makeSceneryBatches();
   let chevronHandles = [req(IDS.chevA), req(IDS.chevB), req(IDS.vents)];
@@ -285,6 +304,11 @@ async function boot(): Promise<void> {
     thrusterHandle = req(IDS.thrusters);
     rotorHandle = req(IDS.rotors);
     plasmaSparksHandle = req(IDS.plasmaSparks);
+    tireTrailsHandle = req(IDS.tireTrails);
+    THERMAL_TIRE_TRAILS.handle.clear();
+    lastTireTrailRev = -1;
+    lastTireProgress = null;
+    tireTrailsHandle.setVisible(false);
     sceneryHandles = makeScenery();
     sceneryBatches = makeSceneryBatches();
     chevronHandles = [req(IDS.chevA), req(IDS.chevB), req(IDS.vents)];
@@ -497,6 +521,10 @@ async function boot(): Promise<void> {
     plasmaBurst.active = false;
     sparksBurst.active = false;
     for (const sp of bouncingSparks) { sp.life = 0; sp.age = 1; sp.y = -60; }
+    THERMAL_TIRE_TRAILS.handle.clear();
+    lastTireTrailRev = -1;
+    lastTireProgress = null;
+    tireTrailsHandle.setVisible(false);
     setNodeVisible(plasmaBurstHandle, false);
     setNodeVisible(sparksBurstHandle, false);
     setNodeVisible(ringHandle, false);
@@ -880,10 +908,11 @@ async function boot(): Promise<void> {
     }
     writers.plasmaSparks.end();
 
-    // Road tiles
+    // Road tiles + Aura3D 6.4.1 carbon hex service shoulders & apex wear curbing plates
     const progress = shown.player[0]!;
     const firstTile = Math.floor((progress - 20) / ROAD_TILE_SPACING);
     writers.deckEven.begin(); writers.deckOdd.begin(); writers.spineA.begin(); writers.spineB.begin(); writers.lanes.begin();
+    writers.carbonApron.begin(); writers.apexWearCurbs.begin();
     for (let i = 0; i < ROAD_TILE_COUNT; i += 1) {
       const n = firstTile + i;
       const d = n * ROAD_TILE_SPACING + ROAD_TILE_SPACING / 2 - progress;
@@ -893,12 +922,18 @@ async function boot(): Promise<void> {
       ((((n % 3) + 3) % 3) === 0 ? writers.spineA : writers.spineB).push(pose2.x, pose2.y + 0.03, pose2.z, yaw, 1);
       track.place(d, -5.2, 0.025, pose); writers.lanes.push(pose.x, pose.y, pose.z, yaw, 1);
       track.place(d, 5.2, 0.025, pose); writers.lanes.push(pose.x, pose.y, pose.z, yaw, 1);
+      for (const side of SIDES) {
+        track.place(d, side * 9.7, -0.04, pose); writers.carbonApron.push(pose.x, pose.y, pose.z, yaw, 1);
+        track.place(d, side * 8.65, 0.02, pose); writers.apexWearCurbs.push(pose.x, pose.y, pose.z, yaw, 1);
+      }
     }
     writers.deckEven.end(); writers.deckOdd.end(); writers.spineA.end(); writers.spineB.end(); writers.lanes.end();
+    writers.carbonApron.end(); writers.apexWearCurbs.end();
 
-    // Brushed-metal barrier walls, anodized heatsink cooling-fin pylons, thermal vents, chevrons, and slag gutters
+    // Brushed-metal barrier walls, anodized heatsink cooling-fin pylons, thermal vents, chevrons, lava-crust corner vents, and slag gutters
     const firstWall = Math.floor((progress - 20) / WALL_SPACING);
     writers.walls.begin(); writers.fins.begin(); writers.vents.begin(); writers.chevA.begin(); writers.chevB.begin(); writers.gutters.begin();
+    writers.thermalCrustStrips.begin();
     for (let i = 0; i < WALL_SEGMENT_COUNT; i += 1) {
       const n = firstWall + i;
       const d = n * WALL_SPACING + WALL_SPACING / 2 - progress;
@@ -909,9 +944,41 @@ async function boot(): Promise<void> {
         track.place(d, side * THERMAL_VENT.lateral, THERMAL_VENT.y, pose2); writers.vents.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
         track.place(d, side * 10.72, 0.72, pose2); chev.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
         track.place(d, side * GUTTER.lateral, GUTTER.y, pose2); writers.gutters.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
+        track.place(d, side * 9.55, 0.04, pose2); writers.thermalCrustStrips.push(pose2.x, pose2.y, pose2.z, -pose2.heading, 1);
       }
     }
     writers.walls.end(); writers.fins.end(); writers.vents.end(); writers.chevA.end(); writers.chevB.end();
+    writers.thermalCrustStrips.end();
+
+    // Aura3D 6.4.1 `effects.tireTrails` — live drift skidmark ribbons in track-world space pinned back to the scrolling deck
+    if (race.phase !== "racing" || p.respawn > 0 || (lastTireProgress !== null && Math.abs(progress - lastTireProgress) > 24)) {
+      THERMAL_TIRE_TRAILS.handle.clear();
+    }
+    lastTireProgress = progress;
+    THERMAL_TIRE_TRAILS.handle.step(sparkDt);
+    const speedMps = p.speedKmh / 3.6;
+    const driftSlip =
+      !reduced && race.phase === "racing" && p.respawn <= 0 && speedMps > 12
+        ? Math.min(1.2, Math.max(Math.abs(pRoll) * 2.4, isBoosting ? 0.55 : 0, Math.abs(shown.player[5]!) * 4.0))
+        : 0;
+    if (driftSlip >= 0.14) {
+      for (const [trackId, side] of [["rl", -1], ["rr", 1]] as const) {
+        THERMAL_TIRE_TRAILS.handle.addSample({
+          trackId,
+          x: shown.player[1]! + side * 0.78,
+          y: 0.03,
+          z: -progress + 0.85,
+          slip: driftSlip,
+          speed: speedMps,
+          surface: "tarmac"
+        });
+      }
+    } else {
+      THERMAL_TIRE_TRAILS.handle.breakTrack("rl");
+      THERMAL_TIRE_TRAILS.handle.breakTrack("rr");
+    }
+    tireTrailsHandle.setPosition(0, 0, progress);
+    syncTireTrailsNode();
 
     // Unique single scenery anchors
     lavaVisible = false;
@@ -1120,6 +1187,8 @@ async function boot(): Promise<void> {
       heatShudder
     });
     auraApp.camera?.setPose({ position: [...cam.position], target: [...cam.target], up: [...cam.up], roll: cam.roll, fov: cam.fov }, chase.cut ? { cut: true } : undefined);
+    // Aura3D 6.4.1 `shadows.vsm` — snap track VSM clipmap origin to chase camera
+    snapThermalVsm(cam.position);
 
     // Lock bracket
     const presented = auraApp.camera?.presented?.();
@@ -1183,7 +1252,14 @@ async function boot(): Promise<void> {
       reducedMotion: reduced,
       boosting: isBoosting
     }, hudSeconds);
-    audio.update({ racing: isBoosting || (race.phase === "racing" && p.respawn <= 0), speedKmh: p.speedKmh, boosting: isBoosting, heat01 });
+    audio.update({
+      racing: isBoosting || (race.phase === "racing" && p.respawn <= 0),
+      speedKmh: p.speedKmh,
+      boosting: isBoosting,
+      heat01,
+      dronePos,
+      cameraPos: cam.position
+    });
     publish(false);
   }
 

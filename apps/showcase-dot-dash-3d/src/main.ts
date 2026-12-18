@@ -1,5 +1,5 @@
 /** Glint Courier — circuit-board chase (PRD: docs/prd/dot-dash-3d.md). */
-import { createFixedStepLoop, game, installQaHooks } from "@aura3d/engine";
+import { audio, createFixedStepLoop, game, installQaHooks } from "@aura3d/engine";
 import {
   createAutoplayHarness, createGame, createImpactRig, readAutoplayFlag, warmPrograms
 } from "@aura3d/engine/game";
@@ -314,8 +314,34 @@ const hooks = installQaHooks("dot-dash-3d", {
 let humStarted = false;
 const DOT_TAKES = ["dot", "dot-2", "dot-3"] as const;
 let dotTurn = 0;
+
+/** Aura3D 6.4.1 MetaSounds procedural arcade synth DSP graph triggered on pellet, power-orb, fruit & sentry events. */
+const arcadeSynthGraph = audio.graph({
+  preset: "pluck",
+  frequency: 523.25,
+  rt60: 0.72,
+  gain: 0.58
+});
+const ARCADE_PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0] as const;
+let arcadeSynthRms = 0;
+function triggerArcadeSynth(freqHz: number, cutoffHz: number, gain: number): void {
+  arcadeSynthGraph.setParam("osc", "frequency", freqHz);
+  arcadeSynthGraph.setParam("flt", "frequency", cutoffHz);
+  arcadeSynthGraph.setParam("out", "gain", gain);
+  arcadeSynthGraph.triggerGate("env", true);
+  const block = arcadeSynthGraph.renderBlock();
+  arcadeSynthGraph.triggerGate("env", false);
+  let sumSq = 0;
+  for (let i = 0; i < block.length; i++) sumSq += block[i]! * block[i]!;
+  arcadeSynthRms = Math.sqrt(sumSq / Math.max(1, block.length));
+}
+
 /** Rotate the pellet takes (deterministic, never the same file twice in a row). */
-function cueDot(): void { g.sound?.cue(DOT_TAKES[dotTurn++ % DOT_TAKES.length]!); }
+function cueDot(): void {
+  const freq = ARCADE_PENTATONIC_HZ[dotTurn % ARCADE_PENTATONIC_HZ.length]!;
+  triggerArcadeSynth(freq, 2600, 0.48);
+  g.sound?.cue(DOT_TAKES[dotTurn++ % DOT_TAKES.length]!);
+}
 /** `music-title` on the title card, `music` everywhere else; looping cues keep one voice, so re-cueing is safe. */
 let musicNow: "music" | "music-title" | null = null;
 function syncMusic(): void {
@@ -410,6 +436,7 @@ function handleStepEvents(): void {
     spawnSparkBurst(st.player.px, st.player.py, ARCADE.pellet, 0.68);
   }
   if (ev.orb) {
+    triggerArcadeSynth(261.63, 3400, 0.78);
     g.sound?.cue("orb");
     g.juice?.fire("orb");
     impactRig.trigger({ freezeSeconds: 0.042, trauma: 0.34, fovKickDeg: 2.8 });
@@ -417,6 +444,7 @@ function handleStepEvents(): void {
     fx(VFX_KINDS.surgeRing, st.player.px, st.player.py, 0.3);
   }
   if (ev.ghostEat) {
+    triggerArcadeSynth(440 * (1 + Math.min(st.chain, 4) * 0.25), 3800, 0.76);
     g.sound?.cue("ghost");
     g.juice?.fire("ghost");
     impactRig.trigger({ freezeSeconds: 0.055, trauma: 0.44, fovKickDeg: 2.4 });
@@ -428,6 +456,7 @@ function handleStepEvents(): void {
     eventLog.push({ type: "ghost-eat", label: `${GHOST_LABEL[ev.ghostEat.ghost]} +${ev.ghostEat.points}` });
   }
   if (ev.fruit) {
+    triggerArcadeSynth(987.77, 4400, 0.72);
     fx(VFX_KINDS.solderSpark, st.player.px, st.player.py);
     spawnSparkBurst(st.player.px, st.player.py, "#ffd27a", 1.15);
     impactRig.trigger({ freezeSeconds: 0.025, trauma: 0.2, fovKickDeg: 1.6 });
@@ -522,6 +551,7 @@ app.onFrame(({ dt }) => {
     frame: frames,
     paused: isPaused(),
     lutSize: CYBER_NEON_LUT.size,
+    audioGraph: { worklet: arcadeSynthGraph.workletProcessorName, rms: +arcadeSynthRms.toFixed(4) },
     ...evidenceExtra(),
     input: { actions: Object.keys(inputOptions.actions), buffered: true }
   };

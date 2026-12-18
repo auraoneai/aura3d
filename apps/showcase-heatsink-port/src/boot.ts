@@ -714,7 +714,8 @@ async function settleFirstFrames(maxMs = 4000): Promise<void> {
 async function boot(): Promise<void> {
   loadingProgress.set(0.1);
   sizeCanvas();
-  const world = buildWorld(track, config.quality);
+  const deferTier1 = !config.manual;
+  const world = buildWorld(track, config.quality, undefined, { deferTier1 });
   loadingProgress.set(0.4);
   lookRow = world.look;
   const twilight = lookRow.id === "twilight";
@@ -764,20 +765,30 @@ async function boot(): Promise<void> {
   lastHud = hudModel.current.update(0, race, isCompactTouchHud());
   render(0);
   const warmT0 = performance.now();
-  await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  if (deferTier1) {
+    await app.precompile?.();
+    app.step(0);
+  } else {
+    await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+  }
   if (disposed) return;
   bootTimings.warmMenuMs = Math.round(performance.now() - warmT0);
-  await warmCountdownSweep();
-  if (disposed) return;
-  bootTimings.warmSweepMs = Math.round(performance.now() - warmT0) - bootTimings.warmMenuMs;
+  if (!deferTier1) {
+    await warmCountdownSweep();
+    if (disposed) return;
+    bootTimings.warmSweepMs = Math.round(performance.now() - warmT0) - bootTimings.warmMenuMs;
+  }
   /* QA crops for the E-I steady-state capture (normalised to the canvas; the chase camera holds the drone there) */
   (window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ = { ...((window as unknown as { __AURA_QA__?: Record<string, unknown> }).__AURA_QA__ ?? {}), crops: [DRONE_CROP, { name: "road", x: 0.3, y: 0.72, w: 0.4, h: 0.26 }, { name: "sky", x: 0, y: 0, w: 1, h: 0.25 }] };
-  await settleFirstFrames();
-  if (disposed) return;
+  if (!deferTier1) {
+    await settleFirstFrames();
+    if (disposed) return;
+  }
   ready = true;
   loadingProgress.done();
   el.loading.classList.add("hidden");
   $<HTMLButtonElement>("start").disabled = false;
+  if (deferTier1) runtime.startTier1Streaming?.();
   if (!config.autostart && !config.manual && !started) el.menu.classList.remove("hidden");
   lastHud = hudModel.current.update(0, race, isCompactTouchHud());
   render(0);

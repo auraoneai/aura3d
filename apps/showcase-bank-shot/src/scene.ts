@@ -48,7 +48,7 @@ export const NEON_LOUNGE_NODE = "hall-neon-8ball-tubes";
 export const CHALK_MOTES_NODE = "hall-chalk-dust-motes";
 
 export interface BankLoungeAtmosphere {
-  step(dt: number, timeSec: number, neonHandle: any, motesHandle: any): void;
+  step(dt: number, timeSec: number, neonHandle: any, motesHandle: any, cameraPosition?: readonly [number, number, number]): void;
 }
 
 let activeBankAtmosphere: BankLoungeAtmosphere | null = null;
@@ -154,17 +154,15 @@ export function buildBankScene(hdriUrl: string) {
     envMapIntensity: 0.2,
     ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, roughnessMap: b.roughness, normalScale: 0.88 }))
   } as AuraMaterialSpec);
-  const cushionFeltMat = material.felt({
-    name: "cushion-nose-felt",
-    color: "#043821",
-    roughness: 0.88,
-    metallic: 0,
-    sheen: 0.92,
-    sheenColor: "#32bd77",
-    sheenRoughness: 0.46,
-    envMapIntensity: 0.18,
-    ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, roughnessMap: b.roughness, normalScale: 0.72 }))
-  } as AuraMaterialSpec);
+  // Aura3D 6.4.1 `material.velvet` — plush brushed worsted-wool tournament baize on cushion rails & pocket liners
+  const cushionFeltMat = material.velvet({
+    color: "#064c2b",
+    sheenColor: "#3cd488",
+    fuzzRoughness: 0.42,
+    subsurface: 0.22,
+    sheenWeight: 1.15,
+    baseRoughness: 0.86
+  });
   const walnut = (key: string, repeat: readonly [number, number], rotation = 0, roughness = 0.18, envMapIntensity = 0.2) => {
     const map = walnutMap(key, repeat, rotation);
     return material.lacquer({
@@ -303,7 +301,46 @@ export function buildBankScene(hdriUrl: string) {
   const wainscotMat = material.custom(vintageMahoganyWainscotShaderSpec());
   const panelMat = walnut("panel", [1, 1], 0, 0.28, 0.28);
   const shelfMat = walnut("shelf", [2, 0.3], 0, 0.28, 0.26);
-  const feltBoardMat = material.felt({ name: "scoreboard-felt", color: "#0e3a22", sheen: 0.68, sheenColor: "#32bd77", sheenRoughness: 0.52 });
+  const feltBoardMat = material.velvet({
+    color: "#0d3e24",
+    sheenColor: "#36c97f",
+    fuzzRoughness: 0.46,
+    subsurface: 0.18,
+    sheenWeight: 0.95,
+    baseRoughness: 0.88
+  });
+  // Aura3D 6.4.1 `material.study` — Belgian billiard slate plinth trim & Calacatta marble bar ledge
+  const slateTrimMat = material.study("slate-shingles", {
+    scale: 3.4,
+    seed: 17,
+    color: "#2b3036",
+    accentColor: "#171b20",
+    roughness: 0.56,
+    metallic: 0.06
+  });
+  const marbleBarMat = material.study("calacatta-marble", {
+    scale: 2.2,
+    seed: 42,
+    color: "#e6ddd0",
+    accentColor: "#6d645b",
+    roughness: 0.24,
+    metallic: 0.02
+  });
+  // Aura3D 6.4.1 `material.gemstone` — faceted emerald trophy orb & ruby crystal bar decanter accents
+  const emeraldTrophyMat = material.gemstone({
+    preset: "emerald",
+    bounces: 4,
+    ior: 1.58,
+    dispersion: 0.032,
+    spectralBands: 3
+  });
+  const rubyAccentMat = material.gemstone({
+    preset: "ruby",
+    bounces: 4,
+    ior: 1.77,
+    dispersion: 0.026,
+    spectralBands: 3
+  });
 
   const BACK_Z = -2.85, EAST_X = 3.9, WEST_X = -3.75, WALL_H = 3.4, WAINSCOT_H = 1.48;
   nodes.push(
@@ -321,8 +358,21 @@ export function buildBankScene(hdriUrl: string) {
       .position(0.1, FLOOR_Y + WAINSCOT_H + 0.018, BACK_Z + 0.065).scale([11, 0.036, 0.048]).toJSON(),
     primitives.box({ name: "hall-picture-rail-north", material: darkBrassMat, castShadow: false, receiveShadow: true })
       .position(0.1, FLOOR_Y + 2.38, BACK_Z + 0.055).scale([11, 0.028, 0.04]).toJSON(),
-    primitives.box({ name: "hall-skirting-north", material: shelfMat, castShadow: false, receiveShadow: true })
-      .position(0.1, FLOOR_Y + 0.06, BACK_Z + 0.06).scale([11, 0.12, 0.04]).toJSON(),
+    primitives.box({ name: "hall-skirting-north", material: slateTrimMat, castShadow: false, receiveShadow: true })
+      .position(0.1, FLOOR_Y + 0.06, BACK_Z + 0.06).scale([11, 0.12, 0.05]).toJSON(),
+    // Belgian slate hearth mantel trim & trophy pedestal shelf on the north wall below the wall clock (clear of table)
+    primitives.box({ name: "hall-slate-hearth-plinth", material: slateTrimMat, castShadow: false, receiveShadow: true })
+      .position(1.35, FLOOR_Y + 1.38, BACK_Z + 0.075).scale([0.96, 0.16, 0.05]).toJSON(),
+    primitives.roundedBox({ name: "hall-trophy-ledge", material: marbleBarMat, castShadow: true, receiveShadow: true, params: { radius: 0.008 } } as never)
+      .position(1.35, FLOOR_Y + 1.48, BACK_Z + 0.18).scale([0.74, 0.042, 0.26]).toJSON(),
+    primitives.lathe({ name: "hall-trophy-cup-base", material: brassMat, castShadow: true, receiveShadow: true, params: { points: [[0.001, 0], [0.068, 0], [0.062, 0.022], [0.026, 0.052], [0.022, 0.11], [0.056, 0.145], [0.062, 0.16], [0.001, 0.155]], radialSegments: 24 } } as never)
+      .position(1.35, FLOOR_Y + 1.50, BACK_Z + 0.18).toJSON(),
+    primitives.sphere({ name: "hall-trophy-gemstone-orb", material: emeraldTrophyMat, castShadow: true, receiveShadow: false, params: { widthSegments: 32, heightSegments: 24 } })
+      .position(1.35, FLOOR_Y + 1.72, BACK_Z + 0.18).scale(0.115).toJSON(),
+    primitives.cylinder({ name: "hall-trophy-side-plinth", material: darkBrassMat, castShadow: false, receiveShadow: true })
+      .position(1.13, FLOOR_Y + 1.525, BACK_Z + 0.18).scale([0.052, 0.048, 0.052]).toJSON(),
+    primitives.sphere({ name: "hall-trophy-ruby-cue-accent", material: rubyAccentMat, castShadow: false, receiveShadow: false, params: { widthSegments: 28, heightSegments: 20 } })
+      .position(1.13, FLOOR_Y + 1.585, BACK_Z + 0.18).scale(0.068).toJSON(),
     // west wall: encloses the upper-left billiards-hall corner with vintage mahogany wainscoting, brass rails & warm club sconces
     primitives.box({ name: "hall-wall-west-brick", material: brickSideMat, castShadow: false, receiveShadow: true })
       .position(WEST_X - 0.05, FLOOR_Y + WALL_H / 2, 0).scale([0.1, WALL_H, 9]).toJSON(),
@@ -397,7 +447,14 @@ export function buildBankScene(hdriUrl: string) {
     primitives.box({ name: "hall-bar-strip-low", material: barBacklightMat, castShadow: false, receiveShadow: false })
       .position(EAST_X - 0.055, FLOOR_Y + 1.38, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON(),
     primitives.box({ name: "hall-bar-strip-mid", material: barBacklightMat, castShadow: false, receiveShadow: false })
-      .position(EAST_X - 0.055, FLOOR_Y + 1.78, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON()
+      .position(EAST_X - 0.055, FLOOR_Y + 1.78, shelfZ0 + 1.1).scale([0.012, 0.018, 2.34]).toJSON(),
+    // Calacatta marble billiard-bar counter top & Belgian slate backsplash trim on the east wall
+    primitives.roundedBox({ name: "hall-bar-marble-counter", material: marbleBarMat, castShadow: true, receiveShadow: true, params: { radius: 0.012 } } as never)
+      .position(EAST_X - 0.24, FLOOR_Y + 0.96, shelfZ0 + 1.1).scale([0.44, 0.056, 2.52]).toJSON(),
+    primitives.box({ name: "hall-bar-slate-apron", material: slateTrimMat, castShadow: false, receiveShadow: true })
+      .position(EAST_X - 0.06, FLOOR_Y + 1.14, shelfZ0 + 1.1).scale([0.03, 0.34, 2.48]).toJSON(),
+    primitives.sphere({ name: "hall-bar-ruby-decanter-orb", material: rubyAccentMat, castShadow: false, receiveShadow: false, params: { widthSegments: 24, heightSegments: 18 } })
+      .position(EAST_X - 0.22, FLOOR_Y + 1.055, shelfZ0 + 0.32).scale(0.12).toJSON()
   );
 
   // Brass wall sconces framing the scoreboard and the north-west & west vintage mahogany wainscoting
@@ -515,8 +572,22 @@ export function buildBankScene(hdriUrl: string) {
     }).runtime(game.runtimeNode(CHALK_MOTES_NODE)).toJSON()
   );
 
+  // Aura3D 6.4.1 `shadows.vsm` — billiard hall toroidal Virtual Shadow Maps + live controller snapped to camera
+  const hallVsm = shadows.vsm({
+    name: "billiard-hall-vsm",
+    sunDirection: [0.16, -0.96, 0.22],
+    intensity: 0.42,
+    poolProfile: "desktop"
+  });
+  nodes.push(hallVsm.toJSON());
+  const hallVsmController = hallVsm.createController();
+
   activeBankAtmosphere = {
-    step(dt: number, timeSec: number, neonHandle: any, motesHandle: any): void {
+    step(dt: number, timeSec: number, neonHandle: any, motesHandle: any, cameraPosition?: readonly [number, number, number]): void {
+      if (cameraPosition) {
+        hallVsm.snapOrigin(cameraPosition, 0);
+        void hallVsmController;
+      }
       if (dt <= 0) return;
       const clampedDt = Math.min(dt, 0.05);
       if (neonHandle) {

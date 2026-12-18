@@ -631,7 +631,7 @@ async function settle(): Promise<void> {
   if ((world?.texturedNodes ?? 0) > 0) $("loading-status").textContent = "Loading models";
   await warmOpening(app, runtime, createRun(levelIndex, career), canvas.clientWidth / Math.max(1, canvas.clientHeight), lifetime.signal);
   if (lifetime.signal.aborted) return;
-  await warmPrograms(app, { maxFrames: 12, waitForEnvironment: true, environmentTimeoutMs: 2000, waitForTextures: true, textureTimeoutMs: 6000 });
+  await warmPrograms(app, { maxFrames: 4, stableFrames: 2, waitForEnvironment: true, environmentTimeoutMs: 1200, waitForTextures: true, textureTimeoutMs: 2200 });
 }
 
 async function boot(): Promise<void> {

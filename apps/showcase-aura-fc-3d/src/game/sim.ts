@@ -13,6 +13,7 @@ import type {
 import { VENUES } from "./content";
 import { stepFreeBall, spinBall, ROLL_DECEL } from "./ballPhysics";
 import { planCommand, passLaneRisk } from "./ai";
+import { createFcCrowdSpacer } from "./fcV64";
 
 /* ------------------------------------------------------------------ *
  *  Dimensions live in ./dims (shared with ai.ts + scene.ts)           *
@@ -352,6 +353,7 @@ export function aiDifficulty(userTeam: TeamId | null, team: TeamId, matchDifficu
 export const SIM_DT = 1 / 60;
 
 export function createSim(): Sim {
+  const crowdSpacer = createFcCrowdSpacer();
   const events: SimEvent[] = [];
   let seed = SIM_SEED;
   let halfLen = HALF_LEN;   // QA `?qaHalf` only; HALF_LEN in every real match
@@ -1451,6 +1453,7 @@ export function createSim(): Sim {
       state.ball.x * state.attackSign[state.userTeam] < -PITCH_HX * 0.25
     );
 
+    const plannedCommands = new Map<string, PlayerCommand>();
     for (const p of state.players as PlayerInternal[]) {
       let cmd: PlayerCommand;
       if (state.userTeam !== null && !autopilot && p.id === state.controlledId) {
@@ -1458,6 +1461,18 @@ export function createSim(): Sim {
       } else {
         cmd = planCommand(state, p, dt, keeperRushHeld, aiDifficulty(state.userTeam, p.team, cfg.difficulty), rng);
       }
+      plannedCommands.set(p.id, cmd);
+    }
+    // Aura3D 6.4.1 ORCA crowd avoidance for intelligent off-ball teammate & defender spacing
+    crowdSpacer.stepAndBlend(
+      state.players,
+      plannedCommands,
+      state.ball.ownerId,
+      state.userTeam !== null && !autopilot ? state.controlledId : null,
+      dt
+    );
+    for (const p of state.players as PlayerInternal[]) {
+      const cmd = plannedCommands.get(p.id)!;
       (p as PlayerInternal).cmd = cmd;
       applyCommand(p, cmd, dt);
     }
@@ -1594,6 +1609,7 @@ export function createSim(): Sim {
       seed = (c.seed ?? (SIM_SEED + matchIndex * 0x9e3779b1)) >>> 0;
       matchIndex++;
       rng = makeRng(seed);
+      crowdSpacer.reset();
       spawnTeams();
       firstHalfKickoff = c.userTeam === null ? ((rng() < 0.5) ? 0 : 1) : c.userTeam;
       secondHalfKickoff = firstHalfKickoff === 0 ? 1 : 0;

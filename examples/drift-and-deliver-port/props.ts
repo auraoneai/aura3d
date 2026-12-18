@@ -134,9 +134,24 @@ export const CASTING_PROPS: readonly PropKey[] = ["lamp", "signal", "shelter", "
  * Idol pass: image-to-3D landmarks and street props stand in for the procedural ones (`idol.ts`). `liteVegetation` keeps the
  * ~760 code-built street trees and palms (one Idol tree is ~4-5k triangles) on the mobile handset tier.
  */
-export function propNodes(plan: PropPlan, cast = false, idol = false, liteVegetation = false) {
+export function propNodes(
+  plan: PropPlan,
+  cast = false,
+  idol = false,
+  liteVegetation = false,
+  deferTier1Out?: unknown[]
+) {
   const replace: PropReplacement | undefined = idol
-    ? (kind, transforms, castShadow) => (liteVegetation && (kind === "tree" || kind === "palm") ? null : idolPropNodes(kind, transforms, castShadow))
+    ? (kind, transforms, castShadow) => {
+        if (liteVegetation && (kind === "tree" || kind === "palm")) return null;
+        if (deferTier1Out && kind !== "tree" && kind !== "palm") {
+          const deferred = idolPropNodes(kind, transforms, castShadow);
+          if (!deferred) return null;
+          deferTier1Out.push(...deferred);
+          return [];
+        }
+        return idolPropNodes(kind, transforms, castShadow);
+      }
     : undefined;
   return [...buildProceduralPropNodes(plan, cast, replace)];
 }

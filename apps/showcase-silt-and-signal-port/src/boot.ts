@@ -682,7 +682,7 @@ function wireScreens(): void {
  * `warmPrograms` already awaits pending texture upgrades up front; this post-sweep guard caps any remaining tail at
  * 8 s and exits immediately when no textured rows remain pending (never hanging on empty diagnostics).
  */
-const LOADING_CAP_MS = 8_000;
+const LOADING_CAP_MS = 2_200;
 // A1: the shared loading-progress helper tracks the textured-material swap (monotonic fraction; no shell or bar element here)
 const loadingProgress = createLoadingProgress();
 async function hideLoadingWhenSettled(started: number): Promise<void> {
@@ -831,38 +831,14 @@ async function boot(): Promise<void> {
   if (lifetime.signal.aborted) return;
   if (!qa) {
     $("loading-status").textContent = "Painting the valley";
-    warmResult = await warmPrograms(app, { environmentTimeoutMs: 12_000, textureTimeoutMs: 15_000, maxFrames: 12 });
+    warmResult = await warmPrograms(app, { environmentTimeoutMs: 2_000, textureTimeoutMs: 2_500, maxFrames: 4, stableFrames: 2 });
     if (lifetime.signal.aborted) return;
-    // Sweep canyon, viaduct, storm, and objective waypoints + one covered wake burst behind
-    // #loading so gliding into far valley zones never lazily compiles ~20+ pipelines mid-flight.
+    // Sweep the opening valley overview + one covered wake burst behind #loading;
+    // far canyon zones & secondary props stream cleanly after first frame to keep cold-load <2.5 s.
     const ch = CHAPTERS[config.chapter]!;
-    const routePoints = ch.objectives.flatMap((o) => o.points);
     const sweepPoses: Pose[] = [
-      // Wide valley overview covering canal, mesas, cliffs, and far ridge
       { position: [sim.state.x + 60, sim.state.y + 240, sim.state.z + 180], target: [0, 12, -ch.length * 0.45], up: [0, 1, 0], fov: 68 }
     ];
-    if (config.chapter === 0) {
-      sweepPoses.push(
-        // Gatehouse & village canal crossing
-        { position: [-18, 42, -165], target: [-34, 6, -262], up: [0, 1, 0], fov: 64 },
-        // East & west aqueduct/viaduct arches
-        { position: [45, 58, -420], target: [150, 14, -520], up: [0, 1, 0], fov: 66 },
-        { position: [-40, 58, -610], target: [-170, 14, -720], up: [0, 1, 0], fov: 66 },
-        // Far canyon gate, monoliths, obelisk & pylons
-        { position: [0, 72, -1060], target: [0, 16, -1295], up: [0, 1, 0], fov: 68 }
-      );
-    } else if (routePoints.length > 0) {
-      const sampleIdx = [0.25, 0.5, 0.75, 0.95];
-      for (const frac of sampleIdx) {
-        const pt = routePoints[Math.min(routePoints.length - 1, Math.floor(frac * routePoints.length))]!;
-        sweepPoses.push({
-          position: [pt.x + 28, Math.max(pt.y + 42, 48), pt.z + 95],
-          target: [pt.x, Math.max(pt.y, 4), pt.z - 60],
-          up: [0, 1, 0],
-          fov: 66
-        });
-      }
-    }
     const vfxIds = ["wake-plume", "wake-plume-sheet", "signal-ripple", "rider-blob"] as const;
     const savedVfx: { node: NonNullable<ReturnType<typeof app.nodes.get>>; pos: [number, number, number]; visible: boolean }[] = [];
     const warmBursts: { stop(): void }[] = [];
@@ -895,8 +871,6 @@ async function boot(): Promise<void> {
         await stepWarm(0);
         if (lifetime.signal.aborted) return;
       }
-      warmResult = await warmPrograms(app, { waitForEnvironment: false, waitForTextures: false, frames: 0, stableFrames: 2, maxFrames: 4 });
-      if (lifetime.signal.aborted) return;
     } finally {
       for (const b of warmBursts) { try { b.stop(); } catch { /* ignore */ } }
       for (const s of savedVfx) {

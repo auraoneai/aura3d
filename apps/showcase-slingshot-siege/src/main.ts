@@ -40,7 +40,7 @@ import {
 } from "./game/autopilot";
 import {
   ALL_FAR_PIECES, ammoGullLook, barrelNodeId, bladeNodeId, blastNodeId, blockLook, blockNodeId, buildScene,
-  cliffRockMaterial, crateNodeId, debrisLook, debrisNodeId, dotNodeId, farPieceNodeId, getSeaWaterHandle, gullPartId, millHubNodeId, millPoleNodeId,
+  cliffRockMaterial, crateNodeId, debrisLook, debrisNodeId, dotNodeId, farPieceNodeId, getSeaWaterHandle, getSiegeV64Runtime, gullPartId, millHubNodeId, millPoleNodeId,
   plankNodeId, plumeNodeId, pooledNodeIds, projectileNodeId, PROP_IDS, POOL, SEA_LEVEL, seaGloss, SLING_IDS,
   SOLID_BLOCK_MATERIALS, solidBlockMaterial, type SierraWaterHandle
 } from "./game/stage";
@@ -1607,6 +1607,9 @@ function consumeEvents(): void {
         if (ev.material === "stone" || ev.material === "obsidian" || chainCount === 1 || chainCount % 3 === 0) {
           triggerImpactShockwave(ev.at, (id) => node(id));
         }
+        const v64 = getSiegeV64Runtime();
+        v64?.triggerDissolve([ev.at[0], ev.at[1], ev.at[2]]);
+        v64?.evaluateImpactAcoustics([ev.at[0], ev.at[1], ev.at[2]], camPos);
         trauma = Math.min(1.4, trauma + 0.28);
         const sp = projectWorld(ev.at);
         hud.scorePopup(`+${ev.points}`, (sp.x / stageEl.clientWidth) * 100, (sp.y / stageEl.clientHeight) * 100);
@@ -2024,6 +2027,7 @@ gameApp.onFrame(({ dt }) => {
       node(WINDMILL_SAILS_ID)?.setPosition(sails.position[0], sails.position[1], sails.position[2]).setRotation(sails.rotation[0], sails.rotation[1], sails.rotation[2]);
     }
     updateCamera(dt, elapsed);
+    getSiegeV64Runtime()?.step(dt, elapsed, camPos, node);
     refreshVp();
     if (frames % 2 === 0) updateMiniatureFocus();
     if (frames % 4 === 0) refreshHud();

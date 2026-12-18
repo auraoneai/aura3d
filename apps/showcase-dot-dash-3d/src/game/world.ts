@@ -10,7 +10,7 @@
 // gem caches, PCB texture or lens clutter). The sim and its rules are untouched; this file only draws.
 
 import {
-  game, lights, effects, prefabs, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp, type AuraAssetRef
+  game, lights, effects, prefabs, scene, camera, environments, defineAuraAssets, model, primitives, material, text, text3D, type AuraApp, type AuraAssetRef
 } from "@aura3d/engine";
 import { MESHY_ASSETS } from "../meshy-assets";
 import { createFlipbookAtlas, createGradingLut, createSnapshotInterpolator, type SnapshotInterpolator } from "@aura3d/engine/game";
@@ -203,6 +203,19 @@ let powerShockActive = false;
 let prevOrbsMaze: MazeId | null = null;
 let prevOrbsState: boolean[] = [];
 
+/** Aura3D 6.4.1 GPU Slug layout controller for the forward-facing 3D maze score/stage sign. */
+const dotDashGpuSign = text.gpu({
+  content: "STAGE 1  SCORE 00000",
+  backend: "slug",
+  size: 0.68,
+  color: "#5ff3ff",
+  outlineColor: "#091426",
+  align: "center",
+  tabular: true,
+  position: [0, 0.72, -11.35]
+});
+let lastMazeSignText = dotDashGpuSign.layout.content;
+
 export function buildScene(): unknown {
   const pose = fitArcadeRig(16 / 9);
   const s = scene()
@@ -266,9 +279,95 @@ export function buildScene(): unknown {
         .position(0, -999, 0)
         .runtime(game.runtimeNode(`meshy-cell-${i}`))
     ),
+    // Aura3D 6.4.1 material.bioluminescent — high-contrast pulsing energy power-pellet cores
+    ...Array.from({ length: 4 }, (_, i) =>
+      primitives.sphere({
+        name: `bio-power-pellet-${i}`,
+        size: 0.62,
+        params: { widthSegments: 20, heightSegments: 14 },
+        material: material.bioluminescent({
+          pulseHz: 2.8,
+          veinColor: "#00f6ff",
+          baseColor: "#ffbe2e",
+          translucency: 0.62,
+          scale: 3.4
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+        .position(0, -999, 0)
+        .runtime(game.runtimeNode(`bio-power-pellet-${i}`))
+    ),
+    // Aura3D 6.4.1 material.slimeGel — translucent bouncy plasma aura crests on each active sentry
+    ...(["blitz", "sly", "flick", "dim"] as const).map((gid) =>
+      primitives.sphere({
+        name: `slime-sentry-aura-${gid}`,
+        size: 0.7,
+        params: { widthSegments: 20, heightSegments: 14 },
+        material: material.slimeGel({
+          wobble: 0.32,
+          color: SENTRY_ARCADE[gid],
+          transmission: 0.68,
+          ior: 1.36
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+        .position(0, -999, 0)
+        .runtime(game.runtimeNode(`slime-sentry-aura-${gid}`))
+    ),
     model(MESHY_ASSETS.gcGemCache, { name: "meshy-bonus", targetMaxDimension: 1.05, role: "setDressing", castShadow: true, receiveShadow: true })
       .position(0, -999, 0)
       .runtime(game.runtimeNode("meshy-bonus")),
+    // Aura3D 6.4.1 material.gemstone — dispersive faceted bonus fruit crystal & marquee cabinet finials
+    primitives.polyhedron({
+      name: "bonus-gemstone",
+      params: { variant: "octahedron", radius: 0.44, detail: 0 },
+      material: material.gemstone({
+        preset: "ruby",
+        bounces: 4,
+        ior: 1.77,
+        dispersion: 0.048,
+        spectralBands: 6,
+        color: "#ff2e6e"
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(0, -999, 0)
+      .runtime(game.runtimeNode("bonus-gemstone")),
+    primitives.polyhedron({
+      name: "marquee-gem-left",
+      params: { variant: "octahedron", radius: 0.42, detail: 0 },
+      material: material.gemstone({
+        preset: "sapphire",
+        bounces: 3,
+        ior: 1.77,
+        dispersion: 0.036,
+        spectralBands: 6,
+        color: "#22a8ff"
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(-4.8, 1.35, -13.15)
+      .runtime(game.runtimeNode("marquee-gem-left")),
+    primitives.polyhedron({
+      name: "marquee-gem-right",
+      params: { variant: "octahedron", radius: 0.42, detail: 0 },
+      material: material.gemstone({
+        preset: "emerald",
+        bounces: 3,
+        ior: 1.58,
+        dispersion: 0.032,
+        spectralBands: 6,
+        color: "#18f09c"
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(4.8, 1.35, -13.15)
+      .runtime(game.runtimeNode("marquee-gem-right")),
     ...perimeterProps.map((p) =>
       model(p.asset, { name: p.name, targetMaxDimension: p.dim, role: "setDressing", castShadow: false, receiveShadow: true })
         .position(p.pos[0], p.pos[1], p.pos[2])
@@ -364,6 +463,27 @@ export function buildScene(): unknown {
       tubeLight: false,
       seed: 6481
     }).position(0, 1.35, -13.15).rotate(-0.62, 0, 0)
+  );
+  // Aura3D 6.4.1 forward-facing SDF 3D stage/score sign backed by `dotDashGpuSign` (`text.gpu` + `reshape()`).
+  s.add(
+    text3D(dotDashGpuSign.layout.content, {
+      name: "dotdash-stage-sign",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.56,
+      depth: 0.02,
+      material: material.emissive({
+        color: "#5ff3ff",
+        emissive: "#38f0ff",
+        emissiveIntensity: 0.85,
+        practical: true
+      }),
+      castShadow: false
+    })
+      .position(0, 0.72, -11.35)
+      .rotate(-1.12, 0, 0)
+      .runtime(game.runtimeNode("dotdash-stage-sign"))
   );
   return s.toJSON();
 }
@@ -721,9 +841,11 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
     const eaten = g.state === "eyes" || g.state === "entering";
     const place = (x: number, z: number, primary: boolean): void => {
       const sentryNode = primary ? app?.nodes?.get(`meshy-sentry-${g.id}`) : null;
+      const slimeAuraNode = primary ? app?.nodes?.get(`slime-sentry-aura-${g.id}`) : null;
       const scanNode = primary ? (app?.nodes?.get(`sentry-scan-${g.id}`) as (ReturnType<NonNullable<typeof app>["nodes"]["get"]> & { setUniform?(n: string, v: unknown): void }) | undefined) : null;
       if (eaten) {
         if (sentryNode) { sentryNode.setVisible(false); sentryNode.setPosition(0, -999, 0); }
+        if (slimeAuraNode) { slimeAuraNode.setVisible(false); slimeAuraNode.setPosition(0, -999, 0); }
         if (scanNode) { scanNode.setVisible(false); scanNode.setPosition(0, -999, 0); }
         drawEyes(x, 0.3, z, gyaw, ACTOR.sentry, "look");
         return;
@@ -770,6 +892,14 @@ function syncActors(dt: number, blend: ActorBlendState | undefined, pp: { x: num
       } else {
         inst(SENTRY_POOL[g.id], x, hover + h / 2, z, size, h, size, col, spin);
         drawEyes(x, hover + h + 0.012, z, gyaw, size, frightened ? "fright" : "look");
+      }
+      if (slimeAuraNode) {
+        const bounce = 1 + 0.1 * Math.sin(st.time * (frightened ? 10 : 5) + g.px) * amp;
+        const crestScale = (frightened ? 0.72 : 0.56) * k;
+        slimeAuraNode.setVisible(true);
+        slimeAuraNode.setPosition(x, hover + 0.56, z);
+        slimeAuraNode.setRotation(0, spin * 0.6, 0);
+        slimeAuraNode.setScale([crestScale * bounce, crestScale * (2 - bounce) * 0.78, crestScale * bounce]);
       }
     };
     place(wx(gp.x), wz(gp.y), true);
@@ -818,6 +948,7 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
   for (let o = 0; o < m.orbs.length; o++) {
     const i = m.orbs[o]!;
     const cellNode = o < 4 ? nodes.get(`meshy-cell-${o}`) : null;
+    const bioNode = o < 4 ? nodes.get(`bio-power-pellet-${o}`) : null;
     const alive = Boolean(st.orbs[i]);
     if (!alive) {
       if (prevOrbsState[o] && !calmMotion && powerShockNode) {
@@ -831,6 +962,7 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
       }
       prevOrbsState[o] = false;
       if (cellNode) { cellNode.setVisible(false); cellNode.setPosition(0, -999, 0); }
+      if (bioNode) { bioNode.setVisible(false); bioNode.setPosition(0, -999, 0); }
       continue;
     }
     prevOrbsState[o] = true;
@@ -843,6 +975,13 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
       cellNode.setScale(0.92 + 0.14 * pulse);
     } else {
       inst("cell", x, 0.26, z, k, k, k, ARCADE.cell, 0, 0.7 + 0.3 * pulse);
+    }
+    if (bioNode) {
+      const bioScale = 0.88 + 0.22 * pulse * (calmMotion ? 0.4 : 1);
+      bioNode.setVisible(true);
+      bioNode.setPosition(x, 0.4 + 0.07 * pulse, z);
+      bioNode.setRotation(st.time * 0.8 + o, calmMotion ? 0 : st.time * 2.1 + o, 0);
+      bioNode.setScale(bioScale);
     }
     glowDisc(x, z, k * 2.4, ARCADE.cellGlow, 0.45 + 0.35 * pulse, 0.011);
   }
@@ -866,6 +1005,7 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
     const bobRelic = Math.sin(st.time * 4) * (calmMotion ? 0.02 : 0.055);
     if (activeFruit) inst("gem", wx(m.fruitTile.x), 0.03, wz(m.fruitTile.y), 0.9, 0.06, 0.9, "#ffd27a", st.time * 0.8);
     const meshyBonus = nodes.get("meshy-bonus");
+    const bonusGem = nodes.get("bonus-gemstone");
     if (meshyBonus) {
       if (activeFruit) {
         meshyBonus.setVisible(true);
@@ -876,6 +1016,29 @@ export function syncVisuals(dt: number, blend?: ActorBlendState, feel?: FrameFee
         meshyBonus.setVisible(false);
         meshyBonus.setPosition(0, -999, 0);
       }
+    }
+    if (bonusGem) {
+      if (activeFruit) {
+        bonusGem.setVisible(true);
+        bonusGem.setPosition(wx(m.fruitTile.x), 0.62 + bobRelic * 1.3, wz(m.fruitTile.y));
+        bonusGem.setRotation(0.35, calmMotion ? 0.6 : st.time * 2.4, 0.22);
+        bonusGem.setScale(1.0);
+      } else {
+        bonusGem.setVisible(false);
+        bonusGem.setPosition(0, -999, 0);
+      }
+    }
+    const gemL = nodes.get("marquee-gem-left");
+    const gemR = nodes.get("marquee-gem-right");
+    if (gemL) gemL.setRotation(0.28, calmMotion ? 0.4 : st.time * 1.4, 0.15);
+    if (gemR) gemR.setRotation(0.28, calmMotion ? -0.4 : -st.time * 1.4, -0.15);
+
+    const nextSignText = `STAGE ${st.level}  SCORE ${String(st.score).padStart(5, "0")}`;
+    if (nextSignText !== lastMazeSignText) {
+      lastMazeSignText = nextSignText;
+      dotDashGpuSign.reshape(nextSignText);
+      const signNode = nodes.get("dotdash-stage-sign") as (ReturnType<typeof nodes.get> & { setText?(value: string): void }) | undefined;
+      signNode?.setText?.(nextSignText);
     }
     for (const kind of BONUS_RELIC_KINDS) {
       const relicNode = nodes.get(`bonus-relic-${kind}`);

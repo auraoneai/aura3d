@@ -110,21 +110,30 @@ export interface BoardsController {
 }
 
 /** Drives the live stand line and the ribbon pulse on the resolved handles (either may be missing on test doubles). */
-export function createBoardsController(stand: AuraRuntimeNodeHandle | undefined, ribbon: AuraRuntimeNodeHandle | undefined, initialText: string): BoardsController {
+export function createBoardsController(
+  stand: AuraRuntimeNodeHandle | (() => AuraRuntimeNodeHandle | undefined) | undefined,
+  ribbon: AuraRuntimeNodeHandle | undefined,
+  initialText: string
+): BoardsController {
   let shown = initialText;
+  const resolveStand = (): AuraRuntimeNodeHandle | undefined => (typeof stand === "function" ? stand() : stand);
+  let lastWritten = resolveStand() ? initialText : "";
   let pulseLeft = 0;
   let lit = false;
   return {
     get standText() { return shown; },
     get pulsing() { return pulseLeft > 0; },
     setStandText(text) {
-      if (text === shown || text.length === 0) return shown;
+      if (text.length === 0) return shown;
+      const handle = resolveStand();
+      if (text === shown && (!handle || lastWritten === text)) return shown;
       shown = text;
-      if (stand) {
+      if (handle) {
         try {
           const geometry = memoizeGeometry(`slam:board:${text}`, () => createAuraText3DGeometry(text, { size: STAND_TEXT_SIZE }).geometry);
-          (stand as { setGeometry?: (g: unknown) => unknown }).setGeometry?.(geometry);
-          stand.setPosition(-textWidth(text, STAND_TEXT_SIZE) / 2, STAND_Y, STAND_Z);
+          (handle as { setGeometry?: (g: unknown) => unknown }).setGeometry?.(geometry);
+          handle.setPosition(-textWidth(text, STAND_TEXT_SIZE) / 2, STAND_Y, STAND_Z);
+          lastWritten = text;
         } catch { /* text mesh unavailable on this build */ }
       }
       return shown;

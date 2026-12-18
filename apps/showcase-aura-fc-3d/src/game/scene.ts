@@ -22,6 +22,7 @@ import { HYBRID_BLOB_OPACITY, KIT_FABRIC_RIM, athleteNodes } from "./rig";
 import { refereeMetres, refereePatrol } from "./locomotion";
 import { HYBRID_LAYERS, MAIN_FLOOD_TOWER, ORIGINAL_LOOKS, VENUE_LOOKS, fcLookMode, type FcLookMode, type FcVenueLook } from "./look";
 import { scoreboardTextNodes } from "./scoreboard3d";
+import { buildFcV64SceneNodes } from "./fcV64";
 import {
   animateIdolBody,
   animateIdolFan,
@@ -1653,6 +1654,7 @@ export function buildFcScene(venue: VenueId = "munich", opts: FcSceneOptions = {
     .addMany(goalNodes(-1, hybrid, v.accent))
     .addMany(goalNodes(1, hybrid, v.accent))
     .addMany(stadiumNodes(v, fcEngineGates(undefined, opts.engineGates), mode))
+    .addMany(buildFcV64SceneNodes(venue, v.accent, opts.reducedMotion === true))
     .addMany(ballNodes(hybrid));
   // phase 4 hybrid: the fitted key casts the players' shadows, so the blob discs fade to a soft contact darkening
   for (const id of ATHLETE_IDS) {

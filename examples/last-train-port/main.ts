@@ -28,7 +28,7 @@ import { createLoadingProgress } from "../shared/loading-progress";
 import { labAppOptions, labRenderWorker, readLabFlags, resolveLabBackend } from "../shared/lab-flags";
 import "../../apps/showcase-port-shared/hud-tokens.css";
 import "./enamel.css";
-import { preloadFigureDrivers } from "./figures";
+import { preloadFigureDrivers, preloadMotormanDriver } from "./figures";
 
 /* GU47 LT-17: the railway-enamel HUD (enamel.css) dresses the band look; ?look=original keeps today's HUD. */
 if (LOOK === "bands") document.documentElement.classList.add("enamel");
@@ -657,14 +657,15 @@ async function boot(): Promise<void> {
   sizeCanvas();
   /* A1: shared loading progress keeps --aura3d-loading/aria-valuenow on the existing #loading panel; no new visuals (the bar style is not applied). */
   const progress = createLoadingProgress({ element: $("loading") });
-  // Start reading the 5 rigged figure skeletons immediately so they overlap with route JSON fetch, scene build, and app.ready().
-  const figureDriversPromise = preloadFigureDrivers();
+  const deferTier1 = !flag("manual");
+  // In manual/capture mode preload all figure skeletons before boot; on live boot defer skeleton reads past Frame 1 to avoid duplicate GLB fetches during compile.
+  const figureDriversPromise = deferTier1 ? Promise.resolve() : preloadFigureDrivers();
   $("loading-status").textContent = "Loading route and timetables…";
   const [route, tables] = await Promise.all(["route", "tables"].map((name) => progress.track(fetch(new URL(`./data/${name}.json`, import.meta.url)).then((r) => r.json()), 1)));
   data = { route, tables } as SimData;
   mark("data loaded");
   $("loading-status").textContent = "Building the six towns…";
-  const world = buildWorld(data, LOOK, { probes: USE_PROBES });
+  const world = buildWorld(data, LOOK, { probes: USE_PROBES, deferTier1 });
   mark("scene built");
   $("loading-status").textContent = "Loading tram and stations…";
   /* Lab flags: WebGPU by default (backend "auto", WebGL2 fallback kept; real-GPU check 2026-11-09 after the 5.5.1 draw-path work: same frame, 0 errors, median 0.97x WebGL2 over 3 load-clean pairs; owner-approved switch;
@@ -718,7 +719,7 @@ async function boot(): Promise<void> {
   // texture upgrade and a stable draw count before the loading panel hides and the loop runs.
   $("loading-status").textContent = "Lighting the first view…";
   render();
-  await warmPrograms(app, { environmentTimeoutMs: 10_000, textureTimeoutMs: 15_000, maxFrames: 8 });
+  await warmPrograms(app, deferTier1 ? { frames: 0, maxFrames: 0, environmentTimeoutMs: 100, textureTimeoutMs: 100 } : { environmentTimeoutMs: 10_000, textureTimeoutMs: 15_000, maxFrames: 8 });
   if (lifetime.signal.aborted) return;
   mark("programs warm");
   ready = true;
@@ -731,6 +732,10 @@ async function boot(): Promise<void> {
   render();
   updateHud();
   mark("first frame");
+  if (deferTier1) {
+    runtime.startTier1Streaming?.();
+    void preloadMotormanDriver().then(() => preloadFigureDrivers());
+  }
 }
 
 addEventListener("resize", sizeCanvas, { signal: lifetime.signal });

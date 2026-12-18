@@ -57,6 +57,10 @@ import { chapterLook, sunDirection, type ChapterLook } from "./look";
 import { beachDressing } from "./dressing";
 import { BANNER_POLE, CLIFF_TRANSFORMS, FLAG_MAST, GATEHOUSE_PLACEMENT, PINE_TRANSFORMS, WATCHTOWER_PLACEMENT } from "./decorLayout";
 import { islandSurface } from "../art/surfaces";
+import { createSiegeV64Enhancements, type SiegeV64Runtime } from "./siegeV64";
+
+let activeSiegeV64: SiegeV64Runtime | null = null;
+export function getSiegeV64Runtime(): SiegeV64Runtime | null { return activeSiegeV64; }
 import { FAR_PIECE_ASSETS, SEA_STACK_PLACEMENT, farSetPiecesFor, type FarSetPiece as FarSetPiecePlacement } from "../art/setPieces";
 import {
   idolBirdNode,
@@ -977,6 +981,12 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
     primitives.box({ name: "flag-pennant", material: material.physical({ color: "#ff4d5a", roughness: 0.62, sheen: 0.48, sheenColor: "#ffb3b8" }), castShadow: false })
       .position(FLAG_MAST.x + 0.54, 5.15, FLAG_MAST.z).scale([1.06, 0.52, 0.04]).runtime({ id: PROP_IDS.flag, tags: ["flag"] })
   );
+
+  // Aura3D 6.4.1 siege world.grass, world.pcg, shadows.vsm, silhouetteRelief ramparts, lavaCrust firepots & dissolve fragments
+  activeSiegeV64 = createSiegeV64Enhancements(options.reducedMotion);
+  for (const v64Node of activeSiegeV64.nodes) {
+    nodes.push(v64Node as unknown as StageNode);
+  }
 
   // --------------------------------------------------------------- post ----
   nodes.push(...chapterPost(row, options));

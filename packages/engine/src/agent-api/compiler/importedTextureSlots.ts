@@ -28,12 +28,12 @@ export function applyImportedSlots(material: Material, slots: ImportedSlots): vo
     if (!material.getParameters().has(name)) throw new TypeError(`MODEL_OPTION_UNSUPPORTED: ${material.name} lacks a ${slot} texture slot`);
     const { texture, sampler, transform: mapping } = resolveAuraTextureRef(ref);
     if (slot === "occlusion" && texture.colorSpace !== "linear") throw new TypeError("occlusionMap needs a linear texture");
-    const transform = mergedTransform(message => { throw new RangeError(message); }, slot, slots.texTransforms?.[slot], mapping)!;
+    const transform = mergedTransform(message => { throw new RangeError(message); }, slot, slots.texTransforms?.[slot], mapping);
     material.setParameter(name, new TextureBinding({ name, texture, sampler, transform, expectedDimension: "2d" }));
     material.setParameter(name + "Enabled", 1);
-    material.setParameter(name + "Offset", transform.offset ?? [0, 0]);
-    material.setParameter(name + "Scale", transform.scale ?? [1, 1]);
-    material.setParameter(name + "Rotation", transform.rotation ?? 0);
+    material.setParameter(name + "Offset", transform?.offset ?? [0, 0]);
+    material.setParameter(name + "Scale", transform?.scale ?? [1, 1]);
+    material.setParameter(name + "Rotation", transform?.rotation ?? 0);
     material.setParameter(name + "TexCoord", slots.texCoords?.[slot] ?? ref.channel ?? 0);
   }
   if (slots.occlusionStrength !== undefined && material.getParameters().has("u_occlusionStrength")) {

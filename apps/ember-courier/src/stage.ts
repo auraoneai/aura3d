@@ -1,5 +1,5 @@
 import {
-  camera, effects, environments, game, geometry, group, instances, lights, material, model, prefabs, primitives, scene, sky,
+  ai, audio, camera, effects, environments, game, geometry, group, instances, lights, material, model, prefabs, primitives, scene, shadows, sky,
   type AuraTransformSpec, type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "./aura-assets";
@@ -134,12 +134,74 @@ export function buildRelayAnamorphicFlare() {
   });
 }
 
+/** Aura3D 6.4.1 Virtual Shadow Maps tuned for the night-shift harbor keylight. */
+export function createHarborVsm() {
+  return shadows.vsm({
+    name: "harbor virtual shadow maps",
+    sunDirection: [-3.0, 5.6, 3.5],
+    levels: 6,
+    level0ExtentMeters: 18,
+    poolProfile: "desktop",
+    bias: 0.0012,
+    normalBias: 0.015,
+    pcfRadius: 1.4,
+    intensity: 0.26
+  });
+}
+
+/** Aura3D 6.4.1 night port metallic dockyard reverb acoustics modeling the container canyon & steel deck. */
+export function createHarborAcoustics() {
+  return audio.acoustics({
+    rayCount: 160,
+    maxBounces: 4,
+    listenerRadiusMeters: 2.8,
+    earlySplitSeconds: 0.22,
+    walls: [
+      { id: "steel-pier-deck", center: [0, 0, -13], normal: [0, 1, 0], widthMeters: 24, heightMeters: 44, material: "metal" },
+      { id: "port-container-wall", center: [-8.4, 3.2, -13], normal: [1, 0, 0], widthMeters: 44, heightMeters: 8, material: "metal" },
+      { id: "starboard-container-wall", center: [8.4, 3.2, -13], normal: [-1, 0, 0], widthMeters: 44, heightMeters: 8, material: "metal" },
+      { id: "quay-wall-north", center: [0, 4.0, -34], normal: [0, 0, 1], widthMeters: 24, heightMeters: 10, material: "concrete" }
+    ]
+  });
+}
+
+/** Aura3D 6.4.1 Pure-TS Recast/Detour NavMesh over the freight deck with relay-pylon cutouts for patrol drone pathfinding. */
+export function createFreightDeckNavMesh() {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const step = 1.0;
+  for (let x = -3.5; x < 3.5; x += step) {
+    for (let z = -30; z < 5; z += step) {
+      const cx = x + step * 0.5;
+      const cz = z + step * 0.5;
+      // Carve relay gate side pylons so the NavMesh routes cleanly through the arches & around obstacles.
+      const blockedByPylon = relays.some(rz =>
+        Math.abs(cz - rz) < 0.72 && (Math.abs(cx + 1.94) < 0.55 || Math.abs(cx - 1.94) < 0.55)
+      );
+      if (blockedByPylon) continue;
+      const base = positions.length / 3;
+      // CCW winding produces +Y upward walkable face normals.
+      positions.push(
+        x, 0, z,
+        x, 0, z + step,
+        x + step, 0, z + step,
+        x + step, 0, z
+      );
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  return ai.navMesh(
+    { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) },
+    { cellSize: 0.5, walkableRadius: 0.30, walkableSlopeAngleDeg: 35 }
+  );
+}
+
 function hash01(seed: number): number {
   const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
   return s - Math.floor(s);
 }
 
-export function buildStage() {
+export function buildStage(vsmNode = createHarborVsm()) {
   const stage = scene().background("#09141d")
     .add(sky.gradient({ name: "blue hour over the terminal", zenith: "#040c16", horizon: "#172d40", ground: "#081219", captureEnvironment: false, affectsFog: false }))
     .camera(camera.perspective({ position: portraitEye, target: portraitAim, near: 0.09, far: 170, fov: 40 }))
@@ -154,6 +216,7 @@ export function buildStage() {
     .add(lights.spot({ name: "courier port rim", position: [-1.25, 2.45, 0.85], target: [0, 1.08, 0],
       angle: 0.53, penumbra: 0.63, distance: 3.8, color: "#9bdcff", intensity: 12.5, shadow: false })
       .runtime(game.runtimeNode("courier-rim")))
+    .add(vsmNode)
     .add(effects.contactShadows({ length: 0.32, thickness: 0.09, steps: 12, intensity: 1.0, lights: "sun" }))
     .add(effects.ambientOcclusion({ name: "deck and gantry occlusion", intensity: 1.18, radius: 0.65, density: 0.88, falloff: 0.75 }))
     .add(effects.screenSpaceReflections({ name: "wet deck reflections", intensity: 0.74, roughness: 0.28, maxDistance: 20, thickness: 0.22 }))
@@ -630,6 +693,119 @@ export function buildStage() {
       })
       .runtime(game.runtimeNode("ember-drifting-leaves"))
   );
+
+  // Aura3D 6.4.1 `material.wearLayer` salt-spray rusted cargo containers & grimed cast-iron harbor mooring bollards.
+  const weatheredCargoMat = material.wearLayer(undefined, {
+    kind: "rust",
+    amount: 0.44,
+    seed: 507,
+    scale: 2.2,
+    baseColor: "#1d3544",
+    color: "#6e361c",
+    baseRoughness: 0.56,
+    baseMetallic: 0.42
+  });
+  const grimedBollardMat = material.wearLayer(undefined, {
+    kind: "oil-grime",
+    amount: 0.38,
+    seed: 613,
+    scale: 3.4,
+    baseColor: "#243038",
+    color: "#12181c",
+    baseRoughness: 0.52,
+    baseMetallic: 0.58
+  });
+  const cargoTransforms: AuraTransformSpec[] = [
+    { position: [-7.9, 1.12, -3.5], scale: [2.45, 2.52, 6.0], rotation: [0, 0.04, 0] },
+    { position: [-7.9, 3.64, -3.5], scale: [2.45, 2.52, 6.0], rotation: [0, -0.02, 0] },
+    { position: [-8.2, 1.12, -16.8], scale: [2.45, 2.52, 6.0], rotation: [0, -0.03, 0] },
+    { position: [7.9, 1.12, -5.2], scale: [2.45, 2.52, 6.0], rotation: [0, -0.03, 0] },
+    { position: [8.1, 1.12, -21.5], scale: [2.45, 2.52, 6.0], rotation: [0, 0.03, 0] },
+    { position: [8.1, 3.64, -21.5], scale: [2.45, 2.52, 6.0], rotation: [0, 0.01, 0] }
+  ];
+  stage.add(instances.box({
+    name: "weathered salt-spray cargo containers",
+    material: weatheredCargoMat,
+    transforms: cargoTransforms,
+    castShadow: true,
+    receiveShadow: true
+  }));
+
+  const bollardTransforms: AuraTransformSpec[] = [];
+  for (const z of [2, -4, -10, -16, -22, -28]) {
+    for (const side of [-1, 1] as const) {
+      bollardTransforms.push({ position: [side * 4.55, 0.24, z], scale: [0.34, 0.58, 0.34] });
+    }
+  }
+  stage.add(instances.cylinder({
+    name: "weathered harbor mooring bollards",
+    params: { radialSegments: 16 },
+    material: grimedBollardMat,
+    transforms: bollardTransforms,
+    castShadow: true,
+    receiveShadow: true
+  }));
+
+  // Aura3D 6.4.1 `material.silhouetteRelief` deep parallax masonry / riveted dockside quay retaining walls.
+  const quayReliefMat = material.silhouetteRelief({
+    baseColor: "#223340",
+    depth: 0.048,
+    steps: 20,
+    refinementSteps: 5,
+    tileScale: 3.0,
+    selfShadow: true,
+    roughness: 0.74,
+    clipSilhouette: false
+  });
+  for (const side of [-1, 1] as const) {
+    stage.add(primitives.box({
+      name: `dockside silhouette-relief quay wall ${side < 0 ? "port" : "starboard"}`,
+      position: [side * 11.4, 0.96, -15],
+      size: [0.65, 2.2, 46],
+      material: quayReliefMat,
+      castShadow: false,
+      receiveShadow: true
+    }));
+  }
+
+  // Aura3D 6.4.1 `ai.navMesh`-driven autonomous harbor patrol drone scouting the freight deck relay gates.
+  const patrolDrone = group("harbor-patrol-drone", [
+    primitives.box({
+      name: "patrol drone chassis",
+      position: [0, 0, 0],
+      size: [0.46, 0.16, 0.62],
+      material: deckMaterials.frame,
+      castShadow: true,
+      receiveShadow: true
+    }),
+    primitives.box({
+      name: "patrol drone scanner visor",
+      position: [0, -0.01, 0.32],
+      size: [0.30, 0.075, 0.04],
+      material: deckMaterials.gateAmber,
+      castShadow: false,
+      receiveShadow: false
+    }),
+    primitives.torus({
+      name: "patrol drone duct port",
+      position: [-0.34, 0.03, 0],
+      rotation: [Math.PI / 2, 0, 0],
+      size: 0.18,
+      material: deckMaterials.ice,
+      castShadow: false,
+      receiveShadow: false
+    }),
+    primitives.torus({
+      name: "patrol drone duct starboard",
+      position: [0.34, 0.03, 0],
+      rotation: [Math.PI / 2, 0, 0],
+      size: 0.18,
+      material: deckMaterials.ice,
+      castShadow: false,
+      receiveShadow: false
+    })
+  ], { position: [-1.4, 2.05, -5.5] }).runtime(game.runtimeNode("harbor-patrol-drone"));
+  stage.add(patrolDrone);
 
   for (const [key, transforms] of batches) {
     stage.add(instances.box({

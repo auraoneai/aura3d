@@ -10,6 +10,7 @@
 import { AudioContextManager } from "@aura3d/engine/audio";
 import { gustAt } from "./wind";
 import { createSampleBank, type SampleBank, type SampleLoop } from "../../apps/showcase-port-shared/sample-bank";
+import { createValleyAcoustics } from "../../apps/showcase-where-the-wind-wanders-port/src/valleyV64";
 
 const PACK = "the-bellkeepers-walk";
 const MUSIC = ["music-main", "music-title"] as const;
@@ -49,6 +50,8 @@ const STORE = "aura3d-wind-port-muted";
 
 export function createAudio(enabled: boolean): WindAudio {
   const manager = new AudioContextManager();
+  const valleyAcoustics = createValleyAcoustics();
+  let lastBellPresence = 1;
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let windGain: GainNode | null = null;
@@ -197,15 +200,17 @@ export function createAudio(enabled: boolean): WindAudio {
       }
       const shore = Math.max(0, Math.min(1, (-5 - pos.z) / 10));
       const gust = gustAt(pos.x, pos.z, time);
+      const acousticSample = valleyAcoustics.sample(pos);
+      lastBellPresence = acousticSample.bellOcclusion;
       if (windLoop) {
         windLoop.source.playbackRate.setTargetAtTime(0.92 + 0.16 * gust, ctx.currentTime, 0.5);
-        windFilter.frequency.setTargetAtTime(1400 + 2600 * gust, ctx.currentTime, 0.35);
+        windFilter.frequency.setTargetAtTime((1400 + 2600 * gust) * acousticSample.windCutoffScale, ctx.currentTime, 0.35);
         windGain.gain.setTargetAtTime(0.08 + 0.065 * gust + 0.02 * Math.sin(time * 0.91), ctx.currentTime, 0.35);
         seaGain.gain.setTargetAtTime(0.025 + 0.11 * shore, ctx.currentTime, 0.6);
         return;
       }
       windGain.gain.setTargetAtTime(0.08 + 0.065 * gust + 0.02 * Math.sin(time * 0.91), ctx.currentTime, 0.35);
-      windFilter.frequency.setTargetAtTime(420 + 260 * gust, ctx.currentTime, 0.35);
+      windFilter.frequency.setTargetAtTime((420 + 260 * gust) * acousticSample.windCutoffScale, ctx.currentTime, 0.35);
       seaGain.gain.setTargetAtTime(0.025 + 0.11 * shore, ctx.currentTime, 0.6);
     },
     footstep() {
@@ -254,7 +259,7 @@ export function createAudio(enabled: boolean): WindAudio {
     },
     bell() {
       if (!ctx || muted) return;
-      if (samples?.sting("bell", { gain: 2.4, duck: 0.15 })) return;
+      if (samples?.sting("bell", { gain: 2.4 * (0.75 + 0.25 * lastBellPresence), duck: 0.15 })) return;
       const base = 196;
       const partials = [0.5, 1, 2.0, 2.42, 3.0, 5.4, 8.93];
       for (let strike = 0; strike < 3; strike++) {

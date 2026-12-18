@@ -1,8 +1,8 @@
 import {
-  camera, effects, environments, game, geometry, lights, material, model, primitives, scene, surfaces, type AuraVec3
+  audio, camera, effects, environments, game, geometry, group, lights, material, model, primitives, scene, shadows, surfaces, type AuraVec3
 } from "@aura3d/engine";
 import { assets } from "./aura-assets";
-import { createAutomotiveCycloramaMaterial, type CycloramaMoodUniforms } from "./shaders";
+import { createAutomotiveCycloramaMaterial, createCarbonNeuralPbrMaterial, type CycloramaMoodUniforms } from "./shaders";
 
 // Commercial automotive photo studio with a seamless floor-to-wall matte-graphite sweep,
 // Heitz-style LTC strip softboxes tracing razor-sharp light lines across hood, roof & shoulder,
@@ -190,23 +190,178 @@ const coupeMaterials = [
   }
 ];
 
+function dirTo(from: AuraVec3, to: AuraVec3): AuraVec3 {
+  const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+  const len = Math.hypot(dx, dy, dz) || 1;
+  return [dx / len, dy / len, dz / len];
+}
+
+export function createVesperStudioVsm() {
+  return shadows.vsm({
+    name: "vesper studio vsm",
+    sunDirection: lightSetups.daylight.key.position,
+    levels: 6,
+    level0ExtentMeters: 8,
+    poolProfile: "desktop",
+    bias: 0.001,
+    normalBias: 0.01,
+    pcfRadius: 1.35,
+    intensity: 0.24
+  });
+}
+
+export function createVesperStudioAcoustics() {
+  return audio.acoustics({
+    rayCount: 128,
+    maxBounces: 4,
+    listenerRadiusMeters: 1.5,
+    earlySplitSeconds: 0.12,
+    walls: [
+      { id: "showroom-floor", center: [0, 0, 0], normal: [0, 1, 0], widthMeters: 16, heightMeters: 16, material: "concrete" },
+      { id: "cyclorama-back", center: [0, 4.5, -7.8], normal: [0, 0, 1], widthMeters: 16, heightMeters: 9, material: "drywall" },
+      { id: "studio-left", center: [-7.8, 4.5, 0], normal: [1, 0, 0], widthMeters: 16, heightMeters: 9, material: "acousticFoam" },
+      { id: "studio-right", center: [7.8, 4.5, 0], normal: [-1, 0, 0], widthMeters: 16, heightMeters: 9, material: "acousticFoam" },
+      { id: "lightbank-ceiling", center: [0, 5.2, 0], normal: [0, -1, 0], widthMeters: 16, heightMeters: 16, material: "acousticFoam" }
+    ]
+  });
+}
+
+function buildShowroomTireTrails() {
+  // Subtle showroom floor roll-in marks leading beneath the coupe's left and right contact patches.
+  const tireTrails = effects.tireTrails({
+    id: "vesper-roll-in-trails",
+    maxSegments: 64,
+    width: 0.25,
+    fadeSeconds: 3600,
+    liftY: 0.004
+  });
+  for (const [trackId, x] of [["roll-left", -0.88], ["roll-right", 0.88]] as const) {
+    tireTrails.handle.beginTrack(trackId);
+    for (let i = 0; i <= 14; i += 1) {
+      const t = i / 14;
+      const z = -3.65 + t * 4.95;
+      const sway = Math.sin(t * Math.PI) * 0.025 * Math.sign(x);
+      tireTrails.handle.addSample({
+        trackId,
+        x: x + sway,
+        y: 0.0,
+        z,
+        slip: 0.22 + 0.12 * (1 - t),
+        surface: "tarmac",
+        speed: 3.5
+      });
+    }
+    tireTrails.handle.breakTrack(trackId);
+  }
+  const buf = tireTrails.handle.geometryBuffers();
+  return geometry.custom(
+    geometry.dynamic({
+      positions: buf.positions,
+      normals: buf.normals,
+      uvs: buf.uvs,
+      colors: buf.colors,
+      indices: buf.indices,
+      bounds: { min: [-3, -0.1, -5], max: [3, 0.2, 3] }
+    }),
+    {
+      name: "showroom roll-in tire trails",
+      material: material.custom(tireTrails.handle.shaderSpec({ treadContrast: 0.36, opacity: 0.34 })),
+      castShadow: false,
+      receiveShadow: false
+    }
+  );
+}
+
 /** Optional dual GLSL/WGSL optical lens, wet-lacquer, and calibrated studio anamorphic specs (0% clipped white). */
 export function createVesperStudioShaderSpecs() {
   return {
     tailLens: surfaces.prismLens({ color: "#cc1120", emissiveIntensity: 1.12, facetScale: 38, housingDepth: 0.06 }),
-    wetLacquer: surfaces.wetCarPaint({ color: "#6e1118", rainBeads: 0.0, roadSpray: 0.0, flakes: true, clearcoat: 1.0 }),
+    wetLacquer: material.wetCarPaint({ color: "#6e1118", rainBeads: 0.42, roadSpray: 0.06, flakes: true, clearcoat: 1.0 }),
     anamorphic: effects.anamorphicFlare({ threshold: 1.68, intensity: 0.14, streakLength: 0.30, antiFirefly: true })
   };
 }
 
-export function buildStudio(position: AuraVec3) {
+export function buildStudio(position: AuraVec3, vsmNode = createVesperStudioVsm()) {
   const target = views.body.target;
   const wheel = views.wheel.target;
+  const { material: carbonNeuralMat, albedoTexture: carbonAlbedoTex } = createCarbonNeuralPbrMaterial();
+  const coupeOverridesWithCarbon = coupeMaterials.map(entry =>
+    entry.target === "Trim | graphite composite"
+      ? { ...entry, texture: carbonAlbedoTex }
+      : entry
+  );
+  // Subtle showroom floor turntable apron with wearLayer dust-track patina seated cleanly above the sweep.
+  const turntableFloorMat = material.wearLayer(undefined, {
+    kind: "dust-tracks",
+    amount: 0.22,
+    seed: 204,
+    scale: 2.8,
+    baseColor: "#12161e",
+    color: "#222936",
+    baseRoughness: 0.44,
+    baseMetallic: 0.14
+  });
+  // Metallic-flake oxblood & rain-wet clearcoat paint-inspection speedforms on a carbon plinth beside the coupe.
+  const oxbloodFlakeMat = material.carPaint({
+    color: "#8f1625",
+    roughness: 0.17,
+    metallic: 0.36,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.018,
+    envMapIntensity: 1.24,
+    flakes: { size: 128, density: 0.32, normalStrength: 0.58 }
+  });
+  const wetOxbloodMat = material.wetCarPaint({
+    color: "#6e1118",
+    rainBeads: 0.12,
+    roadSpray: 0.04,
+    flakes: true,
+    clearcoat: 1.0
+  });
+  const paintSamplePlinth = group("showroom finish inspection plinth", [
+    primitives.cylinder({
+      name: "carbon neural-pbr sample plinth",
+      position: [0, 0.13, 0],
+      size: [0.58, 0.26, 0.58],
+      params: { radialSegments: 32 },
+      material: carbonNeuralMat,
+      castShadow: true,
+      receiveShadow: true
+    }),
+    primitives.sphere({
+      name: "oxblood flake carPaint speedform",
+      position: [-0.11, 0.34, 0.03],
+      size: 0.16,
+      material: oxbloodFlakeMat,
+      castShadow: true,
+      receiveShadow: true
+    }),
+    primitives.sphere({
+      name: "wetCarPaint showroom speedform",
+      position: [0.11, 0.34, -0.03],
+      size: 0.16,
+      material: wetOxbloodMat,
+      castShadow: true,
+      receiveShadow: true
+    }).runtime(game.runtimeNode("wet-paint-swatch"))
+  ], { position: [-2.45, 0, 1.85] });
+
   return scene().background("#0b0f16")
     .camera(camera.perspective({ position, target, fov, near: 0.035, far: 75 }))
     .add(environments.hdri({ name: "photography studio", texture: assets.studio, intensity: 0.42, rotation: 1.12, background: false }))
     .add(lights.hemisphere({ name: "studio bounce", ...lightSetups.daylight.bounce }).runtime(game.runtimeNode("bounce")))
     .add(studioSweep())
+    .add(primitives.cylinder({
+      name: "showroom turntable wear apron",
+      position: [0, -0.0025, 0],
+      size: [6.1, 0.005, 6.1],
+      params: { radialSegments: 72 },
+      material: turntableFloorMat,
+      castShadow: false,
+      receiveShadow: true
+    }))
+    .add(buildShowroomTireTrails())
+    .add(paintSamplePlinth)
     // Out-of-frame overhead studio lightbank reflector (y = 4.05, completely above the 25-deg camera frustum)
     // tracing a crisp longitudinal gallery reflection line over hood, windshield, roof & wet showroom floor.
     .add(primitives.box({
@@ -227,26 +382,36 @@ export function buildStudio(position: AuraVec3) {
       shadow: { filter: "pcss", lightSize: 0.44, softness: 1.4, bias: 0.0012, intensity: 0.98, contactHardening: true },
       ...lightSetups.daylight.key
     }).runtime(game.runtimeNode("key")))
-    .add(lights.rectArea({
+    // Aura3D 6.4.1 analytic Heitz LTC rectangular studio softbox area lights matching the calibrated 3-strip rig.
+    .add(lights.area({
       name: "overhead longitudinal strip softbox",
-      width: 6.8,
-      height: 0.62,
-      target,
-      ...lightSetups.daylight.overhead
+      shape: "rect",
+      size: [6.8, 0.62],
+      position: lightSetups.daylight.overhead.position,
+      direction: dirTo(lightSetups.daylight.overhead.position, target),
+      up: [0, 0, -1],
+      color: lightSetups.daylight.overhead.color,
+      intensity: lightSetups.daylight.overhead.intensity
     }).runtime(game.runtimeNode("overhead")))
-    .add(lights.rectArea({
+    .add(lights.area({
       name: "rear diffusion strip",
-      width: 5.0,
-      height: 0.70,
-      target: [0, 0.62, 0],
-      ...lightSetups.daylight.rim
+      shape: "rect",
+      size: [5.0, 0.70],
+      position: lightSetups.daylight.rim.position,
+      direction: dirTo(lightSetups.daylight.rim.position, [0, 0.62, 0]),
+      up: [0, 1, 0],
+      color: lightSetups.daylight.rim.color,
+      intensity: lightSetups.daylight.rim.intensity
     }).runtime(game.runtimeNode("rim")))
-    .add(lights.rectArea({
+    .add(lights.area({
       name: "long side shoulder softbox",
-      target: [0, 0.55, 0],
-      width: 7.4,
-      height: 0.60,
-      ...lightSetups.daylight.side
+      shape: "rect",
+      size: [7.4, 0.60],
+      position: lightSetups.daylight.side.position,
+      direction: dirTo(lightSetups.daylight.side.position, [0, 0.55, 0]),
+      up: [0, 1, 0],
+      color: lightSetups.daylight.side.color,
+      intensity: lightSetups.daylight.side.intensity
     }).runtime(game.runtimeNode("side")))
     .add(lights.spot({
       name: "backdrop wash",
@@ -273,8 +438,9 @@ export function buildStudio(position: AuraVec3) {
       scaleMode: "world",
       castShadow: true,
       receiveShadow: true,
-      materialOverrides: coupeMaterials
+      materialOverrides: coupeOverridesWithCarbon
     }))
+    .add(vsmNode)
     .add(effects.contactShadows({ length: 0.24, thickness: 0.07, intensity: 0.96, steps: 12 }))
     .add(effects.ambientOcclusion({ name: "underbody and arch occlusion", intensity: 1.16, radius: 0.52, density: 0.88, falloff: 0.76 }))
     .add(effects.screenSpaceReflections({ name: "epoxy floor reflections", intensity: 0.76, roughness: 0.24, maxDistance: 7.2, thickness: 0.18 }))

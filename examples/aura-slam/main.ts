@@ -47,12 +47,19 @@ export function idolAthletesEnabled(search: string): boolean {
 
 /** The scene renderer (M-RENDER) with the M-POSE athlete rig and the native outfit resolver, in the shape the shell expects. */
 export function createNativeRenderer(options: { safety?: boolean; search?: string; onBootProgress?: SceneRendererOptions["onBootProgress"] } = {}): NativeRenderer {
+  const search = options.search ?? (typeof window !== "undefined" ? window.location.search : "");
+  const idolOn = idolAthletesEnabled(search);
+  const bootVenue = new URLSearchParams(search).get("venue")?.trim().toLowerCase();
+  let handleRef: SceneRendererHandle | null = null;
   const handle = createSceneRenderer({
     pose: createAthletePose(),
     // Idol wow pass: rigged GLB athletes driven from the same pose (view/idolAthleteRig.ts); `?look=original` / `?idol=0` keep the 28-part rig.
     rig: createIdolPoseRig({
       resolveAppearance: (value, role) => appearance.resolve(value, role === "ai" ? "ai" : "player"),
-      enabled: idolAthletesEnabled(options.search ?? (typeof window !== "undefined" ? window.location.search : ""))
+      enabled: idolOn,
+      deferProceduralBody: idolOn && bootVenue !== "moon",
+      deferAltVariants: idolOn,
+      addNode: (n) => { handleRef?.app?.nodes.add?.(n as never); }
     }),
     landing: (ball: BallState) => physics.landing(ball),
     ...(options.safety !== undefined ? { safety: options.safety } : {}),
@@ -60,8 +67,9 @@ export function createNativeRenderer(options: { safety?: boolean; search?: strin
     ...(options.onBootProgress ? { onBootProgress: options.onBootProgress } : {}),
     // WebGPU by default (real-GPU check 2026-11-08: same frame, >= 0.9x WebGL2 fps); ?backend=webgl2 opts out.
     // `?worker=1`: the showcase route registers the render worker (labRenderWorker); without one the app stays on the main thread.
-    ...labAppOptions(options.search ?? (typeof window !== "undefined" ? window.location.search : ""), "auto", labRenderWorker)
+    ...labAppOptions(search, "auto", labRenderWorker)
   });
+  handleRef = handle;
   return {
     handle,
     mount: (canvas) => handle.mount(canvas),
@@ -90,10 +98,12 @@ export function launchAuraSlam(options: Partial<Omit<StartAuraSlamOptions, "rend
   const progress = createBootProgress();
   const renderer = options.renderer ?? createNativeRenderer({ onBootProgress: (fraction, label) => progress.set(fraction, label) });
   return startAuraSlam({
-    // A1: the splash lifts after the first drawn frame (or 3 s), not before the canvas has pixels.
+    // A1: the splash lifts after the first drawn frame (or 3 s), not before the canvas has pixels; start Tier-1 background streaming immediately after `#boot` lifts.
     revealBoot: () => {
       const app = renderer.handle.app;
-      void progress.reveal(app && typeof app.readiness === "function" ? () => app.readiness({ stage: "first-frame" }) : undefined);
+      void progress
+        .reveal(app && typeof app.readiness === "function" ? () => app.readiness({ stage: "first-frame" }) : undefined)
+        .finally(() => { renderer.handle.startTier1Streaming?.(); });
     },
     ...options,
     renderer,

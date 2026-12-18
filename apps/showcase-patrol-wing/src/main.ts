@@ -28,6 +28,7 @@ import {
   buildPatrolScene,
   createPatrolRig,
   DRONE_NODE_COUNT,
+  getPatrolV64Runtime,
   IMPACT_NODE_COUNT,
   LOOK_CATEGORY,
   LOOK_ID,
@@ -627,6 +628,12 @@ function syncVisuals(alpha = 1): void {
   rigState.position = [p[0], p[1], p[2]];
   rigState.forward = [shown.cameraForward[0], shown.cameraForward[1], shown.cameraForward[2]];
   rigState.up = [u[0], u[1], u[2]];
+  const spd = sortie.flight.speed;
+  getPatrolV64Runtime()?.step(
+    [p[0], p[1], p[2]],
+    [f[0] * spd, f[1] * spd, f[2] * spd],
+    atmoClock
+  );
 
   const afterburner = handle("plane-afterburner");
   if (afterburner) {

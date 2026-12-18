@@ -1,10 +1,18 @@
 // Daylit metrology lab. Saffron castings, dark graphite milling table, parallax cleanroom glazing,
-// machined anodized mullions with zero bloom bleed, and a live flexing robotic umbilical dress-pack.
-import {camera, effects, environments, group, instances, lights, material, model, primitives, scene,
+// machined anodized mullions with zero bloom bleed, live flexing robotic umbilical dress-pack,
+// and Aura3D 6.4.1 VSM shadows, Heitz LTC LED panel area light, hexTile epoxy floor, wearLayer patina,
+// neuralPBR machined billet, blueprintWireframe CAD datum mat, and 3D GPU MSDF gantry signage.
+import {audio, camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, shadows, text,
   type AuraNodeInput, type AuraVec3} from '@aura3d/engine';
 import {assets} from './aura-assets';
 import {above, home, mix, solve, type Point, pickDefault, dropDefault} from './kinematics';
-import {createCleanroomPartitionMaterial, createCorrugatedConduitMaterial} from './shaders';
+import {
+  createBlueprintDatumMaterial,
+  createCleanroomPartitionMaterial,
+  createCorrugatedConduitMaterial,
+  createGpuSignageMaterial,
+  createMachinedNeuralPbrMaterial
+} from './shaders';
 import {UMBILICAL_BASE_GLAND, UmbilicalHarnessSolver} from './umbilical';
 
 export const cameraTarget:Point=[.05,.35,.10];
@@ -13,7 +21,46 @@ export function cameraEye(aspect:number):Point {
   const distance=Math.max(2.60,2.56/Math.max(.5,aspect));
   return [cameraTarget[0]+distance*.20,cameraTarget[1]+distance*.36,cameraTarget[2]+distance*.91];
 }
+export function createWorkcellVsm() {
+  return shadows.vsm({
+    name:'Workcell virtual shadow maps',
+    sunDirection:[-2.2,3.8,2.6],
+    levels:6,
+    level0ExtentMeters:6,
+    poolProfile:'desktop',
+    bias:0.0012,
+    normalBias:0.012,
+    pcfRadius:1.4,
+    intensity:0.26
+  });
+}
+export function createWorkcellAcoustics() {
+  return audio.acoustics({
+    rayCount:128,
+    maxBounces:4,
+    listenerRadiusMeters:1.35,
+    earlySplitSeconds:0.10,
+    walls:[
+      {id:'epoxy-floor',center:[0,-0.81,0],normal:[0,1,0],widthMeters:12,heightMeters:10,material:'concrete'},
+      {id:'cleanroom-glass',center:[0,0.85,-1.55],normal:[0,0,1],widthMeters:8,heightMeters:3.2,material:'glass'},
+      {id:'bay-wall-left',center:[-5.5,0.85,0],normal:[1,0,0],widthMeters:10,heightMeters:3.2,material:'concrete'},
+      {id:'bay-wall-right',center:[5.5,0.85,0],normal:[-1,0,0],widthMeters:10,heightMeters:3.2,material:'concrete'},
+      {id:'bay-ceiling',center:[0,3.4,0],normal:[0,-1,0],widthMeters:12,heightMeters:10,material:'metal'}
+    ]
+  });
+}
 const enamel=material.pbr({color:'#c6d6d6',roughness:.46,metalness:.26,envMapIntensity:.75});
+// Aura3D 6.4.1 stochastic hex-tiling anti-repeating factory epoxy concrete floor micro-detail.
+const epoxyFloor=material.hexTile(undefined,{
+  scale:14,
+  blend:0.36,
+  rotation:true,
+  histogramPreserve:true,
+  seed:401,
+  baseColor:'#8ea2a4',
+  roughness:0.58,
+  metallic:0.08
+});
 // The fixture plate is fly-cut steel; SSR reads per-pixel roughness so the plate gives a
 // soft satin reflection of the robot, umbilical harness, fixtures and stack light.
 const plate=material.turnedMetal({color:'#7a9094',roughness:.28,metalness:.66,anisotropy:.45,envMapIntensity:.92});
@@ -29,6 +76,27 @@ const mullionSteel=material.brushedMetal({
 });
 // Cast frames and fixture paint: baked industrial powder-coat orange-peel under satin clearcoat.
 const frame=material.powderCoat({color:'#293e43',roughness:.42,metalness:.38,clearcoat:.55,clearcoatRoughness:.16,envMapIntensity:.88});
+// Aura3D 6.4.1 wearLayer subtle industrial oil-patina & fixture scuffing on workcell bed & pallet bases.
+const wornBedFrame=material.wearLayer(frame,{
+  kind:'oil-grime',
+  amount:0.30,
+  seed:117,
+  scale:3.6,
+  baseColor:'#293e43',
+  color:'#171e20',
+  baseRoughness:0.44,
+  baseMetallic:0.38
+});
+const scuffedFixtureBase=material.wearLayer(frame,{
+  kind:'scuff',
+  amount:0.26,
+  seed:239,
+  scale:5.2,
+  baseColor:'#293e43',
+  color:'#6f8589',
+  baseRoughness:0.46,
+  baseMetallic:0.42
+});
 const slot=material.pbr({color:'#193337',roughness:.65,metalness:.12});
 const teal=material.pbr({color:'#26ada1',roughness:.3,metalness:.2,clearcoat:.8,clearcoatRoughness:.08});
 const ink=material.pbr({color:'#f0b854',roughness:.34,metalness:.18,clearcoat:.8,clearcoatRoughness:.08});
@@ -73,12 +141,45 @@ function robot() {
 function nest(id:string,p:Point) {
   const mat=id==='pick'?teal:ink;
   return group(id,[
-    box('Fixture base',[0,.018,0],[.18,.036,.18],frame),
+    box('Fixture base',[0,.018,0],[.18,.036,.18],scuffedFixtureBase),
     box('Machined top',[0,.046,0],[.148,.020,.148],steel),
     box('Datum insert',[0,.059,0],[.082,.006,.09],slot),
     ...[-1,1].map(x=>box('Position strip',[x*.063,.057,0],[.01,.004,.096],mat)),
     box('Station marker',[0,.026,.091],[.125,.010,.002],mat)
   ],{position:[p[0],0,p[2]]}).runtime(mut(id));
+}
+function buildGantryTelemetrySignage() {
+  // Aura3D 6.4.1 1-draw GPU MSDF signage (`text.gpu`) mounted forward-facing (+Z) on the gantry header.
+  const titleText=text.gpu({
+    content:'CELL 01  RELAY-R6',
+    backend:'msdf',
+    size:0.088,
+    color:'#d8f6f0',
+    outlineColor:'#0d2026',
+    outlineWidth:0.08,
+    align:'center',
+    tabular:true,
+    name:'Workcell gantry telemetry title'
+  });
+  const titleGeo=geometry.define({
+    positions:titleText.layout.positions,
+    normals:titleText.layout.normals,
+    uvs:titleText.layout.uvs,
+    indices:titleText.layout.indices
+  });
+  const titleMat=createGpuSignageMaterial([0.82,0.96,0.93],[0.04,0.10,0.12],0.08);
+  const halfW=titleText.layout.width*0.5;
+  return group('Workcell gantry signage',[
+    box('Gantry signage backing plate',[0,0,-0.014],[Math.max(1.18,titleText.layout.width+0.18),0.155,0.022],mullionSteel),
+    box('Gantry signage bezel top',[0,0.082,-0.008],[Math.max(1.20,titleText.layout.width+0.20),0.012,0.028],teal),
+    geometry.custom(titleGeo,{
+      name:'Workcell gantry MSDF text',
+      position:[-halfW,-0.036,0.002],
+      material:titleMat,
+      castShadow:false,
+      receiveShadow:false
+    })
+  ],{position:[0,1.58,-1.465]});
 }
 export const pathPoints=(p:Point,d:Point)=>{
   const u=above(p),v=above(d);
@@ -87,19 +188,42 @@ export const pathPoints=(p:Point,d:Point)=>{
     return Array.from({length:n},(_,i)=>mix(a,b,i/n));
   }).concat([d]);
 };
-export function buildWorkcell(eye:Point) {
+export function buildWorkcell(eye:Point, vsmNode = createWorkcellVsm()) {
   const cleanroomGlass=createCleanroomPartitionMaterial();
+  const machinedNeuralMat=createMachinedNeuralPbrMaterial();
+  const blueprintDatumMat=createBlueprintDatumMaterial();
   const initialUmbilical=new UmbilicalHarnessSolver(solve(home)!);
   const world=scene().background('#92a8ac').camera(camera.perspective({position:eye,target:cameraTarget,fov,near:.03,far:35}))
     .add(environments.hdri({name:'Workshop daylight',texture:assets.studio,intensity:.78,rotation:.76,background:false}))
     .add(lights.key({name:'High left softbox',position:[-2.2,3.8,2.6],target:[0,.35,0],intensity:1.95,color:'#fff2de',
       shadow:{filter:'pcss',lightSize:.35,softness:1.4,bias:.0015,contactHardening:true}}))
     .add(lights.directional({name:'Window rim',position:[1.7,2,-2],target:[0,.5,0],color:'#b7f4ee',intensity:1.55}))
-    .add(lights.rectArea({name:'Tooling face fill',position:[1,1.6,1.5],target:[0,.25,0],width:2,height:.7,intensity:1.45,color:'#ecf5f5'}))
-    .add(box('Architectural floor',[0,-.86,0],[14,.1,12],enamel))
+    // Aura3D 6.4.1 analytic Heitz LTC overhead industrial LED panel area light.
+    .add(lights.area({
+      name:'Overhead industrial LED panel',
+      shape:'rect',
+      position:[0.35,2.25,0.95],
+      direction:[-0.14,-0.86,-0.48],
+      up:[0,0,-1],
+      size:[2.35,0.72],
+      intensity:1.48,
+      color:'#ecf5f5',
+      twoSided:false
+    }))
+    .add(vsmNode)
+    .add(box('Architectural floor',[0,-.86,0],[14,.1,12],epoxyFloor))
     .add(box('Back wall',[0,1.7,-2.35],[10,5,.12],enamel))
-    .add(box('Ribbed bed casting',[0,-.115,.10],[2.72,.21,1.85],frame))
+    .add(box('Ribbed bed casting',[0,-.115,.10],[2.72,.21,1.85],wornBedFrame))
     .add(box('Machined fixture plate',[0,-.013,.1],[2.70,.026,1.83],plate))
+    // Aura3D 6.4.1 blueprintWireframe CAD metrology datum grid flush on the fixture plate (toggleable via B key).
+    .add(primitives.plane({
+      name:'CAD blueprint metrology datum mat',
+      position:[0,.0035,.10],
+      size:[2.50,1.62],
+      material:blueprintDatumMat,
+      castShadow:false,
+      receiveShadow:false
+    }).runtime(mut('cad-blueprint-mat')))
     .add(box('Front edge extrusion',[0,-.07,1.027],[2.72,.028,.022],steel))
     .add(box('Lower cabinet',[0,-.50,.1],[2.57,.62,1.72],enamel));
   for(const x of [-.87,0,.87]) {
@@ -174,8 +298,10 @@ export function buildWorkcell(eye:Point) {
     receiveShadow:true,
     frustumCulled:false
   }).runtime(mut('umbilical-clamps')));
+  world.add(buildGantryTelemetrySignage());
+  world.add(box('Calibration datum billet',[0.98,0.032,-0.52],[0.18,0.064,0.14],machinedNeuralMat));
   world.add(group('Machined transfer blank',[
-    box('Aluminum body',[0,0,0],[.048,.066,.067],enamel),
+    box('Aluminum body',[0,0,0],[.048,.066,.067],machinedNeuralMat),
     box('Amber crown',[0,.027,0],[.050,.010,.069],ink),
     box('Datum bore',[0,.0335,0],[.018,.002,.020],slot)
   ],{position:pickDefault}).runtime(mut('part')));

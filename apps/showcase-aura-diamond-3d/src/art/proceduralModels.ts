@@ -925,7 +925,19 @@ export function getDugoutShelterSpec(): AuraCustomGeometrySpec {
 export function createDugoutsNode(transforms: readonly AuraInstanceTransform[], shellColor: AuraColor) {
   return instances.custom(getDugoutShelterSpec(), {
     name: "dugouts",
-    material: material.pbr({ color: shellColor, roughness: 0.58, metalness: 0.22, clearcoat: 0, sheen: 0 }),
+    material: material.hexTile(
+      material.pbr({ color: shellColor, roughness: 0.72, metalness: 0.08 }),
+      {
+        scale: 3.8,
+        blend: 0.25,
+        rotation: true,
+        histogramPreserve: true,
+        seed: 6452,
+        baseColor: shellColor,
+        roughness: 0.72,
+        metallic: 0.08
+      }
+    ),
     castShadow: false,
     transforms: [...transforms]
   });

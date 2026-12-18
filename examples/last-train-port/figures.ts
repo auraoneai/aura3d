@@ -64,9 +64,18 @@ export function figureDriver(key: FigureKey): HumanoidDriver | undefined {
   return undefined;
 }
 
+/** Loads only the motorman skeleton up front (Tier 0) so boot does not block on rider GLBs while 0 riders are aboard. */
+export function preloadMotormanDriver(): Promise<void> {
+  const url = REFS.llMotorman?.url;
+  if (!url || drivers.has("llMotorman")) return Promise.resolve();
+  return loadIdolHumanoid(url).then((d) => { drivers.set("llMotorman", d); }, (e: unknown) => {
+    console.warn("[lamplight] idol skeleton llMotorman", e);
+  });
+}
+
 /** Loads every figure skeleton up front (boot awaits this before warmPrograms so no figure starts hidden). */
 export function preloadFigureDrivers(): Promise<void> {
-  return Promise.all(FIGURE_KEYS.filter((k) => REFS[k]?.url).map((key) => loadIdolHumanoid(REFS[key]!.url!).then((d) => { drivers.set(key, d); }, (e: unknown) => {
+  return Promise.all(FIGURE_KEYS.filter((k) => REFS[k]?.url && !drivers.has(k)).map((key) => loadIdolHumanoid(REFS[key]!.url!).then((d) => { drivers.set(key, d); }, (e: unknown) => {
     console.warn(`[lamplight] idol skeleton ${key}`, e);
   }))).then(() => undefined);
 }

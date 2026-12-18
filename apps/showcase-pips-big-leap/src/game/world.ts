@@ -32,6 +32,7 @@ import {
   type PblInteractiveGrassRuntime
 } from "./wave3Meadow.js";
 import { createPblLivingMeadow, type PblLivingMeadowRuntime } from "./livingMeadow.js";
+import { createPblV64Enhancements, type PblV64Runtime } from "./pblV64.js";
 import { legacySlabGeometry, type SlabTransform as SlabTransformSpec } from "./legacySlab.js";
 import {
   GATE_RING_MATERIAL,
@@ -515,6 +516,8 @@ export interface WorldPresentation {
   readonly interactiveGrass?: PblInteractiveGrassRuntime | null;
   /** Aura3D 6.4.1 living storybook meadow (flock, flowerMeadow, leaves, fireflies). */
   readonly livingMeadow?: PblLivingMeadowRuntime | null;
+  /** Aura3D 6.4.1 grass, furShells, soapBubble, slimeGel, subsurface & soundscape enhancements. */
+  readonly v64?: PblV64Runtime | null;
 }
 
 /** PBL-AN1: one decor prop the presentation moves (visual only). */
@@ -1072,6 +1075,7 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
   let floraCount = 0;
   let interactiveGrass: PblInteractiveGrassRuntime | null = null;
   let livingMeadow: PblLivingMeadowRuntime | null = null;
+  let v64: PblV64Runtime | null = null;
   if (diorama) {
     const layers = floraLayers(spec, look, 9100 + spec.order * 31);
     for (const node of floraNodes(layers, scale.motion)) builder.add(node);
@@ -1084,6 +1088,8 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
     if (pollenMotes) builder.add(pollenMotes);
     livingMeadow = createPblLivingMeadow(spec, scale.motion);
     for (const ln of livingMeadow.nodes) builder.add(ln);
+    v64 = createPblV64Enhancements(spec, scale.motion);
+    for (const vn of v64.nodes) builder.add(vn);
   }
 
   builder.camera(
@@ -1121,7 +1127,8 @@ export function buildWorld(spec: WorldSpec, options: BuildWorldOptions = {}): Bu
       animatedDecor,
       bobNodes,
       interactiveGrass,
-      livingMeadow
+      livingMeadow,
+      v64
     }
   };
 }

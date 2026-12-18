@@ -6,6 +6,7 @@
 import { createCountedRng } from "@aura3d/engine";
 import { CELL, WALL_H, SILO_H, isBlocked, isSolid, parseFloor, type FloorDef } from "./maps";
 import { PROP_FOOTPRINT, ROCKET_Y, staticObstacles, type Footprint } from "./obstacles";
+import { createBunkerTacticalAI, type BunkerTacticalAI } from "./bunkerV64";
 
 export { CELL, WALL_H };
 
@@ -134,6 +135,7 @@ export interface Sim {
   hasLOS(x0: number, z0: number, x1: number, z1: number): boolean;
   dealDamage(toPlayer: boolean, amount: number, srcX?: number, srcZ?: number): void;
   fireRocket(x: number, z: number, dx: number, dz: number, fromEnemy: boolean): void;
+  tacticalAiTelemetry?: () => ReturnType<BunkerTacticalAI["telemetry"]>;
 }
 
 const EYE = 1.55;
@@ -177,6 +179,7 @@ export function drainEvents(state: Pick<Sim["state"], "events" | "eventSeq">, la
 
 export function createSim(def: FloorDef, opts: { ox: number; mode: "descent" | "killhouse"; seed: number; loadout?: Loadout }): Sim {
   const { w, h, cells, at, spawns } = parseFloor(def);
+  const tacticalAi = createBunkerTacticalAI(def);
   const grid = [...cells];
   const rng = mulberry32(opts.seed);
   const start = spawns.find((s) => s.ch === "S")!;
@@ -646,14 +649,22 @@ export function createSim(def: FloorDef, opts: { ox: number; mode: "descent" | "
 
     if (e.state === "chase") {
       e.facing = Math.atan2(dx, -dz);
-      if (dist > cfg.attackRange * 0.7 || !sees) {
-        // BFS repath toward player
-        e.pathT -= dt;
-        if (e.pathT <= 0) { e.pathT = 0.4; const next = bfsNext(e.x, e.z, p.x, p.z); e.cx = next ? next[0] : p.x; e.cz = next ? next[1] : p.z; }
-        const tx = e.cx, tz = e.cz;
-        const mx = tx - e.x, mz = tz - e.z;
-        const mn = Math.hypot(mx, mz);
-        if (mn > 0.05) moveWithCollision(e, (mx / mn) * cfg.speed * dt, (mz / mn) * cfg.speed * dt, 0.3);
+      const steered = tacticalAi.steerEnemy(e, enemies, p.x, p.z, sees, cfg.attackRange, cfg.speed, dt);
+      if (dist > cfg.attackRange * 0.7 || !sees || steered.tactic === "flank" || steered.tactic === "seek-cover") {
+        // NavMesh + ORCA crowd avoidance + BehaviorTree tactical steering, with BFS fallback
+        const speedMag = Math.hypot(steered.vx, steered.vz);
+        if (speedMag > 0.08) {
+          moveWithCollision(e, steered.vx * dt, steered.vz * dt, 0.3);
+        } else {
+          e.pathT -= dt;
+          if (e.pathT <= 0) { e.pathT = 0.4; const next = bfsNext(e.x, e.z, p.x, p.z); e.cx = next ? next[0] : p.x; e.cz = next ? next[1] : p.z; }
+          const tx = e.cx, tz = e.cz;
+          const mx = tx - e.x, mz = tz - e.z;
+          const mn = Math.hypot(mx, mz);
+          if (mn > 0.05) moveWithCollision(e, (mx / mn) * cfg.speed * dt, (mz / mn) * cfg.speed * dt, 0.3);
+        }
+      } else if (steered.tactic === "suppress" && Math.hypot(steered.vx, steered.vz) > 0.05) {
+        moveWithCollision(e, steered.vx * dt, steered.vz * dt, 0.3);
       }
       if (sees && dist < cfg.attackRange && e.attackCd <= 0) { e.state = "attack"; e.stateT = 0; e.burstLeft = cfg.burst; }
       return;
@@ -977,5 +988,14 @@ export function createSim(def: FloorDef, opts: { ox: number; mode: "descent" | "
     state.shots = state.shots.filter((s) => s.t < 0.35);
   }
 
-  return { state, tick, cellBlocked, cellSolid, hasLOS, dealDamage, fireRocket: fireRocketAt };
+  return {
+    state,
+    tick,
+    cellBlocked,
+    cellSolid,
+    hasLOS,
+    dealDamage,
+    fireRocket: fireRocketAt,
+    tacticalAiTelemetry: () => tacticalAi.telemetry()
+  };
 }

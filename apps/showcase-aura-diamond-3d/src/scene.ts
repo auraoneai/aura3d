@@ -20,6 +20,7 @@ import { dualAnimatedWaterSpec } from "../../showcase-port-shared/dual-shaders";
 import { boardTexture } from "./boardTexture";
 import { windowTexture } from "./windowTexture";
 import { createDiamondLivingBallpark } from "./livingDiamond";
+import { buildDiamondV64SceneNodes } from "./diamondV64";
 import { horizonBand, horizonForTier, type HorizonBand } from "../art/horizon";
 import { FAN_MODEL, fanAttireColors, fanColors, fanModelYaw, fanSeats, fanTint, fanVariantB } from "../art/crowd";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -1374,5 +1375,6 @@ export function buildParkScene(park: ParkSpec, ctx: DiamondSceneContext = DEFAUL
     .addMany(buildFieldNodes(park, ctx))
     .addMany(buildStandsNodes(park, ctx))
     .addMany(buildParkExtras(park, ctx))
+    .addMany(buildDiamondV64SceneNodes(park, { lowTier: ctx.tier === "low", reducedMotion: ctx.reducedMotion === true }))
     .addMany(buildActorsNodes(ctx, park.id));
 }

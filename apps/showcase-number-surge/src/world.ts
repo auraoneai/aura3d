@@ -21,6 +21,9 @@ import {
   primitives,
   scene,
   sky,
+  splats,
+  text,
+  text3D,
   texture,
   world,
   type AuraApp,
@@ -478,6 +481,163 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
 
+  // Aura3D 6.4.1 material.study("kintsugi") — procedural board deck shoulder trim & start threshold inlay.
+  const deckTrimStudyMat = material.study("kintsugi", {
+    scale: 2.6,
+    seed: 108,
+    color: "#141033",
+    accentColor: "#ffd84d",
+    speed: 0.35,
+    roughness: 0.24,
+    metallic: 0.42
+  });
+  for (const side of [-1, 1] as const) {
+    builder.add(
+      primitives.box({
+        name: `ns-deck-kintsugi-trim-${side < 0 ? "l" : "r"}`,
+        size: [0.46, 0.16, 150],
+        position: [side * 3.74, 0.08, -62],
+        material: deckTrimStudyMat,
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+  }
+  builder.add(
+    primitives.box({
+      name: "ns-deck-threshold-plaque",
+      size: [7.94, 0.05, 1.55],
+      position: [0, 0.025, 2.35],
+      material: deckTrimStudyMat,
+      castShadow: false,
+      receiveShadow: true
+    })
+  );
+
+  // Aura3D 6.4.1 material.gemstone — faceted crystal milestone nodes flanking the arena runway + orbiting tier crystals.
+  const milestoneCrystalSpecs = [
+    { id: "ns-milestone-gem-0", pos: [-4.55, 1.38, -8.4] as [number, number, number], preset: "diamond" as const, ior: 2.42, color: "#6ef4ff" },
+    { id: "ns-milestone-gem-1", pos: [4.55, 1.38, -14.8] as [number, number, number], preset: "amethyst" as const, ior: 1.54, color: "#d864ff" },
+    { id: "ns-milestone-gem-2", pos: [-4.55, 1.58, -21.2] as [number, number, number], preset: "emerald" as const, ior: 1.58, color: "#28f4a6" },
+    { id: "ns-milestone-gem-3", pos: [4.55, 1.58, -27.6] as [number, number, number], preset: "sapphire" as const, ior: 1.77, color: "#38a4ff" }
+  ];
+  const plinthMat = material.studioMetal({ name: "ns-crystal-plinth", color: "#1d1844", roughness: 0.28, metalness: 0.85 });
+  for (const spec of milestoneCrystalSpecs) {
+    builder.add(
+      primitives.cylinder({
+        name: `${spec.id}-plinth`,
+        size: [0.95, 0.72, 0.95],
+        position: [spec.pos[0], 0.36, spec.pos[2]],
+        material: plinthMat,
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+    builder.add(
+      primitives.polyhedron({
+        name: spec.id,
+        params: { variant: "octahedron", radius: 0.56, detail: 0 },
+        position: spec.pos,
+        material: material.gemstone({
+          preset: spec.preset,
+          bounces: 4,
+          ior: spec.ior,
+          dispersion: 0.044,
+          spectralBands: 6,
+          color: spec.color
+        }),
+        castShadow: false,
+        receiveShadow: false
+      }).runtime({ id: spec.id })
+    );
+  }
+  builder.add(
+    primitives.polyhedron({
+      name: "ns-tier-crown-gem",
+      params: { variant: "octahedron", radius: 0.34, detail: 0 },
+      position: [0, -40, -60],
+      material: material.gemstone({
+        preset: "diamond",
+        bounces: 4,
+        ior: 2.42,
+        dispersion: 0.05,
+        spectralBands: 6,
+        color: "#ffe47a"
+      }),
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "ns-tier-crown-gem" })
+  );
+
+  // Aura3D 6.4.1 splats.sdfPixelDiorama — procedural SDF crystal trophy baked via octree zero-isosurface and
+  // materialized from `diorama.cloud` into a WebGPU/WebGL2-safe `instances.box` node on a grounded arena trophy pedestal.
+  const trophySdfScene = splats.union([
+    splats.cylinder({ center: [0, -0.58, 0], radius: 0.42, halfHeight: 0.14, color: "#feae34" }),
+    splats.cylinder({ center: [0, -0.24, 0], radius: 0.15, halfHeight: 0.24, color: "#fee761" }),
+    splats.smoothUnion(0.14, [
+      splats.sphere({ center: [0, 0.26, 0], radius: 0.38, color: "#2ce8f5" }),
+      splats.box({ center: [0, 0.28, 0], halfExtents: [0.28, 0.38, 0.28], rotation: [0.42, 0.78, 0.35], color: "#0099db" })
+    ]),
+    splats.torus({ center: [0, 0.26, 0], majorRadius: 0.52, minorRadius: 0.08, rotation: [1.1, 0.35, 0], color: "#ff0044" })
+  ]);
+  const trophyDiorama = splats.sdfPixelDiorama(trophySdfScene, {
+    splats: 160,
+    palette: "endesga32",
+    pixelHeight: 180,
+    outline: true,
+    castShadows: true
+  });
+  const trophyTransforms: AuraTransformSpec[] = [];
+  const trophyColors: string[] = [];
+  const toHex2 = (v: number): string => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0");
+  for (let i = 0; i < trophyDiorama.cloud.count; i++) {
+    const px = trophyDiorama.cloud.positions[i * 3]!;
+    const py = trophyDiorama.cloud.positions[i * 3 + 1]!;
+    const pz = trophyDiorama.cloud.positions[i * 3 + 2]!;
+    const sx = Math.max(0.085, Math.min(0.2, trophyDiorama.cloud.scales[i * 3]! * 1.6));
+    const sy = Math.max(0.085, Math.min(0.2, trophyDiorama.cloud.scales[i * 3 + 1]! * 1.6));
+    const sz = Math.max(0.085, Math.min(0.2, trophyDiorama.cloud.scales[i * 3 + 2]! * 1.6));
+    const ao = 0.58 + 0.42 * (trophyDiorama.ao[i] ?? 1);
+    const cr = trophyDiorama.cloud.colors[i * 3]! * ao;
+    const cg = trophyDiorama.cloud.colors[i * 3 + 1]! * ao;
+    const cb = trophyDiorama.cloud.colors[i * 3 + 2]! * ao;
+    trophyTransforms.push({ position: [px * 1.15, py * 1.15, pz * 1.15], scale: [sx, sy, sz] });
+    trophyColors.push(`#${toHex2(cr)}${toHex2(cg)}${toHex2(cb)}`);
+  }
+  builder.add(
+    primitives.cylinder({
+      name: "ns-sdf-trophy-pedestal",
+      size: [1.45, 1.18, 1.45],
+      position: [4.65, 0.59, -7.4],
+      material: plinthMat,
+      castShadow: false,
+      receiveShadow: true
+    })
+  );
+  builder.add(
+    group("ns-sdf-trophy", [
+      instances.box({
+        name: "ns-sdf-trophy-voxels",
+        size: [1, 1, 1],
+        transforms: trophyTransforms,
+        colors: trophyColors,
+        instanceColorTarget: "both",
+        material: material.pbr({
+          color: "#ffffff",
+          emissive: "#ffffff",
+          emissiveIntensity: 0.42,
+          roughness: 0.28,
+          metalness: 0.22,
+          practical: true
+        }),
+        castShadow: false,
+        receiveShadow: false
+      })
+    ])
+      .position(4.65, 2.02, -7.4)
+      .runtime({ id: "ns-sdf-trophy" })
+  );
+
   // Refractive holographic gate panels + lattice-truss alloy math-gate gantries + dual-coded silhouette caps:
   // upward bright chevron caps on `+`/`×` gates vs jagged crimson hazard bars on `−`/`÷` gates.
   const panels = new Batch(gatePanelMesh(), CONFIG.GATES, LINEAR.gateGood, CORRIDOR_BOUNDS);
@@ -660,7 +820,7 @@ export function buildWorld(options: WorldOptions): World {
   // Ground plane under the grid floor in deep midnight-violet so the horizon never shows grey washout.
   add("underlay", groundQuad(240, 480, 0, -15, -120), toonSpec(hexToLinear("#0d0820")));
 
-  // Aura3D 6.4.1 "SURGE" arcade neon marquee behind the track, subtle celebratory Kuramoto energy motes, and merge shockwave.
+  // Aura3D 6.4.1 "SURGE" arcade neon marquee behind the track + live forward-facing 3D arena banner (`text.gpu` + SDF `text3D`).
   builder.add(
     prefabs.neonSign({
       id: "ns-surge-marquee",
@@ -675,6 +835,35 @@ export function buildWorld(options: WorldOptions): World {
       tubeLight: false,
       seed: 6411
     }).position(0, 9.2, -36)
+  );
+  const surgeGpuBanner = text.gpu({
+    content: "NUM 10  X1  0",
+    backend: "slug",
+    size: 1.05,
+    color: "#3ef2ff",
+    outlineColor: "#0d0820",
+    align: "center",
+    tabular: true,
+    position: [0, 6.45, -33.5]
+  });
+  builder.add(
+    text3D(surgeGpuBanner.layout.content, {
+      name: "ns-arena-banner",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.96,
+      depth: 0.02,
+      material: material.emissive({
+        color: "#3ef2ff",
+        emissive: "#3ef2ff",
+        emissiveIntensity: 0.85,
+        practical: true
+      }),
+      castShadow: false
+    })
+      .position(0, 6.45, -33.5)
+      .runtime({ id: "ns-arena-banner" })
   );
   builder.add(
     world.fireflies({
@@ -826,6 +1015,7 @@ export function buildWorld(options: WorldOptions): World {
       let prevLaneX = 0;
       let prevTime = 0;
       let laneBank = 0;
+      let lastBannerText = surgeGpuBanner.layout.content;
 
       // Touch every node once so nodeCount and warm() cover the full set.
       for (const id of BATCH_IDS) node(id);
@@ -834,6 +1024,10 @@ export function buildWorld(options: WorldOptions): World {
       node("ball-label");
       node("ball-shadow");
       node("hazard-saws");
+      node("ns-arena-banner");
+      node("ns-sdf-trophy");
+      node("ns-tier-crown-gem").setVisible(false);
+      for (let i = 0; i < milestoneCrystalSpecs.length; i++) node(`ns-milestone-gem-${i}`);
       // Only the flanking guards have an idle clip. Each central golem is a static mesh.
       for (let i = 0; i < CONFIG.WALLS * 3; i++) {
         node(`boss-guards-${i}`);
@@ -1083,6 +1277,39 @@ export function buildWorld(options: WorldOptions): World {
           node("shield").setVisible(o.shieldActive);
         }
         if (o.shieldActive) node("shield").setPosition(laneX, ballY, 0).setRotation(0, (time * 0.65) % tau, 0);
+
+        /* Aura3D 6.4.1 gemstone milestone crystals, SDF pixel-art trophy rotation, and live GPU arena banner */
+        const tierBoost = Math.min(1.55, 1 + Math.log2(Math.max(1, o.number / 10)) * 0.12);
+        const gemSpin = view.reducedMotion ? 0.35 : time * (1.1 + o.mult * 0.22);
+        for (let i = 0; i < milestoneCrystalSpecs.length; i++) {
+          const spec = milestoneCrystalSpecs[i]!;
+          const bob = view.reducedMotion ? 0 : Math.sin(time * 2.4 + i * 1.3) * 0.12;
+          node(spec.id)
+            .setPosition(spec.pos[0], spec.pos[1] + bob, spec.pos[2])
+            .setRotation(0.24, gemSpin + i * 0.9, 0.14)
+            .setScale(tierBoost);
+        }
+        const crownGem = node("ns-tier-crown-gem");
+        const showCrown = o.number >= 20 || o.mult >= 2;
+        crownGem.setVisible(showCrown);
+        if (showCrown) {
+          const orbitAng = view.reducedMotion ? 0.4 : time * 2.8;
+          crownGem
+            .setPosition(laneX + Math.cos(orbitAng) * 0.85, ballY + 0.95 + Math.sin(time * 4.2) * 0.08, Math.sin(orbitAng) * 0.55)
+            .setRotation(0.3, orbitAng * 1.5, 0.15)
+            .setScale(Math.min(1.4, 0.85 + o.mult * 0.12));
+        }
+        const trophyBob = view.reducedMotion ? 0 : Math.sin(time * 2.0) * 0.09;
+        node("ns-sdf-trophy")
+          .setPosition(4.65, 2.02 + trophyBob, -7.4)
+          .setRotation(0, view.reducedMotion ? 0.4 : (time * 0.85) % tau, 0);
+
+        const nextBannerText = `NUM ${o.number}  X${o.mult}  ${Math.floor(o.score)}`;
+        if (nextBannerText !== lastBannerText) {
+          lastBannerText = nextBannerText;
+          surgeGpuBanner.reshape(nextBannerText);
+          (node("ns-arena-banner") as NodeHandle & { setText?(value: string): void }).setText?.(nextBannerText);
+        }
 
 
         /* gate-shatter / wall-smash sparks flipbook burst */

@@ -4,6 +4,7 @@
  * fallback until a sample decodes. One cue per game event, derived from sim-state diffs (never fired from
  * the sim; the sim never reads the music clock). Silent until the first user gesture unlocks it; mute persists in main.ts.
  */
+import { audio } from "@aura3d/engine";
 import { noteFrom } from "@aura3d/engine/audio";
 import { createGameSound, type GameSound, type GameSoundOptions, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/audio-kit";
 import { packBase } from "../../../examples/shared/runner-kit/sample-bank";
@@ -133,8 +134,37 @@ export const SAMPLES: GameSoundSamples<PolaritySound> = {
   }
 };
 
+/** Aura3D 6.4.1 MetaSounds procedural magnetic-pulse DSP graph triggered on polarity flip & orb pickup. */
+export const magneticPulseGraph = audio.graph({
+  preset: "pluck",
+  frequency: 330,
+  rt60: 0.95,
+  gain: 0.62
+});
+
+export function triggerMagneticPulseGraph(cue: PolaritySound, level = 0): number {
+  const freq =
+    cue === "collect" ? ladder(level) :
+    cue === "flip" ? 440 :
+    cue === "powerup" ? note(12) :
+    cue === "milestone" ? note(15) :
+    cue === "wrong" || cue === "burst" ? 185 :
+    note(7);
+  const cutoff = cue === "flip" ? 3400 : cue === "collect" ? 3000 : 2200;
+  const gain = cue === "wrong" ? 0.45 : 0.68;
+  magneticPulseGraph.setParam("osc", "frequency", freq);
+  magneticPulseGraph.setParam("flt", "frequency", cutoff);
+  magneticPulseGraph.setParam("out", "gain", gain);
+  magneticPulseGraph.triggerGate("env", true);
+  const block = magneticPulseGraph.renderBlock();
+  magneticPulseGraph.triggerGate("env", false);
+  let sumSq = 0;
+  for (let i = 0; i < block.length; i++) sumSq += block[i]! * block[i]!;
+  return Math.sqrt(sumSq / Math.max(1, block.length));
+}
+
 export function createPolaritySound(options: { context?: Parameters<typeof createGameSound>[0]["context"]; samples?: GameSoundSamples<PolaritySound> | false } = {}): GameSound<PolaritySound> {
-  return createGameSound<PolaritySound>({
+  const base = createGameSound<PolaritySound>({
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x504f4c52,
@@ -145,4 +175,10 @@ export function createPolaritySound(options: { context?: Parameters<typeof creat
       if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.8 * eighth, gain: 0.09 });
     }
   });
+  const origPlay = base.play.bind(base);
+  base.play = (cue: PolaritySound, level = 0): void => {
+    triggerMagneticPulseGraph(cue, level);
+    origPlay(cue, level);
+  };
+  return base;
 }

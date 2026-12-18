@@ -12,7 +12,7 @@
  *   - Paired GLSL+WGSL `ringShockwaveSpec` + `createFlipbookAtlas("ripple")` & `createFlipbookAtlas("sparks")` VFX
  *   - Tight `CORRIDOR_BOUNDS` on all dynamic corridor batches.
  */
-import { camera, effects, environments, geometry, group, instances, lights, material, model, prefabs, primitives, scene, sky, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, instances, lights, material, model, prefabs, primitives, scene, sky, text, text3D, type AuraApp, type AuraMaterialSpec, type AuraNodeBuilder, type AuraSceneNode } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import { assets } from "./aura-assets.route";
 import { MESHY_ASSETS } from "./meshy-assets";
@@ -452,6 +452,29 @@ export function buildWorld(_options: WorldOptions): World {
       seed: 6492
     }).position(0, 6.3, -26)
   );
+  // Aura3D 6.4.1 `text.gpu` + forward-facing SDF `text3D` — live 3D combo/BPM readout facing the chase camera
+  const comboGpuText = text.gpu({
+    content: "132 BPM - 1X",
+    backend: "slug",
+    size: 0.68,
+    color: "#ffbe2e",
+    outlineColor: "#120926",
+    align: "center",
+    tabular: true,
+    position: [0, 4.35, -24.5]
+  });
+  builder.add(
+    text3D(comboGpuText.layout.content, {
+      name: "bh-combo-bpm-3d",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.68,
+      depth: 0.02,
+      material: material.emissive({ color: "#ffbe2e", emissive: "#ffbe2e", emissiveIntensity: 0.88, practical: true }),
+      castShadow: false
+    }).position(0, 4.35, -24.5).runtime({ id: "bh-combo-bpm-3d" })
+  );
 
   /* Synthwave stage: floor, ridges, city, pylons, palms, raised chamfered arches, islands, equalizer, volumetric beams, motes */
   const stageGroups = new Map<string, AuraNodeBuilder<AuraSceneNode>[]>();
@@ -508,10 +531,76 @@ export function buildWorld(_options: WorldOptions): World {
   addCustom("girder", translateBox(ROAD_WIDTH + 0.72, 0.56, trackLen, -0.6, 18 - trackLen / 2), stageLitSpec({ base: linear("#11152b"), haze: HAZE, toneless: true }));
   addCustom("underglow", translateBox(ROAD_WIDTH + 0.80, 0.07, trackLen, -0.42, 18 - trackLen / 2), stageLitSpec({ base: [0, 0, 0], haze: HAZE, emissive: linear("#00f2ff"), toneless: true }));
 
-  /* Wet dark-glass Acrylic equalizer deck + GPU-instanced multi-hue side rails (`instances.custom`) */
+  /* Wet dark-glass Acrylic equalizer deck + GPU-instanced multi-hue side rails (`instances.custom`) + Aura3D 6.4.1 bioluminescent rails, iridescent bubbles & gel bounce pads */
   const deckZ = 19 - trackLen / 2;
   addCustom("deck", translateBox(ROAD_WIDTH, 0.3, trackLen, -0.15, deckZ), deckSpec());
   builder.add(buildRunwayRailsNode(ROAD_WIDTH, trackLen, deckZ));
+
+  // Aura3D 6.4.1 `material.bioluminescent` — pulsing 132 BPM (2.2 Hz) stage energy rails flanking the runway
+  const bioRailMat = material.bioluminescent({
+    pulseHz: 2.2,
+    veinColor: "#00f2ff",
+    baseColor: "#1a0b38",
+    translucency: 0.65,
+    scale: 3.6
+  });
+  builder.add(
+    group("bh-bio-rails", [
+      primitives.box({ name: "bh-bio-rail-l", size: [0.22, 0.14, trackLen], material: bioRailMat, castShadow: false, receiveShadow: false })
+        .position(-(ROAD_WIDTH / 2 + 0.44), 0.08, deckZ),
+      primitives.box({ name: "bh-bio-rail-r", size: [0.22, 0.14, trackLen], material: bioRailMat, castShadow: false, receiveShadow: false })
+        .position(ROAD_WIDTH / 2 + 0.44, 0.08, deckZ)
+    ]).runtime({ id: "bh-bio-rails" })
+  );
+
+  // Aura3D 6.4.1 `material.soapBubble` — iridescent beat-sync floating orbs flanking the rhythm runway
+  const bubbleOrbMat = material.soapBubble({
+    filmThicknessNm: [280, 760],
+    swirlSpeed: 1.4,
+    filmIor: 1.33,
+    baseOpacity: 0.34
+  });
+  const bubbleTransforms = Array.from({ length: 16 }, (_, i) => {
+    const side = i % 2 === 0 ? -1 : 1;
+    const rank = Math.floor(i / 2);
+    const radius = 0.48 + (rank % 3) * 0.16;
+    return {
+      position: [side * (ROAD_WIDTH / 2 + 2.3 + (rank % 2) * 1.15), 1.85 + (rank % 4) * 0.68, 1.5 - rank * 8.5] as [number, number, number],
+      scale: [radius, radius, radius] as [number, number, number]
+    };
+  });
+  builder.add(
+    instances.sphere({
+      name: "bh-beat-bubbles",
+      material: bubbleOrbMat,
+      transforms: bubbleTransforms,
+      castShadow: false,
+      receiveShadow: false
+    }).runtime({ id: "bh-beat-bubbles" })
+  );
+
+  // Aura3D 6.4.1 `material.slimeGel` — bouncy translucent gel rhythm landing pads across all three judgement lanes
+  const gelPadMat = material.slimeGel({
+    wobble: 0.55,
+    color: "#3ef2ff",
+    transmission: 0.78,
+    ior: 1.38
+  });
+  builder.add(
+    group(
+      "bh-gel-pads",
+      [laneX(-1), laneX(0), laneX(1)].map((lx, idx) =>
+        primitives.roundedBox({
+          name: `bh-gel-pad-${idx}`,
+          size: [1.14, 0.085, 0.74],
+          material: gelPadMat,
+          params: { radius: 0.03, widthSegments: 3 },
+          castShadow: false,
+          receiveShadow: false
+        }).position(lx, 0.042, -0.58)
+      )
+    ).runtime({ id: "bh-gel-pads" })
+  );
 
   /* Sculpted octagonal `studioGlass` + anodized multi-hue `lacquer` 3-lane beat-judgement threshold pads at z = 0 */
   const lanesCoords = [laneX(-1), laneX(0), laneX(1)] as const;
@@ -966,6 +1055,7 @@ export function buildWorld(_options: WorldOptions): World {
       let lastJudgeAt = -10;
       let perfectFbTimer = 0;
       let bhShockActive = false;
+      let lastComboSign = "132 BPM - 1X";
       const triggerRhythmShockwave = (ox: number, oy: number, hexColor: string, isReduced: boolean): void => {
         if (isReduced) return;
         const [r, g, b] = linear(hexColor);
@@ -1105,6 +1195,19 @@ export function buildWorld(_options: WorldOptions): World {
         node("beat-pad-lacquer").setScale([1 + 0.02 * pulse, 1 + 0.45 * pulse + 0.25 * fftBands[1], 1]);
         node("beat-threshold-gate").setScale([1, 1 + 0.032 * pulse + 0.025 * fftBands[0], 1]);
         node("rails").setScale([1, 1 + 0.08 * pulse + 0.06 * fftBands[2], 1]);
+        // Aura3D 6.4.1 bioluminescent stage rails, iridescent beat bubbles, bouncy gel pads & GPU combo/BPM readout
+        node("bh-bio-rails").setScale([1, 1 + 0.22 * pulse + 0.16 * fftBands[1], 1]);
+        const bubbleBob = reduced ? 0 : Math.sin(beatPhase * Math.PI) * 0.24;
+        const bubbleScale = reduced ? 1 : 1 + 0.08 * pulse + 0.06 * fftBands[3];
+        node("bh-beat-bubbles").setPosition(0, bubbleBob, 0).setScale([bubbleScale, bubbleScale, bubbleScale]);
+        const gelBounceY = reduced ? 1 : 1 + 0.38 * pulse + (pose === "air" ? 0.18 : 0);
+        node("bh-gel-pads").setScale([1 + 0.03 * pulse, gelBounceY, 1 + 0.04 * pulse]);
+        const nextComboSign = o.combo > 0 ? `${o.combo} COMBO - ${o.mult}X` : `132 BPM - ${o.mult}X`;
+        if (nextComboSign !== lastComboSign) {
+          lastComboSign = nextComboSign;
+          const reshaped = comboGpuText.reshape(nextComboSign);
+          node("bh-combo-bpm-3d").setText?.(reshaped.content);
+        }
 
         /* Beat-grid stripes */
         const beatNow = Math.floor(t / CONFIG.BEAT + 1e-9);

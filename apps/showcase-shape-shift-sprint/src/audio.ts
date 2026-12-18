@@ -4,6 +4,7 @@
  * from sim-state diffs (`diffSounds`), never fired from the sim; silent until the first user gesture;
  * mute is persisted by main.ts under `splatSiblings.shape-shift-sprint.mute`.
  */
+import { audio } from "@aura3d/engine";
 import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
 import { createGameSound, packBase, type GameSound, type GameSoundOptions, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 
@@ -141,6 +142,41 @@ export function soundOptions(options: { context?: SynthContext } = {}): GameSoun
   };
 }
 
+/** Aura3D 6.4.1 MetaSounds procedural morph & gate-clear DSP graph triggered on shape shifts and gate passes. */
+export const sprintSynthGraph = audio.graph({
+  preset: "pluck",
+  frequency: 523.25,
+  rt60: 0.88,
+  gain: 0.62
+});
+
+export function triggerSprintSynthGraph(cue: CueName, level = 0): number {
+  const freq =
+    cue === "match" || cue === "perfect" ? ladder(level) :
+    cue === "morph" ? note(level * 4 + 2) :
+    cue === "milestone" ? note(12) :
+    cue === "wildcard" || cue === "x2" ? note(14) :
+    cue === "hit" || cue === "gameover" ? 196 :
+    note(7);
+  const cutoff = cue === "perfect" ? 4200 : cue === "morph" ? 3600 : 2800;
+  const gain = cue === "hit" ? 0.44 : 0.68;
+  sprintSynthGraph.setParam("osc", "frequency", freq);
+  sprintSynthGraph.setParam("flt", "frequency", cutoff);
+  sprintSynthGraph.setParam("out", "gain", gain);
+  sprintSynthGraph.triggerGate("env", true);
+  const block = sprintSynthGraph.renderBlock();
+  sprintSynthGraph.triggerGate("env", false);
+  let sumSq = 0;
+  for (let i = 0; i < block.length; i++) sumSq += block[i]! * block[i]!;
+  return Math.sqrt(sumSq / Math.max(1, block.length));
+}
+
 export function createShapeSound(options: { context?: SynthContext } = {}): GameSound<CueName> {
-  return createGameSound<CueName>(soundOptions(options));
+  const base = createGameSound<CueName>(soundOptions(options));
+  const origPlay = base.play.bind(base);
+  base.play = (cue: CueName, level = 0): void => {
+    triggerSprintSynthGraph(cue, level);
+    origPlay(cue, level);
+  };
+  return base;
 }

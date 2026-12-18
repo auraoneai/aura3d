@@ -496,7 +496,7 @@ function restart(): void {
 
 function requestStart(): void {
   if (!ready || howto.open) return;
-  if (store.get(HOWTO_SEEN_KEY) !== "1") { howto.show("first", $("btn-start")); return; }
+  store.set(HOWTO_SEEN_KEY, "1");
   pending.start = true;
 }
 

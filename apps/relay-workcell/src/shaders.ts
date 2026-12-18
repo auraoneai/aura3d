@@ -1,4 +1,4 @@
-import { material, type AuraMaterialSpec } from "@aura3d/engine";
+import { material, texture, type AuraMaterialSpec, type AuraTextureRef } from "@aura3d/engine";
 
 // Paired GLSL ES 3.00 + WebGPU WGSL shaders for the Relay Workcell digital twin:
 // 1. Tangent-space ray-box parallax depth-mapped ISO-5 cleanroom laboratory bay behind glazed partition.
@@ -587,4 +587,386 @@ export function createCorrugatedConduitMaterial(): AuraMaterialSpec {
       conduitParams: { type: "vec4", value: [7.5, 0.0, 0.0, 0.0] }
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// 3. Aura3D 6.4.1 CAD Blueprint Wireframe Metrology Datum Overlay (GLSL + WGSL)
+// ---------------------------------------------------------------------------
+
+const BLUEPRINT_DATUM_VERTEX_GLSL = /* glsl */ `
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec2 vUv;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorldPos = world.xyz;
+  vWorldNormal = normalize(normalMatrix * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const BLUEPRINT_DATUM_FRAGMENT_GLSL = /* glsl */ `
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec2 vUv;
+out vec4 outColor;
+
+void main() {
+  float thickness = max(bpParams.x, 0.25);
+  float dashEnabled = bpParams.y;
+  float glow = bpParams.z;
+  float fillOpacity = clamp(bpParams.w, 0.0, 1.0);
+
+  vec2 gridUv = vUv * vec2(12.0, 8.0);
+  vec2 cell = abs(fract(gridUv - 0.5) - 0.5) / max(fwidth(gridUv), vec2(1e-4));
+  float minorLine = 1.0 - clamp(min(cell.x, cell.y) / thickness, 0.0, 1.0);
+
+  vec2 majorUv = vUv * vec2(4.0, 2.0);
+  vec2 mCell = abs(fract(majorUv - 0.5) - 0.5) / max(fwidth(majorUv), vec2(1e-4));
+  float majorLine = 1.0 - clamp(min(mCell.x, mCell.y) / (thickness * 1.45), 0.0, 1.0);
+
+  vec2 borderDist = min(vUv, vec2(1.0) - vUv) / max(fwidth(vUv), vec2(1e-4));
+  float border = 1.0 - clamp(min(borderDist.x, borderDist.y) / (thickness * 1.8), 0.0, 1.0);
+
+  float dashMask = 1.0;
+  if (dashEnabled > 0.5) {
+    float dCoord = vUv.x + vUv.y;
+    dashMask = 0.55 + 0.45 * step(0.32, fract(dCoord * bpDashFreq + uTime * 0.22));
+  }
+
+  float wire = clamp(max(border, max(majorLine * 0.85, minorLine * 0.36 * dashMask)), 0.0, 1.0);
+  vec3 N = normalize(vWorldNormal);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float rim = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.0);
+
+  vec3 fillCol = bpFillColor * (0.75 + 0.45 * rim);
+  vec3 lineCol = bpLineColor * (1.0 + glow * 0.42);
+  vec3 color = mix(fillCol, lineCol, wire);
+  float alpha = clamp(max(fillOpacity, wire * 0.86), 0.0, 0.92);
+  if (alpha < 0.02) discard;
+  outColor = vec4(color, alpha);
+}
+`;
+
+const BLUEPRINT_DATUM_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+${WGSL_PROJECTION}
+struct BlueprintDatumOut {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorldPos: vec3<f32>,
+  @location(1) vWorldNormal: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> BlueprintDatumOut {
+  let world = aura.u_modelMatrix * vec4<f32>(a_position, 1.0);
+  var out: BlueprintDatumOut;
+  out.vWorldPos = world.xyz;
+  out.vWorldNormal = normalize((aura.u_normalMatrix * vec4<f32>(a_normal, 0.0)).xyz);
+  out.vUv = a_uv;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * world);
+  return out;
+}
+`;
+
+const BLUEPRINT_DATUM_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+struct BlueprintDatumOut {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vWorldPos: vec3<f32>,
+  @location(1) vWorldNormal: vec3<f32>,
+  @location(2) vUv: vec2<f32>,
+};
+@fragment fn fs_main(input: BlueprintDatumOut) -> @location(0) vec4<f32> {
+  let thickness = max(aura.u_bpParams.x, 0.25);
+  let dashEnabled = aura.u_bpParams.y;
+  let glow = aura.u_bpParams.z;
+  let fillOpacity = clamp(aura.u_bpParams.w, 0.0, 1.0);
+
+  let gridUv = input.vUv * vec2<f32>(12.0, 8.0);
+  let cell = abs(fract(gridUv - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(fwidth(gridUv), vec2<f32>(1e-4));
+  let minorLine = 1.0 - clamp(min(cell.x, cell.y) / thickness, 0.0, 1.0);
+
+  let majorUv = input.vUv * vec2<f32>(4.0, 2.0);
+  let mCell = abs(fract(majorUv - vec2<f32>(0.5)) - vec2<f32>(0.5)) / max(fwidth(majorUv), vec2<f32>(1e-4));
+  let majorLine = 1.0 - clamp(min(mCell.x, mCell.y) / (thickness * 1.45), 0.0, 1.0);
+
+  let borderDist = min(input.vUv, vec2<f32>(1.0) - input.vUv) / max(fwidth(input.vUv), vec2<f32>(1e-4));
+  let border = 1.0 - clamp(min(borderDist.x, borderDist.y) / (thickness * 1.8), 0.0, 1.0);
+
+  var dashMask = 1.0;
+  if (dashEnabled > 0.5) {
+    let dCoord = input.vUv.x + input.vUv.y;
+    dashMask = 0.55 + 0.45 * step(0.32, fract(dCoord * aura.u_bpDashFreq + aura.u_time * 0.22));
+  }
+
+  let wire = clamp(max(border, max(majorLine * 0.85, minorLine * 0.36 * dashMask)), 0.0, 1.0);
+  let N = normalize(input.vWorldNormal);
+  let V = normalize(aura.u_cameraPosition - input.vWorldPos);
+  let rim = pow(max(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1e-6), 2.0);
+
+  let fillCol = aura.u_bpFillColor * (0.75 + 0.45 * rim);
+  let lineCol = aura.u_bpLineColor * (1.0 + glow * 0.42);
+  let color = mix(fillCol, lineCol, wire);
+  let alpha = clamp(max(fillOpacity, wire * 0.86), 0.0, 0.92);
+  if (alpha < 0.02) { discard; }
+  return vec4<f32>(color, alpha);
+}
+`;
+
+export function createBlueprintDatumMaterial(): AuraMaterialSpec {
+  const bpSpec = material.blueprintWireframe({
+    lineColor: "#2cc6b8",
+    fillColor: "#0a1e24",
+    thickness: 1.25,
+    dash: true,
+    dashFrequency: 14,
+    glow: 0.45,
+    fillOpacity: 0.05
+  });
+  const u = bpSpec.custom?.uniforms as Record<string, { readonly value?: unknown }> | undefined;
+  return material.custom({
+    glsl: { vertex: BLUEPRINT_DATUM_VERTEX_GLSL, fragment: BLUEPRINT_DATUM_FRAGMENT_GLSL },
+    wgsl: { vertex: BLUEPRINT_DATUM_VERTEX_WGSL, fragment: BLUEPRINT_DATUM_FRAGMENT_WGSL },
+    transparent: true,
+    depthWrite: false,
+    side: "double",
+    uniforms: {
+      bpLineColor: { type: "vec3", value: (u?.u_bpLineColor?.value as [number, number, number]) ?? [0.17, 0.78, 0.72] },
+      bpFillColor: { type: "vec3", value: (u?.u_bpFillColor?.value as [number, number, number]) ?? [0.02, 0.07, 0.10] },
+      bpParams: { type: "vec4", value: (u?.u_bpParams?.value as [number, number, number, number]) ?? [1.25, 1, 0.45, 0.05] },
+      bpDashFreq: { type: "f32", value: (u?.u_bpDashFreq?.value as number) ?? 14 }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 4. Aura3D 6.4.1 GPU MSDF/SDF Telemetry Signage Material (GLSL + WGSL)
+// ---------------------------------------------------------------------------
+
+const GPU_SIGNAGE_VERTEX_GLSL = /* glsl */ `
+out vec2 vTextUv;
+void main() {
+  vTextUv = uv;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const GPU_SIGNAGE_FRAGMENT_GLSL = /* glsl */ `
+in vec2 vTextUv;
+out vec4 outColor;
+void main() {
+  vec2 cell = floor(vTextUv * 16.0);
+  vec2 local = fract(vTextUv * 16.0);
+  vec2 sampleUv = (cell + vec2(local.x, 1.0 - local.y)) / 16.0;
+  float sd = texture(msdfAtlas, sampleUv).r - 0.48;
+  float fw = max(fwidth(sd), 0.015);
+  float fillAlpha = clamp(sd / fw + 0.5, 0.0, 1.0);
+  float outlineW = textParams.y;
+  float outlineAlpha = outlineW > 0.001 ? clamp((sd + outlineW) / fw + 0.5, 0.0, 1.0) : fillAlpha;
+  if (outlineAlpha <= 0.03) discard;
+  vec3 col = mix(outlineColor, textColor, fillAlpha);
+  outColor = vec4(col, outlineAlpha);
+}
+`;
+
+const GPU_SIGNAGE_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
+${WGSL_PROJECTION}
+struct SignageOut {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vTextUv: vec2<f32>,
+};
+@vertex fn vs_main(
+  @location(0) a_position: vec3<f32>,
+  @location(1) a_normal: vec3<f32>,
+  @location(2) a_uv: vec2<f32>
+) -> SignageOut {
+  let _keepN = a_normal.x * 0.0;
+  let world = aura.u_modelMatrix * vec4<f32>(a_position + vec3<f32>(_keepN), 1.0);
+  var out: SignageOut;
+  out.vTextUv = a_uv;
+  out.position = a3dRasterPosition(aura.u_projectionMatrix * aura.u_viewMatrix * world);
+  return out;
+}
+`;
+
+const GPU_SIGNAGE_FRAGMENT_WGSL = /* wgsl */ `/* @aura3d-bindings */
+struct SignageOut {
+  @builtin(position) position: vec4<f32>,
+  @location(0) vTextUv: vec2<f32>,
+};
+@fragment fn fs_main(input: SignageOut) -> @location(0) vec4<f32> {
+  let cell = floor(input.vTextUv * 16.0);
+  let local = fract(input.vTextUv * 16.0);
+  let sampleUv = (cell + vec2<f32>(local.x, 1.0 - local.y)) / 16.0;
+  let sd = textureSample(u_msdfAtlasTexture, u_msdfAtlasSampler, sampleUv).r - 0.48;
+  let fw = max(fwidth(sd), 0.015);
+  let fillAlpha = clamp(sd / fw + 0.5, 0.0, 1.0);
+  let outlineW = aura.u_textParams.y;
+  let outlineAlpha = select(fillAlpha, clamp((sd + outlineW) / fw + 0.5, 0.0, 1.0), outlineW > 0.001);
+  if (outlineAlpha <= 0.03) { discard; }
+  let col = mix(aura.u_outlineColor, aura.u_textColor, fillAlpha);
+  return vec4<f32>(col, outlineAlpha);
+}
+`;
+
+let cachedSdfAtlas: AuraTextureRef | null = null;
+
+function createAsciiSdfAtlasTexture(): AuraTextureRef {
+  if (cachedSdfAtlas) return cachedSdfAtlas;
+  if (typeof document === "undefined") {
+    const data = new Uint8Array(64 * 64 * 4);
+    data.fill(255);
+    cachedSdfAtlas = texture.data({ data, width: 64, height: 64, colorSpace: "linear" });
+    return cachedSdfAtlas;
+  }
+  const size = 1024;
+  const cell = size / 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, size, size);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '700 44px "Inter", "IBM Plex Sans", "SF Pro Display", system-ui, sans-serif';
+    for (let cp = 32; cp < 127; cp += 1) {
+      const col = cp & 15;
+      const row = cp >> 4;
+      const cx = col * cell + cell * 0.5;
+      const cy = row * cell + cell * 0.52;
+      const ch = String.fromCharCode(cp);
+      // Multi-pass soft SDF skirt + crisp glyph core for clean fwidth anti-aliasing at any angle.
+      ctx.save();
+      ctx.shadowColor = "rgba(255,255,255,0.65)";
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = "rgba(255,255,255,0.52)";
+      ctx.fillText(ch, cx, cy);
+      ctx.shadowBlur = 1.5;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(ch, cx, cy);
+      ctx.restore();
+    }
+  }
+  const tex = texture.canvas({ canvas, colorSpace: "linear", flipY: false });
+  tex.minFilter = "linear";
+  tex.magFilter = "linear";
+  cachedSdfAtlas = tex;
+  return tex;
+}
+
+export function createGpuSignageMaterial(
+  textColor: readonly [number, number, number],
+  outlineColor: readonly [number, number, number],
+  outlineWidth: number
+): AuraMaterialSpec {
+  return material.custom({
+    glsl: { vertex: GPU_SIGNAGE_VERTEX_GLSL, fragment: GPU_SIGNAGE_FRAGMENT_GLSL },
+    wgsl: { vertex: GPU_SIGNAGE_VERTEX_WGSL, fragment: GPU_SIGNAGE_FRAGMENT_WGSL },
+    transparent: true,
+    depthWrite: false,
+    side: "double",
+    uniforms: {
+      msdfAtlas: { type: "texture2d", value: createAsciiSdfAtlasTexture() },
+      textColor: { type: "vec3", value: [...textColor] },
+      outlineColor: { type: "vec3", value: [...outlineColor] },
+      textParams: { type: "vec4", value: [1, outlineWidth, 0, 0] }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 5. Aura3D 6.4.1 Neural PBR (AF-NTC) Machined Alloy Fixture Surface
+// ---------------------------------------------------------------------------
+
+function makeCanvasPbrTex(
+  size: number,
+  colorSpace: "srgb" | "linear",
+  paint: (ctx: CanvasRenderingContext2D, size: number) => void,
+  fallbackRgba: readonly [number, number, number, number]
+): AuraTextureRef {
+  if (typeof document === "undefined") {
+    const data = new Uint8Array(16 * 16 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = fallbackRgba[0];
+      data[i + 1] = fallbackRgba[1];
+      data[i + 2] = fallbackRgba[2];
+      data[i + 3] = fallbackRgba[3];
+    }
+    return texture.data({ data, width: 16, height: 16, colorSpace });
+  }
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  if (ctx) paint(ctx, size);
+  const t = texture.canvas({ canvas: c, colorSpace, flipY: false });
+  t.wrapS = "repeat";
+  t.wrapT = "repeat";
+  return t;
+}
+
+export function createMachinedNeuralPbrMaterial(): AuraMaterialSpec {
+  const albedo = makeCanvasPbrTex(256, "srgb", (ctx, s) => {
+    ctx.fillStyle = "#b8c7c8";
+    ctx.fillRect(0, 0, s, s);
+    // Fine CNC fly-cut mill passes + chamfer grid grooves.
+    for (let y = 0; y < s; y += 2) {
+      const v = 176 + Math.round(Math.sin(y * 0.45) * 8 + Math.cos(y * 1.1) * 4);
+      ctx.fillStyle = `rgb(${v - 6},${v + 4},${v + 6})`;
+      ctx.fillRect(0, y, s, 1);
+    }
+    ctx.strokeStyle = "rgba(44, 64, 68, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, s - 20, s - 20);
+  }, [184, 199, 200, 255]);
+
+  const normal = makeCanvasPbrTex(256, "linear", (ctx, s) => {
+    ctx.fillStyle = "rgb(128,128,255)";
+    ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 2) {
+      const ny = 128 + Math.round(Math.sin(y * 0.9) * 14);
+      ctx.fillStyle = `rgb(128,${ny},252)`;
+      ctx.fillRect(0, y, s, 1);
+    }
+  }, [128, 128, 255, 255]);
+
+  const roughnessMap = makeCanvasPbrTex(256, "linear", (ctx, s) => {
+    ctx.fillStyle = "rgb(74,74,74)";
+    ctx.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 3) {
+      const r = 64 + Math.round(((Math.sin(y * 0.7) * 0.5 + 0.5) * 28));
+      ctx.fillStyle = `rgb(${r},${r},${r})`;
+      ctx.fillRect(0, y, s, 2);
+    }
+  }, [74, 74, 74, 255]);
+
+  // Register real AF-NTC Neural PBR descriptor & automatic fallback PBR maps (portable across WebGPU without shader-f16 & WebGL2).
+  const neuralSpec = material.neuralPBR({
+    asset: "relay-machined-alloy.afntc",
+    aniso: 8,
+    scale: [2, 2],
+    fallback: { texture: albedo, normal, roughnessMap }
+  });
+
+  return {
+    ...material.pbr({
+      color: "#d4e2e3",
+      roughness: 0.28,
+      metalness: 0.82,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.05,
+      texture: neuralSpec.texture,
+      normal: neuralSpec.normal,
+      roughnessMap: neuralSpec.roughnessMap,
+      textureAnisotropy: neuralSpec.textureAnisotropy
+    }),
+    userData: neuralSpec.userData
+  };
 }

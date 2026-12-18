@@ -202,6 +202,8 @@ function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCame
   };
 }
 
+export const cameraRigs: AuraCameraRigFactories = /* @__PURE__ */ lazyNamespace(() => createCameraRigFactories());
+
 export const camera = /* @__PURE__ */ lazyNamespace(() => {
   const base = {
   /**
@@ -820,7 +822,7 @@ export const camera = /* @__PURE__ */ lazyNamespace(() => {
    * registry (see `createCameraRigFactories` above); `static`/`fromSpec` and any
    * unimported rig module fall back to the PR 0a stubs.
    */
-  rigs: createCameraRigFactories()
+  rigs: cameraRigs
   } as const;
   return new Proxy(base, {
     get(target, prop, receiver) {

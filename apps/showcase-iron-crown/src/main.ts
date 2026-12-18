@@ -151,6 +151,7 @@ import { KO_SCORCH_ID, SCORCH_PARKED, scorchAt } from "./game/flareScorch";
 import { AIRSTRIP_HAZE_PASS, airstripHazePass } from "./game/airstripHaze";
 import { poseArticulatedGladiatorRig } from "./art/proceduralModels";
 import { idolBodyId, poseIdolFighter } from "./game/idolFighters";
+import { IronCrownV64Runtime, snapIronCrownVsm } from "./game/ironCrownV64";
 import { stepIdolStageMotion } from "./game/idolStage";
 
 installBlackFrameGuard();
@@ -190,6 +191,7 @@ const freezeMs = Number.isFinite(freezeRaw) && freezeRaw > 0 ? freezeRaw : null;
 let autoDemo = autoplayRequested(params);
 const routeLifetime = new AbortController();
 const { signal } = routeLifetime;
+const ironCrownV64 = new IronCrownV64Runtime();
 let appReady = false;
 let userEngaged = false;
 
@@ -818,15 +820,20 @@ app.camera?.use({
           const subjects = shotSubjects(shot.name, p1s, p2s, winnerSide ? frameSubject(winnerSide) : null);
           const k = fitDollyFactor(shot.position, shot.target, shot.fov, shotAspect, subjects, { minK: 1, maxK: 4, safe: CINEMATIC_PORTRAIT_SAFE, keepHeight: true });
           portraitDolly = Number.NaN;
-          return { ...pose, position: dollyEye(shot.position, shot.target, k, true), target: shot.target, fov: shot.fov };
+          const pos = dollyEye(shot.position, shot.target, k, true);
+          snapIronCrownVsm(pos);
+          return { ...pose, position: pos, target: shot.target, fov: shot.fov };
         }
         if (landscapeFitsShot(shot.name) && winnerSide) {
           // Landscape win shot: pull back across the floor (same lens height) until the winner is whole, head to feet,
           // inside the letterbox (authored, it cut the winner at the knees on 1280x720).
           const subjects = shotSubjects(shot.name, frameSubject(P1), frameSubject(CPU), frameSubject(winnerSide));
           const k = fitDollyFactor(shot.position, shot.target, shot.fov, shotAspect, subjects, { minK: 1, maxK: 4, safe: CINEMATIC_LANDSCAPE_SAFE, keepHeight: true });
-          return { ...pose, position: dollyEye(shot.position, shot.target, k, true), target: shot.target, fov: shot.fov };
+          const pos = dollyEye(shot.position, shot.target, k, true);
+          snapIronCrownVsm(pos);
+          return { ...pose, position: pos, target: shot.target, fov: shot.fov };
         }
+        snapIronCrownVsm(shot.position);
         return { ...pose, position: shot.position, target: shot.target, fov: shot.fov };
       }
     }
@@ -864,14 +871,17 @@ app.camera?.use({
       portraitDolly = Math.max(portraitDolly, want * 0.96);
       const eye = dollyEye(base.eye, base.target, portraitDolly);
       const shake = [position[0] - framed.position[0], position[1] - framed.position[1], position[2] - framed.position[2]] as const;
+      const finalPos: [number, number, number] = [eye[0] + shake[0], eye[1] + shake[1], eye[2] + shake[2]];
+      snapIronCrownVsm(finalPos);
       return {
         ...pose,
-        position: [eye[0] + shake[0], eye[1] + shake[1], eye[2] + shake[2]],
+        position: finalPos,
         target: [base.target[0] + shake[0] * 0.35, base.target[1] + shake[1] * 0.35, base.target[2]],
         fov: framed.fov
       };
     }
     portraitDolly = Number.NaN;
+    snapIronCrownVsm(position);
     return { ...pose, position, target, fov: framed.fov };
   }
 });
@@ -2143,6 +2153,7 @@ function syncNodes(renderAlpha = 1): void {
     const layerProgress =
       layerActive && f.layerDuration > 0 ? Math.max(0, Math.min(1, 1 - f.layer.timer / f.layerDuration)) : 0;
 
+    const v64State = ironCrownV64.getFighterState(f.side === "p1" ? "p1" : "cpu");
     const poseState = {
       clip,
       time: timeSec,
@@ -2155,7 +2166,9 @@ function syncNodes(renderAlpha = 1): void {
       hold,
       layerDuration: f.layerDuration,
       // Strike reach (idolFighters.ts strikeLunge): forward distance to the opponent's body surface, fighter-local.
-      reachTo: foe ? (Math.abs(foe.body.position[0] - f.body.position[0]) - FOE_BODY_HALF_DEPTH * foe.def.scale) / f.def.scale : undefined
+      reachTo: foe ? (Math.abs(foe.body.position[0] - f.body.position[0]) - FOE_BODY_HALF_DEPTH * foe.def.scale) / f.def.scale : undefined,
+      faceHeadPitch: v64State.headPitchAccent,
+      faceHeadYaw: v64State.headYawAccent
     };
     // Idol wow pass: the rigged Idol fighter takes the same joint pose; the procedural gladiator is the fallback.
     if (!poseIdolFighter(lookup, f.nodeId, f.def.id, f.side === "p1" ? "p1" : "cpu", poseState)) {
@@ -2473,6 +2486,7 @@ app.onFrame(({ dt }) => {
 
     driveFighter(P1, CPU, pIntent, simDt);
     driveFighter(CPU, P1, cIntent, simDt);
+    ironCrownV64.stepRollbackSync(pIntent, cIntent, simDt, elapsedMs);
 
     P1.body.update(simDt);
     CPU.body.update(simDt);
@@ -2500,6 +2514,19 @@ app.onFrame(({ dt }) => {
 
   const pClip = desiredClip(P1);
   const cClip = desiredClip(CPU);
+  ironCrownV64.stepFighters(
+    simDt > 0 ? simDt : dt,
+    {
+      velX: P1.body.velocity?.[0] ?? 0,
+      facingYaw: fighterFacingYaw(actorSnap("player")?.facing ?? 1),
+      clip: pClip
+    },
+    {
+      velX: CPU.body.velocity?.[0] ?? 0,
+      facingYaw: fighterFacingYaw(actorSnap("rival")?.facing ?? -1),
+      clip: cClip
+    }
+  );
   syncAnim(P1, pClip, simDt);
   syncAnim(CPU, cClip, simDt);
   updateAttackLayer(P1, simDt);
@@ -2616,6 +2643,7 @@ function buildShowcaseEvidence(): unknown {
     phase: s.phase,
     autopilot: autoDemo,
     userEngaged,
+    v64: ironCrownV64.telemetry(),
     stage: {
       id: s.config.stage.id,
       label: s.config.stage.label,
@@ -2746,6 +2774,7 @@ hud.setAutopilotButton(autoDemo);
 app.onRenderTermination?.(({ state }) => {
   if (state !== "disposed") return;
   routeLifetime.abort();
+  ironCrownV64.dispose();
   appReady = false;
   window.cancelAnimationFrame(padPollFrame);
   assetLoadProgress = undefined;

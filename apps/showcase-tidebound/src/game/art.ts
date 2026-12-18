@@ -54,6 +54,9 @@ import {
   updateSwimmingFishSchools,
   updateTropicalSeabirdFlock
 } from "./lagoonVisuals.js";
+import { createTideboundV64Enhancements, type TideboundV64Runtime } from "./tideboundV64.js";
+
+let sceneTideboundV64: TideboundV64Runtime | undefined;
 
 const WATER_ID = "tidebound-water";
 const LINE_SEGMENTS = 12;
@@ -1512,6 +1515,7 @@ export function buildScene(): AuraSceneSnapshot {
   const dock = buildDockNodes();
   const shack = buildTackleShack();
   const birds = buildBirds();
+  sceneTideboundV64 = createTideboundV64Enhancements();
   const meshySurroundings = [
     ...AMBIENT_PELICANS.map((p, index) =>
       model(assets.tbMeshyPelican, { name: index < 2 ? `dock pelican ${index + 1}` : "lagoon pelican", castShadow: true, receiveShadow: true })
@@ -1581,6 +1585,7 @@ export function buildScene(): AuraSceneSnapshot {
     .addMany(buildCoconutPalmNodes())
     .add(fireflies)
     .addMany(birds)
+    .addMany(sceneTideboundV64.nodes)
     .add(buildBoat())
     .add(buildPlayer())
     .add(buildRod())
@@ -1935,6 +1940,12 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       updateLagoonVisualUniforms(get, state.time);
       updateSwimmingFishSchools(get, state.time);
       updateTropicalSeabirdFlock(get, step);
+      sceneTideboundV64?.update(
+        get,
+        [state.player.x, state.player.y + 1.4, state.player.z],
+        [state.bobber.visible ? state.bobber.x : state.boat.x, 0.2, state.bobber.visible ? state.bobber.z : state.boat.z],
+        state.time
+      );
       for (const palm of AMBIENT_PALMS) {
         const swayX = Math.sin(state.time * 1.15 + palm.phase) * 0.028;
         const swayZ = Math.cos(state.time * 0.92 + palm.phase * 1.3) * 0.024;

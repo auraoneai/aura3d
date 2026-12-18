@@ -1,7 +1,9 @@
 import {
   camera,
   createAuraApp,
+  defineAuraAssets,
   effects,
+  environments,
   game,
   gameFeel,
   geometry,
@@ -166,6 +168,7 @@ import {
   type VehicleType
 } from "./render/pools";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
+import { createRoadsterV64Controller } from "./roadsterV64";
 
 let gameBeacon: ReturnType<typeof installGameBeacon> | undefined;
 let beaconFrames = 0;
@@ -335,15 +338,20 @@ function sunWorldPosition(tod: number): Vec3 {
  * disc and shadows agree; its HDRI lights the scene without being drawn (the dome is the sky). The key light gets a runtime
  * id so the time of day can retune it (AO-L2); no ambient light, no cyan point (look-lint ambient-flattens).
  */
-function apexLookNode(): AuraSceneNode {
+const APEX_IBL_ASSET = defineAuraAssets({
+  apexIbl: { type: "texture", format: "hdr", url: `/hdri/${APEX_IBL_HDRI}_1k.hdr` }
+}).apexIbl;
+
+function apexLookNode(deferHdri = false): AuraSceneNode {
   const sunset = APEX_LOOK[0];
+  const envIntensity = Number((sunset.environmentIntensity * 0.72).toFixed(3));
   const look = looks
     .preset("golden-hour", {
       // GU47 phase 4: the shadowed key stands at APEX_KEY (21 deg), above the 7 deg disc the dome draws (art/look.ts)
       sun: APEX_KEY,
       fogDensityScale: APEX_SCENE_FOG_DENSITY_SCALE,
       hdri: APEX_IBL_HDRI,
-      environmentIntensity: Number((sunset.environmentIntensity * 0.72).toFixed(3)),
+      environmentIntensity: envIntensity,
       environmentRotationDeg: APEX_IBL_ROTATION_DEG,
       background: APEX_PALETTE.charcoal,
       // AO-L4 / 6.1.4: texel-locked road-ahead ortho fit + PCSS contact-hardening shadows.
@@ -357,6 +365,9 @@ function apexLookNode(): AuraSceneNode {
     })
     .toJSON();
   const children = (look.children ?? []).map((child) => {
+    if (deferHdri && child.kind === "environment") {
+      return environments.neutral({ name: child.name ?? "look environment", intensity: envIntensity }).toJSON() as AuraSceneNode;
+    }
     if (child.kind === "light" && child.name === "look key light") {
       return { ...child, runtime: { id: KEY_LIGHT_ID } } as AuraSceneNode;
     }
@@ -375,14 +386,20 @@ function apexLookNode(): AuraSceneNode {
 }
 
 function buildRoadsterRushScene(
-  heroTireTrails: ReturnType<typeof effects.tireTrails>
+  heroTireTrails: ReturnType<typeof effects.tireTrails>,
+  deferTier1Out?: unknown[][]
 ): ReturnType<typeof scene> {
+  const deferTier1 = Boolean(deferTier1Out);
+  const deferredGantryAndWheels: unknown[] = [];
+  const deferredTrafficNear: unknown[] = [];
+  const deferredTrafficFar: unknown[] = [];
+  const deferredSkyRivals: unknown[] = [];
   const sparkAtlas = createApexSparkAtlas();
   const smokeAtlas = createApexSmokeAtlas();
   const s = scene()
     // One look: its IBL, its one shadowed key light, its AO, bloom and colour grade; nothing authored stacks a second bloom,
     // grade or shadowed light on it (audit RR-11, GU47 AO-L1).
-    .add(apexLookNode())
+    .add(apexLookNode(deferTier1))
     .background(APEX_PALETTE.charcoal)
     .camera(
       camera.perspective({
@@ -564,9 +581,13 @@ function buildRoadsterRushScene(
       .box({ name: "lane-dashes", size: [0.14, 0.02, 4.2], material: material.emissive({ color: "#ffb27a", emissive: APEX_PALETTE.tangerine, emissiveIntensity: 0.1 }), castShadow: false, transforms: parked(LANE_DIVIDER_X.length * DASH_COUNT_PER_DIVIDER) })
       .runtime(game.runtimeNode(poolId("dashes"))),
     // Idol wow pass: one generated lattice gantry (towers + top truss) per slot over the procedural boards (render/idolFleet.ts)
-    instances
-      .model(IDOL_GANTRY, { scaleMode: "world", name: "gantry-steel", castShadow: false, transforms: parked(GANTRY_COUNT) })
-      .runtime(game.runtimeNode(poolId("gantry-steel"))),
+    ...(() => {
+      const gantryNode = instances
+        .model(IDOL_GANTRY, { scaleMode: "world", name: "gantry-steel", castShadow: false, transforms: parked(GANTRY_COUNT) })
+        .runtime(game.runtimeNode(poolId("gantry-steel")));
+      if (deferTier1) { deferredGantryAndWheels.push(gantryNode); return []; }
+      return [gantryNode];
+    })(),
     instances
       .custom(gantrySpecs.board, { name: "gantry-boards", material: APEX_PROCEDURAL_MATERIALS.gantrySignBoard(), castShadow: false, transforms: parked(GANTRY_COUNT * 2) })
       .runtime(game.runtimeNode(poolId("gantry-boards"))),
@@ -647,13 +668,13 @@ function buildRoadsterRushScene(
       .custom(buildBayRidgeMountainSpec(), { name: "coastal-bay-ridge", material: buildBayRidgeStrataMaterial(), castShadow: false, receiveShadow: false, transforms: bayRidgeTransforms() })
   ]);
 
-  // AO-W1: SDF gantry labels, one per gantry slot (positioned by the frame loop)
+  // AO-W1: SDF gantry labels, one per gantry slot (positioned by the frame loop); defer SDF text3D rasterization with gantry-steel into Tier 1.
   GANTRY_LABELS.slice(0, GANTRY_COUNT).forEach((label, i) => {
-    s.add(
-      text3D(label, { backend: "sdf", size: 0.85, name: `gantry-label-${i}`, material: material.emissive({ color: "#f4f6fb", emissive: "#e8eef8", emissiveIntensity: 0.6, practical: true }), castShadow: false })
-        .position(GANTRY_LABEL_OFFSET[0], GANTRY_LABEL_OFFSET[1], -200 - i * 155)
-        .runtime(game.runtimeNode(`gantry-label-${i}`))
-    );
+    const labelNode = text3D(label, { backend: "sdf", size: 0.85, name: `gantry-label-${i}`, material: material.emissive({ color: "#f4f6fb", emissive: "#e8eef8", emissiveIntensity: 0.6, practical: true }), castShadow: false })
+      .position(GANTRY_LABEL_OFFSET[0], GANTRY_LABEL_OFFSET[1], -200 - i * 155)
+      .runtime(game.runtimeNode(`gantry-label-${i}`));
+    if (deferTier1) deferredGantryAndWheels.push(labelNode);
+    else s.add(labelNode);
   });
 
   // 6.4.1 prefabs.neonSign gantry headers ("APEX" & "FINISH" 3D glass-tube strokes mounted on overhead gantries)
@@ -868,14 +889,18 @@ function buildRoadsterRushScene(
   for (const vType of VEHICLE_TYPES) {
     const idol = IDOL_TRAFFIC[vType];
     if (idol) {
-      s.addMany([
-        instances
-          .model(IDOL_TRAFFIC_NEAR[vType] ?? idol, { scaleMode: "world", name: `traffic-${vType}-near`, materialOverrides: idolTrafficPaint(), castShadow: true, receiveShadow: true, transforms: parked(NEAR_CAPACITY[vType]) })
-          .runtime(game.runtimeNode(poolId(`traffic-${vType}-near`))),
-        instances
-          .model(idol, { scaleMode: "world", name: `traffic-${vType}-far`, materialOverrides: idolTrafficPaint(), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY[vType]) })
-          .runtime(game.runtimeNode(poolId(`traffic-${vType}-far`)))
-      ]);
+      const nearNode = instances
+        .model(IDOL_TRAFFIC_NEAR[vType] ?? idol, { scaleMode: "world", name: `traffic-${vType}-near`, materialOverrides: idolTrafficPaint(), castShadow: true, receiveShadow: true, transforms: parked(NEAR_CAPACITY[vType]) })
+        .runtime(game.runtimeNode(poolId(`traffic-${vType}-near`)));
+      const farNode = instances
+        .model(idol, { scaleMode: "world", name: `traffic-${vType}-far`, materialOverrides: idolTrafficPaint(), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY[vType]) })
+        .runtime(game.runtimeNode(poolId(`traffic-${vType}-far`)));
+      if (deferTier1) {
+        deferredTrafficNear.push(nearNode);
+        deferredTrafficFar.push(farNode);
+      } else {
+        s.addMany([nearNode, farNode]);
+      }
       continue;
     }
     const vGeom = buildTrafficClassGeometries(vType);
@@ -918,28 +943,34 @@ function buildRoadsterRushScene(
   ]);
 
   // 5. Sky-lane traffic: sculpted aero-interceptors with ducted fans, swept winglets & canted rival-red V-tailfins
+  const skyCarsNear = instances
+    .model(IDOL_SKY_RIVAL, { scaleMode: "world", name: "sky-cars", materialOverrides: idolRivalPaint(), castShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
+    .runtime(game.runtimeNode(poolId("sky-cars")));
+  const skyCarsFar = instances
+    .model(IDOL_SKY_RIVAL, { scaleMode: "world", name: "sky-cars-far", materialOverrides: idolRivalPaint(), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
+    .runtime(game.runtimeNode(poolId("sky-cars-far")));
+  const wheelsCar = instances
+    .model(IDOL_WHEEL_MODELS.car, { scaleMode: "world", name: "traffic-wheels-car", castShadow: true, receiveShadow: true, transforms: parked(CAR_WHEEL_CAPACITY) })
+    .runtime(game.runtimeNode(poolId("wheels-car")));
+  const wheelsTruck = instances
+    .model(IDOL_WHEEL_MODELS.truck, { scaleMode: "world", name: "traffic-wheels-truck", castShadow: true, receiveShadow: true, transforms: parked(TRUCK_WHEEL_CAPACITY) })
+    .runtime(game.runtimeNode(poolId("wheels-truck")));
+  const wheelsHero = instances
+    .model(IDOL_WHEEL_MODELS.hero, { scaleMode: "world", name: "player-wheels", castShadow: true, receiveShadow: true, transforms: parked(4) })
+    .runtime(game.runtimeNode(poolId("wheels-hero")));
+  if (deferTier1) {
+    deferredGantryAndWheels.push(wheelsCar, wheelsTruck);
+    deferredSkyRivals.push(skyCarsNear, skyCarsFar);
+    // Wave 2 Apex Hypercar carries its own sculpted hub wheels; keep legacy Idol `player-wheels` out of upfront fetches.
+  }
   s.addMany([
-    // Idol wow pass: the generated rival flyer (graphite, red V-tails) in both the near and the beyond-90 m pool, no shadow
-    instances
-      .model(IDOL_SKY_RIVAL, { scaleMode: "world", name: "sky-cars", materialOverrides: idolRivalPaint(), castShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
-      .runtime(game.runtimeNode(poolId("sky-cars"))),
-    instances
-      .model(IDOL_SKY_RIVAL, { scaleMode: "world", name: "sky-cars-far", materialOverrides: idolRivalPaint(), castShadow: false, receiveShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
-      .runtime(game.runtimeNode(poolId("sky-cars-far"))),
+    ...(deferTier1 ? [] : [skyCarsNear, skyCarsFar]),
     instances
       .cylinder({ name: "sky-plumes", size: [0.42, 1.65, 0.42], material: material.custom(plumeSpec(APEX_PLUMES.sky, REDUCED_MOTION, true)), castShadow: false, transforms: parked(POOL_CAPACITY.skyCar) })
       .runtime(game.runtimeNode(poolId("sky-plumes"))),
     // Moving-parts pass: spinning Idol wheels (car / truck models) under the near traffic, the hero's four wheels, spoke-blur
     // discs over any wheel turning faster than WHEEL_BLUR_RAD_S, and the sky rivals' lift-fan rotors (render/idolWheels.ts)
-    instances
-      .model(IDOL_WHEEL_MODELS.car, { scaleMode: "world", name: "traffic-wheels-car", castShadow: true, receiveShadow: true, transforms: parked(CAR_WHEEL_CAPACITY) })
-      .runtime(game.runtimeNode(poolId("wheels-car"))),
-    instances
-      .model(IDOL_WHEEL_MODELS.truck, { scaleMode: "world", name: "traffic-wheels-truck", castShadow: true, receiveShadow: true, transforms: parked(TRUCK_WHEEL_CAPACITY) })
-      .runtime(game.runtimeNode(poolId("wheels-truck"))),
-    instances
-      .model(IDOL_WHEEL_MODELS.hero, { scaleMode: "world", name: "player-wheels", castShadow: true, receiveShadow: true, transforms: parked(4) })
-      .runtime(game.runtimeNode(poolId("wheels-hero"))),
+    ...(deferTier1 ? [] : [wheelsCar, wheelsTruck, wheelsHero]),
     instances
       .cylinder({ name: "wheel-spoke-blur", size: [1, 1, 1], material: material.pbr({ color: "#3b3f46", metallic: 0.6, roughness: 0.45, opacity: 0.62, clearcoat: 0 }), castShadow: false, receiveShadow: false, transforms: parked(WHEEL_BLUR_CAPACITY) })
       .runtime(game.runtimeNode(poolId("wheel-blur"))),
@@ -1015,6 +1046,17 @@ function buildRoadsterRushScene(
     );
   }
 
+  if (deferTier1Out) {
+    const pushChunks = (items: readonly unknown[], size: number) => {
+      for (let i = 0; i < items.length; i += size) deferTier1Out.push(items.slice(i, i + size));
+    };
+    // Priority after Frame 1: gantries & traffic wheels -> near traffic -> far traffic -> sky rivals
+    pushChunks(deferredGantryAndWheels, 3);
+    pushChunks(deferredTrafficNear, 3);
+    pushChunks(deferredTrafficFar, 3);
+    pushChunks(deferredSkyRivals, 2);
+  }
+
   return s;
 }
 
@@ -1063,7 +1105,10 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const loading = createLoadingProgress({ onProgress: paintBootProgress });
   loading.set(0.08);
   const heroTireTrails = effects.tireTrails({ maxSegments: 240, width: 0.34, fadeSeconds: 5.5 });
-  const builtScene = buildRoadsterRushScene(heroTireTrails);
+  const tier1Batches: unknown[][] = [];
+  const builtScene = buildRoadsterRushScene(heroTireTrails, tier1Batches);
+  const roadsterV64 = createRoadsterV64Controller();
+  tier1Batches.push(roadsterV64.buildTier1Nodes());
   // Aura3D 6.4.1: post-upload static GPU buffer residency tracker & impact crumple controller
   const residencyTracker = auraRenderer.residency({ releaseCpuBuffersAfterUpload: true });
   const bumperMeshNode = buildHeroTaillightHousingNode();
@@ -1086,10 +1131,35 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   });
 
   const req = (id: string) => auraApp.nodes.require(id);
+  const lazyPoolHandle = (id: string): AuraRuntimeNodeHandle => {
+    let cached: AuraRuntimeNodeHandle | undefined;
+    const resolve = (): AuraRuntimeNodeHandle | undefined => cached ?? (cached = auraApp.nodes.get(id));
+    const proxy: AuraRuntimeNodeHandle = new Proxy({ id } as unknown as AuraRuntimeNodeHandle, {
+      get(_target, prop) {
+        if (prop === "id") return id;
+        const real = resolve();
+        if (real) {
+          const val = Reflect.get(real, prop);
+          if (typeof val === "function") {
+            return (...args: unknown[]) => {
+              const out = (val as (...a: unknown[]) => unknown).apply(real, args);
+              return out === real ? proxy : out;
+            };
+          }
+          return val;
+        }
+        if (prop === "visible") return false;
+        return (..._args: unknown[]) => proxy;
+      }
+    });
+    return proxy;
+  };
   const pools: InstancePool[] = [];
   const pool = (name: string, capacity: number) => {
-    const instances = new InstancePool(req(poolId(name)), capacity);
-    pools.push(instances);
+    const id = poolId(name);
+    const live = auraApp.nodes.get(id);
+    const instances = new InstancePool(live ?? lazyPoolHandle(id), capacity);
+    if (live) pools.push(instances);
     return instances;
   };
 
@@ -1807,7 +1877,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     // AO-W1: one SDF label per gantry slot on the left board's face; empty slots hide theirs
     // 6.4.1: overhead prefabs.neonSign ("APEX" / "FINISH") mounted cleanly on the right gantry board face
     for (let i = 0; i < gantryLabels.length; i++) {
-      const label = gantryLabels[i];
+      const label = gantryLabels[i] ?? (gantryLabels[i] = auraApp.nodes.get(`gantry-label-${i}`));
       const neonNode = i < gantryNeonNodes.length ? gantryNeonNodes[i] : undefined;
       const wz = Number(worldGantries[i]?.position?.z ?? 1e5);
       const gz = rz(wz);
@@ -2145,6 +2215,21 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     }
     tireTrailsHandle.setPosition(rx(0), ry(0), rz(0));
     syncTireTrailsNode();
+    roadsterV64.update(auraApp, {
+      dt: realDt,
+      playing: g.mode === "playing",
+      px,
+      py,
+      pz,
+      speed: speedMag,
+      pRoot,
+      rot: [rotX, rotY, rotZ],
+      squash,
+      sunDir: apexLookAt(Number(g.world?.timeOfDay ?? 0)).sunDir,
+      rx,
+      ry,
+      rz
+    });
 
     // AO-V1: the cyan twin-thruster wake. Points are dropped in world space at the nozzles (the hero is drawn at world
     // [px, py, pz - 1.15]) and drawn through rx/ry/rz like the deck, so they stream back at the run's speed.
@@ -2701,28 +2786,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   if (AUTOSTART) ensureLivePlaying(nativeGame);
   syncRoadsterWorld(nativeGame);
   loading.set(0.85);
-  await warmPoolCapacity(pools, () => auraApp.stepAsync(0));
-  await warmEmptyPools(pools, async () => {
-    await warmPrograms(auraApp);
-    // The first collision also introduces a flash light, two atlas sprites
-    // and the smoke and spark flipbooks. Draw them without recording a crash.
-    const cards = [sparkBurstHandle, smokeBurstHandle];
-    try {
-      if (!REDUCED_MOTION) {
-        for (const card of cards) card.setPosition(0, 0.5, -1.15).setVisible(true);
-      }
-      auraApp.effects?.burst("apex-crash", [0, 0.5, -1.15], { camera: false });
-      // Submit the impact before precompile waits for sprite decoding. Keep
-      // the light alive for the second draw with the decoded atlas bound.
-      await auraApp.stepAsync(1 / 60);
-      await warmPrograms(auraApp);
-      await auraApp.stepAsync(0);
-    } finally {
-      for (const card of cards) card.setPosition(0, -50, 0).setVisible(false);
-    }
-    // Let the longest-lived debris (1.1 s) expire before the title frame.
-    await auraApp.stepAsync(1.2);
-  });
+  await auraApp.precompile?.();
   auraApp.step(0);
   lastFrameMs = 0;
 
@@ -2748,6 +2812,46 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   document.getElementById("boot")?.classList.add("done");
   document.body.dataset.aura3dReady = "true";
   canvas.dataset.ready = "true";
+  // Tier-1 progressive background stream: gantries, traffic wheels, near/far traffic fleets, and sky rivals
+  if (tier1Batches.length > 0 && auraApp.nodes.add) {
+    const addNode = auraApp.nodes.add.bind(auraApp.nodes);
+    void (async () => {
+      const yieldBatch = () => new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const t = setTimeout(finish, 120);
+        requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, 45));
+      });
+      await yieldBatch();
+      for (let bi = 0; bi < tier1Batches.length; bi++) {
+        if (auraApp.renderTermination?.()?.state === "disposed") return;
+        for (const n of tier1Batches[bi]!) {
+          if (auraApp.renderTermination?.()?.state === "disposed") return;
+          try { addNode(n as never); } catch { /* node optional */ }
+        }
+        if (bi + 1 < tier1Batches.length) await yieldBatch();
+      }
+      if (auraApp.renderTermination?.()?.state !== "disposed") {
+        roadsterV64.activateTier1(auraApp);
+      }
+      if (auraApp.renderTermination?.()?.state !== "disposed") {
+        await yieldBatch();
+        if (auraApp.renderTermination?.()?.state !== "disposed") {
+          try {
+            auraApp.lighting?.setEnvironment?.(APEX_IBL_ASSET, {
+              intensity: Number((APEX_LOOK[0].environmentIntensity * 0.72).toFixed(3)),
+              rotationDeg: APEX_IBL_ROTATION_DEG,
+              background: false,
+              crossfadeSeconds: 0.4
+            });
+          } catch { /* optional */ }
+        }
+      }
+    })();
+  }
+  auraApp.onRenderTermination?.(({ state }) => {
+    if (state === "disposed") roadsterV64.dispose();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       auraApp.pause();

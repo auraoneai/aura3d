@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { build } from "esbuild";
+import { build as viteBuild } from "vite";
 import { describe, expect, it } from "vitest";
 import {
   MockRenderDevice,
@@ -377,51 +377,66 @@ describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
 
     const outDir = mkdtempSync(join(tmpdir(), "aura-patch-cube-"));
     try {
-      const result = await build({
-        stdin: {
-          contents: auraConsumer("cube"),
-          resolveDir: REPO_ROOT,
-          loader: "ts",
-          sourcefile: "patch-cube-consumer.ts"
+      const entryFile = join(outDir, "patch-cube-consumer.ts");
+      const distDir = join(outDir, "dist");
+      writeFileSync(entryFile, auraConsumer("cube"), "utf8");
+      const builtPublicEntry = join(REPO_ROOT, "dist", "engine", "public", "index.js");
+      const built = await viteBuild({
+        root: outDir,
+        logLevel: "silent",
+        resolve: {
+          alias: [{ find: /^@aura3d\/engine$/, replacement: builtPublicEntry }]
         },
-        outdir: outDir,
-        bundle: true,
-        format: "esm",
-        platform: "browser",
-        target: "es2022",
-        splitting: true,
-        minify: true,
-        treeShaking: true,
-        metafile: true,
-        tsconfig: join(REPO_ROOT, "tsconfig.base.json"),
-        external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/*"],
-        logLevel: "silent"
+        build: {
+          outDir: distDir,
+          emptyOutDir: true,
+          minify: "esbuild",
+          rollupOptions: {
+            input: entryFile,
+            treeshake: true,
+            external: ["@dimforge/rapier3d-compat", "recast-navigation", "recast-navigation/generators"],
+            output: {
+              entryFileNames: "cube.mjs",
+              chunkFileNames: "chunk-[name]-[hash].mjs"
+            }
+          }
+        }
       });
+      const rollOutput = Array.isArray(built) ? built[0] : built;
+      const chunks = rollOutput && "output" in rollOutput ? rollOutput.output : [];
+      type RollupChunk = Extract<(typeof chunks)[number], { readonly type: "chunk" }>;
+      const chunkMap = new Map<string, RollupChunk>();
+      let entryChunk: RollupChunk | undefined;
+      for (const item of chunks) {
+        if (item.type === "chunk") {
+          chunkMap.set(item.fileName, item);
+          if (item.isEntry) entryChunk = item;
+        }
+      }
+      expect(entryChunk).toBeTruthy();
 
-      const outputs = result.metafile!.outputs;
-      const entryPath = Object.keys(outputs).find((key) => outputs[key]!.entryPoint === "patch-cube-consumer.ts")!;
       const startup = new Set<string>();
-      const queue = [entryPath];
+      const queue = [entryChunk!.fileName];
       while (queue.length > 0) {
         const current = queue.pop()!;
         if (startup.has(current)) continue;
         startup.add(current);
-        for (const imp of outputs[current]?.imports ?? []) {
-          if (imp.kind !== "dynamic-import" && !imp.external) queue.push(imp.path);
-        }
+        for (const imp of chunkMap.get(current)?.imports ?? []) queue.push(imp);
       }
 
       let startupGzip = 0;
       const leaked: string[] = [];
       for (const file of startup) {
-        startupGzip += gzipSync(readFileSync(file), { level: 9 }).length;
-        for (const input of Object.keys(outputs[file]?.inputs ?? {})) {
+        startupGzip += gzipSync(readFileSync(join(distDir, file)), { level: 9 }).length;
+        for (const modId of Object.keys(chunkMap.get(file)?.modules ?? {})) {
+          const input = modId.replaceAll("\\", "/");
           if (
             input.includes("VolumetricFireShader") ||
             input.includes("StylisedSkyShader") ||
             input.includes("volumetricFire") ||
             input.includes("stylisedSky") ||
-            input.startsWith("packages/rendering/")
+            input.includes("/dist/rendering/") ||
+            input.includes("/packages/rendering/")
           ) {
             leaked.push(input);
           }

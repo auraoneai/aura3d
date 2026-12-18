@@ -1618,6 +1618,10 @@ function present(frameSeconds: number): void {
       fireflies: node(livingMeadow.firefliesNodeId)
     });
   }
+  const v64 = built.presentation.v64;
+  if (v64) {
+    v64.step(run.worldClock, px, drawnPlayer.y, pz, node);
+  }
   const spinRot = run.worldClock * 1.8;
   for (const s of spec.seeds) {
     const h = node(nodeName.seed(s.id));

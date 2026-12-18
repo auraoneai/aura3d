@@ -172,6 +172,7 @@ import { BoardThrottle, boardModel, homeRunPhase } from "../art/board";
 import { cheerHop, earthYaw } from "../art/ambient";
 import { boardTexture } from "./boardTexture";
 import { getActiveDiamondLiving } from "./livingDiamond";
+import { DiamondV64Runtime, snapDiamondVsm } from "./diamondV64";
 import { isDiamondVfxKind, juiceFxKind, landingFxKind, registerDiamondVfx, type DiamondVfxKind } from "../art/vfx";
 import { CameraDirector, halfInningShot, homeRunShot, introShot, walkupShot, type Shot } from "../art/cameraDirector";
 import { diamondCrops } from "../art/qaCrops";
@@ -663,10 +664,12 @@ function boot(): void {
   let cachedStandSeats: readonly FanSeat[] = [];
   let standFanMatrices: Float32Array | null = null;
   let windowFlashed = false;
+  let diamondV64 = new DiamondV64Runtime(PARKS[bootPark]);
   const WINDOW_FLASH_MAT = material.emissive({ color: "#ffd76a", emissive: "#ffd76a", emissiveIntensity: 2.2, practical: true });
   const WINDOW_IDLE_MAT = material.emissive({ color: "#16324a", emissive: "#35d6ff", emissiveIntensity: 0.55, practical: true });
 
   function bindHandles(): void {
+    diamondV64.bindHandles(app);
     windowFlashed = false;
     kitVisible.clear();
     lastClipByActor.clear();
@@ -1679,13 +1682,14 @@ function boot(): void {
       if (sceneCtx.variant !== "gu47") applyShotDof(false, 0);
       if (sceneCtx.variant !== "gu47") applyShotBlur(false);
       app.setScene(buildParkScene(PARKS[id], sceneCtx));
+      diamondV64 = new DiamondV64Runtime(PARKS[id]);
       // A new park brings new Idol set pieces: hold the sim (appReady false keeps actors and camera posed) until they load
       // and their programs are warm.
       if (appReady) {
         appReady = false;
         void Promise.resolve((app as any).ready?.())
           .then(async () => {
-            warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+            warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 4500, textureTimeoutMs: 5500, maxFrames: 8 });
             await warmContactVariants();
           })
           .finally(() => { appReady = true; });
@@ -1993,6 +1997,13 @@ function boot(): void {
     );
     cue(isPlayer ? "crack" : "contact");
     juiceFire("crack", { position: contactPos });
+    diamondV64.sampleCrackAndFlight(
+      contactPos,
+      [ball.vel[0], ball.vel[1], ball.vel[2]],
+      G.cam.eye,
+      performance.now() / 1000,
+      true
+    );
     if (grade === "PERFECT" || evMph >= 100) {
       impactRig.trigger({ freezeSeconds: 0.048, trauma: 0.62, fovKickDeg: 2.8 });
       triggerFlipbookBurst("sparks", contactPos, 0.28);
@@ -4127,6 +4138,16 @@ function boot(): void {
         return;
       }
       (app as any).camera?.setPose?.({ position: poseEye, target: poseTarget, fov: clamp(c.fov - fovPunch * 0.45, 28, 62) });
+      snapDiamondVsm(poseEye);
+      if (G.phase === "batted" && G.batted && !G.batted.dead) {
+        diamondV64.sampleCrackAndFlight(
+          G.batted.pos,
+          G.batted.vel,
+          poseEye,
+          performance.now() / 1000,
+          false
+        );
+      }
     } catch {
       /* camera override best-effort */
     }
@@ -4174,6 +4195,16 @@ function boot(): void {
 
   function updateHud(dt: number): void {
     updateBoard(performance.now() / 1000);
+    diamondV64.updateOutfieldBoard(
+      clubAbbr("player"),
+      clubAbbr("cpu"),
+      G.score.player,
+      G.score.cpu,
+      G.inning,
+      G.half,
+      G.balls,
+      G.strikes
+    );
     const inGame = G.phase !== "menu" && !G.over;
     el.hud?.classList.toggle("on", inGame);
     renderLinescore();
@@ -4450,7 +4481,7 @@ function boot(): void {
     // now; settle the HDRI, the Idol texture upgrades and their program variants before the sim ticks or the loading screen
     // hides, so the first pitch never lands on a frozen clear-colour frame while programs compile.
     loading.set(0.95, "warming");
-    warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 });
+    warmResult = await warmPrograms(app as any, { environmentTimeoutMs: 4500, textureTimeoutMs: 5500, maxFrames: 8 });
     await warmContactVariants();
     loading.done("ready");
     // A2: publish `backendSelection` and `readiness` for `?diag=1` and the QA hooks.
@@ -4753,6 +4784,7 @@ function boot(): void {
       eventLog: eventLog.snapshot(),
       deterministic: { rng: "lcg-32", seed: G.seed + G.gameNo * 7919 },
       audio: (audio as any).evidence ? { unlocked: (audio as any).evidence.unlocked, cueCount: (audio as any).evidence.cueCount, playedCueCount: (audio as any).evidence.playedCueCount } : null,
+      v64: diamondV64.telemetry(),
       touch: touchControls?.evidence?.() ?? null
     };
     publishBeacon(evidence);

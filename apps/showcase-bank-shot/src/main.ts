@@ -2,7 +2,7 @@
 // Every URL boots this module; the former legacy/v2 dispatcher is deleted.
 // Salvaged verbatim: src/gameplay/{table,rules,racks,cue,ball-visuals}.ts
 // (physics + pure ShotRecord-fed 3-rack 8-ball rules) and src/audio-map.ts.
-import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { audio, game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 // PRD-09: createGame owns mount/lifecycle, HUD theme, touch preset and cues.
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { installSafetyNet } from "@aura3d/debug";
@@ -305,10 +305,46 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
   requestAnimationFrame(tick);
 }
 
+// Aura3D 6.4.1 `audio.acoustics` — intimate billiard hall clack acoustics tracing table-to-camera direct path & Eyring RT60
+const hallAcoustics = audio.acoustics({
+  walls: [
+    { id: "hall-north", center: [0.1, 0.91, -2.85], normal: [0, 0, 1], widthMeters: 11, heightMeters: 3.4, material: "brick" },
+    { id: "hall-south", center: [0.1, 0.91, 3.85], normal: [0, 0, -1], widthMeters: 11, heightMeters: 3.4, material: "wood" },
+    { id: "hall-west", center: [-3.75, 0.91, 0.5], normal: [1, 0, 0], widthMeters: 9, heightMeters: 3.4, material: "wood" },
+    { id: "hall-east", center: [3.9, 0.91, 0.5], normal: [-1, 0, 0], widthMeters: 9, heightMeters: 3.4, material: "brick" },
+    { id: "hall-floor", center: [0.1, -0.79, 0.5], normal: [0, 1, 0], widthMeters: 11, heightMeters: 9, material: "carpet" },
+    { id: "hall-ceiling", center: [0.1, 2.61, 0.5], normal: [0, -1, 0], widthMeters: 11, heightMeters: 9, material: "wood" }
+  ],
+  rayCount: 24,
+  maxBounces: 3
+});
+const hallRt60 = hallAcoustics.computeEyringRt60({
+  volumeM3: 7.65 * 6.7 * 3.4,
+  surfaces: [
+    { areaM2: 37.4, material: "brick" },
+    { areaM2: 68.0, material: "wood" },
+    { areaM2: 51.3, material: "carpet" },
+    { areaM2: 14.7, material: "acousticFoam" }
+  ]
+});
+let lastAcousticsDistanceM = 3.2;
+
 function cueDirection(event: "ball-impact" | "cushion" | "pocket" | "cue-strike"): void {
   requestedAudioEvents.add(event);
-  void bankShotGame.sound?.cue(variantOf(event));
+  const cue = cuePose();
+  const src: [number, number, number] = [cue?.position[0] ?? 0, BALL_RADIUS, cue?.position[2] ?? 0];
+  const listener = bankCamera.pose.position;
+  const direct = hallAcoustics.traceDirectPath(src, listener);
+  lastAcousticsDistanceM = direct.directDistanceMeters;
+  const roomTailFactor = Math.min(1, Math.max(0.72, 1.0 - (hallRt60.rt60MidSeconds - 0.55) * 0.08));
+  const distGain = Math.min(1, Math.max(0.55, (2.2 / Math.max(1.4, direct.directDistanceMeters)) * roomTailFactor));
+  bankShotGame.sound?.setListenerPosition({ x: listener[0], y: listener[1], z: listener[2] });
+  bankShotGame.sound?.setBusVolume("sfx", distGain);
+  const chosenCue = variantOf(event);
+  void bankShotGame.sound?.cue(chosenCue);
+  bankShotGame.sound?.setOcclusion(chosenCue, Math.min(0.65, direct.occlusionFactor));
 }
+void lastAcousticsDistanceM;
 
 // ---- runtime node handles --------------------------------------------------
 const handles = new Map<string, AuraRuntimeNodeHandle | undefined>();
@@ -820,7 +856,8 @@ app.onFrame(({ dt }) => {
     paused ? 0 : dt,
     performance.now() * 0.001,
     app.nodes.get(NEON_LOUNGE_NODE),
-    app.nodes.get(CHALK_MOTES_NODE)
+    app.nodes.get(CHALK_MOTES_NODE),
+    bankCamera.pose.position
   );
   if (!controls) mountControls();
   const aimState = cueController.state();

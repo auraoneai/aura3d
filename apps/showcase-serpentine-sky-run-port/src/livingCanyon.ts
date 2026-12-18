@@ -3,13 +3,22 @@
  *  - `world.flock`: 20 circling canyon eagles soaring over the serpentine sky road
  *  - `world.leaves`: 52 wind-swept mountain blossoms drifting across the elevated viaduct
  *  - `effects.shockwave`: refractive expanding shockwave ring on boost / surge / torii-ring triggers
+ *  - `sky.stylised`: crisp balanced mid-morning painted cumulus sky dome (zero orange sunlight washout)
+ *  - `material.iceCrystal`: crystalline sky-gate obelisk pillars flanking the torii boost gates
+ *  - `material.soapBubble`: iridescent floating wind-ring accent orbs around each sky gate
+ *  - `shadows.vsm`: 6-level Virtual Shadow Map directional pass & Float64 clipmap origin snapping
+ *  - `audio.soundscape`: spatial high-altitude wind & lydian harmonic skyway soundscape
  */
 import {
+  audio,
   effects,
   game,
   geometry,
   instances,
   material,
+  primitives,
+  shadows,
+  sky,
   world,
   type AuraApp,
   type AuraColor,
@@ -26,10 +35,13 @@ import { ROAD_LENGTH, type RunState } from "../../../examples/saiyan-snake-way-p
 const EAGLES_ID = "serpent-v64-canyon-eagles";
 const BLOSSOMS_ID = "serpent-v64-mountain-blossoms";
 const SHOCKWAVE_ID = "serpent-v64-boost-shockwave";
+const STYLISED_SKY_ID = "serpent-v64-stylised-sky";
 
 const EAGLE_COUNT = 20;
 const BLOSSOM_COUNT = 52;
 const GATE_RING_STEP_M = 54; // matches GATE_EVERY (3) * VERGE_SPACING (18)
+const GATE_CRYSTAL_PAIRS = 4; // 8 crystalline sky-gate pillars leapfrogging ahead along torii gates
+const WIND_BUBBLE_COUNT = 8;
 
 const EAGLE_PALETTE: readonly AuraColor[] = [
   "#5a3e28",
@@ -72,6 +84,59 @@ function blossomPetalGeometry(): AuraCustomGeometrySpec {
   return cachedBlossomGeo;
 }
 
+/** Faceted hexagonal crystalline sky-gate obelisk grounded cleanly at y = 0. */
+function buildCrystalPillarGeometry(): AuraCustomGeometrySpec {
+  const sides = 6;
+  const baseR = 0.62;
+  const waistR = 0.46;
+  const shaftH = 4.2;
+  const tipH = 5.4;
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    const nx = Math.cos(am);
+    const nz = Math.sin(am);
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+
+    // Shaft quad
+    const b = pos.length / 3;
+    pos.push(
+      c0 * baseR, 0, s0 * baseR,
+      c1 * baseR, 0, s1 * baseR,
+      c1 * waistR, shaftH, s1 * waistR,
+      c0 * waistR, shaftH, s0 * waistR
+    );
+    for (let k = 0; k < 4; k++) norm.push(nx, 0.08, nz);
+    uv.push(i / sides, 0, (i + 1) / sides, 0, (i + 1) / sides, 0.78, i / sides, 0.78);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+
+    // Faceted crystal apex triangle
+    const tb = pos.length / 3;
+    pos.push(
+      c0 * waistR, shaftH, s0 * waistR,
+      c1 * waistR, shaftH, s1 * waistR,
+      0, tipH, 0
+    );
+    for (let k = 0; k < 3; k++) norm.push(nx * 0.76, 0.65, nz * 0.76);
+    uv.push(i / sides, 0.78, (i + 1) / sides, 0.78, (i + 0.5) / sides, 1);
+    idx.push(tb, tb + 1, tb + 2);
+  }
+
+  return geometry.define({
+    positions: new Float32Array(pos),
+    normals: new Float32Array(norm),
+    uvs: new Float32Array(uv),
+    indices: new Uint16Array(idx)
+  });
+}
+
 export interface SerpentLivingCanyon {
   readonly nodes: readonly AuraNodeBuilder<AuraSceneNode>[];
   bind(app: AuraApp): void;
@@ -95,7 +160,26 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
     return [p[0], p[1], p[2]];
   };
 
-  // 1. world.flock — 20 circling canyon eagles soaring around the serpentine sky road
+  // 1. sky.stylised — crisp balanced mid-morning painted cumulus sky dome (NO orange sunlight washout)
+  nodes.push(
+    sky
+      .stylised({
+        name: STYLISED_SKY_ID,
+        hour: 11.2,
+        weather: "fair",
+        coverage: 0.36,
+        paint: 0.24,
+        windSpeed: 14,
+        cloudScale: 1.05,
+        detailScale: 1.0,
+        elMax: 58,
+        azBase: -2.15
+      })
+      .scale(2400)
+      .runtime(game.runtimeNode(STYLISED_SKY_ID))
+  );
+
+  // 2. world.flock — 20 circling canyon eagles soaring around the serpentine sky road
   const flock = world.flock({
     preset: "birds",
     count: EAGLE_COUNT,
@@ -160,7 +244,7 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       .runtime(game.runtimeNode(EAGLES_ID))
   );
 
-  // 2. world.leaves — 52 wind-swept mountain blossoms drifting across the road
+  // 3. world.leaves — 52 wind-swept mountain blossoms drifting across the road
   const leaves = world.leaves({
     preset: "sakura",
     count: BLOSSOM_COUNT,
@@ -212,7 +296,68 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       .runtime(game.runtimeNode(BLOSSOMS_ID))
   );
 
-  // 3. effects.shockwave — refractive expanding shockwave ring on boost / surge / ring triggers
+  // 4. material.iceCrystal — crystalline sky-gate pillars flanking the boost gates cleanly on the road verges
+  const crystalGeo = buildCrystalPillarGeometry();
+  const iceCrystalMat = material.iceCrystal({
+    crackDepth: 0.42,
+    frostAmount: 0.34,
+    subsurfaceColor: "#86e4ff",
+    bubbles: 0.38,
+    ior: 1.31
+  });
+  const crystalIds: string[] = [];
+  for (let p = 0; p < GATE_CRYSTAL_PAIRS; p++) {
+    const gateS = (p + 1) * GATE_RING_STEP_M;
+    const f = frameAt(samples, gateS);
+    for (const side of [-1, 1] as const) {
+      const id = `serpent-v64-ice-pillar-${p}-${side < 0 ? "l" : "r"}`;
+      crystalIds.push(id);
+      const pt = onRoad(f, side * 5.35, -0.05);
+      nodes.push(
+        geometry
+          .custom(crystalGeo, {
+            name: id,
+            material: iceCrystalMat,
+            castShadow: false,
+            receiveShadow: true
+          })
+          .position(pt[0], pt[1], pt[2])
+          .runtime(game.runtimeNode(id))
+      );
+    }
+  }
+
+  // 5. material.soapBubble — iridescent floating wind-ring accent orbs circling near the sky gates
+  const windBubbleMat = material.soapBubble({
+    filmThicknessNm: [290, 700],
+    swirlSpeed: 1.3,
+    filmIor: 1.33,
+    baseOpacity: 0.35
+  });
+  const bubbleIds: string[] = [];
+  for (let i = 0; i < WIND_BUBBLE_COUNT; i++) {
+    const id = `serpent-v64-wind-bubble-${i}`;
+    bubbleIds.push(id);
+    const gateIdx = Math.floor(i / 2) + 1;
+    const side = i % 2 === 0 ? -1 : 1;
+    const f = frameAt(samples, gateIdx * GATE_RING_STEP_M);
+    const pt = onRoad(f, side * 4.85, 4.4);
+    nodes.push(
+      primitives
+        .sphere({
+          name: id,
+          size: 1.35,
+          params: { widthSegments: 18, heightSegments: 12 },
+          material: windBubbleMat,
+          castShadow: false,
+          receiveShadow: false
+        })
+        .position(pt[0], pt[1], pt[2])
+        .runtime(game.runtimeNode(id))
+    );
+  }
+
+  // 6. effects.shockwave — refractive expanding shockwave ring on boost / surge / ring triggers
   const shockwave = effects.shockwave({
     name: SHOCKWAVE_ID,
     origin: [0, 1.5, 0],
@@ -226,10 +371,40 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
   shockwave.update(1.0);
   nodes.push(shockwave.runtime(game.runtimeNode(SHOCKWAVE_ID)));
 
+  // 7. shadows.vsm — 6-level Virtual Shadow Map directional shadow pass
+  const vsm = shadows.vsm({
+    name: "serpent-v64-vsm",
+    sunDirection: [-0.28, 0.78, -0.56],
+    intensity: 0.54,
+    poolProfile: "desktop",
+    levels: 6
+  });
+
+  // 8. audio.soundscape — spatial high-altitude wind & lydian harmonic ambience (wakes on first user gesture)
+  const canyonSoundscape = audio.soundscape({
+    masterGain: 0.22,
+    limiterDb: -16,
+    spatialAmbience: true,
+    generativeScale: "lydian",
+    reverbWet: 0.38,
+    reverbDecaySeconds: 2.2,
+    rootMidi: 57,
+    seed: 6417
+  });
+  for (const ev of canyonSoundscape.generateChordProgression(24, 66, 6417)) {
+    canyonSoundscape.scheduleEvent(ev);
+  }
+
   let eaglesHandle: AuraRuntimeNodeHandle | undefined;
   let blossomsHandle: AuraRuntimeNodeHandle | undefined;
   let shockwaveHandle: AuraRuntimeNodeHandle | undefined;
+  let stylisedSkyHandle: AuraRuntimeNodeHandle | undefined;
+  let crystalHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
+  let bubbleHandles: (AuraRuntimeNodeHandle | undefined)[] = [];
+  let releaseVsmPass: (() => void) | undefined;
+  let releaseWakeListener: (() => void) | undefined;
   let lastRingCell = 0;
+  let elapsed = 0;
 
   return {
     nodes,
@@ -237,12 +412,30 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       eaglesHandle = app.nodes.get(EAGLES_ID);
       blossomsHandle = app.nodes.get(BLOSSOMS_ID);
       shockwaveHandle = app.nodes.get(SHOCKWAVE_ID);
+      stylisedSkyHandle = app.nodes.get(STYLISED_SKY_ID);
+      crystalHandles = crystalIds.map((id) => app.nodes.get(id));
+      bubbleHandles = bubbleIds.map((id) => app.nodes.get(id));
       shockwaveHandle?.setVisible(false);
+      // Hide legacy sky dome so `sky.stylised` drives crisp balanced painted clouds with zero z-fighting or orange washout.
+      app.nodes.get("sky")?.setVisible(false);
+      try {
+        releaseVsmPass = app.post?.addPostPass?.(vsm.postPass);
+      } catch {
+        releaseVsmPass = undefined;
+      }
+      releaseWakeListener = canyonSoundscape.attachWakeOnFirstInput();
     },
     unbind(): void {
       eaglesHandle = undefined;
       blossomsHandle = undefined;
       shockwaveHandle = undefined;
+      stylisedSkyHandle = undefined;
+      crystalHandles = [];
+      bubbleHandles = [];
+      releaseVsmPass?.();
+      releaseVsmPass = undefined;
+      releaseWakeListener?.();
+      releaseWakeListener = undefined;
     },
     reset(): void {
       lastRingCell = 0;
@@ -260,6 +453,12 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
     step(dt: number, state: RunState, reducedMotion: boolean): void {
       const safeDt = Math.min(0.05, Math.max(0, dt));
       const motionScale = reducedMotion ? 0.3 : 1;
+      elapsed += safeDt * motionScale;
+
+      const curF = frameAt(samples, Math.min(Math.max(state.s, -46), ROAD_LENGTH));
+      if (stylisedSkyHandle) {
+        stylisedSkyHandle.setPosition(curF.p[0], curF.p[1], curF.p[2]);
+      }
 
       // Detect passing a vermilion torii boost-gate ring (spaced every 54 m from s = 54)
       if (state.phase === "run" && state.s >= GATE_RING_STEP_M) {
@@ -274,6 +473,36 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
         }
       } else if (state.s < GATE_RING_STEP_M) {
         lastRingCell = 0;
+      }
+
+      // Recycle crystalline ice-crystal sky-gate pillars & floating wind-ring bubbles smoothly along torii gates
+      const firstGateIdx = Math.max(1, Math.floor((state.s - 18) / GATE_RING_STEP_M) + 1);
+      for (let p = 0; p < GATE_CRYSTAL_PAIRS; p++) {
+        const gateS = Math.min(ROAD_LENGTH - 12, (firstGateIdx + p) * GATE_RING_STEP_M);
+        const gf = frameAt(samples, gateS);
+        const leftH = crystalHandles[p * 2];
+        const rightH = crystalHandles[p * 2 + 1];
+        if (leftH) {
+          const lp = onRoad(gf, -5.35, -0.05);
+          leftH.setPosition(lp[0], lp[1], lp[2]);
+        }
+        if (rightH) {
+          const rp = onRoad(gf, 5.35, -0.05);
+          rightH.setPosition(rp[0], rp[1], rp[2]);
+        }
+
+        const bLeft = bubbleHandles[p * 2];
+        const bRight = bubbleHandles[p * 2 + 1];
+        const bobL = Math.sin(elapsed * 1.7 + p * 1.3) * (reducedMotion ? 0.12 : 0.45);
+        const bobR = Math.cos(elapsed * 1.55 + p * 1.7) * (reducedMotion ? 0.12 : 0.45);
+        if (bLeft) {
+          const bp = onRoad(gf, -4.85 + Math.cos(elapsed + p) * 0.35, 4.6 + bobL);
+          bLeft.setPosition(bp[0], bp[1], bp[2]);
+        }
+        if (bRight) {
+          const bp = onRoad(gf, 4.85 + Math.sin(elapsed + p) * 0.35, 4.6 + bobR);
+          bRight.setPosition(bp[0], bp[1], bp[2]);
+        }
       }
 
       if (eaglesHandle) {
@@ -318,6 +547,11 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
           shockwaveHandle.setVisible(false);
         }
       }
+
+      // Snap VSM L0 clipmap origin & update skyway spatial wind listener
+      const rPos = runnerWorldPos(state);
+      vsm.snapOrigin(rPos, 0);
+      canyonSoundscape.setListener(rPos, [curF.F[0], curF.F[1], curF.F[2]], [curF.U[0], curF.U[1], curF.U[2]]);
     }
   };
 }

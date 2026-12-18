@@ -144,10 +144,13 @@ import {
   type CourseInteractiveGrassRuntime
 } from "./game/wave3Turf";
 import { createLinksLivingWorld, type LinksLivingWorldRuntime } from "./game/livingLinks";
+import { createLinksV64Enhancements, type LinksV64Runtime } from "./game/linksV64";
 
 let activeCourseGrass: CourseInteractiveGrassRuntime | null = null;
 let courseGrassHandle: any = null;
 let activeLinksLiving: LinksLivingWorldRuntime | null = null;
+let activeLinksV64: LinksV64Runtime | null = null;
+let linksVelvetBannerHandle: any = null;
 let linksFlockHandle: any = null;
 let linksLeavesHandle: any = null;
 
@@ -568,6 +571,8 @@ function buildDressingNodes(course: CourseSpec, hole: HoleSpec, terrain: HoleTer
     treeCollidersMounted = treeColliders(terrain, treeSpots, theme, idolArt ? "idol" : "original");
   }
   activeLinksLiving = null;
+  activeLinksV64 = createLinksV64Enhancements(course, hole, terrain, clubSpot, state.reducedMotion);
+  nodes.push(...activeLinksV64.nodes);
   if (turfOn) {
     nodes.push(...buildCoursePerimeterTreeNodes(course, hole, terrain, state.reducedMotion));
     const seabirds = buildCoastalSeabirdsNode(course, hole, terrain, state.reducedMotion);
@@ -1325,6 +1330,7 @@ function resolveHoleHandles(): void {
   courseGrassHandle = activeCourseGrass ? tryReq(activeCourseGrass.nodeId) : null;
   linksFlockHandle = activeLinksLiving?.flockNodeId ? tryReq(activeLinksLiving.flockNodeId) : null;
   linksLeavesHandle = activeLinksLiving?.leavesNodeId ? tryReq(activeLinksLiving.leavesNodeId) : null;
+  linksVelvetBannerHandle = tryReq("links-velvet-tee-banner");
   treeClearanceKey = "";
   for (const b of treeBatches) b.hidden = "";
   sandPuffHandle = tryReq("vfx-sand-puff");
@@ -2102,6 +2108,10 @@ function fireImpact(): void {
         : null;
     if (broadcastCam?.kind === "cup") setBroadcastDof(true, 1.7 + t.cupDistance(r.ballPos[0], r.ballPos[2]) * 0.5);
   }
+  activeLinksV64?.evaluateStrikeAcoustics(
+    [r.ballPos[0], r.ballPos[1], r.ballPos[2]],
+    [cam.eye[0], cam.eye[1], cam.eye[2]]
+  );
   void audio?.cue(commit.club.putter ? "putt" : "drive");
   updateCardHud();
 }
@@ -2975,6 +2985,9 @@ function frame(realDt: number): void {
     }
     if (activeLinksLiving) {
       activeLinksLiving.step(dt, linksFlockHandle, linksLeavesHandle);
+    }
+    if (activeLinksV64) {
+      activeLinksV64.step(dt, [cam.eye[0], cam.eye[1], cam.eye[2]], now * 0.001, linksVelvetBannerHandle);
     }
     const ss = clamp(1 - bh * 0.05, 0.4, 1);
     ballShadowHandle?.setPosition(bp[0], t.height(bp[0], bp[2]) + 0.02, bp[2]).setScale([ss, 1, ss]).setVisible(bh < 12);

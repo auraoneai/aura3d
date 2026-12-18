@@ -12,6 +12,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import "./reactor-hud.css";
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import {
+  audio,
   game,
   installQaHooks,
   material,
@@ -69,9 +70,13 @@ import {
   NEXT_COUNT,
   OVERLOAD_RED,
   QUAD_GOLD,
+  REACTOR_CONTAINMENT_MESHLETS,
+  REACTOR_DISSOLVE_SWEEP_NODE,
   REACTOR_FORCE_FIELD,
   REACTOR_LINE_SHOCKWAVE,
   REACTOR_PARTS,
+  REACTOR_STATUS_GPU_TEXT,
+  REACTOR_STATUS_TEXT_NODE,
   SPARK_POOL,
   STREAKS,
   VENT_SLATS,
@@ -267,6 +272,12 @@ function applyFraming(): void {
   const bays = bayLayout(framing.portrait);
   app.nodes.get("hold-bay")?.setPosition(...bays.hold.position).setScale(bays.hold.scale);
   app.nodes.get("next-bay")?.setPosition(...bays.next.position).setScale(bays.next.scale);
+  // Aura3D 6.4.1 `lod.meshlets` — update active Cluster LOD DAG cut for the framed reactor camera pose
+  REACTOR_CONTAINMENT_MESHLETS.selectCut({
+    position: framing.position,
+    fovYRad: Math.PI / 4,
+    viewportHeightPx: Math.max(1, window.innerHeight || 720)
+  });
 }
 let framingKey = "";
 function maybeReframe(): void {
@@ -307,6 +318,28 @@ let pieceSerial = 0;
 const DIRECTION_AUDIO_EVENTS = new Set(["tile-lock", "line-clear", "quad-clear", "level-up", "reactor-hum"]);
 const requestedAudioEvents = new Set<string>(["reactor-hum"]);
 const playedAudioEvents = new Set<string>();
+// Aura3D 6.4.1 `audio.graph` — procedural MetaSounds reactor hum & line-clear DSP synthesis graph
+const reactorDspGraph = audio.graph({
+  preset: "ambientDrone",
+  frequency: 110,
+  rt60: 2.8,
+  gain: 0.55
+});
+const reactorDspScratch = new Float32Array(128);
+let reactorDspEnergy = 0;
+let lastReactorStatusSign = "CORE 00-24 L1";
+
+function stepReactorDsp(heatRatio: number, boost = 0): void {
+  reactorDspGraph.setParam("sub", "frequency", 55 + heatRatio * 95 + boost * 85);
+  reactorDspGraph.setParam("flt", "frequency", 680 + heatRatio * 1350 + boost * 1100);
+  reactorDspGraph.renderBlock(reactorDspScratch);
+  let peak = 0;
+  for (let i = 0; i < reactorDspScratch.length; i += 1) {
+    const a = Math.abs(reactorDspScratch[i]!);
+    if (a > peak) peak = a;
+  }
+  reactorDspEnergy = Math.min(1, peak);
+}
 
 function objectiveText(state: KitState): string {
   if (outcome === "stabilised") return `Core stabilised: ${state.lines} lines discharged. Press R to run again.`;
@@ -438,6 +471,8 @@ const h = {
   shockwave: app.nodes.require("shockwave"),
   v64Shockwave: app.nodes.get("reactor-v64-shockwave"),
   containmentField: app.nodes.get("reactor-containment-field"),
+  dissolveSweep: app.nodes.get(REACTOR_DISSOLVE_SWEEP_NODE),
+  reactorStatus3d: app.nodes.get(REACTOR_STATUS_TEXT_NODE),
   scans: [app.nodes.require("scan-left"), app.nodes.require("scan-right")],
   streaks: Array.from({ length: STREAKS }, (_, i) => app.nodes.require(`streak-${i}`))
 };
@@ -703,6 +738,18 @@ function renderBoard(state: KitState, dt: number): void {
     node.setUniform?.("uProgress", burnProgress);
     node.setUniform?.("uQuad", flashRows.quad ? 1 : 0);
   });
+  // Aura3D 6.4.1 `material.dissolve` — vertical edge-burn dissolve sweep synced to active line-clear flash
+  if (h.dissolveSweep) {
+    if (flashing && flashRows.rows.length > 0) {
+      const ys = flashRows.rows.map((r) => cellPosition(0, r)[1]);
+      const avgY = ys.reduce((a, b) => a + b, 0) / ys.length;
+      const bandH = Math.max(cellSize * 1.4, cellSize * (flashRows.rows.length + 0.8));
+      h.dissolveSweep.setVisible(true).setPosition(0, avgY, 0.26).setScale([wellWidth * 1.06, 1, bandH]);
+      h.dissolveSweep.setUniform?.("u_disParams0", [burnProgress, 1, 0.14, flashRows.quad ? 6.4 : 4.8]);
+    } else {
+      h.dissolveSweep.setVisible(false);
+    }
+  }
   renderSparks(dt);
   renderShockwave(dt);
   renderStreaks(now);
@@ -735,8 +782,28 @@ function renderBoard(state: KitState, dt: number): void {
   coreOrbit = ambient.orbit;
   h.coreVessel.setRotation(coreSpin * 0.6, coreSpin, 0);
   h.coreLight.setLight?.({ intensity: ambient.light * (1 + corePulse * 1.6), position: ambient.lightPosition });
-  const heartScale = 0.34 * (1 + corePulse * (reducedMotion ? 0.1 : 0.45) + ambient.shimmer * 0.06);
+  const heartScale = 0.34 * (1 + corePulse * (reducedMotion ? 0.1 : 0.45) + ambient.shimmer * 0.06 + reactorDspEnergy * 0.04);
   h.coreHeart.setScale(heartScale);
+  // Aura3D 6.4.1 `text.gpu` — reshape live 3D reactor readout when lines, level, or outcome updates
+  const nextReactorSign =
+    outcome === "stabilised"
+      ? "CORE STABLE"
+      : outcome === "overload"
+        ? "OVERLOAD"
+        : `CORE ${String(state.lines).padStart(2, "0")}-${STABILISE_LINES} L${state.level}`;
+  if (nextReactorSign !== lastReactorStatusSign) {
+    lastReactorStatusSign = nextReactorSign;
+    const reshaped = REACTOR_STATUS_GPU_TEXT.reshape(nextReactorSign);
+    h.reactorStatus3d?.setText?.(reshaped.content);
+  }
+  if (simFrame % 12 === 0 && !paused) {
+    stepReactorDsp(heat, ventGlow);
+    REACTOR_CONTAINMENT_MESHLETS.selectCut({
+      position: framing.position,
+      fovYRad: Math.PI / 4,
+      viewportHeightPx: Math.max(1, window.innerHeight || 720)
+    });
+  }
   const quadFlash = flashRows.quad && flashing;
   const overload = heat >= OVERLOAD_HEAT || outcome === "overload";
   const coreColor = quadFlash ? QUAD_GOLD : overload ? OVERLOAD_RED : heat > 0.45 ? HEAT_ORANGE : ION;
@@ -811,6 +878,7 @@ function recordKitEvents(state: KitState): void {
       lastDischargeLines = event.lines ?? cleared.length;
       requestedAudioEvents.add("line-clear");
       emitSparks(cleared, quad);
+      stepReactorDsp(coreHeat(state.board), quad ? 1.4 : 0.8);
       corePulse = quad ? 1 : 0.35 + 0.12 * (event.lines ?? 1);
       if (!reducedMotion) {
         const ys = cleared.map((row) => cellPosition(0, row)[1]);

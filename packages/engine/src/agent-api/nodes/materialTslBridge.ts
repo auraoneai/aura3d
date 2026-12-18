@@ -160,63 +160,103 @@ function simpleBasicFallback(options: Record<string, unknown> = {}): AuraMateria
 
 const met = (o: AuraMaterialSpec, d: number) => ({ metallic: o.metallic ?? o.metalness ?? d, metalness: o.metalness ?? o.metallic ?? d });
 
+export function custom(spec: AuraCustomMaterialSpec): AuraMaterialSpec {
+  const ext = getExtensions();
+  if (ext?.custom) return ext.custom(spec);
+  assertPureCustomMaterialSpec(spec);
+  return { kind: "custom", custom: spec };
+}
+
+export function pbr(rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec {
+  const ext = getExtensions();
+  if (ext?.pbr) return ext.pbr(rawOptions);
+  const { options, notes } = normalizeThreeMaterialAliases("material.pbr", rawOptions);
+  for (const key of MATERIAL_COLOR_KEYS) assertPureAuraColorOption((options as Record<string, unknown>)[key], `material.pbr({ ${key} })`);
+  assertStandardSlotsMinimal("material.pbr", options);
+  return noteMaterialGuesses(
+    noteUnrenderedOptions(
+      "material.pbr",
+      options,
+      resolveSpecDefaults({ color: "#d7dee8", roughness: 0.55, ...met(options, 0) }, options)
+    ),
+    notes
+  );
+}
+
+export function standard(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return pbr(options);
+}
+
+export function emissive(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#111827", emissive: options.emissive ?? options.color ?? "#38d6ff", roughness: options.roughness ?? 0.35, ...met(options, 0), practical: options.practical ?? true }, options);
+}
+
+export function metal(rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec {
+  const { options, notes } = normalizeThreeMaterialAliases("material.metal", rawOptions);
+  return noteMaterialGuesses(
+    noteUnrenderedOptions("material.metal", options, resolveSpecDefaults({ color: options.color ?? "#dce6ee", roughness: options.roughness ?? 0.12, ...met(options, 1), clearcoat: options.clearcoat ?? 0.12, clearcoatRoughness: options.clearcoatRoughness ?? 0.16, envMapIntensity: options.envMapIntensity ?? 1.45 }, options)),
+    notes
+  );
+}
+
+export function rubber(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#111317", roughness: options.roughness ?? 0.86, ...met(options, 0) }, options);
+}
+
+export function glass(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#d8f2ff", roughness: options.roughness ?? 0.04, ...met(options, 0), opacity: options.opacity ?? 0.24, transmission: options.transmission ?? 1, clearcoat: options.clearcoat ?? 1, clearcoatRoughness: options.clearcoatRoughness ?? 0.04, thickness: options.thickness ?? 0.74, ior: options.ior ?? 1.48, attenuationColor: options.attenuationColor ?? options.color ?? "#d8f2ff", attenuationDistance: options.attenuationDistance ?? 0.85, envMapIntensity: options.envMapIntensity ?? 1.85 }, options);
+}
+
+export function clearcoat(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#e8edf5", roughness: options.roughness ?? 0.16, ...met(options, 0), clearcoat: options.clearcoat ?? 1, clearcoatRoughness: options.clearcoatRoughness ?? 0.04, envMapIntensity: options.envMapIntensity ?? 1.35 }, options);
+}
+
+export function neon(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#0a1020", emissive: options.emissive ?? options.color ?? "#38d6ff", emissiveIntensity: options.emissiveIntensity ?? 2.8, roughness: options.roughness ?? 0.18, ...met(options, 0.04), practical: options.practical ?? true }, options);
+}
+
+export function fabric(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return resolveSpecDefaults({ color: options.color ?? "#d8dde6", roughness: options.roughness ?? 0.92, ...met(options, 0), envMapIntensity: options.envMapIntensity ?? 0.42, normal: options.normal ?? proceduralTexturePure("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62 }), sheen: options.sheen ?? 0.45, sheenRoughness: options.sheenRoughness ?? 0.78 }, options);
+}
+
+export function chrome(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return presetFrom({ name: options.name ?? "chrome", color: options.color ?? "#f8fbff", roughness: options.roughness ?? 0.018, ...met(options, 1), clearcoat: options.clearcoat ?? 0.22, clearcoatRoughness: options.clearcoatRoughness ?? 0.018, envMapIntensity: options.envMapIntensity ?? 2 }, options, metal);
+}
+
+export function studioMetal(options: AuraMaterialSpec = {}): AuraMaterialSpec {
+  return markStudioMaterial(presetFrom({ name: options.name ?? "studio metal", color: options.color ?? "#d9dee5", roughness: options.roughness ?? 0.16, ...met(options, 1), clearcoat: options.clearcoat ?? 0, envMapIntensity: options.envMapIntensity ?? 1 }, options, metal));
+}
+
+export function studioGlass(options: AuraMaterialSpec & { readonly tint?: AuraColor } = {}): AuraMaterialSpec {
+  const { tint, ...rest } = options;
+  return markStudioMaterial(presetFrom({ name: rest.name ?? "studio glass", color: rest.color ?? tint ?? "#eaf6ff", roughness: rest.roughness ?? 0.01, opacity: rest.opacity ?? 1, transmission: rest.transmission ?? 1, thickness: rest.thickness ?? 0.8, ior: rest.ior ?? 1.5, clearcoat: rest.clearcoat ?? 0, attenuationColor: rest.attenuationColor ?? tint ?? "#a8d8ec", attenuationDistance: rest.attenuationDistance ?? 1.4, envMapIntensity: rest.envMapIntensity ?? 1.25 }, rest, glass));
+}
+
+export const proceduralTexture = proceduralTexturePure;
+
+export function basic(options: Parameters<typeof FullMaterialNamespace["basic"]>[0] = {}): AuraMaterialSpec {
+  const ext = getExtensions();
+  if (ext?.basic) return ext.basic(options);
+  return simpleBasicFallback(options as Record<string, unknown>);
+}
+
 export const material: typeof FullMaterialNamespace = /* @__PURE__ */ lazyNamespace(() => {
   const ns: Record<string, unknown> = {
-    custom: (spec: AuraCustomMaterialSpec): AuraMaterialSpec => {
-      const ext = getExtensions();
-      if (ext?.custom) return ext.custom(spec);
-      assertPureCustomMaterialSpec(spec);
-      return { kind: "custom", custom: spec };
-    },
-    pbr: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {
-      const ext = getExtensions();
-      if (ext?.pbr) return ext.pbr(rawOptions);
-      const { options, notes } = normalizeThreeMaterialAliases("material.pbr", rawOptions);
-      for (const key of MATERIAL_COLOR_KEYS) assertPureAuraColorOption((options as Record<string, unknown>)[key], `material.pbr({ ${key} })`);
-      assertStandardSlotsMinimal("material.pbr", options);
-      return noteMaterialGuesses(
-        noteUnrenderedOptions(
-          "material.pbr",
-          options,
-          resolveSpecDefaults({ color: "#d7dee8", roughness: 0.55, ...met(options, 0) }, options)
-        ),
-        notes
-      );
-    },
-    standard: (options: AuraMaterialSpec = {}): AuraMaterialSpec => material.pbr(options),
-    emissive: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#111827", emissive: options.emissive ?? options.color ?? "#38d6ff", roughness: options.roughness ?? 0.35, ...met(options, 0), practical: options.practical ?? true }, options),
-    metal: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {
-      const { options, notes } = normalizeThreeMaterialAliases("material.metal", rawOptions);
-      return noteMaterialGuesses(
-        noteUnrenderedOptions("material.metal", options, resolveSpecDefaults({ color: options.color ?? "#dce6ee", roughness: options.roughness ?? 0.12, ...met(options, 1), clearcoat: options.clearcoat ?? 0.12, clearcoatRoughness: options.clearcoatRoughness ?? 0.16, envMapIntensity: options.envMapIntensity ?? 1.45 }, options)),
-        notes
-      );
-    },
-    rubber: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#111317", roughness: options.roughness ?? 0.86, ...met(options, 0) }, options),
-    glass: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#d8f2ff", roughness: options.roughness ?? 0.04, ...met(options, 0), opacity: options.opacity ?? 0.24, transmission: options.transmission ?? 1, clearcoat: options.clearcoat ?? 1, clearcoatRoughness: options.clearcoatRoughness ?? 0.04, thickness: options.thickness ?? 0.74, ior: options.ior ?? 1.48, attenuationColor: options.attenuationColor ?? options.color ?? "#d8f2ff", attenuationDistance: options.attenuationDistance ?? 0.85, envMapIntensity: options.envMapIntensity ?? 1.85 }, options),
-    clearcoat: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#e8edf5", roughness: options.roughness ?? 0.16, ...met(options, 0), clearcoat: options.clearcoat ?? 1, clearcoatRoughness: options.clearcoatRoughness ?? 0.04, envMapIntensity: options.envMapIntensity ?? 1.35 }, options),
-    neon: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#0a1020", emissive: options.emissive ?? options.color ?? "#38d6ff", emissiveIntensity: options.emissiveIntensity ?? 2.8, roughness: options.roughness ?? 0.18, ...met(options, 0.04), practical: options.practical ?? true }, options),
-    fabric: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      resolveSpecDefaults({ color: options.color ?? "#d8dde6", roughness: options.roughness ?? 0.92, ...met(options, 0), envMapIntensity: options.envMapIntensity ?? 0.42, normal: options.normal ?? proceduralTexturePure("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62 }), sheen: options.sheen ?? 0.45, sheenRoughness: options.sheenRoughness ?? 0.78 }, options),
-    chrome: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      presetFrom({ name: options.name ?? "chrome", color: options.color ?? "#f8fbff", roughness: options.roughness ?? 0.018, ...met(options, 1), clearcoat: options.clearcoat ?? 0.22, clearcoatRoughness: options.clearcoatRoughness ?? 0.018, envMapIntensity: options.envMapIntensity ?? 2 }, options, material.metal),
-    studioMetal: (options: AuraMaterialSpec = {}): AuraMaterialSpec =>
-      markStudioMaterial(presetFrom({ name: options.name ?? "studio metal", color: options.color ?? "#d9dee5", roughness: options.roughness ?? 0.16, ...met(options, 1), clearcoat: options.clearcoat ?? 0, envMapIntensity: options.envMapIntensity ?? 1 }, options, material.metal)),
-    studioGlass: (options: AuraMaterialSpec & { readonly tint?: AuraColor } = {}): AuraMaterialSpec => {
-      const { tint, ...rest } = options;
-      return markStudioMaterial(presetFrom({ name: rest.name ?? "studio glass", color: rest.color ?? tint ?? "#eaf6ff", roughness: rest.roughness ?? 0.01, opacity: rest.opacity ?? 1, transmission: rest.transmission ?? 1, thickness: rest.thickness ?? 0.8, ior: rest.ior ?? 1.5, clearcoat: rest.clearcoat ?? 0, attenuationColor: rest.attenuationColor ?? tint ?? "#a8d8ec", attenuationDistance: rest.attenuationDistance ?? 1.4, envMapIntensity: rest.envMapIntensity ?? 1.25 }, rest, material.glass));
-    },
-    proceduralTexture: proceduralTexturePure,
-    basic: (options: Parameters<typeof FullMaterialNamespace["basic"]>[0] = {}): AuraMaterialSpec => {
-      const ext = getExtensions();
-      if (ext?.basic) return ext.basic(options);
-      return simpleBasicFallback(options as Record<string, unknown>);
-    }
+    custom,
+    pbr,
+    standard,
+    emissive,
+    metal,
+    rubber,
+    glass,
+    clearcoat,
+    neon,
+    fabric,
+    chrome,
+    studioMetal,
+    studioGlass,
+    proceduralTexture,
+    basic
   };
   return new Proxy(ns, {
     get(target, prop, receiver) {

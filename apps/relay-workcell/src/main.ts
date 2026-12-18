@@ -9,7 +9,7 @@ import {
 } from '@aura3d/engine/game';
 import marketing from '../../../marketing/package.json';
 import {assets} from './aura-assets';
-import {buildWorkcell,cameraEye,cameraTarget,fov,joints,pathPoints,rotation} from './stage';
+import {buildWorkcell,cameraEye,cameraTarget,createWorkcellAcoustics,createWorkcellVsm,fov,joints,pathPoints,rotation} from './stage';
 import {dropDefault,duration,home,pickDefault,poseAt,solve,validate,type Point} from './kinematics';
 import {UMBILICAL_CLAMPS, UMBILICAL_JOINTS, UMBILICAL_SEGMENTS, UmbilicalHarnessSolver} from './umbilical';
 
@@ -118,18 +118,146 @@ function decorateWorkcellWeathering(workcell: ReturnType<typeof buildWorkcell>) 
       castShadow: true
     }));
 }
+function createWorkcellSpatialAudio(acoustics: ReturnType<typeof createWorkcellAcoustics>) {
+  let ctx: AudioContext | null = null;
+  let servoOsc: OscillatorNode | null = null;
+  let servoGain: GainNode | null = null;
+  let wetGain: GainNode | null = null;
+  let panner: StereoPannerNode | null = null;
+  let lastGrip = 0;
+
+  function unlock(listenerEye: Point) {
+    if (ctx || typeof window === 'undefined') return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      ctx = new AudioCtx();
+      const ir = acoustics.traceImpulseResponse([0, 0.45, 0.1], listenerEye, { rayCount: 20, maxBounces: 3, seed: 401 });
+      const rt60 = acoustics.computeEyringRt60({
+        volumeM3: 11 * 4.2 * 10,
+        surfaces: [
+          { areaM2: 110, material: 'concrete' },
+          { areaM2: 36, material: 'glass' },
+          { areaM2: 110, material: 'metal' }
+        ]
+      });
+      const decaySec = Math.max(0.28, Math.min(1.4, rt60.rt60MidSeconds));
+      const len = Math.max(1024, Math.floor(ctx.sampleRate * decaySec));
+      const irBuf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const out = irBuf.getChannelData(ch);
+        for (const tap of ir.earlyReflections) {
+          const idx = Math.min(len - 1, Math.max(0, Math.floor(tap.delaySeconds * ctx.sampleRate)));
+          out[idx] += (tap.energyBands[1] ?? 0.08) * (ch === 0 ? 0.32 : 0.28);
+        }
+        let s = (ch + 1) * 1337;
+        for (let i = 0; i < len; i += 1) {
+          s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+          const n = (s / 4294967295) * 2 - 1;
+          const env = Math.exp((-6.9 * i) / len);
+          out[i] += n * env * 0.12;
+        }
+      }
+      const convolver = ctx.createConvolver();
+      convolver.buffer = irBuf;
+      wetGain = ctx.createGain();
+      wetGain.gain.value = 0.22;
+      const dryGain = ctx.createGain();
+      dryGain.gain.value = 0.78;
+      panner = ctx.createStereoPanner();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 340;
+      filter.Q.value = 2.4;
+      servoGain = ctx.createGain();
+      servoGain.gain.value = 0.0001;
+      servoOsc = ctx.createOscillator();
+      servoOsc.type = 'triangle';
+      servoOsc.frequency.value = 135;
+      servoOsc.connect(filter);
+      filter.connect(servoGain);
+      servoGain.connect(panner);
+      panner.connect(dryGain);
+      panner.connect(convolver);
+      convolver.connect(wetGain);
+      dryGain.connect(ctx.destination);
+      wetGain.connect(ctx.destination);
+      servoOsc.start();
+    } catch {
+      ctx = null;
+    }
+  }
+
+  function update(tcp: Point, listenerEye: Point, jointSpeed: number, grip: number, running: boolean) {
+    if (!ctx || !servoOsc || !servoGain || !panner) return;
+    if (ctx.state === 'suspended') return;
+    const direct = acoustics.traceDirectPath(tcp, listenerEye);
+    const now = ctx.currentTime;
+    const directGain = Math.max(0.25, direct.combinedBands[1]);
+    const targetFreq = 115 + Math.min(240, jointSpeed * 42);
+    const targetGain = running ? Math.min(0.032, 0.004 + jointSpeed * 0.008) * directGain : 0.0001;
+    servoOsc.frequency.setTargetAtTime(targetFreq, now, 0.05);
+    servoGain.gain.setTargetAtTime(targetGain, now, 0.06);
+    panner.pan.setTargetAtTime(Math.max(-0.65, Math.min(0.65, (tcp[0] - listenerEye[0]) * 0.35)), now, 0.05);
+    if (Math.abs(grip - lastGrip) > 0.35) {
+      lastGrip = grip;
+      const click = ctx.createOscillator();
+      const cg = ctx.createGain();
+      click.type = 'sine';
+      click.frequency.setValueAtTime(grip > 0.5 ? 620 : 440, now);
+      click.frequency.exponentialRampToValueAtTime(190, now + 0.045);
+      cg.gain.setValueAtTime(0.025, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      click.connect(cg);
+      cg.connect(panner);
+      click.start(now);
+      click.stop(now + 0.055);
+    }
+  }
+
+  function dispose() {
+    try { servoOsc?.stop(); } catch { /* noop */ }
+    void ctx?.close().catch(() => {});
+    ctx = null;
+    servoOsc = null;
+    servoGain = null;
+    wetGain = null;
+    panner = null;
+  }
+
+  return { unlock, update, dispose };
+}
+
 async function start(){
   let eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-  const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye)),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
+  const workcellVsm=createWorkcellVsm();
+  const workcellAcoustics=createWorkcellAcoustics();
+  const spatialAudio=createWorkcellSpatialAudio(workcellAcoustics);
+  const app=createAuraApp(canvas,{scene:decorateWorkcellWeathering(buildWorkcell(eye, workcellVsm)),renderer:labAppOptions(readLabFlags()).renderer??{backend:'auto'},pixelRatio:{max:1.65},
     output:{toneMapping:'aces',exposure:.94,dither:true},diagnostics:false});
+  const releaseVsm=app.post?.addPostPass?.(workcellVsm.postPass);
+  workcellVsm.snapOrigin(eye, 0);
   const lifetime=new AbortController();
   const {signal}=lifetime;
   let presentation: PresentationModeController | null = null;
   const resize=new ResizeObserver(()=>{
     eye=cameraEye(canvas.clientWidth/Math.max(1,canvas.clientHeight));
-    if(!presentation?.isOrbiting())app.camera?.setPose({position:eye,target:cameraTarget,fov});
+    if(!presentation?.isOrbiting()){
+      app.camera?.setPose({position:eye,target:cameraTarget,fov});
+      workcellVsm.snapOrigin(eye, 0);
+    }
   });
   resize.observe(canvas);
+  const unlockAudio=()=>spatialAudio.unlock(eye);
+  window.addEventListener('pointerdown',unlockAudio,{once:true,signal});
+  window.addEventListener('keydown',unlockAudio,{once:true,signal});
+  let blueprintVisible=true;
+  window.addEventListener('keydown',event=>{
+    if(event.key.toLowerCase()==='b' && !(event.target instanceof HTMLInputElement)){
+      blueprintVisible=!blueprintVisible;
+      app.nodes.get('cad-blueprint-mat')?.setVisible(blueprintVisible);
+    }
+  },{signal});
   if(shouldEnablePresentationMode()){
     const dx=eye[0]-cameraTarget[0], dz=eye[2]-cameraTarget[2];
     presentation=createPresentationMode(app,{
@@ -160,8 +288,15 @@ async function start(){
     node('umbilical-clamps').setInstanceMatrices(umbilical.clampMatrices, UMBILICAL_CLAMPS);
   }
   uploadUmbilical();
+  let prevJointRadians: number[] = [...activeJointRadians];
   function applyPose(dtSeconds = 1 / 60, settle = false){
     const pose=poseAt(state.cycleTime,state.pick,state.drop);
+    let jointSpeed = 0;
+    const invDt = dtSeconds > 1e-4 ? 1 / dtSeconds : 60;
+    for (let i = 0; i < pose.joints.length; i += 1) {
+      jointSpeed += Math.abs((pose.joints[i] ?? 0) - (prevJointRadians[i] ?? 0)) * invDt;
+    }
+    prevJointRadians = [...pose.joints];
     activeJointRadians = pose.joints;
     state.tcp=pose.tcp;state.joints=pose.joints.map(v=>v*180/Math.PI);
     state.partPosition=[...pose.partPosition];state.grip=pose.grip;state.attached=pose.attached;state.placed=pose.placed;
@@ -174,6 +309,7 @@ async function start(){
     if (settle) umbilical.warmSettle(activeJointRadians, 28);
     else umbilical.step(activeJointRadians, dtSeconds);
     uploadUmbilical();
+    spatialAudio.update(pose.tcp, eye, jointSpeed, pose.grip, state.cycleState === 'running');
   }
   function editRecipe(){
     const issue=validate(state.pick,state.drop);
@@ -265,6 +401,7 @@ async function start(){
       // Let the flexible umbilical conduit relax smoothly even after pause/stop.
       umbilical.step(activeJointRadians,dt);
       uploadUmbilical();
+      spatialAudio.update(state.tcp, eye, 0, state.grip, false);
     }
     if(now<nextSample)return;
     nextSample=now+90;
@@ -281,6 +418,8 @@ async function start(){
   app.onRenderTermination?.(event=>{
     if(event.state!=='disposed')return;
     presentation?.dispose();
+    releaseVsm?.();
+    spatialAudio.dispose();
     lifetime.abort();
     resize.disconnect();
     state.status='disposed';

@@ -1,4 +1,4 @@
-import { effects, environments, game, material, primitives, scene, sky, type AuraApp, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { effects, environments, game, material, primitives, scene, sky, type AuraApp, type AuraRuntimeNodeHandle, type AuraSceneNode } from "@aura3d/engine";
 import { createFlipbookAtlas } from "@aura3d/engine/game";
 import {
   buildCenterStrapAnchorNode,
@@ -40,6 +40,8 @@ export interface TennisSceneOptions {
   readonly camera?: BroadcastCameraRig;
   /** Idol wow pass: World Tour set pieces from the Idol GLBs (view/idolVenue.ts); default on unless `?idol=0`. */
   readonly idol?: boolean;
+  /** Optional Tier-1 bucket: when provided, peripheral Idol venue set pieces are pushed here to stream after Frame 1. */
+  readonly deferTier1Out?: AuraSceneNode[][];
 }
 
 /** GU47 TT-E1: the venue environment node (its HDRI is swapped at runtime with `app.lighting.setEnvironment`). */
@@ -65,6 +67,13 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
   const boot = venueKey(options.venue);
   const look = venueLook(boot);
   const idol = !original && (options.idol ?? idolEnabled());
+  const deferTier1 = idol ? options.deferTier1Out : undefined;
+  const tier1ChairAndScoreboard: AuraSceneNode[] = [];
+  const tier1UmpireOfficial: AuraSceneNode[] = [];
+  const tier1Boards: AuraSceneNode[] = [];
+  const tier1Sideline: AuraSceneNode[] = [];
+  const tier1Bowl: AuraSceneNode[] = [];
+  const tier1Floodlights: AuraSceneNode[] = [];
   // TT-M1: World Tour line paint #fbfbf5 and per-surface court materials; `?look=original` keeps the 4.6.1 flat colours.
   const lineMat = material.pbr({ color: original ? "#f5f4e6" : LINE_COLOR, roughness: original ? 0.58 : 0.5 });
   const courtMat = (part: "court" | "alley" | "apron" | "ground", flat: () => ReturnType<typeof material.pbr>) => (original ? flat() : surfaceMaterial(boot, part));
@@ -88,13 +97,18 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
     for (const light of sceneLights(boot)) s.add(light);
     for (const effect of postEffects(boot, camRig)) s.add(effect);
     // TT-E1: the venue HDRI lights the court (fill) and shows where the sky does; it replaces the flat backdrop wall.
-    s.add(environments.hdri({
-      name: VENUE_ENVIRONMENT_NAME,
-      texture: venueHdriAssets[look.hdri],
-      intensity: look.environmentIntensity,
-      rotation: (look.environmentRotationDeg * Math.PI) / 180,
-      background: look.background === "hdri"
-    }));
+    // On live boot with a sky gradient (e.g. NY Hard), start on instant neutral fill and crossfade the HDRI right after Frame 1 to avoid CPU PMREM stalling #boot.
+    if (deferTier1 && look.skyGradient) {
+      s.add(environments.neutral({ name: VENUE_ENVIRONMENT_NAME, intensity: look.environmentIntensity }));
+    } else {
+      s.add(environments.hdri({
+        name: VENUE_ENVIRONMENT_NAME,
+        texture: venueHdriAssets[look.hdri],
+        intensity: look.environmentIntensity,
+        rotation: (look.environmentRotationDeg * Math.PI) / 180,
+        background: look.background === "hdri"
+      }));
+    }
     // 5.7.2: stylized sky.gradient backdrop layer on hard/clay/beach (keeps HDRI IBL intact via captureEnvironment: false).
     if (look.skyGradient) {
       s.add(sky.gradient({
@@ -326,7 +340,13 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
     statics.box("canopy", canopyMat, [0.54, 0.024, 0.7], [-7.35, 0.012, -1.85], false);
     statics.box("canopy", canopyMat, [0.54, 0.024, 0.7], [-7.35, 0.012, 1.85], false);
     if (idol) {
-      s.addMany(idolUmpireNodes());
+      if (deferTier1) {
+        const [chairNode, officialNode] = idolUmpireNodes();
+        if (chairNode) tier1ChairAndScoreboard.push(chairNode);
+        if (officialNode) tier1UmpireOfficial.push(officialNode);
+      } else {
+        s.addMany(idolUmpireNodes());
+      }
       // the renderer still turns `umpire-head` every frame: the procedural head stays, hidden, so the handle resolves
       s.add(primitives.sphere({ name: "umpire-head", size: [0.27, 0.27, 0.27], castShadow: false, material: material.pbr({ color: "#c58e69", roughness: 0.6 }) })
         .position(-6.68, 2.62, 0).scale(HIDDEN_SCALE).runtime(game.runtimeNode("umpire-head")));
@@ -357,20 +377,33 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
   if (original) {
     for (const bz of [-3.4, 3.4]) statics.box("wood", chairWood, [0.58, 0.46, 1.95], [-7.35, 0.23, bz]);
   } else {
-    s.addMany(idol ? idolSidelineNodes() : buildPlayerSidelineNodes());
+    if (idol) {
+      if (deferTier1) tier1Sideline.push(...idolSidelineNodes());
+      else s.addMany(idolSidelineNodes());
+    } else {
+      s.addMany(buildPlayerSidelineNodes());
+    }
     if (boot !== "moon") {
       s.addMany(buildStadiumBowlNodes({ idolSetPieces: idol }));
-      if (idol) s.addMany(idolBowlNodes());
+      if (idol) {
+        if (deferTier1) tier1Bowl.push(...idolBowlNodes());
+        else s.addMany(idolBowlNodes());
+      }
     }
   }
   // TT-H2 / TT-A2: "AURA SLAM" / "WORLD TOUR" on the sponsor boards and the live venue + score line on the stand (3 draws).
-  if (!original) s.addMany(buildBoardNodes(standLineText(look.city, null)));
+  if (!original) {
+    const boardNodes = buildBoardNodes(standLineText(look.city, null));
+    if (deferTier1) tier1Boards.push(...(boardNodes as unknown as AuraSceneNode[]));
+    else s.addMany(boardNodes);
+  }
 
   // WP-01: Procedural multi-material Grand Slam lattice floodlight towers, grandstand & trussed LED scoreboard gantry (0 static GLBs).
   const mastMat = original ? material.pbr({ color: "#2b3a40", metalness: 0.55, roughness: 0.42 }) : material.brushedMetal({ color: "#5d6a70", roughness: 0.22 });
   const idolTowers = idol ? idolFloodlightNodes() : null;
   if (idolTowers) {
-    s.addMany(idolTowers);
+    if (deferTier1) tier1Floodlights.push(...idolTowers);
+    else s.addMany(idolTowers);
   } else if (!original) {
     s.add(buildFloodlightTowerNode(-1));
     s.add(buildFloodlightTowerNode(1));
@@ -421,7 +454,8 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
         .position(12.5, FLOODLIGHT_MAST_H, -13.2)
     ]);
   } else if (idol) {
-    s.add(idolScoreboardNode(gantryPos));
+    if (deferTier1) tier1ChairAndScoreboard.push(idolScoreboardNode(gantryPos, true));
+    else s.add(idolScoreboardNode(gantryPos));
   } else {
     s.add(buildScoreboardGantryNode(gantryPos));
   }
@@ -506,6 +540,15 @@ export function buildTennisScene(rig: AthleteRigPort, options: TennisSceneOption
   s.addMany(buildBallNodes({ trail: original, marks: original, ...(original ? {} : { ballMaterial: feltBallMaterial() }) }));
   s.addMany(rig.build("player", true));
   s.addMany(rig.build("rival", false));
+
+  if (deferTier1) {
+    if (tier1ChairAndScoreboard.length) deferTier1.push(tier1ChairAndScoreboard);
+    if (tier1UmpireOfficial.length) deferTier1.push(tier1UmpireOfficial);
+    if (tier1Sideline.length) deferTier1.push(tier1Sideline);
+    if (tier1Bowl.length) deferTier1.push(tier1Bowl);
+    if (tier1Floodlights.length) deferTier1.push(tier1Floodlights);
+    if (tier1Boards.length) deferTier1.push(tier1Boards);
+  }
 
   return s;
 }

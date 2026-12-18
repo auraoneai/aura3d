@@ -16,8 +16,11 @@ import {
   lights,
   material,
   prefabs,
+  primitives,
   scene,
   sky,
+  text,
+  text3D,
   world,
   type AuraApp,
   type AuraMaterialSpec,
@@ -30,7 +33,7 @@ import {
   toonSpec,
   type CustomSpec
 } from "../../../examples/shared/runner-kit/index";
-import { CONFIG, type SplatTurfSim } from "./sim";
+import { CONFIG, coverageGrade, type SplatTurfSim } from "./sim";
 import { LOOK, hexToRgba8, linear, paintColorFor } from "./look";
 import {
   BALL_RADIUS,
@@ -574,7 +577,70 @@ export function buildWorld(options: WorldOptions): World {
       .runtime({ id: "roller-mist" })
   );
 
-  // Aura3D 6.4.1 soaring skyway birds (`world.flock`, zero floating mid-air crowd proxies), frameless "TURF" neon marquee, & capture shockwave.
+  // Aura3D 6.4.1 material.slimeGel — glossy wet paint blobs & barriers framing the turf arena shoulders.
+  const slimeBlobColors = ["#ff2e88", "#14c9c9", "#ffb400"] as const;
+  const slimeBlobMats = slimeBlobColors.map((col) =>
+    material.slimeGel({
+      wobble: 0.36,
+      color: col,
+      transmission: 0.56,
+      ior: 1.42
+    })
+  );
+  const slimeBlobSpots: readonly { readonly id: string; readonly pos: readonly [number, number, number]; readonly matIdx: number; readonly scale: readonly [number, number, number] }[] = [
+    { id: "st-paint-blob-0", pos: [-4.18, 0.34, -6.5], matIdx: 0, scale: [1.18, 0.68, 1.08] },
+    { id: "st-paint-blob-1", pos: [4.18, 0.34, -6.5], matIdx: 1, scale: [1.12, 0.66, 1.14] },
+    { id: "st-paint-blob-2", pos: [-4.22, 0.38, -16.0], matIdx: 2, scale: [1.24, 0.72, 1.1] },
+    { id: "st-paint-blob-3", pos: [4.22, 0.38, -16.0], matIdx: 0, scale: [1.2, 0.7, 1.16] },
+    { id: "st-paint-blob-4", pos: [-4.25, 0.4, -26.0], matIdx: 1, scale: [1.28, 0.74, 1.12] },
+    { id: "st-paint-blob-5", pos: [4.25, 0.4, -26.0], matIdx: 2, scale: [1.22, 0.72, 1.18] }
+  ];
+  for (const blob of slimeBlobSpots) {
+    builder.add(
+      primitives.sphere({
+        name: blob.id,
+        size: 1.12,
+        params: { widthSegments: 22, heightSegments: 16 },
+        position: [blob.pos[0], blob.pos[1], blob.pos[2]],
+        material: slimeBlobMats[blob.matIdx]!,
+        castShadow: false,
+        receiveShadow: true
+      })
+        .scale([blob.scale[0], blob.scale[1], blob.scale[2]])
+        .runtime({ id: blob.id })
+    );
+  }
+
+  // Aura3D 6.4.1 material.soapBubble — iridescent paint splash bubbles rising & bobbing along turf paint vents.
+  const paintBubbleMat = material.soapBubble({
+    filmThicknessNm: [260, 760],
+    swirlSpeed: 1.5,
+    filmIor: 1.37,
+    baseOpacity: 0.38
+  });
+  const paintBubbleSpots: readonly { readonly id: string; readonly x: number; readonly z: number; readonly size: number; readonly phase: number }[] = [
+    { id: "st-paint-bubble-0", x: -4.28, z: -8.2, size: 0.72, phase: 0.0 },
+    { id: "st-paint-bubble-1", x: 4.28, z: -9.8, size: 0.68, phase: 1.1 },
+    { id: "st-paint-bubble-2", x: -4.32, z: -17.5, size: 0.84, phase: 2.3 },
+    { id: "st-paint-bubble-3", x: 4.32, z: -19.2, size: 0.76, phase: 3.5 },
+    { id: "st-paint-bubble-4", x: -4.35, z: -27.5, size: 0.88, phase: 4.7 },
+    { id: "st-paint-bubble-5", x: 4.35, z: -29.0, size: 0.82, phase: 5.8 }
+  ];
+  for (const bub of paintBubbleSpots) {
+    builder.add(
+      primitives.sphere({
+        name: bub.id,
+        size: bub.size,
+        params: { widthSegments: 20, heightSegments: 14 },
+        position: [bub.x, 1.4, bub.z],
+        material: paintBubbleMat,
+        castShadow: false,
+        receiveShadow: false
+      }).runtime({ id: bub.id })
+    );
+  }
+
+  // Aura3D 6.4.1 soaring skyway birds (`world.flock`, zero floating mid-air crowd proxies), frameless "TURF" neon marquee, live `text.gpu` SDF banner & capture shockwave.
   builder.add(
     world.flock({
       id: "st-arena-flock",
@@ -601,6 +667,35 @@ export function buildWorld(options: WorldOptions): World {
       tubeLight: false,
       seed: 6412
     }).position(0, 8.8, -28)
+  );
+  const turfGpuBanner = text.gpu({
+    content: "TURF 0%  GRADE C  X1",
+    backend: "slug",
+    size: 1.0,
+    color: "#ff3898",
+    outlineColor: "#3b1f47",
+    align: "center",
+    tabular: true,
+    position: [0, 6.2, -26]
+  });
+  builder.add(
+    text3D(turfGpuBanner.layout.content, {
+      name: "st-turf-banner",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.88,
+      depth: 0.02,
+      material: material.emissive({
+        color: "#ff3898",
+        emissive: "#ff2e88",
+        emissiveIntensity: 0.85,
+        practical: true
+      }),
+      castShadow: false
+    })
+      .position(0, 6.2, -26)
+      .runtime({ id: "st-turf-banner" })
   );
   const turfShockwave = effects.shockwave({
     name: "st-turf-shockwave",
@@ -709,6 +804,7 @@ export function buildWorld(options: WorldOptions): World {
       let lastTime = 0;
       let lateral = 0;
       let lastSquash = "";
+      let lastTurfBannerText = turfGpuBanner.layout.content;
       // Rigged drivers: skeletons load once (the GLB is already fetched by the renderer; this reads its glTF JSON).
       const load = options.loadHumanoid ?? ((url: string) => loadIdolHumanoid(url));
       let heroDriver: HumanoidDriver | undefined;
@@ -1175,6 +1271,31 @@ export function buildWorld(options: WorldOptions): World {
           .setPosition(laneOffset - 0.05, CELL_Y + 0.014, 0.22)
           .setScale([scale * qx, 1, scale * qz])
           .setVisible(!gone);
+
+        // Aura3D 6.4.1 glossy slimeGel paint-blob wobble, rising soapBubble paint splash bubbles & live GPU turf banner.
+        for (let i = 0; i < slimeBlobSpots.length; i++) {
+          const blob = slimeBlobSpots[i]!;
+          const wob = reduced ? 0 : Math.sin(time * 3.2 + i * 1.15) * 0.08;
+          node(blob.id).setScale([blob.scale[0] * (1 + wob), blob.scale[1] * (1 - wob * 0.8), blob.scale[2] * (1 + wob * 0.5)]);
+        }
+        for (let i = 0; i < paintBubbleSpots.length; i++) {
+          const bub = paintBubbleSpots[i]!;
+          const cycle = reduced ? 0.35 : ((time * 0.32 + bub.phase * 0.17) % 1);
+          const y = 0.85 + cycle * 2.55;
+          const swayX = reduced ? 0 : Math.sin(time * 2.1 + bub.phase) * 0.22;
+          const popScale = Math.sin(Math.PI * Math.min(1, Math.max(0.05, cycle))) * 0.35 + 0.72;
+          node(bub.id)
+            .setPosition(bub.x + swayX, y, bub.z)
+            .setRotation(0, reduced ? 0 : time * 0.7 + bub.phase, 0)
+            .setScale(popScale);
+        }
+        const covPct = Math.round(o.coverage * 100);
+        const nextTurfBanner = `TURF ${covPct}%  GRADE ${coverageGrade(covPct)}  X${o.mult}`;
+        if (nextTurfBanner !== lastTurfBannerText) {
+          lastTurfBannerText = nextTurfBanner;
+          turfGpuBanner.reshape(nextTurfBanner);
+          (node("st-turf-banner") as ReturnType<typeof node> & { setText?(value: string): void }).setText?.(nextTurfBanner);
+        }
 
         // Chase camera + deterministic sim shake + real-time ImpactRig trauma/roll/FOV kick.
         const c = view.camera ?? { x: 0.5 * laneOffset, y: 5, z: 9, lookX: laneOffset, lookY: 0.5, lookZ: -10 };

@@ -5,6 +5,7 @@
  * Cues are derived from sim event-counter diffs (`diffSounds`, pure/unit-tested);
  * silent until the first user gesture unlocks it; mute is persisted by main.ts.
  */
+import { audio } from "@aura3d/engine";
 import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
 import { createGameSound, packBase, type GameSound, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 import type { EventCounters, Phase } from "./sim";
@@ -102,8 +103,37 @@ export const SAMPLES: GameSoundSamples<Cue> = {
   }
 };
 
+/** Aura3D 6.4.1 MetaSounds procedural merge-chime DSP graph driven on tile merges, smashes & milestones. */
+export const mergeChimeGraph = audio.graph({
+  preset: "pluck",
+  frequency: 440,
+  rt60: 1.15,
+  gain: 0.64
+});
+
+export function triggerMergeChimeGraph(cue: Cue, level = 0): number {
+  const freq =
+    cue === "pick-good" ? ladder(level) :
+    cue === "milestone" ? note(12) :
+    cue === "powerup" ? note(15) :
+    cue === "smash" ? note(-5) :
+    cue === "pick-bad" ? 210 :
+    note(7);
+  const cutoff = cue === "smash" ? 3600 : cue === "milestone" ? 4200 : 2800;
+  const gain = cue === "pick-bad" ? 0.42 : 0.68;
+  mergeChimeGraph.setParam("osc", "frequency", freq);
+  mergeChimeGraph.setParam("flt", "frequency", cutoff);
+  mergeChimeGraph.setParam("out", "gain", gain);
+  mergeChimeGraph.triggerGate("env", true);
+  const block = mergeChimeGraph.renderBlock();
+  mergeChimeGraph.triggerGate("env", false);
+  let sumSq = 0;
+  for (let i = 0; i < block.length; i++) sumSq += block[i]! * block[i]!;
+  return Math.sqrt(sumSq / Math.max(1, block.length));
+}
+
 export function createNumberSurgeSound(options: { context?: SynthContext; samples?: GameSoundSamples<Cue> | false } = {}): GameSound<Cue> {
-  return createGameSound<Cue>({
+  const base = createGameSound<Cue>({
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x51d2b7,
@@ -114,4 +144,10 @@ export function createNumberSurgeSound(options: { context?: SynthContext; sample
       if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.7 * eighth, gain: 0.08 });
     }
   });
+  const origPlay = base.play.bind(base);
+  base.play = (cue: Cue, level = 0): void => {
+    triggerMergeChimeGraph(cue, level);
+    origPlay(cue, level);
+  };
+  return base;
 }

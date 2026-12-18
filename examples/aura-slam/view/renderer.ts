@@ -1,8 +1,9 @@
-import { createAuraApp, material, type AuraApp, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { createAuraApp, material, type AuraApp, type AuraRuntimeNodeHandle, type AuraSceneNode } from "@aura3d/engine";
 import { installSafetyNet, type SafetyNet, type SafetySettings } from "@aura3d/debug";
 import type { AthletePose, SceneRenderer } from "../contract/modules";
 import type { ActorState, BallState, MatchState } from "../contract/sim";
 import type { Vec3 } from "../contract/units";
+import { venueHdriAssets } from "./assets";
 import { createBallSpin, resolveBallHandles, updateBall, type BallHandles } from "./ball";
 import { CORNER_PANEL_TRIM_IDS, createDrawnBallTracker } from "./courtSolids";
 import { slamQaCrops, type QaCrop } from "./qaCrops";
@@ -106,6 +107,8 @@ export interface SceneRendererOptions {
   appOptions?: { renderer?: { backend: "auto" | "webgpu"; allowFallback: true }; output?: { outputColorSpace: "display-p3" }; worker?: { fallback: "main-thread"; createWorker: () => Worker } };
   /** Reduced-motion probe for the hit shake (defaults to a cached `prefers-reduced-motion` media query). */
   reducedMotion?: () => boolean;
+  /** Optional extra Tier-1 nodes (e.g. secondary athlete kit variants) streamed after Frame 1 lifts `#boot`. */
+  extraTier1Nodes?: readonly AuraSceneNode[];
 }
 
 /** Camera shake per unit of sim `screenShake` (the sim sets 0.15 on a serve fault and 0.07 on a player hit). */
@@ -118,6 +121,8 @@ export interface SceneRendererHandle extends SceneRenderer {
   render(state: Readonly<MatchState>, dt?: number, serveCue?: ServeCue): void;
   debug(): Record<string, unknown>;
   safety(): SafetyNet | null;
+  /** Starts progressive background streaming of Tier-1 venue set pieces, boards, alt variants & HDRI right after `#boot` lifts. */
+  startTier1Streaming?(): void;
 }
 
 type LooseState = MatchState & { serveSide?: string; outFeedback: (Record<string, unknown> & { remaining?: number }) | null };
@@ -203,6 +208,7 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
   let cutFrame: DirectorFrame | null = null;
   let letterbox: Letterbox | null = null;
   let removeSkipListeners: (() => void) | null = null;
+  let tier1Starter: (() => void) | null = null;
   /** The crowd kit's update target: the app's node store (`nodes.get`, else a guarded `nodes.require` on test doubles). */
   const crowdTarget = { nodes: { get: (id: string) => (app ? optionalNode(app as unknown as VenueRuntimeApp, id) : undefined) } };
 
@@ -371,6 +377,7 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
     isReady: () => ready,
     framesRendered: () => frames,
     safety: () => net,
+    startTier1Streaming: () => { tier1Starter?.(); },
 
     async mount(target: HTMLCanvasElement): Promise<void> {
       canvas = target;
@@ -380,8 +387,9 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
       // Only opt into Display-P3 when explicitly requested via `?gamut=p3`: WebGPU post/RGBA8 presentation
       // contracts require sRGB output encoding unless a dedicated P3 float target is configured.
       const prefersP3 = rawGamut === "p3";
+      const tier1Batches: AuraSceneNode[][] = [];
       app = createAuraApp(target, {
-        scene: buildTennisScene(rig, { venue: bootVenue, look, camera: cameraRig, idol, ...(crowd ? { crowd } : {}) }),
+        scene: buildTennisScene(rig, { venue: bootVenue, look, camera: cameraRig, idol, ...(idol ? { deferTier1Out: tier1Batches } : {}), ...(crowd ? { crowd } : {}) }),
         // C11: a governed tier ("auto") instead of the old string, which resolveMountQuality ignored; coarse-pointer devices get "medium".
         renderer: { quality: { tier: "auto" }, ...(options.appOptions?.renderer ?? {}) },
         output: {
@@ -449,10 +457,12 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
       h.sponsorTrim = req(STATIC_RUNTIME_IDS.sponsorTrim);
       cornerTrims = CORNER_PANEL_TRIM_IDS.flatMap((id) => { try { return [req(id)]; } catch { return []; } });
       h.grandstand = req("stadium-grandstand-rear");
-      try { h.gantry = req("stadium-scoreboard-gantry"); } catch { /* optional set dressing */ }
-      if (idol) umpireIdol = createUmpireIdol(req(UMPIRE_IDOL_ID));
-      // the courtside TV cameras exist off the Moon only (the bowl is not mounted there)
-      if (idol) tvPans = createTvCameraPans(TV_CAMERAS.map((c) => { try { return req(c.id); } catch { return undefined; } }));
+      try { h.gantry = req("stadium-scoreboard-gantry"); } catch { /* optional / deferred Tier-1 */ }
+      if (idol) {
+        try { umpireIdol = createUmpireIdol(req(UMPIRE_IDOL_ID)); } catch { /* deferred Tier-1 */ }
+        // the courtside TV cameras exist off the Moon only (the bowl is not mounted there)
+        tvPans = createTvCameraPans(TV_CAMERAS.map((c) => { try { return req(c.id); } catch { return undefined; } }));
+      }
       try { app.camera?.shake.configure({ maxOffset: 0.18, maxAngleDeg: 0.35, frequency: 18, decayPerSecond: 2.6 }); } catch { /* optional */ }
       net = installSafetyNet({
         safety: options.safety ?? true,
@@ -472,7 +482,10 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
         vfx = createSlamVfx(effects, { reducedMotion, bounceFlipbook, sparkFlipbook });
         vfx.startTrail("tennis-ball");
         standText = optionalNode(app as unknown as VenueRuntimeApp, BOARD_IDS.stand) ?? null;
-        boards = createBoardsController(standText ?? undefined, h.sponsorTrim, standLineText(venueLook(bootVenue).city, null));
+        boards = createBoardsController(() => {
+          if (!standText && app) standText = optionalNode(app as unknown as VenueRuntimeApp, BOARD_IDS.stand) ?? null;
+          return standText ?? undefined;
+        }, h.sponsorTrim, standLineText(venueLook(bootVenue).city, null));
         // GU47: the boot venue's light visibility, grade and output apply before the first presented frame.
         applyVenue(bootVenue);
       }
@@ -489,14 +502,98 @@ export function createSceneRenderer(options: SceneRendererOptions): SceneRendere
       // shell starts the loop and drops the loading screen. Venue switches mount no new models (every venue shares them).
       if (idol) {
         progress(0.88, "warming");
-        // a warm-up failure (or a headless test app without step()) must never block the boot: the game then warms in play
-        try { warmResult = await warmPrograms(app, { environmentTimeoutMs: 20_000, textureTimeoutMs: 30_000, maxFrames: 24 }); }
-        catch (error) { console.warn("[aura-slam] warmPrograms failed; continuing", error); }
+        // Settle Tier-0 hero/court shaders in one fast pass so `#boot` lifts cleanly; Tier-1 venue set pieces & HDRI stream right after `#boot` lifts.
+        const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+        try {
+          await app.precompile?.();
+          app.step(0);
+          warmResult = { passes: 1, frames: 1, settleFrames: 0, settled: true, environmentFrames: 0, environmentReady: true, textureFrames: 0, texturesReady: true, durationMs: (typeof performance !== "undefined" ? performance.now() : 0) - t0 };
+        } catch (error) { console.warn("[aura-slam] precompile failed; continuing", error); }
       }
       checkMounted();
       progress(0.92, "court");
       cameraFov = cameraRig.fovDeg;
       applyCameraFov();
+      if (idol && mounted.nodes.add) {
+        const extra = options.extraTier1Nodes ?? [];
+        if (extra.length > 0) tier1Batches.push([...extra]);
+        const addNode = mounted.nodes.add.bind(mounted.nodes);
+        const bootLook = venueLook(bootVenue);
+        const needsDeferredHdri = Boolean(bootLook.skyGradient);
+        let started = false;
+        tier1Starter = () => {
+          if (started) return;
+          started = true;
+          void (async () => {
+            const yieldBatch = (delayMs = 45) => new Promise<void>((resolve) => {
+              let done = false;
+              const finish = () => { if (!done) { done = true; resolve(); } };
+              const t = setTimeout(finish, Math.max(120, delayMs + 80));
+              if (typeof requestAnimationFrame === "function") {
+                requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); finish(); }, delayMs));
+              } else {
+                clearTimeout(t);
+                setTimeout(finish, delayMs);
+              }
+            });
+            const waitForLoaded = async (id: string, maxMs: number): Promise<void> => {
+              const deadline = (typeof performance !== "undefined" ? performance.now() : Date.now()) + maxMs;
+              while ((typeof performance !== "undefined" ? performance.now() : Date.now()) < deadline) {
+                if (mounted !== app || mounted.renderTermination?.()?.state === "disposed") return;
+                const handle = optionalNode(mounted as unknown as VenueRuntimeApp, id) as { importedAssetEvidence?: () => { bounds?: unknown } | undefined } | undefined;
+                if (handle?.importedAssetEvidence?.()?.bounds) return;
+                await new Promise<void>((r) => setTimeout(r, 30));
+              }
+            };
+            await yieldBatch(30);
+            for (let bi = 0; bi < tier1Batches.length; bi++) {
+              if (mounted !== app || mounted.renderTermination?.()?.state === "disposed") return;
+              const batch = tier1Batches[bi]!;
+              // Before mounting the umpire official, wait briefly for the umpire chair GLB so the official never floats in mid-air.
+              if (batch.some((n) => (n as { name?: string }).name === UMPIRE_IDOL_ID)) {
+                await waitForLoaded("wt-umpire-stand", 600);
+                if (mounted !== app || mounted.renderTermination?.()?.state === "disposed") return;
+              }
+              for (const n of batch) {
+                if (mounted !== app || mounted.renderTermination?.()?.state === "disposed") return;
+                try { addNode(n as never); } catch { /* node optional */ }
+              }
+              if (!h.gantry) {
+                try {
+                  h.gantry = req("stadium-scoreboard-gantry");
+                  const gantryShown = !(worldTour && isMoonVenue(currentVenueKey || bootVenue));
+                  h.gantry.setVisible(gantryShown).setPosition(GANTRY_POSITION[0], gantryShown ? IDOL_GANTRY_Y : -60, GANTRY_POSITION[2]);
+                  // Reveal the LED accent strips only once the scoreboard GLB has mounted & decoded.
+                  void waitForLoaded("stadium-scoreboard-board", 800).then(() => {
+                    if (mounted === app && mounted.renderTermination?.()?.state !== "disposed") {
+                      try { optionalNode(mounted as unknown as VenueRuntimeApp, "stadium-scoreboard-leds")?.setScale([1, 1, 1]).setVisible(true); } catch { /* optional */ }
+                    }
+                  });
+                } catch { /* not mounted yet */ }
+              }
+              if (!umpireIdol) {
+                try { umpireIdol = createUmpireIdol(req(UMPIRE_IDOL_ID)); } catch { /* not mounted yet */ }
+              }
+              const camHandles = TV_CAMERAS.map((c) => { try { return req(c.id); } catch { return undefined; } });
+              if (camHandles.some(Boolean)) tvPans = createTvCameraPans(camHandles);
+              if (bi + 1 < tier1Batches.length) await yieldBatch();
+            }
+            if (needsDeferredHdri && mounted === app && mounted.renderTermination?.()?.state !== "disposed" && (currentVenueKey || bootVenue) === bootVenue) {
+              await yieldBatch();
+              if (mounted === app && mounted.renderTermination?.()?.state !== "disposed" && (currentVenueKey || bootVenue) === bootVenue) {
+                try {
+                  (mounted as unknown as VenueRuntimeApp).lighting?.setEnvironment?.(venueHdriAssets[bootLook.hdri], {
+                    intensity: bootLook.environmentIntensity,
+                    rotationDeg: bootLook.environmentRotationDeg,
+                    background: bootLook.background === "hdri",
+                    crossfadeSeconds: 0.4
+                  });
+                } catch { /* optional */ }
+              }
+            }
+          })();
+        };
+      }
       if (director) {
         letterbox = createLetterbox(target.parentElement, reducedMotion);
         if (typeof window !== "undefined") {

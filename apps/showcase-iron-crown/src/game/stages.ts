@@ -543,13 +543,13 @@ function buildThronePlinth(): readonly AuraSceneNode[] {
     clearcoat: 0,
     envMapIntensity: 0.85
   });
-  const velvet = material.fabric({
+  const velvet = material.velvet({
     color: "#520a14",
-    roughness: 0.88,
-    sheen: 0.26,
-    sheenColor: "#841624",
-    sheenRoughness: 0.74,
-    envMapIntensity: 0.25
+    sheenColor: "#9c2234",
+    fuzzRoughness: 0.44,
+    subsurface: 0.16,
+    sheenWeight: 0.85,
+    baseRoughness: 0.88
   });
   return [
     primitives.box({ name: "cr-throne-plinth-base", material: obsidian, castShadow: false, receiveShadow: true }).position(0, 0.06, z).scale([2.55, 0.12, 1.88]).toJSON(),
@@ -761,8 +761,8 @@ const CROWN = makeStage(
     buildForgedBrazierNode("cr-brazier-r", [3.45, 0, -1.65], 2.1, "#e8340a", -0.2, IC_MATERIALS.forgedBlackIron, 2.1),
     // Trophy cabinets & follow-spot searchlights at the arena wings
     ...buildTrophyCabinets(),
-    buildSearchlightPylon("cr-speaker-l", [-4.9, 0, -2.2], 0.35, "#f2efe8"),
-    buildSearchlightPylon("cr-speaker-r", [4.9, 0, -2.2], -0.35, "#f2efe8")
+    buildSearchlightPylon("cr-speaker-l", [-5.4, 0, -3.4], 0.48, "#ffcf7a"),
+    buildSearchlightPylon("cr-speaker-r", [5.4, 0, -3.4], -0.48, "#ffcf7a")
   ]
 );
 

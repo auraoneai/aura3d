@@ -3,6 +3,8 @@
 // wave timer, Power Orb fright + chain scoring + eyes return, fruit, lives,
 // dash, and maze progression. Pure logic — no engine imports except types.
 
+import { ai } from "@aura3d/engine";
+type AiNavMeshHandle = ReturnType<typeof ai.navMesh>;
 import {
   DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN,
   bfsDistances, exits, idx, isZero, mulberry32, parseMaze, reverseDir,
@@ -593,6 +595,67 @@ function movePlayer(m: ParsedMaze, dt: number): void {
 
 // ------------------------------------------------------------- ghost step ---
 
+const NAV_OX = -9;
+const NAV_OZ = -10;
+const mazeNavMeshCache = new Map<string, AiNavMeshHandle>();
+let navMeshQueryCount = 0;
+let lastNavPathLength = 0;
+
+/**
+ * Aura3D 6.4.1 `ai.navMesh` baked over the maze's walkable corridor grid so sentries
+ * query real Recast/Detour polygon straight paths at every corridor junction.
+ */
+export function getMazeNavMesh(m: ParsedMaze): AiNavMeshHandle {
+  const cached = mazeNavMeshCache.get(m.def.id);
+  if (cached) return cached;
+  const verts: number[] = [];
+  const tris: number[] = [];
+  let vBase = 0;
+  for (let y = 0; y < m.height; y++) {
+    for (let x = 0; x < m.width; x++) {
+      const i = idx(m.width, x, y);
+      if (m.wall[i] || m.ghostOnly[i]) continue;
+      const cx = x + NAV_OX;
+      const cz = y + NAV_OZ;
+      verts.push(
+        cx - 0.5, 0, cz - 0.5,
+        cx - 0.5, 0, cz + 0.5,
+        cx + 0.5, 0, cz + 0.5,
+        cx + 0.5, 0, cz - 0.5
+      );
+      tris.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+      vBase += 4;
+    }
+  }
+  const handle = ai.navMesh(
+    { positions: new Float32Array(verts), indices: new Uint32Array(tris) },
+    { cellSize: 0.5, walkableRadius: 0.35, walkableClimb: 0.3, walkableHeight: 1.5 }
+  );
+  mazeNavMeshCache.set(m.def.id, handle);
+  return handle;
+}
+
+function navMeshStepDirection(m: ParsedMaze, from: Tile, target: Tile): readonly [number, number] | null {
+  const nav = getMazeNavMesh(m);
+  const startWorld: readonly [number, number, number] = [from.x + NAV_OX, 0, from.y + NAV_OZ];
+  const endWorld: readonly [number, number, number] = [target.x + NAV_OX, 0, target.y + NAV_OZ];
+  const res = nav.findPath(startWorld, endWorld);
+  navMeshQueryCount++;
+  if (!res.found || res.path.length < 2) {
+    lastNavPathLength = 0;
+    return null;
+  }
+  lastNavPathLength = res.path.length;
+  for (let k = 1; k < res.path.length; k++) {
+    const wp = res.path[k]!;
+    const dx = wp[0] - startWorld[0];
+    const dz = wp[2] - startWorld[2];
+    const len = Math.hypot(dx, dz);
+    if (len > 0.25) return [dx / len, dz / len];
+  }
+  return null;
+}
+
 function ghostTargetTile(g: Ghost): Tile {
   const p = { x: Math.round(normX(st.maze, st.player.px)), y: Math.round(normY(st.maze, st.player.py)) };
   const pd = st.player.dir;
@@ -639,11 +702,16 @@ function ghostDecide(g: Ghost): (tile: Tile) => Dir {
       // head for the door, then sink in
       const opts = exits(m, tile, g.dir, false, true).filter((t) => !m.ghostOnly[idx(m.width, t.x, t.y)]);
       if (opts.length === 0) return reverseDir(g.dir);
+      const navDir = navMeshStepDirection(m, tile, m.aboveDoor);
       const dist = bfsDistances(m, m.aboveDoor, false);
-      let best = opts[0]!, bestD = Infinity;
+      let best = opts[0]!, bestScore = Infinity;
       for (const o of opts) {
         const d = dist[idx(m.width, o.x, o.y)]!;
-        if (d >= 0 && d < bestD) { bestD = d; best = o; }
+        if (d < 0) continue;
+        const stepDir = dirToward(tile, o);
+        const navBonus = navDir && stepDir ? -(stepDir.x * navDir[0] + stepDir.z * navDir[1]) * 0.35 : 0;
+        const score = d + navBonus;
+        if (score < bestScore) { bestScore = score; best = o; }
       }
       g.target = m.aboveDoor;
       if (best.x === tile.x && best.y === tile.y) return DIR_NONE;
@@ -664,13 +732,17 @@ function ghostDecide(g: Ghost): (tile: Tile) => Dir {
 
     const scatter = st.wave % 2 === 0; // even waves scatter
     g.target = scatter ? SCATTER[g.id] : ghostTargetTile(g);
+    const navDir = navMeshStepDirection(m, tile, g.target);
     const dist = bfsDistances(m, g.target, false);
-    let best = opts[0]!, bestD = Infinity;
+    let best = opts[0]!, bestScore = Infinity;
     for (const o of opts) {
       const d = dist[idx(m.width, o.x, o.y)]!;
-      if (d >= 0 && d < bestD) { bestD = d; best = o; }
-      // tie-break: prefer continuing straight
-      else if (d >= 0 && d === bestD && dirToward(tile, o) && sameDir(dirToward(tile, o)!, g.dir)) best = o;
+      if (d < 0) continue;
+      const stepDir = dirToward(tile, o);
+      const navBonus = navDir && stepDir ? -(stepDir.x * navDir[0] + stepDir.z * navDir[1]) * 0.45 : 0;
+      const straightBonus = stepDir && sameDir(stepDir, g.dir) ? -0.05 : 0;
+      const score = d + navBonus + straightBonus;
+      if (score < bestScore) { bestScore = score; best = o; }
     }
     return dirToward(tile, best) ?? g.dir;
   };
@@ -1086,6 +1158,11 @@ export function evidenceExtra(): Record<string, unknown> {
       eaten: g.eaten
     })),
     events: st.feed.slice(-6),
+    navMesh: {
+      polygons: getMazeNavMesh(st.maze).data.polygons.length,
+      queries: navMeshQueryCount,
+      lastPathPoints: lastNavPathLength
+    },
     nodesOk: st.nodesOk
   };
 }

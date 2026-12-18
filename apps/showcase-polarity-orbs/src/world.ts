@@ -9,7 +9,7 @@
  *   shockwave & grounded reticle, sinusoidal `fluxArcSpec` magnet streams, `dualEnergyFieldSpec` shield, and 32-frame
  *   `createFlipbookAtlas("plasma")` + `createGradingLut("cyber-neon")` polarity-discharge bursts.
  */
-import { camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, sky, world, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, group, instances, lights, material, model, primitives, scene, sky, text, text3D, world, type AuraApp } from "@aura3d/engine";
 import { MESHY_ASSETS } from "./meshy-assets";
 import { createFlipbookAtlas, createGradingLut } from "@aura3d/engine/game";
 import { labCameraOptions, readLabFlags } from "../../../examples/shared/lab-flags";
@@ -130,6 +130,11 @@ export const NODE_IDS = [
   "scenery-far",
   "scenery-motes",
   ...BACKDROP_GROUPS.map((g) => g.id)
+] as const;
+
+export const V64_NODE_IDS = [
+  "po-arena-banner",
+  "po-hero-bubble"
 ] as const;
 
 /** Shared procedural 8x4 plasma flipbook sheet + 16^3 cyber-neon grading LUT (pure typed-array `texture.data`). */
@@ -440,6 +445,115 @@ export function buildWorld(_options: WorldOptions): World {
   builder.add(instances.model(MESHY_ASSETS.poIslandCrystalB, { name: "meshy-po-islands-cool", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poIslandsCool }));
   builder.add(instances.model(MESHY_ASSETS.poTeslaPylon, { name: "meshy-po-pylons", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poPylons }));
 
+  // Aura3D 6.4.1 material.soapBubble — iridescent polarity energy shells crowning trackside Tesla pylons & active orbs.
+  const pylonBubbleMat = material.soapBubble({
+    filmThicknessNm: [280, 740],
+    swirlSpeed: 1.35,
+    filmIor: 1.38,
+    baseOpacity: 0.36
+  });
+  const pylonBubbleSpots: readonly [number, number, number][] = [
+    [-7.2, 2.55, -16],
+    [7.2, 2.55, -26],
+    [-7.2, 2.55, -42],
+    [7.2, 2.55, -52]
+  ];
+  for (let i = 0; i < pylonBubbleSpots.length; i++) {
+    const spot = pylonBubbleSpots[i]!;
+    builder.add(
+      primitives.sphere({
+        name: `po-pylon-bubble-${i}`,
+        size: 1.65,
+        params: { widthSegments: 24, heightSegments: 16 },
+        position: [spot[0], spot[1], spot[2]],
+        material: pylonBubbleMat,
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+  }
+  const ORB_BUBBLE_SLOTS = 3;
+  for (let i = 0; i < ORB_BUBBLE_SLOTS; i++) {
+    builder.add(
+      primitives.sphere({
+        name: `po-orb-bubble-${i}`,
+        size: ORB_RADIUS * 2.75,
+        params: { widthSegments: 20, heightSegments: 14 },
+        position: [0, -60, 0],
+        material: pylonBubbleMat,
+        castShadow: false,
+        receiveShadow: false
+      }).runtime({ id: `po-orb-bubble-${i}` })
+    );
+  }
+
+  // Aura3D 6.4.1 material.bioluminescent — pulsing dual-polarity magnetic conduits running along both track rails.
+  const conduitWarmMat = material.bioluminescent({
+    pulseHz: 2.2,
+    veinColor: "#ff4f7a",
+    baseColor: "#260b1d",
+    translucency: 0.58,
+    scale: 2.8
+  });
+  const conduitCoolMat = material.bioluminescent({
+    pulseHz: 2.2,
+    veinColor: "#2ce8ff",
+    baseColor: "#0a1f36",
+    translucency: 0.58,
+    scale: 2.8
+  });
+  builder.add(
+    primitives.cylinder({
+      name: "po-magnetic-conduit-warm",
+      size: [0.34, 130, 0.34],
+      position: [-DECK_WIDTH / 2 - 0.44, 0.24, -56],
+      material: conduitWarmMat,
+      castShadow: false,
+      receiveShadow: false
+    }).rotate(Math.PI / 2, 0, 0)
+  );
+  builder.add(
+    primitives.cylinder({
+      name: "po-magnetic-conduit-cool",
+      size: [0.34, 130, 0.34],
+      position: [DECK_WIDTH / 2 + 0.44, 0.24, -56],
+      material: conduitCoolMat,
+      castShadow: false,
+      receiveShadow: false
+    }).rotate(Math.PI / 2, 0, 0)
+  );
+
+  // Aura3D 6.4.1 forward-facing 3D polarity score/chain banner backed by `text.gpu` + `reshape()` + SDF `text3D`.
+  const polarityGpuBanner = text.gpu({
+    content: "POLE +  X1  0",
+    backend: "slug",
+    size: 1.0,
+    color: "#7ef6ff",
+    outlineColor: "#080c20",
+    align: "center",
+    tabular: true,
+    position: [0, 5.85, -24]
+  });
+  builder.add(
+    text3D(polarityGpuBanner.layout.content, {
+      name: "po-arena-banner",
+      backend: "sdf",
+      sdfGlyphAtlas: "shared",
+      sdfOcclusion: "show",
+      size: 0.88,
+      depth: 0.02,
+      material: material.emissive({
+        color: "#7ef6ff",
+        emissive: "#52e4ff",
+        emissiveIntensity: 0.85,
+        practical: true
+      }),
+      castShadow: false
+    })
+      .position(0, 5.85, -24)
+      .runtime({ id: "po-arena-banner" })
+  );
+
   /* Hero magnetic gyro-orb assembly: sculpted Meshy-6 gyro-core hover-drone + plasma core */
   add(
     "ball",
@@ -485,6 +599,23 @@ export function buildWorld(_options: WorldOptions): World {
     })
       .position(0, BALL_RADIUS, 0)
       .runtime({ id: "po-containment-shell" })
+  );
+  builder.add(
+    primitives.sphere({
+      name: "po-hero-bubble",
+      size: BALL_RADIUS * 2.95,
+      params: { widthSegments: 24, heightSegments: 16 },
+      material: material.soapBubble({
+        filmThicknessNm: [320, 820],
+        swirlSpeed: 1.75,
+        filmIor: 1.4,
+        baseOpacity: 0.28
+      }),
+      castShadow: false,
+      receiveShadow: false
+    })
+      .position(0, BALL_RADIUS, 0)
+      .runtime({ id: "po-hero-bubble" })
   );
   const flipShockwave = effects.shockwave({
     name: "po-flip-shockwave",
@@ -640,6 +771,10 @@ export function buildWorld(_options: WorldOptions): World {
       node("shield").setVisible(false);
       node("shockwave").setVisible(false);
       node("ball-symbol").setVisible(false);
+      node("po-arena-banner");
+      node("po-hero-bubble");
+      for (let i = 0; i < ORB_BUBBLE_SLOTS; i++) node(`po-orb-bubble-${i}`).setVisible(false);
+      let lastPoBannerText = polarityGpuBanner.layout.content;
       const flipSpellRing = app.nodes.get?.("flip-spell-ring");
       const flipSpellArc = app.nodes.get?.("flip-spell-arc");
       flipSpellRing?.setVisible(false);
@@ -941,7 +1076,15 @@ export function buildWorld(_options: WorldOptions): World {
           .setRotation(0, collarSpinY, -flipAngle)
           .setScale(p.scale);
 
-        // Aura3D 6.4.1 magnetic containment shell & polarity-flip shockwave update.
+        // Aura3D 6.4.1 magnetic containment shell, iridescent soap-bubble outer aura & polarity-flip shockwave update.
+        const heroBubble = app.nodes.get("po-hero-bubble");
+        if (heroBubble) {
+          heroBubble
+            .setVisible(alive)
+            .setPosition(p.x, ballY, p.z)
+            .setRotation(0, (elapsed * 0.8) % tau, 0)
+            .setScale(p.scale * (1 + 0.06 * shieldPulse));
+        }
         const shellNode = app.nodes.get("po-containment-shell");
         if (shellNode) {
           shellNode.setVisible(alive).setPosition(p.x, ballY, p.z).setScale(p.scale * (1 + 0.08 * shieldPulse));
@@ -1014,6 +1157,7 @@ export function buildWorld(_options: WorldOptions): World {
         /* Dual-coded incoming orbs: Red (+) spiked equatorial corona + `+` cap, Blue (−) horizontal orbital halo + `−` cap,
          * plus dark contact-shadow discs (`y = 0.025`) beneath every orb for crisp figure-ground separation over glowing dipole lines. */
         const rainbowOn = o.rainbowTimer > 0;
+        let orbBubbleUsed = 0;
         for (let i = 0; i < simNow.orbs.length; i++) {
           const orb = simNow.orbs[i];
           if (!orb || !orb.active) {
@@ -1028,6 +1172,14 @@ export function buildWorld(_options: WorldOptions): World {
           const spin = elapsed * 1.5 + i;
           orbs.place(i, orb.x, 0.9, orb.z, spin, pulse, pulse, pulse);
           orbShadows.place(i, orb.x, 0.025, orb.z, 0, 0.88, 1, 0.88);
+          if (orbBubbleUsed < ORB_BUBBLE_SLOTS && orb.z < 1.5 && orb.z > -38) {
+            node(`po-orb-bubble-${orbBubbleUsed}`)
+              .setVisible(true)
+              .setPosition(orb.x, 0.9, orb.z)
+              .setRotation(0, spin * 0.6, 0)
+              .setScale(pulse);
+            orbBubbleUsed++;
+          }
           if (orb.polarity === 1) {
             orbsPlus.place(i, orb.x, 0.9, orb.z, spin * 0.7, pulse, pulse, pulse);
             orbsMinus.collapse(i);
@@ -1043,6 +1195,16 @@ export function buildWorld(_options: WorldOptions): World {
             else orbsMinus.setTone(i, rainbowOn ? LINEAR.gold : SOUTH_EDGE);
             orbToneKey[i] = toneKey;
           }
+        }
+        for (let b = orbBubbleUsed; b < ORB_BUBBLE_SLOTS; b++) {
+          node(`po-orb-bubble-${b}`).setVisible(false);
+        }
+
+        const nextPoBannerText = `POLE ${o.polarity === 1 ? "+" : "-"}  X${o.mult}  ${Math.floor(o.score)}`;
+        if (nextPoBannerText !== lastPoBannerText) {
+          lastPoBannerText = nextPoBannerText;
+          polarityGpuBanner.reshape(nextPoBannerText);
+          (node("po-arena-banner") as NodeHandle & { setText?(value: string): void }).setText?.(nextPoBannerText);
         }
 
         /* Power-up gems */
