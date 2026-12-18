@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Character Realism Quartet (WP-05) one-line pure builders:
+ * Aura3D 6.4.2 — Character Realism Quartet (WP-05) one-line pure builders:
  * - `materialFurShells`: multi-layer instanced GPU shell fur
  * - `materialHairKajiyaKay`: Kajiya-Kay / Scheuermann dual-lobe anisotropic hair
  * - `materialRealisticEye`: zero-texture procedural Voronoi parallax eyeball

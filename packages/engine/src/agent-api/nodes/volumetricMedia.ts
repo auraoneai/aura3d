@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Pure Public Builders for Sparse OpenVDB Volumes (`effects.vdbVolume`),
+ * Aura3D 6.4.2 — Pure Public Builders for Sparse OpenVDB Volumes (`effects.vdbVolume`),
  * Compute Froxel Volumetric Fog Volumes (`effects.fogVolume`), and Streaming Alembic /
  * `.webabc` Baked Mesh Caches (`world.meshCache`) (WP-15).
  *

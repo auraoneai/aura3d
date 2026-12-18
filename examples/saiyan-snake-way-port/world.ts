@@ -744,7 +744,7 @@ export function buildWorld(options: WorldOptions = {}): World {
       position: [0, -500, 0]
     }).runtime({ id: "boost-plasma-fx" }));
     builder.add(effects.auroraRibbon({ name: "celestial-ribbon", color: "#7fe0c4", colorTop: "#ffd36e", intensity: 0.78, width: 210, height: 28, segments: 64, sway: 0.65, shimmer: 0.65 }).position(0, -500, 0).runtime({ id: "celestial-ribbon" }));
-    // 6.4.1 Soaring sky bird flock (48 gliding cranes & swallows flanking the rolling sky ribbon)
+    // 6.4.2 Soaring sky bird flock (48 gliding cranes & swallows flanking the rolling sky ribbon)
     {
       const birdCount = 48;
       const bPos = new Float32Array(birdCount * 8 * 3);
@@ -782,7 +782,7 @@ export function buildWorld(options: WorldOptions = {}): World {
         receiveShadow: false
       }).runtime({ id: "sky-bird-flock" }));
     }
-    // 6.4.1 Boost speed warp streaks streaming around the peripheral frame during fast runs & Surge
+    // 6.4.2 Boost speed warp streaks streaming around the peripheral frame during fast runs & Surge
     {
       const streakCount = 64;
       const wPos = new Float32Array(streakCount * 4 * 3);
@@ -1385,7 +1385,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           (node("verge-lanterns") as Partial<ReturnType<typeof node>>).setInstanceMatrices?.(lampBuf, li);
         }
 
-        /* 6.4.1 Layered sunlit cumulus cloud banks (4 altitude/lateral tiers sweeping along the rolling sky ribbon) */
+        /* 6.4.2 Layered sunlit cumulus cloud banks (4 altitude/lateral tiers sweeping along the rolling sky ribbon) */
         if (cloudBuf) {
           const span = CLOUD_BILLOW_COUNT * CLOUD_BILLOW_SPACING;
           const drift = reducedMotion ? time * 0.2 : time;

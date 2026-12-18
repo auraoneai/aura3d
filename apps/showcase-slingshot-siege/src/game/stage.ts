@@ -982,7 +982,7 @@ export function buildStage(chapter: ChapterDef, options: StageOptions): StageNod
       .position(FLAG_MAST.x + 0.54, 5.15, FLAG_MAST.z).scale([1.06, 0.52, 0.04]).runtime({ id: PROP_IDS.flag, tags: ["flag"] })
   );
 
-  // Aura3D 6.4.1 siege world.grass, world.pcg, shadows.vsm, silhouetteRelief ramparts, lavaCrust firepots & dissolve fragments
+  // Aura3D 6.4.2 siege world.grass, world.pcg, shadows.vsm, silhouetteRelief ramparts, lavaCrust firepots & dissolve fragments
   activeSiegeV64 = createSiegeV64Enhancements(options.reducedMotion);
   for (const v64Node of activeSiegeV64.nodes) {
     nodes.push(v64Node as unknown as StageNode);

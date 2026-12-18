@@ -516,7 +516,7 @@ void main() {
 }`;
 
 /**
- * 6.4.1 Chromatic gate-burst shockwave ring: expanding RGB prism-dispersed shockwave + scalloped wet-paint ripple corona
+ * 6.4.2 Chromatic gate-burst shockwave ring: expanding RGB prism-dispersed shockwave + scalloped wet-paint ripple corona
  * fired on every matched gate crossing in carnival mode.
  * `crBurst` = (progress 0..1, maxRadius, intensity, activeFlag).
  */
@@ -567,7 +567,7 @@ void main() {
 }`;
 
 /**
- * 6.4.1 Single-draw GPU-animated bouncing glossy 3D paint droplets exploding radially from matched gates with
+ * 6.4.2 Single-draw GPU-animated bouncing glossy 3D paint droplets exploding radially from matched gates with
  * multi-bounce elastic gravity arcs off the deck plane + velocity squash-and-stretch + clearcoat wet specular.
  * `tone` attribute encodes `(azimuthRad, radialSpeed, launchVelY)` per droplet; `uv.x` = radius scale, `uv.y` = delay/seed.
  * `crDrop` = (ageSec, durationSec, gravity, activeFlag).

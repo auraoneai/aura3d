@@ -106,7 +106,7 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
 9. Runtime evidence: pause, step one frame, then `game.evidence` over input,
    bodies, events, HUD, and look state — see `aura3d-evidence-review` (one link).
 10. Build the shell from the kits, not by hand: `@aura3d/engine/game` (HUD, touch, session, sound, plus 1-line deterministic `game.record()` / `game.replay()`), `installQaHooks` + `createFixedStepLoop`, `createHotState` / `preserveHotState` (zero-reset Vite HMR), `createPresentationMode` (`?present=1`), `createCueBank`, `installSafetyNet` (`?diag=1`), `createSnapshotInterpolator`, `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng`, `createFlipbookAtlas`, `createGradingLut`, `createHumanoidAnimator`, and `sky.gradient` with soft `shadow: { softness: 2 }` — [kits and hooks](references/kits-and-hooks.md).
-11. Upgrade heavy or AAA routes with 6.4.1 lazy subsystems instead of hand-rolling them:
+11. Upgrade heavy or AAA routes with 6.4.2 lazy subsystems instead of hand-rolling them:
     `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm` + `shadows.contact`,
     `renderer.virtualGeometry` (`lod.meshlets`) + `renderer.upscaler` + `renderer.residency`,
     `animation.motionMatching` + `animation.inertialization` + `animation.faceRig` + `animation.ik` / `footLock` / `springBones` / `proceduralGait` / `activeRagdoll`,

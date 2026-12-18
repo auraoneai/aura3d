@@ -112,7 +112,7 @@ const mat = {
   label: material.neon({ name: "bay label", color: "#9fdcff", emissive: "#9fdcff", emissiveIntensity: 0.55 })
 } satisfies Record<string, AuraMaterialSpec>;
 
-/** Aura3D 6.4.1 glowing reactor containment force-field behind the playfield well. */
+/** Aura3D 6.4.2 glowing reactor containment force-field behind the playfield well. */
 export const REACTOR_FORCE_FIELD = material.forceField({
   pattern: "hex",
   color: ION,
@@ -124,7 +124,7 @@ export const REACTOR_FORCE_FIELD = material.forceField({
   rippleDuration: 0.7
 });
 
-/** Aura3D 6.4.1 `material.lavaCrust` — molten containment ring crowning the reactor core vessel. */
+/** Aura3D 6.4.2 `material.lavaCrust` — molten containment ring crowning the reactor core vessel. */
 const REACTOR_LAVA_CRUST = material.lavaCrust({
   flowSpeed: 0.72,
   crustRatio: 0.44,
@@ -132,7 +132,7 @@ const REACTOR_LAVA_CRUST = material.lavaCrust({
   scale: 3.6
 });
 
-/** Aura3D 6.4.1 `material.iceCrystal` — cryo-coolant crystal cells flanking the reactor chamber. */
+/** Aura3D 6.4.2 `material.iceCrystal` — cryo-coolant crystal cells flanking the reactor chamber. */
 const REACTOR_CRYO_CRYSTAL = material.iceCrystal({
   crackDepth: 0.65,
   frostAmount: 0.36,
@@ -141,7 +141,7 @@ const REACTOR_CRYO_CRYSTAL = material.iceCrystal({
   ior: 1.31
 });
 
-/** Aura3D 6.4.1 `material.bioluminescent` — pulsing coolant conduits feeding the reactor frame. */
+/** Aura3D 6.4.2 `material.bioluminescent` — pulsing coolant conduits feeding the reactor frame. */
 const REACTOR_COOLANT_CONDUIT = material.bioluminescent({
   pulseHz: 0.85,
   veinColor: "#36e2ff",
@@ -150,7 +150,7 @@ const REACTOR_COOLANT_CONDUIT = material.bioluminescent({
   scale: 3.4
 });
 
-/** Aura3D 6.4.1 `material.dissolve` — glowing edge-burn dissolve sweep driven by line-clear flash progress. */
+/** Aura3D 6.4.2 `material.dissolve` — glowing edge-burn dissolve sweep driven by line-clear flash progress. */
 const REACTOR_LINE_DISSOLVE = material.dissolve({
   progress: 0.99,
   mode: "vertical",
@@ -162,7 +162,7 @@ const REACTOR_LINE_DISSOLVE = material.dissolve({
   verticalRange: [-1.0, 1.0]
 });
 
-/** Aura3D 6.4.1 `text.gpu` — live GPU Slug/MSDF layout backing the forward-facing 3D reactor status readout. */
+/** Aura3D 6.4.2 `text.gpu` — live GPU Slug/MSDF layout backing the forward-facing 3D reactor status readout. */
 export const REACTOR_STATUS_GPU_TEXT = text.gpu({
   content: "CORE 00-24 L1",
   backend: "slug",
@@ -216,7 +216,7 @@ function buildContainmentRingGeometry(majorR = 0.56, minorR = 0.085, radialSegs 
   });
 }
 
-/** Aura3D 6.4.1 `lod.meshlets` — Cluster LOD DAG reactor containment ring mounted directly around the core vessel. */
+/** Aura3D 6.4.2 `lod.meshlets` — Cluster LOD DAG reactor containment ring mounted directly around the core vessel. */
 export const REACTOR_CONTAINMENT_MESHLETS = lod.meshlets(buildContainmentRingGeometry(), {
   name: "reactor-containment-meshlets",
   material: REACTOR_LAVA_CRUST,
@@ -225,7 +225,7 @@ export const REACTOR_CONTAINMENT_MESHLETS = lod.meshlets(buildContainmentRingGeo
   receiveShadow: true
 });
 
-/** Aura3D 6.4.1 refractive shockwave ring fired on every line clear. */
+/** Aura3D 6.4.2 refractive shockwave ring fired on every line clear. */
 export const REACTOR_LINE_SHOCKWAVE = effects.shockwave({
   name: "reactor-v64-shockwave",
   origin: [0, -500, 0],
@@ -343,9 +343,9 @@ function housing(side: -1 | 1): AuraNodeInput[] {
   ];
   nodes.push(
     group(`coil stack ${id}`, coilChildren, { position: [x, top + 0.2, HOUSING_Z] }).runtime(game.runtimeNode(`coil-${id}`, { tags: ["coil", "sim-driven"] })),
-    // Aura3D 6.4.1 `material.bioluminescent` — pulsing vertical coolant conduit running along the inner flank of each housing
+    // Aura3D 6.4.2 `material.bioluminescent` — pulsing vertical coolant conduit running along the inner flank of each housing
     cyl(`housing ${id} coolant conduit`, 0.11, 3.1, REACTOR_COOLANT_CONDUIT, [x - side * 0.86, bodyY + 0.08, HOUSING_Z + 0.08], false),
-    // Aura3D 6.4.1 `material.iceCrystal` — flanking cryo-coolant crystal cell seated beside the reactor chamber below the side bays
+    // Aura3D 6.4.2 `material.iceCrystal` — flanking cryo-coolant crystal cell seated beside the reactor chamber below the side bays
     cyl(`cryo cell ${id} pedestal`, 0.44, 0.22, mat.gunmetal, [side * 2.12, floorY + 0.11, -0.45], false),
     primitives.cylinder({
       name: `cryo cell ${id} crystal`,
@@ -380,12 +380,12 @@ function coreVessel(): AuraNodeInput[] {
   return [
     cyl("core cradle", 0.96, 0.12, mat.gunmetal, [cx, cy - 0.46, cz]),
     cyl("core cradle collar", 0.6, 0.1, mat.titanium, [cx, cy - 0.38, cz]),
-    // Aura3D 6.4.1 `material.bioluminescent` — pulsing bioluminescent coolant conduits feeding the reactor core
+    // Aura3D 6.4.2 `material.bioluminescent` — pulsing bioluminescent coolant conduits feeding the reactor core
     cyl("core conduit left", 0.08, 0.52, REACTOR_COOLANT_CONDUIT, [cx - 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
     cyl("core conduit right", 0.08, 0.52, REACTOR_COOLANT_CONDUIT, [cx + 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
-    // Aura3D 6.4.1 `material.lavaCrust` — glowing molten containment ring seated around the core vessel base
+    // Aura3D 6.4.2 `material.lavaCrust` — glowing molten containment ring seated around the core vessel base
     ring("core molten containment ring", 1.12, REACTOR_LAVA_CRUST, [cx, cy - 0.22, cz], [Math.PI / 2, 0, 0], 0.08),
-    // Aura3D 6.4.1 `text.gpu` + forward-facing SDF `text3D` — live reactor core status readout facing the camera
+    // Aura3D 6.4.2 `text.gpu` + forward-facing SDF `text3D` — live reactor core status readout facing the camera
     text3D(REACTOR_STATUS_GPU_TEXT.layout.content, {
       name: REACTOR_STATUS_TEXT_NODE,
       backend: "sdf",
@@ -484,7 +484,7 @@ function deckAndWall(): AuraNodeInput[] {
     box("bay wall", [17, 9.5, 0.2], mat.wall, [0, 1.3, -3.05]),
     ribs,
     wallLights,
-    // Aura3D 6.4.1 glowing containment force-field wall backing the reactor playfield well.
+    // Aura3D 6.4.2 glowing containment force-field wall backing the reactor playfield well.
     primitives.plane({ name: "reactor containment field", material: REACTOR_FORCE_FIELD, castShadow: false, receiveShadow: false })
       .position(0, boardCenterY, -0.44)
       .rotate(Math.PI / 2, 0, 0)
@@ -725,7 +725,7 @@ export function flashNodes(): AuraNodeInput[] {
         .scale([wellWidth, cellSize * 0.96, 0.05])
         .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
     ),
-    // Aura3D 6.4.1 `material.dissolve` — glowing vertical edge-burn dissolve sweep synced to line-clear flash progress
+    // Aura3D 6.4.2 `material.dissolve` — glowing vertical edge-burn dissolve sweep synced to line-clear flash progress
     primitives.plane({ name: REACTOR_DISSOLVE_SWEEP_NODE, material: REACTOR_LINE_DISSOLVE, castShadow: false, receiveShadow: false })
       .position(0, -50, 0.26)
       .rotate(Math.PI / 2, 0, 0)
@@ -747,7 +747,7 @@ export function flashNodes(): AuraNodeInput[] {
       .rotate(Math.PI / 2, 0, 0)
       .scale([0.01, 1, 0.01])
       .runtime(game.runtimeNode("shockwave", { tags: ["flash", "runtime"] })),
-    // Aura3D 6.4.1 refractive shockwave ring for line-clear discharges.
+    // Aura3D 6.4.2 refractive shockwave ring for line-clear discharges.
     (() => {
       const shockNode = REACTOR_LINE_SHOCKWAVE.toJSON();
       const swU = REACTOR_LINE_SHOCKWAVE.shockwave.getUniforms();

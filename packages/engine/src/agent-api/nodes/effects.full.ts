@@ -1,6 +1,6 @@
-// Aura3D 6.4.1 full public `effects` namespace.
+// Aura3D 6.4.2 full public `effects` namespace.
 // Keeps `effects.composite.ts` lean for internal engine callers (`looks.ts`, `prefabs/`, `game/runtime.ts`)
-// so starter templates like `mini-game` do not pay for unused 6.4.1 shader packs.
+// so starter templates like `mini-game` do not pay for unused 6.4.2 shader packs.
 
 import { effects as baseEffects } from "./effects.composite.js";
 import type { AuraFogVolumeOptions } from "./effects.js";

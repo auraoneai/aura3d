@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-20) — `@aura3d/mcp` `reference_grid` visual proportion tool.
+ * Aura3D 6.4.2 (WP-20) — `@aura3d/mcp` `reference_grid` visual proportion tool.
  *
  * Overlays calibrated X/Y/Z metric grid lines, tick labels, optional vanishing-point
  * perspective rays, and silhouette proportion bounds onto any concept PNG or blueprint canvas

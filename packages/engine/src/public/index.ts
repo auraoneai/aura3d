@@ -317,7 +317,7 @@ export { defineStage } from "./defineStage.js";
 
 export { rippleMaterial, skyDomeMaterial } from "./fullSurface.js";
 
-// Aura3D 6.4.1 — Unified top-level leaf namespaces (exported directly from clean leaves so minimal cube adds 0 B).
+// Aura3D 6.4.2 — Unified top-level leaf namespaces (exported directly from clean leaves so minimal cube adds 0 B).
 export { animation } from "../agent-api/nodes/animation.js";
 export { splats } from "../agent-api/nodes/splats.js";
 export { lod } from "../agent-api/nodes/lod.js";

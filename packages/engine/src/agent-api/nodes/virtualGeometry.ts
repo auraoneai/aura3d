@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — UE5 Pillar 1 Public Pure Scene Builders:
+ * Aura3D 6.4.2 — UE5 Pillar 1 Public Pure Scene Builders:
  *  - `rendererVirtualGeometry` (`renderer.virtualGeometry`)
  *  - `lodMeshlets` (`lod.meshlets`)
  *

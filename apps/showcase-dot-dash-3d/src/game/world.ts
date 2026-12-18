@@ -187,7 +187,7 @@ const pad = (n: number) => Array.from({ length: n }, () => ({ position: [0, -999
 // ---------------------------------------------------------------------------
 const SPARK_POOL_SIZE = 6;
 
-/** Aura3D 6.4.1 refractive shockwave ring triggered on power-pellet pickups (zero idle floor clutter). */
+/** Aura3D 6.4.2 refractive shockwave ring triggered on power-pellet pickups (zero idle floor clutter). */
 const powerPelletShockwave = effects.shockwave({
   name: "dotdash-power-shockwave",
   origin: [0, -500, 0],
@@ -203,7 +203,7 @@ let powerShockActive = false;
 let prevOrbsMaze: MazeId | null = null;
 let prevOrbsState: boolean[] = [];
 
-/** Aura3D 6.4.1 GPU Slug layout controller for the forward-facing 3D maze score/stage sign. */
+/** Aura3D 6.4.2 GPU Slug layout controller for the forward-facing 3D maze score/stage sign. */
 const dotDashGpuSign = text.gpu({
   content: "STAGE 1  SCORE 00000",
   backend: "slug",
@@ -279,7 +279,7 @@ export function buildScene(): unknown {
         .position(0, -999, 0)
         .runtime(game.runtimeNode(`meshy-cell-${i}`))
     ),
-    // Aura3D 6.4.1 material.bioluminescent — high-contrast pulsing energy power-pellet cores
+    // Aura3D 6.4.2 material.bioluminescent — high-contrast pulsing energy power-pellet cores
     ...Array.from({ length: 4 }, (_, i) =>
       primitives.sphere({
         name: `bio-power-pellet-${i}`,
@@ -298,7 +298,7 @@ export function buildScene(): unknown {
         .position(0, -999, 0)
         .runtime(game.runtimeNode(`bio-power-pellet-${i}`))
     ),
-    // Aura3D 6.4.1 material.slimeGel — translucent bouncy plasma aura crests on each active sentry
+    // Aura3D 6.4.2 material.slimeGel — translucent bouncy plasma aura crests on each active sentry
     ...(["blitz", "sly", "flick", "dim"] as const).map((gid) =>
       primitives.sphere({
         name: `slime-sentry-aura-${gid}`,
@@ -319,7 +319,7 @@ export function buildScene(): unknown {
     model(MESHY_ASSETS.gcGemCache, { name: "meshy-bonus", targetMaxDimension: 1.05, role: "setDressing", castShadow: true, receiveShadow: true })
       .position(0, -999, 0)
       .runtime(game.runtimeNode("meshy-bonus")),
-    // Aura3D 6.4.1 material.gemstone — dispersive faceted bonus fruit crystal & marquee cabinet finials
+    // Aura3D 6.4.2 material.gemstone — dispersive faceted bonus fruit crystal & marquee cabinet finials
     primitives.polyhedron({
       name: "bonus-gemstone",
       params: { variant: "octahedron", radius: 0.44, detail: 0 },
@@ -427,7 +427,7 @@ export function buildScene(): unknown {
         position: [0, -999, 0]
       }).runtime(game.runtimeNode(`spark-burst-${i}`))
     ),
-    // Aura3D 6.4.1 refractive shockwave ring for power-pellet pickups (pre-expired, zero idle floor clutter).
+    // Aura3D 6.4.2 refractive shockwave ring for power-pellet pickups (pre-expired, zero idle floor clutter).
     (() => {
       const shockNode = powerPelletShockwave.toJSON();
       const swU = powerPelletShockwave.shockwave.getUniforms();
@@ -448,7 +448,7 @@ export function buildScene(): unknown {
     })()
   ]);
 
-  // Aura3D 6.4.1 "DOT DASH" neon arcade marquee mounted cleanly OUTSIDE the north outer maze perimeter wall.
+  // Aura3D 6.4.2 "DOT DASH" neon arcade marquee mounted cleanly OUTSIDE the north outer maze perimeter wall.
   s.add(
     prefabs.neonSign({
       id: "dotdash-arcade-marquee",
@@ -464,7 +464,7 @@ export function buildScene(): unknown {
       seed: 6481
     }).position(0, 1.35, -13.15).rotate(-0.62, 0, 0)
   );
-  // Aura3D 6.4.1 forward-facing SDF 3D stage/score sign backed by `dotDashGpuSign` (`text.gpu` + `reshape()`).
+  // Aura3D 6.4.2 forward-facing SDF 3D stage/score sign backed by `dotDashGpuSign` (`text.gpu` + `reshape()`).
   s.add(
     text3D(dotDashGpuSign.layout.content, {
       name: "dotdash-stage-sign",

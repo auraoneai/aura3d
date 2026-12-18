@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Parallel Graph-Colored GPU Augmented Vertex Block Descent (GPU AVBD) Solver.
+ * Aura3D 6.4.2 — Parallel Graph-Colored GPU Augmented Vertex Block Descent (GPU AVBD) Solver.
  *
  * Seamlessly upgrades `AvbdStructureSolver` (`packages/physics/src/destruction/AvbdDestruction.ts`)
  * for massively parallel WebGPU compute execution:

@@ -399,7 +399,7 @@ export function buildWorld(_options: WorldOptions): World {
     );
   };
 
-  /* 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) + synthwave stage dome + v6.4.1 concert aurora & neon stage marquees */
+  /* 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) + synthwave stage dome + v6.4.2 concert aurora & neon stage marquees */
   builder.add(
     sky.gradient({
       name: "bh-gradient-sky",
@@ -452,7 +452,7 @@ export function buildWorld(_options: WorldOptions): World {
       seed: 6492
     }).position(0, 6.3, -26)
   );
-  // Aura3D 6.4.1 `text.gpu` + forward-facing SDF `text3D` — live 3D combo/BPM readout facing the chase camera
+  // Aura3D 6.4.2 `text.gpu` + forward-facing SDF `text3D` — live 3D combo/BPM readout facing the chase camera
   const comboGpuText = text.gpu({
     content: "132 BPM - 1X",
     backend: "slug",
@@ -531,12 +531,12 @@ export function buildWorld(_options: WorldOptions): World {
   addCustom("girder", translateBox(ROAD_WIDTH + 0.72, 0.56, trackLen, -0.6, 18 - trackLen / 2), stageLitSpec({ base: linear("#11152b"), haze: HAZE, toneless: true }));
   addCustom("underglow", translateBox(ROAD_WIDTH + 0.80, 0.07, trackLen, -0.42, 18 - trackLen / 2), stageLitSpec({ base: [0, 0, 0], haze: HAZE, emissive: linear("#00f2ff"), toneless: true }));
 
-  /* Wet dark-glass Acrylic equalizer deck + GPU-instanced multi-hue side rails (`instances.custom`) + Aura3D 6.4.1 bioluminescent rails, iridescent bubbles & gel bounce pads */
+  /* Wet dark-glass Acrylic equalizer deck + GPU-instanced multi-hue side rails (`instances.custom`) + Aura3D 6.4.2 bioluminescent rails, iridescent bubbles & gel bounce pads */
   const deckZ = 19 - trackLen / 2;
   addCustom("deck", translateBox(ROAD_WIDTH, 0.3, trackLen, -0.15, deckZ), deckSpec());
   builder.add(buildRunwayRailsNode(ROAD_WIDTH, trackLen, deckZ));
 
-  // Aura3D 6.4.1 `material.bioluminescent` — pulsing 132 BPM (2.2 Hz) stage energy rails flanking the runway
+  // Aura3D 6.4.2 `material.bioluminescent` — pulsing 132 BPM (2.2 Hz) stage energy rails flanking the runway
   const bioRailMat = material.bioluminescent({
     pulseHz: 2.2,
     veinColor: "#00f2ff",
@@ -553,7 +553,7 @@ export function buildWorld(_options: WorldOptions): World {
     ]).runtime({ id: "bh-bio-rails" })
   );
 
-  // Aura3D 6.4.1 `material.soapBubble` — iridescent beat-sync floating orbs flanking the rhythm runway
+  // Aura3D 6.4.2 `material.soapBubble` — iridescent beat-sync floating orbs flanking the rhythm runway
   const bubbleOrbMat = material.soapBubble({
     filmThicknessNm: [280, 760],
     swirlSpeed: 1.4,
@@ -579,7 +579,7 @@ export function buildWorld(_options: WorldOptions): World {
     }).runtime({ id: "bh-beat-bubbles" })
   );
 
-  // Aura3D 6.4.1 `material.slimeGel` — bouncy translucent gel rhythm landing pads across all three judgement lanes
+  // Aura3D 6.4.2 `material.slimeGel` — bouncy translucent gel rhythm landing pads across all three judgement lanes
   const gelPadMat = material.slimeGel({
     wobble: 0.55,
     color: "#3ef2ff",
@@ -948,7 +948,7 @@ export function buildWorld(_options: WorldOptions): World {
   const particles = new Batch(sphereMesh(0.09, 4, 3), CONFIG.POOL_PARTICLES, [1, 1, 1], CORRIDOR_BOUNDS);
   addBatchCustom("particles", particles, toonSpec([1, 1, 1], undefined, [0, 0, 0], true));
 
-  // Aura3D 6.4.1 refractive shockwave ring for rhythm hits, perfect clears & beat drops.
+  // Aura3D 6.4.2 refractive shockwave ring for rhythm hits, perfect clears & beat drops.
   const rhythmShockwave = effects.shockwave({
     name: "bh-rhythm-shockwave",
     origin: [0, -500, 0],
@@ -1195,7 +1195,7 @@ export function buildWorld(_options: WorldOptions): World {
         node("beat-pad-lacquer").setScale([1 + 0.02 * pulse, 1 + 0.45 * pulse + 0.25 * fftBands[1], 1]);
         node("beat-threshold-gate").setScale([1, 1 + 0.032 * pulse + 0.025 * fftBands[0], 1]);
         node("rails").setScale([1, 1 + 0.08 * pulse + 0.06 * fftBands[2], 1]);
-        // Aura3D 6.4.1 bioluminescent stage rails, iridescent beat bubbles, bouncy gel pads & GPU combo/BPM readout
+        // Aura3D 6.4.2 bioluminescent stage rails, iridescent beat bubbles, bouncy gel pads & GPU combo/BPM readout
         node("bh-bio-rails").setScale([1, 1 + 0.22 * pulse + 0.16 * fftBands[1], 1]);
         const bubbleBob = reduced ? 0 : Math.sin(beatPhase * Math.PI) * 0.24;
         const bubbleScale = reduced ? 1 : 1 + 0.08 * pulse + 0.06 * fftBands[3];

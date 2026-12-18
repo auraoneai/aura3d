@@ -19,7 +19,13 @@ function docShot(
   subject: Vec3,
   from: Vec3,
   to: Vec3,
-  opts?: { readonly chapterTitle?: string; readonly fovFrom?: number; readonly fovTo?: number }
+  opts?: {
+    readonly chapterTitle?: string;
+    readonly fovFrom?: number;
+    readonly fovTo?: number;
+    readonly lookAtFrom?: Vec3;
+    readonly lookAtTo?: Vec3;
+  }
 ): ShotSpec {
   return {
     shotId,
@@ -32,8 +38,8 @@ function docShot(
     cameraRail: {
       from,
       to,
-      lookAtFrom: subject,
-      lookAtTo: subject,
+      lookAtFrom: opts?.lookAtFrom ?? subject,
+      lookAtTo: opts?.lookAtTo ?? opts?.lookAtFrom ?? subject,
       fovFrom: opts?.fovFrom ?? 44,
       fovTo: opts?.fovTo ?? 40,
       ease: "smoothstep"
@@ -74,8 +80,14 @@ export const pilotSaturnEarthDocDocument: EpisodeDocument = {
   },
   walkableBounds: cosmicTemplate.walkableBounds,
   shots: [
-    // Chapter 1: 0–36s — A Ringed Sky (ground-to-orbit ascent)
-    docShot("se-01-open", "establishing", 0, 7, [0, 1.35, -3.5], [0, 1.6, 10.2], [0, 1.9, 7.6], { chapterTitle: "A Ringed Sky", fovFrom: 48, fovTo: 42 }),
+    // Chapter 1: 0–36s — A Ringed Sky (bold ~1.35x upper-right Earth+rings framing, clean lower-left typography safe zone)
+    docShot("se-01-open", "establishing", 0, 7, [-1.18, 0.26, -3.5], [-1.18, 1.08, 7.85], [-0.88, 1.44, 6.35], {
+      chapterTitle: "A Ringed Sky",
+      fovFrom: 44,
+      fovTo: 40,
+      lookAtFrom: [-1.18, 0.26, -3.5],
+      lookAtTo: [-0.82, 0.62, -3.5]
+    }),
     docShot("se-02-ascent", "crane", 7, 14, [0.4, 1.4, -3.5], [-4.4, 0.4, 6.2], [-2.2, 2.8, 5.4]),
     docShot("se-03-equator-arc", "tracking", 14, 21, [0, 1.35, -3.5], [-1.8, 1.5, 4.4], [1.6, 1.7, 4.2]),
     docShot("se-04-ice-glint", "close-up", 21, 28, [1.2, 1.4, -3.5], [3.6, 2.2, 2.8], [2.2, 1.9, 1.5]),
@@ -142,7 +154,7 @@ export const pilotSaturnEarthDocDocument: EpisodeDocument = {
     wordHighlightCaptions: false,
     transitionStyle: "onetake-carry",
     overlays: [
-      { id: "se-ov-title", startSec: 0, endSec: 5.5, kind: "title", headline: "EARTH WITH SATURN'S RINGS", subtext: "3D Orbital & Climate Simulation", position: "center" },
+      { id: "se-ov-title", startSec: 0, endSec: 5.5, kind: "title", headline: "EARTH WITH SATURN'S RINGS", subtext: "3D Orbital & Climate Simulation", position: "bottom-left" },
       { id: "se-ov-ch1", startSec: 6.0, endSec: 11.0, kind: "chapter", headline: "01 — A RINGED SKY", subtext: "Ground-to-Orbit Perspective", position: "bottom-left" },
       { id: "se-ov-ch2", startSec: 36.0, endSec: 41.0, kind: "chapter", headline: "02 — THE ROCHE LIMIT", subtext: "Where Gravity Shatters Moons", position: "bottom-left" },
       { id: "se-ov-roche", startSec: 42.0, endSec: 50.0, kind: "metric", headline: "EARTH ROCHE LIMIT", metricValue: "~9,500 KM", position: "top-right" },

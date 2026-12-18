@@ -1,5 +1,5 @@
 /**
- * Bunker Zero — 6.4.1 Visual Reinvention Module.
+ * Bunker Zero — 6.4.2 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) tactical bunker upgrades:
  * - Damp specular textured concrete floor catching real pools & wet reflections of overhead fluorescent tubes
@@ -760,7 +760,7 @@ export class BunkerImpactMarkPool {
 export const BZ_CELL_METRES = CELL;
 
 /* ========================================================================== */
-/* 5. Aura3D 6.4.1 Blast Shockwaves (`effects.shockwave`)                     */
+/* 5. Aura3D 6.4.2 Blast Shockwaves (`effects.shockwave`)                     */
 /* ========================================================================== */
 
 export const BZ_SHOCKWAVE_SLOTS = 2;
@@ -860,7 +860,7 @@ export class BunkerBlastShockwavePool {
 }
 
 /* ========================================================================== */
-/* 6. Aura3D 6.4.1 Tactical Bunker Monitors (`material.ledBillboard`)         */
+/* 6. Aura3D 6.4.2 Tactical Bunker Monitors (`material.ledBillboard`)         */
 /* ========================================================================== */
 
 export interface TacticalMonitorPlacement {
@@ -872,7 +872,7 @@ export interface TacticalMonitorPlacement {
 
 /**
  * Builds non-instanced tactical bunker wall displays & command-console monitors
- * powered by Aura3D 6.4.1 `material.ledBillboard`.
+ * powered by Aura3D 6.4.2 `material.ledBillboard`.
  */
 export function buildTacticalLedDisplayNodes(
   slot: number,
@@ -949,7 +949,7 @@ export function buildTacticalLedDisplayNodes(
 }
 
 /* ========================================================================== */
-/* 7. Aura3D 6.4.1 Battle-Scarred Armor Cover (`material.chippedPaint`)       */
+/* 7. Aura3D 6.4.2 Battle-Scarred Armor Cover (`material.chippedPaint`)       */
 /* ========================================================================== */
 
 function appendUvBox(
@@ -1000,7 +1000,7 @@ function appendUvBox(
 
 /**
  * Single merged draw call per floor of battle-scarred armored bunker barricade plates &
- * cover column blast aprons shaded with Aura3D 6.4.1 `material.chippedPaint`.
+ * cover column blast aprons shaded with Aura3D 6.4.2 `material.chippedPaint`.
  */
 export function buildBattleScarredArmorPlatingNode(
   slot: number,

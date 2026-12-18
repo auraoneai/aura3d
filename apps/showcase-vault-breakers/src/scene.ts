@@ -224,7 +224,7 @@ const BUMPER_TITANIUM = material.anodizedTitanium({ name: "bumper anodized titan
 const VAULT_STEEL = material.turnedMetal({ name: "vault door steel", color: "#8a929f", roughness: 0.28 });
 /** Plain spec (no preset defaults) so `metallic` reaches the imported strongroom material. */
 const STRONGROOM_STEEL: AuraMaterialSpec = { name: "strongroom satin steel", color: "#9aa2ae", metallic: 0.9, roughness: 0.38, clearcoat: 0 };
-/** Aura3D 6.4.1 weathered chipped paint over primer & bare steel for heavy vault jambs and armor plates. */
+/** Aura3D 6.4.2 weathered chipped paint over primer & bare steel for heavy vault jambs and armor plates. */
 const VAULT_STEEL_DARK = material.chippedPaint({
   baseColor: "#25303b",
   primerColor: "#6d665a",
@@ -235,7 +235,7 @@ const VAULT_STEEL_DARK = material.chippedPaint({
   coatRoughness: 0.32,
   metalRoughness: 0.26
 });
-/** Aura3D 6.4.1 animated hex energy containment barrier across the vault mouth (drops on breach). */
+/** Aura3D 6.4.2 animated hex energy containment barrier across the vault mouth (drops on breach). */
 export const VAULT_FORCE_FIELD = material.forceField({
   pattern: "hex",
   color: "#38e1ff",
@@ -246,7 +246,7 @@ export const VAULT_FORCE_FIELD = material.forceField({
   rippleSpeed: 6.5,
   rippleDuration: 0.65
 });
-/** Aura3D 6.4.1 `material.dissolve` — dynamic security shield dissolve layer driven by bank clears, bumper strikes & vault breach. */
+/** Aura3D 6.4.2 `material.dissolve` — dynamic security shield dissolve layer driven by bank clears, bumper strikes & vault breach. */
 export const VAULT_SECURITY_DISSOLVE = material.dissolve({
   progress: 0.08,
   mode: "noise",
@@ -256,14 +256,14 @@ export const VAULT_SECURITY_DISSOLVE = material.dissolve({
   emberIntensity: 4.8,
   noiseScale: 5.2
 });
-/** Aura3D 6.4.1 `material.lavaCrust` — molten thermal-lance scorch channels framing the breached vault frame. */
+/** Aura3D 6.4.2 `material.lavaCrust` — molten thermal-lance scorch channels framing the breached vault frame. */
 const VAULT_THERMAL_LANCE_SCORCH = material.lavaCrust({
   flowSpeed: 0.52,
   crustRatio: 0.5,
   temperatureK: 1580,
   scale: 3.8
 });
-/** Aura3D 6.4.1 `material.gemstone` — glittering heist diamonds, rubies & emeralds stockpiled inside the vault chamber. */
+/** Aura3D 6.4.2 `material.gemstone` — glittering heist diamonds, rubies & emeralds stockpiled inside the vault chamber. */
 const VAULT_HEIST_DIAMOND = material.gemstone({
   preset: "diamond",
   bounces: 5,
@@ -285,7 +285,7 @@ const VAULT_HEIST_EMERALD = material.gemstone({
   dispersion: 0.026,
   spectralBands: 3
 });
-/** Aura3D 6.4.1 `material.blueprintWireframe` — anti-aliased holographic bank-vault schematic overlay (mounted on barycentric geometry; GLSL attribute aligned with `attributes.barycentric` for both WebGL2 & WebGPU `@location(3)`). */
+/** Aura3D 6.4.2 `material.blueprintWireframe` — anti-aliased holographic bank-vault schematic overlay (mounted on barycentric geometry; GLSL attribute aligned with `attributes.barycentric` for both WebGL2 & WebGPU `@location(3)`). */
 const rawVaultBlueprint = material.blueprintWireframe({
   lineColor: "#38e1ff",
   fillColor: "#061b30",
@@ -308,7 +308,7 @@ const VAULT_BLUEPRINT_WIREFRAME: AuraMaterialSpec =
         }
       }
     : rawVaultBlueprint;
-/** Aura3D 6.4.1 `text.gpu` — live GPU Slug/MSDF layout backing the forward-facing 3D vault multiplier sign. */
+/** Aura3D 6.4.2 `text.gpu` — live GPU Slug/MSDF layout backing the forward-facing 3D vault multiplier sign. */
 export const VAULT_MULTIPLIER_GPU_TEXT = text.gpu({
   content: "VAULT 1X",
   backend: "slug",
@@ -380,7 +380,7 @@ function buildBarycentricVaultSchematicGeometry() {
   });
 }
 
-/** Aura3D 6.4.1 `splats.sdfPixelDiorama` — bakes a holographic vault diamond SDF sculpture and materializes its cloud into crisp instanced pixel blocks (WebGPU + WebGL2 safe). */
+/** Aura3D 6.4.2 `splats.sdfPixelDiorama` — bakes a holographic vault diamond SDF sculpture and materializes its cloud into crisp instanced pixel blocks (WebGPU + WebGL2 safe). */
 function buildVaultSdfDiamondDioramaNode(position: readonly [number, number, number]): AuraNodeInput {
   const diamondSdf = splats.union([
     splats.smoothUnion(0.08, [
@@ -431,7 +431,7 @@ function buildVaultSdfDiamondDioramaNode(position: readonly [number, number, num
     .runtime(game.runtimeNode(VAULT_SDF_DIORAMA_NODE, { tags: ["vault-fx"] }))
     .toJSON();
 }
-/** Aura3D 6.4.1 tactical LED console billboards flanking the vault backbox wings. */
+/** Aura3D 6.4.2 tactical LED console billboards flanking the vault backbox wings. */
 const VAULT_CONSOLE_LED_LEFT = material.ledBillboard({
   scanlines: 0.38,
   pixelPitch: 5.5,
@@ -448,7 +448,7 @@ const VAULT_CONSOLE_LED_RIGHT = material.ledBillboard({
   accentColor: "#ff3df0",
   seed: 6462
 });
-/** Aura3D 6.4.1 refractive shockwave builder for vault breaches, bank clears, and bumper impacts. */
+/** Aura3D 6.4.2 refractive shockwave builder for vault breaches, bank clears, and bumper impacts. */
 export const VAULT_BREACH_SHOCKWAVE = effects.shockwave({
   name: "vault-breach-shockwave",
   origin: [0, -500, 0],
@@ -933,32 +933,32 @@ function vaultFrameNodes(): AuraNodeInput[] {
   out.push(
     box("vault-arch-crown", VAULT_BRASS_RAIL, VAULT_ARCH_CROWN.at, VAULT_ARCH_CROWN.size),
     lamp("box", "vault-portal-trim", VAULT_PORTAL_NEON, VAULT_PORTAL_TRIM.at, VAULT_PORTAL_TRIM.size),
-    // Aura3D 6.4.1 animated vault energy containment barrier across the vault mouth (hidden once breached).
+    // Aura3D 6.4.2 animated vault energy containment barrier across the vault mouth (hidden once breached).
     primitives.plane({ name: "vault-laser-barrier", material: VAULT_FORCE_FIELD, castShadow: false, receiveShadow: false })
       .position(0, y + 0.3, -3.26)
       .rotate(Math.PI / 2, 0, 0)
       .scale([0.92, 1, 0.5])
       .runtime(game.runtimeNode("vault-laser-barrier", { tags: ["vault-fx"] }))
       .toJSON(),
-    // Aura3D 6.4.1 `material.dissolve` — glowing security shield burn layer driven by vault breach & bumper hits
+    // Aura3D 6.4.2 `material.dissolve` — glowing security shield burn layer driven by vault breach & bumper hits
     primitives.plane({ name: VAULT_DISSOLVE_SHIELD_NODE, material: VAULT_SECURITY_DISSOLVE, castShadow: false, receiveShadow: false })
       .position(0, y + 0.28, -3.29)
       .rotate(Math.PI / 2, 0, 0)
       .scale([0.84, 1, 0.44])
       .runtime(game.runtimeNode(VAULT_DISSOLVE_SHIELD_NODE, { tags: ["vault-fx"] }))
       .toJSON(),
-    // Aura3D 6.4.1 `material.lavaCrust` — molten thermal-lance scorch cut seams inside the steel vault jambs & threshold
+    // Aura3D 6.4.2 `material.lavaCrust` — molten thermal-lance scorch cut seams inside the steel vault jambs & threshold
     box("vault-thermal-lance-left", VAULT_THERMAL_LANCE_SCORCH, [-0.295, y + 0.27, -3.34], [0.045, 0.48, 0.14], 0, false),
     box("vault-thermal-lance-right", VAULT_THERMAL_LANCE_SCORCH, [0.295, y + 0.27, -3.34], [0.045, 0.48, 0.14], 0, false),
     box("vault-thermal-lance-sill", VAULT_THERMAL_LANCE_SCORCH, [0, y + 0.012, -3.36], [0.64, 0.022, 0.14], 0, false),
-    // Aura3D 6.4.1 `material.gemstone` — glittering heist diamonds, rubies & emeralds inside the vault chamber flanking the gold bars
+    // Aura3D 6.4.2 `material.gemstone` — glittering heist diamonds, rubies & emeralds inside the vault chamber flanking the gold bars
     primitives.sphere({ name: "vault-heist-diamond-center", material: VAULT_HEIST_DIAMOND, castShadow: false, receiveShadow: false, params: { widthSegments: 8, heightSegments: 6 } })
       .position(0, y + 0.21, -3.96).scale([0.14, 0.18, 0.14]).toJSON(),
     primitives.sphere({ name: "vault-heist-ruby-left", material: VAULT_HEIST_RUBY, castShadow: false, receiveShadow: false, params: { widthSegments: 8, heightSegments: 6 } })
       .position(-0.21, y + 0.13, -3.86).scale([0.12, 0.14, 0.12]).toJSON(),
     primitives.sphere({ name: "vault-heist-emerald-right", material: VAULT_HEIST_EMERALD, castShadow: false, receiveShadow: false, params: { widthSegments: 8, heightSegments: 6 } })
       .position(0.21, y + 0.13, -3.86).scale([0.12, 0.14, 0.12]).toJSON(),
-    // Aura3D 6.4.1 `text.gpu` + forward-facing SDF `text3D` — live 3D vault multiplier display above the vault back rail
+    // Aura3D 6.4.2 `text.gpu` + forward-facing SDF `text3D` — live 3D vault multiplier display above the vault back rail
     text3D(VAULT_MULTIPLIER_GPU_TEXT.layout.content, {
       name: VAULT_MULTIPLIER_TEXT_NODE,
       backend: "sdf",
@@ -973,12 +973,12 @@ function vaultFrameNodes(): AuraNodeInput[] {
       .rotate(-0.38, 0, 0)
       .runtime(game.runtimeNode(VAULT_MULTIPLIER_TEXT_NODE, { tags: ["vault-fx"] }))
       .toJSON(),
-    // Aura3D 6.4.1 tactical LED console screens mounted on the cabinet outer flanks.
+    // Aura3D 6.4.2 tactical LED console screens mounted on the cabinet outer flanks.
     primitives.plane({ name: "vault-console-left", material: VAULT_CONSOLE_LED_LEFT, castShadow: false, receiveShadow: false })
       .position(-4.85, y + 0.68, -2.5)
       .rotate(0.55, 0.14, 0)
       .scale([1.45, 1, 0.86]),
-    // Aura3D 6.4.1 `material.blueprintWireframe` — holographic bank-vault wireframe schematic floating above the left console
+    // Aura3D 6.4.2 `material.blueprintWireframe` — holographic bank-vault wireframe schematic floating above the left console
     geometry.custom(buildBarycentricVaultSchematicGeometry(), {
       name: VAULT_BLUEPRINT_NODE,
       material: VAULT_BLUEPRINT_WIREFRAME,
@@ -993,7 +993,7 @@ function vaultFrameNodes(): AuraNodeInput[] {
       .position(4.85, y + 0.68, -2.5)
       .rotate(0.55, -0.14, 0)
       .scale([1.45, 1, 0.86]),
-    // Aura3D 6.4.1 `splats.sdfPixelDiorama` — materialized holographic pixel-art vault diamond hovering above the right console
+    // Aura3D 6.4.2 `splats.sdfPixelDiorama` — materialized holographic pixel-art vault diamond hovering above the right console
     buildVaultSdfDiamondDioramaNode([4.85, y + 1.32, -2.5]),
     // Chamber floor: dark steel diamond-plate tread inside the mouth.
     box("vault-chamber-floor", VAULT_TREAD_PLATE, [0, y + 0.004, -3.66], [0.6, 0.008, 0.68], 0, false)
@@ -1225,7 +1225,7 @@ export function buildVaultScene(sim: TableSimulation) {
       .runtime(game.runtimeNode("plunger-captive-ball", { tags: ["waiting-ball"] })),
     ...sim.visuals.map(visualNode),
     ...ballDressingNodes(sim),
-    // Aura3D 6.4.1 refractive shockwave ring for vault breaches & high-energy impacts.
+    // Aura3D 6.4.2 refractive shockwave ring for vault breaches & high-energy impacts.
     (() => {
       const shockNode = VAULT_BREACH_SHOCKWAVE.toJSON();
       const swU = VAULT_BREACH_SHOCKWAVE.shockwave.getUniforms();

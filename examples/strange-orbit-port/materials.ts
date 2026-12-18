@@ -127,7 +127,7 @@ export const riderShadowSpec = (strength = 0.7): CustomSpec => ({
   blending: "normal"
 });
 
-/** 6.4.1 Translucent Saturnian planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
+/** 6.4.2 Translucent Saturnian planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
 export const planetRingSpec = (
   planetCenter: readonly [number, number, number],
   planetRadius: number,
@@ -146,7 +146,7 @@ export const planetRingSpec = (
   blending: "normal"
 });
 
-/** 6.4.1 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
+/** 6.4.2 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
 export const boostWarpSpec = (): CustomSpec => ({
   glsl: { vertex: BOOST_WARP_VERTEX, fragment: BOOST_WARP_FRAGMENT },
   wgsl: { vertex: BOOST_WARP_VERTEX_WGSL, fragment: BOOST_WARP_FRAGMENT_WGSL },
@@ -160,7 +160,7 @@ export const boostWarpSpec = (): CustomSpec => ({
   blending: "additive"
 });
 
-/** 6.4.1 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
+/** 6.4.2 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
 export const lunarDustSpec = (): CustomSpec => ({
   glsl: { vertex: LUNAR_DUST_VERTEX, fragment: LUNAR_DUST_FRAGMENT },
   wgsl: { vertex: LUNAR_DUST_VERTEX_WGSL, fragment: LUNAR_DUST_FRAGMENT_WGSL },

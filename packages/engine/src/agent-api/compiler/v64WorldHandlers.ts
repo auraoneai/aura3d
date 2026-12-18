@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Scene-Compiler Bridge Handlers for 6.4.0 Declarative World,
+ * Aura3D 6.4.2 — Scene-Compiler Bridge Handlers for 6.4.0 Declarative World,
  * Urban, Weather, and PCG Builders.
  *
  * Compiles all 11 declarative 6.4.0 node kinds (+ `"pcg"` alias for

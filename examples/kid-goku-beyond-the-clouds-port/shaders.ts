@@ -655,7 +655,7 @@ void main() {
   outColor = vec4(0.05, 0.08, 0.04, a);
 }`;
 
-/** 6.4.1 Iridescent thin-film soap-bubble sky pickup shell (Newton interference rainbow + sparkling catchlights). */
+/** 6.4.2 Iridescent thin-film soap-bubble sky pickup shell (Newton interference rainbow + sparkling catchlights). */
 export const SOAP_BUBBLE_VERTEX = /* glsl */ `
 out vec3 vLocal;
 out vec3 vN;
@@ -692,7 +692,7 @@ void main() {
   outColor = vec4(col, alpha);
 }`;
 
-/** 6.4.1 Branching storm-gate lightning arcs snapping across sanctuary gates & storm fronts. */
+/** 6.4.2 Branching storm-gate lightning arcs snapping across sanctuary gates & storm fronts. */
 export const STORM_LIGHTNING_VERTEX = /* glsl */ `
 out vec2 vBoltUv;
 out float vBoltSeed;
@@ -748,7 +748,7 @@ void main() {
   outColor = vec4(col * (1.1 + energy * 0.65), clamp(energy, 0.0, 1.0));
 }`;
 
-/** 6.4.1 Soaring sky bird flock circling high above Cumulus Dash's sunlit valley & cloud track. */
+/** 6.4.2 Soaring sky bird flock circling high above Cumulus Dash's sunlit valley & cloud track. */
 export const CUMULUS_FLOCK_VERTEX = /* glsl */ `
 out vec2 vFlockUv;
 out float vFlockLight;

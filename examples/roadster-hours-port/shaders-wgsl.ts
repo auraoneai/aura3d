@@ -842,7 +842,7 @@ export const SPRAY_FRAGMENT_WGSL = stage([], /* wgsl */ `
   return vec4<f32>(aura.u_spColor * (0.85 + 0.25 * vLift), vAlpha);
 }`);
 
-/** 6.4.1 Soaring coastal seagulls WGSL twin (merged non-instanced flock, 1 draw call). */
+/** 6.4.2 Soaring coastal seagulls WGSL twin (merged non-instanced flock, 1 draw call). */
 export const SEAGULL_VERTEX_WGSL = stage([CLIP], /* wgsl */ `
 struct SeagullVarying {
   @builtin(position) position: vec4<f32>,

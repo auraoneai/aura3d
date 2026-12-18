@@ -16,7 +16,7 @@ describe("C-36 nodeHandlers table", () => {
       // 5.0: `scalarVolume(...)` node (docs/migration/4-to-5.md "Gaussian
       // splats and scalar volumes"; aura3d-5.0-scope.md S5-IMP-19).
       "scalar-volume",
-      // 6.4.1: declarative world, urban, weather, and PCG bridge handlers.
+      // 6.4.2: declarative world, urban, weather, and PCG bridge handlers.
       "living-flock", "living-fireflies", "living-leaves", "living-understory", "living-crowd",
       "flowerMeadow", "neon-sign", "branchingLightning", "snowCover", "aeolianSurface",
       "pcg-biome-graph", "pcg"

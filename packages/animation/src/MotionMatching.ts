@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Pure-TS Motion Matching, Bollo/Holden Critically Damped Spring
+ * Aura3D 6.4.2 — Pure-TS Motion Matching, Bollo/Holden Critically Damped Spring
  * Inertialization, Holden Capsule Trajectory Predictor & UE5-style BlendStack.
  *
  * Inspired by MIT `orangeduck/Motion-Matching` & `Siroko/kansei`.

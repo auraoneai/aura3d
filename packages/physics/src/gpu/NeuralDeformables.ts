@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — WebGPU Neural Multigrid Deformables & 3D Mesh-to-SDF Collider Baker.
+ * Aura3D 6.4.2 — WebGPU Neural Multigrid Deformables & 3D Mesh-to-SDF Collider Baker.
  *
  * Implements:
  *  - Compact FP16-weight 3-level multigrid V-cycle deformable solver (`NeuralDeformableSolver`)

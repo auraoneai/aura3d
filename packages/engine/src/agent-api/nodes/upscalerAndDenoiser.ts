@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Public one-line builders for Temporal/Spatial Upscaling
+ * Aura3D 6.4.2 — Public one-line builders for Temporal/Spatial Upscaling
  * (`rendererUpscaler` -> `renderer.upscaler`) and Real-Time AMD FFX / Intel OIDN
  * Denoisers (`effectsFfxDenoise` -> `effects.ffxDenoise`) (WP-01).
  *
@@ -64,7 +64,7 @@ export type {
   UpscalerShaderBundle
 };
 
-/** Public `renderer.upscaler(options?)` contract (Aura3D 6.4.1 PRD §3). */
+/** Public `renderer.upscaler(options?)` contract (Aura3D 6.4.2 PRD §3). */
 export interface AuraUpscalerOptions {
   readonly mode?: "auto" | "fsr3-webgpu" | "taau" | "fsr1" | "sgsr1" | "sgsr2";
   /** Render scale in [0.5, 1.0], default 0.67. */
@@ -87,7 +87,7 @@ export interface AuraUpscalerOptions {
   readonly jitterLength?: number;
 }
 
-/** Public `effects.ffxDenoise(options?)` contract (Aura3D 6.4.1 PRD §3). */
+/** Public `effects.ffxDenoise(options?)` contract (Aura3D 6.4.2 PRD §3). */
 export interface AuraFfxDenoiseOptions {
   readonly shadows?: boolean;
   readonly reflections?: boolean;

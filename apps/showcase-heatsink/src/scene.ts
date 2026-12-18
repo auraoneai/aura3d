@@ -246,7 +246,7 @@ export const INSTANCE_COUNTS = {
   thermalCrustStrips: WALL_SEGMENT_COUNT * 2
 } as const;
 
-/** Aura3D 6.4.1 `effects.tireTrails` — zero-allocation ring-buffer drift skidmarks ribbon on the thermal asphalt deck. */
+/** Aura3D 6.4.2 `effects.tireTrails` — zero-allocation ring-buffer drift skidmarks ribbon on the thermal asphalt deck. */
 export const THERMAL_TIRE_TRAILS = effects.tireTrails({
   maxSegments: 220,
   width: 0.34,
@@ -532,7 +532,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
     .addMany(circuitReflections(look))
     .addMany(circuitWeather(look, reducedMotion));
 
-  // Aura3D 6.4.1 `shadows.vsm` — track toroidal Virtual Shadow Maps + live controller snapped to chase camera
+  // Aura3D 6.4.2 `shadows.vsm` — track toroidal Virtual Shadow Maps + live controller snapped to chase camera
   const sunVec = sunPosition(look.key.elevationDeg, look.key.azimuthDeg);
   const sunLen = Math.hypot(sunVec[0], sunVec[1], sunVec[2]) || 1;
   activeThermalVsm = shadows.vsm({
@@ -544,7 +544,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
   activeThermalVsmController = activeThermalVsm.createController();
   s.add(activeThermalVsm);
 
-  // Aura3D 6.4.1 `material.hexTile`, `material.wearLayer`, `material.lavaCrust` — crisp dark carbon service shoulders,
+  // Aura3D 6.4.2 `material.hexTile`, `material.wearLayer`, `material.lavaCrust` — crisp dark carbon service shoulders,
   // scuffed apex heat-wear curbing plates, and superheated thermal-vent edge strips (preserving clean asphalt & drone palette)
   const carbonApronMat = material.hexTile(
     material.pbr({ color: "#1d222b", roughness: 0.44, metalness: 0.34 }),
@@ -626,7 +626,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
       .runtime(game.runtimeNode(IDS.thrusters)),
     instances.box({ name: IDS.rotors, size: [ROTOR_DISC.size, 0.015, ROTOR_DISC.size], material: rotorBlurMaterial(ROTOR_DISC.size / 2, reducedMotion), transforms: along(INSTANCE_COUNTS.rotors, 0, -60, 2), ...unshadowed })
       .runtime(game.runtimeNode(IDS.rotors)),
-    // 6.4.1: slanted backlit falling rain curtains (active on wet Megacity rain) + depth-bouncing plasma thruster sparks
+    // 6.4.2: slanted backlit falling rain curtains (active on wet Megacity rain) + depth-bouncing plasma thruster sparks
     instances.plane({
       name: IDS.backlitRain,
       size: [0.06, 1, 2.2],
@@ -662,7 +662,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
   for (const id of DRONE_ORDER) {
     s.add(buildIdolDroneNode(id, DRONE_SPECS[id]));
   }
-  // 6.4.1 prefabs.neonSign ("HEAT" / "PIT") tunnel & pit-gantry neon tube signage + material.ledBillboard pit/tunnel displays
+  // 6.4.2 prefabs.neonSign ("HEAT" / "PIT") tunnel & pit-gantry neon tube signage + material.ledBillboard pit/tunnel displays
   const foundryNeons = [
     { id: "td-neon-heat", text: "HEAT", color: "#ff7a24", flicker: "buzz" as const, seed: 301 },
     { id: "td-neon-pit", text: "PIT", color: "#38d9ff", flicker: "steady" as const, seed: 302 }
@@ -805,7 +805,7 @@ export function buildThermalDriftScene(options: SceneOptions) {
       smoke: 0.12,
       light: false
     }).rotate(Math.PI / 2, 0, 0).runtime(game.runtimeNode(IDS.thrusterJetR)),
-    // Aura3D 6.4.1 `effects.tireTrails` — live drift tire skidmarks ribbon synced per frame
+    // Aura3D 6.4.2 `effects.tireTrails` — live drift tire skidmarks ribbon synced per frame
     (() => {
       const tireTrailBuf = THERMAL_TIRE_TRAILS.handle.geometryBuffers();
       return geometry

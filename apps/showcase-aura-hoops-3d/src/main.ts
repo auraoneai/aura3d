@@ -4276,7 +4276,7 @@ function frame(dtRaw: number): void {
   for (const a of athletes) syncAthlete(a, dt);
   refreshHeldBall();
 
-  // Aura3D 6.4.1 shot-clock Slug/SDF readout + hardwood gym acoustics + offline loopback sync
+  // Aura3D 6.4.2 shot-clock Slug/SDF readout + hardwood gym acoustics + offline loopback sync
   const labMode = game_.mode === "dunklab" || game_.mode === "handleslab";
   const shotClockRemaining = 24 - (game_.matchT % 24);
   hoopsV64.updateShotClock(shotClockRemaining, game_.scoreHome, game_.scoreAway, labMode);

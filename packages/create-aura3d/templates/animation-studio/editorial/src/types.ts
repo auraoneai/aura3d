@@ -109,7 +109,7 @@ export interface PlateShotEntry {
 
 export interface Aura3DPlateManifest {
   readonly schema: "aura3d.plate-manifest/1.1";
-  readonly engineVersion: "6.4.1";
+  readonly engineVersion: string;
   readonly backend: "webgpu" | "webgl2";
   readonly glRenderer: string;
   readonly realGpuVerified: boolean;

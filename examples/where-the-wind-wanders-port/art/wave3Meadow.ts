@@ -988,7 +988,7 @@ export function createHighlandBirdFlock(count = 18): HighlandBirdFlockRuntime {
 }
 
 /* ========================================================================== */
-/* Aura3D 6.4.1 Living Worlds Ecosystem for Bellkeeper's Walk                 */
+/* Aura3D 6.4.2 Living Worlds Ecosystem for Bellkeeper's Walk                 */
 /* (`world.flock`, `world.flowerMeadow`, `world.leaves`, `world.fireflies`,   */
 /*  `world.understory`)                                                       */
 /* ========================================================================== */

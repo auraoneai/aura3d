@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 route wrapper for Splat Rush (`showcase-splat-rush-port`).
+ * Aura3D 6.4.2 route wrapper for Splat Rush (`showcase-splat-rush-port`).
  * Augments the base arena scene with:
  *  - `prefabs.neonSign` (`"SPLAT"` marquee), `world.flock` (skyway birds), `effects.shockwave`
  *  - `material.slimeGel`: glossy wet paint blobs seated along the outer skyway spill curbs

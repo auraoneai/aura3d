@@ -572,7 +572,7 @@ function buildPolarAuroraCurtainGeometry(width: number, height: number, archDept
 }
 
 /**
- * FC47-V2 + 6.4.1: three animated aurora ribbons (`effects.auroraRibbon`) plus dual-backend GLSL+WGSL
+ * FC47-V2 + 6.4.2: three animated aurora ribbons (`effects.auroraRibbon`) plus dual-backend GLSL+WGSL
  * shimmering polar aurora curtains arching over the Glacier arena. Reduced motion cuts sway and shimmer to 30%.
  */
 export function auroraNodes(reducedMotion = false): any[] {
@@ -774,7 +774,7 @@ export function surfaceMaterials(v: VenueSpec, mode?: FcLookMode) {
     return {
       ground: material.pbr({ color: v.ground, roughness: 0.96 }),
       apron: material.pbr({ color: v.apron, roughness: 0.88 }),
-      // 6.4.1 FIFA-broadcast mowed turf shader (paired GLSL 300 es + WGSL) with real PCSS cast shadows (`#include <a3d_shadow>`),
+      // 6.4.2 FIFA-broadcast mowed turf shader (paired GLSL 300 es + WGSL) with real PCSS cast shadows (`#include <a3d_shadow>`),
       // crisp 10-band alternating mower stripes, opposing blade-lean normal anisotropy, micro-blade sheen, and floodlight pools.
       pitch: hl.surface === "grass"
         ? material.custom(pitchTurfShaderSpec({
@@ -1234,7 +1234,7 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
     );
   }
 
-  /* ---- Perimeter LED hoarding ribbon: one instanced sculpted cabinet batch + v6.4.1 material.ledBillboard pitch-side displays ---- */
+  /* ---- Perimeter LED hoarding ribbon: one instanced sculpted cabinet batch + v6.4.2 material.ledBillboard pitch-side displays ---- */
   const hoardingMat = isHybrid
     ? material.custom(hoardingLedShaderSpec(v.hoarding, v.accent))
     : material.emissive({ color: v.hoarding, emissive: v.accent, emissiveIntensity: 0.38, practical: true });
@@ -1377,7 +1377,7 @@ function stadiumNodes(v: VenueSpec, gates: FcEngineGates = fcEngineGates(), mode
       }).runtime(gameRuntime("fc-crowd-legs"))
     );
 
-    // Aura3D 6.4.1 `world.crowd` cheering spectators in the upper stand concourse (156 seats, 1 draw call)
+    // Aura3D 6.4.2 `world.crowd` cheering spectators in the upper stand concourse (156 seats, 1 draw call)
     const upperSeats: [number, number, number][] = [];
     const topTier = Math.max(0, tiers - 1);
     const upperY = 0.96 + (topTier + 1) * 1.28;

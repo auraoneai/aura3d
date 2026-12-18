@@ -481,7 +481,7 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
 
-  // Aura3D 6.4.1 material.study("kintsugi") — procedural board deck shoulder trim & start threshold inlay.
+  // Aura3D 6.4.2 material.study("kintsugi") — procedural board deck shoulder trim & start threshold inlay.
   const deckTrimStudyMat = material.study("kintsugi", {
     scale: 2.6,
     seed: 108,
@@ -514,7 +514,7 @@ export function buildWorld(options: WorldOptions): World {
     })
   );
 
-  // Aura3D 6.4.1 material.gemstone — faceted crystal milestone nodes flanking the arena runway + orbiting tier crystals.
+  // Aura3D 6.4.2 material.gemstone — faceted crystal milestone nodes flanking the arena runway + orbiting tier crystals.
   const milestoneCrystalSpecs = [
     { id: "ns-milestone-gem-0", pos: [-4.55, 1.38, -8.4] as [number, number, number], preset: "diamond" as const, ior: 2.42, color: "#6ef4ff" },
     { id: "ns-milestone-gem-1", pos: [4.55, 1.38, -14.8] as [number, number, number], preset: "amethyst" as const, ior: 1.54, color: "#d864ff" },
@@ -569,7 +569,7 @@ export function buildWorld(options: WorldOptions): World {
     }).runtime({ id: "ns-tier-crown-gem" })
   );
 
-  // Aura3D 6.4.1 splats.sdfPixelDiorama — procedural SDF crystal trophy baked via octree zero-isosurface and
+  // Aura3D 6.4.2 splats.sdfPixelDiorama — procedural SDF crystal trophy baked via octree zero-isosurface and
   // materialized from `diorama.cloud` into a WebGPU/WebGL2-safe `instances.box` node on a grounded arena trophy pedestal.
   const trophySdfScene = splats.union([
     splats.cylinder({ center: [0, -0.58, 0], radius: 0.42, halfHeight: 0.14, color: "#feae34" }),
@@ -743,7 +743,7 @@ export function buildWorld(options: WorldOptions): World {
   addBatch("particles", particles, flatSpec([1, 1, 1], 1, true));
   const shards = new Batch(shardMesh(), CONFIG.SHARDS, LINEAR.shard, CORRIDOR_BOUNDS);
   addBatch("shards", shards, toonSpec([1, 1, 1], undefined, [0.05, 0.02, 0.1], true));
-  // 6.4.1: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
+  // 6.4.2: dramatic 28-piece Voronoi boss-wall shattering debris slabs erupting outward on breach!
   const VORONOI_DEBRIS_COUNT = 28;
   const voronoiDebris = new Batch(shardMesh(), VORONOI_DEBRIS_COUNT, LINEAR.wall, CORRIDOR_BOUNDS);
   addBatch("voronoi-debris", voronoiDebris, crystalWallSpec(KEY_SUN_DIR));
@@ -820,7 +820,7 @@ export function buildWorld(options: WorldOptions): World {
   // Ground plane under the grid floor in deep midnight-violet so the horizon never shows grey washout.
   add("underlay", groundQuad(240, 480, 0, -15, -120), toonSpec(hexToLinear("#0d0820")));
 
-  // Aura3D 6.4.1 "SURGE" arcade neon marquee behind the track + live forward-facing 3D arena banner (`text.gpu` + SDF `text3D`).
+  // Aura3D 6.4.2 "SURGE" arcade neon marquee behind the track + live forward-facing 3D arena banner (`text.gpu` + SDF `text3D`).
   builder.add(
     prefabs.neonSign({
       id: "ns-surge-marquee",
@@ -1278,7 +1278,7 @@ export function buildWorld(options: WorldOptions): World {
         }
         if (o.shieldActive) node("shield").setPosition(laneX, ballY, 0).setRotation(0, (time * 0.65) % tau, 0);
 
-        /* Aura3D 6.4.1 gemstone milestone crystals, SDF pixel-art trophy rotation, and live GPU arena banner */
+        /* Aura3D 6.4.2 gemstone milestone crystals, SDF pixel-art trophy rotation, and live GPU arena banner */
         const tierBoost = Math.min(1.55, 1 + Math.log2(Math.max(1, o.number / 10)) * 0.12);
         const gemSpin = view.reducedMotion ? 0.35 : time * (1.1 + o.mult * 0.22);
         for (let i = 0; i < milestoneCrystalSpecs.length; i++) {

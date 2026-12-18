@@ -94,7 +94,7 @@ function assertValidRenderItems(items: readonly RenderItem[], label: string): vo
   }
 }
 
-describe("6.4.1 v64WorldHandlers — C-36 Scene-Compiler Bridge", () => {
+describe("6.4.2 v64WorldHandlers — C-36 Scene-Compiler Bridge", () => {
   it("registers active non-bridge handlers for all 11 builders (+ pcg alias) in nodeHandlers", () => {
     const flags = resolveQrFlags({ env: {} });
     const expectedKinds = [

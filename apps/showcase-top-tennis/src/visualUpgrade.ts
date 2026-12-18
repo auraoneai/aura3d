@@ -1,8 +1,8 @@
 /**
- * Aura3D 6.4.1 visual & systems uplift for Aura Slam 3D (`apps/showcase-top-tennis/`).
+ * Aura3D 6.4.2 visual & systems uplift for Aura Slam 3D (`apps/showcase-top-tennis/`).
  *
  * Wraps `createNativeRenderer()` strictly inside `apps/showcase-top-tennis/` (zero edits to
- * `examples/aura-slam/`), keeping Tier-0 `#boot` fast (`<= 2.2 s`) by mounting every new 6.4.1
+ * `examples/aura-slam/`), keeping Tier-0 `#boot` fast (`<= 2.2 s`) by mounting every new 6.4.2
  * node, SDF text banner, and post-pass strictly in **Tier 1 after `#boot` lifts**:
  *  - `animation.faceRig`: ARKit-52 expressive athlete rally/point-won morph controller (player + rival)
  *  - `material.realisticEye`: sculpted courtside tournament official bust eyeballs (recessed in bronze head on stone plinth — zero floating spheres)
@@ -208,11 +208,11 @@ export function createUpgradedSlamRenderer(
   let lastBannerText = "";
   let releaseVsmPass: (() => void) | undefined;
 
-  // 1. Aura3D 6.4.1 animation.faceRig — ARKit-52 expressive athlete rally & point-won morph controllers
+  // 1. Aura3D 6.4.2 animation.faceRig — ARKit-52 expressive athlete rally & point-won morph controllers
   const playerFaceRig = animation.faceRig("slam-player-athlete", { minCutoff: 1.6, beta: 0.06 });
   const rivalFaceRig = animation.faceRig("slam-rival-athlete", { minCutoff: 1.6, beta: 0.06 });
 
-  // 2. Aura3D 6.4.1 shadows.vsm — 6-level directional Virtual Shadow Map (post-pass mounted in Tier 1)
+  // 2. Aura3D 6.4.2 shadows.vsm — 6-level directional Virtual Shadow Map (post-pass mounted in Tier 1)
   const initialSun = sunDirForVenue(activeVenue);
   const vsm = shadows.vsm({
     name: "slam-v64-vsm",
@@ -223,7 +223,7 @@ export function createUpgradedSlamRenderer(
   });
   const vsmController = vsm.createController();
 
-  // 3. Aura3D 6.4.1 audio.acoustics — stadium court ball-pop reverb & Doppler solver (gesture-unlocked)
+  // 3. Aura3D 6.4.2 audio.acoustics — stadium court ball-pop reverb & Doppler solver (gesture-unlocked)
   const stadiumAcoustics = audio.acoustics({
     backend: "cpu",
     rayCount: 24,
@@ -245,7 +245,7 @@ export function createUpgradedSlamRenderer(
   });
   const gestureReverb = createGestureStadiumReverb(stadiumRt60.rt60MidSeconds);
 
-  // 4. Aura3D 6.4.1 text.gpu — Slug layout + reshape() driving a forward-facing shared-atlas SDF text3D tournament banner
+  // 4. Aura3D 6.4.2 text.gpu — Slug layout + reshape() driving a forward-facing shared-atlas SDF text3D tournament banner
   const initialBanner = "AURA SLAM  WORLD TOUR";
   const gpuBanner = text.gpu({
     content: initialBanner,
@@ -260,7 +260,7 @@ export function createUpgradedSlamRenderer(
   gpuBanner.reshape(initialBanner);
   lastBannerText = initialBanner;
 
-  // 5. Aura3D 6.4.1 net.room + net.predict — 100% offline local loopback rally sync via net.createLoopbackPair() (zero WebSockets)
+  // 5. Aura3D 6.4.2 net.room + net.predict — 100% offline local loopback rally sync via net.createLoopbackPair() (zero WebSockets)
   const loopback = net.createLoopbackPair("slam-player-host", "slam-rival-peer", {
     oneWayLatencyMs: 12,
     jitterMs: 1.0,
@@ -348,7 +348,7 @@ export function createUpgradedSlamRenderer(
   }
 
   /**
-   * Mounts ALL Aura3D 6.4.1 extras strictly in Tier 1 (after `#boot` lifts) so cold load never stalls
+   * Mounts ALL Aura3D 6.4.2 extras strictly in Tier 1 (after `#boot` lifts) so cold load never stalls
    * on SDF glyph rasterization, VSM post-pass setup, or secondary stadium nodes.
    */
   function mountTier1V64Extras(venue: string): void {
@@ -400,7 +400,7 @@ export function createUpgradedSlamRenderer(
         }
       }
 
-      // 2. Aura3D 6.4.1 material.velvet — championship VIP court-box drapes, umpire box apron & net-post collar trim (individual primitives)
+      // 2. Aura3D 6.4.2 material.velvet — championship VIP court-box drapes, umpire box apron & net-post collar trim (individual primitives)
       const velvetMat = material.velvet({
         color: vp.color,
         sheenColor: vp.sheen,
@@ -446,7 +446,7 @@ export function createUpgradedSlamRenderer(
         }
       }
 
-      // 3. Aura3D 6.4.1 material.realisticEye — sculpted courtside Championship Official Bust on grounded marble plinth (zero floating spheres)
+      // 3. Aura3D 6.4.2 material.realisticEye — sculpted courtside Championship Official Bust on grounded marble plinth (zero floating spheres)
       if (!app.nodes.has(OFFICIAL_BUST_ID)) {
         const plinthMat = material.pbr({ color: "#d8d3c8", roughness: 0.54, metallic: 0.06 });
         const bronzeMat = material.pbr({ color: "#6d5846", roughness: 0.36, metallic: 0.68 });
@@ -521,7 +521,7 @@ export function createUpgradedSlamRenderer(
         );
       }
 
-      // 4. Aura3D 6.4.1 text.gpu Slug layout + forward-facing shared-atlas SDF text3D tournament banner (strictly Tier 1!)
+      // 4. Aura3D 6.4.2 text.gpu Slug layout + forward-facing shared-atlas SDF text3D tournament banner (strictly Tier 1!)
       // Anchored solidly to rear stadium stand parapet with twin structural stanchions (zero floating)
       if (!app.nodes.has(GPU_BANNER_FRAME_ID)) {
         const frameSteel = material.pbr({ color: "#151e2b", roughness: 0.42, metallic: 0.65 });
@@ -771,7 +771,7 @@ export function createUpgradedSlamRenderer(
     }
   }
 
-  // Wrap base.handle so launchAuraSlam's post-#boot `startTier1Streaming()` triggers our Tier-1 6.4.1 mount cleanly.
+  // Wrap base.handle so launchAuraSlam's post-#boot `startTier1Streaming()` triggers our Tier-1 6.4.2 mount cleanly.
   const wrappedHandle: typeof base.handle = new Proxy(base.handle, {
     get(target, prop, receiver) {
       if (prop === "startTier1Streaming") {

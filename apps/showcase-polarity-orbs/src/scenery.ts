@@ -502,7 +502,7 @@ void main() {
   outColor = vec4(col, alpha);
 }`;
 
-/* ------------------------------------------------------------------ 6.4.1 Crisp Reactive Hex Force-Field Shield (GLSL) */
+/* ------------------------------------------------------------------ 6.4.2 Crisp Reactive Hex Force-Field Shield (GLSL) */
 
 const HEX_SHIELD_VERTEX = /* glsl */ `
 out vec3 vNormal;

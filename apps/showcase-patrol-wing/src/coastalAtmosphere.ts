@@ -1,5 +1,5 @@
 /**
- * Patrol Wing — 6.4.1 Coastal Atmosphere & Living Sky Module.
+ * Patrol Wing — 6.4.2 Coastal Atmosphere & Living Sky Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) visual upgrades:
  * - Dramatic distant swirling coastal waterspout funnel rising from a foaming sea-spray ring
@@ -242,7 +242,7 @@ export function buildWaterspoutNode(): AuraNodeInput {
 }
 
 /* ========================================================================== */
-/* 2. Aura3D 6.4.1 Living World: Soaring Coastal Seabirds (`world.flock`)     */
+/* 2. Aura3D 6.4.2 Living World: Soaring Coastal Seabirds (`world.flock`)     */
 /* ========================================================================== */
 
 const SEABIRD_COUNT = 26;
@@ -320,7 +320,7 @@ export function stepPatrolSeabirdFlock(
 }
 
 /* ========================================================================== */
-/* 3. Aura3D 6.4.1 Explosion & Impact Shockwaves (`effects.shockwave`)        */
+/* 3. Aura3D 6.4.2 Explosion & Impact Shockwaves (`effects.shockwave`)        */
 /* ========================================================================== */
 
 const PATROL_SHOCKWAVE_SLOTS = 2;

@@ -1,5 +1,5 @@
 /**
- * Slingshot Siege — 6.4.1 Visual Reinvention Module.
+ * Slingshot Siege — 6.4.2 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) coastal upgrades:
  * - Luminous sunlit coastal azure sky with warm painted cumulus clouds (`sky.stylised`)
@@ -387,7 +387,7 @@ export function buildWildflowerMeadowNode(row: ChapterLook): AuraNodeBuilder<Aur
     .runtime({ id: "siege-wildflower-meadow", tags: ["stage"] });
 }
 
-/** 3D instanced coastal wildflower meadow driven by Aura3D 6.4.1 `world.flowerMeadow` across the island hills & perimeter. */
+/** 3D instanced coastal wildflower meadow driven by Aura3D 6.4.2 `world.flowerMeadow` across the island hills & perimeter. */
 export function buildWildflowerBlossomNodes(row: ChapterLook): AuraNodeBuilder<AuraSceneNode> {
   const isNight = row.chapter === 5;
   const meadow = world.flowerMeadow({
@@ -833,7 +833,7 @@ export class SiegeImpactChunkPool {
 }
 
 /* ========================================================================== */
-/* 5. Aura3D 6.4.1 Living World: Coastal Seagulls (`world.flock`)             */
+/* 5. Aura3D 6.4.2 Living World: Coastal Seagulls (`world.flock`)             */
 /* ========================================================================== */
 
 export const SEAGULL_FLOCK_NODE_ID = "siege-coastal-seagulls";
@@ -913,7 +913,7 @@ export function stepCoastalSeagullFlock(
 }
 
 /* ========================================================================== */
-/* 6. Aura3D 6.4.1 Boulder Impact Shockwaves (`effects.shockwave`)            */
+/* 6. Aura3D 6.4.2 Boulder Impact Shockwaves (`effects.shockwave`)            */
 /* ========================================================================== */
 
 const SHOCKWAVE_SLOTS = 2;
@@ -925,7 +925,7 @@ interface SiegeShockwaveSlot {
 const activeShockwaves: SiegeShockwaveSlot[] = [];
 let shockwaveCursor = 0;
 
-/** Pooled Aura3D 6.4.1 refractive shockwave rings triggered on boulder & demolition impacts. */
+/** Pooled Aura3D 6.4.2 refractive shockwave rings triggered on boulder & demolition impacts. */
 export function buildImpactShockwaveNodes(): AuraNodeBuilder<AuraSceneNode>[] {
   activeShockwaves.length = 0;
   shockwaveCursor = 0;

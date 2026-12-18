@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-20) — `@aura3d/mcp` `compare_takes` Multi-Take Director Comparison Tool.
+ * Aura3D 6.4.2 (WP-20) — `@aura3d/mcp` `compare_takes` Multi-Take Director Comparison Tool.
  *
  * Builds a structured side-by-side comparison manifest, frame-time telemetry delta report,
  * perceptual luminance & pixel diff summary (`RMSE`, `MAE`, `% changed pixels`, clipping regression),

@@ -133,7 +133,7 @@ function dynamicFrom(m: MeshData, withPigments: boolean) {
   });
 }
 
-/** 6.4.1 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
+/** 6.4.2 Single-draw peripheral radial boost warp speed-line tunnel geometry (68 streaks around local +Z). */
 function buildBoostWarpGeometry(count = 68) {
   const rng = lehmer(6401);
   const positions: number[] = [];
@@ -172,7 +172,7 @@ function buildBoostWarpGeometry(count = 68) {
   });
 }
 
-/** 6.4.1 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
+/** 6.4.2 Single-draw low-G sunlit lunar regolith dust field wrapping around the player bike. */
 function buildLunarDustGeometry(count = 160) {
   const rng = lehmer(6407);
   const positions: number[] = [];
@@ -519,7 +519,7 @@ export function buildWorld(options: WorldOptions): World {
   builder.add(geometry.custom(dynamicFrom(buildRamps(vehicle), true), { name: "ramps", material: trackMaterial() }).runtime({ id: "ramps" }));
   if (vehicle === "skate") builder.add(geometry.custom(dynamicFrom(buildLoops(SKATE_LOOPS), true), { name: "loops", material: trackMaterial() }));
 
-  /* ---- sky: painted gradient, v6.4.1 cosmic nebula, Bruneton planet, relativistic black hole, gas giant, star layers ---- */
+  /* ---- sky: painted gradient, v6.4.2 cosmic nebula, Bruneton planet, relativistic black hole, gas giant, star layers ---- */
   if (!off.has("sky")) {
     if (look === "gouache") builder.add(sky.gradient(GOUACHE_SKY_GRADIENT));
     builder.add(
@@ -559,7 +559,7 @@ export function buildWorld(options: WorldOptions): World {
     size: planet.size * 1.06,
     material: material.custom(atmosphereSpec(hexLinear("#ffb48c")))
   }));
-  // Aura3D 6.4.1 atmospheric Bruneton Rayleigh/Mie/Ozone planet in the forward-east orbital vista.
+  // Aura3D 6.4.2 atmospheric Bruneton Rayleigh/Mie/Ozone planet in the forward-east orbital vista.
   if (look === "gouache" && !off.has("earthrise")) {
     builder.add(
       world.planet({
@@ -575,7 +575,7 @@ export function buildWorld(options: WorldOptions): World {
       }).rotate(0.22, -0.68, 0.16)
     );
   }
-  // Aura3D 6.4.1 relativistic Kerr black hole with Doppler-beamed accretion disk in the deep-space quadrant.
+  // Aura3D 6.4.2 relativistic Kerr black hole with Doppler-beamed accretion disk in the deep-space quadrant.
   if (!off.has("sky")) {
     builder.add(
       world.blackHole({
@@ -589,7 +589,7 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
   if (planet.ring) {
-    // 6.4.1 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
+    // 6.4.2 Translucent icy Saturnian ring with Cassini/Encke divisions & analytic planet shadow (+ additive rim on High).
     const ringRot: [number, number, number] = [1.2, 0.35, 0.18];
     const ringInner = planet.size * 0.64;
     const ringOuter = planet.size * 1.02;
@@ -1005,7 +1005,7 @@ export function buildWorld(options: WorldOptions): World {
     material: solidMaterial(hexLinear("#93ead5"), hexLinear("#93ead5"), 1, 0, { transparent: true, blending: "additive", depthWrite: false })
   }).runtime({ id: "gravity-halo" }));
 
-  /* ---- 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
+  /* ---- 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust particles (gouache) ---- */
   if (look === "gouache") {
     builder.add(geometry.custom(buildBoostWarpGeometry(high ? 68 : 40), {
       name: "boost-warp-lines",
@@ -1021,7 +1021,7 @@ export function buildWorld(options: WorldOptions): World {
     }).runtime({ id: "lunar-dust-field" }));
   }
 
-  /* ---- 6.4.1 refractive shockwave ring for orbital boosts, gate crossings & sling pulses ---- */
+  /* ---- 6.4.2 refractive shockwave ring for orbital boosts, gate crossings & sling pulses ---- */
   const boostShockwave = effects.shockwave({
     name: "orbital-boost-shockwave",
     origin: [0, -500, 0],
@@ -1724,7 +1724,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       app.effects.burst("streak", [Math.cos(a) * 700, 260 + skyRng() * 200, Math.sin(a) * 700], { count: 6, speed: 60, scale: 6, color: "#ffe6c4", camera: false });
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
-    /* 6.4.1 boost warp speed-lines & sunlit low-G lunar regolith dust */
+    /* 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const speedNorm = Math.max(0, Math.min(1, (state.speed - 24) / 34));
       const rawStrength = menu || state.phase === "finished"

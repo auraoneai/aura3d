@@ -1,6 +1,6 @@
 /**
  * Prevents `examples/aura-slam/main` from auto-booting on module evaluation so
- * `apps/showcase-top-tennis/src/main.ts` can launch with the upgraded 6.4.1 showcase renderer.
+ * `apps/showcase-top-tennis/src/main.ts` can launch with the upgraded 6.4.2 showcase renderer.
  */
 declare global {
   var __AURA_SLAM_NO_BOOT__: boolean | undefined;

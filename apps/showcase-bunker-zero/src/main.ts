@@ -440,7 +440,7 @@ function buildScene() {
           color: ceilBase, texture: ceilTex.color, normal: ceilTex.normal, normalScale: 0.8, textureAnisotropy: 8, roughness: 0.92, metalness: 0,
           texTransforms: { baseColor: { scale: [w, h] }, normal: { scale: [w, h] } }
         }, maps) })),
-      // 6.4.1: damp specular textured concrete floor catching real overhead fluorescent tube light pools (paired GLSL + WGSL)
+      // 6.4.2: damp specular textured concrete floor catching real overhead fluorescent tube light pools (paired GLSL + WGSL)
       primitives.plane({
         name: `f${slot} damp-floor`,
         size: [w * CELL, 1, h * CELL],
@@ -848,7 +848,7 @@ function buildScene() {
         );
       }
     }
-    // 6.4.1: tactical bunker LED telemetry displays (`material.ledBillboard`) + battle-scarred armor plating (`material.chippedPaint`)
+    // 6.4.2: tactical bunker LED telemetry displays (`material.ledBillboard`) + battle-scarred armor plating (`material.chippedPaint`)
     // + deep-parallax concrete blast walls (`material.silhouetteRelief`) + barycentric command-table wireframe (`material.blueprintWireframe`)
     // + dynamic security barrier dissolve (`material.dissolve`)
     nodes.push(
@@ -2103,7 +2103,7 @@ function syncScenePose(inp: SimInput, renderAlpha = 1) {
     fov: framing.fov + impactFrame.fovDeltaDeg * feelScale
   });
   snapBunkerVsm(camPos);
-  // 6.4.1 concrete corridor acoustics + reverb zones + tactical wireframe rotation + dynamic dissolve progress
+  // 6.4.2 concrete corridor acoustics + reverb zones + tactical wireframe rotation + dynamic dissolve progress
   const activeFloorSlot = activeSlot();
   const holoHandle = opt(`f${activeFloorSlot}-s-${BZ_BLUEPRINT_SUFFIX}`);
   if (holoHandle && !reducedMotion()) {

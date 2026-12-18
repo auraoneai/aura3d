@@ -12,6 +12,7 @@ import {
 } from "../components/KineticOverlays";
 import {
   COLORS,
+  EASE_OUT_EXPO,
   FONT_DISPLAY,
   FONT_MONO,
   resolveAccent,
@@ -47,9 +48,10 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
   const burnCaptions = editorial?.burnCaptions ?? true;
   const wordHighlight = editorial?.wordHighlightCaptions ?? false;
 
-  const hasExplicitTitleOverlay = Boolean(
-    editorial?.overlays?.some((card) => card.kind === "title")
+  const explicitTitleOverlays = (editorial?.overlays ?? []).filter(
+    (card) => card.kind === "title"
   );
+  const hasExplicitTitleOverlay = explicitTitleOverlays.length > 0;
   const introEndFrame = secToFrame(3.2, fps);
   const introEnv =
     !hasExplicitTitleOverlay && title
@@ -86,32 +88,34 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
         }}
       />
 
-      {/* Optional opening documentary title card when no explicit title overlay is configured */}
+      {/* Opening documentary title card anchored cleanly in lower-left editorial third (never obstructing center hero) */}
       {introEnv > 0 && title ? (
         <div
           style={{
             position: "absolute",
-            left: 96,
-            bottom: 180,
-            maxWidth: 1180,
+            left: 76,
+            bottom: 204,
+            maxWidth: 740,
             opacity: introEnv,
-            padding: "26px 34px",
+            transform: `translate3d(${((1 - introEnv) * -20).toFixed(2)}px, 0, 0)`,
+            padding: "22px 28px",
             borderRadius: 18,
             backgroundColor: COLORS.surfaceGlass,
             border: `1px solid ${COLORS.border}`,
-            borderLeft: `6px solid ${accent}`,
-            boxShadow: "0 24px 68px rgba(0, 0, 0, 0.56)",
+            borderLeft: `5px solid ${accent}`,
+            backdropFilter: "blur(14px)",
+            boxShadow: "0 20px 56px rgba(0, 0, 0, 0.52)",
             pointerEvents: "none",
           }}
         >
           <div
             style={{
               fontFamily: FONT_MONO,
-              fontSize: 17,
+              fontSize: 15,
               fontWeight: 700,
-              letterSpacing: 3.5,
+              letterSpacing: 3.2,
               color: accent,
-              marginBottom: 10,
+              marginBottom: 8,
             }}
           >
             MINI-DOCUMENTARY
@@ -119,16 +123,17 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
           <AnimatedLine
             text={title}
             startFrame={2}
-            fontSize={60}
+            fontSize={44}
             fontWeight={830}
-            letterSpacing={-2}
+            letterSpacing={-1.4}
+            lineHeight={1.08}
           />
           {subtitle ? (
             <div
               style={{
-                marginTop: 10,
+                marginTop: 8,
                 fontFamily: FONT_DISPLAY,
-                fontSize: 24,
+                fontSize: 21,
                 color: COLORS.muted,
                 lineHeight: 1.3,
               }}
@@ -138,6 +143,95 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
           ) : null}
         </div>
       ) : null}
+
+      {/* Explicit "title" overlays always anchored in lower-left editorial third above subtitle bar (never centered over hero) */}
+      {explicitTitleOverlays.map((card) => {
+        if (currentSec < card.startSec || currentSec > card.endSec) return null;
+        const startFrame = secToFrame(card.startSec, fps);
+        const endFrame = secToFrame(card.endSec, fps);
+        const exitFrames = Math.min(18, Math.max(8, Math.floor((endFrame - startFrame) * 0.25)));
+        const enterEnv = safeInterpolate(
+          frame,
+          startFrame,
+          Math.max(startFrame + 1, startFrame + 14),
+          0,
+          1,
+          EASE_OUT_EXPO
+        );
+        const exitEnv =
+          1 -
+          safeInterpolate(
+            frame,
+            Math.max(startFrame, endFrame - exitFrames),
+            Math.max(startFrame + 1, endFrame),
+            0,
+            1,
+            EASE_OUT_EXPO
+          );
+        const cardOpacity = Math.max(0, Math.min(1, enterEnv * exitEnv));
+        if (cardOpacity <= 0.002) return null;
+        const slideX = (1 - enterEnv) * -22;
+        const fadeLiftY = (1 - exitEnv) * 14;
+
+        return (
+          <div
+            key={card.id}
+            style={{
+              position: "absolute",
+              left: 76,
+              bottom: 204,
+              maxWidth: 700,
+              opacity: cardOpacity,
+              transform: `translate3d(${slideX.toFixed(2)}px, ${fadeLiftY.toFixed(2)}px, 0)`,
+              padding: "20px 28px",
+              borderRadius: 18,
+              backgroundColor: COLORS.surfaceGlass,
+              border: `1px solid ${COLORS.border}`,
+              borderLeft: `5px solid ${accent}`,
+              backdropFilter: "blur(14px)",
+              boxShadow: "0 20px 56px rgba(0, 0, 0, 0.52)",
+              textAlign: "left",
+              pointerEvents: "none",
+            }}
+          >
+            <div
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: 3,
+                color: accent,
+                marginBottom: 8,
+              }}
+            >
+              FEATURE PRESENTATION
+            </div>
+            <AnimatedLine
+              text={card.headline}
+              startFrame={startFrame + 2}
+              durationFrames={16}
+              fontSize={42}
+              fontWeight={840}
+              letterSpacing={-1.3}
+              lineHeight={1.08}
+            />
+            {card.subtext ? (
+              <div
+                style={{
+                  marginTop: 8,
+                  fontFamily: FONT_DISPLAY,
+                  fontSize: 20,
+                  fontWeight: 520,
+                  color: COLORS.muted,
+                  lineHeight: 1.3,
+                }}
+              >
+                {card.subtext}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
 
       {/* Shot-driven automatic chapter slates (compact 2.8s reveal at shot start) */}
       {shotChapters.map((shot, idx) => {
@@ -170,11 +264,12 @@ export const DocMaster16x9: React.FC<EditorialCompositionProps> = ({
         shortsSafeArea={false}
       />
 
-      {/* All editorial overlays (chapter, date-stamp, metric, lower-third, callout, title, end-card) */}
+      {/* All non-title editorial overlays (chapter, date-stamp, metric, lower-third, callout, end-card) */}
       <OverlayDeck
         overlays={editorial?.overlays}
         accentColor={accent}
         shortsSafeArea={false}
+        skipKinds={["title"]}
       />
 
       {/* Subtle broadcast subtitle bar */}

@@ -1,5 +1,5 @@
 /**
- * IRON CROWN — 6.4.1 Colosseum Visual Reinvention Module.
+ * IRON CROWN — 6.4.2 Colosseum Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) visual upgrades:
  * - Warm golden brazier firelight bounce onto the reflective veined marble arena floor
@@ -648,7 +648,7 @@ export class BladeClashSparkPool {
 }
 
 /* ========================================================================== */
-/* 5. Aura3D 6.4.1 Living Arena Crowd (`world.crowd`)                         */
+/* 5. Aura3D 6.4.2 Living Arena Crowd (`world.crowd`)                         */
 /* ========================================================================== */
 
 export const ARENA_CROWD_ID = "ic-living-crowd";
@@ -716,7 +716,7 @@ function syncArenaCrowdTransforms(rt: ArenaCrowdRuntime): void {
 
 /**
  * Builds ~112 animated cheering arena spectators in the background stands powered by
- * Aura3D 6.4.1 `world.crowd` (single instanced draw call using `crowd.handle.proxyMesh`).
+ * Aura3D 6.4.2 `world.crowd` (single instanced draw call using `crowd.handle.proxyMesh`).
  */
 export function arenaSpectatorCrowdNodes(stageId: IronStage["id"]): AuraSceneNode[] {
   if (stageId !== "crown-arena" && stageId !== "colosseum-ruins") {
@@ -812,7 +812,7 @@ export function stepArenaSpectatorCrowd(
 }
 
 /* ========================================================================== */
-/* 6. Aura3D 6.4.1 Heavy Strike & KO Shockwaves (`effects.shockwave`)         */
+/* 6. Aura3D 6.4.2 Heavy Strike & KO Shockwaves (`effects.shockwave`)         */
 /* ========================================================================== */
 
 export const STRIKE_SHOCKWAVE_IDS = ["ic-v64-shockwave-0", "ic-v64-shockwave-1"] as const;
@@ -827,7 +827,7 @@ interface StrikeShockwaveEntry {
 const strikeShockwaveEntries: StrikeShockwaveEntry[] = [];
 let strikeShockwaveCursor = 0;
 
-/** Builds a 2-slot Aura3D 6.4.1 `effects.shockwave` ring pool for heavy strikes & KO impacts. */
+/** Builds a 2-slot Aura3D 6.4.2 `effects.shockwave` ring pool for heavy strikes & KO impacts. */
 export function arenaStrikeShockwaveNodes(): AuraSceneNode[] {
   strikeShockwaveEntries.length = 0;
   return STRIKE_SHOCKWAVE_IDS.map((id, i) => {
@@ -902,7 +902,7 @@ export function stepArenaStrikeShockwaves(
 }
 
 /* ========================================================================== */
-/* 7. Aura3D 6.4.1 Drifting Arena Embers (`world.leaves`)                     */
+/* 7. Aura3D 6.4.2 Drifting Arena Embers (`world.leaves`)                     */
 /* ========================================================================== */
 
 export const ARENA_EMBERS_ID = "ic-drifting-embers";
@@ -934,7 +934,7 @@ function syncArenaEmberTransforms(rt: ArenaEmberRuntime): void {
   }
 }
 
-/** Builds 56 glowing swirling arena embers/ash flakes powered by Aura3D 6.4.1 `world.leaves`. */
+/** Builds 56 glowing swirling arena embers/ash flakes powered by Aura3D 6.4.2 `world.leaves`. */
 export function arenaDriftingEmbersNodes(stageId: IronStage["id"]): AuraSceneNode[] {
   const leaves = world.leaves({
     name: "iron-crown-arena-embers",

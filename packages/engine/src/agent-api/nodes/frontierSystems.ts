@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Public Pure Builders for Package 16 & Package 17 Frontier Systems:
+ * Aura3D 6.4.2 — Public Pure Builders for Package 16 & Package 17 Frontier Systems:
  *
  * Package 16 (Space & Planetary):
  * - `worldPlanet` (`world.planet`)

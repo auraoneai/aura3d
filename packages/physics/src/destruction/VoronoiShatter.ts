@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Real-Time 3D/2.5D Impact-Concentrated Voronoi Convex Half-Space
+ * Aura3D 6.4.2 — Real-Time 3D/2.5D Impact-Concentrated Voronoi Convex Half-Space
  * Mesh Fracturing, Watertight Planar Cap Triangulation, Multi-Generation Refracture
  * & Shatter-to-Reform Morph Transition VFX.
  *

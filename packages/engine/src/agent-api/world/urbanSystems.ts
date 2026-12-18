@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-16) — Public Pure Builders for 1-Quad Parallax Interior Rooms,
+ * Aura3D 6.4.2 (WP-16) — Public Pure Builders for 1-Quad Parallax Interior Rooms,
  * Procedural Cities & WFC Blocks, Banked Multi-Lane Spline Roads/Bridges,
  * Binary OSM City Streaming, Procedural Hanging Neon Signs & LED Billboards.
  *

@@ -533,7 +533,7 @@ function hexToLinearRgb(hex: string): [number, number, number] {
 }
 
 /**
- * 6.4.1 Rich damp porous SF avenue asphalt shader (paired GLSL ES 3.00 + WebGPU WGSL):
+ * 6.4.2 Rich damp porous SF avenue asphalt shader (paired GLSL ES 3.00 + WebGPU WGSL):
  * Multi-scale porous mineral tarmac scrolling with `u_roadScrollZ`, tire-worn wheel lanes, damp marine-air sheen,
  * crisp curb contact shadow darkening along both gutters and cable-car slots, neutral cool sky reflections (zero orange wash),
  * and full SSR + shadow-map integration.
@@ -674,7 +674,7 @@ struct SfAsphaltVarying {
 }
 
 /**
- * 6.4.1 Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interiors (paired GLSL ES 3.00 + WGSL).
+ * 6.4.2 Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interiors (paired GLSL ES 3.00 + WGSL).
  */
 export function victorianParallaxWindowMaterial(look: SkyLook) {
   const glow = look.id === "night" ? 1.15 : look.id === "golden" ? 0.78 : look.id === "fog" ? 0.56 : 0.24;
@@ -824,7 +824,7 @@ struct WinVarying {
 }
 
 /**
- * 6.4.1 Subtle neutral cool San Francisco coastal bay mist veils (paired GLSL ES 3.00 + WGSL, zero orange wash).
+ * 6.4.2 Subtle neutral cool San Francisco coastal bay mist veils (paired GLSL ES 3.00 + WGSL, zero orange wash).
  */
 export function sfCoastalMistMaterial(look: SkyLook) {
   const mistRgb: [number, number, number] =
@@ -1052,7 +1052,7 @@ export function buildGridDispatchScene(
       buildingNode(specR, `sf-bldg-r-${i}`, layR, look, layR.centerX, bz, i * 2 + 1)
     ]);
   }
-  // 5a. 6.4.1: Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interior panels + control-room parallax bays + LED status boards + warm industrial motes + coastal mist
+  // 5a. 6.4.2: Warm depth-mapped 3D parallax Nob Hill / Victorian bay-window interior panels + control-room parallax bays + LED status boards + warm industrial motes + coastal mist
   const controlRoomQuad = geometry.define({
     positions: new Float32Array([-4.8, -2.7, 0, 4.8, -2.7, 0, 4.8, 2.7, 0, -4.8, 2.7, 0]),
     normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),

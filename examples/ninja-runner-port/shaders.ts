@@ -458,7 +458,7 @@ void main() {
   float streak = 0.65 + 0.35 * vnoise(vec2(vUv.x * 16.0 - slashTime * 18.0, vUv.y * 5.0));
   float blade = smoothstep(0.22, 0.90, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
   float glint = smoothstep(0.70, 0.94, vUv.y);
-  // 6.4.1 Crisp metallic spark flecks crackling along the forged blade arc.
+  // 6.4.2 Crisp metallic spark flecks crackling along the forged blade arc.
   float sparkNoise = vnoise(vec2(vUv.x * 42.0 - slashTime * 28.0, vUv.y * 18.0));
   float sparks = smoothstep(0.78, 0.96, sparkNoise) * smoothstep(0.55, 0.95, vUv.y);
   vec3 col = mix(slashInk * 0.85, slashEdge * 1.95, glint * 0.88 + 0.12 * streak);
@@ -493,7 +493,7 @@ void main() {
   outColor = vec4(col, clamp(mask * (0.68 + 0.28 * glow), 0.0, 1.0));
 }`;
 
-/** 6.4.1 Swirling 3D-tumbling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
+/** 6.4.2 Swirling 3D-tumbling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
 export const SAKURA_PETALS_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;
@@ -549,7 +549,7 @@ void main() {
   outColor = vec4(col, edge * sakuraStrength * 0.92);
 }`;
 
-/** 6.4.1 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
+/** 6.4.2 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
 export const SHOJI_WINDOW_VERTEX = /* glsl */ `
 out vec3 vWorld;
 out vec3 vNormal;
@@ -608,7 +608,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-/** 6.4.1 Crisp sparking blade-clash burst (radial metallic spark needles + cross-star katana glint). */
+/** 6.4.2 Crisp sparking blade-clash burst (radial metallic spark needles + cross-star katana glint). */
 export const BLADE_CLASH_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;

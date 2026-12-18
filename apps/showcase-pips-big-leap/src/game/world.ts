@@ -514,9 +514,9 @@ export interface WorldPresentation {
   readonly bobNodes: readonly string[];
   /** Wave-3 interactive GPU meadow grass stamped live by Pip's footsteps. */
   readonly interactiveGrass?: PblInteractiveGrassRuntime | null;
-  /** Aura3D 6.4.1 living storybook meadow (flock, flowerMeadow, leaves, fireflies). */
+  /** Aura3D 6.4.2 living storybook meadow (flock, flowerMeadow, leaves, fireflies). */
   readonly livingMeadow?: PblLivingMeadowRuntime | null;
-  /** Aura3D 6.4.1 grass, furShells, soapBubble, slimeGel, subsurface & soundscape enhancements. */
+  /** Aura3D 6.4.2 grass, furShells, soapBubble, slimeGel, subsurface & soundscape enhancements. */
   readonly v64?: PblV64Runtime | null;
 }
 

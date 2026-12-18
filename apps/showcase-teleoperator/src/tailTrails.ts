@@ -1,5 +1,5 @@
 /**
- * GD-14 / 6.4.1: subtle soft Gaussian brake-light glow / halation lobes hugging the twin rear lamps
+ * GD-14 / 6.4.2: subtle soft Gaussian brake-light glow / halation lobes hugging the twin rear lamps
  * (replaces long rigid floating red laser-stick trails). Paired GLSL ES 3.00 + WebGPU WGSL, 1 instanced draw.
  */
 import type { AuraTransformSpec } from "@aura3d/engine";

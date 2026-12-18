@@ -346,7 +346,7 @@ async function bootGridDispatch(): Promise<void> {
   let N = bindNodes(auraApp, weather);
   /** Idol road wheels: distance rolled by the player and by each road user (presentation clock only). */
   let playerWheelDistance = 0;
-  // 6.4.1 world.fireflies subtle warm industrial dust/weld motes (48 instances in 1 draw call)
+  // 6.4.2 world.fireflies subtle warm industrial dust/weld motes (48 instances in 1 draw call)
   const MOTE_COUNT = 48;
   const warmMotesField = world.fireflies({
     count: MOTE_COUNT,
@@ -668,7 +668,7 @@ async function bootGridDispatch(): Promise<void> {
         }
       }
       if (gen === sceneGen) {
-        // Aura3D 6.4.1 Tier-1 mount: wetCarPaint roof pod, wearLayer curbs, tireTrails, text.gpu SDF sign, VSM post-pass & ai.navMesh
+        // Aura3D 6.4.2 Tier-1 mount: wetCarPaint roof pod, wearLayer curbs, tireTrails, text.gpu SDF sign, VSM post-pass & ai.navMesh
         await yieldBatch();
         if (gen === sceneGen) {
           for (const n of teleopV64.buildTier1Nodes(weather)) {
@@ -1108,20 +1108,20 @@ async function bootGridDispatch(): Promise<void> {
       );
     });
     N.victorianWindows.setInstances(windowInstances);
-    // 6.4.1 architectural control-room material.parallaxRoom panels recycled on the nearest street blocks
+    // 6.4.2 architectural control-room material.parallaxRoom panels recycled on the nearest street blocks
     for (let i = 0; i < N.parallaxControlRooms.length; i++) {
       const pairIdx = Math.floor(i / 2);
       const bz = rz(bldgBaseZ - pairIdx * BUILDING_STRIDE_Z);
       const leftSide = i % 2 === 0;
       N.parallaxControlRooms[i]!.setPosition(rx(leftSide ? -19.05 : 19.05), ry(4.6), bz);
     }
-    // 6.4.1 curbside material.ledBillboard status displays anchored to upcoming intersections
+    // 6.4.2 curbside material.ledBillboard status displays anchored to upcoming intersections
     for (let i = 0; i < N.ledStatusBoards.length; i++) {
       const boardZ = iz[i] ?? rz(pose.pz - 36 - i * 48);
       const leftSide = i % 2 === 0;
       N.ledStatusBoards[i]!.setPosition(rx(leftSide ? -14.2 : 14.2), ry(5.4), boardZ - 11.5);
     }
-    // 6.4.1 world.fireflies subtle warm industrial dust/weld motes drifting through the avenue
+    // 6.4.2 world.fireflies subtle warm industrial dust/weld motes drifting through the avenue
     if (motionOk()) warmMotesField.step(Math.min(frameSeconds, 0.05));
     {
       const pos = warmMotesField.field.positions;
@@ -1299,7 +1299,7 @@ async function bootGridDispatch(): Promise<void> {
       rz
     });
     const tailMount = HULL_TAIL_MOUNT[S.car];
-    // GD-14 / 6.4.1: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
+    // GD-14 / 6.4.2: soft brake-light halation lobes hugging the twin rear lamps (zero floating laser sticks).
     const trailSegments = tailTrails.update({
       x: pose.px, z: pose.pz + CAR_DRAW_Z + size.length * tailMount.rearFrac, time: S.time, speed: S.player.speed,
       lampY: size.height * tailMount.heightFrac, spread: size.width * tailMount.spreadFrac,

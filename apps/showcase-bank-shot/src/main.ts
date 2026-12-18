@@ -305,7 +305,7 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
   requestAnimationFrame(tick);
 }
 
-// Aura3D 6.4.1 `audio.acoustics` — intimate billiard hall clack acoustics tracing table-to-camera direct path & Eyring RT60
+// Aura3D 6.4.2 `audio.acoustics` — intimate billiard hall clack acoustics tracing table-to-camera direct path & Eyring RT60
 const hallAcoustics = audio.acoustics({
   walls: [
     { id: "hall-north", center: [0.1, 0.91, -2.85], normal: [0, 0, 1], widthMeters: 11, heightMeters: 3.4, material: "brick" },

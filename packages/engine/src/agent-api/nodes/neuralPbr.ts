@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Public pure builder for Neural PBR Texture Compression (`AF-NTC`).
+ * Aura3D 6.4.2 — Public pure builder for Neural PBR Texture Compression (`AF-NTC`).
  *
  * Pure, zero top-level side-effect builder returning a standard `AuraMaterialSpec`
  * backed by the dual WebGPU `shader-f16` 6-tap WGSL decoder + WebGL2 GLSL ES 3.00

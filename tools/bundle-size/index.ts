@@ -94,7 +94,7 @@ const targets: readonly BundleTarget[] = [
     // (named vertex attributes, standard-PBR slots, texture format info). Not yet explained: three non-glTF loader modules
     // (OBJ, 3MF, PLY/STL, about 65 KB minified) are placed in a critical chunk although their parsers are dynamic imports;
     // see docs/project/status/known-limits.md. 5.7.2 headroom was 2%; do not raise this again without a per-module delta.
-    // Re-baselined 2026-12-17 for 6.4.1: un-tree-shaken full "." barrel measured 3,020,439 B gzip (+886 KB vs 5.8.0)
+    // Re-baselined 2026-12-17 for 6.4.2: un-tree-shaken full "." barrel measured 3,020,439 B gzip (+886 KB vs 5.8.0)
     // across 38 built-in dual WebGPU/WebGL2 visual & UE5-pillar systems (rendering/world +889 KB raw, vfx +459 KB,
     // post +440 KB, materials +311 KB, shadows/VSM +162 KB, atmosphere +136 KB, gpu-physics/destruction +185 KB,
     // animation/pose +85 KB, plus typed agent-api wrappers). Zero WASM in critical path; tree-shaken one-cube
@@ -240,7 +240,7 @@ const targets: readonly BundleTarget[] = [
     // Measured 1,735,649 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
     // Re-baselined 2026-11-30 for 5.8.0: 1,963,564 B gzip against 1,879,039 B at 5.7.2 (+4.5%), measured + 3% rounded up to
     // the next 1 KB; same r187 parity growth as core-agent-api.
-    // Re-baselined 2026-12-17 for 6.4.1: 2,072,122 B gzip (+2.4% across 26 new 6.4.x engine systems + lazy v6.4 world compiler
+    // Re-baselined 2026-12-17 for 6.4.2: 2,072,122 B gzip (+2.4% across 26 new 6.4.x engine systems + lazy v6.4 world compiler
     // bridge; minimal tree-shaken one-cube remains 34,124 B / 33.32 KB gz with 0 B WASM).
     budget: 2_140_000,
     external: ["react"]

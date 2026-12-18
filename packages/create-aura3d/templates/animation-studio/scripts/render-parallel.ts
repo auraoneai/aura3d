@@ -574,7 +574,7 @@ async function renderParallelSingleAspect(params: {
 
   const mergedManifest: Aura3DPlateManifest = {
     schema: "aura3d.plate-manifest/1.1",
-    engineVersion: "6.4.1",
+    engineVersion: "6.4.2",
     backend: firstManifest.backend,
     glRenderer: firstManifest.glRenderer,
     realGpuVerified: allRealGpu,

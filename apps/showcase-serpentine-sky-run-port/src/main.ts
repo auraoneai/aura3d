@@ -1,7 +1,7 @@
 /**
  * Serpentine Sky Run showcase entry (`apps/showcase-serpentine-sky-run-port`):
  * boots the shared simulation & world from `examples/saiyan-snake-way-port/`
- * and mounts the Aura3D 6.4.1 Living Canyon layer (`world.flock`, `world.leaves`, `effects.shockwave`).
+ * and mounts the Aura3D 6.4.2 Living Canyon layer (`world.flock`, `world.leaves`, `effects.shockwave`).
  */
 import "../../showcase-port-shared/diag";
 import "../../showcase-port-shared/worker-lab";

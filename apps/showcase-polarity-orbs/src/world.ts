@@ -379,7 +379,7 @@ export function buildWorld(_options: WorldOptions): World {
     false,
     false
   );
-  // Aura3D 6.4.1 dramatic cosmic polarity chamber backdrop: deep-violet emission nebula + Kerr black hole.
+  // Aura3D 6.4.2 dramatic cosmic polarity chamber backdrop: deep-violet emission nebula + Kerr black hole.
   builder.add(
     sky.nebula({
       name: "po-cosmic-nebula",
@@ -445,7 +445,7 @@ export function buildWorld(_options: WorldOptions): World {
   builder.add(instances.model(MESHY_ASSETS.poIslandCrystalB, { name: "meshy-po-islands-cool", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poIslandsCool }));
   builder.add(instances.model(MESHY_ASSETS.poTeslaPylon, { name: "meshy-po-pylons", scaleMode: "world", role: "setDressing", castShadow: false, receiveShadow: false, transforms: poPylons }));
 
-  // Aura3D 6.4.1 material.soapBubble — iridescent polarity energy shells crowning trackside Tesla pylons & active orbs.
+  // Aura3D 6.4.2 material.soapBubble — iridescent polarity energy shells crowning trackside Tesla pylons & active orbs.
   const pylonBubbleMat = material.soapBubble({
     filmThicknessNm: [280, 740],
     swirlSpeed: 1.35,
@@ -487,7 +487,7 @@ export function buildWorld(_options: WorldOptions): World {
     );
   }
 
-  // Aura3D 6.4.1 material.bioluminescent — pulsing dual-polarity magnetic conduits running along both track rails.
+  // Aura3D 6.4.2 material.bioluminescent — pulsing dual-polarity magnetic conduits running along both track rails.
   const conduitWarmMat = material.bioluminescent({
     pulseHz: 2.2,
     veinColor: "#ff4f7a",
@@ -523,7 +523,7 @@ export function buildWorld(_options: WorldOptions): World {
     }).rotate(Math.PI / 2, 0, 0)
   );
 
-  // Aura3D 6.4.1 forward-facing 3D polarity score/chain banner backed by `text.gpu` + `reshape()` + SDF `text3D`.
+  // Aura3D 6.4.2 forward-facing 3D polarity score/chain banner backed by `text.gpu` + `reshape()` + SDF `text3D`.
   const polarityGpuBanner = text.gpu({
     content: "POLE +  X1  0",
     backend: "slug",
@@ -578,7 +578,7 @@ export function buildWorld(_options: WorldOptions): World {
   add("ball-shadow", shadowMesh(), shadowSpec(), false, false);
   add("shield", orbMesh(), shieldSpec, false, false);
   add("shockwave", fluxWaveMesh(), fluxRingSpec(LINEAR.red, NORTH_EDGE, LOOK.shockwave.alpha, 4.0), false, false);
-  // Aura3D 6.4.1 magnetic containment force-field shell & polarity-flip refractive shockwave ring.
+  // Aura3D 6.4.2 magnetic containment force-field shell & polarity-flip refractive shockwave ring.
   const containmentField = material.forceField({
     pattern: "plasma",
     color: LOOK.red,
@@ -1076,7 +1076,7 @@ export function buildWorld(_options: WorldOptions): World {
           .setRotation(0, collarSpinY, -flipAngle)
           .setScale(p.scale);
 
-        // Aura3D 6.4.1 magnetic containment shell, iridescent soap-bubble outer aura & polarity-flip shockwave update.
+        // Aura3D 6.4.2 magnetic containment shell, iridescent soap-bubble outer aura & polarity-flip shockwave update.
         const heroBubble = app.nodes.get("po-hero-bubble");
         if (heroBubble) {
           heroBubble
@@ -1337,7 +1337,7 @@ export function buildWorld(_options: WorldOptions): World {
           flipSpellArc?.setVisible(false);
         }
 
-        /* 6.4.1 Branching electric snap arcs: active during magnet pull AND during polarity flips / orb capture chains */
+        /* 6.4.2 Branching electric snap arcs: active during magnet pull AND during polarity flips / orb capture chains */
         let count = 0;
         const arcActive = o.magnetTimer > 0 || (snapArcTimer > 0 && !reducedMotion && alive);
         if (arcActive) {

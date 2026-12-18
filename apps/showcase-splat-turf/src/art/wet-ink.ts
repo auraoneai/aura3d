@@ -1012,7 +1012,7 @@ export function solventFoamSpec(solventColor: Rgb, haze: Haze): CustomSpec {
 }
 
 /**
- * 6.4.1 Glossy bouncing wet slime-gel splash droplets (paired GLSL ES 3.00 + WGSL).
+ * 6.4.2 Glossy bouncing wet slime-gel splash droplets (paired GLSL ES 3.00 + WGSL).
  * Per-instance `tone` supplies linear paint color; combines mirror clearcoat glint,
  * translucent jelly subsurface wrap, sky Fresnel bounce, and dark ink silhouette rim.
  */
@@ -1125,7 +1125,7 @@ export function wetDropletSpec(sunDir: readonly [number, number, number], inkRim
 }
 
 /**
- * 6.4.1 High-contrast Eraser-Bot under-chassis hazard ring & obsidian contact plate (paired GLSL ES 3.00 + WGSL).
+ * 6.4.2 High-contrast Eraser-Bot under-chassis hazard ring & obsidian contact plate (paired GLSL ES 3.00 + WGSL).
  * Separates rival eraser karts cleanly against both cream gesso and saturated neon paint lanes.
  */
 const ERASER_RING_VERTEX_GLSL = /* glsl */ `

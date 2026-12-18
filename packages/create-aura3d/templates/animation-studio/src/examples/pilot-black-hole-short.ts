@@ -135,7 +135,7 @@ export const pilotBlackHoleShortDocument: EpisodeDocument = {
     shortsSafeArea: true,
     transitionStyle: "cut",
     overlays: [
-      { id: "bh-ov-hook", startSec: 0, endSec: 2.8, kind: "title", headline: "FALLING INTO A SPINNING BLACK HOLE", subtext: "Kerr Metric Simulation", position: "center" },
+      { id: "bh-ov-hook", startSec: 0, endSec: 2.35, kind: "title", headline: "FALLING INTO A SPINNING BLACK HOLE", subtext: "Kerr Metric Simulation", position: "center" },
       { id: "bh-ov-spin", startSec: 3.2, endSec: 7.5, kind: "metric", headline: "SPIN PARAMETER", metricValue: "a* = 0.94c", position: "top-left" },
       { id: "bh-ov-ergo", startSec: 9.2, endSec: 15.0, kind: "callout", headline: "ERGOSPHERE", subtext: "Spacetime dragged faster than light", position: "top-right" },
       { id: "bh-ov-photon", startSec: 15.8, endSec: 21.5, kind: "callout", headline: "PHOTON SPHERE", subtext: "Unstable light-ring orbit", position: "top-left" },

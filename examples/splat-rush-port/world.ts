@@ -312,7 +312,7 @@ export const carnivalInkSpec = (map: TextureHandle | ReturnType<typeof texture.d
   side: "double"
 });
 
-/** 6.4.1 Chromatic prism gate-burst shockwave ring (paired GLSL + WGSL). */
+/** 6.4.2 Chromatic prism gate-burst shockwave ring (paired GLSL + WGSL). */
 export const carnivalShockwaveSpec = (): CustomSpec => ({
   glsl: { vertex: CARNIVAL_SHOCKWAVE_VERTEX, fragment: CARNIVAL_SHOCKWAVE_FRAGMENT },
   wgsl: { vertex: CARNIVAL_SHOCKWAVE_VERTEX_WGSL, fragment: CARNIVAL_SHOCKWAVE_FRAGMENT_WGSL },
@@ -326,7 +326,7 @@ export const carnivalShockwaveSpec = (): CustomSpec => ({
   side: "double"
 });
 
-/** 6.4.1 Single-draw GPU-animated bouncing 3D glossy paint droplets (paired GLSL + WGSL). */
+/** 6.4.2 Single-draw GPU-animated bouncing 3D glossy paint droplets (paired GLSL + WGSL). */
 export const carnivalDropletsSpec = (look: SplatLook): CustomSpec => {
   const tod = timeOfDay(look, 0) as TimeOfDay;
   return {
@@ -1160,7 +1160,7 @@ export function buildWorld(options: WorldOptions): World {
       loop: false,
       position: [0, -500, 0]
     }).runtime({ id: "ripple-burst" }));
-    /* 6.4.1 Chromatic gate-burst shockwave ring + bouncing 3D glossy paint droplets (carnival only, +2 draws) */
+    /* 6.4.2 Chromatic gate-burst shockwave ring + bouncing 3D glossy paint droplets (carnival only, +2 draws) */
     const swMesh = shockwaveDiscMesh();
     builder.add(geometry.custom(geometry.dynamic({
       positions: f32(swMesh.positions), normals: f32(swMesh.normals), uvs: f32(swMesh.uvs), indices: Uint32Array.from(swMesh.indices), bounds: OPEN_BOUNDS
@@ -1625,7 +1625,7 @@ export function buildWorld(options: WorldOptions): World {
             sparks.setVisible(false);
             ripple.setVisible(false);
           }
-          /* 6.4.1 Chromatic gate-burst shockwave & bouncing 3D glossy paint droplets */
+          /* 6.4.2 Chromatic gate-burst shockwave & bouncing 3D glossy paint droplets */
           const swNode = node("gate-shockwave");
           const drNode = node("gate-droplets");
           const burstAge = o.phase === "playing" && !view.reducedMotion ? elapsed - burstStart : 999;

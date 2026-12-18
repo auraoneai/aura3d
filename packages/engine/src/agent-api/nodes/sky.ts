@@ -210,9 +210,9 @@ export const sky = {
    * with optional 3D volumetric clouds and Beer Shadow Maps (`pmndrs/sky`, `patch/clouds`, MIT).
    */
   hillaire: (options: SkyHillaireOptions = {}) => skyHillaire(options),
-  /** Aura3D 6.4.1 — Procedural volumetric aurora borealis/australis curtain sky dome. */
+  /** Aura3D 6.4.2 — Procedural volumetric aurora borealis/australis curtain sky dome. */
   aurora: skyAurora,
-  /** Aura3D 6.4.1 — Multi-octave procedural deep-space emission nebula & starfield sky dome. */
+  /** Aura3D 6.4.2 — Multi-octave procedural deep-space emission nebula & starfield sky dome. */
   nebula: skyNebula,
 
   /**

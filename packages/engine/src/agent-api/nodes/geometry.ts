@@ -333,7 +333,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
     setAuraGeometryDrawRange(source, start, count),
   /** Exact plane mesh slicing with ear-clipped planar interior cap UVs (MIT `blendi/slice-anything`). */
   sliceSolid: geometrySliceSolid,
-  /** Aura3D 6.4.1 — Real-time impact crumple vertex deformation with normal recomputation & wear masks. */
+  /** Aura3D 6.4.2 — Real-time impact crumple vertex deformation with normal recomputation & wear masks. */
   impactCrumple: geometryImpactCrumple
 } as const));
 

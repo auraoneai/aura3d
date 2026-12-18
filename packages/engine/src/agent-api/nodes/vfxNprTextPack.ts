@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Package 10 Public Scene & Material Builders (`WP-11`):
+ * Aura3D 6.4.2 — Package 10 Public Scene & Material Builders (`WP-11`):
  * Signature GPU Compute Particles, Audio-Reactive Driver, Energy & Combat VFX
  * (Force Field, Dissolve, Blueprint Wireframe, Volumetric Laser, Shockwave),
  * 244 Procedural Pixel VFX, NPR Stylized Looks (incl. World-Pinned Oil Impasto,

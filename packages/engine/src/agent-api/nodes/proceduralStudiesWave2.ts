@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-07) — Public pure builders for Shader Studies Wave 2,
+ * Aura3D 6.4.2 (WP-07) — Public pure builders for Shader Studies Wave 2,
  * Stochastic Hex-Tiling (`tslHexTileSample`, `materialHexTile`), Silhouette
  * Parallax Occlusion Mapping (`materialSilhouetteRelief`), 15 Composable Wear
  * Layers (`materialWearLayer`), 48 Procedural Studies (`materialStudy`), and

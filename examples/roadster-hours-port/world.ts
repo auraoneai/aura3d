@@ -1890,7 +1890,7 @@ export function buildWorld(
     builder.add(geometry.custom(plumeGeometry(SPRAY_POINTS, 9), { name: "crosswind-spray", material: material.custom(spray), castShadow: false }).runtime({ id: "crosswind-spray" }));
   }
 
-  /* ---- 6.4.1 Soaring coastal seagulls wheeling above sea-cliffs & sapphire breakers (single merged draw) ---- */
+  /* ---- 6.4.2 Soaring coastal seagulls wheeling above sea-cliffs & sapphire breakers (single merged draw) ---- */
   const SEAGULL_COUNT = 20;
   const gullSeeds = look.style === "coast"
     ? Array.from({ length: SEAGULL_COUNT }, (_, i) => ({

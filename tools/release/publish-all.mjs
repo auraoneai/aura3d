@@ -238,11 +238,15 @@ if (!retainedPlan) {
   mkdirSync(PACK_DIR, { recursive: true });
 }
 
-// Trap 2: move the animation-studio template node_modules aside while packing.
+// Trap 2: move the animation-studio template node_modules (and editorial/node_modules) aside while packing.
 const STUDIO_NODE_MODULES = join(ROOT, "packages", "create-aura3d", "templates", "animation-studio", "node_modules");
 const STUDIO_NODE_MODULES_ASIDE = `${STUDIO_NODE_MODULES}.publish-aside`;
+const EDITORIAL_NODE_MODULES = join(ROOT, "packages", "create-aura3d", "templates", "animation-studio", "editorial", "node_modules");
+const EDITORIAL_NODE_MODULES_ASIDE = `${EDITORIAL_NODE_MODULES}.publish-aside`;
 const hadStudioNodeModules = !retainedPlan && existsSync(STUDIO_NODE_MODULES);
+const hadEditorialNodeModules = !retainedPlan && existsSync(EDITORIAL_NODE_MODULES);
 if (hadStudioNodeModules) renameSync(STUDIO_NODE_MODULES, STUDIO_NODE_MODULES_ASIDE);
+if (hadEditorialNodeModules) renameSync(EDITORIAL_NODE_MODULES, EDITORIAL_NODE_MODULES_ASIDE);
 
 const failures = [];
 const packedPackages = new Map();
@@ -288,6 +292,9 @@ try {
 } finally {
   if (hadStudioNodeModules && existsSync(STUDIO_NODE_MODULES_ASIDE)) {
     renameSync(STUDIO_NODE_MODULES_ASIDE, STUDIO_NODE_MODULES);
+  }
+  if (hadEditorialNodeModules && existsSync(EDITORIAL_NODE_MODULES_ASIDE)) {
+    renameSync(EDITORIAL_NODE_MODULES_ASIDE, EDITORIAL_NODE_MODULES);
   }
 }
 

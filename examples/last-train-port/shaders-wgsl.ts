@@ -223,7 +223,7 @@ export const SPARK_CARD_FRAGMENT_WGSL = wgslStage([WGSL_COLOR], /* wgsl */ `
   return vec4<f32>(rgb, a);
 }`);
 
-/** 6.4.1 Dusk harbor town parallax facades WGSL twin. */
+/** 6.4.2 Dusk harbor town parallax facades WGSL twin. */
 export const TOWN_FACADE_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct TownFacadeVarying {
   @builtin(position) position: vec4<f32>,
@@ -332,7 +332,7 @@ export const TOWN_FACADE_FRAGMENT_WGSL = wgslStage([POW, WGSL_COLOR, HASH], /* w
   return vec4<f32>(a3dSrgbToLinear(min(col, vec3<f32>(6.0))), 1.0);
 }`);
 
-/** 6.4.1 Warm golden streetlamp halation WGSL twin (merged non-instanced billboards). */
+/** 6.4.2 Warm golden streetlamp halation WGSL twin (merged non-instanced billboards). */
 export const LAMP_HALO_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct LampHaloVarying {
   @builtin(position) position: vec4<f32>,
@@ -367,7 +367,7 @@ export const LAMP_HALO_FRAGMENT_WGSL = wgslStage([WGSL_COLOR], /* wgsl */ `
   return vec4<f32>(a3dSrgbToLinear(col) * a, a);
 }`);
 
-/** 6.4.1 Soft harbor mist WGSL twin (merged non-instanced billboards). */
+/** 6.4.2 Soft harbor mist WGSL twin (merged non-instanced billboards). */
 export const HARBOR_MIST_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct HarborMistVarying {
   @builtin(position) position: vec4<f32>,

@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 Living World, Winter Snow Cover, Materials & Acoustics integration for
+ * Aura3D 6.4.2 Living World, Winter Snow Cover, Materials & Acoustics integration for
  * Lamplight Line (`apps/showcase-last-train-port/`).
  *
  * Mounts onto the live AuraApp in **Tier 1 (post-first-frame)** without duplicating or modifying
@@ -172,7 +172,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
     seed: 718
   });
 
-  // Aura3D 6.4.1 Virtual Shadow Maps (`shadows.vsm`)
+  // Aura3D 6.4.2 Virtual Shadow Maps (`shadows.vsm`)
   const vsm = shadows.vsm({
     name: "last-train-v64-vsm",
     sunDirection: [0.46, 0.47, 0.75],
@@ -183,7 +183,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
   const vsmController = vsm.createController();
   let releaseVsmPass: (() => void) | undefined;
 
-  // Aura3D 6.4.1 tram station & coastal tunnel acoustic reverb (`audio.acoustics`)
+  // Aura3D 6.4.2 tram station & coastal tunnel acoustic reverb (`audio.acoustics`)
   const stationAcoustics = audio.acoustics({
     backend: "cpu",
     rayCount: 24,
@@ -213,7 +213,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
   let disposed = false;
   let deferredRaf = 0;
 
-  // Defer ALL 6.4.1 scene additions & VSM post-pass until after Frame 1 so cold boot stays <= 2.2 s.
+  // Defer ALL 6.4.2 scene additions & VSM post-pass until after Frame 1 so cold boot stays <= 2.2 s.
   const mountTier1 = (): void => {
     if (disposed || mountedTier1) return;
     mountedTier1 = true;
@@ -248,7 +248,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
     const tubeMat = material.emissive({ color: "#ffb44c", emissive: "#ff9e32", emissiveIntensity: 3.2, practical: true });
     const backingMat = material.pbr({ color: "#1a1714", roughness: 0.68, metalness: 0.45 });
 
-    // 2. Aura3D 6.4.1 material.wearLayer — weathered cast-iron railway platform stanchions (individual primitives, never instanced)
+    // 2. Aura3D 6.4.2 material.wearLayer — weathered cast-iron railway platform stanchions (individual primitives, never instanced)
     const ironBase = material.pbr({ color: "#323842", roughness: 0.64, metallic: 0.68 });
     const weatheredIronMat = material.wearLayer(ironBase, {
       kind: "rust",
@@ -268,7 +268,7 @@ function mountWave2LastTrainFeatures(app: AuraApp): () => void {
       }
     );
 
-    // 3. Aura3D 6.4.1 material.iceCrystal — crystalline frost pillars & hanging ice lanterns in the winter zone (Town 3)
+    // 3. Aura3D 6.4.2 material.iceCrystal — crystalline frost pillars & hanging ice lanterns in the winter zone (Town 3)
     const iceCrystalMat = material.iceCrystal({
       crackDepth: 0.62,
       frostAmount: 0.55,

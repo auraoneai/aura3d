@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 visual & systems uplift for Saltwind Highway (`apps/showcase-roadster-hours-port/`).
+ * Aura3D 6.4.2 visual & systems uplift for Saltwind Highway (`apps/showcase-roadster-hours-port/`).
  *
  * Evaluates synchronously before `examples/roadster-hours-port/main` so `SALTWIND_LOOK` drives
  * wet twilight-dusk coastal asphalt, balanced HDRI IBL, and clean AgX post-processing.

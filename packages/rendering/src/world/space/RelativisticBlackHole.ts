@@ -462,6 +462,14 @@ vec3 bhNebula(vec3 d) {
   return col;
 }
 
+float bhErf(float x) {
+  float ax = abs(x);
+  float t = 1.0 / (1.0 + 0.3275911 * ax);
+  float poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+  float y = 1.0 - poly * exp(-ax * ax);
+  return x < 0.0 ? -y : y;
+}
+
 void main() {
   vec3 center = u_bhCenterRadius.xyz;
   float rs = u_bhCenterRadius.w;
@@ -471,6 +479,7 @@ void main() {
   float dopplerOn = u_bhParams.w;
 
   vec3 ro = cameraPosition - center;
+  vec3 roDir = normalize(ro);
   vec3 rd = normalize(vWorldPos - cameraPosition);
 
   // Geodesic gravitational lensing integration with Schwarzschild + Kerr frame dragging
@@ -481,12 +490,13 @@ void main() {
   float bRs = sqrt(h2) / max(rs, 1e-4);
 
   vec3 accumDisk = vec3(0.0);
-  float frontTrans = 1.0;
+  float rayTrans = 1.0;
+  float ringTrans = 1.0;
   float captured = 0.0;
   float minR = 1e9;
-  float stepSize = max(rs * 0.19, length(ro) * 0.016);
+  float stepSize = max(rs * 0.16, length(ro) * 0.0135);
 
-  for (int i = 0; i < 56; i++) {
+  for (int i = 0; i < 72; i++) {
     float r = length(pos);
     minR = min(minR, r);
     if (r < rs * 1.02) {
@@ -499,27 +509,57 @@ void main() {
 
     // Relativistic acceleration a = -1.5 * Rs * h^2 / r^5 * pos + Kerr frame dragging
     float invR = 1.0 / max(r, rs * 0.5);
-    vec3 accel = -1.5 * rs * h2 * pow(invR, 5.0) * pos;
-    vec3 frameDrag = cross(vec3(0.0, spin * rs * rs * pow(invR, 3.0) * 0.45, 0.0), vel);
+    float invR3 = invR * invR * invR;
+    float invR5 = invR3 * invR * invR;
+    vec3 accel = -1.5 * rs * h2 * invR5 * pos;
+    vec3 frameDrag = cross(vec3(0.0, spin * rs * rs * invR3 * 0.45, 0.0), vel);
     vec3 prevPos = pos;
-    float dt = stepSize * clamp(r / (rs * 3.5), 0.16, 2.1);
+    float dt = stepSize * clamp(r / (rs * 3.5), 0.15, 2.0);
     vel = normalize(vel + (accel + frameDrag) * dt);
     pos += vel * dt;
 
-    // Equatorial accretion disk crossing check
-    if (prevPos.y * pos.y <= 0.0) {
-      float frac = abs(prevPos.y) / max(abs(prevPos.y) + abs(pos.y), 1e-5);
-      vec3 hit = mix(prevPos, pos, frac);
+    // Continuous volumetric Gaussian vertical slab integration across equatorial plane (y = 0)
+    float midRad = length(0.5 * (prevPos.xz + pos.xz));
+    float uRadApprox = clamp((midRad - diskInner) / max(diskOuter - diskInner, 1e-4), 0.0, 1.0);
+    float diskH = rs * (0.11 + 0.14 * smoothstep(0.0, 0.5, uRadApprox));
+    float u0 = prevPos.y / diskH;
+    float u1 = pos.y / diskH;
+    float minAbsU = min(abs(u0), abs(u1));
+
+    if ((minAbsU < 3.6 || u0 * u1 <= 0.0) && midRad >= diskInner * 0.72 && midRad <= diskOuter * 1.18) {
+      float du = u1 - u0;
+      float segSlab;
+      float tSample;
+      if (abs(du) < 0.04) {
+        float uMid = 0.5 * (u0 + u1);
+        segSlab = (dt / (diskH * 1.77245385)) * exp(-uMid * uMid);
+        tSample = 0.5;
+      } else {
+        float erfDiff = bhErf(u1) - bhErf(u0);
+        segSlab = (dt / diskH) * (0.5 * erfDiff / du);
+        float gaussInt = 0.886226925 * erfDiff;
+        if (abs(gaussInt) > 1e-5) {
+          float uMean = -0.5 * (exp(-u1 * u1) - exp(-u0 * u0)) / gaussInt;
+          tSample = clamp((uMean - u0) / du, 0.0, 1.0);
+        } else {
+          tSample = 0.5;
+        }
+      }
+      segSlab = max(segSlab, 0.0);
+
+      vec3 hit = mix(prevPos, pos, tSample);
       float rad = length(hit.xz);
-      if (rad >= diskInner && rad <= diskOuter) {
+      if (segSlab > 1e-5 && rad > diskInner && rad < diskOuter) {
         float uRad = (rad - diskInner) / max(diskOuter - diskInner, 1e-4);
         float angle = atan(hit.z, hit.x);
         float orbitalOmega = sqrt(rs / max(rad, rs)) * 2.2;
         float swirl = angle + orbitalOmega * uTime + log(max(rad / rs, 1.0)) * (4.4 + spin * 2.2);
+        // Strictly integer harmonics (1x, 2x) keep cos/sin 2*pi-periodic with zero atan branch-cut seam
         float turb = bhNoise3(vec3(cos(swirl) * 2.6, rad / rs * 1.7, sin(swirl) * 2.6));
-        float turb2 = bhNoise3(vec3(cos(swirl * 2.2) * 4.5, rad / rs * 3.4, sin(swirl * 2.2) * 4.5));
+        float turb2 = bhNoise3(vec3(cos(swirl * 2.0 + 1.15) * 4.5, rad / rs * 3.4, sin(swirl * 2.0 + 1.15) * 4.5));
         float rings = 0.78 + 0.22 * sin(rad / rs * 6.2 + turb * 3.2);
-        float density = smoothstep(0.0, 0.07, uRad) * pow(max(1.0 - uRad, 0.0), 1.55) * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
+        float radialEnv = smoothstep(0.0, 0.08, uRad) * pow(max(1.0 - uRad, 0.0), 1.55);
+        float density = radialEnv * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
 
         // Relativistic Doppler beaming (approaching side hotter/gold-white/brighter, receding crimson-amber)
         vec3 tangent = normalize(vec3(-hit.z, 0.0, hit.x));
@@ -530,22 +570,28 @@ void main() {
 
         vec3 hotCol = mix(u_diskColorOuter.rgb, u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.7));
         vec3 shiftedCol = mix(hotCol * vec3(1.22, 0.62, 0.26), hotCol * vec3(1.05, 0.96, 0.88), clamp((gFactor - 0.62) * 1.05, 0.0, 1.0));
-        accumDisk += shiftedCol * density * beaming * 1.45 * frontTrans;
-        if (dot(hit, ro) > 0.0) {
-          frontTrans *= (1.0 - clamp(density * 1.65, 0.0, 0.94));
-        }
+
+        // Continuous Beer-Lambert emission & transmittance across front/back disk hemispheres (zero sign-flip seam)
+        float dTau = density * segSlab * 0.44;
+        float stepAlpha = 1.0 - exp(-dTau);
+        accumDisk += shiftedCol * beaming * 1.95 * stepAlpha * rayTrans;
+        rayTrans *= (1.0 - stepAlpha * 0.92);
+
+        // Smooth foreground occlusion mask for the photon ring around the Kerr shadow silhouette
+        float frontWeight = smoothstep(-rs * 2.4, rs * 2.4, dot(hit, roDir));
+        ringTrans *= (1.0 - stepAlpha * 0.94 * frontWeight);
       }
     }
   }
 
-  // Razor-thin golden-amber photon ring hugging the true Kerr shadow silhouette (never inside captured horizon, occluded by foreground disk)
+  // Razor-thin golden-amber photon ring hugging the true Kerr shadow silhouette (never inside captured horizon, smoothly occluded by foreground disk)
   float minROverRs = minR / max(rs, 1e-4);
   float dp = (minROverRs - 1.36) / 0.2;
-  float photonRing = exp(-(dp * dp)) * (1.0 - captured) * frontTrans;
+  float photonRing = exp(-(dp * dp)) * (1.0 - captured) * ringTrans;
   vec3 lensedDir = normalize(vel);
-  vec3 bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * frontTrans;
+  vec3 bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * rayTrans;
   vec3 ringTint = mix(u_diskColorOuter.rgb, u_diskColorInner.rgb, 0.55) * vec3(1.18, 0.82, 0.44);
-  vec3 ringGlow = ringTint * photonRing * 0.72;
+  vec3 ringGlow = ringTint * photonRing * 0.74;
   vec3 finalCol = bg + accumDisk + ringGlow;
   outColor = vec4(max(finalCol, vec3(0.0)), 1.0);
 }
@@ -619,6 +665,14 @@ fn bhNebula(d: vec3<f32>) -> vec3<f32> {
   return col;
 }
 
+fn bhErf(x: f32) -> f32 {
+  let ax = abs(x);
+  let t = 1.0 / (1.0 + 0.3275911 * ax);
+  let poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+  let y = 1.0 - poly * exp(-(ax * ax));
+  return select(y, -y, x < 0.0);
+}
+
 @fragment fn fs_main(input: BlackHoleVertOut) -> @location(0) vec4<f32> {
   let center = aura.u_bhCenterRadius.xyz;
   let rs = aura.u_bhCenterRadius.w;
@@ -628,6 +682,7 @@ fn bhNebula(d: vec3<f32>) -> vec3<f32> {
   let dopplerOn = aura.u_bhParams.w;
 
   let ro = aura.u_cameraPosition - center;
+  let roDir = normalize(ro);
   let rd = normalize(input.vWorldPos - aura.u_cameraPosition);
 
   var pos = ro;
@@ -637,12 +692,13 @@ fn bhNebula(d: vec3<f32>) -> vec3<f32> {
   let bRs = sqrt(h2) / max(rs, 1e-4);
 
   var accumDisk = vec3<f32>(0.0);
-  var frontTrans = 1.0;
+  var rayTrans = 1.0;
+  var ringTrans = 1.0;
   var captured = 0.0;
   var minR = 1e9;
-  let stepSize = max(rs * 0.19, length(ro) * 0.016);
+  let stepSize = max(rs * 0.16, length(ro) * 0.0135);
 
-  for (var i = 0; i < 56; i = i + 1) {
+  for (var i = 0; i < 72; i = i + 1) {
     let r = length(pos);
     minR = min(minR, r);
     if (r < rs * 1.02) {
@@ -659,23 +715,52 @@ fn bhNebula(d: vec3<f32>) -> vec3<f32> {
     let accel = -1.5 * rs * h2 * invR5 * pos;
     let frameDrag = cross(vec3<f32>(0.0, spin * rs * rs * invR3 * 0.45, 0.0), vel);
     let prevPos = pos;
-    let dt = stepSize * clamp(r / (rs * 3.5), 0.16, 2.1);
+    let dt = stepSize * clamp(r / (rs * 3.5), 0.15, 2.0);
     vel = normalize(vel + (accel + frameDrag) * dt);
     pos = pos + vel * dt;
 
-    if (prevPos.y * pos.y <= 0.0) {
-      let frac = abs(prevPos.y) / max(abs(prevPos.y) + abs(pos.y), 1e-5);
-      let hit = mix(prevPos, pos, frac);
+    // Continuous volumetric Gaussian vertical slab integration across equatorial plane (y = 0)
+    let midRad = length(0.5 * (prevPos.xz + pos.xz));
+    let uRadApprox = clamp((midRad - diskInner) / max(diskOuter - diskInner, 1e-4), 0.0, 1.0);
+    let diskH = rs * (0.11 + 0.14 * smoothstep(0.0, 0.5, uRadApprox));
+    let u0 = prevPos.y / diskH;
+    let u1 = pos.y / diskH;
+    let minAbsU = min(abs(u0), abs(u1));
+
+    if ((minAbsU < 3.6 || u0 * u1 <= 0.0) && midRad >= diskInner * 0.72 && midRad <= diskOuter * 1.18) {
+      let du = u1 - u0;
+      var segSlab = 0.0;
+      var tSample = 0.5;
+      if (abs(du) < 0.04) {
+        let uMid = 0.5 * (u0 + u1);
+        segSlab = (dt / (diskH * 1.77245385)) * exp(-(uMid * uMid));
+        tSample = 0.5;
+      } else {
+        let erfDiff = bhErf(u1) - bhErf(u0);
+        segSlab = (dt / diskH) * (0.5 * erfDiff / du);
+        let gaussInt = 0.886226925 * erfDiff;
+        if (abs(gaussInt) > 1e-5) {
+          let uMean = -0.5 * (exp(-(u1 * u1)) - exp(-(u0 * u0))) / gaussInt;
+          tSample = clamp((uMean - u0) / du, 0.0, 1.0);
+        } else {
+          tSample = 0.5;
+        }
+      }
+      segSlab = max(segSlab, 0.0);
+
+      let hit = mix(prevPos, pos, tSample);
       let rad = length(hit.xz);
-      if (rad >= diskInner && rad <= diskOuter) {
+      if (segSlab > 1e-5 && rad > diskInner && rad < diskOuter) {
         let uRad = (rad - diskInner) / max(diskOuter - diskInner, 1e-4);
         let angle = atan2(hit.z, hit.x);
         let orbitalOmega = sqrt(rs / max(rad, rs)) * 2.2;
         let swirl = angle + orbitalOmega * aura.u_time + log(max(rad / rs, 1.0)) * (4.4 + spin * 2.2);
+        // Strictly integer harmonics (1x, 2x) keep cos/sin 2*pi-periodic with zero atan2 branch-cut seam
         let turb = bhNoise3(vec3<f32>(cos(swirl) * 2.6, rad / rs * 1.7, sin(swirl) * 2.6));
-        let turb2 = bhNoise3(vec3<f32>(cos(swirl * 2.2) * 4.5, rad / rs * 3.4, sin(swirl * 2.2) * 4.5));
+        let turb2 = bhNoise3(vec3<f32>(cos(swirl * 2.0 + 1.15) * 4.5, rad / rs * 3.4, sin(swirl * 2.0 + 1.15) * 4.5));
         let rings = 0.78 + 0.22 * sin(rad / rs * 6.2 + turb * 3.2);
-        let density = smoothstep(0.0, 0.07, uRad) * pow(max(1.0 - uRad, 0.0), 1.55) * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
+        let radialEnv = smoothstep(0.0, 0.08, uRad) * pow(max(1.0 - uRad, 0.0), 1.55);
+        let density = radialEnv * rings * (0.42 + 0.42 * turb + 0.28 * turb2);
 
         let tangent = normalize(vec3<f32>(-hit.z, 0.0, hit.x));
         let beta = clamp(sqrt(0.5 * rs / max(rad, rs * 1.1)), 0.0, 0.75);
@@ -685,21 +770,27 @@ fn bhNebula(d: vec3<f32>) -> vec3<f32> {
 
         let hotCol = mix(aura.u_diskColorOuter.rgb, aura.u_diskColorInner.rgb, pow(max(1.0 - uRad, 0.0), 0.7));
         let shiftedCol = mix(hotCol * vec3<f32>(1.22, 0.62, 0.26), hotCol * vec3<f32>(1.05, 0.96, 0.88), clamp((gFactor - 0.62) * 1.05, 0.0, 1.0));
-        accumDisk = accumDisk + shiftedCol * density * beaming * 1.45 * frontTrans;
-        if (dot(hit, ro) > 0.0) {
-          frontTrans = frontTrans * (1.0 - clamp(density * 1.65, 0.0, 0.94));
-        }
+
+        // Continuous Beer-Lambert emission & transmittance across front/back disk hemispheres (zero sign-flip seam)
+        let dTau = density * segSlab * 0.44;
+        let stepAlpha = 1.0 - exp(-dTau);
+        accumDisk = accumDisk + shiftedCol * beaming * 1.95 * stepAlpha * rayTrans;
+        rayTrans = rayTrans * (1.0 - stepAlpha * 0.92);
+
+        // Smooth foreground occlusion mask for the photon ring around the Kerr shadow silhouette
+        let frontWeight = smoothstep(-rs * 2.4, rs * 2.4, dot(hit, roDir));
+        ringTrans = ringTrans * (1.0 - stepAlpha * 0.94 * frontWeight);
       }
     }
   }
 
   let minROverRs = minR / max(rs, 1e-4);
   let dp = (minROverRs - 1.36) / 0.2;
-  let photonRing = exp(-(dp * dp)) * (1.0 - captured) * frontTrans;
+  let photonRing = exp(-(dp * dp)) * (1.0 - captured) * ringTrans;
   let lensedDir = normalize(vel);
-  let bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * frontTrans;
+  let bg = (1.0 - captured) * (bhNebula(lensedDir) + bhStars(lensedDir)) * rayTrans;
   let ringTint = mix(aura.u_diskColorOuter.rgb, aura.u_diskColorInner.rgb, 0.55) * vec3<f32>(1.18, 0.82, 0.44);
-  let ringGlow = ringTint * photonRing * 0.72;
+  let ringGlow = ringTint * photonRing * 0.74;
   return vec4<f32>(max(bg + accumDisk + ringGlow, vec3<f32>(0.0)), 1.0);
 }
 `;

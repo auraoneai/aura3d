@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 CLI command registrations (C-39):
+ * Aura3D 6.4.2 CLI command registrations (C-39):
  * - `aura3d assets compress` (`compressAfntc.ts`)
  * - `aura3d assets terrain` (`assetsTerrain.ts`)
  * - `aura3d render take` (`renderTake.ts`)

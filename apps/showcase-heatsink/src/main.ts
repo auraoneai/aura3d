@@ -330,7 +330,7 @@ async function boot(): Promise<void> {
 
   const plasmaBurst = { active: false, age: 0, duration: 0.42 };
   const sparksBurst = { active: false, age: 0, duration: 0.3, side: 1 };
-  // 6.4.1 Depth-bouncing plasma thruster sparks pool (spawn at nozzles, bounce off y=0.04 wet asphalt deck)
+  // 6.4.2 Depth-bouncing plasma thruster sparks pool (spawn at nozzles, bounce off y=0.04 wet asphalt deck)
   const bouncingSparks = Array.from({ length: INSTANCE_COUNTS.plasmaSparks }, () => ({
     x: 0, y: -60, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 0
   }));
@@ -857,7 +857,7 @@ async function boot(): Promise<void> {
     writers.thrusters.end();
     writers.rotors.end();
 
-    // 6.4.1 Depth-bouncing plasma thruster sparks: spawn behind player nozzles, fall with gravity & bounce off y = 0.04 wet deck
+    // 6.4.2 Depth-bouncing plasma thruster sparks: spawn behind player nozzles, fall with gravity & bounce off y = 0.04 wet deck
     writers.plasmaSparks.begin();
     const sparkDt = Math.min(0.05, Math.max(0, frameSeconds));
     const heatNorm = Math.min(1, Math.max(0, p.heat / 100));
@@ -908,7 +908,7 @@ async function boot(): Promise<void> {
     }
     writers.plasmaSparks.end();
 
-    // Road tiles + Aura3D 6.4.1 carbon hex service shoulders & apex wear curbing plates
+    // Road tiles + Aura3D 6.4.2 carbon hex service shoulders & apex wear curbing plates
     const progress = shown.player[0]!;
     const firstTile = Math.floor((progress - 20) / ROAD_TILE_SPACING);
     writers.deckEven.begin(); writers.deckOdd.begin(); writers.spineA.begin(); writers.spineB.begin(); writers.lanes.begin();
@@ -950,7 +950,7 @@ async function boot(): Promise<void> {
     writers.walls.end(); writers.fins.end(); writers.vents.end(); writers.chevA.end(); writers.chevB.end();
     writers.thermalCrustStrips.end();
 
-    // Aura3D 6.4.1 `effects.tireTrails` — live drift skidmark ribbons in track-world space pinned back to the scrolling deck
+    // Aura3D 6.4.2 `effects.tireTrails` — live drift skidmark ribbons in track-world space pinned back to the scrolling deck
     if (race.phase !== "racing" || p.respawn > 0 || (lastTireProgress !== null && Math.abs(progress - lastTireProgress) > 24)) {
       THERMAL_TIRE_TRAILS.handle.clear();
     }
@@ -1033,7 +1033,7 @@ async function boot(): Promise<void> {
       handle.setPosition(pose2.x, pose2.y, pose2.z);
     }
 
-    // 6.4.1 prefabs.neonSign ("HEAT" / "PIT") & material.ledBillboard pit/tunnel displays synced to track anchors
+    // 6.4.2 prefabs.neonSign ("HEAT" / "PIT") & material.ledBillboard pit/tunnel displays synced to track anchors
     {
       const tunnelA = anchorById.get("prop-tunnel-a");
       if (tunnelA && wave2Signage.neonHeat) {
@@ -1187,7 +1187,7 @@ async function boot(): Promise<void> {
       heatShudder
     });
     auraApp.camera?.setPose({ position: [...cam.position], target: [...cam.target], up: [...cam.up], roll: cam.roll, fov: cam.fov }, chase.cut ? { cut: true } : undefined);
-    // Aura3D 6.4.1 `shadows.vsm` — snap track VSM clipmap origin to chase camera
+    // Aura3D 6.4.2 `shadows.vsm` — snap track VSM clipmap origin to chase camera
     snapThermalVsm(cam.position);
 
     // Lock bracket

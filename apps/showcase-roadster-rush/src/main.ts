@@ -621,7 +621,7 @@ function buildRoadsterRushScene(
     instances
       .custom(dressingSpecs.billboardFrame, { name: "billboard-frames", material: APEX_PROCEDURAL_MATERIALS.billboardSpaceFrame(), castShadow: false, receiveShadow: false, transforms: parked(BILLBOARD_SLOTS) })
       .runtime(game.runtimeNode(poolId("billboard-frames"))),
-    // 6.4.1 material.ledBillboard RGB subpixel trackside boards (individual non-instanced boxes for per-board u_modelMatrix)
+    // 6.4.2 material.ledBillboard RGB subpixel trackside boards (individual non-instanced boxes for per-board u_modelMatrix)
     ...Array.from({ length: BILLBOARD_SLOTS }, (_, i) =>
       primitives
         .box({
@@ -641,7 +641,7 @@ function buildRoadsterRushScene(
         .position(0, -800, 0)
         .runtime(game.runtimeNode(`billboard-led-${i}`))
     ),
-    // AO-A1 / 6.4.1: grounded full-height sunset skyscrapers rising from the misty city deck (y = HAZE_FLOOR_Y = -28)
+    // AO-A1 / 6.4.2: grounded full-height sunset skyscrapers rising from the misty city deck (y = HAZE_FLOOR_Y = -28)
     // with paired GLSL+WGSL 3D parallax sunset-lit office/apartment windows (kills floating cut-off GLB stubs).
     ...TOWER_VARIANTS.map((variant) =>
       instances
@@ -677,7 +677,7 @@ function buildRoadsterRushScene(
     else s.add(labelNode);
   });
 
-  // 6.4.1 prefabs.neonSign gantry headers ("APEX" & "FINISH" 3D glass-tube strokes mounted on overhead gantries)
+  // 6.4.2 prefabs.neonSign gantry headers ("APEX" & "FINISH" 3D glass-tube strokes mounted on overhead gantries)
   const gantryNeonConfigs = [
     { id: "gantry-neon-0", text: "APEX", color: "#ff6b35", flicker: "buzz" as const, seed: 101 },
     { id: "gantry-neon-1", text: "FINISH", color: "#22e5ff", flicker: "steady" as const, seed: 202 }
@@ -1109,7 +1109,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const builtScene = buildRoadsterRushScene(heroTireTrails, tier1Batches);
   const roadsterV64 = createRoadsterV64Controller();
   tier1Batches.push(roadsterV64.buildTier1Nodes());
-  // Aura3D 6.4.1: post-upload static GPU buffer residency tracker & impact crumple controller
+  // Aura3D 6.4.2: post-upload static GPU buffer residency tracker & impact crumple controller
   const residencyTracker = auraRenderer.residency({ releaseCpuBuffersAfterUpload: true });
   const bumperMeshNode = buildHeroTaillightHousingNode();
   const bumperCrumple = geometry.impactCrumple(bumperMeshNode, { maxDepth: 0.18, creaseSharpness: 0.65, stiffness: 1.1 });
@@ -1413,7 +1413,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
   const nearScratch: any[] = [];
   const farScratch: any[] = [];
 
-  // Wire Aura3D 6.4.1 static GPU buffer residency tracking & deformation reset helper
+  // Wire Aura3D 6.4.2 static GPU buffer residency tracking & deformation reset helper
   const resetHeroDeformations = (): void => {
     auraWorld.resetDeformations({ categories: ["impact-crumple", "custom"] });
     bumperCrumple.reset();
@@ -1875,7 +1875,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     gantryBoards.commit();
     gantryTrims.commit();
     // AO-W1: one SDF label per gantry slot on the left board's face; empty slots hide theirs
-    // 6.4.1: overhead prefabs.neonSign ("APEX" / "FINISH") mounted cleanly on the right gantry board face
+    // 6.4.2: overhead prefabs.neonSign ("APEX" / "FINISH") mounted cleanly on the right gantry board face
     for (let i = 0; i < gantryLabels.length; i++) {
       const label = gantryLabels[i] ?? (gantryLabels[i] = auraApp.nodes.get(`gantry-label-${i}`));
       const neonNode = i < gantryNeonNodes.length ? gantryNeonNodes[i] : undefined;

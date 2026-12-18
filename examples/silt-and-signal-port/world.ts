@@ -777,7 +777,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
       ? pbr({ color: look.night ? "#b7a48a" : "#f4c584", texture: assets.groundColor, normal: assets.groundNormal, roughnessMap: assets.groundRough, normalScale: UPLIFT.sandNormalScale, roughness: 1 })
       : pbr({ color: grassTint, texture: assets.grassColor, normal: assets.grassNormal, roughnessMap: assets.grassRough, normalScale: 0.9, roughness: 1 })
   }).runtime({ id: "terrain" }));
-  // 6.4.1: paired GLSL+WGSL sun-baked golden aeolian sand ripples + sparkling quartz micro-glints across open dunes (opt-out via ?veil=0)
+  // 6.4.2: paired GLSL+WGSL sun-baked golden aeolian sand ripples + sparkling quartz micro-glints across open dunes (opt-out via ?veil=0)
   const duneVeilOn = inked && !orchard && !buildOptions.low && !(typeof location !== "undefined" && new URLSearchParams(location.search).get("veil") === "0");
   if (duneVeilOn) {
     const lifted = terrainMesh.positions.map((v, idx) => (idx % 3 === 1 ? v + 0.045 : v));

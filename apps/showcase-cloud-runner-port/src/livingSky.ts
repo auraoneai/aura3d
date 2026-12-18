@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 Living Sky layer for Cumulus Dash (`apps/showcase-cloud-runner-port`):
+ * Aura3D 6.4.2 Living Sky layer for Cumulus Dash (`apps/showcase-cloud-runner-port`):
  *  - `world.flock`: 22 soaring sky birds gliding above the sunlit/storm cloud ridge
  *  - `effects.lightning`: 2 distant 3D branching storm-cloud lightning bolts with flash curves
  *  - `sky.aurora`: high-altitude luminous aurora ribbon seated inside the upper sky dome

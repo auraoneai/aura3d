@@ -38,7 +38,7 @@ let v64WorldHandlersLoaded: Readonly<Record<V64WorldNodeKind, AnyNodeHandler>> |
 let v64WorldHandlersLoading: Promise<Readonly<Record<V64WorldNodeKind, AnyNodeHandler>>> | undefined;
 
 /**
- * Dynamically loads and registers the 6.4.1 scene-compiler handlers on demand so
+ * Dynamically loads and registers the 6.4.2 scene-compiler handlers on demand so
  * apps that do not use 6.4.0 living/weather/urban/PCG nodes pay zero critical-path
  * bundle bytes while scenes that use them compile synchronously before frame 0.
  */
@@ -162,7 +162,7 @@ export const nodeHandlers: NodeKindHandlers = {
   // Acquired and owned by the compiled scene; renderer submission is per frame.
   "gaussian-splat": bridgeCompiled("gaussian-splat"),
   "scalar-volume": bridgeCompiled("scalar-volume"),
-  // 6.4.1: declarative world, urban, weather & PCG scene-compiler bridge handlers
+  // 6.4.2: declarative world, urban, weather & PCG scene-compiler bridge handlers
   // (split into an async chunk loaded by `compileScene` or on first compile so
   // starter templates and minimal `one-cube` apps pay zero critical-path bytes).
   "living-flock": v64LazyHandler("living-flock"),

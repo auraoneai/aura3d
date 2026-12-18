@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 Living Canyon layer for Serpentine Sky Run (`apps/showcase-serpentine-sky-run-port`):
+ * Aura3D 6.4.2 Living Canyon layer for Serpentine Sky Run (`apps/showcase-serpentine-sky-run-port`):
  *  - `world.flock`: 20 circling canyon eagles soaring over the serpentine sky road
  *  - `world.leaves`: 52 wind-swept mountain blossoms drifting across the elevated viaduct
  *  - `effects.shockwave`: refractive expanding shockwave ring on boost / surge / torii-ring triggers

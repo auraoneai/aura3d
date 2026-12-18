@@ -322,7 +322,7 @@ export function buildWorld(options: WorldOptions): World {
     builder.add(geometry.custom(batch.geometry(), { name: id, material: material.custom(spec), ...shadowFlags(spec, cast, receive) }).runtime({ id }));
   };
 
-  // 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) alongside the v6.4.1 cosmic nebula sky dome.
+  // 5.7.2 stylized sky.gradient via runner-kit `gradientSkyOptions` (haze + dither) alongside the v6.4.2 cosmic nebula sky dome.
   builder.add(
     sky.gradient({
       name: "sss-gradient-sky",
@@ -341,7 +341,7 @@ export function buildWorld(options: WorldOptions): World {
     }).scale(1.06)
   );
 
-  // Aura3D 6.4.1 material.iceCrystal — crystalline speed-gate pylons flanking approaching gates & runway entrance.
+  // Aura3D 6.4.2 material.iceCrystal — crystalline speed-gate pylons flanking approaching gates & runway entrance.
   const icePylonMat = material.iceCrystal({
     crackDepth: 0.42,
     frostAmount: 0.34,
@@ -405,7 +405,7 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
 
-  // Aura3D 6.4.1 material.dissolve — dynamic shape-morph edge-burn aura shell driven by morph progress.
+  // Aura3D 6.4.2 material.dissolve — dynamic shape-morph edge-burn aura shell driven by morph progress.
   builder.add(
     primitives.sphere({
       name: "sss-morph-dissolve-shell",
@@ -427,7 +427,7 @@ export function buildWorld(options: WorldOptions): World {
       .runtime({ id: "sss-morph-dissolve-shell" })
   );
 
-  // Aura3D 6.4.1 forward-facing 3D sprint banner/speed readout backed by `text.gpu` + `reshape()` + SDF `text3D`.
+  // Aura3D 6.4.2 forward-facing 3D sprint banner/speed readout backed by `text.gpu` + `reshape()` + SDF `text3D`.
   const sprintGpuBanner = text.gpu({
     content: "SPHERE  14 M/S  X1",
     backend: "slug",
@@ -458,7 +458,7 @@ export function buildWorld(options: WorldOptions): World {
       .runtime({ id: "sss-sprint-banner" })
   );
 
-  // Aura3D 6.4.1 glowing hexagonal gate field accent + refractive gate-pass shockwave ring.
+  // Aura3D 6.4.2 glowing hexagonal gate field accent + refractive gate-pass shockwave ring.
   const gateForceField = material.forceField({
     pattern: "hex",
     color: "#38e8ff",
@@ -536,7 +536,7 @@ export function buildWorld(options: WorldOptions): World {
   }));
 
   const road = new Batch(roadSegmentMesh(), POOL.segments, roadTones(), SCROLL_BOUNDS);
-  // 6.4.1 uplift: glossy reflective clearcoat runway with sky Fresnel reflections & crisp bevel specular.
+  // 6.4.2 uplift: glossy reflective clearcoat runway with sky Fresnel reflections & crisp bevel specular.
   addBatch("road", road, toyToonSpec(ROAD_LINEAR, { tone: true, rim: 0.08, clearcoat: 0.86, fogStart: GAME_FOG_START, receiveShadow: true, relief: [3, 2], reliefHeight: 0.025, runwayGloss: true }), false, true);
   add("road-skirt", skirtMesh(), toyToonSpec([1, 1, 1], {
     rim: 0.12, clearcoat: 0.28, fogStart: GAME_FOG_START, receiveShadow: true, stripes: [hexToLinear(SCENERY.coral), hexToLinear(SCENERY.cream), SKIRT_DIMS.period]
@@ -544,7 +544,7 @@ export function buildWorld(options: WorldOptions): World {
 
   const wallMeshes = [wallCellMesh(0), wallCellMesh(1), wallCellMesh(2)] as const;
   const walls = new Batch(wallMeshes[0], POOL.rows * 3, null, SCROLL_BOUNDS);
-  // 6.4.1 uplift: refractive iridescent dichroic architectural glass panels keeping sphere/cube/cone cutouts instant to read.
+  // 6.4.2 uplift: refractive iridescent dichroic architectural glass panels keeping sphere/cube/cone cutouts instant to read.
   addBatch("walls", walls, dichroicGateSpec(WALL_LINEAR, GAME_FOG_START), false, true);
 
   const contact = new Batch(wallContactMesh(WALL_DIMS.cellWidth, 1.15), POOL.rows * 3, null, SCROLL_BOUNDS);
@@ -556,7 +556,7 @@ export function buildWorld(options: WorldOptions): World {
 
   const tokenMeshes = [tokenMesh(0), tokenMesh(1), tokenMesh(2), tokenMesh(3)] as const;
   const tokens = new Batch(tokenMeshes[0], POOL.tokens, [1, 1, 1], SCROLL_BOUNDS);
-  // 6.4.1 uplift: faceted dispersive crystal pickups catching prismatic rainbow rim & specular glints.
+  // 6.4.2 uplift: faceted dispersive crystal pickups catching prismatic rainbow rim & specular glints.
   addBatch("tokens", tokens, crystalPickupSpec(GAME_FOG_START), false, false);
 
   // Rotating iridescent opal mini-preview inside the nearest morph pickup ring showing the next target form.
@@ -999,7 +999,7 @@ export function buildWorld(options: WorldOptions): World {
         contact.flush(node("wall-contact"), false);
         rims.flush(node("rims"));
 
-        // Aura3D 6.4.1 glowing gate force-field accent on the nearest approaching gate + clean-pass shockwave.
+        // Aura3D 6.4.2 glowing gate force-field accent on the nearest approaching gate + clean-pass shockwave.
         const resolvedMatched = simNow.rows.filter((r) => r.resolved && r.matchedLane >= 0).length;
         if (!reduced && o.phase === "playing" && resolvedMatched > lastResolvedMatchedCount) {
           triggerGateShockwave(p.x, 0.24, p.z, SHAPE_LINEAR[o.shapeIndex] as Rgb);
@@ -1227,7 +1227,7 @@ export function buildWorld(options: WorldOptions): World {
             .setScale(0.65 + 0.55 * progress);
         }
 
-        /* Aura3D 6.4.1 material.dissolve edge-burn shell driven dynamically by shape-morph progress */
+        /* Aura3D 6.4.2 material.dissolve edge-burn shell driven dynamically by shape-morph progress */
         const dissolveNode = app.nodes.get("sss-morph-dissolve-shell");
         if (dissolveNode) {
           const dissolveOn = !reduced && morphDissolveTimer > 0 && o.phase === "playing";

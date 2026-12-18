@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Public `animation.*` procedural animation, IK, terrain foot-lock,
+ * Aura3D 6.4.2 — Public `animation.*` procedural animation, IK, terrain foot-lock,
  * VRM 1.0 spring-bone, multi-leg creature gait, active ragdoll, and unified
  * multi-mode transform locomotion builders.
  *

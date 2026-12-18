@@ -556,7 +556,7 @@ fn efbm3(p0: vec3<f32>) -> f32 {
   return vec4<f32>(col * aura.u_earthGain, 1.0);
 }`);
 
-/** 6.4.1 PLANET_RING WGSL twin. */
+/** 6.4.2 PLANET_RING WGSL twin. */
 export const PLANET_RING_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct RingVarying {
   @builtin(position) position: vec4<f32>,
@@ -601,7 +601,7 @@ export const PLANET_RING_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
   return vec4<f32>(col, clamp(density * 0.88, 0.0, 0.92));
 }`);
 
-/** 6.4.1 BOOST_WARP WGSL twin. */
+/** 6.4.2 BOOST_WARP WGSL twin. */
 export const BOOST_WARP_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct WarpVarying {
   @builtin(position) position: vec4<f32>,
@@ -635,7 +635,7 @@ export const BOOST_WARP_FRAGMENT_WGSL = wgslStage([POW], /* wgsl */ `
   return vec4<f32>(col * 1.65, core * 0.68);
 }`);
 
-/** 6.4.1 LUNAR_DUST WGSL twin. */
+/** 6.4.2 LUNAR_DUST WGSL twin. */
 export const LUNAR_DUST_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct DustVarying {
   @builtin(position) position: vec4<f32>,

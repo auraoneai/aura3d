@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-20) — Single-File Offline Standalone HTML Game Bundler:
+ * Aura3D 6.4.2 (WP-20) — Single-File Offline Standalone HTML Game Bundler:
  * `aura3d build --standalone --out <game.html>`
  *
  * Packages a built Aura3D dist directory (HTML + JS + CSS + fonts + compressed binary assets)

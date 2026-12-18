@@ -473,7 +473,7 @@ export const spraySpec = (look: Look, halfWidth: number, reducedMotion = false):
   };
 };
 
-/** 6.4.1 Soaring coastal seagulls (paired GLSL + WGSL instanced wing-flap shader). */
+/** 6.4.2 Soaring coastal seagulls (paired GLSL + WGSL instanced wing-flap shader). */
 export const seagullSpec = (look: Look, reducedMotion = false): CustomSpec => ({
   glsl: { vertex: SEAGULL_VERTEX, fragment: SEAGULL_FRAGMENT },
   wgsl: { vertex: SEAGULL_VERTEX_WGSL, fragment: SEAGULL_FRAGMENT_WGSL },

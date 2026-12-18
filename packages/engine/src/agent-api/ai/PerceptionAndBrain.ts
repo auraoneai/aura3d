@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — UE5 Pillar 6: Multi-Sense AI Perception (Vision + Hearing + Memory Decay),
+ * Aura3D 6.4.2 — UE5 Pillar 6: Multi-Sense AI Perception (Vision + Hearing + Memory Decay),
  * EQS-Lite Environment Query System + Exclusive CoverLockRegistry,
  * Compiled Behavior Tree with UE5-Style Reactive Conditional Aborts ("self" | "lower-priority" | "both"),
  * and Backward-Chaining A* GOAP Planner with Dynamic Action Costs.

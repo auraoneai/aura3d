@@ -43,7 +43,7 @@ export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 1.06, 0]
 export const LAMP_SHADE_RIM_Y = 1.0;
 /** Runtime id of the lamp group (hidden while the free camera's eye or sightline passes near the canopy). */
 export const LAMP_NODE = "pendant-lamp";
-/** Runtime ids for v6.4.1 billiards lounge neon sign & warm floating chalk/dust motes. */
+/** Runtime ids for v6.4.2 billiards lounge neon sign & warm floating chalk/dust motes. */
 export const NEON_LOUNGE_NODE = "hall-neon-8ball-tubes";
 export const CHALK_MOTES_NODE = "hall-chalk-dust-motes";
 
@@ -154,7 +154,7 @@ export function buildBankScene(hdriUrl: string) {
     envMapIntensity: 0.2,
     ...maybe(baize, (b) => ({ texture: b.color, normal: b.normal, roughnessMap: b.roughness, normalScale: 0.88 }))
   } as AuraMaterialSpec);
-  // Aura3D 6.4.1 `material.velvet` — plush brushed worsted-wool tournament baize on cushion rails & pocket liners
+  // Aura3D 6.4.2 `material.velvet` — plush brushed worsted-wool tournament baize on cushion rails & pocket liners
   const cushionFeltMat = material.velvet({
     color: "#064c2b",
     sheenColor: "#3cd488",
@@ -309,7 +309,7 @@ export function buildBankScene(hdriUrl: string) {
     sheenWeight: 0.95,
     baseRoughness: 0.88
   });
-  // Aura3D 6.4.1 `material.study` — Belgian billiard slate plinth trim & Calacatta marble bar ledge
+  // Aura3D 6.4.2 `material.study` — Belgian billiard slate plinth trim & Calacatta marble bar ledge
   const slateTrimMat = material.study("slate-shingles", {
     scale: 3.4,
     seed: 17,
@@ -326,7 +326,7 @@ export function buildBankScene(hdriUrl: string) {
     roughness: 0.24,
     metallic: 0.02
   });
-  // Aura3D 6.4.1 `material.gemstone` — faceted emerald trophy orb & ruby crystal bar decanter accents
+  // Aura3D 6.4.2 `material.gemstone` — faceted emerald trophy orb & ruby crystal bar decanter accents
   const emeraldTrophyMat = material.gemstone({
     preset: "emerald",
     bounces: 4,
@@ -490,7 +490,7 @@ export function buildBankScene(hdriUrl: string) {
       .position(3.05, FLOOR_Y, -2.15).rotate(0, -0.7, 0).toJSON()
   );
 
-  // Aura3D 6.4.1 `prefabs.neonSign` — warm classic "8-BALL" billiards lounge neon sign mounted on the back brick wall
+  // Aura3D 6.4.2 `prefabs.neonSign` — warm classic "8-BALL" billiards lounge neon sign mounted on the back brick wall
   const neonColor = "#ff9c42";
   const loungeNeon = prefabs.neonSign({
     text: "8-BALL",
@@ -528,7 +528,7 @@ export function buildBankScene(hdriUrl: string) {
     group("hall-neon-8ball-sign", neonParts, { position: [1.35, FLOOR_Y + 2.52, BACK_Z + 0.08] }).toJSON()
   );
 
-  // Aura3D 6.4.1 `world.fireflies` — 48 subtle warm sunlit floating chalk/dust motes drifting through the overhead lamp cone
+  // Aura3D 6.4.2 `world.fireflies` — 48 subtle warm sunlit floating chalk/dust motes drifting through the overhead lamp cone
   const moteCount = 48;
   const chalkMotes = world.fireflies({
     count: moteCount,
@@ -572,7 +572,7 @@ export function buildBankScene(hdriUrl: string) {
     }).runtime(game.runtimeNode(CHALK_MOTES_NODE)).toJSON()
   );
 
-  // Aura3D 6.4.1 `shadows.vsm` — billiard hall toroidal Virtual Shadow Maps + live controller snapped to camera
+  // Aura3D 6.4.2 `shadows.vsm` — billiard hall toroidal Virtual Shadow Maps + live controller snapped to camera
   const hallVsm = shadows.vsm({
     name: "billiard-hall-vsm",
     sunDirection: [0.16, -0.96, 0.22],
@@ -745,7 +745,7 @@ export function buildBankScene(hdriUrl: string) {
         camera: { near: 0.15, far: 4.5 }
       }
     }).runtime({ id: KEY_SPOT_NODE }).toJSON(),
-    // Aura3D 6.4.1 analytic Heitz LTC rectangular area light (`lights.area({ shape: "rect" })`) matching the 1.58 x 0.38 m brass pendant canopy diffuser
+    // Aura3D 6.4.2 analytic Heitz LTC rectangular area light (`lights.area({ shape: "rect" })`) matching the 1.58 x 0.38 m brass pendant canopy diffuser
     lights.area({
       name: "pendant ltc brass lamp",
       shape: "rect",
@@ -759,7 +759,7 @@ export function buildBankScene(hdriUrl: string) {
     lights.point({ name: "scoreboard wall sconce", color: "#ffa84d", intensity: 3.4, distance: 11.5, position: [-2.15, boardY + 0.55, BACK_Z + 0.72], shadow: false }).toJSON()
   );
 
-  // Subtle warm club atmosphere + Aura3D 6.4.1 WebGPU post stack: warm dimly-lit mahogany hall depth (zero pitch-black crush),
+  // Subtle warm club atmosphere + Aura3D 6.4.2 WebGPU post stack: warm dimly-lit mahogany hall depth (zero pitch-black crush),
   // thin-geometry-safe table contact AO, felt tungsten bounce, contact shadows, crisp SSR on rails/brass/resin balls,
   // glare-controlled HDR bloom, rich tungsten grade, and subtle club vignette.
   nodes.push(

@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 visual & systems uplift for Gridlock Courier (`apps/showcase-drift-and-deliver-port/`).
+ * Aura3D 6.4.2 visual & systems uplift for Gridlock Courier (`apps/showcase-drift-and-deliver-port/`).
  *
  * Evaluates synchronously before `examples/drift-and-deliver-port/main` so:
  * - `WET.asphalt = 0.28` (and standing puddles `0.06`) paints the procedural road roughness map cleanly
@@ -8,7 +8,7 @@
  * - `PHASES` balances outdoor `venice_sunset` HDRI IBL intensity, golden-hour raking sun, glowing
  *   shopfronts, sodium streetlamps, harbour festoons, and beacons with crisp `threshold >= 1.1` HDR bloom.
  * - After Frame 1 (`requestAnimationFrame` -> `requestAnimationFrame` post `app.ready()`), mounts all
- *   Aura3D 6.4.1 systems cleanly in Tier 1 so `#boot` cold load stays fast (`<= 2.2 s`):
+ *   Aura3D 6.4.2 systems cleanly in Tier 1 so `#boot` cold load stays fast (`<= 2.2 s`):
  *   - `material.wetCarPaint`: rain-beaded clearcoat courier aero accents (rear spoiler & front chin splitter)
  *   - `material.wearLayer`: scuffed street curb & oil-grimed asphalt verge blocks along the main avenue
  *   - `effects.tireTrails`: dynamic rear-wheel drift skidmarks via `geometry.dynamic` + `updateAttribute`
@@ -195,7 +195,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
     seed: 613
   });
 
-  // Aura3D 6.4.1 rear-wheel drift skidmark ring-buffer (`effects.tireTrails`)
+  // Aura3D 6.4.2 rear-wheel drift skidmark ring-buffer (`effects.tireTrails`)
   const courierTireTrails = effects.tireTrails({
     id: "drift-v64-tire-trails",
     maxSegments: 240,
@@ -204,7 +204,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
     liftY: 0.025
   });
 
-  // Aura3D 6.4.1 6-level directional Virtual Shadow Map (`shadows.vsm`)
+  // Aura3D 6.4.2 6-level directional Virtual Shadow Map (`shadows.vsm`)
   const vsm = shadows.vsm({
     name: "drift-v64-vsm",
     sunDirection: [0.58, 0.19, 0.79],
@@ -215,7 +215,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
   const vsmController = vsm.createController();
   let releaseVsmPass: (() => void) | undefined;
 
-  // Aura3D 6.4.1 ray-traced urban street canyon reverb solver (`audio.acoustics`)
+  // Aura3D 6.4.2 ray-traced urban street canyon reverb solver (`audio.acoustics`)
   const canyonAcoustics = audio.acoustics({
     backend: "cpu",
     rayCount: 24,
@@ -374,7 +374,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
       );
     }
 
-    // 4. Aura3D 6.4.1 material.wetCarPaint — rain-beaded clearcoat courier aero accents (individual primitives, never instanced)
+    // 4. Aura3D 6.4.2 material.wetCarPaint — rain-beaded clearcoat courier aero accents (individual primitives, never instanced)
     const courierWetPaintMat = material.wetCarPaint({
       color: "#d98b1a",
       rainBeads: 0.68,
@@ -429,7 +429,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
       );
     }
 
-    // 5. Aura3D 6.4.1 material.wearLayer — scuffed street curb & oil-grimed asphalt verge blocks (individual primitives)
+    // 5. Aura3D 6.4.2 material.wearLayer — scuffed street curb & oil-grimed asphalt verge blocks (individual primitives)
     const curbBase = material.pbr({ color: "#4d525c", roughness: 0.78, metallic: 0.04 });
     const scuffedCurbMat = material.wearLayer(curbBase, {
       kind: "scuff",
@@ -470,7 +470,7 @@ function mountWave2UrbanFeatures(app: AuraApp): () => void {
       }
     }
 
-    // 6. Aura3D 6.4.1 effects.tireTrails — dynamic rear-wheel drift skidmark ribbon (`geometry.dynamic`)
+    // 6. Aura3D 6.4.2 effects.tireTrails — dynamic rear-wheel drift skidmark ribbon (`geometry.dynamic`)
     if (!app.nodes.has("drift-v64-tire-trails")) {
       const initBuf = courierTireTrails.handle.geometryBuffers();
       add(

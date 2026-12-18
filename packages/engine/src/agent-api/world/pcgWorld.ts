@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (UE5 Pillar 3) — Public Pure Builder for Composable PCG Biome
+ * Aura3D 6.4.2 (UE5 Pillar 3) — Public Pure Builder for Composable PCG Biome
  * & Spline-Exclusion Graphs (`world.pcg` / `worldPcg` + `pcgField` AST helpers).
  *
  * Pure, deterministic, tree-shakeable TypeScript with zero Three.js and zero

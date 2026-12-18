@@ -1,5 +1,5 @@
 /**
- * Tidebound: Echo Lagoon — 6.4.1 Visual Reinvention Module.
+ * Tidebound: Echo Lagoon — 6.4.2 Visual Reinvention Module.
  *
  * Paired GLSL ES 3.00 + WebGPU WGSL (`/* @aura3d-bindings *\/`) coastal visuals:
  * - Botanical `world.tree` coastal palms & oaks (`built.materials.{bark,leaves}`, dappled shadows)
@@ -1254,7 +1254,7 @@ export function updateLagoonVisualUniforms(
 }
 
 /* ========================================================================== */
-/* 7. Aura3D 6.4.1 Living Worlds: Tropical Seabird Flock & Shoreline Blooms   */
+/* 7. Aura3D 6.4.2 Living Worlds: Tropical Seabird Flock & Shoreline Blooms   */
 /* ========================================================================== */
 
 export const LAGOON_SEABIRD_FLOCK_ID = "lagoon-seabird-flock";
@@ -1319,7 +1319,7 @@ function syncSeabirdTransforms(state: LagoonSeabirdFlockState): void {
   }
 }
 
-/** Builds a 22-bird Aura3D 6.4.1 `world.flock` tropical seabird node soaring over the cove. */
+/** Builds a 22-bird Aura3D 6.4.2 `world.flock` tropical seabird node soaring over the cove. */
 export function buildTropicalSeabirdFlockNode(): AuraNodeBuilder<AuraSceneNode> {
   const state = ensureSeabirdFlockState();
   const mesh = state.flock.handle.mesh;
@@ -1410,7 +1410,7 @@ function estimateIslandSurfaceY(radiusNorm: number, topY: number, angle: number,
 
 /**
  * Builds ~290 lush tropical shoreline blooms (hibiscus, frangipani & bougainvillea) sampled
- * through Aura3D 6.4.1 `world.flowerMeadow` across the home island and mangrove islet rims.
+ * through Aura3D 6.4.2 `world.flowerMeadow` across the home island and mangrove islet rims.
  */
 export function buildTropicalShorelineBloomNodes(): AuraNodeBuilder<AuraSceneNode>[] {
   const meadow = world.flowerMeadow({

@@ -157,7 +157,7 @@ export const threatRingSpec = (): CustomSpec => ({
   side: "double"
 });
 
-/** 6.4.1 Swirling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
+/** 6.4.2 Swirling pink sakura cherry-blossom petals drifting across the village & Japanese rooftops. */
 export const sakuraPetalsSpec = (): CustomSpec => ({
   glsl: { vertex: SAKURA_PETALS_VERTEX, fragment: SAKURA_PETALS_FRAGMENT },
   wgsl: { vertex: SAKURA_PETALS_VERTEX_WGSL, fragment: SAKURA_PETALS_FRAGMENT_WGSL },
@@ -172,7 +172,7 @@ export const sakuraPetalsSpec = (): CustomSpec => ({
   blending: "normal"
 });
 
-/** 6.4.1 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
+/** 6.4.2 Glowing backlit 3D parallax shoji lantern windows mounted on village machiya & rooftop pavilions. */
 export const shojiWindowSpec = (): CustomSpec => ({
   glsl: { vertex: SHOJI_WINDOW_VERTEX, fragment: SHOJI_WINDOW_FRAGMENT },
   wgsl: { vertex: SHOJI_WINDOW_VERTEX_WGSL, fragment: SHOJI_WINDOW_FRAGMENT_WGSL },
@@ -183,7 +183,7 @@ export const shojiWindowSpec = (): CustomSpec => ({
   side: "double"
 });
 
-/** 6.4.1 Crisp sparking katana blade-clash radial needle burst. */
+/** 6.4.2 Crisp sparking katana blade-clash radial needle burst. */
 export const bladeClashSpec = (): CustomSpec => ({
   glsl: { vertex: BLADE_CLASH_VERTEX, fragment: BLADE_CLASH_FRAGMENT },
   wgsl: { vertex: BLADE_CLASH_VERTEX_WGSL, fragment: BLADE_CLASH_FRAGMENT_WGSL },

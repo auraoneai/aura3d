@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — UE5 Pillar 8: Built-In Multiplayer State Replication,
+ * Aura3D 6.4.2 — UE5 Pillar 8: Built-In Multiplayer State Replication,
  * Client-Side Prediction, Sub-Tick Lag Rewind & Deterministic Rollback.
  * Pure TypeScript runtime; zero top-level side effects; zero Three.js.
  */

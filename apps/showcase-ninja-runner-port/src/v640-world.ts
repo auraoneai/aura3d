@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 route wrapper for Shadowstep Gauntlet (`showcase-ninja-runner-port`).
+ * Aura3D 6.4.2 route wrapper for Shadowstep Gauntlet (`showcase-ninja-runner-port`).
  * Augments the base course scene with:
  *  - `world.leaves` (sakura petals), `world.fireflies` (Kuramoto twilight lanterns), `prefabs.neonSign`, `effects.shockwave`
  *  - `animation.motionMatching`: 27-D BVH locomotion matcher (sprint / lane-cut / vault / dash-slash inertialization)

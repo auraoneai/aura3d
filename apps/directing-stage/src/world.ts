@@ -370,7 +370,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     position: [x, valleyHeight(x, z) - 0.35 * s, z], rotation: [0, hashDet(i * 23) * 6.28, 0], scale: [s, s * 0.78, s * 0.9]
   }));
 
-  // Aura3D 6.4.1 `material.subsurface` translucent sunlit fern rosettes tucked around dry-bank boulders & shrine base.
+  // Aura3D 6.4.2 `material.subsurface` translucent sunlit fern rosettes tucked around dry-bank boulders & shrine base.
   const subsurfaceFernMat = material.subsurface({
     preset: "foliage",
     color: "#396930",
@@ -411,7 +411,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     });
   }
 
-  // Aura3D 6.4.1 `material.iceCrystal` subtle wet mineral quartz rock veins nestled into the waterfall plunge-pool boulders.
+  // Aura3D 6.4.2 `material.iceCrystal` subtle wet mineral quartz rock veins nestled into the waterfall plunge-pool boulders.
   const waterfallQuartzMat = material.iceCrystal({
     crackDepth: 0.26,
     frostAmount: 0.14,
@@ -430,7 +430,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     };
   });
 
-  // Aura3D 6.4.1 `world.grass` dense highland bank meadow clusters grounded cleanly to `valleyHeight`.
+  // Aura3D 6.4.2 `world.grass` dense highland bank meadow clusters grounded cleanly to `valleyHeight`.
   const leftBankGrass = world.grass({
     id: "gorge-bank-grass-west",
     name: "west gorge bank grass",
@@ -456,7 +456,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     exclude: [{ kind: "circle", center: [SHRINE_POS[0], SHRINE_POS[2]], radius: 3.4 }]
   });
 
-  // Aura3D 6.4.1 `world.understory` botanical ferns, woodland shrubs & mossy forest pebbles grounded on both banks.
+  // Aura3D 6.4.2 `world.understory` botanical ferns, woodland shrubs & mossy forest pebbles grounded on both banks.
   const westBankUnderstory = world.understory({
     id: "gorge-understory-west",
     name: "west bank botanical understory",
@@ -480,7 +480,7 @@ export function createDirectingStageWorld(): DirectingWorldRuntime {
     heightAt: (lx, lz) => valleyHeight(13.8 + lx, -5.5 + lz) - 0.05
   });
 
-  // Aura3D 6.4.1 `shadows.vsm` + `audio.acoustics` for highland gorge canyon shadows & spatial waterfall soundscape.
+  // Aura3D 6.4.2 `shadows.vsm` + `audio.acoustics` for highland gorge canyon shadows & spatial waterfall soundscape.
   const vsm = shadows.vsm({
     name: "highland gorge vsm",
     sunDirection: [-42, 27.5, -63],

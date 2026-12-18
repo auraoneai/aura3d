@@ -577,7 +577,7 @@ export function buildWorld(options: WorldOptions): World {
       .runtime({ id: "roller-mist" })
   );
 
-  // Aura3D 6.4.1 material.slimeGel — glossy wet paint blobs & barriers framing the turf arena shoulders.
+  // Aura3D 6.4.2 material.slimeGel — glossy wet paint blobs & barriers framing the turf arena shoulders.
   const slimeBlobColors = ["#ff2e88", "#14c9c9", "#ffb400"] as const;
   const slimeBlobMats = slimeBlobColors.map((col) =>
     material.slimeGel({
@@ -611,7 +611,7 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
 
-  // Aura3D 6.4.1 material.soapBubble — iridescent paint splash bubbles rising & bobbing along turf paint vents.
+  // Aura3D 6.4.2 material.soapBubble — iridescent paint splash bubbles rising & bobbing along turf paint vents.
   const paintBubbleMat = material.soapBubble({
     filmThicknessNm: [260, 760],
     swirlSpeed: 1.5,
@@ -640,7 +640,7 @@ export function buildWorld(options: WorldOptions): World {
     );
   }
 
-  // Aura3D 6.4.1 soaring skyway birds (`world.flock`, zero floating mid-air crowd proxies), frameless "TURF" neon marquee, live `text.gpu` SDF banner & capture shockwave.
+  // Aura3D 6.4.2 soaring skyway birds (`world.flock`, zero floating mid-air crowd proxies), frameless "TURF" neon marquee, live `text.gpu` SDF banner & capture shockwave.
   builder.add(
     world.flock({
       id: "st-arena-flock",
@@ -886,7 +886,7 @@ export function buildWorld(options: WorldOptions): World {
           drop.squash = 0;
           drop.rgb = d % 3 === 0 ? altRgb : rgb;
         }
-        // Trigger Aura3D 6.4.1 refractive shockwave ring on turf captures / paint splashes.
+        // Trigger Aura3D 6.4.2 refractive shockwave ring on turf captures / paint splashes.
         if (!lastReduced) {
           turfShockwave.trigger([laneX, 0.16, -0.2]);
           stShockActive = true;
@@ -1272,7 +1272,7 @@ export function buildWorld(options: WorldOptions): World {
           .setScale([scale * qx, 1, scale * qz])
           .setVisible(!gone);
 
-        // Aura3D 6.4.1 glossy slimeGel paint-blob wobble, rising soapBubble paint splash bubbles & live GPU turf banner.
+        // Aura3D 6.4.2 glossy slimeGel paint-blob wobble, rising soapBubble paint splash bubbles & live GPU turf banner.
         for (let i = 0; i < slimeBlobSpots.length; i++) {
           const blob = slimeBlobSpots[i]!;
           const wob = reduced ? 0 : Math.sin(time * 3.2 + i * 1.15) * 0.08;

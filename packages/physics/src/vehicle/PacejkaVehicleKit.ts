@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Magic Formula Pacejka Tire & 4-Wheel Raycast Suspension Vehicle Kit.
+ * Aura3D 6.4.2 — Magic Formula Pacejka Tire & 4-Wheel Raycast Suspension Vehicle Kit.
  *
  * Implements Hans Pacejka's Magic Formula lateral/longitudinal tire slip model,
  * combined-slip friction ellipse, 4-wheel road-crown raycast suspension kinematics

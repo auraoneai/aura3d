@@ -1,7 +1,7 @@
 /**
  * Cumulus Dash showcase entry (`apps/showcase-cloud-runner-port`):
  * boots the shared simulation & world from `examples/kid-goku-beyond-the-clouds-port/`
- * and mounts the Aura3D 6.4.1 Living Sky layer (`world.flock`, `effects.lightning`, `sky.aurora`).
+ * and mounts the Aura3D 6.4.2 Living Sky layer (`world.flock`, `effects.lightning`, `sky.aurora`).
  */
 import "../../showcase-port-shared/diag";
 import "./lab";

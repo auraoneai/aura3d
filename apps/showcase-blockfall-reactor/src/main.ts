@@ -272,7 +272,7 @@ function applyFraming(): void {
   const bays = bayLayout(framing.portrait);
   app.nodes.get("hold-bay")?.setPosition(...bays.hold.position).setScale(bays.hold.scale);
   app.nodes.get("next-bay")?.setPosition(...bays.next.position).setScale(bays.next.scale);
-  // Aura3D 6.4.1 `lod.meshlets` — update active Cluster LOD DAG cut for the framed reactor camera pose
+  // Aura3D 6.4.2 `lod.meshlets` — update active Cluster LOD DAG cut for the framed reactor camera pose
   REACTOR_CONTAINMENT_MESHLETS.selectCut({
     position: framing.position,
     fovYRad: Math.PI / 4,
@@ -318,7 +318,7 @@ let pieceSerial = 0;
 const DIRECTION_AUDIO_EVENTS = new Set(["tile-lock", "line-clear", "quad-clear", "level-up", "reactor-hum"]);
 const requestedAudioEvents = new Set<string>(["reactor-hum"]);
 const playedAudioEvents = new Set<string>();
-// Aura3D 6.4.1 `audio.graph` — procedural MetaSounds reactor hum & line-clear DSP synthesis graph
+// Aura3D 6.4.2 `audio.graph` — procedural MetaSounds reactor hum & line-clear DSP synthesis graph
 const reactorDspGraph = audio.graph({
   preset: "ambientDrone",
   frequency: 110,
@@ -619,7 +619,7 @@ let corePulse = 0;
 const SHOCKWAVE_S = 0.62;
 function renderShockwave(dt: number): void {
   const step = paused ? 0 : Math.max(0, Math.min(0.1, dt));
-  // Aura3D 6.4.1 reactor containment field ripple sync & refractive shockwave ring update.
+  // Aura3D 6.4.2 reactor containment field ripple sync & refractive shockwave ring update.
   if (h.containmentField) {
     REACTOR_FORCE_FIELD.update(step);
     const ffU = REACTOR_FORCE_FIELD.effect.getUniforms();
@@ -738,7 +738,7 @@ function renderBoard(state: KitState, dt: number): void {
     node.setUniform?.("uProgress", burnProgress);
     node.setUniform?.("uQuad", flashRows.quad ? 1 : 0);
   });
-  // Aura3D 6.4.1 `material.dissolve` — vertical edge-burn dissolve sweep synced to active line-clear flash
+  // Aura3D 6.4.2 `material.dissolve` — vertical edge-burn dissolve sweep synced to active line-clear flash
   if (h.dissolveSweep) {
     if (flashing && flashRows.rows.length > 0) {
       const ys = flashRows.rows.map((r) => cellPosition(0, r)[1]);
@@ -784,7 +784,7 @@ function renderBoard(state: KitState, dt: number): void {
   h.coreLight.setLight?.({ intensity: ambient.light * (1 + corePulse * 1.6), position: ambient.lightPosition });
   const heartScale = 0.34 * (1 + corePulse * (reducedMotion ? 0.1 : 0.45) + ambient.shimmer * 0.06 + reactorDspEnergy * 0.04);
   h.coreHeart.setScale(heartScale);
-  // Aura3D 6.4.1 `text.gpu` — reshape live 3D reactor readout when lines, level, or outcome updates
+  // Aura3D 6.4.2 `text.gpu` — reshape live 3D reactor readout when lines, level, or outcome updates
   const nextReactorSign =
     outcome === "stabilised"
       ? "CORE STABLE"
@@ -841,7 +841,7 @@ function renderBoard(state: KitState, dt: number): void {
     const sm = material.neon({ color: overload ? "#3a0c14" : "#0b2236", emissive: overload ? OVERLOAD_RED : "#3fb6ff", emissiveIntensity: 0.55 + pulse * 0.3 + ventGlow * 0.8 });
     h.consoleDisplays.forEach((node) => node.setMaterial(sm));
   }
-  // 6.4.1 shader uniforms: heat-tempered metallic housings & warm Nixie-tube filaments react live to heat & discharges
+  // 6.4.2 shader uniforms: heat-tempered metallic housings & warm Nixie-tube filaments react live to heat & discharges
   for (const body of h.housingBodies) {
     body.setUniform?.("uHeat", heat);
     body.setUniform?.("uVentGlow", ventGlow);

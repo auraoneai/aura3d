@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 route wrapper for Duneglide (`showcase-silt-and-signal-port`).
+ * Aura3D 6.4.2 route wrapper for Duneglide (`showcase-silt-and-signal-port`).
  * Augments the base desert world with:
  *  - `world.flock` (soaring desert hawks) & `world.leaves` (wind-blown desert chaff)
  *  - `world.aeolianSurface` (wind-rippled aeolian sand dunes), streamed post-first-frame
@@ -176,7 +176,7 @@ export function buildWorld(chapter: number, buildOptions: BuildOptions = {}): Wo
         /* route without post pipeline */
       }
 
-      // Stream secondary/distant 6.4.1 desert props after the first frame for fast cold-load (<2.5 s):
+      // Stream secondary/distant 6.4.2 desert props after the first frame for fast cold-load (<2.5 s):
       //  - `world.aeolianSurface` flanking wind-rippled sand dunes
       //  - `lod.meshlets` + `material.silhouetteRelief` eroded sandstone canyon mesas
       //  - `world.pcg` procedural desert boulders & shrubs excluding the launch corridor

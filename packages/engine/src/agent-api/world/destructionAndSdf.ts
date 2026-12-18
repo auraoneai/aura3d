@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Package 13 Public Scene Builders:
+ * Aura3D 6.4.2 — Package 13 Public Scene Builders:
  *   - `worldVoxelDestructible` (`world.voxelDestructible` + `.carve(shape, tool)`)
  *   - `physicsShatter`         (`physics.shatter` 3D/2.5D Voronoi fracturing)
  *   - `worldMetaballs`         (`world.metaballs` live smooth-min WebGPU/CPU Marching Cubes)

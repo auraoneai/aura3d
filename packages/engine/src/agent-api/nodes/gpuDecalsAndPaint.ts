@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — WP-04 Public Engine Builders:
+ * Aura3D 6.4.2 — WP-04 Public Engine Builders:
  *   - `effectsDecal(spec)` (`effects.decal`)
  *   - `decalsGpuPool(maxDecals)` (`decals.gpuPool`)
  *   - `effectsMeshPaint(targetNode, options?)` (`effects.meshPaint`)

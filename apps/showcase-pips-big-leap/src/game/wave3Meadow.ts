@@ -1,5 +1,5 @@
 /**
- * Pip's Big Leap 6.4.1 Flagship Storybook Meadow & Living-World System:
+ * Pip's Big Leap 6.4.2 Flagship Storybook Meadow & Living-World System:
  * - Lush 22,000-blade curved swaying wildflower meadow grass (`world.interactiveGrass`, 1 GPU draw call)
  *   with organic 4-blade clumped tufts, priority foreground-island density, emerald-to-gold sunlit gradient,
  *   storybook daisy/clover/cornflower blossoms, golden backlit SSS, and real PCSS sun shadows on both

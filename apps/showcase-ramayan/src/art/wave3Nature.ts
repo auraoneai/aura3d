@@ -1,5 +1,5 @@
 /**
- * Ramayan 6.4.1 Flagship Nature System:
+ * Ramayan 6.4.2 Flagship Nature System:
  * - Multi-seed botanical procedural oak, palm & highland pine/cypress groves (`world.tree`)
  *   rendered with `built.materials.bark` and `built.materials.leaves` (paired GLSL + WGSL
  *   alpha-cutout multi-leaflet SDF sprays, hemispherical crown normals, inner-crown AO,
@@ -658,7 +658,7 @@ export function createValleyInteractiveGrass(): ValleyInteractiveGrassRuntime {
 }
 
 /* ========================================================================== */
-/* Aura3D 6.4.1 Living Worlds Ecosystem for Ramayan Sunlit Valley             */
+/* Aura3D 6.4.2 Living Worlds Ecosystem for Ramayan Sunlit Valley             */
 /* (`world.flock`, `world.fireflies`, `world.flowerMeadow`, `world.leaves`)   */
 /* ========================================================================== */
 

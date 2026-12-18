@@ -134,7 +134,7 @@ export function buildRelayAnamorphicFlare() {
   });
 }
 
-/** Aura3D 6.4.1 Virtual Shadow Maps tuned for the night-shift harbor keylight. */
+/** Aura3D 6.4.2 Virtual Shadow Maps tuned for the night-shift harbor keylight. */
 export function createHarborVsm() {
   return shadows.vsm({
     name: "harbor virtual shadow maps",
@@ -149,7 +149,7 @@ export function createHarborVsm() {
   });
 }
 
-/** Aura3D 6.4.1 night port metallic dockyard reverb acoustics modeling the container canyon & steel deck. */
+/** Aura3D 6.4.2 night port metallic dockyard reverb acoustics modeling the container canyon & steel deck. */
 export function createHarborAcoustics() {
   return audio.acoustics({
     rayCount: 160,
@@ -165,7 +165,7 @@ export function createHarborAcoustics() {
   });
 }
 
-/** Aura3D 6.4.1 Pure-TS Recast/Detour NavMesh over the freight deck with relay-pylon cutouts for patrol drone pathfinding. */
+/** Aura3D 6.4.2 Pure-TS Recast/Detour NavMesh over the freight deck with relay-pylon cutouts for patrol drone pathfinding. */
 export function createFreightDeckNavMesh() {
   const positions: number[] = [];
   const indices: number[] = [];
@@ -430,7 +430,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
     receiveShadow: false
   }));
 
-  // 6.4.1 material.parallaxRoom lit apartment window bays mounted on the closest flanking facades along the corridor
+  // 6.4.2 material.parallaxRoom lit apartment window bays mounted on the closest flanking facades along the corridor
   const apartmentBayQuad = geometry.define({
     positions: new Float32Array([-2.6, -2.4, 0, 2.6, -2.4, 0, 2.6, 2.4, 0, -2.6, 2.4, 0]),
     normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
@@ -467,7 +467,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
     );
   }
 
-  // 6.4.1 prefabs.neonSign warm street-market / lantern-district neon signage (real 3D tube strokes, tubeLight: false preserves 2-light contract)
+  // 6.4.2 prefabs.neonSign warm street-market / lantern-district neon signage (real 3D tube strokes, tubeLight: false preserves 2-light contract)
   const marketNeonSpecs = [
     { id: "ember-neon-market", text: "MARKET", color: "#ff9636", pos: [-6.4, 3.65, -4.6] as AuraVec3, yaw: 0.48, seed: 411 },
     { id: "ember-neon-lantern", text: "LANTERN", color: "#ff6d42", pos: [6.4, 2.55, -13.2] as AuraVec3, yaw: -0.44, seed: 433 }
@@ -657,7 +657,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
     frustumCulled: false
   }));
 
-  // 6.4.1 world.fireflies floating warm embers (56 Kuramoto oscillators in 1 instanced draw)
+  // 6.4.2 world.fireflies floating warm embers (56 Kuramoto oscillators in 1 instanced draw)
   stage.add(
     instances
       .sphere({
@@ -675,7 +675,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
       .runtime(game.runtimeNode("ember-warm-fireflies"))
   );
 
-  // 6.4.1 world.leaves drifting warm lantern-district autumn leaves (48 leaves in 1 instanced draw)
+  // 6.4.2 world.leaves drifting warm lantern-district autumn leaves (48 leaves in 1 instanced draw)
   const emberLeafPalette = ["#d96b27", "#c4421d", "#e6a435", "#9f3a1e"] as const;
   stage.add(
     instances
@@ -694,7 +694,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
       .runtime(game.runtimeNode("ember-drifting-leaves"))
   );
 
-  // Aura3D 6.4.1 `material.wearLayer` salt-spray rusted cargo containers & grimed cast-iron harbor mooring bollards.
+  // Aura3D 6.4.2 `material.wearLayer` salt-spray rusted cargo containers & grimed cast-iron harbor mooring bollards.
   const weatheredCargoMat = material.wearLayer(undefined, {
     kind: "rust",
     amount: 0.44,
@@ -746,7 +746,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
     receiveShadow: true
   }));
 
-  // Aura3D 6.4.1 `material.silhouetteRelief` deep parallax masonry / riveted dockside quay retaining walls.
+  // Aura3D 6.4.2 `material.silhouetteRelief` deep parallax masonry / riveted dockside quay retaining walls.
   const quayReliefMat = material.silhouetteRelief({
     baseColor: "#223340",
     depth: 0.048,
@@ -768,7 +768,7 @@ export function buildStage(vsmNode = createHarborVsm()) {
     }));
   }
 
-  // Aura3D 6.4.1 `ai.navMesh`-driven autonomous harbor patrol drone scouting the freight deck relay gates.
+  // Aura3D 6.4.2 `ai.navMesh`-driven autonomous harbor patrol drone scouting the freight deck relay gates.
   const patrolDrone = group("harbor-patrol-drone", [
     primitives.box({
       name: "patrol drone chassis",

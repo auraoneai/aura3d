@@ -85,7 +85,7 @@ export function shiftSceneNodes(skid: SkidMarks, opts: { reducedFlash?: boolean 
     flipbookNode({ name: "drift-smoke-r", texture: dustAtlas.texture, spriteColumns: dustAtlas.columns, spriteRows: dustAtlas.rows, frameRate: 28, size: 1.65, color: "#e4eaf2", blend: "alpha", visible: false, prewarm: 0.35, position: [0, -60, 0] }).runtime({ id: "drift-smoke-r" }),
     flipbookNode({ name: "bump-sparks", texture: sparksAtlas.texture, spriteColumns: sparksAtlas.columns, spriteRows: sparksAtlas.rows, frameRate: 36, size: 1.45, color: "#ffce70", blend: "additive", visible: false, position: [0, -60, 0] }).runtime({ id: "bump-sparks" }),
     flipbookNode({ name: "delivery-ripple", texture: rippleAtlas.texture, spriteColumns: rippleAtlas.columns, spriteRows: rippleAtlas.rows, frameRate: 26, size: 5.2, color: COURIER_TEAL, blend: "additive", visible: false, position: [0, -60, 0] }).runtime({ id: "delivery-ripple" }),
-    // 6.4.1: Occluded city rain streaks wrapped around courier (occluded beneath building roofs & shopfront awnings)
+    // 6.4.2: Occluded city rain streaks wrapped around courier (occluded beneath building roofs & shopfront awnings)
     instances.plane({
       name: "city-rain-streaks",
       size: [1, 1, 1],

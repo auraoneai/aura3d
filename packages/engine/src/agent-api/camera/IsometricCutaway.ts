@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — 360° Orbit Automatic Isometric Near-Wall Cutaway Controller
+ * Aura3D 6.4.2 — 360° Orbit Automatic Isometric Near-Wall Cutaway Controller
  * with Shadow-Safe Clipping & Solid Stencil Cut-Cap Shaders (Dual GLSL ES 3.00 + WGSL).
  *
  * Keeps full wall occluders active during shadow-depth passes (`keepShadows: true`)

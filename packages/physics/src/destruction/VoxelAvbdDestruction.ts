@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Teardown-Style 94k-Voxel Chunked Destruction, Greedy Mesher,
+ * Aura3D 6.4.2 — Teardown-Style 94k-Voxel Chunked Destruction, Greedy Mesher,
  * 6-Neighbor Flood-Fill Structural Island Splitting & AVBD Falling Rubble Solver.
  *
  * Pure deterministic tier-0 TypeScript with zero external dependencies and zero

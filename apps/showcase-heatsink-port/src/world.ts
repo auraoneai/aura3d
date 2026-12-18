@@ -38,7 +38,7 @@ function dynamicFrom(m: MeshData) {
   return geometry.dynamic({ positions: f32(m.positions), normals: f32(m.normals), uvs: f32(m.uvs), indices: Uint32Array.from(m.indices), attributes });
 }
 
-/** 6.4.1 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
+/** 6.4.2 Single-draw geometry for flanking thermal heat-haze shimmer columns & depth-bouncing plasma vent sparks. */
 function buildCanyonBillboardField(count: number, span: number, seedNum: number, bounds: { readonly min: [number, number, number]; readonly max: [number, number, number] }) {
   const rng = seededRandom(seedNum);
   const positions: number[] = [];
@@ -264,7 +264,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   b.add(geometry.custom(dynamicFrom(groundQuad(5000, minY - 90)), { ...noCast, name: "abyss", material: material.custom(solidSpec(hexLinear("#2a3a40"), hexLinear("#0b1a26"), 0.05)) }).runtime({ id: fogTracked("abyss", "abyss") }));
   /* the earlier black sky was the draw-skip on unused declared uniforms (fixed in 4.0.7); the dome is back-culled again */
   b.add(primitives.sphere({ ...noCast, name: "sky", size: 3000, material: material.custom(skySpec()) }).runtime({ id: "sky" }));
-  /* Aura3D 6.4.1 deep-space cosmic nebula sky dome, looming ringed Saturnian planet, aeolian crater regolith & "GP" start gantry neon marquee */
+  /* Aura3D 6.4.2 deep-space cosmic nebula sky dome, looming ringed Saturnian planet, aeolian crater regolith & "GP" start gantry neon marquee */
   const startFrame = track.frame(0);
   const startHeading = Math.atan2(startFrame.tx, startFrame.tz);
   b.add(
@@ -552,7 +552,7 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
     b.add(geometry.custom(spriteGeometry(n), { ...noCast, name: "spores", material: material.custom(pointsSpec(quads)) }).runtime({ id: "spores" }));
   }
 
-  /* 6.4.1 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
+  /* 6.4.2 Subtle rising thermal heat-haze shimmer & depth-bouncing plasma vent sparks (twilight look only). */
   if (look.wake.enabled) {
     b.add(geometry.custom(buildCanyonBillboardField(high ? 22 : 12, 92, 6411, courseBounds), {
       name: "thermal-haze",

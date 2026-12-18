@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Canonical 52-Channel ARKit Face Rig, Adaptive One-Euro Filter,
+ * Aura3D 6.4.2 — Canonical 52-Channel ARKit Face Rig, Adaptive One-Euro Filter,
  * Neutral Calibration, ARKit <-> VRM 1.0 <-> Oculus 15 Visemes Retargeting,
  * UE5 LiveLinkFace 61-Float Big-Endian Binary Protocol & VMC/OSC Parser.
  *

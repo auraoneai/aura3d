@@ -11,12 +11,12 @@ import {
 } from "../components/KineticOverlays";
 import {
   COLORS,
+  EASE_OUT_EXPO,
   FONT_DISPLAY,
   FONT_MONO,
   resolveAccent,
   safeInterpolate,
   secToFrame,
-  windowEnvelope,
 } from "../design-tokens";
 import type { EditorialCompositionProps } from "../types";
 
@@ -54,14 +54,36 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
   const hookHeadline =
     hookText ?? titleOverlay?.headline ?? title ?? "What Happens Beyond the Event Horizon?";
   const hookSubtext = titleOverlay?.subtext ?? subtitle;
-  const hookEndSec = titleOverlay ? Math.min(3.0, Math.max(2.0, titleOverlay.endSec)) : 2.5;
-  const hookEndFrame = secToFrame(hookEndSec, fps);
-  const hookEnv = windowEnvelope(frame, 0, hookEndFrame, 10, 12);
+
+  // Hook card timing: spring in 0..0.35s, hold 0.35..1.9s, smooth ease-out fade & slight upward lift 1.9..2.35s
+  const hookExitStartSec = titleOverlay
+    ? Math.min(1.9, Math.max(1.5, titleOverlay.endSec - 0.45))
+    : 1.9;
+  const hookExitEndSec = hookExitStartSec + 0.45;
+  const hookEnterEndFrame = Math.max(1, secToFrame(0.35, fps));
+  const hookExitStartFrame = secToFrame(hookExitStartSec, fps);
+  const hookExitEndFrame = Math.max(hookExitStartFrame + 1, secToFrame(hookExitEndSec, fps));
+
+  const hookEnterOpacity = safeInterpolate(frame, 0, hookEnterEndFrame, 0, 1, EASE_OUT_EXPO);
+  const hookExitProgress = safeInterpolate(
+    frame,
+    hookExitStartFrame,
+    hookExitEndFrame,
+    0,
+    1,
+    EASE_OUT_EXPO
+  );
+  const hookOpacity =
+    frame >= hookExitEndFrame
+      ? 0
+      : Math.max(0, Math.min(1, hookEnterOpacity * (1 - hookExitProgress)));
   const hookPop = spring({
     frame,
     fps,
     config: { damping: 20, stiffness: 220 },
   });
+  const hookTranslateY = (1 - hookPop) * -26 - hookExitProgress * 32;
+  const hookScale = (0.94 + 0.06 * hookPop) * (1 - hookExitProgress * 0.03);
 
   const progressRatio = safeInterpolate(frame, 0, Math.max(1, durationInFrames - 1), 0, 1);
 
@@ -115,16 +137,16 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
         shortsSafeArea={shortsSafeArea}
       />
 
-      {/* 0–2.5s High-Contrast Hook Title Badge */}
-      {hookEnv > 0 ? (
+      {/* 0–2.35s High-Contrast Hook Title Badge (clears cleanly after ~2.2s so 3D hero owns the frame) */}
+      {hookOpacity > 0.002 ? (
         <div
           style={{
             position: "absolute",
             top: 164,
             left: 48,
             right: shortsSafeArea ? 136 : 48,
-            opacity: hookEnv,
-            transform: `scale(${(0.94 + 0.06 * hookPop).toFixed(3)}) translate3d(0, ${((1 - hookPop) * -28).toFixed(2)}px, 0)`,
+            opacity: hookOpacity,
+            transform: `scale(${hookScale.toFixed(3)}) translate3d(0, ${hookTranslateY.toFixed(2)}px, 0)`,
             pointerEvents: "none",
           }}
         >

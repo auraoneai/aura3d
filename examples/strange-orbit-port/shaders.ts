@@ -258,7 +258,7 @@ void main() {
   float seam = smoothstep(0.0, 0.08, within) * (1.0 - smoothstep(0.92, 1.0, within));
   float layerTone = fract(sin(layer * 12.9898 + 4.1414) * 43758.5453);
   if (opal < 0.5) {
-    // 6.4.1 Non-repeating multi-scale world-space regolith crater terrain: rotated 2-octave Voronoi impact craters + ejecta rays.
+    // 6.4.2 Non-repeating multi-scale world-space regolith crater terrain: rotated 2-octave Voronoi impact craters + ejecta rays.
     vec2 p1 = vWorld.xz * 0.0115;
     vec2 p2 = vec2(vWorld.x * 0.815 - vWorld.z * 0.579, vWorld.x * 0.579 + vWorld.z * 0.815) * 0.038 + vec2(11.3, 4.7);
     vec4 cr1 = regolithVoronoi(p1);
@@ -322,7 +322,7 @@ ${lighting(gouache)}
 void main() {
   vec3 albedo = baseColor;
   if (banding > 0.0) {
-    // 6.4.1 Turbulent Bruneton-style ringed gas giant cloud deck: zonal jet-streams, cyclonic eddies & ivory/ochre/rust belts.
+    // 6.4.2 Turbulent Bruneton-style ringed gas giant cloud deck: zonal jet-streams, cyclonic eddies & ivory/ochre/rust belts.
     vec3 pdir = normalize(vObject + vec3(1e-5));
     float lat = pdir.y;
     float lon = atan(pdir.z, pdir.x);
@@ -469,7 +469,7 @@ void main() {
   float a = nebulaShift * 6.2831853;
   vec3 k = vec3(0.57735);
   col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));${gouache ? `
-  // 6.4.1 Distant relativistic gravitational lensing halo & Einstein photon ring perched in upper forward sky.
+  // 6.4.2 Distant relativistic gravitational lensing halo & Einstein photon ring perched in upper forward sky.
   vec3 lensDir = normalize(vec3(0.26, 0.36, 0.896));
   vec3 lensRight = normalize(cross(vec3(0.0, 1.0, 0.0), lensDir));
   vec3 lensUp = cross(lensDir, lensRight);
@@ -615,7 +615,7 @@ void main() {
   outColor = vec4(col * earthGain, 1.0);
 }`;
 
-/** 6.4.1 Translucent Saturnian icy planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
+/** 6.4.2 Translucent Saturnian icy planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
 export const PLANET_RING_VERTEX = /* glsl */ `
 out vec3 vObject;
 out vec3 vWorld;
@@ -659,7 +659,7 @@ void main() {
   outColor = vec4(col, clamp(density * 0.88, 0.0, 0.92));
 }`;
 
-/** 6.4.1 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
+/** 6.4.2 Peripheral radial boost warp speed-lines (single-draw camera-aligned corridor). */
 export const BOOST_WARP_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vSeed;
@@ -692,7 +692,7 @@ void main() {
   outColor = vec4(col * 1.65, core * 0.68);
 }`;
 
-/** 6.4.1 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
+/** 6.4.2 Low-gravity sunlit lunar regolith dust particles wrapping around the player bike. */
 export const LUNAR_DUST_VERTEX = /* glsl */ `
 out vec2 vUv;
 out float vTwinkle;

@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 (WP-20) — Public Pure Builders for Package 18:
+ * Aura3D 6.4.2 (WP-20) — Public Pure Builders for Package 18:
  * Persistent World Directing, Math Impact Crumple & Bullet-Time, USGS DEM Terrain,
  * Articulated Hard-Surface Prefabs, Procedural Soundscape & Post-Upload Buffer Residency.
  *

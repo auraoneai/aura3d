@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/apps",
-  "version": "6.4.1",
+  "version": "6.4.2",
   "type": "module",
   "exports": {
     ".": {

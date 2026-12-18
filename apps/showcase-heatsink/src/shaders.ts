@@ -329,7 +329,7 @@ void main() {
   outColor = vec4(color, 1.0);
 }`;
 
-/** A3/W6 + 6.4.1: WGSL twin of the 3D parallax cyberpunk skyline facade. */
+/** A3/W6 + 6.4.2: WGSL twin of the 3D parallax cyberpunk skyline facade. */
 const SKYLINE_VERTEX_WGSL = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct SkylineVarying {
   @builtin(position) position: vec4<f32>,
@@ -762,7 +762,7 @@ export function flipbookBurstMaterial(flipbookTexture: AuraTextureRef): AuraMate
 }
 
 /**
- * 6.4.1 Slanted backlit falling rain streaks (paired GLSL ES 3.00 + WGSL): GPU-animated falling rain curtains angled
+ * 6.4.2 Slanted backlit falling rain streaks (paired GLSL ES 3.00 + WGSL): GPU-animated falling rain curtains angled
  * into the crosswind and softly backlit by sodium lamps & neon towers over the wet Megacity causeway.
  */
 const RAIN_CURTAIN_VERTEX_GLSL = `out vec2 vRainUv;
@@ -846,7 +846,7 @@ export function backlitRainMaterial(alpha: number, reducedMotion = false): AuraM
 }
 
 /**
- * 6.4.1 Depth-bouncing plasma thruster sparks (paired GLSL ES 3.00 + WGSL): velocity-stretched hot ion/amber spark
+ * 6.4.2 Depth-bouncing plasma thruster sparks (paired GLSL ES 3.00 + WGSL): velocity-stretched hot ion/amber spark
  * bolts that bounce off the wet causeway deck behind the player drone and shift hotter as core thermal climbs.
  */
 const PLASMA_SPARK_VERTEX_GLSL = `out vec3 vSparkLocal;

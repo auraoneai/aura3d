@@ -1,5 +1,5 @@
 /**
- * Aura3D 6.4.1 — Public `animation.*` Motion Matching, Bollo/Holden Critically
+ * Aura3D 6.4.2 — Public `animation.*` Motion Matching, Bollo/Holden Critically
  * Damped Spring Inertialization, and Canonical ARKit-52 / LiveLinkFace / VMC
  * Facial Retargeting builders.
  *

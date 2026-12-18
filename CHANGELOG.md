@@ -1,8 +1,24 @@
 # Changelog
 
-Version: 6.4.0
+Version: 6.4.2
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 6.4.2 (2026-12-18)
+
+### Highlights
+
+- **Unified Aura3D Animation & YouTube Broadcast Factory (`templates/animation-studio/` + `editorial/`):**
+  - Merged Animation Studio, the zero-Three.js Remotion hybrid editorial compositor (`editorial/`), and the generalized YouTube Broadcast toolchain into one `$0`-generative-video-cost, 100% Aura3D WebGPU & WebGL2 production factory (`0` `fal.ai` video dependencies, `0` `Three.js` / `R3F` / `@remotion/three`).
+  - **True `createAuraApp` Broadcast Stage Host (`src/broadcast-stage-host.ts`) & `SceneDirectorRuntime` (`src/scene-director-runtime.ts`):** Mounts real `world.blackHole`, `world.planet`, `sky.nebula`, `effects.warpLines`, `world.terrainDem`, `world.osmCity`, `world.water`, `effects.fire`, `effects.filmStock`, `looks.npr`, and `looks.stylized` with a Frame-0 `whenReady()` post-pass barrier, locked `resolution.dynamic: false`, automatic `camera.cut()` TAA resets, independent `9:16` `cameraPortrait` + `cameraRail` framing, per-episode `dynamicInputs`, and `ShotTimeline.ts` camera/cut/morph runtime playback glue.
+  - **10 Deterministic Built-In Sets & 3 Runnable Broadcast Pilots:** Upgraded all 7 classic sets (`studio`, `garage`, `office`, `kitchen`, `moon-garden`, `space-station`, `meadow`) and added 3 YouTube broadcast stages (`cosmic-stage`, `history-diorama`, `broadcast-desk`) plus runnable pilots (`pilot-black-hole-short.ts`, `pilot-saturn-earth-doc.ts`, `pilot-history-diorama-short.ts`).
+  - **O(1)-RAM Real-GPU Streaming Capture & Shot-Boundary Sharding:** Upgraded `render-live.ts`, `render-core.ts`, and `render-parallel.ts` to stream frames directly via `ffmpeg -f image2pipe` (`16:9`, `9:16`, `both`, `--alpha`), enforce a strict Real-GPU Guard (Apple Silicon Metal WebGPU / Linux NVIDIA L4 ANGLE Vulkan WebGL2; refuses SwiftShader / `dpr < 1` / `frameStride > 1` on `final`), and shard cleanly along `doc.shots` boundaries.
+  - **Remotion Hybrid Broadcast Compositor & Automated Broadcast Pipeline:** Added 9 zero-Three.js compositions (`ShortsVertical`, `DocMaster16x9`, `EpisodeCut`, `Hero3D12`, `Demo30`, `Trailer15`, `Data15`, `Portrait12`, `Voice20`) with Shorts-safe word-highlighted captions & archival `ArchivalCutawayLayer`, plus generalized CLI verbs (`set-look`, `audio-sync`, `repace`, `editorial set|overlay|cutaway|fetch-cutaway`, `compose`, `mix`, `qc`, `thumbnail`, `publish`) covering Kiro Prism ElevenLabs/Cartesia/Eleven Music (`PAID_TIERS`), NASA/Wikimedia PD/CC0/CC-BY cutaway fetching, `-14 LUFS` look-ahead ducking, 8-gate perceptual dHash motion-delta QC, `1280×720` thumbnails, `Unlisted`-first YouTube upload, and rebuilt Studio Web UI (`EditorialPanel.tsx`).
+- **Relativistic Black Hole, Pinpoint Nebula Stars & NPR Engraving Shader Refinements (`@aura3d/rendering`):**
+  - Replaced the thick unoccluded photon hoop in `RelativisticBlackHole.ts` with a foreground-occluded razor-thin golden-amber Kerr periapsis photon rim and gravitationally-lensed cosmic nebula.
+  - Upgraded `AuroraAndNebula.ts` from coarse voxel cells to 3-band jittered radial Gaussian pinpoint stars (dual GLSL ES 3.00 + WGSL) and softened `NprStylizedLooks.ts` `engraving-hatch` diagonal cross-hatching.
+- **Fleet & Storybook Polish (`veer.auraone.ai` + Showcase):**
+  - Completed Pass 2 Pixar-storybook visual overhaul across all 8 worlds of `apps/veer-wonder-world/` (botanical `world.tree` groves, 1-draw WebGPU+WebGL2 swaying clover grass, wildflower drifts, crystal water, aurora night skies) and tree-shook public `@aura3d/engine` namespaces + cold-load streaming across all 40 live routes.
 
 ## 6.4.1 (2026-12-17)
 

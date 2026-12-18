@@ -159,14 +159,14 @@ export const BRUNETON_PLANET_PRESETS: Readonly<Record<BrunetonPlanetPreset, Brun
         ozoneWidthKm: 15.0,
         sunIntensity: 1.0
       }),
-      oceanColor: Object.freeze([0.028, 0.095, 0.24] as const),
-      lowlandColor: Object.freeze([0.11, 0.26, 0.09] as const),
-      highlandColor: Object.freeze([0.36, 0.31, 0.24] as const),
-      polarColor: Object.freeze([0.86, 0.90, 0.94] as const),
-      cityLightColor: Object.freeze([1.0, 0.72, 0.34] as const),
-      cloudTint: Object.freeze([0.96, 0.97, 0.99] as const),
-      defaultClouds: 0.52,
-      defaultCityLights: 0.85,
+      oceanColor: Object.freeze([0.012, 0.048, 0.145] as const),
+      lowlandColor: Object.freeze([0.055, 0.135, 0.048] as const),
+      highlandColor: Object.freeze([0.32, 0.26, 0.19] as const),
+      polarColor: Object.freeze([0.84, 0.89, 0.95] as const),
+      cityLightColor: Object.freeze([1.0, 0.72, 0.30] as const),
+      cloudTint: Object.freeze([0.96, 0.98, 1.0] as const),
+      defaultClouds: 0.48,
+      defaultCityLights: 1.05,
       seaLevel: 0.48,
       gasGiantBands: 0,
       defaultRings: false
@@ -754,15 +754,48 @@ float bpNoise3(vec3 p) {
   );
 }
 
-float bpFbm3(vec3 p) {
+float bpFbm6(vec3 p) {
   float s = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     s += a * bpNoise3(p);
-    p = p * 2.04 + vec3(13.1, 7.7, 5.3);
+    p = p * 2.07 + vec3(13.1, 7.7, 5.3);
     a *= 0.5;
   }
-  return s;
+  return s / 0.984375;
+}
+
+float bpRidged4(vec3 p) {
+  float s = 0.0;
+  float a = 0.5;
+  float weight = 1.0;
+  for (int i = 0; i < 4; i++) {
+    float n = 1.0 - abs(bpNoise3(p) * 2.0 - 1.0);
+    n = n * n * weight;
+    weight = clamp(n * 1.8, 0.25, 1.0);
+    s += n * a;
+    p = p * 2.12 + vec3(9.7, -6.3, 11.4);
+    a *= 0.5;
+  }
+  return clamp(s * 1.15, 0.0, 1.0);
+}
+
+float bpCloudField(vec3 d, float timeSec) {
+  float shear = sin(d.y * 5.2) * 0.24 + timeSec * 0.008;
+  float cs = cos(shear);
+  float sn = sin(shear);
+  vec3 sheared = vec3(d.x * cs - d.z * sn, d.y, d.x * sn + d.z * cs);
+  vec3 cw = vec3(
+    bpFbm6(sheared * 2.4 + vec3(4.2, -2.7, 1.9)),
+    bpFbm6(sheared * 2.4 + vec3(-3.1, 5.4, -2.3)),
+    bpFbm6(sheared * 2.4 + vec3(2.8, 1.6, -5.1))
+  ) - vec3(0.5);
+  vec3 swirlP = sheared * 3.45 + cw * 1.45;
+  float macroDeck = bpFbm6(swirlP);
+  float wispy = bpRidged4(swirlP * 1.85 + vec3(11.3, -4.1, 7.2));
+  float itcz = 0.035 * exp(-pow(abs(d.y) / 0.16, 2.0));
+  float stormTrack = 0.045 * exp(-pow((abs(d.y) - 0.66) / 0.18, 2.0));
+  return clamp(macroDeck * 0.72 + wispy * 0.28 + itcz + stormTrack, 0.0, 1.0);
 }
 
 float bpCornetteShanks(float cosTheta, float g) {
@@ -783,68 +816,162 @@ void main() {
   float cloudCoverage = u_surfaceParams.y;
   float cityStrength = u_surfaceParams.z;
   float gasBands = u_surfaceParams.w;
+  float isEarth = u_oceanColor.w;
 
-  // Procedural cube-sphere multi-biome height + gas giant banding
-  float continents = bpFbm3(dir * 2.8);
-  float detail = bpFbm3(dir * 11.5);
-  float elev = mix(continents, continents * 0.78 + detail * 0.22, 0.75);
+  // 6-octave double-domain-warped tectonic coastlines, ridged alpine chains & multi-biome climate
+  vec3 w1 = vec3(
+    bpFbm6(dir * 2.1 + vec3(3.1, -1.7, 5.4)),
+    bpFbm6(dir * 2.1 + vec3(-4.3, 2.9, -2.1)),
+    bpFbm6(dir * 2.1 + vec3(1.5, 6.2, -3.8))
+  ) - vec3(0.5);
+  vec3 w2 = vec3(
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3(7.2, 1.1, -4.5)),
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3(-2.6, 8.3, 3.2)),
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3(4.9, -5.7, 2.8))
+  ) - vec3(0.5);
+  vec3 warpedDir = dir + w1 * 0.44 + w2 * 0.09;
 
-  vec3 landColor = mix(u_lowlandColor.rgb, u_highlandColor.rgb, smoothstep(seaLevel + 0.06, 0.84, elev));
-  float isLand = smoothstep(seaLevel - 0.02, seaLevel + 0.025, elev);
-  vec3 surfaceAlbedo = mix(u_oceanColor.rgb, landColor, isLand);
+  float continents = bpFbm6(warpedDir * 2.15 + vec3(1.8, -0.5, 2.4));
+  float coastDetail = bpFbm6(dir * 9.8 + w1 * 1.45);
+  float microDetail = bpNoise3(dir * 32.0 + w2 * 2.0);
+  float ridge = bpRidged4(dir * 6.6 + w1 * 1.65);
+  float elev = continents * 0.68 + coastDetail * 0.24 + microDetail * 0.08;
+
+  float effSea = seaLevel + isEarth * 0.024;
+  float isLand = smoothstep(effSea - 0.010, effSea + 0.014, elev);
+  float landElev = clamp((elev - effSea) / 0.22, 0.0, 1.0);
+  float moisture = bpFbm6(warpedDir * 2.9 + vec3(11.4, -4.2, 7.1));
+
+  // Default rocky/alien preset surface
+  vec3 genericLand = mix(u_lowlandColor.rgb, u_highlandColor.rgb, smoothstep(effSea + 0.04, 0.80, elev));
+  vec3 surfaceAlbedo = mix(u_oceanColor.rgb, genericLand, isLand);
+  float desertMask = 0.0;
+  float topoRelief = 1.0;
+
+  // NASA Blue Marble Earth biome synthesis (bathymetry, rainforest, temperate, boreal, Saharan desert belts, alpine snow)
+  if (isEarth > 0.5 && gasBands < 0.05) {
+    float oceanDepth = clamp((effSea - elev) / 0.14, 0.0, 1.0);
+    float shelf = smoothstep(0.32, 0.0, oceanDepth) * (0.55 + 0.45 * coastDetail);
+    vec3 abyssalOcean = vec3(0.007, 0.024, 0.084);
+    vec3 midOcean = vec3(0.014, 0.056, 0.158);
+    vec3 shallowShelf = vec3(0.028, 0.152, 0.222);
+    vec3 earthOcean = mix(midOcean, abyssalOcean, smoothstep(0.16, 0.86, oceanDepth));
+    earthOcean = mix(earthOcean, shallowShelf, shelf * 0.60);
+    earthOcean *= 0.92 + 0.14 * bpNoise3(dir * 18.0);
+
+    float rainforest = smoothstep(0.30, 0.04, lat) * smoothstep(0.42, 0.66, moisture);
+    float boreal = smoothstep(0.44, 0.72, lat);
+    float desertLat = exp(-pow((lat - 0.36) / 0.17, 2.0));
+    desertMask = clamp(
+      desertLat * smoothstep(0.34, 0.64, 1.0 - moisture + (microDetail - 0.5) * 0.18) +
+      smoothstep(0.64, 0.82, 1.0 - moisture) * 0.45,
+      0.0,
+      1.0
+    );
+
+    vec3 temperateCol = mix(vec3(0.044, 0.112, 0.038), vec3(0.072, 0.145, 0.052), microDetail);
+    vec3 jungleCol = vec3(0.020, 0.078, 0.026);
+    vec3 borealCol = vec3(0.030, 0.064, 0.034);
+    vec3 steppeCol = vec3(0.185, 0.148, 0.082);
+    vec3 desertCol = mix(vec3(0.36, 0.24, 0.125), vec3(0.50, 0.36, 0.195), microDetail);
+    vec3 rockCol = vec3(0.155, 0.138, 0.122);
+    vec3 snowCol = vec3(0.78, 0.83, 0.90);
+
+    vec3 earthLand = mix(temperateCol, jungleCol, rainforest);
+    earthLand = mix(earthLand, borealCol, boreal * 0.76);
+    earthLand = mix(earthLand, steppeCol, smoothstep(0.14, 0.50, desertMask) * 0.65);
+    earthLand = mix(earthLand, desertCol, smoothstep(0.32, 0.74, desertMask));
+
+    float mountainChain = smoothstep(0.45, 0.78, ridge * 0.62 + landElev * 0.58);
+    earthLand = mix(earthLand, rockCol, mountainChain * 0.70);
+    float alpineSnow = smoothstep(0.64, 0.86, ridge * 0.55 + landElev * 0.62 + lat * 0.22);
+    earthLand = mix(earthLand, snowCol, alpineSnow * 0.88);
+
+    float ridgeSun = bpRidged4(normalize(dir + L * 0.012) * 6.6 + w1 * 1.65);
+    topoRelief = clamp(1.0 + (ridge - ridgeSun) * 2.1 * isLand * (0.35 + 0.65 * mountainChain), 0.76, 1.26);
+    surfaceAlbedo = mix(earthOcean, earthLand, isLand);
+  }
 
   if (gasBands > 0.01) {
     float bandWave = 0.5 + 0.5 * sin(dir.y * 20.0 + continents * 4.5 + sin(dir.x * 4.0) * 0.5);
     vec3 banded = mix(u_oceanColor.rgb, u_lowlandColor.rgb, bandWave);
-    banded = mix(banded, u_highlandColor.rgb, smoothstep(0.65, 0.95, detail) * 0.45);
+    banded = mix(banded, u_highlandColor.rgb, smoothstep(0.65, 0.95, coastDetail) * 0.45);
     surfaceAlbedo = mix(surfaceAlbedo, banded, gasBands);
     isLand = 0.0;
   }
 
-  float polarMask = smoothstep(0.76 - elev * 0.08, 0.90 - elev * 0.05, lat) * (1.0 - gasBands * 0.7);
+  // Crisp fractal-edged Arctic/Antarctic polar ice sheets
+  float polarNoise = bpFbm6(dir * 7.8);
+  float polarMask = smoothstep(0.79 - polarNoise * 0.12 - landElev * 0.05, 0.86 - polarNoise * 0.08, lat) * (1.0 - gasBands * 0.7);
   surfaceAlbedo = mix(surfaceAlbedo, u_polarColor.rgb, polarMask);
 
-  // Cloud deck + sun-offset cloud shadow projection onto planetary surface
-  vec3 cloudCoord = dir * 4.2 + vec3(uTime * 0.008, 0.0, -uTime * 0.005);
-  float cloudNoise = bpFbm3(cloudCoord + vec3(bpFbm3(dir * 2.1) * 0.65));
-  float cloudAlpha = smoothstep(1.0 - cloudCoverage * 0.88, 1.0 - cloudCoverage * 0.25, cloudNoise) * clamp(cloudCoverage * 1.4, 0.0, 1.0);
+  // Swirling cyclone & trade-wind cloud deck + exact sun-offset cloud shadows on ocean & continents
+  float cloudField = bpCloudField(dir, uTime);
+  float cThresh = mix(0.68, 0.34, clamp(cloudCoverage, 0.0, 1.0));
+  float cloudAlpha = smoothstep(cThresh, cThresh + 0.18, cloudField) * clamp(cloudCoverage * 1.75, 0.0, 1.0);
   vec3 shadowSampleDir = normalize(dir + L * 0.024);
-  float shadowNoise = bpFbm3(shadowSampleDir * 4.2 + vec3(uTime * 0.008, 0.0, -uTime * 0.005));
-  float cloudShadow = 1.0 - smoothstep(1.0 - cloudCoverage * 0.85, 1.0 - cloudCoverage * 0.2, shadowNoise) * clamp(cloudCoverage, 0.0, 1.0) * 0.58;
+  float shadowField = bpCloudField(shadowSampleDir, uTime);
+  float shadowAlpha = smoothstep(cThresh, cThresh + 0.18, shadowField) * clamp(cloudCoverage * 1.65, 0.0, 1.0);
+  float cloudShadow = 1.0 - shadowAlpha * 0.54;
 
   // Bruneton-inspired optical depth transmittance along solar ray + view limb
   float ndotl = dot(N, L);
   float ndotv = clamp(dot(N, V), 0.0, 1.0);
-  float airmassSun = 1.0 / max(max(ndotl, 0.0) + 0.15 * pow(max(93.885 - acos(clamp(ndotl, -1.0, 1.0)) * 57.29578, 0.1), -1.253), 0.08);
+  float airmassSun = 1.0 / max(max(ndotl, 0.0) + 0.15 * pow(max(93.885 - acos(clamp(ndotl, -1.0, 1.0)) * 57.29578, 0.1), -1.253), 0.155);
   vec3 opticalDepth = (u_rayleighBeta.rgb * u_atmoScales.x + u_mieBeta.rgb * u_atmoScales.y + u_ozoneBeta.rgb * u_atmoScales.z) * airmassSun;
   vec3 sunTransmittance = exp(-clamp(opticalDepth, vec3(0.0), vec3(12.0)));
 
-  float terminator = clamp((ndotl + 0.16) / 1.16, 0.0, 1.0);
-  float wrapSun = smoothstep(-0.14, 0.22, ndotl);
+  // Crisp physical solar terminator (tight twilight falloff eliminates wide muddy terminator band)
+  float terminator = smoothstep(-0.04, 0.09, ndotl) * clamp((ndotl + 0.025) / 1.025, 0.0, 1.0);
+  float wrapSun = smoothstep(-0.04, 0.22, ndotl);
+  float sunsetBand = exp(-pow((ndotl - 0.035) / 0.055, 2.0));
 
-  // Specular glint on liquid ocean
+  // Realistic rough liquid-ocean sun glint (roughness ~0.48, micro-wave softened, zero plastic hotspot)
   vec3 H = normalize(L + V);
-  float oceanSpec = (1.0 - isLand) * (1.0 - polarMask) * (1.0 - gasBands) * pow(max(dot(N, H), 0.0), 72.0) * wrapSun * 0.65;
+  float ndoth = max(dot(N, H), 0.0);
+  float waveMicro = 0.72 + 0.28 * bpNoise3(dir * 96.0);
+  float oceanSpec = (1.0 - isLand) * (1.0 - polarMask) * (1.0 - gasBands) *
+    (pow(ndoth, 16.0) * 0.08 + pow(ndoth, 46.0) * 0.06 * waveMicro) * wrapSun * cloudShadow;
 
-  vec3 dayLit = (surfaceAlbedo * terminator * cloudShadow + vec3(oceanSpec)) * sunTransmittance * u_atmoScales.w;
-  vec3 cloudLit = u_cloudTint.rgb * clamp((ndotl + 0.22) / 1.22, 0.0, 1.0) * sunTransmittance * u_atmoScales.w;
-  vec3 planetColor = mix(dayLit, cloudLit, cloudAlpha * 0.92);
+  vec3 dayLit = (surfaceAlbedo * topoRelief * terminator * cloudShadow + vec3(oceanSpec)) * sunTransmittance * u_atmoScales.w;
+  vec3 sunsetTint = mix(vec3(1.0), vec3(1.18, 0.84, 0.62), sunsetBand * 0.35);
+  float cloudTerm = smoothstep(-0.05, 0.11, ndotl) * clamp((ndotl + 0.045) / 1.045, 0.0, 1.0);
+  vec3 cloudLit = u_cloudTint.rgb * sunsetTint * cloudTerm * sunTransmittance * u_atmoScales.w;
+  vec3 planetColor = mix(dayLit, cloudLit, cloudAlpha * 0.90);
 
-  // Night-side city lights (strictly on dark hemisphere landmass, attenuated by clouds)
-  float nightMask = smoothstep(0.06, -0.18, ndotl);
-  float cityPattern = smoothstep(0.62, 0.84, bpFbm3(dir * 26.0)) * smoothstep(0.45, 0.78, bpNoise3(dir * 82.0));
-  float coastalBoost = smoothstep(seaLevel, seaLevel + 0.16, elev) * (1.0 - smoothstep(seaLevel + 0.20, 0.85, elev));
-  vec3 cities = u_cityLightColor.rgb * cityPattern * isLand * (0.45 + 0.55 * coastalBoost) * (1.0 - polarMask) * nightMask * cityStrength * (1.0 - cloudAlpha * 0.7);
+  // Crisp warm-amber coastal & metropolitan city-light clusters strictly on dark night hemisphere
+  float nightMask = smoothstep(0.01, -0.10, ndotl);
+  float urbanRegion = smoothstep(0.49, 0.66, bpFbm6(dir * 12.5 + w1 * 0.8));
+  float metroCores = smoothstep(0.54, 0.84, bpNoise3(dir * 54.0));
+  float townSparks = smoothstep(0.68, 0.94, bpNoise3(dir * 135.0));
+  float cityPattern = urbanRegion * (metroCores * 0.85 + townSparks * 0.95);
+  float coastalBoost = smoothstep(effSea, effSea + 0.08, elev) * (1.0 - smoothstep(effSea + 0.11, effSea + 0.24, elev));
+  vec3 cities = u_cityLightColor.rgb * cityPattern * isLand * (0.45 + 0.95 * coastalBoost) *
+    (1.0 - polarMask) * (1.0 - desertMask * 0.68) * nightMask * cityStrength * 2.3 * (1.0 - cloudAlpha * 0.68);
 
-  // Bruneton single-scattering limb & Mie halo (or lightweight Fresnel mode)
+  // Luminous Bruneton sky-blue Rayleigh Fresnel horizon rim + delicate golden sunset limb scattering + Mie forward glow
   float cosTheta = dot(-V, L);
   float rayleighPhase = (3.0 / (16.0 * 3.14159265)) * (1.0 + cosTheta * cosTheta);
   float miePhase = bpCornetteShanks(cosTheta, u_mieBeta.w);
-  float limb = pow(1.0 - ndotv, 3.2);
+  float rayleighPeak = max(u_rayleighBeta.r, max(u_rayleighBeta.g, u_rayleighBeta.b));
+  vec3 rayleighHue = u_rayleighBeta.rgb / max(rayleighPeak, 1e-4);
+  vec3 rayleighSky = mix(rayleighHue, vec3(0.14, 0.58, 1.0), isEarth * 0.64);
+
+  float sunLimb = smoothstep(-0.12, 0.34, ndotl);
+  float limbBroad = pow(1.0 - ndotv, 2.4);
+  float limbSharp = pow(1.0 - ndotv, 3.5);
+  float limbCore = pow(1.0 - ndotv, 7.0);
   float atmoMode = u_sunDirection.w;
-  vec3 scatter = (u_rayleighBeta.rgb * rayleighPhase * 28.0 + u_mieBeta.rgb * miePhase * 4.5) * limb * clamp(ndotl + 0.35, 0.0, 1.0) * u_atmoScales.w;
-  vec3 fresnelRim = normalize(u_rayleighBeta.rgb + vec3(1e-4)) * pow(1.0 - ndotv, 3.5) * clamp(ndotl + 0.32, 0.0, 1.0) * 0.95;
-  vec3 atmosphere = mix(fresnelRim, scatter, atmoMode);
+
+  vec3 aerialHaze = rayleighSky * limbBroad * 0.24 * sunLimb * (0.65 + 0.35 * isEarth);
+  vec3 limbGlow = rayleighSky * (limbSharp * 1.05 + limbCore * 1.75) * (0.76 + 0.40 * rayleighPhase * 6.0) * sunLimb;
+  vec3 mieGlow = (u_mieBeta.rgb / max(max(u_mieBeta.r, max(u_mieBeta.g, u_mieBeta.b)), 1e-4)) * miePhase * 0.14 * limbSharp * sunLimb;
+  vec3 sunsetGlow = vec3(1.0, 0.50, 0.18) * sunsetBand * (0.012 + 0.34 * limbSharp) * (0.45 + 0.55 * isEarth);
+  vec3 twilightRim = rayleighSky * pow(1.0 - ndotv, 5.2) * 0.14 * smoothstep(-0.58, 0.08, ndotl);
+
+  vec3 brunetonAtmo = (aerialHaze + limbGlow + mieGlow + sunsetGlow + twilightRim) * u_atmoScales.w;
+  vec3 fresnelRim = (rayleighSky * (limbSharp * 0.95 + limbCore * 0.65) * sunLimb + sunsetGlow * 0.5) * u_atmoScales.w;
+  vec3 atmosphere = mix(fresnelRim, brunetonAtmo, atmoMode);
 
   outColor = vec4(max(planetColor + cities + atmosphere, vec3(0.0)), 1.0);
 }
@@ -884,16 +1011,52 @@ fn bpNoise3(p: vec3<f32>) -> f32 {
   );
 }
 
-fn bpFbm3(p0: vec3<f32>) -> f32 {
+fn bpFbm6(p0: vec3<f32>) -> f32 {
   var p = p0;
   var s = 0.0;
   var a = 0.5;
-  for (var i = 0; i < 5; i = i + 1) {
+  for (var i = 0; i < 6; i = i + 1) {
     s = s + a * bpNoise3(p);
-    p = p * 2.04 + vec3<f32>(13.1, 7.7, 5.3);
+    p = p * 2.07 + vec3<f32>(13.1, 7.7, 5.3);
     a = a * 0.5;
   }
-  return s;
+  return s / 0.984375;
+}
+
+fn bpRidged4(p0: vec3<f32>) -> f32 {
+  var p = p0;
+  var s = 0.0;
+  var a = 0.5;
+  var weight = 1.0;
+  for (var i = 0; i < 4; i = i + 1) {
+    var n = 1.0 - abs(bpNoise3(p) * 2.0 - 1.0);
+    n = n * n * weight;
+    weight = clamp(n * 1.8, 0.25, 1.0);
+    s = s + n * a;
+    p = p * 2.12 + vec3<f32>(9.7, -6.3, 11.4);
+    a = a * 0.5;
+  }
+  return clamp(s * 1.15, 0.0, 1.0);
+}
+
+fn bpCloudField(d: vec3<f32>, timeSec: f32) -> f32 {
+  let shear = sin(d.y * 5.2) * 0.24 + timeSec * 0.008;
+  let cs = cos(shear);
+  let sn = sin(shear);
+  let sheared = vec3<f32>(d.x * cs - d.z * sn, d.y, d.x * sn + d.z * cs);
+  let cw = vec3<f32>(
+    bpFbm6(sheared * 2.4 + vec3<f32>(4.2, -2.7, 1.9)),
+    bpFbm6(sheared * 2.4 + vec3<f32>(-3.1, 5.4, -2.3)),
+    bpFbm6(sheared * 2.4 + vec3<f32>(2.8, 1.6, -5.1))
+  ) - vec3<f32>(0.5);
+  let swirlP = sheared * 3.45 + cw * 1.45;
+  let macroDeck = bpFbm6(swirlP);
+  let wispy = bpRidged4(swirlP * 1.85 + vec3<f32>(11.3, -4.1, 7.2));
+  let itczArg = abs(d.y) / 0.16;
+  let stormArg = (abs(d.y) - 0.66) / 0.18;
+  let itcz = 0.035 * exp(-(itczArg * itczArg));
+  let stormTrack = 0.045 * exp(-(stormArg * stormArg));
+  return clamp(macroDeck * 0.72 + wispy * 0.28 + itcz + stormTrack, 0.0, 1.0);
 }
 
 fn bpCornetteShanks(cosTheta: f32, g: f32) -> f32 {
@@ -914,63 +1077,157 @@ fn bpCornetteShanks(cosTheta: f32, g: f32) -> f32 {
   let cloudCoverage = aura.u_surfaceParams.y;
   let cityStrength = aura.u_surfaceParams.z;
   let gasBands = aura.u_surfaceParams.w;
+  let isEarth = aura.u_oceanColor.w;
 
-  let continents = bpFbm3(dir * 2.8);
-  let detail = bpFbm3(dir * 11.5);
-  let elev = mix(continents, continents * 0.78 + detail * 0.22, 0.75);
+  // 6-octave double-domain-warped tectonic coastlines, ridged alpine chains & multi-biome climate
+  let w1 = vec3<f32>(
+    bpFbm6(dir * 2.1 + vec3<f32>(3.1, -1.7, 5.4)),
+    bpFbm6(dir * 2.1 + vec3<f32>(-4.3, 2.9, -2.1)),
+    bpFbm6(dir * 2.1 + vec3<f32>(1.5, 6.2, -3.8))
+  ) - vec3<f32>(0.5);
+  let w2 = vec3<f32>(
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3<f32>(7.2, 1.1, -4.5)),
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3<f32>(-2.6, 8.3, 3.2)),
+    bpNoise3(dir * 6.4 + w1 * 2.2 + vec3<f32>(4.9, -5.7, 2.8))
+  ) - vec3<f32>(0.5);
+  let warpedDir = dir + w1 * 0.44 + w2 * 0.09;
 
-  let landColor = mix(aura.u_lowlandColor.rgb, aura.u_highlandColor.rgb, smoothstep(seaLevel + 0.06, 0.84, elev));
-  var isLand = smoothstep(seaLevel - 0.02, seaLevel + 0.025, elev);
-  var surfaceAlbedo = mix(aura.u_oceanColor.rgb, landColor, isLand);
+  let continents = bpFbm6(warpedDir * 2.15 + vec3<f32>(1.8, -0.5, 2.4));
+  let coastDetail = bpFbm6(dir * 9.8 + w1 * 1.45);
+  let microDetail = bpNoise3(dir * 32.0 + w2 * 2.0);
+  let ridge = bpRidged4(dir * 6.6 + w1 * 1.65);
+  let elev = continents * 0.68 + coastDetail * 0.24 + microDetail * 0.08;
+
+  let effSea = seaLevel + isEarth * 0.024;
+  var isLand = smoothstep(effSea - 0.010, effSea + 0.014, elev);
+  let landElev = clamp((elev - effSea) / 0.22, 0.0, 1.0);
+  let moisture = bpFbm6(warpedDir * 2.9 + vec3<f32>(11.4, -4.2, 7.1));
+
+  let genericLand = mix(aura.u_lowlandColor.rgb, aura.u_highlandColor.rgb, smoothstep(effSea + 0.04, 0.80, elev));
+  var surfaceAlbedo = mix(aura.u_oceanColor.rgb, genericLand, isLand);
+  var desertMask = 0.0;
+  var topoRelief = 1.0;
+
+  if (isEarth > 0.5 && gasBands < 0.05) {
+    let oceanDepth = clamp((effSea - elev) / 0.14, 0.0, 1.0);
+    let shelf = smoothstep(0.32, 0.0, oceanDepth) * (0.55 + 0.45 * coastDetail);
+    let abyssalOcean = vec3<f32>(0.007, 0.024, 0.084);
+    let midOcean = vec3<f32>(0.014, 0.056, 0.158);
+    let shallowShelf = vec3<f32>(0.028, 0.152, 0.222);
+    var earthOcean = mix(midOcean, abyssalOcean, smoothstep(0.16, 0.86, oceanDepth));
+    earthOcean = mix(earthOcean, shallowShelf, shelf * 0.60);
+    earthOcean = earthOcean * (0.92 + 0.14 * bpNoise3(dir * 18.0));
+
+    let rainforest = smoothstep(0.30, 0.04, lat) * smoothstep(0.42, 0.66, moisture);
+    let boreal = smoothstep(0.44, 0.72, lat);
+    let dLatArg = (lat - 0.36) / 0.17;
+    let desertLat = exp(-(dLatArg * dLatArg));
+    desertMask = clamp(
+      desertLat * smoothstep(0.34, 0.64, 1.0 - moisture + (microDetail - 0.5) * 0.18) +
+      smoothstep(0.64, 0.82, 1.0 - moisture) * 0.45,
+      0.0,
+      1.0
+    );
+
+    let temperateCol = mix(vec3<f32>(0.044, 0.112, 0.038), vec3<f32>(0.072, 0.145, 0.052), microDetail);
+    let jungleCol = vec3<f32>(0.020, 0.078, 0.026);
+    let borealCol = vec3<f32>(0.030, 0.064, 0.034);
+    let steppeCol = vec3<f32>(0.185, 0.148, 0.082);
+    let desertCol = mix(vec3<f32>(0.36, 0.24, 0.125), vec3<f32>(0.50, 0.36, 0.195), microDetail);
+    let rockCol = vec3<f32>(0.155, 0.138, 0.122);
+    let snowCol = vec3<f32>(0.78, 0.83, 0.90);
+
+    var earthLand = mix(temperateCol, jungleCol, rainforest);
+    earthLand = mix(earthLand, borealCol, boreal * 0.76);
+    earthLand = mix(earthLand, steppeCol, smoothstep(0.14, 0.50, desertMask) * 0.65);
+    earthLand = mix(earthLand, desertCol, smoothstep(0.32, 0.74, desertMask));
+
+    let mountainChain = smoothstep(0.45, 0.78, ridge * 0.62 + landElev * 0.58);
+    earthLand = mix(earthLand, rockCol, mountainChain * 0.70);
+    let alpineSnow = smoothstep(0.64, 0.86, ridge * 0.55 + landElev * 0.62 + lat * 0.22);
+    earthLand = mix(earthLand, snowCol, alpineSnow * 0.88);
+
+    let ridgeSun = bpRidged4(normalize(dir + L * 0.012) * 6.6 + w1 * 1.65);
+    topoRelief = clamp(1.0 + (ridge - ridgeSun) * 2.1 * isLand * (0.35 + 0.65 * mountainChain), 0.76, 1.26);
+    surfaceAlbedo = mix(earthOcean, earthLand, isLand);
+  }
 
   if (gasBands > 0.01) {
     let bandWave = 0.5 + 0.5 * sin(dir.y * 20.0 + continents * 4.5 + sin(dir.x * 4.0) * 0.5);
     var banded = mix(aura.u_oceanColor.rgb, aura.u_lowlandColor.rgb, bandWave);
-    banded = mix(banded, aura.u_highlandColor.rgb, smoothstep(0.65, 0.95, detail) * 0.45);
+    banded = mix(banded, aura.u_highlandColor.rgb, smoothstep(0.65, 0.95, coastDetail) * 0.45);
     surfaceAlbedo = mix(surfaceAlbedo, banded, gasBands);
     isLand = 0.0;
   }
 
-  let polarMask = smoothstep(0.76 - elev * 0.08, 0.90 - elev * 0.05, lat) * (1.0 - gasBands * 0.7);
+  let polarNoise = bpFbm6(dir * 7.8);
+  let polarMask = smoothstep(0.79 - polarNoise * 0.12 - landElev * 0.05, 0.86 - polarNoise * 0.08, lat) * (1.0 - gasBands * 0.7);
   surfaceAlbedo = mix(surfaceAlbedo, aura.u_polarColor.rgb, polarMask);
 
-  let cloudCoord = dir * 4.2 + vec3<f32>(aura.u_time * 0.008, 0.0, -aura.u_time * 0.005);
-  let cloudNoise = bpFbm3(cloudCoord + vec3<f32>(bpFbm3(dir * 2.1) * 0.65));
-  let cloudAlpha = smoothstep(1.0 - cloudCoverage * 0.88, 1.0 - cloudCoverage * 0.25, cloudNoise) * clamp(cloudCoverage * 1.4, 0.0, 1.0);
+  let cloudField = bpCloudField(dir, aura.u_time);
+  let cThresh = mix(0.68, 0.34, clamp(cloudCoverage, 0.0, 1.0));
+  let cloudAlpha = smoothstep(cThresh, cThresh + 0.18, cloudField) * clamp(cloudCoverage * 1.75, 0.0, 1.0);
   let shadowSampleDir = normalize(dir + L * 0.024);
-  let shadowNoise = bpFbm3(shadowSampleDir * 4.2 + vec3<f32>(aura.u_time * 0.008, 0.0, -aura.u_time * 0.005));
-  let cloudShadow = 1.0 - smoothstep(1.0 - cloudCoverage * 0.85, 1.0 - cloudCoverage * 0.2, shadowNoise) * clamp(cloudCoverage, 0.0, 1.0) * 0.58;
+  let shadowField = bpCloudField(shadowSampleDir, aura.u_time);
+  let shadowAlpha = smoothstep(cThresh, cThresh + 0.18, shadowField) * clamp(cloudCoverage * 1.65, 0.0, 1.0);
+  let cloudShadow = 1.0 - shadowAlpha * 0.54;
 
   let ndotl = dot(N, L);
   let ndotv = clamp(dot(N, V), 0.0, 1.0);
   let zenithDeg = acos(clamp(ndotl, -1.0, 1.0)) * 57.29578;
-  let airmassSun = 1.0 / max(max(ndotl, 0.0) + 0.15 * pow(max(93.885 - zenithDeg, 0.1), -1.253), 0.08);
+  let airmassSun = 1.0 / max(max(ndotl, 0.0) + 0.15 * pow(max(93.885 - zenithDeg, 0.1), -1.253), 0.155);
   let opticalDepth = (aura.u_rayleighBeta.rgb * aura.u_atmoScales.x + aura.u_mieBeta.rgb * aura.u_atmoScales.y + aura.u_ozoneBeta.rgb * aura.u_atmoScales.z) * airmassSun;
   let sunTransmittance = exp(-clamp(opticalDepth, vec3<f32>(0.0), vec3<f32>(12.0)));
 
-  let terminator = clamp((ndotl + 0.16) / 1.16, 0.0, 1.0);
-  let wrapSun = smoothstep(-0.14, 0.22, ndotl);
+  let terminator = smoothstep(-0.04, 0.09, ndotl) * clamp((ndotl + 0.025) / 1.025, 0.0, 1.0);
+  let wrapSun = smoothstep(-0.04, 0.22, ndotl);
+  let sunsetArg = (ndotl - 0.035) / 0.055;
+  let sunsetBand = exp(-(sunsetArg * sunsetArg));
 
   let H = normalize(L + V);
-  let oceanSpec = (1.0 - isLand) * (1.0 - polarMask) * (1.0 - gasBands) * pow(max(dot(N, H), 0.0), 72.0) * wrapSun * 0.65;
+  let ndoth = max(dot(N, H), 0.0);
+  let waveMicro = 0.72 + 0.28 * bpNoise3(dir * 96.0);
+  let oceanSpec = (1.0 - isLand) * (1.0 - polarMask) * (1.0 - gasBands) *
+    (pow(ndoth, 16.0) * 0.08 + pow(ndoth, 46.0) * 0.06 * waveMicro) * wrapSun * cloudShadow;
 
-  let dayLit = (surfaceAlbedo * terminator * cloudShadow + vec3<f32>(oceanSpec)) * sunTransmittance * aura.u_atmoScales.w;
-  let cloudLit = aura.u_cloudTint.rgb * clamp((ndotl + 0.22) / 1.22, 0.0, 1.0) * sunTransmittance * aura.u_atmoScales.w;
-  let planetColor = mix(dayLit, cloudLit, cloudAlpha * 0.92);
+  let dayLit = (surfaceAlbedo * topoRelief * terminator * cloudShadow + vec3<f32>(oceanSpec)) * sunTransmittance * aura.u_atmoScales.w;
+  let sunsetTint = mix(vec3<f32>(1.0), vec3<f32>(1.18, 0.84, 0.62), sunsetBand * 0.35);
+  let cloudTerm = smoothstep(-0.05, 0.11, ndotl) * clamp((ndotl + 0.045) / 1.045, 0.0, 1.0);
+  let cloudLit = aura.u_cloudTint.rgb * sunsetTint * cloudTerm * sunTransmittance * aura.u_atmoScales.w;
+  let planetColor = mix(dayLit, cloudLit, cloudAlpha * 0.90);
 
-  let nightMask = smoothstep(0.06, -0.18, ndotl);
-  let cityPattern = smoothstep(0.62, 0.84, bpFbm3(dir * 26.0)) * smoothstep(0.45, 0.78, bpNoise3(dir * 82.0));
-  let coastalBoost = smoothstep(seaLevel, seaLevel + 0.16, elev) * (1.0 - smoothstep(seaLevel + 0.20, 0.85, elev));
-  let cities = aura.u_cityLightColor.rgb * cityPattern * isLand * (0.45 + 0.55 * coastalBoost) * (1.0 - polarMask) * nightMask * cityStrength * (1.0 - cloudAlpha * 0.7);
+  let nightMask = smoothstep(0.01, -0.10, ndotl);
+  let urbanRegion = smoothstep(0.49, 0.66, bpFbm6(dir * 12.5 + w1 * 0.8));
+  let metroCores = smoothstep(0.54, 0.84, bpNoise3(dir * 54.0));
+  let townSparks = smoothstep(0.68, 0.94, bpNoise3(dir * 135.0));
+  let cityPattern = urbanRegion * (metroCores * 0.85 + townSparks * 0.95);
+  let coastalBoost = smoothstep(effSea, effSea + 0.08, elev) * (1.0 - smoothstep(effSea + 0.11, effSea + 0.24, elev));
+  let cities = aura.u_cityLightColor.rgb * cityPattern * isLand * (0.45 + 0.95 * coastalBoost) *
+    (1.0 - polarMask) * (1.0 - desertMask * 0.68) * nightMask * cityStrength * 2.3 * (1.0 - cloudAlpha * 0.68);
 
   let cosTheta = dot(-V, L);
   let rayleighPhase = (3.0 / (16.0 * 3.14159265)) * (1.0 + cosTheta * cosTheta);
   let miePhase = bpCornetteShanks(cosTheta, aura.u_mieBeta.w);
-  let limb = pow(1.0 - ndotv, 3.2);
+  let rayleighPeak = max(aura.u_rayleighBeta.r, max(aura.u_rayleighBeta.g, aura.u_rayleighBeta.b));
+  let rayleighHue = aura.u_rayleighBeta.rgb / max(rayleighPeak, 1e-4);
+  let rayleighSky = mix(rayleighHue, vec3<f32>(0.14, 0.58, 1.0), isEarth * 0.64);
+
+  let sunLimb = smoothstep(-0.12, 0.34, ndotl);
+  let limbBroad = pow(1.0 - ndotv, 2.4);
+  let limbSharp = pow(1.0 - ndotv, 3.5);
+  let limbCore = pow(1.0 - ndotv, 7.0);
   let atmoMode = aura.u_sunDirection.w;
-  let scatter = (aura.u_rayleighBeta.rgb * rayleighPhase * 28.0 + aura.u_mieBeta.rgb * miePhase * 4.5) * limb * clamp(ndotl + 0.35, 0.0, 1.0) * aura.u_atmoScales.w;
-  let fresnelRim = normalize(aura.u_rayleighBeta.rgb + vec3<f32>(1e-4)) * pow(1.0 - ndotv, 3.5) * clamp(ndotl + 0.32, 0.0, 1.0) * 0.95;
-  let atmosphere = mix(fresnelRim, scatter, atmoMode);
+
+  let aerialHaze = rayleighSky * limbBroad * 0.24 * sunLimb * (0.65 + 0.35 * isEarth);
+  let limbGlow = rayleighSky * (limbSharp * 1.05 + limbCore * 1.75) * (0.76 + 0.40 * rayleighPhase * 6.0) * sunLimb;
+  let miePeak = max(aura.u_mieBeta.r, max(aura.u_mieBeta.g, aura.u_mieBeta.b));
+  let mieGlow = (aura.u_mieBeta.rgb / max(miePeak, 1e-4)) * miePhase * 0.14 * limbSharp * sunLimb;
+  let sunsetGlow = vec3<f32>(1.0, 0.50, 0.18) * sunsetBand * (0.012 + 0.34 * limbSharp) * (0.45 + 0.55 * isEarth);
+  let twilightRim = rayleighSky * pow(1.0 - ndotv, 5.2) * 0.14 * smoothstep(-0.58, 0.08, ndotl);
+
+  let brunetonAtmo = (aerialHaze + limbGlow + mieGlow + sunsetGlow + twilightRim) * aura.u_atmoScales.w;
+  let fresnelRim = (rayleighSky * (limbSharp * 0.95 + limbCore * 0.65) * sunLimb + sunsetGlow * 0.5) * aura.u_atmoScales.w;
+  let atmosphere = mix(fresnelRim, brunetonAtmo, atmoMode);
 
   return vec4<f32>(max(planetColor + cities + atmosphere, vec3<f32>(0.0)), 1.0);
 }
@@ -1115,7 +1372,7 @@ export function createBrunetonPlanetShaderSpec(options: BrunetonPlanetOptions): 
   const uniforms: Readonly<Record<string, BrunetonUniformSpec>> = Object.freeze({
     u_sunDirection: Object.freeze({ type: "vec4", value: [sunDir[0], sunDir[1], sunDir[2], atmoMode === "bruneton" ? 1.0 : 0.0] }),
     u_surfaceParams: Object.freeze({ type: "vec4", value: [desc.seaLevel, clouds, cityLights, desc.gasGiantBands] }),
-    u_oceanColor: Object.freeze({ type: "vec4", value: [desc.oceanColor[0], desc.oceanColor[1], desc.oceanColor[2], 1.0] }),
+    u_oceanColor: Object.freeze({ type: "vec4", value: [desc.oceanColor[0], desc.oceanColor[1], desc.oceanColor[2], preset === "earth" ? 1.0 : 0.0] }),
     u_lowlandColor: Object.freeze({ type: "vec4", value: [desc.lowlandColor[0], desc.lowlandColor[1], desc.lowlandColor[2], 1.0] }),
     u_highlandColor: Object.freeze({ type: "vec4", value: [desc.highlandColor[0], desc.highlandColor[1], desc.highlandColor[2], 1.0] }),
     u_polarColor: Object.freeze({ type: "vec4", value: [desc.polarColor[0], desc.polarColor[1], desc.polarColor[2], 1.0] }),

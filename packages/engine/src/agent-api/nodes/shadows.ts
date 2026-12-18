@@ -83,16 +83,16 @@ export const shadows = {
   planar: planarShadow,
   planarGeometry,
   /**
-   * Aura3D 6.4.1 — Wavefront screen-space contact shadows (+ umbra-safe mask & PCSS `onPlane`).
+   * Aura3D 6.4.2 — Wavefront screen-space contact shadows (+ umbra-safe mask & PCSS `onPlane`).
    * Legacy footprint blob options (`footprint`, `position`, `opacity`, `color`) continue to return
    * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
    */
   contact: unifiedContactShadow,
-  /** Aura3D 6.4.1 — Virtual Shadow Maps (`16k²` clipmap virtual pages with physical LRU cache). */
+  /** Aura3D 6.4.2 — Virtual Shadow Maps (`16k²` clipmap virtual pages with physical LRU cache). */
   vsm: shadowsVsm,
-  /** Aura3D 6.4.1 — Dynamic screen-coverage multi-light shadow atlas with fail-open budget policy. */
+  /** Aura3D 6.4.2 — Dynamic screen-coverage multi-light shadow atlas with fail-open budget policy. */
   atlas: shadowsAtlas,
-  /** Aura3D 6.4.1 — Hardware/compute ray-traced soft area shadows with blue-noise denoiser. */
+  /** Aura3D 6.4.2 — Hardware/compute ray-traced soft area shadows with blue-noise denoiser. */
   rayTraced: shadowsRayTraced,
   /** Blob footprint shadow — the PRD-02 name for `contact` (C-10). */
   blobShadow: (options: {

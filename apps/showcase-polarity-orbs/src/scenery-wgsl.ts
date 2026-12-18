@@ -282,7 +282,7 @@ export const DECK_FRAGMENT_WGSL = wgslStage([WGSL_POW, WGSL_A3D_SHADOW, "#includ
   N = normalize(abs(bdet) * N - sign(bdet) * (dpdx(slateH) * br1 + dpdy(slateH) * br2) + N * 1e-7);
   let sun = a3dSunShadowAuto(vWorld, N);
 
-  /* 6.4.1 Iridescent bismuth-crystal hopper terraces + bioluminescent pulsing energy veins & magnetic dipole isolines */
+  /* 6.4.2 Iridescent bismuth-crystal hopper terraces + bioluminescent pulsing energy veins & magnetic dipole isolines */
   let ndotv = clamp(dot(N, V), 0.0, 1.0);
   let fres = 0.04 + 0.96 * a3dPow(1.0 - ndotv, 4.2);
   let bisCell = abs(fract(vec2<f32>(vWorld.x * 0.72, vLocal.z * 0.36)) - vec2<f32>(0.5)) * 2.0;
@@ -363,7 +363,7 @@ export const PLASMA_ORB_FRAGMENT_WGSL = wgslStage([WGSL_POW, "#include <a3d_ssr>
   let southCol = mix(northCol, aura.u_poleSouthColor, aura.u_uSplitPole);
   let poleCol = mix(southCol, northCol, splitMask);
 
-  /* 6.4.1 Dispersive glowing crystal/gemstone internal refraction + swirling dipole plasma core */
+  /* 6.4.2 Dispersive glowing crystal/gemstone internal refraction + swirling dipole plasma core */
   let t = aura.u_time;
   let dirL = normalize(vLocal + vec3<f32>(1e-5, 1e-5, 1e-5));
   let facetSeed = normalize(floor(dirL * 4.5 + vec3<f32>(0.5)) / 4.5);
@@ -497,7 +497,7 @@ export const FLUX_ARC_FRAGMENT_WGSL = wgslStage([WGSL_POW], /* wgsl */ `
   return vec4<f32>(col, alpha);
 }`);
 
-/* ------------------------------------------------------------------ 6.4.1 Crisp Reactive Hex Force-Field Shield (WGSL) */
+/* ------------------------------------------------------------------ 6.4.2 Crisp Reactive Hex Force-Field Shield (WGSL) */
 
 const HEX_SHIELD_VARYING = /* wgsl */ `
 struct HexShieldVarying {

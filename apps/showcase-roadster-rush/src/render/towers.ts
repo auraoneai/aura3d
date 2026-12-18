@@ -95,7 +95,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-// GU47 phase 3 + 6.4.1 Parallax Skyline: grounded full-height curtain-wall skyscrapers rising from the misty bayside
+// GU47 phase 3 + 6.4.2 Parallax Skyline: grounded full-height curtain-wall skyscrapers rising from the misty bayside
 // city deck (HAZE_FLOOR_Y = -28) with tangent-space 3D parallax sunset-lit office/apartment room interiors, mullions,
 // recessed ceiling troffers, partial venetian blinds, sun-catching vertical fins, cobalt/sunset glass Fresnel reflections,
 // glowing penthouse crowns, and cool aerial perspective toward the horizon haze.
@@ -219,7 +219,7 @@ void main() {
 }`;
 
 /**
- * A3/W6 + 6.4.1: WGSL twin for WebGPU with exact 3D parallax sunset-lit interior parity.
+ * A3/W6 + 6.4.2: WGSL twin for WebGPU with exact 3D parallax sunset-lit interior parity.
  */
 const WGSL_VERTEX = wgslStage([WGSL_CLIP], /* wgsl */ `
 struct TowerVarying {

@@ -248,7 +248,7 @@ const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-r
 let vaultShockwaveActive = false;
 let lastMultiplierSign = "VAULT 1X";
 let heistDspEnergy = 0;
-// Aura3D 6.4.1 `audio.graph` — MetaSounds procedural heist synth/impact DSP graph triggered on bumper hits, bank clears & vault breach
+// Aura3D 6.4.2 `audio.graph` — MetaSounds procedural heist synth/impact DSP graph triggered on bumper hits, bank clears & vault breach
 const heistSynthGraph = audio.graph({
   preset: "pluck",
   frequency: 330,
@@ -610,7 +610,7 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
       // Runtime light control off for this build: the emissive lamps still carry the table's life.
     }
   }
-  // 6.4.1 shader uniforms: warm brass sconce sheen, dispersive crystal bumper jewels, golden beams & molten spark bursts.
+  // 6.4.2 shader uniforms: warm brass sconce sheen, dispersive crystal bumper jewels, golden beams & molten spark bursts.
   const tClock = reducedMotion ? 0 : lampClock;
   const beamBoost = snap.multiball ? 0.19 : snap.vaultOpen ? 0.16 : 0.125;
   const beamPulse = reducedMotion ? 1 : 0.92 + 0.08 * Math.sin(lampClock * 1.6);
@@ -619,7 +619,7 @@ function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
     beam?.setUniform?.("uClock", tClock);
     beam?.setUniform?.("uBeamIntensity", beamBoost * beamPulse);
   }
-  // Aura3D 6.4.1 vault containment force-field barrier, dissolve security shield, blueprint schematic, SDF diorama & GPU multiplier text.
+  // Aura3D 6.4.2 vault containment force-field barrier, dissolve security shield, blueprint schematic, SDF diorama & GPU multiplier text.
   const barrier = handle("vault-laser-barrier");
   if (barrier) {
     barrier.setVisible(!snap.vaultOpen);
