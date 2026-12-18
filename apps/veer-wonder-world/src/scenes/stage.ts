@@ -24,6 +24,7 @@
 // inside the frame, and shown only while both the mirror and Momo are shown.
 
 import {
+  animation,
   camera,
   material,
   primitives,
@@ -1588,6 +1589,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   let speechViseme: VisemeCode | null = null;
   let speechVisemeOpenness: number | null = null;
   let rawSpeechEnergy: number | null = null;
+  const faceRigs = new Map<string, ReturnType<typeof animation.faceRig>>();
+  const faceRigSlot = new Map<string, number>();
   let nodes = new Map<string, StageNode>();
   let order: StageNode[] = [];
   let reflections: Reflection[] = [];
@@ -3657,6 +3660,40 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       }
     }
 
+    // Subtle Aura3D 6.4.1 `animation.faceRig` expressive blink + warm cheek smile blendstate for cast actors.
+    let faceRigOverlay: ArticulatedPoseMap | undefined;
+    if (!reducedMotion && n.characterId !== null) {
+      const rig = faceRigs.get(n.id);
+      const snap = director.snapshot(n.id);
+      if (rig && snap?.gesture !== "sleep") {
+        const blinkIdxL = rig.channelNames.indexOf("eyeBlinkLeft");
+        const blinkIdxR = rig.channelNames.indexOf("eyeBlinkRight");
+        const smileIdxL = rig.channelNames.indexOf("mouthSmileLeft");
+        const smileIdxR = rig.channelNames.indexOf("mouthSmileRight");
+        const blinkL = blinkIdxL >= 0 ? (rig.weights[blinkIdxL] ?? 0) : 0;
+        const blinkR = blinkIdxR >= 0 ? (rig.weights[blinkIdxR] ?? 0) : 0;
+        const smile =
+          ((smileIdxL >= 0 ? (rig.weights[smileIdxL] ?? 0) : 0) +
+            (smileIdxR >= 0 ? (rig.weights[smileIdxR] ?? 0) : 0)) *
+          0.5;
+        const overlay: Partial<
+          Record<SubPartId, { readonly offset?: Vec3; readonly rotation?: Vec3; readonly scale?: Vec3 }>
+        > = {};
+        if (blinkL > 0.04 && !baseParts?.eyelidL && !visemeOverlay?.eyelidL) {
+          overlay.eyelidL = { scale: [1, Math.max(0.14, 1 - blinkL * 0.86), 1] };
+        }
+        if (blinkR > 0.04 && !baseParts?.eyelidR && !visemeOverlay?.eyelidR) {
+          overlay.eyelidR = { scale: [1, Math.max(0.14, 1 - blinkR * 0.86), 1] };
+        }
+        if (smile > 0.08 && !baseParts?.cheekPuff && !visemeOverlay?.cheekPuff) {
+          overlay.cheekPuff = { scale: [1 + smile * 0.055, 1 + smile * 0.04, 1 + smile * 0.04] };
+        }
+        if (overlay.eyelidL || overlay.eyelidR || overlay.cheekPuff) {
+          faceRigOverlay = overlay;
+        }
+      }
+    }
+
     const objectParts = sampleObjectParts({
       asset: n.asset,
       openProgress: n.openProgress.value,
@@ -3670,7 +3707,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       timeSec: time,
       reducedMotion
     });
-    return mergePartPoses(baseParts, propOverlay, visemeOverlay, extraSpeechParts, objectParts);
+    return mergePartPoses(baseParts, propOverlay, visemeOverlay, extraSpeechParts, faceRigOverlay, objectParts);
   };
 
   const frame = (dt: number): void => {
@@ -3690,6 +3727,35 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     }
     advanceSong(dt * 1000);
     director.update(dt);
+    if (!reducedMotion && faceRigs.size > 0) {
+      const stepDt = dt > 1e-4 ? dt : 1 / 60;
+      const talkingId = director.talking();
+      for (const n of order) {
+        if (n.characterId === null) continue;
+        const rig = faceRigs.get(n.id);
+        if (!rig) continue;
+        const slot = faceRigSlot.get(n.id) ?? 0;
+        const snap = director.snapshot(n.id);
+        const sleeping = snap?.gesture === "sleep";
+        const cycleSec = 4.35 + (slot % 3) * 0.65;
+        const phase = (time + slot * 1.15) % cycleSec;
+        const blinkPulse = !sleeping && phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
+        const happyGesture =
+          snap?.gesture === "wave" ||
+          snap?.gesture === "clap" ||
+          snap?.gesture === "dance" ||
+          snap?.gesture === "nod" ||
+          snap?.gesture === "eat";
+        const smileTarget = sleeping ? 0.12 : talkingId === n.id ? 0.42 : happyGesture ? 0.55 : 0.24;
+        rig.setWeight("eyeBlinkLeft", blinkPulse);
+        rig.setWeight("eyeBlinkRight", blinkPulse);
+        rig.setWeight("mouthSmileLeft", smileTarget);
+        rig.setWeight("mouthSmileRight", smileTarget);
+        rig.setWeight("cheekSquintLeft", smileTarget * 0.45);
+        rig.setWeight("cheekSquintRight", smileTarget * 0.45);
+        rig.step(stepDt);
+      }
+    }
     if (host !== null) currentWorld?.updateWorld(handle, time, reducedMotion);
     if (host !== null && !reducedMotion && !renderPaused && dt > 0 && isSleepyStarWorld(worldId)) {
       sleepyStarsCooldown -= dt;
@@ -3776,6 +3842,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     lastPartsByNode.clear();
     vocalTimers.clear();
     propActionTimers.clear();
+    faceRigs.clear();
+    faceRigSlot.clear();
     vfx?.resetSeed();
     ringOwner.fill(null);
     currentWorld = built.world;
@@ -3785,6 +3853,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     songRun = null;
     activeTargets = [];
     proceduralNodeCount = built.nodes.length;
+    let castSlot = 0;
     for (const n of built.nodes) {
       const profile = n.characterId ? CHARACTERS[n.characterId] : null;
       director.register({
@@ -3793,6 +3862,11 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         canPlayClips: false,
         initialClip: null
       });
+      if (n.characterId !== null) {
+        faceRigs.set(n.id, animation.faceRig(n.id, { minCutoff: 1.4, beta: 0.02 }));
+        faceRigSlot.set(n.id, castSlot);
+        castSlot += 1;
+      }
     }
     director.drainClipCommands();
     if (built.story.id === "splashy-car-wash") {
@@ -4217,6 +4291,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       lastPartsByNode.clear();
       vocalTimers.clear();
       propActionTimers.clear();
+      faceRigs.clear();
+      faceRigSlot.clear();
       freezeCanvas?.remove();
       veil?.remove();
       veil = null;

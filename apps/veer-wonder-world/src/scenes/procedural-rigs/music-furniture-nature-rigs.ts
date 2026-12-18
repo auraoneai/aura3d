@@ -1167,8 +1167,7 @@ function buildCushionRig(): ProceduralAssetRig {
 
   const poufFeltLobe = composeLobe({
     suffix: "pouf",
-    craft: "felt",
-    craftTexture: "quiltedStitch",
+    craft: "velvet",
     baseColor: "#B68CE4",
     tintTarget: true,
     parts: [part(poufGeo, "#FFFFFF")]
@@ -1904,7 +1903,13 @@ function buildFlowerRig(): ProceduralAssetRig {
   const pollenOrb = unitOrbSpec(14, 7);
   const petalsFeltLobe = composeLobe({
     suffix: "corolla",
-    craft: "felt",
+    craft: "subsurface",
+    subsurfacePreset: "foliage",
+    baseColor: "#F994BD",
+    scatterColor: "#FFD4E6",
+    subsurfaceThickness: 0.46,
+    subsurfacePower: 2.0,
+    subsurfaceScale: 0.76,
     hinge: petalsAnchor,
     parts: corollaInputs
   });
@@ -2015,7 +2020,13 @@ function buildFlowerBudRig(): ProceduralAssetRig {
 
   const petalsFeltLobe = composeLobe({
     suffix: "tulipCrown",
-    craft: "felt",
+    craft: "subsurface",
+    subsurfacePreset: "foliage",
+    baseColor: "#F78FB9",
+    scatterColor: "#FFD2E4",
+    subsurfaceThickness: 0.48,
+    subsurfacePower: 2.0,
+    subsurfaceScale: 0.74,
     hinge: petalsAnchor,
     parts: budPetalParts
   });

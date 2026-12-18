@@ -44,7 +44,7 @@ export function courierFxPresets(): Record<FxKind, FxSpec> {
   return {
     [FX_KINDS.tyreSmoke]: {
       name: FX_KINDS.tyreSmoke,
-      layers: [{ type: "emitter", preset: "dust", count: 6, speed: 1.6, life: 1.6, gravity: -0.35, drag: 1.2, size: 1.1, spread: 0.8, color: "#d9dde2", blend: "normal", maxScreen: 0.25 }]
+      layers: [{ type: "emitter", preset: "spark", count: 2, speed: 2.2, life: 0.28, gravity: 4.2, drag: 1.8, size: 0.12, spread: 0.35, color: "#cfd8e3", blend: "normal", maxScreen: 0.035 }]
     },
     [FX_KINDS.nitro]: {
       name: FX_KINDS.nitro,

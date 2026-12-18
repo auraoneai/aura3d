@@ -4,6 +4,8 @@ import {
   instances,
   lights,
   primitives,
+  sky,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode,
@@ -32,7 +34,9 @@ import {
   sculptFbmOrganicPuffs,
   sculptOrganicLathe,
   srgbHexToLinearRgba,
+  subsurfaceMat,
   torusSpec,
+  velvetMat,
   warmPracticalGlowMat,
   woodMat
 } from "./diorama-terrain.js";
@@ -41,7 +45,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 const NURSERY_DADO_PROFILE = path2d()
@@ -149,7 +154,7 @@ function buildBraidedNurseryRugNodes(): readonly AuraNodeBuilder<AuraSceneNode>[
     geometry
       .custom(rugDiscCenterSpec, {
         name: "nursery braided lavender rug center",
-        material: feltMat("#CDBCE0", false),
+        material: velvetMat("#CDBCE0"),
         castShadow: false,
         receiveShadow: true
       })
@@ -260,7 +265,8 @@ function buildWindowMoonAndStarsNode(): AuraNodeBuilder<AuraSceneNode> {
 
 function buildWallSconceNodes(
   id: string,
-  wallPos: Vec3
+  wallPos: Vec3,
+  useAreaBounce = false
 ): readonly AuraNodeBuilder<AuraSceneNode>[] {
   const bracketSpec = cachedDioramaSpec("moonlit-nursery-sconce-bracket", () => {
     const plate = cylinderSpec(0.11, 0.115, 0.028, 24);
@@ -308,7 +314,7 @@ function buildWallSconceNodes(
         geometry
           .custom(shadeSpec, {
             name: `${id}-amber-shade`,
-            material: warmPracticalGlowMat("#FFF0D2", "#FFD89E", 1.2),
+            material: subsurfaceMat("#FFF0D2", "#FFD28E", "wax"),
             castShadow: false,
             receiveShadow: false
           })
@@ -316,14 +322,24 @@ function buildWallSconceNodes(
       ],
       { position: wallPos }
     ),
-    lights.point({
-      name: `${id}-warm-point`,
-      position: [wallPos[0], wallPos[1] + 0.18, wallPos[2] + 0.24],
-      color: "#FFE0AC",
-      intensity: 1.18,
-      distance: 6.2,
-      decay: 2
-    })
+    useAreaBounce
+      ? lights.area({
+          name: `${id}-warm-bounce`,
+          shape: "disc",
+          position: [wallPos[0], wallPos[1] + 0.18, wallPos[2] + 0.26],
+          direction: [wallPos[0] < 0 ? 0.42 : -0.42, -0.34, 0.84],
+          size: [0.46, 0.46],
+          color: "#FFE0AC",
+          intensity: 0.92
+        })
+      : lights.point({
+          name: `${id}-warm-point`,
+          position: [wallPos[0], wallPos[1] + 0.18, wallPos[2] + 0.24],
+          color: "#FFE0AC",
+          intensity: 1.18,
+          distance: 6.2,
+          decay: 2
+        })
   ];
 }
 
@@ -600,7 +616,7 @@ export function buildMoonlitNurseryDiorama(
     available: () => false
   }
 ): WorldDioramaSlice {
-  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
   // 1. Warm cedar subfloor plinth + instanced floorboards (recessed beneath y = 0.000 center rug)
@@ -826,11 +842,24 @@ export function buildMoonlitNurseryDiorama(
     geometry
       .custom(nightBackdropSpec, {
         name: "nursery-window-night-backdrop",
-        material: warmPracticalGlowMat("#211E48", "#2B2864", 0.52),
+        material: warmPracticalGlowMat("#191438", "#231E4E", 0.36),
         castShadow: false,
         receiveShadow: false
       })
-      .position(-1.15, 2.1, -5.78),
+      .position(-1.15, 2.2, -52)
+      .scale(9.2),
+    sky
+      .aurora({
+        name: "nursery-window-pastel-aurora",
+        mode: "raymarched",
+        colors: ["#7CE8CC", "#B89CF8", "#F4A4D8"],
+        intensity: 1.05,
+        altitude: 100,
+        speed: ctx.reducedMotion ? 0 : 0.18,
+        groundTint: 0.06
+      })
+      .rotation(0.26, Math.PI * 0.5, 0)
+      .scale(0.21),
     buildWindowMoonAndStarsNode(),
     primitives.box({
       name: "nursery cedar window sill",
@@ -856,13 +885,14 @@ export function buildMoonlitNurseryDiorama(
       distance: 7.8,
       decay: 1.75
     }),
-    lights.point({
-      name: "nursery window moonbeam floor spill",
-      position: [-0.95, 1.15, -1.65],
-      color: "#C0DCFF",
-      intensity: 0.48,
-      distance: 6.0,
-      decay: 1.85
+    lights.area({
+      name: "nursery moonlit window bounce",
+      shape: "rect",
+      position: [-1.15, 1.95, -4.08],
+      direction: [0.12, -0.28, 0.95],
+      size: [2.0, 1.8],
+      color: "#C4DCFF",
+      intensity: 0.56
     }),
     primitives.box({
       name: "nursery window vertical mullion",
@@ -914,7 +944,8 @@ export function buildMoonlitNurseryDiorama(
         width: 0.62,
         height: 2.34,
         color: "#8B698C",
-        cordColor: "#E4BD72"
+        cordColor: "#E4BD72",
+        useVelvet: true
       })
         .position(restPos[0], restPos[1], restPos[2])
         .runtime({ id: c.id, tags: ["diorama", "curtain"], mutable: true })
@@ -932,10 +963,10 @@ export function buildMoonlitNurseryDiorama(
     }
   }
 
-  // 5. Warm amber wall-sconce practicals (unshadowed `lights.point` + `warmPracticalGlowMat`)
+  // 5. Warm amber wall-sconce practicals (left sconce uses soft `lights.area` disc bounce)
   nodes.push(
-    ...buildWallSconceNodes("nursery-sconce-left", [-3.08, 2.18, -4.22]),
-    ...buildWallSconceNodes("nursery-sconce-right", [1.58, 2.18, -4.22])
+    ...buildWallSconceNodes("nursery-sconce-left", [-3.08, 2.18, -4.22], true),
+    ...buildWallSconceNodes("nursery-sconce-right", [1.58, 2.18, -4.22], false)
   );
 
   // 6. Low cedar bookshelf (back-left), cozy rocking nook (back-right), and slowly turning overhead star mobile
@@ -947,6 +978,19 @@ export function buildMoonlitNurseryDiorama(
 
   if (!ctx.reducedMotion) {
     nodes.push(
+      world
+        .fireflies({
+          id: "moonlit-nursery-fireflies",
+          name: "moonlit nursery calm fireflies",
+          count: 16,
+          area: [34, 8.6, 16],
+          color: "#FFE59E",
+          baseFrequency: 0.48,
+          syncPulse: 0.4,
+          pulseSharpness: 1.5,
+          position: [0, 0.9, -2.5]
+        })
+        .scale(0.22),
       effects.lightCone({
         name: "nursery-window-moonbeam",
         color: "#C4DCFF",

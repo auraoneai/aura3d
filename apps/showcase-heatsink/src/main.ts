@@ -190,7 +190,7 @@ async function boot(): Promise<void> {
     ...(labOptions.renderer ? { renderer: { quality: { tier: "auto" as const }, ...labOptions.renderer } } : {}),
     output: {
       toneMapping: "agx",
-      exposure: 0.96,
+      exposure: 1.16,
       dither: true,
       lut: { ...cyberNeonLut, intensity: 0.16 },
       ...(labOptions.output ?? {})

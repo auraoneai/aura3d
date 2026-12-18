@@ -6035,7 +6035,7 @@
       },
       "source": {
         "path": "apps/showcase-heatsink/src/main.ts",
-        "sha256": "f6733cd00a1852d4ea1597985252830f6f6d283d50b179750c60f167b4202335"
+        "sha256": "197efc4f11269e5c03c15d8eb55adb18ab27fa7c3d134cfdaa24e0a2206b60d2"
       },
       "sourceDependencies": [
         {
@@ -6060,7 +6060,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/scene.ts",
-          "sha256": "1939bb80d7fdc2f39525dd28e261e5169e701caa9a2bebeffe9fd0d2cc87ccd4"
+          "sha256": "790bd61108055ff29a99cf2d820343ebac5400167d329abd2886a215e85e09d3"
         },
         {
           "path": "apps/showcase-heatsink/src/shaders.ts",
@@ -6068,7 +6068,7 @@
         },
         {
           "path": "apps/showcase-heatsink/src/look.ts",
-          "sha256": "c99c355300b2bdfcfe629307ee600a705070e93386db7fd217b9e6ab55886033"
+          "sha256": "46920def3952a61607a6f49cd6490cd3b522fe76c6edc1345a30b582101a2dba"
         },
         {
           "path": "apps/showcase-heatsink/src/aura-assets.ts",

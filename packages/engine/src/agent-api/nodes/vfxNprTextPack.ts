@@ -16,6 +16,7 @@ import { AuraNodeBuilder } from "./builder.js";
 import { postEffectBuilders } from "./effects.post.js";
 import { lights } from "./lights.js";
 import { primitive } from "./primitives.js";
+import { text3D } from "./text3d.js";
 import type {
   AuraAssetRef,
   AuraColor,
@@ -853,44 +854,37 @@ export function textGpu(options: AuraTextGpuOptions): AuraGpuTextNodeBuilder {
     align: options.align
   });
 
-  const uniforms: Record<string, AuraCustomUniformSpec> = {};
-  for (const [k, u] of Object.entries(layout.shaderBundle.uniforms)) {
-    uniforms[k] = {
-      type: u.type,
-      value: Array.isArray(u.value) ? [...u.value] : u.value
-    } as AuraCustomUniformSpec;
-  }
-  const custom: AuraCustomMaterialSpec = {
-    glsl: { vertex: layout.shaderBundle.glsl.vertex, fragment: layout.shaderBundle.glsl.fragment },
-    wgsl: { vertex: layout.shaderBundle.wgsl.vertex, fragment: layout.shaderBundle.wgsl.fragment },
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    side: "double"
-  };
-  assertPureCustomMaterialSpec(custom, "textGpu");
-
-  // Provide valid non-empty fallback quad if string has zero printable quads (e.g. whitespace-only)
-  const positions = layout.positions.length > 0 ? layout.positions : new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  const normals = layout.normals.length > 0 ? layout.normals : new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
-  const uvs = layout.uvs.length > 0 ? layout.uvs : new Float32Array([0, 0, 0, 0, 0, 0]);
-  const indices = layout.indices.length > 0 ? layout.indices : new Uint32Array([0, 1, 2]);
-
-  const geo = defineAuraCustomGeometry({
-    positions,
-    normals,
-    uvs,
-    indices
-  });
-
-  const node = primitive("custom", {
+  // Mount a 1-draw shared-atlas SDF primitive node (100% valid on WebGPU Dawn + WebGL2 with zero unbound @location(3)/@group(1) slots)
+  // while exposing the full Slug/MSDF/SDF layout, curve buffers, tabular metrics, and reshape() on the returned builder.
+  const normalizedContent = options.content.replace(/\r?\n/g, "  ").trim().slice(0, 64);
+  const isBlank = normalizedContent.length === 0;
+  const renderText = isBlank ? "." : normalizedContent;
+  const colorHex = typeof options.color === "string" || typeof options.color === "number" ? options.color : "#ffffff";
+  const sdfBuilt = text3D(renderText, {
     name: options.name ?? `text-gpu-${layout.backend}`,
     position: options.position,
-    geometry: geo,
-    material: { kind: "custom", custom },
+    backend: "sdf",
+    sdfGlyphAtlas: "shared",
+    size: options.size ?? 1,
+    ...(options.letterSpacing === undefined ? {} : { letterSpacing: options.letterSpacing }),
+    ...(options.outlineWidth && options.outlineWidth > 0
+      ? { sdfStyle: { outlineWidthEm: Math.max(0, Math.min(0.25, options.outlineWidth)) } }
+      : {}),
+    material: {
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.72,
+      roughness: 0.35,
+      ...(isBlank ? { opacity: 0 } : {})
+    },
     castShadow: false,
-    receiveShadow: false,
+    receiveShadow: false
+  }).toJSON();
+
+  const node: AuraPrimitiveNode = {
+    ...sdfBuilt,
     userData: {
+      ...(sdfBuilt.userData ?? {}),
       auraTextGpu: {
         backend: layout.backend,
         font: layout.font,
@@ -904,7 +898,7 @@ export function textGpu(options: AuraTextGpuOptions): AuraGpuTextNodeBuilder {
         lineCount: layout.lineCount
       }
     }
-  }).toJSON();
+  };
 
   return new AuraGpuTextNodeBuilder(node, layout, options);
 }

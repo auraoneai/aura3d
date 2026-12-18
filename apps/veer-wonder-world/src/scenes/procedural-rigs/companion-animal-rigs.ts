@@ -220,20 +220,36 @@ function buildCompactEyes(opts: {
 } {
   const r = opts.radius;
   const yawMag = opts.outwardYaw ?? 0.22;
-  const seg = opts.hiRes ? 18 : 12;
-  const rng = opts.hiRes ? 3 : 2;
-  const sclera = cabochonCapSpec(r, r * 1.04, r * 0.35, seg, rng);
-  const limbal = opts.hiRes ? cabochonCapSpec(r * 0.84, r * 0.87, r * 0.29, 16, 3) : null;
-  const iris = cabochonCapSpec(r * 0.76, r * 0.79, r * 0.27, seg, rng);
-  const pupil = cabochonCapSpec(r * 0.5, r * 0.53, r * 0.23, opts.hiRes ? 14 : 10, rng);
-  const catchMain = cabochonCapSpec(r * 0.25, r * 0.25, r * 0.14, opts.hiRes ? 10 : 8, 2);
-  const catchSub = cabochonCapSpec(r * 0.12, r * 0.12, r * 0.1, opts.hiRes ? 8 : 6, 2);
+  const seg = opts.hiRes ? 22 : 16;
+  const rng = opts.hiRes ? 4 : 3;
+  const eyeDome = cabochonCapSpec(r, r * 1.04, r * 0.35, seg, rng);
 
   const makeSide = (sign: -1 | 1): BuiltSubPart => {
     const anchor: Vec3 = [sign * opts.eyeX, opts.eyeY, opts.eyeZ];
     const yaw = sign * yawMag;
-    const sinY = Math.sin(yaw);
-    const cosY = Math.cos(yaw);
+    const lobe = composeLobe({
+      suffix: "eyeGloss",
+      craft: "realisticEye",
+      baseColor: opts.irisColor,
+      limbusColor: opts.lashColor,
+      scleraColor: "#FFFDF9",
+      irisRadiusUv: 0.36,
+      pupilDilation: 0.54,
+      irisDepthMm: 0.66,
+      tearWetness: 0.32,
+      parts: [
+        part(eyeDome, "#FFFFFF", {
+          rotation: [-0.03, yaw, 0],
+          subShapes: opts.hiRes ? 6 : 5
+        })
+      ]
+    });
+    return makeSubPartRig(sign < 0 ? "eyelidL" : "eyelidR", anchor, [lobe], opts.parentPart);
+  };
+
+  const browParts: LobePartInput[] = [];
+  for (const sign of [-1, 1] as const) {
+    const yaw = sign * yawMag;
     const lash = sculptCurvedLimb(
       [
         [-r * 0.95 * sign, r * 0.15, r * 0.15],
@@ -244,46 +260,12 @@ function buildCompactEyes(opts: {
       (t) => r * (0.095 + 0.055 * Math.sin(t * Math.PI)),
       { steps: opts.hiRes ? 6 : 4, radialSegments: opts.hiRes ? 6 : 5 }
     );
-    const eyeParts: LobePartInput[] = [
-      part(sclera, "#FFFDF9", {
+    browParts.push(
+      part(lash, opts.lashColor, {
+        position: [sign * opts.eyeX, opts.eyeY, opts.eyeZ],
         rotation: [-0.03, yaw, 0]
       })
-    ];
-    if (limbal) {
-      eyeParts.push(
-        part(limbal, opts.lashColor, {
-          position: [sinY * r * 0.15, r * 0.01, cosY * r * 0.15],
-          rotation: [-0.03, yaw, 0]
-        })
-      );
-    }
-    eyeParts.push(
-      part(iris, opts.irisColor, {
-        position: [sinY * r * 0.19, 0, cosY * r * 0.19],
-        rotation: [-0.03, yaw, 0]
-      }),
-      part(pupil, "#150E16", {
-        position: [sinY * r * 0.27, r * 0.01, cosY * r * 0.27],
-        rotation: [-0.03, yaw, 0]
-      }),
-      part(catchMain, "#FFFFFF", {
-        position: [-r * 0.21 + sinY * r * 0.36, r * 0.25, cosY * r * 0.38]
-      }),
-      part(catchSub, "#FFFFFF", {
-        position: [r * 0.19 + sinY * r * 0.35, -r * 0.19, cosY * r * 0.37]
-      }),
-      part(lash, opts.lashColor, { rotation: [-0.03, yaw, 0] })
     );
-    const lobe = composeLobe({
-      suffix: "eyeGloss",
-      craft: "lacquer",
-      parts: eyeParts
-    });
-    return makeSubPartRig(sign < 0 ? "eyelidL" : "eyelidR", anchor, [lobe], opts.parentPart);
-  };
-
-  const browParts: LobePartInput[] = [];
-  for (const sign of [-1, 1] as const) {
     const brow = sculptCurvedLimb(
       [
         [sign * (opts.eyeX - r * 0.55), opts.eyeY + r * 1.28, opts.eyeZ + r * 0.04],
@@ -1024,6 +1006,21 @@ function buildSheepRig(): ProceduralAssetRig {
     ]
   });
 
+  const headCrownFurShell = composeLobe({
+    suffix: "sheepCrownFuzz",
+    craft: "furShells",
+    baseColor: "#F5EEE0",
+    tipColor: "#FFFDF9",
+    furLength: 0.013,
+    furDensity: 92,
+    furLayers: 6,
+    shellLayerOverride: 3,
+    hinge: headAnchor,
+    parts: [
+      part(smoothPuffSpec(0.121, 0.087, 0.116, 8, 4), "#FFFFFF", { position: [0, 0.79, 0.405] })
+    ]
+  });
+
   const jawAnchor: Vec3 = [0, 0.568, 0.475];
   const jawLobe = composeLobe({
     suffix: "sheepJaw",
@@ -1071,7 +1068,7 @@ function buildSheepRig(): ProceduralAssetRig {
 
   return finalizeProceduralRig("sheep", [
     makeSubPartRig("body", ORIGIN, [bodyWool, bodyCharm]),
-    makeSubPartRig("head", headAnchor, [headVelvet], "body"),
+    makeSubPartRig("head", headAnchor, [headVelvet, headCrownFurShell], "body"),
     makeSubPartRig("jaw", jawAnchor, [jawLobe], "head"),
     makeEar(-1),
     makeEar(1),

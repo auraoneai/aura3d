@@ -4,6 +4,7 @@ import {
   instances,
   lights,
   primitives,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode
@@ -20,7 +21,6 @@ import {
   dioramaGroup,
   ellipsoidSpec,
   extrudeContourSpec,
-  fabricMat,
   feltMat,
   instanceFeltMat,
   plushCloudMat,
@@ -28,6 +28,7 @@ import {
   sculptFbmOrganicPuffs,
   sculptOrganicLathe,
   splitInstancePlacements,
+  velvetMat,
   warmPracticalGlowMat,
   type AuraInstanceInput
 } from "./diorama-terrain.js";
@@ -36,7 +37,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 function starPolygon2D(outerR: number, innerR: number, points = 5): readonly ProceduralVec2[] {
@@ -236,7 +238,7 @@ export function buildStarlightCloudDiorama(
   }
 ): WorldDioramaSlice {
   const rng = createDeterministicRng(0x73746172);
-  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
   const quiltedIslandMat = feltMat("#DDD2F6", {
@@ -337,7 +339,7 @@ export function buildStarlightCloudDiorama(
   nodes.push(
     geometry.custom(quiltedBolsterRowSpec, {
       name: "starlight quilted cloud bolster row",
-      material: fabricMat("#EFE4F8", undefined, "quiltedStitch"),
+      material: velvetMat("#EFE4F8"),
       castShadow: true,
       receiveShadow: true
     })
@@ -408,8 +410,22 @@ export function buildStarlightCloudDiorama(
     }
   });
 
+  // 5. Slow warm floating lullaby fireflies (pastel `sky.aurora` is paired in `looks.ts`)
   if (!ctx.reducedMotion) {
     nodes.push(
+      world
+        .fireflies({
+          id: "starlight-cloud-fireflies",
+          name: "starlight cloud lullaby fireflies",
+          count: 24,
+          area: [46, 10.5, 24],
+          color: "#FFE89E",
+          baseFrequency: 0.5,
+          syncPulse: 0.42,
+          pulseSharpness: 1.55,
+          position: [0, 0.9, -4.0]
+        })
+        .scale(0.22),
       effects.lightCone({
         name: "starlight-cloud-moon-shaft",
         color: "#D8E4FF",

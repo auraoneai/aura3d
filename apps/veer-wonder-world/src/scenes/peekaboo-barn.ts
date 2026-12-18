@@ -46,7 +46,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 const POND_CENTER: readonly [number, number] = [-3.4, -3.2];
@@ -320,7 +321,7 @@ function buildFarmWindmillNodes(animated: WorldAnimatedNodeSpec[]): readonly Aur
 
 export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   const rng = createDeterministicRng(0x6261726e);
-  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
+  const nodes: WorldSceneNode[] = [];
   const animated: WorldAnimatedNodeSpec[] = [];
 
   // 1. Golden-green morning pasture island plinth with recessed duck-pond basin
@@ -442,7 +443,7 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     primitives.cylinder({
       name: "barn duck pond sandy basin",
       size: [POND_RADIUS * 2.22, 0.05, POND_RADIUS * 2.22],
-      position: [POND_CENTER[0], -0.03, POND_CENTER[1]],
+      position: [POND_CENTER[0], -0.055, POND_CENTER[1]],
       material: clayMat("#DEC8A2", false),
       castShadow: false,
       receiveShadow: true
@@ -452,7 +453,7 @@ export function peekabooBarnScene(ctx: WorldDioramaContext): WorldDioramaSlice {
       name: "barn calm duck pond",
       center: POND_CENTER,
       radius: POND_RADIUS,
-      height: 0.014,
+      height: 0.026,
       shallowColor: "#74CEE6",
       deepColor: "#3289AD",
       reducedMotion: ctx.reducedMotion

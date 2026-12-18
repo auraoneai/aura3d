@@ -76,7 +76,12 @@ import {
 import type { GameAudioOptions } from "@aura3d/engine";
 import type { AUDIO_MANIFEST } from "../audio-manifest.js";
 import { SFX, SFX_MAX_GAIN } from "../content/sfx.js";
-import type { AudioClipRef, MusicBedId, SfxId, SfxVolume, SongId } from "../types.js";
+import type { AudioClipRef, MusicBedId, SfxId, SfxVolume, SongId, WorldId } from "../types.js";
+import {
+  synthesizeWorldAmbiencePcm,
+  worldAcousticsProfile,
+  type WorldAcousticsProfile
+} from "./world-acoustics.js";
 
 export type AudioManifest = typeof AUDIO_MANIFEST;
 
@@ -250,6 +255,8 @@ export interface AudioMixer {
   sleepGain(): number;
   /** The looping background bed; null fades it out. Remembered until audio can play it. */
   setBed(id: MusicBedId | null): void;
+  /** Sets the active world's calm `audio.acoustics` + `audio.soundscape` room tone on the shared context. */
+  setWorldAcoustics?(world: WorldId | null, reducedMotion?: boolean): void;
   /** Music down while speech plays (fast attack, held slow release). */
   duck(on: boolean): void;
   /** Ducks the background bed to 50% during a broadcast PAUSE beat (PRD 09 B3.5). */
@@ -1622,7 +1629,79 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
     return running() && contextRunning() && soundEnabled && musicEnabled && !isWirelessTargetActive();
   }
 
+  function isAudioBufferContext(
+    ctx: AudioDecodeContextLike
+  ): ctx is AudioDecodeContextLike & {
+    createBuffer(channels: number, length: number, sampleRate: number): AudioBuffer;
+  } {
+    return "createBuffer" in ctx && typeof ctx.createBuffer === "function";
+  }
+
+  let wantedAmbienceWorld: WorldId | null = null;
+  let activeAmbienceWorld: WorldId | null = null;
+  let activeAcousticsProfile: WorldAcousticsProfile | null = null;
+  let ambienceReducedMotion = false;
+  let ambienceSource: AudioBufferSourceNode | null = null;
+  let ambienceGain: GainNode | null = null;
+  const ambienceBuffers = new Map<WorldId, AudioBuffer>();
+
+  function stopWorldAmbience(): void {
+    activeAmbienceWorld = null;
+    const src = ambienceSource;
+    const gain = ambienceGain;
+    ambienceSource = null;
+    ambienceGain = null;
+    if (src) {
+      try {
+        src.stop();
+      } catch {
+        // Already stopped.
+      }
+      disconnectQuietly(src);
+    }
+    if (gain) disconnectQuietly(gain);
+  }
+
+  function syncWorldAmbience(): void {
+    const want =
+      bedAllowed() && !paused && !ambienceReducedMotion ? wantedAmbienceWorld : null;
+    if (want === null) {
+      stopWorldAmbience();
+      return;
+    }
+    if (activeAmbienceWorld === want && ambienceSource !== null) return;
+    stopWorldAmbience();
+    const g = ensureGraph();
+    if (!g || !isAudioBufferContext(g.context)) return;
+    let buffer = ambienceBuffers.get(want);
+    if (!buffer) {
+      const pcm = synthesizeWorldAmbiencePcm(want);
+      const created = g.context.createBuffer(2, pcm.frameCount, pcm.sampleRate);
+      created.getChannelData(0).set(pcm.left);
+      created.getChannelData(1).set(pcm.right);
+      ambienceBuffers.set(want, created);
+      buffer = created;
+    }
+    try {
+      const src = g.context.createBufferSource();
+      const gain = g.context.createGain();
+      src.buffer = buffer;
+      src.loop = true;
+      const directScale = activeAcousticsProfile?.directGain ?? 0.8;
+      gain.gain.value = 0.085 * directScale;
+      src.connect(gain);
+      gain.connect(g.buses.bed);
+      src.start(0);
+      ambienceSource = src;
+      ambienceGain = gain;
+      activeAmbienceWorld = want;
+    } catch {
+      stopWorldAmbience();
+    }
+  }
+
   function syncBed(): void {
+    syncWorldAmbience();
     const want = bedAllowed() ? wantedBed : null;
     if (bedTrack && bedId === want) return;
     if (bedPending !== null && bedPending === want) return;
@@ -2101,6 +2180,14 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
       syncBed();
     },
 
+    setWorldAcoustics(world: WorldId | null, reducedMotion = false): void {
+      if (disposed) return;
+      wantedAmbienceWorld = world;
+      ambienceReducedMotion = reducedMotion;
+      activeAcousticsProfile = world ? worldAcousticsProfile(world) : null;
+      syncWorldAmbience();
+    },
+
     duck(on: boolean): void {
       if (disposed || ducked === on) return;
       ducked = on;
@@ -2150,6 +2237,7 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
       for (const track of [...voices]) hold(track);
       if (songTrack) hold(songTrack);
       if (bedTrack) hold(bedTrack);
+      stopWorldAmbience();
       if (useNativeMedia && activeNativeToken === 0 && foregroundEl && loadedNativeUrl === foregroundSilentUri) {
         try {
           foregroundEl.pause?.();
@@ -2179,6 +2267,7 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
       for (const track of [...voices]) syncTrack(track);
       if (songTrack) syncTrack(songTrack);
       if (bedTrack) syncTrack(bedTrack);
+      syncWorldAmbience();
       if (!recovering) syncAirplayBridge();
       emitPause();
     },
@@ -2199,7 +2288,10 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
       stopAllSfx();
       stopSongInternal();
       wantedBed = null;
+      wantedAmbienceWorld = null;
+      activeAcousticsProfile = null;
       pauseDucked = false;
+      stopWorldAmbience();
       syncBed();
       applyLevels();
     },
@@ -2207,6 +2299,7 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
     clearCache(): void {
       graph?.files.clear();
       clipCache.clear();
+      ambienceBuffers.clear();
       cacheSizes.clear();
       cachedBytes = 0;
       failedUrls.clear();
@@ -2256,6 +2349,7 @@ export function createAudioMixer(options: AudioMixerOptions): AudioMixer {
         g.files.clear();
       }
       clipCache.clear();
+      ambienceBuffers.clear();
       cacheSizes.clear();
       cachedBytes = 0;
       if (manager) void manager.dispose().catch(() => undefined);

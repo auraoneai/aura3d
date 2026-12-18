@@ -967,10 +967,21 @@ function buildAppleRig(): ProceduralAssetRig {
 
   const skinLobe = composeLobe({
     suffix: "appleSkin",
+    craft: "subsurface",
+    subsurfacePreset: "wax",
+    baseColor: "#E44248",
+    scatterColor: "#FF8A7A",
+    subsurfaceThickness: 0.72,
+    subsurfacePower: 2.3,
+    subsurfaceScale: 0.65,
+    parts: [part(appleBody, "#FFFFFF")]
+  });
+
+  const shineLobe = composeLobe({
+    suffix: "appleGlaze",
     craft: "lacquer",
     baseColor: "#FFFFFF",
     parts: [
-      part(appleBody, "#E44248"),
       part(cheekBlush, "#F56E5C", { position: [0.22, 0.5, 0.41], rotation: [0, 0.45, 0] }),
       part(appleShine, "#FFF7EC", { position: [-0.18, 0.64, 0.41], rotation: [-0.25, -0.38, 0.18] })
     ]
@@ -1041,7 +1052,7 @@ function buildAppleRig(): ProceduralAssetRig {
   });
 
   return finalizeProceduralRig("apple", [
-    makeSubPartRig("body", [0, 0, 0], [skinLobe, foliageLobe])
+    makeSubPartRig("body", [0, 0, 0], [skinLobe, shineLobe, foliageLobe])
   ]);
 }
 

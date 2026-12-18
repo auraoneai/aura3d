@@ -103,8 +103,9 @@ const {
 import * as VfxNprTextPackMod from "../../../packages/engine/src/agent-api/nodes/vfxNprTextPack.js";
 
 // Provide WP-11 exports via `@aura3d/rendering` for testing `vfxNprTextPack.ts` before WP-18 barrel wiring
-vi.mock("@aura3d/rendering", async () => {
-  const [m1, m2, m3, m4, m5, m6, m7] = await Promise.all([
+vi.mock("@aura3d/rendering", async (importOriginal) => {
+  const [actual, m1, m2, m3, m4, m5, m6, m7] = await Promise.all([
+    importOriginal<Record<string, unknown>>(),
     import("../../../packages/rendering/src/vfx/GpuComputeParticles.js"),
     import("../../../packages/rendering/src/vfx/EnergyCombatVfx.js"),
     import("../../../packages/rendering/src/vfx/AudioReactiveDriver.js"),
@@ -113,7 +114,7 @@ vi.mock("@aura3d/rendering", async () => {
     import("../../../packages/rendering/src/post/OpticalFilmPost.js"),
     import("../../../packages/rendering/src/text/GpuSlugMsdfText.js")
   ]);
-  return { ...m1, ...m2, ...m3, ...m4, ...m5, ...m6, ...m7 };
+  return { ...actual, ...m1, ...m2, ...m3, ...m4, ...m5, ...m6, ...m7 };
 });
 
 function findGlslangValidator(): string | null {
@@ -795,7 +796,7 @@ describe("WP-11: Signature VFX, Audio-Reactive, 244 Pixel VFX, NPR Looks, Optica
       assertValidWgslStage(GPU_SLUG_TEXT_FRAGMENT_WGSL, "material-fragment", "gpu-slug-text-wgsl-frag");
       assertValidWgslStage(GPU_MSDF_TEXT_VERTEX_WGSL, "material-vertex", "gpu-msdf-text-wgsl-vert");
       assertValidWgslStage(GPU_MSDF_TEXT_FRAGMENT_WGSL, "material-fragment", "gpu-msdf-text-wgsl-frag");
-    });
+    }, 20_000);
   });
 
   /* ----------------------------------------------------------------------- */

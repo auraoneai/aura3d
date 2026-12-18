@@ -3,6 +3,7 @@ import {
   geometry,
   instances,
   primitives,
+  world,
   type AuraColor,
   type AuraNodeBuilder,
   type AuraSceneNode
@@ -13,11 +14,14 @@ import {
   buildAnimatedBrookNode,
   buildBackdropHillNode,
   buildIslandPlinthNode,
+  buildStorybookWorldTreeNodes,
   cachedDioramaSpec,
   clayMat,
   composeGeometry,
   coneSpec,
+  createBackdropHillHeightSampler,
   createDeterministicRng,
+  createIslandPlinthHeightSampler,
   ellipsoidSpec,
   feltMat,
   gentleBreezeWind,
@@ -38,7 +42,8 @@ import type {
   WorldAnimatedNodeSpec,
   WorldDefinition,
   WorldDioramaContext,
-  WorldDioramaSlice
+  WorldDioramaSlice,
+  WorldSceneNode
 } from "./worlds.js";
 
 const WILDFLOWER_COLORS: readonly AuraColor[] = [
@@ -90,27 +95,65 @@ function buildSculptedCloudNode(id: string, at: Vec3, scale = 1): AuraNodeBuilde
 
 export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   const rng = createDeterministicRng(0x51a7e1);
-  const nodes: AuraNodeBuilder<AuraSceneNode>[] = [];
+  const nodes: WorldSceneNode[] = [];
+
+  const meadowPlinthSpec = {
+    seed: 101,
+    span: [46, 30] as const,
+    segments: [38, 36] as const,
+    flatStageRadius: 3.75,
+    islandRadius: 14.2,
+    islandRadiusX: 21.6,
+    outerSwellAmplitude: 0.38,
+    channel: {
+      points: BROOK_CHANNEL_2D,
+      halfWidth: 0.56,
+      depth: 0.22
+    },
+    plinthBaseY: -1.1
+  };
+  const meadowWestHill = {
+    seed: 211,
+    position: [-9.8, -0.18, -9.4] as const,
+    size: [18.5, 9.4] as const,
+    peakHeight: 2.35,
+    rotationY: 0.18
+  };
+  const meadowCenterHill = {
+    seed: 212,
+    position: [0.6, -0.22, -11.8] as const,
+    size: [21.5, 10.4] as const,
+    peakHeight: 2.95
+  };
+  const meadowEastHill = {
+    seed: 213,
+    position: [10.0, -0.18, -9.2] as const,
+    size: [18.2, 9.2] as const,
+    peakHeight: 2.2,
+    rotationY: -0.16
+  };
+  const samplePlinthY = createIslandPlinthHeightSampler(meadowPlinthSpec);
+  const hillSamplers = [
+    createBackdropHillHeightSampler(meadowWestHill),
+    createBackdropHillHeightSampler(meadowCenterHill),
+    createBackdropHillHeightSampler(meadowEastHill)
+  ];
+  const sampleBackdropY = (x: number, z: number): number => {
+    let best = samplePlinthY(x, z);
+    for (const s of hillSamplers) {
+      const hy = s(x, z);
+      if (hy > best) best = hy;
+    }
+    return best;
+  };
 
   // 1. Sculpted felt clover-green island plinth (strictly y = 0.000 inside r <= 3.75m)
   //    with a carved creek channel in the outer mid-ground for the animated brook.
   nodes.push(
     buildIslandPlinthNode({
       name: "meadow felt island plinth",
-      seed: 101,
       material: feltMat("#7FBC6B"),
-      span: [46, 30],
-      segments: [38, 36],
-      flatStageRadius: 3.75,
-      islandRadius: 14.2,
-      islandRadiusX: 21.6,
-      outerSwellAmplitude: 0.38,
-      channel: {
-        points: BROOK_CHANNEL_2D,
-        halfWidth: 0.56,
-        depth: 0.22
-      },
-      plinthBaseY: -1.1
+      ...meadowPlinthSpec
     }),
     primitives.cylinder({
       name: "meadow clay plinth rim",
@@ -126,29 +169,18 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
   nodes.push(
     buildBackdropHillNode({
       name: "meadow west hill",
-      seed: 211,
-      position: [-9.8, -0.18, -9.4],
-      size: [18.5, 9.4],
-      peakHeight: 2.35,
       material: feltMat("#8CC875", false),
-      rotationY: 0.18
+      ...meadowWestHill
     }),
     buildBackdropHillNode({
       name: "meadow center hill",
-      seed: 212,
-      position: [0.6, -0.22, -11.8],
-      size: [21.5, 10.4],
-      peakHeight: 2.95,
-      material: feltMat("#76B364", false)
+      material: feltMat("#76B364", false),
+      ...meadowCenterHill
     }),
     buildBackdropHillNode({
       name: "meadow east hill",
-      seed: 213,
-      position: [10.0, -0.18, -9.2],
-      size: [18.2, 9.2],
-      peakHeight: 2.2,
       material: feltMat("#95CE7D", false),
-      rotationY: -0.16
+      ...meadowEastHill
     })
   );
 
@@ -488,8 +520,93 @@ export function meadowScene(ctx: WorldDioramaContext): WorldDioramaSlice {
     });
   }
 
+  // 8. Aura3D 6.4.1 living meadow diorama: ground-hugging pastel grass, rear-hill wildflowers,
+  //    spring botanical sakura/birch storybook trees, gentle drifting petals & slow butterflies.
+  nodes.push(
+    world.grass({
+      id: "meadow-living-grass",
+      name: "meadow living pastel grass",
+      bounds: { min: [-9.4, -7.0], max: [9.4, 4.0] },
+      bladeHeight: [0.09, 0.17],
+      bladeWidth: 0.026,
+      tipColor: "#BCE694",
+      density: { low: 0, medium: 7, high: 12, ultra: 16 },
+      radius: { low: 8, medium: 14, high: 18, ultra: 20 },
+      heightAt: samplePlinthY,
+      exclude: [
+        { kind: "circle", center: [0, 0], radius: 4.05 },
+        { kind: "circle", center: [-4.6, 0.1], radius: 1.45 },
+        { kind: "circle", center: [4.6, 0.1], radius: 1.45 },
+        ...BROOK_CHANNEL_2D.map(([bx, bz]) => ({
+          kind: "circle" as const,
+          center: [bx, bz] as const,
+          radius: 1.15
+        })),
+        { kind: "circle", center: [-4.2, 2.6], radius: 0.95 },
+        { kind: "circle", center: [0.2, 2.62], radius: 0.95 },
+        { kind: "circle", center: [4.4, 2.6], radius: 0.95 }
+      ]
+    }),
+    world
+      .flowerMeadow({
+        id: "meadow-hill-wildflowers",
+        name: "meadow rear hill wildflower meadow",
+        originX: 0,
+        originZ: -10.4 / 0.28,
+        worldExtent: 15.5 / 0.28,
+        seed: 1019,
+        windStrength: ctx.reducedMotion ? 0 : 0.16,
+        heightAt: (lx, lz) => sampleBackdropY(lx * 0.28, lz * 0.28) / 0.28
+      })
+      .scale(0.28),
+    ...buildStorybookWorldTreeNodes({
+      id: "meadow-oak-grove",
+      species: "oak",
+      season: "spring",
+      age: 0.58,
+      seed: 1021,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [-7.2, sampleBackdropY(-7.2, -7.8) - 0.08, -7.8], rotationY: 0.4, scale: 0.46 },
+        { position: [7.4, sampleBackdropY(7.4, -7.6) - 0.08, -7.6], rotationY: 2.3, scale: 0.44 }
+      ]
+    }),
+    ...buildStorybookWorldTreeNodes({
+      id: "meadow-aspen-grove",
+      species: "aspen",
+      season: "spring",
+      age: 0.62,
+      seed: 1029,
+      reducedMotion: ctx.reducedMotion,
+      placements: [
+        { position: [0.9, sampleBackdropY(0.9, -10.0) - 0.08, -10.0], rotationY: 1.1, scale: 0.48 }
+      ]
+    })
+  );
+
   if (!ctx.reducedMotion) {
     nodes.push(
+      world
+        .leaves({
+          id: "meadow-drifting-petals",
+          name: "meadow gentle drifting sakura petals",
+          preset: "sakura",
+          count: 16,
+          windTurbulence: 0.28,
+          swirlRadius: 12.5,
+          height: 8.2,
+          position: [0, 0.7, -6.2]
+        })
+        .scale(0.38),
+      world.flock({
+        id: "meadow-storybook-butterflies",
+        name: "meadow slow pastel butterflies",
+        preset: "butterflies",
+        count: 12,
+        maxSpeed: 1.1,
+        wingFlapSpeed: 4.6,
+        bounds: { min: [-6.0, 1.4, -6.2], max: [6.0, 3.0, -2.6] }
+      }),
       effects.lightCone({
         name: "meadow-canopy-sunbeam-west",
         color: "#FFF1CA",

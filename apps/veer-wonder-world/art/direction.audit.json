@@ -50,6 +50,10 @@
         "models": [],
         "materials": [
           {
+            "node": "meadow painted cumulus sky",
+            "practical": false
+          },
+          {
             "name": "felt",
             "node": "meadow felt island plinth",
             "practical": false
@@ -138,6 +142,22 @@
           {
             "name": "felt",
             "node": "meadow-cloud-drift-3",
+            "practical": false
+          },
+          {
+            "node": "meadow-oak-grove-bark",
+            "practical": false
+          },
+          {
+            "node": "meadow-oak-grove-leaves",
+            "practical": false
+          },
+          {
+            "node": "meadow-aspen-grove-bark",
+            "practical": false
+          },
+          {
+            "node": "meadow-aspen-grove-leaves",
             "practical": false
           },
           {
@@ -230,7 +250,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "meadow:dressing-6-dressing1-1",
             "practical": false
           },
@@ -245,7 +264,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "meadow:dressing-7-dressing1-1",
             "practical": false
           },
@@ -260,7 +278,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "meadow:dressing-8-dressing1-1",
             "practical": false
           },
@@ -275,7 +292,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "meadow:dressing-9-dressing1-1",
             "practical": false
           },
@@ -310,7 +326,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "momo-body-tummyMedallion",
             "practical": false
           },
@@ -340,12 +355,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -378,8 +391,12 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "apple-body-appleSkin",
+            "practical": false
+          },
+          {
+            "name": "lacquer",
+            "node": "apple-body-appleGlaze",
             "practical": false
           },
           {
@@ -442,6 +459,10 @@
         },
         "models": [],
         "materials": [
+          {
+            "node": "music-garden painted cumulus sky",
+            "practical": false
+          },
           {
             "name": "felt",
             "node": "music garden seafoam island plinth",
@@ -507,10 +528,6 @@
             "practical": false
           },
           {
-            "node": "music garden calm lotus pond",
-            "practical": false
-          },
-          {
             "node": "music garden lotus pond cobbles",
             "practical": false
           },
@@ -565,8 +582,16 @@
             "practical": false
           },
           {
+            "node": "music-wind-chime-glow-drop-1",
+            "practical": false
+          },
+          {
             "name": "brushed metal",
             "node": "music-wind-chime-2",
+            "practical": false
+          },
+          {
+            "node": "music-wind-chime-glow-drop-2",
             "practical": false
           },
           {
@@ -575,8 +600,16 @@
             "practical": false
           },
           {
+            "node": "music-wind-chime-glow-drop-3",
+            "practical": false
+          },
+          {
             "name": "brushed metal",
             "node": "music-wind-chime-4",
+            "practical": false
+          },
+          {
+            "node": "music-wind-chime-glow-drop-4",
             "practical": false
           },
           {
@@ -585,7 +618,27 @@
             "practical": false
           },
           {
+            "node": "music-wind-chime-glow-drop-5",
+            "practical": false
+          },
+          {
             "node": "music garden pastel blossoms",
+            "practical": false
+          },
+          {
+            "node": "music-garden-oak-grove-bark",
+            "practical": false
+          },
+          {
+            "node": "music-garden-oak-grove-leaves",
+            "practical": false
+          },
+          {
+            "node": "music-garden-aspen-grove-bark",
+            "practical": false
+          },
+          {
+            "node": "music-garden-aspen-grove-leaves",
             "practical": false
           },
           {
@@ -700,7 +753,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "music-garden:dressing-9-dressing1-1",
             "practical": false
           },
@@ -715,7 +767,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "music-garden:dressing-10-dressing1-1",
             "practical": false
           },
@@ -760,12 +811,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -785,7 +834,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "momo-body-tummyMedallion",
             "practical": false
           },
@@ -815,12 +863,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -899,6 +945,10 @@
         },
         "models": [],
         "materials": [
+          {
+            "node": "peekaboo-barn painted cumulus sky",
+            "practical": false
+          },
           {
             "name": "felt",
             "node": "barn golden pasture island plinth",
@@ -983,10 +1033,6 @@
           {
             "name": "matte clay",
             "node": "barn duck pond sandy basin",
-            "practical": false
-          },
-          {
-            "node": "barn calm duck pond",
             "practical": false
           },
           {
@@ -1094,7 +1140,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "peekaboo-barn:dressing-4-dressing1-1",
             "practical": false
           },
@@ -1119,7 +1164,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "momo-body-tummyMedallion",
             "practical": false
           },
@@ -1149,12 +1193,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -1209,12 +1251,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -1307,12 +1347,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "duck-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "duck-eyelidR-eyeGloss",
             "practical": false
           },
@@ -1367,6 +1405,10 @@
         },
         "models": [],
         "materials": [
+          {
+            "node": "station painted cumulus sky",
+            "practical": false
+          },
           {
             "name": "felt",
             "node": "station sage island plinth",
@@ -1681,12 +1723,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "gogo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "gogo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -1731,12 +1771,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -1791,12 +1829,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -1863,8 +1899,12 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "apple-body-appleSkin",
+            "practical": false
+          },
+          {
+            "name": "lacquer",
+            "node": "apple-body-appleGlaze",
             "practical": false
           },
           {
@@ -1937,6 +1977,10 @@
         },
         "models": [],
         "materials": [
+          {
+            "node": "learning-cloud painted cumulus sky",
+            "practical": false
+          },
           {
             "name": "felt",
             "node": "learning cloud plush quilted island",
@@ -2167,12 +2211,10 @@
             "practical": true
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -2227,12 +2269,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "peeko-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -2343,12 +2383,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "bear-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "bear-eyelidR-eyeGloss",
             "practical": false
           },
@@ -2394,6 +2432,16 @@
             "type": "point",
             "shadow": false,
             "intensity": 0.95
+          },
+          {
+            "type": "rect",
+            "shadow": false,
+            "intensity": 0.62
+          },
+          {
+            "type": "rect",
+            "shadow": false,
+            "intensity": 0.52
           }
         ],
         "hasAmbient": false,
@@ -2422,7 +2470,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "nook woven sage rug center",
             "practical": false
           },
@@ -2596,8 +2643,7 @@
           },
           {
             "node": "home-nook-lamp-shade",
-            "emissiveIntensity": 0.78,
-            "practical": true
+            "practical": false
           },
           {
             "node": "nook art frame 1 oak",
@@ -2667,7 +2713,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "home-nook:dressing-1-dressing0-0",
             "practical": false
           },
@@ -2715,7 +2760,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "momo-body-tummyMedallion",
             "practical": false
           },
@@ -2745,12 +2789,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -2778,7 +2820,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "cushion-body-pouf",
             "practical": false
           },
@@ -2793,7 +2834,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "mirror~reflection-body-tummyMedallion",
             "practical": false
           },
@@ -2823,12 +2863,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "mirror~reflection-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "mirror~reflection-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -2886,14 +2924,14 @@
             "intensity": 0.92
           },
           {
-            "type": "point",
+            "type": "rect",
             "shadow": false,
-            "intensity": 0.48
+            "intensity": 0.56
           },
           {
-            "type": "point",
+            "type": "rect",
             "shadow": false,
-            "intensity": 1.18
+            "intensity": 0.92
           },
           {
             "type": "point",
@@ -2927,7 +2965,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "nursery braided lavender rug center",
             "practical": false
           },
@@ -3011,8 +3048,12 @@
           },
           {
             "node": "nursery-window-night-backdrop",
-            "emissiveIntensity": 0.52,
+            "emissiveIntensity": 0.36,
             "practical": true
+          },
+          {
+            "node": "nursery-window-pastel-aurora-dome",
+            "practical": false
           },
           {
             "node": "nursery window brass crescent moon",
@@ -3077,8 +3118,7 @@
           },
           {
             "node": "nursery-sconce-left-amber-shade",
-            "emissiveIntensity": 1.2,
-            "practical": true
+            "practical": false
           },
           {
             "name": "brushed metal",
@@ -3087,8 +3127,7 @@
           },
           {
             "node": "nursery-sconce-right-amber-shade",
-            "emissiveIntensity": 1.2,
-            "practical": true
+            "practical": false
           },
           {
             "node": "nursery cedar bookshelf frame",
@@ -3156,7 +3195,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "moonlit-nursery:dressing-1-dressing0-0",
             "practical": false
           },
@@ -3180,6 +3218,10 @@
             "practical": false
           },
           {
+            "node": "moonlit-nursery:dressing-2-dressing3-3",
+            "practical": false
+          },
+          {
             "node": "moonlit-nursery:dressing-3-dressing0-0",
             "practical": false
           },
@@ -3199,7 +3241,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "moonlit-nursery:dressing-5-dressing0-0",
             "practical": false
           },
@@ -3225,12 +3266,10 @@
             "practical": true
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -3250,7 +3289,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "momo-body-tummyMedallion",
             "practical": false
           },
@@ -3280,12 +3318,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "momo-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -3373,12 +3409,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "teddy-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "teddy-eyelidR-eyeGloss",
             "practical": false
           },
@@ -3506,6 +3540,10 @@
         "models": [],
         "materials": [
           {
+            "node": "starlight-pastel-aurora-dome",
+            "practical": false
+          },
+          {
             "name": "felt",
             "node": "starlight cloud quilted island",
             "practical": false
@@ -3619,7 +3657,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "starlight-cloud:dressing-3-dressing0-0",
             "practical": false
           },
@@ -3629,7 +3666,6 @@
             "practical": false
           },
           {
-            "name": "felt",
             "node": "starlight-cloud:dressing-4-dressing0-0",
             "practical": false
           },
@@ -3674,12 +3710,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lulu-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -3710,12 +3744,10 @@
             "practical": true
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidL-eyeCabochon",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "lumi-eyelidR-eyeCabochon",
             "practical": false
           },
@@ -3741,6 +3773,10 @@
           {
             "name": "felt",
             "node": "sheepOne-head-sheepFace",
+            "practical": false
+          },
+          {
+            "node": "sheepOne-head-sheepCrownFuzz",
             "practical": false
           },
           {
@@ -3784,12 +3820,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepOne-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepOne-eyelidR-eyeGloss",
             "practical": false
           },
@@ -3805,6 +3839,10 @@
           {
             "name": "felt",
             "node": "sheepTwo-head-sheepFace",
+            "practical": false
+          },
+          {
+            "node": "sheepTwo-head-sheepCrownFuzz",
             "practical": false
           },
           {
@@ -3848,12 +3886,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepTwo-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepTwo-eyelidR-eyeGloss",
             "practical": false
           },
@@ -3869,6 +3905,10 @@
           {
             "name": "felt",
             "node": "sheepThree-head-sheepFace",
+            "practical": false
+          },
+          {
+            "node": "sheepThree-head-sheepCrownFuzz",
             "practical": false
           },
           {
@@ -3912,12 +3952,10 @@
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepThree-eyelidL-eyeGloss",
             "practical": false
           },
           {
-            "name": "lacquer",
             "node": "sheepThree-eyelidR-eyeGloss",
             "practical": false
           },

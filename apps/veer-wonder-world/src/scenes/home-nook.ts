@@ -33,7 +33,9 @@ import {
   sculptFbmOrganicPuffs,
   sculptOrganicLathe,
   srgbHexToLinearRgba,
+  subsurfaceMat,
   torusSpec,
+  velvetMat,
   warmPracticalGlowMat,
   woodMat
 } from "./diorama-terrain.js";
@@ -170,7 +172,7 @@ function buildBraidedConcentricRugNodes(): readonly AuraNodeBuilder<AuraSceneNod
     geometry
       .custom(rugDiscCenterSpec, {
         name: "nook woven sage rug center",
-        material: feltMat("#DCE5D0", false),
+        material: velvetMat("#DCE5D0"),
         castShadow: false,
         receiveShadow: true
       })
@@ -723,7 +725,8 @@ export function homeNookScene(
         width: 0.62,
         height: 2.34,
         color: "#F3AD96",
-        cordColor: "#E5B96E"
+        cordColor: "#E5B96E",
+        useVelvet: true
       })
         .position(restPos[0], restPos[1], restPos[2])
         .runtime({ id: c.id, tags: ["diorama", "curtain"], mutable: true })
@@ -786,7 +789,7 @@ export function homeNookScene(
     geometry
       .custom(lampShadeSpec, {
         name: "home-nook-lamp-shade",
-        material: warmPracticalGlowMat("#FFF6E2", "#FFDF9E", 0.78),
+        material: subsurfaceMat("#FFF5DF", "#FFD796", "wax"),
         castShadow: false,
         receiveShadow: false
       })
@@ -799,6 +802,24 @@ export function homeNookScene(
       intensity: 0.95,
       distance: 5.2,
       decay: 2
+    }),
+    lights.area({
+      name: "nook afternoon window bounce",
+      shape: "rect",
+      position: [-1.2, 1.98, -4.06],
+      direction: [0.16, -0.26, 0.95],
+      size: [2.0, 1.8],
+      color: "#FFF4DF",
+      intensity: 0.62
+    }),
+    lights.area({
+      name: "nook floor lamp warm bounce",
+      shape: "disc",
+      position: [lampPos[0], 1.78, lampPos[2] + 0.16],
+      direction: [-0.52, -0.42, 0.74],
+      size: [0.55, 0.55],
+      color: "#FFE5B4",
+      intensity: 0.52
     })
   );
 

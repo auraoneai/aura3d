@@ -198,19 +198,38 @@ export function createLinksV64Enhancements(
     ]
   }).rt60MidSeconds;
 
-  // 5. text.gpu — forward-facing 3D hole/par tee-box marker monument facing squarely back at the address camera
-  const signOffsetRight = 4.6;
-  const signOffsetFwd = 3.2;
+  // 5. text.gpu — forward-facing 3D hole/par tee-box marker monument seated cleanly beside the tee box (out of golfer sightline)
+  const signOffsetRight = -5.8;
+  const signOffsetFwd = 2.6;
   const signX = tx + rightX * signOffsetRight + fwdX * signOffsetFwd;
   const signZ = tz + rightZ * signOffsetRight + fwdZ * signOffsetFwd;
   const signGroundY = terrain.height(signX, signZ);
-  // Facing back toward the tee address camera (text.gpu builds glyphs in +X with +Z normal, so lineYaw + PI faces camera)
+  // Facing back toward the tee address camera (text3D glyphs run along local +X with +Z normal, so lineYaw + PI faces camera)
   const signFaceYaw = lineYaw + Math.PI;
   const signNormalX = -fwdX;
   const signNormalZ = -fwdZ;
 
   const boardFrameMat = material.pbr({ color: "#1c2c24", roughness: 0.42, metalness: 0.25 });
   const signPostMat = material.pbr({ color: "#4e3c2a", roughness: 0.78, metalness: 0.08 });
+  const signContent = `HOLE ${hole.number}  PAR ${hole.par}`;
+  const halfTextShift = Math.max(0.55, signContent.length * 0.16 * 0.34);
+  const teeSignGpu = text.gpu({
+    name: "links-tee-sign-text",
+    content: signContent,
+    backend: "slug",
+    size: 0.16,
+    color: "#fff7e0",
+    outlineColor: "#0f1c16",
+    outlineWidth: 0.05,
+    align: "center",
+    position: [
+      signX + signNormalX * 0.056 - rightX * halfTextShift,
+      signGroundY + 1.38,
+      signZ + signNormalZ * 0.056 - rightZ * halfTextShift
+    ]
+  });
+  const boardWidth = Math.max(2.35, teeSignGpu.layout.width + 0.55);
+  const teeSignText = teeSignGpu.rotation(0, signFaceYaw, 0);
   nodes.push(
     primitives.cylinder({
       name: "links-tee-sign-post-l",
@@ -218,34 +237,24 @@ export function createLinksV64Enhancements(
       material: signPostMat,
       castShadow: true,
       receiveShadow: true
-    }).position(signX - rightX * 0.72, signGroundY + 0.72, signZ - rightZ * 0.72),
+    }).position(signX - rightX * (boardWidth * 0.38), signGroundY + 0.72, signZ - rightZ * (boardWidth * 0.38)),
     primitives.cylinder({
       name: "links-tee-sign-post-r",
       size: [0.09, 1.55, 0.09],
       material: signPostMat,
       castShadow: true,
       receiveShadow: true
-    }).position(signX + rightX * 0.72, signGroundY + 0.72, signZ + rightZ * 0.72),
+    }).position(signX + rightX * (boardWidth * 0.38), signGroundY + 0.72, signZ + rightZ * (boardWidth * 0.38)),
     primitives.box({
       name: "links-tee-sign-board",
-      size: [1.95, 0.78, 0.09],
+      size: [boardWidth, 0.72, 0.09],
       material: boardFrameMat,
       castShadow: true,
       receiveShadow: true
     })
       .position(signX, signGroundY + 1.38, signZ)
       .rotation(0, signFaceYaw, 0),
-    text.gpu({
-      name: "links-tee-sign-text",
-      content: `HOLE ${hole.number}\nPAR ${hole.par}`,
-      backend: "slug",
-      size: 0.24,
-      color: "#fff7e0",
-      outlineColor: "#0f1c16",
-      outlineWidth: 0.08,
-      align: "center",
-      position: [signX + signNormalX * 0.056, signGroundY + 1.48, signZ + signNormalZ * 0.056]
-    }).rotation(0, signFaceYaw, 0)
+    teeSignText
   );
 
   // 6. material.hexTile — anti-repeating stone tee-box border pavers & clubhouse stone terrace masonry

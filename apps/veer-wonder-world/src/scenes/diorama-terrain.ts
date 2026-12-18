@@ -3,6 +3,7 @@ import {
   groups,
   instances,
   material,
+  world,
   type AuraColor,
   type AuraCustomGeometrySpec,
   type AuraInstanceWindOption,
@@ -11,7 +12,8 @@ import {
   type AuraNodeBuilder,
   type AuraNodeInput,
   type AuraSceneNode,
-  type AuraTransformSpec
+  type AuraTransformSpec,
+  type AuraVec3
 } from "@aura3d/engine";
 import {
   catmullRomCurve,
@@ -104,6 +106,51 @@ export function feltMat(color: AuraColor, rim: AuraMaterialRimSpec | false = WAR
     }),
     ...(rim ? { rim } : {})
   };
+}
+
+/** Charlie microfiber velvet material for cozy cushions, drapes, and bolsters (zero harsh glare). */
+export function velvetMat(color: AuraColor, sheenColor: AuraColor = "#FFFDF8"): AuraMaterialSpec {
+  return material.velvet({
+    color,
+    sheenColor,
+    sheenWeight: 0.56,
+    fuzzRoughness: 0.54,
+    baseRoughness: 0.86,
+    subsurface: 0.24
+  });
+}
+
+/** Warm translucent subsurface-scattering material for linen lamp shades, sconces, and petals. */
+export function subsurfaceMat(
+  color: AuraColor,
+  scatterColor: AuraColor = "#FFD89E",
+  preset: "skin" | "jade" | "wax" | "marble" | "foliage" = "wax"
+): AuraMaterialSpec {
+  return material.subsurface({
+    preset,
+    color,
+    scatterColor,
+    thickness: 0.65,
+    power: 2.2,
+    scale: 0.74,
+    wrap: 0.54,
+    roughness: 0.42
+  });
+}
+
+/** Calm slow-breathing bioluminescent chime/petal accent material (zero flashing). */
+export function bioluminescentMat(
+  baseColor: AuraColor,
+  veinColor: AuraColor = "#FFF4B8",
+  pulseHz = 0.24
+): AuraMaterialSpec {
+  return material.bioluminescent({
+    baseColor,
+    veinColor,
+    pulseHz,
+    translucency: 0.34,
+    scale: 3.2
+  });
 }
 
 export function plushCloudMat(
@@ -549,6 +596,57 @@ export interface IslandPlinthOptions {
   readonly plinthBaseY?: number;
 }
 
+/** Returns the deterministic `(x, z) => y` surface height sampler matching `buildIslandPlinthNode`. */
+export function createIslandPlinthHeightSampler(
+  options: Omit<IslandPlinthOptions, "name" | "material">
+): (x: number, z: number) => number {
+  const flatR = Math.max(3.45, options.flatStageRadius ?? 3.65);
+  const islandR = options.islandRadius ?? 13.4;
+  const islandRX = Math.max(islandR, options.islandRadiusX ?? islandR);
+  const rimXScale = islandR / islandRX;
+  const swellAmp = options.outerSwellAmplitude ?? 0.34;
+  const quiltAmp = options.quiltAmplitude ?? 0;
+  const fbm = createFbm2D(options.seed, { octaves: 3, gain: 0.48, lacunarity: 2.05 });
+
+  return (x: number, z: number): number => {
+    const r = Math.hypot(x, z * 1.06);
+    if (r <= flatR) {
+      return 0;
+    }
+
+    const outerBlend = smoothstep(flatR, flatR + 2.6, r);
+    const backBias = z < -2.4 ? smoothstep(-2.4, -9.5, z) * 0.42 : 0;
+    const organic = (fbm(x * 0.13, z * 0.13) * 0.5 + 0.5) * swellAmp + backBias * swellAmp * 1.35;
+    const quilt =
+      quiltAmp > 0
+        ? Math.abs(Math.sin(x * 0.95) * Math.cos(z * 0.95)) * quiltAmp * outerBlend
+        : 0;
+
+    const rimR = Math.hypot(x * rimXScale, z * 1.06);
+    const rimDrop = smoothstep(islandR - 2.1, islandR, rimR) * 0.72;
+    let h = (organic + quilt) * outerBlend - rimDrop;
+
+    if (options.basin) {
+      const dBasin = Math.hypot(x - options.basin.center[0], z - options.basin.center[1]);
+      if (dBasin < options.basin.radius + 0.95) {
+        const dip = 1 - smoothstep(options.basin.radius * 0.45, options.basin.radius + 0.85, dBasin);
+        h -= dip * options.basin.depth;
+      }
+    }
+
+    if (options.channel) {
+      const dChan = distToPolyline2D(x, z, options.channel.points);
+      if (dChan < options.channel.halfWidth + 0.85) {
+        const dip = 1 - smoothstep(options.channel.halfWidth * 0.42, options.channel.halfWidth + 0.75, dChan);
+        const stageGuard = smoothstep(flatR, flatR + 0.55, r);
+        h = h * (1 - dip * 0.85 * stageGuard) - dip * options.channel.depth * stageGuard;
+      }
+    }
+
+    return r <= flatR ? 0 : h;
+  };
+}
+
 /**
  * Builds a bevelled miniature-diorama island with a guaranteed flat `y = 0.000`
  * stage floor inside `r <= flatStageRadius` (`>= 3.45m`), gentle organic terrain
@@ -562,7 +660,6 @@ export function buildIslandPlinthNode(options: IslandPlinthOptions): AuraNodeBui
   const flatR = Math.max(3.45, options.flatStageRadius ?? 3.65);
   const islandR = options.islandRadius ?? 13.4;
   const islandRX = Math.max(islandR, options.islandRadiusX ?? islandR);
-  const rimXScale = islandR / islandRX;
   const swellAmp = options.outerSwellAmplitude ?? 0.34;
   const quiltAmp = options.quiltAmplitude ?? 0;
   const baseY = options.plinthBaseY ?? -1.05;
@@ -575,49 +672,13 @@ export function buildIslandPlinthNode(options: IslandPlinthOptions): AuraNodeBui
   const cacheKey = `plinth:${options.seed}:${width}x${depth}:${segX}x${segZ}:${flatR}:${islandR}x${islandRX}:${swellAmp}:${quiltAmp}:${baseY}:${basinKey}:${channelKey}`;
 
   const spec = cachedProceduralSpec(cacheKey, () => {
-    const fbm = createFbm2D(options.seed, { octaves: 3, gain: 0.48, lacunarity: 2.05 });
+    const heightAt = createIslandPlinthHeightSampler(options);
     return heightfieldGeometry({
       size: [width, depth],
       segments: [segX, segZ],
       base: baseY,
       uvRepeat: width / 4,
-      heightAt: (x: number, z: number): number => {
-        const r = Math.hypot(x, z * 1.06);
-        if (r <= flatR) {
-          return 0;
-        }
-
-        const outerBlend = smoothstep(flatR, flatR + 2.6, r);
-        const backBias = z < -2.4 ? smoothstep(-2.4, -9.5, z) * 0.42 : 0;
-        const organic = (fbm(x * 0.13, z * 0.13) * 0.5 + 0.5) * swellAmp + backBias * swellAmp * 1.35;
-        const quilt =
-          quiltAmp > 0
-            ? Math.abs(Math.sin(x * 0.95) * Math.cos(z * 0.95)) * quiltAmp * outerBlend
-            : 0;
-
-        const rimR = Math.hypot(x * rimXScale, z * 1.06);
-        const rimDrop = smoothstep(islandR - 2.1, islandR, rimR) * 0.72;
-        let h = (organic + quilt) * outerBlend - rimDrop;
-
-        if (options.basin) {
-          const dBasin = Math.hypot(x - options.basin.center[0], z - options.basin.center[1]);
-          if (dBasin < options.basin.radius + 0.95) {
-            const dip = 1 - smoothstep(options.basin.radius * 0.45, options.basin.radius + 0.85, dBasin);
-            h -= dip * options.basin.depth;
-          }
-        }
-
-        if (options.channel) {
-          const dChan = distToPolyline2D(x, z, options.channel.points);
-          if (dChan < options.channel.halfWidth + 0.85) {
-            const dip = 1 - smoothstep(options.channel.halfWidth * 0.42, options.channel.halfWidth + 0.75, dChan);
-            const stageGuard = smoothstep(flatR, flatR + 0.55, r);
-            h = h * (1 - dip * 0.85 * stageGuard) - dip * options.channel.depth * stageGuard;
-          }
-        }
-
-        return r <= flatR ? 0 : h;
-      }
+      heightAt
     });
   });
 
@@ -637,6 +698,33 @@ export interface BackdropHillOptions {
   readonly peakHeight: number;
   readonly material: AuraMaterialSpec;
   readonly rotationY?: number;
+}
+
+/** Returns the world-space `(x, z) => y` elevation of a sculpted backdrop hill (or `-Infinity` outside its footprint). */
+export function createBackdropHillHeightSampler(
+  options: Omit<BackdropHillOptions, "name" | "material">
+): (x: number, z: number) => number {
+  const [width, depth] = options.size;
+  const halfW = width * 0.5;
+  const halfD = depth * 0.5;
+  const fbm = createFbm2D(options.seed, { octaves: 3, gain: 0.5 });
+  const yaw = options.rotationY ?? 0;
+  const cosY = Math.cos(-yaw);
+  const sinY = Math.sin(-yaw);
+
+  return (wx: number, wz: number): number => {
+    const dx = wx - options.position[0];
+    const dz = wz - options.position[2];
+    const lx = dx * cosY - dz * sinY;
+    const lz = dx * sinY + dz * cosY;
+    const nx = lx / Math.max(0.5, halfW);
+    const nz = lz / Math.max(0.5, halfD);
+    const dome = Math.max(0, 1 - (nx * nx * 0.92 + nz * nz * 1.08));
+    if (dome <= 0.02) return -Infinity;
+    const shape = dome * Math.sqrt(dome);
+    const ripple = 0.84 + 0.24 * fbm(lx * 0.22, lz * 0.22);
+    return options.position[1] + shape * options.peakHeight * ripple - (1 - dome) * 0.18;
+  };
 }
 
 /** Soft sculpted rolling backdrop hill placed outside the stage play area. */
@@ -674,6 +762,87 @@ export function buildBackdropHillNode(options: BackdropHillOptions): AuraNodeBui
     .position(options.position[0], options.position[1], options.position[2]);
 
   return options.rotationY !== undefined ? builder.rotation(0, options.rotationY, 0) : builder;
+}
+
+export interface StorybookWorldTreeOptions {
+  readonly id: string;
+  readonly species: "oak" | "aspen" | "ash" | "pine" | "bush";
+  readonly season?: "spring" | "summer" | "autumn" | "winter";
+  readonly age?: number;
+  readonly seed: number;
+  readonly reducedMotion: boolean;
+  readonly placements: readonly {
+    readonly position: Vec3;
+    readonly rotationY: number;
+    readonly scale: number;
+  }[];
+  readonly sunDirection?: AuraVec3;
+  readonly sunColor?: readonly [number, number, number];
+  readonly skyColor?: readonly [number, number, number];
+}
+
+/**
+ * Mounts deterministic Aura3D 6.4.1 `world.tree` botanical groves via `instances.custom`
+ * using the tree's native WGSL+GLSL instanced bark & backlit alpha-cutout leaf materials.
+ */
+export function buildStorybookWorldTreeNodes(
+  options: StorybookWorldTreeOptions
+): readonly AuraNodeBuilder<AuraSceneNode>[] {
+  const built = world.tree({
+    id: options.id,
+    species: options.species,
+    season: options.season ?? "spring",
+    age: options.age ?? 0.62,
+    seed: options.seed,
+    wind: !options.reducedMotion,
+    castShadow: false,
+    materialOptions: {
+      sunDirection: options.sunDirection ?? [0.42, 0.72, 0.55],
+      sunColor: options.sunColor ?? [1.14, 1.08, 0.96],
+      skyColor: options.skyColor ?? [0.68, 0.86, 1.0],
+      windDirection: [0.8, 0.54],
+      windStrength: options.reducedMotion ? 0 : 0.14,
+      castShadow: false
+    }
+  });
+
+  const trunkGeo = geometry.define({
+    positions: built.geometry.trunk.positions,
+    normals: built.geometry.trunk.normals,
+    uvs: built.geometry.trunk.uvs,
+    colors: built.geometry.trunk.colors,
+    indices: built.geometry.trunk.indices
+  });
+  const leafGeo = geometry.define({
+    positions: built.geometry.leaves.positions,
+    normals: built.geometry.leaves.normals,
+    uvs: built.geometry.leaves.uvs,
+    colors: built.geometry.leaves.colors,
+    indices: built.geometry.leaves.indices
+  });
+
+  const transforms: AuraTransformSpec[] = options.placements.map((p) => ({
+    position: p.position,
+    rotation: [0, p.rotationY, 0],
+    scale: [p.scale, p.scale, p.scale]
+  }));
+
+  return [
+    instances.custom(trunkGeo, {
+      name: `${options.id}-bark`,
+      transforms,
+      material: built.materials.bark,
+      castShadow: false,
+      receiveShadow: true
+    }),
+    instances.custom(leafGeo, {
+      name: `${options.id}-leaves`,
+      transforms,
+      material: built.materials.leaves,
+      castShadow: false,
+      receiveShadow: true
+    })
+  ];
 }
 
 export interface TubeAlongSplineOptions {
@@ -1028,50 +1197,6 @@ export function buildAnimatedWaterMaterial(options: AnimatedWaterMaterialOptions
   });
 }
 
-function buildPondDiscSpec(radius: number, radialSegs = 48, rings = 10): AuraCustomGeometrySpec {
-  return cachedProceduralSpec(`pond-disc:${radius.toFixed(3)}:${radialSegs}:${rings}`, () => {
-    const positions: number[] = [0, 0, 0];
-    const normals: number[] = [0, 1, 0];
-    const uvs: number[] = [0.5, 0.5];
-    const indices: number[] = [];
-
-    for (let r = 1; r <= rings; r += 1) {
-      const frac = r / rings;
-      const rad = radius * frac;
-      for (let s = 0; s < radialSegs; s += 1) {
-        const theta = (s / radialSegs) * Math.PI * 2;
-        const cs = Math.cos(theta);
-        const sn = Math.sin(theta);
-        positions.push(sn * rad, 0, cs * rad);
-        normals.push(0, 1, 0);
-        uvs.push(0.5 + sn * frac * 0.5, 0.5 + cs * frac * 0.5);
-      }
-    }
-
-    for (let s = 0; s < radialSegs; s += 1) {
-      const next = (s + 1) % radialSegs;
-      indices.push(0, 1 + s, 1 + next);
-    }
-
-    for (let r = 1; r < rings; r += 1) {
-      const rowA = 1 + (r - 1) * radialSegs;
-      const rowB = 1 + r * radialSegs;
-      for (let s = 0; s < radialSegs; s += 1) {
-        const next = (s + 1) % radialSegs;
-        indices.push(rowA + s, rowB + s, rowB + next, rowA + s, rowB + next, rowA + next);
-      }
-    }
-
-    return {
-      kind: "aura-custom-geometry",
-      positions: Float32Array.from(positions),
-      normals: Float32Array.from(normals),
-      uvs: Float32Array.from(uvs),
-      indices: Uint16Array.from(indices)
-    };
-  });
-}
-
 export interface DuckPondOptions {
   readonly id: string;
   readonly name: string;
@@ -1085,29 +1210,40 @@ export interface DuckPondOptions {
 }
 
 /**
- * Builds an animated storybook circular pond with paired GLSL + WGSL water,
- * radial `[0..1]` UVs for shore foam rings, and zero untextured primitives.
+ * Builds a crystal-clear turquoise storybook circular pond via Aura3D 6.4.1 `world.water`
+ * (`kind: "pool"`, gentle low-chop ripples, soft shore edge, zero harsh white glare).
  */
-export function buildCalmPondNode(options: DuckPondOptions): AuraSceneNode {
-  const spec = buildPondDiscSpec(options.radius);
-  const waterMat = buildAnimatedWaterMaterial({
-    shallowColor: options.shallowColor ?? "#6AD2EA",
-    deepColor: options.deepColor ?? "#2B8EB8",
-    foamColor: options.foamColor ?? "#F5FCFF",
-    reducedMotion: options.reducedMotion,
-    channelShore: false,
-    ringFrequency: 18
+export function buildCalmPondNode(options: DuckPondOptions): ReturnType<typeof world.water> {
+  const calmWaves = options.reducedMotion
+    ? [{ directionDeg: 0, wavelength: 4.0, amplitude: 0, steepness: 0 }]
+    : [
+        { directionDeg: 35, wavelength: 1.45, amplitude: 0.0024, steepness: 0.08 },
+        { directionDeg: 118, wavelength: 0.95, amplitude: 0.0016, steepness: 0.06 }
+      ];
+  return world.water({
+    id: options.id,
+    name: options.name,
+    kind: "pool",
+    shape: {
+      kind: "circle",
+      center: [options.center[0], options.center[1]],
+      radius: options.radius
+    },
+    height: options.height ?? 0.014,
+    optics: "sierra",
+    shallowColor: options.shallowColor ?? "#76E4F4",
+    deepColor: options.deepColor ?? "#2B94BC",
+    clarity: 1.38,
+    turbidity: 0.06,
+    sunGlint: 0.14,
+    windStrength: options.reducedMotion ? 0 : 0.22,
+    waves: calmWaves,
+    foam: { shoreDepth: 0.06, crest: 0.99 },
+    reflection: { low: "ibl", medium: "ibl", high: "ibl", ultra: "ibl" },
+    refraction: { low: false, medium: false, high: false, ultra: false },
+    wake: false,
+    underwater: false
   });
-  const pondBuilder = geometry
-    .custom(spec, {
-      name: options.name,
-      material: waterMat,
-      castShadow: false,
-      receiveShadow: true
-    })
-    .position(options.center[0], options.height ?? 0.014, options.center[1])
-    .runtime({ id: options.id, tags: ["diorama", "pond"], mutable: true });
-  return pondBuilder.toJSON();
 }
 
 export interface BrookWaterOptions {
@@ -1776,6 +1912,7 @@ export interface PleatedCurtainPanelOptions {
   readonly pleatDepth?: number;
   readonly color?: AuraColor;
   readonly cordColor?: AuraColor;
+  readonly useVelvet?: boolean;
 }
 
 /**
@@ -1858,7 +1995,9 @@ export function buildPleatedCurtainPanel(options: PleatedCurtainPanelOptions): A
   return dioramaGroup(options.name, [
     geometry.custom(fabricSpec, {
       name: `${options.name}-pleated-panel`,
-      material: fabricMat(options.color ?? "#F6B89E", WARM_STAGE_RIM, "quiltedStitch"),
+      material: options.useVelvet
+        ? velvetMat(options.color ?? "#F6B89E")
+        : fabricMat(options.color ?? "#F6B89E", WARM_STAGE_RIM, "quiltedStitch"),
       castShadow: true,
       receiveShadow: true
     }),

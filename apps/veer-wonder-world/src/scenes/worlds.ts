@@ -10,6 +10,7 @@ import {
   primitives,
   type AuraMaterialSpec,
   type AuraNodeBuilder,
+  type AuraSceneBuilder,
   type AuraSceneNode
 } from "@aura3d/engine";
 import { createFbm2D } from "@aura3d/engine/procedural";
@@ -118,8 +119,11 @@ export interface WorldDioramaContext {
   readonly available: (key: ModelKey) => boolean;
 }
 
+/** Any node or builder accepted by `AuraSceneBuilder.add(...)` (including `world.*` builders). */
+export type WorldSceneNode = Parameters<AuraSceneBuilder["add"]>[0];
+
 export interface WorldDioramaSlice {
-  readonly nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
+  readonly nodes: readonly WorldSceneNode[];
   readonly animated?: readonly WorldAnimatedNodeSpec[];
   readonly replaceDefaultGround?: boolean;
 }
@@ -182,7 +186,7 @@ export interface WorldRuntimeHandleLike {
 
 export interface BuiltWorld {
   readonly id: WorldId;
-  readonly nodes: readonly (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[];
+  readonly nodes: readonly WorldSceneNode[];
   /** Dressing items mounted from merged procedural craft rigs. */
   readonly proceduralProps: number;
   /** Unique procedural rig keys mounted in this world build. */
@@ -302,7 +306,7 @@ export function buildWorldNodes(
     ? world.buildDiorama({ reducedMotion, available: () => true })
     : { nodes: [], animated: [], replaceDefaultGround: false };
 
-  const nodes: (AuraNodeBuilder<AuraSceneNode> | AuraSceneNode)[] = [];
+  const nodes: WorldSceneNode[] = [];
   let proceduralProps = 0;
   const proceduralKeys: ModelKey[] = [];
 

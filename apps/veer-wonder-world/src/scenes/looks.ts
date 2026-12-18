@@ -4,6 +4,7 @@ import {
   groups,
   lights,
   looks,
+  shadows,
   sky,
   type AuraAssetRef,
   type AuraColor,
@@ -15,7 +16,8 @@ import {
   type AuraSceneNode,
   type AuraSkyGradientHaze,
   type AuraSkyGradientMidBand,
-  type AuraSkyGradientSunSpec
+  type AuraSkyGradientSunSpec,
+  type AuraVec3
 } from "@aura3d/engine";
 import { createGradingLut, type GradingLut } from "@aura3d/engine/game";
 import type { WorldId } from "../types.js";
@@ -727,6 +729,23 @@ export function lookAppOptions(
   return looks.appOptions(WORLD_LOOKS[world].look);
 }
 
+const OUTDOOR_DAYTIME_SKY_HOURS: Readonly<Partial<Record<WorldId, number>>> = {
+  meadow: 10.8,
+  "music-garden": 10.6,
+  "peekaboo-barn": 9.8,
+  station: 11.2,
+  "learning-cloud": 11.5
+};
+
+function sunDirectionFromLook(spec: WorldLook): AuraVec3 {
+  const azDeg = spec.overrides.sun?.azimuthDeg ?? 32;
+  const elDeg = spec.overrides.sun?.elevationDeg ?? 36;
+  const az = (azDeg * Math.PI) / 180;
+  const el = (elDeg * Math.PI) / 180;
+  const cosEl = Math.cos(el);
+  return [Math.sin(az) * cosEl, Math.sin(el), Math.cos(az) * cosEl];
+}
+
 function buildStorybookSkyNode(
   world: WorldId,
   skySpec: WorldSkyGradientSpec
@@ -812,6 +831,34 @@ export function worldLookNodes(
 
   if (!isSoftware && spec.sky !== null) {
     nodes.push(buildStorybookSkyNode(world, spec.sky));
+    const paintedHour = OUTDOOR_DAYTIME_SKY_HOURS[world];
+    if (paintedHour !== undefined) {
+      nodes.push(
+        sky.stylised({
+          name: `${world} painted cumulus sky`,
+          hour: paintedHour,
+          weather: "fair",
+          coverage: 0.28,
+          windSpeed: options.reducedMotion ? 0 : 4.2,
+          paint: 0.36
+        })
+      );
+    } else if (world === "starlight-cloud") {
+      nodes.push(
+        sky
+          .aurora({
+            name: "starlight-pastel-aurora",
+            mode: "raymarched",
+            colors: ["#7CE8CC", "#B89CF8", "#F4A4D8"],
+            intensity: 0.85,
+            altitude: 105,
+            speed: options.reducedMotion ? 0 : 0.2,
+            groundTint: 0.08
+          })
+          .rotation(0.28, Math.PI * 0.5, 0)
+          .scale(0.36)
+      );
+    }
   }
 
   if (!skipHeavyPost) {
@@ -831,6 +878,17 @@ export function worldLookNodes(
         lights: "sun"
       })
     );
+    if (!options.reducedMotion && options.qualityTier !== "low") {
+      nodes.push(
+        shadows.vsm({
+          name: `${world} storybook vsm shadows`,
+          sunDirection: sunDirectionFromLook(spec),
+          intensity: 0.2,
+          level0ExtentMeters: 12,
+          poolProfile: "mobile"
+        })
+      );
+    }
     if (isBedtimeWorld(world)) {
       nodes.push(
         effects.bloom({

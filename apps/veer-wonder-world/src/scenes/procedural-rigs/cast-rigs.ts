@@ -291,24 +291,18 @@ interface CastEyePairBuilt {
 }
 
 /**
- * Single-lobe (`lacquer`) 4-layer liquid-gloss cabochon eye + upper lash crease per side
- * so `eyelidL` and `eyelidR` stay 1 draw call each while blinking cleanly via `scaleY: 1 -> 0.1`.
+ * Single-lobe (`realisticEye`) procedural Voronoi parallax cabochon eye per side
+ * with sculpted upper lash crease on the parent head so `eyelidL` and `eyelidR`
+ * stay 1 draw call each while blinking cleanly via `scaleY: 1 -> 0.1`.
  */
 function buildCastEyePair(opts: CastEyePairOptions): CastEyePairBuilt {
   const r = opts.radius;
   const scleraColor = opts.scleraColor ?? "#FFFDF9";
-  const pupilColor = opts.pupilColor ?? "#150E16";
   const yawMag = opts.outwardYaw ?? 0.15;
   const pitch = opts.pitch ?? -0.03;
   const browLift = opts.browLift ?? 1.42;
 
-  const scleraGeo = cabochonCapSpec(r, r * 1.03, r * 0.36, 22, 3);
-  const limbalGeo = cabochonCapSpec(r * 0.85, r * 0.88, r * 0.3, 20, 3);
-  const irisGeo = cabochonCapSpec(r * 0.77, r * 0.8, r * 0.28, 20, 3);
-  const crescentGeo = cabochonCapSpec(r * 0.52, r * 0.36, r * 0.24, 14, 2);
-  const pupilGeo = cabochonCapSpec(r * 0.5, r * 0.53, r * 0.24, 18, 3);
-  const catchMainGeo = cabochonCapSpec(r * 0.25, r * 0.25, r * 0.14, 12, 2);
-  const catchSubGeo = cabochonCapSpec(r * 0.12, r * 0.12, r * 0.1, 10, 2);
+  const eyeDomeGeo = cabochonCapSpec(r, r * 1.03, r * 0.36, 26, 5);
 
   const buildSide = (sign: -1 | 1): BuiltSubPart => {
     const cx = sign * opts.eyeX;
@@ -316,49 +310,19 @@ function buildCastEyePair(opts: CastEyePairOptions): CastEyePairBuilt {
     const cz = opts.eyeZ;
     const anchor: Vec3 = [cx, cy, cz];
     const yaw = sign * yawMag;
-    const sinY = Math.sin(yaw);
-    const cosY = Math.cos(yaw);
-
-    const lashPts: ProceduralVec3[] = [
-      [-r * 0.96 * sign, r * 0.14, r * 0.18],
-      [-r * 0.38 * sign, r * 0.8, r * 0.31],
-      [r * 0.38 * sign, r * 0.82, r * 0.31],
-      [r * 0.98 * sign, r * 0.1, r * 0.16]
-    ];
-    const lashArc = sculptCurvedLimb(
-      lashPts,
-      (t) => r * (0.095 + 0.065 * Math.sin(t * Math.PI)),
-      { steps: 8, radialSegments: 7 }
-    );
 
     const eyeCabochon = composeLobe({
       suffix: "eyeCabochon",
-      craft: "lacquer",
+      craft: "realisticEye",
+      baseColor: opts.irisColor,
+      limbusColor: opts.irisOuterColor,
+      scleraColor,
+      irisRadiusUv: 0.37,
+      pupilDilation: 0.54,
+      irisDepthMm: 0.7,
+      tearWetness: 0.34,
       parts: [
-        part(scleraGeo, scleraColor, { rotation: [pitch, yaw, 0] }),
-        part(limbalGeo, opts.irisOuterColor, {
-          position: [sinY * r * 0.16, r * 0.02, cosY * r * 0.16],
-          rotation: [pitch, yaw, 0]
-        }),
-        part(irisGeo, opts.irisColor, {
-          position: [sinY * r * 0.2, r * 0.01, cosY * r * 0.2],
-          rotation: [pitch, yaw, 0]
-        }),
-        part(crescentGeo, opts.irisCrescentColor, {
-          position: [sinY * r * 0.24, -r * 0.18, cosY * r * 0.24],
-          rotation: [pitch, yaw, 0]
-        }),
-        part(pupilGeo, pupilColor, {
-          position: [sinY * r * 0.28, r * 0.02, cosY * r * 0.28],
-          rotation: [pitch, yaw, 0]
-        }),
-        part(catchMainGeo, "#FFFFFF", {
-          position: [-r * 0.22 + sinY * r * 0.36, r * 0.26, cosY * r * 0.38]
-        }),
-        part(catchSubGeo, "#FFFFFF", {
-          position: [r * 0.2 + sinY * r * 0.35, -r * 0.19, cosY * r * 0.37]
-        }),
-        part(lashArc, opts.lashColor, { rotation: [pitch, yaw, 0] })
+        part(eyeDomeGeo, "#FFFFFF", { rotation: [pitch, yaw, 0], subShapes: 7 })
       ]
     });
 
@@ -380,6 +344,23 @@ function buildCastEyePair(opts: CastEyePairOptions): CastEyePairBuilt {
     headAccentParts.push(
       part(socketRimGeo, opts.socketColor, {
         position: [cx - Math.sin(yaw) * r * 0.12, cy, cz - Math.cos(yaw) * r * 0.12],
+        rotation: [pitch, yaw, 0]
+      })
+    );
+    const lashPts: ProceduralVec3[] = [
+      [-r * 0.96 * sign, r * 0.14, r * 0.18],
+      [-r * 0.38 * sign, r * 0.8, r * 0.31],
+      [r * 0.38 * sign, r * 0.82, r * 0.31],
+      [r * 0.98 * sign, r * 0.1, r * 0.16]
+    ];
+    const lashArc = sculptCurvedLimb(
+      lashPts,
+      (t) => r * (0.095 + 0.065 * Math.sin(t * Math.PI)),
+      { steps: 8, radialSegments: 7 }
+    );
+    headAccentParts.push(
+      part(lashArc, opts.lashColor, {
+        position: [cx, cy, cz],
         rotation: [pitch, yaw, 0]
       })
     );
@@ -441,12 +422,13 @@ function buildMomoRig(): ProceduralAssetRig {
     ]
   });
 
-  // Velvety cream-blush oval tummy medallion (felt craft so there are zero plastic hotspots or pokey rivets).
+  // Velvety cream-blush oval tummy medallion (Charlie microfiber velvet craft: soft sheen, zero glare).
   const tummyPatchGeo = cabochonCapSpec(0.145, 0.162, 0.044, 28, 3);
   const bodyTrimLobe = composeLobe({
     suffix: "tummyMedallion",
-    craft: "felt",
-    parts: [part(tummyPatchGeo, cream, { position: [0, 0.285, 0.184], rotation: [-0.06, 0, 0] })]
+    craft: "velvet",
+    baseColor: cream,
+    parts: [part(tummyPatchGeo, "#FFFFFF", { position: [0, 0.285, 0.184], rotation: [-0.06, 0, 0] })]
   });
   const bodyPart = makeSubPartRig("body", [0, 0, 0], [bodyPlushLobe, bodyTrimLobe]);
 

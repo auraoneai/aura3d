@@ -316,7 +316,15 @@ const add3 = (a: readonly [number, number, number], b: readonly [number, number,
 
 /** HS-01 lighting rig: one shadowed key, the unshadowed counter-rim, the VESPER up-fill. Fill is the HDRI (zero ambient). */
 export function circuitLights(look: CircuitLook): AuraNodeBuilder<AuraSceneNode>[] {
+  const hemiSky = look.circuit === "dustfall" ? "#ffcca0" : look.circuit === "vesper" ? "#9d8cff" : "#78a4e0";
+  const hemiGround = look.circuit === "dustfall" ? "#4e3322" : look.circuit === "vesper" ? "#3c202c" : "#2c221e";
   const out: AuraNodeBuilder<AuraSceneNode>[] = [
+    lights.hemisphere({
+      name: "td sky ground bounce",
+      skyColor: hemiSky,
+      groundColor: hemiGround,
+      intensity: 0.52
+    }),
     lights.directional({
       name: "td key light",
       position: add3(KEY_TARGET, sunPosition(look.key.elevationDeg, look.key.azimuthDeg)),

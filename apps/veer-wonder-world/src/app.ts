@@ -2385,8 +2385,10 @@ export function createApp(options: WonderAppOptions): WonderApp {
       if (token !== storyToken || disposed) return "cancelled";
       if (target.loadLullabyScene) {
         await target.loadLullabyScene(mapping.world);
+        mixer.setWorldAcoustics?.(mapping.world, reducedMotionNow());
       } else if (STORIES[0]) {
         await target.load(STORIES[0], { nightVeil: true });
+        mixer.setWorldAcoustics?.(STORIES[0].world, reducedMotionNow());
       }
     } catch (error) {
       if (token !== storyToken || disposed) return "cancelled";
@@ -2504,6 +2506,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
       await target.load(story, {
         nightVeil: windDownNow() || mode === "wind-down" || story.sleepCategory === "bedtime"
       });
+      mixer.setWorldAcoustics?.(story.world, reducedMotionNow());
     } catch (error) {
       if (token !== storyToken || disposed) return "cancelled";
       // A stage that could not mount is recorded once, at boot.
@@ -2724,6 +2727,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
             const swapPromise = target.swapSegment
               ? target.swapSegment(nextSegStory, nextSeg.transitionIn, loadOpts)
               : target.load(nextSegStory, loadOpts);
+            mixer.setWorldAcoustics?.(nextSegStory.world, reducedMotionNow());
             let finalized = false;
             const finalize = (): void => {
               if (finalized || disposed || activeShow !== showState) return;
@@ -2870,6 +2874,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
       await target.load(seg0Story, {
         nightVeil: windDownNow() || mode === "wind-down" || show.sleepCategory === "bedtime"
       });
+      mixer.setWorldAcoustics?.(seg0Story.world, reducedMotionNow());
     } catch (error) {
       if (token !== storyToken || disposed) return "cancelled";
       if (error !== stageBootError) recordError(error);

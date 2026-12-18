@@ -296,20 +296,6 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
       }
       syncTireTrailsNode();
       if (activeDrift) {
-        smoke -= dt;
-        if (smoke <= 0) {
-          smoke = 1 / SMOKE_RATE;
-          burst(FX_KINDS.tyreSmoke, rear, 6);
-        }
-        if (!opts.reducedMotion()) {
-          const sl = node("drift-smoke-l");
-          const sr = node("drift-smoke-r");
-          sl?.setPosition(car.x - s * 1.48 - c * 0.78, 0.56, car.z - c * 1.48 + s * 0.78);
-          sr?.setPosition(car.x - s * 1.48 + c * 0.78, 0.56, car.z - c * 1.48 - s * 0.78);
-          sl?.setVisible(true);
-          sr?.setVisible(true);
-          smokeFlipbookOn = true;
-        }
         skid.lay(car.x, car.z, car.heading, time);
       } else {
         if (wasDrifting) skid.lift();
@@ -347,13 +333,7 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
         sm?.updateAttribute?.("uv", { array: skid.uvs, skipBoundsRefresh: true });
         sm?.setVisible?.(true);
       }
-      if (car.boosting) {
-        nitro -= dt;
-        if (nitro <= 0) {
-          nitro = 0.08;
-          burst(FX_KINDS.nitro, [rear[0], 0.55, rear[2]], 4);
-        }
-      }
+      // Nitro boost feedback uses camera FOV kick, engine audio pitch & motion blur (no blurry circular sprite bubbles behind bumper).
       // GC-V3 intro drizzle: the shower ends at 0:20 of the shift (not shown when ?at= pins the clock)
       const wet = opts.at === undefined ? drizzleAt(shift.elapsed) : 0;
       drizzle -= dt;
@@ -361,16 +341,10 @@ export function createShiftRuntime(app: AuraApp, look: LookRig, lamps: readonly 
         drizzle = DRIZZLE.interval / wet;
         burst(FX_KINDS.drizzle, drizzleSpawn(car, drizzleSeed++), 14);
       }
-      // GC-V1 speed lines: streaks ahead of the car rushing back past the camera at speed (off under reduced motion)
-      lines -= dt;
-      if (dt > 0 && lines <= 0) {
-        const spawn = speedLineSpawn(car, lineSeed, opts.reducedMotion());
-        if (spawn) {
-          lines = SPEED_LINES.interval;
-          lineSeed++;
-          app.effects?.burst(FX_KINDS.speedLines, spawn.at, { normal: spawn.normal, camera: false });
-        }
-      }
+      void nitro;
+      void lines;
+      void lineSeed;
+      void smoke;
     },
     menu(on) {
       if (on === menuShown) return;

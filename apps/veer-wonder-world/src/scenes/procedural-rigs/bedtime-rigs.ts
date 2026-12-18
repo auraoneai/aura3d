@@ -739,8 +739,7 @@ function buildBlanketRig(): ProceduralAssetRig {
   // Quilted resting surface: quilt puffs centered at y = 0.62 with ry = 0.14 -> top at y = 0.76 (matches restAt: 0.75).
   const quiltMainLobe = composeLobe({
     suffix: "quiltedBlanket",
-    craft: "felt",
-    craftTexture: "quiltedStitch",
+    craft: "velvet",
     tintTarget: true,
     baseColor: "#C8B6EE",
     parts: [

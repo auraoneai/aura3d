@@ -38,6 +38,11 @@ export type { CraftTextureId };
 
 export type CraftFamily =
   | "felt"
+  | "velvet"
+  | "furShells"
+  | "subsurface"
+  | "realisticEye"
+  | "bioluminescent"
   | "clay"
   | "ceramic"
   | "lacquer"
@@ -48,6 +53,8 @@ export type CraftFamily =
   | "glassCoat"
   | "soapBubble"
   | "warmGlow";
+
+export type SubsurfaceCraftPreset = "skin" | "jade" | "wax" | "marble" | "foliage";
 
 /** One merged draw-call mesh lobe inside a rigid SubPartId (or static prop root). */
 export interface ProceduralLobeSpec {
@@ -65,6 +72,25 @@ export interface ProceduralLobeSpec {
   readonly opacity?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
+  readonly scatterColor?: AuraColor;
+  readonly subsurfacePreset?: SubsurfaceCraftPreset;
+  readonly subsurfaceThickness?: number;
+  readonly subsurfacePower?: number;
+  readonly subsurfaceScale?: number;
+  readonly limbusColor?: AuraColor;
+  readonly scleraColor?: AuraColor;
+  readonly irisRadiusUv?: number;
+  readonly pupilDilation?: number;
+  readonly tearWetness?: number;
+  readonly irisDepthMm?: number;
+  readonly tipColor?: AuraColor;
+  readonly furLength?: number;
+  readonly furDensity?: number;
+  readonly furLayers?: number;
+  readonly shellLayerOverride?: number;
+  readonly veinColor?: AuraColor;
+  readonly pulseHz?: number;
+  readonly translucency?: number;
 }
 
 export interface ProceduralSubPartRig {
@@ -186,6 +212,25 @@ export interface CraftMaterialOptions {
   readonly emissiveIntensity?: number;
   readonly opacity?: number;
   readonly roughness?: number;
+  readonly scatterColor?: AuraColor;
+  readonly subsurfacePreset?: SubsurfaceCraftPreset;
+  readonly subsurfaceThickness?: number;
+  readonly subsurfacePower?: number;
+  readonly subsurfaceScale?: number;
+  readonly limbusColor?: AuraColor;
+  readonly scleraColor?: AuraColor;
+  readonly irisRadiusUv?: number;
+  readonly pupilDilation?: number;
+  readonly tearWetness?: number;
+  readonly irisDepthMm?: number;
+  readonly tipColor?: AuraColor;
+  readonly furLength?: number;
+  readonly furDensity?: number;
+  readonly furLayers?: number;
+  readonly shellLayerOverride?: number;
+  readonly veinColor?: AuraColor;
+  readonly pulseHz?: number;
+  readonly translucency?: number;
 }
 
 export function craftMaterial(
@@ -216,6 +261,61 @@ export function craftMaterial(
         normal: material.proceduralTextures.fabric({ scale: 34, strength: 0.16, contrast: 0.44 }),
         envMapIntensity: 0.44,
         ...emissivePatch
+      });
+    }
+    case "velvet": {
+      return material.velvet({
+        color,
+        sheenColor: "#FFFDF8",
+        sheenWeight: 0.54,
+        fuzzRoughness: 0.54,
+        baseRoughness: opts.roughness ?? 0.86,
+        subsurface: 0.24
+      });
+    }
+    case "furShells": {
+      return material.furShells({
+        rootColor: color,
+        tipColor: opts.tipColor ?? "#FFFDF9",
+        length: opts.furLength ?? 0.013,
+        density: opts.furDensity ?? 88,
+        layers: opts.furLayers ?? 6,
+        shellLayerOverride: opts.shellLayerOverride ?? 3,
+        droop: 0.16,
+        windStrength: 0.04
+      });
+    }
+    case "subsurface": {
+      return material.subsurface({
+        preset: opts.subsurfacePreset ?? "wax",
+        color,
+        scatterColor: opts.scatterColor ?? "#FFD8C8",
+        thickness: opts.subsurfaceThickness ?? 0.62,
+        power: opts.subsurfacePower ?? 2.2,
+        scale: opts.subsurfaceScale ?? 0.72,
+        wrap: 0.52,
+        roughness: opts.roughness ?? 0.42
+      });
+    }
+    case "realisticEye": {
+      return material.realisticEye({
+        irisColor: color,
+        limbusColor: opts.limbusColor ?? "#261B22",
+        scleraColor: opts.scleraColor ?? "#FFFDF9",
+        irisRadiusUv: opts.irisRadiusUv ?? 0.36,
+        pupilDilation: opts.pupilDilation ?? 0.54,
+        irisDepthMm: opts.irisDepthMm ?? 0.68,
+        tearWetness: opts.tearWetness ?? 0.34,
+        corneaIor: 1.376
+      });
+    }
+    case "bioluminescent": {
+      return material.bioluminescent({
+        baseColor: color,
+        veinColor: opts.veinColor ?? "#FFF2B2",
+        pulseHz: opts.pulseHz ?? 0.28,
+        translucency: opts.translucency ?? 0.34,
+        scale: 3.2
       });
     }
     case "clay": {
@@ -277,6 +377,7 @@ export function craftMaterial(
         metalness: 0.05,
         clearcoat: 0.78,
         clearcoatRoughness: 0.07,
+        normal: material.proceduralTextures.carPaintFlakes({ scale: 36, strength: 0.14, contrast: 0.34 }),
         envMapIntensity: 0.68,
         ...texPatch,
         ...emissivePatch
@@ -324,19 +425,11 @@ export function craftMaterial(
       });
     }
     case "soapBubble": {
-      return material.physical({
-        color,
-        opacity: opts.opacity ?? 0.28,
-        alphaMode: "blend",
-        roughness: opts.roughness ?? 0.045,
-        metallic: 0.02,
-        clearcoat: 0.96,
-        clearcoatRoughness: 0.04,
-        iridescence: 0.92,
-        iridescenceIOR: 1.33,
-        iridescenceThicknessRange: [180, 480],
-        envMapIntensity: 1.42,
-        ...emissivePatch
+      return material.soapBubble({
+        filmThicknessNm: [230, 540],
+        swirlSpeed: 0.42,
+        filmIor: 1.333,
+        baseOpacity: opts.opacity ?? 0.24
       });
     }
     case "warmGlow": {
@@ -1822,6 +1915,25 @@ export interface ComposeLobeOptions {
   readonly opacity?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
+  readonly scatterColor?: AuraColor;
+  readonly subsurfacePreset?: SubsurfaceCraftPreset;
+  readonly subsurfaceThickness?: number;
+  readonly subsurfacePower?: number;
+  readonly subsurfaceScale?: number;
+  readonly limbusColor?: AuraColor;
+  readonly scleraColor?: AuraColor;
+  readonly irisRadiusUv?: number;
+  readonly pupilDilation?: number;
+  readonly tearWetness?: number;
+  readonly irisDepthMm?: number;
+  readonly tipColor?: AuraColor;
+  readonly furLength?: number;
+  readonly furDensity?: number;
+  readonly furLayers?: number;
+  readonly shellLayerOverride?: number;
+  readonly veinColor?: AuraColor;
+  readonly pulseHz?: number;
+  readonly translucency?: number;
 }
 
 /** Merges static sub-shapes of the same tactile `CraftFamily` into 1 draw call while rolling up sub-shape & triangle counts. */
@@ -1850,7 +1962,26 @@ export function composeLobe(opts: ComposeLobeOptions): BuiltLobe {
     ...(opts.receiveShadow !== undefined ? { receiveShadow: opts.receiveShadow } : {}),
     ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
     ...(opts.emissive !== undefined ? { emissive: opts.emissive } : {}),
-    ...(opts.emissiveIntensity !== undefined ? { emissiveIntensity: opts.emissiveIntensity } : {})
+    ...(opts.emissiveIntensity !== undefined ? { emissiveIntensity: opts.emissiveIntensity } : {}),
+    ...(opts.scatterColor !== undefined ? { scatterColor: opts.scatterColor } : {}),
+    ...(opts.subsurfacePreset !== undefined ? { subsurfacePreset: opts.subsurfacePreset } : {}),
+    ...(opts.subsurfaceThickness !== undefined ? { subsurfaceThickness: opts.subsurfaceThickness } : {}),
+    ...(opts.subsurfacePower !== undefined ? { subsurfacePower: opts.subsurfacePower } : {}),
+    ...(opts.subsurfaceScale !== undefined ? { subsurfaceScale: opts.subsurfaceScale } : {}),
+    ...(opts.limbusColor !== undefined ? { limbusColor: opts.limbusColor } : {}),
+    ...(opts.scleraColor !== undefined ? { scleraColor: opts.scleraColor } : {}),
+    ...(opts.irisRadiusUv !== undefined ? { irisRadiusUv: opts.irisRadiusUv } : {}),
+    ...(opts.pupilDilation !== undefined ? { pupilDilation: opts.pupilDilation } : {}),
+    ...(opts.tearWetness !== undefined ? { tearWetness: opts.tearWetness } : {}),
+    ...(opts.irisDepthMm !== undefined ? { irisDepthMm: opts.irisDepthMm } : {}),
+    ...(opts.tipColor !== undefined ? { tipColor: opts.tipColor } : {}),
+    ...(opts.furLength !== undefined ? { furLength: opts.furLength } : {}),
+    ...(opts.furDensity !== undefined ? { furDensity: opts.furDensity } : {}),
+    ...(opts.furLayers !== undefined ? { furLayers: opts.furLayers } : {}),
+    ...(opts.shellLayerOverride !== undefined ? { shellLayerOverride: opts.shellLayerOverride } : {}),
+    ...(opts.veinColor !== undefined ? { veinColor: opts.veinColor } : {}),
+    ...(opts.pulseHz !== undefined ? { pulseHz: opts.pulseHz } : {}),
+    ...(opts.translucency !== undefined ? { translucency: opts.translucency } : {})
   };
   return { lobe, subShapeCount, triangleCount };
 }
@@ -2000,7 +2131,12 @@ export function finalizeProceduralRig(
         String(lobe.baseColor),
         lobe.tintTarget ? "1" : "0",
         String(lobe.emissive ?? ""),
-        String(lobe.emissiveIntensity ?? "")
+        String(lobe.emissiveIntensity ?? ""),
+        String(lobe.scatterColor ?? ""),
+        String(lobe.subsurfacePreset ?? ""),
+        String(lobe.limbusColor ?? ""),
+        String(lobe.tipColor ?? ""),
+        String(lobe.veinColor ?? "")
       ].join("|");
       let entry = buckets.get(bucketKey);
       if (!entry) {
@@ -2089,6 +2225,34 @@ function multiplySrgbHex(color: AuraColor, tintHex: string): string {
   return `#${ch(0)}${ch(1)}${ch(2)}`.toUpperCase();
 }
 
+function lobeMaterialOptions(lobe: ProceduralLobeSpec): CraftMaterialOptions {
+  return {
+    ...(lobe.craftTexture ? { craftTexture: lobe.craftTexture } : {}),
+    ...(lobe.opacity !== undefined ? { opacity: lobe.opacity } : {}),
+    ...(lobe.emissive ? { emissive: lobe.emissive } : {}),
+    ...(lobe.emissiveIntensity !== undefined ? { emissiveIntensity: lobe.emissiveIntensity } : {}),
+    ...(lobe.scatterColor !== undefined ? { scatterColor: lobe.scatterColor } : {}),
+    ...(lobe.subsurfacePreset !== undefined ? { subsurfacePreset: lobe.subsurfacePreset } : {}),
+    ...(lobe.subsurfaceThickness !== undefined ? { subsurfaceThickness: lobe.subsurfaceThickness } : {}),
+    ...(lobe.subsurfacePower !== undefined ? { subsurfacePower: lobe.subsurfacePower } : {}),
+    ...(lobe.subsurfaceScale !== undefined ? { subsurfaceScale: lobe.subsurfaceScale } : {}),
+    ...(lobe.limbusColor !== undefined ? { limbusColor: lobe.limbusColor } : {}),
+    ...(lobe.scleraColor !== undefined ? { scleraColor: lobe.scleraColor } : {}),
+    ...(lobe.irisRadiusUv !== undefined ? { irisRadiusUv: lobe.irisRadiusUv } : {}),
+    ...(lobe.pupilDilation !== undefined ? { pupilDilation: lobe.pupilDilation } : {}),
+    ...(lobe.tearWetness !== undefined ? { tearWetness: lobe.tearWetness } : {}),
+    ...(lobe.irisDepthMm !== undefined ? { irisDepthMm: lobe.irisDepthMm } : {}),
+    ...(lobe.tipColor !== undefined ? { tipColor: lobe.tipColor } : {}),
+    ...(lobe.furLength !== undefined ? { furLength: lobe.furLength } : {}),
+    ...(lobe.furDensity !== undefined ? { furDensity: lobe.furDensity } : {}),
+    ...(lobe.furLayers !== undefined ? { furLayers: lobe.furLayers } : {}),
+    ...(lobe.shellLayerOverride !== undefined ? { shellLayerOverride: lobe.shellLayerOverride } : {}),
+    ...(lobe.veinColor !== undefined ? { veinColor: lobe.veinColor } : {}),
+    ...(lobe.pulseHz !== undefined ? { pulseHz: lobe.pulseHz } : {}),
+    ...(lobe.translucency !== undefined ? { translucency: lobe.translucency } : {})
+  };
+}
+
 /**
  * Instantiates an interactive stage actor/prop (`id`, `${id}__${part}`, `${id}__${part}~${lobe}`)
  * or static merged world dressing (`interactive: false`) from a `ProceduralAssetRig`.
@@ -2102,14 +2266,9 @@ export function buildProceduralActor(
     const nodes: AuraNodeBuilder<AuraSceneNode>[] = rig.staticDressingLobes.map((lobe, idx) => {
       const rawColor = lobe.tintTarget && opts.tint ? opts.tint : lobe.baseColor;
       const effectiveColor = opts.tintAll ? multiplySrgbHex(rawColor, opts.tintAll) : rawColor;
-      const mat = craftMaterial(lobe.craft, effectiveColor, {
-        ...(lobe.craftTexture ? { craftTexture: lobe.craftTexture } : {}),
-        ...(lobe.opacity !== undefined ? { opacity: lobe.opacity } : {}),
-        ...(lobe.emissive ? { emissive: lobe.emissive } : {}),
-        ...(lobe.emissiveIntensity !== undefined ? { emissiveIntensity: lobe.emissiveIntensity } : {})
-      });
-      const defaultCast = lobe.castShadow ?? (lobe.craft !== "glassCoat" && lobe.craft !== "soapBubble");
-      const defaultReceive = lobe.receiveShadow ?? (lobe.craft !== "soapBubble");
+      const mat = craftMaterial(lobe.craft, effectiveColor, lobeMaterialOptions(lobe));
+      const defaultCast = lobe.castShadow ?? (lobe.craft !== "glassCoat" && lobe.craft !== "soapBubble" && lobe.craft !== "furShells");
+      const defaultReceive = lobe.receiveShadow ?? (lobe.craft !== "soapBubble" && lobe.craft !== "furShells");
       const castShadow = opts.castShadowOverride !== undefined ? opts.castShadowOverride && defaultCast : defaultCast;
       const receiveShadow = opts.receiveShadowOverride ?? defaultReceive;
       return geometry.custom(getScaledGeometry(lobe.geometry, h), {
@@ -2160,19 +2319,14 @@ export function buildProceduralActor(
 
       const rawColor = lobe.tintTarget && opts.tint ? opts.tint : lobe.baseColor;
       const effectiveColor = opts.tintAll ? multiplySrgbHex(rawColor, opts.tintAll) : rawColor;
-      const mat = craftMaterial(lobe.craft, effectiveColor, {
-        ...(lobe.craftTexture ? { craftTexture: lobe.craftTexture } : {}),
-        ...(lobe.opacity !== undefined ? { opacity: lobe.opacity } : {}),
-        ...(lobe.emissive ? { emissive: lobe.emissive } : {}),
-        ...(lobe.emissiveIntensity !== undefined ? { emissiveIntensity: lobe.emissiveIntensity } : {})
-      });
+      const mat = craftMaterial(lobe.craft, effectiveColor, lobeMaterialOptions(lobe));
       const tinyDetailPart =
         sp.part === "eyelidL" ||
         sp.part === "eyelidR" ||
         sp.part === "cheekPuff";
       const defaultCast =
-        lobe.castShadow ?? (!tinyDetailPart && lobe.craft !== "glassCoat" && lobe.craft !== "soapBubble");
-      const defaultReceive = lobe.receiveShadow ?? (lobe.craft !== "soapBubble");
+        lobe.castShadow ?? (!tinyDetailPart && lobe.craft !== "glassCoat" && lobe.craft !== "soapBubble" && lobe.craft !== "furShells");
+      const defaultReceive = lobe.receiveShadow ?? (lobe.craft !== "soapBubble" && lobe.craft !== "furShells");
       const castShadow = opts.castShadowOverride !== undefined ? opts.castShadowOverride && defaultCast : defaultCast;
       const receiveShadow = opts.receiveShadowOverride ?? defaultReceive;
 
