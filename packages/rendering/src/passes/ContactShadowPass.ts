@@ -19,6 +19,8 @@ import { DepthPass, type DepthPassOptions } from "../DepthPass";
 import { FULLSCREEN_TRIANGLE_FORMAT } from "../VertexFormat";
 import { clearContactShadowMaskTexture, createContactShadowMaskTarget, setContactShadowMask } from "../forward/contactShadowMaskStore";
 import type { DepthConvention } from "../DepthConvention";
+import { CONTACT_TRACE_SHADER_SOURCES } from "./ContactTraceShader";
+import type { SunShadowScene } from "../shadows/RayTracedSunShadows";
 
 export const CONTACT_MASK_BLACKBOARD_KEY = "prd02.contactShadowMask";
 
@@ -57,6 +59,27 @@ export interface ContactShadowPassInput {
   readonly casters?: readonly RenderItem[];
   readonly depthPassOptions?: Omit<DepthPassOptions, "casters" | "viewProjectionMatrix">;
   readonly options?: ContactShadowOptions;
+  /**
+   * Trace mode (`shadows.rayTraced`): trace rays against this BVH instead of only marching depth (see
+   * `ContactTraceShader.ts`). Absent keeps the plain contact march, byte-identical to before.
+   */
+  readonly trace?: ContactTraceInput;
+}
+
+/** Per-frame inputs of the trace mode. */
+export interface ContactTraceInput {
+  readonly scene: SunShadowScene;
+  /** Sun cone half-angle, radians. */
+  readonly sunAngularRadius: number;
+  /** Ray origin offset along the reconstructed normal, metres. */
+  readonly normalBias: number;
+  readonly maxRayDistance: number;
+  /** Rays per mask pixel, 1..8. */
+  readonly samples: number;
+  /** Rotates the ray jitter from frame to frame. */
+  readonly frameIndex: number;
+  /** Weight of the new frame when the history is valid, (0, 1]. */
+  readonly temporalAlpha: number;
 }
 
 export interface ContactShadowProbe {
@@ -192,6 +215,12 @@ export class ContactShadowPass extends BaseRenderPass {
   private mask: RenderTarget | null = null;
   private ownDepth: RenderTarget | null = null;
   private program: RenderShaderProgram | null = null;
+  private traceProgram: RenderShaderProgram | null = null;
+  /** Trace mode ping-pong: the mask written last frame, sampled as history this frame. */
+  private traceHistory: RenderTarget | null = null;
+  private traceHistoryValid = false;
+  private lastTraceViewProjection: Float32Array | null = null;
+  private lastTraceTemporal = false;
   private triBuffer: RenderBuffer | null = null;
   private depthPass: DepthPass | null = null;
   private lastMask: Texture | null = null;
@@ -276,16 +305,22 @@ export class ContactShadowPass extends BaseRenderPass {
   maskTexture(): Texture | null { return this.lastMask; }
   maskTarget(): RenderTarget | null { return this.executed ? this.mask : null; }
   depthSource(): string { return this.lastDepthSource; }
+  /** Whether the last trace-mode frame blended the previous frame's mask (camera view-projection unchanged). */
+  traceTemporal(): boolean { return this.lastTraceTemporal; }
   passExecuted(): boolean { return this.executed; }
 
   private releaseResources(): void {
     this.lastMask = null;
     this.executed = false;
     this.lastDepthSource = "none";
-    const resources = [this.mask, this.ownDepth, this.program, this.triBuffer];
+    const resources = [this.mask, this.ownDepth, this.program, this.triBuffer, this.traceProgram, this.traceHistory];
     this.mask = null;
     this.ownDepth = null;
     this.program = null;
+    this.traceProgram = null;
+    this.traceHistory = null;
+    this.traceHistoryValid = false;
+    this.lastTraceViewProjection = null;
     this.triBuffer = null;
     const failures: unknown[] = [];
     for (const resource of resources) {
@@ -386,6 +421,7 @@ export class ContactShadowPass extends BaseRenderPass {
         this.lastDepthSource = "self";
       }
       if (!depthTex) {
+        this.traceHistoryValid = false;
         device.setRenderTarget(this.mask);
         device.clear([1, 1, 1, 1]);
         this.lastMask = this.mask.colorTexture;
@@ -394,10 +430,16 @@ export class ContactShadowPass extends BaseRenderPass {
       // WebGL also permits a color texture containing depth in its red channel;
       // WebGPU's depth2d binding specifically requires a depth attachment.
       if (depthTex.disposed || depthTex.dimension !== "2d" || (device.kind === "webgpu" && depthTex.format !== "depth24")) throw new RenderDeviceError("Contact shadows require a live compatible 2D depth texture", "CONTACT_SHADOW_DEPTH_INVALID");
-      this.program ??= device.createShaderProgram(CONTACT_MASK_SHADER_SOURCES);
       this.triBuffer ??= device.createBuffer("vertex", 24, new Float32Array([-1, -1, 3, -1, -1, 3]));
       const steps = Math.min(16, Math.max(1, o.steps ?? 12));
       const sun = normalize3([this.input.sunDirection[0], this.input.sunDirection[1], this.input.sunDirection[2]]);
+      if (this.input.trace) {
+        this.executeTrace(device, this.input.trace, depthTex, viewProjection, invViewProjection, sun, depthMode, steps, w, h);
+        return;
+      }
+      this.traceHistoryValid = false;
+      this.lastTraceTemporal = false;
+      this.program ??= device.createShaderProgram(CONTACT_MASK_SHADER_SOURCES);
       device.setRenderTarget(this.mask);
       const command = {
         label: "prd02-contact-shadow-mask",
@@ -432,6 +474,64 @@ export class ContactShadowPass extends BaseRenderPass {
     } finally {
       device.setRenderTarget(prevTarget);
     }
+  }
+
+  /**
+   * Trace mode: ping-pongs two mask targets. The target written last frame becomes this frame's history; the history
+   * is blended in (`mix(previous, current, temporalAlpha)`) only when the camera view-projection is bit-identical to
+   * the last traced frame and the mask size is unchanged. Any camera motion, resize or skipped frame uses the current
+   * frame alone, so a moving camera never smears stale visibility.
+   */
+  private executeTrace(device: RenderDevice, trace: ContactTraceInput, depthTex: Texture, viewProjection: Mat4, invViewProjection: Mat4,
+    sun: [number, number, number], depthMode: [number, number], steps: number, w: number, h: number): void {
+    if (![trace.sunAngularRadius, trace.normalBias, trace.maxRayDistance, trace.samples, trace.frameIndex, trace.temporalAlpha].every(Number.isFinite)
+      || trace.scene.nodes.disposed || trace.scene.triangles.disposed) {
+      throw new RenderDeviceError("Ray-traced contact shadow inputs must be finite and live", "CONTACT_SHADOW_INPUT_INVALID");
+    }
+    const previous = this.mask!;
+    const vp = Float32Array.from(viewProjection as ArrayLike<number>);
+    const historyUsable = this.traceHistoryValid && !previous.disposed && previous.width === w && previous.height === h
+      && this.lastTraceViewProjection !== null && this.lastTraceViewProjection.every((value, index) => value === vp[index]);
+    // The previous output becomes the history; draw into the other target.
+    const write = this.target(device, this.traceHistory, w, h, false);
+    this.traceHistory = previous;
+    this.mask = write;
+    this.traceHistoryValid = false;
+    this.traceProgram ??= device.createShaderProgram(CONTACT_TRACE_SHADER_SOURCES);
+    const nearest = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU: "clamp-to-edge", addressV: "clamp-to-edge" });
+    const o = this.input.options ?? {};
+    device.setRenderTarget(write);
+    const command = {
+      label: "prd02-contact-shadow-trace",
+      topology: "triangles" as const,
+      vertexBuffer: this.triBuffer!,
+      vertexFormat: FULLSCREEN_TRIANGLE_FORMAT,
+      vertexCount: 3,
+      renderState: { depthTest: false, depthWrite: false, cullMode: "none" as const, blend: false, depthCompare: "always" as const },
+      shader: this.traceProgram,
+      uniforms: new Map<string, UniformValue>([
+        ["u_prd02ContactDepth", new TextureBinding({ name: "u_prd02ContactDepth", texture: depthTex, sampler: nearest })],
+        ["u_prd02RtNodes", new TextureBinding({ name: "u_prd02RtNodes", texture: trace.scene.nodes, sampler: nearest })],
+        ["u_prd02RtTriangles", new TextureBinding({ name: "u_prd02RtTriangles", texture: trace.scene.triangles, sampler: nearest })],
+        ["u_prd02RtHistory", new TextureBinding({ name: "u_prd02RtHistory", texture: previous.colorTexture, sampler: nearest })],
+        ["u_prd02ContactInvViewProj", invViewProjection],
+        ["u_prd02ContactViewProj", viewProjection],
+        ["u_prd02ContactSun", sun],
+        ["u_prd02ContactParams", [o.length ?? 0.25, o.thickness ?? 0.05, steps, 0.9]],
+        ["u_prd02ContactNearFar", [this.input.camera.near, this.input.camera.far, this.input.camera.orthographic ? 1 : 0]],
+        ["u_prd02ContactDepthMode", depthMode],
+        ["u_prd02RtParams", [Math.max(0, trace.sunAngularRadius), Math.max(0, trace.normalBias), Math.max(1e-3, trace.maxRayDistance), 0]],
+        ["u_prd02RtSampling", [Math.max(1, Math.min(8, Math.round(trace.samples))), trace.frameIndex % 64, trace.scene.excluded.length > 0 ? 1 : 0, trace.scene.nodeCount]],
+        ["u_prd02RtTemporal", [Math.max(0.01, Math.min(1, trace.temporalAlpha)), historyUsable ? 1 : 0]]
+      ])
+    };
+    if (device.kind === "webgpu") device.drawChecked!(command);
+    else device.draw(command);
+    this.lastMask = write.colorTexture;
+    this.executed = true;
+    this.lastTraceTemporal = historyUsable;
+    this.lastTraceViewProjection = vp;
+    this.traceHistoryValid = true;
   }
 }
 
