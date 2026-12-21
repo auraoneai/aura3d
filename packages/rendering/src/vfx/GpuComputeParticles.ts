@@ -6,6 +6,8 @@
  * Zero top-level side effects; zero per-step heap allocations in hot loops.
  */
 
+import { GPU_PARTICLES_RENDER_STANDALONE_VERTEX_GLSL_TEMPLATE, GPU_PARTICLES_RENDER_STANDALONE_FRAGMENT_GLSL_TEMPLATE } from "./shaders/GpuComputeParticles.glsl";
+
 export type GpuParticlePreset = "explosion-debris" | "sparks" | "smoke" | "magic";
 
 export type GpuParticleRenderMode = "billboard" | "mesh-debris";
@@ -1054,13 +1056,9 @@ void main() {
 }
 `;
 
-export const GPU_PARTICLES_RENDER_STANDALONE_VERTEX_GLSL = `#version 300 es
-precision highp float;
-${GPU_PARTICLES_RENDER_VERTEX_GLSL}`;
+export const GPU_PARTICLES_RENDER_STANDALONE_VERTEX_GLSL = GPU_PARTICLES_RENDER_STANDALONE_VERTEX_GLSL_TEMPLATE(GPU_PARTICLES_RENDER_VERTEX_GLSL);
 
-export const GPU_PARTICLES_RENDER_STANDALONE_FRAGMENT_GLSL = `#version 300 es
-precision highp float;
-${GPU_PARTICLES_RENDER_FRAGMENT_GLSL}`;
+export const GPU_PARTICLES_RENDER_STANDALONE_FRAGMENT_GLSL = GPU_PARTICLES_RENDER_STANDALONE_FRAGMENT_GLSL_TEMPLATE(GPU_PARTICLES_RENDER_FRAGMENT_GLSL);
 
 /* ========================================================================= */
 /* Runtime System Class — WebGPU Storage Mirror + Deterministic WebGL2 CPU   */

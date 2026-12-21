@@ -53,7 +53,9 @@ export function checkGlslLocation(root: string): GateFinding[] {
     // PRD-15 §6.12 / T4.9: `shaders/**` is a chunk location wherever a lane
     // keeps its shader directory (vfx/shaders, atmosphere/shaders,
     // world/terrain/shaders, ...), not only packages/rendering/src/shaders/.
-    if (file.startsWith("packages/rendering/src/") && file.split(/[\\/]/).includes("shaders")) continue;
+    // @aura3d/physics may not depend on rendering, so its own GPU material
+    // (destruction/shaders for the shatter-reform glow) keeps a shaders/ dir.
+    if (/^packages\/(rendering|physics)\/src\//.test(file) && file.split(/[\\/]/).includes("shaders")) continue;
     const entry = fileAllowed(allowlist, RULE, file);
     if (entry && !isExpired(entry)) continue;
     const text = readFileSync(path, "utf8");

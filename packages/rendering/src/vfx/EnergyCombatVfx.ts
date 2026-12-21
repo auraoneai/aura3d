@@ -9,6 +9,8 @@
  * Zero top-level side effects; zero Three.js dependencies.
  */
 
+import { vertexTemplate, fragmentTemplate } from "./shaders/EnergyCombatVfx.glsl";
+
 export type EnergyVfxVec3 = readonly [number, number, number];
 export type EnergyVfxUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
 
@@ -87,18 +89,9 @@ uniform vec3 cameraPosition;
 uniform float uTime;
 ${decls}
 `;
-  const vertex = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-${extraVertexInputs}${common}${glsl.vertex}`;
+  const vertex = vertexTemplate(extraVertexInputs, common, glsl.vertex);
 
-  const fragment = `#version 300 es
-precision highp float;
-precision highp int;
-${common}${glsl.fragment}`;
+  const fragment = fragmentTemplate(common, glsl.fragment);
 
   return Object.freeze({ vertex, fragment });
 }

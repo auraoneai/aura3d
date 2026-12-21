@@ -20,6 +20,7 @@
 
 import type { PortableShaderBinding } from "../../RenderDevice.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
+import { AEOLIAN_SURFACE_STANDALONE_VERTEX_GLSL_TEMPLATE, AEOLIAN_SURFACE_STANDALONE_FRAGMENT_GLSL_TEMPLATE, FLOWER_MEADOW_STANDALONE_VERTEX_GLSL_TEMPLATE, FLOWER_MEADOW_STANDALONE_FRAGMENT_GLSL_TEMPLATE } from "./shaders/AeolianSandAndFlowers.glsl.js";
 
 export type AeolianVec2 = readonly [number, number];
 export type AeolianVec3 = readonly [number, number, number];
@@ -337,15 +338,7 @@ void main() {
 
 export const AEOLIAN_SURFACE_VERTEX_GLSL = AEOLIAN_VERTEX_BODY_GLSL;
 
-export const AEOLIAN_SURFACE_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 modelViewProjectionMatrix;
-uniform mat3 normalMatrix;
-${AEOLIAN_VERTEX_BODY_GLSL}`;
+export const AEOLIAN_SURFACE_STANDALONE_VERTEX_GLSL = AEOLIAN_SURFACE_STANDALONE_VERTEX_GLSL_TEMPLATE(AEOLIAN_VERTEX_BODY_GLSL);
 
 const AEOLIAN_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec3 v_worldPos;
@@ -435,16 +428,7 @@ void main() {
 
 export const AEOLIAN_SURFACE_FRAGMENT_GLSL = AEOLIAN_FRAGMENT_BODY_GLSL;
 
-export const AEOLIAN_SURFACE_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec3 cameraPosition;
-uniform vec4 u_aeolianParams;
-uniform vec4 u_aeolianWind;
-uniform vec4 u_aeolianRipple;
-uniform vec3 u_sunDir;
-uniform vec3 u_sunColor;
-uniform vec3 u_skyColor;
-${AEOLIAN_FRAGMENT_BODY_GLSL}`;
+export const AEOLIAN_SURFACE_STANDALONE_FRAGMENT_GLSL = AEOLIAN_SURFACE_STANDALONE_FRAGMENT_GLSL_TEMPLATE(AEOLIAN_FRAGMENT_BODY_GLSL);
 
 export const AEOLIAN_SURFACE_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
@@ -1289,16 +1273,7 @@ void main() {
 
 export const FLOWER_MEADOW_VERTEX_GLSL = FLOWER_VERTEX_BODY_GLSL;
 
-export const FLOWER_MEADOW_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 u_viewProjection;
-uniform vec4 u_meadowBounds;
-uniform vec4 u_meadowWind;
-uniform vec4 u_meadowLod;
-${FLOWER_VERTEX_BODY_GLSL}`;
+export const FLOWER_MEADOW_STANDALONE_VERTEX_GLSL = FLOWER_MEADOW_STANDALONE_VERTEX_GLSL_TEMPLATE(FLOWER_VERTEX_BODY_GLSL);
 
 const FLOWER_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec3 v_worldPos;
@@ -1342,14 +1317,7 @@ void main() {
 
 export const FLOWER_MEADOW_FRAGMENT_GLSL = FLOWER_FRAGMENT_BODY_GLSL;
 
-export const FLOWER_MEADOW_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec3 u_cameraPosition;
-uniform vec4 u_meadowLod;
-uniform vec3 u_sunDir;
-uniform vec3 u_sunColor;
-uniform vec3 u_skyColor;
-${FLOWER_FRAGMENT_BODY_GLSL}`;
+export const FLOWER_MEADOW_STANDALONE_FRAGMENT_GLSL = FLOWER_MEADOW_STANDALONE_FRAGMENT_GLSL_TEMPLATE(FLOWER_FRAGMENT_BODY_GLSL);
 
 export const FLOWER_MEADOW_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */

@@ -18,6 +18,7 @@ import {
   type Prd07FogVolume
 } from "../atmosphere/FogVolumes.js";
 import type { FroxelGridSpec } from "../atmosphere/VolumetricFogPass.js";
+import { froxelFogVolumesVertexTemplate, froxelFogVolumesFragmentTemplate } from "./shaders/FroxelFogVolumes.glsl.js";
 
 export type FroxelVec3 = readonly [number, number, number];
 type Vec3Tuple = FroxelVec3;
@@ -1274,33 +1275,10 @@ uniform vec3 fogVolSunDir;
 uniform vec3 fogVolSunColor;
 `;
 
-/** Standalone `#version 300 es` WebGL2 GLSL ES 3.00 analytical Fresnel volume fallback stages. */
+/** Standalone WebGL2 GLSL ES 3.00 analytical Fresnel volume fallback stages. */
 export const FROXEL_FALLBACK_GLSL = Object.freeze({
-  vertex: `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${FROXEL_FALLBACK_UNIFORM_DECLS}
-${FROXEL_FALLBACK_VERTEX_BODY_GLSL}`,
-  fragment: `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${FROXEL_FALLBACK_UNIFORM_DECLS}
-${FROXEL_FALLBACK_FRAGMENT_BODY_GLSL}`
+  vertex: froxelFogVolumesVertexTemplate(FROXEL_FALLBACK_UNIFORM_DECLS, FROXEL_FALLBACK_VERTEX_BODY_GLSL),
+  fragment: froxelFogVolumesFragmentTemplate(FROXEL_FALLBACK_UNIFORM_DECLS, FROXEL_FALLBACK_FRAGMENT_BODY_GLSL)
 });
 
 /** Portable WGSL twin for analytical Fresnel volume rendering (`@aura3d-bindings`). */
@@ -1449,7 +1427,7 @@ export interface FroxelFallbackShaderSpec {
   readonly volume: FroxelFogVolumeDescriptor;
   /** Aura3D `material.custom` compatible GLSL stages. */
   readonly glsl: { readonly vertex: string; readonly fragment: string };
-  /** Standalone `#version 300 es` GLSL ES 3.00 stages. */
+  /** Standalone GLSL ES 3.00 stages (with their own version line). */
   readonly standaloneGlsl: { readonly vertex: string; readonly fragment: string };
   /** Native WebGPU WGSL portable stages. */
   readonly wgsl: { readonly vertex: string; readonly fragment: string };

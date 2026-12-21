@@ -1,4 +1,4 @@
-/** WebGL2 shadow-map tile viewer stages for `shadowViewer()` in `@aura3d/engine` (agent-api/nodes/shadowViewer.ts). */
+/** WebGL2 shadow-map tile viewer stages for `shadowViewer()` in `@aura3d/engine` (agent-api/packs/shadowViewer.ts). */
 export const SHADOW_VIEWER_WEBGL2_VS = `#version 300 es
 out vec2 v_uv;
 void main() {

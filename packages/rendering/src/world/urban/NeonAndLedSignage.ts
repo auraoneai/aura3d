@@ -6,6 +6,8 @@
  * Pure, deterministic, zero Three.js, zero top-level side effects.
  */
 
+import { vertexPreludeTemplate, fragmentPreludeTemplate } from "./shaders/NeonAndLedSignage.glsl";
+
 export type NeonFlickerMode = "steady" | "buzz" | "misfire";
 export type NeonColorInput = string | readonly [number, number, number];
 export type LedBillboardUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
@@ -909,32 +911,9 @@ function buildStandaloneLedBillboardGlsl(
   if (hasAtlas) lines.push("uniform sampler2D u_atlas;");
   const block = lines.join("\n");
 
-  const vertexPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${block}
-`;
+  const vertexPrelude = vertexPreludeTemplate(block);
 
-  const fragmentPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${block}
-`;
+  const fragmentPrelude = fragmentPreludeTemplate(block);
 
   return Object.freeze({
     vertex: `${vertexPrelude}${stages.vertex}`,

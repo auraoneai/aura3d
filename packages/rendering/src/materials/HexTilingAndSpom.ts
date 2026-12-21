@@ -17,6 +17,8 @@
  *   Tatarchuk) implemented clean-room for Aura3D dual WGSL + GLSL ES 3.00.
  */
 
+import { vertexPreludeTemplate, fragmentPreludeTemplate } from "./shaders/HexTilingAndSpom.glsl";
+
 export type HexSpomUniformType =
   | "f32"
   | "i32"
@@ -34,12 +36,12 @@ export interface HexSpomUniformSpec {
 
 export interface HexSpomShaderSpec {
   readonly id: "hex-tiling" | "silhouette-relief";
-  /** Aura3D `material.custom` compatible stages (engine prepends `#version 300 es` + prelude). */
+  /** Aura3D `material.custom` compatible stages (engine prepends the GLSL ES 3.00 version line + prelude). */
   readonly glsl: {
     readonly vertex: string;
     readonly fragment: string;
   };
-  /** Standalone GLSL ES 3.00 stages (`#version 300 es`) directly valid in WebGL2 and `glslangValidator`. */
+  /** Standalone GLSL ES 3.00 stages (with their own version line) directly valid in WebGL2 and `glslangValidator`. */
   readonly standaloneGlsl: {
     readonly vertex: string;
     readonly fragment: string;
@@ -287,32 +289,9 @@ function buildStandaloneGlsl(
     .map(([name, spec]) => `uniform ${GLSL_UNIFORM_TYPES[spec.type]} ${name};`)
     .join("\n");
 
-  const vertexPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformDecls}
-`;
+  const vertexPrelude = vertexPreludeTemplate(uniformDecls);
 
-  const fragmentPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformDecls}
-`;
+  const fragmentPrelude = fragmentPreludeTemplate(uniformDecls);
 
   return Object.freeze({
     vertex: `${vertexPrelude}${glsl.vertex}`,

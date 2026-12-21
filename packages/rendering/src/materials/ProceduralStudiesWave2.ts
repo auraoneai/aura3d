@@ -14,6 +14,8 @@
  * - Band-limited tileable 3D wavelet noise follows Cook & DeRose (SIGGRAPH 2005).
  */
 
+import { commonTemplate } from "./shaders/ProceduralStudiesWave2.glsl";
+
 export type Wave2UniformType =
   | "f32"
   | "i32"
@@ -32,12 +34,12 @@ export interface Wave2UniformSpec {
 export interface Wave2ShaderSpec {
   readonly id: string;
   readonly family: GlslStudyFamily | "wear";
-  /** Aura3D `material.custom` compatible stages (engine prepends `#version 300 es` + prelude). */
+  /** Aura3D `material.custom` compatible stages (engine prepends the GLSL ES 3.00 version line + prelude). */
   readonly glsl: {
     readonly vertex: string;
     readonly fragment: string;
   };
-  /** Standalone GLSL ES 3.00 stages (`#version 300 es`) directly valid in WebGL2 and `glslangValidator`. */
+  /** Standalone GLSL ES 3.00 stages (with their own version line) directly valid in WebGL2 and `glslangValidator`. */
   readonly standaloneGlsl: {
     readonly vertex: string;
     readonly fragment: string;
@@ -356,17 +358,7 @@ function buildStandaloneGlsl(
   const decls = Object.entries(uniforms)
     .map(([name, spec]) => `uniform ${GLSL_UNIFORM_TYPES[spec.type]} ${name};`)
     .join("\n");
-  const common = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-`;
+  const common = commonTemplate(decls);
   const vertIn = `in vec3 position;\nin vec3 normal;\nin vec2 uv;\n`;
   return Object.freeze({
     vertex: `${common}${vertIn}${glsl.vertex}`,

@@ -372,8 +372,8 @@ describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
 
     expect(bytesOf("packages/rendering/src/vfx/VolumetricFireShader.ts")).toBe(0);
     expect(bytesOf("packages/rendering/src/atmosphere/StylisedSkyShader.ts")).toBe(0);
-    expect(bytesOf("packages/engine/src/agent-api/nodes/volumetricFire.ts")).toBe(0);
-    expect(bytesOf("packages/engine/src/agent-api/nodes/stylisedSky.ts")).toBe(0);
+    expect(bytesOf("packages/engine/src/agent-api/packs/volumetricFire.ts")).toBe(0);
+    expect(bytesOf("packages/engine/src/agent-api/packs/stylisedSky.ts")).toBe(0);
 
     const outDir = mkdtempSync(join(tmpdir(), "aura-patch-cube-"));
     try {

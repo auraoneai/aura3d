@@ -6,6 +6,8 @@
  * Zero top-level side effects, zero stubs, zero Three.js.
  */
 
+import { relativisticBlackHoleVertexTemplate, relativisticBlackHoleFragmentTemplate } from "./shaders/RelativisticBlackHole.glsl";
+
 export type BlackHoleMode = "lut" | "kerr" | "tsl";
 
 export type BlackHoleUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
@@ -329,31 +331,8 @@ function wrapStandaloneGlsl(
     .map(([name, u]) => `uniform ${uniformTypeToGlsl(u.type)} ${name};`)
     .join("\n");
   return Object.freeze({
-    vertex: `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${glsl.vertex}`,
-    fragment: `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${glsl.fragment}`
+    vertex: relativisticBlackHoleVertexTemplate(decls, glsl.vertex),
+    fragment: relativisticBlackHoleFragmentTemplate(decls, glsl.fragment)
   });
 }
 

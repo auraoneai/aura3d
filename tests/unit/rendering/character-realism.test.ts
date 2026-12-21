@@ -563,7 +563,7 @@ describe("Aura3D 6.4.0 WP-05 Character Realism Quartet", () => {
         "utf8"
       );
       const buildersSrc = readFileSync(
-        resolve(process.cwd(), "packages/engine/src/agent-api/nodes/characterRealism.ts"),
+        resolve(process.cwd(), "packages/engine/src/agent-api/packs/characterRealism.ts"),
         "utf8"
       );
 

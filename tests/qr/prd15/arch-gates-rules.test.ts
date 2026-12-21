@@ -235,6 +235,14 @@ describe("arch-gates glsl-location (T4.9 fail mode)", () => {
     expect(findings[0].file).toBe("packages/engine/src/agent-api/app/inline.ts");
   });
 
+  it("passes GLSL in a physics shaders/ dir but not in engine shaders/ dirs", () => {
+    const root = fixture({
+      "packages/physics/src/destruction/shaders/glow.glsl.ts": `export ${glsl}`,
+      "packages/engine/src/agent-api/shaders/inline.ts": `export ${glsl}`
+    });
+    expect(checkGlslLocation(root).filter((f) => f.enforced).map((f) => f.file)).toEqual(["packages/engine/src/agent-api/shaders/inline.ts"]);
+  });
+
   it("passes GLSL under program/chunks/ and shaders/", () => {
     const root = fixture({
       "packages/rendering/src/program/chunks/chunk.ts": `export ${glsl}`,

@@ -4,7 +4,7 @@
  * Everything the v2 GPU chain needs that flag-off renderers must never pay
  * for: the §6.1 shader sources, the render-target pool, the `.cube` LUT
  * parser, and the additive bloom normalization. The ONLY import of this
- * module is `import("../post/v2Entry.js")` inside `PostprocessExecution`'s
+ * module is `import("./v2Entry.js")` inside `PostprocessExecution`'s
  * v2 branch — the esbuild split point the post-bundle-split test asserts.
  * Never import it statically from a barrel or a device file.
  */

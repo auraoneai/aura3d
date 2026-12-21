@@ -7,6 +7,8 @@
  * pure Aura3D runtime, and zero steady-frame allocations in playback hot paths.
  */
 
+import { openVdbVolumeVertexTemplate, openVdbVolumeFragmentTemplate } from "./shaders/OpenVdbVolume.glsl";
+
 export type VdbVec3 = readonly [number, number, number];
 type Vec3Tuple = VdbVec3;
 
@@ -1743,33 +1745,10 @@ uniform vec3 vdbSunDir;
 uniform vec3 vdbSunColor;
 `;
 
-/** Standalone `#version 300 es` GLSL ES 3.00 OpenVDB sparse raymarcher stages. */
+/** Standalone GLSL ES 3.00 OpenVDB sparse raymarcher stages. */
 export const OPENVDB_RAYMARCH_GLSL = Object.freeze({
-  vertex: `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${OPENVDB_GLSL_UNIFORM_DECLS}
-${OPENVDB_RAYMARCH_VERTEX_BODY_GLSL}`,
-  fragment: `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${OPENVDB_GLSL_UNIFORM_DECLS}
-${OPENVDB_RAYMARCH_FRAGMENT_BODY_GLSL}`
+  vertex: openVdbVolumeVertexTemplate(OPENVDB_GLSL_UNIFORM_DECLS, OPENVDB_RAYMARCH_VERTEX_BODY_GLSL),
+  fragment: openVdbVolumeFragmentTemplate(OPENVDB_GLSL_UNIFORM_DECLS, OPENVDB_RAYMARCH_FRAGMENT_BODY_GLSL)
 });
 
 /** Native WebGPU WGSL OpenVDB sparse raymarcher stages (`@aura3d-bindings` portable material ABI). */
@@ -1987,7 +1966,7 @@ export interface OpenVdbShaderSpec {
   readonly preset: VdbMediumPresetConfig;
   /** Aura3D `material.custom` compatible stages (engine prepends prelude). */
   readonly glsl: { readonly vertex: string; readonly fragment: string };
-  /** Standalone `#version 300 es` GLSL ES 3.00 stages. */
+  /** Standalone GLSL ES 3.00 stages (with their own version line). */
   readonly standaloneGlsl: { readonly vertex: string; readonly fragment: string };
   /** Native WebGPU WGSL stages (`@aura3d-bindings`). */
   readonly wgsl: { readonly vertex: string; readonly fragment: string };

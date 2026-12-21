@@ -8,6 +8,8 @@
  * from first principles with zero top-level side effects and zero Three.js.
  */
 
+import { vertPreludeTemplate, fragPreludeTemplate } from "./shaders/BrunetonPlanet.glsl";
+
 export type BrunetonPlanetPreset = "earth" | "mars" | "saturn" | "titan" | "exoplanet";
 
 export type BrunetonAtmosphereMode = "bruneton" | "fresnel";
@@ -648,31 +650,8 @@ function wrapStandaloneGlsl(
   const decls = Object.entries(uniforms)
     .map(([name, u]) => `uniform ${uniformTypeToGlsl(u.type)} ${name};`)
     .join("\n");
-  const vertPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-`;
-  const fragPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-`;
+  const vertPrelude = vertPreludeTemplate(decls);
+  const fragPrelude = fragPreludeTemplate(decls);
   return Object.freeze({
     vertex: `${vertPrelude}${glsl.vertex}`,
     fragment: `${fragPrelude}${glsl.fragment}`

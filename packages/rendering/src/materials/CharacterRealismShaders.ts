@@ -25,6 +25,8 @@
  *   Estevez & Kulla (SIGGRAPH 2017) & Neubelt & Pettineo (SIGGRAPH 2013), glTF KHR_materials_sheen.
  */
 
+import { vertexPreludeTemplate, fragmentPreludeTemplate, STANDALONE_SSS_POST_PRELUDE } from "./shaders/CharacterRealismShaders.glsl";
+
 export type CharacterRealismShaderId =
   | "fur-shells"
   | "hair-kajiya-kay"
@@ -42,12 +44,12 @@ export interface CharacterUniformSpec {
 
 export interface CharacterRealismShaderSpec {
   readonly id: CharacterRealismShaderId;
-  /** Aura3D `material.custom` compatible stages (engine prepends `#version 300 es` + prelude). */
+  /** Aura3D `material.custom` compatible stages (engine prepends the GLSL ES 3.00 version line + prelude). */
   readonly glsl: {
     readonly vertex: string;
     readonly fragment: string;
   };
-  /** Standalone GLSL ES 3.00 stages (`#version 300 es`) directly valid in WebGL2 and `glslangValidator`. */
+  /** Standalone GLSL ES 3.00 stages (with their own version line) directly valid in WebGL2 and `glslangValidator`. */
   readonly standaloneGlsl: {
     readonly vertex: string;
     readonly fragment: string;
@@ -271,7 +273,7 @@ export interface SeparableSSSDirectionPassDescriptor {
   readonly direction: readonly [number, number];
   readonly order: "before-tonemap";
   readonly inputs: readonly ["color", "depth"];
-  /** Standalone GLSL ES 3.00 fragment shader (`#version 300 es`, valid in WebGL2 / `glslangValidator`). */
+  /** Standalone GLSL ES 3.00 fragment shader (with its own version line, valid in WebGL2 / `glslangValidator`). */
   readonly glsl: string;
   /** Fragment body for Aura3D `effects.shaderPass` (`customPassFragmentSource` prepends prelude). */
   readonly fragmentBodyGlsl: string;
@@ -425,32 +427,9 @@ function buildStandaloneMaterialGlsl(
     .map(([name, spec]) => `uniform ${GLSL_UNIFORM_TYPES[spec.type]} ${name};`)
     .join("\n");
 
-  const vertexPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformDecls}
-`;
+  const vertexPrelude = vertexPreludeTemplate(uniformDecls);
 
-  const fragmentPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformDecls}
-`;
+  const fragmentPrelude = fragmentPreludeTemplate(uniformDecls);
 
   return Object.freeze({
     vertex: `${vertexPrelude}${glsl.vertex}`,
@@ -2133,16 +2112,6 @@ export function buildSeparableSSSUniforms(
     u_sssKernel5: Object.freeze([p5.weight[0], p5.weight[1], p5.weight[2], p5.offset])
   });
 }
-
-const STANDALONE_SSS_POST_PRELUDE = /* glsl */ `#version 300 es
-precision highp float;
-uniform sampler2D u_color;
-uniform sampler2D u_depthLinear;
-uniform vec2 u_texelSize;
-uniform float u_time;
-in vec2 v_uv;
-out vec4 outColor;
-`;
 
 export const SEPARABLE_SSS_GLSL_BODY = /* glsl */ `
 uniform vec4 u_sssParams;  // [dirX, dirY, sssWidth, depthThreshold]

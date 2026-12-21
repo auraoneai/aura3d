@@ -17,6 +17,8 @@
  * symbol duplication and zero top-level side effects.
  */
 
+import { vertexPreludeTemplate, fragmentPreludeTemplate } from "./shaders/ParallaxInteriorRoom.glsl";
+
 export type ParallaxRoomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
 
 export interface ParallaxRoomUniformSpec {
@@ -895,32 +897,9 @@ function buildStandaloneParallaxRoomGlsl(
   }
   const uniformBlock = uniformLines.join("\n");
 
-  const vertexPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformBlock}
-`;
+  const vertexPrelude = vertexPreludeTemplate(uniformBlock);
 
-  const fragmentPrelude = `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${uniformBlock}
-`;
+  const fragmentPrelude = fragmentPreludeTemplate(uniformBlock);
 
   return Object.freeze({
     vertex: `${vertexPrelude}${stages.vertex}`,
