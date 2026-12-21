@@ -240,3 +240,33 @@ export function collectFrameAllocations(app: AuraApp): unknown {
     cpuFrameMs: cpuFrame
   };
 }
+
+/**
+ * `app.diagnostics().transparency`: the outcome of the last frame's transparent
+ * group when the scene requested `transparencyMode("weighted")`. `mode` is
+ * `"weighted"` when the weighted blended (order-independent) accumulation,
+ * revealage and composite passes ran; `"sorted"` with a stable `code` (for
+ * example `WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED`,
+ * `WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED`,
+ * `WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED`) and a `reason` naming what
+ * kept the group on per-object sorted transparency; `"failed"` when a weighted
+ * pass threw. `null` before the first frame, without a mounted renderer, or
+ * when the scene keeps the default sorted mode.
+ */
+export interface AuraTransparencyDiagnostics {
+  readonly requested: "weighted";
+  readonly mode: "weighted" | "sorted" | "failed";
+  readonly code?: string;
+  readonly reason?: string;
+}
+
+export function collectTransparency(app: AuraApp): AuraTransparencyDiagnostics | null {
+  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string } | null } })[PRD01_RENDERER];
+  const outcome = renderer?.transparencyDiagnostics;
+  if (!outcome) return null;
+  return {
+    requested: "weighted", mode: outcome.mode,
+    ...(outcome.code !== undefined ? { code: outcome.code } : {}),
+    ...(outcome.reason !== undefined ? { reason: outcome.reason } : {})
+  };
+}

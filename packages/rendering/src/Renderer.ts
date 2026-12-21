@@ -11,7 +11,7 @@ import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightin
 import { applyRendererOwnedStaticBatching, applyRendererOwnedStaticMeshConsolidation, cullExplicitRenderItems, culledCastersReachingView, disposeBatchPlanCacheFor, explicitCullingFrustum, hasNoBatchSensitiveHooks } from "./renderer/CullingBatching";
 import { isTrustedBatchExecutionDevice } from "./renderer/BatchExecutionTrust";
 import { GaussianSplatColorComposite } from "./GaussianSplatColorComposite";
-import { WeightedTransparency, weightedTransparencyIneligibility, weightedTransparencyState, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
+import { WeightedTransparency, weightedExtensionsSupported, weightedProgramFeaturesSupported, weightedTransparencyIneligibility, weightedTransparencyState, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { rendererDeviceIsLost, subscribeRendererDeviceLost, subscribeRendererDeviceRestored } from "./renderer/DeviceLifecycle";
 import { contextLossSupport, forceDeviceContextLoss, forceDeviceContextRestore, type ContextLossSupport } from "./renderer/ContextLossControl";
 import { createRendererFrameHooks, toFrameCamera } from "./renderer/FrameGraph";
@@ -106,7 +106,7 @@ import { webgpuNativeDepthPostStages } from "./post/WebGPUNativeDepthStages";
 import type { DofOptions } from "./post/PostGraph";
 import type { PostPipelineOptions } from "./contracts/post";
 import { materialLobes } from "./contracts/materialLobes";
-import { potentiallyActiveShaderFeatures, shaderFeaturesFor } from "./contracts/program";
+import { isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { DEPTH_COVERAGE_FEATURE, normalizeProgramFeatures, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE } from "./program/ProgramFeatures";
@@ -124,7 +124,7 @@ import { webgl2DeviceHost } from "./webgl2/Counters";
 import { postDiagnostics, type PostDiagnosticSnapshot, type PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { disposeRendererProgramCaches, qrCoreGeneratorOn, qrCoreOutputOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererOutputPass, rendererProgramCache } from "./renderer/qrSubFlags";
 import { resolveCoreOutputPostRoute, withCoreOutputOff, type CoreOutputPostSkipped } from "./renderer/coreOutputPostRoute";
-import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardWeightedReplaySafe, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
 import { MAX_DIRECT_LIGHTS } from "./LightUniforms";
 import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
@@ -559,6 +559,17 @@ function withScalarVolumeDepthGuard(pass: RenderPass, draws: readonly ScalarVolu
 
 /** The compiler's default post bag is one final tone-map/encode pass. Other
  *  effects need their own volume/depth integration and remain unsupported. */
+/**
+ * A postprocess chain that scalar volumes can run under: single-sample (or unspecified, which then resolves to one
+ * sample) on a WebGL2 or WebGPU device with sampleable depth textures. The volume reads the opaque-depth copy of the
+ * forward target and composites before the chain, so the chain's effects apply to the volume like any transparent item.
+ */
+function scalarVolumePostAdmitted(device: RenderDevice, post: RendererPostProcessOptions | undefined): boolean {
+  return post !== undefined && (device.kind === "webgl2" || device.kind === "webgpu")
+    && (post.sampleCount === undefined || post.sampleCount === 1)
+    && device.info.capabilities?.includes("depth-textures") === true;
+}
+
 function supportsWebGPUVolumeToneMap(device: RenderDevice, post: RendererPostProcessOptions | undefined): boolean {
   return device.kind === "webgpu" && !!post && Object.keys(post).every(key => key === "targetFormat" || key === "toneMapping" || key === "sampleCount") &&
     (post.targetFormat === undefined || post.targetFormat === "rgba8" || post.targetFormat === "rgba16f") &&
@@ -1327,8 +1338,15 @@ export class Renderer {
   private weightedTransparency?: WeightedTransparency;
   private lastTransparency: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string } | null = null;
   /**
-   * The most recent explicit weighted request; a declined group reports sorted.
-   * WebGPU, multi-view and multisampled frames report a stable `code`.
+   * Outcome of the most recent frame whose source requested
+   * `transparencyMode: "weighted"`: `{ mode: "weighted" }` when the weighted
+   * phases and composite ran (WebGL2 or WebGPU), `{ mode: "sorted", code,
+   * reason }` when the group kept sorted transparency (for example
+   * `WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED` naming the frame features,
+   * `..._PROGRAM_UNSUPPORTED`, `..._FLOAT_BLEND_UNSUPPORTED`,
+   * `..._MSAA_UNSUPPORTED`, `..._MULTIVIEW_UNSUPPORTED`), or `{ mode: "failed" }`.
+   * `null` when the last frame did not request weighted transparency. Engine
+   * apps read the same value from `app.diagnostics().transparency`.
    */
   get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string }> | null {
     return this.lastTransparency;
@@ -5293,7 +5311,7 @@ export class Renderer {
   ): boolean {
     if (!isTrustedQrFlags(flags)) return false;
     const activeFeatures = potentiallyActiveShaderFeatures(flags);
-    if (activeFeatures.length === 0) return forwardDrawReplaySafe(items, flags);
+    if (activeFeatures.length === 0) return forwardWeightedReplaySafe(items, flags);
 
     const byFlag = new Map<QrFlagName, Array<(typeof activeFeatures)[number]>>();
     for (const feature of activeFeatures) {
@@ -5347,8 +5365,20 @@ export class Renderer {
       hasMask = true;
     }
 
+    // Frozen static-forward selectors (the engine's line/point/sprite parity
+    // features) are pure: they read material parameters only and have no draw
+    // side effects, so drawing the transparent group twice is replay-safe. Any
+    // transparent item that would actually select one (point maps, sprite mode,
+    // billboard masks) is still refused by the weighted program preflight, which
+    // admits no extra program feature beyond the transparency phase.
+    const parityFeatures = byFlag.get("A3D_PARITY_LINES");
+    if (parityFeatures && parityFeatures.length > 0 && parityFeatures.every(isStaticForwardShaderFeature)) {
+      masked.A3D_PARITY_LINES = false;
+      hasMask = true;
+    }
+
     const checkFlags = hasMask ? createTrustedQrFlags({ ...flags.values, ...masked }) : flags;
-    return forwardDrawReplaySafe(items, checkFlags);
+    return forwardWeightedReplaySafe(items, checkFlags);
   }
 
   /**
@@ -5365,12 +5395,6 @@ export class Renderer {
     const tier = shared.qualityTier ?? this.liveQualityTier()?.settings ?? QUALITY_TIERS.high;
     const passAxes = forwardPassFeatureAxes(shared, this.clusteredLighting !== null);
     const cache = rendererProgramCache(this.device, flags);
-    const allowedExtraFeatures = new Set<string>([
-      PROGRAM_TRANSPARENCY_FEATURE,
-      "prd02.shadowFilter",
-      PRD02_IBL_FEATURE,
-      "prd03.indirectFraction"
-    ]);
     try {
       for (const item of transparent) {
         const material = item.material;
@@ -5419,9 +5443,8 @@ export class Renderer {
         });
         if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
           || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
-          || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
-          || Object.keys(features.features).some((key) => !allowedExtraFeatures.has(key)
-            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
+          || Object.values(features.maps).some((value) => value !== undefined) || !weightedExtensionsSupported(features.extensions)
+          || !weightedProgramFeaturesSupported(features.features)) return false;
         const handle = cache.acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
@@ -5437,8 +5460,14 @@ export class Renderer {
   private prepareWeightedTransparency(
     source: RenderSource | Iterable<RenderItem> | Scene,
     items: readonly RenderItem[], target: RenderTarget | undefined,
-    shared: ForwardPassOptions, blocked: boolean
+    shared: ForwardPassOptions, blockers: readonly string[]
   ): RenderPass | undefined {
+    // `blockers` names the frame features (temporal post, depth of field,
+    // environment background, fog, splats, clipping, ...) that this frame uses
+    // and that the weighted path does not compose with. Shadow maps and image
+    // lighting are not blockers: the weighted programs receive the same
+    // lighting inputs as sorted transparent draws.
+    const blocked = blockers.length > 0;
     if (source instanceof Scene || isIterable(source) || source.transparencyMode !== "weighted") return undefined;
     // Explicit, stable refusals for the unsupported device/view families: the
     // whole group keeps exact sorted transparency and reports why.
@@ -5468,6 +5497,10 @@ export class Renderer {
     // and logarithmic frames keep exact sorted transparency.
     if (!this.device.info.capabilities?.includes("float-blending")) {
       return decline("WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED", "The device lacks blendable floating point attachments.");
+    }
+    const frameBlockers = blockers.filter((name) => name !== "no-postprocess" && name !== "viewport");
+    if (frameBlockers.length > 0) {
+      return decline("WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", `Frame features that keep sorted transparency: ${frameBlockers.join(", ")}.`);
     }
     if (blocked
       || (this.device.getDepthConvention?.()?.mode ?? "standard") !== "standard"
@@ -5499,7 +5532,7 @@ export class Renderer {
     for (const phase of ["accumulation", "revealage"] as const) {
       const bindings = { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0] as const, reversedDepth: 0 as const };
       const passReady = new ForwardPass({ ...shared, items: transparent, disableCombinedDraw: true,
-        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device)
+        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device, true)
         || this.canDrawWeightedUnderDefaultFlags(transparent, shared, phase, flags);
       if (!passReady) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is incompatible or not ready.");
     }
@@ -5713,8 +5746,12 @@ export class Renderer {
       throw new RenderDeviceError("Scalar volumes require an active camera position", "SCALAR_VOLUME_CAMERA_REQUIRED");
     }
     const scalarVolumeToneMap = supportsWebGPUVolumeToneMap(this.device, postprocess);
+    // Scalar volumes composite in the linear HDR forward target before any postprocess chain reads it (the same
+    // transparent phase Gaussian splats use), so a single-sample post chain (the default visual effects, tone
+    // mapping) is admitted on both backends. A multisampled post target is still refused explicitly.
+    const scalarVolumePost = scalarVolumes.length > 0 && scalarVolumePostAdmitted(this.device, postprocess);
     assertScalarVolumeRoute(scalarVolumes, { device: this.device, deviceGeneration: scalarVolumeGeneration, camera: prd07Camera,
-      coreOutput: qrOutput || scalarVolumeToneMap, postprocess: postprocess !== undefined && !scalarVolumeToneMap, backgroundCoverage: this.outputOptions.backgroundCoverage === true,
+      coreOutput: qrOutput || scalarVolumeToneMap || scalarVolumePost, postprocess: postprocess !== undefined && !scalarVolumeToneMap && !scalarVolumePost, backgroundCoverage: this.outputOptions.backgroundCoverage === true,
       explicitTarget: Boolean(explicitRenderTarget), multiView: this.renderingViews, fullViewport: this.rasterViewportIsFull(),
       renderScale: this.renderScale, globalClipping: clippingFrame.hasActiveGlobal(), transmission: transmissionRequested, deferred: deferredInFrame });
     const directTransmission = transmissionRequested && !postprocess && !qrOutput;
@@ -5757,7 +5794,7 @@ export class Renderer {
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
         && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
-      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap);
+      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost));
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
         && !webgpuMultisampledDepthServesPost(this.device, postprocess, postprocess.sampleCount ?? 0, this.viewScopeId)) {
@@ -5768,7 +5805,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -5778,7 +5815,7 @@ export class Renderer {
         throw new RenderDeviceError("Native depth of field requires single-sample HDR color and depth", "NATIVE_DOF_TARGET_UNSUPPORTED");
       }
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
-      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
+      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost)) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       let forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
         // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
@@ -6099,12 +6136,12 @@ export class Renderer {
         customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
-      }, !postprocess || qrOutput || Boolean(postprocess.temporal || postprocess.motionBlur || postprocess.taa)
-        || deferredInFrame || Boolean(nativeDofPlan || transmissionRequested || gaussianSplats.length || scalarVolumes.length
-          || environmentBackground || environmentFog || rendererShadowMap || (shadowOptions && shadowOptions.enabled !== false) || explicitShadowMap || prepareAdvanced
-          || clippingFrame.mayClip || clippingFrame.hasMaterialResolver || contactReads.length || photometricFrame || projectedSpotFrame
-          || this.renderingViews || this.pendingViewState || this.activeRasterViewport || this.benchmarkMaskArmed || this.staticUnlitCaptureDepth
-          || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Object.entries({ "no-postprocess": !postprocess, qrOutput, temporal: Boolean(postprocess && (postprocess.temporal || postprocess.motionBlur || postprocess.taa)),
+        deferred: deferredInFrame, dof: nativeDofPlan, transmission: transmissionRequested, splats: gaussianSplats.length, volumes: scalarVolumes.length,
+        environmentBackground, environmentFog, prepareAdvanced,
+        clipping: clippingFrame.mayClip, clippingResolver: clippingFrame.hasMaterialResolver, contactReads: contactReads.length, photometricFrame, projectedSpotFrame,
+        views: this.renderingViews, pendingView: this.pendingViewState, viewport: this.activeRasterViewport, benchmark: this.benchmarkMaskArmed,
+        staticUnlit: this.staticUnlitCaptureDepth, extraGeometry: frameHooks.hasExtraSceneGeometry() }).filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
       placeContactProducers(frameHooks, this.graph);
       if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,
@@ -6787,8 +6824,12 @@ export class Renderer {
       throw new RenderDeviceError("Scalar volumes require an active camera position", "SCALAR_VOLUME_CAMERA_REQUIRED");
     }
     const scalarVolumeToneMap = supportsWebGPUVolumeToneMap(this.device, postprocess);
+    // Scalar volumes composite in the linear HDR forward target before any postprocess chain reads it (the same
+    // transparent phase Gaussian splats use), so a single-sample post chain (the default visual effects, tone
+    // mapping) is admitted on both backends. A multisampled post target is still refused explicitly.
+    const scalarVolumePost = scalarVolumes.length > 0 && scalarVolumePostAdmitted(this.device, postprocess);
     assertScalarVolumeRoute(scalarVolumes, { device: this.device, deviceGeneration: scalarVolumeGeneration, camera: prd07Camera,
-      coreOutput: qrOutput || scalarVolumeToneMap, postprocess: postprocess !== undefined && !scalarVolumeToneMap, backgroundCoverage: this.outputOptions.backgroundCoverage === true,
+      coreOutput: qrOutput || scalarVolumeToneMap || scalarVolumePost, postprocess: postprocess !== undefined && !scalarVolumeToneMap && !scalarVolumePost, backgroundCoverage: this.outputOptions.backgroundCoverage === true,
       explicitTarget: Boolean(explicitRenderTarget), multiView: this.renderingViews, fullViewport: this.rasterViewportIsFull(),
       renderScale: this.renderScale, globalClipping: clippingFrame.hasActiveGlobal(), transmission: transmissionRequested, deferred: deferredInFrame });
     const directTransmission = transmissionRequested && !postprocess && !qrOutput;
@@ -6831,7 +6872,7 @@ export class Renderer {
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
         && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
-      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap);
+      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost));
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
         && !webgpuMultisampledDepthServesPost(this.device, postprocess, postprocess.sampleCount ?? 0, this.viewScopeId)) {
@@ -6842,7 +6883,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -6852,7 +6893,7 @@ export class Renderer {
         throw new RenderDeviceError("Native depth of field requires single-sample HDR color and depth", "NATIVE_DOF_TARGET_UNSUPPORTED");
       }
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
-      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
+      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost)) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       const forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
         // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
@@ -7126,12 +7167,12 @@ export class Renderer {
         customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
-      }, !postprocess || qrOutput || Boolean(postprocess.temporal || postprocess.motionBlur || postprocess.taa)
-        || deferredInFrame || Boolean(nativeDofPlan || transmissionRequested || gaussianSplats.length || scalarVolumes.length
-          || environmentBackground || environmentFog || rendererShadowMap || (shadowOptions && shadowOptions.enabled !== false) || explicitShadowMap || prepareAdvanced
-          || clippingFrame.mayClip || clippingFrame.hasMaterialResolver || contactReads.length || photometricFrame || projectedSpotFrame
-          || this.renderingViews || this.pendingViewState || this.activeRasterViewport || this.benchmarkMaskArmed || this.staticUnlitCaptureDepth
-          || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Object.entries({ "no-postprocess": !postprocess, qrOutput, temporal: Boolean(postprocess && (postprocess.temporal || postprocess.motionBlur || postprocess.taa)),
+        deferred: deferredInFrame, dof: nativeDofPlan, transmission: transmissionRequested, splats: gaussianSplats.length, volumes: scalarVolumes.length,
+        environmentBackground, environmentFog, prepareAdvanced,
+        clipping: clippingFrame.mayClip, clippingResolver: clippingFrame.hasMaterialResolver, contactReads: contactReads.length, photometricFrame, projectedSpotFrame,
+        views: this.renderingViews, pendingView: this.pendingViewState, viewport: this.activeRasterViewport, benchmark: this.benchmarkMaskArmed,
+        staticUnlit: this.staticUnlitCaptureDepth, extraGeometry: frameHooks.hasExtraSceneGeometry() }).filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
       placeContactProducers(frameHooks, this.graph);
       if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,

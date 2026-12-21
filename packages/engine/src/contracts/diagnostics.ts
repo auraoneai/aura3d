@@ -24,7 +24,7 @@ export interface AppliedLookReport { readonly exposure: number; readonly toneMap
 export interface ShadowReport { readonly mapRendered: boolean; readonly mapSampled: boolean; readonly mapSize: number | null; readonly strength: number | null; readonly casterName: string | null; }
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry { readonly id: string; readonly key: AuraDiagnosticsSectionKey; collect(app: AuraApp, renderer?: AuraRendererDiagnosticReport): T; }
 export type AuraDiagnosticsSectionKey =
-  | "output" | "resolution" | "programs" | "frameAllocations"            // PRD 01
+  | "output" | "resolution" | "programs" | "frameAllocations" | "transparency" // PRD 01
   | "lighting" | "shadows"                                               // PRD 02
   | "post" | "exposure"                                                  // PRD 03
   | "materials"                                                          // PRD 04
@@ -47,7 +47,7 @@ export function registerDiagnosticsSection<T>(section: DiagnosticsSection<T>): (
 
 /** Section keys, in declaration order — used by the C-31 stub and the ownership check. */
 export const DIAGNOSTICS_SECTION_KEYS: readonly AuraDiagnosticsSectionKey[] = [
-  "output", "resolution", "programs", "frameAllocations",
+  "output", "resolution", "programs", "frameAllocations", "transparency",
   "lighting", "shadows",
   "post", "exposure",
   "materials",

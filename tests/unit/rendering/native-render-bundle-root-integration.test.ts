@@ -3,6 +3,7 @@ import "../../../packages/rendering/src/lanes/prd01";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
+import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
@@ -752,6 +753,21 @@ it("binds opaque depth in both native WebGPU weighted phases and resolves over t
     expect(bindings[0]!.entries[1]!.resource.texture).toBe(bindings[1]!.entries[1]!.resource.texture);
     expect(f.events).toContain("weighted-transparency-composite-pass");
   } finally { groups.mockRestore(); f.renderer.dispose(); geometry.dispose(); alpha.dispose(); opaque.dispose(); }
+});
+
+it("runs native WebGPU weighted phases for a generated lit (PBR) surface", async () => {
+  const f = await rendererFixture();
+  const geometry = Geometry.triangle(), box = Geometry.box();
+  const lit = new PBRMaterial({ name: "weighted-lit", baseColor: [0.2, 0.6, 1, 0.5],
+    renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } } as ConstructorParameters<typeof PBRMaterial>[0]);
+  const opaque = new UnlitMaterial({ name: "opaque" });
+  try {
+    const source = { cameraPolicy: "identity" as const, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry: box, material: lit }] };
+    for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) f.renderer.render(source);
+    expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+    expect(f.events).toContain("weighted-transparency-composite-pass");
+  } finally { f.renderer.dispose(); geometry.dispose(); box.dispose(); lit.dispose(); opaque.dispose(); }
 });
 
 it("reports a sorted fallback when the opaque-depth bind group exceeds WebGPU limits", async () => {

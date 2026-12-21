@@ -158,6 +158,22 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
     expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toMatchObject({ mode: "msaa", sampleCount: 4 });
   });
 
+  test("flag on: a weighted-transparency scene with auto AA resolves to single-sample SMAA, reported", () => {
+    recordAuthoredPostContext(flagOnContext());
+    const options = createProductionRuntimePostprocess(
+      scene().transparencyMode("weighted").add(effects.bloom({ intensity: 0.5 })).toJSON(), [], 1280, 720);
+    expect(options.sampleCount ?? 1).toBe(1);
+    expect(options.temporal).toBeUndefined();
+    expect(latestSubmittedPostprocess()?.authored.resolvedAntiAlias).toMatchObject({ mode: "smaa", sampleCount: 1, reason: "WEIGHTED_TRANSPARENCY_SINGLE_SAMPLE" });
+  });
+
+  test("flag on: an explicitly authored MSAA keeps 4x even with weighted transparency", () => {
+    recordAuthoredPostContext(flagOnContext());
+    const options = createProductionRuntimePostprocess(
+      scene().transparencyMode("weighted").add(effects.antiAlias({ mode: "msaa" })).toJSON(), [], 1280, 720);
+    expect(options.sampleCount).toBe(4);
+  });
+
   test("flag on: antiAlias node without authored mode resolves via the tier row (high → msaa 4x, no fxaa)", () => {
     recordAuthoredPostContext(flagOnContext());
     const options = createProductionRuntimePostprocess(

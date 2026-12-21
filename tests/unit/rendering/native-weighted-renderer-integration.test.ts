@@ -225,4 +225,15 @@ describe("renderer weighted transparency integration", () => {
       expect(f.draws.filter((command) => command.label === "transparent").length).toBeGreaterThanOrEqual(2);
     } finally { f.dispose(); }
   });
+
+  it("names the frame features that keep a temporal frame on sorted transparency", async () => {
+    const f = await fixture();
+    try {
+      f.renderer.render({ ...f.source, postprocess: { ...f.source.postprocess, taa: {} } } as never);
+      const report = f.renderer.transparencyDiagnostics;
+      expect(report).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED" });
+      expect(report?.reason).toMatch(/temporal/);
+    } finally { f.dispose(); }
+  });
+
 });

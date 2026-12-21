@@ -76,7 +76,7 @@ import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShade
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
-import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
+import { weightedExtensionsSupported, weightedProgramFeaturesSupported, weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
 import { bindMaterialLobeUniforms, observeSelectiveLobes, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
@@ -584,6 +584,22 @@ export function forwardDrawReplaySafe(items: readonly RenderItem[], flags: QrFla
   const memo = createReplayProofMemo();
   for (let i = 0; i < items.length; i += 1) {
     if (!forwardBuiltinParticipantSafeMemo(items[i]!, memo)) return false;
+  }
+  return true;
+}
+
+/**
+ * Replay proof for the weighted-transparency group, which draws the same
+ * transparent items once per phase (accumulation, revealage). It is the
+ * `forwardDrawReplaySafe` proof except that the engine's pooled primitive
+ * geometry (a `Geometry` subclass whose only override is a reference-counted
+ * `dispose`, never called by a draw) is admitted, as for contact depth.
+ */
+export function forwardWeightedReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
+  if (!forwardDrawProvidersVerified(flags)) return false;
+  const memo = createReplayProofMemo();
+  for (let i = 0; i < items.length; i += 1) {
+    if (!builtinParticipantSafe(items[i]!, true, memo)) return false;
   }
   return true;
 }
@@ -1690,11 +1706,16 @@ export class ForwardPass extends BaseRenderPass {
     forwardProgramPreflights.set(this, context => this.executeItems(context, true));
   }
 
-  /** Preflight both the item contract and generated shader before any weighted draw. */
-  canDrawWeighted(device: RenderDevice): boolean {
+  /**
+   * Preflight both the item contract and generated shader before any weighted draw.
+   * `replayProven` is set by the renderer after its own frame-level replay proof
+   * (`weightedTransparencyReplaySafe`, which also masks provably inert stock
+   * features); otherwise the plain forward replay proof applies.
+   */
+  canDrawWeighted(device: RenderDevice, replayProven = false): boolean {
     const weighted = this.options.weightedTransparency;
     const flags = rendererQrFlags(device);
-    if (!weighted || !qrCoreGeneratorOn(flags) || !forwardDrawReplaySafe(this.options.items, flags)
+    if (!weighted || !qrCoreGeneratorOn(flags) || !(replayProven || forwardDrawReplaySafe(this.options.items, flags))
       || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return false;
     try {
       for (const item of this.options.items) {
@@ -1716,9 +1737,8 @@ export class ForwardPass extends BaseRenderPass {
         const features = this.programFeaturesFor(material, device, item);
         if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
           || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
-          || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
-          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE
-            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
+          || Object.values(features.maps).some((value) => value !== undefined) || !weightedExtensionsSupported(features.extensions)
+          || !weightedProgramFeaturesSupported(features.features)) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]

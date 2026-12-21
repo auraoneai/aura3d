@@ -416,3 +416,32 @@ function fallbackReason<T>(request: WeightedTransparencyRequest<T>, device: Rend
   if (request.ineligibleReason) return request.ineligibleReason;
   return undefined;
 }
+
+/**
+ * Material lobes the weighted programs accept. Only map-free emissive strength
+ * qualifies: it scales emitted radiance inside the shared lighting body, which
+ * both the GLSL and WGSL weighted variants keep. Every other lobe (clearcoat,
+ * sheen, transmission, ...) keeps the group on sorted transparency.
+ */
+export function weightedExtensionsSupported(extensions: readonly { readonly lobe: string; readonly maps?: readonly unknown[] }[]): boolean {
+  return extensions.every((extension) => (extension.lobe === "emissive-strength" || extension.lobe === "KHR_materials_emissive_strength")
+    && (extension.maps?.length ?? 0) === 0);
+}
+
+/**
+ * Program feature keys a weighted variant may carry besides its phase. They
+ * only change how a transparent fragment is shaded (sun / local shadow
+ * receive and filtering, contact-hardening, image-based lighting, the
+ * indirect-fraction tag that weighted output drops), never which pixels it
+ * covers or how it is blended, so accumulation and revealage stay exact.
+ */
+export const WEIGHTED_TRANSPARENCY_SHADING_FEATURES: ReadonlySet<string> = new Set([
+  "a3d.transparency", "prd02.shadowFilter", "prd02.ibl", "prd03.indirectFraction",
+  "a3d.shadowContactHardening", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.varianceAtlas"
+]);
+
+/** True when every extra program feature is a weighted-safe shading feature (or the native triangle tag). */
+export function weightedProgramFeaturesSupported(features: Readonly<Record<string, unknown>>): boolean {
+  return Object.keys(features).every((key) => WEIGHTED_TRANSPARENCY_SHADING_FEATURES.has(key)
+    || (key === "a3d.nativePrimitive" && features[key] === "triangles"));
+}

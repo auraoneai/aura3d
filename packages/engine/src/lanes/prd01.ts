@@ -15,7 +15,7 @@ import { registerDiagnosticsSection } from "../contracts/diagnostics.js";
 import { registerAppExtension } from "../contracts/app.js";
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage } from "../contracts/compiler.js";
 import { PRD01_DIAGNOSTIC_ONLY_FIELDS } from "../agent-api/compiler/diagnosticOnly.prd01.js";
-import { collectFrameAllocations, collectOutput, collectPrograms, collectResolution } from "./prd01/diagnostics.js";
+import { collectFrameAllocations, collectOutput, collectPrograms, collectResolution, collectTransparency } from "./prd01/diagnostics.js";
 import { createPrd01OutputSurface, disposePrd01OutputSurface } from "./prd01/outputSurface.js";
 
 // C-05 URL reader (Phase 5, §14): `?aura3d-tonemap=aces|agx` (+ `aura3d-exp=<n>`),
@@ -42,6 +42,7 @@ registerDiagnosticsSection({ id: "prd01.output", owner: "prd01", flag: "A3D_QR_C
 registerDiagnosticsSection({ id: "prd01.resolution", owner: "prd01", flag: "A3D_QR_CORE", key: "resolution", collect: collectResolution });
 registerDiagnosticsSection({ id: "prd01.programs", owner: "prd01", flag: "A3D_QR_CORE", key: "programs", collect: collectPrograms });
 registerDiagnosticsSection({ id: "prd01.frameAllocations", owner: "prd01", flag: "A3D_QR_CORE", key: "frameAllocations", collect: collectFrameAllocations });
+registerDiagnosticsSection({ id: "prd01.transparency", owner: "prd01", flag: "A3D_QR_CORE", key: "transparency", collect: collectTransparency });
 
 registerAppExtension({
   id: "prd01.output",

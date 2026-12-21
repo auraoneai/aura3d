@@ -303,6 +303,21 @@ export class AuraSceneBuilder {
   private backgroundColor: AuraColor = DEFAULT_SCENE_BACKGROUND;
   private transparency?: "sorted" | "weighted";
 
+  /**
+   * Choose how blended (alpha) surfaces combine. `"sorted"` (the default) draws
+   * transparent objects back to front. `"weighted"` uses weighted blended
+   * order-independent transparency on WebGL2 (with `EXT_float_blend`) and
+   * WebGPU: accumulation and revealage passes against the opaque depth, then a
+   * composite, so intersecting and overlapping transparent surfaces blend
+   * without popping. Eligible surfaces are untextured `material.pbr` and
+   * `material.unlit` triangles (sun/local shadows and image lighting apply);
+   * the whole group stays sorted, with a stable `WEIGHTED_TRANSPARENCY_*`
+   * code in `app.diagnostics().transparency`, when a frame uses temporal
+   * anti-aliasing or motion blur, depth of field, fog, an environment
+   * background, transmission, splats, volumes, clipping, MSAA, multi-view or
+   * an ineligible material (textured maps, vertex colours, skinning,
+   * instancing, explicit `renderOrder`).
+   */
   transparencyMode(mode: "sorted" | "weighted"): this {
     if (mode !== "sorted" && mode !== "weighted") throw new AuraRuntimeError("invalid-scene-options", "Expected sorted or weighted transparency");
     this.transparency = mode;
