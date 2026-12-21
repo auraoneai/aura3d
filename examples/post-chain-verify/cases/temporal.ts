@@ -423,7 +423,8 @@ const motionBlurObject: TemporalCase = {
     try {
       // The wheel's face: centre (0.5, 0.46), radius about 0.2 of the frame height.
       const wheelRing: Region = { x0: 0.42, y0: 0.3, x1: 0.58, y1: 0.62 };
-      const backdropStrip: Region = { x0: 0.05, y0: 0.15, x1: 0.2, y1: 0.85 };
+      // Bright and dark stripes left of the wheel, clear of its reach.
+      const backdropStrip: Region = { x0: 0.17, y0: 0.15, x1: 0.35, y1: 0.65 };
       const gSharp = sharpness(sharpFrame, wheelRing), gBlur = sharpness(blurred.frame, wheelRing);
       const bSharp = sharpness(sharpFrame, backdropStrip), bBlur = sharpness(blurred.frame, backdropStrip);
       const metrics = {
