@@ -87,7 +87,7 @@ describe("xr input rig on a facade that has not booted", () => {
       expect(xrIds(replaced.nodes.ids()).sort()).toEqual(recreated);
       expect(replaced.nodes.get("xr-input/0/grip")!.getWorldPosition()).toEqual([2, 0, 0]);
       expect(disposedRig.nodes.ids()).toEqual(["mine"]);
-      expect(removed.nodes.ids().sort()).toEqual(["hand", "keep"]);
+      expect([...removed.nodes.ids()].sort()).toEqual(["hand", "keep"]);
     } finally {
       for (const app of apps) app.dispose();
     }
