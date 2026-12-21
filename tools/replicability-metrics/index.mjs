@@ -188,7 +188,10 @@ export const CONSTANT_CATEGORIES = Object.freeze({
     // Evidence-only fixed grid framing blend: an authored composition choice
     // used to keep the player and opponent readable in the deterministic
     // review frame, in the same category as the route's chase FOV.
-    "VISUAL_CAPTURE_GRID_FOCUS_BLEND"
+    "VISUAL_CAPTURE_GRID_FOCUS_BLEND",
+    // Blockfall Reactor (6.4.2): attract-mode bot cadence and fixed sim tick, shockwave/hard-drop streak durations
+    // and the cabinet housing depth are authored game-feel and composition choices, not asset dimensions.
+    "BOT_INTERVAL_FRAMES", "TICK_HZ", "SHOCKWAVE_S", "STREAK_MS", "HOUSING_Z"
   ],
   /**
    * 2: Reusable genre defaults. Belong in a shared preset.
