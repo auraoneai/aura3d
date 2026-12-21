@@ -167,74 +167,321 @@ const DEFAULT_MPM_BOUNDS: MlsMpmBounds = Object.freeze({
   max: [2, 4, 2] as const
 });
 
+const GPU_BUFFER_USAGE_MAP_READ = 0x0001;
 const GPU_BUFFER_USAGE_STORAGE = 0x0080;
 const GPU_BUFFER_USAGE_UNIFORM = 0x0040;
 const GPU_BUFFER_USAGE_COPY_DST = 0x0008;
 const GPU_BUFFER_USAGE_COPY_SRC = 0x0004;
+const GPU_MAP_MODE_READ = 0x0001;
+const GPU_SHADER_STAGE_COMPUTE = 0x4;
+
+/** Byte size of the `MpmUniforms` block in `MLS_MPM_WGSL` (9 x vec4). */
+export const MLS_MPM_UNIFORM_BYTES = 144;
+/** Compute entry points in `MLS_MPM_WGSL`, dispatched in this order once per substep. */
+export const MLS_MPM_ENTRY_POINTS = ["clear_grid", "p2g_scatter", "grid_update", "g2p_gather"] as const;
+/** Bytes read back per particle: `posMass` (vec4) + `velJp` (vec4). */
+export const MLS_MPM_READBACK_BYTES_PER_PARTICLE = 32;
+/**
+ * Largest per-cell momentum (in units of the heaviest particle's mass times m/s) the i32 fixed-point
+ * grid can hold; sets `fixedPointScale = 2^31 / (maxParticleMass * MLS_MPM_FIXED_POINT_HEADROOM)`.
+ */
+const MLS_MPM_FIXED_POINT_HEADROOM = 20_000;
+
+/** Budget accepted by `MlsMpmSolver.setSolverBudget`. */
+export interface MlsMpmSolverBudget {
+  /** Substeps per `step()` on either backend, integer in [1, 64]. */
+  readonly substeps?: number;
+  /** CPU-path particle cap, integer in [1, `maxParticles`]. Ignored on the WebGPU path. */
+  readonly particleCap?: number;
+}
+
+interface MlsMpmGpuResources {
+  readonly device: WebGpuComputeDeviceLike;
+  readonly capacity: number;
+  readonly pipelines: readonly unknown[];
+  readonly bindGroup: unknown;
+  readonly uniformBuf: WebGpuComputeBufferLike;
+  readonly posMassBuf: WebGpuComputeBufferLike;
+  readonly velJpBuf: WebGpuComputeBufferLike;
+  readonly affineBuf: WebGpuComputeBufferLike;
+  readonly deformBuf: WebGpuComputeBufferLike;
+  readonly gridAtomicBuf: WebGpuComputeBufferLike;
+  readonly gridVelBuf: WebGpuComputeBufferLike;
+  readonly stagingBuf: WebGpuComputeBufferLike;
+  readonly uniformBytes: ArrayBuffer;
+  readonly uniformF32: Float32Array;
+  readonly uniformU32: Uint32Array;
+  /** Reused upload scratch (12 floats per particle, the widest per-particle record). */
+  readonly uploadScratch: Float32Array;
+  validateNextSubmit: boolean;
+}
+
+function missingMpmDeviceApis(device: WebGpuComputeDeviceLike | null | undefined): string[] {
+  if (!device || typeof device !== "object") return ["a device object"];
+  const missing: string[] = [];
+  const required = [
+    "createShaderModule",
+    "createComputePipeline",
+    "createBindGroupLayout",
+    "createPipelineLayout",
+    "createBindGroup",
+    "createBuffer",
+    "createCommandEncoder"
+  ] as const;
+  for (const name of required) {
+    if (typeof (device as unknown as Record<string, unknown>)[name] !== "function") missing.push(name);
+  }
+  if (!device.queue || typeof device.queue.writeBuffer !== "function" || typeof device.queue.submit !== "function") {
+    missing.push("queue.writeBuffer/queue.submit");
+  }
+  return missing;
+}
+
+function discardMpmErrorScope(device: WebGpuComputeDeviceLike): void {
+  try {
+    const popped = device.popErrorScope?.();
+    if (popped && typeof popped.then === "function") popped.then(() => {}, () => {});
+  } catch {
+    // The scope stack is already unbalanced; nothing more to do.
+  }
+}
+
+function describeMpmError(error: unknown): string {
+  if (error instanceof Error) return error.message || error.name;
+  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
+  return String(error);
+}
 
 /* ========================================================================= */
 /* 1. Native WebGPU WGSL 100k-Particle MLS-MPM Compute Kernels               */
 /* ========================================================================= */
 
 /**
- * Native WebGPU WGSL compute shader suite for 100k-particle MLS-MPM continuum simulation:
- *  - `clear_grid`: resets fixed-point atomic mass/momentum grid nodes
- *  - `p2g_scatter`: evaluates constitutive stress (Cam-Clay snow, Drucker-Prager sand,
- *    Neo-Hookean jelly, Herschel-Bulkley ink/mud) + quadratic B-spline APIC momentum scatter
- *  - `grid_update`: converts fixed-point grid momentum to velocity, integrates gravity & boundaries
- *  - `g2p_gather`: gathers quadratic B-spline grid velocity, updates APIC `C`, deformation `F`,
- *    plasticity `Jp`, and advects positions strictly within domain bounds
+ * Native WebGPU WGSL compute shader suite for MLS-MPM continuum simulation. It is a line-by-line port
+ * of the CPU reference step in `MlsMpmSolver` (same quadratic B-spline weights, same Jacobi SVD, same
+ * constitutive models, clamps, stress cap, boundary rules and position containment), in f32 with
+ * fixed-point i32 atomics for the scatter. Four entry points run once per substep, in order:
+ *  - `clear_grid`: zeroes the fixed-point atomic grid (momentum xyz + mass per cell) and grid velocities
+ *  - `p2g_scatter`: updates `F` / `Jp` and evaluates the material's Kirchhoff stress (Cam-Clay snow,
+ *    Drucker-Prager sand, Neo-Hookean jelly, Tait + Herschel-Bulkley ink/mud), caps it, then scatters
+ *    APIC momentum and mass with `atomicAdd`
+ *  - `grid_update`: momentum / mass -> velocity, gravity, wall handling per `boundaryMode`
+ *    (0 = sticky, 1 = slip, 2 = separate) with ground friction for snow, sand and mud
+ *  - `g2p_gather`: gathers velocity and the APIC affine matrix `C`, advects and contains positions
+ *
+ * Bindings (group 0): 0 uniform `MpmUniforms` (144 bytes), 1 `posMass` (xyz, mass), 2 `velJp`
+ * (xyz, Jp), 3 `affineRows` (3 row vec4s of `C` per particle), 4 `deformRows` (3 row vec4s of `F`),
+ * 5 `gridAtomic` (4 i32 per cell), 6 `gridVel` (xyz velocity, w mass). Every storage binding is
+ * `read_write`. `posMass` and `velJp` are the only buffers read back to the CPU.
  */
 export const MLS_MPM_WGSL = /* wgsl */ `
 struct MpmUniforms {
-  boundsMin: vec4<f32>,      // xyz = min, w = dx
-  boundsMax: vec4<f32>,      // xyz = max, w = invDx
-  gravity: vec4<f32>,        // xyz = gravity, w = dt
-  gridDims: vec4<u32>,       // x = nx, y = ny, z = nz, w = particleCount
-  materialParams0: vec4<f32>,// x = mu0, y = lambda0, z = hardening, w = bulkModulus
-  materialParams1: vec4<f32>,// x = thetaC, y = thetaS, z = yieldStress, w = consistency
-  materialParams2: vec4<f32>,// x = flowIndex, y = alphaDp, z = fixedPointScale, w = restVol
-  flags: vec4<u32>,          // x = materialId (0..4), y = boundaryMode (0=sticky,1=slip,2=separate)
+  boundsMin: vec4<f32>,  // xyz = domain min, w = dx
+  boundsMax: vec4<f32>,  // xyz = domain max, w = invDx
+  gravity: vec4<f32>,    // xyz = gravity, w = substep dt
+  gridDims: vec4<u32>,   // x = nx, y = ny, z = nz, w = active particle count
+  material0: vec4<f32>,  // x = mu0, y = lambda0, z = hardening, w = bulkModulus
+  material1: vec4<f32>,  // x = criticalCompression, y = criticalStretch, z = yieldStress, w = consistency
+  material2: vec4<f32>,  // x = flowIndex, y = alphaDp, z = fixedPointScale, w = restVol
+  step0: vec4<f32>,      // x = forceCoeff, y = max Herschel-Bulkley viscosity, z = wallMargin, w = posEps
+  flags: vec4<u32>,      // x = materialId (0 snow, 1 sand, 2 jelly, 3 ink, 4 mud), y = boundaryMode
 };
 
-struct MpmParticle {
-  posMass: vec4<f32>,        // xyz = pos, w = mass
-  velJp: vec4<f32>,          // xyz = vel, w = Jp
-  cCol0: vec4<f32>,          // APIC affine matrix C columns
-  cCol1: vec4<f32>,
-  cCol2: vec4<f32>,
-  fCol0: vec4<f32>,          // Deformation gradient F columns
-  fCol1: vec4<f32>,
-  fCol2: vec4<f32>,
-};
-
-struct MpmGridCellAtomic {
-  mx: atomic<i32>,
-  my: atomic<i32>,
-  mz: atomic<i32>,
-  mass: atomic<i32>,
+struct Svd3 {
+  U: array<f32, 9>,
+  V: array<f32, 9>,
+  s: vec3<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: MpmUniforms;
-@group(0) @binding(1) var<storage, read_write> particles: array<MpmParticle>;
-@group(0) @binding(2) var<storage, read_write> gridAtomic: array<MpmGridCellAtomic>;
-@group(0) @binding(3) var<storage, read_write> gridVelMass: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> posMass: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read_write> velJp: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read_write> affineRows: array<vec4<f32>>;
+@group(0) @binding(4) var<storage, read_write> deformRows: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read_write> gridAtomic: array<atomic<i32>>;
+@group(0) @binding(6) var<storage, read_write> gridVel: array<vec4<f32>>;
 
-fn grid_index(ix: u32, iy: u32, iz: u32) -> u32 {
+fn bspline_weights(f: f32) -> vec3<f32> {
+  return vec3<f32>(0.5 * (1.5 - f) * (1.5 - f), 0.75 - (f - 1.0) * (f - 1.0), 0.5 * (f - 0.5) * (f - 0.5));
+}
+
+// Cyclic Jacobi SVD of a row-major 3x3 F (same algorithm as the CPU svd3x3).
+fn svd3(Fin: array<f32, 9>) -> Svd3 {
+  var F = Fin;
+  var S: array<f32, 9>;
+  S[0] = F[0] * F[0] + F[3] * F[3] + F[6] * F[6];
+  S[1] = F[0] * F[1] + F[3] * F[4] + F[6] * F[7];
+  S[2] = F[0] * F[2] + F[3] * F[5] + F[6] * F[8];
+  S[3] = S[1];
+  S[4] = F[1] * F[1] + F[4] * F[4] + F[7] * F[7];
+  S[5] = F[1] * F[2] + F[4] * F[5] + F[7] * F[8];
+  S[6] = S[2];
+  S[7] = S[5];
+  S[8] = F[2] * F[2] + F[5] * F[5] + F[8] * F[8];
+  var V = array<f32, 9>(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+
+  for (var sweep = 0u; sweep < 6u; sweep = sweep + 1u) {
+    for (var pair = 0u; pair < 3u; pair = pair + 1u) {
+      var p = 0u;
+      var q = 1u;
+      if (pair == 1u) {
+        q = 2u;
+      } else if (pair == 2u) {
+        p = 1u;
+        q = 2u;
+      }
+      let spq = S[p * 3u + q];
+      if (abs(spq) < 1e-12) {
+        continue;
+      }
+      let spp = S[p * 3u + p];
+      let sqq = S[q * 3u + q];
+      let tau = (sqq - spp) / (2.0 * spq);
+      var t: f32;
+      if (tau >= 0.0) {
+        t = 1.0 / (tau + sqrt(1.0 + tau * tau));
+      } else {
+        t = -1.0 / (-tau + sqrt(1.0 + tau * tau));
+      }
+      let c = 1.0 / sqrt(1.0 + t * t);
+      let s = t * c;
+      for (var r = 0u; r < 3u; r = r + 1u) {
+        if (r == p || r == q) {
+          continue;
+        }
+        let srp = S[r * 3u + p];
+        let srq = S[r * 3u + q];
+        let np = c * srp - s * srq;
+        let nq = s * srp + c * srq;
+        S[r * 3u + p] = np;
+        S[p * 3u + r] = np;
+        S[r * 3u + q] = nq;
+        S[q * 3u + r] = nq;
+      }
+      S[p * 3u + p] = c * c * spp - 2.0 * s * c * spq + s * s * sqq;
+      S[q * 3u + q] = s * s * spp + 2.0 * s * c * spq + c * c * sqq;
+      S[p * 3u + q] = 0.0;
+      S[q * 3u + p] = 0.0;
+      for (var r = 0u; r < 3u; r = r + 1u) {
+        let vrp = V[r * 3u + p];
+        let vrq = V[r * 3u + q];
+        V[r * 3u + p] = c * vrp - s * vrq;
+        V[r * 3u + q] = s * vrp + c * vrq;
+      }
+    }
+  }
+
+  let detV = V[0] * (V[4] * V[8] - V[5] * V[7]) - V[1] * (V[3] * V[8] - V[5] * V[6]) + V[2] * (V[3] * V[7] - V[4] * V[6]);
+  if (detV < 0.0) {
+    V[2] = -V[2];
+    V[5] = -V[5];
+    V[8] = -V[8];
+  }
+
+  // M = F * V
+  var M: array<f32, 9>;
+  for (var r = 0u; r < 3u; r = r + 1u) {
+    let r3 = r * 3u;
+    let fr0 = F[r3];
+    let fr1 = F[r3 + 1u];
+    let fr2 = F[r3 + 2u];
+    M[r3] = fr0 * V[0] + fr1 * V[3] + fr2 * V[6];
+    M[r3 + 1u] = fr0 * V[1] + fr1 * V[4] + fr2 * V[7];
+    M[r3 + 2u] = fr0 * V[2] + fr1 * V[5] + fr2 * V[8];
+  }
+
+  let n0 = length(vec3<f32>(M[0], M[3], M[6]));
+  let n1 = length(vec3<f32>(M[1], M[4], M[7]));
+  let n2 = length(vec3<f32>(M[2], M[5], M[8]));
+  var U: array<f32, 9>;
+  if (n0 > 1e-8) {
+    U[0] = M[0] / n0;
+    U[3] = M[3] / n0;
+    U[6] = M[6] / n0;
+  } else {
+    U[0] = 1.0;
+    U[3] = 0.0;
+    U[6] = 0.0;
+  }
+
+  var refX = 0.0;
+  var refY = 1.0;
+  if (abs(U[0]) < 0.9) {
+    refX = 1.0;
+    refY = 0.0;
+  }
+  var needFallback = true;
+  if (n1 > 1e-8) {
+    let d01 = U[0] * M[1] + U[3] * M[4] + U[6] * M[7];
+    let u1v = vec3<f32>(M[1] - d01 * U[0], M[4] - d01 * U[3], M[7] - d01 * U[6]);
+    let l1 = length(u1v);
+    if (l1 > 1e-8) {
+      U[1] = u1v.x / l1;
+      U[4] = u1v.y / l1;
+      U[7] = u1v.z / l1;
+      needFallback = false;
+    }
+  }
+  if (needFallback) {
+    // cross(U col 0, ref) with ref = (refX, refY, 0)
+    let fb = vec3<f32>(-U[6] * refY, U[6] * refX, U[0] * refY - U[3] * refX);
+    var rl = length(fb);
+    if (rl == 0.0) {
+      rl = 1.0;
+    }
+    U[1] = fb.x / rl;
+    U[4] = fb.y / rl;
+    U[7] = fb.z / rl;
+  }
+
+  // Third column = col0 x col1 so det(U) = +1
+  U[2] = U[3] * U[7] - U[6] * U[4];
+  U[5] = U[6] * U[1] - U[0] * U[7];
+  U[8] = U[0] * U[4] - U[3] * U[1];
+
+  var sig = vec3<f32>(0.0);
+  if (n0 > 1e-8) {
+    sig.x = M[0] * U[0] + M[3] * U[3] + M[6] * U[6];
+  }
+  if (n1 > 1e-8) {
+    sig.y = M[1] * U[1] + M[4] * U[4] + M[7] * U[7];
+  }
+  if (n2 > 1e-8) {
+    sig.z = M[2] * U[2] + M[5] * U[5] + M[8] * U[8];
+  }
+  return Svd3(U, V, sig);
+}
+
+// F = U * diag(s) * V^T (row-major)
+fn svd_reconstruct(Uin: array<f32, 9>, s: vec3<f32>, Vin: array<f32, 9>) -> array<f32, 9> {
+  var U = Uin;
+  var V = Vin;
+  var F: array<f32, 9>;
+  for (var r = 0u; r < 3u; r = r + 1u) {
+    let u0 = U[r * 3u] * s.x;
+    let u1 = U[r * 3u + 1u] * s.y;
+    let u2 = U[r * 3u + 2u] * s.z;
+    for (var c = 0u; c < 3u; c = c + 1u) {
+      F[r * 3u + c] = u0 * V[c * 3u] + u1 * V[c * 3u + 1u] + u2 * V[c * 3u + 2u];
+    }
+  }
+  return F;
+}
+
+// tau = U * diag(d) * U^T (row-major)
+fn rotate_diag(Uin: array<f32, 9>, d: vec3<f32>) -> array<f32, 9> {
+  var U = Uin;
+  var T: array<f32, 9>;
+  for (var r = 0u; r < 3u; r = r + 1u) {
+    for (var c = 0u; c < 3u; c = c + 1u) {
+      T[r * 3u + c] = U[r * 3u] * d.x * U[c * 3u] + U[r * 3u + 1u] * d.y * U[c * 3u + 1u] + U[r * 3u + 2u] * d.z * U[c * 3u + 2u];
+    }
+  }
+  return T;
+}
+
+fn cell_index(ix: u32, iy: u32, iz: u32) -> u32 {
   return ix + iy * u.gridDims.x + iz * u.gridDims.x * u.gridDims.y;
-}
-
-fn mat3_det(m: mat3x3<f32>) -> f32 {
-  return dot(m[0], cross(m[1], m[2]));
-}
-
-fn mat3_inv_transpose(m: mat3x3<f32>) -> mat3x3<f32> {
-  let c0 = cross(m[1], m[2]);
-  let c1 = cross(m[2], m[0]);
-  let c2 = cross(m[0], m[1]);
-  let det = max(abs(dot(m[0], c0)), 1e-5) * sign(dot(m[0], c0) + 1e-8);
-  let invDet = 1.0 / det;
-  return mat3x3<f32>(c0 * invDet, c1 * invDet, c2 * invDet);
 }
 
 @compute @workgroup_size(64)
@@ -244,116 +491,185 @@ fn clear_grid(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (idx >= total) {
     return;
   }
-  atomicStore(&gridAtomic[idx].mx, 0);
-  atomicStore(&gridAtomic[idx].my, 0);
-  atomicStore(&gridAtomic[idx].mz, 0);
-  atomicStore(&gridAtomic[idx].mass, 0);
-  gridVelMass[idx] = vec4<f32>(0.0);
+  atomicStore(&gridAtomic[idx * 4u], 0);
+  atomicStore(&gridAtomic[idx * 4u + 1u], 0);
+  atomicStore(&gridAtomic[idx * 4u + 2u], 0);
+  atomicStore(&gridAtomic[idx * 4u + 3u], 0);
+  gridVel[idx] = vec4<f32>(0.0);
 }
 
 @compute @workgroup_size(64)
 fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let pIdx = gid.x;
-  if (pIdx >= u.gridDims.w) {
+  let i = gid.x;
+  if (i >= u.gridDims.w) {
     return;
   }
-  var p = particles[pIdx];
-  let pos = p.posMass.xyz;
-  let mass = p.posMass.w;
-  let vel = p.velJp.xyz;
-  var Jp = p.velJp.w;
+  let pmv = posMass[i];
+  let vj = velJp[i];
+  let pos = pmv.xyz;
+  let pm = pmv.w;
+  let vel = vj.xyz;
+  var jp = vj.w;
   let dx = u.boundsMin.w;
   let invDx = u.boundsMax.w;
-  let dt = u.gravity.w;
-
-  let C = mat3x3<f32>(p.cCol0.xyz, p.cCol1.xyz, p.cCol2.xyz);
-  let ident = mat3x3<f32>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0));
-  var F = (ident + dt * C) * mat3x3<f32>(p.fCol0.xyz, p.fCol1.xyz, p.fCol2.xyz);
-
+  let subDt = u.gravity.w;
+  let mu0 = u.material0.x;
+  let lam0 = u.material0.y;
   let matId = u.flags.x;
-  let mu0 = u.materialParams0.x;
-  let lam0 = u.materialParams0.y;
-  var stress = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+
+  let cr0 = affineRows[i * 3u].xyz;
+  let cr1 = affineRows[i * 3u + 1u].xyz;
+  let cr2 = affineRows[i * 3u + 2u].xyz;
+  var C = array<f32, 9>(cr0.x, cr0.y, cr0.z, cr1.x, cr1.y, cr1.z, cr2.x, cr2.y, cr2.z);
+  var stress: array<f32, 9>;
 
   if (matId == 3u || matId == 4u) {
-    // Ink & Mud: Weakly compressible Tait pressure + Herschel-Bulkley viscoplasticity
-    let J = clamp(Jp * (1.0 + dt * (C[0].x + C[1].y + C[2].z)), 0.5, 2.0);
-    Jp = J;
-    let pressure = u.materialParams0.w * (pow(1.0 / J, 3.0) - 1.0);
-    let D = 0.5 * (C + transpose(C));
-    let trD = (D[0].x + D[1].y + D[2].z) / 3.0;
-    let Ddev = D - trD * ident;
-    let gammaDot = sqrt(max(1e-6, 2.0 * (dot(Ddev[0], Ddev[0]) + dot(Ddev[1], Ddev[1]) + dot(Ddev[2], Ddev[2]))));
-    let muEff = clamp(
-      u.materialParams1.z / gammaDot + u.materialParams1.w * pow(gammaDot, u.materialParams2.x - 1.0),
-      0.01,
-      25.0
+    // Ink & mud: weakly compressible Tait pressure + regularized Herschel-Bulkley viscosity
+    let divV = C[0] + C[4] + C[8];
+    let J = clamp(jp * (1.0 + subDt * divV), 0.55, 1.8);
+    jp = J;
+    let invJ = 1.0 / J;
+    let pressure = u.material0.w * (invJ * invJ * invJ - 1.0);
+    let d01 = 0.5 * (C[1] + C[3]);
+    let d02 = 0.5 * (C[2] + C[6]);
+    let d12 = 0.5 * (C[5] + C[7]);
+    let trD3 = (C[0] + C[4] + C[8]) / 3.0;
+    let dev00 = C[0] - trD3;
+    let dev11 = C[4] - trD3;
+    let dev22 = C[8] - trD3;
+    let frobSq = dev00 * dev00 + dev11 * dev11 + dev22 * dev22 + 2.0 * (d01 * d01 + d02 * d02 + d12 * d12);
+    let gammaDot = sqrt(max(1e-6, 2.0 * frobSq));
+    let muEff = min(u.material1.z / gammaDot + u.material1.w * pow(gammaDot, u.material2.x - 1.0), u.step0.y);
+    let twoMu = 2.0 * muEff;
+    stress = array<f32, 9>(
+      -pressure + twoMu * dev00, twoMu * d01, twoMu * d02,
+      twoMu * d01, -pressure + twoMu * dev11, twoMu * d12,
+      twoMu * d02, twoMu * d12, -pressure + twoMu * dev22
     );
-    stress = -pressure * ident + (2.0 * muEff) * Ddev;
   } else {
-    // Snow (0), Sand (1), Jelly (2): Neo-Hookean / elastoplastic stress tensor
-    let J = clamp(mat3_det(F), 0.25, 3.5);
-    var mu = mu0;
-    var lam = lam0;
-    if (matId == 0u) {
-      let harden = clamp(exp(u.materialParams0.z * (1.0 - Jp)), 0.15, 16.0);
-      mu = mu0 * harden;
-      lam = lam0 * harden;
-    } else if (matId == 1u) {
-      // Drucker-Prager volumetric tension clamp (sand cannot sustain tension)
-      if (J > 1.0) {
-        lam = 0.0;
-        mu = mu0 * 0.2;
+    // Snow, sand, jelly: F_new = (I + subDt * C) * F, then SVD-based plasticity / hyperelasticity
+    let fr0 = deformRows[i * 3u].xyz;
+    let fr1 = deformRows[i * 3u + 1u].xyz;
+    let fr2 = deformRows[i * 3u + 2u].xyz;
+    var Fo = array<f32, 9>(fr0.x, fr0.y, fr0.z, fr1.x, fr1.y, fr1.z, fr2.x, fr2.y, fr2.z);
+    var F: array<f32, 9>;
+    for (var r = 0u; r < 3u; r = r + 1u) {
+      for (var c = 0u; c < 3u; c = c + 1u) {
+        var acc = 0.0;
+        for (var k = 0u; k < 3u; k = k + 1u) {
+          var a = subDt * C[r * 3u + k];
+          if (r == k) {
+            a = a + 1.0;
+          }
+          acc = acc + a * Fo[k * 3u + c];
+        }
+        F[r * 3u + c] = acc;
       }
     }
-    let fInvT = mat3_inv_transpose(F);
-    let P = mu * (F - fInvT) + (lam * log(J)) * fInvT;
-    stress = P * transpose(F);
+    let svd = svd3(F);
+    var s = svd.s;
+    var d: vec3<f32>;
+    if (matId == 0u) {
+      let lo = 1.0 - u.material1.x;
+      let hi = 1.0 + u.material1.y;
+      let old = max(s, vec3<f32>(0.1));
+      s = clamp(old, vec3<f32>(lo), vec3<f32>(hi));
+      let jpRatio = (old.x * old.y * old.z) / (s.x * s.y * s.z);
+      jp = clamp(jp * jpRatio, 0.2, 5.0);
+      let harden = clamp(exp(u.material0.z * (1.0 - jp)), 0.15, 14.0);
+      let mu = mu0 * harden;
+      let lam = lam0 * harden;
+      let J = s.x * s.y * s.z;
+      d = 2.0 * mu * (s - vec3<f32>(1.0)) * s + vec3<f32>(lam * (J - 1.0) * J);
+    } else if (matId == 1u) {
+      var e = log(clamp(s, vec3<f32>(0.15), vec3<f32>(3.0)));
+      let tr = e.x + e.y + e.z;
+      if (tr > 0.0) {
+        e = vec3<f32>(0.0);
+      } else {
+        let h = e - vec3<f32>(tr / 3.0);
+        let hNorm = length(h);
+        let deltaGamma = hNorm + ((3.0 * lam0 + 2.0 * mu0) / (2.0 * mu0)) * tr * u.material2.y;
+        if (deltaGamma > 0.0 && hNorm > 1e-8) {
+          e = e - h * (deltaGamma / hNorm);
+        }
+      }
+      s = exp(e);
+      jp = s.x * s.y * s.z;
+      let trProj = e.x + e.y + e.z;
+      d = 2.0 * mu0 * e + vec3<f32>(lam0 * trProj);
+    } else {
+      s = clamp(s, vec3<f32>(0.25), vec3<f32>(3.0));
+      let J = s.x * s.y * s.z;
+      jp = J;
+      let logJ = log(max(1e-4, J));
+      d = mu0 * (s * s - vec3<f32>(1.0)) + vec3<f32>(lam0 * logJ);
+    }
+    F = svd_reconstruct(svd.U, s, svd.V);
+    stress = rotate_diag(svd.U, d);
+    deformRows[i * 3u] = vec4<f32>(F[0], F[1], F[2], 0.0);
+    deformRows[i * 3u + 1u] = vec4<f32>(F[3], F[4], F[5], 0.0);
+    deformRows[i * 3u + 2u] = vec4<f32>(F[6], F[7], F[8], 0.0);
+  }
+  velJp[i] = vec4<f32>(vel, jp);
+
+  // Uniform stress cap (CFL safety) and affine momentum matrix Q = forceCoeff * stress + m * C
+  let forceCoeff = u.step0.x;
+  var maxAbsS = 0.0;
+  for (var k = 0u; k < 9u; k = k + 1u) {
+    maxAbsS = max(maxAbsS, abs(stress[k]));
+  }
+  let stressLimit = (0.4 * pm) / max(abs(forceCoeff) * dx, 1e-8);
+  var sScale = 1.0;
+  if (maxAbsS > stressLimit) {
+    sScale = stressLimit / maxAbsS;
+  }
+  var Q: array<f32, 9>;
+  for (var k = 0u; k < 9u; k = k + 1u) {
+    Q[k] = forceCoeff * stress[k] * sScale + pm * C[k];
   }
 
-  p.velJp.w = Jp;
-  p.fCol0 = vec4<f32>(F[0], 0.0);
-  p.fCol1 = vec4<f32>(F[1], 0.0);
-  p.fCol2 = vec4<f32>(F[2], 0.0);
-  particles[pIdx] = p;
+  let gp = (pos - u.boundsMin.xyz) * invDx + vec3<f32>(1.5);
+  let baseF = floor(gp - vec3<f32>(0.5));
+  let fx = gp - baseF;
+  let base = vec3<i32>(baseF);
+  let wx = bspline_weights(fx.x);
+  let wy = bspline_weights(fx.y);
+  let wz = bspline_weights(fx.z);
+  let mv = pm * vel;
+  let fpScale = u.material2.z;
+  let nx = i32(u.gridDims.x);
+  let ny = i32(u.gridDims.y);
+  let nz = i32(u.gridDims.z);
 
-  let forceCoeff = -dt * u.materialParams2.w * 4.0 * invDx * invDx;
-  let affine = forceCoeff * stress + mass * C;
-
-  let gridPos = (pos - u.boundsMin.xyz) * invDx + vec3<f32>(1.5);
-  let base = vec3<i32>(floor(gridPos - vec3<f32>(0.5)));
-  let fx = gridPos - vec3<f32>(base);
-
-  var wx: array<f32, 3>;
-  wx[0] = 0.5 * (1.5 - fx.x) * (1.5 - fx.x);
-  wx[1] = 0.75 - (fx.x - 1.0) * (fx.x - 1.0);
-  wx[2] = 0.5 * (fx.x - 0.5) * (fx.x - 0.5);
-
-  var wy: array<f32, 3>;
-  wy[0] = 0.5 * (1.5 - fx.y) * (1.5 - fx.y);
-  wy[1] = 0.75 - (fx.y - 1.0) * (fx.y - 1.0);
-  wy[2] = 0.5 * (fx.y - 0.5) * (fx.y - 0.5);
-
-  var wz: array<f32, 3>;
-  wz[0] = 0.5 * (1.5 - fx.z) * (1.5 - fx.z);
-  wz[1] = 0.75 - (fx.z - 1.0) * (fx.z - 1.0);
-  wz[2] = 0.5 * (fx.z - 0.5) * (fx.z - 0.5);
-
-  let fpScale = u.materialParams2.z;
-  for (var gz: i32 = 0; gz < 3; gz = gz + 1) {
-    let iz = u32(clamp(base.z + gz, 0, i32(u.gridDims.z) - 1));
-    for (var gy: i32 = 0; gy < 3; gy = gy + 1) {
-      let iy = u32(clamp(base.y + gy, 0, i32(u.gridDims.y) - 1));
-      for (var gx: i32 = 0; gx < 3; gx = gx + 1) {
-        let ix = u32(clamp(base.x + gx, 0, i32(u.gridDims.x) - 1));
-        let weight = wx[gx] * wy[gy] * wz[gz];
-        let dpos = (vec3<f32>(f32(gx), f32(gy), f32(gz)) - fx) * dx;
-        let mom = weight * (mass * vel + affine * dpos);
-        let cellIdx = grid_index(ix, iy, iz);
-        atomicAdd(&gridAtomic[cellIdx].mx, i32(round(mom.x * fpScale)));
-        atomicAdd(&gridAtomic[cellIdx].my, i32(round(mom.y * fpScale)));
-        atomicAdd(&gridAtomic[cellIdx].mz, i32(round(mom.z * fpScale)));
-        atomicAdd(&gridAtomic[cellIdx].mass, i32(round(weight * mass * fpScale)));
+  for (var oz = 0; oz < 3; oz = oz + 1) {
+    let iz = base.z + oz;
+    if (iz < 0 || iz >= nz) {
+      continue;
+    }
+    let dz = (f32(oz) - fx.z) * dx;
+    for (var oy = 0; oy < 3; oy = oy + 1) {
+      let iy = base.y + oy;
+      if (iy < 0 || iy >= ny) {
+        continue;
+      }
+      let dy = (f32(oy) - fx.y) * dx;
+      let wyz = wy[oy] * wz[oz];
+      for (var ox = 0; ox < 3; ox = ox + 1) {
+        let ix = base.x + ox;
+        if (ix < 0 || ix >= nx) {
+          continue;
+        }
+        let dpx = (f32(ox) - fx.x) * dx;
+        let w = wx[ox] * wyz;
+        let cell = cell_index(u32(ix), u32(iy), u32(iz)) * 4u;
+        let momX = w * (mv.x + Q[0] * dpx + Q[1] * dy + Q[2] * dz);
+        let momY = w * (mv.y + Q[3] * dpx + Q[4] * dy + Q[5] * dz);
+        let momZ = w * (mv.z + Q[6] * dpx + Q[7] * dy + Q[8] * dz);
+        atomicAdd(&gridAtomic[cell], i32(round(momX * fpScale)));
+        atomicAdd(&gridAtomic[cell + 1u], i32(round(momY * fpScale)));
+        atomicAdd(&gridAtomic[cell + 2u], i32(round(momZ * fpScale)));
+        atomicAdd(&gridAtomic[cell + 3u], i32(round(w * pm * fpScale)));
       }
     }
   }
@@ -361,111 +677,139 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 @compute @workgroup_size(64)
 fn grid_update(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let total = u.gridDims.x * u.gridDims.y * u.gridDims.z;
+  let nx = u.gridDims.x;
+  let ny = u.gridDims.y;
+  let total = nx * ny * u.gridDims.z;
   let idx = gid.x;
   if (idx >= total) {
     return;
   }
-  let invFp = 1.0 / u.materialParams2.z;
-  let m = f32(atomicLoad(&gridAtomic[idx].mass)) * invFp;
-  if (m <= 1e-8) {
-    gridVelMass[idx] = vec4<f32>(0.0);
+  let mi = atomicLoad(&gridAtomic[idx * 4u + 3u]);
+  if (mi <= 0) {
+    gridVel[idx] = vec4<f32>(0.0);
     return;
   }
+  let invM = 1.0 / f32(mi);
+  let subDt = u.gravity.w;
   var v = vec3<f32>(
-    f32(atomicLoad(&gridAtomic[idx].mx)) * invFp,
-    f32(atomicLoad(&gridAtomic[idx].my)) * invFp,
-    f32(atomicLoad(&gridAtomic[idx].mz)) * invFp
-  ) / m;
+    f32(atomicLoad(&gridAtomic[idx * 4u])),
+    f32(atomicLoad(&gridAtomic[idx * 4u + 1u])),
+    f32(atomicLoad(&gridAtomic[idx * 4u + 2u]))
+  ) * invM + u.gravity.xyz * subDt;
 
-  v = v + u.gravity.xyz * u.gravity.w;
-
-  let nx = u.gridDims.x;
-  let ny = u.gridDims.y;
   let iz = idx / (nx * ny);
   let rem = idx - iz * nx * ny;
   let iy = rem / nx;
   let ix = rem - iy * nx;
-
   let dx = u.boundsMin.w;
-  let cellWorld = u.boundsMin.xyz + (vec3<f32>(f32(ix), f32(iy), f32(iz)) - vec3<f32>(1.5)) * dx;
-  let margin = dx * 0.25;
+  let cell = u.boundsMin.xyz + (vec3<f32>(f32(ix), f32(iy), f32(iz)) - vec3<f32>(1.5)) * dx;
+  let margin = u.step0.z;
+  let lo = u.boundsMin.xyz + vec3<f32>(margin);
+  let hi = u.boundsMax.xyz - vec3<f32>(margin);
+  let hitX = (cell.x <= lo.x && v.x < 0.0) || (cell.x >= hi.x && v.x > 0.0);
+  let hitY = (cell.y <= lo.y && v.y < 0.0) || (cell.y >= hi.y && v.y > 0.0);
+  let hitZ = (cell.z <= lo.z && v.z < 0.0) || (cell.z >= hi.z && v.z > 0.0);
 
-  if ((cellWorld.x <= u.boundsMin.x + margin && v.x < 0.0) || (cellWorld.x >= u.boundsMax.x - margin && v.x > 0.0)) {
-    v.x = 0.0;
+  if (u.flags.y == 0u) {
+    if (hitX || hitY || hitZ) {
+      v = vec3<f32>(0.0);
+    }
+  } else {
+    if (hitX) {
+      v.x = 0.0;
+    }
+    if (hitY) {
+      v.y = 0.0;
+      let matId = u.flags.x;
+      if (matId == 0u || matId == 1u || matId == 4u) {
+        var tangScale = 0.78;
+        if (matId == 4u) {
+          tangScale = 0.55;
+        } else if (matId == 1u) {
+          tangScale = 0.72;
+        }
+        v.x = v.x * tangScale;
+        v.z = v.z * tangScale;
+      }
+    }
+    if (hitZ) {
+      v.z = 0.0;
+    }
   }
-  if ((cellWorld.y <= u.boundsMin.y + margin && v.y < 0.0) || (cellWorld.y >= u.boundsMax.y - margin && v.y > 0.0)) {
-    v.y = 0.0;
-  }
-  if ((cellWorld.z <= u.boundsMin.z + margin && v.z < 0.0) || (cellWorld.z >= u.boundsMax.z - margin && v.z > 0.0)) {
-    v.z = 0.0;
-  }
-
-  gridVelMass[idx] = vec4<f32>(v, m);
+  gridVel[idx] = vec4<f32>(v, f32(mi) / u.material2.z);
 }
 
 @compute @workgroup_size(64)
 fn g2p_gather(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let pIdx = gid.x;
-  if (pIdx >= u.gridDims.w) {
+  let i = gid.x;
+  if (i >= u.gridDims.w) {
     return;
   }
-  var p = particles[pIdx];
-  let pos = p.posMass.xyz;
+  let pmv = posMass[i];
+  let pos = pmv.xyz;
   let dx = u.boundsMin.w;
   let invDx = u.boundsMax.w;
-  let dt = u.gravity.w;
+  let subDt = u.gravity.w;
+  let gp = (pos - u.boundsMin.xyz) * invDx + vec3<f32>(1.5);
+  let baseF = floor(gp - vec3<f32>(0.5));
+  let fx = gp - baseF;
+  let base = vec3<i32>(baseF);
+  let wx = bspline_weights(fx.x);
+  let wy = bspline_weights(fx.y);
+  let wz = bspline_weights(fx.z);
+  let nx = i32(u.gridDims.x);
+  let ny = i32(u.gridDims.y);
+  let nz = i32(u.gridDims.z);
 
-  let gridPos = (pos - u.boundsMin.xyz) * invDx + vec3<f32>(1.5);
-  let base = vec3<i32>(floor(gridPos - vec3<f32>(0.5)));
-  let fx = gridPos - vec3<f32>(base);
-
-  var wx: array<f32, 3>;
-  wx[0] = 0.5 * (1.5 - fx.x) * (1.5 - fx.x);
-  wx[1] = 0.75 - (fx.x - 1.0) * (fx.x - 1.0);
-  wx[2] = 0.5 * (fx.x - 0.5) * (fx.x - 0.5);
-
-  var wy: array<f32, 3>;
-  wy[0] = 0.5 * (1.5 - fx.y) * (1.5 - fx.y);
-  wy[1] = 0.75 - (fx.y - 1.0) * (fx.y - 1.0);
-  wy[2] = 0.5 * (fx.y - 0.5) * (fx.y - 0.5);
-
-  var wz: array<f32, 3>;
-  wz[0] = 0.5 * (1.5 - fx.z) * (1.5 - fx.z);
-  wz[1] = 0.75 - (fx.z - 1.0) * (fx.z - 1.0);
-  wz[2] = 0.5 * (fx.z - 0.5) * (fx.z - 0.5);
-
-  var newVel = vec3<f32>(0.0);
-  var newB0 = vec3<f32>(0.0);
-  var newB1 = vec3<f32>(0.0);
-  var newB2 = vec3<f32>(0.0);
-  let cScale = 4.0 * invDx * invDx;
-
-  for (var gz: i32 = 0; gz < 3; gz = gz + 1) {
-    let iz = u32(clamp(base.z + gz, 0, i32(u.gridDims.z) - 1));
-    for (var gy: i32 = 0; gy < 3; gy = gy + 1) {
-      let iy = u32(clamp(base.y + gy, 0, i32(u.gridDims.y) - 1));
-      for (var gx: i32 = 0; gx < 3; gx = gx + 1) {
-        let ix = u32(clamp(base.x + gx, 0, i32(u.gridDims.x) - 1));
-        let weight = wx[gx] * wy[gy] * wz[gz];
-        let gVel = gridVelMass[grid_index(ix, iy, iz)].xyz;
-        let dpos = (vec3<f32>(f32(gx), f32(gy), f32(gz)) - fx) * dx;
-        newVel = newVel + weight * gVel;
-        newB0 = newB0 + (weight * cScale * dpos.x) * gVel;
-        newB1 = newB1 + (weight * cScale * dpos.y) * gVel;
-        newB2 = newB2 + (weight * cScale * dpos.z) * gVel;
+  var nv = vec3<f32>(0.0);
+  var b0 = vec3<f32>(0.0);
+  var b1 = vec3<f32>(0.0);
+  var b2 = vec3<f32>(0.0);
+  for (var oz = 0; oz < 3; oz = oz + 1) {
+    let iz = base.z + oz;
+    if (iz < 0 || iz >= nz) {
+      continue;
+    }
+    let dz = (f32(oz) - fx.z) * dx;
+    for (var oy = 0; oy < 3; oy = oy + 1) {
+      let iy = base.y + oy;
+      if (iy < 0 || iy >= ny) {
+        continue;
+      }
+      let dy = (f32(oy) - fx.y) * dx;
+      let wyz = wy[oy] * wz[oz];
+      for (var ox = 0; ox < 3; ox = ox + 1) {
+        let ix = base.x + ox;
+        if (ix < 0 || ix >= nx) {
+          continue;
+        }
+        let dpx = (f32(ox) - fx.x) * dx;
+        let w = wx[ox] * wyz;
+        let gv = gridVel[cell_index(u32(ix), u32(iy), u32(iz))].xyz;
+        nv = nv + w * gv;
+        let wd = w * vec3<f32>(dpx, dy, dz);
+        b0 = b0 + gv.x * wd;
+        b1 = b1 + gv.y * wd;
+        b2 = b2 + gv.z * wd;
       }
     }
   }
 
-  let eps = 0.01;
-  let nextPos = clamp(pos + newVel * dt, u.boundsMin.xyz + vec3<f32>(eps), u.boundsMax.xyz - vec3<f32>(eps));
-  p.posMass = vec4<f32>(nextPos, p.posMass.w);
-  p.velJp = vec4<f32>(newVel, p.velJp.w);
-  p.cCol0 = vec4<f32>(newB0, 0.0);
-  p.cCol1 = vec4<f32>(newB1, 0.0);
-  p.cCol2 = vec4<f32>(newB2, 0.0);
-  particles[pIdx] = p;
+  // Hard domain containment: clamp and zero the velocity component pushing into the wall
+  let eps = u.step0.w;
+  var np = pos + nv * subDt;
+  let lo = u.boundsMin.xyz + vec3<f32>(eps);
+  let hi = u.boundsMax.xyz - vec3<f32>(eps);
+  if (np.x < lo.x) { np.x = lo.x; if (nv.x < 0.0) { nv.x = 0.0; } } else if (np.x > hi.x) { np.x = hi.x; if (nv.x > 0.0) { nv.x = 0.0; } }
+  if (np.y < lo.y) { np.y = lo.y; if (nv.y < 0.0) { nv.y = 0.0; } } else if (np.y > hi.y) { np.y = hi.y; if (nv.y > 0.0) { nv.y = 0.0; } }
+  if (np.z < lo.z) { np.z = lo.z; if (nv.z < 0.0) { nv.z = 0.0; } } else if (np.z > hi.z) { np.z = hi.z; if (nv.z > 0.0) { nv.z = 0.0; } }
+
+  let cScale = 4.0 * invDx * invDx;
+  posMass[i] = vec4<f32>(np, pmv.w);
+  velJp[i] = vec4<f32>(nv, velJp[i].w);
+  affineRows[i * 3u] = vec4<f32>(b0 * cScale, 0.0);
+  affineRows[i * 3u + 1u] = vec4<f32>(b1 * cScale, 0.0);
+  affineRows[i * 3u + 2u] = vec4<f32>(b2 * cScale, 0.0);
 }
 `;
 
@@ -629,7 +973,13 @@ function assertFiniteMpmVec3(v: MpmVec3, label: string): [number, number, number
 
 /**
  * WebGPU 100k-particle / CPU-fallback Moving Least Squares Material Point Method solver.
- * Pre-allocates all particle SoA buffers and grid arrays at construction for zero steady-frame allocations.
+ *
+ * Without a device (or on WebGL2) `step()` runs the deterministic CPU reference for up to
+ * `maxParticles` (the CPU cap) particles. After `attachWebGpuDevice()` succeeds, `step()` runs the same
+ * model on the GPU (`MLS_MPM_WGSL`) for up to `requestedParticles` particles and reads positions and
+ * velocities back asynchronously, so `positions` / `velocities` lag the GPU by at least one frame.
+ * Particle SoA arrays and grid arrays are pre-allocated (grown once at attach to GPU capacity), so steady
+ * steps allocate nothing on either path.
  */
 export class MlsMpmSolver {
   readonly material: MlsMpmMaterialPreset;
@@ -642,16 +992,17 @@ export class MlsMpmSolver {
   readonly boundaryMode: MlsMpmBoundaryMode;
   readonly wgsl = MLS_MPM_WGSL;
 
-  // SoA particle state buffers (zero allocations in step)
-  readonly positions: Float32Array;
-  readonly velocities: Float32Array;
-  readonly masses: Float32Array;
-  readonly jp: Float32Array;
-  readonly affineC: Float32Array; // 9 floats/particle (row-major 3x3)
-  readonly deformF: Float32Array; // 9 floats/particle (row-major 3x3)
+  // SoA particle state buffers (zero allocations in step; grown once to GPU capacity at attach)
+  private _positions: Float32Array;
+  private _velocities: Float32Array;
+  private _masses: Float32Array;
+  private _jp: Float32Array;
+  private _affineC: Float32Array; // 9 floats/particle (row-major 3x3)
+  private _deformF: Float32Array; // 9 floats/particle (row-major 3x3)
 
   private readonly gravity: [number, number, number];
-  private readonly substeps: number;
+  private substeps: number;
+  private cpuParticleCapCurrent: number;
   private readonly invDx: number;
   private readonly restVol: number;
   private readonly mu0: number;
@@ -683,14 +1034,24 @@ export class MlsMpmSolver {
   private activeCount = 0;
   private stepCount = 0;
   private elapsed = 0;
-  private gpuDevice: WebGpuComputeDeviceLike | null = null;
-  private gpuResources: {
-    readonly uniformBuf: WebGpuComputeBufferLike;
-    readonly particleBuf: WebGpuComputeBufferLike;
-    readonly gridAtomicBuf: WebGpuComputeBufferLike;
-    readonly gridVelBuf: WebGpuComputeBufferLike;
-    readonly pipelines: readonly unknown[];
-  } | null = null;
+  private maxParticleMass = 0;
+
+  private gpu: MlsMpmGpuResources | null = null;
+  private _gpuFallbackReason: string | undefined = undefined;
+  private _gpuReadbacksLanded = 0;
+  /** Bumped by every CPU-side state edit; a readback started under an older generation is discarded. */
+  private gpuGeneration = 0;
+  /** Particle index range `[gpuDirtyLo, gpuDirtyHi)` whose CPU state must be uploaded before the next dispatch. */
+  private gpuDirtyLo = 0;
+  private gpuDirtyHi = 0;
+  /** Range of newly emitted particles that also need `C` / `F` uploaded (never read back from the GPU). */
+  private gpuFullLo = 0;
+  private gpuFullHi = 0;
+  /** In-flight readback: covers particles `[0, count)` as of the submit that scheduled it. */
+  private gpuReadback: { readonly generation: number; readonly count: number; readonly done: Promise<void> } | null = null;
+  /** True once the GPU advanced state the CPU-only fields (`affineC`, `deformF`) do not reflect. */
+  private gpuAdvancedSinceUpload = false;
+  private landedMetrics: Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles"> | null = null;
 
   constructor(options: MlsMpmOptions = {}) {
     const material: MlsMpmMaterialPreset = options.material ?? "snow";
@@ -779,66 +1140,254 @@ export class MlsMpmSolver {
     // Reference particle volume calibrated to cubic grid cell spacing
     this.restVol = (this.dx * this.dx * this.dx) * 0.125;
 
-    // Pre-allocate SoA particle state buffers
-    this.positions = new Float32Array(this.maxParticles * 3);
-    this.velocities = new Float32Array(this.maxParticles * 3);
-    this.masses = new Float32Array(this.maxParticles);
-    this.jp = new Float32Array(this.maxParticles);
-    this.affineC = new Float32Array(this.maxParticles * 9);
-    this.deformF = new Float32Array(this.maxParticles * 9);
+    this.cpuParticleCapCurrent = this.maxParticles;
+
+    // Pre-allocate SoA particle state buffers (CPU cap; grown to requestedParticles at WebGPU attach)
+    this._positions = new Float32Array(this.maxParticles * 3);
+    this._velocities = new Float32Array(this.maxParticles * 3);
+    this._masses = new Float32Array(this.maxParticles);
+    this._jp = new Float32Array(this.maxParticles);
+    this._affineC = new Float32Array(this.maxParticles * 9);
+    this._deformF = new Float32Array(this.maxParticles * 9);
   }
 
+  /**
+   * Particle positions, 3 floats per particle; the first `count * 3` entries are live. Holds
+   * `maxParticles` particles until a WebGPU device is attached, then `requestedParticles` (the array is
+   * replaced once at attach, so re-read this property rather than caching the array across an attach).
+   * On the WebGPU path it holds the latest landed readback (one or more frames behind the GPU). Code that
+   * writes into it must call `markCpuStateDirty()`.
+   */
+  get positions(): Float32Array {
+    return this._positions;
+  }
+
+  /** Particle velocities, 3 floats per particle; same sizing, latency and edit rules as `positions`. */
+  get velocities(): Float32Array {
+    return this._velocities;
+  }
+
+  /** Particle masses, 1 float per particle (CPU-owned; the GPU never changes them). */
+  get masses(): Float32Array {
+    return this._masses;
+  }
+
+  /** Plastic volume ratio `Jp` (or volume `J` for ink / mud / jelly) per particle; read back with velocities. */
+  get jp(): Float32Array {
+    return this._jp;
+  }
+
+  /**
+   * APIC affine matrix `C`, 9 floats per particle (row-major). Not read back on the WebGPU path: it holds
+   * the last uploaded or CPU-computed value and is reset to zero when the solver leaves the GPU path.
+   */
+  get affineC(): Float32Array {
+    return this._affineC;
+  }
+
+  /**
+   * Deformation gradient `F`, 9 floats per particle (row-major). Not read back on the WebGPU path: it
+   * holds the last uploaded or CPU-computed value and is reset to identity when the solver leaves the GPU
+   * path (elastic rest shape is forgotten, plastic `Jp` is kept).
+   */
+  get deformF(): Float32Array {
+    return this._deformF;
+  }
+
+  /**
+   * Live particle count. On the WebGPU path this is the GPU active count (up to `requestedParticles`);
+   * on the CPU path it is at most the CPU cap (`maxParticles`, or a lower `setSolverBudget` particle cap).
+   */
   get count(): number {
     return this.activeCount;
+  }
+
+  /** Particle capacity of the active backend: `requestedParticles` on WebGPU, the CPU cap otherwise. */
+  get particleCapacity(): number {
+    return this.gpu ? this.gpu.capacity : this.cpuParticleCapCurrent;
   }
 
   get time(): number {
     return this.elapsed;
   }
 
+  /**
+   * `"webgpu"` only while the GPU path is live (device attached, no fallback); `"cpu"` otherwise,
+   * including after `detachWebGpuDevice()` or an automatic fallback.
+   */
   get backend(): "webgpu" | "cpu" {
-    return this.gpuResources !== null ? "webgpu" : "cpu";
+    return this.gpu !== null ? "webgpu" : "cpu";
   }
 
+  /** `true` while a GPU -> CPU readback is mapped asynchronously (at most one is in flight). */
+  get gpuPendingReadback(): boolean {
+    return this.gpuReadback !== null;
+  }
+
+  /**
+   * Number of GPU readbacks that have landed in `positions` / `velocities` / `jp` since construction.
+   * Callers that edit particle state from the CPU (collision projection) should do so only on frames where
+   * this counter advanced, then call `markCpuStateDirty()`; editing every frame while a readback is in
+   * flight would discard every readback.
+   */
+  get gpuReadbacksLanded(): number {
+    return this._gpuReadbacksLanded;
+  }
+
+  /**
+   * Why the solver last left (or could not enter) the WebGPU path: missing device APIs, an
+   * initialisation / encode / submit exception, a validation error, a failed readback, or device loss.
+   * `undefined` while the GPU path is live, and after a successful `attachWebGpuDevice`.
+   */
+  get gpuFallbackReason(): string | undefined {
+    return this._gpuFallbackReason;
+  }
+
+  /** Current solver budget (`substeps` per `step()`, CPU-path `particleCap`); see `setSolverBudget`. */
+  get solverBudget(): { readonly substeps: number; readonly particleCap: number } {
+    return { substeps: this.substeps, particleCap: this.cpuParticleCapCurrent };
+  }
+
+  /**
+   * Change the budget used by subsequent `step()` calls. `substeps` (integer in [1, 64]) applies to both
+   * backends. `particleCap` (integer in [1, `maxParticles`]) caps the CPU path only, intended for a cheaper
+   * CPU fallback on WebGL2: if more particles are live on the CPU path, the highest-index ones are dropped
+   * (deterministic, lowest indices kept). On the WebGPU path the cap is stored and applied when the solver
+   * falls back to the CPU. Omitted fields keep their current value. Throws `RangeError` on invalid values.
+   */
+  setSolverBudget(budget: MlsMpmSolverBudget): void {
+    const { substeps, particleCap } = budget ?? {};
+    if (substeps !== undefined && (!Number.isInteger(substeps) || substeps < 1 || substeps > 64)) {
+      throw new RangeError(`MlsMpmSolver.setSolverBudget: substeps must be an integer in [1, 64], received ${String(substeps)}.`);
+    }
+    if (particleCap !== undefined && (!Number.isInteger(particleCap) || particleCap < 1 || particleCap > this.maxParticles)) {
+      throw new RangeError(
+        `MlsMpmSolver.setSolverBudget: particleCap must be an integer in [1, ${this.maxParticles}], received ${String(particleCap)}.`
+      );
+    }
+    if (substeps !== undefined) this.substeps = substeps;
+    if (particleCap !== undefined) {
+      this.cpuParticleCapCurrent = particleCap;
+      if (!this.gpu && this.activeCount > particleCap) this.activeCount = particleCap;
+    }
+  }
+
+  /**
+   * Remove every particle and reset `step` / `time`. On the WebGPU path this also discards any readback
+   * in flight (nothing needs uploading: the GPU simply sees zero active particles).
+   */
   clear(): void {
     this.activeCount = 0;
     this.stepCount = 0;
     this.elapsed = 0;
+    this.maxParticleMass = 0;
+    this.landedMetrics = null;
+    this.gpuGeneration++;
+    this.gpuDirtyLo = 0;
+    this.gpuDirtyHi = 0;
   }
 
+  /**
+   * Tell the solver that code outside it edited `positions`, `velocities`, `masses` or `jp` directly, e.g. a
+   * collision projection pass. (`affineC` / `deformF` are not re-uploaded: on the WebGPU path the GPU owns
+   * them and the CPU copies are stale.)
+   *
+   * On the WebGPU path this re-uploads every live particle before the next dispatch and discards any
+   * readback already in flight, so a stale GPU result cannot overwrite the edit. Because the CPU state is
+   * the last landed readback, the upload rewinds the GPU by the frames that had not been read back yet
+   * (normally one). Call it only on frames where you changed state (see `gpuReadbacksLanded`). On the CPU
+   * path it only bumps the state generation.
+   */
+  markCpuStateDirty(): void {
+    this.gpuGeneration++;
+    this.markParticleRangeDirty(0, this.activeCount);
+  }
+
+  /**
+   * Resolves once no GPU readback is in flight (immediately on the CPU path). Never rejects. Intended for
+   * tests and tools that need the landed GPU state before inspecting `positions`.
+   */
+  whenGpuIdle(): Promise<void> {
+    return this.gpuReadback ? this.gpuReadback.done : Promise.resolve();
+  }
+
+  /**
+   * Record that CPU particles `[lo, hi)` changed. An in-flight readback is discarded only when the range
+   * overlaps the particles it covers: appending particles past its range (emission) keeps it, because
+   * landing it cannot overwrite the new particles.
+   */
+  private markParticleRangeDirty(lo: number, hi: number, includeDeformation = false): void {
+    if (this.gpuReadback === null || lo < this.gpuReadback.count) this.gpuGeneration++;
+    this.landedMetrics = null;
+    if (hi <= lo) return;
+    if (this.gpuDirtyHi <= this.gpuDirtyLo) {
+      this.gpuDirtyLo = lo;
+      this.gpuDirtyHi = hi;
+    } else {
+      this.gpuDirtyLo = Math.min(this.gpuDirtyLo, lo);
+      this.gpuDirtyHi = Math.max(this.gpuDirtyHi, hi);
+    }
+    if (!includeDeformation) return;
+    if (this.gpuFullHi <= this.gpuFullLo) {
+      this.gpuFullLo = lo;
+      this.gpuFullHi = hi;
+    } else {
+      this.gpuFullLo = Math.min(this.gpuFullLo, lo);
+      this.gpuFullHi = Math.max(this.gpuFullHi, hi);
+    }
+  }
+
+  /**
+   * Append one particle (position clamped 1 mm inside the bounds, `F = I`, `C = 0`, `Jp = 1`) and return its
+   * index, or `-1` when the active backend's capacity (`particleCapacity`) is full. On the WebGPU path the
+   * particle is uploaded (all fields) before the next dispatch. A readback in flight is kept, because it only
+   * covers particles that existed when it was scheduled and cannot overwrite the new one; this keeps
+   * readbacks landing while an emitter spawns every frame.
+   */
   addParticle(x: number, y: number, z: number, vx = 0, vy = 0, vz = 0, mass?: number): number {
-    if (this.activeCount >= this.maxParticles) return -1;
+    const i = this.writeParticle(x, y, z, vx, vy, vz, mass);
+    if (i >= 0) this.markParticleRangeDirty(i, i + 1, true);
+    return i;
+  }
+
+  private writeParticle(x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number | undefined): number {
+    if (this.activeCount >= this.particleCapacity) return -1;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       throw new RangeError("MlsMpmSolver.addParticle: position coordinates must be finite.");
+    }
+    const pMassChecked = mass !== undefined ? mass : this.materialProps.density * this.restVol;
+    if (!Number.isFinite(pMassChecked) || pMassChecked <= 0) {
+      throw new RangeError("MlsMpmSolver.addParticle: particle mass must be positive and finite.");
     }
     const i = this.activeCount++;
     const o3 = i * 3;
     const o9 = i * 9;
     const eps = 1e-3;
-    this.positions[o3] = Math.min(Math.max(x, this.bounds.min[0] + eps), this.bounds.max[0] - eps);
-    this.positions[o3 + 1] = Math.min(Math.max(y, this.bounds.min[1] + eps), this.bounds.max[1] - eps);
-    this.positions[o3 + 2] = Math.min(Math.max(z, this.bounds.min[2] + eps), this.bounds.max[2] - eps);
+    this._positions[o3] = Math.min(Math.max(x, this.bounds.min[0] + eps), this.bounds.max[0] - eps);
+    this._positions[o3 + 1] = Math.min(Math.max(y, this.bounds.min[1] + eps), this.bounds.max[1] - eps);
+    this._positions[o3 + 2] = Math.min(Math.max(z, this.bounds.min[2] + eps), this.bounds.max[2] - eps);
 
-    this.velocities[o3] = Number.isFinite(vx) ? vx : 0;
-    this.velocities[o3 + 1] = Number.isFinite(vy) ? vy : 0;
-    this.velocities[o3 + 2] = Number.isFinite(vz) ? vz : 0;
+    this._velocities[o3] = Number.isFinite(vx) ? vx : 0;
+    this._velocities[o3 + 1] = Number.isFinite(vy) ? vy : 0;
+    this._velocities[o3 + 2] = Number.isFinite(vz) ? vz : 0;
 
-    const pMass = mass !== undefined ? mass : this.materialProps.density * this.restVol;
-    if (!Number.isFinite(pMass) || pMass <= 0) {
-      throw new RangeError("MlsMpmSolver.addParticle: particle mass must be positive and finite.");
-    }
-    this.masses[i] = pMass;
-    this.jp[i] = 1.0;
+    this._masses[i] = pMassChecked;
+    if (pMassChecked > this.maxParticleMass) this.maxParticleMass = pMassChecked;
+    this._jp[i] = 1.0;
 
-    this.affineC.fill(0, o9, o9 + 9);
+    this._affineC.fill(0, o9, o9 + 9);
     // Identity deformation gradient F = I
-    this.deformF[o9] = 1; this.deformF[o9 + 1] = 0; this.deformF[o9 + 2] = 0;
-    this.deformF[o9 + 3] = 0; this.deformF[o9 + 4] = 1; this.deformF[o9 + 5] = 0;
-    this.deformF[o9 + 6] = 0; this.deformF[o9 + 7] = 0; this.deformF[o9 + 8] = 1;
+    this._deformF[o9] = 1; this._deformF[o9 + 1] = 0; this._deformF[o9 + 2] = 0;
+    this._deformF[o9 + 3] = 0; this._deformF[o9 + 4] = 1; this._deformF[o9 + 5] = 0;
+    this._deformF[o9 + 6] = 0; this._deformF[o9 + 7] = 0; this._deformF[o9 + 8] = 1;
     return i;
   }
 
-  /** Spawn a 3D lattice block of particles centered at `center` with optional initial velocity. */
+  /**
+   * Spawn a 3D lattice block of particles centered at `center` with optional initial velocity; returns the
+   * number added (stops early when `particleCapacity` is full). On the WebGPU path the new index range is
+   * uploaded before the next dispatch (see `addParticle` for how an in-flight readback is treated).
+   */
   emitBlock(
     center: MpmVec3,
     counts: readonly [number, number, number],
@@ -868,7 +1417,10 @@ export class MlsMpmSolver {
     return this.activeCount - start;
   }
 
-  /** Spawn a deterministic sphere of particles centered at `center` with given `radius`. */
+  /**
+   * Spawn a deterministic sphere of particles centered at `center` with given `radius`; returns the number
+   * added. Same capacity and WebGPU upload behaviour as `emitBlock`.
+   */
   emitSphere(center: MpmVec3, radius: number, spacing?: number, velocity: MpmVec3 = [0, 0, 0]): number {
     assertFiniteMpmVec3(center, "MlsMpmSolver.emitSphere.center");
     assertFiniteMpmVec3(velocity, "MlsMpmSolver.emitSphere.velocity");
@@ -893,40 +1445,49 @@ export class MlsMpmSolver {
     return this.activeCount - start;
   }
 
-  /** Apply radial velocity impulse to particles within `radius` of `center`. */
+  /**
+   * Apply a radial-falloff velocity impulse to particles within `radius` of `center`. On the WebGPU path
+   * this acts on the last landed readback; the touched index range is re-uploaded before the next dispatch
+   * and any readback in flight is discarded (the touched particles rewind by the frames not yet read back).
+   */
   applyImpulse(center: MpmVec3, radius: number, impulse: MpmVec3): void {
     assertFiniteMpmVec3(center, "MlsMpmSolver.applyImpulse.center");
     assertFiniteMpmVec3(impulse, "MlsMpmSolver.applyImpulse.impulse");
     if (!Number.isFinite(radius) || radius <= 0) return;
     const r2 = radius * radius;
+    let lo = -1;
+    let hi = -1;
     for (let i = 0; i < this.activeCount; i++) {
       const o = i * 3;
-      const dx = this.positions[o]! - center[0];
-      const dy = this.positions[o + 1]! - center[1];
-      const dz = this.positions[o + 2]! - center[2];
+      const dx = this._positions[o]! - center[0];
+      const dy = this._positions[o + 1]! - center[1];
+      const dz = this._positions[o + 2]! - center[2];
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= r2) continue;
       const w = 1 - Math.sqrt(d2) / radius;
-      this.velocities[o] = this.velocities[o]! + impulse[0] * w;
-      this.velocities[o + 1] = this.velocities[o + 1]! + impulse[1] * w;
-      this.velocities[o + 2] = this.velocities[o + 2]! + impulse[2] * w;
+      this._velocities[o] = this._velocities[o]! + impulse[0] * w;
+      this._velocities[o + 1] = this._velocities[o + 1]! + impulse[1] * w;
+      this._velocities[o + 2] = this._velocities[o + 2]! + impulse[2] * w;
+      if (lo < 0) lo = i;
+      hi = i + 1;
     }
+    if (lo >= 0) this.markParticleRangeDirty(lo, hi);
   }
 
   computeTotalMass(): number {
     let m = 0;
-    for (let i = 0; i < this.activeCount; i++) m += this.masses[i]!;
+    for (let i = 0; i < this.activeCount; i++) m += this._masses[i]!;
     return m;
   }
 
   computeTotalMomentum(): [number, number, number] {
     let px = 0, py = 0, pz = 0;
     for (let i = 0; i < this.activeCount; i++) {
-      const m = this.masses[i]!;
+      const m = this._masses[i]!;
       const o = i * 3;
-      px += m * this.velocities[o]!;
-      py += m * this.velocities[o + 1]!;
-      pz += m * this.velocities[o + 2]!;
+      px += m * this._velocities[o]!;
+      py += m * this._velocities[o + 1]!;
+      pz += m * this._velocities[o + 2]!;
     }
     return [px, py, pz];
   }
@@ -934,65 +1495,451 @@ export class MlsMpmSolver {
   computeKineticEnergy(): number {
     let ke = 0;
     for (let i = 0; i < this.activeCount; i++) {
-      const m = this.masses[i]!;
+      const m = this._masses[i]!;
       const o = i * 3;
-      const vx = this.velocities[o]!, vy = this.velocities[o + 1]!, vz = this.velocities[o + 2]!;
+      const vx = this._velocities[o]!, vy = this._velocities[o + 1]!, vz = this._velocities[o + 2]!;
       ke += 0.5 * m * (vx * vx + vy * vy + vz * vz);
     }
     return ke;
   }
 
   /**
-   * Attach a WebGPU compute device to allocate the 100k-particle storage buffers & 4 WGSL
-   * compute pipelines once (zero allocations per steady step).
+   * Attach a WebGPU compute device and move the simulation onto it.
+   *
+   * Creates an explicit bind group layout matching `MLS_MPM_WGSL` (binding 0 uniform `MpmUniforms`,
+   * 1-6 read_write storage), an explicit pipeline layout, the 4 compute pipelines, the particle storage
+   * buffers for `requestedParticles` particles, the fixed-point atomic grid, the uniform buffer, a MAP_READ
+   * staging buffer (positions + velocities packed as `[posMass x n][velJp x n]`, 32 bytes per live particle;
+   * only the live prefix is copied and mapped) and one bind group, then grows the
+   * public particle arrays to `requestedParticles` (so `positions` / `velocities` can hold every GPU
+   * particle) and uploads every live particle. All of this happens once; steady steps allocate nothing.
+   *
+   * Returns `false` (and records `gpuFallbackReason`) when the device lacks an API the GPU path needs
+   * (`createBindGroupLayout`, `createPipelineLayout`, `createBindGroup`, buffer `mapAsync` /
+   * `getMappedRange` / `unmap`, encoder `copyBufferToBuffer`) or when creation throws; the solver then
+   * keeps the CPU path. Attaching while a device is attached detaches the previous one first. If the device
+   * exposes `lost`, the solver falls back to the CPU path when it resolves.
    */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
-    if (!device || typeof device.createShaderModule !== "function" || typeof device.createComputePipeline !== "function") {
+    if (this.gpu) this.detachWebGpuDevice();
+    const missing = missingMpmDeviceApis(device);
+    if (missing.length > 0) {
+      this._gpuFallbackReason = `WebGPU device lacks ${missing.join(", ")}`;
       return false;
     }
-    const shaderModule = device.createShaderModule({
-      label: "aura3d-mls-mpm-wgsl",
-      code: MLS_MPM_WGSL
-    });
-    const entryPoints = ["clear_grid", "p2g_scatter", "grid_update", "g2p_gather"] as const;
-    const pipelines = entryPoints.map((entryPoint) =>
-      device.createComputePipeline({
-        label: `aura3d-mpm-${entryPoint}`,
-        layout: "auto",
-        compute: { module: shaderModule, entryPoint }
-      })
-    );
-    const totalCells = this.gridDims[0] * this.gridDims[1] * this.gridDims[2];
-    const uniformBuf = device.createBuffer({
-      label: "aura3d-mpm-uniforms",
-      size: 128,
-      usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const particleBuf = device.createBuffer({
-      label: "aura3d-mpm-particles",
-      size: Math.max(128, this.requestedParticles * 128),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC
-    });
-    const gridAtomicBuf = device.createBuffer({
-      label: "aura3d-mpm-grid-atomic",
-      size: Math.max(16, totalCells * 16),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const gridVelBuf = device.createBuffer({
-      label: "aura3d-mpm-grid-vel",
-      size: Math.max(16, totalCells * 16),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
 
-    this.gpuDevice = device;
-    this.gpuResources = {
-      uniformBuf,
-      particleBuf,
-      gridAtomicBuf,
-      gridVelBuf,
-      pipelines
-    };
+    const useErrorScope = typeof device.pushErrorScope === "function" && typeof device.popErrorScope === "function";
+    const created: WebGpuComputeBufferLike[] = [];
+    let scopeOpen = false;
+    let res: MlsMpmGpuResources;
+    try {
+      if (useErrorScope) {
+        device.pushErrorScope!("validation");
+        scopeOpen = true;
+      }
+      const capacity = Math.max(this.requestedParticles, this.maxParticles);
+      const totalCells = this.gridDims[0] * this.gridDims[1] * this.gridDims[2];
+      const shaderModule = device.createShaderModule({ label: "aura3d-mls-mpm-wgsl", code: MLS_MPM_WGSL });
+      const storageEntry = (binding: number) => ({ binding, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "storage" as const } });
+      const bindGroupLayout = device.createBindGroupLayout!({
+        label: "aura3d-mpm-bind-group-layout",
+        entries: [
+          { binding: 0, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "uniform", minBindingSize: MLS_MPM_UNIFORM_BYTES } },
+          storageEntry(1),
+          storageEntry(2),
+          storageEntry(3),
+          storageEntry(4),
+          storageEntry(5),
+          storageEntry(6)
+        ]
+      });
+      const pipelineLayout = device.createPipelineLayout!({
+        label: "aura3d-mpm-pipeline-layout",
+        bindGroupLayouts: [bindGroupLayout]
+      });
+      const pipelines = MLS_MPM_ENTRY_POINTS.map((entryPoint) =>
+        device.createComputePipeline({
+          label: `aura3d-mpm-${entryPoint}`,
+          layout: pipelineLayout,
+          compute: { module: shaderModule, entryPoint }
+        })
+      );
+      const make = (label: string, size: number, usage: number) => {
+        const buf = device.createBuffer({ label, size, usage });
+        created.push(buf);
+        return buf;
+      };
+      const storageUsage = GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST;
+      const uniformBuf = make("aura3d-mpm-uniforms", MLS_MPM_UNIFORM_BYTES, GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST);
+      const posMassBuf = make("aura3d-mpm-pos-mass", capacity * 16, storageUsage | GPU_BUFFER_USAGE_COPY_SRC);
+      const velJpBuf = make("aura3d-mpm-vel-jp", capacity * 16, storageUsage | GPU_BUFFER_USAGE_COPY_SRC);
+      const affineBuf = make("aura3d-mpm-affine-c", capacity * 48, storageUsage);
+      const deformBuf = make("aura3d-mpm-deform-f", capacity * 48, storageUsage);
+      const gridAtomicBuf = make("aura3d-mpm-grid-atomic", totalCells * 16, storageUsage);
+      const gridVelBuf = make("aura3d-mpm-grid-vel", totalCells * 16, storageUsage);
+      const stagingBuf = make(
+        "aura3d-mpm-readback",
+        capacity * MLS_MPM_READBACK_BYTES_PER_PARTICLE,
+        GPU_BUFFER_USAGE_MAP_READ | GPU_BUFFER_USAGE_COPY_DST
+      );
+      if (
+        typeof stagingBuf.mapAsync !== "function" ||
+        typeof stagingBuf.getMappedRange !== "function" ||
+        typeof stagingBuf.unmap !== "function"
+      ) {
+        throw new Error("GPUBuffer lacks mapAsync/getMappedRange/unmap");
+      }
+      const bindGroup = device.createBindGroup!({
+        label: "aura3d-mpm-bind-group",
+        layout: bindGroupLayout,
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf, offset: 0, size: MLS_MPM_UNIFORM_BYTES } },
+          { binding: 1, resource: { buffer: posMassBuf } },
+          { binding: 2, resource: { buffer: velJpBuf } },
+          { binding: 3, resource: { buffer: affineBuf } },
+          { binding: 4, resource: { buffer: deformBuf } },
+          { binding: 5, resource: { buffer: gridAtomicBuf } },
+          { binding: 6, resource: { buffer: gridVelBuf } }
+        ]
+      });
+      const uniformBytes = new ArrayBuffer(MLS_MPM_UNIFORM_BYTES);
+      res = {
+        device,
+        capacity,
+        pipelines,
+        bindGroup,
+        uniformBuf,
+        posMassBuf,
+        velJpBuf,
+        affineBuf,
+        deformBuf,
+        gridAtomicBuf,
+        gridVelBuf,
+        stagingBuf,
+        uniformBytes,
+        uniformF32: new Float32Array(uniformBytes),
+        uniformU32: new Uint32Array(uniformBytes),
+        uploadScratch: new Float32Array(capacity * 12),
+        validateNextSubmit: true
+      };
+      if (scopeOpen) {
+        scopeOpen = false;
+        this.watchGpuErrorScope(res, "pipeline creation");
+      }
+    } catch (error) {
+      if (scopeOpen) discardMpmErrorScope(device);
+      for (const buf of created) buf.destroy?.();
+      this._gpuFallbackReason = `WebGPU MLS-MPM initialisation failed: ${describeMpmError(error)}`;
+      return false;
+    }
+
+    this.growParticleArrays(res.capacity);
+    this.gpu = res;
+    this.gpuReadback = null;
+    this.gpuAdvancedSinceUpload = false;
+    this.gpuDirtyLo = 0;
+    this.gpuDirtyHi = 0;
+    this.gpuFullLo = 0;
+    this.gpuFullHi = 0;
+    this.markParticleRangeDirty(0, this.activeCount, true);
+    this._gpuFallbackReason = undefined;
+    const lost = device.lost;
+    if (lost && typeof lost.then === "function") {
+      lost.then(
+        (info) => {
+          if (this.gpu === res) {
+            this.fallBackToCpu(`WebGPU device lost: ${info?.message || info?.reason || "unknown reason"}`);
+          }
+        },
+        () => {}
+      );
+    }
     return true;
+  }
+
+  /**
+   * Detach the WebGPU device, destroy every GPU buffer the solver created, and return to the CPU path.
+   * The CPU state continues from the most recent readback that landed (up to one frame of unread GPU
+   * simulation is dropped), the live count is clamped to the CPU cap (highest-index particles dropped),
+   * and, if the GPU advanced since the last upload, `affineC` is reset to zero and `deformF` to identity
+   * because they are never read back (`jp` is kept). Does not set `gpuFallbackReason`. Safe to call when
+   * no device is attached.
+   */
+  detachWebGpuDevice(): void {
+    const res = this.gpu;
+    this.gpu = null;
+    this.gpuReadback = null;
+    if (res) {
+      res.uniformBuf.destroy?.();
+      res.posMassBuf.destroy?.();
+      res.velJpBuf.destroy?.();
+      res.affineBuf.destroy?.();
+      res.deformBuf.destroy?.();
+      res.gridAtomicBuf.destroy?.();
+      res.gridVelBuf.destroy?.();
+      res.stagingBuf.destroy?.();
+    }
+    if (this.activeCount > this.cpuParticleCapCurrent) this.activeCount = this.cpuParticleCapCurrent;
+    if (this.gpuAdvancedSinceUpload) {
+      const n = this.activeCount;
+      this._affineC.fill(0, 0, n * 9);
+      for (let i = 0; i < n; i++) {
+        const o9 = i * 9;
+        this._deformF.fill(0, o9, o9 + 9);
+        this._deformF[o9] = 1;
+        this._deformF[o9 + 4] = 1;
+        this._deformF[o9 + 8] = 1;
+      }
+      this.gpuAdvancedSinceUpload = false;
+    }
+    this.gpuGeneration++;
+    this.landedMetrics = null;
+    this.gpuDirtyLo = 0;
+    this.gpuDirtyHi = 0;
+    this.gpuFullLo = 0;
+    this.gpuFullHi = 0;
+  }
+
+  private growParticleArrays(capacity: number): void {
+    if (this._masses.length >= capacity) return;
+    const grow = (src: Float32Array, stride: number) => {
+      const dst = new Float32Array(capacity * stride);
+      dst.set(src);
+      return dst;
+    };
+    this._positions = grow(this._positions, 3);
+    this._velocities = grow(this._velocities, 3);
+    this._masses = grow(this._masses, 1);
+    this._jp = grow(this._jp, 1);
+    this._affineC = grow(this._affineC, 9);
+    this._deformF = grow(this._deformF, 9);
+  }
+
+  private fallBackToCpu(reason: string): void {
+    this.detachWebGpuDevice();
+    this._gpuFallbackReason = reason;
+  }
+
+  private watchGpuErrorScope(res: MlsMpmGpuResources, label: string): void {
+    const popped = res.device.popErrorScope?.();
+    if (!popped || typeof popped.then !== "function") return;
+    popped.then(
+      (error) => {
+        if (error && this.gpu === res) {
+          this.fallBackToCpu(`WebGPU validation error during ${label}: ${error.message ?? "unknown error"}`);
+        }
+      },
+      () => {}
+    );
+  }
+
+  /** Upload dirty particle ranges: `[full)` gets every field, `[dirty)` only pos/mass + vel/Jp. */
+  private uploadDirtyParticles(res: MlsMpmGpuResources): void {
+    const queue = res.device.queue;
+    const scratch = res.uploadScratch;
+    const n = this.activeCount;
+    const lo = Math.min(this.gpuDirtyLo, n);
+    const hi = Math.min(this.gpuDirtyHi, n);
+    if (hi > lo) {
+      const pos = this._positions, vel = this._velocities, mass = this._masses, jp = this._jp;
+      let maxMass = this.maxParticleMass;
+      for (let i = lo; i < hi; i++) {
+        const o = (i - lo) * 4;
+        scratch[o] = pos[i * 3]!; scratch[o + 1] = pos[i * 3 + 1]!; scratch[o + 2] = pos[i * 3 + 2]!;
+        const m = mass[i]!;
+        scratch[o + 3] = m;
+        if (m > maxMass) maxMass = m;
+      }
+      this.maxParticleMass = maxMass;
+      queue.writeBuffer(res.posMassBuf, lo * 16, scratch, 0, (hi - lo) * 4);
+      for (let i = lo; i < hi; i++) {
+        const o = (i - lo) * 4;
+        scratch[o] = vel[i * 3]!; scratch[o + 1] = vel[i * 3 + 1]!; scratch[o + 2] = vel[i * 3 + 2]!; scratch[o + 3] = jp[i]!;
+      }
+      queue.writeBuffer(res.velJpBuf, lo * 16, scratch, 0, (hi - lo) * 4);
+    }
+    const flo = Math.min(this.gpuFullLo, n);
+    const fhi = Math.min(this.gpuFullHi, n);
+    if (fhi > flo) {
+      const packRows = (src: Float32Array) => {
+        for (let i = flo; i < fhi; i++) {
+          const o = (i - flo) * 12;
+          const s9 = i * 9;
+          scratch[o] = src[s9]!; scratch[o + 1] = src[s9 + 1]!; scratch[o + 2] = src[s9 + 2]!; scratch[o + 3] = 0;
+          scratch[o + 4] = src[s9 + 3]!; scratch[o + 5] = src[s9 + 4]!; scratch[o + 6] = src[s9 + 5]!; scratch[o + 7] = 0;
+          scratch[o + 8] = src[s9 + 6]!; scratch[o + 9] = src[s9 + 7]!; scratch[o + 10] = src[s9 + 8]!; scratch[o + 11] = 0;
+        }
+      };
+      packRows(this._affineC);
+      queue.writeBuffer(res.affineBuf, flo * 48, scratch, 0, (fhi - flo) * 12);
+      packRows(this._deformF);
+      queue.writeBuffer(res.deformBuf, flo * 48, scratch, 0, (fhi - flo) * 12);
+    }
+    this.gpuDirtyLo = 0;
+    this.gpuDirtyHi = 0;
+    this.gpuFullLo = 0;
+    this.gpuFullHi = 0;
+  }
+
+  /** Write the `MpmUniforms` block for one substep of length `subDt` (identical for all 4 passes). */
+  private writeGpuUniforms(res: MlsMpmGpuResources, subDt: number): void {
+    const f = res.uniformF32;
+    const u = res.uniformU32;
+    const props = this.materialProps;
+    const [nx, ny, nz] = this.gridDims;
+    const fixedPointScale = 2_147_483_648 / (Math.max(this.maxParticleMass, 1e-12) * MLS_MPM_FIXED_POINT_HEADROOM);
+    f[0] = this.bounds.min[0]; f[1] = this.bounds.min[1]; f[2] = this.bounds.min[2]; f[3] = this.dx;
+    f[4] = this.bounds.max[0]; f[5] = this.bounds.max[1]; f[6] = this.bounds.max[2]; f[7] = this.invDx;
+    f[8] = this.gravity[0]; f[9] = this.gravity[1]; f[10] = this.gravity[2]; f[11] = subDt;
+    u[12] = nx; u[13] = ny; u[14] = nz; u[15] = this.activeCount;
+    f[16] = this.mu0; f[17] = this.lambda0; f[18] = props.hardening; f[19] = props.bulkModulus;
+    f[20] = props.criticalCompression; f[21] = props.criticalStretch; f[22] = props.yieldStress; f[23] = props.consistency;
+    f[24] = props.flowIndex; f[25] = this.alphaDp; f[26] = fixedPointScale; f[27] = this.restVol;
+    f[28] = -subDt * this.restVol * 4 * this.invDx * this.invDx; // forceCoeff
+    f[29] = (0.35 * props.density * this.dx * this.dx) / Math.max(subDt, 1e-4); // Herschel-Bulkley viscosity cap
+    f[30] = this.dx * 0.2; // wall margin
+    f[31] = 1e-3; // position containment epsilon
+    u[32] = props.materialId;
+    u[33] = this.boundaryMode === "sticky" ? 0 : this.boundaryMode === "slip" ? 1 : 2;
+    u[34] = 0;
+    u[35] = 0;
+    res.device.queue.writeBuffer(res.uniformBuf, 0, res.uniformBytes, 0, MLS_MPM_UNIFORM_BYTES);
+  }
+
+  private encodeGpuStep(res: MlsMpmGpuResources, subDt: number): void {
+    const device = res.device;
+    const watch = res.validateNextSubmit && typeof device.pushErrorScope === "function" && typeof device.popErrorScope === "function";
+    if (watch) {
+      res.validateNextSubmit = false;
+      device.pushErrorScope!("validation");
+    }
+    try {
+      this.encodeGpuStepInScope(res, subDt, watch);
+    } catch (error) {
+      if (watch) discardMpmErrorScope(device);
+      throw error;
+    }
+  }
+
+  private encodeGpuStepInScope(res: MlsMpmGpuResources, subDt: number, watch: boolean): void {
+    const device = res.device;
+    const n = this.activeCount;
+    this.uploadDirtyParticles(res);
+    this.writeGpuUniforms(res, subDt);
+
+    const [nx, ny, nz] = this.gridDims;
+    const wgGrid = Math.ceil((nx * ny * nz) / 64);
+    const wgParticles = Math.ceil(n / 64);
+    const [pClear, pP2g, pGrid, pG2p] = res.pipelines;
+    const encoder = device.createCommandEncoder({ label: "aura3d-mls-mpm-step" });
+    const pass = encoder.beginComputePass({ label: "aura3d-mls-mpm-substeps" });
+    for (let sub = 0; sub < this.substeps; sub++) {
+      pass.setPipeline(pClear); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgGrid);
+      pass.setPipeline(pP2g); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgParticles);
+      pass.setPipeline(pGrid); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgGrid);
+      pass.setPipeline(pG2p); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgParticles);
+    }
+    pass.end();
+
+    const scheduleReadback = this.gpuReadback === null;
+    if (scheduleReadback) {
+      if (typeof encoder.copyBufferToBuffer !== "function") {
+        throw new Error("GPUCommandEncoder lacks copyBufferToBuffer");
+      }
+      // Packed staging layout for the live prefix only: [posMass x n][velJp x n] = n * 32 bytes.
+      encoder.copyBufferToBuffer(res.posMassBuf, 0, res.stagingBuf, 0, n * 16);
+      encoder.copyBufferToBuffer(res.velJpBuf, 0, res.stagingBuf, n * 16, n * 16);
+    }
+    device.queue.submit([encoder.finish()]);
+    this.gpuAdvancedSinceUpload = true;
+    if (watch) this.watchGpuErrorScope(res, "step dispatch");
+    // Past this point nothing may throw: the error scope has been popped.
+    if (scheduleReadback) this.startGpuReadback(res, n);
+  }
+
+  private startGpuReadback(res: MlsMpmGpuResources, n: number): void {
+    const generation = this.gpuGeneration;
+    let mapped: Promise<void>;
+    try {
+      mapped = res.stagingBuf.mapAsync!(GPU_MAP_MODE_READ, 0, n * MLS_MPM_READBACK_BYTES_PER_PARTICLE);
+    } catch (error) {
+      mapped = Promise.reject(error);
+    }
+    const done = mapped.then(
+      () => {
+        const live = this.gpu === res;
+        try {
+          if (live && generation === this.gpuGeneration && n <= this.activeCount) {
+            const mappedRange = res.stagingBuf.getMappedRange!(0, n * MLS_MPM_READBACK_BYTES_PER_PARTICLE);
+            this.unpackGpuReadback(new Float32Array(mappedRange, 0, n * 8), n);
+          }
+        } finally {
+          if (live) res.stagingBuf.unmap!();
+        }
+      },
+      (error: unknown) => {
+        if (this.gpu === res) this.fallBackToCpu(`WebGPU MLS-MPM readback failed: ${describeMpmError(error)}`);
+      }
+    ).then(
+      () => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+      },
+      (error: unknown) => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+        if (this.gpu === res) this.fallBackToCpu(`WebGPU MLS-MPM readback failed: ${describeMpmError(error)}`);
+      }
+    );
+    this.gpuReadback = { generation, count: n, done };
+  }
+
+  private unpackGpuReadback(data: Float32Array, n: number): void {
+    const pos = this._positions, vel = this._velocities, jp = this._jp;
+    const velBase = n * 4;
+    for (let i = 0; i < n; i++) {
+      const p = i * 4;
+      const v = velBase + i * 4;
+      const o = i * 3;
+      pos[o] = data[p]!; pos[o + 1] = data[p + 1]!; pos[o + 2] = data[p + 2]!;
+      vel[o] = data[v]!; vel[o + 1] = data[v + 1]!; vel[o + 2] = data[v + 2]!;
+      jp[i] = data[v + 3]!;
+    }
+    this._gpuReadbacksLanded += 1;
+    // Particles appended after this readback was scheduled keep their CPU (spawn) state.
+    this.landedMetrics = this.computeMetricsFromCpuArrays(this.activeCount);
+  }
+
+  private computeMetricsFromCpuArrays(n: number): Omit<MlsMpmStepMetrics, "step" | "time" | "backend" | "requestedParticles"> {
+    const pos = this._positions, vel = this._velocities, massArr = this._masses, jp = this._jp;
+    let totalMass = 0;
+    let momX = 0, momY = 0, momZ = 0;
+    let cmX = 0, cmY = 0, cmZ = 0;
+    let ke = 0;
+    let maxSpeed = 0;
+    let jpSum = 0;
+    for (let i = 0; i < n; i++) {
+      const m = massArr[i]!;
+      const o = i * 3;
+      const vx = vel[o]!, vy = vel[o + 1]!, vz = vel[o + 2]!;
+      totalMass += m;
+      momX += m * vx; momY += m * vy; momZ += m * vz;
+      cmX += m * pos[o]!; cmY += m * pos[o + 1]!; cmZ += m * pos[o + 2]!;
+      const sp2 = vx * vx + vy * vy + vz * vz;
+      ke += 0.5 * m * sp2;
+      const sp = Math.sqrt(sp2);
+      if (sp > maxSpeed) maxSpeed = sp;
+      jpSum += jp[i]!;
+    }
+    const invTotalM = totalMass > 0 ? 1 / totalMass : 0;
+    return {
+      material: this.material,
+      activeParticles: n,
+      totalMass,
+      totalMomentum: [momX, momY, momZ],
+      kineticEnergy: ke,
+      maxSpeed,
+      meanJp: n > 0 ? jpSum / n : 1,
+      centerOfMass: [cmX * invTotalM, cmY * invTotalM, cmZ * invTotalM]
+    };
   }
 
   /**
@@ -1001,8 +1948,8 @@ export class MlsMpmSolver {
    */
   private evaluateConstitutiveStress(i: number, subDt: number): void {
     const o9 = i * 9;
-    const C = this.affineC;
-    const FArr = this.deformF;
+    const C = this._affineC;
+    const FArr = this._deformF;
     const stress = this.scratchStress;
     const props = this.materialProps;
 
@@ -1013,10 +1960,10 @@ export class MlsMpmSolver {
     if (this.material === "ink" || this.material === "mud") {
       // Weakly compressible Tait equation of state + Herschel-Bulkley viscoplastic stress
       const divV = c00 + c11 + c22;
-      let J = this.jp[i]! * (1 + subDt * divV);
+      let J = this._jp[i]! * (1 + subDt * divV);
       if (J < 0.55) J = 0.55;
       else if (J > 1.8) J = 1.8;
-      this.jp[i] = J;
+      this._jp[i] = J;
 
       const pressure = props.bulkModulus * (Math.pow(1 / J, 3) - 1);
 
@@ -1089,8 +2036,8 @@ export class MlsMpmSolver {
       s2 = Math.min(Math.max(old2, lo), hi);
 
       const jpRatio = (old0 * old1 * old2) / (s0 * s1 * s2);
-      const nextJp = Math.min(Math.max(this.jp[i]! * jpRatio, 0.2), 5.0);
-      this.jp[i] = nextJp;
+      const nextJp = Math.min(Math.max(this._jp[i]! * jpRatio, 0.2), 5.0);
+      this._jp[i] = nextJp;
 
       // Reconstruct elastic F = U * diag(s) * V^T
       for (let r = 0; r < 3; r++) {
@@ -1146,7 +2093,7 @@ export class MlsMpmSolver {
       s0 = Math.exp(e0);
       s1 = Math.exp(e1);
       s2 = Math.exp(e2);
-      this.jp[i] = s0 * s1 * s2;
+      this._jp[i] = s0 * s1 * s2;
 
       for (let r = 0; r < 3; r++) {
         const r3 = r * 3;
@@ -1177,7 +2124,7 @@ export class MlsMpmSolver {
       s1 = Math.max(0.25, Math.min(3.0, s1));
       s2 = Math.max(0.25, Math.min(3.0, s2));
       const J = s0 * s1 * s2;
-      this.jp[i] = J;
+      this._jp[i] = J;
 
       for (let r = 0; r < 3; r++) {
         const r3 = r * 3;
@@ -1208,7 +2155,23 @@ export class MlsMpmSolver {
     for (let k = 0; k < 9; k++) FArr[o9 + k] = F[k]!;
   }
 
-  /** Advance the MLS-MPM continuum solver deterministically by `dt` seconds. */
+  /**
+   * Advance the MLS-MPM continuum solver by `dt` seconds (clamped to 0.04 s, split into `substeps`
+   * substeps). Throws `RangeError` for a negative or non-finite `dt`; `dt === 0` or no particles is a no-op.
+   *
+   * CPU path (no device, WebGL2, or after a GPU fallback): runs the deterministic CPU reference for up to the
+   * CPU cap; `positions` / `velocities` and the returned metrics are current when this returns.
+   *
+   * WebGPU path: does NOT run the CPU solver and does not touch the CPU particle arrays. It uploads any dirty
+   * particle ranges, writes the uniforms, and encodes `clear_grid`, `p2g_scatter`, `grid_update`, `g2p_gather`
+   * once per substep (every dispatch with its pipeline and bind group) into one submit for every live GPU
+   * particle. When no readback is in flight it also copies positions + velocities into the MAP_READ staging
+   * buffer and maps it (at most one readback in flight). `positions`, `velocities` and `jp` update when that
+   * readback lands, so they lag the GPU by at least one frame (typically exactly one). The returned metrics
+   * describe the latest landed readback (or the uploaded state before the first one lands); `step` and `time`
+   * advance immediately. If encoding or submitting throws, the solver detaches, records `gpuFallbackReason`,
+   * clamps the live count to the CPU cap and runs this step on the CPU.
+   */
   step(dt: number): MlsMpmStepMetrics {
     if (!Number.isFinite(dt) || dt < 0) {
       throw new RangeError(`MlsMpmSolver.step: dt must be non-negative and finite, received ${String(dt)}.`);
@@ -1232,6 +2195,38 @@ export class MlsMpmSolver {
     }
 
     const clampedDt = Math.min(dt, 0.04);
+    const res = this.gpu;
+    if (res) {
+      const subDt = clampedDt / this.substeps;
+      let ok = false;
+      try {
+        this.encodeGpuStep(res, subDt);
+        ok = true;
+      } catch (error) {
+        this.fallBackToCpu(`WebGPU MLS-MPM step failed: ${describeMpmError(error)}`);
+      }
+      if (ok) {
+        for (let sub = 0; sub < this.substeps; sub++) this.elapsed += subDt;
+        this.stepCount++;
+        if (!this.landedMetrics) this.landedMetrics = this.computeMetricsFromCpuArrays(n);
+        return {
+          ...this.landedMetrics,
+          step: this.stepCount,
+          time: this.elapsed,
+          backend: "webgpu",
+          requestedParticles: this.requestedParticles
+        };
+      }
+    }
+    return this.stepCpu(clampedDt);
+  }
+
+  private stepCpu(clampedDt: number): MlsMpmStepMetrics {
+    const n = this.activeCount;
+    if (n === 0) {
+      this.stepCount++;
+      return { ...this.computeMetricsFromCpuArrays(0), step: this.stepCount, time: this.elapsed, backend: "cpu", requestedParticles: this.requestedParticles };
+    }
     const subDt = clampedDt / this.substeps;
     const dx = this.dx;
     const invDx = this.invDx;
@@ -1247,10 +2242,10 @@ export class MlsMpmSolver {
     const wallMargin = dx * 0.2;
     const posEps = 1e-3;
 
-    const pos = this.positions;
-    const vel = this.velocities;
-    const massArr = this.masses;
-    const affineC = this.affineC;
+    const pos = this._positions;
+    const vel = this._velocities;
+    const massArr = this._masses;
+    const affineC = this._affineC;
     const gMass = this.gridMass;
     const gMomX = this.gridMomX;
     const gMomY = this.gridMomY;
@@ -1519,59 +2514,14 @@ export class MlsMpmSolver {
       }
     }
 
-    // Dispatch WebGPU compute passes if a device is attached (zero steady-frame buffer allocations)
-    if (this.gpuDevice && this.gpuResources) {
-      const encoder = this.gpuDevice.createCommandEncoder({ label: "aura3d-mls-mpm-step" });
-      const totalCells = nx * ny * nz;
-      const wgGrid = Math.ceil(totalCells / 64);
-      const wgParticles = Math.ceil(Math.max(1, n) / 64);
-      const counts = [wgGrid, wgParticles, wgGrid, wgParticles];
-      for (let p = 0; p < this.gpuResources.pipelines.length; p++) {
-        const pass = encoder.beginComputePass({ label: `aura3d-mpm-pass-${p}` });
-        pass.setPipeline(this.gpuResources.pipelines[p]!);
-        pass.dispatchWorkgroups(counts[p]!);
-        pass.end();
-      }
-      this.gpuDevice.queue.submit([encoder.finish()]);
-    }
-
     // Gather exact step telemetry
-    let totalMass = 0;
-    let momX = 0, momY = 0, momZ = 0;
-    let cmX = 0, cmY = 0, cmZ = 0;
-    let ke = 0;
-    let maxSpeed = 0;
-    let jpSum = 0;
-
-    for (let i = 0; i < n; i++) {
-      const m = massArr[i]!;
-      const o = i * 3;
-      const vx = vel[o]!, vy = vel[o + 1]!, vz = vel[o + 2]!;
-      totalMass += m;
-      momX += m * vx; momY += m * vy; momZ += m * vz;
-      cmX += m * pos[o]!; cmY += m * pos[o + 1]!; cmZ += m * pos[o + 2]!;
-      const sp2 = vx * vx + vy * vy + vz * vz;
-      ke += 0.5 * m * sp2;
-      const sp = Math.sqrt(sp2);
-      if (sp > maxSpeed) maxSpeed = sp;
-      jpSum += this.jp[i]!;
-    }
-    const invTotalM = totalMass > 0 ? 1 / totalMass : 0;
-
     this.stepCount++;
     return {
+      ...this.computeMetricsFromCpuArrays(n),
       step: this.stepCount,
       time: this.elapsed,
-      material: this.material,
-      backend: this.backend,
-      activeParticles: n,
-      requestedParticles: this.requestedParticles,
-      totalMass,
-      totalMomentum: [momX, momY, momZ],
-      kineticEnergy: ke,
-      maxSpeed,
-      meanJp: jpSum / n,
-      centerOfMass: [cmX * invTotalM, cmY * invTotalM, cmZ * invTotalM]
+      backend: "cpu",
+      requestedParticles: this.requestedParticles
     };
   }
 }
