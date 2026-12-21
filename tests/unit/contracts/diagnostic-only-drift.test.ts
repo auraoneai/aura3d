@@ -34,6 +34,7 @@ import { createRootPostPipeline } from "../../../packages/engine/src/agent-api/p
 import { createViewProjection } from "../../../packages/engine/src/agent-api/sceneMath";
 import { physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights";
 import { typedGLBActorDecoderOptions } from "../../../packages/engine/src/agent-api/AssetDecoders";
+import { resolveAssetVariant } from "../../../packages/engine/src/production-runtime/actor/assetVariant";
 import {
   applyProductionActorAnimation,
   resetProductionActorPoseStates
@@ -163,6 +164,10 @@ const CONSUMED: Readonly<Record<string, () => boolean | Promise<boolean>>> = {
     const flags = resolveQrFlags({ options: ["assets"], env: {} });
     return typedGLBActorDecoderOptions(flags, { maxTextureSize: 512 }).maxTextureSize === 512
       && typedGLBActorDecoderOptions(flags, { maxTextureSize: 1024 }).maxTextureSize === 1024;
+  },
+  "createAuraApp.assets.variant": () => {
+    const asset = { id: "car", type: "model", url: "/car.glb", variants: { mobile: "/car.mobile.glb", mobileHash: "sha256-0" } } as never;
+    return resolveAssetVariant(asset, "optimized").url !== resolveAssetVariant(asset, "mobile").url;
   },
   "animation.fallback": () => JSON.stringify(mixerCalls({ clip: "missing", fallback: "first" })) !== JSON.stringify(mixerCalls({ clip: "missing", fallback: "error" })),
   "animation.layer": () => JSON.stringify(mixerCalls({})) !== JSON.stringify(mixerCalls({ layer: "upper" })),
