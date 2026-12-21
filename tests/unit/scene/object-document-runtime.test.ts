@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
 import { Scene, PerspectiveCamera, PointLight, serializeScene, type SceneDrawCallback } from "@aura3d/scene";
 import { scene as objectScenes } from "../../../packages/engine/src/agent-api/nodes/scene";
+// scene.load is installed by `@aura3d/assets/object-document` (or the full engine surface) since the 6.1.3 lean split.
+import "../../../packages/assets/src/ObjectDocument";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
