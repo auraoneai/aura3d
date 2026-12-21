@@ -12,6 +12,7 @@ import { colorToLinearRgba } from "../colorUtils.js";
 import { sceneUsesStudioGlass } from "../nodes/scene.js";
 import { withFrameFlattenMemo } from "../nodes/groups.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
+import { createLazyComputeSurface } from "./lazyComputeSurface.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { animatedPosition, animatedRotation, normalizeSceneSnapshot, scaleToVec3 } from "../sceneMath.js";
@@ -85,7 +86,6 @@ interface Prd07AppHooks {
 
 const PRD07_APP_HOOKS = Symbol.for("aura3d.prd07.appHooks");
 const PRD07_PENDING_OWNERS = Symbol.for("aura3d.prd07.pendingAppOwners");
-const COMPUTE_SURFACE_FACTORY = Symbol.for("aura3d.compute.surfaceFactory");
 const XR_RUNTIME_HOOKS = Symbol.for("aura3d.xr.runtimeHooks");
 const LATE_APP_EXTENSION_SYNC = Symbol.for("aura3d.lateAppExtensionSync");
 
@@ -107,72 +107,6 @@ function recordPendingPrd07Owner(app: object, owner: object): void {
   list.push({ app, owner });
 }
 
-type ComputeSurfaceFactory = (
-  backend: () => AuraBackend | "unmounted",
-  selectedDevice?: () => AuraComputeDeviceSource | undefined
-) => AuraComputeSurface;
-
-function createLazyComputeSurface(
-  backend: () => AuraBackend | "unmounted",
-  selectedDevice: () => AuraComputeDeviceSource | undefined
-): { readonly surface: AuraComputeSurface; ensureLoaded(): Promise<void> } {
-  const registered = (globalThis as Record<symbol, ComputeSurfaceFactory | undefined>)[COMPUTE_SURFACE_FACTORY];
-  if (registered) {
-    return { surface: registered(backend, selectedDevice), ensureLoaded: async () => {} };
-  }
-  let inner: AuraComputeSurface | null = null;
-  let loading: Promise<void> | null = null;
-  const ensureReal = (): AuraComputeSurface | null => {
-    if (inner) return inner;
-    const factory = (globalThis as Record<symbol, ComputeSurfaceFactory | undefined>)[COMPUTE_SURFACE_FACTORY];
-    if (factory) {
-      inner = factory(backend, selectedDevice);
-      return inner;
-    }
-    return null;
-  };
-  const requireWebGpuError = (operation: string): never => {
-    throw new AuraRuntimeError(
-      "compute-requires-webgpu",
-      `compute.${operation} needs a WebGPU device, but none is bound (backend: "${backend()}"). Select WebGPU for the app, or create a renderer with Renderer.create({ backend: "webgpu" }) and call compute.bind(renderer.device).`
-    );
-  };
-  const surface: AuraComputeSurface = {
-    get available() { return ensureReal()?.available ?? false; },
-    get cleanupPending() { return ensureReal()?.cleanupPending ?? false; },
-    bind(device) {
-      const real = ensureReal();
-      if (real) { real.bind(device); return; }
-      throw new AuraRuntimeError(
-        "compute-requires-webgpu",
-        `compute.bind needs a WebGPU device (a GPUDevice or a WebGPU render device); got a device without compute support (backend: "${backend()}").`
-      );
-    },
-    pipeline(spec) { return (ensureReal() ?? requireWebGpuError("pipeline")).pipeline(spec); },
-    async pipelineAsync(spec, opts) {
-      if (!ensureReal()) await ensureLoaded();
-      return (ensureReal() ?? requireWebGpuError("pipelineAsync")).pipelineAsync(spec, opts);
-    },
-    buffer(spec) { return (ensureReal() ?? requireWebGpuError("buffer")).buffer(spec); },
-    borrowBuffer(buffer) { return (ensureReal() ?? requireWebGpuError("borrowBuffer")).borrowBuffer(buffer); },
-    sampler(spec) { return (ensureReal() ?? requireWebGpuError("sampler")).sampler(spec); },
-    dispatch(input) { return (ensureReal() ?? requireWebGpuError("dispatch")).dispatch(input); },
-    dispatchIndirect(input) { return (ensureReal() ?? requireWebGpuError("dispatchIndirect")).dispatchIndirect!(input); },
-    async idle() { await ensureReal()?.idle(); },
-    dispose() { inner?.dispose(); }
-  };
-  const ensureLoaded = (): Promise<void> => {
-    if (ensureReal()) return Promise.resolve();
-    if (!loading) {
-      loading = import("../nodes/compute.js").then((mod) => {
-        (globalThis as Record<symbol, unknown>)[COMPUTE_SURFACE_FACTORY] = mod.createComputeSurface;
-        ensureReal();
-      }).finally(() => { loading = null; });
-    }
-    return loading;
-  };
-  return { surface, ensureLoaded };
-}
 
 function createLazyXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntime {
   const registered = (globalThis as Record<symbol, { createAuraXRRuntime?: (opts: AuraXRRuntimeOptions) => AuraXRRuntime } | undefined>)[XR_RUNTIME_HOOKS];

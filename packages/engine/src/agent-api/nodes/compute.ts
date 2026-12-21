@@ -322,3 +322,6 @@ export const compute = Object.assign(createComputeSurface(), {
   createTextureSimulation,
   createSorter
 });
+// Once this module is evaluated (it is whenever `compute` is used), lazy `app.compute` surfaces
+// (app/lazyComputeSurface.ts) forward to real surfaces synchronously instead of reporting "not loaded".
+(globalThis as Record<symbol, unknown>)[Symbol.for("aura3d.compute.surfaceFactory")] ??= createComputeSurface;
