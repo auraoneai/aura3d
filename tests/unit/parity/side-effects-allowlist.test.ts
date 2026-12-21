@@ -65,6 +65,48 @@ describe("sideEffects allowlist covers modules that register themselves at load 
   });
 });
 
+/**
+ * A module a package imports only for its side effects (`import "./x.js";`) is dropped by production bundlers unless
+ * the owning package's `sideEffects` allowlist names it (src and dist), and, for @aura3d/engine and
+ * @aura3d/rendering, the root (published) manifest names its dist/engine or dist/rendering path. This caught the
+ * `@aura3d/engine/worker` entry's bare `workerRootApp` registration, which consumer builds silently dropped.
+ */
+const BARE_IMPORT_PACKAGES = ["engine", "rendering", "assets", "physics", "animation"] as const;
+const bareImported: { readonly from: string; readonly pkg: string; readonly rel: string }[] = [];
+for (const pkg of BARE_IMPORT_PACKAGES) {
+  const srcDir = join(root, "packages", pkg, "src");
+  for (const file of tsFiles(srcDir)) {
+    for (const match of readFileSync(file, "utf8").matchAll(/^import\s+["'](\.[^"']+)["'];?\s*$/gm)) {
+      const base = join(file, "..", match[1]!);
+      const target = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, join(base, "index.ts")].find((candidate) => {
+        try { return statSync(candidate).isFile(); } catch { return false; }
+      });
+      if (!target) continue;
+      const parts = relative(join(root, "packages"), target).split("\\").join("/").split("/");
+      bareImported.push({ from: relative(root, file).split("\\").join("/"), pkg: parts[0]!, rel: parts.slice(1).join("/") });
+    }
+  }
+}
+
+describe("modules imported only for their side effects are allowlisted", () => {
+  it("finds bare side-effect imports in the package sources", () => {
+    expect(bareImported.some((entry) => entry.rel === "src/agent-api/app/workerRootApp.ts")).toBe(true);
+  });
+
+  it.each(bareImported.map((entry) => [entry.from, `${entry.pkg}/${entry.rel}`, entry] as const))("%s -> %s", (_from, _target, entry) => {
+    const manifest = JSON.parse(readFileSync(join(root, "packages", entry.pkg, "package.json"), "utf8")) as { sideEffects?: boolean | string[] };
+    if (manifest.sideEffects === undefined || manifest.sideEffects === true) return;
+    const patterns = manifest.sideEffects === false ? [] : manifest.sideEffects;
+    expect(covered(patterns, entry.rel), `packages/${entry.pkg}: ${entry.rel}`).toBe(true);
+    const dist = entry.rel.replace(/^src\//, "dist/").replace(/\.ts$/, ".js");
+    expect(covered(patterns, dist), `packages/${entry.pkg}: ${dist}`).toBe(true);
+    if (entry.pkg === "engine" || entry.pkg === "rendering") {
+      const published = `dist/${entry.pkg}/${entry.rel.replace(/^src\//, "").replace(/\.ts$/, ".js")}`;
+      expect(covered(rootManifest.sideEffects, published), `root package.json: ${published}`).toBe(true);
+    }
+  });
+});
+
 describe("example and app entry modules survive production bundles with plain imports", () => {
   const wrappers = readdirSync(join(root, "apps"))
     .filter((name) => /^showcase-.+-port$/.test(name))
