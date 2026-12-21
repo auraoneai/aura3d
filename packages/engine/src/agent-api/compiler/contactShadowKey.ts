@@ -3,13 +3,12 @@ import { groups } from "../nodes/groups.js";
 import { colorToLinearRgb } from "../colorUtils.js";
 
 /**
- * LIGHT-09: `effects.contactShadows()` darkens only the shadow-casting directional light. The mask is marched along
- * that light's direction, so applying it to a spot or point light would draw a shadow that light does not cast. In a
- * night look the key is weak (night-city 0.7, polar-night 0.5) and stages are lit by spots and points, so the contact
- * shadows barely show. This warns when the shadowed key supplies under `CONTACT_SHADOW_KEY_MIN_SHARE` of the direct
- * light that reaches the camera target. Heuristic: directional lights count at their intensity; point and spot lights
- * at intensity / distance^2 at the camera target (inverse-square, the physical falloff), and a spot only when the
- * target is inside its cone. Colours weight by luminance.
+ * LIGHT-09: `effects.contactShadows()` darkens only shadow-casting lights (every shadow-casting directional, spot and
+ * point light by default; directional ones only with `lights: "sun"`). When most of the direct light at the camera
+ * target comes from lights that cast no shadow, the contact shadows barely show. This warns when the marched lights
+ * supply under `CONTACT_SHADOW_KEY_MIN_SHARE` of that light. Heuristic: directional lights count at their intensity;
+ * point and spot lights at intensity / distance^2 at the camera target (inverse-square, the physical falloff), and a
+ * spot only when the target is inside its cone. Colours weight by luminance.
  */
 export const CONTACT_SHADOW_KEY_MIN_SHARE = 0.2;
 
@@ -46,8 +45,9 @@ function contributionAt(light: AuraLightNode, target: AuraVec3): number {
 /** The warning text, or null when the scene has no contact shadows or its shadowed key is strong enough. */
 export function contactShadowKeyWarning(snapshot: AuraSceneSnapshot): string | null {
   const nodes = groups.flatten(snapshot.nodes);
-  const contact = nodes.some((node) => node.kind === "effect" && (node.effect as string) === "contact-shadows");
+  const contact = nodes.find((node) => node.kind === "effect" && (node.effect as string) === "contact-shadows");
   if (!contact) return null;
+  const sunOnly = (contact as { readonly contactShadows?: { readonly lights?: string } }).contactShadows?.lights === "sun";
   const lights = nodes.filter((node): node is AuraLightNode => node.kind === "light");
   const target = snapshot.camera?.target ?? [0, 0, 0];
   let key = 0;
@@ -55,10 +55,12 @@ export function contactShadowKeyWarning(snapshot: AuraSceneSnapshot): string | n
   for (const light of lights) {
     const value = contributionAt(light, target);
     total += value;
-    if (light.light === "directional" && shadowCasting(light)) key = Math.max(key, value);
+    if (shadowCasting(light) && (light.light === "directional" || (!sunOnly && (light.light === "spot" || light.light === "point")))) key += value;
   }
   if (total <= 0) return null;
   const share = key / total;
   if (share >= CONTACT_SHADOW_KEY_MIN_SHARE) return null;
-  return `CONTACT_SHADOWS_WEAK_KEY: effects.contactShadows() darkens only the shadow-casting directional light, which supplies ${Math.round(share * 100)}% of the direct light at the camera target (under ${Math.round(CONTACT_SHADOW_KEY_MIN_SHARE * 100)}%); contact shadows will barely show. Raise that light or the contactShadows intensity, or rely on the spot/point shadows.`;
+  return sunOnly
+    ? `CONTACT_SHADOWS_WEAK_KEY: effects.contactShadows({ lights: "sun" }) darkens only shadow-casting directional lights, which supply ${Math.round(share * 100)}% of the direct light at the camera target (under ${Math.round(CONTACT_SHADOW_KEY_MIN_SHARE * 100)}%); contact shadows will barely show. Raise that light, or use lights: "shadowed" so shadow-casting spot and point lights are marched too.`
+    : `CONTACT_SHADOWS_WEAK_KEY: effects.contactShadows() darkens only shadow-casting lights, which supply ${Math.round(share * 100)}% of the direct light at the camera target (under ${Math.round(CONTACT_SHADOW_KEY_MIN_SHARE * 100)}%); contact shadows will barely show. Give the main lights shadow: true or raise the shadow-casting lights.`;
 }

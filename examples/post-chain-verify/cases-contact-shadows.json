@@ -1,0 +1,58 @@
+{
+  "lane": "post-chain / row 23 effects.contactShadows",
+  "route": "examples/post-chain-verify/index.html",
+  "caseModule": "examples/post-chain-verify/cases/contactShadows.ts (export contactShadowCases)",
+  "backends": ["webgl2", "webgpu"],
+  "howToCapture": "Serve the repo root with Vite, open /examples/post-chain-verify/index.html?case=<id>&backend=<webgl2|webgpu> and the same URL with &contact=off in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu), wait for body[data-aura3d-ready=\"true\"], capture 1280x720. Regions are in that 1280x720 frame: 'base band' = the floor strip within 12 px outside each subject's bottom edge (left, right and front faces); 'far floor' = the floor area farther than 160 px from any subject and outside every cast shadow. Also read app.diagnostics().shadows.contactShadows. A run fails when data-aura3d-ready is \"error\", the backend differs from the request, contactShadows.unavailable is set, contactShadows.passExecuted is false, or a shader compile/WEBGPU_CONTACT_SHADOW_* error is logged.",
+  "cases": [
+    {
+      "id": "contact-spot-only",
+      "url": "/examples/post-chain-verify/index.html?case=contact-spot-only&backend={backend}",
+      "referenceUrl": "/examples/post-chain-verify/index.html?case=contact-spot-only&backend={backend}&contact=off",
+      "pass": [
+        "contactShadows.passExecuted is true and contactShadows.unavailable is absent (no directional light in the scene).",
+        "Mean luma of the base band is at least 12 (0-255) darker than in the contact=off capture, and at least 30% of base-band pixels darken by >= 6.",
+        "Far floor mean luma differs from contact=off by at most 1.5; inside the spot cone but away from the subject it differs by at most 2.",
+        "The darkening hugs the subject base (falls off within ~0.35 m) and sits on the side away from the spot, not as a ring on all sides equally.",
+        "WebGL2 and WebGPU base-band darkening agree within 4 luma."
+      ],
+      "frameBudgetMs": { "webgl2": 6.0, "webgpu": 5.0 }
+    },
+    {
+      "id": "contact-point-only",
+      "url": "/examples/post-chain-verify/index.html?case=contact-point-only&backend={backend}",
+      "referenceUrl": "/examples/post-chain-verify/index.html?case=contact-point-only&backend={backend}&contact=off",
+      "pass": [
+        "contactShadows.passExecuted is true and contactShadows.unavailable is absent.",
+        "Mean luma of the base band is at least 12 darker than contact=off; at least 30% of base-band pixels darken by >= 6.",
+        "Far floor mean luma differs from contact=off by at most 1.5.",
+        "The subject's lit top face (facing the point light) differs from contact=off by at most 2 (no self-shadow acne from the march)."
+      ],
+      "frameBudgetMs": { "webgl2": 6.0, "webgpu": 5.0 }
+    },
+    {
+      "id": "contact-mixed-dir-2-points",
+      "url": "/examples/post-chain-verify/index.html?case=contact-mixed-dir-2-points&backend={backend}",
+      "referenceUrl": "/examples/post-chain-verify/index.html?case=contact-mixed-dir-2-points&backend={backend}&contact=off",
+      "pass": [
+        "Both subjects show a darker base band than contact=off by at least 10 luma.",
+        "Light-specific: on the floor between the subjects, the warm (orange) point's contribution is darkened next to the left subject's right face and the cool (blue) point's next to the right subject's left face, i.e. the base-band hue on the inner faces shifts toward the opposite light's colour by a measurable amount (|delta(R-B)| >= 6) instead of darkening uniformly grey.",
+        "Far floor differs from contact=off by at most 1.5.",
+        "No visible seams or tiling: the mask atlas cell boundaries never appear in the frame (three lights share one RGBA layer)."
+      ],
+      "frameBudgetMs": { "webgl2": 8.0, "webgpu": 6.5 }
+    },
+    {
+      "id": "contact-extension-receiver",
+      "url": "/examples/post-chain-verify/index.html?case=contact-extension-receiver&backend={backend}",
+      "referenceUrl": "/examples/post-chain-verify/index.html?case=contact-extension-receiver&backend={backend}&contact=off",
+      "pass": [
+        "The floor shows the clearcoat highlight from the spot (same as contact=off away from the subject: far floor within 2 luma).",
+        "Mean luma of the base band is at least 10 darker than contact=off; before row 23 this extension-variant floor did not sample the mask and the two captures were identical there.",
+        "The coat specular highlight is not broken or doubled near the base (mask applied to the spot's whole contribution, diffuse and coat alike).",
+        "No shader errors; WebGL2 and WebGPU agree within 4 luma in the base band."
+      ],
+      "frameBudgetMs": { "webgl2": 7.0, "webgpu": 5.5 }
+    }
+  ]
+}
