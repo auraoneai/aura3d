@@ -1,6 +1,6 @@
 // PRD-02 §6.5 — `ContactShadowPass`: screen-space visibility mask atlas.
-// Reads FRAME_RESOURCES.sceneDepthCopy when the C-01 prepass is real; with the
-// stub it renders its own camera-space depth through PRD 02's DepthPass at half
+// Reads FRAME_RESOURCES.sceneDepthCopy when the C-01 prepass ran; otherwise it
+// renders its own camera-space depth through PRD 02's DepthPass at half
 // resolution. For every marched light it ray-marches up to 16 steps from the
 // receiver toward that light over `length` against linear depth with a
 // `thickness` test and interleaved-gradient-noise jitter: along the fixed
