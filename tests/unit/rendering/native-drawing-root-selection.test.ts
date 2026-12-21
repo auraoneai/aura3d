@@ -86,9 +86,11 @@ describe("root-app native drawing selection", () => {
     expect(options.drawingPath).toEqual({ mode: "deferred", allowFallback: false });
   });
 
+  // Since 6.1.3 (e9f857da14) the default anti-aliasing is TAA, single-sampled; MSAA is an explicit choice.
   it.each([
     { mode: "off" as const, sampleCount: 1, expectedAa: "off" },
-    { mode: undefined, sampleCount: 4, expectedAa: "msaa" }
+    { mode: "msaa" as const, sampleCount: 4, expectedAa: "msaa" },
+    { mode: undefined, sampleCount: 1, expectedAa: "taa" }
   ])("preserves authored and default postprocess sampling ($expectedAa)", async ({ mode, sampleCount, expectedAa }) => {
     const fixture = rootDevice();
     const sync = vi.spyOn(Renderer.prototype, "render");
@@ -107,7 +109,7 @@ describe("root-app native drawing selection", () => {
     } finally { app.dispose(); sync.mockRestore(); asyncRender.mockRestore(); }
   });
 
-  it.each([{ mode: "off" as const, sampleCount: 1 }, { mode: undefined, sampleCount: 4 }])("selects deferred with default root flags and $sampleCount× sampling for an ambient-only opaque primitive", async ({ mode, sampleCount }) => {
+  it.each([{ mode: "off" as const, sampleCount: 1 }, { mode: "msaa" as const, sampleCount: 4 }, { mode: undefined, sampleCount: 1 }])("selects deferred with default root flags and $sampleCount× sampling ($mode) for an ambient-only opaque primitive", async ({ mode, sampleCount }) => {
     const fixture = rootDevice();
     const authored = scene().add(lights.ambient({ intensity: 1 })).add(primitives.box({ name: "box" }));
     if (mode) authored.add(effects.antiAlias({ mode }));
@@ -181,7 +183,7 @@ describe("root-app native drawing selection", () => {
   it("binds the actual implicit-studio probe through a fenced native read", async () => {
     const fixture = rootDevice();
     const app = createAuraApp(fixture.canvas, {
-      scene: scene().add(primitives.box({ name: "box" })),
+      scene: scene().add(effects.antiAlias({ mode: "msaa" })).add(primitives.box({ name: "box" })),
       renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: false }, shaderFailures: "throw" },
       autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false
     });

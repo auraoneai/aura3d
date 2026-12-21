@@ -35,11 +35,13 @@ export function rootDevice() {
         beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }),
         beginRenderPass: (descriptor: Record<string, unknown>) => {
           passes.push(descriptor);
+          const passPipelines: string[] = [];
+          Object.defineProperty(descriptor, "pipelines", { value: passPipelines, enumerable: false });
           let pipeline: string | undefined;
           const groups = new Map<number, MockBindGroup>();
           const record = (count: number, indexed: boolean) => draws.push({ pipeline, count, indexed, groups: [...groups.values()] });
           return {
-            setPipeline(value: { label?: string }) { pipeline = value.label; if (pipeline) labels.push(pipeline); },
+            setPipeline(value: { label?: string }) { pipeline = value.label; if (pipeline) { labels.push(pipeline); passPipelines.push(pipeline); } },
             setBindGroup(index: number, group: MockBindGroup) { groups.set(index, group); },
             setVertexBuffer() {}, setIndexBuffer() {}, setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {},
             draw(count: number) { record(count, false); }, drawIndexed(count: number) { record(count, true); }, end() {}

@@ -152,18 +152,25 @@ describe("transmission frames on the WebGPU deferred path", () => {
     } finally { run.dispose(); }
   });
 
-  it("keeps a renderOrder-interleaved transmission frame forward with the named reason", async () => {
+  it("keeps a renderOrder-interleaved transmission frame on the native path", async () => {
     const fixture = rootDevice();
     const app = createAuraApp(fixture.canvas, {
       scene: scene().add(lights.directional({ intensity: 1 })).add(effects.antiAlias({ mode: "off" }))
         .add(primitives.box({ name: "glass", renderOrder: 0, material: material.pbr({ transmission: 1 }) }))
+        .add(primitives.box({ name: "early", renderOrder: -1, position: [-1, 0, 0] }))
         .add(primitives.box({ name: "late", renderOrder: 2, position: [1, 0, 0] })),
-      renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: true }, shaderFailures: "throw" },
+      renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: false }, shaderFailures: "throw" },
       autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false
     });
     try {
-      await app.ready(); await app.stepAsync(0);
-      expect(rendererOf(app).drawingPathDiagnostics).toMatchObject({ requested: "deferred", active: "forward", fallbackReason: "transparent or filtered draws require the full forward renderer" });
+      await app.ready(); fixture.labels.length = 0; await app.stepAsync(0);
+      const path = rendererOf(app).drawingPathDiagnostics;
+      expect(path).toMatchObject({ requested: "deferred", active: "deferred", triangles: 12 });
+      expect(path).not.toHaveProperty("fallbackReason");
+      // The early box draws natively; the glass and the late box draw after the capture, in render order.
+      const copy = fixture.labels.indexOf("a3d-prd04-transmission-copy-pipeline");
+      expect(fixture.labels.indexOf("aura-deferred-probe-resolve")).toBeLessThan(copy);
+      expect(fixture.labels.slice(copy).filter((label) => label.startsWith("a3d-program:")).length).toBeGreaterThanOrEqual(1);
     } finally { app.dispose(); }
   });
 });
@@ -207,5 +214,74 @@ describe("deferred frames without these features are unchanged", () => {
         expect(result.status, `${name}: ${result.stderr}`).toBe(0);
       }
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe("hybrid native frames", () => {
+  it.each([
+    ["clearcoat", { clearcoat: 1, clearcoatRoughness: 0.05 }],
+    ["sheen", { sheen: 1, sheenColor: "#ff2020" }],
+    ["specular / ior", { ior: 2.2 }],
+    ["anisotropy", { anisotropy: 0.8 }],
+    ["diffuse transmission", { diffuseTransmission: 0.5 }]
+  ] as const)("draws a %s item forward into the native attachments and stays active:deferred", async (_name, options) => {
+    const run = await mount(primitives.box({ name: "lobe", position: [1, 0, 0], material: material.pbr(options as never) }));
+    try {
+      const path = rendererOf(run.app).drawingPathDiagnostics as Record<string, unknown>;
+      expect(path).toMatchObject({ requested: "deferred", active: "deferred", triangles: 12, hybridForwardItems: 1 });
+      expect(path).not.toHaveProperty("fallbackReason");
+      expect(run.scene!.materials).toHaveLength(1);
+      const labels = run.fixture.labels;
+      const resolve = labels.indexOf("aura-deferred-probe-resolve");
+      expect(resolve).toBeGreaterThanOrEqual(0);
+      const program = labels.findIndex((label, index) => index > resolve && label.startsWith("a3d-program:"));
+      expect(program).toBeGreaterThan(resolve);
+      expect(labels.indexOf("webgpu-tone-pipeline")).toBeGreaterThan(program);
+    } finally { run.dispose(); }
+  });
+
+  it("keeps a default (TAA) scene on the native path with renderer-owned motion first", async () => {
+    const fixture = rootDevice();
+    const render = vi.spyOn(DeferredPipeline.prototype, "render");
+    const app = createAuraApp(fixture.canvas, {
+      scene: scene().add(lights.directional({ intensity: 1 })).add(primitives.box({ name: "a" })),
+      renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: false }, shaderFailures: "throw" },
+      autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false
+    });
+    try {
+      await app.ready();
+      const jitter: number[][] = [];
+      for (let frame = 0; frame < 3; frame++) {
+        fixture.labels.length = 0;
+        await app.stepAsync(1 / 60);
+        jitter.push(Array.from((render.mock.calls.at(-1)![0] as { viewProjection: ArrayLike<number> }).viewProjection).slice(8, 10));
+      }
+      expect(rendererOf(app).drawingPathDiagnostics).toMatchObject({ requested: "deferred", active: "deferred" });
+      const labels = fixture.labels;
+      expect(labels.lastIndexOf("renderer-object-motion-pipeline")).toBeLessThan(labels.indexOf("aura-deferred-shared-depth-geometry"));
+      expect(labels.indexOf("webgpu-taa-v2-resolve-pipeline")).toBeGreaterThan(labels.indexOf("aura-deferred-probe-resolve"));
+      // The native raster carries the TAA sub-pixel jitter: successive frames project differently.
+      expect(new Set(jitter.map((value) => value.join(","))).size).toBe(3);
+    } finally { app.dispose(); render.mockRestore(); }
+  });
+
+  it("routes value splat and volume lists with HDR post to the native opaque pass", () => {
+    type Selector = { selectDrawingPath(input: unknown, camera: undefined, views: undefined): { deferredInFrame?: boolean; diagnostics: { active: string; fallbackReason?: string } } };
+    const make = async () => {
+      const fixture = rootDevice();
+      const app = createAuraApp(fixture.canvas, { scene: scene().add(primitives.box()), renderer: { backend: "webgpu", drawingPath: { mode: "deferred", allowFallback: false }, shaderFailures: "throw" }, autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false });
+      await app.ready();
+      return { app, renderer: rendererOf(app) as unknown as Selector };
+    };
+    return make().then(({ app, renderer }) => {
+      try {
+        for (const key of ["gaussianSplats", "scalarVolumes"]) {
+          const selected = renderer.selectDrawingPath({ renderItems: [], postprocess: { targetFormat: "rgba16f" }, [key]: [{}] }, undefined, undefined);
+          expect(selected.deferredInFrame, key).toBe(true);
+        }
+        // The root app's core output keeps a post-less source on the HDR graph as well.
+        expect(renderer.selectDrawingPath({ renderItems: [], gaussianSplats: [{}] }, undefined, undefined).deferredInFrame).toBe(true);
+      } finally { app.dispose(); }
+    });
   });
 });
