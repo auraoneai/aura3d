@@ -2601,6 +2601,12 @@ export async function createProductionRuntimeSceneRenderer(
         if (!benchmarkFrameReady) throw new Error("Frame capture requires a complete current submission");
         return capture.read(frame);
       },
+      getFrameCaptureDisplay(frame) {
+        assertBenchmarkIdle();
+        if (canvas.width !== benchmarkWidth || canvas.height !== benchmarkHeight) invalidateBenchmarkFrame();
+        if (!benchmarkFrameReady) throw new Error("Frame capture requires a complete current submission");
+        return capture.readDisplay(frame);
+      },
       async inspectFrame(options) {
         const end = beginOperation();
         try {
@@ -2690,6 +2696,8 @@ export async function createProductionRuntimeSceneRenderer(
             benchmarkHeight = canvas.height;
             benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
               benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+            // Same task as the submission: keep the presented image for `getFrameCapture(frame, { tonemapped: true })`.
+            if (armCapture && benchmarkFrameReady) capture.recordDisplay(canvas);
             return latestDeviceDiagnostics.drawCalls;
           } finally { releaseFrame?.(); }
         } finally {
@@ -2752,6 +2760,7 @@ export async function createProductionRuntimeSceneRenderer(
                 benchmarkHeight = canvas.height;
                 benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&
                   benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+                if (armCapture && benchmarkFrameReady) capture.recordDisplay(canvas);
               }
               return latestDeviceDiagnostics.drawCalls;
             } finally { try { frame?.release(); } finally { endOperation(); } }

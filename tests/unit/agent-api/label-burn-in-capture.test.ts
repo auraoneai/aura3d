@@ -10,7 +10,9 @@ const state = vi.hoisted(() => ({
   renders: 0,
   labels: [] as unknown[],
   composed: [] as { width: number; height: number; labels: unknown[]; viewport: unknown; source: unknown }[],
-  overlays: [] as { width: number; height: number; labels: unknown[]; viewport: unknown }[]
+  overlays: [] as { width: number; height: number; labels: unknown[]; viewport: unknown }[],
+  drawn: [] as { instructions: unknown; context: unknown }[],
+  display: undefined as undefined | { image: unknown; width: number; height: number }
 }));
 
 vi.mock("../../../packages/engine/src/agent-api/LabelBurnIn", () => ({
@@ -21,6 +23,13 @@ vi.mock("../../../packages/engine/src/agent-api/LabelBurnIn", () => ({
   frameCaptureLabels: (width: number, height: number, labels: unknown[], viewport: unknown) => {
     state.overlays.push({ width, height, labels, viewport });
     return { width, height, scaleX: 2, scaleY: 2, instructions: [], pixels: new Uint8ClampedArray(4) };
+  },
+  labelBurnInScale: () => ({ scaleX: 2, scaleY: 2 }),
+  labelBurnInInstructions: (labels: unknown[]) => labels.map((label) => ({ label })),
+  drawLabelBurnIn: (context: { fillRect(x: number, y: number, w: number, h: number): void }, instructions: unknown) => {
+    state.drawn.push({ instructions, context });
+    // Stand-in label: paint the top-left 2x2 block white.
+    context.fillRect(0, 0, 2, 2);
   }
 }));
 
@@ -37,6 +46,10 @@ vi.mock("../../../packages/engine/src/agent-api/app/frameLoop", async (importOri
       busy: () => false,
       whenIdle: () => Promise.resolve(),
       getFrameCapture: () => ({ frame: {}, gpu: {}, radiance: {}, ids: {} }),
+      getFrameCaptureDisplay: () => {
+        if (!state.display) throw new Error("FRAME_CAPTURE_DISPLAY_UNAVAILABLE: not recorded");
+        return state.display;
+      },
       resetTemporalHistory() { /* stand-in */ },
       pause() { /* stand-in */ },
       resume() { /* stand-in */ },
@@ -72,6 +85,8 @@ beforeEach(() => {
   state.labels = [];
   state.composed.length = 0;
   state.overlays.length = 0;
+  state.drawn.length = 0;
+  state.display = undefined;
   globals.HTMLCanvasElement = FakeCanvas;
   globals.window = { innerWidth: 64, innerHeight: 48, location: { search: "", href: "http://localhost/" }, addEventListener() {}, removeEventListener() {} };
 });
@@ -128,3 +143,73 @@ describe("getFrameCapture(frame, { includeLabels })", () => {
     expect(state.overlays.at(-1)).toMatchObject({ width: 128, height: 96, labels: [visible], viewport: { width: 64, height: 48 } });
   });
 });
+
+/** A 2D context over a plain RGBA buffer: drawImage copies a FakeImage's pixels, fillRect paints white. */
+class FakeImage { constructor(readonly width: number, readonly height: number, readonly pixels: Uint8ClampedArray) {} }
+function installFakeDocument() {
+  globals.document = {
+    createElement: () => {
+      const target = { width: 0, height: 0, buffer: new Uint8ClampedArray(0),
+        getContext: () => ({
+          drawImage(image: FakeImage) {
+            target.buffer = new Uint8ClampedArray(target.width * target.height * 4);
+            target.buffer.set(image instanceof FakeImage ? image.pixels : (image as { buffer: Uint8ClampedArray }).buffer);
+          },
+          fillRect(x: number, y: number, w: number, h: number) {
+            for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) target.buffer.set([255, 255, 255, 255], (j * target.width + i) * 4);
+          },
+          getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: target.buffer.slice(0, w * h * 4) })
+        }) };
+      return target;
+    }
+  };
+}
+
+describe("getFrameCapture(frame, { tonemapped })", () => {
+  afterEach(() => { delete globals.document; });
+  const presented = () => {
+    // 4x4 presented frame: mid grey, display-referred.
+    const pixels = new Uint8ClampedArray(4 * 4 * 4).fill(128);
+    return { image: new FakeImage(4, 4, pixels), width: 4, height: 4 };
+  };
+
+  it("returns the presented display-referred frame without labels when only tonemapped is set", async () => {
+    installFakeDocument();
+    state.display = presented();
+    const { app } = await makeApp();
+    const capture = app.getFrameCapture!({}, { tonemapped: true });
+    expect(capture.display).toMatchObject({ width: 4, height: 4, labelsComposited: false });
+    expect(Array.from(capture.display!.pixels.slice(0, 4))).toEqual([128, 128, 128, 128]);
+    expect("labels" in capture).toBe(false);
+    expect(state.drawn).toEqual([]);
+  });
+
+  it("composites the visible labels into the display frame when includeLabels is also set", async () => {
+    installFakeDocument();
+    state.display = presented();
+    state.labels = [visible];
+    const { app } = await makeApp();
+    await app.screenshotAsync!({ includeLabels: true });
+    const capture = app.getFrameCapture!({}, { includeLabels: true, tonemapped: true });
+    expect(capture.display!.labelsComposited).toBe(true);
+    expect(capture.labels).toMatchObject({ width: 128, height: 96 });
+    // The stand-in label painted the 2x2 corner over the presented grey; the rest is untouched.
+    expect(Array.from(capture.display!.pixels.slice(0, 4))).toEqual([255, 255, 255, 255]);
+    expect(Array.from(capture.display!.pixels.slice(3 * 4, 3 * 4 + 4))).toEqual([128, 128, 128, 128]);
+    expect(state.drawn).toHaveLength(1);
+  });
+
+  it("reports a missing presented frame instead of returning linear data", async () => {
+    installFakeDocument();
+    const { app } = await makeApp();
+    expect(() => app.getFrameCapture!({}, { tonemapped: true })).toThrow(/FRAME_CAPTURE_DISPLAY_UNAVAILABLE/);
+  });
+
+  it("leaves the default capture unchanged (no display, no labels)", async () => {
+    state.display = presented();
+    const { app } = await makeApp();
+    const capture = app.getFrameCapture!({});
+    expect(capture).toEqual({ frame: {}, gpu: {}, radiance: {}, ids: {} });
+  });
+});
+

@@ -97,3 +97,67 @@ it("reports capture availability without publishing native handles or reading pi
   expect(inspected).not.toHaveProperty("gpu");
   expect(renderer.copyInspectedOutput).not.toHaveBeenCalled();
 });
+
+describe("presented-frame record for getFrameCapture({ tonemapped })", () => {
+  /** Minimal 2D canvas over an RGBA buffer: drawImage copies a source's `buffer`. */
+  const fakeCanvas = (width: number, height: number) => {
+    const target = { width, height, buffer: new Uint8ClampedArray(width * height * 4),
+      getContext: () => ({
+        drawImage(source: { buffer: Uint8ClampedArray }) { target.buffer = new Uint8ClampedArray(source.buffer); },
+        getImageData: () => ({ data: target.buffer.slice() })
+      }) };
+    return target;
+  };
+
+  it("records the presented canvas only for the submission that resolved a capture", async () => {
+    const { frame, renderer } = fixture();
+    const { FrameCaptureSession: Session, frameCaptureDisplayPixels } = await import("../../../packages/engine/src/agent-api/compiler/frameCapture");
+    const session = new Session(renderer as never, fakeCanvas as never);
+    const canvas = Object.assign(fakeCanvas(2, 1), {});
+    canvas.buffer.set([10, 20, 30, 255, 40, 50, 60, 255]);
+    session.recordDisplay(canvas as never); // no capture armed: nothing recorded
+    session.request(frame, new Map([["box", 1]]));
+    session.begin()!();
+    expect(() => session.readDisplay(frame)).toThrow(/FRAME_CAPTURE_DISPLAY_UNAVAILABLE/);
+    session.recordDisplay(canvas as never);
+    const display = session.readDisplay(frame);
+    expect([display.width, display.height]).toEqual([2, 1]);
+    // A later canvas change does not alter the recorded copy.
+    canvas.buffer.fill(0);
+    expect(Array.from(frameCaptureDisplayPixels(display, undefined, fakeCanvas as never))).toEqual([10, 20, 30, 255, 40, 50, 60, 255]);
+    expect(() => session.readDisplay({})).toThrow(/current capture/);
+    session.invalidate();
+    expect(() => session.readDisplay(frame)).toThrow(/current capture/);
+  });
+
+  it("remembers a failed copy as FRAME_CAPTURE_DISPLAY_UNAVAILABLE without throwing from the frame", async () => {
+    const { frame, renderer } = fixture();
+    const { FrameCaptureSession: Session } = await import("../../../packages/engine/src/agent-api/compiler/frameCapture");
+    const session = new Session(renderer as never, () => ({ width: 1, height: 1, getContext: () => null }));
+    session.request(frame, new Map([["box", 1]]));
+    session.begin()!();
+    expect(() => session.recordDisplay({ width: 1, height: 1 } as never)).not.toThrow();
+    expect(() => session.readDisplay(frame)).toThrow(/FRAME_CAPTURE_DISPLAY_UNAVAILABLE: no 2D context/);
+  });
+
+  it("returns the presented display encoding exactly: an ACES-mapped, sRGB-encoded frame round-trips byte for byte", async () => {
+    const { applyToneOperator } = await import("../../../packages/rendering/src/post/ToneOperators");
+    const { FrameCaptureSession: Session, frameCaptureDisplayPixels } = await import("../../../packages/engine/src/agent-api/compiler/frameCapture");
+    const encode = (v: number) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+    // What the OutputPass presents for these linear radiances at exposure 1.2 (the canvas the session copies).
+    const radiance: [number, number, number][] = [[0.18, 0.18, 0.18], [4, 1, 0.25], [0, 0, 0], [12, 12, 12]];
+    const canvas = fakeCanvas(4, 1);
+    radiance.forEach((rgb, i) => canvas.buffer.set([...applyToneOperator("aces", rgb, 1.2).map(encode), 255], i * 4));
+    const { frame, renderer } = fixture();
+    const session = new Session(renderer as never, fakeCanvas as never);
+    session.request(frame, new Map([["box", 1]]));
+    session.begin()!();
+    session.recordDisplay(canvas as never);
+    const pixels = frameCaptureDisplayPixels(session.readDisplay(frame), undefined, fakeCanvas as never);
+    radiance.forEach((rgb, i) => {
+      expect(Array.from(pixels.slice(i * 4, i * 4 + 3))).toEqual(applyToneOperator("aces", rgb, 1.2).map(encode));
+    });
+    // Mid grey 0.18 at exposure 1.2 is not the linear value (the frame is display-referred, not radiance).
+    expect(pixels[0]).not.toBe(Math.round(0.18 * 255));
+  });
+});

@@ -566,7 +566,8 @@ export interface AuraApp {
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   /**
    * Borrow same-frame native attachments for a device probe without drawing again.
-   * Pass `{ includeLabels: true }` to also receive the label overlay for that frame (see {@link AuraFrameCaptureOptions}).
+   * Pass `{ includeLabels: true }` to also receive the label overlay for that frame, and `{ tonemapped: true }` for the
+   * presented display-referred frame (labels composited when both are set); see {@link AuraFrameCaptureOptions}.
    */
   getFrameCapture?(frame: object, options?: AuraFrameCaptureOptions): AuraFrameCapture;
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
@@ -1057,8 +1058,12 @@ export interface AuraScreenshotOptions {
    * drawn. A scene without labels returns the same image as without the option. Use
    * `labelBurnInInstructions()` to measure the exact boxes drawn.
    *
-   * The synchronous `screenshot()` throws `LABEL_BURN_IN_NOT_READY` if the lazily loaded burn-in module
-   * has not arrived yet (it starts loading when a scene with labels mounts); `screenshotAsync()` waits.
+   * The burn-in module is loaded lazily, only for scenes that have labels: a mount (or a `setScene` /
+   * scene update) whose scene contains label nodes starts loading it, and `app.ready()` waits for that load,
+   * so the synchronous `screenshot({ includeLabels: true })` works right after `await app.ready()`.
+   * `LABEL_BURN_IN_NOT_READY` is thrown only when labels first appear through a scene change and
+   * `screenshot()` runs before the module has arrived without awaiting `app.ready()` again;
+   * `screenshotAsync()` always waits.
    */
   readonly includeLabels?: boolean;
 }
@@ -1070,16 +1075,43 @@ export interface AuraFrameCaptureOptions {
    * straight-alpha RGBA8 overlay, plus the draw instructions. Default `false`.
    *
    * Native capture attachments hold linear HDR radiance, which labels (display-referred DOM text) cannot
-   * be mixed into without being tone mapped with the scene. Composite `labels.pixels` with source-over
-   * after converting the radiance to display colour. Placement matches `screenshot({ includeLabels: true })`.
-   * Throws `LABEL_BURN_IN_NOT_READY` if the burn-in module has not loaded yet.
+   * be mixed into without being tone mapped with the scene. Without `tonemapped`, composite `labels.pixels`
+   * with source-over after converting the radiance to display colour; with `tonemapped: true` the capture
+   * also returns `display`, already composited. Placement matches `screenshot({ includeLabels: true })`.
+   * Labels load with the scene (see {@link AuraScreenshotOptions.includeLabels}); throws
+   * `LABEL_BURN_IN_NOT_READY` only in the same scene-change race as the synchronous screenshot.
    */
   readonly includeLabels?: boolean;
+  /**
+   * Also return `display`: the captured frame as the canvas presented it, display-referred RGBA8 (the frame's
+   * own post chain, tone-mapping operator, exposure and output colour encoding, on WebGL2 and WebGPU alike),
+   * with the visible labels composited over it when `includeLabels` is also set. Default `false`.
+   *
+   * The engine copies the presented canvas in the same task as the submission that resolved the capture
+   * request (one canvas copy, only on capture frames), so this is the exact presented image, not a CPU
+   * re-tonemap of `radiance`. Its size is the canvas backing size, which equals the capture attachments.
+   * Throws `FRAME_CAPTURE_DISPLAY_UNAVAILABLE` if the presented frame could not be copied.
+   */
+  readonly tonemapped?: boolean;
 }
 
-/** A native frame capture, with the burned-in label overlay when `includeLabels` was requested. */
+/** Display-referred frame returned by `getFrameCapture(frame, { tonemapped: true })`. */
+export interface AuraFrameCaptureDisplay {
+  readonly width: number;
+  readonly height: number;
+  /** Straight-alpha RGBA8, row 0 at the top (canvas order), `width * height * 4` bytes. */
+  readonly pixels: Uint8ClampedArray;
+  /** True when the visible labels were composited into `pixels` (`includeLabels: true` and at least one label visible). */
+  readonly labelsComposited: boolean;
+}
+
+/**
+ * A native frame capture. With `includeLabels` it carries `labels` (the overlay); with `tonemapped` it carries
+ * `display` (the presented frame, labels composited when both are set).
+ */
 export type AuraFrameCapture = ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]> & {
   readonly labels?: import("../../LabelBurnIn.js").AuraFrameCaptureLabels;
+  readonly display?: AuraFrameCaptureDisplay;
 };
 
 export type AuraAppTarget = string | HTMLElement | HTMLCanvasElement | null | undefined;
@@ -1115,6 +1147,8 @@ type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspe
 export interface WebGLRenderController {
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /** The presented, display-referred image copied in the task that resolved the capture. */
+  getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
@@ -1265,6 +1299,8 @@ export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /** The presented, display-referred image copied in the task that resolved the capture. */
+  getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;
   exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;

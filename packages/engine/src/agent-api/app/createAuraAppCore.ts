@@ -34,7 +34,9 @@ import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
 import { labelLayerViewport } from "../WorldLabelRenderer.js";
-import { loadLabelBurnIn, requireLabelBurnIn, type LabelBurnInModule } from "../lazy/labelBurnIn.js";
+import { labelBurnInIfLoaded, loadLabelBurnIn, requireLabelBurnIn, type LabelBurnInModule } from "../lazy/labelBurnIn.js";
+import { sceneHasLabels } from "../compiler/labels.js";
+import { frameCaptureDisplayPixels } from "../compiler/frameCapture.js";
 import { registerFrameSubmissionPending } from "./frameSubmissionState.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
@@ -743,6 +745,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     || (options.physics?.load === undefined && physicsAccess.loadMode === "on-demand");
   let physicsDeferred = physicsOnDemand;
   let physicsLoad: Promise<void> | undefined;
+  /** In-flight preload of the capture label burn-in module for a scene with labels (awaited by `app.ready()`). */
+  let labelBurnInLoad: Promise<void> | undefined;
   let physicsLoadFailure: unknown;
   type DeferredStage = {
     readonly candidate: AuraSceneSnapshot;
@@ -2108,6 +2112,14 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
   };
   const mountCurrentScene = (prepared?: { runtimePhysics: ReturnType<typeof createRuntimeScenePhysicsWithAccess> }) => {
+    // A scene with labels warms the capture burn-in module now, and `app.ready()` waits for it, so the synchronous
+    // `screenshot({ includeLabels: true })` / `getFrameCapture(frame, { includeLabels: true })` work after ready.
+    // Label-free scenes never load it (it stays off the minimal boot path).
+    if (canvas && !labelBurnInIfLoaded() && sceneHasLabels(renderSnapshot)) {
+      const load = loadLabelBurnIn().then(() => undefined, () => undefined);
+      labelBurnInLoad = load;
+      void load.then(() => { if (labelBurnInLoad === load) labelBurnInLoad = undefined; });
+    }
     // The prepared preview world is not app-owned until it is installed below.
     // A failed or superseded mount must release it independently.
     let preparedPhysics = prepared?.runtimePhysics;
@@ -3034,6 +3046,8 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
+        // Scenes with labels: the capture burn-in module (a failed load surfaces as LABEL_BURN_IN_NOT_READY on capture).
+        if (labelBurnInLoad) await labelBurnInLoad;
         // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
         await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();
       })(), {
@@ -3302,12 +3316,25 @@ export function createAuraAppWithPhysicsWorldAccess(
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
       const capture = controller.getFrameCapture(frame);
-      if (captureOptions?.includeLabels !== true) return capture;
+      const includeLabels = captureOptions?.includeLabels === true;
+      const tonemapped = captureOptions?.tonemapped === true;
+      if (!includeLabels && !tonemapped) return capture;
       // Labels projected by the frame that was just captured: the label layer reprojects after every submission.
       // Capture attachments are full renderer size, which is the canvas backing size of that submission.
-      if (!canvas) throw new Error("Frame capture labels require a DOM canvas");
-      const burnIn = requireLabelBurnIn(diagnosticsState.labels, "app.getFrameCapture");
-      return { ...capture, labels: burnIn.frameCaptureLabels(canvas.width, canvas.height, diagnosticsState.labels ?? [], labelLayerViewport(canvas)) };
+      if (!canvas) throw new Error(includeLabels ? "Frame capture labels require a DOM canvas" : "Tonemapped frame capture requires a DOM canvas");
+      const labels = diagnosticsState.labels ?? [];
+      const burnIn = includeLabels ? requireLabelBurnIn(labels, "app.getFrameCapture") : undefined;
+      const viewport = labelLayerViewport(canvas);
+      const overlay = burnIn ? { labels: burnIn.frameCaptureLabels(canvas.width, canvas.height, labels, viewport) } : {};
+      if (!tonemapped) return { ...capture, ...overlay };
+      // The presented image of this capture's submission, copied in that task (see FrameCaptureSession.recordDisplay).
+      if (!controller.getFrameCaptureDisplay) throw new Error("FRAME_CAPTURE_DISPLAY_UNAVAILABLE: this renderer does not record presented frames");
+      const presented = controller.getFrameCaptureDisplay(frame);
+      const composite = Boolean(burnIn) && labels.some((label) => label.visible);
+      const pixels = frameCaptureDisplayPixels(presented, composite
+        ? (context) => burnIn!.drawLabelBurnIn(context, burnIn!.labelBurnInInstructions(labels, burnIn!.labelBurnInScale({ width: presented.width, height: presented.height }, viewport)))
+        : undefined);
+      return { ...capture, ...overlay, display: { width: presented.width, height: presented.height, pixels, labelsComposited: composite } };
     },
     async inspectFrame(options) {
       const controller = productionController;

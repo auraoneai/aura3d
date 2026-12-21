@@ -1,7 +1,8 @@
 /**
- * Lazy entry for capture label burn-in. A mount with a world-label layer calls
- * {@link prefetchLabelBurnIn} so the synchronous `app.screenshot({ includeLabels: true })`
- * finds the module ready; scenes without labels never load it.
+ * Lazy entry for capture label burn-in. Mounting (or `setScene` to) a scene with label nodes starts
+ * {@link loadLabelBurnIn} and `app.ready()` awaits it, so the synchronous
+ * `app.screenshot({ includeLabels: true })` finds the module ready after `await app.ready()`;
+ * scenes without labels never load it.
  */
 import type { ProjectedLabel } from "../WorldLabelRenderer.js";
 
@@ -33,7 +34,8 @@ export function labelBurnInIfLoaded(): LabelBurnInModule | undefined {
  * The loaded module for a synchronous capture that asked for labels.
  *
  * When nothing is visible it returns a stand-in that draws nothing, so a label-free scene never depends on
- * the module (callers return the plain readback in that case). Throws `LABEL_BURN_IN_NOT_READY` when labels are visible but the module has not arrived:
+ * the module (callers return the plain readback in that case). Throws `LABEL_BURN_IN_NOT_READY` when labels are visible but the module has not arrived
+ * (only reachable when a scene change introduced labels and the caller did not await `app.ready()` again):
  * returning an image without them would silently drop what the caller asked for.
  */
 export function requireLabelBurnIn(labels: readonly ProjectedLabel[] | undefined, api: string): LabelBurnInModule {

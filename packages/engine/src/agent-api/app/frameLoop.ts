@@ -974,6 +974,10 @@ export async function startProductionRender(
       if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error("Frame capture unavailable");
       return renderer.getFrameCapture(frame);
     },
+    getFrameCaptureDisplay(frame) {
+      if (disposed || pendingFrames || !renderer.getFrameCaptureDisplay) throw new Error("Frame capture unavailable");
+      return renderer.getFrameCaptureDisplay(frame);
+    },
     async inspectFrame(options) {
       if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error("Frame inspection unavailable");
       return renderer.inspectFrame(options);
