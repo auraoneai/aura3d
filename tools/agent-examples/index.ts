@@ -297,7 +297,11 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
     if (!definedPublic && existsSync(readme) && readmeMarksNonPublic(readFileSync(readme, "utf8"), publicReferences.has(path))) { exemptions.push({ sourcePath: path, reason: "README explicitly marks the route non-public" }); continue; }
     // A leftover directory holding only untracked build output (for example a
     // removed route's copied public/ decoders) is not an example source.
-    const hasSource = existsSync(resolve(root, path)) && readdirSync(resolve(root, path)).some((name) => name !== "public" && !ignored.has(name));
+    // The same goes for source maps and probe screenshots left behind by a deleted route: only a page, script or
+    // manifest counts as source.
+    const publicDir = resolve(root, path, "public");
+    const hasSource = walkFiles(resolve(root, path)).some((file) => !file.startsWith(`${publicDir}/`) &&
+      /\.(?:html|[cm]?[jt]s|[jt]sx|json)$/i.test(file) && !/\.d\.[cm]?ts$/i.test(file));
     if (!definedPublic && (!references.has(path) || (!hasSource && !publicReferences.has(path)))) {
       exemptions.push({ sourcePath: path, reason: "no current public documentation or classified example" });
       continue;
