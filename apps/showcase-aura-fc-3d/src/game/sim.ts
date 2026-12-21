@@ -1453,6 +1453,10 @@ export function createSim(): Sim {
       state.ball.x * state.attackSign[state.userTeam] < -PITCH_HX * 0.25
     );
 
+    // Plan -> move one player at a time (each AI reads the players already moved this step: the kickoff-defence shape
+    // depends on it). Aura3D 6.4.1 ORCA crowd avoidance blends the previous solve onto off-ball outfield AI players.
+    const ballOwnerId = state.ball.ownerId;
+    const orcaControlledId = state.userTeam !== null && !autopilot ? state.controlledId : null;
     const plannedCommands = new Map<string, PlayerCommand>();
     for (const p of state.players as PlayerInternal[]) {
       let cmd: PlayerCommand;
@@ -1462,20 +1466,11 @@ export function createSim(): Sim {
         cmd = planCommand(state, p, dt, keeperRushHeld, aiDifficulty(state.userTeam, p.team, cfg.difficulty), rng);
       }
       plannedCommands.set(p.id, cmd);
-    }
-    // Aura3D 6.4.1 ORCA crowd avoidance for intelligent off-ball teammate & defender spacing
-    crowdSpacer.stepAndBlend(
-      state.players,
-      plannedCommands,
-      state.ball.ownerId,
-      state.userTeam !== null && !autopilot ? state.controlledId : null,
-      dt
-    );
-    for (const p of state.players as PlayerInternal[]) {
-      const cmd = plannedCommands.get(p.id)!;
+      cmd = crowdSpacer.blend(p, cmd, ballOwnerId, orcaControlledId);
       (p as PlayerInternal).cmd = cmd;
       applyCommand(p, cmd, dt);
     }
+    crowdSpacer.step(state.players, plannedCommands, dt);
     // nobody walks through anybody: ordered pair separation after everyone moved
     separateAll();
 

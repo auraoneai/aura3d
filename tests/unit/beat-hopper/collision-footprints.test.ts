@@ -130,7 +130,10 @@ const NOT_DECOR = new Set([
   "player", "bot-skate-l", "bot-skate-r", "bot-wheels-l", "bot-wheels-r", "bot-boost-flare", "player-shadow",
   "blocks", "block-chrome", "block-glow", "jump-rims", "bar-posts", "bars", "duck-chevrons", "gaps", "walls", "wall-truss", "wall-glow",
   "orbs", "orb-glow", "rings", "vfx-ripples", "vfx-sparks", "particles", "stage-fog", "ao", "ssr", "grade", "vignette",
-  "grp-motes", "grp-beams-l", "grp-beams-r"
+  "grp-motes", "grp-beams-l", "grp-beams-r",
+  // 6.4.1 fleet upgrade: raymarched sky aurora, off-screen shockwave distortion quad, the floating SDF BPM readout (a
+  // non-solid hologram parked 24.5 m down-track), and the gel landing pads laid flush on the deck (track surface)
+  "bh-concert-aurora", "bh-rhythm-shockwave", "bh-combo-bpm-3d", "bh-gel-pads"
 ]);
 /** Light-only children inside decor groups (additive glow cones / neon tubes, not solid). */
 const NON_SOLID = new Set(["stage-arch-glow"]);
@@ -146,7 +149,8 @@ describe("beat-hopper: nothing solid is passed through", () => {
     const decor = nodes.filter((n) => n.kind !== "effect" && n.kind !== "light" && !NOT_DECOR.has(n.name ?? ""));
     // Every decor group the world builds is checked (a new prop has to land in one of these lists to pass).
     expect(decor.map((n) => n.name).sort()).toEqual([
-      "beat-threshold-gate", "grp-arches", "grp-city", "grp-dress-decks", "grp-dress-stacks", "grp-eq", "grp-isles",
+      "beat-threshold-gate", "bh-beat-bubbles", "bh-bio-rails", "bh-stage-marquee-beat", "bh-stage-marquee-live",
+      "grp-arches", "grp-city", "grp-dress-decks", "grp-dress-stacks", "grp-eq", "grp-isles",
       "grp-palms", "grp-pylons", "meshy-bh-prisms", "meshy-bh-towers-a", "meshy-bh-towers-b", "meshy-bh-trusses", "stage-far-city"
     ]);
     const hits: string[] = [];

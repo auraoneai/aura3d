@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-slingshot-siege/src/art/direction.ts",
-  "sourceSha256": "79f7691af341b550d3dc92aeceb6157ea9a76c5828e85c353dd70a277ecbcdb5",
+  "sourceSha256": "4fe660d41d3d5946125ff2feb9193bf06a77e6b9f9a4f0f48360b76b46dcf7e9",
   "id": "showcase-slingshot-siege",
   "genre": "golf-physics",
   "signatureEffect": "Tilt-shift miniature focus band that keeps the toy fort crisp over a real sea horizon, through six times of one seaside day.",
@@ -120,7 +120,7 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "siegeSlingshotBase",
+        "assetKey": "siegeCatapult",
         "triangles": 0,
         "textures": 3,
         "unlit": false,
@@ -569,7 +569,7 @@
       },
       {
         "name": "coastal wildflower petals",
-        "node": "dressing-wildflowers",
+        "node": "meadow-wildflowers",
         "practical": false
       },
       {
@@ -678,6 +678,19 @@
       {
         "name": "cliff headland meadow",
         "node": "coastal-cliff-turf-caps",
+        "practical": false
+      },
+      {
+        "name": "coastal seagull plumage",
+        "node": "siege-coastal-seagulls",
+        "practical": false
+      },
+      {
+        "node": "siege-shockwave-0",
+        "practical": false
+      },
+      {
+        "node": "siege-shockwave-1",
         "practical": false
       },
       {
@@ -1272,6 +1285,82 @@
       {
         "node": "flag-pennant",
         "practical": false
+      },
+      {
+        "node": "siege-relief-rampart-0",
+        "practical": false
+      },
+      {
+        "node": "siege-relief-merlon-0-a",
+        "practical": false
+      },
+      {
+        "node": "siege-relief-merlon-0-b",
+        "practical": false
+      },
+      {
+        "node": "siege-relief-rampart-1",
+        "practical": false
+      },
+      {
+        "node": "siege-relief-merlon-1-a",
+        "practical": false
+      },
+      {
+        "node": "siege-relief-merlon-1-b",
+        "practical": false
+      },
+      {
+        "node": "siege-firepot-cradle",
+        "practical": false
+      },
+      {
+        "node": "siege-lava-firepot-0",
+        "practical": false
+      },
+      {
+        "node": "siege-lava-firepot-1",
+        "practical": false
+      },
+      {
+        "node": "siege-lava-firepot-2",
+        "practical": false
+      },
+      {
+        "node": "siege-brazier-coals-watchtower",
+        "practical": false
+      },
+      {
+        "node": "siege-brazier-coals-gate-l",
+        "practical": false
+      },
+      {
+        "node": "siege-brazier-coals-gate-r",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-0",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-1",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-2",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-3",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-4",
+        "practical": false
+      },
+      {
+        "node": "siege-dissolve-frag-5",
+        "practical": false
       }
     ],
     "drawCalls": 0
@@ -1512,6 +1601,13 @@
       {
         "role": "prop",
         "assetKey": "siegeSlingshotBase",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "siegeCatapult",
         "maxTriangles": 30000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024

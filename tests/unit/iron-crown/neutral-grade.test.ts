@@ -19,6 +19,7 @@ import type { AuraSceneNode } from "@aura3d/engine";
 import { buildArenaScene } from "../../../apps/showcase-iron-crown/src/game/arena";
 import { fighterById } from "../../../apps/showcase-iron-crown/src/game/fighters";
 import {
+  BACK_RIM_TONE,
   FIGHT_LANE_BACK_Z,
   IRON_CROWN_OUTPUT,
   lightConeMaxZ,
@@ -169,11 +170,19 @@ describe("iron-crown neutral-grade pass (owner: too much orange / sun-bright fad
         for (const side of ["p1", "p2"] as const) {
           const rim = lights.find((l) => (l.runtime as { id?: string } | undefined)?.id === RIM_IDS[side]);
           expect(rim, side).toBeDefined();
-          expect(Number(rim!.intensity), side).toBeGreaterThanOrEqual(RIM_MIN_INTENSITY);
+          // Refined venues: one strong cool-neutral rim (>= RIM_MIN_INTENSITY). GU47 rows (Neo-Tokyo, the Dock): the
+          // a58cacf242 polish rims both fighters in BACK_RIM_TONE at 0.48x the row's back-rim intensity so the rims
+          // stop tinting the set; pinned exactly so a later drop cannot slip through.
+          if (refined) expect(Number(rim!.intensity), side).toBeGreaterThanOrEqual(RIM_MIN_INTENSITY);
+          else {
+            expect(Number(rim!.intensity), side).toBeCloseTo(stageLook(id).backRim.intensity * 0.48, 6);
+            expect(Number(rim!.intensity), side).toBeGreaterThanOrEqual(RIM_MIN_INTENSITY * 0.48);
+            expect(rim!.color, side).toBe(BACK_RIM_TONE);
+          }
           // Behind the fighter, aimed forward at the shoulders: a back light, not a fill.
           expect((rim!.position as readonly number[])[2], side).toBeLessThan(FIGHT_LANE_BACK_Z);
           expect((rim!.target as readonly number[])[2], side).toBeGreaterThan((rim!.position as readonly number[])[2]);
-          // The refined venues rim both fighters in one cool-neutral colour; the GU47 rows keep each fighter's own colour.
+          // The refined venues rim both fighters in one cool-neutral colour; the GU47 rows in the warm-neutral BACK_RIM_TONE.
           if (refined) expect(warmth(String(rim!.color)), side).toBeLessThanOrEqual(1);
         }
         if (refined) {

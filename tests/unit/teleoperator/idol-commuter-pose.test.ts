@@ -113,7 +113,15 @@ describe("Grid Dispatch Idol commuter moves through the engine (real GLB)", () =
 
   it("main.ts lets the engine clock run (auto-started frame loop, no app.step(0)), so the commuter's clips advance", () => {
     const main = readFileSync("apps/showcase-teleoperator/src/main.ts", "utf8");
-    expect(main).not.toMatch(/app\.step\(0\)|\.step\(0\)/);
+    // The only zero-time step allowed is the one-off boot settle draw right after precompile (743dd86361), before the
+    // frame loop is wired; the game loop itself never drives the engine with step(0), which froze the clips in T-pose.
+    const zeroSteps = [...main.matchAll(/\.step\(0\)/g)];
+    expect(zeroSteps.length).toBeLessThanOrEqual(1);
+    if (zeroSteps.length === 1) {
+      expect(main).toMatch(/await auraApp\.precompile\?\.\(\);\s+auraApp\.step\(0\);/);
+      expect(zeroSteps[0]!.index!).toBeLessThan(main.indexOf("auraApp.onFrame("));
+    }
+    expect(main).toMatch(/auraApp\.onFrame\(\(\) => \{\s+loop\.tick\(performance\.now\(\)\);\s+\}\);/);
     expect(main).not.toMatch(/autoStart:\s*false/);
   });
 

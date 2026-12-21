@@ -43,6 +43,8 @@ export const TEMPLATE_ENVIRONMENT_PRESETS = ["studio", "outdoor", "sunset", "nig
 // prompt-plan v2 compilation also adds a look, even without a direct looks call.
 const LOOK_AUTHORING = /\b(?:looks\.(?:preset|nodes)|compilePromptPlanV2|promptPlanToSceneV2)\s*\(/;
 const SOURCE_FILE = /\.(ts|tsx|js|mjs)$/;
+/** Block and line comments: a doc comment naming `looks.preset(id)` is not look authoring. */
+const COMMENTS = /\/\*[\s\S]*?\*\/|(?<![:\\])\/\/.*$/gm;
 
 /** True when source under `<projectDir>/src` authors a look directly or through a v2 prompt plan. */
 export function templateAuthorsLook(projectDir: string): boolean {
@@ -54,7 +56,7 @@ export function templateAuthorsLook(projectDir: string): boolean {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const file = join(current, entry.name);
       if (entry.isDirectory()) stack.push(file);
-      else if (SOURCE_FILE.test(entry.name) && LOOK_AUTHORING.test(readFileSync(file, "utf8"))) return true;
+      else if (SOURCE_FILE.test(entry.name) && LOOK_AUTHORING.test(readFileSync(file, "utf8").replace(COMMENTS, " "))) return true;
     }
   }
   return false;

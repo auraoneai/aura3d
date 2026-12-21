@@ -220,17 +220,18 @@ describe("aura-fc-3d GU47 rim (FC47-L3)", () => {
 });
 
 describe("aura-fc-3d GU47 kit fabric & crisp stadium fog (FC47-M2)", () => {
-  it("shirt and shorts materials carry fabric sheen + 0.45 KIT_FABRIC_RIM; skin and boots do not", async () => {
+  it("shirt and shorts materials carry fabric sheen + the 0.26 KIT_FABRIC_RIM; skin and boots do not", async () => {
     const { athleteNodes, KIT_FABRIC_RIM } = await import("../../../apps/showcase-aura-fc-3d/src/game/rig");
     const bodyJson = JSON.parse(JSON.stringify(athleteNodes("h-fw", undefined, undefined, false)[0])) as Node & { material?: { name?: string; rim?: unknown; sheen?: number } };
     const mats = flat([bodyJson])
       .map((n: any) => n.material)
       .filter((m): m is { name?: string; rim?: { intensity?: number }; sheen?: number } => Boolean(m?.name));
-    const rimMats = new Set(mats.filter((m) => m.rim?.intensity === 0.45).map((m) => m.name));
+    const rimMats = new Set(mats.filter((m) => m.rim?.intensity === KIT_FABRIC_RIM.intensity).map((m) => m.name));
     expect([...rimMats].sort()).toEqual(["h-fw-kit", "h-fw-shorts"]);
     expect(mats.find((m) => m.name === "h-fw-skin")?.rim).toBeUndefined();
     expect(mats.find((m) => m.name === "h-fw-boot")?.rim).toBeUndefined();
-    expect(KIT_FABRIC_RIM.intensity).toBe(0.45);
+    // 6.4.1 visual overhaul softened the micromesh sheen (0.45 / power 3.6) to a subtle athletic rim.
+    expect(KIT_FABRIC_RIM.intensity).toBe(0.26);
   });
 
   it("every venue pushes fog near >= 180, fog scale <= 0.18, and strips depth-of-field blur from gameplay", () => {

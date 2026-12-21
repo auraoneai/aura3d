@@ -586,16 +586,10 @@ export function buildRefinedArenaScene(o: ArenaOptions, look: RefinedVenueLook) 
       ...arenaDriftingEmbersNodes(s.id),
       ...(look.prayerFlags ? prayerFlagNodes(s.id, o.reducedMotion) : []),
       koScorchNode(),
-      // Balanced ambient hemisphere fill (>= 0.55) so fighters, armor and arena architecture always read cleanly.
-      lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#84b4f8", groundColor: "#3e2416", intensity: 0.62 }).toJSON(),
-      ...(s.id === "crown-arena"
-        ? [
-            // Tightly localized brazier bowl glint (3.5 m range so carved grey stone pillars stay neutral marble) + cool moonlight throne accent.
-            lights.point({ name: "crown brazier forge left", position: [-3.45, 2.35, -1.65], color: "#ff7a30", intensity: 1.4, distance: 3.5, decay: 2 }).toJSON(),
-            lights.point({ name: "crown brazier forge right", position: [3.45, 2.35, -1.65], color: "#ff7a30", intensity: 1.4, distance: 3.5, decay: 2 }).toJSON(),
-            lights.spot({ name: "crown throne moonlight", position: [0, 5.2, -1.1], target: [0, 1.35, -3.45], angle: 0.44, penumbra: 0.72, distance: 11, decay: 1.3, intensity: 7.5, color: "#dce8ff" }).toJSON()
-          ]
-        : []),
+      // No hemisphere fill and no extra brazier / throne lights: the art direction (art/direction.ts) takes fill from the
+      // warm_bar environment only and allows 4 practicals (two back rims + ring key + ring fill on the Crown). The 6.1.4
+      // sweep's hemisphere, brazier point glints and throne moonlight put the Crown at 8 non-key lights; the brazier
+      // firelight on the marble is the additive floor-bounce plane (brazierFloorBounceNode).
       effects.ambientOcclusion({ name: "iron crown gtao", intensity: REFINED_GTAO.intensity, radius: REFINED_GTAO.radius, falloff: 0.55, multiBounce: true }).toJSON(),
       ...(o.contactShadows ? [effects.contactShadows({ intensity: 1, length: Math.max(0.5, look.contact?.length ?? 0.35), thickness: 0.05, steps: 16, lights: "shadowed" }).toJSON()] : []),
       effects.vignette({ name: "iron crown vignette", intensity: look.vignette, smoothness: 0.65 }).toJSON(),
@@ -637,7 +631,6 @@ export function buildArenaScene(o: ArenaOptions) {
     .addMany([
       ...buildIronCrownV64Nodes(s, o.lowTier === true),
       ...stageLightNodes(row, rims, { p1: o.playerStart[0], p2: o.playerStart[0] === o.rivalStart[0] ? 2.2 : o.rivalStart[0] }),
-      lights.hemisphere({ name: "arena hemisphere fill", skyColor: "#8eb8f8", groundColor: "#462c1c", intensity: 0.62 }).toJSON(),
       ...arenaShaftNodes(row),
       ...arenaWeatherNodes(row, o.reducedMotion, o.lowTier === true),
       ...brazierFlameNodes(s.id, o.reducedMotion),

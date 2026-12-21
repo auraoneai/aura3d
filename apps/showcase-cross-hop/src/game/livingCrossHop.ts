@@ -193,6 +193,8 @@ export function createCrossHopLiving(): CrossHopLivingRuntime {
           color: "#e8ff92",
           emissive: "#d8ff68",
           emissiveIntensity: 3.0,
+          // self-lit fireflies are light sources (art direction: emissive > 0.1 must be a practical, not fill)
+          practical: true,
           opacity: 0.9,
           transparent: true,
           depthWrite: false,
@@ -238,7 +240,7 @@ export function createCrossHopLiving(): CrossHopLivingRuntime {
         geometry.define({ positions: tg.positions, normals: tg.normals, uvs: tg.uvs, indices: tg.indices }),
         {
           name: NEON_TUBES_ID,
-          material: material.pbr({ color: neonColor, emissive: neonColor, emissiveIntensity: 4.2, roughness: 0.14 }),
+          material: material.pbr({ color: neonColor, emissive: neonColor, emissiveIntensity: 4.2, roughness: 0.14, practical: true }),
           castShadow: false,
           receiveShadow: false
         }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { MeshoptDecoder } from "meshoptimizer";
 import { describe, expect, it } from "vitest";
 import { createTrafficContacts } from "../../../apps/showcase-teleoperator/src/collision";
 import { IDOL_WHEEL_ARCHES, PLAYER_BODY, RIVAL_BODY, idolBodyFit, idolWheelLayout, trafficBody, type IdolBodyKey } from "../../../apps/showcase-teleoperator/src/art/idolModels";
@@ -20,7 +21,10 @@ const DT = 1 / 60;
 
 async function bodyBounds(key: IdolBodyKey) {
   const url = (assets as Record<string, { url: string }>)[key]!.url;
-  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(`public${url}`);
+  // Since the 6.1.4 release some bodies (cable car, cruiser pod, interceptor) ship meshopt-compressed: decode them as the
+  // runtime does. Their positions stay float with identity node transforms, so the accessor bounds are the body bounds.
+  await MeshoptDecoder.ready;
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder }).read(`public${url}`);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const n of doc.getRoot().listNodes()) {
     const mesh = n.getMesh();

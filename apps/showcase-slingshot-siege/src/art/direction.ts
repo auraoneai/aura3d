@@ -76,6 +76,8 @@ export default defineArtDirection({
     { role: "enemy", assetKey: "siegeRaiderGrunt", maxTriangles: 60000, minTriangles: 2000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "siegeSlingshotFork", maxTriangles: 30000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "siegeSlingshotBase", maxTriangles: 30000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+    // 6.4.1 hero Meshy siege catapult under the fork (30000 tris, BC + MR + N), admitted as siegeCatapult.
+    { role: "prop", assetKey: "siegeCatapult", maxTriangles: 30000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "siegeFlagBastion", maxTriangles: 20000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "siegeCrate", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "siegeBarrel", maxTriangles: 15000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },

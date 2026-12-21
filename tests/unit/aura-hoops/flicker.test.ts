@@ -1,5 +1,7 @@
 import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { MeshoptDecoder } from "meshoptimizer";
 import { describe, expect, it } from "vitest";
 import { HOOPS_FX_PRESETS } from "../../../apps/showcase-aura-hoops-3d/src/fxPack";
 import { lumaJumpStats, meanLuma } from "../../../apps/showcase-aura-hoops-3d/src/lumaProbe";
@@ -30,7 +32,10 @@ describe("aura hoops: no white flashes", () => {
   });
 
   it("every athlete GLB has unit tangents (zero tangents normalize to NaN and bloom into a white veil)", async () => {
-    const io = new NodeIO();
+    // The 6.1.4 release ships the Idol athletes meshopt-compressed + quantized (EXT_meshopt_compression,
+    // KHR_mesh_quantization): read them with the decoder, as the runtime does (getElement de-normalises quantized tangents).
+    await MeshoptDecoder.ready;
+    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
     const keys = Object.keys(assets).filter((k) => /^hoopsIdol(?!BallCart|Trophy)/.test(k));
     expect(keys.length).toBe(10);
     for (const key of keys) {

@@ -117,7 +117,9 @@ export function formatTacticalFeed(raw: string): string {
  * muzzle. The dart now stays hidden and still for BULLET_TRACER_HOLD_S after a new bullet takes its slot (longer than
  * the trail life, so the parked points expire before it jumps) and until the bullet is BULLET_TRACER_MIN_RANGE out.
  */
-export const BULLET_TRACER_HOLD_S = 0.015;
+// 6.4.1 polish shortened the trail to 0.07 s (and the hold with it to 0.015 s, below the trail life, which brought the
+// parked-point streak back): hold the trail life plus ~2 frames, the same margin as the original 0.18 s / 0.14 s pair.
+export const BULLET_TRACER_HOLD_S = 0.11;
 export const BULLET_TRACER_MIN_RANGE = 0.75;
 export const BULLET_TRAIL_LIFE_S = 0.07;
 export function bulletTracerVisible(heldFor: number, travelled: number): boolean {

@@ -30,7 +30,7 @@
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 1.1
+        "intensity": 0.3
       },
       {
         "type": "spot",
@@ -451,6 +451,14 @@
         "practical": true
       },
       {
+        "node": "fc-led-billboard-left",
+        "practical": false
+      },
+      {
+        "node": "fc-led-billboard-right",
+        "practical": false
+      },
+      {
         "node": "fc-stands",
         "practical": false
       },
@@ -475,6 +483,10 @@
       {
         "name": "supporter stadium denim slate",
         "node": "fc-crowd-legs",
+        "practical": false
+      },
+      {
+        "node": "fc-living-crowd",
         "practical": false
       },
       {
@@ -913,6 +925,12 @@
         "practical": false
       },
       {
+        "name": "fc-v64-banner-mat",
+        "node": "fc-v64-scoreboard-banner",
+        "emissiveIntensity": 0.88,
+        "practical": true
+      },
+      {
         "node": "fc-ball-shadow",
         "practical": false
       },
@@ -1020,6 +1038,10 @@
         "node": "a-fw-ring",
         "emissiveIntensity": 1.1,
         "practical": true
+      },
+      {
+        "node": "fc-night-sky-aurora-munich-dome",
+        "practical": false
       }
     ],
     "drawCalls": 0

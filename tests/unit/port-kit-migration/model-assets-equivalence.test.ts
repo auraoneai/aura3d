@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 /**
  * The ports' model tables moved from hand-written `defineAuraAssets` entries to `defineModelAssets`. The golden file was
  * captured from the hand-written tables before the move; every ref (URL, sha256, format, bounds, size, metadata) must
- * stay identical. The only normalisation: a redundant `sha256` field next to an equal `hash` is dropped (the bridge reads `hash`).
+ * stay identical. Normalisations: a redundant `sha256` field next to an equal `hash` is dropped (the bridge reads `hash`),
+ * and the engine-filled `request: { credentials: "omit" }` on a content-hashed ref is dropped (6.3.2 GLB cache
+ * deduplication: `defineAuraAssets` defaults it for every hashed asset the author gave no request policy; it is not part
+ * of the authored table).
  */
 const ROOT = new URL("../../../", import.meta.url).pathname.replace(/\/$/, "");
 const GOLDEN = new URL("./model-assets.golden.json", import.meta.url).pathname;
@@ -25,6 +28,8 @@ function normalise(refs: Record<string, unknown> | undefined): Record<string, un
   for (const id of Object.keys(refs).sort()) {
     const ref = { ...(refs[id] as Record<string, unknown>) };
     if (typeof ref.sha256 === "string" && ref.hash === `sha256-${ref.sha256}`) delete ref.sha256;
+    const request = ref.request as Record<string, unknown> | undefined;
+    if (typeof ref.hash === "string" && request && Object.keys(request).length === 1 && request.credentials === "omit") delete ref.request;
     out[id] = JSON.parse(JSON.stringify(ref).replaceAll(ROOT, "<root>"));
   }
   return out;
