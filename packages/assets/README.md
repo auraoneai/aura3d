@@ -69,3 +69,5 @@ alone does not install the codec: deploy the decoder files with
 - [Typed asset readiness](../../docs/api/assets.md): manifest, provenance and release validation.
 - [Native formats](../../docs/api/native-formats.md) and [format conformance](../../docs/assets/native-format-conformance.md).
 - [glTF compression](../../docs/assets/gltf-compression.md).
+
+Tests: `tests/unit/assets/`, `tests/unit/workstream5-runtime.test.ts`, `tests/browser/asset-texture-browser.spec.ts`. Export and import consistency: `pnpm verify:exports`, `pnpm verify:imports`.

@@ -13,6 +13,8 @@ import { Geometry, Renderer } from "@aura3d/rendering";
 import { Scene } from "@aura3d/scene";
 import { BehaviorHost, BehaviorSystem } from "@aura3d/scripting";
 
+const README_API_SECTION = /^## (?:Public API|API|Main exports|Entry points|What it (?:exports|provides|contains)\b.*|What is in (?:it|the package))$/m;
+
 describe("public package API contracts", () => {
   const publicPackages = [
     "animation",
@@ -42,8 +44,13 @@ describe("public package API contracts", () => {
 
       expect(readmePath, `${packageName} README exists`).toSatisfy(existsSync);
       expect(readme).toContain(`# @aura3d/${packageName}`);
-      expect(readme).toContain("## Public API");
-      expect(readme).toContain("## Verification");
+      // The 6.4 docs rewrite (716c0bd969) gave each README its own API section heading instead of "## Public API",
+      // and replaced most "## Verification" sections with a closing "Tests:" pointer. Both must still be present.
+      expect(readme, `${packageName} README documents its API`).toMatch(README_API_SECTION);
+      expect(readme, `${packageName} README points at its tests`).toMatch(/^(?:## Verification$|Tests: )/m);
+      for (const cited of readme.matchAll(/`((?:packages\/[a-z-]+\/)?tests\/[A-Za-z0-9_./-]+?)\/?`/g)) {
+        expect(existsSync(cited[1]!), `${packageName} README cites ${cited[1]}`).toBe(true);
+      }
       expect(manifest.exports).toHaveProperty(".");
       expect(index).toMatch(/export (?:\*|\{|type)/);
     }
@@ -85,7 +92,7 @@ describe("public package API contracts", () => {
           continue;
         }
         const bareSpecifier = specifier.startsWith("node:") ? specifier.slice(5) : specifier;
-        if (file.endsWith(".config.ts") && ["vite", "path", "fs", "url", "os", "crypto", "@playwright/test"].includes(bareSpecifier)) continue; // dev-only imports are allowed in build config files only
+        if (file.endsWith(".config.ts") && ["vite", "path", "fs", "url", "os", "crypto", "http", "@playwright/test"].includes(bareSpecifier)) continue; // dev-only imports are allowed in build config files only
         if (file.includes("/tests/") || file.endsWith(".spec.ts") || file.endsWith(".test.ts")) {
           if (["@playwright/test", "vitest"].includes(specifier)) continue;
         }
@@ -302,6 +309,14 @@ function isLocalExampleImport(file: string, specifier: string): boolean {
   // CLI cannot drift; its quaternion/driver toolkit is deliberately not on the public @aura3d/animation barrel. Only these
   // two shim files may reach these two modules.
   if (/^apps\/showcase-port-shared\/idol\/(humanoid|smplMotion)\.ts$/.test(fromRoot) && /^packages\/animation\/src\/smpl\/(humanoid|smplMotion)$/.test(relativeToRoot)) return true;
+  // examples/formats-verify (a049f5e949) is the format-conformance route over the committed `fixtures/formats/` corpus,
+  // which its Vite config serves same-origin; its cases read each format's fixture manifest (data, never source).
+  // examples/instances-pathtrace-verify (b624552a02) is a GPU verification harness: its evidence reads the per-batch
+  // LOD/chunk/impostor counters of instances.model, which have no public diagnostics surface. Only that file, that module.
+  if (fromRoot === "examples/instances-pathtrace-verify/main.ts" && relativeToRoot === "packages/engine/src/instances-model/InstancedModelBatching") return true;
+  // An example's own Vite config may extend the repository root Vite config (workspace aliases); build config, not source.
+  if (/^examples\/[a-z0-9-]+\/vite\.config\.ts$/.test(fromRoot) && /^vite\.config(?:\.ts)?$/.test(relativeToRoot)) return true;
+  if (/^examples\/formats-verify\/cases\/[a-z0-9-]+\.ts$/.test(fromRoot) && /^fixtures\/formats\/[a-z0-9-]+\/manifest\.json$/.test(relativeToRoot)) return true;
   return relativeToRoot === "src/aura-assets" || relativeToRoot === "src/aura-assets.js"
     || relativeToRoot.startsWith("apps/showcase-port-shared/")
     || /^apps\/[a-z0-9-]+\/src\/aura-assets(?:\.js)?$/.test(relativeToRoot)

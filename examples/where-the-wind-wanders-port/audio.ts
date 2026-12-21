@@ -10,7 +10,7 @@
 import { AudioContextManager } from "@aura3d/engine/audio";
 import { gustAt } from "./wind";
 import { createSampleBank, type SampleBank, type SampleLoop } from "../../apps/showcase-port-shared/sample-bank";
-import { createValleyAcoustics } from "../../apps/showcase-where-the-wind-wanders-port/src/valleyV64";
+import { createValleyAcoustics } from "./valleyV64";
 
 const PACK = "the-bellkeepers-walk";
 const MUSIC = ["music-main", "music-title"] as const;
