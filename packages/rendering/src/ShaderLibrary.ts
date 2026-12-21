@@ -188,6 +188,12 @@ uniform float u_shadowMapStrength;
 uniform float u_shadowMapBias;
 uniform float u_shadowMapSlopeBias;
 uniform vec2 u_shadowMapTexelSize;
+uniform float u_shadowMapPacked;
+vec2 a3dShadowPackedUv(vec2 uv) {
+  if (u_shadowMapPacked < 0.5) return uv;
+  float edge = 0.5 * u_shadowMapTexelSize.y;
+  return vec2((clamp(uv.x, edge, 1.0 - edge) + step(1.5, u_shadowMapPacked)) * 0.5, uv.y);
+}
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform sampler2D u_pointShadowMapTexture;
@@ -255,7 +261,7 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    vec4 moments = texture(u_shadowMapTexture, uv + offset);
+    vec4 moments = texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset));
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
@@ -726,6 +732,12 @@ uniform float u_shadowMapStrength;
 uniform float u_shadowMapBias;
 uniform float u_shadowMapSlopeBias;
 uniform vec2 u_shadowMapTexelSize;
+uniform float u_shadowMapPacked;
+vec2 a3dShadowPackedUv(vec2 uv) {
+  if (u_shadowMapPacked < 0.5) return uv;
+  float edge = 0.5 * u_shadowMapTexelSize.y;
+  return vec2((clamp(uv.x, edge, 1.0 - edge) + step(1.5, u_shadowMapPacked)) * 0.5, uv.y);
+}
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform sampler2D u_pointShadowMapTexture;
@@ -853,7 +865,7 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    vec4 moments = texture(u_shadowMapTexture, uv + offset);
+    vec4 moments = texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset));
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
@@ -1283,6 +1295,12 @@ uniform float u_shadowMapStrength;
 uniform float u_shadowMapBias;
 uniform float u_shadowMapSlopeBias;
 uniform vec2 u_shadowMapTexelSize;
+uniform float u_shadowMapPacked;
+vec2 a3dShadowPackedUv(vec2 uv) {
+  if (u_shadowMapPacked < 0.5) return uv;
+  float edge = 0.5 * u_shadowMapTexelSize.y;
+  return vec2((clamp(uv.x, edge, 1.0 - edge) + step(1.5, u_shadowMapPacked)) * 0.5, uv.y);
+}
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform sampler2D u_pointShadowMapTexture;
@@ -1410,7 +1428,7 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    vec4 moments = texture(u_shadowMapTexture, uv + offset);
+    vec4 moments = texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset));
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
@@ -1846,6 +1864,12 @@ uniform float u_shadowMapStrength;
 uniform float u_shadowMapBias;
 uniform float u_shadowMapSlopeBias;
 uniform vec2 u_shadowMapTexelSize;
+uniform float u_shadowMapPacked;
+vec2 a3dShadowPackedUv(vec2 uv) {
+  if (u_shadowMapPacked < 0.5) return uv;
+  float edge = 0.5 * u_shadowMapTexelSize.y;
+  return vec2((clamp(uv.x, edge, 1.0 - edge) + step(1.5, u_shadowMapPacked)) * 0.5, uv.y);
+}
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform sampler2D u_pointShadowMapTexture;
@@ -1924,7 +1948,7 @@ float a3dForwardShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDirectio
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    vec4 moments = texture(u_shadowMapTexture, uv + offset);
+    vec4 moments = texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset));
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     float occluded = receiverDepth > moments.r ? 1.0 : 0.0;
@@ -2319,6 +2343,12 @@ uniform float u_shadowMapStrength;
 uniform float u_shadowMapBias;
 uniform float u_shadowMapSlopeBias;
 uniform vec2 u_shadowMapTexelSize;
+uniform float u_shadowMapPacked;
+vec2 a3dShadowPackedUv(vec2 uv) {
+  if (u_shadowMapPacked < 0.5) return uv;
+  float edge = 0.5 * u_shadowMapTexelSize.y;
+  return vec2((clamp(uv.x, edge, 1.0 - edge) + step(1.5, u_shadowMapPacked)) * 0.5, uv.y);
+}
 uniform float u_shadowPcfSampleCount;
 uniform vec4 u_shadowPcfSamples[32];
 uniform sampler2D u_pointShadowMapTexture;
@@ -2650,7 +2680,7 @@ float a3dTexturedPbrShadowFactor(vec3 worldPosition, vec3 normal, vec3 lightDire
     vec4 sampleData = u_shadowPcfSamples[i];
     float weight = max(sampleData.z, 0.0);
     vec2 offset = sampleData.xy * u_shadowMapTexelSize;
-    vec4 moments = texture(u_shadowMapTexture, uv + offset);
+    vec4 moments = texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset));
     float sampleTexelDistance = max(1.0, length(sampleData.xy));
     float receiverDepth = projectedDepth - u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     float occluded = receiverDepth > moments.r ? 1.0 : 0.0;

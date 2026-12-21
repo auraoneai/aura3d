@@ -177,6 +177,12 @@ export interface Prd02ShadowFrameUniforms extends ShadowFrameUniforms {
    * `localShadowMatrices` and `perLightShadowIndex` then describe slots (a point light's whole block), not tiles.
    */
   readonly localShadowSlots?: readonly LocalShadowSlot[];
+  /**
+   * Packed `shadows.vsm` frame (5..8 levels): `cascadeMatrices` / `cascadeSplits` / `cascadeTexelWorld` hold levels
+   * 0..3 and this holds levels 4..7 (`u_prd02CascadeMatrix2` etc. of the lookup chunk), `levels` the level count.
+   * Level `c` is half `c & 1` of `cascadeTextures[c >> 1]`. Absent on every other frame.
+   */
+  readonly packedCascades?: { readonly levels: number; readonly matrices: Float32Array; readonly splits: Float32Array; readonly texelWorld: Float32Array };
 }
 
 const ATLAS_SIZE = 1024;
@@ -429,8 +435,7 @@ export class Prd02ShadowSystem {
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
     this.lastDropped = [...vsmDropped];
     if (this.lastClipmap && !this.lastClipmap.fixedFit && this.lastClipmap.requestedLevels > this.lastClipmap.levels.length) {
-      // Only a runtime cascade budget (quality governor) or the four-map comparison lookup chunk draws fewer levels
-      // than requested; named, never silent.
+      // Only a stepped-down runtime quality rung draws fewer levels than requested; named, never silent.
       this.lastDropped.push(`shadow.vsm.levels-limited:${this.lastClipmap.requestedLevels}->${this.lastClipmap.levels.length}`);
     }
     for (const item of oversize) this.lastDropped.push(`shadow.caster.oversize:${item.label ?? "unnamed"}`);
@@ -1068,12 +1073,17 @@ export class Prd02ShadowSystem {
     const cascadeMatrices = new Float32Array(MAX_CASCADE_TEXTURES * 16);
     const cascadeSplits = new Float32Array(4).fill(1);
     const cascadeTexelWorld = new Float32Array(4);
-    // The comparison lookup chunk (`u_prd02Cascade*`) reads four square maps; a packed clipmap never reaches it
-    // (Prd02ShadowsContributor limits its systems to four levels).
-    for (const fit of this.lastClipmap?.packed ? [] : this.lastFits.slice(0, MAX_CASCADE_TEXTURES)) {
-      cascadeMatrices.set(fit.viewProjection, fit.index * 16);
-      cascadeSplits[fit.index] = fit.splitFar;
-      cascadeTexelWorld[fit.index] = fit.texelWorld;
+    // Packed clipmap (5..8 levels): levels 4..7 go to `packedCascades` (the lookup chunk's `u_prd02Cascade*2`).
+    const packed = this.lastFitSlots.some((slot) => slot.half !== undefined);
+    const packedMatrices = packed ? new Float32Array(MAX_CASCADE_TEXTURES * 16) : undefined;
+    const packedSplits = packed ? new Float32Array(4).fill(1) : undefined;
+    const packedTexelWorld = packed ? new Float32Array(4) : undefined;
+    for (const fit of this.lastFits.slice(0, packed ? 2 * MAX_CASCADE_TEXTURES : MAX_CASCADE_TEXTURES)) {
+      const lane = fit.index & 3;
+      const [matrices, splits, texels] = fit.index < 4 ? [cascadeMatrices, cascadeSplits, cascadeTexelWorld] : [packedMatrices!, packedSplits!, packedTexelWorld!];
+      matrices.set(fit.viewProjection, lane * 16);
+      splits[lane] = fit.splitFar;
+      texels[lane] = fit.texelWorld;
     }
     // localShadowData packs 6 slots × vec4: [u0, v0, du, dv] atlas rect (1-texel
     // guard included) — the fragment shader offsets tile-space UVs by it.
@@ -1116,7 +1126,8 @@ export class Prd02ShadowSystem {
       localShadowIndexData,
       perLightShadowIndex,
       mapSize: this.config.mapSize,
-      ...(slots ? { localShadowSlots: slots } : {})
+      ...(slots ? { localShadowSlots: slots } : {}),
+      ...(packed ? { packedCascades: { levels: this.lastFits.length, matrices: packedMatrices!, splits: packedSplits!, texelWorld: packedTexelWorld! } } : {})
     };
   }
 }

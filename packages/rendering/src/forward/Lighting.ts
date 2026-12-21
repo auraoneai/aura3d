@@ -1,5 +1,6 @@
 // PR 0b-2 carve-out (CONTRACTS.md §3.3) — verbatim move from ForwardPass.ts; 0 changed logic lines.
 
+import { PACKED_SUN_MAP_UNIFORM } from "../shadows/PackedSunMap.js";
 import { pcssQualityCode } from "../shadows/ContactHardening.js";
 import type { ForwardLocalShadowOptions, ForwardPointShadowMapOptions, ForwardShadowMapOptions } from "../ForwardPass.js";
 import { applyShadowPcfTapTier, type ShadowPcfTapTier } from "../shadows/ShadowFilterTier.js";
@@ -277,6 +278,7 @@ export function applyForwardShadowMapUniforms(
     uniforms.set("u_shadowPcfSamples", getZeroPcfSamplesF32());
     if (shader.reflection.uniforms.has("u_shadowMapNormalBias")) uniforms.set("u_shadowMapNormalBias", 0);
     if (shader.reflection.uniforms.has("u_shadowPcss")) uniforms.set("u_shadowPcss", ZERO_VEC4);
+    if (shader.reflection.uniforms.has(PACKED_SUN_MAP_UNIFORM)) uniforms.set(PACKED_SUN_MAP_UNIFORM, 0);
     return;
   }
   const validation = shadowMap.texture.validate();
@@ -327,11 +329,16 @@ export function applyForwardShadowMapUniforms(
   const filterKernel = applyShadowPcfTapTier(shadowMap.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, shadowMap.pcfTapTier);
   const pcfSamples = packForwardShadowPcfSamples(filterKernel, item.label);
   const shadowed = !receiveShadowDisabled(item) && (!item.shadowLightIds || item.shadowLightIds.includes(shadowMap.lightId ?? "directional"));
-  // A single-map receiver (no `u_csmFar` / graph cascade contract) handed one level of a packed `shadows.vsm` clipmap
-  // samples the shared, twice-as-wide texture: map its level-local projection into the level's half. Cascade receivers
-  // keep the level-local matrix and texel size and do the mapping per tap (shadows/CascadeReceiver.ts).
-  const packedHalf = shadowMap.packedHalf !== undefined && !shader.reflection.uniforms.has("u_csmFar")
-    && !shader.reflection.uniforms.has("u_graphCascadeCount") ? shadowMap.packedHalf : undefined;
+  // One level of a packed `shadows.vsm` clipmap (5..8 levels, two per texture). Cascade receivers (`u_csmFar`, graph
+  // cascades) map each tap into the half themselves (shadows/CascadeReceiver.ts). Every stock single-map receiver
+  // declares `u_shadowMapPacked` and clamps each tap to the level's half (shadows/PackedSunMap.ts) with the level-local
+  // matrix and texel size. A third-party shader without it gets the matrix and texel size remapped into the half (its
+  // taps are then not clamped at the level's edge), reported once as SHADOW_PACKED_RECEIVER_UNCLAMPED.
+  const cascadeReceiver = shader.reflection.uniforms.has("u_csmFar") || shader.reflection.uniforms.has("u_graphCascadeCount");
+  const clampsPacked = shader.reflection.uniforms.has(PACKED_SUN_MAP_UNIFORM);
+  if (clampsPacked) uniforms.set(PACKED_SUN_MAP_UNIFORM, shadowMap.packedHalf === undefined || cascadeReceiver ? 0 : shadowMap.packedHalf + 1);
+  const packedHalf = shadowMap.packedHalf !== undefined && !cascadeReceiver && !clampsPacked ? shadowMap.packedHalf : undefined;
+  if (packedHalf !== undefined) warnUnclampedPackedReceiver(shader);
   const lightMatrix = toMat4Uniform(shadowMap.lightMatrix, "shadowMap.lightMatrix", item.label);
   uniforms.set("u_shadowMapTexture", shadowMap.texture);
   uniforms.set("u_shadowMapEnabled", shadowed ? 1 : 0);
@@ -348,6 +355,13 @@ export function applyForwardShadowMapUniforms(
     const pcss = shadowMap.pcss;
     uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcssQualityCode(pcss)] : ZERO_VEC4);
   }
+}
+
+const warnedUnclampedPackedReceivers = new WeakSet<object>();
+function warnUnclampedPackedReceiver(shader: RenderShaderProgram): void {
+  if (warnedUnclampedPackedReceivers.has(shader)) return;
+  warnedUnclampedPackedReceivers.add(shader);
+  console.warn("[SHADOW_PACKED_RECEIVER_UNCLAMPED] A sun shadow receiver without u_shadowMapPacked samples one level of a packed shadows.vsm clipmap through a remapped matrix; declare `uniform float u_shadowMapPacked;` (or include a3d_shadow) to clamp its taps to the level.");
 }
 
 /** Clip-space x of `matrix` remapped from [-1, 1] into the left (half 0) or right (half 1) half of a packed map. */

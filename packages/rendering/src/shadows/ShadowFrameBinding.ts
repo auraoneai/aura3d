@@ -202,6 +202,12 @@ export function bindShadowFrameUniforms(
   material.setParameter("u_prd02CascadeMatrix", uniforms.cascadeMatrices);
   material.setParameter("u_prd02CascadeSplits", uniforms.cascadeSplits);
   material.setParameter("u_prd02CascadeTexelWorld", uniforms.cascadeTexelWorld);
+  // Packed `shadows.vsm` clipmap (5..8 levels; programs built with A3D_CASCADE_COUNT 5..8 read these).
+  if (uniforms.packedCascades) {
+    material.setParameter("u_prd02CascadeMatrix2", uniforms.packedCascades.matrices);
+    material.setParameter("u_prd02CascadeSplits2", uniforms.packedCascades.splits);
+    material.setParameter("u_prd02CascadeTexelWorld2", uniforms.packedCascades.texelWorld);
+  }
   material.setParameter("u_prd02ShadowMapSize", uniforms.mapSize);
   material.setParameter("u_prd02NormalBias", config.normalBias);
   material.setParameter("u_prd02ShadowDepthBias", depthBias);

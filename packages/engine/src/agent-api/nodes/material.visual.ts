@@ -112,7 +112,18 @@ fn a3dFbm3(p0: vec3<f32>, octaves: i32) -> f32 {
   return s;
 }`;
 
+/**
+ * One level of a packed `shadows.vsm` clipmap (`u_shadowMapPacked` 1 = left half, 2 = right half): clamp the tap to the
+ * level's half. Same helper as `PACKED_SUN_MAP_WGSL` in `@aura3d/rendering` (`shadows/PackedSunMap.ts`).
+ */
+const WGSL_PACKED_SUN_MAP = /* wgsl */ `fn a3dShadowPackedUv(uv: vec2<f32>, packed: f32, texelY: f32) -> vec2<f32> {
+  if (packed < 0.5) { return uv; }
+  let edge = 0.5 * texelY;
+  return vec2<f32>((clamp(uv.x, edge, 1.0 - edge) + step(1.5, packed)) * 0.5, uv.y);
+}`;
+
 const WGSL_VIS_LIGHTING_IBL_FOG = /* wgsl */ `
+${WGSL_PACKED_SUN_MAP}
 fn a3dHemiLight(n: vec3<f32>) -> vec3<f32> {
   let up = clamp(n.y / max(length(n), 1e-4) * 0.5 + 0.5, 0.0, 1.0);
   return mix(aura.u_a3dHemiGround, aura.u_a3dHemiSky, vec3<f32>(up));
@@ -137,7 +148,8 @@ fn a3dSunShadow(worldPosition: vec3<f32>, normal: vec3<f32>, toLight: vec3<f32>)
     let sampleData = aura.u_shadowPcfSamples[u32(i)];
     let weight = max(sampleData.z, 0.0);
     let tapOffset = sampleData.xy * aura.u_shadowMapTexelSize;
-    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x + tapOffset.x, 1.0 - uv.y - tapOffset.y), 0.0).r;
+    let tapUv = a3dShadowPackedUv(uv + tapOffset, aura.u_shadowMapPacked, aura.u_shadowMapTexelSize.y);
+    let storedDepth = textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(tapUv.x, 1.0 - tapUv.y), 0.0).r;
     let sampleTexelDistance = max(1.0, length(sampleData.xy));
     let receiverDepth = projectedDepth - aura.u_shadowMapBias - slopeTexelBias * sampleTexelDistance;
     shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;

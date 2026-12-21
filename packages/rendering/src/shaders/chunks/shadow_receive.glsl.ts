@@ -148,6 +148,63 @@ float a3d_localShadow(int shadowIndex, vec3 worldPos, vec3 worldNormal) {
 }
 `;
 
+/** Packed `shadows.vsm` clipmap (A3D_CASCADE_COUNT 5..8): declarations, per-tap half clamp and level selection. */
+const PACKED_LOOKUP_EDITS: readonly (readonly [string, string])[] = [
+  ["uniform vec4 u_prd02CascadeTexelWorld;              // world-space texel per cascade\n",
+    `uniform vec4 u_prd02CascadeTexelWorld;              // world-space texel per cascade
+#if A3D_CASCADE_COUNT > 4
+uniform mat4 u_prd02CascadeMatrix2[4];              // packed vsm clipmap: levels 4..7
+uniform vec4 u_prd02CascadeSplits2;
+uniform vec4 u_prd02CascadeTexelWorld2;
+#endif
+`],
+  ["float a3d_shadowTap(highp sampler2DShadow tex, vec3 proj) {\n  return texture(tex, proj);\n}\n",
+    `#if A3D_CASCADE_COUNT > 4
+// Packed clipmap: the half (0 left, 1 right) of the compare texture the current level lives in; -1 for atlas taps.
+int a3d_packedHalf = -1;
+#endif
+float a3d_shadowTap(highp sampler2DShadow tex, vec3 proj) {
+#if A3D_CASCADE_COUNT > 4
+  if (a3d_packedHalf >= 0) {
+    float edge = 0.5 / u_prd02ShadowMapSize;
+    proj.xy = vec2((clamp(proj.x, edge, 1.0 - edge) + float(a3d_packedHalf)) * 0.5, proj.y);
+  }
+#endif
+  return texture(tex, proj);
+}
+`],
+  ["float a3d_sunShadow(vec3 worldPos, vec3 worldNormal, float viewDepth) {\n",
+    `#if A3D_CASCADE_COUNT > 4
+float a3d_cascadeFar(int c) { return c < 4 ? u_prd02CascadeSplits[c] : u_prd02CascadeSplits2[c - 4]; }
+float a3d_sunShadow(vec3 worldPos, vec3 worldNormal, float viewDepth) {
+  int c = A3D_CASCADE_COUNT - 1;
+  for (int i = 0; i < A3D_CASCADE_COUNT - 1; ++i) {
+    if (viewDepth < a3d_cascadeFar(i)) { c = i; break; }
+  }
+  float texelWorld = c < 4 ? u_prd02CascadeTexelWorld[c] : u_prd02CascadeTexelWorld2[c - 4];
+  mat4 m = c < 4 ? u_prd02CascadeMatrix[c] : u_prd02CascadeMatrix2[c - 4];
+  vec3 biased = worldPos + worldNormal * (mix(texelWorld, 1.0, u_prd02WorldNormal) * u_prd02NormalBias);
+  vec4 p = m * vec4(biased, 1.0);
+  vec3 proj = p.xyz / max(p.w, 1e-6);
+  if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
+  proj.z -= u_prd02ShadowDepthBias;
+  int t = c / 2;
+  a3d_packedHalf = c - 2 * t;
+  float lit;
+  if (t == 0) lit = a3d_cascadeTap0(proj);
+  else if (t == 1) lit = a3d_cascadeTap1(proj);
+  else if (t == 2) lit = a3d_cascadeTap2(proj);
+  else lit = a3d_cascadeTap3(proj);
+  a3d_packedHalf = -1;
+  return mix(1.0, lit, u_prd02ShadowStrength); // packed levels
+}
+#else
+float a3d_sunShadow(vec3 worldPos, vec3 worldNormal, float viewDepth) {
+`],
+  ["  return mix(1.0, lit, u_prd02ShadowStrength);\n}\n",
+    "  return mix(1.0, lit, u_prd02ShadowStrength);\n}\n#endif\n"]
+];
+
 /** Replace `anchor`, which must occur exactly once in `source`. */
 function replaceOnce(source: string, anchor: string, replacement: string): string {
   const index = source.indexOf(anchor);
@@ -161,6 +218,12 @@ function replaceOnce(source: string, anchor: string, replacement: string): strin
  * which scales the Castaño and Vogel footprints; 1 (and an unbound 0) keeps the
  * original kernels. The single-tap filter ignores it. Not re-exported from the
  * package barrels, so the published declaration surface is unchanged.
+ *
+ * `A3D_CASCADE_COUNT` 5..8 samples a packed `shadows.vsm` clipmap (two levels side by side per compare texture,
+ * `VirtualShadowClipmap.ts` `vsmLevelLayout`): levels 4..7 read `u_prd02CascadeMatrix2` / `u_prd02CascadeSplits2` /
+ * `u_prd02CascadeTexelWorld2`, level `c` samples compare texture `c / 2`, and every filter tap is clamped to the level's
+ * half. Everything packed sits under `#if A3D_CASCADE_COUNT > 4`, so programs with up to four cascades preprocess to the
+ * same source as before.
  */
 export const SHADOW_RECEIVE_SOFTNESS_CHUNK_GLSL: string = [
   ["uniform float u_prd02ShadowStrength;                // 0..1 receive strength\n",
@@ -169,5 +232,6 @@ export const SHADOW_RECEIVE_SOFTNESS_CHUNK_GLSL: string = [
   ["#elif A3D_SHADOW_FILTER == 2\n",
     "#elif A3D_SHADOW_FILTER == 2\n  texel *= u_prd02ShadowSoftness > 0.0 ? u_prd02ShadowSoftness : 1.0;\n"],
   ["  float radius = texel * 1.5;\n",
-    "  float radius = texel * 1.5 * (u_prd02ShadowSoftness > 0.0 ? u_prd02ShadowSoftness : 1.0);\n"]
+    "  float radius = texel * 1.5 * (u_prd02ShadowSoftness > 0.0 ? u_prd02ShadowSoftness : 1.0);\n"],
+  ...PACKED_LOOKUP_EDITS
 ].reduce((source, [anchor, replacement]) => replaceOnce(source, anchor!, replacement!), SHADOW_RECEIVE_CHUNK_GLSL);

@@ -76,6 +76,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_graphCascadePcss", kind: "vec4", arrayLength: 4, required: false },
   { name: "u_shadowMapEnabled", kind: "float", required: false },
   { name: "u_shadowMapMatrix", kind: "mat4", required: false },
+  { name: "u_shadowMapPacked", kind: "float", required: false },
   { name: "u_shadowMapStrength", kind: "float", required: false },
   { name: "u_shadowMapBias", kind: "float", required: false },
   { name: "u_shadowMapSlopeBias", kind: "float", required: false },

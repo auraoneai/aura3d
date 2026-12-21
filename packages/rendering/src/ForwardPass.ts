@@ -1388,8 +1388,10 @@ export interface ForwardShadowMapOptions {
   readonly cascades?: readonly ForwardShadowCascadeOptions[];
   /**
    * Set on one level of a packed `shadows.vsm` clipmap: this map is the left (0) or right (1) half of `texture`, and
-   * `lightMatrix` / `texelSize` describe the level alone. Cascade receivers map each tap into the half; a single-map
-   * receiver gets the matrix and texel size remapped into it (`forward/Lighting.ts`).
+   * `lightMatrix` / `texelSize` describe the level alone. Cascade receivers map each tap into the half; every stock
+   * single-map receiver gets `u_shadowMapPacked` (1 left, 2 right) and clamps each tap to the half
+   * (`shadows/PackedSunMap.ts`). A third-party shader without that uniform gets the matrix and texel size remapped into
+   * the half instead and a one-time SHADOW_PACKED_RECEIVER_UNCLAMPED warning (`forward/Lighting.ts`).
    */
   readonly packedHalf?: 0 | 1;
   /**
