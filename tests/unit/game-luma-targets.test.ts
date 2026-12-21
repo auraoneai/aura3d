@@ -182,7 +182,11 @@ describe("GU47 pass-4 game-lane handoff targets", () => {
     expect(src("examples/last-train-port/main.ts")).toMatch(/params\.get\("title"\) !== "0"/);
     expect(src("examples/where-the-wind-wanders-port/daylight.ts")).toMatch(/value === "bell"/);
     // Cross Hop (G14 phase 3): `?look=` and `?theme=` pick the look per theme (defaultLookFor); `?look=original` still names 4.6.
-    expect(src("apps/showcase-cross-hop/src/main.ts")).toMatch(/defaultLookFor\(params\.get\("look"\)/);
+    // (6.3.0 main.ts reads both params once into LOOK_PARAM / THEME_PARAM and passes them on.)
+    const crossHopMain = src("apps/showcase-cross-hop/src/main.ts");
+    expect(crossHopMain).toMatch(/const LOOK_PARAM = params\.get\("look"\);/);
+    expect(crossHopMain).toMatch(/const THEME_PARAM = params\.get\("theme"\);/);
+    expect(crossHopMain).toMatch(/defaultLookFor\(LOOK_PARAM, THEME_PARAM/);
   });
 });
 
