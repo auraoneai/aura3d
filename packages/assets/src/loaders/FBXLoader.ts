@@ -2,8 +2,26 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
 import { fetchBytes } from "../LoaderFetch";
+import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, type FBXConstraintSpec, type LocalTRS } from "./FBXConstraints";
 
-/** Bounded FBX import. Lengths are in metres in the resulting scene. */
+/**
+ * Bounded FBX 7000-7999 (ASCII and binary) import to glTF 2.0. Lengths are in metres in the resulting scene and
+ * the GlobalSettings axis system is converted to glTF +Y up (CoordAxis -> +X, UpAxis -> +Y, FrontAxis -> +Z).
+ *
+ * Converted: polygon meshes (triangulated), normals, up to four UV sets as `TEXCOORD_0..3` (a texture's `UVSet`
+ * name selects its `texCoord`), the first vertex colour set, materials and PNG/JPEG/WebP/GIF/BMP/TGA textures,
+ * skin clusters, blend shapes as morph targets (each in-between `Shape` of a `BlendShapeChannel` is its own
+ * target; `DeformPercent` maps piecewise-linearly through `FullWeights`, animated or not), perspective and
+ * orthographic cameras and point/directional/spot lights (`KHR_lights_punctual`, on child nodes turned to glTF's
+ * -Z forward), full FBX transforms including PreRotation/PostRotation, RotationOffset/RotationPivot and
+ * ScalingOffset/ScalingPivot (static or animated, baked into node TRS and sampled animation), animation stacks and
+ * layers, and Aim, Parent-Child, Position, Rotation and Scale constraints (baked into the constrained node's rest
+ * transform and into sampled clips when a source moves).
+ *
+ * Reported in `diagnostics` and not converted: other constraint types (`FBX_UNSUPPORTED_CONSTRAINT`), inactive,
+ * unbound or stacked constraints, UV sets beyond four, extra colour sets, non-polygon geometry, unsupported
+ * texture slots and formats, non-quadratic light decay and non-RSrs scale inheritance.
+ */
 export interface FBXImportOptions {
   readonly maxBytes?: number;
   readonly maxNodes?: number;
@@ -44,6 +62,8 @@ const DEFAULT_TEXTURE_PIXELS = 16_777_216;
 const DEFAULT_TEXTURE_DIMENSION = 8192;
 const FBX_TICKS = 46_186_158_000;
 const BINARY_MAGIC = "Kaydara FBX Binary  \0\x1a\0";
+/** UV sets the renderer samples (TEXCOORD_0..3). */
+const MAX_UV_SETS = 4;
 
 function limits(options: FBXImportOptions): Limits {
   const values = [options.maxBytes ?? DEFAULT_BYTES, options.maxNodes ?? DEFAULT_NODES, options.maxArrayElements ?? DEFAULT_ELEMENTS, options.maxTexturePixels ?? DEFAULT_TEXTURE_PIXELS, options.maxTextureDimension ?? DEFAULT_TEXTURE_DIMENSION];
@@ -380,7 +400,8 @@ function quaternion(degrees: Vec3, order = 0): Quat {
     const s = Math.sin(degree * Math.PI / 360), c = Math.cos(degree * Math.PI / 360);
     return axis === 0 ? [s, 0, 0, c] : axis === 1 ? [0, s, 0, c] : [0, 0, s, c];
   });
-  let result: Quat = [0, 0, 0, 1]; for (const axis of sequences[order]!) result = multiplyQuat(result, parts["XYZ".indexOf(axis)]!);
+  // FBX eEulerXYZ rotates about X first, then Y, then Z: R = Rz * Ry * Rx.
+  let result: Quat = [0, 0, 0, 1]; for (const axis of sequences[order]!) result = multiplyQuat(parts["XYZ".indexOf(axis)]!, result);
   return result;
 }
 function normalize(v: Vec3): Vec3 { const length = Math.hypot(...v); return length > 1e-20 ? [v[0] / length, v[1] / length, v[2] / length] : [0, 0, 1]; }
@@ -575,7 +596,7 @@ function blendWeights(channel: BlendChannel, percent = channel.initial): number[
 }
 
 interface MeshBuild { primitives: Record<string, unknown>[]; skin?: SkinData }
-function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits): MeshBuild {
+function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits, uvSetNames?: Map<string, Set<number>>): MeshBuild {
   const positions = array(child(geometry, "Vertices"), "vertex"); const polygonIndices = array(child(geometry, "PolygonVertexIndex"), "polygon index");
   if (!positions.length || positions.length % 3 || !polygonIndices.length) throw new Error("FBX_INVALID_MESH: missing positions or polygons");
   if (skin && [...skin.influences.keys()].some((index) => index >= positions.length / 3)) throw new Error("FBX_INVALID_SKIN: cluster references missing vertex");
@@ -586,7 +607,13 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
     }
   }
   const normals = layer(child(geometry, "LayerElementNormal"), "Normals", ["NormalsIndex", "NormalIndex"], 3);
-  const uvs = children(geometry, "LayerElementUV").map(node => layer(node, "UV", ["UVIndex"], 2)!);
+  // Each LayerElementUV becomes TEXCOORD_n in layer-index order; the renderer samples TEXCOORD_0..3.
+  const uvNodes = children(geometry, "LayerElementUV").map((node, order) => ({ node, order, index: Number(node.values[0] ?? order) }))
+    .sort((a, b) => (Number.isFinite(a.index) ? a.index : a.order) - (Number.isFinite(b.index) ? b.index : b.order) || a.order - b.order);
+  if (uvNodes.length > MAX_UV_SETS) diagnostics.push({ code: "FBX_EXTRA_UV_SETS", message: `Geometry ${cleanName(text(geometry.values[1]))} has ${uvNodes.length} UV sets; only the first ${MAX_UV_SETS} become TEXCOORD_0..${MAX_UV_SETS - 1}.`, severity: "warning" });
+  const keptUvNodes = uvNodes.slice(0, MAX_UV_SETS);
+  keptUvNodes.forEach(({ node }, set) => { const name = scalar(child(node, "Name")); if (name && uvSetNames) { const known = uvSetNames.get(name) ?? new Set<number>(); known.add(set); uvSetNames.set(name, known); } });
+  const uvs = keptUvNodes.map(({ node }) => layer(node, "UV", ["UVIndex"], 2)!);
   // Vertex colours are RGBA doubles in the same linear space as material colours.
   if (children(geometry, "LayerElementColor").length > 1) diagnostics.push({ code: "FBX_EXTRA_COLOR_SETS", message: "Only the first vertex colour set is represented.", severity: "warning" });
   const colors = layer(child(geometry, "LayerElementColor"), "Colors", ["ColorIndex"], 4);
@@ -684,9 +711,13 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   const unitInMeters = propNumber(globals, "UnitScaleFactor", 1) / 100;
   if (!Number.isFinite(unitInMeters) || unitInMeters <= 0 || unitInMeters > 1e6) throw new Error("FBX_INVALID_UNITS: UnitScaleFactor must be positive");
   const coord = propNumber(globals, "CoordAxis", 0), up = propNumber(globals, "UpAxis", 1), front = propNumber(globals, "FrontAxis", 2);
-  const cs = propNumber(globals, "CoordAxisSign", 1), us = propNumber(globals, "UpAxisSign", 1), fs = propNumber(globals, "FrontAxisSign", -1);
+  const cs = propNumber(globals, "CoordAxisSign", 1), us = propNumber(globals, "UpAxisSign", 1), fs = propNumber(globals, "FrontAxisSign", 1);
   if (new Set([coord, up, front]).size !== 3 || [coord, up, front].some((v) => !Number.isInteger(v) || v < 0 || v > 2) || [cs, us, fs].some((v) => v !== 1 && v !== -1)) throw new Error("FBX_INVALID_AXES: invalid axis declaration");
-  const rootMatrix = Array(16).fill(0) as number[]; rootMatrix[15] = 1; rootMatrix[coord * 4] = cs * unitInMeters; rootMatrix[up * 4 + 1] = us * unitInMeters; rootMatrix[front * 4 + 2] = -fs * unitInMeters;
+  const rootMatrix = Array(16).fill(0) as number[]; rootMatrix[15] = 1; rootMatrix[coord * 4] = cs * unitInMeters; rootMatrix[up * 4 + 1] = us * unitInMeters; rootMatrix[front * 4 + 2] = fs * unitInMeters;
+  // FBX maps CoordAxis -> +X, UpAxis -> +Y and FrontAxis -> +Z (toward the viewer), so the Maya/Blender
+  // default (X, Y, +Z) is the identity and 3ds Max Z-up (X, Z, -Y) is a -90 degree X turn.
+  const handedness = Math.sign([0, 1, 2].reduce((det, i) => det + rootMatrix[i]! * (rootMatrix[4 + (i + 1) % 3]! * rootMatrix[8 + (i + 2) % 3]! - rootMatrix[4 + (i + 2) % 3]! * rootMatrix[8 + (i + 1) % 3]!), 0));
+  if (handedness < 0) diagnostics.push({ code: "FBX_LEFT_HANDED_AXES", message: "GlobalSettings declares a left-handed axis system; the scene is mirrored into glTF's right-handed space.", severity: "warning" });
   const models = [...objectMap.entries()].filter(([, n]) => n.name === "Model");
   if (!models.length) throw new Error("FBX_INVALID_DOCUMENT: no Model objects");
   const modelIndex = new Map(models.map(([id], i) => [id, i + 1]));
@@ -717,6 +748,9 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     return { name: cleanName(text(m.values[1])), alphaMode: alpha < 0.999 ? "BLEND" : "OPAQUE", pbrMetallicRoughness: { baseColorFactor: [Math.min(1, diffuse[0] * factor), Math.min(1, diffuse[1] * factor), Math.min(1, diffuse[2] * factor), alpha], metallicFactor: 0, roughnessFactor: Math.sqrt(2 / (shininess + 2)) }, emissiveFactor: colorProperty(m, "EmissiveColor", [0, 0, 0]) } as Record<string, any>;
   });
   const materialIndex = new Map(materialEntries.map(([id], index) => [id, index]));
+  // Texture UVSet names resolve to TEXCOORD indices once every mesh is built.
+  const textureUvSets: Array<{ info: Record<string, unknown>; uvSet: string; texture: string }> = [];
+  const uvSetNames = new Map<string, Set<number>>();
   const images: Record<string, unknown>[] = [], textures: Record<string, unknown>[] = [];
   for (const link of links) {
     const texture = objectMap.get(link.child), material = materialIndex.get(link.parent);
@@ -748,14 +782,20 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     }
     const textureIndex = textures.length; images.push({ uri }); textures.push({ source: images.length - 1 });
     const target = materials[material]!; const prop = link.property.toLowerCase();
-    if (!prop || prop.includes("diffuse") || prop.includes("basecolor")) target.pbrMetallicRoughness.baseColorTexture = { index: textureIndex };
-    else if (prop.includes("normal") || prop.includes("bump")) target.normalTexture = { index: textureIndex };
+    const uvSet = property(texture, "UVSet")?.[0];
+    const info = (): Record<string, unknown> => {
+      const entry: Record<string, unknown> = { index: textureIndex };
+      if (typeof uvSet === "string" && uvSet && uvSet !== "default") textureUvSets.push({ info: entry, uvSet, texture: cleanName(text(texture.values[1])) });
+      return entry;
+    };
+    if (!prop || prop.includes("diffuse") || prop.includes("basecolor")) target.pbrMetallicRoughness.baseColorTexture = info();
+    else if (prop.includes("normal") || prop.includes("bump")) target.normalTexture = info();
     else if (prop.includes("emissive")) {
-      target.emissiveTexture = { index: textureIndex };
+      target.emissiveTexture = info();
       if (Array.isArray(target.emissiveFactor) && target.emissiveFactor.every((c: number) => c === 0)) target.emissiveFactor = [1, 1, 1];
     } else if (prop.includes("roughness") || prop.includes("shininess") || prop.includes("metallic") || prop.includes("metalness") || prop.includes("reflectionfactor")) {
       if (!target.pbrMetallicRoughness.metallicRoughnessTexture) {
-        target.pbrMetallicRoughness.metallicRoughnessTexture = { index: textureIndex };
+        target.pbrMetallicRoughness.metallicRoughnessTexture = info();
       } else {
         target.extras = { ...(target.extras ?? {}), secondaryMetallicRoughnessTexture: { index: textureIndex, channel: prop } };
       }
@@ -766,11 +806,11 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
         ...(target.extensions ?? {}),
         KHR_materials_specular: {
           ...(target.extensions?.KHR_materials_specular ?? {}),
-          ...(prop.includes("factor") ? { specularTexture: { index: textureIndex } } : { specularColorTexture: { index: textureIndex } })
+          ...(prop.includes("factor") ? { specularTexture: info() } : { specularColorTexture: info() })
         }
       };
     } else if (prop.includes("occlusion") || prop.includes("ambient") || prop === "ao" || prop.includes("aomap")) {
-      target.occlusionTexture = { index: textureIndex };
+      target.occlusionTexture = info();
     } else if (prop.includes("transparent") || prop.includes("transparency") || prop.includes("opacity") || prop.includes("alpha")) {
       target.alphaMode = "BLEND";
       target.extras = { ...(target.extras ?? {}), alphaTexture: { index: textureIndex } };
@@ -798,7 +838,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       if (modelSkin && skin) throw new Error("FBX_UNSUPPORTED_SKIN: multiple skinned geometry objects on one model");
       if ((skin && sawUnskinned) || (!skin && modelSkin)) throw new Error("FBX_UNSUPPORTED_SKIN: mixed skinned and unskinned geometry on one model");
       if (!skin) sawUnskinned = true;
-      const mesh = buildMesh(geometry, shapes, localMaterials, skin, builder, diagnostics, limit); primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
+      const mesh = buildMesh(geometry, shapes, localMaterials, skin, builder, diagnostics, limit, uvSetNames); primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
     }
     const modelNode = modelNodes[modelIndex.get(id)! - 1]!;
     const geoTranslation = propVec(model, "GeometricTranslation", [0, 0, 0]), geoRotation = propVec(model, "GeometricRotation", [0, 0, 0]), geoScale = propVec(model, "GeometricScaling", [1, 1, 1]);
@@ -818,8 +858,29 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       target.skin = skins.length; skins.push({ name: `${cleanName(text(model.values[1]))}-skin`, joints, inverseBindMatrices: builder.add(modelSkin.inverseBind, 16) });
     }
   }
-  const { cameras, lights, bindings } = sceneAttributes(objectMap, modelIndex, modelNodes, outgoing, unitInMeters, diagnostics);
-  const animations = buildAnimations(objectMap, incoming, outgoing, modelIndex, builder, diagnostics, limit, morphs, bindings);
+  for (const { info, uvSet, texture } of textureUvSets) {
+    const sets = uvSetNames.get(uvSet);
+    if (!sets) { diagnostics.push({ code: "FBX_UV_SET_MISSING", message: `Texture ${texture} names UV set ${uvSet}, which no converted mesh has; TEXCOORD_0 is used.`, severity: "warning" }); continue; }
+    if (sets.size > 1) diagnostics.push({ code: "FBX_UV_SET_AMBIGUOUS", message: `UV set ${uvSet} of texture ${texture} has different positions on different meshes; TEXCOORD_${Math.min(...sets)} is used.`, severity: "warning" });
+    const set = Math.min(...sets);
+    if (set > 0) info.texCoord = set;
+  }
+  const extraNode = (node: Record<string, unknown>): number => { geometricNodes.push(node); return models.length + geometricNodes.length; };
+  const { cameras, lights, bindings } = sceneAttributes(objectMap, modelIndex, modelNodes, outgoing, unitInMeters, diagnostics, extraNode);
+  const sceneUp: Vec3 = [0, 0, 0]; sceneUp[up] = us;
+  const constraints = constraintSpecs(objectMap, incoming, modelIndex, diagnostics, sceneUp);
+  for (const [id, model] of models) {
+    const inherit = propNumber(model, "InheritType", 1);
+    if (inherit !== 1 && parentByModel.has(id)) diagnostics.push({ code: "FBX_INHERIT_TYPE", message: `Model ${cleanName(text(model.values[1]))} uses scale inheritance ${inherit === 0 ? "RrSs" : "Rrs"}; glTF composes full parent matrices (RSrs), which differs only under non-uniform parent scale.`, severity: "warning" });
+  }
+  const parentOf = (id: string) => parentByModel.get(id);
+  if (constraints.size) {
+    // Bake each constraint into the rest pose; animated sources are sampled into clips below.
+    const restLocal = new Map(models.map(([id, n]) => [id, transformSampler(n)(0) as LocalTRS]));
+    const rest = createPoseEvaluator(parentOf, id => restLocal.get(id)!, constraints);
+    for (const id of constraints.keys()) Object.assign(modelNodes[modelIndex.get(id)! - 1]!, rest.local(id, 0));
+  }
+  const animations = buildAnimations(objectMap, incoming, outgoing, modelIndex, builder, diagnostics, limit, morphs, bindings, constraints, parentOf);
   const unsupportedTypes = new Set([...objectMap.values()].filter(node =>
     node.name === "Geometry" && !["Mesh", "Shape"].includes(text(node.values[2]))
   ).map(node => `Geometry:${text(node.values[2])}`));
@@ -849,12 +910,19 @@ interface Binding {
   convert: (v: number) => number;
   animated?: boolean;
 }
+// FBX cameras look along +X with +Y up; glTF cameras look along -Z. FBX lights
+// shine along -Y; glTF lights along -Z. A child node carries the fixed turn.
+const CAMERA_AXIS_FIX: Quat = [0, -Math.SQRT1_2, 0, Math.SQRT1_2];
+const LIGHT_AXIS_FIX: Quat = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
 function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, number>, nodes: Record<string, unknown>[],
-  outgoing: Map<string, Link[]>, unit: number, diagnostics: FBXDiagnostic[]) {
+  outgoing: Map<string, Link[]>, unit: number, diagnostics: FBXDiagnostic[], extraNode: (node: Record<string, unknown>) => number) {
+  const attach = (owner: Record<string, unknown>, suffix: string, rotation: Quat, fields: Record<string, unknown>) => {
+    const index = extraNode({ name: `${String(owner.name)}-${suffix}`, rotation, ...fields });
+    ((owner.children as number[] | undefined) ?? (owner.children = [])).push(index);
+  };
   const cameras: Record<string, unknown>[] = [], lights: Record<string, unknown>[] = [], bindings: Binding[] = [];
   for (const [id, attr] of objects) {
     const kind = text(attr.values[2]), name = cleanName(text(attr.values[1]));
-    if (attr.name === "Constraint") diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} (${kind}) requires baked motion.`, severity: "warning" });
     if (attr.name !== "NodeAttribute" || (kind !== "Camera" && kind !== "Light")) continue;
     const owners = (outgoing.get(id) ?? []).flatMap(link => modelIndex.has(link.parent) ? [nodes[modelIndex.get(link.parent)! - 1]!] : []);
     if (!owners.length) {
@@ -886,7 +954,7 @@ function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, num
         projection.ymag = bind("OrthoZoom", path + "ymag", 1, v => v * unit);
         projection.xmag = bind("OrthoZoom", path + "xmag", 1, v => v * unit * aspectRatio);
       }
-      for (const owner of owners) owner.camera = cameras.length;
+      for (const owner of owners) attach(owner, "camera", CAMERA_AXIS_FIX, { camera: cameras.length });
       cameras.push({ name, type, [type]: projection });
     } else {
       const type = ["point", "directional", "spot"][propNumber(attr, "LightType", 0)];
@@ -898,12 +966,90 @@ function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, num
       const intensity = bind("Intensity", path + "intensity", 100, v => Math.max(0, v / 100));
       const color = propVec(attr, "Color", [1, 1, 1]);
       bindings.push({ id, property: "Color", pointer: path + "color", initial: color, convert: v => v });
-      const spot = type === "spot" ? { innerConeAngle: propNumber(attr, "InnerAngle", 0) * Math.PI / 360, outerConeAngle: propNumber(attr, "OuterAngle", 90) * Math.PI / 360 } : undefined;
-      for (const owner of owners) owner.extensions = { KHR_lights_punctual: { light: lights.length } };
-      lights.push({ name, type, intensity, color, ...(spot ? { spot } : {}) });
+      // InnerAngle/OuterAngle are full cone angles in degrees; glTF stores half angles in radians.
+      const outer = Math.min(Math.PI / 2, Math.max(1e-4, propNumber(attr, "OuterAngle", propNumber(attr, "ConeAngle", 90)) * Math.PI / 360));
+      const spot = type === "spot" ? { innerConeAngle: Math.min(outer - 1e-4, Math.max(0, propNumber(attr, "InnerAngle", 0) * Math.PI / 360)), outerConeAngle: outer } : undefined;
+      const range = type !== "directional" && propNumber(attr, "EnableFarAttenuation", 0) !== 0 ? propNumber(attr, "FarAttenuationEnd", 0) * unit : 0;
+      if (type !== "directional" && propNumber(attr, "DecayType", 2) !== 2) diagnostics.push({ code: "FBX_LIGHT_DECAY", message: `Light ${name} uses a non-quadratic decay; glTF punctual lights use inverse-square falloff.`, severity: "warning" });
+      for (const owner of owners) attach(owner, "light", LIGHT_AXIS_FIX, { extensions: { KHR_lights_punctual: { light: lights.length } } });
+      lights.push({ name, type, intensity, color, ...(spot ? { spot } : {}), ...(range > 0 ? { range } : {}) });
     }
   }
   return { cameras, lights, bindings };
+}
+
+/**
+ * Read FBX `Constraint` objects. Aim, Parent ("Parent-Child"), Position,
+ * Rotation and Scale constraints become specs that are baked into the
+ * constrained node's rest transform and sampled animation. Other kinds (IK,
+ * path, expression, relation, ...) and constraints without a constrained model
+ * or source are reported with a diagnostic and leave the node unchanged.
+ */
+function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, modelIndex: ReadonlyMap<string, number>, diagnostics: FBXDiagnostic[], sceneUp: Vec3): Map<string, FBXConstraintSpec> {
+  const specs = new Map<string, FBXConstraintSpec>();
+  for (const [id, node] of objects) {
+    if (node.name !== "Constraint") continue;
+    const name = cleanName(text(node.values[1])) || id;
+    const rawType = scalar(child(node, "Type")) || text(node.values[2]);
+    const kind: FBXConstraintKind | undefined = /^aim/i.test(rawType) ? "aim" : /parent/i.test(rawType) ? "parent"
+      : /^position/i.test(rawType) ? "position" : /^rotation/i.test(rawType) ? "rotation" : /^scale/i.test(rawType) ? "scale" : undefined;
+    if (!kind) {
+      diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} of type ${rawType || "unknown"} has no glTF or engine equivalent; its effect is not represented.`, severity: "warning" });
+      continue;
+    }
+    if (propNumber(node, "Active", 1) === 0) {
+      diagnostics.push({ code: "FBX_CONSTRAINT_INACTIVE", message: `Constraint ${name} is inactive and was not applied.`, severity: "warning" });
+      continue;
+    }
+    let constrained: string | undefined, worldUpObject: string | undefined;
+    const sourceIds: string[] = [];
+    for (const link of incoming.get(id) ?? []) {
+      if (!modelIndex.has(link.child)) continue;
+      const role = link.property.toLowerCase();
+      if (role.startsWith("constrained")) constrained = link.child;
+      else if (role.includes("world up")) worldUpObject = link.child;
+      else if (role.includes("source") || role.includes("aim at") || role.includes("parent") || role === "") sourceIds.push(link.child);
+    }
+    if (!constrained || !sourceIds.length) {
+      diagnostics.push({ code: "FBX_CONSTRAINT_UNBOUND", message: `Constraint ${name} (${rawType}) has no ${constrained ? "source" : "constrained"} model; it was not applied.`, severity: "warning" });
+      continue;
+    }
+    if (specs.has(constrained)) {
+      diagnostics.push({ code: "FBX_CONSTRAINT_STACKED", message: `Constraint ${name} targets a model that already has a constraint; only the first is applied.`, severity: "warning" });
+      continue;
+    }
+    const sourceName = (sourceId: string) => cleanName(text(objects.get(sourceId)!.values[1]));
+    const optionalVec = (prop: string): Vec3 | undefined => { const p = property(node, prop); return p && p.length >= 3 ? [number(p[0], prop), number(p[1], prop), number(p[2], prop)] : undefined; };
+    const sources: FBXConstraintSource[] = sourceIds.map(sourceId => {
+      const label = sourceName(sourceId);
+      const weight = Math.max(0, propNumber(node, `${label}.Weight`, 100) / 100);
+      const offsetT = optionalVec(`${label}.Offset T`), offsetR = optionalVec(`${label}.Offset R`);
+      return { id: sourceId, weight, ...(offsetT || offsetR ? { offsetTranslation: offsetT ?? [0, 0, 0], offsetRotation: quaternion(offsetR ?? [0, 0, 0]) } : {}) };
+    });
+    const affect = (prefix: string): [boolean, boolean, boolean] => ["X", "Y", "Z"].map(axis => propNumber(node, `${prefix}${axis}`, 1) !== 0) as [boolean, boolean, boolean];
+    const affectRotation = kind === "parent" ? affect("AffectRotation") : affect("Affect");
+    if ((kind === "rotation" || kind === "parent" || kind === "aim") && affectRotation.some(v => !v) && affectRotation.some(Boolean)) {
+      diagnostics.push({ code: "FBX_CONSTRAINT_PARTIAL_ROTATION", message: `Constraint ${name} affects only some rotation axes; all three axes are constrained.`, severity: "warning" });
+    }
+    const worldUpType = propNumber(node, "WorldUpType", 0);
+    specs.set(constrained, {
+      id, name, kind, constrained, sources,
+      weight: Math.max(0, Math.min(1, propNumber(node, "Weight", 100) / 100)),
+      affectTranslation: kind === "parent" ? affect("AffectTranslation") : affect("Affect"),
+      affectRotation: affectRotation.some(Boolean) ? [true, true, true] : [false, false, false],
+      affectScale: affect("Affect"),
+      offsetTranslation: kind === "position" ? propVec(node, "Translation", [0, 0, 0]) : [0, 0, 0],
+      offsetRotation: quaternion(kind === "rotation" ? propVec(node, "Rotation", [0, 0, 0]) : kind === "aim" ? optionalVec("RotationOffset") ?? propVec(node, "Rotation Offset", [0, 0, 0]) : [0, 0, 0]),
+      aimVector: propVec(node, "AimVector", propVec(node, "Aim Vector", [1, 0, 0])),
+      upVector: propVec(node, "UpVector", propVec(node, "Up Vector", [0, 1, 0])),
+      worldUpType: Number.isInteger(worldUpType) && worldUpType >= 0 && worldUpType <= 4 ? worldUpType : 0,
+      worldUpVector: propVec(node, "WorldUpVector", propVec(node, "World Up Vector", [0, 1, 0])),
+      sceneUp,
+      ...(worldUpObject ? { worldUpObject } : {})
+    });
+    if ((worldUpType === 1 || worldUpType === 2) && !worldUpObject) diagnostics.push({ code: "FBX_CONSTRAINT_UP_OBJECT_MISSING", message: `Aim constraint ${name} uses an up object that is not connected; scene up is used.`, severity: "warning" });
+  }
+  return specs;
 }
 
 interface Curve { times: number[]; values: number[]; flags: number[]; tangents: number[]; attributes: number[] }
@@ -990,7 +1136,8 @@ function timeline(tracks: Track[], bake: boolean, shift: number, limit: Limits) 
 }
 function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, outgoing: ReadonlyMap<string, readonly Link[]>,
   modelIndex: ReadonlyMap<string, number>, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits,
-  morphs: Map<number, BlendChannel[]>, bindings: Binding[]): Record<string, unknown>[] {
+  morphs: Map<number, BlendChannel[]>, bindings: Binding[],
+  constraints: ReadonlyMap<string, FBXConstraintSpec> = new Map(), parentOf: (id: string) => string | undefined = () => undefined): Record<string, unknown>[] {
   const tracks: Track[] = [];
   const morphIds = new Set([...morphs.values()].flatMap(channels => channels.map(channel => channel.id)));
   for (const [id, curveNode] of objects) {
@@ -1016,6 +1163,12 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
     }
   }
   if (!tracks.length) return [];
+  const restSamplers = new Map<string, (time: number) => LocalTRS>();
+  const restOf = (owner: string) => {
+    let sampler = restSamplers.get(owner);
+    if (!sampler) { const at0 = transformSampler(objects.get(owner)!)(0) as LocalTRS; sampler = () => at0; restSamplers.set(owner, sampler); }
+    return sampler;
+  };
   interface LayerSpec { name: string; weight: number; blendMode: number; mute: boolean; ids: Set<string> }
   const stackGroups: Array<{ name: string; layers: LayerSpec[] }> = [], assigned = new Set<string>();
   for (const [stackId, stack] of objects) {
@@ -1091,22 +1244,21 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
       const w1 = Math.sin((1 - t) * theta) / sinT, w2 = Math.sin(t * theta) / sinT;
       return [a[0] * w1 + qb[0] * w2, a[1] * w1 + qb[1] * w2, a[2] * w1 + qb[2] * w2, a[3] * w1 + qb[3] * w2];
     };
+    // Per-owner local transform evaluators for this clip; the constraint pass reuses them.
+    const evaluators = new Map<string, { evaluate: (t: number) => LocalTRS; tracks: Track[]; trans: Track[]; rot: Track[]; scale: Track[]; bakeTrans: boolean }>();
     for (const owner of allOwners) {
-      const node = modelIndex.get(owner);
-      if (node === undefined) continue;
+      if (!modelIndex.has(owner)) continue;
       const modelObj = objects.get(owner)!;
       const ownerLayers = layerSources.filter((ls) => ls.sources.has(owner));
+      const staticPivot = ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name => propVec(modelObj, name, [0, 0, 0]).some(v => v !== 0));
       if (ownerLayers.length === 1) {
         const properties = ownerLayers[0]!.sources.get(owner)!;
         const transform = transformSampler(modelObj, properties);
         const transforms = [...properties.values()];
         const rotations = transforms.filter(track => track.property.endsWith("Rotation"));
-        const pivoted = ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name =>
-          properties.has(name) || propVec(modelObj, name, [0, 0, 0]).some(v => v !== 0));
+        const pivoted = staticPivot || ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name => properties.has(name));
         const translations = pivoted ? transforms : transforms.filter(track => ["Lcl Translation", "RotationOffset"].includes(track.property));
-        if (translations.length) emit(translations, pivoted, 3, { node, path: "translation" }, t => transform(t).translation);
-        if (rotations.length) emit(rotations, true, 4, { node, path: "rotation" }, t => transform(t).rotation);
-        if (properties.has("Lcl Scaling")) emit([properties.get("Lcl Scaling")!], false, 3, { node, path: "scale" }, t => transform(t).scale);
+        evaluators.set(owner, { evaluate: t => transform(t) as LocalTRS, tracks: transforms, trans: translations, rot: rotations, scale: properties.has("Lcl Scaling") ? [properties.get("Lcl Scaling")!] : [], bakeTrans: pivoted });
       } else {
         // Multi-layer composite: evaluate base layer + blend overlay layers in order
         const samplersByLayer = ownerLayers.map(({ layer, sources }) => ({
@@ -1115,13 +1267,15 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
           sampleTransform: transformSampler(modelObj, sources.get(owner)!)
         }));
         const allOwnerTracks = ownerLayers.flatMap(({ sources }) => [...sources.get(owner)!.values()]);
-        const hasTrans = ownerLayers.some(({ sources }) => {
+        // Pivots turn rotation and scale into translation, so a pivoted node bakes translation from every track.
+        const pivoted = staticPivot || ownerLayers.some(({ sources }) => ["RotationPivot", "ScalingPivot", "ScalingOffset"].some(name => sources.get(owner)!.has(name)));
+        const hasTrans = pivoted || ownerLayers.some(({ sources }) => {
           const p = sources.get(owner)!;
-          return p.has("Lcl Translation") || p.has("RotationOffset") || p.has("RotationPivot") || p.has("ScalingPivot") || p.has("ScalingOffset");
+          return p.has("Lcl Translation") || p.has("RotationOffset");
         });
         const hasRot = allOwnerTracks.some((tr) => tr.property.endsWith("Rotation"));
         const hasScale = ownerLayers.some(({ sources }) => sources.get(owner)!.has("Lcl Scaling"));
-        const evalBlended = (t: number) => {
+        const evalBlended = (t: number): LocalTRS => {
           const firstLayer = samplersByLayer[0]!.sampleTransform(t);
           let trans: [number, number, number] = [...firstLayer.translation] as [number, number, number];
           let rot: Quat = [...firstLayer.rotation] as Quat;
@@ -1130,7 +1284,7 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
             const { layer, props, sampleTransform } = samplersByLayer[li]!;
             const next = sampleTransform(t);
             const w = layer.weight;
-            if (props.has("Lcl Translation") || props.has("RotationOffset")) {
+            if (pivoted || props.has("Lcl Translation") || props.has("RotationOffset")) {
               trans = [0, 1, 2].map((i) => blendScalar(trans[i]!, next.translation[i]!, w, layer.blendMode, false)) as [number, number, number];
             }
             if ([...props.keys()].some((k) => k.endsWith("Rotation"))) {
@@ -1144,10 +1298,30 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
           }
           return { translation: trans, rotation: rot, scale: scl };
         };
-        if (hasTrans) emit(allOwnerTracks, true, 3, { node, path: "translation" }, (t) => evalBlended(t).translation);
-        if (hasRot) emit(allOwnerTracks, true, 4, { node, path: "rotation" }, (t) => evalBlended(t).rotation);
-        if (hasScale) emit(allOwnerTracks, true, 3, { node, path: "scale" }, (t) => evalBlended(t).scale);
+        evaluators.set(owner, { evaluate: evalBlended, tracks: allOwnerTracks, trans: hasTrans ? allOwnerTracks : [], rot: hasRot ? allOwnerTracks : [], scale: hasScale ? allOwnerTracks : [], bakeTrans: true });
       }
+    }
+    // Constrained nodes whose sources, up objects or ancestors move in this clip are sampled with the constraint applied.
+    const constrainedHere = new Set<string>();
+    if (constraints.size) {
+      const pose = createPoseEvaluator(parentOf, (id, t) => (evaluators.get(id)?.evaluate ?? restOf(id))(t), constraints);
+      for (const constrained of constraints.keys()) {
+        const involved = [...pose.dependencies(constrained)].flatMap(id => evaluators.get(id)?.tracks ?? []);
+        if (!involved.length) continue;
+        constrainedHere.add(constrained);
+        const node = modelIndex.get(constrained)!;
+        emit(involved, true, 3, { node, path: "translation" }, t => pose.local(constrained, t).translation);
+        emit(involved, true, 4, { node, path: "rotation" }, t => pose.local(constrained, t).rotation);
+        emit(involved, true, 3, { node, path: "scale" }, t => pose.local(constrained, t).scale);
+      }
+    }
+    for (const [owner, entry] of evaluators) {
+      if (constrainedHere.has(owner)) continue;
+      const node = modelIndex.get(owner)!;
+      const multi = layerSources.filter((ls) => ls.sources.has(owner)).length > 1;
+      if (entry.trans.length) emit(entry.trans, entry.bakeTrans, 3, { node, path: "translation" }, t => entry.evaluate(t).translation);
+      if (entry.rot.length) emit(entry.rot, true, 4, { node, path: "rotation" }, t => entry.evaluate(t).rotation);
+      if (entry.scale.length) emit(entry.scale, multi, 3, { node, path: "scale" }, t => entry.evaluate(t).scale);
     }
     for (const [node, targets] of morphs) {
       const active = layerSources.flatMap(({ sources }) => targets.flatMap(channel => sources.get(channel.id)?.get("DeformPercent") ?? []));
@@ -1189,7 +1363,11 @@ function buildAnimations(objects: Map<string, Node>, incoming: ReadonlyMap<strin
   return clips;
 }
 
-/** Parse FBX 7.x ASCII or binary into a glTF 2.0 document plus loss diagnostics. */
+/**
+ * Parse FBX 7.x ASCII or binary into a glTF 2.0 document plus loss diagnostics. See {@link FBXImportOptions}
+ * for what is converted and what is reported. Throws `FBX_*` errors for malformed input, exceeded limits and
+ * constraint cycles (`FBX_CONSTRAINT_CYCLE`).
+ */
 export async function parseFBX(input: string | Uint8Array | ArrayBuffer, options: FBXImportOptions = {}): Promise<FBXImportResult> {
   const limit = limits(options);
   throwIfAborted(limit.signal);
@@ -1214,7 +1392,11 @@ export async function parseFBX(input: string | Uint8Array | ArrayBuffer, options
   return compile(nodes, version, limit);
 }
 
-/** Opt in by registering this loader with AssetManager or FormatRegistry. */
+/**
+ * FBX asset loader. `model(assets.x)` with `format: "fbx"` or an `.fbx` URL uses it through the built-in format
+ * registry with no registration; register it with an AssetManager or FormatRegistry to use it directly. The
+ * result is a glTF asset (see {@link parseFBX}) whose `fbx.diagnostics` lists every reported conversion loss.
+ */
 export class FBXLoader implements AssetLoader<FBXAsset> {
   readonly type = "fbx";
   private readonly gltfLoader: GLTFLoader;

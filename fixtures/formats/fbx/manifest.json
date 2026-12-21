@@ -1,0 +1,22 @@
+{
+  "blendshape-inbetween.fbx": {
+    "sha256": "5ea4c3fbb8e23e784a008c51f190510c42c58463836f5d7a132c6da6102b0162",
+    "bytes": 3290
+  },
+  "camera-light.fbx": {
+    "sha256": "5a46ba207c2487623c5666e13f96ab11ed26bf4c374e03fd1a4cd5000e5c3f82",
+    "bytes": 3356
+  },
+  "two-uv-sets.fbx": {
+    "sha256": "3f74b5a3214981aa6e42e7149bc1809174209da846157141216763dfaa3ea365",
+    "bytes": 2647
+  },
+  "animated-pivot.fbx": {
+    "sha256": "755e88d0072e8786aac99f052fc8af444e22d839bd0047a4dde3a5897d4be665",
+    "bytes": 2872
+  },
+  "constraints.fbx": {
+    "sha256": "640e31890cdd61ae0eba6c920c92eecd6b3671013771fce15543d9859f27505a",
+    "bytes": 5081
+  }
+}

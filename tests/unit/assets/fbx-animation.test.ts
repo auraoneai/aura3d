@@ -96,7 +96,8 @@ describe("R187-566 FBX animated facial rig", () => {
     const loader = new FBXLoader();
     const asset = await loader.load({ url: "data:application/octet-stream;base64," + bytes.toString("base64"), type: "fbx" }, new LoadContext());
     try {
-      expect(asset.fbx.diagnostics.map(d => d.code)).toEqual(["FBX_UNSUPPORTED_CONSTRAINT"]);
+      // The Aim constraint has no constrained or source model connected, so it is reported, not applied.
+      expect(asset.fbx.diagnostics.map(d => d.code)).toEqual(["FBX_CONSTRAINT_UNBOUND"]);
       const mesh = asset.meshes[0]!;
       expect(mesh.texcoordSets[1]![0]).toEqual([0.25, 0.5]);
       expect(mesh.morphWeights).toEqual([0.5, 0]);
