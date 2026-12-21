@@ -48,7 +48,9 @@ function spy(renderer: Renderer): DrawSpy {
     const c = command as { label?: string; uniforms?: Map<string, unknown> };
     out.targets.push((device.getRenderTarget as () => unknown)());
     out.cubes.push(c.uniforms?.get("u_environmentCubeMapTexture"));
-    out.cameras.push(c.uniforms?.get("u_cameraPosition"));
+    // ForwardPass caches u_cameraPosition as a Float32Array (8bf5ddc769); compare values, not containers.
+    const camera = c.uniforms?.get("u_cameraPosition");
+    out.cameras.push(ArrayBuffer.isView(camera) ? Array.from(camera as Float32Array) : camera);
     out.labels.push(c.label ?? "");
     return draw(command);
   };

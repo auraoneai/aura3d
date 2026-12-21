@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { GLTFLoader, LoadContext } from "../../../../packages/assets/src/index";
 import { inspectProductionGlb } from "../../../../packages/assets/src/asset-corpus/ProductionAssetCorpus";
 import { inspectCurrentRoutesGlb } from "../../../../packages/assets/src/AdvancedAssetCorpus";
+import { isLfsPointer, lfsSkipReason } from "../../../support/lfsFixtures";
 
 const FIXTURES = [
   "fixtures/asset-corpus/avocado.glb",
@@ -23,7 +24,10 @@ async function loadWithGltfLoader(path: string) {
 
 describe("T6.10 glTF parse equivalence — corpus inspection vs public GLTFLoader", () => {
   for (const fixture of FIXTURES) {
-    it(`yields identical accessor and material counts on ${fixture.split("/").pop()}`, async () => {
+    // Some corpus GLBs are Git LFS objects; an unsmudged checkout skips them with the reason.
+    const pointer = isLfsPointer(fixture);
+    const suffix = pointer ? ` [skipped: ${lfsSkipReason([fixture])}]` : "";
+    it.skipIf(pointer)(`yields identical accessor and material counts on ${fixture.split("/").pop()}${suffix}`, async () => {
       const corpus = inspectCurrentRoutesGlb(fixture);
       const production = inspectProductionGlb(fixture);
       const asset = await loadWithGltfLoader(fixture);
