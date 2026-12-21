@@ -525,6 +525,10 @@ evidence/look-reference-frames/
 !/fixtures/environment-corpus/manifest.json
 !/fixtures/environment-corpus/hdri/
 !/fixtures/environment-corpus/hdri/*.hdr
+# Small, programmatically generated format fixtures (tools/formats-fixtures/, tools/fbx-fixtures/) loaded by
+# unit tests and the examples/formats-verify route.
+!/fixtures/formats/
+!/fixtures/formats/**
 tests/fixtures/agent-loop-seeded/_work-*/
 tests/fixtures/agent-loop-seeded/_staged-*/
 
