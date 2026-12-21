@@ -28,8 +28,10 @@ export const FlowOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) => {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const layers = Math.max(1, ...nodes.map((n) => n.layer + 1));
   const maxPerLayer = Math.max(1, ...Array.from({ length: layers }, (_, l) => nodes.filter((n) => n.layer === l).length));
-  const nodeW = vertical ? Math.min(w / maxPerLayer - 16, w * 0.6) : Math.min(w / layers - 28, 300);
-  const nodeH = Math.max(ts.label * 2.2, Math.min(vertical ? h / layers - 30 : h / maxPerLayer - 18, 84));
+  // Two or three steps get large boxes; bigger graphs stay compact.
+  const few = nodes.length <= 3;
+  const nodeW = vertical ? Math.min(w / maxPerLayer - 16, w * 0.6) : Math.min(w / layers - 28, few ? 420 : 300);
+  const nodeH = Math.max(ts.label * 2.2, Math.min(vertical ? h / layers - 30 : h / maxPerLayer - 18, few ? 150 : 84));
   const center = (id: string) => {
     const n = byId.get(id)!;
     return { x: n.x * w, y: n.y * h };
@@ -123,7 +125,7 @@ export const FlowOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) => {
               <span
                 data-rc="label"
                 style={{
-                  fontSize: ts.label,
+                  fontSize: few ? Math.round(ts.subtext * 1.15) : ts.label,
                   fontWeight: 760,
                   lineHeight: 1.2,
                   textAlign: "center",
@@ -422,7 +424,7 @@ export const CompareSplitOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx
             boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
           }}
         >
-          <span data-rc="stamp" style={{ fontFamily: ctx.fonts.display, fontWeight: 900, fontSize: ts.label, lineHeight: 1.2 }}>
+          <span data-rc="stamp" style={{ fontFamily: ctx.fonts.display, fontWeight: 900, fontSize: Math.round(ts.label * 1.2), lineHeight: 1.2 }}>
             VS
           </span>
         </div>

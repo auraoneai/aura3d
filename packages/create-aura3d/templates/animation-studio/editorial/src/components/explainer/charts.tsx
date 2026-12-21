@@ -550,7 +550,8 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
   const box = cardBox(card, ctx);
   const ts = typeScale(ctx);
   const data = card.data?.type === "counter" ? card.data : null;
-  const runSec = Math.max(0.5, Math.min(1.8, timing.durationSec * 0.55));
+  const land = data?.landSec !== undefined ? data.landSec - card.startSec - 0.1 : undefined;
+  const runSec = land !== undefined ? Math.max(0.5, Math.min(land, timing.durationSec - 0.4)) : Math.max(0.5, Math.min(1.8, timing.durationSec * 0.55));
   const p = timing.p(0.1, 0.1 + runSec);
   const landFrame = timing.startFrame + Math.round((0.1 + runSec) * ctx.fps);
   const pop = ctx.frame >= landFrame

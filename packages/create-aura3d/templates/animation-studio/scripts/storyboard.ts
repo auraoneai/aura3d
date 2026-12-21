@@ -54,6 +54,8 @@ import {
 } from "../src/director/concepts.js";
 import { chooseHookFormula, HOOK_FORMULAS, HOOK_FORMULA_IDS, type HookFormula, type HookFormulaId } from "../src/director/hooks.js";
 import { orderByFreshness, readEpisodeLog, storyboardHints, varyHookFormula, type StoryboardVariationHints } from "../src/anti-repeat.js";
+import { extractNormalizedNumbers, numberSupported } from "../src/qc/slop-lint.js";
+import { sanitizeLlmData } from "../src/director/llm-data.js";
 import { markProofBeat } from "../src/proof-beat.js";
 import {
   loadStylePacks,
@@ -175,6 +177,18 @@ function splitLong(sentence: string, maxSec: number): string[] {
   return [...splitLong(words.slice(0, cut).join(" "), maxSec), ...splitLong(words.slice(cut).join(" "), maxSec)];
 }
 
+const SENTENCE_END_RE = /[.!?…]["”’')\]]*$/;
+
+/**
+ * Two pieces share a beat when they are one sentence, or both are whole sentences. The tail of one
+ * sentence never shares a shot (and a card) with the head of the next.
+ */
+function joins(a: string, b: string): boolean {
+  const ends = (t: string): boolean => SENTENCE_END_RE.test(t);
+  const starts = (t: string): boolean => /^["“‘'(]?[A-Z0-9$€£]/.test(t);
+  return !ends(a) || (starts(a) && ends(b));
+}
+
 /** Merge/split sentences into beat texts whose speech estimate sits inside `[min, max]` seconds. */
 export function segmentBeats(sentences: readonly string[], band: readonly [number, number]): string[] {
   const [min, max] = band;
@@ -184,7 +198,7 @@ export function segmentBeats(sentences: readonly string[], band: readonly [numbe
   for (const unit of units) {
     if (!cur) {
       cur = unit;
-    } else if (estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${cur} ${unit}`) <= max) {
+    } else if (joins(cur, unit) && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${cur} ${unit}`) <= max) {
       cur = `${cur} ${unit}`;
     } else {
       beats.push(cur);
@@ -193,7 +207,7 @@ export function segmentBeats(sentences: readonly string[], band: readonly [numbe
   }
   if (cur) {
     const prev = beats[beats.length - 1];
-    if (prev !== undefined && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${prev} ${cur}`) <= max) {
+    if (prev !== undefined && joins(prev, cur) && estimateSpeechDuration(cur) < min && estimateSpeechDuration(`${prev} ${cur}`) <= max) {
       beats[beats.length - 1] = `${prev} ${cur}`;
     } else beats.push(cur);
   }
@@ -224,6 +238,8 @@ export function assignRoles(beatTexts: readonly string[]): ShotGrammarBeat[] {
 export interface LlmBeatAnnotation {
   readonly concept: ConceptKind;
   readonly visual?: string;
+  /** On-screen copy written for the card (never a clipping of the narration). */
+  readonly headline?: string;
   readonly data?: OverlayDataPayload;
 }
 
@@ -466,7 +482,6 @@ function portraitFor(rail: ShotCameraRailSpec, preset: string, subject: Vec3): N
 // ---------------------------------------------------------------------------
 // Dialogue + Foley
 // ---------------------------------------------------------------------------
-const SENTENCE_END_RE = /[.!?…]["”’')\]]*$/;
 
 export const DEFAULT_FOLEY_MAP: Partial<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>> = {
   "shot-cut": { sfx: "whoosh", gain: 0.3 },
@@ -672,11 +687,16 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     // about Vancouver still shows Vancouver, not a continent with one country pin.
     const city = findPlaces(text).find((p) => p.kind === "city");
     homeCity ??= city;
+    if (data?.type === "geo" && city) {
+      // A country pin beside a city lands thousands of kilometres from the story.
+      const cities = new Set(findPlaces(text).filter((p) => p.kind === "city").map((p) => p.id));
+      data = { ...data, points: data.points.filter((p) => cities.has(p.id)) };
+    }
     if (data?.type === "geo" && !city && homeCity) {
       const home = homeCity;
       data = {
         ...data,
-        points: [{ id: home.id, label: home.name, lon: home.lon, lat: home.lat }, ...data.points.filter((p) => p.id !== home.id)],
+        points: [{ id: home.id, label: home.name, lon: home.lon, lat: home.lat }],
         focus: { lon: home.lon, lat: home.lat, zoom: 4 }
       };
     }
@@ -693,7 +713,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
         : undefined;
     const keyLabel = counterLabel ?? (keyNumber ? formatNumber(keyNumber) : undefined);
     const headline =
-      overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
+      overlayKind === "end-card" ? endTitle : isNumberKind && keyLabel ? keyLabel : ann?.headline ? ann.headline : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
     const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
     const ovEnd = overlayKind === "end-card" ? end : Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
     const shotId = `sb-${String(i + 1).padStart(2, "0")}`;
@@ -707,9 +727,13 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       durationSec: Math.round((ovEndClamped - ovStart) * 100) / 100,
       kind: overlayKind,
       headline,
-      ...(data?.type === "counter" && data.from > 0 && years.length >= 2
+      ...(isNumberKind && ann?.headline
+        ? { subtext: ann.headline }
+        : data?.type === "counter" && data.from > 0 && years.length >= 2
         ? { subtext: `${years[0]!.value} to ${years.at(-1)!.value}` }
-        : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
+        : isNumberKind || (hook && !ann?.headline) ? { subtext: headlineFor(text, 6) } : {}),
+      // A two or three step flow is one row; a tall panel would be mostly empty.
+      ...(data?.type === "graph" && data.nodes.length <= 3 ? { box: { x: 0.06, y: 0.12, w: 0.62, h: 0.32 } } : {}),
       ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };
@@ -733,7 +757,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     }
     prev3d = kind3d !== undefined;
 
-    const rail = hook ? railFor(grammar, role, i, subject, hook) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject, tabletop);
+    const rail = hook && !tabletop ? railFor(grammar, role, i, subject, hook) : hook ? varyFraming(railFor(grammar, role, i, subject, hook), grammar, 1, subject, true) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject, tabletop);
     const preset = PRESET_BY_ROLE[role];
     shots.push({
       shotId,
@@ -826,7 +850,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
 // ---------------------------------------------------------------------------
 const DEFAULT_PRISM_BASE_URL = "https://prism.auraone.ai";
 const DEFAULT_STORYBOARD_MODEL = "claude-sonnet-5.5";
-const LLM_TIMEOUT_MS = 45_000;
+const LLM_TIMEOUT_MS = 90_000;
 
 export interface PrismClientOptions {
   readonly apiKey?: string;
@@ -850,11 +874,12 @@ export function storyboardLlmSchema(): Record<string, unknown> {
         type: "array",
         items: {
           type: "object",
-          required: ["text", "concept", "visual"],
+          required: ["text", "concept", "visual", "headline"],
           properties: {
             text: { type: "string" },
             concept: { type: "string", enum: [...CONCEPT_KINDS] },
             visual: { type: "string", enum: VISUAL_IDS },
+            headline: { type: "string" },
             data: { type: "object" }
           }
         }
@@ -873,7 +898,11 @@ function buildLlmMessages(beatTexts: readonly string[], pack?: StylePack): { rol
         "Optionally add `data` matching the visual (series {type,labels,values}, counter {type,from,to,prefix?,suffix?}, " +
         "compare {type,left:{label,value?},right:{label,value?}}, geo {type,points:[{id,label,lon,lat}],routes?}, graph {type,nodes,edges}, " +
         "layers {type,layers:[{label}]}, events {type,events:[{at,label}]}, lines {type,lines}). Only use numbers present in the beat text. " +
-        "Return JSON {\"beats\":[{\"text\",\"concept\",\"visual\",\"data\"?}]} with exactly one entry per input beat, same order, text copied verbatim."
+        "Write `headline`: 2 to 6 words of finished on-screen copy that states the beat's point, like a magazine caption. It must read as a complete thought by itself; " +
+        "never clip words out of the narration, never end on a preposition or article, and do not repeat an earlier headline. For a number card it names what the number measures. " +
+        "Labels inside `data` follow the same rule (at most 4 words each); compare labels name the two things compared, not who says it, and a compare value is a figure or omitted; graph edges run from cause to effect and include every cause or benefit the beat lists. " +
+        "Write the headline about the subject, never about the viewer reading. Pick the visual that explains the beat, and use a map at most once. A beat may continue the previous beat's sentence. " +
+        "Return JSON {\"beats\":[{\"text\",\"concept\",\"visual\",\"headline\",\"data\"?}]} with exactly one entry per input beat, same order, text copied verbatim."
     },
     {
       role: "user",
@@ -891,6 +920,16 @@ export function estimateLlmCost(beatTexts: readonly string[], pack?: StylePack):
   return { inputTokens, outputTokens, usd };
 }
 
+/** Keep card copy only when it is short and every figure in it is spoken somewhere in the script. */
+export function acceptHeadline(raw: unknown, beatTexts: readonly string[]): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim().replace(/[.!,;:]+$/, "");
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < 1 || words.length > 8 || text.length > 48) return undefined;
+  const spoken = extractNormalizedNumbers(beatTexts.join(" "), { words: true });
+  return extractNormalizedNumbers(text).every((n) => numberSupported(n, spoken)) ? text : undefined;
+}
+
 /** Validate an LLM response body against the beat list; throws with the reason on mismatch. */
 export function parseLlmAnnotations(content: string, beatTexts: readonly string[]): LlmBeatAnnotation[] {
   const stripped = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -898,15 +937,16 @@ export function parseLlmAnnotations(content: string, beatTexts: readonly string[
   if (!Array.isArray(parsed.beats)) throw new Error("response has no beats array");
   if (parsed.beats.length !== beatTexts.length) throw new Error(`response has ${parsed.beats.length} beats, expected ${beatTexts.length}`);
   return parsed.beats.map((raw, i) => {
-    const b = raw as { concept?: unknown; visual?: unknown; data?: unknown };
+    const b = raw as { concept?: unknown; visual?: unknown; headline?: unknown; data?: unknown };
     if (typeof b.concept !== "string" || !(CONCEPT_KINDS as readonly string[]).includes(b.concept)) throw new Error(`beat ${i + 1}: invalid concept ${String(b.concept)}`);
     const visual = typeof b.visual === "string" && (VISUAL_IDS as readonly string[]).includes(b.visual) ? b.visual : undefined;
     let data: OverlayDataPayload | undefined;
     if (visual && b.data && typeof b.data === "object" && typeof (b.data as { type?: unknown }).type === "string") {
       const allowed = (EXPLAINER_KIND_DATA_TYPES as Record<string, readonly string[]>)[visual];
-      if (allowed?.includes((b.data as { type: string }).type)) data = b.data as OverlayDataPayload;
+      if (allowed?.includes((b.data as { type: string }).type)) data = sanitizeLlmData(b.data, beatTexts.join(" "));
     }
-    return { concept: b.concept as ConceptKind, ...(visual ? { visual } : {}), ...(data ? { data } : {}) };
+    const headline = acceptHeadline(b.headline, beatTexts);
+    return { concept: b.concept as ConceptKind, ...(visual ? { visual } : {}), ...(headline ? { headline } : {}), ...(data ? { data } : {}) };
   });
 }
 

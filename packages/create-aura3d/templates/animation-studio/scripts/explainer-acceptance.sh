@@ -46,7 +46,7 @@ run_episode() {
 
   step new scene new --prompt "$prompt" --full &&
   step style scene style apply "$style" &&
-  step storyboard scene storyboard --script "$script" --format "$format" &&
+  step storyboard scene storyboard --script "$script" --format "$format" --llm &&
   step editorial scene editorial set --composition "$composition" --ratios "$aspect" &&
   step audio scene audio-sync --provider elevenlabs --format "$format" --repace &&
   step foley scene foley auto --replace &&

@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildStoryboard, varyFraming } from "../scripts/storyboard";
+import { acceptHeadline, buildStoryboard, varyFraming } from "../scripts/storyboard";
 import { applyBeatSheetToDocument, type EpisodeDocumentLike } from "../scripts/audio-prism";
 import { extractOverlayData, headlineFor } from "../src/director/concepts";
+import { foleyMapFor } from "../scripts/lib/foley-map";
+import { sanitizeLlmData } from "../src/director/llm-data";
 import { emptyDocument } from "../src/empty-document";
 import type { EpisodeDocument } from "../src/episode-document";
 import { hasStoryboardTiming } from "../src/storyboard-timing";
@@ -102,5 +104,47 @@ describe("headlineFor", () => {
     expect(headlineFor("what distant stars are made of.")).toBe("What distant stars are made of");
     expect(headlineFor("Critics say towers alone cannot fix prices, compared")).toBe("Critics say towers alone cannot fix prices");
     expect(headlineFor("That growth happened quickly because the city traded tower height for public parks")).toBe("Growth happened quickly");
+  });
+});
+
+describe("card copy and sound follow the pack and the voice", () => {
+  it("accepts written headlines but not invented figures or paragraphs", () => {
+    const beats = ["In 1990 it had 40,000 residents; by 2020 more than 100,000."];
+    expect(acceptHeadline("Downtown more than doubled.", beats)).toBe("Downtown more than doubled");
+    expect(acceptHeadline("Past 100,000 residents", beats)).toBe("Past 100,000 residents");
+    expect(acceptHeadline("Up 150% since 1990", beats)).toBeUndefined();
+    expect(acceptHeadline("a b c d e f g h i", beats)).toBeUndefined();
+  });
+  it("lands a counter on the spoken figure", () => {
+    const pack = loadStylePacks().find((p) => p.id === "editorial-relief-map")!;
+    const out = narrate(buildStoryboard(applyStylePack(emptyDocument, pack), SCRIPT, { pack, format: "long-form" }).doc);
+    const c = out.editorial!.overlays.find((o) => o.data?.type === "counter" && o.data.to === 100000)!;
+    const said = out.dialogue!.lines.flatMap((l) => l.words ?? []).find((w) => w.word.startsWith("100,000"))!;
+    expect((c.data as { landSec: number }).landSec).toBeCloseTo(said.endTime, 3);
+  });
+  it("uses the style pack's sounds, and no riser by default", () => {
+    expect(foleyMapFor("editorial-relief-map").chapter?.sfx).toBe("swell_reverse");
+    expect(foleyMapFor("editorial-relief-map")["overlay:map-pin"]?.sfx).toBe("pop");
+    expect(foleyMapFor(undefined).chapter?.sfx).not.toBe("riser");
+  });
+});
+
+describe("model-written chart data is checked before use", () => {
+  const script = "A typical house costs $1.2 million. In 1990 it had 40,000 residents.";
+  it("keeps the decimals the narration says and rejects other figures", () => {
+    expect(sanitizeLlmData({ type: "counter", from: 0, to: 1.2, prefix: "$", suffix: " million" }, script)).toMatchObject({ to: 1.2, decimals: 1 });
+    expect(sanitizeLlmData({ type: "counter", from: 0, to: 1.5, prefix: "$", suffix: " million" }, script)).toBeUndefined();
+    expect(sanitizeLlmData({ type: "events", events: [{ at: 1990, label: "40,000" }, { at: 2030, label: "x" }] }, script)).toBeUndefined();
+  });
+  it("repairs shorthand graphs and drops undrawable ones", () => {
+    expect(sanitizeLlmData({ type: "graph", nodes: ["White light", "Crystal"], edges: [["White light", "Crystal"]] }, script)).toEqual({
+      type: "graph", nodes: [{ id: "n1", label: "White light" }, { id: "n2", label: "Crystal" }], edges: [{ from: "n1", to: "n2" }]
+    });
+    expect(sanitizeLlmData({ type: "graph", nodes: ["Alone"], edges: [] }, script)).toBeUndefined();
+    expect(sanitizeLlmData({ type: "compare", left: { label: "Tower lot", value: "Ten times more homes" }, right: { label: "House lot" } }, script)).toEqual({ type: "compare", left: { label: "Tower lot" }, right: { label: "House lot" } });
+  });
+  it("never mixes the end of one sentence with the start of the next", () => {
+    const cosmos = readFileSync(join(__dirname, "fixtures", "explainer-cosmos.txt"), "utf8");
+    for (const b of buildStoryboard(emptyDocument, cosmos, { format: "short" }).beats) expect(b.text).not.toMatch(/^[a-z].*[.!?]\s+\S/);
   });
 });
