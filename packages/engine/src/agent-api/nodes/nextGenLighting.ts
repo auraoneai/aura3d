@@ -108,13 +108,13 @@ export interface AuraVoxelReflectionsOptions extends VoxelReflectionsOptions {
   readonly enabled?: boolean;
   /** Scale on the voxel-traced reflection (default 1). */
   readonly intensity?: number;
-  /** Voxel volume update time per frame in milliseconds (default 2; halved on the low quality tier). */
+  /** CPU tracer (WebGL2) volume update time per frame in milliseconds (default 2; halved on low). WebGPU relights the whole volume every frame with compute. */
   readonly budgetMs?: number;
 }
 
 export interface AuraRadianceCacheOptions extends RadianceCacheOptions {
   readonly name?: string;
-  /** Cache update time per frame in milliseconds (default 2; halved on the low quality tier). */
+  /** CPU tracer (WebGL2) cache update time per frame in milliseconds (default 2; halved on low). WebGPU relights every surface cell every frame with compute. */
   readonly budgetMs?: number;
   /** Indirect gather rays per surface cell update in [1, 64] (default 8; 4 on low). */
   readonly gatherRays?: number;
@@ -126,7 +126,7 @@ export interface AuraBakeLightMapOptions extends LightMapBakerOptions {
   readonly voxelResolution?: 32 | 64 | 128;
   /** Names of the scene meshes to bake. Default: the first 16 static lit meshes. */
   readonly targets?: readonly string[];
-  /** Bake time per frame in milliseconds (default 4; halved on the low quality tier). */
+  /** Bake time per frame in milliseconds (default 4; halved on low): CPU tracer time on WebGL2, the compute ray budget on WebGPU (400,000 rays per ms). */
   readonly budgetMs?: number;
   /** Scale on the baked indirect light (default 1). */
   readonly intensity?: number;
@@ -411,8 +411,9 @@ export class AuraVoxelReflectionsBuilder extends AuraNodeBuilder<AuraEffectNode>
  * Voxel-traced reflections that also show what is off screen, combined with screen-space reflections.
  *
  * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a radiance volume (`resolution` cells per
- * axis: 128 is served as 64, the low tier uses 32) and keeps it lit by ray tracing within `budgetMs` per frame (the
- * same world-space radiance cache as `lighting.radianceCache`, shared when both are present). Every lit physical
+ * axis: 128 is served as 64, the low tier uses 32) and keeps it lit by ray tracing (the same world-space radiance
+ * cache as `lighting.radianceCache`, shared when both are present): on WebGPU one full compute relight pass and
+ * mip-pyramid rebuild per frame, on WebGL2 the CPU tracer within `budgetMs` per frame. Every lit physical
  * draw inside the bounds traces its reflection direction through the volume in its forward lighting, on WebGL2 and
  * WebGPU: a cell-by-cell 3D DDA below `mirrorRoughnessThreshold`, a roughness-wide cone through the volume's mip
  * levels above it (`roughnessCones: false` uses the DDA for every roughness). A hit replaces the environment
@@ -503,7 +504,8 @@ export class AuraRadianceCacheBuilder extends AuraNodeBuilder<AuraEffectNode> {
  * World-space radiance cache: real-time multi-bounce diffuse GI with no bake, on WebGL2 and WebGPU.
  *
  * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a `resolution`³ grid (16 on the low
- * tier) and keeps each surface cell's outgoing radiance up to date by ray tracing within `budgetMs` per frame:
+ * tier) and keeps each surface cell's outgoing radiance up to date by ray tracing (WebGPU: every cell each frame in a
+ * compute pass, with the voxel pyramid built on the GPU; WebGL2: the CPU tracer within `budgetMs` per frame):
  * shadowed direct light from the scene's lights plus `gatherRays` cosine rays whose hits read the cache itself, so
  * each full pass adds a bounce up to `bounces` (each scaled by `energyConservation`). Moving geometry or lights
  * rebuild or restart the cache (`dynamicUpdate: false` keeps the first result). Every lit physical draw inside the
@@ -606,9 +608,11 @@ export class AuraLightMapBakeBuilder extends AuraNodeBuilder<AuraEffectNode> {
  * Each target (a static, uninstanced lit triangle mesh, named in `targets` or the first 16 found) gets a second UV
  * channel from `geometry.buildUVAtlas` (`resolution` x `resolution` texels; the low quality tier halves it), then a
  * progressive bake: per texel, `samples` cosine-weighted rays (halved on low) are cast against a BVH of the
- * scene; each hit returns its emission plus its colour times the shadowed direct light there, and escaping rays
- * return the sky colour. An 8-sample pass is applied first, then replaced by the full pass. Baking runs within
- * `budgetMs` per frame and restarts when a light or another mesh moves; a mesh that moves itself is re-atlased.
+ * scene; each hit returns its emission plus its textured material colour times the shadowed direct light there,
+ * and escaping rays return the sky colour. On WebGPU the gather runs as compute passes of 8 interleaved samples
+ * per texel, each pass applied as it finishes until all `samples` are in; on WebGL2 the CPU tracer applies an
+ * 8-sample pass first, then the full pass. Baking runs within `budgetMs` per frame and restarts when a light or
+ * another mesh moves; a mesh that moves itself is re-atlased.
  * The map is applied as additive indirect light (direct light stays dynamic) through the generated forward
  * program. `maxDistance` caps ray length (default: the scene diagonal). `sh9`, `aoRadius`, `bounds` and
  * `voxelResolution` configure the standalone `createBaker()` helper only. Progress is in

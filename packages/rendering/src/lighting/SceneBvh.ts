@@ -60,8 +60,11 @@ export function buildSceneBvhAsync(positions: Float32Array, materialIds: Uint32A
     const done = () => { try { worker.terminate(); } catch { /* already gone */ } };
     worker.onmessage = (event: MessageEvent<{ readonly bvh?: SceneBvh; readonly error?: string }>) => {
       done();
-      if (event.data.bvh) resolve({ bvh: event.data.bvh, site: "worker" });
-      else reject(new Error(event.data.error ?? "BVH worker failed"));
+      if (event.data.bvh) { resolve({ bvh: event.data.bvh, site: "worker" }); return; }
+      // The worker could not run the builder (for example a bundler-injected helper missing from its source): build
+      // here instead and stop using workers for this page.
+      workerUrl = null;
+      try { resolve({ bvh: buildSceneBvh(positions, materialIds), site: "main-thread" }); } catch (error) { reject(error); }
     };
     worker.onerror = () => {
       done();

@@ -256,6 +256,7 @@ export function createRendererDiagnosticReport(
       bloom: runtime?.deviceDiagnostics?.bloom ?? null,
       samplerAnisotropyUploads: runtime?.deviceDiagnostics?.samplerAnisotropyUploads ?? 0,
       maxTextureAnisotropy: runtime?.deviceDiagnostics?.maxTextureAnisotropy ?? 1,
+      sceneLighting: runtime?.sceneLighting ?? null,
       lodSelections: runtime?.lodSelections ?? [],
       texturedMaterials: runtime?.texturedMaterials ?? []
     },

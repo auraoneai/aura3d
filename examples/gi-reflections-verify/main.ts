@@ -3,10 +3,14 @@
  *
  *   ?case=<id>&backend=webgl2|webgpu
  *
- * The app sets `data-aura3d-ready="true"` on <body> after its first complete frame. This page then
- * measures `FRAME_SAMPLES` animation-frame intervals and publishes `window.__GI_VERIFY__` (case id,
- * backend, median and p95 frame interval in ms, the app's lighting/scene warnings) and sets
- * `data-gi-verify="done"` on <body>. Capture the canvas after `data-gi-verify="done"`.
+ * The app sets `data-aura3d-ready="true"` on <body> after its first complete frame. From then on this page samples
+ * every animation frame: the frame interval and the scene-lighting report (`diagnostics().renderer.runtime
+ * .sceneLighting`: tracing backend, DDGI relative change per update, GPU completion time of the GI work, BVH size).
+ * After warm-up it measures `FRAME_SAMPLES` intervals and publishes `window.__GI_VERIFY__` (case id, backend, median
+ * and p95 frame interval in ms, `ddgiConvergedMs` = ms after ready until the DDGI relative change first stays at or
+ * below 0.02 for 10 consecutive frames, `bvhReadyMs`, `ddgiConvergedAfterBvhMs`, `maxFrameMs` (longest frame interval
+ * after ready), `lightmapCompleteMs`, `gpuMsMedian`, the scene-lighting report and the
+ * lighting/scene warnings) and sets `data-gi-verify="done"` on <body>. Capture the canvas after that.
  */
 import { camera, createAuraApp, effects, lighting, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
 
@@ -21,6 +25,58 @@ interface VerifyCase {
 }
 
 const FRAME_SAMPLES = 120;
+/** DDGI is converged when the per-update relative irradiance change stays at or below this for CONVERGED_STREAK frames. */
+const CONVERGED_CHANGE = 0.02;
+const CONVERGED_STREAK = 10;
+
+interface SceneLightingSample {
+  readonly backend?: string;
+  readonly bvh?: { readonly triangles: number; readonly state: string; readonly site: string; readonly lastBuildMs: number } | null;
+  readonly gpu?: { readonly lastGpuMs: number | null } | null;
+  readonly ddgi?: { readonly relativeChange: number; readonly probesPerFrame: number; readonly convergedProbes: number; readonly probes: number } | null;
+  readonly lightmaps?: readonly { readonly state: string }[];
+}
+
+function sceneLighting(app: AuraApp): SceneLightingSample | null {
+  const diagnostics = app.diagnostics() as { readonly renderer?: { readonly runtime?: { readonly sceneLighting?: SceneLightingSample | null } } };
+  return diagnostics.renderer?.runtime?.sceneLighting ?? null;
+}
+
+/** Per-frame GI instrumentation from the first ready frame. */
+function instrument(app: AuraApp) {
+  const start = performance.now();
+  let streak = 0, streakStart = 0;
+  const state = { ddgiConvergedMs: null as number | null, bvhReadyMs: null as number | null, lightmapCompleteMs: null as number | null,
+    maxFrameMs: 0, gpuMs: [] as number[], changes: [] as number[], stop: false };
+  let last = performance.now();
+  const tick = (time: number) => {
+    if (state.stop) return;
+    state.maxFrameMs = Math.max(state.maxFrameMs, time - last);
+    last = time;
+    const report = sceneLighting(app);
+    const now = performance.now() - start;
+    if (state.bvhReadyMs === null && report?.bvh?.state === "ready" && report.bvh.triangles > 0) state.bvhReadyMs = now;
+    if (report?.gpu?.lastGpuMs != null) state.gpuMs.push(report.gpu.lastGpuMs);
+    const change = report?.ddgi?.relativeChange;
+    if (change !== undefined && report?.ddgi && report.ddgi.convergedProbes >= report.ddgi.probes) {
+      state.changes.push(change);
+      if (change <= CONVERGED_CHANGE) { if (streak === 0) streakStart = now; streak += 1; } else streak = 0;
+      if (streak >= CONVERGED_STREAK && state.ddgiConvergedMs === null) state.ddgiConvergedMs = streakStart;
+    }
+    if (state.lightmapCompleteMs === null && report?.lightmaps?.length && report.lightmaps.every((m) => m.state === "complete")) state.lightmapCompleteMs = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return state;
+}
+
+/** A Cornell room with a 1,064,960-triangle sphere (1024 x 520 segments) in it. */
+function largeRoom(): SceneBuilder {
+  return room()
+    .add(primitives.sphere({ name: "dense-sphere", size: 1.2, params: { widthSegments: 1024, heightSegments: 520 }, position: [0, 0.7, 0], material: material.pbr({ color: "#d0a060", roughness: 0.8 }) }))
+    .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+    .add(effects.globalIllumination({ model: "ddgi", maxUpdateMs: 2, probeGrid: { probeCount: [6, 4, 6], origin: [-1.8, 0.25, -1.8], spacing: [0.72, 0.85, 0.72] } }));
+}
 
 function room(): SceneBuilder {
   // A Cornell-style box: white floor, ceiling and back wall, red left wall, green right wall.
@@ -83,6 +139,8 @@ const CASES: readonly VerifyCase[] = [
       .add(lights.point({ name: "key", position: [0, 3, 1], intensity: 30, distance: 12, castShadow: true }))
       .add(effects.screenSpaceReflections()),
     note: "Same scene with SSR only (reference: the off-screen red block is not reflected)" },
+  { id: "ddgi-large-scene", build: largeRoom,
+    note: "Cornell box + a 1,064,960-triangle sphere + DDGI: every triangle traced (worker BVH build, WebGPU compute)" },
   { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 
@@ -141,19 +199,31 @@ async function main(): Promise<void> {
   });
   try {
     await waitForReady();
-    // Let progressive systems (probe updates, bakes) converge before timing; lightmap bakes need longer.
-    await sampleFrames(entry.id.startsWith("lightmap") ? 600 : 60);
+    const gi = instrument(app);
+    // Let progressive systems (probe updates, bakes, the large scene's worker BVH build) converge before timing.
+    await sampleFrames(entry.id.startsWith("lightmap") ? 600 : entry.id === "ddgi-large-scene" ? 600 : 60);
     const intervals = await sampleFrames(FRAME_SAMPLES);
+    gi.stop = true;
     const diagnostics = app.diagnostics() as { readonly warnings?: readonly string[]; readonly renderer?: { readonly backend?: string } };
+    const report = sceneLighting(app);
     const result = {
       case: entry.id,
       backend,
       medianFrameMs: percentile(intervals, 0.5),
       p95FrameMs: percentile(intervals, 0.95),
+      giBackend: report?.backend ?? null,
+      ddgiConvergedMs: gi.ddgiConvergedMs,
+      bvhReadyMs: gi.bvhReadyMs,
+      ddgiConvergedAfterBvhMs: gi.ddgiConvergedMs !== null && gi.bvhReadyMs !== null ? gi.ddgiConvergedMs - gi.bvhReadyMs : null,
+      maxFrameMs: gi.maxFrameMs,
+      ddgiFinalChange: gi.changes.at(-1) ?? null,
+      lightmapCompleteMs: gi.lightmapCompleteMs,
+      gpuMsMedian: gi.gpuMs.length ? percentile(gi.gpuMs, 0.5) : null,
+      sceneLighting: report,
       warnings: (diagnostics.warnings ?? []).filter((w) => /CLUSTER|DDGI|GI_|LIGHTMAP|RADIANCE|VOXEL|SSR/.test(w))
     };
     (window as unknown as { __GI_VERIFY__?: unknown }).__GI_VERIFY__ = result;
-    hud.textContent = `${entry.id} (${backend})\n${entry.note}\nmedian ${result.medianFrameMs.toFixed(2)} ms, p95 ${result.p95FrameMs.toFixed(2)} ms`;
+    hud.textContent = `${entry.id} (${backend})\n${entry.note}\nmedian ${result.medianFrameMs.toFixed(2)} ms, p95 ${result.p95FrameMs.toFixed(2)} ms, GI ${result.giBackend ?? "none"}${result.ddgiConvergedMs !== null ? `, DDGI converged at ${result.ddgiConvergedMs.toFixed(0)} ms` : ""}`;
     document.body.dataset.giVerify = "done";
   } catch (error) {
     hud.textContent = `${entry.id} failed: ${String(error)}`;

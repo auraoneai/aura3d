@@ -1856,6 +1856,12 @@ export interface AuraRendererDiagnosticReport {
     /** C3 sampler anisotropy telemetry: uploads issued and device maximum (1 when unsupported). */
     readonly samplerAnisotropyUploads?: number;
     readonly maxTextureAnisotropy?: number;
+    /**
+     * Ray-traced scene lighting (`effects.globalIllumination` DDGI, `lighting.radianceCache`, `effects.voxelReflections`,
+     * `lighting.bakeLightMap`): where rays are traced (`"webgpu-compute"` or `"cpu"`), the scene BVH, GPU timing and
+     * per-system state including the DDGI convergence metric `ddgi.relativeChange`. Null without those nodes.
+     */
+    readonly sceneLighting?: AuraSceneLightingReport | null;
     readonly lodSelections: readonly {
       readonly nodeName: string;
       readonly levelIndex: number;
@@ -2259,6 +2265,12 @@ export interface AuraRendererRuntimeObservation {
   };
   readonly warnings?: readonly string[];
   readonly deviceDiagnostics?: Pick<RenderDeviceDiagnostics, "nativeTemporalPasses" | "nativeTemporalBindings" | "nativeInstancedSubmissions" | "submittedObjects" | "visibleObjects" | "culledObjects" | "frustumTestedObjects" | "bloom" | "samplerAnisotropyUploads" | "maxTextureAnisotropy">;
+  /**
+   * Ray-traced scene lighting (`effects.globalIllumination` DDGI, `lighting.radianceCache`, `effects.voxelReflections`,
+   * `lighting.bakeLightMap`): where rays are traced (`"webgpu-compute"` or `"cpu"`), the scene BVH, GPU timing and
+   * per-system state including the DDGI convergence metric `ddgi.relativeChange`. Null without those nodes.
+   */
+  readonly sceneLighting?: AuraSceneLightingReport | null;
   readonly lodSelections?: readonly {
     readonly nodeName: string;
     readonly levelIndex: number;
@@ -3719,3 +3731,61 @@ export type {
   WebGLSceneRenderer,
   WebGLModel
 } from "./types/runtime.js";
+
+/** One `lighting.bakeLightMap` target in `AuraSceneLightingReport.lightmaps`. */
+export interface AuraSceneLightingLightmapReport {
+  readonly name: string;
+  /** "baking" until the first pass is applied; "refining" while the full-sample pass runs; then "complete". */
+  readonly state: "pending" | "baking" | "refining" | "complete" | "failed";
+  readonly samples: number;
+  readonly resolution: number;
+  readonly error?: string;
+}
+
+/** Ray-traced scene lighting state (`diagnostics().renderer.runtime.sceneLighting`). */
+export interface AuraSceneLightingReport {
+  /** Where scene rays are traced: WebGPU compute kernels or the CPU tracer. */
+  readonly backend: "webgpu-compute" | "cpu";
+  /** The scene BVH: triangles traced (all of them), nodes, last build time and where it ran. */
+  readonly bvh: null | {
+    readonly triangles: number;
+    readonly nodes: number;
+    readonly state: "ready" | "building";
+    readonly lastBuildMs: number;
+    readonly site: "main-thread" | "worker" | "refit";
+    readonly refits: number;
+  };
+  /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
+  readonly gpu: null | {
+    readonly lastGpuMs: number | null;
+    readonly dispatches: readonly { readonly kernel: string; readonly groups: readonly [number, number] }[];
+  };
+  readonly lightmaps: readonly AuraSceneLightingLightmapReport[];
+  readonly voxelReflections: null | {
+    readonly resolution: number;
+    readonly sharedWithRadianceCache: boolean;
+    readonly stampedDraws: number;
+  };
+  readonly radianceCache: null | {
+    readonly resolution: number;
+    readonly surfaceCells: number;
+    readonly completedPasses: number;
+    readonly lastUpdateMs: number;
+    readonly stampedDraws: number;
+  };
+  readonly ddgi: null | {
+    readonly probes: number;
+    readonly convergedProbes: number;
+    readonly inactiveProbes: number;
+    readonly lastUpdateMs: number;
+    /** Rays per probe update. */
+    readonly raysPerFrame: number;
+    /** Probes traced per frame (all probes on WebGPU unless the ray budget is smaller). */
+    readonly probesPerFrame: number;
+    /** `Σ|ΔE| / Σ|E|` of the last update's irradiance texels; converged below 0.02. */
+    readonly relativeChange: number;
+    readonly triangles: number;
+    readonly stampedDraws: number;
+    readonly unlitDraws: number;
+  };
+}

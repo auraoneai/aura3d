@@ -28,7 +28,7 @@ import {
   type AdvancedLightingFrame, type VoxelReflectionSource, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight,
   type SceneTraceGeometry, type SceneBvh, type GpuTraceDevice, type GpuTraceOwner, type VoxelIndirectRenderData, type DDGIProbeFieldRenderData
 } from "@aura3d/rendering/lighting";
-import type { AuraSceneNode } from "../nodes/types.js";
+import type { AuraSceneLightingLightmapReport, AuraSceneLightingReport, AuraSceneNode } from "../nodes/types.js";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
 import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
 import type { Geometry } from "@aura3d/rendering";
@@ -48,61 +48,8 @@ export interface SceneLightingDriverOptions {
   readonly gpu?: boolean;
 }
 
-export interface SceneLightingLightmapReport {
-  readonly name: string;
-  /** "baking" until the first pass is applied; "refining" while the full-sample pass runs; then "complete". */
-  readonly state: "pending" | "baking" | "refining" | "complete" | "failed";
-  readonly samples: number;
-  readonly resolution: number;
-  readonly error?: string;
-}
-
-export interface SceneLightingReport {
-  /** Where scene rays are traced: WebGPU compute kernels or the CPU tracer. */
-  readonly backend: "webgpu-compute" | "cpu";
-  /** The scene BVH: triangles traced (all of them), nodes, last build time and where it ran. */
-  readonly bvh: null | {
-    readonly triangles: number;
-    readonly nodes: number;
-    readonly state: "ready" | "building";
-    readonly lastBuildMs: number;
-    readonly site: "main-thread" | "worker" | "refit";
-    readonly refits: number;
-  };
-  /** WebGPU path: ms from the last GI submit to GPU completion, and the dispatches of the last frame. */
-  readonly gpu: null | {
-    readonly lastGpuMs: number | null;
-    readonly dispatches: readonly { readonly kernel: string; readonly groups: readonly [number, number] }[];
-  };
-  readonly lightmaps: readonly SceneLightingLightmapReport[];
-  readonly voxelReflections: null | {
-    readonly resolution: number;
-    readonly sharedWithRadianceCache: boolean;
-    readonly stampedDraws: number;
-  };
-  readonly radianceCache: null | {
-    readonly resolution: number;
-    readonly surfaceCells: number;
-    readonly completedPasses: number;
-    readonly lastUpdateMs: number;
-    readonly stampedDraws: number;
-  };
-  readonly ddgi: null | {
-    readonly probes: number;
-    readonly convergedProbes: number;
-    readonly inactiveProbes: number;
-    readonly lastUpdateMs: number;
-    /** Rays per probe update. */
-    readonly raysPerFrame: number;
-    /** Probes traced per frame (all probes on WebGPU unless the ray budget is smaller). */
-    readonly probesPerFrame: number;
-    /** `Σ|ΔE| / Σ|E|` of the last update's irradiance texels; converged below 0.02. */
-    readonly relativeChange: number;
-    readonly triangles: number;
-    readonly stampedDraws: number;
-    readonly unlitDraws: number;
-  };
-}
+export type SceneLightingLightmapReport = AuraSceneLightingLightmapReport;
+export type SceneLightingReport = AuraSceneLightingReport;
 
 export interface SceneLightingDriver {
   /** Wrap one frame's source; returns the source unchanged when nothing is active. */

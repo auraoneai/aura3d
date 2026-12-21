@@ -1636,6 +1636,7 @@ export async function createProductionRuntimeSceneRenderer(
           ...hdriWarnings
         ],
         deviceDiagnostics: latestDeviceDiagnostics,
+        sceneLighting: sceneLightingDriver ? sceneLightingDriver.report() : null,
         lodSelections: observedPrimitives
           .filter((entry) => Boolean(entry.node.lod?.levels.length))
           .map((entry) => ({

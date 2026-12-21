@@ -634,6 +634,44 @@ describe("large scenes", () => {
   }, 120_000);
 });
 
+describe("DDGI convergence (ddgi-room verify configuration)", () => {
+  it("updating every probe each frame, as the GPU path does, the per-update change stays <= 2% from the 2nd frame", () => {
+    const tracer = new SceneRayTracer(cornell());
+    const field = new DDGIProbeField({ probeCount: [6, 4, 6], origin: [-1.8, 0.25, -1.8], spacing: [0.72, 0.85, 0.72], raysPerProbe: 64 });
+    const changes: number[] = [];
+    for (let frame = 0; frame < 12; frame += 1) { field.update(tracer, [LIGHTS[0]!], 1e9); changes.push(field.lastRelativeChange); }
+    expect(changes[0]).toBe(1);
+    // 10 consecutive frames at or below 0.02 starting at frame 2: converged ~12 frames (200 ms at 60 Hz) after start.
+    expect(changes.slice(1, 11).every((c) => c <= 0.02)).toBe(true);
+  });
+});
+
+describe("BVH build off the main thread", () => {
+  it("ships a self-contained builder to the worker (its source evaluates alone and matches the direct build)", async () => {
+    const { buildPathTraceBvhBuffers } = await import("../../../packages/rendering/src/pathtracing/WebGpuPathTracer");
+    const isolated = new Function(`return (${buildPathTraceBvhBuffers.toString()});`)() as typeof buildPathTraceBvhBuffers;
+    const geometry = buildSceneTraceGeometry(cornell());
+    const a = isolated(geometry.positions, geometry.materialIds, 4), b = buildSceneBvh(geometry.positions, geometry.materialIds);
+    expect(Array.from(a.nodeBuffer)).toEqual(Array.from(b.nodeBuffer));
+    expect(Array.from(a.triangleBuffer)).toEqual(Array.from(b.triangleBuffer));
+  });
+
+  it("installs a large scene once its asynchronous build resolves, keeping the frame loop running meanwhile", async () => {
+    const gpu = mockGpu();
+    const node = effectsGlobalIllumination({ model: "ddgi", probeGrid: { probeCount: [2, 2, 2] } }).toJSON() as unknown as AuraSceneNode;
+    const dense: RenderItem = { geometry: Geometry.litPlane({ widthSegments: 300, heightSegments: 240, textured: true }), material: new PBRMaterial({}) };
+    const { driver, run } = drive([node], gpu.owner, [dense]);
+    run(1);
+    expect(driver.report().bvh).toMatchObject({ state: "building" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    run(2);
+    expect(driver.report().bvh).toMatchObject({ state: "ready", triangles: 144000 });
+    expect(driver.report().backend).toBe("webgpu-compute");
+    expect(gpu.log.dispatches.some((d) => d.entry === "ddgiTrace")).toBe(true);
+    driver.dispose();
+  });
+});
+
 describe("regression: scenes without GI", () => {
   it("create no driver and no GPU work", () => {
     const plain = [{ kind: "effect", effect: "bloom" }, { kind: "primitive", primitive: "box" }] as unknown as AuraSceneNode[];
