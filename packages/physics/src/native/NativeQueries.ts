@@ -92,19 +92,25 @@ export function nativeRaycastCollider(origin: Vec3, direction: Vec3, collider: C
  * only the normal changes:
  * - box, sphere, plane: the inward normal at the ray's exit when the exit lies
  *   within maxDistance. Otherwise box and plane keep the ordinary normal (minus
- *   the ray direction); a sphere falls back to the radial inward normal, and a
- *   ray from the exact sphere center throws.
+ *   the ray direction) and a sphere falls back to the radial inward normal
+ *   (towards its center). A ray from the exact sphere center uses minus the ray
+ *   direction whatever its length.
  * - capsule, any direction: the inward normal at the analytic exit (cylinder
- *   wall or either cap) when it lies within maxDistance. An on-axis origin with
- *   an axial or transverse ray keeps the ordinary normal (symmetric case). Any
- *   other ray that ends before the exit throws: Rapier's normal for it changes
- *   with ray length, so no certified normal exists. An origin within 1e-6
- *   (relative) of the wall also throws.
+ *   wall or either cap) when it lies within maxDistance. A ray that ends inside
+ *   the capsule (exit beyond maxDistance) falls back, like the sphere, to the
+ *   radial inward normal: from the origin towards the closest point of the
+ *   capsule's core segment. That normal depends only on the origin, so it is
+ *   deterministic and length-independent (Rapier's own normal for such a ray
+ *   changes with ray length). An on-axis origin, where that direction is
+ *   undefined, keeps the ordinary normal, as do on-axis axial or transverse rays
+ *   (symmetric case).
  * - convex hull: certified only for a strictly interior origin whose forward
  *   and backward exits cross uniquely identified, opposite parallel faces.
  * - mesh, heightfield: surface-only, so the ordinary hit is returned.
- * An origin on a sphere or capsule boundary (within floating-point tolerance)
- * throws because the inside/outside classification is ambiguous there.
+ * An origin on a sphere or capsule boundary (within floating-point tolerance,
+ * for a capsule within 1e-6 relative of its wall) has no certified side, so the
+ * ordinary zero-time hit is returned unchanged. Sphere and capsule wheel rays
+ * never throw for an inside or boundary origin.
  */
 export function nativeWheelRaycastCollider(origin: Vec3, direction: Vec3, collider: Collider, body: RigidBody, options: RaycastOptions = {}): RaycastHit | undefined {
   const hit = nativeRaycastCollider(origin, direction, collider, body, options);
@@ -123,15 +129,13 @@ export function nativeWheelRaycastCollider(origin: Vec3, direction: Vec3, collid
   } else if (shape.kind === "sphere") {
     const centerDistance = length(o);
     if (centerDistance === 0) {
-      if (shape.radius <= max) return { ...hit, normal: mul(dir, -1) };
-      throw new Error("Native wheel ray at a sphere center has no finite inside normal before exit.");
+      // Every exit normal from the center is minus the ray direction; no radial fallback exists, so use it at any length.
+      return { ...hit, normal: mul(dir, -1) };
     }
-    if (Math.abs(centerDistance - shape.radius) <= 64 * Number.EPSILON * Math.max(centerDistance, shape.radius)) {
-      throw new Error("Native wheel ray at a sphere boundary has no verified normal.");
-    }
+    // Boundary origin: no certified side, keep the ordinary zero-time hit.
+    if (Math.abs(centerDistance - shape.radius) <= 64 * Number.EPSILON * Math.max(centerDistance, shape.radius)) return hit;
     const projection = dot(o, d), discriminant = projection * projection + shape.radius * shape.radius - dot(o, o);
-    if (discriminant < 0 || !Number.isFinite(discriminant)) throw new Error("Native wheel sphere exit is outside the numeric range.");
-    exit = -projection + Math.sqrt(discriminant);
+    exit = discriminant >= 0 && Number.isFinite(discriminant) ? -projection + Math.sqrt(discriminant) : Infinity;
     if (exit >= 0 && exit <= max) normal = mul(unit(pointAt(o, d, exit), "wheel sphere exit normal"), -1);
     else {
       normal = mul(o, -1 / centerDistance);
@@ -145,20 +149,20 @@ export function nativeWheelRaycastCollider(origin: Vec3, direction: Vec3, collid
   } else if (shape.kind === "capsule") {
     const tolerance = 64 * Number.EPSILON;
     const surfaceDistance = length(sub(o, closestSegment(o, [0, -shape.halfHeight, 0], [0, shape.halfHeight, 0])));
-    if (Math.abs(surfaceDistance - shape.radius) <= tolerance * shape.radius) throw new Error("Native wheel ray at a capsule boundary has no verified normal.");
-    // Float32-scale clearance: Rapier stores the capsule in f32, so an origin this close to the wall has no certified side.
-    if (shape.radius - surfaceDistance <= 1e-6 * Math.max(shape.radius, shape.halfHeight) && Math.hypot(o[0], o[2]) > tolerance) {
-      throw new Error("Native wheel ray inside a capsule is too close to its boundary to certify a normal.");
-    }
+    // Boundary origin, or within float32-scale clearance of the wall (Rapier stores the capsule in f32): no certified
+    // side, so the ordinary zero-time hit is returned unchanged.
+    if (Math.abs(surfaceDistance - shape.radius) <= tolerance * shape.radius) return hit;
+    if (shape.radius - surfaceDistance <= 1e-6 * Math.max(shape.radius, shape.halfHeight) && Math.hypot(o[0], o[2]) > tolerance) return hit;
     const scale = Math.max(shape.radius, shape.halfHeight), radial = Math.hypot(o[0], o[2]);
     const axial = Math.hypot(d[0], d[2]) <= tolerance, transverse = Math.abs(d[1]) <= tolerance && Math.abs(o[1]) < shape.halfHeight;
     // On-axis origin with an axial or transverse ray: Rapier keeps the zero-time hit normal (symmetry), and so do we.
     if (radial <= tolerance * scale && (axial || transverse)) return hit;
     exit = capsuleExitDistance(o, d, shape);
     if (exit > max) {
-      // Rapier's public wheel normal for an inside-capsule ray that ends before the exit depends on the ray length,
-      // so no length-independent normal can be certified (see native-backend-queries.test.ts).
-      throw new Error("Native wheel inside-origin ray against 'capsule' ends before the capsule exit; no length-independent normal exists.");
+      // The ray ends inside the capsule. Rapier's normal for it changes with ray length, so use the sphere rule instead:
+      // the radial inward normal from the origin towards the core segment, which depends on the origin alone.
+      const toCore = sub(closestSegment(o, [0, -shape.halfHeight, 0], [0, shape.halfHeight, 0]), o);
+      return surfaceDistance > tolerance * scale ? { ...hit, normal: world(mul(toCore, 1 / surfaceDistance), body, false) } : hit;
     }
     const point = pointAt(o, d, exit);
     normal = unit(sub(closestSegment(point, [0, -shape.halfHeight, 0], [0, shape.halfHeight, 0]), point), "wheel capsule exit normal");
@@ -195,8 +199,8 @@ function capsuleExitDistance(o: Vec3, d: Vec3, shape: CapsuleShape): number {
     near = Math.max(near, Math.min(t1, t2)); far = Math.min(far, Math.max(t1, t2));
   } else if (Math.abs(o[1]) > halfHeight) far = -Infinity;
   if (near <= far) exit = Math.max(exit, far);
-  if (!(exit >= 0) || !Number.isFinite(exit)) throw new Error("Native wheel capsule exit is outside the numeric range.");
-  return exit;
+  // An inside origin always has a finite exit; a rounding miss reports "no exit in range" so the caller falls back.
+  return exit >= 0 && Number.isFinite(exit) ? exit : Infinity;
 }
 
 function unknownShapeKind(shape: never, context: string): never {

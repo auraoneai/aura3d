@@ -242,16 +242,26 @@ describe("nativeWheelRaycastCollider: inside a capsule in arbitrary directions",
         expect(wheel.distance).toBe(0);
         closeVec(wheel.point, origin);
         closeVec(wheel.normal, rotateVec3ByQuat(reference.normal, pose.rotation), 6);
-        // A ray that ends before the exit has no length-independent normal (Rapier's public normal changes with length): reject it.
-        expect(() => nativeWheelRaycastCollider(origin, direction, collider, body, { maxDistance: reference.distance * 0.5 })).toThrow(/before the capsule exit/);
+        // A ray that ends inside the capsule: the radial inward normal (origin towards the core segment), the same at every
+        // short length, never a throw.
+        const toCore = sub(closestSegment(localOrigin, [0, -1, 0], [0, 1, 0]), localOrigin);
+        const radial = rotateVec3ByQuat(unit(toCore), pose.rotation);
+        for (const fraction of [0.5, 0.1, 0]) {
+          const short = nativeWheelRaycastCollider(origin, direction, collider, body, { maxDistance: reference.distance * fraction })!;
+          expect(short.distance).toBe(0);
+          closeVec(short.point, origin);
+          if (length(toCore) > 1e-9) closeVec(short.normal, radial, 9);
+          else closeVec(short.normal, nativeRaycastCollider(origin, direction, collider, body, { maxDistance: 1 })!.normal, 9);
+        }
       });
     }
   }
 
-  it("keeps the boundary-ambiguity error and the axis-symmetric results", () => {
+  it("returns the ordinary hit for boundary origins and keeps the axis-symmetric results", () => {
     const { body, collider } = fixture(shape, [0, 0, 0], [0, 0, 0, 1]);
-    expect(() => nativeWheelRaycastCollider([0.5, 0.3, 0], [0.3, -1, 0], collider, body, { maxDistance: 1 })).toThrow(/capsule boundary/);
-    expect(() => nativeWheelRaycastCollider([0, 1.5, 0], [0, -1, 0.2], collider, body, { maxDistance: 1 })).toThrow(/capsule boundary/);
+    for (const [origin, direction] of [[[0.5, 0.3, 0], [0.3, -1, 0]], [[0, 1.5, 0], [0, -1, 0.2]]] as [Vec3, Vec3][]) {
+      expect(nativeWheelRaycastCollider(origin, direction, collider, body, { maxDistance: 1 })).toEqual(nativeRaycastCollider(origin, direction, collider, body, { maxDistance: 1 }));
+    }
     // Axial ray from the centre: exit 1.5 away is beyond 0.7, so the ordinary normal stays.
     closeVec(nativeWheelRaycastCollider([0, 0, 0], [0, -1, 0], collider, body, { maxDistance: 0.7 })!.normal, [0, 1, 0]);
     // Transverse ray from the centre exits the wall at 0.5 with inward normal (0, 0, 1).
