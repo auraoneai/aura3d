@@ -429,6 +429,73 @@ function vectorDisplacement() {
   return document(objects, [[10, 0], [11, 10], [12, 10], [21, 20], [20, 12, "VectorDisplacementColor"], [30, 0], [31, 30], [32, 30], [41, 40], [40, 32, "VectorDisplacementColor"]]);
 }
 
+// 14. Phong reflection: two dark chrome-like spheres with ReflectionFactor 0.8 and an environment map on
+//     ReflectionColor. The environment is blue sky above the horizon, orange ground below and a red marker on the +X
+//     horizon. The left sphere uses an equirectangular (2:1) map, the right sphere the same environment as a
+//     horizontal cross (4:3), so both must look the same. A third material has a reflection colour but no map.
+/** Environment colour (sRGB 8-bit) for a direction. */
+export function reflectionEnvironment([x, y, z]) {
+  if (y > -0.2 && y < 0.35 && x > 0 && Math.atan2(Math.abs(z), x) < 0.35) return [230, 30, 30, 255];
+  return y >= 0 ? [90, 150, 235, 255] : [200, 110, 40, 255];
+}
+function equirectEnv(w, h) {
+  return pixelsOf(w, h, (x, y) => {
+    const phi = ((x + 0.5) / w - 0.5) * 2 * Math.PI, theta = ((y + 0.5) / h) * Math.PI;
+    return reflectionEnvironment([Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)]);
+  });
+}
+function crossEnv(face) {
+  // Horizontal cross cells [column, row] for +X, -X, +Y, -Y, +Z, -Z; OpenGL face orientation.
+  const cells = [[2, 1], [0, 1], [1, 0], [1, 2], [1, 1], [3, 1]];
+  const dir = (f, s, t) => {
+    const sc = 2 * s - 1, tc = 2 * t - 1;
+    return [[1, -tc, -sc], [-1, -tc, sc], [sc, 1, tc], [sc, -1, -tc], [sc, -tc, 1], [-sc, -tc, -1]][f];
+  };
+  return pixelsOf(face * 4, face * 3, (x, y) => {
+    const cx = Math.floor(x / face), cy = Math.floor(y / face);
+    const f = cells.findIndex(([a, b]) => a === cx && b === cy);
+    if (f < 0) return [0, 0, 0, 255];
+    return reflectionEnvironment(dir(f, ((x % face) + 0.5) / face, ((y % face) + 0.5) / face));
+  });
+}
+function uvSphere(radius, rings, segments) {
+  const vertices = [], polygons = [], normals = [];
+  for (let r = 0; r <= rings; r++) for (let s = 0; s <= segments; s++) {
+    const theta = (r / rings) * Math.PI, phi = (s / segments) * 2 * Math.PI;
+    const n = [Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi)];
+    vertices.push(...n.map((v) => v * radius)); normals.push(...n);
+  }
+  const row = segments + 1;
+  for (let r = 0; r < rings; r++) for (let s = 0; s < segments; s++) {
+    const a = r * row + s, b = a + 1, c = a + row, d = c + 1;
+    // The pole rows collapse to one point, so their cells are triangles.
+    if (r === 0) polygons.push(a, d, -(c + 1));
+    else if (r === rings - 1) polygons.push(a, b, -(c + 1));
+    else polygons.push(a, b, d, -(c + 1));
+  }
+  return { vertices, polygons, count: vertices.length / 3, normals };
+}
+function sphereGeometry(id, name, sphere) {
+  return block(`Geometry: ${id}, "Geometry::${name}", "Mesh"`, [
+    `Vertices: ${arr(sphere.vertices)}`, `PolygonVertexIndex: ${arr(sphere.polygons)}`, "GeometryVersion: 124",
+    block("LayerElementNormal: 0", ["Version: 102", 'Name: ""', 'MappingInformationType: "ByVertice"', 'ReferenceInformationType: "Direct"', `Normals: ${arr(sphere.normals)}`]),
+    block("LayerElementMaterial: 0", ["Version: 101", 'Name: ""', 'MappingInformationType: "AllSame"', 'ReferenceInformationType: "IndexToDirect"', `Materials: ${arr([0])}`])
+  ]);
+}
+const phong = (id, name, extra) => block(`Material: ${id}, "Material::${name}", ""`, ["Version: 102", 'ShadingModel: "phong"', props(
+  p("DiffuseColor", "Color", 0.05, 0.05, 0.05), p("SpecularColor", "Color", 0.2, 0.2, 0.2), p("Shininess", "double", 80), p("ReflectionFactor", "double", 0.8), ...extra)]);
+function reflection() {
+  const sphere = uvSphere(0.8, 16, 32);
+  const objects = [
+    model(10, "EquirectSphere", "Mesh", [p("Lcl Translation", "Lcl Translation", -1, 1, 0)]), sphereGeometry(11, "EquirectSphereGeo", sphere), phong(12, "ChromeEquirect", []),
+    ...embeddedTexture(20, "envEquirect", "env_equirect.png", pngOf(equirectEnv(64, 32))),
+    model(30, "CrossSphere", "Mesh", [p("Lcl Translation", "Lcl Translation", 1, 1, 0)]), sphereGeometry(31, "CrossSphereGeo", sphere), phong(32, "ChromeCross", []),
+    ...embeddedTexture(40, "envCross", "env_cross.png", pngOf(crossEnv(16))),
+    model(50, "Plain", "Mesh", [p("Lcl Translation", "Lcl Translation", 0, -0.5, 0)]), geometry(51, "PlainGeo", grid(1, 1, 4, 0.2)), phong(52, "NoMap", [p("ReflectionColor", "Color", 1, 1, 1)])
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10], [21, 20], [20, 12, "ReflectionColor"], [30, 0], [31, 30], [32, 30], [41, 40], [40, 32, "ReflectionColor"], [50, 0], [51, 50], [52, 50]]);
+}
+
 export const FBX_FIXTURES = {
   "blendshape-inbetween.fbx": blendshape,
   "camera-light.fbx": cameraLight,
@@ -442,7 +509,8 @@ export const FBX_FIXTURES = {
   "nurbs.fbx": nurbs,
   "ik.fbx": ik,
   "character.fbx": character,
-  "vector-displacement.fbx": vectorDisplacement
+  "vector-displacement.fbx": vectorDisplacement,
+  "reflection.fbx": reflection
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

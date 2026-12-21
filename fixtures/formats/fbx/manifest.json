@@ -50,5 +50,9 @@
   "vector-displacement.fbx": {
     "sha256": "9683d651f1eac3639401ba23e13820e5286bc739a4cbc0ab09933ab65a769f4e",
     "bytes": 9399
+  },
+  "reflection.fbx": {
+    "sha256": "3a208501e771ff6b728065078fd6589dc89fdecf1170742469ed9dfc3ea53769",
+    "bytes": 74370
   }
 }

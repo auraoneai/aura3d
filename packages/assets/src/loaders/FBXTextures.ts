@@ -525,7 +525,17 @@ export function sniffImage(bytes: Uint8Array): "png" | "jpeg" | "bmp" | "gif" | 
 async function nativeLevel(bytes: Uint8Array, format: "dds", limits: FBXTextureLimits): Promise<RGBAImage> {
   const { parseImageFormat } = await import("./ImageFormatLoaders.js");
   const asset = await parseImageFormat(bytes, format, { maxPixels: limits.maxPixels } as never);
-  const level = asset.levels[0];
+  return levelToRGBA(asset, asset.levels[0], format, limits);
+}
+
+/** The six faces (+X, -X, +Y, -Y, +Z, -Z) of a DDS cube map, or undefined for a 2D DDS. */
+async function ddsCubeFaces(bytes: Uint8Array, limits: FBXTextureLimits): Promise<RGBAImage[] | undefined> {
+  const { parseImageFormat } = await import("./ImageFormatLoaders.js");
+  const asset = await parseImageFormat(bytes, "dds", { maxPixels: limits.maxPixels * 6 } as never);
+  return asset.cubeFaces?.map(face => levelToRGBA(asset, face.levels[0], "dds", limits));
+}
+
+function levelToRGBA(asset: { readonly colorSpace: "srgb" | "linear" }, level: { readonly width: number; readonly height: number; readonly data: Uint8Array | Uint16Array | Float32Array; readonly encoding: string } | undefined, format: string, limits: FBXTextureLimits): RGBAImage {
   if (!level) fail(`${format.toUpperCase()} has no image level`);
   checkSize(level!.width, level!.height, limits);
   const count = level!.width * level!.height, data = new Uint8Array(count * 4);
@@ -831,4 +841,102 @@ export function sampleVector(image: VectorImage, u: number, v: number): [number,
     for (let c = 0; c < 3; c++) out[c] += image.data[o + c]! * w;
   }
   return out;
+}
+
+// ---------------------------------------------------------------- environment (reflection) maps
+
+const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const linearToSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+/** The layout an environment image was read as. */
+export type EnvironmentLayout = "equirect" | "cross-horizontal" | "cross-vertical" | "mirror-ball" | "cube";
+
+/** Direction of equirectangular texel (u, v), v down: the generated environment's convention. */
+export function equirectDirection(u: number, v: number): [number, number, number] {
+  const phi = (u - 0.5) * 2 * Math.PI, theta = v * Math.PI;
+  return [Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)];
+}
+
+/** OpenGL cube-map face and (s, t) (t down) for a direction. Faces: 0 +X, 1 -X, 2 +Y, 3 -Y, 4 +Z, 5 -Z. */
+export function cubeFace(d: readonly [number, number, number]): { face: number; s: number; t: number } {
+  const [x, y, z] = d, ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+  let face: number, sc: number, tc: number, ma: number;
+  if (ax >= ay && ax >= az) { face = x > 0 ? 0 : 1; ma = ax; sc = x > 0 ? -z : z; tc = -y; }
+  else if (ay >= az) { face = y > 0 ? 2 : 3; ma = ay; sc = x; tc = y > 0 ? z : -z; }
+  else { face = z > 0 ? 4 : 5; ma = az; sc = z > 0 ? x : -x; tc = -y; }
+  return { face, s: (sc / ma + 1) / 2, t: (tc / ma + 1) / 2 };
+}
+
+/** Bilinear sample with clamp-to-edge, 0..1 RGBA, (x, y) in texel units of the sub-rectangle. */
+function sampleRect(image: RGBAImage, x0: number, y0: number, w: number, h: number, s: number, t: number, out: number[]): void {
+  const x = s * w - 0.5, y = t * h - 0.5, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  for (let c = 0; c < 4; c++) out[c] = 0;
+  for (const [dx, dy, wt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]] as const) {
+    const px = x0 + Math.max(0, Math.min(w - 1, xi + dx)), py = y0 + Math.max(0, Math.min(h - 1, yi + dy));
+    const o = (py * image.width + px) * 4;
+    for (let c = 0; c < 4; c++) out[c]! += (image.data[o + c]! / 255) * wt;
+  }
+}
+
+/** Where each face sits in a cross, in face-size cells: [column, row] for +X, -X, +Y, -Y, +Z, -Z. */
+const CROSS_HORIZONTAL = [[2, 1], [0, 1], [1, 0], [1, 2], [1, 1], [3, 1]] as const;
+const CROSS_VERTICAL = [[2, 1], [0, 1], [1, 0], [1, 2], [1, 1], [1, 3]] as const;
+
+/**
+ * Convert an environment image to an equirectangular RGBA image with `tint` (linear RGB) multiplied in. Layout by
+ * shape: 2:1 equirectangular, 4:3 horizontal cross, 3:4 vertical cross (its -Z face stored upside down, as in the
+ * common vertical-cross convention), 1:1 mirror ball (a chrome sphere photographed along -Z), or a DDS cube map.
+ * Multiplication happens in linear light; the result is sRGB-encoded 8-bit, so `clamped` reports any product that
+ * exceeded 1 and was clipped.
+ */
+export async function environmentToEquirect(bytes: Uint8Array, tint: readonly [number, number, number], limits: FBXTextureLimits):
+  Promise<{ image: RGBAImage; layout: EnvironmentLayout; clamped: boolean }> {
+  let faces: RGBAImage[] | undefined;
+  let source: RGBAImage | undefined;
+  if (sniffImage(bytes) === "dds") faces = await ddsCubeFaces(bytes, limits);
+  if (!faces) source = await decodeImage(bytes, limits);
+  const aspect = source ? source.width / source.height : 1;
+  const layout: EnvironmentLayout = faces ? "cube" : Math.abs(aspect - 2) < 0.01 ? "equirect" : Math.abs(aspect - 4 / 3) < 0.01 ? "cross-horizontal"
+    : Math.abs(aspect - 3 / 4) < 0.01 ? "cross-vertical" : Math.abs(aspect - 1) < 0.01 ? "mirror-ball" : "equirect";
+  const faceSize = faces ? faces[0]!.width : layout === "cross-horizontal" ? source!.width / 4 : layout === "cross-vertical" ? source!.width / 3 : 0;
+  const height = Math.min(1024, layout === "equirect" ? source!.height : layout === "mirror-ball" ? source!.height : Math.max(2, faceSize * 2));
+  const width = height * 2;
+  checkSize(width, height, limits);
+  const data = new Uint8Array(width * height * 4), px = [0, 0, 0, 0];
+  let clamped = false;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const u = (x + 0.5) / width, v = (y + 0.5) / height;
+    if (layout === "equirect") sampleRect(source!, 0, 0, source!.width, source!.height, u, v, px);
+    else {
+      const d = equirectDirection(u, v);
+      if (layout === "mirror-ball") {
+        const n = [d[0], d[1], d[2] + 1], l = Math.hypot(...n) || 1;
+        sampleRect(source!, 0, 0, source!.width, source!.height, (n[0]! / l + 1) / 2, (1 - n[1]! / l) / 2, px);
+      } else {
+        const { face, s, t } = cubeFace(d);
+        if (faces) sampleRect(faces[face]!, 0, 0, faceSize, faceSize, s, t, px);
+        else {
+          const cells = layout === "cross-horizontal" ? CROSS_HORIZONTAL : CROSS_VERTICAL;
+          const [cx, cy] = cells[face]!;
+          const flip = layout === "cross-vertical" && face === 5;
+          sampleRect(source!, cx * faceSize, cy * faceSize, faceSize, faceSize, flip ? 1 - s : s, flip ? 1 - t : t, px);
+        }
+      }
+    }
+    const o = (y * width + x) * 4;
+    for (let c = 0; c < 3; c++) {
+      const linear = srgbToLinear(px[c]!) * tint[c]!;
+      if (linear > 1.0001) clamped = true;
+      data[o + c] = Math.round(linearToSrgb(Math.max(0, Math.min(1, linear))) * 255);
+    }
+    data[o + 3] = 255;
+  }
+  return { image: { width, height, data }, layout, clamped };
+}
+
+/** Mean of a scalar map (luminance), used when a reflection-strength map must collapse to one factor. */
+export function meanLuminance(image: RGBAImage): number {
+  let sum = 0;
+  for (let i = 0; i < image.data.length; i += 4) sum += (0.2126 * image.data[i]! + 0.7152 * image.data[i + 1]! + 0.0722 * image.data[i + 2]!) / 255;
+  return sum / (image.width * image.height);
 }

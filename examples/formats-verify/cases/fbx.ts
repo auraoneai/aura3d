@@ -19,6 +19,8 @@
  *                     the orange target skeleton (3 m right, 1.5x larger, different bone axes) copies the pose.
  *   fbx-vector-displacement left grid ramps toward the camera left-to-right and drops 0.25 m (object space); right
  *                     grid shifted 0.25 m along +X and toward the camera (tangent space).
+ *   fbx-reflection    two dark chrome spheres (equirect map left, horizontal-cross map right) reflecting blue sky above,
+ *                     orange ground below and a red marker toward +X (right side of each sphere); a dark bar below.
  * `&t=<seconds>` pins the clip time for a deterministic capture; without it the clip loops.
  */
 import { camera, createAuraApp, defineAuraAssets, lights, model, scene } from "@aura3d/engine";
@@ -36,7 +38,8 @@ const CASES: Record<string, { file: keyof typeof manifest; clip?: string; eye: [
   "fbx-nurbs": { file: "nurbs.fbx", eye: [0, 1.4, 7], target: [0, 1, 0] },
   "fbx-ik": { file: "ik.fbx", clip: "Reach", eye: [1, 1.5, 4.5], target: [1, 1.4, 0] },
   "fbx-character": { file: "character.fbx", clip: "Walk", eye: [1.6, 1.2, 4.5], target: [1.6, 0.9, 0] },
-  "fbx-vector-displacement": { file: "vector-displacement.fbx", eye: [2.2, 2.2, 3.4], target: [0, 0.8, 0.2] }
+  "fbx-vector-displacement": { file: "vector-displacement.fbx", eye: [2.2, 2.2, 3.4], target: [0, 0.8, 0.2] },
+  "fbx-reflection": { file: "reflection.fbx", eye: [0, 1, 4.2], target: [0, 0.8, 0] }
 };
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
