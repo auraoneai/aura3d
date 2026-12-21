@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
-import { DirectionalLight, PerspectiveCamera } from "@aura3d/scene";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DirectionalLight, PerspectiveCamera, PointLight, SpotLight } from "@aura3d/scene";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { ForwardPass } from "../../../packages/rendering/src/ForwardPass";
 import { collectLight } from "../../../packages/rendering/src/LightCollector";
@@ -131,6 +135,9 @@ describe("native WebGPU contact shadow producer", () => {
       const view = new DataView(packed.buffer, packed.byteOffset, packed.byteLength);
       const offset = GENERATED_PBR_MATERIAL_OFFSETS.contactShadow!;
       expect(view.getFloat32(offset + 12, true)).toBe(16);
+      // Slot table: forward index 16 (the only caster) is mask slot 0.
+      expect(view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.contactSlots! + 64, true)).toBe(1);
+      expect(view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.contactSlots! + 60, true)).toBe(0);
       expect(f.groups.some(group => group.entries.some(entry => (entry.resource as { texture?: unknown }).texture === f.device.getNativeTexture(mask.texture)))).toBe(true);
       expect(f.native.queue.submit.mock.calls.flatMap(call => call[0]).some(command => command.label.includes("cluster-contact-receiver-encoder"))).toBe(true);
       f.device.endFrame();
@@ -167,10 +174,56 @@ describe("native WebGPU contact shadow producer", () => {
     const contactUniform = new DataView(packed.buffer, packed.byteOffset, packed.byteLength);
     const offset = GENERATED_PBR_MATERIAL_OFFSETS.contactShadow!;
     expect(contactUniform.getFloat32(offset, true)).toBeCloseTo(0.7);
-    expect(contactUniform.getFloat32(offset + 12, true)).toBe(1);
-    expect(f.modules.some(module => module.code.includes("f32(index) == material.contactShadow.w") &&
+    // Both shadow-casting suns are marched: the reversed forward list puts the second sun (slot 1) at index 0 and the
+    // first (slot 0) at index 1, so the slot table reads slot + 1 = [2, 1].
+    const slotsOffset = GENERATED_PBR_MATERIAL_OFFSETS.contactSlots!;
+    expect([contactUniform.getFloat32(slotsOffset, true), contactUniform.getFloat32(slotsOffset + 4, true), contactUniform.getFloat32(slotsOffset + 8, true)]).toEqual([2, 1, 0]);
+    expect(mask.sourceLights).toEqual([source.collectedLights[0]!.source, second]);
+    expect(f.modules.some(module => module.code.includes("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy)") &&
       module.code.includes("textureSampleLevel(u_contactShadowMaskTexture"))).toBe(true);
     f.device.endFrame(); contributor.dispose?.(); geometry.dispose(); material.dispose(); f.device.dispose();
+  });
+
+  it("spot + point only: the WGSL producer marches both toward their positions and the generated receiver maps both slots (naga-validated)", async () => {
+    const f = await fixture();
+    setRendererQrFlags(createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_LIGHTING: true }), f.device);
+    const contributor = createPrd02ContactShadowsContributor();
+    const ctx = frame(f.device, 1);
+    const source = ctx.source as { collectedLights: ReturnType<typeof collectLight>[] };
+    const spot = new SpotLight("stage-spot"); spot.castsShadow = true; spot.transform.setPosition(0, 5, 0); spot.transform.updateWorld(undefined, true);
+    const point = new PointLight("stage-point"); point.castsShadow = true; point.transform.setPosition(1, 3, 1); point.transform.updateWorld(undefined, true);
+    source.collectedLights.splice(0, source.collectedLights.length, collectLight(spot), collectLight(point));
+    const receiverTarget = f.device.createRenderTarget({ width: 32, height: 24, depth: "texture", label: "local-receiver" });
+    const geometry = Geometry.litCube(1), material = new PBRMaterial();
+    try {
+      f.device.beginFrame(32, 24);
+      const passes = contributor.passes!("shadows", ctx);
+      expect(passes).toHaveLength(1);
+      passes[0]!.execute({ device: f.device, width: 32, height: 24 });
+      const mask = resolveContactShadowMask(scope(ctx))!;
+      expect(mask.sourceLights).toEqual([spot, point]);
+      expect(prd02ContactShadowDiagnostics().contactShadows.unavailable).toBeUndefined();
+      f.device.setRenderTarget(receiverTarget);
+      new ForwardPass({ items: [{ label: "local-receiver", geometry, material }], lights: [...source.collectedLights], frameContext: ctx,
+        cameraPosition: [0, 3, 8], cameraViewProjectionMatrix: ctx.camera!.viewProjectionMatrix }).execute({ device: f.device, width: 32, height: 24 });
+      const packed = f.writes.find(write => write.label === "local-receiver-generated-pbr-material")!.bytes;
+      const view = new DataView(packed.buffer, packed.byteOffset, packed.byteLength);
+      const slots = GENERATED_PBR_MATERIAL_OFFSETS.contactSlots!;
+      expect([0, 4, 8].map(byte => view.getFloat32(slots + byte, true))).toEqual([1, 2, 0]);
+      f.device.endFrame();
+      const producer = f.modules.find(module => module.label?.includes("a3d_prd02_contact_mask-fragment"))!.code;
+      expect(producer).toContain("dir = toLight / distanceToLight;");
+      const receiver = f.modules.find(module => module.code.includes("generatedContactShadowLight(i32(index), input.position.xy)"))!.code;
+      if (spawnSync("naga", ["--version"], { stdio: "ignore" }).status === 0) {
+        const dir = mkdtempSync(join(tmpdir(), "a3d-contact-wgsl-"));
+        try {
+          for (const [name, code] of [["producer", producer], ["receiver", receiver]] as const) {
+            const file = join(dir, `${name}.wgsl`); writeFileSync(file, code);
+            expect(() => execFileSync("naga", [file], { encoding: "utf8", stdio: "pipe" }), name).not.toThrow();
+          }
+        } finally { rmSync(dir, { recursive: true, force: true }); }
+      }
+    } finally { contributor.dispose?.(); receiverTarget.dispose(); geometry.dispose(); material.dispose(); f.device.dispose(); }
   });
 
   it("submits checked self-depth and the paired WGSL mask before publishing a scoped texture", async () => {

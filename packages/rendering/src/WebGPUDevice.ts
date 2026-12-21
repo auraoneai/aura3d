@@ -11276,15 +11276,27 @@ export class WebGPUDevice implements RenderDevice {
         const suppliedStrength = command.uniforms?.get("u_contactShadowMaskStrength");
         const strength = suppliedStrength === undefined ? 0 : suppliedStrength;
         const viewport = uniformVec2(command.uniforms?.get("u_contactShadowMaskViewport"));
-        const lightIndex = uniformNumber(command.uniforms?.get("u_contactShadowLightIndex"), NaN);
+        const slotsValue = command.uniforms?.get("u_contactShadowLightSlots");
+        const slots = Array.isArray(slotsValue) || (ArrayBuffer.isView(slotsValue) && !(slotsValue instanceof DataView))
+          ? slotsValue as ArrayLike<number> : undefined;
         const clusterData = shader.generatedPbr?.clustered ? uniformTextureBinding(command.uniforms, "u_clusterLightData")?.texture : undefined;
         const lightCount = clusterData?.height ?? uniformNumber(command.uniforms?.get("u_lightCount"), 0);
         const lightData = clusterData ? clusterData.getMipLevel(0)?.data : command.uniforms?.get("u_lightData");
         const packed = Array.isArray(lightData) || (ArrayBuffer.isView(lightData) && !(lightData instanceof DataView))
           ? lightData as ArrayLike<number> : [];
         const compiledBound = clusterData ? clusterData.height : shader.generatedPbr?.directLightBound ?? 0;
-        const validLight = Number.isInteger(lightIndex) && lightIndex >= 0 && lightIndex < lightCount && lightIndex < compiledBound
-          && packed.length >= (lightIndex + 1) * 24 && packed[lightIndex * 24 + 11]! <= 0.5 && packed[lightIndex * 24 + 14]! >= 0.5;
+        // Every forward light the slot table maps to a mask channel must exist in this program's light loop and be a
+        // directional, point or spot light (never a rect); at least one must be mapped.
+        let mappedLights = 0;
+        let validLight = slots !== undefined && slots.length === 64;
+        for (let lightIndex = 0; validLight && lightIndex < 64; lightIndex += 1) {
+          const slot = slots![lightIndex]!;
+          if (slot === 0) continue;
+          mappedLights += 1;
+          validLight = Number.isInteger(slot) && slot >= 1 && slot <= 64 && lightIndex < lightCount && lightIndex < compiledBound
+            && packed.length >= (lightIndex + 1) * 24 && packed[lightIndex * 24 + 11]! <= 2.5;
+        }
+        validLight &&= mappedLights > 0;
         const width = this.activeRenderTarget?.width ?? this.viewportWidth;
         const height = this.activeRenderTarget?.height ?? this.viewportHeight;
         if (typeof strength !== "number" || !Number.isFinite(strength) || strength < 0 || strength > 1

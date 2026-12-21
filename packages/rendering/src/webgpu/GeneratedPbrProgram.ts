@@ -265,7 +265,11 @@ export const GENERATED_PBR_MATERIAL_OFFSETS: Readonly<Record<string, number>> = 
   Object.fromEntries(GENERATED_PBR_MATERIAL_LAYOUT.members!.map(({ name, offset }) => [name, offset]))
 );
 
-const MATERIAL_STRUCT = `struct GeneratedPbrMaterial {\n${MATERIAL_FIELDS.map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n")}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;`;
+/** Trailing contact-shadow fields: declared only by programs that receive the mask, so every other program's WGSL is unchanged. */
+const CONTACT_MATERIAL_FIELDS = new Set(["contactLayout", "contactSlots"]);
+const materialStruct = (contact: boolean): string => `struct GeneratedPbrMaterial {\n${MATERIAL_FIELDS.filter(({ name }) => contact || !CONTACT_MATERIAL_FIELDS.has(name)).map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n")}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;`;
+const MATERIAL_STRUCT = materialStruct(false);
+const CONTACT_MATERIAL_STRUCT = materialStruct(true);
 
 /** `prd04.instanceColorTarget` (shaders/chunks/instance_color_target.glsl.ts; named here to keep this module free of Material imports). */
 const INSTANCE_COLOR_TARGET_FEATURE = "prd04.instanceColorTarget";
@@ -1204,7 +1208,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const mapBasis = mode.normalMap ? "@location(13) normalX: vec3f, @location(14) normalY: vec3f, @location(15) normalZ: vec3f," : "";
   const varyings = `{ @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };`;
-  const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
+  const vertex = `${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
 struct VertexOutput ${varyings}
 fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   let a = transform[0].xyz; let b = transform[1].xyz; let c = transform[2].xyz;
@@ -1313,7 +1317,7 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
   // GLSL derivative. Swap the cross operands to retain the same flat normal.
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
-${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
+${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
 ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
 ${burley}
 ${mode.sheen ? independentPhysicalPreview ? A3D_PRD04_SHEEN_FAST_WGSL : SHEEN_WGSL : ""}
@@ -1324,8 +1328,7 @@ ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}
 ${(f.shadows.cascades || f.shadows.localShadows) && directEnabled ? VARIANCE_RECEIVER_WGSL : ""}
-${f.shadows.contact && directEnabled ? contactShadowLightFactorWgsl("generatedContactShadowLight", "u_contactShadowMaskTexture", "u_contactShadowMaskSampler", "material.contactSlots", "material.contactLayout", "material.contactShadow.x", "material.contactShadow.yz") : ""}
-${f.shadows.cascades && directEnabled ? cascadeReceiverWgsl(f.shadows.cascades, FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : ""), contactHardening) : ""}
+${f.shadows.contact && directEnabled ? contactShadowLightFactorWgsl("generatedContactShadowLight", "u_contactShadowMaskTexture", "u_contactShadowMaskSampler", "material.contactSlots", "material.contactLayout", "material.contactShadow.x", "material.contactShadow.yz") + "\n" : ""}${f.shadows.cascades && directEnabled ? cascadeReceiverWgsl(f.shadows.cascades, FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : ""), contactHardening) : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}
 ${f.shadows.localShadows && directEnabled ? LOCAL_SHADOW_WGSL : ""}

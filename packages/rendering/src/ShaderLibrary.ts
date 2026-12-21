@@ -2267,8 +2267,6 @@ uniform vec3 u_environmentGroundColor;
 uniform vec3 u_environmentSpecularColor;
 uniform float u_environmentMapIntensity;
 uniform float u_environmentSpecularIntensity;
-// A contact-mask receiver of a sampler-tight variant declares only the environment sampler its draw binds
-// (A3D_PBR_ENV_CUBE_ONLY / A3D_PBR_ENV_EQUIRECT_ONLY), which frees the unit the mask uses.
 #ifndef A3D_PBR_ENV_CUBE_ONLY
 uniform sampler2D u_environmentMapTexture;
 #endif
@@ -2567,10 +2565,9 @@ in vec2 v_uv1;
 in vec4 v_vertexColor;
 out vec4 outColor;
 #include <environment_fog_common>
-// WP-4: the extension-texture variants are tuned to the 16-unit sampler limit (they already disable clustering and
-// the transmission backdrop). Without a mask they declare no mask sampler and keep a factor of exactly 1.0; a draw that
-// receives a published mask compiles them with A3D_CONTACT_MASK_LIGHTS, which declares the mask sampler and drops the
-// environment sampler that draw does not bind (A3D_PBR_ENV_*_ONLY), so the sampler count does not grow.
+// WP-4: the extension-texture variants are tuned to the 16-unit sampler limit (they already
+// disable clustering and the transmission backdrop), so only the base variant samples the
+// contact-shadow mask; the others keep a factor of exactly 1.0.
 #ifdef A3D_CONTACT_MASK_LIGHTS
 #include <contact_shadow_mask>
 #else

@@ -56,6 +56,7 @@ import {
 } from "../../../packages/rendering/src/forward/contactShadowMaskStore";
 import {
   CONTACT_SHADOWS_NO_CONSUMER_REASON,
+  CONTACT_SHADOWS_NO_CASTER_REASON,
   CONTACT_SHADOWS_NO_SUN_REASON,
   CONTACT_SHADOWS_SUB_FLAG,
   createPrd02ContactShadowsContributor,
@@ -117,15 +118,17 @@ describe("generated forward program", () => {
   it("multiplies the mask into the shadow-casting light's visibility only", () => {
     const out = gen({ lighting: "lit", lights: ONE_DIR, shadows: { ...SHADOWED, contact: true } });
     expect(out.fragment).toContain("uniform sampler2D u_contactShadowMask;");
-    expect(out.fragment).toContain("if (i == int(u_contactShadowLightIndex) && u_lightData[i * 6 + 3].z > 0.5) radiance *= a3dContactShadowMaskFactor(u_lightData[i * 6 + 2].w);");
-    expect(out.fragment).toContain("if (kind > 0.5 || u_contactShadowMaskStrength");
+    // Every marched light reads its own channel through the slot table (directional, spot and point alike).
+    expect(out.fragment).toContain("radiance *= a3dContactShadowLightFactor(i);");
+    expect(out.fragment).toContain("float slotPlusOne = u_contactShadowLightSlots[row][lightIndex - row * 4];");
+    expect(out.fragment).toContain("if (u_contactShadowMaskStrength <= 0.0 || lightIndex < 0 || lightIndex >= 64) return 1.0;");
     expect(validate("generated-masked", out.fragment)).toBe("");
   });
 
   it("also evaluates contact visibility without a cascade map", () => {
     const out = gen({ lighting: "lit", lights: ONE_DIR, shadows: { ...UNSHADOWED, contact: true } });
     expect(out.fragment).toContain("uniform sampler2D u_contactShadowMask;");
-    expect(out.fragment).toContain("radiance *= a3dContactShadowMaskFactor");
+    expect(out.fragment).toContain("radiance *= a3dContactShadowLightFactor(i);");
     expect(validate("generated-contact-without-cascades", out.fragment)).toBe("");
   });
 
@@ -1018,11 +1021,32 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
     }
   });
 
-  describe("only a shadow-casting directional light can feed the mask", () => {
-    it("a scene with only a shadow-casting spot light runs no pass, publishes nothing, and says why (no marching along a made-up up vector)", () => {
+  describe("every shadow-casting light feeds the mask (directional, spot and point)", () => {
+    it("a scene with only a shadow-casting spot light marches toward the spot's position into slot 0", () => {
+      const contributor = createPrd02ContactShadowsContributor();
+      const spot = castingSpot();
+      const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }, [spot]) });
+      const device = ctx.device as MockRenderDevice;
+      device.beginFrame(512, 256);
+      const passes = contributor.passes!("shadows", ctx);
+      expect(passes).toHaveLength(1);
+      passes[0]!.execute({ device, width: 512, height: 256 });
+      const recorded = device.drawCommands.find((command) => command.label === "prd02-contact-shadow-mask")!;
+      device.endFrame();
+      const lights = recorded.uniforms!.get("u_prd02ContactLights") as Float32Array;
+      expect(Array.from(lights.slice(0, 4))).toEqual([0, 5, 0, 1]);
+      expect(lights[7]).toBe(-1);
+      expect(recorded.uniforms!.get("u_prd02ContactLayout")).toEqual([1, 1, 1, 12]);
+      const published = contactShadowMask(device)!;
+      expect(published.sourceLights).toEqual([spot.source]);
+      expect(published.layout).toMatchObject({ columns: 1, rows: 1, layerWidth: 256, layerHeight: 128 });
+      expect(prd02ContactShadowDiagnostics().contactShadows.unavailable).toBeUndefined();
+    });
+
+    it("lights: \"sun\" keeps directional lights only: a spot-only scene runs no pass and says why", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const contributor = createPrd02ContactShadowsContributor();
-      const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }, [castingSpot()]) });
+      const ctx = ctxFor({ source: sourceWith({ prd02Contact: { lights: "sun" } }, [castingSpot()]) });
       setContactShadowMask(ctx.device, { texture: new Texture({ width: 2, height: 2, format: "rgba8", label: "stale" }), width: 2, height: 2, strength: 1, cameraPosition: [0, 0, 0], sourceLight: owner });
       const passes = runPhase(contributor, ctx);
       expect(passes).toHaveLength(0);
@@ -1046,10 +1070,11 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       }
     });
 
-    it("sun plus spot: the mask is marched along the sun only, never the spot", () => {
+    it("sun plus spot: the sun takes slot 0 (direction toward it), the spot slot 1 (its position)", () => {
       const contributor = createPrd02ContactShadowsContributor();
       const sun = castingSun();
-      const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }, [castingSpot(), sun]) });
+      const spot = castingSpot();
+      const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }, [spot, sun]) });
       const device = ctx.device as MockRenderDevice;
       device.beginFrame(512, 256);
       for (const pass of contributor.passes!("shadows", ctx)) pass.execute({ device, width: 512, height: 256 });
@@ -1058,6 +1083,11 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       const actual = recorded!.uniforms!.get("u_prd02ContactSun") as readonly number[];
       const length = Math.hypot(...sun.direction);
       for (let i = 0; i < 3; i += 1) expect(actual[i]!).toBeCloseTo(-sun.direction[i]! / length, 5);
+      const lights = recorded!.uniforms!.get("u_prd02ContactLights") as Float32Array;
+      for (let i = 0; i < 3; i += 1) expect(lights[i]!).toBeCloseTo(-sun.direction[i]! / length, 5);
+      expect(lights[3]).toBe(0);
+      expect(Array.from(lights.slice(4, 8))).toEqual([0, 5, 0, 1]);
+      expect(contactShadowMask(device)!.sourceLights).toEqual([sun.source, spot.source]);
     });
 
     it("publishes the exact first visible casting directional identity even when a second sun has the same direction", () => {
@@ -1071,12 +1101,14 @@ describe("prd02.contactShadows contributor publishes the mask to forward shading
       contributor.dispose?.();
     });
 
-    it("rejects a selected light without source identity before drawing", () => {
+    it("a light without source identity is not marched (no pass, no mask, a diagnostic)", () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const contributor = createPrd02ContactShadowsContributor();
       const ctx = ctxFor({ source: sourceWith({ prd02Contact: {} }, [{ ...castingSun(), source: undefined }]) });
       const device = ctx.device as MockRenderDevice;
       device.beginFrame(ctx.width, ctx.height);
-      expect(() => contributor.passes!("shadows", ctx)[0]!.execute({ device, width: ctx.width, height: ctx.height })).toThrow(/identifiable directional light/i);
+      expect(contributor.passes!("shadows", ctx)).toHaveLength(0);
+      expect(prd02ContactShadowDiagnostics().contactShadows.unavailable).toBe(CONTACT_SHADOWS_NO_CASTER_REASON);
       expect(contactShadowMask(device)).toBeUndefined();
       expect(device.drawCommands).toHaveLength(0);
       device.endFrame(); contributor.dispose?.();
