@@ -12,8 +12,10 @@ function runFor(app: ReturnType<typeof createAuraApp>, seconds: number) {
 }
 
 describe("game effects are one-shot bursts", () => {
-  it("particles from hit sparks, dust and rings are gone within 3 s (no emitter keeps running at the spot)", () => {
+  it("particles from hit sparks, dust and rings are gone within 3 s (no emitter keeps running at the spot)", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    // The first createAuraApp of a page returns the lazily booting facade; the effects runtime lives in the core.
+    await app.ready();
     const fx = createGameEffects();
     fx.hitSpark([0, 1, 0]);
     fx.groundDust([4, 0.08, 2]);
@@ -29,8 +31,9 @@ describe("game effects are one-shot bursts", () => {
     app.dispose();
   });
 
-  it("a burst does not keep spawning: the live count never grows after the first frames", () => {
+  it("a burst does not keep spawning: the live count never grows after the first frames", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready();
     const fx = createGameEffects();
     fx.groundDust([0, 0.08, 0]);
     runFor(app, 0.1);
@@ -41,8 +44,9 @@ describe("game effects are one-shot bursts", () => {
     app.dispose();
   });
 
-  it("game effects never add camera shake of their own (juice owns the camera)", () => {
+  it("game effects never add camera shake of their own (juice owns the camera)", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready();
     const fx = createGameEffects();
     fx.ringShockwave([0, 1, 0]);
     fx.dashTrail([0, 1, 0]);
