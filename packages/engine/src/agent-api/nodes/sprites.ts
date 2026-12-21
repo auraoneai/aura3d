@@ -21,6 +21,11 @@ export interface AuraSpriteOptions {
   readonly sizeAttenuation?: boolean;
   /** Sprite tint (three's `SpriteMaterial.color`; default white). */
   readonly color?: AuraColor;
+  /**
+   * Cast shadows (three's `Object3D.castShadow`). Default: an alpha-tested or opaque sprite casts, a blended one does
+   * not. With `shadows.rayTraced` the sprite casts its quad turned toward the sun, cut by `map` / `alphaMap` alpha.
+   */
+  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly name?: string;
   readonly visible?: boolean;
@@ -63,6 +68,7 @@ export function sprite(options: AuraSpriteOptions = {}): AuraNodeBuilder<AuraSpr
     spriteRotation,
     sizeAttenuation: options.sizeAttenuation,
     color: options.color,
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     material: options.material,
     visible: options.visible,
     runtime: options.runtime,

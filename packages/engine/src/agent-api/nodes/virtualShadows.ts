@@ -239,7 +239,11 @@ export interface AuraRayTracedShadowsOptions extends RayTracedShadowOptions {
   readonly intensity?: number;
   /** Rays per mask pixel in `[1, 8]`; unset picks by quality tier. */
   readonly samples?: number;
-  /** BVH triangle budget in `[1, 4194304]` (default `1048576`). */
+  /**
+   * Distinct traced triangles in `[1, 4194304]` (default `1048576`), summed over the bottom-level trees (an instanced
+   * mesh counts once). Past it every static mesh is built at its proportional share (the BVH LOD, down to each mesh's
+   * convex hull); no caster is dropped for the budget.
+   */
   readonly maxTriangles?: number;
   /** Keep (`false`) or skip (`true`, default) the sun's shadow map; kept, the two visibilities multiply. */
   readonly replaceShadowMap?: boolean;
@@ -436,12 +440,26 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
 /**
  * Ray-traced sun shadows. Each frame a half-resolution pass reconstructs every visible surface from camera depth and
  * traces `samples` rays toward the scene's shadow-casting sun (jittered inside `sunAngularRadius` for a penumbra)
- * against a two-level BVH of the casters' triangles (one bottom-level tree per geometry, a top-level tree over the
- * instances, rebuilt only when a caster moves). The BVH lives in float data textures, so WebGL2 and WebGPU run the same
- * trace. The visibility feeds the sun's direct light in forward shading; with `replaceShadowMap` (default) the sun's
- * shadow map is not rendered. Casters past `maxTriangles`, or whose triangles cannot be read on the CPU, are covered
- * by a screen-space march instead and reported as `RAY_TRACED_SHADOWS_PARTIAL`. Low tier keeps the effect at one ray
- * per pixel. The edge-mask and SVGF options configure the CPU `createSystem()` helper; the GPU pass accumulates
+ * against a two-level BVH of the casters' triangles (one bottom-level tree per geometry, every render item and every
+ * `instanceTransforms` copy an instance of it, a top-level tree over the instances rebuilt only when a caster moves).
+ * The BVH lives in float data textures, so WebGL2 and WebGPU run the same trace.
+ *
+ * - Skinned and morphed casters are skinned / morphed on the CPU into their tree (all deformed casters and point /
+ *   sprite / line casters together within 65 536 triangles) and refitted whenever the pose changes.
+ * - Borrowed WebGL vertex streams (the only GPU-only vertex data; WebGPU geometry always keeps its CPU bytes) are read
+ *   back synchronously every traced frame, so the traced geometry is exact from the first frame.
+ * - Points, sprites and lines cast sun-facing quads of their on-screen size (points and sprites need `castShadow`).
+ * - Alpha-tested and alpha-hashed casters cut their traced shadow exactly as the forward pass cuts the surface: base
+ *   alpha, per-instance and per-vertex colour alpha, the base-colour map (with its UV transform, wrap and environment
+ *   mapping, using the shadow ray as the view ray) and billboard masks; round points and dashed lines keep their shape.
+ *   Maps are drawn into an alpha atlas on the GPU, so image, video and compressed maps work.
+ * - Meshes over `maxTriangles` are traced at a BVH LOD (vertex clustering down to the mesh's convex hull);
+ *   `diagnostics().contactShadows.rayTraced.lod` counts them.
+ *
+ * Casters the screen-space march covers instead are reported once as `RAY_TRACED_SHADOWS_PARTIAL`; each reason is a
+ * case with nothing to intersect or a device texture limit (`RayTracedExclusion`). The visibility feeds the sun's direct
+ * light in forward shading; with `replaceShadowMap` (default) the sun's shadow map is not rendered. Low tier keeps the effect at
+ * one ray per pixel. The edge-mask and SVGF options configure the CPU `createSystem()` helper; the GPU pass accumulates
  * temporally with `svgfAlpha`.
  */
 export function shadowsRayTraced(options: AuraRayTracedShadowsOptions = {}): AuraRayTracedShadowBuilder {
