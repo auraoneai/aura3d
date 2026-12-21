@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-iron-crown/src/art/direction.ts",
-  "sourceSha256": "6757ad2daec1a4178bfa54873215b082cf9c8d688f1a1a1fab6b24145b72f8b2",
+  "sourceSha256": "ab2557c26cc031c1476a6ed6a9964d9969e88db2a9a9d1f9ac5da620ec978760",
   "id": "showcase-iron-crown",
   "genre": "fighting",
   "signatureEffect": "Single follow-spot chiaroscuro: one hard overhead spot through forge smoke holds the pair on black iron, with letterboxed intro and K.O. cinematics.",
@@ -18,22 +18,7 @@
     "hdri": "warm_bar",
     "background": "enclosed"
   },
-  "violations": [
-    {
-      "rule": "too-many-practicals",
-      "message": "scene mounts 8 non-key lights; the art direction allows 4 practicals",
-      "nodes": [
-        "spot",
-        "spot",
-        "hemisphere",
-        "point",
-        "point",
-        "spot",
-        "spot",
-        "spot"
-      ]
-    }
-  ],
+  "violations": [],
   "snapshot": {
     "lights": [
       {
@@ -50,26 +35,6 @@
         "type": "spot",
         "shadow": false,
         "intensity": 24
-      },
-      {
-        "type": "hemisphere",
-        "shadow": false,
-        "intensity": 0.62
-      },
-      {
-        "type": "point",
-        "shadow": false,
-        "intensity": 1.4
-      },
-      {
-        "type": "point",
-        "shadow": false,
-        "intensity": 1.4
-      },
-      {
-        "type": "spot",
-        "shadow": false,
-        "intensity": 7.5
       },
       {
         "type": "spot",
@@ -376,7 +341,6 @@
         "practical": false
       },
       {
-        "name": "ic-royal-crimson-velvet",
         "node": "cr-cabinet-banner",
         "practical": false
       },
@@ -392,7 +356,7 @@
       {
         "name": "cr-speaker-l-beam",
         "node": "cr-speaker-l material 1",
-        "emissiveIntensity": 0.82,
+        "emissiveIntensity": 1.35,
         "practical": true
       },
       {
@@ -402,7 +366,7 @@
       {
         "name": "cr-speaker-r-beam",
         "node": "cr-speaker-r material 1",
-        "emissiveIntensity": 0.82,
+        "emissiveIntensity": 1.35,
         "practical": true
       },
       {
@@ -431,6 +395,14 @@
       },
       {
         "node": "steel parry shockwave ring",
+        "practical": false
+      },
+      {
+        "node": "iron crown impact shockwave 0",
+        "practical": false
+      },
+      {
+        "node": "iron crown impact shockwave 1",
         "practical": false
       },
       {
@@ -542,6 +514,170 @@
         "practical": true
       },
       {
+        "node": "ic-v64-sentinel-l-base",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-shaft",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-cap",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-shoulders",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-neck",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-head",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-helm-dome",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-helm-brow",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-helm-cheek-l",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-helm-cheek-r",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-eye-l",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-eye-r",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-plume-holder",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-plume-crest",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-l-plume-tail",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-base",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-shaft",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-cap",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-shoulders",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-neck",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-head",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-helm-dome",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-helm-brow",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-helm-cheek-l",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-helm-cheek-r",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-eye-l",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-eye-r",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-plume-holder",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-plume-crest",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-sentinel-r-plume-tail",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-l-base",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-l-pole",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-l-crossbar",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-l-velvet-drape",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-r-base",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-r-pole",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-r-crossbar",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-velvet-std-r-velvet-drape",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-ring-curb-back",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-ring-curb-l",
+        "practical": false
+      },
+      {
+        "node": "ic-v64-ring-curb-r",
+        "practical": false
+      },
+      {
         "node": "crown-arena-brazier-volumetric-fire-0 volume",
         "practical": false
       },
@@ -568,6 +704,17 @@
       {
         "node": "ic-crimson-banner-r",
         "practical": false
+      },
+      {
+        "name": "arena spectator tunics",
+        "node": "iron crown cheering arena spectators",
+        "practical": false
+      },
+      {
+        "name": "drifting arena ember flakes",
+        "node": "iron crown drifting arena embers",
+        "emissiveIntensity": 1.45,
+        "practical": true
       },
       {
         "node": "ko scorch",
