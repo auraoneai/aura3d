@@ -284,6 +284,14 @@ export function createProductionRuntimePostprocess(
   const temporalRequested = temporalSupported && (Boolean(authoredMotionBlur) || taaRequested);
   const sceneKey = productionTemporalSceneKey(authoredSnapshot, attach?.temporalSceneIdentity);
   const fxaaRequested = resolvedAa ? resolvedAa.mode === "fxaa" : (authoredAntiAlias?.mode ?? "fxaa") === "fxaa";
+  // SMAA 1x on the legacy chain: a tier-resolved `smaa` (flag-on compat.post "3.0") or, flag-off, an authored
+  // `antiAlias({ mode: "smaa" })`. The v2 route strips this field below and runs S11 from `pipeline.antiAliasing`.
+  // `effects.antiAlias({ intensity })` (0..1, default 1): the FXAA/SMAA strength. Only a value below 1 rides the
+  // submission, so a full-strength node submits exactly what it did before the field had a consumer.
+  const aaIntensity = typeof authoredAntiAlias?.intensity === "number" && Number.isFinite(authoredAntiAlias.intensity)
+    ? clampNumber(authoredAntiAlias.intensity, 0, 1) : 1;
+  const aaIntensityField = aaIntensity < 1 ? { intensity: aaIntensity } : {};
+  const smaaRequested = resolvedAa ? resolvedAa.mode === "smaa" && (resolvedAa.sampleCount ?? 1) === 1 : (authoredAntiAlias?.mode as string | undefined) === "smaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
   const outlineTargets = outlineTargetsField(authoredOutline, nodes);
   const hiddenInkChannels = outlineTargets.targets && authoredOutline?.hiddenInkColor !== undefined
@@ -386,14 +394,14 @@ export function createProductionRuntimePostprocess(
     } : {}),
     // Flag-on: the resolved mode carries the forward-target sample count and
     // the FXAA pass presents through the dedicated r185 split + dither; a
-    // `smaa` resolution submits no pass — SMAA is not implemented on the
-    // legacy chain (Phase 3); the honest no-AA frame is reported via the
-    // resolution reason in the submitted record.
+    // `smaa` resolution submits the legacy `smaa` pass (the v2 S11 programs on
+    // WebGL2, `executeWebGPUSmaa` on WebGPU, `smaaPixels` on the readback route).
     ...(resolvedAa ? { sampleCount: resolvedAa.sampleCount } : {}),
     ...(resolvedAa?.mode === "ssaa" ? { ssaa: { sampleLevel: authoredAntiAlias?.sampleLevel ?? 2 } } : {}),
     // E4: a tier-resolved fxaa (low tier, no authored node) must actually
     // submit its pass; flag-off legacy still requires an authored node.
-    ...(fxaaRequested && (authoredAntiAlias || resolvedAa) ? { fxaa: resolvedAa ? { variant: "r185" as const } : {} } : {}),
+    ...(fxaaRequested && (authoredAntiAlias || resolvedAa) ? { fxaa: resolvedAa ? { variant: "r185" as const, ...aaIntensityField } : { ...aaIntensityField } } : {}),
+    ...(smaaRequested ? { smaa: { ...(authoredAntiAlias?.edgeMode ? { edgeMode: authoredAntiAlias.edgeMode } : {}), ...aaIntensityField } } : {}),
     ...(authoredSsr ? {
       ssr: {
         ...reflection,
@@ -516,6 +524,8 @@ export function createProductionRuntimePostprocess(
       ...(!tierResolution.dof.enabled ? { depthOfField: undefined } : {}),
       ...(!tierResolution.motionBlur.enabled ? { motionBlur: undefined } : {}),
       ...(!tierResolution.gtao.enabled ? { ssao: undefined } : {}),
+      // v2 runs SMAA as S11 from `pipeline.antiAliasing`; the legacy pass would run it twice.
+      ...(options.smaa ? { smaa: undefined } : {}),
       pipeline: {
         ...pipelineResult.options,
         ...(pipelineAo !== undefined ? { ao: pipelineAo } : {}),
@@ -527,6 +537,7 @@ export function createProductionRuntimePostprocess(
         // coverage fallback (msaa/smaa + TAA_VELOCITY_COVERAGE) must not
         // re-arm it through the `pipeline.taa` presence check in v2Stages.
         ...(authoredAntiAlias?.edgeMode ? { smaaEdgeMode: authoredAntiAlias.edgeMode } : {}),
+        ...(aaIntensity < 1 ? { antiAliasIntensity: aaIntensity } : {}),
         ...(taaRequested ? {
           taa: {
             feedbackMin: Math.min(0.88, reconstruction.confidence),

@@ -1899,7 +1899,13 @@ export class ProductionEffectSystem {
         atlas: flipbook && !sprite ? flipbookTexture(flipbook) : spriteTexture ?? softDotTexture(),
         ...(flipbook && !sprite ? { atlasGrid: [flipbook.columns ?? 1, flipbook.rows ?? 1] as const, atlasStraightAlpha: true } : {}),
         ...(sprite && spriteTexture
-          ? { atlasGrid: [sprite.columns, sprite.rows] as const, ...(sprite.kind === "texture" ? { atlasStraightAlpha: true } : {}) }
+          ? {
+            atlasGrid: [sprite.columns, sprite.rows] as const,
+            ...(sprite.kind === "texture" && sprite.premultiplied !== true ? { atlasStraightAlpha: true } : {}),
+            // `effects.flipbook({ atlas })`: a manifest sequence's rect, or one rect per frame.
+            ...(sprite.kind === "texture" && sprite.rect ? { atlasRect: sprite.rect } : {}),
+            ...(sprite.kind === "texture" && sprite.frameRects ? { frameRects: sprite.frameRects } : {})
+          }
           : {}),
         blend: group.first.lowered.batch.blend,
         shading: group.first.lowered.batch.shading,

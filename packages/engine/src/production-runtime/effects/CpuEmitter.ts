@@ -60,6 +60,12 @@ export interface EmitterDescriptor {
     readonly columns?: number;
     readonly rows?: number;
     readonly seed?: number;
+    /**
+     * `frameStagger`: each sprite starts `stagger · frames · seedA` frames into the sequence (seedA is the particle's
+     * seeded random in [0, 1)), so sprites of one emitter or of several nodes do not play in lockstep. A non-looping
+     * staggered sprite holds its last frame for the rest of its life. Absent = 0 (frame 0 for every sprite).
+     */
+    readonly stagger?: number;
   };
 }
 
@@ -262,9 +268,10 @@ export function stepEmitter(state: EmitterState, dt: number): void {
   }
 }
 
-function flipbookFrame(fb: NonNullable<EmitterDescriptor["flipbook"]>, age: number): number {
+export function flipbookFrame(fb: NonNullable<EmitterDescriptor["flipbook"]>, age: number, seedA = 0): number {
   const frames = Math.max(1, fb.frames);
-  const f = Math.max(0, age * fb.frameRate);
+  const offset = fb.stagger ? Math.floor(fb.stagger * frames * seedA) : 0;
+  const f = Math.max(0, age * fb.frameRate + offset);
   return fb.loop ? f % frames : Math.min(f, frames - 1);
 }
 
@@ -306,7 +313,7 @@ export function writeEmitterInstances(state: EmitterState, out: Float32Array): n
     }
     out[o + 11] = a;
     out[o + 12] = fb ? 0 : state.seedA[i] * Math.PI * 2 + state.age[i] * d.spin; // rotation
-    out[o + 13] = fb ? flipbookFrame(fb, state.age[i]) : 0;            // frame (fraction = blend)
+    out[o + 13] = fb ? flipbookFrame(fb, state.age[i], state.seedA[i]) : 0;            // frame (fraction = blend)
     out[o + 14] = 1;                                                   // fog participation
     out[o + 15] = 0;                                                   // normalMix
   }

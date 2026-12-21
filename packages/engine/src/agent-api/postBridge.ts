@@ -1250,7 +1250,8 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // Lane-07 factories route through this bridge on the v2 chain (§6.9).
   // GU47 E-C (EC-8): `godRayDensity` (S4 shaft density, decoupled from the fog
   // `density`) and the DOF `tiltShift` band; E-F adds the factory option types.
-  "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity"],
+  // `noise` is atmosphere.volumetric.noise: consumed by the froxel medium (LiveAtmosphere → prd07.volumetric), not S4.
+  "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity", "noise"],
   // Lane 514: `effects.godRays`: the S4 stage alone (no forward fog).
   "god-rays": ["godRayShadow", "density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
   "depth-of-field": ["focusDistance", "fStop", "focalLength", "sensorHeightMm", "maxBlur", "tiltShift"],

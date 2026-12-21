@@ -35,7 +35,8 @@ const FUSABLE_LDR_PASSES: ReadonlySet<string> = new Set([
   "ssr",
   "taa",
   "outline",
-  "fxaa"
+  "fxaa",
+  "smaa"
 ]);
 
 /**

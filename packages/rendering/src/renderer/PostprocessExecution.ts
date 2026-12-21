@@ -7,6 +7,7 @@ import { resolveOutputPasses } from "./resolveOutputPasses";
 import { resolveHdrGradeUniforms, type HdrGradeInput } from "./hdrGradeUniforms";
 import { standardizeDepthReadback } from "./FrameDepthConvention";
 import type { RenderItem } from "../ForwardPass";
+import { smaaPixels, type SmaaOptions } from "../reference/SmaaPixels";
 import { type BloomOptions, BloomPass, type ChromaticAberrationOptions, type ColorGradeOptions, type ContactShadowPostProcessOptions, type DepthOfFieldOptions, type DepthTextureBinding, type FXAAOptions, FXAAPass, type FilmGrainOptions, type FusedLdrPostProcessPass, type MotionBlurOptions, type OutlineOptions, type SSAOOptions, type SSROptions, type TAAOptions, type ToneMappingOptions, ToneMappingPass, type VolumetricLightOptions, bloomFloatPixels, bloomPixels, chromaticAberrationPixels, colorGradePixels, contactShadowPixels, createDepthTextureBinding, depthOfFieldPixels, filmGrainPixels, fusedLdrPostprocessPixels, fxaaPixels, motionBlurPixels, outlinePixels, ssaoPixels, ssrPixels, taaPixels, toneMapFloatPixels, toneMapPixels, volumetricLightPixels, writePostProcessPixels } from "../PostProcessPass";
 import { type LdrPostprocessPassDescriptor, type LdrPostprocessPresentationOptions, type NativeWebGPUDofFrame, type NativeWebGPUDofFrameSubmission, type RenderDevice, type RenderDeviceDiagnostics, RenderDeviceError, type RenderTarget, type RenderTargetDescriptor } from "../RenderDevice";
 import type { RendererPostProcessOptions, RendererPostprocessDiagnostics } from "../Renderer";
@@ -216,6 +217,7 @@ export function webgpuDepthOfFieldRequested(device: RenderDevice, postprocess: R
 type WebgpuNativePostOptions = Pick<LdrPostprocessPresentationOptions, "nativeEffects" | "postFrameContext" | "autoExposure" | "nativeDepthOfField" | "nativeSceneDepthOfField" | "keepDofTargetsWarm" | "nativeLut" | "nativeHdrGrade" | "nativeDofDisplay" | "nativeAmbientOcclusion" | "nativeIndirectLight" | "nativeGodRays" | "nativeMotionBlur" | "nativeTaa"> & {
   readonly nativeSmaa?: boolean;
   readonly smaaEdgeMode?: PostPipelineOptions["smaaEdgeMode"];
+  readonly antiAliasIntensity?: number;
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: RendererPostProcessOptions["cameraFrame"];
 };
@@ -615,6 +617,7 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
     ...(nativeDofDisplay ? { nativeDofDisplay } : {}), ...(nativeLut ? { nativeLut } : {}), ...(nativeHdrGrade ? { nativeHdrGrade } : {}),
     ...(nativeIndirectLight ? { nativeIndirectLight } : {}),
     ...(nativeAmbientOcclusion ? { nativeAmbientOcclusion } : {}), ...(nativeSmaa ? { nativeSmaa: true, smaaEdgeMode: pipeline?.smaaEdgeMode } : {}),
+    ...(pipeline?.antiAliasIntensity !== undefined && postprocess.v2 === true ? { antiAliasIntensity: pipeline.antiAliasIntensity } : {}),
     ...(customPasses ? { customPasses } : {}), ...(cameraFrame ? { cameraFrame } : {}) };
 }
 
@@ -814,7 +817,8 @@ function canFusePasses(sourceIsHdr: boolean, passes: readonly RendererPostProces
   return passes.length > 0
     && (!sourceIsHdr || passes[0]?.name === "tone-mapping" || (passes[0]?.name === "bloom" && passes[1]?.name === "tone-mapping"))
     && passes.every((pass) => pass.name === "bloom" || pass.name === "tone-mapping" || pass.name === "color-grade" || pass.name === "depth-of-field" || pass.name === "motion-blur" || pass.name === "ssao" || pass.name === "ssr" || pass.name === "taa" || pass.name === "outline" || pass.name === "fxaa"
-      || (webgpuNative && (pass.name as string) === "smaa")
+      // SMAA 1x presents natively on both devices (WebGL2 LegacyPost, WebGPU executeWebGPUSmaa) and on the CPU fused route.
+      || pass.name === "smaa"
       // The WebGPU native chain runs legacy volumetric light on the GPU (WebGPUDepthEffects); WebGL2 keeps its CPU route.
       // A caller-supplied depth array keeps the per-pass CPU route, which consumes that array directly.
       || (webgpuNative && pass.name === "volumetric-light" && !postprocessPassHasDepth(pass.options)))
@@ -871,7 +875,7 @@ function ldrFusionPassRank(name: RendererPostProcessPassName): number {
   if (name === "ssr") return 5;
   if (name === "taa") return 6;
   if (name === "outline") return 7;
-  if (name === "fxaa" || (name as string) === "smaa") return 8;
+  if (name === "fxaa" || name === "smaa") return 8;
   return Number.POSITIVE_INFINITY;
 }
 
@@ -1429,6 +1433,10 @@ export class RendererPostprocessPipeline {
           target,
           ...(pass.options as FXAAOptions)
         }).execute({ device: this.host.device, width: this.host.width, height: this.host.height });
+      } else if (pass.name === "smaa") {
+        this.host.device.setRenderTarget(current);
+        const smoothed = smaaPixels(this.host.device.readPixels(0, 0, current.width, current.height), current.width, current.height, pass.options as SmaaOptions);
+        writePostProcessPixels(this.host.device, current, target, smoothed.pixels);
       } else {
         this.executePixelPostprocessPass(pass, current, target, forwardTarget, postprocess.execution === "cpu-deterministic", postprocess.postFrameContext?.diagnosticToken);
       }
@@ -1616,6 +1624,9 @@ export class RendererPostprocessPipeline {
         writePostProcessPixels(this.host.device, current, target, bloomed.pixels);
       } else if (pass.name === "fxaa") {
         const smoothed = fxaaPixels(await this.readRenderTargetPixelsAsync(current), current.width, current.height, pass.options as FXAAOptions);
+        writePostProcessPixels(this.host.device, current, target, smoothed.pixels);
+      } else if (pass.name === "smaa") {
+        const smoothed = smaaPixels(await this.readRenderTargetPixelsAsync(current), current.width, current.height, pass.options as SmaaOptions);
         writePostProcessPixels(this.host.device, current, target, smoothed.pixels);
       } else {
         await this.executePixelPostprocessPassAsync(pass, current, target, forwardTarget, postprocess.execution === "cpu-deterministic", postprocess.postFrameContext?.diagnosticToken);

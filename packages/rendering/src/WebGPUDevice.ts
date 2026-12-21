@@ -110,6 +110,7 @@ import { generateSmaaAreaData, generateSmaaSearchData } from "./post/smaa/textur
 import { DEFAULT_DEPTH_SHADER_MARKER } from "./ShaderLibraryCore";
 import { resolveBloomPyramidPlan, resolveBloomPyramidV2Response } from "./postprocess/NativeBloomPyramid";
 import { FXAA_NATIVE_INTERMEDIATE_WGSL } from "./post/shaders/fxaa.wgsl";
+import { antiAliasStrength } from "./reference/SmaaPixels";
 import { reflectShaderSources } from "./ShaderReflection";
 import { clearPostSkipped, recordPostSkipped, recordPostStage } from "./renderer/postSkipped";
 import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
@@ -999,6 +1000,8 @@ export interface WebGPUNativePostPresentationOptions extends LdrPostprocessPrese
   readonly postFrameContext?: WebGPUNativePostFrame;
   readonly nativeSmaa?: boolean;
   readonly smaaEdgeMode?: "color" | "luma" | "alpha" | undefined;
+  /** v2 `pipeline.antiAliasIntensity` for the native FXAA/SMAA stages (absent = 1). */
+  readonly antiAliasIntensity?: number;
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: {
     readonly near: number;
@@ -6580,7 +6583,8 @@ export class WebGPUDevice implements RenderDevice {
    * blend tap pair; flat neighborhoods pass through untouched). Temporal
    * antialiasing has a separate GPU history contract in executeWebGPUTaa.
    */
-  executeWebGPUFxaa(source: RenderTarget): RenderTarget {
+  /** `intensity`: `effects.antiAlias({ intensity })` scale of the FXAA blend amount (1 = full filter). */
+  executeWebGPUFxaa(source: RenderTarget, intensity = 1): RenderTarget {
     const src = this.requireRenderTarget(source);
     const srcView = src.nativeView;
     if (!srcView) {
@@ -6592,7 +6596,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-fxaa",
         fragment: FXAA_NATIVE_INTERMEDIATE_WGSL,
         entryPoint: "fs_fxaa",
-        uniforms: new Float32Array([1 / src.width, 1 / src.height, 0, 0]),
+        uniforms: new Float32Array([1 / src.width, 1 / src.height, antiAliasStrength(intensity), 0]),
         views: [srcView],
         target: out
       });
@@ -6717,7 +6721,7 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   /** Native WebGPU SMAA 1x (luma edge detection -> diagonal/corner area+search weights -> neighborhood blend). */
-  executeWebGPUSmaa(source: RenderTarget, edgeMode: "color" | "luma" | "alpha" = "color"): RenderTarget {
+  executeWebGPUSmaa(source: RenderTarget, edgeMode: "color" | "luma" | "alpha" = "color", intensity = 1): RenderTarget {
     const src = this.requireRenderTarget(source);
     if (!src.nativeView) {
       throw new RenderDeviceError("WebGPU SMAA source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
@@ -6755,7 +6759,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-smaa-blend",
         fragment: WEBGPU_SMAA_BLEND_FRAGMENT,
         entryPoint: "fs_smaa_blend",
-        uniforms: texelUniforms,
+        uniforms: new Float32Array([1 / w, 1 / h, w, h, antiAliasStrength(intensity), 0, 0, 0]),
         views: [weightsView, src.nativeView],
         target: out
       });
@@ -7645,9 +7649,11 @@ export class WebGPUDevice implements RenderDevice {
           track(this.executeWebGPUOutline(current, pass.options as WebGPUOutlineOptions, depthInfo?.view ?? null, depthInfo?.far ?? 1000));
           if (diagnosticToken) recordPostStage("S11:outline", diagnosticToken);
         }
-        else if (pass.name === "fxaa") track(this.executeWebGPUFxaa(current));
-        else if ((pass.name as string) === "smaa") {
-          track(this.executeWebGPUSmaa(current, options.smaaEdgeMode));
+        else if (pass.name === "fxaa") track(this.executeWebGPUFxaa(current, (pass.options as { readonly intensity?: number }).intensity ?? options.antiAliasIntensity));
+        else if (pass.name === "smaa") {
+          // A legacy-chain `smaa` pass carries its own edge mode; the v2 route passes `smaaEdgeMode` on the options.
+          const passOptions = pass.options as { readonly edgeMode?: "color" | "luma" | "alpha"; readonly intensity?: number };
+          track(this.executeWebGPUSmaa(current, passOptions.edgeMode ?? options.smaaEdgeMode, passOptions.intensity ?? options.antiAliasIntensity));
           if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
         }
         else if (pass.name === "ssao") track(this.executeWebGPUSsao(current, source, pass.options));
@@ -7700,7 +7706,7 @@ export class WebGPUDevice implements RenderDevice {
       runHdrGrade();
       runEffects();
       if (options.nativeSmaa && !options.passes.some(candidate => (candidate.name as string) === "smaa" || candidate.name === "fxaa")) {
-        track(this.executeWebGPUSmaa(current, options.smaaEdgeMode));
+        track(this.executeWebGPUSmaa(current, options.smaaEdgeMode, options.antiAliasIntensity));
         if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
       }
       if (dofDisplay?.finalize) {

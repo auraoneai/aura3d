@@ -702,7 +702,8 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   fogIgnored("effects.fog", "maxIntensity", 0.25, 0.75, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"maxIntensity\" (it is reported as OPTION_IGNORED)"),
   fogIgnored("effects.fog", "mist", false, true, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"mist\" (it is reported as OPTION_IGNORED)"),
   fogIgnored("effects.fog", "multiBounce", false, true, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"multiBounce\" (it is reported as OPTION_IGNORED)"),
-  fogIgnored("effects.fog", "noise", 0.25, 0.75, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"noise\" (it is reported as OPTION_IGNORED)"),
+  // atmosphere.volumetric.noise: the froxel medium's density noise (LiveAtmosphere render snapshot → prd07.volumetric inject).
+  fog("effects.fog", "noise", { strength: 0.3 }, { strength: 0.8, scale: 0.4 }, "consumer.fogSnapshotNoise"),
   fogIgnored("effects.fog", "opacity", 0.25, 0.75, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"opacity\" (it is reported as OPTION_IGNORED)"),
   fogIgnored("effects.fog", "particleCount", 0.25, 0.75, "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"particleCount\" (it is reported as OPTION_IGNORED)"),
   fogIgnored("effects.fog", "pivot", [0, 0, 0], [0.5, 0, 0], "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"pivot\" (it is reported as OPTION_IGNORED)"),

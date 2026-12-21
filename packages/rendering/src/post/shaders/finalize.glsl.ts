@@ -143,8 +143,10 @@ uniform float u_vignetteRoundness;
 uniform int u_outputAlphaMode;
 uniform vec3 u_vignetteColor;
 uniform vec2 u_resolution;
+uniform float u_aaIntensity;          // effects.antiAlias({ intensity }); the driver binds 1 for the full filter
 in vec2 v_uv;
 out vec4 outColor;
+#define AURA_FXAA_STRENGTH u_aaIntensity
 
 // S10b inline: the FXAA taps sample the display-graded source — each tap is
 // one LUT fetch + vignette, not a re-run of the analytic grade. Forward

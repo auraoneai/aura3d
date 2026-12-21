@@ -10,6 +10,7 @@ import type { EmitterDescriptor } from "./CpuEmitter";
 import type { AuraVec3 } from "./CpuEmitter";
 import { VOLUME_PRESETS, VOLUME_SPRITE_LIMITS, type VolumeEmitterSpec } from "@aura3d/rendering";
 import { VFX_SPRITE_LAYOUT, isVfxBuiltinSprite } from "./FlipbookAtlas";
+import { flipbookFrameStagger, resolveFlipbookAtlas, type ResolvedFlipbookAtlas } from "./FlipbookAtlasLayout";
 import type { AuraVfxBuiltinSequence } from "../../agent-api/vfx/atlas";
 import type { AuraTextureRef, AuraTransformSpec } from "../../agent-api/nodes/types.js";
 import { assertWeatherTransformFields } from "./WeatherTransform.js";
@@ -127,6 +128,10 @@ export interface EffectNodeLike extends AuraTransformSpec {
   readonly sprite?: string | { readonly atlas?: unknown; readonly frame?: number };
   /** GU47 E-F `effects.flipbook({ texture })`: sprite-sheet texture asset ref or URL. */
   readonly texture?: unknown;
+  /** `effects.flipbook({ atlas })`: grid, manifest-sequence or per-frame-rect atlas JSON (`FlipbookAtlasLayout.ts`). */
+  readonly atlas?: unknown;
+  /** `effects.flipbook({ frameStagger })`: per-sprite start-frame offset, a fraction of the sequence (true = 1). */
+  readonly frameStagger?: number | boolean;
   /**
    * GU47 E-F: follow a runtime node (id, `{ node, socket }` or a node handle); `position` becomes the offset
    * from the target's world position. Resolved per frame by `ProductionEffectSystem`, never by lowering.
@@ -150,6 +155,14 @@ export type LoweredSprite =
     readonly frame: number;
     /** 5.7.0: a live texture handle (`texture.data`, `createFlipbookAtlas().texture`) sampled directly, no load. */
     readonly ref?: AuraTextureRef;
+    /** `atlas` JSON: normalized grid rect on the texture (bottom-left origin); absent = whole texture. */
+    readonly rect?: readonly [number, number, number, number];
+    /** `atlas` JSON: normalized per-frame rects, 4 floats per frame. */
+    readonly frameRects?: readonly number[];
+    /** A manifest page (premultiplied sRGB) rather than a straight-alpha sheet. */
+    readonly premultiplied?: true;
+    /** Atlas identity for the batch key. */
+    readonly atlasKey?: string;
   };
 
 export interface LoweredParticleEffect {
@@ -420,7 +433,7 @@ export function lowerSprite(node: Pick<EffectNodeLike, "sprite" | "spriteColumns
 
 /** Batch atlas key of a sprite: batches merge only when they sample the same texture. */
 export function spriteAtlasKey(sprite: LoweredSprite): string {
-  return sprite.kind === "builtin" ? `vfx:${sprite.name}` : `tex:${sprite.url}:${sprite.columns}x${sprite.rows}`;
+  return sprite.kind === "builtin" ? `vfx:${sprite.name}` : `tex:${sprite.url}:${sprite.columns}x${sprite.rows}${sprite.atlasKey ? `:${sprite.atlasKey}` : ""}`;
 }
 
 /** Lower one scene node; `seed` overrides hashing (benchmark scenes pin it). */
@@ -571,18 +584,27 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
       // GU47 E-F sheet source: `texture` asset (grid from spriteColumns × spriteRows), else a built-in
       // atlas `sprite` (its own grid), else the procedural fireball sheet (unchanged default).
       // A live handle (createFlipbookAtlas().texture) keys its batch by handle id and is sampled with no load.
+      // `atlas` JSON (grid / manifest sequence / per-frame rects) overrides spriteColumns × spriteRows; a manifest
+      // sequence also names its page texture when the node has no `texture`.
+      const atlas: ResolvedFlipbookAtlas | undefined = node.atlas !== undefined ? resolveFlipbookAtlas(node.atlas) : undefined;
       const textureRef = liveTextureRef(node.texture);
-      const textureUrl = textureRef ? `aura-texture-ref:${textureRef.id}` : textureAssetUrl(node.texture);
+      const textureUrl = textureRef ? `aura-texture-ref:${textureRef.id}` : textureAssetUrl(node.texture) ?? atlas?.pageUri ?? null;
+      const pageTexture = Boolean(atlas?.pageUri) && !textureRef && textureAssetUrl(node.texture) === null;
       const builtin = !textureUrl ? lowerSprite({ sprite: typeof node.sprite === "string" ? node.sprite : undefined }) : undefined;
-      const columns = builtin ? builtin.columns : Math.max(1, Math.round(node.spriteColumns ?? 8));
-      const rows = builtin ? builtin.rows : Math.max(1, Math.round(node.spriteRows ?? 8));
-      const frames = builtin ? builtin.frames : columns * rows;
-      const frameRate = node.frameRate ?? 24;
-      const loop = node.loop !== false;
+      const columns = atlas && !builtin ? atlas.columns : builtin ? builtin.columns : Math.max(1, Math.round(node.spriteColumns ?? 8));
+      const rows = atlas && !builtin ? atlas.rows : builtin ? builtin.rows : Math.max(1, Math.round(node.spriteRows ?? 8));
+      const frames = atlas && !builtin ? atlas.frames : builtin ? builtin.frames : columns * rows;
+      const frameRate = node.frameRate ?? atlas?.fps ?? 24;
+      const loop = node.loop ?? atlas?.loop ?? true;
+      const stagger = flipbookFrameStagger(node.frameStagger);
       const blend: Blend = node.blend && VALID_BLENDS.has(node.blend) ? (node.blend as Blend) : "alpha";
       const sheetSeed = (node.seed ?? hashSeed(nodeId)) >>> 0;
       const sprite: LoweredSprite | undefined = textureUrl
-        ? { kind: "texture", url: textureUrl, columns, rows, frames, frame: 0, ...(textureRef ? { ref: textureRef } : {}) }
+        ? {
+          kind: "texture", url: textureUrl, columns, rows, frames, frame: 0, ...(textureRef ? { ref: textureRef } : {}),
+          ...(atlas?.rect ? { rect: atlas.rect } : {}), ...(atlas?.frameRects ? { frameRects: atlas.frameRects } : {}),
+          ...(pageTexture ? { premultiplied: true as const } : {}), ...(atlas ? { atlasKey: atlas.key } : {})
+        }
         : builtin;
       const atlasKey = sprite ? spriteAtlasKey(sprite) : `flipbook.${columns}x${rows}.${sheetSeed}`;
       return {
@@ -621,7 +643,7 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
           drag: 0,
           spawnRadius: 1e-6,
           seed: seedOverride ?? sheetSeed,
-          flipbook: { frames, frameRate, loop, columns, rows, seed: sheetSeed },
+          flipbook: { frames, frameRate, loop, columns, rows, seed: sheetSeed, ...(stagger > 0 ? { stagger } : {}) },
           ...(node.prewarm !== undefined ? { prewarm: node.prewarm } : {})
         }
       };

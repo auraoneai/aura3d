@@ -15,7 +15,6 @@
 import type { OptionCoverageRow } from "../../contracts/compiler.js";
 
 export const PRD03_DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {
-  "effect.antiAlias.intensity": { reason: "C-13: mode selects the pass; intensity has no FXAA consumer", ownerPrd: 3 }
 };
 
 /**

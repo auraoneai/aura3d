@@ -1,6 +1,7 @@
 /**
  * WGSL counterpart of Aura3D's contrast-adaptive spatial antialiasing.
- * Consumers provide `fxaa_sample` and the `FXAA_LUMA_ALPHA` override, allowing
+ * Consumers provide `fxaa_sample`, `fxaa_strength` (the `effects.antiAlias({ intensity })` scale of the blend
+ * amount; 1 is the full filter) and the `FXAA_LUMA_ALPHA` override, allowing
  * the same filter to operate on straight-alpha colour or fused grade+luma.
  * Export names remain stable for existing post-chain callers.
  */
@@ -37,7 +38,7 @@ fn apply_fxaa(tex: texture_2d<f32>, smp: sampler, texel: vec2<f32>, uv: vec2<f32
   let a = select(south, west, gx >= gy);
   let b = select(north, east, gx >= gy);
   let pair_luma = 0.5 * (aura_fxaa_luma(a) + aura_fxaa_luma(b));
-  let amount = 0.5 * clamp(abs(pair_luma - lc) / max(range, 1e-6), 0.0, 1.0);
+  let amount = 0.5 * clamp(abs(pair_luma - lc) / max(range, 1e-6), 0.0, 1.0) * fxaa_strength();
   if (FXAA_LUMA_ALPHA == 1) { return mix(center, 0.5 * (a + b), amount); }
   let alpha = mix(center.a, 0.5 * (a.a + b.a), amount);
   let premul = mix(center.rgb * center.a, 0.5 * (a.rgb * a.a + b.rgb * b.a), amount);
@@ -51,7 +52,8 @@ export const FXAA_NATIVE_INTERMEDIATE_WGSL = /* wgsl */ `override FXAA_LUMA_ALPH
 
 struct NativeFxaaParams {
   texel_size: vec2<f32>,
-  _pad: vec2<f32>,
+  intensity: f32,
+  _pad: f32,
 };
 @group(0) @binding(0) var<uniform> u_params: NativeFxaaParams;
 @group(0) @binding(1) var u_source_smp: sampler;
@@ -60,6 +62,7 @@ struct NativeFxaaParams {
 fn fxaa_sample(tex: texture_2d<f32>, smp: sampler, uv: vec2<f32>) -> vec4<f32> {
   return textureSampleLevel(tex, smp, uv, 0.0);
 }
+fn fxaa_strength() -> f32 { return u_params.intensity; }
 
 ${FXAA_185_FNS_WGSL}
 
@@ -75,6 +78,8 @@ override FXAA_LUMA_ALPHA: i32 = 0;
 struct FxaaParams {
   texel_size: vec2<f32>,
   output_texel: vec2<f32>,
+  intensity: f32,
+  _pad: vec3<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u_params: FxaaParams;
@@ -84,6 +89,7 @@ struct FxaaParams {
 fn fxaa_sample(tex: texture_2d<f32>, smp: sampler, uv: vec2<f32>) -> vec4<f32> {
   return textureSampleLevel(tex, smp, uv, 0.0);
 }
+fn fxaa_strength() -> f32 { return u_params.intensity; }
 
 ${FXAA_185_FNS_WGSL}
 

@@ -23,6 +23,7 @@ import type {
   ToneMappingOptions,
   VolumetricLightOptions
 } from "./PostProcessPass";
+import type { SmaaOptions } from "./reference/SmaaPixels";
 
 export interface RendererMotionBlurOptions { readonly samples?: number; readonly scale?: number; readonly temporal?: TemporalGpuBindings; }
 export interface RendererTaaOptions { readonly blend?: number; readonly temporal?: TemporalGpuBindings; }
@@ -52,6 +53,12 @@ export interface RendererPostprocessPlanOptions {
   /** GU47 E-E: `targets` limits ink to the named nodes (read by `outlineTargetsOf`). */
   readonly outline?: (OutlineOptions & OutlineTargetOptions) | boolean;
   readonly fxaa?: FXAAOptions | boolean;
+  /**
+   * SMAA 1x on the legacy (compat.post "3.0" / flag-off) chain: the three-pass morphological antialiaser the v2 graph
+   * runs as S11, as the last LDR stage. WebGL2 and WebGPU run it natively in the fused present; the readback route runs
+   * the CPU reference (`smaaPixels`). The v2 route ignores this field and runs S11 from `pipeline`.
+   */
+  readonly smaa?: SmaaOptions | boolean;
   /** PRD-03 C-13: the assembled v2 pipeline bag (flag-on); also stamps `v2` on the transitional descriptors. */
   readonly pipeline?: unknown;
   /** PRD-03 C-13: true when the bridge selected the v2 post graph. */
@@ -72,7 +79,8 @@ export type RendererPostProcessPassName =
   | "ssr"
   | "taa"
   | "outline"
-  | "fxaa";
+  | "fxaa"
+  | "smaa";
 
 export interface RendererPostProcessPassPlan {
   readonly name: RendererPostProcessPassName;
@@ -92,7 +100,8 @@ export interface RendererPostProcessPassPlan {
     | TAAOptions
     | RendererTaaOptions
     | OutlineOptions
-    | FXAAOptions;
+    | FXAAOptions
+    | SmaaOptions;
 }
 
 export type RendererPostprocessExecutionMode =
@@ -238,6 +247,9 @@ export function createRendererPostprocessPasses(postprocess: RendererPostprocess
   if (postprocess.fxaa) {
     passes.push({ name: "fxaa", options: postprocess.fxaa === true ? {} : postprocess.fxaa });
   }
+  if (postprocess.smaa) {
+    passes.push({ name: "smaa", options: postprocess.smaa === true ? {} : postprocess.smaa });
+  }
   return passes;
 }
 
@@ -329,7 +341,7 @@ export function createRendererPostprocessPlanDiagnostics(
 function canFuseLdrPostprocessPlan(sourceTargetFormat: RendererPostprocessTargetFormat, passes: readonly RendererPostProcessPassPlan[], nativePostprocess: boolean): boolean {
   return passes.length > 0
     && (sourceTargetFormat === "rgba8" || passes[0]?.name === "tone-mapping" || (nativePostprocess && passes[0]?.name === "bloom" && passes[1]?.name === "tone-mapping"))
-    && passes.every((pass) => pass.name === "bloom" || pass.name === "tone-mapping" || pass.name === "color-grade" || pass.name === "depth-of-field" || pass.name === "motion-blur" || pass.name === "ssao" || pass.name === "ssr" || pass.name === "taa" || pass.name === "outline" || pass.name === "fxaa")
+    && passes.every((pass) => pass.name === "bloom" || pass.name === "tone-mapping" || pass.name === "color-grade" || pass.name === "depth-of-field" || pass.name === "motion-blur" || pass.name === "ssao" || pass.name === "ssr" || pass.name === "taa" || pass.name === "outline" || pass.name === "fxaa" || pass.name === "smaa")
     && passes.every((pass, index) => {
       const previousRank = index === 0 ? -1 : ldrFusionPassRank(passes[index - 1]!.name);
       return ldrFusionPassRank(pass.name) >= previousRank;
@@ -346,7 +358,7 @@ function ldrFusionPassRank(name: RendererPostProcessPassName): number {
   if (name === "ssr") return 5;
   if (name === "taa") return 6;
   if (name === "outline") return 7;
-  if (name === "fxaa") return 8;
+  if (name === "fxaa" || name === "smaa") return 8;
   return Number.POSITIVE_INFINITY;
 }
 
