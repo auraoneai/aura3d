@@ -287,7 +287,9 @@ describe("T3.9 live assertion", () => {
     expect(effective).toBeLessThanOrEqual(300);
   });
 
-  it("the real repo has zero enforced arch-gate findings", { timeout: 120_000 }, async () => {
+  // The full-repo scan alone takes ~130 s on a loaded workstation (it parses every package source and import graph),
+  // so the budget covers the scan rather than racing it; a real finding still fails the assertion below.
+  it("the real repo has zero enforced arch-gate findings", { timeout: 600_000 }, async () => {
     const { runGates } = await import("../../../tools/arch-gates/index");
     const report = runGates(REPO);
     const enforced = Object.values(report.rules)
