@@ -33,6 +33,12 @@ export interface WeightedTransparencyBindings {
   readonly depth: TextureBinding;
   readonly depthOrigin: readonly [number, number];
   readonly reversedDepth: 0 | 1;
+  /**
+   * Uniform factor applied to every accumulation weight: 1 for a group bounded
+   * by 1024 fragments per pixel, else 1024 / bound (floored at 2^-12). It
+   * cancels in the composite and keeps the half-float sums finite.
+   */
+  readonly weightScale?: number;
 }
 
 export interface WeightedTransparencyRequest<T> {
@@ -46,6 +52,12 @@ export interface WeightedTransparencyRequest<T> {
   /** Resolved, sampleable opaque depth from the same view and attachment size. */
   readonly opaqueDepth: Texture | null;
   readonly depthConvention: WeightedTransparencyDepth;
+  /**
+   * Sample count of `sceneTarget`. A multisampled scene target is supported:
+   * the accumulation targets are single-sample, `opaqueDepth` must be the
+   * resolved single-sample depth of the same view (the renderer passes its
+   * scene depth copy), and the composite writes every sample of a pixel.
+   */
   readonly sampleCount: number;
   /** Conservative upper bound on fragments reaching one pixel across the group.
    * The total submitted primitive count is a safe (though loose) bound for
@@ -105,6 +117,19 @@ export function weightedTransparencyIneligibility(
   const compare = state.depthCompareV2 ?? state.depthCompare;
   if (options.depthConvention === "logarithmic" || compare !== (options.depthConvention === "reversed" ? "greater-equal" : "less-equal")) return "depth comparison is incompatible with weighted transparency";
   return undefined;
+}
+
+/**
+ * The accumulation weight factor for a group whose conservative per-pixel
+ * fragment bound is `maxFragmentsPerPixel`: 1 up to 1024 fragments, else
+ * 1024 / bound, floored at 2^-12. Because the composite divides the weighted
+ * colour sum by the weighted alpha sum, a uniform factor does not change the
+ * result; it only keeps RGBA16F accumulation finite (an actual pixel would need
+ * more than 8 million layers at the radiance clamp to overflow at the floor).
+ */
+export function weightedTransparencyWeightScale(maxFragmentsPerPixel: number): number {
+  if (!(maxFragmentsPerPixel > 1024)) return 1;
+  return Math.max(1024 / maxFragmentsPerPixel, 2 ** -12);
 }
 
 /** Deliberately bounded weight: standard depth 0 is near, 1 is far. */
@@ -275,7 +300,8 @@ export class WeightedTransparency {
         this.setView({ x: 0, y: 0, width: request.width, height: request.height, scissor: null });
         this.drawFullscreen(this.clearPipeline!, new Map([["u_clear", phase === "accumulation" ? [0, 0, 0, 0] : [1, 1, 1, 1]]]));
         this.setView(view);
-        request.drawWeighted(phase, request.items, { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0], reversedDepth: request.depthConvention === "reversed" ? 1 : 0 });
+        request.drawWeighted(phase, request.items, { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0],
+          reversedDepth: request.depthConvention === "reversed" ? 1 : 0, weightScale: weightedTransparencyWeightScale(request.maxFragmentsPerPixel) });
         if (device.getRenderTarget!() !== target) throw new Error("Weighted draw callback changed the render target.");
       }
       device.setRenderTarget(request.sceneTarget);
@@ -408,9 +434,6 @@ function fallbackReason<T>(request: WeightedTransparencyRequest<T>, device: Rend
   if (!device.getRenderTarget || !device.setViewport || !device.setScissor || !device.setScissorTest) return "device cannot preserve target and view state";
   if (previous !== request.sceneTarget) return "scene target is not currently bound";
   if (request.sceneTarget && (request.sceneTarget.disposed || request.sceneTarget.width !== request.width || request.sceneTarget.height !== request.height)) return "scene target dimensions or lifetime do not match";
-  if (request.sampleCount !== 1 || (request.sceneTarget?.sampleCount ?? 1) !== 1) return "multisampled weighted transparency is unsupported";
-  if (request.maxFragmentsPerPixel > 1024) return "weighted transparency fragment bound exceeds 1024";
-  if (request.depthConvention === "logarithmic") return "logarithmic depth requires a compatible weighted shader";
   if (!request.opaqueDepth || request.opaqueDepth.disposed || request.opaqueDepth.format !== "depth24" || request.opaqueDepth.dimension !== "2d" || request.opaqueDepth.width !== request.width || request.opaqueDepth.height !== request.height) return "matching sampleable opaque depth is required";
   if (request.support?.floatBlend !== true || request.support?.depthTexture !== true || request.support?.shaderVariants !== true) return "weighted blending, depth sampling, or shader variants unavailable";
   if (request.ineligibleReason) return request.ineligibleReason;

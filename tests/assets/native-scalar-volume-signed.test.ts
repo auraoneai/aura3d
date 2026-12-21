@@ -62,10 +62,18 @@ describe("signed typed scalar-volume NRRD", () => {
     expect(() => asset.data).toThrow(/SCALAR_VOLUME_DISPOSED/);
   });
 
-  it("continues to reject scalar formats whose values may lose precision in the renderer", async () => {
+  it("converts int32, uint32 and float64 samples to float32 with a range check and reports any rounding", async () => {
     const volume = await parseNRRD(raw("int8", [-128, -3, -1, 0, 1, 3, 64, 127]));
-    expect(() => inspectScalarVolume({ ...volume, samples: new Int32Array(8) })).toThrow(/SCALAR_VOLUME_UNSUPPORTED_TYPE/);
-    expect(() => inspectScalarVolume({ ...volume, samples: new Uint32Array(8) })).toThrow(/SCALAR_VOLUME_UNSUPPORTED_TYPE/);
-    expect(() => inspectScalarVolume({ ...volume, samples: new Float64Array(8) })).toThrow(/SCALAR_VOLUME_UNSUPPORTED_TYPE/);
+    const exact = inspectScalarVolume({ ...volume, samples: Int32Array.of(-16777216, -3, -1, 0, 1, 3, 64, 16777216) });
+    expect(exact.data).toBeInstanceOf(Float32Array);
+    expect([...exact.data]).toEqual([-16777216, -3, -1, 0, 1, 3, 64, 16777216]);
+    expect(exact.diagnostics).toContainEqual({ code: "SCALAR_VOLUME_CONVERTED", message: "int32 samples were converted to float32 exactly" });
+    const rounded = inspectScalarVolume({ ...volume, samples: Uint32Array.of(0, 1, 2, 3, 4, 5, 6, 4294967295) });
+    expect(rounded.data[7]).toBe(4294967296);
+    expect(rounded.diagnostics.map((d) => d.code)).toContain("SCALAR_VOLUME_ROUNDED");
+    const doubles = inspectScalarVolume({ ...volume, samples: Float64Array.of(0.1, -2.5, 3e38, -3e38, 1e-3, 0, 1, 2) });
+    expect(doubles.data[0]).toBe(Math.fround(0.1));
+    expect(doubles.diagnostics.find((d) => d.code === "SCALAR_VOLUME_ROUNDED")?.message).toMatch(/float64.*max relative error/);
+    expect(() => inspectScalarVolume({ ...volume, samples: Float64Array.of(1e39, 0, 0, 0, 0, 0, 0, 0) })).toThrow(/SCALAR_VOLUME_RANGE.*outside the float32 range/);
   });
 });

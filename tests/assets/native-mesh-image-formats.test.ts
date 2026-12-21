@@ -170,10 +170,12 @@ describe("native image format sources", () => {
     expect(sixteen.levels[0]!.encoding).toBe("rgba16"); expect(rgba(sixteen)).toEqual([0x1234,0xabcd,0,65535]);
   });
 
-  it("requires declared capabilities for ETC and accounts for whole PVRTC blocks", async () => {
+  it("CPU-decodes undeclared ETC, retains declared ETC with a fallback and accounts for whole PVRTC blocks", async () => {
     const etc = pvr(new Uint8Array(8), { format: 6 });
-    await expect(parseImageFormat(etc, "pvr")).rejects.toMatchObject(error("codec-unavailable"));
-    expect((await parseImageFormat(etc, "pvr", { gpuFormats: ["etc1"] })).levels[0]!.encoding).toBe("etc1");
+    expect((await parseImageFormat(etc, "pvr")).levels[0]!.encoding).toBe("rgba8");
+    const declared = (await parseImageFormat(etc, "pvr", { gpuFormats: ["etc1"] })).levels[0]!;
+    expect(declared.encoding).toBe("etc1");
+    expect(declared.fallback).toHaveLength(4);
     const pvrtc = pvr(new Uint8Array(48), { width: 17, height: 8, format: 0 });
     expect((await parseImageFormat(pvrtc, "pvr", { gpuFormats: ["pvrtc1-2-rgb"] })).levels[0]!.data.length).toBe(48);
     await expect(parseImageFormat(pvrtc.subarray(0, pvrtc.length - 1), "pvr", { gpuFormats: ["pvrtc1-2-rgb"] })).rejects.toMatchObject(error("malformed"));
@@ -341,8 +343,10 @@ describe("native container subresources and typed texture creation", () => {
         expect(levels.map((m) => m.data.byteLength)).toEqual([32, 32, 32]);
         expect(levels.map((m) => m.data[31])).toEqual([face, face + 6, face + 12]);
       });
-      expect(() => texture.fromNativeImage(image)).toThrow(/not uploadable/);
-      await expect(parseImageFormat(file, "pvr")).rejects.toThrow(/transcoder/);
+      // PVRTC1 is now uploadable (native where the device has it, the CPU decode elsewhere) and CPU-decodable.
+      const cube = texture.fromNativeImage(image);
+      try { expect([cube.texture.format, cube.texture.dimension]).toEqual(["pvrtc-4bpp-rgba-unorm", "cube"]); } finally { cube.dispose(); }
+      expect((await parseImageFormat(file, "pvr")).levels[0]!.encoding).toBe("rgba8");
     }
   });
 

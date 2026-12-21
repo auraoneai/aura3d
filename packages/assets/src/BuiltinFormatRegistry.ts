@@ -37,6 +37,7 @@ const MODULES: Readonly<Record<string, () => FactoryModule>> = {
   fbx: () => import("./builtin-formats/fbx.js"),
   usd: () => import("./builtin-formats/usd.js"),
   collada: () => import("./builtin-formats/collada.js"),
+  rhino: () => import("./builtin-formats/rhino.js"),
   model3mf: () => import("./builtin-formats/model3mf.js"),
   amf: legacy, legacy3ds: legacy, vrml: legacy, ldraw: legacy, kmz: legacy,
   ply: mesh, stl: mesh,
@@ -47,7 +48,7 @@ const MODULES: Readonly<Record<string, () => FactoryModule>> = {
 };
 
 /** The `type` of each real loader, so a configured loader of the same type may still replace it. */
-const LOADER_TYPES: Readonly<Record<string, string>> = { model3mf: "3mf", legacy3ds: "3ds" };
+const LOADER_TYPES: Readonly<Record<string, string>> = { model3mf: "3mf", legacy3ds: "3ds", rhino: "3dm" };
 
 /** Stands in for a format's loader until a file of that format is requested. */
 class OnDemandFormatLoader implements AssetLoader<GLTFAsset> {
@@ -103,7 +104,7 @@ function resolveLimits(overrides: Partial<BuiltinFormatLimits> = {}): BuiltinFor
 
 /**
  * Create a registry holding glTF and every model format Aura3D parses itself:
- * OBJ, FBX, USD, COLLADA, 3MF, AMF, 3DS, VRML, LDraw, KMZ, PLY, STL, VOX,
+ * OBJ, FBX, USD, COLLADA, Rhino 3DM, 3MF, AMF, 3DS, VRML, LDraw, KMZ, PLY, STL, VOX,
  * PCD, PDB, VTK, XYZ, G-code, MD2 and SVG. Registering a format imports no
  * parser: each parser module is fetched the first time a file of its format
  * is loaded, so an application that loads only glTF downloads none of them.

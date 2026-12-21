@@ -78,6 +78,20 @@ describe("scalar volume WebGL2 host", () => {
     expect(h.invalidate).toHaveBeenCalledOnce();
   });
 
+  it("draws into a 4x multisampled target, sampling the single-sample depth copy resolved on the target switch", () => {
+    const h = harness();
+    (h.target as { sampleCount: number }).sampleCount = 4;
+    drawScalarVolumeOnWebGL2(h.context, h.record, h.frame);
+    expect(h.draw).toHaveBeenCalledWith(expect.objectContaining({ sceneDepth: h.copyDepthHandle }));
+    // A multisampled copy (or another sample count) cannot be sampled as a 2D depth texture: refused.
+    for (const [key, value] of [["copy", 4], ["target", 8]] as const) {
+      const r = harness();
+      (r[key] as { sampleCount: number }).sampleCount = value;
+      expect(() => drawScalarVolumeOnWebGL2(r.context, r.record, r.frame)).toThrow(/depth copy/i);
+      expect(r.draw).not.toHaveBeenCalled();
+    }
+  });
+
   it("rejects missing, foreign, stale, aliased and incorrectly sized depth copies before drawing", () => {
     for (const mutate of [
       (h: ReturnType<typeof harness>) => h.context.blackboard.delete(FRAME_RESOURCES.sceneDepthCopy),

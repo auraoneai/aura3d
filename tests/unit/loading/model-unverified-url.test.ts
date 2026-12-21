@@ -144,9 +144,12 @@ describe("model.unverifiedUrl", () => {
     expect(eligibility.inlineModelCount).toBe(1);
   });
 
-  test("app diagnostics name the model and the skipped check, and list its provenance", () => {
+  test("app diagnostics name the model and the skipped check, and list its provenance", async () => {
     const ref = model.unverifiedUrl("https://cdn.example.com/robot.glb");
     const app = createAuraApp(null, { scene: scene().add(model(ref, { name: "hero robot" })) });
+    // Since 6.1.3 createAuraApp returns a facade that mounts the core app asynchronously; diagnostics are complete
+    // once it has mounted.
+    await app.ready();
     const diagnostics = app.diagnostics();
     const warnings = diagnostics.warnings.join("\n");
 

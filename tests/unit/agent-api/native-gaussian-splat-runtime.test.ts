@@ -190,7 +190,9 @@ describe("root Gaussian splat compilation", () => {
     Object.defineProperty(gpuDevice, "kind", { value: "webgpu" });
     Object.defineProperty(gpuDevice, "nativeGpuDevice", { value: { queue: {} } });
     const onGpu = await compileScene(snapshot, context(gpuDevice, createAuraRuntimeNodeRegistry(snapshot)));
-    // The sorter module (@aura3d/rendering/webgpu) loads lazily; a cold import can exceed waitFor's 1 s default.
+    // The sorter module (@aura3d/rendering/webgpu) loads lazily through a dynamic import of the WebGPU barrel. A cold
+    // import can exceed vi.waitFor's 1 s default on a loaded machine: load it up front and allow a longer wait.
+    await import("@aura3d/rendering/webgpu");
     await vi.waitFor(() => expect(asRuntimeImpl(onGpu)!.splatSortStatus[0]!.status.fallbackReason).toBeTruthy(), { timeout: 15_000 });
     const status = asRuntimeImpl(onGpu)!.splatSortStatus[0]!.status;
     expect(status.requested).toBe(true);

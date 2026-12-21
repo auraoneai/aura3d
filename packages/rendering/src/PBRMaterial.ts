@@ -1,3 +1,4 @@
+import { uvSetShaderAttribute } from "./VertexFormat";
 import { characterSurfaceParameters, type CharacterSurface } from "./materials/CharacterSurface";
 import type { MaterialFeatureContext } from "./contracts/materialLobes";
 import { Material, type MaterialUniformDescriptor, type RenderState } from "./Material";
@@ -53,12 +54,12 @@ export function pbrDetailAttributes(options: PBRSurfaceDetailOptions): string[] 
   const coords = new Set<number>();
   if (options.diffuseRoughnessTexture?.texture) coords.add(options.diffuseRoughnessTextureTexCoord ?? 0);
   if (options.bumpTexture?.texture) coords.add(options.bumpTextureTexCoord ?? 0);
-  return [...coords].sort().map(coord => coord ? `a_uv${coord}` : "a_uv");
+  return [...new Set([...coords].sort().map(uvSetShaderAttribute))];
 }
 
 function detailTexCoord(value: number | undefined, label: string): number {
-  if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 3)) {
-    throw new RangeError(`PBR ${label} texture texCoord must be in [0, 3]`);
+  if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 7)) {
+    throw new RangeError(`PBR ${label} texture texCoord must be in [0, 7]`);
   }
   return value ?? 0;
 }

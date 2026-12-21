@@ -2,7 +2,7 @@
 // with `embeddedLights: true`. Kept apart from the authored `lights.*` path: these lights belong to the model and follow
 // its transform, its animation and its visibility.
 
-import { DirectionalLight, PointLight, SpotLight, type Light } from "@aura3d/scene";
+import { DirectionalLight, PointLight, RectAreaLight, SpotLight, type Light } from "@aura3d/scene";
 import type { AuraModelNode } from "../nodes/types.js";
 import type { CollectedLight } from "@aura3d/rendering";
 
@@ -47,7 +47,8 @@ function uniformScale(m: ArrayLike<number>): number {
  * The lights of one loaded model, in world space, for this frame.
  *
  * `modelMatrix` is the matrix the model is drawn with (placement, fit and parents), so a light moves, turns and scales
- * with its model. Per the specification a light shines down its node's local -z axis, a spot cone is measured from that
+ * with its model. Per the specification a light shines down its node's local -z axis (a rect area light, from the
+ * `extras.a3d_rect_area` convention, also spans the node's local x and y by its width and height), a spot cone is measured from that
  * axis, and a point or spot light without `range` reaches to infinity (range 0 here). A range and a position scale with
  * the model; an intensity does not. A hidden light node, or one under a hidden node, is skipped. Shadows are selected by source indices.
  *
@@ -69,16 +70,25 @@ export function collectEmbeddedModelLights(
     const scale = uniformScale(matrix);
     for (const light of lights) {
       if (hidden(light)) continue;
-      const kind = light instanceof DirectionalLight ? "directional" : light instanceof SpotLight ? "spot" : light instanceof PointLight ? "point" : undefined;
+      const kind = light instanceof DirectionalLight ? "directional" : light instanceof SpotLight ? "spot" : light instanceof PointLight ? "point"
+        : light instanceof RectAreaLight ? "rect-area" : undefined;
       if (!kind) continue;
       const local = light.transform.worldMatrix as ArrayLike<number>;
       const position = transformPoint(matrix, local[12]!, local[13]!, local[14]!);
       const localForward = transformDirection(local, 0, 0, -1);
       const direction = transformDirection(matrix, localForward[0], localForward[1], localForward[2]);
       const authoredRange = light.userData.gltfLightRange;
-      const range = light instanceof PointLight || light instanceof SpotLight
+      const range = light instanceof PointLight || light instanceof SpotLight || light instanceof RectAreaLight
         ? (typeof authoredRange === "number" && authoredRange > 0 ? authoredRange * scale : 0)
         : 0;
+      // A rect area light spans its node's local x (width) and y (height), scaled with the model.
+      const rect = light instanceof RectAreaLight ? {
+        right: transformDirection(matrix, ...transformDirection(local, 1, 0, 0)),
+        up: transformDirection(matrix, ...transformDirection(local, 0, 1, 0)),
+        width: light.width * scale * Math.hypot(local[0]!, local[1]!, local[2]!),
+        height: light.height * scale * Math.hypot(local[4]!, local[5]!, local[6]!),
+        ...(light.twoSided ? { twoSided: true } : {})
+      } : {};
       collected.push({
         kind,
         color: colorOf(light),
@@ -86,6 +96,7 @@ export function collectEmbeddedModelLights(
         position,
         direction,
         range,
+        ...rect,
         spotAngle: light instanceof SpotLight ? light.angle : 0,
         penumbra: light instanceof SpotLight ? light.penumbra : 0,
         castsShadow: shadows?.some((selector) => selector.light === light.userData.gltfLightIndex &&

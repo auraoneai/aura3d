@@ -1,0 +1,18 @@
+{
+  "colour-cube.usda": {
+    "sha256": "fd29ddce211ff13b5771a493af91082524133ddaf810cb4c4e99e4dbc8db1c87",
+    "bytes": 2012
+  },
+  "colour-cube.usdc": {
+    "sha256": "0bbcff8dbdb29a9fc733a9d62d0f21c0fc2f7016265f0c40054b873b033e8309",
+    "bytes": 2362
+  },
+  "crate-values.usda": {
+    "sha256": "3b07d21804062505604a0a9d4462b9feb0c3f2ce54645d096508b53d543f9617",
+    "bytes": 929
+  },
+  "crate-values.usdc": {
+    "sha256": "f3c00067d351b53c929242de632d23aa16a856b4029c71abb264a8aeb696aa56",
+    "bytes": 1749
+  }
+}

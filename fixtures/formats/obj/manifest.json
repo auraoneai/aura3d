@@ -1,0 +1,18 @@
+{
+  "colour-quad.obj": {
+    "sha256": "5638bc05f1a84f3f15361e77a4b6c5e5f65fb3945e894d65453e9fb7d3e2d930",
+    "bytes": 331
+  },
+  "folded-alpha.obj": {
+    "sha256": "a3b139123cba3b75b181210b93ae55a78283546b377aedf2e644e286d9c475a9",
+    "bytes": 328
+  },
+  "checker.mtl": {
+    "sha256": "65fca2ba9ac9b441e67ce241cb958f2d1fcdaeb54011635c349852ebccdedb76",
+    "bytes": 49
+  },
+  "checker.png": {
+    "sha256": "b9ef8cd2774316bd4ee866c805a451159486794d830df00df4314ff45701aa17",
+    "bytes": 81
+  }
+}

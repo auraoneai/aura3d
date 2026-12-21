@@ -47,6 +47,52 @@ export function isCustomAttributeSemantic(semantic: VertexAttributeSemantic): se
 }
 
 /**
+ * Texture coordinate streams. Sets 0..3 are `a_uv` (location 2), `a_uv1` (7), `a_uv2` (13) and `a_uv3` (15); set
+ * n + 4 is packed into the `.zw` half of stream n, which then carries four components (`[u_n, v_n, u_n+4, v_n+4]`).
+ * Eight sets therefore take the same four locations as four, so instancing, eight-influence skinning, tangents and
+ * vertex colours keep their slots. A vec2 shader input reading a four-component stream sees set n unchanged.
+ */
+export const UV_STREAM_SEMANTICS = ["uv", "uv1", "uv2", "uv3"] as const;
+export type UvStreamSemantic = typeof UV_STREAM_SEMANTICS[number];
+/** Number of texture coordinate sets a vertex format can carry in its four UV streams. */
+export const MAX_UV_SETS = 8;
+
+/** The stream and half that carry texture coordinate set `set` (0..7). */
+export function uvSetStream(set: number): { readonly semantic: UvStreamSemantic; readonly half: "xy" | "zw"; readonly components: 2 | 4 } {
+  if (!Number.isInteger(set) || set < 0 || set >= MAX_UV_SETS) throw new RangeError(`UV set ${set} is outside 0..${MAX_UV_SETS - 1}`);
+  return { semantic: UV_STREAM_SEMANTICS[set % 4]!, half: set >= 4 ? "zw" : "xy", components: set >= 4 ? 4 : 2 };
+}
+
+/** Shader input that carries UV set `set`: `a_uv`, `a_uv1`, `a_uv2` or `a_uv3` (sets 4..7 share set - 4's input). */
+export function uvSetShaderAttribute(set: number): string {
+  const stream = set % 4;
+  return stream ? `a_uv${stream}` : "a_uv";
+}
+
+/** True when `format` carries texture coordinate set `set` as floating-point data. */
+export function vertexFormatHasUvSet(format: { readonly attributes: readonly VertexAttribute[] }, set: number): boolean {
+  if (!Number.isInteger(set) || set < 0 || set >= MAX_UV_SETS) return false;
+  const stream = uvSetStream(set);
+  return format.attributes.some((attribute) => attribute.semantic === stream.semantic && !attribute.integer && attribute.components >= stream.components);
+}
+
+/** `a_uv4`..`a_uv7` name the packed upper halves; returns the set, or undefined for any other name. */
+export function packedUvSetFromShaderName(name: string): number | undefined {
+  const match = /^a_uv([4-7])$/.exec(name);
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * Shader-name presence test that also answers the packed sets: `a_uv5` is present when the `uv1` stream has four
+ * components. Every other name matches a declared semantic or shader name.
+ */
+export function vertexFormatHasShaderAttribute(format: { readonly attributes: readonly VertexAttribute[] }, name: string): boolean {
+  const packed = packedUvSetFromShaderName(name);
+  if (packed !== undefined) return vertexFormatHasUvSet(format, packed);
+  return format.attributes.some((attribute) => attribute.semantic === name || attribute.shaderName === name || `a_${attribute.semantic}` === name);
+}
+
+/**
  * Stable legacy preferences followed by every unoccupied location. CPU geometry
  * can supply a provisional capacity. At draw time the device limit is authoritative.
  */

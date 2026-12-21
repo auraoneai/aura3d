@@ -4,19 +4,25 @@ import { applyUltraHDRGainMap, decodeUltraHDR, type UltraHDRGainMap } from "./Ul
 import { mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest } from "../AssetLoader";
 import type { LoadContext } from "../LoadContext";
 import { fetchBytes, type AssetTransportTracker } from "../LoaderFetch";
+import { decodeEtc, decodePvrtc } from "./BlockDecoders";
 
 export { createAssetTransportTracker } from "../LoaderFetch";
 export type { AssetTransportTracker } from "../LoaderFetch";
 
 /** Texture containers are identified explicitly; recognition is not a decoder guarantee. */
 export type NativeImageFormat = "dds" | "pvr" | "ktx1" | "tga" | "tiff" | "jxl" | "ultrahdr";
-export type NativeBlockFormat = "bc1" | "bc1-rgb" | "bc2" | "bc3" | "bc4" | "bc5" | "pvrtc1-2-rgb" | "pvrtc1-2-rgba" | "pvrtc1-4-rgb" | "pvrtc1-4-rgba" | "etc1" | "etc2-rgb" | "etc2-rgba";
+export type NativeBlockFormat = "bc1" | "bc1-rgb" | "bc2" | "bc3" | "bc4" | "bc5" | "pvrtc1-2-rgb" | "pvrtc1-2-rgba" | "pvrtc1-4-rgb" | "pvrtc1-4-rgba" | "etc1" | "etc2-rgb" | "etc2-rgba1" | "etc2-rgba";
 export interface NativeImageLevel {
   readonly width: number;
   readonly height: number;
   /** Uncompressed levels contain interleaved RGBA pixels. Compressed levels retain encoded blocks. */
   readonly data: Uint8Array | Uint16Array | Float32Array;
   readonly encoding: "rgba8" | "rgba16" | "rgba16f" | "rgba32f" | NativeBlockFormat;
+  /**
+   * For a retained compressed level: the same texels CPU-decoded to straight RGBA8, rows top first, so a device that
+   * lacks the compressed format (or a texture budget downscale) can upload them instead. Absent for uncompressed levels.
+   */
+  readonly fallback?: Uint8Array;
 }
 export interface NativeImageAsset {
   readonly format: NativeImageFormat;
@@ -29,6 +35,13 @@ export interface NativeImageAsset {
     readonly face: "px" | "nx" | "py" | "ny" | "pz" | "nz";
     readonly levels: readonly NativeImageLevel[];
   }[];
+  /**
+   * PVR v3 texture arrays (surfaces > 1): each mip level's `data` holds every layer back to back (layer-major, like a
+   * WebGL/WebGPU 2d-array upload). Volumes (depth > 1) are reported as `depth`, with each level's `data` holding its
+   * slices back to back. Both are absent for ordinary 2D images and cubes.
+   */
+  readonly layers?: number;
+  readonly depth?: number;
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
 }
@@ -121,6 +134,8 @@ const NATIVE_TO_RENDERING_BLOCK_FORMAT: Readonly<Record<NativeBlockFormat, Textu
   "pvrtc1-4-rgba": "pvrtc-4bpp-rgba-unorm",
   etc1: "etc2-rgb8unorm",
   "etc2-rgb": "etc2-rgb8unorm",
+  // Same 8-byte block footprint; no renderer upload format, so it is always CPU-decoded.
+  "etc2-rgba1": "etc2-rgb8unorm",
   "etc2-rgba": "etc2-rgba8unorm"
 };
 function blockSize(format: NativeBlockFormat, width: number, height: number): number {
@@ -166,14 +181,36 @@ function decompressBC(format: NativeBlockFormat, bytes: Uint8Array, width: numbe
   }
   return out;
 }
-function encodedLevel(format: NativeBlockFormat, bytes: Uint8Array, width: number, height: number, options: NativeImageOptions, diagnostics: string[]): NativeImageLevel {
-  if (options.gpuFormats?.includes(format)) {
-    if (format === "bc1-rgb") diagnostics.push("bc1-rgb can use texture.fromNativeImage, with an opaque RGBA8 fallback where required");
-    return { width, height, encoding: format, data: bytes.slice() };
+/** CPU decode of any supported block format to straight RGBA8, or undefined when there is no CPU decoder. */
+function decodeBlocks(format: NativeBlockFormat, bytes: Uint8Array, width: number, height: number): Uint8Array | undefined {
+  if (["bc1", "bc1-rgb", "bc2", "bc3", "bc4", "bc5"].includes(format)) return decompressBC(format, bytes, width, height);
+  if (format === "etc1" || format === "etc2-rgb" || format === "etc2-rgba1" || format === "etc2-rgba") return decodeEtc(format, bytes, width, height);
+  if (format.startsWith("pvrtc1-")) {
+    const rgba = decodePvrtc(bytes, width, height, format.startsWith("pvrtc1-2"));
+    if (format.endsWith("-rgb")) for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
+    return rgba;
   }
-  if (["bc1", "bc1-rgb", "bc2", "bc3", "bc4", "bc5"].includes(format)) {
+  return undefined;
+}
+/** Formats a renderer can upload natively; etc2-rgba1 has no renderer format and is always decoded. */
+const GPU_UPLOADABLE = new Set<NativeBlockFormat>(["bc1", "bc1-rgb", "bc2", "bc3", "bc4", "bc5", "pvrtc1-2-rgb", "pvrtc1-2-rgba", "pvrtc1-4-rgb", "pvrtc1-4-rgba", "etc1", "etc2-rgb", "etc2-rgba"]);
+function encodedLevel(format: NativeBlockFormat, bytes: Uint8Array, width: number, height: number, options: NativeImageOptions, diagnostics: string[]): NativeImageLevel {
+  if (options.gpuFormats?.includes(format) && GPU_UPLOADABLE.has(format)) {
+    if (format === "bc1-rgb") diagnostics.push("bc1-rgb can use texture.fromNativeImage, with an opaque RGBA8 fallback where required");
+    // Keep the blocks for a native upload and the CPU decode for devices that lack the format. PVRTC1 blocks
+    // outside power-of-two block grids have no defined decode; they keep only the native representation.
+    let fallback: Uint8Array | undefined;
+    try { fallback = decodeBlocks(format, bytes, width, height); }
+    catch (error) {
+      if (!format.startsWith("pvrtc1-")) throw error;
+      diagnostics.push(`${format} ${width}x${height} has no CPU fallback (PVRTC1 requires power-of-two block counts)`);
+    }
+    return { width, height, encoding: format, data: bytes.slice(), ...(fallback ? { fallback } : {}) };
+  }
+  const decoded = decodeBlocks(format, bytes, width, height);
+  if (decoded) {
     diagnostics.push(`${format} decoded to RGBA8 because GPU support was not declared`);
-    return { width, height, encoding: "rgba8", data: decompressBC(format, bytes, width, height) };
+    return { width, height, encoding: "rgba8", data: decoded };
   }
   throw new NativeImageError("codec-unavailable", `${format} requires a GPU format or a transcoder`);
 }
@@ -291,6 +328,62 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   }
   return containerImage(output("dds", width, height, levels, { mipLevels: count, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics), faces, true);
 }
+const PVR_METADATA_FOURCC = 0x03525650;
+interface PvrMetadata { readonly flipX: boolean; readonly flipY: boolean; readonly flipZ: boolean; readonly faceOrder?: readonly number[]; readonly ignored: readonly number[] }
+/**
+ * PVR v3 metadata blocks (FourCC, key, size, data). Applied: orientation (key 3: x/y/z bytes, 1 = left / up / out,
+ * so rows stored bottom first are flipped to Aura's top-first order) and cube face order (key 2, e.g. "XxYyZz").
+ * Padding (key 5) carries nothing. Other keys (texture atlas, bump map, border) do not change how a 2D image samples
+ * and are reported. Malformed block framing is rejected.
+ */
+function parsePvrMetadata(bytes: Uint8Array, start: number, length: number): PvrMetadata {
+  const d = view(bytes);
+  let at = start, flipX = false, flipY = false, flipZ = false;
+  let faceOrder: number[] | undefined;
+  const ignored: number[] = [];
+  while (at < start + length) {
+    if (at + 12 > start + length) throw new NativeImageError("malformed", "PVR metadata block header is truncated");
+    const fourcc = d.getUint32(at, true), key = d.getUint32(at + 4, true), size = d.getUint32(at + 8, true);
+    at += 12;
+    if (size > start + length - at) throw new NativeImageError("malformed", "PVR metadata block exceeds the metadata size");
+    if (fourcc === PVR_METADATA_FOURCC && key === 3) {
+      if (size !== 3) throw new NativeImageError("malformed", "PVR orientation metadata must be 3 bytes");
+      if ([0, 1, 2].some((i) => bytes[at + i]! > 1)) throw new NativeImageError("malformed", "PVR orientation values must be 0 or 1");
+      flipX = bytes[at] === 1; flipY = bytes[at + 1] === 1; flipZ = bytes[at + 2] === 1;
+    } else if (fourcc === PVR_METADATA_FOURCC && key === 2) {
+      const order = new TextDecoder().decode(bytes.subarray(at, at + size)).replace(/\0+$/, "");
+      const slots = "XxYyZz";
+      const mapped = [...order].map((c) => slots.indexOf(c));
+      if (mapped.length !== 6 || mapped.some((i) => i < 0) || new Set(mapped).size !== 6) throw new NativeImageError("malformed", `PVR cube face order "${order}" is invalid`);
+      faceOrder = mapped;
+    } else if (!(fourcc === PVR_METADATA_FOURCC && key === 5)) ignored.push(key);
+    at += size;
+  }
+  return { flipX, flipY, flipZ, ...(faceOrder ? { faceOrder } : {}), ignored };
+}
+/** Flip one level's pixel rows (and columns / slices) in place. */
+function flipLevelPixels(data: Uint8Array | Uint16Array, width: number, height: number, slices: number, meta: PvrMetadata): void {
+  const row = width * 4;
+  const slice = row * height;
+  const tmp = data.slice(0, Math.max(row, slice));
+  for (let z = 0; z < slices; z++) {
+    const base = z * slice;
+    if (meta.flipY) for (let top = 0, bottom = height - 1; top < bottom; top++, bottom--) {
+      tmp.set(data.subarray(base + top * row, base + top * row + row));
+      data.copyWithin(base + top * row, base + bottom * row, base + bottom * row + row);
+      data.set(tmp.subarray(0, row), base + bottom * row);
+    }
+    if (meta.flipX) for (let y = 0; y < height; y++) for (let l = 0, r = width - 1; l < r; l++, r--) for (let c = 0; c < 4; c++) {
+      const a = base + y * row + l * 4 + c, b = base + y * row + r * 4 + c;
+      const v = data[a]!; data[a] = data[b]!; data[b] = v;
+    }
+  }
+  if (meta.flipZ) for (let f = 0, b = slices - 1; f < b; f++, b--) {
+    tmp.set(data.subarray(f * slice, f * slice + slice));
+    data.copyWithin(f * slice, b * slice, b * slice + slice);
+    data.set(tmp.subarray(0, slice), b * slice);
+  }
+}
 function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 52, "PVR header"); const d = view(bytes);
   const v2 = d.getUint32(0, true) !== 0x03525650;
@@ -303,15 +396,19 @@ function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   if (colorSpaceValue > 1) throw new NativeImageError("unsupported", `PVR color space ${colorSpaceValue} is unsupported`);
   const colorSpace = colorSpaceValue === 1 ? "srgb" : "linear";
   const height = d.getUint32(v2 ? 4 : 24, true), width = d.getUint32(v2 ? 8 : 28, true);
+  const depth = v2 ? 1 : d.getUint32(32, true), surfaces = v2 ? 1 : d.getUint32(36, true);
   const faces = v2 ? d.getUint32(48, true) || 1 : d.getUint32(40, true);
   const count = v2 ? d.getUint32(12, true) + 1 : d.getUint32(44, true), meta = v2 ? 0 : d.getUint32(48, true);
   const flags = v2 ? 0 : d.getUint32(4, true);
   checkSize(width, height, lim); checkMips(width, height, count, lim);
   validateFaces(faces, width, height);
   if (v2 && (legacyFlags & 0x1000) && faces !== 6) throw new NativeImageError("malformed", "Incomplete PVR v2 cube");
-  if (!v2 && (d.getUint32(32, true) !== 1 || d.getUint32(36, true) !== 1)) throw new NativeImageError("unsupported", "PVR arrays and volumes are unsupported");
+  if (!Number.isSafeInteger(depth) || depth < 1 || !Number.isSafeInteger(surfaces) || surfaces < 1) throw new NativeImageError("malformed", "PVR depth and surface counts must be at least 1");
+  if ([depth > 1, surfaces > 1, faces > 1].filter(Boolean).length > 1) throw new NativeImageError("unsupported", "PVR cube arrays, layered volumes and volume cubes have no texture dimension");
+  if (width * height * depth * surfaces * faces * 4 > lim.decoded) throw new NativeImageError("limit", "PVR surfaces exceed the decoded-byte limit");
   let offset = 52 + meta; assertRange(bytes, 52, meta, "PVR metadata");
-  const map: Record<number, NativeBlockFormat> = { 0: "pvrtc1-2-rgb", 1: "pvrtc1-2-rgba", 2: "pvrtc1-4-rgb", 3: "pvrtc1-4-rgba", 6: "etc1", 7: "bc1", 8: "bc2", 9: "bc2", 10: "bc3", 11: "bc3", 12: "bc4", 13: "bc5", 22: "etc2-rgb", 23: "etc2-rgba" };
+  const metadataInfo = meta ? parsePvrMetadata(bytes, 52, meta) : { flipX: false, flipY: false, flipZ: false, ignored: [] as number[] };
+  const map: Record<number, NativeBlockFormat> = { 0: "pvrtc1-2-rgb", 1: "pvrtc1-2-rgba", 2: "pvrtc1-4-rgb", 3: "pvrtc1-4-rgba", 6: "etc1", 7: "bc1", 8: "bc2", 9: "bc2", 10: "bc3", 11: "bc3", 12: "bc4", 13: "bc5", 22: "etc2-rgb", 23: "etc2-rgba", 24: "etc2-rgba1" };
   const compression = hi === 0 ? map[lo] : undefined;
   const channels = Array.from({ length: 4 }, (_, i) => String.fromCharCode((lo >>> (8 * i)) & 255));
   const channelBits = Array.from({ length: 4 }, (_, i) => (hi >>> (8 * i)) & 255);
@@ -320,25 +417,101 @@ function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   const sampleBytes = channelType === 0 ? 1 : channelType === 4 ? 2 : 0;
   if (compression && channelType !== 0) throw new NativeImageError("unsupported", `PVR compressed channel type ${channelType} is unsupported`);
   if (hi !== 0 && (!sampleBytes || nchan < 1 || channelBits.slice(0, nchan).some((n) => n !== sampleBytes * 8) || channelBits.slice(nchan).some(Boolean) || channels.slice(0, nchan).some((x) => !"rgba".includes(x)) || new Set(channels.slice(0, nchan)).size !== nchan)) throw new NativeImageError("unsupported", "Only unsigned-normalized 8/16-bit PVR channels are supported");
-  const levels: NativeImageLevel[] = [], diagnostics: string[] = [];
-  let allocated = meta;
-  for (let i = 0; i < count; i++) for (let face = 0; face < faces; face++) {
-    const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)); const size = compression ? blockSize(compression, w, h) : w * h * nchan * sampleBytes;
-    assertRange(bytes, offset, size, `PVR mip ${i}`);
-    allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
-    if (allocated > lim.decoded) throw new NativeImageError("limit", "PVR levels and metadata exceed allocation limit");
-    if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
-    else {
-      const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
-      for (let p = 0; p < w * h; p++) { data[p * 4 + 3] = sampleBytes === 1 ? 255 : 65535; for (let c = 0; c < nchan; c++) { const source = offset + (p * nchan + c) * sampleBytes; data[p * 4 + "rgba".indexOf(channels[c]!)] = sampleBytes === 1 ? bytes[source]! : d.getUint16(source, true); } }
-      levels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
-    }
-    offset += size;
+  // Premultiplied blocks (DXT2 / DXT4 or the premultiplied flag) cannot be straightened inside the compressed
+  // payload, so they are always CPU-decoded; the consumer straightens the decoded RGBA.
+  if (compression && ((flags & 2) || lo === 8 || lo === 10) && options.gpuFormats?.includes(compression)) {
+    options = { ...options, gpuFormats: options.gpuFormats.filter((f) => f !== compression) };
   }
-  if (meta) diagnostics.push("PVR metadata, including any orientation hints, is not applied");
+  if (compression && depth > 1) {
+    // A compressed volume is decoded slice by slice; renderers have no compressed 3D format.
+    if (options.gpuFormats?.includes(compression)) options = { ...options, gpuFormats: options.gpuFormats.filter((f) => f !== compression) };
+  }
+  const diagnostics: string[] = [];
+  // levels[mip][surface][face] = { level, slices }; slices only for volumes.
+  const perMip: NativeImageLevel[][][] = [];
+  let allocated = meta;
+  for (let i = 0; i < count; i++) {
+    const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), z = Math.max(1, Math.floor(depth / 2 ** i));
+    const mip: NativeImageLevel[][] = [];
+    for (let surface = 0; surface < surfaces; surface++) {
+      const row: NativeImageLevel[] = [];
+      for (let face = 0; face < faces; face++) {
+        const sliceLevels: NativeImageLevel[] = [];
+        for (let slice = 0; slice < z; slice++) {
+          const size = compression ? blockSize(compression, w, h) : w * h * nchan * sampleBytes;
+          assertRange(bytes, offset, size, `PVR mip ${i}`);
+          const retained = compression && options.gpuFormats?.includes(compression) && GPU_UPLOADABLE.has(compression);
+          allocated += retained ? size + w * h * 4 : w * h * 4 * (compression ? 1 : sampleBytes);
+          if (allocated > lim.decoded) throw new NativeImageError("limit", "PVR levels and metadata exceed allocation limit");
+          if (compression) sliceLevels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
+          else {
+            const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
+            for (let p = 0; p < w * h; p++) { data[p * 4 + 3] = sampleBytes === 1 ? 255 : 65535; for (let c = 0; c < nchan; c++) { const source = offset + (p * nchan + c) * sampleBytes; data[p * 4 + "rgba".indexOf(channels[c]!)] = sampleBytes === 1 ? bytes[source]! : d.getUint16(source, true); } }
+            sliceLevels.push({ width: w, height: h, encoding: sampleBytes === 1 ? "rgba8" : "rgba16", data });
+          }
+          offset += size;
+        }
+        row.push(sliceLevels.length === 1 ? sliceLevels[0]! : concatLevels(sliceLevels));
+      }
+      mip.push(row);
+    }
+    perMip.push(mip);
+  }
+  const retainedCompressed = perMip.some((mip) => mip.some((row) => row.some((level) => level.encoding !== "rgba8" && level.encoding !== "rgba16")));
+  const flips = metadataInfo.flipX || metadataInfo.flipY || metadataInfo.flipZ;
+  let uvTransform: { scale: [number, number]; offset: [number, number] } | undefined;
+  if (flips) {
+    if (retainedCompressed) {
+      // Compressed blocks cannot be reordered without re-encoding: express the 2D flip as a UV transform the texture
+      // applies, and keep the decoded fallback in the same (source) orientation. Volumes are always decoded above.
+      uvTransform = { scale: [metadataInfo.flipX ? -1 : 1, metadataInfo.flipY ? -1 : 1], offset: [metadataInfo.flipX ? 1 : 0, metadataInfo.flipY ? 1 : 0] };
+      diagnostics.push("PVR orientation is applied as a UV transform because the compressed blocks are retained");
+    } else {
+      for (const mip of perMip) for (const row of mip) for (const level of row) {
+        const slices = level.data.length / (level.width * level.height * 4);
+        flipLevelPixels(level.data as Uint8Array | Uint16Array, level.width, level.height, slices, metadataInfo);
+      }
+      diagnostics.push(`PVR orientation applied: ${[metadataInfo.flipX && "x", metadataInfo.flipY && "y", metadataInfo.flipZ && "z"].filter(Boolean).join(", ")} flipped to Aura's top-left origin`);
+    }
+  }
+  if (metadataInfo.ignored.length) diagnostics.push(`PVR metadata keys ${metadataInfo.ignored.join(", ")} do not affect 2D sampling and are not applied`);
   if (v2 && d.getUint32(20, true) && ![offset - 52, (offset - 52) / faces].includes(d.getUint32(20, true))) throw new NativeImageError("malformed", "PVR v2 payload length mismatch");
   if ((flags & 2) || (hi === 0 && (lo === 8 || lo === 10))) diagnostics.push("PVR pixels are premultiplied; the consumer must preserve alpha semantics");
-  return containerImage(output("pvr", width, height, levels, { version: v2 ? 2 : 3, mipLevels: count, flags, legacyFlags, channelType, pixelFormat: [lo, hi], metadata: bytes.slice(52, 52 + meta) }, colorSpace, diagnostics), faces);
+  const metadataRecord = {
+    version: v2 ? 2 : 3, mipLevels: count, flags, legacyFlags, channelType, pixelFormat: [lo, hi],
+    // Metadata blocks are interpreted here; texture.fromNativeImage receives the applied result, not raw bytes.
+    metadata: new Uint8Array(0), sourceMetadataBytes: meta,
+    ...(uvTransform ? { uvTransform } : {}),
+    ...(surfaces > 1 ? { surfaces } : {}), ...(depth > 1 ? { depth } : {})
+  };
+  if (surfaces > 1) {
+    const levels = perMip.map((mip) => concatLevels(mip.map((row) => row[0]!)));
+    return { ...output("pvr", width, height, levels, metadataRecord, colorSpace, diagnostics), layers: surfaces };
+  }
+  if (depth > 1) return { ...output("pvr", width, height, perMip.map((mip) => mip[0]![0]!), metadataRecord, colorSpace, diagnostics), depth };
+  // Faces in file order (px nx py ny pz nz unless a face-order block reorders them).
+  const order = metadataInfo.faceOrder ?? [0, 1, 2, 3, 4, 5];
+  const flat: NativeImageLevel[] = [];
+  for (const mip of perMip) {
+    const row = mip[0]!;
+    if (faces === 6) for (let target = 0; target < 6; target++) flat.push(row[order.indexOf(target)]!);
+    else flat.push(...row);
+  }
+  return containerImage(output("pvr", width, height, flat, metadataRecord, colorSpace, diagnostics), faces);
+}
+/** Concatenate equal-size levels (array layers or volume slices) into one level, data back to back. */
+function concatLevels(parts: readonly NativeImageLevel[]): NativeImageLevel {
+  const first = parts[0]!;
+  const length = parts.reduce((sum, part) => sum + part.data.length, 0);
+  const data = new (first.data.constructor as new (n: number) => Uint8Array | Uint16Array | Float32Array)(length);
+  let at = 0;
+  for (const part of parts) { data.set(part.data as never, at); at += part.data.length; }
+  const fallback = parts.every((part) => part.fallback) ? (() => {
+    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.fallback!.length, 0));
+    let o = 0; for (const part of parts) { out.set(part.fallback!, o); o += part.fallback!.length; }
+    return out;
+  })() : undefined;
+  return { width: first.width, height: first.height, encoding: first.encoding, data, ...(fallback ? { fallback } : {}) };
 }
 function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 64, "KTX1 header");

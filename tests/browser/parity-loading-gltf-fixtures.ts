@@ -538,6 +538,8 @@ export function extensionDocuments(): Readonly<Record<string, Buffer>> {
     }),
     "skinned-unlit": texturedQuad({ slot: "unlit", quad: { skinned: true } }),
     "skinned-unlit-colour": materialQuad(unlitColor([0.5, 0.25, 0.125, 1]), ["KHR_materials_unlit"], { skinned: true }),
+    "skinned-transform-texcoord": texturedQuad({ slot: "emissive", info: transform({ texCoord: 1 }), quad: { uv1: QUAD_UV_MIRRORED, skinned: true } }),
+    "skinned-unlit-transform-texcoord": texturedQuad({ slot: "unlit", info: transform({ texCoord: 1 }), quad: { uv1: QUAD_UV_MIRRORED, skinned: true } }),
     "skinned-emissive-offset": texturedQuad({ slot: "emissive", info: transform({ offset: [0.5, 0] }), quad: { skinned: true } }),
     "skinned-emissive-strength-4": materialQuad({ pbrMetallicRoughness: black, emissiveFactor: [0.2, 0.1, 0.05], extensions: { KHR_materials_emissive_strength: { emissiveStrength: 4 } } }, ["KHR_materials_emissive_strength"], { skinned: true }),
     "variants": variantQuad(),

@@ -314,6 +314,28 @@ export class AuraSceneBuilder {
   private backgroundColor: AuraColor = DEFAULT_SCENE_BACKGROUND;
   private transparency?: "sorted" | "weighted";
 
+  /**
+   * Choose how blended (alpha) surfaces combine. `"sorted"` (the default) draws
+   * transparent objects back to front. `"weighted"` uses weighted blended
+   * order-independent transparency on WebGL2 (with `EXT_float_blend`) and
+   * WebGPU: accumulation and revealage passes tested against the opaque depth,
+   * then a composite, so intersecting and overlapping transparent surfaces
+   * blend without popping. It works with every generated material (unlit,
+   * PBR, physical, textured incl. emissive and normal maps, vertex colours,
+   * skinned, morphed and instanced meshes) and with `material.custom` shaders
+   * (their fragment colour is wrapped in the weighted outputs), with shadows,
+   * image lighting, fog, clipping, MSAA (the opaque depth is resolved), TAA,
+   * depth of field, transmission (composited after the transmissive draws),
+   * splats, volumes, multi-view, reversed and logarithmic depth, per-draw
+   * callbacks (run once per frame) and any group size. A direct-canvas frame
+   * renders into a private HDR target for it. An explicit `renderOrder`
+   * composites each order as its own weighted group, in order; additive and
+   * multiply blends are order independent and draw in their own pass. The
+   * outcome is in `app.diagnostics().transparency`; a group keeps sorted
+   * transparency, with a stable `WEIGHTED_TRANSPARENCY_*` code, only when the
+   * device cannot render and blend RGBA16F or sample depth, or a custom shader
+   * cannot be wrapped (several colour outputs, a depth write, raw WGSL).
+   */
   transparencyMode(mode: "sorted" | "weighted"): this {
     if (mode !== "sorted" && mode !== "weighted") throw new AuraRuntimeError("invalid-scene-options", "Expected sorted or weighted transparency");
     this.transparency = mode;

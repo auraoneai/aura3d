@@ -1,9 +1,11 @@
 /**
- * Opt-in Rhino 3DM decoder bridge.
+ * Rhino 3DM import.
  *
- * 3DM is an openNURBS binary archive, not a mesh-only interchange format. No
- * openNURBS codec is bundled here. The optional rhino3dm adapter or a supplied
- * decoder converts the archive into the contract below.
+ * 3DM is an openNURBS binary archive, not a mesh-only interchange format. The
+ * built-in decoder (`createNative3dmDecoder`, the default) reads meshes, Brep
+ * render meshes, blocks, materials, layers and units from archive versions 4
+ * and 5 to 8 without WebAssembly. The optional rhino3dm adapter or another
+ * supplied decoder can replace it; every decoder returns the contract below.
  * This adapter validates that output and lowers supported meshes and object
  * attributes to the existing glTF runtime. It never treats a 3DM signature as
  * evidence that the contents have been decoded.
@@ -23,7 +25,8 @@ import { LoadContext } from "../LoadContext.js";
 import { fetchBytes } from "../LoaderFetch.js";
 
 import { createRhino3dmDecoder } from "./Rhino3dmCodec.js";
-export { createRhino3dmDecoder };
+import { createNative3dmDecoder } from "./Rhino3dmNative.js";
+export { createRhino3dmDecoder, createNative3dmDecoder };
 
 const HEADER = "3D Geometry File Format ";
 const HEADER_BYTES = 32;
@@ -61,6 +64,13 @@ export interface RhinoMeshData {
   readonly texcoords?: readonly Vec2[];
   /** RGB or RGBA colors normalized to [0, 1]. */
   readonly colors?: readonly (readonly [number, number, number] | Vec4)[];
+  /**
+   * Primitive kind: `triangles` (default) draws `faces`; `lines` draws `segments` as line primitives
+   * (curves); `points` draws every position as a point primitive. `faces` is empty for lines and points.
+   */
+  readonly topology?: "triangles" | "lines" | "points";
+  /** Vertex index pairs for `topology: "lines"`. */
+  readonly segments?: readonly (readonly [number, number])[];
 }
 
 export interface RhinoMaterialData {
@@ -72,8 +82,32 @@ export interface RhinoMaterialData {
   /** Classic normalized shininess in [0, 1]. Approximated by glTF roughness. */
   readonly shininess?: number;
   readonly doubleSided?: boolean;
-  /** Diffuse texture references are matched against admitted bytes, never fetched. */
+  /**
+   * Diffuse (base colour) texture references. Each is matched against admitted bytes, then images embedded in
+   * the archive, then fetched relative to the document through the loader's request policy when relative.
+   */
   readonly textureReferences?: readonly string[];
+  /** Bump (height) texture reference, mapped to `EXT_materials_bump`. */
+  readonly bumpTexture?: string;
+  /** Opacity (transparency) texture reference; its red channel becomes the material alpha texture. */
+  readonly opacityTexture?: string;
+}
+
+/**
+ * One light in Rhino document coordinates. `color` is linear RGB in [0, 1]; `intensity` is in glTF units
+ * (candela for point and spot, lux for directional). Rectangular and linear lights carry their shape in `area`
+ * and are emitted as rect area lights (`extras.a3d_rect_area`, luminance = candela / area) placed at the shape's
+ * centre, with `type` (spot or point) as the punctual fallback for readers that ignore the extras.
+ */
+export interface RhinoLightData {
+  readonly name?: string;
+  readonly type: "point" | "directional" | "spot";
+  readonly color: Vec3;
+  readonly intensity: number;
+  readonly position: Vec3;
+  readonly direction: Vec3;
+  readonly spot?: { readonly innerConeAngle: number; readonly outerConeAngle: number };
+  readonly area?: { readonly style: "rectangular" | "linear"; readonly length: Vec3; readonly width?: Vec3 };
 }
 
 export interface RhinoObjectData {
@@ -95,6 +129,9 @@ export interface RhinoDecodedDocument {
   readonly materials?: readonly RhinoMaterialData[];
   /** Non-mesh data omitted by the codec, such as curves, NURBS and annotations. */
   readonly unsupportedObjects?: readonly { readonly type: string; readonly count: number }[];
+  readonly lights?: readonly RhinoLightData[];
+  /** Images embedded in the archive (bitmap table), keyed by their stored file name. */
+  readonly embeddedImages?: ReadonlyMap<string, { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg" }>;
 }
 
 export interface RhinoDecodeResult {
@@ -129,7 +166,7 @@ export interface RhinoAsset extends GLTFAsset {
 export type RhinoTextureMap = ReadonlyMap<string, { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg" }>;
 
 export interface RhinoLoaderOptions {
-  /** Defaults to the lazy optional rhino3dm package. */
+  /** Defaults to the built-in openNURBS reader (`createNative3dmDecoder`); pass `createRhino3dmDecoder()` to use rhino3dm. */
   readonly decoder?: RhinoDecoder;
   /** Exact archive names mapped to previously admitted image bytes. */
   readonly textures?: RhinoTextureMap;
@@ -169,8 +206,12 @@ export function inspectRhinoArchive(bytes: Uint8Array, maxFileBytes = DEFAULT_RH
 export async function parseRhinoArchive(
   bytes: Uint8Array,
   decoder: RhinoDecoder,
-  options: { readonly limits?: Partial<RhinoImportLimits>; readonly signal?: AbortSignal; readonly textures?: RhinoTextureMap } = {}
-): Promise<{ readonly gltfUrl: string; readonly rhino: RhinoImportMetadata }> {
+  options: {
+    readonly limits?: Partial<RhinoImportLimits>; readonly signal?: AbortSignal; readonly textures?: RhinoTextureMap;
+    /** Fetches a relative texture reference not admitted and not embedded; resolves to undefined when absent. */
+    readonly fetchTexture?: RhinoTextureFetcher;
+  } = {}
+): Promise<{ readonly gltfUrl: string; readonly rhino: RhinoImportMetadata; readonly opacity: readonly (number | undefined)[] }> {
   const limits = validatedLimits(options.limits);
   const { version } = inspectRhinoArchive(bytes, limits.maxFileBytes);
   throwIfAborted(options.signal);
@@ -182,9 +223,11 @@ export async function parseRhinoArchive(
   if (!result || typeof result !== "object") throw new RhinoImportError("RHINO_BAD_DECODE", "3DM decoder returned no document.");
   try {
     throwIfAborted(options.signal);
-    const converted = convertDocument(result.document, limits, options.signal, options.textures);
+    const textures = await gatherTextures(result.document, options.textures, options.fetchTexture, limits);
+    const converted = convertDocument(result.document, limits, options.signal, textures);
     return {
       gltfUrl: converted.gltfUrl,
+      opacity: converted.opacity,
       rhino: { archiveVersion: version, metersPerUnit: result.document.metersPerUnit, diagnostics: converted.diagnostics }
     };
   } finally {
@@ -201,7 +244,7 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
 
   private readonly decoder: RhinoDecoder;
   constructor(private readonly options: RhinoLoaderOptions = {}) {
-    this.decoder = options.decoder ?? createRhino3dmDecoder();
+    this.decoder = options.decoder ?? createNative3dmDecoder();
     if (typeof this.decoder.decode !== "function") {
       throw new RhinoImportError("RHINO_DECODER_REQUIRED", "An explicit 3DM archive decoder is required.");
     }
@@ -230,7 +273,20 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
     const bytes = new Uint8Array(buffer);
     context.throwIfAborted(resolvedUrl);
     throwIfAborted(signal);
-    const parsed = await parseRhinoArchive(bytes, this.decoder, { limits: this.limits, signal, textures: this.options.textures });
+    // Relative texture references resolve against the document URL under the same request policy.
+    const dependencies = context.child(resolvedUrl, undefined, requestOptions);
+    const fetchTexture = async (reference: string) => {
+      try {
+        const url = new URL(reference, resolvedUrl).href;
+        const image = new Uint8Array(await fetchBytes(dependencies.resolve(url), signal, undefined, { ...dependencies.requestOptionsFor(url), maxBytes: this.limits.maxFileBytes }));
+        const mime = IMAGE_MIME(image);
+        return mime ? { bytes: image, mime } : undefined;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        return undefined;
+      }
+    };
+    const parsed = await parseRhinoArchive(bytes, this.decoder, { limits: this.limits, signal, textures: this.options.textures, fetchTexture });
     context.throwIfAborted(resolvedUrl);
     throwIfAborted(signal);
     // All input bytes have already passed request integrity/origin checks. The
@@ -251,7 +307,11 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
       loaderDiagnostics,
       images: inner.images,
       textures: inner.textures,
-      materials: inner.materials,
+      // Opacity maps ride on the glTF material as an alpha texture binding, as the OBJ importer does.
+      materials: inner.materials.map((material, index) => {
+        const texture = parsed.opacity[index];
+        return texture === undefined ? material : { ...material, alphaTexture: { texture, image: inner.textures[texture]?.source ?? texture, texCoord: 0 } };
+      }),
       materialVariants: inner.materialVariants,
       scenes: inner.scenes,
       defaultScene: inner.defaultScene,
@@ -297,9 +357,42 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new RhinoImportError("RHINO_ABORTED", "3DM import was aborted.");
 }
 
+const IMAGE_MIME = (bytes: Uint8Array): "image/png" | "image/jpeg" | undefined =>
+  bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 ? "image/png"
+    : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : undefined;
+const baseName = (reference: string) => reference.split(/[\\/]/).pop() ?? reference;
+
+/** Fetches a relative texture reference; resolves to undefined when it is absent or not a PNG/JPEG image. */
+export type RhinoTextureFetcher = (reference: string) => Promise<{ readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg" } | undefined>;
+
+/** Admitted bytes first, then archive-embedded images (by full name or base name), then relative fetches. */
+async function gatherTextures(doc: RhinoDecodedDocument, admitted: RhinoTextureMap | undefined, fetchTexture: RhinoTextureFetcher | undefined, limits: RhinoImportLimits): Promise<RhinoTextureMap> {
+  const out = new Map(admitted ?? []);
+  const references = new Set<string>();
+  for (const material of doc.materials ?? []) {
+    for (const reference of material.textureReferences ?? []) references.add(reference);
+    if (material.bumpTexture) references.add(material.bumpTexture);
+    if (material.opacityTexture) references.add(material.opacityTexture);
+  }
+  let fetched = 0;
+  for (const reference of references) {
+    if (out.has(reference)) continue;
+    const embedded = doc.embeddedImages?.get(reference) ?? [...(doc.embeddedImages ?? [])].find(([name]) => baseName(name) === baseName(reference))?.[1];
+    if (embedded) { out.set(reference, embedded); continue; }
+    // Only relative references are fetched: absolute paths name the author's file system.
+    if (!fetchTexture || /^(?:[a-z]:[\\/]|[\\/])/i.test(reference) || fetched >= limits.maxMaterials) continue;
+    fetched++;
+    const image = await fetchTexture(reference.replaceAll("\\", "/"));
+    if (image) out.set(reference, image);
+  }
+  return out;
+}
+
 function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, signal?: AbortSignal, admitted?: RhinoTextureMap): {
   readonly gltfUrl: string;
   readonly diagnostics: readonly RhinoImportDiagnostic[];
+  /** Per material, the glTF texture index of its opacity map. */
+  readonly opacity: readonly (number | undefined)[];
 } {
   if (!doc || !Array.isArray(doc.objects) || (doc.materials !== undefined && !Array.isArray(doc.materials))) {
     throw new RhinoImportError("RHINO_BAD_DOCUMENT", "Decoded 3DM document has invalid object or material tables.");
@@ -352,6 +445,21 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
     return index;
   };
   const materials = sourceMaterials.map((material, index) => materialToGltf(material, index, diagnostics, chargeMetadata, resolve));
+  const opacity = sourceMaterials.map((material, index) => {
+    if (!material.opacityTexture) return undefined;
+    chargeMetadata(material.opacityTexture);
+    const texture = resolve(material.opacityTexture);
+    if (texture === undefined) diagnostics.push({ code: "RHINO_UNSUPPORTED_TEXTURE", message: `3DM material ${index} opacity texture is not available.` });
+    else (materials[index] as { alphaMode: string }).alphaMode = "BLEND";
+    return texture;
+  });
+  sourceMaterials.forEach((material, index) => {
+    if (!material.bumpTexture) return;
+    chargeMetadata(material.bumpTexture);
+    const texture = resolve(material.bumpTexture);
+    if (texture === undefined) { diagnostics.push({ code: "RHINO_UNSUPPORTED_TEXTURE", message: `3DM material ${index} bump texture is not available.` }); return; }
+    (materials[index] as Record<string, unknown>).extensions = { EXT_materials_bump: { bumpFactor: 1, bumpTexture: { index: texture } } };
+  });
   const meshIds = new WeakMap<RhinoMeshData, Map<number | undefined, number>>();
   const nodes: Record<string, unknown>[] = [{
     name: "Rhino coordinates to glTF meters",
@@ -430,7 +538,34 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
     const parent = object.parentIndex === undefined ? 0 : object.parentIndex + 1;
     (nodes[parent]!.children as number[]).push(index + 1);
   }
-  if (meshes.length === 0) throw new RhinoImportError("RHINO_NO_SUPPORTED_GEOMETRY", "3DM archive contains no decoded supported mesh geometry.");
+  const lights: Record<string, unknown>[] = [];
+  for (const light of doc.lights ?? []) {
+    for (const v of [light.color, light.position, light.direction]) validateVector(v, 3, "light vector");
+    if (!Number.isFinite(light.intensity) || light.intensity < 0) throw new RhinoImportError("RHINO_BAD_LIGHT", "3DM light intensity must be finite and non-negative.");
+    // Rectangular and linear lights become real rect area lights through `extras.a3d_rect_area`: width along
+    // the Rhino length vector, height along the width vector (linear lights: a thin two-sided strip 2 % of their
+    // length), luminance = candela / area. The declared spot or point keeps a glTF-only reader close.
+    const area = light.area;
+    const width = area ? Math.hypot(...area.length) : 0;
+    const height = area ? (area.width ? Math.hypot(...area.width) : Math.max(width * 0.02, 1e-3)) : 0;
+    const rect = area && width > 0 && height > 0 ? { width, height, twoSided: area.style === "linear" } : undefined;
+    const index = lights.push({
+      name: light.name ?? `Rhino ${light.type} light`, type: light.type, color: [...light.color], intensity: light.intensity,
+      ...(light.spot ? { spot: { innerConeAngle: light.spot.innerConeAngle, outerConeAngle: light.spot.outerConeAngle } } : {}),
+      ...(rect ? { extras: { a3d_rect_area: rect } } : {})
+    }) - 1;
+    // glTF lights shine along their node's -Z; rotate -Z onto the Rhino direction (and, for area lights, +X onto
+    // the rectangle's length so the rect spans the right edges).
+    nodes.push({
+      name: light.name ?? `Rhino light ${index}`, translation: [...light.position],
+      rotation: rect ? rotationFromFrame(light.direction, area!.length, area!.width) : rotationFromNegZ(light.direction),
+      extensions: { KHR_lights_punctual: { light: index } },
+      ...(light.area ? { extras: { rhino_light: { style: light.area.style, mappedTo: light.type, length: [...light.area.length], ...(light.area.width ? { width: [...light.area.width] } : {}) } } } : {})
+    });
+    (nodes[0]!.children as number[]).push(nodes.length - 1);
+    if (rect) (lights[index] as { intensity: number }).intensity = light.intensity / (width * height);
+  }
+  if (meshes.length === 0 && lights.length === 0) throw new RhinoImportError("RHINO_NO_SUPPORTED_GEOMETRY", "3DM archive contains no decoded supported mesh geometry.");
   const payload = buffers.bytes();
   const gltf = {
     asset: { version: "2.0", generator: "Aura3D Rhino decoder bridge" },
@@ -441,10 +576,46 @@ function convertDocument(doc: RhinoDecodedDocument, limits: RhinoImportLimits, s
     materials,
     meshes,
     nodes,
+    ...(lights.length || materials.some((m) => (m as { extensions?: object }).extensions) ? {
+      extensionsUsed: [...(lights.length ? ["KHR_lights_punctual"] : []), ...(materials.some((m) => (m as { extensions?: object }).extensions) ? ["EXT_materials_bump"] : [])],
+      ...(lights.length ? { extensions: { KHR_lights_punctual: { lights } } } : {})
+    } : {}),
     scenes: [{ nodes: [0] }],
     scene: 0
   };
-  return { gltfUrl: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, diagnostics };
+  return { gltfUrl: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, diagnostics, opacity };
+}
+
+/** Unit quaternion (x, y, z, w) rotating -Z onto `direction`. */
+function rotationFromNegZ(direction: Vec3): [number, number, number, number] {
+  const length = Math.hypot(...direction);
+  if (!(length > 0)) return [0, 0, 0, 1];
+  const d = [direction[0] / length, direction[1] / length, direction[2] / length];
+  const cos = -d[2]!; // dot((0,0,-1), d)
+  if (cos < -0.999999) return [1, 0, 0, 0]; // opposite: half turn about X
+  const axis = [d[1]!, -d[0]!, 0]; // cross((0,0,-1), d)
+  const w = Math.sqrt((1 + cos) / 2), k = 1 / (2 * w);
+  return [axis[0]! * k, axis[1]! * k, axis[2]! * k, w];
+}
+
+/** Quaternion of the frame whose -Z is `direction` and whose +X follows `length` (orthogonalized). */
+function rotationFromFrame(direction: Vec3, length: Vec3, width?: Vec3): [number, number, number, number] {
+  const norm = (v: readonly number[]) => { const n = Math.hypot(...v); return n > 0 ? v.map((x) => x / n) : [0, 0, 0]; };
+  const cross = (a: readonly number[], b: readonly number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+  let z = norm(direction.map((v) => -v));
+  if (Math.hypot(...z) === 0) z = width ? norm(cross(length, width)) : [0, 0, 1];
+  const along = length.map((v, i) => v - z[i]! * (length[0] * z[0]! + length[1] * z[1]! + length[2] * z[2]!));
+  const x = Math.hypot(...along) > 0 ? norm(along) : norm(cross([0, 0, 1], z).some((v) => v !== 0) ? cross([0, 0, 1], z) : [1, 0, 0]);
+  const y = cross(z, x);
+  // Rotation matrix columns x, y, z -> quaternion.
+  const [m00, m10, m20] = x as [number, number, number], [m01, m11, m21] = y as [number, number, number], [m02, m12, m22] = z as [number, number, number];
+  const trace = m00 + m11 + m22;
+  let q: [number, number, number, number];
+  if (trace > 0) { const t = Math.sqrt(trace + 1) * 2; q = [(m21 - m12) / t, (m02 - m20) / t, (m10 - m01) / t, t / 4]; }
+  else if (m00 > m11 && m00 > m22) { const t = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [t / 4, (m01 + m10) / t, (m02 + m20) / t, (m21 - m12) / t]; }
+  else if (m11 > m22) { const t = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(m01 + m10) / t, t / 4, (m12 + m21) / t, (m02 - m20) / t]; }
+  else { const t = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(m02 + m20) / t, (m12 + m21) / t, t / 4, (m10 - m01) / t]; }
+  return q;
 }
 
 function validateParents(objects: readonly RhinoObjectData[], maxHierarchyDepth: number): void {
@@ -508,7 +679,8 @@ function materialToGltf(material: RhinoMaterialData, index: number, diagnostics:
 }
 
 function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectIndex: number, buffers: BinaryBuilder, accessors: Record<string, unknown>[]): Record<string, unknown> {
-  if (mesh.positions.length < 3 || mesh.faces.length < 1) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} mesh is empty.`);
+  const topology = mesh.topology ?? "triangles";
+  if (topology === "triangles" ? mesh.positions.length < 3 || mesh.faces.length < 1 : mesh.positions.length < (topology === "lines" ? 2 : 1)) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} mesh is empty.`);
   const attributes: Record<string, number> = {};
   const addAttribute = (name: string, rows: readonly (readonly number[])[], size: number): void => {
     if (!Array.isArray(rows) || rows.length !== mesh.positions.length) throw new RhinoImportError("RHINO_BAD_ATTRIBUTE", `3DM object ${objectIndex} ${name} count must match positions.`);
@@ -543,7 +715,14 @@ function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectInd
     addAttribute("COLOR_0", colors, 4);
   }
   const triangles: number[] = [];
-  for (const face of mesh.faces) {
+  if (topology === "lines") {
+    for (const segment of mesh.segments ?? []) {
+      if (!Array.isArray(segment) || segment.length !== 2 || segment.some((n) => !Number.isSafeInteger(n) || n < 0 || n >= mesh.positions.length)) throw new RhinoImportError("RHINO_BAD_FACE", `3DM object ${objectIndex} line has invalid vertex indices.`);
+      triangles.push(segment[0]!, segment[1]!);
+    }
+    if (!triangles.length) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} curve has no segments.`);
+  } else if (topology === "points") for (let i = 0; i < mesh.positions.length; i++) triangles.push(i);
+  for (const face of topology === "triangles" ? mesh.faces : []) {
     if (!Array.isArray(face) || (face.length !== 3 && face.length !== 4) || face.some((n) => !Number.isSafeInteger(n) || n < 0 || n >= mesh.positions.length)) {
       throw new RhinoImportError("RHINO_BAD_FACE", `3DM object ${objectIndex} face has invalid vertex indices.`);
     }
@@ -554,7 +733,7 @@ function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectInd
   const indexView = buffers.append(new Uint32Array(triangles));
   const indexAccessor = accessors.length;
   accessors.push({ bufferView: indexView, componentType: 5125, count: triangles.length, type: "SCALAR" });
-  return { primitives: [{ attributes, indices: indexAccessor, ...(material !== undefined ? { material } : {}) }] };
+  return { primitives: [{ attributes, indices: indexAccessor, mode: topology === "lines" ? 1 : topology === "points" ? 0 : 4, ...(material !== undefined ? { material } : {}) }] };
 }
 
 function validateVector(value: readonly number[], count: number, label: string, normalized = false): void {

@@ -295,7 +295,8 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
   let stride = MOTION_FORMAT.stride;
   const carried = attributes.map(semantic => {
     const offset = stride;
-    const components = semantic === "color" ? 4 as const : 2 as const;
+    // A UV stream that packs an upper set in `.zw` is carried whole.
+    const components = semantic === "color" ? 4 as const : coverage?.maps.some(map => map.uv === semantic && map.high) ? 4 as const : 2 as const;
     stride += components * 4;
     return { semantic, offset, components };
   });
@@ -346,7 +347,7 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
     const offset = vertex * stride / 4;
     for (const attribute of carried) {
       const data = source.getAttributeBuffer(attribute.semantic).getDecodedAttribute(vertex, attribute.semantic);
-      out.set(data, offset + attribute.offset / 4);
+      out.set(data.length > attribute.components ? data.slice(0, attribute.components) : data, offset + attribute.offset / 4);
     }
     out[offset] = cx; out[offset + 1] = cy; out[offset + 2] = cz;
     out[offset + 3] = px; out[offset + 4] = py; out[offset + 5] = pz;

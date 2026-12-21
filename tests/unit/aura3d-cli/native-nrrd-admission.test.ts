@@ -219,7 +219,7 @@ describe("typed scalar-volume admission", () => {
     const nonfinite = Buffer.alloc(8 * 4); nonfinite.writeFloatLE(Number.NaN, 0);
     const cases: Array<[string, Buffer, RegExp?]> = [
       ["bad", Buffer.from("NRRD0005\nnot a valid header")],
-      ["type", Buffer.concat([header({ type: "double", endian: "little" }), Buffer.alloc(8 * 8)]), /SCALAR_VOLUME_UNSUPPORTED_TYPE/],
+      ["type", (() => { const b = Buffer.alloc(8 * 8); b.writeDoubleLE(1e39, 0); return Buffer.concat([header({ type: "double", endian: "little" }), b]); })(), /SCALAR_VOLUME_RANGE/],
       ["dimension", Buffer.concat([header({ sizes: "2 2", directions: "(1,0,0) (0,1,0)" }), samples.subarray(0, 4)])],
       ["nonfinite", Buffer.concat([header({ type: "float", endian: "little" }), nonfinite])],
       ["space", Buffer.concat([header({ space: "scanner-xyz" }), samples])],

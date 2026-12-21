@@ -1,3 +1,4 @@
+import { uvSetShaderAttribute } from "./VertexFormat";
 import { Material, type RenderState } from "./Material";
 import { DEFAULT_TEXTURED_UNLIT_SHADER_NAME } from "./ShaderLibraryCore";
 import { Sampler } from "./Sampler";
@@ -42,7 +43,7 @@ export class TexturedUnlitMaterial extends Material {
     const color = options.color ?? [1, 1, 1, 1];
     validateColor(color);
     const coord = options.texCoord ?? 0;
-    if (!Number.isInteger(coord) || coord < 0 || coord > 3) throw new RangeError("Unlit texture texCoord must be in [0, 3]");
+    if (!Number.isInteger(coord) || coord < 0 || coord > 7) throw new RangeError("Unlit texture texCoord must be in [0, 7]");
     super({
       fog: options.fog,
       name: options.name ?? "textured-unlit",
@@ -70,7 +71,7 @@ export class TexturedUnlitMaterial extends Material {
         u_instanceCount: 0,
         u_instanceAttributeMode: 0
       },
-      requiredAttributes: ["a_position", coord ? `a_uv${coord}` : "a_uv"],
+      requiredAttributes: ["a_position", uvSetShaderAttribute(coord)],
       uniformSchema: [
         { name: "u_baseColor", kind: "vec4" },
         { name: "u_baseColorTextureTexCoord", kind: "float", required: false },

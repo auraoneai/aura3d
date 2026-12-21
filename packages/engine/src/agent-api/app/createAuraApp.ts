@@ -38,6 +38,7 @@ import { createLazyComputeSurface } from "./lazyComputeSurface.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { pendingAttachLocal } from "./pendingSceneGraph.js";
 import { assertNoRemovedRendererSurface } from "../../contracts/runtimeError.js";
+import { validateHdriNode } from "../nodes/assets.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { bindMountedAuraApp, declarePendingAppFlags } from "./mountedApp.js";
 import { hasPendingGameEffects } from "../vfx/pendingGameEffects.js";
@@ -1032,8 +1033,12 @@ function createDeferredFullAuraApp(
     screenshot: (screenshotOptions?: Parameters<AuraApp["screenshot"]>[0]) => realApp ? realApp.screenshot(screenshotOptions) : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
     screenshotAsync: async (screenshotOptions?: Parameters<AuraApp["screenshot"]>[0]) => { const m = await requireMounted(); return m.screenshotAsync ? m.screenshotAsync(screenshotOptions) : m.screenshot(screenshotOptions); },
     setScene(next: AuraSceneBuilder | AuraSceneSnapshot) {
+      const normalized = normalizeMinimalSnapshot(next);
+      // Same up-front HDRI texture-ref check the mounted core performs, so an invalid replacement made before the
+      // core mounts throws HDRI_TEXTURE_INVALID and leaves the previous scene in place instead of failing later.
+      if (!realApp) for (const node of normalized.nodes) validateHdriNode(node);
       currentSceneInput = next;
-      currentSnapshot = normalizeMinimalSnapshot(next);
+      currentSnapshot = normalized;
       if (realApp) realApp.setScene(next);
       else rebuildPendingNodes(currentSnapshot);
     },

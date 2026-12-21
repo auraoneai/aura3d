@@ -3,6 +3,7 @@ import "../../../packages/rendering/src/lanes/prd01";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
+import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
@@ -16,6 +17,9 @@ import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "../../../packages
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import type { PostViewHistory } from "../../../packages/rendering/src/post/PostGraph";
 import type { WebGPUDeviceLike, WebGPULike } from "../../../packages/rendering/src/WebGPUDevice";
+// Static import: StereoOutputs pulls the whole @aura3d/rendering barrel. A cold dynamic import inside the stereo test
+// took ~4 s of its 5 s budget (the three presents take ~40 ms), so under load the test timed out.
+import { StereoOutput } from "../../../packages/addons/src/effects/StereoOutputs";
 
 type Buffer = { label: string; bytes: Uint8Array; destroy: ReturnType<typeof vi.fn> };
 type Group = { label?: string; entries: readonly { binding: number; resource: { buffer?: Buffer; texture?: object } }[] };
@@ -53,7 +57,7 @@ function nativeFixture() {
       writeTexture() {},
       submit(commands: readonly { draws: readonly Draw[] }[]) {
         for (const command of commands) for (const draw of command.draws) {
-          if (draw.label.startsWith("weighted-transparency-") || draw.label === "prd01-scene-depth-copy-pass") { events.push(draw.label); continue; }
+          if (draw.label.startsWith("weighted-transparency-") || draw.label.startsWith("prd01-scene-depth-")) { events.push(draw.label); continue; }
           if (draw.label.startsWith("webgpu-")) {
             postPasses.push(draw.label);
             if (draw.label === "webgpu-native-effect-0-afterimage-pass") {
@@ -515,7 +519,6 @@ describe("native bundles through the public Renderer frame", () => {
 
 describe("native afterimage authored-frame transactions", () => {
   it("submits separate stereo eye histories and drops only the cut eye before GPU presentation", async () => {
-    const { StereoOutput } = await import("../../../packages/addons/src/effects/StereoOutputs");
     const f = await afterimageRendererFixture();
     Object.assign(f.native, { createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}) });
     const canvasTexture = { createView: () => ({}) };
@@ -752,6 +755,46 @@ it("binds opaque depth in both native WebGPU weighted phases and resolves over t
     expect(bindings[0]!.entries[1]!.resource.texture).toBe(bindings[1]!.entries[1]!.resource.texture);
     expect(f.events).toContain("weighted-transparency-composite-pass");
   } finally { groups.mockRestore(); f.renderer.dispose(); geometry.dispose(); alpha.dispose(); opaque.dispose(); }
+});
+
+it("runs native WebGPU weighted phases for a generated lit (PBR) surface", async () => {
+  const f = await rendererFixture();
+  const geometry = Geometry.triangle(), box = Geometry.box();
+  const lit = new PBRMaterial({ name: "weighted-lit", baseColor: [0.2, 0.6, 1, 0.5],
+    renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } } as ConstructorParameters<typeof PBRMaterial>[0]);
+  const opaque = new UnlitMaterial({ name: "opaque" });
+  try {
+    const source = { cameraPolicy: "identity" as const, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry: box, material: lit }] };
+    for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) f.renderer.render(source);
+    expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+    expect(f.events).toContain("weighted-transparency-composite-pass");
+  } finally { f.renderer.dispose(); geometry.dispose(); box.dispose(); lit.dispose(); opaque.dispose(); }
+});
+
+it.each([
+  ["4x MSAA (resolved opaque depth)", { postprocess: { sampleCount: 4 } }],
+  ["linear fog", { environmentFog: { mode: "linear", color: [0.5, 0.6, 0.7], near: 0.1, far: 10, density: 0.1 } }],
+  ["exponential-squared fog", { environmentFog: { mode: "exponential-squared", color: [0.5, 0.6, 0.7], near: 0, far: 1, density: 0.3 } }]
+] as const)("runs native WebGPU weighted phases with %s", async (_name, extra) => {
+  const f = await rendererFixture();
+  const geometry = Geometry.triangle(), box = Geometry.box();
+  const lit = new PBRMaterial({ name: "weighted-lit", baseColor: [0.2, 0.6, 1, 0.5],
+    renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" } } as ConstructorParameters<typeof PBRMaterial>[0]);
+  const opaque = new UnlitMaterial({ name: "opaque" });
+  try {
+    const source = { cameraPolicy: "identity" as const, shadow: false as const, environmentLighting: false as const,
+      transparencyMode: "weighted" as const, renderItems: [{ geometry, material: opaque }, { geometry: box, material: lit }], ...extra };
+    for (let frame = 0; frame < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) f.renderer.render(source as never);
+    expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+    expect(f.events).toContain("weighted-transparency-composite-pass");
+    if ("postprocess" in extra) {
+      // The 4x frame resolves its multisampled opaque depth before the weighted phases read it.
+      const resolve = f.events.lastIndexOf("prd01-scene-depth-resolve-pass");
+      expect(resolve).toBeGreaterThanOrEqual(0);
+      expect(resolve).toBeLessThan(f.events.lastIndexOf("weighted-transparency-composite-pass"));
+    }
+  } finally { f.renderer.dispose(); geometry.dispose(); box.dispose(); lit.dispose(); opaque.dispose(); }
 });
 
 it("reports a sorted fallback when the opaque-depth bind group exceeds WebGPU limits", async () => {

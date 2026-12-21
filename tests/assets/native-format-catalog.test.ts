@@ -141,7 +141,7 @@ describe("native WP-08 format catalog", () => {
       for (const field of [value!.units, value!.coordinates, value!.dependencies, value!.losses]) expect(field.length, id).toBeGreaterThan(3);
       expect(value!.versions.length, id).toBeGreaterThan(0);
     }
-    expect(NATIVE_FORMAT_CATALOG.filter((value) => value.codec === "supplied").map((value) => value.id).sort()).toEqual(["jxl", "rhino", "ultrahdr"]);
+    expect(NATIVE_FORMAT_CATALOG.filter((value) => value.codec === "supplied").map((value) => value.id).sort()).toEqual(["jxl", "ultrahdr"]);
     expect(findNativeFormat("scene.USDZ")?.id).toBe("usd");
     expect(findNativeFormat("part.ldr")?.id).toBe("ldraw");
     const doc = readFileSync(new URL("../../docs/api/native-formats.md", import.meta.url), "utf8");
@@ -154,11 +154,11 @@ describe("native WP-08 format catalog", () => {
     }
   });
 
-  it("installs every root-renderable model adapter, and 3DM only with a supplied decoder", () => {
+  it("installs every root-renderable model adapter, including the built-in 3DM reader", () => {
     const registry = createNativeFormatRegistry();
     const roots = NATIVE_FORMAT_CATALOG.filter((value) => value.rootModel && value.codec === "built-in").map((value) => value.id);
     for (const id of ["gltf", ...roots, "scalar-volume"]) expect(registry.list()).toContain(id);
-    expect(registry.list()).not.toContain("rhino");
+    expect(registry.list()).toContain("rhino");
     for (const value of NATIVE_FORMAT_CATALOG.filter((candidate) => candidate.rootModel && candidate.codec === "built-in")) {
       const adapter = registry.select({ url: `/model.${value.extensions[0]}`, format: value.extensions[0] }, { format: value.extensions[0] });
       expect(adapter.id, value.id).toBe(value.id);
@@ -166,7 +166,7 @@ describe("native WP-08 format catalog", () => {
     }
     const decoder = { decode: () => { throw new Error("unused"); } };
     expect(createNativeFormatRegistry({ codecs: { rhino: decoder } }).list()).toContain("rhino");
-    expect(() => createNativeFormatRegistry({ formats: ["3dm"] })).toThrow(/NATIVE_FORMAT_CODEC_REQUIRED/);
+    expect(createNativeFormatRegistry({ formats: ["3dm"] }).list()).toContain("rhino");
   });
 
   it("renders SVG through the registry's glTF resource bridge and disposes it", async () => {
@@ -234,7 +234,7 @@ describe("strict admission with consistent limits and stable diagnostics", () =>
     }
     expect(await admissionCode(admitNativeFormat(tga(2, 2), "tga", { limits: { maxPixels: 3 } }))).toBe("NATIVE_FORMAT_PIXEL_LIMIT");
     expect(await admissionCode(admitNativeFormat(mdd([0], [[0, 0, 0, 1, 0, 0, 0, 1, 0]]), "mdd", { limits: { maxElements: 2 } }))).toBe("NATIVE_FORMAT_ALLOCATION_LIMIT");
-    for (const [bytes, format] of [[Uint8Array.of(0xff, 0x0a, 0), "jxl"], [Uint8Array.of(0xff, 0xd8, 0xff, 0xd9), "uhdr"], [text("3D Geometry File Format"), "3dm"]] as const) {
+    for (const [bytes, format] of [[Uint8Array.of(0xff, 0x0a, 0), "jxl"], [Uint8Array.of(0xff, 0xd8, 0xff, 0xd9), "uhdr"]] as const) {
       expect(await admissionCode(admitNativeFormat(bytes, format)), format).toBe("NATIVE_FORMAT_CODEC_REQUIRED");
     }
     expect(await admissionCode(admitNativeFormat(mdd([0, 1], [[0, 0, 0], [1, 1, 1]]).subarray(0, 20), "mdd"))).toBe("NATIVE_FORMAT_TRUNCATED");

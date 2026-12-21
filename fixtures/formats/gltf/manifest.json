@@ -1,0 +1,22 @@
+{
+  "skinned-texcoord-lit.gltf": {
+    "sha256": "8c5f1266c56f3e5065f0c53d42cdf6ed5fb0110fec30045f0caf0b2469681974",
+    "bytes": 2471
+  },
+  "skinned-texcoord-unlit.gltf": {
+    "sha256": "86b371eb8aaa20c3129f66c32f088d89a9dae3ab982f4b6cc364fa1293c14974",
+    "bytes": 2442
+  },
+  "skinned-unlit.gltf": {
+    "sha256": "6fed84dc0eb7c81824429ad2232f9eb44e2f9b51b0fb68aa6dd0f09e8dd7771e",
+    "bytes": 2201
+  },
+  "skinned-blend.gltf": {
+    "sha256": "75424aa1865c6aa45303602e5f4525913f405c3b13d192d52b829af5bbd7e20d",
+    "bytes": 2443
+  },
+  "uv8.gltf": {
+    "sha256": "9cf77f7cfc93754753a9616a040a70b1a945982178b99a79c4f7b7ea67e1d0f6",
+    "bytes": 6169
+  }
+}

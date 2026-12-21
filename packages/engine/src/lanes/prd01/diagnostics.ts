@@ -240,3 +240,38 @@ export function collectFrameAllocations(app: AuraApp): unknown {
     cpuFrameMs: cpuFrame
   };
 }
+
+/**
+ * `app.diagnostics().transparency`: the outcome of the last frame's transparent
+ * group when the scene requested `transparencyMode("weighted")`. `mode` is
+ * `"weighted"` when the weighted blended (order-independent) accumulation,
+ * revealage and composite passes ran; `"sorted"` with a stable `code` (for
+ * example `WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED`,
+ * `WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED`,
+ * `WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED`) and a `reason` naming what
+ * kept the group on per-object sorted transparency; `"failed"` when a weighted
+ * pass threw. `null` before the first frame, without a mounted renderer, or
+ * when the scene keeps the default sorted mode.
+ */
+export interface AuraTransparencyDiagnostics {
+  readonly requested: "weighted";
+  /**
+   * `"weighted"`: the weighted phases and composite ran. `"order-independent"`:
+   * the transparent group held only additive/multiply blends, which are order
+   * independent and drawn in their own pass. `"sorted"` / `"failed"` as above.
+   */
+  readonly mode: "weighted" | "order-independent" | "sorted" | "failed";
+  readonly code?: string;
+  readonly reason?: string;
+  /** Additive/multiply items drawn in their own order-independent pass after the composite. */
+  readonly orderIndependent?: number;
+  /** `"private-hdr-target"` when a direct-canvas frame rendered into a renderer-owned HDR target for weighted blending. */
+  readonly output?: "private-hdr-target";
+}
+
+export function collectTransparency(app: AuraApp): AuraTransparencyDiagnostics | null {
+  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: Omit<AuraTransparencyDiagnostics, "requested"> | null } })[PRD01_RENDERER];
+  const outcome = renderer?.transparencyDiagnostics;
+  if (!outcome) return null;
+  return { requested: "weighted", ...outcome };
+}

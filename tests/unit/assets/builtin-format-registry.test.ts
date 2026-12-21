@@ -110,7 +110,7 @@ describe("built-in model format registry", () => {
     const catalog = NATIVE_FORMAT_CATALOG.filter((entry) => entry.rootModel && entry.codec === "built-in");
     expect(BUILTIN_MODEL_FORMATS.map((entry) => entry.id).sort()).toEqual(catalog.map((entry) => entry.id).sort());
     expect(registry.list()).toEqual(["gltf", ...BUILTIN_MODEL_FORMATS.map((entry) => entry.id)]);
-    expect(registry.list()).not.toContain("rhino");
+    expect(registry.list()).toContain("rhino");
     for (const entry of catalog) {
       // The data-only table must agree with the catalog the parsers are documented by.
       expect(findBuiltinModelFormat(entry.id)?.extensions, entry.id).toEqual(entry.extensions);
@@ -244,7 +244,8 @@ describe("built-in model format registry", () => {
     const only = createBuiltinFormatRegistry({ formats: ["stl", ".OBJ", "glb"] });
     expect(only.list()).toEqual(["gltf", "obj", "stl"]);
     expect(() => only.select({ url: "/a.fbx" })).toThrow(/No native format adapter/);
-    expect(() => createBuiltinFormatRegistry({ formats: ["3dm"] })).toThrow(/Not a built-in model format: 3dm/);
+    expect(createBuiltinFormatRegistry({ formats: ["3dm"] }).list()).toEqual(["gltf", "rhino"]);
+    expect(() => createBuiltinFormatRegistry({ formats: ["blend"] })).toThrow(/Not a built-in model format: blend/);
     expect(() => createBuiltinFormatRegistry({ limits: { maxFileBytes: 0 } })).toThrow(/maxFileBytes must be a positive safe integer/);
 
     const existing = createDefaultFormatRegistry();
@@ -283,7 +284,7 @@ describe("built-in model format registry", () => {
     expect(findBuiltinModelFormat("dae")?.id).toBe("collada");
     expect(isBuiltinModelFormat("fbx")).toBe(true);
     expect(isBuiltinModelFormat(".GLB")).toBe(true);
-    expect(isBuiltinModelFormat("3dm")).toBe(false);
+    expect(isBuiltinModelFormat("3dm")).toBe(true);
     expect(isBuiltinModelFormat("blend")).toBe(false);
     const vox = findBuiltinModelFormat("vox")!;
     expect(() => assertBuiltinModelFormatMetadata(vox, { version: "200" })).not.toThrow();

@@ -1,0 +1,62 @@
+{
+  "blendshape-inbetween.fbx": {
+    "sha256": "5ea4c3fbb8e23e784a008c51f190510c42c58463836f5d7a132c6da6102b0162",
+    "bytes": 3290
+  },
+  "camera-light.fbx": {
+    "sha256": "5a46ba207c2487623c5666e13f96ab11ed26bf4c374e03fd1a4cd5000e5c3f82",
+    "bytes": 3356
+  },
+  "two-uv-sets.fbx": {
+    "sha256": "3f74b5a3214981aa6e42e7149bc1809174209da846157141216763dfaa3ea365",
+    "bytes": 2647
+  },
+  "animated-pivot.fbx": {
+    "sha256": "755e88d0072e8786aac99f052fc8af444e22d839bd0047a4dde3a5897d4be665",
+    "bytes": 2872
+  },
+  "constraints.fbx": {
+    "sha256": "8812644aa46b08d36707d8650362c9b642d573109bf5ad0fa2a399135cc91842",
+    "bytes": 5073
+  },
+  "texture-slots.fbx": {
+    "sha256": "ff7a153d1306267937a58e5a3bcdf15628ff7fd1db2cea9bb3d18d89ecfceb32",
+    "bytes": 11500
+  },
+  "layered-texture.fbx": {
+    "sha256": "6affffb8b27f5fbe421a7c5c7edfef923226ef61cefe7e695c8be79f1b95072a",
+    "bytes": 3000
+  },
+  "uv-limit.fbx": {
+    "sha256": "0c02a032b68a024591045dac22058f804d4950d47f4dc06135c02592e1f1a71b",
+    "bytes": 4407
+  },
+  "uv-eight-sets.fbx": {
+    "sha256": "2f1f0aaa45973e76b0597222a11ce81b54e31b2cc8ca579ccf78b8ceb3fecc6f",
+    "bytes": 5820
+  },
+  "vertex-colors.fbx": {
+    "sha256": "2984724e9f90257c5297de2973d637fe557716792db6a675534e755398674df5",
+    "bytes": 1759
+  },
+  "nurbs.fbx": {
+    "sha256": "ea8180e245116293edc580525a50430f4189677d255e05f546360fb0456dd2ef",
+    "bytes": 2851
+  },
+  "ik.fbx": {
+    "sha256": "eeac2b2ae0937be19d531fd20019388cce6e61b1adee9adc8f96e4047a0f1426",
+    "bytes": 4003
+  },
+  "character.fbx": {
+    "sha256": "227ed97de902d8c332f231f58aa00bc6fb09f31425687e1333d6dc6fd465078a",
+    "bytes": 8096
+  },
+  "vector-displacement.fbx": {
+    "sha256": "9683d651f1eac3639401ba23e13820e5286bc739a4cbc0ab09933ab65a769f4e",
+    "bytes": 9399
+  },
+  "reflection.fbx": {
+    "sha256": "3a208501e771ff6b728065078fd6589dc89fdecf1170742469ed9dfc3ea53769",
+    "bytes": 74370
+  }
+}

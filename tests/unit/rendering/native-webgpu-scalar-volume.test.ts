@@ -306,13 +306,25 @@ describe("native WebGPU scalar volume", () => {
       expect(commands.indexOf("present")).toBeGreaterThan(volume);
       expect(presentations).toHaveBeenCalledOnce();
       expect(presentations.mock.calls[0]![1].passes.map(pass => pass.name)).toEqual(["tone-mapping"]);
-      for (const extra of [{ bloom: { intensity: 0.5 } }, { sampleCount: 4 }]) {
-        const effects = { ...source, postprocess: { ...source.postprocess, ...extra } };
-        const unsupported = { source: effects, camera, frameId: 2 };
-        if (asynchronous) await expect(renderer.renderAsync(unsupported)).rejects.toThrow(/without postprocessing/i);
-        else expect(() => renderer.render(unsupported)).toThrow(/without postprocessing/i);
-      }
-      expect(presentations).toHaveBeenCalledOnce();
+      // A 4x post target: its multisampled depth is resolved into the single-sample copy (resolve4x) before the
+      // volume samples it, and the volume draws per pixel into the 4x target.
+      commands.length = 0; draws.length = 0;
+      const multisampled = { source: { ...source, postprocess: { ...source.postprocess, sampleCount: 4 } }, camera, frameId: 2 };
+      if (asynchronous) await renderer.renderAsync(multisampled); else renderer.render(multisampled);
+      const resolve = commands.findIndex((label) => /resolve/i.test(label) && /depth/i.test(label));
+      const msVolume = commands.indexOf("aura-scalar-volume-webgpu");
+      expect(resolve, commands.join(",")).toBeGreaterThanOrEqual(0);
+      expect(msVolume).toBeGreaterThan(resolve);
+      expect(f.pipelines.some((pipeline) => (pipeline as { multisample?: { count?: number } }).multisample?.count === 4)).toBe(true);
+      // Other sample counts are still refused explicitly.
+      const eight = { source: { ...source, postprocess: { ...source.postprocess, sampleCount: 8 } }, camera, frameId: 4 };
+      if (asynchronous) await expect(renderer.renderAsync(eight)).rejects.toThrow(/without postprocessing|sample/i);
+      else expect(() => renderer.render(eight)).toThrow(/without postprocessing|sample/i);
+      // A single-sample effect chain (bloom) is admitted: the volume composites in the HDR target before the chain.
+      commands.length = 0;
+      const bloom = { source: { ...source, postprocess: { ...source.postprocess, bloom: { intensity: 0.5 } } }, camera, frameId: 3 };
+      if (asynchronous) await renderer.renderAsync(bloom); else renderer.render(bloom);
+      expect(commands.indexOf("aura-scalar-volume-webgpu")).toBeGreaterThan(commands.indexOf("prd01-scene-depth-copy"));
       draw.frameLease.assertCurrent();
       compiled.dispose(); compiled = undefined;
       expect(() => draw.frameLease.assertCurrent()).toThrow(/stale|unavailable/i);

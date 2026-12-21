@@ -957,9 +957,15 @@ describe("OpenEXR scanline decoding", () => {
     new Uint8Array(unknownCompression)[layout.attributes.get("compression")!] = 255;
     await expect(parseEXR(unknownCompression)).rejects.toThrow();
 
+    // An out-of-range offset-table entry is rebuilt by walking the chunks, as the OpenEXR library does (exrmaketiled
+    // 3.4.6 reads this file to the same pixels); the decode equals the intact file.
     const badOffset = fixture("none_float");
     new DataView(badOffset).setBigUint64(layout.table, BigInt(badOffset.byteLength + 8), true);
-    await expect(parseEXR(badOffset)).rejects.toThrow();
+    expect((await parseEXR(badOffset)).data).toEqual((await parseEXR(fixture("none_float"))).data);
+    // A table that cannot be rebuilt (the chunk stream itself is cut short) still rejects.
+    const truncated = fixture("none_float").slice(0, layout.table + 64);
+    new DataView(truncated).setBigUint64(layout.table, BigInt(truncated.byteLength + 8), true);
+    await expect(parseEXR(truncated)).rejects.toThrow();
 
     const badChunkLength = fixture("none_float");
     const chunkOffset = Number(new DataView(badChunkLength).getBigUint64(layout.table, true));
@@ -967,11 +973,11 @@ describe("OpenEXR scanline decoding", () => {
     await expect(parseEXR(badChunkLength)).rejects.toThrow();
   });
 
-  test.each([[10, "HTJ2K256"], [11, "HTJ2K32"]] as const)("reports unsupported %s compression by name", async (code, name) => {
+  test.each([[10, "HTJ2K256"], [11, "HTJ2K32"]] as const)("rejects a file relabelled as %s whose chunks are not HT codestreams", async (code, _name) => {
     const file = fixture("none_float");
     const { attributes } = fixtureLayout(file);
     new Uint8Array(file)[attributes.get("compression")!] = code;
-    await expect(parseEXR(file)).rejects.toThrow(new RegExp(`${name}.*unsupported`, "i"));
+    await expect(parseEXR(file)).rejects.toThrow(/EXRLoader/);
   });
 
   test("enforces caller input and pixel limits", async () => {

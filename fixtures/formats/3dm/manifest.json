@@ -1,0 +1,46 @@
+{
+  "annotations-v8.3dm": {
+    "sha256": "fd1471eaf7e3a1c4db2861278dfc3b7f316ac0d2f8c0feb3f373c0d5c197c7f1",
+    "bytes": 6321
+  },
+  "checker.png": {
+    "sha256": "b9ef8cd2774316bd4ee866c805a451159486794d830df00df4314ff45701aa17",
+    "bytes": 81
+  },
+  "embedded-texture-v8.3dm": {
+    "sha256": "376206b085c28d3c90339dd71049918ff46740bcd68518e30081a84a77ff56ac",
+    "bytes": 2066
+  },
+  "extrusion-v8.3dm": {
+    "sha256": "5f93ff303059569e2411661964f47b7639906572058fa9f591a5344a3392bb3b",
+    "bytes": 8625
+  },
+  "lights-v8.3dm": {
+    "sha256": "26e18f7876e7065c347f8cb059462359b931248ee9b93ea0de9bc465d47977f0",
+    "bytes": 16692
+  },
+  "nurbs-v8.3dm": {
+    "sha256": "3ee95d81c7fcd8a78bf735733303412e507d50140575ac0b74119a4934a7cc94",
+    "bytes": 19796
+  },
+  "relative-texture-v8.3dm": {
+    "sha256": "7357e9291b3679b6f0f0838a2ecce041ebda16ca0476fc7a10d92c5d1274a810",
+    "bytes": 8992
+  },
+  "scene-v5.3dm": {
+    "sha256": "1e1ea193c97572dde67b55d1847eaeb75597c85b356aacf40071f6e0230f4c45",
+    "bytes": 31536
+  },
+  "scene-v6.3dm": {
+    "sha256": "0416e4dc1dd692d6d5b51cb8e10073fb7eaeaf53a2f628548775cc14e86a95ce",
+    "bytes": 28027
+  },
+  "scene-v7.3dm": {
+    "sha256": "5793fddaba3046dca108e8c14b80963f7426d69c3430cc342eb441f6ed837442",
+    "bytes": 28028
+  },
+  "scene-v8.3dm": {
+    "sha256": "d79f5ed625331fd993ecf8f8fd787e41bce3bc7424a8af3646a53fe7482f4ff8",
+    "bytes": 28028
+  }
+}

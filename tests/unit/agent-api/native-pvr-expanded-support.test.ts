@@ -145,11 +145,16 @@ describe("PVR unsigned-normalized 16-bit texture conversion", () => {
     }
   });
 
-  it("rejects unsupported alpha, metadata, malformed mips, and excessive working sets", async () => {
-    const premultiplied = await parseImageFormat(pvr16({ flags: 2, mips: [[1, 2, 3, 4]] }), "pvr");
-    expect(() => texture.fromNativeImage(premultiplied)).toThrow(/premultiplied/);
-    const oriented = await parseImageFormat(pvr16({ metadata: Uint8Array.of(1, 2, 3, 4), mips: [[1, 2, 3, 4]] }), "pvr");
-    expect(() => texture.fromNativeImage(oriented)).toThrow(/orientation/);
+  it("straightens premultiplied UNORM16, rejects malformed metadata, malformed mips, and excessive working sets", async () => {
+    // Stored premultiplied (0.25, 0.125, 0, 0.5): straight colour is (0.5, 0.25, 0) at alpha 0.5.
+    const premultiplied = await parseImageFormat(pvr16({ flags: 2, mips: [[16384, 8192, 0, 32768]] }), "pvr");
+    const straight = texture.fromNativeImage(premultiplied);
+    try {
+      const data = straight.texture.mipLevels[0]!.data as Float32Array;
+      expect(data[0]).toBeCloseTo(0.5, 3); expect(data[1]).toBeCloseTo(0.25, 3); expect(data[2]).toBe(0); expect(data[3]).toBeCloseTo(0.5, 4);
+    } finally { straight.dispose(); }
+    // Metadata shorter than one block header is malformed framing.
+    await expect(parseImageFormat(pvr16({ metadata: Uint8Array.of(1, 2, 3, 4), mips: [[1, 2, 3, 4]] }), "pvr")).rejects.toThrow(/metadata block header is truncated/);
     const image = await parseImageFormat(pvr16({ mips: [[1, 2, 3, 4]] }), "pvr");
     expect(() => texture.fromNativeImage({ ...image, metadata: { ...image.metadata, channelType: 0 } })).toThrow(/unsigned-normalized/);
     expect(() => texture.fromNativeImage({ ...image, metadata: { ...image.metadata, pixelFormat: [0x61626772, 0x08080808] } })).toThrow(/unsigned-normalized/);

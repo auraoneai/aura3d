@@ -38,7 +38,7 @@ export function resolveHdriSource(options: TexturePair | AuraHdriUrlOptions): Te
   const hasReflectionExr = raw.reflectionExr !== undefined;
   if (hasUrl
     ? hasTexture || hasReflectionTexture || (hasReflectionExr && !hasReflectionUrl)
-    : hasReflectionUrl || hasReflectionExr || (hasTexture && (hasFormat || hasExr))) {
+    : hasReflectionUrl || hasFormat || (hasReflectionExr && !hasReflectionTexture)) {
     throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: use url with reflectionUrl or texture with reflectionTexture"), { code: "HDRI_SOURCE_INVALID" });
   }
   if (hasUrl) {
@@ -53,9 +53,17 @@ export function resolveHdriSource(options: TexturePair | AuraHdriUrlOptions): Te
   if ("url" in options && !hasTexture) {
     hdriUrlAsset(raw.url as string);
   }
-  const pair = options as TexturePair;
+  const pair = options as TexturePair & { readonly exr?: AuraHdriUrlOptions["exr"]; readonly reflectionExr?: AuraHdriUrlOptions["exr"] };
+  // An explicit selection on the builder overrides the asset's own `exr`; the asset identity, hash and request stay.
+  const select = (asset: AuraAssetRef<"texture">, exr: AuraHdriUrlOptions["exr"] | undefined): AuraAssetRef<"texture"> => {
+    if (exr === undefined) return asset;
+    if (!exr || typeof exr !== "object" || Array.isArray(exr)) {
+      throw Object.assign(new TypeError("HDRI_SOURCE_INVALID: exr must be an object { part?, layer?, level?, outputFormat?, deep? }"), { code: "HDRI_SOURCE_INVALID" });
+    }
+    return Object.freeze({ ...asset, exr: Object.freeze({ ...exr }) }) as AuraAssetRef<"texture">;
+  };
   return {
-    texture: requireHdriTexture(pair.texture, "texture"),
-    ...(hasReflectionTexture ? { reflectionTexture: requireHdriTexture(pair.reflectionTexture, "reflectionTexture") } : {})
+    texture: select(requireHdriTexture(pair.texture, "texture"), pair.exr),
+    ...(hasReflectionTexture ? { reflectionTexture: select(requireHdriTexture(pair.reflectionTexture, "reflectionTexture"), pair.reflectionExr) } : {})
   };
 }

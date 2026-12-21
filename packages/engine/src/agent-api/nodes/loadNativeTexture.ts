@@ -1,4 +1,5 @@
 import { AssetManager, createAssetTransportTracker, mergeAssetRequestOptions } from "@aura3d/assets/runtime";
+import { assetRequestOverApp } from "./assetRequestDefaults.js";
 import type { AssetIntegrity, AssetLoadProgress, AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AssetTransportTracker, ImageFormatLoader, NativeImageAsset, NativeImageParser, NativeBlockFormat } from "@aura3d/assets/importers";
 import { assetEventScopeForApp, type AuraAppAssetEventScope } from "../assetEvents.js";
@@ -10,12 +11,47 @@ const MAX_PIXELS = 32 * 1024 * 1024;
 const MAX_DECODED_BYTES = 256 * 1024 * 1024;
 const MAX_MIP_LEVELS = 32;
 
+/**
+ * OpenEXR container parser for the native texture route. Decodes the asset's selected part, layer and level (or
+ * part 0, root layer, level 0) to half-float RGBA, which every WebGPU device filters without the optional
+ * float32-filterable feature, and reorders rows top row first so EXR maps use the same UV orientation as PNG, PVR
+ * and the other material texture sources. Values beyond the half range (65504) are rejected as non-finite.
+ */
+function exrNativeParser(selection: AuraAssetRef<"texture">["exr"]): NativeImageParser {
+  return async (buffer, _format, options) => {
+    const { parseEXR } = await import("../lazy/assetsBrowserLazy.js");
+    if (selection?.deep) throw new TypeError("Deep EXR compositing is only available for environment HDRIs");
+    const image = await parseEXR(buffer, {
+      type: "half", outputFormat: "rgba",
+      ...(selection?.part !== undefined ? { part: selection.part } : {}),
+      ...(selection?.layer !== undefined ? { layer: selection.layer } : {}),
+      ...(selection?.level !== undefined ? { level: selection.level } : {}),
+      ...(options.maxPixels !== undefined ? { maxPixels: Math.min(options.maxPixels, 16_777_216) } : {})
+    });
+    const { width, height } = image;
+    const source = image.data as Uint16Array;
+    const data = new Uint16Array(width * height * 4);
+    for (let y = 0; y < height; y++) data.set(source.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
+    return {
+      format: "exr" as never, width, height, colorSpace: "linear",
+      levels: [{ width, height, encoding: "rgba16f", data }],
+      metadata: { compression: (image.header as { compression?: unknown }).compression },
+      diagnostics: image.diagnostics.map((entry) => `${entry.code}: ${entry.message}`)
+    };
+  };
+}
+
 /** Bounded transport and decoding options for a typed native texture asset. */
 export interface AuraNativeTextureLoadOptions {
   /** Register independent mip parsers per request, without changing other apps or in-flight assets. */
   readonly parsers?: Readonly<Partial<Record<"dds" | "ktx1" | "pvr", NativeImageParser>>>;
-  /** Enabled device features. Without capabilities, decode BC to RGBA and reject GPU-only formats. */
-  readonly compressedTextureCapabilities?: { readonly s3tc: boolean; readonly s3tcSrgb: boolean; readonly etc2: boolean };
+  /**
+   * Compressed formats the device can sample. Declared formats keep their blocks for a native upload (with the CPU
+   * decode retained as the fallback); undeclared ones are CPU-decoded to RGBA8. BC1-5, ETC1/ETC2/EAC and PVRTC1
+   * all have CPU decoders. `etc2` covers ETC1 and ETC2 (WEBGL_compressed_texture_etc / texture-compression-etc2);
+   * `pvrtc` is WEBGL_compressed_texture_pvrtc (WebGPU has no PVRTC format).
+   */
+  readonly compressedTextureCapabilities?: { readonly s3tc: boolean; readonly s3tcSrgb: boolean; readonly etc2: boolean; readonly pvrtc?: boolean };
   /** Request cancellation is independent of the caller and app signals. */
   readonly request?: AssetRequestOptions & { readonly signal?: AbortSignal };
   readonly signal?: AbortSignal;
@@ -96,17 +132,18 @@ function snapshotNativeTextureRequest(
 ) {
   if (!asset || asset.kind !== "aura-asset-ref" || asset.type !== "texture" || typeof asset.id !== "string" || !asset.id ||
       typeof asset.url !== "string" || !asset.url || typeof asset.format !== "string") {
-    throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
+    throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS, KTX1 or EXR texture asset");
   }
   const extension = asset.format.replace(/^\./, "").toLowerCase();
   const format = extension === "ktx" ? "ktx1" : extension;
-  if (format !== "dds" && format !== "ktx1" && format !== "pvr") throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
-  const parser = options.parsers?.[format];
+  if (format !== "dds" && format !== "ktx1" && format !== "pvr" && format !== "exr") throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS, KTX1 or EXR texture asset");
+  const parser = format === "exr" ? exrNativeParser(asset.exr) : options.parsers?.[format];
   if (parser !== undefined && typeof parser !== "function") throw new TypeError("Invalid native image parser");
   const capabilities = options.compressedTextureCapabilities;
   const gpuFormats: NativeBlockFormat[] = [];
   if (capabilities?.s3tc && capabilities.s3tcSrgb) gpuFormats.push("bc1", "bc1-rgb", "bc3");
-  if (capabilities?.etc2) gpuFormats.push("etc2-rgb", "etc2-rgba");
+  if (capabilities?.etc2) gpuFormats.push("etc1", "etc2-rgb", "etc2-rgba");
+  if (capabilities?.pvrtc) gpuFormats.push("pvrtc1-2-rgb", "pvrtc1-2-rgba", "pvrtc1-4-rgb", "pvrtc1-4-rgba");
   const originalUrl = asset.url;
   const assetId = asset.id;
   const requestOptions = options.request;
@@ -137,7 +174,9 @@ function snapshotNativeTextureRequest(
   const policies = [defaults.allowedOrigins, assetRequest.allowedOrigins, callerRequest.allowedOrigins]
     .filter((policy): policy is readonly string[] => policy !== undefined);
   const allowedOrigins = policies[0]?.filter(origin => policies.every(policy => policy.includes(origin)));
-  const request = mergeAssetRequestOptions(mergeAssetRequestOptions(defaults, assetRequest), {
+  // A hashed asset's defaulted `credentials: "omit"` yields to the app's loading credentials.
+  const ownRequest = assetRequestOverApp(asset.request, defaults) === asset.request ? assetRequest : mergeAssetRequestOptions({}, assetRequestOverApp(asset.request, defaults));
+  const request = mergeAssetRequestOptions(mergeAssetRequestOptions(defaults, ownRequest), {
     ...callerRequest,
     ...(allowedOrigins === undefined ? {} : { allowedOrigins }),
     integrity,
@@ -145,7 +184,7 @@ function snapshotNativeTextureRequest(
     maxBytes: Math.min(fileLimit, assetMax ?? fileLimit, callerMax ?? fileLimit)
   });
   return {
-    format: format as "dds" | "pvr" | "ktx1", parser, gpuFormats: Object.freeze(gpuFormats),
+    format: format as "dds" | "pvr" | "ktx1" | "exr", parser, gpuFormats: Object.freeze(gpuFormats),
     url, assetId, request, signal: options.signal, requestSignal: requestOptions?.signal,
     onProgress: options.onProgress, eventScope, fileLimit, maxPixels, maxDecodedBytes, maxMipLevels
   };
@@ -342,7 +381,7 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
 ): Promise<T> {
   throwIfAborted(signal);
   const manager = new AssetManager();
-  manager.register(new Loader(input.format, {
+  manager.register(new Loader(input.format as ConstructorParameters<typeof ImageFormatLoader>[0], {
     gpuFormats: input.gpuFormats,
     maxFileBytes: input.fileLimit,
     maxPixels: input.maxPixels,
@@ -364,11 +403,11 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
   try {
     throwIfAborted(signal);
     const image = acquisition.value;
-    if (image.format !== input.format || image.width * image.height > input.maxPixels || image.levels.length > input.maxMipLevels) {
+    if ((image.format as string) !== input.format || image.width * image.height > input.maxPixels || image.levels.length > input.maxMipLevels) {
       throw new RangeError("Native parser returned a mismatched format or oversized mip chain");
     }
     const encoding = image.levels[0]?.encoding;
-    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba16f" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding)) {
+    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba16f" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding as NativeBlockFormat)) {
       throw new Error(`Unsupported native texture target: ${encoding}`);
     }
     texture = makeTexture(image, { maxDecodedBytes: input.maxDecodedBytes });

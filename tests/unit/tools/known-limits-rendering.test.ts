@@ -23,7 +23,7 @@ describe("renderer known limits", () => {
     const resourceSource = readFileSync("packages/assets/src/GLTFRenderResources.ts", "utf8");
     expect(resourceSource).toContain("renderedTexCoord !== info.texCoord");
     expect(resourceSource).toContain("unsupported-texcoord-set");
-    expect(resourceSource).toContain("info.texCoord <= 3 ? info.texCoord : 0");
+    expect(resourceSource).toContain("info.texCoord <= 7 ? info.texCoord : 0");
     expect(resourceSource).toContain("generated-tangent-uv-mismatch");
     expect(knownLimits).toContain("bounded KTX2/Basis transcoding coverage");
     expect(knownLimits).toContain("GPU capability-driven format selection");

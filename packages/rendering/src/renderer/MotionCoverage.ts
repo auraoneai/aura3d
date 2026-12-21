@@ -1,11 +1,13 @@
 import type { RenderItem, RenderItemInstanceAttribute } from "../ForwardPass";
 import { MaterialInstance } from "../MaterialInstance";
 import { isTextureBinding } from "../TextureBinding";
+import { vertexFormatHasUvSet } from "../VertexFormat";
 import type { UniformValue } from "../RenderDevice";
 import { materialInstanceColorTarget } from "../shaders/chunks/instance_color_target.glsl";
 
 type MotionUV = "uv" | "uv1" | "uv2" | "uv3";
-type MotionMap = { name: string; uv: MotionUV; channel: "a" | "g" };
+/** `high` reads UV set n + 4 from the `.zw` half of stream `uv` (see VertexFormat `uvSetStream`). */
+type MotionMap = { name: string; uv: MotionUV; channel: "a" | "g"; high?: true };
 export interface MotionCoverage {
   readonly maps: MotionMap[];
   readonly vertex: boolean;
@@ -38,7 +40,9 @@ export function motionCoverage(item: RenderItem, parameters: Record<string, Unif
     if (!isTextureBinding(binding) || !binding.texture || binding.texture.disposed) continue;
     const second = classic && (matcap === undefined ? classic.includes(`texture(${slot}, uv1)`) : classic.includes("(uv1 * u_alphaMapTextureScale)"));
     const set = second ? 1 : material.getParameter(name + "TexCoord");
-    const uv = set === 1 && (channel === "a" || format.hasAttribute("uv1")) ? "uv1"
+    const high = channel === "a" && typeof set === "number" && Number.isInteger(set) && set >= 4 && set <= 7 && vertexFormatHasUvSet(format, set);
+    const uv = high ? (["uv", "uv1", "uv2", "uv3"] as const)[(set as number) - 4]!
+      : set === 1 && (channel === "a" || format.hasAttribute("uv1")) ? "uv1"
       : channel === "a" && set === 2 ? "uv2" : channel === "a" && set === 3 ? "uv3" : "uv";
     if (!format.hasAttribute(uv)) continue;
     const offset = slot === name ? material.getParameter(name + "Offset") ?? binding.offset : [0, 0];
@@ -47,7 +51,7 @@ export function motionCoverage(item: RenderItem, parameters: Record<string, Unif
     if (typeof offset === "number" || isTextureBinding(offset) || typeof scale === "number" || isTextureBinding(scale)
         || typeof angle !== "number" || offset.length !== 2 || scale.length !== 2) throw new Error("Invalid motion texture transform");
     const c = Math.cos(angle), s = Math.sin(angle);
-    maps.push({ name, uv, channel });
+    maps.push(high ? { name, uv, channel, high } : { name, uv, channel });
     parameters[name] = binding;
     parameters[name + "Basis"] = [c * scale[0]!, s * scale[0]!, -s * scale[1]!, c * scale[1]!];
     parameters[name + "Origin"] = offset;
@@ -77,7 +81,8 @@ export function motionCoverageCode(coverage: MotionCoverage | undefined, wgsl: b
   const inputs: string[] = [];
   const input = (name: string, components: number, location: number) => inputs.push(
     wgsl ? `, @location(${location}) a_${name}: vec${components}f` : `in vec${components} a_${name};\n`);
-  for (const uv of attributes) input(uv, 2, { uv: 2, uv1: instanced ? 14 : 7, uv2: 13, uv3: 15 }[uv]);
+  const wide = new Set(maps.filter(map => map.high).map(map => map.uv));
+  for (const uv of attributes) input(uv, wide.has(uv) ? 4 : 2, { uv: 2, uv1: instanced ? 14 : 7, uv2: 13, uv3: 15 }[uv]);
   if (coverage?.vertex) input("color", 4, instanced ? 12 : 4);
   if (coverage?.instance) input("motionInstance", 4, 1);
   const varyings = maps.map(({ channel }) => ({ name: "motionUV" + channel, size: 2 }));
@@ -87,7 +92,7 @@ export function motionCoverageCode(coverage: MotionCoverage | undefined, wgsl: b
     wgsl ? `, @location(${4 + i}) ${name}: ${size === 1 ? "f32" : "vec2f"}`
       : `${vertex ? "out" : "in"} ${size === 1 ? "float" : "vec2"} ${name};\n`).join("");
   const prefix = wgsl ? "result." : "";
-  let assign = maps.map(({ uv, channel }) => `${prefix}motionUV${channel} = a_${uv};`).join("\n");
+  let assign = maps.map(({ uv, channel, high }) => `${prefix}motionUV${channel} = a_${uv}${high ? ".zw" : wide.has(uv) ? ".xy" : ""};`).join("\n");
   if (hasColor) assign += `${prefix}motionTint = 1.0${coverage?.vertex ? " * a_color.a" : ""}${coverage?.instance ? " * a_motionInstance.a" : ""};`;
   const u = wgsl ? "aura." : "";
   let sample = `${wgsl ? "var" : "float"} motionAlpha = ${u}u_a3dMotionAlpha${hasColor ? " * motionTint" : ""};\n`;

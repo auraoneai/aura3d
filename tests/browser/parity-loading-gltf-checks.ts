@@ -376,16 +376,18 @@ export function defineGltfExtensionTests(backend: Backend): void {
       }
     });
 
-    // A skinned mesh with an unlit material draws on WebGL2 only: the WebGPU backend rejects the program ("Generated
-    // WebGPU unlit does not support draw IDs, graphs, skinning or morphs") and the app fails to mount.
-    if (backend === "webgl2") {
-      test("KHR_materials_unlit on a skinned mesh draws the base colour and the base colour texture", async ({ page }) => {
-        const expected: Rgb = [toSrgb(0.5), toSrgb(0.25), toSrgb(0.125)];
-        const colour = world(await render(page, server.origin, backend, "skinned-unlit-colour"), SKIN_SHIFT, 0);
-        expect(near(colour, expected, 2), `expected ${expected.join(",")}, drew ${colour.join(",")}`).toBe(true);
-        expectQuadrants(await render(page, server.origin, backend, "skinned-unlit"), "skinned unlit texture", identity, false, SKIN_SHIFT);
-      });
-    }
+    // A skinned unlit mesh draws through the generated skinned-unlit program on both backends.
+    test("KHR_materials_unlit on a skinned mesh draws the base colour and the base colour texture", async ({ page }) => {
+      const expected: Rgb = [toSrgb(0.5), toSrgb(0.25), toSrgb(0.125)];
+      const colour = world(await render(page, server.origin, backend, "skinned-unlit-colour"), SKIN_SHIFT, 0);
+      expect(near(colour, expected, 2), `expected ${expected.join(",")}, drew ${colour.join(",")}`).toBe(true);
+      expectQuadrants(await render(page, server.origin, backend, "skinned-unlit"), "skinned unlit texture", identity, false, SKIN_SHIFT);
+    });
+
+    test("KHR_texture_transform texCoord selects the set on a skinned mesh, lit and unlit", async ({ page }) => {
+      expectQuadrants(await render(page, server.origin, backend, "skinned-transform-texcoord"), "skinned emissive, extension texCoord 1", mirrored, true, SKIN_SHIFT);
+      expectQuadrants(await render(page, server.origin, backend, "skinned-unlit-transform-texcoord"), "skinned unlit, extension texCoord 1", mirrored, false, SKIN_SHIFT);
+    });
 
     test("KHR_materials_variants: a model variant selects the mapped material", async ({ page }) => {
       const cases: readonly [Record<string, unknown>, Rgb][] = [[{}, RED], [{ variant: "green" }, GREEN], [{ variant: "blue" }, BLUE]];

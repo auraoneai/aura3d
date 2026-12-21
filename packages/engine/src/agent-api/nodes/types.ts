@@ -3361,6 +3361,13 @@ export interface AuraDiagnostics {
   readonly textBuckets?: TextBucketSummary;
   // C-31 section keys (PR 0a, all optional; populated by registered sections)
   readonly output?: unknown; readonly resolution?: unknown; readonly programs?: unknown; readonly frameAllocations?: unknown;
+  /**
+   * Weighted blended order-independent transparency outcome for the last frame, present when the scene requested
+   * `scene().transparencyMode("weighted")`: `{ requested: "weighted", mode: "weighted" | "sorted" | "failed", code?, reason? }`.
+   * `mode: "sorted"` carries a stable `WEIGHTED_TRANSPARENCY_*` code naming what kept the group on sorted transparency.
+   * `null` before the first frame or for the default sorted mode.
+   */
+  readonly transparency?: import("../../lanes/prd01/diagnostics.js").AuraTransparencyDiagnostics | null;
   readonly lighting?: unknown; readonly shadows?: unknown;
   readonly post?: unknown; readonly exposure?: unknown;
   readonly materials?: unknown;

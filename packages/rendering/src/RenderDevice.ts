@@ -148,6 +148,11 @@ export interface NativeShaderStages {
    * and 2, so it draws into an SSR forward target with all three attachments.
    */
   readonly ssrGuides?: boolean;
+  /**
+   * A weighted-transparency phase variant of a portable shader: the fragment declares the weighted controls and
+   * opaque depth at `@group(2)` (`WEIGHTED_WGSL_BINDINGS`), which the device binds for every draw.
+   */
+  readonly weighted?: boolean;
 }
 
 export interface ShaderSources {
@@ -830,6 +835,13 @@ export type RenderDeviceCapability =
   | "hdr-render-targets"
   /** Blending into floating-point color attachments is available. */
   | "float-blending"
+  /**
+   * RGBA16F color attachments can be rendered to and blended (WebGL2
+   * `EXT_color_buffer_float` or `EXT_color_buffer_half_float`; every WebGPU
+   * native pipeline). Weighted transparency accumulates in RGBA16F, so this is
+   * all it needs; 32-bit float blending (`float-blending`) is not required.
+   */
+  | "half-float-blending"
   /** WebGPU has the forward depth group and two-input resolve layout. */
   | "weighted-transparency-bindings"
   | "float-readback"

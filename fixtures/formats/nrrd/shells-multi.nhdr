@@ -1,0 +1,11 @@
+NRRD0004
+# Aura3D generated fixture (CC0): shells field split into 4 gzip slabs
+type: uint8
+dimension: 3
+space: left-posterior-superior
+sizes: 24 24 24
+space directions: (1,0,0) (0,1,0) (0,0,1)
+kinds: domain domain domain
+encoding: gzip
+space origin: (0,0,0)
+data file: shells-slab%d.raw.gz 0 3 1 2

@@ -85,6 +85,8 @@ export type { AdvancedRendererSource } from "./advanced-runtime";
 export { VertexAttribute, VertexFormat, vertexAttributeComponentBytes } from "./VertexFormat";
 export type { VertexAttributeDescriptor, VertexAttributeSemantic, VertexAttributeType, VertexStream, VertexStreamDescriptor, VertexStepMode } from "./VertexFormat";
 export { CUSTOM_ATTRIBUTE_LOCATION_POOL, assignCustomAttributeLocations, customAttributeSemantic, isCustomAttributeSemantic } from "./VertexFormat";
+export { MAX_UV_SETS, UV_STREAM_SEMANTICS, uvSetShaderAttribute, uvSetStream, vertexFormatHasUvSet } from "./VertexFormat";
+export type { UvStreamSemantic } from "./VertexFormat";
 export { VertexBuffer } from "./VertexBuffer";
 export type { BorrowedWebGLVertexStream } from "./VertexBuffer";
 export { radixSort, RadixSortScratch } from "./RadixSort";
@@ -891,6 +893,7 @@ export type {
 export { computeOrthographicCameraFrame, computeOrthographicCameraView, computePerspectiveCameraFrame } from "./CameraFraming";
 export type { CameraFrameBounds, CameraFrameViewport, OrthographicCameraFrame, OrthographicCameraFrameFitMode, OrthographicCameraFrameOptions, OrthographicCameraViewOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions } from "./CameraFraming";
 export {
+  BUILTIN_GLYPH_CELLS,
   SDF_FONT_SCOPE_NOTE,
   SDF_OCCLUDED_OPACITY,
   SDF_SUPPORTED_GLYPHS,

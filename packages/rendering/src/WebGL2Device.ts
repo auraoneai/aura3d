@@ -1265,6 +1265,7 @@ export class WebGL2Device implements RenderDevice {
         "point-shadow-maps",
         "hdr-image-based-lighting",
         ...(gl.getExtension("EXT_float_blend") ? ["float-blending" as const] : []),
+        ...(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float") ? ["half-float-blending" as const] : []),
         ...(this.anisotropicFilteringExtension ? ["anisotropic-texture-filtering" as const] : []),
         ...(gl.getExtension("EXT_color_buffer_float") ? ["hdr-render-targets" as const, "float-readback" as const] : [])
       ]
@@ -4501,6 +4502,7 @@ export class WebGL2Device implements RenderDevice {
     }
     const enabled = (this.info.capabilities ?? []).filter(feature => {
       if (feature === "float-blending") return !!gl.getExtension("EXT_float_blend");
+      if (feature === "half-float-blending") return !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
       if (feature === "anisotropic-texture-filtering") return !!gl.getExtension("EXT_texture_filter_anisotropic");
       if (feature === "hdr-render-targets" || feature === "float-readback") return !!gl.getExtension("EXT_color_buffer_float");
       return true;

@@ -592,7 +592,8 @@ export class PortableShaderMaterial extends Material {
             vertex: withMarker(sources.wgsl.vertex, this.marker),
             fragment: withMarker(sources.wgsl.fragment, this.marker),
             ...(this.uniformGroups.length ? { sharedUniformSizes: this.uniformGroups.map(group => group.definition.layout.byteLength) } : {}),
-            ...(sources.wgsl.storageBindings ? { storageBindings: sources.wgsl.storageBindings } : {})
+            ...(sources.wgsl.storageBindings ? { storageBindings: sources.wgsl.storageBindings } : {}),
+            ...(sources.wgsl.weighted ? { weighted: true } : {})
           },
           portableBindings: bindings
         }

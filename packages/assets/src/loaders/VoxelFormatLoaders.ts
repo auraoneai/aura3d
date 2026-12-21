@@ -2,7 +2,7 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import { createGLTFFormatAdapter, type FormatAdapter, type FormatMetadata } from "../FormatRegistry";
 import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
 import type { LoadContext } from "../LoadContext";
-import { loadNativeMeshAsset, readMeshAssetBytes, type MeshImportLimits, type NativeMeshData } from "./MeshFormatLoaders";
+import { loadNativeMeshAsset, readMeshAssetBytes, type MeshImportLimits, type NativeMeshAnimation, type NativeMeshData, type NativeMeshMaterial, type NativeMeshNode } from "./MeshFormatLoaders";
 
 /** MagicaVoxel coordinates and translations are integer voxel units, Z-up. */
 export interface VoxelModel {
@@ -48,22 +48,34 @@ export interface VoxAssetData {
   readonly nodes: readonly VoxNode[];
   readonly layers: Readonly<Record<number, Readonly<Record<string, string>>>>;
   readonly materials: Readonly<Record<number, Readonly<Record<string, string>>>>;
-  /** Exposed faces converted from Z-up to glTF's Y-up axes, with transforms baked. */
+  /** Exposed faces converted from Z-up to glTF's Y-up axes, with the selected frame's transforms baked. */
   readonly mesh: NativeMeshData;
+  /**
+   * Present when the scene graph keys more than one frame (`_f` on nTRN frames or nSHP models) and no
+   * `frame` option pinned one: one node per model instance with its geometry in local space, and a
+   * stepped "VOX animation" clip over every keyed frame at `frameRate` (translation, rotation, and
+   * scale 0 while an instance is hidden or not yet present).
+   */
+  readonly animatedMesh?: NativeMeshData;
+  /** Key frame indices of the animated scene, ascending. */
+  readonly keyFrames: readonly number[];
   readonly diagnostics: readonly string[];
 }
 interface Limits extends Required<MeshImportLimits> { readonly maxVoxelCount: number; readonly maxNodes: number }
 export interface VoxelImportLimits extends MeshImportLimits {
   readonly maxVoxelCount?: number;
   readonly maxNodes?: number;
+  /** Frames per second of the generated animation clip. Defaults to 10. */
+  readonly frameRate?: number;
 }
 
-/** Bounds and static-frame selection for an opt-in VOX model adapter. */
+/** Bounds, frame selection and animation rate for a VOX model adapter. */
 export interface VOXFormatAdapterOptions extends VoxelImportLimits {
-  /** Select one source frame while loading; the resulting scene is static. */
+  /** Pin one source frame and bake it into a static mesh. Omit to import keyed frames as the "VOX animation" clip. */
   readonly frame?: number;
 }
 function limitsOf(value: VoxelImportLimits): Limits {
+  const { frameRate: _frameRate, ...value0 } = value; void _frameRate; value = value0;
   const limits: Limits = { maxFileBytes: value.maxFileBytes ?? 64 * 1024 * 1024, maxElements: value.maxElements ?? 2_000_000, maxListItems: value.maxListItems ?? 12_000_000, maxOutputBytes: value.maxOutputBytes ?? 256 * 1024 * 1024, maxVoxelCount: value.maxVoxelCount ?? 1_000_000, maxNodes: value.maxNodes ?? 100_000 };
   for (const [name, amount] of Object.entries(limits)) if (!Number.isSafeInteger(amount) || amount < 1) throw new Error(`VOX_INVALID_LIMIT: ${name} must be a positive safe integer`);
   return limits;
@@ -136,7 +148,10 @@ const FACES = [
   { normal: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }
 ] as const;
 interface ModelInstance { readonly model: VoxelModel; readonly transform: Transform; readonly centered: boolean }
-/** Apply the row-major rotation after centering, then translate in Z-up voxel units. */
+/**
+ * Apply the row-major rotation about the model pivot, then translate in Z-up voxel units.
+ * The pivot is `floor(size / 2)` voxels from the model's minimum corner, as MagicaVoxel places it.
+ */
 export interface VoxInstance extends ModelInstance {
   readonly modelId: number;
   readonly shapeId: number | null;
@@ -179,7 +194,41 @@ export function voxelModelToVolumeTexture(model: VoxelModel, palette: Uint8Array
   return { format: "rgba8unorm", width, height, depth, data, occupiedVoxels };
 }
 
-function buildMesh(instances: readonly ModelInstance[], palette: Uint8Array, limits: Limits): NativeMeshData {
+/**
+ * Map MagicaVoxel MATL properties to glTF metallic-roughness. `_diffuse` keeps the vertex-coloured
+ * dielectric; `_metal` maps `_metal`/`_rough`; `_emit` emits the palette colour scaled by `_emit` with
+ * `_flux` as extra strength; `_glass` maps `_trans` to transmission and `_ior` (stored as ior - 1) or `_ri`
+ * to the index of refraction; `_blend` blends with the palette alpha. `_media` volumes have no surface
+ * equivalent and are drawn as diffuse with a diagnostic.
+ */
+function voxMaterial(id: number, matl: Readonly<Record<string, string>> | undefined, palette: Uint8Array, diagnostics: string[]): NativeMeshMaterial {
+  const number = (key: string, fallback: number): number => {
+    const value = matl?.[key] === undefined ? Number.NaN : Number(matl[key]);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const type = matl?._type ?? "_diffuse";
+  const rough = Math.min(1, Math.max(0, number("_rough", 0.7)));
+  switch (type) {
+    case "_metal": return { name: `vox-metal-${id}`, metallic: number("_metal", 1), roughness: rough };
+    case "_emit": {
+      const emit = Math.max(0, number("_emit", 1)), flux = Math.max(0, number("_flux", 0));
+      const linear = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const rgb = [0, 1, 2].map((k) => linear(palette[id * 4 + k]!) * Math.min(1, emit)) as [number, number, number];
+      return { name: `vox-emit-${id}`, metallic: 0, roughness: rough, emissive: rgb, emissiveStrength: Math.max(1, emit) * (1 + flux) };
+    }
+    case "_glass": {
+      const ior = matl?._ri !== undefined ? number("_ri", 1.5) : number("_ior", 0.5) + 1;
+      return { name: `vox-glass-${id}`, metallic: 0, roughness: rough, transmission: number("_trans", 1), ior: Math.max(1, ior) };
+    }
+    case "_blend": return { name: `vox-blend-${id}`, metallic: number("_metal", 0), roughness: rough, blend: true };
+    case "_diffuse": return { name: "vox-diffuse", metallic: 0, roughness: 0.7 };
+    default:
+      diagnostics.push(`VOX material ${id} type ${JSON.stringify(type)} has no surface equivalent and is drawn as diffuse`);
+      return { name: "vox-diffuse", metallic: 0, roughness: 0.7 };
+  }
+}
+
+function buildMesh(instances: readonly ModelInstance[], palette: Uint8Array, limits: Limits, matl: Readonly<Record<number, Readonly<Record<string, string>>>> = {}): NativeMeshData {
   let inputVoxels = 0, faceCount = 0;
   const occupancies = new WeakMap<VoxelModel, Map<number, number>>();
   const prepared = instances.map((instance) => {
@@ -208,6 +257,7 @@ function buildMesh(instances: readonly ModelInstance[], palette: Uint8Array, lim
     }
   }
   const positions = new Float32Array(faceCount * 12), normals = new Float32Array(faceCount * 12), colors = new Float32Array(faceCount * 16), indices = new Uint32Array(faceCount * 6);
+  const faceColors = new Uint8Array(faceCount);
   let faceIndex = 0;
   for (const { model, transform, centered, occupancy } of prepared) {
     const det = transform.rotation[0]! * (transform.rotation[4]! * transform.rotation[8]! - transform.rotation[5]! * transform.rotation[7]!) - transform.rotation[1]! * (transform.rotation[3]! * transform.rotation[8]! - transform.rotation[5]! * transform.rotation[6]!) + transform.rotation[2]! * (transform.rotation[3]! * transform.rotation[7]! - transform.rotation[4]! * transform.rotation[6]!);
@@ -219,18 +269,115 @@ function buildMesh(instances: readonly ModelInstance[], palette: Uint8Array, lim
         const normal = toYUp(vector(transform.rotation, face.normal));
         for (let vertex = 0; vertex < 4; vertex += 1) {
           const corner = face.corners[vertex]!;
-          const local = [x + corner[0] - (centered ? model.size[0] / 2 : 0), y + corner[1] - (centered ? model.size[1] / 2 : 0), z + corner[2] - (centered ? model.size[2] / 2 : 0)];
+          const local = [x + corner[0] - (centered ? Math.floor(model.size[0] / 2) : 0), y + corner[1] - (centered ? Math.floor(model.size[1] / 2) : 0), z + corner[2] - (centered ? Math.floor(model.size[2] / 2) : 0)];
           const p = vector(transform.rotation, local);
           positions.set(toYUp([p[0] + transform.translation[0], p[1] + transform.translation[1], p[2] + transform.translation[2]]), (base + vertex) * 3);
           normals.set(normal, (base + vertex) * 3);
           colors.set([palette[color * 4]! / 255, palette[color * 4 + 1]! / 255, palette[color * 4 + 2]! / 255, palette[color * 4 + 3]! / 255], (base + vertex) * 4);
         }
         indices.set(det < 0 ? [base, base + 2, base + 1, base, base + 3, base + 2] : [base, base + 1, base + 2, base, base + 2, base + 3], faceIndex * 6);
+        faceColors[faceIndex] = color;
         faceIndex += 1;
       }
     }
   }
-  return { positions, normals, colors, indices, topology: "triangles", diagnostics: faceCount ? [] : ["VOX scene contains no visible occupied voxels"] };
+  // Group faces by material so each MATL type becomes its own glTF primitive. Without
+  // non-diffuse MATL entries the mesh keeps one vertex-coloured material.
+  const diagnostics: string[] = faceCount ? [] : ["VOX scene contains no visible occupied voxels"];
+  const materials: NativeMeshMaterial[] = [];
+  const materialKeys = new Map<string, number>();
+  const paletteMaterial = new Int32Array(256);
+  for (let id = 0; id < 256; id++) {
+    const material = voxMaterial(id, matl[id], palette, diagnostics);
+    const key = JSON.stringify(material.name === "vox-diffuse" ? material : { ...material, name: "" });
+    let index = materialKeys.get(key);
+    if (index === undefined) { index = materials.push(material) - 1; materialKeys.set(key, index); }
+    paletteMaterial[id] = index;
+  }
+  if (materials.length <= 1 || !faceCount) return { positions, normals, colors, indices, topology: "triangles", diagnostics };
+  const buckets = materials.map(() => [] as number[]);
+  for (let face = 0; face < faceCount; face++) buckets[paletteMaterial[faceColors[face]!]!]!.push(face);
+  const grouped = new Uint32Array(indices.length);
+  const groups: { name: string; start: number; count: number; material: number }[] = [];
+  let cursor = 0;
+  buckets.forEach((faces, material) => {
+    if (!faces.length) return;
+    const start = cursor;
+    for (const face of faces) { grouped.set(indices.subarray(face * 6, face * 6 + 6), cursor); cursor += 6; }
+    groups.push({ name: materials[material]!.name, start, count: cursor - start, material });
+  });
+  return { positions, normals, colors, indices: grouped, topology: "triangles", groups, materials, diagnostics };
+}
+
+/** Unit quaternion (x, y, z, w) of a proper rotation matrix (row-major 3x3). */
+function quaternion(m: readonly number[]): [number, number, number, number] {
+  const [a, b, c, d, e, f, g, h, i] = m as [number, number, number, number, number, number, number, number, number];
+  const trace = a + e + i;
+  let q: [number, number, number, number];
+  if (trace > 0) { const s = Math.sqrt(trace + 1) * 2; q = [(h - f) / s, (c - g) / s, (d - b) / s, s / 4]; }
+  else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; q = [s / 4, (b + d) / s, (c + g) / s, (h - f) / s]; }
+  else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; q = [(b + d) / s, s / 4, (f + h) / s, (c - g) / s]; }
+  else { const s = Math.sqrt(1 + i - a - e) * 2; q = [(c + g) / s, (f + h) / s, s / 4, (d - b) / s]; }
+  const n = Math.hypot(...q);
+  return q.map((v) => Math.round(v / n * 1e6) / 1e6 + 0) as [number, number, number, number];
+}
+
+/**
+ * One node per model instance (keyed by scene path and model), its voxels meshed once in local Z-up space
+ * about the floor(size / 2) pivot and converted to Y-up, plus a stepped TRS clip. A MagicaVoxel rotation
+ * with a reflection becomes a proper rotation and a -1 X scale.
+ */
+function buildAnimatedMesh(perFrame: readonly ReadonlyMap<string, VoxInstance>[], keyFrames: readonly number[], frameRate: number, palette: Uint8Array, limits: Limits, matl: Readonly<Record<number, Readonly<Record<string, string>>>>): NativeMeshData {
+  const keys = [...new Set(perFrame.flatMap((frame) => [...frame.keys()]))];
+  const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
+  const groups: { name: string; start: number; count: number; material: number }[] = [];
+  const nodes: NativeMeshNode[] = [];
+  const channels: { node: number; path: "translation" | "rotation" | "scale"; values: number[] }[] = [];
+  let materials: readonly NativeMeshMaterial[] | undefined;
+  const diagnostics: string[] = [];
+  const toY = (m: readonly number[]): number[] => {
+    // C = (x, y, z) -> (x, z, -y); the Y-up matrix is C * M * C^T.
+    const C = [1, 0, 0, 0, 0, 1, 0, -1, 0];
+    const mul = (p: readonly number[], q: readonly number[]) => Array.from({ length: 9 }, (_, k) => [0, 1, 2].reduce((sum, j) => sum + p[Math.floor(k / 3) * 3 + j]! * q[j * 3 + k % 3]!, 0));
+    return mul(mul(C, m), [1, 0, 0, 0, 0, -1, 0, 1, 0]);
+  };
+  keys.forEach((key, nodeIndex) => {
+    const first = perFrame.find((frame) => frame.has(key))!.get(key)!;
+    const local = buildMesh([{ model: first.model, transform: IDENTITY, centered: true }], palette, limits, matl);
+    const base = positions.length / 3;
+    positions.push(...local.positions); normals.push(...local.normals!); colors.push(...local.colors!);
+    if (positions.length / 3 > limits.maxElements) throw new Error("VOX_ALLOCATION_LIMIT: animated geometry exceeds import limits");
+    const own: number[] = [];
+    const localGroups = local.groups ?? [{ name: "vox-diffuse", start: 0, count: local.indices.length, material: 0 }];
+    materials ??= local.materials ?? [{ name: "vox-diffuse", metallic: 0, roughness: 0.7 }];
+    for (const group of localGroups) {
+      const start = indices.length;
+      for (let i = group.start; i < group.start + group.count; i++) indices.push(local.indices[i]! + base);
+      own.push(groups.push({ name: `${key}:${group.name}`, start, count: group.count, material: group.material ?? 0 }) - 1);
+    }
+    const translation: number[] = [], rotation: number[] = [], scale: number[] = [];
+    let last = { t: [0, 0, 0], r: [0, 0, 0, 1] };
+    for (const frame of perFrame) {
+      const instance = frame.get(key);
+      if (instance) {
+        const m = toY(instance.transform.rotation);
+        const det = m[0]! * (m[4]! * m[8]! - m[5]! * m[7]!) - m[1]! * (m[3]! * m[8]! - m[5]! * m[6]!) + m[2]! * (m[3]! * m[7]! - m[4]! * m[6]!);
+        // Fold a reflection into a -1 X scale: M = R * diag(-1, 1, 1).
+        const proper = det < 0 ? m.map((v, k) => k % 3 === 0 ? -v : v) : m;
+        last = { t: toYUp(instance.transform.translation).map((v) => v + 0), r: quaternion(proper) };
+        scale.push(det < 0 ? -1 : 1, 1, 1);
+      } else scale.push(0, 0, 0);
+      translation.push(...last.t); rotation.push(...last.r);
+    }
+    nodes.push({ name: `vox-instance-${nodeIndex}`, groups: own, translation: translation.slice(0, 3) as [number, number, number], rotation: rotation.slice(0, 4) as [number, number, number, number], scale: scale.slice(0, 3) as [number, number, number] });
+    channels.push({ node: nodeIndex, path: "translation", values: translation }, { node: nodeIndex, path: "rotation", values: rotation }, { node: nodeIndex, path: "scale", values: scale });
+    diagnostics.push(...local.diagnostics.filter((d) => !diagnostics.includes(d)));
+  });
+  const animation: NativeMeshAnimation = { name: "VOX animation", times: keyFrames.map((frame) => frame / frameRate), interpolation: "STEP", channels };
+  return {
+    positions: Float32Array.from(positions), normals: Float32Array.from(normals), colors: Float32Array.from(colors), indices: Uint32Array.from(indices),
+    topology: "triangles", groups, materials, nodes, animation, diagnostics
+  };
 }
 
 /** Convert a dense voxel volume to exposed triangle surfaces. */
@@ -252,9 +399,11 @@ export function voxelVolumeToMesh(volume: VoxelVolume, options: VoxelImportLimit
 
 /** Parse a bounded MagicaVoxel 150/200 file including model, palette and scene chunks. */
 export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLimits & { readonly frame?: number } = {}): VoxAssetData {
+  const frameRate = options.frameRate ?? 10;
+  if (!Number.isFinite(frameRate) || frameRate <= 0 || frameRate > 1000) throw new Error("VOX_FRAME: frameRate must be in (0, 1000]");
   const limits = limitsOf(options);
-  const frame = options.frame ?? 0;
-  if (!Number.isSafeInteger(frame) || frame < 0) throw new Error("VOX_FRAME: frame must be a non-negative safe integer");
+  const selectedFrame = options.frame ?? 0;
+  if (!Number.isSafeInteger(selectedFrame) || selectedFrame < 0) throw new Error("VOX_FRAME: frame must be a non-negative safe integer");
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.byteLength > limits.maxFileBytes) throw new Error("VOX_FILE_LIMIT: input exceeds maxFileBytes");
   if (bytes.length < 20 || new TextDecoder().decode(bytes.subarray(0, 4)) !== "VOX ") throw new Error("VOX_HEADER: missing VOX magic");
@@ -378,9 +527,10 @@ export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLi
         case "MATL": {
           const material = cursor.int(), data = cursor.dictionary();
           if (material < 1 || material > 255 || Object.hasOwn(materials, material)) throw new Error("VOX_MATERIAL: invalid material id");
-          cursor.done(); materials[material] = data;
-          diagnostics.push(`VOX material ${material} metadata retained; physical material properties are not mapped to rendering`); break;
+          cursor.done(); materials[material] = data; break;
         }
+        // Editor-only chunks: palette display order, colour notes, render settings and cameras.
+        case "IMAP": case "NOTE": case "rOBJ": case "rCAM": break;
         default: diagnostics.push(`VOX chunk ${JSON.stringify(id)} was not interpreted`);
       }
       if (children) readChunks(contentEnd, childEnd, depth + 1);
@@ -413,7 +563,7 @@ export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLi
   };
   for (const node of nodes) validateGraph(node, 0);
   const instances: VoxInstance[] = [];
-  const choose = <T>(entries: readonly T[], attrs: (entry: T) => Readonly<Record<string, string>>): T => {
+  const choose = <T>(entries: readonly T[], attrs: (entry: T) => Readonly<Record<string, string>>, frame: number): T => {
     let chosen = entries[0]!, chosenTime = -1;
     for (let i = 0; i < entries.length; i += 1) {
       const entry = entries[i]!, time = attrs(entry)._f === undefined ? i : Number(attrs(entry)._f);
@@ -423,28 +573,52 @@ export function parseVOX(input: ArrayBuffer | Uint8Array, options: VoxelImportLi
     return chosen;
   };
   let visits = 0;
-  const visit = (node: VoxNode, transform: Transform, depth: number, layer = -1, transformId: number | null = null): void => {
+  const keyed: { key: string; instance: VoxInstance }[] = [];
+  const visit = (node: VoxNode, transform: Transform, depth: number, layer = -1, transformId: number | null = null, path = "", frame = selectedFrame, out: VoxInstance[] = instances): void => {
     if (++visits > limits.maxNodes) throw new Error("VOX_NODE_LIMIT: too many instantiated scene nodes");
     if (depth > 256) throw new Error("VOX_SCENE: scene depth limit exceeded");
     if (node.attributes._hidden === "1") return;
     if (node.kind === "transform") {
       if (layers[node.layer]?._hidden === "1") return;
-      const selected = choose(node.frames, (entry) => entry);
-      if (selected._hidden !== "1") visit(byId.get(node.child)!, compose(transform, parseTransform(selected)), depth + 1, node.layer < 0 ? layer : node.layer, node.id);
+      const selected = choose(node.frames, (entry) => entry, frame);
+      if (selected._hidden !== "1") visit(byId.get(node.child)!, compose(transform, parseTransform(selected)), depth + 1, node.layer < 0 ? layer : node.layer, node.id, `${path}/${node.id}`, frame, out);
     } else if (node.kind === "group") {
-      for (const child of node.children) visit(byId.get(child)!, transform, depth + 1, layer, transformId);
+      for (const child of node.children) visit(byId.get(child)!, transform, depth + 1, layer, transformId, `${path}/${node.id}`, frame, out);
     } else {
-      const selected = choose(node.models, (entry) => entry.attributes);
+      const selected = choose(node.models, (entry) => entry.attributes, frame);
       if (selected.attributes._hidden !== "1") {
-        if (instances.length >= limits.maxNodes) throw new Error("VOX_NODE_LIMIT: too many model instances");
-        instances.push({ modelId: selected.id, shapeId: node.id, layer, transformId, model: models[selected.id]!, transform, centered: true });
+        if (out.length >= limits.maxNodes) throw new Error("VOX_NODE_LIMIT: too many model instances");
+        const instance = { modelId: selected.id, shapeId: node.id, layer, transformId, model: models[selected.id]!, transform, centered: true };
+        out.push(instance);
+        if (out !== instances) keyed.push({ key: `${path}/${node.id}#${selected.id}`, instance });
       }
     }
   };
-  if (nodes.length) for (const node of nodes) { if (!referenced.has(node.id)) visit(node, IDENTITY, 0); }
+  const roots = nodes.filter((node) => !referenced.has(node.id));
+  if (nodes.length) for (const node of roots) visit(node, IDENTITY, 0);
   else for (const [modelId, model] of models.entries()) instances.push({ modelId, shapeId: null, layer: -1, transformId: null, model, transform: IDENTITY, centered: false });
-  const mesh = buildMesh(instances, palette, limits);
-  return { version, frame, instances, models, palette, nodes, layers, materials, mesh, diagnostics };
+  const mesh = buildMesh(instances, palette, limits, materials);
+  // Every frame index any transform or shape keys; the scene holds each until the next key.
+  const keySet = new Set<number>([0]);
+  for (const node of nodes) {
+    const entries = node.kind === "transform" ? node.frames : node.kind === "shape" ? node.models.map((model) => model.attributes) : [];
+    entries.forEach((entry, i) => { if (entries.length > 1 || entry._f !== undefined) keySet.add(entry._f === undefined ? i : Number(entry._f)); });
+  }
+  const keyFrames = [...keySet].sort((a, b) => a - b);
+  let animatedMesh: NativeMeshData | undefined;
+  if (options.frame === undefined && keyFrames.length > 1) {
+    if (keyFrames.length > 4096) throw new Error("VOX_FRAME: more than 4096 key frames");
+    const perFrame = keyFrames.map((keyFrame) => {
+      const before = keyed.length;
+      visits = 0;
+      const frameInstances: VoxInstance[] = [];
+      for (const node of roots) visit(node, IDENTITY, 0, -1, null, "", keyFrame, frameInstances);
+      return new Map(keyed.slice(before).map(({ key, instance }) => [key, instance] as const));
+    });
+    if (perFrame.reduce((sum, frame) => sum + frame.size, 0) > limits.maxNodes) throw new Error("VOX_NODE_LIMIT: animated instances exceed maxNodes");
+    animatedMesh = buildAnimatedMesh(perFrame, keyFrames, frameRate, palette, limits, materials);
+  }
+  return { version, frame: selectedFrame, instances, models, palette, nodes, layers, materials, mesh, ...(animatedMesh ? { animatedMesh } : {}), keyFrames, diagnostics };
 }
 const MAX_DICTIONARY_STRING_BYTES = 1024 * 1024;
 
@@ -474,7 +648,8 @@ export class VOXLoader implements AssetLoader<GLTFAsset> {
       maxOutputBytes: this.limits.maxOutputBytes,
       maxVoxelCount: this.limits.maxVoxelCount,
       maxNodes: this.limits.maxNodes,
-      frame: this.limits.frame
+      frame: this.limits.frame,
+      frameRate: this.limits.frameRate
     };
     const parser = this.parse;
     const converter = this.gltfLoader;
@@ -489,7 +664,10 @@ export class VOXLoader implements AssetLoader<GLTFAsset> {
     // one as proof of the file version. The native path parses these exact
     // fetched bytes with the settings captured before I/O.
     const parsed = parser === nativeVOXParse ? parseVOX(bytes, capturedLimits) : parser.call(this, bytes);
-    const asset = await loadNativeMeshAsset({ ...parsed.mesh, diagnostics: [...parsed.mesh.diagnostics, ...parsed.diagnostics] }, "vox", capturedRequest.url, converterSnapshot, context, capturedRequest.signal);
+    // An animated scene (several keyed frames, no pinned frame) loads as per-instance nodes with a
+    // "VOX animation" clip; otherwise the selected frame is baked into one static mesh.
+    const source = parsed.animatedMesh ?? parsed.mesh;
+    const asset = await loadNativeMeshAsset({ ...source, diagnostics: [...source.diagnostics, ...parsed.diagnostics] }, "vox", capturedRequest.url, converterSnapshot, context, capturedRequest.signal);
     try {
       context.throwIfAborted(capturedRequest.url);
       if (capturedRequest.signal?.aborted) throw capturedRequest.signal.reason ?? new Error("Asset load aborted");
@@ -531,9 +709,11 @@ function hasNativeVOXMethods(loader: VOXLoader, converter: GLTFLoader): boolean 
 }
 
 /**
- * Opt in to bounded, static VOX model imports in one app's FormatRegistry.
- * Parsed model instances are flattened to a glTF-shaped mesh; the frame is
- * selected at load time and is not a live animation. The 32 MiB limit matches
+ * Bounded VOX model imports for one app's FormatRegistry. A single-frame scene is
+ * flattened to one glTF-shaped mesh. A scene whose nTRN/nSHP entries key several
+ * frames becomes one node per model instance with a stepped "VOX animation" clip
+ * (translation, rotation, and scale 0 while hidden) at `frameRate` frames per
+ * second, unless `frame` pins one frame. The 32 MiB limit matches
  * the native mesh render bridge even when callers request a larger budget.
  */
 export function createVOXFormatAdapter(options: VOXFormatAdapterOptions = {}): FormatAdapter<GLTFAsset> {
@@ -544,7 +724,8 @@ export function createVOXFormatAdapter(options: VOXFormatAdapterOptions = {}): F
     maxOutputBytes: options.maxOutputBytes,
     maxVoxelCount: options.maxVoxelCount,
     maxNodes: options.maxNodes,
-    frame: options.frame
+    frame: options.frame,
+    frameRate: options.frameRate
   };
   // Validate before clamping: NaN, infinity, non-numbers and unsafe values
   // must remain invalid rather than being coerced into an apparently safe cap.

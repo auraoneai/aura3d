@@ -1562,6 +1562,15 @@ function phasedNativeCleanup(resource: { destroy(): void }, bookkeeping: readonl
   };
 }
 
+/**
+ * UV streams (locations 2, 7, 13, 15) may carry a packed upper set in `.zw`: a vec2 program input reads the `.xy`
+ * of a two- or four-component stream, and a program that samples the upper set needs all four components.
+ */
+function uvComponentsMatch(components: number, location: number, expected: number, wide: readonly number[] | undefined): boolean {
+  if (location !== 2 && location !== 7 && location !== 13 && location !== 15) return components === expected;
+  return wide?.includes(location) ? components === 4 : components === 2 || components === 4;
+}
+
 export class WebGPUDevice implements RenderDevice {
   get maxShadowAtlasSize(): number {
     return Math.min(this.device.limits?.maxTextureDimension2D ?? 4096, this.options.textureBudgetPolicy?.maxDimension ?? this.options.textureBudgetPolicy?.maxTextureSize ?? Infinity);
@@ -3514,7 +3523,7 @@ export class WebGPUDevice implements RenderDevice {
         // Single-sample depth attachments carry TEXTURE_BINDING and are read
         // through depth-only views by the native SSAO/GTAO, depth-of-field
         // and deferred passes. Multisampled targets still reject `depth: "texture"`.
-        ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const] : []),
+        ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const, "half-float-blending" as const] : []),
         ...(supportsNativeRenderPipeline ? ["native-render-pipeline" as const] : []),
         ...(weightedBindings ? ["weighted-transparency-bindings" as const] : []),
         ...(hasNativeSampledTextureBinding(device) ? ["native-sampled-textures" as const] : []),
@@ -11004,7 +11013,7 @@ export class WebGPUDevice implements RenderDevice {
       }
       if (!format || (hasCommandInstanceAttrs ? !instancedUnlitVerified : !unlitVerifiedSet?.has(format))) {
         if (program.requiredVertexLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
-          && attribute.components === (location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4)
+          && uvComponentsMatch(attribute.components, location, location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4, program.wideUvLocations)
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError("Generated unlit requires its selected position, color and UV attributes", "WEBGPU_VERTEX_LOCATION_MISSING", { required: program.requiredVertexLocations });
         }
@@ -11093,7 +11102,7 @@ export class WebGPUDevice implements RenderDevice {
         const skinning = shader.generatedPbr?.skinning ?? null;
         const jointLocations = skinning === 8 ? [5, 8] : skinning ? [5] : [];
         if (required.some(location => !attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
-          && attribute.components === (GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : [2, 7, 13, 15].includes(location) ? 2 : 3)
+          && uvComponentsMatch(attribute.components, location, GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : [2, 7, 13, 15].includes(location) ? 2 : 3, shader.generatedPbr?.wideUvLocations)
           && pbrFormat?.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError(shader.generatedPbr ? "Generated PBR requires its declared position, normal and UV attributes, and any selected color or deformation attributes" : "Generated PBR requires position at location 0 and UV at location 2", "WEBGPU_VERTEX_LOCATION_MISSING", { required });
         }
@@ -11706,16 +11715,18 @@ export class WebGPUDevice implements RenderDevice {
         const origin = command.uniforms?.get("u_a3dTransparencyDepthOrigin");
         const reversed = command.uniforms?.get("u_a3dTransparencyReversedDepth");
         const premul = command.uniforms?.get("u_a3dTransparencyInputPremultiplied");
+        const weightScale = command.uniforms?.get("u_a3dTransparencyWeightScale") ?? 1;
         if (!depth || depth.disposed || depth.format !== "depth24" || depth.dimension !== "2d"
           || !target || target.colorTexture.format !== "rgba16f" || target.sampleCount !== 1
           || target.depthTexture === depth || depth.width !== target.width || depth.height !== target.height
           || !Array.isArray(origin) || origin.length !== 2 || !origin.every(Number.isSafeInteger)
-          || (reversed !== 0 && reversed !== 1) || (premul !== 0 && premul !== 1)) {
+          || (reversed !== 0 && reversed !== 1) || (premul !== 0 && premul !== 1)
+          || typeof weightScale !== "number" || !(weightScale > 0 && weightScale <= 1)) {
           throw new RenderDeviceError("Weighted rendering requires matching depth and a single-sample RGBA16F target", "WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED");
         }
         const nativeDepth = this.prepareNativeTargetTexture(depth, undefined, true);
         if (!nativeDepth) throw new RenderDeviceError("Missing opaque depth attachment", "WEIGHTED_TRANSPARENCY_DEPTH_UNSUPPORTED");
-        weightedControls = this.acquireTransientUniform("weighted-controls", new Float32Array([origin[0], origin[1], reversed, premul]));
+        weightedControls = this.acquireTransientUniform("weighted-controls", new Float32Array([origin[0], origin[1], reversed, premul, weightScale, 0, 0, 0]));
         storageGroups.set(2, this.cachedBindGroup({
           label: "weighted-depth", layout: this.pipelineGroupLayout(pipeline, 2),
           entries: [{ binding: 0, resource: uniformResource(weightedControls) }, { binding: 1, resource: this.depthOnlyView(nativeDepth) }]
@@ -14864,7 +14875,9 @@ function resolveNativeShaderSources(sources: ShaderSources): {
       fragment: injectPortableBindings(sources.webgpu.fragment, portableBindings),
       entryPoints: [inferWGSLVertexEntryPoint(sources.webgpu.vertex) ?? "vs_main", inferWGSLFragmentEntryPoint(sources.webgpu.fragment) ?? "fs_main"],
       uniformLayout: "portable",
-      portableBindings
+      portableBindings,
+      // A weighted-transparency phase variant of a custom shader: the device binds the weighted group 2.
+      ...(sources.webgpu.weighted === true && !sources.webgpu.storageBindings?.length ? { weighted: true } : {})
     };
   }
   if (sources.webgpu) {
@@ -15079,7 +15092,8 @@ function nativeDepthFragment(marker: string, fragmentEntry: string): string {
 
 const PORTABLE_BINDINGS_MARKER = "/* @aura3d-bindings */";
 
-function injectPortableBindings(source: string, bindings: readonly PortableShaderBinding[]): string {
+/** @internal Expand the portable bindings marker into the binding declarations (exported for offline WGSL validation). */
+export function injectPortableBindings(source: string, bindings: readonly PortableShaderBinding[]): string {
   if (!source.includes(PORTABLE_BINDINGS_MARKER)) {
     throw new RenderDeviceError(
       `Portable WGSL source must include ${PORTABLE_BINDINGS_MARKER}`,

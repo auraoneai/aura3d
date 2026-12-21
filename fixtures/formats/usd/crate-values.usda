@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    customLayerData = {
+        string author = "aura3d-test (CC0)"
+        dictionary nested = {
+            int depth = 2
+            double[] weights = [0.25, 0.5]
+        }
+    }
+    defaultPrim = "Root"
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+def Xform "Root" (
+    kind = "component"
+)
+{
+    int64[] bigIds = [9007199254740991, -4, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    double[] samples = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.5, 2.5]
+    half[] halves = [0.5, -2, 65504]
+    token[] labels = ["a", "b", "c"]
+    string note = "crate"
+    def "Asset" (
+        prepend references = </Proto>
+        prepend payload = @./missing.usda@</Thing>
+        active = true
+    )
+    {
+    }
+}
+
+def Mesh "Proto"
+{
+    int[] faceVertexCounts = [3]
+    int[] faceVertexIndices = [0, 1, 2]
+    point3f[] points = [(0, 0, 0), (100, 0, 0), (0, 100, 0)]
+}

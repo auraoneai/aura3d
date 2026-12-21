@@ -178,17 +178,22 @@ describe("bounded PVR premultiplied alpha support", () => {
       expect(image.levels[0]!.encoding).toBe("rgba8");
       expect(Array.from(handle.texture.mipLevels[0]!.data.slice(0, 4))).toEqual([248, 0, 0, 136]);
     } finally { handle.dispose(); }
-    const compressed = await parseImageFormat(dxt2(), "pvr", { gpuFormats: ["bc2"] });
-    expect(() => texture.fromNativeImage(compressed)).toThrow(/encoding bc2|premultiplied.*compressed/i);
+    // Premultiplied blocks are always CPU-decoded (they cannot be straightened inside the payload), even when the
+    // device declares the format, so the same straight pixels result.
+    const declared = await parseImageFormat(dxt2(), "pvr", { gpuFormats: ["bc2"] });
+    expect(declared.levels[0]!.encoding).toBe("rgba8");
+    const again = texture.fromNativeImage(declared);
+    try { expect(Array.from(again.texture.mipLevels[0]!.data.slice(0, 4))).toEqual([248, 0, 0, 136]); } finally { again.dispose(); }
   });
 
-  it("converts CPU-decoded DXT4 but rejects its retained compressed GPU representation", async () => {
-    const image = await parseImageFormat(dxt4(), "pvr");
-    const handle = texture.fromNativeImage(image);
-    try { expect(Array.from(handle.texture.mipLevels[0]!.data.slice(0, 4))).toEqual([245, 0, 0, 128]); }
-    finally { handle.dispose(); }
-    const compressed = await parseImageFormat(dxt4(), "pvr", { gpuFormats: ["bc3"] });
-    expect(() => texture.fromNativeImage(compressed)).toThrow(/premultiplied.*compressed/);
+  it("converts CPU-decoded DXT4, also when the device declares BC3", async () => {
+    for (const options of [{}, { gpuFormats: ["bc3"] as const }]) {
+      const image = await parseImageFormat(dxt4(), "pvr", options as never);
+      expect(image.levels[0]!.encoding).toBe("rgba8");
+      const handle = texture.fromNativeImage(image);
+      try { expect(Array.from(handle.texture.mipLevels[0]!.data.slice(0, 4))).toEqual([245, 0, 0, 128]); }
+      finally { handle.dispose(); }
+    }
   });
 
   it("rejects impossible channels, including nonzero RGB at zero alpha, in any mip", async () => {
@@ -199,13 +204,18 @@ describe("bounded PVR premultiplied alpha support", () => {
     expect(Array.from(later.levels[0]!.data)).toEqual(base);
   });
 
-  it("rejects transparent sRGB, transparent 16-bit, malformed metadata, and unhandled orientation", async () => {
+  it("straightens transparent sRGB and 16-bit premultiplied pixels and rejects malformed metadata", async () => {
     const srgb = await parseImageFormat(pvr({ colorSpace: "srgb", width: 1, height: 1, levels: [[64, 32, 0, 128]] }), "pvr");
     const rgba16 = await parseImageFormat(pvr({ bits: 16, width: 1, height: 1, levels: [[1, 2, 3, 4]] }), "pvr");
-    const unknown = await parseImageFormat(pvr({ metadata: Uint8Array.of(1, 2, 3, 4), levels: [base] }), "pvr");
-    expect(() => texture.fromNativeImage(srgb)).toThrow(/premultiplied.*linear RGBA8/);
-    expect(() => texture.fromNativeImage(rgba16)).toThrow(/premultiplied.*linear RGBA8/);
-    expect(() => texture.fromNativeImage(unknown)).toThrow(/orientation/);
+    const s8 = texture.fromNativeImage(srgb), s16 = texture.fromNativeImage(rgba16);
+    try {
+      // Stored sRGB values divided by alpha: 64*255/128 = 128 (rounded), 32*255/128 = 64.
+      expect(Array.from(s8.texture.mipLevels[0]!.data)).toEqual([128, 64, 0, 128]);
+      expect(s8.texture.colorSpace).toBe("srgb");
+      const d16 = s16.texture.mipLevels[0]!.data as Float32Array;
+      expect(d16[0]).toBeCloseTo(0.25, 6); expect(d16[1]).toBeCloseTo(0.5, 6); expect(d16[2]).toBeCloseTo(0.75, 6);
+    } finally { s8.dispose(); s16.dispose(); }
+    await expect(parseImageFormat(pvr({ metadata: Uint8Array.of(1, 2, 3, 4), levels: [base] }), "pvr")).rejects.toThrow(/metadata block header is truncated/);
     expect(() => texture.fromNativeImage({ ...srgb, metadata: { ...srgb.metadata, metadata: "ignored" } })).toThrow(/invalid PVR orientation metadata/);
     expect(() => texture.fromNativeImage({ ...srgb, metadata: { ...srgb.metadata, flags: NaN } })).toThrow(/invalid PVR flags/);
     expect(() => texture.fromNativeImage({ ...srgb, metadata: { ...srgb.metadata, pixelFormat: [8] } })).toThrow(/invalid PVR pixel format/);

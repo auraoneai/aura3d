@@ -11,7 +11,17 @@ import type { FrameContributorContext } from "./frameGraph";
 import type { AuraQualityTierSettings } from "./quality";
 import type { UniformValue, RenderDevice, RenderShaderProgram } from "../RenderDevice";
 
-export interface TextureSlotFeature { readonly uvSet: 0 | 1 | 2 | 3; readonly transform: boolean; }
+/**
+ * A texture coordinate set, glTF `TEXCOORD_0` through `TEXCOORD_7`. Sets 0..3 are the `a_uv`, `a_uv1`, `a_uv2`
+ * and `a_uv3` streams; set n + 4 rides in the `.zw` half of set n's stream, which then has four components.
+ */
+export type UvSetIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Number of texture coordinate sets the generated programs bind and sample. */
+export const UV_SET_COUNT = 8;
+export function isUvSetIndex(value: unknown): value is UvSetIndex {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < UV_SET_COUNT;
+}
+export interface TextureSlotFeature { readonly uvSet: UvSetIndex; readonly transform: boolean; }
 /**
  * Forward shadow receive axes. `cascades` is the sun map count: 0 (none), 1..4 split cascades or clipmap levels with one
  * texture each, or 5..8 levels of a packed `shadows.vsm` clipmap (two levels per texture, `shadows/CascadeReceiver.ts`).
@@ -46,7 +56,7 @@ export interface MaterialExtensionFeature {
   readonly lobe: string;
   readonly maps: readonly string[];
   /** UV selection is structural; per-slot transforms remain live uniforms. */
-  readonly mapUvSets?: Readonly<Record<string, 0 | 1 | 2 | 3>>;
+  readonly mapUvSets?: Readonly<Record<string, UvSetIndex>>;
   /**
    * Slots of this extension that read another active slot's sampler because both bind the same texture with the same
    * sampler state (glTF packs, for example, clearcoat R and clearcoat roughness G in one image): slot -> slot owning the

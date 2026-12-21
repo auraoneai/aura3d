@@ -22,7 +22,7 @@
  */
 
 import { Material } from "../Material";
-import type { MaterialExtensionFeature, ProgramFeatures, TextureSlotFeature } from "../contracts/program";
+import { isUvSetIndex, type MaterialExtensionFeature, type ProgramFeatures, type TextureSlotFeature, type UvSetIndex } from "../contracts/program";
 import type { MaterialFeatureContext } from "../contracts/materialLobes";
 import { isTextureBinding, type TextureBinding } from "../TextureBinding";
 
@@ -125,7 +125,7 @@ function mapSlot(material: Material, param: string): TextureSlotFeature | undefi
   const hasTransform =
     transform !== undefined &&
     !(Array.isArray(transform) && transform.length >= 8 && transform.every((v, i) => v === (i % 4 === 0 || i === 4 ? 1 : 0)));
-  return { uvSet: texCoord === 1 || texCoord === 2 || texCoord === 3 ? texCoord : 0, transform: hasTransform };
+  return { uvSet: isUvSetIndex(texCoord) ? texCoord : 0, transform: hasTransform };
 }
 
 interface CachedDefaultFeatures {
@@ -259,7 +259,7 @@ export function featuresForGeometry<T extends FeatureRecord>(record: T, has: Geo
     for (const [slot, bit] of Object.entries(PHYSICAL_LOBE_MAP_BITS[ext.lobe] ?? {})) {
       if (!retained.includes(slot)) bits[bit] = false;
     }
-    const mapUvSets = Object.fromEntries(retained.map((slot) => [slot, ext.mapUvSets?.[slot] ?? 0])) as Record<string, 0 | 1 | 2 | 3>;
+    const mapUvSets = Object.fromEntries(retained.map((slot) => [slot, ext.mapUvSets?.[slot] ?? 0])) as Record<string, UvSetIndex>;
     return { ...ext, maps: retained, mapUvSets, bits };
   });
   const vertexColors = record.vertexColors && has("a_color");

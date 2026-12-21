@@ -3,7 +3,7 @@
  * with bounds, vertices and readable materials; FBX importer diagnostics surfaced; usage contract; `assets add` hint.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -373,6 +373,40 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
     const animation = doc.getRoot().listAnimations()[0];
     expect(animation.listChannels().map((channel: any) => `${channel.getTargetNode().getName()}.${channel.getTargetPath()}`).sort())
       .toEqual(["Hips.rotation", "Hips.translation", "Spine.rotation"]);
+  }, TIMEOUT);
+
+  it("FBX blend shapes, cameras, lights, UV sets and baked constraints survive GLB conversion", async () => {
+    const fixtures = join(__dirname, "../../../../fixtures/formats/fbx");
+    const dir = join(root, "fbx-features");
+    for (const name of ["blendshape-inbetween.fbx", "camera-light.fbx", "two-uv-sets.fbx", "constraints.fbx"]) write(dir, name, readFileSync(join(fixtures, name)));
+    const { NodeIO, ALL_EXTENSIONS } = loadConvertToolkit(process.cwd());
+    const read = async (name: string) => new NodeIO().registerExtensions(ALL_EXTENSIONS).read(join(root, "out", name));
+
+    const morph = await convertJson(["fbx-features/blendshape-inbetween.fbx", "--out", "out/morph.glb"]);
+    expect(morph.verification).toMatchObject({ ok: true, animations: ["Stretch"] });
+    const morphDoc = await read("morph.glb");
+    expect(morphDoc.getRoot().listMeshes()[0].listPrimitives()[0].listTargets()).toHaveLength(2);
+    expect(morphDoc.getRoot().listAnimations()[0].listChannels().map((c: any) => c.getTargetPath())).toEqual(["weights"]);
+
+    const scene = await convertJson(["fbx-features/camera-light.fbx", "--out", "out/camera-light.glb"]);
+    expect(scene.ok).toBe(true);
+    const sceneDoc = await read("camera-light.glb");
+    expect(sceneDoc.getRoot().listCameras().map((c: any) => c.getType()).sort()).toEqual(["orthographic", "perspective"]);
+    const lights = sceneDoc.getRoot().listNodes().flatMap((n: any) => { const light = n.getExtension("KHR_lights_punctual"); return light ? [light.getType()] : []; });
+    expect(lights.sort()).toEqual(["directional", "spot"]);
+
+    const uv = await convertJson(["fbx-features/two-uv-sets.fbx", "--out", "out/two-uv.glb"]);
+    expect(uv.verification).toMatchObject({ ok: true, textures: 2 });
+    const uvDoc = await read("two-uv.glb");
+    const material = uvDoc.getRoot().listMaterials()[0];
+    expect(material.getEmissiveTextureInfo().getTexCoord()).toBe(1);
+    expect(uvDoc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute("TEXCOORD_1")).toBeTruthy();
+
+    const constrained = await convertJson(["fbx-features/constraints.fbx", "--out", "out/constraints.glb"]);
+    expect(constrained.ok).toBe(true);
+    expect(constrained.diagnostics.find((d) => d.code === "FBX_CHARACTER_NO_SOURCE")).toMatchObject({ source: "importer", severity: "warning" });
+    const channels = (await read("constraints.glb")).getRoot().listAnimations()[0].listChannels().map((c: any) => `${c.getTargetNode().getName()}.${c.getTargetPath()}`);
+    expect(channels).toEqual(expect.arrayContaining(["Pointer.rotation", "Follower.translation", "Target.translation"]));
   }, TIMEOUT);
 });
 

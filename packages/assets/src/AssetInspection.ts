@@ -634,10 +634,10 @@ function createGLTFInspectionWarnings(
   const hasMultiUvMaterial = asset.materials.some((material) => new Set(renderedMaterialTextureSlots(material).map((slot) => slot.texCoord)).size > 1);
   const hasSupportedMultiUvMaterial = asset.materials.some((material) => {
     const texCoordSets = new Set(renderedMaterialTextureSlots(material).map((slot) => slot.texCoord));
-    return texCoordSets.size > 1 && [...texCoordSets].every((texCoord) => texCoord >= 0 && texCoord <= 3);
+    return texCoordSets.size > 1 && [...texCoordSets].every((texCoord) => texCoord >= 0 && texCoord <= 7);
   });
   const hasUnsupportedMultiUvMaterial = asset.materials.some((material) =>
-    renderedMaterialTextureSlots(material).some((slot) => slot.texCoord > 3)
+    renderedMaterialTextureSlots(material).some((slot) => slot.texCoord > 7)
   );
   const hasMorphWeightAnimation = asset.animations.some((clip) => clip.tracks.some((track) => track.target.endsWith(".weights") && track.valueType === "number-array"));
   const hasRootMotionTrack = asset.animations.some((clip) => clip.tracks.some((track) =>
@@ -722,15 +722,15 @@ function createGLTFInspectionWarnings(
   if (hasSupportedMultiUvMaterial) {
     push(
       "ASSET_VIEWER_MULTI_UV_RENDER_ACTIVE",
-      "The asset uses multiple texture coordinate sets in one material, and the render path binds TEXCOORD_0 through TEXCOORD_3 so each texture slot can sample its declared set.",
+      "The asset uses multiple texture coordinate sets in one material, and the render path binds TEXCOORD_0 through TEXCOORD_7 so each texture slot can sample its declared set.",
       "Inspect textureDraws to verify each bound UV channel."
     );
   }
   if (hasMultiUvMaterial && hasUnsupportedMultiUvMaterial) {
     push(
       "ASSET_VIEWER_MULTI_UV_RENDER_FALLBACK",
-      "The asset uses texture coordinate sets beyond TEXCOORD_3. The current render path supports four UV streams and falls back for higher sets.",
-      "Keep full arbitrary multi-UV material parity blocked until render materials bind and sample TEXCOORD_4+."
+      "The asset uses texture coordinate sets beyond TEXCOORD_7. The render path binds eight UV sets and falls back to TEXCOORD_0 for higher sets.",
+      "Remap textures onto TEXCOORD_0 through TEXCOORD_7."
     );
   }
   if (asset.textures.some((texture) => /\.ktx2(?:[?#]|$)/i.test(asset.images[texture.source]?.uri ?? ""))) {
@@ -769,7 +769,7 @@ function createGLTFInspectionWarnings(
         .map((diagnostic) => `${diagnostic.nodeName}:${diagnostic.slot}:TEXCOORD_${diagnostic.texCoord}->TEXCOORD_${diagnostic.renderedTexCoord}`);
       push(
         "GLTF_RENDER_RESOURCE_TEXCOORD_DOWNGRADED",
-        `Render resources downgrade ${renderResources.unsupportedTexCoordDrawItems} draw item(s) that reference TEXCOORD_4 or higher: ${labels.join(", ")}.`,
+        `Render resources downgrade ${renderResources.unsupportedTexCoordDrawItems} draw item(s) that reference TEXCOORD_8 or higher: ${labels.join(", ")}.`,
         "Bind and sample the authored texture coordinate set before counting this material as full glTF texture parity."
       );
     }

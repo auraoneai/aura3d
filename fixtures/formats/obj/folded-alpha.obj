@@ -1,0 +1,18 @@
+# Aura3D formats-verify fixture (CC0): smoothing group, MTL map_Kd and RGBA vertex colours.
+mtllib checker.mtl
+v -1 0 0.866 1 1 1 1
+v 0 0 0 1 1 1 1
+v 1 0 0.866 1 1 1 0.25
+v -1 1 0.866 1 1 1 1
+v 0 1 0 1 1 1 1
+v 1 1 0.866 1 1 1 0.25
+vt 0 0
+vt 1 0
+vt 2 0
+vt 0 1
+vt 1 1
+vt 2 1
+usemtl checker
+s 1
+f 1/1 2/2 5/5 4/4
+f 2/2 3/3 6/6 5/5

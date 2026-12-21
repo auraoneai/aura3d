@@ -5,7 +5,7 @@
  * root-renderable model adapter so `model(assets.x)` can use it.
  *
  * Every parser here is independently authored in this package. Formats whose
- * codecs Aura3D does not ship (3DM, JPEG XL, UltraHDR, image LUTs) are listed
+ * codecs Aura3D does not ship (JPEG XL, UltraHDR, image LUTs) are listed
  * with `codec: "supplied"` and are refused with NATIVE_FORMAT_CODEC_REQUIRED
  * unless the caller provides that codec or a native JXL path is available.
  */
@@ -60,11 +60,11 @@ const entry = (value: NativeFormatCatalogEntry): NativeFormatCatalogEntry => Obj
 export const NATIVE_FORMAT_CATALOG: readonly NativeFormatCatalogEntry[] = Object.freeze([
   entry({ id: "obj", name: "Wavefront OBJ", extensions: ["obj"], mediaTypes: ["model/obj"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII"], units: "unspecified (source units kept)", coordinates: "right-handed, +Y up by convention (not declared)", dependencies: "mtllib MTL files and their map_Kd/map_Ke/bump textures, resolved relative to the document", losses: "free-form curves/surfaces and unmapped MTL statements are reported, not converted" }),
   entry({ id: "lwo", name: "LightWave Object", extensions: ["lwo"], mediaTypes: ["model/vnd.lwo", "application/x-lwo"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["LWO2", "LWO3"], units: "metres", coordinates: "left-handed Y-up converted to right-handed Y-up", dependencies: "relative still images used by surface color maps", losses: "polygon faces, first UV and color maps, and basic surfaces only. Procedural nodes and animation are omitted" }),
-  entry({ id: "fbx", name: "Autodesk FBX", extensions: ["fbx"], mediaTypes: ["application/octet-stream"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII and binary 7000-7999"], units: "UnitScaleFactor (centimetres default) converted to metres", coordinates: "GlobalSettings axis system converted to glTF +Y up", dependencies: "embedded or relative texture files", losses: "NURBS, constraints, cameras/lights outside the mapped subset and layered textures are diagnosed" }),
-  entry({ id: "usd", name: "USD (USDA / USDC / USDZ)", extensions: ["usd", "usda", "usdc", "usdz"], mediaTypes: ["model/vnd.usda", "model/vnd.usdc", "model/vnd.usdz+zip"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["USDA 1.0", "USDC 0.4–0.15", "USDZ stored ZIP"], units: "metersPerUnit (default 0.01) converted to metres", coordinates: "upAxis Y or Z converted to glTF +Y up", dependencies: "USDZ archive members or relative asset paths", losses: "unsupported crate values, composition arcs and unsupported schemas are rejected or diagnosed" }),
+  entry({ id: "fbx", name: "Autodesk FBX", extensions: ["fbx"], mediaTypes: ["application/octet-stream"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["ASCII and binary 7000-7999"], units: "UnitScaleFactor (centimetres default) converted to metres", coordinates: "GlobalSettings axis system converted to glTF +Y up", dependencies: "embedded or relative texture files", losses: "custom plug-in constraints, a Character without a source rig, UV sets beyond four per material and reflection colours without an environment map are diagnosed" }),
+  entry({ id: "usd", name: "USD (USDA / USDC / USDZ)", extensions: ["usd", "usda", "usdc", "usdz"], mediaTypes: ["model/vnd.usda", "model/vnd.usdc", "model/vnd.usdz+zip"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["USDA 1.0", "USDC 0.4–0.15", "USDZ stored ZIP"], units: "metersPerUnit (default 0.01) converted to metres", coordinates: "upAxis Y or Z converted to glTF +Y up", dependencies: "USDZ archive members or relative asset paths", losses: "USDA and USDC crate 0.4-0.15 layers (LZ4 sections, compressed integer and float arrays, list ops, dictionaries, variants, time samples) are composed; unsupported crate value types, deleted/reordered list-op items and unsupported schemas are rejected or diagnosed" }),
   entry({ id: "collada", name: "COLLADA", extensions: ["dae"], mediaTypes: ["model/vnd.collada+xml"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.4.1", "1.5.0"], units: "<unit meter> converted to metres", coordinates: "<up_axis> X/Y/Z converted to glTF +Y up", dependencies: "image library URIs relative to the document", losses: "physics, kinematics, effects outside common profile are diagnosed" }),
   entry({ id: "model3mf", name: "3D Manufacturing Format", extensions: ["3mf"], mediaTypes: ["model/3mf"], kind: "mesh", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.0 core (ZIP)"], units: "unit attribute (millimetre default) converted to metres", coordinates: "right-handed +Z up converted to glTF +Y up", dependencies: "package parts only; no external references", losses: "beam lattices, slices and production extensions are diagnosed" }),
-  entry({ id: "rhino", name: "Rhino 3DM", extensions: ["3dm"], mediaTypes: ["model/vnd.3dm"], kind: "scene", assetType: "model", codec: "supplied", rootModel: true, versions: ["archive version detected; decoding by supplied codec"], units: "model unit system converted to metres", coordinates: "+Z up converted to glTF +Y up", dependencies: "none (embedded)", losses: "Aura3D ships no 3DM decoder; without RhinoDecoder admission fails with NATIVE_FORMAT_CODEC_REQUIRED" }),
+  entry({ id: "rhino", name: "Rhino 3DM", extensions: ["3dm"], mediaTypes: ["model/vnd.3dm"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["archive 4", "archive 50-80 (Rhino 5-8)"], units: "model unit system converted to metres", coordinates: "+Z up converted to glTF +Y up", dependencies: "none (embedded)", losses: "meshes, cached render meshes, blocks, materials and layers are read; Breps, surfaces, extrusions and SubD without render meshes are tessellated, curves and points draw as lines and points, hatches as solid fills; lights map to KHR_lights_punctual, rectangular and linear lights to rect area lights; embedded, admitted or relative diffuse, bump and opacity textures are bound; text, dimensions, leaders, centre marks and text dots draw as filled glyph outlines of an embedded Noto Sans Latin-1 subset (loaded only when an archive has annotations; archives name fonts but do not embed them); characters outside that subset are diagnosed" }),
   entry({ id: "amf", name: "Additive Manufacturing File", extensions: ["amf"], mediaTypes: ["application/x-amf"], kind: "mesh", assetType: "model", codec: "built-in", rootModel: true, versions: ["1.1 (XML or ZIP)"], units: "unit attribute converted to metres", coordinates: "+Z up converted to glTF +Y up", dependencies: "ZIP-packed document only", losses: "curved triangles and textures are diagnosed" }),
   entry({ id: "legacy3ds", name: "3D Studio", extensions: ["3ds"], mediaTypes: ["application/x-3ds"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["binary chunk 3"], units: "unspecified (source units kept)", coordinates: "+Z up converted to glTF +Y up", dependencies: "texture names are reported, not fetched", losses: "keyframer animation and texture maps are diagnosed" }),
   entry({ id: "vrml", name: "VRML 97", extensions: ["wrl", "vrml"], mediaTypes: ["model/vrml"], kind: "scene", assetType: "model", codec: "built-in", rootModel: true, versions: ["2.0 utf8"], units: "metres", coordinates: "+Y up (glTF compatible)", dependencies: "Inline/ImageTexture URLs are reported", losses: "scripts, routes, sensors and PROTO are diagnosed" }),
@@ -189,7 +189,6 @@ function resolveLimits(overrides: Partial<NativeFormatLimits> = {}): NativeForma
 }
 
 function hasCodec(id: string, codecs: NativeFormatCodecs | undefined): boolean {
-  if (id === "rhino") return typeof codecs?.rhino?.decode === "function";
   if (id === "jxl") return typeof codecs?.jxl === "function" || canAttemptNativeJxl();
   if (id === "ultrahdr") return typeof codecs?.ultrahdr === "function";
   return true;
@@ -256,10 +255,8 @@ function modelLoader(id: string, limits: NativeFormatLimits, codecs: NativeForma
     case "usd": return new USDLoader(undefined, { maxFileBytes: limits.maxFileBytes, maxExpandedBytes: limits.maxExpandedBytes, maxVertices: Math.min(limits.maxElements, 250_000) });
     case "collada": return new ColladaLoader({ maxBytes: Math.min(limits.maxFileBytes, 32 * 1024 * 1024), maxVertices: Math.min(limits.maxElements, 250_000) });
     case "model3mf": return new Model3MFLoader({ maxArchiveBytes: limits.maxFileBytes, maxExpandedBytes: limits.maxExpandedBytes, maxVertices: limits.maxElements, maxTriangles: limits.maxElements });
-    case "rhino": {
-      if (!codecs?.rhino) throw new NativeFormatAdmissionError("NATIVE_FORMAT_CODEC_REQUIRED", id, "3DM requires a supplied RhinoDecoder (codecs.rhino); Aura3D ships no 3DM codec");
-      return new RhinoLoader({ decoder: codecs.rhino, limits: { maxFileBytes: limits.maxFileBytes, maxVertices: limits.maxElements, maxFaces: limits.maxElements } });
-    }
+    // codecs.rhino (for example createRhino3dmDecoder()) replaces the built-in openNURBS reader.
+    case "rhino": return new RhinoLoader({ ...(codecs?.rhino ? { decoder: codecs.rhino } : {}), limits: { maxFileBytes: limits.maxFileBytes, maxVertices: limits.maxElements, maxFaces: limits.maxElements } });
     case "amf": return new AMFLoader(legacy);
     case "legacy3ds": return new TDSLoader(legacy);
     case "vrml": return new VRMLLoader(legacy);
@@ -294,7 +291,7 @@ export interface NativeFormatRegistryOptions extends Omit<NativeFormatAdmissionO
 
 /**
  * Create an app FormatRegistry with glTF plus every root-renderable catalog
- * format. 3DM is installed only when `codecs.rhino` is supplied.
+ * format. 3DM uses the built-in openNURBS reader unless `codecs.rhino` supplies another decoder.
  */
 export function createNativeFormatRegistry(options: NativeFormatRegistryOptions = {}): FormatRegistry {
   const limits = resolveLimits(options.limits);

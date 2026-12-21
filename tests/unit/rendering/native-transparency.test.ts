@@ -224,16 +224,33 @@ describe("weighted transparency resource and submission contract", () => {
     const pass = new WeightedTransparency(device);
     const fallbacks: string[] = [];
     for (const partial of [
-      { sampleCount: 4 }, { depthConvention: "logarithmic" as const }, { opaqueDepth: null },
+      { opaqueDepth: null },
       { support: { ...support, floatBlend: false } }, { support: { ...support, depthTexture: false } },
-      { support: { ...support, shaderVariants: false } }, { ineligibleReason: "transmission" }, { maxFragmentsPerPixel: 1025 }
+      { support: { ...support, shaderVariants: false } }, { ineligibleReason: "transmission" }
     ]) {
       const result = pass.execute({ ...request, ...partial, drawWeighted: () => { throw new Error("must not run"); }, drawSorted: (items, reason) => { expect(items).toEqual(request.items); fallbacks.push(reason); } });
       expect(result.mode).toBe("sorted");
       expect(device.drawCommands).toHaveLength(0);
       expect(device.getRenderTarget()).toBe(request.sceneTarget);
     }
-    expect(fallbacks).toHaveLength(8);
+    expect(fallbacks).toHaveLength(5);
+    pass.dispose();
+    device.endFrame();
+    device.dispose();
+  });
+
+  it("runs unbounded groups with a cancelling weight scale and over a multisampled scene target", () => {
+    const device = new MockRenderDevice();
+    const request = makeRequest(device);
+    const pass = new WeightedTransparency(device);
+    const scales: number[] = [];
+    for (const partial of [{ maxFragmentsPerPixel: 1024 }, { maxFragmentsPerPixel: 1025 }, { maxFragmentsPerPixel: 40_000_000 }, { maxFragmentsPerPixel: 2, sampleCount: 4 },
+      { maxFragmentsPerPixel: 2, depthConvention: "logarithmic" as const }]) {
+      const result = pass.execute({ ...request, ...partial, drawSorted: () => { throw new Error("unexpected fallback"); },
+        drawWeighted: (_phase, _items, bindings) => { scales.push(bindings.weightScale ?? 1); } });
+      expect(result.mode).toBe("weighted");
+    }
+    expect(scales.map((v) => Number(v.toFixed(9)))).toEqual([1, 1, 1024 / 1025, 1024 / 1025, 2 ** -12, 2 ** -12, 1, 1, 1, 1].map((v) => Number(v.toFixed(9))));
     pass.dispose();
     device.endFrame();
     device.dispose();

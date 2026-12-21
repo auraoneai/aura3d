@@ -75,12 +75,13 @@ import { type RenderItem } from "./contracts/renderItem";
 import { resolveItemGpuStreams } from "./webgpu/GpuStreams";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
-import { VertexFormat } from "./VertexFormat";
+import { packedUvSetFromShaderName, VertexFormat, vertexFormatHasUvSet } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
+import { weightedPortableGlslFragment, weightedPortableWgslFragment, weightedShaderVariantKey } from "./transparency/WeightedPortableShader";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
@@ -105,10 +106,15 @@ import { buildProjectedSpotBindings, type ProjectedSpotBindings, type ProjectedS
 import { createClippingBinding, createClippingUniforms, type ClippingBinding, type ClippingGroupInput } from "./ClippingPlanes";
 import { batchMembersFor, expandLogicalBatchItems, hasCombinedDrawIntent, isEngineBatchInstanceItem, isEnginePackedBatchItem, packedLoopCandidate, packedLoopMemberFor } from "./batching/BatchMembers";
 import { createClippedScreenSpaceLineShader, LINE_CLIP_INVERSE_TRANSFORM } from "./forward/ScreenSpaceLineClipping";
-import { certifiedDefaultScreenLineSource, isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
+import { certifiedDefaultScreenLineSource, defaultShaderLibraryBuiltinsUnmodified, isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
 
 const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
 const STATIC_INSTANCE_TRANSFORMS = Symbol.for("aura3d.staticInstanceTransforms");
+
+/** Built-in programs intact, extra registrations (custom shaders) allowed: the weighted-transparency library check. */
+function isWeightedShaderLibrary(library: ShaderLibrary): boolean {
+  return isTrustedDefaultShaderLibrary(library) || defaultShaderLibraryBuiltinsUnmodified(library);
+}
 
 function isTrustedDefaultShaderLibrary(library: ShaderLibrary): boolean {
   if (isUnmodifiedDefaultShaderLibrary(library)) return true;
@@ -594,8 +600,70 @@ export function forwardDrawReplaySafe(items: readonly RenderItem[], flags: QrFla
   return true;
 }
 
+/** Material classes whose draws use the generated forward program (unlit, PBR, textured, instanced, skinned, physical). */
+const WEIGHTED_MATERIAL_PROTOTYPES = new Set<object>([
+  PBRMaterial.prototype, TexturedPBRMaterial.prototype, InstancedPBRMaterial.prototype,
+  InstancedUnlitMaterial.prototype, SkinnedLitMaterial.prototype, UnlitMaterial.prototype,
+  PhysicalMaterial.prototype, NormalMappedPBRMaterial.prototype
+]);
+
+/**
+ * Why a transparent item cannot join a weighted blended group, or undefined.
+ * Only semantics weighted blending cannot reproduce refuse an item: a custom
+ * shader whose fragment cannot be wrapped (several colour outputs, a struct
+ * return, a depth write, raw WGSL), a non-alpha or depth-writing blend state, or a
+ * disposed material. An explicit render order is supported (per-order buckets). Maps, skinning, morphs,
+ * instancing, vertex colours, clipping and fog are supported by the generated
+ * weighted programs.
+ */
+export function weightedItemIneligibility(item: RenderItem): string | undefined {
+  const input = item.material;
+  const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+  if (!material || material.disposed) return "missing or disposed material";
+  if (material instanceof PortableShaderMaterial) {
+    // Custom shaders draw a wrapped weighted variant of their own fragment stage.
+    const sources = material.sources;
+    if (sources.wgsl?.raw) return "raw WGSL custom shader (it owns its bind-group layout)";
+    try {
+      weightedPortableGlslFragment(sources.glsl.fragment, "accumulation");
+      if (sources.wgsl) weightedPortableWgslFragment(sources.wgsl.fragment, "accumulation");
+    } catch (error) { return error instanceof Error ? error.message : String(error); }
+  } else if (!WEIGHTED_MATERIAL_PROTOTYPES.has(Object.getPrototypeOf(material))) return "custom material class without a weighted variant";
+  const state = material.renderState;
+  // An explicit renderOrder is honoured by the renderer's per-order weighted buckets.
+  const reason = weightedTransparencyIneligibility(state, { depthConvention: "standard" });
+  if (reason) return reason;
+  if (state.blendMode !== undefined && state.blendMode !== "alpha" && state.blendMode !== "premultiplied") return "blend mode is not weighted alpha";
+  return undefined;
+}
+
+/**
+ * Replay proof for the weighted-transparency group, which draws the same
+ * transparent items once per phase (accumulation, revealage). It is the
+ * `forwardDrawReplaySafe` proof extended to the physical material classes and
+ * the engine's pooled primitive geometry (a `Geometry` subclass whose only
+ * override is a reference-counted `dispose`, never called by a draw).
+ */
+export function forwardWeightedReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
+  if (!forwardDrawProvidersVerified(flags) || !passLightsExtraPrototypesUnchanged()) return false;
+  const memo = createReplayProofMemo();
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i]!;
+    const input = item.material;
+    const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+    const physical = material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial || material instanceof PortableShaderMaterial;
+    if (physical) {
+      if (item.onBeforeRender || !replayGeometrySafe(item.geometry, true, memo)
+        || !replayBuiltinObject(material, Object.getPrototypeOf(material), memo) || !replayMaterialTexturesSafe(input!, memo)) return false;
+      continue;
+    }
+    if (!builtinParticipantSafe(item, true, memo)) return false;
+  }
+  return true;
+}
+
 /** Diagnostic form of `forwardDrawReplaySafe`: which provider or participant fails, or undefined when all are verified. */
-function forwardDrawReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
+export function forwardDrawReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
   const providers = forwardDrawProvidersUnsafeReason(flags);
   if (providers) return `provider ${providers}`;
   const memo = createReplayProofMemo();
@@ -1727,35 +1795,36 @@ export class ForwardPass extends BaseRenderPass {
     forwardProgramPreflights.set(this, context => this.executeItems(context, true));
   }
 
-  /** Preflight both the item contract and generated shader before any weighted draw. */
-  canDrawWeighted(device: RenderDevice): boolean {
+  /**
+   * Preflight both the item contract and generated shader before any weighted draw.
+   * `replayProven` is set by the renderer after its own frame-level replay proof
+   * (`weightedTransparencyReplaySafe`, which also masks provably inert stock
+   * features); otherwise the plain forward replay proof applies.
+   */
+  canDrawWeighted(device: RenderDevice, replayProven = false): boolean {
     const weighted = this.options.weightedTransparency;
     const flags = rendererQrFlags(device);
-    if (!weighted || !qrCoreGeneratorOn(flags) || !forwardDrawReplaySafe(this.options.items, flags)
-      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return false;
+    if (!weighted || !qrCoreGeneratorOn(flags) || !(replayProven || forwardDrawReplaySafe(this.options.items, flags))
+      || !isWeightedShaderLibrary(this.shaderLibrary)) return false;
     try {
       for (const item of this.options.items) {
-        const material = item.material;
-        // Generated unlit and lit (PBR) alpha surfaces: the GLSL generator
-        // emits the opaque-depth test and weighted outputs for both models.
-        if (!(material instanceof UnlitMaterial || material instanceof PBRMaterial)) return false;
-        const prototype = Object.getPrototypeOf(material);
-        const lit = prototype === PBRMaterial.prototype;
-        if ((prototype !== UnlitMaterial.prototype && !lit) || material.disposed
-          || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
-          || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
-          || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
-          || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
-          || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
-          || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
-          || (material.renderState.blendMode !== undefined && material.renderState.blendMode !== "alpha")) return false;
+        if (weightedItemIneligibility(item) !== undefined || !item.material) return false;
+        const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+        if (!(material instanceof Material)) return false;
+        if (material instanceof PortableShaderMaterial) {
+          // A custom shader compiles its wrapped weighted phase variant; it must declare the weighted inputs.
+          const program = this.legacyShader(material, device, item);
+          if (program.disposed || !["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
+            .every((name) => program.reflection.uniforms.has(name))) return false;
+          continue;
+        }
+        // The generated program generator is the gate for every material and
+        // geometry feature (maps, skinning, morphs, instancing, vertex colours,
+        // clipping, fog, lobes): it composes the weighted outputs onto the same
+        // shading body or throws, and the acquired program must carry the
+        // weighted opaque-depth uniforms.
         const features = this.programFeaturesFor(material, device, item);
-        if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
-          || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
-          || Object.values(features.maps).some((value) => value !== undefined) || features.extensions.length
-          || Object.keys(features.features).some((key) => key !== PROGRAM_TRANSPARENCY_FEATURE
-            && !(key === "a3d.nativePrimitive" && features.features[key] === "triangles"))) return false;
+        if (features.alphaMode !== "blend" || features.backgroundCoverage || features.drawId) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
@@ -3188,13 +3257,15 @@ export class ForwardPass extends BaseRenderPass {
     applyWrinkleUniform(item, shader, uniforms, retainedAuthoredParams);
     if (this.options.weightedTransparency) {
       const { phase, bindings } = this.options.weightedTransparency;
-      if (!generated || this.lastProgramFeatures?.features[PROGRAM_TRANSPARENCY_FEATURE] !== phase) {
+      const portableWeighted = !generated && baseMaterial instanceof PortableShaderMaterial;
+      if (!portableWeighted && (!generated || this.lastProgramFeatures?.features[PROGRAM_TRANSPARENCY_FEATURE] !== phase)) {
         throw new RenderDeviceError("The weighted transparency shader is unavailable", "WEIGHTED_TRANSPARENCY_PROGRAM_UNAVAILABLE");
       }
       uniforms.set("u_a3dOpaqueDepth", bindings.depth);
       uniforms.set("u_a3dTransparencyDepthOrigin", bindings.depthOrigin);
       uniforms.set("u_a3dTransparencyReversedDepth", bindings.reversedDepth);
       uniforms.set("u_a3dTransparencyInputPremultiplied", 0);
+      uniforms.set("u_a3dTransparencyWeightScale", bindings.weightScale ?? 1);
     }
     if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
       baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial,
@@ -4161,7 +4232,10 @@ export class ForwardPass extends BaseRenderPass {
   /** Frozen legacy shaderKey program (flag-off path, and generated-path fallbacks). */
   private legacyShader(material: Material, device: RenderDevice, item?: RenderItem, photometric = false, projections = 0): RenderShaderProgram {
     const defines = this.legacyDetailDefines(material, device, item);
-    const key = item ? graphDrawShaderKey(material, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope) : material.shaderKey;
+    const baseKey = item ? graphDrawShaderKey(material, item, device, this.options.shadowMap, this.shadedLights(), this.options.environmentLighting, this.contactMaskScope) : material.shaderKey;
+    // A custom (portable) shader in a weighted phase draws its wrapped phase variant.
+    const weightedPhase = this.options.weightedTransparency?.phase;
+    const key = weightedPhase && material instanceof PortableShaderMaterial ? weightedShaderVariantKey(this.shaderLibrary, baseKey, weightedPhase) : baseKey;
     const tiled = this.clusteredLighting !== null;
     const variant = photometric || projections ? `:lighting:${photometric}:${projections}:${tiled}` : "";
     const cacheKey = shaderCacheKey(material, defines, key) + variant;
@@ -4353,7 +4427,13 @@ export class ForwardPass extends BaseRenderPass {
     // Alpha-preserving output keeps opacity in colour alpha, so no draw writes the f_ind tag there (both backends; the
     // feature's own `select` applies the same rule when the frame context names this device).
     if (selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined && outputAlphaPreserving(device)) delete selected[INDIRECT_FRACTION_FEATURE_ID];
-    if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
+    if (this.options.weightedTransparency) {
+      selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
+      // Weighted phases draw into single-attachment accumulation targets: the
+      // temporal velocity/reactive MRT outputs are not written by transparents
+      // (TAA reprojects them with the opaque velocity behind them).
+      delete selected["prd03.velocity"];
+    }
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
     if (mf.lighting === "lit" && mf.alphaMode !== "blend" && !this.options.weightedTransparency &&
         !this.options.backgroundCoverage && !this.options.nativeDepthCoverage && !selective?.enabled &&
@@ -5225,6 +5305,8 @@ function warnBindingOnce(item: RenderItem, material: Material, error: MaterialBi
 }
 
 function geometryHasAttribute(geometry: Geometry, attribute: string): boolean {
+  const packed = packedUvSetFromShaderName(attribute);
+  if (packed !== undefined) return vertexFormatHasUvSet(geometry.vertexBuffer.format, packed);
   return geometry.vertexBuffer.format.attributes.some((candidate) => candidate.semantic === attribute || candidate.shaderName === attribute);
 }
 
@@ -6108,7 +6190,8 @@ function validateGraphGeometry(material: Material, item: RenderItem, device: Ren
   if (!(material instanceof PortableShaderMaterial)) return;
   if (material.requiredAttributes.includes("a_uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
     const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "a_uv2");
-    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 13) {
+    // A four-component stream packs TEXCOORD_6 in `.zw`; the graph reads its `.xy`.
+    if (!channel || (channel.components !== 2 && channel.components !== 4) || channel.integer || channel.shaderLocation !== 13) {
       throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 13", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "a_uv2" });
     }
   }

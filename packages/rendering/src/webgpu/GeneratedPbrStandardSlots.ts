@@ -12,9 +12,15 @@ import type { UniformValue } from "../RenderDevice";
 export const STANDARD_DISPLACEMENT_FEATURE = "parity.displacementMap";
 export const STANDARD_ALPHA_MAP_FEATURE = "parity.alphaMap";
 export const STANDARD_LIGHT_MAP_FEATURE = "parity.lightMap";
+/**
+ * Classic (Phong) environment reflection: `texel(envMap, reflect(-view, n))` added to the emitted light, as the FBX
+ * Phong reflection term `ReflectionColor * ReflectionFactor * envLookup` does. The map is equirectangular and carries
+ * the colour and factor already multiplied in, so the term needs no uniform.
+ */
+export const STANDARD_REFLECTION_MAP_FEATURE = "parity.reflectionMap";
 
 /** The three feature ids, for the native program validator and the generator's contributor allow-lists. */
-export const STANDARD_SLOT_FEATURE_IDS: readonly string[] = [STANDARD_DISPLACEMENT_FEATURE, STANDARD_ALPHA_MAP_FEATURE, STANDARD_LIGHT_MAP_FEATURE];
+export const STANDARD_SLOT_FEATURE_IDS: readonly string[] = [STANDARD_DISPLACEMENT_FEATURE, STANDARD_ALPHA_MAP_FEATURE, STANDARD_LIGHT_MAP_FEATURE, STANDARD_REFLECTION_MAP_FEATURE];
 
 /** Material parameter names. Each `...Texture` is a TextureBinding; `...TextureTexCoord` (0 or 1) selects the UV set. */
 export const STANDARD_DISPLACEMENT_TEXTURE_PARAM = "u_displacementTexture";
@@ -23,6 +29,7 @@ export const STANDARD_DISPLACEMENT_BIAS_PARAM = "u_displacementBias";
 export const STANDARD_ALPHA_MAP_TEXTURE_PARAM = "u_alphaMapTexture";
 export const STANDARD_LIGHT_MAP_TEXTURE_PARAM = "u_lightMapTexture";
 export const STANDARD_LIGHT_MAP_INTENSITY_PARAM = "u_lightMapIntensity";
+export const STANDARD_REFLECTION_MAP_TEXTURE_PARAM = "u_reflectionMapTexture";
 
 /** Set by a selected slot feature for its draw: the WebGPU packer then writes the slot values into the block. */
 export const STANDARD_SLOTS_MARKER_UNIFORM = "u_a3dStandardSlots";
@@ -32,6 +39,8 @@ export interface StandardSlotMode {
   readonly displacement?: 0 | 1;
   readonly alphaMap?: 0 | 1;
   readonly lightMap?: 0 | 1;
+  /** The reflection map samples by direction, not by UV set; 0 marks it selected. */
+  readonly reflectionMap?: 0;
 }
 
 interface SlotDescriptor {
@@ -44,7 +53,8 @@ interface SlotDescriptor {
 const SLOTS: readonly { readonly key: keyof StandardSlotMode; readonly id: string; readonly define: string }[] = [
   { key: "displacement", id: STANDARD_DISPLACEMENT_FEATURE, define: "A3D_STD_DISPLACEMENT_MAP" },
   { key: "alphaMap", id: STANDARD_ALPHA_MAP_FEATURE, define: "A3D_STD_ALPHA_MAP" },
-  { key: "lightMap", id: STANDARD_LIGHT_MAP_FEATURE, define: "A3D_STD_LIGHT_MAP" }
+  { key: "lightMap", id: STANDARD_LIGHT_MAP_FEATURE, define: "A3D_STD_LIGHT_MAP" },
+  { key: "reflectionMap", id: STANDARD_REFLECTION_MAP_FEATURE, define: "A3D_STD_REFLECTION_MAP" }
 ];
 
 /** Every define a slot feature can emit (besides the shared `A3D_NEED_UV*`). */
@@ -61,13 +71,14 @@ export function standardSlotMode(descriptor: SlotDescriptor, unsupported: (field
     const active = descriptor.activeFeatures.find((feature) => feature.id === id);
     const bit = descriptor.features.features[id];
     const selected = active !== undefined;
-    if (selected ? (active.value !== "uv0" && active.value !== "uv1") || bit !== active.value : bit !== undefined && bit !== false) {
+    const valid = key === "reflectionMap" ? (value: unknown) => value === "env" : (value: unknown) => value === "uv0" || value === "uv1";
+    if (selected ? !valid(active.value) || bit !== active.value : bit !== undefined && bit !== false) {
       unsupported(`features.${id}`, `inconsistent ${id} metadata`);
     }
     if (selected && !descriptor.verifiedFeatures?.includes(id)) unsupported("activeFeatures", `a replaced or unverified ${id} contributor`);
     const second = selected && active.value === "uv1";
     if (has(define) !== selected || has(`${define}_UV1`) !== second) unsupported(`defines.${define}`, `inconsistent ${define} define`);
-    if (selected) mode[key] = second ? 1 : 0;
+    if (selected) (mode as Record<string, 0 | 1>)[key] = second ? 1 : 0;
   }
   return mode;
 }
@@ -79,13 +90,14 @@ export function standardSlotsUseUvSet(mode: StandardSlotMode, uvSet: 0 | 1): boo
 
 /** Texture resources of the selected slots (binding numbers 78..83, after the wind noise at 76/77). */
 export function standardSlotResources(mode: StandardSlotMode): readonly {
-  readonly uniform: "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture";
+  readonly uniform: "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture" | "u_reflectionMapTexture";
   readonly samplerBinding: number; readonly textureBinding: number; readonly dimension: "2d"; readonly sampleType: "filterable-float";
 }[] {
   return [
     ...(mode.displacement !== undefined ? [{ uniform: STANDARD_DISPLACEMENT_TEXTURE_PARAM, samplerBinding: 78, textureBinding: 79, dimension: "2d", sampleType: "filterable-float" } as const] : []),
     ...(mode.alphaMap !== undefined ? [{ uniform: STANDARD_ALPHA_MAP_TEXTURE_PARAM, samplerBinding: 80, textureBinding: 81, dimension: "2d", sampleType: "filterable-float" } as const] : []),
-    ...(mode.lightMap !== undefined ? [{ uniform: STANDARD_LIGHT_MAP_TEXTURE_PARAM, samplerBinding: 82, textureBinding: 83, dimension: "2d", sampleType: "filterable-float" } as const] : [])
+    ...(mode.lightMap !== undefined ? [{ uniform: STANDARD_LIGHT_MAP_TEXTURE_PARAM, samplerBinding: 82, textureBinding: 83, dimension: "2d", sampleType: "filterable-float" } as const] : []),
+    ...(mode.reflectionMap !== undefined ? [{ uniform: STANDARD_REFLECTION_MAP_TEXTURE_PARAM, samplerBinding: 120, textureBinding: 121, dimension: "2d", sampleType: "filterable-float" } as const] : [])
   ];
 }
 
@@ -120,9 +132,23 @@ export function standardSlotVertexBodyWgsl(mode: StandardSlotMode): string {
   }`;
 }
 
+const REFLECTION_WGSL = `fn generatedStdReflectionUv(direction: vec3f) -> vec2f {
+  let d = normalize(direction);
+  return vec2f(fract(atan2(d.z, d.x) / 6.283185307 + 0.5), clamp(acos(clamp(d.y, -1.0, 1.0)) / 3.141592654, 0.0, 1.0));
+}`;
+
 /** Fragment-stage helper declarations (the textures themselves come from the resource manifest). */
 export function standardSlotFragmentDeclarationsWgsl(mode: StandardSlotMode): string {
-  return mode.alphaMap !== undefined || mode.lightMap !== undefined ? SLOT_UV_WGSL : "";
+  return `${mode.alphaMap !== undefined || mode.lightMap !== undefined ? SLOT_UV_WGSL : ""}${mode.reflectionMap !== undefined ? `\n${REFLECTION_WGSL}` : ""}`;
+}
+
+/**
+ * ` + reflection`, appended to the program's emitted light: the equirectangular map sampled along the mirror direction
+ * of the view about the shading normal (level 0, so the longitude seam has no derivative artefact). Empty when unused.
+ */
+export function standardSlotReflectionWgsl(mode: StandardSlotMode): string {
+  if (mode.reflectionMap === undefined) return "";
+  return " + textureSampleLevel(u_reflectionMapTextureTexture, u_reflectionMapTextureSampler, generatedStdReflectionUv(reflect(-view, n)), 0.0).rgb";
 }
 
 /** ` * vec4f(1, 1, 1, alphaMap.g)`, appended to the base colour expression; empty without an alpha map. */

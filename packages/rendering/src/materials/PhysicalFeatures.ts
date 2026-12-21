@@ -8,7 +8,7 @@
  * contract): materials never express frame-level program fields — §8.10's
  * invariant that no material can cap or disable lights.
  */
-import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
+import { isUvSetIndex, type MaterialExtensionFeature, type ProgramFeatures, type UvSetIndex } from "../contracts/program";
 import { PHYSICAL_LOBE_MAP_BITS } from "../program/MaterialFeatures";
 import { QUALITY_TIERS } from "../contracts/quality";
 import { materialLobes, type MaterialFeatureContext, type MaterialLobeInput } from "../contracts/materialLobes";
@@ -160,7 +160,7 @@ interface CachedPhysicalFeatureSet {
 
 const physicalFeatureSets = new WeakMap<PhysicalMaterialDescriptor, CachedPhysicalFeatureSet[]>();
 
-function bindingTexCoord(binding: PhysicalMapBinding | undefined): 0 | 1 | 2 | 3 {
+function bindingTexCoord(binding: PhysicalMapBinding | undefined): UvSetIndex {
   return binding?.extendedTexCoord ?? binding?.texCoord ?? 0;
 }
 
@@ -178,7 +178,7 @@ function computePhysicalFeatureSet(
     observe?.(lobe);
     const feature = lobe.feature(input);
     if (!feature) continue;
-    const mapUvSets: Record<string, 0 | 1 | 2 | 3> = {};
+    const mapUvSets: Record<string, UvSetIndex> = {};
     for (const slot of feature.maps) mapUvSets[slot] = bindingTexCoord(descriptor.textures[slot as PhysicalMapSlot]);
     extensions.push({
       ...feature,
@@ -190,7 +190,7 @@ function computePhysicalFeatureSet(
     && (descriptor.diffuseTransmission?.factor || descriptor.textures.diffuseTransmission || descriptor.textures.diffuseTransmissionColor)) {
     const slots = (["diffuseTransmission", "diffuseTransmissionColor"] as const).filter((slot) => descriptor.textures[slot]);
     extensions.push({ lobe: "KHR_materials_diffuse_transmission", maps: slots,
-      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, bindingTexCoord(descriptor.textures[slot])])) as Record<string, 0 | 1 | 2 | 3>, bits: {} });
+      mapUvSets: Object.fromEntries(slots.map((slot) => [slot, bindingTexCoord(descriptor.textures[slot])])) as Record<string, UvSetIndex>, bits: {} });
   }
   const maps: { -readonly [K in CoreMapSlot]?: ProgramFeatures["maps"][K] } = {};
   for (const slot of CORE_MAP_SLOTS) {
@@ -391,8 +391,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       continue;
     }
     const coord = source.getParameter(names.texCoord);
-    if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
-    maps[slot] = { uvSet: coord === 1 || coord === 2 || coord === 3 ? coord : 0, transform: false };
+    if (coord !== undefined && !isUvSetIndex(coord)) throw new RangeError(`${slot} texture texCoord must be 0 through 7`);
+    maps[slot] = { uvSet: isUvSetIndex(coord) ? coord : 0, transform: false };
   }
   const selectedExtensions = [...record.extensions];
   if (ctx?.flags.on("A3D_QR_MATERIALS")) {
@@ -447,8 +447,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
       bits[bit] = slots.has(slot);
       if (!slots.has(slot)) { delete mapUvSets[slot]; continue; }
       const coord = source.getParameter(names.texCoord);
-      if (coord !== undefined && coord !== 0 && coord !== 1 && coord !== 2 && coord !== 3) throw new RangeError(`${slot} texture texCoord must be 0 through 3`);
-      mapUvSets[slot] = coord === 0 || coord === 1 || coord === 2 || coord === 3 ? coord : (mapUvSets[slot] ?? 0);
+      if (coord !== undefined && !isUvSetIndex(coord)) throw new RangeError(`${slot} texture texCoord must be 0 through 7`);
+      mapUvSets[slot] = isUvSetIndex(coord) ? coord : (mapUvSets[slot] ?? 0);
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
   });
@@ -587,7 +587,7 @@ function computeLegacyPhysicalDescriptor(options: LegacyPhysicalMaterialOptions)
       texture,
       sampler: resolveLegacySampler(dynamic[`${slot}Sampler`] ?? bound),
       texCoord: coord === 1 ? 1 : 0,
-      ...(coord === 2 || coord === 3 ? { extendedTexCoord: coord } : {}),
+      ...(isUvSetIndex(coord) && coord >= 2 ? { extendedTexCoord: coord as 2 | 3 | 4 | 5 | 6 | 7 } : {}),
       ...(transform ? { transform } : {})
     };
   }
