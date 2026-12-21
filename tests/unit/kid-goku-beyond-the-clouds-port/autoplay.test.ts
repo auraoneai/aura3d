@@ -61,7 +61,13 @@ describe("Cumulus Dash autoplay", () => {
     expect(readFileSync("examples/kid-goku-beyond-the-clouds-port/autopilot.ts", "utf8")).toContain("createAutoplayHarness");
     expect(main).toContain('e.code === "KeyO"');
     expect(readFileSync("examples/kid-goku-beyond-the-clouds-port/ui.ts", "utf8")).toContain("<kbd>O</kbd>autoplay");
-    // invariant: the showcase app must mount this example's main and the O-key autoplay toggle must stay bound and labelled in the HUD; no runtime seam exposes either.
-    expect(readFileSync("apps/showcase-cloud-runner-port/src/main.ts", "utf8")).toContain("examples/kid-goku-beyond-the-clouds-port/main");
+    // invariant: the O-key autoplay toggle must stay bound and labelled in the HUD on both pages; no runtime seam exposes
+    // either. Since 6.4.1 (6a598159cd) the showcase app has its own entry (Living Sky layer) instead of importing this
+    // example's main, so it must wire the same flag, the example's autopilot and the O key itself, and use the shared ui.ts.
+    const app = readFileSync("apps/showcase-cloud-runner-port/src/main.ts", "utf8");
+    expect(app).toContain("readAutoplayFlag(location.search)");
+    expect(app).toContain('from "../../../examples/kid-goku-beyond-the-clouds-port/autopilot"');
+    expect(app).toContain('e.code === "KeyO"');
+    expect(app).toContain('from "../../../examples/kid-goku-beyond-the-clouds-port/ui"');
   });
 });
