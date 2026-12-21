@@ -49,6 +49,11 @@ export interface MaterialExtensionFeature {
    * sampler. The program declares one sampler for the group; each slot keeps its own UV set, transform and channel.
    */
   readonly mapShares?: Readonly<Record<string, string>>;
+  /**
+   * Slots moved into a lobe texture array because the material would exceed 16 texture units (LobeTexturePack.ts):
+   * slot -> array index (`u_a3dLobePack<pack>`) and layer. Each slot keeps its own UV set and transform.
+   */
+  readonly mapPacks?: Readonly<Record<string, { readonly pack: number; readonly layer: number }>>;
   readonly bits: Readonly<Record<string, string | number | boolean>>;
 }
 

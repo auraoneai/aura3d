@@ -59,10 +59,11 @@ export interface GeneratedPbrDescriptor {
 }
 
 export type GeneratedPbrTextureResource = {
-  readonly uniform: `u_csmMap${number}` | `u_projectedSpotMap${string}` | "u_baseColorMap" | "u_dfgLut" | "u_envSpecular" | "u_envNext" | "u_environmentCubeMap" | "u_environmentMap" | "u_prd02ProbeCubeA" | "u_prd02ProbeCubeB" | "u_diffuseRoughnessTexture" | "u_bumpTexture" | "u_normalMap" | "u_metallicRoughnessMap" | "u_occlusionMap" | "u_emissiveMap" | "u_specularTexture" | "u_specularColorTexture" | "u_sheenColorTexture" | "u_sheenRoughnessTexture" | "u_clearcoatTexture" | "u_clearcoatRoughnessTexture" | "u_clearcoatNormalTexture" | "u_iridescenceTexture" | "u_iridescenceThicknessTexture" | "u_anisotropyTexture" | "u_shadowMapTexture" | "u_localShadowAtlas" | "a3d_prd04_transmissionSampler" | "u_transmissionTexture" | "u_volumeThicknessTexture" | "u_contactShadowMask" | "u_pointShadowMapTexture" | "u_spotShadowMapTexture" | "u_diffuseTransmissionTexture" | "u_diffuseTransmissionColorTexture" | "u_windNoise" | "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture";
+  readonly uniform: `u_csmMap${number}` | `u_projectedSpotMap${string}` | `u_a3dLobePack${number}` | "u_baseColorMap" | "u_dfgLut" | "u_envSpecular" | "u_envNext" | "u_environmentCubeMap" | "u_environmentMap" | "u_prd02ProbeCubeA" | "u_prd02ProbeCubeB" | "u_diffuseRoughnessTexture" | "u_bumpTexture" | "u_normalMap" | "u_metallicRoughnessMap" | "u_occlusionMap" | "u_emissiveMap" | "u_specularTexture" | "u_specularColorTexture" | "u_sheenColorTexture" | "u_sheenRoughnessTexture" | "u_clearcoatTexture" | "u_clearcoatRoughnessTexture" | "u_clearcoatNormalTexture" | "u_iridescenceTexture" | "u_iridescenceThicknessTexture" | "u_anisotropyTexture" | "u_shadowMapTexture" | "u_localShadowAtlas" | "a3d_prd04_transmissionSampler" | "u_transmissionTexture" | "u_volumeThicknessTexture" | "u_contactShadowMask" | "u_pointShadowMapTexture" | "u_spotShadowMapTexture" | "u_diffuseTransmissionTexture" | "u_diffuseTransmissionColorTexture" | "u_windNoise" | "u_displacementTexture" | "u_alphaMapTexture" | "u_lightMapTexture";
   readonly samplerBinding: number;
   readonly textureBinding: number;
-  readonly dimension: "2d" | "cube";
+  /** "2d-array" only for lobe texture packs (`u_a3dLobePack<n>`, LobeTexturePack.ts). */
+  readonly dimension: "2d" | "cube" | "2d-array";
   readonly sampleType: "filterable-float";
   readonly colorSpace?: "linear";
   /** A missing zero-weight probe slot still needs a dimension-correct fallback cube. */
@@ -360,7 +361,7 @@ export function deformationUniforms(uniforms: ReadonlyMap<string, UniformValue>)
   };
 }
 
-function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
+function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; lobePacks: Partial<Record<LobeMapSlot, { readonly pack: number; readonly layer: number }>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
   const f = descriptor.features;
   if (!f || f.pass !== "forward" || f.lighting !== "lit") unsupported("pass", "anything except forward lit materials");
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
@@ -457,6 +458,8 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const lobeMaps: LobeMaps = {};
   /** Slot -> slot whose sampler it reads (same texture and sampler state); validated after every lobe is read. */
   const requestedShares = new Map<LobeMapSlot, LobeMapSlot>();
+  /** Slots read from a lobe texture array (mapPacks). */
+  const lobePacks: Partial<Record<LobeMapSlot, { readonly pack: number; readonly layer: number }>> = {};
   for (const extension of descriptor.activeExtensions) {
     const lobe = canonicalLobe(extension.lobe);
     if (extensionIds.has(lobe)) unsupported("activeExtensions", `duplicate lobe ${extension.lobe}`);
@@ -479,6 +482,12 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
         const uvSet = extension.mapUvSets?.[slot] ?? 0;
         if (![0, 1, 2, 3].includes(uvSet)) unsupported(`activeExtensions.${extension.lobe}`, `unsupported ${slot} UV set`);
         lobeMaps[slot as LobeMapSlot] = uvSet;
+        const packed = extension.mapPacks?.[slot];
+        if (packed !== undefined) {
+          if (!Number.isInteger(packed.pack) || packed.pack < 0 || packed.pack > 15 || !Number.isInteger(packed.layer) || packed.layer < 0 || packed.layer > 255) unsupported(`activeExtensions.${extension.lobe}`, `invalid lobe pack for ${slot}`);
+          lobePacks[slot as LobeMapSlot] = { pack: packed.pack, layer: packed.layer };
+          continue;
+        }
         const owner = extension.mapShares?.[slot];
         if (owner !== undefined && owner !== slot) requestedShares.set(slot as LobeMapSlot, owner as LobeMapSlot);
       }
@@ -634,7 +643,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   }
   const shadedLobeMaps: LobeMaps = { ...lobeMaps };
   if (transmissionDegraded) { delete shadedLobeMaps.transmission; if (!(materialVolume && diffuseTransmission)) delete shadedLobeMaps.volumeThickness; }
-  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, lobeShares, uv0, uv1, uv2, uv3, ibl, sampled, procedural, localProbe, volume, advanced, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, diffuseVolume: materialVolume && diffuseTransmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, alphaToCoverage, skinning, morph, jointKinds };
+  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, lobeShares, lobePacks, uv0, uv1, uv2, uv3, ibl, sampled, procedural, localProbe, volume, advanced, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, diffuseVolume: materialVolume && diffuseTransmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, alphaToCoverage, skinning, morph, jointKinds };
 }
 
 
@@ -1167,16 +1176,19 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (mode.metalRoughMap) resources.push({ uniform: "u_metallicRoughnessMap", samplerBinding: 22, textureBinding: 23, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (mode.occlusionMap) resources.push({ uniform: "u_occlusionMap", samplerBinding: 24, textureBinding: 25, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (mode.emissiveMap) resources.push({ uniform: "u_emissiveMap", samplerBinding: 26, textureBinding: 27, dimension: "2d", sampleType: "filterable-float" });
-  if (mode.lobeMaps.specular !== undefined && mode.lobeShares.specular === undefined) resources.push({ uniform: "u_specularTexture", samplerBinding: 28, textureBinding: 29, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.specularColor !== undefined && mode.lobeShares.specularColor === undefined) resources.push({ uniform: "u_specularColorTexture", samplerBinding: 30, textureBinding: 31, dimension: "2d", sampleType: "filterable-float" });
-  if (mode.lobeMaps.sheenColor !== undefined && mode.lobeShares.sheenColor === undefined) resources.push({ uniform: "u_sheenColorTexture", samplerBinding: 32, textureBinding: 33, dimension: "2d", sampleType: "filterable-float" });
-  if (mode.lobeMaps.sheenRoughness !== undefined && mode.lobeShares.sheenRoughness === undefined) resources.push({ uniform: "u_sheenRoughnessTexture", samplerBinding: 34, textureBinding: 35, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.clearcoat !== undefined && mode.lobeShares.clearcoat === undefined) resources.push({ uniform: "u_clearcoatTexture", samplerBinding: 36, textureBinding: 37, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.clearcoatRoughness !== undefined && mode.lobeShares.clearcoatRoughness === undefined) resources.push({ uniform: "u_clearcoatRoughnessTexture", samplerBinding: 38, textureBinding: 39, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.clearcoatNormal !== undefined && mode.lobeShares.clearcoatNormal === undefined) resources.push({ uniform: "u_clearcoatNormalTexture", samplerBinding: 40, textureBinding: 41, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.iridescence !== undefined && mode.lobeShares.iridescence === undefined) resources.push({ uniform: "u_iridescenceTexture", samplerBinding: 42, textureBinding: 43, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.iridescenceThickness !== undefined && mode.lobeShares.iridescenceThickness === undefined) resources.push({ uniform: "u_iridescenceThicknessTexture", samplerBinding: 44, textureBinding: 45, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.anisotropy !== undefined && mode.lobeShares.anisotropy === undefined) resources.push({ uniform: "u_anisotropyTexture", samplerBinding: 46, textureBinding: 47, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.specular !== undefined && mode.lobeShares.specular === undefined && mode.lobePacks.specular === undefined) resources.push({ uniform: "u_specularTexture", samplerBinding: 28, textureBinding: 29, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.specularColor !== undefined && mode.lobeShares.specularColor === undefined && mode.lobePacks.specularColor === undefined) resources.push({ uniform: "u_specularColorTexture", samplerBinding: 30, textureBinding: 31, dimension: "2d", sampleType: "filterable-float" });
+  if (mode.lobeMaps.sheenColor !== undefined && mode.lobeShares.sheenColor === undefined && mode.lobePacks.sheenColor === undefined) resources.push({ uniform: "u_sheenColorTexture", samplerBinding: 32, textureBinding: 33, dimension: "2d", sampleType: "filterable-float" });
+  if (mode.lobeMaps.sheenRoughness !== undefined && mode.lobeShares.sheenRoughness === undefined && mode.lobePacks.sheenRoughness === undefined) resources.push({ uniform: "u_sheenRoughnessTexture", samplerBinding: 34, textureBinding: 35, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.clearcoat !== undefined && mode.lobeShares.clearcoat === undefined && mode.lobePacks.clearcoat === undefined) resources.push({ uniform: "u_clearcoatTexture", samplerBinding: 36, textureBinding: 37, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.clearcoatRoughness !== undefined && mode.lobeShares.clearcoatRoughness === undefined && mode.lobePacks.clearcoatRoughness === undefined) resources.push({ uniform: "u_clearcoatRoughnessTexture", samplerBinding: 38, textureBinding: 39, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.clearcoatNormal !== undefined && mode.lobeShares.clearcoatNormal === undefined && mode.lobePacks.clearcoatNormal === undefined) resources.push({ uniform: "u_clearcoatNormalTexture", samplerBinding: 40, textureBinding: 41, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.iridescence !== undefined && mode.lobeShares.iridescence === undefined && mode.lobePacks.iridescence === undefined) resources.push({ uniform: "u_iridescenceTexture", samplerBinding: 42, textureBinding: 43, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.iridescenceThickness !== undefined && mode.lobeShares.iridescenceThickness === undefined && mode.lobePacks.iridescenceThickness === undefined) resources.push({ uniform: "u_iridescenceThicknessTexture", samplerBinding: 44, textureBinding: 45, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.anisotropy !== undefined && mode.lobeShares.anisotropy === undefined && mode.lobePacks.anisotropy === undefined) resources.push({ uniform: "u_anisotropyTexture", samplerBinding: 46, textureBinding: 47, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  for (const pack of [...new Set(Object.values(mode.lobePacks).map((entry) => entry!.pack))].sort((a, b) => a - b)) {
+    resources.push({ uniform: `u_a3dLobePack${pack}`, samplerBinding: 160 + pack * 2, textureBinding: 161 + pack * 2, dimension: "2d-array", sampleType: "filterable-float" });
+  }
   if (mode.skinning) resources.push({ uniform: "u_boneTexture", textureBinding: 48, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.morph) resources.push({ uniform: "u_morphTexture", textureBinding: 49, dimension: "2d-array", sampleType: "unfilterable-float" });
   if (directEnabled) for (let i = 1; i < f.shadows.cascades; i++) {
@@ -1185,13 +1197,13 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (f.shadows.cascades && directEnabled) resources.push({ uniform: "u_shadowMapTexture", samplerBinding: 50, textureBinding: 51, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (f.shadows.localShadows && directEnabled) resources.push({ uniform: "u_localShadowAtlas", samplerBinding: 52, textureBinding: 53, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (mode.transmission) resources.push({ uniform: "a3d_prd04_transmissionSampler", samplerBinding: 54, textureBinding: 55, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.transmission !== undefined && mode.lobeShares.transmission === undefined) resources.push({ uniform: "u_transmissionTexture", samplerBinding: 59, textureBinding: 60, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.volumeThickness !== undefined && mode.lobeShares.volumeThickness === undefined) resources.push({ uniform: "u_volumeThicknessTexture", samplerBinding: 61, textureBinding: 62, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.transmission !== undefined && mode.lobeShares.transmission === undefined && mode.lobePacks.transmission === undefined) resources.push({ uniform: "u_transmissionTexture", samplerBinding: 59, textureBinding: 60, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.volumeThickness !== undefined && mode.lobeShares.volumeThickness === undefined && mode.lobePacks.volumeThickness === undefined) resources.push({ uniform: "u_volumeThicknessTexture", samplerBinding: 61, textureBinding: 62, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (f.shadows.contact) resources.push({ uniform: "u_contactShadowMask", samplerBinding: 63, textureBinding: 64, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (pointShadow) resources.push({ uniform: "u_pointShadowMapTexture", samplerBinding: 65, textureBinding: 66, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (spotShadow) resources.push({ uniform: "u_spotShadowMapTexture", samplerBinding: 67, textureBinding: 68, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.diffuseTransmission !== undefined && mode.lobeShares.diffuseTransmission === undefined) resources.push({ uniform: "u_diffuseTransmissionTexture", samplerBinding: 69, textureBinding: 70, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
-  if (mode.lobeMaps.diffuseTransmissionColor !== undefined && mode.lobeShares.diffuseTransmissionColor === undefined) resources.push({ uniform: "u_diffuseTransmissionColorTexture", samplerBinding: 71, textureBinding: 72, dimension: "2d", sampleType: "filterable-float" });
+  if (mode.lobeMaps.diffuseTransmission !== undefined && mode.lobeShares.diffuseTransmission === undefined && mode.lobePacks.diffuseTransmission === undefined) resources.push({ uniform: "u_diffuseTransmissionTexture", samplerBinding: 69, textureBinding: 70, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
+  if (mode.lobeMaps.diffuseTransmissionColor !== undefined && mode.lobeShares.diffuseTransmissionColor === undefined && mode.lobePacks.diffuseTransmissionColor === undefined) resources.push({ uniform: "u_diffuseTransmissionColorTexture", samplerBinding: 71, textureBinding: 72, dimension: "2d", sampleType: "filterable-float" });
   if (mode.advanced === "probe") resources.push({ uniform: "u_a3dNativeProbeTexture", textureBinding: 56, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.advanced === "voxel") resources.push({ uniform: "u_a3dNativeVoxelTexture", textureBinding: 57, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.advanced === "lightmap") resources.push({ uniform: "u_a3dNativeLightmapTexture", textureBinding: 58, dimension: "2d", sampleType: "unfilterable-float" });
@@ -1208,7 +1220,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (resources.filter(resource => resource.uniform !== "u_boneTexture" && resource.uniform !== "u_morphTexture" && resource.uniform !== "u_windNoise" && !isStandardSlotVertexTexture(resource.uniform)).length > 16) unsupported("resources", "more than 16 sampled textures in one generated PBR fragment stage");
   const textureDecls = resources.filter(resource => resource.uniform !== "u_boneTexture" && resource.uniform !== "u_morphTexture" && resource.uniform !== "u_windNoise" && !isStandardSlotVertexTexture(resource.uniform)).map((r) => !("samplerBinding" in r)
     ? `@group(0) @binding(${r.textureBinding}) var ${r.uniform}Texture: texture_${r.dimension === "2d-array" ? "2d_array" : "2d"}<f32>;`
-    : `@group(0) @binding(${r.samplerBinding}) var ${r.uniform}Sampler: sampler;\n@group(0) @binding(${r.textureBinding}) var ${r.uniform}Texture: texture_${r.dimension === "cube" ? "cube" : "2d"}<f32>;`).join("\n");
+    : `@group(0) @binding(${r.samplerBinding}) var ${r.uniform}Sampler: sampler;\n@group(0) @binding(${r.textureBinding}) var ${r.uniform}Texture: texture_${r.dimension === "cube" ? "cube" : r.dimension === "2d-array" ? "2d_array" : "2d"}<f32>;`).join("\n");
   const lobeProcedural = mode.procedural && !mode.ibl && (mode.sampled === "none" || !descriptor.lighting.compilerLightingConjunction);
   const lobeGlobal = mode.ibl
     ? "generatedProbeRadiance(direction, roughness)"
@@ -1833,6 +1845,13 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   for (const [slot, owner] of Object.entries(mode.lobeShares) as [LobeMapSlot, LobeMapSlot][]) {
     sharedFragment = sharedFragment.replaceAll(`u_${slot}TextureTexture`, `u_${owner}TextureTexture`).replaceAll(`u_${slot}TextureSampler`, `u_${owner}TextureSampler`);
   }
+  // Packed slots sample their lobe texture array layer (LobeTexturePack.ts), each with its own UV.
+  const packHelpers: string[] = [];
+  for (const [slot, packed] of Object.entries(mode.lobePacks) as [LobeMapSlot, { pack: number; layer: number }][]) {
+    sharedFragment = sharedFragment.replaceAll(`textureSample(u_${slot}TextureTexture, u_${slot}TextureSampler, `, `a3dLobePackSample_${slot}(`);
+    packHelpers.push(`fn a3dLobePackSample_${slot}(uv: vec2f) -> vec4f { return textureSample(u_a3dLobePack${packed.pack}Texture, u_a3dLobePack${packed.pack}Sampler, uv, ${packed.layer}); }`);
+  }
+  if (packHelpers.length) sharedFragment = `${sharedFragment}\n${packHelpers.join("\n")}\n`;
   return Object.freeze<GeneratedPbrProgram>({
     vertex, fragment: applyOutputWgsl(sharedFragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl"), "input.worldPosition"),
     vertexEntryPoint: "vs_main", fragmentEntryPoint: "fs_main",

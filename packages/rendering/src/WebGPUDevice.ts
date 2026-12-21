@@ -11226,6 +11226,16 @@ export class WebGPUDevice implements RenderDevice {
         const native = this.getNativeSampledTexture(texture);
         return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
       }
+      if (resource.uniform.startsWith("u_a3dLobePack")) {
+        // A lobe texture array (LobeTexturePack.ts): a renderer-owned 2d-array target sampled with the slots' sampler.
+        const texture = binding?.texture;
+        if (!texture || texture.disposed || texture.dimension !== "2d-array" || !texture.usage.includes("sampled") || !binding?.validate().ok) {
+          throw new RenderDeviceError("Generated PBR lobe texture pack is unavailable", "TEXTURE_BINDING_MISSING", { binding: resource.uniform });
+        }
+        const native = this.getNativeSampledTexture(texture);
+        this.resourceInterop.assertUsable(native);
+        return { ...resource, view: this.cachedTextureView(native, "2d-array", { dimension: "2d-array" }), sampler: this.nativeSamplerFor(binding.sampler), actual: true, native };
+      }
       if (resource.dimension === "2d-array") {
         const texture = binding?.texture;
         if (!texture || texture.disposed || texture.format !== "rgba16f" || !texture.usage.includes("sampled")) {

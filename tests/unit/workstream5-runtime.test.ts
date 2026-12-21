@@ -2124,11 +2124,13 @@ test("workstream5 GLTFLoader preserves advanced glTF PBR material extensions and
   const url = `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`;
 
   const asset = await new GLTFLoader().load({ url }, new LoadContext());
-  // Parsing preserves the full glTF contract, but fourteen simultaneous
-  // extension maps cannot fit the guaranteed WebGL2 fragment sampler budget.
-  await assert.rejects(() => createGLTFRenderResources(asset, {
+  // Fourteen simultaneous extension maps exceed WebGL2's 16 fragment texture units; the material is accepted and its
+  // extension maps are packed into texture arrays when it draws (materials/LobeTexturePack.ts).
+  const packedResources = await createGLTFRenderResources(asset, {
     imageDecoder: (_image, imageIndex) => ({ width: 1, height: 1, data: new Uint8Array([imageIndex, 0, 0, 255]) })
-  }), /16-sampler variant budget/);
+  });
+  assert.ok(packedResources.materialLibrary.size > 0);
+  packedResources.dispose();
 
   // Exercise every binding through a supported shader family, retaining all
   // scalar extensions on each material. Parameters alone do not prove a map

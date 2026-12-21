@@ -1334,25 +1334,11 @@ function extensionAtlasFilter(sampler?: Sampler): readonly [number, number, numb
     min.endsWith("mipmap-linear") ? 2 : min.endsWith("mipmap-nearest") ? 1 : 0, anisotropy];
 }
 
-function sparseLobeVariant(options: TexturedPBRMaterialOptions): null {
-  const slots = [...BASE_TEXTURED_PBR_SHADER_TEXTURE_SLOTS, ...CLEARCOAT_TEXTURE_SLOTS,
-    ...SPECULAR_TEXTURE_SLOTS, ...SHEEN_ANISOTROPY_TEXTURE_SLOTS, ...IRIDESCENCE_TEXTURE_SLOTS,
-    ...TRANSMISSION_VOLUME_TEXTURE_SLOTS, "diffuseRoughness", "bump"];
-  // Slots that bind one texture with equal sampler state share a sampler in the generated program (mapShares), so
-  // the budget counts distinct texture/sampler pairs. glTF packs several extension channels into one image.
-  const pairs = new Set<string>();
-  const ids = new Map<Texture, number>();
-  for (const slot of slots) {
-    const texture = options[`${slot}Texture` as keyof TexturedPBRMaterialOptions] as Texture | undefined;
-    if (!texture) continue;
-    const sampler = options[`${slot}Sampler` as keyof TexturedPBRMaterialOptions] as Sampler | undefined;
-    if (!ids.has(texture)) ids.set(texture, ids.size);
-    pairs.add(`${ids.get(texture)}|${sampler ? `${sampler.minFilter}|${sampler.magFilter}|${sampler.addressU}|${sampler.addressV}|${sampler.maxAnisotropy}|${sampler.mirror}` : "default"}`);
-  }
-  // Reserve environment, DFG lookup and shadow, plus the frame capture for refractive draws.
-  const reserved = 3 + Number((options.transmissionFactor ?? 0) > 0);
-  if (pairs.size + reserved > 16) {
-    throw new Error(`TexturedPBRMaterial binds ${pairs.size} distinct extension textures (+${reserved} renderer samplers): more than the 16 fragment texture units WebGL2 guarantees. Pack channels the KHR extensions share into one image (for example clearcoat R + roughness G, sheen colour RGB + roughness A) or use the WebGPU backend's scalar atlas.`);
-  }
+/**
+ * The sparse generated program, which samples every extension map it needs. A material whose extension textures
+ * would exceed the 16 texture units WebGL2 guarantees (and WebGPU's default) is packed into texture arrays by its
+ * live feature record (materials/LobeTexturePack.ts), so no combination is refused here.
+ */
+function sparseLobeVariant(_options: TexturedPBRMaterialOptions): null {
   return null;
 }

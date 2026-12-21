@@ -135,6 +135,8 @@ import { PhotometricFrameResources, type PhotometricFrameIdentity, type Photomet
 import type { ProjectedSpotFrameLease, ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 import type { ProjectedSpotIssue } from "./ForwardPass";
 import { withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
+import { prepareLobeTexturePacks } from "./materials/LobeTexturePack";
+
 import { isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
 
 const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
@@ -4305,6 +4307,14 @@ export class Renderer {
     return { input: fallbackInput, diagnostics, rendered: result };
   }
 
+  /**
+   * Build the lobe texture arrays (LobeTexturePack.ts) of materials over the 16-unit budget inside the device frame,
+   * before any pass encodes a draw. The plan comes from each material's bound textures alone.
+   */
+  private prepareLobeTexturePacks(items: readonly RenderItem[]): void {
+    prepareLobeTexturePacks(this.device, items);
+  }
+
   /** Keep unsupported native frames in this already-collected forward frame. */
   private deferredFrameFallback(reason: string): undefined {
     const requested = this.drawingPathOptions.mode === "meshlet" ? "meshlet" : this.drawingPathOptions.mode === "visibility" ? "visibility" : "deferred";
@@ -5912,6 +5922,8 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    // Lobe texture arrays are drawn inside the device frame, before any pass encodes a draw.
+    this.prepareLobeTexturePacks(items);
     const passGroupDevice = this.device.kind === "webgpu"
       && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
       && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"
@@ -6967,6 +6979,8 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    // Lobe texture arrays are drawn inside the device frame, before any pass encodes a draw.
+    this.prepareLobeTexturePacks(items);
     const passGroupDevice = this.device.kind === "webgpu"
       && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
       && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"

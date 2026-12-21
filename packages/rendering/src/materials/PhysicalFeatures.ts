@@ -224,6 +224,7 @@ function computePhysicalFeatureSet(
 
 import { Sampler } from "../Sampler";
 import { isTextureBinding, TextureBinding } from "../TextureBinding";
+import { lobeTexturePackPlan } from "./LobeTexturePack";
 import { uvTransformMatrix } from "./uvTransformMatrix";
 import { Material, type RenderState } from "../Material";
 import { MaterialInstance } from "../MaterialInstance";
@@ -468,6 +469,17 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
     }
     return Object.keys(shares).length ? { ...ext, mapShares: shares } : ext;
   });
+  // Over the 16-unit budget: every extension slot moves into a per-colour-space texture array (LobeTexturePack.ts).
+  const pack = lobeTexturePackPlan(source);
+  if (pack) {
+    for (let index = 0; index < sharedExtensions.length; index += 1) {
+      const ext = sharedExtensions[index]!;
+      const packed = ext.maps.filter((slot) => pack.slots[slot] !== undefined);
+      if (!packed.length) continue;
+      const { mapShares: _shares, ...rest } = ext;
+      sharedExtensions[index] = { ...rest, mapPacks: Object.fromEntries(packed.map((slot) => [slot, pack.slots[slot]!])) };
+    }
+  }
   // Keep authored factors and maps for animation. Only the live render key drops inactive lobes.
   const factorAllowsLobe = (name: string) => {
     const value = source.getParameter(name);

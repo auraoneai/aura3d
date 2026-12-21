@@ -113,6 +113,23 @@ export const EXTENSION_CASES: readonly VerifyCase[] = [
       { color: "#060606", roughness: 0.18, specularIntensityMap: bands() },
       { color: "#060606", roughness: 0.18, specularColor: "#ffffff", specularColorMap: pattern((u) => Math.floor(u * 8) % 2 === 0 ? [255, 32, 32, 255] : [32, 32, 255, 255]) }
     ]) },
+  { id: "packed-lobe-maps", note: "every material.pbr map at once (7 core + 12 extension maps, all distinct textures): over the WebGL2 16-unit budget, so the extension maps draw through GPU-packed lobe texture arrays; control at left uses clearcoatMap only",
+    build: () => {
+      const heavy = (): PbrOptions => ({
+        color: "#d08040", roughness: 0.5, metalness: 0.2, diffuseRoughness: 0.5,
+        clearcoat: 1, clearcoatRoughness: 0.1, sheen: 1, sheenColor: "#ffd0f0", sheenRoughness: 0.5,
+        iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 600], anisotropy: 0.6,
+        specularColor: "#ffffff", transmission: 0.5, thickness: 0.5,
+        texture: pattern((u, v) => [200 + Math.round(55 * u), 140, 90 + Math.round(100 * v), 255]),
+        normal: pattern(() => [128, 128, 255, 255]), roughnessMap: bands(), metalnessMap: bands(), occlusionMap: pattern(() => [255, 255, 255, 255]),
+        emissiveMap: pattern(() => [0, 0, 0, 255]), diffuseRoughnessMap: bands(),
+        clearcoatMap: bands(), clearcoatRoughnessMap: bands(), clearcoatNormalMap: pattern(() => [128, 128, 255, 255]),
+        sheenColorMap: bands(), sheenRoughnessMap: bands(), iridescenceMap: bands(), iridescenceThicknessMap: bands(),
+        anisotropyMap: pattern(() => [255, 128, 255, 255]), specularIntensityMap: bands(), specularColorMap: bands(),
+        transmissionMap: bands(), thicknessMap: bands()
+      });
+      return row([{ color: "#d08040", roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.1, clearcoatMap: bands() }, heavy(), heavy()]);
+    } },
   // WebGPU native deferred path (the deferred lane commit): factor iridescence, glass over a deferred opaque pass, diffuse roughness.
   { id: "deferred-iridescence", note: "WebGPU deferred: iridescence 0 (control) and 1 at 250-650 nm (metal)",
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },

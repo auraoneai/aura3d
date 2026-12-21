@@ -1,3 +1,4 @@
+import { lobePackUniform, lobeTexturePackBinding } from "./materials/LobeTexturePack";
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
@@ -3025,6 +3026,17 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_lightData", packed.data);
     }
     applyClusteredLightingUniforms(this.clusteredLighting, shader, uniforms);
+    // Lobe texture arrays (LobeTexturePack.ts): built before the frame's passes; looked up (or built) per device.
+    if (generated && this.lastProgramFeatures?.extensions.some((ext) => ext.mapPacks !== undefined)) {
+      const packs = new Set<number>();
+      for (const ext of this.lastProgramFeatures.extensions) for (const entry of Object.values(ext.mapPacks ?? {})) packs.add(entry.pack);
+      for (const pack of packs) {
+        const name = lobePackUniform(pack);
+        const bound = lobeTexturePackBinding(device, material as { getParameter(name: string): unknown }, name);
+        if (!bound) throw new RenderDeviceError("Packed lobe textures have no texture array for this material", "LOBE_TEXTURE_PACK_UNAVAILABLE", { material: baseMaterial.name, uniform: name });
+        uniforms.set(name, bound);
+      }
+    }
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
     if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
