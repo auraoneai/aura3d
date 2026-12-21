@@ -7,6 +7,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { lookHdriIds, lookOutputPreset, type AuraSceneNode } from "@aura3d/engine";
 import {
+  BACK_RIM_TONE,
   backRimPose,
   BLACK_IRON,
   CORE_PALETTE,
@@ -122,7 +123,7 @@ describe("iron-crown look table (GU47 WP-15)", () => {
     }
   });
 
-  it("IC47-L1: two back rims in each fighter's own emissive colour on every venue; the follow-spot only on the Crown", () => {
+  it("IC47-L1: two neutral back rims (owner neutral-grade pass) on every venue; the follow-spot only on the Crown", () => {
     const p1 = fighterById("kenji");
     const p2 = fighterById("jinx");
     const rims = { p1: rimColorOf(p1), p2: rimColorOf(p2) };
@@ -130,7 +131,8 @@ describe("iron-crown look table (GU47 WP-15)", () => {
     for (const row of ROWS) {
       const lights = lightsOf(stageLightNodes(row, rims, { p1: -2.2, p2: 2.2 }));
       const rimLights = lights.filter((light) => light.name?.startsWith("fighter back rim"));
-      expect(rimLights.map((light) => light.color), row.stage).toEqual([rims.p1, rims.p2]);
+      // a58cacf242: both rims share one warm-neutral tone at 0.48x the row intensity instead of the fighter colours.
+      expect(rimLights.map((light) => light.color), row.stage).toEqual([BACK_RIM_TONE, BACK_RIM_TONE]);
       expect(rimLights.map((light) => light.runtime?.id), row.stage).toEqual([RIM_IDS.p1, RIM_IDS.p2]);
       expect(rimLights.every((light) => !light.shadow), row.stage).toBe(true);
       const spots = lights.filter((light) => light.runtime?.id === FOLLOW_SPOT_ID);

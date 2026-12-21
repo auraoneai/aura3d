@@ -626,6 +626,9 @@ describe("public renderer contact route", () => {
 });
 
 describe("graph contact producer integration", () => {
+  // Explicit timeout: the frame work below takes under 0.1 s, but the dynamic import of the engine's graph-material
+  // compiler (compiler/customMaterial) loads the full `@aura3d/rendering` barrel, which this file otherwise reaches only
+  // through deep paths. That cold transform measured 11-18 s under parallel load, so the 5 s default flakes.
   it("withholds the real mask when an opaque graph participant cannot yet be certified", async () => {
     const { createCustomShaderMaterial } = await import("../../../packages/engine/src/agent-api/compiler/customMaterial");
     const { shaderGraph } = await import("../../../packages/engine/src/agent-api/nodes/shaderGraph");
@@ -664,6 +667,6 @@ describe("graph contact producer integration", () => {
       contributor.dispose?.(); geometry.dispose(); material.dispose();
       base.items[0]!.geometry.dispose(); (base.items[0]!.material as UnlitMaterial).dispose(); f.device.dispose();
     }
-  });
+  }, 60_000);
 
 });
