@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { lfsPointerFixtures, lfsSkipReason } from "../../support/lfsFixtures";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { dispatchActorAnimation } from "../../../packages/engine/src/agent-api/compiler/animation.js";
 import { defineAuraAssets } from "../../../packages/engine/src/agent-api/nodes/assets.js";
@@ -93,7 +94,9 @@ describe("Bellkeeper Idol mocap clips", () => {
     expect(src).toContain("metres += Math.hypot(x - lastX, z - lastZ)");
   });
 
-  it("the motion pose reaches the shipped GLB's skinning palette at a frozen engine clock, and it moves", async () => {
+  // The shipped Idol GLB is a Git LFS object; an unsmudged checkout skips with the reason.
+  const heroPointers = lfsPointerFixtures(["examples/where-the-wind-wanders-port/assets/idol/bkHero.glb"]);
+  it.skipIf(heroPointers.length > 0)(`the motion pose reaches the shipped GLB's skinning palette at a frozen engine clock, and it moves${heroPointers.length ? ` [skipped: ${lfsSkipReason(heroPointers)}]` : ""}`, async () => {
     const bytes = readFileSync("examples/where-the-wind-wanders-port/assets/idol/bkHero.glb");
     const url = "https://offline-idol.invalid/bkHero.glb";
     vi.stubGlobal("fetch", async () => new Response(new Uint8Array(bytes), { status: 200 }));

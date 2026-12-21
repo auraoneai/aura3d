@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { describe, expect, it, vi } from "vitest";
+import { lfsPointerFixtures, lfsSkipReason } from "../../support/lfsFixtures";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes.js";
 import { dispatchActorAnimation } from "../../../packages/engine/src/agent-api/compiler/animation.js";
 import { defineAuraAssets } from "../../../packages/engine/src/agent-api/nodes/assets.js";
@@ -58,7 +59,9 @@ async function rig(key: "bkHero") {
 }
 
 describe("where-the-wind-wanders-port Idol Bellkeeper through the engine (shipped GLB)", () => {
-  it("idle, walk and run hang the arms (wrists below shoulders), and the walk moves", async () => {
+  // The shipped Idol GLB is a Git LFS object; an unsmudged checkout skips with the reason.
+  const pointers = lfsPointerFixtures(["examples/where-the-wind-wanders-port/assets/idol/bkHero.glb"]);
+  it.skipIf(pointers.length > 0)(`idle, walk and run hang the arms (wrists below shoulders), and the walk moves${pointers.length ? ` [skipped: ${lfsSkipReason(pointers)}]` : ""}`, async () => {
     const { posed, map, bones } = await rig("bkHero");
     for (const [gait, t] of [["Idle", 0.5], ["Walk", 0.1], ["Walk", 0.6], ["Run", 0.2]] as const) {
       const { result, at } = posed(gait, t);

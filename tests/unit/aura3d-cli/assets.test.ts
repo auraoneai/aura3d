@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
+import { lfsPointerFixtures, lfsSkipReason } from "../../support/lfsFixtures";
 import { addAsset, bindGameRouteEvidence, certifyGameGeometry, initAgentFiles, inspectAsset, listAssets, readAssetManifest, readRenderedProbeMetadata, validateAssets, validateAnimationStudioAssets, validateGameAssets } from "../../../packages/aura3d-cli/src";
 
 describe("@aura3d/cli assets", () => {
@@ -64,7 +65,11 @@ describe("@aura3d/cli assets", () => {
     expect(generated).toContain('format: "navmesh"');
   });
 
-  test("screens game geometry without writing and certifies a passing hash-bound track", async () => {
+  // Both track GLBs are Git LFS objects; an unsmudged checkout skips with the reason (geometry screening needs the bytes).
+  const trackPointers = lfsPointerFixtures(readAssetManifest(process.cwd()).assets
+    .filter((asset) => asset.id === "showcaseMiniRaceTrack" || asset.id === "showcaseKartCircuitTrack")
+    .map((asset) => join(process.cwd(), asset.outputPath)));
+  test.skipIf(trackPointers.length > 0)(`screens game geometry without writing and certifies a passing hash-bound track${trackPointers.length ? ` [skipped: ${lfsSkipReason(trackPointers)}]` : ""}`, async () => {
     const projectDir = createProject();
     const sourceManifest = readAssetManifest(process.cwd());
     const passing = sourceManifest.assets.find((asset) => asset.id === "showcaseMiniRaceTrack");

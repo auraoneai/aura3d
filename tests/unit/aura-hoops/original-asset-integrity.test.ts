@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { lfsPointerFixtures, lfsSkipReason } from "../../support/lfsFixtures";
 import {
   buildBreakawayRimNode,
   buildHoopStanchionNode,
@@ -42,7 +43,11 @@ function countFiniteVertices(node: unknown): number {
 }
 
 describe("Aura Hoops procedural equipment & audio route manifest integrity", () => {
-  it("checks every route asset and all 17 catalog SFX against the shipped bytes", () => {
+  // The shipped route GLBs and WAVs are Git LFS objects; an unsmudged checkout skips the byte checks with the reason
+  // (the catalog shape is still checked by the other cases).
+  const shipped = MANIFEST.assets.filter(({ id }) => id.startsWith("hoops")).map(({ url }) => path.join("public", url));
+  const pointers = lfsPointerFixtures(shipped.map((file) => path.join(ROOT, file)));
+  it.skipIf(pointers.length > 0)(`checks every route asset and all 17 catalog SFX against the shipped bytes${pointers.length ? ` [skipped: ${lfsSkipReason(pointers.map((file) => path.relative(ROOT, file)))}]` : ""}`, () => {
     const catalog = MANIFEST.assets.filter(({ id }) => id.startsWith("hoops"));
     const audio = catalog.filter(({ type }) => type === "audio");
     expect(audio).toHaveLength(17);
