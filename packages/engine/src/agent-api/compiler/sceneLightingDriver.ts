@@ -142,6 +142,8 @@ interface LightmapGpuState {
   indexMap: Float32Array | null;
   coverage: Uint8Array | null;
   gather: GpuLightmapGather | null;
+  /** A finished pass waiting to be applied at the next frame (readbacks resolve between frames). */
+  pending: { readonly map: NativeBakedLightmapRenderData; readonly samples: number } | null;
 }
 
 interface LightmapState {
@@ -394,9 +396,24 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       pixels[i * 3] = accum[k * 4]! * scale; pixels[i * 3 + 1] = accum[k * 4 + 1]! * scale; pixels[i * 3 + 2] = accum[k * 4 + 2]! * scale;
     }
     const map = createProgressiveLightmapRenderData({ width: atlas.width, height: atlas.height, pixels, coverage: g.coverage, uvChannel: 1, gutter: atlas.gutter, texelDensity: atlas.texelDensity });
-    state.map?.texture.dispose();
-    state.map = map;
-    state.mapSamples = Math.min(bakeSamples, (pass + 1) * gather.samplesPerPass);
+    // Applied at the next prepare: the current frame may still be drawing with the previous map.
+    g.pending?.map.texture.dispose();
+    g.pending = { map, samples: Math.min(bakeSamples, (pass + 1) * gather.samplesPerPass) };
+  };
+
+  /** Maps replaced at the previous frame; disposed once that frame has been drawn. */
+  let retiredMaps: NativeBakedLightmapRenderData[] = [];
+  const applyPendingLightmaps = (): void => {
+    for (const map of retiredMaps) map.texture.dispose();
+    retiredMaps = [];
+    for (const state of lightmaps.values()) {
+      const pending = state.gpu?.pending;
+      if (!pending) continue;
+      state.gpu!.pending = null;
+      if (state.map) retiredMaps.push(state.map);
+      state.map = pending.map;
+      state.mapSamples = pending.samples;
+    }
   };
 
   const updateLightmaps = (items: readonly RenderItem[], traced: readonly SceneTraceLight[], relight: boolean) => {
@@ -429,7 +446,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         }
         continue;
       }
-      current?.map?.texture.dispose();
+      current?.map?.texture.dispose(); current?.gpu?.pending?.map.texture.dispose();
       current?.gpu?.gather?.dispose();
       try {
         const prepared = prepareLightmapTarget(item, bakeResolution);
@@ -454,7 +471,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
             lights: [],
             indirect: (position, normal) => { const k = texels.length / 8; texels.push(position[0], position[1], position[2], 0, normal[0], normal[1], normal[2], 0); return [k, 0, 0]; }
           });
-          state.gpu = { raster, texels, indexMap: null, coverage: null, gather: null };
+          state.gpu = { raster, texels, indexMap: null, coverage: null, gather: null, pending: null };
         }
         const g = state.gpu;
         if (g.raster) {
@@ -535,6 +552,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
 
   const prepare = (items: readonly RenderItem[], frame: AdvancedLightingFrame, lights: readonly CollectedLight[]): readonly RenderItem[] => {
     decideGpu(frame);
+    if (frame.frameIndex !== lastFrameIndex) applyPendingLightmaps();
     if (gpu && (frame.device.contextLost || frame.device.disposed)) fallBackToCpu("the WebGPU device was lost");
     if (gpu && gpu.failure) fallBackToCpu(gpu.failure);
     const traceable = items.filter(isTraceable);
@@ -746,7 +764,9 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       field?.dispose();
       cache?.dispose();
       if (reflOwnsCache) reflCache?.dispose();
-      for (const state of lightmaps.values()) state.map?.texture.dispose();
+      for (const state of lightmaps.values()) { state.map?.texture.dispose(); state.gpu?.pending?.map.texture.dispose(); }
+      for (const map of retiredMaps) map.texture.dispose();
+      retiredMaps = [];
       lightmaps.clear();
     }
   };

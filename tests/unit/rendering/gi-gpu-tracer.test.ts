@@ -634,6 +634,42 @@ describe("large scenes", () => {
   }, 120_000);
 });
 
+describe("GPU lightmap gather sample schedule", () => {
+  it("interleaved passes (i = pass + passes * k) cover every one of the N stratified samples exactly once, so the final map equals the CPU N-sample bake", async () => {
+    const { gatherIndirectIrradiance } = await import("../../../packages/rendering/src/lighting/SceneRayTracer");
+    for (const [N, S] of [[64, 8], [16, 8], [12, 8], [8, 8], [1, 8]] as const) {
+      const passes = Math.ceil(N / Math.min(S, N));
+      const seen = new Array(N).fill(0);
+      for (let pass = 0; pass < passes; pass += 1) for (let s = 0; s < Math.min(S, N); s += 1) { const i = pass + passes * s; if (i < N) seen[i] += 1; }
+      expect(seen.every((count) => count === 1)).toBe(true);
+    }
+    // The emulated kernel (packed buffers) summed over all passes matches gatherIndirectIrradiance for the same texel seed.
+    const geometry = buildSceneTraceGeometry(cornell());
+    const bvh = buildSceneBvh(geometry.positions, geometry.materialIds);
+    const tracer = new SceneRayTracer(geometry, bvh), gpu = new PackedSceneEmulator(geometry, bvh, [LIGHTS[0]!]);
+    const N = 32, S = 8, passes = N / S, sky: V3 = [0.25, 0.3, 0.38], k = 6;
+    const point: V3 = [-1.8, 0, 0.3], n: V3 = [0, 1, 0];
+    const { tangentFrame, cosineHemisphere, fract, radicalInverse } = await import("../../../packages/rendering/src/lighting/SceneRayTracer");
+    const [t, b] = tangentFrame(n);
+    const origin: V3 = [point[0], point[1] + 2e-3, point[2]];
+    const rotation = fract((k + 1) * 0.6180339887);
+    const sum = [0, 0, 0];
+    for (let pass = 0; pass < passes; pass += 1) for (let s = 0; s < S; s += 1) {
+      const i = pass + passes * s;
+      const dir = cosineHemisphere(n, t, b, fract((i + 0.5) / N + rotation), fract(radicalInverse(i) + rotation * 0.7548776662)) as V3;
+      const hit = gpu.trace(origin, dir, 20, false);
+      if (!hit) { for (let c = 0; c < 3; c += 1) sum[c] += sky[c]!; continue; }
+      const surface = gpu.surface(hit, dir);
+      if (surface.backface) continue;
+      const p = [0, 1, 2].map((a) => origin[a]! + dir[a]! / Math.hypot(...dir) * hit.t) as V3;
+      const direct = gpu.direct(p, surface.normal);
+      for (let c = 0; c < 3; c += 1) sum[c] += surface.emission[c]! + surface.albedo[c]! / Math.PI * direct[c]!;
+    }
+    const reference = gatherIndirectIrradiance(tracer, [LIGHTS[0]!], point, n, N, sky, 20, k + 1);
+    for (let c = 0; c < 3; c += 1) expect(sum[c]! * Math.PI / N).toBeCloseTo(reference[c]!, 3);
+  });
+});
+
 describe("DDGI convergence (ddgi-room verify configuration)", () => {
   it("updating every probe each frame, as the GPU path does, the per-update change stays <= 2% from the 2nd frame", () => {
     const tracer = new SceneRayTracer(cornell());
