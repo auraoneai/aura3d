@@ -81,8 +81,8 @@ export const EXTENSION_CASES: readonly VerifyCase[] = [
     build: () => row([glass({ transmissionMap: bands() }), glass({ thickness: 1, attenuationColor: "#ff2020", attenuationDistance: 0.3, thicknessMap: bands() })]) },
   { id: "diffuse-transmission-volume", note: "backlit leaves: diffuseTransmission 1 (control, no volume), then into a volume with attenuationColor #2a8a1c at thickness 0.2, 0.6, 1.5",
     build: () => row([
-      { color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1] },
-      ...[0.2, 0.6, 1.5].map((thickness) => ({ color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1], thickness, attenuationColor: "#2a8a1c", attenuationDistance: 0.4 }))
+      { color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1] as const },
+      ...[0.2, 0.6, 1.5].map((thickness) => ({ color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1] as const, thickness, attenuationColor: "#2a8a1c", attenuationDistance: 0.4 }))
     ]).add(lights.directional({ name: "back", position: [0, 1, -6], target: [0, 0, 0], intensity: 3 })) },
   // Row 15: coat extensions.
   { id: "clearcoat", note: "rough red base: clearcoat 0 (control), then 1 at clearcoatRoughness 0.02, 0.25, 0.6",
