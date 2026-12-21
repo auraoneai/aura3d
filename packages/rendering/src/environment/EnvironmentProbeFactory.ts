@@ -53,7 +53,8 @@ export class Prd02EnvironmentProbeFactory implements EnvironmentProbeFactory {
         faceSize: o?.faceSize ?? Math.max(128, req.resolution) as EnvironmentProbe["faceSize"],
         ...(req.position ? { position: req.position } : {}),
         ...(req.near !== undefined ? { near: req.near } : {}),
-        ...(req.far !== undefined ? { far: req.far } : {})
+        ...(req.far !== undefined ? { far: req.far } : {}),
+        ...(req.maxMeanRadiance !== undefined ? { maxMeanRadiance: req.maxMeanRadiance } : {})
       }
     );
   }
@@ -66,7 +67,8 @@ export class Prd02EnvironmentProbeFactory implements EnvironmentProbeFactory {
         ...(o?.signal ? { signal: o.signal } : {}),
         ...(req.position ? { position: req.position } : {}),
         ...(req.near !== undefined ? { near: req.near } : {}),
-        ...(req.far !== undefined ? { far: req.far } : {})
+        ...(req.far !== undefined ? { far: req.far } : {}),
+        ...(req.maxMeanRadiance !== undefined ? { maxMeanRadiance: req.maxMeanRadiance } : {})
       }
     );
   }

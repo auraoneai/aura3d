@@ -26,6 +26,8 @@ export interface EnvironmentCaptureRequest {
   readonly position?: readonly [number, number, number];
   readonly near?: number;
   readonly far?: number;
+  /** Scale the capture down so its mean luminance is at most this (default: the radiance as drawn). */
+  readonly maxMeanRadiance?: number;
 }
 export interface EnvironmentProbeFactory {
   fromEquirect(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;

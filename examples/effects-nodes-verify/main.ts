@@ -269,9 +269,10 @@ async function explicitTargetCase(): Promise<void> {
   stage.replaceChildren(canvas, shown);
   const renderer = await Renderer.create({ canvas, width, height, backend });
   const target = createRenderTarget(renderer, { width, height, format: "rgba8", depth: false, label: "verify-explicit-depthless" });
+  // The target has no depth buffer, so the draw order decides: the shelf after the floor behind it.
   const items: RenderItem[] = [
     { label: "floor", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.32, 0.34, 0.38, 1] }), modelMatrix: trs([0, -0.05, 0], [12, 0.1, 12]) },
-    { label: "shelf", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.58, 0.64, 0.72, 1] }), modelMatrix: trs([0, 1.1, 0], [3.2, 0.2, 2]) }
+    { label: "shelf", geometry: Geometry.box(), material: new UnlitMaterial({ color: [0.58, 0.64, 0.72, 1] }), modelMatrix: trs([0, 1.1, 0], [3.2, 0.2, 2]), renderOrder: 1 }
   ];
   const notes = new Set<string>();
   const runner = new GpuComputeParticleRunner(new GpuComputeParticleSystem({

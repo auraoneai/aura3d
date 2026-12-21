@@ -38,7 +38,22 @@ type SceneCaptureOptions = GPUPMREMOptions & {
   readonly position?: readonly [number, number, number];
   readonly near?: number;
   readonly far?: number;
+  readonly maxMeanRadiance?: number;
 };
+
+/** Keep a captured sky's mean luminance within `limit`, preserving its hue and contrast. */
+function limitMeanRadiance(faces: Float32Array[], limit: number | undefined): Float32Array[] {
+  if (limit === undefined) return faces;
+  let sum = 0, count = 0;
+  for (const face of faces) {
+    for (let i = 0; i < face.length; i += 4) sum += 0.2126 * face[i]! + 0.7152 * face[i + 1]! + 0.0722 * face[i + 2]!;
+    count += face.length / 4;
+  }
+  const mean = sum / Math.max(1, count);
+  if (!(mean > limit)) return faces;
+  const scale = limit / mean;
+  return faces.map((face) => face.map((v, i) => (i % 4 === 3 ? v : v * scale)));
+}
 
 /**
  * Cube face texels run top-down (CUBE_FACE_BASIS: row 0 is v = -1), GPU
@@ -211,7 +226,7 @@ export class GPUPMREMGenerator {
           faces.push(topDownRows(this.device.readFloatPixels(0, 0, size, size), size, this.device.kind));
         }).dispose();
       }
-      return faces;
+      return limitMeanRadiance(faces, options?.maxMeanRadiance);
     }, options, "env-capture");
   }
 
@@ -239,7 +254,7 @@ export class GPUPMREMGenerator {
     signal?.throwIfAborted();
     this.assertAlive();
     return this.filter(renderFace, undefined, size,
-      () => pixels.map((face) => topDownRows(face, size, this.device.kind)), options, "env-capture");
+      () => limitMeanRadiance(pixels.map((face) => topDownRows(face, size, this.device.kind)), options?.maxMeanRadiance), options, "env-capture");
   }
 
   dispose(): void {

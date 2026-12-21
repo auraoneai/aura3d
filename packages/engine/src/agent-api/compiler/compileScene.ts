@@ -88,6 +88,9 @@ function isMountableModelNode(node: AuraSceneNode): node is AuraModelNode {
   return node.kind === "model" && Boolean(node.asset.url) && (node.visible !== false || node.runtime?.id !== undefined);
 }
 
+/** Mean linear radiance a captured biome sky is held to: about half the neutral environment, so the sunlit side still reads brighter. */
+const BIOME_SKY_MEAN_RADIANCE = 0.5;
+
 export { asRuntimeCompiled } from "../../contracts/compiler.js";
 
 /** Internal context fields the mount supplies beyond the frozen C-36 shape. */
@@ -2129,6 +2132,9 @@ function updateCompiledSceneReal(
                   ...(capture.position ? { position: capture.position } : {}),
                   ...(capture.near !== undefined ? { near: capture.near } : {}),
                   ...(capture.far !== undefined ? { far: capture.far } : {}),
+                  // A biome's own sky lights the scene at its rig's intensity; a raw daylight sky is ten times the
+                  // neutral environment and burned every surface white. A night sky stays as dark as it is drawn.
+                  ...(capture.sky && !captureSource.atmosphere?.sky ? { maxMeanRadiance: BIOME_SKY_MEAN_RADIANCE } : {}),
                   renderFace: (face, target, viewProjection) =>
                     renderer.renderProbeFace!(mergedSource, face, target, viewProjection, {
                       // The scene's authored sky wins; a biome capture otherwise renders the rig's own sky (an empty
