@@ -299,7 +299,7 @@ describe("renderer weighted transparency integration", () => {
     const device = renderer.device as MockRenderDevice;
     Object.defineProperty(device.info, "capabilities", { configurable: true,
       value: [...device.info.capabilities!, "hdr-render-targets", "float-blending"] });
-    device.presentLdrPostprocess = () => undefined;
+    (device as MockRenderDevice & { presentLdrPostprocess?: () => void }).presentLdrPostprocess = () => undefined;
     const internals = renderer as unknown as { executePostprocess(options: RendererPostProcessOptions): void };
     vi.spyOn(internals, "executePostprocess").mockImplementation((options) => {
       const frame = options.postFrameContext!;
