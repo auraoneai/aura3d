@@ -325,9 +325,10 @@ describe("independent required glTF texture-transform pointers", () => {
       instance.dispose();
       new GLTFLoader().dispose(source);
     }
-    const unsupported = document({ targets: target, transformTexCoord: 4 });
+    // TEXCOORD_0..7 are bound (sets 4..7 packed in the .zw halves); set 8 is past the runtime.
+    const unsupported = document({ targets: target, transformTexCoord: 8 });
     const attributes = unsupported.meshes[0].primitives[0].attributes;
-    attributes.TEXCOORD_4 = attributes.TEXCOORD_1;
+    attributes.TEXCOORD_8 = attributes.TEXCOORD_1;
     await expect(load(unsupported)).rejects.toThrow(/unsupported required animation pointer/);
     const unlit = await actor(document({ unlit: true, targets: one("pbrMetallicRoughness/baseColorTexture", "offset"), transformTexCoord: 1 }), "required-unlit-uv1");
     try {

@@ -29,7 +29,7 @@ import { assertSdfTextMaterialSupported, rootSdfFontAtlas } from "../nodes/text3
 import { compileSdfTextSnapshot } from "./text.js";
 import { ownBuiltinGlyphResource, retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope, type BuiltinGlyphLease } from "./BuiltinGlyphAtlas.js";
 import { clamp01 } from "../sceneMath.js";
-import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralRadialBrushedNormalMap, proceduralRadialBrushedRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode } from "@aura3d/rendering";
+import { TextureBinding, type Material, hairCoverageMips, Geometry, IndexBuffer, Sampler, Texture, TexturedPBRMaterial, TexturedUnlitMaterial, VertexBuffer, VertexFormat, createSdfTextQuadMesh, generateProceduralMaterialTexture, layoutSdfText, proceduralBrushedMetalNormalMap, proceduralBrushedMetalRoughnessMap, proceduralRadialBrushedNormalMap, proceduralRadialBrushedRoughnessMap, proceduralScalarFieldToNormalMap, resolveSamplerAnisotropy, type ProceduralMaterialTexture, type SdfTextLayout, type SdfTextOcclusionPolicy, type SdfTextQuadMesh, type TextureAddressMode, vertexFormatHasUvSet } from "@aura3d/rendering";
 import type { AuraQualityTier, AuraTextureSampling, AuraTextureWrap, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraMaterialTextureSlot } from "../../contracts/materials.js";
 import { typedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
@@ -1029,10 +1029,12 @@ export async function upgradeProductionPrimitiveResource(
   const needsScalarAtlas = extensionSlots.some((slot) => slot.startsWith("clearcoat"))
     && extensionSlots.some((slot) => slot.startsWith("sheen") || slot === "anisotropy")
     && extensionSlots.some((slot) => slot.startsWith("iridescence"));
-  for (const uvIndex of [1, 2, 3] as const) {
+  for (const uvIndex of [1, 2, 3, 4, 5, 6, 7] as const) {
     const needed = extensionEntries.some(([, map]) => map.texCoord === uvIndex)
       || extensionRefs.some((slot) => (spec?.texCoords?.[slot] ?? intent.extensionRefs?.[slot]?.channel ?? 0) === uvIndex);
-    if (needed && !resource.geometry.vertexBuffer.format.hasAttribute(`uv${uvIndex}`)) {
+    const format = resource.geometry.vertexBuffer.format;
+    // Sets 4..7 ride in the `.zw` half of the set 0..3 stream, which then has four components.
+    if (needed && !(uvIndex < 4 ? format.hasAttribute(`uv${uvIndex}` as "uv1" | "uv2" | "uv3") : vertexFormatHasUvSet(format, uvIndex))) {
       throw fail(`"${resource.name}" geometry carries no uv${uvIndex} set requested by extension texture`);
     }
   }
@@ -1526,7 +1528,7 @@ export async function upgradeProductionPrimitiveResource(
       }
       return r ?? m ?? slotSamplerFor("metallicRoughness");
     })();
-    const asUvSet = (value: number | undefined): 0 | 1 | 2 | 3 => (value === 1 || value === 2 || value === 3 ? value : 0);
+    const asUvSet = (value: number | undefined): 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 => (value !== undefined && Number.isInteger(value) && value > 0 && value < 8 ? value as 1 | 2 | 3 | 4 | 5 | 6 | 7 : 0);
     const upgradedMaterial: TexturedPBRMaterial | TexturedUnlitMaterial = unlit ? new TexturedUnlitMaterial({
       fog: spec?.fog,
       name: productionPrimitiveMaterialLabel("a3d-production-textured-unlit-primitive", node, resource.name),

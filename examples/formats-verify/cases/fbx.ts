@@ -19,6 +19,10 @@
  *                     the orange target skeleton (3 m right, 1.5x larger, different bone axes) copies the pose.
  *   fbx-vector-displacement left grid ramps toward the camera left-to-right and drops 0.25 m (object space); right
  *                     grid shifted 0.25 m along +X and toward the camera (tangent space).
+ *   fbx-uv-limit      2 x 2 m grid, five textures (diffuse, normal, emissive, ambient occlusion, roughness) each on its
+ *                     own UV layer 0..4 (layer n tiles n + 1 times); all five stay on TEXCOORD_n, no UV-limit warning.
+ *   fbx-uv8           2 x 2 m grid with eight UV layers; seven textures on layers 1..7, the diffuse checker on layer 7
+ *                     (tiled 8 x 8, 16 cells per side), emissive on layer 2, normal on layer 1.
  *   fbx-reflection    two dark chrome spheres (equirect map left, horizontal-cross map right) reflecting blue sky above,
  *                     orange ground below and a red marker toward +X (right side of each sphere); a dark bar below.
  * `&t=<seconds>` pins the clip time for a deterministic capture; without it the clip loops.
@@ -39,7 +43,9 @@ const CASES: Record<string, { file: keyof typeof manifest; clip?: string; eye: [
   "fbx-ik": { file: "ik.fbx", clip: "Reach", eye: [1, 1.5, 4.5], target: [1, 1.4, 0] },
   "fbx-character": { file: "character.fbx", clip: "Walk", eye: [1.6, 1.2, 4.5], target: [1.6, 0.9, 0] },
   "fbx-vector-displacement": { file: "vector-displacement.fbx", eye: [2.2, 2.2, 3.4], target: [0, 0.8, 0.2] },
-  "fbx-reflection": { file: "reflection.fbx", eye: [0, 1, 4.2], target: [0, 0.8, 0] }
+  "fbx-reflection": { file: "reflection.fbx", eye: [0, 1, 4.2], target: [0, 0.8, 0] },
+  "fbx-uv-limit": { file: "uv-limit.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] },
+  "fbx-uv8": { file: "uv-eight-sets.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] }
 };
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {

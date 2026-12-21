@@ -50,7 +50,7 @@ import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../o
 import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import type { QrFlags } from "../contracts/core";
 import type { ShaderChunk, ShaderFeature, ShaderHookPoint, ProgramFeatures, GeneratedProgram } from "../contracts/program";
-import { shaderChunk, shaderFeaturesFor } from "../contracts/program";
+import { isUvSetIndex, shaderChunk, shaderFeaturesFor } from "../contracts/program";
 import { snapshotOf } from "../contracts/structuralMemo";
 import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS } from "./MaterialFeatures";
 import { materialLobes } from "../contracts/materialLobes";
@@ -96,7 +96,8 @@ import { isStockInstanceColorTargetFeature } from "../shaders/chunks/instance_co
 const STANDARD_SLOT_FEATURE_IDS: readonly string[] = [
   "parity.displacementMap",
   "parity.alphaMap",
-  "parity.lightMap"
+  "parity.lightMap",
+  "parity.reflectionMap"
 ];
 
 export type WeightedTransparencyWgslPhase = "accumulation" | "revealage";
@@ -499,6 +500,7 @@ function graphFragmentBody(f: ProgramFeatures): string[] {
 function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[], defines: Record<string, string | number | true>, marker: string): string {
   // Stage define: `both`-stage chunks branch on A3D_STAGE_VERTEX (C-02 §8.5).
   const localDefines = { ...defines, A3D_STAGE_VERTEX: true as const };
+  const packedUv = programUsesPackedUv(defines);
   const state = newSpliceState();
   // vertex:pars + vertex:deform contributors declare at global scope (the
   // deform chunk declares a3dDeform(); the call is canonical inside main(),
@@ -529,7 +531,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#ifdef A3D_PARITY_POINT_ATTENUATION",
     "uniform float u_pointMaxScreen;",
     "#endif",
-    VERTEX_ATTRIBUTES,
+    packedUv ? packedUvVertexAttributes(defines) : VERTEX_ATTRIBUTES,
     // A deform hook alone (e.g. wind without the prd06 deform chunk) does not declare `a_tangent`: declare it unless a spliced chunk already does.
     ...(defines.A3D_HAS_TANGENT && !state.decls.some((declaration) => /\bin\s+vec4\s+a_tangent\b/.test(declaration)) ? ["layout(location = 3) in vec4 a_tangent;"] : []),
     f.instancing && defines.A3D_SKINNING === 8 ? INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL : INSTANCING_VERTEX_PARS_GLSL,
@@ -555,6 +557,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#ifdef A3D_NEED_UV1\nout vec2 v_uv1;\n#endif",
     "#ifdef A3D_NEED_UV2\nout vec2 v_uv2;\n#endif",
     "#ifdef A3D_NEED_UV3\nout vec2 v_uv3;\n#endif",
+    ...(packedUv ? PACKED_UV_SETS.map((set) => `#ifdef A3D_NEED_UV${set}\nout vec2 v_uv${set};\n#endif`) : []),
     "#ifdef A3D_INSTANCE_VOLUME_TRANSFORM\nflat out vec3 v_a3dVolumeColumn0;\nflat out vec3 v_a3dVolumeColumn1;\nflat out vec3 v_a3dVolumeColumn2;\n#endif",
     "#ifdef VERTEX_COLORS\nout vec4 v_color;\n#endif",
     // #1140: per-instance colour reaches the fragment (legacy instanced-pbr multiplies base rgba).
@@ -595,6 +598,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     "#ifdef A3D_NEED_UV1\n  v_uv1 = a_uv1;\n#endif",
     "#ifdef A3D_NEED_UV2\n  v_uv2 = a_uv2;\n#endif",
     "#ifdef A3D_NEED_UV3\n  v_uv3 = a_uv3;\n#endif",
+    ...(packedUv ? PACKED_UV_SETS.map((set) => `#ifdef A3D_NEED_UV${set}\n  v_uv${set} = ${UV_STREAM_INPUTS[set - 4]}.zw;\n#endif`) : []),
     "#ifdef VERTEX_COLORS\n  v_color = a_color;\n#ifdef A3D_MORPH\n  a3dApplyMorphColor(v_color);\n#endif\n#endif",
     "#ifdef USE_INSTANCING_COLOR\n  v_instanceColor = a_instanceColor;\n#endif",
     "  gl_Position = u_viewProjection * a3dWorld;",
@@ -602,7 +606,43 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     ...endHooks,
     "}"
   ];
-  return [...decls, ...body].join("\n");
+  const source = [...decls, ...body].join("\n");
+  return packedUv ? narrowPackedUvReads(source, defines) : source;
+}
+
+/*
+ * UV sets 4..7 ride in the `.zw` half of the set 0..3 stream (`a_uv`..`a_uv3`, locations 2, 7, 13, 15), so eight
+ * sets use the four locations four sets always did. Programs that sample only sets 0..3 keep their exact source;
+ * a program that samples an upper set declares that stream as vec4, and every other read of it takes `.xy`.
+ */
+const PACKED_UV_SETS = [4, 5, 6, 7] as const;
+const UV_STREAM_INPUTS = ["a_uv", "a_uv1", "a_uv2", "a_uv3"] as const;
+const UV_STREAM_LOCATIONS = [2, 7, 13, 15] as const;
+
+function programUsesPackedUv(defines: Record<string, string | number | true>): boolean {
+  return PACKED_UV_SETS.some((set) => defines[`A3D_NEED_UV${set}`] !== undefined);
+}
+
+function packedUvVertexAttributes(defines: Record<string, string | number | true>): string {
+  const lines: string[] = [];
+  for (const [stream, name] of UV_STREAM_INPUTS.entries()) {
+    const wide = defines[`A3D_NEED_UV${stream + 4}`] !== undefined;
+    lines.push(wide ? `layout(location = ${UV_STREAM_LOCATIONS[stream]}) in vec4 ${name};`
+      : `#ifdef A3D_NEED_UV${stream}\nlayout(location = ${UV_STREAM_LOCATIONS[stream]}) in vec2 ${name};\n#endif`);
+  }
+  // Everything after the UV streams (colour) is unchanged.
+  return VERTEX_ATTRIBUTES.replace(/#ifdef A3D_NEED_UV0[\s\S]*?in vec2 a_uv3;\n#endif/, lines.join("\n"));
+}
+
+/** Reads of a widened stream that expect its vec2 set (`v_uv = a_uv;`, chunks, graph builtins) take `.xy`. */
+function narrowPackedUvReads(source: string, defines: Record<string, string | number | true>): string {
+  let out = source;
+  for (const [stream, name] of UV_STREAM_INPUTS.entries()) {
+    if (defines[`A3D_NEED_UV${stream + 4}`] === undefined) continue;
+    out = out.split("\n").map((line) => /\bin\s+vec[24]\s+a_uv\d?\s*;/.test(line) ? line
+      : line.replace(new RegExp(`\\b${name}\\b(?!\\s*\\.)`, "g"), `${name}.xy`)).join("\n");
+  }
+  return out;
 }
 
 function emitDefines(defines: Record<string, string | number | true>): string {
@@ -1327,6 +1367,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     emitDefines({ ...defines, A3D_STAGE_FRAGMENT: true }),
     COMMON_CHUNK_GLSL,
     FRAGMENT_VARYINGS,
+    ...PACKED_UV_SETS.filter((set) => defines[`A3D_NEED_UV${set}`] !== undefined).map((set) => `in vec2 v_uv${set};`),
     ...(graph?.varyings.includes("positionLocal") ? ["in vec3 v_a3dGraphLocalPosition;"] : []),
     ...(graph?.varyings.includes("normalLocal") ? ["in vec3 v_a3dGraphLocalNormal;"] : []),
     ...graphDeclarations(f, "fragment"),
@@ -1577,7 +1618,7 @@ function weightedPreviewFeatures(f: ProgramGraphFeatures): ProgramGraphFeatures 
     || !["none", "pmrem-cube", "equirect"].includes(f.environment)
     || !["lambert", "burley"].includes(f.diffuseModel)) invalid();
   for (const map of Object.values(f.maps)) {
-    if (map && ((![0, 1, 2, 3].includes(map.uvSet)) || typeof map.transform !== "boolean")) invalid();
+    if (map && (!isUvSetIndex(map.uvSet) || typeof map.transform !== "boolean")) invalid();
   }
   const fraction = f.features["prd03.indirectFraction"];
   const shadowFilter = f.features["prd02.shadowFilter"];
@@ -1811,6 +1852,11 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     };
     if (!sourceOnlyWeightedWgsl) builtinWgslPrograms.add(result);
     return result;
+  }
+  // Eight influences move the instance matrix to locations 10..13 (colour 14), so the stream that carries UV
+  // sets 2 and 6 (location 13) has no free slot within 16 attributes.
+  if (f.instancing && defines.A3D_SKINNING === 8 && (defines.A3D_NEED_UV2 !== undefined || defines.A3D_NEED_UV6 !== undefined)) {
+    throw new Error("GENERATED_VERTEX_ATTRIBUTE_LIMIT: eight-influence skinning, instancing and UV set 2 or 6 need more than 16 vertex attributes");
   }
   const vertex = vertexSource(f, contributions, defines, marker);
   const fragment =

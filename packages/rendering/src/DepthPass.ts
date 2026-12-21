@@ -18,6 +18,7 @@ import { InstancedPBRMaterial } from "./InstancedPBRMaterial";
 import { Geometry } from "./Geometry";
 import { IndexBuffer } from "./IndexBuffer";
 import { VertexBuffer } from "./VertexBuffer";
+import { packedUvSetFromShaderName, vertexFormatHasUvSet } from "./VertexFormat";
 import { type DrawCommand, type InstanceVertexAttribute, type NativeStorageBinding, type RecursiveUniformValue, type RenderBuffer, type RenderCommandState, type RenderDevice, RenderDeviceError, type RenderShaderProgram, type UniformValue } from "./RenderDevice";
 import { BaseRenderPass, type RenderPassContext } from "./RenderPass";
 import { ShaderModule } from "./ShaderModule";
@@ -443,7 +444,9 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
           throw new DepthAlphaDegrade("Masked depth cannot reproduce a forward alpha feature", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
         }
       }
-      const has = (name: string) => item.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderName === name || `a_${attribute.semantic}` === name);
+      const has = (name: string) => packedUvSetFromShaderName(name) !== undefined
+        ? vertexFormatHasUvSet(item.geometry.vertexBuffer.format, packedUvSetFromShaderName(name)!)
+        : item.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderName === name || `a_${attribute.semantic}` === name);
       const geometryFeatures = featuresForGeometry(materialFeatures, has);
       const map = geometryFeatures.maps.baseColor;
       if (map) features["prd02.depthAlphaMap"] = map.uvSet;
@@ -1551,7 +1554,7 @@ export class DepthPass extends BaseRenderPass {
         const location = locations[name];
         if (location === undefined) continue;
         const attribute = source.geometry.vertexBuffer.format.attributes.find((candidate) => candidate.shaderName === name || `a_${candidate.semantic}` === name);
-        if (!attribute || attribute.shaderLocation !== location || (name === "a_uv2" && (attribute.integer || attribute.components !== 2))) {
+        if (!attribute || attribute.shaderLocation !== location || (name === "a_uv2" && (attribute.integer || (attribute.components !== 2 && attribute.components !== 4)))) {
           throw new RenderDeviceError("Graph depth geometry has an incompatible attribute location", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { label: source.label, attribute: name, location });
         }
       }

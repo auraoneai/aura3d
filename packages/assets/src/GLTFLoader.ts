@@ -784,6 +784,12 @@ export interface GLTFMaterialAsset {
   /** Native opacity map, sampled separately from base color. */
   readonly alphaTexture?: GLTFResolvedTextureInfo;
   /**
+   * Native classic (Phong) environment reflection: an equirectangular sRGB map, already multiplied by the reflection
+   * colour and factor, sampled along the view reflected about the shading normal and added to the emitted light.
+   * Native importers set it (the FBX importer for ReflectionColor maps); glTF documents have no equivalent.
+   */
+  readonly reflectionTexture?: GLTFResolvedTextureInfo;
+  /**
    * Unique within the asset. glTF material names are not unique (the Khronos
    * MaterialsVariantsShoe gives every variant material the same name), and
    * runtime material libraries, variant mappings and slot overrides key by
@@ -3780,7 +3786,7 @@ function requiredAnimationPointerOutputType(json: GLTFJson, pointer: string): "S
     if ((unlit && transform.field !== "baseColor") ||
         (specularGlossiness && (transform.field === "baseColor" || transform.field === "metallicRoughness"))) return undefined;
     const texCoord = info.extensions?.KHR_texture_transform?.texCoord ?? info.texCoord ?? 0;
-    if (!Number.isInteger(texCoord) || texCoord < 0 || texCoord > 3) return undefined;
+    if (!Number.isInteger(texCoord) || texCoord < 0 || texCoord > 7) return undefined;
     return transform.leaf === "rotation" ? "SCALAR" : "VEC2";
   }
   switch (materialPointer[2]) {

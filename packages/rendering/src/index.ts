@@ -85,6 +85,8 @@ export type { AdvancedRendererSource } from "./advanced-runtime";
 export { VertexAttribute, VertexFormat, vertexAttributeComponentBytes } from "./VertexFormat";
 export type { VertexAttributeDescriptor, VertexAttributeSemantic, VertexAttributeType, VertexStream, VertexStreamDescriptor, VertexStepMode } from "./VertexFormat";
 export { CUSTOM_ATTRIBUTE_LOCATION_POOL, assignCustomAttributeLocations, customAttributeSemantic, isCustomAttributeSemantic } from "./VertexFormat";
+export { MAX_UV_SETS, UV_STREAM_SEMANTICS, uvSetShaderAttribute, uvSetStream, vertexFormatHasUvSet } from "./VertexFormat";
+export type { UvStreamSemantic } from "./VertexFormat";
 export { VertexBuffer } from "./VertexBuffer";
 export type { BorrowedWebGLVertexStream } from "./VertexBuffer";
 export { radixSort, RadixSortScratch } from "./RadixSort";

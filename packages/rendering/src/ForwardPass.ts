@@ -70,7 +70,7 @@ import type { PendingProgramDraw, RenderCommandState } from "./RenderDevice";
 import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
-import { VertexFormat } from "./VertexFormat";
+import { packedUvSetFromShaderName, VertexFormat, vertexFormatHasUvSet } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
@@ -5178,6 +5178,8 @@ function warnBindingOnce(item: RenderItem, material: Material, error: MaterialBi
 }
 
 function geometryHasAttribute(geometry: Geometry, attribute: string): boolean {
+  const packed = packedUvSetFromShaderName(attribute);
+  if (packed !== undefined) return vertexFormatHasUvSet(geometry.vertexBuffer.format, packed);
   return geometry.vertexBuffer.format.attributes.some((candidate) => candidate.semantic === attribute || candidate.shaderName === attribute);
 }
 
@@ -5961,7 +5963,8 @@ function validateGraphGeometry(material: Material, item: RenderItem, device: Ren
   if (!(material instanceof PortableShaderMaterial)) return;
   if (material.requiredAttributes.includes("a_uv2") && (material.graphMaterial || material.sources.glsl.vertex.includes("@aura3d-tsl-attributes:"))) {
     const channel = item.geometry.vertexBuffer.format.attributes.find(attribute => attribute.shaderName === "a_uv2");
-    if (!channel || channel.components !== 2 || channel.integer || channel.shaderLocation !== 13) {
+    // A four-component stream packs TEXCOORD_6 in `.zw`; the graph reads its `.xy`.
+    if (!channel || (channel.components !== 2 && channel.components !== 4) || channel.integer || channel.shaderLocation !== 13) {
       throw new RenderDeviceError("TSL uv2 requires a floating-point vec2 at location 13", "GRAPH_VERTEX_LOCATION_UNSUPPORTED", { material: material.name, attribute: "a_uv2" });
     }
   }

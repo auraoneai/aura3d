@@ -1110,7 +1110,7 @@ export function exportGLTF(scene: AuraExportScene, options: GLTFExportOptions = 
             const extensions = materialDocs[index].extensions as JsonObject | undefined;
             const unlit = extensions?.KHR_materials_unlit !== undefined;
             const specGloss = extensions?.KHR_materials_pbrSpecularGlossiness !== undefined;
-            if ((typeof texCoord !== "number" || !Number.isInteger(texCoord) || texCoord < 0 || texCoord > 3) ||
+            if ((typeof texCoord !== "number" || !Number.isInteger(texCoord) || texCoord < 0 || texCoord > 7) ||
                 (unlit && texturePath !== "pbrMetallicRoughness/baseColorTexture") ||
                 (specGloss && (texturePath === "pbrMetallicRoughness/baseColorTexture" || texturePath === "pbrMetallicRoughness/metallicRoughnessTexture"))) {
               requiredPointerLost("The required texture transform cannot bind to the exported material or UV set.", cp, origin.provenance.pointer);

@@ -1,3 +1,4 @@
+import { uvSetShaderAttribute } from "./VertexFormat";
 import { normalOptions } from "./materials/normalOptions";
 import { coatScale } from "./materials/coatScale";
 import type { TexturedPBRTextureSlot } from "./TexturedPBRMaterial";
@@ -393,7 +394,7 @@ function skinnedTextureParameters(options: SkinnedLitMaterialOptions) {
     if (!binding) continue;
     const coord = options.textureTexCoords?.[slot] ??
       (slot === "bump" ? options.bumpTextureTexCoord : slot === "diffuseRoughness" ? options.diffuseRoughnessTextureTexCoord : undefined) ?? 0;
-    if (!Number.isInteger(coord) || coord < 0 || coord > 3) throw new RangeError(`${slot} texture texCoord must be in [0, 3]`);
+    if (!Number.isInteger(coord) || coord < 0 || coord > 7) throw new RangeError(`${slot} texture texCoord must be in [0, 7]`);
     if (binding.texture) coords.add(coord);
     const name = `u_${slot}Texture`;
     parameters[`${name}TexCoord`] = coord;
@@ -409,7 +410,7 @@ function skinnedTextureParameters(options: SkinnedLitMaterialOptions) {
     parameters[`${name}Scale`] = slot === "baseColor" ? options.baseColorTextureScale ?? binding.scale : binding.scale;
     parameters[`${name}Rotation`] = slot === "baseColor" ? options.baseColorTextureRotation ?? binding.rotation : binding.rotation;
   }
-  const attributes = [...coords].sort().map(coord => coord ? `a_uv${coord}` : "a_uv");
+  const attributes = [...new Set([...coords].sort().map(uvSetShaderAttribute))];
   return { attributes, parameters, transformSchema };
 }
 

@@ -26,9 +26,12 @@ import { isTextureBinding } from "../TextureBinding.js";
 import {
   STANDARD_ALPHA_MAP_FEATURE, STANDARD_ALPHA_MAP_TEXTURE_PARAM, STANDARD_DISPLACEMENT_BIAS_PARAM, STANDARD_DISPLACEMENT_FEATURE,
   STANDARD_DISPLACEMENT_SCALE_PARAM, STANDARD_DISPLACEMENT_TEXTURE_PARAM, STANDARD_LIGHT_MAP_FEATURE, STANDARD_LIGHT_MAP_INTENSITY_PARAM,
-  STANDARD_LIGHT_MAP_TEXTURE_PARAM, STANDARD_SLOTS_MARKER_UNIFORM
+  STANDARD_LIGHT_MAP_TEXTURE_PARAM, STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM, STANDARD_SLOTS_MARKER_UNIFORM
 } from "../webgpu/GeneratedPbrStandardSlots";
 
+export {
+  STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM
+} from "../webgpu/GeneratedPbrStandardSlots";
 export {
   STANDARD_ALPHA_MAP_FEATURE, STANDARD_ALPHA_MAP_TEXTURE_PARAM, STANDARD_DISPLACEMENT_BIAS_PARAM, STANDARD_DISPLACEMENT_FEATURE,
   STANDARD_DISPLACEMENT_SCALE_PARAM, STANDARD_DISPLACEMENT_TEXTURE_PARAM, STANDARD_LIGHT_MAP_FEATURE, STANDARD_LIGHT_MAP_INTENSITY_PARAM,
@@ -149,8 +152,35 @@ const LIGHT_MAP_CALL: ShaderChunk = {
 }`
 };
 
+const REFLECTION_MAP_PARS: ShaderChunk = {
+  name: "a3d_std_reflection_map_pars",
+  owner: OWNER,
+  stage: "fragment",
+  glsl: /* glsl */ `
+uniform sampler2D ${STANDARD_REFLECTION_MAP_TEXTURE_PARAM};
+vec2 a3dStdReflectionUv(vec3 direction) {
+  vec3 d = normalize(direction);
+  return vec2(fract(atan(d.z, d.x) / 6.283185307 + 0.5), clamp(acos(clamp(d.y, -1.0, 1.0)) / 3.141592654, 0.0, 1.0));
+}
+`
+};
+
+/**
+ * Phong environment reflection (FBX ReflectionColor x ReflectionFactor x envLookup): the equirectangular map, whose
+ * texels already carry the colour and factor, sampled along reflect(-V, N) and added to the emitted light, so it
+ * sits on top of the lit result unaffected by lights or Fresnel. Level 0, so the longitude seam has no derivative
+ * artefact. Same longitude/latitude convention as the generated equirectangular environment.
+ */
+const REFLECTION_MAP_CALL: ShaderChunk = {
+  name: "a3d_std_reflection_map_call",
+  owner: OWNER,
+  stage: "fragment",
+  requires: [REFLECTION_MAP_PARS.name],
+  glsl: /* glsl */ `a3dEmissive += textureLod(${STANDARD_REFLECTION_MAP_TEXTURE_PARAM}, a3dStdReflectionUv(reflect(-V, N)), 0.0).rgb;`
+};
+
 export const STANDARD_SLOT_CHUNKS: readonly ShaderChunk[] = [
-  DISPLACEMENT_PARS, DISPLACEMENT_CALL, ALPHA_MAP_PARS, ALPHA_MAP_CALL, LIGHT_MAP_PARS, LIGHT_MAP_CALL
+  DISPLACEMENT_PARS, DISPLACEMENT_CALL, ALPHA_MAP_PARS, ALPHA_MAP_CALL, LIGHT_MAP_PARS, LIGHT_MAP_CALL, REFLECTION_MAP_PARS, REFLECTION_MAP_CALL
 ];
 
 function geometryHasAttribute(input: ShaderFeatureSelectInput, semantic: string): boolean {
@@ -261,7 +291,30 @@ export const lightMapFeature: ShaderFeature = trackStockFeature({
   }
 });
 
-export const STANDARD_SLOT_FEATURES: readonly ShaderFeature[] = [displacementMapFeature, alphaMapFeature, lightMapFeature];
+/**
+ * `reflectionMap`: additive Phong environment reflection. Selects for a lit generated program whose material carries a
+ * live `u_reflectionMapTexture`; it needs no UV set, so the value is the fixed "env".
+ */
+export const reflectionMapFeature: ShaderFeature = trackStockFeature({
+  id: STANDARD_REFLECTION_MAP_FEATURE,
+  owner: OWNER,
+  flag: FLAG,
+  hooks: ["fragment:pars", "fragment:emissive"],
+  chunks: [REFLECTION_MAP_PARS.name, REFLECTION_MAP_CALL.name],
+  select(input: ShaderFeatureSelectInput) {
+    const material = input.item.material as (ParameterSource & object) | undefined;
+    const binding = material?.getParameter(STANDARD_REFLECTION_MAP_TEXTURE_PARAM);
+    if (!isTextureBinding(binding) || !binding.texture || binding.texture.disposed || binding.texture.dimension !== "2d") return undefined;
+    const base = material instanceof MaterialInstance ? material.baseMaterial : material;
+    if (!(base instanceof Material) || base.disposed) return undefined;
+    return base.programFeatures({ flags: input.flags, tier: input.tier }).lighting === "lit" ? "env" : undefined;
+  },
+  defines(value): Readonly<Record<string, string | number | true>> {
+    return value === "env" ? { A3D_STD_REFLECTION_MAP: 1 } : {};
+  }
+});
+
+export const STANDARD_SLOT_FEATURES: readonly ShaderFeature[] = [displacementMapFeature, alphaMapFeature, lightMapFeature, reflectionMapFeature];
 
 
 /**
@@ -280,7 +333,7 @@ layout(location = 1) in vec3 a_normal;
 layout(location = 7) in vec2 a_uv1;
 #endif
 #else
-#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1) && !(A3D_DEPTH_GREEN_MASK && !A3D_DEPTH_MASK_UV1)
+#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1 && !A3D_DEPTH_ALPHA_UV2 && !A3D_DEPTH_ALPHA_UV3) && !(A3D_DEPTH_GREEN_MASK && !A3D_DEPTH_MASK_UV1)
 layout(location = 2) in vec2 a_uv;
 #endif
 #endif
@@ -290,9 +343,9 @@ uniform float ${STANDARD_DISPLACEMENT_BIAS_PARAM};
 ${uvTransformGlsl("a3dStdDisplacementUv", STANDARD_DISPLACEMENT_TEXTURE_PARAM)}
 void a3dDeform(inout vec4 localPos, inout vec3 localNormal, inout vec4 localTangent) {
 #ifdef A3D_STD_DISPLACEMENT_MAP_UV1
-  vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv1);
+  vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv1.xy);
 #else
-  vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv);
+  vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv.xy);
 #endif
   float a3dStdNormalLength = length(localNormal);
   if (a3dStdNormalLength > 1e-4) {

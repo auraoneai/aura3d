@@ -33,7 +33,7 @@ describe("deformed glTF materials", () => {
       expect(material.getParameter(`${name}Scale`)).toEqual([-1, 2]);
       expect(material.getParameter(`${name}Offset`)).toEqual([rotation, 0]);
     }
-    expect(() => new SkinnedLitMaterial({ sheenColorTexture: map("sheenColor", 0), textureTexCoords: { sheenColor: 4 } })).toThrow(/texCoord/);
+    expect(() => new SkinnedLitMaterial({ sheenColorTexture: map("sheenColor", 0), textureTexCoords: { sheenColor: 8 } })).toThrow(/texCoord/);
   });
 
   it("morphs position and vertex RGBA before applying skinning without requiring normals", () => {

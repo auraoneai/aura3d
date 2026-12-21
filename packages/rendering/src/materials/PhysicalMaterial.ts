@@ -160,8 +160,8 @@ export interface PhysicalMapBinding {
   readonly sampler: Sampler;
   /** glTF texCoord index (KHR_texture_transform may override). */
   readonly texCoord: 0 | 1;
-  /** Extended UV set (TEXCOORD_2 / TEXCOORD_3) when > 1; `texCoord` stays 0 | 1 for 6.0 minor compatibility. */
-  readonly extendedTexCoord?: 2 | 3;
+  /** Extended UV set (TEXCOORD_2 .. TEXCOORD_7) when > 1; `texCoord` stays 0 | 1 for 6.0 minor compatibility. */
+  readonly extendedTexCoord?: 2 | 3 | 4 | 5 | 6 | 7;
   /** Column-major mat3 from `uvTransformMatrix` (KHR_texture_transform T·R·S). */
   readonly transform?: Float32Array | readonly number[];
 }

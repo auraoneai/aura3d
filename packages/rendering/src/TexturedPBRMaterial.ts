@@ -1113,15 +1113,16 @@ function textureTexCoord(
   slot: TexturedPBRTextureSlot
 ): number {
   const value = texCoords?.[slot] ?? 0;
-  if (!Number.isInteger(value) || value < 0 || value > 3) {
-    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 through 3`);
+  if (!Number.isInteger(value) || value < 0 || value > 7) {
+    throw new RangeError(`TexturedPBRMaterial ${slot} texCoord must be 0 through 7`);
   }
   return value;
 }
 
 function additionalUvAttributes(texCoords: TexturedPBRMaterialOptions["textureTexCoords"]): string[] {
   const sets = new Set(Object.values(texCoords ?? {}));
-  return [1, 2, 3].filter(index => sets.has(index)).map(index => `a_uv${index}`);
+  // Sets 4..7 ride in the `.zw` half of the set 0..3 stream; set 4 shares `a_uv`, which is always required.
+  return [1, 2, 3].filter(index => sets.has(index) || sets.has(index + 4)).map(index => `a_uv${index}`);
 }
 
 function samplerWrapMode(sampler: Sampler | undefined, hardwareWrapActive = false): readonly [number, number] {

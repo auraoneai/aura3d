@@ -14,8 +14,9 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  * - Geometry: polygon meshes (triangulated), NURBS curves and lines (line primitives), NURBS surfaces including
  *   trimmed surfaces, and Bezier / quadratic Bezier / Cardinal / B-spline / linear patches with optional caps
  *   (tessellated triangles with normals and a 0..1 parameter UV).
- * - Attributes: normals, every UV set (each material's sampled sets are placed in TEXCOORD_0..3, the streams the
- *   renderer binds, with the texture `texCoord` remapped; the rest follow as TEXCOORD_4+), every vertex colour set
+ * - Attributes: normals, every UV set (layer n is TEXCOORD_n and textures keep their set; only a material that
+ *   samples a layer past TEXCOORD_7, the last set the renderer binds, has its sampled sets moved to the front
+ *   with the texture `texCoord` remapped), every vertex colour set
  *   (`COLOR_0` renders; later sets are `COLOR_n` and, through `FBXLoader`, `a_color<n>` custom attributes), skin
  *   clusters and blend shapes as morph targets (each in-between `Shape` of a `BlendShapeChannel` is its own target;
  *   `DeformPercent` maps piecewise-linearly through `FullWeights`, animated or not).
@@ -46,7 +47,7 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  * Reported in `diagnostics` and not converted: a Character with no source character or control rig
  * (`FBX_CHARACTER_NO_SOURCE`); custom plug-in constraints, whose code is not stored in the file
  * (`FBX_UNSUPPORTED_CONSTRAINT`); inactive, unbound or stacked constraints; a material that samples
- * more than four distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..3); a reflection
+ * more than eight distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..7); a reflection
  * colour with no environment map (`FBX_REFLECTION_NO_MAP`, reflecting the scene itself needs ray tracing);
  * textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,
  * the raw texture is kept in its slot); non-quadratic light decay and non-RSrs scale inheritance.
@@ -677,8 +678,8 @@ function tangentFrames(p: readonly number[], n: readonly number[], uv: readonly 
   });
   return { tangent, bitangent };
 }
-/** Renderer UV streams per primitive (TEXCOORD_0..3); further sets are kept as TEXCOORD_4.. data. */
-const RENDER_UV_SLOTS = 4;
+/** UV sets the renderer binds per primitive (TEXCOORD_0..7, four vertex streams of two sets each). */
+const RENDER_UV_SLOTS = 8;
 function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits, mesh?: MeshContext): MeshBuild {
   const positions = array(child(geometry, "Vertices"), "vertex"); const polygonIndices = array(child(geometry, "PolygonVertexIndex"), "polygon index");
   if (!positions.length || positions.length % 3 || !polygonIndices.length) throw new Error("FBX_INVALID_MESH: missing positions or polygons");
@@ -691,7 +692,7 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
   }
   const normals = layer(child(geometry, "LayerElementNormal"), "Normals", ["NormalsIndex", "NormalIndex"], 3);
   // Every LayerElementUV is read, in layer-index order. Each primitive orders them so the sets its material's
-  // textures sample come first (TEXCOORD_0..3, the streams the renderer binds); the rest follow as TEXCOORD_4+.
+  // textures sample stay on their own TEXCOORD_n while every sampled layer is below RENDER_UV_SLOTS.
   const geometryName = cleanName(text(geometry.values[1]));
   const byIndex = (list: Node[]) => list.map((node, order) => ({ node, order, index: Number(node.values[0] ?? order) }))
     .sort((a, b) => (Number.isFinite(a.index) ? a.index : a.order) - (Number.isFinite(b.index) ? b.index : b.order) || a.order - b.order).map(entry => entry.node);
@@ -826,20 +827,26 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
   });
   return { primitives, colorSets, ...(skin ? { skin } : {}) };
 
-  /** Layer order for a primitive of `material`: its sampled sets in slot order, then the remaining layers. */
+  /**
+   * Layer order for a primitive of `material`. Layer n stays TEXCOORD_n when every layer the material samples is
+   * one the renderer binds; otherwise its sampled sets come first in slot order, then the remaining layers.
+   */
   function uvLayout(material: number): number[] {
     const all = uvs.map((_, i) => i), entry = mesh?.materialUv.get(material);
     if (!entry?.infos.length || !uvs.length) return all;
     if (!entry.slots) {
-      // First geometry using the material decides its slots: distinct sampled layers in layer order.
+      // First geometry using the material decides its slots.
       const layerOf = new Map(entry.infos.map(({ key }) => [key, resolveUv(key)]));
       const distinct = [...new Set(layerOf.values())].sort((a, b) => a - b);
-      entry.slots = new Map([...layerOf].map(([key, at]) => [key, distinct.indexOf(at)]));
+      const direct = distinct.every(at => at < RENDER_UV_SLOTS);
+      entry.slots = new Map([...layerOf].map(([key, at]) => [key, direct ? at : distinct.indexOf(at)]));
+      entry.direct = direct;
       if (distinct.length > RENDER_UV_SLOTS) {
         diagnostics.push({ code: "FBX_MATERIAL_UV_SET_LIMIT", message: `A material on geometry ${geometryName} samples ${distinct.length} distinct UV sets; the renderer binds TEXCOORD_0..${RENDER_UV_SLOTS - 1}, so textures on TEXCOORD_${RENDER_UV_SLOTS}+ sample TEXCOORD_0.`, severity: "warning" });
       }
       for (const { info, key } of entry.infos) { const slot = entry.slots.get(key) ?? 0; if (slot > 0) info.texCoord = slot; else delete info.texCoord; }
     }
+    if (entry.direct) return all;
     const order: number[] = [];
     const bySlot = [...entry.slots].sort((a, b) => a[1] - b[1]);
     for (const [key, slot] of bySlot) if (order[slot] === undefined) order[slot] = resolveUv(key);
@@ -849,7 +856,7 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
 }
 
 /** UV assignment of one material: which named FBX UV sets its textures sample, and the decided TEXCOORD slots. */
-interface MaterialUv { infos: Array<{ info: Record<string, unknown>; key: string }>; slots?: Map<string, number> }
+interface MaterialUv { infos: Array<{ info: Record<string, unknown>; key: string }>; slots?: Map<string, number>; direct?: boolean }
 /** Displacement baked into the vertices of primitives that use the material. */
 interface MaterialDisplacement {
   /** Scalar height map (moves along the normal). */

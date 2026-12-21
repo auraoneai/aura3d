@@ -26,6 +26,7 @@ import {
   type PerspectiveCameraFrameOptions,
   type VertexAttributeDescriptor,
   VertexFormat,
+  vertexFormatHasUvSet,
   assignCustomAttributeLocations,
   customAttributeSemantic,
   DEFAULT_PBR_ENVIRONMENT_INTENSITY,
@@ -1301,7 +1302,7 @@ function createGLTFMaterialFidelityDiagnostics(
           texCoord: info.texCoord,
           renderedTexCoord,
           ...materialFidelityBindingFields(binding),
-          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but only TEXCOORD_0 through TEXCOORD_3 are supported; the shader samples TEXCOORD_${renderedTexCoord}.`
+          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but only TEXCOORD_0 through TEXCOORD_7 are supported; the shader samples TEXCOORD_${renderedTexCoord}.`
         });
       }
       if (!material.unlit && tangentSpace
@@ -1465,7 +1466,7 @@ export function createGLTFRenderResourceDiagnostics(
     const submitted = geometry.submittedPrograms?.get(node);
     for (const [slot, parameter] of validTextureSlots) {
       const texCoord = numericMaterialParameter(material, `${parameter}TexCoord`, 0);
-      const bound = geometry.vertexBuffer.format.hasAttribute((`uv${texCoord || ""}`) as "uv" | "uv1" | "uv2" | "uv3");
+      const bound = vertexFormatHasUvSet(geometry.vertexBuffer.format, texCoord);
       const features = submitted?.features;
       const sampled = submitted?.material !== material ? undefined : bound && (features
         ? Object.entries(features.maps).some(([name, map]) => name === slot && map?.uvSet === texCoord)
@@ -1900,8 +1901,15 @@ async function createGeometry(
   const usedTexCoordSets = new Set(materials.flatMap((material) => [...usedRenderTexCoordSets(material)]));
   const material = materials[0];
   const texcoords = selectRenderTexcoords(mesh, material, 0);
-  const additionalUvs = [1, 2, 3].filter(set => usedTexCoordSets.has(set))
-    .map(set => ({ semantic: `uv${set}` as "uv1" | "uv2" | "uv3", rows: selectRenderTexcoords(mesh, material, set) }));
+  // TEXCOORD_n + 4 rides in the `.zw` half of the TEXCOORD_n stream (uv, uv1, uv2, uv3), so eight sets take the
+  // four shader locations four sets always did. A stream is vec4 only when its upper set is sampled.
+  const upperUvs = [4, 5, 6, 7].map(set => usedTexCoordSets.has(set) ? selectRenderTexcoords(mesh, material, set) : undefined);
+  const additionalUvs = [1, 2, 3].filter(set => usedTexCoordSets.has(set) || upperUvs[set] !== undefined)
+    .map(set => ({
+      semantic: `uv${set}` as "uv1" | "uv2" | "uv3",
+      rows: usedTexCoordSets.has(set) || mesh.texcoordSets[set]?.length ? selectRenderTexcoords(mesh, material, set) : undefined,
+      upper: upperUvs[set]
+    }));
   const needsUv = usedTexCoordSets.size > 0 || texcoords.length > 0;
 
   const needsNormal = mesh.normals.length > 0 || needsUv || materials.some(materialNeedsNormals);
@@ -1911,10 +1919,20 @@ async function createGeometry(
   const needsSkinning = mesh.skinIndex !== undefined || mesh.joints.length > 0 || mesh.weights.length > 0;
   const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
   let format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsColor, needsSkinning, extraInfluences);
+  const upperUv0 = upperUvs[0];
+  if (upperUv0 && format.hasAttribute("uv")) {
+    // Widen set 0's stream to [u0, v0, u4, v4] at the end of the vertex.
+    format = new VertexFormat([...format.attributes.filter(attribute => attribute.semantic !== "uv"),
+      { semantic: "uv", components: 4, offset: format.stride }], format.stride + 16);
+  }
   if (additionalUvs.length) {
-    format = new VertexFormat([...format.attributes, ...additionalUvs.map(({ semantic }, i) => ({
-      semantic, components: 2 as const, offset: format.stride + i * 8
-    }))], format.stride + additionalUvs.length * 8);
+    let offset = format.stride;
+    const added = additionalUvs.map(({ semantic, upper }) => {
+      const descriptor = { semantic, components: (upper ? 4 : 2) as 2 | 4, offset };
+      offset += upper ? 16 : 8;
+      return descriptor;
+    });
+    format = new VertexFormat([...format.attributes, ...added], offset);
   }
   if (custom.length) {
     const locations = assignCustomAttributeLocations(custom.map(([name]) => name), {
@@ -1970,9 +1988,13 @@ async function createGeometry(
       vertices.setAttribute(index, "tangent", renderTangents[index] ?? fallbackTangent(renderNormals[source]));
     }
     if (format.hasAttribute("uv")) {
-      vertices.setAttribute(index, "uv", texcoords[source] ?? [0, 0]);
+      const lower = texcoords[source] ?? [0, 0];
+      vertices.setAttribute(index, "uv", upperUv0 ? [lower[0], lower[1], ...upperUv0[source]!] : lower);
     }
-    for (const { semantic, rows } of additionalUvs) vertices.setAttribute(index, semantic, rows[source]!);
+    for (const { semantic, rows, upper } of additionalUvs) {
+      const lower = rows?.[source] ?? [0, 0];
+      vertices.setAttribute(index, semantic, upper ? [lower[0], lower[1], ...upper[source]!] : lower);
+    }
     if (format.hasAttribute("color")) {
       vertices.setAttribute(index, "color", mesh.colors[source] ?? [1, 1, 1, 1]);
     }
@@ -2220,7 +2242,7 @@ function selectableMaterialsForMesh(
 
 /** Stable across all primitives and variants sharing a runtime material. */
 function renderUvSlot(info: GLTFResolvedTextureInfo | undefined): number {
-  return info && info.texCoord >= 0 && info.texCoord <= 3 ? info.texCoord : 0;
+  return info && Number.isInteger(info.texCoord) && info.texCoord >= 0 && info.texCoord <= 7 ? info.texCoord : 0;
 }
 
 function materialTextureInfos(material: GLTFMaterialAsset): readonly GLTFResolvedTextureInfo[] {
@@ -2359,6 +2381,8 @@ async function createMaterial(
     try {
       applyAlphaCutoff(runtimeMaterial, material);
       if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
+      // Phong environment reflection (parity.reflectionMap): equirectangular, so U repeats and V clamps.
+      if (material.reflectionTexture && !material.unlit) await setTextureParameter(asset, runtimeMaterial, "u_reflectionMapTexture", material.reflectionTexture, "srgb", getTexture, new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "repeat", addressV: "clamp-to-edge" }));
       await applyPBRExtensionParameters(asset, runtimeMaterial, material, getTexture, qr);
       // Seed the public glTF aliases from the live shader values before the
       // actor snapshots them. Atomic animation writes need a rollback value
@@ -3172,6 +3196,7 @@ function textureFallbackForUniform(name: string): GLTFTextureFallback {
 function requiresTexturedPBRMaterial(material: GLTFMaterialAsset, includeDetailTextures = true): boolean {
   return Boolean(
     material.alphaTexture ||
+    material.reflectionTexture ||
     material.baseColorTexture ||
     material.normalTexture ||
     material.metallicRoughnessTexture ||

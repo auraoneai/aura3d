@@ -309,7 +309,7 @@ function layered() {
   return document(objects, [[10, 0], [11, 10], [12, 10], [21, 20], [23, 22], [25, 24], [20, 40], [22, 40], [24, 40], [40, 12, "DiffuseColor"]]);
 }
 
-// 8. Five distinct UV sets sampled by one material: more than the renderer's four streams (TEXCOORD_0..3).
+// 8. Five distinct UV sets sampled by one material, each texture on its own set (TEXCOORD_0..4).
 function uvLimit() {
   const mesh = grid(1, 1, 2, 2);
   const tex = (i) => pngOf(pixelsOf(2, 2, () => [50 * i, 255 - 40 * i, 100, 255]));
@@ -319,6 +319,21 @@ function uvLimit() {
     geometry(11, "UvLimitGeo", mesh, [0, 1, 2, 3, 4].map((i) => uvLayer(i, `uv${i}`, mesh.uv0.map((v) => v * (i + 1))))),
     material(12, "FiveSets", [1, 1, 1]),
     ...slots.flatMap((_, i) => embeddedTexture(20 + i * 2, `t${i}`, `t${i}.png`, tex(i), `uv${i}`))
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10], ...slots.flatMap((slot, i) => [[21 + i * 2, 20 + i * 2], [20 + i * 2, 12, slot]])]);
+}
+
+// 8b. Eight UV sets on one quad; seven textures, each on its own set (TEXCOORD_1..7). Set n is the base grid scaled
+//     by n + 1, and the diffuse map sits on the last set, TEXCOORD_7, so a renderer that drops it to set 0 tiles 8x less.
+function uvEightSets() {
+  const mesh = grid(1, 1, 2, 2);
+  const tex = (i) => pngOf(pixelsOf(2, 2, (x, y) => (x + y) % 2 ? [30 * i, 255 - 30 * i, 120, 255] : [255, 255, 255, 255]));
+  const slots = ["NormalMap", "EmissiveColor", "AmbientColor", "Roughness", "SpecularColor", "SpecularFactor", "DiffuseColor"];
+  const objects = [
+    model(10, "UvEight", "Mesh"),
+    geometry(11, "UvEightGeo", mesh, [0, 1, 2, 3, 4, 5, 6, 7].map((i) => uvLayer(i, `uv${i}`, mesh.uv0.map((v) => v * (i + 1))))),
+    material(12, "EightSets", [1, 1, 1]),
+    ...slots.flatMap((_, i) => embeddedTexture(20 + i * 2, `t${i + 1}`, `t${i + 1}.png`, tex(i + 1), `uv${i + 1}`))
   ];
   return document(objects, [[10, 0], [11, 10], [12, 10], ...slots.flatMap((slot, i) => [[21 + i * 2, 20 + i * 2], [20 + i * 2, 12, slot]])]);
 }
@@ -505,6 +520,7 @@ export const FBX_FIXTURES = {
   "texture-slots.fbx": textureSlots,
   "layered-texture.fbx": layered,
   "uv-limit.fbx": uvLimit,
+  "uv-eight-sets.fbx": uvEightSets,
   "vertex-colors.fbx": vertexColors,
   "nurbs.fbx": nurbs,
   "ik.fbx": ik,

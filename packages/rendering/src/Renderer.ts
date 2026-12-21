@@ -80,7 +80,7 @@ import { frameStatsForDevice, gpuTimingUnavailableReason } from "./quality/Devic
 import { RenderPipeline } from "./RenderPipeline";
 import { ShaderModule } from "./ShaderModule";
 import { VertexBuffer } from "./VertexBuffer";
-import { VertexFormat } from "./VertexFormat";
+import { packedUvSetFromShaderName, VertexFormat, vertexFormatHasUvSet } from "./VertexFormat";
 import { BloomPass, FXAAPass, ToneMappingPass, bloomFloatPixels, bloomPixels, chromaticAberrationPixels, colorGradePixels, contactShadowPixels, createDepthTextureBinding, depthOfFieldPixels, filmGrainPixels, fusedLdrPostprocessPixels, fxaaPixels, motionBlurPixels, outlinePixels, ssaoPixels, ssrPixels, taaPixels, toneMapFloatPixels, toneMapPixels, volumetricLightPixels, writePostProcessPixels, type BloomOptions, type ChromaticAberrationOptions, type ColorGradeOptions, type ContactShadowPostProcessOptions, type DepthTextureBinding, type DepthOfFieldOptions, type FXAAOptions, type FilmGrainOptions, type FusedLdrPostProcessPass, type FusedLdrPostProcessScratch, type MotionBlurOptions, type OutlineOptions, type SSAOOptions, type SSROptions, type TAAOptions, type ToneMappingOptions, type VolumetricLightOptions } from "./PostProcessPass";
 import { bindRendererSsrProjection, createRendererPostprocessPasses, createRendererPostprocessPlanDiagnostics, type RendererPostProcessPassName, type RendererPostProcessPassPlan, type RendererPostprocessPlanDiagnostics, type RendererPostprocessPlanOptions, type RendererPostprocessTargetFormat } from "./RendererPostprocessPlan";
 import { DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
@@ -10527,7 +10527,9 @@ function warmupVertexFormatInfo(format: RenderItem["geometry"]["vertexBuffer"]["
     for (let i = 0; i < WARMUP_MASK_ATTRS.length; i += 1) {
       mask += names.has(WARMUP_MASK_ATTRS[i]!) ? "1" : "0";
     }
-    info = { mask, has: (name: string) => names.has(name) };
+    // Packed UV sets 4..7 change the generated attribute types, so they belong to the format mask.
+    for (let set = 4; set < 8; set += 1) mask += vertexFormatHasUvSet(format, set) ? "1" : "0";
+    info = { mask, has: (name: string) => { const packed = packedUvSetFromShaderName(name); return packed !== undefined ? vertexFormatHasUvSet(format, packed) : names.has(name); } };
     warmupVertexFormatMemo.set(format, info);
   }
   return info;

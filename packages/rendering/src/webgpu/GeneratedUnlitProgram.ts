@@ -12,7 +12,8 @@ import { ALPHA_TO_COVERAGE_FEATURE, GENERATED_ALPHA_TO_COVERAGE_WGSL, generatedA
 import { deriveShaderDataLayout, writeShaderData, type ShaderDataType } from "./ShaderDataLayout";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../atmosphere/shaders/fog.wgsl";
-import { validatePrd07FogMetadata } from "./GeneratedPbrProgram";
+import { UV_STREAM_INPUT_LOCATIONS, generatedUvRead, generatedUvStreams, uvStreamName, validatePrd07FogMetadata } from "./GeneratedPbrProgram";
+import { isUvSetIndex } from "../contracts/program";
 
 export interface GeneratedUnlitTextureResource {
   readonly uniform: "u_baseColorMap" | "u_emissiveMap" | "u_pointMap" | "u_billboardMask";
@@ -32,6 +33,8 @@ export interface GeneratedUnlitProgram extends Pick<GeneratedPbrProgram, "skinni
   readonly frameBinding: { readonly group: 1; readonly binding: 0; readonly minimumByteLength: 304 };
   readonly resources: readonly GeneratedUnlitTextureResource[];
   readonly requiredVertexLocations: readonly number[];
+  /** UV stream locations (2, 7, 13, 15) the program reads as vec4 because it samples the packed upper set. */
+  readonly wideUvLocations?: readonly number[];
   readonly requiredInstanceLocations: readonly number[];
   /** Original source topology; point quads have triangle raster topology. */
   readonly primitive: "triangles" | "lines" | "points";
@@ -163,7 +166,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if (!["opaque", "mask", "blend"].includes(f.alphaMode)) unsupported("alphaMode", `alpha mode ${String(f.alphaMode)}`);
   if (!["none", "linear", "exp", "exp2", "height"].includes(f.fog)) unsupported("fog", `fog ${f.fog}`);
   for (const [name, map] of Object.entries(f.maps)) {
-    if (map && (name !== "baseColor" && name !== "emissive" || ![0, 1, 2, 3].includes(map.uvSet))) unsupported(`maps.${name}`, `map ${name}`);
+    if (map && (name !== "baseColor" && name !== "emissive" || !isUvSetIndex(map.uvSet))) unsupported(`maps.${name}`, `map ${name}`);
   }
   const allowedFeatures = new Set([ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED, OUTPUT_HOOK_FEATURE, "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", MATERIAL_OUTPUT, "a3d.nativePrimitive", "a3d.clipping", "a3d.output.srgb", "a3d.packedLoopColor", "prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, "prd07.fog", ...(isPoint ? ["prd15.parityPoints"] : primitive === "triangles" ? ["prd15.paritySprite", "prd15.parityPoints"] : [])]);
   for (const [name, value] of Object.entries(f.features)) {
@@ -214,11 +217,16 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const uv1 = baseMap?.uvSet === 1 || emissiveMap?.uvSet === 1;
   const uv2 = [baseMap, emissiveMap].some(map => map?.uvSet === 2);
   const uv3 = [baseMap, emissiveMap].some(map => map?.uvSet === 3);
+  // Sets 4..7 ride in the `.zw` half of streams 0..3; a stream is bound when either of its sets is sampled.
+  const upperUv = [4, 5, 6, 7].map((set) => [baseMap, emissiveMap].some(map => map?.uvSet === set));
+  const uvStreams = generatedUvStreams([uv0, uv1, uv2, uv3, ...upperUv]);
+  const [p0, p1, p2, p3] = uvStreams.present as [boolean, boolean, boolean, boolean];
+  const uvType = (stream: number): string => uvStreams.wide[stream] ? "vec4f" : "vec2f";
   if (f.features["prd06.deform"] && !active.has("prd06.deform")) unsupported("prd06.deform", "inactive deformation metadata");
   const mode = generatedDeformation(descriptor, active, unsupported);
   const { skinning, morph, jointKinds } = mode;
   const deformed = Boolean(skinning || morph);
-  if (deformed && (isPoint || sprite || packedLoopColor || (skinning === 8 && f.instancing && uv2))) unsupported("vertex", "incompatible deformation inputs");
+  if (deformed && (isPoint || sprite || packedLoopColor || (skinning === 8 && f.instancing && p2))) unsupported("vertex", "incompatible deformation inputs");
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const materialStruct = deformed ? deformedMaterial : MATERIAL;
   const deformationResources: GeneratedPbrTextureResource[] = [];
@@ -230,6 +238,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
     A3D_JOINT0_UINT: jointKinds[0] === "uint", A3D_JOINT0_SINT: jointKinds[0] === "sint",
     A3D_JOINT1_UINT: jointKinds[1] === "uint", A3D_JOINT1_SINT: jointKinds[1] === "sint",
     A3D_NEED_UV2: uv2, A3D_NEED_UV3: uv3,
+    A3D_NEED_UV4: upperUv[0]!, A3D_NEED_UV5: upperUv[1]!, A3D_NEED_UV6: upperUv[2]!, A3D_NEED_UV7: upperUv[3]!,
     A3D_GENERATED_PROGRAM: true, A3D_LIT: false, A3D_CLIPPING: clipping, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_LOG_DEPTH: logDepth,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
     USE_INSTANCING: Boolean(f.instancing), USE_INSTANCING_COLOR: Boolean(f.instancing?.color), USE_INSTANCING_EMISSIVE: false,
@@ -266,13 +275,13 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if (point?.mapped) resources.push({ uniform: "u_pointMap", samplerBinding: 5, textureBinding: 6, dimension: "2d", sampleType: "filterable-float" });
   const instanceStart = skinning === 8 ? 10 : 8;
   const instanceLocations = f.instancing ? Array.from({ length: f.instancing.color ? 5 : 4 }, (_, i) => instanceStart + i) : [];
-  const vertexInput = ["@location(0) position: vec3f", ...(uv0 ? ["@location(2) uv: vec2f"] : []), ...(point ? ["@location(3) pointCorner: vec2f"] : []), ...(uv1 ? ["@location(7) uv1: vec2f"] : []),
+  const vertexInput = ["@location(0) position: vec3f", ...(p0 ? [`@location(2) uv: ${uvType(0)}`] : []), ...(point ? ["@location(3) pointCorner: vec2f"] : []), ...(p1 ? [`@location(7) uv1: ${uvType(1)}`] : []),
     ...(skinning ? ["@location(5) joints: vec4f", "@location(6) weights: vec4f"] : []),
     ...(skinning === 8 ? ["@location(8) joints1: vec4f", "@location(9) weights1: vec4f"] : []),
     ...(morph ? ["@builtin(vertex_index) vertexIndex: u32"] : []),
-    ...(uv2 ? ["@location(13) uv2: vec2f"] : []), ...(uv3 ? ["@location(15) uv3: vec2f"] : []),
+    ...(p2 ? [`@location(13) uv2: ${uvType(2)}`] : []), ...(p3 ? [`@location(15) uv3: ${uvType(3)}`] : []),
     ...(f.vertexColors ? ["@location(4) color: vec4f"] : []), ...instanceLocations.map((location, i) => `@location(${location}) instance${i === 4 ? "Color" : i}: vec4f`)].join(", ");
-  const varyings = `${uv2 ? "@location(9) uv2: vec2f," : ""} ${uv3 ? "@location(10) uv3: vec2f," : ""} @location(0) ${point ? "@interpolate(flat) " : ""}world: vec3f, ${clipping ? `@location(1) ${point ? "@interpolate(flat) " : ""}local: vec3f,` : ""} ${uv0 ? "@location(2) uv: vec2f," : ""} ${uv1 ? "@location(3) uv1: vec2f," : ""} ${f.vertexColors ? "@location(4) color: vec4f," : ""} ${f.instancing?.color ? "@location(5) instanceColor: vec4f," : ""} ${point ? "@location(6) @interpolate(linear) pointCoord: vec2f, @location(7) pointInvalid: f32," : ""} ${sprite && clipping ? "@location(8) v_worldPos: vec3f," : ""}`;
+  const varyings = `${p2 ? `@location(9) uv2: ${uvType(2)},` : ""} ${p3 ? `@location(10) uv3: ${uvType(3)},` : ""} @location(0) ${point ? "@interpolate(flat) " : ""}world: vec3f, ${clipping ? `@location(1) ${point ? "@interpolate(flat) " : ""}local: vec3f,` : ""} ${p0 ? `@location(2) uv: ${uvType(0)},` : ""} ${p1 ? `@location(3) uv1: ${uvType(1)},` : ""} ${f.vertexColors ? "@location(4) color: vec4f," : ""} ${f.instancing?.color ? "@location(5) instanceColor: vec4f," : ""} ${point ? "@location(6) @interpolate(linear) pointCoord: vec2f, @location(7) pointInvalid: f32," : ""} ${sprite && clipping ? "@location(8) v_worldPos: vec3f," : ""}`;
   const vertex = `${materialStruct}\n${skinningWgsl}\n${morphWgsl}\n${FRAME}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${point ? NATIVE_POINT_WGSL : ""}
 struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
 @vertex fn vs_main(${vertexInput}) -> VertexOutput {
@@ -292,13 +301,13 @@ struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
   output.pointCoord = pointCorner; output.pointInvalid = expanded.invalid;` : `output.position = vec4f(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w);`}
   output.world = world.xyz;
   ${clipping ? (sprite ? "output.local = v_localPos; output.v_worldPos = v_worldPos;" : "output.local = local.xyz;") : ""}
-  ${uv0 ? "output.uv = uv;" : ""} ${uv1 ? "output.uv1 = uv1;" : ""}
-  ${uv2 ? "output.uv2 = uv2;" : ""} ${uv3 ? "output.uv3 = uv3;" : ""}
+  ${p0 ? "output.uv = uv;" : ""} ${p1 ? "output.uv1 = uv1;" : ""}
+  ${p2 ? "output.uv2 = uv2;" : ""} ${p3 ? "output.uv3 = uv3;" : ""}
   ${f.vertexColors ? deformed ? "output.color = deformedColor;" : "output.color = color;" : ""} ${f.instancing?.color ? "output.instanceColor = instanceColor;" : ""}
   return output;
 }`;
   const textureDecls = resources.map(resource => `@group(0) @binding(${resource.samplerBinding}) var ${resource.uniform}Sampler: sampler;\n@group(0) @binding(${resource.textureBinding}) var ${resource.uniform}Texture: texture_2d<f32>;`).join("\n");
-  const uv = (set: number): string => set === 0 ? "input.uv" : `input.uv${set}`;
+  const uv = (set: number): string => uvStreams.wide[set % 4] ? generatedUvRead("input.", set) : `input.${uvStreamName(set % 4)}`;
   const policy = readOutputCode(f.features);
   const transfer = policy >= 3 ? "a3dDisplayTransfer" : "generatedUnlitEncodeOutput";
   const encoded = transfer + "(color)" + (policy % 3 === 2 ? " + vec3f(a3dMaterialNoise(input.position.xy))" : "");
@@ -338,7 +347,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     materialBinding: { group: 0, binding: 0, byteLength: deformed ? DEFORMED_UNLIT_MATERIAL_LAYOUT.size : GENERATED_UNLIT_MATERIAL_LAYOUT.size },
     frameBinding: { group: 1, binding: 0, minimumByteLength: 304 }, resources,
     skinning, morph, jointKinds, deformationResources,
-    requiredVertexLocations: [0, ...(uv0 ? [2] : []), ...(point ? [3] : []), ...(f.vertexColors ? [4] : []), ...(skinning ? [5, 6] : []), ...(uv1 ? [7] : []), ...(skinning === 8 ? [8, 9] : []), ...(uv2 ? [13] : []), ...(uv3 ? [15] : [])],
+    wideUvLocations: UV_STREAM_INPUT_LOCATIONS.filter((_, stream) => uvStreams.wide[stream]),
+    requiredVertexLocations: [0, ...(p0 ? [2] : []), ...(point ? [3] : []), ...(f.vertexColors ? [4] : []), ...(skinning ? [5, 6] : []), ...(p1 ? [7] : []), ...(skinning === 8 ? [8, 9] : []), ...(p2 ? [13] : []), ...(p3 ? [15] : [])],
     requiredInstanceLocations: instanceLocations,
     primitive, rasterTopology: isPoint ? "triangles" : primitive, point, sprite, clipping, packedLoopColor, writesDepthCoverage, logarithmicDepth: logDepth, alphaToCoverage,
     fog: f.fog as GeneratedUnlitProgram["fog"], prd07Fog: prd07Fog !== undefined, requiresFloatColorAttachment: tagged || tag !== "" });

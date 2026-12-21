@@ -1550,6 +1550,15 @@ function phasedNativeCleanup(resource: { destroy(): void }, bookkeeping: readonl
   };
 }
 
+/**
+ * UV streams (locations 2, 7, 13, 15) may carry a packed upper set in `.zw`: a vec2 program input reads the `.xy`
+ * of a two- or four-component stream, and a program that samples the upper set needs all four components.
+ */
+function uvComponentsMatch(components: number, location: number, expected: number, wide: readonly number[] | undefined): boolean {
+  if (location !== 2 && location !== 7 && location !== 13 && location !== 15) return components === expected;
+  return wide?.includes(location) ? components === 4 : components === 2 || components === 4;
+}
+
 export class WebGPUDevice implements RenderDevice {
   get maxShadowAtlasSize(): number {
     return Math.min(this.device.limits?.maxTextureDimension2D ?? 4096, this.options.textureBudgetPolicy?.maxDimension ?? this.options.textureBudgetPolicy?.maxTextureSize ?? Infinity);
@@ -10800,7 +10809,7 @@ export class WebGPUDevice implements RenderDevice {
       }
       if (!format || (hasCommandInstanceAttrs ? !instancedUnlitVerified : !unlitVerifiedSet?.has(format))) {
         if (program.requiredVertexLocations.some(location => !format?.attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
-          && attribute.components === (location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4)
+          && uvComponentsMatch(attribute.components, location, location === 0 ? 3 : [2, 3, 7, 13, 15].includes(location) ? 2 : 4, program.wideUvLocations)
           && format.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError("Generated unlit requires its selected position, color and UV attributes", "WEBGPU_VERTEX_LOCATION_MISSING", { required: program.requiredVertexLocations });
         }
@@ -10889,7 +10898,7 @@ export class WebGPUDevice implements RenderDevice {
         const skinning = shader.generatedPbr?.skinning ?? null;
         const jointLocations = skinning === 8 ? [5, 8] : skinning ? [5] : [];
         if (required.some(location => !attributes.some(attribute => attribute.shaderLocation === location && (jointLocations.includes(location) || !attribute.integer)
-          && attribute.components === (GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : [2, 7, 13, 15].includes(location) ? 2 : 3)
+          && uvComponentsMatch(attribute.components, location, GENERATED_PBR_VEC4_LOCATIONS.has(location) ? 4 : [2, 7, 13, 15].includes(location) ? 2 : 3, shader.generatedPbr?.wideUvLocations)
           && pbrFormat?.streams.some(stream => stream.slot === attribute.bufferSlot && stream.stepMode === "vertex")))) {
           throw new RenderDeviceError(shader.generatedPbr ? "Generated PBR requires its declared position, normal and UV attributes, and any selected color or deformation attributes" : "Generated PBR requires position at location 0 and UV at location 2", "WEBGPU_VERTEX_LOCATION_MISSING", { required });
         }

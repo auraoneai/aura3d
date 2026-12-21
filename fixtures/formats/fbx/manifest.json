@@ -31,6 +31,10 @@
     "sha256": "0c02a032b68a024591045dac22058f804d4950d47f4dc06135c02592e1f1a71b",
     "bytes": 4407
   },
+  "uv-eight-sets.fbx": {
+    "sha256": "2f1f0aaa45973e76b0597222a11ce81b54e31b2cc8ca579ccf78b8ceb3fecc6f",
+    "bytes": 5820
+  },
   "vertex-colors.fbx": {
     "sha256": "2984724e9f90257c5297de2973d637fe557716792db6a675534e755398674df5",
     "bytes": 1759

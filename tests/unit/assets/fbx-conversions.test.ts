@@ -142,8 +142,8 @@ describe("FBX UV sets", () => {
     } finally { loader.dispose(asset); }
   });
 
-  it("keeps every UV set, maps the sampled sets to TEXCOORD_0..3 and only reports a material that samples more than four", async () => {
-    // Six UV layers; the material samples layers 4 ("set4") and 5 ("set5"), which become TEXCOORD_0 and TEXCOORD_1.
+  it("keeps every UV set as TEXCOORD_n and leaves each texture on the layer it names", async () => {
+    // Six UV layers; the material samples layers 4 ("set4") and 5 ("set5"), which stay TEXCOORD_4 and TEXCOORD_5.
     const uvSet = (i: number) => `  LayerElementUV: ${i} {\n   Name: "set${i}"\n   MappingInformationType: "ByVertice"\n   ReferenceInformationType: "Direct"\n   UV: *8 { a: ${[0, 0, 1, 0, 0, 1, 1, 1].map(v => v * (i + 1)).join(",")} }\n  }\n`;
     const six = fixture("two-uv-sets.fbx").replace("  LayerElementUV: 1 {", uvSet(2) + uvSet(3) + uvSet(4) + uvSet(5) + "  LayerElementUV: 1 {")
       .replace('"UVSet", "KString", "", "A", "map1"', '"UVSet", "KString", "", "A", "set4"').replace('"UVSet", "KString", "", "A", "detail"', '"UVSet", "KString", "", "A", "set5"');
@@ -152,26 +152,26 @@ describe("FBX UV sets", () => {
     const primitive = (result.gltf.meshes as any[])[0].primitives[0];
     expect(Object.keys(primitive.attributes).filter(k => k.startsWith("TEXCOORD_")).sort()).toEqual(["TEXCOORD_0", "TEXCOORD_1", "TEXCOORD_2", "TEXCOORD_3", "TEXCOORD_4", "TEXCOORD_5"]);
     const material = (result.gltf.materials as any[])[0];
-    expect(material.pbrMetallicRoughness.baseColorTexture.texCoord).toBeUndefined();
-    expect(material.emissiveTexture.texCoord).toBe(1);
+    expect(material.pbrMetallicRoughness.baseColorTexture.texCoord).toBe(4);
+    expect(material.emissiveTexture.texCoord).toBe(5);
     const { asset, loader } = await load(six);
     try {
       const mesh = asset.meshes[0]!, corner = mesh.positions.findIndex(p => p[0] > 0.9 && p[1] > 1.9);
-      close(mesh.texcoordSets[0]![corner]!, [5, 5]);
-      close(mesh.texcoordSets[1]![corner]!, [6, 6]);
+      close(mesh.texcoordSets[4]![corner]!, [5, 5]);
+      close(mesh.texcoordSets[5]![corner]!, [6, 6]);
     } finally { loader.dispose(asset); }
 
     const missing = await parseFBX(fixture("two-uv-sets.fbx").replace('"UVSet", "KString", "", "A", "detail"', '"UVSet", "KString", "", "A", "nope"'));
     expect(missing.diagnostics.map(d => d.code)).toEqual(["FBX_UV_SET_MISSING"]);
   });
 
-  it("reports a material that samples five distinct UV sets, the renderer's TEXCOORD_0..3 limit", async () => {
+  it("keeps a material that samples five distinct UV sets on TEXCOORD_0..4 without a limit diagnostic", async () => {
     const result = await parseFBX(fixture("uv-limit.fbx"));
-    expect(result.diagnostics.map(d => d.code)).toEqual(["FBX_MATERIAL_UV_SET_LIMIT"]);
+    expect(result.diagnostics.map(d => d.code)).toEqual([]);
     const material = (result.gltf.materials as any[])[0];
     const sets = [material.pbrMetallicRoughness.baseColorTexture, material.normalTexture, material.emissiveTexture, material.occlusionTexture, material.pbrMetallicRoughness.metallicRoughnessTexture]
       .map((info: any) => info.texCoord ?? 0).sort();
-    // Five distinct slots: TEXCOORD_4 exists in the glTF, but the renderer binds TEXCOORD_0..3 and falls back for it.
+    // Five distinct slots, each on its own layer; the renderer binds TEXCOORD_0..7.
     expect(sets).toEqual([0, 1, 2, 3, 4]);
   });
 });
