@@ -6,7 +6,7 @@ import { buildSceneKitWithGames, createSceneKitPerformanceDiagnostics, type Scen
 import { scene } from "./scene.js";
 import { timeline } from "./timeline.js";
 import { lazyNamespace } from "../lazyNamespace.js";
-import { prd02KitLighting } from "./sceneKitsCore.js";
+import { prd02KitLighting } from "./sceneKitLighting.js";
 
 /** Bind all kit builds, including customization, to one entry's games factory. */
 export function createSceneKitsWithGames(games: SceneKitGames) {

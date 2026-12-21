@@ -24,6 +24,7 @@
 
 import type { PortableShaderBinding } from "../../RenderDevice.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
+import { LIGHTNING_BOLT_STANDALONE_VERTEX_GLSL_TEMPLATE, LIGHTNING_BOLT_STANDALONE_FRAGMENT_GLSL_TEMPLATE, TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL_TEMPLATE, TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL_TEMPLATE, STANDALONE_HEAT_HAZE_PRELUDE } from "./shaders/BranchingLightning.glsl.js";
 
 export type StormVec3 = readonly [number, number, number];
 
@@ -606,14 +607,7 @@ void main() {
 
 export const LIGHTNING_BOLT_VERTEX_GLSL = LIGHTNING_VERTEX_BODY_GLSL;
 
-export const LIGHTNING_BOLT_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 modelViewProjectionMatrix;
-${LIGHTNING_VERTEX_BODY_GLSL}`;
+export const LIGHTNING_BOLT_STANDALONE_VERTEX_GLSL = LIGHTNING_BOLT_STANDALONE_VERTEX_GLSL_TEMPLATE(LIGHTNING_VERTEX_BODY_GLSL);
 
 const LIGHTNING_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec2 v_uv;
@@ -642,11 +636,7 @@ void main() {
 
 export const LIGHTNING_BOLT_FRAGMENT_GLSL = LIGHTNING_FRAGMENT_BODY_GLSL;
 
-export const LIGHTNING_BOLT_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec4 u_boltColor;
-uniform vec4 u_boltAnim;
-${LIGHTNING_FRAGMENT_BODY_GLSL}`;
+export const LIGHTNING_BOLT_STANDALONE_FRAGMENT_GLSL = LIGHTNING_BOLT_STANDALONE_FRAGMENT_GLSL_TEMPLATE(LIGHTNING_FRAGMENT_BODY_GLSL);
 
 export const LIGHTNING_BOLT_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
@@ -993,14 +983,7 @@ void main() {
 
 export const TORNADO_FUNNEL_VERTEX_GLSL = TORNADO_VERTEX_BODY_GLSL;
 
-export const TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 modelViewProjectionMatrix;
-${TORNADO_VERTEX_BODY_GLSL}`;
+export const TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL = TORNADO_FUNNEL_STANDALONE_VERTEX_GLSL_TEMPLATE(TORNADO_VERTEX_BODY_GLSL);
 
 const TORNADO_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec3 v_worldPos;
@@ -1136,16 +1119,7 @@ void main() {
 
 export const TORNADO_FUNNEL_FRAGMENT_GLSL = TORNADO_FRAGMENT_BODY_GLSL;
 
-export const TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec3 cameraPosition;
-uniform vec4 u_tornadoOrigin;
-uniform vec4 u_tornadoShape;
-uniform vec4 u_tornadoStyle;
-uniform vec3 u_sunDir;
-uniform vec3 u_cloudColor;
-uniform vec3 u_dustColor;
-${TORNADO_FRAGMENT_BODY_GLSL}`;
+export const TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL = TORNADO_FUNNEL_STANDALONE_FRAGMENT_GLSL_TEMPLATE(TORNADO_FRAGMENT_BODY_GLSL);
 
 export const TORNADO_FUNNEL_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
@@ -1405,7 +1379,7 @@ export interface HeatHazePassDescriptor {
   readonly id: "heat-haze";
   readonly order: "after-bloom";
   readonly inputs: readonly ["color", "depth"];
-  /** Standalone GLSL ES 3.00 fragment shader (`#version 300 es`). */
+  /** Standalone GLSL ES 3.00 fragment shader (with its own version line). */
   readonly glsl: string;
   /** Fragment body for Aura3D `effects.shaderPass`. */
   readonly fragmentBodyGlsl: string;
@@ -1461,16 +1435,6 @@ export function buildHeatHazeUniforms(options: HeatHazeOptions = {}): Readonly<R
     u_hhBounds: Object.freeze([...n.volumeScreenBounds])
   });
 }
-
-const STANDALONE_HEAT_HAZE_PRELUDE = /* glsl */ `#version 300 es
-precision highp float;
-uniform sampler2D u_color;
-uniform sampler2D u_depthLinear;
-uniform vec2 u_texelSize;
-uniform float u_time;
-in vec2 v_uv;
-out vec4 outColor;
-`;
 
 export const HEAT_HAZE_GLSL_BODY = /* glsl */ `
 uniform vec4 u_hhParams0; // [strength, riseSpeed, startDistance, fadeRange]

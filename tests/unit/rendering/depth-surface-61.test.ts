@@ -13,7 +13,7 @@ import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgp
 import { depthOutputHook } from "../../../packages/rendering/src/shaders/depthOutput";
 import { OUTPUT_HOOK_FEATURE } from "../../../packages/rendering/src/ShaderTemplateHooks";
 import { combinedShadow } from "../../../packages/engine/src/agent-api/nodes/shaders/receiver";
-import { shadowViewer } from "../../../packages/engine/src/agent-api/nodes/shadowViewer";
+import { shadowViewer } from "../../../packages/engine/src/agent-api/packs/shadowViewer";
 import { surfaceOutputs } from "../../../packages/engine/src/agent-api/nodes/depthPreviewTarget";
 
 import { applyForwardShadowMapUniforms } from "../../../packages/rendering/src/forward/Lighting";

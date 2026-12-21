@@ -6,6 +6,8 @@
  * Zero top-level side effects, zero stubs, zero Three.js.
  */
 
+import { HUSH_DENOISER_GLSL_TEMPLATE } from "./shaders/WebGpuPathTracer.glsl";
+
 export type PathTraceDenoiserMode = "hush" | "oidn" | "none";
 
 export interface PathTracerOptions {
@@ -1011,16 +1013,7 @@ void main() {
 }
 `;
 
-export const HUSH_DENOISER_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform sampler2D u_color;
-uniform sampler2D u_depthLinear;
-uniform highp sampler2D u_velocity;
-uniform vec2 u_texelSize;
-uniform float u_time;
-in vec2 v_uv;
-out vec4 outColor;
-${HUSH_DENOISER_GLSL_BODY}`;
+export const HUSH_DENOISER_GLSL = HUSH_DENOISER_GLSL_TEMPLATE(HUSH_DENOISER_GLSL_BODY);
 
 const HUSH_FULLSCREEN_WGSL = /* wgsl */ `
 struct HushFallbackUniforms {

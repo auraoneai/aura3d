@@ -7,10 +7,10 @@ import type { AuraFogVolumeOptions } from "./effects.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import type { AuraNodeBuilder } from "./builder.js";
 import type { AuraEffectNode } from "./types.js";
-import { effectsFfxDenoise } from "./upscalerAndDenoiser.js";
-import { effectsVoxelReflections } from "./nextGenLighting.js";
-import { effectsDecal, effectsMeshPaint } from "./gpuDecalsAndPaint.js";
-import { effectsSeparableSSS } from "./characterRealism.js";
+import { effectsFfxDenoise } from "../packs/upscalerAndDenoiser.js";
+import { effectsVoxelReflections } from "../packs/nextGenLighting.js";
+import { effectsDecal, effectsMeshPaint } from "../packs/gpuDecalsAndPaint.js";
+import { effectsSeparableSSS } from "../packs/characterRealism.js";
 import { effectsHeatHaze, effectsLensRain, effectsLightning, effectsTornado } from "../world/weatherSystems.js";
 import { effectsUnderwater } from "../world/underwaterAndOcean.js";
 import {
@@ -22,16 +22,16 @@ import {
   effectsLaser,
   effectsPixelVfx,
   effectsShockwave
-} from "./vfxNprTextPack.js";
+} from "../packs/vfxNprTextPack.js";
 import { effectsShatterReform } from "../world/destructionAndSdf.js";
 import {
   effectsFogVolume,
   effectsVdbVolume,
   type AuraFroxelFogVolumeNodeBuilder,
   type AuraFroxelFogVolumeOptions
-} from "./volumetricMedia.js";
-import { effectsWarpLines } from "./frontierSystems.js";
-import { effectsMetalDent, effectsSplinterBurst } from "./directingPack.js";
+} from "../packs/volumetricMedia.js";
+import { effectsWarpLines } from "../packs/frontierSystems.js";
+import { effectsMetalDent, effectsSplinterBurst } from "../packs/directingPack.js";
 
 function unifiedFogVolume(options: AuraFroxelFogVolumeOptions): AuraFroxelFogVolumeNodeBuilder;
 function unifiedFogVolume(options?: AuraFogVolumeOptions): AuraNodeBuilder<AuraEffectNode>;

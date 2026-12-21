@@ -34,7 +34,7 @@ import { setWorldBuilderFlags, withWorldBuilderFlags } from "./flags.js";
 import { worldClouds } from "./clouds.js";
 import { createTreeMaterials, worldInteractiveGrass, worldTree, worldForest, worldWaterfall, erodeHeightfield } from "./vegetation.js";
 import { worldPaintSurface, worldGroundTrail } from "./trails.js";
-import { worldDestructible } from "../nodes/combatAndPhysicsFx.js";
+import { worldDestructible } from "../packs/combatAndPhysicsFx.js";
 import { effectsLightning, worldAeolianSurface, worldFlowerMeadow, worldSnowCover } from "./weatherSystems.js";
 import {
   worldUnderwater,
@@ -58,14 +58,14 @@ import {
   worldSdfVolume,
   worldVoxelDestructible
 } from "./destructionAndSdf.js";
-import { worldMeshCache } from "../nodes/volumetricMedia.js";
+import { worldMeshCache } from "../packs/volumetricMedia.js";
 import { worldCity, worldOsmCity, worldRoadSpline } from "./urbanSystems.js";
 import {
   worldBlackHole,
   worldFloatingOrigin,
   worldPlanet,
   worldPortal
-} from "../nodes/frontierSystems.js";
+} from "../packs/frontierSystems.js";
 import {
   worldLayers,
   worldResetDeformations,
@@ -73,7 +73,7 @@ import {
   worldSnapshot,
   worldTerrainDem,
   worldDirector
-} from "../nodes/directingPack.js";
+} from "../packs/directingPack.js";
 import { worldPcg } from "./pcgWorld.js";
 
 export { setWorldBuilderFlags, withWorldBuilderFlags, worldBuilderFlags, type AuraWorldBuilderFlagSource } from "./flags.js";

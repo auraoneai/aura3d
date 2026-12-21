@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CollectedLight, RenderItem } from "@aura3d/rendering";
-import { effectsMeshPaint } from "../../../packages/engine/src/agent-api/nodes/gpuDecalsAndPaint";
+import { effectsMeshPaint } from "../../../packages/engine/src/agent-api/packs/gpuDecalsAndPaint";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { auraTextureRefTexture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { ensureV64WorldHandlers, resolveNodeHandler } from "../../../packages/engine/src/agent-api/compiler/handlers";

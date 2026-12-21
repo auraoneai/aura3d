@@ -37,6 +37,7 @@ export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWe
 import { createLazyComputeSurface } from "./lazyComputeSurface.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { pendingAttachLocal } from "./pendingSceneGraph.js";
+import { assertNoRemovedRendererSurface } from "../../contracts/runtimeError.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { bindMountedAuraApp, declarePendingAppFlags } from "./mountedApp.js";
 import { hasPendingGameEffects } from "../vfx/pendingGameEffects.js";
@@ -316,6 +317,7 @@ function collectPendingRuntimeNodes(
       readonly scale?: number | AuraVec3;
       readonly renderOrder?: number;
       readonly frustumCulled?: boolean;
+      readonly layers?: number;
       readonly userData?: Record<string, unknown>;
     };
     let entry: PendingNodeEntry | undefined;
@@ -1127,6 +1129,10 @@ function createDeferredFullAuraApp(
 }
 
 export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions, _physicsAccess?: PhysicsWorldAccess): AuraApp {
+  // T4.5: an explicit `strict: true` caller gets the migration error synchronously, before the
+  // lazy-boot facade would raise it inside the async core import. `A3D_QR_STRICT` (flag/URL)
+  // callers are checked by the core mount with the same helper.
+  if (options.strict === true) assertNoRemovedRendererSurface(options.renderer);
   const snapshot = normalizeMinimalSnapshot(options.scene);
   if (!_physicsAccess && target != null && isMinimalDirectWebGL2Scene(snapshot, options)) {
     return createDirectWebGL2Kernel(target, snapshot, options);

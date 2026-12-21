@@ -12,6 +12,8 @@
  * Zero top-level side effects; zero Three.js dependencies.
  */
 
+import { GPU_SLUG_TEXT_STANDALONE_VERTEX_GLSL_TEMPLATE, GPU_SLUG_TEXT_STANDALONE_FRAGMENT_GLSL_TEMPLATE, GPU_MSDF_TEXT_STANDALONE_VERTEX_GLSL_TEMPLATE, GPU_MSDF_TEXT_STANDALONE_FRAGMENT_GLSL_TEMPLATE } from "./shaders/GpuSlugMsdfText.glsl";
+
 export type GpuTextBackend = "slug" | "msdf" | "sdf";
 export type GpuTextAlign = "left" | "center" | "right";
 export type GpuTextVerticalAlign = "top" | "middle" | "bottom";
@@ -524,23 +526,9 @@ void main() {
 }
 `;
 
-export const GPU_SLUG_TEXT_STANDALONE_VERTEX_GLSL = `#version 300 es
-precision highp float;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-${GPU_SLUG_TEXT_VERTEX_GLSL}`;
+export const GPU_SLUG_TEXT_STANDALONE_VERTEX_GLSL = GPU_SLUG_TEXT_STANDALONE_VERTEX_GLSL_TEMPLATE(GPU_SLUG_TEXT_VERTEX_GLSL);
 
-export const GPU_SLUG_TEXT_STANDALONE_FRAGMENT_GLSL = `#version 300 es
-precision highp float;
-uniform sampler2D u_slugCurveTex;
-uniform vec3 u_textColor;
-uniform vec3 u_outlineColor;
-uniform vec4 u_textParams;
-${GPU_SLUG_TEXT_FRAGMENT_GLSL}`;
+export const GPU_SLUG_TEXT_STANDALONE_FRAGMENT_GLSL = GPU_SLUG_TEXT_STANDALONE_FRAGMENT_GLSL_TEMPLATE(GPU_SLUG_TEXT_FRAGMENT_GLSL);
 
 export const GPU_SLUG_TEXT_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
 ${WGSL_TEXT_RASTER_PRELUDE}
@@ -658,23 +646,9 @@ void main() {
 }
 `;
 
-export const GPU_MSDF_TEXT_STANDALONE_VERTEX_GLSL = `#version 300 es
-precision highp float;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-${GPU_MSDF_TEXT_VERTEX_GLSL}`;
+export const GPU_MSDF_TEXT_STANDALONE_VERTEX_GLSL = GPU_MSDF_TEXT_STANDALONE_VERTEX_GLSL_TEMPLATE(GPU_MSDF_TEXT_VERTEX_GLSL);
 
-export const GPU_MSDF_TEXT_STANDALONE_FRAGMENT_GLSL = `#version 300 es
-precision highp float;
-uniform sampler2D u_msdfAtlas;
-uniform vec3 u_textColor;
-uniform vec3 u_outlineColor;
-uniform vec4 u_textParams;
-${GPU_MSDF_TEXT_FRAGMENT_GLSL}`;
+export const GPU_MSDF_TEXT_STANDALONE_FRAGMENT_GLSL = GPU_MSDF_TEXT_STANDALONE_FRAGMENT_GLSL_TEMPLATE(GPU_MSDF_TEXT_FRAGMENT_GLSL);
 
 export const GPU_MSDF_TEXT_VERTEX_WGSL = /* wgsl */ `/* @aura3d-bindings */
 ${WGSL_TEXT_RASTER_PRELUDE}

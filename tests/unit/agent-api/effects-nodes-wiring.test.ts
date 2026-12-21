@@ -4,9 +4,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProductionEffectSystem, type AppLike } from "../../../packages/engine/src/production-runtime/effects/ProductionEffectSystem";
 import { lowerEffectNode, CONSUMED_EFFECT_VALUES, type EffectNodeLike } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";
-import { effectsDecal, decalsGpuPool } from "../../../packages/engine/src/agent-api/nodes/gpuDecalsAndPaint";
-import { effectsAudioReactive, effectsGpuParticles, effectsPixelVfx, AUDIO_REACTIVE_UNIFORMS } from "../../../packages/engine/src/agent-api/nodes/vfxNprTextPack";
-import { effectsFfxDenoise, rendererUpscaler } from "../../../packages/engine/src/agent-api/nodes/upscalerAndDenoiser";
+import { effectsDecal, decalsGpuPool } from "../../../packages/engine/src/agent-api/packs/gpuDecalsAndPaint";
+import { effectsAudioReactive, effectsGpuParticles, effectsPixelVfx, AUDIO_REACTIVE_UNIFORMS } from "../../../packages/engine/src/agent-api/packs/vfxNprTextPack";
+import { effectsFfxDenoise, rendererUpscaler } from "../../../packages/engine/src/agent-api/packs/upscalerAndDenoiser";
 import { generateSyntheticBeatPcm } from "../../../packages/rendering/src/vfx/AudioReactiveDriver";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { ParticleBatchPass } from "../../../packages/rendering/src/vfx/ParticleBatchPass";

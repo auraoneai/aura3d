@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./viewport-studio": {
+      "types": "./dist/ViewportStudio.d.ts",
+      "import": "./dist/ViewportStudio.js"
     }
   },
   "main": "./dist/index.js",

@@ -11,7 +11,7 @@ import { readOutputCode, DISPLAY_TRANSFER_GLSL, MATERIAL_NOISE_GLSL } from "../o
  *
  * Assembles GLSL ES 3.00 vertex+fragment sources from a normalized
  * `ProgramFeatures` record:
- *   `#version 300 es`, precision, `#define` block, lane-01 chunks
+ *   the GLSL ES 3.00 version directive, precision, `#define` block, lane-01 chunks
  *   (common/colorspace/brdf/normal/instancing/alpha/lights_legacy/
  *   indirect_default/fog_default/depth) with registered C-02 chunks spliced
  *   at the hook points in `(feature.order, feature.id)` order.
@@ -57,6 +57,7 @@ import { snapshotOf } from "../contracts/structuralMemo";
 import { PHYSICAL_GEOMETRY_TANGENT_FEATURE, PHYSICAL_LOBE_MAP_BITS } from "./MaterialFeatures";
 import { materialLobes } from "../contracts/materialLobes";
 import { COMMON_CHUNK_GLSL } from "./chunks/common.glsl";
+import { GLSL_VERSION_DIRECTIVE } from "./chunks/version.glsl";
 import { BRDF_CHUNK_GLSL } from "./chunks/brdf.glsl";
 import { NORMAL_CHUNK_GLSL } from "./chunks/normal.glsl";
 import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
@@ -519,7 +520,7 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     : "  // C-18 passthrough: no deform chunk registered";
 
   const decls = [
-    "#version 300 es",
+    GLSL_VERSION_DIRECTIVE,
     `// ${marker}`,
     // L5/PRD-11: `gl_DrawID` needs the pragma; `: warn` keeps unsupported
     // drivers compiling (the feature chunk then uses the `u_drawId` loop).
@@ -1385,7 +1386,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   body.push("}");
 
   const source = [
-    "#version 300 es",
+    GLSL_VERSION_DIRECTIVE,
     `// ${marker}`,
     "precision highp float;",
     ...(defines.A3D_PHOTOMETRIC_PROFILE ? ["precision highp int;"] : []),
@@ -1490,7 +1491,7 @@ function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string 
   }
   body.push("}");
   return [
-    "#version 300 es",
+    GLSL_VERSION_DIRECTIVE,
     `// ${marker}`,
     "precision highp float;",
     emitDefines(defines),

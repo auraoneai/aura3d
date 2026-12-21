@@ -791,7 +791,9 @@ function createBuiltinAfntcCodec(): AfntcCliCodec {
 async function resolveAfntcCodec(override?: AfntcCliCodec): Promise<AfntcCliCodec> {
   if (override) return override;
   try {
-    const rendering = (await import("@aura3d/rendering")) as Record<string, unknown>;
+    // The narrow codec module, not the rendering barrel: the barrel pulls the whole GPU runtime graph
+    // (~14.6 s cold under vite-node, seconds in Node) for seven pure functions.
+    const rendering = (await import("@aura3d/rendering/neural-pbr-compression")) as Record<string, unknown>;
     if (
       typeof rendering.encodeAfntcBuffer === "function" &&
       typeof rendering.decodeAfntcHeader === "function" &&

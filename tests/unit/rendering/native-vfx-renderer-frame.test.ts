@@ -95,6 +95,10 @@ afterEach(() => {
 function makeApp(target: HTMLCanvasElement, flags = ["core", "vfx", "vfx.fog"]) {
   return createAuraAppWithPhysicsWorldAccess(noPhysics, target, {
     scene: scene().add(primitives.box()), autoStart: false, resize: false, diagnostics: false,
+    // The 6.x visual defaults (default TAA since 8bf5ddc769, bloom/grade/AO/SSR on the v2 post chain) need a
+    // real GPU presenter and a WebGL2 device host; the command-recording mock has neither, so the mount failed
+    // before any VFX frame. These cases are about per-app VFX state, so they turn the visual defaults off.
+    effects: false,
     renderer: { backend: "webgl2" }, qualityRebuild: { flags }
   });
 }

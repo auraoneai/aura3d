@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import * as VirtualGeometryMod from "../../../packages/rendering/src/virtualgeometry/VirtualGeometryMeshlets.js";
-import * as VirtualGeometryNodesMod from "../../../packages/engine/src/agent-api/nodes/virtualGeometry.js";
+import * as VirtualGeometryNodesMod from "../../../packages/engine/src/agent-api/packs/virtualGeometry.js";
 
 const {
   CLUSTER_DAG_CULL_WGSL,

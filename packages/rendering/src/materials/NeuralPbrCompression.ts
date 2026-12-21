@@ -14,6 +14,8 @@
  *   KTX2/WebP fallback resolver (`resolveAfntcRuntimePath`) when `shader-f16` is unavailable.
  */
 
+import { AFNTC_VERTEX_GLSL_TEMPLATE, AFNTC_DECODER_GLSL_TEMPLATE } from "./shaders/NeuralPbrCompression.glsl";
+
 export const AFNTC_MAGIC = "AFNT" as const;
 export const AFNTC_VERSION = 1 as const;
 export const AFNTC_HEADER_BYTES = 64 as const;
@@ -2248,35 +2250,10 @@ void main() {
 `;
 
 /** Standalone GLSL ES 3.00 vertex shader directly valid in WebGL2 & glslangValidator. */
-export const AFNTC_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-${AFNTC_VERTEX_GLSL_BODY}`;
+export const AFNTC_VERTEX_GLSL = AFNTC_VERTEX_GLSL_TEMPLATE(AFNTC_VERTEX_GLSL_BODY);
 
 /** Standalone GLSL ES 3.00 fragment decoder/fallback shader directly valid in WebGL2 & glslangValidator. */
-export const AFNTC_DECODER_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform vec4 u_afntcParams;
-uniform vec4 u_afntcGridSize;
-uniform vec4 u_afntcFallbackFlags;
-uniform sampler2D u_afntcLatentLo;
-uniform sampler2D u_afntcLatentHi;
-uniform sampler2D u_afntcWeights;
-${AFNTC_DECODER_GLSL_BODY}`;
+export const AFNTC_DECODER_GLSL = AFNTC_DECODER_GLSL_TEMPLATE(AFNTC_DECODER_GLSL_BODY);
 
 /* -------------------------------------------------------------------------- */
 /* Shader Spec Factory                                                        */

@@ -15,7 +15,7 @@ import "../../../packages/rendering/src/lanes/prd02";
 import "../../../packages/rendering/src/lanes/prd04";
 import { RectAreaLight } from "@aura3d/scene";
 import type { CollectedLight } from "@aura3d/rendering";
-import { lightsArea } from "../../../packages/engine/src/agent-api/nodes/nextGenLighting";
+import { lightsArea } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
 import { createProductionRuntimeCollectedLights } from "../../../packages/engine/src/agent-api/compiler/observations";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";

@@ -33,7 +33,7 @@ import {
   geometrySliceSolid,
   physicsParticleFluids,
   worldDestructible
-} from "../../../packages/engine/src/agent-api/nodes/combatAndPhysicsFx.js";
+} from "../../../packages/engine/src/agent-api/packs/combatAndPhysicsFx.js";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
 import type { AuraCustomMaterialSpec } from "../../../packages/engine/src/agent-api/nodes/types.js";
 

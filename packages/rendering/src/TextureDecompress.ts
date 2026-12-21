@@ -18,6 +18,7 @@ import { isCompressedTextureFormat } from "./textures/CompressedBlocks";
 import { isIntegerTextureFormat, toHalfFloat, type RenderTargetPixels } from "./textures/TextureFormatInfo";
 import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat } from "./VertexFormat";
+import { textureDecompressVertexSource, textureDecompressFragmentSource } from "./shaders/TextureDecompress.glsl";
 
 export type DecompressTextureHost = RenderDevice | { readonly device: RenderDevice };
 
@@ -47,23 +48,8 @@ const DECOMPRESS_SHADER = {
   label: "a3d-decompress-texture",
   marker: "a3d-decompress-texture",
   portableBindings: [{ name: "u_source", kind: "texture2d" as const, required: true }],
-  vertex: `#version 300 es
-// a3d-decompress-texture
-layout(location=0) in vec3 a_position;
-out vec2 v_uv;
-void main() {
-  v_uv = a_position.xy * 0.5 + 0.5;
-  gl_Position = vec4(a_position, 1.0);
-}`,
-  fragment: `#version 300 es
-// a3d-decompress-texture
-precision highp float;
-uniform sampler2D u_source;
-in vec2 v_uv;
-out vec4 outColor;
-void main() {
-  outColor = texture(u_source, v_uv);
-}`,
+  vertex: textureDecompressVertexSource,
+  fragment: textureDecompressFragmentSource,
   webgpu: {
     vertex: `// a3d-decompress-texture
 /* @aura3d-bindings */

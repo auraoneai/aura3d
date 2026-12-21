@@ -4041,7 +4041,7 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
-    file: "packages/engine/src/agent-api/nodes/neuralPbr.ts",
+    file: "packages/engine/src/agent-api/packs/neuralPbr.ts",
     reason: "documents the real KTX2/WebP PBR fallback used on devices without shader-f16 (a working texture path, not a stub)",
     expires: EXPIRES,
     reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",

@@ -18,7 +18,7 @@ import { dirname, resolve } from "node:path";
 import {
   ProceduralSoundscape,
   type SoundscapeEvent
-} from "../../../rendering/src/audio/ProceduralSoundscape.js";
+} from "@aura3d/rendering/procedural-soundscape";
 
 export type RenderTakeCodec = "h264" | "prores";
 

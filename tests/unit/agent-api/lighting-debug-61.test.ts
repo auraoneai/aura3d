@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { debugPanel, debugEnvironmentTexture } from "../../../packages/engine/src/agent-api/compiler/debugEnvironment";
-import { shadowViewer, type ShadowViewMap } from "../../../packages/engine/src/agent-api/nodes/shadowViewer";
+import { shadowViewer, type ShadowViewMap } from "../../../packages/engine/src/agent-api/packs/shadowViewer";
 import { cascadeGlyph } from "../../../packages/engine/src/agent-api/nodes/cascadeGlyph";
 import { environments } from "../../../packages/engine/src/agent-api/nodes/environments.composite";
 

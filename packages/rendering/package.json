@@ -60,6 +60,22 @@
       "browser": "./dist/volumetrics.js",
       "import": "./dist/volumetrics.js",
       "default": "./dist/volumetrics.js"
+    },
+    "./procedural-soundscape": {
+      "types": "./dist/audio/ProceduralSoundscape.d.ts",
+      "import": "./dist/audio/ProceduralSoundscape.js"
+    },
+    "./wireframe-edges": {
+      "types": "./dist/geometry/WireframeEdges.d.ts",
+      "import": "./dist/geometry/WireframeEdges.js"
+    },
+    "./engine-shaders": {
+      "types": "./dist/shaders/engine/index.d.ts",
+      "import": "./dist/shaders/engine/index.js"
+    },
+    "./neural-pbr-compression": {
+      "types": "./dist/materials/NeuralPbrCompression.d.ts",
+      "import": "./dist/materials/NeuralPbrCompression.js"
     }
   },
   "main": "./dist/index.js",

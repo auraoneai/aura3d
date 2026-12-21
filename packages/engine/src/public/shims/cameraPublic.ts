@@ -92,6 +92,6 @@ export {
 export {
   cameraDirector as director,
   cameraIsometricCutaway as isometricCutaway
-} from "../../agent-api/nodes/frontierSystems.js";
+} from "../../agent-api/packs/frontierSystems.js";
 export { cameraBuoyant as buoyant } from "../../agent-api/world/underwaterAndOcean.js";
-export { cameraTakes as takes } from "../../agent-api/nodes/directingPack.js";
+export { cameraTakes as takes } from "../../agent-api/packs/directingPack.js";

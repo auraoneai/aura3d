@@ -509,7 +509,7 @@ describe("checked WebGPU shadow publication", () => {
       expect(f.device.getRenderTarget()).toBe(previous);
       expect(submitted).toHaveLength(6);
       for (const command of submitted) {
-        expect(command.uniforms?.get("u_cameraPosition")).toEqual(EYE);
+        expect(Array.from(command.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual(EYE);
         expect(command.uniforms?.get("u_time")).toBe(12.5);
       }
       const owned = pass.getRenderTarget()!;
@@ -586,7 +586,7 @@ describe("checked WebGPU shadow publication", () => {
       expect(f.device.getRenderTarget()).toBe(previous);
       expect(pass.execute({ device: f.device, width: 4, height: 4 }).rendered).toBe(true);
       expect(pass.getForwardShadowMaps({ lightMatrices: [IDENTITY, IDENTITY] })).toHaveLength(2);
-      for (const command of f.attempts) expect(command.uniforms?.get("u_cameraPosition")).toEqual(EYE);
+      for (const command of f.attempts) expect(Array.from(command.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual(EYE);
       f.device.endFrame();
     } finally { pass.dispose(); cascades.dispose(); previous.dispose(); geometry.dispose(); material.dispose(); f.device.dispose(); }
   });
@@ -700,7 +700,7 @@ describe("checked WebGPU shadow publication", () => {
       expect(uniforms.cascadeTextures[0]?.format).toBe("rgba16f");
       expect(uniforms.atlasTexture?.format).toBe("rgba16f");
       expect(f.attempts).toHaveLength(12);
-      for (const command of f.attempts) expect(command.uniforms?.get("u_cameraPosition")).toEqual(EYE);
+      for (const command of f.attempts) expect(Array.from(command.uniforms?.get("u_cameraPosition") as ArrayLike<number>)).toEqual(EYE);
       expect(f.attempts.every((command) => command.uniforms?.get("u_time") === 12.5)).toBe(true);
       expect(f.device.getRenderTarget()).toBe(previous);
       f.device.endFrame();

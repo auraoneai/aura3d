@@ -200,7 +200,7 @@ describe("raycast: sprites", () => {
 });
 
 describe("raycast: mounted handles", () => {
-  it("queries line, points and sprite handles at their current transform", () => {
+  it("queries line, points and sprite handles at their current transform", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene()
@@ -208,6 +208,8 @@ describe("raycast: mounted handles", () => {
         .add(points({ name: "cloud", positions: [[0, 0, 0]] }).position(0, 0, -9).runtime(game.runtimeNode("cloud")))
         .add(sprites.sprite({ name: "badge", scale: 2 }).position(0, 0, -12).runtime(game.runtimeNode("badge")))
     });
+    // createAuraApp mounts through its lazy-boot facade (8bf5ddc769); queries read the mounted handles.
+    await app.ready();
     const handles = [app.nodes.require("wire"), app.nodes.require("cloud"), app.nodes.require("badge")];
     const camera = { position: [0, 0, 0], target: [0, 0, -1] } as const;
     const all = { handles, mode: "mesh", lineThreshold: 0.05, pointsThreshold: 0.05, spriteCamera: camera } as const;
@@ -223,11 +225,13 @@ describe("raycast: mounted handles", () => {
 });
 
 describe("raycast: positions changed at run time", () => {
-  it.each(["line", "loop", "segments", "fat"] as const)("uses the indexed draw order for a mounted %s line", (mode) => {
+  it.each(["line", "loop", "segments", "fat"] as const)("uses the indexed draw order for a mounted %s line", async (mode) => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(lines[mode]({ points: [], runtime: game.runtimeNode("wire") }))
     });
+    // createAuraApp mounts through its lazy-boot facade (8bf5ddc769); queries read the mounted handles.
+    await app.ready();
     try {
       const handle = app.nodes.require("wire");
       handle.setGeometry!({
@@ -250,19 +254,24 @@ describe("raycast: positions changed at run time", () => {
     }
   });
 
-  const build = () => createAuraApp(null, {
-    autoStart: false,
-    scene: scene()
-      .add(lines.line({ name: "wire", points: [[-2, 0, -5], [2, 0, -5]] }).runtime(game.runtimeNode("wire")))
-      .add(points({ name: "cloud", positions: [[0, 0, -9]] }).runtime(game.runtimeNode("cloud")))
-  });
-  const options = (app: ReturnType<typeof build>) => ({
+  const build = async () => {
+    const app = createAuraApp(null, {
+      autoStart: false,
+      scene: scene()
+        .add(lines.line({ name: "wire", points: [[-2, 0, -5], [2, 0, -5]] }).runtime(game.runtimeNode("wire")))
+        .add(points({ name: "cloud", positions: [[0, 0, -9]] }).runtime(game.runtimeNode("cloud")))
+    });
+    // Lazy-boot facade (8bf5ddc769): raycast queries read the mounted handles.
+    await app.ready();
+    return app;
+  };
+  const options = (app: Awaited<ReturnType<typeof build>>) => ({
     handles: [app.nodes.require("wire"), app.nodes.require("cloud")], mode: "mesh", lineThreshold: 0.05, pointsThreshold: 0.05
   } as const);
   const up = { origin: [0, 4, 0], direction: [0, 0, -1] } as const;
 
-  it("queries a mounted line in vertex order after replacing its indices with an empty array", () => {
-    const app = build();
+  it("queries a mounted line in vertex order after replacing its indices with an empty array", async () => {
+    const app = await build();
     try {
       const handle = app.nodes.require("wire");
       const positions = [[-2, 4, -5], [2, 4, -5], [3, 4, -5]] as const;
@@ -275,8 +284,8 @@ describe("raycast: positions changed at run time", () => {
     }
   });
 
-  it("queries the positions set with handle.setGeometry, not the ones the node was created with", () => {
-    const app = build();
+  it("queries the positions set with handle.setGeometry, not the ones the node was created with", async () => {
+    const app = await build();
     expect(raycast(down, options(app)).map((hit) => hit.nodeId)).toEqual(["wire", "cloud"]);
     expect(raycast(up, options(app))).toEqual([]);
 
@@ -290,8 +299,8 @@ describe("raycast: positions changed at run time", () => {
     expect(raycastFirst({ origin: [2, 6, 0], direction: [0, 0, -1] }, options(app))?.index).toBe(1);
   });
 
-  it("queries positions written with handle.updateAttribute", () => {
-    const app = build();
+  it("queries positions written with handle.updateAttribute", async () => {
+    const app = await build();
     const wire = app.nodes.require("wire");
     wire.setGeometry!({ positions: new Float32Array([-2, 0, -5, 2, 0, -5]) });
     wire.updateAttribute!("position", { array: new Float32Array([-2, 4, -5, 2, 4, -5]) });

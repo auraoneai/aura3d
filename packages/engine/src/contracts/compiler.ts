@@ -156,8 +156,38 @@ export function setCompilerImpl(
   void update; // superseded by compilerSlot; retained for export-surface parity
 }
 
+let coreLanesLoading: Promise<unknown> | null = null;
+
+/**
+ * Bind the core lanes (`lanes/core.ts`: the real C-36 compiler plus the
+ * lighting, post, camera and output lanes every mount needs) on first use.
+ * `createAuraApp` loads the same module before it mounts; a direct
+ * `compileScene` caller (tests, tools, headless consumers of the public
+ * `compileScene` export) has no app, so without this the call resolved to the
+ * flag-off compiler's empty scene even with `A3D_QR_COMPILER` on. Loaded with
+ * `import()` so the minimal boot path never pulls the compiler graph eagerly.
+ */
+function ensureCoreLanes(): Promise<unknown> {
+  coreLanesLoading ??= import("../lanes/core.js").catch((error: unknown) => {
+    coreLanesLoading = null;
+    throw error;
+  });
+  return coreLanesLoading;
+}
+
+/**
+ * Compile a scene snapshot into a `CompiledScene`. With `A3D_QR_COMPILER` on
+ * (the production default) this loads the core lanes on first use and runs
+ * the real compiler; with it off it returns the contract's flag-off scene: no
+ * render source and one `capability-degraded` degradation naming the cause.
+ */
 export async function compileScene(snapshot: AuraSceneSnapshot, ctx: SceneCompileContext): Promise<CompiledScene> {
   const flags = ctx?.flags ?? resolveQrFlags({});
+  // Not keyed on `compilerSlot.provided`: importing `agent-api/compiler/compileScene.ts`
+  // directly provides the slot without the lighting/environment lanes the
+  // real compiler consumes (C-09 sources, probe factory), which produced a
+  // scene with no environment probe.
+  if (flags.on("A3D_QR_COMPILER") && Array.isArray(snapshot?.nodes)) await ensureCoreLanes();
   const impl = compilerSlot.get(flags);
   if (impl !== stubCompilerImpl && Array.isArray(snapshot?.nodes)) return impl.compile(snapshot, ctx);
   if (compileSceneImpl && Array.isArray(snapshot?.nodes)) return compileSceneImpl(snapshot, ctx);

@@ -129,7 +129,7 @@ export { points } from "./nodes/points.js";
 
 export { strokePath, strokeSegments, wireframeStrokeGeometry, type AuraStrokeSource } from "./nodes/strokes.js";
 export type { AuraLineNodes } from "./nodes/lines.js";
-export { splats } from "./nodes/splats.js";
+export { splats } from "./packs/splats.js";
 export { lod } from "./nodes/lod.js";
 export { text } from "./nodes/textGpu.js";
 export { time } from "./nodes/timeNamespace.js";

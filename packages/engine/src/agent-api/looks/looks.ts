@@ -22,19 +22,19 @@ import { AuraNodeBuilder } from "../nodes/builder.js";
 import { effects } from "../nodes/effects.composite.js";
 import { environments } from "../nodes/environments.composite.js";
 import { lights } from "../nodes/lights.js";
-import { looksStylized } from "../nodes/stylizedAndLighting.js";
+import { looksStylized } from "../packs/stylizedAndLighting.js";
 import type {
   AuraNprLookBuilder,
   AuraNprPresetOptions,
   AuraPixelArt3DOptions,
   AuraPixelArt3DPass,
   NprLookPresetId
-} from "../nodes/vfxNprTextPack.js";
+} from "../packs/vfxNprTextPack.js";
 import type {
   AuraEdinburghLookBuilder,
   AuraEdinburghLookOptions,
   EdinburghOpticsPresetId
-} from "../nodes/frontierSystems.js";
+} from "../packs/frontierSystems.js";
 import { requireLooksV64Extension } from "./looksV64Bridge.js";
 import type { AuraHdriId, AuraLookDiagnostics, AuraLookId, AuraLookNode, AuraLookOverrides } from "../../contracts/looks.js";
 import type { AuraDirectionalShadowOptions } from "../../contracts/lighting.js";

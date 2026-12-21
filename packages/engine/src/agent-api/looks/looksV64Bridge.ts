@@ -8,12 +8,12 @@ import type {
   AuraPixelArt3DOptions,
   AuraPixelArt3DPass,
   NprLookPresetId
-} from "../nodes/vfxNprTextPack.js";
+} from "../packs/vfxNprTextPack.js";
 import type {
   AuraEdinburghLookBuilder,
   AuraEdinburghLookOptions,
   EdinburghOpticsPresetId
-} from "../nodes/frontierSystems.js";
+} from "../packs/frontierSystems.js";
 
 export interface AuraLooksV64Extensions {
   readonly npr: (presetId: NprLookPresetId, overrides?: AuraNprPresetOptions) => AuraNprLookBuilder;

@@ -14,7 +14,24 @@ const tempDirs: string[] = [];
  */
 const CLI_DIST_TIMEOUT_MS = 60_000;
 
-describe("package/dist root gate parity", () => {
+/**
+ * Every case imports or runs built output: the CLI dist, the asset-index dist and the root engine dist
+ * (`@aura3d/engine` resolves to dist/engine/public/index.js). The remote runner builds first and runs this
+ * file in its packed stage (tools/remote-acr/source5-run.sh `package-dist-unit`, after `pnpm build`); the
+ * source unit shards exclude it. A local source checkout without `pnpm build` skips with the reason. With
+ * `CI` set a missing dist is not skipped, so a broken build cannot pass as a skip.
+ */
+const REQUIRED_DIST = [
+  "packages/aura3d-cli/dist/index.js",
+  "packages/aura3d-cli/dist/cli.js",
+  "packages/asset-index/dist/index.js",
+  "dist/engine/public/index.js"
+];
+const missingDist = REQUIRED_DIST.filter((path) => !existsSync(join(repoRoot, path)));
+const skipWithoutDist = missingDist.length > 0 && !process.env.CI;
+const distSkipNote = skipWithoutDist ? ` [skipped: built dist missing (${missingDist.join(", ")}); run \`pnpm build\` first]` : "";
+
+describe.skipIf(skipWithoutDist)(`package/dist root gate parity${distSkipNote}`, () => {
   afterEach(() => {
     while (tempDirs.length > 0) {
       const dir = tempDirs.pop();

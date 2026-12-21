@@ -88,7 +88,7 @@ describe("mounted app follows app.quality.set", () => {
   afterEach(() => {
     for (const a of apps.splice(0)) a.dispose();
   });
-  const mount = () => {
+  const mount = async () => {
     const app = createAuraApp(null, {
       scene: scene()
         .add(lights.studio({ intensity: 1 }))
@@ -98,6 +98,8 @@ describe("mounted app follows app.quality.set", () => {
       qualityRebuild: { flags: ["camera"] }
     } as never);
     apps.push(app);
+    // Lazy-boot facade (8bf5ddc769): app.camera.probe and app.feel are the real controllers once mounted.
+    await app.ready();
     return app as AuraApp & {
       quality: { set(t: string): Promise<void>; tier: string };
       camera: { probe: ReturnType<typeof createCameraProbe>; use(r: unknown): void; update(dt: number, ms: number): unknown };
@@ -107,7 +109,7 @@ describe("mounted app follows app.quality.set", () => {
   };
 
   it("app.camera's probe casts at most the forced tier's cap per presented frame", async () => {
-    const app = mount();
+    const app = await mount();
     for (const tier of ["low", "medium", "high", "ultra"] as const) {
       await app.quality.set(tier);
       app.camera.use(createChaseRig({ target: "hero", distance: 6, collision: true }));
@@ -118,7 +120,7 @@ describe("mounted app follows app.quality.set", () => {
   });
 
   it("app.feel publishes flash + vignette only on Low", async () => {
-    const app = mount();
+    const app = await mount();
     app.feel.define("t", { screen: { flash: 0.5, chroma: 0.5, radialBlur: 0.5, vignette: 0.5 } });
     // Drive the bus's own onFrame tick through a manual step.
     const step = () => (app as unknown as { step(dt: number): void }).step(1 / 60);

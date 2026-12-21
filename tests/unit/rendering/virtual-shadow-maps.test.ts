@@ -44,7 +44,7 @@ import {
   shadowsRayTraced,
   shadowsVsm,
   virtualShadowBuilders
-} from "../../../packages/engine/src/agent-api/nodes/virtualShadows.js";
+} from "../../../packages/engine/src/agent-api/packs/virtualShadows.js";
 
 function assertBalancedDelimiters(source: string, label: string): void {
   let braces = 0;

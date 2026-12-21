@@ -163,14 +163,14 @@ export function wovenFabric(...args: Parameters<M["wovenFabric"]>): ReturnType<M
 }
 
 // ── All 22 Aura3D 6.4.x materials (direct leaf re-exports) ──────────────────
-export { materialNeuralPbr as neuralPBR } from "../../agent-api/nodes/neuralPbr.js";
+export { materialNeuralPbr as neuralPBR } from "../../agent-api/packs/neuralPbr.js";
 export {
   materialFurShells as furShells,
   materialHairKajiyaKay as hairKajiyaKay,
   materialRealisticEye as realisticEye,
   materialSubsurface as subsurface,
   materialVelvet as velvet
-} from "../../agent-api/nodes/characterRealism.js";
+} from "../../agent-api/packs/characterRealism.js";
 export {
   materialBioluminescent as bioluminescent,
   materialGemstone as gemstone,
@@ -182,17 +182,17 @@ export {
   materialSoapBubble as soapBubble,
   materialStudy as study,
   materialWearLayer as wearLayer
-} from "../../agent-api/nodes/proceduralStudiesWave2.js";
+} from "../../agent-api/packs/proceduralStudiesWave2.js";
 export {
   materialBlueprintWireframe as blueprintWireframe,
   materialDissolve as dissolve,
   materialForceField as forceField
-} from "../../agent-api/nodes/vfxNprTextPack.js";
+} from "../../agent-api/packs/vfxNprTextPack.js";
 export {
   materialLedBillboard as ledBillboard,
   materialParallaxRoom as parallaxRoom
 } from "../../agent-api/world/urbanSystems.js";
-export { materialChippedPaint as chippedPaint } from "../../agent-api/nodes/frontierSystems.js";
+export { materialChippedPaint as chippedPaint } from "../../agent-api/packs/frontierSystems.js";
 
 // ── Wet urban materials (direct leaf re-exports) ────────────────────────────
 export {
@@ -203,7 +203,7 @@ export {
   wetCarPaint,
   wetPavement,
   wiperGlass
-} from "../../agent-api/nodes/wetUrbanMaterials.js";
+} from "../../agent-api/packs/wetUrbanMaterials.js";
 
 // ── Direct leaf node/helper re-exports ──────────────────────────────────────
 export { clippedCustom } from "../../agent-api/nodes/shaders/clippedCustom.js";

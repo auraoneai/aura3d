@@ -3,7 +3,7 @@
 
 import { physicsDeformable, physicsGpuAvbd, physicsMpm } from "./gpuPhysicsPack.js";
 import { physicsRope, physicsShatter } from "../world/destructionAndSdf.js";
-import { physicsVehicle } from "./frontierSystems.js";
+import { physicsVehicle } from "../packs/frontierSystems.js";
 
 export const physicsV64Extensions = {
   /** WebGPU 3-level multigrid deformable mesh (`softbody | hairRods | tearingCloth`). */

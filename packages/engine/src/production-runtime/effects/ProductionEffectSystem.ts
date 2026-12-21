@@ -12,7 +12,7 @@ import { MeshParticleBatch, RibbonBatch, RibbonTrail, DecalBatch, DECAL_TIER_CAP
 import { resolveEffectHandle } from "./EffectHandleRegistry";
 import type { AuraCustomPostPass } from "../../contracts/post";
 import type { AuraPostDriver, AuraPostDriverCamera } from "../../agent-api/post/postDriver";
-import type { AuraAudioReactiveDriverState } from "../../agent-api/nodes/vfxNprTextPack";
+import type { AuraAudioReactiveDriverState } from "../../agent-api/packs/vfxNprTextPack";
 import { createEmitter, stepEmitter, writeEmitterInstances, type EmitterDescriptor, type EmitterState } from "./CpuEmitter";
 import { proceduralFireballSheet, VfxSpriteTextures, vfxSpriteFrame, vfxSpritePageSize, type VfxSpriteLoader, type VfxSpriteTextureState } from "./FlipbookAtlas";
 import { lowerEffectNode, srgbChannelToLinear, type LoweredComputeEffect, type LoweredEffect, type LoweredSprite, type LoweredVolumeEffect, type EffectNodeLike } from "./EffectNodeLowering";

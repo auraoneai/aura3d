@@ -14,6 +14,7 @@
 
 import type { PortableShaderBinding } from "../../RenderDevice.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
+import { SNOW_ACCUMULATION_STANDALONE_VERTEX_GLSL_TEMPLATE, SNOW_ACCUMULATION_STANDALONE_FRAGMENT_GLSL_TEMPLATE } from "./shaders/SnowAccumulationField.glsl.js";
 
 export type WeatherSeason = "spring" | "summer" | "autumn" | "winter";
 
@@ -733,19 +734,7 @@ void main() {
 
 export const SNOW_ACCUMULATION_VERTEX_GLSL = SNOW_VERTEX_BODY_GLSL;
 
-export const SNOW_ACCUMULATION_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec4 u_snowParams;
-uniform vec4 u_snowGeometry;
-uniform sampler2D u_snowFootprintMap;
-${SNOW_VERTEX_BODY_GLSL}`;
+export const SNOW_ACCUMULATION_STANDALONE_VERTEX_GLSL = SNOW_ACCUMULATION_STANDALONE_VERTEX_GLSL_TEMPLATE(SNOW_VERTEX_BODY_GLSL);
 
 const SNOW_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec3 v_worldPos;
@@ -830,18 +819,7 @@ void main() {
 
 export const SNOW_ACCUMULATION_FRAGMENT_GLSL = SNOW_FRAGMENT_BODY_GLSL;
 
-export const SNOW_ACCUMULATION_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec3 cameraPosition;
-uniform vec4 u_snowParams;
-uniform vec4 u_snowGeometry;
-uniform vec4 u_snowWind;
-uniform vec3 u_seasonGround;
-uniform vec3 u_seasonAmbient;
-uniform vec3 u_sunDir;
-uniform vec3 u_sunColor;
-uniform sampler2D u_snowFootprintMap;
-${SNOW_FRAGMENT_BODY_GLSL}`;
+export const SNOW_ACCUMULATION_STANDALONE_FRAGMENT_GLSL = SNOW_ACCUMULATION_STANDALONE_FRAGMENT_GLSL_TEMPLATE(SNOW_FRAGMENT_BODY_GLSL);
 
 export const SNOW_ACCUMULATION_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */

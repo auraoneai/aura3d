@@ -19,6 +19,7 @@
 
 import type { PortableShaderBinding } from "../../RenderDevice.js";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "../../webgpu/ProjectionClip.js";
+import { OCCLUDED_RAIN_STANDALONE_VERTEX_GLSL_TEMPLATE, OCCLUDED_RAIN_STANDALONE_FRAGMENT_GLSL_TEMPLATE, STANDALONE_LENS_GLSL_PRELUDE } from "./shaders/OccludedRainAndLens.glsl.js";
 
 export const OCCLUDED_RAIN_DEFAULT_COUNT = 8_192;
 export const OCCLUDED_RAIN_MAX_COUNT = 262_144;
@@ -874,20 +875,7 @@ void main() {
 
 export const OCCLUDED_RAIN_VERTEX_GLSL = OCCLUDED_RAIN_VERTEX_BODY_GLSL;
 
-export const OCCLUDED_RAIN_STANDALONE_VERTEX_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 u_viewProjection;
-uniform vec3 u_cameraPosition;
-uniform vec4 u_rainBounds;
-uniform vec4 u_rainVertical;
-uniform vec4 u_rainWind;
-uniform vec4 u_rainColor;
-uniform sampler2D u_roofHeightMap;
-${OCCLUDED_RAIN_VERTEX_BODY_GLSL}`;
+export const OCCLUDED_RAIN_STANDALONE_VERTEX_GLSL = OCCLUDED_RAIN_STANDALONE_VERTEX_GLSL_TEMPLATE(OCCLUDED_RAIN_VERTEX_BODY_GLSL);
 
 const OCCLUDED_RAIN_FRAGMENT_BODY_GLSL = /* glsl */ `
 in vec2 v_uv;
@@ -910,10 +898,7 @@ void main() {
 
 export const OCCLUDED_RAIN_FRAGMENT_GLSL = OCCLUDED_RAIN_FRAGMENT_BODY_GLSL;
 
-export const OCCLUDED_RAIN_STANDALONE_FRAGMENT_GLSL = /* glsl */ `#version 300 es
-precision highp float;
-uniform vec4 u_rainColor;
-${OCCLUDED_RAIN_FRAGMENT_BODY_GLSL}`;
+export const OCCLUDED_RAIN_STANDALONE_FRAGMENT_GLSL = OCCLUDED_RAIN_STANDALONE_FRAGMENT_GLSL_TEMPLATE(OCCLUDED_RAIN_FRAGMENT_BODY_GLSL);
 
 export const OCCLUDED_RAIN_VERTEX_WGSL = /* wgsl */ `
 /* @aura3d-bindings */
@@ -1153,15 +1138,6 @@ export function buildLensRainUniforms(options: LensRainOptions = {}): Readonly<R
     u_lensParams1: Object.freeze([n.wind[0], n.wind[1], n.maxDroplets, (n.seed % 4096) / 4096])
   });
 }
-
-const STANDALONE_LENS_GLSL_PRELUDE = /* glsl */ `#version 300 es
-precision highp float;
-uniform sampler2D u_color;
-uniform vec2 u_texelSize;
-uniform float u_time;
-in vec2 v_uv;
-out vec4 outColor;
-`;
 
 export const LENS_RAIN_MIST_GLSL_BODY = /* glsl */ `
 uniform vec4 u_lensParams0; // [intensity, mist, refractionStrength, mergingFlag]

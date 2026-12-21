@@ -88,6 +88,7 @@ export const PHYSICS_ENTRY_POINTS: readonly PhysicsEntryPoint[] = [
   {
     "path": "prefabs.miniGolfCourse",
     "from": [
+      "@aura3d/engine",
       "@aura3d/engine/v5"
     ],
     "evidence": "miniGolfCourse (packages/engine/src/agent-api/nodes/prefabs/index.ts) -> miniGolfHole (packages/engine/src/agent-api/nodes/prefabs/index.ts): AuraNodeBuilder.physics(...) call in packages/engine/src/agent-api/nodes/prefabs/index.ts"
@@ -95,6 +96,7 @@ export const PHYSICS_ENTRY_POINTS: readonly PhysicsEntryPoint[] = [
   {
     "path": "prefabs.miniGolfHole",
     "from": [
+      "@aura3d/engine",
       "@aura3d/engine/v5"
     ],
     "evidence": "miniGolfHole (packages/engine/src/agent-api/nodes/prefabs/index.ts): AuraNodeBuilder.physics(...) call in packages/engine/src/agent-api/nodes/prefabs/index.ts"
@@ -102,6 +104,7 @@ export const PHYSICS_ENTRY_POINTS: readonly PhysicsEntryPoint[] = [
   {
     "path": "prefabs.physicsPlayground",
     "from": [
+      "@aura3d/engine",
       "@aura3d/engine/v5"
     ],
     "evidence": "physicsPlayground (packages/engine/src/agent-api/nodes/prefabs/index.ts): AuraNodeBuilder.physics(...) call in packages/engine/src/agent-api/nodes/prefabs/index.ts"
@@ -109,6 +112,7 @@ export const PHYSICS_ENTRY_POINTS: readonly PhysicsEntryPoint[] = [
   {
     "path": "prefabs.physicsRamp",
     "from": [
+      "@aura3d/engine",
       "@aura3d/engine/v5"
     ],
     "evidence": "physicsRamp (packages/engine/src/agent-api/nodes/prefabs/index.ts): AuraNodeBuilder.physics(...) call in packages/engine/src/agent-api/nodes/prefabs/index.ts"
@@ -146,7 +150,6 @@ export const PHYSICS_ENTRY_TOKENS: readonly string[] = [
   "physics",
   "physicsPlayground",
   "physicsRamp",
-  "prefabs",
   "preloadPhysics",
   "sceneKits"
 ];

@@ -33,6 +33,12 @@ export interface BundleAttributionOptions {
   readonly external?: readonly string[];
   /** Repository root. Defaults to `process.cwd()`. */
   readonly cwd?: string;
+  /**
+   * Source modules (repo-relative) the entry always loads with `import()` before its first frame, such as the
+   * deferred `createAuraApp` boot (`lanes/core.ts`, `app/createAuraAppCore.ts`). Their chunks and static closure
+   * count as critical path, and import chains pass through those dynamic edges. Defaults to none.
+   */
+  readonly bootImports?: readonly string[];
 }
 
 export interface AttributedModule {
@@ -95,8 +101,11 @@ function packageOf(path: string): string {
   return dependency ? `node_modules/${dependency[1]}` : path;
 }
 
-/** Chunks the entry loads before it runs: the entry output and everything it imports statically. */
-function criticalOutputs(metafile: Metafile, entryKey: string, cwd: string): Set<string> {
+/**
+ * Chunks the entry loads before it runs: the entry output and everything it imports statically, plus the chunks
+ * whose entry module is one of `bootImports` (always loaded with `import()` at boot) and their static closure.
+ */
+function criticalOutputs(metafile: Metafile, entryKey: string, cwd: string, bootImports: ReadonlySet<string>): Set<string> {
   const keyByPath = new Map(Object.keys(metafile.outputs).map((key) => [resolve(cwd, key), key]));
   const visited = new Set<string>();
   const visit = (key: string): void => {
@@ -109,6 +118,9 @@ function criticalOutputs(metafile: Metafile, entryKey: string, cwd: string): Set
     }
   };
   visit(entryKey);
+  for (const [key, output] of Object.entries(metafile.outputs)) {
+    if (output.entryPoint !== undefined && bootImports.has(resolve(cwd, output.entryPoint))) visit(key);
+  }
   return visited;
 }
 
@@ -155,7 +167,8 @@ export async function attributeBundle(options: BundleAttributionOptions): Promis
   });
   if (!entryKey) throw new Error(`No bundle output matches entry ${entryInput}`);
 
-  const critical = criticalOutputs(metafile, entryKey, cwd);
+  const bootImports = new Set((options.bootImports ?? []).map((path) => resolve(cwd, path)));
+  const critical = criticalOutputs(metafile, entryKey, cwd, bootImports);
   const outputKeyByPath = new Map(Object.keys(metafile.outputs).map((key) => [resolve(cwd, key), key]));
   let criticalJsBytes = 0;
   let criticalGzipBytes = 0;
@@ -189,7 +202,8 @@ export async function attributeBundle(options: BundleAttributionOptions): Promis
     for (let head = 0; head < queue.length; head += 1) {
       const current = queue[head]!;
       for (const record of metafile.inputs[current]?.imports ?? []) {
-        if (record.external || record.kind === "dynamic-import" || parent.has(record.path)) continue;
+        if (record.external || parent.has(record.path)) continue;
+        if (record.kind === "dynamic-import" && !bootImports.has(resolve(cwd, record.path))) continue;
         parent.set(record.path, current);
         queue.push(record.path);
       }

@@ -68,7 +68,7 @@ import {
   effectsGlobalIllumination,
   effectsRetroDither,
   looksStylized
-} from "../../../packages/engine/src/agent-api/nodes/stylizedAndLighting";
+} from "../../../packages/engine/src/agent-api/packs/stylizedAndLighting";
 
 function hasGlslang(): boolean {
   try {

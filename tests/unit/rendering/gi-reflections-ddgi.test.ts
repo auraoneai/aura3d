@@ -13,7 +13,7 @@ import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
-import { effectsGlobalIllumination } from "../../../packages/engine/src/agent-api/nodes/stylizedAndLighting";
+import { effectsGlobalIllumination } from "../../../packages/engine/src/agent-api/packs/stylizedAndLighting";
 import { createSceneLightingDriver } from "../../../packages/engine/src/agent-api/compiler/sceneLightingDriver";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, type AdvancedLightingPrepareFrame } from "../../../packages/engine/src/agent-api/compiler/advancedLightingBridge";
 import { globalIlluminationSsgiFallback, setGlobalIlluminationSsgiFallback, sceneLightingDriverNeeded } from "../../../packages/engine/src/agent-api/compiler/sceneLighting";

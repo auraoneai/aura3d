@@ -1,6 +1,8 @@
 import { type Bounds3 } from "./Geometry";
 
-export type Vec3Tuple = readonly [number, number, number];
+import type { Vec3Tuple } from "@aura3d/math";
+
+export type { Vec3Tuple };
 
 export interface ShadowProjectionOptions {
   readonly casterBounds: Bounds3;

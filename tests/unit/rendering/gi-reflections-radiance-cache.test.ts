@@ -7,7 +7,7 @@ import type { RenderItem } from "../../../packages/rendering/src/contracts/rende
 import { advancedLightingFeatures, advancedLightingItemBinding } from "../../../packages/rendering/src/lighting/AdvancedLightingBindings";
 import { SceneRadianceCache } from "../../../packages/rendering/src/lighting/SceneRadianceCache";
 import { SceneRayTracer, traceMeshesFromRenderItems } from "../../../packages/rendering/src/lighting/SceneRayTracer";
-import { lightingRadianceCache } from "../../../packages/engine/src/agent-api/nodes/nextGenLighting";
+import { lightingRadianceCache } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
 import { createSceneLightingDriver } from "../../../packages/engine/src/agent-api/compiler/sceneLightingDriver";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, type AdvancedLightingPrepareFrame } from "../../../packages/engine/src/agent-api/compiler/advancedLightingBridge";
 import { sceneLightingDriverNeeded } from "../../../packages/engine/src/agent-api/compiler/sceneLighting";

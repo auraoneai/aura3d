@@ -10,6 +10,8 @@
  * Zero top-level side effects, zero stubs, zero Three.js.
  */
 
+import { nonEuclideanPortalVertexTemplate, nonEuclideanPortalFragmentTemplate } from "./shaders/NonEuclideanPortal.glsl";
+
 export type PortalVec3 = readonly [number, number, number];
 export type PortalPlane = readonly [number, number, number, number];
 export type PortalUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
@@ -516,29 +518,8 @@ export function createPortalSurfaceShaderSpec(portal: PortalTransformSpec & {
 
   const decls = `uniform vec4 u_portalRimColor;\nuniform vec4 u_portalFallbackColor;`;
   const standaloneGlsl = Object.freeze({
-    vertex: `#version 300 es
-precision highp float;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${PORTAL_VERT_GLSL}`,
-    fragment: `#version 300 es
-precision highp float;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${PORTAL_FRAG_GLSL}`
+    vertex: nonEuclideanPortalVertexTemplate(decls, PORTAL_VERT_GLSL),
+    fragment: nonEuclideanPortalFragmentTemplate(decls, PORTAL_FRAG_GLSL)
   });
 
   return Object.freeze({

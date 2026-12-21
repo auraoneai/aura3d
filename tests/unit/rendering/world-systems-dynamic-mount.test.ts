@@ -19,7 +19,7 @@ import type { AuraDegradation } from "../../../packages/engine/src/contracts/com
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { group } from "../../../packages/engine/src/agent-api/nodes/groups";
 import { world } from "../../../packages/engine/src/agent-api/world/index";
-import { cameraTakes, prefabsArticulated, worldDirector } from "../../../packages/engine/src/agent-api/nodes/directingPack";
+import { cameraTakes, prefabsArticulated, worldDirector } from "../../../packages/engine/src/agent-api/packs/directingPack";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import {
   INTERACTIVE_GRASS_FRAGMENT_GLSL,

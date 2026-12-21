@@ -11,7 +11,18 @@ describe("one-cube consumer critical path", () => {
   const bytesOf = (path: string): number => report.modules.find((module) => module.path === path)?.bytes ?? 0;
 
   beforeAll(async () => {
-    report = await attributeBundle({ stdin: ONE_CUBE_CONSUMER });
+    // Since 8bf5ddc769 `createAuraApp` is a synchronous facade that loads the full runtime with `import()`
+    // (createAuraApp.ts loadFullRuntime) before the first frame of any non-minimal scene; the default cube
+    // takes that path, so those boot imports are part of what the app loads before it can run. The cube's
+    // default PBR material makes the compiler load the materials lane (lanes/optionalLoader.ts) before it too.
+    report = await attributeBundle({
+      stdin: ONE_CUBE_CONSUMER,
+      bootImports: [
+        "packages/engine/src/lanes/core.ts",
+        "packages/engine/src/agent-api/app/createAuraAppCore.ts",
+        "packages/engine/src/lanes/prd04.ts"
+      ]
+    });
   }, 180_000);
 
   it("attributes every critical-path byte to a module and an import chain", () => {

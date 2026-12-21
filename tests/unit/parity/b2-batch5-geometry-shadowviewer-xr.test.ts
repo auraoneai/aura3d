@@ -16,7 +16,7 @@ import {
   shadowViewer,
   type ShadowPassLike,
   type ShadowViewerWebGL2Context,
-} from "../../../packages/engine/src/agent-api/nodes/shadowViewer";
+} from "../../../packages/engine/src/agent-api/packs/shadowViewer";
 import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { createXRInputRig } from "../../../packages/engine/src/agent-api/xr/XRInputRig";

@@ -515,6 +515,22 @@
       "packages/rendering/src/advanced-runtime/index.ts"
     ],
     [
+      "@aura3d/rendering/procedural-soundscape",
+      "packages/rendering/src/audio/ProceduralSoundscape.ts"
+    ],
+    [
+      "@aura3d/rendering/wireframe-edges",
+      "packages/rendering/src/geometry/WireframeEdges.ts"
+    ],
+    [
+      "@aura3d/rendering/engine-shaders",
+      "packages/rendering/src/shaders/engine/index.ts"
+    ],
+    [
+      "@aura3d/rendering/neural-pbr-compression",
+      "packages/rendering/src/materials/NeuralPbrCompression.ts"
+    ],
+    [
       "@aura3d/rendering/world",
       "packages/rendering/src/world/index.ts"
     ],
@@ -608,6 +624,10 @@
     [
       "@aura3d/workflows",
       "packages/workflows/src/index.ts"
+    ],
+    [
+      "@aura3d/editor-runtime/viewport-studio",
+      "packages/editor-runtime/src/ViewportStudio.ts"
     ],
     [
       "@aura3d/editor-runtime",
@@ -952,6 +972,9 @@
     "packages/editor-runtime": {
       ".": {
         "source": "src/index.ts"
+      },
+      "./viewport-studio": {
+        "source": "src/ViewportStudio.ts"
       }
     },
     "packages/engine": {
@@ -1125,6 +1148,18 @@
           "import",
           "default"
         ]
+      },
+      "./procedural-soundscape": {
+        "source": "src/audio/ProceduralSoundscape.ts"
+      },
+      "./wireframe-edges": {
+        "source": "src/geometry/WireframeEdges.ts"
+      },
+      "./engine-shaders": {
+        "source": "src/shaders/engine/index.ts"
+      },
+      "./neural-pbr-compression": {
+        "source": "src/materials/NeuralPbrCompression.ts"
       }
     },
     "packages/scene": {

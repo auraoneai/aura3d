@@ -266,6 +266,9 @@ importers:
       '@aura3d/audio':
         specifier: workspace:*
         version: link:../audio
+      '@aura3d/editor-runtime':
+        specifier: workspace:*
+        version: link:../editor-runtime
       '@aura3d/rendering':
         specifier: workspace:*
         version: link:../rendering
@@ -454,6 +457,9 @@ importers:
 
   packages/physics:
     dependencies:
+      '@aura3d/math':
+        specifier: workspace:*
+        version: link:../math
       '@aura3d/physics-rapier':
         specifier: workspace:*
         version: link:../physics-rapier

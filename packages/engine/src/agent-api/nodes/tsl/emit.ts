@@ -39,7 +39,7 @@ import { MaterialPropertyInStatement, MaterialPropertyTable, isMaterialProperty,
 const GRAPH_PROGRAM_BUILTINS: ReadonlySet<string> = new Set(["instanceMatrix", "instanceColor", "tangentGeometry"]);
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
-import { pairedExpression } from "./stageFunctions.js";
+import { pairedExpression } from "./pairedExpression.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../materials/customSpec.js";
 

@@ -30,7 +30,7 @@ import { PT_DISPLAY_PASS_GLSL, PT_FULLSCREEN_VERTEX_GLSL, PT_TRACE_FRAGMENT_GLSL
 import { pathTraceCameraUniforms, pathTraceDenoiseGlsl, pathTraceEncodedTraceGlsl, ScenePathTracer, webgl2ReadBufferAsync } from "../../../packages/engine/src/agent-api/pathtrace/runtime";
 import { createProductionPathTracer, pathTraceDisplayPass, resolvePathTraceSettings } from "../../../packages/engine/src/agent-api/compiler/pathTrace";
 import { findPathTraceSpecs, readPathTraceStats } from "../../../packages/engine/src/agent-api/pathtrace/state";
-import { rendererPathTrace } from "../../../packages/engine/src/agent-api/nodes/frontierSystems";
+import { rendererPathTrace } from "../../../packages/engine/src/agent-api/packs/frontierSystems";
 import { nodeDirectPathBlockers } from "../../../packages/engine/src/agent-api/app/renderPath";
 import { shouldContinuouslyRender } from "../../../packages/engine/src/agent-api/app/frameLoop";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";

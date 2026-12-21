@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
-import { effectsMeshPaint } from "../../../packages/engine/src/agent-api/nodes/gpuDecalsAndPaint";
+import { effectsMeshPaint } from "../../../packages/engine/src/agent-api/packs/gpuDecalsAndPaint";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { group } from "../../../packages/engine/src/agent-api/nodes/groups";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";

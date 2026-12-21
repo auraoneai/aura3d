@@ -7,7 +7,7 @@ import type { RenderItem } from "../../../packages/rendering/src/contracts/rende
 import { advancedLightingFeatures, advancedLightingItemBinding } from "../../../packages/rendering/src/lighting/AdvancedLightingBindings";
 
 import { SceneRayTracer, gatherIndirectIrradiance, traceMeshesFromRenderItems } from "../../../packages/rendering/src/lighting/SceneRayTracer";
-import { lightingBakeLightMap } from "../../../packages/engine/src/agent-api/nodes/nextGenLighting";
+import { lightingBakeLightMap } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
 import { createSceneLightingDriver } from "../../../packages/engine/src/agent-api/compiler/sceneLightingDriver";
 import { lightmapIneligibility, prepareLightmapTarget } from "../../../packages/engine/src/agent-api/compiler/sceneLightmaps";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, withAdvancedLightingOrigin, type AdvancedLightingPrepareFrame } from "../../../packages/engine/src/agent-api/compiler/advancedLightingBridge";

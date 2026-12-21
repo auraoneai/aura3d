@@ -6,7 +6,10 @@
  * top-level side effects.
  */
 
-export type VoxelVec3 = readonly [number, number, number];
+import type { Vec3Tuple as VoxelVec3 } from "@aura3d/math";
+
+/** Readonly `[x, y, z]` tuple: `Vec3Tuple` from `@aura3d/math`, one declaration shared by the voxel lighting and voxel destruction modules. */
+export type { VoxelVec3 };
 export type VoxelQuat = readonly [number, number, number, number];
 export type VoxelVolumeDimensions = readonly [number, number, number];
 

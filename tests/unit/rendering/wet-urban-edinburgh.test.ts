@@ -31,7 +31,7 @@ import {
   wetCarPaint,
   wetPavement,
   wiperGlass
-} from "../../../packages/engine/src/agent-api/nodes/wetUrbanMaterials.js";
+} from "../../../packages/engine/src/agent-api/packs/wetUrbanMaterials.js";
 
 function findGlslangValidator(): string | null {
   try {

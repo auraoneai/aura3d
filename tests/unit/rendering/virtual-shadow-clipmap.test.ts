@@ -27,7 +27,7 @@ import { SHADOW_LOCAL_CHUNK_GLSL } from "../../../packages/rendering/src/program
 import { fitFixedDirectionalShadow } from "../../../packages/rendering/src/shadows/DirectionalCascadeFitter";
 import { applyAdvancedShadowConfig, advancedShadowNodes, createPrd02ShadowOptions } from "../../../packages/engine/src/agent-api/compiler/shadows";
 import { createProductionRuntimeCollectedLights, resolveProductionShadowCasterSelection } from "../../../packages/engine/src/agent-api/compiler/observations";
-import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "../../../packages/engine/src/agent-api/nodes/virtualShadows";
+import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "../../../packages/engine/src/agent-api/packs/virtualShadows";
 import { lowerEffectNode } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";
 import type { AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
 

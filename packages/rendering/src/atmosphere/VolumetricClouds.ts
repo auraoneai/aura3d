@@ -16,6 +16,7 @@ import type { NativeShaderStages, PortableShaderBinding } from "../RenderDevice"
 import { SKY_STANDARD_CLIP_Z, skyClipZLiteral } from "./sky.glsl";
 import { skyVertexWgsl } from "./sky.wgsl";
 import { sampleCloudNoiseCpu } from "./CloudNoise";
+import { VOLUMETRIC_CLOUDS_VERTEX_TEMPLATE, VOLUMETRIC_CLOUDS_FRAGMENT_TEMPLATE } from "./shaders/VolumetricClouds.glsl";
 
 export type Vec3 = readonly [number, number, number];
 export type VolumetricCloudStyle = "cumulus" | "stratus" | "anvil" | "stylised";
@@ -954,15 +955,7 @@ fn a3dCloudSunTransmittance(p: vec3<f32>, s: vec3<f32>) -> f32 {
 
 /** Fullscreen vertex shader for the volumetric cloud pass (GLSL 300 es). */
 export function volumetricCloudsVertexGlsl(clipZ: number = SKY_STANDARD_CLIP_Z): string {
-  return `#version 300 es
-// ${VOLUMETRIC_CLOUDS_SHADER_MARKER} vertex
-in vec2 a_pos;
-out vec2 v_clip;
-void main() {
-  v_clip = a_pos;
-  gl_Position = vec4(a_pos, ${skyClipZLiteral(clipZ)}, 1.0);
-}
-`;
+  return VOLUMETRIC_CLOUDS_VERTEX_TEMPLATE(VOLUMETRIC_CLOUDS_SHADER_MARKER, skyClipZLiteral(clipZ));
 }
 
 interface MarchDialect {
@@ -1156,42 +1149,13 @@ function clampSteps(options: VolumetricCloudsShaderOptions): { marchSteps: numbe
 /** Raymarched volumetric cloud + light-shaft fragment shader (GLSL 300 es). */
 export function volumetricCloudsFragmentGlsl(options: VolumetricCloudsShaderOptions = {}): string {
   const { marchSteps, lightSteps } = clampSteps(options);
-  return `#version 300 es
-// ${VOLUMETRIC_CLOUDS_SHADER_MARKER} fragment
-precision highp float;
-
-uniform mat4 u_invViewProj;
-uniform vec3 u_cameraPosition;
-uniform vec3 u_sunDirection;
-uniform vec3 u_sunColor;
-uniform vec3 u_skyZenith;
-uniform vec3 u_skyHorizon;
-uniform vec3 u_cloudTint;
-uniform vec4 u_wind;
-uniform vec4 u_cloudLayer;
-uniform vec4 u_cloudShape;
-uniform vec4 u_cloudPhase;
-uniform vec4 u_cloudMisc;
-
-in vec2 v_clip;
-layout(location=0) out vec4 o_color;
-
-const float A3D_CLD_PI = 3.141592653589793;
-const float A3D_CLD_PLANET_R = 6360000.0;
-
-${VOLUMETRIC_CLOUD_DENSITY_GLSL}
-${CLOUD_SUN_TRANSMITTANCE_GLSL}
-${MARCH_HELPERS(GLSL_DIALECT)}
-void main() {
-  vec4 farW = u_invViewProj * vec4(v_clip, 1.0, 1.0);
-  vec4 nearW = u_invViewProj * vec4(v_clip, 0.0, 1.0);
-  vec3 dir = normalize(farW.xyz / farW.w - nearW.xyz / nearW.w);
-  vec2 fragXY = gl_FragCoord.xy;
-  vec4 outColor;
-${marchBody(GLSL_DIALECT, marchSteps, lightSteps, options.lightShafts !== false, options.aerialHaze !== false)}
-  o_color = outColor;
-}
-`;
+  return VOLUMETRIC_CLOUDS_FRAGMENT_TEMPLATE(
+    VOLUMETRIC_CLOUDS_SHADER_MARKER,
+    VOLUMETRIC_CLOUD_DENSITY_GLSL,
+    CLOUD_SUN_TRANSMITTANCE_GLSL,
+    MARCH_HELPERS(GLSL_DIALECT),
+    marchBody(GLSL_DIALECT, marchSteps, lightSteps, options.lightShafts !== false, options.aerialHaze !== false)
+  );
 }
 
 /** Native WebGPU (WGSL) twin of `volumetricCloudsFragmentGlsl`. */

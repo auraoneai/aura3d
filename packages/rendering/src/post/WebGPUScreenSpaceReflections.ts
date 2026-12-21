@@ -1,11 +1,11 @@
 import type { SsrHistory, SsrReceivers } from "./SsrReceivers";
 import { RenderDeviceError } from "../RenderDevice";
 import { SSR_TRACE_UNIFORM_BYTES } from "./shaders/ssr.wgsl";
-import { resolveAdaptiveWebGPUSsrSteps } from "../renderer/webgpuSsrStepBudget";
+import { resolveAdaptiveWebGPUSsrSteps } from "../renderer/ssrStepBudget";
 
 // The step budget lives in a leaf module so the eager PostprocessExecution path can use it without pulling this
 // module (and its WGSL) out of the lazy post v2 chunk.
-export { resolveAdaptiveWebGPUSsrSteps, type WebGPUSsrAdaptiveStepInput } from "../renderer/webgpuSsrStepBudget";
+export { resolveAdaptiveWebGPUSsrSteps, type WebGPUSsrAdaptiveStepInput } from "../renderer/ssrStepBudget";
 export { WEBGPU_PRECHECK_ASSUMES_DEPTH_TEXTURES, webgpuNativeDepthPostStages } from "./WebGPUNativeDepthStages";
 
 /**
@@ -42,6 +42,7 @@ export interface WebGPUSsrOptions {
   readonly materialGuides?: boolean;
 }
 
+
 export interface WebGPUSsrTracePlan {
   readonly traceWidth: number;
   readonly traceHeight: number;
@@ -50,6 +51,7 @@ export interface WebGPUSsrTracePlan {
   readonly temporalReuse: boolean;
   readonly materialGuides: boolean;
 }
+
 
 /** Computes trace target dimensions, adaptive step budget, and temporal-reuse/guide flags for one WebGPU SSR frame. */
 export function resolveWebGPUSsrTracePlan(input: {

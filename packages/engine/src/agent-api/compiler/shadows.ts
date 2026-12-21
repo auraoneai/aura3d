@@ -12,7 +12,7 @@ import { resolveRendererSceneCategory } from "../rendererDiagnostics.js";
 import { createSpotShadowProjection, resolveShadowPcfTapTier, selectSpotShadowAtlasTier, type CollectedLight, type RendererShadowOptions, type ShadowPcfTapTier, type ShadowPcfTapTierDecision } from "@aura3d/rendering";
 import { collectPrd02Lights, prd02LightingOn, readLightingKillSwitches, resolveLightingTier, selectShadowedLights, type Prd02LightingKillSwitches } from "./lights.js";
 import type { LocalShadowAtlasConfig, RayTracedSunShadowConfig, VirtualShadowClipmapConfig } from "@aura3d/rendering/contracts";
-import type { AuraRayTracedShadowsSpec, AuraShadowAtlasSpec, AuraVirtualShadowMapsSpec } from "../nodes/virtualShadows.js";
+import type { AuraRayTracedShadowsSpec, AuraShadowAtlasSpec, AuraVirtualShadowMapsSpec } from "../packs/virtualShadows.js";
 
 /** PRD-02 flag path returns a RendererShadowOptions-shaped view of the
  *  resolved `ShadowSystemConfig` plus the config itself on `prd02Shadows`

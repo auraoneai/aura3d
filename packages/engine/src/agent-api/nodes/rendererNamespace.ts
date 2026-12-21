@@ -1,8 +1,8 @@
 import { renderer as baseRenderer } from "../rendererDiagnostics.js";
-import { rendererUpscaler } from "./upscalerAndDenoiser.js";
-import { rendererPathTrace } from "./frontierSystems.js";
-import { rendererResidency } from "./directingPack.js";
-import { rendererVirtualGeometry } from "./virtualGeometry.js";
+import { rendererUpscaler } from "../packs/upscalerAndDenoiser.js";
+import { rendererPathTrace } from "../packs/frontierSystems.js";
+import { rendererResidency } from "../packs/directingPack.js";
+import { rendererVirtualGeometry } from "../packs/virtualGeometry.js";
 
 export const renderer = {
   ...baseRenderer,

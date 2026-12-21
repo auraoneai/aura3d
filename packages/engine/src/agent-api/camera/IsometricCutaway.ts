@@ -9,6 +9,7 @@
  * Zero top-level side effects, zero stubs, zero Three.js.
  */
 
+import { wrapCutawayStandaloneGlsl as wrapStandaloneGlsl } from "@aura3d/rendering/engine-shaders";
 import type { AuraMaterialSpec, AuraVec3 } from "../nodes/types.js";
 
 export type CutawayUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4";
@@ -290,54 +291,6 @@ export class IsometricCutawayController {
   getState(): IsometricCutawayState | null {
     return this.lastState;
   }
-}
-
-function uniformTypeToGlsl(type: CutawayUniformType): string {
-  switch (type) {
-    case "f32": return "float";
-    case "i32": return "int";
-    case "u32": return "uint";
-    case "bool": return "bool";
-    case "vec2": return "vec2";
-    case "vec3": return "vec3";
-    case "vec4": return "vec4";
-  }
-}
-
-function wrapStandaloneGlsl(
-  glsl: { readonly vertex: string; readonly fragment: string },
-  uniforms: Readonly<Record<string, CutawayUniformSpec>>
-): { readonly vertex: string; readonly fragment: string } {
-  const decls = Object.entries(uniforms)
-    .map(([name, u]) => `uniform ${uniformTypeToGlsl(u.type)} ${name};`)
-    .join("\n");
-  return Object.freeze({
-    vertex: `#version 300 es
-precision highp float;
-precision highp int;
-in vec3 position;
-in vec3 normal;
-in vec2 uv;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${glsl.vertex}`,
-    fragment: `#version 300 es
-precision highp float;
-precision highp int;
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
-uniform mat3 normalMatrix;
-uniform vec3 cameraPosition;
-uniform float uTime;
-${decls}
-${glsl.fragment}`
-  });
 }
 
 const CUTAWAY_VERT_GLSL = /* glsl */ `

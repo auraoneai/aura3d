@@ -17,9 +17,9 @@ import type { AuraSkyCloudsOptions, AuraSkyNode, AuraSkySpec, AuraSkyStarsOption
 import { lights } from "./lights.js";
 import { material } from "./materialTslBridge.js";
 import { auraColorToHex } from "../color.js";
-import { createStylisedSkyNode, type AuraStylisedSkyOptions, type AuraStylisedSkyWeather } from "./stylisedSky.js";
+import { createStylisedSkyNode, type AuraStylisedSkyOptions, type AuraStylisedSkyWeather } from "../packs/stylisedSky.js";
 import { skyHillaire, type SkyHillaireOptions } from "../world/clouds.js";
-import { skyAurora, skyNebula } from "./frontierSystems.js";
+import { skyAurora, skyNebula } from "../packs/frontierSystems.js";
 
 export type { AuraStylisedSkyOptions, AuraStylisedSkyWeather, SkyHillaireOptions };
 

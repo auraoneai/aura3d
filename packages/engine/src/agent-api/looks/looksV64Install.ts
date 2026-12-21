@@ -1,5 +1,5 @@
-import { looksNprPreset, looksPixelArt3D } from "../nodes/vfxNprTextPack.js";
-import { looksEdinburghOrSunfall } from "../nodes/frontierSystems.js";
+import { looksNprPreset, looksPixelArt3D } from "../packs/vfxNprTextPack.js";
+import { looksEdinburghOrSunfall } from "../packs/frontierSystems.js";
 import { installLooksV64Extensions } from "./looksV64Bridge.js";
 
 export function registerLooksV64Extensions(): void {

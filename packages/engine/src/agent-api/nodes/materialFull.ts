@@ -9,14 +9,14 @@ import {
   material
 } from "./material.js";
 import { installMaterialExtensions } from "./materialTslBridge.js";
-import { materialNeuralPbr } from "./neuralPbr.js";
+import { materialNeuralPbr } from "../packs/neuralPbr.js";
 import {
   materialFurShells,
   materialHairKajiyaKay,
   materialRealisticEye,
   materialSubsurface,
   materialVelvet
-} from "./characterRealism.js";
+} from "../packs/characterRealism.js";
 import {
   materialBioluminescent,
   materialGemstone,
@@ -28,14 +28,14 @@ import {
   materialSoapBubble,
   materialStudy,
   materialWearLayer
-} from "./proceduralStudiesWave2.js";
+} from "../packs/proceduralStudiesWave2.js";
 import {
   materialBlueprintWireframe,
   materialDissolve,
   materialForceField
-} from "./vfxNprTextPack.js";
+} from "../packs/vfxNprTextPack.js";
 import { materialLedBillboard, materialParallaxRoom } from "../world/urbanSystems.js";
-import { materialChippedPaint } from "./frontierSystems.js";
+import { materialChippedPaint } from "../packs/frontierSystems.js";
 
 const MATERIAL_V64_EXTENSIONS = {
   neuralPBR: materialNeuralPbr,

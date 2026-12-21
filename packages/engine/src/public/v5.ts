@@ -18,7 +18,7 @@ export { createAuraApp, createGameApp, game, games, physics, preloadPhysics, sce
 export { createGame } from "./v5-internal.js";
 export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
 // 6.4.2 top-level leaf namespaces: the same leaf modules the root re-exports, so both entries share identity.
-export { splats } from "../agent-api/nodes/splats.js";
+export { splats } from "../agent-api/packs/splats.js";
 export { lod } from "../agent-api/nodes/lod.js";
 export { text } from "../agent-api/nodes/textGpu.js";
 export { time } from "../agent-api/nodes/timeNamespace.js";

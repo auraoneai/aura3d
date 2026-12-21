@@ -51,6 +51,9 @@ async function open(query: string): Promise<{ app: AuraApp; p: HarnessPipeline }
     scene: buildHarnessScene(def),
     qualityRebuild: { flags: ["camera", "camera.loop", "camera.interpolation"] }
   } as never);
+  // createAuraApp mounts a non-minimal scene through its lazy-boot facade (8bf5ddc769); the real
+  // C-22/C-23 camera and time controllers exist once the core runtime has mounted.
+  await app.ready();
   let clock = 0;
   const m = { app, p: mountHarnessPipeline(app, def, params, () => (clock += 1)) };
   mounted.push(m);

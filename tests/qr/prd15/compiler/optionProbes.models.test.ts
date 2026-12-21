@@ -25,6 +25,7 @@ import { defineAuraAssets } from "../../../../packages/engine/src/agent-api/node
 import { physics } from "../../../../packages/engine/src/agent-api/index";
 import type { RenderItem } from "@aura3d/rendering";
 import type { AuraAssetRef, AuraSceneSnapshot, ProductionRuntimeActorEntry } from "../../../../packages/engine/src/agent-api/nodes/types";
+import { lfsPointerFixtures, lfsSkipReason } from "../../../support/lfsFixtures";
 
 /** Rewrite the JSON chunk of a committed GLB (the BIN chunk is reused byte for byte). */
 function withGlbJson(glb: Uint8Array, edit: (json: Record<string, any>) => void): Uint8Array {
@@ -46,9 +47,15 @@ function withGlbJson(glb: Uint8Array, edit: (json: Record<string, any>) => void)
 }
 
 /** body + four wheels (materials bodyPaint / tyreRubber); the Khronos AnimatedMorphCube (two morph targets). */
-const car = new Uint8Array(readFileSync("tests/fixtures/gltf-multipart/body-and-four-wheels.glb"));
-const morphCube = new Uint8Array(readFileSync("fixtures/asset-corpus/animated-morph-cube.glb"));
-const FIXTURES: Record<string, Uint8Array> = {
+const CAR_PATH = "tests/fixtures/gltf-multipart/body-and-four-wheels.glb";
+const MORPH_CUBE_PATH = "fixtures/asset-corpus/animated-morph-cube.glb";
+/** Both GLBs are Git LFS objects; an unsmudged checkout holds pointer text, so the suites skip with the reason. */
+const LFS_POINTERS = lfsPointerFixtures([CAR_PATH, MORPH_CUBE_PATH]);
+const LFS_READY = LFS_POINTERS.length === 0;
+const lfsSuffix = LFS_READY ? "" : ` [skipped: ${lfsSkipReason(LFS_POINTERS)}]`;
+const car = new Uint8Array(readFileSync(CAR_PATH));
+const morphCube = new Uint8Array(readFileSync(MORPH_CUBE_PATH));
+const FIXTURES: Record<string, Uint8Array> = !LFS_READY ? {} : {
   car,
   "morph-cube": morphCube,
   // Derived in memory from the committed car: the body node gains an MSFT_lod chain whose
@@ -208,7 +215,7 @@ function observe(row: OptionCoverageRow, frame: ActorFrame, value: unknown): unk
 const rowsWith = (predicate: (row: OptionCoverageRow) => boolean) => OPTION_COVERAGE_ROWS.filter(predicate).map((row) => [`${row.builder}.${row.field}`, row] as const);
 const actorRows = rowsWith((row) => row.disposition === "runtime" && row.observation?.startsWith("actor.") === true);
 
-describe("typed option probes: loaded GLB actors", () => {
+describe.skipIf(!LFS_READY)(`typed option probes: loaded GLB actors${lfsSuffix}`, () => {
   it("covers model and instances.model", () => {
     expect(new Set(actorRows.map(([, row]) => row.builder))).toEqual(new Set(["model", "instances.model"]));
   });
@@ -250,7 +257,7 @@ describe("typed option probes: loaded GLB actors", () => {
   });
 });
 
-describe("typed option probes: instances.model options the runtime does not apply", () => {
+describe.skipIf(!LFS_READY)(`typed option probes: instances.model options the runtime does not apply${lfsSuffix}`, () => {
   it("reports no OPTION_IGNORED note for the instance options the runtime applies", async () => {
     const frame = await actorFrame("instances.model", "wind", true);
     expect(frame.ignored).toEqual([]);

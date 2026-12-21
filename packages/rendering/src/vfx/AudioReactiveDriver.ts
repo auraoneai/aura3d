@@ -39,7 +39,8 @@ export interface AudioMediaSourceLike {
   connect(destination: unknown): unknown;
 }
 
-export type AudioReactiveSource = AudioAnalyserNodeLike | AudioMediaSourceLike | "game-audio" | "offline";
+/** Input an {@link AudioReactiveAnalyzer} reads: an analyser node, a media source node, the game audio bus, or offline PCM. */
+export type AudioReactiveAnalyzerSource = AudioAnalyserNodeLike | AudioMediaSourceLike | "game-audio" | "offline";
 
 export interface AudioBeatEvent {
   readonly timestampSec: number;
@@ -52,9 +53,10 @@ export interface AudioBeatEvent {
   readonly bands: Readonly<Record<AudioBandName, number>>;
 }
 
-export interface AudioReactiveOptions {
+/** Options for {@link AudioReactiveAnalyzer}. */
+export interface AudioReactiveAnalyzerOptions {
   /** Web Audio `AnalyserNode`, `MediaElementAudioSourceNode`, `"game-audio"`, or `"offline"` (default `"offline"`). */
-  readonly source?: AudioReactiveSource;
+  readonly source?: AudioReactiveAnalyzerSource;
   /** Active frequency bands to monitor & expose (default all four: `sub`, `bass`, `mid`, `high`). */
   readonly bands?: readonly AudioBandName[];
   /** FFT size (power of 2 in `[64, 8192]`, default `1024`). */
@@ -233,7 +235,7 @@ export class AudioReactiveAnalyzer {
   private estimatedBpm = 0;
   private hasPreviousSpectrum = false;
 
-  constructor(options: AudioReactiveOptions = {}) {
+  constructor(options: AudioReactiveAnalyzerOptions = {}) {
     const requestedBands = options.bands ?? AUDIO_BAND_NAMES;
     if (!Array.isArray(requestedBands) || requestedBands.length === 0) {
       throw new RangeError("AudioReactiveAnalyzer: bands must be a non-empty array.");

@@ -73,8 +73,6 @@ export const BLOOM_MAX_INTENSITY = 4;
 
 const COLOR_GRADE_PASS_THROUGH = ["temperature", "tint", "vibrance", "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"] as const;
 
-import { effects } from "../nodes/effects.composite.js";
-import { shadows } from "./shadows.js";
 
 /**
  * `effects.bloom` options: the node fields plus the v2 bright-pass `knee`
@@ -254,8 +252,10 @@ export const postEffectBuilders = {
       ...(options.clampLuminance !== undefined ? { clampLuminance: options.clampLuminance } : {})
     });
   },
+  // Calls this object's own `bloom` (the same function `effects.bloom` resolves to) so this module
+  // does not import the composite `effects` namespace that spreads it (no-cycles).
   neonBloom: (options: BloomBuilderOptions = {}) =>
-    effects.bloom({
+    postEffectBuilders.bloom({
       ...options,
       intensity: options.intensity ?? 0.72,
       color: options.color ?? "#ff42c8",

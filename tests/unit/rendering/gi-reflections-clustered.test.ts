@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { PointLight } from "@aura3d/scene";
 import { collectLight } from "../../../packages/rendering/src/LightCollector";
 import { clusterDepthSlice01, createClusteredForwardLighting } from "../../../packages/rendering/src/ClusteredForwardLighting";
-import { lightingClustered } from "../../../packages/engine/src/agent-api/nodes/nextGenLighting";
+import { lightingClustered } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
 import { lighting } from "../../../packages/engine/src/agent-api/nodes/lighting";
 import { resolveSceneClusteredLighting } from "../../../packages/engine/src/agent-api/compiler/sceneLighting";
 import { lowerEffectNode } from "../../../packages/engine/src/production-runtime/effects/EffectNodeLowering";

@@ -46,7 +46,7 @@ import {
   type AuraFoliageRustleNode,
   type AuraWorldLivingTreeNode
 } from "../world/livingWorlds.js";
-import type { AuraDemTerrainSpec } from "../nodes/directingPack.js";
+import type { AuraDemTerrainSpec } from "../packs/directingPack.js";
 import {
   INTERACTIVE_GRASS_FRAGMENT_GLSL,
   INTERACTIVE_GRASS_FRAGMENT_WGSL,

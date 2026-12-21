@@ -26,6 +26,7 @@ import { lodMarkerOf, type AuraLodRootSpec } from "../lodMarkers.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { createProductionPrimitiveGeometry } from "../compiler/primitives.js";
 import { applyOwnedQueryGeometryUpdate, getNormalizedGeometryPositions, runtimeOwnedQueryBuffers, runtimeQueryGeometry } from "./runtimeQueryGeometry.js";
+import { registerRuntimeNodeQueryProvider } from "../runtimeNodeQuerySeam.js";
 import { registerParentedWorldPoseProvider, type RuntimeNodeParentedWorldPose, type RuntimeNodeParentedWorldPoseWrite } from "./parentedWorldPose.js";
 
 export { runtimeNodeParentedWorldPose, setRuntimeNodeParentedWorldPose } from "./parentedWorldPose.js";
@@ -1618,6 +1619,12 @@ export function runtimeNodeQueryState(handle: AuraRuntimeNodeHandle): {
     morphTargets: snapshot.morphTargets ?? {}
   };
 }
+
+registerRuntimeNodeQueryProvider({
+  effectiveVisibility: runtimeNodeEffectiveVisibility,
+  worldMatrix: (handle) => runtimeNodeQueryState(handle)?.worldMatrix,
+  handleForSceneNode: runtimeNodeHandleForSceneNode
+});
 
 /** Build a CPU query snapshot without changing the spec submitted to rendering. */
 function queryGeometryForUpdate(node: MutableAuraRuntimeSceneNode): AuraCustomGeometrySpec | undefined {

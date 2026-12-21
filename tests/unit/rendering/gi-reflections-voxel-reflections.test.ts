@@ -16,8 +16,8 @@ import { generateProgramImpl } from "../../../packages/rendering/src/program/Pro
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { VOXEL_REFLECTION_GLSL } from "../../../packages/rendering/src/shaders/advanced-lighting/voxel-reflections";
-import { effectsVoxelReflections, lightingRadianceCache } from "../../../packages/engine/src/agent-api/nodes/nextGenLighting";
-import { effectsGlobalIllumination } from "../../../packages/engine/src/agent-api/nodes/stylizedAndLighting";
+import { effectsVoxelReflections, lightingRadianceCache } from "../../../packages/engine/src/agent-api/packs/nextGenLighting";
+import { effectsGlobalIllumination } from "../../../packages/engine/src/agent-api/packs/stylizedAndLighting";
 import { createSceneLightingDriver } from "../../../packages/engine/src/agent-api/compiler/sceneLightingDriver";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, type AdvancedLightingPrepareFrame } from "../../../packages/engine/src/agent-api/compiler/advancedLightingBridge";
 import { sceneLightingDriverNeeded, voxelReflectionNodes } from "../../../packages/engine/src/agent-api/compiler/sceneLighting";

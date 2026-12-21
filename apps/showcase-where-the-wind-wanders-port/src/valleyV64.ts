@@ -117,7 +117,8 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
   const pathFlowers = world.flowerMeadow({
     id: "valley-path-flower-meadow",
     name: "valley-path-flower-meadow",
-    // The meadow budget floor is 1024 (one instance per 32x32 tile); Low already trims grass and understory.
+    // FlowerMeadowField needs at least one instance per tile of its 32×32 grid (budget >= 1024); 512 threw a
+    // RangeError on the Low tier and aborted the whole valley build.
     budget: 1024,
     species: 5,
     worldExtent: 26,

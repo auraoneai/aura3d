@@ -60,15 +60,15 @@ import {
   wetCarPaint,
   wetPavement,
   wiperGlass
-} from "./wetUrbanMaterials.js";
-import type { materialNeuralPbr } from "./neuralPbr.js";
+} from "../packs/wetUrbanMaterials.js";
+import type { materialNeuralPbr } from "../packs/neuralPbr.js";
 import type {
   materialFurShells,
   materialHairKajiyaKay,
   materialRealisticEye,
   materialSubsurface,
   materialVelvet
-} from "./characterRealism.js";
+} from "../packs/characterRealism.js";
 import type {
   materialBioluminescent,
   materialGemstone,
@@ -80,14 +80,14 @@ import type {
   materialSoapBubble,
   materialStudy,
   materialWearLayer
-} from "./proceduralStudiesWave2.js";
+} from "../packs/proceduralStudiesWave2.js";
 import type {
   materialBlueprintWireframe,
   materialDissolve,
   materialForceField
-} from "./vfxNprTextPack.js";
+} from "../packs/vfxNprTextPack.js";
 import type { materialLedBillboard, materialParallaxRoom } from "../world/urbanSystems.js";
-import type { materialChippedPaint } from "./frontierSystems.js";
+import type { materialChippedPaint } from "../packs/frontierSystems.js";
 
 export interface AuraMaterialV64Extensions {
   /** Aura3D 6.4.2 — AF-NTC neural PBR compressed material with hardware-anisotropic latent decode. */
