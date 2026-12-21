@@ -1,10 +1,10 @@
 /**
- * `shadows.rayTraced`, second pass: casters that used to fall back to the screen-space march. Skinned characters are
- * skinned on the CPU into a BVH proxy refitted every pose change; instanced crowds are TLAS instances of one BLAS;
- * meshes over `maxTriangles` are traced as a decimated LOD; alpha-tested casters cut their traced shadow by the
- * base-color map. Budgets are median frame times at 1280x720, device pixel ratio 1, on an Apple M-series GPU.
+ * `shadows.rayTraced`: casters that used to fall back to the screen-space march. Skinned characters are skinned on the
+ * CPU into their BLAS, refitted every pose change; instanced crowds are TLAS instances of one BLAS; meshes over
+ * `maxTriangles` are traced at a BVH LOD; alpha-tested casters cut their traced shadow by the base-color map, vertex
+ * alpha and billboard masks (atlas filled on the GPU); points, sprites and lines trace as sun-facing quads. Budgets are median frame times at 1280x720, device pixel ratio 1, on an Apple M-series GPU.
  */
-import { camera, character, instances, lights, material, model, primitives, scene, shadows, texture } from "@aura3d/engine";
+import { camera, character, geometry, instances, lines, lights, material, model, points, primitives, scene, shadows, sprites, texture } from "@aura3d/engine";
 import type { AuraApp } from "@aura3d/engine";
 import type { VerifyCase } from "../caseTypes";
 
@@ -52,7 +52,7 @@ export const RAY_TRACED_2_CASES: readonly VerifyCase[] = [
       "The character's shadow on the floor shows two separate legs and swinging arms matching the walk pose of the captured frame (not a static T-pose or rest-pose silhouette, not a box).",
       "Across two captures 0.5 s apart the leg shadows have visibly changed position along with the legs.",
       "The shadow is attached at both feet (no gap between sole and shadow).",
-      "__AURA3D_VERIFY__.probe.excluded is 0, probe.refitted >= 1 on most frames (or probe.blasRebuilt true), and no console line RAY_TRACED_SHADOWS_PARTIAL mentions \"deformed\"."
+      "__AURA3D_VERIFY__.probe.excluded is 0, probe.refitted >= 1 on most frames (or probe.blasRebuilt true), and no console line contains RAY_TRACED_SHADOWS_PARTIAL."
     ],
     probe: rayTracedDiagnostics
   },
@@ -78,7 +78,7 @@ export const RAY_TRACED_2_CASES: readonly VerifyCase[] = [
     criteria: [
       "Every visible trunk casts a shadow pointing the same way; trunks shadow their neighbours where the geometry implies it.",
       "No region of the field has trunks without shadows (all instances are traced, none left to the screen-space march).",
-      "__AURA3D_VERIFY__.probe.instances is 10000, probe.blas is 1 (plus the floor: 2), probe.excluded is 0, probe.rebuilt is false at the end (static).",
+      "__AURA3D_VERIFY__.probe.instances is 10001 (10 000 trees + floor), probe.blas is 2, probe.excluded is 0, probe.rebuilt is false at the end (static).",
       "Median frame time within budget on both backends."
     ],
     probe: rayTracedDiagnostics
@@ -98,7 +98,7 @@ export const RAY_TRACED_2_CASES: readonly VerifyCase[] = [
     criteria: [
       "The ball casts a round, detached shadow (a faceted outline at most a few pixels off a circle is acceptable); the post casts its own thin shadow.",
       "Neither caster is missing its shadow and there is no screen-space-march-only darkening (contact-only shading) under the ball.",
-      "__AURA3D_VERIFY__.probe.triangles <= 8000, probe.excluded is 0, probe.approximated >= 1, and the console shows one RAY_TRACED_SHADOWS_APPROXIMATED line naming dense-ball with reason lod."
+      "__AURA3D_VERIFY__.probe.triangles <= 8000, probe.excluded is 0, probe.lod is 1 (dense-ball at its BVH LOD), and no console line contains RAY_TRACED_SHADOWS_PARTIAL."
     ],
     probe: rayTracedDiagnostics
   },
@@ -147,6 +147,60 @@ export const RAY_TRACED_2_CASES: readonly VerifyCase[] = [
       "The moving box's shadow stays attached to its base in every captured frame (no lag of more than ~2 px behind the box).",
       "The column's shadow is unchanged while the box moves.",
       "__AURA3D_VERIFY__.probe.blasRebuilt is false and probe.rebuilt is true at the end (TLAS updated, BLASes kept)."
+    ],
+    probe: rayTracedDiagnostics
+  },
+  {
+    id: "rt-points-lines-sprites",
+    title: "Ray-traced shadows of points, a world-width line, a dashed line and an alpha-tested sprite",
+    build: () => {
+      const cloud: [number, number, number][] = [];
+      for (let i = 0; i < 64; i += 1) cloud.push([-3 + (i % 8) * 0.25, 1.6 + Math.floor(i / 8) * 0.08, -1 + Math.floor(i / 8) * 0.25]);
+      return scene()
+        .camera(camera.perspective({ position: [0, 6, 6], target: [0, 0.5, 0], fov: 45 }))
+        .add(lights.ambient({ intensity: 0.2 }))
+        .add(sun([1, 10, 2]))
+        .add(floor())
+        .add(points({ name: "cloud", positions: cloud, size: 0.12, sizeAttenuation: true, castShadow: true }))
+        .add(lines.fat({ name: "cable", points: [[-0.5, 1.2, -1.5], [2.5, 1.2, 1.5]], width: 0.12, worldUnits: true }))
+        .add(lines.fat({ name: "dashed", points: [[-2.5, 1, 1.8], [2.5, 1, 1.8]], width: 0.1, worldUnits: true, dashed: true, dashSize: 0.3, gapSize: 0.3 }))
+        .add(sprites.sprite({ name: "leaf-sprite", map: leafTexture() as never, alphaTest: 0.5, castShadow: true, position: [2.6, 1.6, -1], scale: 1.2 }))
+        .add(shadows.rayTraced({ sunAngularRadius: 0 }));
+    },
+    frameBudgetMs: { webgl2: 10, webgpu: 9 },
+    criteria: [
+      "The 8 x 8 point cloud casts 64 separate small square dots on the floor (about the points' on-screen size), in an 8 x 8 grid.",
+      "The cable casts one continuous diagonal strip about as wide as the cable looks on screen.",
+      "The dashed line casts a dashed strip whose dashes and gaps line up with the drawn dashes (about 8 dashes).",
+      "The sprite casts a leaf-shaped shadow with four round lit holes (not a square).",
+      "__AURA3D_VERIFY__.probe.excluded is 0 and probe.alphaInstances >= 2 (dashed line and sprite); no console line contains RAY_TRACED_SHADOWS_PARTIAL."
+    ],
+    probe: rayTracedDiagnostics
+  },
+  {
+    id: "rt-vertex-alpha-fade",
+    title: "Ray-traced shadow of an alpha-tested panel cut by its vertex-colour alpha",
+    build: () => scene()
+      .camera(camera.perspective({ position: [0, 5, 4.5], target: [0, 0.5, 0], fov: 45 }))
+      .add(lights.ambient({ intensity: 0.25 }))
+      .add(sun([0.5, 10, 0.5]))
+      .add(floor())
+      // A horizontal 3 x 2 panel; vertex alpha 0 on its left edge (x = -1.5), 1 on its right edge (x = 1.5).
+      .add(geometry.custom(geometry.define({
+        positions: [[-1.5, 0, -1], [1.5, 0, -1], [1.5, 0, 1], [-1.5, 0, 1]],
+        normals: [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]],
+        colors: new Float32Array([1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]),
+        indices: [0, 2, 1, 0, 3, 2]
+      }), {
+        name: "fade-panel", position: [0, 1.4, 0], castShadow: true,
+        material: material.pbr({ color: "#8fb0ff", alphaMode: "mask", alphaCutoff: 0.5, vertexColors: "on", side: "double" })
+      }))
+      .add(shadows.rayTraced({ sunAngularRadius: 0 })),
+    frameBudgetMs: { webgl2: 8, webgpu: 8 },
+    criteria: [
+      "The panel renders only its right half (x >= 0, where the interpolated vertex alpha is >= 0.5); the left half is cut away along the panel's middle.",
+      "The floor shadow is exactly that remaining half: a rectangle half the panel's width, with a straight edge at the cut, not the full panel.",
+      "WebGL2 and WebGPU match; __AURA3D_VERIFY__.probe.alphaInstances is 1 and probe.excluded is 0."
     ],
     probe: rayTracedDiagnostics
   }

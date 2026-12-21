@@ -485,7 +485,7 @@ export class ContactShadowPass extends BaseRenderPass {
   private executeTrace(device: RenderDevice, trace: ContactTraceInput, depthTex: Texture, viewProjection: Mat4, invViewProjection: Mat4,
     sun: [number, number, number], depthMode: [number, number], steps: number, w: number, h: number): void {
     if (![trace.sunAngularRadius, trace.normalBias, trace.maxRayDistance, trace.samples, trace.frameIndex, trace.temporalAlpha].every(Number.isFinite)
-      || [trace.scene.nodes, trace.scene.triangles, trace.scene.instances, trace.scene.uvs, trace.scene.alphaAtlas].some((texture) => texture.disposed)) {
+      || [trace.scene.nodes, trace.scene.triangles, trace.scene.instances, trace.scene.surfaces, trace.scene.alphaAtlas].some((texture) => texture.disposed)) {
       throw new RenderDeviceError("Ray-traced contact shadow inputs must be finite and live", "CONTACT_SHADOW_INPUT_INVALID");
     }
     const previous = this.mask!;
@@ -515,7 +515,7 @@ export class ContactShadowPass extends BaseRenderPass {
         ["u_prd02RtTriangles", new TextureBinding({ name: "u_prd02RtTriangles", texture: trace.scene.triangles, sampler: nearest })],
         ["u_prd02RtHistory", new TextureBinding({ name: "u_prd02RtHistory", texture: previous.colorTexture, sampler: nearest })],
         ["u_prd02RtInstances", new TextureBinding({ name: "u_prd02RtInstances", texture: trace.scene.instances, sampler: nearest })],
-        ["u_prd02RtUvs", new TextureBinding({ name: "u_prd02RtUvs", texture: trace.scene.uvs, sampler: nearest })],
+        ["u_prd02RtUvs", new TextureBinding({ name: "u_prd02RtUvs", texture: trace.scene.surfaces, sampler: nearest })],
         ["u_prd02RtAlphaAtlas", new TextureBinding({ name: "u_prd02RtAlphaAtlas", texture: trace.scene.alphaAtlas, sampler: nearest })],
         ["u_prd02ContactInvViewProj", invViewProjection],
         ["u_prd02ContactViewProj", viewProjection],

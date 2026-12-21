@@ -241,8 +241,8 @@ export interface AuraRayTracedShadowsOptions extends RayTracedShadowOptions {
   readonly samples?: number;
   /**
    * Distinct traced triangles in `[1, 4194304]` (default `1048576`), summed over the bottom-level trees (an instanced
-   * mesh counts once). Meshes over the budget are traced as a decimated LOD sharing it proportionally
-   * (`RAY_TRACED_SHADOWS_APPROXIMATED: lod`); only a mesh still over it at the coarsest LOD is left to the march.
+   * mesh counts once). Past it every static mesh is built at its proportional share (the BVH LOD, down to each mesh's
+   * convex hull); no caster is dropped for the budget.
    */
   readonly maxTriangles?: number;
   /** Keep (`false`) or skip (`true`, default) the sun's shadow map; kept, the two visibilities multiply. */
@@ -440,19 +440,21 @@ export class AuraRayTracedShadowBuilder extends AuraNodeBuilder<AuraEffectNode> 
  * `instanceTransforms` copy an instance of it, a top-level tree over the instances rebuilt only when a caster moves).
  * The BVH lives in float data textures, so WebGL2 and WebGPU run the same trace.
  *
- * - Skinned and morphed casters are skinned / morphed on the CPU into a proxy (decimated so all of them together stay
- *   within 65 536 triangles) and their tree is refitted whenever the pose changes.
- * - Casters whose vertex stream is GPU-only (a borrowed WebGL buffer) are read back from the GPU every 30 frames; a
- *   device without buffer readback traces the stream's bounds box.
- * - Alpha-tested and alpha-hashed casters cut their traced shadow by their base-color map alpha (with its UV transform
- *   and wrap), base alpha and per-instance alpha.
- * - Meshes over `maxTriangles` are traced as a decimated LOD.
+ * - Skinned and morphed casters are skinned / morphed on the CPU into their tree (all deformed casters and point /
+ *   sprite / line casters together within 65 536 triangles) and refitted whenever the pose changes.
+ * - Borrowed WebGL vertex streams (the only GPU-only vertex data; WebGPU geometry always keeps its CPU bytes) are read
+ *   back synchronously every traced frame, so the traced geometry is exact from the first frame.
+ * - Points, sprites and lines cast sun-facing quads of their on-screen size (points and sprites need `castShadow`).
+ * - Alpha-tested and alpha-hashed casters cut their traced shadow exactly as the forward pass cuts the surface: base
+ *   alpha, per-instance and per-vertex colour alpha, the base-colour map (with its UV transform, wrap and environment
+ *   mapping, using the shadow ray as the view ray) and billboard masks; round points and dashed lines keep their shape.
+ *   Maps are drawn into an alpha atlas on the GPU, so image, video and compressed maps work.
+ * - Meshes over `maxTriangles` are traced at a BVH LOD (vertex clustering down to the mesh's convex hull);
+ *   `diagnostics().contactShadows.rayTraced.lod` counts them.
  *
- * Approximations (LOD, bounds box, alpha without a readable map) are reported once as
- * `RAY_TRACED_SHADOWS_APPROXIMATED`. Only casters with no triangle surface (points, screen-space lines, sprites), a
- * skinned caster without readable joint / weight streams, or a mesh over budget even at its coarsest LOD are covered by
- * the screen-space march and reported as `RAY_TRACED_SHADOWS_PARTIAL`. The visibility feeds the sun's direct light in
- * forward shading; with `replaceShadowMap` (default) the sun's shadow map is not rendered. Low tier keeps the effect at
+ * Casters the screen-space march covers instead are reported once as `RAY_TRACED_SHADOWS_PARTIAL`; each reason is a
+ * case with nothing to intersect or a device texture limit (`RayTracedExclusion`). The visibility feeds the sun's direct
+ * light in forward shading; with `replaceShadowMap` (default) the sun's shadow map is not rendered. Low tier keeps the effect at
  * one ray per pixel. The edge-mask and SVGF options configure the CPU `createSystem()` helper; the GPU pass accumulates
  * temporally with `svgfAlpha`.
  */

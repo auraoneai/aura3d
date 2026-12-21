@@ -32,6 +32,11 @@ export interface AuraPointsOptions {
   readonly alphaTest?: number;
   /** Enable alpha blending without depth writes (three's `transparent`). */
   readonly transparent?: boolean;
+  /**
+   * Cast shadows (three's `Object3D.castShadow`; default false, like three's Points). With `shadows.rayTraced` each point
+   * casts a sun-facing square of its on-screen size, cut by `map`, `alphaMap`, `alphaTest` and vertex colour alpha.
+   */
+  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly name?: string;
   readonly visible?: boolean;
@@ -93,6 +98,7 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
     alphaMap: options.alphaMap,
     alphaTest: options.alphaTest,
     transparent: options.transparent,
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     material: options.material,
     visible: options.visible,
     runtime: options.runtime,

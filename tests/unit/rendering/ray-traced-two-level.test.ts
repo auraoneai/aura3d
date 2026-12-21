@@ -16,10 +16,10 @@ import { Texture } from "../../../packages/rendering/src/Texture";
 import { Sampler } from "../../../packages/rendering/src/Sampler";
 import type { RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import {
-  RT_DEFORMED_TRIANGLE_BUDGET, RT_STACK_SIZE, bruteForceAnyHit, buildSunShadowBvh, collectTraceTriangles, invertAffine, lodTargets,
+  RT_DYNAMIC_TRIANGLE_BUDGET, RT_STACK_SIZE, rayTracedCapacity, bruteForceAnyHit, buildSunShadowBvh, collectTraceTriangles, invertAffine, lodTargets,
   refitSunShadowBvh, releaseSunShadowScene, sunShadowSceneFor, traceSunShadowBvh, traceSunShadowScene, warnRayTracedPartialOnce
 } from "../../../packages/rendering/src/shadows/RayTracedSunShadows";
-import { decimateMesh, deformMesh, readCasterMesh, RT_BORROWED_REFRESH_FRAMES } from "../../../packages/rendering/src/shadows/RayTracedGeometry";
+import { convexHullCorners, decimateMesh, deformMesh, readCasterMesh } from "../../../packages/rendering/src/shadows/RayTracedGeometry";
 import { alphaUv, packAlphaAtlas, sampleAlphaAtlas, traceAlphaMaterial } from "../../../packages/rendering/src/shadows/RayTracedAlpha";
 
 function rng(seed: number): () => number {
@@ -150,14 +150,15 @@ describe("two-level BVH: TLAS over BLAS", () => {
     expect(scene.excluded).toEqual([]);
     expect(scene.triangleCount).toBeLessThanOrEqual(5000);
     expect(scene.triangleCount).toBeGreaterThan(1000);
-    expect(scene.approximated).toEqual([{ label: "dense", reason: "lod" }]);
+    expect(scene.lod).toEqual([{ label: "dense", triangles: expect.any(Number), fullTriangles: 20_000 }]);
     // The LOD still blocks a vertical ray through the sheet's interior and the small cube is intact.
     expect(traceSunShadowScene(scene.packed, [0.3, 0, 0.3], [0, 1, 0], 100)).toBe(true);
     expect(traceSunShadowScene(scene.packed, [5, -1, 0], [0, 1, 0], 100)).toBe(true);
     expect(traceSunShadowScene(scene.packed, [3, 0, 3], [0, 1, 0], 100)).toBe(false);
+    // LOD is the BVH design, not a degradation: nothing is warned.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    warnRayTracedPartialOnce(scene.excluded, scene.approximated);
-    expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).toContain("RAY_TRACED_SHADOWS_APPROXIMATED: lod (1: dense)");
+    warnRayTracedPartialOnce(scene.excluded);
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
     releaseSunShadowScene(device);
   });
@@ -264,7 +265,7 @@ describe("skinned and morphed casters: CPU deformation and BLAS refit", () => {
     expect(out[3 * 3 + 2]).toBe(0.5);
   });
 
-  it("shares RT_DEFORMED_TRIANGLE_BUDGET among deformed casters with a per-caster LOD", () => {
+  it("shares RT_DYNAMIC_TRIANGLE_BUDGET among deformed casters with a per-caster LOD", () => {
     const geometry = skinnedRibbon(2000); // 4000 triangles
     const palette = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const items = Array.from({ length: 24 }, (_, i): RenderItem => ({ label: `npc${i}`, geometry, material: new UnlitMaterial(), modelMatrix: translation(i * 2, 0, 0), skinning: { jointCount: 2, matrices: palette } }));
@@ -272,8 +273,8 @@ describe("skinned and morphed casters: CPU deformation and BLAS refit", () => {
     const scene = sunShadowSceneFor(device, items, 1e6);
     expect(scene.excluded).toEqual([]);
     expect(scene.instanceCount).toBe(24);
-    expect(scene.triangleCount).toBeLessThanOrEqual(RT_DEFORMED_TRIANGLE_BUDGET);
-    expect(scene.approximated.filter((entry) => entry.reason === "deformed-lod")).toHaveLength(24);
+    expect(scene.triangleCount).toBeLessThanOrEqual(RT_DYNAMIC_TRIANGLE_BUDGET);
+    expect(scene.lod).toHaveLength(24);
     for (let i = 0; i < 24; i += 1) expect(traceSunShadowScene(scene.packed, [i * 2, 1, -1], [0, 0, 1], 5)).toBe(true);
     releaseSunShadowScene(device);
   });
@@ -294,33 +295,38 @@ describe("borrowed GPU-only vertex streams", () => {
     return { label: "gpu-mesh", geometry, material: new UnlitMaterial(), modelMatrix: translation(0, 1, 0) };
   }
 
-  it("reads the stream back with device.readBuffer and traces its real triangles", () => {
+  it("reads the stream back with device.readBuffer on the first traced frame and every frame after", () => {
     const device = new MockRenderDevice();
     const triangle = new Float32Array([-1, 0, -1, 1, 0, -1, 0, 0, 1]);
     const item = borrowedItem(device, triangle);
+    device.beginFrame(8, 8);
     const scene = sunShadowSceneFor(device, [item], 1e6, 0);
     expect(scene.excluded).toEqual([]);
-    expect(scene.approximated).toEqual([]);
+    expect(scene.lod).toEqual([]);
     expect(scene.triangleCount).toBe(1);
     expect(traceSunShadowScene(scene.packed, [0, 0, 0], [0, 1, 0], 10)).toBe(true);
     expect(traceSunShadowScene(scene.packed, [0.9, 0, 0.9], [0, 1, 0], 10)).toBe(false);
-    // Readback is throttled; within the refresh window the cached bytes serve.
+    // The caller rewrites its GL buffer without telling the engine: the next frame traces the new triangle.
     const read = vi.spyOn(device, "readBuffer");
-    sunShadowSceneFor(device, [item], 1e6, RT_BORROWED_REFRESH_FRAMES - 1);
-    expect(read).not.toHaveBeenCalled();
-    sunShadowSceneFor(device, [item], 1e6, RT_BORROWED_REFRESH_FRAMES);
+    device.updateBuffer((item.geometry.vertexBuffer as unknown as { uploadedBuffer: never }).uploadedBuffer, 0, new Float32Array([2, 0, -1, 4, 0, -1, 3, 0, 1]));
+    const next = sunShadowSceneFor(device, [item], 1e6, 1);
     expect(read).toHaveBeenCalledTimes(1);
+    expect(traceSunShadowScene(next.packed, [0, 0, 0], [0, 1, 0], 10)).toBe(false);
+    expect(traceSunShadowScene(next.packed, [3, 0, 0], [0, 1, 0], 10)).toBe(true);
+    // Unchanged bytes keep the BLAS (same readback hash, same revision).
+    expect(sunShadowSceneFor(device, [item], 1e6, 2).blasRebuilt).toBe(false);
+    device.endFrame();
     releaseSunShadowScene(device);
   });
 
-  it("without readback, traces the stream's bounds box and reports bounds-proxy", () => {
+  it("borrowed streams exist on WebGL2 only (VertexBuffer refuses others), and an unreadable one is reported, never boxed", () => {
+    expect(() => new VertexBuffer(VertexFormat.P3, 3, 0, { device: new MockRenderDevice(), handle: {} as WebGLBuffer, generation: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }))
+      .toThrow("Borrowing requires a WebGL2 device");
     const item = borrowedItem({}, new Float32Array([-1, 0, -1, 1, 0, -1, 0, 0, 1]));
     const device = {};
     const scene = sunShadowSceneFor(device, [item], 1e6);
-    expect(scene.excluded).toEqual([]);
-    expect(scene.approximated).toEqual([{ label: "gpu-mesh", reason: "bounds-proxy" }]);
-    expect(scene.triangleCount).toBe(12);
-    expect(traceSunShadowScene(scene.packed, [0.9, 0, 0.9], [0, 1, 0], 10)).toBe(true);
+    expect(scene.excluded).toEqual([{ label: "gpu-mesh", reason: "unreadable" }]);
+    expect(scene.triangleCount).toBe(0);
     releaseSunShadowScene(device);
   });
 });
@@ -337,7 +343,7 @@ describe("alpha-tested and alpha-hashed leaves", () => {
     expect(material.mode).toBe(1);
     expect(material.cutoff).toBe(0.5);
     expect(material.uvSet).toBe(0);
-    expect(material.texture).not.toBeNull();
+    expect(material.primary!.map.texture).not.toBeNull();
     expect(traceAlphaMaterial(caster("opaque", 0))).toBeNull();
     expect(alphaUv({ offset: [0.25, 0], scale: [2, 1], rotation: 0, linear: [0, 0, 0, 0] }, 0.5, 0.5)).toEqual([1.25, 0.5]);
     expect(alphaUv({ offset: [0, 0], scale: [1, 1], rotation: 0, linear: [1, 0, 0, 0] }, 0.25, 0.5)).toEqual([0.5, 0.5]);
@@ -358,7 +364,7 @@ describe("alpha-tested and alpha-hashed leaves", () => {
     const material = new TexturedPBRMaterial({ baseColorTexture: halfMap(), baseColorSampler: new Sampler({ addressU: "repeat", addressV: "repeat" }) });
     material.setParameter("u_alphaCutoff", 0.5);
     const item: RenderItem = { label: "leaf", geometry: quadWithUv(), material, modelMatrix: translation(0, 1, 0) };
-    expect(traceAlphaMaterial(item)!.wrap).toEqual([0, 0]);
+    expect(traceAlphaMaterial(item)!.primary!.wrap).toEqual([0, 0]);
     (item.material as TexturedPBRMaterial).setParameter("u_baseColorTextureOffset", [0.5, 0]);
     const device = {};
     const scene = sunShadowSceneFor(device, [item], 1e6);
@@ -410,13 +416,45 @@ describe("alpha-tested and alpha-hashed leaves", () => {
 });
 
 describe("exclusions left", () => {
-  it("only surfaces without triangles and unreadable skin streams remain excluded", () => {
-    const points: RenderItem = { label: "pts", geometry: Geometry.points([[0, 0, 0]]), material: new UnlitMaterial(), castShadow: true };
+  it("only geometry the forward pass cannot draw is excluded (skinned without joints / weights)", () => {
     const noJoints = caster("nojoints", 0, { skinning: { jointCount: 1, matrices: new Float32Array(16) } as never });
     const device = {};
-    const scene = sunShadowSceneFor(device, [points, noJoints], 1e6);
-    expect(scene.excluded).toEqual([{ label: "pts", reason: "not-triangles" }, { label: "nojoints", reason: "deformed" }]);
+    const scene = sunShadowSceneFor(device, [noJoints], 1e6);
+    expect(scene.excluded).toEqual([{ label: "nojoints", reason: "not-drawable" }]);
     releaseSunShadowScene(device);
+  });
+
+  it("device capacity: instances and alpha maps are bounded by the 2D texture limit, with the numbers", () => {
+    expect(rayTracedCapacity(8192)).toEqual({ rows: 8192, triangles: 5_592_405, instances: 4_194_296, alphaMaps: 65_536 });
+    expect(rayTracedCapacity(16384).instances).toBe(8_388_600);
+    // At a forced 2048-row limit the instance texture holds 1 048 568 instances; one more caster copy is reported.
+    const transforms = new Float32Array(1_048_569 * 16);
+    for (let i = 0; i < 1_048_569; i += 1) transforms[i * 16] = transforms[i * 16 + 5] = transforms[i * 16 + 10] = transforms[i * 16 + 15] = 1;
+    const crowd = caster("crowd", 0, { instanceTransforms: transforms });
+    const device = {};
+    const scene = sunShadowSceneFor(device, [crowd], 1e6, 0, { textureRows: 2048 });
+    expect(scene.excluded).toEqual([{ label: "crowd", reason: "too-many-instances" }]);
+    releaseSunShadowScene(device);
+  });
+
+  it("the coarsest LOD is the convex hull of the silhouette, never an empty mesh or a box", () => {
+    // A thin diagonal plank: its hull is the plank (12 triangles), its AABB is a large cube.
+    const mesh = readCasterMesh({ label: "plank", geometry: Geometry.litCube(1), material: new UnlitMaterial() }, null, {}, 0)!;
+    const positions = mesh.positions.slice();
+    for (let v = 0; v < mesh.vertexCount; v += 1) {
+      const [x, y, z] = [positions[v * 3]! * 4, positions[v * 3 + 1]! * 0.1, positions[v * 3 + 2]! * 0.1];
+      positions[v * 3] = x * 0.7071 - y * 0.7071; positions[v * 3 + 1] = x * 0.7071 + y * 0.7071; positions[v * 3 + 2] = z;
+    }
+    const plank = { ...mesh, positions };
+    const lod = decimateMesh(plank, 1);
+    expect(lod.triangleCount).toBeGreaterThanOrEqual(4);
+    expect(lod.triangleCount).toBeLessThanOrEqual(48);
+    const flat = new Float32Array(lod.indices.length * 3);
+    lod.indices.forEach((v, i) => flat.set([positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!], i * 3));
+    // Hits the plank's centre line, misses the empty corner of its bounding box.
+    expect(bruteForceAnyHit(flat, lod.triangleCount, [0, 0, -1], [0, 0, 1], 5)).toBe(true);
+    expect(bruteForceAnyHit(flat, lod.triangleCount, [1.2, -1.2, -1], [0, 0, 1], 5)).toBe(false);
+    expect(convexHullCorners(plank).length).toBe(lod.indices.length);
   });
 
   it("invertAffine inverts rotation, scale and translation", () => {

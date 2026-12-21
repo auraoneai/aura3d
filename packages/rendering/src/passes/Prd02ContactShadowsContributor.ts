@@ -78,8 +78,9 @@ interface ContactShadowsDiagnostics {
      * TLAS nodes; `rebuilt`: some BVH data was uploaded this frame (false: everything cached); `excluded`: casters left
      * to the screen-space march; `samples`: rays per mask pixel; `temporal`: the previous frame's mask was blended in;
      * `instances`: TLAS instances (items times instance transforms); `blas`: distinct bottom-level trees; `refitted`:
-     * skinned / morphed proxies refitted this frame; `blasRebuilt`: the BLAS layout was rebuilt (textures recreated);
-     * `approximated`: casters traced as a LOD, bounds box or base alpha only; `alphaInstances`: alpha-tested instances.
+     * skinned / morphed meshes and point / sprite / line quads refitted this frame; `blasRebuilt`: the BLAS layout was rebuilt (textures recreated);
+     * `lod`: casters traced at a reduced triangle count (the BVH LOD under `maxTriangles` or the dynamic budget);
+     * `alphaInstances`: instances with a surface test (alpha cut-outs, round points, dashed lines).
      */
     readonly rayTraced?: {
       readonly traced: boolean;
@@ -93,7 +94,7 @@ interface ContactShadowsDiagnostics {
       readonly blas: number;
       readonly refitted: number;
       readonly blasRebuilt: boolean;
-      readonly approximated: number;
+      readonly lod: number;
       readonly alphaInstances: number;
     };
   };
@@ -611,8 +612,13 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
       if (this.rayTraced) {
         // Every eligible caster goes into the BVH (not only the depth participants): a caster outside the camera view
         // still shadows what the camera sees.
-        const scene = sunShadowSceneFor(this.ctx.device, this.ctx.items, this.rayTraced.maxTriangles, this.ctx.frameIndex);
-        warnRayTracedPartialOnce(scene.excluded, scene.approximated);
+        const camera = this.ctx.camera!;
+        const projection = camera.projectionMatrix;
+        const scene = sunShadowSceneFor(this.ctx.device, this.ctx.items, this.rayTraced.maxTriangles, this.ctx.frameIndex, {
+          sun: unitSun(this.sunTowardLight),
+          view: { viewMatrix: camera.viewMatrix, orthographic: isOrthographicFrameCamera(camera), halfHeight: 1 / (projection[5] || 1), viewportHeight: this.ctx.height }
+        });
+        warnRayTracedPartialOnce(scene.excluded);
         const samples = tierNameOf(this.ctx) === "low" ? 1 : rayTracedSampleCount(this.rayTraced, tierNameOf(this.ctx));
         trace = {
           scene, samples, frameIndex: this.ctx.frameIndex,
@@ -622,7 +628,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         rayTracedDiagnostics = {
           traced: false, triangles: scene.triangleCount, bvhNodes: scene.nodeCount, rebuilt: scene.rebuilt, excluded: scene.excluded.length, samples, temporal: false,
           instances: scene.instanceCount, blas: scene.blasCount, refitted: scene.refitted, blasRebuilt: scene.blasRebuilt,
-          approximated: scene.approximated.length, alphaInstances: scene.alphaInstances
+          lod: scene.lod.length, alphaInstances: scene.alphaInstances
         };
       }
       // The reusable pass may have been referenced by another queued graph;
@@ -836,4 +842,11 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
   registerBenchmarkNonSceneContributor(contributor, ["shadows"]);
   selectiveContributors.set(contributor, captureFrameContributor(contributor));
   return contributor;
+}
+
+/** The unit vector toward the sun the trace jitters around (the trace normalizes the same input). */
+function unitSun(direction: readonly number[]): readonly [number, number, number] {
+  const x = direction[0] ?? 0, y = direction[1] ?? 1, z = direction[2] ?? 0;
+  const length = Math.hypot(x, y, z) || 1;
+  return [x / length, y / length, z / length];
 }

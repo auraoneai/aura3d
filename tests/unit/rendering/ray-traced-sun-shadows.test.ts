@@ -112,7 +112,7 @@ describe("ray-traced sun shadows: caster collection and cache", () => {
     const off = caster("off", 0, { castShadow: false });
     const collected = collectTraceTriangles([a, instanced, skinned, off], 1e6);
     expect(collected.triangleCount).toBe(12 * 3);
-    expect(collected.excluded).toEqual([{ label: "skin", reason: "deformed" }]);
+    expect(collected.excluded).toEqual([{ label: "skin", reason: "not-drawable" }]);
     let minX = Infinity, maxZ = -Infinity;
     for (let i = 0; i < 12 * 9; i += 3) minX = Math.min(minX, collected.positions[i]!);
     for (let i = 12 * 9; i < 36 * 9; i += 3) maxZ = Math.max(maxZ, collected.positions[i + 2]!);

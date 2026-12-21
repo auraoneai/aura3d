@@ -3605,6 +3605,8 @@ export interface AuraPointsNode extends AuraTransformSpec {
   readonly alphaMap?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
+  /** three's `Object3D.castShadow` (default false). */
+  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
@@ -3624,6 +3626,8 @@ export interface AuraSpriteNode extends AuraTransformSpec {
   readonly spriteRotation?: number;
   readonly sizeAttenuation?: boolean;
   readonly color?: AuraColor;
+  /** three's `Object3D.castShadow`; absent: the material decides (blended sprites do not cast). */
+  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
