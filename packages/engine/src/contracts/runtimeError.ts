@@ -82,3 +82,20 @@ export class AuraMigrationError extends Error {
     this.prd = args.prd;
   }
 }
+
+/**
+ * T4.5 (PRD-15): strict callers that still pass the removed
+ * `renderer.mode` / `renderer.fallback` surface get an `AuraMigrationError`
+ * naming every removed field and the `renderer.quality` replacement. Shared by
+ * the synchronous `createAuraApp` facade (explicit `strict: true`) and the
+ * full core mount (`strict ?? A3D_QR_STRICT`), so both raise the same error.
+ */
+export function assertNoRemovedRendererSurface(renderer: { readonly mode?: unknown; readonly fallback?: unknown } | undefined): void {
+  if (!renderer) return;
+  const removed: string[] = [];
+  if (renderer.mode !== undefined) removed.push("renderer.mode");
+  if (renderer.fallback !== undefined) removed.push("renderer.fallback");
+  if (removed.length > 0) {
+    throw new AuraMigrationError({ removedApi: removed.join(" + "), replacement: "renderer.quality", prd: 15 });
+  }
+}

@@ -64,6 +64,9 @@ describe("PHYSICS_BACKEND_MISSING", { timeout: 60_000 }, () => {
               .physics({ type: "dynamic", shape: "box", halfExtents: [0.5, 0.5, 0.5], mass: 1 })
           )
         });
+        // Since 8bf5ddc769 a non-minimal scene mounts through the deferred facade, which loads the
+        // core runtime (and the physics backend) asynchronously; the error is reported once it mounts.
+        await app.ready();
         const diagnostics = app.diagnostics();
         expect(diagnostics.errors.some((entry) => entry.includes("PHYSICS_BACKEND_MISSING") && entry.includes(INSTALL))).toBe(true);
         // diagnostics().errors entries are "<error name>: <message>".

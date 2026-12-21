@@ -268,7 +268,7 @@ describe("parity L7 — rectArea light alias (AD-16)", () => {
 });
 
 describe("parity L7 — runtime node graph (SG-09)", () => {
-  it("handle exposes renderOrder, frustumCulled, layers, userData, traverse, world getters and attach", () => {
+  it("handle exposes renderOrder, frustumCulled, layers, userData, traverse, world getters and attach", async () => {
     const app = headlessApp(
       scene()
         .add(
@@ -302,6 +302,17 @@ describe("parity L7 — runtime node graph (SG-09)", () => {
     expect(child.layers.isEnabled(2)).toBe(false);
     child.layers.enableAll();
     expect(child.layers.mask).toBe(0xffffffff);
+    child.layers.set(3);
+
+    // Since 8bf5ddc769 a non-minimal scene mounts through the deferred facade: the
+    // members above are recorded on the pending handle and must reach the mounted
+    // node; the node graph (world transforms, attach, traverse) exists once mounted.
+    await app.ready();
+    expect(parent.renderOrder).toBe(7);
+    expect(child.frustumCulled).toBe(false);
+    expect(child.userData).toEqual({ role: "pickup" });
+    expect(child.layers.mask).toBe(0b1000);
+    expect(app.nodes.require("child").layers.mask).toBe(0b1000);
 
     // world getters reflect the spec transform.
     expect([...child.getWorldPosition()]).toEqual([0, 1, 0]);

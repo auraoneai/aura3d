@@ -7,6 +7,7 @@ import type {
   AuraCreateAppOptions,
   AuraDiagnostics,
   AuraFrameCallback,
+  AuraLayerMask,
   AuraMaterialSpec,
   AuraSceneNode,
   AuraSceneSnapshot,
@@ -33,6 +34,7 @@ import {
 } from "./directWebGL2Kernel.js";
 
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
+import { assertNoRemovedRendererSurface } from "../../contracts/runtimeError.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
 
@@ -134,6 +136,8 @@ interface PendingNodeEntry {
   effectsList: AuraRuntimeNodeEffectAttachment[];
   renderOrder: number;
   frustumCulled: boolean;
+  /** Layer bitmask (three's Layers.mask); defaults to channel 0 like the mounted handle. */
+  layers: number;
   userData: Record<string, unknown>;
   readonly queuedCalls: Array<(target: AuraRuntimeNodeHandle) => void>;
 }
@@ -153,6 +157,7 @@ function createPendingNodeEntry(node: AuraSceneNode & {
   readonly scale?: number | AuraVec3;
   readonly renderOrder?: number;
   readonly frustumCulled?: boolean;
+  readonly layers?: number;
   readonly userData?: Record<string, unknown>;
 }): PendingNodeEntry {
   const vec = (v?: AuraVec3): [number, number, number] => (v ? [v[0], v[1], v[2]] : [0, 0, 0]);
@@ -172,6 +177,7 @@ function createPendingNodeEntry(node: AuraSceneNode & {
     effectsList: [],
     renderOrder: node.renderOrder ?? 0,
     frustumCulled: node.frustumCulled ?? true,
+    layers: node.layers ?? 1,
     userData: node.userData ? { ...node.userData } : {},
     queuedCalls: []
   };
@@ -189,6 +195,7 @@ function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<st
       readonly scale?: number | AuraVec3;
       readonly renderOrder?: number;
       readonly frustumCulled?: boolean;
+      readonly layers?: number;
       readonly userData?: Record<string, unknown>;
     };
     if (node.runtime?.id) {
@@ -225,8 +232,32 @@ const isDeferredHandleMethod = (p: string): boolean => p.startsWith("set") || DE
 const isDeferredQueuedAppMethod = (p: string): boolean => p.startsWith("set") || DEFERRED_QUEUED_APP_EXTRA.has(p);
 const isDeferredUnsubAppMethod = (p: string): boolean => p === "addPostPass" || (p.startsWith("on") && p !== "onFrame");
 const isNsUnsub = (p: string): boolean => p === "subscribe" || p.startsWith("on") || p.startsWith("attach") || p.startsWith("add");
-const noop = () => {};
-const EMPTY_LAYERS = new Proxy({ mask: 1, test: () => true }, { get: (t, p) => (p in t ? (t as Record<PropertyKey, unknown>)[p] : noop) });
+const validLayerChannel = (channel: number): boolean => Number.isInteger(channel) && channel >= 0 && channel <= 31;
+
+/**
+ * Pre-mount `handle.layers`: the same three.js Layers semantics as the mounted
+ * handle (runtimeNodes.ts), reading and writing the pending entry's mask. Each
+ * write also queues the final mask for the mounted node, so a layer change made
+ * before the full runtime loads is applied instead of being dropped.
+ */
+function createPendingLayers(
+  readMask: () => number,
+  writeMask: (mask: number) => void
+): AuraLayerMask {
+  const layers: AuraLayerMask = {
+    get mask() { return readMask(); },
+    set mask(v: number) { writeMask(v >>> 0); },
+    set(channel) { if (validLayerChannel(channel)) layers.mask = 1 << channel; },
+    enable(channel) { if (validLayerChannel(channel)) layers.mask = layers.mask | (1 << channel); },
+    enableAll() { layers.mask = 0xffffffff; },
+    disable(channel) { if (validLayerChannel(channel)) layers.mask = layers.mask & ~(1 << channel); },
+    disableAll() { layers.mask = 0; },
+    toggle(channel) { if (validLayerChannel(channel)) layers.mask = layers.mask ^ (1 << channel); },
+    test(other) { return (layers.mask & other.mask) !== 0; },
+    isEnabled(channel) { return validLayerChannel(channel) && (layers.mask & (1 << channel)) !== 0; }
+  };
+  return layers;
+}
 const NS_STATIC: Record<string, unknown> = {
   "quality.tier": "high",
   "effects.liveCount": 0,
@@ -401,6 +432,7 @@ function createDeferredFullAuraApp(
         return proxyHandle;
       };
     const { position: p } = entry;
+    let pendingLayers: AuraLayerMask | undefined;
     const baseHandle: Record<string, unknown> = {
       get id() { return entry.id; },
       get kind() { return entry.kind; },
@@ -420,7 +452,12 @@ function createDeferredFullAuraApp(
       set renderOrder(v: number) { mut((n) => { n.renderOrder = v; }, () => { entry.renderOrder = v; }); },
       get frustumCulled() { return live()?.frustumCulled ?? entry.frustumCulled; },
       set frustumCulled(v: boolean) { const b = Boolean(v); mut((n) => { n.frustumCulled = b; }, () => { entry.frustumCulled = b; }); },
-      get layers() { return live()?.layers ?? EMPTY_LAYERS; },
+      get layers() {
+        return live()?.layers ?? (pendingLayers ??= createPendingLayers(
+          () => live()?.layers.mask ?? entry.layers,
+          (mask) => { mut((n) => { n.layers.mask = mask; }, () => { entry.layers = mask; }); }
+        ));
+      },
       get userData() { return live()?.userData ?? entry.userData; },
       setPosition: vecMethod("setPosition", entry.position),
       setPivot: vecMethod("setPivot", entry.pivot),
@@ -860,6 +897,10 @@ function createDeferredFullAuraApp(
 }
 
 export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions, _physicsAccess?: PhysicsWorldAccess): AuraApp {
+  // T4.5: an explicit `strict: true` caller gets the migration error synchronously, before the
+  // deferred facade hides it behind the async core import. `A3D_QR_STRICT` (flag/URL) callers
+  // are checked by the core mount with the same helper.
+  if (options.strict === true) assertNoRemovedRendererSurface(options.renderer);
   const snapshot = normalizeMinimalSnapshot(options.scene);
   if (!_physicsAccess && target != null && isMinimalDirectWebGL2Scene(snapshot, options)) {
     return createDirectWebGL2Kernel(target, snapshot, options);

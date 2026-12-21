@@ -24,7 +24,7 @@ import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, reso
 import { resolveMountQuality } from "../compiler/renderer.js";
 import { clearAdvancedLightingScene } from "./advancedLightingState.js";
 import { AuraRuntimeError } from "./errors.js";
-import { AuraMigrationError } from "../compiler/errors.js";
+import { assertNoRemovedRendererSurface } from "../../contracts/runtimeError.js";
 import { createFrameRateMeter, startProductionRender } from "./frameLoop.js";
 import { resolveVisualDefaults } from "./visualDefaults.js";
 import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, materialNeedsHdrTarget, vetoDirectPath } from "./renderPath.js";
@@ -703,14 +703,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   ), sceneUsesStudioGlass(snapshot.nodes));
   // T4.5 (PRD-15): strict callers receive the migration error before a
   // physics-declaring app allocates either of its worlds.
-  if ((options.strict ?? qrFlags.on("A3D_QR_STRICT")) && options.renderer) {
-    const removed: string[] = [];
-    if (options.renderer.mode !== undefined) removed.push("renderer.mode");
-    if (options.renderer.fallback !== undefined) removed.push("renderer.fallback");
-    if (removed.length > 0) {
-      throw new AuraMigrationError({ removedApi: removed.join(" + "), replacement: "renderer.quality", prd: 15 });
-    }
-  }
+  if (options.strict ?? qrFlags.on("A3D_QR_STRICT")) assertNoRemovedRendererSurface(options.renderer);
   assertScenePhysicsPivotSupport(snapshot.nodes);
   renderSnapshot = flattenForRender(snapshot, true);
 
