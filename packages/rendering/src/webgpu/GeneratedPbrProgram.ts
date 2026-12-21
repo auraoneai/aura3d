@@ -885,7 +885,7 @@ fn generatedLocalShadowClip(tile: i32, face: i32, lightPosition: vec3f, point: v
   return material.localShadowMatrices[u32(tile)] * vec4f(local, 1.0);
 }
 fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f, normal: vec3f, toLight: vec3f) -> f32 {
-  if (material.localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
+  if (material.localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 3.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
   var cubeFace = -1;
   if (kind < 1.5) {

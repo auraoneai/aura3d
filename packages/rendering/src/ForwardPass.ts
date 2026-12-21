@@ -1439,10 +1439,10 @@ export function forwardShadedLights(
   if (!localShadows) return resolveAreaLightTextures(lights);
   let changed = false;
   const shaded = lights.map((light): CollectedLight => {
-    if (!light.castsShadow || (light.kind !== "spot" && light.kind !== "point")) return light;
+    if (!light.castsShadow || (light.kind !== "spot" && light.kind !== "point" && light.kind !== "rect-area")) return light;
     const slot = localShadows.slots.get(light);
     // A light not in the local atlas can still own the independent legacy map.
-    const legacy = light.kind === "point" ? standalone?.pointLight : standalone?.spotLight;
+    const legacy = light.kind === "point" ? standalone?.pointLight : light.kind === "spot" ? standalone?.spotLight : undefined;
     if (slot === undefined && legacy && legacy.strength !== 0 && legacy.lightPosition?.length === 3
       && isFiniteArrayLike(legacy.lightPosition) && graphShadowPositionMatches(light.position, legacy.lightPosition)
       && (light.kind !== "spot" || (standalone?.spotLight?.lightDirection?.length === 3

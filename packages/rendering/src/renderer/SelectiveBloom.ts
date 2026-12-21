@@ -69,7 +69,7 @@ export function selectiveBloomSourceDecline(source: unknown): string | null {
   const shadow = Object.getOwnPropertyDescriptor(source, "shadow")?.value;
   if (shadow != null && typeof shadow !== "boolean") {
     if (!plainDataRecord(shadow)) return "frame-source:shadow";
-    for (const key of ["prd02Shadows", "prd02Contact", "prd02KillSwitches"] as const) {
+    for (const key of ["prd02Shadows", "prd02Contact", "prd02KillSwitches", "prd02RayTraced"] as const) {
       const descriptor = Object.getOwnPropertyDescriptor(shadow, key);
       if (!descriptor && key in shadow) return "frame-source:shadow";
       const value = descriptor?.value;

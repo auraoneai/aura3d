@@ -153,8 +153,8 @@ export function createProductionRuntimeCollectedLight(
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
-  // Finite emitters and their legacy proxies have no supported shadow map.
-  const supportedShadow = castsShadow && !rect && descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox";
+  // Physical rect-area emitters cast through the local atlas; the legacy spot proxies of rect/softbox have no shadow map.
+  const supportedShadow = castsShadow && (rect ? descriptor.twoSided !== true : descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox");
   const source: Light = descriptor.kind === "directional"
     ? new DirectionalLight(descriptor.name)
     : descriptor.kind === "point"
@@ -352,8 +352,10 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         penumbra: 0,
         decay: 0,
         shadowPriority: 1,
-        shadowRequested: false,
-        shadowDisabled: true,
+        // Rect / softbox lights cast through the local shadow atlas when `shadow` is set (observations.ts rectShadowSettings).
+        shadowRequested,
+        shadowDisabled: !shadowRequested,
+        shadowOptions,
         authoredLight: node.light,
         authoredWidth: node.width ?? 1,
         authoredHeight: node.height ?? 1,
@@ -385,7 +387,7 @@ export function selectShadowedLights(
 ): ShadowedLightSelection {
   const max = options.max ?? 4;
   const autoSun = options.autoSunShadow ?? true;
-  const requested = descriptors.filter((d) => d.kind !== "rect-area" && d.shadowRequested && !d.shadowDisabled);
+  const requested = descriptors.filter((d) => d.shadowRequested && !d.shadowDisabled);
   const casters: PhysicalLightDescriptor[] = [...requested].sort((a, b) =>
     b.shadowPriority - a.shadowPriority || a.name.localeCompare(b.name)
   );
@@ -667,7 +669,7 @@ const PUNCTUAL_LIGHT_KINDS: ReadonlySet<string> = new Set(["directional", "point
 
 /**
  * `punctualLights`: visible authored punctual lights (directional, point, spot, rect/softbox) of the last frame.
- * `localShadowLights`: the visible spot/point lights among them that carry a shadow caster slot.
+ * `localShadowLights`: the visible spot/point/rect lights among them that carry a shadow caster slot.
  * A light hidden with `setVisible(false)` is in neither count.
  */
 export function runtimeLightStats(owner: object | null | undefined): { readonly punctualLights: number; readonly localShadowLights: number } {
@@ -678,7 +680,7 @@ export function runtimeLightStats(owner: object | null | undefined): { readonly 
   for (const light of lights) {
     if (light.source?.visible === false || !PUNCTUAL_LIGHT_KINDS.has(light.kind)) continue;
     punctualLights += 1;
-    if (light.castsShadow && (light.kind === "spot" || light.kind === "point")) localShadowLights += 1;
+    if (light.castsShadow && (light.kind === "spot" || light.kind === "point" || light.kind === "rect-area")) localShadowLights += 1;
   }
   return { punctualLights, localShadowLights };
 }
