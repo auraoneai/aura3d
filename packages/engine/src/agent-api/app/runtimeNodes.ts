@@ -1643,7 +1643,8 @@ export function runtimeNodeQueryState(handle: AuraRuntimeNodeHandle): {
 
 registerRuntimeNodeQueryProvider({
   effectiveVisibility: runtimeNodeEffectiveVisibility,
-  worldMatrix: (handle) => runtimeNodeQueryState(handle)?.worldMatrix
+  worldMatrix: (handle) => runtimeNodeQueryState(handle)?.worldMatrix,
+  handleForSceneNode: runtimeNodeHandleForSceneNode
 });
 
 /** Build a CPU query snapshot without changing the spec submitted to rendering. */

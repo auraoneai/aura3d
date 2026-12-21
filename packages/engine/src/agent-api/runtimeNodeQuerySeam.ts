@@ -6,11 +6,12 @@
  * mounted handles these queries answer for, so before it registers no such handle exists, and the
  * defaults (the handle's own `visible` flag, no query state) are the exact answer.
  */
-import type { AuraRuntimeNodeHandle } from "./nodes/types.js";
+import type { AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraSceneNode } from "./nodes/types.js";
 
 interface RuntimeNodeQueryProvider {
   effectiveVisibility(handle: AuraRuntimeNodeHandle): boolean;
   worldMatrix(handle: AuraRuntimeNodeHandle): Float32Array | undefined;
+  handleForSceneNode(registry: AuraRuntimeNodeRegistry | undefined, node: AuraSceneNode): AuraRuntimeNodeHandle | undefined;
 }
 
 let provider: RuntimeNodeQueryProvider | undefined;
@@ -29,4 +30,9 @@ export function runtimeNodeEffectiveVisibility(handle: AuraRuntimeNodeHandle): b
 export function runtimeNodeQueryState(handle: AuraRuntimeNodeHandle): { readonly worldMatrix: Float32Array } | undefined {
   const worldMatrix = provider?.worldMatrix(handle);
   return worldMatrix ? { worldMatrix } : undefined;
+}
+
+/** Live (not disposed) runtime handle the registry mounted for a scene node, or `undefined`. */
+export function runtimeNodeHandleForSceneNode(registry: AuraRuntimeNodeRegistry | undefined, node: AuraSceneNode): AuraRuntimeNodeHandle | undefined {
+  return provider?.handleForSceneNode(registry, node);
 }
