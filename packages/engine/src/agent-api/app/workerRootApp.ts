@@ -239,7 +239,7 @@ export function createWorkerRootApp(
     : { ...options.renderer, output: { ...options.renderer?.output, ...options.output } };
   normalizeCreateAppRendererOptions(rendererOptions);
   let diagnostics = createInitialDiagnostics(snapshot, rendererOptions);
-  validateSceneAssets(snapshot, diagnostics.assets);
+  validateSceneAssets(snapshot, diagnostics.assets, undefined, options.assets?.variant, diagnostics.warnings);
   const shaderFailures = createShaderFailureStore();
   const assetScope = createAppAssetEventScope(options);
   const appLoading = createAppLoading(options.loading, assetScope.signal);
@@ -450,7 +450,7 @@ export function createWorkerRootApp(
         if (sceneVersion <= mountedSceneRevision) throw new AuraWorkerError("Worker proposed a stale scene revision.", "invalid-scene-sync", "recoverable");
         validateWorkerScene(nextScene, options.diagnostics);
         const nextDiagnostics = createInitialDiagnostics(nextScene, rendererOptions);
-        validateSceneAssets(nextScene, nextDiagnostics.assets);
+        validateSceneAssets(nextScene, nextDiagnostics.assets, undefined, options.assets?.variant, nextDiagnostics.warnings);
         const actual = backendOf(nextBackend);
         if (!actual) throw new AuraWorkerError("Worker reported an invalid scene backend.", "invalid-scene-sync", "recoverable");
         return () => {
@@ -751,7 +751,7 @@ export function createWorkerRootApp(
       const nextSnapshot = normalizeSceneSnapshot(next);
       validateWorkerScene(nextSnapshot, options.diagnostics);
       const nextDiagnostics = createInitialDiagnostics(nextSnapshot, rendererOptions);
-      validateSceneAssets(nextSnapshot, nextDiagnostics.assets);
+      validateSceneAssets(nextSnapshot, nextDiagnostics.assets, undefined, options.assets?.variant, nextDiagnostics.warnings);
       restoredAfterRecoveryFailure = false;
       readiness.settle({ state: "superseded" });
       const previousRevision = revision;

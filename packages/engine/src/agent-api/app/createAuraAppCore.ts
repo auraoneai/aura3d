@@ -1999,7 +1999,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     diagnosticsState.renderer = fresh.renderer;
     diagnosticsState.warnings = [...fresh.warnings, ...rendererQualityWarnings(options.renderer)];
     diagnosticsState.errors = physicsBackendFailureMessage === undefined ? [] : [physicsBackendFailureMessage];
-    validateSceneAssets(renderSnapshot, diagnosticsState.assets, formatRegistry);
+    validateSceneAssets(renderSnapshot, diagnosticsState.assets, formatRegistry, options.assets?.variant, diagnosticsState.warnings);
     diagnosticsState.warnings.push(
       ...collectGeneratedCodeWarnings(renderSnapshot, qrFlags, {
         production: options.renderer?.qualityProfile === "production"
