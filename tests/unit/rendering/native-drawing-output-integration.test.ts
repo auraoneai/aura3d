@@ -98,7 +98,7 @@ type RootMode = "deferred" | "meshlet" | "visibility";
 function rootApp(fixture: ReturnType<typeof rootDevice>, mode: RootMode, allowFallback: boolean, options: { readonly msaa?: boolean; readonly translucent?: boolean } = {}) {
   const authored = scene().add(lights.ambient({ intensity: 1 }))
     .add(primitives.box({ name: "box", ...(options.translucent ? { material: { color: "#ffffff", opacity: 0.5 } } : {}) }));
-  if (!options.msaa) authored.add(effects.antiAlias({ mode: "off" }));
+  authored.add(effects.antiAlias({ mode: options.msaa ? "msaa" : "off" }));
   return createAuraApp(fixture.canvas, {
     scene: authored, renderer: { backend: "webgpu", drawingPath: { mode, allowFallback }, shaderFailures: "throw" },
     autoStart: false, resize: false, diagnostics: false, pixelRatio: 1, strict: false

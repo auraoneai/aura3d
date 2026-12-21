@@ -40,6 +40,11 @@ export interface ScalarVolumeRoute {
   readonly renderScale: number;
   readonly globalClipping: boolean;
   readonly transmission: boolean;
+  /**
+   * The frame's opaque pass is the native WebGPU deferred/meshlet/visibility pass. Volumes are composited after it
+   * exactly as after the forward opaque pass: that pass writes the same HDR colour and depth attachments, and the
+   * opaque-depth copy the volume reads is taken from them afterwards. Kept for callers; it no longer refuses.
+   */
   readonly deferred: boolean;
 }
 
@@ -84,8 +89,8 @@ export function assertScalarVolumeRoute(draws: readonly ScalarVolumeDrawRecord[]
   if (route.explicitTarget || route.multiView || !route.fullViewport || route.renderScale !== 1) {
     throw new RenderDeviceError("Scalar volumes require the full canvas viewport and unit render scale", "SCALAR_VOLUME_VIEWPORT_UNSUPPORTED");
   }
-  if (route.globalClipping || route.transmission || route.deferred) {
-    throw new RenderDeviceError("Scalar volumes do not support this clipping, transmission or drawing route", "SCALAR_VOLUME_COMBINATION_UNSUPPORTED");
+  if (route.globalClipping || route.transmission) {
+    throw new RenderDeviceError("Scalar volumes do not support this clipping or transmission route", "SCALAR_VOLUME_COMBINATION_UNSUPPORTED");
   }
   assertScalarVolumeFrameCurrent(draws, device, route.deviceGeneration);
 }

@@ -7,15 +7,18 @@
 import {
   TSL_BUILTIN_TYPES,
   TslNode,
+  constNode,
   construct,
   constructMatrix,
   op,
   toNode,
   tslError,
   varyingNode,
+  swizzle,
   type TslBuiltinName,
   type TslInput
 } from "./ir.js";
+import { MATERIAL_PROPERTY_NAMES, materialPropertyBuiltin, type MaterialPropertyName } from "./materialProperties.js";
 
 const builtin = (name: TslBuiltinName): TslNode => new TslNode(TSL_BUILTIN_TYPES[name], { k: "builtin", name });
 
@@ -59,6 +62,21 @@ export const TSL_ACCESSOR_EXTRA_NAMES = [
   "vertexIndex", "uv3", "viewportTexture", "modelWorldMatrixInverse", "modelDirection",
   "objectPosition", "objectScale", "objectDirection", "objectWorldMatrix"
 ] as const;
+
+/** The material property accessors (see materialProperties.ts), appended to the supported names. */
+export const TSL_MATERIAL_PROPERTY_NAMES = MATERIAL_PROPERTY_NAMES;
+/** 6.4.3 accessors, appended after the published names so the tuple prefix keeps its order. */
+export const TSL_ACCESSOR_643_NAMES = [
+  "output", "instanceMatrix", "instanceColor", "tangentGeometry", "bitangentGeometry", "skinning", "morphReference"
+] as const;
+
+/**
+ * `tsl.materialColor`, `tsl.materialRoughness`, ...: the value of the same material's slot (`colorNode`,
+ * `roughnessNode`, ...), or the slot default when the material leaves it unset (see materialProperties.ts).
+ */
+function materialPropertyAccessors(): { readonly [K in MaterialPropertyName]: TslNode } {
+  return Object.fromEntries(MATERIAL_PROPERTY_NAMES.map((name) => [name, materialPropertyBuiltin(name)])) as { readonly [K in MaterialPropertyName]: TslNode };
+}
 
 /** The names `tslAccessors` adds to `tsl` (also listed by `tsl.supportedNames`). */
 export const TSL_ACCESSOR_NAMES = [
@@ -154,12 +172,22 @@ export const tslAccessors = {
   refractVector: (ior: TslInput = 1 / 1.5): TslNode => op("refract", positionWorldDirection, normalWorld, ior),
   /** View-space refraction of the incident view ray across `normalView` for index ratio `ior` (default 1/1.5). */
   refractView: (ior: TslInput = 1 / 1.5): TslNode => op("refract", op("negate", positionViewDirection), normalView, ior),
-  /** Sample the viewport/scene colour texture at `uv` (default `screenUV`). Pass a texture handle or update the `tslViewportTexture` uniform. */
-  viewportTexture: (uvNode: TslInput = screenUV, handle?: unknown): TslNode => {
+  /**
+   * Sample the viewport colour at `uv` (default `screenUV`, top-left origin), as three.js `viewportTexture`. Without
+   * a `handle` it reads the renderer's opaque scene capture: everything opaque drawn before this material, the same
+   * capture transmission refracts (the renderer plans it for any material that reads it, on both back ends). With a
+   * `handle` it samples that texture through the `tslViewportTexture` uniform instead. `level` picks a mip of the
+   * capture (rough refraction); pass it as the third argument.
+   */
+  viewportTexture: (uvNode: TslInput = screenUV, handle?: unknown, level?: TslInput): TslNode => {
     const uv = toNode(uvNode);
     if (uv.type !== "vec2") tslError("tsl-type-mismatch", `viewportTexture() uv must be vec2 (got ${uv.type})`);
-    const sampler = new TslNode("sampler2D", { k: "uniform", ...(handle === undefined ? { name: "tslViewportTexture" } : {}), value: handle, specType: "texture2d" });
-    return new TslNode("vec4", { k: "texture", sampler, uv });
+    if (handle === undefined) {
+      const lod = level === undefined ? constNode("float", [0]) : toNode(level);
+      return new TslNode("vec4", { k: "op", op: "viewportColor", args: [uv, lod.type === "float" ? lod : op("toFloat", lod)] });
+    }
+    const sampler = new TslNode("sampler2D", { k: "uniform", name: "tslViewportTexture", value: handle, specType: "texture2d" });
+    return level === undefined ? new TslNode("vec4", { k: "texture", sampler, uv }) : new TslNode("vec4", { k: "texture", sampler, uv, level: toNode(level) });
   },
   /**
    * The camera's world-to-view matrix (mat4).
@@ -319,6 +347,63 @@ export const tslAccessors = {
    */
   frontFacing,
   /**
+   * The fragment's colour after lighting, emission and opacity (vec4, linear, alpha in `.a`), as three.js `output`.
+   * Only `outputNode` can read it: `material.node({ outputNode })` replaces the final colour with an expression of it.
+   * Read from any other slot it throws `invalid-tsl-graph` (direct emitter) or `ShaderGraphError` `invalid-stage`.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * // Lit red plastic, then a posterize step on the lit result.
+   * material.node({ colorNode: tsl.vec3(1, 0.1, 0.1), roughnessNode: 0.4,
+   *   outputNode: tsl.vec4(tsl.floor(tsl.output.rgb.mul(4)).div(4), tsl.output.a) });
+   */
+  output: builtin("materialOutput"),
+  /**
+   * The per-instance transform (mat4) of an instanced draw (`instances.*`, `primitives.*({ instances })`), identity on
+   * a plain draw, as three.js `instanceMatrix`. The engine still places every instance (the transform is folded into
+   * the program's geometry matrix); read it to vary a material per instance, for example by instance position.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * const offset = tsl.instanceMatrix.mul(tsl.vec4(0, 0, 0, 1)).xyz;
+   * material.node({ colorNode: tsl.fract(offset.mul(0.37)), roughnessNode: 0.5 });
+   */
+  instanceMatrix: builtin("instanceMatrix"),
+  /**
+   * The per-instance colour (vec4) of an instanced draw that carries colours (`instances.*({ colors })`), white
+   * otherwise, as three.js `instanceColor`.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * material.node({ colorNode: tsl.instanceColor.rgb, roughnessNode: 0.4 });
+   */
+  instanceColor: builtin("instanceColor"),
+  /**
+   * The geometry's tangent attribute (vec4: object-space tangent in xyz, bitangent sign in w, glTF `TANGENT` /
+   * three.js `tangentGeometry`). A geometry without tangents fails the draw with the named missing-attribute error.
+   * `tsl.tangentWorld()` is the derivative-based tangent that needs no attribute.
+   */
+  tangentGeometry: builtin("tangentGeometry"),
+  /**
+   * The skinned object-space position (vec3), as three.js `skinning(mesh)` used in `positionNode`. Aura3D deforms a
+   * skinned mesh before the node material's vertex code runs (the 4- and 8-influence program variants, both back
+   * ends), so this is `positionLocal` of the deformed vertex; on an unskinned mesh it is the vertex position. The
+   * mesh argument of three.js is accepted and ignored, because the joints come from the drawn mesh itself.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * material.node({ positionNode: tsl.skinning().add(tsl.normalLocal.mul(0.01)), roughnessNode: 0.5 });
+   */
+  skinning: (_mesh?: unknown): TslNode => positionLocal,
+  /**
+   * The morphed object-space position (vec3), as three.js `morphReference(mesh)`: the engine blends the morph
+   * targets into the geometry before the node material reads it, so this is `positionLocal` after morphing.
+   */
+  morphReference: (_mesh?: unknown): TslNode => positionLocal,
+  /** Object-space bitangent from the tangent attribute: `cross(normalLocal, tangentGeometry.xyz) * tangentGeometry.w`. */
+  bitangentGeometry: op("mul", op("cross", builtin("normalLocal"), swizzle(builtin("tangentGeometry"), "xyz")), swizzle(builtin("tangentGeometry"), "w")),
+  ...materialPropertyAccessors(),
+  /**
    * +1 for a front-facing fragment and -1 for a back-facing one (float): multiply a normal by it to light both sides.
    * @example
    * import { material, tsl } from "@aura3d/engine";
@@ -386,10 +471,15 @@ export const tslAccessors = {
   inverse: (matrix: TslInput): TslNode => op("inverse", matrix)
 };
 
-/** `uv(index)`: UV set 0, 1, or the geometry’s vec2 attribute uv2 at location 13. Use `tsl.uv3` for channel 3 (`a_uv3` / location 14). */
+/**
+ * `uv(index)`: geometry UV set 0 (`a_uv`), 1 (`a_uv1` / location 7), 2 (`a_uv2` / location 13) or 3 (`a_uv3` /
+ * location 14), the four sets Aura3D geometry carries. A geometry without the set fails the draw with a named
+ * missing-attribute error.
+ */
 export function tslUv(index = 0): TslNode {
   if (index === 0) return builtin("uv");
   if (index === 1) return builtin("uv1");
   if (index === 2) return builtin("uv2");
-  return tslError("tsl-unsupported-node", `tsl.uv(${index}): expected UV set 0, 1 or 2`);
+  if (index === 3) return builtin("uv3");
+  return tslError("tsl-unsupported-node", `tsl.uv(${index}): geometry carries UV sets 0 to 3`);
 }

@@ -1,5 +1,6 @@
 import { AREA_SHADOW_PCSS_FEATURE } from "./shadows/AreaShadowPcss";
 import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_UNIFORM, areaLightProgramFeatures, boundAreaLightTexture, resolveAreaLightTextures } from "./lighting/AreaLightShapes";
+import { lobePackUniform, lobeTexturePackBinding } from "./materials/LobeTexturePack";
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
@@ -23,7 +24,7 @@ import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
-import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
+import { identityInstanceAttributes, whiteInstanceColorAttribute } from "./forward/IdentityInstanceBinding";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
@@ -3063,6 +3064,17 @@ export class ForwardPass extends BaseRenderPass {
     }
     applyClusteredLightingUniforms(this.clusteredLighting, shader, uniforms);
     if (shader.reflection.uniforms.has(AREA_LIGHT_TEXTURE_UNIFORM)) uniforms.set(AREA_LIGHT_TEXTURE_UNIFORM, areaLightTextureBinding(this.shadedLights()));
+    // Lobe texture arrays (LobeTexturePack.ts): built before the frame's passes; looked up (or built) per device.
+    if (generated && this.lastProgramFeatures?.extensions.some((ext) => ext.mapPacks !== undefined)) {
+      const packs = new Set<number>();
+      for (const ext of this.lastProgramFeatures.extensions) for (const entry of Object.values(ext.mapPacks ?? {})) packs.add(entry.pack);
+      for (const pack of packs) {
+        const name = lobePackUniform(pack);
+        const bound = lobeTexturePackBinding(device, material as { getParameter(name: string): unknown }, name);
+        if (!bound) throw new RenderDeviceError("Packed lobe textures have no texture array for this material", "LOBE_TEXTURE_PACK_UNAVAILABLE", { material: baseMaterial.name, uniform: name });
+        uniforms.set(name, bound);
+      }
+    }
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
     if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
@@ -3803,6 +3815,21 @@ export class ForwardPass extends BaseRenderPass {
     generated: boolean
   ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
     if (!generated) return applyInstanceBinding(device, item, shader, uniforms);
+    const authored = this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
+    // A WGSL stage that reads the instance colour needs a stream even when the item has no colours (white).
+    if (!item.instanceColors && !authored.attributes?.some((attribute) => attribute.shaderName === "a_instanceColor")) {
+      const white = whiteInstanceColorAttribute(device, shader, authored.count);
+      if (white) return { ...authored, attributes: [...(authored.attributes ?? []), white] };
+    }
+    return authored;
+  }
+
+  private applyGeneratedInstanceBinding(
+    device: RenderDevice,
+    item: RenderItem,
+    shader: RenderShaderProgram,
+    uniforms: Map<string, UniformValue>
+  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
     const source = validateInstanceTransformSource(item);
     const count = source.length / 16;
     const slot = this.instanceSlotFor(device, item.label, source, count, item.instanceColors !== undefined);

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { itNeedsLfs } from "../../../support/lfsFixture";
 import {
   generateMikkTSpaceTangents,
   mikkTSpaceAvailable,
@@ -61,7 +62,7 @@ function readGlbAttributes(path: string) {
 }
 
 describe("generateMikkTSpaceTangents", () => {
-  it("awaits the standalone codec and preserves its output for indexed fixtures", async () => {
+  itNeedsLfs(FIXTURE)("awaits the standalone codec and preserves its output for indexed fixtures", async () => {
     const g = readGlbAttributes(FIXTURE);
     let markReady!: () => void;
     const ready = new Promise<void>((resolveReady) => { markReady = resolveReady; });
@@ -118,7 +119,7 @@ describe("generateMikkTSpaceTangents", () => {
     }
   });
 
-  it("regenerated tangents match the authored TANGENT attribute within 1e-3", async () => {
+  itNeedsLfs(FIXTURE)("regenerated tangents match the authored TANGENT attribute within 1e-3", async () => {
     const g = readGlbAttributes(FIXTURE);
     setMikkTSpaceModule(mikktspace);
     const out = await generateMikkTSpaceTangents({

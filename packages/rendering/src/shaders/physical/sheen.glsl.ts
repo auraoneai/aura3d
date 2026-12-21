@@ -5,9 +5,9 @@
  */
 import type { ShaderChunk } from "../../contracts/program";
 import WGSL from "../physical-wgsl/sheen.wgsl.js";
-import { A3D_SHEEN_ALBEDO_LUT } from "./sheenAlbedoLut.js";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "./sheenAlbedoLut.js";
 
-export { A3D_SHEEN_ALBEDO_LUT };
+export { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE };
 
 const glsl = /* glsl */ `
 void a3dPrd04SheenInit(inout A3DPrd04Lobes lobes, vec3 color, float roughness,
@@ -35,17 +35,18 @@ vec3 a3dPrd04SheenDirect(vec3 lightDir, vec3 viewDir, vec3 normal, vec3 color, f
   vec3 h = a3dHalfVector(lightDir, viewDir, normal);
   return clamp(color * a3dPrd04DCharlie(roughness, saturate(dot(normal, h))) * a3dPrd04VNeubelt(nv, nl), vec3(0.0), vec3(65504.0));
 }
-// Bilinear interpolation of the bounded directional albedo preintegration.
-const float a3dPrd04SheenAlbedo[256] = float[256](${A3D_SHEEN_ALBEDO_LUT.map((value) => value.toFixed(8)).join(", ")});
+// Bilinear read of the bounded directional albedo preintegration. Both axes are cubic-warped (cell i holds
+// (i / (N - 1))^3), so the lookup position is cbrt(x) * (N - 1); see tools/materials/sheen-albedo-lut.mjs.
+const float a3dPrd04SheenAlbedo[${A3D_SHEEN_ALBEDO_LUT.length}] = float[${A3D_SHEEN_ALBEDO_LUT.length}](${A3D_SHEEN_ALBEDO_LUT.map((value) => value.toFixed(8)).join(", ")});
 float a3dPrd04IBLSheen(float nDotV, float roughness) {
-  vec2 position = vec2(saturate(roughness), saturate(nDotV)) * 15.0;
-  ivec2 low = ivec2(floor(position));
-  ivec2 high = min(low + ivec2(1), ivec2(15));
-  vec2 f = fract(position);
-  float lower = mix(a3dPrd04SheenAlbedo[low.y * 16 + low.x],
-                    a3dPrd04SheenAlbedo[low.y * 16 + high.x], f.x);
-  float upper = mix(a3dPrd04SheenAlbedo[high.y * 16 + low.x],
-                    a3dPrd04SheenAlbedo[high.y * 16 + high.x], f.x);
+  vec2 position = pow(vec2(saturate(roughness), saturate(nDotV)), vec2(1.0 / 3.0)) * ${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}.0;
+  ivec2 low = min(ivec2(floor(position)), ivec2(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}));
+  ivec2 high = min(low + ivec2(1), ivec2(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}));
+  vec2 f = position - vec2(low);
+  float lower = mix(a3dPrd04SheenAlbedo[low.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + low.x],
+                    a3dPrd04SheenAlbedo[low.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + high.x], f.x);
+  float upper = mix(a3dPrd04SheenAlbedo[high.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + low.x],
+                    a3dPrd04SheenAlbedo[high.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + high.x], f.x);
   return saturate(mix(lower, upper, f.y));
 }
 vec3 a3dPrd04SheenIndirect(vec3 normal, vec3 viewDir, float roughness, vec3 color, vec3 irradiance) {

@@ -7,6 +7,7 @@ import type {
   AuraCreateAppOptions,
   AuraDiagnostics,
   AuraFrameCallback,
+  AuraLayerMask,
   AuraMaterialSpec,
   AuraSceneNode,
   AuraSceneSnapshot,
@@ -33,6 +34,9 @@ import {
 } from "./directWebGL2Kernel.js";
 
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
+import { createLazyComputeSurface } from "./lazyComputeSurface.js";
+import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
+import { pendingAttachLocal } from "./pendingSceneGraph.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { bindMountedAuraApp, declarePendingAppFlags } from "./mountedApp.js";
 import { hasPendingGameEffects } from "../vfx/pendingGameEffects.js";
@@ -157,13 +161,21 @@ interface PendingNodeEntry {
   effectsList: AuraRuntimeNodeEffectAttachment[];
   renderOrder: number;
   frustumCulled: boolean;
+  /** Layer mask (three.js Layers; default channel 0). Applied to the live handle when the app mounts. */
+  layers: number;
   userData: Record<string, unknown>;
   readonly queuedCalls: Array<(target: AuraRuntimeNodeHandle) => void>;
-  /** Authored quaternion / Euler order / lookAt: the local matrix reads them exactly as the mounted registry does. */
-  readonly quaternion?: AuraQuat;
+  /**
+   * Authored quaternion / Euler order (of `rotation`, default "ZYX") / lookAt: the local matrix reads them exactly as
+   * the mounted registry does. A pre-mount `attach` folds the quaternion and lookAt into `rotation`.
+   */
+  quaternion?: AuraQuat;
   readonly rotationOrder?: AuraEulerOrder;
-  readonly lookAt?: AuraVec3;
-  /** Nearest ancestor that carries a runtime id (its pending transform is live), when any. */
+  lookAt?: AuraVec3;
+  /**
+   * Nearest ancestor that carries a runtime id (its pending transform is live), when any: the scene's own nesting, or
+   * the node a pre-mount `attach` put this one under (replayed onto the live handles at mount).
+   */
   parent?: PendingNodeEntry;
   /** Product of the static local matrices of the id-less groups between `parent` (or the scene root) and this node. */
   between?: Float32Array;
@@ -245,6 +257,7 @@ function createPendingNodeEntry(node: AuraSceneNode & {
   readonly scale?: number | AuraVec3;
   readonly renderOrder?: number;
   readonly frustumCulled?: boolean;
+  readonly layers?: number;
   readonly userData?: Record<string, unknown>;
   readonly quaternion?: AuraQuat;
   readonly rotationOrder?: AuraEulerOrder;
@@ -267,6 +280,7 @@ function createPendingNodeEntry(node: AuraSceneNode & {
     effectsList: [],
     renderOrder: node.renderOrder ?? 0,
     frustumCulled: node.frustumCulled ?? true,
+    layers: typeof node.layers === "number" ? node.layers >>> 0 : 1,
     userData: node.userData ? { ...node.userData } : {},
     queuedCalls: [],
     ...(node.quaternion ? { quaternion: [node.quaternion[0], node.quaternion[1], node.quaternion[2], node.quaternion[3]] as AuraQuat } : {}),
@@ -348,7 +362,6 @@ const isDeferredQueuedAppMethod = (p: string): boolean => p.startsWith("set") ||
 const isDeferredUnsubAppMethod = (p: string): boolean => p === "addPostPass" || (p.startsWith("on") && p !== "onFrame");
 const isNsUnsub = (p: string): boolean => p === "subscribe" || p.startsWith("on") || p.startsWith("attach") || p.startsWith("add");
 const noop = () => {};
-const EMPTY_LAYERS = new Proxy({ mask: 1, test: () => true }, { get: (t, p) => (p in t ? (t as Record<PropertyKey, unknown>)[p] : noop) });
 const NS_STATIC: Record<string, unknown> = {
   "quality.tier": "high",
   "effects.liveCount": 0,
@@ -505,6 +518,9 @@ function createDeferredFullAuraApp(
     });
   };
 
+  /** Pending attaches in call order: replayed onto the live handles at mount, before each entry's local transform. */
+  const pendingAttachOrder: Array<readonly [parentId: string, childId: string]> = [];
+
   const makePendingHandle = (entry: PendingNodeEntry): AuraRuntimeNodeHandle => {
     const live = (): AuraRuntimeNodeHandle | undefined => realApp?.nodes.get(entry.id);
     const queue = (fn: (t: AuraRuntimeNodeHandle) => void): void => { entry.queuedCalls.push(fn); entry.version += 1; };
@@ -513,6 +529,24 @@ function createDeferredFullAuraApp(
       if (t) fn(t);
       else { local?.(); queue(fn); }
       return proxyHandle;
+    };
+    // Before mount the mask lives on the entry; each change queues the same write for the live handle.
+    const validChannel = (channel: number): boolean => Number.isInteger(channel) && channel >= 0 && channel <= 31;
+    const writeMask = (next: number): void => {
+      const value = next >>> 0;
+      mut((n) => { n.layers.mask = value; }, () => { entry.layers = value; entry.version += 1; });
+    };
+    const pendingLayers: AuraLayerMask = {
+      get mask() { return entry.layers; },
+      set mask(value: number) { writeMask(value); },
+      set(channel: number) { if (validChannel(channel)) writeMask(1 << channel); },
+      enable(channel: number) { if (validChannel(channel)) writeMask(entry.layers | (1 << channel)); },
+      enableAll() { writeMask(0xffffffff); },
+      disable(channel: number) { if (validChannel(channel)) writeMask(entry.layers & ~(1 << channel)); },
+      disableAll() { writeMask(0); },
+      toggle(channel: number) { if (validChannel(channel)) writeMask(entry.layers ^ (1 << channel)); },
+      test(layers: AuraLayerMask | { mask: number }) { return (entry.layers & layers.mask) !== 0; },
+      isEnabled(channel: number) { return validChannel(channel) && (entry.layers & (1 << channel)) !== 0; }
     };
     const setVec = (dst: [number, number, number], x: number, y: number, z: number): void => {
       dst[0] = x; dst[1] = y; dst[2] = z; entry.dirtyTransform = true; entry.version += 1;
@@ -544,7 +578,7 @@ function createDeferredFullAuraApp(
       set renderOrder(v: number) { mut((n) => { n.renderOrder = v; }, () => { entry.renderOrder = v; }); },
       get frustumCulled() { return live()?.frustumCulled ?? entry.frustumCulled; },
       set frustumCulled(v: boolean) { const b = Boolean(v); mut((n) => { n.frustumCulled = b; }, () => { entry.frustumCulled = b; }); },
-      get layers() { return live()?.layers ?? EMPTY_LAYERS; },
+      get layers(): AuraLayerMask { return live()?.layers ?? pendingLayers; },
       get userData() { return live()?.userData ?? entry.userData; },
       setPosition: vecMethod("setPosition", entry.position),
       setPivot: vecMethod("setPivot", entry.pivot),
@@ -638,7 +672,37 @@ function createDeferredFullAuraApp(
         if (point.length !== 3 || !point.every(Number.isFinite)) throw new RangeError("Aura3D worldToLocal requires a finite vec3.");
         return transformPoint(invertMat4(worldMatrix()), point);
       },
-      attach: (child: AuraRuntimeNodeHandle) => { const cid = child.id; return mut((n) => { n.attach(realApp?.nodes.get(cid) ?? child); }); },
+      // Before mount `attach` follows three.js Object3D.attach over the pending hierarchy (world transform kept) and
+      // is replayed onto the live handles at mount, before each entry's local transform.
+      attach: (child: AuraRuntimeNodeHandle) => {
+        const cid = child.id;
+        const childEntry = pendingEntries.get(cid);
+        if (live() || !childEntry) return mut((n) => { n.attach(realApp?.nodes.get(cid) ?? child); });
+        if (childEntry === entry) throw new Error("Aura3D attach() cannot attach a node to itself.");
+        for (let ancestor: PendingNodeEntry | undefined = entry; ancestor; ancestor = ancestor.parent) {
+          if (ancestor === childEntry) throw new Error("PARENTED_TRANSFORM_CYCLE: cannot attach an ancestor beneath its descendant.");
+        }
+        // local = inverse(parentWorld) * childWorld, expressed as TRS in the child's Euler order with its pivot kept.
+        const next = pendingAttachLocal(
+          Float64Array.from(pendingWorldMatrix(entry, new Float32Array(16))),
+          Float64Array.from(pendingWorldMatrix(childEntry, new Float32Array(16))),
+          childEntry
+        );
+        childEntry.position[0] = next.position[0]; childEntry.position[1] = next.position[1]; childEntry.position[2] = next.position[2];
+        childEntry.rotation[0] = next.rotation[0]; childEntry.rotation[1] = next.rotation[1]; childEntry.rotation[2] = next.rotation[2];
+        childEntry.scale = next.scale;
+        delete childEntry.quaternion;
+        delete childEntry.lookAt;
+        const previous = childEntry.parent;
+        if (previous) previous.children.splice(previous.children.indexOf(childEntry), 1);
+        childEntry.parent = entry;
+        delete childEntry.between;
+        childEntry.topLevel = false;
+        entry.children.push(childEntry);
+        childEntry.dirtyTransform = true; childEntry.version += 1; entry.version += 1;
+        pendingAttachOrder.push([entry.id, cid]);
+        return proxyHandle;
+      },
       snapshot: () => live()?.snapshot() ?? {
         id: entry.id, kind: entry.kind, name: entry.name, tags: entry.tags,
         position: [...entry.position] as AuraVec3, pivot: [...entry.pivot] as AuraVec3, rotation: [...entry.rotation] as AuraVec3,
@@ -687,6 +751,7 @@ function createDeferredFullAuraApp(
       pendingEntries.clear();
       pendingHandles.clear();
       pendingNodeOps.length = 0;
+      pendingAttachOrder.length = 0;
       collectPendingRuntimeNodes(snapshot.nodes, pendingEntries);
       for (const [id, entry] of pendingEntries) pendingHandles.set(id, makePendingHandle(entry));
     };
@@ -822,6 +887,11 @@ function createDeferredFullAuraApp(
       bindMountedAuraApp(facade, mounted);
       releasePendingFlags();
       for (const op of pendingNodeOps.splice(0, pendingNodeOps.length)) op(mounted);
+      // Re-parent first; each child's dirty local transform (already relative to its parent) is applied below.
+      for (const [parentId, childId] of pendingAttachOrder.splice(0, pendingAttachOrder.length)) {
+        const liveParent = mounted.nodes.get(parentId), liveChild = mounted.nodes.get(childId);
+        if (liveParent && liveChild) liveParent.attach(liveChild);
+      }
       for (const [id, entry] of pendingEntries) {
         const targetNode = mounted.nodes.get(id);
         if (!targetNode) continue;
@@ -923,7 +993,9 @@ function createDeferredFullAuraApp(
 
   // Before the core adopts it the facade owns the channel; afterwards the core app's disposal closes it.
   const closeAssetChannel = (): void => { if (assetChannel) unbindAppAssetEventScope(facade); };
+  let pendingCompute: AuraComputeSurface | undefined;
   const cleanupDeferred = (): void => {
+    pendingCompute?.dispose();
     for (const disposeInput of [...deferredInputDisposers]) disposeInput();
     deferredInputDisposers.clear();
     pendingNodeOps.length = 0;
@@ -942,7 +1014,16 @@ function createDeferredFullAuraApp(
     get nodes() { return realApp ? realApp.nodes : nodesFacade; },
     get loading() { return realApp ? realApp.loading : assetChannel ? assetChannel.loading.api : getDeferredNs("loading") as unknown as AuraApp["loading"]; },
     get runtime() { return realApp ? realApp.runtime : { paused, frame: frameCount, time: elapsedTime, fps: 60, dt: 1 / 60 }; },
-    get compute() { return realApp?.compute; },
+    // Before mount (or in a headless app that never mounts): a lazy surface of its own. Once code holds it, it
+    // stays the app's surface, bound to the mounted renderer's device when the app mounts with WebGPU.
+    get compute() {
+      if (realApp && !pendingCompute) return realApp.compute;
+      pendingCompute ??= createLazyComputeSurface(
+        () => (realApp ? realApp.backend : fallbackBackend),
+        () => (realApp as unknown as Record<symbol, { readonly device?: AuraComputeDeviceSource } | undefined> | undefined)?.[Symbol.for("a3d.prd01.renderer")]?.device
+      ).surface;
+      return pendingCompute;
+    },
     get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
     input: (inputOptions: GameInputOptions): GameInputController => createDeferredInputController(inputOptions),
     setOutputOverlay: (overlaySpec: Record<string, unknown>) => deferOverlay(overlaySpec),

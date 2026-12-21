@@ -14,7 +14,9 @@ const trustedFeatures = new Map<string, { readonly feature: ShaderFeature; accep
   // native materials on the CPU; see deferredWetnessMaterials.
   [PRD07_WETNESS_SHADER_FEATURE.id, { feature: PRD07_WETNESS_SHADER_FEATURE, accepts: value => value === true, unchanged: isStockPrd07BloomFeature }]
 ]);
-const trustedLobes = new Set(PRD04_MATERIAL_LOBES.filter(lobe => lobe.id === "sheen" || lobe.id === "emissive-strength"));
+// Iridescence is admitted factor-only: the native deferred path carries film strength, IOR and thickness in a
+// fourth G-buffer attachment (DeferredPipeline). A lobe with any texture map still takes the forward renderer.
+const trustedLobes = new Set(PRD04_MATERIAL_LOBES.filter(lobe => lobe.id === "sheen" || lobe.id === "emissive-strength" || lobe.id === "iridescence"));
 
 export interface NativeDeferredFeatureAdmission {
   readonly reason?: string;

@@ -11461,6 +11461,16 @@ export class WebGPUDevice implements RenderDevice {
         const native = this.getNativeSampledTexture(texture);
         return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
       }
+      if (resource.uniform.startsWith("u_a3dLobePack")) {
+        // A lobe texture array (LobeTexturePack.ts): a renderer-owned 2d-array target sampled with the slots' sampler.
+        const texture = binding?.texture;
+        if (!texture || texture.disposed || texture.dimension !== "2d-array" || !texture.usage.includes("sampled") || !binding?.validate().ok) {
+          throw new RenderDeviceError("Generated PBR lobe texture pack has not been built for this material", "TEXTURE_BINDING_MISSING", { binding: resource.uniform });
+        }
+        const native = this.getNativeSampledTexture(texture);
+        this.resourceInterop.assertUsable(native);
+        return { ...resource, view: this.cachedTextureView(native, "2d-array", { dimension: "2d-array" }), sampler: this.nativeSamplerFor(binding.sampler), actual: true, native };
+      }
       if (resource.dimension === "2d-array") {
         const texture = binding?.texture;
         if (!texture || texture.disposed || texture.format !== "rgba16f" || !texture.usage.includes("sampled")) {
@@ -11643,7 +11653,7 @@ export class WebGPUDevice implements RenderDevice {
             entries: portableResources?.entries ?? [
               { binding: 0, resource: uniformResource(uniformBuffer!) },
               ...generatedTextures.flatMap(resource => [
-                ...("samplerBinding" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
+                ...("samplerBinding" in resource && "sampler" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
                 { binding: resource.textureBinding, resource: resource.view }
               ]),
               ...generatedUnlitTextures.flatMap(resource => [

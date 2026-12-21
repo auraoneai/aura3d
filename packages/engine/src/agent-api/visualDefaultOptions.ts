@@ -212,11 +212,6 @@ function explicitMsaaSamples(renderer: AuraCreateAppOptions["renderer"]): number
   return 0;
 }
 
-function nonForwardDrawingPath(renderer: AuraCreateAppOptions["renderer"]): boolean {
-  const mode = (renderer as { readonly drawingPath?: { readonly mode?: unknown } } | undefined)?.drawingPath?.mode;
-  return mode === "deferred" || mode === "visibility" || mode === "meshlet";
-}
-
 /** The mount tier the defaults are chosen for: explicit `renderer.quality`, else `medium` on coarse pointers, else `high`. */
 export function visualDefaultsTier(options: Pick<AuraCreateAppOptions, "renderer">): AuraQualityTier {
   return explicitTier(options.renderer) ?? (mediaMatches("(pointer: coarse)") ? "medium" : "high");
@@ -346,9 +341,9 @@ export function resolveVisualDefaults(input: {
       antiAliasExplicit = "taa";
     } else if (!queryAaOff && QUALITY_TIERS[tier].postAntiAlias === "taa") {
       // The C-27 tier row decides: Medium, High and Ultra default to TAA on both backends; explicit MSAA > 1 stays MSAA.
-      // The native deferred, visibility and meshlet drawing paths have no temporal post input, so an app that selects
-      // one keeps the tier's MSAA fallback instead of being forced back onto the forward path every frame.
-      antiAlias = explicitMsaaSamples(input.options.renderer) > 1 || nonForwardDrawingPath(input.options.renderer) ? "msaa" : "taa";
+      // The native deferred, visibility and meshlet drawing paths keep TAA too: they rasterize with the jittered
+      // view-projection after the renderer-owned object-motion pass (see the Renderer native-frame admission).
+      antiAlias = explicitMsaaSamples(input.options.renderer) > 1 ? "msaa" : "taa";
     }
   }
 

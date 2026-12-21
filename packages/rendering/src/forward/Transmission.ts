@@ -42,8 +42,14 @@ export { itemReportsTransmissionLobe, prd04TransmissionDiagnostics, type Prd04Tr
 export const TRANSMISSION_PHASE = "transmission" as const;
 export const TRANSMISSION_LANE_RESOURCE = "prd04.transmission.color";
 
-const TRANSMISSION_TIER_SCALE: Readonly<Record<AuraQualityTier, number | null>> = {
-  low: null,
+/**
+ * Scene-colour capture resolution per quality tier, as a fraction of the opaque target. Every tier captures: the low
+ * tier (also reached at run time by the thermal quality governor) refracts a quarter-resolution copy (1/16 of the
+ * pixels; its mip chain already blurs rough glass) instead of drawing glass over a flat grey stand-in.
+ * `renderer.transmissionResolutionScale` overrides the tier value.
+ */
+const TRANSMISSION_TIER_SCALE: Readonly<Record<AuraQualityTier, number>> = {
+  low: 0.25,
   medium: 0.5,
   high: 1,
   ultra: 1
@@ -241,7 +247,7 @@ export class TransmissionFrameContributor implements FrameContributor {
       throw new RangeError("transmissionResolutionScale must be in (0, 1].");
     }
     const scale = override ?? TRANSMISSION_TIER_SCALE[resolveTierName(ctx.tier)];
-    if (scale === null || scale === undefined || !ctx.items.some(itemReportsTransmissionLobe)) return [];
+    if (!ctx.items.some(itemReportsTransmissionLobe)) return [];
     if (!validTransmissionFrameIdentity(ctx) || !scope || view === undefined) {
       throw new RenderDeviceError("Transmission capture requires renderer and view identity", "TRANSMISSION_FRAME_IDENTITY_REQUIRED");
     }

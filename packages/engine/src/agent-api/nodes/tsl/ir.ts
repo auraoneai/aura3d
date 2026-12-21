@@ -17,7 +17,9 @@ export type TslType =
   | "ivec2" | "ivec3" | "ivec4"
   | "uvec2" | "uvec3" | "uvec4"
   | "bvec2" | "bvec3" | "bvec4"
-  | "sampler2D" | "mat2" | "mat3" | "mat4";
+  | "sampler2D" | "samplerCube" | "sampler3D" | "mat2" | "mat3" | "mat4";
+/** The texture sampler types a `texture` node can read. */
+export const isSamplerType = (type: TslType): boolean => type === "sampler2D" || type === "samplerCube" || type === "sampler3D";
 export type TslVecType = "vec2" | "vec3" | "vec4" | "ivec2" | "ivec3" | "ivec4" | "uvec2" | "uvec3" | "uvec4" | "bvec2" | "bvec3" | "bvec4";
 export type TslScalarType = "float" | "int" | "uint" | "bool";
 export type TslSceneInput = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular";
@@ -29,10 +31,25 @@ for (let slot = 0; slot < 64; slot++) {
   SCENE_INPUT_TYPES[`sceneLightRadiance${slot}`] = "vec3";
   SCENE_INPUT_TYPES[`sceneLightVisibility${slot}`] = "float";
 }
-export type TslBuiltinName = TslSceneInput | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
+/** Material property accessors (`tsl.materialColor`, ...): see materialProperties.ts. */
+export const MATERIAL_PROPERTY_TYPES = {
+  materialColor: "vec3", materialOpacity: "float", materialEmissive: "vec3", materialRoughness: "float", materialMetalness: "float",
+  materialNormal: "vec3", materialAO: "float", materialIOR: "float", materialSpecularIntensity: "float", materialSpecularColor: "vec3",
+  materialClearcoat: "float", materialClearcoatRoughness: "float", materialSheen: "vec3", materialSheenRoughness: "float",
+  materialIridescence: "float", materialIridescenceIOR: "float", materialIridescenceThickness: "float", materialAnisotropy: "float",
+  materialTransmission: "float", materialThickness: "float", materialAttenuationDistance: "float", materialAttenuationColor: "vec3",
+  materialDispersion: "float", materialShininess: "float", materialSpecular: "vec3"
+} as const satisfies Record<string, TslType>;
+export type TslMaterialPropertyName = keyof typeof MATERIAL_PROPERTY_TYPES;
+
+export type TslBuiltinName = TslSceneInput | TslMaterialPropertyName | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
   // r187 parity (s12)
   | "modelWorldMatrix" | "modelNormalMatrix" | "cameraViewMatrix" | "cameraProjectionMatrix"
-  | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "depth" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
+  | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "depth" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing"
+  /** The lit colour of the fragment before `outputNode` is applied; readable only by `outputNode`. */
+  | "materialOutput"
+  /** The per-instance transform of an instanced draw (identity otherwise), and the geometry's tangent attribute (xyz, handedness w). */
+  | "instanceMatrix" | "instanceColor" | "tangentGeometry";
 
 export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   ...SCENE_INPUT_TYPES,
@@ -51,7 +68,12 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   vertexColor: "vec4",
   screenCoordinate: "vec2",
   screenSize: "vec2",
-  frontFacing: "bool"
+  frontFacing: "bool",
+  materialOutput: "vec4",
+  instanceMatrix: "mat4",
+  instanceColor: "vec4",
+  tangentGeometry: "vec4",
+  ...MATERIAL_PROPERTY_TYPES
 };
 
 
@@ -68,6 +90,8 @@ export type TslUnaryOp =
   | "transpose" | "determinant" | "inverse";
 export type TslBinaryOp =
   | "lightProbeGrid"
+  /** The renderer's opaque scene capture at (uv, level): `tsl.viewportTexture()` without a handle. */
+  | "viewportColor"
   | "add" | "sub" | "mul" | "div" | "mod" | "pow" | "min" | "max" | "step" | "dot" | "cross" | "distance" | "atan2"
   | "lessThan" | "greaterThan" | "lessThanEqual" | "greaterThanEqual" | "equal" | "notEqual" | "and" | "or"
   | "reflect" | "modInt" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight";
@@ -97,6 +121,8 @@ export type TslNodeData =
   /** A value computed in the vertex stage and interpolated across the triangle for the fragment stage. */
   | { readonly k: "varying"; readonly src: TslNode; readonly interpolation?: "flat" | "smooth" }
   | { readonly k: "texture"; readonly sampler: TslNode; readonly uv: TslNode; readonly level?: TslNode; readonly gradients?: readonly [TslNode, TslNode] }
+  /** `textureSize(t, level)` (ivec2 / ivec3 texel extent) or `textureLoad(t, texel, level)` (vec4 texel fetch, no filtering). */
+  | { readonly k: "textureQuery"; readonly query: "size" | "load"; readonly sampler: TslNode; readonly coord?: TslNode; readonly level: TslNode }
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
   | { readonly k: "loopIndex" }
@@ -363,7 +389,7 @@ export class TslNode {
   toVarying(): TslNode { return varyingNode(this); }
   /** Local variable declaration (valid only inside `Fn`). */
   toVar(): TslNode {
-    if (this.type === "sampler2D") tslError("tsl-type-mismatch", "a texture sampler cannot be stored in a variable");
+    if (isSamplerType(this.type)) tslError("tsl-type-mismatch", "a texture sampler cannot be stored in a variable");
     const variable = new TslNode(this.type, { k: "var", init: this });
     record({ s: "decl", node: variable }, "toVar()");
     return variable;
@@ -620,7 +646,7 @@ function promoteGen(op: string, types: readonly TslType[], allowInt: boolean): T
   let sawInt = false;
   let sawUint = false;
   for (const type of types) {
-    if (type === "bool" || type.startsWith("bvec") || type === "sampler2D" || isMat(type)) {
+    if (type === "bool" || type.startsWith("bvec") || isSamplerType(type) || isMat(type)) {
       tslError("tsl-type-mismatch", `${op}() cannot take a ${type} operand`);
     }
     const d = dimOf(type);
@@ -667,6 +693,10 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
   if (name === "lightProbeGrid") {
     if (!args.every(arg => arg.type === "vec3")) return tslError("tsl-type-mismatch", "lightProbeGrid needs a vec3 world position and normal");
     return "vec3";
+  }
+  if (name === "viewportColor") {
+    if (args[0]?.type !== "vec2" || args[1]?.type !== "float") return tslError("tsl-type-mismatch", "viewportColor needs a vec2 uv and a float level");
+    return "vec4";
   }
   const types = args.map((arg) => arg.type);
   if ((name === "add" || name === "sub" || name === "mul") && types.some(isMat)) return matrixOpType(name, types);
@@ -785,7 +815,7 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
 export const ARITY: Readonly<Record<TslOpName, number>> = {
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1, normalize: 1,
   saturate: 1, oneMinus: 1, negate: 1, length: 1, not: 1, toFloat: 1, toInt: 1, toUint: 1,
-  add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, lightProbeGrid: 2, distance: 2, atan2: 2,
+  add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, lightProbeGrid: 2, viewportColor: 2, distance: 2, atan2: 2,
   lessThan: 2, greaterThan: 2, lessThanEqual: 2, greaterThanEqual: 2, equal: 2, notEqual: 2, and: 2, or: 2,
   mix: 3, smoothstep: 3, clamp: 3, select: 3,
   asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp2: 1, log2: 1, inverseSqrt: 1,
@@ -804,7 +834,7 @@ export function op(name: TslOpName, ...inputs: TslInput[]): TslNode {
   if (inputs.length !== ARITY[name]) tslError("invalid-tsl-graph", `${name}() takes ${ARITY[name]} argument(s), got ${inputs.length}`);
   const args = inputs.map((input) => toNode(input));
   const type = opResultType(name, args);
-  if (name !== "lightProbeGrid" && args.every((arg) => arg.data.k === "const")) {
+  if (name !== "lightProbeGrid" && name !== "viewportColor" && args.every((arg) => arg.data.k === "const")) {
     const folded = evalOp(name, args.map((arg) => ({ type: arg.type, value: (arg.data as { value: readonly number[] }).value })), type);
     return constNode(type, folded);
   }
@@ -1144,7 +1174,7 @@ export function construct(type: TslVecType, inputs: readonly TslInput[]): TslNod
   const need = dimOf(type);
   const total = args.reduce((sum, arg) => sum + dimOf(arg.type), 0);
   for (const arg of args) {
-    if (arg.type === "sampler2D" || isMat(arg.type)) tslError("tsl-type-mismatch", `${type}() cannot take a ${arg.type}`);
+    if (isSamplerType(arg.type) || isMat(arg.type)) tslError("tsl-type-mismatch", `${type}() cannot take a ${arg.type}`);
     if (targetScalar !== "bool" && (arg.type === "bool" || arg.type.startsWith("bvec"))) {
       tslError("tsl-type-mismatch", `${type}() cannot take a ${arg.type}`);
     }

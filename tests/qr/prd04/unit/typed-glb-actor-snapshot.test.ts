@@ -14,6 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { itNeedsLfs } from "../../../support/lfsFixture";
 import { createTypedGLBActor, type TypedGLBActor } from "../../../../packages/engine/src/production-runtime/TypedGLBActor";
 import { setTypedGLBActorQrFlags } from "../../../../packages/engine/src/production-runtime/actor/extensions";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
@@ -153,7 +154,7 @@ describe("setTint (flag-gated lowering vs legacy byte-equality)", () => {
 });
 
 describe("material variants (KHR_materials_variants, R11)", () => {
-  it("lists declared variants, rebinds on select, and reports variant-unknown", async () => {
+  itNeedsLfs("fixtures/asset-corpus/materials-variants-shoe.glb")("lists declared variants, rebinds on select, and reports variant-unknown", async () => {
     setTypedGLBActorQrFlags(FLAGS_ON);
     const actor = await createTypedGLBActor({
       id: "variants-shoe",

@@ -1,6 +1,7 @@
 import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_SHAPES_GLSL, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_GLSL, areaLightBodyGlsl } from "../lighting/AreaLightShapes";
 import { AREA_SHADOW_PCSS_FEATURE, AREA_SHADOW_PCSS_GLSL } from "../shadows/AreaShadowPcss";
 import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
+import { LOBE_PACK_EMULATION_GLSL, lobePackSampleGlsl } from "../materials/LobeTexturePack";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
 import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
@@ -1383,7 +1384,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
   body.push("#if defined(BACKGROUND_COVERAGE) || defined(A3D_DEPTH_COVERAGE)\n  outCoverage = vec4(1.0, 1.0, 1.0, 1.0);\n#endif");
   body.push("}");
 
-  return [
+  const source = [
     "#version 300 es",
     `// ${marker}`,
     "precision highp float;",
@@ -1462,6 +1463,14 @@ vec3 a3dLobeEnvironment(vec3 direction, float roughness) {
     ] : []),
     ...body
   ].join("\n");
+  return redirectPackedLobeSamples(source, lobeChunks.packedSlots);
+}
+
+/** Packed slots sample their array layer: `texture( u_<slot>Texture, uv )` becomes `a3dLobePackSample_<slot>( uv )`. */
+function redirectPackedLobeSamples(source: string, slots: readonly string[]): string {
+  let out = source;
+  for (const slot of slots) out = out.replace(new RegExp(`\\btexture\\(\\s*u_${slot}Texture\\s*,`, "g"), `a3dLobePackSample_${slot}(`);
+  return out;
 }
 
 function depthFragmentSource(f: ProgramFeatures, defines: Record<string, string | number | true>, marker: string): string {
@@ -1509,6 +1518,8 @@ interface LobeCalls {
   readonly ibl: string[];
   readonly active: ProgramFeatures["extensions"][number][];
   readonly mapDeclarations: string[];
+  /** Slots read from a lobe texture array (mapPacks): the source text's 2D samples of these are redirected. */
+  readonly packedSlots: string[];
   readonly selectiveProducers: boolean[];
   /** Per-light call chunks, spliced inside every light loop iteration. */
   readonly direct: string[];
@@ -1526,7 +1537,9 @@ function defineToken(id: string): string {
  * `defines`. Unmatched extensions report `extension-lobe-pending`.
  */
 function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, state: SpliceState, defines: Record<string, string | number | true>, report: (d: ProgramDegradation) => void): LobeCalls {
-  const out: LobeCalls = { fragment: [], ibl: [], direct: [], active: [], mapDeclarations: [], selectiveProducers: [] };
+  const out: LobeCalls = { fragment: [], ibl: [], direct: [], active: [], mapDeclarations: [], packedSlots: [], selectiveProducers: [] };
+  const packsDeclared = new Set<number>();
+  let packEmulationDeclared = false;
   if (f.extensions.length === 0) return out;
   const lobes = flags ? materialLobes(flags) : [];
   const matches = (ext: { readonly lobe: string }, lobe: (typeof lobes)[number]) => ext.lobe === lobe.id || (lobe.glTFExtension !== undefined && ext.lobe === lobe.glTFExtension);
@@ -1544,6 +1557,8 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
   const iblSeen = new Set<string>();
   const directSeen = new Set<string>();
   const mapSeen = new Set<string>();
+  // Sampler shares are honoured only when the owning slot is itself an active map of a matched lobe.
+  const activeMapSlots = new Set(f.extensions.filter((e) => lobes.some((l) => matches(e, l))).flatMap((e) => e.maps));
   for (const lobe of lobes) {
     const ext = f.extensions.find((e) => matches(e, lobe));
     if (!ext) continue;
@@ -1569,6 +1584,29 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
         out.mapDeclarations.push(`#define A3D_FRAME_MATCH_${defineToken(slot)} (u_generatedTangentUv == 0.0 || u_generatedTangentUv == ${uvSet + 1}.0)`);
       }
       out.mapDeclarations.push(`uniform mat3 u_${slot}TextureUvTransform;\n#define A3D_LOBE_UV_${defineToken(slot)} (u_${slot}TextureUvTransform * vec3(${uv}, 1.0)).xy`);
+      // Over the texture-unit budget the slot is one layer of a lobe texture array (LobeTexturePack.ts).
+      const packed = ext.mapPacks?.[slot];
+      if (packed !== undefined) {
+        if (!Number.isInteger(packed.pack) || packed.pack < 0 || packed.pack > 15 || !Number.isInteger(packed.layer) || packed.layer < 0 || packed.layer > 255) {
+          throw new Error(`GENERATED_LOBE_PACK_INVALID: ${slot}`);
+        }
+        if (!packsDeclared.has(packed.pack)) {
+          packsDeclared.add(packed.pack);
+          out.mapDeclarations.push(`uniform highp sampler2DArray u_a3dLobePack${packed.pack};`);
+        }
+        if (packed.emulate && !packEmulationDeclared) {
+          packEmulationDeclared = true;
+          out.mapDeclarations.push(LOBE_PACK_EMULATION_GLSL);
+        }
+        out.mapDeclarations.push(`#define A3D_SHARE_${defineToken(slot)}\n${lobePackSampleGlsl(slot, packed)}`);
+        out.packedSlots.push(slot);
+        continue;
+      }
+      // A slot binding the same texture and sampler as another active slot reads that slot's sampler (one texture unit).
+      const owner = ext.mapShares?.[slot];
+      if (owner !== undefined && owner !== slot && activeMapSlots.has(owner) && ext.mapShares?.[owner] === undefined) {
+        out.mapDeclarations.push(`#define A3D_SHARE_${defineToken(slot)}\n#define u_${slot}Texture u_${owner}Texture`);
+      }
     }
     emitDeclaration(state, lobe.chunks.pars);
     if (lobe.chunks.fragment && !fragmentSeen.has(lobe.chunks.fragment)) {
@@ -1698,7 +1736,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     }
   }
   const diffuseTransmission = f.extensions.some((ext) => ext.lobe === "diffuse-transmission" || ext.lobe === "KHR_materials_diffuse_transmission");
-  if (diffuseTransmission && (nativeLightmap !== undefined || f.extensions.some((ext) => ext.lobe === "volume" || ext.lobe === "KHR_materials_volume"))) {
+  if (diffuseTransmission && nativeLightmap !== undefined) {
     throw new Error("GENERATED_DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED");
   }
   const graph = graphFor(f)?.material;
@@ -1817,7 +1855,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   if (diffuseTransmission && f.pass === "forward" && f.lighting === "lit" && !defines.A3D_LOBE_DIFFUSE_TRANSMISSION) {
     throw new Error("GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE");
   }
-  if (f.instancing && defines.A3D_LOBE_VOLUME && defines.A3D_LOBE_TRANSMISSION) defines.A3D_INSTANCE_VOLUME_TRANSFORM = true;
+  if (f.instancing && defines.A3D_LOBE_VOLUME && (defines.A3D_LOBE_TRANSMISSION || defines.A3D_LOBE_DIFFUSE_TRANSMISSION)) defines.A3D_INSTANCE_VOLUME_TRANSFORM = true;
   const e3Conjunction = e3CompilerLightingOn(options.flags);
   const prd02IblReplacesIndirect = e3Conjunction
     && contributions.some(({ feature }) => feature.id === PRD02_IBL_FEATURE);

@@ -12,7 +12,7 @@ import {
 import { integrateGgxDfg } from "../../../packages/rendering/src/program/DFGLutData";
 import { BRDF_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/brdf.glsl";
 import { PHYSICAL_LIGHTING_WGSL } from "../../../packages/rendering/src/webgpu/PhysicalLighting.wgsl";
-import { A3D_SHEEN_ALBEDO_LUT, A3D_PRD04_SHEEN } from "../../../packages/rendering/src/shaders/physical/sheen.glsl";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE, A3D_PRD04_SHEEN } from "../../../packages/rendering/src/shaders/physical/sheen.glsl";
 
 type Vec3 = readonly [number, number, number];
 const N: Vec3 = [0, 0, 1];
@@ -152,15 +152,17 @@ describe("independently integrated sheen table", () => {
   }
 
   it("matches independent quadrature for representative roughness and view angles", () => {
-    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(256);
+    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(A3D_SHEEN_ALBEDO_LUT_SIZE * A3D_SHEEN_ALBEDO_LUT_SIZE);
     for (const value of A3D_SHEEN_ALBEDO_LUT) {
       expect(Number.isFinite(value) && value >= 0 && value <= 1).toBe(true);
     }
-    for (const [row, col] of [[0, 15], [3, 5], [8, 10], [12, 4], [15, 15]]) {
-      const expected = integrateSheen(row! / 15, Math.max(col! / 15, 0.01), 8192);
-      expect(A3D_SHEEN_ALBEDO_LUT[row! * 16 + col!]!).toBeCloseTo(expected, 6);
+    // Cell i on each axis holds (i / (N - 1))^3; the table uses 16384 samples, this check 8192 (agreement ~1e-3).
+    const last = A3D_SHEEN_ALBEDO_LUT_SIZE - 1;
+    for (const [row, col] of [[0, last], [12, 20], [32, 40], [48, 16], [last, last]]) {
+      const expected = integrateSheen((row! / last) ** 3, Math.max((col! / last) ** 3, 0.01), 16384);
+      expect(A3D_SHEEN_ALBEDO_LUT[row! * A3D_SHEEN_ALBEDO_LUT_SIZE + col!]!).toBeCloseTo(expected, 6);
     }
-    expect(A3D_PRD04_SHEEN.glsl).toContain("a3dPrd04SheenAlbedo[256]");
+    expect(A3D_PRD04_SHEEN.glsl).toContain(`a3dPrd04SheenAlbedo[${A3D_SHEEN_ALBEDO_LUT.length}]`);
   });
 });
 

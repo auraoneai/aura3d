@@ -20,6 +20,14 @@ export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly n
   readonly uv?: readonly number[];
   readonly time?: number;
   readonly cameraPosition?: readonly number[];
+  /** Texel extent of a texture handle at a mip level, for `textureSize` (default 1 x 1 / 1 x 1 x 1). */
+  readonly textureSizes?: (handle: unknown, level: number) => readonly number[];
+  /** `tsl.output`: the lit fragment colour (vec4) that `outputNode` reads. */
+  readonly materialOutput?: readonly number[];
+  /** `tsl.instanceMatrix` (16 numbers, column-major), `tsl.instanceColor` (4) and `tsl.tangentGeometry` (4). */
+  readonly instanceMatrix?: readonly number[];
+  readonly instanceColor?: readonly number[];
+  readonly tangentGeometry?: readonly number[];
   /** Per-uniform-node overrides (mirrors `handle.setUniform`). */
   readonly uniforms?: ReadonlyMap<TslNode, number | boolean | readonly number[]>;
   /** Texture sampler for `texture(handle, uv)` nodes (default: opaque white). */
@@ -131,7 +139,8 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       const light = /^sceneLight(Direction|Radiance|Visibility)(\d+)$/.exec(name);
       if (light && Number(light[2]) >= context.sceneLightCount) return light[1] === "Visibility" ? [1] : [0, 0, 0];
     }
-    const value = context[name];
+    // Material property accessors read slots, not context values (see materialProperties.ts).
+    const value = (context as Readonly<Record<string, unknown>>)[name] as number | boolean | readonly number[] | undefined;
     if (value === undefined) return tslError("invalid-tsl-graph", `evaluateTsl context is missing "${name}"`);
     const list = typeof value === "number" ? [value] : typeof value === "boolean" ? [value ? 1 : 0] : value;
     // A matrix of the wrong size would silently read the wrong cells.
@@ -227,6 +236,10 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
           const rgb = Math.hypot(...normal) > 1e-10 ? binding.grid.evaluate(vector(0), normal, binding.outside) : null;
           return { type: "vec3", value: (rgb ?? [0, 0, 0]).map(v => v * (binding.intensity ?? 1)) };
         }
+        if (d.op === "viewportColor") {
+          const sample = context.textures?.("viewport", value(d.args[0]!).value, { level: value(d.args[1]!).value[0]! }) ?? [0, 0, 0, 1];
+          return { type: "vec4", value: sample };
+        }
         if (d.op === "dFdx" || d.op === "dFdy" || d.op === "fwidth") {
           return tslError("invalid-tsl-graph", `${d.op}() is a screen-space derivative: it depends on neighbouring pixels and has no value at a single evaluation point`);
         }
@@ -253,6 +266,15 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         const sample = context.textures?.(handle, value(d.uv).value,
           d.level ? { level: value(d.level).value[0]! } :
             d.gradients ? { gradients: [value(d.gradients[0]).value, value(d.gradients[1]).value] } : undefined) ?? [1, 1, 1, 1];
+        return { type: "vec4", value: sample };
+      }
+      case "textureQuery": {
+        const handle = d.sampler.data.k === "uniform" ? d.sampler.data.value : undefined;
+        if (d.query === "size") {
+          const size = context.textureSizes?.(handle, value(d.level).value[0]!) ?? (d.sampler.type === "sampler3D" ? [1, 1, 1] : [1, 1]);
+          return { type: n.type, value: size };
+        }
+        const sample = context.textures?.(handle, value(d.coord!).value, { level: value(d.level).value[0]! }) ?? [1, 1, 1, 1];
         return { type: "vec4", value: sample };
       }
       case "element": {

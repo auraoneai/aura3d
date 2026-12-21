@@ -87,10 +87,18 @@ uniform vec4 u_skinDepth;
 uniform vec4 u_skinTint;
 uniform vec3 u_diffuseTransmissionColorFactor;
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_MAP
+#ifndef A3D_SHARE_DIFFUSE_TRANSMISSION
 uniform sampler2D u_diffuseTransmissionTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_COLOR_MAP
+#ifndef A3D_SHARE_DIFFUSE_TRANSMISSION_COLOR
 uniform sampler2D u_diffuseTransmissionColorTexture;
+#endif
+#endif
+#if defined(A3D_LOBE_VOLUME) && !defined(A3D_LOBE_TRANSMISSION) && !defined(A3D_INSTANCE_VOLUME_TRANSFORM)
+uniform mat4 u_modelMatrix;
+uniform mat4 u_geometryMatrix;
 #endif
 float a3dDiffuseTransmissionFactor;
 vec3 a3dDiffuseTransmissionColor;
@@ -113,6 +121,24 @@ a3dDiffuseTransmissionColor *= texture(u_diffuseTransmissionColorTexture, A3D_LO
 #endif
 a3dDiffuseTransmissionFactor = clamp(a3dDiffuseTransmissionFactor, 0.0, 1.0);
 a3dDiffuseTransmissionColor = clamp(a3dDiffuseTransmissionColor, 0.0, 1.0);
+#ifdef A3D_LOBE_VOLUME
+// KHR_materials_diffuse_transmission into a KHR_materials_volume: the diffusely transmitted light crosses the
+// volume's thickness (mesh units, scaled by the node transform: the cube root of |det|) and is attenuated by
+// Beer-Lambert with attenuationColor / attenuationDistance.
+{
+  float a3dDtThickness = max(u_volumeThicknessFactor, 0.0);
+#ifdef A3D_LOBE_VOLUME_THICKNESS_MAP
+  a3dDtThickness *= texture(u_volumeThicknessTexture, A3D_LOBE_UV_VOLUME_THICKNESS).g;
+#endif
+#ifdef A3D_INSTANCE_VOLUME_TRANSFORM
+  mat3 a3dDtLinear = mat3(v_a3dVolumeColumn0, v_a3dVolumeColumn1, v_a3dVolumeColumn2);
+#else
+  mat3 a3dDtLinear = mat3(u_modelMatrix * u_geometryMatrix);
+#endif
+  a3dDtThickness *= pow(abs(determinant(a3dDtLinear)), 1.0 / 3.0);
+  a3dDiffuseTransmissionColor *= a3dVolumeAttenuation(a3dDtThickness, u_volumeAttenuationColor, u_volumeAttenuationDistance);
+}
+#endif
 `, ["a3d_prd04_diffuse_transmission_pars"]);
 
 export const A3D_PRD04_DIFFUSE_TRANSMISSION_DIRECT_CALL = chunk("a3d_prd04_diffuse_transmission_direct_call", /* glsl */ `{
@@ -152,10 +178,14 @@ export const A3D_PRD04_DIFFUSE_TRANSMISSION_IBL_CALL = chunk("a3d_prd04_diffuse_
 
 export const A3D_PRD04_SPECULAR_IOR_PARS = chunk("a3d_prd04_specular_ior_pars", /* glsl */ `
 #ifdef A3D_LOBE_SPECULAR_SPECULAR_MAP
+#ifndef A3D_SHARE_SPECULAR
 uniform sampler2D u_specularTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP
+#ifndef A3D_SHARE_SPECULAR_COLOR
 uniform sampler2D u_specularColorTexture;
+#endif
 #endif
 `, ["a3d_prd04_specular_ior", "a3d_prd04_lobes_state"]);
 
@@ -188,13 +218,19 @@ export const A3D_PRD04_CLEARCOAT_PARS = chunk("a3d_prd04_clearcoat_pars", /* gls
 uniform float u_clearcoatFactor;
 uniform float u_clearcoatRoughnessFactor;
 #ifdef A3D_LOBE_CLEARCOAT_MAP
+#ifndef A3D_SHARE_CLEARCOAT
 uniform sampler2D u_clearcoatTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_CLEARCOAT_ROUGHNESS_MAP
+#ifndef A3D_SHARE_CLEARCOAT_ROUGHNESS
 uniform sampler2D u_clearcoatRoughnessTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_CLEARCOAT_NORMAL_MAP
+#ifndef A3D_SHARE_CLEARCOAT_NORMAL
 uniform sampler2D u_clearcoatNormalTexture;
+#endif
 uniform float u_clearcoatNormalScale;
 uniform float u_clearcoatNormalYDelta;
 vec2 a3dCoatScale() { return vec2(u_clearcoatNormalScale, u_clearcoatNormalScale + u_clearcoatNormalYDelta); }
@@ -267,10 +303,14 @@ export const A3D_PRD04_SHEEN_PARS = chunk("a3d_prd04_sheen_pars", /* glsl */ `
 uniform vec3 u_sheenColorFactor;
 uniform float u_sheenRoughnessFactor;
 #ifdef A3D_LOBE_SHEEN_COLOR_MAP
+#ifndef A3D_SHARE_SHEEN_COLOR
 uniform sampler2D u_sheenColorTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_SHEEN_ROUGHNESS_MAP
+#ifndef A3D_SHARE_SHEEN_ROUGHNESS
 uniform sampler2D u_sheenRoughnessTexture;
+#endif
 #endif
 vec3 a3dPrd04SheenDirectSum = vec3( 0.0 );
 `, ["a3d_prd04_sheen", "a3d_prd04_lobes_state"]);
@@ -318,10 +358,14 @@ uniform float u_iridescenceIor;
 uniform float u_iridescenceThicknessMinimum;
 uniform float u_iridescenceThicknessMaximum;
 #ifdef A3D_LOBE_IRIDESCENCE_MAP
+#ifndef A3D_SHARE_IRIDESCENCE
 uniform sampler2D u_iridescenceTexture;
 #endif
+#endif
 #ifdef A3D_LOBE_IRIDESCENCE_THICKNESS_MAP
+#ifndef A3D_SHARE_IRIDESCENCE_THICKNESS
 uniform sampler2D u_iridescenceThicknessTexture;
+#endif
 #endif
 `, ["a3d_prd04_iridescence", "a3d_prd04_lobes_state"]);
 
@@ -372,7 +416,9 @@ uniform float u_anisotropyStrength;
 uniform vec4 u_hairStrands;
 uniform float u_anisotropyRotation;
 #ifdef A3D_LOBE_ANISOTROPY_MAP
+#ifndef A3D_SHARE_ANISOTROPY
 uniform sampler2D u_anisotropyTexture;
+#endif
 #endif
 `, ["a3d_prd04_anisotropy", "a3d_prd04_lobes_state"]);
 
@@ -454,7 +500,9 @@ uniform float u_volumeThicknessFactor;
 uniform float u_volumeAttenuationDistance;
 uniform vec3 u_volumeAttenuationColor;
 #ifdef A3D_LOBE_VOLUME_THICKNESS_MAP
+#ifndef A3D_SHARE_VOLUME_THICKNESS
 uniform sampler2D u_volumeThicknessTexture;
+#endif
 #endif
 `, ["a3d_prd04_volume", "a3d_prd04_lobes_state"]);
 
@@ -473,7 +521,9 @@ uniform float u_transmissionFactor;
 uniform mat4 u_modelMatrix;
 uniform mat4 u_geometryMatrix;
 #ifdef A3D_LOBE_TRANSMISSION_MAP
+#ifndef A3D_SHARE_TRANSMISSION
 uniform sampler2D u_transmissionTexture;
+#endif
 #endif
 `, ["a3d_prd04_transmission", "a3d_prd04_lobes_state"]);
 

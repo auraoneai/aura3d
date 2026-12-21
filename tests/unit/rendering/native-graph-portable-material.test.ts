@@ -932,7 +932,8 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       rmdirSync(dir);
       material.dispose(); device.dispose();
     }
-  });
+    // Several naga processes over the full physical graph program: about 4 s alone, more on a loaded machine.
+  }, 60_000);
 
   it("selects only active shadow textures and combines that selection with typed skinning", () => {
     const lit: ShaderGraphDocument = {

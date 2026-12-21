@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MeshoptDecoder } from "meshoptimizer";
+import { itNeedsLfs } from "../../../support/lfsFixture";
 import draco3d from "draco3d";
 import {
   GLTFLoader,
@@ -35,7 +36,7 @@ describe("requiredGLTFDecoders + scanGLTFExtensionsUsed (P5-2)", () => {
     expect([...requiredGLTFDecoders(["EXT_meshopt_compression", "KHR_draco_mesh_compression"])].sort()).toEqual(["draco", "meshopt"]);
   });
 
-  it("reads extensionsUsed from a GLB via fetch without running the full loader", async () => {
+  itNeedsLfs(HELMET, HELMET_DRACO, HELMET_MESHOPT)("reads extensionsUsed from a GLB via fetch without running the full loader", async () => {
     expect(await scanGLTFExtensionsUsed(DATA_URL(HELMET_DRACO))).toContain("KHR_draco_mesh_compression");
     expect(await scanGLTFExtensionsUsed(DATA_URL(HELMET_MESHOPT))).toContain("EXT_meshopt_compression");
     expect(await scanGLTFExtensionsUsed(DATA_URL(HELMET))).not.toContain("KHR_draco_mesh_compression");
@@ -43,7 +44,7 @@ describe("requiredGLTFDecoders + scanGLTFExtensionsUsed (P5-2)", () => {
 });
 
 describe("compressed corpus fixtures decode through the loader (P5-2)", () => {
-  it("Draco variant decodes to the same mesh cardinality as the uncompressed GLB", async () => {
+  itNeedsLfs(HELMET, HELMET_DRACO)("Draco variant decodes to the same mesh cardinality as the uncompressed GLB", async () => {
     const module = await (draco3d as unknown as { createDecoderModule(): Promise<GLTFDracoDecoderModule> }).createDecoderModule();
     const base = await new GLTFLoader().load({ url: DATA_URL(HELMET), type: "gltf" }, new LoadContext());
     const draco = await new GLTFLoader({ dracoDecoder: createDracoDecoder(module) })
@@ -64,7 +65,7 @@ describe("compressed corpus fixtures decode through the loader (P5-2)", () => {
     expect(Math.max(...drift)).toBeLessThan(0.05);
   });
 
-  it("Meshopt variant decodes to the same mesh data as the uncompressed GLB", async () => {
+  itNeedsLfs(HELMET, HELMET_MESHOPT)("Meshopt variant decodes to the same mesh data as the uncompressed GLB", async () => {
     const base = await new GLTFLoader().load({ url: DATA_URL(HELMET), type: "gltf" }, new LoadContext());
     const meshopt = await new GLTFLoader({ meshoptDecoder: createMeshoptDecoder(MeshoptDecoder) })
       .load({ url: DATA_URL(HELMET_MESHOPT), type: "gltf" }, new LoadContext());
@@ -79,7 +80,7 @@ describe("compressed corpus fixtures decode through the loader (P5-2)", () => {
 });
 
 describe("decoder-missing (P5-2)", () => {
-  it("a required decoder opted out throws AssetDecoderUnavailable naming the decoder", async () => {
+  itNeedsLfs(HELMET_DRACO)("a required decoder opted out throws AssetDecoderUnavailable naming the decoder", async () => {
     await expect(loadProductionGLTFRenderPipeline({
       url: DATA_URL(HELMET_DRACO),
       assetId: "helmet-draco",

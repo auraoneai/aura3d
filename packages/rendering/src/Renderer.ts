@@ -136,6 +136,8 @@ import { PhotometricFrameResources, type PhotometricFrameIdentity, type Photomet
 import type { ProjectedSpotFrameLease, ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 import type { ProjectedSpotIssue } from "./ForwardPass";
 import { withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
+import { prepareLobeTexturePacks } from "./materials/LobeTexturePack";
+
 import { isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
 
 const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
@@ -369,6 +371,13 @@ export interface RendererDrawingPathDiagnostics {
   readonly computeDispatches?: number;
   readonly submittedMeshlets?: number;
   readonly culledMeshlets?: number;
+  /**
+   * Hybrid native frame: the number of opaque items drawn with their forward programs into the native path's own
+   * colour and depth attachments, right after the native resolve, because the G-buffer cannot express them (a
+   * material lobe or texture map beyond the native set, a custom material, deformation, instancing, clipping, ...).
+   * Absent when every opaque item drew natively. The frame still reports `active` as the requested path.
+   */
+  readonly hybridForwardItems?: number;
 }
 
 /** Borrowed object-mask inputs from one completed frame, or its unsupported reason. */
@@ -4135,22 +4144,18 @@ export class Renderer {
         if (!descriptor || !("value" in descriptor) || descriptor.value != null) return fallback("clipping requires the full forward renderer");
       }
     }
-    // The native opaque pipelines do not composite splat draws. Avoid reading a
-    // getter here: the forward frame may be the only permitted consumer of it.
-    if (!(source instanceof Scene) && !isIterable(source) && "gaussianSplats" in source) {
-      const splats = Object.getOwnPropertyDescriptor(source, "gaussianSplats");
-      if (!splats || !("value" in splats) || (splats.value != null && (!Array.isArray(splats.value) || splats.value.length > 0))) {
-        return fallback("Gaussian splats require the full forward renderer");
-      }
-    }
-    // Native opaque paths do not composite volumes. A getter is left for the
-    // forward route to consume once, rather than being evaluated speculatively.
-    if (!(source instanceof Scene) && !isIterable(source) && "scalarVolumes" in source) {
-      const volumes = Object.getOwnPropertyDescriptor(source, "scalarVolumes");
-      if (!volumes || !("value" in volumes) || (volumes.value != null && (!Array.isArray(volumes.value) || volumes.value.length > 0))) {
-        return fallback("Scalar volumes require the full forward renderer");
-      }
-    }
+    // Splats and volumes are composited by the ordinary graph after the opaque pass, so on the HDR-backed native
+    // route below they follow the native opaque pass. A getter-backed list is left for the forward route to consume
+    // once: the lean native-only route (no HDR graph) has no compositor for them.
+    const splatOrVolume = (key: "gaussianSplats" | "scalarVolumes"): "none" | "values" | "getter" => {
+      if (source instanceof Scene || isIterable(source) || !(key in source)) return "none";
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (!descriptor || !("value" in descriptor)) return "getter";
+      return descriptor.value == null || (Array.isArray(descriptor.value) && descriptor.value.length === 0) ? "none" : Array.isArray(descriptor.value) ? "values" : "getter";
+    };
+    const splatState = splatOrVolume("gaussianSplats"), volumeState = splatOrVolume("scalarVolumes");
+    if (splatState === "getter") return fallback("Gaussian splats require the full forward renderer");
+    if (volumeState === "getter") return fallback("Scalar volumes require the full forward renderer");
     // HDR-backed native frames use the ordinary graph and its ordered
     // contributor hooks; physical admission runs on the collected items.
     // Getter-backed inputs stay on the existing fallback without speculative reads.
@@ -4161,6 +4166,8 @@ export class Renderer {
         ((post && "value" in post && post.value) || qrCoreOutputOn(rendererQrFlags(this.device)))) {
       return { input, diagnostics: forward, deferredInFrame: true };
     }
+    if (splatState !== "none") return fallback("Gaussian splats require the HDR native route (postprocessing or core output)");
+    if (volumeState !== "none") return fallback("Scalar volumes require the HDR native route (postprocessing or core output)");
     if (this.activePrd07Operation) return fallback("app-managed VFX requires the full forward renderer");
     if (qrCoreOutputOn(rendererQrFlags(this.device)) || qrGeneratedProgramsOn(rendererQrFlags(this.device))) return fallback("the configured output or generated shader route requires the full forward renderer");
     if (frameContributors(rendererQrFlags(this.device)).length) return fallback("active frame contributors require the full forward renderer");
@@ -4298,6 +4305,14 @@ export class Renderer {
     return { input: fallbackInput, diagnostics, rendered: result };
   }
 
+  /**
+   * Build the lobe texture arrays (LobeTexturePack.ts) of materials over the 16-unit budget inside the device frame,
+   * before any pass encodes a draw. The plan comes from each material's bound textures alone.
+   */
+  private prepareLobeTexturePacks(items: readonly RenderItem[]): void {
+    prepareLobeTexturePacks(this.device, items);
+  }
+
   /** Keep unsupported native frames in this already-collected forward frame. */
   private deferredFrameFallback(reason: string): undefined {
     const requested = this.drawingPathOptions.mode === "meshlet" ? "meshlet" : this.drawingPathOptions.mode === "visibility" ? "visibility" : "deferred";
@@ -4421,6 +4436,14 @@ export class Renderer {
 
   private deferredOpaquePass(options: {
     readonly forward: ForwardPass;
+    /**
+     * Builds the forward pass for a subset of `items`, with every other option of `forward`. With it the frame is
+     * hybrid: items the native G-buffer cannot express (any material lobe or map other than factor-only
+     * sheen/emissive-strength/iridescence, non-physical or custom materials, textures, deformation, instancing,
+     * clipping, custom matrices, advanced lighting, translucency) draw with their forward programs into the same
+     * colour and depth attachments right after the native resolve, and the frame stays on the native path.
+     */
+    readonly forwardFor?: (items: readonly RenderItem[]) => ForwardPass;
     readonly items: readonly RenderItem[];
     readonly target: RenderTarget | undefined;
     readonly postprocess: RendererPostProcessOptions | undefined;
@@ -4434,7 +4457,7 @@ export class Renderer {
     readonly cameraPosition: readonly [number, number, number] | undefined;
     readonly viewProjection: Float32Array | readonly number[] | undefined;
   }): RenderPass | undefined {
-    const { forward, items, target, postprocess, qrOutput, frameContext, lights, environment, fog, shadow, background, cameraPosition, viewProjection } = options;
+    const { forward, forwardFor, items, target, postprocess, qrOutput, frameContext, lights, environment, fog, shadow, background, cameraPosition, viewProjection } = options;
     prd07RendererContextSnapshot(frameContext);
     const native = this.device as RenderDevice & {
       readonly nativeGpuDevice?: unknown;
@@ -4448,7 +4471,12 @@ export class Renderer {
     if (!target || (!postprocess && !qrOutput) || target.width !== this.width || target.height !== this.height || (target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") || (target.sampleCount !== 1 && target.sampleCount !== 4)) return this.deferredFrameFallback("a full-size HDR target with one or four samples is required");
     if (this.drawingPathOptions.mode === "visibility" && target.sampleCount !== 1) return this.deferredFrameFallback("physical visibility requires a single-sample rgba16f target");
     if (native.depthConvention?.mode && native.depthConvention.mode !== "standard") return this.deferredFrameFallback("nonstandard depth requires the full forward renderer");
-    if (postprocess?.temporal || postprocess?.execution === "cpu-deterministic") return this.deferredFrameFallback("temporal or CPU postprocessing requires the full forward renderer");
+    // TAA / motion blur: renderer-owned object motion is drawn by TemporalHistory.prepare in its own pass before
+    // this one, and this pass rasterizes with the jittered `viewProjection` and writes the shared scene depth the
+    // resolve reprojects from, so a temporal frame keeps the native path. A borrowed velocity MRT (written by the
+    // forward programs' extra attachment) is the one input this G-buffer pass cannot produce.
+    if (postprocess?.temporal && (postprocess.temporal.velocityMrtWritable || postprocess.temporal.velocity)) return this.deferredFrameFallback("a borrowed velocity MRT requires the full forward renderer");
+    if (postprocess?.execution === "cpu-deterministic") return this.deferredFrameFallback("CPU postprocessing requires the full forward renderer");
     if (fog || shadow || background) return this.deferredFrameFallback("fog, shadows or an environment background require the full forward renderer");
     if (!cameraPosition || !viewProjection || !cameraPosition.every(Number.isFinite)) return this.deferredFrameFallback("a finite resolved camera is required");
     if (lights.length > 1 || lights.some(light => light.kind !== "directional")) return this.deferredFrameFallback("the deferred physical path supports at most one directional light");
@@ -4475,38 +4503,86 @@ export class Renderer {
     const selectedFeatures = shaderFeaturesFor(flags), selectedLobes = materialLobes(flags);
     let indirectFraction: boolean | undefined;
     const vp = Array.from(viewProjection) as Mat4;
-    const sameMatrix = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((value, index) => value === b[index]);
+    // Submitted matrices are usually Float32Array products of the same model and view-projection, so an exact
+    // comparison against the float64 recomputation rejected every translated object. Accept agreement within
+    // float32 rounding of the accumulated product (relative 2^-16 of the row's magnitude); an authored custom
+    // matrix differs by far more and still takes the forward renderer.
+    const sameMatrix = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((value, index) => {
+      const expected = b[index]!;
+      return value === expected || Math.abs(value - expected) <= 2 ** -16 * Math.max(1, Math.abs(expected), Math.abs(value));
+    });
+    // Classify each item: the native G-buffer draws what it can express exactly; with `forwardFor` every other item
+    // draws forward into the same attachments after the resolve. Without `forwardFor` the first inexpressible item
+    // keeps the whole frame forward, as before.
+    const nativeItems: RenderItem[] = [];
+    const forwardItems: RenderItem[] = [];
+    let firstForwardReason: string | undefined;
+    const toForward = (item: RenderItem, reason: string): void => {
+      forwardItems.push(item);
+      firstForwardReason ??= reason;
+    };
     for (const item of items) {
-      if (itemHasActiveClipping(item)) return this.deferredFrameFallback("clipping requires the full forward renderer");
-      if (Symbol.for("@aura3d/rendering/advanced-lighting-bindings") in item) return this.deferredFrameFallback("advanced lighting requires the full forward renderer");
-      const material = item.material;
-      if (material && "baseMaterial" in material && !(material instanceof MaterialInstance)) return this.deferredFrameFallback("foreign material wrappers require the full forward renderer");
-      const base = material instanceof MaterialInstance ? material.baseMaterial : material;
-      if (!material || !base || base.shaderKey !== "aura3d/pbr-direct" || !materialRoutesToGeneratedProgram(base, { core: qrCoreGeneratorOn(flags), lobes: qrMaterialsLobeProgramsOn(flags) }, materialContext)) return this.deferredFrameFallback("each item needs the generated physical material");
-      if (prd02ItemProbeBindings(item) || prd02ItemIrradianceBindings(item)) return this.deferredFrameFallback("local probes or irradiance volumes require the full forward renderer");
-      const model = toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label);
-      if ((item.normalMatrix && !sameMatrix(item.normalMatrix, normalMatrixFromModel(model))) || (item.modelViewProjectionMatrix && !sameMatrix(item.modelViewProjectionMatrix, multiplyMat4(vp, model)))) return this.deferredFrameFallback("custom per-item matrices require the full forward renderer");
-      const materialFeatures = base.programFeatures(materialContext);
-      const selected = { ...materialFeatures.features, ...selectShaderFeatureBits({ item, pass: "forward", tier, flags, frameContext }) };
-      const admission = this.nativeDrawingPipelines!.admitNativeDeferredFeatures(selected, selectedFeatures, materialFeatures.extensions, selectedLobes);
-      if (admission.reason || !admission.ibl) return this.deferredFrameFallback(admission.reason ?? "the physical probe feature is unavailable");
-      if ((admission.wetness === true) !== (wetness !== undefined)) return this.deferredFrameFallback("mixed PRD-07 wetness variants require the full forward renderer");
-      if (indirectFraction !== undefined && indirectFraction !== admission.indirectFraction) return this.deferredFrameFallback("mixed indirect-fraction variants require the full forward renderer");
-      indirectFraction = admission.indirectFraction;
+      const reason = ((): string | undefined => {
+        if (itemHasActiveClipping(item)) return "clipping requires the full forward renderer";
+        if (Symbol.for("@aura3d/rendering/advanced-lighting-bindings") in item) return "advanced lighting requires the full forward renderer";
+        const material = item.material;
+        if (material && "baseMaterial" in material && !(material instanceof MaterialInstance)) return "foreign material wrappers require the full forward renderer";
+        const base = material instanceof MaterialInstance ? material.baseMaterial : material;
+        if (!material || !base || base.shaderKey !== "aura3d/pbr-direct" || !materialRoutesToGeneratedProgram(base, { core: qrCoreGeneratorOn(flags), lobes: qrMaterialsLobeProgramsOn(flags) }, materialContext)) return "each item needs the generated physical material";
+        if (prd02ItemProbeBindings(item) || prd02ItemIrradianceBindings(item)) return "local probes or irradiance volumes require the full forward renderer";
+        const model = toMat4(item.modelMatrix ?? identityMat4(), "modelMatrix", item.label);
+        if ((item.normalMatrix && !sameMatrix(item.normalMatrix, normalMatrixFromModel(model))) || (item.modelViewProjectionMatrix && !sameMatrix(item.modelViewProjectionMatrix, multiplyMat4(vp, model)))) return "custom per-item matrices require the full forward renderer";
+        const materialFeatures = base.programFeatures(materialContext);
+        const selected = { ...materialFeatures.features, ...selectShaderFeatureBits({ item, pass: "forward", tier, flags, frameContext }) };
+        const admission = this.nativeDrawingPipelines!.admitNativeDeferredFeatures(selected, selectedFeatures, materialFeatures.extensions, selectedLobes);
+        if (admission.reason || !admission.ibl) return admission.reason ?? "the physical probe feature is unavailable";
+        if ((admission.wetness === true) !== (wetness !== undefined)) return "mixed PRD-07 wetness variants require the full forward renderer";
+        if (indirectFraction !== undefined && indirectFraction !== admission.indirectFraction) return "mixed indirect-fraction variants require the full forward renderer";
+        try {
+          this.nativeDrawingPipelines!.nativeDrawingSceneFromRenderItems([stripSubmittedMatrices(item)], { physicalModel: "generated-metallic-roughness" });
+        } catch (error) {
+          if (error instanceof RenderDeviceError && error.code === "NATIVE_DRAW_INVALID_INPUT") return error.message;
+          throw error;
+        }
+        indirectFraction = admission.indirectFraction;
+        return undefined;
+      })();
+      if (reason === undefined) nativeItems.push(item);
+      else if (!forwardFor) return this.deferredFrameFallback(reason);
+      else toForward(item, reason);
     }
+    if (!nativeItems.length) return this.deferredFrameFallback(firstForwardReason ?? "procedural environments and empty frames require the full forward renderer");
+    // Forward items draw after every native item. That is exact for opaque depth-writing draws; an order-sensitive
+    // forward draw (blended, or not writing depth) must not be overtaken by a native item the author ordered after
+    // it, so such native items join the forward set and keep their relative order there.
+    const orderOf = (item: RenderItem): number => item.renderOrder ?? 0;
+    const orderSensitive = (item: RenderItem): boolean => {
+      const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+      const state = material?.renderState;
+      return !state || state.blend || (state.blendMode !== undefined && state.blendMode !== "opaque") || !state.depthWrite || !state.depthTest;
+    };
+    const earliestSensitive = Math.min(...forwardItems.filter(orderSensitive).map(orderOf));
+    if (Number.isFinite(earliestSensitive)) {
+      for (let index = nativeItems.length - 1; index >= 0; index--) {
+        if (orderOf(nativeItems[index]!) > earliestSensitive) toForward(nativeItems.splice(index, 1)[0]!, "renderOrder after an order-sensitive forward draw");
+      }
+      if (!nativeItems.length) return this.deferredFrameFallback("every opaque item is ordered after an order-sensitive forward draw");
+    }
+    const forwardSet = new Set(forwardItems);
+    const hybrid = forwardItems.length ? forwardFor!(items.filter(item => forwardSet.has(item))) : undefined;
     if (indirectFraction && target.colorTexture.format !== "rgba16f") return this.deferredFrameFallback("the indirect-fraction tag requires rgba16f");
     let scene: NativeDrawingScene;
     try {
-      const ordered = sortForwardRenderItems(items, cameraPosition);
-      scene = this.nativeDrawingPipelines!.nativeDrawingSceneFromRenderItems(ordered.map(({ normalMatrix: _normal, modelViewProjectionMatrix: _mvp, ...item }) => item), { physicalModel: "generated-metallic-roughness" });
+      const ordered = sortForwardRenderItems(nativeItems, cameraPosition);
+      scene = this.nativeDrawingPipelines!.nativeDrawingSceneFromRenderItems(ordered.map(stripSubmittedMatrices), { physicalModel: "generated-metallic-roughness" });
     } catch (error) {
       if (error instanceof RenderDeviceError && error.code === "NATIVE_DRAW_INVALID_INPUT") return this.deferredFrameFallback(error.message);
       throw error;
     }
     if (wetness) scene = deferredWetnessScene(scene, wetness);
-    const firstMaterial = items[0]!.material!;
+    const firstMaterial = nativeItems[0]!.material!;
     const uniforms = new Map<string, UniformValue>();
-    applyPrd02EnvironmentUniforms(environment, items[0]!, firstMaterial, uniforms);
+    applyPrd02EnvironmentUniforms(environment, nativeItems[0]!, firstMaterial, uniforms);
     const directional = lights[0];
     const light = {
       direction: directional ? [-directional.direction[0], -directional.direction[1], -directional.direction[2]] as const : [0, 0, 1] as const,
@@ -4544,7 +4620,13 @@ export class Renderer {
         prd07RendererContextSnapshot(frameContext);
         const result = this.nativeDrawingPipeline!.pipeline.render({ scene, viewProjection: vp, surface, deferredAttachments: attachments,
           light, physical: { cameraPosition, probe: physicalProbe, indirectFraction } });
-        this.lastDrawingPath = result;
+        if (hybrid) {
+          // Same target, loaded colour and depth: the native submission cleared and wrote both.
+          hybrid.execute(context);
+          this.lastDrawingPath = { ...result, hybridForwardItems: forwardItems.length };
+        } else {
+          this.lastDrawingPath = result;
+        }
       } catch (error) {
         if (error instanceof RenderDeviceError && (error.code === "NATIVE_DRAW_INVALID_INPUT" || error.code === "NATIVE_DRAW_CAPABILITY_UNAVAILABLE" || error.code === "WEBGPU_DEFERRED_SURFACE_UNAVAILABLE" || error.code === "WEBGPU_DEFERRED_PROBE_UNAVAILABLE" || error.code === "WEBGPU_FLOAT32_FILTERABLE_REQUIRED")) {
           this.deferredFrameFallback(error.message);
@@ -4566,17 +4648,17 @@ export class Renderer {
    */
   private deferredInterleavedOpaquePass(
     options: Parameters<Renderer["deferredOpaquePass"]>[0],
-    opaqueItems: readonly RenderItem[]
+    opaqueItems: readonly RenderItem[],
+    transmissionItems: readonly RenderItem[] = []
   ): RenderPass {
     const { forward, items } = options;
     const opaque: RenderPass = { name: forward.name, reads: forward.reads, writes: forward.writes, execute: context => {
       prd07RendererContextSnapshot(options.frameContext);
-      if (items.length !== opaqueItems.length || items.some((item, index) => item !== opaqueItems[index])) {
-        this.deferredFrameFallback("transparent or filtered draws require the full forward renderer");
-        forward.execute(context);
-        return;
-      }
-      (this.deferredOpaquePass(options) ?? forward).execute(context);
+      // The native pass replaces the forward opaque pass, so it draws exactly that pass's partition. Promoted early
+      // transparent draws in it go to the hybrid forward set; transmissive, renderOrder-interleaved and transparent
+      // draws are drawn by the later phase passes as in a forward frame.
+      void transmissionItems;
+      (this.deferredOpaquePass({ ...options, items: opaqueItems }) ?? forward).execute(context);
     } };
     const preflight = forwardProgramPreflights.get(forward);
     if (preflight) forwardProgramPreflights.set(opaque, preflight);
@@ -5854,6 +5936,8 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    // Lobe texture arrays are drawn inside the device frame, before any pass encodes a draw.
+    this.prepareLobeTexturePacks(items);
     const passGroupDevice = this.device.kind === "webgpu"
       && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
       && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"
@@ -6101,8 +6185,10 @@ export class Renderer {
       const contributorFlags = route.legacyGraph ? withCoreOutputOff(transmissionFlags) : transmissionFlags;
       const hasTransparentQueues = frameContributors(contributorFlags).some((contributor) =>
         contributor.phases.includes("transparent") && contributor.transparentItems !== undefined);
-      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length && !transmissionRequested;
-      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("transmission, splat or volume routes require the full forward renderer");
+      // Transmission, splats and volumes keep the native opaque pass: it writes the shared HDR scene colour and
+      // depth, which the transmission capture, the opaque-depth copy and the splat/volume composites then read
+      // exactly as after the forward opaque pass (see deferredInterleavedOpaquePass).
+      const deferredOpaqueEligible = deferredInFrame;
       const weightedRequested = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted";
       this.lastTransparency = weightedRequested ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", reason: "The frame or transparent group is not eligible for weighted rendering." } : null;
       const weightedPass = weightedRequested ? this.prepareWeightedTransparency(source, items, ownedTargets[0], {
@@ -6195,9 +6281,11 @@ export class Renderer {
           const forward = new ForwardPass({ ...shared, framePass: { name: "prd01.opaque", reads: contactReads, writes: [opaqueColorResource] } });
           // Admit all collected engine items, not just the opaque partition:
           // unsupported alpha/depth still falls back for the entire frame.
-          const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
+          const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward,
+            forwardFor: subset => new ForwardPass({ ...shared, items: subset, framePass: { name: "prd01.opaque.hybrid", reads: contactReads, writes: [opaqueColorResource] } }),
+            items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
-            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
+            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque, phaseOrder.transmission) : undefined;
           this.graph.addPass(deferred ?? forward);
           const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
             : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
@@ -6242,7 +6330,7 @@ export class Renderer {
         frameHooks.addPasses(this.graph, "after-transparent", items);
       } else {
         const forwardContext = frameHooks.frameContext(items);
-        const forward = new ForwardPass({
+        const forwardOptions: ForwardPassOptions = {
           items,
           sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
@@ -6267,12 +6355,15 @@ export class Renderer {
           outputColorSpace: postprocess ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
           ...(selectiveRequested ? { selectiveBloom: selectiveFrame } : {})
-        });
+        };
+        const forward = new ForwardPass(forwardOptions);
         this.authorizeStaticUnlitPairFrame(forward, source, Boolean(postprocess || deferredInFrame || nativeDofPlan
           || environmentBackground || environmentFog || explicitRenderTarget || (shadowOptions && !compilerFrameShadowDisabled(source, shadowOptions)) || explicitShadowMap || rendererShadowMap
           || clippingFrame.mayClip || clippingFrame.hasMaterialResolver || prepareAdvanced || contactReads.length
           || photometricFrame || projectedSpotFrame));
-        const deferred = deferredInFrame ? this.deferredOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
+        const deferred = deferredInFrame ? this.deferredOpaquePass({ forward,
+          forwardFor: subset => new ForwardPass({ ...forwardOptions, items: subset, framePass: { name: "forward.hybrid", reads: contactReads, writes: ["color"] } }),
+          items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
           environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
           cameraPosition, viewProjection: rasterViewProjection }) : undefined;
         if (selectiveRequested && postprocess && ownedTargets[0]) {
@@ -6918,6 +7009,8 @@ export class Renderer {
     const projectedSpotFrame = this.projectedSpotFrame(this.activeViewId);
     if (!postprocess && !qrOutput && !explicitRenderTarget) this.ensureWebGPUCanvasSrgb();
     this.beginRendererDeviceFrame(this.width, this.height);
+    // Lobe texture arrays are drawn inside the device frame, before any pass encodes a draw.
+    this.prepareLobeTexturePacks(items);
     const passGroupDevice = this.device.kind === "webgpu"
       && typeof (this.device as { beginPassGroupBatch?: unknown }).beginPassGroupBatch === "function"
       && typeof (this.device as { endPassGroupBatch?: unknown }).endPassGroupBatch === "function"
@@ -7144,8 +7237,10 @@ export class Renderer {
       const contributorFlags = route.legacyGraph ? withCoreOutputOff(transmissionFlags) : transmissionFlags;
       const hasTransparentQueues = frameContributors(contributorFlags).some((contributor) =>
         contributor.phases.includes("transparent") && contributor.transparentItems !== undefined);
-      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length && !transmissionRequested;
-      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("transmission, splat or volume routes require the full forward renderer");
+      // Transmission, splats and volumes keep the native opaque pass: it writes the shared HDR scene colour and
+      // depth, which the transmission capture, the opaque-depth copy and the splat/volume composites then read
+      // exactly as after the forward opaque pass (see deferredInterleavedOpaquePass).
+      const deferredOpaqueEligible = deferredInFrame;
       const weightedRequested = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted";
       this.lastTransparency = weightedRequested ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", reason: "The frame or transparent group is not eligible for weighted rendering." } : null;
       const weightedPass = weightedRequested ? this.prepareWeightedTransparency(source, items, ownedTargets[0], {
@@ -7237,9 +7332,11 @@ export class Renderer {
         } else {
           const forward = new ForwardPass({ ...shared, framePass: { name: "prd01.opaque", reads: contactReads, writes: [opaqueColorResource] } });
           // Validate the complete engine list before using the native opaque pass.
-          const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
+          const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward,
+            forwardFor: subset => new ForwardPass({ ...shared, items: subset, framePass: { name: "prd01.opaque.hybrid", reads: contactReads, writes: [opaqueColorResource] } }),
+            items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
-            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
+            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque, phaseOrder.transmission) : undefined;
           this.graph.addPass(deferred ?? forward);
           const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
             : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
@@ -7284,7 +7381,7 @@ export class Renderer {
         frameHooks.addPasses(this.graph, "after-transparent", items);
       } else {
         const forwardContext = frameHooks.frameContext(items);
-        const forward = new ForwardPass({
+        const forwardOptions: ForwardPassOptions = {
           items,
           sorting,
           onPendingProgramDraw: this.recordPendingProgramDraw,
@@ -7309,12 +7406,15 @@ export class Renderer {
           outputColorSpace: postprocess ? "linear" : "srgb",
           shaderLibrary: this.shaderLibrary,
           ...(selectiveRequested ? { selectiveBloom: selectiveFrame } : {})
-        });
+        };
+        const forward = new ForwardPass(forwardOptions);
         this.authorizeStaticUnlitPairFrame(forward, source, Boolean(postprocess || deferredInFrame || nativeDofPlan
           || environmentBackground || environmentFog || explicitRenderTarget || (shadowOptions && !compilerFrameShadowDisabled(source, shadowOptions)) || explicitShadowMap || rendererShadowMap
           || clippingFrame.mayClip || clippingFrame.hasMaterialResolver || prepareAdvanced || contactReads.length
           || photometricFrame || projectedSpotFrame));
-        const deferred = deferredInFrame ? this.deferredOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
+        const deferred = deferredInFrame ? this.deferredOpaquePass({ forward,
+          forwardFor: subset => new ForwardPass({ ...forwardOptions, items: subset, framePass: { name: "forward.hybrid", reads: contactReads, writes: ["color"] } }),
+          items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
           environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
           cameraPosition, viewProjection: rasterViewProjection }) : undefined;
         if (selectiveRequested && postprocess && ownedTargets[0]) {
@@ -10322,6 +10422,11 @@ function maybeCameraResize(camera: Camera | CameraLike): ((width: number, height
 }
 function resolveSceneCamera(source: RenderSource | Iterable<RenderItem> | Scene): Camera | undefined {
   return sceneFromSource(source)?.collectCameras()[0];
+}
+/** A render item without its submitted normal and MVP matrices, which the native adapter recomputes. */
+function stripSubmittedMatrices(item: RenderItem): RenderItem {
+  const { normalMatrix: _normal, modelViewProjectionMatrix: _mvp, ...rest } = item;
+  return rest;
 }
 function normalMatrixFromModel(modelMatrix: Mat4): Mat4 {
   let matrix: Mat4;

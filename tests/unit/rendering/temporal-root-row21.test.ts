@@ -351,10 +351,10 @@ describe("row 21: C-27 tier anti-aliasing", () => {
     } finally { surface.dispose(); }
   });
 
-  it("visual defaults follow the tier row: TAA on Medium/High/Ultra, FXAA-free Low, MSAA on non-forward drawing paths", () => {
+  it("visual defaults follow the tier row: TAA on Medium/High/Ultra (native drawing paths included), FXAA-free Low", () => {
     for (const quality of ["medium", "high", "ultra"] as const) {
       expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality } } } as never).antiAlias).toBe("taa");
-      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe("msaa");
+      expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, drawingPath: { mode: "deferred" } } } } as never).antiAlias).toBe("taa");
       expect(resolveVisualDefaults({ quality: undefined, tier: quality, options: { renderer: { quality, msaa: 4 } } } as never).antiAlias).toBe("msaa");
     }
     expect(resolveVisualDefaults({ quality: undefined, tier: "low", options: { renderer: { quality: "low" } } } as never).antiAlias).toBe(false);

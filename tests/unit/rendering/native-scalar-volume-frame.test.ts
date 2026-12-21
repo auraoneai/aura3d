@@ -109,11 +109,13 @@ describe("scalar volume frame records", () => {
       { ...route, coreOutput: false }, { ...route, postprocess: true }, { ...route, backgroundCoverage: true },
       { ...route, explicitTarget: true }, { ...route, multiView: true }, { ...route, fullViewport: false },
       { ...route, renderScale: 0.5 }, { ...route, globalClipping: true }, { ...route, transmission: true },
-      { ...route, deferred: true }, { ...route, deviceGeneration: 2 }, { ...route, camera: null },
+      { ...route, deviceGeneration: 2 }, { ...route, camera: null },
       { ...route, camera: { ...camera, depth: { ...camera.depth!, mode: "reversed" } } as FrameCamera }
     ]) {
       expect(() => assertScalarVolumeRoute(draws, unsupported)).toThrow();
     }
+    // A native deferred opaque pass writes the same colour/depth targets the volume composite reads.
+    expect(() => assertScalarVolumeRoute(draws, { ...route, deferred: true })).not.toThrow();
     // Scenes with no volumes keep their ordinary routes unchanged.
     expect(() => assertScalarVolumeRoute([], { ...route, coreOutput: false })).not.toThrow();
   });

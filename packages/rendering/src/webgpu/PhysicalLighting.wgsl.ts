@@ -44,24 +44,31 @@ fn a3dPhysicalVisibility(alpha: f32, nDotL: f32, nDotV: f32) -> f32 {
   let lambdaL = nv * sqrt(a2 + (1.0 - a2) * nl * nl);
   return 0.5 / max(lambdaV + lambdaL, 1e-6);
 }
-fn a3dPhysicalRoughDiffuse(n: vec3f, v: vec3f, l: vec3f, roughness: f32, retroreflection: f32) -> f32 {
-  let nl = clamp(dot(n, l), 0.0, 1.0);
-  let nv = clamp(dot(n, v), 0.0, 1.0);
-  let sinL = sqrt(max(1.0 - nl * nl, 0.0));
-  let sinV = sqrt(max(1.0 - nv * nv, 0.0));
-  var tangentAlignment = 0.0;
-  if (sinL * sinV > 1e-6) {
-    tangentAlignment = max(dot(l - n * nl, v - n * nv) / (sinL * sinV), 0.0);
+// KHR_materials_diffuse_roughness: energy-preserving Oren-Nayar (EON, Portsmouth, Kutz and Hill 2025), r in [0, 1].
+// Per-channel factor F with BRDF = rho * F / pi; r = 0 is exactly Lambert. Mirrors brdf.glsl.ts a3dRoughDiffuse.
+fn a3dPhysicalEonEnergyFon(mu: f32, r: f32) -> f32 {
+  let m = 1.0 - mu;
+  let gOverPi = m * (0.0571085289 + m * (0.491881867 + m * (-0.332181442 + m * 0.0714429953)));
+  return (1.0 + r * gOverPi) / (1.0 + (0.5 - 2.0 / (3.0 * A3D_PHYSICAL_PI)) * r);
+}
+fn a3dPhysicalRoughDiffuse(n: vec3f, v: vec3f, l: vec3f, roughness: f32, retroreflection: f32, rho: vec3f) -> vec3f {
+  let r = clamp(roughness, 0.0, 1.0);
+  var factor = vec3f(1.0);
+  if (r > 0.0) {
+    let mi = clamp(dot(n, l), 0.0, 1.0);
+    let mo = clamp(dot(n, v), 0.0, 1.0);
+    let s = dot(l, v) - mi * mo;
+    let sOverT = select(s, s / max(max(mi, mo), 1e-6), s > 0.0);
+    let af = 1.0 / (1.0 + (0.5 - 2.0 / (3.0 * A3D_PHYSICAL_PI)) * r);
+    let single = af * (1.0 + r * sOverT);
+    let average = af * (1.0 + (2.0 / 3.0 - 28.0 / (15.0 * A3D_PHYSICAL_PI)) * r);
+    let albedo = clamp(rho, vec3f(0.0), vec3f(1.0));
+    let multipleColor = albedo * average / max(vec3f(1.0) - albedo * (1.0 - average), vec3f(1e-7));
+    let multiple = max(1e-7, 1.0 - a3dPhysicalEonEnergyFon(mo, r)) * max(1e-7, 1.0 - a3dPhysicalEonEnergyFon(mi, r)) / max(1e-7, 1.0 - average);
+    factor = max(vec3f(single) + multipleColor * multiple, vec3f(0.0));
   }
-  let sigma = clamp(roughness, 0.0, 1.0) * (0.5 * A3D_PHYSICAL_PI);
-  let sigma2 = sigma * sigma;
-  let a = 1.0 - 0.5 * sigma2 / (sigma2 + 0.33);
-  let b = 0.45 * sigma2 / (sigma2 + 0.09);
-  let sinAlpha = max(sinL, sinV);
-  let tanBeta = min(sinL, sinV) / max(max(nl, nv), 1e-6);
-  let diffuse = clamp(a + b * tangentAlignment * sinAlpha * tanBeta, 0.0, 1.0);
   let alignment = pow(clamp(dot(l, v), 0.0, 1.0), 8.0);
-  return diffuse * (1.0 - clamp(retroreflection, 0.0, 1.0) * (1.0 - alignment));
+  return factor * (1.0 - clamp(retroreflection, 0.0, 1.0) * (1.0 - alignment));
 }
 fn a3dPhysicalDirect(
   n: vec3f, v: vec3f, l: vec3f, radiance: vec3f, material: AuraPhysicalMaterial,
@@ -92,8 +99,9 @@ fn a3dPhysicalDirect(
   let missingL = 1.0 - clamp(lightDfg.x + lightDfg.y, 0.0, 1.0);
   let meanFresnel = clamp(f0 + (vec3f(f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
   let irradiance = max(radiance, vec3f(0.0)) * nl;
-  result.diffuse = irradiance * min(base, vec3f(1.0)) * (1.0 - metalness) * available
-    * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection) / A3D_PHYSICAL_PI);
+  let diffuseColor = min(base, vec3f(1.0)) * (1.0 - metalness);
+  result.diffuse = irradiance * diffuseColor * available
+    * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection, diffuseColor) / A3D_PHYSICAL_PI);
   result.specular = irradiance * (single + meanFresnel * (missingV * missingL / A3D_PHYSICAL_PI));
   return result;
 }

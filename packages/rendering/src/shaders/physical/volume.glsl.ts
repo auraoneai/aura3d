@@ -7,7 +7,15 @@ import type { ShaderChunk } from "../../contracts/program";
 import WGSL from "../physical-wgsl/volume.wgsl.js";
 
 const glsl = /* glsl */ `
+#ifdef A3D_LOBE_DIFFUSE_TRANSMISSION
+#ifdef A3D_LOBE_VOLUME
+#define A3D_VOLUME_ATTENUATION
+#endif
+#endif
 #ifdef A3D_TRANSMISSION
+#define A3D_VOLUME_ATTENUATION
+#endif
+#ifdef A3D_VOLUME_ATTENUATION
 // Beer–Lambert: attenuationColor is the transmittance after one
 // attenuationDistance. A zero path length or infinite distance is transparent.
 vec3 a3dVolumeAttenuation(float pathLength, vec3 attenuationColor, float attenuationDistance) {

@@ -333,15 +333,19 @@ export interface AuraMaterialSpec {
   readonly occlusionStrength?: number;
   /** Emissive map slot: multiplied by `emissive` (default white when only the map is set) × `emissiveIntensity`. */
   readonly emissiveMap?: AuraMaterialTextureInput;
-  /** glTF extension maps: data channels are linear; sheen color is sRGB. */
-  readonly clearcoatMap?: AuraAssetRef<"texture">;
-  readonly clearcoatRoughnessMap?: AuraAssetRef<"texture">;
-  readonly clearcoatNormalMap?: AuraAssetRef<"texture">;
+  /**
+   * glTF extension maps, as a typed texture asset or a runtime texture (`texture.data`, `texture.canvas`, ...). Data
+   * channels are linear; sheen colour is sRGB. Channels follow the KHR extensions: clearcoat R, clearcoat roughness G,
+   * sheen colour RGB, sheen roughness A, iridescence R, iridescence thickness G (mixed between the thickness range).
+   */
+  readonly clearcoatMap?: AuraAssetRef<"texture"> | AuraTextureRef;
+  readonly clearcoatRoughnessMap?: AuraAssetRef<"texture"> | AuraTextureRef;
+  readonly clearcoatNormalMap?: AuraAssetRef<"texture"> | AuraTextureRef;
   readonly clearcoatNormalScale?: number | readonly [number, number];
-  readonly sheenColorMap?: AuraAssetRef<"texture">;
-  readonly sheenRoughnessMap?: AuraAssetRef<"texture">;
-  readonly iridescenceMap?: AuraAssetRef<"texture">;
-  readonly iridescenceThicknessMap?: AuraAssetRef<"texture">;
+  readonly sheenColorMap?: AuraAssetRef<"texture"> | AuraTextureRef;
+  readonly sheenRoughnessMap?: AuraAssetRef<"texture"> | AuraTextureRef;
+  readonly iridescenceMap?: AuraAssetRef<"texture"> | AuraTextureRef;
+  readonly iridescenceThicknessMap?: AuraAssetRef<"texture"> | AuraTextureRef;
   readonly anisotropyMap?: AuraAssetRef<"texture"> | AuraTextureRef;
   /**
    * Per-slot UV set selection for the native texCoord selector (muse3jsparity-PRD C1).

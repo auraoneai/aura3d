@@ -28,7 +28,7 @@ export type ShaderGraphValueType = "f32" | "i32" | "u32" | "bool" | "vec2" | "ve
  * `vec3`; `uv0`, `uv1` and `viewportUV` are `vec2`; `time` and `depth` are `f32`; the three invocation
  * ids are `uvec3` and exist only in compute graphs.
  */
-export type ShaderGraphBuiltin = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "time" | "cameraPosition" | "viewportUV" | "depth" | "globalInvocationId" | "localInvocationId" | "workgroupId";
+export type ShaderGraphBuiltin = `sceneLight${"Direction" | "Radiance" | "Visibility"}${number}` | "sceneLightCount" | "sceneAmbient" | "sceneDiffuse" | "sceneSpecular" | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "time" | "cameraPosition" | "viewportUV" | "depth" | "materialOutput" | "globalInvocationId" | "localInvocationId" | "workgroupId";
 /**
  * The operation a graph node performs: reading a value (`constant`, `input`, `uniform`, `textureSample`,
  * `storageLoad`), building or taking apart a value (`construct`, `swizzle`, `structField`, `arrayIndex`),
@@ -106,7 +106,7 @@ export interface ShaderGraphFunction {
  */
 export interface ShaderGraphResource {
   readonly name: string;
-  readonly kind: "uniform" | "texture2d" | "texture3d" | "depth2d" | "storage-buffer" | "storage-texture" | "workgroup-array";
+  readonly kind: "uniform" | "texture2d" | "texture3d" | "textureCube" | "depth2d" | "storage-buffer" | "storage-texture" | "workgroup-array";
   readonly viewDimension?: "2d" | "2d-array" | "3d";
   /** Number of elements of a shared workgroup array. */
   readonly length?: number;
@@ -144,7 +144,8 @@ export type ShaderGraphMaterialOutput =
   "clearcoatNormal" | "anisotropyTangent" | "anisotropyRotation" | "iridescenceIOR" | "dispersion" |
   "clearcoat" | "clearcoatRoughness" | "transmission" | "ior" | "sheen" | "sheenColor" | "sheenRoughness" | "iridescence" | "iridescenceThickness" |
   "anisotropy" | "specularIntensity" | "specularColor" | "diffuseTransmission" | "diffuseTransmissionColor" | "attenuationColor" | "attenuationDistance" |
-  "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility";
+  "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position" | "pointSize" | "spriteRotation" | "shadowVisibility" |
+  "ao" | "env" | "lights" | "shadow" | "output" | "vertex" | "depth" | "backdrop";
 /**
  * A whole shader graph as plain, serializable data: version 1, the stage it is for, its nodes and
  * resources and, for a material graph, which node feeds each surface channel (`outputs`). It holds no
@@ -292,7 +293,7 @@ for (let slot = 0; slot < 64; slot++) {
 const BUILTINS: Readonly<Record<ShaderGraphBuiltin, ShaderGraphValueType>> = {
   ...LIGHT_INPUTS,
   positionLocal: "vec3", positionWorld: "vec3", normalLocal: "vec3", normalWorld: "vec3", uv0: "vec2", uv1: "vec2", uv2: "vec2", uv3: "vec2", instanceIndex: "f32",
-  time: "f32", cameraPosition: "vec3", viewportUV: "vec2", depth: "f32", globalInvocationId: "uvec3", localInvocationId: "uvec3", workgroupId: "uvec3"
+  time: "f32", cameraPosition: "vec3", viewportUV: "vec2", depth: "f32", materialOutput: "vec4", globalInvocationId: "uvec3", localInvocationId: "uvec3", workgroupId: "uvec3"
 };
 const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphValueType[]>> = {
   color: ["vec3", "vec4"], normal: ["vec3"], roughness: ["f32"], metalness: ["f32"], emissive: ["vec3"], opacity: ["f32"], position: ["vec3"],
@@ -326,7 +327,8 @@ const OUTPUTS: Readonly<Record<ShaderGraphMaterialOutput, readonly ShaderGraphVa
   diffuseTransmissionColor: ["vec3"],
   attenuationColor: ["vec3"],
   attenuationDistance: ["f32"],
-  pointSize: ["f32"], spriteRotation: ["f32"], shadowVisibility: ["f32"]
+  pointSize: ["f32"], spriteRotation: ["f32"], shadowVisibility: ["f32"],
+  ao: ["f32"], env: ["vec3"], lights: ["vec3"], shadow: ["f32"], output: ["vec3", "vec4"], vertex: ["vec4"], depth: ["f32"], backdrop: ["vec3"]
 };
 const ARITY: Readonly<Record<ShaderGraphOperation, number | "construct" | "dynamic">> = {
   constant: 0, input: 0, uniform: 0, local: 0, output: 0, construct: "construct", swizzle: 1, textureSample: 1, storageLoad: 1, textureLoad: 1,
@@ -344,13 +346,13 @@ const isInt = (type: ShaderGraphValueType): boolean => type === "i32" || type ==
 const isVector = (type: ShaderGraphValueType): boolean => type === "vec2" || type === "vec3" || type === "vec4" || type === "uvec3";
 const BUILTIN_VERTEX = new Set<ShaderGraphBuiltin>(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv0", "uv1", "uv2", "uv3", "instanceIndex"]);
 const COMPUTE_BUILTINS = new Set<ShaderGraphBuiltin>(["globalInvocationId", "localInvocationId", "workgroupId"]);
-const FRAGMENT_ONLY = new Set<ShaderGraphBuiltin>(["viewportUV", "depth", ...Object.keys(LIGHT_INPUTS) as ShaderGraphBuiltin[]]);
-const isSampledTexture = (kind: ShaderGraphResource["kind"]): boolean => kind === "texture2d" || kind === "texture3d" || kind === "depth2d";
-const usesSampler = (kind: ShaderGraphResource["kind"]): boolean => kind === "texture2d" || kind === "texture3d";
+const FRAGMENT_ONLY = new Set<ShaderGraphBuiltin>(["viewportUV", "depth", "materialOutput", ...Object.keys(LIGHT_INPUTS) as ShaderGraphBuiltin[]]);
+const isSampledTexture = (kind: ShaderGraphResource["kind"]): boolean => kind === "texture2d" || kind === "texture3d" || kind === "textureCube" || kind === "depth2d";
+const usesSampler = (kind: ShaderGraphResource["kind"]): boolean => kind === "texture2d" || kind === "texture3d" || kind === "textureCube";
 const isFloatStorageTexture = (resource: ShaderGraphResource): boolean => resource.kind === "storage-texture" && ["rgba8unorm", "rgba16float", "rgba32float", "r32float"].includes(resource.format ?? "");
 
 type MaterialGraphStage = "vertex" | "fragment";
-const materialOutputStage = (output: ShaderGraphMaterialOutput): MaterialGraphStage => output === "position" || output === "pointSize" || output === "spriteRotation" ? "vertex" : "fragment";
+const materialOutputStage = (output: ShaderGraphMaterialOutput): MaterialGraphStage => output === "position" || output === "vertex" || output === "pointSize" || output === "spriteRotation" ? "vertex" : "fragment";
 const MATERIAL_STATEMENT_LIMIT = 512;
 const MATERIAL_NESTING_LIMIT = 32;
 const MATERIAL_EXECUTION_LIMIT = 4096;
@@ -763,7 +765,8 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
       continue;
     }
     if (resource.length !== undefined) add("invalid-resource", "only workgroup arrays have a fixed length");
-    if (!["uniform", "texture2d", "texture3d", "depth2d", "storage-buffer", "storage-texture"].includes(resource.kind)) add("invalid-resource", `resource ${resource.name} has invalid kind`);
+    if (!["uniform", "texture2d", "texture3d", "textureCube", "depth2d", "storage-buffer", "storage-texture"].includes(resource.kind)) add("invalid-resource", `resource ${resource.name} has invalid kind`);
+    if (resource.kind === "textureCube" && graph.stage !== "material") add("invalid-resource", `cube texture ${resource.name} is only available to material graphs`);
     if (isSampledTexture(resource.kind) && (resource.type !== undefined || resource.format !== undefined || resource.access !== undefined)) add("invalid-resource", `${resource.kind} ${resource.name} cannot declare type, format or storage access`);
     if (resource.kind === "uniform" && (resource.format !== undefined || resource.access !== undefined)) add("invalid-resource", `uniform ${resource.name} cannot declare a texture format or storage access`);
     if (resource.kind === "storage-buffer" && resource.format !== undefined) add("invalid-resource", `storage buffer ${resource.name} cannot declare a texture format`);
@@ -979,7 +982,7 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
         break;
       case "uniform": if (!resource || resource.kind !== "uniform" || resource.type !== node.type) mismatch("uniform node must name a uniform with the same type"); break;
       case "textureSample":
-        if (!resource || node.type !== "vec4" || !(resource.kind === "texture2d" && types[0] === "vec2" || resource.kind === "texture3d" && types[0] === "vec3")) mismatch("textureSample needs texture2d/vec2 or texture3d/vec3 and returns vec4");
+        if (!resource || node.type !== "vec4" || !(resource.kind === "texture2d" && types[0] === "vec2" || (resource.kind === "texture3d" || resource.kind === "textureCube") && types[0] === "vec3")) mismatch("textureSample needs texture2d/vec2, texture3d/vec3 or textureCube/vec3 and returns vec4");
         break;
       case "textureLoad":
         if (!resource || types[0] !== (resource.viewDimension && resource.viewDimension !== "2d" ? "vec3" : "vec2") || !(resource.kind === "depth2d" && node.type === "f32" || isFloatStorageTexture(resource) && (resource.access ?? "write") !== "write" && node.type === "vec4")) mismatch("textureLoad needs depth2d/vec2 returning f32, or a readable float storage texture with matching coordinates returning vec4");
@@ -1093,7 +1096,9 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
   validateSurface(graph, message => add("invalid-output", message));
   if (surfaceModel(graph) !== "basic") {
     if (topology.length) add("invalid-output", "Primitive controls cannot use mesh lighting");
-    for (const node of byId.values()) if (node.op === "lightProbeGrid" || (node.op === "input" && Object.hasOwn(LIGHT_INPUTS, node.name!))) {
+    // A probe-grid sample is a value like any other (for example an emissive term) next to automatic lighting;
+    // per-light scene inputs replace the light loop and stay exclusive with it.
+    for (const node of byId.values()) if (node.op === "input" && Object.hasOwn(LIGHT_INPUTS, node.name!)) {
       add("invalid-output", "Custom scene lighting cannot be combined with automatic metallic-roughness lighting", node.id);
     }
   }
@@ -1111,10 +1116,17 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
       if (!isFloat(node.type) && node.type !== "bool") add("invalid-type", `${control} requires float or boolean expressions`, node.id);
     });
   }
-  if (outputValues.position) reachable(outputValues.position, (node) => {
+  for (const vertexOutput of [outputValues.position, outputValues.vertex]) if (typeof vertexOutput === "string") reachable(vertexOutput, (node) => {
     if (node.op === "input" && FRAGMENT_ONLY.has(node.name as ShaderGraphBuiltin)) add("invalid-stage", `${node.name} is unavailable in the vertex stage`, node.id);
     if (DERIVATIVES.has(node.op)) add("invalid-stage", `${node.op} is unavailable in the vertex stage`, node.id);
   });
+  // `materialOutput` is the lit result, which exists only once lighting has run: only the `output` channel reads it.
+  for (const [channel, id] of Object.entries(outputValues)) if (channel !== "output" && typeof id === "string") reachable(id, (node) => {
+    if (node.op === "input" && node.name === "materialOutput") add("invalid-stage", `materialOutput can only be read by the output channel (read by ${channel})`, node.id);
+  });
+  if (graph.stage === "material" && typeof outputValues.backdrop === "string" && typeof outputValues.transmission !== "string") {
+    add("invalid-output", "backdrop replaces the refracted sample of a transmissive surface and requires a transmission output");
+  }
   if (typeof graph.alphaTest === "number" && graph.alphaTest > 0) {
     const colorNode = typeof outputValues.color === "string" ? byId.get(outputValues.color) : undefined;
     const alphaRoots = [colorNode?.type === "vec4" ? outputValues.color : undefined, outputValues.opacity];
@@ -1170,6 +1182,9 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
         }
         if (dep.op === "output" && (allowedOutput === undefined || dep.name !== allowedOutput)) {
           add("invalid-scope", `output ${String(dep.name)} may only be read while updating that same output`, dep.id, expressionPath);
+        }
+        if (dep.op === "input" && dep.name === "materialOutput") {
+          add("invalid-stage", "materialOutput can only be read by the output channel", dep.id, expressionPath);
         }
         if (expressionStages.has("vertex") && dep.op === "input" && FRAGMENT_ONLY.has(dep.name as ShaderGraphBuiltin)) {
           add("invalid-stage", `${dep.name} is unavailable in the vertex stage`, dep.id, expressionPath);
@@ -1254,6 +1269,10 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
           if (typeof output !== "string" || !Object.hasOwn(OUTPUTS, output) || !Object.hasOwn(outputValues, output)) {
             add("invalid-output", `${p} must update an initialized material output`, undefined, `${p}.output`);
             expression(statement.value, undefined, `${p}.value`);
+            break;
+          }
+          if (output === "output") {
+            add("invalid-output", `${p} cannot update the output channel: it is evaluated after lighting, outside material statements`, undefined, `${p}.output`);
             break;
           }
           const stage = materialOutputStage(output);
@@ -2413,7 +2432,10 @@ function graphDepthFragmentWgsl(
   alphaSetup: readonly string[] = [],
   alphaDiscard?: string,
   storageDeclarations: readonly string[] = [],
-  graphDeclarations: readonly string[] = []
+  graphDeclarations: readonly string[] = [],
+  customVaryings: readonly { readonly name: string; readonly type: ShaderGraphValueType; readonly flat: boolean; readonly location: number }[] = [],
+  authoredDepth?: string,
+  frontFacing = false
 ): string {
   return `/* @aura3d-bindings */
 ${graphDeclarations.join("\n")}
@@ -2421,12 +2443,13 @@ ${storageDeclarations.join("\n")}
 struct AuraGraphDepthInput {
   @builtin(position) position: vec4<f32>,
 ${varyings.map((name, index) => `  @location(${index}) v_${name}: ${wgslType(BUILTINS[name])},`).join("\n")}
+${customVaryings.map((entry) => `  @location(${entry.location}) ${entry.flat ? "@interpolate(flat) " : ""}${entry.name}: ${wgslType(entry.type)},`).join("\n")}
   @location(${firstLocation}) localPosition: vec3<f32>,
   @location(${firstLocation + 1}) worldPosition: vec3<f32>,
   @location(${firstLocation + 2}) viewDistance: f32,
 };
 struct AuraGraphDepthOutput { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32, };
-@fragment fn fs_main(input: AuraGraphDepthInput) -> AuraGraphDepthOutput {
+@fragment fn fs_main(input: AuraGraphDepthInput${frontFacing ? ", @builtin(front_facing) frontFacing: bool" : ""}) -> AuraGraphDepthOutput {
   for (var g = 0u; g < 8u; g++) {
     if (f32(g) >= aura.u_a3dClipGroupCount) { break; }
     let group = aura.u_a3dClipGroups[g];
@@ -2440,6 +2463,7 @@ struct AuraGraphDepthOutput { @location(0) color: vec4<f32>, @builtin(frag_depth
     }
     if (!retained) { discard; }
   }
+${customVaryings.map((entry) => `  let ${entry.name} = input.${entry.name};`).join("\n")}
 ${alphaSetup.map((line) => `  ${line}`).join("\n")}
 ${alphaDiscard ? `  ${alphaDiscard}` : ""}
   var depth = input.position.z;
@@ -2447,7 +2471,7 @@ ${alphaDiscard ? `  ${alphaDiscard}` : ""}
     let nearLog = log(aura.u_a3dLogDepthRange.x);
     depth = clamp((log(max(input.viewDistance, aura.u_a3dLogDepthRange.x)) - nearLog) / (log(aura.u_a3dLogDepthRange.y) - nearLog), 0.0, 1.0);
   }
-  return AuraGraphDepthOutput(vec4<f32>(depth, depth, depth, 1.0), depth);
+${authoredDepth ? `  depth = ${authoredDepth};\n` : ""}  return AuraGraphDepthOutput(vec4<f32>(depth, depth, depth, 1.0), depth);
 }`;
 }
 
@@ -2491,7 +2515,45 @@ export function packShaderGraphStorage(graph: ShaderGraphDocument, resourceName:
   }
 }
 
-export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGraphTarget, options: { readonly fog?: boolean; readonly skinning?: 4 | 8 } = {}): ShaderGraphCompileResult {
+/**
+ * Engine-generated stage code spliced into a material graph program (TSL node materials whose slot expressions use
+ * statements the serializable graph does not represent: dynamic loops, early returns, varyings, explicit-level
+ * sampling). Supplied only by trusted engine compilers as a compile option; a serialized graph document never carries
+ * source text. Each `outputs` entry replaces the expression of the graph output channel of the same name, and the
+ * graph output must exist (its node supplies the type). `statements` run in the stage before the outputs are read;
+ * `post` runs after lighting and may read `auraGraph_materialOutput`.
+ */
+export interface ShaderGraphExternalStages {
+  /** Stable identity of the spliced code; part of the compile key. */
+  readonly key: string;
+  readonly declarations: readonly string[];
+  readonly vertex: { readonly statements: readonly string[]; readonly outputs: Readonly<Partial<Record<ShaderGraphMaterialOutput, string>>> };
+  readonly fragment: { readonly statements: readonly string[]; readonly outputs: Readonly<Partial<Record<ShaderGraphMaterialOutput, string>>> };
+  readonly post?: { readonly statements: readonly string[]; readonly outputs: Readonly<Partial<Record<ShaderGraphMaterialOutput, string>>> };
+  /** Graph built-ins the spliced code reads (as `auraGraph_<name>`), per stage. */
+  readonly vertexBuiltins: readonly ShaderGraphBuiltin[];
+  readonly fragmentBuiltins: readonly ShaderGraphBuiltin[];
+  /** The fragment code reads the facing flag (`frontFacing` in WGSL); the unlit WGSL entry then declares it. */
+  readonly frontFacing?: boolean;
+  /** Extra vertex inputs the spliced vertex code reads: the vertex colour attribute (`a_color` / location 4) and the vertex index. */
+  readonly vertexInputs?: readonly ("color" | "vertexIndex" | "tangent" | "instanceMatrix" | "instanceColor")[];
+  /**
+   * The spliced fragment code samples the captured opaque scene colour through `auraGraphViewportColor(uv, level)`
+   * (uv with a top-left origin, as `tsl.screenUV`): the program binds the transmission backdrop capture.
+   */
+  readonly viewportColor?: boolean;
+  /** The spliced fragment code calls `auraGraphProbeGrid(world, normal)`: the program binds the light-probe grid. */
+  readonly probeGrid?: boolean;
+  /**
+   * Stage code for the shadow / depth pass fragment, evaluated when the material writes depth (`depth` output) or
+   * alpha-tests: statements, then `outputs.depth` / `outputs.color` / `outputs.opacity` replace those expressions there.
+   */
+  readonly depthPass?: { readonly statements: readonly string[]; readonly outputs: Readonly<Partial<Record<ShaderGraphMaterialOutput, string>>>; readonly builtins: readonly ShaderGraphBuiltin[]; readonly frontFacing?: boolean };
+  /** Vertex-to-fragment interpolants: `value` is a vertex-stage expression, read in the fragment stage by `name`. */
+  readonly varyings: readonly { readonly name: string; readonly type: ShaderGraphValueType; readonly flat: boolean; readonly value: string }[];
+}
+
+export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGraphTarget, options: { readonly fog?: boolean; readonly skinning?: 4 | 8; readonly external?: ShaderGraphExternalStages } = {}): ShaderGraphCompileResult {
   if (options.skinning !== undefined && (graph?.stage !== "material" || (options.skinning !== 4 && options.skinning !== 8))) {
     throw new ShaderGraphError([{ code: "invalid-skinning", message: "skinning variants require a material graph and four or eight influences" }]);
   }
@@ -2802,6 +2864,14 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     graph.outputs && Object.hasOwn(graph.outputs, channel) ? [[channel, graph.outputs[channel]!] as const] : []);
   const initialOutputs: Partial<Record<ShaderGraphMaterialOutput, string>> = {};
   for (const [channel, id] of outputEntries) initialOutputs[channel] = expr(id, materialOutputStage(channel));
+  const external = options.external;
+  if (external) {
+    for (const part of [external.vertex, external.fragment, external.post]) for (const [channel, value] of Object.entries(part?.outputs ?? {})) {
+      if (!Object.hasOwn(initialOutputs, channel)) throw new ShaderGraphError([{ code: "invalid-output", message: `external code writes ${channel}, which the graph does not declare` }]);
+      initialOutputs[channel as ShaderGraphMaterialOutput] = value;
+    }
+    for (const declaration of external.declarations) if (!graphDeclarations.includes(declaration)) graphDeclarations.push(declaration);
+  }
   const vertexFlow = selectMaterialStatements(graph.statements ?? [], (output) => materialOutputStage(output) === "vertex");
   const fragmentFlow = selectMaterialStatements(graph.statements ?? [], (output) => materialOutputStage(output) === "fragment");
   const colorNode = graph.outputs?.color ? nodes.get(graph.outputs.color)! : undefined;
@@ -2810,7 +2880,12 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     ...(colorNode?.type === "vec4" ? ["color" as const] : []),
     ...(graph.outputs?.opacity ? ["opacity" as const] : [])
   ]);
-  const alphaFlow = alphaEnabled ? selectMaterialStatements(fragmentFlow, (output) => alphaChannels.has(output)) : [];
+  // The shadow / depth pass fragment evaluates what decides coverage (alpha-tested colour and opacity) and the
+  // authored depth. `depthPassFragment` is true when that stage runs code of its own.
+  const depthWritten = graph.outputs?.depth !== undefined;
+  const depthPassChannels = new Set<ShaderGraphMaterialOutput>([...(alphaEnabled ? alphaChannels : []), ...(depthWritten ? ["depth" as const] : [])]);
+  const depthPassFragment = depthPassChannels.size > 0;
+  const alphaFlow = depthPassFragment ? selectMaterialStatements(fragmentFlow, (output) => depthPassChannels.has(output)) : [];
   const vertexWritten = materialStatementOutputs(vertexFlow);
   const fragmentWritten = materialStatementOutputs(fragmentFlow);
   const materialBody = (flow: readonly ShaderGraphStatement[], shaderStage: MaterialGraphStage): string[] => {
@@ -2828,9 +2903,11 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     }
     return [...declarations, ...makeStatements(flow, shaderStage, 0, budget)];
   };
-  const vertexStatements = materialBody(vertexFlow, "vertex");
-  const fragmentStatements = materialBody(fragmentFlow, "fragment");
-  const alphaStatements = materialBody(alphaFlow, "fragment");
+  const vertexStatements = [...(external?.vertex.statements ?? []), ...materialBody(vertexFlow, "vertex")];
+  const fragmentStatements = [...(external?.fragment.statements ?? []), ...materialBody(fragmentFlow, "fragment")];
+  const postStatements = external?.post?.statements ?? [];
+  // Spliced fragment code can feed colour or opacity, so the alpha-tested shadow stage runs it too.
+  const alphaStatements = [...(depthPassFragment ? external?.depthPass?.statements ?? [] : []), ...materialBody(alphaFlow, "fragment")];
   const outputs = { ...initialOutputs };
   for (const channel of [...vertexWritten, ...fragmentWritten]) outputs[channel] = `auraGraph_output_${channel}`;
   const collectBuiltins = (ids: readonly string[]): Set<ShaderGraphBuiltin> => {
@@ -2843,10 +2920,16 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   const fragmentRoots = [...outputEntries.filter(([channel]) => materialOutputStage(channel) === "fragment").map(([, id]) => id), ...materialStatementRoots(fragmentFlow)];
   const positionUsed = collectBuiltins(positionRoots);
   const fragmentUsed = collectBuiltins(fragmentRoots);
-  const alphaRoots = alphaEnabled
-    ? [...outputEntries.filter(([channel]) => alphaChannels.has(channel)).map(([, id]) => id), ...materialStatementRoots(alphaFlow)]
+  for (const name of external?.vertexBuiltins ?? []) positionUsed.add(name);
+  for (const name of external?.fragmentBuiltins ?? []) fragmentUsed.add(name);
+  // The lit result is a fragment local defined after lighting, not a per-stage built-in.
+  fragmentUsed.delete("materialOutput");
+  const customVaryings = external?.varyings ?? [];
+  const alphaRoots = depthPassFragment
+    ? [...outputEntries.filter(([channel]) => depthPassChannels.has(channel)).map(([, id]) => id), ...materialStatementRoots(alphaFlow)]
     : [];
   const alphaBuiltins = collectBuiltins(alphaRoots);
+  if (depthPassFragment) for (const name of external?.depthPass?.builtins ?? []) alphaBuiltins.add(name);
   const collectStorage = (ids: readonly string[]): Set<string> => {
     const found = new Set<string>(); const visited = new Set<string>();
     const visit = (id: string): void => {
@@ -2872,8 +2955,16 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   };
   const varyings = [...fragmentUsed].filter((name) => BUILTIN_VERTEX.has(name)).sort();
   const sceneInputs = [...fragmentUsed].filter(name => Object.hasOwn(LIGHT_INPUTS, name));
-  const probeGrid = [...nodes.values()].some(node => node.op === "lightProbeGrid");
-  const customLighting = sceneInputs.length > 0 || probeGrid;
+  const graphProbeGrid = [...nodes.values()].some(node => node.op === "lightProbeGrid");
+  // Spliced code that samples the probe grid next to automatic lighting slots keeps the automatic lighting; without
+  // lighting slots it is custom lighting, as a graph lightProbeGrid node is.
+  const probeGrid = graphProbeGrid || external?.probeGrid === true;
+  const vertexInputs = new Set(external?.vertexInputs ?? []);
+  // The instance matrix columns use the built-in programs' locations 8-11; the eight-influence skinning variant
+  // takes 8 and 9 for its second joint/weight set, so its columns move to the free locations 10, 11, 12 and 15.
+  // Both back ends bind instance streams by input name, so the location only has to be unique.
+  if (vertexInputs.has("instanceColor")) vertexInputs.add("instanceMatrix");
+  const customLighting = sceneInputs.length > 0 || (probeGrid && surfaceModel(graph) === "basic");
   const requiresLighting = customLighting || surfaceModel(graph) !== "basic";
   const surface = graphSurface(graph, outputs, target === "wgsl");
   const outputTypes = Object.fromEntries(outputEntries.map(([channel, id]) => [channel, nodes.get(id)!.type]));
@@ -2919,12 +3010,62 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   const emission = outputs.emissive ?? (target === "glsl" ? "vec3(0.0)" : "vec3<f32>(0.0)");
   const opacity = outputs.opacity ?? "1.0";
   const alphaDiscard = alphaEnabled ? `if ((${alpha}) * (${opacity}) < ${literal(graph.alphaTest!, "f32", target)}) ${target === "glsl" ? "discard;" : "{ discard; }"}` : undefined;
+  const depthPassOutputs = { ...outputs, ...(external?.depthPass?.outputs ?? {}) };
+  const depthPassColor = depthPassOutputs.color ?? color;
+  const depthPassDiscard = alphaEnabled
+    ? `if ((${colorNode?.type === "vec4" ? `(${depthPassColor}).a` : "1.0"}) * (${depthPassOutputs.opacity ?? "1.0"}) < ${literal(graph.alphaTest!, "f32", target)}) ${target === "glsl" ? "discard;" : "{ discard; }"}`
+    : undefined;
+  const depthPassDepth = depthWritten ? `clamp(${depthPassOutputs.depth}, 0.0, 1.0)` : undefined;
+  const hasDepthStages = outputs.position !== undefined || outputs.vertex !== undefined || options.skinning !== undefined || depthPassFragment;
   const position = outputs.position ?? "auraGraph_positionLocal";
   const skinning = options.skinning;
+  // Vertex input locations of the per-instance streams: the built-in programs' 8-11 (matrix) and 12 (colour) when
+  // free, else the next free location (the eight-influence skinning variant takes 8 and 9). Both back ends bind
+  // instance streams by input name, so the location only has to be unique within the 16 WebGPU guarantees.
+  const usedLocations = new Set<number>([0, ...(needNormal ? [1] : []), ...(needUv0 ? [2] : []), ...(vertexInputs.has("tangent") ? [3] : []),
+    ...(vertexInputs.has("color") ? [4] : []), ...(options.skinning ? [5, 6] : []), ...(needUv1 ? [7] : []), ...(options.skinning === 8 ? [8, 9] : []),
+    ...(allVertex.has("uv2") ? [13] : []), ...(allVertex.has("uv3") ? [14] : [])]);
+  const allocate = (preferred: readonly number[]): number[] => preferred.map((location) => {
+    let chosen = location;
+    if (usedLocations.has(chosen)) chosen = [...Array(16).keys()].find((candidate) => !usedLocations.has(candidate)) ?? -1;
+    if (chosen < 0) throw new ShaderGraphError([{ code: "graph-limit", message: "the vertex stage needs more than the 16 vertex inputs WebGPU guarantees" }]);
+    usedLocations.add(chosen);
+    return chosen;
+  });
+  const instanceLocations = vertexInputs.has("instanceMatrix") || vertexInputs.has("instanceColor") ? allocate([8, 9, 10, 11]) : [8, 9, 10, 11];
+  const instanceColorLocation = vertexInputs.has("instanceColor") ? allocate([12])[0]! : 12;
+
+  // tsl.viewportTexture(): the renderer's opaque scene capture (the same target transmission refracts), bound as the
+  // graph backdrop. The capture's v axis follows the device (WebGPU textures are top-down), as in GraphPhysical.
+  const viewportColorGlsl = (declared: readonly string[]): string[] => !external?.viewportColor ? [] : [
+    ...(declared.some((source) => source.includes("uniform sampler2D u_graphBackdrop;")) ? [] : ["uniform sampler2D u_graphBackdrop;", "uniform vec2 u_graphBackdropSize;"]),
+    "vec4 auraGraphViewportColor(vec2 uv, float level) { return textureLod(u_graphBackdrop, vec2(uv.x, 1.0 - uv.y), level); }"
+  ];
+  const viewportColorWgsl = (): string[] => !external?.viewportColor ? [] : [
+    "fn auraGraphViewportColor(uv: vec2<f32>, level: f32) -> vec4<f32> { return textureSampleLevel(u_graphBackdropTexture, u_graphBackdropSampler, uv, level); }"
+  ];
+  // Colour after lighting, optional outputNode, optional depth write: shared by every material stage below.
+  const finalGlsl = (lit: string, litAlpha: string): string[] => {
+    const lines: string[] = [];
+    let color = `vec4(${lit}, ${litAlpha})`;
+    if (outputs.output !== undefined) {
+      lines.push(`  vec4 auraGraph_materialOutput = ${color};`, ...postStatements.map((line) => `  ${line}`));
+      color = nodes.get(graph.outputs!.output!)!.type === "vec4" ? outputs.output : `vec4(${outputs.output}, auraGraph_materialOutput.a)`;
+    }
+    lines.push(`  outColor = ${color};`);
+    if (outputs.depth !== undefined) lines.push(`  gl_FragDepth = clamp(${outputs.depth}, 0.0, 1.0);`);
+    return lines;
+  };
+  const ambientWrites = (gpu: boolean): string[] => [
+    ...(outputs.env !== undefined ? [`  auraGraph_envSpecular = max(${outputs.env}, ${gpu ? "vec3<f32>" : "vec3"}(0.0));`, "  auraGraph_envDiffuse = auraGraph_envSpecular - auraGraph_ambient;"] : []),
+    ...(outputs.ao !== undefined ? [`  ${gpu ? "let" : "float"} auraGraph_ao = clamp(${outputs.ao}, 0.0, 1.0);`, "  auraGraph_ambient = auraGraph_ambient * auraGraph_ao;",
+      "  auraGraph_envDiffuse = auraGraph_envDiffuse * auraGraph_ao;", "  auraGraph_envSpecular = auraGraph_envSpecular * auraGraph_ao;"] : [])
+  ];
   if (target === "glsl") {
     const standaloneLit = requiresLighting;
     const worldPositionNeeded = standaloneLit || options.fog === true;
-    const varyDecl = (qualifier: "in" | "out"): string[] => varyings.map((name) => `${qualifier} ${glslType(BUILTINS[name])} auraGraph_v_${name};`);
+    const varyDecl = (qualifier: "in" | "out"): string[] => [...varyings.map((name) => `${qualifier} ${glslType(BUILTINS[name])} auraGraph_v_${name};`),
+      ...customVaryings.map((entry) => `${entry.flat ? "flat " : ""}${qualifier} ${glslType(entry.type)} ${entry.name};`)];
     const builtins = (needed: ReadonlySet<ShaderGraphBuiltin>, inVertex: boolean): string[] => [...needed].filter(name => !Object.hasOwn(LIGHT_INPUTS, name)).sort().map((name) => {
       if (!inVertex && BUILTIN_VERTEX.has(name)) return `${glslType(BUILTINS[name])} auraGraph_${name} = auraGraph_v_${name};`;
       const localPosition = skinning ? "auraGraph_deformedPosition" : "position";
@@ -2932,8 +3073,8 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(modelMatrix * u_geometryMatrix * vec4(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize(normalMatrix * auraGraph_geometryNormal)", uv0: "uv", uv1: "a_uv1", uv2: "a_uv2", uv3: "a_uv3", instanceIndex: "(u_a3dInstanceBase + float(gl_InstanceID))", time: "uTime", cameraPosition: "cameraPosition", viewportUV: "gl_FragCoord.xy / uResolution", depth: "gl_FragCoord.z" };
       return `${glslType(BUILTINS[name])} auraGraph_${name} = ${expressions[name]};`;
     });
-    const vertex = [
-      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 a_uv2;"] : []), ...(allVertex.has("uv3") ? ["in vec2 a_uv3;"] : []), ...(allVertex.has("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...varyDecl("out"),
+    const vertexBase = [
+      ...graphDeclarations, "uniform float u_a3dClipRange;", "uniform mat4 u_geometryMatrix;", ...(needUv1 ? ["in vec2 a_uv1;"] : []), ...(allVertex.has("uv2") ? ["in vec2 a_uv2;"] : []), ...(allVertex.has("uv3") ? ["in vec2 a_uv3;"] : []), ...(vertexInputs.has("color") ? ["in vec4 a_color;"] : []), ...(vertexInputs.has("tangent") ? ["in vec4 a_tangent;"] : []), ...(allVertex.has("instanceIndex") ? ["uniform float u_a3dInstanceBase;"] : []), ...varyDecl("out"),
       "out vec3 auraGraph_clipLocal;", "out vec3 auraGraph_clipWorld;",
       ...(worldPositionNeeded ? ["out vec3 auraGraph_surfaceWorldPosition;"] : []),
       ...(standaloneLit ? ["out vec3 auraGraph_surfaceWorldNormal;"] : []),
@@ -2963,11 +3104,23 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       ...varyings.map((name) => name === "positionLocal" ? "  auraGraph_v_positionLocal = auraGraph_finalPosition;" : name === "positionWorld" ? "  auraGraph_v_positionWorld = auraGraph_clipWorld;" : `  auraGraph_v_${name} = auraGraph_${name};`),
       ...(worldPositionNeeded ? ["  auraGraph_surfaceWorldPosition = auraGraph_clipWorld;"] : []),
       ...(standaloneLit ? ["  auraGraph_surfaceWorldNormal = normalMatrix * auraGraph_geometryNormal;"] : []),
-      "  gl_Position = modelViewProjectionMatrix * auraGraph_geometryLocal;", "}"
+      ...customVaryings.map((entry) => `  ${entry.name} = ${entry.value};`),
+      `  gl_Position = ${outputs.vertex ?? "modelViewProjectionMatrix * auraGraph_geometryLocal"};`, "}"
     ].join("\n");
+    // tsl.instanceMatrix: the draw is author-instanced (ForwardPass binds the per-instance matrix columns at locations
+    // 8-11 and sets u_a3dInstancing), so the instance transform is folded into the geometry matrix here and every
+    // instance is still placed, lit and clipped where the engine puts it.
+    const vertex = !vertexInputs.has("instanceMatrix") ? vertexBase : vertexBase
+      .replace("uniform mat4 u_geometryMatrix;", ["uniform mat4 u_geometryMatrix;", "uniform float u_a3dInstancing;",
+        ...instanceLocations.map((location, column) => `layout(location = ${location}) in vec4 a_instanceMatrix${column};`),
+        "mat4 auraGraphInstanceMatrix() { return u_a3dInstancing > 0.5 ? mat4(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) : mat4(1.0); }",
+        "mat4 auraGraphInstancedGeometry() { return auraGraphInstanceMatrix() * auraGraphRawGeometryMatrix; }",
+        ...(vertexInputs.has("instanceColor") ? ["uniform float u_a3dInstanceColors;", `layout(location = ${instanceColorLocation}) in vec4 a_instanceColor;`,
+          "vec4 auraGraphInstanceColor() { return u_a3dInstancing > 0.5 && u_a3dInstanceColors > 0.5 ? a_instanceColor : vec4(1.0); }"] : [])].join("\n"))
+      .replace(/(mat3\(|\* |= )u_geometryMatrix\b/g, "$1auraGraphInstancedGeometry()").replace("auraGraphRawGeometryMatrix", "u_geometryMatrix");
     const fragment = standaloneLit
       ? [
-        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, ...surface.declarations, GRAPH_ENVIRONMENT_GLSL, ...(probeGrid ? [GRAPH_PROBE_GLSL] : []), GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
+        ...graphDeclarations, "#include <a3d_ibl>", GRAPH_DIRECT_GLSL, ...surface.declarations, ...viewportColorGlsl(surface.declarations), GRAPH_ENVIRONMENT_GLSL, ...(probeGrid ? [GRAPH_PROBE_GLSL] : []), GRAPH_CLIPPING_GLSL, ...varyDecl("in"),
         "in vec3 auraGraph_clipLocal;", "in vec3 auraGraph_clipWorld;",
         "in vec3 auraGraph_surfaceWorldPosition;", "in vec3 auraGraph_surfaceWorldNormal;", "out vec4 outColor;",
         "void main() {", "  if (auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)) discard;", ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
@@ -3000,29 +3153,32 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
         "// @graph-environment begin probe",
         "  auraGraph_envSpecular = auraGraph_envSpecular * u_prd02ProbeWeights.z + auraGraphProbeRadiance(auraGraph_surfaceWorldPosition, auraGraph_reflection, auraGraph_roughness);",
         "// @graph-environment end probe",
+        ...ambientWrites(false),
         ...(customLighting ? [
           ...sceneValues(),
           ...fragmentStatements.map((line) => `  ${line}`),
           ...(alphaDiscard ? [`  ${alphaDiscard}`] : []),
-          `  outColor = vec4((${rgb}) + (${emission}), (${alpha}) * (${opacity}));`
+          ...finalGlsl(`(${rgb}) + (${emission})`, `(${alpha}) * (${opacity})`)
         ] : [
           ...surface.finish,
           `  vec3 auraGraph_indirect = ${surface.physical ? "surfaceDiffuse + surfaceSpecular" : surface.indirect};`,
-          `  outColor = vec4(${surface.color} + (${emission}), (${alpha}) * (${opacity}));`,
+          ...finalGlsl(`${surface.color} + (${emission})`, `(${alpha}) * (${opacity})`),
         ]),
         "}"
       ].join("\n")
-      : [...graphDeclarations, GRAPH_CLIPPING_GLSL, ...varyDecl("in"), "in vec3 auraGraph_clipLocal;", "in vec3 auraGraph_clipWorld;", ...(worldPositionNeeded ? ["in vec3 auraGraph_surfaceWorldPosition;"] : []), "out vec4 outColor;", "void main() {", "  if (auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)) discard;", ...builtins(fragmentUsed, false).map((line) => `  ${line}`), ...fragmentStatements.map((line) => `  ${line}`), ...(alphaDiscard ? [`  ${alphaDiscard}`] : []), `  outColor = vec4((${rgb}) + (${emission}), (${alpha}) * (${opacity}));`, "}"].join("\n");
+      : [...graphDeclarations, ...viewportColorGlsl([]), GRAPH_CLIPPING_GLSL, ...varyDecl("in"), "in vec3 auraGraph_clipLocal;", "in vec3 auraGraph_clipWorld;", ...(worldPositionNeeded ? ["in vec3 auraGraph_surfaceWorldPosition;"] : []), "out vec4 outColor;", "void main() {", "  if (auraGraphIsClipped(auraGraph_clipLocal, auraGraph_clipWorld)) discard;", ...builtins(fragmentUsed, false).map((line) => `  ${line}`), ...fragmentStatements.map((line) => `  ${line}`), ...(alphaDiscard ? [`  ${alphaDiscard}`] : []), ...finalGlsl(`(${rgb}) + (${emission})`, `(${alpha}) * (${opacity})`), "}"].join("\n");
     const depthVertex = vertex.replace("void main() {", "uniform mat4 u_a3dClipModel;\nuniform mat4 u_a3dLogDepthView;\nout vec3 v_a3dGraphDepthLocal;\nout vec3 v_a3dGraphDepthWorld;\nout float v_a3dGraphViewDistance;\nvoid main() {")
       .replace("  vec4 auraGraph_geometryLocal = u_geometryMatrix * vec4(auraGraph_finalPosition, 1.0);", (line) => `${line}\n  vec4 auraGraph_depthWorld = u_a3dClipModel * auraGraph_geometryLocal;\n  v_a3dGraphDepthLocal = auraGraph_geometryLocal.xyz;\n  v_a3dGraphDepthWorld = auraGraph_depthWorld.xyz;\n  v_a3dGraphViewDistance = -(u_a3dLogDepthView * auraGraph_depthWorld).z;`);
-    const depthFragmentBase = !alphaDiscard ? GRAPH_DEPTH_GLSL : GRAPH_DEPTH_GLSL
-      .replace("in vec3 v_a3dGraphDepthLocal;", `// @aura3d-graph-alpha-test\n${varyDecl("in").join("\n")}\nin vec3 v_a3dGraphDepthLocal;`)
-      .replace("  float depth = gl_FragCoord.z;", `${[...builtins(alphaBuiltins, false), ...alphaStatements].map((line) => `  ${line}`).join("\n")}\n  ${alphaDiscard}\n  float depth = gl_FragCoord.z;`);
+    const depthFragmentBase = !depthPassFragment ? GRAPH_DEPTH_GLSL : GRAPH_DEPTH_GLSL
+      .replace("in vec3 v_a3dGraphDepthLocal;", `${alphaEnabled ? "// @aura3d-graph-alpha-test\n" : ""}${varyDecl("in").join("\n")}\nin vec3 v_a3dGraphDepthLocal;`)
+      .replace("  float depth = gl_FragCoord.z;", `${[...builtins(alphaBuiltins, false), ...alphaStatements].map((line) => `  ${line}`).join("\n")}\n  ${depthPassDiscard ?? ""}\n  float depth = gl_FragCoord.z;`)
+      // An authored depth replaces the rasterized (and logarithmic) depth the caster writes.
+      .replace("  gl_FragDepth = depth;", depthPassDepth ? `  depth = ${depthPassDepth};\n  gl_FragDepth = depth;` : "  gl_FragDepth = depth;");
     const depthFragment = graphDeclarations.length
       ? depthFragmentBase.replace("precision highp float;", `precision highp float;\n${graphDeclarations.join("\n")}`)
       : depthFragmentBase;
-    return { target, stage: graph.stage, key: graphKey(options.fog || skinning ? { graph, ...(options.fog ? { fog: true } : {}), ...(skinning ? { skinning } : {}) } : graph), bindings, vertex, fragment, storageStages,
-      ...(outputs.position === undefined && !skinning && !alphaEnabled ? {} : { depth: { vertex: depthVertex, fragment: depthFragment } }), material, nodeSources: sources };
+    return { target, stage: graph.stage, key: graphKey(options.fog || skinning || external ? { graph, ...(options.fog ? { fog: true } : {}), ...(skinning ? { skinning } : {}), ...(external ? { external: external.key } : {}) } : graph), bindings, vertex, fragment, storageStages,
+      ...(!hasDepthStages ? {} : { depth: { vertex: depthVertex, fragment: depthFragment } }), material, nodeSources: sources };
   }
   const fog = options.fog === true;
   const worldPositionNeeded = requiresLighting || fog;
@@ -3031,7 +3187,21 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   const vertexOut = ["struct AuraGraphVertexOut {", "  @builtin(position) position: vec4<f32>,", ...varyingFields,
     ...(worldPositionNeeded ? [`  @location(${varyings.length}) surfaceWorldPosition: vec3<f32>,`] : []),
     ...(requiresLighting ? [`  @location(${varyings.length + 1}) surfaceWorldNormal: vec3<f32>,`] : []),
-    `  @location(${clippingLocation}) graphClipLocal: vec3<f32>,`, `  @location(${clippingLocation + 1}) graphClipWorld: vec3<f32>,`, "};"].join("\n");
+    `  @location(${clippingLocation}) graphClipLocal: vec3<f32>,`, `  @location(${clippingLocation + 1}) graphClipWorld: vec3<f32>,`,
+    ...customVaryings.map((entry, index) => `  @location(${clippingLocation + 2 + index}) ${entry.flat ? "@interpolate(flat) " : ""}${entry.name}: ${wgslType(entry.type)},`), "};"].join("\n");
+  const fragmentReturn = outputs.depth !== undefined ? "AuraGraphFragmentOut" : "@location(0) vec4<f32>";
+  const fragmentOutStruct = outputs.depth !== undefined ? ["struct AuraGraphFragmentOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32, };"] : [];
+  const customVaryingReads = customVaryings.map((entry) => `  let ${entry.name} = input.${entry.name};`);
+  const finalWgsl = (): string[] => {
+    const lines: string[] = [];
+    let color = `vec4<f32>(${fog ? "auraGraphFog(auraGraph_color, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y))" : "auraGraph_color"}, (${alpha}) * (${opacity}))`;
+    if (outputs.output !== undefined) {
+      lines.push(`  let auraGraph_materialOutput = ${color};`, ...postStatements.map((line) => `  ${line}`));
+      color = nodes.get(graph.outputs!.output!)!.type === "vec4" ? outputs.output : `vec4<f32>(${outputs.output}, auraGraph_materialOutput.a)`;
+    }
+    lines.push(outputs.depth !== undefined ? `  return AuraGraphFragmentOut(${color}, clamp(${outputs.depth}, 0.0, 1.0));` : `  return ${color};`);
+    return lines;
+  };
   const storageDeclarations = bindings.filter((binding) => binding.kind === "storage-buffer" || binding.kind === "storage-texture").map((binding) => {
     const slot = `@group(${binding.group}) @binding(${binding.binding})`;
     if (binding.kind === "storage-buffer") return `${slot} var<storage, read> auraGraph_resource_${binding.name}: array<${wgslType(binding.type!)}>;`;
@@ -3044,8 +3214,12 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
     const expressions: Partial<Record<ShaderGraphBuiltin, string>> = { positionLocal: localPosition, positionWorld: `(aura.u_modelMatrix * aura.u_geometryMatrix * vec4<f32>(${localPosition}, 1.0)).xyz`, normalLocal: localNormal, normalWorld: "normalize((aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz)", uv0: "uv0", uv1: "uv1", uv2: "uv2", uv3: "uv3", instanceIndex: "(aura.u_a3dInstanceBase + f32(instanceIndex))", time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", viewportUV: "vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y) / aura.u_resolution", depth: "input.position.z" };
     return `let auraGraph_${name} = ${expressions[name]};`;
   });
-  const params = ["@location(0) position: vec3<f32>", ...(needNormal ? ["@location(1) normal: vec3<f32>"] : []), ...(needUv0 ? ["@location(2) uv0: vec2<f32>"] : []), ...(needUv1 ? ["@location(7) uv1: vec2<f32>"] : []), ...(allVertex.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []), ...(allVertex.has("uv3") ? ["@location(14) uv3: vec2<f32>"] : []), ...(allVertex.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []), ...(skinning ? ["@location(5) joints: vec4<f32>", "@location(6) weights: vec4<f32>", ...(skinning === 8 ? ["@location(8) joints1: vec4<f32>", "@location(9) weights1: vec4<f32>"] : [])] : [])];
-  const vertex = ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, ...(skinning ? [GRAPH_SKINNING_WGSL] : []), vertexOut, `@vertex fn vs_main(${params.join(", ")}) -> AuraGraphVertexOut {`, ...(skinning ? [
+  const params = ["@location(0) position: vec3<f32>", ...(needNormal ? ["@location(1) normal: vec3<f32>"] : []), ...(needUv0 ? ["@location(2) uv0: vec2<f32>"] : []), ...(needUv1 ? ["@location(7) uv1: vec2<f32>"] : []), ...(allVertex.has("uv2") ? ["@location(13) uv2: vec2<f32>"] : []), ...(allVertex.has("uv3") ? ["@location(14) uv3: vec2<f32>"] : []), ...(vertexInputs.has("color") ? ["@location(4) color: vec4<f32>"] : []), ...(vertexInputs.has("tangent") ? ["@location(3) tangent: vec4<f32>"] : []),
+    ...(vertexInputs.has("instanceMatrix") ? instanceLocations.map((location, column) => `@location(${location}) a_instanceMatrix${column}: vec4<f32>`) : []),
+    ...(vertexInputs.has("instanceColor") ? [`@location(${instanceColorLocation}) a_instanceColor: vec4<f32>`] : []), ...(vertexInputs.has("vertexIndex") ? ["@builtin(vertex_index) vertexIndex: u32"] : []), ...(allVertex.has("instanceIndex") ? ["@builtin(instance_index) instanceIndex: u32"] : []), ...(skinning ? ["@location(5) joints: vec4<f32>", "@location(6) weights: vec4<f32>", ...(skinning === 8 ? ["@location(8) joints1: vec4<f32>", "@location(9) weights1: vec4<f32>"] : [])] : [])];
+  const vertexBase = ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, ...(skinning ? [GRAPH_SKINNING_WGSL] : []), vertexOut, `@vertex fn vs_main(${params.join(", ")}) -> AuraGraphVertexOut {`,
+    ...(vertexInputs.has("instanceMatrix") ? ["  let auraGraph_instanceMatrix = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3);",
+      "  let auraGraph_instancedGeometry = auraGraph_instanceMatrix * auraGraphRawGeometryMatrix;"] : []), ...(skinning ? [
     `  let auraGraph_weightSum = dot(weights, vec4<f32>(1.0))${skinning === 8 ? " + dot(weights1, vec4<f32>(1.0))" : ""};`,
     `  let auraGraph_skin = auraGraphSkin4(joints, weights)${skinning === 8 ? " + auraGraphSkin4(joints1, weights1)" : ""};`,
     "  let auraGraph_deformedPosition = select(position, (auraGraph_skin * vec4<f32>(position, 1.0)).xyz, auraGraph_weightSum > 0.0001);",
@@ -3083,11 +3257,19 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
   ...varyings.map((name) => name === "positionLocal" ? "  output.v_positionLocal = auraGraph_finalPosition;" : name === "positionWorld" ? "  output.v_positionWorld = output.graphClipWorld;" : `  output.v_${name} = auraGraph_${name};`),
   ...(worldPositionNeeded ? ["  output.surfaceWorldPosition = output.graphClipWorld;"] : []),
   ...(requiresLighting ? ["  output.surfaceWorldNormal = (aura.u_normalMatrix * vec4<f32>(auraGraph_geometryNormal, 0.0)).xyz;"] : []),
+  ...customVaryings.map((entry) => `  output.${entry.name} = ${entry.value};`),
+  ...(outputs.vertex !== undefined ? [`  let auraGraph_vertexClip = ${outputs.vertex};`,
+    "  output.position = vec4<f32>(auraGraph_vertexClip.xy, select(auraGraph_vertexClip.z * 0.5 + auraGraph_vertexClip.w * 0.5, auraGraph_vertexClip.z, aura.u_a3dClipRange > 0.5), auraGraph_vertexClip.w);"] : []),
   "  return output;", "}"].join("\n");
+  // On WebGPU a non-instanced draw binds one identity instance (forward/IdentityInstanceBinding.ts).
+  const vertex = !vertexInputs.has("instanceMatrix") ? vertexBase
+    : vertexBase.replace(/aura\.u_geometryMatrix\b/g, "auraGraph_instancedGeometry").replace("auraGraphRawGeometryMatrix", "aura.u_geometryMatrix");
   const fragment = requiresLighting
-    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, ...surface.declarations, GRAPH_ENVIRONMENT_WGSL, ...(probeGrid ? [GRAPH_PROBE_WGSL] : []), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
-      "@fragment fn fs_main(input: AuraGraphVertexOut, @builtin(front_facing) frontFacing: bool) -> @location(0) vec4<f32> {",
+    ? ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_LIGHTING_WGSL, ...surface.declarations, ...viewportColorWgsl(), GRAPH_ENVIRONMENT_WGSL, ...(probeGrid ? [GRAPH_PROBE_WGSL] : []), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []),
+      ...fragmentOutStruct,
+      `@fragment fn fs_main(input: AuraGraphVertexOut, @builtin(front_facing) frontFacing: bool) -> ${fragmentReturn} {`,
       "  if (auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)) { discard; }",
+      ...customVaryingReads,
       ...builtins(fragmentUsed, false).map((line) => `  ${line}`),
       ...(customLighting ? [] : [
         ...fragmentStatements.map((line) => `  ${line}`),
@@ -3107,7 +3289,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       ]),
       `  let auraGraph_reflection = reflect(-auraGraph_view, ${surface.reflectionNormal});`,
       "  let auraGraph_hemi = mix(aura.u_a3dHemiGround, aura.u_a3dHemiSky, clamp(auraGraph_normal.y * 0.5 + 0.5, 0.0, 1.0));",
-      "  let auraGraph_ambient = (max(aura.u_a3dEnvAmbient - 0.5 * (aura.u_a3dHemiSky + aura.u_a3dHemiGround), vec3<f32>(0.0)) + auraGraph_hemi) * 0.31830989;",
+      `  ${outputs.ao !== undefined ? "var" : "let"} auraGraph_ambient = (max(aura.u_a3dEnvAmbient - 0.5 * (aura.u_a3dHemiSky + aura.u_a3dHemiGround), vec3<f32>(0.0)) + auraGraph_hemi) * 0.31830989;`,
       "  var auraGraph_envDiffuse = auraGraphEnvDiffuse(auraGraph_normal) - auraGraph_ambient;",
       "  var auraGraph_envSpecular = auraGraphEnvSpecular(auraGraph_reflection, auraGraph_roughness);",
       "// @graph-environment begin cube",
@@ -3119,6 +3301,7 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       "// @graph-environment begin probe",
       "  auraGraph_envSpecular = auraGraph_envSpecular * aura.u_prd02ProbeWeights.z + auraGraphProbeRadiance(input.surfaceWorldPosition, auraGraph_reflection, auraGraph_roughness);",
       "// @graph-environment end probe",
+      ...ambientWrites(true),
       ...(customLighting ? [
         ...sceneValues(),
         ...fragmentStatements.map((line) => `  ${line}`),
@@ -3129,14 +3312,15 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
           `  let auraGraph_indirect = ${surface.physical ? "surfaceDiffuse + surfaceSpecular" : surface.indirect};`,
         `  let auraGraph_color = ${surface.color} + (${emission});`,
       ]),
-      `  return vec4<f32>(${fog ? "auraGraphFog(auraGraph_color, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y))" : "auraGraph_color"}, (${alpha}) * (${opacity}));`, "}"
+      ...finalWgsl(), "}"
     ].join("\n")
-    : ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []), "@fragment fn fs_main(input: AuraGraphVertexOut) -> @location(0) vec4<f32> {", "  if (auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)) { discard; }", ...builtins(fragmentUsed, false).map((line) => `  ${line}`), ...fragmentStatements.map((line) => `  ${line}`), ...(alphaDiscard ? [`  ${alphaDiscard}`] : []), `  let auraGraph_color = (${rgb}) + (${emission});`, `  return vec4<f32>(${fog ? "auraGraphFog(auraGraph_color, input.surfaceWorldPosition, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y))" : "auraGraph_color"}, (${alpha}) * (${opacity}));`, "}"].join("\n");
-  const depthLocation = clippingLocation + 2;
+    : ["/* @aura3d-bindings */", ...graphDeclarations, ...storageDeclarations, vertexOut, ...viewportColorWgsl(), GRAPH_CLIPPING_WGSL, ...(fog ? [GRAPH_FOG_WGSL] : []), ...fragmentOutStruct, `@fragment fn fs_main(input: AuraGraphVertexOut${external?.frontFacing ? ", @builtin(front_facing) frontFacing: bool" : ""}) -> ${fragmentReturn} {`, "  if (auraGraphIsClipped(input.graphClipLocal, input.graphClipWorld)) { discard; }", ...customVaryingReads, ...builtins(fragmentUsed, false).map((line) => `  ${line}`), ...fragmentStatements.map((line) => `  ${line}`), ...(alphaDiscard ? [`  ${alphaDiscard}`] : []), `  let auraGraph_color = (${rgb}) + (${emission});`, ...finalWgsl(), "}"].join("\n");
+  const depthLocation = clippingLocation + 2 + customVaryings.length;
   const depthOut = vertexOut.replace("};", `  @location(${depthLocation}) graphDepthLocal: vec3<f32>,\n  @location(${depthLocation + 1}) graphDepthWorld: vec3<f32>,\n  @location(${depthLocation + 2}) graphViewDistance: f32,\n};`);
   const depthVertex = vertex.replace(vertexOut, depthOut).replace("  var output: AuraGraphVertexOut;", "  var output: AuraGraphVertexOut;\n  let auraGraph_depthWorld = aura.u_a3dClipModel * auraGraph_geometryLocal;\n  output.graphDepthLocal = auraGraph_geometryLocal.xyz;\n  output.graphDepthWorld = auraGraph_depthWorld.xyz;\n  output.graphViewDistance = -(aura.u_a3dLogDepthView * auraGraph_depthWorld).z;");
-  return { target, stage: graph.stage, key: graphKey(fog || skinning ? { graph, ...(fog ? { fog: true } : {}), ...(skinning ? { skinning } : {}) } : graph), bindings, vertex, fragment, storageStages,
-    ...(outputs.position === undefined && !skinning && !alphaEnabled ? {} : { depth: { vertex: depthVertex, fragment: graphDepthFragmentWgsl(depthLocation, alphaEnabled ? varyings : [], alphaEnabled ? [...builtins(alphaBuiltins, false), ...alphaStatements] : [], alphaDiscard, alphaEnabled ? storageDeclarations : [], graphDeclarations) } }), material, nodeSources: sources };
+  return { target, stage: graph.stage, key: graphKey(fog || skinning || external ? { graph, ...(fog ? { fog: true } : {}), ...(skinning ? { skinning } : {}), ...(external ? { external: external.key } : {}) } : graph), bindings, vertex, fragment, storageStages,
+    ...(!hasDepthStages ? {} : { depth: { vertex: depthVertex, fragment: graphDepthFragmentWgsl(depthLocation, depthPassFragment ? varyings : [], depthPassFragment ? [...builtins(alphaBuiltins, false), ...alphaStatements] : [], depthPassDiscard, depthPassFragment ? storageDeclarations : [], graphDeclarations,
+      depthPassFragment ? customVaryings.map((entry, index) => ({ ...entry, location: clippingLocation + 2 + index })) : [], depthPassDepth, external?.depthPass?.frontFacing === true) } }), material, nodeSources: sources };
 }
 
 export { readGlslAst, type GlslAst } from "../post/PostGlslToWgsl.js";

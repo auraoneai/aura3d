@@ -39,7 +39,7 @@ export { Break, Continue, Discard, Fn, If, Loop, Return, TslNode, compileTslMate
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_EXTRA_NAMES, TSL_MATH_NAMES, tslMath } from "./math.js";
-import { TSL_ACCESSOR_EXTRA_NAMES, TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { TSL_ACCESSOR_643_NAMES, TSL_ACCESSOR_EXTRA_NAMES, TSL_ACCESSOR_NAMES, TSL_MATERIAL_PROPERTY_NAMES, tslAccessors, tslUv } from "./accessors.js";
 import { TSL_FLOW_CORE_NAMES, TSL_FLOW_EXTRA_NAMES, tslFlow } from "./flow.js";
 import { tslBsdf } from "./bsdf.js";
 import { createOperationRegistry } from "./operations.js";
@@ -56,7 +56,7 @@ export type { TslEvalContext } from "./interpret.js";
 
 const builtin = (name: TslBuiltinName): TslNode => new TslNode(TSL_BUILTIN_TYPES[name], { k: "builtin", name });
 
-export type TslUniformKind = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "color";
+export type TslUniformKind = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "color" | "mat3" | "mat4";
 export interface TslUniformOptions { readonly name?: string; readonly type?: TslUniformKind; }
 
 const IDENT = /^[A-Za-z_]\w*$/;
@@ -67,7 +67,10 @@ const KIND: Readonly<Record<TslUniformKind, { readonly type: TslType; readonly s
   vec2: { type: "vec2", spec: "vec2" },
   vec3: { type: "vec3", spec: "vec3" },
   vec4: { type: "vec4", spec: "vec4" },
-  color: { type: "vec3", spec: "color3" }
+  color: { type: "vec3", spec: "color3" },
+  // Column-major values, 9 or 16 numbers (three.js `uniform(new Matrix3())`).
+  mat3: { type: "mat3", spec: "mat3" },
+  mat4: { type: "mat4", spec: "mat4" }
 };
 
 function inferKind(value: unknown): TslUniformKind {
@@ -76,6 +79,9 @@ function inferKind(value: unknown): TslUniformKind {
   if (typeof value === "string") return "color";
   if ((Array.isArray(value) || ArrayBuffer.isView(value)) && (value as ArrayLike<number>).length >= 2 && (value as ArrayLike<number>).length <= 4) {
     return (["vec2", "vec3", "vec4"] as const)[(value as ArrayLike<number>).length - 2]!;
+  }
+  if ((Array.isArray(value) || ArrayBuffer.isView(value)) && ((value as ArrayLike<number>).length === 9 || (value as ArrayLike<number>).length === 16)) {
+    return (value as ArrayLike<number>).length === 9 ? "mat3" : "mat4";
   }
   return tslError("invalid-tsl-graph", `cannot infer a uniform type from ${String(value)}; pass { type } explicitly`);
 }
@@ -118,6 +124,70 @@ function texture(handle: unknown, uvNode?: TslInput, options: {
     return new TslNode("vec4", { k: "texture", sampler, uv, gradients: [dx, dy] });
   }
   return new TslNode("vec4", { k: "texture", sampler, uv });
+}
+
+interface TslSampledTextureOptions {
+  readonly name?: string;
+  readonly level?: TslInput;
+}
+
+function sampledTexture(kind: "samplerCube" | "sampler3D", handle: unknown, coordinate: TslInput, options: TslSampledTextureOptions, what: string): TslNode {
+  if (options.name !== undefined && !IDENT.test(options.name)) tslError("invalid-tsl-graph", `${what} name "${options.name}" is not a valid identifier`);
+  const sampler = new TslNode(kind, { k: "uniform", ...(options.name !== undefined ? { name: options.name } : {}), value: handle, specType: kind === "samplerCube" ? "textureCube" : "texture3d" });
+  const uv = toNode(coordinate);
+  if (uv.type !== "vec3") tslError("tsl-type-mismatch", `${what} coordinate must be a vec3 (got ${uv.type})`);
+  return options.level !== undefined
+    ? new TslNode("vec4", { k: "texture", sampler, uv, level: float(options.level) })
+    : new TslNode("vec4", { k: "texture", sampler, uv });
+}
+
+/**
+ * `cubeTexture(handle, direction, { level?, name? })` → vec4: sample a cube texture (`texture.*` cube handle, six
+ * faces) in a world-space direction, as three.js `cubeTexture`. `level` picks a mip level (roughness-blurred
+ * reflections). Lowers to `samplerCube` / `texture_cube<f32>`.
+ */
+function cubeTexture(handle: unknown, direction: TslInput, options: TslSampledTextureOptions = {}): TslNode {
+  return sampledTexture("samplerCube", handle, direction, options, "cubeTexture()");
+}
+
+/**
+ * `texture3D(handle, uvw, { level?, name? })` → vec4: sample a 3D texture at normalized coordinates (0..1 per axis),
+ * as three.js `texture3D`. Lowers to `sampler3D` / `texture_3d<f32>`.
+ */
+function texture3D(handle: unknown, uvw: TslInput, options: TslSampledTextureOptions = {}): TslNode {
+  return sampledTexture("sampler3D", handle, uvw, options, "texture3D()");
+}
+
+/** The sampler a texture expression reads: a `texture(...)` / `cubeTexture(...)` / `texture3D(...)` node. */
+function samplerOf(source: TslNode, what: string): TslNode {
+  if (source.data.k === "texture" || source.data.k === "textureQuery") return source.data.sampler;
+  return tslError("tsl-type-mismatch", `${what} needs a texture node (tsl.texture, tsl.cubeTexture or tsl.texture3D)`);
+}
+
+/**
+ * `textureSize(textureNode, level = 0)`: the texel extent of the sampled texture at a mip level, `ivec2` for 2D and
+ * cube textures (one face), `ivec3` for 3D textures, as three.js `textureSize`.
+ */
+function textureSize(source: TslNode, level: TslInput = 0): TslNode {
+  const sampler = samplerOf(source, "textureSize()");
+  return new TslNode(sampler.type === "sampler3D" ? "ivec3" : "ivec2", { k: "textureQuery", query: "size", sampler, level: int(level) });
+}
+
+/**
+ * `textureLoad(textureNode, texel, level = 0)` → vec4: read one texel by integer coordinates (`ivec2` for 2D,
+ * `ivec3` for 3D) without filtering, as three.js `textureLoad` / GLSL `texelFetch`. Cube textures have no texel
+ * addressing in either shading language; sample them with `cubeTexture`.
+ */
+function textureLoad(source: TslNode, texel: TslInput, level: TslInput = 0): TslNode {
+  const sampler = samplerOf(source, "textureLoad()");
+  if (sampler.type === "samplerCube") tslError("tsl-type-mismatch", "textureLoad() addresses 2D and 3D textures; sample a cube texture with cubeTexture()");
+  let coord = toNode(texel);
+  const want = sampler.type === "sampler3D" ? "ivec3" : "ivec2";
+  if (coord.type !== want) {
+    if (coord.type === (want === "ivec3" ? "vec3" : "vec2") || coord.type === (want === "ivec3" ? "uvec3" : "uvec2")) coord = construct(want, [coord]);
+    else tslError("tsl-type-mismatch", `textureLoad() texel must be ${want} (got ${coord.type})`);
+  }
+  return new TslNode("vec4", { k: "textureQuery", query: "load", sampler, coord, level: int(level) });
 }
 
 /** `uv(index?)`: geometry UV channel 0, 1 or 2. Delegates to `tslUv`; kept as its own function so `tsl.uv` keeps its 5.7 declaration. */
@@ -192,7 +262,11 @@ export const TSL_SUPPORTED_NAMES = [
   ...TSL_FLOW_EXTRA_NAMES,
   ...TSL_STAGE_EXTRA_NAMES,
   // Aura3D 6.4.2 — appended to preserve published tuple prefix order
-  "hexTileSample"
+  "hexTileSample",
+  // 6.4.3 — appended to preserve published tuple prefix order
+  ...TSL_ACCESSOR_643_NAMES,
+  ...TSL_MATERIAL_PROPERTY_NAMES,
+  "cubeTexture", "texture3D", "textureSize", "textureLoad", "overloadingFn"
 ] as const;
 
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
@@ -236,7 +310,7 @@ const tslCore = {
   uniformCell,
   uniformArray,
   floatBitsToInt: unary("floatBitsToInt"), intBitsToFloat: unary("intBitsToFloat"),
-  texture,
+  texture, cubeTexture, texture3D, textureSize, textureLoad,
   /**
    * Distort a scene-color copy with a matching positive linear depth copy.
    * Use nearest, clamp-to-edge samplers for both copies so foreground texels

@@ -14,7 +14,7 @@ import { normalizeProgramFeatures } from "../../../../packages/rendering/src/pro
 import { BRDF_CHUNK_GLSL } from "../../../../packages/rendering/src/program/chunks/brdf.glsl";
 import { COMMON_CHUNK_GLSL } from "../../../../packages/rendering/src/program/chunks/common.glsl";
 import { PRD04_SHADER_CHUNKS, registerPrd04ShaderChunks } from "../../../../packages/rendering/src/shaders/physical/index";
-import { A3D_SHEEN_ALBEDO_LUT } from "../../../../packages/rendering/src/shaders/physical/sheen.glsl";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../../../../packages/rendering/src/shaders/physical/sheen.glsl";
 
 registerPrd04ShaderChunks();
 registerPrd04MaterialLobes();
@@ -82,24 +82,25 @@ describe("native physical shader contracts", () => {
   });
 
   it("keeps the sheen directional albedo finite, bounded, and stronger at grazing angles", () => {
-    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(16 * 16);
+    const n = A3D_SHEEN_ALBEDO_LUT_SIZE;
+    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(n * n);
     for (const value of A3D_SHEEN_ALBEDO_LUT) {
       expect(Number.isFinite(value)).toBe(true);
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThanOrEqual(1);
     }
     // Rows run from grazing to normal incidence; columns run from smooth to rough.
-    for (let roughness = 0; roughness < 16; roughness++) {
-      for (let view = 1; view < 16; view++) {
-        expect(A3D_SHEEN_ALBEDO_LUT[view * 16 + roughness]).toBeLessThanOrEqual(
-          A3D_SHEEN_ALBEDO_LUT[(view - 1) * 16 + roughness]!
+    for (let roughness = 0; roughness < n; roughness++) {
+      for (let view = 1; view < n; view++) {
+        expect(A3D_SHEEN_ALBEDO_LUT[view * n + roughness]).toBeLessThanOrEqual(
+          A3D_SHEEN_ALBEDO_LUT[(view - 1) * n + roughness]!
         );
       }
     }
-    expect(A3D_SHEEN_ALBEDO_LUT[15]).toBeGreaterThan(A3D_SHEEN_ALBEDO_LUT[255]!);
+    expect(A3D_SHEEN_ALBEDO_LUT[n - 1]).toBeGreaterThan(A3D_SHEEN_ALBEDO_LUT[n * n - 1]!);
 
     // The GLSL lookup must actually receive the exported numerical table.
-    const declaration = shaderChunk("a3d_prd04_sheen")!.glsl.match(/a3dPrd04SheenAlbedo\[256\]\s*=\s*float\[256\]\(([^)]*)\)/);
+    const declaration = shaderChunk("a3d_prd04_sheen")!.glsl.match(new RegExp(`a3dPrd04SheenAlbedo\\[${n * n}\\]\\s*=\\s*float\\[${n * n}\\]\\(([^)]*)\\)`));
     expect(declaration).not.toBeNull();
     const embedded = declaration![1]!.split(",").map((value) => Number(value.trim()));
     expect(embedded).toEqual([...A3D_SHEEN_ALBEDO_LUT]);

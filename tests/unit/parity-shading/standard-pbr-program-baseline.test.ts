@@ -13,7 +13,8 @@ import { GENERATED_PBR_MATERIAL_LAYOUT } from "../../../packages/rendering/src/w
 
 /**
  * The original 14073d764 baseline predates the expanded light, clipping and shadow layouts.
- * Regenerated at 9debd557a after comparing all 42 programs against that generator. Each hash
+ * Regenerated at 9debd557a after comparing all 42 programs against that generator, and again for the materials lane
+ * (2026-12-21): the lit diffuse term became the energy-preserving Oren-Nayar of KHR_materials_diffuse_roughness. Each hash
  * covers vertex source, a NUL byte and fragment source. Slot-free variants must continue
  * to omit the three extra samplers, even when the shared lighting implementation changes.
  * Print with A3D_PRINT_PROGRAM_BASELINE=1 after reviewing shader and layout changes.
@@ -51,44 +52,44 @@ const VARIANTS: Readonly<Record<string, Partial<ProgramFeatures>>> = {
 };
 
 const EXPECTED: Readonly<Record<string, string>> = {
-  "lit-plain:glsl300es": "0b7ec172c5621c87f9a2958b918d7695200b2507cb160097d58b28e9207e9bdf",
-  "lit-plain:wgsl": "19b0851e0296880ba220d93172763c9adbbb647f26f4de8167023c6bd8cd5e9e",
-  "lit-hemisphere:glsl300es": "58732d76f49bdebbdac4050bf4ea3983584305445c1e06d1cc8033e261b65cc3",
-  "lit-hemisphere:wgsl": "a349fb862da8b558a25324ed78ec123be8604ed2b07427086398c7c11516abe3",
-  "lit-base-map:glsl300es": "9cccf22e73741731f88f765b67beba4d11f0380f817ce5ee0794914a885f48bd",
-  "lit-base-map:wgsl": "e763055f312b39283cf3078ac719a0d33bdcd48f89fc6698bdc85114f201ab67",
-  "lit-all-core-maps:glsl300es": "843caf2ec701b88324a98c78e20d6147508257b4cbae7140f19c4cddcc5a3ee0",
-  "lit-all-core-maps:wgsl": "6ea644fe54601863a7facf779c216727974fd9670328ac6be08cb6e5f72ab8e3",
-  "lit-detail-maps:glsl300es": "b90ca27145dcfedd2b8afae195a7f2c9f24b5668e8717ef8c1807c6f1f1d5168",
-  "lit-detail-maps:wgsl": "8ac088329ca6e70c3044303a5fb785cfc93bb5facf6cd39003243177c3f08050",
-  "lit-mask:glsl300es": "ed5abeaf7659cd72f2ba549573de0bdd15655348624aaaa8fa761e8950d3dd1d",
-  "lit-mask:wgsl": "fbfb5928eb56a740ab4a438873daab5b3be879cfdf5e19ea081c64b74bcd5832",
-  "lit-blend:glsl300es": "d7c9c98dc57e9056616c607bccd3710fbbffeffc2de915d809787d975731038a",
-  "lit-blend:wgsl": "52c96a0026d6cec97dcadc2b31c2e39b0adf216bac4017ae92d5a1a94a998c31",
-  "lit-double-sided-flat:glsl300es": "2e31683425fac23016c232994ecfa3ae4a20e5393259c40d6e5659df9b20df45",
-  "lit-double-sided-flat:wgsl": "bc10c6a614506660e480286d8aa4881db2247241c5ff0a9134ef836bb9b2681f",
-  "lit-vertex-colors:glsl300es": "6d4eb2085c55d13cb5721941819637dbce89462393d78635b566f5cb65b25e23",
-  "lit-vertex-colors:wgsl": "d1de899aacfbb6d86a390683e918dc0b59bc587f22500d8494b02a239df20f04",
-  "lit-instanced:glsl300es": "a4c8c956fa802ba89ba1539de38a6e62ffeeafb82e360900d9d7429189014e8c",
-  "lit-instanced:wgsl": "e21490fd009fbbf5629d0398755e97cf2296b5eb595bf3c020250d955799777d",
-  "lit-skinned:glsl300es": "2f290ec8f652b0d0e98af8689dbc4cb1c1061867031ff83773f033e5d58b2837",
-  "lit-skinned:wgsl": "9047907dba81742bd1f7dec106120c37f25a27b56f2fa29121876d2bac60ce18",
-  "lit-shadowed:glsl300es": "7320e666f51db136424cca527f3aade983abdbf9c262c9fd6c9607c24097df89",
-  "lit-shadowed:wgsl": "de46c04c36195d1c8c97507214d426e01f25ee7056d721187ac1ac17bbae9e85",
-  "lit-point-spot-rect:glsl300es": "97a9e50e7e6b38124a8af7b3a670a396e7c915c687170ccc885098f6eec46c89",
-  "lit-point-spot-rect:wgsl": "635237887eddd2aeb1dd578ac7c3405d012f60b5a46485a54b5bb3489b4f3995",
-  "lit-fog:glsl300es": "48487ddd6c63dc248d5eedda755f86a1e8e8923d3ce1804a49aac8c4d5c1fb54",
-  "lit-fog:wgsl": "6785ccec40130abee3c30ffa94cc98a7f5fc543bc9c0ec5a9387bd9aed91cfa3",
-  "lit-environment:glsl300es": "ae8f6005fd77ccd63b5bc0e25515ff80676b4637552a71f64c60241a86a0019d",
-  "lit-environment:wgsl": "3ea3d13b6e58ffd2ff894b4b495aeca2d75919511f6190633413dd4e0d7876ad",
-  "lit-ibl:glsl300es": "bc29a15e3fab950501aba25026e0f6010ad670530dc2ef88d0d2fdd26cd19ff1",
-  "lit-ibl:wgsl": "1738680c74388b9b89f1f7dbfdd42ca0f126b0cb23428a1aa3095663d2415cef",
-  "lit-rim:glsl300es": "8a8ddb88212fda5e04e4e4c11a2f7da5effb04b7f0df82b871736f57494cb013",
-  "lit-rim:wgsl": "54cbe2fd40500bb917a6bab3cae7f15700398fffaa06fd5c3601b55bf110c99d",
-  "lit-clearcoat:glsl300es": "50a459bed56f400445879394993a17cfc85c1dc7d0cf6d321a076ecd250390bb",
-  "lit-clearcoat:wgsl": "15de5ea2aafc42def07e33c3f7d4ed0914c59651b900231dee84e9b921080b70",
-  "lit-direct-output:glsl300es": "2372f904df10777f6db20925644cbc4accc671836e0e290c6294aa3c16a2522b",
-  "lit-direct-output:wgsl": "d097f370d6cf1269da4c5b9d30786d41c7338ee225c9053e1c1db85a693151f6",
+  "lit-plain:glsl300es": "f70e4c9c77dffedc546a7c05d971b6057751be60bb2fdd4eba169a512c37bf6d",
+  "lit-plain:wgsl": "e2ceb19963e0531cc5aceca95b6456b1adb49bb0c601acf2ff4e5f43eeb6d87f",
+  "lit-hemisphere:glsl300es": "d387fa83e2932c823908b513011dd3321917bfb9221bd1a1748d1f69ffb15793",
+  "lit-hemisphere:wgsl": "01d51ad361baf8292606ef54e36ed9cdbbe45800b57503c0fea2dace520338a2",
+  "lit-base-map:glsl300es": "19d51cd88ef54b3e06125c08806c50ea6c098ceda9bd2e81059333f7989a6c39",
+  "lit-base-map:wgsl": "46554f7423f7e0eadaf79fff65f21b779d03857bea7f119bc07c76514521f7db",
+  "lit-all-core-maps:glsl300es": "454174a6a4f7c914d1cba14f971feea0c3525da2c6659392f689165649ec9b83",
+  "lit-all-core-maps:wgsl": "2d08f5c399fc0e93bd11be7722b1320d8f6770ff062de2e58ea557a873f96130",
+  "lit-detail-maps:glsl300es": "426610e12f39a7a762a590000b80e3ed699636d0a15298b27f110739a852140f",
+  "lit-detail-maps:wgsl": "9ca4e20e282abea1626faf523444b5543680c0be808c6ef0e13dbab837ab7319",
+  "lit-mask:glsl300es": "524c51140b8dc9a294e8bb2d38db713980f7ff117e8a074ed035ca17f0d2a58a",
+  "lit-mask:wgsl": "32b5dde63379c33d371d94c5651222a012dc15b712b7933e5b8ac73888858c6f",
+  "lit-blend:glsl300es": "db9043027df5bdb259aa6c4ffacc04b9707ec5eab8d061173fc01bd6d44df7b7",
+  "lit-blend:wgsl": "25bbd46dd4138992687ac3eb5d456a50957b18e777a4a7c1ca08202259e3f2cc",
+  "lit-double-sided-flat:glsl300es": "f622ad16c87b1f32ad8494a1bac0ffe79295748f04d33602a07c5a144136f380",
+  "lit-double-sided-flat:wgsl": "5bc88f9c660cb3c235a1b82df0065da710a15c347358e4e7b6c88bd43918cb13",
+  "lit-vertex-colors:glsl300es": "9a016a130e3f70c14fd40bd5f66ce54498e03fd88b050b51f28405bd0f354125",
+  "lit-vertex-colors:wgsl": "3e4e09fffcaf2246b9dde7759e3eccc641a9ab95f15594bced7345e9e7ec26ff",
+  "lit-instanced:glsl300es": "a9f60f0499ddd14af6bb33224cf5f50a881aa7ef24db019a6e85df3b11d001da",
+  "lit-instanced:wgsl": "3be1a024316a463737b6fc826969200f856543fdc7a2e31c584375ca21693092",
+  "lit-skinned:glsl300es": "297753b9f5757374c28f295e9a066f755ca2d209c7f2dabb54d4331debb7e81a",
+  "lit-skinned:wgsl": "c02279ad4c15d2717c97b20919411fdb0ec10439d049e99464644dfb55689e2c",
+  "lit-shadowed:glsl300es": "08fccb5c00056016aaa7aa3db6196783a024be38db863037cf5dcdcac3ef3e4e",
+  "lit-shadowed:wgsl": "806ca7aa432dfc249275f549b641d25cbe424518b96aec5360ef8bca2a08cc86",
+  "lit-point-spot-rect:glsl300es": "68bea40608ac76e5a4bc2971da0366dfcec28331f4934408a2e0259847d72869",
+  "lit-point-spot-rect:wgsl": "6a38e4003af25bdbf6bd6d7d915478b563edf1b80381045d361f46c4777d183d",
+  "lit-fog:glsl300es": "38b50cdefad9ea96082cce9110e96c0ee93e174364e0dcf7b6545222cc5134d2",
+  "lit-fog:wgsl": "ead5147ad9ec4836730f574454bd874ae5228c5fd0f2817cb6b2a22600cefcf5",
+  "lit-environment:glsl300es": "6d5a3ac9deacb0a83ed2b23e30f4b7978e224b06ac0c3b7f2507aaf1a6f33674",
+  "lit-environment:wgsl": "c26344584c7ed3c77d334410f611b8ff97c4e67a1145de9d5a6b26e4a7c0edd6",
+  "lit-ibl:glsl300es": "53dd418eca49a056caa89901b7ec38798ec7493598169553fca9fc034c9746a7",
+  "lit-ibl:wgsl": "c29318d57b344bccb9a38a6b332bff6cf379c50a58f38c7e022be3b7cabe2322",
+  "lit-rim:glsl300es": "94b5b51c09dceba61c8c41a8f6b41dc0e7aaa760faac8274725510fca86b2f8e",
+  "lit-rim:wgsl": "4fcdcc9312e9ed93ba84f15acd834f794f4e75a10387ee73b46943c073aadd6d",
+  "lit-clearcoat:glsl300es": "67809e46a44fd2266901d3b8a308cfd0e139bac1033ab90e509f2f43084c38f2",
+  "lit-clearcoat:wgsl": "7c3b52e00c155e0395f8d8d89caca5f92c932dee322afd448ceaf83465e945c6",
+  "lit-direct-output:glsl300es": "ebba31cfb509d5eb05c8b330c2d9a0ba99da97183f874cdf2c562674e7ebf6e6",
+  "lit-direct-output:wgsl": "b9894b134b43d727edc0d94308722c3c065fa5fb5ab92ffc3207110dd8cd20dd",
   "unlit-plain:glsl300es": "07b441e67b68ed365aa6cb60ac5d18ac6e69e05c193d6888883751e8e22fd347",
   "unlit-plain:wgsl": "e943cc917ad3aac7c5db2773ee9c1a95bcbef9079ed85b6ed7b663c4087f105c",
   "unlit-base-map:glsl300es": "3ea23c50bc3a7b7959757363c5e6a5004bfbaf5dd00599521a6e57a14b77d13e",
@@ -101,7 +102,8 @@ const EXPECTED: Readonly<Record<string, string>> = {
 // +12 vec4: localShadowPcss (area-light PCSS, appended).
 // +20 vec4: csmFar2 / csmStart2 / csmNormal2 / csmRadius2 + csmMatrices2 (packed 5..8-level vsm clipmap, appended).
 // +11 vec4: voxelReflMin / Max / Resolution / Config + voxelReflLevels[7] (effects.voxelReflections).
-// Shader hashes re-recorded after lighting.clustered moved cluster slices to exponential depth (-log2(1 - z) / 16).
+// Shader hashes re-recorded after lighting.clustered moved cluster slices to exponential depth (-log2(1 - z) / 16),
+// combined with the materials lane's Oren-Nayar diffuse term.
 // +17 vec4: contactLayout + contactSlots[16] (per-light contact-shadow mask atlas; only contact receivers declare them).
 const EXPECTED_MATERIAL_BLOCK_BYTES = 8144 + 230 * 16;
 

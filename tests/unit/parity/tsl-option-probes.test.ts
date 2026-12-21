@@ -50,6 +50,14 @@ const COMPANIONS: Readonly<Record<string, TslMaterialNodeOptions>> = {
   spriteRotationNode: { lightingModel: "basic" },
   thicknessNode: { lightingModel: "physical", transmissionNode: 0.8 },
   transmissionNode: { lightingModel: "physical" },
+  aoNode: { roughnessNode: 0.5 },
+  envNode: { roughnessNode: 0.5 },
+  lightsNode: { roughnessNode: 0.5 },
+  shadowNode: { roughnessNode: 0.5 },
+  outputNode: { roughnessNode: 0.5 },
+  vertexNode: { roughnessNode: 0.5 },
+  depthNode: { roughnessNode: 0.5 },
+  backdropNode: { lightingModel: "physical", transmissionNode: 0.8, thicknessNode: 0.4 },
   // The displaced shadow only matters for a material that displaces.
   castShadow: { colorNode: [1, 0, 0], positionNode: [0, 1, 0] },
   // The alpha test needs an alpha that is not the constant 1.
@@ -96,18 +104,20 @@ describe("material.node option probes", () => {
   it("covers every option of material.node once", () => {
     const fields = NODE_MATERIAL_OPTION_ROWS.map((candidate) => candidate.field).sort();
     expect(fields).toEqual([
-      "alphaTest", "anisotropyNode", "anisotropyRotationNode", "anisotropyTangentNode", "attenuationColorNode",
-      "attenuationDistanceNode", "attenuationNode", "backend", "blendEquation", "blending",
-      "castShadow", "clearcoatNode", "clearcoatNormalNode", "clearcoatRoughnessNode", "colorNode",
-      "colorWrite", "defines", "depthFunc", "depthTest", "depthWrite",
-      "diffuseTransmissionColorNode", "diffuseTransmissionNode", "dispersionNode", "distortionNode", "emissiveNode",
-      "fog", "iorNode", "iridescenceIORNode", "iridescenceNode", "iridescenceThicknessNode",
-      "lightingModel", "metalnessNode", "normalNode", "opacityNode", "pointSizeNode",
-      "polygonOffset", "positionNode", "powerNode", "rampNode", "roughnessNode",
-      "scaleNode", "scatteringColorNode", "shadowSide", "shadowVisibilityNode", "sheenColorNode",
-      "sheenNode", "sheenRoughnessNode", "shininessNode", "side", "specularColorNode",
-      "specularIntensityNode", "specularNode", "spriteRotationNode", "stencil", "thicknessNode",
-      "transmissionNode", "transparent"
+      "alphaTest", "anisotropyNode", "anisotropyRotationNode", "anisotropyTangentNode", "aoNode",
+      "attenuationColorNode", "attenuationDistanceNode", "attenuationNode", "backdropNode", "backend",
+      "blendEquation", "blending", "castShadow", "clearcoatNode", "clearcoatNormalNode",
+      "clearcoatRoughnessNode", "colorNode", "colorWrite", "defines", "depthFunc",
+      "depthNode", "depthTest", "depthWrite", "diffuseTransmissionColorNode", "diffuseTransmissionNode",
+      "dispersionNode", "distortionNode", "emissiveNode", "envNode", "fog",
+      "fragmentNode", "iorNode", "iridescenceIORNode", "iridescenceNode", "iridescenceThicknessNode",
+      "lightingModel", "lightsNode", "metalnessNode", "normalNode", "opacityNode",
+      "outputNode", "pointSizeNode", "polygonOffset", "positionNode", "powerNode",
+      "rampNode", "roughnessNode", "scaleNode", "scatteringColorNode", "shadowNode",
+      "shadowSide", "shadowVisibilityNode", "sheenColorNode", "sheenNode", "sheenRoughnessNode",
+      "shininessNode", "side", "specularColorNode", "specularIntensityNode", "specularNode",
+      "spriteRotationNode", "stencil", "thicknessNode", "transmissionNode", "transparent",
+      "vertexNode"
     ]);
     expect(NODE_MATERIAL_OPTION_ROWS.every((candidate) => candidate.builder === "material.node" && candidate.disposition === "runtime")).toBe(true);
   });

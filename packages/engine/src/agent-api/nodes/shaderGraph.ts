@@ -18,7 +18,8 @@ import {
   type ShaderGraphValueType,
   type ShaderGraphTarget,
   type ShaderGraphCompileResult,
-  type ShaderGraphDiagnostic
+  type ShaderGraphDiagnostic,
+  type ShaderGraphExternalStages
 } from "@aura3d/rendering/shader-graph";
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
@@ -91,7 +92,7 @@ function graphFailure(code: string, message: string, path?: string): never {
   throw new ShaderGraphError([{ code, message, ...(path ? { path } : {}) }]);
 }
 
-type GraphSampledTextureKind = "texture2d" | "texture3d" | "depth2d";
+type GraphSampledTextureKind = "texture2d" | "texture3d" | "textureCube" | "depth2d";
 
 /** Check known live values without replacing the original handle or its sampler. */
 function validateGraphTextureValue(kind: GraphSampledTextureKind, name: string, value: unknown): void {
@@ -244,8 +245,8 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   modInt: "modInt", bitAnd: "bitAnd", bitOr: "bitOr", bitXor: "bitXor", shiftLeft: "shiftLeft", shiftRight: "shiftRight", bitNot: "bitNot", hash: "hash", toInt: "toInt", toFloat: "toFloat", floatBitsToInt: "floatBitsToInt", intBitsToFloat: "intBitsToFloat"
 };
 /** TSL built-ins that map onto a graph input of the same meaning. */
-const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "uv3", "instanceIndex", "depth", "time", "cameraPosition"]);
-const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
+const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "uv3", "instanceIndex", "depth", "time", "cameraPosition", "materialOutput"]);
+export const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
   ["specularNode", "specular"],
   ["shininessNode", "shininess"],
   ["rampNode", "ramp"],
@@ -278,7 +279,10 @@ const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMateria
   ["attenuationDistanceNode", "attenuationDistance"],
   ["pointSizeNode", "pointSize"], ["spriteRotationNode", "spriteRotation"], ["shadowVisibilityNode", "shadowVisibility"],
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],
-  ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"]
+  ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"],
+  // 6.4.3: lighting-stage and output slots (see their TSDoc on TslMaterialNodeOptions).
+  ["aoNode", "ao"], ["envNode", "env"], ["lightsNode", "lights"], ["shadowNode", "shadow"],
+  ["outputNode", "output"], ["fragmentNode", "output"], ["vertexNode", "vertex"], ["depthNode", "depth"], ["backdropNode", "backdrop"]
 ];
 
 /**
@@ -452,7 +456,12 @@ function fromTslExpression(input: TslInput, options: { prefix?: string; bindings
 
 export function hasLightingSlots(options: TslMaterialNodeOptions): boolean {
   return LEGACY_OUTPUTS.some(([key, channel]) =>
-    !["color", "position", "emissive", "opacity"].includes(channel) && options[key] !== undefined);
+    !["color", "position", "emissive", "opacity", "output", "vertex", "depth"].includes(channel) && options[key] !== undefined);
+}
+
+/** Slots only the shader graph program implements (the direct unlit emitter has no lighting or final-colour stage). */
+export function hasGraphStageSlots(options: TslMaterialNodeOptions): boolean {
+  return options.outputNode !== undefined || options.fragmentNode !== undefined || options.vertexNode !== undefined || options.depthNode !== undefined;
 }
 
 const commonKeys = ["backend", "transparent", "depthWrite", "depthTest", "side", "blending", "fog", "depthFunc",
@@ -620,12 +629,12 @@ function graphReflectionForStorage(graph: ShaderGraphDocument, storageNames: Rea
  * const cube = primitives.box({ name: "cube", material });
  * ```
  */
-export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMaterialSpec {
+export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, external?: { readonly glsl: ShaderGraphExternalStages; readonly wgsl: ShaderGraphExternalStages }): AuraMaterialSpec {
   if (!options || !options.graph || options.graph.stage !== "material") return graphFailure("invalid-stage", "material.node requires a material graph");
   if (options.backend !== undefined && options.backend !== "glsl" && options.backend !== "wgsl") {
     return graphFailure("unsupported-backend", `unknown graph material backend ${String(options.backend)}`);
   }
-  const wgsl = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true });
+  const wgsl = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, ...(external ? { external: external.wgsl } : {}) });
   const aggregateBindings = wgsl.bindings.filter((binding) => binding.kind === "uniform" && binding.dataType !== undefined);
   // Aggregate and matrix uniforms bind on both backends: WebGPU packs the
   // portable uniform buffer, WebGL2 uploads the GLSL struct/array leaves.
@@ -638,7 +647,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   // Both render passes reject storage materials on other backends.
   const storageReflection = storageResources.length ? graphReflectionForStorage(options.graph, storageNames) : undefined;
   const reflectionGraph = storageReflection?.graph ?? options.graph;
-  const glsl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true });
+  const glsl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, ...(external ? { external: external.glsl } : {}) });
   if (!glsl.vertex || !glsl.fragment) return graphFailure("unsupported-backend", "the graph has no GLSL material stages");
   if (!wgsl.vertex || !wgsl.fragment) return graphFailure("unsupported-backend", "the graph has no WGSL material stages");
   const values = options.uniforms ?? {};
@@ -666,12 +675,12 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
       uniforms[shaderName] = { type: "data", dataType: aggregate.dataType, value: snapshot };
       continue;
     }
-    if (type !== "f32" && type !== "i32" && type !== "u32" && type !== "bool" && type !== "vec2" && type !== "vec3" && type !== "vec4" && type !== "texture2d" && type !== "texture3d" && type !== "depth2d") {
+    if (type !== "f32" && type !== "i32" && type !== "u32" && type !== "bool" && type !== "vec2" && type !== "vec3" && type !== "vec4" && type !== "mat3" && type !== "mat4" && type !== "texture2d" && type !== "texture3d" && type !== "textureCube" && type !== "depth2d") {
       return graphFailure("unsupported-resource", `material graph uniform ${resource.name} has unsupported type ${String(type)}`);
     }
     declared.add(resource.name);
     const hasValue = Object.prototype.hasOwnProperty.call(values, resource.name);
-    if (hasValue && (type === "texture2d" || type === "texture3d" || type === "depth2d")) validateGraphTextureValue(type, resource.name, values[resource.name]);
+    if (hasValue && (type === "texture2d" || type === "texture3d" || type === "textureCube" || type === "depth2d")) validateGraphTextureValue(type, resource.name, values[resource.name]);
     const shaderName = glsl.bindings.find((binding) => binding.name === resource.name)?.shaderName;
     if (!shaderName) return graphFailure("invalid-resource", `compiler did not return a binding for ${resource.name}`);
     uniformAliases[resource.name] = shaderName;
@@ -691,6 +700,10 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   if (graphBuiltins.has("uv1")) attributes.push("a_uv1");
   if (graphBuiltins.has("uv2")) attributes.push("a_uv2");
   if (graphBuiltins.has("uv3")) attributes.push("a_uv3");
+  // Spliced lit TSL code that reads the vertex colour stream declares it; a geometry without colours then fails the
+  // draw with the named missing-attribute error, as an unlit node material reading vertexColor does.
+  if (external?.wgsl.vertexInputs?.includes("color")) attributes.push("a_color");
+  if (external?.wgsl.vertexInputs?.includes("tangent")) attributes.push("a_tangent");
   if ((glsl.depth === undefined) !== (wgsl.depth === undefined)) return graphFailure("unsupported-backend", "the graph has incomplete paired shadow stages");
   const storageValues = options.storage ?? {};
   for (const name of Object.keys(storageValues)) if (!storageResources.some((resource) => resource.name === name)) return graphFailure("unknown-resource", `no graph storage resource named ${name}`);
@@ -736,7 +749,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
     const binding = glsl.bindings.find((entry) => entry.name === resource.name);
     if (!binding || new RegExp(`\\b${binding.shaderName}\\b`).test(`${glsl.vertex}\n${glsl.fragment}`)) continue;
     const type = resource.kind === "texture2d" || resource.kind === "depth2d" ? "sampler2D"
-      : resource.kind === "texture3d" ? "sampler3D"
+      : resource.kind === "texture3d" ? "sampler3D" : resource.kind === "textureCube" ? "samplerCube"
       : resource.type === "f32" ? "float" : resource.type === "i32" ? "int" : resource.type === "u32" ? "uint"
       : resource.type === "bool" || resource.type === "vec2" || resource.type === "vec3" || resource.type === "vec4" ? resource.type
       : typeof resource.type === "string" && /^mat[234](?:x[234])?$/.test(resource.type)
@@ -750,8 +763,8 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
     ? `${[...(needsSampler3DPrecision ? ["precision highp sampler3D;"] : []), ...reflectedUniforms, ...attributes.filter((name) => name !== "a_position" && !new RegExp(`\\bin\\s+\\w+\\s+${name}\\b`).test(source)).map((name) => `in ${name === "a_normal" ? "vec3" : "vec2"} ${name};`)].join("\n")}\n${source}`
     : source;
   const skinVariant = (skinning: 4 | 8) => {
-    const gl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, skinning });
-    const gpu = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, skinning });
+    const gl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, skinning, ...(external ? { external: external.glsl } : {}) });
+    const gpu = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, skinning, ...(external ? { external: external.wgsl } : {}) });
     if (!gl.vertex || !gl.fragment || !gl.depth || !gpu.vertex || !gpu.fragment || !gpu.depth) {
       return graphFailure("unsupported-backend", `the ${skinning}-influence graph is missing paired stages`);
     }
@@ -765,7 +778,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   } = {
     // The portable adapter consumes this validated attribute list so missing
     // normals/UVs fail the geometry contract instead of reading zero values.
-    glsl: { vertex: `// @aura3d-graph-attributes:${attributes.join(",")}\n${wgsl.material?.requiresLighting ? "// @aura3d-graph-lighting:metallic-roughness\n" : ""}${reflectionVertex(glsl.vertex)}`, fragment: glsl.fragment },
+    glsl: { vertex: `// @aura3d-graph-attributes:${attributes.join(",")}\n${wgsl.material?.requiresLighting || external?.wgsl.viewportColor ? "// @aura3d-graph-lighting:metallic-roughness\n" : ""}${reflectionVertex(glsl.vertex)}`, fragment: glsl.fragment },
     wgsl: { vertex: wgsl.vertex, fragment: wgsl.fragment },
     ...(glsl.depth && wgsl.depth ? { graphDepth: { glsl: { ...glsl.depth, vertex: reflectionVertex(glsl.depth.vertex) }, wgsl: wgsl.depth } } : {}),
     graphSkinning,
@@ -780,7 +793,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
     ...(options.fog !== undefined ? { fog: options.fog } : {}),
     ...(options.defines !== undefined ? { defines: options.defines } : {}),
     // The shadow pass must use the same displacement and alpha coverage.
-    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.alphaTest ? { castShadow: true } : {})
+    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.vertex.outputs.vertex || wgsl.material?.fragment.outputs.depth || wgsl.material?.alphaTest ? { castShadow: true } : {})
   };
   assertAuraCustomMaterialSpec(spec, "material.node");
   certifyCompiledGraphMaterialSpec(spec);

@@ -180,6 +180,12 @@ export function lowerTslNodeForShaderGraph(input: TslInput, memo: Map<TslNode, T
         if (src !== d.src) result = new TslNode(node.type, { k: "varying", src, interpolation: d.interpolation });
         break;
       }
+      case "textureQuery": {
+        const level = visit(d.level);
+        const coord = d.coord ? visit(d.coord) : undefined;
+        if (level !== d.level || coord !== d.coord) result = new TslNode(node.type, { k: "textureQuery", query: d.query, sampler: d.sampler, level, ...(coord ? { coord } : {}) });
+        break;
+      }
       case "element": {
         const index = visit(d.index);
         if (index !== d.index) result = new TslNode(node.type, { k: "element", array: d.array, index });

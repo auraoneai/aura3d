@@ -1334,13 +1334,11 @@ function extensionAtlasFilter(sampler?: Sampler): readonly [number, number, numb
     min.endsWith("mipmap-linear") ? 2 : min.endsWith("mipmap-nearest") ? 1 : 0, anisotropy];
 }
 
-function sparseLobeVariant(options: TexturedPBRMaterialOptions): null {
-  const slots = [...BASE_TEXTURED_PBR_SHADER_TEXTURE_SLOTS, ...CLEARCOAT_TEXTURE_SLOTS,
-    ...SPECULAR_TEXTURE_SLOTS, ...SHEEN_ANISOTROPY_TEXTURE_SLOTS, ...IRIDESCENCE_TEXTURE_SLOTS,
-    ...TRANSMISSION_VOLUME_TEXTURE_SLOTS, "diffuseRoughness", "bump"];
-  const maps = slots.filter(slot => options[`${slot}Texture` as keyof TexturedPBRMaterialOptions]).length;
-  // Reserve environment, DFG lookup and shadow, plus the frame capture for refractive draws.
-  const reserved = 3 + Number((options.transmissionFactor ?? 0) > 0);
-  if (maps + reserved > 16) throw new Error("TexturedPBRMaterial mixed extension textures exceed the supported 16-sampler variant budget");
+/**
+ * The sparse generated program, which samples every extension map it needs. A material whose extension textures
+ * would exceed the 16 texture units WebGL2 guarantees (and WebGPU's default) is packed into texture arrays by its
+ * live feature record (materials/LobeTexturePack.ts), so no combination is refused here.
+ */
+function sparseLobeVariant(_options: TexturedPBRMaterialOptions): null {
   return null;
 }

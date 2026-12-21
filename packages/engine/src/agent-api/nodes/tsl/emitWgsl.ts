@@ -35,6 +35,7 @@ import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.
 import { assertRegisteredCall } from "./operations.js";
 import { pairedExpression } from "./stageFunctions.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
+import { MaterialPropertyTable, isMaterialProperty } from "./materialProperties.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
 export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "vertexColor";
@@ -42,6 +43,8 @@ export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | 
 /** Uniform registry shared with the GLSL emitter, so both languages name a uniform node identically. */
 export interface TslWgslUniformRegistry {
   register(node: TslNode): string;
+  /** mat3 uniforms live in padded mat4 slots (material.custom); false for the lit graph program's aggregate uniforms. */
+  readonly paddedMat3?: boolean;
 }
 
 export interface TslWgslInput {
@@ -54,6 +57,8 @@ export interface TslWgslInput {
   readonly alphaTest: number | undefined;
   /** `fog: true`: mix the scene fog into the colour, as the GLSL path's fog wrapper does. */
   readonly fog: boolean;
+  /** Resolves `tsl.material*` accessors to the material's own slots (the GLSL emitter's table). */
+  readonly properties?: MaterialPropertyTable;
 }
 
 export interface TslWgslStages {
@@ -113,7 +118,7 @@ const WGSL_TYPE: Readonly<Record<TslType, string>> = {
   ivec2: "vec2<i32>", ivec3: "vec3<i32>", ivec4: "vec4<i32>",
   uvec2: "vec2<u32>", uvec3: "vec3<u32>", uvec4: "vec4<u32>",
   bvec2: "vec2<bool>", bvec3: "vec3<bool>", bvec4: "vec4<bool>",
-  sampler2D: "texture_2d<f32>",
+  sampler2D: "texture_2d<f32>", samplerCube: "texture_cube<f32>", sampler3D: "texture_3d<f32>",
   mat2: "mat2x2<f32>", mat3: "mat3x3<f32>", mat4: "mat4x4<f32>"
 };
 /** Built-ins that read the same uniform in either stage. */
@@ -182,10 +187,10 @@ function zeroLiteral(type: TslType): string {
 const SIMPLE = /^[A-Za-z_]\w*(?:\.\w+)*$|^\(?-?[\d.e+-]+[iu]?\)?$/;
 
 /** Custom varyings shared by the two stages: `varying(node)` nodes in first-use order with their carried names. */
-type CustomVaryings = Map<TslNode, string>;
+export type CustomVaryings = Map<TslNode, string>;
 const atom = (expr: string): string => (SIMPLE.test(expr) ? expr : `(${expr})`);
 
-class WgslStage {
+export class WgslStage {
   private lines: string[] = [];
   private depth = 1;
   private readonly scopes: Map<TslNode, string>[] = [new Map()];
@@ -203,7 +208,10 @@ class WgslStage {
   /** Shader functions this stage calls (declared at module scope). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings, private readonly trace?: Map<string, TslNode>) {}
+  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings, private readonly trace?: Map<string, TslNode>,
+    private readonly resolveBuiltin?: (name: TslBuiltinName, stage: "vertex" | "fragment") => string | undefined,
+    private readonly resolveOp?: (name: TslOpName, args: readonly string[], stage: "vertex" | "fragment") => string | undefined,
+    private readonly properties?: MaterialPropertyTable) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -256,6 +264,10 @@ class WgslStage {
       case "uniform": {
         const name = lowered(this.registry.register(node));
         // A bool uniform is a u32 in the generated uniform block (bool is not host-shareable in WGSL).
+        // A mat3 uniform is stored in a padded mat4 slot, as on the GLSL side (`mat3(u_x)`).
+        if (this.registry.paddedMat3 !== false && node.type === "mat3" && (node.data as { specType: string }).specType === "mat3") {
+          return `mat3x3<f32>(aura.${name}[0].xyz, aura.${name}[1].xyz, aura.${name}[2].xyz)`;
+        }
         return node.type === "bool" ? `(aura.${name} != 0u)` : `aura.${name}`;
       }
       case "matrix": {
@@ -295,6 +307,15 @@ class WgslStage {
           return `${WGSL_TYPE[targetArgType]}(${e})`;
         });
         return this.materialize(node, `${WGSL_TYPE[node.type]}(${parts.join(", ")})`);
+      }
+      case "textureQuery": {
+        const name = lowered(this.registry.register(d.sampler));
+        const level = `i32(${this.expr(d.level)})`;
+        if (d.query === "size") {
+          const dims = d.sampler.type === "sampler3D" ? 3 : 2;
+          return this.materialize(node, `vec${dims}<i32>(textureDimensions(${name}Texture, ${level}))`);
+        }
+        return this.materialize(node, `textureLoad(${name}Texture, ${this.expr(d.coord!)}, ${level})`);
       }
       case "texture": {
         const name = lowered(this.registry.register(d.sampler));
@@ -371,6 +392,13 @@ class WgslStage {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
+    if (isMaterialProperty(name)) {
+      if (!this.properties) return tslError("invalid-tsl-graph", `${name} reads a node material slot and is only available in a material`);
+      return this.properties.resolve(name, (value) => this.expr(value), () => this.expr(new TslNode("vec3", { k: "builtin", name: "normalWorld" })));
+    }
+    const resolved = this.resolveBuiltin?.(name, this.stage);
+    if (resolved !== undefined) return name === "normalWorld" && this.stage === "fragment" ? this.materialize(node, resolved) : resolved;
+    if (name === "materialOutput") tslError("invalid-tsl-graph", "tsl.output (the lit colour) can only be read by outputNode");
     const frame = FRAME_BUILTIN[name];
     if (frame) return frame;
     if (name === "depth" || name === "screenCoordinate" || name === "frontFacing") {
@@ -405,6 +433,11 @@ class WgslStage {
   }
 
   private opExpr(node: TslNode, name: TslOpName, args: readonly TslNode[]): string {
+    if (this.resolveOp && (name === "lightProbeGrid" || name === "viewportColor")) {
+      const hosted = this.resolveOp(name, args.map((arg) => this.expr(arg)), this.stage);
+      if (hosted !== undefined) return hosted;
+    }
+    if (name === "lightProbeGrid" || name === "viewportColor") tslError("tsl-unsupported-node", `${name} is evaluated by the node-material lighting program`);
     const type = node.type;
     const to = (index: number, target: TslType = type): string => this.coerce(this.expr(args[index]!), args[index]!.type, target);
     const infix = INFIX[name];
@@ -618,13 +651,15 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
 
   // Fragment first: it decides which varyings the vertex stage writes (the GLSL emitter does the same).
   const customVaryings: CustomVaryings = new Map();
-  const fe = new WgslStage(input.registry, "fragment", customVaryings, input.trace);
-  const colorExpr = fe.expr(color);
+  const properties = input.properties;
+  const fe = new WgslStage(input.registry, "fragment", customVaryings, input.trace, undefined, undefined, properties);
+  const within = <T>(slot: "colorNode" | "emissiveNode" | "opacityNode" | "positionNode", fn: () => T): T => properties ? properties.within(slot, fn) : fn();
+  const colorExpr = within("colorNode", () => fe.expr(color));
   fe.line(`let tslColor: ${WGSL_TYPE[color.type]} = ${colorExpr};`);
   fe.line("var tslRgb: vec3<f32> = tslColor.rgb;");
   fe.line(`var tslAlpha: f32 = ${color.type === "vec4" ? "tslColor.a" : "1.0"};`);
-  if (emissive) fe.line(`tslRgb += ${fe.expr(emissive)};`);
-  if (opacity) fe.line(`tslAlpha *= ${fe.expr(opacity)};`);
+  if (emissive) fe.line(`tslRgb += ${within("emissiveNode", () => fe.expr(emissive))};`);
+  if (opacity) fe.line(`tslAlpha *= ${within("opacityNode", () => fe.expr(opacity))};`);
   if (alphaTest !== undefined && alphaTest > 0) fe.line(`if (tslAlpha < ${wgslFloat(alphaTest)}) { discard; }`);
   // The graph's own needs decide whether it writes a vertex stage (the GLSL emitter makes the same decision).
   const ownVertex = position !== undefined || fe.varyings.size > 0 || customVaryings.size > 0;
@@ -664,8 +699,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   // Fog alone needs only the world position, which a default stage supplies at location 0 (the only varying here).
   if (!ownVertex) return { vertex: "", fragment, vertexNeed: "world" };
 
-  const ve = new WgslStage(input.registry, "vertex", customVaryings);
-  const positionExpr = position ? ve.expr(position) : "position";
+  const ve = new WgslStage(input.registry, "vertex", customVaryings, undefined, undefined, undefined, properties);
+  const positionExpr = position ? within("positionNode", () => ve.expr(position)) : "position";
   ve.line(`let tslPosition: vec3<f32> = ${positionExpr};`);
   ve.line("var output: TslVaryings;");
   for (const key of varyings) {
