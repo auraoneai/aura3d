@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildStoryboard } from "../scripts/storyboard";
+import { buildStoryboard, varyFraming } from "../scripts/storyboard";
 import { applyBeatSheetToDocument, type EpisodeDocumentLike } from "../scripts/audio-prism";
-import { headlineFor } from "../src/director/concepts";
+import { extractOverlayData, headlineFor } from "../src/director/concepts";
 import { emptyDocument } from "../src/empty-document";
 import type { EpisodeDocument } from "../src/episode-document";
 import { hasStoryboardTiming } from "../src/storyboard-timing";
+import { applyStylePack, loadStylePacks } from "../src/style-pack";
 import { resolveTimeline } from "../src/timing";
 
 const SCRIPT = readFileSync(join(__dirname, "fixtures", "explainer-vancouver.txt"), "utf8");
@@ -65,6 +66,35 @@ for (const format of ["short", "long-form"] as const) {
     });
   });
 }
+
+describe("cards match what is said", () => {
+  const doc = board("long-form");
+  const cards = doc.editorial!.overlays;
+  it("shows one map, without reading North America as the United States", () => {
+    const maps = cards.filter((o) => o.data?.type === "geo");
+    expect(maps).toHaveLength(1);
+    expect(maps[0]!.data).toMatchObject({ points: [{ label: "Vancouver" }] });
+  });
+  it("counts a dated series from its first figure", () => {
+    const pack = loadStylePacks().find((p) => p.id === "editorial-relief-map")!;
+    const relief = buildStoryboard(applyStylePack(emptyDocument, pack), SCRIPT, { pack, format: "long-form" }).doc;
+    expect(relief.set.enhancement641?.dynamicInputs?.osmCity?.locationName).toBe("Vancouver");
+    const c = relief.editorial!.overlays.find((o) => o.data?.type === "counter" && o.data.to === 100000)!;
+    expect(c.data).toMatchObject({ from: 40000, to: 100000 });
+    expect(c.subtext).toBe("1990 to 2020");
+  });
+  it("points a flow from cause to effect", () => {
+    const f = extractOverlayData("flow", "That growth happened because the city traded tower height for public parks.") as { nodes: { label: string }[] };
+    expect(f.nodes.map((n) => n.label)).toEqual(["City traded tower height", "Growth happened"]);
+  });
+  it("frames a tabletop from above in every shot", () => {
+    const rail = { from: [0, 1.4, 5], to: [0, 1.4, 5], lookAtFrom: [0, 0, 0], lookAtTo: [0, 0, 0] } as never;
+    for (let i = 0; i < 5; i += 1) {
+      const [x, y, z] = varyFraming(rail, "crane-scale", i, [0, 0, 0], true).to;
+      expect((Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI).toBeGreaterThan(25);
+    }
+  });
+});
 
 describe("headlineFor", () => {
   it("never stops mid-phrase", () => {

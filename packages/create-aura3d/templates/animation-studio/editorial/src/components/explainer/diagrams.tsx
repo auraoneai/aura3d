@@ -125,11 +125,8 @@ export const FlowOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) => {
                 style={{
                   fontSize: ts.label,
                   fontWeight: 760,
-                  lineHeight: 1.25,
+                  lineHeight: 1.2,
                   textAlign: "center",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
                 }}
               >
                 {n.label}
@@ -391,7 +388,17 @@ export const CompareSplitOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx
                 {side.value}
               </div>
             ) : null}
-            <div data-rc="label" style={{ fontSize: ts.subtext + 2, fontWeight: 720, lineHeight: 1.25 }}>
+            <div
+              data-rc="label"
+              style={{
+                fontFamily: ctx.fonts.display,
+                fontSize: side.value ? ts.subtext + 2 : Math.round(ts.headline * 1.15),
+                fontWeight: 760,
+                lineHeight: 1.15,
+                // Clear the VS badge that sits on the seam between the panels.
+                ...(vertical ? {} : i === 0 ? { paddingRight: ts.label * 1.6 } : { paddingLeft: ts.label * 1.6 }),
+              }}
+            >
               {side.label}
             </div>
           </div>

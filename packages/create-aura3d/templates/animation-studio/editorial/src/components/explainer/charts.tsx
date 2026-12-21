@@ -560,6 +560,7 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
   const text = data
     ? formatCounterValue(counterValueAt(data.from, data.to, p), { prefix: data.prefix, suffix: data.suffix, decimals: data.decimals })
     : (card.metricValue ?? "");
+  const landed = data ? formatCounterValue(data.to, { prefix: data.prefix, suffix: data.suffix, decimals: data.decimals }) : card.metricValue;
   const valueSize = Math.round(Math.min(box.h * 0.5, (box.w - ts.pad * 2) / Math.max(4, text.length * 0.62), ts.headline * 3));
 
   return (
@@ -582,7 +583,7 @@ export const CounterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) =
         >
           {text}
         </div>
-        {card.headline ? (
+        {card.headline && card.headline !== landed ? (
           <div
             data-rc="headline"
             style={{

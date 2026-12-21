@@ -278,7 +278,7 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
   const values = numbers.filter((n) => !n.isYear);
   switch (kind) {
     case "globe-arcs":
-      if (places.length === 0) return undefined;
+      if (places.length < 2) return undefined; // an arc needs two ends
       return {
         kind,
         planet: "earth",
@@ -410,21 +410,36 @@ function railFor(grammar: CameraGrammar, role: ShotGrammarBeat, index: number, s
   }
 }
 
+interface Framing {
+  readonly turnDeg: number;
+  readonly distance: number;
+  readonly lift: number;
+}
+/** A tabletop is framed from above; low or close cameras see only the side of the table. */
+const TABLETOP_FRAMINGS: readonly Framing[] = [
+  { turnDeg: 0, distance: 1, lift: 1.4 },
+  { turnDeg: 30, distance: 0.82, lift: 2.2 },
+  { turnDeg: -26, distance: 1.12, lift: 2.6 },
+  { turnDeg: 14, distance: 0.76, lift: 2.9 },
+  { turnDeg: -35, distance: 0.9, lift: 1.9 }
+];
+
 /**
  * Consecutive shots of one subject need different framings, or a cut looks like a glitch and a
  * whole episode looks like one shot. Each shot turns, scales and lifts the pack's rail around the
  * subject. The turn stays within 35° so sets built toward one side never show their back.
  */
-const FRAMINGS: readonly { readonly turnDeg: number; readonly distance: number; readonly lift: number }[] = [
+const FRAMINGS: readonly Framing[] = [
   { turnDeg: 0, distance: 1, lift: 0 },
   { turnDeg: 32, distance: 0.66, lift: 0.15 },
   { turnDeg: -26, distance: 1.3, lift: 1.5 },
   { turnDeg: 14, distance: 0.8, lift: 0.9 },
   { turnDeg: -35, distance: 0.72, lift: 0.05 }
 ];
-export function varyFraming(rail: ShotCameraRailSpec, grammar: CameraGrammar, index: number, s: Vec3): ShotCameraRailSpec {
+export function varyFraming(rail: ShotCameraRailSpec, grammar: CameraGrammar, index: number, s: Vec3, tabletop = false): ShotCameraRailSpec {
   if (grammar === "locked-ortho") return rail; // the fixed angle is the look
-  const f = FRAMINGS[index % FRAMINGS.length]!;
+  const set = tabletop ? TABLETOP_FRAMINGS : FRAMINGS;
+  const f = set[index % set.length]!;
   const a = (f.turnDeg * Math.PI) / 180;
   const move = (p: Vec3): Vec3 => {
     const [x, y, z] = [p[0] - s[0], p[1] - s[1], p[2] - s[2]];
@@ -614,13 +629,16 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
   // The end card shows the film's own title; it only reads "UP NEXT" when it names another video.
   const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
   let t = 0;
+  const tabletop = doc.set.enhancement641?.templateId === "history-diorama";
   let homeCity: ReturnType<typeof findPlaces>[number] | undefined;
   let prev3d = false;
   for (let i = 0; i < texts.length; i += 1) {
     const text = texts[i]!;
     const role = roles[i]!;
     const ann = annotations?.[i];
-    const concept = ann?.concept ?? classifyBeat(text);
+    const spoken = ann?.concept ?? classifyBeat(text);
+    // One map per place: a later line that names no new city gets a different card.
+    const concept = spoken === "geo" && homeCity && !ann && !findPlaces(text).some((p) => p.kind === "city" && p.id !== homeCity!.id) ? "statement" : spoken;
     const est = estimateSpeechDuration(text);
     const len = Math.round(Math.min(band[1], Math.max(band[0], est + 0.1)) * 100) / 100;
     const start = t;
@@ -664,6 +682,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     }
 
     const nums = extractNumbers(text);
+    const years = nums.filter((n) => n.isYear);
     const keyNumber = nums.find((n) => !n.isYear) ?? nums[0];
     const isNumberKind = overlayKind === "counter" || overlayKind === "metric";
     // A counter animates to `data.to`; its headline/metricValue must show the same figure
@@ -688,7 +707,9 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       durationSec: Math.round((ovEndClamped - ovStart) * 100) / 100,
       kind: overlayKind,
       headline,
-      ...(isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
+      ...(data?.type === "counter" && data.from > 0 && years.length >= 2
+        ? { subtext: `${years[0]!.value} to ${years.at(-1)!.value}` }
+        : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
       ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };
@@ -712,7 +733,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     }
     prev3d = kind3d !== undefined;
 
-    const rail = hook ? railFor(grammar, role, i, subject, hook) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject);
+    const rail = hook ? railFor(grammar, role, i, subject, hook) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject, tabletop);
     const preset = PRESET_BY_ROLE[role];
     shots.push({
       shotId,
@@ -778,8 +799,16 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     .map((c) => (c.endSec > duration ? { ...c, endSec: duration } : c));
   const editorial: EditorialSpec = { ...editorialBase, overlays, ...(cutaways ? { cutaways } : {}) };
 
+  // A story about a city puts that city on the tabletop, unless the author already chose one.
+  const enh = doc.set.enhancement641;
+  const set =
+    tabletop && enh && homeCity && !enh.dynamicInputs?.osmCity
+      ? { ...doc.set, enhancement641: { ...enh, dynamicInputs: { ...enh.dynamicInputs, osmCity: { source: `procedural:${homeCity.id}`, locationName: homeCity.name } } } }
+      : doc.set;
+
   const next: EpisodeDocument = {
     ...doc,
+    set,
     duration,
     shots,
     blocking,

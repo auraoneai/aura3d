@@ -7,6 +7,18 @@ function safeId(prefix: string, id: string): string {
   return `${prefix}-${id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+/** Near-black or near-white, whichever reads better on a filled colour (WCAG luminance). */
+export function textOnFill(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#0B0F17";
+  const [r, g, b] = [0, 2, 4].map((o) => {
+    const c = parseInt(m[1]!.slice(o, o + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (lum + 0.05) > (lum + 0.05) / 0.055 ? "#FFFDF8" : "#0B0F17";
+}
+
 // ---------------------------------------------------------------------------
 // HighlighterOverlay — marker sweeps behind the headline, leading the text by 3 frames.
 // ---------------------------------------------------------------------------
@@ -34,7 +46,7 @@ export const HighlighterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx 
               top: "18%",
               bottom: "4%",
               backgroundColor: marker,
-              opacity: 0.72,
+              opacity: 0.94,
               clipPath: `polygon(0 6%, ${(sweepEased * 100).toFixed(2)}% 0, ${Math.max(0, sweepEased * 100 - 1.5).toFixed(2)}% 100%, 0 94%)`,
               transform: "skewX(-6deg)",
             }}
@@ -49,9 +61,9 @@ export const HighlighterOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx 
               fontWeight: 880,
               lineHeight: 1.15,
               letterSpacing: -1,
-              color: ctx.customPalette ? ctx.palette.fg : "#0B0F17",
+              color: textOnFill(marker),
               opacity: textIn,
-              textShadow: ctx.customPalette ? "none" : "0 1px 0 rgba(255,255,255,0.35)",
+              textShadow: "none",
             }}
           >
             {card.headline}
