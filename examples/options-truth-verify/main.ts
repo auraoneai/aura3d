@@ -1,5 +1,7 @@
 /**
  * Options-truth verification route (gap rows 26, 31, 35, plus camera.roll from row 30).
+ * Case ids: solar-sun, solar-practical, flipbook-atlas, flipbook-stagger, fog-noise(-off), smaa-compat(-half|-off),
+ * camera-roll(-0).
  *
  *   /examples/options-truth-verify/index.html?case=<id>&backend=webgl2|webgpu
  *
@@ -9,6 +11,9 @@
  */
 import { camera, createAuraApp, lights, material, primitives, scene, type AuraCreateAppOptions } from "@aura3d/engine";
 import { buildSolarCase } from "./cases/solar";
+import { buildFlipbookCase } from "./cases/flipbook";
+import { buildFogNoiseCase } from "./cases/fog-noise";
+import { buildSmaaCase } from "./cases/smaa";
 
 type CaseResult = { readonly scene: ReturnType<typeof scene>; readonly appOptions?: Partial<AuraCreateAppOptions> };
 
@@ -27,7 +32,7 @@ function rollCase(roll: number): CaseResult {
   };
 }
 
-/** Case id → builder. Lane modules for rows 31 and 35 register here (cases/flipbook.ts, fog-noise.ts, smaa.ts). */
+/** Case id → builder (row 26 solar, row 31 flipbook / fog noise, row 35 SMAA, row 30 camera roll). */
 const CASES: Record<string, () => CaseResult | Promise<CaseResult>> = {
   "solar-sun": () => {
     const c = buildSolarCase("solar-sun");
@@ -37,6 +42,13 @@ const CASES: Record<string, () => CaseResult | Promise<CaseResult>> = {
     const c = buildSolarCase("solar-practical");
     return { scene: c.scene, appOptions: { qualityRebuild: { flags: Object.fromEntries(c.qualityRebuildFlags.map((flag) => [flag, true])) } } as Partial<AuraCreateAppOptions> };
   },
+  "flipbook-atlas": () => ({ scene: buildFlipbookCase("flipbook-atlas") }),
+  "flipbook-stagger": () => ({ scene: buildFlipbookCase("flipbook-stagger") }),
+  "fog-noise": () => buildFogNoiseCase("fog-noise") as CaseResult,
+  "fog-noise-off": () => buildFogNoiseCase("fog-noise-off") as CaseResult,
+  "smaa-compat": () => buildSmaaCase("smaa-compat") as CaseResult,
+  "smaa-compat-half": () => buildSmaaCase("smaa-compat-half") as CaseResult,
+  "smaa-compat-off": () => buildSmaaCase("smaa-compat-off") as CaseResult,
   "camera-roll-0": () => rollCase(0),
   "camera-roll": () => rollCase(0.35)
 };

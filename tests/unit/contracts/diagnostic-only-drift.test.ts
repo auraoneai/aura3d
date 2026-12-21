@@ -92,7 +92,7 @@ const viewProjection = (camera: Record<string, unknown>): number[] =>
 
 function gradePipeline(fields: Record<string, unknown>) {
   const snapshot = scene().add(primitives.box({ name: "probe" })).add(effects.colorGrade(fields as never)).toJSON();
-  return createRootPostPipeline(snapshot, snapshot.camera, undefined, QUALITY_TIERS.high).options as Record<string, unknown>;
+  return createRootPostPipeline(snapshot, snapshot.camera, undefined, QUALITY_TIERS.high).options as unknown as Record<string, unknown>;
 }
 
 const lightCandela = (power: number | undefined): unknown =>
