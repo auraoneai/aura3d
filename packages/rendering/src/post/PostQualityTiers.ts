@@ -60,7 +60,7 @@ export interface PostTierResolution {
   readonly dof:
   | { readonly enabled: false }
   | { readonly enabled: true; readonly halfRes: boolean; readonly gatherRings: 1 | 2; readonly fullCoC: boolean };
-  /** S7 motion blur — lane-03 row: off / 8 / 12 taps. */
+  /** S7 motion blur: Low off, Medium and High 8 taps, Ultra 12 taps. */
   readonly motionBlur:
   | { readonly enabled: false }
   | { readonly enabled: true; readonly samples: 8 | 12 };
@@ -114,8 +114,10 @@ export function resolvePostTier(
         ? { enabled: true, halfRes: true, gatherRings: 2, fullCoC: true }
         : { enabled: false };
 
+  // Medium joins High at 8 taps: its TAA already renders the per-object velocity S7 reads, so an authored motion
+  // blur adds only the tile, neighbour and gather passes. Low has no velocity buffer and stays off (POST_TIER_DISABLED).
   const motionBlur: PostTierResolution["motionBlur"] =
-    tier === "high"
+    tier === "medium" || tier === "high"
       ? { enabled: true, samples: 8 }
       : tier === "ultra"
         ? { enabled: true, samples: 12 }

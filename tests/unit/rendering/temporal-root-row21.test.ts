@@ -336,12 +336,12 @@ describe("row 21: C-27 tier anti-aliasing", () => {
     } finally { surface.dispose(); }
   });
 
-  it("High and Ultra stage motion blur with the tier sample count; Medium leaves S7 to the tier gate", () => {
+  it("Medium, High and Ultra stage object-velocity motion blur with the tier sample count; Low reports it disabled", () => {
     const context = { flags: createTrustedQrFlags({ A3D_QR_POST: true }), options: {} };
     recordAuthoredPostContext(context);
     const surface = new Prd03PostSurface(context.flags);
     try {
-      for (const [tier, samples] of [["high", 8], ["ultra", 12]] as const) {
+      for (const [tier, samples] of [["medium", 8], ["high", 8], ["ultra", 12]] as const) {
         surface.setQualityTier(tier);
         const options = createProductionRuntimePostprocess(scene().add(primitives.box()).add(effects.motionBlur({ intensity: 0.8 })).toJSON(), [], 640, 360);
         expect(options.motionBlur).toEqual({ samples: 8, scale: 0.8 });
