@@ -11,8 +11,9 @@
  *    per-color primal VBD 3x3 SPD block solve, per-color dual Lagrange multiplier update, fracture
  *    & velocity derivation).
  *  - `GpuAvbdSolver`: drop-in parity solver. With a WebGPU device attached it steps entirely on
- *    the GPU and reads body/weld state back asynchronously (one frame of latency); otherwise it
- *    runs the deterministic parallel-colored CPU reference stepping.
+ *    the GPU and reads body/weld state back asynchronously for CPU queries (one frame of latency);
+ *    `enableGpuDisplay` additionally packs same-frame instance matrices on the GPU for rendering.
+ *    Otherwise it runs the deterministic parallel-colored CPU reference stepping.
  */
 
 import {
@@ -31,8 +32,10 @@ import {
 } from "../destruction/AvbdDestruction.js";
 import type {
   WebGpuComputeBufferLike,
+  WebGpuComputeCommandEncoderLike,
   WebGpuComputeDeviceLike
 } from "./NeuralDeformables.js";
+import { GpuAvbdDisplay, type GpuDisplayBuffer } from "./GpuDisplay.js";
 
 const GPU_BUFFER_USAGE_STORAGE = 0x0080;
 const GPU_BUFFER_USAGE_UNIFORM = 0x0040;
@@ -906,6 +909,9 @@ export class GpuAvbdSolver {
   private gpu: GpuAvbdResources | null = null;
   private _gpuFallbackReason: string | undefined = undefined;
   private _gpuReadbacksLanded = 0;
+  private displayBatches: readonly (readonly number[])[] | null = null;
+  private display: { readonly bodyBuf: WebGpuComputeBufferLike; readonly pack: GpuAvbdDisplay } | null = null;
+  private _gpuDisplayStep = -1;
   /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
   private gpuGeneration = 0;
   /** CPU bodies/welds must be uploaded before the next GPU dispatch. */
@@ -1502,6 +1508,58 @@ export class GpuAvbdSolver {
    * actually changed state: calling it every frame while readbacks take longer than a frame to
    * map discards every readback. On the CPU path it only bumps the state generation.
    */
+  /**
+   * Same-frame GPU display. While the solver runs on WebGPU, every `step()` appends a pack pass to its submit that
+   * writes one column-major `T * R * S(2 * halfExtents)` matrix per body of each batch (`batches[b]` lists body
+   * indices) into `gpuDisplayBuffers()[b]` (usage `VERTEX | STORAGE`). A renderer on the same device binds those
+   * buffers as instance streams, so it draws the poses solved in that frame, not the lagging CPU readback.
+   * Returns `false` (nothing changes) when no WebGPU device is attached; the request is kept and applied when one is.
+   * The buffers are recreated when the body storage is rebuilt and destroyed on detach.
+   */
+  enableGpuDisplay(batches: readonly (readonly number[])[]): boolean {
+    for (const batch of batches) for (const index of batch) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.bodies.length) throw new RangeError(`GpuAvbdSolver.enableGpuDisplay: body index ${String(index)} is out of range.`);
+    }
+    this.displayBatches = batches.map((batch) => [...batch]);
+    this.destroyDisplay();
+    return this.gpu !== null;
+  }
+
+  /** Stop writing display buffers and destroy them. */
+  disableGpuDisplay(): void {
+    this.displayBatches = null;
+    this.destroyDisplay();
+  }
+
+  /**
+   * The per-batch instance-matrix buffers written by the latest GPU step, or `undefined` on the CPU path, before the
+   * first GPU step, or without `enableGpuDisplay`.
+   */
+  gpuDisplayBuffers(): readonly GpuDisplayBuffer[] | undefined {
+    return this.gpu && this.display && this._gpuDisplayStep >= 0 ? this.display.pack.outputs : undefined;
+  }
+
+  /** `step` count whose result the display buffers hold (`-1` before the first packed GPU step). */
+  get gpuDisplayStep(): number {
+    return this.gpu && this.display ? this._gpuDisplayStep : -1;
+  }
+
+  private destroyDisplay(): void {
+    this.display?.pack.destroy();
+    this.display = null;
+    this._gpuDisplayStep = -1;
+  }
+
+  private encodeDisplay(res: GpuAvbdResources, encoder: WebGpuComputeCommandEncoderLike, storage: GpuAvbdStorage): void {
+    if (!this.displayBatches) return;
+    if (!this.display || this.display.bodyBuf !== storage.bodyBuf) {
+      this.destroyDisplay();
+      this.display = { bodyBuf: storage.bodyBuf, pack: new GpuAvbdDisplay(res.device, storage.bodyBuf, this.displayBatches) };
+    }
+    this.display.pack.encode(encoder);
+    this._gpuDisplayStep = this.stepCount + 1;
+  }
+
   markCpuStateDirty(): void {
     this.gpuGeneration++;
     this.gpuUploadDirty = true;
@@ -2165,6 +2223,7 @@ export class GpuAvbdSolver {
       pass.setBindGroup(0, bg[1]); pass.dispatchWorkgroups(wgBodies); // velocity derivation
     }
     pass.end();
+    this.encodeDisplay(res, encoder, storage);
 
     const scheduleReadback = this.gpuReadback === null;
     if (scheduleReadback) {
@@ -2295,6 +2354,7 @@ export class GpuAvbdSolver {
   }
 
   private releaseGpuResources(res: GpuAvbdResources): void {
+    this.destroyDisplay();
     if (res.storage) destroyStorage(res.storage);
     res.storage = null;
     res.paramsBuf?.destroy?.();

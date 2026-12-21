@@ -4709,6 +4709,7 @@ export class Renderer {
         !mat ||
         item.onBeforeRender ||
         item.onAfterRender ||
+        item.gpuStreams ||
         item.morphTargets?.length ||
         item.instanceAttributes?.length ||
         item.inheritedClipping?.length ||
@@ -4930,6 +4931,7 @@ export class Renderer {
         !mat ||
         item.onBeforeRender ||
         item.onAfterRender ||
+        item.gpuStreams ||
         item.morphTargets?.length ||
         item.instanceAttributes?.length ||
         item.inheritedClipping?.length ||

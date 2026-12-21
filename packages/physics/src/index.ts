@@ -123,6 +123,7 @@ export type { PbfBounds, PbfFluidMode, PbfFluidOptions, PbfSphereObstacle, PbfSt
 export * from "./gpu/NeuralDeformables.js";
 export * from "./gpu/MlsMpmContinuum.js";
 export * from "./gpu/GpuAvbdSolver.js";
+export * from "./gpu/GpuDisplay.js";
 export * from "./destruction/VoxelAvbdDestruction.js";
 export * from "./destruction/VoronoiShatter.js";
 export * from "./destruction/XpbdRopePhysics.js";

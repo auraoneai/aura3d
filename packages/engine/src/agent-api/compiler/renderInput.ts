@@ -580,6 +580,15 @@ function prd01InstanceTransforms(transforms: readonly AuraTransformSpec[], node:
   return result;
 }
 
+const PHYSICS_GPU_STREAMS = Symbol.for("aura3d.physicsFx.gpuStreams");
+
+/** `RenderItem.gpuStreams` published on a runtime handle by a WebGPU physics-FX driver (read by symbol: no solver import). */
+function primitiveGpuStreams(handle: unknown): { readonly gpuStreams?: RenderItem["gpuStreams"] } {
+  if (!handle || typeof handle !== "object") return {};
+  const streams = (handle as Record<symbol, RenderItem["gpuStreams"] | undefined>)[PHYSICS_GPU_STREAMS];
+  return streams ? { gpuStreams: streams } : {};
+}
+
 type DenseInstanceNode = AuraPrimitiveNode & { readonly instanceMatrices?: Float32Array; readonly instanceRgba?: Float32Array };
 
 function denseInstanceMatrices(node: AuraPrimitiveNode): Float32Array | undefined {
@@ -1333,6 +1342,8 @@ function createProductionRuntimeRendererInputOwned(
         ? { cubeCameraEnvMap: currentState.node.material.envMap.cubeCamera }
         : {}),
       ...(currentState.node.instanceAttributes ? { instanceAttributes: currentState.node.instanceAttributes } : {}),
+      // Physics FX on WebGPU: GPU-resident vertex / instance buffers the solver wrote this frame (RenderItem.gpuStreams).
+      ...primitiveGpuStreams(primitiveHandle),
       ...(denseMatrices && currentState.node.instances
         ? (() => {
             const dense = prd01DenseInstanceColors(currentState.node, denseMatrices.length / 16, cache);

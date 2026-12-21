@@ -1843,6 +1843,8 @@ export class WebGPUDevice implements RenderDevice {
   private readonly activeBufferDisposals = new Set<WebGPURenderBuffer>();
   private readonly ownedBuffers = new WeakSet<WebGPURenderBuffer>();
   private readonly nativeExposedBuffers = new WeakSet<WebGPURenderBuffer>();
+  /** `borrowNativeVertexBuffer` wrappers by producer buffer. */
+  readonly #borrowedVertexBuffers = new WeakMap<object, { readonly buffer: WebGPURenderBuffer; readonly generation: number }>();
   // The budget includes cached and fence-retired conversions until destruction.
   private readonly vertexConversions = new Map<WebGPURenderBuffer, Map<string, { readonly handle: WebGPUBufferLike; readonly count: number; readonly size: number; readonly plan: NativeVertexConversionPlan; dirty?: [number, number] }>>();
   private vertexConversionBytes = 0;
@@ -2730,6 +2732,36 @@ export class WebGPUDevice implements RenderDevice {
     owned.shadowValid = false;
     owned.writeRevision += 1;
     return handle;
+  }
+
+  /**
+   * Borrow a producer-owned native vertex `GPUBuffer` (a compute simulation's output on this device) as a
+   * RenderBuffer that draws can bind as a vertex or instance stream (`RenderItem.gpuStreams`). The device never
+   * writes, maps or destroys it: `dispose()` on the wrapper only ends the borrow. The wrapper is cached per native
+   * buffer and device generation; it has no valid CPU shadow, so CPU-replay fast paths skip it.
+   * Throws `WEBGPU_BORROWED_VERTEX_BUFFER_INVALID` for a size or usage the draw cannot read.
+   */
+  borrowNativeVertexBuffer(native: object, byteLength: number): RenderBuffer {
+    this.assertAlive();
+    const handle = native as WebGPUBufferLike & { readonly size?: unknown; readonly usage?: unknown };
+    if (!handle || typeof handle !== "object" || !Number.isSafeInteger(byteLength) || byteLength <= 0 || byteLength % 4 !== 0
+      || (typeof handle.size === "number" && handle.size < byteLength)
+      || (typeof handle.usage === "number" && (handle.usage & BUFFER_USAGE.VERTEX) === 0)) {
+      throw new RenderDeviceError("A borrowed vertex buffer needs VERTEX usage and at least byteLength bytes", "WEBGPU_BORROWED_VERTEX_BUFFER_INVALID", { byteLength });
+    }
+    const cached = this.#borrowedVertexBuffers.get(native);
+    if (cached && !cached.buffer.disposed && cached.generation === this.generation && cached.buffer.byteLength === byteLength) return cached.buffer;
+    if (cached && !cached.buffer.disposed) cached.buffer.dispose();
+    const release = this.resourceInterop.borrowSampled(native);
+    const buffer = new WebGPURenderBuffer(this.nextId++, "vertex", byteLength, byteLength, handle, () => release(), (retired) => {
+      this.buffers.delete(retired);
+    });
+    buffer.shadowValid = false;
+    this.nativeExposedBuffers.add(buffer);
+    this.ownedBuffers.add(buffer);
+    this.buffers.add(buffer);
+    this.#borrowedVertexBuffers.set(native, { buffer, generation: this.generation });
+    return buffer;
   }
 
   /** Validate the numeric metadata required by native storage/compute APIs. */

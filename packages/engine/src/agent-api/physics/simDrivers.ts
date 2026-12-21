@@ -21,6 +21,54 @@ import type { AuraRuntimeNodeHandle, AuraVec3 } from "../nodes/types.js";
 /** Global key the app core reads on mounted nodes; the value is an {@link AuraSimDriver}. */
 export const AURA_SIM_DRIVER: unique symbol = Symbol.for("aura3d.physicsFx.simDriver") as never;
 
+/**
+ * Global key on a runtime node handle whose value is the `RenderItem.gpuStreams` the compiler attaches to that node's
+ * draw: GPU-resident vertex / instance buffers a WebGPU solver wrote in the current frame. The compiler only reads
+ * the symbol, so no solver code is on its path.
+ */
+export const AURA_GPU_STREAMS: unique symbol = Symbol.for("aura3d.physicsFx.gpuStreams") as never;
+
+/** A display buffer a WebGPU solver writes (`GpuDisplayBuffer` from `@aura3d/physics`). */
+export interface AuraSimGpuBuffer { readonly native: object; readonly byteLength: number; readonly producer: object }
+
+/** What a driver stores under {@link AURA_GPU_STREAMS}; mirrors `RenderItemGpuStreams` plus MPM's draw count. */
+export interface AuraSimGpuStreams {
+  readonly vertex?: AuraSimGpuBuffer;
+  readonly instanceMatrices?: AuraSimGpuBuffer;
+  readonly instanceColors?: AuraSimGpuBuffer;
+  /** Live instance count (MPM particles drawn as instanced spheres). */
+  readonly instanceCount?: number;
+  readonly onBind?: () => void;
+}
+
+/** Set (or clear with `undefined`) the GPU streams of a node handle. */
+export function setHandleGpuStreams(handle: AuraRuntimeNodeHandle | undefined, streams: AuraSimGpuStreams | undefined): void {
+  if (!handle) return;
+  const record = handle as unknown as Record<symbol, unknown>;
+  if (streams) record[AURA_GPU_STREAMS] = streams;
+  else if (record[AURA_GPU_STREAMS] !== undefined) delete record[AURA_GPU_STREAMS];
+}
+
+/** Read the GPU streams of a node handle. */
+export function handleGpuStreams(handle: unknown): AuraSimGpuStreams | undefined {
+  return handle && typeof handle === "object" ? (handle as Record<symbol, AuraSimGpuStreams | undefined>)[AURA_GPU_STREAMS] : undefined;
+}
+
+/**
+ * Same-frame display evidence of one driver. `solvedStep` / `solvedFrame` are the solver step and app frame of the
+ * latest solve; `renderedStep` / `renderedFrame` are the solver step whose data the renderer bound and the app frame it
+ * bound it in. On WebGPU with GPU display both pairs are equal every frame (no lag); `mode` says which path drew.
+ */
+export interface AuraSimDisplayStats {
+  mode: "gpu" | "cpu";
+  solvedStep: number;
+  solvedFrame: number;
+  renderedStep: number;
+  renderedFrame: number;
+  /** Renderer binds of the GPU streams (forward draws). */
+  binds: number;
+}
+
 /** The slice of the app's physics world a driver collides against. */
 export interface AuraSimColliderWorld {
   colliders(): readonly Collider[];
@@ -262,6 +310,8 @@ export interface GpuSolverLike {
   detachWebGpuDevice?(): void;
   markCpuStateDirty?(): void;
   setSolverBudget?(budget: never): void;
+  /** Step whose result the solver's GPU display buffers hold (`-1` when none). */
+  readonly gpuDisplayStep?: number;
 }
 
 /**
@@ -277,6 +327,10 @@ export class GpuSolverBinding {
   private lastLanded = -1;
   /** "webgpu" while the solver runs on the GPU, otherwise "cpu". */
   get mode(): "webgpu" | "cpu" { return this.solver.backend; }
+  /** Readbacks landed so far (0 on the CPU path). */
+  get landed(): number { return this.solver.gpuReadbacksLanded ?? 0; }
+  /** Step held by the solver's GPU display buffers, `-1` when it has none. */
+  get displayStep(): number { return this.solver.backend === "webgpu" ? this.solver.gpuDisplayStep ?? -1 : -1; }
 
   constructor(
     private readonly solver: GpuSolverLike,
@@ -356,6 +410,39 @@ export abstract class SimDriverBase<TStats> implements AuraSimDriver {
   published = 0;
   /** Set by GPU-backed drivers. */
   protected gpu: GpuSolverBinding | undefined;
+  /** Same-frame display evidence (see {@link AuraSimDisplayStats}). */
+  readonly display: AuraSimDisplayStats = { mode: "cpu", solvedStep: -1, solvedFrame: -1, renderedStep: -1, renderedFrame: -1, binds: 0 };
+  /** App-loop frames seen by this driver. */
+  protected frameIndex = 0;
+  private lastCpuPublishLanded = -1;
+  /** Stable bind hook for GPU streams: records which solver step the renderer drew in which frame. */
+  protected readonly onGpuBind = (): void => {
+    this.display.renderedStep = this.gpu?.displayStep ?? -1;
+    this.display.renderedFrame = this.frameIndex;
+    this.display.binds += 1;
+  };
+
+  private recordSolve(stats: TStats): void {
+    const step = (stats as { readonly step?: unknown } | undefined)?.step;
+    if (typeof step === "number") this.display.solvedStep = step;
+    this.display.solvedFrame = this.frameIndex;
+  }
+
+  /** CPU-side publish (for queries) on a GPU-displayed sim: only when a readback landed since the last one. */
+  protected cpuPublishDue(): boolean {
+    const landed = this.gpu?.landed ?? 0;
+    if (landed === this.lastCpuPublishLanded) return false;
+    this.lastCpuPublishLanded = landed;
+    return true;
+  }
+
+  /** Mark a CPU-path publish: the drawn data is the step just solved. */
+  protected recordCpuDisplay(): void {
+    this.display.mode = "cpu";
+    this.display.renderedStep = this.display.solvedStep;
+    this.display.renderedFrame = this.frameIndex;
+    this.lastCpuPublishLanded = -1;
+  }
 
   constructor(options: AuraSimDriveOptions | undefined, defaultParticleMass: number) {
     this.autoStep = options?.autoStep !== false;
@@ -382,20 +469,23 @@ export abstract class SimDriverBase<TStats> implements AuraSimDriver {
   manualStep(dt: number): TStats {
     this.manualSinceFrame = true;
     const stats = this.advance(dt);
+    this.recordSolve(stats);
     this.collideGated(this.lastWorld, this.lastTransform, dt);
     this.dirty = true;
     return stats;
   }
 
   frame(context: AuraSimFrameContext): void {
+    this.frameIndex += 1;
     this.lastWorld = context.world;
     this.lastTransform = handleTransform(context.handle);
     this.prepare(context);
     if (this.autoStep && !this.manualSinceFrame && context.dt > 0) {
-      this.advance(context.dt);
+      this.recordSolve(this.advance(context.dt));
       this.collideGated(context.world, this.lastTransform, context.dt);
       this.dirty = true;
     }
+    if (this.manualSinceFrame) this.display.solvedFrame = this.frameIndex;
     this.manualSinceFrame = false;
     if (!this.dirty) return;
     try {
@@ -426,6 +516,8 @@ export interface ParticleSolverLike<TStats> {
   readonly velocities: Float32Array;
   readonly count: number;
   step(dt: number): TStats;
+  /** WebGPU solvers with same-frame display (MLS-MPM): per-particle instance matrices and colours of the latest step. */
+  gpuDisplayBuffers?(): { readonly matrices: AuraSimGpuBuffer; readonly colors: AuraSimGpuBuffer; readonly count: number } | undefined;
 }
 
 export interface ParticleLook {
@@ -455,6 +547,16 @@ export class ParticleSimDriver<TStats> extends SimDriverBase<TStats> {
   }
 
   protected publish(handle: AuraRuntimeNodeHandle): void {
+    // WebGPU same-frame display: the points node draws the solver's packed instance buffers (unit spheres scaled to the
+    // particle size) directly; the CPU stream is not written, so no readback reaches the screen.
+    const gpu = this.gpu?.mode === "webgpu" ? this.solver.gpuDisplayBuffers?.() : undefined;
+    if (gpu) {
+      setHandleGpuStreams(handle, { instanceMatrices: gpu.matrices, instanceColors: gpu.colors, instanceCount: gpu.count, onBind: this.onGpuBind });
+      this.display.mode = "gpu";
+      return;
+    }
+    setHandleGpuStreams(handle, undefined);
+    this.recordCpuDisplay();
     const stream = pointStreamOf(handle);
     const count = Math.min(this.solver.count, stream.capacity);
     if (count === 0) { stream.setDrawCount(0); return; }
@@ -514,8 +616,27 @@ export abstract class MeshSimDriver<TStats> extends SimDriverBase<TStats> {
   attributePublishes = 0;
 
   protected abstract meshFrame(): MeshFrame;
+  /** WebGPU same-frame display: the interleaved vertex buffer of the latest GPU step, when the solver packs one. */
+  protected gpuVertexStream(): AuraSimGpuBuffer | undefined { return undefined; }
+  private gpuVertexRecord: { readonly buffer: AuraSimGpuBuffer; readonly streams: AuraSimGpuStreams } | undefined;
 
   protected publish(handle: AuraRuntimeNodeHandle): void {
+    const vertex = this.gpu?.mode === "webgpu" ? this.gpuVertexStream() : undefined;
+    if (vertex) {
+      // The draw binds the solver's vertex buffer (solved this frame); the CPU geometry follows landed readbacks only, for
+      // bounds, queries and topology (tears republish indices with setGeometry).
+      if (this.gpuVertexRecord?.buffer !== vertex) this.gpuVertexRecord = { buffer: vertex, streams: { vertex, onBind: this.onGpuBind } };
+      setHandleGpuStreams(handle, this.gpuVertexRecord.streams);
+      this.display.mode = "gpu";
+      if (this.cpuPublishDue()) this.publishCpuMesh(handle);
+      return;
+    }
+    setHandleGpuStreams(handle, undefined);
+    this.recordCpuDisplay();
+    this.publishCpuMesh(handle);
+  }
+
+  private publishCpuMesh(handle: AuraRuntimeNodeHandle): void {
     const mesh = this.meshFrame();
     const vertexCount = mesh.positions.length / 3;
     const sameTopology = vertexCount === this.publishedVertexCount && mesh.indices === this.publishedIndices && mesh.indices.length === this.publishedIndexLength;
@@ -635,6 +756,7 @@ export class FragmentSimDriver<TStats> extends SimDriverBase<TStats> {
   }
 
   protected publish(handle: AuraRuntimeNodeHandle, _context: AuraSimFrameContext): void {
+    this.recordCpuDisplay();
     const bodies = this.solver.bodies;
     for (let i = 0; i < bodies.length; i++) writeFragmentMatrix(bodies[i]!, this.matrices, i * 16);
     const h = handle as AuraRuntimeNodeHandle & { setInstanceMatrices?(matrices: Float32Array, count: number): unknown };

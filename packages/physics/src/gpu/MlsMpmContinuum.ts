@@ -18,6 +18,7 @@ import type {
   WebGpuComputeBufferLike,
   WebGpuComputeDeviceLike
 } from "./NeuralDeformables.js";
+import { GpuMpmDisplay, type GpuDisplayBuffer, type GpuMpmDisplayLook } from "./GpuDisplay.js";
 
 export type MpmVec3 = readonly [number, number, number];
 export type MlsMpmMaterialPreset = "snow" | "sand" | "jelly" | "ink" | "mud";
@@ -978,6 +979,7 @@ function assertFiniteMpmVec3(v: MpmVec3, label: string): [number, number, number
  * `maxParticles` (the CPU cap) particles. After `attachWebGpuDevice()` succeeds, `step()` runs the same
  * model on the GPU (`MLS_MPM_WGSL`) for up to `requestedParticles` particles and reads positions and
  * velocities back asynchronously, so `positions` / `velocities` lag the GPU by at least one frame.
+ * Rendering does not have to lag: `enableGpuDisplay` packs same-frame instance buffers on the GPU.
  * Particle SoA arrays and grid arrays are pre-allocated (grown once at attach to GPU capacity), so steady
  * steps allocate nothing on either path.
  */
@@ -1039,6 +1041,10 @@ export class MlsMpmSolver {
   private gpu: MlsMpmGpuResources | null = null;
   private _gpuFallbackReason: string | undefined = undefined;
   private _gpuReadbacksLanded = 0;
+  private displayLook: GpuMpmDisplayLook | null = null;
+  private display: { readonly res: MlsMpmGpuResources; readonly pack: GpuMpmDisplay } | null = null;
+  private _gpuDisplayStep = -1;
+  private _gpuDisplayCount = 0;
   /** Bumped by every CPU-side state edit; a readback started under an older generation is discarded. */
   private gpuGeneration = 0;
   /** Particle index range `[gpuDirtyLo, gpuDirtyHi)` whose CPU state must be uploaded before the next dispatch. */
@@ -1666,6 +1672,7 @@ export class MlsMpmSolver {
    * no device is attached.
    */
   detachWebGpuDevice(): void {
+    this.destroyDisplay();
     const res = this.gpu;
     this.gpu = null;
     this.gpuReadback = null;
@@ -1840,6 +1847,15 @@ export class MlsMpmSolver {
       pass.setPipeline(pG2p); pass.setBindGroup(0, res.bindGroup); pass.dispatchWorkgroups(wgParticles);
     }
     pass.end();
+    if (this.displayLook) {
+      if (!this.display || this.display.res !== res) {
+        this.destroyDisplay();
+        this.display = { res, pack: new GpuMpmDisplay(device, res.posMassBuf, res.velJpBuf, res.capacity, this.displayLook) };
+      }
+      this.display.pack.encode(encoder, n);
+      this._gpuDisplayStep = this.stepCount + 1;
+      this._gpuDisplayCount = n;
+    }
 
     const scheduleReadback = this.gpuReadback === null;
     if (scheduleReadback) {
@@ -1855,6 +1871,48 @@ export class MlsMpmSolver {
     if (watch) this.watchGpuErrorScope(res, "step dispatch");
     // Past this point nothing may throw: the error scope has been popped.
     if (scheduleReadback) this.startGpuReadback(res, n);
+  }
+
+  /**
+   * Same-frame GPU display. While the solver runs on WebGPU, every `step()` appends a pack pass to its submit that
+   * writes, for each live particle, a `T * S(look.diameter)` instance matrix (an instanced unit sphere draws it) and a
+   * linear RGBA colour ramped from `look.base` to `look.fast` by speed / `look.foamSpeed`, into
+   * `gpuDisplayBuffers()` (usage `VERTEX | STORAGE`, one slot per particle of the GPU capacity). A renderer on the
+   * same device binds them directly and draws the state solved that frame. Returns `false` when no WebGPU device is
+   * attached; the request is kept and applied when one is. The buffers are destroyed on detach.
+   */
+  enableGpuDisplay(look: GpuMpmDisplayLook): boolean {
+    if (!(look.diameter > 0) || !Number.isFinite(look.diameter) || !(look.foamSpeed > 0)) throw new RangeError("MlsMpmSolver.enableGpuDisplay: diameter and foamSpeed must be positive.");
+    this.displayLook = { ...look, base: [...look.base] as [number, number, number], fast: [...look.fast] as [number, number, number] };
+    this.destroyDisplay();
+    return this.gpu !== null;
+  }
+
+  /** Stop writing display buffers and destroy them. */
+  disableGpuDisplay(): void {
+    this.displayLook = null;
+    this.destroyDisplay();
+  }
+
+  /**
+   * Instance matrices / colours written by the latest GPU step and the particle count they hold, or `undefined` on
+   * the CPU path, before the first packed GPU step, or without `enableGpuDisplay`.
+   */
+  gpuDisplayBuffers(): { readonly matrices: GpuDisplayBuffer; readonly colors: GpuDisplayBuffer; readonly count: number } | undefined {
+    const display = this.gpu && this.display?.res === this.gpu ? this.display : null;
+    return display && this._gpuDisplayStep >= 0 ? { matrices: display.pack.matrices, colors: display.pack.colors, count: this._gpuDisplayCount } : undefined;
+  }
+
+  /** `step` count whose result the display buffers hold (`-1` before the first packed GPU step). */
+  get gpuDisplayStep(): number {
+    return this.gpu && this.display ? this._gpuDisplayStep : -1;
+  }
+
+  private destroyDisplay(): void {
+    this.display?.pack.destroy();
+    this.display = null;
+    this._gpuDisplayStep = -1;
+    this._gpuDisplayCount = 0;
   }
 
   private startGpuReadback(res: MlsMpmGpuResources, n: number): void {

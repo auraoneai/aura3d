@@ -13,6 +13,8 @@
  *    contact safety + zero-readback two-way rigid impulse coupling.
  */
 
+import { GpuDeformableDisplay, type GpuDeformableDisplayLayout, type GpuDisplayBuffer } from "./GpuDisplay.js";
+
 export type DeformableVec3 = readonly [number, number, number];
 export type DeformableMode = "softbody" | "hairRods" | "tearingCloth";
 export type ClothWeavePreset = "silk" | "linen" | "denim";
@@ -1941,6 +1943,9 @@ export class NeuralDeformableSolver {
   private gpu: NdGpuResources | null = null;
   private _gpuFallbackReason: string | undefined = undefined;
   private _gpuReadbacksLanded = 0;
+  private displayLayout: GpuDeformableDisplayLayout | null = null;
+  private display: { readonly res: NdGpuResources; readonly pack: GpuDeformableDisplay } | null = null;
+  private _gpuDisplayStep = -1;
   /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
   private gpuGeneration = 0;
   /** CPU vertex/edge/rod state must be uploaded before the next GPU dispatch. */
@@ -2464,6 +2469,7 @@ export class NeuralDeformableSolver {
    * `gpuFallbackReason`. Safe to call when no device is attached.
    */
   detachWebGpuDevice(): void {
+    this.destroyDisplay();
     const res = this.gpu;
     this.gpu = null;
     if (res) this.releaseGpuResources(res);
@@ -2864,6 +2870,14 @@ export class NeuralDeformableSolver {
       pass.setPipeline(p.solve_constraints_and_sdf_contact); pass.setBindGroup(0, bg[sub]); pass.dispatchWorkgroups(wgVerts);
     }
     pass.end();
+    if (this.displayLayout) {
+      if (!this.display || this.display.res !== res) {
+        this.destroyDisplay();
+        this.display = { res, pack: new GpuDeformableDisplay(device, res.vertexBuf, vCount, this.uvs, this.displayLayout) };
+      }
+      this.display.pack.encode(encoder, this.indices);
+      this._gpuDisplayStep = this.stepCount + 1;
+    }
 
     const scheduleReadback = this.gpuReadback === null;
     if (scheduleReadback) {
@@ -2885,6 +2899,43 @@ export class NeuralDeformableSolver {
     if (watch) this.watchGpuErrorScope(res, "step dispatch");
     // Past this point nothing may throw: the error scope has been popped.
     if (scheduleReadback) this.startGpuReadback(res);
+  }
+
+  /**
+   * Same-frame GPU display. While the solver runs on WebGPU, every `step()` appends a pack pass to its submit that
+   * writes the custom-geometry vertex record of every vertex (position, area-weighted normal over the current
+   * triangles, uv when `layout.uvOffsetBytes` is set) into `gpuDisplayBuffers()` (usage `VERTEX | STORAGE`,
+   * `vertexCount * layout.strideBytes` bytes). A renderer on the same device binds it as the mesh's vertex stream and
+   * draws the vertices solved that frame. Topology (`indices`) changes from tears are picked up on the next step.
+   * Returns `false` when no WebGPU device is attached; the request is kept and applied when one is.
+   */
+  enableGpuDisplay(layout: GpuDeformableDisplayLayout): boolean {
+    this.displayLayout = { ...layout };
+    this.destroyDisplay();
+    return this.gpu !== null;
+  }
+
+  /** Stop writing the display buffer and destroy it. */
+  disableGpuDisplay(): void {
+    this.displayLayout = null;
+    this.destroyDisplay();
+  }
+
+  /** The vertex buffer written by the latest GPU step, or `undefined` on the CPU path / before the first packed step. */
+  gpuDisplayBuffers(): GpuDisplayBuffer | undefined {
+    const display = this.gpu && this.display?.res === this.gpu ? this.display : null;
+    return display && this._gpuDisplayStep >= 0 ? display.pack.vertices : undefined;
+  }
+
+  /** `step` count whose result the display buffer holds (`-1` before the first packed GPU step). */
+  get gpuDisplayStep(): number {
+    return this.gpu && this.display ? this._gpuDisplayStep : -1;
+  }
+
+  private destroyDisplay(): void {
+    this.display?.pack.destroy();
+    this.display = null;
+    this._gpuDisplayStep = -1;
   }
 
   private startGpuReadback(res: NdGpuResources): void {

@@ -4,7 +4,7 @@
  */
 
 import type { AvbdBodyState, AvbdMaterialPreset } from "@aura3d/physics/solverless";
-import { FragmentSimDriver, writeFragmentMatrix as writeFragmentMatrixImpl, type AuraSimDriveOptions, type AuraSimFrameContext, type GpuSolverBinding, type RigidFragmentLike } from "../physics/simDrivers.js";
+import { FragmentSimDriver, setHandleGpuStreams, writeFragmentMatrix as writeFragmentMatrixImpl, type AuraSimDriveOptions, type AuraSimFrameContext, type AuraSimGpuBuffer, type AuraSimGpuStreams, type GpuSolverBinding, type RigidFragmentLike } from "../physics/simDrivers.js";
 import { group } from "./groups.js";
 import { instancedPrimitive } from "./instances.js";
 import type { AuraGroupNode, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
@@ -18,15 +18,44 @@ export interface FragmentBatch { readonly material: AvbdMaterialPreset; readonly
  */
 export class AvbdFragmentDriver<TStats> extends FragmentSimDriver<TStats> {
   private readonly batchMatrices: Float32Array[];
-  constructor(kind: string, solver: { readonly bodies: readonly AvbdBodyState[]; step(dt: number): TStats }, readonly batches: readonly FragmentBatch[], options: AuraSimDriveOptions | undefined, gpu?: GpuSolverBinding) {
+  private readonly gpuStreamRecords: ({ readonly buffer: AuraSimGpuBuffer; readonly streams: AuraSimGpuStreams } | undefined)[] = [];
+  constructor(
+    kind: string,
+    solver: { readonly bodies: readonly AvbdBodyState[]; step(dt: number): TStats },
+    readonly batches: readonly FragmentBatch[],
+    options: AuraSimDriveOptions | undefined,
+    gpu?: GpuSolverBinding,
+    /** Per-batch instance-matrix buffers of the latest GPU step (`GpuAvbdSolver.gpuDisplayBuffers`). */
+    private readonly gpuDisplay?: () => readonly AuraSimGpuBuffer[] | undefined
+  ) {
     super(kind, solver, options, 2);
     this.batchMatrices = batches.map((batch) => new Float32Array(batch.bodyIndices.length * 16));
     this.gpu = gpu;
   }
   protected override publish(handle: AuraRuntimeNodeHandle, context: AuraSimFrameContext): void {
     void handle;
-    const bodies = this.solver.bodies;
     const nodes = context.nodes;
+    const gpu = this.gpu?.mode === "webgpu" ? this.gpuDisplay?.() : undefined;
+    if (gpu && gpu.length === this.batches.length) {
+      // WebGPU same-frame display: each batch draws its packed instance matrices; the CPU matrices follow landed
+      // readbacks only (bounds, picking and queries).
+      this.batches.forEach((batch, b) => {
+        const buffer = gpu[b]!;
+        let record = this.gpuStreamRecords[b];
+        if (record?.buffer !== buffer) record = this.gpuStreamRecords[b] = { buffer, streams: { instanceMatrices: buffer, onBind: this.onGpuBind } };
+        setHandleGpuStreams(nodes.get(batch.runtimeId), record.streams);
+      });
+      this.display.mode = "gpu";
+      if (this.cpuPublishDue()) this.publishCpu(nodes);
+      return;
+    }
+    for (const batch of this.batches) setHandleGpuStreams(nodes.get(batch.runtimeId), undefined);
+    this.recordCpuDisplay();
+    this.publishCpu(nodes);
+  }
+
+  private publishCpu(nodes: AuraSimFrameContext["nodes"]): void {
+    const bodies = this.solver.bodies;
     this.batches.forEach((batch, b) => {
       const matrices = this.batchMatrices[b]!;
       batch.bodyIndices.forEach((index, slot) => writeFragmentMatrixLocal(bodies[index]!, matrices, slot * 16));
