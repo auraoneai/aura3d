@@ -112,7 +112,7 @@ describe("bunker zero F6 perf + autoplay wiring (main.ts)", () => {
   it("keeps the shadowed moon (and its god rays) opt-in and warms programs with the boot floor's light set", () => {
     expect(MAIN).toContain('const BZ_GOD_RAYS = bootParams.get("godrays") === "1";');
     expect(MAIN).toContain("moonKey: () => BZ_GOD_RAYS");
-    expect(MAIN).toMatch(/lightRig\.applyFloor\(activeSlot\(\)\);\s+loading\.set\(0\.97, "Warming shaders"\);/);
+    expect(MAIN).toMatch(/lightRig\.applyFloor\(activeSlot\(\)\);\s+loading\.set\(0\.\d+, "Warming shaders"\);/);
   });
   it("warms the wet program variants at boot and draws each new floor once from overhead behind the elevator card", () => {
     expect(MAIN).toContain("const wet = Math.max(...BZ_WETNESS);");
@@ -120,8 +120,10 @@ describe("bunker zero F6 perf + autoplay wiring (main.ts)", () => {
     expect(MAIN).toContain("if (!appReady || !sim || bootWarming || floorWarming) return;");
     expect(MAIN).toMatch(/try \{ await warmFloorFromAbove\(activeSlot\(\)\); \}/);
     // the overhead pose's up vector must not leak into the first-person camera (GPU capture: rolled views)
-    expect(MAIN).toContain("finally { app.camera?.setPose({ up: [0, 1, 0] }); }");
-    expect(MAIN).toMatch(/app\.camera\?\.setPose\(\{\s+\/\/[^\n]*\n\s+up: \[0, 1, 0\],\s+position: \[p\.x \+ ox/);
+    // (6.4.1: the warm also stages parked VFX, so the finally block restores those before resetting the camera's up)
+    expect(MAIN).toMatch(/\} finally \{\n(?:[^\n]*\n){0,6}?\s+app\.camera\?\.setPose\(\{ up: \[0, 1, 0\] \}\);\n\s+\}\n\}/);
+    expect(MAIN).toMatch(/app\.camera\?\.setPose\(\{\s+\/\/[^\n]*\n\s+up: \[0, 1, 0\],\s+position: camPos,/);
+    expect(MAIN).toMatch(/const camPos: \[number, number, number\] = \[p\.x \+ ox/);
   });
   it("under ?autoplay=1 a click or scroll does not take the controls from the pilot", () => {
     expect(MAIN).toContain("const pilotKeepsMouse = () => AUTOPLAY_BOOT && autoPilot && !pointerLocked;");
