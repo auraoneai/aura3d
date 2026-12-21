@@ -14,8 +14,8 @@ import {
 } from "../../../packages/physics/src/gpu/NeuralDeformables.js";
 
 const MAP_READ = 0x0001;
-const SLOT_STRIDE = 256;
-const PARAMS_BYTES = 160;
+const SLOT_STRIDE = 1024;
+const PARAMS_BYTES = 160 + 48 * 16;
 const VERTEX_FLOATS = 16;
 const EDGE_WORDS = 16;
 
@@ -415,7 +415,7 @@ describe("NeuralDeformableSolver — WebGPU path", () => {
       expect(p.layout).not.toBe("auto");
       expect(p.layout).toBeTruthy();
     }
-    // Every bind group binds every layout entry; binding 0 is a 256-aligned 160-byte slot.
+    // Every bind group binds every layout entry; binding 0 is a 256-aligned uniform slot.
     for (const bg of mock.bindGroups) {
       expect(bg.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
       const params = bg.entries[0]!.resource;

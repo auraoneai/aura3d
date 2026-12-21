@@ -16,6 +16,9 @@
 import { GpuDeformableDisplay, type GpuDeformableDisplayLayout, type GpuDisplayBuffer } from "./GpuDisplay.js";
 
 export type DeformableVec3 = readonly [number, number, number];
+/** vec4 words the uniform block holds for analytic world colliders (3 each, 16 colliders). */
+const ND_WORLD_COLLIDER_VEC4S = 48;
+
 export type DeformableMode = "softbody" | "hairRods" | "tearingCloth";
 export type ClothWeavePreset = "silk" | "linen" | "denim";
 export type SdfResolution = 32 | 64;
@@ -995,7 +998,7 @@ struct DeformableParams {
   colliderCount: u32,
   strandCount: u32,
   stepIndex: u32,
-  _pad0: u32,
+  worldColliderCount: u32,
   tetSection: u32,
   strandSection: u32,
   rodRestSection: u32,
@@ -1004,6 +1007,8 @@ struct DeformableParams {
   _pad2: u32,
   _pad3: u32,
   _pad4: u32,
+  // 3 per collider: (centre, shape: 0 sphere, 1 box, 2 capsule), rotation, dimensions
+  worldColliders: array<vec4<f32>, ${ND_WORLD_COLLIDER_VEC4S}>,
 };
 
 struct VertexState {
@@ -1516,6 +1521,35 @@ fn sdf_normal(col: SdfCollider, p: vec3<f32>) -> vec3<f32> {
 
 /* ------------- Ground + SDF contact, two-way coupling, velocity derivation, commit ------------- */
 
+fn rotate_by(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+  let t = 2.0 * cross(q.xyz, v);
+  return v + q.w * t + cross(q.xyz, t);
+}
+
+/// Outward normal (xyz, collider space) and signed distance (w) of point p in the collider's own frame.
+fn world_collider_distance(shape: u32, dims: vec3<f32>, p: vec3<f32>) -> vec4<f32> {
+  if (shape == 1u) {
+    let q = abs(p) - dims;
+    let s = select(vec3<f32>(-1.0), vec3<f32>(1.0), p >= vec3<f32>(0.0));
+    let outside = max(q, vec3<f32>(0.0));
+    let d = length(outside);
+    if (d > 1e-7) {
+      return vec4<f32>(s * outside / d, d);
+    }
+    if (q.x >= q.y && q.x >= q.z) { return vec4<f32>(s.x, 0.0, 0.0, q.x); }
+    if (q.y >= q.z) { return vec4<f32>(0.0, s.y, 0.0, q.y); }
+    return vec4<f32>(0.0, 0.0, s.z, q.z);
+  }
+  var axis = vec3<f32>(0.0);
+  if (shape == 2u) {
+    axis.y = clamp(p.y, -dims.y, dims.y);
+  }
+  let r = p - axis;
+  let len = length(r);
+  let n = select(vec3<f32>(0.0, 1.0, 0.0), r / max(len, 1e-7), len > 1e-7);
+  return vec4<f32>(n, len - dims.x);
+}
+
 fn solve_contact(i: u32) {
   if (i >= params.vertexCount) {
     return;
@@ -1549,6 +1583,16 @@ fn solve_contact(i: u32) {
       let j = -n * (mass * pen * params.invDt);
       lin = vec4<f32>(lin.xyz + j, lin.w + 1.0);
       ang = vec4<f32>(ang.xyz + cross(p - col.center, j), 0.0);
+    }
+  }
+
+  for (var c: u32 = 0u; c < params.worldColliderCount; c = c + 1u) {
+    let centre = params.worldColliders[3u * c];
+    let q = params.worldColliders[3u * c + 1u];
+    let hit = world_collider_distance(u32(centre.w), params.worldColliders[3u * c + 2u].xyz, rotate_by(vec4<f32>(-q.xyz, q.w), p - centre.xyz));
+    if (hit.w < params.contactMargin) {
+      p = p + rotate_by(q, hit.xyz) * (params.contactMargin - hit.w);
+      lin.w = lin.w + 1.0;
     }
   }
 
@@ -1614,6 +1658,19 @@ export interface DeformableMeshInput {
 }
 
 const AIR_DENSITY_KG_M3 = 1.2;
+
+/** Most analytic colliders `NeuralDeformableSolver.setWorldColliders` accepts. */
+export const ND_MAX_WORLD_COLLIDERS = 16;
+
+/** A sphere, box or capsule (local Y axis) in the solver's space; see `NeuralDeformableSolver.setWorldColliders`. */
+export interface DeformableWorldCollider {
+  readonly shape: "sphere" | "box" | "capsule";
+  readonly position: DeformableVec3;
+  /** Quaternion xyzw. */
+  readonly rotation: readonly [number, number, number, number];
+  /** sphere: radius; box: half extents; capsule: radius, half height. */
+  readonly dimensions: DeformableVec3;
+}
 
 interface WeldedMesh {
   readonly positions: Float32Array;
@@ -1754,9 +1811,9 @@ function normalizeQuatSlice(arr: Float32Array, off: number): void {
 /* ------------------------- WebGPU path: layout constants & helpers ------------------------- */
 
 /** Bytes of one `DeformableParams` uniform block (see `NEURAL_DEFORMABLE_WGSL`). */
-const ND_PARAMS_BYTES = 160;
+const ND_PARAMS_BYTES = 160 + ND_WORLD_COLLIDER_VEC4S * 16;
 /** Uniform slot stride; 256 is the WebGPU default `minUniformBufferOffsetAlignment`. */
-const ND_PARAMS_SLOT_STRIDE = 256;
+const ND_PARAMS_SLOT_STRIDE = 1024;
 const ND_VERTEX_FLOATS = 16;
 const ND_EDGE_WORDS = 16;
 const ND_TET_WORDS = 16;
@@ -1967,6 +2024,7 @@ export class NeuralDeformableSolver {
   private display: { readonly res: NdGpuResources; readonly pack: GpuDeformableDisplay } | null = null;
   private _gpuDisplayStep = -1;
   /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
+  private worldColliders: readonly DeformableWorldCollider[] = [];
   private gpuGeneration = 0;
   /** CPU vertex/edge/rod state must be uploaded before the next GPU dispatch. */
   private gpuUploadDirty = true;
@@ -2287,6 +2345,15 @@ export class NeuralDeformableSolver {
    */
   get gpuFallbackReason(): string | undefined {
     return this._gpuFallbackReason;
+  }
+
+  /**
+   * Analytic colliders every WebGPU substep pushes the vertices out of, in the solver's space (at most
+   * `ND_MAX_WORLD_COLLIDERS`). They may move every frame. The CPU path ignores them: its caller edits the vertices.
+   */
+  setWorldColliders(colliders: readonly DeformableWorldCollider[]): void {
+    if (colliders.length > ND_MAX_WORLD_COLLIDERS) throw new RangeError(`NeuralDeformableSolver.setWorldColliders takes at most ${ND_MAX_WORLD_COLLIDERS} colliders, received ${colliders.length}.`);
+    this.worldColliders = colliders;
   }
 
   /** Current solver budget (`substeps` per `step()`, multigrid `vCycles` per substep); see `setSolverBudget`. */
@@ -2837,12 +2904,18 @@ export class NeuralDeformableSolver {
       u32[o + 28] = layout.colliderCount;
       u32[o + 29] = this.strands.length;
       u32[o + 30] = this.stepCount + 1;
-      u32[o + 31] = 0;
+      u32[o + 31] = this.worldColliders.length;
       u32[o + 32] = layout.tetSection;
       u32[o + 33] = layout.strandSection;
       u32[o + 34] = layout.rodRestSection;
       u32[o + 35] = layout.colliderSection;
       for (let k = 36; k < ND_PARAMS_BYTES / 4; k++) u32[o + k] = 0;
+      this.worldColliders.forEach((collider, c) => {
+        const at = o + 40 + c * 12;
+        f32.set(collider.position, at); f32[at + 3] = collider.shape === "sphere" ? 0 : collider.shape === "box" ? 1 : 2;
+        f32.set(collider.rotation, at + 4);
+        f32.set(collider.dimensions, at + 8);
+      });
     };
 
     // Slot map: [0, substeps) per-substep (predict phase 0 / contact phase 0, carries the substep

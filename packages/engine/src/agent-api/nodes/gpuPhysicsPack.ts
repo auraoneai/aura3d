@@ -21,6 +21,7 @@ import {
   MLS_MPM_WGSL,
   MlsMpmSolver,
   NEURAL_DEFORMABLE_WGSL,
+  ND_MAX_WORLD_COLLIDERS,
   NeuralDeformableSolver,
   SDF_RESOLUTIONS,
   bakeMeshToSdf3D,
@@ -55,6 +56,7 @@ import {
   GpuSolverBinding,
   MeshSimDriver,
   ParticleSimDriver,
+  analyticColliders,
   attachSimDriver,
   collidePointSet,
   defaultSimRuntimeId,
@@ -215,7 +217,18 @@ class DeformableSimDriver extends MeshSimDriver<NeuralDeformableStepStats> {
     solver.enableGpuDisplay(hasUv ? { strideBytes: 32, uvOffsetBytes: 24 } : { strideBytes: 24 });
     this.seedPublished(this.meshFrame());
   }
-  protected advance(dt: number): NeuralDeformableStepStats { return this.solver.step(dt); }
+  /** Spheres, boxes and capsules collide inside the compute step: a CPU edit lands two or three frames late, long enough to cut through. */
+  protected override gpuCollides(world: AuraSimColliderWorld | undefined, transform: SimTransform): boolean {
+    return this.solverColliders(world, transform) !== undefined;
+  }
+  private solverColliders(world: AuraSimColliderWorld | undefined, transform: SimTransform) {
+    if (!this.coupling.collide) return [];
+    return this.coupling.twoWay ? undefined : analyticColliders(world, transform, ND_MAX_WORLD_COLLIDERS);
+  }
+  protected advance(dt: number): NeuralDeformableStepStats {
+    if (this.solver.backend === "webgpu") this.solver.setWorldColliders(this.solverColliders(this.lastWorld, this.lastTransform) ?? []);
+    return this.solver.step(dt);
+  }
   protected collide(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): AuraSimCollisionStats {
     const sv = this.solver;
     const stats = collidePointSet({ positions: sv.positions, velocities: sv.velocities, inverseMass: sv.invMasses, count: sv.vertexCount, radius: 0.01 }, world, transform, this.coupling, dt);

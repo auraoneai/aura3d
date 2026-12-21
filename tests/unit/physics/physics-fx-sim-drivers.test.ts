@@ -5,6 +5,7 @@ import { Collider, RigidBody, Shape } from "@aura3d/physics/solverless";
 import {
   AURA_SIM_DRIVER,
   GpuSolverBinding,
+  analyticColliders,
   collideFragments,
   collidePointSet,
   resolveCoupling,
@@ -440,5 +441,24 @@ describe("app loop integration (headless createAuraApp)", () => {
     app.step(1 / 60);
     expect(app.diagnostics().warnings.filter((w) => /PHYSICS_FX/.test(w))).toEqual([]);
     app.dispose();
+  });
+});
+
+describe("analytic colliders for GPU contact", () => {
+  it("moves spheres, boxes and capsules into the sim's space and refuses shapes without a closed form", () => {
+    const world = staticWorld([
+      { shape: Shape.sphere(0.7), position: [2, 1.2, 0.2] },
+      { shape: Shape.box(1, 0.5, 2), position: [0, 0, 0] }
+    ]);
+    const half = Math.SQRT1_2;
+    const list = analyticColliders(world, { p: [1, 0, 0], q: [0, half, 0, half], s: 2, identity: false }, 16)!;
+    expect(list.map((c) => c.shape)).toEqual(["sphere", "box"]);
+    expect(list[0]!.dimensions[0]).toBeCloseTo(0.35, 6);
+    // World +X from the node is -(-Z) in a node turned 90 degrees about Y.
+    expect(list[0]!.position[0]).toBeCloseTo(-0.1, 6);
+    expect(list[0]!.position[1]).toBeCloseTo(0.6, 6);
+    expect(list[0]!.position[2]).toBeCloseTo(0.5, 6);
+    expect(Math.hypot(...list[1]!.rotation)).toBeCloseTo(1, 6);
+    expect(analyticColliders(world, IDENTITY, 1)).toBeUndefined();
   });
 });
