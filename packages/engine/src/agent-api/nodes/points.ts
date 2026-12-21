@@ -41,6 +41,14 @@ export interface AuraPointsOptions {
   readonly position?: AuraVec3;
   readonly rotation?: AuraVec3;
   readonly scale?: number | AuraVec3;
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
+   */
+  readonly castShadow?: boolean;
 }
 
 /** `points({ positions, colors?, size, sizeAttenuation, map?, alphaTest, transparent })` (SG-07). */
@@ -96,6 +104,7 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
     alphaMap: options.alphaMap,
     alphaTest: options.alphaTest,
     transparent: options.transparent,
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     material: options.material,
     visible: options.visible,
     runtime: options.runtime,

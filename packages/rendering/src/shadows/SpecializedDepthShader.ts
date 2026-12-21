@@ -2,6 +2,7 @@ import { RenderDeviceError, type PortableShaderBinding, type ShaderSources } fro
 import { CLIPPED_SCREEN_SPACE_LINE_SUFFIX } from "../forward/ScreenSpaceLineClipping";
 import { rasterClipDepthWgsl } from "../webgpu/ProjectionClip";
 import { DEFAULT_SCREEN_SPACE_LINE_SHADER_MARKER, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME } from "../ShaderLibraryCore";
+import { ALPHA_HASH_GLSL, ALPHA_HASH_WGSL } from "../program/alphaHash";
 
 /**
  * Dependency-free WGSL helper for a future point-quad depth/shadow program.
@@ -87,6 +88,11 @@ export function assertSpecializedLineDepthClipRange(
  * off-screen placeholder and the same flag. This avoids emitting non-finite
  * depth positions, but does not reconstruct the affected triangle.
  *
+ * `alpha: true` cuts the stroke's coverage out of the depth: the forward stroke alpha (`u_baseColor.a * line colour
+ * alpha * edge coverage`, after the dash and round-cap discards) is discarded below `u_a3dDepthAlphaCutoff`, and
+ * alpha-hashed against the expanded stroke's world position when `u_a3dDepthAlphaHash > 0.5` (a blended line that
+ * casts). Without it the whole stroke writes depth.
+ *
  * This factory is deliberately not a capability test: source availability
  * does not imply that a caller can reproduce per-item raster matrices,
  * instances, deformation, source geometry, or the scene's temporal jitter.
@@ -94,9 +100,10 @@ export function assertSpecializedLineDepthClipRange(
  */
 export function createSpecializedLineDepthShader(
   clippedLine: ShaderSources,
-  options: { readonly logarithmic?: boolean } = {}
+  options: { readonly logarithmic?: boolean; readonly alpha?: boolean } = {}
 ): ShaderSources {
   const logarithmic = options.logarithmic === true;
+  const alpha = options.alpha === true;
   if (clippedLine.label !== `${DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME}${CLIPPED_SCREEN_SPACE_LINE_SUFFIX}`
     || clippedLine.marker !== DEFAULT_SCREEN_SPACE_LINE_SHADER_MARKER
     || !clippedLine.vertex.includes("v_a3dLineClipWorld") || !clippedLine.fragment.includes("v_a3dLineClipWorld")
@@ -120,19 +127,24 @@ void main() {`, "GLSL vertex entry");
   v_lineCapFraction = capFraction;`, "GLSL expanded position");
 
   let fragment = clippedLine.fragment;
-  if (logarithmic) {
-    fragment = replaceOnce(fragment, "void main() {", `uniform mat4 u_a3dLogDepthView;
-uniform vec2 u_a3dLogDepthRange;
-void main() {`, "GLSL fragment entry");
+  if (logarithmic || alpha) {
+    fragment = replaceOnce(fragment, "void main() {", `${logarithmic ? "uniform mat4 u_a3dLogDepthView;\nuniform vec2 u_a3dLogDepthRange;\n" : ""}${alpha ? `uniform float u_a3dDepthAlphaCutoff;
+uniform float u_a3dDepthAlphaHash;
+${ALPHA_HASH_GLSL}
+` : ""}void main() {`, "GLSL fragment entry");
   }
-  fragment = replaceOnce(fragment, "  outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);", logarithmic
+  const glslAlphaTest = alpha ? `  float a3dDepthAlpha = u_baseColor.a * v_lineColor.a * coverage;
+  if (a3dDepthAlpha < u_a3dDepthAlphaCutoff) discard;
+  if (u_a3dDepthAlphaHash > 0.5 && a3dDepthAlpha <= a3dAlphaHash(v_a3dLineClipWorld)) discard;
+` : "";
+  fragment = replaceOnce(fragment, "  outColor = u_baseColor * v_lineColor * vec4(1.0, 1.0, 1.0, coverage);", glslAlphaTest + (logarithmic
     ? `  float a3dDistance = -(u_a3dLogDepthView * vec4(v_a3dLineClipWorld, 1.0)).z;
   float a3dLogNear = log(u_a3dLogDepthRange.x);
   float a3dDepth = clamp((log(max(a3dDistance, u_a3dLogDepthRange.x)) - a3dLogNear) /
     (log(u_a3dLogDepthRange.y) - a3dLogNear), 0.0, 1.0);
   gl_FragDepth = a3dDepth;
   outColor = vec4(vec3(a3dDepth), 1.0);`
-    : "  outColor = vec4(vec3(gl_FragCoord.z), 1.0);", "GLSL fragment output");
+    : "  outColor = vec4(vec3(gl_FragCoord.z), 1.0);"), "GLSL fragment output");
 
   if (!clippedLine.webgpu.vertex.includes("out.clipWorld") || !clippedLine.webgpu.fragment.includes("clipWorld")
     || !clippedLine.webgpu.vertex.includes("out.clipInvalid") || !clippedLine.webgpu.fragment.includes("if (clipInvalid > 0.0) { discard; }")) {
@@ -158,7 +170,11 @@ void main() {`, "GLSL fragment entry");
 @fragment fn fs_main(`, "WGSL fragment result declaration");
     nativeFragment = replaceOnce(nativeFragment, ") -> @location(0) vec4f {", ") -> A3dLineDepthOutput {", "WGSL fragment result type");
   }
-  nativeFragment = replaceOnce(nativeFragment, "  return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);", logarithmic
+  const wgslAlphaTest = alpha ? `  let a3dDepthAlpha = aura.u_baseColor.a * color.a * coverage;
+  if (a3dDepthAlpha < aura.u_a3dDepthAlphaCutoff) { discard; }
+  if (aura.u_a3dDepthAlphaHash > 0.5 && a3dDepthAlpha <= a3dAlphaHash(clipWorld)) { discard; }
+` : "";
+  nativeFragment = replaceOnce(nativeFragment, "  return aura.u_baseColor * color * vec4f(1.0, 1.0, 1.0, coverage);", wgslAlphaTest + (logarithmic
     ? `  let a3dDistance = -(aura.u_a3dLogDepthView * vec4f(clipWorld, 1.0)).z;
   let a3dLogNear = log(aura.u_a3dLogDepthRange.x);
   let a3dDepth = clamp((log(max(a3dDistance, aura.u_a3dLogDepthRange.x)) - a3dLogNear) /
@@ -167,7 +183,8 @@ void main() {`, "GLSL fragment entry");
   result.color = vec4f(vec3f(a3dDepth), 1.0);
   result.depth = a3dDepth;
   return result;`
-    : "  return vec4f(vec3f(a3dDepthFragmentPosition.z), 1.0);", "WGSL fragment output");
+    : "  return vec4f(vec3f(a3dDepthFragmentPosition.z), 1.0);"), "WGSL fragment output");
+  if (alpha) nativeFragment += `\n${ALPHA_HASH_WGSL}\n`;
 
   const additions: PortableShaderBinding[] = [
     { name: "u_a3dDepthViewProjection", kind: "mat4" },
@@ -175,6 +192,10 @@ void main() {`, "GLSL fragment entry");
     ...(logarithmic ? [
       { name: "u_a3dLogDepthView", kind: "mat4" as const },
       { name: "u_a3dLogDepthRange", kind: "vec2" as const }
+    ] : []),
+    ...(alpha ? [
+      { name: "u_a3dDepthAlphaCutoff", kind: "float" as const },
+      { name: "u_a3dDepthAlphaHash", kind: "float" as const }
     ] : [])
   ];
   const existingNames = new Set(clippedLine.portableBindings.map((binding) => binding.name));
@@ -183,7 +204,7 @@ void main() {`, "GLSL fragment entry");
   }
   return {
     ...clippedLine,
-    label: `${clippedLine.label}:depth${logarithmic ? ":log" : ""}`,
+    label: `${clippedLine.label}:depth${logarithmic ? ":log" : ""}${alpha ? ":alpha" : ""}`,
     vertex,
     fragment,
     webgpu: { ...clippedLine.webgpu, vertex: nativeVertex, fragment: nativeFragment },

@@ -1272,7 +1272,7 @@ export async function createProductionRuntimeSceneRenderer(
         });
     };
     // GU47 E-B handoff: an explicit app quality tier caps the local shadow
-    // casters (low 0 / medium 1 / high 2 / ultra 4); auto/unset keeps the
+    // casters (low 1 / medium 1 / high 2 / ultra 4); auto/unset keeps the
     // shadow config's own resolution (medium on a coarse pointer, else high).
     const mountShadowTier = explicitMountQualityTier(rendererOptions);
     // `lighting.shadowAutoUpdate` seeds the app's shadow update mode (a runtime `setShadowAutoUpdate` call wins).

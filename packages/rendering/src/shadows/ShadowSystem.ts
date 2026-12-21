@@ -53,6 +53,7 @@ import { MaterialInstance } from "../MaterialInstance";
 import { expandLogicalBatchItems } from "../batching/BatchMembers";
 
 import { ShadowTileClear } from "./ShadowTileClear";
+import { VirtualShadowClipmap, vsmLevelLayout, vsmPackedDrawViewProjection, VSM_MAX_SAMPLED_LEVELS, type VirtualClipmapFrame, type VsmLevelSlot } from "./VirtualShadowClipmap";
 import { VarianceShadowPass, DEFAULT_VARIANCE_SETTINGS, varianceKernel, type VarianceSettings } from "./VarianceShadow";
 
 /** Structural match of the compiler's ShadowSystemConfig (engine-side type). */
@@ -64,7 +65,8 @@ export interface ShadowSystemConfigInput {
   readonly requestedCascadeCount?: number;
   readonly cascadeReductionReason?: string;
   readonly blend?: number;
-  readonly cascades: 1 | 2 | 3 | 4;
+  /** Sun maps: 1..4 split cascades, or with `vsm` 1..8 clipmap levels (5..8 pack two levels per texture). */
+  readonly cascades: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly maxDistance: number;
   readonly splitLambda: number;
   readonly filter: "hard" | "pcf" | "pcss" | "vsm";
@@ -91,6 +93,14 @@ export interface ShadowSystemConfigInput {
    * only. Unset keeps the fixed kernel of `filter` and `softness`.
    */
   readonly contactHardening?: import("./ContactHardening").ContactHardeningConfig;
+  /**
+   * `shadows.vsm`: render the sun as a camera-centred, page-snapped clipmap (`VirtualShadowClipmap.ts`) instead of
+   * distance-split cascades. `cascades` is then the number of clipmap levels (1..8; five to eight levels pack two levels
+   * per cascade texture, see `vsmLevelLayout`). With `fit` the box is one cached level.
+   */
+  readonly vsm?: import("../contracts/shadows").VirtualShadowClipmapConfig;
+  /** `shadows.atlas`: local atlas edge and default tile size (`maxTileSize`). Unset keeps a 1024 atlas of 256 px tiles. */
+  readonly atlas?: import("../contracts/shadows").LocalShadowAtlasConfig;
 }
 
 export interface ShadowSystemSun {
@@ -140,6 +150,8 @@ export interface ShadowSystemFrame {
    * PRD-2 WP-7: the frame's receivers and eye. When present, a cascade no receiver can select (`unusedCascadeIndices`) gets its target
    * allocated but is not redrawn: the legacy forward path never samples it, so no pixel changes. Absent: every cascade is rendered.
    */
+  /** Visible receivers for virtual-shadow-map page allocation (`config.vsm`); absent marks whole frustum slices. */
+  readonly vsmReceivers?: readonly RenderItem[];
   readonly cascadeUse?: {
     readonly receivers: readonly RenderItem[];
     /** What the forward pass gets as `cameraViewMatrix` / `cameraPosition` (see `CascadeUseCamera`). */
@@ -149,7 +161,10 @@ export interface ShadowSystemFrame {
 
 /** ShadowFrameUniforms plus the extra bindings the PRD-02 forward path needs. */
 export interface Prd02ShadowFrameUniforms extends ShadowFrameUniforms {
-  /** One sampled shadow texture per cascade: depth on WebGL, encoded color on WebGPU. */
+  /**
+   * One sampled shadow texture per cascade target: depth on WebGL, encoded color on WebGPU. A packed `shadows.vsm`
+   * frame (5..8 levels) holds two levels per texture; `Prd02ShadowSystem.cascadeSlots` maps a level to its texture.
+   */
   readonly cascadeTextures: readonly (Texture | null)[];
   /** Column-major tile sample VPs, 6 × mat4 (point faces/spots). */
   readonly localShadowMatrices: Float32Array;
@@ -162,6 +177,12 @@ export interface Prd02ShadowFrameUniforms extends ShadowFrameUniforms {
    * `localShadowMatrices` and `perLightShadowIndex` then describe slots (a point light's whole block), not tiles.
    */
   readonly localShadowSlots?: readonly LocalShadowSlot[];
+  /**
+   * Packed `shadows.vsm` frame (5..8 levels): `cascadeMatrices` / `cascadeSplits` / `cascadeTexelWorld` hold levels
+   * 0..3 and this holds levels 4..7 (`u_prd02CascadeMatrix2` etc. of the lookup chunk), `levels` the level count.
+   * Level `c` is half `c & 1` of `cascadeTextures[c >> 1]`. Absent on every other frame.
+   */
+  readonly packedCascades?: { readonly levels: number; readonly matrices: Float32Array; readonly splits: Float32Array; readonly texelWorld: Float32Array };
 }
 
 const ATLAS_SIZE = 1024;
@@ -197,6 +218,8 @@ export class Prd02ShadowSystem {
   private tileClear?: ShadowTileClear;
   private variancePass?: VarianceShadowPass;
   private readonly filteredCascades = new Map<number, Texture>();
+  /** Virtual levels whose moment map has been filtered whole at least once since the clipmap was (re)built. */
+  private readonly virtualVarianceReady = new Set<number>();
   private filteredAtlas?: Texture;
   private readonly localVariance = new Map<number, VarianceSettings>();
   private variancePassCount = 0;
@@ -218,6 +241,14 @@ export class Prd02ShadowSystem {
   private readonly shaderLibrary: ShaderLibrary;
   private depthFeatures: readonly DepthVariantFeature[];
   private precompiled = false;
+  private clipmap: VirtualShadowClipmap | null = null;
+  private clipmapKey = "";
+  private lastClipmap: VirtualClipmapFrame | null = null;
+  private virtualDraws = 0;
+  /** Texture (and packed half) of each `lastFits` entry; kept with the fits on a frozen-sun frame. */
+  private lastFitSlots: VsmLevelSlot[] = [];
+  /** Width multiplier of the cascade targets: 2 while a packed clipmap (5..8 levels) is active, else 1. */
+  private cascadeWidthScale = 1;
 
   constructor(
     private readonly device: RenderDevice,
@@ -232,11 +263,13 @@ export class Prd02ShadowSystem {
 
   update(frame: ShadowSystemFrame): Prd02ShadowFrameUniforms {
     const previousFits = frame.partial?.keepSun ? this.lastFits : undefined;
+    const previousFitSlots = frame.partial?.keepSun ? this.lastFitSlots : undefined;
     const previousFilters = frame.partial?.keepSun ? [...this.filteredCascades] : [];
     const previousFilteredAtlas = this.filteredAtlas;
     const previousAtlasTarget = this.atlasTarget;
     this.resetFrameState();
     if (previousFits) this.lastFits = previousFits;
+    if (previousFitSlots) this.lastFitSlots = previousFitSlots;
     for (const [index, texture] of previousFilters) this.filteredCascades.set(index, texture);
     try {
       if (this.device.kind === "webgpu" && typeof this.device.getRenderTarget !== "function") {
@@ -258,6 +291,7 @@ export class Prd02ShadowSystem {
     this.filteredAtlas = undefined;
     this.variancePassCount = 0;
     this.lastFits = [];
+    this.lastFitSlots = [];
     this.lastTiles = [];
     this.tileDrawCounts = [];
     this.reusedLocalLights.clear();
@@ -292,7 +326,55 @@ export class Prd02ShadowSystem {
     const oversize = shadowFitLegacy() ? [] : frame.casters.filter((item) => isOversizeShadowCaster(item, shadowDistance));
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
-    this.lastFits = frame.partial?.keepSun ? this.lastFits : sun && fixedBox
+    const vsmDropped: string[] = [];
+    // `shadows.vsm` also drives a fixed `shadow.fit` sun (page caching over the box) and a variance-filtered sun (each
+    // level's redrawn pages are re-filtered into its moment map, see filterVariance).
+    const virtualConfig = sun && this.config.vsm ? this.config.vsm : undefined;
+    if (!virtualConfig) { this.clipmap = null; this.clipmapKey = ""; this.virtualVarianceReady.clear(); }
+    this.lastClipmap = null;
+    // Every frame except a packed clipmap (set below) draws square cascade targets.
+    if (!frame.partial?.keepSun) this.cascadeWidthScale = 1;
+    if (virtualConfig && fixedBox && !frame.partial?.keepSun) {
+      const key = JSON.stringify([virtualConfig, this.config.mapSize, this.device.generation, "fixed"]);
+      if (!this.clipmap || this.clipmapKey !== key) { this.clipmap = new VirtualShadowClipmap(virtualConfig); this.clipmapKey = key; this.virtualVarianceReady.clear(); }
+      this.ensureCascadeTarget(0);
+      const fit: DirectionalCascadeFit = {
+        ...fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun!.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance }),
+        splitNear: camera.near ?? 0.1,
+        splitCamera: {
+          near: camera.near ?? 0.1, far: camera.far ?? 200,
+          viewProjectionMatrix: Array.from(standardViewProjection(camera.viewProjectionMatrix, cameraDepthOf(camera)))
+        }
+      };
+      this.lastClipmap = this.clipmap.planFixed({
+        camera: cameraDepthOf(camera) ? { viewProjectionMatrix: camera.viewProjectionMatrix, near: camera.near, far: camera.far, depth: cameraDepthOf(camera) } : camera,
+        lightDirection: sun!.direction, mapSize: this.config.mapSize, casters, fit, halfExtents: fixedBox.halfExtents,
+        ...(frame.vsmReceivers ? { receivers: frame.vsmReceivers } : {}),
+        targets: [this.cascadeTargets[0] ?? null]
+      });
+    } else if (virtualConfig && !frame.partial?.keepSun) {
+      const key = JSON.stringify([virtualConfig, this.config.mapSize, this.device.generation]);
+      if (!this.clipmap || this.clipmapKey !== key) { this.clipmap = new VirtualShadowClipmap(virtualConfig); this.clipmapKey = key; this.virtualVarianceReady.clear(); }
+      const eye = (frame.cameraPosition ?? (camera as Partial<FrameCamera>).position ?? frame.cascadeUse?.camera.eye) as readonly [number, number, number] | undefined;
+      if (eye) {
+        // Allocate the level targets first: a target's identity is part of each level's page validity. Five to eight
+        // levels pack two per target (twice as wide, vsmLevelLayout), so at most four cascade textures are bound.
+        const levels = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, Math.floor(virtualConfig.levels), this.config.cascades));
+        const layout = vsmLevelLayout(levels);
+        this.cascadeWidthScale = layout.packed ? 2 : 1;
+        for (let i = 0; i < layout.targets; i += 1) this.ensureCascadeTarget(i);
+        this.lastClipmap = this.clipmap.plan({
+          camera: cameraDepthOf(camera) ? { viewProjectionMatrix: camera.viewProjectionMatrix, near: camera.near, far: camera.far, depth: cameraDepthOf(camera) } : camera,
+          eye, lightDirection: sun!.direction, mapSize: this.config.mapSize, casters,
+          ...(frame.vsmReceivers ? { receivers: frame.vsmReceivers } : {}),
+          maxLevels: levels,
+          targets: layout.slots.map((slot) => this.cascadeTargets[slot.target] ?? null)
+        });
+      } else {
+        vsmDropped.push("shadow.vsm:no-camera-position");
+      }
+    }
+    this.lastFits = frame.partial?.keepSun ? this.lastFits : this.lastClipmap ? this.lastClipmap.levels.map((level) => level.fit) : sun && fixedBox
       ? [{
           ...fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance }),
           splitNear: camera.near ?? 0.1,
@@ -314,10 +396,13 @@ export class Prd02ShadowSystem {
           maxDistance: this.config.maxDistance
         })
       : [];
+    if (!frame.partial?.keepSun) {
+      this.lastFitSlots = this.lastClipmap ? this.lastClipmap.levels.map((level) => level.slot) : this.lastFits.map((fit) => ({ target: fit.index }));
+    }
     const localRequests = (frame.localLights ?? []).map((light) => ({
       lightIndex: light.shadowIndex,
       kind: light.kind,
-      size: light.size ?? 256,
+      size: light.size ?? this.config.atlas?.maxTileSize ?? 256,
       position: light.position,
       direction: light.direction,
       range: light.range,
@@ -336,9 +421,9 @@ export class Prd02ShadowSystem {
           near: light.near,
           far: light.far,
           focus: light.focus
-        })), { atlasSize: ATLAS_SIZE, maxAtlasSize: Math.min(MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? Infinity), maxSlots: MAX_LOCAL_TILES })
+        })), { atlasSize: this.atlasEdge(), maxAtlasSize: Math.min(MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? Infinity), maxSlots: MAX_LOCAL_TILES })
       : null;
-    const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, ATLAS_SIZE).tiles;
+    const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, this.atlasEdge()).tiles;
     this.lastTiles = blockPlan ? [...blockPlan.tiles] : plannedTiles.slice(0, MAX_LOCAL_TILES);
     for (const light of frame.localLights ?? []) {
       if (light.kind !== "point") continue;
@@ -346,9 +431,13 @@ export class Prd02ShadowSystem {
       this.pointUniforms.set(light.shadowIndex, [...light.position, far]);
     }
     this.lastSlots = blockPlan ? [...blockPlan.slots] : null;
-    this.lastAtlasSize = blockPlan ? blockPlan.atlasSize : ATLAS_SIZE;
+    this.lastAtlasSize = blockPlan ? blockPlan.atlasSize : this.atlasEdge();
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
-    this.lastDropped = [];
+    this.lastDropped = [...vsmDropped];
+    if (this.lastClipmap && !this.lastClipmap.fixedFit && this.lastClipmap.requestedLevels > this.lastClipmap.levels.length) {
+      // Only a stepped-down runtime quality rung draws fewer levels than requested; named, never silent.
+      this.lastDropped.push(`shadow.vsm.levels-limited:${this.lastClipmap.requestedLevels}->${this.lastClipmap.levels.length}`);
+    }
     for (const item of oversize) this.lastDropped.push(`shadow.caster.oversize:${item.label ?? "unnamed"}`);
     for (const slot of blockPlan?.slots ?? []) if (slot.clamped) this.lastDropped.push(`shadow.mapSize.clamped:${slot.lightIndex}`);
     for (const lightIndex of blockPlan?.dropped ?? []) this.lastDropped.push(`shadow.localLight:${lightIndex}`);
@@ -365,7 +454,8 @@ export class Prd02ShadowSystem {
       }
     }
 
-    const skip = frame.partial?.keepSun ? new Set(this.lastFits.map(fit => fit.index)) : frame.cascadeUse
+    // Virtual levels are drawn page by page in renderVirtualPages; the cascade path skips them (targets still allocated).
+    const skip = frame.partial?.keepSun || this.lastClipmap ? new Set(this.lastFits.map(fit => fit.index)) : frame.cascadeUse
       ? unusedCascadeIndices(this.lastFits, frame.cascadeUse.receivers, frame.cascadeUse.camera)
       : undefined;
     // Feature selectors are caller-extensible. Reject existing clipping
@@ -399,7 +489,7 @@ export class Prd02ShadowSystem {
     }
     this.lastVariants = [...variantKeys.keys()].sort();
 
-    this.lastSkippedCascades = skip ? [...skip].sort() : [];
+    this.lastSkippedCascades = skip && !this.lastClipmap ? [...skip].sort() : [];
     const subTexelK = cascadeSubTexelThreshold(frame.tier);
     const cullEntries = this.lastFits.length > 0 || this.lastTiles.length > 0 ? buildCascadeCasterCullEntries(casters, resolve, this.depthFeatures) : [];
     const cascadeCasterLists = new Map<number, readonly RenderItem[]>();
@@ -429,6 +519,7 @@ export class Prd02ShadowSystem {
       // Light depth stays standard inside reversed/logarithmic camera frames.
       withStandardDeviceDepth(this.device, () => {
         this.renderCascades(casters, cascadeCasterLists, resolve, cameraPosition, frame.timeSeconds, skip, prepared);
+        if (this.lastClipmap) this.renderVirtualPages(this.lastClipmap, cullEntries, resolve, cameraPosition, frame.timeSeconds, subTexelK);
         this.renderAtlas(casters, resolve, cameraPosition, frame.timeSeconds, prepared, dirtyLights);
         if (casters.length) this.filterVariance(skip, dirtyLights, previousFilteredAtlas, previousAtlasTarget);
       });
@@ -507,6 +598,13 @@ export class Prd02ShadowSystem {
     return this.precompiled;
   }
 
+  /** Local atlas edge: `shadows.atlas({ atlasSize })` clamped to the device limit, else 1024. */
+  private atlasEdge(): number {
+    const requested = this.config.atlas?.atlasSize;
+    if (requested === undefined || !Number.isFinite(requested) || requested < 64) return ATLAS_SIZE;
+    return Math.min(Math.floor(requested), MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? MAX_LOCAL_BLOCK_ATLAS_SIZE);
+  }
+
   private fixedDirectionalDepthBatchSupported(): boolean {
     return this.config.fit?.depth !== undefined;
   }
@@ -514,6 +612,14 @@ export class Prd02ShadowSystem {
   /** T0-26: the sun cascade fits of the last `update` (bridge → legacy forward options). */
   cascadeFits(): readonly DirectionalCascadeFit[] {
     return this.lastFits;
+  }
+
+  /**
+   * Where each fit of `cascadeFits()` was drawn: its texture in `cascadeTextures` and, on a packed `shadows.vsm` frame
+   * (5..8 levels), the half of that twice-as-wide texture. Every other frame maps fit `i` to texture `i`.
+   */
+  cascadeSlots(): readonly VsmLevelSlot[] {
+    return this.lastFitSlots;
   }
 
   /** True only if the entire atlas survived this frame without clearing a tile. */
@@ -533,8 +639,33 @@ export class Prd02ShadowSystem {
     readonly casterVariants: readonly string[];
     readonly droppedFeatures: readonly string[];
     readonly skippedCascades: readonly number[];
+    /** `shadows.vsm` frames: per-level page counts of the last update (absent on cascade frames). */
+    readonly virtualShadowMap?: {
+      readonly levels: readonly { readonly level: number; readonly extent: number; readonly pagesPerAxis: number; readonly neededPages: number; readonly cachedPages: number; readonly renderedPages: number; readonly rects: number; readonly invalidated: boolean; readonly target: number; readonly half?: 0 | 1 }[];
+      readonly requestedLevels: number;
+      /** Two levels per cascade texture (5..8 levels). */
+      readonly packed: boolean;
+      /** Cascade textures the levels occupy. */
+      readonly targets: number;
+      readonly pageTexels: number;
+      readonly casterDraws: number;
+    };
   } {
+    const clipmap = this.lastClipmap;
     return {
+      ...(clipmap ? { virtualShadowMap: {
+        levels: clipmap.levels.map((level) => ({
+          level: level.fit.index, extent: 2 * (level.fit.radius / Math.SQRT2), pagesPerAxis: level.pagesPerAxis,
+          neededPages: level.neededPages, cachedPages: level.cachedPages, renderedPages: level.renderedPages,
+          rects: level.rects.length, invalidated: level.invalidated,
+          target: level.slot.target, ...(level.slot.half !== undefined ? { half: level.slot.half } : {})
+        })),
+        requestedLevels: clipmap.requestedLevels,
+        packed: clipmap.packed,
+        targets: new Set(clipmap.levels.map((level) => level.slot.target)).size,
+        pageTexels: clipmap.pageTexels,
+        casterDraws: this.virtualDraws
+      } } : {}),
       skippedCascades: this.lastSkippedCascades,
       cascadeCount: this.lastFits.length,
       tiles: this.lastTiles.length,
@@ -553,15 +684,17 @@ export class Prd02ShadowSystem {
    * rendered cascade's depth texture via `readDepthPixels`, plus the share of
    * texels nearer than the cleared far plane. A healthy cascade over casters
    * has `covered > 0` and `min < 1`; an all-1.0 map means casters never
-   * reached the depth surface. Call between frames (sets the render target).
+   * reached the depth surface. Two packed `shadows.vsm` levels report their shared texture.
+   * Call between frames (sets the render target).
    */
   readCascadeDepthStats(): { index: number; width: number; min: number; max: number; mean: number; covered: number }[] {
     if (!this.device.readDepthPixels) return [];
     const prev = this.device.getRenderTarget?.() ?? null;
     const out: { index: number; width: number; min: number; max: number; mean: number; covered: number }[] = [];
     try {
-      for (const fit of this.lastFits) {
-        const target = this.cascadeTargets[fit.index];
+      const slots = this.cascadeSlots();
+      for (const [i, fit] of this.lastFits.entries()) {
+        const target = this.cascadeTargets[slots[i]?.target ?? fit.index];
         if (!target || target.disposed || !target.depthTexture) continue;
         this.device.setRenderTarget(target);
         const depth = this.device.readDepthPixels(0, 0, target.width, target.height);
@@ -622,9 +755,10 @@ export class Prd02ShadowSystem {
 
   private ensureCascadeTarget(index: number): RenderTarget {
     const existing = this.cascadeTargets[index];
-    if (existing && !existing.disposed && existing.width === this.config.mapSize) return existing;
+    const width = this.config.mapSize * this.cascadeWidthScale;
+    if (existing && !existing.disposed && existing.width === width && existing.height === this.config.mapSize) return existing;
     existing?.dispose();
-    const target = this.device.createRenderTarget(this.depthTargetDescriptor(this.config.mapSize, `prd02-cascade-${index}`));
+    const target = this.device.createRenderTarget({ ...this.depthTargetDescriptor(this.config.mapSize, `prd02-cascade-${index}`), width });
     this.cascadeTargets[index] = target;
     return target;
   }
@@ -741,8 +875,10 @@ export class Prd02ShadowSystem {
     if (casters.length === 0) return;
     const prevTarget = this.device.getRenderTarget?.() ?? null;
     try {
-      for (const fit of this.lastFits) {
-        const target = this.ensureCascadeTarget(fit.index);
+      for (const [i, fit] of this.lastFits.entries()) {
+        // Clipmap levels (packed or not) are drawn by renderVirtualPages; their targets are already allocated.
+        if (this.lastFitSlots[i]?.half !== undefined || (skip?.has(fit.index) && this.lastClipmap)) continue;
+        const target = this.ensureCascadeTarget(this.lastFitSlots[i]?.target ?? fit.index);
         // Allocated (the frame uniforms need its texture) but never sampled this frame: no clear, no casters.
         if (skip?.has(fit.index)) continue;
         const draw = prepared?.cascades.get(fit.index);
@@ -765,6 +901,55 @@ export class Prd02ShadowSystem {
     } finally {
       this.device.setRenderTarget(prevTarget);
     }
+  }
+
+  /**
+   * `shadows.vsm`: clear and redraw only the planned page rectangles of each clipmap level (scissored), keeping every
+   * other page's depth from earlier frames. Casters are culled to each rectangle. A failed draw invalidates the clipmap
+   * so the next frame redraws every needed page.
+   */
+  private renderVirtualPages(
+    clipmap: VirtualClipmapFrame,
+    cullEntries: readonly CascadeCasterCullEntry[],
+    resolve: (item: RenderItem) => ShadowCasterVariantKey,
+    cameraPosition: readonly [number, number, number] | undefined,
+    timeSeconds: number | undefined,
+    subTexelK: number
+  ): void {
+    const prevTarget = this.device.getRenderTarget?.() ?? null;
+    let draws = 0;
+    try {
+      for (const level of clipmap.levels) {
+        if (level.rects.length === 0) continue;
+        const target = this.ensureCascadeTarget(level.slot.target);
+        // Packed levels draw their level-local projection into their half; the page scissors already lie inside it.
+        const drawViewProjection = level.slot.half === undefined ? level.fit.drawViewProjection : vsmPackedDrawViewProjection(level.fit.drawViewProjection, level.slot.half);
+        this.device.setRenderTarget(target);
+        for (const rect of level.rects) {
+          if (this.device.kind === "webgpu") {
+            this.tileClear ??= new ShadowTileClear(this.device);
+            this.tileClear.execute(rect.scissor);
+          } else {
+            this.device.setScissor?.(rect.scissor.x, rect.scissor.y, rect.scissor.width, rect.scissor.height);
+            this.device.setScissorTest?.(true);
+            try { this.device.clearRenderTarget?.([1, 1, 1, 1]); }
+            finally { this.device.setScissorTest?.(false); }
+          }
+          const rectCasters = filterCastersForCascade(cullEntries, { ...level.fit, drawViewProjection: rect.cullViewProjection }, subTexelK);
+          if (rectCasters.length === 0) continue;
+          const pass = new DepthPass(this.depthPassOptions(rectCasters, resolve, drawViewProjection, cameraPosition, timeSeconds, rect.scissor));
+          pass.execute({ device: this.device, width: target.width, height: target.height });
+          draws += pass.drawCount;
+        }
+      }
+    } catch (error) {
+      this.clipmap?.invalidate();
+      this.virtualVarianceReady.clear();
+      throw error;
+    } finally {
+      this.device.setRenderTarget(prevTarget);
+    }
+    this.virtualDraws = draws;
   }
 
   private renderAtlas(casters: readonly RenderItem[], resolve: (item: RenderItem) => ShadowCasterVariantKey,
@@ -811,7 +996,38 @@ export class Prd02ShadowSystem {
     previousFilteredAtlas?: Texture,
     previousAtlasTarget?: RenderTarget | null
   ): void {
-    if (this.config.filter === "vsm") {
+    if (this.config.filter === "vsm" && this.lastClipmap) {
+      // Virtual levels keep their moment maps between frames: only the redrawn pages (grown by the blur radius) are
+      // re-filtered; an invalidated level is filtered whole once.
+      const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
+      const radius = (settings.blurSamples - 1) / 2;
+      this.variancePass ??= new VarianceShadowPass(this.device);
+      for (const level of this.lastClipmap.levels) {
+        const index = level.fit.index;
+        const targetIndex = level.slot.target;
+        const source = this.cascadeTargets[targetIndex]!;
+        const size = source.height;
+        // The level's own square: the whole target, or its half of a packed target.
+        const x0 = level.slot.half === 1 ? size : 0;
+        const full = { x: x0, y: 0, width: size, height: size };
+        const grow = (r: { x: number; y: number; width: number; height: number }, gx: number, gy: number) => {
+          const x = Math.max(x0, r.x - gx), y = Math.max(0, r.y - gy);
+          return { x, y, width: Math.min(x0 + size, r.x + r.width + gx) - x, height: Math.min(size, r.y + r.height + gy) - y };
+        };
+        // A redrawn page changes the blur up to `radius` texels around it; the vertical pass then reads `radius` more rows
+        // of the horizontal result. Taps clamp to the whole level (its half when packed), never to the page rectangle.
+        const views = level.invalidated || !this.virtualVarianceReady.has(index)
+          ? [{ rect: full, settings }]
+          : level.rects.map(({ scissor }) => {
+              const rect = grow(scissor, radius, radius);
+              return { rect, settings, bounds: full, horizontalRect: grow(rect, 0, radius) };
+            });
+        this.filteredCascades.set(targetIndex, this.variancePass.filter(source, "cascade-" + targetIndex, views));
+        const rects = views;
+        this.virtualVarianceReady.add(index);
+        this.variancePassCount += 2 * rects.length;
+      }
+    } else if (this.config.filter === "vsm") {
       for (const { index } of this.lastFits) {
         if (skip?.has(index)) continue;
         const source = this.cascadeTargets[index]!;
@@ -857,10 +1073,17 @@ export class Prd02ShadowSystem {
     const cascadeMatrices = new Float32Array(MAX_CASCADE_TEXTURES * 16);
     const cascadeSplits = new Float32Array(4).fill(1);
     const cascadeTexelWorld = new Float32Array(4);
-    for (const fit of this.lastFits.slice(0, MAX_CASCADE_TEXTURES)) {
-      cascadeMatrices.set(fit.viewProjection, fit.index * 16);
-      cascadeSplits[fit.index] = fit.splitFar;
-      cascadeTexelWorld[fit.index] = fit.texelWorld;
+    // Packed clipmap (5..8 levels): levels 4..7 go to `packedCascades` (the lookup chunk's `u_prd02Cascade*2`).
+    const packed = this.lastFitSlots.some((slot) => slot.half !== undefined);
+    const packedMatrices = packed ? new Float32Array(MAX_CASCADE_TEXTURES * 16) : undefined;
+    const packedSplits = packed ? new Float32Array(4).fill(1) : undefined;
+    const packedTexelWorld = packed ? new Float32Array(4) : undefined;
+    for (const fit of this.lastFits.slice(0, packed ? 2 * MAX_CASCADE_TEXTURES : MAX_CASCADE_TEXTURES)) {
+      const lane = fit.index & 3;
+      const [matrices, splits, texels] = fit.index < 4 ? [cascadeMatrices, cascadeSplits, cascadeTexelWorld] : [packedMatrices!, packedSplits!, packedTexelWorld!];
+      matrices.set(fit.viewProjection, lane * 16);
+      splits[lane] = fit.splitFar;
+      texels[lane] = fit.texelWorld;
     }
     // localShadowData packs 6 slots × vec4: [u0, v0, du, dv] atlas rect (1-texel
     // guard included) — the fragment shader offsets tile-space UVs by it.
@@ -879,7 +1102,7 @@ export class Prd02ShadowSystem {
     for (const [i, tile] of (slots ? [] : this.lastTiles).entries()) {
       const atlas = tile.allocation;
       localShadowData.set(
-        [atlas.x / ATLAS_SIZE, atlas.y / ATLAS_SIZE, atlas.width / ATLAS_SIZE, atlas.height / ATLAS_SIZE],
+        [atlas.x / this.lastAtlasSize, atlas.y / this.lastAtlasSize, atlas.width / this.lastAtlasSize, atlas.height / this.lastAtlasSize],
         i * 4
       );
       localShadowMatrices.set(tile.viewProjection, i * 16);
@@ -903,7 +1126,8 @@ export class Prd02ShadowSystem {
       localShadowIndexData,
       perLightShadowIndex,
       mapSize: this.config.mapSize,
-      ...(slots ? { localShadowSlots: slots } : {})
+      ...(slots ? { localShadowSlots: slots } : {}),
+      ...(packed ? { packedCascades: { levels: this.lastFits.length, matrices: packedMatrices!, splits: packedSplits!, texelWorld: packedTexelWorld! } } : {})
     };
   }
 }

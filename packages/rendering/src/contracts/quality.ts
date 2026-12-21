@@ -54,7 +54,8 @@ export const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSett
   low: {
     maxPixelRatio: 1, minRenderScale: 0.5, targetFrameMs: 16.7,
     msaaSamples: 0, postAntiAlias: "fxaa",
-    shadow: { mapSize: 1024, cascades: 1, filter: "pcf2", localShadowLights: 0, contact: false },
+    // Low keeps one local (spot / point / rect) shadow caster on a 128 px tile (Prd02ShadowBridge LOW_TIER_LOCAL_TILE_SIZE).
+    shadow: { mapSize: 1024, cascades: 1, filter: "pcf2", localShadowLights: 1, contact: false },
     maxLightsPerPixel: 4,
     ambientOcclusion: "off", ssr: "off", bloomMipLevels: 3,
     volumetricFog: "analytic", froxelGrid: null,

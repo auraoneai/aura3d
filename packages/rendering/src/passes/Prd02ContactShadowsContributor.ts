@@ -46,6 +46,8 @@ import type { AuraQualityTier } from "../contracts/quality";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CONTACT } from "./Prd02SubFlags";
 import { itemWorldBounds } from "../shadows/DirectionalCascadeFitter";
 import { advanceCasterInputEpoch } from "../renderer/CasterInputEpoch";
+import type { RayTracedSunShadowConfig } from "../contracts/shadows";
+import { rayTracedSampleCount, recordRayTracedSunShadows, releaseSunShadowScene, sunShadowSceneFor, warnRayTracedPartialOnce } from "../shadows/RayTracedSunShadows";
 
 /** Contact-shadow forward guards attached to `ForwardPass` by its module (internal; see the end of ForwardPass.ts). */
 const forwardContactGuards = (): {
@@ -70,6 +72,31 @@ interface ContactShadowsDiagnostics {
     readonly unavailable?: string;
     /** Present only when `globalThis.__A3D_CONTACT_PROBE__ === true` (GPU diagnostics runs). */
     readonly probe?: Readonly<Record<string, unknown>>;
+    /**
+     * Present when the scene carries `shadows.rayTraced` (`source.shadow.prd02RayTraced`). `traced`: this frame's mask
+     * was traced against the BVH; `triangles`: distinct traced triangles (all BLASes after LOD); `bvhNodes`: BLAS plus
+     * TLAS nodes; `rebuilt`: some BVH data was uploaded this frame (false: everything cached); `excluded`: casters left
+     * to the screen-space march; `samples`: rays per mask pixel; `temporal`: the previous frame's mask was blended in;
+     * `instances`: TLAS instances (items times instance transforms); `blas`: distinct bottom-level trees; `refitted`:
+     * skinned / morphed meshes and point / sprite / line quads refitted this frame; `blasRebuilt`: the BLAS layout was rebuilt (textures recreated);
+     * `lod`: casters traced at a reduced triangle count (the BVH LOD under `maxTriangles` or the dynamic budget);
+     * `alphaInstances`: instances with a surface test (alpha cut-outs, round points, dashed lines).
+     */
+    readonly rayTraced?: {
+      readonly traced: boolean;
+      readonly triangles: number;
+      readonly bvhNodes: number;
+      readonly rebuilt: boolean;
+      readonly excluded: number;
+      readonly samples: number;
+      readonly temporal: boolean;
+      readonly instances: number;
+      readonly blas: number;
+      readonly refitted: number;
+      readonly blasRebuilt: boolean;
+      readonly lod: number;
+      readonly alphaInstances: number;
+    };
   };
 }
 
@@ -144,6 +171,17 @@ function contactShadowOptIn(ctx: FrameContributorContext): ContactShadowOptions 
   if (!shadow || typeof shadow !== "object") return null;
   const opt = (shadow as { readonly prd02Contact?: ContactShadowOptions }).prd02Contact;
   return opt ?? null;
+}
+
+/**
+ * `shadows.rayTraced` rides `source.shadow.prd02RayTraced` (compiled by the engine's shadow options). Present: the
+ * shading-phase pass traces the sun's visibility against a BVH at every tier, Low included (one ray per pixel there).
+ */
+export function rayTracedShadowRequest(ctx: Pick<FrameContributorContext, "source">): RayTracedSunShadowConfig | null {
+  const shadow = ctx.source.shadow;
+  if (!shadow || typeof shadow !== "object") return null;
+  const config = (shadow as { readonly prd02RayTraced?: RayTracedSunShadowConfig }).prd02RayTraced;
+  return config && typeof config === "object" ? config : null;
 }
 
 // One lean depth library per device (registered with the prd02 depth shader).
@@ -453,7 +491,8 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
     private readonly mode: ContactMode,
     sunDirection: readonly [number, number, number] | null,
     private readonly sourceLight: object | null,
-    cache: ContactPassCache
+    cache: ContactPassCache,
+    private readonly rayTraced: RayTracedSunShadowConfig | null = null
   ) {
     super("prd02.contactShadows", [], mode === "shading" ? [CONTACT_MASK_BLACKBOARD_KEY] : []);
     if (mode === "shading") registerContactShadowShadingPass(this, Prd02ContactShadowsRenderPass.prototype, originalShadingPassExecute);
@@ -519,6 +558,8 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
 
   execute(context: RenderPassContext): void {
     latestContactDevice = new WeakRef(this.ctx.device);
+    if (this.rayTraced) recordRayTracedSunShadows(this.ctx.device, false);
+    let rayTracedDiagnostics: NonNullable<ContactShadowsDiagnostics["contactShadows"]["rayTraced"]> | undefined;
     let unavailable: string | undefined;
     if (this.mode === "shading") {
       // The forward counters still hold the PREVIOUS frame's draws here (they reset on publish): a mask that
@@ -567,12 +608,36 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
           return;
         }
       }
+      let trace: ContactShadowPassInput["trace"];
+      if (this.rayTraced) {
+        // Every eligible caster goes into the BVH (not only the depth participants): a caster outside the camera view
+        // still shadows what the camera sees.
+        const camera = this.ctx.camera!;
+        const projection = camera.projectionMatrix;
+        const scene = sunShadowSceneFor(this.ctx.device, this.ctx.items, this.rayTraced.maxTriangles, this.ctx.frameIndex, {
+          sun: unitSun(this.sunTowardLight),
+          view: { viewMatrix: camera.viewMatrix, orthographic: isOrthographicFrameCamera(camera), halfHeight: 1 / (projection[5] || 1), viewportHeight: this.ctx.height }
+        });
+        warnRayTracedPartialOnce(scene.excluded);
+        const samples = tierNameOf(this.ctx) === "low" ? 1 : rayTracedSampleCount(this.rayTraced, tierNameOf(this.ctx));
+        trace = {
+          scene, samples, frameIndex: this.ctx.frameIndex,
+          sunAngularRadius: this.rayTraced.sunAngularRadius, normalBias: this.rayTraced.normalBias,
+          maxRayDistance: this.rayTraced.maxRayDistance, temporalAlpha: this.rayTraced.temporalAlpha
+        };
+        rayTracedDiagnostics = {
+          traced: false, triangles: scene.triangleCount, bvhNodes: scene.nodeCount, rebuilt: scene.rebuilt, excluded: scene.excluded.length, samples, temporal: false,
+          instances: scene.instanceCount, blas: scene.blasCount, refitted: scene.refitted, blasRebuilt: scene.blasRebuilt,
+          lod: scene.lod.length, alphaInstances: scene.alphaInstances
+        };
+      }
       // The reusable pass may have been referenced by another queued graph;
       // select this particular graph's camera and items immediately before use.
       this.pass.configure(this.mode === "shading" ? {
         ...this.input,
         casters: contactDepthItems(depthItems),
-        depthPassOptions: { ...this.input.depthPassOptions, timeSeconds: this.ctx.timeSeconds, cameraPosition: this.ctx.camera!.position }
+        depthPassOptions: { ...this.input.depthPassOptions, timeSeconds: this.ctx.timeSeconds, cameraPosition: this.ctx.camera!.position },
+        ...(trace ? { trace } : {})
       } : this.input);
       this.pass.execute(context);
       const mask = this.pass.maskTexture();
@@ -589,12 +654,17 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
           if (!resolveContactShadowMask({ device: context.device, width: context.width, height: context.height, frame: this.ctx })) {
             throw new RenderDeviceError("Contact shadow mask could not be published for this frame", "CONTACT_SHADOW_PUBLICATION_FAILED");
           }
+          if (this.rayTraced && rayTracedDiagnostics) {
+            rayTracedDiagnostics = { ...rayTracedDiagnostics, traced: true, temporal: this.pass.traceTemporal() };
+            recordRayTracedSunShadows(this.ctx.device, this.rayTraced.replaceShadowMap);
+          }
         }
       }
     } catch (error) {
       setContactShadowMask(this.ctx.device, undefined);
       this.ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
-      latestContactDiagnostics = { contactShadows: { passExecuted: false, depthSource: this.pass.depthSource(), unavailable: "producer-failed" } };
+      latestContactDiagnostics = { contactShadows: { passExecuted: false, depthSource: this.pass.depthSource(), unavailable: "producer-failed",
+        ...(rayTracedDiagnostics ? { rayTraced: rayTracedDiagnostics } : {}) } };
       throw error;
     }
     const probing = (globalThis as { __A3D_CONTACT_PROBE__?: boolean }).__A3D_CONTACT_PROBE__ === true;
@@ -603,7 +673,8 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         passExecuted: this.pass.passExecuted(),
         depthSource: this.pass.depthSource(),
         ...(unavailable ? { unavailable } : {}),
-        ...(probing ? { probe: this.collectProbe(context) } : {})
+        ...(probing ? { probe: this.collectProbe(context) } : {}),
+        ...(rayTracedDiagnostics ? { rayTraced: rayTracedDiagnostics } : {})
       }
     };
   }
@@ -686,6 +757,8 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
   captureStockDepthFeatures();
   // One reusable pass per device for this contributor, released on disposal or loss.
   let cache: ContactPassCache = { passes: new WeakMap(), refs: new Set() };
+  // Devices that traced: their cached BVH textures are released with the contributor.
+  const rayTracedDevices = new Set<RenderDevice>();
   const contributor: FrameContributor = {
     id: "prd02.contactShadows",
     owner: "prd02",
@@ -694,6 +767,29 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
     // shading samples it (u_contactShadowMask). The tier-default path keeps its pre-WP-4 `after-opaque` slot.
     phases: ["shadows", "after-opaque"],
     passes: (phase, ctx) => {
+      const rayTraced = readPrd02KillSwitches(ctx.source).shadows ? rayTracedShadowRequest(ctx) : null;
+      if (rayTraced) {
+        if (phase !== "shadows") return [];
+        rayTracedDevices.add(ctx.device);
+        if (!ctx.camera) {
+          recordRayTracedSunShadows(ctx.device, false);
+          setContactShadowMask(ctx.device, undefined);
+          ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
+          return [];
+        }
+        const { sunDirection } = collectShadowSystemLights(ctx);
+        if (!sunDirection) {
+          recordRayTracedSunShadows(ctx.device, false);
+          setContactShadowMask(ctx.device, undefined);
+          ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
+          recordUnavailable(ctx, CONTACT_SHADOWS_NO_SUN_REASON,
+            "shadows.rayTraced() has no visible effect: the scene has no shadow-casting directional light. Add a directional light with shadow: true.");
+          return [];
+        }
+        // An authored effects.contactShadows() still tunes the march that covers casters outside the BVH.
+        const request: ContactShadowOptions = { ...(contactShadowOptIn(ctx) ?? {}), intensity: rayTraced.intensity };
+        return [new Prd02ContactShadowsRenderPass(ctx, request, "shading", sunDirection, contactSourceLight(ctx), cache, rayTraced)];
+      }
       const request = contactShadowRequest(ctx);
       const feedsShading = contactShadowOptIn(ctx) !== null || ctx.flags.on(CONTACT_SHADOWS_SUB_FLAG);
       if (phase === "shadows") {
@@ -729,6 +825,10 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
     },
     dispose: () => {
       const failures: unknown[] = [];
+      for (const device of rayTracedDevices) {
+        try { releaseSunShadowScene(device); recordRayTracedSunShadows(device, false); } catch (error) { failures.push(error); }
+      }
+      rayTracedDevices.clear();
       for (const ref of cache.refs) {
         try { ref.deref()?.dispose(); } catch (error) { failures.push(error); }
       }
@@ -742,4 +842,11 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
   registerBenchmarkNonSceneContributor(contributor, ["shadows"]);
   selectiveContributors.set(contributor, captureFrameContributor(contributor));
   return contributor;
+}
+
+/** The unit vector toward the sun the trace jitters around (the trace normalizes the same input). */
+function unitSun(direction: readonly number[]): readonly [number, number, number] {
+  const x = direction[0] ?? 0, y = direction[1] ?? 1, z = direction[2] ?? 0;
+  const length = Math.hypot(x, y, z) || 1;
+  return [x / length, y / length, z / length];
 }

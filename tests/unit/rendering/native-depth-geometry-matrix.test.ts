@@ -541,7 +541,7 @@ describe("depth alpha coverage", () => {
     } finally { warn.mockRestore(); geometry.dispose(); coverage.dispose(); blend.dispose(); device.dispose(); }
   });
 
-  it("rejects unsupported legacy instance alpha and single-sample alpha-to-coverage before any draw", () => {
+  it("rejects single-sample alpha-to-coverage before any draw", () => {
     const geometry = Geometry.triangle();
     const ordinary = new UnlitMaterial();
     const mask = new UnlitMaterial({ alphaTest: 0.5 });
@@ -552,10 +552,10 @@ describe("depth alpha coverage", () => {
     const context = { device, width: 8, height: 8 };
     try {
       device.beginFrame(8, 8);
+      // AUDIT row 24: legacy (non-generated) unlit instance alpha is now reproduced per instance
+      // (`prd02.depthInstanceAlpha`, see alpha-hash-shadow-casters.test.ts), so only single-sample coverage still refuses.
       for (const [caster, code] of [
-        [{ geometry, material: mask, instanceTransforms: new Float32Array([...identity, ...instance]), instanceColors: new Float32Array([1, 1, 1, 1, 1, 1, 1, 0.5]) }, "DEPTH_INSTANCE_ALPHA_UNSUPPORTED"],
         [{ geometry, material: coverage }, "DEPTH_ALPHA_COVERAGE_UNSUPPORTED"],
-
       ] as const) {
         const pass = new DepthPass({ checkedSubmission: true, clippingPass: "shadow", casters: [{ geometry, material: ordinary }, caster] });
         for (const run of [() => pass.prepare(context), () => pass.execute(context)]) {
@@ -576,7 +576,7 @@ describe("depth alpha coverage", () => {
     } finally { ordinary.dispose(); mask.dispose(); coverage.dispose(); blend.dispose(); geometry.dispose(); device.dispose(); }
   });
 
-  it("rejects a newly registered forward alpha hook without invoking it after preparation", () => {
+  it("runs forward draw hooks on masked depth draws and keeps only the uniforms the depth program reflects", () => {
     const geometry = Geometry.triangle();
     const material = new UnlitMaterial({ alphaTest: 0.5 });
     const device = checkedMock();
@@ -587,11 +587,17 @@ describe("depth alpha coverage", () => {
       setRendererQrFlags(createTrustedQrFlags({ A3D_QR_STRICT: true }), device);
       device.beginFrame(8, 8);
       const plan = pass.prepare(context);
-      const remove = registerForwardDrawHook({ id: "test-depth-alpha-late-hook", bind: () => { calls += 1; } });
+      const remove = registerForwardDrawHook({ id: "test-depth-alpha-late-hook", bind: (_item, _shader, set) => {
+        calls += 1;
+        set("u_alphaCutoff", 0.75);
+        set("u_unreflectedHookValue", 1);
+      } });
       try {
-        expect(() => pass.validatePrepared(context, plan)).toThrow(/stale/);
-        expect(calls).toBe(0);
-        expect(device.drawCommands).toHaveLength(0);
+        pass.executePrepared(context, plan);
+        expect(calls).toBe(1);
+        expect(device.drawCommands).toHaveLength(1);
+        expect(device.drawCommands[0]!.uniforms?.get("u_alphaCutoff")).toBe(0.75);
+        expect(device.drawCommands[0]!.uniforms?.has("u_unreflectedHookValue")).toBe(false);
       } finally { remove(); }
       device.endFrame();
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }

@@ -46,6 +46,25 @@ export interface CollectedLight {
   readonly twoSided?: boolean;
   /** Rect area lights: the per-pixel sample cap (`RectAreaLight.sampleBudget`); absent is the full adaptive budget. */
   readonly sampleBudget?: number;
+  /**
+   * Rect area lights: the emitter shape (`lights.area({ shape })`). Absent is `"rect"`. `width` / `height` are the
+   * shape's bounding rectangle in the light's `right` / `up` plane: a disc of radii `rx, ry` packs `2rx, 2ry`; a sphere
+   * of radius `r` packs `2r, 2r`; a tube (capsule along `right`) of segment length `L` and radius `r` packs `L, 2r`.
+   * The generated forward programs integrate each shape with the adaptive emitter quadrature (see
+   * `AREA_LIGHT_SHAPES_FEATURE`).
+   */
+  readonly areaShape?: CollectedAreaLightShape;
+  /**
+   * Rect area lights: anisotropy in `[-0.95, 0.95]` of this light's specular lobe along the light's `right` axis
+   * projected onto the surface (positive stretches the highlight along `right`). Absent or 0 is isotropic.
+   */
+  readonly anisotropy?: number;
+  /**
+   * Rect area lights: an emission texture multiplied into the radiance at each emitter sample (top-left origin over
+   * the shape's bounding rectangle). One textured area light per frame is sampled per pixel; any other textured area
+   * light is shaded with `averageColor` instead and a one-time `AREA_LIGHT_TEXTURE_LIMIT` warning names it.
+   */
+  readonly areaTexture?: CollectedAreaLightTexture;
   readonly spotAngle: number;
   readonly penumbra: number;
   /** Point and spot lights use this inverse-power exponent. The default is 2. */
@@ -66,6 +85,16 @@ export interface CollectedLight {
    * per-light local shadows; the shadow bridge then plans one atlas block per light (`shadows/LocalShadowBlocks.ts`).
    */
   readonly localShadow?: CollectedLocalShadow;
+}
+
+/** Emitter shapes of a rect area light (`CollectedLight.areaShape`). */
+export type CollectedAreaLightShape = "rect" | "disc" | "sphere" | "tube";
+
+/** The emission texture of a rect area light (`CollectedLight.areaTexture`). */
+export interface CollectedAreaLightTexture {
+  readonly texture: import("./Texture").Texture;
+  /** Linear-RGB mean of the texture, used when this light cannot take the per-frame texture slot. */
+  readonly averageColor: readonly [number, number, number];
 }
 
 /** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
@@ -210,9 +239,8 @@ export function collectLight(light: Light): CollectedLight {
   if (light.kind === "hemisphere") {
     throw new Error("HEMISPHERE_NOT_PUNCTUAL: HemisphereLight is collected through collectHemisphereLights(), not punctual collectLight()");
   }
-  if (light instanceof RectAreaLight && light.twoSided && light.castsShadow) {
-    throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rectangular lights do not support two-sided shadow maps");
-  }
+  // A two-sided rect light that casts renders two opposite atlas tiles (shadows/Prd02ShadowBridge.ts); receivers pick
+  // the tile by the side of the emitter plane they are on.
   const matrix = matrixElements(light.transform.worldMatrix);
   const position: [number, number, number] = [matrix[12], matrix[13], matrix[14]];
   const direction = light instanceof DirectionalLight

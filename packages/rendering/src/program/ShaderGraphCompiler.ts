@@ -3,6 +3,7 @@ import { graphSurface, surfaceModel, validateSurface } from "./GraphSurface";
 import { GRAPH_CLIPPING_GLSL, GRAPH_CLIPPING_WGSL } from "../shaders/portableClipping";
 import { GRAPH_PROBE_GLSL, GRAPH_PROBE_WGSL } from "../shaders/advanced-lighting/graph-probe";
 import { CASCADE_SELECT_GLSL, CASCADE_SELECT_WGSL } from "../shadows/CascadeReceiver";
+import { GRAPH_PACKED_CASCADE_SELECT_GLSL, GRAPH_PACKED_CASCADE_SELECT_WGSL } from "../shadows/GraphPackedCascades";
 import { GRAPH_SKINNING_WGSL, ATLAS_UNIFORMS, ATLAS_GLSL, ATLAS_WGSL } from "../shaders/portableSurface";
 import { VARIANCE_RECEIVER_GLSL, VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 /**
@@ -1608,6 +1609,9 @@ ${ATLAS_UNIFORMS}
 uniform float u_graphCascadeCount;
 uniform float u_graphCascadeViewMode;
 uniform vec4 u_graphCascadeSplits;
+// @graph-shadow begin cascadepacked
+uniform vec4 u_graphCascadeSplits2;
+// @graph-shadow end cascadepacked
 uniform mat4 u_graphCascadeMatrices[4];
 uniform vec4 u_graphCascadeParams[4];
 uniform vec4 u_graphCascadeTexels[4];
@@ -1623,6 +1627,12 @@ uniform sampler2D u_graphCascadeTexture2;
 uniform sampler2D u_graphCascadeTexture3;
 // @graph-shadow end cascade4
 vec4 auraGraphCascadeDepth(int cascade, vec2 uv) {
+// @graph-shadow begin cascadepacked
+  // Packed clipmap: level \`cascade\` is half \`cascade & 1\` of texture \`cascade / 2\`; taps clamp to the level's half.
+  float edge = 0.5 / float(textureSize(u_graphCascadeTexture0, 0).y);
+  uv = vec2((clamp(uv.x, edge, 1.0 - edge) + float(cascade - 2 * (cascade / 2))) * 0.5, uv.y);
+  cascade = cascade / 2;
+// @graph-shadow end cascadepacked
   if (cascade == 0) return texture(u_graphCascadeTexture0, uv);
 // @graph-shadow begin cascade2
   if (cascade == 1) return texture(u_graphCascadeTexture1, uv);
@@ -1636,6 +1646,9 @@ vec4 auraGraphCascadeDepth(int cascade, vec2 uv) {
   return vec4(1.0);
 }
 ${CASCADE_SELECT_GLSL}
+// @graph-shadow begin cascadepacked
+${GRAPH_PACKED_CASCADE_SELECT_GLSL}
+// @graph-shadow end cascadepacked
 ${graphPcssGlsl(true)}
 float auraGraphCascadeVisibility(int cascade, vec3 world, vec3 n, vec3 l) {
   if (u_graphCascadePcss[cascade].x > 0.0) return a3dForwardShadowFactorPcss(cascade, world + n * u_graphCascadeParams[cascade].w, n);
@@ -1652,7 +1665,12 @@ float auraGraphCascadeVisibility(int cascade, vec3 world, vec3 n, vec3 l) {
   float weights = 0.0;
   for (int i = 0; i < 32; ++i) {
     if (i >= clamp(int(texel.z), 1, 32)) break;
+// @graph-shadow begin cascadeflat
     vec4 tap = u_graphCascadeSamples[cascade * 32 + i];
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+    vec4 tap = u_graphCascadeSamples[i];
+// @graph-shadow end cascadepacked
     float weight = max(tap.z, 0.0);
     float receiver = depth - params.y - slope * max(1.0, length(tap.xy));
     occlusion += (1.0 - a3dShadowVisibility(auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy), receiver)) * weight;
@@ -1661,13 +1679,28 @@ float auraGraphCascadeVisibility(int cascade, vec3 world, vec3 n, vec3 l) {
   return mix(1.0, 1.0 - (weights > 0.0 ? occlusion / weights : 0.0), clamp(params.x, 0.0, 1.0));
 }
 float auraGraphSunShadow(vec3 world, vec3 n, vec3 l) {
+// @graph-shadow begin cascadeflat
   int count = clamp(int(u_graphCascadeCount), 0, 4);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  int count = clamp(int(u_graphCascadeCount), 0, 8);
+// @graph-shadow end cascadepacked
   if (count == 0) return 1.0;
   float viewDepth = u_graphCascadeViewMode < 0.5 ? max(-(u_viewMatrix * vec4(world, 1.0)).z, 0.0)
     : (u_graphCascadeViewMode < 1.5 ? length(world - u_cameraPosition) : 0.0);
+// @graph-shadow begin cascadeflat
   int cascade = a3dCascadeIndex(viewDepth, u_graphCascadeSplits, count);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  int cascade = auraGraphCascadeIndex8(viewDepth, count);
+// @graph-shadow end cascadepacked
   float visibility = auraGraphCascadeVisibility(cascade, world, n, l);
+// @graph-shadow begin cascadeflat
   float w = a3dCascadeWeight(viewDepth, u_graphCascadeTexels[cascade].w, u_graphCascadeSplits[cascade]);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  float w = a3dCascadeWeight(viewDepth, u_graphCascadeTexels[cascade].w, auraGraphCascadeFar(cascade));
+// @graph-shadow end cascadepacked
   if (w > 0.0 && cascade + 1 < count) {
     return mix(visibility, auraGraphCascadeVisibility(cascade + 1, world, n, l), w);
   }
@@ -1814,7 +1847,8 @@ AuraGraphLight auraGraphSampleLight(ivec2 list, int i, vec3 world, vec3 n) {
   if (s.z > 0.5 && d.w > 1.5 && d.w < 2.5 && length(p.xyz - u_spotShadowLightPosition) <= 0.0001 && dot(d.xyz / max(length(d.xyz), 0.0001), u_spotShadowLightDirection / max(length(u_spotShadowLightDirection), 0.0001)) >= 0.9999) visibility *= auraGraphSpotShadow(world, n, l);
 // @graph-shadow end spot
 // @graph-shadow begin local
-  visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
+  // Rect lights take area PCSS and two-sided tile selection (shadows/AreaShadowPcss.ts); other kinds the tile filter.
+  visibility *= d.w > 2.5 ? auraGraphAreaLightShadow(right.w, p.xyz, normalize(d.xyz), world, n, l) : auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
 // @graph-shadow end local
   return AuraGraphLight(l, c.rgb * c.a * attenuation, visibility);
 }
@@ -1916,7 +1950,17 @@ fn auraGraphShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) 
 }
 // @graph-shadow end directional
 // @graph-shadow begin cascade
+// @graph-shadow begin cascadepacked
+// Packed clipmap: level \`cascade\` is half \`cascade & 1\` of texture \`cascade >> 1\`; taps clamp to the level's half.
 fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
+  let edge = 0.5 / f32(textureDimensions(u_graphCascadeTexture0Texture, 0).y);
+  return auraGraphCascadeTextureDepth(cascade >> 1u, vec2<f32>((clamp(uv.x, edge, 1.0 - edge) + f32(cascade & 1u)) * 0.5, uv.y));
+}
+fn auraGraphCascadeTextureDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
+// @graph-shadow end cascadepacked
+// @graph-shadow begin cascadeflat
+fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
+// @graph-shadow end cascadeflat
   let sampleUv = vec2<f32>(uv.x, 1.0 - uv.y);
   if (cascade == 0u) { return textureSampleLevel(u_graphCascadeTexture0Texture, u_graphCascadeTexture0Sampler, sampleUv, 0.0); }
 // @graph-shadow begin cascade2
@@ -1931,6 +1975,9 @@ fn auraGraphCascadeDepth(cascade: u32, uv: vec2<f32>) -> vec4f {
   return vec4f(1.0);
 }
 ${CASCADE_SELECT_WGSL}
+// @graph-shadow begin cascadepacked
+${GRAPH_PACKED_CASCADE_SELECT_WGSL}
+// @graph-shadow end cascadepacked
 ${graphPcssWgsl(true)}
 fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) -> f32 {
   if (aura.u_graphCascadePcss[cascade].x > 0.0) { return generatedForwardShadowPcss(cascade, world, n, screen); }
@@ -1948,7 +1995,12 @@ fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: v
   var weights = 0.0;
   for (var i = 0u; i < 32u; i++) {
     if (i32(i) >= sampleCount) { break; }
+// @graph-shadow begin cascadeflat
     let tap = aura.u_graphCascadeSamples[cascade * 32u + i];
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+    let tap = aura.u_graphCascadeSamples[i];
+// @graph-shadow end cascadepacked
     let weight = max(tap.z, 0.0);
     let receiver = depth - params.y - slope * max(1.0, length(tap.xy));
     occlusion += weight * (1.0 - a3dShadowVisibility(auraGraphCascadeDepth(cascade, uv + tap.xy * texel.xy), receiver));
@@ -1957,14 +2009,29 @@ fn auraGraphCascadeVisibility(cascade: u32, world: vec3<f32>, n: vec3<f32>, l: v
   return mix(1.0, 1.0 - select(0.0, occlusion / max(weights, 0.0001), weights > 0.0), clamp(params.x, 0.0, 1.0));
 }
 fn auraGraphSunShadow(world: vec3<f32>, n: vec3<f32>, l: vec3<f32>, screen: vec2f) -> f32 {
+// @graph-shadow begin cascadeflat
   let count = clamp(i32(aura.u_graphCascadeCount), 0, 4);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  let count = clamp(i32(aura.u_graphCascadeCount), 0, 8);
+// @graph-shadow end cascadepacked
   if (count == 0) { return 1.0; }
   var viewDepth = 0.0;
   if (aura.u_graphCascadeViewMode < 0.5) { viewDepth = max(-(aura.u_viewMatrix * vec4<f32>(world, 1.0)).z, 0.0); }
   else if (aura.u_graphCascadeViewMode < 1.5) { viewDepth = length(world - aura.u_cameraPosition); }
+// @graph-shadow begin cascadeflat
   let cascade = a3dCascadeIndex(viewDepth, aura.u_graphCascadeSplits, count);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  let cascade = auraGraphCascadeIndex8(viewDepth, count);
+// @graph-shadow end cascadepacked
   let visibility = auraGraphCascadeVisibility(cascade, world, n, l, screen);
+// @graph-shadow begin cascadeflat
   let w = a3dCascadeWeight(viewDepth, aura.u_graphCascadeTexels[cascade].w, aura.u_graphCascadeSplits[cascade]);
+// @graph-shadow end cascadeflat
+// @graph-shadow begin cascadepacked
+  let w = a3dCascadeWeight(viewDepth, aura.u_graphCascadeTexels[cascade].w, auraGraphCascadeFar(cascade));
+// @graph-shadow end cascadepacked
   if (w > 0.0 && i32(cascade + 1u) < count) {
     return mix(visibility, auraGraphCascadeVisibility(cascade + 1u, world, n, l, screen), w);
   }
@@ -2083,7 +2150,8 @@ fn auraGraphSampleLight(list: vec2<i32>, i: i32, world: vec3<f32>, n: vec3<f32>,
   if (s.z > 0.5 && d.w > 1.5 && d.w < 2.5 && distance(p.xyz, aura.u_spotShadowLightPosition) <= 0.0001 && dot(d.xyz / max(length(d.xyz), 0.0001), aura.u_spotShadowLightDirection / max(length(aura.u_spotShadowLightDirection), 0.0001)) >= 0.9999) { visibility *= auraGraphSpotShadow(world, n, l); }
 // @graph-shadow end spot
 // @graph-shadow begin local
-  visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
+  if (d.w > 2.5) { visibility *= auraGraphAreaLightShadow(right.w, p.xyz, normalize(d.xyz), world, n, l, contactScreen); }
+  else { visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l); }
 // @graph-shadow end local
   return AuraGraphLight(l, c.rgb * c.a * attenuation, visibility);
 }

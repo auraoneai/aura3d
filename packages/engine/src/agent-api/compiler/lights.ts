@@ -21,6 +21,7 @@ import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { AuraLightData } from "@aura3d/rendering";
 import type { PhotometricProfileTable } from "@aura3d/rendering";
 import { sumProbeSH } from "./probeSH.js";
+import { authoredAreaAnisotropy, authoredAreaBasis, authoredAreaShape, authoredAreaTexture } from "./areaLights.js";
 
 
 export function createProductionRuntimeFallbackLights(flags?: { on(name: string): boolean }): readonly CollectedLight[] {
@@ -148,12 +149,13 @@ export function createProductionRuntimeStudioLightDescriptors(
 }
 
 export function createProductionRuntimeCollectedLight(
-  descriptor: ProductionRuntimeLightDescriptor & { readonly decay?: number; readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> },
+  descriptor: ProductionRuntimeLightDescriptor & AreaLightDescriptorFields & { readonly decay?: number; readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> },
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
-  // Finite emitters and their legacy proxies have no supported shadow map.
-  const supportedShadow = castsShadow && !rect && descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox";
+  // Physical rect-area emitters cast through the local atlas (a two-sided one through two opposite tiles); the legacy
+  // spot proxies of rect/softbox have no shadow map.
+  const supportedShadow = castsShadow && (rect || (descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox"));
   const source: Light = descriptor.kind === "directional"
     ? new DirectionalLight(descriptor.name)
     : descriptor.kind === "point"
@@ -202,6 +204,9 @@ export function createProductionRuntimeCollectedLight(
     range: descriptor.range,
     ...(rect ? { width: descriptor.authoredWidth ?? 1, height: descriptor.authoredHeight ?? 1 } : {}),
     ...(descriptor.twoSided === true ? { twoSided: true } : {}),
+    ...(rect && descriptor.areaShape ? { areaShape: descriptor.areaShape } : {}),
+    ...(rect && descriptor.anisotropy !== undefined ? { anisotropy: descriptor.anisotropy } : {}),
+    ...(rect && descriptor.areaTexture ? { areaTexture: descriptor.areaTexture } : {}),
     spotAngle: descriptor.spotAngle,
     penumbra: descriptor.penumbra,
     ...(descriptor.decay !== undefined ? { decay: descriptor.decay } : {}),
@@ -218,11 +223,32 @@ export function createProductionRuntimeCollectedLight(
  * three-r185 units (PRD-02 §6.3). Ambient/hemisphere are non-punctual and
  * resolve through the environment path, so they return `null`.
  */
-export interface PhysicalLightDescriptor extends ProductionRuntimeLightDescriptor {
+export interface PhysicalLightDescriptor extends ProductionRuntimeLightDescriptor, AreaLightDescriptorFields {
   readonly rectBasis?: ReturnType<typeof rectBasisFromDirection>;
   /** Inverse-power exponent (PRD-02 §6.3); 0 = no falloff (directional/ambient). */
   readonly decay: number;
   readonly shadowOptions?: AuraDirectionalShadowOptions | AuraLocalShadowOptions;
+}
+
+/** `lights.area` extras a rect-area descriptor carries into its collected light (`compiler/areaLights.ts`). */
+export interface AreaLightDescriptorFields {
+  readonly areaShape?: CollectedLight["areaShape"];
+  readonly anisotropy?: number;
+  readonly areaTexture?: CollectedLight["areaTexture"];
+}
+
+/** Shape, anisotropy, emission texture and explicit emitter frame of a `lights.area` rect node (empty for a plain rect). */
+function authoredAreaFields(node: AuraLightNode, direction: AuraVec3): AreaLightDescriptorFields & { readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> } {
+  const areaShape = authoredAreaShape(node);
+  const anisotropy = authoredAreaAnisotropy(node);
+  const areaTexture = authoredAreaTexture(node);
+  const basis = areaShape || anisotropy !== undefined || areaTexture ? authoredAreaBasis(node, authoredRectFrame(node, direction).direction) : undefined;
+  return {
+    ...(areaShape ? { areaShape } : {}),
+    ...(anisotropy !== undefined ? { anisotropy } : {}),
+    ...(areaTexture ? { areaTexture } : {}),
+    ...(basis ? { rectBasis: basis } : {})
+  };
 }
 
 const FOUR_PI = 4 * Math.PI;
@@ -231,9 +257,6 @@ const FOUR_PI = 4 * Math.PI;
 export function authoredRectTwoSided(node: AuraLightNode): boolean {
   if (node.twoSided !== undefined && typeof node.twoSided !== "boolean") {
     throw new TypeError("rect/softbox twoSided must be a boolean");
-  }
-  if (node.twoSided === true && (node.shadow === true || (typeof node.shadow === "object" && node.shadow !== null))) {
-    throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rect/softbox lights do not support two-sided shadow maps");
   }
   return node.twoSided === true;
 }
@@ -327,12 +350,15 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         penumbra: 0,
         decay: 0,
         shadowPriority: 1,
-        shadowRequested: false,
-        shadowDisabled: true,
+        // Rect / softbox lights cast through the local shadow atlas when `shadow` is set (observations.ts rectShadowSettings).
+        shadowRequested,
+        shadowDisabled,
+        shadowOptions,
         authoredLight: node.light,
         authoredWidth: node.width ?? 1,
         authoredHeight: node.height ?? 1,
-        ...(authoredRectTwoSided(node) ? { twoSided: true } : {})
+        ...(authoredRectTwoSided(node) ? { twoSided: true } : {}),
+        ...authoredAreaFields(node, direction)
       };
     }
     default:
@@ -359,7 +385,7 @@ export function selectShadowedLights(
 ): ShadowedLightSelection {
   const max = options.max ?? 4;
   const autoSun = options.autoSunShadow ?? true;
-  const requested = descriptors.filter((d) => d.kind !== "rect-area" && d.shadowRequested && !d.shadowDisabled);
+  const requested = descriptors.filter((d) => d.shadowRequested && !d.shadowDisabled);
   const casters: PhysicalLightDescriptor[] = [...requested].sort((a, b) =>
     b.shadowPriority - a.shadowPriority || a.name.localeCompare(b.name)
   );
@@ -641,7 +667,7 @@ const PUNCTUAL_LIGHT_KINDS: ReadonlySet<string> = new Set(["directional", "point
 
 /**
  * `punctualLights`: visible authored punctual lights (directional, point, spot, rect/softbox) of the last frame.
- * `localShadowLights`: the visible spot/point lights among them that carry a shadow caster slot.
+ * `localShadowLights`: the visible spot/point/rect lights among them that carry a shadow caster slot.
  * A light hidden with `setVisible(false)` is in neither count.
  */
 export function runtimeLightStats(owner: object | null | undefined): { readonly punctualLights: number; readonly localShadowLights: number } {
@@ -652,7 +678,7 @@ export function runtimeLightStats(owner: object | null | undefined): { readonly 
   for (const light of lights) {
     if (light.source?.visible === false || !PUNCTUAL_LIGHT_KINDS.has(light.kind)) continue;
     punctualLights += 1;
-    if (light.castsShadow && (light.kind === "spot" || light.kind === "point")) localShadowLights += 1;
+    if (light.castsShadow && (light.kind === "spot" || light.kind === "point" || light.kind === "rect-area")) localShadowLights += 1;
   }
   return { punctualLights, localShadowLights };
 }
@@ -1339,7 +1365,8 @@ export function updateRuntimeLight(
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  const basis = rect ? rectBasisFromDirection(direction, rotation) : undefined;
+  // A `lights.area` node's authored right axis (tube axis, anisotropy axis) survives per-frame re-aiming.
+  const basis = rect ? (rotation ? undefined : authoredAreaBasis(node, direction)) ?? rectBasisFromDirection(direction, rotation) : undefined;
   state.shown = { basis, color, intensity, range, direction, position, spotAngle: primary.spotAngle };
   state.lastVersion = handle.version;
 

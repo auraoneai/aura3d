@@ -1,4 +1,5 @@
 import { localFilterGlsl, localFilterWgsl } from "../program/chunks/local_filter";
+import { AREA_SHADOW_PCSS_GRAPH_GLSL, AREA_SHADOW_PCSS_GRAPH_WGSL } from "../shadows/AreaShadowPcss";
 import { VARIANCE_RECEIVER_GLSL, VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 
 // Shared by graph and classic programs. Keep the raw atlas coordinate conventions,
@@ -30,7 +31,8 @@ uniform vec4 u_localShadowRects[6];
 uniform vec4 u_localShadowReceivers[6];
 uniform vec4 u_localShadowTexelScale[2];
 uniform vec4 u_localShadowParams;
-uniform vec2 u_localShadowAtlasTexel;`;
+uniform vec2 u_localShadowAtlasTexel;
+uniform vec4 u_localShadowPcss[12];`;
 
 export const ATLAS_GLSL = `float auraGraphAtlasCompare(vec2 uv, float reference) {
   vec2 pixel = uv / u_localShadowAtlasTexel - 0.5;
@@ -59,7 +61,7 @@ vec4 auraGraphLocalShadowClip(int tile, int face, vec3 lightPosition, vec3 point
 }
 
 float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 world, vec3 n, vec3 l) {
-  if (u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
+  if (u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 3.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
   int face = -1;
   if (kind < 1.5) {
@@ -91,7 +93,8 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
-}`;
+}
+${AREA_SHADOW_PCSS_GRAPH_GLSL}`;
 
 export const ATLAS_WGSL = `fn auraGraphAtlasDepth(uv: vec2<f32>) -> vec4f {
   return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0);
@@ -123,7 +126,7 @@ fn auraGraphLocalShadowClip(tile: i32, face: i32, lightPosition: vec3f, point: v
   return aura.u_localShadowMatrices[u32(tile)] * vec4f(local, 1.0);
 }
 fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: vec3<f32>, n: vec3<f32>, l: vec3<f32>) -> f32 {
-  if (aura.u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
+  if (aura.u_localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 3.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
   var cubeFace = -1;
   if (kind < 1.5) {
@@ -159,7 +162,8 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
   let halfTexel = 0.5 * aura.u_localShadowAtlasTexel;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(aura.u_localShadowParams.x * tuning.x, 0.0, 1.0));
-}`;
+}
+${AREA_SHADOW_PCSS_GRAPH_WGSL}`;
 export const portableSurface = Object.freeze({
   skinningWgsl: GRAPH_SKINNING_WGSL,
   localShadowGlsl: [ATLAS_UNIFORMS, VARIANCE_RECEIVER_GLSL, ATLAS_GLSL].join("\n"),

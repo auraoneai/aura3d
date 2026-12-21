@@ -1,3 +1,5 @@
+import { AREA_SHADOW_PCSS_FEATURE } from "./shadows/AreaShadowPcss";
+import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_UNIFORM, areaLightProgramFeatures, boundAreaLightTexture, resolveAreaLightTextures } from "./lighting/AreaLightShapes";
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
@@ -1004,6 +1006,17 @@ export function registerForwardDrawHook(hook: ForwardDrawHook): () => void {
   };
 }
 
+/**
+ * Run the registered forward draw hooks for a depth or shadow draw of `item`: each hook binds through `set` exactly as
+ * it does on the forward draw, and only uniforms `shader` reflects are kept. A masked depth draw uses this so a hook that
+ * writes an alpha input (`u_baseColor`, `u_alphaCutoff`, a base-colour map) cuts the shadow the way it cuts the surface.
+ */
+export function applyForwardDrawHooksToDepth(item: RenderItem, shader: RenderShaderProgram, set: (name: string, value: UniformValue) => void): void {
+  if (forwardDrawHooks.length === 0) return;
+  const reflected = shader.reflection.uniforms;
+  for (const hook of forwardDrawHooks) hook.bind(item, shader, (name, value) => { if (reflected.has(name)) set(name, value); });
+}
+
 export interface RenderItemDrawRange {
   readonly start: number;
   readonly count: number;
@@ -1381,7 +1394,20 @@ export interface ForwardShadowMapOptions {
    * existing programs render exactly as before.
    */
   readonly spotLight?: ForwardSpotShadowMapOptions;
+  /**
+   * Sun cascades: 2..4 maps with one texture each, or 5..8 levels of a packed `shadows.vsm` clipmap where cascade `i`
+   * lives in the left (`i` even) or right (`i` odd) half of texture `i >> 1` (cascades `2k` and `2k + 1` share one
+   * `texture`, which is twice as wide as tall). Matrices and `texelSize` stay level-local in both layouts.
+   */
   readonly cascades?: readonly ForwardShadowCascadeOptions[];
+  /**
+   * Set on one level of a packed `shadows.vsm` clipmap: this map is the left (0) or right (1) half of `texture`, and
+   * `lightMatrix` / `texelSize` describe the level alone. Cascade receivers map each tap into the half; every stock
+   * single-map receiver gets `u_shadowMapPacked` (1 left, 2 right) and clamps each tap to the half
+   * (`shadows/PackedSunMap.ts`). A third-party shader without that uniform gets the matrix and texel size remapped into
+   * the half instead and a one-time SHADOW_PACKED_RECEIVER_UNCLAMPED warning (`forward/Lighting.ts`).
+   */
+  readonly packedHalf?: 0 | 1;
   /**
    * GU47 eint (E-B handoff EB-3): set on every PRD-02 bridge frame (`shadows/Prd02ShadowBridge.ts`). The map above
    * is then the sun's, so spot / point casters never sample it; casters that got PRD-02 atlas tiles sample those
@@ -1425,6 +1451,12 @@ export interface ForwardLocalShadowOptions {
   readonly slopeBiasTexels: number;
   /** Receiver offset along its normal before the lookup, in tile texels. */
   readonly normalBiasTexels: number;
+  /**
+   * Area-light PCSS per tile (`shadows/AreaShadowPcss.ts`, 48 floats = 2 vec4 per tile): the emitter's half axes in
+   * atlas UV at unit depth and the limits / two-sided marker. Set when a rect light holds a slot; programs shading
+   * such a light then select `AREA_SHADOW_PCSS_FEATURE` and sample the raw atlas.
+   */
+  readonly pcss?: Float32Array;
 }
 
 /**
@@ -1438,13 +1470,13 @@ export function forwardShadedLights(
   standalone?: Pick<ForwardShadowMapOptions, "pointLight" | "spotLight">
 ): readonly CollectedLight[] {
   if (!lights) return [];
-  if (!localShadows) return lights;
+  if (!localShadows) return resolveAreaLightTextures(lights);
   let changed = false;
   const shaded = lights.map((light): CollectedLight => {
-    if (!light.castsShadow || (light.kind !== "spot" && light.kind !== "point")) return light;
+    if (!light.castsShadow || (light.kind !== "spot" && light.kind !== "point" && light.kind !== "rect-area")) return light;
     const slot = localShadows.slots.get(light);
     // A light not in the local atlas can still own the independent legacy map.
-    const legacy = light.kind === "point" ? standalone?.pointLight : standalone?.spotLight;
+    const legacy = light.kind === "point" ? standalone?.pointLight : light.kind === "spot" ? standalone?.spotLight : undefined;
     if (slot === undefined && legacy && legacy.strength !== 0 && legacy.lightPosition?.length === 3
       && isFiniteArrayLike(legacy.lightPosition) && graphShadowPositionMatches(light.position, legacy.lightPosition)
       && (light.kind !== "spot" || (standalone?.spotLight?.lightDirection?.length === 3
@@ -1453,7 +1485,8 @@ export function forwardShadedLights(
     const out: LocalShadowedLight = { ...light, castsShadow: false, ...(slot === undefined ? {} : { localShadowSlot: slot }) };
     return out;
   });
-  return changed ? shaded : lights;
+  // One area-light emission texture per frame; any other textured area light emits its average colour (warned once).
+  return resolveAreaLightTextures(changed ? shaded : lights);
 }
 
 export interface ForwardShadowCascadeOptions {
@@ -3029,6 +3062,7 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_lightData", packed.data);
     }
     applyClusteredLightingUniforms(this.clusteredLighting, shader, uniforms);
+    if (shader.reflection.uniforms.has(AREA_LIGHT_TEXTURE_UNIFORM)) uniforms.set(AREA_LIGHT_TEXTURE_UNIFORM, areaLightTextureBinding(this.shadedLights()));
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
     if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
@@ -3104,7 +3138,9 @@ export class ForwardPass extends BaseRenderPass {
     // Portable graphs and native generated WebGPU programs consume the raw
     // atlas; generated WebGL retains the depth-comparison sampler.
     const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && shader.reflection.uniforms.has("u_localShadowAtlas");
-    if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f"))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
+    // Area PCSS (`AREA_SHADOW_PCSS_FEATURE`) reads raw depth on WebGL2 too.
+    const areaPcssProgram = generated && this.lastProgramFeatures?.features[AREA_SHADOW_PCSS_FEATURE] === true;
+    if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f" || areaPcssProgram))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
       if (item.receiveShadow !== false && atlas && activeLocalShadows) {
         const raw = atlas.rawTexture;
         if (!raw || !raw.texture || !raw.validate().ok || raw.texture.dimension !== "2d" || raw.sampler.compare !== undefined
@@ -4182,6 +4218,7 @@ export class ForwardPass extends BaseRenderPass {
           (shadowMap?.localShadows?.slots.size ?? 0) > 0,
           shadowMap?.localShadows !== undefined && shadowMap.localShadows.strength === 0,
           shadowMap?.localShadows?.rawTexture?.texture?.format === "rgba16f",
+          shadowMap?.localShadows?.pcss !== undefined,
           shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
           shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0
         );
@@ -4311,6 +4348,17 @@ export class ForwardPass extends BaseRenderPass {
       selectedFeatures[PROJECTED_SPOT_FEATURE] = true;
       const count = this.options.projectedSpotFrame?.cache?.packet.count ?? 1;
       if (count > 1) selectedFeatures["a3d.projectedSpotCount"] = count;
+    }
+    // Shaped / textured / anisotropic area lights select the extended rect integral (lighting/AreaLightShapes.ts).
+    // Pass-owned like the light buckets: never a material's choice. Plain rect lights leave the program unchanged.
+    delete selectedFeatures[AREA_LIGHT_SHAPES_FEATURE];
+    delete selectedFeatures[AREA_LIGHT_TEXTURE_FEATURE];
+    if (mf.lighting === "lit" && axes.lights.rect > 0) Object.assign(selectedFeatures, areaLightProgramFeatures(this.shadedLights()));
+    // Rect shadows through the atlas: real PCSS over the projected emitter and two-sided tile selection.
+    delete selectedFeatures[AREA_SHADOW_PCSS_FEATURE];
+    if (mf.lighting === "lit" && axes.lights.rect > 0 && axes.shadows.localShadows > 0 && this.options.shadowMap?.localShadows?.pcss
+        && this.shadedLights().some((light) => light.kind === "rect-area" && (light as LocalShadowedLight).localShadowSlot !== undefined)) {
+      selectedFeatures[AREA_SHADOW_PCSS_FEATURE] = true;
     }
     delete selectedFeatures[PROGRAM_CLIPPING_FEATURE];
     if (clipping && clipping.groups.length > 0) selectedFeatures[PROGRAM_CLIPPING_FEATURE] = true;
@@ -4782,7 +4830,7 @@ export function forwardPassFeatureAxes(
     lights: forwardLightBuckets(directional, point, spot, rect, clustered, env?.proceduralMap !== undefined),
     shadows: options.shadowMap
       ? {
-          cascades: Math.max(1, Math.min(4, options.shadowMap.cascades?.length ?? 1)) as 0 | 1 | 2 | 3 | 4,
+          cascades: Math.max(1, Math.min(MAX_FORWARD_SHADOW_CASCADES, options.shadowMap.cascades?.length ?? 1)) as ProgramFeatures["shadows"]["cascades"],
           pcfTaps: 4,
           // GU47 eint (EB-3): one variant for any tile count, so lights entering / leaving do not recompile.
           localShadows: (options.shadowMap.localShadows?.slots.size ?? 0) > 0 ? MAX_FORWARD_LOCAL_SHADOW_TILES : 0,
@@ -5563,6 +5611,22 @@ function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
 
 /** Both packed and clustered light data retain input order for their active
  * paths, so the producer's actual light identity selects exactly one entry. */
+const AREA_LIGHT_TEXTURE_SAMPLER = Sampler.trilinear({ wrap: "clamp" });
+const ABSENT_AREA_LIGHT_TEXTURE = new TextureBinding({ name: AREA_LIGHT_TEXTURE_UNIFORM, required: false });
+const areaLightTextureBindings = new WeakMap<Texture, TextureBinding>();
+
+/** The frame's one textured area light's emission texture (`resolveAreaLightTextures` kept at most one). */
+function areaLightTextureBinding(lights: readonly CollectedLight[]): TextureBinding {
+  const bound = boundAreaLightTexture(lights);
+  if (!bound) return ABSENT_AREA_LIGHT_TEXTURE;
+  let binding = areaLightTextureBindings.get(bound.texture);
+  if (!binding) {
+    binding = new TextureBinding({ name: AREA_LIGHT_TEXTURE_UNIFORM, texture: bound.texture, sampler: AREA_LIGHT_TEXTURE_SAMPLER, required: true, expectedDimension: "2d" });
+    areaLightTextureBindings.set(bound.texture, binding);
+  }
+  return binding;
+}
+
 function contactShadowLightIndex(scope: ContactShadowMaskScope | undefined, item: RenderItem, lights: readonly CollectedLight[]): number {
   if (item.receiveShadow === false) return -1;
   const mask = resolveContactShadowMask(scope);
@@ -5640,7 +5704,10 @@ const GRAPH_EMPTY_CASCADE_TEXTURES = Array.from({ length: 4 }, (_, index) => new
 }));
 
 interface GeneratedCascadeUniformsPacket {
+  /** One binding per cascade texture: one per cascade up to four, one per level pair when packed. */
   readonly textures: readonly TextureBinding[];
+  /** 5..8 cascades: levels 4..7 (`u_csm*2`). */
+  readonly packed?: { readonly far: Float32Array; readonly start: Float32Array; readonly normal: Float32Array; readonly radius: Float32Array; readonly matrices: Float32Array };
   readonly depth: readonly [number, number, number, number];
   readonly matrix0: Float32Array;
   readonly far: Float32Array;
@@ -5652,13 +5719,33 @@ interface GeneratedCascadeUniformsPacket {
 
 const CSM_MAP_UNIFORM_NAMES = ["u_shadowMapTexture", "u_csmMap1", "u_csmMap2", "u_csmMap3"] as const;
 
+/** Most sun cascades a forward program samples: eight `shadows.vsm` levels packed two per texture. */
+export const MAX_FORWARD_SHADOW_CASCADES = 8;
+
+/**
+ * 5..8 cascades are a packed clipmap: cascade `i` is half `i & 1` of texture `i >> 1`. Every cascade must say so and
+ * each pair must share one texture; anything else would sample the wrong level.
+ */
+function assertPackedCascades(cascades: readonly ForwardShadowCascadeOptions[], code: string, label: string | undefined): void {
+  if (cascades.length <= 4) return;
+  for (let index = 0; index < cascades.length; index += 1) {
+    const map = cascades[index]!.shadowMap;
+    const pair = cascades[index & ~1]!.shadowMap;
+    if (map.packedHalf !== (index & 1) || map.texture.texture !== pair.texture.texture) {
+      throw new RenderDeviceError("Five to eight cascades must pack two levels per texture", code, { index, label });
+    }
+  }
+}
+
 /** Directional filters share one kernel and differ in their light-space conversions. */
 function buildGeneratedCascadeUniformsPacket(options: ForwardPassOptions, item: RenderItem): GeneratedCascadeUniformsPacket {
   const cascades = options.shadowMap?.cascades;
-  if (!cascades || cascades.length < 2 || cascades.length > 4)
+  if (!cascades || cascades.length < 2 || cascades.length > MAX_FORWARD_SHADOW_CASCADES)
     throw new RenderDeviceError("Missing directional cascade maps", "SHADOW_CASCADE_BINDING_INVALID");
-  const far = new Float32Array(4), start = new Float32Array(4), normal = new Float32Array(4);
-  const radius = new Float32Array(4), matrices = new Float32Array(64);
+  assertPackedCascades(cascades, "SHADOW_CASCADE_BINDING_INVALID", item.label);
+  const lanes = cascades.length > 4 ? 8 : 4;
+  const far = new Float32Array(lanes), start = new Float32Array(lanes), normal = new Float32Array(lanes);
+  const radius = new Float32Array(lanes), matrices = new Float32Array(lanes * 16);
   const textures: TextureBinding[] = [];
   for (let index = 0; index < cascades.length; index += 1) {
     const split = cascades[index]!;
@@ -5668,12 +5755,17 @@ function buildGeneratedCascadeUniformsPacket(options: ForwardPassOptions, item: 
     normal[index] = map.normalBias ?? 0;
     radius[index] = map.pcss?.radiusPerDepth ?? 0;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
-    textures.push(map.texture);
+    if (lanes === 4 || (index & 1) === 0) textures.push(map.texture);
   }
   const view = options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix;
   const depth: readonly [number, number, number, number] = view && view.length === 16 && isFiniteArrayLike(view)
     ? [-view[2]!, -view[6]!, -view[10]!, -view[14]!] : [0, 0, 0, options.cameraPosition ? 0 : -1];
-  return { textures, depth, matrix0: matrices.subarray(0, 16), far, start, normal, radius, matrices };
+  if (lanes === 4) return { textures, depth, matrix0: matrices.subarray(0, 16), far, start, normal, radius, matrices };
+  return {
+    textures, depth, matrix0: matrices.subarray(0, 16),
+    far: far.subarray(0, 4), start: start.subarray(0, 4), normal: normal.subarray(0, 4), radius: radius.subarray(0, 4), matrices: matrices.subarray(0, 64),
+    packed: { far: far.subarray(4), start: start.subarray(4), normal: normal.subarray(4), radius: radius.subarray(4), matrices: matrices.subarray(64) }
+  };
 }
 
 function applyGeneratedCascadeUniformsPacket(packet: GeneratedCascadeUniformsPacket, uniforms: Map<string, UniformValue>): void {
@@ -5687,6 +5779,13 @@ function applyGeneratedCascadeUniformsPacket(packet: GeneratedCascadeUniformsPac
   uniforms.set("u_csmNormal", packet.normal);
   uniforms.set("u_csmRadius", packet.radius);
   uniforms.set("u_csmMatrices", packet.matrices);
+  if (packet.packed) {
+    uniforms.set("u_csmFar2", packet.packed.far);
+    uniforms.set("u_csmStart2", packet.packed.start);
+    uniforms.set("u_csmNormal2", packet.packed.normal);
+    uniforms.set("u_csmRadius2", packet.packed.radius);
+    uniforms.set("u_csmMatrices2", packet.packed.matrices);
+  }
 }
 
 /** Per-fragment graph cascade packet. Every map retains its own filter and
@@ -5694,12 +5793,16 @@ function applyGeneratedCascadeUniformsPacket(packet: GeneratedCascadeUniformsPac
 function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem, device: RenderDevice, shader: RenderShaderProgram, uniforms: Map<string, UniformValue>): void {
   if (!shader.reflection.uniforms.has("u_graphCascadeCount")) return;
   const cascades = item.receiveShadow === false ? [] : options.shadowMap?.cascades ?? [];
-  if (cascades.length > 4) throw new RenderDeviceError("Graph shadow receivers support at most four cascades", "GRAPH_CASCADE_CONTRACT", { count: cascades.length });
+  if (cascades.length > MAX_FORWARD_SHADOW_CASCADES) throw new RenderDeviceError("Graph shadow receivers support at most eight cascades", "GRAPH_CASCADE_CONTRACT", { count: cascades.length });
+  assertPackedCascades(cascades, "GRAPH_CASCADE_CONTRACT", item.label);
+  // A packed clipmap (5..8 levels) shares one PCF kernel (u_graphCascadeSamples[32]); its levels come from one sun config.
+  const packed = cascades.length > 4;
   const capacity = Math.max(1, cascades.length);
-  const splits = new Float32Array(4), matrices = new Float32Array(capacity * 16), params = new Float32Array(capacity * 4);
+  const splits = new Float32Array(packed ? 8 : 4), matrices = new Float32Array(capacity * 16), params = new Float32Array(capacity * 4);
   const pcss = new Float32Array(capacity * 4);
-  const texels = new Float32Array(capacity * 4), samples = new Float32Array(capacity * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
+  const texels = new Float32Array(capacity * 4), samples = new Float32Array((packed ? 1 : capacity) * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
   let previousFar = 0;
+  let sharedKernel: Float32Array | undefined;
   for (let index = 0; index < capacity; index += 1) {
     const cascade = cascades[index];
     if (!cascade) {
@@ -5721,21 +5824,29 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
       throw new RenderDeviceError("Invalid graph cascade shadow binding", "GRAPH_CASCADE_CONTRACT", { index, material: item.label });
     }
     const kernel = applyShadowPcfTapTier(map.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, map.pcfTapTier);
-    const packed = packForwardShadowPcfSamples(kernel, item.label);
+    const kernelSamples = packForwardShadowPcfSamples(kernel, item.label);
+    if (packed && sharedKernel && (sharedKernel.length !== kernelSamples.length || sharedKernel.some((value, i) => value !== kernelSamples[i]))) {
+      throw new RenderDeviceError("Packed graph cascades share one PCF kernel", "GRAPH_CASCADE_CONTRACT", { index, material: item.label });
+    }
+    sharedKernel ??= kernelSamples;
     splits[index] = cascade.far;
     matrices.set(toMat4Uniform(map.lightMatrix, "cascade.lightMatrix", item.label), index * 16);
     if (map.pcss) pcss.set([map.pcss.radiusPerDepth, map.pcss.minRadius, map.pcss.maxRadius, pcssQualityCode(map.pcss)], index * 4);
     params.set([strength, bias, slopeBias, normalBias], index * 4);
     texels.set([texel[0]!, texel[1]!, kernel.samples.length, cascade.blendStart ?? cascade.far], index * 4);
-    samples.set(packed, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
-    uniforms.set(`u_graphCascadeTexture${index}`, texture);
+    if (!packed) samples.set(kernelSamples, index * MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
+    else if (index === 0) samples.set(kernelSamples, 0);
+    // Packed: texture `index >> 1` holds levels index & ~1 and index | 1.
+    if (!packed) uniforms.set(`u_graphCascadeTexture${index}`, texture);
+    else if ((index & 1) === 0) uniforms.set(`u_graphCascadeTexture${index >> 1}`, texture);
     previousFar = cascade.far;
   }
   const view = options.customFrameCamera?.viewMatrix ?? options.cameraViewMatrix;
   const viewMode = view !== undefined && view.length === 16 && isFiniteArrayLike(view) ? 0 : options.cameraPosition && isFiniteArrayLike(options.cameraPosition) ? 1 : 2;
   uniforms.set("u_graphCascadeCount", cascades.length);
   uniforms.set("u_graphCascadeViewMode", viewMode);
-  uniforms.set("u_graphCascadeSplits", splits);
+  uniforms.set("u_graphCascadeSplits", packed ? splits.subarray(0, 4) : splits);
+  if (packed) uniforms.set("u_graphCascadeSplits2", splits.subarray(4));
   uniforms.set("u_graphCascadeMatrices", matrices);
   uniforms.set("u_graphCascadePcss", pcss);
   uniforms.set("u_graphCascadeParams", params);
@@ -5877,9 +5988,10 @@ function graphDrawShaderKey(material: Material, item: RenderItem, device: Render
   if (item.receiveShadow !== false && shadow) {
     const directional = lights.some((light) => light.kind === "directional" && light.castsShadow);
     const cascadeCount = shadow.cascades?.length ?? 0;
-    if (directional && cascadeCount > 4) throw new RenderDeviceError("Graph shadow receivers support at most four cascades", "GRAPH_CASCADE_CONTRACT", { count: cascadeCount });
+    if (directional && cascadeCount > MAX_FORWARD_SHADOW_CASCADES) throw new RenderDeviceError("Graph shadow receivers support at most eight cascades", "GRAPH_CASCADE_CONTRACT", { count: cascadeCount });
     if (directional && cascadeCount > 0) {
-      if (shadow.cascades!.some((cascade) => cascade.shadowMap.strength !== 0)) mask |= 16 | ((cascadeCount - 1) << 5);
+      // Bits 5-6: (count - 1) & 3; bit 8: a packed clipmap of 5..8 levels (count = 5 + bits 5-6).
+      if (shadow.cascades!.some((cascade) => cascade.shadowMap.strength !== 0)) mask |= 16 | (((cascadeCount - 1) & 3) << 5) | (cascadeCount > 4 ? 256 : 0);
     } else if (directional && shadow.strength !== 0) mask |= 1;
     if (shadow.pointLight && shadow.pointLight.strength !== 0 && lights.some((light) => light.kind === "point" && light.castsShadow)) mask |= 2;
     if (shadow.spotLight && shadow.spotLight.strength !== 0 && lights.some((light) => light.kind === "spot" && light.castsShadow)) mask |= 4;

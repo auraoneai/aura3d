@@ -88,11 +88,11 @@ export const shadows = {
    * the deprecated cylinder footprint node for backward compatibility with PRD-02 callers.
    */
   contact: unifiedContactShadow,
-  /** Aura3D 6.4.2 — Virtual Shadow Maps (`16k²` clipmap virtual pages with physical LRU cache). */
+  /** Virtual shadow maps for the sun: a page-snapped camera clipmap rendered page by page where receivers need it. */
   vsm: shadowsVsm,
-  /** Aura3D 6.4.2 — Dynamic screen-coverage multi-light shadow atlas with fail-open budget policy. */
+  /** Local-light (spot, point, rect) shadow atlas budget and tile sizes; over-budget lights are reported. */
   atlas: shadowsAtlas,
-  /** Aura3D 6.4.2 — Hardware/compute ray-traced soft area shadows with blue-noise denoiser. */
+  /** Ray-traced sun shadows: per-pixel rays against a BVH of the scene's triangles, on WebGL2 and WebGPU. */
   rayTraced: shadowsRayTraced,
   /** Blob footprint shadow — the PRD-02 name for `contact` (C-10). */
   blobShadow: (options: {

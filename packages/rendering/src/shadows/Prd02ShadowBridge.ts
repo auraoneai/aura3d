@@ -32,6 +32,7 @@ import type { RenderDevice } from "../RenderDevice";
 import { Sampler } from "../Sampler";
 import { createPoissonDiskShadowKernel, createShadowFilterKernel, type ShadowFilterKernel } from "../ShadowMap";
 import { localShadowFilter, MAX_SHADOW_SOFTNESS_TEXELS } from "./ReceiverFilter";
+import { AREA_SHADOW_PCSS_FLOATS, areaEmitterHalfExtents, areaEmitterKernelShape, areaEmitterTileAxes, areaShadowLimits, areaShadowTapTier, areaShadowUsesPcss } from "./AreaShadowPcss";
 import { isShadowPcfTapTier } from "./ShadowFilterTier";
 import { TextureBinding } from "../TextureBinding";
 import type { QrFlags } from "../contracts/core";
@@ -40,9 +41,11 @@ import { QUALITY_TIERS } from "../contracts/quality";
 import type { RenderItem } from "../contracts/renderItem";
 import type { RenderSource } from "../contracts/renderSource";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CSM } from "../passes/Prd02SubFlags";
+import { rayTracedSunShadowsActive } from "./rayTracedActive";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
+import { VSM_MAX_SAMPLED_LEVELS } from "./VirtualShadowClipmap";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
 import {
   contactHardeningReceiver,
@@ -92,6 +95,10 @@ interface Prd02ShadowsConfigLike {
   readonly fit?: ShadowSystemConfigInput["fit"];
   /** `defaulted`: turned on by the 6.0 visual defaults, not authored, so the runtime governor may step it down. */
   readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number; readonly balanced?: boolean; readonly economy?: boolean };
+  /** `shadows.vsm`: the sun renders as a virtual-shadow-map clipmap (`VirtualShadowClipmap.ts`). */
+  readonly vsm?: ShadowSystemConfigInput["vsm"];
+  /** `shadows.atlas`: local atlas edge, tile sizes and budget. */
+  readonly atlas?: ShadowSystemConfigInput["atlas"];
 }
 
 interface ShadowOptionsLike {
@@ -112,8 +119,8 @@ function shadowOptionsOf(source: SourceLike): ShadowOptionsLike | undefined {
   return shadow && typeof shadow === "object" ? (shadow as ShadowOptionsLike) : undefined;
 }
 
-function clampCascades(value: number): 1 | 2 | 3 | 4 {
-  return Math.min(4, Math.max(1, Math.round(value))) as 1 | 2 | 3 | 4;
+function clampCascades(value: number, max = 4): ShadowSystemConfigInput["cascades"] {
+  return Math.min(max, Math.max(1, Math.round(value))) as ShadowSystemConfigInput["cascades"];
 }
 
 /**
@@ -139,7 +146,10 @@ export function prd02ShadowConfig(
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
   const request = compiled?.requestedCascadeCount ?? compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades;
-  const cascades = fit || !csmOn ? 1 : clampCascades(compiled?.cascades ?? request);
+  // `shadows.vsm` with a fixed box caches the box's pages (one level); with cascades it is the clipmap of every requested
+  // level (1..8, VSM_MAX_SAMPLED_LEVELS; five to eight pack two levels per texture). Split cascades stay at four.
+  const vsm = compiled?.vsm && Number.isFinite(compiled.vsm.levels) && compiled.vsm.levels >= 1 ? compiled.vsm : undefined;
+  const cascades = fit || !csmOn ? 1 : vsm ? clampCascades(vsm.levels, VSM_MAX_SAMPLED_LEVELS) : clampCascades(compiled?.cascades ?? request);
   const far = cameraFar ?? 200;
   return {
     enabled: (compiled?.enabled ?? true) && options?.enabled !== false,
@@ -161,6 +171,8 @@ export function prd02ShadowConfig(
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
     ...(fit ? { fit } : {}),
+    ...(vsm ? { vsm } : {}),
+    ...(compiled?.atlas ? { atlas: compiled.atlas } : {}),
     // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
     ...(filter !== "hard" && filter !== "vsm" && compiled?.softness !== 0 && (filter === "pcss" || (compiled?.contactHardening?.lightSize ?? 0) > 0)
       ? { contactHardening: {
@@ -187,10 +199,22 @@ function fixedShadowBoxOf(fit: Prd02ShadowsConfigLike["fit"]): ShadowSystemConfi
   return fit;
 }
 
-/** A shadow-casting spot / point light of the compiled source and its PRD-02 shadow-system input. */
+/** Half-angle of a rect area light's shadow tile: receivers within 60 degrees of the emitter normal are shadowed. */
+export const RECT_SHADOW_HALF_ANGLE = Math.PI / 3;
+/** Shadow tile depth range of a rect area light without a finite range, metres. */
+export const RECT_SHADOW_DEFAULT_RANGE = 40;
+/** Local shadow tile edge on the Low tier (the default tile is 256 px). */
+export const LOW_TIER_LOCAL_TILE_SIZE = 128;
+
+/**
+ * A shadow-casting spot / point / rect light of the compiled source and its PRD-02 shadow-system input. A two-sided
+ * rect light yields two entries: its front tile (along the light's direction) and, right after it, its back tile
+ * (`back: true`, the opposite direction). Receivers pick the tile by the side of the emitter plane they are on.
+ */
 export interface Prd02LocalShadowLight {
   readonly input: ShadowSystemLocalLight;
   readonly light: CollectedLight;
+  readonly back?: boolean;
 }
 
 /**
@@ -206,16 +230,21 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
   const out: Prd02LocalShadowLight[] = [];
   for (const light of collected) {
     if (!light.castsShadow || !isLightVisibleInHierarchy(light.source, root)) continue;
-    if (light.kind !== "spot" && light.kind !== "point") continue;
-    out.push({
+    if (light.kind !== "spot" && light.kind !== "point" && light.kind !== "rect-area") continue;
+    // A rect area light casts from its centre along its normal through a spot-style tile (RECT_SHADOW_HALF_ANGLE); a
+    // two-sided panel adds the opposite tile right after it.
+    const rect = light.kind === "rect-area";
+    const sides = rect && light.twoSided === true ? [false, true] : [false];
+    for (const back of sides) out.push({
       light,
+      ...(back ? { back: true } : {}),
       input: {
         shadowIndex: out.length,
-        kind: light.kind,
+        kind: light.kind === "point" ? "point" : "spot",
         position: light.position,
-        direction: light.kind === "spot" ? light.direction : [0, -1, 0],
-        range: light.range,
-        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
+        direction: light.kind === "point" ? [0, -1, 0] : back ? [-light.direction[0], -light.direction[1], -light.direction[2]] : light.direction,
+        range: rect ? (light.range > 0 ? light.range : RECT_SHADOW_DEFAULT_RANGE) : light.range,
+        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : rect ? { outerAngleRadians: RECT_SHADOW_HALF_ANGLE } : {}),
         ...(light.localShadow?.variance ? { variance: light.localShadow.variance } : {}),
         // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
         ...(light.localShadow && !light.localShadow.sharedTile ? {
@@ -483,10 +512,16 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const concrete = input.camera as (Camera & { near?: number; far?: number }) | undefined;
   const camera = concrete?.viewProjectionMatrix ? concrete : observed?.camera ?? input.frameCamera;
   if (!camera?.viewProjectionMatrix) return bail("no-camera");
-  const sun = prd02SunDirection(input.source);
+  // `shadows.rayTraced({ replaceShadowMap: true })`: the traced mask is the sun's whole visibility, so its map is not
+  // rendered while the trace publishes (one-frame lag: a frame that fails to trace brings the map back next frame).
+  const tracedSun = rayTracedSunShadowsActive(input.device)
+    && (shadowOptionsOf(input.source) as { prd02RayTraced?: { replaceShadowMap?: boolean } } | undefined)?.prd02RayTraced?.replaceShadowMap === true;
+  const sun = tracedSun ? null : prd02SunDirection(input.source);
   const localLights = prd02LocalShadowLights(input.source);
-  if (!sun && localLights.length === 0) return bail("no-sun");
+  if (!sun && localLights.length === 0) return bail(tracedSun ? "ray-traced-sun" : "no-sun");
   const tier = input.tier ?? QUALITY_TIERS.high;
+  // Low tier: local casters keep their shadow on a cheaper tile instead of losing it.
+  const lowTier = tier === QUALITY_TIERS.low || tier.shadow === QUALITY_TIERS.low.shadow;
   const baseConfig = prd02ShadowConfig(input.source, input.flags, tier, camera.far);
   const collected = (input.source as { collectedLights?: Iterable<CollectedLight> })?.collectedLights;
   const sunLight = sun && collected ? Array.from(collected).find(light => light.kind === "directional" && light.castsShadow && isLightVisibleInHierarchy(light.source, sceneFromSource(input.source as RenderSource)?.root)) : undefined;
@@ -539,20 +574,28 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const steppedConfig: ShadowSystemConfigInput = contactHardeningSteppedDown
     ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
     : rawConfig;
-  const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
+  // The governor's full-quality rung allows four maps, the split-cascade maximum. A `shadows.vsm` clipmap keeps every
+  // requested level there (up to eight, packed); only a stepped-down rung (fewer than four) caps its levels too.
+  const runtimeCascades = runtimeClamp?.maxShadowCascades;
+  const cascadeCap = runtimeCascades === undefined ? undefined
+    : rawConfig.vsm !== undefined && runtimeCascades >= 4 ? VSM_MAX_SAMPLED_LEVELS : runtimeCascades;
+  const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
     ? {
       ...steppedConfig,
-      ...(runtimeClamp.maxShadowCascades !== undefined && runtimeClamp.maxShadowCascades < rawConfig.cascades
+      ...(cascadeCap !== undefined && cascadeCap < rawConfig.cascades
         ? { cascadeReductionReason: "runtime-budget" } : {}),
-      cascades: runtimeClamp.maxShadowCascades !== undefined
-        ? (Math.min(rawConfig.cascades, runtimeClamp.maxShadowCascades) as 1 | 2 | 3 | 4)
+      cascades: cascadeCap !== undefined
+        ? (Math.max(1, Math.min(rawConfig.cascades, cascadeCap)) as ShadowSystemConfigInput["cascades"])
         : rawConfig.cascades,
       mapSize: runtimeClamp.maxShadowMapSize !== undefined
         ? Math.min(rawConfig.mapSize, runtimeClamp.maxShadowMapSize)
         : rawConfig.mapSize
     }
     : steppedConfig;
-  const deviceLimit = input.device.maxShadowAtlasSize ?? 4096;
+  // A packed clipmap (5..8 vsm levels) draws targets twice as wide as `mapSize`; keep that width inside the device limit
+  // (reported as a clamped map size, like any other device clamp).
+  const packedVsm = governed.vsm !== undefined && governed.fit === undefined && governed.cascades > 4;
+  const deviceLimit = Math.floor((input.device.maxShadowAtlasSize ?? 4096) / (packedVsm ? 2 : 1));
   const config: ShadowSystemConfigInput = governed.mapSize > deviceLimit
     ? { ...governed, mapSize: deviceLimit, mapSizeClamped: true }
     : governed;
@@ -673,12 +716,14 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     sun: sun ? { direction: sun } : null,
     casters: input.items,
     // GU47 eint (EB-3): local (spot / point) tiles render here too; the forward pass samples them.
-    localLights: localLights.map((light) => light.input),
+    localLights: localLights.map((light) => lowTier && light.input.size === undefined && !light.input.cubeBlock
+      ? { ...light.input, size: LOW_TIER_LOCAL_TILE_SIZE } : light.input),
+    ...(config.vsm && input.receivers ? { vsmReceivers: input.receivers } : {}),
     flags: input.flags,
     tier,
     ...(cascadeUse ? { cascadeUse } : {})
   });
-  const localShadows = bridgeLocalShadows(uniforms, localLights);
+  const localShadows = bridgeLocalShadows(uniforms, localLights, tier);
   recordLocalShadowReceivers(system, localLightObjects);
   if (!sun) {
     if (!localShadows.rawTexture && !localShadows.texture) {
@@ -690,9 +735,15 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   }
   const steppedDownContactHardening = contactHardeningSteppedDown ? rawConfig.contactHardening : undefined;
   const fits = system.cascadeFits();
-  const maps = fits.map((fit) => {
-    const texture = uniforms.cascadeTextures[fit.index] ?? null;
-    return texture ? { fit, map: bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld, steppedDownContactHardening) } : null;
+  // A packed clipmap (5..8 levels) draws two levels into one twice-as-wide texture; each map keeps its level-local
+  // matrix and texel size and names its half (`packedHalf`) so the receivers sample only that level.
+  const slots = system.cascadeSlots();
+  const maps = fits.map((fit, i) => {
+    const slot = slots[i] ?? { target: fit.index };
+    const texture = uniforms.cascadeTextures[slot.target] ?? null;
+    if (!texture) return null;
+    const map = bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld, steppedDownContactHardening);
+    return { fit, map: slot.half === undefined ? map : { ...map, packedHalf: slot.half } };
   });
   if (maps.length === 0 || maps.some((entry) => entry === null)) {
     return bail(
@@ -752,11 +803,14 @@ function spotTileFov(outerAngleRadians: number | undefined): number {
  * GU47 eint (EB-3): this frame's atlas tiles as `ForwardShadowMapOptions.localShadows`. A light gets a slot only when
  * all its tiles were kept, in face order (a spot 1, a point 6 consecutive).
  * Graph receivers use the raw binding; depth-texture backends also expose a
- * comparison binding for the existing generated forward shaders.
+ * comparison binding for the existing generated forward shaders. A two-sided rect light's back tile must be the slot
+ * right after its front tile; rect lights also get their area-PCSS rows (`pcss`, shadows/AreaShadowPcss.ts).
+ * @internal Exported for unit tests.
  */
-function bridgeLocalShadows(
+export function bridgeLocalShadows(
   uniforms: Prd02ShadowFrameUniforms,
-  lights: readonly Prd02LocalShadowLight[]
+  lights: readonly Prd02LocalShadowLight[],
+  tier: AuraQualityTierSettings = QUALITY_TIERS.high
 ): ForwardLocalShadowOptions {
   const tilesByLight = new Map<number, number[]>();
   const pairs = uniforms.perLightShadowIndex;
@@ -769,42 +823,72 @@ function bridgeLocalShadows(
   const atlasSize = atlas && atlas.width > 0 ? atlas.width : LOCAL_ATLAS_FALLBACK_SIZE;
   const texelScale = new Float32Array(8);
   const slots = new Map<CollectedLight, number>();
+  // A two-sided rect light's back tile (the next slot after its front tile), keyed by the light.
+  const backSlots = new Map<CollectedLight, number>();
   const blockSlots = uniforms.localShadowSlots;
   if (blockSlots && atlas) {
     // Block plan: one sampling slot per light. Element 6 marks the plan for the receivers (elements 0..5 are per slot).
     texelScale[LOCAL_SHADOW_BLOCK_PLAN_MARKER] = 1;
-    for (const { input, light } of lights) {
+    for (const { input, light, back } of lights) {
       const slot = blockSlots.findIndex((entry) => entry.lightIndex === input.shadowIndex);
       if (slot < 0) continue;
       texelScale[slot] = blockSlots[slot]!.texelScale;
-      slots.set(light, slot);
+      (back ? backSlots : slots).set(light, slot);
     }
   }
-  for (const { input, light } of atlas && !blockSlots ? lights : []) {
+  for (const { input, light, back } of atlas && !blockSlots ? lights : []) {
     const tiles = tilesByLight.get(input.shadowIndex) ?? [];
     if (tiles.length !== (input.kind === "point" ? 6 : 1) || tiles.some((tile, face) => tile !== tiles[0]! + face)) continue;
     const tanHalfFov = input.kind === "point" ? 1 : Math.tan(spotTileFov(input.outerAngleRadians) / 2);
     for (const tile of tiles) {
       texelScale[tile] = (2 * tanHalfFov) / Math.max(1, (uniforms.localShadowData[tile * 4 + 2] ?? 0) * atlasSize);
     }
-    slots.set(light, tiles[0]!);
+    (back ? backSlots : slots).set(light, tiles[0]!);
   }
+  // A back tile counts only right after its front tile (the receivers address it as front + 1).
+  for (const [light, slot] of backSlots) if (slots.get(light) !== slot - 1) backSlots.delete(light);
   const receivers = new Float32Array(24);
-  for (const [light, slot] of slots) {
+  const writeReceiver = (light: CollectedLight, slot: number, faces: number) => {
     const options = light.localShadow;
     const code = localShadowFilter(options).code;
     // All slots share one sampler. Use nearest if any slot has an explicit
     // kernel. The last spare scale component tells legacy slots to interpolate.
     if (code !== 0) texelScale[7] = 1;
     const flags = 4 * code + (options?.bias !== undefined ? 1 : 0) + (options?.normalBiasUnits === "world" ? 2 : 0);
-    const faces = light.kind === "point" && !blockSlots ? 6 : 1;
     for (let face = 0; face < faces; face++) {
       receivers.set([options?.intensity ?? 1, options?.bias ?? 0, options?.normalBias ?? LOCAL_NORMAL_BIAS_TEXELS, flags], 4 * (slot + face));
+    }
+  };
+  for (const [light, slot] of slots) writeReceiver(light, slot, light.kind === "point" && !blockSlots ? 6 : 1);
+  for (const [light, slot] of backSlots) writeReceiver(light, slot, 1);
+  // Area-light PCSS (shadows/AreaShadowPcss.ts): the emitter's projected half axes and limits per rect tile.
+  let pcss: Float32Array | undefined;
+  const lowTier = tier === QUALITY_TIERS.low || tier.shadow === QUALITY_TIERS.low.shadow;
+  const mediumTier = tier === QUALITY_TIERS.medium || tier.shadow === QUALITY_TIERS.medium.shadow;
+  for (const [light, slot] of slots) {
+    if (light.kind !== "rect-area") continue;
+    const back = backSlots.get(light);
+    const usesPcss = areaShadowUsesPcss(light);
+    if (!usesPcss && back === undefined) continue;
+    pcss ??= new Float32Array(AREA_SHADOW_PCSS_FLOATS);
+    const shape = areaEmitterKernelShape(light);
+    const tapTier = areaShadowTapTier(light, lowTier, mediumTier);
+    const half = areaEmitterHalfExtents(light);
+    const right = light.right ?? [1, 0, 0];
+    const up = light.up ?? [0, 1, 0];
+    const sides: [number, readonly [number, number, number], boolean][] = [[slot, light.direction, back !== undefined]];
+    if (back !== undefined) sides.push([back, [-light.direction[0], -light.direction[1], -light.direction[2]], false]);
+    for (const [tile, axis, front] of sides) {
+      if (tile < 0 || tile > 5) continue;
+      const axes = usesPcss ? areaEmitterTileAxes(uniforms.localShadowMatrices, uniforms.localShadowData, tile, light.position, axis, right, up, half) : [0, 0, 0, 0];
+      pcss.set(axes, tile * 8);
+      pcss.set(areaShadowLimits(front, shape, tapTier, usesPcss), tile * 8 + 4);
     }
   }
   return {
     receivers,
     slots,
+    ...(pcss ? { pcss } : {}),
     ...(atlas && slots.size > 0 ? {
       rawTexture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: NEAREST_CLAMP, required: true }),
       ...(atlas.format === "depth24" ? { texture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: texelScale[7] ? LOCAL_NEAREST_COMPARE : LOCAL_COMPARE, required: true }) } : {})

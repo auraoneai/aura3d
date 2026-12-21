@@ -11,6 +11,8 @@ import { mediaMatches } from "../platform.js";
 import { resolveRendererSceneCategory } from "../rendererDiagnostics.js";
 import { createSpotShadowProjection, resolveShadowPcfTapTier, selectSpotShadowAtlasTier, type CollectedLight, type RendererShadowOptions, type ShadowPcfTapTier, type ShadowPcfTapTierDecision } from "@aura3d/rendering";
 import { collectPrd02Lights, prd02LightingOn, readLightingKillSwitches, resolveLightingTier, selectShadowedLights, type Prd02LightingKillSwitches } from "./lights.js";
+import type { LocalShadowAtlasConfig, RayTracedSunShadowConfig, VirtualShadowClipmapConfig } from "@aura3d/rendering/contracts";
+import type { AuraRayTracedShadowsSpec, AuraShadowAtlasSpec, AuraVirtualShadowMapsSpec } from "../nodes/virtualShadows.js";
 
 /** PRD-02 flag path returns a RendererShadowOptions-shaped view of the
  *  resolved `ShadowSystemConfig` plus the config itself on `prd02Shadows`
@@ -28,6 +30,40 @@ export interface Prd02ShadowOptions extends RendererShadowOptions {
   };
   /** `?a3dLighting=` kill switches resolved at compile (PRD-02 §6.5). */
   readonly prd02KillSwitches?: Prd02LightingKillSwitches;
+  /**
+   * `shadows.rayTraced()`: the sun's visibility is traced against a BVH of the casters by the contact-shadow contributor
+   * (`passes/Prd02ContactShadowsContributor.ts`), at every tier.
+   */
+  readonly prd02RayTraced?: RayTracedSunShadowConfig;
+}
+
+/**
+ * The scene's `shadows.vsm` / `shadows.atlas` / `shadows.rayTraced` nodes (the first enabled one of each kind), read by
+ * `createPrd02ShadowOptions` and by the local-shadow budget (`observations.ts`).
+ */
+export function advancedShadowNodes(snapshot: AuraSceneSnapshot): {
+  readonly vsm?: AuraVirtualShadowMapsSpec;
+  readonly atlas?: AuraShadowAtlasSpec;
+  readonly rayTraced?: AuraRayTracedShadowsSpec;
+} {
+  let vsm: AuraVirtualShadowMapsSpec | undefined;
+  let atlas: AuraShadowAtlasSpec | undefined;
+  let rayTraced: AuraRayTracedShadowsSpec | undefined;
+  for (const node of groups.flatten(snapshot.nodes)) {
+    if (node.kind !== "effect" || (node as { enabled?: boolean }).enabled === false) continue;
+    const effect = node.effect as string;
+    if (effect === "virtual-shadow-maps") vsm ??= (node as { virtualShadowMaps?: AuraVirtualShadowMapsSpec }).virtualShadowMaps;
+    else if (effect === "shadow-atlas") atlas ??= (node as { shadowAtlas?: AuraShadowAtlasSpec }).shadowAtlas;
+    else if (effect === "ray-traced-shadows") rayTraced ??= (node as { rayTracedShadows?: AuraRayTracedShadowsSpec }).rayTracedShadows;
+  }
+  return { ...(vsm ? { vsm } : {}), ...(atlas ? { atlas } : {}), ...(rayTraced ? { rayTraced } : {}) };
+}
+
+const advancedShadowWarnings = new Set<string>();
+function warnAdvancedShadowOnce(message: string): void {
+  if (advancedShadowWarnings.has(message)) return;
+  advancedShadowWarnings.add(message);
+  console.warn(message);
 }
 
 function isNodeExcludedFromShadowBounds(node: AuraSceneSnapshot["nodes"][number]): boolean {
@@ -198,7 +234,7 @@ export function describeProductionSpotShadow(input: {
 // ---------- PRD-02 §6.4 — flag-path shadow system config ----------
 
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
-import { QUALITY_TIERS } from "@aura3d/rendering/contracts";
+import { MAX_LOCAL_SHADOW_LIGHTS, QUALITY_TIERS } from "@aura3d/rendering/contracts";
 
 /** Renderer-facing shadow config produced under A3D_QR_LIGHTING (PRD-02 §6.4). */
 export interface ShadowSystemConfig {
@@ -208,7 +244,8 @@ export interface ShadowSystemConfig {
   /** Cascade count: "auto" resolves to 1 when scene radius ≤ 15 m, else the tier value. */
   readonly requestedCascadeCount?: number;
   readonly cascadeReductionReason?: string;
-  readonly cascades: 1 | 2 | 3 | 4;
+  /** Sun maps: 1..4 split cascades, or with `vsm` 1..8 clipmap levels (the renderer packs 5..8 two per texture). */
+  readonly cascades: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly maxDistance: number;              // min(camera.far, 150)
   readonly splitLambda: number;              // 0.75 practical split
   readonly blend: number;                    // 0.1 cascade blend band
@@ -243,6 +280,10 @@ export interface ShadowSystemConfig {
    * when disabled. Either filter "pcss" or contactHardening enables the search.
    */
   readonly contactHardening?: { readonly lightSize: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number };
+  /** `shadows.vsm`: the sun renders as a virtual-shadow-map clipmap of `cascades` levels instead of split cascades. */
+  readonly vsm?: VirtualShadowClipmapConfig;
+  /** `shadows.atlas`: local-light atlas edge, tile sizes, receiver PCF radius and budget. */
+  readonly atlas?: LocalShadowAtlasConfig;
 }
 
 /** Default `shadow.lightSize` of a contact-hardening sun shadow: an angular diameter of 0.05 rad (about 2.9 degrees). */
@@ -538,14 +579,20 @@ export function createPrd02ShadowOptions(
 ): Prd02ShadowOptions {
   const tier = prd02ResolveTier(options.tier);
   const collected = collectPrd02Lights(snapshot);
+  const advanced = advancedShadowNodes(snapshot);
   const selection = selectShadowedLights(collected.descriptors, {
     autoSunShadow: true,
-    max: 1 + QUALITY_TIERS[tier].shadow.localShadowLights
+    max: 1 + (advanced.atlas ? Math.min(MAX_LOCAL_SHADOW_LIGHTS, advanced.atlas.maxLocalLights) : QUALITY_TIERS[tier].shadow.localShadowLights)
   });
-  const config = resolveShadowSystemConfig(snapshot, collected.descriptors, tier, {
+  const baseConfig = resolveShadowSystemConfig(snapshot, collected.descriptors, tier, {
     cameraFar: options.cameraFar,
     ...(options.contactHardeningDefault === true ? { contactHardeningDefault: true } : {})
   });
+  const config = applyAdvancedShadowConfig(baseConfig, advanced, collected.descriptors.some((d) => d.kind === "directional" && !d.shadowDisabled));
+  const rayTraced = advanced.rayTraced;
+  if (rayTraced && !collected.descriptors.some((d) => d.kind === "directional" && !d.shadowDisabled)) {
+    warnAdvancedShadowOnce("RAY_TRACED_SHADOWS_NO_SUN: shadows.rayTraced() traces the shadow-casting directional light; the scene has none, so nothing is traced. Add lights.directional({ shadow: true }).");
+  }
   const contactNode = groups.flatten(snapshot.nodes).find(
     (node) => node.kind === "effect" && (node.effect as string) === "contact-shadows"
   );
@@ -563,6 +610,67 @@ export function createPrd02ShadowOptions(
     label: `aura3d-prd02-${tier}-${config.mapSize}px-${config.cascades}casc-shadow-map`,
     prd02Shadows: config,
     ...(contactRequest ? { prd02Contact: contactRequest } : {}),
+    ...(rayTraced ? { prd02RayTraced: {
+      sunAngularRadius: rayTraced.sunAngularRadius,
+      normalBias: rayTraced.normalBias,
+      maxRayDistance: rayTraced.maxRayDistance,
+      intensity: rayTraced.intensity,
+      ...(rayTraced.samples !== undefined ? { samples: rayTraced.samples } : {}),
+      maxTriangles: rayTraced.maxTriangles,
+      replaceShadowMap: rayTraced.replaceShadowMap,
+      temporalAlpha: rayTraced.temporalAlpha
+    } } : {}),
     prd02KillSwitches: readLightingKillSwitches()
   };
+}
+
+/**
+ * Folds `shadows.vsm` and `shadows.atlas` into the resolved sun config:
+ * - vsm: `cascades` = `vsm.levels` (1..8, the builder's validated range): the renderer draws and samples every level on
+ *   WebGL2 and WebGPU, one texture per level up to four and two levels per texture (side by side) for five to eight, so
+ *   no requested level is dropped or merged. Strength = `intensity`, `pcfRadius` → receiver `softness`, `normalBias` in world metres, `poolProfile: "mobile"`
+ *   halves the map size (min 1024). A fixed `shadow.fit` sun keeps its one box map and gets VSM page caching over it
+ *   (only pages a changed caster touched are redrawn). A variance-filtered sun (`filter: "vsm"`) keeps its variance
+ *   filter: each level's redrawn pages are re-filtered into its moment map. No shadow-casting sun:
+ *   `SHADOW_VSM_NO_SUN` warning, nothing changes.
+ * - atlas: carried as `atlas` (edge, tile range, PCF radius, budget) for the renderer's local atlas.
+ */
+/** `shadows.vsm` levels the renderer draws and samples (`VSM_MAX_SAMPLED_LEVELS` in `@aura3d/rendering`). */
+const VSM_MAX_LEVELS = 8;
+
+export function applyAdvancedShadowConfig(
+  config: ShadowSystemConfig,
+  advanced: ReturnType<typeof advancedShadowNodes>,
+  hasSun: boolean
+): ShadowSystemConfig {
+  let out = config;
+  const vsm = advanced.vsm;
+  if (vsm) {
+    if (!hasSun) {
+      warnAdvancedShadowOnce("SHADOW_VSM_NO_SUN: shadows.vsm() renders the shadow-casting directional light as a virtual shadow map; the scene has none, so it has no effect. Add lights.directional({ shadow: true }).");
+    } else {
+      // A fixed box is one map: VSM pages cache it instead of adding levels.
+      const levels = config.fit ? 1 : Math.max(1, Math.min(VSM_MAX_LEVELS, Math.floor(vsm.levels)));
+      const mapSize = (vsm.poolProfile === "mobile" ? Math.max(1024, config.mapSize / 2) : config.mapSize) as ShadowSystemConfig["mapSize"];
+      out = {
+        ...out,
+        mapSize,
+        cascades: levels as ShadowSystemConfig["cascades"],
+        requestedCascadeCount: vsm.levels,
+        ...(vsm.levels > levels ? { cascadeReductionReason: config.fit ? "fixed-fit" : "vsm-level-limit" } : {}),
+        strength: Math.max(0, Math.min(1, vsm.intensity)),
+        normalBiasUnits: "world",
+        normalBias: Math.max(0, vsm.normalBias),
+        softness: Math.max(0, vsm.pcfRadius),
+        vsm: { levels: vsm.levels, level0ExtentMeters: vsm.level0ExtentMeters, levelScaleFactor: vsm.levelScaleFactor, pageTexels: vsm.pageTexels }
+      };
+      const { cascadeReductionReason: _reason, ...rest } = out;
+      if (vsm.levels <= levels) out = rest as ShadowSystemConfig;
+    }
+  }
+  const atlas = advanced.atlas;
+  if (atlas) {
+    out = { ...out, atlas: { atlasSize: atlas.atlasSize, minTileSize: atlas.minTileSize, maxTileSize: atlas.maxTileSize, softPcfRadius: atlas.softPcfRadius, maxLocalLights: atlas.maxLocalLights } };
+  }
+  return out;
 }

@@ -1206,8 +1206,8 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
   }
 
   override graphLightingVariant(baseShaderKey: string, features: number, environment: number): string | undefined {
-    if (this.disposed || !this.graphShadowTemplate || !Number.isInteger(features) || features < 0 || features > 255
-      || (features & 1) !== 0 && (features & 16) !== 0 || (features & 16) === 0 && (features & 96) !== 0
+    if (this.disposed || !this.graphShadowTemplate || !Number.isInteger(features) || features < 0 || features > 511
+      || (features & 1) !== 0 && (features & 16) !== 0 || (features & 16) === 0 && (features & 352) !== 0
       || !Number.isInteger(environment) || environment < 0 || environment > 7
       || !baseShaderKey.startsWith(this.shaderKey)) return undefined;
     if (features === 0 && environment === 0) return baseShaderKey;
@@ -1284,16 +1284,22 @@ function withSourceMarker(source: string, marker: string): string {
 
 type GraphJointKind = "float" | "uint" | "sint";
 
-/** Strip inactive shadow features before reflection and portable binding layout. */
+/**
+ * Strip inactive shadow features before reflection and portable binding layout. Cascade bits: 16 = sun cascades,
+ * bits 5-6 = (count - 1) & 3, 256 = a packed `shadows.vsm` clipmap of 5..8 levels (two levels per texture, one shared
+ * PCF kernel). `cascade2..4` keep the second to fourth cascade texture; `cascadeflat` / `cascadepacked` pick the layout.
+ */
 function graphShadowSources(sources: PortableShaderSources, features: number): PortableShaderSources {
-  const cascadeCount = (features & 16) !== 0 ? 1 + ((features >> 5) & 3) : 0;
+  const packed = (features & 16) !== 0 && (features & 256) !== 0;
+  const cascadeCount = (features & 16) !== 0 ? 1 + ((features >> 5) & 3) + (packed ? 4 : 0) : 0;
+  const textures = packed ? Math.ceil(cascadeCount / 2) : cascadeCount;
   const enabled: Readonly<Record<string, boolean>> = {
     directional: (features & 1) !== 0, point: (features & 2) !== 0, spot: (features & 4) !== 0,
     local: (features & 8) !== 0, cascade: cascadeCount > 0, punctual: (features & 6) !== 0, contact: (features & 128) !== 0,
-    cascade2: cascadeCount >= 2, cascade3: cascadeCount >= 3, cascade4: cascadeCount >= 4
+    cascade2: textures >= 2, cascade3: textures >= 3, cascade4: textures >= 4, cascadeflat: cascadeCount > 0 && !packed, cascadepacked: packed
   };
   const select = (source: string): string => {
-    const pattern = /^[ \t]*\/\/ @graph-shadow begin (directional|point|spot|local|cascade|punctual|contact|cascade2|cascade3|cascade4)[ \t]*\n([\s\S]*?)^[ \t]*\/\/ @graph-shadow end \1[ \t]*(?:\n|$)/gm;
+    const pattern = /^[ \t]*\/\/ @graph-shadow begin (directional|point|spot|local|cascade|punctual|contact|cascade2|cascade3|cascade4|cascadeflat|cascadepacked)[ \t]*\n([\s\S]*?)^[ \t]*\/\/ @graph-shadow end \1[ \t]*(?:\n|$)/gm;
     let previous: string;
     do {
       previous = source;
@@ -1305,7 +1311,7 @@ function graphShadowSources(sources: PortableShaderSources, features: number): P
         .replace("uniform vec4 u_graphCascadePcss[4];", `uniform vec4 u_graphCascadePcss[${cascadeCount}];`)
         .replace("uniform vec4 u_graphCascadeParams[4];", `uniform vec4 u_graphCascadeParams[${cascadeCount}];`)
         .replace("uniform vec4 u_graphCascadeTexels[4];", `uniform vec4 u_graphCascadeTexels[${cascadeCount}];`)
-        .replace("uniform vec4 u_graphCascadeSamples[128];", `uniform vec4 u_graphCascadeSamples[${cascadeCount * 32}];`);
+        .replace("uniform vec4 u_graphCascadeSamples[128];", `uniform vec4 u_graphCascadeSamples[${packed ? 32 : cascadeCount * 32}];`);
     }
     return source;
   };

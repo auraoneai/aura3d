@@ -84,6 +84,28 @@ function validateTwoSided(value: boolean | undefined): void {
   if (value !== undefined && typeof value !== "boolean") throw new TypeError("twoSided must be a boolean");
 }
 
+/** Options of `lights.rect`, `lights.rectArea` and `lights.softbox`. */
+export interface AuraRectLightOptions {
+  readonly name?: string;
+  readonly position?: AuraVec3;
+  readonly target?: AuraVec3;
+  readonly intensity?: number;
+  readonly color?: AuraColor;
+  readonly width?: number;
+  readonly height?: number;
+  readonly twoSided?: boolean;
+  /**
+   * Cast a soft shadow through the local shadow atlas (physical lighting path): a 120 degree tile from the panel centre
+   * along its normal, filtered with area-light PCSS (blocker search over the panel's projected size, then a penumbra
+   * that grows with the occluder-to-receiver distance) on WebGL2 and WebGPU. `filter: "pcf"` with `softness` keeps a
+   * fixed kernel; `filter: "hard"` one tap. A `twoSided` panel renders two opposite tiles and each receiver samples the
+   * one on its side. Counts toward the local shadow budget (a two-sided panel uses two of the six atlas tiles).
+   */
+  readonly shadow?: boolean | AuraLocalShadowOptions;
+  /** three.js `castShadow`: alias of `shadow: true`. */
+  readonly castShadow?: boolean;
+}
+
 export const lights = {
   /** Solar key. An authored position overrides the sky angles. Explicit shadow settings override the camera-fit defaults. */
   sun: (options: {
@@ -391,8 +413,14 @@ export const lights = {
    * const world = scene().add(panel).add(primitives.box({ position: [0, 0.5, 0] }));
    * ```
    */
-  rect: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) => {
+  /**
+   * Rectangular area light. `shadow: true` (or local shadow options) casts a soft shadow through the local shadow atlas:
+   * a 120 degree tile from the panel centre along its normal, filtered with area-light PCSS (contact-hardening penumbra
+   * sized by the panel), on the physical lighting path. A `twoSided` panel casts on both sides through two opposite tiles.
+   */
+  rect: (options: AuraRectLightOptions = {}) => {
     validateTwoSided(options.twoSided);
+    const shadow = options.shadow ?? (options.castShadow === true ? true : undefined);
     return new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
       light: "rect",
@@ -403,7 +431,8 @@ export const lights = {
       color: options.color ?? "#ffffff",
       width: options.width ?? 2.2,
       height: options.height ?? 1.2,
-      ...(options.twoSided !== undefined ? { twoSided: options.twoSided } : {})
+      ...(options.twoSided !== undefined ? { twoSided: options.twoSided } : {}),
+      ...(shadow !== undefined ? { shadow } : {})
     });
   },
   /**
@@ -420,7 +449,7 @@ export const lights = {
    * const world = scene().add(strip);
    * ```
    */
-  rectArea: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) =>
+  rectArea: (options: AuraRectLightOptions = {}) =>
     lights.rect(options),
   /**
    * A rectangular area light with the defaults of a photographer's softbox: 2.4 by 1.6, cool white (`#f7fbff`),
@@ -436,8 +465,9 @@ export const lights = {
    * const world = scene().addMany([main, fill, primitives.sphere({ position: [0, 0.5, 0] })]);
    * ```
    */
-  softbox: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) => {
+  softbox: (options: AuraRectLightOptions = {}) => {
     validateTwoSided(options.twoSided);
+    const shadow = options.shadow ?? (options.castShadow === true ? true : undefined);
     return new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
       light: "softbox",
@@ -448,7 +478,8 @@ export const lights = {
       color: options.color ?? "#f7fbff",
       width: options.width ?? 2.4,
       height: options.height ?? 1.6,
-      ...(options.twoSided !== undefined ? { twoSided: options.twoSided } : {})
+      ...(options.twoSided !== undefined ? { twoSided: options.twoSided } : {}),
+      ...(shadow !== undefined ? { shadow } : {})
     });
   },
   /**

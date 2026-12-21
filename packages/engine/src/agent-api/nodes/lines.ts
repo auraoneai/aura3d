@@ -47,6 +47,13 @@ function edgeIndex(): TslNode {
 }
 
 export interface AuraLineOptions {
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do.
+   */
+  readonly castShadow?: boolean;
   /** Animated strokes use the expanded-line shader even at one pixel. */
   readonly nodes?: AuraLineNodes;
   /** Point list (three's `geometry.setFromPoints` input). */
@@ -215,6 +222,7 @@ function lineNode(kind: AuraLineNode["line"], options: AuraFatLineOptions, minCo
     positions,
     colors: options.colors,
     material: options.material,
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     ...(options.nodes ? { nodes: options.nodes } : {}),
     dashed: options.dashed,
     dashSize: options.dashSize,

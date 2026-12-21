@@ -355,7 +355,7 @@ float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosit
 // slot = u_lightData[i * 6 + 4].w: 0 = no tile, k + 1 = the light's first tile k (a point light owns k .. k + 5,
 // faces +X -X +Y -Y +Z -Z, the order ShadowAtlas plans them; on the block plan it owns slot k alone).
 float a3dLocalLightShadow(float kind, float slot, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
-  if (slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
+  if (slot < 0.5 || kind < 0.5 || kind > 3.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
   int face = -1;
   if (kind < 1.5) {

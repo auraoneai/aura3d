@@ -111,12 +111,16 @@ export interface RenderItem {
   readonly materialClipping?: ClippingGroupInput;
   /**
    * The scene raster camera that expanded this item's camera-facing geometry
-   * (billboard sprites, screen-space lines). Depth and shadow passes re-expand
-   * clipped specialized geometry from it so their clipped shape matches forward.
+   * (billboard sprites, screen-space lines, sized points). Depth and shadow passes re-expand
+   * clipped specialized geometry from it so their clipped shape matches forward, and
+   * re-expand alpha-tested or alpha-hashed points, sprites and lines from it so their
+   * shadows are cut out of the same footprint. The `Renderer` records it for both cases.
+   * `viewport` is the raster target's size in device pixels (points expand in pixels).
    */
   readonly clippingRasterCamera?: {
     readonly viewMatrix: Float32Array | readonly number[];
     readonly projectionMatrix: Float32Array | readonly number[];
+    readonly viewport?: readonly [number, number];
   };
   readonly skinning?: SkinningPaletteBinding;
   readonly morphTargets?: readonly MorphTargetDelta[];

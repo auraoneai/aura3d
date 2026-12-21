@@ -1,5 +1,6 @@
 import { A3D_SSR_WGSL } from "./ssr.wgsl";
 import { A3D_SCENE_DEPTH_WGSL } from "./sceneDepth.glsl";
+import { PACKED_SUN_MAP_WGSL } from "../../../shadows/PackedSunMap";
 /**
  * WGSL halves of the `material.custom` author chunks `a3d_scene` and `a3d_shadow` (`shadow.glsl.ts`), for hand-written
  * WebGPU twins: `#include <a3d_shadow>` (or `<a3d_scene>`) on its own line in `spec.wgsl.fragment`. They read the same
@@ -37,7 +38,10 @@ fn a3dSceneFog(color: vec3<f32>, viewDistance: f32) -> vec3<f32> {
  * lit programs (`a3dForwardShadowFactorPcss`); otherwise the light's fixed PCF kernel. Needs no other chunk.
  */
 export const A3D_SHADOW_WGSL = /* wgsl */ `
-fn a3dShadowMapDepth(uv: vec2<f32>) -> f32 {
+${PACKED_SUN_MAP_WGSL}
+fn a3dShadowMapDepth(level: vec2<f32>) -> f32 {
+  // One level of a packed vsm clipmap: clamp the tap to the level's half (PackedSunMap.ts).
+  let uv = a3dShadowPackedUv(level, aura.u_shadowMapPacked, aura.u_shadowMapTexelSize.y);
   return textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0).r;
 }
 fn a3dShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2<f32> {

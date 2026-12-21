@@ -32,7 +32,6 @@ import {
   VSM_VIRTUAL_PAGES_PER_AXIS,
   type ShadowAtlasLightRequest
 } from "../../../packages/rendering/src/shadows/VirtualShadowMaps.js";
-import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages.js";
 
 // Bridge UE5 Pillar 2 exports onto `@aura3d/rendering` until WP-18 wires shared barrels.
 vi.mock("@aura3d/rendering", async (importOriginal) => {
@@ -41,16 +40,10 @@ vi.mock("@aura3d/rendering", async (importOriginal) => {
 });
 
 import {
-  RT_SHADOW_POST_PASS_GLSL,
-  RT_SHADOW_POST_PASS_WGSL,
-  SHADOW_ATLAS_FAIL_OPEN_GLSL,
-  SHADOW_ATLAS_FAIL_OPEN_WGSL,
   shadowsAtlas,
   shadowsRayTraced,
   shadowsVsm,
-  virtualShadowBuilders,
-  VSM_SHADOW_POST_PASS_GLSL,
-  VSM_SHADOW_POST_PASS_WGSL
+  virtualShadowBuilders
 } from "../../../packages/engine/src/agent-api/nodes/virtualShadows.js";
 
 function assertBalancedDelimiters(source: string, label: string): void {
@@ -568,18 +561,12 @@ describe("UE5 Pillar 2 — WGSL + GLSL ES 3.00 Shader Validity", () => {
     expect(RT_SHADOW_TRACE_WGSL).toContain("@compute @workgroup_size(8, 8, 1)");
     expect(RT_SHADOW_ANYHIT_GLSL).toContain("bool bvhAnyHit(");
 
-    assertBalancedDelimiters(VSM_SHADOW_POST_PASS_WGSL, "VSM_SHADOW_POST_PASS_WGSL");
-    assertBalancedDelimiters(RT_SHADOW_POST_PASS_WGSL, "RT_SHADOW_POST_PASS_WGSL");
-    assertBalancedDelimiters(SHADOW_ATLAS_FAIL_OPEN_WGSL, "SHADOW_ATLAS_FAIL_OPEN_WGSL");
-    expect(SHADOW_ATLAS_FAIL_OPEN_WGSL).toContain("if (slotUv.z <= 0.0 || slotUv.w <= 0.0) { return 1.0; }");
   });
 
   it("compiles all WebGL2 GLSL ES 3.00 shaders cleanly via glslangValidator", () => {
     validateGlslFragment(VSM_FALLBACK_GLSL, "vsm_fallback");
     validateGlslFragment(RT_SHADOW_ANYHIT_GLSL, "rt_shadow_anyhit");
-    validateGlslFragment(SHADOW_ATLAS_FAIL_OPEN_GLSL, "shadow_atlas_fail_open");
-    validateGlslFragment(customPassFragmentSource(VSM_SHADOW_POST_PASS_GLSL), "vsm_post_pass");
-    validateGlslFragment(customPassFragmentSource(RT_SHADOW_POST_PASS_GLSL), "rt_shadow_post_pass");
+
   });
 });
 
@@ -614,13 +601,15 @@ describe("UE5 Pillar 2 — RangeError Guards & Pure Public Engine Builders", () 
 
     const vsmBuilder = shadowsVsm({ poolProfile: "mobile", intensity: 0.9 });
     expect(vsmBuilder.toJSON().kind).toBe("effect");
+    expect((vsmBuilder.toJSON() as { effect: string }).effect).toBe("virtual-shadow-maps");
+    expect(vsmBuilder.spec.poolProfile).toBe("mobile");
     expect(vsmBuilder.config.maxPhysicalPages).toBe(256);
-    expect(vsmBuilder.postPass.fragment?.wgsl).toContain("@fragment");
     expect(vsmBuilder.createController()).toBeInstanceOf(VirtualShadowMapController);
     expect(vsmBuilder.snapOrigin([1, 2, 3], 0).pageWorldSize).toBeCloseTo(0.25, 12);
 
     const atlasBuilder = shadowsAtlas({ atlasSize: 2048, holdFrames: 6, maxLocalLights: 128 });
     expect(atlasBuilder.toJSON().kind).toBe("effect");
+    expect((atlasBuilder.toJSON() as { effect: string }).effect).toBe("shadow-atlas");
     expect(atlasBuilder.failOpenVisibility).toBe(1.0);
     const alloc = atlasBuilder.createAllocator();
     expect(alloc).toBeInstanceOf(ShadowAtlasBuddyAllocator);
@@ -631,7 +620,8 @@ describe("UE5 Pillar 2 — RangeError Guards & Pure Public Engine Builders", () 
 
     const rtBuilder = shadowsRayTraced({ edgeThreshold: 0.1, svgfAlpha: 0.2, intensity: 0.85 });
     expect(rtBuilder.toJSON().kind).toBe("effect");
-    expect(rtBuilder.postPass.fragment?.wgsl).toContain("@fragment");
+    expect((rtBuilder.toJSON() as { effect: string }).effect).toBe("ray-traced-shadows");
+    expect(rtBuilder.spec.intensity).toBe(0.85);
     expect(rtBuilder.createSystem()).toBeInstanceOf(RayTracedShadowSystem);
   });
 });

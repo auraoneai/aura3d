@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DepthPass, depthAlphaVariantForItem } from "../../../packages/rendering/src/DepthPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { Material } from "../../../packages/rendering/src/Material";
 import { MockRenderDevice, RenderDeviceError, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TexturedPBRMaterial } from "../../../packages/rendering/src/TexturedPBRMaterial";
@@ -10,6 +11,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import type { ShadowCasterVariantKey } from "../../../packages/rendering/src/contracts/shadows";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
+import { registerShaderFeature } from "../../../packages/rendering/src/contracts/program";
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 2, -1, 1];
@@ -123,28 +125,21 @@ describe("single-instance masked depth coverage", () => {
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }
   });
 
-  it("rejects a mirrored instance when culling would expand and lose its instance color", () => {
+  it("expands a mirrored instance for culling and keeps each instance's colour as a member alpha", () => {
     const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5 });
-    const device = deviceFor("webgpu", true), relaxed = deviceFor("webgpu");
+    const device = deviceFor("webgpu", true);
     const mirror = [...identity];
     mirror[0] = -1;
     const item = { geometry, material, modelMatrix: mirror,
       instanceTransforms: new Float32Array(identity), instanceColors: [1, 1, 1, 0.25] };
     try {
       device.beginFrame(8, 8);
-      expect(() => new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device, width: 8, height: 8 }))
-        .toThrow(/per-instance color alpha/);
-      expect(device.drawCommands).toHaveLength(0);
+      new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device, width: 8, height: 8 });
+      expect(device.drawCommands).toHaveLength(1);
+      const command = device.drawCommands[0]!;
+      expect(command.uniforms?.get("u_alphaCutoff")).toBe(0.5);
+      expect(command.uniforms?.get("u_a3dPackedLoopColor")).toEqual([1, 1, 1, 0.25]);
       device.endFrame();
-      // Non-strict: degrades to an opaque caster (one-time DEPTH_ALPHA_MASK_DEGRADED warning) instead of throwing.
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-      try {
-        relaxed.beginFrame(8, 8);
-        expect(() => new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device: relaxed, width: 8, height: 8 })).not.toThrow();
-        expect(() => new DepthPass({ checkedSubmission: true, casters: [item] }).execute({ device: relaxed, width: 8, height: 8 })).not.toThrow();
-        expect(warn.mock.calls.filter((c) => String(c[0]).startsWith("DEPTH_ALPHA_MASK_DEGRADED")).length).toBeLessThanOrEqual(1);
-        relaxed.endFrame();
-      } finally { warn.mockRestore(); relaxed.dispose(); }
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }
   });
 
@@ -169,31 +164,33 @@ describe("single-instance masked depth coverage", () => {
           expect(command.uniforms?.get("u_depthInstanceColors")).toEqual(Float32Array.from(multiple.instanceColors));
         }
       }
-      expect(() => depthAlphaVariantForItem(single, key, native)).toThrow(/authenticated loop carrier/);
+      // Member bits on an incoming key are never trusted: they are dropped and recomputed from the item itself.
+      expect(depthAlphaVariantForItem(single, key, native).features["prd02.depthAlphaMember"]).toBe(true);
+      const opaqueMember = { ...single, instanceColors: [1, 1, 1, 1] };
+      expect(depthAlphaVariantForItem(opaqueMember, key, native).features["prd02.depthAlphaMember"]).toBeUndefined();
       native.endFrame(); legacy.endFrame();
     } finally { material.dispose(); geometry.dispose(); native.dispose(); legacy.dispose(); }
   });
 
-  it("degrades a refused masked caster outside strict mode, and strict mode still throws the coded RenderDeviceError", () => {
+  it("a third-party forward alpha feature without a depth twin is refused by name; strict mode throws the coded error", () => {
+    const feature = { id: "test.thirdPartyAlpha", owner: "test", flag: "A3D_QR_CORE", hooks: ["fragment:pars", "fragment:alpha"], chunks: [],
+      select: () => true as const, defines: () => ({}) } as never;
+    const unregister = registerShaderFeature(feature);
     const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5 });
     const strict = deviceFor("webgpu", true), relaxed = deviceFor("webgpu");
-    const single = { geometry, material, instanceTransforms: new Float32Array(identity), instanceColors: [1, 1, 1, 0.25] };
-    const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: true,
-      batched: false, alphaTest: true, alphaHash: false, doubleSided: false, features: { "prd02.depthAlphaMember": true } };
+    const item = { geometry, material, label: "third-party" };
+    const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false,
+      batched: false, alphaTest: true, alphaHash: false, doubleSided: false, features: {} };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      // Degrading casters are refused on every cascade of every frame (an internal non-Error refusal, no stack capture).
-      for (let i = 0; i < 3; i += 1) {
-        const degraded = depthAlphaVariantForItem(single, key, relaxed);
-        expect(degraded.alphaTest).toBe(false);
-        expect(degraded.features["prd02.depthAlphaMember"]).toBeUndefined();
-      }
+      for (let i = 0; i < 3; i += 1) expect(depthAlphaVariantForItem(item, key, relaxed).alphaTest).toBe(false);
+      expect(warn.mock.calls.filter((call) => /DEPTH_ALPHA_MASK_DEGRADED.*test\.thirdPartyAlpha\.depth/.test(String(call[0])))).toHaveLength(1);
       let thrown: unknown;
-      try { depthAlphaVariantForItem(single, key, strict); } catch (error) { thrown = error; }
-      expect(thrown).toBeInstanceOf(RenderDeviceError);
-      expect((thrown as RenderDeviceError).code).toBe("DEPTH_PACKED_MEMBER_UNSUPPORTED");
-      expect((thrown as RenderDeviceError).message).toMatch(/authenticated loop carrier/);
-    } finally { warn.mockRestore(); material.dispose(); geometry.dispose(); strict.dispose(); relaxed.dispose(); }
+      try { depthAlphaVariantForItem(item, key, strict); } catch (error) { thrown = error; }
+      expect((thrown as RenderDeviceError).code).toBe("DEPTH_ALPHA_PROVIDER_UNSUPPORTED");
+      // With a depth twin selected for the caster, the forward feature is reproduced and nothing is refused.
+      expect(depthAlphaVariantForItem(item, { ...key, features: { "test.thirdPartyAlpha.depth": true } }, strict).alphaTest).toBe(true);
+    } finally { unregister(); warn.mockRestore(); material.dispose(); geometry.dispose(); strict.dispose(); relaxed.dispose(); }
   });
 
   it("combines a transformed base-color map and instance alpha", () => {
