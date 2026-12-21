@@ -572,8 +572,8 @@ async function masterToEbuR128(
   sampleRate = DEFAULT_SAMPLE_RATE
 ): Promise<Ebur128Metrics> {
   const ffmpeg = resolveFfBinary("ffmpeg");
-  // Leave 0.6 dB extra true-peak headroom so AAC 192k inter-sample peaks stay strictly <= truePeakDbtp.
-  const internalTp = Math.min(-1.6, truePeakDbtp - 0.6);
+  // AAC 192k encoding raises inter-sample peaks by up to ~0.7 dB: master 1 dB under the limit.
+  const internalTp = Math.min(-2, truePeakDbtp - 1);
   const linearCeiling = Math.min(0.89, Math.pow(10, (internalTp - 0.1) / 20));
   const limiterFilter = `alimiter=limit=${linearCeiling.toFixed(4)}:attack=5:release=50:level=false`;
 
@@ -631,7 +631,7 @@ async function masterToEbuR128(
   let metrics = await measureEbur128(masterWavPath);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const iOk = Number.isFinite(metrics.integratedLufs) && Math.abs(metrics.integratedLufs - targetLufs) <= 0.55;
-    const tpOk = Number.isFinite(metrics.truePeakDbtp) && metrics.truePeakDbtp <= truePeakDbtp - 0.35;
+    const tpOk = Number.isFinite(metrics.truePeakDbtp) && metrics.truePeakDbtp <= truePeakDbtp - 0.75;
     if (iOk && tpOk) break;
     if (!Number.isFinite(metrics.integratedLufs) || metrics.integratedLufs <= -70) break;
 

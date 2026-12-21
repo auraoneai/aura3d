@@ -148,32 +148,37 @@ export function splitSentences(text: string): string[] {
 }
 
 function splitLong(sentence: string, maxSec: number): string[] {
-  if (estimateSpeechDuration(sentence) <= maxSec) return [sentence];
+  const est = estimateSpeechDuration(sentence);
+  if (est <= maxSec) return [sentence];
   const words = sentence.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [sentence];
-  // Balanced bisection: prefer the clause boundary (`,;:—–`) nearest the middle, then the start of
-  // a new phrase ("before", "to", "and"), else the middle word. No one-word orphan beats.
-  const mid = words.length / 2;
-  let cut = Math.round(mid);
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < words.length; i += 1) {
-    if (/[,;:—–]$/.test(words[i - 1]!) && Math.abs(i - mid) < best && Math.abs(i - mid) <= words.length / 4) {
-      best = Math.abs(i - mid);
-      cut = i;
-    }
-  }
-  if (!Number.isFinite(best)) {
-    for (let i = 2; i < words.length - 1; i += 1) {
-      const starts = PHRASE_STARTERS.has(words[i]!.toLowerCase()) && !PHRASE_STARTERS.has(words[i - 1]!.toLowerCase());
-      if (starts && Math.abs(i - mid) < best && Math.abs(i - mid) <= words.length / 3) {
-        best = Math.abs(i - mid);
+  // Use the fewest pieces that fit: halving again and again left shots under a second long.
+  const parts = Math.ceil(est / maxSec);
+  const target = words.length / parts;
+  const speech = (from: number, to?: number): number => estimateSpeechDuration(words.slice(from, to).join(" "));
+  const fits = (i: number): boolean => speech(0, i) <= maxSec && speech(i) <= (parts - 1) * maxSec;
+  const splitsFigure = (i: number): boolean => /\d$/.test(words[i - 1]!); // "2.5 | million years"
+  const lower = (i: number): string => words[i]!.toLowerCase();
+  // Prefer a clause end (`,;:—–`), then the start of a phrase ("before", "to", "and"), then any word.
+  const rules: ((i: number) => boolean)[] = [
+    (i) => /[,;:—–]$/.test(words[i - 1]!),
+    (i) => PHRASE_STARTERS.has(lower(i)) && !PHRASE_STARTERS.has(lower(i - 1)),
+    () => true
+  ];
+  let cut = 0;
+  for (const [r, rule] of rules.entries()) {
+    const reach = r === 2 ? Number.POSITIVE_INFINITY : Math.max(2, target / 2);
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = r === 2 ? 1 : 2; i < words.length; i += 1) {
+      const off = Math.abs(i - target);
+      if (off < best && off <= reach && rule(i) && fits(i) && !splitsFigure(i) && (r === 2 || i < words.length - 1)) {
+        best = off;
         cut = i;
       }
     }
+    if (cut > 0) break;
   }
-  // Never separate a figure from its unit ("2.5 | million years").
-  if (!Number.isFinite(best)) while (cut < words.length - 1 && /\d$/.test(words[cut - 1]!)) cut += 1;
-  cut = Math.min(words.length - 1, Math.max(1, cut));
+  if (cut === 0) cut = Math.min(words.length - 1, Math.max(1, Math.round(target)));
   return [...splitLong(words.slice(0, cut).join(" "), maxSec), ...splitLong(words.slice(cut).join(" "), maxSec)];
 }
 
@@ -615,6 +620,9 @@ export function resolveStoryboardFormat(doc: EpisodeDocument, pack?: StylePack, 
   return aspectsFor(doc, pack, undefined)[0] === "9:16" ? "short" : "long-form";
 }
 
+const MIN_DIAGRAM_SEC = 2.4;
+const DIAGRAM_KINDS: ReadonlySet<string> = new Set(["timeline", "flow", "red-yarn", "compare-split", "iso-stack", "line-chart", "bar-chart", "bar-race", "donut", "receipt", "map-route", "map-pin"]);
+
 /** Build the storyboarded document (no I/O, no Foley). Throws when the script has no text. */
 export function buildStoryboard(doc: EpisodeDocument, script: string, opts: BuildStoryboardOptions = {}): StoryboardResult {
   const { pack } = opts;
@@ -642,7 +650,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     pack?.editorial.transition === "onetake-carry" ? "onetake-carry" : pack?.editorial.transition === "cross-dissolve" ? "fade" : "cut";
 
   // The end card shows the film's own title; it only reads "UP NEXT" when it names another video.
-  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
+  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? annotations?.[0]?.headline ?? headlineFor(texts[0]!, 5);
   let t = 0;
   const tabletop = doc.set.enhancement641?.templateId === "history-diorama";
   let homeCity: ReturnType<typeof findPlaces>[number] | undefined;
@@ -681,6 +689,11 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     } else {
       const pool = hook ? hook.overlays : CONCEPT_TO_VISUAL[concept].overlays;
       overlayKind = chooseOverlay(opts.variation ? orderByFreshness(pool, opts.variation) : pool, text, recent, pack);
+    }
+    // A diagram needs time to draw and be read; a short shot gets its headline alone.
+    if (est < MIN_DIAGRAM_SEC && DIAGRAM_KINDS.has(overlayKind)) {
+      overlayKind = "highlighter";
+      data = undefined;
     }
     data ??= extractOverlayData(overlayKind, text);
     // A map stays on the city the story is about: "the border with the United States" in a film

@@ -148,3 +148,12 @@ describe("model-written chart data is checked before use", () => {
     for (const b of buildStoryboard(emptyDocument, cosmos, { format: "short" }).beats) expect(b.text).not.toMatch(/^[a-z].*[.!?]\s+\S/);
   });
 });
+
+describe("shots are long enough to read", () => {
+  const cosmos = readFileSync(join(__dirname, "fixtures", "explainer-cosmos.txt"), "utf8");
+  const r = buildStoryboard(emptyDocument, cosmos, { format: "short" });
+  it("splits sentences into as few pieces as fit, never a two-word scrap", () => {
+    for (const b of r.beats) expect(b.text.split(/\s+/).length, b.text).toBeGreaterThanOrEqual(3);
+    expect(r.beats.some((b) => /\d$/.test(b.text))).toBe(false);
+  });
+});
