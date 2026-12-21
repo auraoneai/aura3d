@@ -39,6 +39,12 @@ export function readsInstanceMatrix(shader: RenderShaderProgram): boolean {
  */
 export function identityInstanceAttributes(device: RenderDevice, shader: RenderShaderProgram, instanceCount: number): readonly InstanceVertexAttribute[] | undefined {
   if (device.kind !== "webgpu" || instanceCount !== 1 || !readsInstanceMatrix(shader)) return undefined;
+  const white = whiteInstanceColorAttribute(device, shader, 1);
+  if (white) return [...identityMatrixAttributes(device), white];
+  return identityMatrixAttributes(device);
+}
+
+function identityMatrixAttributes(device: RenderDevice): readonly InstanceVertexAttribute[] {
   let buffer = identityBuffers.get(device);
   if (!buffer || buffer.disposed) {
     buffer = device.createBuffer("vertex", IDENTITY.byteLength, IDENTITY);
@@ -51,4 +57,27 @@ export function identityInstanceAttributes(device: RenderDevice, shader: RenderS
     identityAttributes.set(buffer, attributes);
   }
   return attributes;
+}
+
+/** One white RGBA float per instance, per device and count (8.4: the stream a colour-reading WGSL stage needs). */
+const whiteColorBuffers = new WeakMap<RenderDevice, Map<number, RenderBuffer>>();
+
+/**
+ * A white per-instance colour stream (`a_instanceColor`) for a WebGPU draw whose vertex stage reads the instance
+ * colour but whose item carries no colours: WebGPU validates every declared input against the vertex state, so the
+ * pipeline would otherwise be rejected. WebGL2 reads `u_a3dInstanceColors` instead and needs nothing here.
+ */
+export function whiteInstanceColorAttribute(device: RenderDevice, shader: RenderShaderProgram, instanceCount: number): InstanceVertexAttribute | undefined {
+  if (device.kind !== "webgpu" || instanceCount < 1) return undefined;
+  const nativeInputs = (shader as RenderShaderProgram & { readonly nativeInputs?: ReadonlyMap<string, number> }).nativeInputs;
+  if (!(nativeInputs?.has("a_instanceColor") ?? shader.reflection.attributes.has("a_instanceColor"))) return undefined;
+  let byCount = whiteColorBuffers.get(device);
+  if (!byCount) { byCount = new Map(); whiteColorBuffers.set(device, byCount); }
+  let buffer = byCount.get(instanceCount);
+  if (!buffer || buffer.disposed) {
+    const data = new Float32Array(instanceCount * 4).fill(1);
+    buffer = device.createBuffer("vertex", data.byteLength, data);
+    byCount.set(instanceCount, buffer);
+  }
+  return { buffer, shaderName: "a_instanceColor", components: 4, offset: 0, stride: 16, divisor: 1 };
 }

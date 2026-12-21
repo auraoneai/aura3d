@@ -783,8 +783,9 @@ describe("WP-7b: WP10 TSL node library expansion (GLSL + WGSL + CPU)", () => {
     expect(compiled.vertex).toContain("a_uv3");
     expect(compiled.wgsl!.vertex).toContain("@builtin(vertex_index)");
     expect(compiled.wgsl!.vertex).toContain("@location(14) uv3");
-    expect(compiled.fragment).toContain("tslViewportTexture");
-    expect(compiled.wgsl!.fragment).toContain("u_tslViewportTextureTexture");
+    // 6.4.3: viewportTexture() without a handle reads the renderer's opaque scene capture.
+    expect(compiled.fragment).toContain("auraGraphViewportColor(");
+    expect(compiled.wgsl!.fragment).toContain("u_graphBackdropTexture");
   });
 
   it("supports new math packing/unpacking, bitcast uint, and bit-counting ops on GLSL, WGSL, and CPU", () => {

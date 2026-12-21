@@ -92,7 +92,7 @@ function graphFailure(code: string, message: string, path?: string): never {
   throw new ShaderGraphError([{ code, message, ...(path ? { path } : {}) }]);
 }
 
-type GraphSampledTextureKind = "texture2d" | "texture3d" | "depth2d";
+type GraphSampledTextureKind = "texture2d" | "texture3d" | "textureCube" | "depth2d";
 
 /** Check known live values without replacing the original handle or its sampler. */
 function validateGraphTextureValue(kind: GraphSampledTextureKind, name: string, value: unknown): void {
@@ -675,12 +675,12 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, externa
       uniforms[shaderName] = { type: "data", dataType: aggregate.dataType, value: snapshot };
       continue;
     }
-    if (type !== "f32" && type !== "i32" && type !== "u32" && type !== "bool" && type !== "vec2" && type !== "vec3" && type !== "vec4" && type !== "texture2d" && type !== "texture3d" && type !== "depth2d") {
+    if (type !== "f32" && type !== "i32" && type !== "u32" && type !== "bool" && type !== "vec2" && type !== "vec3" && type !== "vec4" && type !== "mat3" && type !== "mat4" && type !== "texture2d" && type !== "texture3d" && type !== "textureCube" && type !== "depth2d") {
       return graphFailure("unsupported-resource", `material graph uniform ${resource.name} has unsupported type ${String(type)}`);
     }
     declared.add(resource.name);
     const hasValue = Object.prototype.hasOwnProperty.call(values, resource.name);
-    if (hasValue && (type === "texture2d" || type === "texture3d" || type === "depth2d")) validateGraphTextureValue(type, resource.name, values[resource.name]);
+    if (hasValue && (type === "texture2d" || type === "texture3d" || type === "textureCube" || type === "depth2d")) validateGraphTextureValue(type, resource.name, values[resource.name]);
     const shaderName = glsl.bindings.find((binding) => binding.name === resource.name)?.shaderName;
     if (!shaderName) return graphFailure("invalid-resource", `compiler did not return a binding for ${resource.name}`);
     uniformAliases[resource.name] = shaderName;
@@ -700,6 +700,10 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, externa
   if (graphBuiltins.has("uv1")) attributes.push("a_uv1");
   if (graphBuiltins.has("uv2")) attributes.push("a_uv2");
   if (graphBuiltins.has("uv3")) attributes.push("a_uv3");
+  // Spliced lit TSL code that reads the vertex colour stream declares it; a geometry without colours then fails the
+  // draw with the named missing-attribute error, as an unlit node material reading vertexColor does.
+  if (external?.wgsl.vertexInputs?.includes("color")) attributes.push("a_color");
+  if (external?.wgsl.vertexInputs?.includes("tangent")) attributes.push("a_tangent");
   if ((glsl.depth === undefined) !== (wgsl.depth === undefined)) return graphFailure("unsupported-backend", "the graph has incomplete paired shadow stages");
   const storageValues = options.storage ?? {};
   for (const name of Object.keys(storageValues)) if (!storageResources.some((resource) => resource.name === name)) return graphFailure("unknown-resource", `no graph storage resource named ${name}`);
@@ -745,7 +749,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, externa
     const binding = glsl.bindings.find((entry) => entry.name === resource.name);
     if (!binding || new RegExp(`\\b${binding.shaderName}\\b`).test(`${glsl.vertex}\n${glsl.fragment}`)) continue;
     const type = resource.kind === "texture2d" || resource.kind === "depth2d" ? "sampler2D"
-      : resource.kind === "texture3d" ? "sampler3D"
+      : resource.kind === "texture3d" ? "sampler3D" : resource.kind === "textureCube" ? "samplerCube"
       : resource.type === "f32" ? "float" : resource.type === "i32" ? "int" : resource.type === "u32" ? "uint"
       : resource.type === "bool" || resource.type === "vec2" || resource.type === "vec3" || resource.type === "vec4" ? resource.type
       : typeof resource.type === "string" && /^mat[234](?:x[234])?$/.test(resource.type)
@@ -774,7 +778,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, externa
   } = {
     // The portable adapter consumes this validated attribute list so missing
     // normals/UVs fail the geometry contract instead of reading zero values.
-    glsl: { vertex: `// @aura3d-graph-attributes:${attributes.join(",")}\n${wgsl.material?.requiresLighting ? "// @aura3d-graph-lighting:metallic-roughness\n" : ""}${reflectionVertex(glsl.vertex)}`, fragment: glsl.fragment },
+    glsl: { vertex: `// @aura3d-graph-attributes:${attributes.join(",")}\n${wgsl.material?.requiresLighting || external?.wgsl.viewportColor ? "// @aura3d-graph-lighting:metallic-roughness\n" : ""}${reflectionVertex(glsl.vertex)}`, fragment: glsl.fragment },
     wgsl: { vertex: wgsl.vertex, fragment: wgsl.fragment },
     ...(glsl.depth && wgsl.depth ? { graphDepth: { glsl: { ...glsl.depth, vertex: reflectionVertex(glsl.depth.vertex) }, wgsl: wgsl.depth } } : {}),
     graphSkinning,
@@ -789,7 +793,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, externa
     ...(options.fog !== undefined ? { fog: options.fog } : {}),
     ...(options.defines !== undefined ? { defines: options.defines } : {}),
     // The shadow pass must use the same displacement and alpha coverage.
-    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.vertex.outputs.vertex || wgsl.material?.alphaTest ? { castShadow: true } : {})
+    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.vertex.outputs.vertex || wgsl.material?.fragment.outputs.depth || wgsl.material?.alphaTest ? { castShadow: true } : {})
   };
   assertAuraCustomMaterialSpec(spec, "material.node");
   certifyCompiledGraphMaterialSpec(spec);

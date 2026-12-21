@@ -20,7 +20,7 @@ import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
-import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
+import { identityInstanceAttributes, whiteInstanceColorAttribute } from "./forward/IdentityInstanceBinding";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
@@ -3741,6 +3741,21 @@ export class ForwardPass extends BaseRenderPass {
     generated: boolean
   ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
     if (!generated) return applyInstanceBinding(device, item, shader, uniforms);
+    const authored = this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
+    // A WGSL stage that reads the instance colour needs a stream even when the item has no colours (white).
+    if (!item.instanceColors && !authored.attributes?.some((attribute) => attribute.shaderName === "a_instanceColor")) {
+      const white = whiteInstanceColorAttribute(device, shader, authored.count);
+      if (white) return { ...authored, attributes: [...(authored.attributes ?? []), white] };
+    }
+    return authored;
+  }
+
+  private applyGeneratedInstanceBinding(
+    device: RenderDevice,
+    item: RenderItem,
+    shader: RenderShaderProgram,
+    uniforms: Map<string, UniformValue>
+  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
     const source = validateInstanceTransformSource(item);
     const count = source.length / 16;
     const slot = this.instanceSlotFor(device, item.label, source, count, item.instanceColors !== undefined);

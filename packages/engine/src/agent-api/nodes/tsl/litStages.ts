@@ -17,11 +17,12 @@
  */
 
 import type { ShaderGraphBuiltin, ShaderGraphDocument, ShaderGraphExternalStages, ShaderGraphMaterialOutput, ShaderGraphNode, ShaderGraphResource, ShaderGraphValueType } from "@aura3d/rendering/shader-graph";
-import { TslNode, parseHexColor, toNode, tslError, type TslBuiltinName, type TslInput, type TslType } from "./ir.js";
+import { TSL_BUILTIN_TYPES, TslNode, constNode, constructMatrix, op, parseHexColor, toNode, tslError, varyingNode, type TslBuiltinName, type TslInput, type TslOpName, type TslType } from "./ir.js";
 import { NeedsSceneBindings, Program, StageEmitter, type TslMaterialNodeOptions } from "./emit.js";
 import { WgslStage, type CustomVaryings } from "./emitWgsl.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { LEGACY_OUTPUTS, type LegacyShaderGraphMigration } from "../shaderGraph.js";
+import { MaterialPropertyTable } from "./materialProperties.js";
 
 const PREFIX = "auraGraph_resource_";
 const GRAPH_TYPE: Partial<Record<TslType, ShaderGraphValueType>> = { float: "f32", int: "i32", uint: "u32", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4" };
@@ -48,6 +49,12 @@ interface StageCollector {
   postPhase: boolean;
   sceneInputs: boolean;
   frontFacing: boolean;
+  probeGrid: boolean;
+  viewportColor: boolean;
+  readonly vertexInputs: Set<"color" | "vertexIndex" | "tangent" | "instanceMatrix" | "instanceColor">;
+  /** One interpolant per vertex input the fragment code reads. */
+  readonly carriedInputs: Map<TslBuiltinName, TslNode>;
+  fragmentExpr?: (node: TslNode) => string;
 }
 
 function resolver(target: "glsl" | "wgsl", state: StageCollector) {
@@ -62,8 +69,40 @@ function resolver(target: "glsl" | "wgsl", state: StageCollector) {
       state.fragmentBuiltins.add(name as ShaderGraphBuiltin);
       return `auraGraph_${name}`;
     }
+    if (name === "instanceMatrix" || name === "instanceColor" || name === "tangentGeometry") {
+      const input = name === "instanceMatrix" ? "instanceMatrix" as const : name === "instanceColor" ? "instanceColor" as const : "tangent" as const;
+      if (stage === "fragment") {
+        let carried = state.carriedInputs.get(name);
+        if (!carried) {
+          const source = new TslNode(TSL_BUILTIN_TYPES[name], { k: "builtin", name });
+          // A mat4 has no interpolant type: its four columns are carried (flat: one instance per primitive).
+          carried = name === "instanceMatrix"
+            ? constructMatrix("mat4", [0, 1, 2, 3].map((column) => varyingNode(op("mul", source, constNode("vec4", [0, 1, 2, 3].map((row) => (row === column ? 1 : 0)))), "flat")))
+            : varyingNode(source, name === "instanceColor" ? "flat" : "smooth");
+          state.carriedInputs.set(name, carried);
+        }
+        return state.fragmentExpr!(carried);
+      }
+      state.vertexInputs.add(input);
+      if (name === "tangentGeometry") return target === "glsl" ? "a_tangent" : "tangent";
+      if (name === "instanceColor") return target === "glsl" ? "auraGraphInstanceColor()" : "a_instanceColor";
+      return target === "glsl" ? "auraGraphInstanceMatrix()" : "auraGraph_instanceMatrix";
+    }
     if (name === "vertexColor" || name === "vertexIndex") {
-      return tslError("tsl-unsupported-node", `${name} is not available in a lit node material (the lit program reads position, normal and UV sets 0-3); use it in an unlit node material`);
+      // The lit program declares the vertex colour stream (location 4, `a_color`) or the vertex index only when the
+      // spliced vertex code reads it; the fragment stage receives it through an interpolant like varying().
+      if (stage === "fragment") {
+        let carried = state.carriedInputs.get(name);
+        if (!carried) {
+          const source = new TslNode(TSL_BUILTIN_TYPES[name], { k: "builtin", name });
+          carried = new TslNode(source.type, { k: "varying", src: source, ...(name === "vertexIndex" ? { interpolation: "flat" as const } : {}) });
+          state.carriedInputs.set(name, carried);
+        }
+        return state.fragmentExpr!(carried);
+      }
+      state.vertexInputs.add(name === "vertexColor" ? "color" : "vertexIndex");
+      if (name === "vertexColor") return target === "glsl" ? "a_color" : "color";
+      return target === "glsl" ? "float(gl_VertexID)" : "f32(vertexIndex)";
     }
     if (name === "time" || name === "cameraPosition") {
       (stage === "vertex" ? state.vertexBuiltins : state.fragmentBuiltins).add(name);
@@ -90,9 +129,10 @@ interface EmitterLike {
 
 interface Slot { readonly channel: ShaderGraphMaterialOutput; readonly node: TslNode; readonly type: ShaderGraphValueType; }
 
-function emitSlots(slots: readonly Slot[], fragment: EmitterLike, vertex: EmitterLike, state: StageCollector, tslTypeOf: (type: ShaderGraphValueType) => TslType) {
+function emitSlots(slots: readonly Slot[], fragment: EmitterLike, vertex: EmitterLike, state: StageCollector, tslTypeOf: (type: ShaderGraphValueType) => TslType,
+  within: (slot: Slot, fn: () => string) => string) {
   const outputs = { vertex: {} as Partial<Record<ShaderGraphMaterialOutput, string>>, fragment: {} as Partial<Record<ShaderGraphMaterialOutput, string>>, post: {} as Partial<Record<ShaderGraphMaterialOutput, string>> };
-  const value = (emitter: EmitterLike, slot: Slot) => emitter.coerce(emitter.expr(slot.node), slot.node.type, tslTypeOf(slot.type));
+  const value = (emitter: EmitterLike, slot: Slot) => within(slot, () => emitter.coerce(emitter.expr(slot.node), slot.node.type, tslTypeOf(slot.type)));
   for (const slot of slots) if (!VERTEX_CHANNELS.has(slot.channel) && slot.channel !== "output") outputs.fragment[slot.channel] = value(fragment, slot);
   const fragmentLength = fragment.body.length;
   const post = slots.find((slot) => slot.channel === "output");
@@ -128,15 +168,30 @@ export function lowerLitTslStages(options: TslMaterialNodeOptions): { readonly m
   }
   const tslTypeOf = (type: ShaderGraphValueType): TslType => (type === "f32" ? "float" : type as TslType);
 
-  const program = new Program(PREFIX);
+  const program = new Program(PREFIX, false);
+  const slotKey = new Map<ShaderGraphMaterialOutput, keyof TslMaterialNodeOptions>(LEGACY_OUTPUTS.map(([key, channel]) => [channel, key]));
   const build = (target: "glsl" | "wgsl"): ShaderGraphExternalStages => {
-    const state: StageCollector = { vertexBuiltins: new Set(), fragmentBuiltins: new Set(), postPhase: false, sceneInputs: false, frontFacing: false };
+    const state: StageCollector = { vertexBuiltins: new Set(), fragmentBuiltins: new Set(), postPhase: false, sceneInputs: false, frontFacing: false, probeGrid: false, viewportColor: false, vertexInputs: new Set(), carriedInputs: new Map() };
     const resolve = resolver(target, state);
+    const properties = new MaterialPropertyTable(options);
+    const resolveOp = (name: TslOpName, args: readonly string[], stage: "vertex" | "fragment"): string | undefined => {
+      if (name === "viewportColor") {
+        if (stage === "vertex") return tslError("invalid-tsl-graph", "viewportTexture() is sampled per fragment");
+        state.viewportColor = true;
+        return `auraGraphViewportColor(${args.join(", ")})`;
+      }
+      if (name !== "lightProbeGrid") return undefined;
+      if (stage === "vertex") return tslError("invalid-tsl-graph", "lightProbeGrid is evaluated per fragment");
+      state.probeGrid = true;
+      return `auraGraphProbeGrid(${args.join(", ")})`;
+    };
     let fragment: EmitterLike, vertex: EmitterLike;
+    let wgslVaryings: CustomVaryings | undefined;
     let varyingEntries: () => { readonly name: string; readonly type: ShaderGraphValueType; readonly flat: boolean; readonly value: string }[];
     if (target === "glsl") {
-      const fe = new StageEmitter(program, "fragment", undefined, resolve);
-      const ve = new StageEmitter(program, "vertex", undefined, resolve);
+      const fe = new StageEmitter(program, "fragment", undefined, resolve, resolveOp, properties);
+      const ve = new StageEmitter(program, "vertex", undefined, resolve, resolveOp, properties);
+      state.fragmentExpr = (node) => fe.expr(node);
       fragment = fe; vertex = ve;
       varyingEntries = () => [...program.customVaryings].map(([node, name]) => {
         const data = node.data as { readonly src: TslNode; readonly interpolation?: "flat" | "smooth" };
@@ -145,9 +200,11 @@ export function lowerLitTslStages(options: TslMaterialNodeOptions): { readonly m
       });
     } else {
       const customVaryings: CustomVaryings = new Map();
-      const registry = { register: (node: TslNode) => program.register(node) };
-      const fe = new WgslStage(registry, "fragment", customVaryings, undefined, resolve);
-      const ve = new WgslStage(registry, "vertex", customVaryings, undefined, resolve);
+      wgslVaryings = customVaryings;
+      const registry = { register: (node: TslNode) => program.register(node), paddedMat3: false };
+      const fe = new WgslStage(registry, "fragment", customVaryings, undefined, resolve, resolveOp, properties);
+      const ve = new WgslStage(registry, "vertex", customVaryings, undefined, resolve, resolveOp, properties);
+      state.fragmentExpr = (node) => fe.expr(node);
       fragment = fe as unknown as EmitterLike; vertex = ve as unknown as EmitterLike;
       varyingEntries = () => [...customVaryings].map(([node, name]) => {
         const data = node.data as { readonly src: TslNode; readonly interpolation?: "flat" | "smooth" };
@@ -157,12 +214,34 @@ export function lowerLitTslStages(options: TslMaterialNodeOptions): { readonly m
     }
     let emitted: ReturnType<typeof emitSlots>;
     try {
-      emitted = emitSlots(slots, fragment, vertex, state, tslTypeOf);
+      emitted = emitSlots(slots, fragment, vertex, state, tslTypeOf, (slot, fn) => properties.within(slotKey.get(slot.channel) ?? "colorNode", fn));
     } catch (error) {
-      if (error instanceof NeedsSceneBindings) {
-        return tslError("tsl-unsupported-node", "lightProbeGrid needs a graph-expressible lit material: keep its inputs free of statements, dynamic loops and varyings");
-      }
+      if (error instanceof NeedsSceneBindings) return tslError("invalid-tsl-graph", "internal: scene binding left unresolved in a lit node material");
       throw error;
+    }
+    // The shadow / depth pass evaluates what decides coverage (alpha-tested colour and opacity) and the authored
+    // depth with emitters of its own: its fragment has no lighting locals, only the interpolated built-ins.
+    const depthChannels = new Set<ShaderGraphMaterialOutput>([...(options.alphaTest !== undefined && options.alphaTest > 0 ? ["color", "opacity"] as const : []), "depth"]);
+    const depthSlots = slots.filter((slot) => depthChannels.has(slot.channel));
+    let depthPass: ShaderGraphExternalStages["depthPass"];
+    if (depthSlots.some((slot) => slot.channel === "depth") || (options.alphaTest !== undefined && options.alphaTest > 0 && depthSlots.length)) {
+      const before = new Set([...state.fragmentBuiltins]);
+      const frontFacingBefore = state.frontFacing;
+      state.fragmentBuiltins.clear();
+      state.frontFacing = false;
+      const de = target === "glsl"
+        ? new StageEmitter(program, "fragment", undefined, resolve, resolveOp, properties)
+        : new WgslStage({ register: (node: TslNode) => program.register(node), paddedMat3: false }, "fragment", wgslVaryings!, undefined, resolve, resolveOp, properties) as unknown as EmitterLike;
+      const forwardExpr = state.fragmentExpr;
+      state.fragmentExpr = (node) => de.expr(node);
+      const outputs: Partial<Record<ShaderGraphMaterialOutput, string>> = {};
+      for (const slot of depthSlots) outputs[slot.channel] = properties.within(slotKey.get(slot.channel) ?? "colorNode", () => de.coerce(de.expr(slot.node), slot.node.type, tslTypeOf(slot.type)));
+      state.fragmentExpr = forwardExpr;
+      depthPass = { statements: de.body.map((line) => line.replace(/^ {2}/, "")), outputs, builtins: [...state.fragmentBuiltins].sort(), ...(state.frontFacing ? { frontFacing: true } : {}) };
+      for (const name of before) state.fragmentBuiltins.add(name);
+      for (const name of depthPass.builtins) state.fragmentBuiltins.add(name);
+      state.frontFacing = frontFacingBefore || state.frontFacing;
+      for (const line of [...de.helpers]) fragment.helpers.add(line);
     }
     const varyings = varyingEntries();
     const vertexBodyLength = vertex.body.length;
@@ -181,6 +260,10 @@ export function lowerLitTslStages(options: TslMaterialNodeOptions): { readonly m
       vertexBuiltins: [...state.vertexBuiltins].sort(),
       fragmentBuiltins: [...state.fragmentBuiltins].sort(),
       ...(state.frontFacing ? { frontFacing: true } : {}),
+      ...(state.vertexInputs.size ? { vertexInputs: [...state.vertexInputs].sort() } : {}),
+      ...(state.probeGrid ? { probeGrid: true } : {}),
+      ...(state.viewportColor ? { viewportColor: true } : {}),
+      ...(depthPass ? { depthPass } : {}),
       varyings
     };
   };
@@ -191,11 +274,11 @@ export function lowerLitTslStages(options: TslMaterialNodeOptions): { readonly m
   const uniforms: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const record of program.uniforms.values()) {
     let value = record.value;
-    if (record.specType === "texture2d") resources.push({ name: record.name, kind: "texture2d" });
+    if (record.specType === "texture2d" || record.specType === "texture3d" || record.specType === "textureCube") resources.push({ name: record.name, kind: record.specType });
     else if (record.specType === "color3") {
       resources.push({ name: record.name, kind: "uniform", type: "vec3" });
       if (typeof value === "string") value = [...parseHexColor(value)];
-    } else if (["f32", "i32", "u32", "bool", "vec2", "vec3", "vec4"].includes(record.specType)) {
+    } else if (["f32", "i32", "u32", "bool", "vec2", "vec3", "vec4", "mat3", "mat4"].includes(record.specType)) {
       resources.push({ name: record.name, kind: "uniform", type: record.specType as ShaderGraphValueType });
     } else return tslError("tsl-unsupported-node", `uniform ${record.name} of type ${record.specType} is not available in a lit node material`);
     uniforms[record.name] = value;

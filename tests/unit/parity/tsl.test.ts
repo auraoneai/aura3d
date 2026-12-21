@@ -78,7 +78,7 @@ describe("tsl type inference", () => {
     // r187 parity (s12): viewportUV and the second UV set, uv(1), are implemented now; other names still fail loudly.
     expect(codeOf(() => (tsl as unknown as Record<string, unknown>).unsupportedExample)).toBe("tsl-unsupported-node");
     expect(tsl.storage("bins", "u32")).toMatchObject({ kind: "storage-buffer", name: "bins", type: "u32" });
-    expect(codeOf(() => tsl.uv(3))).toBe("tsl-unsupported-node");
+    expect(codeOf(() => tsl.uv(4))).toBe("tsl-unsupported-node");
     for (const name of tsl.supportedNames) expect((tsl as unknown as Record<string, unknown>)[name]).toBeDefined();
   });
 });

@@ -29,6 +29,9 @@ const hasGlslang = spawnSync("glslangValidator", ["--version"], { stdio: "ignore
 const hasNaga = spawnSync("naga", ["--version"], { stdio: "ignore" }).status === 0;
 const t = tsl as unknown as Record<string, any> & typeof tsl;
 const image = () => texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 64, 255]) });
+const face = (r: number, g: number, b: number) => ({ width: 1, height: 1, data: new Uint8Array([r, g, b, 255]) });
+const cube = () => texture.cube([face(255, 0, 0), face(0, 255, 0), face(0, 0, 255), face(255, 255, 0), face(0, 255, 255), face(255, 0, 255)]);
+const volume = () => texture.data3d({ width: 2, height: 2, depth: 2, data: new Uint8Array(32).fill(200) });
 
 /** Row 17: constructs that the lit graph used to refuse. */
 const STATEMENTS: Record<string, () => TslMaterialNodeOptions> = {
@@ -76,6 +79,58 @@ const SLOTS: Record<string, () => TslMaterialNodeOptions> = {
   vertexNode: () => ({ roughnessNode: 0.5, vertexNode: t.cameraProjectionMatrix.mul(t.cameraViewMatrix).mul(t.modelWorldMatrix).mul(t.vec4(t.positionLocal.mul(1.2), 1)) }),
   depthNode: () => ({ roughnessNode: 0.5, depthNode: t.float(0.25) }),
   backdropNode: () => ({ transmissionNode: 1, thicknessNode: 0.5, backdropNode: t.vec3(1, 0, 0) }),
+  "vertexColor (lit)": () => ({ colorNode: t.vertexColor().rgb, roughnessNode: 0.5 }),
+  "vertexIndex (lit)": () => ({ colorNode: t.vec3(t.vertexIndex.mod(3).div(3)), roughnessNode: 0.5 }),
+  "lightProbeGrid with statements (lit)": () => ({ colorNode: t.vec3(1), emissiveNode: t.lightProbeGrid().mul(t.varying(t.positionLocal.y)), roughnessNode: 0.5 }),
+  "lightProbeGrid with statements (custom lighting)": () => ({ colorNode: t.lightProbeGrid().mul(t.varying(t.positionLocal.y)), lightingModel: "basic" }),
+  "depthNode in the shadow pass": () => ({ roughnessNode: 0.5, depthNode: t.varying(t.positionLocal.y).mul(0.1).add(0.5) }),
+  "alpha test with statements": () => ({ colorNode: t.vec4(1, 0, 0, t.varying(t.positionLocal.y)), roughnessNode: 0.5, alphaTest: 0.5 }),
+  "backdropNode with dispersion": () => ({ transmissionNode: 1, thicknessNode: 0.5, dispersionNode: 3, backdropNode: t.vec3(1, 0.5, 0) }),
+  "mat3 uniform (unlit)": () => ({ colorNode: t.uniform([0, 1, 0, 1, 0, 0, 0, 0, 1], { name: "swap" }).mul(t.vec3(1, 0, 0)) }),
+  "mat3 uniform (lit)": () => ({ colorNode: t.uniform([0, 1, 0, 1, 0, 0, 0, 0, 1], { name: "swap" }).mul(t.vec3(1, 0, 0)), roughnessNode: 0.5 }),
+  "mat4 uniform with statements (lit)": () => ({ colorNode: t.uniform([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], { name: "xf" }).mul(t.vec4(1, 0, 0, 1)).xyz,
+    roughnessNode: t.Fn(() => { const v = t.float(0).toVar(); t.Loop({ start: 0, end: t.int(t.uniform(2, { type: "int", name: "n" })) }, () => { v.addAssign(0.3); }); return v; })() }),
+  "material properties (unlit)": () => ({ colorNode: t.vec3(1, 0, 0), emissiveNode: t.materialColor.mul(0.5) }),
+  "material properties (lit)": () => ({ colorNode: t.vec3(1, 0, 0), roughnessNode: 0.3, emissiveNode: t.materialColor.mul(t.materialRoughness) }),
+  "material property in a statement (lit)": () => ({ roughnessNode: 0.4, metalnessNode: t.Fn(() => {
+    const v = t.materialRoughness.toVar();
+    t.Loop({ start: 0, end: t.int(t.uniform(2, { type: "int", name: "n" })) }, () => { v.addAssign(0.1); });
+    return v;
+  })() }),
+  "uv(3) (lit)": () => ({ colorNode: t.vec3(t.uv(3), 0), roughnessNode: 0.5 }),
+  "cubeTexture (unlit)": () => ({ colorNode: t.cubeTexture(cube(), t.normalWorld, { name: "sky" }).rgb }),
+  "cubeTexture as envNode (lit)": () => ({ roughnessNode: 0.2, envNode: t.cubeTexture(cube(), t.reflectVector, { name: "sky", level: 0 }).rgb }),
+  "texture3D (unlit)": () => ({ colorNode: t.texture3D(volume(), t.positionLocal.mul(0.5).add(0.5), { name: "vol" }).rgb }),
+  "texture3D (lit)": () => ({ colorNode: t.texture3D(volume(), t.positionLocal.mul(0.5).add(0.5), { name: "vol" }).rgb, roughnessNode: 0.5 }),
+  "textureSize and textureLoad (unlit)": () => {
+    const map = t.texture(image(), t.uv(), { name: "img" });
+    return { colorNode: t.textureLoad(map, t.ivec2(t.vec2(t.textureSize(map, 0)).mul(t.uv())), 0).rgb };
+  },
+  "textureSize and textureLoad (lit)": () => {
+    const map = t.texture(image(), t.uv(), { name: "img" });
+    return { colorNode: t.textureLoad(map, t.ivec2(t.vec2(t.textureSize(map, 0)).mul(t.uv())), 0).rgb, roughnessNode: 0.5 };
+  },
+  "instanceMatrix (lit)": () => ({ colorNode: t.fract(t.instanceMatrix.mul(t.vec4(0, 0, 0, 1)).xyz.mul(0.37)), roughnessNode: 0.5 }),
+  "instanceMatrix in positionNode (unlit)": () => ({ colorNode: t.vec3(1, 0, 0), positionNode: t.positionLocal.mul(t.instanceMatrix.mul(t.vec4(0, 0, 0, 1)).y.mul(0.1).add(1)) }),
+  "instanceColor (lit)": () => ({ colorNode: t.instanceColor.rgb, roughnessNode: 0.4 }),
+  "instanceColor with skinning variants and uv sets (lit)": () => ({ colorNode: t.instanceColor.rgb.mul(t.vec3(t.uv(1), 1)), emissiveNode: t.vec3(t.uv(2), 0).mul(0.01), roughnessNode: 0.4 }),
+  "tangentGeometry and bitangentGeometry (lit)": () => ({ colorNode: t.tangentGeometry.xyz.mul(0.5).add(0.5), emissiveNode: t.bitangentGeometry.mul(0.1), roughnessNode: 0.5 }),
+  "viewportTexture (unlit)": () => ({ colorNode: t.viewportTexture().rgb.mul(t.vec3(1, 0.8, 0.6)) }),
+  "viewportTexture at a mip level (lit)": () => ({ colorNode: t.vec3(0.2), emissiveNode: t.viewportTexture(t.screenUV, undefined, 3).rgb, roughnessNode: 0.5 }),
+  "cameraNear and cameraFar (lit)": () => ({ colorNode: t.vec3(t.cameraNear.mul(10), t.cameraFar.div(1000), 0), roughnessNode: 0.5 }),
+  "skinning and morphReference accessors": () => ({ positionNode: t.skinning().add(t.morphReference().sub(t.positionLocal)), roughnessNode: 0.5 }),
+  "core bypass, cache, wgslFn/glslFn via code, ivec/uvec/bvec": () => ({
+    colorNode: t.bypass(t.vec3(t.ivec3(1, 2, 3)).div(3), t.cache(t.vec3(t.uvec2(1, 2), 0))),
+    roughnessNode: t.select(t.bvec2(true, false).x, t.float(0.3), t.float(0.7))
+  }),
+  "wgslFn and glslFn (lit)": () => ({
+    colorNode: t.wgslFn("fn tint(c: vec3<f32>, k: f32) -> vec3<f32> { return c * k; }")(t.vec3(1, 0.5, 0.25), t.float(0.8)),
+    roughnessNode: t.glslFn("float rough(vec2 p) { return clamp(p.x * 0.5 + 0.25, 0.0, 1.0); }")(t.uv())
+  }),
+  "overloadingFn": () => {
+    const brighten = t.overloadingFn([{ inputs: ["float"], fn: t.Fn((x: TslNode) => x.mul(2)) }, { inputs: ["vec3"], fn: t.Fn((c: TslNode) => c.mul(1.5)) }]);
+    return { colorNode: brighten(t.vec3(0.2, 0.3, 0.4)), roughnessNode: brighten(t.float(0.2)) };
+  },
   "outputNode with statements": () => ({ roughnessNode: t.varying(t.positionLocal.y), outputNode: t.output.rgb.mul(t.varying(t.positionLocal.x)) })
 };
 
@@ -210,6 +265,49 @@ describe("row 16: node material slots reach the lit program", () => {
     expect(spec.wgsl!.vertex).toContain("let auraGraph_vertexClip = ");
     expect(spec.castShadow).toBe(true);
   });
+  it("vertexColor and vertexIndex reach the lit program through interpolants and the attribute marker", () => {
+    const color = build(SLOTS["vertexColor (lit)"]!());
+    expect(color.glsl.vertex).toMatch(/^\/\/ @aura3d-graph-attributes:[^\n]*a_color/);
+    expect(color.glsl.vertex).toContain("in vec4 a_color;");
+    expect(color.wgsl!.vertex).toContain("@location(4) color: vec4<f32>");
+    const index = build(SLOTS["vertexIndex (lit)"]!());
+    expect(index.glsl.vertex).toContain("float(gl_VertexID)");
+    expect(index.wgsl!.vertex).toContain("@builtin(vertex_index) vertexIndex: u32");
+    expect(index.glsl.fragment).toMatch(/flat in float vTslVarying\d+;/);
+  });
+  it("instanceMatrix folds the per-instance transform into the geometry matrix and tangents require the attribute", () => {
+    const spec = build(SLOTS["instanceMatrix (lit)"]!());
+    expect(spec.glsl.vertex).toContain("layout(location = 8) in vec4 a_instanceMatrix0;");
+    expect(spec.glsl.vertex).toContain("uniform float u_a3dInstancing;");
+    expect(spec.glsl.vertex).toContain("auraGraphInstancedGeometry() * vec4(auraGraph_finalPosition, 1.0)");
+    expect(spec.wgsl!.vertex).toContain("@location(8) a_instanceMatrix0: vec4<f32>");
+    expect(spec.wgsl!.vertex).toContain("let auraGraph_geometryLocal = auraGraph_instancedGeometry * vec4<f32>(auraGraph_finalPosition, 1.0);");
+    const tangent = build(SLOTS["tangentGeometry and bitangentGeometry (lit)"]!());
+    expect(tangent.glsl.vertex).toMatch(/^\/\/ @aura3d-graph-attributes:[^\n]*a_tangent/);
+    expect(tangent.wgsl!.vertex).toContain("@location(3) tangent: vec4<f32>");
+  });
+  it("viewportTexture reads the renderer's opaque scene capture and marks the material for the capture", () => {
+    const spec = build(SLOTS["viewportTexture (unlit)"]!());
+    expect(spec.glsl.vertex).toContain("@aura3d-graph-lighting:metallic-roughness");
+    expect(spec.glsl.fragment).toContain("uniform sampler2D u_graphBackdrop;");
+    expect(spec.glsl.fragment).toMatch(/auraGraphViewportColor\(/);
+    expect(spec.wgsl!.fragment).toContain("textureSampleLevel(u_graphBackdropTexture, u_graphBackdropSampler, uv, level)");
+    const runtime = createCustomShaderMaterial(spec);
+    try { expect((runtime as unknown as { graphTransmission: boolean }).graphTransmission).toBe(true); } finally { runtime.dispose(); }
+  });
+  it("lightProbeGrid from spliced code samples the probe grid", () => {
+    for (const source of both(build(SLOTS["lightProbeGrid with statements (lit)"]!()))) {
+      expect(source).toMatch(/auraGraphProbeGrid\([^)]*\)/);
+      expect(source).toContain("auraGraphSampleLight");
+    }
+  });
+  it("depthNode is written by the shadow caster too", () => {
+    const spec = build(SLOTS["depthNode in the shadow pass"]!()) as AuraCustomMaterialSpec & { graphDepth?: { glsl: { fragment: string }; wgsl: { fragment: string } } };
+    expect(spec.castShadow).toBe(true);
+    expect(spec.graphDepth!.glsl.fragment).toMatch(/depth = clamp\([\s\S]*gl_FragDepth = depth;/);
+    expect(spec.graphDepth!.wgsl.fragment).toMatch(/depth = clamp\([\s\S]*return AuraGraphDepthOutput/);
+    expect(spec.graphDepth!.glsl.fragment).toContain("vTslVarying");
+  });
   it("depthNode writes the fragment depth", () => {
     const spec = build(SLOTS.depthNode!());
     expect(spec.glsl.fragment).toContain("gl_FragDepth = clamp(");
@@ -222,7 +320,10 @@ describe("row 16: node material slots reach the lit program", () => {
       expect(source).not.toMatch(/surfaceRefracted = a3dGetIBLVolumeRefraction/);
     }
     expect(() => build({ backdropNode: t.vec3(1, 0, 0), roughnessNode: 0.5 })).toThrow(/transmission/);
-    expect(() => build({ transmissionNode: 1, dispersionNode: 1, backdropNode: t.vec3(1) })).toThrow(/dispersion/);
+    for (const source of both(build(SLOTS["backdropNode with dispersion"]!()))) {
+      expect(source).toContain("surfaceBandIors = a3dPrd04DispersionIors(");
+      expect(source).toMatch(/surfaceBand0\.x \* surfaceBackdrop\.x, surfaceBand1\.y \* surfaceBackdrop\.y, surfaceBand2\.z \* surfaceBackdrop\.z/);
+    }
   });
 });
 

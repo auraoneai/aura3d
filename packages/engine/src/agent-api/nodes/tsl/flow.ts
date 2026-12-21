@@ -49,6 +49,43 @@ function defineFunction<T extends Layout>(layout: T, output: TslType, body: (arg
   };
 }
 
+/** One overload of `overloadingFn`: the parameter types it accepts and the function (a `Fn`) it calls. */
+export interface TslOverload {
+  readonly inputs: readonly TslType[];
+  readonly fn: (...args: TslInput[]) => TslNode;
+}
+
+/**
+ * `overloadingFn(overloads)`: one callable that picks, per call, the first overload whose parameter types equal the
+ * argument types (three.js `overloadingFn`, which picks by each `Fn`'s layout). An overload given as a bare function
+ * has no declared types and is tried in order: the first that builds without a type mismatch is used. No match
+ * throws `tsl-type-mismatch` naming the argument types. The choice happens while the graph is built, so the shader
+ * contains only the chosen body.
+ * @example
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * const brighten = tsl.overloadingFn([
+ *   { inputs: ["float"], fn: tsl.Fn((x) => x.mul(2)) },
+ *   { inputs: ["vec3"], fn: tsl.Fn((c) => c.mul(1.5)) }
+ * ]);
+ * material.node({ colorNode: brighten(tsl.vec3(0.2, 0.3, 0.4)), roughnessNode: brighten(tsl.float(0.2)) });
+ */
+function overloadingFn(overloads: readonly (TslOverload | ((...args: TslInput[]) => TslNode))[]): (...args: TslInput[]) => TslNode {
+  if (!Array.isArray(overloads) || overloads.length === 0) return tslError("invalid-tsl-graph", "overloadingFn() needs at least one overload");
+  return (...args: TslInput[]): TslNode => {
+    const nodes = args.map((arg) => toNode(arg));
+    for (const overload of overloads) {
+      if (typeof overload === "function") {
+        try { return overload(...nodes); }
+        catch (error) { if ((error as { code?: string }).code !== "tsl-type-mismatch") throw error; }
+        continue;
+      }
+      if (overload.inputs.length === nodes.length && overload.inputs.every((type: TslType, index: number) => nodes[index]!.type === type)) return overload.fn(...nodes);
+    }
+    return tslError("tsl-type-mismatch", `overloadingFn(): no overload accepts (${nodes.map((node) => node.type).join(", ")})`);
+  };
+}
+
 /** Nested contexts inherit properties. Rebinding an inherited key shadows it only in that context. */
 interface GraphContext {
   property(name: string, input?: TslInput): TslNode;
@@ -300,5 +337,5 @@ export const tslFlow = {
   mat3x4: rectangular(3, 4), mat4x2: rectangular(4, 2), mat4x3: rectangular(4, 3),
   bypass, cache, isolate, mrt, outputStruct,
   Break, Continue, Discard, Return,
-  property, varyingProperty, Var, Const
+  property, varyingProperty, Var, Const, overloadingFn
 };

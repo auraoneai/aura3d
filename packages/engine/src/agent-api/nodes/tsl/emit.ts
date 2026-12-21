@@ -24,7 +24,8 @@ import {
   type TslInput,
   type TslOpName,
   type TslType,
-  type TslStatement
+  type TslStatement,
+  isSamplerType
 } from "./ir.js";
 import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
 import type { Renderer } from "@aura3d/rendering";
@@ -33,6 +34,9 @@ import { assertRegisteredCall } from "./operations.js";
 import { isGraphFailure } from "../../materials/graphAdapter.js";
 import { validateNodeSlots, hasLightingSlots, hasGraphStageSlots, migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
 import { lowerLitTslStages } from "./litStages.js";
+import { MaterialPropertyInStatement, MaterialPropertyTable, isMaterialProperty, readsBuiltin, substituteMaterialProperties } from "./materialProperties.js";
+
+const GRAPH_PROGRAM_BUILTINS: ReadonlySet<string> = new Set(["instanceMatrix", "instanceColor", "tangentGeometry"]);
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { pairedExpression } from "./stageFunctions.js";
@@ -139,14 +143,16 @@ export interface TslMaterialNodeOptions {
   readonly vertexNode?: TslInput;
   /**
    * Fragment depth in 0..1 (window depth, three.js `depthNode`), written with `gl_FragDepth` / `@builtin(frag_depth)`
-   * in the forward pass. It disables early depth testing for the draw. The shadow pass keeps the rasterized depth.
+   * in the forward pass and in the shadow / depth pass, where the caster writes the same expression evaluated in the
+   * light's view (so a constant depth is the same normalized value in both). It disables early depth testing for
+   * the draw.
    */
   readonly depthNode?: TslInput;
   /**
    * The refracted scene colour behind a transmissive surface (vec3, linear; three.js `backdropNode`), replacing the
    * sample of the captured backdrop. Requires `transmissionNode`; the transmission, Fresnel and Beer-Lambert volume
-   * attenuation (`thicknessNode`, `attenuationColorNode`, `attenuationDistanceNode`) still apply. It cannot be
-   * combined with `dispersionNode`, which takes one refracted sample per colour channel.
+   * attenuation (`thicknessNode`, `attenuationColorNode`, `attenuationDistanceNode`) still apply. With
+   * `dispersionNode`, each colour channel of the backdrop is attenuated along its own spectral band's refraction ray.
    */
   readonly backdropNode?: TslInput;
   /** Discard fragments whose final alpha is below this value (three `alphaTest`). */
@@ -219,7 +225,7 @@ const GLSL_TYPE: Readonly<Record<TslType, string>> = {
   ivec2: "ivec2", ivec3: "ivec3", ivec4: "ivec4",
   uvec2: "uvec2", uvec3: "uvec3", uvec4: "uvec4",
   bvec2: "bvec2", bvec3: "bvec3", bvec4: "bvec4",
-  sampler2D: "sampler2D", mat2: "mat2", mat3: "mat3", mat4: "mat4"
+  sampler2D: "sampler2D", samplerCube: "samplerCube", sampler3D: "sampler3D", mat2: "mat2", mat3: "mat3", mat4: "mat4"
 };
 const GLSL_NAME: Partial<Record<TslOpName, string>> = {
   atan2: "atan",
@@ -293,10 +299,13 @@ interface UniformRecord { readonly name: string; readonly type: TslType; readonl
 
 /** Maps a built-in to stage source for a host program (the lit graph program); undefined keeps the default lowering. */
 export type TslBuiltinResolver = (name: TslBuiltinName, stage: "vertex" | "fragment") => string | undefined;
+/** Maps an operation to host-program source (given its argument expressions); undefined keeps the default lowering. */
+export type TslOpResolver = (name: TslOpName, args: readonly string[], stage: "vertex" | "fragment") => string | undefined;
 
 export class Program {
   /** `prefix` is prepended to every uniform's shader name (the lit graph program names its resources `auraGraph_resource_<name>`). */
-  constructor(private readonly prefix = "") {}
+  /** `paddedMat3`: mat3 uniforms live in padded mat4 slots (material.custom); the graph program declares real mat3s. */
+  constructor(private readonly prefix = "", readonly paddedMat3 = true) {}
   readonly uniforms = new Map<TslNode, UniformRecord>();
   readonly names = new Map<string, TslNode>();
   readonly fragmentVaryings = new Set<keyof typeof VARYING>();
@@ -313,7 +322,7 @@ export class Program {
     if (known) return this.prefix + known.name;
     if (node.data.k !== "uniform") return tslError("invalid-tsl-graph", "internal: not a uniform node");
     const data = node.data;
-    const name = data.name ?? (node.type === "sampler2D" ? `tslMap${this.autoSampler++}` : `tslUniform${this.autoUniform++}`);
+    const name = data.name ?? (isSamplerType(node.type) ? `tslMap${this.autoSampler++}` : `tslUniform${this.autoUniform++}`);
     const other = this.names.get(name);
     if (other && other !== node) tslError("invalid-tsl-graph", `two different uniform nodes are both named "${name}"; give each a unique name`);
     this.names.set(name, node);
@@ -333,7 +342,8 @@ export class StageEmitter {
   /** Shader functions this stage calls (declared ahead of `main`). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment", private readonly trace?: Map<string, TslNode>, private readonly resolveBuiltin?: TslBuiltinResolver) {}
+  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment", private readonly trace?: Map<string, TslNode>, private readonly resolveBuiltin?: TslBuiltinResolver, private readonly resolveOp?: TslOpResolver,
+    private readonly properties?: MaterialPropertyTable) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -383,7 +393,8 @@ export class StageEmitter {
     switch (d.k) {
       case "const": return literal(node.type, d.value);
       case "builtin": return this.builtin(node, d.name);
-      case "uniform": return this.program.register(node);
+      // A mat3 uniform is stored in a padded mat4 slot (see compiler/customMaterial.ts).
+      case "uniform": return this.program.paddedMat3 && node.type === "mat3" && (d as { specType: string }).specType === "mat3" ? `mat3(${this.program.register(node)})` : this.program.register(node);
       case "swizzle": return `${atom(this.expr(d.src))}.${d.comps}`;
       case "op": return this.materialize(node, this.opExpr(node, d.op, d.args));
       case "construct": {
@@ -420,6 +431,12 @@ export class StageEmitter {
         }
         if (this.stage === "fragment" && this.depth !== 1) tslError("invalid-tsl-graph", "a control-dependent UV needs explicit level or gradients");
         return this.materialize(node, this.stage === "vertex" ? `textureLod(${inputs}, 0.0)` : `texture(${inputs})`);
+      }
+      case "textureQuery": {
+        const sampler = this.expr(d.sampler);
+        const level = `int(${this.expr(d.level)})`;
+        if (d.query === "size") return this.materialize(node, `textureSize(${sampler}, ${level})`);
+        return this.materialize(node, `texelFetch(${sampler}, ${this.expr(d.coord!)}, ${level})`);
       }
       case "element": {
         const index = this.expr(d.index);
@@ -476,6 +493,10 @@ export class StageEmitter {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
+    if (isMaterialProperty(name)) {
+      if (!this.properties) return tslError("invalid-tsl-graph", `${name} reads a node material slot and is only available in a material`);
+      return this.properties.resolve(name, (value) => this.expr(value), () => this.expr(new TslNode("vec3", { k: "builtin", name: "normalWorld" })));
+    }
     const resolved = this.resolveBuiltin?.(name, this.stage);
     if (resolved !== undefined) return name === "normalWorld" && this.stage === "fragment" ? this.materialize(node, resolved) : resolved;
     if (name === "materialOutput") tslError("invalid-tsl-graph", "tsl.output (the lit colour) can only be read by outputNode");
@@ -513,7 +534,11 @@ export class StageEmitter {
   }
 
   private opExpr(node: TslNode, name: TslOpName, args: readonly TslNode[]): string {
-    if (name === "lightProbeGrid") throw new NeedsSceneBindings();
+    if (this.resolveOp && (name === "lightProbeGrid" || name === "viewportColor")) {
+      const hosted = this.resolveOp(name, args.map((arg) => this.expr(arg)), this.stage);
+      if (hosted !== undefined) return hosted;
+    }
+    if (name === "lightProbeGrid" || name === "viewportColor") throw new NeedsSceneBindings();
     const infix = INFIX[name];
     if (infix) {
       if (name === "and" || name === "or") return `(${this.expr(args[0]!)} ${infix} ${this.expr(args[1]!)})`;
@@ -734,7 +759,9 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
   }
   const transformed = applyNodesHandler(options, renderer);
   if (transformed) return graphStages(options, transformed);
-  const native = options.lightingModel !== undefined || hasLightingSlots(options) || hasGraphStageSlots(options);
+  // The per-instance matrix and the tangent attribute are inputs of the graph program's vertex stage (instanced
+  // geometry folding, attribute marker), so a material reading them is built there even when it is unlit.
+  const native = options.lightingModel !== undefined || hasLightingSlots(options) || hasGraphStageSlots(options) || readsBuiltin(options, GRAPH_PROGRAM_BUILTINS);
   if (!native) {
     // Preserve existing WebGPU graph keys. Unsupported unlit expressions such as
     // dynamic loops still have a paired direct emitter.
@@ -753,8 +780,12 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
   }
   let migrated: ShaderGraphMaterialOptions;
   try {
-    migrated = migrateTslShaderGraph(options);
+    migrated = migrateTslShaderGraph(substituteMaterialProperties(options));
   } catch (error) {
+    if (error instanceof MaterialPropertyInStatement) {
+      const lit = lowerLitTslStages(options);
+      return graphStages(options, lit.migration, lit.external);
+    }
     // Statements the serializable graph has no form for (dynamic loops, early returns, varyings, explicit-level
     // sampling, matrix truncation) or a graph too large for its node limit (MaterialX noise): emit the slot code
     // directly and splice it into the lit graph program (see litStages.ts).
@@ -769,8 +800,9 @@ function graphStages(options: TslMaterialNodeOptions, migrated: ShaderGraphMater
   const spec = shaderGraphMaterial({ ...options, ...migrated }, external).custom;
   if (!spec) return tslError("tsl-unsupported-output", "A per-draw control has no shader stages");
   const uniforms = (migrated.graph.resources ?? []).map(resource => {
-    const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
-    const type = specType === "texture2d" ? "sampler2D" : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
+    const specType = resource.kind === "texture2d" || resource.kind === "texture3d" || resource.kind === "textureCube" ? resource.kind : resource.type!;
+    const type = specType === "texture2d" ? "sampler2D" : specType === "texture3d" ? "sampler3D" : specType === "textureCube" ? "samplerCube"
+      : specType === "f32" ? "float" : specType === "i32" ? "int" : specType;
     return { name: spec.uniformAliases?.[resource.name] ?? resource.name, specType, type: type as TslType };
   });
   return { spec, vertex: spec.glsl.vertex!, fragment: spec.glsl.fragment, uniforms,
@@ -795,21 +827,22 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
   const position = need(options.positionNode, "positionNode", ["vec3"]);
 
   const program = new Program();
+  const properties = new MaterialPropertyTable(options);
 
   // Fragment first: it discovers which varyings the vertex stage must write.
-  const fe = new StageEmitter(program, "fragment", trace?.glsl);
-  const colorExpr = fe.expr(color);
+  const fe = new StageEmitter(program, "fragment", trace?.glsl, undefined, undefined, properties);
+  const colorExpr = properties.within("colorNode", () => fe.expr(color));
   fe.line(`${color.type === "vec4" ? "vec4" : "vec3"} tslColor = ${colorExpr};`);
   fe.line("vec3 tslRgb = tslColor.rgb;");
   fe.line(`float tslAlpha = ${color.type === "vec4" ? "tslColor.a" : "1.0"};`);
-  if (emissive) fe.line(`tslRgb += ${fe.expr(emissive)};`);
-  if (opacity) fe.line(`tslAlpha *= ${fe.expr(opacity)};`);
+  if (emissive) fe.line(`tslRgb += ${properties.within("emissiveNode", () => fe.expr(emissive))};`);
+  if (opacity) fe.line(`tslAlpha *= ${properties.within("opacityNode", () => fe.expr(opacity))};`);
   if (options.alphaTest !== undefined && options.alphaTest > 0) fe.line(`if (tslAlpha < ${formatFloat(options.alphaTest)}) discard;`);
   fe.line("outColor = vec4(tslRgb, tslAlpha);");
 
   const varyings = [...program.fragmentVaryings].sort();
-  const ve = new StageEmitter(program, "vertex");
-  const positionExpr = position ? ve.expr(position) : "position";
+  const ve = new StageEmitter(program, "vertex", undefined, undefined, undefined, properties);
+  const positionExpr = position ? properties.within("positionNode", () => ve.expr(position)) : "position";
   ve.line(`vec3 tslPosition = ${positionExpr};`);
   for (const key of varyings) {
     const target = VARYING[key].name;
@@ -864,7 +897,7 @@ export function compileDirect(options: TslMaterialNodeOptions, trace?: TslSource
   }
 
   // The WGSL twin reuses the registry, so a uniform node has one name in both languages (all are registered by now).
-  const wgsl = emitTslWgsl({ trace: trace?.wgsl, registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest, fog: options.fog === true });
+  const wgsl = emitTslWgsl({ trace: trace?.wgsl, registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest, fog: options.fog === true, properties });
   const wgslVertex = wgsl.vertexNeed === "own" ? wgsl.vertex : wgsl.vertexNeed === "world" ? DEPTH_REMAPPED_WORLD_WGSL_VERTEX : DEPTH_REMAPPED_WGSL_VERTEX;
 
   const spec: AuraCustomMaterialSpec = {

@@ -30,6 +30,7 @@ export function hoistImplicitSamples(block: TslBlock, emit: (node: TslNode) => v
       case "var": case "loopIndex": safe = false; break;
       case "swizzle": safe = visit(d.src); break;
       case "element": safe = visit(d.index); break;
+      case "textureQuery": safe = visit(d.level) && (d.coord ? visit(d.coord) : true); break;
       case "op": case "construct": case "matrix":
         // Visit all arguments even when an earlier one varies.
         for (const arg of d.args) safe = visit(arg) && safe;
@@ -99,6 +100,7 @@ export function invalidateMutable(scopes: readonly Map<TslNode, string>[]): void
       case "op": case "construct": case "matrix": mutable = d.args.some(readsMutable); break;
       case "swizzle": mutable = readsMutable(d.src); break;
       case "element": mutable = readsMutable(d.index); break;
+      case "textureQuery": mutable = readsMutable(d.level) || !!(d.coord && readsMutable(d.coord)); break;
       case "texture": mutable = readsMutable(d.uv) || !!(d.level && readsMutable(d.level)) || !!d.gradients?.some(readsMutable); break;
       case "call": mutable = !d.block.length && (readsMutable(d.result) || d.args.some(readsMutable)); break;
     }
