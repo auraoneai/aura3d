@@ -36,16 +36,21 @@ describe("game runtime frame-loop and package source contracts", () => {
     const appHandle = readSource("packages/engine/src/agent-api/AuraAppHandle.ts");
     const runtimeNodeHandle = readSource("packages/engine/src/agent-api/RuntimeNodeHandle.ts");
     const gameRuntime = readSource("packages/engine/src/agent-api/GameRuntime.ts");
+    const publicIndexSource = readSource("packages/engine/src/public/index.ts");
     const publicRootImport = 'import { createAuraApp, game, model, scene } from "@aura3d/engine";';
     const publicApiSource = { createAuraApp, game, model, scene };
 
     expect(publicRootImport).toContain("@aura3d/engine");
     expect(Object.keys(publicApiSource).sort()).toEqual(["createAuraApp", "game", "model", "scene"]);
     expect(rootPackage).toMatchObject({ name: "@aura3d/engine", type: "module" });
-    // Tree-shakable except the lane barrels (import-time provide() calls) and
-    // the public entry that imports them (#1140): a narrow glob list, never `true`.
+    // Tree-shakable except the lane barrels (import-time provide() calls): a narrow glob list, never `true`.
+    // 6.1.3 (8bf5ddc769) dropped the public entry's bare `import "../lanes/index.js"` (core lanes load from
+    // createAuraApp, optional lanes on demand), so public/index.js is side-effect free again and must stay
+    // out of the list: marking it would keep the whole root surface in minimal-cube bundles.
     expect(Array.isArray(rootPackage.sideEffects)).toBe(true);
-    expect(rootPackage.sideEffects).toEqual(expect.arrayContaining(["./dist/engine/lanes/**/*.js", "./dist/engine/public/index.js"]));
+    expect(rootPackage.sideEffects).toEqual(expect.arrayContaining(["./dist/engine/lanes/**/*.js"]));
+    expect(rootPackage.sideEffects).not.toContain("./dist/engine/public/index.js");
+    expect(publicIndexSource).not.toMatch(/^import "[^"]*lanes[^"]*";/m);
     // Also narrow, and each kind pinned by its own contract test:
     // - worker entry scripts run on load (tests/unit/packaging/native-worker-package.test.ts,
     //   native-worker-bundle.test.ts);

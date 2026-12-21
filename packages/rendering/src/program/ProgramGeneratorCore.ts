@@ -61,7 +61,7 @@ import { COMMON_CHUNK_GLSL } from "./chunks/common.glsl";
 import { GLSL_VERSION_DIRECTIVE } from "./chunks/version.glsl";
 import { BRDF_CHUNK_GLSL } from "./chunks/brdf.glsl";
 import { NORMAL_CHUNK_GLSL } from "./chunks/normal.glsl";
-import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
+import { INSTANCING_VERTEX_PARS_GLSL, INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL, INSTANCING_VERTEX_PARS_TEXTURE_GLSL, INSTANCING_VERTEX_BODY_GLSL } from "./chunks/instancing.glsl";
 import { ALPHA_HASH, ALPHA_HASH_GLSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./alphaHash";
 import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
@@ -103,7 +103,8 @@ const STANDARD_SLOT_FEATURE_IDS: readonly string[] = [
   "parity.displacementMap",
   "parity.alphaMap",
   "parity.lightMap",
-  "parity.reflectionMap"
+  "parity.reflectionMap",
+  "parity.sceneReflection"
 ];
 
 export type WeightedTransparencyWgslPhase = "accumulation" | "revealage";
@@ -542,7 +543,8 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
     packedUv ? packedUvVertexAttributes(defines) : VERTEX_ATTRIBUTES,
     // A deform hook alone (e.g. wind without the prd06 deform chunk) does not declare `a_tangent`: declare it unless a spliced chunk already does.
     ...(defines.A3D_HAS_TANGENT && !state.decls.some((declaration) => /\bin\s+vec4\s+a_tangent\b/.test(declaration)) ? ["layout(location = 3) in vec4 a_tangent;"] : []),
-    f.instancing && defines.A3D_SKINNING === 8 ? INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL : INSTANCING_VERTEX_PARS_GLSL,
+    f.instancing && defines.A3D_INSTANCE_TEXTURE ? INSTANCING_VERTEX_PARS_TEXTURE_GLSL
+      : f.instancing && defines.A3D_SKINNING === 8 ? INSTANCING_VERTEX_PARS_EIGHT_INFLUENCES_GLSL : INSTANCING_VERTEX_PARS_GLSL,
     `vec3 a3dWorldNormal(vec3 normal, mat4 instanceMatrix) {
   mat3 localTransform = mat3(instanceMatrix) * mat3(u_geometryMatrix);
   float det = determinant(localTransform);
@@ -552,7 +554,10 @@ function vertexSource(f: ProgramFeatures, contributions: readonly Contribution[]
   return lengthSquared > 1e-12 ? worldNormal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, 1.0);
 }`,
     ...graphDeclarations(f, "vertex"),
-    ...state.decls.map((declaration) => f.instancing && defines.A3D_SKINNING === 8 && defines.A3D_INSTANCE_EMISSIVE_ATTRIBUTE
+    // The emissive instance colours share the instance block: the texture variant reads them from the colour texel.
+    ...state.decls.map((declaration) => f.instancing && defines.A3D_INSTANCE_EMISSIVE_ATTRIBUTE && defines.A3D_INSTANCE_TEXTURE
+      ? declaration.replace("in vec4 a_a3dInstanceEmissive;", "#define a_a3dInstanceEmissive a3dInstanceTexel(4)")
+      : f.instancing && defines.A3D_SKINNING === 8 && defines.A3D_INSTANCE_EMISSIVE_ATTRIBUTE
       ? declaration.replace("in vec4 a_a3dInstanceEmissive;", "layout(location = 14) in vec4 a_a3dInstanceEmissive;")
       : declaration),
     "out vec3 v_worldPosition;",
@@ -1878,6 +1883,12 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     throw new Error("GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE");
   }
   if (f.instancing && defines.A3D_LOBE_VOLUME && (defines.A3D_LOBE_TRANSMISSION || defines.A3D_LOBE_DIFFUSE_TRANSMISSION)) defines.A3D_INSTANCE_VOLUME_TRANSFORM = true;
+  // Eight influences move the instance matrix to locations 10..13 (colour 14), so the stream that carries UV sets 2
+  // and 6 (location 13) has no free slot within 16 attributes: the instance block then comes from a data texture
+  // (`instancing.glsl.ts`, `GeneratedPbrProgram.ts`) and takes no attribute location.
+  if (f.instancing && defines.A3D_SKINNING === 8 && (defines.A3D_NEED_UV2 !== undefined || defines.A3D_NEED_UV6 !== undefined)) {
+    defines.A3D_INSTANCE_TEXTURE = true;
+  }
   const e3Conjunction = e3CompilerLightingOn(options.flags);
   const prd02IblReplacesIndirect = e3Conjunction
     && contributions.some(({ feature }) => feature.id === PRD02_IBL_FEATURE);
@@ -1934,7 +1945,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
       : builtinWgslFactory.createPbr(nativeDescriptor);
     const fragment = weightedPhase
       ? builtinWgslFactory.composeWeightedFragment(native.vertex, native.fragment, f, weighted as WeightedTransparencyWgslPhase,
-        native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture").length)
+        native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture" && uniform !== "u_a3dInstanceTexture").length)
       : native.fragment;
     const result: GeneratedProgram = {
       key, vertex: `// ${marker}\n${native.vertex}`, fragment: `// ${marker}\n${fragment}`,
@@ -1942,11 +1953,6 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     };
     if (!sourceOnlyWeightedWgsl) builtinWgslPrograms.add(result);
     return result;
-  }
-  // Eight influences move the instance matrix to locations 10..13 (colour 14), so the stream that carries UV
-  // sets 2 and 6 (location 13) has no free slot within 16 attributes.
-  if (f.instancing && defines.A3D_SKINNING === 8 && (defines.A3D_NEED_UV2 !== undefined || defines.A3D_NEED_UV6 !== undefined)) {
-    throw new Error("GENERATED_VERTEX_ATTRIBUTE_LIMIT: eight-influence skinning, instancing and UV set 2 or 6 need more than 16 vertex attributes");
   }
   const vertex = vertexSource(f, contributions, defines, marker);
   const fragment =

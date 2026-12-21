@@ -219,13 +219,16 @@ describe("hierarchical scene-light visibility", () => {
   });
 
   it("matches the contact-shadow source identity to the visible sun for fallback and explicit lists", () => {
-    const { scene, outside, hidden, hiddenSun, visibleSun } = fixture();
+    const { scene, outside, hidden, hiddenSun, hiddenPoint, visibleSun, visibleSpot, visiblePoint } = fixture();
     const collected = new LightCollector().collect(scene, { includeDisabled: true });
     outside.visible = false;
     const device = new MockRenderDevice();
     const contributor = createPrd02ContactShadowsContributor();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    // Since the per-light contact-shadow atlas (08deb594b6 / 96d9268fea) the pass marches every visible
+    // shadow-casting light, directional lights first: its `marched` list replaces the single `sourceLight`,
+    // and slot 0 is the sun the old single-light mask used.
     const selected = (useCollected: boolean) => {
       const source = { scene, shadow: { prd02Contact: {} }, ...(useCollected ? { collectedLights: collected } : {}) };
       const context = {
@@ -234,19 +237,24 @@ describe("hierarchical scene-light visibility", () => {
         blackboard: new Map()
       } as unknown as FrameContributorContext;
       const passes = contributor.passes!("shadows", context);
-      // The pass marches every visible shadow-casting light, directional first; its first marched source is the sun
-      // the shading mask is published for (`sourceLight`).
-      return passes.length ? (passes[0] as unknown as { marched: readonly { source: object }[] }).marched[0]?.source ?? null : null;
+      return passes.length ? (passes[0] as unknown as { marched: readonly { source: object }[] }).marched.map((light) => light.source) : [];
     };
     try {
-      expect(selected(false)).toBe(visibleSun);
-      expect(selected(true)).toBe(visibleSun);
+      for (const useCollected of [false, true]) {
+        const visibleOnly = selected(useCollected);
+        expect(visibleOnly[0]).toBe(visibleSun);
+        expect(new Set(visibleOnly)).toEqual(new Set([visibleSun, visibleSpot, visiblePoint]));
+      }
       hidden.visible = true;
-      expect(selected(false)).toBe(hiddenSun);
-      expect(selected(true)).toBe(hiddenSun);
+      for (const useCollected of [false, true]) {
+        const all = selected(useCollected);
+        expect(all[0]).toBe(hiddenSun);
+        expect(new Set(all.slice(0, 2))).toEqual(new Set([hiddenSun, visibleSun]));
+        expect(new Set(all)).toEqual(new Set([hiddenSun, visibleSun, hiddenPoint, visibleSpot, visiblePoint]));
+      }
       scene.root.visible = false;
-      expect(selected(false)).toBeNull();
-      expect(selected(true)).toBeNull();
+      expect(selected(false)).toEqual([]);
+      expect(selected(true)).toEqual([]);
     } finally {
       warn.mockRestore();
       contributor.dispose?.();

@@ -6,7 +6,8 @@ import type { AuraWorkerEndpoint, AuraWorkerHostEndpoint, AuraWorkerInput, AuraW
 import type { AuraSceneSnapshot, WebGLSceneRenderer } from "../../../packages/engine/src/agent-api/nodes/types.js";
 
 const production = vi.hoisted(() => ({ mount: vi.fn(), bind: vi.fn(), clear: vi.fn(), disposeAnimation: vi.fn(), releaseColor: vi.fn(), bindShader: vi.fn() }));
-vi.mock("../../../packages/engine/src/agent-api/compiler/renderer.js", () => ({ createProductionRuntimeSceneRenderer: production.mount }));
+// 6.1.4 (18fd691561): the worker renderer factory takes `groups` from the compiler module's re-export (one lazy chunk).
+vi.mock("../../../packages/engine/src/agent-api/compiler/renderer.js", () => ({ createProductionRuntimeSceneRenderer: production.mount, groups: { flatten: (nodes: unknown) => nodes } }));
 vi.mock("../../../packages/engine/src/agent-api/compiler/observations.js", () => ({ analyzeProductionBridgeEligibility: () => ({ eligible: true, reasons: [] }) }));
 vi.mock("../../../packages/engine/src/agent-api/nodes/groups.js", () => ({ groups: { flatten: (nodes: unknown) => nodes } }));
 vi.mock("../../../packages/engine/src/agent-api/app/rendererOptions.js", () => ({ normalizeCreateAppRendererOptions: () => ({ mode: "production" }) }));

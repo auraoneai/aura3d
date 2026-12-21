@@ -118,7 +118,11 @@
     "./dist/agent-api/camera/rigs/static.js",
     "./dist/agent-api/camera/rigs/topDown.js",
     "./src/agent-api/app/runtimeNodes.ts",
-    "./dist/agent-api/app/runtimeNodes.js"
+    "./dist/agent-api/app/runtimeNodes.js",
+    "./src/agent-api/app/workerRootApp.ts",
+    "./dist/agent-api/app/workerRootApp.js",
+    "./src/agent-api/app/createAuraAppCore.ts",
+    "./dist/agent-api/app/createAuraAppCore.js"
   ],
   "peerDependencies": {
     "@aura3d/navigation-recast": "workspace:*"

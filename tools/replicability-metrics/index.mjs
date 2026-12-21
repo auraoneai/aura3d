@@ -4,7 +4,7 @@
  *
  * ## Why measure this
  *
- * The four showcase games prove that gameplay kits, deterministic runtime behaviour, camera rigs,
+ * The original four showcase games proved that gameplay kits, deterministic runtime behaviour, camera rigs,
  * topology binding and evidence plumbing all exist. They also proved the opposite about *visual* work:
  * roughly 30k lines of route-local authoring against roughly 3k lines of reusable visual layer. A
  * developer starting the fifth game inherits the kits and re-does the art direction by hand.
@@ -35,8 +35,17 @@ const asJson = args.includes("--json");
 const write = args.includes("--write");
 const root = resolve(process.cwd());
 
-/** The four showcase games this pass measures. */
-const GAME_ROUTES = ["aura-clash-showcase", "showcase-blockfall-reactor", "showcase-skyline-runner", "showcase-turbo-drift-circuit"];
+/**
+ * The showcase games this metric measures.
+ *
+ * The pass originally measured four: Aura Clash, Blockfall Reactor, Skyline Runner and Turbo Drift Circuit. The
+ * portfolio consolidation (docs/workflows/game-portfolio-consolidation.md section 3.4) retired the August routes; 5.6.0
+ * deleted Aura Clash and the cleanup removed Skyline Runner and Turbo Drift Circuit. Later games are "separately
+ * specified roster entries, not continuations", so they are not silently substituted here. Blockfall Reactor was
+ * restored after 5.7.2 and is live in docs/workflows/game-inventory.json on the public falling-blocks kit, so it is
+ * the measured set. Adding a route is a deliberate edit here plus classification of its constants.
+ */
+const GAME_ROUTES = ["showcase-blockfall-reactor"];
 
 /**
  * Modules that constitute the reusable game/visual layer.
@@ -188,7 +197,10 @@ export const CONSTANT_CATEGORIES = Object.freeze({
     // Evidence-only fixed grid framing blend: an authored composition choice
     // used to keep the player and opponent readable in the deterministic
     // review frame, in the same category as the route's chase FOV.
-    "VISUAL_CAPTURE_GRID_FOCUS_BLEND"
+    "VISUAL_CAPTURE_GRID_FOCUS_BLEND",
+    // Blockfall Reactor (6.4.2): attract-mode bot cadence and fixed sim tick, shockwave/hard-drop streak durations
+    // and the cabinet housing depth are authored game-feel and composition choices, not asset dimensions.
+    "BOT_INTERVAL_FRAMES", "TICK_HZ", "SHOCKWAVE_S", "STREAK_MS", "HOUSING_Z"
   ],
   /**
    * 2: Reusable genre defaults. Belong in a shared preset.
@@ -239,7 +251,7 @@ function categoryForConstant(name) {
  *
  * The original rule was `path.includes("/generated/")`, which misses the CLI's typed asset map. That map is
  * `DEFAULT_AURA_ASSET_TYPEGEN` (`src/aura-assets.ts`), written by `writeTypedAssets` from
- * `aura.assets.json` — the root repository copy is 43,643 lines of it. Aura Clash keeps its own copy at
+ * `aura.assets.json` — the root repository copy is 43,643 lines of it. Aura Clash (since deleted) kept its own copy at
  * `apps/aura-clash-showcase/src/aura-assets.ts`, and at **12,943 lines that was 55% of everything the metric
  * attributed to Aura Clash as route-local authoring**.
  *
@@ -269,6 +281,9 @@ const ASSET_DERIVED_PATTERNS = [
 
 function measureRoute(routeId) {
   const srcDir = resolve(root, "apps", routeId, "src");
+  // A deleted route must fail loudly: measuring it as zero lines silently shrank the denominator and kept a
+  // retired route's id in the report as if it had been measured.
+  if (!existsSync(srcDir)) throw new Error(`replicability-metrics: measured route apps/${routeId}/src does not exist; update GAME_ROUTES`);
   const files = listTsFiles(srcDir);
   let handAuthored = 0;
   let generated = 0;
@@ -494,11 +509,6 @@ const exceptions = findRouteSpecificExceptionsInEngine();
 const magicConstants = routes.flatMap((route) => route.magicConstants.map((entry) => ({ routeId: route.routeId, ...entry })));
 const assetDerivedValues = routes.reduce((sum, route) => sum + route.assetDerivedValueCount, 0);
 
-// Aura Clash dominates the aggregate and was not part of this pass; reporting both keeps the headline
-// number honest without hiding the outlier.
-const outlier = routes.find((route) => route.routeId === "aura-clash-showcase");
-const routeLocalExcludingOutlier = routeLocalLines - (outlier?.handAuthoredLines ?? 0);
-
 const report = {
   schema: "aura3d-replicability-metrics/1.0",
   generatedAt: new Date().toISOString(),
@@ -529,11 +539,9 @@ const report = {
     // Visual-only scope: the art-direction layer the brief identified as missing.
     visualOnlyBefore: round2(routeLocalLines / priorVisualLines),
     visualOnlyAfter: round2(routeLocalLines / reusableVisualLines),
-    visualOnlyAfterExcludingAuraClashOutlier: round2(routeLocalExcludingOutlier / reusableVisualLines),
     // Full reusable game layer, which is what a new route actually inherits.
     fullLayerBefore: round2(routeLocalLines / priorFullLines),
-    fullLayerAfter: round2(routeLocalLines / reusableFullLines),
-    fullLayerAfterExcludingAuraClashOutlier: round2(routeLocalExcludingOutlier / reusableFullLines)
+    fullLayerAfter: round2(routeLocalLines / reusableFullLines)
   },
   routes,
   reusableModules,
@@ -569,9 +577,7 @@ if (asJson) {
   console.log(`reusable total:                      ${reusableFullLines} lines (+${addedThisPassLines} this pass)`);
   console.log(`\nratio route-local : reusable        before -> after`);
   console.log(`  visual-only scope                 ${report.ratios.visualOnlyBefore}x -> ${report.ratios.visualOnlyAfter}x`);
-  console.log(`  visual-only excl. Aura Clash             -> ${report.ratios.visualOnlyAfterExcludingAuraClashOutlier}x`);
   console.log(`  full reusable game layer          ${report.ratios.fullLayerBefore}x -> ${report.ratios.fullLayerAfter}x`);
-  console.log(`  full layer excl. Aura Clash              -> ${report.ratios.fullLayerAfterExcludingAuraClashOutlier}x`);
   console.log(`  brief's reported baseline         ${BASELINE.reportedRatio}x (not reproducible: ${BASELINE.note})`);
   console.log(`\nroute-local magic constants      ${magicConstants.length}`);
   for (const [category, count] of Object.entries(report.current.constantsByCategory)) {

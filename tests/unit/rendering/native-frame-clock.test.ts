@@ -30,7 +30,8 @@ describe("authored frame clock", () => {
     const post = vi.spyOn(internals, "executePostprocess").mockImplementation(options => { observed.post!.push(options.postFrameContext!.timeSeconds!); });
     const postAsync = vi.spyOn(internals, "executePostprocessAsync").mockImplementation(async options => { observed.post!.push(options.postFrameContext!.timeSeconds!); });
     const geometry = Geometry.triangle();
-    const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry, modelMatrix: identityMat4() }],
+    // `shadow: true`: since ef953286b4 the renderer-owned shadow phase runs only for a frame that requests shadows.
+    const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry, modelMatrix: identityMat4() }], shadow: true,
       postprocess: { sampleCount: 1, toneMapping: { operator: "linear" as const } } };
     const render = async (frameId: number, multiView = false) => {
       for (const values of Object.values(observed)) values.length = 0;

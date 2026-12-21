@@ -82,7 +82,10 @@ describe("native prd07.fog", () => {
 
   it("retains the published 5.8.1 shader literals alongside the new variants", () => {
     const digest = (source: string) => createHash("sha256").update(source).digest("hex");
-    expect(digest(PRD07_FOG_CHUNK_GLSL)).toBe("f3d0135bb8362195e49eafa7920065ca85ada1ff63016445691f51e20d2076ee");
+    // Re-recorded for the physics-fx lane's analytic fog noise (4d76b487a5, atmosphere.volumetric.noise on every tier):
+    // the chunk gained u_fogNoise / u_fogNoiseOffset and a3dFogNoiseFactor, which is exactly 1 while no noise is bound,
+    // so unbound scenes keep the 5.8.1 fog result. The pin still fails on any other edit of the published chunk.
+    expect(digest(PRD07_FOG_CHUNK_GLSL)).toBe("72470a6d093af425889cf4eefee2c6bcbb6f2f20925c92681209f539f08fe79f");
     expect(digest(LIGHTING_PUNCTUAL_CHUNK_GLSL)).toBe("b080bf05815fe8d4d6acd1fa2a4e9ff65bffa497555397ed6e9244f5872061af");
     expect(PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL).toContain("float a3dFogAmount(vec3 worldPos, float viewDepth)");
     expect(LIGHTING_PUNCTUAL_PARITY_CHUNK_GLSL).toContain("pow(max(distanceToLight, 0.0001), decay)");

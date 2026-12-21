@@ -4,6 +4,7 @@ import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Texture } from "../../../packages/rendering/src/Texture";
 import { TexturedPBRMaterial, texturedPbrShaderActiveTextureSlots } from "../../../packages/rendering/src/TexturedPBRMaterial";
 import { createDefaultShaderLibrary, DEFAULT_TEXTURED_PBR_SHADER_NAME } from "../../../packages/rendering/src/ShaderLibrary";
+import { lobeTexturePackPlan } from "../../../packages/rendering/src/materials/LobeTexturePack";
 
 describe("R04 mixed extension map bindings", () => {
   const texture = () => new Texture({ width: 1, height: 1, data: new Uint8Array([20, 80, 180, 64]) });
@@ -57,7 +58,7 @@ describe("R04 mixed extension map bindings", () => {
     }
     expect(texturedPbrShaderActiveTextureSlots(material.shaderVariant)).toHaveLength(13);
   });
-  it("preserves three-family maps with generated lobes and rejects overflow instead of dropping maps", () => {
+  it("preserves three-family maps with generated lobes and packs overflow instead of dropping maps", () => {
     const maps = { clearcoatTexture: texture(), sheenColorTexture: texture(), iridescenceTexture: texture() };
     const material = new TexturedPBRMaterial(maps);
     expect(material.requiresGeneratedLobes).toBe(true);
@@ -71,11 +72,28 @@ describe("R04 mixed extension map bindings", () => {
       clearcoatRoughnessTexture: texture(), sheenRoughnessTexture: texture(), anisotropyTexture: texture(),
       iridescenceThicknessTexture: texture()
     };
-    // Thirteen authored maps plus three fixed samplers fill WebGL2's guaranteed budget.
+    // Materials lane (753269f0cb): a material whose distinct extension maps plus bound core maps plus the
+    // renderer's reserved units exceed WebGL2's 16 texture units is no longer refused ("16-sampler" throw);
+    // its extension maps are packed into per-colour-space texture arrays. Overflow must still never drop a
+    // map: every authored extension slot is accepted, stays bound and is assigned a pack layer.
+    const extensionSlots = (options: object) => Object.keys(options)
+      .filter((key) => key.endsWith("Texture") && !["baseColorTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture", "emissiveTexture"].includes(key))
+      .map((key) => key.slice(0, -"Texture".length));
     const full = new TexturedPBRMaterial(limit);
     expect(full.requiresGeneratedLobes).toBe(true);
-    expect(() => new TexturedPBRMaterial({ ...limit, specularTexture: texture() })).toThrow(/16-sampler/);
-    expect(() => new TexturedPBRMaterial({ ...limit, transmissionFactor: 0.5 })).toThrow(/16-sampler/);
+    for (const options of [{ ...limit, specularTexture: texture() }, { ...limit, transmissionFactor: 0.5 }]) {
+      const overflow = new TexturedPBRMaterial(options);
+      expect(overflow.requiresGeneratedLobes).toBe(true);
+      const plan = lobeTexturePackPlan(overflow);
+      expect(plan).toBeDefined();
+      for (const slot of extensionSlots(options)) {
+        expect((overflow.getParameter(`u_${slot}Texture`) as { texture: Texture }).texture).toBe((options as Record<string, unknown>)[`${slot}Texture`]);
+        expect(plan!.slots[slot], `${slot} packed`).toBeDefined();
+      }
+      // One array per colour space (shared default sampler): far below the 16-unit budget.
+      expect(plan!.groups.length).toBeLessThanOrEqual(2);
+      overflow.dispose();
+    }
     full.dispose();
     material.dispose();
   });

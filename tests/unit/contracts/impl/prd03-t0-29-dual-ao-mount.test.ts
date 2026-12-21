@@ -41,7 +41,12 @@ describe("T0-29: ambientOcclusion + contactOcclusion with `post` on", () => {
 
   it("the compiled options render: drawCalls > 0 and a presented frame", async () => {
     recordAuthoredPostContext({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
-    const postprocess = createProductionRuntimePostprocess(legacyGameScene(), [], 320, 180);
+    // Since 398b42b13e the High tier resolves auto AA to TAA, which needs native GPU presentation the mock
+    // backend lacks; compiled without temporal support it takes TAA's own MSAA coverage fallback (proven on
+    // the GPU games run like the HDR path), and the AO-merged chain still plans, draws and presents here.
+    const postprocess = createProductionRuntimePostprocess(legacyGameScene(), [], 320, 180, false);
+    expect(postprocess.taa).toBeUndefined();
+    expect((postprocess.pipeline as { ao?: unknown }).ao).toBeDefined();
     const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180 });
     try {
       const frame = renderer.captureFrame({

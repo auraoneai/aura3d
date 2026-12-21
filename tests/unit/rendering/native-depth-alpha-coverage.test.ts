@@ -64,7 +64,7 @@ describe("standard depth alpha coverage", () => {
       expect(gpuFragment.includes("depthAlpha *= textureSample(u_baseColorTextureTexture")).toBe(map !== undefined);
       if (map !== undefined) {
         expect(glsl.vertex).toContain(`layout(location = ${map === 0 ? 2 : 7}) in vec2 a_${map === 0 ? "uv" : "uv1"};`);
-        expect(wgsl.webgpu.vertex).toContain(`@location(${map === 0 ? 2 : 7}) uv: vec2<f32>`);
+        expect(wgsl.webgpu.vertex).toContain(`@location(${map === 0 ? 2 : 7}) alphaUv: vec2<f32>`);
         expect(glFragment).toContain("a3dDepthSourceUv * u_baseColorTextureScale");
         expect(glFragment).toContain("a3dUvCos * a3dScaledUv.x - a3dUvSin * a3dScaledUv.y");
         expect(glFragment).toContain("a3dUvSin * a3dScaledUv.x + a3dUvCos * a3dScaledUv.y");
@@ -74,7 +74,7 @@ describe("standard depth alpha coverage", () => {
         expect(gpuFragment).toContain("uvCos * scaledUv.x - uvSin * scaledUv.y, uvSin * scaledUv.x + uvCos * scaledUv.y");
         expect(gpuFragment).toContain("+ aura.u_baseColorTextureOffset;");
       } else {
-        expect(wgsl.webgpu.vertex).not.toContain("uv: vec2<f32>");
+        expect(wgsl.webgpu.vertex).not.toContain("alphaUv: vec2<f32>");
         expect(wgsl.portableBindings.some((binding) => binding.name === "u_baseColorTexture")).toBe(false);
       }
       expect(wgsl.portableBindings).toEqual(expect.arrayContaining([

@@ -5,6 +5,9 @@
  * A3D_QR_TIERS on/off produced byte-identical frames (GPU run 38198437517).
  */
 import "@aura3d/engine";
+// The public entry no longer registers lanes at import (6.1 lean-bundle split); createAuraApp
+// loads the core lanes (prd01-03, 08, 11, 12, 15) before any app is created. Load them as it does.
+import "../../../../packages/engine/src/lanes/core";
 import { describe, expect, it } from "vitest";
 
 import { appExtensionsAll } from "../../../../packages/engine/src/contracts/app";

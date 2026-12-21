@@ -26,11 +26,12 @@ import { isTextureBinding } from "../TextureBinding.js";
 import {
   STANDARD_ALPHA_MAP_FEATURE, STANDARD_ALPHA_MAP_TEXTURE_PARAM, STANDARD_DISPLACEMENT_BIAS_PARAM, STANDARD_DISPLACEMENT_FEATURE,
   STANDARD_DISPLACEMENT_SCALE_PARAM, STANDARD_DISPLACEMENT_TEXTURE_PARAM, STANDARD_LIGHT_MAP_FEATURE, STANDARD_LIGHT_MAP_INTENSITY_PARAM,
-  STANDARD_LIGHT_MAP_TEXTURE_PARAM, STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM, STANDARD_SLOTS_MARKER_UNIFORM
+  STANDARD_LIGHT_MAP_TEXTURE_PARAM, STANDARD_REFLECTION_COLOR_PARAM, STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM,
+  STANDARD_SCENE_REFLECTION_FEATURE, STANDARD_SLOTS_MARKER_UNIFORM
 } from "../webgpu/GeneratedPbrStandardSlots";
 
 export {
-  STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM
+  STANDARD_REFLECTION_COLOR_PARAM, STANDARD_REFLECTION_MAP_FEATURE, STANDARD_REFLECTION_MAP_TEXTURE_PARAM, STANDARD_SCENE_REFLECTION_FEATURE
 } from "../webgpu/GeneratedPbrStandardSlots";
 export {
   STANDARD_ALPHA_MAP_FEATURE, STANDARD_ALPHA_MAP_TEXTURE_PARAM, STANDARD_DISPLACEMENT_BIAS_PARAM, STANDARD_DISPLACEMENT_FEATURE,
@@ -70,13 +71,19 @@ ${uvTransformGlsl("a3dStdDisplacementUv", STANDARD_DISPLACEMENT_TEXTURE_PARAM)}
 `
 };
 
-/** `transformed`, `objectNormal`, `a3dLocal`, `a3dWorld` and `instanceMatrix` are the generator's vertex locals. */
+/**
+ * `transformed`, `objectNormal`, `a3dLocal`, `a3dWorld` and `instanceMatrix` are the generator's vertex locals.
+ * The body reads the UV stream the slot's value declared (`A3D_NEED_UV0` / `A3D_NEED_UV1`); a program that declares
+ * neither (no UV set selected, e.g. a depth/velocity record without texture coordinates) has nothing to sample and
+ * keeps the undisplaced position instead of reading an undeclared attribute.
+ */
 const DISPLACEMENT_CALL: ShaderChunk = {
   name: "a3d_std_displacement_call",
   owner: OWNER,
   stage: "vertex",
   requires: [DISPLACEMENT_PARS.name],
-  glsl: /* glsl */ `{
+  glsl: /* glsl */ `#if defined(A3D_STD_DISPLACEMENT_MAP_UV1) || defined(A3D_NEED_UV0)
+{
 #ifdef A3D_STD_DISPLACEMENT_MAP_UV1
   vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv1);
 #else
@@ -88,7 +95,8 @@ const DISPLACEMENT_CALL: ShaderChunk = {
     a3dLocal = u_geometryMatrix * vec4(transformed, 1.0);
     a3dWorld = u_modelMatrix * instanceMatrix * a3dLocal;
   }
-}`
+}
+#endif`
 };
 
 const ALPHA_MAP_PARS: ShaderChunk = {
@@ -179,8 +187,58 @@ const REFLECTION_MAP_CALL: ShaderChunk = {
   glsl: /* glsl */ `a3dEmissive += textureLod(${STANDARD_REFLECTION_MAP_TEXTURE_PARAM}, a3dStdReflectionUv(reflect(-V, N)), 0.0).rgb;`
 };
 
+const SCENE_REFLECTION_PARS: ShaderChunk = {
+  name: "a3d_std_scene_reflection_pars",
+  owner: OWNER,
+  stage: "fragment",
+  glsl: /* glsl */ `
+uniform vec3 ${STANDARD_REFLECTION_COLOR_PARAM};
+// The renderer's default procedural sky (DEFAULT_RENDERER_ENVIRONMENT_LIGHTING.proceduralMap) as a mirror sees it: the
+// procedural specular radiance at roughness 0 with the default sky, horizon, ground and specular colours.
+vec3 a3dStdDefaultSkyReflection(vec3 r) {
+  float band = pow(clamp(r.y * 0.5 + 0.5, 0.0, 1.0), 18.0);
+  float horizon = pow(clamp(1.0 - abs(r.y), 0.0, 1.0), 14.0);
+  float side = pow(clamp(abs(r.x), 0.0, 1.0), 10.0) * smoothstep(0.0, 0.72, 1.0 - abs(r.y));
+  float overhead = pow(clamp(r.y * 0.5 + 0.5, 0.0, 1.0), 22.0);
+  return (vec3(1.0, 0.94, 0.78) * max(band, 0.04) + vec3(0.94, 0.82, 0.62) * horizon * 0.42
+    + vec3(0.64, 0.76, 0.94) * overhead * 0.28 + vec3(0.12, 0.13, 0.15) * side * 0.22) * 0.82;
+}
+`
+};
+
+/**
+ * Phong reflection without a map (FBX ReflectionColor x ReflectionFactor x envLookup): the environment this program
+ * already shades its specular with, sampled as a mirror along reflect(-V, N) and tinted by the reflection colour,
+ * added to the emitted light like the map variant. The environment is the PRD-02 probe when the program has it, else
+ * the sampled environment map, else the procedural sky, else the renderer's default sky; local reflection probes
+ * blend in as they do for the specular term.
+ */
+const SCENE_REFLECTION_CALL: ShaderChunk = {
+  name: "a3d_std_scene_reflection_call",
+  owner: OWNER,
+  stage: "fragment",
+  requires: [SCENE_REFLECTION_PARS.name],
+  glsl: /* glsl */ `{
+  vec3 a3dStdSceneDirection = reflect(-V, N);
+#if defined(A3D_PRD02_IBL)
+  vec3 a3dStdSceneRadiance = a3dProbeRadiance(a3dStdSceneDirection, 0.0);
+#elif defined(A3D_ENV_SAMPLE)
+  vec3 a3dStdSceneRadiance = a3dSampleEnvironment(a3dStdSceneDirection, 0.0);
+#elif defined(LIGHT_HEMISPHERE)
+  vec3 a3dStdSceneRadiance = a3dProceduralSpecularRadiance(a3dStdSceneDirection, 0.0);
+#else
+  vec3 a3dStdSceneRadiance = a3dStdDefaultSkyReflection(normalize(a3dStdSceneDirection));
+#endif
+#ifdef A3D_LOCAL_PROBE
+  a3dStdSceneRadiance = a3dStdSceneRadiance * a3d_probeGlobalWeight() + a3d_probeSpecular(v_worldPosition, a3dStdSceneDirection, 0.0) * u_a3dLocalProbeIntensity;
+#endif
+  a3dEmissive += ${STANDARD_REFLECTION_COLOR_PARAM} * a3dStdSceneRadiance;
+}`
+};
+
 export const STANDARD_SLOT_CHUNKS: readonly ShaderChunk[] = [
-  DISPLACEMENT_PARS, DISPLACEMENT_CALL, ALPHA_MAP_PARS, ALPHA_MAP_CALL, LIGHT_MAP_PARS, LIGHT_MAP_CALL, REFLECTION_MAP_PARS, REFLECTION_MAP_CALL
+  DISPLACEMENT_PARS, DISPLACEMENT_CALL, ALPHA_MAP_PARS, ALPHA_MAP_CALL, LIGHT_MAP_PARS, LIGHT_MAP_CALL, REFLECTION_MAP_PARS, REFLECTION_MAP_CALL,
+  SCENE_REFLECTION_PARS, SCENE_REFLECTION_CALL
 ];
 
 function geometryHasAttribute(input: ShaderFeatureSelectInput, semantic: string): boolean {
@@ -314,7 +372,45 @@ export const reflectionMapFeature: ShaderFeature = trackStockFeature({
   }
 });
 
-export const STANDARD_SLOT_FEATURES: readonly ShaderFeature[] = [displacementMapFeature, alphaMapFeature, lightMapFeature, reflectionMapFeature];
+/** A finite, non-negative RGB reflection tint with some colour, or undefined. */
+export function sceneReflectionColor(value: UniformValue | undefined): readonly [number, number, number] | undefined {
+  if (!Array.isArray(value) && !(ArrayBuffer.isView(value) && !(value instanceof DataView))) return undefined;
+  const rgb = value as ArrayLike<number>;
+  if (rgb.length !== 3) return undefined;
+  const color = [Number(rgb[0]), Number(rgb[1]), Number(rgb[2])] as const;
+  return color.every((c) => Number.isFinite(c) && c >= 0) && color.some((c) => c > 0) ? color : undefined;
+}
+
+/**
+ * `sceneReflection`: Phong reflection of the scene environment, for a lit generated program whose material carries a
+ * reflection colour (`u_reflectionColor`) and no reflection map (the map variant, `reflectionMap`, then wins).
+ */
+export const sceneReflectionFeature: ShaderFeature = trackStockFeature({
+  id: STANDARD_SCENE_REFLECTION_FEATURE,
+  owner: OWNER,
+  flag: FLAG,
+  hooks: ["fragment:pars", "fragment:emissive"],
+  chunks: [SCENE_REFLECTION_PARS.name, SCENE_REFLECTION_CALL.name],
+  select(input: ShaderFeatureSelectInput) {
+    const material = input.item.material as (ParameterSource & object) | undefined;
+    if (!material || !sceneReflectionColor(material.getParameter(STANDARD_REFLECTION_COLOR_PARAM))) return undefined;
+    if (reflectionMapFeature.select!(input) !== undefined) return undefined;
+    const base = material instanceof MaterialInstance ? material.baseMaterial : material;
+    if (!(base instanceof Material) || base.disposed) return undefined;
+    return base.programFeatures({ flags: input.flags, tier: input.tier }).lighting === "lit" ? "scene" : undefined;
+  },
+  defines(value): Readonly<Record<string, string | number | true>> {
+    return value === "scene" ? { A3D_STD_SCENE_REFLECTION: 1 } : {};
+  },
+  bindUniforms(_value, item, set) {
+    const color = sceneReflectionColor((item.material as ParameterSource | undefined)?.getParameter(STANDARD_REFLECTION_COLOR_PARAM));
+    set(STANDARD_REFLECTION_COLOR_PARAM, color ? [...color] : [0, 0, 0]);
+    // The WebGPU packer writes the colour into the material block only for a marked draw.
+    set(STANDARD_SLOTS_MARKER_UNIFORM, 1);
+  }
+});
+
+export const STANDARD_SLOT_FEATURES: readonly ShaderFeature[] = [displacementMapFeature, alphaMapFeature, lightMapFeature, reflectionMapFeature, sceneReflectionFeature];
 
 
 /**

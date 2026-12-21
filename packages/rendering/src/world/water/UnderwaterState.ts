@@ -12,7 +12,7 @@
  * `A3D_PRD10_CAUSTICS`) so Path G materials pick up the direct-sun boost
  * automatically; Path S programs link the chunk explicitly.
  */
-import { registerShaderFeature, type ShaderFeatureSelectInput } from "../../contracts/program.js";
+import { registerStaticForwardShaderFeature, type ShaderFeatureSelectInput } from "../../contracts/program.js";
 import { registerPostPass } from "../../contracts/post.js";
 import { a3d_prd10_caustics } from "./shaders/caustics.js";
 import { Texture } from "../../Texture.js";
@@ -118,7 +118,9 @@ function causticAtlasBinding(): TextureBinding {
 
 /** Register `prd10.caustics` + `prd10.underwaterDistortion`; returns unregister. */
 export function registerPrd10UnderwaterFeatures(): () => void {
-  const unCaustics = registerShaderFeature({
+  // Selection reads only the draw's `prd10.caustics:` label (a static forward input, like `prd10.wind:`), so the
+  // feature keeps the per-material forward feature memo valid; uniforms still bind every frame.
+  const unCaustics = registerStaticForwardShaderFeature({
     id: "prd10.caustics",
     owner: "prd10",
     flag: "A3D_QR_WORLD",

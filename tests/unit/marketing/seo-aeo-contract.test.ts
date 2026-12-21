@@ -299,6 +299,8 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     };
     const seen = new Set<string>();
     for (const game of catalog.games) {
+      // invariant: each app's index.html is deployed as-is to Cloudflare Pages, so its <title>, og tags and JSON-LD text
+      // are exactly what crawlers and answer engines read; the SEO contract is on that shipped HTML.
       const html = readFileSync(join(REPO_ROOT, "apps", game.appFolder, "index.html"), "utf8");
       const title = decode(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "");
       expect(title.length, `${game.appFolder} title "${title}"`).toBeGreaterThanOrEqual(25);

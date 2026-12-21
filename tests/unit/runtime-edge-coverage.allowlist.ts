@@ -4204,6 +4204,175 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
       "if (prepared.films) throw new RenderDeviceError(\"Iridescent materials require the deferred or forward renderer\", \"NATIVE_DRAW_CAPABILITY_UNAVAILABLE\", { field: \"iridescence\" });",
     ]
   },
+  {
+    file: "packages/assets/src/HTJ2KDecoder.ts",
+    reason: "'placeholder passes' is the JPEG 2000 Part 15 (HTJ2K) term for empty SigProp/MagRef coding passes signalled in a codeblock header; the decoder counts and skips them as the standard requires.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* SigProp and MagRef refinement passes, including placeholder passes. Magnitudes are kept in doubles, so the decode",
+      "const placeholder = Math.floor((passes - 1) / 3);",
+      "mm += placeholder;",
+      "passes -= placeholder * 3;",
+      "const len1 = hdr.bits(lblock + bitLength(placeholder + 1) - 1);",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/FBXLoader.ts",
+    reason: "FBX textures whose bytes cannot be resolved are reported (FBX_TEXTURE_UNRESOLVED) and the material keeps sampling the first source unchanged; the comments document that real fallback, not a stub.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,",
+      "* Returns the bytes of an external texture path (relative to the FBX document), or undefined when unavailable.",
+      "/** Pixels of a slot: one decoded image, or its composited layers. Undefined when bytes are unavailable. */",
+      "* When pixels are unavailable, put the first source in the slot unchanged so the material still samples it",
+      "// Opacity pixels unavailable: blend with the opacity map kept for tooling.",
+    ]
+  },
+  {
+    file: "packages/assets/src/loaders/FBXTextures.ts",
+    reason: "Fail-closed FBX_UNSUPPORTED_DEFLATE errors when the host lacks DecompressionStream/CompressionStream; no silent success.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "if (typeof DecompressionStream === \"undefined\") throw new Error(\"FBX_UNSUPPORTED_DEFLATE: DecompressionStream is unavailable\");",
+      "if (typeof CompressionStream === \"undefined\") throw new Error(\"FBX_UNSUPPORTED_DEFLATE: CompressionStream is unavailable\");",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/deferredFullApp.ts",
+    reason: "The lazy createAuraApp facade throws when a forwarded async method does not exist on the booted core (fail-closed), and a comment records the fixed bug where headless apps kept the contract-default StubAppEffects.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "throw new Error(`Aura3D ${method} is unavailable.`);",
+      "// effect system and `app.effects` stayed the stub.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/frameLoop.ts",
+    reason: "Frame capture requests throw when the renderer was disposed, has pending frames or lacks capture support, instead of returning an empty capture.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "if (disposed || pendingFrames || !renderer.getFrameCaptureDisplay) throw new Error(\"Frame capture unavailable\");",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/rendererMsaa.ts",
+    reason: "renderer.msaa reports the resolved sample count with the renderer's reason (default 'unavailable') and warns MSAA_REQUEST_UNAVAILABLE once; an honest capability disclosure.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "const reason = resolved.reason ?? \"unavailable\";",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/compiler/lines.ts",
+    reason: "Physics FX points on WebGPU draw from solver GPU buffers; the CPU instance arrays are identity placeholders that only carry the instance count, as the comment documents.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "/** Physics FX on WebGPU: the instanced unit sphere, its material and per-count placeholder arrays (see `gpuPointItem`). */",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/pathtrace/runtime.ts",
+    reason: "Path tracer status enum: 'unavailable' is set when the backend cannot be created (PATH_TRACE_BACKEND_UNAVAILABLE) or a frame throws (PATH_TRACE_FRAME_FAILED warning); no image is faked.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "readonly status: \"starting\" | \"accumulating\" | \"converged\" | \"unavailable\";",
+      "this.status = \"unavailable\";",
+      "this.status = \"unavailable\";",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/world/clouds.ts",
+    reason: "TSDoc for the real 'depth-unavailable' diagnostic value reported when cloud shadows or aerial perspective have no opaque-depth copy.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* copy; without it the frame reports `cloudShadows: \"depth-unavailable\"` in `diagnostics().atmosphere.clouds`.",
+      "* `diagnostics().atmosphere.aerialPerspective` reports `\"depth-unavailable\"`.",
+    ]
+  },
+  {
+    file: "packages/engine/src/lanes/optionalLoader.ts",
+    reason: "Documents that loading the prd07 lane replaces the contract-default StubAppEffects with the pooled effects API via late app extensions.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* `app.effects` stub with the pooled API.",
+    ]
+  },
+  {
+    file: "packages/engine/src/production-runtime/actor/variantDigestPin.ts",
+    reason: "Fail-closed AssetIntegrityError when WebCrypto SHA-256 is missing, so an unhashed asset variant is never accepted.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "if (!subtle) throw Object.assign(new Error(\"SHA-256 is unavailable; cannot verify an unhashed asset variant\"), { name: \"AssetIntegrityError\" });",
+    ]
+  },
+  {
+    file: "packages/rendering/src/DepthPass.ts",
+    reason: "Typed DEPTH_CUSTOM_ALPHA_UNSUPPORTED refusal when custom depth alpha coverage cannot be produced; raised instead of drawing wrong depth.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "throw new RenderDeviceError(`Custom depth alpha coverage is unavailable: ${reason}`, \"DEPTH_CUSTOM_ALPHA_UNSUPPORTED\", { label: source.label, reason });",
+    ]
+  },
+  {
+    file: "packages/rendering/src/Renderer.ts",
+    reason: "TSDoc only: 'deferred-opaque' names the deferred pipeline that weighted transparency supports, and 'depth-unavailable' is the diagnostic the sky contributor avoids by keeping a forward depth copy.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* advanced lighting, deferred-opaque and multi-view frames run weighted.",
+      "* frames keep a sampleable forward depth on every route (post or not) instead of reporting \"depth-unavailable\".",
+    ]
+  },
+  {
+    file: "packages/rendering/src/atmosphere/SkyClouds.ts",
+    reason: "Diagnostic union types for cloud shadows and aerial perspective; 'depth-unavailable' is a reported state, not a stub.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "readonly cloudShadows: \"applied\" | \"off\" | \"depth-unavailable\";",
+      "readonly aerialPerspective: \"applied\" | \"off\" | \"depth-unavailable\" | \"no-hillaire-sky\";",
+    ]
+  },
+  {
+    file: "packages/rendering/src/forward/sceneDepthBinding.ts",
+    reason: "Frames without a scene depth copy bind a 1x1 depth target (both backends need a real depth texture in the slot) and set u_a3dSceneDepthSize.z = 0, so the helpers report 'no occluder' and never read it.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "* Both backends require a real same-device depth texture in a depth slot, so the unavailable case binds a 1x1 depth",
+    ]
+  },
+  {
+    file: "packages/rendering/src/passes/Prd02ContactShadowsContributor.ts",
+    reason: "When the contact mask producer throws, the mask is cleared and diagnostics report unavailable: 'producer-failed' with passExecuted: false.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "latestContactDiagnostics = { contactShadows: { passExecuted: false, depthSource: this.pass.depthSource(), unavailable: \"producer-failed\",",
+    ]
+  },
+  {
+    file: "packages/rendering/src/vfx/contributors.ts",
+    reason: "Sky contributor diagnostics compute the reported cloudShadows/aerialPerspective state ('applied' | 'off' | 'depth-unavailable' | 'no-hillaire-sky') from what the frame actually executed.",
+    expires: EXPIRES,
+    reviewer: "agent (post-merge source review of the eight-lane integration, 2026-12-21)",
+    markers: [
+      "cloudShadows: !shadowsRequested ? \"off\" : cloudShadows ? \"applied\" : \"depth-unavailable\"",
+      "aerialPerspective: !aerialRequested ? \"off\" : hillaireFrame === null ? \"no-hillaire-sky\" : aerial ? \"applied\" : \"depth-unavailable\"",
+    ]
+  },
 ];
 
 export const runtimeEdgeAllowlistMarkers: readonly string[] = runtimeEdgeAllowlist.flatMap((group) =>

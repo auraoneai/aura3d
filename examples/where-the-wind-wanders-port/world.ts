@@ -36,7 +36,7 @@ import {
   syncBotanicalTreeDaylight
 } from "./art/wave3Meadow";
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, terrainHeight } from "./terrain";
-import { createValleyV64Enhancements } from "../../apps/showcase-where-the-wind-wanders-port/src/valleyV64";
+import { createValleyV64Enhancements } from "./valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
 type CustomSpec = Parameters<typeof material.custom>[0];

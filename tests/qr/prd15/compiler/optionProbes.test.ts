@@ -75,7 +75,9 @@ const BASE: Record<string, Record<string, unknown>> = {
   instanceColorTarget: { colors: ["#ff0000", "#00ff00"] },
   // material.pbr/metal: `kind: "custom"` routes to the portable shader its `custom` spec names.
   kind: { custom: { glsl: { fragment: "out vec4 outColor; void main(){outColor=vec4(0.5);}" } } },
-  custom: { kind: "custom" }
+  custom: { kind: "custom" },
+  // Row 26 (f082664523): the solar fields drive the solar program, which a `shader` tag selects.
+  coreColor: { shader: "solar-sun" }, rimColor: { shader: "solar-sun" }, noiseStrength: { shader: "solar-sun" }, falloff: { shader: "solar-sun" }
 };
 
 const NODE_BUILDERS: Record<string, (options: Record<string, unknown>) => unknown> = {

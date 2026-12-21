@@ -49,10 +49,16 @@ function makeController(idle: Promise<void> = Promise.resolve()) {
 }
 
 const makeScene = (name: string) => scene().add(primitives.box({ name }).runtime({ id: name }));
-const makeApp = (backend: "webgpu" | "webgl2" | "auto" = "webgpu") => createAuraApp(
-  new FakeCanvas() as unknown as HTMLCanvasElement,
-  { scene: makeScene("initial"), renderer: { backend }, autoStart: false, resize: false, diagnostics: false }
-);
+// The first createAuraApp of a page returns the lazily booting facade, which imports the full core asynchronously
+// before the core calls startProductionRender; wait until the initial mount reaches the harness.
+const makeApp = async (backend: "webgpu" | "webgl2" | "auto" = "webgpu") => {
+  const app = createAuraApp(
+    new FakeCanvas() as unknown as HTMLCanvasElement,
+    { scene: makeScene("initial"), renderer: { backend }, autoStart: false, resize: false, diagnostics: false }
+  );
+  await vi.waitFor(() => { if (harness.mounts.length === 0) throw new Error("initial mount pending"); }, { timeout: 30_000, interval: 5 });
+  return app;
+};
 const flush = async () => { for (let i = 0; i < 32; i += 1) await Promise.resolve(); };
 function readyMount(index: number, controller = makeController(), backend: "webgpu" | "webgl2" = "webgpu") {
   const mount = harness.mounts[index]!;
@@ -75,7 +81,7 @@ describe("WebGPU app device recovery", () => {
   beforeAll(() => loadFullAppRuntime());
 
   it("waits for the old renderer and reports restoration only after a replacement frame", async () => {
-    const app = makeApp("auto");
+    const app = await makeApp("auto");
     const events: string[] = [];
     app.onDeviceLost(() => events.push("lost"));
     app.onDeviceRestored(() => events.push(`restored:${app.deviceLost()}`));
@@ -111,7 +117,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("rejects steps during loss without replaying them on the replacement device", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     old.lose();
@@ -128,7 +134,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("lets a loss listener replace the scene without a duplicate automatic mount", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const events: string[] = [];
@@ -147,7 +153,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("fences a restored-listener scene change and later supersession until the replacement retires", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const idle = deferred();
@@ -158,11 +164,13 @@ describe("WebGPU app device recovery", () => {
     expect(harness.mounts).toHaveLength(2);
     harness.mounts[1].readiness.onRendererReady("webgpu", replacement);
     harness.mounts[1].readiness.onFirstFrame("webgpu");
-    // 5.5.3 WebGPU swapchain handoff (8e7c24dc0): the outgoing controller is paused and kept presenting until the
-    // listener scene's mount takes the canvas, so it is not disposed yet.
-    expect(replacement.dispose).not.toHaveBeenCalled();
-    // A later change supersedes that mount and retires the held controller now; it must still not bypass the
-    // pending WebGPU retirement fence below.
+    // The 5.5.3 paused swapchain handoff (8e7c24dc0) is skipped while a mount task is still in flight or a recovery
+    // attempt is active (6.1.3, ef953286b4: WebGPU reentrancy). The recovery mount has not resolved yet, so the
+    // listener's setScene retires the replacement controller immediately, behind the WebGPU retirement fence.
+    expect(replacement.dispose).toHaveBeenCalledTimes(1);
+    expect(harness.mounts).toHaveLength(2);
+    // A later change supersedes the listener mount; the already retired controller is not disposed twice and the
+    // new mount must still not bypass the pending WebGPU retirement fence below.
     app.setScene(makeScene("latest scene"));
     expect(replacement.dispose).toHaveBeenCalledTimes(1);
     harness.mounts[1].resolve(replacement);
@@ -179,7 +187,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("fences an initial pending WebGPU mount when setScene supersedes it", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const first = harness.mounts[0];
     app.setScene(makeScene("next scene"));
     await flush();
@@ -197,7 +205,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("does not recover after disposal or accept a stale replacement result", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const restored = vi.fn();
@@ -217,7 +225,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("reports frame-detected loss once even when the native loss event arrives later", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const lost = vi.fn();
@@ -236,7 +244,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("reports compute cleanup failures, retires remaining buffers and still recovers", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const lost = vi.fn();
@@ -272,7 +280,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("does not loop when a replacement WebGPU device is lost before its first frame", async () => {
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const lost = vi.fn();
@@ -304,7 +312,7 @@ describe("WebGPU app device recovery", () => {
 
   it("keeps failures visible and permits an explicit retry without a retry loop", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     const restored = vi.fn();
@@ -330,7 +338,7 @@ describe("WebGPU app device recovery", () => {
 
   it("does not configure a replacement after the previous renderer fails teardown", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = makeApp();
+    const app = await makeApp();
     const old = readyMount(0);
     await app.ready();
     old.dispose.mockImplementation(() => { throw new Error("teardown failed"); });
@@ -349,7 +357,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("keeps the existing WebGL restored-event remount behavior", async () => {
-    const app = makeApp("webgl2");
+    const app = await makeApp("webgl2");
     const old = readyMount(0, makeController(), "webgl2");
     await app.ready();
     const lost = vi.fn();
@@ -370,7 +378,7 @@ describe("WebGPU app device recovery", () => {
   });
 
   it("does not add a WebGPU retirement wait to ordinary WebGL scene changes", async () => {
-    const app = makeApp("webgl2");
+    const app = await makeApp("webgl2");
     const idle = deferred();
     const old = readyMount(0, makeController(idle.promise), "webgl2");
     await app.ready();

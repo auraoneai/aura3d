@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -74,33 +76,43 @@ function runMetrics(): MetricsReport {
 }
 
 describe("replicability metrics are measured, not asserted", () => {
-  it("measures all four showcase games from source", () => {
+  it("measures every current showcase game from source", () => {
+    /*
+     * The pass measured four games; Aura Clash, Skyline Runner and Turbo Drift Circuit were retired by the portfolio
+     * consolidation (docs/workflows/game-portfolio-consolidation.md section 3.4) and their sources deleted. Blockfall
+     * Reactor was restored and is live in docs/workflows/game-inventory.json, so it is the measured set. Every
+     * measured route must exist and be live: a deleted route once measured as zero lines and stayed in the report.
+     */
     const report = runMetrics();
     const ids = report.routes.map((route) => route.routeId).sort();
-    expect(ids).toEqual([
-      "aura-clash-showcase",
-      "showcase-blockfall-reactor",
-      "showcase-skyline-runner",
-      "showcase-turbo-drift-circuit"
-    ]);
+    expect(ids).toEqual(["showcase-blockfall-reactor"]);
+    const inventory = JSON.parse(readFileSync("docs/workflows/game-inventory.json", "utf8")) as {
+      games: readonly { appFolder: string; status: string }[];
+    };
     for (const route of report.routes) {
+      expect(existsSync(`apps/${route.routeId}/src`), `${route.routeId} source`).toBe(true);
+      expect(inventory.games.find((game) => game.appFolder === route.routeId)?.status, `${route.routeId} inventory status`).toBe("live");
       expect(route.handAuthoredLines, `${route.routeId} hand-authored lines`).toBeGreaterThan(0);
     }
   });
 
+  it("fails loudly on a measured route whose source is gone", () => {
+    const source = readFileSync("tools/replicability-metrics/index.mjs", "utf8");
+    expect(source).toContain("does not exist; update GAME_ROUTES");
+  });
+
   it("separates generated from hand-authored lines", () => {
     const report = runMetrics();
-    // Turbo and Skyline both compile a generated geometry contract; counting it as hand-authored would
-    // inflate route-local lines with code no developer writes.
-    const turbo = report.routes.find((route) => route.routeId === "showcase-turbo-drift-circuit");
-    expect(turbo?.generatedLines).toBeGreaterThan(0);
-    /* Aura Clash keeps a CLI-generated typed asset map at `src/aura-assets.ts`.
-     * Its size legitimately changes with the current catalog, so the contract verifies classification and
-     * a non-trivial generated surface instead of freezing the old catalog's 12,900-line size.
+    /* Blockfall Reactor keeps a CLI-generated typed asset map at `src/aura-assets.ts` (as Aura Clash did); counting
+     * it as hand-authored would inflate route-local lines with code no developer writes. Its size changes with the
+     * catalog, so the contract verifies classification and a non-trivial generated surface rather than a size.
      */
-    const clash = report.routes.find((route) => route.routeId === "aura-clash-showcase");
-    expect(clash?.generatedLines).toBeGreaterThan(3_000);
-    expect(clash?.handAuthoredLines).toBeGreaterThan(0);
+    const blockfall = report.routes.find((route) => route.routeId === "showcase-blockfall-reactor");
+    const typedAssetMapLines = readFileSync("apps/showcase-blockfall-reactor/src/aura-assets.ts", "utf8").split("\n").length;
+    expect(blockfall?.generatedLines).toBeGreaterThanOrEqual(typedAssetMapLines);
+    expect(typedAssetMapLines).toBeGreaterThan(100);
+    expect(blockfall?.handAuthoredLines).toBeGreaterThan(0);
+    expect(report.current.generatedLines).toBe(report.routes.reduce((sum, route) => sum + route.generatedLines, 0));
   });
 
   it("never counts a CLI typed asset map as hand-authored", () => {
@@ -122,16 +134,12 @@ describe("replicability metrics are measured, not asserted", () => {
 describe("the ratio cannot be quoted without its scope", () => {
   it("reports both the visual-only and the full reusable layer", () => {
     const report = runMetrics();
-    for (const key of [
-      "visualOnlyBefore",
-      "visualOnlyAfter",
-      "visualOnlyAfterExcludingAuraClashOutlier",
-      "fullLayerBefore",
-      "fullLayerAfter",
-      "fullLayerAfterExcludingAuraClashOutlier"
-    ]) {
+    for (const key of ["visualOnlyBefore", "visualOnlyAfter", "fullLayerBefore", "fullLayerAfter"]) {
       expect(typeof report.ratios[key], `ratio ${key}`).toBe("number");
     }
+    // The Aura-Clash-excluded ratios went with the deleted route: a ratio scoped to an unmeasured route would
+    // equal the headline and read as if an outlier had been accounted for.
+    expect(Object.keys(report.ratios).sort()).toEqual(["fullLayerAfter", "fullLayerBefore", "visualOnlyAfter", "visualOnlyBefore"]);
   });
 
   it("records that the brief's 9.8x baseline is not reproducible from source", () => {
@@ -148,15 +156,14 @@ describe("the ratio cannot be quoted without its scope", () => {
     expect(report.ratios.fullLayerAfter as number).toBeLessThan(report.ratios.fullLayerBefore as number);
   });
 
-  it("keeps the Aura Clash outlier visible rather than folded into one headline", () => {
+  it("keeps every route visible rather than folded into one headline", () => {
+    // The Aura Clash outlier check guarded against one route hiding inside the aggregate. With Aura Clash deleted
+    // the invariant is kept per route: the headline is exactly the sum of the per-route figures the report lists.
     const report = runMetrics();
-    const clash = report.routes.find((route) => route.routeId === "aura-clash-showcase");
-    // Aura Clash remains the largest single route-local source even after the
-    // parallel visual lanes expanded Turbo/Skyline/Blockfall. Keep a measured
-    // lower bound rather than freezing the pre-pass 40% denominator.
-    expect((clash?.handAuthoredLines ?? 0) / report.current.routeLocalLines).toBeGreaterThan(0.35);
-    expect(report.ratios.visualOnlyAfterExcludingAuraClashOutlier as number)
-      .toBeLessThan(report.ratios.visualOnlyAfter as number);
+    expect(report.routes.length).toBeGreaterThan(0);
+    expect(report.current.routeLocalLines).toBe(report.routes.reduce((sum, route) => sum + route.handAuthoredLines, 0));
+    expect(report.current.routeLocalMagicConstants).toBe(report.routes.reduce((sum, route) => sum + route.magicConstantCount, 0));
+    expect(report.current.assetDerivedValues).toBe(report.routes.reduce((sum, route) => sum + route.assetDerivedValueCount, 0));
   });
 });
 
@@ -195,9 +202,12 @@ describe("the metric resists being gamed by relocation", () => {
   it("counts route-local magic constants and asset-derived values separately", () => {
     const report = runMetrics();
     expect(report.current.routeLocalMagicConstants).toBeGreaterThan(0);
-    // Turbo is the route that had its asset-specific literals replaced with derived values.
-    const turbo = report.routes.find((route) => route.routeId === "showcase-turbo-drift-circuit");
-    expect(turbo?.assetDerivedValueCount).toBeGreaterThan(0);
+    // Turbo was the route whose asset-specific literals were replaced with derived values; it was deleted, and
+    // Blockfall's cabinet composition reads no typed asset bounds. Both measures stay separate fields with their
+    // own per-route counts, and Blockfall's constants are all named, classified design choices.
+    expect(report.current).toHaveProperty("assetDerivedValues");
+    expect(report.magicConstants.filter((entry) => entry.routeId === "showcase-blockfall-reactor").map((entry) => entry.name).sort())
+      .toEqual(["BOT_INTERVAL_FRAMES", "HOUSING_Z", "SHOCKWAVE_S", "STREAK_MS", "TICK_HZ"]);
   });
 
   it("no longer lists the retired asset-specific Turbo literals", () => {
@@ -207,9 +217,8 @@ describe("the metric resists being gamed by relocation", () => {
      * All three are now derived from typed manifest bounds, so none may reappear as a magic constant.
      */
     const report = runMetrics();
-    const turboConstants = report.magicConstants
-      .filter((entry) => entry.routeId === "showcase-turbo-drift-circuit")
-      .map((entry) => entry.name);
+    // Turbo is deleted; the guard now covers every measured route so the frozen-asset literals cannot return anywhere.
+    const turboConstants = report.magicConstants.map((entry) => entry.name);
     expect(turboConstants).not.toContain("CAR_SCENE_HEIGHT");
     expect(turboConstants).not.toContain("CAR_BOUNDS");
     expect(turboConstants).not.toContain("CAR_LONGEST_AXIS");
@@ -281,14 +290,21 @@ describe("the retained report is current", () => {
         .toBe(report.current.assetAdmission!.averageAttemptsPerIntent);
     });
 
-    it("reports evidence-freshness failures from the authoritative explainer", () => {
+    it("reports evidence-freshness failures from the authoritative explainer", async () => {
       /*
        * Read from `explain-staleness.mjs` rather than recomputed. A second implementation of the same judgement
        * would recreate the producer-ownership ambiguity the evidence system exists to prevent.
        */
       const report = runMetrics();
       expect(report.current.evidenceFreshnessFailures, "stale count").toBe(0);
-      expect(report.evidenceFreshness?.audited, "must audit a non-trivial artifact set").toBeGreaterThanOrEqual(8);
+      // The explainer audits exactly the route-primary probe set, which is empty since 1b2b2d5e5 removed the last
+      // promoted showcase routes (tests/unit/tools/evidence-freshness.test.ts guards that set against over-filtering).
+      // `audited` must be the explainer's real count, never null.
+      const { routePrimaryProbeExpectedRouteIds } = await import(
+        pathToFileURL(join(process.cwd(), "tools/showcase-library/route-primary-probes.mjs")).href
+      ) as { routePrimaryProbeExpectedRouteIds(routes: readonly unknown[]): readonly string[] };
+      const gates = JSON.parse(readFileSync("tools/showcase-library/route-gates.json", "utf8")) as { routes: readonly unknown[] };
+      expect(report.evidenceFreshness?.audited, "audited count").toBe(routePrimaryProbeExpectedRouteIds(gates.routes).length);
     });
 
     it("measures all eleven brief-named measures", () => {

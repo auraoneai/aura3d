@@ -7,6 +7,9 @@
  */
 
 import { describe, expect, it } from "vitest";
+// The root barrel registers only the core lane (#1140 / WP04 lean-bundle split); the
+// $ALL,strict contract needs every lane's features (prd04.tangentFrame, prd06.deform).
+import "../../../../packages/rendering/src/lanes/index";
 import { Renderer, SkinnedLitMaterial, TexturedPBRMaterial, Texture, TextureBinding } from "@aura3d/rendering";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { setRendererQrFlags } from "../../../../packages/rendering/src/renderer/FrameGraph";

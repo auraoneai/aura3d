@@ -770,12 +770,21 @@ describe("the repository's retained evidence is provably current", () => {
       routes: readonly unknown[];
     };
     const report = explainStaleness();
-    // Five published route-primary routes remain after the Blockfall, Aurora Lander, Vault Breakers and
-    // Bank Shot gates were unpublished with their deleted apps.
-    expect(report.artifacts.length).toBeGreaterThanOrEqual(5);
+    const expected = routePrimaryProbeExpectedRouteIds(gates.routes);
+    // The audited set is exactly the probe-required route set. 1b2b2d5e5 removed the last five promoted non-game
+    // showcase routes (product configurator, material inspector, smart city, cinematic architecture, digital twin)
+    // with their probe cases, so the set is currently empty: the 30 games are certified by tools/game-checks, not by
+    // route-primary probes. Guard against over-filtering independently of the helper: every published, unfrozen gate
+    // route that declares primary assets or requires a probe must be audited, so a route that gains a probe
+    // requirement cannot be silently dropped.
+    const independentlyRequired = (gates.routes as readonly {
+      id: string; published?: boolean; retainedEvidenceFrozen?: boolean; primaryAssets?: readonly string[]; requiresRoutePrimaryProbe?: boolean;
+    }[]).filter((route) => route.published !== false && route.retainedEvidenceFrozen !== true &&
+      ((route.primaryAssets?.length ?? 0) > 0 || route.requiresRoutePrimaryProbe === true)).map((route) => route.id);
+    expect([...expected].sort()).toEqual([...independentlyRequired].sort());
+    expect(report.artifacts.length).toBe(expected.length);
     expect(report.artifacts.map((artifact) => artifact.artifact)).toEqual(
-      routePrimaryProbeExpectedRouteIds(gates.routes)
-        .map((id) => `tests/reports/showcase-route-primary-probes/${id}.json`)
+      expected.map((id) => `tests/reports/showcase-route-primary-probes/${id}.json`)
     );
     for (const artifact of report.artifacts) {
       expect(artifact.artifact).toMatch(/^tests\/reports\/showcase-route-primary-probes\/.+\.json$/);
@@ -937,9 +946,17 @@ describe("the freshness verdict is itself retained evidence", () => {
     expect(report.rendererFingerprint).toMatch(/^sha256-[a-f0-9]{64}$/);
   });
 
-  it("records a per-artifact verdict with a reasons array, which is the WS6 stale-reason field", () => {
+  it("records a per-artifact verdict with a reasons array, which is the WS6 stale-reason field", async () => {
     const report = audit();
-    expect(report.artifacts?.length ?? 0, "must audit a non-trivial artifact set").toBeGreaterThanOrEqual(5);
+    // The retained audit covers exactly the probe-required route set (empty since 1b2b2d5e5 removed the last promoted
+    // non-game showcase routes; see "audits every required route" above), never a subset of it.
+    const { routePrimaryProbeExpectedRouteIds } = await import(
+      pathToFileURL(join(process.cwd(), "tools/showcase-library/route-primary-probes.mjs")).href
+    ) as { routePrimaryProbeExpectedRouteIds(routes: readonly unknown[]): readonly string[] };
+    const gates = JSON.parse(readFileSync("tools/showcase-library/route-gates.json", "utf8")) as { routes: readonly unknown[] };
+    expect((report.artifacts ?? []).map((artifact) => artifact.artifact), "must audit every probe-required route").toEqual(
+      routePrimaryProbeExpectedRouteIds(gates.routes).map((id) => `tests/reports/showcase-route-primary-probes/${id}.json`)
+    );
     for (const artifact of report.artifacts ?? []) {
       expect(artifact.artifact, "each entry names its artifact path").toBeTruthy();
       expect(typeof artifact.fresh).toBe("boolean");

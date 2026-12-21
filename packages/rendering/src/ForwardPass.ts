@@ -25,6 +25,7 @@ import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./
 import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes, whiteInstanceColorAttribute } from "./forward/IdentityInstanceBinding";
+import { INSTANCE_TEXTURE_UNIFORM, createInstanceTextureSlot, instanceTextureColors, readsInstanceTexture, writeInstanceTexture, type InstanceTextureSlot } from "./forward/InstanceTexture";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
@@ -78,7 +79,7 @@ import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometr
 import { packedUvSetFromShaderName, VertexFormat, vertexFormatHasUvSet } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
-import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
+import { isStaticForwardMaterialLobe, materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedPortableGlslFragment, weightedPortableWgslFragment, weightedShaderVariantKey } from "./transparency/WeightedPortableShader";
@@ -974,7 +975,8 @@ function fillStaticForwardFeatureInputs(
   }
   const lobes = materialLobes(flags);
   for (let i = 0; i < lobes.length; i += 1) {
-    if (!isRegisteredStockPrd04Lobe(lobes[i]!)) return false;
+    const lobe = lobes[i]!;
+    if (!isRegisteredStockPrd04Lobe(lobe) && !isStaticForwardMaterialLobe(lobe)) return false;
   }
   const wetness = readRegisteredPrd07WetnessState(frame);
   const bindings = (input ?? material).textureBindingsSnapshot();
@@ -990,7 +992,7 @@ function fillStaticForwardFeatureInputs(
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
     item.instanceTransforms !== undefined, item.instanceColors !== undefined, materialInstanceColorTarget(material),
     item.skinning !== undefined, item.skinning?.extraInfluences === true, item.skinning?.jointCount ?? 0,
-    item.label?.startsWith("prd10.wind:") === true,
+    item.label?.startsWith("prd10.wind:") === true, item.label?.startsWith("prd10.caustics:") === true,
     velocityFramePrepared(item), isRegisteredPrd07ForwardFogActive(frame),
     wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0, outputAlphaPreserving(device),
     device.getDepthConvention?.()?.mode, directOutputTone(device)
@@ -1758,6 +1760,7 @@ export class ForwardPass extends BaseRenderPass {
   // SI-3: one owner-keyed slot allocator per device, shared by every ForwardPass (opaque pass, interleaved
   // transparent segments, mirror/probe views), so an instanced item keeps its buffer across passes and frames.
   private static readonly instanceSlotAllocators = new WeakMap<RenderDevice, InstanceSlotAllocator<InstanceBufferLike>>();
+  private static readonly instanceTextureAllocators = new WeakMap<RenderDevice, InstanceSlotAllocator<InstanceTextureSlot>>();
   private static readonly vertexFormatIds = new WeakMap<VertexFormat, number>();
   private static nextVertexFormatId = 1;
   private static readonly renderStateIds = new WeakMap<RenderState, number>();
@@ -3391,7 +3394,8 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const gpuInstances = gpuStreams?.instanceMatrices && (generated || authorInstancing || supportsInstanceAttributes(shader)) ? gpuStreams : undefined;
+      // A texture-instanced program (A3D_INSTANCE_TEXTURE) reads the CPU instance list from its instance texture.
+      const gpuInstances = gpuStreams?.instanceMatrices && !readsInstanceTexture(shader) && (generated || authorInstancing || supportsInstanceAttributes(shader)) ? gpuStreams : undefined;
       const instanceBinding = gpuInstances
         ? gpuInstanceBinding(item, shader, uniforms, gpuInstances.instanceMatrices!, gpuInstances.instanceColors, device, generated || authorInstancing)
         : namedInstancing
@@ -3886,6 +3890,8 @@ export class ForwardPass extends BaseRenderPass {
     generated: boolean
   ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[]; readonly indirect?: DrawCommand["indirect"] } {
     if (!generated) return applyInstanceBinding(device, item, shader, uniforms);
+    // Eight-influence skinning + instancing + UV stream 2: the instance block rides the instance texture, not attributes.
+    if (readsInstanceTexture(shader)) return this.applyInstanceTextureBinding(device, item, uniforms);
     // WebGPU GPU-driven instances (`RenderItem.gpuInstances`): compute-written matrices, indirect draw.
     const gpu = gpuInstanceStream(item, device, "forward");
     const authored = gpu ? gpuIndirectInstanceBinding(device, item, shader, gpu) : this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
@@ -3895,6 +3901,30 @@ export class ForwardPass extends BaseRenderPass {
       if (white) return { ...authored, attributes: [...(authored.attributes ?? []), white] };
     }
     return authored;
+  }
+
+  /**
+   * `A3D_INSTANCE_TEXTURE` programs (eight-influence skinning, instancing and UV set 2 or 6 exceed 16 vertex
+   * attributes): the matrices and colours go to a persistent per-owner RGBA32F instance texture (forward/InstanceTexture.ts)
+   * read with gl_InstanceID / instance_index. Extra instance streams other than the colour still bind as attributes.
+   */
+  private applyInstanceTextureBinding(
+    device: RenderDevice,
+    item: RenderItem,
+    uniforms: Map<string, UniformValue>
+  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
+    const source = validateInstanceTransformSource(item);
+    const count = source.length / 16;
+    let allocator = ForwardPass.instanceTextureAllocators.get(device);
+    if (!allocator) {
+      allocator = new InstanceSlotAllocator<InstanceTextureSlot>((capacity) => createInstanceTextureSlot(capacity), (slot) => slot.texture.dispose());
+      ForwardPass.instanceTextureAllocators.set(device, allocator);
+    }
+    const slot = allocator.acquire(item.label ? allocator.labelKey(item.label) : source, count, false).buffer;
+    writeInstanceTexture(slot, source, instanceTextureColors(item, count), count);
+    uniforms.set(INSTANCE_TEXTURE_UNIFORM, slot.binding);
+    const extra = createExtraInstanceAttributeBindings(device, { ...item, instanceAttributes: item.instanceAttributes?.filter((field) => field.shaderName !== "a_instanceColor") }, count, false);
+    return { count, attributes: extra.attributes, ...(extra.buffers.length > 0 ? { buffers: extra.buffers } : {}) };
   }
 
   private applyGeneratedInstanceBinding(
@@ -4596,6 +4626,7 @@ export class ForwardPass extends BaseRenderPass {
       pool.normalUsed.length = 0;
     }
     ForwardPass.instanceSlotAllocators.get(device)?.beginPass();
+    ForwardPass.instanceTextureAllocators.get(device)?.beginPass();
   }
 
   /**

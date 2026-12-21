@@ -655,6 +655,8 @@ describe("WP-04: Dual GLSL ES 3.00 & WGSL Shaders", () => {
   });
 
   it("ensures every value symbol imported from @aura3d/rendering by gpuDecalsAndPaint.ts exists in WP-04 core modules", () => {
+    // invariant: the pack's value imports from @aura3d/rendering are only resolved when a bundler builds it; reading the
+    // import list and checking each name against the real module exports catches a renamed/removed export in unit time.
     const builderSource = readFileSync(
       new URL("../../../packages/engine/src/agent-api/packs/gpuDecalsAndPaint.ts", import.meta.url),
       "utf8"

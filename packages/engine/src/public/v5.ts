@@ -26,6 +26,10 @@ export { audio } from "../agent-api/nodes/audioNamespace.js";
 export { ai } from "../agent-api/nodes/gameAiPack.js";
 export { net } from "../agent-api/nodes/multiplayerPack.js";
 export { studio } from "../agent-api/studio/ViewportStudio.js";
+// Label burn-in for captures (includeLabels): the same leaf module the root re-exports.
+export { drawLabelBurnIn, labelBurnInInstructions } from "../agent-api/LabelBurnIn.js";
+export type { AuraFrameCaptureLabels, LabelBurnInInstruction } from "../agent-api/LabelBurnIn.js";
+export type { AuraFrameCaptureDisplay, AuraFrameCaptureOptions, AuraScreenshotOptions } from "../agent-api/nodes/types.js";
 
 // Bind both mounts to this entry's app factory. Importing the legacy mounts at
 // runtime would eagerly initialize the physics backend before preloadPhysics().

@@ -7,7 +7,7 @@
  * features (`prd10.wind` + `prd10.foliageTranslucency`).
  */
 import type { ShaderSources } from "../../RenderDevice.js";
-import { registerMaterialLobe } from "../../contracts/materialLobes.js";
+import { registerStaticForwardMaterialLobe } from "../../contracts/materialLobes.js";
 import { a3d_prd10_foliage } from "./shaders/foliage.js";
 import { a3d_prd10_wind } from "./shaders/wind.js";
 
@@ -98,7 +98,9 @@ export function foliageShaderSources(): ShaderSources {
 
 /** T3.4 — the C-03 lobe that adds the sun translucency term on Path G. */
 export function registerPrd10FoliageLobe(): () => void {
-  return registerMaterialLobe({
+  // Selection reads only the material's own `translucencyColor` parameter (keyed by its feature revision), so the
+  // lobe is static for the forward feature memo; A3D_QR_WORLD is default-on, so every app carries it.
+  return registerStaticForwardMaterialLobe({
     id: "prd10.foliageTranslucency",
     owner: "prd10",
     flag: "A3D_QR_WORLD",

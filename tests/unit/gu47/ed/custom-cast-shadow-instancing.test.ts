@@ -260,17 +260,25 @@ describe("portable shadow stages", () => {
       for (const sun of [1, 16 | 32]) {
         const variant = material.graphShadowVariant(material.shaderKey, sun | 2 | 8 | 128)!;
         const pair = globalShaderSource(variant)!;
-        for (const stage of [pair.fragment, pair.webgpu!.fragment]) {
-          for (const symbol of ["auraGraphSampleLight", "auraGraphAtlasShadow", "auraGraphPointShadow", "auraGraphContactShadow",
+        // The contact packet is per light since the post-chain lane's per-light contact-shadow atlas (96d9268fea):
+        // GLSL multiplies a3dContactShadowLightFactor(index) and WGSL auraGraphContactShadowLight(lightIndex, ...)
+        // into every sampled light's visibility, replacing the single-sun auraGraphContactShadow(screen) helper.
+        const contact = [
+          ["a3dContactShadowLightFactor", "visibility *= a3dContactShadowLightFactor(index);", "u_contactShadowLightSlots"],
+          ["auraGraphContactShadowLight", "visibility *= auraGraphContactShadowLight(lightIndex, contactScreen);", "u_contactShadowLightSlots"]
+        ] as const;
+        [pair.fragment, pair.webgpu!.fragment].forEach((stage, stageIndex) => {
+          for (const symbol of ["auraGraphSampleLight", "auraGraphAtlasShadow", "auraGraphPointShadow", ...contact[stageIndex]!,
             sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss"]) expect(stage).toContain(symbol);
           expect(stage).not.toContain("u_spotShadowMapTexture");
-        }
+        });
         const validation = spawnSync("glslangValidator", ["--stdin", "-S", "frag"], { input: pair.fragment, encoding: "utf8" });
         if (!validation.error) expect(validation.status, validation.stdout).toBe(0);
         expect(pair.webgpu!.fragment).not.toContain("material.");
         const names = pair.portableBindings!.map(binding => binding.name);
           expect(new Set(names).size).toBe(names.length);
           expect(names).toContain(sun === 1 ? "u_shadowPcss" : "u_graphCascadePcss");
+          expect(names).toEqual(expect.arrayContaining(["u_contactShadowLightSlots", "u_contactShadowMaskLayout"]));
       }
     } finally { material.dispose(); }
   });

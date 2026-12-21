@@ -89,12 +89,13 @@ describe("provider-neutral scene helpers", () => {
       expect(diagnostics.lint.map(({ code }) => code)).not.toContain("look/no-lights");
       expect(diagnostics.lint.map(({ code }) => code)).not.toContain("look/no-ibl");
 
+      // The per-light contact-shadow atlas (08deb594b6) made "shadowed" (every shadow-casting light) the default.
       expect(lightingEffectBuilders.contactShadows().toJSON()).toMatchObject({
         kind: "effect", effect: "contact-shadows",
-        contactShadows: { length: 0.25, thickness: 0.05, steps: 12, intensity: 1, lights: "sun" }
+        contactShadows: { length: 0.25, thickness: 0.05, steps: 12, intensity: 1, lights: "shadowed" }
       });
-      expect(lightingEffectBuilders.contactShadows({ length: 0, steps: 16, lights: "shadowed" }).toJSON()).toMatchObject({
-        contactShadows: { length: 0, thickness: 0.05, steps: 16, intensity: 1, lights: "shadowed" }
+      expect(lightingEffectBuilders.contactShadows({ length: 0, steps: 16, lights: "sun" }).toJSON()).toMatchObject({
+        contactShadows: { length: 0, thickness: 0.05, steps: 16, intensity: 1, lights: "sun" }
       });
       const { sample } = defineAuraAssets({ sample: { type: "model", format: "glb", url: "/sample.glb", bounds: [2, 1, 1] } });
       expect(product.placement(sample)).toMatchObject({ assetId: "sample", bounds: [2, 1, 1], scale: 0.72 });
