@@ -1609,7 +1609,7 @@ function weightedPreviewFeatures(f: ProgramGraphFeatures): ProgramGraphFeatures 
     f.lights.clustered, f.lights.hemisphere, f.shadows.contact].some((value) => typeof value !== "boolean")) invalid();
   if (![f.lights.dir, f.lights.point, f.lights.spot].every((value) => [0, 1, 2, 4, 8].includes(value))
     || ![0, 1, 2, 4].includes(f.lights.rect)
-    || ![0, 1, 2, 3, 4].includes(f.shadows.cascades)
+    || ![0, 1, 2, 3, 4, 5, 6, 7, 8].includes(f.shadows.cascades)
     || ![1, 4, 9].includes(f.shadows.pcfTaps)
     || !Number.isInteger(f.shadows.localShadows) || f.shadows.localShadows < 0 || f.shadows.localShadows > 6
     || !["none", "pmrem-cube", "equirect"].includes(f.environment)

@@ -327,14 +327,20 @@ export function applyForwardShadowMapUniforms(
   const filterKernel = applyShadowPcfTapTier(shadowMap.filterKernel ?? DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, shadowMap.pcfTapTier);
   const pcfSamples = packForwardShadowPcfSamples(filterKernel, item.label);
   const shadowed = !receiveShadowDisabled(item) && (!item.shadowLightIds || item.shadowLightIds.includes(shadowMap.lightId ?? "directional"));
+  // A single-map receiver (no `u_csmFar` / graph cascade contract) handed one level of a packed `shadows.vsm` clipmap
+  // samples the shared, twice-as-wide texture: map its level-local projection into the level's half. Cascade receivers
+  // keep the level-local matrix and texel size and do the mapping per tap (shadows/CascadeReceiver.ts).
+  const packedHalf = shadowMap.packedHalf !== undefined && !shader.reflection.uniforms.has("u_csmFar")
+    && !shader.reflection.uniforms.has("u_graphCascadeCount") ? shadowMap.packedHalf : undefined;
+  const lightMatrix = toMat4Uniform(shadowMap.lightMatrix, "shadowMap.lightMatrix", item.label);
   uniforms.set("u_shadowMapTexture", shadowMap.texture);
   uniforms.set("u_shadowMapEnabled", shadowed ? 1 : 0);
-  uniforms.set("u_shadowMapMatrix", toMat4Uniform(shadowMap.lightMatrix, "shadowMap.lightMatrix", item.label));
+  uniforms.set("u_shadowMapMatrix", packedHalf === undefined ? lightMatrix : packedHalfMatrix(lightMatrix, packedHalf));
   uniforms.set("u_shadowMapStrength", shadowed ? strength : 0);
   uniforms.set("u_shadowMapBias", bias);
   uniforms.set("u_shadowMapSlopeBias", slopeBias);
   if (shader.reflection.uniforms.has("u_shadowMapNormalBias")) uniforms.set("u_shadowMapNormalBias", normalBias);
-  uniforms.set("u_shadowMapTexelSize", texelSize);
+  uniforms.set("u_shadowMapTexelSize", packedHalf === undefined ? texelSize : [texelSize[0]! / 2, texelSize[1]!]);
   uniforms.set("u_shadowPcfSampleCount", filterKernel.samples.length);
   uniforms.set("u_shadowPcfSamples", pcfSamples);
   // Contact hardening (PCSS): x = 0 keeps the fixed kernel above.
@@ -342,6 +348,14 @@ export function applyForwardShadowMapUniforms(
     const pcss = shadowMap.pcss;
     uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, pcssQualityCode(pcss)] : ZERO_VEC4);
   }
+}
+
+/** Clip-space x of `matrix` remapped from [-1, 1] into the left (half 0) or right (half 1) half of a packed map. */
+function packedHalfMatrix(matrix: Float32Array, half: 0 | 1): Float32Array {
+  const out = new Float32Array(matrix);
+  const offset = half === 0 ? -0.5 : 0.5;
+  for (let c = 0; c < 4; c += 1) out[c * 4] = 0.5 * matrix[c * 4]! + offset * matrix[c * 4 + 3]!;
+  return out;
 }
 
 /**

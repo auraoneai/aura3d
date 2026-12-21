@@ -118,6 +118,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_graphCascadeCount", kind: "float", required: false },
   { name: "u_graphCascadeViewMode", kind: "float", required: false },
   { name: "u_graphCascadeSplits", kind: "vec4", required: false },
+  { name: "u_graphCascadeSplits2", kind: "vec4", required: false },
   { name: "u_graphCascadeMatrices", kind: "mat4", arrayLength: 4, required: false },
   { name: "u_graphCascadeParams", kind: "vec4", arrayLength: 4, required: false },
   { name: "u_graphCascadeTexels", kind: "vec4", arrayLength: 4, required: false },
@@ -662,14 +663,15 @@ function referencedFrameBindings(sources: PortableShaderSources, uniforms: reado
   if (!sources.wgsl) return [];
   const explicit = new Set(uniforms.map((uniform) => uniform.name));
   const source = `${sources.wgsl.vertex}\n${sources.wgsl.fragment}`;
-  const cascadeCount = Number(source.match(/@aura3d-graph-cascades:([1-4])\b/)?.[1] ?? 0);
+  // 5..8 cascades are a packed clipmap with one shared PCF kernel (`u_graphCascadeSamples[32]`).
+  const cascadeCount = Number(source.match(/@aura3d-graph-cascades:([1-8])\b/)?.[1] ?? 0);
   return FRAME_BINDINGS.filter((binding) => !explicit.has(binding.name) && (
     new RegExp(`\\baura\\s*\\.\\s*${binding.name}\\b`).test(source) ||
     isFrameTexture(binding.kind) && new RegExp(`\\b${binding.name}(?:Texture|Sampler)\\b`).test(source)
   )).map((binding) => {
     if (!cascadeCount) return binding;
     if (["u_graphCascadeMatrices", "u_graphCascadePcss", "u_graphCascadeParams", "u_graphCascadeTexels"].includes(binding.name)) return { ...binding, arrayLength: cascadeCount };
-    if (binding.name === "u_graphCascadeSamples") return { ...binding, arrayLength: cascadeCount * 32 };
+    if (binding.name === "u_graphCascadeSamples") return { ...binding, arrayLength: cascadeCount > 4 ? 32 : cascadeCount * 32 };
     return binding;
   });
 }

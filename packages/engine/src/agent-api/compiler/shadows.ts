@@ -244,7 +244,8 @@ export interface ShadowSystemConfig {
   /** Cascade count: "auto" resolves to 1 when scene radius ≤ 15 m, else the tier value. */
   readonly requestedCascadeCount?: number;
   readonly cascadeReductionReason?: string;
-  readonly cascades: 1 | 2 | 3 | 4;
+  /** Sun maps: 1..4 split cascades, or with `vsm` 1..8 clipmap levels (the renderer packs 5..8 two per texture). */
+  readonly cascades: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly maxDistance: number;              // min(camera.far, 150)
   readonly splitLambda: number;              // 0.75 practical split
   readonly blend: number;                    // 0.1 cascade blend band
@@ -625,15 +626,18 @@ export function createPrd02ShadowOptions(
 
 /**
  * Folds `shadows.vsm` and `shadows.atlas` into the resolved sun config:
- * - vsm: `vsm` levels (the receivers sample four; more are folded into the four by the renderer, which keeps the near
- *   level's resolution and the last level's reach, reported as `shadow.vsm.levels-folded`), `cascades` = levels,
- *   strength = `intensity`, `pcfRadius` → receiver `softness`, `normalBias` in world metres, `poolProfile: "mobile"`
+ * - vsm: `cascades` = `vsm.levels` (1..8, the builder's validated range): the renderer draws and samples every level on
+ *   WebGL2 and WebGPU, one texture per level up to four and two levels per texture (side by side) for five to eight, so
+ *   no requested level is dropped or merged. Strength = `intensity`, `pcfRadius` → receiver `softness`, `normalBias` in world metres, `poolProfile: "mobile"`
  *   halves the map size (min 1024). A fixed `shadow.fit` sun keeps its one box map and gets VSM page caching over it
  *   (only pages a changed caster touched are redrawn). A variance-filtered sun (`filter: "vsm"`) keeps its variance
  *   filter: each level's redrawn pages are re-filtered into its moment map. No shadow-casting sun:
  *   `SHADOW_VSM_NO_SUN` warning, nothing changes.
  * - atlas: carried as `atlas` (edge, tile range, PCF radius, budget) for the renderer's local atlas.
  */
+/** `shadows.vsm` levels the renderer draws and samples (`VSM_MAX_SAMPLED_LEVELS` in `@aura3d/rendering`). */
+const VSM_MAX_LEVELS = 8;
+
 export function applyAdvancedShadowConfig(
   config: ShadowSystemConfig,
   advanced: ReturnType<typeof advancedShadowNodes>,
@@ -646,14 +650,14 @@ export function applyAdvancedShadowConfig(
       warnAdvancedShadowOnce("SHADOW_VSM_NO_SUN: shadows.vsm() renders the shadow-casting directional light as a virtual shadow map; the scene has none, so it has no effect. Add lights.directional({ shadow: true }).");
     } else {
       // A fixed box is one map: VSM pages cache it instead of adding levels.
-      const levels = config.fit ? 1 : Math.max(1, Math.min(4, Math.floor(vsm.levels)));
+      const levels = config.fit ? 1 : Math.max(1, Math.min(VSM_MAX_LEVELS, Math.floor(vsm.levels)));
       const mapSize = (vsm.poolProfile === "mobile" ? Math.max(1024, config.mapSize / 2) : config.mapSize) as ShadowSystemConfig["mapSize"];
       out = {
         ...out,
         mapSize,
-        cascades: levels as 1 | 2 | 3 | 4,
+        cascades: levels as ShadowSystemConfig["cascades"],
         requestedCascadeCount: vsm.levels,
-        ...(vsm.levels > levels ? { cascadeReductionReason: config.fit ? "fixed-fit" : "vsm-level-fold" } : {}),
+        ...(vsm.levels > levels ? { cascadeReductionReason: config.fit ? "fixed-fit" : "vsm-level-limit" } : {}),
         strength: Math.max(0, Math.min(1, vsm.intensity)),
         normalBiasUnits: "world",
         normalBias: Math.max(0, vsm.normalBias),

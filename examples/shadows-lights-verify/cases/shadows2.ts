@@ -1,7 +1,7 @@
 /**
  * Shadows lane 2 verification cases: area-light PCSS (rect / softbox / disc / tube), two-sided panels casting on both
- * sides, VSM level folding (more than four requested levels), VSM over a fixed `shadow.fit` sun and over a
- * variance-filtered sun. Budgets are median frame times at 1280x720, device pixel ratio 1, on an Apple M-series GPU.
+ * sides, VSM clipmaps of six and eight levels (two levels packed per map), VSM over a fixed `shadow.fit` sun and over
+ * a variance-filtered sun. Budgets are median frame times at 1280x720, device pixel ratio 1, on an Apple M-series GPU.
  */
 import { camera, lights, material, primitives, scene, shadows, type AuraApp, type AuraSceneBuilder } from "@aura3d/engine";
 import type { VerifyCase } from "../caseTypes";
@@ -121,7 +121,7 @@ export const SHADOWS_2_CASES: readonly VerifyCase[] = [
   },
   {
     id: "vsm-six-levels",
-    title: "shadows.vsm with 6 levels folds into the 4 sampled maps (reach 16 km)",
+    title: "shadows.vsm with 6 levels: every level drawn and sampled (3 packed maps, reach 16 km)",
     build: () => longStreet(scene()
       .camera(camera.perspective({ position: [0, 2.2, 6], target: [0, 1.2, -30], fov: 55, far: 600 }))
       .add(lights.ambient({ intensity: 0.12 }))
@@ -131,9 +131,30 @@ export const SHADOWS_2_CASES: readonly VerifyCase[] = [
     frameBudgetMs: { webgl2: 11, webgpu: 10 },
     criteria: [
       "posts 1 m from the camera cast crisp shadows (level 0 keeps its 16 m extent) and houses 300 m away still cast shadows",
-      "lighting.diagnostics().shadows[0].virtualShadowMap.levels has 4 entries and requestedLevels is 6",
-      "droppedFeatures contains shadow.vsm.levels-folded:6->4 and no shadow.vsm.levels-clamped entry",
-      "no visible seam at level boundaries"
+      "lighting.diagnostics().shadows[0].virtualShadowMap.levels has 6 entries with extents [16, 64, 256, 1024, 4096, 16384], requestedLevels is 6, packed is true and targets is 3",
+      "shadows[0].resolvedCascadeCount is 6 and cascadeReductionReason is unset",
+      "droppedFeatures has no shadow.vsm.levels-folded, shadow.vsm.levels-limited or shadow.vsm.levels-clamped entry",
+      "no visible seam at level boundaries and no shadow from one level bleeding into another (no doubled or offset shadow copies)"
+    ],
+    probe: shadowRows
+  },
+  {
+    id: "vsm-eight-levels",
+    title: "shadows.vsm with 8 levels (scale 3): 4 packed maps, near-to-far shadows",
+    build: () => longStreet(scene()
+      .camera(camera.perspective({ position: [0, 2.2, 6], target: [0, 1.2, -30], fov: 55, far: 600 }))
+      .add(lights.ambient({ intensity: 0.12 }))
+      .add(lights.directional({ name: "sun", position: [8, 12, 5], target: [0, 0, 0], intensity: 3, shadow: true }))
+      .add(floor(700))
+      .add(shadows.vsm({ levels: 8, level0ExtentMeters: 16, levelScaleFactor: 3 })), 40),
+    frameBudgetMs: { webgl2: 12, webgpu: 11 },
+    criteria: [
+      "posts 1 m from the camera cast crisp shadows and houses at 50, 150 and 300 m all cast shadows whose softness grows smoothly with distance",
+      "lighting.diagnostics().shadows[0].virtualShadowMap.levels has 8 entries with extents [16, 48, 144, 432, 1296, 3888, 11664, 34992], requestedLevels is 8, packed is true and targets is 4",
+      "levels alternate half 0 / half 1 with target = floor(level / 2) (0,0,1,1,2,2,3,3)",
+      "shadows[0].resolvedCascadeCount is 8, cascadeReductionReason is unset, and droppedFeatures has no shadow.vsm.levels-* entry",
+      "no seam, doubled shadow or mirrored shadow copy anywhere along the street (taps never read the neighbouring level's half)",
+      "frames after the first report renderedPages 0 for every level while the camera is still"
     ],
     probe: shadowRows
   },

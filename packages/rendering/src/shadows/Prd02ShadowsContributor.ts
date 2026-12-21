@@ -140,7 +140,11 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     if (ctx.device.kind === "webgpu") {
       throw new RenderDeviceError("PRD-02 comparison lookup requires a WebGPU depth-comparison shadow layout; encoded-color graph atlases use the forward bridge instead.", "PRD02_COMPARISON_SHADOW_LAYOUT_UNAVAILABLE");
     }
-    const config = shadowSystemConfigFromSource(ctx);
+    const sourceConfig = shadowSystemConfigFromSource(ctx);
+    // The comparison lookup chunk binds four square sun maps (`u_prd02CascadeCompare0..3`); a `shadows.vsm` clipmap of
+    // five to eight levels is drawn at four here (reported as `shadow.vsm.levels-limited`). The forward bridge, which
+    // every generated and graph receiver uses, samples all eight.
+    const config: ShadowSystemConfigInput = sourceConfig.cascades > 4 ? { ...sourceConfig, cascades: 4 } : sourceConfig;
     const casters = ctx.items.filter(prd02ShadowCasterEligible);
     const { sunDirection, localLights } = collectShadowSystemLights(ctx);
     if (config.filter === "vsm" || localLights.some(light => light.variance)) {

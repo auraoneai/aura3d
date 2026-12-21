@@ -148,7 +148,7 @@ export type {
 
 /** `effect: "virtual-shadow-maps"` payload (`shadows.vsm`). Read by `createPrd02ShadowOptions`. */
 export interface AuraVirtualShadowMapsSpec {
-  /** Clipmap levels requested. The renderer samples at most four (one sun map per level); more are reported. */
+  /** Clipmap levels, 1..8. The renderer draws and samples every one (levels 5..8 share textures two per map). */
   readonly levels: number;
   /** World extent of level 0 in metres; level `l` covers `level0ExtentMeters * levelScaleFactor^l`. */
   readonly level0ExtentMeters: number;
@@ -308,10 +308,10 @@ export class AuraVsmShadowBuilder extends AuraNodeBuilder<AuraEffectNode> {
  * `level0ExtentMeters * levelScaleFactor^l` metres centred on the camera and snapped to whole pages in sun space (no
  * shimmer under camera motion). Each level is divided into `mapSize / pageTexels` pages per axis; a page is rendered
  * only when a visible receiver in that level's range projects into it, and a rendered page is kept on later frames
- * until a caster that overlaps it moves, the level scrolls past it or the sun turns. Four levels are sampled (one map
- * per level, on WebGL2 and WebGPU alike; a fifth map would exceed the per-stage sampled-texture budget of the generated
- * WebGPU program); more requested levels are folded into the four (the nearest keeps `level0ExtentMeters`, the
- * farthest reaches the last requested level's extent) and reported as `shadow.vsm.levels-folded`.
+ * until a caster that overlaps it moves, the level scrolls past it or the sun turns. Every requested level (`levels`
+ * 1..8, validated) is drawn and sampled on WebGL2 and WebGPU alike: up to four levels own one map each; five to eight
+ * levels pack two per map (level `2k` in the left half, `2k + 1` in the right half of a map twice as wide), so the
+ * generated WebGPU program still binds at most four sun shadow textures. Receiver taps clamp to their level's half.
  * A sun with a fixed `shadow.fit` box keeps that one map and gets page caching over it; a variance-filtered sun
  * (`shadow.filter: "vsm"`) keeps its moment maps, re-filtering only the redrawn pages.
  * `poolProfile: "mobile"` halves each level's map size.

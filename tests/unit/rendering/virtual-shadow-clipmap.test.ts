@@ -22,7 +22,7 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { executePrd02BridgedShadowMap, LOW_TIER_LOCAL_TILE_SIZE, prd02LocalShadowLights, prd02ShadowConfig } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
 import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/Prd02ShadowDiagnostics";
 import { forwardShadedLights } from "../../../packages/rendering/src/ForwardPass";
-import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
+import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS, vsmLevelLayout, vsmPackedDrawViewProjection } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
 import { SHADOW_LOCAL_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/shadow_forward.glsl";
 import { fitFixedDirectionalShadow } from "../../../packages/rendering/src/shadows/DirectionalCascadeFitter";
 import { applyAdvancedShadowConfig, advancedShadowNodes, createPrd02ShadowOptions } from "../../../packages/engine/src/agent-api/compiler/shadows";
@@ -80,18 +80,46 @@ describe("VirtualShadowClipmap page planning", () => {
     expect(frame.levels.every((level) => level.invalidated)).toBe(true);
   });
 
-  it("folds more requested levels into the four sampled ones: near resolution and far reach are kept", () => {
-    const clip = new VirtualShadowClipmap({ ...VSM, levels: 6 });
-    const frame = plan(clip, []);
-    expect(frame.levels).toHaveLength(VSM_MAX_SAMPLED_LEVELS);
-    expect(frame.requestedLevels).toBe(6);
-    expect(frame.foldedLevels).toEqual([0, 2, 3, 5]);
+  it.each([6, 8])("plans every one of %i requested levels: extents 16 * 4^l, monotonic splits, packed page rects", (levels) => {
+    expect(VSM_MAX_SAMPLED_LEVELS).toBe(8);
+    const clip = new VirtualShadowClipmap({ ...VSM, levels });
+    const frame = plan(clip, [box(0, 0)]);
+    expect(frame.levels).toHaveLength(levels);
+    expect(frame.requestedLevels).toBe(levels);
+    expect(frame.packed).toBe(true);
+    expect("foldedLevels" in frame).toBe(false);
     const extents = frame.levels.map((level) => Math.round(2 * level.fit.radius / Math.SQRT2));
-    expect(extents).toEqual([16, 256, 1024, 16384]);
-    for (let i = 1; i < frame.levels.length; i += 1) expect(frame.levels[i]!.fit.splitFar).toBeGreaterThan(frame.levels[i - 1]!.fit.splitFar);
-    // Four or fewer requested levels: no folding (regression).
-    expect(plan(new VirtualShadowClipmap(VSM), []).foldedLevels).toBeUndefined();
-    expect(new VirtualShadowClipmap({ ...VSM, levels: 8 }).sampledLevel(3, 4)).toBe(7);
+    expect(extents).toEqual(Array.from({ length: levels }, (_, l) => 16 * 4 ** l));
+    for (let i = 1; i < levels; i += 1) {
+      expect(frame.levels[i]!.fit.splitNear).toBeCloseTo(frame.levels[i - 1]!.fit.splitFar, 9);
+      expect(frame.levels[i]!.fit.splitFar).toBeGreaterThan(frame.levels[i - 1]!.fit.splitFar);
+    }
+    // Level 2k: left half of target k; level 2k + 1: right half. Scissors stay inside the level's half.
+    expect(frame.levels.map((level) => level.slot)).toEqual(vsmLevelLayout(levels).slots);
+    for (const [l, level] of frame.levels.entries()) {
+      expect(level.slot).toEqual({ target: l >> 1, half: l & 1 });
+      expect(level.rects.length).toBeGreaterThan(0);
+      for (const rect of level.rects) {
+        const x0 = (l & 1) * 2048;
+        expect(rect.scissor.x).toBe(x0 + rect.px0 * 128);
+        expect(rect.scissor.x).toBeGreaterThanOrEqual(x0);
+        expect(rect.scissor.x + rect.scissor.width).toBeLessThanOrEqual(x0 + 2048);
+      }
+    }
+    // Four or fewer levels: one square target per level, unshifted scissors (regression).
+    const four = plan(new VirtualShadowClipmap(VSM), [box(0, 0)]);
+    expect(four.packed).toBe(false);
+    expect(four.levels.map((level) => level.slot)).toEqual([{ target: 0 }, { target: 1 }, { target: 2 }, { target: 3 }]);
+    for (const level of four.levels) for (const rect of level.rects) expect(rect.scissor.x).toBe(rect.px0 * 128);
+  });
+
+  it("the packed draw remap lands a level's NDC square in its half", () => {
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const x = (m: Float32Array, v: number) => m[0]! * v + m[12]!;
+    const left = vsmPackedDrawViewProjection(identity, 0), right = vsmPackedDrawViewProjection(identity, 1);
+    expect([x(left, -1), x(left, 1)]).toEqual([-1, 0]);
+    expect([x(right, -1), x(right, 1)]).toEqual([0, 1]);
+    expect(vsmLevelLayout(5)).toEqual({ packed: true, targets: 3, slots: [{ target: 0, half: 0 }, { target: 0, half: 1 }, { target: 1, half: 0 }, { target: 1, half: 1 }, { target: 2, half: 0 }] });
   });
 
   it("fixed shadow.fit box: one cached level, only changed casters' pages redraw", () => {
@@ -209,6 +237,91 @@ describe("shadows.vsm through the bridge and the shadow system", () => {
     expect(again.casterDraws).toBe(0);
   });
 
+  it("renders 6 levels into 3 packed targets and hands the forward pass 6 cascades", () => {
+    const device = new MockRenderDevice();
+    const targets = vi.spyOn(device, "createRenderTarget");
+    const lights = [light("directional", "sun")];
+    const items = [floor(), box(0, 0), box(2, -3)];
+    const six = { ...prd02Shadows, cascades: 6, vsm: { ...VSM, levels: 6 } };
+    const config = prd02ShadowConfig({ shadow: { prd02Shadows: six } } as never, FLAGS_ON, QUALITY_TIERS.high, 300);
+    expect(config.cascades).toBe(6);
+    expect(config.cascadeReductionReason).toBeUndefined();
+    const frame = () => {
+      device.beginFrame(1280, 720);
+      const map = executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: six }, collectedLights: lights } as never, items, receivers: items, camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return map;
+    };
+    const map = frame();
+    expect(map?.cascades).toHaveLength(6);
+    const cascadeTargets = targets.mock.calls.map(([descriptor]) => descriptor).filter((descriptor) => descriptor.label?.startsWith("prd02-cascade-"));
+    expect(cascadeTargets.map((descriptor) => descriptor.label)).toEqual(["prd02-cascade-0", "prd02-cascade-1", "prd02-cascade-2"]);
+    for (const descriptor of cascadeTargets) expect([descriptor.width, descriptor.height]).toEqual([2 * 2048, 2048]);
+    const cascades = map!.cascades!;
+    for (const [i, cascade] of cascades.entries()) {
+      expect(cascade.shadowMap.packedHalf).toBe(i & 1);
+      expect(cascade.shadowMap.texture.texture).toBe(cascades[i & ~1]!.shadowMap.texture.texture);
+      if (i >= 2) expect(cascade.shadowMap.texture.texture).not.toBe(cascades[i - 2]!.shadowMap.texture.texture);
+      // Level-local texel size: one level is mapSize texels wide.
+      expect(cascade.shadowMap.texelSize).toEqual([1 / 2048, 1 / 2048]);
+      if (i > 0) expect(cascade.far).toBeGreaterThan(cascades[i - 1]!.far);
+    }
+    const sunRow = prd02ShadowDiagnostics(device)!.shadows[0]!;
+    expect(sunRow.resolvedCascadeCount).toBe(6);
+    const vsm = sunRow.virtualShadowMap!;
+    expect(vsm.levels).toHaveLength(6);
+    expect(vsm.packed).toBe(true);
+    expect(vsm.targets).toBe(3);
+    expect(vsm.levels.map((level) => level.extent)).toEqual([16, 64, 256, 1024, 4096, 16384]);
+    const dropped = prd02ShadowDiagnostics(device)!.droppedFeatures ?? [];
+    expect(dropped.some((entry) => /shadow\.vsm\.levels/.test(entry))).toBe(false);
+    // Packed page draws are scissored into their level's half.
+    const scissored = device.drawCommands.map((command) => command.renderState?.scissor).filter((rect) => rect !== undefined && rect !== null);
+    expect(scissored.some((rect) => rect!.x >= 2048)).toBe(true);
+    frame();
+    expect(prd02ShadowDiagnostics(device)!.shadows[0]!.virtualShadowMap!.levels.every((level) => level.renderedPages === 0)).toBe(true);
+  });
+
+  it("the governor's full-quality rung keeps all 8 levels; a stepped-down rung caps them and says so", async () => {
+    const { bindRuntimeQualityDevice } = await import("../../../packages/rendering/src/quality/RuntimeQualityGovernor");
+    const lights = [light("directional", "sun")];
+    const items = [floor(), box(0, 0)];
+    const eight = { ...prd02Shadows, cascades: 8, vsm: { ...VSM, levels: 8, levelScaleFactor: 3 } };
+    const run = (maxShadowCascades: 1 | 2 | 3 | 4) => {
+      const device = new MockRenderDevice();
+      bindRuntimeQualityDevice(device, { rung: maxShadowCascades === 4 ? 0 : 1, maxShadowCascades, maxShadowMapSize: 4096 });
+      device.beginFrame(1280, 720);
+      const map = executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: eight }, collectedLights: lights } as never, items, receivers: items, camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return { map, diagnostics: prd02ShadowDiagnostics(device)! };
+    };
+    const full = run(4);
+    expect(full.map?.cascades).toHaveLength(8);
+    expect(full.diagnostics.shadows[0]!.cascadeReductionReason).toBeUndefined();
+    const stepped = run(3);
+    expect(stepped.map?.cascades).toHaveLength(3);
+    expect(stepped.diagnostics.shadows[0]!.cascadeReductionReason).toBe("runtime-budget");
+    expect(stepped.diagnostics.droppedFeatures).toContain("shadow.vsm.levels-limited:8->3");
+  });
+
+  it("a variance-filtered 8-level clipmap filters each level inside its half", () => {
+    const device = new MockRenderDevice();
+    const lights = [light("directional", "sun")];
+    const items = [floor(), box(0, 0)];
+    const eight = { ...prd02Shadows, filter: "vsm", cascades: 8, vsm: { ...VSM, levels: 8, levelScaleFactor: 3 } };
+    device.beginFrame(1280, 720);
+    const map = executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: eight }, collectedLights: lights } as never, items, receivers: items, camera: camera(), flags: FLAGS_ON });
+    device.endFrame();
+    expect(map?.cascades).toHaveLength(8);
+    const diagnostics = prd02ShadowDiagnostics(device)!;
+    expect(diagnostics.variancePassCount).toBe(2 * 8);
+    const bounds = device.drawCommands.filter((command) => command.label?.startsWith("vsm-cascade-"))
+      .map((command) => Array.from(command.uniforms!.get("u_bounds") as number[]));
+    expect(bounds.length).toBe(2 * 8);
+    // Left halves clamp to [0, 2047], right halves to [2048, 4095].
+    expect(new Set(bounds.map((b) => `${b[0]}-${b[2]}`))).toEqual(new Set(["0-2047", "2048-4095"]));
+  });
+
   it("a fixed shadow.fit sun with vsm renders one cached box map", () => {
     const device = new MockRenderDevice();
     const lights = [light("directional", "sun")];
@@ -285,6 +398,11 @@ describe("engine compile: shadows.vsm / atlas / rayTraced nodes", () => {
     expect(options.prd02Shadows!.cascades).toBe(3);
     expect(options.prd02Shadows!.strength).toBe(0.8);
     expect(options.prd02Shadows!.normalBiasUnits).toBe("world");
+    // Five to eight levels are kept, never reduced.
+    const eight = createPrd02ShadowOptions(snapshot(shadowsVsm({ levels: 8, levelScaleFactor: 3 }).toJSON()), { tier: "high" });
+    expect(eight.prd02Shadows!.cascades).toBe(8);
+    expect(eight.prd02Shadows!.vsm!.levels).toBe(8);
+    expect(eight.prd02Shadows!.cascadeReductionReason).toBeUndefined();
   });
 
   it("vsm with a fixed fit or a variance filter applies instead of warning", () => {

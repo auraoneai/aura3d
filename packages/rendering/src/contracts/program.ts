@@ -12,7 +12,11 @@ import type { AuraQualityTierSettings } from "./quality";
 import type { UniformValue, RenderDevice, RenderShaderProgram } from "../RenderDevice";
 
 export interface TextureSlotFeature { readonly uvSet: 0 | 1 | 2 | 3; readonly transform: boolean; }
-export type ShadowReceiveFeature = { readonly cascades: 0 | 1 | 2 | 3 | 4; readonly pcfTaps: 1 | 4 | 9; readonly localShadows: number; readonly contact: boolean };
+/**
+ * Forward shadow receive axes. `cascades` is the sun map count: 0 (none), 1..4 split cascades or clipmap levels with one
+ * texture each, or 5..8 levels of a packed `shadows.vsm` clipmap (two levels per texture, `shadows/CascadeReceiver.ts`).
+ */
+export type ShadowReceiveFeature = { readonly cascades: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; readonly pcfTaps: 1 | 4 | 9; readonly localShadows: number; readonly contact: boolean };
 export interface ProgramFeatures {
   readonly pass: "forward" | "depth" | "distance" | "velocity";
   readonly target: "glsl300es" | "wgsl";
