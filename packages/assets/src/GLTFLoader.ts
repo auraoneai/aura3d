@@ -790,6 +790,13 @@ export interface GLTFMaterialAsset {
    */
   readonly reflectionTexture?: GLTFResolvedTextureInfo;
   /**
+   * Native classic (Phong) reflection without a map: a linear RGB tint (reflection colour x factor) applied to a mirror
+   * lookup of the scene environment the renderer binds (its probe, environment map or procedural sky) along the view
+   * reflected about the shading normal, added to the emitted light. Ignored when `reflectionTexture` is present.
+   * Native importers set it (the FBX importer for ReflectionColor without a map); glTF documents have no equivalent.
+   */
+  readonly reflectionColor?: readonly [number, number, number];
+  /**
    * Unique within the asset. glTF material names are not unique (the Khronos
    * MaterialsVariantsShoe gives every variant material the same name), and
    * runtime material libraries, variant mappings and slot overrides key by

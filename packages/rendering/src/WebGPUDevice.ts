@@ -10497,7 +10497,7 @@ export class WebGPUDevice implements RenderDevice {
     if (!this.device.createBindGroupLayout || !this.device.createPipelineLayout) {
       throw new RenderDeviceError("Generated PBR load-only textures require explicit texture layouts", "WEBGPU_GENERATED_PBR_LAYOUT_UNAVAILABLE");
     }
-    const vertexStage = (uniform: string): boolean => uniform === "u_boneTexture" || uniform === "u_morphTexture" || uniform === "u_windNoise" || uniform === "u_displacementTexture";
+    const vertexStage = (uniform: string): boolean => uniform === "u_boneTexture" || uniform === "u_morphTexture" || uniform === "u_windNoise" || uniform === "u_displacementTexture" || uniform === "u_a3dInstanceTexture";
     const vertexTextures = program.resources.filter(resource => vertexStage(resource.uniform)).length;
     const fragmentTextures = program.resources.length - vertexTextures;
     const samplers = program.resources.filter(resource => "samplerBinding" in resource).length;
@@ -11334,6 +11334,17 @@ export class WebGPUDevice implements RenderDevice {
         if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || !texture.usage.includes("sampled")
           || !Number.isSafeInteger(width) || width < 4 || width % 4 !== 0 || width !== texture.width || texture.height < 1) {
           throw new RenderDeviceError("Generated PBR skinning requires a matching live linear rgba32f bone texture", "WEBGPU_BONE_TEXTURE_INVALID");
+        }
+        const native = this.getNativeSampledTexture(texture);
+        return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
+      }
+      if (resource.uniform === "u_a3dInstanceTexture") {
+        // A3D_INSTANCE_TEXTURE: five texels (matrix columns, colour) per instance, read with instance_index.
+        const texture = binding?.texture;
+        const instances = command.instanceCount ?? 1;
+        if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || !texture.usage.includes("sampled")
+          || texture.dimension !== "2d" || texture.width * texture.height < instances * 5 || command.indirect !== undefined) {
+          throw new RenderDeviceError("Generated instancing requires a live linear rgba32f instance texture covering every drawn instance", "WEBGPU_INSTANCE_TEXTURE_INVALID", { instances });
         }
         const native = this.getNativeSampledTexture(texture);
         return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
@@ -14914,7 +14925,7 @@ function resolveNativeShaderSources(sources: ShaderSources): {
       const descriptor = weighted ? { ...sources.generatedProgram, features: { ...features, features: axes } } : sources.generatedProgram;
       const fragment = (native: GeneratedUnlitProgram | GeneratedPbrProgram) => weighted
         ? composeWeightedWgslFragment(native.vertex, native.fragment, features, phase,
-          native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture").length)
+          native.resources.filter(({ uniform }) => uniform !== "u_boneTexture" && uniform !== "u_morphTexture" && uniform !== "u_a3dInstanceTexture").length)
         : native.fragment;
       if (features.lighting === "unlit") {
         const generatedUnlit = createGeneratedUnlitProgram(descriptor);

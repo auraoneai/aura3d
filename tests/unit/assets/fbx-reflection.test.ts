@@ -2,7 +2,10 @@
  * FBX Phong reflection: ReflectionColor maps become an equirectangular environment (equirect, cross, mirror-ball or
  * DDS cube input) with ReflectionFactor multiplied in, carried as `material.reflectionTexture`, bound as
  * `u_reflectionMapTexture`, and drawn by the `parity.reflectionMap` feature on WebGL2 and WebGPU as
- * `emitted += envLookup(reflect(-V, N))`.
+ * `emitted += envLookup(reflect(-V, N))`. A reflection colour without a map becomes `material.reflectionColor`
+ * (ReflectionColor x ReflectionFactor), bound as `u_reflectionColor`, and drawn by `parity.sceneReflection` as
+ * `emitted += reflectionColor * sceneEnvironment(reflect(-V, N))` from the probe, environment map or procedural sky
+ * the program already binds (the renderer's default sky when it has none).
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
+import "../../../packages/rendering/src/lanes/prd02";
 import "../../../packages/rendering/src/lanes/prd04";
 import { createGLTFRenderResources, LoadContext, type DecodedGLTFImage } from "@aura3d/assets";
 import { FBXLoader, parseFBX } from "../../../packages/assets/src/loaders/FBXLoader";
@@ -20,7 +24,7 @@ import { MockRenderDevice, type RenderDevice, type RenderShaderProgram, type Sha
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { GENERATED_PBR_MATERIAL_LAYOUT, GENERATED_PBR_MATERIAL_OFFSETS, createGeneratedPbrProgram, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { createProofWebGPU } from "../rendering/webgpu-rtt-mock";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
@@ -44,6 +48,17 @@ function compileGlsl(vertex: string, fragment: string): void {
     writeFileSync(join(dir, "s.vert"), vertex); writeFileSync(join(dir, "s.frag"), fragment);
     const res = spawnSync("glslangValidator", [join(dir, "s.vert"), join(dir, "s.frag")], { encoding: "utf8" });
     expect(res.status, `${res.stdout}${res.stderr}`).toBe(0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+/** The fragment stage after the preprocessor (glslangValidator -E): only the active #if branches remain. */
+function preprocessed(fragment: string): string | undefined {
+  if (!glslang) return undefined;
+  const dir = mkdtempSync(join(tmpdir(), "a3d-refl-pp-"));
+  try {
+    writeFileSync(join(dir, "s.frag"), fragment);
+    const res = spawnSync("glslangValidator", ["-E", join(dir, "s.frag")], { encoding: "utf8" });
+    expect(res.status, res.stderr).toBe(0);
+    return res.stdout;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 function nagaValidate(modules: readonly string[]): void {
@@ -73,7 +88,7 @@ async function reflectionImages() {
 describe("FBX reflection maps: import", () => {
   it("builds an equirectangular environment with ReflectionFactor multiplied in linear light, from a 2:1 map and a 4:3 cross", async () => {
     const { parsed, equirect, cross } = await reflectionImages();
-    expect(parsed.diagnostics.map(d => d.code)).toEqual(["FBX_REFLECTION_NO_MAP"]);
+    expect(parsed.diagnostics).toEqual([]);
     expect(equirect.meta).toMatchObject({ layout: "equirect", factor: 0.8 });
     expect(cross.meta).toMatchObject({ layout: "cross-horizontal", factor: 0.8 });
     for (const { image } of [equirect, cross]) {
@@ -110,7 +125,20 @@ describe("FBX reflection maps: import", () => {
     expect([...out.image.data.subarray(last, last + 3)]).toEqual([0, 0, 0]);
   });
 
-  it("reports clipping above 1, averages a ReflectionFactor map, and diagnoses a reflection colour with no map", async () => {
+  it("carries a reflection colour with no map as ReflectionColor x ReflectionFactor, without a diagnostic", async () => {
+    const parsed = await parseFBX(fixture());
+    const materials = parsed.gltf.materials as any[];
+    expect(materials.find(m => m.name === "NoMap").extras.aura3dReflectionColor).toEqual([0.8, 0.8, 0.8]);
+    // A mapped reflection keeps its map and no colour; a zero factor or black colour carries nothing.
+    expect(materials.find(m => m.name === "ChromeEquirect").extras.aura3dReflectionColor).toBeUndefined();
+    const tinted = await parseFBX(fixture().replace('P: "ReflectionColor", "Color", "", "A", 1, 1, 1', 'P: "ReflectionColor", "Color", "", "A", 0.5, 0.25, 1'));
+    expect((tinted.gltf.materials as any[]).find(m => m.name === "NoMap").extras.aura3dReflectionColor).toEqual([0.4, 0.2, 0.8]);
+    const black = await parseFBX(fixture().replace('P: "ReflectionColor", "Color", "", "A", 1, 1, 1', 'P: "ReflectionColor", "Color", "", "A", 0, 0, 0'));
+    expect((black.gltf.materials as any[]).find(m => m.name === "NoMap").extras?.aura3dReflectionColor).toBeUndefined();
+    for (const result of [parsed, tinted, black]) expect(result.diagnostics.map(d => d.code)).not.toContain("FBX_REFLECTION_NO_MAP");
+  });
+
+  it("reports clipping above 1 and averages a ReflectionFactor map", async () => {
     const bright = await parseFBX(fixture().replace(/P: "ReflectionFactor", "double", "", "A", 0.8/g, 'P: "ReflectionFactor", "double", "", "A", 3'));
     expect(bright.diagnostics.map(d => d.code)).toContain("FBX_REFLECTION_CLAMPED");
     const zero = await parseFBX(fixture().replace(/P: "ReflectionFactor", "double", "", "A", 0.8/g, 'P: "ReflectionFactor", "double", "", "A", 0'));
@@ -124,6 +152,8 @@ describe("FBX reflection maps: import", () => {
       const chrome = asset.materials.find(m => m.name === "ChromeEquirect")!;
       expect(chrome.reflectionTexture).toMatchObject({ texCoord: 0 });
       expect(asset.materials.find(m => m.name === "NoMap")!.reflectionTexture).toBeUndefined();
+      expect(asset.materials.find(m => m.name === "NoMap")!.reflectionColor).toEqual([0.8, 0.8, 0.8]);
+      expect(chrome.reflectionColor).toBeUndefined();
     } finally { loader.dispose(asset); }
   });
 });
@@ -214,6 +244,142 @@ describe("parity.reflectionMap: programs on both backends", () => {
       expect(fragment).toBeDefined();
       expect(fragment).toContain("textureSampleLevel(u_reflectionMapTextureTexture, u_reflectionMapTextureSampler, generatedStdReflectionUv(reflect(-view, n)), 0.0).rgb");
       nagaValidate(mock.modules);
+      target.dispose();
+    } finally { device.dispose(); resources.dispose(); loader.dispose(asset); }
+  });
+});
+
+describe("parity.sceneReflection: a reflection colour without a map reflects the bound environment on both backends", () => {
+  const imageDecoder = async (): Promise<DecodedGLTFImage> => ({ width: 4, height: 2, colorSpace: "srgb", data: new Uint8Array(32).fill(200) });
+  async function noMap() {
+    const loader = new FBXLoader();
+    const asset = await loader.load({ url: "data:application/octet-stream," + encodeURIComponent(fixture()), type: "fbx" }, new LoadContext());
+    const resources = await createGLTFRenderResources(asset, { imageDecoder });
+    return { loader, asset, resources, material: resources.materialLibrary.get("NoMap")!, geometry: resources.geometryLibrary.get("Plain")! };
+  }
+  const procedural = {
+    color: [0.2, 0.2, 0.2] as [number, number, number], intensity: 0.5,
+    proceduralMap: { skyColor: [0.3, 0.5, 0.9] as [number, number, number], horizonColor: [0.9, 0.8, 0.6] as [number, number, number],
+      groundColor: [0.1, 0.1, 0.1] as [number, number, number], specularColor: [1, 1, 1] as [number, number, number], intensity: 0.7, specularIntensity: 0.9 }
+  };
+  const ENVIRONMENTS = [
+    ["default sky (no environment)", { environment: "none", hemisphere: false }, "a3dStdDefaultSkyReflection(", "generatedStdDefaultSky("],
+    ["procedural sky", { environment: "none", hemisphere: true }, "a3dProceduralSpecularRadiance(a3dStdSceneDirection, 0.0)", "generatedProceduralSpecular(reflect(-view, n), 0.0)"],
+    ["equirect environment map", { environment: "equirect", hemisphere: false }, "a3dSampleEnvironment(a3dStdSceneDirection, 0.0)", "generatedSampleEnvironment(reflect(-view, n), 0.0)"],
+    ["PMREM cube environment", { environment: "pmrem-cube", hemisphere: false }, "a3dSampleEnvironment(a3dStdSceneDirection, 0.0)", "generatedSampleEnvironment(reflect(-view, n), 0.0)"],
+    ["PRD-02 probe (IBL)", { environment: "pmrem-cube", hemisphere: false, ibl: true }, "a3dProbeRadiance(a3dStdSceneDirection, 0.0)", "generatedProbeRadiance(reflect(-view, n), 0.0)"]
+  ] as const;
+  const iblFlags = { values: {}, on: () => true } as never;
+  const program = (env: (typeof ENVIRONMENTS)[number][1], target: "glsl300es" | "wgsl") => generateProgramImpl(normalizeProgramFeatures({
+    lighting: "lit", environment: env.environment, target,
+    lights: { clustered: false, dir: 1, hemisphere: env.hemisphere, point: 0, rect: 0, spot: 0 },
+    features: { "parity.sceneReflection": "scene", ...("ibl" in env ? { "prd02.ibl": true } : {}) }
+  } as never), { flags: "ibl" in env ? iblFlags : flags });
+
+  it("imports NoMap with u_reflectionColor = ReflectionColor x ReflectionFactor and no reflection map", async () => {
+    const { loader, asset, resources, material } = await noMap();
+    try {
+      expect(Array.from(material.getParameter("u_reflectionColor") as number[])).toEqual([0.8, 0.8, 0.8]);
+      expect(material.getParameter("u_reflectionMapTexture")).toBeUndefined();
+      // The mapped chrome material keeps the map slot and carries no colour.
+      expect(resources.materialLibrary.get("ChromeEquirect")!.getParameter("u_reflectionColor")).toBeUndefined();
+    } finally { resources.dispose(); loader.dispose(asset); }
+  });
+
+  it("generates GLSL and WGSL that sample each kind of bound environment along reflect(-V, N), tinted by the colour, and both validate", () => {
+    for (const [name, env, glslEnv, wgslEnv] of ENVIRONMENTS) {
+      const glsl = program(env, "glsl300es");
+      expect(glsl.defines.A3D_STD_SCENE_REFLECTION, name).toBe(1);
+      expect(glsl.fragment, name).toContain("uniform vec3 u_reflectionColor;");
+      expect(glsl.fragment, name).toContain("vec3 a3dStdSceneDirection = reflect(-V, N);");
+      expect(glsl.fragment, name).toContain("a3dEmissive += u_reflectionColor * a3dStdSceneRadiance;");
+      expect(glsl.fragment, name).toContain(glslEnv);
+      // The branch the program compiles is the one for its environment.
+      const active = preprocessed(glsl.fragment);
+      if (active !== undefined) {
+        const radiance = active.split("\n").filter((line) => /a3dStdSceneRadiance\s*=/.test(line)).map((line) => line.trim());
+        expect(radiance[0], name).toContain(glslEnv);
+        expect(radiance.length, name).toBe(1);
+      }
+      // Added to the emitted light, before the shaded colour is summed.
+      expect(glsl.fragment.indexOf("a3dEmissive += u_reflectionColor"), name).toBeLessThan(glsl.fragment.indexOf("vec3 a3dColor = directDiffuse"));
+      compileGlsl(glsl.vertex, glsl.fragment);
+      const wgsl = createGeneratedPbrProgram(program(env, "wgsl").descriptor!);
+      expect(wgsl.fragment, name).toContain(`+ material.clipControl.yzw * ${wgslEnv}`);
+      nagaValidate([wgsl.vertex, wgsl.fragment]);
+    }
+    // A program without the feature keeps its text free of it.
+    const plain = generateProgramImpl(normalizeProgramFeatures({ lighting: "lit", lights: { clustered: false, dir: 1, hemisphere: false, point: 0, rect: 0, spot: 0 } } as never), { flags });
+    expect(plain.fragment).not.toContain("u_reflectionColor");
+    // A forged value is refused by the native program.
+    const generated = program(ENVIRONMENTS[1][1], "wgsl");
+    const forged = { ...generated.descriptor!, activeFeatures: generated.descriptor!.activeFeatures.map(f => f.id === "parity.sceneReflection" ? { ...f, value: "env" } : f) };
+    expect(() => createGeneratedPbrProgram(forged)).toThrow(/inconsistent parity\.sceneReflection metadata/);
+  });
+
+  it("packs the reflection colour into the WebGPU material block only for a marked draw", () => {
+    const at = GENERATED_PBR_MATERIAL_OFFSETS.clipControl! / 4;
+    const marked = new Float32Array(packGeneratedPbrMaterialUniforms(new Map<string, any>([["u_a3dStandardSlots", 1], ["u_reflectionColor", [0.8, 0.4, 0.2]], ["u_a3dClipGroupCount", 0]])).buffer);
+    expect(Array.from(marked.subarray(at, at + 4))).toEqual([0, Math.fround(0.8), Math.fround(0.4), Math.fround(0.2)]);
+    const unmarked = new Float32Array(packGeneratedPbrMaterialUniforms(new Map<string, any>([["u_reflectionColor", [0.8, 0.4, 0.2]]])).buffer);
+    expect(Array.from(unmarked.subarray(at, at + 4))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("draws the imported NoMap material on WebGL2 with the scene-reflection program, with and without a scene environment", async () => {
+    const { loader, asset, resources, material, geometry } = await noMap();
+    const device = new CaptureDevice();
+    Object.defineProperty(device, "kind", { value: "webgl2" });
+    flagsOn(device);
+    try {
+      for (const environmentLighting of [procedural, undefined]) {
+        device.beginFrame(8, 8);
+        new ForwardPass({ items: [{ geometry, material }], ...(environmentLighting ? { environmentLighting } : {}) }).execute({ device, width: 8, height: 8 });
+        device.endFrame();
+        const draw = device.drawCommands.at(-1)!;
+        expect(Array.from(draw.uniforms?.get("u_reflectionColor") as number[])).toEqual([0.8, 0.8, 0.8]);
+        expect(draw.shader?.reflection.uniforms.has("u_reflectionColor")).toBe(true);
+        const source = device.sources.at(-1)!;
+        expect(source.fragment).toContain("a3dEmissive += u_reflectionColor * a3dStdSceneRadiance;");
+        expect(source.fragment).toMatch(/#define A3D_STD_SCENE_REFLECTION 1/);
+        if (environmentLighting) {
+          expect(source.fragment).toMatch(/#define LIGHT_HEMISPHERE 1/);
+          expect(draw.uniforms?.get("u_a3dProceduralSpecularIntensity")).toBe(0.9);
+        }
+        compileGlsl(source.vertex, source.fragment);
+      }
+    } finally { device.dispose(); resources.dispose(); loader.dispose(asset); }
+  });
+
+  it("draws the imported NoMap material on the WebGPU device code with validated WGSL and the colour in the material block", async () => {
+    const { loader, asset, resources, material, geometry: plain } = await noMap();
+    const geometry = new Geometry(new VertexBuffer(plain.vertexBuffer.format, 3));
+    const mock = createProofWebGPU();
+    const native = mock.native as unknown as Record<string, unknown> & { queue: Record<string, unknown> };
+    native.queue.writeTexture = () => undefined;
+    native.createBindGroupLayout = (descriptor: unknown) => ({ descriptor });
+    native.createPipelineLayout = (descriptor: unknown) => ({ descriptor });
+    const writes: Float32Array[] = [];
+    const writeBuffer = native.queue.writeBuffer as (buffer: unknown, offset: number, data: ArrayBufferView) => void;
+    native.queue.writeBuffer = (buffer: unknown, offset: number, data: ArrayBufferView) => {
+      writes.push(new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + (data.byteLength & ~3))));
+      writeBuffer(buffer, offset, data);
+    };
+    const device = await createRenderDevice({ backend: "webgpu", webgpu: mock.webgpu });
+    flagsOn(device);
+    try {
+      const target = device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: "texture" } as never);
+      device.setRenderTarget(target);
+      device.beginFrame(8, 8);
+      new ForwardPass({ items: [{ geometry, material }], environmentLighting: procedural }).execute({ device, width: 8, height: 8 });
+      device.endFrame();
+      expect(device.getDiagnostics().drawCalls).toBe(1);
+      const fragment = mock.modules.find(code => code.includes("@fragment") && code.includes("material.clipControl.yzw *"));
+      expect(fragment).toContain("+ material.clipControl.yzw * generatedProceduralSpecular(reflect(-view, n), 0.0)");
+      nagaValidate(mock.modules);
+      const at = GENERATED_PBR_MATERIAL_OFFSETS.clipControl! / 4;
+      const block = writes.find(data => data.length >= at + 4 && data.length * 4 >= GENERATED_PBR_MATERIAL_LAYOUT.size
+        && data[at + 1] === Math.fround(0.8) && data[at + 2] === Math.fround(0.8) && data[at + 3] === Math.fround(0.8));
+      expect(block).toBeDefined();
       target.dispose();
     } finally { device.dispose(); resources.dispose(); loader.dispose(asset); }
   });

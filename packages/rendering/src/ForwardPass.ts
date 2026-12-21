@@ -25,6 +25,7 @@ import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./
 import { depthOutputHook } from "./shaders/depthOutput";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes, whiteInstanceColorAttribute } from "./forward/IdentityInstanceBinding";
+import { INSTANCE_TEXTURE_UNIFORM, createInstanceTextureSlot, instanceTextureColors, readsInstanceTexture, writeInstanceTexture, type InstanceTextureSlot } from "./forward/InstanceTexture";
 import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
@@ -1758,6 +1759,7 @@ export class ForwardPass extends BaseRenderPass {
   // SI-3: one owner-keyed slot allocator per device, shared by every ForwardPass (opaque pass, interleaved
   // transparent segments, mirror/probe views), so an instanced item keeps its buffer across passes and frames.
   private static readonly instanceSlotAllocators = new WeakMap<RenderDevice, InstanceSlotAllocator<InstanceBufferLike>>();
+  private static readonly instanceTextureAllocators = new WeakMap<RenderDevice, InstanceSlotAllocator<InstanceTextureSlot>>();
   private static readonly vertexFormatIds = new WeakMap<VertexFormat, number>();
   private static nextVertexFormatId = 1;
   private static readonly renderStateIds = new WeakMap<RenderState, number>();
@@ -3391,7 +3393,8 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const gpuInstances = gpuStreams?.instanceMatrices && (generated || authorInstancing || supportsInstanceAttributes(shader)) ? gpuStreams : undefined;
+      // A texture-instanced program (A3D_INSTANCE_TEXTURE) reads the CPU instance list from its instance texture.
+      const gpuInstances = gpuStreams?.instanceMatrices && !readsInstanceTexture(shader) && (generated || authorInstancing || supportsInstanceAttributes(shader)) ? gpuStreams : undefined;
       const instanceBinding = gpuInstances
         ? gpuInstanceBinding(item, shader, uniforms, gpuInstances.instanceMatrices!, gpuInstances.instanceColors, device, generated || authorInstancing)
         : namedInstancing
@@ -3886,6 +3889,8 @@ export class ForwardPass extends BaseRenderPass {
     generated: boolean
   ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[]; readonly indirect?: DrawCommand["indirect"] } {
     if (!generated) return applyInstanceBinding(device, item, shader, uniforms);
+    // Eight-influence skinning + instancing + UV stream 2: the instance block rides the instance texture, not attributes.
+    if (readsInstanceTexture(shader)) return this.applyInstanceTextureBinding(device, item, uniforms);
     // WebGPU GPU-driven instances (`RenderItem.gpuInstances`): compute-written matrices, indirect draw.
     const gpu = gpuInstanceStream(item, device, "forward");
     const authored = gpu ? gpuIndirectInstanceBinding(device, item, shader, gpu) : this.applyGeneratedInstanceBinding(device, item, shader, uniforms);
@@ -3895,6 +3900,30 @@ export class ForwardPass extends BaseRenderPass {
       if (white) return { ...authored, attributes: [...(authored.attributes ?? []), white] };
     }
     return authored;
+  }
+
+  /**
+   * `A3D_INSTANCE_TEXTURE` programs (eight-influence skinning, instancing and UV set 2 or 6 exceed 16 vertex
+   * attributes): the matrices and colours go to a persistent per-owner RGBA32F instance texture (forward/InstanceTexture.ts)
+   * read with gl_InstanceID / instance_index. Extra instance streams other than the colour still bind as attributes.
+   */
+  private applyInstanceTextureBinding(
+    device: RenderDevice,
+    item: RenderItem,
+    uniforms: Map<string, UniformValue>
+  ): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
+    const source = validateInstanceTransformSource(item);
+    const count = source.length / 16;
+    let allocator = ForwardPass.instanceTextureAllocators.get(device);
+    if (!allocator) {
+      allocator = new InstanceSlotAllocator<InstanceTextureSlot>((capacity) => createInstanceTextureSlot(capacity), (slot) => slot.texture.dispose());
+      ForwardPass.instanceTextureAllocators.set(device, allocator);
+    }
+    const slot = allocator.acquire(item.label ? allocator.labelKey(item.label) : source, count, false).buffer;
+    writeInstanceTexture(slot, source, instanceTextureColors(item, count), count);
+    uniforms.set(INSTANCE_TEXTURE_UNIFORM, slot.binding);
+    const extra = createExtraInstanceAttributeBindings(device, { ...item, instanceAttributes: item.instanceAttributes?.filter((field) => field.shaderName !== "a_instanceColor") }, count, false);
+    return { count, attributes: extra.attributes, ...(extra.buffers.length > 0 ? { buffers: extra.buffers } : {}) };
   }
 
   private applyGeneratedInstanceBinding(
@@ -4596,6 +4625,7 @@ export class ForwardPass extends BaseRenderPass {
       pool.normalUsed.length = 0;
     }
     ForwardPass.instanceSlotAllocators.get(device)?.beginPass();
+    ForwardPass.instanceTextureAllocators.get(device)?.beginPass();
   }
 
   /**

@@ -379,7 +379,7 @@ describe("base-colour UV mapping, UV sets 2/3 and instance colour streams", () =
     expect(() => prd02DepthVariantForVertexFormat({ ...base, features: { "prd02.depthAlphaMap": 2 } }, format)).not.toThrow();
     expect(() => prd02DepthVariantForVertexFormat({ ...base, features: { "prd02.depthAlphaMap": 3 } }, format)).not.toThrow();
     expect(() => prd02DepthVariantForVertexFormat({ ...base, features: { "prd02.depthAlphaMap": 1 } }, format)).toThrow(/uv1/);
-    expect(prd02DepthWgsl({ ...base, features: { "prd02.depthAlphaMap": 3 } }).webgpu.vertex).toContain("@location(15) uv: vec2<f32>");
+    expect(prd02DepthWgsl({ ...base, features: { "prd02.depthAlphaMap": 3 } }).webgpu.vertex).toContain("@location(15) alphaUv: vec2<f32>");
   });
 
   const DEPTH_VARIANTS: readonly [string, ShadowCasterVariantKey][] = (() => {
@@ -393,9 +393,34 @@ describe("base-colour UV mapping, UV sets 2/3 and instance colour streams", () =
       ["uv3-hash", k({ "prd02.depthAlphaMap": 3 }, { alphaTest: false, alphaHash: true })],
       ["instance-alpha-dense", k({ "prd02.depthInstanceAlpha": true, "prd02.depthInstanceAttr": 1 }, { instanced: true })],
       ["instance-alpha-dense-8", k({ "prd02.depthInstanceAlpha": true, "prd02.depthInstanceAttr": 1 }, { instanced: true, skinning: 8 })],
+      // Eight influences + an alpha map on UV stream 2 (sets 2 and 6, location 13) + dense attribute instancing: the
+      // instance block moves to 10, 11, 12, 14 (colour 15) so every input fits 16 attributes.
+      ["dense-8-uv2-alpha", k({ "prd02.depthAlphaMap": 2, "prd02.depthInstanceAlpha": true, "prd02.depthInstanceAttr": 1 }, { instanced: true, skinning: 8 })],
+      ["dense-8-uv6-alpha", k({ "prd02.depthAlphaMap": 6, "prd02.depthInstanceAttr": 1 }, { instanced: true, skinning: 8 })],
       ["billboard-mask", k({ "prd02.depthAlphaMap": 0, "prd02.depthGreenMask": 0, "prd02.depthMaskSource": "billboard" })]
     ];
   })();
+
+  it("keeps an eight-influence, attribute-instanced depth caster with a UV set 2 or 6 alpha map within 16 locations", () => {
+    const library = createLeanCoreShaderLibrary();
+    registerPrd02DepthShader(library);
+    for (const name of ["dense-8-uv2-alpha", "dense-8-uv6-alpha"]) {
+      const key = DEPTH_VARIANTS.find(([variant]) => variant === name)![1];
+      const source = library.compileSource(PRD02_DEPTH_SHADER_NAME, { defines: prd02DepthVariantDefines(key) });
+      const glLocations = [...source.vertex.matchAll(/layout\(location = (\d+)\) in \w+ (\w+);/g)]
+        .filter((match) => !/#if/.test(match[0]))
+        .map((match) => Number(match[1]));
+      const wgsl = prd02DepthWgsl(key).webgpu.vertex;
+      const inputs = wgsl.slice(wgsl.indexOf("@vertex fn vs_main("), wgsl.indexOf("-> DepthOutput"));
+      const gpuLocations = [...inputs.matchAll(/@location\((\d+)\) (\w+): vec/g)].map((match) => Number(match[1]));
+      expect(new Set(gpuLocations).size, name).toBe(gpuLocations.length);
+      expect(Math.max(...gpuLocations), name).toBeLessThan(16);
+      expect(wgsl).toContain("@location(13) alphaUv");
+      expect(wgsl).toContain("@location(14) instance3: vec4<f32>");
+      expect(glLocations.length).toBeGreaterThan(0);
+      expect(prd02DepthVariantDefines(key).A3D_DEPTH_INSTANCE_HIGH).toBe(1);
+    }
+  });
 
   it.runIf(glslang)("every new prd02 depth GLSL variant links", () => {
     const library = createLeanCoreShaderLibrary();

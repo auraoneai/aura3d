@@ -181,10 +181,14 @@ out vec3 v_hashWorld;
 uniform vec4 u_depthInstanceColors[${PRD02_DEPTH_MAX_INSTANCES}];
 flat out float v_instanceAlpha;
 #if A3D_DEPTH_INSTANCE_ATTR
+#if A3D_DEPTH_INSTANCE_HIGH
+layout(location = 15) in vec4 a_instanceColor;
+#else
 #if A3D_DEPTH_EIGHT_INFLUENCES
 layout(location = 14) in vec4 a_instanceColor;
 #else
 layout(location = 12) in vec4 a_instanceColor;
+#endif
 #endif
 #endif
 #endif
@@ -201,6 +205,13 @@ uniform mat4 u_instanceMatrices[${PRD02_DEPTH_MAX_INSTANCES}];
 uniform float u_instanceCount;
 #if A3D_DEPTH_INSTANCE_ATTR
 uniform float u_instanceAttributeMode;
+#if A3D_DEPTH_INSTANCE_HIGH
+// Eight influences (8, 9) and an alpha map on UV stream 2 (13): the matrix takes 10, 11, 12, 14 and the colour 15.
+layout(location = 10) in vec4 a_instanceMatrix0;
+layout(location = 11) in vec4 a_instanceMatrix1;
+layout(location = 12) in vec4 a_instanceMatrix2;
+layout(location = 14) in vec4 a_instanceMatrix3;
+#else
 #if A3D_DEPTH_EIGHT_INFLUENCES
 layout(location = 10) in vec4 a_instanceMatrix0;
 layout(location = 11) in vec4 a_instanceMatrix1;
@@ -211,6 +222,7 @@ layout(location = 8) in vec4 a_instanceMatrix0;
 layout(location = 9) in vec4 a_instanceMatrix1;
 layout(location = 10) in vec4 a_instanceMatrix2;
 layout(location = 11) in vec4 a_instanceMatrix3;
+#endif
 #endif
 #endif
 #endif
@@ -881,10 +893,13 @@ export function prd02DepthVariantForVertexFormat(
       locations.add(attribute.shaderLocation);
     }
     if (key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined) {
-      const start = skinInfluences === 8 ? 10 : 8;
       // A dense instance-alpha draw also reads the per-instance colour stream after the four matrix columns.
       const columns = key.features["prd02.depthInstanceAlpha"] === true ? 5 : 4;
-      for (let location = start; location < start + columns; location += 1) {
+      const high = depthInstanceHigh(key, skinInfluences, alpha);
+      for (const location of depthInstanceLocations(key, skinInfluences, alpha).slice(0, columns)) {
+        // The relocated block reuses 14/15; a UV stream there is not read by this program (its alpha map rides
+        // stream 2) and the native layout drops it, so only an attribute the program reads overlaps.
+        if (high && !required.some((expected) => expected.location === location)) continue;
         if (locations.has(location)) {
           throw new RenderDeviceError("Native depth instance attributes overlap the vertex format", "DEPTH_VERTEX_FORMAT_INVALID", { location });
         }
@@ -972,6 +987,23 @@ export function prd02ShadowCasterEligible(item: RenderItem): boolean {
   return true;
 }
 
+/**
+ * Eight influences put the attribute instance block at 10..13 (colour 14); an alpha map on UV stream 2 (sets 2 and 6)
+ * reads location 13. That variant moves the matrix to 10, 11, 12, 14 and the colour to 15 (location 15 is UV stream 3,
+ * unused when the alpha map rides stream 2), so all of it fits 16 attributes.
+ */
+function depthInstanceHigh(key: ShadowCasterVariantKey, skinInfluences: number, alpha: DepthAlphaOptions): boolean {
+  return key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined && skinInfluences === 8
+    && alpha.map !== undefined && depthUvStream(alpha.map) === 2;
+}
+
+/** Instance-rate locations of an attribute-instanced depth variant: four matrix columns, then the colour. */
+function depthInstanceLocations(key: ShadowCasterVariantKey, skinInfluences: number, alpha: DepthAlphaOptions): readonly number[] {
+  if (depthInstanceHigh(key, skinInfluences, alpha)) return [10, 11, 12, 14, 15];
+  const start = skinInfluences === 8 ? 10 : 8;
+  return [start, start + 1, start + 2, start + 3, start + 4];
+}
+
 /** GLSL defines a variant key compiles the depth body with. */
 export function prd02DepthVariantDefines(
   key: ShadowCasterVariantKey,
@@ -1013,6 +1045,7 @@ export function prd02DepthVariantDefines(
     A3D_DEPTH_ALPHA_VERTEX: alpha.vertex ? 1 : 0,
     A3D_DEPTH_ALPHA_MEMBER: alpha.member ? 1 : 0,
     A3D_DEPTH_INSTANCE_ATTR: key.instanced && key.features["prd02.depthInstanceAttr"] !== undefined ? 1 : 0,
+    A3D_DEPTH_INSTANCE_HIGH: depthInstanceHigh(key, skinInfluences, alpha) ? 1 : 0,
     A3D_DEPTH_CLIPPING: clipping ? 1 : 0,
     A3D_DEPTH_LOGARITHMIC: logarithmic ? 1 : 0,
     A3D_DEPTH_WORLD: clipping || logarithmic || key.alphaHash || alpha.mapping >= 2 ? 1 : 0
@@ -1119,7 +1152,7 @@ export function prd02DepthWgsl(
     if (mapping >= 2) bindings.push({ name: "u_a3dDepthLightRay", kind: "vec4" });
   }
 
-  const instanceLocation = effectiveSkin === 8 ? 10 : 8;
+  const instanceLocations = depthInstanceLocations(key, effectiveSkin, alphaOptions);
   const skinDeclarations = key.skinning ? `
 fn a3dJointMatrix(rawIndex: u32) -> mat4x4<f32> {
   let joint = min(rawIndex, u32(max(aura.u_jointCount - 1.0, 0.0)));
@@ -1157,9 +1190,11 @@ fn a3dSkin4(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
   // Sets 4..7 ride in the `.zw` half of stream set - 4; a mask or displacement on the same stream reads its `.xy`.
   const alphaStream = alphaOptions.map !== undefined ? depthUvStream(alphaOptions.map) : undefined;
   const alphaStreamInput = alphaOptions.map === undefined ? ""
-    : `, @location(${DEPTH_UV_STREAMS[alphaStream!]!.location}) uv: ${alphaOptions.map >= 4 ? "vec4" : "vec2"}<f32>`;
+    : `, @location(${DEPTH_UV_STREAMS[alphaStream!]!.location}) alphaUv: ${alphaOptions.map >= 4 ? "vec4" : "vec2"}<f32>`;
   // A vec2 input reads as itself; a widened one gives a sharing mask or displacement stage its `.xy`.
-  const alphaLower = alphaOptions.map !== undefined && alphaOptions.map >= 4 ? "uv.xy" : "uv";
+  // Named apart from the `uv` vertex semantic: with instance streams the device maps format attributes to WGSL inputs
+  // by name, and an input called `uv` would pull the set-0 stream into the alpha map's location.
+  const alphaLower = alphaOptions.map !== undefined && alphaOptions.map >= 4 ? "alphaUv.xy" : "alphaUv";
   const displacementSharesAlphaUv = displaced !== undefined && alphaStream === (displacementUv1 ? 1 : 0);
   const instanceColorAttr = attrInstancing && instanceAlpha;
   const mapNormalInput = mapping === 2 && !displaced;
@@ -1187,7 +1222,7 @@ fn a3dDepthCofactor(m: mat3x3<f32>) -> mat3x3<f32> {
   return mat3x3<f32>(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
 }` : ""}
 @vertex fn vs_main(
-  @location(0) position: vec3<f32>${alphaStreamInput}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${mapNormalInput ? ", @location(1) normal: vec3<f32>" : ""}${maskInput}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}${instanceColorAttr ? `, @location(${instanceLocation + 4}) instanceColor: vec4<f32>` : ""}
+  @location(0) position: vec3<f32>${alphaStreamInput}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${mapNormalInput ? ", @location(1) normal: vec3<f32>" : ""}${maskInput}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocations[0]}) instance0: vec4<f32>, @location(${instanceLocations[1]}) instance1: vec4<f32>, @location(${instanceLocations[2]}) instance2: vec4<f32>, @location(${instanceLocations[3]}) instance3: vec4<f32>` : ""}${instanceColorAttr ? `, @location(${instanceLocations[4]}) instanceColor: vec4<f32>` : ""}
 ) -> DepthOutput {
   var output: DepthOutput;
   var local = vec4<f32>(position, 1.0);
@@ -1216,7 +1251,7 @@ fn a3dDepthCofactor(m: mat3x3<f32>) -> mat3x3<f32> {
   output.mapNormal = a3dDepthCofactor(mapLinear) * mapObjectNormal;` : ""}
   ${logarithmic ? "output.viewDistance = -(aura.u_a3dLogDepthView * worldPosition).z;" : ""}
   ${alphaOptions.mask !== undefined ? `output.maskUv = ${maskSource};` : ""}
-  ${alphaOptions.map !== undefined ? alphaOptions.map >= 4 ? "output.uv = uv.zw;" : "output.uv = uv;" : ""}
+  ${alphaOptions.map !== undefined ? alphaOptions.map >= 4 ? "output.uv = alphaUv.zw;" : "output.uv = alphaUv;" : ""}
   ${alphaOptions.vertex ? "output.color = color;" : ""}
   let clip = aura.u_modelViewProjection * placed;
   // WebGPU clip depth is [0,1]. Legacy GL matrices need conversion; a native
