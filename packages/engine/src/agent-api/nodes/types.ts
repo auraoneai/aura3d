@@ -246,11 +246,21 @@ export interface AuraMaterialSpec {
    * with scene clipping, and affect shadows only when `clipShadows` is true.
    */
   readonly clipping?: AuraClipGroup | AuraClipGroupSnapshot;
+  /**
+   * Draw the surface with a solar shader instead of PBR (paired GLSL + WGSL, `nodes/material.solar.ts`):
+   * `"solar-sun"` is an opaque animated photosphere, `"solar-corona"` an additive translucent halo. The shader reads
+   * `coreColor`, `rimColor`, `noiseStrength`, `falloff`, `color` / `emissive`, `emissiveIntensity` and `opacity`;
+   * texture maps and `unlit` are reported as OPTION_IGNORED.
+   */
   readonly shader?: "solar-sun" | "solar-corona";
   readonly color?: AuraColor;
+  /** Solar shaders: colour at the disc centre (sun) or next to the sun (corona). Needs `shader`. */
   readonly coreColor?: AuraColor;
+  /** Solar shaders: colour at the limb (sun) or the outer edge of the halo (corona). Needs `shader`. */
   readonly rimColor?: AuraColor;
+  /** Solar shaders: animated granulation / streamer amplitude, 0 to 1 (sun 0.18, corona 0.14). Needs `shader`. */
   readonly noiseStrength?: number;
+  /** Solar shaders: limb-darkening exponent (sun, default 1.4) or halo fade exponent (corona, default 2.7), 0.05 to 16. Needs `shader`. */
   readonly falloff?: number;
   readonly roughness?: number;
   /** Diffuse lobe roughness, independent from specular roughness. */
@@ -411,7 +421,12 @@ export interface AuraMaterialSpec {
   /** C-12 (PRD 02): per-material / per-slot sampler overrides. */
   readonly sampling?: import("@aura3d/rendering/contracts").AuraTextureSampling;
   readonly slotSampling?: Partial<Record<import("../../contracts/materials").AuraMaterialTextureSlot, import("@aura3d/rendering/contracts").AuraTextureSampling>>;
-  /** PRD 10: emissive practical light scale. */
+  /**
+   * PRD 10 C-10: mark the emission as a practical light (lamp, sign, sun prop). Each frame the emission strength
+   * (`emissiveIntensity`, or the solar shader's intensity) is multiplied by the world practical scale: the
+   * `world.timeOfDay` sun factor (0.25 in full daylight up to 1.4 at night) times the `world.biome` rig's
+   * `practicalScale` (`overrides: { practicalScale }`, default 1). Without biome or time-of-day nodes the scale is 1.
+   */
   readonly practical?: boolean;
   // ── threejs-parity (docs/workflows/threejs-parity-gaps.md §5.0) — SR-02/SH-02, frozen at B.
   /** Per-material fog opt-out (SR-02): `false` excludes the material from scene fog (three's Material.fog). */
