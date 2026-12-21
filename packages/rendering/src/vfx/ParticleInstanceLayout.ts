@@ -16,13 +16,16 @@ export const PARTICLE_INSTANCE_BYTES = PARTICLE_INSTANCE_FLOATS * 4;
 
 export const PARTICLE_INSTANCE_STRIDE = PARTICLE_INSTANCE_BYTES;
 
-/** Vec4 instance attributes at divisor 1, in §6.2.1 order. */
-export function particleInstanceAttributes(buffer: RenderBuffer): readonly InstanceVertexAttribute[] {
+/**
+ * Vec4 instance attributes at divisor 1, in §6.2.1 order. `baseOffset` / `stride` (bytes) read the layout out of a
+ * wider interleaved record, e.g. the WebGL2 transform-feedback particle buffer (state + instance per particle).
+ */
+export function particleInstanceAttributes(buffer: RenderBuffer, baseOffset = 0, stride: number = PARTICLE_INSTANCE_STRIDE): readonly InstanceVertexAttribute[] {
   return [
-    { buffer, shaderName: "a_posSize", components: 4, offset: 0, stride: PARTICLE_INSTANCE_STRIDE, divisor: 1 },
-    { buffer, shaderName: "a_velStretch", components: 4, offset: 16, stride: PARTICLE_INSTANCE_STRIDE, divisor: 1 },
-    { buffer, shaderName: "a_color", components: 4, offset: 32, stride: PARTICLE_INSTANCE_STRIDE, divisor: 1 },
-    { buffer, shaderName: "a_rotFrameMisc", components: 4, offset: 48, stride: PARTICLE_INSTANCE_STRIDE, divisor: 1 }
+    { buffer, shaderName: "a_posSize", components: 4, offset: baseOffset, stride, divisor: 1 },
+    { buffer, shaderName: "a_velStretch", components: 4, offset: baseOffset + 16, stride, divisor: 1 },
+    { buffer, shaderName: "a_color", components: 4, offset: baseOffset + 32, stride, divisor: 1 },
+    { buffer, shaderName: "a_rotFrameMisc", components: 4, offset: baseOffset + 48, stride, divisor: 1 }
   ];
 }
 

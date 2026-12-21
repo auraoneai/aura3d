@@ -2377,7 +2377,7 @@ export class ProductionEffectSystem {
       this.frameLive.set(binding.lowered.nodeId, live);
       this.frameBatchMembers.set(key, live > 0 ? [binding.lowered.nodeId] : []);
     }
-    // `effects.gpuParticles`: one compute batch per node; the runner simulates (WebGPU compute or the CPU fallback)
+    // `effects.gpuParticles`: one compute batch per node; the runner simulates (WebGPU compute or WebGL2 transform feedback; CPU only without either)
     // when the particle pass prepares the frame.
     for (const [nodeId, binding] of this.computes) {
       const key = `eff.compute.${nodeId}`;

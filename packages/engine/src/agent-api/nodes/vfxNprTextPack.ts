@@ -209,11 +209,15 @@ export class AuraGpuParticlesNodeBuilder extends AuraNodeBuilder<AuraEffectNode>
  * GPU compute particle node (`effects.gpuParticles`). Adding the node to a scene simulates and draws the particles
  * every frame through the engine's particle pass:
  * - WebGPU: a WGSL compute kernel advances the storage buffer on the GPU (gravity, curl noise, drag, looping respawn,
- *   colour ramp) with bounce collision against the previous frame's scene depth copy (`depthCollision`), and writes
- *   the instance buffer the particle pass draws; no CPU readback.
- * - WebGL2 (or WebGPU without compute): the same system is simulated on the CPU (up to 8192 slots; more are capped
- *   with a `GPU_PARTICLES_CPU_CAPPED` note) with collision against the `depthCollision.groundY` plane (default y 0),
- *   and draws with the same colours and sizes. A `GPU_PARTICLES_CPU_FALLBACK` note names the backend.
+ *   colour ramp) and writes the instance buffer the particle pass draws; no CPU readback.
+ * - WebGL2: the same kernel in GLSL runs through transform feedback (two ping-pong vertex buffers, rasterizer discard),
+ *   and the draw reads its output buffer directly; no CPU readback.
+ * Both backends simulate every requested slot (`count`, e.g. 65536). With `depthCollision` the particles bounce off
+ * this frame's scene depth (the simulation runs after the opaque pass and its depth copy, before the transparent draw)
+ * on both backends; a frame with no depth copy (an explicit render target without depth) bounces them off
+ * `depthCollision.groundY` (default y 0) and reports `GPU_PARTICLES_DEPTH_UNAVAILABLE`. A device with neither WebGPU
+ * compute nor WebGL2 transform feedback simulates on the CPU (`GPU_PARTICLES_CPU_FALLBACK`, capped at 8192 slots with
+ * `GPU_PARTICLES_CPU_CAPPED`).
  * The emitter follows the node's `position(...)` (added to `options.origin`). Do not call `step()` on a mounted node:
  * the engine steps it; `step` and `emitBurst` stay available for headless use, and `emitBurst` on a mounted node
  * shows up on the next frame.

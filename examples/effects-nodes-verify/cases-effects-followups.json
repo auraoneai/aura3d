@@ -1,0 +1,46 @@
+{
+  "lane": "effects-followups",
+  "route": "examples/effects-nodes-verify/index.html",
+  "backends": ["webgl2", "webgpu"],
+  "howToCapture": "Serve the repo root with the Vite dev server, open /examples/effects-nodes-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu), wait for body[data-aura3d-ready=\"true\"], then capture 1280x720 frames as listed per case and read window.__AURA_EFFECTS_VERIFY__. Frame time: sample performance.now() deltas over 120 rAF frames after ready (median and p95). A run fails when data-aura3d-ready is \"error\", when __AURA_EFFECTS_VERIFY__.backend differs from the requested backend, or when effectNotes contains EFFECT_NO_CONSUMER, EFFECT_HANDLE_MISSING, PARTICLE_COMPUTE_FAILED, GPU_PARTICLES_COMPUTE_FAILED, GPU_PARTICLES_TRANSFORM_FEEDBACK_FAILED, GPU_PARTICLES_CPU_FALLBACK, GPU_PARTICLES_CPU_CAPPED or GPU_PARTICLES_DEPTH_UNAVAILABLE.",
+  "cases": [
+    {
+      "id": "meshpaint-rotated",
+      "item": "a",
+      "url": "/examples/effects-nodes-verify/index.html?case=meshpaint-rotated&backend={backend}",
+      "capture": "8 frames, 125 ms apart",
+      "pass": [
+        "A grey 2 x 1.2 x 1.2 m crate spins (yaw ~2.4 rad/s, wobbling pitch/roll), breathes in scale and slides left-right; it carries a red patch on top, a blue patch on its +Z face and a yellow patch on its +X face.",
+        "In every frame each colour patch sits on its own face of the crate and turns with it: no patch hangs in mid-air, lags behind the face, stays at a fixed world orientation, or is offset from the crate's silhouette.",
+        "Patch size scales with the crate (wider when the crate is stretched along X/Z); patch edges never extend past the crate's face edges by more than ~1 cm.",
+        "No flicker or z-fighting between the paint and the crate surface across the 8 frames."
+      ],
+      "frameTimeBudgetMs": { "median": 16.7, "p95": 22 }
+    },
+    {
+      "id": "gpu-particles-depth-current",
+      "item": "b",
+      "url": "/examples/effects-nodes-verify/index.html?case=gpu-particles-depth-current&backend={backend}",
+      "capture": "10 frames, 50 ms apart (camera orbits ~3.2 rad/s, so consecutive frames differ by ~9 degrees)",
+      "pass": [
+        "16384 orange sparks fall from above onto a grey 3.2 x 2 m shelf (top at y = 1.2); the ground-plane fallback is disabled (groundY -10), so only scene-depth collision can stop them.",
+        "In every frame the sparks pile up / bounce on the shelf top; the band between the shelf underside (y = 1.0) and the floor contains no more than a few dozen sparks in total (sparks that slide off the shelf edges and fall past it are allowed only outside the shelf footprint).",
+        "No frame shows a sheet of sparks below the shelf directly under its footprint (that would be particles passing through because collision read a stale depth while the camera moved).",
+        "__AURA_EFFECTS_VERIFY__.effectNotes contains no GPU_PARTICLES_DEPTH_UNAVAILABLE and (WebGL2) no GPU_PARTICLES_CPU_FALLBACK."
+      ],
+      "frameTimeBudgetMs": { "median": 16.7, "p95": 24 }
+    },
+    {
+      "id": "gpu-particles-65k-webgl2",
+      "item": "c",
+      "url": "/examples/effects-nodes-verify/index.html?case=gpu-particles-65k-webgl2&backend={backend}",
+      "capture": "2 frames, 500 ms apart; run on both backends and compare",
+      "pass": [
+        "A dense fountain of 65536 cyan/magenta 'magic' particles rises from y = 1.5 and bounces on the floor; on WebGL2 the fountain is as dense as on WebGPU (the two captures' particle-covered pixel counts within 15% of each other), not a thin 8192-particle version.",
+        "__AURA_EFFECTS_VERIFY__.effectNotes contains neither GPU_PARTICLES_CPU_FALLBACK nor GPU_PARTICLES_CPU_CAPPED on WebGL2.",
+        "The two frames differ (particles move); particles never appear below the floor plane."
+      ],
+      "frameTimeBudgetMs": { "median": 16.7, "p95": 25 }
+    }
+  ]
+}
