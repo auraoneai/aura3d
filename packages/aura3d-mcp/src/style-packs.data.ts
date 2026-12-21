@@ -3067,11 +3067,9 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         "timing": "Arcs multiply per beat; cross-dissolve; slow orbit into the rings at the end."
       },
       "control": {
-        "description": "Planet subsurface material swapped to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "description": "Atmosphere effects removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
         "overrides": {
-          "materialFamily": {
-            "subsurface": "standard"
-          }
+          "weather": null
         }
       },
       "transfer": {
@@ -8545,11 +8543,9 @@ export const LOOK_RECIPES: readonly { readonly source: "standalone" | "style-pac
         "timing": "Arcs multiply per beat; cross-dissolve; slow orbit into the rings at the end."
       },
       "control": {
-        "description": "Planet subsurface material swapped to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+        "description": "Atmosphere effects removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
         "overrides": {
-          "materialFamily": {
-            "subsurface": "standard"
-          }
+          "weather": null
         }
       },
       "transfer": {

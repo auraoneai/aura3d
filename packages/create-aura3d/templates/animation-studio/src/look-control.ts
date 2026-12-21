@@ -19,6 +19,7 @@
  *                                `looks.preset`, so the override is reported, not silently ignored
  */
 import type { EpisodeDocument, SetLookPostPassId, SetMaterialFamily, SetSpec } from "./episode-document.js";
+import { STAGE_TEMPLATE_FAMILIES } from "./stage-materials.js";
 import type { LookControlOverrides, LookRecipe } from "./style-pack.js";
 
 /** Post passes that are `effects.filmStock` stocks (scene-director-runtime `resolveLookPostPassSpec`). */
@@ -119,7 +120,10 @@ export function planControlTake(doc: EpisodeDocument, recipe: Pick<LookRecipe, "
       });
       if (swapped > 0) changes.push(`set.pieces[*].materialFamily ${from} -> ${to} (${swapped} piece(s))`);
       set = { ...set, pieces };
-      if (set.enhancement641) {
+      const stageFamilies = STAGE_TEMPLATE_FAMILIES[set.enhancement641?.templateId ?? ""];
+      if (stageFamilies && swapped === 0 && !stageFamilies.includes(from as SetMaterialFamily)) {
+        notes.push(`materialFamily ${from} -> ${to}: the ${set.enhancement641!.templateId} stage has no ${from} surface`);
+      } else if (set.enhancement641) {
         const remap = { ...(set.enhancement641.materialFamilyRemap ?? {}), [from]: to } as Partial<Record<SetMaterialFamily, SetMaterialFamily>>;
         setEnh({ materialFamilyRemap: remap }, "materialFamily");
       } else if (swapped === 0) notes.push(`materialFamily ${from} -> ${to}: no set piece uses ${from}`);

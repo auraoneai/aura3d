@@ -56,6 +56,7 @@ import {
   type Explainer3DRig,
   type Label3DBox
 } from "./explainer3d/index";
+import { pieceSurface, tunedSurface } from "./stage-materials";
 import { createSeekAccumulate, decodeDataUrlRgba, type SeekAccumulateResult } from "./render/seek-accumulate";
 
 export interface BroadcastStageHostOptions {
@@ -2419,14 +2420,15 @@ async function buildBroadcastScene(
     const monitorGlassTex = createStudioMonitorGlassTexture();
     const laptopScreenTex = createLaptopTelemetryTexture();
 
-    const floorMat = material.pbr({
+    const familyRemap = doc.set.enhancement641?.materialFamilyRemap;
+    const floorMat = material.pbr(tunedSurface("wetPavement", {
       color: slateFloorTex ? "#ffffff" : "#151c28",
       ...(slateFloorTex ? { texture: slateFloorTex } : {}),
       roughness: 0.24,
       metallic: 0.14,
       clearcoat: 0.28,
       clearcoatRoughness: 0.18
-    });
+    }, familyRemap));
     const riserMat = material.pbr({
       color: slateFloorTex ? "#d0d8e6" : "#181f2c",
       ...(slateFloorTex ? { texture: slateFloorTex } : {}),
@@ -2458,7 +2460,7 @@ async function buildBroadcastScene(
     });
     const obsidianFasciaMat = material.pbr({ color: "#141a24", roughness: 0.36, metallic: 0.44 });
     const darkAnodizedMat = material.pbr({ color: "#1a1f28", roughness: 0.36, metallic: 0.76 });
-    const brushedAluminumMat = material.pbr({ color: "#b6c2d2", roughness: 0.24, metallic: 0.88 });
+    const brushedAluminumMat = material.pbr(tunedSurface("brushedMetal", { color: "#b6c2d2", roughness: 0.24, metallic: 0.88 }, familyRemap));
     const monitorBezelMat = material.pbr({ color: "#6c7a8e", roughness: 0.24, metallic: 0.88 });
     const satinBrassMat = material.pbr({ color: "#cca450", roughness: 0.26, metallic: 0.9 });
     const leatherMat = material.pbr({ color: "#241914", roughness: 0.76, metallic: 0.02 });
@@ -2915,8 +2917,7 @@ async function buildBroadcastScene(
       if (enh && piece.replacedBy641) continue;
       const mat = material.pbr({
         color: rgbaToHex(piece.baseColor),
-        roughness: piece.roughness ?? 0.75,
-        metallic: piece.metallic ?? 0.04,
+        ...pieceSurface(piece.materialFamily, { roughness: piece.roughness ?? 0.75, metallic: piece.metallic ?? 0.04 }, enh?.materialFamilyRemap),
         ...(piece.emissiveColor && (piece.emissiveStrength ?? 0) > 0
           ? { emissive: rgbaToHex(piece.emissiveColor), emissiveIntensity: piece.emissiveStrength }
           : {})

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { EpisodeDocument } from "../src/episode-document";
 import { pilotBlackHoleShortDocument } from "../src/examples/pilot-black-hole-short";
 import { applyControlOverrides, assertControlInvariants, ControlInvariantError, lockedControlFields, planControlTake } from "../src/look-control";
-import { loadStylePacks, type LookRecipe } from "../src/style-pack";
+import { applyStylePack, loadStylePacks, type LookRecipe } from "../src/style-pack";
 import { buildLookCompare } from "../scripts/render-control";
 import { resolveLookRecipe } from "../scripts/lib/look-recipes";
 
@@ -73,10 +73,10 @@ describe("applyControlOverrides (LR-WP-3)", () => {
     }
   });
 
-  it("every style pack recipe plans a control take without breaking invariants", () => {
+  it("every style pack recipe removes something from an episode in its own style", () => {
     for (const pack of loadStylePacks()) {
-      const plan = planControlTake(base, pack.recipe);
-      expect(plan.changes.length + plan.notes.length, pack.id).toBeGreaterThan(0);
+      const plan = planControlTake(applyStylePack(base, pack), pack.recipe);
+      expect(plan.changes.length, `${pack.id}: ${plan.notes.join("; ")}`).toBeGreaterThan(0);
     }
   });
 
