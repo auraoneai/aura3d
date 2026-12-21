@@ -138,13 +138,18 @@ const CORE_CASES: Record<string, PostChainCase> = {
   }
 };
 
-const SUB_LANE_CASES = import.meta.glob<Record<string, PostChainCase>>("./cases/*.ts", { eager: true });
+/** A self-running case (sub-lane modules): it mounts, steps, measures and returns its own report. */
+interface SelfRunningCase {
+  run(stage: HTMLElement, backend: Backend): Promise<unknown>;
+}
 
-function allCases(): Record<string, PostChainCase> {
-  const merged: Record<string, PostChainCase> = { ...CORE_CASES };
+const SUB_LANE_CASES = import.meta.glob<Record<string, unknown>>("./cases/*.ts", { eager: true });
+
+function allCases(): Record<string, PostChainCase | SelfRunningCase> {
+  const merged: Record<string, PostChainCase | SelfRunningCase> = { ...CORE_CASES };
   for (const module of Object.values(SUB_LANE_CASES)) {
     for (const exported of Object.values(module)) {
-      if (exported && typeof exported === "object") Object.assign(merged, exported as Record<string, PostChainCase>);
+      if (exported && typeof exported === "object") Object.assign(merged, exported as Record<string, PostChainCase | SelfRunningCase>);
     }
   }
   return merged;
@@ -152,8 +157,17 @@ function allCases(): Record<string, PostChainCase> {
 
 async function main(): Promise<void> {
   const cases = allCases();
-  const spec = cases[caseId];
-  if (!spec) throw new Error(`unknown case "${caseId}" (cases: ${Object.keys(cases).join(", ")})`);
+  const found = cases[caseId];
+  if (!found) throw new Error(`unknown case "${caseId}" (cases: ${Object.keys(cases).join(", ")})`);
+  if ("run" in found && typeof found.run === "function") {
+    const report = await found.run(stage, backend);
+    (window as unknown as Record<string, unknown>).__AURA_POST_CHAIN_VERIFY__ = report;
+    const r = report as { pass?: boolean; backend?: string; failures?: readonly string[] };
+    status.textContent = `${caseId} · ${r.backend ?? backend} · ${r.pass === undefined ? "done" : r.pass ? "pass" : `fail: ${(r.failures ?? []).join(",")}`}`;
+    document.body.dataset.aura3dReady = "true";
+    return;
+  }
+  const spec = found as PostChainCase;
   const tier = quality ?? spec.quality;
   const app = createAuraApp(stage, {
     scene: spec.build(),
