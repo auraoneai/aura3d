@@ -33,6 +33,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ScoreBedId } from "../src/episode-document.js";
 import { isScoreBedId, synthScoreBed } from "../src/audio/score-beds.js";
 import { hashSeed } from "../src/audio/prng.js";
+import { remapTimeRefIds } from "../src/timing.js";
+import type { EpisodeDocument } from "../src/episode-document.js";
 import { encodeWavFloat32Stereo } from "./mix-broadcast.js";
 import {
   createCostRecorder,
@@ -943,12 +945,23 @@ export function repaceShotsToDialogue<T extends EpisodeDocumentLike>(
     });
   }
 
-  return {
+  // Relative timing (P3-WP-4): refs to the old shot ids follow the re-cut shots — `with` the
+  // first piece cut from that shot, `after` the last — and dangling refs are frozen to absolute.
+  const firstNewByOld = new Map<string, string>();
+  const lastNewByOld = new Map<string, string>();
+  for (const newShot of newShots) {
+    const oldId = sourceShotIdByNewShotId.get(newShot.shotId);
+    if (!oldId) continue;
+    if (!firstNewByOld.has(oldId)) firstNewByOld.set(oldId, newShot.shotId);
+    lastNewByOld.set(oldId, newShot.shotId);
+  }
+  const repaced = {
     ...doc,
     duration: totalDuration,
     shots: newShots,
     ...(nextBlocking ? { blocking: nextBlocking } : {})
   };
+  return remapTimeRefIds(repaced as unknown as EpisodeDocument, firstNewByOld, lastNewByOld) as unknown as typeof repaced;
 }
 
 /**

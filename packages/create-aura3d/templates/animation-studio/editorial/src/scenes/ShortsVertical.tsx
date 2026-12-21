@@ -53,7 +53,7 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
     (card) => card.kind === "title" && card.startSec <= 0.5
   );
   const hookHeadline =
-    hookText ?? titleOverlay?.headline ?? title ?? "What Happens Beyond the Event Horizon?";
+    hookText ?? titleOverlay?.headline ?? title ?? "";
   const hookSubtext = titleOverlay?.subtext ?? subtitle;
 
   // Hook card timing: spring in 0..0.35s, hold 0.35..1.9s, smooth ease-out fade & slight upward lift 1.9..2.35s
@@ -147,7 +147,7 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
       />
 
       {/* 0–2.35s High-Contrast Hook Title Badge (clears cleanly after ~2.2s so 3D hero owns the frame) */}
-      {hookOpacity > 0.002 ? (
+      {hookOpacity > 0.002 && hookHeadline ? (
         <div
           style={{
             position: "absolute",
@@ -176,7 +176,7 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
               boxShadow: `0 8px 28px rgba(0, 0, 0, 0.45)`,
             }}
           >
-            EXPLAINED IN 60S
+            {`EXPLAINED IN ${Math.max(1, Math.round(durationInFrames / fps))}S`}
           </div>
           <div
             style={{

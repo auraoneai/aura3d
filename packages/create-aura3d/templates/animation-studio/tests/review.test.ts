@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   computeApproval,
+  planContactSheets,
   deriveMarkers,
   findApprovedReview,
   parseReviewArgs,
@@ -170,7 +171,7 @@ describe("response schema", () => {
 interface Harness {
   readonly root: string;
   readonly video: string;
-  readonly media: ReviewMediaRunner & { frames: number[]; audio: [number, number][] };
+  readonly media: ReviewMediaRunner & { frames: number[]; audio: [number, number][]; sheets: number[] };
 }
 
 function harness(opts: { hasAudio?: boolean; maxDb?: number | null; durationSec?: number } = {}): Harness {
@@ -201,6 +202,12 @@ function harness(opts: { hasAudio?: boolean; maxDb?: number | null; durationSec?
     },
     async maxVolumeDb() {
       return opts.maxDb === undefined ? -3 : opts.maxDb;
+    },
+    sheets: [] as number[],
+    async tileFrames(paths: readonly string[], out: string, cols: number) {
+      expect(cols).toBe(6);
+      media.sheets.push(paths.length);
+      writeFileSync(out, Buffer.from([0xff, 0xd8, 0xff, paths.length & 0xff]));
     }
   };
   return { root, video, media };
@@ -227,7 +234,7 @@ describe("runReview", () => {
     const r = await runReview({ templateRoot: h.root, videoPath: h.video, media: h.media, fetchImpl: fakePrism([reply()], calls), env: ENV });
     const sha = sha256File(h.video);
     expect(r.report.fileSha256).toBe(sha);
-    expect(r.report.reviewer).toMatchObject({ model: "acct/claude-opus-5.5", route: "prism", pass: "cold" });
+    expect(r.report.reviewer).toMatchObject({ model: "gemini-4-neon", route: "prism", pass: "cold" });
     expect(r.report.approved).toBe(true);
     expect(r.reportPath).toBe(join(h.root, "dist", "episodes", "review", `${sha}.json`));
     expect(existsSync(join(h.root, "dist", "episodes", "review", "review-history.json"))).toBe(true);
@@ -237,7 +244,11 @@ describe("runReview", () => {
     expect(calls[0]!.auth).toBe("Bearer sk-secret-123");
     const userParts = calls[0]!.body.messages[1]!.content as { type: string; text?: string }[];
     expect(userParts.some((p) => p.type === "input_audio")).toBe(true);
-    expect(userParts.filter((p) => p.type === "image_url")).toHaveLength(r.report.coverage.framesSampled);
+    // Prism forwards ≤ 8 images: every sampled frame is packed into ≤ 8 contact sheets.
+    expect(userParts.filter((p) => p.type === "image_url")).toHaveLength(8);
+    expect(r.report.coverage.contactSheets).toBe(8);
+    expect(h.media.sheets.reduce((a, n) => a + n, 0)).toBe(r.report.coverage.framesSampled);
+    expect(userParts.filter((p) => p.type === "text" && /^sheet \d\/8/.test(p.text ?? ""))).toHaveLength(8);
     expect(JSON.stringify(calls[0]!.body)).not.toMatch(/Rings over Earth|Brief and script/);
     // boundary window at 4 s sampled at 30 fps
     expect(h.media.frames.filter((t) => t >= 3.5 && t <= 4.5).length).toBe(31);
@@ -460,5 +471,16 @@ describe("publish --privacy public review gate", () => {
     // Re-rendered file → old approval no longer applies.
     writeFileSync(video, Buffer.from("final-master-v2"));
     expect(() => checkPublishReview(video, "public", reviewDir)).toThrow(/REVIEW_REQUIRED/);
+  });
+});
+
+describe("planContactSheets", () => {
+  it("splits frames into at most 8 contiguous near-equal groups covering every frame", () => {
+    const g = planContactSheets(239);
+    expect(g).toHaveLength(8);
+    expect(g.flat()).toEqual(Array.from({ length: 239 }, (_, i) => i));
+    expect(Math.max(...g.map((x) => x.length)) - Math.min(...g.map((x) => x.length))).toBeLessThanOrEqual(1);
+    expect(planContactSheets(5)).toHaveLength(5);
+    expect(planContactSheets(0)).toEqual([]);
   });
 });

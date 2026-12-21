@@ -629,14 +629,20 @@ export function buildCompositionProps(options: {
     ...(ev.punch ? { punch: true } : {}),
   }));
 
-  const title = doc?.youtube?.title ?? doc?.title ?? doc?.prompt;
+  // Title fallback: a storyboarded doc may carry no youtube/title/prompt — use its opening title
+  // overlay, never the composition's demo default.
+  const openingTitle = (doc?.editorial?.overlays ?? []).find((o) => o.kind === "title")?.headline;
+  const title = doc?.youtube?.title ?? doc?.title ?? doc?.prompt ?? openingTitle;
   const plateVideoUrl =
     hydratedManifest?.videoMp4 && plateBaseUrl
       ? `${plateBaseUrl.replace(/\/+$/, "")}/${hydratedManifest.videoMp4.replace(/^\/+/, "")}`
       : undefined;
 
   return {
-    ...(title ? { title } : {}),
+    // Always set both: Remotion merges input props over defaultProps, so an omitted title or
+    // subtitle would render the composition's demo copy (a black-hole Short) on any episode.
+    title: title ?? "",
+    subtitle: "",
     aspect: ratio,
     editorial,
     ...(hydratedManifest ? { plateManifest: hydratedManifest } : {}),

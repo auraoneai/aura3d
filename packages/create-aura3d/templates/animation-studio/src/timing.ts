@@ -227,3 +227,53 @@ export function resolveTimeline(doc: EpisodeDocument): ResolvedTimeline {
   return { doc: resolved, errors: [...errors] };
 }
 
+
+/**
+ * Rewrite TimeRef ids after shots are re-cut (audio-sync `--repace` renames them).
+ * `withIds` maps an old id to the new id whose START it should follow, `afterIds` to the new id
+ * whose END it should follow (for a split shot: its first and last piece). A ref whose id is
+ * neither mapped nor present any more is frozen to the item's current absolute time, so the
+ * document never holds a dangling reference.
+ */
+export function remapTimeRefIds<T extends EpisodeDocument>(
+  doc: T,
+  withIds: ReadonlyMap<string, string>,
+  afterIds: ReadonlyMap<string, string> = withIds
+): T {
+  const live = new Set(collectNodes(doc).map((n) => n.id));
+  const remap = (ref: TimeRef | undefined): TimeRef | undefined | null => {
+    if (ref === undefined || typeof ref === "number" || "label" in ref) return ref;
+    if ("with" in ref && typeof ref.with === "string") {
+      const id = withIds.get(ref.with) ?? (live.has(ref.with) ? ref.with : undefined);
+      return id ? { ...ref, with: id } : null;
+    }
+    if ("after" in ref && typeof ref.after === "string") {
+      const id = afterIds.get(ref.after) ?? (live.has(ref.after) ? ref.after : undefined);
+      return id ? { ...ref, after: id } : null;
+    }
+    return ref;
+  };
+  const fix = <I extends object, K extends keyof I>(item: I, key: K): I => {
+    const ref = item[key] as unknown as TimeRef | undefined;
+    if (ref === undefined) return item;
+    const next = remap(ref);
+    if (next === ref) return item;
+    if (next === null) {
+      const { [key]: _drop, ...rest } = item as Record<string, unknown>;
+      delete (rest as Record<string, unknown>).durationSec;
+      return rest as I;
+    }
+    return { ...item, [key]: next };
+  };
+  const shots = doc.shots?.map((s) => fix(s, "start" as keyof ShotSpec));
+  const overlays = doc.editorial?.overlays?.map((o) => fix(o, "start" as keyof EditorialOverlayCard));
+  const explainer3d = doc.explainer3d?.map((b) => fix(b, "start" as keyof Explainer3DBeat));
+  const soundEvents = doc.soundEvents?.map((e) => fix(e, "at" as keyof SoundEvent));
+  return {
+    ...doc,
+    ...(shots ? { shots } : {}),
+    ...(doc.editorial && overlays ? { editorial: { ...doc.editorial, overlays } } : {}),
+    ...(explainer3d ? { explainer3d } : {}),
+    ...(soundEvents ? { soundEvents } : {})
+  };
+}

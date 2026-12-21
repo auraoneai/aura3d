@@ -10,7 +10,8 @@ import {
   type SoundEvent
 } from "../src/episode-document";
 import { emptyDocument } from "../src/empty-document";
-import { describeTimeRef, isTimeRef, resolveTimeline } from "../src/timing";
+import { describeTimeRef, isTimeRef, remapTimeRefIds, resolveTimeline } from "../src/timing";
+import { repaceShotsToDialogue, type EpisodeDocumentLike } from "../scripts/audio-prism";
 import { buildStoryboard } from "../scripts/storyboard";
 import { evaluateRailEase } from "../src/scene-director-runtime";
 import { validateEpisodeDocument } from "../src/animation-episode-validator";
@@ -253,5 +254,33 @@ describe("evaluateRailEase named eases", () => {
     expect(evaluateRailEase(0.5, "linear")).toBe(0.5);
     expect(evaluateRailEase(0.5, "smoothstep")).toBe(0.5);
     expect(evaluateRailEase(0.25)).toBeCloseTo(0.15625);
+  });
+});
+
+describe("TimeRefs survive audio-sync --repace", () => {
+  it("remaps refs to re-cut shot ids and freezes dangling ones", () => {
+    const doc = makeDoc({
+      shots: [shot("a", 0, 4), shot("b", 4, 8)],
+      overlays: [
+        overlay("o1", { start: { with: "a", offset: 0.5 }, durationSec: 2, startSec: 0.5, endSec: 2.5 }),
+        overlay("o2", { start: { after: "a" }, durationSec: 1, startSec: 4, endSec: 5 }),
+        overlay("o3", { start: { with: "gone" }, durationSec: 1, startSec: 6, endSec: 7 })
+      ]
+    });
+    const out = remapTimeRefIds(doc, new Map([["a", "shot-01"]]), new Map([["a", "shot-02"]]));
+    const ov = out.editorial!.overlays;
+    expect(ov[0]!.start).toEqual({ with: "shot-01", offset: 0.5 });
+    expect(ov[1]!.start).toEqual({ after: "shot-02" });
+    expect(ov[2]!.start).toBeUndefined();
+    expect(ov[2]!.durationSec).toBeUndefined();
+    expect(ov[2]!.startSec).toBe(6);
+  });
+
+  it("a storyboarded document still resolves after repacing", () => {
+    const sb = buildStoryboard(emptyDocument, FIXTURE, { format: "long-form" }).doc;
+    expect(sb.editorial?.overlays.some((o) => o.start !== undefined)).toBe(true);
+    const repaced = repaceShotsToDialogue(sb as unknown as EpisodeDocumentLike, { format: "long-form" }) as unknown as EpisodeDocument;
+    expect(repaced.shots.every((s) => s.shotId.startsWith("shot-"))).toBe(true);
+    expect(resolveTimeline(repaced).errors).toEqual([]);
   });
 });

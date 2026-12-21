@@ -156,6 +156,23 @@ describe("autoPlaceFoley", () => {
     expect(validateEpisodeDocumentShape({ ...doc, soundEvents: events }).ok).toBe(true);
   });
 
+  it("puts cut whooshes only in speech pauses, at most one per 6 s", () => {
+    const line = (lineId: string, startTime: number, endTime: number) => ({ lineId, speakerId: "narrator", text: "x", startTime, endTime });
+    const shot = (shotId: string, startTime: number, endTime: number) => ({ ...doc.shots[0]!, shotId, startTime, endTime, chapterTitle: undefined });
+    const d: EpisodeDocument = {
+      ...doc,
+      duration: 24,
+      editorial: { ...doc.editorial!, overlays: [] },
+      explainer3d: [],
+      soundEvents: [],
+      // cuts at 3 (back-to-back lines), 8 (1 s pause), 11 (pause but < 6 s after 8), 18 (pause)
+      shots: [shot("s1", 0, 3), shot("s2", 3, 8), shot("s3", 8, 11), shot("s4", 11, 18), shot("s5", 18, 24)],
+      dialogue: { ...doc.dialogue!, lines: [line("l1", 0, 3), line("l2", 3, 7.5), line("l3", 8.5, 10.5), line("l4", 11.5, 17.5), line("l5", 18.5, 23)] }
+    };
+    const cuts = autoPlaceFoley(d, DEFAULT_FOLEY_MAP).filter((e) => e.id.includes("shot-cut"));
+    expect(cuts.map((e) => e.t)).toEqual([8, 18]);
+  });
+
   it("skips the first shot, lands risers on chapter boundaries", () => {
     const events = autoPlaceFoley(doc, DEFAULT_FOLEY_MAP);
     const first = [...doc.shots].sort((a, b) => a.startTime - b.startTime)[0]!;

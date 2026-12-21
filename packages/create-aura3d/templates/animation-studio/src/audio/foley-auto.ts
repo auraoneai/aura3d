@@ -119,6 +119,11 @@ interface Slot {
   readonly id: string;
 }
 
+/** A shot-cut whoosh needs at least this much silence between the surrounding dialogue lines. */
+export const SHOT_CUT_MIN_PAUSE_SEC = 0.35;
+/** Minimum time between two shot-cut whooshes. */
+export const SHOT_CUT_MIN_GAP_SEC = 6;
+
 function round3(x: number): number {
   return Math.round(x * 1000) / 1000;
 }
@@ -157,10 +162,22 @@ export function autoPlaceFoley(doc: EpisodeDocument, foleyMap: FoleyMap = DEFAUL
     });
   };
 
-  // Shot cuts + chapter boundaries.
+  // Shot cuts + chapter boundaries. A cut whoosh only lands in a real speech pause and at most
+  // once per SHOT_CUT_MIN_GAP_SEC — a whoosh on every cut over continuous narration reads as noise.
+  const lines = doc.dialogue?.lines ?? [];
+  const inContinuousSpeech = (t: number): boolean => {
+    if (lines.some((l) => l.startTime + 0.05 < t && t < l.endTime - 0.05)) return true;
+    const endsJustBefore = lines.some((l) => l.endTime <= t + 0.05 && t - l.endTime < SHOT_CUT_MIN_PAUSE_SEC);
+    const startsJustAfter = lines.some((l) => l.startTime >= t - 0.05 && l.startTime - t < SHOT_CUT_MIN_PAUSE_SEC);
+    return endsJustBefore && startsJustAfter;
+  };
   const shots = [...doc.shots].sort((a, b) => a.startTime - b.startTime || a.shotId.localeCompare(b.shotId));
+  let lastCutWhoosh = Number.NEGATIVE_INFINITY;
   shots.forEach((shot, idx) => {
-    if (idx > 0) push("shot-cut", shot.startTime, idx % 2 === 0 ? 0.2 : -0.2);
+    if (idx > 0 && !inContinuousSpeech(shot.startTime) && shot.startTime - lastCutWhoosh >= SHOT_CUT_MIN_GAP_SEC) {
+      push("shot-cut", shot.startTime, idx % 2 === 0 ? 0.2 : -0.2);
+      lastCutWhoosh = shot.startTime;
+    }
     if (shot.chapterTitle && shot.chapterTitle.trim().length > 0) push("chapter", shot.startTime);
   });
 

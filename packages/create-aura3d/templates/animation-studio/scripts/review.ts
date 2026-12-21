@@ -30,7 +30,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -40,7 +40,18 @@ import { resolveFfBinary } from "./audio-prism.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_ROOT = resolve(__dirname, "..");
 
-export const DEFAULT_REVIEW_MODEL = "acct/claude-opus-5.5";
+/**
+ * Default reviewer. It must accept audio: verified 2026-12-21 that Prism forwards `input_audio`
+ * to Gemini but silently drops it for Claude routes.
+ */
+export const DEFAULT_REVIEW_MODEL = "gemini-4-neon";
+/**
+ * Prism forwards at most this many images per request (verified 2026-12-21 for both Gemini and
+ * Claude routes: only the LAST 8 images arrive). Frames are therefore packed into contact sheets.
+ */
+export const REVIEW_MAX_IMAGES = 8;
+export const REVIEW_SHEET_COLS = 6;
+export const REVIEW_SHEET_TILE_WIDTH = 320;
 const DEFAULT_PRISM_BASE_URL = "https://prism.auraone.ai";
 export const REVIEW_FRAME_CAP = 240;
 export const REVIEW_GRID_STEP_SEC = 0.5;
@@ -89,6 +100,8 @@ export interface ReviewFinding {
 
 export interface ReviewCoverage {
   readonly framesSampled: number;
+  /** Frames were packed into this many contact sheets (Prism forwards ≤ 8 images). */
+  readonly contactSheets?: number;
   readonly cadenceFps: number;
   readonly audioWindowsSec: readonly (readonly [number, number])[];
   readonly gaps: readonly string[];
@@ -502,6 +515,21 @@ export interface ReviewMediaRunner {
   extractAudio(videoPath: string, startSec: number, durationSec: number, outPath: string): Promise<void>;
   /** Max volume of the audio in dBFS (`-Infinity` for digital silence), `null` when unknown. */
   maxVolumeDb(videoPath: string): Promise<number | null>;
+  /** Tile frames (in order, row-major) into one contact-sheet JPEG. */
+  tileFrames?(framePaths: readonly string[], outPath: string, cols: number, tileWidth: number): Promise<void>;
+}
+
+/** Split `count` frames into at most `maxSheets` contiguous, near-equal groups. */
+export function planContactSheets(count: number, maxSheets: number = REVIEW_MAX_IMAGES): number[][] {
+  if (count <= 0) return [];
+  const sheets = Math.min(maxSheets, count);
+  const out: number[][] = [];
+  for (let s = 0; s < sheets; s += 1) {
+    const from = Math.floor((s * count) / sheets);
+    const to = Math.floor(((s + 1) * count) / sheets);
+    out.push(Array.from({ length: to - from }, (_, k) => from + k));
+  }
+  return out;
 }
 
 function parseRate(rate: string | undefined): number {
@@ -526,7 +554,24 @@ export function createFfmpegMediaRunner(): ReviewMediaRunner {
       return { durationSec, fps: parseRate(video.avg_frame_rate) || parseRate(video.r_frame_rate) || 30, hasAudio: Boolean(j.streams?.some((s) => s.codec_type === "audio")) };
     },
     async extractFrame(videoPath, t, outPath, width) {
-      execFileSync(ffmpeg, ["-v", "error", "-y", "-ss", t.toFixed(3), "-i", videoPath, "-frames:v", "1", "-vf", `scale=${width}:-2`, "-q:v", "5", outPath], { stdio: "pipe" });
+      // Broadcast masters are limited-range BT.709; MJPEG wants full range, and frame-threaded
+      // MJPEG init can fail on busy hosts — convert explicitly and encode single-threaded.
+      const args = ["-v", "error", "-y", "-ss", t.toFixed(3), "-i", videoPath, "-frames:v", "1", "-vf", `scale=${width}:-2:out_range=full,format=yuvj420p`, "-threads", "1", "-q:v", "5", outPath];
+      try {
+        execFileSync(ffmpeg, args, { stdio: "pipe" });
+      } catch {
+        execFileSync(ffmpeg, args, { stdio: "pipe" });
+      }
+    },
+    async tileFrames(framePaths, outPath, cols, tileWidth) {
+      const dir = mkdtempSync(join(tmpdir(), "aura3d-sheet-"));
+      try {
+        framePaths.forEach((p, i) => copyFileSync(p, join(dir, `s${String(i).padStart(3, "0")}.jpg`)));
+        const rows = Math.ceil(framePaths.length / cols);
+        execFileSync(ffmpeg, ["-v", "error", "-y", "-start_number", "0", "-i", join(dir, "s%03d.jpg"), "-vf", `scale=${tileWidth}:-2,tile=${cols}x${rows}:padding=4:color=0x202020`, "-frames:v", "1", "-threads", "1", "-q:v", "4", outPath], { stdio: "pipe" });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
     async extractAudio(videoPath, startSec, durationSec, outPath) {
       execFileSync(ffmpeg, ["-v", "error", "-y", "-ss", startSec.toFixed(3), "-t", durationSec.toFixed(3), "-i", videoPath, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "32k", outPath], { stdio: "pipe" });
@@ -553,6 +598,8 @@ export function createFfmpegMediaRunner(): ReviewMediaRunner {
 export interface ReviewMedia {
   readonly frames: readonly { readonly t: number; readonly base64: string }[];
   readonly audio: readonly { readonly window: readonly [number, number]; readonly base64: string }[];
+  /** Contact sheets (≤ REVIEW_MAX_IMAGES); when present they replace `frames` in the request. */
+  readonly sheets?: readonly { readonly times: readonly number[]; readonly cols: number; readonly base64: string }[];
 }
 
 type ContentPart =
@@ -597,10 +644,23 @@ export function buildReviewMessages(params: {
   readonly coldReport?: ReviewReport;
 }): ChatMessage[] {
   const parts: ContentPart[] = [];
-  parts.push({ type: "text", text: `Duration: ${r3(params.durationSec)} s. ${params.media.frames.length} frames follow in time order, each preceded by its timestamp.` });
-  for (const f of params.media.frames) {
-    parts.push({ type: "text", text: `t=${f.t.toFixed(2)}s` });
-    parts.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${f.base64}`, detail: "low" } });
+  const sheets = params.media.sheets ?? [];
+  if (sheets.length > 0) {
+    const total = sheets.reduce((a, sh) => a + sh.times.length, 0);
+    parts.push({
+      type: "text",
+      text: `Duration: ${r3(params.durationSec)} s. ${total} frames follow in time order, packed into ${sheets.length} contact sheets. Read each sheet left to right, top to bottom; the timestamps of its tiles are listed before it.`
+    });
+    sheets.forEach((sh, i) => {
+      parts.push({ type: "text", text: `sheet ${i + 1}/${sheets.length} (${sh.cols} columns), tile times: ${sh.times.map((t) => `${t.toFixed(2)}s`).join(", ")}` });
+      parts.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${sh.base64}`, detail: "high" } });
+    });
+  } else {
+    parts.push({ type: "text", text: `Duration: ${r3(params.durationSec)} s. ${params.media.frames.length} frames follow in time order, each preceded by its timestamp.` });
+    for (const f of params.media.frames) {
+      parts.push({ type: "text", text: `t=${f.t.toFixed(2)}s` });
+      parts.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${f.base64}`, detail: "low" } });
+    }
   }
   if (params.axes.includes("sound")) {
     for (const a of params.media.audio) {
@@ -668,7 +728,8 @@ async function postChat(params: {
       body: JSON.stringify({
         model: params.model,
         temperature: 0,
-        max_tokens: 4000,
+        // Reasoning models spend part of the budget thinking; 4k truncated Gemini replies mid-JSON.
+        max_tokens: 16000,
         messages: params.messages,
         response_format: { type: "json_schema", json_schema: { name: "aura3d_review", strict: true, schema: params.schema } }
       }),
@@ -841,6 +902,8 @@ export async function runReview(opts: RunReviewOptions = {}): Promise<RunReviewR
 
   const work = mkdtempSync(join(tmpdir(), "aura3d-review-"));
   const frames: { t: number; base64: string }[] = [];
+  const framePaths: string[] = [];
+  let sheets: { times: number[]; cols: number; base64: string }[] = [];
   let audio: { window: readonly [number, number]; base64: string }[] = [];
   try {
     for (let i = 0; i < plan.times.length; i += 1) {
@@ -852,6 +915,19 @@ export async function runReview(opts: RunReviewOptions = {}): Promise<RunReviewR
         continue;
       }
       frames.push({ t, base64: readFileSync(out).toString("base64") });
+      framePaths.push(out);
+    }
+    if (frames.length > REVIEW_MAX_IMAGES) {
+      if (media.tileFrames) {
+        for (const [si, group] of planContactSheets(frames.length).entries()) {
+          const out = join(work, `sheet${si}.jpg`);
+          await media.tileFrames(group.map((k) => framePaths[k]!), out, REVIEW_SHEET_COLS, REVIEW_SHEET_TILE_WIDTH);
+          if (!existsSync(out) || statSync(out).size === 0) throw new Error(`contact sheet ${si + 1} could not be built`);
+          sheets.push({ times: group.map((k) => frames[k]!.t), cols: REVIEW_SHEET_COLS, base64: readFileSync(out).toString("base64") });
+        }
+      } else {
+        gaps.push(`picture: ${frames.length} frames exceed Prism's ${REVIEW_MAX_IMAGES}-image limit and the media runner cannot tile them; the model sees only the last ${REVIEW_MAX_IMAGES}`);
+      }
     }
     for (let i = 0; i < audioWindows.length; i += 1) {
       const w = audioWindows[i]!;
@@ -876,7 +952,7 @@ export async function runReview(opts: RunReviewOptions = {}): Promise<RunReviewR
         {
           route: "prism/review",
           purpose: `review ${pass}${hook ? " hook" : ""} ${fileSha256.slice(0, 12)}${label}`,
-          estimateUsd: estimateChatUsd({ model, inputChars: textChars, outputTokens: 2500, extraInputTokens: frames.length * TOKENS_PER_REVIEW_FRAME + Math.ceil(audioSec * TOKENS_PER_AUDIO_SEC) }),
+          estimateUsd: estimateChatUsd({ model, inputChars: textChars, outputTokens: 2500, extraInputTokens: (sheets.length > 0 ? sheets.length * 4 : frames.length) * TOKENS_PER_REVIEW_FRAME + Math.ceil(audioSec * TOKENS_PER_AUDIO_SEC) }),
           units: { frames: frames.length, audioSec: r3(audioSec) }
         },
         async () => {
@@ -895,14 +971,14 @@ export async function runReview(opts: RunReviewOptions = {}): Promise<RunReviewR
   };
 
   let axes: ReviewAxis[] = REVIEW_AXES.filter((a) => a !== "sound" || sendAudio);
-  let messages = buildReviewMessages({ pass, axes, durationSec, media: { frames, audio }, hook, brief, coldReport });
+  let messages = buildReviewMessages({ pass, axes, durationSec, media: { frames, audio, ...(sheets.length > 0 ? { sheets } : {}) }, hook, brief, coldReport });
   let resp = await call(messages, axes, "", audio.reduce((a, w) => a + (w.window[1] - w.window[0]), 0));
   if (!resp.ok && sendAudio && resp.status >= 400 && resp.status < 500 && AUDIO_REJECT_RE.test(resp.body)) {
     gaps.push(`sound: the Prism gateway rejected audio input (HTTP ${resp.status}); sound verdict absent, so the film cannot be approved`);
     sendAudio = false;
     audio = [];
     axes = axes.filter((a) => a !== "sound");
-    messages = buildReviewMessages({ pass, axes, durationSec, media: { frames, audio }, hook, brief, coldReport });
+    messages = buildReviewMessages({ pass, axes, durationSec, media: { frames, audio, ...(sheets.length > 0 ? { sheets } : {}) }, hook, brief, coldReport });
     resp = await call(messages, axes, " (no audio)", 0);
   }
   if (!resp.ok) throw new PrismUnavailableError(`Kiro Prism review failed (HTTP ${resp.status}): ${resp.body}; no review was written`);
@@ -942,7 +1018,7 @@ export async function runReview(opts: RunReviewOptions = {}): Promise<RunReviewR
     reviewedAt: now().toISOString(),
     hook,
     reviewer: { model, route: "prism", pass, label: pass === "informed" ? "informed (brief + cold report shown)" : "cold (media + duration only)" },
-    coverage: { framesSampled: frames.length, cadenceFps: plan.cadenceFps, audioWindowsSec: audio.map((a) => a.window), gaps },
+    coverage: { framesSampled: frames.length, ...(sheets.length > 0 ? { contactSheets: sheets.length } : {}), cadenceFps: plan.cadenceFps, audioWindowsSec: audio.map((a) => a.window), gaps },
     applicableAxes,
     firstWord: parsed.firstWord,
     firstImpression: pass === "cold" ? parsed.firstImpression : (coldReport?.firstImpression ?? ""),

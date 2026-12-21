@@ -302,7 +302,9 @@ pnpm scene audio-sync --fit-slots [--allow-over-budget]
 ```
 
 - `review` hashes the MP4, extracts frames around every shot boundary plus audio windows, and asks
-  a Prism model for per-axis verdicts and timestamped objections. The cold pass sees only the
+  a Prism model (default `gemini-4-neon`, which hears the audio; override with `--model` or
+  `PRISM_REVIEW_MODEL`) for per-axis verdicts and timestamped objections. Prism forwards at most
+  8 images per request, so the frames are packed into 8 timestamped contact sheets. The cold pass sees only the
   media; the informed pass adds the brief and the cold report. Reports land in
   `dist/episodes/review/<sha256>.json`, and `review-markers.json` shows the objections as markers
   in Remotion Studio (never in renders). `publish --privacy public` (and scheduled uploads)
