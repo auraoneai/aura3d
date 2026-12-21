@@ -47,6 +47,27 @@ export function outlineTargetKeys(targets: readonly string[], nodes: Iterable<un
   return [...keys];
 }
 
+const groupResolvedOutlines = new WeakMap<object, { readonly key: string; readonly node: object }>();
+
+/**
+ * The root nodes with every outline target that names a group replaced by the nodes inside it. The app flattens groups
+ * away before the frame is compiled, so the names have to be resolved while the tree is still there. A node keeps its
+ * identity unless its targets change.
+ */
+export function resolveOutlineGroupTargets<T extends object>(roots: readonly T[]): readonly T[] {
+  let out: T[] | undefined;
+  roots.forEach((node, index) => {
+    const targets = (node as { effect?: unknown }).effect === "outline" ? outlineTargetsOfNode(node as unknown as AuraEffectNode) : undefined;
+    if (!targets?.length) return;
+    const keys = outlineTargetKeys(targets, roots), key = JSON.stringify(keys);
+    if (key === JSON.stringify(targets)) return;
+    let resolved = groupResolvedOutlines.get(node);
+    if (resolved?.key !== key) groupResolvedOutlines.set(node, resolved = { key, node: { ...node, targets: keys } });
+    (out ??= roots.slice())[index] = resolved.node as T;
+  });
+  return out ?? roots;
+}
+
 /**
  * Spread into the compiled outline options (`createProductionRuntimePostprocess`): `{ targets }` when the node names
  * targets (an empty list inks nothing), `{}` otherwise so an outline without targets compiles exactly as before.

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createAuraApp, environments, primitives, scene, world } from "@aura3d/engine";
 import "../../../packages/engine/src/lanes/prd10";
 import { flattenSceneNodes } from "../../../packages/engine/src/agent-api/sceneMathCore";
+import { noteSceneSunOwner } from "../../../packages/engine/src/agent-api/sceneMath.lookLowering";
 import { sunColorHex, worldSunId } from "../../../packages/engine/src/agent-api/world/sunLowering";
 import type { AuraLightNode } from "../../../packages/engine/src/agent-api/nodes/types";
 
@@ -24,7 +25,9 @@ describe("biome and time-of-day suns", () => {
 
   it("an environment-only biome adds no light; a time of day owns the sun next to a biome", () => {
     expect(suns(flattenSceneNodes(scene().add(environments.outdoor()).toJSON().nodes))).toHaveLength(0);
-    const both = suns(flattenSceneNodes(scene().add(world.biome("outdoor-day")).add(world.timeOfDay({ id: "tod-lowering", hour: 17, mode: "arc" })).toJSON().nodes));
+    const pair = scene().add(world.biome("outdoor-day")).add(world.timeOfDay({ id: "tod-lowering", hour: 17, mode: "arc" })).toJSON().nodes;
+    noteSceneSunOwner(pair);
+    const both = suns(pair.flatMap((node) => flattenSceneNodes([node]))); // the app flattens root by root
     expect(both.map((light) => light.name)).toEqual([worldSunId("tod-lowering")]);
     const night = suns(flattenSceneNodes(scene().add(world.timeOfDay({ id: "tod-night", hour: 0, mode: "arc" })).toJSON().nodes));
     expect(night).toHaveLength(0);

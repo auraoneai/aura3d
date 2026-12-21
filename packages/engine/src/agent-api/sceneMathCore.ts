@@ -429,10 +429,10 @@ export { setLookLowering } from "./sceneMath.lookLowering.js";
  * a world `scatter` (lane 10, `instances.model` per asset), or a `biome` / `time-of-day` (lane 10, its sun). Returns `undefined` for every other node, for an
  * already-lowered node and when the owning lane has not installed its lowering.
  */
-export function lowerLookNode(node: AuraSceneNode, siblings: readonly AuraSceneNode[] = []): readonly AuraSceneNode[] | undefined {
+export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
   const kind = (node as { kind?: string }).kind;
   if (kind === "biome" || kind === "time-of-day") {
-    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node, siblings);
+    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node);
   }
   if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
   return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
@@ -501,7 +501,7 @@ export function flattenSceneNodesInternal(
   ): readonly SceneFlattenVisit[] => {
     const visits: SceneFlattenVisit[] = [];
     for (const node of entries) {
-      const lowered = lowerLookNode(node, entries);
+      const lowered = lowerLookNode(node);
       if (lowered !== undefined) {
         flattened.push(markLookNodeLowered(node));
         const children = visit(lowered, parent, ancestors, false);

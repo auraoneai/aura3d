@@ -5,6 +5,7 @@
 import { lights } from "../nodes/lights.js";
 import type { AuraDirectionalShadowOptions } from "../../contracts/lighting.js";
 import type { AuraSceneNode } from "../nodes/types.js";
+import { biomeSunIsClockOwned } from "../sceneMath.lookLowering.js";
 import { timeOfDayLastFrame } from "../../production-runtime/world/TimeOfDayRuntime.js";
 import { applyBiomeOverrides, describeBiome, type AuraBiomeNode, type AuraBiomeRigDetail, type AuraTimeOfDayNode } from "./biomes.js";
 import { rigAtHour } from "./timeOfDay.js";
@@ -49,12 +50,12 @@ const isTimeOfDay = (node: AuraSceneNode): boolean => (node as { readonly kind?:
  * §7.1.2: a `scope: "environment"` biome (`environments.outdoor/room/space/underwater`) lights through its environment
  * only, and next to a time of day the biome leaves the sun to it.
  */
-export function lowerSunNode(raw: AuraSceneNode, siblings: readonly AuraSceneNode[]): readonly AuraSceneNode[] | undefined {
+export function lowerSunNode(raw: AuraSceneNode): readonly AuraSceneNode[] | undefined {
   if (isTimeOfDay(raw)) {
     const node = raw as unknown as AuraTimeOfDayNode;
     return sunNode(node.id, rigAtHour(node.options, timeOfDayLastFrame(node.id)?.hour ?? node.options.hour));
   }
   const node = raw as unknown as AuraBiomeNode;
-  if ((node.scope ?? "all") !== "all" || siblings.some(isTimeOfDay)) return [];
+  if ((node.scope ?? "all") !== "all" || biomeSunIsClockOwned(raw)) return [];
   return sunNode(node.id, applyBiomeOverrides(describeBiome(node.biome), node.overrides));
 }

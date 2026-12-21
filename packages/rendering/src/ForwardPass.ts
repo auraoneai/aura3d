@@ -2745,7 +2745,6 @@ export class ForwardPass extends BaseRenderPass {
       if (preflight) return this.reportPendingProgramDraw(item, baseMaterial);
       if (this.options.weightedTransparency) throw new RenderDeviceError("The weighted transparency program is not ready", "WEIGHTED_TRANSPARENCY_PROGRAM_UNAVAILABLE");
       if (this.options.nativeDepthCoverage) throw new RenderDeviceError("The native depth-coverage program is not ready", "NATIVE_DOF_COVERAGE_PROGRAM_UNAVAILABLE");
-      if (advancedLighting) throw new RenderDeviceError("The generated advanced-lighting program is not ready", "ADVANCED_LIGHTING_PROGRAM_PENDING", {});
       if (projected?.active) this.projectedSpotUnsupported("shader-pending", "The projected-spot program is not ready; this draw was skipped.");
       if (selective?.enabled) invalidateSelectiveBloomFrame(selective, "program-pending");
       if (!combined) this.reportPendingProgramDraw(item, baseMaterial);

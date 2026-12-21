@@ -421,7 +421,8 @@ const motionBlurObject: TemporalCase = {
     const sharpFrame = sharp.frame; sharp.app.dispose();
     const blurred = await run(true);
     try {
-      const wheelRing: Region = { x0: 0.42, y0: 0.18, x1: 0.58, y1: 0.36 };
+      // The wheel's face: centre (0.5, 0.46), radius about 0.2 of the frame height.
+      const wheelRing: Region = { x0: 0.42, y0: 0.3, x1: 0.58, y1: 0.62 };
       const backdropStrip: Region = { x0: 0.05, y0: 0.15, x1: 0.2, y1: 0.85 };
       const gSharp = sharpness(sharpFrame, wheelRing), gBlur = sharpness(blurred.frame, wheelRing);
       const bSharp = sharpness(sharpFrame, backdropStrip), bBlur = sharpness(blurred.frame, backdropStrip);

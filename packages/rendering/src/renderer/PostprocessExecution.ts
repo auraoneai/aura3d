@@ -1323,7 +1323,11 @@ export class RendererPostprocessPipeline {
     // Without the deferred module bag the seam runs the fused present only:
     // no v2 stage (and no C-13 custom pass) executes this frame.
     const outcome = v2Modules ? "v2" : "v2-modules-loading";
-    const descriptors = passes.map((pass) => ({
+    // The temporal surfaces of this route belong to the v2 stages: upscaling TAA keeps output-sized history that the
+    // fused present cannot bind. A frame that beats the import skips its temporal passes instead of failing.
+    const temporalBound = (pass: { readonly name: string; readonly options: unknown }): boolean =>
+      (pass.name === "taa" || pass.name === "motion-blur") && Boolean((pass.options as { readonly temporal?: unknown } | undefined)?.temporal);
+    const descriptors = (v2Modules ? passes : passes.filter((pass) => !temporalBound(pass))).map((pass) => ({
       name: pass.name,
       options: pass.options as Readonly<Record<string, unknown>>
     })) as readonly LdrPostprocessPassDescriptor[];
