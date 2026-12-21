@@ -458,21 +458,7 @@ export function rayTracedSampleCount(config: Pick<RayTracedSunShadowConfig, "sam
   return tier === "ultra" ? 4 : tier === "high" ? 2 : 1;
 }
 
-const activeDevices = new WeakMap<object, boolean>();
-
-/** Recorded by the contact-shadow contributor after each shading-phase attempt. */
-export function recordRayTracedSunShadows(device: object, publishedWithReplace: boolean): void {
-  activeDevices.set(device, publishedWithReplace);
-}
-
-/**
- * True when the last frame on `device` published a traced sun-visibility mask whose config had
- * `replaceShadowMap: true`. The shadow bridge reads it to skip the sun's shadow map; any frame that does not publish a
- * traced mask (degraded, failed, node removed) sets it back to false, so the map returns on the next frame.
- */
-export function rayTracedSunShadowsActive(device: RenderDevice): boolean {
-  return activeDevices.get(device) === true;
-}
+export { rayTracedSunShadowsActive, recordRayTracedSunShadows } from "./rayTracedActive";
 
 const warned = new Set<string>();
 /** One console warning per distinct exclusion set. */

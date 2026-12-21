@@ -65,6 +65,8 @@ export interface Prd02ShadowDiagnostics {
     readonly cascadeFrame?: ReturnType<typeof cascadeSnapshot>;
     /** Sun row only (SI-5): cascade indices allocated but not redrawn because no receiver can select them (PRD-2 WP-7). */
     readonly skippedCascades?: readonly number[];
+    /** Sun row only, `shadows.vsm`: per-level page counts (needed / kept from earlier frames / redrawn this frame). */
+    readonly virtualShadowMap?: ReturnType<Prd02ShadowSystem["diagnostics"]>["virtualShadowMap"];
   }[];
   readonly droppedFeatures: readonly string[];
 }
@@ -113,7 +115,8 @@ export function prd02ShadowSystemDiagnostics(
         resolvedCascadeCount: diag.cascadeCount,
         cascadeReductionReason: diag.cascadeCount === 0 ? "no-sun" : config.cascadeReductionReason,
         get cascadeFrame() { return snapshot ??= cascadeSnapshot(fits); },
-        skippedCascades: [...diag.skippedCascades]
+        skippedCascades: [...diag.skippedCascades],
+        ...(diag.virtualShadowMap ? { virtualShadowMap: diag.virtualShadowMap } : {})
       },
       ...[...new Set(diag.tileDraws.map(tile => tile.lightIndex))].map((index, i) => {
         const light = localLights.get(system)?.[index];

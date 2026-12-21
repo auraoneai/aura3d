@@ -97,6 +97,8 @@ export interface ShadowSystemConfigInput {
    * distance-split cascades. `cascades` is then the number of clipmap levels (at most four). Ignored with `fit`.
    */
   readonly vsm?: import("../contracts/shadows").VirtualShadowClipmapConfig;
+  /** `shadows.atlas`: local atlas edge and default tile size (`maxTileSize`). Unset keeps a 1024 atlas of 256 px tiles. */
+  readonly atlas?: import("../contracts/shadows").LocalShadowAtlasConfig;
 }
 
 export interface ShadowSystemSun {
@@ -352,7 +354,7 @@ export class Prd02ShadowSystem {
     const localRequests = (frame.localLights ?? []).map((light) => ({
       lightIndex: light.shadowIndex,
       kind: light.kind,
-      size: light.size ?? 256,
+      size: light.size ?? this.config.atlas?.maxTileSize ?? 256,
       position: light.position,
       direction: light.direction,
       range: light.range,
@@ -371,9 +373,9 @@ export class Prd02ShadowSystem {
           near: light.near,
           far: light.far,
           focus: light.focus
-        })), { atlasSize: ATLAS_SIZE, maxAtlasSize: Math.min(MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? Infinity), maxSlots: MAX_LOCAL_TILES })
+        })), { atlasSize: this.atlasEdge(), maxAtlasSize: Math.min(MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? Infinity), maxSlots: MAX_LOCAL_TILES })
       : null;
-    const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, ATLAS_SIZE).tiles;
+    const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, this.atlasEdge()).tiles;
     this.lastTiles = blockPlan ? [...blockPlan.tiles] : plannedTiles.slice(0, MAX_LOCAL_TILES);
     for (const light of frame.localLights ?? []) {
       if (light.kind !== "point") continue;
@@ -381,7 +383,7 @@ export class Prd02ShadowSystem {
       this.pointUniforms.set(light.shadowIndex, [...light.position, far]);
     }
     this.lastSlots = blockPlan ? [...blockPlan.slots] : null;
-    this.lastAtlasSize = blockPlan ? blockPlan.atlasSize : ATLAS_SIZE;
+    this.lastAtlasSize = blockPlan ? blockPlan.atlasSize : this.atlasEdge();
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
     this.lastDropped = [...vsmDropped];
     if (this.lastClipmap && this.lastClipmap.requestedLevels > this.lastClipmap.levels.length) {
@@ -545,6 +547,13 @@ export class Prd02ShadowSystem {
 
   get isPrecompiled(): boolean {
     return this.precompiled;
+  }
+
+  /** Local atlas edge: `shadows.atlas({ atlasSize })` clamped to the device limit, else 1024. */
+  private atlasEdge(): number {
+    const requested = this.config.atlas?.atlasSize;
+    if (requested === undefined || !Number.isFinite(requested) || requested < 64) return ATLAS_SIZE;
+    return Math.min(Math.floor(requested), MAX_LOCAL_BLOCK_ATLAS_SIZE, this.device.maxShadowAtlasSize ?? MAX_LOCAL_BLOCK_ATLAS_SIZE);
   }
 
   private fixedDirectionalDepthBatchSupported(): boolean {
@@ -983,7 +992,7 @@ export class Prd02ShadowSystem {
     for (const [i, tile] of (slots ? [] : this.lastTiles).entries()) {
       const atlas = tile.allocation;
       localShadowData.set(
-        [atlas.x / ATLAS_SIZE, atlas.y / ATLAS_SIZE, atlas.width / ATLAS_SIZE, atlas.height / ATLAS_SIZE],
+        [atlas.x / this.lastAtlasSize, atlas.y / this.lastAtlasSize, atlas.width / this.lastAtlasSize, atlas.height / this.lastAtlasSize],
         i * 4
       );
       localShadowMatrices.set(tile.viewProjection, i * 16);

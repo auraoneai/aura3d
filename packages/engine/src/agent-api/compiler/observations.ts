@@ -392,7 +392,9 @@ export function createProductionRuntimeCollectedLights(
     const localShadowLights = perLightShadows ?? QUALITY_TIERS[tier].shadow.localShadowLights;
     // Rect area lights cast through the local atlas like spots (`rectShadowSettings`); two-sided rects cannot (they
     // throw TWO_SIDED_RECT_SHADOW_UNSUPPORTED when a shadow is requested).
-    const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }));
+    // An unrequested rect never takes a caster slot (it would steal the implicit sun's), as before rect shadows existed.
+    const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
+      .filter(({ descriptor }) => descriptor.kind !== "rect-area" || (descriptor.shadowRequested && descriptor.shadowDisabled !== true));
     const selection = resolveProductionShadowCasterSelection(shadowCandidates.map(({ descriptor }) => descriptor), localShadowLights);
     const casters = new Set(selection.indices.map((index) => shadowCandidates[index]!.index));
     if (selection.dropped.length > 0) {

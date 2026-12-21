@@ -40,6 +40,7 @@ import { QUALITY_TIERS } from "../contracts/quality";
 import type { RenderItem } from "../contracts/renderItem";
 import type { RenderSource } from "../contracts/renderSource";
 import { prd02SubFlagOff, readPrd02KillSwitches, SUB_FLAG_CSM } from "../passes/Prd02SubFlags";
+import { rayTracedSunShadowsActive } from "./rayTracedActive";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
@@ -94,6 +95,8 @@ interface Prd02ShadowsConfigLike {
   readonly contactHardening?: { readonly lightSize?: number; readonly defaulted?: boolean; readonly maxRadiusTexels?: number; readonly balanced?: boolean; readonly economy?: boolean };
   /** `shadows.vsm`: the sun renders as a virtual-shadow-map clipmap (`VirtualShadowClipmap.ts`). */
   readonly vsm?: ShadowSystemConfigInput["vsm"];
+  /** `shadows.atlas`: local atlas edge, tile sizes and budget. */
+  readonly atlas?: ShadowSystemConfigInput["atlas"];
 }
 
 interface ShadowOptionsLike {
@@ -165,6 +168,7 @@ export function prd02ShadowConfig(
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
     ...(fit ? { fit } : {}),
     ...(vsm ? { vsm } : {}),
+    ...(compiled?.atlas ? { atlas: compiled.atlas } : {}),
     // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
     ...(filter !== "hard" && filter !== "vsm" && compiled?.softness !== 0 && (filter === "pcss" || (compiled?.contactHardening?.lightSize ?? 0) > 0)
       ? { contactHardening: {
@@ -496,9 +500,13 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const concrete = input.camera as (Camera & { near?: number; far?: number }) | undefined;
   const camera = concrete?.viewProjectionMatrix ? concrete : observed?.camera ?? input.frameCamera;
   if (!camera?.viewProjectionMatrix) return bail("no-camera");
-  const sun = prd02SunDirection(input.source);
+  // `shadows.rayTraced({ replaceShadowMap: true })`: the traced mask is the sun's whole visibility, so its map is not
+  // rendered while the trace publishes (one-frame lag: a frame that fails to trace brings the map back next frame).
+  const tracedSun = rayTracedSunShadowsActive(input.device)
+    && (shadowOptionsOf(input.source) as { prd02RayTraced?: { replaceShadowMap?: boolean } } | undefined)?.prd02RayTraced?.replaceShadowMap === true;
+  const sun = tracedSun ? null : prd02SunDirection(input.source);
   const localLights = prd02LocalShadowLights(input.source);
-  if (!sun && localLights.length === 0) return bail("no-sun");
+  if (!sun && localLights.length === 0) return bail(tracedSun ? "ray-traced-sun" : "no-sun");
   const tier = input.tier ?? QUALITY_TIERS.high;
   // Low tier: local casters keep their shadow on a cheaper tile instead of losing it.
   const lowTier = tier === QUALITY_TIERS.low || tier.shadow === QUALITY_TIERS.low.shadow;

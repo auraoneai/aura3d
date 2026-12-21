@@ -354,7 +354,7 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         shadowPriority: 1,
         // Rect / softbox lights cast through the local shadow atlas when `shadow` is set (observations.ts rectShadowSettings).
         shadowRequested,
-        shadowDisabled: !shadowRequested,
+        shadowDisabled,
         shadowOptions,
         authoredLight: node.light,
         authoredWidth: node.width ?? 1,
