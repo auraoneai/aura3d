@@ -1531,8 +1531,15 @@ export class Renderer {
   }
   private capture?: FrameCapture;
 
-  /** Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified. */
-  requestFrameCapture(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
+  /**
+   * Capture the next full-size HDR view. Zero denotes uncovered pixels unless $background is specified.
+   *
+   * `objectIds` maps runtime ids to the values written into the capture's `ids` attachment. Omit it, or pass an empty
+   * map, to read only the linear radiance: any scene works, whether or not its items have runtime ids. With entries, every
+   * item that has a runtime id must be listed (`FRAME_CAPTURE_UNKNOWN_OBJECT` otherwise); items without one draw as
+   * occluders with ID 0 and are counted in the result's `unidentified`.
+   */
+  requestFrameCapture(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
     this.assertAlive();
     if (this.renderingAuthoredPass) throw new Error("FRAME_CAPTURE_BUSY");
     (this.capture ??= new FrameCapture(this.device)).request(frame, objectIds, options);
@@ -1547,14 +1554,14 @@ export class Renderer {
 
   cancelFrameCapture(): void { this.capture?.cancel(); }
 
-  private resolveFrameCapture(scene: RenderTarget | undefined, options: ForwardPassOptions, unsupported: boolean): void {
+  private resolveFrameCapture(scene: RenderTarget | undefined, options: ForwardPassOptions, unsupported: boolean, replayable: boolean): void {
     if (unsupported || this.renderingViews || this.activeRasterViewport) throw new Error("FRAME_CAPTURE_VIEW");
     this.capture!.resolve(scene, this.width, this.height, options.items, items => {
       const pass = new ForwardPass({ ...options, items, disableCombinedDraw: true, outputColorSpace: "linear",
         shaderLibrary: this.shaderLibrary, qualityTier: this.liveQualityTier()?.settings,
         onPendingProgramDraw: () => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); } });
       withRendererQrFlags(this.device, () => pass.execute({ device: this.device, width: this.width, height: this.height }));
-    });
+    }, replayable);
   }
 
   private benchmarkMaskArmed = false;
@@ -6576,7 +6583,7 @@ export class Renderer {
         items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
         timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
-      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Boolean(explicitRenderTarget), !(nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);
@@ -7640,7 +7647,7 @@ export class Renderer {
         items, sorting, cameraPosition, cameraViewMatrix: forwardCamera.view, cameraViewProjectionMatrix: rasterViewProjection,
         auraFrameCamera: rasterProjection ? { projectionMatrix: rasterProjection } : undefined,
         timeSeconds: frameHooks.timeSeconds, frameContext: frameHooks.frameContext(items)
-      }, Boolean(explicitRenderTarget || nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
+      }, Boolean(explicitRenderTarget), !(nativeDofFrame || ssaa || gaussianSplats.length || scalarVolumes.length || frameHooks.hasExtraSceneGeometry())) : undefined;
       if (!holdOutput && nativeDofFrame) {
         assertNativeDofCurrent!();
         this.device.sealNativeDepthOfFieldFrame!(nativeDofFrame);

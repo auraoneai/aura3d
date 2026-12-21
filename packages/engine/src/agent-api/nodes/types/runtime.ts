@@ -558,12 +558,18 @@ export interface AuraReadinessOptions {
 
 export interface AuraApp {
   /**
-   * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-   * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-   * Use "$background" to identify uncovered pixels (default zero).
+   * Arm the next main view before step/stepAsync.
+   *
+   * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+   * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+   *
+   * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+   * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+   * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+   * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
    * The same opaque frame object must be passed to getFrameCapture after submission.
    */
-  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   /**
    * Borrow same-frame native attachments for a device probe without drawing again.
    * Pass `{ includeLabels: true }` to also receive the label overlay for that frame, and `{ tonemapped: true }` for the
@@ -1145,7 +1151,7 @@ type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspe
   ReturnType<typeof import("../../inspectFrame.js").inspectFrame>;
 
 export interface WebGLRenderController {
-  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
   /** The presented, display-referred image copied in the task that resolved the capture. */
   getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;
@@ -1297,7 +1303,7 @@ export interface ProductionRuntimeLightDescriptor {
 export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 
 export interface WebGLSceneRenderer {
-  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
   /** The presented, display-referred image copied in the task that resolved the capture. */
   getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;

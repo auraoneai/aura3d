@@ -136,6 +136,33 @@ describe("Native renderer frame capture", () => {
     capture.cancel();
   });
 
+  it("reads radiance from frames whose geometry cannot be replayed, but refuses ids or normals for them", () => {
+    const { capture, scene } = fixture();
+    const attempt = (map: Map<string, number> | undefined, options?: { includeNormals?: boolean }) => {
+      const token = {};
+      capture.request(token, map, options);
+      capture.begin();
+      try { capture.resolve(scene, 91, 47, [item], () => {}, false); } catch (error) { capture.finish(false); throw error; }
+      capture.finish(true);
+      return capture.get(token);
+    };
+    expect(attempt(undefined).radiance).toBeDefined();
+    expect(() => attempt(ids)).toThrow("FRAME_CAPTURE_VIEW");
+    expect(() => attempt(undefined, { includeNormals: true })).toThrow("FRAME_CAPTURE_VIEW");
+    capture.cancel();
+  });
+
+  it("does not take a pending program or a device failure for an unsupported anonymous surface", () => {
+    const { capture, scene } = fixture();
+    capture.request({}, new Map([["$background", 1]]));
+    capture.begin();
+    const draw = vi.fn(() => { throw new Error("FRAME_CAPTURE_PROGRAM_PENDING"); });
+    expect(() => capture.resolve(scene, 91, 47, [{ label: "rock" } as RenderItem], draw)).toThrow("PROGRAM_PENDING");
+    expect(draw).toHaveBeenCalledOnce();
+    capture.finish(false);
+    capture.cancel();
+  });
+
   it("rejects incomplete or wrong-size frames and restores the scene target after draw failure", () => {
     const { capture, device, scene, gpu } = fixture();
     const token = {};

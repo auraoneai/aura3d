@@ -68,7 +68,7 @@ export async function recordingWebGpu() {
     destroy() {}
   } as unknown as WebGPUDeviceLike;
   const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native }, device: native });
-  return { device, modules, submissions };
+  return { device, native, modules, submissions };
 }
 
 export const nagaAvailable = spawnSync("naga", ["--version"]).status === 0;

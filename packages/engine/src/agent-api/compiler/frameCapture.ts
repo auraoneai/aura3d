@@ -3,12 +3,18 @@ import type { Renderer } from "@aura3d/rendering";
 /** Native attachments are borrowed only until the next submission, resize, loss or disposal. */
 export interface MountedFrameCapture {
   /**
-   * Arm the next main view before step/stepAsync. Keys are runtime IDs or
-   * "runtimeId#material:Name" for imported material overrides. Zero marks occluders.
-   * Use "$background" to identify uncovered pixels (default zero).
+   * Arm the next main view before step/stepAsync.
+   *
+   * Without `objectIds` (or with an empty map) the capture is the linear HDR radiance alone. That works for every scene
+   * the renderer draws through its HDR target, whether or not its nodes have runtime ids, and `ids` is all zero.
+   *
+   * With entries, keys are runtime IDs or "runtimeId#material:Name" for imported material overrides, and every
+   * drawn node that has a runtime id must be listed. Zero marks occluders. Use "$background" to identify uncovered
+   * pixels (default zero). Nodes without a runtime id are occluders too (ID 0); the capture's `unidentified` counts
+   * them, including those the ID pass cannot draw (blended or custom-shader surfaces), which `ids` sees through.
    * The same opaque frame object must be passed to getFrameCapture after submission.
    */
-  requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
+  requestFrameCapture?(frame: object, objectIds?: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   /** Borrow same-frame native attachments for a device probe without drawing again. */
   getFrameCapture?(frame: object): ReturnType<Renderer["getFrameCapture"]>;
   /** The presented (display-referred) image of the captured frame, copied in the submitting task. */
@@ -68,11 +74,10 @@ export class FrameCaptureSession {
     private readonly createCanvas: (width: number, height: number) => CaptureDisplayCanvas = createDisplayCanvas
   ) {}
 
-  request(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void {
+  request(frame: object, objectIds: ReadonlyMap<string, number> = new Map(), options?: { readonly includeNormals?: boolean }): void {
     if (!frame || typeof frame !== "object") throw new TypeError("Frame capture requires a frame object");
     if (this.pending) throw new Error("Frame capture already pending");
     const ids = new Map(objectIds);
-    if (!ids.size) throw new Error("Frame capture requires object IDs");
     for (const [key, id] of ids) {
       if (typeof key !== "string" || !key.trim() || !Number.isInteger(id) || id < 0 || id > 0xffffffff) {
         throw new TypeError("Frame capture requires named uint32 object IDs");
