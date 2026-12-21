@@ -323,7 +323,7 @@ describe("KHR_materials_iridescence", () => {
         norm[c]! += weight[c]!;
       }
     }
-    return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1)) as unknown as K.V3;
+    return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1));
   }
   const films: [number, number, number, K.V3][] = [
     [1.3, 1, 400, [0.04, 0.04, 0.04]], [1.3, 0.6, 400, [0.04, 0.04, 0.04]], [1.5, 0.3, 250, [0.04, 0.04, 0.04]] /* film = substrate: no interference, bare interface */,
@@ -377,30 +377,42 @@ describe("KHR_materials_iridescence", () => {
 });
 
 describe("KHR_materials_diffuse_roughness", () => {
-  it("GLSL and WGSL rough diffuse equal qualitative Oren-Nayar with sigma = roughness * pi / 2 (clamped to [0, 1])", () => {
+  // The shader returns F with BRDF = rho * F / pi, so the reference BRDF is compared as pi * f_EON / rho.
+  const albedos = [[0.8, 0.8, 0.8], [0.9, 0.4, 0.1], [0.05, 0.5, 1]] as const;
+  it("GLSL and WGSL rough diffuse equal the draft's energy-preserving Oren-Nayar (EON) per channel", () => {
     const { glsl } = modules();
     const wgsl = shaderModule(PHYSICAL_LIGHTING_WGSL, { lang: "wgsl", f32: true });
-    for (const { l, v, label } of directions) for (const r of [0, 0.3, 0.7, 1]) {
-      const expected = Math.min(Math.max(K.orenNayarQualitative(N, v, l, (r * Math.PI) / 2), 0), 1);
-      expectClose([glsl.call("a3dRoughDiffuse", v3(N), v3(v), v3(l), r, 0) as number], expected, `glsl ${label} r${r}`);
-      expectClose([wgsl.call("a3dPhysicalRoughDiffuse", v3(N), v3(v), v3(l), r, 0) as number], expected, `wgsl ${label} r${r}`);
+    let points = 0;
+    for (const { l, v, label } of directions) for (const r of [0.15, 0.5, 0.85, 1]) for (const rho of albedos) {
+      if (K.dot(N, l) <= 0.02 || K.dot(N, v) <= 0.02) continue;
+      const expected = rho.map((channel) => (Math.PI * K.energyPreservingOrenNayar(channel, r, N, v, l)) / channel);
+      expectClose(glsl.call("a3dRoughDiffuse", v3(N), v3(v), v3(l), r, 0, v3(rho)) as never, expected, `glsl ${label} r${r} rho${rho}`);
+      expectClose(wgsl.call("a3dPhysicalRoughDiffuse", v3(N), v3(v), v3(l), r, 0, v3(rho)) as never, expected, `wgsl ${label} r${r} rho${rho}`);
+      points += 1;
     }
+    expect(points).toBeGreaterThanOrEqual(30);
   });
 
-  it("documents the distance to the draft's energy-preserving Oren-Nayar (EON) at sample points", () => {
+  it("is exactly Lambert at roughness 0 and conserves energy for a white surface", () => {
     const { glsl } = modules();
-    let worst = 0;
     for (const { l, v } of directions) {
-      const nl = K.dot(N, l), nv = K.dot(N, v);
-      if (nl < 0.05 || nv < 0.05) continue;
-      const aura = (glsl.call("a3dRoughDiffuse", v3(N), v3(v), v3(l), 0.5, 0) as number) / Math.PI;
-      const eon = K.energyPreservingOrenNayar(1, 0.5, N, v, l);
-      worst = Math.max(worst, Math.abs(aura - eon) / eon);
+      expect(components(glsl.call("a3dRoughDiffuse", v3(N), v3(v), v3(l), 0, 0, v3([0.5, 0.5, 0.5])) as never)).toEqual([1, 1, 1]);
     }
-    // The models agree at roughness 0 (both Lambert) and differ by this much at 0.5: a model choice, reported.
-    expect(K.energyPreservingOrenNayar(1, 0, N, K.direction(30, 0), K.direction(50, 90))).toBeCloseTo(1 / Math.PI, 6);
-    expect(worst).toBeGreaterThan(0);
-    console.info(`diffuse roughness 0.5: max relative difference Aura qualitative ON vs EON = ${(worst * 100).toFixed(1)}%`);
+    // Directional albedo of rho = 1 at r = 1: integral of f cos over the hemisphere stays within 2% of 1 (EON's claim).
+    for (const mu of [0.2, 0.5, 0.9]) {
+      const view = K.direction(Math.acos(mu) * 180 / Math.PI, 0);
+      let sum = 0;
+      const steps = 96;
+      for (let i = 0; i < steps; i += 1) for (let j = 0; j < 2 * steps; j += 1) {
+        const cosTheta = (i + 0.5) / steps, phi = ((j + 0.5) / (2 * steps)) * 2 * Math.PI;
+        const sinTheta = Math.sqrt(1 - cosTheta * cosTheta);
+        const light: K.V3 = [sinTheta * Math.cos(phi), sinTheta * Math.sin(phi), cosTheta];
+        const f = components(glsl.call("a3dRoughDiffuse", v3(N), v3(view), v3(light), 1, 0, v3([1, 1, 1])) as never)[0]! / Math.PI;
+        sum += f * cosTheta;
+      }
+      const albedo = sum * (2 * Math.PI) / (steps * 2 * steps);
+      expect(Math.abs(albedo - 1), `albedo at mu ${mu}: ${albedo}`).toBeLessThan(0.02);
+    }
   });
 });
 
@@ -459,7 +471,7 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
       const nv = Math.min(Math.max(K.dot(N, v), 0), 1);
       // Split-sum env response from Aura's own DFG table (the production data, sampled on the CPU).
       const dfgA = (m.call("a3dDFG", coatRoughness, nv) as { c: number[] }).c;
-      const envResponse = env.map((e) => e * Math.min(Math.max(0.04 * dfgA[0]! + dfgA[1]!, 0), 1)) as unknown as K.V3;
+      const envResponse = env.map((e) => e * Math.min(Math.max(0.04 * dfgA[0]! + dfgA[1]!, 0), 1));
       const expected = K.clearcoatLayer(base, coat, N, v, fCoat, envResponse);
       // A fresh module per case: the lobe state is a global that a real fragment initializes once.
       const fresh = harnessModule();
@@ -491,7 +503,7 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
       const f0 = K.f0FromIor(1.5);
       const f = K.fresnelSchlick([f0, f0, f0], 1, K.dot(v, h));
       const film = spectral(nv);
-      const mixed = [0, 1, 2].map((i) => f[i]! * (1 - strength) + film[i]! * strength) as unknown as K.V3;
+      const mixed = [0, 1, 2].map((i) => f[i]! * (1 - strength) + film[i]! * strength);
       const expected = K.scale(K.mul(radiance, mixed), nl * K.dGgx(alpha, K.dot(N, h)) * K.vSmithGgxCorrelated(alpha, nl, nv));
       expectClose(m.call("harnessIridescence", v3(l), v3(v), v3(N), v3(radiance), strength, 380), expected, `${label} s${strength}`, 2 ** -10, 2 ** -16);
     }
@@ -502,7 +514,7 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
         const [refl] = evalIridescence({ cosThetaIncident: Math.max(cosine, 1e-4), filmThicknessNm: 380, samples: [{ wavelengthNm: lambda, incidentIor: 1, filmIor: 1.3, substrateIor: 1.5 }] });
         for (let c = 0; c < 3; c++) { total[c]! += w[c]! * refl!; norm[c]! += w[c]!; }
       }
-      return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1)) as unknown as K.V3;
+      return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1));
     }
   });
 });

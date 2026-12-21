@@ -87,28 +87,36 @@ vec2 a3dDFG(float roughness, float nDotV) {
   return clamp(texture(u_dfgLut, vec2(saturate(roughness), saturate(nDotV))).rg, 0.0, 1.0);
 }
 
-// Conservative Oren–Nayar angular response. Clamping prevents the diffuse
-// layer from borrowing energy from its specular layer at grazing angles.
-float a3dRoughDiffuse(vec3 N, vec3 V, vec3 L, float roughness, float retroreflection) {
-  float nl = saturate(dot(N, L));
-  float nv = saturate(dot(N, V));
-  float sinL = sqrt(max(1.0 - nl * nl, 0.0));
-  float sinV = sqrt(max(1.0 - nv * nv, 0.0));
-  float tangentAlignment = 0.0;
-  if (sinL * sinV > EPSILON) {
-    tangentAlignment = max(dot(L - N * nl, V - N * nv) / (sinL * sinV), 0.0);
+// KHR_materials_diffuse_roughness: the energy-preserving Oren-Nayar (EON) model of Portsmouth, Kutz and Hill (JCGT
+// 2025), with roughness r = diffuseRoughness in [0, 1]. Returns, per channel, the factor F with BRDF = rho * F / pi:
+// the single-scatter Fujii Oren-Nayar lobe plus the multiple-scatter term that restores the energy it loses, whose colour
+// rho_ms / rho = rho * Eavg / (1 - rho * (1 - Eavg)) needs no division by rho. r = 0 is exactly Lambert (F = 1).
+// The retroreflection input keeps the light/view-aligned energy and removes the rest.
+float a3dEonEnergyFon(float mu, float r) {
+  float m = 1.0 - mu;
+  float gOverPi = m * (0.0571085289 + m * (0.491881867 + m * (-0.332181442 + m * 0.0714429953)));
+  return (1.0 + r * gOverPi) / (1.0 + (0.5 - 2.0 / (3.0 * PI)) * r);
+}
+vec3 a3dRoughDiffuse(vec3 N, vec3 V, vec3 L, float roughness, float retroreflection, vec3 rho) {
+  float r = saturate(roughness);
+  vec3 factor = vec3(1.0);
+  if (r > 0.0) {
+    float mi = saturate(dot(N, L));
+    float mo = saturate(dot(N, V));
+    float s = dot(L, V) - mi * mo;
+    float sOverT = s > 0.0 ? s / max(max(mi, mo), EPSILON) : s;
+    float af = 1.0 / (1.0 + (0.5 - 2.0 / (3.0 * PI)) * r);
+    float single = af * (1.0 + r * sOverT);
+    float average = af * (1.0 + (2.0 / 3.0 - 28.0 / (15.0 * PI)) * r);
+    vec3 albedo = saturate(rho);
+    vec3 multipleColor = albedo * average / max(vec3(1.0) - albedo * (1.0 - average), vec3(1e-7));
+    float multiple = max(1e-7, 1.0 - a3dEonEnergyFon(mo, r)) * max(1e-7, 1.0 - a3dEonEnergyFon(mi, r)) / max(1e-7, 1.0 - average);
+    factor = max(vec3(single) + multipleColor * multiple, vec3(0.0));
   }
-  float sigma = saturate(roughness) * (0.5 * PI);
-  float sigma2 = sigma * sigma;
-  float a = 1.0 - 0.5 * sigma2 / (sigma2 + 0.33);
-  float b = 0.45 * sigma2 / (sigma2 + 0.09);
-  float sinAlpha = max(sinL, sinV);
-  float tanBeta = min(sinL, sinV) / max(max(nl, nv), EPSILON);
-  float diffuse = clamp(a + b * tangentAlignment * sinAlpha * tanBeta, 0.0, 1.0);
   float retro = saturate(retroreflection);
   // Aligned L/V receives the original energy, other directions decrease.
   float alignment = pow(saturate(dot(L, V)), 8.0);
-  return diffuse * (1.0 - retro * (1.0 - alignment));
+  return factor * (1.0 - retro * (1.0 - alignment));
 }
 
 #ifdef DIFFUSE_BURLEY
@@ -153,7 +161,7 @@ void a3dDirectLight(vec3 L, vec3 radiance, vec3 V, vec3 N, PhysicalMaterial m, i
   vec3 viewFresnel = F_Schlick(m.specularColorBlended, m.specularF90, nv);
   vec3 lightFresnel = F_Schlick(m.specularColorBlended, m.specularF90, nl);
   vec3 available = vec3(1.0) - saturate(max(viewFresnel, lightFresnel));
-  float diffuse = a3dRoughDiffuse(N, V, L, m.diffuseRoughness, u_retroreflection);
+  vec3 diffuse = a3dRoughDiffuse(N, V, L, m.diffuseRoughness, u_retroreflection, m.diffuseContribution);
 #ifdef DIFFUSE_BURLEY
   diffuse *= a3dBurleyTerm(N, V, L, m.roughness);
 #endif

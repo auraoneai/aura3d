@@ -38,7 +38,7 @@ fn a3dPackedPhysicalDirect(
   let missingL = 1.0 - clamp(lightDfg.x + lightDfg.y, 0.0, 1.0);
   let meanFresnel = clamp(f0 + (vec3f(f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
   let incident = max(radiance, vec3f(0.0)) * nl;
-  result.diffuse = incident * diffuse * available * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection) / A3D_PHYSICAL_PI);
+  result.diffuse = incident * diffuse * available * (a3dPhysicalRoughDiffuse(n, v, l, material.diffuseRoughness, material.retroreflection, diffuse) / A3D_PHYSICAL_PI);
   result.specular = incident * (single + meanFresnel * (missingV * missingL / A3D_PHYSICAL_PI));
   return result;
 }
