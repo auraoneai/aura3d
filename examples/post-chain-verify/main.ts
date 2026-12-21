@@ -63,8 +63,9 @@ function checker(a: [number, number, number], b: [number, number, number], cells
 export function depthStage(): AuraSceneBuilder {
   return scene()
     .camera(camera.perspective({ position: [0, 1.6, 4.5], target: [0, 1, -4], fov: 50, near: 0.1, far: 120 }))
-    .add(lights.directional({ name: "key", position: [4, 8, 3], target: [0, 0, 0], intensity: 2.4, shadow: true }))
-    .add(lights.ambient({ name: "fill", intensity: 0.3 }))
+    .add(lights.directional({ name: "key", position: [4, 8, 3], target: [0, 0, 0], intensity: 1.2, shadow: true }))
+    // AO darkens indirect light only, so the crease is measurable only where the fill is a real share of the light.
+    .add(lights.ambient({ name: "fill", intensity: 1.4 }))
     .add(primitives.plane({ name: "floor", size: [40, 40], material: material.pbr({ texture: checker([200, 200, 200], [90, 90, 96]), roughness: 0.8 }) }))
     .add(primitives.box({ name: "near-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#ef4444" }) }).position(-1, 1, 2))
     .add(primitives.box({ name: "mid-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#22c55e" }) }).position(0.6, 1, -2))
