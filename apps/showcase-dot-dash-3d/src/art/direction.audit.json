@@ -230,6 +230,50 @@
         "practical": true
       },
       {
+        "node": "bio-power-pellet-0",
+        "practical": false
+      },
+      {
+        "node": "bio-power-pellet-1",
+        "practical": false
+      },
+      {
+        "node": "bio-power-pellet-2",
+        "practical": false
+      },
+      {
+        "node": "bio-power-pellet-3",
+        "practical": false
+      },
+      {
+        "node": "slime-sentry-aura-blitz",
+        "practical": false
+      },
+      {
+        "node": "slime-sentry-aura-sly",
+        "practical": false
+      },
+      {
+        "node": "slime-sentry-aura-flick",
+        "practical": false
+      },
+      {
+        "node": "slime-sentry-aura-dim",
+        "practical": false
+      },
+      {
+        "node": "bonus-gemstone",
+        "practical": false
+      },
+      {
+        "node": "marquee-gem-left",
+        "practical": false
+      },
+      {
+        "node": "marquee-gem-right",
+        "practical": false
+      },
+      {
         "node": "bonus-relic-cherry material 0",
         "practical": false
       },
@@ -373,6 +417,15 @@
       {
         "node": "shard-burst-5",
         "practical": false
+      },
+      {
+        "node": "dotdash-power-shockwave",
+        "practical": false
+      },
+      {
+        "node": "dotdash-stage-sign",
+        "emissiveIntensity": 0.85,
+        "practical": true
       }
     ],
     "drawCalls": 0
