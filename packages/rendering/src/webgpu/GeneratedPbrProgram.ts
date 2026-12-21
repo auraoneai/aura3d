@@ -1,4 +1,5 @@
 import { FRAME_STRUCT, logDepthWgsl, mapUvWgsl, encodeOutputWgsl } from "./GeneratedMaterial.wgsl";
+import { LOBE_PACK_EMULATION_WGSL, lobePackSampleWgsl, type LobePackSlot } from "../materials/LobeTexturePack";
 import { FORWARD_SHADOW_PCSS_WGSL } from "../shadows/GraphPcss";
 import { TEXTURE_MAPPING_WGSL } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
@@ -361,7 +362,7 @@ export function deformationUniforms(uniforms: ReadonlyMap<string, UniformValue>)
   };
 }
 
-function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; lobePacks: Partial<Record<LobeMapSlot, { readonly pack: number; readonly layer: number }>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
+function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; lobePacks: Partial<Record<LobeMapSlot, LobePackSlot>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
   const f = descriptor.features;
   if (!f || f.pass !== "forward" || f.lighting !== "lit") unsupported("pass", "anything except forward lit materials");
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
@@ -459,7 +460,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   /** Slot -> slot whose sampler it reads (same texture and sampler state); validated after every lobe is read. */
   const requestedShares = new Map<LobeMapSlot, LobeMapSlot>();
   /** Slots read from a lobe texture array (mapPacks). */
-  const lobePacks: Partial<Record<LobeMapSlot, { readonly pack: number; readonly layer: number }>> = {};
+  const lobePacks: Partial<Record<LobeMapSlot, LobePackSlot>> = {};
   for (const extension of descriptor.activeExtensions) {
     const lobe = canonicalLobe(extension.lobe);
     if (extensionIds.has(lobe)) unsupported("activeExtensions", `duplicate lobe ${extension.lobe}`);
@@ -485,7 +486,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
         const packed = extension.mapPacks?.[slot];
         if (packed !== undefined) {
           if (!Number.isInteger(packed.pack) || packed.pack < 0 || packed.pack > 15 || !Number.isInteger(packed.layer) || packed.layer < 0 || packed.layer > 255) unsupported(`activeExtensions.${extension.lobe}`, `invalid lobe pack for ${slot}`);
-          lobePacks[slot as LobeMapSlot] = { pack: packed.pack, layer: packed.layer };
+          lobePacks[slot as LobeMapSlot] = packed;
           continue;
         }
         const owner = extension.mapShares?.[slot];
@@ -1847,10 +1848,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   }
   // Packed slots sample their lobe texture array layer (LobeTexturePack.ts), each with its own UV.
   const packHelpers: string[] = [];
-  for (const [slot, packed] of Object.entries(mode.lobePacks) as [LobeMapSlot, { pack: number; layer: number }][]) {
+  for (const [slot, packed] of Object.entries(mode.lobePacks) as [LobeMapSlot, LobePackSlot][]) {
     sharedFragment = sharedFragment.replaceAll(`textureSample(u_${slot}TextureTexture, u_${slot}TextureSampler, `, `a3dLobePackSample_${slot}(`);
-    packHelpers.push(`fn a3dLobePackSample_${slot}(uv: vec2f) -> vec4f { return textureSample(u_a3dLobePack${packed.pack}Texture, u_a3dLobePack${packed.pack}Sampler, uv, ${packed.layer}); }`);
+    packHelpers.push(lobePackSampleWgsl(slot, packed));
   }
+  if (Object.values(mode.lobePacks).some((packed) => packed!.emulate !== undefined)) packHelpers.unshift(LOBE_PACK_EMULATION_WGSL);
   if (packHelpers.length) sharedFragment = `${sharedFragment}\n${packHelpers.join("\n")}\n`;
   return Object.freeze<GeneratedPbrProgram>({
     vertex, fragment: applyOutputWgsl(sharedFragment, outputHookSource(f.features[OUTPUT_HOOK_FEATURE], "wgsl"), "input.worldPosition"),

@@ -33,7 +33,7 @@ const FACTORS: Record<string, Record<string, unknown>> = {
 };
 
 /** A UV sphere whose material binds 19 distinct images: 5 core maps and 14 extension maps (odd ones on TEXCOORD_1). */
-function heavySphere(): Buffer {
+function heavySphere(distinctSamplers = false): Buffer {
   const base = materialSphere({});
   void base;
   const around = 24, down = 12;
@@ -58,8 +58,11 @@ function heavySphere(): Buffer {
     TEXCOORD_1: builder.accessor(new Float32Array(uvs.map((v, i) => i % 2 ? 1 - v : v)), "VEC2")
   };
   const textures: Record<string, unknown>[] = [];
+  const samplers: Record<string, unknown>[] = [];
   const add = (color: Rgba, size = 4, texCoord = 0) => {
-    textures.push({ source: builder.image(encodePng(size, size, Array.from({ length: size * size }, () => color)), "image/png") });
+    // Distinct sampler states: every texture gets its own wrap / filter combination (glTF codes).
+    const sampler = distinctSamplers ? samplers.push(SAMPLER_STATES[textures.length % SAMPLER_STATES.length]!) - 1 : undefined;
+    textures.push({ source: builder.image(encodePng(size, size, Array.from({ length: size * size }, () => color)), "image/png"), ...(sampler === undefined ? {} : { sampler }) });
     return { index: textures.length - 1, ...(texCoord ? { texCoord } : {}) };
   };
   const extensions: Record<string, unknown> = {};
@@ -80,18 +83,32 @@ function heavySphere(): Buffer {
       normalTexture: add([128, 128, 255, 255]), occlusionTexture: add([230, 0, 0, 255]), emissiveTexture: add([10, 10, 10, 255]), emissiveFactor: [1, 1, 1],
       extensions
     }],
-    textures
+    textures,
+    ...(samplers.length ? { samplers } : {})
   });
 }
+
+const REPEAT = 10497, CLAMP = 33071, MIRROR = 33648, NEAREST = 9728, LINEAR = 9729;
+/** 19 glTF sampler states, no two alike: every wrap pair and every min filter, both mag filters. */
+const SAMPLER_STATES = [
+  [REPEAT, REPEAT, LINEAR, 9987], [CLAMP, CLAMP, LINEAR, 9987], [MIRROR, MIRROR, LINEAR, 9987], [REPEAT, CLAMP, NEAREST, 9728],
+  [CLAMP, REPEAT, NEAREST, 9984], [MIRROR, CLAMP, LINEAR, 9729], [CLAMP, MIRROR, LINEAR, 9985], [REPEAT, MIRROR, NEAREST, 9986],
+  [MIRROR, REPEAT, LINEAR, 9986], [REPEAT, REPEAT, NEAREST, 9728], [CLAMP, CLAMP, NEAREST, 9987], [MIRROR, MIRROR, NEAREST, 9984],
+  [REPEAT, CLAMP, LINEAR, 9985], [CLAMP, REPEAT, LINEAR, 9729], [MIRROR, CLAMP, NEAREST, 9729], [CLAMP, MIRROR, NEAREST, 9985],
+  [REPEAT, MIRROR, LINEAR, 9984], [MIRROR, REPEAT, NEAREST, 9987], [REPEAT, REPEAT, LINEAR, 9728]
+].map(([wrapS, wrapT, magFilter, minFilter]) => ({ wrapS, wrapT, magFilter, minFilter }));
 
 const SLOTS = ["clearcoat", "clearcoatRoughness", "clearcoatNormal", "sheenColor", "sheenRoughness", "specular", "specularColor", "iridescence",
   "iridescenceThickness", "anisotropy", "transmission", "volumeThickness", "diffuseTransmission", "diffuseTransmissionColor"] as const;
 
 describe.each(["webgpu", "webgl2"] as const)("lobe texture packing on %s", (backend) => {
-  it("draws a 19-map material through two lobe texture arrays", { timeout: 120_000 }, async () => {
+  it.each([
+    ["one sampler", false],
+    ["19 distinct samplers (merged arrays, sampler emulated in the shader)", true]
+  ] as const)("draws a 19-map material through two lobe texture arrays: %s", { timeout: 120_000 }, async (_label, distinctSamplers) => {
     const recorder = backend === "webgpu" ? materialsRootDevice() : fakeGlCanvas();
     const { camera, createAuraApp, lights, model, scene } = await import("../../../packages/engine/src/public/index");
-    const url = `data:model/gltf+json;base64,${heavySphere().toString("base64")}`;
+    const url = `data:model/gltf+json;base64,${heavySphere(distinctSamplers).toString("base64")}`;
     const app = createAuraApp(recorder.canvas, {
       scene: scene().camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0] }))
         .add(lights.directional({ position: [2, 3, 4], target: [0, 0, 0], intensity: 2 }))
@@ -113,6 +130,10 @@ describe.each(["webgpu", "webgl2"] as const)("lobe texture packing on %s", (back
           expect(program, `${slot} sampled through its layer`).toMatch(new RegExp(`a3dLobePackSample_${slot}\\(`));
         }
         expect([...program!.matchAll(/: texture_(?:2d|2d_array|cube)<f32>/g)].length).toBeLessThanOrEqual(16);
+        if (distinctSamplers) {
+          expect(program).toContain("fn a3dLobePackEmu(");
+          expect([...program!.matchAll(/fn a3dLobePackSample_\w+\(uv: vec2f\) -> vec4f \{ return a3dLobePackEmu\(/g)].length).toBeGreaterThan(10);
+        } else expect(program).not.toContain("a3dLobePackEmu(");
         const validation = validateWgsl(program!);
         expect(validation.ok, validation.ok ? "" : validation.log).toBe(true);
         // Pack pass: 2d-array targets, one copy per layer, mips generated.
@@ -135,6 +156,10 @@ describe.each(["webgpu", "webgl2"] as const)("lobe texture packing on %s", (back
         }
         const used = samplers.filter((name) => (active.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0) > 1);
         expect(used.length, used.join(",")).toBeLessThanOrEqual(16);
+        if (distinctSamplers) {
+          expect(active).toContain("vec4 a3dLobePackEmu(");
+          expect([...active.matchAll(/vec4 a3dLobePackSample_\w+\(vec2 uv\) \{ return a3dLobePackEmu\(/g)].length).toBeGreaterThan(10);
+        } else expect(active).not.toContain("a3dLobePackEmu(");
         const validation = validateGlsl(vertex, fragment);
         expect(validation.ok, validation.ok ? "" : validation.log).toBe(true);
         expect(gl.calls.framebufferTextureLayer ?? 0, "one layer attachment per packed slot").toBeGreaterThanOrEqual(SLOTS.length);

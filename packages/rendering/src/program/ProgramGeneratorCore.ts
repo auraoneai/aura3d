@@ -1,4 +1,5 @@
 import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
+import { LOBE_PACK_EMULATION_GLSL, lobePackSampleGlsl } from "../materials/LobeTexturePack";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
 import { applyOutputGlsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
@@ -1488,6 +1489,7 @@ function defineToken(id: string): string {
 function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, state: SpliceState, defines: Record<string, string | number | true>, report: (d: ProgramDegradation) => void): LobeCalls {
   const out: LobeCalls = { fragment: [], ibl: [], direct: [], active: [], mapDeclarations: [], packedSlots: [], selectiveProducers: [] };
   const packsDeclared = new Set<number>();
+  let packEmulationDeclared = false;
   if (f.extensions.length === 0) return out;
   const lobes = flags ? materialLobes(flags) : [];
   const matches = (ext: { readonly lobe: string }, lobe: (typeof lobes)[number]) => ext.lobe === lobe.id || (lobe.glTFExtension !== undefined && ext.lobe === lobe.glTFExtension);
@@ -1542,7 +1544,11 @@ function extensionLobeChunks(f: ProgramFeatures, flags: QrFlags | undefined, sta
           packsDeclared.add(packed.pack);
           out.mapDeclarations.push(`uniform highp sampler2DArray u_a3dLobePack${packed.pack};`);
         }
-        out.mapDeclarations.push(`#define A3D_SHARE_${defineToken(slot)}\nvec4 a3dLobePackSample_${slot}(vec2 uv) { return texture(u_a3dLobePack${packed.pack}, vec3(uv, ${packed.layer}.0)); }`);
+        if (packed.emulate && !packEmulationDeclared) {
+          packEmulationDeclared = true;
+          out.mapDeclarations.push(LOBE_PACK_EMULATION_GLSL);
+        }
+        out.mapDeclarations.push(`#define A3D_SHARE_${defineToken(slot)}\n${lobePackSampleGlsl(slot, packed)}`);
         out.packedSlots.push(slot);
         continue;
       }

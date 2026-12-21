@@ -53,7 +53,15 @@ export interface MaterialExtensionFeature {
    * Slots moved into a lobe texture array because the material would exceed 16 texture units (LobeTexturePack.ts):
    * slot -> array index (`u_a3dLobePack<pack>`) and layer. Each slot keeps its own UV set and transform.
    */
-  readonly mapPacks?: Readonly<Record<string, { readonly pack: number; readonly layer: number }>>;
+  readonly mapPacks?: Readonly<Record<string, {
+    readonly pack: number;
+    readonly layer: number;
+    /** Merged packs only: the slot's own sampler, reproduced in the shader (LobePackEmulation). */
+    readonly emulate?: {
+      readonly wrapU: 0 | 1 | 2 | 3; readonly wrapV: 0 | 1 | 2 | 3; readonly magNearest: boolean; readonly minMode: 0 | 1 | 2 | 3 | 4 | 5;
+      readonly width: number; readonly height: number; readonly levels: number; readonly levelBias: number;
+    };
+  }>>;
   readonly bits: Readonly<Record<string, string | number | boolean>>;
 }
 
