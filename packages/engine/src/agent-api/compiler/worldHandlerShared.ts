@@ -4,7 +4,7 @@
  */
 import type { SceneCompileContext } from "../../contracts/compiler.js";
 import type { AuraRuntimeNodeHandle, AuraRuntimeNodeRegistry, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
-import { runtimeNodeEffectiveVisibility, runtimeNodeQueryState } from "../app/runtimeNodes.js";
+import { runtimeNodeEffectiveVisibility, runtimeNodeQueryState } from "../runtimeNodeQuerySeam.js";
 import { localMatrixOf } from "../sceneGraph.js";
 import { worldTransformOf } from "./sceneGraph.js";
 

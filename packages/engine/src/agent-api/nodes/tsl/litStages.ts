@@ -18,7 +18,8 @@
 
 import type { ShaderGraphBuiltin, ShaderGraphDocument, ShaderGraphExternalStages, ShaderGraphMaterialOutput, ShaderGraphNode, ShaderGraphResource, ShaderGraphValueType } from "@aura3d/rendering/shader-graph";
 import { TSL_BUILTIN_TYPES, TslNode, constNode, constructMatrix, op, parseHexColor, toNode, tslError, varyingNode, type TslBuiltinName, type TslInput, type TslOpName, type TslType } from "./ir.js";
-import { NeedsSceneBindings, Program, StageEmitter, type TslMaterialNodeOptions } from "./emit.js";
+import type { TslMaterialNodeOptions } from "./emit.js";
+import { NeedsSceneBindings, Program, StageEmitter } from "./stageEmitter.js";
 import { WgslStage, type CustomVaryings } from "./emitWgsl.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { LEGACY_OUTPUTS, type LegacyShaderGraphMigration } from "../shaderGraph.js";

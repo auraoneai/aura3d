@@ -19,27 +19,13 @@ import { Texture } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
 import { FULLSCREEN_TRIANGLE_FORMAT } from "../VertexFormat";
 import type { RenderBuffer } from "../RenderDevice";
+import { CALLER_DEPTH_UPLOAD_VERTEX_TEMPLATE, CALLER_DEPTH_UPLOAD_FRAGMENT_TEMPLATE } from "./shaders/CallerDepthUpload.glsl";
 
 const MARKER = "a3d.caller-depth-upload";
 
-const VERTEX_GLSL = /* glsl */ `#version 300 es
-// ${MARKER}
-layout(location = 0) in vec2 a_position;
-void main() { gl_Position = vec4(a_position, 0.0, 1.0); }
-`;
+const VERTEX_GLSL = CALLER_DEPTH_UPLOAD_VERTEX_TEMPLATE(MARKER);
 
-const FRAGMENT_GLSL = /* glsl */ `#version 300 es
-// ${MARKER}
-precision highp float;
-uniform sampler2D u_callerDepth;
-uniform float u_reversed;
-layout(location = 0) out vec4 o_color;
-void main() {
-  float d = clamp(texelFetch(u_callerDepth, ivec2(gl_FragCoord.xy), 0).r, 0.0, 1.0);
-  gl_FragDepth = u_reversed > 0.5 ? 1.0 - d : d;
-  o_color = vec4(0.0);
-}
-`;
+const FRAGMENT_GLSL = CALLER_DEPTH_UPLOAD_FRAGMENT_TEMPLATE(MARKER);
 
 const VERTEX_WGSL = /* wgsl */ `
 // ${MARKER}

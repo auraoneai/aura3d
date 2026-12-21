@@ -12,6 +12,7 @@
 // back ends produce the same lattice.
 
 import type { NativeShaderStages } from "../RenderDevice";
+import { CLOUD_NOISE_BAKE_VERTEX_GLSL_TEMPLATE, CLOUD_NOISE_BAKE_FRAGMENT_GLSL_TEMPLATE } from "./shaders/CloudNoise.glsl";
 
 /** Edge length of the noise volume in texels. */
 export const CLOUD_NOISE_SIZE = 64;
@@ -169,28 +170,12 @@ vec4 a3dCloudNoiseTexel(vec3 uvw) {
 
 /** Fullscreen vertex stage of the bake (GLSL 300 es). */
 export function cloudNoiseBakeVertexGlsl(): string {
-  return `#version 300 es
-// ${CLOUD_NOISE_BAKE_MARKER} vertex
-in vec2 a_pos;
-void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
-`;
+  return CLOUD_NOISE_BAKE_VERTEX_GLSL_TEMPLATE(CLOUD_NOISE_BAKE_MARKER);
 }
 
 /** One slice of the noise volume per draw: `u_noiseSlice.x` is the slice index (GLSL 300 es). */
 export function cloudNoiseBakeFragmentGlsl(): string {
-  return `#version 300 es
-// ${CLOUD_NOISE_BAKE_MARKER} fragment
-precision highp float;
-precision highp int;
-uniform vec4 u_noiseSlice;
-layout(location=0) out vec4 o_color;
-${BAKE_FUNCTIONS_GLSL}
-void main() {
-  // Texel row r is sampled at v = (r + 0.5) / N on both back ends, so the row index is floor(gl_FragCoord.y).
-  vec3 uvw = vec3(floor(gl_FragCoord.xy) + 0.5, u_noiseSlice.x + 0.5) / ${CLOUD_NOISE_SIZE.toFixed(1)};
-  o_color = a3dCloudNoiseTexel(uvw);
-}
-`;
+  return CLOUD_NOISE_BAKE_FRAGMENT_GLSL_TEMPLATE(CLOUD_NOISE_BAKE_MARKER, BAKE_FUNCTIONS_GLSL, CLOUD_NOISE_SIZE.toFixed(1));
 }
 
 /** WGSL twin of the bake (`u_noiseSlice` through the portable `aura` block). */

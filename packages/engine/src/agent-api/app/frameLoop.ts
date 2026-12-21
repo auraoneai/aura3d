@@ -9,7 +9,7 @@ import { DeferredFrameResources, applyRootParticleQuality, getRootPerformanceBas
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.js";
 import { createProductionSceneRenderer } from "./mountRenderer.js";
-import { applyRendererDebug } from "./rendererDebug.js";
+import { applyRendererDebug } from "../compiler/rendererDebug.js";
 import { applyRendererMsaa } from "./rendererMsaa.js";
 import { submittedPostprocessFor } from "../postBridge.js";
 import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";

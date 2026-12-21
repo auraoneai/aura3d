@@ -6,8 +6,8 @@
 // resolve it to the device texture.
 
 import { Texture } from "@aura3d/rendering";
-import { textureHandleBackings } from "../materials/textureBacking.js";
-import type { AuraTextureRef } from "./types.js";
+import { textureHandleBackings } from "./textureBacking.js";
+import type { AuraTextureRef } from "../nodes/types.js";
 
 let sequence = 0;
 

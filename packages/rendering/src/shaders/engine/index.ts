@@ -4,3 +4,9 @@
  */
 export { SHADOW_VIEWER_WEBGL2_VS, shadowViewerWebGL2Fragment } from "./ShadowViewer.glsl";
 export { wrapCutawayStandaloneGlsl, type CutawayGlslUniformType } from "./IsometricCutaway.glsl";
+export {
+  PT_COPY_FRAGMENT_GLSL_TEMPLATE,
+  PT_FULLSCREEN_VERTEX_GLSL_TEMPLATE,
+  PT_TRACE_FRAGMENT_GLSL_TEMPLATE,
+  ptDenoiseMarkerGlsl
+} from "./PathTrace.glsl";
