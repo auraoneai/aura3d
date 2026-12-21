@@ -13,7 +13,11 @@ import type { AuraDegradation } from "../../contracts/compiler.js";
 import { AuraRuntimeError } from "./errors.js";
 
 export interface AuraDegradationSinkOptions {
-  readonly strict: boolean;
+  /**
+   * Throw instead of recording. A function is read on every call: `renderer.strictMount` throws only while
+   * the mount is in progress and records/warns once the mount has finished.
+   */
+  readonly strict: boolean | (() => boolean);
   /** C-38 consumer hook; receives every recorded degradation (non-strict). */
   readonly onDegradation?: (degradation: AuraDegradation) => void;
   /** Non-strict warning channel (runtimeWarnings in production). */
@@ -23,7 +27,7 @@ export interface AuraDegradationSinkOptions {
 export function createDegradationSink(options: AuraDegradationSinkOptions): (d: Omit<AuraDegradation, "frame"> & { readonly frame?: number }) => void {
   const seen = new Set<string>();
   return (d) => {
-    if (options.strict) {
+    if (typeof options.strict === "function" ? options.strict() : options.strict) {
       throw new AuraRuntimeError(d.code, d.message, { cause: d.cause });
     }
     const key = `${d.code}:${d.nodeId ?? ""}`;

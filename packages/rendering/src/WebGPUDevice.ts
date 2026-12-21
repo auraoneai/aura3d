@@ -1,4 +1,5 @@
 import { timedPass } from "./webgpu/PassTimestamps";
+import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
 import { toneCurveUniform } from "./output/customToneCurve";
@@ -2248,6 +2249,22 @@ export class WebGPUDevice implements RenderDevice {
     } finally {
       if (lease && !transferred && !lease.uncertain) releaseManagedCanvasLease(lease);
     }
+  }
+
+  #debugAids: WebGPUDebugAids | null = null;
+
+  /**
+   * `renderer.debug` on WebGPU: install (or, with `null`, remove) GPU debug groups around every pass and per-frame
+   * validation error scopes. Returns what is active.
+   */
+  setDebugAids(options: WebGPUDebugAidsOptions | null): Pick<WebGPUDebugAids, "labels" | "validation"> & { readonly errorCount: number } {
+    this.#debugAids?.dispose();
+    this.#debugAids = null;
+    if (options && (options.labels || options.validation) && !this.disposed) {
+      this.#debugAids = installWebGPUDebugAids(this.device as unknown as WebGPUDebugNativeDevice, options);
+    }
+    const aids = this.#debugAids;
+    return { labels: aids?.labels ?? "off", validation: aids?.validation ?? "off", get errorCount() { return aids?.errorCount ?? 0; } };
   }
 
   /** The native `GPUDevice` this render device owns; used by `createComputeContext` (SH-04). */
@@ -5419,6 +5436,7 @@ export class WebGPUDevice implements RenderDevice {
       this.frameActive = false;
       throw error;
     }
+    this.#debugAids?.beginFrame();
   }
 
   /** threejs-parity L7/SC-01: raster viewport in target pixels, origin bottom-left; converted to WebGPU's top-left origin per draw pass. */
@@ -5989,6 +6007,7 @@ export class WebGPUDevice implements RenderDevice {
     this.frameToken = null;
     this.frameActive = false;
     this.resourceInterop.submit([]);
+    this.#debugAids?.endFrame();
   }
 
   captureState(): ReadonlyMap<string, string | number | boolean | null> {
@@ -9108,6 +9127,8 @@ export class WebGPUDevice implements RenderDevice {
 
   dispose(): void {
     this.#stopCustomPassPreparer();
+    this.#debugAids?.dispose();
+    this.#debugAids = null;
     // Readiness waiters stop waiting for this device's program checks (checked again once `disposed` is set below).
     queueMicrotask(notifyCustomPassDeviceChange);
     if (this.deviceDisposing) return;

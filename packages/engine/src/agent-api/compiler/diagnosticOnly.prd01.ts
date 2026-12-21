@@ -7,45 +7,22 @@
  * The barrel (`lanes/prd01.ts`) merges these into DIAGNOSTIC_ONLY_FIELDS at
  * import until the PRD-15 index merge lands.
  *
- * 01-T1.5: `transform.rotationOrder` and `transform.quaternion` are wired by
- * `compiler/sceneGraph.ts` under A3D_QR_CORE and no longer listed here.
- *
- * 5.0: `material.blend` and `material.depthWrite` reach the primitive render
- * state (`productionPrimitiveRenderState` in `compiler/primitives.ts`, and the
- * textured upgrade in `compiler/textures.ts`), so they are no longer listed.
+ * Every former entry is consumed, so the record is empty:
+ *   - `transform.rotationOrder` / `transform.quaternion`: `compiler/sceneGraph.ts` (01-T1.5).
+ *   - `material.blend` / `material.depthWrite`: `productionPrimitiveRenderState` (5.0).
+ *   - `renderer.output`: merged into the app output policy (`postBridge.recordAuthoredPostContext`,
+ *     `lanes/prd01/outputSurface.ts`, the mount's canvas-context output in `app/frameLoop.ts`).
+ *   - `renderer.resolution`: `app/pixelRatio.ts` (backing ratio/cap, governor scale floor) and the frame loop's
+ *     governor budget/eligibility.
+ *   - `renderer.msaa`: `app/rendererMsaa.ts` pins the forward sample count `resolvePostAntiAlias` resolves.
+ *   - `renderer.compile`: `runMountPrecompile` in `app/frameLoop.ts` warms programs/pipelines before the first frame.
+ *   - `renderer.strictMount`: `createAuraAppCore` mount failure / first-frame handling and the mount-scoped
+ *     degradation sink in `compiler/renderer.ts`.
+ *   - `renderer.debug`: `app/rendererDebug.ts` (WebGPU debug groups + validation scopes) and WebGL2
+ *     `errorCheckMode: "strict"`.
+ *   - `material.ior`: lowered into the PBR render item (`compiler/primitives.ts`, `compiler/textures.ts`).
+ *   - `primitive.tessellation`: removed as a phantom entry: no primitive builder declares a `tessellation` option
+ *     (segment counts are `params.*Segments`, already covered by option probes).
  */
 
-export const PRD01_DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {
-  "renderer.output": {
-    reason: "C-05 output options are carried for the Phase-4 output pass; until then they are recorded intent only.",
-    ownerPrd: 1
-  },
-  "renderer.resolution": {
-    reason: "C-11 render-scale policy is a Phase-2 deliverable; today the render size follows the canvas/pixelRatio path.",
-    ownerPrd: 1
-  },
-  "renderer.msaa": {
-    reason: "C-11 MSAA selection belongs to the Phase-2 framebuffer policy.",
-    ownerPrd: 1
-  },
-  "renderer.compile": {
-    reason: "C-02/C-27 shader precompile options are consumed by the Phase-3 program generator.",
-    ownerPrd: 1
-  },
-  "renderer.strictMount": {
-    reason: "Strict mount is declared on the create options; enforcement rides the Phase-3 renderer surface.",
-    ownerPrd: 1
-  },
-  "renderer.debug": {
-    reason: "Renderer debug view options are declared ahead of the Phase-3 frame graph debug wiring.",
-    ownerPrd: 1
-  },
-  "primitive.tessellation": {
-    reason: "C-07 tessellation fields land with the Phase-1 primitives rebuild (PR B).",
-    ownerPrd: 1
-  },
-  "material.ior": {
-    reason: "C-03 IOR feeds the Phase-3 BRDF inputs; declared now, consumed then.",
-    ownerPrd: 1
-  }
-};
+export const PRD01_DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {};

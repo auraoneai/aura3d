@@ -196,6 +196,11 @@ export function latestSubmittedPostprocess(): SubmittedPostprocessRecord | null 
   return latest;
 }
 
+/** The last postprocess submission recorded for `canvas` (null before its first compile). */
+export function submittedPostprocessFor(canvas: PostCanvas): SubmittedPostprocessRecord | null {
+  return canvasRecords.get(canvas) ?? null;
+}
+
 /** Test hook: clears the store between specs. */
 export function resetSubmittedPostprocess(): void {
   latest = null;

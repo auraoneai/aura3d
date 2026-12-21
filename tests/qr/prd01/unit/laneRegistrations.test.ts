@@ -24,7 +24,7 @@ describe("prd01 lane registrations (Phase 0)", () => {
     expect(ext!.flag).toBe("A3D_QR_CORE");
   });
 
-  it("merges the lane's diagnostic-only fields into DIAGNOSTIC_ONLY_FIELDS", () => {
+  it("leaves no prd01 field diagnostic-only: renderer.*, material.ior and the phantom primitive.tessellation are gone", () => {
     for (const key of [
       "renderer.output",
       "renderer.resolution",
@@ -35,8 +35,14 @@ describe("prd01 lane registrations (Phase 0)", () => {
       "primitive.tessellation",
       "material.ior"
     ]) {
-      expect(DIAGNOSTIC_ONLY_FIELDS[key], `missing ${key}`).toBeDefined();
-      expect(DIAGNOSTIC_ONLY_FIELDS[key]!.ownerPrd).toBe(1);
+      expect(DIAGNOSTIC_ONLY_FIELDS[key], key).toBeUndefined();
+    }
+    expect(Object.values(DIAGNOSTIC_ONLY_FIELDS).filter((entry) => entry.ownerPrd === 1)).toEqual([]);
+    // material.ior is proven by a runtime A/B probe on the lowered PBR uniform (optionProbes.test.ts runs it).
+    for (const builder of ["material.pbr", "material.metal"]) {
+      const row = OPTION_COVERAGE_ROWS.find((candidate) => candidate.builder === builder && candidate.field === "ior");
+      expect(row?.disposition, builder).toBe("runtime");
+      expect(row?.observation).toBe("renderItem.material.u_ior");
     }
   });
 

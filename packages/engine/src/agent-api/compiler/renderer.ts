@@ -57,6 +57,7 @@ import { asRuntimeCompiled, compileScene, compilerSlot, updateCompiledScene } fr
 import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { inheritCompiledBatchFrame, retainCompiledBatchFrame, type MountSceneCompileContext } from "./compileScene.js";
 import { createDegradationSink } from "./degradation.js";
+import { resolveRendererDebugOption } from "../app/rendererDebug.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { markTiming, mediaMatches } from "../platform.js";
 import { QUALITY_TIERS, resolveTierSettings, type AuraQualityTier } from "@aura3d/rendering/contracts";
@@ -544,9 +545,14 @@ export async function createProductionRuntimeSceneRenderer(
   const photometricSinkKeys = new Set<string>();
   const projectedSpotViewWarnings = new Map<string, { readonly frame: number; readonly warning: string }>();
   const projectedSpotSinkKeys = new Set<string>();
+  // While the mount is in progress `renderer.strictMount ?? strict ?? A3D_QR_STRICT` decides whether a degradation
+  // throws (failing the mount); after it, only the whole-app `strict` does.
   const strict = degradation?.strict ?? flags.on("A3D_QR_STRICT");
+  const strictMount = degradation?.strictMount ?? strict;
+  let mountInProgress = true;
+  const strictNow = (): boolean => mountInProgress ? strictMount : strict;
   const appDegrade = createDegradationSink({
-    strict,
+    strict: strictNow,
     ...(degradation?.onDegradation ? { onDegradation: degradation.onDegradation } : {}),
     warn: (message) => { runtimeWarnings.add(message); }
   });
@@ -746,7 +752,10 @@ export async function createProductionRuntimeSceneRenderer(
     requiredFeatures: ["basic-rendering", "pixel-readback", "render-targets", "hdr-image-based-lighting"],
     // Evidence/QA runs (a user render source), strict apps and `?diag=1` opt into frame error polling.
     // An internal app-owned VFX overlay (`ownedRootRenderSourceOverlay`) is not a user QA bridge.
-    ...(isUserRootRenderSource(htmlCanvas, htmlCanvas ? getRootRenderSource(htmlCanvas, runtimeOwner) : undefined) || degradation?.strict === true || (typeof location !== "undefined" && /[?&]diag=1(&|$)/.test(location.search))
+    // `renderer.debug.validation` checks every upload and draw ("strict").
+    ...(resolveRendererDebugOption(rendererOptions?.debug).validation
+      ? { errorCheckMode: "strict" as const }
+      : isUserRootRenderSource(htmlCanvas, htmlCanvas ? getRootRenderSource(htmlCanvas, runtimeOwner) : undefined) || degradation?.strict === true || (typeof location !== "undefined" && /[?&]diag=1(&|$)/.test(location.search))
       ? { errorCheckMode: "frame" as const }
       : {}),
     // Background colors are display intent. Pre-invert the renderer's coupled
@@ -1340,7 +1349,7 @@ export async function createProductionRuntimeSceneRenderer(
       // the desktop default "high" (the same stub resolution the lighting
       // handlers use for their own auto tier).
       quality: resolveMountQuality(rendererOptions),
-      strict,
+      get strict() { return strictNow(); },
       flags,
       // T4.1: the C-36 degrade handler. Strict → AuraRuntimeError with code and
       // cause; non-strict → C-38 onDegradation + warn-once per (code,nodeId).
@@ -2571,6 +2580,8 @@ export async function createProductionRuntimeSceneRenderer(
         }
       };
     };
+    // The mount is complete: later degradations fall back to record-and-warn unless the whole app is strict.
+    mountInProgress = false;
     return {
       // Entries only reach this point after their actor factories have resolved.
       get loadedAssetIds() {
@@ -3268,3 +3279,4 @@ function frameResourceObservation(renderer: Renderer): Pick<AuraRendererDiagnost
     }))
   } };
 }
+

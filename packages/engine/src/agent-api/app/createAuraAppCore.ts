@@ -701,6 +701,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     }),
     options.animation?.mixer
   ), sceneUsesStudioGlass(snapshot.nodes));
+  /** `renderer.strictMount ?? strict ?? A3D_QR_STRICT`: fail the mount (and app.ready()) on its first error. */
+  const strictMountEnabled = (): boolean => options.renderer?.strictMount ?? options.strict ?? qrFlags.on("A3D_QR_STRICT");
   // T4.5 (PRD-15): strict callers receive the migration error before a
   // physics-declaring app allocates either of its worlds.
   if ((options.strict ?? qrFlags.on("A3D_QR_STRICT")) && options.renderer) {
@@ -1252,7 +1254,8 @@ export function createAuraAppWithPhysicsWorldAccess(
       profilePixelRatio: rendererSelection.profile.pixelRatio,
       maxPixelRatio: appTierMaxPixelRatio(resolveMountQuality(options.renderer).tier),
       devicePixelRatio: currentDevicePixelRatio(),
-      legacyDevicePixelRatio: devicePixelRatioSafe
+      legacyDevicePixelRatio: devicePixelRatioSafe,
+      resolution: options.renderer?.resolution
     }), options.resize ?? true, minimumBackingSize(coreDpr));
     initializeRootPerformanceQuality(canvas);
     // Apply a caller's device/capture budget before the production controller
@@ -2537,6 +2540,20 @@ export function createAuraAppWithPhysicsWorldAccess(
           }
           if (rendererBackend) readiness.renderer.settle({ state: "ready", stage: "renderer", backend: rendererBackend });
           if (firstFrameBackend) readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: firstFrameBackend });
+          // `renderer.strictMount`: the mount includes the first presented frame. app.ready() waits for it and rejects
+          // (with the error overlay) when it fails or times out. An app that never presents on its own (`autoStart:
+          // false`, or a hidden page) settles at mount, since no frame can arrive without the caller.
+          if (strictMountEnabled() && options.autoStart !== false && !(typeof document !== "undefined" && document.visibilityState === "hidden")) {
+            void readiness.firstFrame.promise.then((outcome) => {
+              if (disposed || revision !== mountRevision) { settleMount(); return; }
+              if (outcome.state === "failed") {
+                const safeError = Object.assign(new AuraRuntimeError("renderer-mount-failed", `renderer.strictMount: the first frame failed (${outcome.code}): ${outcome.message}`), { code: outcome.code });
+                attachErrorOverlay(canvas, safeError);
+                failMount(safeError);
+              } else settleMount();
+            });
+            return;
+          }
           settleMount();
           // 6.0: the page-level route marker (`data-aura3d-ready`, `__AURA3D_ROUTE_READY__`) means "a complete frame is
           // on screen", not "mount finished". The frame loop settles first-frame only after a frame with no pending
@@ -2578,7 +2595,8 @@ export function createAuraAppWithPhysicsWorldAccess(
           // T4.2 (PRD-15): under strict the mount failure is fatal — the
           // overlay surfaces it on the canvas and `app.ready()` rejects with
           // the AuraRuntimeError("renderer-mount-failed") mountRenderer threw.
-          const strict = options.strict ?? qrFlags.on("A3D_QR_STRICT");
+          // `renderer.strictMount` (default: `strict`) decides whether a mount failure rejects app.ready().
+          const strict = strictMountEnabled();
           if (ownershipFailure) {
             // Do not paint an error overlay on a canvas that may belong to a
             // peer; the exact typed conflict remains available in readiness.
