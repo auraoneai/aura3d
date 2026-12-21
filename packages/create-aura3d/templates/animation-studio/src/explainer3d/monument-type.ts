@@ -3,7 +3,7 @@
  * by `t`) over a soft contact-shadow slab that tightens as the letters land.
  */
 import { material, primitives, text3D, type AuraMaterialSpec, type AuraSceneNode } from "@aura3d/engine";
-import { clamp01, lerp, monumentRise, monumentTextExtents, v3add, type V3 } from "./math.js";
+import { clamp01, lerp, monumentRise, monumentTextExtents, v3add, type Vec3 } from "./math.js";
 import {
   rigNodeId,
   setRigVisible,
@@ -30,7 +30,7 @@ function monumentMaterial(kind: Explainer3DParamsOf<"monument-type">["material"]
   }
 }
 
-export function planMonumentType(beat: Explainer3DBeat, p: Explainer3DParamsOf<"monument-type">, anchor: V3): Explainer3DPlan {
+export function planMonumentType(beat: Explainer3DBeat, p: Explainer3DParamsOf<"monument-type">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const text = p.text.toUpperCase();
   const unitWidth = monumentTextExtents(text, 1).width;
@@ -58,7 +58,7 @@ export function planMonumentType(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
   const ids = [shadowId, textId];
   const riseSec = p.riseSec ?? Math.min(1.2, Math.max(0.3, (beat.endSec - beat.startSec) * 0.35));
   const duration = beat.endSec - beat.startSec;
-  const center: V3 = v3add(anchor, [0, height * 0.5, 0]);
+  const center: Vec3 = v3add(anchor, [0, height * 0.5, 0]);
 
   return {
     beatId: beat.id,

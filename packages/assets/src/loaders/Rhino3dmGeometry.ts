@@ -9,29 +9,29 @@
  * smallest ones are cut by the local trim segment, so the boundary follows the trim curves.
  */
 
-export type V3 = [number, number, number];
-export type V2 = [number, number];
+export type Vec3 = [number, number, number];
+export type Vec2 = [number, number];
 
 export interface Curve {
   readonly dim: number;
   readonly domain: readonly [number, number];
   /** Spans hint for sampling density. */
   readonly spans: number;
-  at(t: number): V3;
+  at(t: number): Vec3;
 }
 
 export interface Surface {
   readonly domain: readonly [readonly [number, number], readonly [number, number]];
   readonly spans: readonly [number, number];
-  at(u: number, v: number): V3;
+  at(u: number, v: number): Vec3;
 }
 
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: V3): V3 => { const n = Math.hypot(...a); return n > 0 ? scale(a, 1 / n) : [0, 0, 0]; };
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: Vec3): Vec3 => { const n = Math.hypot(...a); return n > 0 ? scale(a, 1 / n) : [0, 0, 0]; };
 
 /** Pad an openNURBS knot vector (order + cv_count - 2 knots) to the standard order + cv_count form. */
 function fullKnots(knots: readonly number[]): number[] { return [knots[0]!, ...knots, knots[knots.length - 1]!]; }
@@ -106,11 +106,11 @@ export function nurbsSurface(dim: number, rational: boolean, order: readonly [nu
 const remap = (t: number, from: readonly [number, number], to: readonly [number, number]) =>
   from[1] === from[0] ? to[0] : to[0] + (t - from[0]) / (from[1] - from[0]) * (to[1] - to[0]);
 
-export function lineCurve(from: V3, to: V3, domain: readonly [number, number], dim: number): Curve {
+export function lineCurve(from: Vec3, to: Vec3, domain: readonly [number, number], dim: number): Curve {
   return { dim, domain, spans: 1, at: (t) => add(from, scale(sub(to, from), remap(t, domain, [0, 1]))) };
 }
 
-export function polylineCurve(points: readonly V3[], params: readonly number[], dim: number): Curve {
+export function polylineCurve(points: readonly Vec3[], params: readonly number[], dim: number): Curve {
   if (points.length < 2) throw new Error("RHINO_BAD_GEOMETRY: polyline needs two points");
   const t = params.length === points.length ? params : points.map((_, i) => i);
   return {
@@ -124,7 +124,7 @@ export function polylineCurve(points: readonly V3[], params: readonly number[], 
   };
 }
 
-export interface Plane { readonly origin: V3; readonly x: V3; readonly y: V3; readonly z: V3 }
+export interface Plane { readonly origin: Vec3; readonly x: Vec3; readonly y: Vec3; readonly z: Vec3 }
 
 export function arcCurve(plane: Plane, radius: number, angle: readonly [number, number], domain: readonly [number, number], dim: number): Curve {
   return {
@@ -158,9 +158,9 @@ export function planeSurface(plane: Plane, domain: Surface["domain"], extents: S
 }
 
 /** ON_RevSurface: the profile rotated about the axis; u is the angle parameter unless transposed. */
-export function revSurface(axisFrom: V3, axisTo: V3, angle: readonly [number, number], angleDomain: readonly [number, number], profile: Curve, transposed: boolean): Surface {
+export function revSurface(axisFrom: Vec3, axisTo: Vec3, angle: readonly [number, number], angleDomain: readonly [number, number], profile: Curve, transposed: boolean): Surface {
   const axis = unit(sub(axisTo, axisFrom));
-  const rotate = (p: V3, a: number): V3 => {
+  const rotate = (p: Vec3, a: number): Vec3 => {
     const r = sub(p, axisFrom), c = Math.cos(a), s = Math.sin(a);
     // Rodrigues' rotation about the unit axis.
     return add(axisFrom, add(add(scale(r, c), scale(cross(axis, r), s)), scale(axis, dot(axis, r) * (1 - c))));
@@ -172,14 +172,14 @@ export function revSurface(axisFrom: V3, axisTo: V3, angle: readonly [number, nu
     : { domain: [angleDomain, profile.domain], spans: [spansA, profile.spans], at };
 }
 
-export function sumSurface(base: V3, a: Curve, b: Curve): Surface {
+export function sumSurface(base: Vec3, a: Curve, b: Curve): Surface {
   return { domain: [a.domain, b.domain], spans: [a.spans, b.spans], at: (u, v) => add(base, add(a.at(u), b.at(v))) };
 }
 
 /** ON_Extrusion side surface: profile (2D, in the frame z = path tangent, y = up) swept along the path line. */
-export function extrusionSurface(profile: Curve, from: V3, to: V3, up: V3, pathT: readonly [number, number], transposed: boolean): { surface: Surface; frame: (p: V2, s: number) => V3 } {
+export function extrusionSurface(profile: Curve, from: Vec3, to: Vec3, up: Vec3, pathT: readonly [number, number], transposed: boolean): { surface: Surface; frame: (p: Vec2, s: number) => Vec3 } {
   const z = unit(sub(to, from)), y = unit(sub(up, scale(z, dot(up, z)))), x = cross(y, z);
-  const frame = (p: V2, s: number): V3 => {
+  const frame = (p: Vec2, s: number): Vec3 => {
     const origin = add(from, scale(sub(to, from), pathT[0] + s * (pathT[1] - pathT[0])));
     return add(origin, add(scale(x, p[0]), scale(y, p[1])));
   };
@@ -191,7 +191,7 @@ export function extrusionSurface(profile: Curve, from: V3, to: V3, up: V3, pathT
 }
 
 /** Sample a curve into a polyline with density from its span count. */
-export function sampleCurve(curve: Curve, reversed = false, domain = curve.domain, perSpan = 16): V3[] {
+export function sampleCurve(curve: Curve, reversed = false, domain = curve.domain, perSpan = 16): Vec3[] {
   const n = Math.min(4096, Math.max(1, curve.spans * (curve.spans === 1 && isStraight(curve, domain) ? 1 : perSpan)));
   const points = Array.from({ length: n + 1 }, (_, i) => curve.at(domain[0] + (domain[1] - domain[0]) * i / n));
   return reversed ? points.reverse() : points;
@@ -204,9 +204,9 @@ function isStraight(curve: Curve, domain: readonly [number, number]): boolean {
 
 // ------------------------------------------------------------------ trimmed tessellation
 
-export interface TessellatedFace { readonly positions: V3[]; readonly normals: V3[]; readonly uvs: V2[]; readonly triangles: [number, number, number][] }
+export interface TessellatedFace { readonly positions: Vec3[]; readonly normals: Vec3[]; readonly uvs: Vec2[]; readonly triangles: [number, number, number][] }
 
-function inside(point: V2, loops: readonly V2[][]): boolean {
+function inside(point: Vec2, loops: readonly Vec2[][]): boolean {
   let odd = false;
   for (const loop of loops) for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
     const a = loop[i]!, b = loop[j]!;
@@ -214,15 +214,15 @@ function inside(point: V2, loops: readonly V2[][]): boolean {
   }
   return odd;
 }
-const area2 = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-function segmentsCross(a: V2, b: V2, c: V2, d: V2): boolean {
+const area2 = (a: Vec2, b: Vec2, c: Vec2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const d1 = area2(c, d, a), d2 = area2(c, d, b), d3 = area2(a, b, c), d4 = area2(a, b, d);
   return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
 }
 
 /** Clip a convex polygon by the half-plane on the `keep` side of the line through a, b (Sutherland–Hodgman). */
-function clipHalfPlane(polygon: V2[], a: V2, b: V2, keepSign: number): V2[] {
-  const out: V2[] = [];
+function clipHalfPlane(polygon: Vec2[], a: Vec2, b: Vec2, keepSign: number): Vec2[] {
+  const out: Vec2[] = [];
   for (let i = 0; i < polygon.length; i++) {
     const p = polygon[i]!, q = polygon[(i + 1) % polygon.length]!;
     const sp = area2(a, b, p) * keepSign, sq = area2(a, b, q) * keepSign;
@@ -236,9 +236,9 @@ function clipHalfPlane(polygon: V2[], a: V2, b: V2, keepSign: number): V2[] {
  * Tessellate `surface` over the region bounded by `loops` (parameter-space polylines; even-odd fill, so
  * inner loops are holes). Without loops the whole domain is used. `maxTriangles` bounds the output.
  */
-export function tessellateFace(surface: Surface, loops: readonly V2[][], reversed: boolean, maxTriangles: number): TessellatedFace {
+export function tessellateFace(surface: Surface, loops: readonly Vec2[][], reversed: boolean, maxTriangles: number): TessellatedFace {
   const [[u0, u1], [v0, v1]] = surface.domain;
-  const region = loops.length ? loops : [[[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as V2[]];
+  const region = loops.length ? loops : [[[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as Vec2[]];
   // Grid density from the chord error of a coarse probe: error falls with 1 / n^2.
   const probe = (n: number, d: 0 | 1) => {
     let size = 0, deviation = 0;
@@ -257,44 +257,44 @@ export function tessellateFace(surface: Surface, loops: readonly V2[][], reverse
     return Math.min(128, Math.max(surface.spans[d]!, Math.ceil(n0 * Math.sqrt(deviation / tolerance)), 1));
   };
   const nu = resolution(0), nv = resolution(1);
-  const segments: [V2, V2][] = [];
+  const segments: [Vec2, Vec2][] = [];
   for (const loop of region) for (let i = 0; i < loop.length; i++) segments.push([loop[i]!, loop[(i + 1) % loop.length]!]);
   const du = (u1 - u0) / nu, dv = (v1 - v0) / nv, eps = Math.min(Math.abs(du), Math.abs(dv)) * 1e-4;
-  const polygons: V2[][] = [];
-  const crossing = (tri: V2[]) => segments.filter(([a, b]) =>
+  const polygons: Vec2[][] = [];
+  const crossing = (tri: Vec2[]) => segments.filter(([a, b]) =>
     segmentsCross(a, b, tri[0]!, tri[1]!) || segmentsCross(a, b, tri[1]!, tri[2]!) || segmentsCross(a, b, tri[2]!, tri[0]!) || pointInTriangle(a, tri));
-  const visit = (tri: V2[], depth: number) => {
+  const visit = (tri: Vec2[], depth: number) => {
     const hits = crossing(tri);
-    const centroid: V2 = [(tri[0]![0] + tri[1]![0] + tri[2]![0]) / 3, (tri[0]![1] + tri[1]![1] + tri[2]![1]) / 3];
+    const centroid: Vec2 = [(tri[0]![0] + tri[1]![0] + tri[2]![0]) / 3, (tri[0]![1] + tri[1]![1] + tri[2]![1]) / 3];
     if (!hits.length) { if (inside(centroid, region)) polygons.push(tri); return; }
     if (depth > 0) {
-      const m = (a: V2, b: V2): V2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const [a, b, c] = tri as [V2, V2, V2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
+      const m = (a: Vec2, b: Vec2): Vec2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const [a, b, c] = tri as [Vec2, Vec2, Vec2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
       for (const t of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) visit(t, depth - 1);
       return;
     }
     // Leaf: split it along the line of every trim segment crossing it (an arrangement of convex pieces),
     // then keep the pieces whose centroid lies inside the trim region.
-    let pieces: V2[][] = [tri];
+    let pieces: Vec2[][] = [tri];
     for (const [a, b] of hits) {
       pieces = pieces.flatMap((piece) => [clipHalfPlane(piece, a, b, 1), clipHalfPlane(piece, a, b, -1)]).filter((piece) => piece.length >= 3 && Math.abs(polygonArea(piece)) > eps * eps * 1e-6);
       if (pieces.length > 256) break;
     }
     for (const piece of pieces) {
-      const c = piece.reduce<V2>((sum, p) => [sum[0] + p[0] / piece.length, sum[1] + p[1] / piece.length], [0, 0]);
+      const c = piece.reduce<Vec2>((sum, p) => [sum[0] + p[0] / piece.length, sum[1] + p[1] / piece.length], [0, 0]);
       if (inside(c, region)) polygons.push(piece);
     }
   };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const a: V2 = [u0 + i * du, v0 + j * dv], b: V2 = [a[0] + du, a[1]], c: V2 = [a[0] + du, a[1] + dv], d: V2 = [a[0], a[1] + dv];
+    const a: Vec2 = [u0 + i * du, v0 + j * dv], b: Vec2 = [a[0] + du, a[1]], c: Vec2 = [a[0] + du, a[1] + dv], d: Vec2 = [a[0], a[1] + dv];
     visit([a, b, c], loops.length ? 4 : 0); visit([a, c, d], loops.length ? 4 : 0);
     if (polygons.length * 2 > maxTriangles) throw new Error("RHINO_GEOMETRY_LIMIT: tessellation exceeds limits");
   }
   // Weld parameter-space vertices and evaluate the surface once per vertex.
-  const positions: V3[] = [], normals: V3[] = [], uvs: V2[] = [], triangles: [number, number, number][] = [];
+  const positions: Vec3[] = [], normals: Vec3[] = [], uvs: Vec2[] = [], triangles: [number, number, number][] = [];
   const index = new Map<string, number>();
   const hu = du * 1e-3, hv = dv * 1e-3;
-  const vertex = (p: V2) => {
+  const vertex = (p: Vec2) => {
     const key = `${p[0].toPrecision(12)},${p[1].toPrecision(12)}`;
     let i = index.get(key);
     if (i === undefined) {
@@ -324,24 +324,24 @@ export function tessellateFace(surface: Surface, loops: readonly V2[][], reverse
   }
   return { positions, normals, uvs, triangles };
 }
-function polygonArea(polygon: readonly V2[]): number {
+function polygonArea(polygon: readonly Vec2[]): number {
   let total = 0;
   for (let i = 0; i < polygon.length; i++) { const p = polygon[i]!, q = polygon[(i + 1) % polygon.length]!; total += p[0] * q[1] - q[0] * p[1]; }
   return total / 2;
 }
-function pointInTriangle(p: V2, tri: readonly V2[]): boolean {
+function pointInTriangle(p: Vec2, tri: readonly Vec2[]): boolean {
   const d1 = area2(tri[0]!, tri[1]!, p), d2 = area2(tri[1]!, tri[2]!, p), d3 = area2(tri[2]!, tri[0]!, p);
   // Strict interior: a trim vertex on a grid edge (domain boundaries) does not force subdivision.
   return (d1 > 0 && d2 > 0 && d3 > 0) || (d1 < 0 && d2 < 0 && d3 < 0);
 }
 
 /** Triangulate a planar region (outer and inner loops, plane coordinates) mapped by `map`. */
-export function tessellatePlanarRegion(loops: readonly V2[][], map: (p: V2) => V3, normal: V3, maxTriangles: number): TessellatedFace {
+export function tessellatePlanarRegion(loops: readonly Vec2[][], map: (p: Vec2) => Vec3, normal: Vec3, maxTriangles: number): TessellatedFace {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const loop of loops) for (const [x, y] of loop) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
   if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) throw new Error("RHINO_BAD_GEOMETRY: empty planar region");
   const surface: Surface = { domain: [[minX, maxX], [minY, maxY]], spans: [8, 8], at: (u, v) => map([u, v]) };
-  const face = tessellateFace(surface, loops as V2[][], false, maxTriangles);
+  const face = tessellateFace(surface, loops as Vec2[][], false, maxTriangles);
   // Orient to the requested normal.
   const n = unit(normal);
   const flip = face.triangles.length > 0 && dot(cross(sub(face.positions[face.triangles[0]![1]]!, face.positions[face.triangles[0]![0]]!), sub(face.positions[face.triangles[0]![2]]!, face.positions[face.triangles[0]![0]]!)), n) < 0;
@@ -354,10 +354,10 @@ export function tessellatePlanarRegion(loops: readonly V2[][], map: (p: V2) => V
 // ------------------------------------------------------------------ Catmull–Clark
 
 /** Catmull–Clark subdivision of a polygon control net (`levels` times), returning quads. */
-export function catmullClark(points: readonly V3[], faces: readonly number[][], levels: number): { points: V3[]; faces: number[][] } {
-  let P = points.map((p) => [...p] as V3), F = faces.map((f) => [...f]);
+export function catmullClark(points: readonly Vec3[], faces: readonly number[][], levels: number): { points: Vec3[]; faces: number[][] } {
+  let P = points.map((p) => [...p] as Vec3), F = faces.map((f) => [...f]);
   for (let level = 0; level < levels; level++) {
-    const facePoints = F.map((f) => scale(f.reduce<V3>((s, i) => add(s, P[i]!), [0, 0, 0]), 1 / f.length));
+    const facePoints = F.map((f) => scale(f.reduce<Vec3>((s, i) => add(s, P[i]!), [0, 0, 0]), 1 / f.length));
     const edges = new Map<string, { a: number; b: number; faces: number[]; index: number }>();
     const key = (a: number, b: number) => a < b ? `${a},${b}` : `${b},${a}`;
     F.forEach((f, fi) => f.forEach((a, k) => {
@@ -365,7 +365,7 @@ export function catmullClark(points: readonly V3[], faces: readonly number[][], 
       const edge = edges.get(id) ?? { a, b, faces: [], index: 0 };
       edge.faces.push(fi); edges.set(id, edge);
     }));
-    const edgePoint = new Map<string, V3>();
+    const edgePoint = new Map<string, Vec3>();
     for (const [id, e] of edges) {
       const mid = scale(add(P[e.a]!, P[e.b]!), 0.5);
       edgePoint.set(id, e.faces.length === 2 ? scale(add(add(P[e.a]!, P[e.b]!), add(facePoints[e.faces[0]!]!, facePoints[e.faces[1]!]!)), 0.25) : mid);
@@ -382,11 +382,11 @@ export function catmullClark(points: readonly V3[], faces: readonly number[][], 
       }
       const n = vertexFaces[v]!.length;
       if (!n) return p;
-      const Q = scale(vertexFaces[v]!.reduce<V3>((s, fi) => add(s, facePoints[fi]!), [0, 0, 0]), 1 / n);
-      const R = scale(vertexEdges[v]!.reduce<V3>((s, id) => { const e = edges.get(id)!; return add(s, scale(add(P[e.a]!, P[e.b]!), 0.5)); }, [0, 0, 0]), 1 / vertexEdges[v]!.length);
+      const Q = scale(vertexFaces[v]!.reduce<Vec3>((s, fi) => add(s, facePoints[fi]!), [0, 0, 0]), 1 / n);
+      const R = scale(vertexEdges[v]!.reduce<Vec3>((s, id) => { const e = edges.get(id)!; return add(s, scale(add(P[e.a]!, P[e.b]!), 0.5)); }, [0, 0, 0]), 1 / vertexEdges[v]!.length);
       return scale(add(add(Q, scale(R, 2)), scale(p, n - 3)), 1 / n);
     });
-    const next: V3[] = [...moved];
+    const next: Vec3[] = [...moved];
     const faceIndex = facePoints.map((p) => next.push(p) - 1);
     for (const [id] of edges) edges.get(id)!.index = next.push(edgePoint.get(id)!) - 1;
     const nextFaces: number[][] = [];

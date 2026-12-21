@@ -31,7 +31,7 @@
  * `RhinoImportError`. Allocations are bounded by the
  * `RhinoImportLimits` the loader passes in.
  */
-import { arcCurve, catmullClark, extrusionSurface, lineCurve, nurbsCurve, nurbsSurface, planeSurface, polyCurve, polylineCurve, revSurface, sampleCurve, sumSurface, tessellateFace, tessellatePlanarRegion, type Curve, type Plane, type Surface, type V2, type V3 } from "./Rhino3dmGeometry.js";
+import { arcCurve, catmullClark, extrusionSurface, lineCurve, nurbsCurve, nurbsSurface, planeSurface, polyCurve, polylineCurve, revSurface, sampleCurve, sumSurface, tessellateFace, tessellatePlanarRegion, type Curve, type Plane, type Surface, type Vec2, type Vec3 } from "./Rhino3dmGeometry.js";
 import { glyphTriangles, loadAnnotationFont, type OutlineFont } from "../fonts/OutlineFont.js";
 import { RhinoImportError, type RhinoLightData, type RhinoDecoder, type RhinoImportLimits, type RhinoMaterialData, type RhinoMeshData, type RhinoObjectData } from "./RhinoLoader.js";
 
@@ -465,7 +465,7 @@ const CLASS_GEOMETRY: Readonly<Record<string, string>> = {
   "c4cd5359-446d-4690-9ff5-29059732472b": "sum-surface"
 };
 
-const point3 = (c: Cursor): V3 => [c.f64(), c.f64(), c.f64()];
+const point3 = (c: Cursor): Vec3 => [c.f64(), c.f64(), c.f64()];
 const interval = (c: Cursor): [number, number] => [c.f64(), c.f64()];
 function plane(c: Cursor): Plane {
   const origin = point3(c), x = point3(c), y = point3(c), z = point3(c);
@@ -503,7 +503,7 @@ function curveFromClass(state: ArchiveState, classId: string, data: Cursor, dept
     case "line-curve": { const from = point3(data), to = point3(data), t = interval(data), dim = data.i32(); return lineCurve(from, to, t, dim); }
     case "polyline-curve": {
       const pts = doubles(state, data, 3), t = doubles(state, data), dim = data.i32();
-      const points = Array.from({ length: pts.length / 3 }, (_, i) => [pts[i * 3]!, pts[i * 3 + 1]!, pts[i * 3 + 2]!] as V3);
+      const points = Array.from({ length: pts.length / 3 }, (_, i) => [pts[i * 3]!, pts[i * 3 + 1]!, pts[i * 3 + 2]!] as Vec3);
       return polylineCurve(points, t, dim);
     }
     case "arc-curve": {
@@ -610,11 +610,11 @@ function tessellateBrep(state: ArchiveState, data: Cursor, budget: Budget): Rhin
   for (const face of faces) {
     const surface = surfaces[face.si];
     if (!surface) fail("RHINO_BAD_GEOMETRY", "3DM Brep face references a missing surface.");
-    const polygons: V2[][] = [];
+    const polygons: Vec2[][] = [];
     for (const li of face.li) {
       const loop = loops[li];
       if (!loop || loop.type === 3) continue; // slit loops carry no area
-      const points: V2[] = [];
+      const points: Vec2[] = [];
       for (const ti of loop.ti) {
         const trim = trims[ti], curve = trim ? curves2[trim.c2] : undefined;
         if (!trim || !curve) fail("RHINO_BAD_GEOMETRY", "3DM Brep trim references a missing 2D curve.");
@@ -649,7 +649,7 @@ function tessellateExtrusion(state: ArchiveState, data: Cursor, budget: Budget):
   const out: RhinoMeshData[] = [];
   const side = tessellateFace(sweep.surface, [], false, state.limits.maxFaces);
   out.push({ positions: side.positions, normals: side.normals, texcoords: side.uvs, faces: side.triangles });
-  const ring = sampleCurve(profile).map((p) => [p[0], p[1]] as V2);
+  const ring = sampleCurve(profile).map((p) => [p[0], p[1]] as Vec2);
   const dir = unit3(sub3(to, from));
   for (const [end, s] of [[0, 0], [1, 1]] as const) {
     if (!caps[end]) continue;
@@ -660,8 +660,8 @@ function tessellateExtrusion(state: ArchiveState, data: Cursor, budget: Budget):
   if (budget.vertices > state.limits.maxVertices || budget.faces > state.limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
   return out;
 }
-const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const unit3 = (a: V3): V3 => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const unit3 = (a: Vec3): Vec3 => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
 
 /** A curve object as a line strip. */
 function curveLines(curve: Curve): RhinoMeshData {
@@ -677,12 +677,12 @@ function tessellateHatch(state: ArchiveState, data: Cursor): RhinoMeshData {
   data.skip(16); data.i32();
   const count = data.i32();
   if (count < 1 || count > 4096) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM hatch loop count.");
-  const loops: V2[][] = [];
+  const loops: Vec2[][] = [];
   for (let i = 0; i < count; i++) {
     const [loopMajor] = data.version();
     if (loopMajor !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM hatch loop version.");
     data.i32();
-    loops.push(sampleCurve(readCurve(state, data)).map((q) => [q[0], q[1]] as V2));
+    loops.push(sampleCurve(readCurve(state, data)).map((q) => [q[0], q[1]] as Vec2));
   }
   if (minor >= 2) data.skip(24);
   const face = tessellatePlanarRegion(loops, (q) => [p.origin[0] + p.x[0] * q[0] + p.y[0] * q[1], p.origin[1] + p.x[1] * q[0] + p.y[1] * q[1], p.origin[2] + p.x[2] * q[0] + p.y[2] * q[1]], p.z, state.limits.maxFaces);
@@ -718,7 +718,7 @@ function tessellateSubD(state: ArchiveState, data: Cursor): RhinoMeshData | unde
     finishAdditions(c);
   };
   const ptrList = (c: Cursor) => { const n = c.i16() & 0xffff; return Array.from({ length: n }, () => { const id = c.u32(); const flags = c.u8(); return { id, dir: flags & 1 }; }); };
-  const positions = new Map<number, V3>();
+  const positions = new Map<number, Vec3>();
   const edges = new Map<number, [number, number]>();
   const faces: number[][] = [];
   if (partition[3]! - partition[0]! > state.limits.maxVertices) fail("RHINO_GEOMETRY_LIMIT", "3DM SubD exceeds limits.");
@@ -836,7 +836,7 @@ function readAnnotationCore(state: ArchiveState, cursor: Cursor): AnnotationCore
  * Characters the font lacks (outside Latin-1 and the listed symbols) are counted in `missing`; the diameter sign
  * U+2300 falls back to the Latin "Ø" glyph.
  */
-function outlineText(font: OutlineFont, text: string, height: number, anchor: V2, hAlign: number, vAlign: number, rotation: number, map: (p: V2) => V3, out: { positions: V3[]; faces: (readonly number[])[] }, missing: { count: number }): void {
+function outlineText(font: OutlineFont, text: string, height: number, anchor: Vec2, hAlign: number, vAlign: number, rotation: number, map: (p: Vec2) => Vec3, out: { positions: Vec3[]; faces: (readonly number[])[] }, missing: { count: number }): void {
   const scale = height / font.capHeight, lines = text.split("\n");
   const blockHeight = height * (lines.length * 1.6 - 0.6);
   const dy = vAlign <= 2 ? -height : vAlign <= 4 ? -blockHeight / 2 + (lines.length - 1) * height * 1.6 : (lines.length - 1) * height * 1.6;
@@ -864,29 +864,29 @@ function outlineText(font: OutlineFont, text: string, height: number, anchor: V2
   });
 }
 
-function planeMap(p: Plane): (q: V2) => V3 {
+function planeMap(p: Plane): (q: Vec2) => Vec3 {
   return (q) => [p.origin[0] + p.x[0] * q[0] + p.y[0] * q[1], p.origin[1] + p.x[1] * q[0] + p.y[1] * q[1], p.origin[2] + p.x[2] * q[0] + p.y[2] * q[1]];
 }
 const formatLength = (value: number) => (Math.round(value * 100) / 100).toString();
 
-type Mesher = { lines: V3[]; fill: { positions: V3[]; faces: (readonly number[])[] } };
+type Mesher = { lines: Vec3[]; fill: { positions: Vec3[]; faces: (readonly number[])[] } };
 const formatAngle = (radians: number) => `${formatLength(radians * 180 / Math.PI)}\u00b0`;
 
 /** Solid arrowhead with its tip at `tip`, pointing along `dir` (unit, plane coordinates), `size` long and size / 3 wide. */
-function arrow(m: Mesher, map: (p: V2) => V3, tip: V2, dir: V2, size: number): void {
-  const back: V2 = [tip[0] - dir[0] * size, tip[1] - dir[1] * size], side: V2 = [-dir[1] * size / 6, dir[0] * size / 6];
+function arrow(m: Mesher, map: (p: Vec2) => Vec3, tip: Vec2, dir: Vec2, size: number): void {
+  const back: Vec2 = [tip[0] - dir[0] * size, tip[1] - dir[1] * size], side: Vec2 = [-dir[1] * size / 6, dir[0] * size / 6];
   const base = m.fill.positions.length;
   m.fill.positions.push(map(tip), map([back[0] - side[0], back[1] - side[1]]), map([back[0] + side[0], back[1] + side[1]]));
   m.fill.faces.push([base, base + 1, base + 2]);
 }
-function polyline(m: Mesher, map: (p: V2) => V3, points: readonly V2[]): void {
+function polyline(m: Mesher, map: (p: Vec2) => Vec3, points: readonly Vec2[]): void {
   for (let i = 0; i + 1 < points.length; i++) m.lines.push(map(points[i]!), map(points[i + 1]!));
 }
-function arcPoints(radius: number, a0: number, a1: number): V2[] {
+function arcPoints(radius: number, a0: number, a1: number): Vec2[] {
   const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 64)));
-  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [radius * Math.cos(a), radius * Math.sin(a)] as V2; });
+  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [radius * Math.cos(a), radius * Math.sin(a)] as Vec2; });
 }
-const unit2 = (v: V2): V2 => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
+const unit2 = (v: Vec2): Vec2 => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
 const label = (userText: string, measured: string) => userText ? userText.replace("<>", measured) : measured;
 
 /**
@@ -896,7 +896,7 @@ const label = (userText: string, measured: string) => userText ? userText.replac
  */
 function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }, font: OutlineFont): RhinoMeshData[] {
   const outer = versionedChunk(state, data).content;
-  const p2 = (): V2 => [outer.f64(), outer.f64()];
+  const p2 = (): Vec2 => [outer.f64(), outer.f64()];
   let core: AnnotationCore, userText = "";
   if (classId === CLASS_TEXT || classId === CLASS_LEADER) core = readAnnotationCore(state, outer);
   else {
@@ -907,7 +907,7 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
   const style = core.override ?? styles.get(core.styleId) ?? DEFAULT_DIMSTYLE;
   const map = planeMap(core.plane);
   const m: Mesher = { lines: [], fill: { positions: [], faces: [] } };
-  const text = (value: string, at: V2, hAlign = 1, vAlign = 5, rotation = 0) => outlineText(font, value, style.textHeight, at, hAlign, vAlign, rotation, map, m.fill, missing);
+  const text = (value: string, at: Vec2, hAlign = 1, vAlign = 5, rotation = 0) => outlineText(font, value, style.textHeight, at, hAlign, vAlign, rotation, map, m.fill, missing);
   const a = style.arrowSize;
   switch (classId) {
     case CLASS_TEXT: text(core.text, [0, 0], core.hAlign, core.vAlign, core.rotation); break;
@@ -942,7 +942,7 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
       const radius = p2(), dim = p2();
       const r = Math.hypot(radius[0], radius[1]), diameter = core.type === 3;
       polyline(m, map, [diameter ? [-radius[0], -radius[1]] : radius, dim]);
-      if (!diameter) polyline(m, map, [[0, 0], radius].map((q) => q as V2));
+      if (!diameter) polyline(m, map, [[0, 0], radius].map((q) => q as Vec2));
       const out = unit2([dim[0] - radius[0], dim[1] - radius[1]]);
       arrow(m, map, radius, [-out[0], -out[1]], a);
       if (diameter) arrow(m, map, [-radius[0], -radius[1]], [-unit2(radius)[0], -unit2(radius)[1]], a);
@@ -986,7 +986,7 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
   const meshes: RhinoMeshData[] = [];
   if (m.lines.length) meshes.push({ positions: m.lines as unknown as RhinoMeshData["positions"], faces: [], topology: "lines", segments: m.lines.filter((_, i) => i % 2 === 0).map((_, i) => [i * 2, i * 2 + 1] as const) });
   if (m.fill.faces.length) {
-    const n = (() => { const z = core.plane.z; const l = Math.hypot(...z) || 1; return [z[0] / l, z[1] / l, z[2] / l] as V3; })();
+    const n = (() => { const z = core.plane.z; const l = Math.hypot(...z) || 1; return [z[0] / l, z[1] / l, z[2] / l] as Vec3; })();
     meshes.push({ positions: m.fill.positions, normals: m.fill.positions.map(() => n), faces: m.fill.faces as unknown as RhinoMeshData["faces"] });
   }
   return meshes;
@@ -1003,9 +1003,9 @@ function readTextDot(state: ArchiveState, data: Cursor, styles: ReadonlyMap<stri
   data.i32();
   const value = charge(state, data.wstring(state.limits.maxMetadataBytes));
   const height = ([...styles.values()][0] ?? DEFAULT_DIMSTYLE).textHeight;
-  const fill = { positions: [] as V3[], faces: [] as (readonly number[])[] };
+  const fill = { positions: [] as Vec3[], faces: [] as (readonly number[])[] };
   outlineText(font, value, height, [0, 0], 1, 3, 0, (q) => [centre[0] + q[0], centre[1] + q[1], centre[2]], fill, missing);
-  return fill.faces.length ? [{ positions: fill.positions, normals: fill.positions.map(() => [0, 0, 1] as V3), faces: fill.faces as unknown as RhinoMeshData["faces"] }] : [];
+  return fill.faces.length ? [{ positions: fill.positions, normals: fill.positions.map(() => [0, 0, 1] as Vec3), faces: fill.faces as unknown as RhinoMeshData["faces"] }] : [];
 }
 
 interface Attributes {
@@ -1137,11 +1137,11 @@ function readLight(state: ArchiveState, data: Cursor, name: string | undefined):
   const direction = point3(data), location = point3(data);
   const spotAngle = data.f64(); data.f64(); data.skip(24); data.f64(); data.i32(); data.uuid();
   const lightName = charge(state, data.wstring(state.limits.maxMetadataBytes)) || name;
-  let length: V3 = [0, 0, 0], width: V3 = [0, 0, 0], hotspot = 0.5;
+  let length: Vec3 = [0, 0, 0], width: Vec3 = [0, 0, 0], hotspot = 0.5;
   if (minor >= 1) { length = point3(data); width = point3(data); if (minor >= 2) hotspot = data.f64(); }
   if (!enabled) return undefined;
   const linear = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const color: V3 = [linear(diffuse[0]!), linear(diffuse[1]!), linear(diffuse[2]!)];
+  const color: Vec3 = [linear(diffuse[0]!), linear(diffuse[1]!), linear(diffuse[2]!)];
   const candela = watts > 0 ? watts * 683 / (4 * Math.PI) : Math.max(0, intensity) * 100;
   const base = { ...(lightName ? { name: lightName } : {}), color };
   switch (style) {
@@ -1153,11 +1153,11 @@ function readLight(state: ArchiveState, data: Cursor, name: string | undefined):
       return { ...base, type: "spot", intensity: candela, position: location, direction, spot: { innerConeAngle: outer * Math.min(1, Math.max(0, hotspot)), outerConeAngle: outer } };
     }
     case 11: { // linear: point light at the segment centre
-      const centre: V3 = [location[0] + length[0] / 2, location[1] + length[1] / 2, location[2] + length[2] / 2];
+      const centre: Vec3 = [location[0] + length[0] / 2, location[1] + length[1] / 2, location[2] + length[2] / 2];
       return { ...base, type: "point", intensity: candela, position: centre, direction: [0, 0, -1], area: { style: "linear", length } };
     }
     case 12: { // rectangular: spot at the rectangle centre along its direction, cone reaching the panel edges
-      const centre: V3 = [location[0] + (length[0] + width[0]) / 2, location[1] + (length[1] + width[1]) / 2, location[2] + (length[2] + width[2]) / 2];
+      const centre: Vec3 = [location[0] + (length[0] + width[0]) / 2, location[1] + (length[1] + width[1]) / 2, location[2] + (length[2] + width[2]) / 2];
       return { ...base, type: "spot", intensity: candela, position: centre, direction, spot: { innerConeAngle: Math.PI / 4, outerConeAngle: Math.PI / 2 * 0.95 }, area: { style: "rectangular", length, width } };
     }
     default: return undefined; // ambient (10) and camera-relative styles have no world placement
@@ -1401,7 +1401,7 @@ export function createNative3dmDecoder(): RhinoDecoder {
               } else if (object.classId === CLASS_POINT || object.classId === CLASS_POINT_CLOUD) {
                 const [major] = object.data.version();
                 if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM point version.");
-                const points: V3[] = [];
+                const points: Vec3[] = [];
                 if (object.classId === CLASS_POINT) points.push(point3(object.data));
                 else { const flat = doubles(state, object.data, 3); for (let i = 0; i < flat.length; i += 3) points.push([flat[i]!, flat[i + 1]!, flat[i + 2]!]); }
                 budget.vertices += points.length;

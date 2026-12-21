@@ -34,7 +34,7 @@ import {
   v3sub,
   type Q4,
   type RigidBodyStepper,
-  type V3
+  type Vec3
 } from "../src/explainer3d/math";
 import { PHYSICS_BACKEND_INSTALL_COMMAND, type RigAppLike, type RigNodeHandle } from "../src/explainer3d/types";
 import { validateExplainer3DBeat, validateExplainer3DBeats } from "../src/explainer3d/validate";
@@ -125,7 +125,7 @@ describe("validateExplainer3DBeat", () => {
 });
 
 describe("explainer3d math", () => {
-  const close = (a: V3, b: V3, eps = 1e-6): void => {
+  const close = (a: Vec3, b: Vec3, eps = 1e-6): void => {
     for (let i = 0; i < 3; i += 1) expect(a[i]).toBeCloseTo(b[i]!, -Math.log10(eps));
   };
 
@@ -146,7 +146,7 @@ describe("explainer3d math", () => {
   });
 
   it("chunks polylines with shared endpoints and reveals chunks by progress", () => {
-    const pts: V3[] = Array.from({ length: 65 }, (_, i) => [i, 0, 0]);
+    const pts: Vec3[] = Array.from({ length: 65 }, (_, i) => [i, 0, 0]);
     const chunks = chunkPolyline(pts, 16);
     expect(chunks).toHaveLength(16);
     expect(chunks[0]![0]).toEqual([0, 0, 0]);
@@ -213,7 +213,7 @@ describe("explainer3d math", () => {
     const expected = quatFromAxisAngle([0, 1, 0], Math.PI / 4);
     for (let i = 0; i < 4; i += 1) expect(m[i]).toBeCloseTo(expected[i]!, 9);
     // Euler XYZ → matrix (Rx·Ry·Rz) applied to +Y must land on the direction.
-    for (const dir of [[1, 0, 0], [0, 0, -1], [0.3, 0.5, -0.8], [0, -1, 0]] as V3[]) {
+    for (const dir of [[1, 0, 0], [0, 0, -1], [0.3, 0.5, -0.8], [0, -1, 0]] as Vec3[]) {
       const [x, y, z] = eulerFromDirection(dir);
       const qx = quatFromAxisAngle([1, 0, 0], x);
       const qy = quatFromAxisAngle([0, 1, 0], y);
@@ -242,7 +242,7 @@ describe("explainer3d math", () => {
   it("resolves leader sides and cutaway planes", () => {
     expect(resolveLeaderSide("left", [5, 0, 0], [0, 0, 0])).toBe(-1);
     expect(resolveLeaderSide("auto", [-1, 0, 0], [0, 0, 0])).toBe(-1);
-    const cam = { position: [0, 0, 5] as V3, target: [0, 0, 0] as V3, fov: 40 };
+    const cam = { position: [0, 0, 5] as Vec3, target: [0, 0, 0] as Vec3, fov: 40 };
     expect(resolveLeaderSide("auto", [1, 0, 0], [0, 0, 0], cam)).toBe(1);
     // camera looking from -Z flips screen x
     expect(resolveLeaderSide("auto", [1, 0, 0], [0, 0, 0], { ...cam, position: [0, 0, -5] })).toBe(-1);
@@ -252,10 +252,10 @@ describe("explainer3d math", () => {
   });
 });
 
-function rotate(q: Q4, v: V3): V3 {
-  const u: V3 = [q[0], q[1], q[2]];
+function rotate(q: Q4, v: Vec3): Vec3 {
+  const u: Vec3 = [q[0], q[1], q[2]];
   const w = q[3];
-  const t = v3cross(u, v).map((c) => c * 2) as unknown as V3;
+  const t = v3cross(u, v).map((c) => c * 2) as unknown as Vec3;
   const c2 = v3cross(u, t);
   return [v[0] + w * t[0] + c2[0], v[1] + w * t[1] + c2[1], v[2] + w * t[2] + c2[2]];
 }
@@ -282,7 +282,7 @@ function stubChainStepper(pieces: number, seed: number, triggerFrame: number): R
       const pose = layout[i]!;
       const axis = v3normalize(v3cross([0, 1, 0], pose.tangent));
       const q = quatMultiply(quatFromAxisAngle(axis, angle[i]!), pose.rotation);
-      const lean: V3 = [pose.tangent[0] * Math.sin(angle[i]!) * 0.125, 0.125 * Math.cos(angle[i]!), pose.tangent[2] * Math.sin(angle[i]!) * 0.125];
+      const lean: Vec3 = [pose.tangent[0] * Math.sin(angle[i]!) * 0.125, 0.125 * Math.cos(angle[i]!), pose.tangent[2] * Math.sin(angle[i]!) * 0.125];
       return { position: [pose.position[0] + lean[0], lean[1], pose.position[2] + lean[2]], rotation: q };
     }
   };

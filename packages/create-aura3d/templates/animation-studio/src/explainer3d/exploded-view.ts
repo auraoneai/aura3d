@@ -5,7 +5,7 @@
  */
 import { labels, model, type AuraSceneNode } from "@aura3d/engine";
 import { modelAssetBounds, requireModelAsset } from "./cutaway.js";
-import { explodedOffsets, explodeProgress, orbitPose, v3add, v3normalize, v3scale, type V3 } from "./math.js";
+import { explodedOffsets, explodeProgress, orbitPose, v3add, v3normalize, v3scale, type Vec3 } from "./math.js";
 import {
   EXPLAINER_LABEL_SIZE,
   rigNodeId,
@@ -17,7 +17,7 @@ import {
   type RigNodeHandle
 } from "./types.js";
 
-export function planExplodedView(beat: Explainer3DBeat, p: Explainer3DParamsOf<"exploded-view">, anchor: V3): Explainer3DPlan {
+export function planExplodedView(beat: Explainer3DBeat, p: Explainer3DParamsOf<"exploded-view">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const parts = p.partOrder && p.partOrder.length > 0 ? [...p.partOrder] : [...new Set((p.labels ?? []).map((l) => l.part))];
   const axis = v3normalize(p.axis);
@@ -56,16 +56,16 @@ export function planExplodedView(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
     bind(app) {
       const modelHandle: RigNodeHandle | undefined = app.nodes.get(modelId);
       const warnings: string[] = [];
-      const resolved = new Map<string, { readonly handle: RigNodeHandle; readonly base: V3; readonly world: V3 }>();
+      const resolved = new Map<string, { readonly handle: RigNodeHandle; readonly base: Vec3; readonly world: Vec3 }>();
       const missing = new Set<string>();
-      const resolve = (name: string): { readonly handle: RigNodeHandle; readonly base: V3; readonly world: V3 } | undefined => {
+      const resolve = (name: string): { readonly handle: RigNodeHandle; readonly base: Vec3; readonly world: Vec3 } | undefined => {
         const hit = resolved.get(name);
         if (hit) return hit;
         const handle = modelHandle?.part?.(name);
         if (!handle) return undefined;
-        const base: V3 = handle.position ? [handle.position[0], handle.position[1], handle.position[2]] : [0, 0, 0];
+        const base: Vec3 = handle.position ? [handle.position[0], handle.position[1], handle.position[2]] : [0, 0, 0];
         const w = handle.getWorldPosition?.();
-        const world: V3 = w ? [w[0], w[1], w[2]] : v3add(anchor, base);
+        const world: Vec3 = w ? [w[0], w[1], w[2]] : v3add(anchor, base);
         const entry = { handle, base, world };
         resolved.set(name, entry);
         missing.delete(name);

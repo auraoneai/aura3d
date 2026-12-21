@@ -430,21 +430,21 @@ fn generatedAreaAnisoRatio(n: vec3f, view: vec3f, l: vec3f, axis: vec3f, roughne
 /* CPU mirror (tests and offline references)                                                                       */
 /* -------------------------------------------------------------------------------------------------------------- */
 
-type V3 = readonly [number, number, number];
-const sub = (a: V3, b: V3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a: V3, b: V3): [number, number, number] => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a: V3, s: number): [number, number, number] => [a[0] * s, a[1] * s, a[2] * s];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm = (a: V3): [number, number, number] => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+type Vec3 = readonly [number, number, number];
+const sub = (a: Vec3, b: Vec3): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: Vec3, b: Vec3): [number, number, number] => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale = (a: Vec3, s: number): [number, number, number] => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: Vec3): [number, number, number] => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 export interface AreaLightMirrorLight {
   readonly shape: CollectedAreaLightShape;
-  readonly position: V3;
+  readonly position: Vec3;
   /** Emission normal (rect/disc). */
-  readonly normal: V3;
-  readonly right: V3;
-  readonly up: V3;
+  readonly normal: Vec3;
+  readonly right: Vec3;
+  readonly up: Vec3;
   /** Packed `width, height` (bounding rectangle, see `CollectedLight.areaShape`). */
   readonly size: readonly [number, number];
   readonly twoSided?: boolean;
@@ -456,8 +456,8 @@ export interface AreaLightMirrorLight {
  * fine uniform grid over the same silhouette and coverage the shaders build, so it checks the silhouette geometry
  * and coverage rather than the asinh warp.
  */
-export function areaLightSilhouetteFormFactor(light: AreaLightMirrorLight, point: V3, normal: V3, resolution = 256): number {
-  let center: V3 = light.position;
+export function areaLightSilhouetteFormFactor(light: AreaLightMirrorLight, point: Vec3, normal: Vec3, resolution = 256): number {
+  let center: Vec3 = light.position;
   let n = norm(light.normal);
   let right = norm(light.right);
   let up = norm(light.up);
@@ -471,7 +471,7 @@ export function areaLightSilhouetteFormFactor(light: AreaLightMirrorLight, point
     const d = Math.max(dist, 1.05 * r + 1e-5);
     const app = r * d / Math.sqrt(Math.max(d * d - r * r, 1e-6));
     n = scale(dir, -1);
-    const ref: V3 = Math.abs(dir[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
+    const ref: Vec3 = Math.abs(dir[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
     right = norm(cross(ref, n));
     up = cross(n, right);
     half = [app, app];

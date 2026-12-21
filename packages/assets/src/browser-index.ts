@@ -153,7 +153,6 @@ export type {
   GLTFRendererInputOptions
 } from "./GLTFRenderResources";
 export { LoadContext } from "./LoadContext";
-export { eitherSignal } from "./eitherSignal";
 export type { LoadContextOptions } from "./LoadContext";
 export { AudioLoader } from "./AudioLoader";
 export type { AudioAsset, AudioDecodeContext } from "./AudioLoader";

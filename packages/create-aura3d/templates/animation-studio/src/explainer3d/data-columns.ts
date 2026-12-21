@@ -4,7 +4,7 @@
  * the authored dataset removed (no synthetic filler values), row/column labels via `labels.axisTick`.
  */
 import { charts, labels, type AuraSceneNode } from "@aura3d/engine";
-import { clamp01, columnGrowProgress, lerp, v3add, type V3 } from "./math.js";
+import { clamp01, columnGrowProgress, lerp, v3add, type Vec3 } from "./math.js";
 import {
   EXPLAINER_LABEL_SIZE,
   rigNodeId,
@@ -44,7 +44,7 @@ function asVec3(v: number | readonly number[] | undefined, fallback: number): [n
   return [fallback, fallback, fallback];
 }
 
-export function planDataColumns(beat: Explainer3DBeat, p: Explainer3DParamsOf<"data-columns">, anchor: V3): Explainer3DPlan {
+export function planDataColumns(beat: Explainer3DBeat, p: Explainer3DParamsOf<"data-columns">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const rows = p.dataset.length;
   const cols = p.dataset.reduce((m, r) => Math.max(m, r.length), 0);
@@ -170,9 +170,9 @@ export function planDataColumns(beat: Explainer3DBeat, p: Explainer3DParamsOf<"d
         },
         suggestedCamera(t) {
           const k = clamp01((t - beat.startSec) / Math.max(0.1, duration));
-          const from: V3 = [5.6, 4.4, 7.4];
-          const target: V3 = [0, 1.15, 0];
-          const pos: V3 = [lerp(from[0], target[0], 0.12 * k), lerp(from[1], target[1], 0.12 * k), lerp(from[2], target[2], 0.12 * k)];
+          const from: Vec3 = [5.6, 4.4, 7.4];
+          const target: Vec3 = [0, 1.15, 0];
+          const pos: Vec3 = [lerp(from[0], target[0], 0.12 * k), lerp(from[1], target[1], 0.12 * k), lerp(from[2], target[2], 0.12 * k)];
           return { position: v3add(anchor, pos), target: v3add(anchor, target), fov: 36 };
         },
         dispose() {

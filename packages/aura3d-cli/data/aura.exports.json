@@ -364,6 +364,10 @@
       "packages/assets/src/runtime.ts"
     ],
     [
+      "@aura3d/assets/request-policy",
+      "packages/assets/src/requestPolicy.ts"
+    ],
+    [
       "@aura3d/assets/object-document",
       "packages/assets/src/ObjectDocument.ts"
     ],
@@ -885,6 +889,9 @@
       },
       "./runtime": {
         "source": "src/runtime.ts"
+      },
+      "./request-policy": {
+        "source": "src/requestPolicy.ts"
       },
       "./object-document": {
         "source": "src/ObjectDocument.ts"

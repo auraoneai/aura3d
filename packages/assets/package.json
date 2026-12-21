@@ -19,6 +19,10 @@
       "types": "./dist/runtime.d.ts",
       "import": "./dist/runtime.js"
     },
+    "./request-policy": {
+      "types": "./dist/requestPolicy.d.ts",
+      "import": "./dist/requestPolicy.js"
+    },
     "./object-document": {
       "types": "./dist/ObjectDocument.d.ts",
       "import": "./dist/ObjectDocument.js"

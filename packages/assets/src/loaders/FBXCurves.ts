@@ -5,7 +5,7 @@
  */
 
 export type P4 = readonly [number, number, number, number];
-type V3 = [number, number, number];
+type Vec3 = [number, number, number];
 
 /** Index of the knot span containing `t` (Piegl & Tiller A2.1). */
 function findSpan(n: number, degree: number, t: number, knots: readonly number[]): number {
@@ -51,7 +51,7 @@ export function checkNurbs(degree: number, knots: readonly number[], count: numb
 }
 
 /** Rational curve point at `t`. */
-export function curvePoint(spec: NurbsCurveSpec, t: number): V3 {
+export function curvePoint(spec: NurbsCurveSpec, t: number): Vec3 {
   const n = spec.points.length - 1, span = findSpan(n, spec.degree, t, spec.knots), N = basis(span, t, spec.degree, spec.knots);
   const acc = [0, 0, 0, 0];
   for (let i = 0; i <= spec.degree; i++) {
@@ -85,8 +85,8 @@ export function curveFromFBX(degree: number, form: string, points: readonly P4[]
 }
 
 /** Sample a curve as a polyline with `segments` equal parameter steps. */
-export function tessellateCurve(spec: NurbsCurveSpec & { readonly range: readonly [number, number] }, segments: number): V3[] {
-  const out: V3[] = [];
+export function tessellateCurve(spec: NurbsCurveSpec & { readonly range: readonly [number, number] }, segments: number): Vec3[] {
+  const out: Vec3[] = [];
   for (let i = 0; i <= segments; i++) out.push(curvePoint(spec, spec.range[0] + (spec.range[1] - spec.range[0]) * (i / segments)));
   return out;
 }
@@ -99,7 +99,7 @@ export interface SurfaceSpec {
   readonly points: readonly P4[];
 }
 
-export function surfacePoint(s: SurfaceSpec, u: number, v: number): V3 {
+export function surfacePoint(s: SurfaceSpec, u: number, v: number): Vec3 {
   const su = findSpan(s.countU - 1, s.degreeU, u, s.knotsU), sv = findSpan(s.countV - 1, s.degreeV, v, s.knotsV);
   const Nu = basis(su, u, s.degreeU, s.knotsU), Nv = basis(sv, v, s.degreeV, s.knotsV);
   const acc = [0, 0, 0, 0];
@@ -117,14 +117,14 @@ export interface SurfaceMesh { positions: number[]; normals: number[]; uvs: numb
  * Tessellate a parametric surface on a regular `stepsU x stepsV` grid. `point(u, v)` takes normalized
  * parameters in [0, 1]. Normals come from central differences; `flip` reverses winding and normals.
  */
-export function tessellateGrid(point: (u: number, v: number) => V3, stepsU: number, stepsV: number, flip = false): SurfaceMesh {
+export function tessellateGrid(point: (u: number, v: number) => Vec3, stepsU: number, stepsV: number, flip = false): SurfaceMesh {
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], params: number[] = [], indices: number[] = [];
   const h = 1e-4;
   for (let j = 0; j <= stepsV; j++) for (let i = 0; i <= stepsU; i++) {
     const u = i / stepsU, v = j / stepsV, p = point(u, v);
     const du = point(Math.min(1, u + h), v), du0 = point(Math.max(0, u - h), v), dv = point(u, Math.min(1, v + h)), dv0 = point(u, Math.max(0, v - h));
     const tu = [du[0] - du0[0], du[1] - du0[1], du[2] - du0[2]], tv = [dv[0] - dv0[0], dv[1] - dv0[1], dv[2] - dv0[2]];
-    let n: V3 = [tu[1]! * tv[2]! - tu[2]! * tv[1]!, tu[2]! * tv[0]! - tu[0]! * tv[2]!, tu[0]! * tv[1]! - tu[1]! * tv[0]!];
+    let n: Vec3 = [tu[1]! * tv[2]! - tu[2]! * tv[1]!, tu[2]! * tv[0]! - tu[0]! * tv[2]!, tu[0]! * tv[1]! - tu[1]! * tv[0]!];
     const l = Math.hypot(...n); n = l > 1e-20 ? [n[0] / l, n[1] / l, n[2] / l] : [0, 0, 1];
     if (flip) n = [-n[0], -n[1], -n[2]];
     positions.push(...p); normals.push(...n); uvs.push(u, v); params.push(u, v);
@@ -137,7 +137,7 @@ export function tessellateGrid(point: (u: number, v: number) => V3, stepsU: numb
   return { positions, normals, uvs, params, indices };
 }
 
-export function nurbsSurfaceEvaluator(s: SurfaceSpec): (u: number, v: number) => V3 {
+export function nurbsSurfaceEvaluator(s: SurfaceSpec): (u: number, v: number) => Vec3 {
   const u0 = s.knotsU[s.degreeU]!, u1 = s.knotsU[s.countU]!, v0 = s.knotsV[s.degreeV]!, v1 = s.knotsV[s.countV]!;
   return (u, v) => surfacePoint(s, u0 + (u1 - u0) * u, v0 + (v1 - v0) * v);
 }
@@ -212,8 +212,8 @@ export function patchEvaluator(typeU: PatchType, typeV: PatchType, countU: numbe
   const cu = patchCurve(typeU, countU, closedU), cv = patchCurve(typeV, countV, closedV);
   return {
     segmentsU: cu.segments, segmentsV: cv.segments,
-    point: (u: number, v: number): V3 => {
-      const out: V3 = [0, 0, 0];
+    point: (u: number, v: number): Vec3 => {
+      const out: Vec3 = [0, 0, 0];
       for (const [j, wv] of cv.weights(v)) for (const [i, wu] of cu.weights(u)) {
         const p = points[j * countU + i]!, w = wu * wv;
         out[0] += p[0] * w; out[1] += p[1] * w; out[2] += p[2] * w;

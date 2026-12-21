@@ -151,6 +151,9 @@
       "@aura3d/assets/runtime": [
         "packages/assets/src/runtime.ts"
       ],
+      "@aura3d/assets/request-policy": [
+        "packages/assets/src/requestPolicy.ts"
+      ],
       "@aura3d/assets/object-document": [
         "packages/assets/src/ObjectDocument.ts"
       ],

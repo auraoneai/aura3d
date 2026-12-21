@@ -5,7 +5,9 @@
  * It is not a second loading system. It hangs off the app's asset-event scope, the same channel that feeds
  * `createAuraApp({ onAssetProgress, onAssetError })` and the `app.ready()` stall watcher, and it stops with the app.
  */
-import { eitherSignal, mergeAssetRequestOptions, redactAssetUrl } from "@aura3d/assets/runtime";
+// Not "@aura3d/assets/runtime": this module is in every app's startup chunk, and bundlers that keep shared chunks whole
+// (esbuild) would put the loaders beside it.
+import { eitherSignal, mergeAssetRequestOptions, redactAssetUrl } from "@aura3d/assets/request-policy";
 import { assetRequestOverApp } from "../nodes/assetRequestDefaults.js";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";

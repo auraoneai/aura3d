@@ -5,7 +5,6 @@
 export { AssetManager } from "./AssetManager.js";
 export { ImageLoader } from "./ImageLoader.js";
 export { LoadContext } from "./LoadContext.js";
-export { eitherSignal } from "./eitherSignal.js";
 export { TextureLoader } from "./TextureLoader.js";
 export { fetchBytes, createAssetTransportTracker } from "./LoaderFetch.js";
 export { requestIdentityDetails } from "./AssetLoader.js";

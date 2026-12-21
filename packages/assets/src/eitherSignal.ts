@@ -4,7 +4,7 @@
  * signal; with none, `undefined`. Uses `AbortSignal.any` where the browser has it.
  *
  * @example
- * import { eitherSignal } from "@aura3d/engine/assets";
+ * import { eitherSignal } from "@aura3d/assets/request-policy";
  *
  * const page = new AbortController();
  * const signal = eitherSignal(page.signal, AbortSignal.timeout(10_000));

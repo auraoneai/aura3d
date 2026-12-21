@@ -23,7 +23,7 @@ import {
   type Q4,
   type RigidBodyBake,
   type RigidBodyStepper,
-  type V3
+  type Vec3
 } from "./math.js";
 import {
   CHAIN_BAKE_HZ,
@@ -51,7 +51,7 @@ function isBackendMissing(error: unknown): boolean {
  */
 export async function createPhysicsChainStepper(
   layout: readonly ChainPiecePose[],
-  pieceSize: V3,
+  pieceSize: Vec3,
   triggerFrame: number,
   seed: number
 ): Promise<RigidBodyStepper & { dispose(): void }> {
@@ -96,10 +96,10 @@ export async function createPhysicsChainStepper(
   };
 }
 
-export function planChainReaction(beat: Explainer3DBeat, p: Explainer3DParamsOf<"chain-reaction">, anchor: V3): Explainer3DPlan {
+export function planChainReaction(beat: Explainer3DBeat, p: Explainer3DParamsOf<"chain-reaction">, anchor: Vec3): Explainer3DPlan {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const seed = beat.seed ?? hashStringSeed(beat.id);
-  const size: V3 = [p.pieceSize[0], p.pieceSize[1], p.pieceSize[2]];
+  const size: Vec3 = [p.pieceSize[0], p.pieceSize[1], p.pieceSize[2]];
   const layout = chainLayout(p.pieces, p.path, p.spacing, size, seed);
   const piecesId = id("pieces");
   const groundId = id("ground");

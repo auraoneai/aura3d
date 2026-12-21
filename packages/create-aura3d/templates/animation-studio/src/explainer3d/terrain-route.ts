@@ -22,7 +22,7 @@ import {
   v3normalize,
   v3scale,
   v3sub,
-  type V3
+  type Vec3
 } from "./math.js";
 import {
   rigNodeId,
@@ -48,7 +48,7 @@ async function loadDemGrid(demTile: string): Promise<{ readonly grid: Float32Arr
   return { grid: normalizeGrid(tile.elevations), w: tile.width, h: tile.height };
 }
 
-export async function planTerrainRoute(beat: Explainer3DBeat, p: Explainer3DParamsOf<"terrain-route">, anchor: V3): Promise<Explainer3DPlan> {
+export async function planTerrainRoute(beat: Explainer3DBeat, p: Explainer3DParamsOf<"terrain-route">, anchor: Vec3): Promise<Explainer3DPlan> {
   const id = (part: string): string => rigNodeId(beat.id, part);
   const warnings: string[] = [];
   let grid: Float32Array;
@@ -95,7 +95,7 @@ export async function planTerrainRoute(beat: Explainer3DBeat, p: Explainer3DPara
   });
   const startId = id("start");
   const headId = id("head");
-  const marker = (nid: string, at: V3, c: string): AuraSceneNode =>
+  const marker = (nid: string, at: Vec3, c: string): AuraSceneNode =>
     primitives
       .sphere({ name: nid, size: [0.12, 0.12, 0.12], position: [...at], material: material.emissive({ color: c, emissive: c, emissiveIntensity: 2 }), castShadow: false })
       .runtime({ id: nid })
@@ -139,7 +139,7 @@ export async function planTerrainRoute(beat: Explainer3DBeat, p: Explainer3DPara
             const ahead = polylineAt(route, Math.min(1, k + 0.08));
             const behind = polylineAt(route, Math.max(0, k - 0.08));
             const dir = v3normalize(v3sub(ahead, behind));
-            const back = v3length2(dir) > 0 ? v3scale(dir, -1.6) : ([0, 0, 1.6] as V3);
+            const back = v3length2(dir) > 0 ? v3scale(dir, -1.6) : ([0, 0, 1.6] as Vec3);
             return { position: v3add(v3add(at, back), [0, 1.4, 0]), target: ahead, fov: 50 };
           }
           return orbitPose(v3add(anchor, [0, HEIGHT_SCALE * 0.4, 0]), TERRAIN_SIZE * 1.25, 25 + 10 * clamp01(k), 38, 40);
@@ -152,6 +152,6 @@ export async function planTerrainRoute(beat: Explainer3DBeat, p: Explainer3DPara
   };
 }
 
-function v3length2(a: V3): number {
+function v3length2(a: Vec3): number {
   return a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
 }
