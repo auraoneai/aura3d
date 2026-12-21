@@ -140,7 +140,13 @@ class Prd02ShadowsRenderPass extends BaseRenderPass {
     if (ctx.device.kind === "webgpu") {
       throw new RenderDeviceError("PRD-02 comparison lookup requires a WebGPU depth-comparison shadow layout; encoded-color graph atlases use the forward bridge instead.", "PRD02_COMPARISON_SHADOW_LAYOUT_UNAVAILABLE");
     }
-    const config = shadowSystemConfigFromSource(ctx);
+    // A `shadows.vsm` clipmap of five to eight levels packs two levels per compare texture; the lookup chunk samples all
+    // of them when the program is built with A3D_CASCADE_COUNT equal to the level count (shadow_receive.glsl.ts).
+    const sourceConfig = shadowSystemConfigFromSource(ctx);
+    // Packed targets are 2 * mapSize wide: keep them inside the device texture limit (reported as a clamped map size).
+    const packedLimit = Math.floor((ctx.device.maxShadowAtlasSize ?? 8192) / 2);
+    const config: ShadowSystemConfigInput = sourceConfig.vsm !== undefined && sourceConfig.fit === undefined && sourceConfig.cascades > 4
+      && sourceConfig.mapSize > packedLimit ? { ...sourceConfig, mapSize: packedLimit, mapSizeClamped: true } : sourceConfig;
     const casters = ctx.items.filter(prd02ShadowCasterEligible);
     const { sunDirection, localLights } = collectShadowSystemLights(ctx);
     if (config.filter === "vsm" || localLights.some(light => light.variance)) {

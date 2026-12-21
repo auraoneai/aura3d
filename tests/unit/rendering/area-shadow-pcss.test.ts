@@ -247,10 +247,13 @@ describe("generated programs", () => {
     expect(wgsl({ features: { [AREA_SHADOW_PCSS_FEATURE]: true }, lights: { ...lightsAxis, rect: 0, spot: 1 } }).fragment).not.toContain("generatedAreaShadowTile");
   });
 
-  it("the WGSL material block appends localShadowPcss at the end (existing offsets stay)", () => {
-    const member = GENERATED_PBR_MATERIAL_LAYOUT.members!.at(-1)!;
-    expect(member.name).toBe("localShadowPcss");
-    expect(member.offset + 12 * 16).toBe(GENERATED_PBR_MATERIAL_LAYOUT.size);
+  it("the WGSL material block appends localShadowPcss after the earlier fields (existing offsets stay)", () => {
+    const members = GENERATED_PBR_MATERIAL_LAYOUT.members!;
+    const index = members.findIndex((member) => member.name === "localShadowPcss");
+    const member = members[index]!;
+    // Only the packed-cascade fields (vsm-packed-cascades.test.ts) follow it.
+    expect(members.slice(index + 1).map((next) => next.name)).toEqual(["csmFar2", "csmStart2", "csmNormal2", "csmRadius2", "csmMatrices2"]);
+    expect(members[index + 1]!.offset).toBe(member.offset + 12 * 16);
   });
 
   it("shader chunk sources carry the blocker search and the penumbra scale", () => {

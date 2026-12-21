@@ -1,4 +1,5 @@
 import { SHADOW_PCSS_FACTOR_GLSL } from "../../../program/chunks/shadow_forward.glsl";
+import { withPackedSunMapGlsl } from "../../../shadows/PackedSunMap";
 
 /**
  * GU47 E-D (PRD §3.1) `a3d_scene`: the scene built-ins a `material.custom` shader may read, each bound by the forward pass
@@ -50,7 +51,7 @@ vec3 a3dSceneFog(vec3 color, float viewDistance) {
  * GU47 E-D: `a3dFragWorldPosition()` reconstructs this fragment's world position from `gl_FragCoord` and the bound
  * `u_a3dInverseViewProjection` (exact for any author vertex displacement; no varying needed).
  */
-export const A3D_SHADOW_GLSL = /* glsl */ `
+export const A3D_SHADOW_GLSL: string = withPackedSunMapGlsl(/* glsl */ `
 #include <a3d_scene>
 uniform mat4 u_a3dInverseViewProjection;
 uniform sampler2D u_shadowMapTexture;
@@ -113,4 +114,4 @@ vec3 a3dFragWorldPosition() {
   float w = abs(world.w) > 1e-8 ? world.w : 1e-8;
   return world.xyz / w;
 }
-`;
+`);

@@ -1,6 +1,7 @@
 import { timedPass } from "./webgpu/PassTimestamps";
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
+import { PACKED_SUN_MAP_WGSL } from "./shadows/PackedSunMap";
 import { toneCurveUniform } from "./output/customToneCurve";
 import { describeOutputColor, type RenderOutputColorSpaceNegotiation } from "./RenderDevice";
 import { describeDepthAttachment, depthBindingError, depthBindings, isDepthBindingKind } from "./DepthBinding";
@@ -13774,7 +13775,8 @@ fn fs_mipmap_blit(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
       ],
       1740
     );
-    data.set([uniformNumber(command.uniforms?.get("u_shadowPcfSampleCount"), 1), 0, 0, 0], 1744);
+    // shadowParams1.y: `u_shadowMapPacked` (0 ordinary map, 1 / 2 left / right half of a packed vsm clipmap).
+    data.set([uniformNumber(command.uniforms?.get("u_shadowPcfSampleCount"), 1), uniformNumber(command.uniforms?.get("u_shadowMapPacked"), 0), 0, 0], 1744);
     setNativeShadowPcfSamples(data, command.uniforms?.get("u_shadowPcfSamples"), 1748);
     data.set(uniformMat4(command.uniforms?.get("u_spotShadowMatrix")) ?? identityMatrix(), 1876);
     const spotLightPosition = uniformVec3(command.uniforms?.get("u_spotShadowLightPosition")) ?? [0, 0, 0];
@@ -15478,6 +15480,7 @@ fn perturbNormal(normalInput: vec3<f32>, tangentFrame: vec4<f32>, normalSample: 
   return normalize(tangent * mapped.x + bitangent * mapped.y + n * max(mapped.z, 0.001));
 }
 
+${PACKED_SUN_MAP_WGSL}
 fn a3dNativeShadowFactor(worldPosition: vec3<f32>, normal: vec3<f32>, lightDirection: vec3<f32>, useSpot: bool, shadowSampler: sampler, shadowTexture: texture_2d<f32>) -> f32 {
   var shadowMatrix = u_draw.shadowMapMatrix;
   var bias = u_draw.shadowParams0.x;
@@ -15529,7 +15532,10 @@ fn a3dNativeShadowFactor(worldPosition: vec3<f32>, normal: vec3<f32>, lightDirec
     if (useSpot) { sampleData = u_draw.spotShadowPcf[i]; }
     let weight = max(sampleData.z, 0.0);
     let offset = sampleData.xy * texelSize;
-    let storedDepth = textureSampleLevel(shadowTexture, shadowSampler, sampleUv + offset, 0.0).r;
+    // Sun map holding one level of a packed vsm clipmap: clamp the tap to the level's half (shadows/PackedSunMap.ts).
+    let packed = select(u_draw.shadowParams1.y, 0.0, useSpot);
+    let tapUv = vec2<f32>(a3dShadowPackedUv(vec2<f32>(sampleUv.x + offset.x, 0.0), packed, texelSize.y).x, sampleUv.y + offset.y);
+    let storedDepth = textureSampleLevel(shadowTexture, shadowSampler, tapUv, 0.0).r;
     let sampleTexelDistance = max(1.0, length(sampleData.xy));
     let receiverDepth = projectedDepth - bias - slopeTexelBias * sampleTexelDistance;
     shadowed = shadowed + select(0.0, 1.0, receiverDepth > storedDepth) * weight;

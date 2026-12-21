@@ -16,6 +16,10 @@ function compiledBindings(material: ReturnType<typeof createCustomShaderMaterial
 const FRAGMENT = "in vec3 vWorld; in vec3 vN; out vec4 outColor;\nvoid main() { outColor = vec4(vec3(a3dSunShadowAuto(vWorld, vN)), 1.0); }";
 const VERTEX = "out vec3 vWorld; out vec3 vN;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vN = normalMatrix * normal; gl_Position = modelViewProjectionMatrix * vec4(position, 1.0); }";
 
+/** The author chunk routes its sun-map taps through `a3dShadowPackedUv` (packed vsm clipmaps); undo that to compare. */
+const unpackedTaps = (source: string) => source
+  .replaceAll("a3dShadowPackedUv(uv + offset)", "uv + offset").replaceAll("a3dShadowPackedUv(uv + tap)", "uv + tap");
+
 describe("material.custom sun-shadow receive", () => {
   it("receiveShadow: true includes a3d_shadow, compiles, and salts the cache key", () => {
     const withShadow = { glsl: { vertex: VERTEX, fragment: FRAGMENT }, receiveShadow: true };
@@ -50,7 +54,9 @@ describe("material.custom sun-shadow receive", () => {
   it("samples the shadow map exactly like the built-in lit programs (same slope, bias and PCF statements)", () => {
     const chunk = A3D_AUTHOR_GLSL_CHUNKS.find((c) => c.name === "a3d_shadow")!.source;
     const core = (src: string) => src.slice(src.indexOf("float slopeTangent"), src.indexOf("return mix(1.0, 1.0 - occlusion")).trim();
-    expect(core(chunk)).toBe(core(SHADOW_FORWARD_FACTOR_GLSL));
+    // Identical apart from the packed vsm clipmap tap clamp (shadows/PackedSunMap.ts), which is a no-op on ordinary maps.
+    expect(core(unpackedTaps(chunk))).toBe(core(SHADOW_FORWARD_FACTOR_GLSL));
+    expect(chunk).toContain("texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset))");
     expect(chunk).toContain("worldPosition + receiverNormal * u_shadowMapNormalBias");
     expect(chunk).toContain("if (u_shadowMapEnabled < 0.5) return 1.0;");
   });
@@ -60,8 +66,10 @@ describe("6.0: contact hardening reaches every a3d_shadow receiver (F5)", () => 
   it("the GLSL chunk declares u_shadowPcss and takes the built-in programs' blocker search when it is set", () => {
     const chunk = A3D_AUTHOR_GLSL_CHUNKS.find((c) => c.name === "a3d_shadow")!.source;
     expect(chunk).toContain("uniform vec4 u_shadowPcss;");
-    // Byte-identical PCSS functions to the generated program's shadow_contact_hardening chunk.
-    expect(chunk).toContain(SHADOW_PCSS_FACTOR_GLSL);
+    // Byte-identical PCSS functions to the generated program's shadow_contact_hardening chunk, apart from the packed
+    // vsm clipmap tap clamp.
+    expect(unpackedTaps(chunk)).toContain(SHADOW_PCSS_FACTOR_GLSL);
+    expect(chunk).toContain("texture(u_shadowMapTexture, a3dShadowPackedUv(uv + tap))");
     expect(SHADOW_CONTACT_HARDENING_CHUNK_GLSL).toContain(SHADOW_PCSS_FACTOR_GLSL);
     const body = chunk.slice(chunk.indexOf("float a3dSunShadow("));
     expect(body).toContain("if (u_shadowPcss.x > 0.0) return a3dForwardShadowFactorPcss(worldPosition + receiverNormal * u_shadowMapNormalBias, receiverNormal);");

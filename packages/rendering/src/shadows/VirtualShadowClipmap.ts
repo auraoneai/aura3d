@@ -2,8 +2,9 @@
  * Virtual shadow maps for the sun (`shadows.vsm`): a camera-centred clipmap whose levels are rendered page by page.
  *
  * Level `l` is a square of `E_l = level0ExtentMeters * levelScaleFactor^l` metres across the sun, centred on the camera
- * and snapped to whole pages in sun space, drawn into its own `mapSize` map (one cascade texture per level, so the
- * WebGL2 and WebGPU forward receivers sample it exactly like a cascade). A level has `P = mapSize / pageTexels` pages
+ * and snapped to whole pages in sun space, drawn into `mapSize` texels (one cascade slot per level, so the WebGL2 and
+ * WebGPU forward receivers sample it exactly like a cascade; see `vsmLevelLayout` for how up to eight levels share four
+ * textures). A level has `P = mapSize / pageTexels` pages
  * per axis. Each frame the planner:
  *  1. marks the pages a visible receiver can sample: the receiver's light-space footprint intersected with the camera
  *     frustum slice the level serves (`needed`);
@@ -20,15 +21,49 @@ import type { VirtualShadowClipmapConfig } from "../contracts/shadows";
 import { cameraDepthOf, itemWorldBounds, standardViewProjection, type CascadeFitterCamera, type DirectionalCascadeFit } from "./DirectionalCascadeFitter";
 
 /**
- * Levels the forward receivers can sample. Each sampled level is one cascade slot: its own 2D map
- * (`u_shadowMapTexture`, `u_csmMap1..3`) plus one lane of the vec4 split / normal / radius uniforms and one
- * `csmMatrices` entry in the shared WebGL2 and WebGPU receivers. A fifth map would push the generated WebGPU program
- * past the 16 sampled textures per stage the default `maxSampledTexturesPerShaderStage` guarantees once base colour,
- * normal, metal-roughness, occlusion, emissive, DFG, environment, local atlas and contact maps are bound, so the
- * receivers stay at four. More requested levels are folded into the four (`VirtualShadowClipmap.sampledLevel`): the
- * nearest level keeps its resolution and the farthest reaches the extent of the last requested level.
+ * Most clipmap levels the renderer draws and samples: every level `shadows.vsm({ levels })` accepts (its validated range is
+ * 1..8). Each level is one cascade slot of the shared WebGL2 and WebGPU receivers (one split / normal / radius lane and
+ * one matrix). Up to `VSM_MAX_UNPACKED_LEVELS` levels each own a `mapSize` texture; five to eight levels pack two levels
+ * per texture (`vsmLevelLayout`), so the generated WebGPU program never binds more than four sun shadow textures and
+ * stays inside the 16 sampled textures per stage the default `maxSampledTexturesPerShaderStage` guarantees.
  */
-export const VSM_MAX_SAMPLED_LEVELS = 4;
+export const VSM_MAX_SAMPLED_LEVELS = 8;
+/** Levels up to which each level owns its own square map (the classic four-cascade layout, byte-identical receivers). */
+export const VSM_MAX_UNPACKED_LEVELS = 4;
+
+/** Where level `level` of a `count`-level clipmap lives. */
+export interface VsmLevelSlot {
+  /** Cascade texture index (`u_shadowMapTexture`, `u_csmMap1..3`). */
+  readonly target: number;
+  /** Packed layouts only: 0 = left half, 1 = right half of the `2 * mapSize` wide target. */
+  readonly half?: 0 | 1;
+}
+
+/**
+ * Texture layout of a `count`-level clipmap. With `count <= 4` level `l` renders into its own square target `l`. With
+ * `count` 5..8 the targets are twice as wide as tall (`2 * mapSize` x `mapSize`): level `2k` fills the left half and level
+ * `2k + 1` the right half of target `k`. Level matrices stay level-local (uv 0..1 over the level); the receivers map uv
+ * into the level's half and clamp every tap to it, so filters never read a neighbouring level.
+ */
+export function vsmLevelLayout(count: number): { readonly packed: boolean; readonly targets: number; readonly slots: readonly VsmLevelSlot[] } {
+  const levels = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, Math.floor(count)));
+  const packed = levels > VSM_MAX_UNPACKED_LEVELS;
+  return {
+    packed,
+    targets: packed ? Math.ceil(levels / 2) : levels,
+    slots: Array.from({ length: levels }, (_, l): VsmLevelSlot => packed ? { target: l >> 1, half: (l & 1) as 0 | 1 } : { target: l })
+  };
+}
+
+/**
+ * Clip-space remap that draws a level-local view-projection into one half of a packed target: NDC x in [-1, 1] lands in
+ * [-1, 0] (left half) or [0, 1] (right half). Geometry outside the level spills into the other half, so every packed
+ * draw is scissored to its page rectangles (which lie inside the half).
+ */
+export function vsmPackedDrawViewProjection(drawViewProjection: ArrayLike<number>, half: 0 | 1): Float32Array {
+  const offset = half === 0 ? -0.5 : 0.5;
+  return multiply([0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, offset, 0, 0, 1], drawViewProjection);
+}
 /** A level whose dirty pages split into more rectangles than this redraws their bounding rectangle instead. */
 export const VSM_MAX_RECTS_PER_LEVEL = 8;
 /** Pages the eye may drift from a level's origin before the level re-centres (and re-renders). */
@@ -52,6 +87,8 @@ export interface VirtualClipmapLevelPlan {
   readonly neededPages: number;
   readonly cachedPages: number;
   readonly rects: readonly VirtualPageRect[];
+  /** Texture and (packed layouts) half the level renders into; see `vsmLevelLayout`. */
+  readonly slot: VsmLevelSlot;
   /** Pages the rectangles redraw (can exceed the dirty needed pages when rectangles were merged). */
   readonly renderedPages: number;
   /** True when the whole level was invalidated this frame (first frame, scroll, sun turn, depth range, new target). */
@@ -62,8 +99,8 @@ export interface VirtualClipmapFrame {
   readonly levels: readonly VirtualClipmapLevelPlan[];
   readonly requestedLevels: number;
   readonly pageTexels: number;
-  /** Set when more levels were requested than sampled: the requested level each sampled slot renders. */
-  readonly foldedLevels?: readonly number[];
+  /** True when the levels pack two per texture (5..8 levels, `vsmLevelLayout`). */
+  readonly packed: boolean;
   /** Set by `planFixed`: one level over the sun's fixed `shadow.fit` box. */
   readonly fixedFit?: boolean;
 }
@@ -78,7 +115,7 @@ export interface VirtualClipmapFrameInput {
   readonly receivers?: readonly RenderItem[];
   /** Cap on levels (runtime governor / cascade budget). */
   readonly maxLevels?: number;
-  /** Identity of each level's render target; a new target invalidates the level. */
+  /** Identity of each level's render target (two packed levels share one); a new target invalidates the level. */
   readonly targets?: readonly (object | null | undefined)[];
 }
 
@@ -212,20 +249,9 @@ export class VirtualShadowClipmap {
     return this.config.level0ExtentMeters * Math.pow(this.config.levelScaleFactor, level);
   }
 
-  /**
-   * The requested clipmap level that sampled slot `slot` of `count` renders. With no more levels requested than
-   * sampled, the identity. Otherwise the slots spread evenly (in level index, so geometrically in extent) from level 0
-   * to the last requested level: the near level keeps its texel size, the far one keeps the requested reach, and the
-   * middle levels take a larger scale step.
-   */
-  sampledLevel(slot: number, count: number): number {
-    const requested = Math.max(1, Math.floor(this.config.levels));
-    if (requested <= count || count <= 1) return slot;
-    return Math.round((slot * (requested - 1)) / (count - 1));
-  }
-
   plan(input: VirtualClipmapFrameInput): VirtualClipmapFrame {
-    const count = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, this.config.levels, input.maxLevels ?? VSM_MAX_SAMPLED_LEVELS));
+    const count = Math.max(1, Math.min(VSM_MAX_SAMPLED_LEVELS, Math.floor(this.config.levels), input.maxLevels ?? VSM_MAX_SAMPLED_LEVELS));
+    const layout = vsmLevelLayout(count);
     const pagesPerAxis = Math.max(4, Math.floor(input.mapSize / this.config.pageTexels));
     const pageTexels = input.mapSize / pagesPerAxis;
     const basis = lightBasis(input.lightDirection);
@@ -269,7 +295,7 @@ export class VirtualShadowClipmap {
     let previousSplit = near;
     let needTotal = 0, renderTotal = 0, cachedTotal = 0;
     for (let l = 0; l < count; l += 1) {
-      const extent = this.levelExtent(this.sampledLevel(l, count));
+      const extent = this.levelExtent(l);
       const pageWorld = extent / pagesPerAxis;
       // Origin hysteresis: keep the previous page origin while the eye stays within VSM_ORIGIN_SLACK_PAGES of it, so
       // a moving camera re-renders a level only every few pages instead of every page (the split below leaves room).
@@ -385,19 +411,21 @@ export class VirtualShadowClipmap {
         neededPages += 1;
         if (state.valid[i]) cachedPages += 1; else dirty[i] = 1;
       }
-      const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection);
+      const slot = layout.slots[l]!;
+      // Packed layouts: the right-hand level's scissors start one map width to the right.
+      const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, drawViewProjection, slot.half === 1 ? input.mapSize : 0);
       let renderedPages = 0;
       for (const rect of rects) {
         for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) state.valid[y * pagesPerAxis + x] = 1;
         renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
       }
       needTotal += neededPages; renderTotal += renderedPages; cachedTotal += cachedPages;
-      plans.push({ fit, pagesPerAxis, neededPages, cachedPages, rects, renderedPages, invalidated });
+      plans.push({ fit, pagesPerAxis, neededPages, cachedPages, rects, slot, renderedPages, invalidated });
       previousSplit = splitFar;
     }
     this.levels.length = count;
     this.lastStats = { neededPages: needTotal, renderedPages: renderTotal, cachedPages: cachedTotal, levels: count };
-    return { levels: plans, requestedLevels: this.config.levels, pageTexels, ...(this.config.levels > count ? { foldedLevels: plans.map((_, l) => this.sampledLevel(l, count)) } : {}) };
+    return { levels: plans, requestedLevels: this.config.levels, pageTexels, packed: layout.packed };
   }
 
   /**
@@ -472,7 +500,7 @@ export class VirtualShadowClipmap {
       renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
     }
     this.lastStats = { neededPages, renderedPages, cachedPages, levels: 1 };
-    return { levels: [{ fit, pagesPerAxis, neededPages, cachedPages, rects, renderedPages, invalidated }], requestedLevels: this.config.levels, pageTexels, fixedFit: true };
+    return { levels: [{ fit, pagesPerAxis, neededPages, cachedPages, rects, slot: { target: 0 }, renderedPages, invalidated }], requestedLevels: this.config.levels, pageTexels, packed: false, fixedFit: true };
   }
 
   /** Forget the validity of every page (call when the targets' contents are lost or a draw failed). */
@@ -484,8 +512,9 @@ export class VirtualShadowClipmap {
 /**
  * Dirty pages → scissor rectangles: horizontal runs per row, merged downward when the next row has the same run.
  * More than `VSM_MAX_RECTS_PER_LEVEL` rectangles collapse into their bounding rectangle (fewer draws, more texels).
+ * `scissorOffsetX` shifts the scissors (not the page indices) into the right half of a packed target.
  */
-export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexels: number, drawViewProjection: Float32Array): VirtualPageRect[] {
+export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexels: number, drawViewProjection: Float32Array, scissorOffsetX = 0): VirtualPageRect[] {
   const open = new Map<string, { px0: number; px1: number; py0: number; py1: number }>();
   const done: { px0: number; px1: number; py0: number; py1: number }[] = [];
   for (let y = 0; y < pagesPerAxis; y += 1) {
@@ -522,7 +551,7 @@ export function mergePageRects(dirty: Uint8Array, pagesPerAxis: number, pageTexe
     const remap = [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, -(nx0 + nx1) / (nx1 - nx0), -(ny0 + ny1) / (ny1 - ny0), 0, 1];
     return {
       ...r,
-      scissor: { x: r.px0 * pageTexels, y: r.py0 * pageTexels, width: (r.px1 - r.px0) * pageTexels, height: (r.py1 - r.py0) * pageTexels },
+      scissor: { x: scissorOffsetX + r.px0 * pageTexels, y: r.py0 * pageTexels, width: (r.px1 - r.px0) * pageTexels, height: (r.py1 - r.py0) * pageTexels },
       cullViewProjection: multiply(remap, drawViewProjection)
     };
   });

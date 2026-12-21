@@ -45,6 +45,7 @@ import { rayTracedSunShadowsActive } from "./rayTracedActive";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
+import { VSM_MAX_SAMPLED_LEVELS } from "./VirtualShadowClipmap";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
 import {
   contactHardeningReceiver,
@@ -118,8 +119,8 @@ function shadowOptionsOf(source: SourceLike): ShadowOptionsLike | undefined {
   return shadow && typeof shadow === "object" ? (shadow as ShadowOptionsLike) : undefined;
 }
 
-function clampCascades(value: number): 1 | 2 | 3 | 4 {
-  return Math.min(4, Math.max(1, Math.round(value))) as 1 | 2 | 3 | 4;
+function clampCascades(value: number, max = 4): ShadowSystemConfigInput["cascades"] {
+  return Math.min(max, Math.max(1, Math.round(value))) as ShadowSystemConfigInput["cascades"];
 }
 
 /**
@@ -145,9 +146,10 @@ export function prd02ShadowConfig(
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
   const request = compiled?.requestedCascadeCount ?? compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades;
-  // `shadows.vsm` with a fixed box caches the box's pages (one level); with cascades it is the clipmap.
+  // `shadows.vsm` with a fixed box caches the box's pages (one level); with cascades it is the clipmap of every requested
+  // level (1..8, VSM_MAX_SAMPLED_LEVELS; five to eight pack two levels per texture). Split cascades stay at four.
   const vsm = compiled?.vsm && Number.isFinite(compiled.vsm.levels) && compiled.vsm.levels >= 1 ? compiled.vsm : undefined;
-  const cascades = fit || !csmOn ? 1 : vsm ? clampCascades(vsm.levels) : clampCascades(compiled?.cascades ?? request);
+  const cascades = fit || !csmOn ? 1 : vsm ? clampCascades(vsm.levels, VSM_MAX_SAMPLED_LEVELS) : clampCascades(compiled?.cascades ?? request);
   const far = cameraFar ?? 200;
   return {
     enabled: (compiled?.enabled ?? true) && options?.enabled !== false,
@@ -572,20 +574,28 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const steppedConfig: ShadowSystemConfigInput = contactHardeningSteppedDown
     ? (({ contactHardening: _dropped, ...rest }) => rest)(rawConfig)
     : rawConfig;
-  const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeClamp.maxShadowCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
+  // The governor's full-quality rung allows four maps, the split-cascade maximum. A `shadows.vsm` clipmap keeps every
+  // requested level there (up to eight, packed); only a stepped-down rung (fewer than four) caps its levels too.
+  const runtimeCascades = runtimeClamp?.maxShadowCascades;
+  const cascadeCap = runtimeCascades === undefined ? undefined
+    : rawConfig.vsm !== undefined && runtimeCascades >= 4 ? VSM_MAX_SAMPLED_LEVELS : runtimeCascades;
+  const governed: ShadowSystemConfigInput = runtimeClamp && (runtimeCascades !== undefined || runtimeClamp.maxShadowMapSize !== undefined)
     ? {
       ...steppedConfig,
-      ...(runtimeClamp.maxShadowCascades !== undefined && runtimeClamp.maxShadowCascades < rawConfig.cascades
+      ...(cascadeCap !== undefined && cascadeCap < rawConfig.cascades
         ? { cascadeReductionReason: "runtime-budget" } : {}),
-      cascades: runtimeClamp.maxShadowCascades !== undefined
-        ? (Math.min(rawConfig.cascades, runtimeClamp.maxShadowCascades) as 1 | 2 | 3 | 4)
+      cascades: cascadeCap !== undefined
+        ? (Math.max(1, Math.min(rawConfig.cascades, cascadeCap)) as ShadowSystemConfigInput["cascades"])
         : rawConfig.cascades,
       mapSize: runtimeClamp.maxShadowMapSize !== undefined
         ? Math.min(rawConfig.mapSize, runtimeClamp.maxShadowMapSize)
         : rawConfig.mapSize
     }
     : steppedConfig;
-  const deviceLimit = input.device.maxShadowAtlasSize ?? 4096;
+  // A packed clipmap (5..8 vsm levels) draws targets twice as wide as `mapSize`; keep that width inside the device limit
+  // (reported as a clamped map size, like any other device clamp).
+  const packedVsm = governed.vsm !== undefined && governed.fit === undefined && governed.cascades > 4;
+  const deviceLimit = Math.floor((input.device.maxShadowAtlasSize ?? 4096) / (packedVsm ? 2 : 1));
   const config: ShadowSystemConfigInput = governed.mapSize > deviceLimit
     ? { ...governed, mapSize: deviceLimit, mapSizeClamped: true }
     : governed;
@@ -725,9 +735,15 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   }
   const steppedDownContactHardening = contactHardeningSteppedDown ? rawConfig.contactHardening : undefined;
   const fits = system.cascadeFits();
-  const maps = fits.map((fit) => {
-    const texture = uniforms.cascadeTextures[fit.index] ?? null;
-    return texture ? { fit, map: bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld, steppedDownContactHardening) } : null;
+  // A packed clipmap (5..8 levels) draws two levels into one twice-as-wide texture; each map keeps its level-local
+  // matrix and texel size and names its half (`packedHalf`) so the receivers sample only that level.
+  const slots = system.cascadeSlots();
+  const maps = fits.map((fit, i) => {
+    const slot = slots[i] ?? { target: fit.index };
+    const texture = uniforms.cascadeTextures[slot.target] ?? null;
+    if (!texture) return null;
+    const map = bridgeShadowMap(texture, fit.drawViewProjection, config, fit.texelWorld, steppedDownContactHardening);
+    return { fit, map: slot.half === undefined ? map : { ...map, packedHalf: slot.half } };
   });
   if (maps.length === 0 || maps.some((entry) => entry === null)) {
     return bail(

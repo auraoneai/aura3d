@@ -4,7 +4,7 @@ import { FRAME_STRUCT, logDepthWgsl, mapUvWgsl, encodeOutputWgsl } from "./Gener
 import { FORWARD_SHADOW_PCSS_WGSL } from "../shadows/GraphPcss";
 import { TEXTURE_MAPPING_WGSL } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
-import { cascadeReceiverWgsl } from "../shadows/CascadeReceiver";
+import { cascadeReceiverWgsl, cascadeTextureCount } from "../shadows/CascadeReceiver";
 import { applyOutputWgsl, OUTPUT_HOOK_FEATURE, outputHookSource } from "../ShaderTemplateHooks";
 import { localFilterWgsl } from "../program/chunks/local_filter";
 import { VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
@@ -256,7 +256,11 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "sceneGuide", type: vec4, wgsl: "vec4f" },
   ...["skinShape", "skinDepth", "skinTint", "hairStrands", "characterLayers", "normalAxes"].map((name) => ({ name, type: vec4, wgsl: "vec4f" })),
   // Area-light PCSS per local shadow tile (shadows/AreaShadowPcss.ts): [2t] emitter half axes, [2t + 1] limits.
-  { name: "localShadowPcss", type: { kind: "array", element: vec4, length: 12 }, wgsl: "array<vec4f, 12>" }
+  { name: "localShadowPcss", type: { kind: "array", element: vec4, length: 12 }, wgsl: "array<vec4f, 12>" },
+  // Packed sun maps (5..8 cascades, a `shadows.vsm` clipmap): far / blend start / normal bias / PCSS radius of cascades
+  // 4..7 and their matrices (shadows/CascadeReceiver.ts). Zero for every program with four or fewer cascades.
+  ...["csmFar2", "csmStart2", "csmNormal2", "csmRadius2"].map(name => ({ name, type: vec4, wgsl: "vec4f" })),
+  { name: "csmMatrices2", type: { kind: "array", element: mat4, length: 4 }, wgsl: "array<mat4x4f, 4>" }
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -383,7 +387,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   if (![0, 1, 2, 4].includes(f.lights.rect)) unsupported("lights.rect", "invalid rectangular light bucket");
   if (!["opaque", "mask", "blend"].includes(f.alphaMode)) unsupported("alphaMode", `alpha mode ${String(f.alphaMode)}`);
   if (f.shadows.contact && f.lights.dir === 0) unsupported("shadows.contact", "contact shadow without a directional light");
-  if (![0, 1, 2, 3, 4].includes(f.shadows.cascades)) unsupported("shadows.cascades", "invalid shadow cascade count");
+  if (![0, 1, 2, 3, 4, 5, 6, 7, 8].includes(f.shadows.cascades)) unsupported("shadows.cascades", "invalid shadow cascade count");
   if (!Number.isInteger(f.shadows.localShadows) || f.shadows.localShadows < 0 || f.shadows.localShadows > 6) unsupported("shadows.localShadows", "invalid local shadow tile count");
   for (const [name, map] of Object.entries(f.maps)) {
     if (!map) continue;
@@ -1169,7 +1173,8 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (mode.lobeMaps.anisotropy !== undefined) resources.push({ uniform: "u_anisotropyTexture", samplerBinding: 46, textureBinding: 47, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   if (mode.skinning) resources.push({ uniform: "u_boneTexture", textureBinding: 48, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.morph) resources.push({ uniform: "u_morphTexture", textureBinding: 49, dimension: "2d-array", sampleType: "unfilterable-float" });
-  if (directEnabled) for (let i = 1; i < f.shadows.cascades; i++) {
+  // Five to eight cascades pack two per texture, so a program never binds more than four sun maps.
+  if (directEnabled) for (let i = 1; i < cascadeTextureCount(f.shadows.cascades); i++) {
     resources.push({ uniform: `u_csmMap${i}`, samplerBinding: 126 + 2*i, textureBinding: 127 + 2*i, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
   }
   if (f.shadows.cascades && directEnabled) resources.push({ uniform: "u_shadowMapTexture", samplerBinding: 50, textureBinding: 51, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
@@ -2037,6 +2042,11 @@ const GENERATED_PBR_DIRECT_UNIFORMS: ReadonlyMap<string, { readonly field: strin
   ["u_csmRadius", { field: "csmRadius", component: 0, length: 4 }],
   ["u_csmDepth", { field: "csmDepth", component: 0, length: 4 }],
   ["u_csmMatrices", { field: "csmMatrices", component: 0, length: 64 }],
+  ["u_csmFar2", { field: "csmFar2", component: 0, length: 4 }],
+  ["u_csmStart2", { field: "csmStart2", component: 0, length: 4 }],
+  ["u_csmNormal2", { field: "csmNormal2", component: 0, length: 4 }],
+  ["u_csmRadius2", { field: "csmRadius2", component: 0, length: 4 }],
+  ["u_csmMatrices2", { field: "csmMatrices2", component: 0, length: 64 }],
   // Classic fog and environment intensities that day/night and weather animate.
   ["u_fogColor", { field: "fogColor", component: 0, length: 3 }],
   ["u_fogDensity", { field: "fogParams", component: 2, length: -1 }],
@@ -2272,6 +2282,11 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     csmRadius: numbers(uniforms, "u_csmRadius", 4, ZEROS_4),
     csmDepth: numbers(uniforms, "u_csmDepth", 4, ZEROS_4),
     csmMatrices: rows(numbers(uniforms, "u_csmMatrices", 64, ZEROS_64), 4, 16),
+    csmFar2: numbers(uniforms, "u_csmFar2", 4, ZEROS_4),
+    csmStart2: numbers(uniforms, "u_csmStart2", 4, ZEROS_4),
+    csmNormal2: numbers(uniforms, "u_csmNormal2", 4, ZEROS_4),
+    csmRadius2: numbers(uniforms, "u_csmRadius2", 4, ZEROS_4),
+    csmMatrices2: rows(numbers(uniforms, "u_csmMatrices2", 64, ZEROS_64), 4, 16),
     localShadowMatrices: rows(localMatrices, 6, 16),
     localShadowReceivers: rows(localReceivers, 6, 4),
     localShadowRects: rows(localRects, 6, 4),

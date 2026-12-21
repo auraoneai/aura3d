@@ -41,11 +41,11 @@ export class VarianceShadowPass {
     this.vertices.setAttribute(2, "position", [-1, 3, 0]);
   }
 
-  private target(label: string, size: number): RenderTarget {
+  private target(label: string, width: number, height = width): RenderTarget {
     const old = this.targets.get(label);
-    if (old && !old.disposed && old.width === size) return old;
+    if (old && !old.disposed && old.width === width && old.height === height) return old;
     old?.dispose();
-    const target = this.device.createRenderTarget({ label, width: size, height: size, depth: false, format: "rgba16f" });
+    const target = this.device.createRenderTarget({ label, width, height, depth: false, format: "rgba16f" });
     this.targets.set(label, target);
     return target;
   }
@@ -53,19 +53,21 @@ export class VarianceShadowPass {
   /**
    * Filters each view's `rect` of `source` into the persistent result target of `label` (other texels keep their
    * previous result). Taps clamp to `bounds` (default: the rect, so atlas tiles never bleed into each other); the
-   * horizontal pass covers `horizontalRect` (default: the rect) so the vertical pass reads fresh texels.
+   * horizontal pass covers `horizontalRect` (default: the rect) so the vertical pass reads fresh texels. The result has
+   * the source's size, which need not be square (a packed `shadows.vsm` target is twice as wide: pass each level's half
+   * as `bounds` so its blur never reads the neighbouring level).
    */
   filter(source: RenderTarget, label: string, views: readonly { rect: AtlasTile["scissor"]; settings?: VarianceSettings; bounds?: AtlasTile["scissor"]; horizontalRect?: AtlasTile["scissor"] }[]): Texture {
-    const size = source.width;
-    const result = this.target("vsm-" + label, size);
-    const temp = this.target(label === "atlas" ? "vsm-local-temp" : "vsm-sun-temp", size);
+    const width = source.width, height = source.height ?? source.width;
+    const result = this.target("vsm-" + label, width, height);
+    const temp = this.target(label === "atlas" ? "vsm-local-temp" : "vsm-sun-temp", width, height);
     const depth = this.device.kind === "webgpu" ? source.colorTexture : source.depthTexture;
     if (!depth) throw new Error("SHADOW_VSM_DEPTH_UNAVAILABLE");
     const previous = this.device.getRenderTarget?.() ?? null;
     try {
       for (const { rect, settings, bounds: clampRect = rect, horizontalRect = rect } of views) {
         const kernel = varianceKernel(settings ?? DEFAULT_VARIANCE_SETTINGS);
-        const y = this.device.kind === "webgpu" ? size - clampRect.y - clampRect.height : clampRect.y;
+        const y = this.device.kind === "webgpu" ? height - clampRect.y - clampRect.height : clampRect.y;
         const bounds = [clampRect.x, y, clampRect.x + clampRect.width - 1, y + clampRect.height - 1];
         const draw = (src: Texture, dst: RenderTarget, axis: number[], phase: string, scissor = rect) => {
           this.device.setRenderTarget(dst);
