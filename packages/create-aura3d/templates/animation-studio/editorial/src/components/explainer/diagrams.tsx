@@ -274,15 +274,18 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
           const y = vertical ? reach * h : h * 0.5;
           const above = !vertical && i % 2 === 0;
           const slotW = vertical ? w - 60 : Math.min(w / Math.max(1, Math.ceil(n / 2)), 360);
+          // End labels stay inside the card: aligned to its edge instead of centred on the tick.
+          const slotX = Math.max(0, Math.min(w - slotW, x - slotW / 2));
+          const align = vertical || slotX > x - slotW / 2 + 1 ? "left" : slotX < x - slotW / 2 - 1 ? "right" : "center";
           return (
             <div
               key={`${ev.at}-${i}`}
               style={{
                 position: "absolute",
-                left: vertical ? x : x - slotW / 2,
+                left: vertical ? x : slotX,
                 top: vertical ? y - ts.label * 1.3 : above ? y - 22 - ts.label * 2.8 : y + 22,
                 width: slotW,
-                textAlign: vertical ? "left" : "center",
+                textAlign: align,
                 opacity: appear,
                 transform: `translate3d(0, ${((1 - appear) * (above ? 10 : -10)).toFixed(2)}px, 0)`,
               }}

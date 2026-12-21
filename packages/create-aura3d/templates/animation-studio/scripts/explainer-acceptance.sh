@@ -54,6 +54,7 @@ run_episode() {
   step validate scene validate &&
   step prelint scene lint --pre-render &&
   step slop scene slop &&
+  step layout scene readcheck --aspect "$aspect" &&
   step proof env AURA_CHROME_PATH="${AURA_CHROME_PATH:-}" \
     "$(command -v bash)" -c "cd '$ROOT' && pnpm exec tsx --tsconfig tsconfig.base.json packages/create-aura3d/templates/animation-studio/scripts/animation-scene.ts proof --aspect '$aspect'" &&
   step render env AURA_QUALITY=final AURA_CHROME_PATH="${AURA_CHROME_PATH:-}" \
