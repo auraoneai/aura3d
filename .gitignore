@@ -529,6 +529,11 @@ evidence/look-reference-frames/
 # unit tests and the examples/formats-verify route.
 !/fixtures/formats/
 !/fixtures/formats/**
+# Noto Sans Latin-1 subset (SIL OFL 1.1, with OFL.txt and NOTICE.md) embedded for 3DM annotation text by tools/fonts/embed-noto-sans.mjs.
+!/fixtures/third-party/
+/fixtures/third-party/*
+!/fixtures/third-party/fonts/
+!/fixtures/third-party/fonts/**
 tests/fixtures/agent-loop-seeded/_work-*/
 tests/fixtures/agent-loop-seeded/_staged-*/
 

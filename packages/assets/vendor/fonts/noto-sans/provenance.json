@@ -1,0 +1,13 @@
+{
+  "schema": "aura3d.vendor-provenance/1",
+  "artifact": "Noto Sans Regular Latin-1 subset embedded in src/fonts/notoSansLatin1.ts",
+  "sourceFile": "https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf",
+  "sourceVersion": "Version 2.015",
+  "sourceSha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
+  "subsetTool": "fontTools 4.62.1 pyftsubset (unicodes U+0020-007E, U+00A0-00FF and listed symbols; hinting and layout features removed)",
+  "subsetSha256": "7cd5ac7bf943f6f523522ff462a3cb88bfd195256b8bad909b480b7df696e02d",
+  "subsetBytes": 16116,
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
+  "modification": "Subsetted to Latin-1 and unhinted. Noto Sans declares no Reserved Font Name."
+}

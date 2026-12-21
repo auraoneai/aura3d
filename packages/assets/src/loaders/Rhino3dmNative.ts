@@ -32,7 +32,7 @@
  * `RhinoImportLimits` the loader passes in.
  */
 import { arcCurve, catmullClark, extrusionSurface, lineCurve, nurbsCurve, nurbsSurface, planeSurface, polyCurve, polylineCurve, revSurface, sampleCurve, sumSurface, tessellateFace, tessellatePlanarRegion, type Curve, type Plane, type Surface, type V2, type V3 } from "./Rhino3dmGeometry.js";
-import { BUILTIN_GLYPH_CELLS } from "@aura3d/rendering";
+import { glyphTriangles, loadAnnotationFont, type OutlineFont } from "../fonts/OutlineFont.js";
 import { RhinoImportError, type RhinoLightData, type RhinoDecoder, type RhinoImportLimits, type RhinoMaterialData, type RhinoMeshData, type RhinoObjectData } from "./RhinoLoader.js";
 
 const TCODE_SHORT = 0x80000000;
@@ -830,31 +830,37 @@ function readAnnotationCore(state: ArchiveState, cursor: Cursor): AnnotationCore
 }
 
 /**
- * Text drawn with Aura3D's built-in 5 x 7 cell font (the `text3D` / SDF fallback glyphs) as filled quads on the
- * annotation plane, `height` tall. 3DM archives name fonts but do not embed outlines, and Aura3D bundles no
- * outline font. Lowercase letters use the uppercase glyphs; the font covers A-Z, 0-9, Basic Latin punctuation,
- * the degree, plus-minus and diameter signs. Other characters are counted in `missing`.
+ * Text as filled glyph-outline triangles on the annotation plane, from the embedded Noto Sans outline font
+ * (`loadAnnotationFont`; 3DM archives name fonts but do not embed them). `height` is the capital-letter height,
+ * as Rhino's dimension-style text height is; lines are 1.6 heights apart and advance with the font's metrics.
+ * Characters the font lacks (outside Latin-1 and the listed symbols) are counted in `missing`; the diameter sign
+ * U+2300 falls back to the Latin "Ø" glyph.
  */
-function glyphQuads(text: string, height: number, anchor: V2, hAlign: number, vAlign: number, rotation: number, map: (p: V2) => V3, out: { positions: V3[]; faces: [number, number, number, number][] }, missing: { count: number }): void {
-  const cell = height / 7, advance = cell * 6, lines = text.toUpperCase().split("\n");
+function outlineText(font: OutlineFont, text: string, height: number, anchor: V2, hAlign: number, vAlign: number, rotation: number, map: (p: V2) => V3, out: { positions: V3[]; faces: (readonly number[])[] }, missing: { count: number }): void {
+  const scale = height / font.capHeight, lines = text.split("\n");
   const blockHeight = height * (lines.length * 1.6 - 0.6);
   const dy = vAlign <= 2 ? -height : vAlign <= 4 ? -blockHeight / 2 + (lines.length - 1) * height * 1.6 : (lines.length - 1) * height * 1.6;
   const cos = Math.cos(rotation), sin = Math.sin(rotation);
   lines.forEach((line, row) => {
-    const width = line.length * advance - cell;
-    const dx = hAlign === 1 ? -width / 2 : hAlign === 2 ? -width : 0;
-    [...line].forEach((ch, column) => {
-      const rows = BUILTIN_GLYPH_CELLS[ch];
-      if (!rows) { if (ch !== " ") missing.count++; return; }
-      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
-        if (rows[r]?.[c] !== "1") continue;
-        const x0 = dx + column * advance + c * cell, y0 = dy - row * height * 1.6 + (6 - r) * cell;
-        const corner = (x: number, y: number): V3 => map([anchor[0] + x * cos - y * sin, anchor[1] + x * sin + y * cos]);
-        const base = out.positions.length;
-        out.positions.push(corner(x0, y0), corner(x0 + cell, y0), corner(x0 + cell, y0 + cell), corner(x0, y0 + cell));
-        out.faces.push([base, base + 1, base + 2, base + 3]);
-      }
+    const glyphs = [...line].map((ch) => {
+      const code = ch.codePointAt(0)!;
+      const glyph = font.glyphOf(code) ?? (code === 0x2300 ? font.glyphOf(0xd8) : undefined);
+      if (glyph === undefined && !/\s/.test(ch)) missing.count++;
+      return glyph ?? font.glyphOf(0x20) ?? 0;
     });
+    const width = glyphs.reduce((sum, g) => sum + font.advance(g), 0) * scale;
+    let pen = hAlign === 1 ? -width / 2 : hAlign === 2 ? -width : 0;
+    const baseline = dy - row * height * 1.6;
+    for (const glyph of glyphs) {
+      const { points, triangles } = glyphTriangles(font, glyph);
+      const base = out.positions.length;
+      for (const [x, y] of points) {
+        const px = pen + x * scale, py = baseline + y * scale;
+        out.positions.push(map([anchor[0] + px * cos - py * sin, anchor[1] + px * sin + py * cos]));
+      }
+      for (const [a, b, c] of triangles) out.faces.push([base + a, base + b, base + c]);
+      pen += font.advance(glyph) * scale;
+    }
   });
 }
 
@@ -863,7 +869,7 @@ function planeMap(p: Plane): (q: V2) => V3 {
 }
 const formatLength = (value: number) => (Math.round(value * 100) / 100).toString();
 
-type Mesher = { lines: V3[]; fill: { positions: V3[]; faces: [number, number, number, number][] } };
+type Mesher = { lines: V3[]; fill: { positions: V3[]; faces: (readonly number[])[] } };
 const formatAngle = (radians: number) => `${formatLength(radians * 180 / Math.PI)}\u00b0`;
 
 /** Solid arrowhead with its tip at `tip`, pointing along `dir` (unit, plane coordinates), `size` long and size / 3 wide. */
@@ -871,7 +877,7 @@ function arrow(m: Mesher, map: (p: V2) => V3, tip: V2, dir: V2, size: number): v
   const back: V2 = [tip[0] - dir[0] * size, tip[1] - dir[1] * size], side: V2 = [-dir[1] * size / 6, dir[0] * size / 6];
   const base = m.fill.positions.length;
   m.fill.positions.push(map(tip), map([back[0] - side[0], back[1] - side[1]]), map([back[0] + side[0], back[1] + side[1]]));
-  m.fill.faces.push([base, base + 1, base + 2, base + 2]);
+  m.fill.faces.push([base, base + 1, base + 2]);
 }
 function polyline(m: Mesher, map: (p: V2) => V3, points: readonly V2[]): void {
   for (let i = 0; i + 1 < points.length; i++) m.lines.push(map(points[i]!), map(points[i + 1]!));
@@ -888,7 +894,7 @@ const label = (userText: string, measured: string) => userText ? userText.replac
  * primitives (extension, dimension, arc and leader lines) plus filled triangles (arrowheads and glyph quads) on
  * the annotation plane, following each type's definition points and its dimension style.
  */
-function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }): RhinoMeshData[] {
+function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }, font: OutlineFont): RhinoMeshData[] {
   const outer = versionedChunk(state, data).content;
   const p2 = (): V2 => [outer.f64(), outer.f64()];
   let core: AnnotationCore, userText = "";
@@ -901,7 +907,7 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
   const style = core.override ?? styles.get(core.styleId) ?? DEFAULT_DIMSTYLE;
   const map = planeMap(core.plane);
   const m: Mesher = { lines: [], fill: { positions: [], faces: [] } };
-  const text = (value: string, at: V2, hAlign = 1, vAlign = 5, rotation = 0) => glyphQuads(value, style.textHeight, at, hAlign, vAlign, rotation, map, m.fill, missing);
+  const text = (value: string, at: V2, hAlign = 1, vAlign = 5, rotation = 0) => outlineText(font, value, style.textHeight, at, hAlign, vAlign, rotation, map, m.fill, missing);
   const a = style.arrowSize;
   switch (classId) {
     case CLASS_TEXT: text(core.text, [0, 0], core.hAlign, core.vAlign, core.rotation); break;
@@ -981,7 +987,7 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
   if (m.lines.length) meshes.push({ positions: m.lines as unknown as RhinoMeshData["positions"], faces: [], topology: "lines", segments: m.lines.filter((_, i) => i % 2 === 0).map((_, i) => [i * 2, i * 2 + 1] as const) });
   if (m.fill.faces.length) {
     const n = (() => { const z = core.plane.z; const l = Math.hypot(...z) || 1; return [z[0] / l, z[1] / l, z[2] / l] as V3; })();
-    meshes.push({ positions: m.fill.positions, normals: m.fill.positions.map(() => n), faces: m.fill.faces.map((f) => f[2] === f[3] ? [f[0], f[1], f[2]] as const : f) });
+    meshes.push({ positions: m.fill.positions, normals: m.fill.positions.map(() => n), faces: m.fill.faces as unknown as RhinoMeshData["faces"] });
   }
   return meshes;
 }
@@ -990,16 +996,16 @@ function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styl
  * ON_TextDot: a screen-space label (height in points). It has no world size, so it is drawn on the world XY plane
  * at its centre point with the document's dimension-style text height (the first style, or Rhino's default 1).
  */
-function readTextDot(state: ArchiveState, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }): RhinoMeshData[] {
+function readTextDot(state: ArchiveState, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }, font: OutlineFont): RhinoMeshData[] {
   const [major] = data.version();
   if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM text dot version.");
   const centre = point3(data);
   data.i32();
   const value = charge(state, data.wstring(state.limits.maxMetadataBytes));
   const height = ([...styles.values()][0] ?? DEFAULT_DIMSTYLE).textHeight;
-  const fill = { positions: [] as V3[], faces: [] as [number, number, number, number][] };
-  glyphQuads(value, height, [0, 0], 1, 3, 0, (q) => [centre[0] + q[0], centre[1] + q[1], centre[2]], fill, missing);
-  return fill.faces.length ? [{ positions: fill.positions, normals: fill.positions.map(() => [0, 0, 1] as V3), faces: fill.faces }] : [];
+  const fill = { positions: [] as V3[], faces: [] as (readonly number[])[] };
+  outlineText(font, value, height, [0, 0], 1, 3, 0, (q) => [centre[0] + q[0], centre[1] + q[1], centre[2]], fill, missing);
+  return fill.faces.length ? [{ positions: fill.positions, normals: fill.positions.map(() => [0, 0, 1] as V3), faces: fill.faces as unknown as RhinoMeshData["faces"] }] : [];
 }
 
 interface Attributes {
@@ -1374,7 +1380,9 @@ export function createNative3dmDecoder(): RhinoDecoder {
                 if (budget.vertices > limits.maxVertices || budget.faces > limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
                 entries.set(attributes.id, { kind: "mesh", attributes, meshes: [{ positions: t.positions, normals: t.normals, texcoords: t.uvs, faces: t.triangles }] });
               } else if (ANNOTATION_CLASSES.has(object.classId)) {
-                const meshes = object.classId === CLASS_TEXT_DOT ? readTextDot(state, object.data, dimStyles, missingGlyphs) : readAnnotation(state, object.classId, object.data, dimStyles, missingGlyphs);
+                // The outline font module is imported only when the archive has an annotation.
+                const font = await loadAnnotationFont();
+                const meshes = object.classId === CLASS_TEXT_DOT ? readTextDot(state, object.data, dimStyles, missingGlyphs, font) : readAnnotation(state, object.classId, object.data, dimStyles, missingGlyphs, font);
                 if (!meshes.length) { report("empty annotation"); return; }
                 for (const mesh of meshes) { budget.vertices += mesh.positions.length; budget.faces += mesh.faces.length; }
                 if (budget.vertices > limits.maxVertices || budget.faces > limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Annotation geometry exceeds limits.");
@@ -1466,7 +1474,7 @@ export function createNative3dmDecoder(): RhinoDecoder {
       }
       const textured = materials.reduce((sum, material) => sum + material.textures, 0);
       if (textured) report("material texture slots other than diffuse, bump and opacity", textured);
-      if (missingGlyphs.count) report("annotation characters outside the built-in cell font", missingGlyphs.count);
+      if (missingGlyphs.count) report("annotation characters outside the embedded Noto Sans Latin-1 font", missingGlyphs.count);
       return {
         document: {
           metersPerUnit,

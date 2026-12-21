@@ -9,6 +9,13 @@ import { createGLTFRenderResources } from "../../packages/assets/src/GLTFRenderR
 import { collectEmbeddedModelLights } from "../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
 import { DEFAULT_RHINO_IMPORT_LIMITS, inspectRhinoArchive, parseRhinoArchive, RhinoLoader } from "../../packages/assets/src/loaders/RhinoLoader";
 import { createBuiltinFormatRegistry } from "../../packages/assets/src/BuiltinFormatRegistry";
+import { glyphTriangles, loadAnnotationFont } from "../../packages/assets/src/fonts/OutlineFont";
+
+/** Triangles the embedded Noto Sans outlines give a string (one fill per glyph, counters left open). */
+const glyphTriangleCount = async (text: string) => {
+  const font = await loadAnnotationFont();
+  return [...text.replace(/\n/g, "")].reduce((n, ch) => n + glyphTriangles(font, font.glyphOf(ch.codePointAt(0)!)!).triangles.length, 0);
+};
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../../fixtures/formats/3dm/${name}`, import.meta.url)));
 const decode = (bytes: Uint8Array, limits = DEFAULT_RHINO_IMPORT_LIMITS) =>
@@ -405,15 +412,18 @@ describe("built-in 3DM reader: lights, material textures and annotations", () =>
     expect(relative.materials[0]!.baseColorTexture).toBeDefined();
   });
 
-  it("draws text and linear dimensions with the built-in cell font on the annotation plane", async () => {
+  it("draws text and linear dimensions as filled Noto Sans outlines on the annotation plane", async () => {
     const { document } = await decode(fixture("annotations-v8.3dm"));
     expect(document.unsupportedObjects).toEqual([]);
     const label = document.objects.find((o) => o.name === "Label")!.mesh!;
-    // "AURA 3D" / "Rhino 8: (ok)" (lowercase drawn as capitals, punctuation from the extended cell font) at 0.5 m
-    // cap height, bottom-aligned at (0, 2): two lines 0.8 m apart, every character drawn.
+    // "AURA 3D" / "Rhino 8: (ok)" at 0.5 m cap height, bottom-aligned at (0, 2): baselines at 2.8 and 2, every
+    // character (real lowercase, counters in o/8/A/R open) drawn from its own outline.
+    expect(label.faces.length).toBe(await glyphTriangleCount("AURA 3D\nRhino 8: (ok)"));
+    expect(label.faces.every((f) => f.length === 3)).toBe(true);
     const ys = label.positions.map((p) => p[1]);
-    expect(Math.min(...ys)).toBeCloseTo(2, 9);
-    expect(Math.max(...ys)).toBeCloseTo(3.3, 9);
+    expect(Math.min(...ys)).toBeGreaterThan(1.85); // the parentheses descend below the baseline
+    expect(Math.min(...ys)).toBeLessThan(1.95);
+    expect(Math.max(...ys)).toBeCloseTo(3.3, 1);
     expect(label.positions.every((p) => p[2] === 0)).toBe(true);
     const width = document.objects.findIndex((o) => o.name === "Width");
     const parts = document.objects.filter((o) => o.parentIndex === width).map((o) => o.mesh!);
@@ -421,12 +431,13 @@ describe("built-in 3DM reader: lights, material textures and annotations", () =>
     // Extension lines at x 0 and 4 (offset 0.0625, past the dimension line by 0.125) and the dimension line at y 1.
     expect(lines.positions).toEqual([[0, 0.0625, 0], [0, 1.125, 0], [4, 0.0625, 0], [4, 1.125, 0], [0, 1, 0], [4, 1, 0]]);
     const fill = parts.find((m) => m.topology === undefined)!;
-    // Two arrowheads (0.3 m) and the measured text "4" centred above the line (gap 0.1, height 0.5).
+    // Two arrowheads (0.3 m) and the measured text "4" centred above the line (gap 0.1, cap height 0.5).
     expect(fill.positions.slice(0, 3)).toEqual([[0, 1, 0], [0.3, 1.05, 0], [0.3, 0.95, 0]]);
+    expect(fill.faces.length).toBe(2 + await glyphTriangleCount("4"));
     const text = fill.positions.slice(6);
-    expect(Math.min(...text.map((p) => p[1]))).toBeCloseTo(1.1, 9);
-    expect(Math.max(...text.map((p) => p[1]))).toBeCloseTo(1.6, 9);
-    expect((Math.min(...text.map((p) => p[0])) + Math.max(...text.map((p) => p[0]))) / 2).toBeCloseTo(2, 9);
+    expect(Math.min(...text.map((p) => p[1]))).toBeCloseTo(1.1, 6);
+    expect(Math.max(...text.map((p) => p[1]))).toBeCloseTo(1.6, 1);
+    expect((Math.min(...text.map((p) => p[0])) + Math.max(...text.map((p) => p[0]))) / 2).toBeCloseTo(2, 1);
   });
 
   it("draws angular, radial, diameter, ordinate, centre-mark, leader and text-dot annotations", async () => {
@@ -459,10 +470,11 @@ describe("built-in 3DM reader: lights, material textures and annotations", () =>
     // Leader: polyline through its three points with an arrow at the first and text after the last.
     expect(lines("Leader").slice(0, 2)).toEqual([[9, -8, 0], [10, -7, 0]]);
     expect(Math.min(...fill("Leader").slice(3).map((p) => p[0]))).toBeGreaterThan(11);
-    // Text dot "DOT" centred on (9, 2) at the dimension style's 0.5 m height.
+    // Text dot "DOT" centred on (9, 2) at the dimension style's 0.5 m cap height.
     const dot = fill("Dot");
-    expect((Math.min(...dot.map((p) => p[0])) + Math.max(...dot.map((p) => p[0]))) / 2).toBeCloseTo(9, 9);
-    expect(Math.max(...dot.map((p) => p[1])) - Math.min(...dot.map((p) => p[1]))).toBeCloseTo(0.5, 9);
+    expect((Math.min(...dot.map((p) => p[0])) + Math.max(...dot.map((p) => p[0]))) / 2).toBeCloseTo(9, 1);
+    expect(Math.max(...dot.map((p) => p[1])) - Math.min(...dot.map((p) => p[1]))).toBeCloseTo(0.5, 1);
+    expect(parts("Dot").find((m) => m.topology === undefined)!.faces.length).toBe(await glyphTriangleCount("DOT"));
     expect(document.unsupportedObjects).toEqual([]);
   });
 

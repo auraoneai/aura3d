@@ -21,7 +21,7 @@
  *   rhino-textures   embedded-texture-v8.3dm: a 2 x 2 m tile with an embedded magenta/white checker (diffuse and
  *                    bump) and an embedded opacity ramp, opaque on the left fading to 0 on the right, over yellow.
  *   rhino-relative   relative-texture-v8.3dm: the same tile whose checker is the relative file checker.png.
- *   rhino-annotations annotations-v8.3dm in 0.5 m block letters: "AURA 3D" / "RHINO 8: (OK)" at Rhino (0, 2); a 4 m
+ *   rhino-annotations annotations-v8.3dm in 0.5 m Noto Sans outline text: "AURA 3D" / "Rhino 8: (ok)" at Rhino (0, 2); a 4 m
  *                    linear dimension; a 90 degree angular dimension at (6, 0); radius R1.2 at (0, -4) and
  *                    diameter at (5, -4); an X ordinate at (0, -8); a centre mark at (5, -8); a "NOTE" leader at
  *                    (9, -8); a "DOT" text dot at (9, 2).
