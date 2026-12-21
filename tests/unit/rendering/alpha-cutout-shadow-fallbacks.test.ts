@@ -449,3 +449,73 @@ describe("custom casters: logarithmic derived alpha depth", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
+
+describe("custom casters: forward fragments that used to be unwrappable", () => {
+  const VERT = "#version 300 es\nlayout(location = 0) in vec3 p;\nvoid main() { gl_Position = vec4(p, 1.0); }\n";
+  const mrt = "#version 300 es\nprecision highp float;\nlayout(location = 1) out vec4 guide;\nlayout(location = 0) out vec4 color;\nvoid main() { color = vec4(1.0, 1.0, 1.0, 0.3); guide = vec4(0.0); }\n";
+  const depthWrite = "#version 300 es\nprecision highp float;\nout vec4 color;\nfloat bias() { gl_FragDepth = gl_FragCoord.z + 0.01; return 1.0; }\nvoid main() { color = vec4(bias(), 1.0, 1.0, 0.5); }\n";
+  const vec3Out = "#version 300 es\nprecision highp float;\nout vec3 color;\nvoid main() { color = vec3(1.0); }\n";
+
+  it("wraps GLSL through output 0, keeps author depth writes, and gives non-vec4 outputs alpha 1", () => {
+    for (const logarithmic of [false, true]) {
+      const wrapped = wrapGlslFragment(mrt, { logarithmic }) as string;
+      expect(wrapped).toContain("float a3dDepthAlpha = color.a;");
+      const depth = wrapGlslFragment(depthWrite, { logarithmic }) as string;
+      expect(depth).toContain("a3dAuthorFragDepth = gl_FragCoord.z;");
+      expect(depth.indexOf("highp float a3dAuthorFragDepth;")).toBeLessThan(depth.indexOf("float bias()"));
+      expect(wrapGlslFragment(vec3Out, { logarithmic }) as string).toContain("float a3dDepthAlpha = 1.0;");
+    }
+  });
+
+  it.runIf(glslang)("the wrapped GLSL variants compile", () => {
+    for (const logarithmic of [false, true]) for (const [name, source] of [["mrt", mrt], ["depth", depthWrite], ["vec3", vec3Out]] as const) {
+      compileGlsl(VERT, wrapGlslFragment(source, { logarithmic }) as string, `wrap-${name}-${logarithmic}`);
+    }
+  });
+
+  const structOut = `struct Out { @location(0) color: vec4<f32>, @location(1) guide: vec4<f32>, @builtin(frag_depth) depth: f32, };
+@fragment fn fs_main(@location(0) uv: vec2<f32>, @builtin(position) frag: vec4<f32>) -> Out {
+  var o: Out; o.color = vec4<f32>(uv, 0.0, uv.x); o.guide = vec4<f32>(0.0); o.depth = frag.z * 0.5; return o;
+}`;
+  const rawStage = `struct Mine { tint: vec4<f32>, };
+@group(0) @binding(0) var<uniform> mine: Mine;
+@fragment fn main_fs(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> { return mine.tint * vec4<f32>(1.0, 1.0, 1.0, uv.y); }`;
+
+  it("wraps a WGSL output struct through its @location(0) member and keeps its frag_depth", () => {
+    const wrapped = wrapWgslFragment(structOut) as string;
+    expect(wrapped).toContain("let a3dDepthAlpha = a3dAuthorOut.color.a;");
+    expect(wrapped).toContain("A3dAlphaLogDepthOutput(vec4<f32>(vec3<f32>(a3dAuthorOut.depth), 1.0), a3dAuthorOut.depth)");
+  });
+
+  it("wraps a raw WGSL stage by appending the depth uniforms to its own block", () => {
+    const raw = { vertex: "", bindings: [{ name: "tint", kind: "vec4" as const }] };
+    const wrapped = wrapWgslFragment(rawStage, { raw }) as string;
+    expect(wrapped).toMatch(/struct Mine \{ tint: vec4<f32>,\s*u_a3dDepthAlphaCutoff: f32,\s*u_a3dDepthAlphaHash: f32,/);
+    expect(wrapped).toContain("mine.u_a3dDepthAlphaCutoff");
+    // A raw stage with no block of its own gets one declared from the material's numeric bindings.
+    const bare = wrapWgslFragment("@fragment fn f() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }", { raw }) as string;
+    expect(bare).toContain("struct A3dRawDepthUniforms {\n  tint: vec4<f32>,");
+    // A raw passthrough block that is not a portable block leaves no slot.
+    expect(wrapWgslFragment(rawStage, { raw: { vertex: "", bindings: [] } })).toMatchObject({ reason: expect.stringMatching(/non-portable uniform block/) });
+  });
+
+  it.runIf(naga)("the wrapped WGSL variants validate", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a3d-alpha2-wrap-"));
+    try {
+      const block = (log: boolean) => `struct A { u_a3dDepthAlphaCutoff: f32, u_a3dDepthAlphaHash: f32, ${log ? "u_a3dLogDepthRange: vec2<f32>, u_a3dLogDepthParams: vec4<f32>," : ""} };\n@group(0) @binding(0) var<uniform> aura: A;\n`;
+      const raw = { vertex: "", bindings: [{ name: "tint", kind: "vec4" as const }] };
+      for (const logarithmic of [false, true]) {
+        const files = {
+          struct: block(logarithmic) + (wrapWgslFragment(structOut, { logarithmic }) as string),
+          raw: wrapWgslFragment(rawStage, { logarithmic, raw }) as string,
+          bare: wrapWgslFragment("@fragment fn f() -> @location(0) vec3<f32> { return vec3<f32>(1.0); }", { logarithmic, raw }) as string
+        };
+        for (const [name, code] of Object.entries(files)) {
+          const file = join(dir, `${name}-${logarithmic}.wgsl`);
+          writeFileSync(file, code);
+          expect(() => execFileSync("naga", [file], { encoding: "utf8", stdio: "pipe" }), `${name} ${logarithmic}`).not.toThrow();
+        }
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});

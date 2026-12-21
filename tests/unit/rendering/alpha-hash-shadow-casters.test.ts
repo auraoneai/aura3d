@@ -229,8 +229,8 @@ describe("custom shader casters", () => {
   });
 
   it("wrap GLSL and WGSL fragments and refuse unwrappable ones with a reason", () => {
-    expect(wrapGlslFragment("out vec4 a; out vec4 b; void main() {}")).toMatchObject({ reason: expect.stringMatching(/2 colour outputs/) });
-    expect(wrapGlslFragment("out vec4 c; void main() { gl_FragDepth = 0.0; }")).toMatchObject({ reason: expect.stringMatching(/gl_FragDepth/) });
+    expect(wrapGlslFragment("out vec4 a; out vec4 b; void main() {}")).toMatchObject({ reason: expect.stringMatching(/none at layout\(location = 0\)/) });
+    expect(wrapGlslFragment("out ivec4 c; void main() { c = ivec4(1); }")).toMatchObject({ reason: expect.stringMatching(/integer/) });
     const wrapped = wrapWgslFragment("@fragment fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> { return vec4<f32>(uv, 0.0, uv.x); }");
     expect(typeof wrapped).toBe("string");
     expect(wrapped as string).toContain("a3dAuthorFragmentMain(uv)");
