@@ -58,13 +58,24 @@ describe("portable TSL material compiler", () => {
     expect(tsl.compile(options).spec).toEqual(material.node({ graph: restored, uniforms }).custom);
   });
 
-  it("rejects dynamic persistent loops instead of silently discarding the body", () => {
+  it("never silently discards a dynamic persistent loop body", () => {
     const value = tsl.Fn(() => {
       const sum = tsl.float(0).toVar();
       tsl.Loop(tsl.uniform(3, { type: "int" }), () => sum.addAssign(1));
       return sum;
     })();
-    expect(() => tsl.compile({ roughnessNode: value })).toThrow(/static integer bounds/);
+    // The serializable shader graph cannot hold a uniform-bound loop, so it still refuses it.
+    expect(() => shaderGraph.fromTsl({ roughnessNode: value })).toThrow(/static integer bounds/);
+    // Since 8e044730e0 (gap row 17) a lit material lowers it through the direct GLSL/WGSL emitters instead of
+    // refusing: the loop keeps its uniform bound and body, and its result drives the lit roughness slot.
+    const lit = tsl.compile({ roughnessNode: value });
+    expect(lit.fragment).toMatch(/for \(int (\w+) = 0; \1 < \w*tslUniform0; \1\+\+\) \{\s*(\w+) \+= 1\.0;\s*\}/);
+    const glslSum = /\b(tslv\d+) \+= 1\.0;/.exec(lit.fragment)![1]!;
+    expect(lit.fragment).toContain(`float auraGraph_roughness = clamp(${glslSum}, 0.0, 1.0);`);
+    const wgsl = (lit as unknown as { wgsl: { fragment: string } }).wgsl.fragment;
+    expect(wgsl).toMatch(/for \(var (\w+): i32 = 0; \1 < aura\.\w*tslUniform0; \1\+\+\) \{\s*(\w+) \+= 1\.0;\s*\}/);
+    const wgslSum = /\b(tslv\d+) \+= 1\.0;/.exec(wgsl)![1]!;
+    expect(wgsl).toContain(`let auraGraph_roughness = clamp(${wgslSum}, 0.0, 1.0);`);
     expect(tsl.compile({ colorNode: tsl.vec3(value) }).fragment).toContain("for (");
   });
 
