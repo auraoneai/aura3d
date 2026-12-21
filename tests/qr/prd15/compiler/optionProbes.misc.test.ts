@@ -23,6 +23,7 @@ import { modelMatrixFor } from "../../../../packages/engine/src/agent-api/compil
 import { createModelMatrixCache } from "../../../../packages/engine/src/agent-api/sceneGraph";
 import { worldLabelsFromSnapshot } from "../../../../packages/engine/src/agent-api/compiler/labels";
 import { createProductionPrimitiveGeometry, createProductionRuntimePrimitiveEntries } from "../../../../packages/engine/src/agent-api/compiler/primitives";
+import { practicalEmissionOf } from "../../../../packages/engine/src/agent-api/compiler/practicalEmission";
 import { applyCustomUniformWrites, type AuraCustomShaderMaterial } from "../../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { createProductionRuntimeEnvironment } from "../../../../packages/engine/src/agent-api/compiler/environment";
 import { collectAuraSceneEvidence } from "../../../../packages/engine/src/agent-api/sceneEvidence";
@@ -166,6 +167,22 @@ const OBSERVERS: Record<string, Observer> = {
     try {
       atmosphere.trackFogNodes([effects.fog({ density: 0.05, name: value as string }).toJSON() as never]);
       return atmosphere.report().fog.activeNodeId;
+    } finally { atmosphere.dispose(); }
+  },
+  /** Row 26: `practical: true` registers the emission uniform with the world practical scale (compiler/practicalEmission.ts). */
+  "consumer.practicalEmission": (row, value) => {
+    const build = row.builder === "material.metal" ? material.metal : material.pbr;
+    const entry = createProductionRuntimePrimitiveEntries([primitives.box({ material: build({ emissive: "#ffaa00", emissiveIntensity: 2, practical: value as boolean }) }).toJSON()])[0]!;
+    const record = practicalEmissionOf(entry.resources[0]!.material);
+    entry.resources[0]!.material.dispose();
+    return record ? [record.uniform, record.base] : "none";
+  },
+  /** atmosphere.volumetric.noise reaches the renderer's atmosphere snapshot (the froxel inject reads it there). */
+  "consumer.fogSnapshotNoise": (_row, value) => {
+    const atmosphere = new LiveAtmosphere();
+    try {
+      atmosphere.trackFogNodes([effects.fog({ density: 0.05, noise: value as never }).toJSON() as never]);
+      return atmosphere.renderSnapshot()?.fog?.noise;
     } finally { atmosphere.dispose(); }
   },
   /** Without an environment node the production environment falls back to a scene-category preset read from node names. */

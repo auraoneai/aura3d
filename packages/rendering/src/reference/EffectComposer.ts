@@ -28,6 +28,7 @@ import {
   type ToneMappingPresetName
 } from "./PostProcessPass";
 import { RenderDeviceError, type RenderDevice, type RenderTarget } from "../RenderDevice";
+import { smaaPixels, type SmaaOptions } from "./SmaaPixels";
 import { type TextureFormat } from "../Texture";
 
 export type PostProcessComposerPass =
@@ -43,7 +44,9 @@ export type PostProcessComposerPass =
   | { readonly name: "ssr"; readonly options: SSROptions }
   | { readonly name: "taa"; readonly options: TAAOptions }
   | { readonly name: "outline"; readonly options?: OutlineOptions }
-  | { readonly name: "fxaa"; readonly options?: FXAAOptions };
+  | { readonly name: "fxaa"; readonly options?: FXAAOptions }
+  /** SMAA 1x (edges, weights, neighbourhood blend) — the CPU reference of the GPU chains' S11 stage. */
+  | { readonly name: "smaa"; readonly options?: SmaaOptions };
 
 export interface PostProcessComposerOptions {
   readonly device: RenderDevice;
@@ -277,10 +280,6 @@ export function createPostProcessCapabilityReport(device: RenderDevice): PostPro
       requiredCapability: "float-readback"
     });
   }
-  unsupportedEffects.push({
-    name: "smaa",
-    reason: "SMAA is not implemented in the public A3D postprocess pass catalog; use FXAA or TAA."
-  });
 
   return {
     backend: device.info.backend,
@@ -297,7 +296,8 @@ export function createPostProcessCapabilityReport(device: RenderDevice): PostPro
       "ssr-with-depth-binding",
       "taa",
       "outline",
-      "fxaa"
+      "fxaa",
+      "smaa"
     ],
     unsupportedEffects,
     supportsRenderTargets,
@@ -337,6 +337,8 @@ function executeComposerPass(pass: PostProcessComposerPass, pixels: Uint8Array, 
       return outlinePixels(pixels, width, height, pass.options).pixels;
     case "fxaa":
       return fxaaPixels(pixels, width, height, pass.options).pixels;
+    case "smaa":
+      return smaaPixels(pixels, width, height, pass.options).pixels;
   }
 }
 

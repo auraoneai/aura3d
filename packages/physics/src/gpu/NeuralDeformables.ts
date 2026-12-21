@@ -78,6 +78,12 @@ export const CLOTH_WEAVE_MATERIALS: Readonly<Record<ClothWeavePreset, ClothWeave
 
 export interface WebGpuComputeBufferLike {
   destroy?(): void;
+  /** Optional `GPUBuffer.mapAsync` (MAP_READ staging buffers used for GPU -> CPU readback). */
+  mapAsync?(mode: number, offset?: number, size?: number): Promise<void>;
+  /** Optional `GPUBuffer.getMappedRange`; valid only while the buffer is mapped. */
+  getMappedRange?(offset?: number, size?: number): ArrayBuffer;
+  /** Optional `GPUBuffer.unmap`. */
+  unmap?(): void;
 }
 
 export interface WebGpuComputeTextureLike {
@@ -94,6 +100,14 @@ export interface WebGpuComputePassEncoderLike {
 
 export interface WebGpuComputeCommandEncoderLike {
   beginComputePass(descriptor?: { readonly label?: string }): WebGpuComputePassEncoderLike;
+  /** Optional `GPUCommandEncoder.copyBufferToBuffer` (used to stage storage buffers for readback). */
+  copyBufferToBuffer?(
+    source: WebGpuComputeBufferLike,
+    sourceOffset: number,
+    destination: WebGpuComputeBufferLike,
+    destinationOffset: number,
+    size: number
+  ): void;
   finish(): unknown;
 }
 
@@ -117,6 +131,29 @@ export interface WebGpuComputeDeviceLike {
     readonly entries: readonly { readonly binding: number; readonly resource: unknown }[];
   }): unknown;
   createCommandEncoder(descriptor?: { readonly label?: string }): WebGpuComputeCommandEncoderLike;
+  /** Optional `GPUDevice.createBindGroupLayout` (explicit layouts; required by `GpuAvbdSolver`). */
+  createBindGroupLayout?(descriptor: {
+    readonly label?: string;
+    readonly entries: readonly {
+      readonly binding: number;
+      readonly visibility: number;
+      readonly buffer?: { readonly type?: "uniform" | "storage" | "read-only-storage"; readonly hasDynamicOffset?: boolean; readonly minBindingSize?: number };
+      /** Optional texture binding (`GPUTextureBindingLayout`), used for the `NeuralDeformableSolver` SDF volume. */
+      readonly texture?: {
+        readonly sampleType?: "float" | "unfilterable-float" | "depth" | "sint" | "uint";
+        readonly viewDimension?: "1d" | "2d" | "2d-array" | "cube" | "cube-array" | "3d";
+        readonly multisampled?: boolean;
+      };
+    }[];
+  }): unknown;
+  /** Optional `GPUDevice.createPipelineLayout` (explicit layouts; required by `GpuAvbdSolver`). */
+  createPipelineLayout?(descriptor: { readonly label?: string; readonly bindGroupLayouts: readonly unknown[] }): unknown;
+  /** Optional `GPUDevice.lost`; when it resolves, GPU-backed solvers fall back to their CPU path. */
+  readonly lost?: Promise<{ readonly reason?: string; readonly message?: string }>;
+  /** Optional `GPUDevice.pushErrorScope`, used to surface asynchronous validation errors. */
+  pushErrorScope?(filter: "validation" | "out-of-memory" | "internal"): void;
+  /** Optional `GPUDevice.popErrorScope`; resolves to the captured error or `null`. */
+  popErrorScope?(): Promise<{ readonly message?: string } | null>;
 }
 
 // Standard WebGPU GPUBufferUsage & GPUTextureUsage flags (mirrored as constants for Node-safe usage)
@@ -124,6 +161,9 @@ const GPU_BUFFER_USAGE_STORAGE = 0x0080;
 const GPU_BUFFER_USAGE_UNIFORM = 0x0040;
 const GPU_BUFFER_USAGE_COPY_DST = 0x0008;
 const GPU_BUFFER_USAGE_COPY_SRC = 0x0004;
+const GPU_BUFFER_USAGE_MAP_READ = 0x0001;
+const GPU_MAP_MODE_READ = 0x0001;
+const GPU_SHADER_STAGE_COMPUTE = 0x4;
 const GPU_TEXTURE_USAGE_TEXTURE_BINDING = 0x04;
 const GPU_TEXTURE_USAGE_COPY_DST = 0x02;
 
@@ -880,36 +920,95 @@ export function packSdfToRgba16Float(volume: SdfVolume3D): Uint16Array {
 /* 3. Native WebGPU WGSL Compute Shaders (`NEURAL_DEFORMABLE_WGSL`)          */
 /* ========================================================================= */
 
+/** FP16 weights per multigrid level in the weight bank (level `l` starts at FP16 index `l * NEURAL_LEVEL_STRIDE`). */
+const NEURAL_LEVEL_STRIDE = Math.floor(NEURAL_MULTIGRID_WEIGHT_COUNT / 3);
+
 /**
- * Complete native WebGPU WGSL compute pipeline for the 26.8 KB FP16 3-level multigrid
- * V-cycle neural deformable solver (softbody Neo-Hookean, Cosserat hair rods, anisotropic
- * tearing cloth) with trilinear 3D SDF texture lookup & Planar-DAT contact safety.
+ * Native WebGPU WGSL for the 26.8 KB FP16 3-level multigrid V-cycle deformable solver (softbody
+ * Stable Neo-Hookean tetrahedra, Cosserat hair rods, anisotropic tearing cloth) with ground and
+ * 3D SDF collider contact and two-way rigid coupling. It is the GPU twin of the CPU reference in
+ * `NeuralDeformableSolver`: one `step()` encodes, per substep, `predict_and_vcycle_fine` (phase 0:
+ * external forces + prediction + fine residual), then `vCycles` x (fine residual again (phase 1,
+ * from the second cycle on), `multigrid_restrict`, `multigrid_coarse_neural_solve`,
+ * `multigrid_prolongate`, then `solve_constraints_and_sdf_contact` once per edge graph color
+ * (phase 1), once per tet graph color (phase 2, softbody) or once over all strands (phase 3,
+ * hairRods)), then `solve_constraints_and_sdf_contact` phase 0 (ground + SDF contact, coupling
+ * accumulation, velocity derivation, commit).
+ *
+ * Differences from the CPU reference: edges and tets are solved per graph color (Jacobi across a
+ * color, Gauss-Seidel across colors) instead of in array order; SDF distances/gradients are read
+ * from `rgba16float` texels (binary16 precision) with the same texel-centre trilinear math and
+ * exterior extension as `sampleSdf3D` / `sampleSdfGradient3D`; and the two-way coupling impulse
+ * is accumulated per vertex (no float atomics) and summed on the CPU at readback.
+ *
+ * Bindings (group 0): 0 uniform `DeformableParams` (one 256-byte slot per pass family), 1-6
+ * read_write storage (vertices, multigrid levels, edges, rod frames, per-vertex coupling
+ * accumulators, atomic stats), 7 read-only storage (weights, color groups, tets, strands, rod rest
+ * data, collider records), 8 `texture_3d<f32>` (`rgba16float` SDF colliders stacked along z,
+ * read with `textureLoad`, no sampler).
  */
 export const NEURAL_DEFORMABLE_WGSL = /* wgsl */ `
+const LEVEL_OFFSET_MID: u32 = ${NEURAL_LEVEL_STRIDE}u;
+const LEVEL_OFFSET_COARSE: u32 = ${NEURAL_LEVEL_STRIDE * 2}u;
+
+// stats[] words (reset after every readback copy)
+const STAT_MAX_STRAIN: u32 = 0u;   // atomicMax of bitcast<u32>(strain) (strain >= 0)
+const STAT_MIN_VOLUME: u32 = 1u;   // atomicMin of orderable_key(det F); reset to 0xffffffff
+const STAT_CLOCK_TIME: u32 = 2u;   // bitcast<u32>(time) of the substep being solved
+const STAT_CLOCK_STEP: u32 = 3u;   // step() index of the substep being solved
+
+// solve_constraints_and_sdf_contact sub-passes (params.phase)
+const PASS_CONTACT: u32 = 0u; // default case
+const PASS_EDGE_COLOR: u32 = 1u;
+const PASS_TET_COLOR: u32 = 2u;
+const PASS_RODS: u32 = 3u;
+
+const MODE_SOFTBODY: u32 = 0u;
+const MODE_HAIR_RODS: u32 = 1u;
+const MODE_TEARING_CLOTH: u32 = 2u;
+
 struct DeformableParams {
   dt: f32,
-  damping: f32,
-  contactMargin: f32,
-  groundY: f32,
+  invDt: f32,
+  damping: f32,          // per-substep damping = damping^(1 / substeps)
+  dragScale: f32,        // tearingCloth: max(0.85, 1 - drag * dt), else 1
   gravity: vec4<f32>,
   wind: vec4<f32>,
-  sdfMin: vec4<f32>,
-  sdfMax: vec4<f32>,
+  contactMargin: f32,
+  groundY: f32,
+  tearThreshold: f32,
+  time: f32,             // solver time at the end of this substep (phase 0 slots)
+  alphaDeviatoric: f32,
+  alphaHydrostatic: f32,
+  gamma: f32,
+  bendAlpha: f32,
+  twistAlpha: f32,
   vertexCount: u32,
   midCount: u32,
   coarseCount: u32,
-  mode: u32,          // 0 = softbody, 1 = hairRods, 2 = tearingCloth
-  tearThreshold: f32,
-  warpStiffness: f32,
-  weftStiffness: f32,
-  muLame: f32,
+  mode: u32,             // 0 = softbody, 1 = hairRods, 2 = tearingCloth
+  phase: u32,            // predict_and_vcycle_fine: 0 = predict + residual, 1 = residual; solve pass: PASS_*
+  colorOffset: u32,      // absolute word offset of this color group in staticData
+  colorCount: u32,
+  colliderCount: u32,
+  strandCount: u32,
+  stepIndex: u32,
+  _pad0: u32,
+  tetSection: u32,
+  strandSection: u32,
+  rodRestSection: u32,
+  colliderSection: u32,
+  _pad1: u32,
+  _pad2: u32,
+  _pad3: u32,
+  _pad4: u32,
 };
 
 struct VertexState {
-  pos: vec4<f32>,       // xyz = current position, w = invMass
-  vel: vec4<f32>,       // xyz = velocity, w = restScale
-  pred: vec4<f32>,      // xyz = predicted position, w = clusterMid
-  residual: vec4<f32>,  // xyz = V-cycle residual, w = clusterCoarse
+  pos: vec4<f32>,       // xyz = position, w = inverse mass (0 = pinned)
+  vel: vec4<f32>,       // xyz = velocity
+  pred: vec4<f32>,      // xyz = predicted position
+  residual: vec4<f32>,  // xyz = fine-level V-cycle residual
 };
 
 struct EdgeConstraint {
@@ -917,24 +1016,45 @@ struct EdgeConstraint {
   b: u32,
   restLen: f32,
   stiffness: f32,
-  kind: u32,   // 0 = warp, 1 = weft, 2 = shear, 3 = bend, 4 = rod/tet edge
+  kind: u32,            // 0 = warp, 1 = weft, 2 = shear, 3 = bend, 4 = structural
   torn: u32,
   lastStrain: f32,
-  _pad: f32,
+  tearTime: f32,
+  tearX: f32,
+  tearY: f32,
+  tearZ: f32,
+  tearStep: u32,
+  _pad0: u32,
+  _pad1: u32,
+  _pad2: u32,
+  _pad3: u32,
+};
+
+struct SdfCollider {
+  bmin: vec3<f32>,
+  bmax: vec3<f32>,
+  voxel: vec3<f32>,
+  center: vec3<f32>,
+  res: i32,
+  zOffset: i32,
 };
 
 @group(0) @binding(0) var<uniform> params: DeformableParams;
 @group(0) @binding(1) var<storage, read_write> vertices: array<VertexState>;
-@group(0) @binding(2) var<storage, read_write> midLevel: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read_write> coarseLevel: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read> neuralFp16Weights: array<u32>;
-@group(0) @binding(5) var<storage, read_write> edges: array<EdgeConstraint>;
-@group(0) @binding(6) var sdfVolume: texture_3d<f32>;
-@group(0) @binding(7) var sdfSampler: sampler;
-@group(0) @binding(8) var<storage, read_write> rigidImpulseAccum: array<atomic<i32>, 6>;
+// [0, midCount) = mid level (xyz residual, w = member count); [midCount, midCount + coarseCount) = coarse level
+@group(0) @binding(2) var<storage, read_write> levels: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read_write> edges: array<EdgeConstraint>;
+@group(0) @binding(4) var<storage, read_write> rodFrames: array<vec4<f32>>;
+// 2 per vertex: [2i] = (linear impulse xyz, SDF contact count), [2i + 1] = (angular impulse xyz, 0)
+@group(0) @binding(5) var<storage, read_write> coupling: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read_write> stats: array<atomic<u32>, 8>;
+// FP16 weights, color index groups, tets, strands, rod rest data, collider records
+@group(0) @binding(7) var<storage, read> staticData: array<u32>;
+// All SDF colliders stacked along z: [gx, gy, gz, distance]
+@group(0) @binding(8) var sdfVolume: texture_3d<f32>;
 
 fn load_fp16_weight(idx: u32) -> f32 {
-  let word = neuralFp16Weights[idx >> 1u];
+  let word = staticData[idx >> 1u];
   let pair = unpack2x16float(word);
   if ((idx & 1u) == 0u) {
     return pair.x;
@@ -942,44 +1062,63 @@ fn load_fp16_weight(idx: u32) -> f32 {
   return pair.y;
 }
 
-fn neural_smooth_vec3(v: vec3<f32>, levelOffset: u32) -> vec3<f32> {
-  let w00 = load_fp16_weight(levelOffset + 0u);
-  let w01 = load_fp16_weight(levelOffset + 1u);
-  let w02 = load_fp16_weight(levelOffset + 2u);
-  let w10 = load_fp16_weight(levelOffset + 3u);
-  let w11 = load_fp16_weight(levelOffset + 4u);
-  let w12 = load_fp16_weight(levelOffset + 5u);
-  let w20 = load_fp16_weight(levelOffset + 6u);
-  let w21 = load_fp16_weight(levelOffset + 7u);
-  let w22 = load_fp16_weight(levelOffset + 8u);
-  return vec3<f32>(
-    w00 * v.x + w01 * v.y + w02 * v.z,
-    w10 * v.x + w11 * v.y + w12 * v.z,
-    w20 * v.x + w21 * v.y + w22 * v.z
-  );
+fn static_f32(idx: u32) -> f32 {
+  return bitcast<f32>(staticData[idx]);
 }
+
+fn mid_of(i: u32) -> u32 {
+  return min(params.midCount - 1u, i >> 2u);
+}
+
+fn coarse_of(i: u32) -> u32 {
+  return min(params.coarseCount - 1u, i >> 4u);
+}
+
+/// Monotonic u32 key for any f32 so atomicMin/atomicMax order floats correctly.
+fn orderable_key(x: f32) -> u32 {
+  let b = bitcast<u32>(x);
+  if ((b & 0x80000000u) != 0u) {
+    return ~b;
+  }
+  return b | 0x80000000u;
+}
+
+fn normalize_quat(q: vec4<f32>) -> vec4<f32> {
+  let len = length(q);
+  if (len > 1e-9) {
+    return q / len;
+  }
+  return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+}
+
+/* ---------------------------- V-cycle (multigrid) ---------------------------- */
 
 @compute @workgroup_size(64)
 fn predict_and_vcycle_fine(@builtin(global_invocation_id) gid: vec3<u32>) {
   let i = gid.x;
+  if (params.phase == 0u && i == 0u) {
+    atomicStore(&stats[STAT_CLOCK_TIME], bitcast<u32>(params.time));
+    atomicStore(&stats[STAT_CLOCK_STEP], params.stepIndex);
+  }
   if (i >= params.vertexCount) {
     return;
   }
   var v = vertices[i];
-  let invMass = v.pos.w;
-  if (invMass <= 0.0) {
-    v.pred = vec4<f32>(v.pos.xyz, v.pred.w);
-    v.residual = vec4<f32>(0.0, 0.0, 0.0, v.residual.w);
-    vertices[i] = v;
+  let w = v.pos.w;
+  if (params.phase == 0u) {
+    if (w <= 0.0) {
+      v.pred = vec4<f32>(v.pos.xyz, 0.0);
+      v.vel = vec4<f32>(0.0);
+      vertices[i] = v;
+      return;
+    }
+    let vel = (v.vel.xyz + (params.gravity.xyz + params.wind.xyz * w) * params.dt) * params.damping * params.dragScale;
+    v.vel = vec4<f32>(vel, 0.0);
+    v.pred = vec4<f32>(v.pos.xyz + vel * params.dt, 0.0);
+  } else if (w <= 0.0) {
     return;
   }
-  let extAcc = params.gravity.xyz + params.wind.xyz * invMass;
-  let newVel = (v.vel.xyz + extAcc * params.dt) * params.damping;
-  let predPos = v.pos.xyz + newVel * params.dt;
-  let disp = predPos - v.pos.xyz;
-  v.vel = vec4<f32>(newVel, v.vel.w);
-  v.pred = vec4<f32>(predPos, v.pred.w);
-  v.residual = vec4<f32>(neural_smooth_vec3(disp, 0u), v.residual.w);
+  v.residual = vec4<f32>((v.pred.xyz - v.pos.xyz) * load_fp16_weight(0u), 0.0);
   vertices[i] = v;
 }
 
@@ -989,16 +1128,25 @@ fn multigrid_restrict(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (m >= params.midCount) {
     return;
   }
+  let start = m * 4u;
+  var stop = min(params.vertexCount, start + 4u);
+  if (m + 1u == params.midCount) {
+    stop = params.vertexCount;
+  }
   var sum = vec3<f32>(0.0);
   var count: f32 = 0.0;
-  for (var i: u32 = 0u; i < params.vertexCount; i = i + 1u) {
-    if (u32(vertices[i].pred.w) == m) {
-      sum = sum + vertices[i].residual.xyz;
+  for (var i: u32 = start; i < stop; i = i + 1u) {
+    let v = vertices[i];
+    if (v.pos.w > 0.0) {
+      sum = sum + v.residual.xyz;
       count = count + 1.0;
     }
   }
-  let avg = select(vec3<f32>(0.0), sum / count, count > 0.0);
-  midLevel[m] = vec4<f32>(neural_smooth_vec3(avg, 4574u), count);
+  var r = vec3<f32>(0.0);
+  if (count > 0.0) {
+    r = sum * (load_fp16_weight(LEVEL_OFFSET_MID) / count);
+  }
+  levels[m] = vec4<f32>(r, count);
 }
 
 @compute @workgroup_size(64)
@@ -1007,18 +1155,26 @@ fn multigrid_coarse_neural_solve(@builtin(global_invocation_id) gid: vec3<u32>) 
   if (c >= params.coarseCount) {
     return;
   }
-  var sum = vec3<f32>(0.0);
-  var weight: f32 = 0.0;
-  let stride = max(1u, (params.midCount + params.coarseCount - 1u) / max(1u, params.coarseCount));
+  let stride = max(1u, (params.midCount + params.coarseCount - 1u) / params.coarseCount);
   let start = c * stride;
-  let end = min(params.midCount, start + stride);
-  for (var m: u32 = start; m < end; m = m + 1u) {
-    sum = sum + midLevel[m].xyz;
-    weight = weight + 1.0;
+  var stop = min(params.midCount, start + stride);
+  if (c + 1u == params.coarseCount) {
+    stop = params.midCount;
   }
-  let avg = select(vec3<f32>(0.0), sum / weight, weight > 0.0);
-  let solved = neural_smooth_vec3(avg, 9148u) * 0.25;
-  coarseLevel[c] = vec4<f32>(solved, weight);
+  var sum = vec3<f32>(0.0);
+  var count: f32 = 0.0;
+  for (var m: u32 = start; m < stop; m = m + 1u) {
+    let mv = levels[m];
+    if (mv.w > 0.0) {
+      sum = sum + mv.xyz;
+      count = count + 1.0;
+    }
+  }
+  var r = vec3<f32>(0.0);
+  if (count > 0.0) {
+    r = sum * ((load_fp16_weight(LEVEL_OFFSET_COARSE) * 0.12) / count);
+  }
+  levels[params.midCount + c] = vec4<f32>(r, count);
 }
 
 @compute @workgroup_size(64)
@@ -1031,54 +1187,401 @@ fn multigrid_prolongate(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (v.pos.w <= 0.0) {
     return;
   }
-  let midIdx = min(u32(v.pred.w), max(1u, params.midCount) - 1u);
-  let coarseIdx = min(u32(v.residual.w), max(1u, params.coarseCount) - 1u);
-  let corr = midLevel[midIdx].xyz * 0.12 + coarseLevel[coarseIdx].xyz * 0.08;
-  v.pred = vec4<f32>(v.pred.xyz + corr, v.pred.w);
+  let mid = levels[mid_of(i)].xyz;
+  let coarse = levels[params.midCount + coarse_of(i)].xyz;
+  let corr = (mid - v.residual.xyz) * 0.04 + coarse * 0.02;
+  v.pred = vec4<f32>(v.pred.xyz + corr, 0.0);
   vertices[i] = v;
 }
 
-@compute @workgroup_size(64)
-fn solve_constraints_and_sdf_contact(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let i = gid.x;
+/* ------------------------ Edge constraints + tearing ------------------------ */
+
+fn solve_edge(k: u32) {
+  if (k >= params.colorCount) {
+    return;
+  }
+  let e = staticData[params.colorOffset + k];
+  var edge = edges[e];
+  if (edge.torn != 0u) {
+    return;
+  }
+  let wA = vertices[edge.a].pos.w;
+  let wB = vertices[edge.b].pos.w;
+  let wSum = wA + wB;
+  if (wSum <= 0.0) {
+    return;
+  }
+  let pa = vertices[edge.a].pred.xyz;
+  let pb = vertices[edge.b].pred.xyz;
+  let d = pb - pa;
+  let len = length(d);
+  if (len < 1e-8) {
+    return;
+  }
+  let strain = max(0.0, (len - edge.restLen) / edge.restLen);
+  edge.lastStrain = strain;
+  atomicMax(&stats[STAT_MAX_STRAIN], bitcast<u32>(strain));
+
+  if (params.mode == MODE_TEARING_CLOTH && edge.kind <= 2u && strain > params.tearThreshold) {
+    let mid = (pa + pb) * 0.5;
+    edge.torn = 1u;
+    edge.tearTime = bitcast<f32>(atomicLoad(&stats[STAT_CLOCK_TIME]));
+    edge.tearStep = atomicLoad(&stats[STAT_CLOCK_STEP]);
+    edge.tearX = mid.x;
+    edge.tearY = mid.y;
+    edge.tearZ = mid.z;
+    edges[e] = edge;
+    return;
+  }
+
+  let diff = ((len - edge.restLen) / len) * edge.stiffness;
+  let corrA = diff * (wA / wSum);
+  let corrB = diff * (wB / wSum);
+  vertices[edge.a].pred = vec4<f32>(pa + d * corrA, 0.0);
+  vertices[edge.b].pred = vec4<f32>(pb - d * corrB, 0.0);
+  edges[e] = edge;
+}
+
+/* ---------------------- Stable Neo-Hookean tetrahedra ---------------------- */
+
+fn solve_tet(k: u32) {
+  if (k >= params.colorCount) {
+    return;
+  }
+  let t = staticData[params.colorOffset + k];
+  let base = params.tetSection + t * 16u;
+  let i0 = staticData[base];
+  let i1 = staticData[base + 1u];
+  let i2 = staticData[base + 2u];
+  let i3 = staticData[base + 3u];
+  // Row-major Dm^{-1}: dr0 = row 0, dr1 = row 1, dr2 = row 2
+  let dr0 = vec3<f32>(static_f32(base + 4u), static_f32(base + 5u), static_f32(base + 6u));
+  let dr1 = vec3<f32>(static_f32(base + 7u), static_f32(base + 8u), static_f32(base + 9u));
+  let dr2 = vec3<f32>(static_f32(base + 10u), static_f32(base + 11u), static_f32(base + 12u));
+  let restVol = static_f32(base + 13u);
+
+  let w0 = vertices[i0].pos.w;
+  let w1 = vertices[i1].pos.w;
+  let w2 = vertices[i2].pos.w;
+  let w3 = vertices[i3].pos.w;
+  if (w0 + w1 + w2 + w3 <= 0.0) {
+    return;
+  }
+
+  var p0 = vertices[i0].pred.xyz;
+  var p1 = vertices[i1].pred.xyz;
+  var p2 = vertices[i2].pred.xyz;
+  var p3 = vertices[i3].pred.xyz;
+  let c1 = p1 - p0;
+  let c2 = p2 - p0;
+  let c3 = p3 - p0;
+
+  // F = Ds * Dm^{-1}; fRowR = c1[R] * dr0 + c2[R] * dr1 + c3[R] * dr2
+  let fr0 = c1.x * dr0 + c2.x * dr1 + c3.x * dr2;
+  let fr1 = c1.y * dr0 + c2.y * dr1 + c3.y * dr2;
+  let fr2 = c1.z * dr0 + c2.z * dr1 + c3.z * dr2;
+  let f00 = fr0.x; let f01 = fr0.y; let f02 = fr0.z;
+  let f10 = fr1.x; let f11 = fr1.y; let f12 = fr1.z;
+  let f20 = fr2.x; let f21 = fr2.y; let f22 = fr2.z;
+
+  let detF = f00 * (f11 * f22 - f12 * f21) - f01 * (f10 * f22 - f12 * f20) + f02 * (f10 * f21 - f11 * f20);
+  atomicMin(&stats[STAT_MIN_VOLUME], orderable_key(detF));
+
+  let invDt2 = params.invDt * params.invDt;
+  let vol = max(1e-6, restVol);
+
+  // 1. Hydrostatic constraint C_H = det(F) - gamma; cofactor rows of F
+  let cH = detF - params.gamma;
+  let ph0 = vec3<f32>(f11 * f22 - f12 * f21, f21 * f02 - f22 * f01, f01 * f12 - f02 * f11);
+  let ph1 = vec3<f32>(f12 * f20 - f10 * f22, f22 * f00 - f20 * f02, f02 * f10 - f00 * f12);
+  let ph2 = vec3<f32>(f10 * f21 - f11 * f20, f20 * f01 - f21 * f00, f00 * f11 - f01 * f10);
+  let g1 = vec3<f32>(dot(ph0, dr0), dot(ph1, dr0), dot(ph2, dr0));
+  let g2 = vec3<f32>(dot(ph0, dr1), dot(ph1, dr1), dot(ph2, dr1));
+  let g3 = vec3<f32>(dot(ph0, dr2), dot(ph1, dr2), dot(ph2, dr2));
+  let g0 = -(g1 + g2 + g3);
+  let denomH = w0 * dot(g0, g0) + w1 * dot(g1, g1) + w2 * dot(g2, g2) + w3 * dot(g3, g3)
+    + (params.alphaHydrostatic / vol) * invDt2;
+  if (denomH > 1e-10) {
+    let lamH = -cH / denomH;
+    p0 = p0 + w0 * lamH * g0;
+    p1 = p1 + w1 * lamH * g1;
+    p2 = p2 + w2 * lamH * g2;
+    p3 = p3 + w3 * lamH * g3;
+  }
+
+  // 2. Deviatoric constraint C_D = |F|_F (gradients from the same F as the hydrostatic solve)
+  let frobSq = dot(fr0, fr0) + dot(fr1, fr1) + dot(fr2, fr2);
+  let cD = sqrt(max(1e-8, frobSq));
+  let invCD = 1.0 / cD;
+  let d1 = vec3<f32>(dot(fr0, dr0), dot(fr1, dr0), dot(fr2, dr0)) * invCD;
+  let d2 = vec3<f32>(dot(fr0, dr1), dot(fr1, dr1), dot(fr2, dr1)) * invCD;
+  let d3 = vec3<f32>(dot(fr0, dr2), dot(fr1, dr2), dot(fr2, dr2)) * invCD;
+  let d0 = -(d1 + d2 + d3);
+  let denomD = w0 * dot(d0, d0) + w1 * dot(d1, d1) + w2 * dot(d2, d2) + w3 * dot(d3, d3)
+    + (params.alphaDeviatoric / vol) * invDt2;
+  if (denomD > 1e-10) {
+    let lamD = -cD / denomD;
+    p0 = p0 + w0 * lamD * d0;
+    p1 = p1 + w1 * lamD * d1;
+    p2 = p2 + w2 * lamD * d2;
+    p3 = p3 + w3 * lamD * d3;
+  }
+
+  vertices[i0].pred = vec4<f32>(p0, 0.0);
+  vertices[i1].pred = vec4<f32>(p1, 0.0);
+  vertices[i2].pred = vec4<f32>(p2, 0.0);
+  vertices[i3].pred = vec4<f32>(p3, 0.0);
+}
+
+/* ------------------------ Cosserat hair rods (1 thread / strand) ------------------------ */
+
+fn solve_rod_strand(s: u32) {
+  if (s >= params.strandCount) {
+    return;
+  }
+  let sb = params.strandSection + s * 4u;
+  let startVertex = staticData[sb];
+  let strandVerts = staticData[sb + 1u];
+  let segBase = staticData[sb + 2u];
+  if (strandVerts < 2u) {
+    return;
+  }
+  let segs = strandVerts - 1u;
+
+  // 1. Stretch-shear: align each frame's d3 axis with the segment tangent, feed back onto vertices
+  for (var k: u32 = 0u; k < segs; k = k + 1u) {
+    let ia = startVertex + k;
+    let ib = ia + 1u;
+    let pa = vertices[ia].pred.xyz;
+    let pb = vertices[ib].pred.xyz;
+    let t = pb - pa;
+    let len = length(t);
+    if (len < 1e-8) {
+      continue;
+    }
+    let dir = t / len;
+    let q = rodFrames[segBase + k];
+    let d3 = vec3<f32>(
+      -(2.0 * (q.x * q.y - q.w * q.z)),
+      -(1.0 - 2.0 * (q.x * q.x + q.z * q.z)),
+      -(2.0 * (q.y * q.z + q.w * q.x))
+    );
+    let c = cross(d3, dir);
+    let cosA = clamp(dot(d3, dir), -1.0, 1.0);
+    let cLen = length(c);
+    if (cLen > 1e-7) {
+      let halfAngle = 0.5 * atan2(cLen, cosA) * 0.5;
+      let r = c * (sin(halfAngle) / cLen);
+      let rw = cos(halfAngle);
+      let nq = vec4<f32>(
+        rw * q.x + r.x * q.w + r.y * q.z - r.z * q.y,
+        rw * q.y - r.x * q.z + r.y * q.w + r.z * q.x,
+        rw * q.z + r.x * q.y - r.y * q.x + r.z * q.w,
+        rw * q.w - r.x * q.x - r.y * q.y - r.z * q.z
+      );
+      rodFrames[segBase + k] = normalize_quat(nq);
+    }
+
+    let wA = vertices[ia].pos.w;
+    let wB = vertices[ib].pos.w;
+    let wSum = wA + wB;
+    if (wSum > 0.0) {
+      let restL = static_f32(params.rodRestSection + (segBase + k) * 4u + 3u);
+      let err = (t - d3 * restL) * 0.08;
+      vertices[ia].pred = vec4<f32>(pa + err * (wA / wSum), 0.0);
+      vertices[ib].pred = vec4<f32>(pb - err * (wB / wSum), 0.0);
+    }
+  }
+
+  // 2. Darboux bend-twist relaxation between consecutive frames
+  for (var k: u32 = 0u; k + 1u < segs; k = k + 1u) {
+    let a = rodFrames[segBase + k];
+    var b = rodFrames[segBase + k + 1u];
+    if (dot(a, b) < 0.0) {
+      b = -b;
+    }
+    let ox = a.w * b.x - a.x * b.w - a.y * b.z + a.z * b.y;
+    let oy = a.w * b.y + a.x * b.z - a.y * b.w - a.z * b.x;
+    let oz = a.w * b.z - a.x * b.y + a.y * b.x - a.z * b.w;
+    let rb = params.rodRestSection + (segBase + k) * 4u;
+    let dx = (ox - static_f32(rb)) * params.bendAlpha;
+    let dy = (oy - static_f32(rb + 1u)) * params.twistAlpha;
+    let dz = (oz - static_f32(rb + 2u)) * params.bendAlpha;
+    rodFrames[segBase + k] = normalize_quat(vec4<f32>(
+      a.x + 0.5 * (a.w * dx + a.y * dz - a.z * dy),
+      a.y + 0.5 * (a.w * dy + a.z * dx - a.x * dz),
+      a.z + 0.5 * (a.w * dz + a.x * dy - a.y * dx),
+      a.w - 0.5 * (a.x * dx + a.y * dy + a.z * dz)
+    ));
+    rodFrames[segBase + k + 1u] = normalize_quat(vec4<f32>(
+      b.x - 0.5 * (b.w * dx + b.y * dz - b.z * dy),
+      b.y - 0.5 * (b.w * dy + b.z * dx - b.x * dz),
+      b.z - 0.5 * (b.w * dz + b.x * dy - b.y * dx),
+      b.w + 0.5 * (b.x * dx + b.y * dy + b.z * dz)
+    ));
+  }
+}
+
+/* --------------------- SDF sampling (mirrors sampleSdf3D / sampleSdfGradient3D) --------------------- */
+
+fn load_collider(c: u32) -> SdfCollider {
+  let b = params.colliderSection + c * 16u;
+  var col: SdfCollider;
+  col.bmin = vec3<f32>(static_f32(b), static_f32(b + 1u), static_f32(b + 2u));
+  col.res = i32(staticData[b + 3u]);
+  col.bmax = vec3<f32>(static_f32(b + 4u), static_f32(b + 5u), static_f32(b + 6u));
+  col.zOffset = i32(staticData[b + 7u]);
+  col.voxel = vec3<f32>(static_f32(b + 8u), static_f32(b + 9u), static_f32(b + 10u));
+  col.center = vec3<f32>(static_f32(b + 12u), static_f32(b + 13u), static_f32(b + 14u));
+  return col;
+}
+
+fn sdf_texel(col: SdfCollider, x: i32, y: i32, z: i32) -> vec4<f32> {
+  return textureLoad(sdfVolume, vec3<i32>(x, y, col.zOffset + z), 0);
+}
+
+fn sdf_grid(col: SdfCollider, cp: vec3<f32>) -> vec3<f32> {
+  return clamp((cp - col.bmin) / col.voxel - vec3<f32>(0.5), vec3<f32>(0.0), vec3<f32>(f32(col.res) - 1.00001));
+}
+
+fn sdf_distance(col: SdfCollider, p: vec3<f32>) -> f32 {
+  let cp = clamp(p, col.bmin, col.bmax);
+  let extDist = length(p - cp);
+  let g = sdf_grid(col, cp);
+  let f = floor(g);
+  let i0 = vec3<i32>(f);
+  let i1 = min(i0 + vec3<i32>(1), vec3<i32>(col.res - 1));
+  let t = g - f;
+  let c000 = sdf_texel(col, i0.x, i0.y, i0.z).w;
+  let c100 = sdf_texel(col, i1.x, i0.y, i0.z).w;
+  let c010 = sdf_texel(col, i0.x, i1.y, i0.z).w;
+  let c110 = sdf_texel(col, i1.x, i1.y, i0.z).w;
+  let c001 = sdf_texel(col, i0.x, i0.y, i1.z).w;
+  let c101 = sdf_texel(col, i1.x, i0.y, i1.z).w;
+  let c011 = sdf_texel(col, i0.x, i1.y, i1.z).w;
+  let c111 = sdf_texel(col, i1.x, i1.y, i1.z).w;
+  let c00 = c000 + (c100 - c000) * t.x;
+  let c10 = c010 + (c110 - c010) * t.x;
+  let c01 = c001 + (c101 - c001) * t.x;
+  let c11 = c011 + (c111 - c011) * t.x;
+  let c0 = c00 + (c10 - c00) * t.y;
+  let c1 = c01 + (c11 - c01) * t.y;
+  let interp = c0 + (c1 - c0) * t.z;
+  if (extDist > 0.0) {
+    return interp + extDist;
+  }
+  return interp;
+}
+
+fn sdf_normal(col: SdfCollider, p: vec3<f32>) -> vec3<f32> {
+  let cp = clamp(p, col.bmin, col.bmax);
+  let ext = p - cp;
+  let extLen = length(ext);
+  if (extLen > 1e-6) {
+    return ext / extLen;
+  }
+  let g = sdf_grid(col, cp);
+  let f = floor(g);
+  let i0 = vec3<i32>(f);
+  let i1 = min(i0 + vec3<i32>(1), vec3<i32>(col.res - 1));
+  let t = g - f;
+  let o = vec3<f32>(1.0) - t;
+  let c000 = sdf_texel(col, i0.x, i0.y, i0.z).w;
+  let c100 = sdf_texel(col, i1.x, i0.y, i0.z).w;
+  let c010 = sdf_texel(col, i0.x, i1.y, i0.z).w;
+  let c110 = sdf_texel(col, i1.x, i1.y, i0.z).w;
+  let c001 = sdf_texel(col, i0.x, i0.y, i1.z).w;
+  let c101 = sdf_texel(col, i1.x, i0.y, i1.z).w;
+  let c011 = sdf_texel(col, i0.x, i1.y, i1.z).w;
+  let c111 = sdf_texel(col, i1.x, i1.y, i1.z).w;
+  let dx = ((c100 - c000) * o.y * o.z + (c110 - c010) * t.y * o.z + (c101 - c001) * o.y * t.z + (c111 - c011) * t.y * t.z) / col.voxel.x;
+  let dy = ((c010 - c000) * o.x * o.z + (c110 - c100) * t.x * o.z + (c011 - c001) * o.x * t.z + (c111 - c101) * t.x * t.z) / col.voxel.y;
+  let dz = ((c001 - c000) * o.x * o.y + (c101 - c100) * t.x * o.y + (c011 - c010) * o.x * t.y + (c111 - c110) * t.x * t.y) / col.voxel.z;
+  let grad = vec3<f32>(dx, dy, dz);
+  let len = length(grad);
+  if (len > 1e-8) {
+    return grad / len;
+  }
+  // Stored central-difference gradient at the nearest voxel (Math.round = floor(x + 0.5))
+  let n = vec3<i32>(floor(g + vec3<f32>(0.5)));
+  let stored = sdf_texel(col, n.x, n.y, n.z).xyz;
+  let sLen = length(stored);
+  if (sLen > 1e-8) {
+    return stored / sLen;
+  }
+  return vec3<f32>(0.0, 1.0, 0.0);
+}
+
+/* ------------- Ground + SDF contact, two-way coupling, velocity derivation, commit ------------- */
+
+fn solve_contact(i: u32) {
   if (i >= params.vertexCount) {
     return;
   }
   var v = vertices[i];
-  let invMass = v.pos.w;
-  if (invMass <= 0.0) {
+  let w = v.pos.w;
+  if (w <= 0.0) {
     return;
   }
-
   var p = v.pred.xyz;
+  let mass = 1.0 / w;
+  var lin = coupling[2u * i];
+  var ang = coupling[2u * i + 1u];
 
-  // Ground plane Planar-DAT contact safety
-  if (p.y < params.groundY + params.contactMargin) {
-    p.y = params.groundY + params.contactMargin;
+  let floorY = params.groundY + params.contactMargin;
+  if (p.y < floorY) {
+    let pen = floorY - p.y;
+    p.y = floorY;
+    p.x = v.pos.x + (p.x - v.pos.x) * 0.85;
+    p.z = v.pos.z + (p.z - v.pos.z) * 0.85;
+    lin.y = lin.y - mass * pen * params.invDt;
   }
 
-  // 3D SDF collider trilinear lookup + two-way rigid impulse accumulation
-  let span = max(params.sdfMax.xyz - params.sdfMin.xyz, vec3<f32>(1e-4));
-  let uvw = (p - params.sdfMin.xyz) / span;
-  if (all(uvw >= vec3<f32>(0.0)) && all(uvw <= vec3<f32>(1.0))) {
-    let sdfSample = textureSampleLevel(sdfVolume, sdfSampler, uvw, 0.0);
-    let dist = sdfSample.w;
-    if (dist < params.contactMargin) {
-      let n = normalize(sdfSample.xyz + vec3<f32>(0.0, 1e-6, 0.0));
-      let pen = params.contactMargin - dist;
+  for (var c: u32 = 0u; c < params.colliderCount; c = c + 1u) {
+    let col = load_collider(c);
+    let d = sdf_distance(col, p);
+    if (d < params.contactMargin) {
+      let n = sdf_normal(col, p);
+      let pen = params.contactMargin - d;
       p = p + n * pen;
-      let mass = 1.0 / invMass;
-      let imp = -n * (mass * pen / max(params.dt, 1e-4));
-      atomicAdd(&rigidImpulseAccum[0], i32(imp.x * 1000.0));
-      atomicAdd(&rigidImpulseAccum[1], i32(imp.y * 1000.0));
-      atomicAdd(&rigidImpulseAccum[2], i32(imp.z * 1000.0));
+      let j = -n * (mass * pen * params.invDt);
+      lin = vec4<f32>(lin.xyz + j, lin.w + 1.0);
+      ang = vec4<f32>(ang.xyz + cross(p - col.center, j), 0.0);
     }
   }
 
-  let nextVel = (p - v.pos.xyz) / max(params.dt, 1e-5);
-  v.pos = vec4<f32>(p, invMass);
-  v.vel = vec4<f32>(nextVel, v.vel.w);
+  var vel = (p - v.pos.xyz) * params.invDt;
+  let speed = length(vel);
+  if (speed > 45.0) {
+    vel = vel * (45.0 / speed);
+  }
+  v.pos = vec4<f32>(p, w);
+  v.vel = vec4<f32>(vel, 0.0);
+  v.pred = vec4<f32>(p, 0.0);
   vertices[i] = v;
+  coupling[2u * i] = lin;
+  coupling[2u * i + 1u] = ang;
+}
+
+/// One entry point for every constraint sub-pass; params.phase is uniform per dispatch, so the
+/// branch is uniform control flow. Edge and tet passes run one graph color per dispatch (no two
+/// constraints of a color share a vertex), rods run one thread per strand, contact one per vertex.
+@compute @workgroup_size(64)
+fn solve_constraints_and_sdf_contact(@builtin(global_invocation_id) gid: vec3<u32>) {
+  switch params.phase {
+    case PASS_EDGE_COLOR: {
+      solve_edge(gid.x);
+    }
+    case PASS_TET_COLOR: {
+      solve_tet(gid.x);
+    }
+    case PASS_RODS: {
+      solve_rod_strand(gid.x);
+    }
+    default: {
+      solve_contact(gid.x);
+    }
+  }
 }
 `;
 
@@ -1227,6 +1730,163 @@ function normalizeQuatSlice(arr: Float32Array, off: number): void {
   }
 }
 
+/* ------------------------- WebGPU path: layout constants & helpers ------------------------- */
+
+/** Bytes of one `DeformableParams` uniform block (see `NEURAL_DEFORMABLE_WGSL`). */
+const ND_PARAMS_BYTES = 160;
+/** Uniform slot stride; 256 is the WebGPU default `minUniformBufferOffsetAlignment`. */
+const ND_PARAMS_SLOT_STRIDE = 256;
+const ND_VERTEX_FLOATS = 16;
+const ND_EDGE_WORDS = 16;
+const ND_TET_WORDS = 16;
+const ND_STRAND_WORDS = 4;
+const ND_ROD_REST_WORDS = 4;
+const ND_COLLIDER_WORDS = 16;
+const ND_STATS_WORDS = 8;
+const ND_MAX_SUBSTEPS = 64;
+/** WebGPU default `maxTextureDimension3D`; stacked SDF colliders must fit in this depth. */
+const ND_MAX_TEXTURE_3D = 2048;
+const ND_EDGE_KIND_CODES: Readonly<Record<InternalEdge["kind"], number>> = {
+  warp: 0,
+  weft: 1,
+  shear: 2,
+  bend: 3,
+  structural: 4
+};
+const ND_ENTRY_POINTS = [
+  "predict_and_vcycle_fine",
+  "multigrid_restrict",
+  "multigrid_coarse_neural_solve",
+  "multigrid_prolongate",
+  "solve_constraints_and_sdf_contact"
+] as const;
+/** `solve_constraints_and_sdf_contact` sub-passes (`DeformableParams.phase`). */
+const ND_PASS_CONTACT = 0;
+const ND_PASS_EDGE_COLOR = 1;
+const ND_PASS_TET_COLOR = 2;
+const ND_PASS_RODS = 3;
+type NdEntryPoint = (typeof ND_ENTRY_POINTS)[number];
+
+interface NdColorGroup {
+  readonly offset: number;
+  readonly count: number;
+}
+
+interface NdStaticLayout {
+  readonly words: Uint32Array;
+  readonly edgeColors: readonly NdColorGroup[];
+  readonly tetColors: readonly NdColorGroup[];
+  readonly tetSection: number;
+  readonly strandSection: number;
+  readonly rodRestSection: number;
+  readonly colliderSection: number;
+  readonly colliderCount: number;
+}
+
+interface NdGpuResources {
+  readonly device: WebGpuComputeDeviceLike;
+  readonly bindGroupLayout: unknown;
+  readonly pipelines: Readonly<Record<NdEntryPoint, unknown>>;
+  readonly vertexBuf: WebGpuComputeBufferLike;
+  readonly levelBuf: WebGpuComputeBufferLike;
+  readonly edgeBuf: WebGpuComputeBufferLike;
+  readonly rodBuf: WebGpuComputeBufferLike;
+  readonly couplingBuf: WebGpuComputeBufferLike;
+  readonly statsBuf: WebGpuComputeBufferLike;
+  readonly staging: WebGpuComputeBufferLike;
+  readonly vertexBytes: number;
+  readonly edgeBytes: number;
+  readonly rodBytes: number;
+  readonly couplingBytes: number;
+  /** Staging section offsets (bytes); `-1` when the section is not read back in this mode. */
+  readonly stagingCoupling: number;
+  readonly stagingStats: number;
+  readonly stagingEdges: number;
+  readonly stagingRods: number;
+  readonly stagingBytes: number;
+  readonly vertexData: Float32Array;
+  readonly edgeData: ArrayBuffer;
+  readonly rodData: Float32Array;
+  readonly couplingZero: Float32Array;
+  readonly statsInit: Uint32Array;
+  paramsBuf: WebGpuComputeBufferLike | null;
+  paramsBytes: ArrayBuffer;
+  paramsF32: Float32Array;
+  paramsU32: Uint32Array;
+  paramsSlotCapacity: number;
+  staticBuf: WebGpuComputeBufferLike | null;
+  sdfTexture: WebGpuComputeTextureLike | null;
+  layout: NdStaticLayout | null;
+  bindGroups: unknown[];
+  validateNextSubmit: boolean;
+}
+
+function missingNeuralDeformableDeviceApis(device: WebGpuComputeDeviceLike | null | undefined): string[] {
+  if (!device || typeof device !== "object") return ["a device object"];
+  const missing: string[] = [];
+  const required = [
+    "createShaderModule",
+    "createComputePipeline",
+    "createBindGroupLayout",
+    "createPipelineLayout",
+    "createBindGroup",
+    "createBuffer",
+    "createTexture",
+    "createCommandEncoder"
+  ] as const;
+  for (const name of required) {
+    if (typeof (device as unknown as Record<string, unknown>)[name] !== "function") missing.push(name);
+  }
+  if (!device.queue || typeof device.queue.writeBuffer !== "function" || typeof device.queue.submit !== "function") {
+    missing.push("queue.writeBuffer/queue.submit");
+  } else if (typeof device.queue.writeTexture !== "function") {
+    missing.push("queue.writeTexture");
+  }
+  return missing;
+}
+
+function ndDiscardErrorScope(device: WebGpuComputeDeviceLike): void {
+  try {
+    const popped = device.popErrorScope?.();
+    if (popped && typeof popped.then === "function") popped.then(() => {}, () => {});
+  } catch {
+    // The scope stack is already unbalanced; nothing more to do.
+  }
+}
+
+function ndDescribeError(error: unknown): string {
+  if (error instanceof Error) return error.message || error.name;
+  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
+  return String(error);
+}
+
+/** Inverse of the WGSL `orderable_key` (monotonic u32 key of an f32). */
+function ndDecodeOrderableKey(key: number): number {
+  const bits = (key & 0x80000000) !== 0 ? (key ^ 0x80000000) >>> 0 : ~key >>> 0;
+  u32Scratch[0] = bits;
+  return f32Scratch[0]!;
+}
+
+/**
+ * Greedy graph coloring of constraints (each a list of vertex indices) so that no two
+ * constraints in one color share a vertex; each color can then be solved in parallel.
+ */
+function ndColorConstraints(count: number, vertexCount: number, verticesOf: (k: number, out: number[]) => void): number[][] {
+  const used: Set<number>[] = [];
+  for (let i = 0; i < vertexCount; i++) used.push(new Set());
+  const groups: number[][] = [];
+  const verts: number[] = [];
+  for (let k = 0; k < count; k++) {
+    verts.length = 0;
+    verticesOf(k, verts);
+    let color = 0;
+    while (verts.some((v) => used[v]!.has(color))) color++;
+    for (const v of verts) used[v]!.add(color);
+    (groups[color] ??= []).push(k);
+  }
+  return groups;
+}
+
 /**
  * 3-level multigrid FP16 neural deformable solver supporting Neo-Hookean softbodies,
  * Cosserat hair rods, and tearing anisotropic cloth with 3D SDF Planar-DAT contact safety.
@@ -1267,8 +1927,8 @@ export class NeuralDeformableSolver {
 
   private readonly gravity: [number, number, number];
   private readonly wind: [number, number, number];
-  private readonly substeps: number;
-  private readonly vCycles: number;
+  private substeps: number;
+  private vCycles: number;
   private readonly damping: number;
   private readonly contactMargin: number;
   private readonly groundY: number;
@@ -1278,17 +1938,30 @@ export class NeuralDeformableSolver {
   private readonly twistStiffness: number;
 
   private sdfColliders: SdfVolume3D[];
-  private gpuDevice: WebGpuComputeDeviceLike | null = null;
-  private gpuResources: {
-    readonly paramsBuf: WebGpuComputeBufferLike;
-    readonly vertexBuf: WebGpuComputeBufferLike;
-    readonly midBuf: WebGpuComputeBufferLike;
-    readonly coarseBuf: WebGpuComputeBufferLike;
-    readonly weightBuf: WebGpuComputeBufferLike;
-    readonly edgeBuf: WebGpuComputeBufferLike;
-    readonly impulseBuf: WebGpuComputeBufferLike;
-    readonly pipelines: readonly unknown[];
-  } | null = null;
+  private gpu: NdGpuResources | null = null;
+  private _gpuFallbackReason: string | undefined = undefined;
+  private _gpuReadbacksLanded = 0;
+  /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
+  private gpuGeneration = 0;
+  /** CPU vertex/edge/rod state must be uploaded before the next GPU dispatch. */
+  private gpuUploadDirty = true;
+  /** Static data (colors, tets, strands, colliders), SDF texture and bind groups must be rebuilt. */
+  private gpuLayoutDirty = true;
+  /** SDF collider texture must be re-created and re-uploaded (implies `gpuLayoutDirty`). */
+  private gpuSdfDirty = true;
+  private gpuReadback: { readonly generation: number; readonly done: Promise<void> } | null = null;
+  /** Edge / tet color groups, computed once (topology is static; torn edges are skipped in-shader). */
+  private edgeColorGroups: number[][] | null = null;
+  private tetColorGroups: number[][] | null = null;
+  /** Results of landed readbacks, reported by the next `step()` (event-like fields are consumed once). */
+  private gpuLanded = {
+    tornThisStep: 0,
+    sdfContactCount: 0,
+    maxStrain: 0,
+    minTetVolumeRatio: 1,
+    linear: [0, 0, 0] as [number, number, number],
+    angular: [0, 0, 0] as [number, number, number]
+  };
 
   private stepCount = 0;
   private elapsed = 0;
@@ -1450,20 +2123,35 @@ export class NeuralDeformableSolver {
     return this.strands.length;
   }
 
+  /**
+   * `"webgpu"` only while the GPU path is live (device attached and no fallback has happened);
+   * `"cpu"` otherwise, including after `detachWebGpuDevice()` or an automatic fallback.
+   */
   get backend(): "webgpu" | "cpu" {
-    return this.gpuResources !== null ? "webgpu" : "cpu";
+    return this.gpu !== null ? "webgpu" : "cpu";
   }
 
   get time(): number {
     return this.elapsed;
   }
 
+  /**
+   * Replace the SDF colliders. While a WebGPU device is attached this re-uploads the collider
+   * texture and records on the next `step()` and discards any in-flight readback.
+   */
   setSdfColliders(colliders: readonly SdfVolume3D[]): void {
     this.sdfColliders = [...colliders];
+    this.gpuLayoutDirty = true;
+    this.gpuSdfDirty = true;
+    this.markCpuStateDirty();
   }
 
+  /** Add one SDF collider; same GPU upload / readback-invalidation behaviour as `setSdfColliders`. */
   addSdfCollider(collider: SdfVolume3D): void {
     this.sdfColliders.push(collider);
+    this.gpuLayoutDirty = true;
+    this.gpuSdfDirty = true;
+    this.markCpuStateDirty();
   }
 
   isPinned(vertexIndex: number): boolean {
@@ -1473,6 +2161,11 @@ export class NeuralDeformableSolver {
     return this.invMasses[vertexIndex] === 0;
   }
 
+  /**
+   * Pin (inverse mass 0) or unpin (inverse mass `1 / mass`) a vertex. While a WebGPU device is
+   * attached, the change is uploaded before the next dispatch and any in-flight readback is
+   * discarded (see `markCpuStateDirty`).
+   */
   setPinned(vertexIndex: number, pinned: boolean, mass = 1.0): void {
     if (vertexIndex < 0 || vertexIndex >= this.vertexCount) {
       throw new RangeError(`NeuralDeformableSolver: vertexIndex ${vertexIndex} out of range [0, ${this.vertexCount}).`);
@@ -1481,9 +2174,14 @@ export class NeuralDeformableSolver {
       throw new RangeError("NeuralDeformableSolver: mass must be positive and finite.");
     }
     this.invMasses[vertexIndex] = pinned ? 0 : 1 / mass;
+    this.markCpuStateDirty();
   }
 
-  /** Move a vertex directly (ideal for pinned anchors or scripted pulling). */
+  /**
+   * Move a vertex directly (ideal for pinned anchors or scripted pulling). While a WebGPU device
+   * is attached, the edit is uploaded before the next dispatch and any in-flight readback is
+   * discarded (see `markCpuStateDirty`).
+   */
   setVertexPosition(vertexIndex: number, position: DeformableVec3): void {
     if (vertexIndex < 0 || vertexIndex >= this.vertexCount) {
       throw new RangeError(`NeuralDeformableSolver: vertexIndex ${vertexIndex} out of range [0, ${this.vertexCount}).`);
@@ -1493,9 +2191,14 @@ export class NeuralDeformableSolver {
     this.positions[o] = x;
     this.positions[o + 1] = y;
     this.positions[o + 2] = z;
+    this.markCpuStateDirty();
   }
 
-  /** Apply an instantaneous velocity impulse to a single non-pinned vertex. */
+  /**
+   * Apply an instantaneous velocity impulse to a single non-pinned vertex. While a WebGPU device
+   * is attached, the impulse is uploaded before the next dispatch and any in-flight readback is
+   * discarded (see `markCpuStateDirty`).
+   */
   applyVertexImpulse(vertexIndex: number, impulse: DeformableVec3): void {
     if (vertexIndex < 0 || vertexIndex >= this.vertexCount) {
       throw new RangeError(`NeuralDeformableSolver: vertexIndex ${vertexIndex} out of range [0, ${this.vertexCount}).`);
@@ -1507,6 +2210,7 @@ export class NeuralDeformableSolver {
     this.velocities[o] = this.velocities[o]! + ix * invM;
     this.velocities[o + 1] = this.velocities[o + 1]! + iy * invM;
     this.velocities[o + 2] = this.velocities[o + 2]! + iz * invM;
+    this.markCpuStateDirty();
   }
 
   /** Return all Cosserat rod frame quaternions (`[qx, qy, qz, qw]` per segment) for inspection. */
@@ -1520,105 +2224,815 @@ export class NeuralDeformableSolver {
   }
 
   /**
-   * Attach a WebGPU compute device to allocate persistent storage/uniform buffers, upload the
-   * 26.8 KB FP16 neural weights, and compile all 5 multigrid WGSL compute entry points once
-   * (zero allocations per steady frame).
+   * `true` while a GPU -> CPU readback (vertices, coupling, stats, plus edges for tearingCloth and
+   * rod frames for hairRods) is mapped asynchronously. Steps taken meanwhile still dispatch but do
+   * not schedule another readback.
+   */
+  get gpuPendingReadback(): boolean {
+    return this.gpuReadback !== null;
+  }
+
+  /**
+   * Number of GPU readbacks that have landed in `positions`/`velocities`/`normals` since
+   * construction. Code that edits vertex state from the CPU while attached (the engine's collision
+   * projection) should do so only on frames where this advanced, then call `markCpuStateDirty()`;
+   * editing every frame while a readback is in flight would discard every readback.
+   */
+  get gpuReadbacksLanded(): number {
+    return this._gpuReadbacksLanded;
+  }
+
+  /**
+   * Why the solver last left (or could not enter) the WebGPU path: missing device APIs, an
+   * initialisation/encode/submit exception, a validation error, a failed readback, or device
+   * loss. `undefined` while the GPU path is live, and after a successful `attachWebGpuDevice`.
+   */
+  get gpuFallbackReason(): string | undefined {
+    return this._gpuFallbackReason;
+  }
+
+  /** Current solver budget (`substeps` per `step()`, multigrid `vCycles` per substep); see `setSolverBudget`. */
+  get solverBudget(): { readonly substeps: number; readonly vCycles: number } {
+    return { substeps: this.substeps, vCycles: this.vCycles };
+  }
+
+  /**
+   * Change the solver budget used by subsequent `step()` calls on either backend. `substeps` must
+   * be an integer in [1, 64] (default 4), `vCycles` (multigrid V-cycles + constraint sweeps per
+   * substep) an integer in [1, 16] (default 2). Omitted fields keep their current value. Lower
+   * budgets trade stiffness and contact accuracy for time; the intended use is the CPU fallback
+   * on WebGL2. On the WebGPU path a new `substeps` value rebuilds the uniform slots and bind
+   * groups on the next `step()`.
+   */
+  setSolverBudget(budget: { readonly substeps?: number; readonly vCycles?: number }): void {
+    const { substeps, vCycles } = budget ?? {};
+    if (substeps !== undefined && (!Number.isInteger(substeps) || substeps < 1 || substeps > ND_MAX_SUBSTEPS)) {
+      throw new RangeError(`NeuralDeformableSolver.setSolverBudget: substeps must be an integer in [1, ${ND_MAX_SUBSTEPS}], received ${String(substeps)}.`);
+    }
+    if (vCycles !== undefined && (!Number.isInteger(vCycles) || vCycles < 1 || vCycles > 16)) {
+      throw new RangeError(`NeuralDeformableSolver.setSolverBudget: vCycles must be an integer in [1, 16], received ${String(vCycles)}.`);
+    }
+    if (substeps !== undefined && substeps !== this.substeps) {
+      this.substeps = substeps;
+      this.gpuLayoutDirty = true;
+    }
+    if (vCycles !== undefined) this.vCycles = vCycles;
+  }
+
+  /**
+   * Attach a WebGPU compute device and move stepping onto the GPU.
+   *
+   * Creates an explicit bind group layout matching `NEURAL_DEFORMABLE_WGSL` (binding 0 uniform
+   * params, 1-6 read_write storage, 7 read-only storage, 8 unfilterable-float 3D texture), an
+   * explicit pipeline layout, the 5 compute pipelines, every storage buffer, the MAP_READ staging
+   * buffer, the stacked SDF collider texture and one bind group per uniform slot, then uploads the
+   * current CPU state (positions, velocities, inverse masses, edges, rod frames). Steady frames
+   * allocate nothing.
+   *
+   * Returns `false` (and records `gpuFallbackReason`) when the device lacks an API the GPU path
+   * needs (`createBindGroupLayout`, `createPipelineLayout`, `createBindGroup`, `createTexture`,
+   * `queue.writeTexture`, buffer `mapAsync`/`getMappedRange`/`unmap`) or when creation throws;
+   * the solver then keeps the CPU path. Attaching while a device is attached detaches the old
+   * one first. If the device exposes `lost`, the solver falls back to the CPU when it resolves.
    */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
-    if (!device || typeof device.createShaderModule !== "function" || typeof device.createComputePipeline !== "function") {
+    if (this.gpu) this.detachWebGpuDevice();
+    const missing = missingNeuralDeformableDeviceApis(device);
+    if (missing.length > 0) {
+      this._gpuFallbackReason = `WebGPU device lacks ${missing.join(", ")}`;
       return false;
     }
-    const shaderModule = device.createShaderModule({
-      label: "aura3d-neural-deformable-wgsl",
-      code: NEURAL_DEFORMABLE_WGSL
-    });
-    const entryPoints = [
-      "predict_and_vcycle_fine",
-      "multigrid_restrict",
-      "multigrid_coarse_neural_solve",
-      "multigrid_prolongate",
-      "solve_constraints_and_sdf_contact"
-    ] as const;
 
-    const pipelines = entryPoints.map((entryPoint) =>
-      device.createComputePipeline({
-        label: `aura3d-deformable-${entryPoint}`,
-        layout: "auto",
-        compute: { module: shaderModule, entryPoint }
-      })
-    );
-
-    const paramsBuf = device.createBuffer({
-      label: "aura3d-deformable-params",
-      size: 128,
-      usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const vertexBuf = device.createBuffer({
-      label: "aura3d-deformable-vertices",
-      size: Math.max(64, this.vertexCount * 64),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC
-    });
-    const midBuf = device.createBuffer({
-      label: "aura3d-deformable-mid",
-      size: Math.max(16, this.midCounts.length * 16),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const coarseBuf = device.createBuffer({
-      label: "aura3d-deformable-coarse",
-      size: Math.max(16, this.coarseCounts.length * 16),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const weightBuf = device.createBuffer({
-      label: "aura3d-deformable-fp16-weights",
-      size: Math.max(16, this.weights.packedU32.byteLength),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const edgeBuf = device.createBuffer({
-      label: "aura3d-deformable-edges",
-      size: Math.max(32, Math.max(1, this.edges.length) * 32),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const impulseBuf = device.createBuffer({
-      label: "aura3d-deformable-rigid-impulse",
-      size: 32,
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC
-    });
-
-    device.queue.writeBuffer(weightBuf, 0, this.weights.packedU32);
-
-    // Upload first SDF collider into rgba16float 3D texture if createTexture is provided
-    if (this.sdfColliders.length > 0 && typeof device.createTexture === "function") {
-      const sdf = this.sdfColliders[0]!;
-      const res = sdf.resolution;
-      const tex = device.createTexture({
-        label: "aura3d-deformable-sdf-3d",
-        dimension: "3d",
-        format: "rgba16float",
-        size: [res, res, res],
-        usage: GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_COPY_DST
+    const useErrorScope = typeof device.pushErrorScope === "function" && typeof device.popErrorScope === "function";
+    let res: NdGpuResources | null = null;
+    let scopeOpen = false;
+    const created: WebGpuComputeBufferLike[] = [];
+    try {
+      if (useErrorScope) {
+        device.pushErrorScope!("validation");
+        scopeOpen = true;
+      }
+      const shaderModule = device.createShaderModule({ label: "aura3d-neural-deformable-wgsl", code: NEURAL_DEFORMABLE_WGSL });
+      const storageEntry = (binding: number) => ({ binding, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "storage" as const } });
+      const bindGroupLayout = device.createBindGroupLayout!({
+        label: "aura3d-deformable-bind-group-layout",
+        entries: [
+          { binding: 0, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "uniform", minBindingSize: ND_PARAMS_BYTES } },
+          storageEntry(1),
+          storageEntry(2),
+          storageEntry(3),
+          storageEntry(4),
+          storageEntry(5),
+          storageEntry(6),
+          { binding: 7, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "read-only-storage" } },
+          { binding: 8, visibility: GPU_SHADER_STAGE_COMPUTE, texture: { sampleType: "unfilterable-float", viewDimension: "3d" } }
+        ]
       });
-      if (typeof device.queue.writeTexture === "function") {
-        device.queue.writeTexture(
-          { texture: tex },
-          sdf.toRgba16Float(),
-          { bytesPerRow: res * 8, rowsPerImage: res },
-          [res, res, res]
+      const pipelineLayout = device.createPipelineLayout!({
+        label: "aura3d-deformable-pipeline-layout",
+        bindGroupLayouts: [bindGroupLayout]
+      });
+      const pipelines = {} as Record<NdEntryPoint, unknown>;
+      for (const entryPoint of ND_ENTRY_POINTS) {
+        pipelines[entryPoint] = device.createComputePipeline({
+          label: `aura3d-deformable-${entryPoint}`,
+          layout: pipelineLayout,
+          compute: { module: shaderModule, entryPoint }
+        });
+      }
+
+      const vCount = this.vertexCount;
+      const levelCount = this.midCounts.length + this.coarseCounts.length;
+      const segCount = this.totalRodSegments();
+      const vertexBytes = vCount * ND_VERTEX_FLOATS * 4;
+      const edgeBytes = Math.max(1, this.edges.length) * ND_EDGE_WORDS * 4;
+      const rodBytes = Math.max(1, segCount) * 16;
+      const couplingBytes = vCount * 32;
+      const statsBytes = ND_STATS_WORDS * 4;
+      const storageUsage = GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC;
+      const make = (label: string, size: number, usage: number) => {
+        const buf = device.createBuffer({ label, size, usage });
+        created.push(buf);
+        return buf;
+      };
+      const vertexBuf = make("aura3d-deformable-vertices", vertexBytes, storageUsage);
+      const levelBuf = make("aura3d-deformable-levels", levelCount * 16, GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST);
+      const edgeBuf = make("aura3d-deformable-edges", edgeBytes, storageUsage);
+      const rodBuf = make("aura3d-deformable-rod-frames", rodBytes, storageUsage);
+      const couplingBuf = make("aura3d-deformable-coupling", couplingBytes, storageUsage);
+      const statsBuf = make("aura3d-deformable-stats", statsBytes, storageUsage);
+
+      // Staging layout: vertices | coupling | stats | edges (tearingCloth) | rod frames (hairRods)
+      let cursor = vertexBytes;
+      const stagingCoupling = cursor;
+      cursor += couplingBytes;
+      const stagingStats = cursor;
+      cursor += statsBytes;
+      const stagingEdges = this.mode === "tearingCloth" && this.edges.length > 0 ? cursor : -1;
+      if (stagingEdges >= 0) cursor += edgeBytes;
+      const stagingRods = this.mode === "hairRods" && segCount > 0 ? cursor : -1;
+      if (stagingRods >= 0) cursor += rodBytes;
+      const staging = make("aura3d-deformable-readback", cursor, GPU_BUFFER_USAGE_MAP_READ | GPU_BUFFER_USAGE_COPY_DST);
+      if (typeof staging.mapAsync !== "function" || typeof staging.getMappedRange !== "function" || typeof staging.unmap !== "function") {
+        throw new Error("MAP_READ staging buffer lacks mapAsync/getMappedRange/unmap");
+      }
+
+      const statsInit = new Uint32Array(ND_STATS_WORDS);
+      f32Scratch[0] = 1; // minTetVolumeRatio starts at 1, like the CPU reference
+      statsInit[1] = ((u32Scratch[0]! | 0x80000000) >>> 0);
+
+      res = {
+        device,
+        bindGroupLayout,
+        pipelines,
+        vertexBuf,
+        levelBuf,
+        edgeBuf,
+        rodBuf,
+        couplingBuf,
+        statsBuf,
+        staging,
+        vertexBytes,
+        edgeBytes,
+        rodBytes,
+        couplingBytes,
+        stagingCoupling,
+        stagingStats,
+        stagingEdges,
+        stagingRods,
+        stagingBytes: cursor,
+        vertexData: new Float32Array(vCount * ND_VERTEX_FLOATS),
+        edgeData: new ArrayBuffer(edgeBytes),
+        rodData: new Float32Array(rodBytes / 4),
+        couplingZero: new Float32Array(couplingBytes / 4),
+        statsInit,
+        paramsBuf: null,
+        paramsBytes: new ArrayBuffer(0),
+        paramsF32: new Float32Array(0),
+        paramsU32: new Uint32Array(0),
+        paramsSlotCapacity: 0,
+        staticBuf: null,
+        sdfTexture: null,
+        layout: null,
+        bindGroups: [],
+        validateNextSubmit: true
+      };
+      this.gpu = res;
+      this.gpuUploadDirty = true;
+      this.gpuLayoutDirty = true;
+      this.gpuSdfDirty = true;
+      this.gpuGeneration++;
+      this.gpuLanded.tornThisStep = 0;
+      this.gpuLanded.sdfContactCount = 0;
+      this.gpuLanded.maxStrain = 0;
+      this.gpuLanded.minTetVolumeRatio = 1;
+      this.gpuLanded.linear.fill(0);
+      this.gpuLanded.angular.fill(0);
+      this.prepareGpuResources(res);
+      if (scopeOpen) {
+        scopeOpen = false;
+        this.watchGpuErrorScope(res, "pipeline creation");
+      }
+    } catch (error) {
+      if (scopeOpen) ndDiscardErrorScope(device);
+      if (res) this.releaseGpuResources(res);
+      else for (const buf of created) buf.destroy?.();
+      this.gpu = null;
+      this._gpuFallbackReason = `WebGPU deformable initialisation failed: ${ndDescribeError(error)}`;
+      return false;
+    }
+
+    this._gpuFallbackReason = undefined;
+    const lost = device.lost;
+    if (lost && typeof lost.then === "function") {
+      lost.then(
+        (info) => {
+          if (this.gpu === res) {
+            this.fallBackToCpu(`WebGPU device lost: ${info?.message || info?.reason || "unknown reason"}`);
+          }
+        },
+        () => {}
+      );
+    }
+    return true;
+  }
+
+  /**
+   * Detach the WebGPU device, destroy every GPU buffer and texture the solver created, and return
+   * to the CPU path. The CPU state continues from the most recent readback that landed, so up to
+   * one frame of GPU simulation that had not been read back yet is dropped. Does not set
+   * `gpuFallbackReason`. Safe to call when no device is attached.
+   */
+  detachWebGpuDevice(): void {
+    const res = this.gpu;
+    this.gpu = null;
+    if (res) this.releaseGpuResources(res);
+    this.gpuUploadDirty = true;
+    this.gpuLayoutDirty = true;
+  }
+
+  /**
+   * Tell the solver that code outside it edited `positions`, `velocities` or `invMasses`
+   * directly (for example the engine's Rapier collision projection).
+   *
+   * On the WebGPU path this re-uploads the CPU vertex, edge and rod state before the next
+   * dispatch and discards any readback already in flight, so the stale GPU result cannot
+   * overwrite the edit. Because the CPU state is the last landed readback, the upload rewinds the
+   * GPU by the frames that had not been read back yet (normally one). Call it only on frames
+   * where you changed state (see `gpuReadbacksLanded`). The solver's own mutators
+   * (`setPinned`, `setVertexPosition`, `applyVertexImpulse`, `setSdfColliders`,
+   * `addSdfCollider`) call it for you. On the CPU path it only bumps the state generation.
+   */
+  markCpuStateDirty(): void {
+    this.gpuGeneration++;
+    this.gpuUploadDirty = true;
+  }
+
+  /**
+   * Resolves once no GPU readback is in flight (immediately on the CPU path). Never rejects.
+   * Intended for tests and tools that need the landed GPU state before inspecting `positions`.
+   */
+  whenGpuIdle(): Promise<void> {
+    return this.gpuReadback ? this.gpuReadback.done : Promise.resolve();
+  }
+
+  /* -------------------------------- WebGPU path -------------------------------- */
+
+  private totalRodSegments(): number {
+    let n = 0;
+    for (const strand of this.strands) n += Math.max(0, strand.vertexCount - 1);
+    return n;
+  }
+
+  /** Pack weights, color groups, tets, strands, rod rest data and collider records into one u32 array. */
+  private buildStaticLayout(): NdStaticLayout {
+    if (!this.edgeColorGroups) {
+      this.edgeColorGroups = ndColorConstraints(this.edges.length, this.vertexCount, (k, out) => {
+        out.push(this.edges[k]!.a, this.edges[k]!.b);
+      });
+    }
+    if (!this.tetColorGroups) {
+      this.tetColorGroups = ndColorConstraints(this.tets.length, this.vertexCount, (k, out) => {
+        const t = this.tets[k]!;
+        out.push(t.i0, t.i1, t.i2, t.i3);
+      });
+    }
+    const weights = this.weights.packedU32;
+    let cursor = weights.length;
+    const edgeColors: NdColorGroup[] = [];
+    for (const g of this.edgeColorGroups) {
+      edgeColors.push({ offset: cursor, count: g.length });
+      cursor += g.length;
+    }
+    const tetColors: NdColorGroup[] = [];
+    for (const g of this.tetColorGroups) {
+      tetColors.push({ offset: cursor, count: g.length });
+      cursor += g.length;
+    }
+    const tetSection = cursor;
+    cursor += this.tets.length * ND_TET_WORDS;
+    const strandSection = cursor;
+    cursor += this.strands.length * ND_STRAND_WORDS;
+    const rodRestSection = cursor;
+    cursor += this.totalRodSegments() * ND_ROD_REST_WORDS;
+    const colliderSection = cursor;
+    cursor += this.sdfColliders.length * ND_COLLIDER_WORDS;
+
+    const words = new Uint32Array(Math.max(4, cursor));
+    const asF32 = new Float32Array(words.buffer);
+    words.set(weights, 0);
+    for (let c = 0; c < edgeColors.length; c++) words.set(this.edgeColorGroups[c]!, edgeColors[c]!.offset);
+    for (let c = 0; c < tetColors.length; c++) words.set(this.tetColorGroups[c]!, tetColors[c]!.offset);
+    for (let t = 0; t < this.tets.length; t++) {
+      const tet = this.tets[t]!;
+      const o = tetSection + t * ND_TET_WORDS;
+      words[o] = tet.i0;
+      words[o + 1] = tet.i1;
+      words[o + 2] = tet.i2;
+      words[o + 3] = tet.i3;
+      for (let k = 0; k < 9; k++) asF32[o + 4 + k] = tet.dmInv[k]!;
+      asF32[o + 13] = tet.restVol;
+    }
+    let segBase = 0;
+    for (let s = 0; s < this.strands.length; s++) {
+      const strand = this.strands[s]!;
+      const o = strandSection + s * ND_STRAND_WORDS;
+      const segs = Math.max(0, strand.vertexCount - 1);
+      words[o] = strand.startVertex;
+      words[o + 1] = strand.vertexCount;
+      words[o + 2] = segBase;
+      for (let k = 0; k < segs; k++) {
+        const r = rodRestSection + (segBase + k) * ND_ROD_REST_WORDS;
+        if (k < segs - 1) {
+          asF32[r] = strand.restDarboux[k * 3]!;
+          asF32[r + 1] = strand.restDarboux[k * 3 + 1]!;
+          asF32[r + 2] = strand.restDarboux[k * 3 + 2]!;
+        }
+        asF32[r + 3] = strand.segmentLengths[k]!;
+      }
+      segBase += segs;
+    }
+    let zOffset = 0;
+    for (let c = 0; c < this.sdfColliders.length; c++) {
+      const sdf = this.sdfColliders[c]!;
+      const o = colliderSection + c * ND_COLLIDER_WORDS;
+      asF32[o] = sdf.boundsMin[0]; asF32[o + 1] = sdf.boundsMin[1]; asF32[o + 2] = sdf.boundsMin[2];
+      words[o + 3] = sdf.resolution;
+      asF32[o + 4] = sdf.boundsMax[0]; asF32[o + 5] = sdf.boundsMax[1]; asF32[o + 6] = sdf.boundsMax[2];
+      words[o + 7] = zOffset;
+      asF32[o + 8] = sdf.voxelSize[0]; asF32[o + 9] = sdf.voxelSize[1]; asF32[o + 10] = sdf.voxelSize[2];
+      asF32[o + 12] = (sdf.boundsMin[0] + sdf.boundsMax[0]) * 0.5;
+      asF32[o + 13] = (sdf.boundsMin[1] + sdf.boundsMax[1]) * 0.5;
+      asF32[o + 14] = (sdf.boundsMin[2] + sdf.boundsMax[2]) * 0.5;
+      zOffset += sdf.resolution;
+    }
+    return { words, edgeColors, tetColors, tetSection, strandSection, rodRestSection, colliderSection, colliderCount: this.sdfColliders.length };
+  }
+
+  /** Upload all SDF colliders into one `rgba16float` 3D texture, stacked along z. */
+  private uploadSdfTexture(res: NdGpuResources): WebGpuComputeTextureLike {
+    const device = res.device;
+    let width = 1;
+    let depth = 0;
+    for (const sdf of this.sdfColliders) {
+      width = Math.max(width, sdf.resolution);
+      depth += sdf.resolution;
+    }
+    if (depth > ND_MAX_TEXTURE_3D) {
+      throw new Error(`${this.sdfColliders.length} SDF colliders need a 3D texture depth of ${depth} (> ${ND_MAX_TEXTURE_3D})`);
+    }
+    const size: [number, number, number] = [width, width, Math.max(1, depth)];
+    const texture = device.createTexture!({
+      label: "aura3d-deformable-sdf-3d",
+      dimension: "3d",
+      format: "rgba16float",
+      size,
+      usage: GPU_TEXTURE_USAGE_TEXTURE_BINDING | GPU_TEXTURE_USAGE_COPY_DST
+    });
+    if (typeof texture.createView !== "function") {
+      texture.destroy?.();
+      throw new Error("GPUTexture lacks createView");
+    }
+    let zOffset = 0;
+    for (const sdf of this.sdfColliders) {
+      const r = sdf.resolution;
+      device.queue.writeTexture!(
+        { texture, origin: [0, 0, zOffset] },
+        sdf.toRgba16Float(),
+        { offset: 0, bytesPerRow: r * 8, rowsPerImage: r },
+        [r, r, r]
+      );
+      zOffset += r;
+    }
+    return texture;
+  }
+
+  /** Rebuild static data, SDF texture, uniform slots and bind groups, and upload dirty CPU state. */
+  private prepareGpuResources(res: NdGpuResources): void {
+    const device = res.device;
+    if (this.gpuLayoutDirty) {
+      const layout = this.buildStaticLayout();
+      if (!res.staticBuf || !res.layout || res.layout.words.byteLength !== layout.words.byteLength) {
+        res.staticBuf?.destroy?.();
+        res.staticBuf = device.createBuffer({
+          label: "aura3d-deformable-static",
+          size: layout.words.byteLength,
+          usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
+        });
+      }
+      device.queue.writeBuffer(res.staticBuf, 0, layout.words);
+      res.layout = layout;
+
+      if (this.gpuSdfDirty || !res.sdfTexture) {
+        res.sdfTexture?.destroy?.();
+        res.sdfTexture = null;
+        res.sdfTexture = this.uploadSdfTexture(res);
+        this.gpuSdfDirty = false;
+      }
+
+      const slotTotal = this.gpuSlotTotal(layout);
+      if (!res.paramsBuf || slotTotal > res.paramsSlotCapacity) {
+        res.paramsBuf?.destroy?.();
+        const capacity = slotTotal + 8;
+        res.paramsBuf = device.createBuffer({
+          label: "aura3d-deformable-params",
+          size: capacity * ND_PARAMS_SLOT_STRIDE,
+          usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST
+        });
+        res.paramsSlotCapacity = capacity;
+        res.paramsBytes = new ArrayBuffer(capacity * ND_PARAMS_SLOT_STRIDE);
+        res.paramsF32 = new Float32Array(res.paramsBytes);
+        res.paramsU32 = new Uint32Array(res.paramsBytes);
+      }
+      const view = res.sdfTexture.createView!({ dimension: "3d" });
+      const bindGroups: unknown[] = [];
+      for (let slot = 0; slot < slotTotal; slot++) {
+        bindGroups.push(
+          device.createBindGroup!({
+            label: `aura3d-deformable-bind-group-slot${slot}`,
+            layout: res.bindGroupLayout,
+            entries: [
+              { binding: 0, resource: { buffer: res.paramsBuf, offset: slot * ND_PARAMS_SLOT_STRIDE, size: ND_PARAMS_BYTES } },
+              { binding: 1, resource: { buffer: res.vertexBuf } },
+              { binding: 2, resource: { buffer: res.levelBuf } },
+              { binding: 3, resource: { buffer: res.edgeBuf } },
+              { binding: 4, resource: { buffer: res.rodBuf } },
+              { binding: 5, resource: { buffer: res.couplingBuf } },
+              { binding: 6, resource: { buffer: res.statsBuf } },
+              { binding: 7, resource: { buffer: res.staticBuf } },
+              { binding: 8, resource: view }
+            ]
+          })
         );
+      }
+      res.bindGroups = bindGroups;
+      this.gpuLayoutDirty = false;
+    }
+
+    if (this.gpuUploadDirty) {
+      const vd = res.vertexData;
+      const pos = this.positions;
+      const vel = this.velocities;
+      for (let i = 0; i < this.vertexCount; i++) {
+        const o = i * ND_VERTEX_FLOATS;
+        const p = i * 3;
+        vd[o] = pos[p]!; vd[o + 1] = pos[p + 1]!; vd[o + 2] = pos[p + 2]!; vd[o + 3] = this.invMasses[i]!;
+        vd[o + 4] = vel[p]!; vd[o + 5] = vel[p + 1]!; vd[o + 6] = vel[p + 2]!; vd[o + 7] = 0;
+        vd[o + 8] = pos[p]!; vd[o + 9] = pos[p + 1]!; vd[o + 10] = pos[p + 2]!; vd[o + 11] = 0;
+        vd[o + 12] = 0; vd[o + 13] = 0; vd[o + 14] = 0; vd[o + 15] = 0;
+      }
+      device.queue.writeBuffer(res.vertexBuf, 0, vd);
+
+      const eu = new Uint32Array(res.edgeData);
+      const ef = new Float32Array(res.edgeData);
+      eu.fill(0);
+      for (let e = 0; e < this.edges.length; e++) {
+        const edge = this.edges[e]!;
+        const o = e * ND_EDGE_WORDS;
+        eu[o] = edge.a;
+        eu[o + 1] = edge.b;
+        ef[o + 2] = edge.restLen;
+        ef[o + 3] = edge.stiffness;
+        eu[o + 4] = ND_EDGE_KIND_CODES[edge.kind];
+        eu[o + 5] = edge.torn ? 1 : 0;
+        ef[o + 6] = edge.lastStrain;
+      }
+      device.queue.writeBuffer(res.edgeBuf, 0, res.edgeData);
+
+      let seg = 0;
+      for (const strand of this.strands) {
+        const segs = Math.max(0, strand.vertexCount - 1);
+        res.rodData.set(strand.frames.subarray(0, segs * 4), seg * 4);
+        seg += segs;
+      }
+      device.queue.writeBuffer(res.rodBuf, 0, res.rodData);
+      device.queue.writeBuffer(res.couplingBuf, 0, res.couplingZero);
+      device.queue.writeBuffer(res.statsBuf, 0, res.statsInit);
+      this.gpuUploadDirty = false;
+    }
+  }
+
+  /** Uniform slots: one per substep (predict + contact), residual, rods, then edge and tet colors. */
+  private gpuSlotTotal(layout: NdStaticLayout): number {
+    return this.substeps + 2 + layout.edgeColors.length + layout.tetColors.length;
+  }
+
+  /** Encode + submit one `step()` worth of GPU work. */
+  private encodeGpuStep(res: NdGpuResources, clampedDt: number): void {
+    const device = res.device;
+    // Capture asynchronous validation errors on the first submit and whenever bind groups /
+    // buffers are rebuilt, without paying for an error scope every steady frame.
+    const watch =
+      (res.validateNextSubmit || this.gpuLayoutDirty) &&
+      typeof device.pushErrorScope === "function" &&
+      typeof device.popErrorScope === "function";
+    if (watch) {
+      res.validateNextSubmit = false;
+      device.pushErrorScope!("validation");
+    }
+    try {
+      this.encodeGpuStepInScope(res, clampedDt, watch);
+    } catch (error) {
+      if (watch) ndDiscardErrorScope(device);
+      throw error;
+    }
+  }
+
+  private encodeGpuStepInScope(res: NdGpuResources, clampedDt: number, watch: boolean): void {
+    const device = res.device;
+    this.prepareGpuResources(res);
+    const layout = res.layout!;
+    const subDt = clampedDt / this.substeps;
+    const weaveMat = CLOTH_WEAVE_MATERIALS[this.weave];
+    const vCount = this.vertexCount;
+    const midCount = this.midCounts.length;
+    const coarseCount = this.coarseCounts.length;
+    const modeCode = this.mode === "softbody" ? 0 : this.mode === "hairRods" ? 1 : 2;
+
+    const f32 = res.paramsF32;
+    const u32 = res.paramsU32;
+    const writeSlot = (slot: number, phase: number, colorOffset: number, colorCount: number, time: number) => {
+      const o = (slot * ND_PARAMS_SLOT_STRIDE) >> 2;
+      f32[o] = subDt;
+      f32[o + 1] = 1 / subDt;
+      f32[o + 2] = Math.pow(this.damping, 1 / this.substeps);
+      f32[o + 3] = this.mode === "tearingCloth" ? Math.max(0.85, 1 - weaveMat.drag * subDt) : 1;
+      f32[o + 4] = this.gravity[0]; f32[o + 5] = this.gravity[1]; f32[o + 6] = this.gravity[2]; f32[o + 7] = 0;
+      f32[o + 8] = this.wind[0]; f32[o + 9] = this.wind[1]; f32[o + 10] = this.wind[2]; f32[o + 11] = 0;
+      f32[o + 12] = this.contactMargin;
+      f32[o + 13] = this.groundY;
+      f32[o + 14] = this.tearThreshold;
+      f32[o + 15] = time;
+      f32[o + 16] = 1 / Math.max(1e-4, this.muLame);
+      f32[o + 17] = 1 / Math.max(1e-4, this.lambdaLame);
+      f32[o + 18] = 1 + this.muLame / Math.max(1e-4, this.lambdaLame);
+      f32[o + 19] = Math.min(0.85, this.bendStiffness * 0.25);
+      f32[o + 20] = Math.min(0.85, this.twistStiffness * 0.25);
+      u32[o + 21] = vCount;
+      u32[o + 22] = midCount;
+      u32[o + 23] = coarseCount;
+      u32[o + 24] = modeCode;
+      u32[o + 25] = phase;
+      u32[o + 26] = colorOffset;
+      u32[o + 27] = colorCount;
+      u32[o + 28] = layout.colliderCount;
+      u32[o + 29] = this.strands.length;
+      u32[o + 30] = this.stepCount + 1;
+      u32[o + 31] = 0;
+      u32[o + 32] = layout.tetSection;
+      u32[o + 33] = layout.strandSection;
+      u32[o + 34] = layout.rodRestSection;
+      u32[o + 35] = layout.colliderSection;
+      for (let k = 36; k < ND_PARAMS_BYTES / 4; k++) u32[o + k] = 0;
+    };
+
+    // Slot map: [0, substeps) per-substep (predict phase 0 / contact phase 0, carries the substep
+    // end time), substeps = fine residual (phase 1; also used by restrict/coarse/prolongate),
+    // substeps + 1 = rods, then one slot per edge color, then one per tet color.
+    const residualSlot = this.substeps;
+    const rodSlot = this.substeps + 1;
+    const edgeSlot0 = this.substeps + 2;
+    const tetSlot0 = edgeSlot0 + layout.edgeColors.length;
+    let t = this.elapsed;
+    for (let sub = 0; sub < this.substeps; sub++) {
+      t += subDt;
+      writeSlot(sub, ND_PASS_CONTACT, 0, 0, t);
+    }
+    writeSlot(residualSlot, 1, 0, 0, t);
+    writeSlot(rodSlot, ND_PASS_RODS, 0, 0, t);
+    for (let c = 0; c < layout.edgeColors.length; c++) {
+      writeSlot(edgeSlot0 + c, ND_PASS_EDGE_COLOR, layout.edgeColors[c]!.offset, layout.edgeColors[c]!.count, t);
+    }
+    for (let c = 0; c < layout.tetColors.length; c++) {
+      writeSlot(tetSlot0 + c, ND_PASS_TET_COLOR, layout.tetColors[c]!.offset, layout.tetColors[c]!.count, t);
+    }
+    device.queue.writeBuffer(res.paramsBuf!, 0, res.paramsBytes, 0, this.gpuSlotTotal(layout) * ND_PARAMS_SLOT_STRIDE);
+
+    const groups = (count: number) => Math.ceil(Math.max(1, count) / 64);
+    const wgVerts = groups(vCount);
+    const p = res.pipelines;
+    const bg = res.bindGroups;
+    const solveTets = this.mode === "softbody" && layout.tetColors.length > 0;
+    const solveRods = this.mode === "hairRods" && this.strands.length > 0;
+
+    const encoder = device.createCommandEncoder({ label: "aura3d-neural-deformable-step" });
+    const pass = encoder.beginComputePass({ label: "aura3d-deformable-step" });
+    for (let sub = 0; sub < this.substeps; sub++) {
+      pass.setPipeline(p.predict_and_vcycle_fine); pass.setBindGroup(0, bg[sub]); pass.dispatchWorkgroups(wgVerts);
+      for (let vc = 0; vc < this.vCycles; vc++) {
+        if (vc > 0) {
+          pass.setPipeline(p.predict_and_vcycle_fine); pass.setBindGroup(0, bg[residualSlot]); pass.dispatchWorkgroups(wgVerts);
+        }
+        pass.setPipeline(p.multigrid_restrict); pass.setBindGroup(0, bg[residualSlot]); pass.dispatchWorkgroups(groups(midCount));
+        pass.setPipeline(p.multigrid_coarse_neural_solve); pass.setBindGroup(0, bg[residualSlot]); pass.dispatchWorkgroups(groups(coarseCount));
+        pass.setPipeline(p.multigrid_prolongate); pass.setBindGroup(0, bg[residualSlot]); pass.dispatchWorkgroups(wgVerts);
+        pass.setPipeline(p.solve_constraints_and_sdf_contact);
+        for (let c = 0; c < layout.edgeColors.length; c++) {
+          pass.setBindGroup(0, bg[edgeSlot0 + c]);
+          pass.dispatchWorkgroups(groups(layout.edgeColors[c]!.count));
+        }
+        if (solveTets) {
+          for (let c = 0; c < layout.tetColors.length; c++) {
+            pass.setBindGroup(0, bg[tetSlot0 + c]);
+            pass.dispatchWorkgroups(groups(layout.tetColors[c]!.count));
+          }
+        } else if (solveRods) {
+          pass.setBindGroup(0, bg[rodSlot]);
+          pass.dispatchWorkgroups(groups(this.strands.length));
+        }
+      }
+      pass.setPipeline(p.solve_constraints_and_sdf_contact); pass.setBindGroup(0, bg[sub]); pass.dispatchWorkgroups(wgVerts);
+    }
+    pass.end();
+
+    const scheduleReadback = this.gpuReadback === null;
+    if (scheduleReadback) {
+      if (typeof encoder.copyBufferToBuffer !== "function") {
+        throw new Error("GPUCommandEncoder lacks copyBufferToBuffer");
+      }
+      encoder.copyBufferToBuffer(res.vertexBuf, 0, res.staging, 0, res.vertexBytes);
+      encoder.copyBufferToBuffer(res.couplingBuf, 0, res.staging, res.stagingCoupling, res.couplingBytes);
+      encoder.copyBufferToBuffer(res.statsBuf, 0, res.staging, res.stagingStats, ND_STATS_WORDS * 4);
+      if (res.stagingEdges >= 0) encoder.copyBufferToBuffer(res.edgeBuf, 0, res.staging, res.stagingEdges, res.edgeBytes);
+      if (res.stagingRods >= 0) encoder.copyBufferToBuffer(res.rodBuf, 0, res.staging, res.stagingRods, res.rodBytes);
+    }
+    device.queue.submit([encoder.finish()]);
+    if (scheduleReadback) {
+      // Queue-ordered after the submit: restart the coupling / stats accumulation window.
+      device.queue.writeBuffer(res.couplingBuf, 0, res.couplingZero);
+      device.queue.writeBuffer(res.statsBuf, 0, res.statsInit);
+    }
+    if (watch) this.watchGpuErrorScope(res, "step dispatch");
+    // Past this point nothing may throw: the error scope has been popped.
+    if (scheduleReadback) this.startGpuReadback(res);
+  }
+
+  private startGpuReadback(res: NdGpuResources): void {
+    const generation = this.gpuGeneration;
+    let mapped: Promise<unknown>;
+    try {
+      mapped = res.staging.mapAsync!(GPU_MAP_MODE_READ);
+    } catch (error) {
+      // Surface synchronous mapAsync failures through the async path (the submit already happened).
+      mapped = Promise.reject(error);
+    }
+    const done = mapped.then(
+      () => {
+        const live = this.gpu === res;
+        try {
+          if (live && generation === this.gpuGeneration) {
+            this.unpackGpuReadback(res, res.staging.getMappedRange!());
+          }
+        } finally {
+          if (live) res.staging.unmap!();
+        }
+      },
+      (error: unknown) => {
+        if (this.gpu === res) this.fallBackToCpu(`WebGPU deformable readback failed: ${ndDescribeError(error)}`);
+      }
+    ).then(
+      () => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+      },
+      (error: unknown) => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+        if (this.gpu === res) this.fallBackToCpu(`WebGPU deformable readback failed: ${ndDescribeError(error)}`);
+      }
+    );
+    this.gpuReadback = { generation, done };
+  }
+
+  /**
+   * Land one readback: positions / velocities (inverse masses stay CPU-owned), rod frames,
+   * coupling impulses + contact counts, strain / volume stats, and GPU tears. Tears are evaluated
+   * on the GPU (an edge whose strain exceeds `tearThreshold` stops being solved in the same
+   * sweep, as on the CPU); here the CPU applies the same topology logic as the CPU path
+   * (deactivate adjacent triangles, `rebuildIndicesAfterTear`, `tearEvents`) and recomputes
+   * normals from the landed positions and current indices.
+   */
+  private unpackGpuReadback(res: NdGpuResources, bytes: ArrayBuffer): void {
+    this._gpuReadbacksLanded += 1;
+    const vd = new Float32Array(bytes, 0, res.vertexBytes / 4);
+    const pos = this.positions;
+    const vel = this.velocities;
+    for (let i = 0; i < this.vertexCount; i++) {
+      const o = i * ND_VERTEX_FLOATS;
+      const p = i * 3;
+      pos[p] = vd[o]!; pos[p + 1] = vd[o + 1]!; pos[p + 2] = vd[o + 2]!;
+      vel[p] = vd[o + 4]!; vel[p + 1] = vd[o + 5]!; vel[p + 2] = vd[o + 6]!;
+    }
+
+    const cp = new Float32Array(bytes, res.stagingCoupling, res.couplingBytes / 4);
+    const landed = this.gpuLanded;
+    let contacts = 0;
+    for (let i = 0; i < this.vertexCount; i++) {
+      const o = i * 8;
+      landed.linear[0] += cp[o]!; landed.linear[1] += cp[o + 1]!; landed.linear[2] += cp[o + 2]!;
+      contacts += cp[o + 3]!;
+      landed.angular[0] += cp[o + 4]!; landed.angular[1] += cp[o + 5]!; landed.angular[2] += cp[o + 6]!;
+    }
+    landed.sdfContactCount += Math.round(contacts);
+
+    const st = new Uint32Array(bytes, res.stagingStats, ND_STATS_WORDS);
+    u32Scratch[0] = st[0]!;
+    landed.maxStrain = f32Scratch[0]!;
+    landed.minTetVolumeRatio = ndDecodeOrderableKey(st[1]!);
+
+    if (res.stagingRods >= 0) {
+      const rf = new Float32Array(bytes, res.stagingRods, res.rodBytes / 4);
+      let seg = 0;
+      for (const strand of this.strands) {
+        const segs = Math.max(0, strand.vertexCount - 1);
+        strand.frames.set(rf.subarray(seg * 4, (seg + segs) * 4));
+        seg += segs;
       }
     }
 
-    this.gpuDevice = device;
-    this.gpuResources = {
-      paramsBuf,
-      vertexBuf,
-      midBuf,
-      coarseBuf,
-      weightBuf,
-      edgeBuf,
-      impulseBuf,
-      pipelines
-    };
-    return true;
+    if (res.stagingEdges >= 0) {
+      const eu = new Uint32Array(bytes, res.stagingEdges, res.edgeBytes / 4);
+      const ef = new Float32Array(bytes, res.stagingEdges, res.edgeBytes / 4);
+      let topologyDirty = false;
+      for (let e = 0; e < this.edges.length; e++) {
+        const edge = this.edges[e]!;
+        const o = e * ND_EDGE_WORDS;
+        if (edge.torn) continue; // tears are permanent; CPU-side state wins
+        edge.lastStrain = ef[o + 6]!;
+        if (eu[o + 5] === 0 || (edge.kind !== "warp" && edge.kind !== "weft" && edge.kind !== "shear")) continue;
+        edge.torn = true;
+        this.tornEdgeCount++;
+        landed.tornThisStep++;
+        topologyDirty = true;
+        const key = edge.a < edge.b ? `${edge.a}:${edge.b}` : `${edge.b}:${edge.a}`;
+        const tris = this.triEdgeMap.get(key);
+        if (tris) for (const tri of tris) this.triangleActive[tri] = 0;
+        const strain = edge.lastStrain;
+        this.tearEvents.push({
+          step: eu[o + 11]!,
+          time: ef[o + 7]!,
+          edgeIndex: e,
+          vertexA: edge.a,
+          vertexB: edge.b,
+          edgeKind: edge.kind,
+          strain,
+          stressEnergy: 0.5 * edge.stiffness * strain * strain,
+          worldPosition: [ef[o + 8]!, ef[o + 9]!, ef[o + 10]!]
+        });
+      }
+      if (topologyDirty) this.rebuildIndicesAfterTear();
+    }
+    this.recomputeNormals();
+  }
+
+  private fallBackToCpu(reason: string): void {
+    this._gpuFallbackReason = reason;
+    this.detachWebGpuDevice();
+  }
+
+  private releaseGpuResources(res: NdGpuResources): void {
+    for (const buf of [res.vertexBuf, res.levelBuf, res.edgeBuf, res.rodBuf, res.couplingBuf, res.statsBuf, res.staging]) {
+      buf.destroy?.();
+    }
+    res.paramsBuf?.destroy?.();
+    res.paramsBuf = null;
+    res.staticBuf?.destroy?.();
+    res.staticBuf = null;
+    res.sdfTexture?.destroy?.();
+    res.sdfTexture = null;
+    res.bindGroups = [];
+    this.gpuReadback = null;
+  }
+
+  private watchGpuErrorScope(res: NdGpuResources, label: string): void {
+    const popped = res.device.popErrorScope?.();
+    if (!popped || typeof popped.then !== "function") return;
+    popped.then(
+      (error) => {
+        if (error && this.gpu === res) {
+          this.fallBackToCpu(`WebGPU validation error during ${label}: ${error.message ?? "unknown error"}`);
+        }
+      },
+      () => {}
+    );
   }
 
   private registerTriEdge(a: number, b: number, triIndex: number): void {
@@ -2145,7 +3559,8 @@ export class NeuralDeformableSolver {
         pred[o3 + 2] = pred[o3 + 2]! + w3 * lamH * g3z;
       }
 
-      // 2. Deviatoric constraint C_D = sqrt(tr(F^T F)) - sqrt(3)
+      // 2. Deviatoric constraint C_D = sqrt(tr(F^T F)) (Macklin & Mueller 2021; the rest state is
+      //    kept by gamma = 1 + mu / lambda in C_H, so no -sqrt(3) offset)
       const frobSq =
         f00 * f00 + f01 * f01 + f02 * f02 +
         f10 * f10 + f11 * f11 + f12 * f12 +
@@ -2346,7 +3761,27 @@ export class NeuralDeformableSolver {
     }
   }
 
-  /** Advance the deformable solver deterministically by `dt` seconds. */
+  /**
+   * Advance the deformable solver by `dt` seconds (clamped to 0.04 s, split into `substeps`).
+   *
+   * CPU path (no device, WebGL2, or after a GPU fallback): runs the reference solver
+   * synchronously; `positions`, `velocities`, `normals`, `indices` and `tearEvents` are current
+   * when this returns.
+   *
+   * WebGPU path: does NOT run the CPU solver. It encodes the same model per substep (prediction
+   * with gravity / wind / damping / weave drag, `vCycles` x (multigrid V-cycle, graph-colored edge
+   * constraints with tearing, Neo-Hookean tets or Cosserat rods), ground + SDF contact with
+   * two-way coupling, velocity derivation; pinned vertices stay put) into one submit, then copies
+   * the results to a MAP_READ staging buffer, with at most one readback in flight (while one is
+   * pending, steps still dispatch but schedule no new readback). `positions`, `velocities`,
+   * `normals` (recomputed on the CPU), `indices`, rod frames and `tearEvents` update when a
+   * readback lands, so they lag the GPU by at least one frame. The returned stats describe what
+   * landed since the previous `step()`: `tornThisStep`, `sdfContactCount` and `rigidCoupling` sum
+   * every substep covered by those readbacks and are reported once (zero on frames where nothing
+   * landed); `maxStrain` and `minTetVolumeRatio` come from the latest landed readback. `step` and
+   * `time` advance immediately. If encoding or submitting throws, the solver detaches, records
+   * `gpuFallbackReason`, and runs this step on the CPU.
+   */
   step(dt: number): NeuralDeformableStepStats {
     if (!Number.isFinite(dt) || dt < 0) {
       throw new RangeError(`NeuralDeformableSolver.step: dt must be non-negative and finite, received ${String(dt)}.`);
@@ -2371,6 +3806,51 @@ export class NeuralDeformableSolver {
     }
 
     const clampedDt = Math.min(dt, 0.04);
+    const res = this.gpu;
+    if (res) {
+      let encoded = false;
+      try {
+        this.encodeGpuStep(res, clampedDt);
+        encoded = true;
+      } catch (error) {
+        this.fallBackToCpu(`WebGPU deformable step failed: ${ndDescribeError(error)}`);
+      }
+      if (encoded) {
+        const h = clampedDt / this.substeps;
+        for (let sub = 0; sub < this.substeps; sub++) this.elapsed += h;
+        this.stepCount++;
+        const landed = this.gpuLanded;
+        const stats: NeuralDeformableStepStats = {
+          step: this.stepCount,
+          time: this.elapsed,
+          mode: this.mode,
+          backend: "webgpu",
+          vertexCount: this.vertexCount,
+          activeEdgeCount: this.activeEdgeCount,
+          tornEdgeCount: this.tornEdgeCount,
+          tornThisStep: landed.tornThisStep,
+          maxStrain: landed.maxStrain,
+          sdfContactCount: landed.sdfContactCount,
+          minTetVolumeRatio: landed.minTetVolumeRatio,
+          rigidCoupling: {
+            linearImpulse: [landed.linear[0], landed.linear[1], landed.linear[2]],
+            angularImpulse: [landed.angular[0], landed.angular[1], landed.angular[2]],
+            contactCount: landed.sdfContactCount
+          }
+        };
+        landed.tornThisStep = 0;
+        landed.sdfContactCount = 0;
+        landed.linear.fill(0);
+        landed.angular.fill(0);
+        return stats;
+      }
+    }
+    return this.stepCpu(clampedDt);
+  }
+
+  private stepCpu(clampedDt: number): NeuralDeformableStepStats {
+    const rigidLin: [number, number, number] = [0, 0, 0];
+    const rigidAng: [number, number, number] = [0, 0, 0];
     const subDt = clampedDt / this.substeps;
     const invSubDt = 1 / subDt;
     const damp = Math.pow(this.damping, 1 / this.substeps);
@@ -2571,22 +4051,6 @@ export class NeuralDeformableSolver {
       this.rebuildIndicesAfterTear();
     }
     this.recomputeNormals();
-
-    // If a WebGPU compute device is attached, encode the 5-pass multigrid dispatch with zero buffer allocations
-    if (this.gpuDevice && this.gpuResources) {
-      const encoder = this.gpuDevice.createCommandEncoder({ label: "aura3d-neural-deformable-step" });
-      const wgVerts = Math.ceil(this.vertexCount / 64);
-      const wgMid = Math.ceil(this.midCounts.length / 64);
-      const wgCoarse = Math.ceil(this.coarseCounts.length / 64);
-      const wgCounts = [wgVerts, wgMid, wgCoarse, wgVerts, wgVerts];
-      for (let p = 0; p < this.gpuResources.pipelines.length; p++) {
-        const pass = encoder.beginComputePass({ label: `aura3d-deformable-pass-${p}` });
-        pass.setPipeline(this.gpuResources.pipelines[p]!);
-        pass.dispatchWorkgroups(wgCounts[p]!);
-        pass.end();
-      }
-      this.gpuDevice.queue.submit([encoder.finish()]);
-    }
 
     this.stepCount++;
     return {

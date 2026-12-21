@@ -552,7 +552,7 @@ export function validateRenderAttachmentAccess(reads: readonly RenderAttachmentI
   }
 }
 
-export type LdrPostprocessPassName = "bloom" | "tone-mapping" | "color-grade" | "depth-of-field" | "motion-blur" | "ssao" | "ssr" | "taa" | "outline" | "fxaa";
+export type LdrPostprocessPassName = "bloom" | "tone-mapping" | "color-grade" | "depth-of-field" | "motion-blur" | "ssao" | "ssr" | "taa" | "outline" | "fxaa" | "smaa";
 
 export interface LdrPostprocessPassDescriptor {
   readonly name: LdrPostprocessPassName;

@@ -492,7 +492,9 @@ describe("1-line combatAndPhysicsFx builders", () => {
     expect(dStats.activeWelds).toBeGreaterThan(0);
     const destrJson = destrNode.toJSON();
     expect(destrJson.kind).toBe("group");
-    expect(destrJson.children.length).toBe(6);
+    // One instanced fragment batch per block material, one instance per block (audit row 12).
+    const destrInstances = destrJson.children.reduce((sum, child) => sum + ((child as { instances?: unknown[] }).instances?.length ?? 0), 0);
+    expect(destrInstances).toBe(6);
 
     // 6. geometrySliceSolid
     const sliced = geometrySliceSolid(createUnitCubeMesh(), [0, 1, 0], 0);
@@ -508,7 +510,8 @@ describe("1-line combatAndPhysicsFx builders", () => {
     const fMetrics = fluidNode.step(1 / 60);
     expect(fMetrics.activeParticles).toBe(8);
     const fluidJson = fluidNode.toJSON();
-    expect(fluidJson.kind).toBe("effect");
-    expect(fluidJson.particleCount).toBe(128);
+    // A `points.stream` the app loop writes the live particles into (audit row 12).
+    expect(fluidJson.kind).toBe("points");
+    expect(fluidJson.stream?.capacity).toBe(128);
   });
 });

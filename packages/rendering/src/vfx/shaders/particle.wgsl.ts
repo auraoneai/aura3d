@@ -30,8 +30,13 @@ const SOFT_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_sceneDepth", kind: "depth2d", required: true }
 ];
 
-/** Portable bindings of the particle program; soft particles add the scene depth copy. */
+const FRAME_RECTS_BINDING: PortableShaderBinding = { name: "u_frameRects", kind: "vec4", arrayLength: 64, required: true };
+const BASE_RECT_BINDINGS: readonly PortableShaderBinding[] = [...BASE_BINDINGS.slice(0, -1), FRAME_RECTS_BINDING, BASE_BINDINGS[BASE_BINDINGS.length - 1]!];
+const SOFT_RECT_BINDINGS: readonly PortableShaderBinding[] = [...SOFT_BINDINGS.slice(0, 2), FRAME_RECTS_BINDING, ...SOFT_BINDINGS.slice(2)];
+
+/** Portable bindings of the particle program; soft particles add the scene depth copy, atlas frame rects `u_frameRects`. */
 export function particlePortableBindings(d: ParticleProgramDefines): readonly PortableShaderBinding[] {
+  if (d.frameRects) return d.softParticles ? SOFT_RECT_BINDINGS : BASE_RECT_BINDINGS;
   return d.softParticles ? SOFT_BINDINGS : BASE_BINDINGS;
 }
 
@@ -105,8 +110,11 @@ fn a3dFloorMod(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
   out.frameT = f - f0;
   let cell = vec2<f32>(1.0) / aura.u_grid;
   let local = corner * 0.5 + 0.5;
-  out.uv0 = aura.u_atlasRect.xy + (vec2<f32>(a3dFloorMod(f0, aura.u_grid.x), aura.u_grid.y - 1.0 - floor(f0 / aura.u_grid.x)) + local) * cell * aura.u_atlasRect.zw;
-  out.uv1 = aura.u_atlasRect.xy + (vec2<f32>(a3dFloorMod(f1, aura.u_grid.x), aura.u_grid.y - 1.0 - floor(f1 / aura.u_grid.x)) + local) * cell * aura.u_atlasRect.zw;
+${d.frameRects ? `  let r0 = aura.u_frameRects[u32(f0)];
+  let r1 = aura.u_frameRects[u32(f1)];
+  out.uv0 = r0.xy + local * r0.zw;
+  out.uv1 = r1.xy + local * r1.zw;` : `  out.uv0 = aura.u_atlasRect.xy + (vec2<f32>(a3dFloorMod(f0, aura.u_grid.x), aura.u_grid.y - 1.0 - floor(f0 / aura.u_grid.x)) + local) * cell * aura.u_atlasRect.zw;
+  out.uv1 = aura.u_atlasRect.xy + (vec2<f32>(a3dFloorMod(f1, aura.u_grid.x), aura.u_grid.y - 1.0 - floor(f1 / aura.u_grid.x)) + local) * cell * aura.u_atlasRect.zw;`}
   out.color = color;
   out.fog = rotFrameMisc.z;
   return out;

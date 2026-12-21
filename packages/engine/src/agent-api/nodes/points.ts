@@ -24,6 +24,8 @@ export interface AuraPointsOptions {
   readonly maxScreen?: number;
   /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
   readonly maxPointSize?: number;
+  /** Draw each point as a disc instead of a square (WebGL2 discards outside the inscribed circle; WebGPU uses its round point quads). Default false. */
+  readonly round?: boolean;
   /** Point atlas sampled in top-left point coordinates. */
   readonly map?: AuraMaterialTextureInput;
   /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
@@ -89,6 +91,7 @@ export function points(options: AuraPointsOptions): AuraNodeBuilder<AuraPointsNo
     sizeAttenuation: options.sizeAttenuation,
     maxScreen: options.maxScreen,
     maxPointSize: options.maxPointSize,
+    ...(options.round ? { round: true } : {}),
     map: options.map,
     alphaMap: options.alphaMap,
     alphaTest: options.alphaTest,

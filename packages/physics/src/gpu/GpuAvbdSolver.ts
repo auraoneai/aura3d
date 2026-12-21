@@ -10,8 +10,9 @@
  *  - `GPU_AVBD_WGSL`: complete native WGSL compute shader pipeline (warm-start, inertial prediction,
  *    per-color primal VBD 3x3 SPD block solve, per-color dual Lagrange multiplier update, fracture
  *    & velocity derivation).
- *  - `GpuAvbdSolver`: drop-in parity solver supporting WebGPU compute dispatch + deterministic
- *    parallel-colored CPU reference stepping.
+ *  - `GpuAvbdSolver`: drop-in parity solver. With a WebGPU device attached it steps entirely on
+ *    the GPU and reads body/weld state back asynchronously (one frame of latency); otherwise it
+ *    runs the deterministic parallel-colored CPU reference stepping.
  */
 
 import {
@@ -37,6 +38,107 @@ const GPU_BUFFER_USAGE_STORAGE = 0x0080;
 const GPU_BUFFER_USAGE_UNIFORM = 0x0040;
 const GPU_BUFFER_USAGE_COPY_DST = 0x0008;
 const GPU_BUFFER_USAGE_COPY_SRC = 0x0004;
+const GPU_BUFFER_USAGE_MAP_READ = 0x0001;
+const GPU_MAP_MODE_READ = 0x0001;
+const GPU_SHADER_STAGE_COMPUTE = 0x4;
+/** Bytes of one `AvbdParams` uniform block. */
+const GPU_AVBD_PARAMS_BYTES = 64;
+/** Uniform slot stride; 256 is the WebGPU default `minUniformBufferOffsetAlignment`. */
+const GPU_AVBD_PARAMS_SLOT_STRIDE = 256;
+const GPU_AVBD_BODY_FLOATS = 40;
+const GPU_AVBD_WELD_FLOATS = 28;
+const GPU_AVBD_BODY_BYTES = GPU_AVBD_BODY_FLOATS * 4;
+const GPU_AVBD_WELD_BYTES = GPU_AVBD_WELD_FLOATS * 4;
+/** Adaptive penalty ceiling shared by the CPU reference and the WGSL (`dampingGround.w`). */
+const GPU_AVBD_K_MAX = 2e7;
+const GPU_AVBD_ENTRY_POINTS = [
+  "avbd_warmstart_welds",
+  "avbd_predict_bodies",
+  "avbd_primal_color_pass",
+  "avbd_dual_color_pass",
+  "avbd_fracture_and_derive_velocity"
+] as const;
+
+interface GpuAvbdStorage {
+  readonly bodyCount: number;
+  readonly weldCount: number;
+  readonly incidentCount: number;
+  readonly bodyBytes: number;
+  readonly weldBytes: number;
+  readonly bodyBuf: WebGpuComputeBufferLike;
+  readonly weldBuf: WebGpuComputeBufferLike;
+  colorIdxBuf: WebGpuComputeBufferLike;
+  colorIdxCapacity: number;
+  readonly incidentBuf: WebGpuComputeBufferLike;
+  readonly bodyStaging: WebGpuComputeBufferLike;
+  readonly weldStaging: WebGpuComputeBufferLike;
+  readonly bodyData: Float32Array;
+  readonly weldData: Float32Array;
+}
+
+interface GpuAvbdResources {
+  readonly device: WebGpuComputeDeviceLike;
+  readonly bindGroupLayout: unknown;
+  readonly pipelines: readonly unknown[];
+  storage: GpuAvbdStorage | null;
+  paramsBuf: WebGpuComputeBufferLike | null;
+  paramsSlotCapacity: number;
+  paramsBytes: ArrayBuffer;
+  paramsF32: Float32Array;
+  paramsU32: Uint32Array;
+  slots: {
+    readonly primal: readonly { readonly offset: number; readonly count: number }[];
+    readonly dual: readonly { readonly offset: number; readonly count: number }[];
+    readonly total: number;
+  };
+  bindGroups: unknown[];
+  validateNextSubmit: boolean;
+}
+
+function destroyStorage(storage: GpuAvbdStorage): void {
+  storage.bodyBuf.destroy?.();
+  storage.weldBuf.destroy?.();
+  storage.colorIdxBuf.destroy?.();
+  storage.incidentBuf.destroy?.();
+  storage.bodyStaging.destroy?.();
+  storage.weldStaging.destroy?.();
+}
+
+function missingGpuAvbdDeviceApis(device: WebGpuComputeDeviceLike | null | undefined): string[] {
+  if (!device || typeof device !== "object") return ["a device object"];
+  const missing: string[] = [];
+  const required = [
+    "createShaderModule",
+    "createComputePipeline",
+    "createBindGroupLayout",
+    "createPipelineLayout",
+    "createBindGroup",
+    "createBuffer",
+    "createCommandEncoder"
+  ] as const;
+  for (const name of required) {
+    if (typeof (device as unknown as Record<string, unknown>)[name] !== "function") missing.push(name);
+  }
+  if (!device.queue || typeof device.queue.writeBuffer !== "function" || typeof device.queue.submit !== "function") {
+    missing.push("queue.writeBuffer/queue.submit");
+  }
+  return missing;
+}
+
+function discardErrorScope(device: WebGpuComputeDeviceLike): void {
+  try {
+    const popped = device.popErrorScope?.();
+    if (popped && typeof popped.then === "function") popped.then(() => {}, () => {});
+  } catch {
+    // The scope stack is already unbalanced; nothing more to do.
+  }
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) return error.message || error.name;
+  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
+  return String(error);
+}
 
 /* ========================================================================= */
 /* 1. Graph Coloring — Constraint Edge Coloring & Primal Body Vertex Coloring*/
@@ -252,7 +354,7 @@ struct AvbdParams {
   gravity: vec4<f32>,         // xyz = gravity, w = h (substep dt)
   solverScalars: vec4<f32>,   // x = invH, y = invH2, z = gamma, w = beta
   dampingGround: vec4<f32>,   // x = linDamp, y = angDamp, z = groundY, w = kMax
-  counts: vec4<u32>,          // x = bodyCount, y = weldCount, z = colorOffset, w = colorCount
+  counts: vec4<u32>,          // x = bodyCount, y = weldCount, z = colorOffset (finalize: phase), w = colorCount
 };
 
 struct GpuAvbdBody {
@@ -275,7 +377,7 @@ struct GpuAvbdWeld {
   restRelRot: vec4<f32>,      // xyzw rest relative quaternion
   lambdaLinK: vec4<f32>,      // xyz = lambdaLin, w = kLin
   lambdaAngK: vec4<f32>,      // xyz = lambdaAng, w = kAng
-  baseStiffStress: vec4<f32>, // x = baseStiffness, y = lastStressRatio, z = 0, w = 0
+  baseStiffStress: vec4<f32>, // x = baseStiffness, y = lastStressRatio, z = last force, w = last torque
 };
 
 @group(0) @binding(0) var<uniform> params: AvbdParams;
@@ -367,8 +469,9 @@ fn avbd_warmstart_welds(@builtin(global_invocation_id) gid: vec3<u32>) {
   let gamma = params.solverScalars.z;
   let kMax = params.dampingGround.w;
   let baseStiff = w.baseStiffStress.x;
-  w.lambdaLinK = vec4<f32>(w.lambdaLinK.xyz * gamma, clamp(w.lambdaLinK.w * gamma, baseStiff, kMax));
-  w.lambdaAngK = vec4<f32>(w.lambdaAngK.xyz * gamma, clamp(w.lambdaAngK.w * gamma, baseStiff * 0.45, kMax));
+  // Same order as the CPU reference: max(base, min(kMax, k * gamma)).
+  w.lambdaLinK = vec4<f32>(w.lambdaLinK.xyz * gamma, max(baseStiff, min(kMax, w.lambdaLinK.w * gamma)));
+  w.lambdaAngK = vec4<f32>(w.lambdaAngK.xyz * gamma, max(baseStiff * 0.45, min(kMax, w.lambdaAngK.w * gamma)));
   welds[wIdx] = w;
 }
 
@@ -481,6 +584,46 @@ fn avbd_primal_color_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
     h00 = h00 + kFric; h22 = h22 + kFric;
   }
 
+  // Non-welded debris AABB separation (axis-aligned half extents, minimum-overlap axis)
+  let kCol = mInvH2 * 4.0;
+  for (var j: u32 = 0u; j < params.counts.x; j = j + 1u) {
+    if (j == i) {
+      continue;
+    }
+    let oPos = bodies[j].posMass.xyz;
+    let oHalf = bodies[j].halfExtents.xyz;
+    let ox = b.halfExtents.x + oHalf.x - abs(b.posMass.x - oPos.x);
+    let oy = b.halfExtents.y + oHalf.y - abs(b.posMass.y - oPos.y);
+    let oz = b.halfExtents.z + oHalf.z - abs(b.posMass.z - oPos.z);
+    if (ox <= 0.0 || oy <= 0.0 || oz <= 0.0) {
+      continue;
+    }
+    var welded = false;
+    for (var k: u32 = 0u; k < incCount; k = k + 1u) {
+      let ww = welds[bodyIncidentWelds[incStart + k]].bodyIdsFlags;
+      if (ww.z == 0u && (ww.x == j || ww.y == j)) {
+        welded = true;
+        break;
+      }
+    }
+    if (welded) {
+      continue;
+    }
+    if (oy <= ox && oy <= oz) {
+      let dir = select(-1.0, 1.0, b.posMass.y - oPos.y >= 0.0);
+      g.y = g.y - kCol * oy * dir;
+      h11 = h11 + kCol;
+    } else if (ox <= oz) {
+      let dir = select(-1.0, 1.0, b.posMass.x - oPos.x >= 0.0);
+      g.x = g.x - kCol * ox * dir;
+      h00 = h00 + kCol;
+    } else {
+      let dir = select(-1.0, 1.0, b.posMass.z - oPos.z >= 0.0);
+      g.z = g.z - kCol * oz * dir;
+      h22 = h22 + kCol;
+    }
+  }
+
   var dx = solve_spd_3x3(h00, h01, h02, h11, h12, h22, -g);
   let dLen = length(dx);
   if (dLen > 0.35) {
@@ -538,10 +681,14 @@ fn avbd_dual_color_pass(@builtin(global_invocation_id) gid: vec3<u32>) {
   welds[wIdx] = w;
 }
 
+// Dispatched twice per substep: counts.z == 0 runs the weld fracture check, counts.z == 1 the
+// body velocity derivation. Splitting the phases keeps the CPU ordering (fracture reads body
+// poses before the ground clamp moves them) without a cross-invocation race.
 @compute @workgroup_size(64)
 fn avbd_fracture_and_derive_velocity(@builtin(global_invocation_id) gid: vec3<u32>) {
   let i = gid.x;
-  if (i < params.counts.y) {
+  let phase = params.counts.z;
+  if (phase == 0u && i < params.counts.y) {
     var w = welds[i];
     if (w.bodyIdsFlags.z == 0u) {
       let bodyA = bodies[w.bodyIdsFlags.x];
@@ -554,7 +701,7 @@ fn avbd_fracture_and_derive_velocity(@builtin(global_invocation_id) gid: vec3<u3
       let cAng = quat_angle_error(targetQ, bodyB.rot);
       let torqueMag = length(w.lambdaAngK.xyz + w.lambdaAngK.w * cAng);
       let stressRatio = forceMag / w.localAnchorA.w + torqueMag / w.localAnchorB.w;
-      w.baseStiffStress.y = stressRatio;
+      w.baseStiffStress = vec4<f32>(w.baseStiffStress.x, stressRatio, forceMag, torqueMag);
       if (stressRatio >= 1.0) {
         w.bodyIdsFlags.z = 1u;
       }
@@ -562,7 +709,7 @@ fn avbd_fracture_and_derive_velocity(@builtin(global_invocation_id) gid: vec3<u3
     }
   }
 
-  if (i < params.counts.x) {
+  if (phase == 1u && i < params.counts.x) {
     var b = bodies[i];
     if (b.velInvMass.w > 0.0) {
       let supportY = box_support_y(b.rot, b.halfExtents.xyz);
@@ -756,14 +903,18 @@ export class GpuAvbdSolver {
   private readonly tmpQ2: [number, number, number, number] = [0, 0, 0, 1];
 
   private gpuDevice: WebGpuComputeDeviceLike | null = null;
-  private gpuResources: {
-    readonly paramsBuf: WebGpuComputeBufferLike;
-    readonly bodyBuf: WebGpuComputeBufferLike;
-    readonly weldBuf: WebGpuComputeBufferLike;
-    readonly colorIdxBuf: WebGpuComputeBufferLike;
-    readonly incidentBuf: WebGpuComputeBufferLike;
-    readonly pipelines: readonly unknown[];
-  } | null = null;
+  private gpu: GpuAvbdResources | null = null;
+  private _gpuFallbackReason: string | undefined = undefined;
+  private _gpuReadbacksLanded = 0;
+  /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
+  private gpuGeneration = 0;
+  /** CPU bodies/welds must be uploaded before the next GPU dispatch. */
+  private gpuUploadDirty = true;
+  /** Color tables, uniform slots and bind groups must be rebuilt before the next GPU dispatch. */
+  private gpuLayoutDirty = true;
+  private gpuReadback: { readonly generation: number; readonly done: Promise<void> } | null = null;
+  private gpuLandedFractures = 0;
+  private gpuLandedMaxStress = 0;
 
   constructor(config: GpuAvbdConfig = {}) {
     const g = config.gravity ?? [0, -9.81, 0];
@@ -835,8 +986,38 @@ export class GpuAvbdSolver {
     return this.elapsed;
   }
 
+  /**
+   * `"webgpu"` only while the GPU path is live (device attached and no fallback has happened);
+   * `"cpu"` otherwise, including after `detachWebGpuDevice()` or an automatic fallback.
+   */
   get backend(): "webgpu" | "cpu" {
-    return this.gpuResources !== null ? "webgpu" : "cpu";
+    return this.gpu !== null ? "webgpu" : "cpu";
+  }
+
+  /**
+   * `true` while a GPU -> CPU readback (body + weld staging buffers) is mapped asynchronously.
+   * Steps taken meanwhile still dispatch but do not schedule another readback.
+   */
+  get gpuPendingReadback(): boolean {
+    return this.gpuReadback !== null;
+  }
+
+  /**
+   * Why the solver last left (or could not enter) the WebGPU path: missing device APIs, an
+   * initialisation/encode/submit exception, a validation error, a failed readback, or device
+   * loss. `undefined` while the GPU path is live, and after a successful `attachWebGpuDevice`.
+   */
+  /**
+   * Number of GPU readbacks that have landed in `bodies[]` / `welds[]` since construction. Callers that edit body state
+   * from the CPU (collision projection) should do so once per landed readback and then call `markCpuStateDirty()`;
+   * editing every frame while a readback is in flight would discard every readback.
+   */
+  get gpuReadbacksLanded(): number {
+    return this._gpuReadbacksLanded;
+  }
+
+  get gpuFallbackReason(): string | undefined {
+    return this._gpuFallbackReason;
   }
 
   get constraintColoring(): GraphColoringResult {
@@ -861,6 +1042,7 @@ export class GpuAvbdSolver {
     this._constraintColoring = colorConstraintGraph(edges, this.bodies.length);
     this._bodyColoring = colorBodyGraph(this.bodies.length, activeEdges, staticMask);
     this.coloringDirty = false;
+    this.gpuLayoutDirty = true;
   }
 
   createStructure(
@@ -897,6 +1079,7 @@ export class GpuAvbdSolver {
       this.autoWeldTouchingBlocks();
     }
     this.recolor();
+    this.markCpuStateDirty();
     return this;
   }
 
@@ -952,6 +1135,7 @@ export class GpuAvbdSolver {
     });
     this.bodyWelds.push([]);
     this.coloringDirty = true;
+    this.markCpuStateDirty();
     return index;
   }
 
@@ -1017,6 +1201,7 @@ export class GpuAvbdSolver {
     this.bodyWelds[spec.bodyA]!.push(weldIndex);
     this.bodyWelds[spec.bodyB]!.push(weldIndex);
     this.coloringDirty = true;
+    this.markCpuStateDirty();
     return weldIndex;
   }
 
@@ -1057,6 +1242,12 @@ export class GpuAvbdSolver {
     return created;
   }
 
+  /**
+   * Add `impulse` (N*s) to a dynamic body's linear velocity, plus the angular impulse about the
+   * center when `worldPoint` is given. On the WebGPU path this edits the CPU copy (the last
+   * landed readback), marks it for re-upload before the next dispatch, and discards any
+   * in-flight readback (see `markCpuStateDirty`).
+   */
   applyImpulse(bodyIndex: number, impulse: Vec3, worldPoint?: Vec3): void {
     const body = this.bodies[bodyIndex];
     if (!body || body.isStatic) return;
@@ -1077,8 +1268,13 @@ export class GpuAvbdSolver {
       if (body.inertiaDiag[1] > 1e-8) body.angularVelocity[1] += ty / body.inertiaDiag[1];
       if (body.inertiaDiag[2] > 1e-8) body.angularVelocity[2] += tz / body.inertiaDiag[2];
     }
+    this.markCpuStateDirty();
   }
 
+  /**
+   * Radial impulse with linear falloff (plus a small upward bias) on every dynamic body within
+   * `radius` of `center`, applied through `applyImpulse` (so it re-uploads on the WebGPU path).
+   */
   applyExplosion(center: Vec3, radius: number, impulseStrength: number): void {
     if (!Number.isFinite(radius) || radius <= 0 || !Number.isFinite(impulseStrength)) return;
     for (let i = 0; i < this.bodies.length; i++) {
@@ -1100,44 +1296,15 @@ export class GpuAvbdSolver {
   packGpuBuffers(): GpuAvbdPackedBuffers {
     if (this.coloringDirty) this.recolor();
 
-    const bodyData = new Float32Array(this.bodies.length * 40);
+    const bodyData = new Float32Array(this.bodies.length * GPU_AVBD_BODY_FLOATS);
     const incidentList: number[] = [];
-    for (let i = 0; i < this.bodies.length; i++) {
-      const b = this.bodies[i]!;
-      const o = i * 40;
+    for (let i = 0; i < this.bodyWelds.length; i++) {
       const inc = this.bodyWelds[i]!;
-      const incStart = incidentList.length;
       for (let k = 0; k < inc.length; k++) incidentList.push(inc[k]!);
-      const mat = AVBD_MATERIALS[b.material];
-
-      bodyData[o] = b.position[0]; bodyData[o + 1] = b.position[1]; bodyData[o + 2] = b.position[2]; bodyData[o + 3] = b.mass;
-      bodyData[o + 4] = b.rotation[0]; bodyData[o + 5] = b.rotation[1]; bodyData[o + 6] = b.rotation[2]; bodyData[o + 7] = b.rotation[3];
-      bodyData[o + 8] = b.velocity[0]; bodyData[o + 9] = b.velocity[1]; bodyData[o + 10] = b.velocity[2]; bodyData[o + 11] = b.invMass;
-      bodyData[o + 12] = b.angularVelocity[0]; bodyData[o + 13] = b.angularVelocity[1]; bodyData[o + 14] = b.angularVelocity[2]; bodyData[o + 15] = mat.friction;
-      bodyData[o + 16] = b.halfExtents[0]; bodyData[o + 17] = b.halfExtents[1]; bodyData[o + 18] = b.halfExtents[2]; bodyData[o + 19] = incStart;
-      bodyData[o + 20] = b.inertiaDiag[0]; bodyData[o + 21] = b.inertiaDiag[1]; bodyData[o + 22] = b.inertiaDiag[2]; bodyData[o + 23] = inc.length;
-      bodyData[o + 24] = b.prevPos[0]; bodyData[o + 25] = b.prevPos[1]; bodyData[o + 26] = b.prevPos[2];
-      bodyData[o + 28] = b.prevRot[0]; bodyData[o + 29] = b.prevRot[1]; bodyData[o + 30] = b.prevRot[2]; bodyData[o + 31] = b.prevRot[3];
-      bodyData[o + 32] = b.inertialPos[0]; bodyData[o + 33] = b.inertialPos[1]; bodyData[o + 34] = b.inertialPos[2];
-      bodyData[o + 36] = b.inertialRot[0]; bodyData[o + 37] = b.inertialRot[1]; bodyData[o + 38] = b.inertialRot[2]; bodyData[o + 39] = b.inertialRot[3];
     }
-
-    const weldData = new Float32Array(this.welds.length * 28);
-    const weldU32 = new Uint32Array(weldData.buffer);
-    for (let w = 0; w < this.welds.length; w++) {
-      const weld = this.welds[w]!;
-      const o = w * 28;
-      weldU32[o] = weld.bodyA;
-      weldU32[o + 1] = weld.bodyB;
-      weldU32[o + 2] = weld.broken ? 1 : 0;
-      weldU32[o + 3] = Math.max(0, this._constraintColoring.constraintColors[w] ?? 0);
-      weldData[o + 4] = weld.localAnchorA[0]; weldData[o + 5] = weld.localAnchorA[1]; weldData[o + 6] = weld.localAnchorA[2]; weldData[o + 7] = weld.yieldForce;
-      weldData[o + 8] = weld.localAnchorB[0]; weldData[o + 9] = weld.localAnchorB[1]; weldData[o + 10] = weld.localAnchorB[2]; weldData[o + 11] = weld.yieldTorque;
-      weldData[o + 12] = weld.restRelRot[0]; weldData[o + 13] = weld.restRelRot[1]; weldData[o + 14] = weld.restRelRot[2]; weldData[o + 15] = weld.restRelRot[3];
-      weldData[o + 16] = weld.lambdaLin[0]; weldData[o + 17] = weld.lambdaLin[1]; weldData[o + 18] = weld.lambdaLin[2]; weldData[o + 19] = weld.kLin;
-      weldData[o + 20] = weld.lambdaAng[0]; weldData[o + 21] = weld.lambdaAng[1]; weldData[o + 22] = weld.lambdaAng[2]; weldData[o + 23] = weld.kAng;
-      weldData[o + 24] = weld.baseStiffness; weldData[o + 25] = weld.lastStressRatio;
-    }
+    this.fillBodyData(bodyData);
+    const weldData = new Float32Array(this.welds.length * GPU_AVBD_WELD_FLOATS);
+    this.fillWeldData(weldData);
 
     const packGroups = (groups: readonly (readonly number[])[]) => {
       const flat: number[] = [];
@@ -1165,77 +1332,231 @@ export class GpuAvbdSolver {
     };
   }
 
+  /** Pack `bodies[]` into the 40-float `GpuAvbdBody` layout (`target.length >= bodies * 40`). */
+  private fillBodyData(bodyData: Float32Array): void {
+    let incStart = 0;
+    for (let i = 0; i < this.bodies.length; i++) {
+      const b = this.bodies[i]!;
+      const o = i * 40;
+      const inc = this.bodyWelds[i]!;
+      const mat = AVBD_MATERIALS[b.material];
+
+      bodyData[o] = b.position[0]; bodyData[o + 1] = b.position[1]; bodyData[o + 2] = b.position[2]; bodyData[o + 3] = b.mass;
+      bodyData[o + 4] = b.rotation[0]; bodyData[o + 5] = b.rotation[1]; bodyData[o + 6] = b.rotation[2]; bodyData[o + 7] = b.rotation[3];
+      bodyData[o + 8] = b.velocity[0]; bodyData[o + 9] = b.velocity[1]; bodyData[o + 10] = b.velocity[2]; bodyData[o + 11] = b.invMass;
+      bodyData[o + 12] = b.angularVelocity[0]; bodyData[o + 13] = b.angularVelocity[1]; bodyData[o + 14] = b.angularVelocity[2]; bodyData[o + 15] = mat.friction;
+      bodyData[o + 16] = b.halfExtents[0]; bodyData[o + 17] = b.halfExtents[1]; bodyData[o + 18] = b.halfExtents[2]; bodyData[o + 19] = incStart;
+      bodyData[o + 20] = b.inertiaDiag[0]; bodyData[o + 21] = b.inertiaDiag[1]; bodyData[o + 22] = b.inertiaDiag[2]; bodyData[o + 23] = inc.length;
+      incStart += inc.length;
+      bodyData[o + 24] = b.prevPos[0]; bodyData[o + 25] = b.prevPos[1]; bodyData[o + 26] = b.prevPos[2];
+      bodyData[o + 28] = b.prevRot[0]; bodyData[o + 29] = b.prevRot[1]; bodyData[o + 30] = b.prevRot[2]; bodyData[o + 31] = b.prevRot[3];
+      bodyData[o + 32] = b.inertialPos[0]; bodyData[o + 33] = b.inertialPos[1]; bodyData[o + 34] = b.inertialPos[2];
+      bodyData[o + 36] = b.inertialRot[0]; bodyData[o + 37] = b.inertialRot[1]; bodyData[o + 38] = b.inertialRot[2]; bodyData[o + 39] = b.inertialRot[3];
+    }
+  }
+
+  /** Pack `welds[]` into the 28-float `GpuAvbdWeld` layout (`target.length >= welds * 28`). */
+  private fillWeldData(weldData: Float32Array): void {
+    const weldU32 = new Uint32Array(weldData.buffer);
+    for (let w = 0; w < this.welds.length; w++) {
+      const weld = this.welds[w]!;
+      const o = w * 28;
+      weldU32[o] = weld.bodyA;
+      weldU32[o + 1] = weld.bodyB;
+      weldU32[o + 2] = weld.broken ? 1 : 0;
+      weldU32[o + 3] = Math.max(0, this._constraintColoring.constraintColors[w] ?? 0);
+      weldData[o + 4] = weld.localAnchorA[0]; weldData[o + 5] = weld.localAnchorA[1]; weldData[o + 6] = weld.localAnchorA[2]; weldData[o + 7] = weld.yieldForce;
+      weldData[o + 8] = weld.localAnchorB[0]; weldData[o + 9] = weld.localAnchorB[1]; weldData[o + 10] = weld.localAnchorB[2]; weldData[o + 11] = weld.yieldTorque;
+      weldData[o + 12] = weld.restRelRot[0]; weldData[o + 13] = weld.restRelRot[1]; weldData[o + 14] = weld.restRelRot[2]; weldData[o + 15] = weld.restRelRot[3];
+      weldData[o + 16] = weld.lambdaLin[0]; weldData[o + 17] = weld.lambdaLin[1]; weldData[o + 18] = weld.lambdaLin[2]; weldData[o + 19] = weld.kLin;
+      weldData[o + 20] = weld.lambdaAng[0]; weldData[o + 21] = weld.lambdaAng[1]; weldData[o + 22] = weld.lambdaAng[2]; weldData[o + 23] = weld.kAng;
+      weldData[o + 24] = weld.baseStiffness; weldData[o + 25] = weld.lastStressRatio; weldData[o + 26] = 0; weldData[o + 27] = 0;
+    }
+  }
+
   /**
-   * Attach a WebGPU compute device to allocate storage buffers and compile all 5 AVBD compute
-   * pipelines once (zero allocations per steady step).
+   * Attach a WebGPU compute device and move stepping onto the GPU.
+   *
+   * Creates an explicit bind group layout matching `GPU_AVBD_WGSL` (binding 0 uniform params,
+   * 1-2 read_write body/weld storage, 3-4 read-only color-index/incident-weld storage), an
+   * explicit pipeline layout, the 5 compute pipelines, all storage, uniform and MAP_READ staging
+   * buffers, and one bind group per uniform slot; then uploads the current CPU state.
+   *
+   * Returns `false` (and records `gpuFallbackReason`) when the device lacks an API the GPU path
+   * needs (`createBindGroupLayout`, `createPipelineLayout`, `createBindGroup`, buffer
+   * `mapAsync`/`getMappedRange`/`unmap`) or when creation throws; the solver then keeps the CPU
+   * path. Attaching a device while one is already attached detaches the previous one first.
+   * If the device exposes `lost`, the solver falls back to the CPU path when it resolves.
    */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
-    if (!device || typeof device.createShaderModule !== "function" || typeof device.createComputePipeline !== "function") {
+    if (this.gpu) this.detachWebGpuDevice();
+    const missing = missingGpuAvbdDeviceApis(device);
+    if (missing.length > 0) {
+      this._gpuFallbackReason = `WebGPU device lacks ${missing.join(", ")}`;
       return false;
     }
-    const packed = this.packGpuBuffers();
-    const shaderModule = device.createShaderModule({
-      label: "aura3d-gpu-avbd-wgsl",
-      code: GPU_AVBD_WGSL
-    });
-    const entryPoints = [
-      "avbd_warmstart_welds",
-      "avbd_predict_bodies",
-      "avbd_primal_color_pass",
-      "avbd_dual_color_pass",
-      "avbd_fracture_and_derive_velocity"
-    ] as const;
+    if (this.coloringDirty) this.recolor();
 
-    const pipelines = entryPoints.map((entryPoint) =>
-      device.createComputePipeline({
-        label: `aura3d-avbd-${entryPoint}`,
-        layout: "auto",
-        compute: { module: shaderModule, entryPoint }
-      })
-    );
+    const useErrorScope = typeof device.pushErrorScope === "function" && typeof device.popErrorScope === "function";
+    let res: GpuAvbdResources | null = null;
+    let scopeOpen = false;
+    try {
+      if (useErrorScope) {
+        device.pushErrorScope!("validation");
+        scopeOpen = true;
+      }
+      const shaderModule = device.createShaderModule({ label: "aura3d-gpu-avbd-wgsl", code: GPU_AVBD_WGSL });
+      const bindGroupLayout = device.createBindGroupLayout!({
+        label: "aura3d-avbd-bind-group-layout",
+        entries: [
+          { binding: 0, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "uniform", minBindingSize: GPU_AVBD_PARAMS_BYTES } },
+          { binding: 1, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "storage" } },
+          { binding: 2, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "storage" } },
+          { binding: 3, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "read-only-storage" } },
+          { binding: 4, visibility: GPU_SHADER_STAGE_COMPUTE, buffer: { type: "read-only-storage" } }
+        ]
+      });
+      const pipelineLayout = device.createPipelineLayout!({
+        label: "aura3d-avbd-pipeline-layout",
+        bindGroupLayouts: [bindGroupLayout]
+      });
+      const pipelines = GPU_AVBD_ENTRY_POINTS.map((entryPoint) =>
+        device.createComputePipeline({
+          label: `aura3d-avbd-${entryPoint}`,
+          layout: pipelineLayout,
+          compute: { module: shaderModule, entryPoint }
+        })
+      );
+      res = {
+        device,
+        bindGroupLayout,
+        pipelines,
+        storage: null,
+        paramsBuf: null,
+        paramsSlotCapacity: 0,
+        paramsBytes: new ArrayBuffer(0),
+        paramsF32: new Float32Array(0),
+        paramsU32: new Uint32Array(0),
+        slots: { primal: [], dual: [], total: 0 },
+        bindGroups: [],
+        validateNextSubmit: false
+      };
+      this.gpu = res;
+      this.gpuDevice = device;
+      this.gpuUploadDirty = true;
+      this.gpuLayoutDirty = true;
+      this.gpuGeneration++;
+      this.prepareGpuResources(res);
+      res.validateNextSubmit = true;
+      if (scopeOpen) {
+        scopeOpen = false;
+        this.watchGpuErrorScope(res, "pipeline creation");
+      }
+    } catch (error) {
+      if (scopeOpen) discardErrorScope(device);
+      if (res) this.releaseGpuResources(res);
+      this.gpu = null;
+      this.gpuDevice = null;
+      this._gpuFallbackReason = `WebGPU AVBD initialisation failed: ${describeError(error)}`;
+      return false;
+    }
 
-    const paramsBuf = device.createBuffer({
-      label: "aura3d-avbd-params",
-      size: 64,
-      usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const bodyBuf = device.createBuffer({
-      label: "aura3d-avbd-bodies",
-      size: Math.max(160, packed.bodyData.byteLength),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC
-    });
-    const weldBuf = device.createBuffer({
-      label: "aura3d-avbd-welds",
-      size: Math.max(112, packed.weldData.byteLength),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC
-    });
-    const colorIdxBuf = device.createBuffer({
-      label: "aura3d-avbd-color-indices",
-      size: Math.max(16, (packed.bodyColorIndices.length + packed.constraintColorIndices.length) * 4),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-    const incidentBuf = device.createBuffer({
-      label: "aura3d-avbd-incident-welds",
-      size: Math.max(16, packed.incidentWeldIndices.byteLength),
-      usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
-    });
-
-    if (packed.bodyData.byteLength > 0) device.queue.writeBuffer(bodyBuf, 0, packed.bodyData);
-    if (packed.weldData.byteLength > 0) device.queue.writeBuffer(weldBuf, 0, packed.weldData);
-
-    this.gpuDevice = device;
-    this.gpuResources = {
-      paramsBuf,
-      bodyBuf,
-      weldBuf,
-      colorIdxBuf,
-      incidentBuf,
-      pipelines
-    };
+    this._gpuFallbackReason = undefined;
+    const lost = device.lost;
+    if (lost && typeof lost.then === "function") {
+      lost.then(
+        (info) => {
+          if (this.gpu === res) {
+            this.fallBackToCpu(`WebGPU device lost: ${info?.message || info?.reason || "unknown reason"}`);
+          }
+        },
+        () => {}
+      );
+    }
     return true;
   }
 
-  /** Advance the parallel graph-colored AVBD solver deterministically by `dt` seconds. */
+  /**
+   * Detach the WebGPU device, destroy every GPU buffer the solver created, and return to the CPU
+   * path. The CPU state continues from the most recent readback that landed, so up to one frame
+   * of GPU simulation that had not been read back yet is dropped. Does not set
+   * `gpuFallbackReason`. Safe to call when no device is attached.
+   */
+  detachWebGpuDevice(): void {
+    const res = this.gpu;
+    this.gpu = null;
+    this.gpuDevice = null;
+    if (res) this.releaseGpuResources(res);
+    this.gpuUploadDirty = true;
+    this.gpuLayoutDirty = true;
+  }
+
+  /**
+   * Tell the solver that code outside it edited `bodies[i]` (position, rotation, velocity,
+   * angular velocity) or `welds[w]` directly, e.g. a collision projection pass.
+   *
+   * On the WebGPU path this re-uploads the CPU body and weld state before the next dispatch and
+   * discards any readback that was already in flight, so the stale GPU result cannot overwrite
+   * the edit. Because the CPU state is the last landed readback, the upload rewinds the GPU by
+   * the frames that had not been read back yet (normally one). Call it only on frames where you
+   * actually changed state: calling it every frame while readbacks take longer than a frame to
+   * map discards every readback. On the CPU path it only bumps the state generation.
+   */
+  markCpuStateDirty(): void {
+    this.gpuGeneration++;
+    this.gpuUploadDirty = true;
+  }
+
+  /**
+   * Resolves once no GPU readback is in flight (immediately on the CPU path). Never rejects.
+   * Intended for tests and tools that need the landed GPU state before inspecting `bodies[]`.
+   */
+  whenGpuIdle(): Promise<void> {
+    return this.gpuReadback ? this.gpuReadback.done : Promise.resolve();
+  }
+
+  /**
+   * Change the solver budget used by subsequent `step()` calls on either backend.
+   * `iterations` (primal/dual sweeps per substep) must be an integer in [2, 200], default 10;
+   * `substeps` (per `step()` call) must be an integer in [1, 32], default 2. Omitted fields keep
+   * their current value. Lower budgets trade weld stiffness and contact accuracy for CPU time,
+   * which is the intended use for the CPU fallback on WebGL2.
+   */
+  setSolverBudget(budget: { readonly iterations?: number; readonly substeps?: number }): void {
+    const { iterations, substeps } = budget ?? {};
+    if (iterations !== undefined && (!Number.isInteger(iterations) || iterations < 2 || iterations > 200)) {
+      throw new RangeError(`GpuAvbdSolver.setSolverBudget: iterations must be an integer in [2, 200], received ${String(iterations)}.`);
+    }
+    if (substeps !== undefined && (!Number.isInteger(substeps) || substeps < 1 || substeps > 32)) {
+      throw new RangeError(`GpuAvbdSolver.setSolverBudget: substeps must be an integer in [1, 32], received ${String(substeps)}.`);
+    }
+    if (iterations !== undefined) this.iterations = iterations;
+    if (substeps !== undefined) this.substeps = substeps;
+  }
+
+  /** Current solver budget (`iterations` per substep, `substeps` per `step()`); see `setSolverBudget`. */
+  get solverBudget(): { readonly iterations: number; readonly substeps: number } {
+    return { iterations: this.iterations, substeps: this.substeps };
+  }
+
+  /**
+   * Advance the solver by `dt` seconds (clamped to 0.05 s, split into `substeps` substeps of
+   * `h = clampedDt / substeps`).
+   *
+   * CPU path (no device, WebGL2, or after a GPU fallback): runs the graph-colored AVBD substeps
+   * synchronously; `bodies[]`, `welds[]` and `fractureEvents` are current when this returns.
+   *
+   * WebGPU path: does NOT run the CPU substeps. It encodes the same algorithm per substep
+   * (warm-start, predict, `iterations` x (primal per body color, dual per weld color), fracture,
+   * velocity derivation) into one submit, then copies the body and weld buffers to MAP_READ
+   * staging buffers and maps them, with at most one readback in flight (while one is pending,
+   * steps still dispatch but schedule no new readback). `bodies[]`, `welds[]` and
+   * `fractureEvents` update when a readback lands, so they lag the GPU by at least one frame.
+   * The returned stats describe the latest landed readback: `fracturedThisStep` counts
+   * fractures that landed since the previous `step()`, `maxStressRatio` is the largest stress
+   * ratio in that readback. `step` and `time` advance immediately. If encoding or submitting
+   * throws, the solver detaches, records `gpuFallbackReason`, and runs this step on the CPU.
+   */
   step(dt: number): GpuAvbdStepStats {
     if (this.coloringDirty) this.recolor();
     if (!Number.isFinite(dt) || dt <= 0) {
@@ -1254,10 +1575,58 @@ export class GpuAvbdSolver {
     }
 
     const clampedDt = Math.min(dt, 0.05);
+    const res = this.gpu;
+    if (res) {
+      let dispatched = -1;
+      try {
+        dispatched = this.encodeGpuStep(res, clampedDt);
+      } catch (error) {
+        this.fallBackToCpu(`WebGPU AVBD step failed: ${describeError(error)}`);
+      }
+      if (dispatched >= 0) {
+        const h = clampedDt / this.substeps;
+        for (let sub = 0; sub < this.substeps; sub++) this.elapsed += h;
+        this.stepCount++;
+        const fractured = this.gpuLandedFractures;
+        this.gpuLandedFractures = 0;
+        return {
+          step: this.stepCount,
+          time: this.elapsed,
+          activeWelds: this.activeWeldCount,
+          brokenWelds: this.brokenWeldCount,
+          fracturedThisStep: fractured,
+          maxStressRatio: this.gpuLandedMaxStress,
+          backend: "webgpu",
+          constraintColorCount: this._constraintColoring.colorCount,
+          bodyColorCount: this._bodyColoring.colorCount,
+          dispatchedColorPasses: dispatched
+        };
+      }
+    }
+
+    const cpu = this.stepCpu(clampedDt);
+    this.stepCount++;
+    return {
+      step: this.stepCount,
+      time: this.elapsed,
+      activeWelds: this.activeWeldCount,
+      brokenWelds: this.brokenWeldCount,
+      fracturedThisStep: cpu.fracturedThisStep,
+      maxStressRatio: cpu.maxStressRatio,
+      backend: "cpu",
+      constraintColorCount: this._constraintColoring.colorCount,
+      bodyColorCount: this._bodyColoring.colorCount,
+      dispatchedColorPasses: cpu.dispatchedColorPasses
+    };
+  }
+
+  /* ----------------------------- CPU reference path ----------------------------- */
+
+  private stepCpu(clampedDt: number): { fracturedThisStep: number; maxStressRatio: number; dispatchedColorPasses: number } {
     const h = clampedDt / this.substeps;
     const invH = 1 / h;
     const invH2 = invH * invH;
-    const kMax = 2e7;
+    const kMax = GPU_AVBD_K_MAX;
     const [gx, gy, gz] = this.gravity;
     const linDamp = Math.pow(this.damping, 1 / this.substeps);
     const angDamp = Math.pow(this.angularDamping, 1 / this.substeps);
@@ -1575,59 +1944,382 @@ export class GpuAvbdSolver {
       }
     }
 
-    // Dispatch WebGPU color-grouped compute passes when device is attached (zero steady-frame allocations)
-    if (this.gpuDevice && this.gpuResources) {
-      const encoder = this.gpuDevice.createCommandEncoder({ label: "aura3d-gpu-avbd-step" });
-      const wgBodies = Math.ceil(Math.max(1, this.bodies.length) / 64);
-      const wgWelds = Math.ceil(Math.max(1, this.welds.length) / 64);
+    if (fracturedThisStep > 0) this.gpuUploadDirty = true;
+    return { fracturedThisStep, maxStressRatio, dispatchedColorPasses };
+  }
 
-      // Warm-start + Predict
-      const warmPass = encoder.beginComputePass({ label: "aura3d-avbd-warmstart" });
-      warmPass.setPipeline(this.gpuResources.pipelines[0]!);
-      warmPass.dispatchWorkgroups(wgWelds);
-      warmPass.end();
+  /* -------------------------------- WebGPU path -------------------------------- */
 
-      const predPass = encoder.beginComputePass({ label: "aura3d-avbd-predict" });
-      predPass.setPipeline(this.gpuResources.pipelines[1]!);
-      predPass.dispatchWorkgroups(wgBodies);
-      predPass.end();
+  /** (Re)allocate storage buffers, color tables, uniform slots and bind groups as needed. */
+  private prepareGpuResources(res: GpuAvbdResources): void {
+    const device = res.device;
+    const n = this.bodies.length;
+    const m = this.welds.length;
+    let incidentTotal = 0;
+    for (let i = 0; i < this.bodyWelds.length; i++) incidentTotal += this.bodyWelds[i]!.length;
 
-      // Per-color primal & dual passes
-      for (let c = 0; c < this._bodyColoring.colorGroups.length; c++) {
-        const pass = encoder.beginComputePass({ label: `aura3d-avbd-primal-c${c}` });
-        pass.setPipeline(this.gpuResources.pipelines[2]!);
-        pass.dispatchWorkgroups(Math.ceil(Math.max(1, this._bodyColoring.colorGroups[c]!.length) / 64));
-        pass.end();
+    let storage = res.storage;
+    if (!storage || storage.bodyCount !== n || storage.weldCount !== m || storage.incidentCount !== incidentTotal) {
+      if (this.gpuReadback) this.gpuGeneration++; // in-flight readback targets the old layout
+      if (storage) destroyStorage(storage);
+      const bodyBytes = Math.max(GPU_AVBD_BODY_BYTES, n * GPU_AVBD_BODY_BYTES);
+      const weldBytes = Math.max(GPU_AVBD_WELD_BYTES, m * GPU_AVBD_WELD_BYTES);
+      const colorCount = this.dynamicBodyCount() + m;
+      const storageUsage = GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST | GPU_BUFFER_USAGE_COPY_SRC;
+      const readUsage = GPU_BUFFER_USAGE_MAP_READ | GPU_BUFFER_USAGE_COPY_DST;
+      storage = {
+        bodyCount: n,
+        weldCount: m,
+        incidentCount: incidentTotal,
+        bodyBytes,
+        weldBytes,
+        bodyBuf: device.createBuffer({ label: "aura3d-avbd-bodies", size: bodyBytes, usage: storageUsage }),
+        weldBuf: device.createBuffer({ label: "aura3d-avbd-welds", size: weldBytes, usage: storageUsage }),
+        colorIdxBuf: device.createBuffer({
+          label: "aura3d-avbd-color-indices",
+          size: Math.max(16, colorCount * 4),
+          usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
+        }),
+        colorIdxCapacity: Math.max(4, colorCount),
+        incidentBuf: device.createBuffer({
+          label: "aura3d-avbd-incident-welds",
+          size: Math.max(16, incidentTotal * 4),
+          usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
+        }),
+        bodyStaging: device.createBuffer({ label: "aura3d-avbd-bodies-readback", size: bodyBytes, usage: readUsage }),
+        weldStaging: device.createBuffer({ label: "aura3d-avbd-welds-readback", size: weldBytes, usage: readUsage }),
+        bodyData: new Float32Array(n * GPU_AVBD_BODY_FLOATS),
+        weldData: new Float32Array(m * GPU_AVBD_WELD_FLOATS)
+      };
+      res.storage = storage;
+      for (const buf of [storage.bodyStaging, storage.weldStaging]) {
+        if (typeof buf.mapAsync !== "function" || typeof buf.getMappedRange !== "function" || typeof buf.unmap !== "function") {
+          throw new Error("MAP_READ staging buffers lack mapAsync/getMappedRange/unmap");
+        }
       }
-      for (let c = 0; c < this._constraintColoring.colorGroups.length; c++) {
-        const pass = encoder.beginComputePass({ label: `aura3d-avbd-dual-c${c}` });
-        pass.setPipeline(this.gpuResources.pipelines[3]!);
-        pass.dispatchWorkgroups(Math.ceil(Math.max(1, this._constraintColoring.colorGroups[c]!.length) / 64));
-        pass.end();
+      const incident = new Uint32Array(Math.max(4, incidentTotal));
+      let k = 0;
+      for (let i = 0; i < this.bodyWelds.length; i++) {
+        const inc = this.bodyWelds[i]!;
+        for (let j = 0; j < inc.length; j++) incident[k++] = inc[j]!;
       }
-
-      // Fracture + velocity derivation
-      const finalPass = encoder.beginComputePass({ label: "aura3d-avbd-finalize" });
-      finalPass.setPipeline(this.gpuResources.pipelines[4]!);
-      finalPass.dispatchWorkgroups(Math.max(wgBodies, wgWelds));
-      finalPass.end();
-
-      this.gpuDevice.queue.submit([encoder.finish()]);
+      device.queue.writeBuffer(storage.incidentBuf, 0, incident);
+      this.gpuUploadDirty = true;
+      this.gpuLayoutDirty = true;
     }
 
-    this.stepCount++;
-    return {
-      step: this.stepCount,
-      time: this.elapsed,
-      activeWelds: this.activeWeldCount,
-      brokenWelds: this.brokenWeldCount,
-      fracturedThisStep,
-      maxStressRatio,
-      backend: this.backend,
-      constraintColorCount: this._constraintColoring.colorCount,
-      bodyColorCount: this._bodyColoring.colorCount,
-      dispatchedColorPasses
+    if (this.gpuLayoutDirty) {
+      if (this.coloringDirty) this.recolor();
+      const bodyGroups = this._bodyColoring.colorGroups;
+      const weldGroups = this._constraintColoring.colorGroups;
+      let total = 0;
+      for (const g of bodyGroups) total += g.length;
+      for (const g of weldGroups) total += g.length;
+      if (total > storage.colorIdxCapacity) {
+        storage.colorIdxBuf.destroy?.();
+        storage.colorIdxBuf = device.createBuffer({
+          label: "aura3d-avbd-color-indices",
+          size: total * 4,
+          usage: GPU_BUFFER_USAGE_STORAGE | GPU_BUFFER_USAGE_COPY_DST
+        });
+        storage.colorIdxCapacity = total;
+      }
+      // Shared colorIndices layout: all body color groups first, then all weld color groups.
+      const indices = new Uint32Array(Math.max(4, total));
+      const primal: { offset: number; count: number }[] = [];
+      const dual: { offset: number; count: number }[] = [];
+      let cursor = 0;
+      for (const g of bodyGroups) {
+        primal.push({ offset: cursor, count: g.length });
+        for (let k = 0; k < g.length; k++) indices[cursor++] = g[k]!;
+      }
+      for (const g of weldGroups) {
+        dual.push({ offset: cursor, count: g.length });
+        for (let k = 0; k < g.length; k++) indices[cursor++] = g[k]!;
+      }
+      device.queue.writeBuffer(storage.colorIdxBuf, 0, indices);
+
+      // Slot 0: warm-start / predict / fracture phase; slot 1: velocity-derive phase;
+      // then one slot per primal body color and one per dual weld color.
+      const slotTotal = 2 + primal.length + dual.length;
+      if (!res.paramsBuf || slotTotal > res.paramsSlotCapacity) {
+        res.paramsBuf?.destroy?.();
+        const capacity = slotTotal + 8;
+        res.paramsBuf = device.createBuffer({
+          label: "aura3d-avbd-params",
+          size: capacity * GPU_AVBD_PARAMS_SLOT_STRIDE,
+          usage: GPU_BUFFER_USAGE_UNIFORM | GPU_BUFFER_USAGE_COPY_DST
+        });
+        res.paramsSlotCapacity = capacity;
+        res.paramsBytes = new ArrayBuffer(capacity * GPU_AVBD_PARAMS_SLOT_STRIDE);
+        res.paramsF32 = new Float32Array(res.paramsBytes);
+        res.paramsU32 = new Uint32Array(res.paramsBytes);
+      }
+      res.slots = { primal, dual, total: slotTotal };
+      const bindGroups: unknown[] = [];
+      for (let slot = 0; slot < slotTotal; slot++) {
+        bindGroups.push(
+          device.createBindGroup!({
+            label: `aura3d-avbd-bind-group-slot${slot}`,
+            layout: res.bindGroupLayout,
+            entries: [
+              { binding: 0, resource: { buffer: res.paramsBuf, offset: slot * GPU_AVBD_PARAMS_SLOT_STRIDE, size: GPU_AVBD_PARAMS_BYTES } },
+              { binding: 1, resource: { buffer: storage.bodyBuf } },
+              { binding: 2, resource: { buffer: storage.weldBuf } },
+              { binding: 3, resource: { buffer: storage.colorIdxBuf } },
+              { binding: 4, resource: { buffer: storage.incidentBuf } }
+            ]
+          })
+        );
+      }
+      res.bindGroups = bindGroups;
+      this.gpuLayoutDirty = false;
+    }
+
+    if (this.gpuUploadDirty) {
+      this.fillBodyData(storage.bodyData);
+      this.fillWeldData(storage.weldData);
+      if (storage.bodyData.length > 0) device.queue.writeBuffer(storage.bodyBuf, 0, storage.bodyData);
+      if (storage.weldData.length > 0) device.queue.writeBuffer(storage.weldBuf, 0, storage.weldData);
+      this.gpuUploadDirty = false;
+    }
+  }
+
+  /** Encode + submit one `step()` worth of GPU work; returns the number of color passes. */
+  private encodeGpuStep(res: GpuAvbdResources, clampedDt: number): number {
+    const device = res.device;
+    // Capture asynchronous validation errors on the first submit and whenever bind groups /
+    // buffers are rebuilt, without paying for an error scope every steady frame.
+    const watch =
+      (res.validateNextSubmit || this.gpuLayoutDirty) &&
+      typeof device.pushErrorScope === "function" &&
+      typeof device.popErrorScope === "function";
+    if (watch) {
+      res.validateNextSubmit = false;
+      device.pushErrorScope!("validation");
+    }
+    try {
+      return this.encodeGpuStepInScope(res, clampedDt, watch);
+    } catch (error) {
+      if (watch) discardErrorScope(device);
+      throw error;
+    }
+  }
+
+  private encodeGpuStepInScope(res: GpuAvbdResources, clampedDt: number, watch: boolean): number {
+    const device = res.device;
+    this.prepareGpuResources(res);
+    const storage = res.storage!;
+    const h = clampedDt / this.substeps;
+    const invH = 1 / h;
+    const n = this.bodies.length;
+    const m = this.welds.length;
+
+    // Write every uniform slot (all writeBuffer calls land before the submit below executes).
+    const f32 = res.paramsF32;
+    const u32 = res.paramsU32;
+    const writeSlot = (slot: number, offset: number, count: number) => {
+      const o = (slot * GPU_AVBD_PARAMS_SLOT_STRIDE) >> 2;
+      f32[o] = this.gravity[0]; f32[o + 1] = this.gravity[1]; f32[o + 2] = this.gravity[2]; f32[o + 3] = h;
+      f32[o + 4] = invH; f32[o + 5] = invH * invH; f32[o + 6] = this.gamma; f32[o + 7] = this.beta;
+      f32[o + 8] = Math.pow(this.damping, 1 / this.substeps);
+      f32[o + 9] = Math.pow(this.angularDamping, 1 / this.substeps);
+      f32[o + 10] = this.groundY; f32[o + 11] = GPU_AVBD_K_MAX;
+      u32[o + 12] = n; u32[o + 13] = m; u32[o + 14] = offset; u32[o + 15] = count;
     };
+    const { primal, dual, total } = res.slots;
+    writeSlot(0, 0, 0);
+    writeSlot(1, 1, 0); // finalize phase 1 = velocity derivation
+    for (let c = 0; c < primal.length; c++) writeSlot(2 + c, primal[c]!.offset, primal[c]!.count);
+    for (let c = 0; c < dual.length; c++) writeSlot(2 + primal.length + c, dual[c]!.offset, dual[c]!.count);
+    device.queue.writeBuffer(res.paramsBuf!, 0, res.paramsBytes, 0, total * GPU_AVBD_PARAMS_SLOT_STRIDE);
+
+    const groups = (count: number) => Math.ceil(Math.max(1, count) / 64);
+    const wgBodies = groups(n);
+    const wgWelds = groups(m);
+    const [pWarm, pPredict, pPrimal, pDual, pFinal] = res.pipelines;
+    const bg = res.bindGroups;
+
+    const encoder = device.createCommandEncoder({ label: "aura3d-gpu-avbd-step" });
+    const pass = encoder.beginComputePass({ label: "aura3d-avbd-step" });
+    let dispatchedColorPasses = 0;
+    for (let sub = 0; sub < this.substeps; sub++) {
+      pass.setPipeline(pWarm); pass.setBindGroup(0, bg[0]); pass.dispatchWorkgroups(wgWelds);
+      pass.setPipeline(pPredict); pass.setBindGroup(0, bg[0]); pass.dispatchWorkgroups(wgBodies);
+      for (let iter = 0; iter < this.iterations; iter++) {
+        pass.setPipeline(pPrimal);
+        for (let c = 0; c < primal.length; c++) {
+          pass.setBindGroup(0, bg[2 + c]);
+          pass.dispatchWorkgroups(groups(primal[c]!.count));
+          dispatchedColorPasses++;
+        }
+        pass.setPipeline(pDual);
+        for (let c = 0; c < dual.length; c++) {
+          pass.setBindGroup(0, bg[2 + primal.length + c]);
+          pass.dispatchWorkgroups(groups(dual[c]!.count));
+          dispatchedColorPasses++;
+        }
+      }
+      pass.setPipeline(pFinal);
+      pass.setBindGroup(0, bg[0]); pass.dispatchWorkgroups(wgWelds); // fracture
+      pass.setBindGroup(0, bg[1]); pass.dispatchWorkgroups(wgBodies); // velocity derivation
+    }
+    pass.end();
+
+    const scheduleReadback = this.gpuReadback === null;
+    if (scheduleReadback) {
+      if (typeof encoder.copyBufferToBuffer !== "function") {
+        throw new Error("GPUCommandEncoder lacks copyBufferToBuffer");
+      }
+      encoder.copyBufferToBuffer(storage.bodyBuf, 0, storage.bodyStaging, 0, storage.bodyBytes);
+      if (m > 0) encoder.copyBufferToBuffer(storage.weldBuf, 0, storage.weldStaging, 0, storage.weldBytes);
+    }
+    device.queue.submit([encoder.finish()]);
+    if (watch) this.watchGpuErrorScope(res, "step dispatch");
+    // Past this point nothing may throw: the error scope has been popped.
+    if (scheduleReadback) {
+      let endTime = this.elapsed;
+      for (let sub = 0; sub < this.substeps; sub++) endTime += h;
+      this.startGpuReadback(res, storage, this.stepCount + 1, endTime);
+    }
+    return dispatchedColorPasses;
+  }
+
+  private startGpuReadback(res: GpuAvbdResources, storage: GpuAvbdStorage, step: number, time: number): void {
+    const generation = this.gpuGeneration;
+    const readWelds = storage.weldCount > 0;
+    let mapped: Promise<unknown>;
+    try {
+      mapped = Promise.all([
+        storage.bodyStaging.mapAsync!(GPU_MAP_MODE_READ),
+        readWelds ? storage.weldStaging.mapAsync!(GPU_MAP_MODE_READ) : Promise.resolve()
+      ]);
+    } catch (error) {
+      // Surface synchronous mapAsync failures through the async path (the submit already happened).
+      mapped = Promise.reject(error);
+    }
+    const done = mapped.then(
+      () => {
+        const live = this.gpu === res && res.storage === storage;
+        try {
+          if (live && generation === this.gpuGeneration) {
+            this.unpackGpuReadback(
+              new Float32Array(storage.bodyStaging.getMappedRange!()),
+              readWelds ? new Float32Array(storage.weldStaging.getMappedRange!()) : new Float32Array(0),
+              step,
+              time
+            );
+          }
+        } finally {
+          if (live) {
+            storage.bodyStaging.unmap!();
+            if (readWelds) storage.weldStaging.unmap!();
+          }
+        }
+      },
+      (error: unknown) => {
+        if (this.gpu === res && res.storage === storage) {
+          this.fallBackToCpu(`WebGPU AVBD readback failed: ${describeError(error)}`);
+        }
+      }
+    ).then(
+      () => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+      },
+      (error: unknown) => {
+        if (this.gpuReadback?.done === done) this.gpuReadback = null;
+        if (this.gpu === res) this.fallBackToCpu(`WebGPU AVBD readback failed: ${describeError(error)}`);
+      }
+    );
+    this.gpuReadback = { generation, done };
+  }
+
+  private unpackGpuReadback(bodyData: Float32Array, weldData: Float32Array, step: number, time: number): void {
+    this._gpuReadbacksLanded += 1;
+    const n = Math.min(this.bodies.length, Math.floor(bodyData.length / GPU_AVBD_BODY_FLOATS));
+    for (let i = 0; i < n; i++) {
+      const b = this.bodies[i]!;
+      const o = i * GPU_AVBD_BODY_FLOATS;
+      b.position[0] = bodyData[o]!; b.position[1] = bodyData[o + 1]!; b.position[2] = bodyData[o + 2]!;
+      b.rotation[0] = bodyData[o + 4]!; b.rotation[1] = bodyData[o + 5]!; b.rotation[2] = bodyData[o + 6]!; b.rotation[3] = bodyData[o + 7]!;
+      b.velocity[0] = bodyData[o + 8]!; b.velocity[1] = bodyData[o + 9]!; b.velocity[2] = bodyData[o + 10]!;
+      b.angularVelocity[0] = bodyData[o + 12]!; b.angularVelocity[1] = bodyData[o + 13]!; b.angularVelocity[2] = bodyData[o + 14]!;
+      b.prevPos[0] = bodyData[o + 24]!; b.prevPos[1] = bodyData[o + 25]!; b.prevPos[2] = bodyData[o + 26]!;
+      b.prevRot[0] = bodyData[o + 28]!; b.prevRot[1] = bodyData[o + 29]!; b.prevRot[2] = bodyData[o + 30]!; b.prevRot[3] = bodyData[o + 31]!;
+      b.inertialPos[0] = bodyData[o + 32]!; b.inertialPos[1] = bodyData[o + 33]!; b.inertialPos[2] = bodyData[o + 34]!;
+      b.inertialRot[0] = bodyData[o + 36]!; b.inertialRot[1] = bodyData[o + 37]!; b.inertialRot[2] = bodyData[o + 38]!; b.inertialRot[3] = bodyData[o + 39]!;
+    }
+
+    const weldU32 = new Uint32Array(weldData.buffer, weldData.byteOffset, weldData.length);
+    const m = Math.min(this.welds.length, Math.floor(weldData.length / GPU_AVBD_WELD_FLOATS));
+    let maxStress = 0;
+    for (let w = 0; w < m; w++) {
+      const weld = this.welds[w]!;
+      if (weld.broken) continue; // fractures are permanent; CPU-side breaks win
+      const o = w * GPU_AVBD_WELD_FLOATS;
+      weld.lambdaLin[0] = weldData[o + 16]!; weld.lambdaLin[1] = weldData[o + 17]!; weld.lambdaLin[2] = weldData[o + 18]!;
+      weld.kLin = weldData[o + 19]!;
+      weld.lambdaAng[0] = weldData[o + 20]!; weld.lambdaAng[1] = weldData[o + 21]!; weld.lambdaAng[2] = weldData[o + 22]!;
+      weld.kAng = weldData[o + 23]!;
+      weld.lastStressRatio = weldData[o + 25]!;
+      if (weld.lastStressRatio > maxStress) maxStress = weld.lastStressRatio;
+      if (weldU32[o + 2] !== 0) {
+        weld.broken = true;
+        this.coloringDirty = true;
+        this.gpuLandedFractures++;
+        const bodyA = this.bodies[weld.bodyA]!;
+        quatRotateVec(bodyA.rotation, weld.localAnchorA, this.tmpA);
+        this.fractureEvents.push({
+          step,
+          time,
+          weldIndex: w,
+          bodyA: weld.bodyA,
+          bodyB: weld.bodyB,
+          force: weldData[o + 26]!,
+          torque: weldData[o + 27]!,
+          stressRatio: weld.lastStressRatio,
+          anchorWorld: [
+            bodyA.position[0] + this.tmpA[0],
+            bodyA.position[1] + this.tmpA[1],
+            bodyA.position[2] + this.tmpA[2]
+          ]
+        });
+      }
+    }
+    this.gpuLandedMaxStress = maxStress;
+  }
+
+  private fallBackToCpu(reason: string): void {
+    this._gpuFallbackReason = reason;
+    this.detachWebGpuDevice();
+  }
+
+  private releaseGpuResources(res: GpuAvbdResources): void {
+    if (res.storage) destroyStorage(res.storage);
+    res.storage = null;
+    res.paramsBuf?.destroy?.();
+    res.paramsBuf = null;
+    res.bindGroups = [];
+    this.gpuReadback = null;
+  }
+
+  private watchGpuErrorScope(res: GpuAvbdResources, label: string): void {
+    const popped = res.device.popErrorScope?.();
+    if (!popped || typeof popped.then !== "function") return;
+    popped.then(
+      (error) => {
+        if (error && this.gpu === res) {
+          this.fallBackToCpu(`WebGPU validation error during ${label}: ${error.message ?? "unknown error"}`);
+        }
+      },
+      () => {}
+    );
+  }
+
+  private dynamicBodyCount(): number {
+    let n = 0;
+    for (let i = 0; i < this.bodies.length; i++) if (!this.bodies[i]!.isStatic) n++;
+    return n;
   }
 
   getBodyTransform(index: number): { readonly position: Vec3; readonly rotation: Quat } {

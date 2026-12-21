@@ -82,6 +82,7 @@ import { EXPOSURE_ADAPT_GLSL, EXPOSURE_LUMA_LOG_GLSL, EXPOSURE_MUL_GLSL, EXPOSUR
 import { HDR_GRADE_GLSL, resolveHdrGradeUniforms, type HdrGradeInput, type HdrGradeUniforms } from "./shaders/hdrGrade.glsl.js";
 import { SSR_COMPOSITE_GLSL, SSR_DEFAULT_STEPS, SSR_DEFAULT_THICKNESS, SSR_TRACE_GLSL } from "./shaders/ssr.glsl.js";
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "./shaders/smaa.glsl.js";
+import { antiAliasStrength } from "../reference/SmaaPixels.js";
 import { FXAA_185_FRAGMENT_GLSL } from "./shaders/fxaa.glsl.js";
 import { POST_INSERT_ANCHORS, PostViewHistory, gtaoTargetSize, type AutoExposureOptionsV2, type DofOptions, type GtaoOptions, type GodRayOptions, type LutTexture3D, type MotionBlurOptions, type TaaOptions } from "./PostGraph";
 import { NATIVE_EFFECT_GLSL, nativeScreenControls, validateNativePostEffect, type NativePostEffect } from "./NativeEffectShaders";
@@ -2565,6 +2566,7 @@ export function runV2LdrTail(
     const vc = vignetteColorRgb(vignette?.color);
     gl.uniform3f(cachedUniformLocation(gl, prog, "u_vignetteColor"), vc[0], vc[1], vc[2]);
     gl.uniform2f(cachedUniformLocation(gl, prog, "u_resolution"), w, h);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_aaIntensity"), antiAliasStrength(pipeline.antiAliasIntensity));
     if (!outTarget) {
       try {
         if (p3) {
@@ -2755,6 +2757,7 @@ export function runV2LdrTail(
         g.uniform1i(cachedUniformLocation(g, blendProg, "u_weights"), 0);
         g.uniform1i(cachedUniformLocation(g, blendProg, "u_color"), 1);
         g.uniform2f(cachedUniformLocation(g, blendProg, "u_resolution"), 1 / w, 1 / h);
+        g.uniform1f(cachedUniformLocation(g, blendProg, "u_aaIntensity"), antiAliasStrength(pipeline.antiAliasIntensity));
       });
       scratch.release(edgesLease); scratch.release(weightsLease);
       replaceCurrent(blended, blendedLease);
@@ -2769,6 +2772,7 @@ export function runV2LdrTail(
         g.uniform1i(cachedUniformLocation(g, fxaaProg, "u_source"), 0);
         g.uniform2f(cachedUniformLocation(g, fxaaProg, "u_texelSize"), 1 / w, 1 / h);
         g.uniform2f(cachedUniformLocation(g, fxaaProg, "u_outputTexel"), 1 / w, 1 / h);
+        g.uniform1f(cachedUniformLocation(g, fxaaProg, "u_aaIntensity"), antiAliasStrength(pipeline.antiAliasIntensity));
       });
       replaceCurrent(aa, aaLease);
     }

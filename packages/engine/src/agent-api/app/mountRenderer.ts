@@ -11,6 +11,8 @@ import type { QrFlags } from "@aura3d/rendering/contracts";
 export interface AuraSceneDegradationOptions {
   /** C-38 (PRD-15 T4.1): strict throw and consumer hook for degrade() calls. */
   readonly strict?: boolean;
+  /** `renderer.strictMount`: throw on degradations raised while the mount is in progress only. Default: `strict`. */
+  readonly strictMount?: boolean;
   readonly onDegradation?: (degradation: AuraDegradation) => void;
 }
 

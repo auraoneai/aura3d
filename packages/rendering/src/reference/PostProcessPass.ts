@@ -1,6 +1,7 @@
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { RenderDeviceError, type RenderDevice, type RenderTarget } from "../RenderDevice";
 import { OUTLINE_LUMA_SCALE, createOutlineGradientBound } from "../postprocess/NativeLdrEffectLuts";
+import { antiAliasStrength, smaaPixels, type SmaaOptions } from "./SmaaPixels";
 
 export type ToneMappingOperator = "linear" | "reinhard" | "aces" | "filmic" | "uncharted2" | "agx" | "neutral" | "cineon";
 export type PostProcessColorSpace = "linear" | "srgb";
@@ -46,6 +47,11 @@ export interface FXAAOptions {
    * the in-shader `u_hasFxaa` taps — the flag-off path.
    */
   readonly variant?: "legacy" | "r185";
+  /**
+   * `effects.antiAlias({ intensity })`: FXAA strength in [0, 1] (default 1). The byte kernels and the legacy in-shader
+   * taps scale `subpixelBlend` by it; the r185 programs scale their blend amount by it.
+   */
+  readonly intensity?: number;
 }
 
 export interface ToneMappingOptions {
@@ -357,11 +363,11 @@ export interface FXAAResult {
   readonly edgeMask: Uint8Array;
 }
 
-export type FusedLdrPostProcessPassName = "bloom" | "tone-mapping" | "color-grade" | "fxaa";
+export type FusedLdrPostProcessPassName = "bloom" | "tone-mapping" | "color-grade" | "fxaa" | "smaa";
 
 export interface FusedLdrPostProcessPass {
   readonly name: FusedLdrPostProcessPassName;
-  readonly options: BloomOptions | ToneMappingOptions | ColorGradeOptions | FXAAOptions;
+  readonly options: BloomOptions | ToneMappingOptions | ColorGradeOptions | FXAAOptions | SmaaOptions;
 }
 
 export interface FusedLdrPostProcessScratch {
@@ -1981,8 +1987,10 @@ export function fxaaPixels(
 ): FXAAResult {
   validatePixelBuffer(pixels, width, height, "FXAA");
   const edgeThreshold = options.edgeThreshold ?? 0.125;
-  const subpixelBlend = options.subpixelBlend ?? 0.75;
-  validateFXAAOptions(edgeThreshold, subpixelBlend);
+  const authoredBlend = options.subpixelBlend ?? 0.75;
+  validateFXAAOptions(edgeThreshold, authoredBlend);
+  const strength = antiAliasStrength(options.intensity);
+  const subpixelBlend = strength === 1 ? authoredBlend : authoredBlend * strength;
 
   const output = new Uint8Array(pixels);
   const edgeMask = new Uint8Array(width * height);
@@ -2068,6 +2076,10 @@ export function fusedLdrPostprocessPixels(
     current = target;
   }
 
+  // SMAA 1x runs last, on the finished display-encoded frame (the GPU chains' S11 position).
+  const smaa = passes.find((pass) => pass.name === "smaa");
+  if (smaa) current = smaaPixels(current, width, height, smaa.options as SmaaOptions).pixels;
+
   return current;
 }
 
@@ -2129,9 +2141,12 @@ function normalizeFXAAOptions(options: FXAAOptions): Required<FXAAOptions> {
   const settings = {
     edgeThreshold: options.edgeThreshold ?? 0.125,
     subpixelBlend: options.subpixelBlend ?? 0.75,
-    variant: options.variant ?? "legacy" as const
+    variant: options.variant ?? "legacy" as const,
+    intensity: antiAliasStrength(options.intensity)
   };
   validateFXAAOptions(settings.edgeThreshold, settings.subpixelBlend);
+  // Strength scales the blend toward the neighbour average; 1 keeps the authored subpixelBlend exactly.
+  if (settings.intensity !== 1) settings.subpixelBlend *= settings.intensity;
   return settings;
 }
 

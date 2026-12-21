@@ -54,12 +54,27 @@ import { auraColorToHex, parseAuraColorLinear } from "../color.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
+import { AvbdFragmentDriver, buildFragmentGroup } from "./avbdFragments.js";
+import { pointStream } from "./pointStream.js";
+import {
+  MeshSimDriver,
+  ParticleSimDriver,
+  attachSimDriver,
+  collidePointSet,
+  defaultSimRuntimeId,
+  hexToLinear,
+  type AuraSimColliderWorld,
+  type AuraSimCollisionStats,
+  type AuraSimDriveOptions,
+  type MeshFrame
+} from "../physics/simDrivers.js";
 import type {
   AuraColor,
   AuraCustomMaterialSpec,
   AuraEffectNode,
   AuraGroupNode,
   AuraMaterialSpec,
+  AuraPointsNode,
   AuraPrimitiveNode,
   AuraPrimitiveOptions,
   AuraVec3
@@ -90,7 +105,7 @@ function toCustomMaterial(spec: CustomMaterialShaderDescriptor): AuraMaterialSpe
 /* 1. effectsCloth                                                           */
 /* ========================================================================= */
 
-export interface EffectsClothOptions {
+export interface EffectsClothOptions extends AuraSimDriveOptions {
   readonly preset?: ClothPreset;
   readonly width?: number;
   readonly height?: number;
@@ -106,20 +121,55 @@ export interface EffectsClothOptions {
   readonly position?: AuraVec3;
 }
 
-export class AuraClothNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode> {
-  readonly simulation: ClothSimulation;
-
-  constructor(node: AuraPrimitiveNode, simulation: ClothSimulation) {
-    super(node);
-    this.simulation = simulation;
+/** Drives a `ClothSimulation` into its custom-geometry node (position + normal attribute updates each frame). */
+class ClothSimDriver extends MeshSimDriver<void> {
+  readonly kind = "effects.cloth";
+  constructor(readonly simulation: ClothSimulation, options: AuraSimDriveOptions | undefined) {
+    super(options, 0.02);
+    this.seedPublished(this.meshFrame());
   }
-
-  step(dt: number): void {
-    this.simulation.step(dt);
+  protected advance(dt: number): void { this.simulation.step(dt); }
+  protected collide(world: AuraSimColliderWorld | undefined, transform: Parameters<typeof collidePointSet>[2], dt: number): AuraSimCollisionStats {
+    const sim = this.simulation;
+    const stats = collidePointSet({ positions: sim.positions, previous: sim.previousPositions, inverseMass: sim.invMass, count: sim.vertexCount, radius: 0.015 }, world, transform, this.coupling, dt);
+    if (stats.contacts > 0) sim.recomputeNormals();
+    return stats;
+  }
+  protected meshFrame(): MeshFrame {
+    const sim = this.simulation;
+    return { positions: sim.positions, normals: sim.normals, uvs: sim.uvs, indices: sim.indices };
   }
 }
 
-/** 1-line deterministic Verlet/XPBD cloth mesh node (`"net" | "cape" | "flag" | "sail"`). */
+export class AuraClothNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode> {
+  readonly simulation: ClothSimulation;
+  /** @internal The app-loop driver (also reachable from the node for the app core). */
+  readonly driver: ClothSimDriver;
+
+  constructor(node: AuraPrimitiveNode, simulation: ClothSimulation, driver: ClothSimDriver) {
+    super(node);
+    this.simulation = simulation;
+    this.driver = driver;
+  }
+
+  /**
+   * Advance the cloth by `dt` seconds now. The mounted node shows the result on the next frame. A call made during a
+   * frame (for example from `app.onFrame`) replaces that frame's automatic step, so the cloth is never stepped twice.
+   */
+  step(dt: number): void {
+    this.driver.manualStep(dt);
+  }
+}
+
+/**
+ * 1-line deterministic Verlet/XPBD cloth mesh node (`"net" | "cape" | "flag" | "sail"`).
+ *
+ * Mounted in `createAuraApp`, the cloth steps every frame (`autoStep`, default `true`) and its vertices and normals
+ * stream into the node through dirty-range `updateAttribute` uploads (no geometry rebuild). Vertices collide with
+ * every non-sensor collider of the app's physics world (`coupling`, see {@link AuraSimDriveOptions}); `colliders`
+ * adds analytic sphere/capsule colliders that need no physics world. The node gets a runtime id
+ * (`aura-sim-cloth-<n>` unless you call `.runtime({ id })`).
+ */
 export function effectsCloth(options: EffectsClothOptions = {}): AuraClothNodeBuilder {
   const preset: ClothPreset = options.preset ?? "flag";
   const presetDefaults = CLOTH_PRESETS[preset];
@@ -156,13 +206,16 @@ export function effectsCloth(options: EffectsClothOptions = {}): AuraClothNodeBu
     ...(preset === "net" ? { opacity: 0.84, alphaMode: "blend" as const } : {})
   };
 
-  const node = primitive("custom", {
+  const driver = new ClothSimDriver(simulation, options);
+  const node = attachSimDriver(primitive("custom", {
     name: options.name ?? `cloth-${preset}`,
     position: options.position,
     geometry: geo,
     material: mat,
     castShadow: preset !== "net",
     receiveShadow: true,
+    // The sim moves every vertex: bounds from the rest pose would cull a billowing cloth.
+    frustumCulled: false,
     userData: {
       auraVfx: "cloth",
       preset,
@@ -173,9 +226,9 @@ export function effectsCloth(options: EffectsClothOptions = {}): AuraClothNodeBu
       pinMode: simulation.pinMode,
       color: colorHex
     }
-  }).toJSON();
+  }).runtime({ id: defaultSimRuntimeId("cloth") }).toJSON(), driver);
 
-  return new AuraClothNodeBuilder(node, simulation);
+  return new AuraClothNodeBuilder(node, simulation, driver);
 }
 
 /* ========================================================================= */
@@ -426,7 +479,7 @@ export function effectsSoftParticles(options: EffectsSoftParticlesOptions = {}):
 /* 5. worldDestructible                                                      */
 /* ========================================================================= */
 
-export interface WorldDestructibleOptions {
+export interface WorldDestructibleOptions extends AuraSimDriveOptions {
   readonly material?: AvbdMaterialPreset;
   readonly blocks: readonly AvbdBlockSpec[];
   readonly welds?: readonly AvbdWeldSpec[];
@@ -448,26 +501,40 @@ const DESTRUCTIBLE_PBR: Readonly<Record<AvbdMaterialPreset, AuraMaterialSpec>> =
 
 export class AuraDestructibleNodeBuilder extends AuraNodeBuilder<AuraGroupNode> {
   readonly solver: AvbdStructureSolver;
+  /** @internal App-loop driver. */
+  readonly driver: AvbdFragmentDriver<AvbdStepStats>;
 
-  constructor(node: AuraGroupNode, solver: AvbdStructureSolver) {
+  constructor(node: AuraGroupNode, solver: AvbdStructureSolver, driver: AvbdFragmentDriver<AvbdStepStats>) {
     super(node);
     this.solver = solver;
+    this.driver = driver;
   }
 
+  /** Advance the structure now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): AvbdStepStats {
-    return this.solver.step(dt);
+    return this.driver.manualStep(dt);
   }
 
   applyImpulse(bodyIndex: number, impulse: AuraVec3, worldPoint?: AuraVec3): void {
     this.solver.applyImpulse(bodyIndex, impulse, worldPoint);
+    this.driver.markDirty();
   }
 
   applyExplosion(center: AuraVec3, radius: number, impulseStrength: number): void {
     this.solver.applyExplosion(center, radius, impulseStrength);
+    this.driver.markDirty();
   }
 }
 
-/** 1-line AVBD load-bearing breakable structural group (`"timber" | "brick" | "concrete" | "glass"`). */
+/**
+ * 1-line AVBD load-bearing breakable structural group (`"timber" | "brick" | "concrete" | "glass"`).
+ *
+ * The node is a group holding one instanced unit-box batch per block material. Mounted in `createAuraApp`, the solver
+ * steps every frame (`autoStep`) and every fragment pose is written to its batch with `setInstanceMatrices`, so broken
+ * pieces visibly fall and tumble. Fragments (centre and corners) collide with every non-sensor collider of the app's
+ * physics world and can push dynamic bodies (`coupling.twoWay`). `applyImpulse` / `applyExplosion` work at any time.
+ * Block positions are in the group's local space (`position` moves the whole structure).
+ */
 export function worldDestructible(options: WorldDestructibleOptions): AuraDestructibleNodeBuilder {
   const matPreset: AvbdMaterialPreset = options.material ?? "brick";
   if (!DESTRUCTIBLE_PBR[matPreset]) {
@@ -486,30 +553,15 @@ export function worldDestructible(options: WorldDestructibleOptions): AuraDestru
     substeps: options.substeps
   }).createStructure(options.blocks, options.welds);
 
-  const children = solver.bodies.map((body) =>
-    primitive("box", {
-      name: body.id,
-      position: [...body.position] as AuraVec3,
-      quaternion: [...body.rotation] as [number, number, number, number],
-      size: [body.halfExtents[0] * 2, body.halfExtents[1] * 2, body.halfExtents[2] * 2],
-      material: DESTRUCTIBLE_PBR[body.material],
-      castShadow: body.material !== "glass",
-      receiveShadow: true
-    })
-  );
-
-  const root = group(options.name ?? `destructible-${matPreset}`, children, {
-    position: options.position,
-    userData: {
-      auraPhysics: "avbd-destructible",
-      material: matPreset,
-      blockCount: solver.bodies.length,
-      weldCount: solver.welds.length,
-      breakThreshold: options.breakThreshold ?? 1.0
-    }
-  }).toJSON();
-
-  return new AuraDestructibleNodeBuilder(root, solver);
+  const { node, batches } = buildFragmentGroup(options.name ?? `destructible-${matPreset}`, solver.bodies, DESTRUCTIBLE_PBR, defaultSimRuntimeId("destructible"), options.position, {
+    auraPhysics: "avbd-destructible",
+    material: matPreset,
+    blockCount: solver.bodies.length,
+    weldCount: solver.welds.length,
+    breakThreshold: options.breakThreshold ?? 1.0
+  });
+  const driver = new AvbdFragmentDriver("physics.destructible", solver, batches, options);
+  return new AuraDestructibleNodeBuilder(attachSimDriver(node, driver), solver, driver);
 }
 
 /* ========================================================================= */
@@ -585,7 +637,7 @@ export function geometrySliceSolid(
 /* 7. physicsParticleFluids                                                  */
 /* ========================================================================= */
 
-export interface PhysicsParticleFluidsOptions {
+export interface PhysicsParticleFluidsOptions extends AuraSimDriveOptions {
   readonly mode?: PbfFluidMode;
   readonly maxParticles?: number;
   readonly bounds?: PbfBounds;
@@ -597,6 +649,8 @@ export interface PhysicsParticleFluidsOptions {
   readonly buoyancy?: number;
   readonly turbulence?: number;
   readonly color?: AuraColor;
+  /** Rendered particle diameter in world units (attenuated points). Default: `smoothingRadius * 0.9` (smoke: `* 2.2`). */
+  readonly particleSize?: number;
   readonly name?: string;
   readonly position?: AuraVec3;
 }
@@ -607,24 +661,38 @@ const FLUID_DEFAULT_COLORS: Readonly<Record<PbfFluidMode, string>> = {
   smoke: "#cbd5e1"
 };
 
-export class AuraParticleFluidsNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
+export class AuraParticleFluidsNodeBuilder extends AuraNodeBuilder<AuraPointsNode> {
   readonly solver: PbfFluidSolver;
+  /** @internal App-loop driver. */
+  readonly driver: ParticleSimDriver<PbfStepMetrics>;
 
-  constructor(node: AuraEffectNode, solver: PbfFluidSolver) {
+  constructor(node: AuraPointsNode, solver: PbfFluidSolver, driver: ParticleSimDriver<PbfStepMetrics>) {
     super(node);
     this.solver = solver;
+    this.driver = driver;
   }
 
+  /** Advance the fluid now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): PbfStepMetrics {
-    return this.solver.step(dt);
+    return this.driver.manualStep(dt);
   }
 
   emitBlock(center: AuraVec3, counts: readonly [number, number, number], spacing?: number): number {
-    return this.solver.emitBlock(center, counts, spacing);
+    const added = this.solver.emitBlock(center, counts, spacing);
+    this.driver.markDirty();
+    return added;
   }
 }
 
-/** 1-line spatial-hash PBF/XPBD particle fluid, soft-body jelly, or buoyant smoke solver node. */
+/**
+ * 1-line spatial-hash PBF/XPBD particle fluid, soft-body jelly, or buoyant smoke solver node.
+ *
+ * The node is a `points.stream` (round, size-attenuated particles; capacity `maxParticles`) with per-particle colour
+ * that brightens with speed (foam / glints). Mounted in `createAuraApp`, the solver steps every frame (`autoStep`) and
+ * the live particles are written to the stream each frame (one dirty-range upload). Particles collide with every
+ * non-sensor collider of the app's physics world, and with `coupling.twoWay` push dynamic bodies. Positions, `bounds`
+ * and `emitBlock` centres are in the node's local space. Both backends draw it (WebGPU via its point-quad path).
+ */
 export function physicsParticleFluids(options: PhysicsParticleFluidsOptions = {}): AuraParticleFluidsNodeBuilder {
   const mode: PbfFluidMode = options.mode ?? "liquid";
   const solver = new PbfFluidSolver({
@@ -641,23 +709,33 @@ export function physicsParticleFluids(options: PhysicsParticleFluidsOptions = {}
   });
 
   const colorHex = toHexColor(options.color, FLUID_DEFAULT_COLORS[mode], "physicsParticleFluids({ color })");
-  const node = {
-    kind: "effect" as const,
-    effect: "particles" as const,
+  const base = hexToLinear(colorHex);
+  const size = options.particleSize ?? solver.smoothingRadius * (mode === "smoke" ? 2.2 : 0.9);
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError("physicsParticleFluids: particleSize must be positive and finite.");
+  const fast: [number, number, number] = mode === "smoke"
+    ? [Math.min(1, base[0] * 1.4 + 0.1), Math.min(1, base[1] * 1.4 + 0.1), Math.min(1, base[2] * 1.4 + 0.1)]
+    : [base[0] * 0.35 + 0.65, base[1] * 0.35 + 0.65, base[2] * 0.35 + 0.65];
+  const driver = new ParticleSimDriver("physics.particleFluids", solver, solver.smoothingRadius * 0.35, {
+    base, fast, foamSpeed: mode === "smoke" ? 2.5 : 3.5, alpha: mode === "smoke" ? 0.42 : 1
+  }, solver.maxParticles, options, 0.01);
+  const node = attachSimDriver(pointStream({
     name: options.name ?? `pbf-fluid-${mode}`,
-    ...(options.position ? { position: options.position } : {}),
-    particleCount: solver.maxParticles,
-    color: colorHex,
-    softParticles: mode === "smoke",
-    materialMode: mode === "smoke" ? "soft-alpha" : "additive-glow",
-    userData: {
-      auraPhysics: "pbf-fluid",
-      mode,
-      maxParticles: solver.maxParticles,
-      bounds: solver.bounds,
-      viscosity: solver.viscosity
-    }
-  } as unknown as AuraEffectNode;
+    capacity: solver.maxParticles,
+    colors: "f32x4",
+    size,
+    sizeAttenuation: true,
+    round: true,
+    ...(mode === "smoke" ? { transparent: true, material: { depthWrite: false } as AuraMaterialSpec } : {}),
+    runtime: { id: defaultSimRuntimeId("fluid") },
+    ...(options.position ? { position: options.position } : {})
+  }).toJSON(), driver);
+  (node as { userData?: unknown }).userData = {
+    auraPhysics: "pbf-fluid",
+    mode,
+    maxParticles: solver.maxParticles,
+    bounds: solver.bounds,
+    viscosity: solver.viscosity
+  };
 
-  return new AuraParticleFluidsNodeBuilder(node, solver);
+  return new AuraParticleFluidsNodeBuilder(node, solver, driver);
 }

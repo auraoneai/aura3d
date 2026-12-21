@@ -92,22 +92,43 @@ export function ignoredOptionMessages(nodes: readonly AuraSceneNode[]): readonly
 }
 
 /**
- * S5-WP19-04: `AuraMaterialSpec` fields the `material.pbr` / `material.metal` surface never
- * renders: the `solar-*` shader tags (`shader`, `coreColor`, `rimColor`, `noiseStrength`,
- * `falloff`; metadata read by structural QA only) and the PRD 10 `practical` flag (unwired).
- * The builders record them; a primitive carrying the material reports them as an
- * `option-ignored` degradation (strict mounts throw), never a silent no-op.
+ * The solar shader fields (`coreColor`, `rimColor`, `noiseStrength`, `falloff`): consumed by the solar program
+ * (`material.solar.ts`) when the spec carries `shader: "solar-sun" | "solar-corona"`; without a tag the PBR surface
+ * has no use for them, so they are reported as OPTION_IGNORED (never a silent no-op).
  */
-export const PBR_UNRENDERED_OPTIONS: readonly string[] = ["shader", "coreColor", "rimColor", "noiseStrength", "falloff", "practical"];
+export const SOLAR_SHADER_FIELDS: readonly string[] = ["coreColor", "rimColor", "noiseStrength", "falloff"];
+
+/**
+ * Row 26: `material.pbr` / `material.metal` fields no surface renders. Empty since the solar shader tags and
+ * practical-light scaling were implemented; kept as the export older callers import. The conditional checks live in
+ * `noteUnrenderedOptions` (solar fields without a tag, texture maps or `unlit` under a solar tag, `practical` on an
+ * unlit surface with no emission).
+ */
+export const PBR_UNRENDERED_OPTIONS: readonly string[] = [];
 const unrenderedMaterialOptions = new WeakMap<object, readonly string[]>();
 
+/** Texture slots a solar-tagged surface does not sample (the solar program is procedural). */
+const SOLAR_IGNORED_MAPS: readonly string[] = ["texture", "normal", "roughnessMap", "metalnessMap", "occlusionMap", "emissiveMap"];
+
 export function noteUnrenderedOptions(builder: string, options: AuraMaterialSpec, spec: AuraMaterialSpec): AuraMaterialSpec {
-  const unread = PBR_UNRENDERED_OPTIONS.filter((key) => (options as Record<string, unknown>)[key] !== undefined);
-  if (unread.length > 0) {
-    unrenderedMaterialOptions.set(spec, [`OPTION_IGNORED ${builder}: option${unread.length === 1 ? "" : "s"} ${unread.map((key) => `"${key}"`).join(", ")} ` +
-      `${unread.length === 1 ? "is" : "are"} not rendered by this material, so ${unread.length === 1 ? "it has" : "they have"} no effect. ` +
-      `Remove ${unread.length === 1 ? "it" : "them"}: the solar shader tags and practical-light scaling are not implemented; use rim: { color, power } for a fresnel rim and emissive / emissiveIntensity for glow`]);
+  const set = (key: string): boolean => (options as Record<string, unknown>)[key] !== undefined;
+  const solar = spec.shader === "solar-sun" || spec.shader === "solar-corona";
+  const notes: string[] = [];
+  const orphanSolar = solar ? [] : SOLAR_SHADER_FIELDS.filter(set);
+  if (orphanSolar.length > 0) {
+    notes.push(`OPTION_IGNORED ${builder}: option${orphanSolar.length === 1 ? "" : "s"} ${orphanSolar.map((key) => `"${key}"`).join(", ")} ` +
+      `${orphanSolar.length === 1 ? "is" : "are"} read only by the solar shader, so without shader: "solar-sun" or "solar-corona" ` +
+      `${orphanSolar.length === 1 ? "it has" : "they have"} no effect. Add the shader tag, or use rim: { color, power } for a fresnel rim and emissive / emissiveIntensity for glow`);
   }
+  const solarMaps = solar ? [...SOLAR_IGNORED_MAPS, "unlit"].filter(set) : [];
+  if (solarMaps.length > 0) {
+    notes.push(`OPTION_IGNORED ${builder}: option${solarMaps.length === 1 ? "" : "s"} ${solarMaps.map((key) => `"${key}"`).join(", ")} ` +
+      `${solarMaps.length === 1 ? "is" : "are"} not used by the procedural ${String(spec.shader)} shader. Remove ${solarMaps.length === 1 ? "it" : "them"} or drop the shader tag`);
+  }
+  if (spec.practical === true && spec.unlit === true && !solar) {
+    notes.push(`OPTION_IGNORED ${builder}: option "practical" scales emission, and an unlit surface has none. Use emissive / emissiveIntensity on a lit material`);
+  }
+  if (notes.length > 0) unrenderedMaterialOptions.set(spec, notes);
   return spec;
 }
 

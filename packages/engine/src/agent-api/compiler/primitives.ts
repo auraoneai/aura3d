@@ -11,6 +11,8 @@ import { createModelMatrixV2, parentTransformOf } from "./sceneGraph.js";
 import { selectAuraRootLodLevel } from "../RootGeometry.js";
 import { evaluateDistancePrioritizedMipResidency, fetchBytes } from "@aura3d/assets/runtime";
 import type { AssetIntegrity, AssetRequestOptions, TextureStreamingCandidate, TextureStreamingResidency } from "@aura3d/assets/browser";
+import { isSolarShaderSpec, solarCustomMaterialSpec, SOLAR_INTENSITY_UNIFORM } from "../nodes/material.solar.js";
+import { notePracticalEmission } from "./practicalEmission.js";
 import { createPrimitiveGeometry, decodeRgbeEnvironmentMap, DepthPreviewMaterial, InstancedUnlitMaterial, PortableShaderMaterial, UnlitMaterial, createDualProbeEnvironmentLightingResources, createProductionEnvironmentLightingResources, type EnvironmentLightingOptions, type LinearHdrEnvironmentMapSource } from "@aura3d/rendering";
 import type { createProductionPbrHdrPipelineFromRadiance as CreateProductionPbrHdrPipelineFromRadianceFn } from "@aura3d/rendering/production-runtime";
 import type { EnvironmentExrOptions } from "../exrEnvironment.js";
@@ -963,7 +965,26 @@ export function prepareBatchedPrimitiveMaterial<T extends ProductionRuntimePrimi
   return material;
 }
 
+/**
+ * The primitive's GPU material. `material.*` specs lower to PBR / unlit / custom programs; a `shader: "solar-sun" |
+ * "solar-corona"` tag lowers to the paired GLSL + WGSL solar program (`nodes/material.solar.ts`, reading `coreColor`,
+ * `rimColor`, `noiseStrength`, `falloff`, `emissiveIntensity` and `opacity`); `practical: true` registers the emission
+ * uniform with the time-of-day practical scale (`compiler/practicalEmission.ts`).
+ */
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
+  const created = createProductionPrimitiveMaterialUntracked(node);
+  const spec = node.material;
+  if (spec?.practical === true) {
+    if (created instanceof PortableShaderMaterial) {
+      if (isSolarShaderSpec(spec)) notePracticalEmission(created, SOLAR_INTENSITY_UNIFORM, Number(created.getParameter(SOLAR_INTENSITY_UNIFORM) ?? 0));
+    } else if (!(created instanceof UnlitMaterial || created instanceof InstancedUnlitMaterial)) {
+      notePracticalEmission(created, "u_emissiveStrength", materialEmission(spec));
+    }
+  }
+  return created;
+}
+
+function createProductionPrimitiveMaterialUntracked(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
   if (materialSpec?.primitiveGraph) throw new Error("Point and sprite graph materials require matching native primitives");
   if (materialSpec?.kind === "depth-preview") {
@@ -988,6 +1009,10 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
   // adapter — a validated `PortableShaderMaterial`, never a PBR downgrade.
   if (materialSpec?.kind === "custom" && materialSpec.custom) {
     return createCustomShaderMaterial(materialSpec.custom, `primitive-${node.primitive}${node.name ? `-${node.name}` : ""}`);
+  }
+  // Row 26: the solar shader tags draw with their own paired program (both backends), not as an emissive PBR.
+  if (materialSpec?.kind !== "custom" && isSolarShaderSpec(materialSpec)) {
+    return createCustomShaderMaterial(solarCustomMaterialSpec(materialSpec), productionPrimitiveMaterialLabel(`a3d-production-${materialSpec.shader}-primitive`, node));
   }
   const { baseColor, opacity, emissiveColor, clearcoat, sheenColor, declaresExtension, transmission, thicknessRange, sheen, iridescence, anisotropy, environmentIntensity, envMapIntensity } =
     resolveProductionPrimitiveScalars(node);
@@ -2002,7 +2027,8 @@ export function isPoolableStaticPrimitiveMaterialNode(node: AuraPrimitiveNode): 
     spec?.custom !== undefined ||
     spec?.depthPreview !== undefined ||
     spec?.clipping !== undefined ||
-    spec?.envMap !== undefined
+    spec?.envMap !== undefined ||
+    isSolarShaderSpec(spec)
   ) {
     return false;
   }
@@ -2117,7 +2143,8 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     materialSpec?.rim ?? null,
     materialSpec?.vertexColors ?? "auto",
     materialSpec?.flatShading === true,
-    materialSpec?.wireframe === true
+    materialSpec?.wireframe === true,
+    materialSpec?.practical === true
   ]);
 }
 

@@ -18,6 +18,11 @@ export const FXAA_185_FNS_GLSL = /* glsl */ `
 #ifndef AURA_FXAA_SAMPLE
 #define AURA_FXAA_SAMPLE(tex, uv) texture(tex, uv)
 #endif
+// \`effects.antiAlias({ intensity })\`: consumers that bind an intensity uniform define this to it; the literal 1.0
+// default leaves the blend amount bit-identical.
+#ifndef AURA_FXAA_STRENGTH
+#define AURA_FXAA_STRENGTH 1.0
+#endif
 
 float auraFxaaLuma(vec4 color) {
 #if AURA_LUMA_ALPHA
@@ -53,7 +58,7 @@ vec4 ApplyFXAA(sampler2D tex, vec2 texel, vec2 uv) {
   vec4 a = gx >= gy ? west : south;
   vec4 b = gx >= gy ? east : north;
   float pairLuma = 0.5 * (auraFxaaLuma(a) + auraFxaaLuma(b));
-  float amount = 0.5 * clamp(abs(pairLuma - lc) / max(range, 1e-6), 0.0, 1.0);
+  float amount = 0.5 * clamp(abs(pairLuma - lc) / max(range, 1e-6), 0.0, 1.0) * AURA_FXAA_STRENGTH;
 #if AURA_LUMA_ALPHA
   return mix(center, 0.5 * (a + b), amount);
 #else
@@ -71,7 +76,9 @@ precision highp float;
 uniform sampler2D u_source;
 uniform vec2 u_texelSize;
 uniform vec2 u_outputTexel;
+uniform float u_aaIntensity;          // effects.antiAlias({ intensity }); callers bind 1 for the full filter
 out vec4 outColor;
+#define AURA_FXAA_STRENGTH u_aaIntensity
 
 ${FXAA_185_FNS_GLSL}
 ${POST_COMMON_GLSL}

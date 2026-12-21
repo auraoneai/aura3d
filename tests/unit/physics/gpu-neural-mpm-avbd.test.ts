@@ -121,7 +121,17 @@ function createMockWebGpuDevice(): {
     },
     createBuffer() {
       counts.buffers++;
-      return { destroy() {} };
+      // mapAsync never resolves: these tests only count allocations and dispatches.
+      return { destroy() {}, mapAsync: () => new Promise<void>(() => {}), getMappedRange: () => new ArrayBuffer(0), unmap() {} };
+    },
+    createBindGroupLayout() {
+      return {};
+    },
+    createPipelineLayout() {
+      return {};
+    },
+    createBindGroup() {
+      return {};
     },
     createTexture() {
       counts.textures++;
@@ -147,6 +157,7 @@ function createMockWebGpuDevice(): {
             end() {}
           };
         },
+        copyBufferToBuffer() {},
         finish() {
           return {};
         }
@@ -394,10 +405,13 @@ describe("WP-13 — NeuralDeformableSolver (FP16 3-Level Multigrid, Softbody, Ha
 
     const buffersAfterInit = counts.buffers;
     solver.step(1 / 60);
+    const dispatchesPerStep = counts.dispatches;
     solver.step(1 / 60);
     expect(counts.buffers).toBe(buffersAfterInit); // zero steady-frame GPU buffer allocations
     expect(counts.submits).toBe(2);
-    expect(counts.dispatches).toBe(10);
+    // Per substep: predict + V-cycle passes + one dispatch per edge/tet graph color + contact.
+    expect(dispatchesPerStep).toBeGreaterThan(4 * 5);
+    expect(counts.dispatches).toBe(2 * dispatchesPerStep);
   });
 });
 
@@ -501,7 +515,7 @@ describe("WP-13 — MlsMpmSolver (100k WebGPU / CPU Continuum: snow, sand, jelly
     mpm.step(1 / 60);
     expect(counts.buffers).toBe(buffersAfterInit);
     expect(counts.submits).toBe(2);
-    expect(counts.dispatches).toBe(8);
+    expect(counts.dispatches).toBe(2 * 4 * 4); // 2 steps x 4 substeps x 4 passes
   });
 });
 

@@ -236,3 +236,70 @@ export function resolveQrVolumetricFog(
     needsSceneDepth: mode !== "analytic"
   };
 }
+
+/* ------------------------------------------------------------------ *
+ * `atmosphere.volumetric.noise` — the froxel medium's 3D density noise.
+ * ------------------------------------------------------------------ */
+
+/** Authored noise on a fog spec (`effects.fog({ noise })`, `app.atmosphere.setFog({ noise })`). */
+export interface VolumetricFogNoiseSpec {
+  /** Noise frequency in 1/metres (feature size ≈ 1 / scale m). Default 0.15. */
+  readonly scale?: number;
+  /** Relative density modulation, 0..1: density × (1 ± strength). Default 0.5; 0 disables the noise. */
+  readonly strength?: number;
+  /** Drift speed of the noise field in m/s along `wind`. Default 0.6; 0 freezes it. */
+  readonly speed?: number;
+  /** Drift direction (normalized internally). Default +X. */
+  readonly wind?: readonly [number, number, number];
+}
+
+export interface ResolvedVolumetricFogNoise {
+  readonly noiseScale: number;
+  readonly noiseStrength: number;
+  readonly noiseSpeed: number;
+  readonly noiseWind: readonly [number, number, number];
+}
+
+const finiteOr = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
+
+/**
+ * Clamp an authored noise spec to the inject pass's uniform ranges, or `null` when it is absent or has no effect
+ * (`true` means the defaults). Scale [0.005, 4] 1/m, strength [0, 1], speed [0, 50] m/s, wind a unit vector.
+ */
+export function resolveVolumetricNoise(noise: unknown): ResolvedVolumetricFogNoise | null {
+  if (noise === undefined || noise === null || noise === false) return null;
+  const spec: VolumetricFogNoiseSpec = noise === true ? {} : typeof noise === "object" ? noise as VolumetricFogNoiseSpec : {};
+  const strength = Math.min(1, Math.max(0, finiteOr(spec.strength, 0.5)));
+  if (strength <= 0) return null;
+  const w = Array.isArray(spec.wind) && spec.wind.length >= 3 ? spec.wind.map((v) => finiteOr(v, 0)) : [1, 0, 0];
+  const len = Math.hypot(w[0]!, w[1]!, w[2]!);
+  return {
+    noiseScale: Math.min(4, Math.max(0.005, finiteOr(spec.scale, 0.15))),
+    noiseStrength: strength,
+    noiseSpeed: Math.min(50, Math.max(0, finiteOr(spec.speed, 0.6))),
+    noiseWind: len > 1e-6 ? [w[0]! / len, w[1]! / len, w[2]! / len] : [1, 0, 0]
+  };
+}
+
+/** CPU mirror of the inject pass's `a3dVolNoise` (value noise in [0, 1], same hash); for tests and receipts. */
+export function volumetricValueNoise(x: number, y: number, z: number): number {
+  const hash = (v: number): number => {
+    let h = (v + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h) >>> 0;
+    t = ((t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t) >>> 0;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const lattice = (cx: number, cy: number, cz: number): number => {
+    const ax = cx & 255, ay = cy & 255, az = cz & 255;
+    return hash(((ax * 3) ^ (ay * 7) ^ (az * 13)) >>> 0);
+  };
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+  const x00 = mix(lattice(ix, iy, iz), lattice(ix + 1, iy, iz), ux);
+  const x10 = mix(lattice(ix, iy + 1, iz), lattice(ix + 1, iy + 1, iz), ux);
+  const x01 = mix(lattice(ix, iy, iz + 1), lattice(ix + 1, iy, iz + 1), ux);
+  const x11 = mix(lattice(ix, iy + 1, iz + 1), lattice(ix + 1, iy + 1, iz + 1), ux);
+  return mix(mix(x00, x10, uy), mix(x01, x11, uy), uz);
+}

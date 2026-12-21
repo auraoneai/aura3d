@@ -564,8 +564,11 @@ export interface AuraApp {
    * The same opaque frame object must be passed to getFrameCapture after submission.
    */
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
-  /** Borrow same-frame native attachments for a device probe without drawing again. */
-  getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /**
+   * Borrow same-frame native attachments for a device probe without drawing again.
+   * Pass `{ includeLabels: true }` to also receive the label overlay for that frame (see {@link AuraFrameCaptureOptions}).
+   */
+  getFrameCapture?(frame: object, options?: AuraFrameCaptureOptions): AuraFrameCapture;
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
   exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
@@ -790,12 +793,14 @@ export interface AuraApp {
   inspectFrame?: InspectMountedFrame;
   diagnostics(): AuraDiagnostics;
   evidence(options?: GameRuntimeEvidenceOptions): ReturnType<typeof collectGameRuntimeEvidenceV105>;
-  screenshot(): AuraScreenshot;
+  /** Re-render the current state and read the canvas as PNG. `{ includeLabels: true }` burns labels in (see {@link AuraScreenshotOptions}). */
+  screenshot(options?: AuraScreenshotOptions): AuraScreenshot;
   /**
    * Like {@link screenshot}, but first waits for pending `stepAsync()` calls and any in-flight async frame, then re-renders the
    * current state and reads the canvas in the same task. `screenshot()` cannot re-render while an async frame is in flight.
+   * `{ includeLabels: true }` burns labels in and waits for the burn-in module if needed.
    */
-  screenshotAsync?(): Promise<AuraScreenshot>;
+  screenshotAsync?(options?: AuraScreenshotOptions): Promise<AuraScreenshot>;
   dispose(): void;
   // C-38 extension surface (PR 0a, all optional until providers register)
   readonly lighting?: import("../../../contracts/app").AuraAppExtensionMap["lighting"];
@@ -1038,6 +1043,44 @@ export interface AuraScreenshot {
   readonly width: number;
   readonly height: number;
 }
+
+/** Options for `app.screenshot()` and `app.screenshotAsync()`. */
+export interface AuraScreenshotOptions {
+  /**
+   * Burn the currently visible world and HUD labels (`labels.*`) into the image. Default `false`.
+   *
+   * Labels are a DOM layer above the canvas, so a plain readback never contains them. With this set the
+   * capture redraws that layer's latest projection (`app.diagnostics().labels`) at backing-store
+   * resolution: pill background and border, text at the label's font size and colour, leader line,
+   * occlusion dimming, and the clamped and collision-resolved placement, scaled by
+   * `canvas.width / cssWidth` (devicePixelRatio and render scale). Hidden and suppressed labels are not
+   * drawn. A scene without labels returns the same image as without the option. Use
+   * `labelBurnInInstructions()` to measure the exact boxes drawn.
+   *
+   * The synchronous `screenshot()` throws `LABEL_BURN_IN_NOT_READY` if the lazily loaded burn-in module
+   * has not arrived yet (it starts loading when a scene with labels mounts); `screenshotAsync()` waits.
+   */
+  readonly includeLabels?: boolean;
+}
+
+/** Options for `app.getFrameCapture()`. */
+export interface AuraFrameCaptureOptions {
+  /**
+   * Also return `labels`: the visible world and HUD labels rasterized at the capture's resolution as a
+   * straight-alpha RGBA8 overlay, plus the draw instructions. Default `false`.
+   *
+   * Native capture attachments hold linear HDR radiance, which labels (display-referred DOM text) cannot
+   * be mixed into without being tone mapped with the scene. Composite `labels.pixels` with source-over
+   * after converting the radiance to display colour. Placement matches `screenshot({ includeLabels: true })`.
+   * Throws `LABEL_BURN_IN_NOT_READY` if the burn-in module has not loaded yet.
+   */
+  readonly includeLabels?: boolean;
+}
+
+/** A native frame capture, with the burned-in label overlay when `includeLabels` was requested. */
+export type AuraFrameCapture = ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]> & {
+  readonly labels?: import("../../LabelBurnIn.js").AuraFrameCaptureLabels;
+};
 
 export type AuraAppTarget = string | HTMLElement | HTMLCanvasElement | null | undefined;
 

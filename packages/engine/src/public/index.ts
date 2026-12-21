@@ -95,6 +95,10 @@ export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraVie
 export { bindOrbitPointer, createOrbitRig } from "./fullSurface.js";
 export { bindPointerInteractions } from "./fullSurface.js";
 export type { AuraPointerInteractionApp, AuraPointerInteractionBindOptions, AuraPointerInteractionEvent, AuraPointerInteractionPhase } from "../agent-api/index.js";
+// Capture label burn-in: the pure placement + draw used by `screenshot({ includeLabels: true })`, so tools measure the same boxes.
+export { drawLabelBurnIn, labelBurnInInstructions } from "../agent-api/LabelBurnIn.js";
+export type { AuraFrameCaptureLabels, LabelBurnInInstruction } from "../agent-api/LabelBurnIn.js";
+export type { AuraFrameCaptureOptions, AuraScreenshotOptions } from "../agent-api/nodes/types.js";
 export { PointCloudIndex, InstanceIndex, pixelTolerance, createSpatialPicker, bindSpatialPicking, worldToCss, cssToNdc, planLabelOverlay, createLabelOverlay, measureDistance, measurePointFromHit, createDistanceAnnotation, createPointAnnotation, annotationOverlayLabel, serializeAnnotation, parseAnnotation } from "./fullSurface.js";
 export type { PickRay, PickTolerance, PointPickOptions, PointPickHit, PointCloudIndexOptions, InstanceLocalBounds, InstancePickOptions, InstancePickHit, InstanceIndexOptions, SpatialPickViewport, SpatialPickOptions, SpatialPointHit, SpatialInstanceHit, SpatialPickHit, SpatialPickerSources, SpatialPicker, SpatialPickEventType, SpatialPickEvent, SpatialPickBindOptions, SpatialPickBinding, CssViewport, CssProjection, OverlayLabel, PlacedOverlayLabel, LabelOverlayOptions, LabelOverlay, MeasurePoint, AnnotationRecord, AnnotationOptions } from "../agent-api/index.js";
 export type { AuraOrbitRig, OrbitRigOptions } from "../agent-api/camera/rigs/orbit.js";

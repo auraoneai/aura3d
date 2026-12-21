@@ -54,8 +54,11 @@ describe("C-36 compiler", () => {
     expect(typeof scene.dispose).toBe("function");
   });
 
-  it("DIAGNOSTIC_ONLY_FIELDS is seeded with known-unconsumed fields", () => {
-    expect(Object.keys(DIAGNOSTIC_ONLY_FIELDS).length).toBeGreaterThanOrEqual(15);
+  it("DIAGNOSTIC_ONLY_FIELDS carries none of the consumed PR 0a seeds", () => {
+    // Row 30: every seed was consumed; tests/unit/contracts/diagnostic-only-drift.test.ts proves each one.
+    for (const key of ["light.power", "material.doubleSided", "model.materialOverrides", "model.variant", "animation.layer", "animation.mask"]) {
+      expect(DIAGNOSTIC_ONLY_FIELDS[key], key).toBeUndefined();
+    }
   });
 
   it("flag off: contract stub returns source:null and no real compiled", async () => {

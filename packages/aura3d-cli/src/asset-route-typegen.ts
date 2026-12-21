@@ -134,7 +134,7 @@ interface RouteModuleEntry {
   readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[];
   readonly colliderUrl?: string;
   readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number };
-  readonly variants?: { readonly source?: string; readonly mobile?: string };
+  readonly variants?: { readonly source?: string; readonly mobile?: string; readonly sourceHash?: string; readonly mobileHash?: string };
   /** Source-bound transport identity for an admitted scalar volume. */
   readonly integrity?: AuraCliAssetEntry["integrity"];
   readonly formatMetadata?: AuraCliAssetEntry["formatMetadata"];
@@ -236,8 +236,16 @@ function routeModuleEntry(asset: AuraCliAssetEntry, variant: RouteTypegenVariant
       gpuBytesHigh: derived.measurements.after.gpuBytesByTier?.high ?? 0,
     }
     : undefined;
+  // C-17: each alternate file carries its own digest so `createAuraApp({ assets: { variant } })` loads it verified.
+  const sourceHash = normalizeSha256(asset.hash);
+  const mobileHash = derived?.mobileUrl ? normalizeSha256(derived.mobileHash) : undefined;
   const variants = derived && (derived.url !== sourceUrl || derived.mobileUrl)
-    ? { source: sourceUrl, mobile: derived.mobileUrl }
+    ? {
+      source: sourceUrl,
+      mobile: derived.mobileUrl,
+      ...(sourceHash ? { sourceHash } : {}),
+      ...(mobileHash ? { mobileHash } : {})
+    }
     : undefined;
   return {
     id: asset.id,
@@ -293,7 +301,7 @@ function renderRouteModule(entries: readonly RouteModuleEntry[], variant: RouteT
       ` readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[];` +
       ` readonly colliderUrl?: string;` +
       ` readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number };` +
-      ` readonly variants?: { readonly source?: string; readonly mobile?: string };` +
+      ` readonly variants?: { readonly source?: string; readonly mobile?: string; readonly sourceHash?: string; readonly mobileHash?: string };` +
       ` readonly animations?: readonly string[];` + integrity + metadata;
     return `  readonly ${JSON.stringify(entry.id)}: AuraAssetDefinition & {${fields} };`;
   });

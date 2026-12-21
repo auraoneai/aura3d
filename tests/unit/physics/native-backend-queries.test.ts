@@ -163,7 +163,11 @@ describe("independent native collider queries", () => {
       }
     }
     const capsule = fixture(Shape.capsule(0.5, 1));
-    expect(() => nativeWheelRaycastCollider([0, 0, 0], [0, -Math.cos(1.75), -Math.sin(1.75)], capsule.collider, capsule.body, { maxDistance: 0.7 })).toThrow(/capsule/);
+    // Inside-origin oblique ray whose exit lies within the ray: inward normal at the cylinder exit.
+    const oblique = nativeWheelRaycastCollider([0, 0, 0], [0, -Math.cos(1.75), -Math.sin(1.75)], capsule.collider, capsule.body, { maxDistance: 0.7 })!;
+    expect(oblique.normal[0]).toBeCloseTo(0, 6);
+    expect(oblique.normal[1]).toBeCloseTo(0, 6);
+    expect(oblique.normal[2]).toBeCloseTo(1, 6);
   });
 
   it("certifies long inside-convex rays through opposing faces across lengths and rotations", async () => {

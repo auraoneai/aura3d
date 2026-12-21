@@ -1,4 +1,4 @@
-import { GLTFSharedTextureCache } from "@aura3d/assets/browser";
+import { GLTFSharedTextureCache } from "@aura3d/assets/runtime";
 import { valueToken } from "../GlbResourceCache.js";
 
 /**

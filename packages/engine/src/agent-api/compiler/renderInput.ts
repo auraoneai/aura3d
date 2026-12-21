@@ -11,7 +11,7 @@ import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMath.js";
 import { applyProductionActorFootPlanting, applyProductionActorMorphTargets, attachProductionActorEvidence, createProductionRuntimeMetadata, productionActorModelBounds, resolveProductionActorRuntimeState } from "./actors.js";
 import type { AppTextureResidency } from "./textureResidency.js";
 import { withAdvancedLightingOrigin } from "./advancedLightingBridge.js";
-import { resolveCameraFrame } from "./camera.js";
+import { cameraUpWithRoll, resolveCameraFrame } from "./camera.js";
 import { resolveProductionCameraDepth } from "./cameraDepth.js";
 import { createSceneLabelOcclusionTest, isHtmlCanvas } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
@@ -141,7 +141,7 @@ function createCameraMatricesFromFrame(
   aspect: number
 ): { readonly view: Float32Array; readonly projection: Float32Array; readonly viewProjection: Float32Array } {
   const view = new Float32Array(16);
-  lookAtMat4Into(view, frame.eye, frame.target, cameraSpec.up ?? DEFAULT_CAMERA_UP);
+  lookAtMat4Into(view, frame.eye, frame.target, cameraUpWithRoll(cameraSpec.up ?? DEFAULT_CAMERA_UP, frame.eye, frame.target, cameraSpec.roll));
   const { projectionCamera } = resolveProductionCameraDepth(cameraSpec);
   const rawProjection = createCameraProjection(projectionCamera, aspect);
   const projection = new Float32Array(16);
