@@ -38,7 +38,9 @@ export interface ExampleCheck {
 
 const ignored = new Set([".git", "node_modules", "dist", "build", "coverage", "test-results", "playwright-report", ".cache", "reports"]);
 const shared = new Set(["common", "wow-common", "shared", "native-capabilities"]);
-const diagnosticNames = /^(?:wow-|regression-|three-compat-|legacy-|v9-|threejs-parity-)|(?:-check|-evidence)$/;
+// `-verify` routes (examples/*-verify) are real-GPU verification harnesses for engine lanes; unit tests import their
+// case tables, which is a test reference, not public documentation.
+const diagnosticNames = /^(?:wow-|regression-|three-compat-|legacy-|v9-|threejs-parity-)|(?:-check|-evidence|-verify)$/;
 const nonPublicLabel = /^(?:internal|diagnostic|retained|removed-from-public-showcase|prototype|blocked|index route|local development|development showcase|playable-showcase|game-layer diagnostic|support-only)/i;
 const publicLabel = /^(?:starter example|library demo|release-ready candidate)/i;
 
@@ -237,6 +239,9 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
       // The generated public API declaration listing repeats every package-relative import (`../../apps/index.js`);
       // those are module specifiers, not routes.
       if (portable(relative(root, file)) === "docs/api/public-api.md") continue;
+      // Archived PRDs and audits record historical plans (for example a 6.1.3 PRD naming the route it would create);
+      // they are not current documentation and do not make a route a documented example.
+      if (portable(relative(root, file)).startsWith("docs/archive/")) continue;
       const text = readFileSync(file, "utf8");
       const isDocument = base === "docs" || base === "packages" || base === "README.md" || base === "llms.txt";
       // Docs and retained specs also use root-relative and ../ links. Preserve
@@ -246,6 +251,9 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
         : /(?<![\w/.-])(?:\/|(?:\.{1,2}\/)+)?(apps|examples)\/([a-z0-9][a-z0-9-]*)\/[a-zA-Z0-9_.-]+/g;
       for (const match of text.matchAll(pattern)) {
         if (match[2]!.endsWith("-")) continue; // prose globs such as apps/showcase-*
+        // A document-relative Markdown link such as `examples/fighting-game.md` in docs/index.md names
+        // docs/examples/fighting-game.md, not a route directory.
+        if (isDocument && /^\.(?:md|txt)\b/.test(text.slice(match.index! + match[0].length, match.index! + match[0].length + 5))) continue;
         const mentioned = `${match[1]}/${match[2]}`;
         const route = routeAliases.get(mentioned) ?? mentioned;
         references.add(route);

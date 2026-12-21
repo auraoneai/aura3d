@@ -82,7 +82,9 @@ describe("Aura3D 2.0 version and package migration matrix", () => {
     const released = manifests
       .map((path) => ({ path, manifest: JSON.parse(readFileSync(path, "utf8")) as { private?: boolean; name?: string; version?: string } }))
       .filter(({ manifest }) => manifest.private !== true);
-    expect(released.length).toBe(25);
+    // 25 released manifests through 6.1.x (root @aura3d/engine + 24 workspace packages); 6.2.0 (1403bc5080) made
+    // @aura3d/mcp public, so the coordinated release train is 26 manifests.
+    expect(released.length).toBe(26);
     // 5.0 decision record (docs/prds/aura3d-native-code-complete.md, item 4 release prep): every manifest
     // is bumped with `tools/release/prepare-version.mjs 5.0.0` (earlier trains: 2.0 -> 3.0 -> 4.x); 5.1 is a coordinated minor
     // on the same major. 6.0.0 is the next coordinated major (docs/migration/5-to-6.md, CHANGELOG 6.0.0),
