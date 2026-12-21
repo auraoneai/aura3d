@@ -86,11 +86,25 @@ export function nativeRaycastCollider(origin: Vec3, direction: Vec3, collider: C
 }
 
 /**
- * Wheel rays use the inward normal at the exit when starting inside a solid
- * box, sphere, or plane and the exit lies within the ray length. A strictly
- * interior convex ray is also supported when both sufficiently separated exits
- * have uniquely identified, opposite parallel faces. Their point and distance
- * remain the original zero-time hit. Ordinary raycasts use different semantics.
+ * Raycast for wheel suspension. Hits that start outside the collider are the
+ * ordinary {@link nativeRaycastCollider} result. When the origin is already
+ * inside a solid (distance 0), point and distance stay the zero-time hit and
+ * only the normal changes:
+ * - box, sphere, plane: the inward normal at the ray's exit when the exit lies
+ *   within maxDistance. Otherwise box and plane keep the ordinary normal (minus
+ *   the ray direction); a sphere falls back to the radial inward normal, and a
+ *   ray from the exact sphere center throws.
+ * - capsule, any direction: the inward normal at the analytic exit (cylinder
+ *   wall or either cap) when it lies within maxDistance. An on-axis origin with
+ *   an axial or transverse ray keeps the ordinary normal (symmetric case). Any
+ *   other ray that ends before the exit throws: Rapier's normal for it changes
+ *   with ray length, so no certified normal exists. An origin within 1e-6
+ *   (relative) of the wall also throws.
+ * - convex hull: certified only for a strictly interior origin whose forward
+ *   and backward exits cross uniquely identified, opposite parallel faces.
+ * - mesh, heightfield: surface-only, so the ordinary hit is returned.
+ * An origin on a sphere or capsule boundary (within floating-point tolerance)
+ * throws because the inside/outside classification is ambiguous there.
  */
 export function nativeWheelRaycastCollider(origin: Vec3, direction: Vec3, collider: Collider, body: RigidBody, options: RaycastOptions = {}): RaycastHit | undefined {
   const hit = nativeRaycastCollider(origin, direction, collider, body, options);
@@ -129,20 +143,64 @@ export function nativeWheelRaycastCollider(origin: Vec3, direction: Vec3, collid
       normal = mul(shape.normal, -1);
     }
   } else if (shape.kind === "capsule") {
-    const tolerance = 64 * Number.EPSILON, scale = Math.max(shape.radius, shape.halfHeight);
-    const radial = Math.hypot(o[0], o[2]);
-    const axial = Math.hypot(d[0], d[2]) <= tolerance;
-    const transverse = Math.abs(d[1]) <= tolerance && Math.abs(o[1]) < shape.halfHeight;
+    const tolerance = 64 * Number.EPSILON;
     const surfaceDistance = length(sub(o, closestSegment(o, [0, -shape.halfHeight, 0], [0, shape.halfHeight, 0])));
     if (Math.abs(surfaceDistance - shape.radius) <= tolerance * shape.radius) throw new Error("Native wheel ray at a capsule boundary has no verified normal.");
+    // Float32-scale clearance: Rapier stores the capsule in f32, so an origin this close to the wall has no certified side.
+    if (shape.radius - surfaceDistance <= 1e-6 * Math.max(shape.radius, shape.halfHeight) && Math.hypot(o[0], o[2]) > tolerance) {
+      throw new Error("Native wheel ray inside a capsule is too close to its boundary to certify a normal.");
+    }
+    const scale = Math.max(shape.radius, shape.halfHeight), radial = Math.hypot(o[0], o[2]);
+    const axial = Math.hypot(d[0], d[2]) <= tolerance, transverse = Math.abs(d[1]) <= tolerance && Math.abs(o[1]) < shape.halfHeight;
+    // On-axis origin with an axial or transverse ray: Rapier keeps the zero-time hit normal (symmetry), and so do we.
     if (radial <= tolerance * scale && (axial || transverse)) return hit;
-    throw new Error("Native wheel inside-origin ray against 'capsule' is not implemented for this direction.");
+    exit = capsuleExitDistance(o, d, shape);
+    if (exit > max) {
+      // Rapier's public wheel normal for an inside-capsule ray that ends before the exit depends on the ray length,
+      // so no length-independent normal can be certified (see native-backend-queries.test.ts).
+      throw new Error("Native wheel inside-origin ray against 'capsule' ends before the capsule exit; no length-independent normal exists.");
+    }
+    const point = pointAt(o, d, exit);
+    normal = unit(sub(closestSegment(point, [0, -shape.halfHeight, 0], [0, shape.halfHeight, 0]), point), "wheel capsule exit normal");
   } else if (shape.kind === "convex-hull") {
     return { ...hit, normal: world(wheelHullNormal(o, d, convexHull(shape), max, Math.max(length(origin), length(body.position))), body, false) };
   } else if (shape.kind === "mesh" || shape.kind === "heightfield") {
     return hit;
-  }
+  } else return unknownShapeKind(shape, "Native wheel raycast");
   return normal && (exit <= max || shape.kind === "sphere") ? { ...hit, normal: world(normal, body, false) } : hit;
+}
+
+/**
+ * Far boundary distance of a ray that starts inside a local-frame capsule
+ * (segment [0, -halfHeight, 0]..[0, halfHeight, 0] swept by radius). The
+ * capsule is the union of a finite cylinder and two end spheres and is convex,
+ * so the exit is the largest far intersection over those three pieces.
+ */
+function capsuleExitDistance(o: Vec3, d: Vec3, shape: CapsuleShape): number {
+  const { radius, halfHeight } = shape;
+  let exit = -Infinity;
+  for (const y of [-halfHeight, halfHeight]) {
+    const v: V = [o[0], o[1] - y, o[2]], b = dot(v, d), discriminant = b * b - (dot(v, v) - radius * radius);
+    if (discriminant >= 0) exit = Math.max(exit, -b + Math.sqrt(discriminant));
+  }
+  const radialSpeed = d[0] * d[0] + d[2] * d[2], radialOffset = o[0] * o[0] + o[2] * o[2] - radius * radius;
+  let near = -Infinity, far = Infinity;
+  if (radialSpeed > 0) {
+    const b = o[0] * d[0] + o[2] * d[2], discriminant = b * b - radialSpeed * radialOffset;
+    if (discriminant >= 0) { const root = Math.sqrt(discriminant); near = (-b - root) / radialSpeed; far = (-b + root) / radialSpeed; }
+    else far = -Infinity;
+  } else if (radialOffset > 0) far = -Infinity;
+  if (d[1] !== 0) {
+    const t1 = (-halfHeight - o[1]) / d[1], t2 = (halfHeight - o[1]) / d[1];
+    near = Math.max(near, Math.min(t1, t2)); far = Math.min(far, Math.max(t1, t2));
+  } else if (Math.abs(o[1]) > halfHeight) far = -Infinity;
+  if (near <= far) exit = Math.max(exit, far);
+  if (!(exit >= 0) || !Number.isFinite(exit)) throw new Error("Native wheel capsule exit is outside the numeric range.");
+  return exit;
+}
+
+function unknownShapeKind(shape: never, context: string): never {
+  throw new Error(`${context} received unknown collider shape kind '${String((shape as { kind?: unknown }).kind)}'.`);
 }
 
 /**
@@ -270,9 +328,19 @@ function nonBlockingInitialContact(hit: NativeSweepHit, displacement: Vec3): boo
 }
 
 /**
- * Sweep a supported moving shape along displacement against one already-selected
- * collider. Sphere/capsule queries ignore non-entering grazes so tangent floor
- * contacts do not block character motion. Unsupported pairs fail explicitly.
+ * Sweep a moving sphere, capsule or box (any rotation) along displacement
+ * against one already-selected collider of any kind: box, sphere, capsule,
+ * plane, convex hull, mesh or heightfield, on a translated and rotated body.
+ * `offset` inflates the moving shape by a skin distance.
+ *
+ * Returns the earliest time of impact as `fraction` in [0, 1] of displacement,
+ * the world contact normal pointing from the target toward the moving shape,
+ * and a world contact point on the target's surface. Tangent grazes and
+ * initial contacts that do not oppose the motion return undefined so a
+ * character can slide along floors and walls. Starting configurations with no
+ * unique impact normal (deep overlap, a box already penetrating its target, a
+ * capsule starting inside a hull, a sphere centered inside a moving box)
+ * throw instead of guessing.
  */
 export function nativeSweepCollider(movingShape: SphereShape | CapsuleShape | BoxShape, origin: Vec3, movingRotation: Quat, displacement: Vec3, collider: Collider, body: RigidBody, offset = 0): NativeSweepHit | undefined {
   validateFiniteVec3(origin, "sweep origin");
@@ -288,24 +356,6 @@ export function nativeSweepCollider(movingShape: SphereShape | CapsuleShape | Bo
   const distance = length(displacement);
   if (!Number.isFinite(distance)) throw new Error("sweep displacement must be finite.");
   if (collider.shape.kind === "plane") return sweepShapePlane(movingShape, origin, q, displacement, collider, body, offset);
-  if (movingShape.kind === "box" && collider.shape.kind === "sphere") {
-    const inverse: Quat = [-q[0], -q[1], -q[2], q[3]];
-    const relative = rotateVec3ByQuat(sub(body.position, origin), inverse);
-    const separation = sub(relative, closestBox(relative, movingShape.halfExtents));
-    const separationLength = length(separation);
-    if (separationLength <= collider.shape.radius + offset + EPS) {
-      if (separationLength <= EPS) throw new Error("A sphere inside a moving box has no unique sweep normal.");
-      const normal = mul(rotateVec3ByQuat(separation, q), -1 / separationLength);
-      if (dot(normal, displacement) >= -EPS) return undefined;
-      return { fraction: 0, normal, point: add(body.position, mul(normal, collider.shape.radius)), collider, body };
-    }
-    if (distance <= EPS) return undefined;
-    const direction = rotateVec3ByQuat(mul(displacement, -1 / distance), inverse);
-    const hit = rayRoundedBox(relative, direction, movingShape.halfExtents, collider.shape.radius + offset, distance);
-    if (!hit) return undefined;
-    const normal = mul(rotateVec3ByQuat(hit.normal, q), -1);
-    return { fraction: hit.distance / distance, normal, point: add(body.position, mul(normal, collider.shape.radius)), collider, body };
-  }
   if (movingShape.kind === "capsule" || movingShape.kind === "sphere") return sweepRoundShape(movingShape, origin, q, displacement, collider, body, offset);
   if (collider.shape.kind === "box" && offset === 0) return sweepBoxBox(movingShape, origin, q, displacement, collider, body);
   return sweepBoxShape(movingShape, origin, q, displacement, collider, body, offset);
@@ -408,13 +458,36 @@ function sweepRoundShape(shape: CapsuleShape | SphereShape, origin: Vec3, q: Qua
     if (insideHull(a, hull) || insideHull(b, hull)) throw new Error("A capsule starting inside a convex hull has no unique sweep normal.");
     surface = hull.faces.map((face) => [hull.vertices[face.a]!, hull.vertices[face.b]!, hull.vertices[face.c]!]);
   } else if (target.kind === "mesh" || target.kind === "heightfield") surface = triangles(target);
-  else throw new Error(`Native capsule sweep against ${target.kind} is not implemented.`);
+  else if (target.kind === "plane") return sweepShapePlane(shape, origin, q, displacement, collider, body, offset);
+  else return unknownShapeKind(target, "Native sphere/capsule sweep");
   let best: NativeSweepHit | undefined;
   for (const triangle of surface) {
     const hit = advance((from, to) => closestSegmentTriangle(from, to, triangle), radius);
     if (hit && (!best || hit.fraction < best.fraction)) best = hit;
   }
   return best;
+}
+/** Moving box against a sphere: the sphere center is cast against the box rounded by radius + offset. */
+function sweepBoxSphere(shape: BoxShape, origin: Vec3, q: Quat, displacement: Vec3, collider: Collider, body: RigidBody, offset: number): NativeSweepHit | undefined {
+  const target = collider.shape;
+  if (target.kind !== "sphere") throw new Error("Expected a sphere collider.");
+  const distance = length(displacement);
+  const inverse: Quat = [-q[0], -q[1], -q[2], q[3]];
+  const relative = rotateVec3ByQuat(sub(body.position, origin), inverse);
+  const separation = sub(relative, closestBox(relative, shape.halfExtents));
+  const separationLength = length(separation);
+  if (separationLength <= target.radius + offset + EPS) {
+    if (separationLength <= EPS) throw new Error("A sphere inside a moving box has no unique sweep normal.");
+    const normal = mul(rotateVec3ByQuat(separation, q), -1 / separationLength);
+    if (dot(normal, displacement) >= -EPS) return undefined;
+    return { fraction: 0, normal, point: add(body.position, mul(normal, target.radius)), collider, body };
+  }
+  if (distance <= EPS) return undefined;
+  const direction = rotateVec3ByQuat(mul(displacement, -1 / distance), inverse);
+  const hit = rayRoundedBox(relative, direction, shape.halfExtents, target.radius + offset, distance);
+  if (!hit) return undefined;
+  const normal = mul(rotateVec3ByQuat(hit.normal, q), -1);
+  return { fraction: hit.distance / distance, normal, point: add(body.position, mul(normal, target.radius)), collider, body };
 }
 function sweepBoxBox(shape: BoxShape, origin: Vec3, q: Quat, displacement: Vec3, collider: Collider, body: RigidBody): NativeSweepHit | undefined {
   if (collider.shape.kind !== "box") throw new Error("Expected a box collider.");
@@ -515,7 +588,9 @@ function sweepBoxShape(shape: BoxShape, origin: Vec3, q: Quat, displacement: Vec
     targetRadius = target.radius;
   } else if (target.kind === "convex-hull") surfaces = [target.vertices];
   else if (target.kind === "mesh" || target.kind === "heightfield") surfaces = triangles(target);
-  else throw new Error(`Native sweep of moving box against ${target.kind} is not implemented.`);
+  else if (target.kind === "plane") return sweepShapePlane(shape, origin, q, displacement, collider, body, offset);
+  else if (target.kind === "sphere") return sweepBoxSphere(shape, origin, q, displacement, collider, body, offset);
+  else return unknownShapeKind(target, "Native box sweep");
   const clearance = targetRadius + offset;
   let best: NativeSweepHit | undefined;
   for (const surface of surfaces) {
