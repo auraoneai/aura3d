@@ -24,14 +24,15 @@ export const RESERVED_UNIFORM_NAMES: readonly string[] = [
   "uTime", "u_time", "uResolution", "u_resolution", "cameraPosition", "u_cameraPosition",
   "modelMatrix", "u_modelMatrix", "viewMatrix", "u_viewMatrix", "projectionMatrix", "u_projectionMatrix",
   "modelViewMatrix", "modelViewProjectionMatrix", "u_modelViewProjection", "normalMatrix", "u_normalMatrix",
-  "position", "normal", "uv", "gl_Position", "gl_FragCoord", "gl_FragColor"
+  "position", "normal", "uv", "gl_Position", "gl_FragCoord", "gl_FragColor",
+  "u_a3dSceneDepth", "u_a3dSceneDepthInfo", "u_a3dSceneDepthSize"
 ];
 
 /** Keys `effects.fog` reads. Mirrors FOG_OPTION_KEYS in packages/engine/src/agent-api/nodes/effects.ts (a parity test guards drift). Anything else is OPTION_IGNORED. */
 export const FOG_VALID_OPTIONS: readonly string[] = [
   "name", "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
   "near", "far", "absorption", "sunInscatter", "anisotropy", "ambientScale", "affectsBackground",
-  "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity"
+  "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity", "noise"
 ];
 
 /** Methods whose promise waits for the renderer mount (app.ready/readyStrict/readiness/precompile, game.ready); LINT_TOP_LEVEL_AWAIT_READY. */

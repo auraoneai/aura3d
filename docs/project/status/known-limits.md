@@ -272,6 +272,15 @@ candidate. Final release claims require regeneration and source-bound receipts.
   scripts were removed: the four `external-parity-*` scripts whose tools are
   quarantined are still invoked by `.github/workflows/public-demo-deploy.yml`
   and `tools/public-demo-deployment-artifacts`, so they are not dead.
+- **Bundle-size critical paths, 6.4.2 re-baseline** (`core-agent-api` and `template-mini-game` in
+  `tools/bundle-size/index.ts`, and the same literal in `tools/release/budget-continuity.mjs` and
+  `tests/unit/tools/native-installed-tree-shaking.test.ts`): re-baselined 2026-12-17 for 6.4.2 from 2,198,000 / 2,023,000 B
+  to 3,150,000 / 2,140,000 B gzip. Measured: the un-tree-shaken `.` barrel at 3,020,439 B (+886 KB vs 5.8.0, the 38 built-in
+  dual WebGPU/WebGL2 systems of 6.4.x: rendering/world, vfx, post, materials, VSM shadows, atmosphere, GPU physics and
+  destruction, animation pose) and `template-mini-game` at 2,072,122 B (+2.4%). `template-product-viewer` and
+  `template-cinematic-scene` keep 1,909,000 / 1,939,000 B. The tree-shaken one-cube consumer stays 34,124 B gzip with 0 B
+  WASM. The 6.4.2 release raised the two budgets in `tools/bundle-size/index.ts` only; the continuity literal and its test
+  were brought in line afterwards.
 - **Bundle-size critical paths, 5.8.0 re-baseline** (`core-agent-api`, `presets-effects`, `template-product-viewer`,
   `template-cinematic-scene`, `template-mini-game` in `tools/bundle-size/index.ts`, and the same literal in
   `tools/release/budget-continuity.mjs` and `tests/unit/tools/native-installed-tree-shaking.test.ts`): re-baselined

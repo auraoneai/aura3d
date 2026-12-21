@@ -28,7 +28,9 @@ describe("E01 rendered locomotion evidence cadence", () => {
   });
 
   it("advances renderer-owned actor state without presenting intermediate frames", () => {
-    expect(engine).toContain("productionController?.update?.(runtimeTime * 1000)");
+    // 67548f711 (6.1 Phase A) wrapped the advance()-time actor update in the per-frame group-flatten memo; it still
+    // updates the production actor bridge at the simulated time without presenting a frame.
+    expect(engine).toContain("withFrameFlattenMemo(() => productionController!.update!(runtimeTime * 1000))");
     // 26eae82e2 (5.0 frame retention): the prepared frame now also carries its
     // retained-resource release; update() still builds without presenting and
     // render() still consumes the prepared frame for the same time.

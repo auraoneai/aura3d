@@ -78,6 +78,9 @@ const CUSTOM_MODEL_SHADER_KEYS = new Set([
   // The graph adapter supplies these paired programs internally.
   "graphDepth", "graphSkinning", "graphStorage", "depthStages", "skinningStages", "uniformGroups",
   "requiredFeatures", "programRevision", "wgslPatch", "rawAttributes", "rawTransforms",
+  // Point/spot shadow casters: the program rides on the created material (customDistanceShaderKey and the skinned
+  // distance variants), so it applies to imported meshes the same way it does to primitives. material.distance emits it.
+  "shadowDistance",
   // r187 parity (s04): per-material render state.
   "forceSinglePass", "shadowSide", "dithering", "toneMapped", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
   // r187 parity (s04b): the wireframe flag, set on the material the actor creates.
