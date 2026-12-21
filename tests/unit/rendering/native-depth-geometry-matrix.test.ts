@@ -541,7 +541,7 @@ describe("depth alpha coverage", () => {
     } finally { warn.mockRestore(); geometry.dispose(); coverage.dispose(); blend.dispose(); device.dispose(); }
   });
 
-  it("rejects unsupported legacy instance alpha and single-sample alpha-to-coverage before any draw", () => {
+  it("rejects single-sample alpha-to-coverage before any draw", () => {
     const geometry = Geometry.triangle();
     const ordinary = new UnlitMaterial();
     const mask = new UnlitMaterial({ alphaTest: 0.5 });
@@ -552,10 +552,10 @@ describe("depth alpha coverage", () => {
     const context = { device, width: 8, height: 8 };
     try {
       device.beginFrame(8, 8);
+      // AUDIT row 24: legacy (non-generated) unlit instance alpha is now reproduced per instance
+      // (`prd02.depthInstanceAlpha`, see alpha-hash-shadow-casters.test.ts), so only single-sample coverage still refuses.
       for (const [caster, code] of [
-        [{ geometry, material: mask, instanceTransforms: new Float32Array([...identity, ...instance]), instanceColors: new Float32Array([1, 1, 1, 1, 1, 1, 1, 0.5]) }, "DEPTH_INSTANCE_ALPHA_UNSUPPORTED"],
         [{ geometry, material: coverage }, "DEPTH_ALPHA_COVERAGE_UNSUPPORTED"],
-
       ] as const) {
         const pass = new DepthPass({ checkedSubmission: true, clippingPass: "shadow", casters: [{ geometry, material: ordinary }, caster] });
         for (const run of [() => pass.prepare(context), () => pass.execute(context)]) {

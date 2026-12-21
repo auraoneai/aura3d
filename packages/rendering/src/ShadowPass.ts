@@ -330,12 +330,18 @@ function initializeShadowTarget(context: RenderPassContext, target: RenderTarget
   }
 }
 
+/**
+ * A blended caster is left out of the shadow map unless it asks to cast (`castShadow: true`) or carries an explicit
+ * `alphaHash`: those draw through `DepthPass` with alpha-hashed coverage (a stippled shadow whose density follows the
+ * surface alpha), the same rule as the PRD-02 shadow system (`prd02ShadowCasterEligible`).
+ */
 function isTransparentCaster(caster: RenderItem): boolean {
   if (!caster.material) {
     return false;
   }
   const material = getBaseMaterial(caster.material);
-  return material.renderState.blend;
+  if (!material.renderState.blend) return false;
+  return caster.castShadow !== true && material.renderState.alphaHash !== true;
 }
 
 function getBaseMaterial(material: Material | MaterialInstance): Material {
