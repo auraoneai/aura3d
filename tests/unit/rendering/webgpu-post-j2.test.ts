@@ -63,8 +63,9 @@ describe("J2 webgpu post shaders", () => {
   });
 
   it("color-grade options fail closed on bad numbers", () => {
-    expect(normalizeWebGPUColorGradeOptions()).toEqual({ exposure: 0, contrast: 1, saturation: 1 });
+    expect(normalizeWebGPUColorGradeOptions()).toEqual({ exposure: 0, contrast: 1, saturation: 1, vibrance: 0 });
     expect(() => normalizeWebGPUColorGradeOptions({ exposure: Number.NaN })).toThrow(/exposure/);
+    expect(() => normalizeWebGPUColorGradeOptions({ vibrance: 2 })).toThrow(/vibrance/);
     expect(() => normalizeWebGPUColorGradeOptions({ contrast: -1 })).toThrow(/contrast/);
     expect(() => normalizeWebGPUColorGradeOptions({ saturation: Number.POSITIVE_INFINITY })).toThrow(/saturation/);
   });

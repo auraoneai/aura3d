@@ -23,7 +23,6 @@ import { antiAliasStrength, smaaPixels } from "../../../packages/rendering/src/r
 import { fusedLdrPostprocessPixels, fxaaPixels } from "../../../packages/rendering/src/reference/PostProcessPass";
 import { createPostProcessCapabilityReport, PostProcessComposer } from "../../../packages/rendering/src/reference/EffectComposer";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
-import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { legacySmaaSettled } from "../../../packages/rendering/src/webgl2/LegacyPost";
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "../../../packages/rendering/src/post/shaders/smaa.glsl";
 import { SMAA_BLEND_WGSL } from "../../../packages/rendering/src/post/shaders/smaa.wgsl";
@@ -33,6 +32,7 @@ import { FINALIZE_FXAA_FUSED_GLSL } from "../../../packages/rendering/src/post/s
 import { FINALIZE_FXAA_FUSED_WGSL } from "../../../packages/rendering/src/post/shaders/finalize.wgsl";
 import { WEBGPU_SMAA_BLEND_FRAGMENT } from "../../../packages/rendering/src/webgpu/WebGPUPostShaders";
 import { recordingWebGpu, validateGlsl, validateWgsl } from "./helpers/recordingWebGpu";
+import { webgl2Fixture } from "./helpers/webgl2Fixture";
 
 const compat = () => ({ flags: resolveQrFlags({ options: ["post"] }), options: { compat: { post: "3.0" } } });
 const flagOn = () => ({ flags: resolveQrFlags({ options: ["post"] }), options: {} });
@@ -174,64 +174,6 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
     }
   });
 });
-
-/** Native-shaped WebGL2 context recording program sources, float uniforms and draws (no pixels). */
-function webgl2Fixture() {
-  const constants = new Map<string, number>();
-  const value = (name: string): number => {
-    if (!constants.has(name)) constants.set(name, constants.size + 1);
-    return constants.get(name)!;
-  };
-  const state = { currentProgram: null as unknown, framebuffer: null as unknown,
-    shaders: new Map<unknown, string>(), programs: new Map<unknown, string[]>(),
-    draws: [] as { program: string[]; framebuffer: unknown; floats: Map<string, number> }[], floats: new Map<unknown, Map<string, number>>() };
-  let nextId = 0;
-  const gl = new Proxy({ drawingBufferColorSpace: "srgb" } as Record<string, unknown>, {
-    get(target, property) {
-      const name = String(property);
-      if (name === "drawingBufferColorSpace") return "srgb";
-      if (name === "drawingBufferWidth" || name === "drawingBufferHeight") return 8;
-      if (name === "getContextAttributes") return () => ({ alpha: false, premultipliedAlpha: false });
-      if (name === "NO_ERROR") return 0;
-      if (name === "getError") return () => 0;
-      if (name === "getParameter") return (parameter: number) => {
-        if (parameter === value("CURRENT_PROGRAM")) return state.currentProgram;
-        if (parameter === value("FRAMEBUFFER_BINDING") || parameter === value("DRAW_FRAMEBUFFER_BINDING") || parameter === value("READ_FRAMEBUFFER_BINDING")) return state.framebuffer;
-        if (parameter === value("READ_BUFFER") || parameter === value("DRAW_BUFFER0")) return value("COLOR_ATTACHMENT0");
-        return 8;
-      };
-      if (name === "shaderSource") return (shader: unknown, source: string) => { state.shaders.set(shader, source); };
-      if (name === "attachShader") return (program: unknown, shader: unknown) => {
-        state.programs.set(program, [...(state.programs.get(program) ?? []), state.shaders.get(shader) ?? ""]);
-      };
-      if (name === "useProgram") return (program: unknown) => { state.currentProgram = program; };
-      if (name === "bindFramebuffer") return (_t: number, fb: unknown) => { state.framebuffer = fb; };
-      if (name === "checkFramebufferStatus") return () => value("FRAMEBUFFER_COMPLETE");
-      if (name === "getExtension") return (ext: string) => ext === "EXT_color_buffer_float" ? {} : null;
-      if (name === "getShaderParameter") return () => true;
-      if (name === "getProgramParameter") return (_p: unknown, parameter: number) => parameter === value("LINK_STATUS") ? true : 0;
-      if (name === "getUniformBlockIndex") return () => value("INVALID_INDEX");
-      if (name === "getUniformLocation") return (_p: unknown, uniform: string) => uniform;
-      if (name === "uniform1f" || name === "uniform1i") return (uniform: string, scalar: number) => {
-        const m = state.floats.get(state.currentProgram) ?? new Map<string, number>();
-        m.set(uniform, scalar);
-        state.floats.set(state.currentProgram, m);
-      };
-      if (name === "drawArrays") return () => {
-        state.draws.push({ program: state.programs.get(state.currentProgram) ?? [], framebuffer: state.framebuffer,
-          floats: new Map(state.floats.get(state.currentProgram) ?? []) });
-      };
-      if (name === "fenceSync") return () => null;
-      if (name === "isContextLost") return () => false;
-      if (/^[A-Z0-9_]+$/.test(name)) return value(name);
-      if (name.startsWith("create")) return () => ({ id: ++nextId });
-      return Reflect.get(target, property) ?? (() => undefined);
-    }
-  }) as unknown as WebGL2RenderingContext;
-  const canvas = { getContext: () => gl, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement;
-  const device = WebGL2Device.create({ canvas });
-  return { device, state };
-}
 
 describe("WebGL2 legacy present", () => {
   afterEach(() => { vi.restoreAllMocks(); });

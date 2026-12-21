@@ -4814,6 +4814,9 @@ export class WebGL2Device implements RenderDevice {
     for (const [key, program] of post.ldrPostprocessPrograms) {
       record(programs, program, () => { if (post.ldrPostprocessPrograms.get(key) === program) post.ldrPostprocessPrograms.delete(key); });
     }
+    for (const [key, texture] of post.legacyGradeLuts) {
+      record(textures, texture, () => { if (post.legacyGradeLuts.get(key) === texture) post.legacyGradeLuts.delete(key); });
+    }
     const depthProgram = this.host.probe.depthReadbackProgram;
     if (depthProgram) record(programs, depthProgram, () => { if (this.host.probe.depthReadbackProgram === depthProgram) this.host.probe.depthReadbackProgram = null; });
     for (const [key, clearExtra] of [

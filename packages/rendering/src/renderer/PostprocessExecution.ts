@@ -636,6 +636,25 @@ function webgpuNativeLut(pipeline: PostPipelineOptions | undefined, token: PostD
     ...(typeof bag.intensity === "number" ? { intensity: bag.intensity } : {}) };
 }
 
+/**
+ * Per-pass CPU chains: a legacy `color-grade` pass's S10 `linearGrade` runs before the operator, so it moves onto the
+ * chain's `tone-mapping` pass (which the CPU tone kernels apply pre-operator). Without tone mapping it stays on the
+ * grade pass, which applies it first. Chains without a linear grade are returned unchanged (same array).
+ */
+export function cpuLinearGradePasses(passes: readonly RendererPostProcessPassPlan[]): readonly RendererPostProcessPassPlan[] {
+  const grade = passes.find((pass) => pass.name === "color-grade");
+  const linearGrade = (grade?.options as { readonly linearGrade?: unknown } | undefined)?.linearGrade;
+  if (!grade || linearGrade === undefined || !passes.some((pass) => pass.name === "tone-mapping")) return passes;
+  return passes.map((pass) => {
+    if (pass.name === "tone-mapping") return { ...pass, options: { ...(pass.options as object), linearGrade } } as RendererPostProcessPassPlan;
+    if (pass === grade) {
+      const { linearGrade: _moved, ...rest } = pass.options as Record<string, unknown>;
+      return { ...pass, options: rest } as RendererPostProcessPassPlan;
+    }
+    return pass;
+  });
+}
+
 /** WebGL2 v2 S6 never blurs linear depth at or beyond 990 m (`z_mm >= 9.9e5`), the S1 sky sentinel included. */
 const SCENE_DOF_SKY_DEPTH_METERS = 990;
 
@@ -1378,6 +1397,7 @@ export class RendererPostprocessPipeline {
       this.presentUnchanged(current, outputTarget);
       return;
     }
+    passes = cpuLinearGradePasses(passes);
     for (let index = 0; index < passes.length; index += 1) {
       const pass = passes[index]!;
       const nextPass = passes[index + 1];
@@ -1573,6 +1593,7 @@ export class RendererPostprocessPipeline {
       this.presentUnchanged(current, outputTarget);
       return;
     }
+    passes = cpuLinearGradePasses(passes);
     for (let index = 0; index < passes.length; index += 1) {
       const pass = passes[index]!;
       const nextPass = passes[index + 1];

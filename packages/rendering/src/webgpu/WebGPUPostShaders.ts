@@ -227,12 +227,15 @@ export interface WebGPUColorGradeOptions {
   readonly exposure?: number;
   readonly contrast?: number;
   readonly saturation?: number;
+  /** Display-domain vibrance in [-1, 1] (legacy-chain grades; the v2 chain bakes it into its display LUT). */
+  readonly vibrance?: number;
 }
 
 export interface NormalizedWebGPUColorGrade {
   readonly exposure: number;
   readonly contrast: number;
   readonly saturation: number;
+  readonly vibrance: number;
 }
 
 export function normalizeWebGPUColorGradeOptions(options: WebGPUColorGradeOptions = {}): NormalizedWebGPUColorGrade {
@@ -244,7 +247,9 @@ export function normalizeWebGPUColorGradeOptions(options: WebGPUColorGradeOption
   if (!Number.isFinite(exposure)) throw new RangeError("WebGPU color-grade exposure must be finite.");
   if (!Number.isFinite(contrast) || contrast < 0) throw new RangeError("WebGPU color-grade contrast must be finite and >= 0.");
   if (!Number.isFinite(saturation) || saturation < 0) throw new RangeError("WebGPU color-grade saturation must be finite and >= 0.");
-  return { exposure, contrast, saturation };
+  const vibrance = options.vibrance ?? 0;
+  if (!Number.isFinite(vibrance) || vibrance < -1 || vibrance > 1) throw new RangeError("WebGPU color-grade vibrance must be finite and in [-1, 1].");
+  return { exposure, contrast, saturation, vibrance };
 }
 
 export interface WebGPUFxaaOptions {
@@ -276,6 +281,10 @@ export function webgpuColorGradeFragment(): string {
   contrast: f32,
   saturation: f32,
   display_p3: f32,
+  vibrance: f32,
+  _pad0: f32,
+  _pad1: f32,
+  _pad2: f32,
 };
 
 @group(0) @binding(0) var<uniform> u_grade: GradeUniforms;
@@ -296,7 +305,10 @@ fn fs_grade(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     u_grade.display_p3 > 0.5
   );
   let luma = dot(color, luma_weights);
-  color = mix(vec3<f32>(luma), color, u_grade.saturation);
+  // Vibrance (legacy-chain grades): the saturation boost fades with distance from luma, as the WebGL2 present does.
+  let distance_from_luma = min(1.0, abs(color.r - luma) + abs(color.g - luma) + abs(color.b - luma));
+  let saturation = u_grade.saturation + u_grade.vibrance * (1.0 - distance_from_luma);
+  color = mix(vec3<f32>(luma), color, saturation);
   color = (color - vec3<f32>(0.5)) * u_grade.contrast + vec3<f32>(0.5);
   return vec4<f32>(color, 1.0);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { effects, primitives, renderer, scene } from "@aura3d/engine";
 import type { AuraEffectNode } from "../../../packages/engine/src/agent-api/nodes/types";
-import { createRendererDiagnosticReport, legacyChainUnreadGradeFields } from "../../../packages/engine/src/agent-api/rendererDiagnostics";
+import { createRendererDiagnosticReport } from "../../../packages/engine/src/agent-api/rendererDiagnostics";
 
 /** muse3jsparity-PRD A3: new root effect nodes are constructible and honest. */
 describe("root effects A3 nodes", () => {
@@ -73,21 +73,15 @@ describe("root effects A3 nodes", () => {
     expect(warnings).not.toContain("COLOR_GRADE_LEGACY_CHAIN");
   });
 
-  test("a mounted legacy chain names exactly the grade fields it drops", () => {
-    const grade = effects.colorGrade({ exposure: 1.2, contrast: 1.1, shadows: 0.1, highlights: 0.1, lut: "warm-table" }).toJSON() as AuraEffectNode;
-    expect(legacyChainUnreadGradeFields(grade, "v2")).toEqual([]);
-    expect(legacyChainUnreadGradeFields(grade, undefined)).toEqual([]);
-    // compat.post "3.0" still multiplies exposure into tone mapping (postFlagOn), so only the S10/S10b fields drop.
-    expect(legacyChainUnreadGradeFields(grade, "compat-legacy")).toEqual(["shadows", "highlights", "lut"]);
-    expect(legacyChainUnreadGradeFields(grade, "flag-off-legacy")).toEqual(["exposure", "shadows", "highlights", "lut"]);
+  test("no mounted chain drops a grade field (legacy chains run linearGrade/lut on the grade pass)", () => {
     const snapshot = scene().add(primitives.box({ name: "legacy grade subject" })).add(effects.colorGrade({ shadows: 0.2 })).toJSON();
-    const observation = (postChain: "v2" | "compat-legacy") => ({
+    const observation = (postChain: "v2" | "compat-legacy" | "flag-off-legacy") => ({
       mounted: true, backend: "production-runtime" as const, postChain,
       postprocess: { renderPass: true, outputPass: true, bloomPass: false, ambientOcclusionPass: false, contactOcclusionReceiver: false,
         pixelBacked: true, actualPasses: ["tone-mapping", "color-grade"], fallbackPasses: [], executionMode: "unknown" as const }
     });
-    expect(createRendererDiagnosticReport(snapshot, observation("v2")).warnings.join(" ")).not.toContain("COLOR_GRADE_LEGACY_CHAIN");
-    expect(createRendererDiagnosticReport(snapshot, observation("compat-legacy")).warnings.join(" "))
-      .toContain("COLOR_GRADE_LEGACY_CHAIN: color-grade shadows is not read by the compat.post \"3.0\" legacy post chain");
+    for (const chain of ["v2", "compat-legacy", "flag-off-legacy"] as const) {
+      expect(createRendererDiagnosticReport(snapshot, observation(chain)).warnings.join(" ")).not.toContain("COLOR_GRADE_LEGACY_CHAIN");
+    }
   });
 });

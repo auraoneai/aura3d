@@ -22,6 +22,7 @@ import {
   authoredPostContextFor,
   reconstructionForCanvas,
   createRootPostPipeline,
+  legacyChainGradeFields,
   recordSubmittedPostprocess,
   resolvePostStagePrecedence,
   validatePostEffectNode,
@@ -195,6 +196,8 @@ export function createProductionRuntimePostprocess(
     throw new AuraRuntimeError("POST_FIELD_UNSUPPORTED", "Custom tone curves require post v2");
   }
   const postFlagOn = authoredPostContext?.flags.post === true || extendedSsr || customTone || !!(authoredAntiAlias?.exact || authoredAntiAlias?.jittered || authoredAntiAlias?.edgeMode);
+  const legacyPostChain = !(postFlagOn && !authoredPostContext?.compatPost3);
+  const legacyGradeDiagnostics: PostFieldDiagnostic[] = [];
   const resolvedTier = resolvePostQualityTier(authoredPostContext?.qualityTier ?? null, attach?.canvas);
   // `postAuthored` carries the authored/default split: a node whose list lacks
   // `mode` counts as `auto` (the factory's `mode ?? "fxaa"` fill is a default,
@@ -352,9 +355,10 @@ export function createProductionRuntimePostprocess(
     toneMapping: postFlagOn && authoredPostContext?.output?.toneMapping === "none"
       ? false
       : {
+        // The flag-off legacy chain has no `output.exposure`; the grade's exposure still multiplies tone mapping there.
         exposure: postFlagOn
           ? (authoredPostContext?.output?.exposure ?? 1) * (typeof authoredColorGrade?.exposure === "number" ? authoredColorGrade.exposure : 1)
-          : 1,
+          : (typeof authoredColorGrade?.exposure === "number" && Number.isFinite(authoredColorGrade.exposure) && authoredColorGrade.exposure >= 0 ? authoredColorGrade.exposure : 1),
         whitePoint: 1,
         operator: postFlagOn
           ? (toneMappingOperatorFor(authoredPostContext?.output?.toneMapping) ?? "aces")
@@ -365,7 +369,12 @@ export function createProductionRuntimePostprocess(
     ...(authoredColorGrade ? {
       colorGrade: {
         contrast: clampNumber(authoredColorGrade.contrast ?? 1, 0, 3),
-        saturation: clampNumber(authoredColorGrade.saturation ?? 1, 0, 3)
+        saturation: clampNumber(authoredColorGrade.saturation ?? 1, 0, 3),
+        // Legacy chains (`compat.post: "3.0"`, A3D_QR_POST off) have no S10/S10b stages, so the grade pass carries the
+        // rest of the grade: vibrance in the display grade, temperature/tint/lift/gamma/gain/shadows/midtones/highlights
+        // as the resolved S10 linear grade (applied before tone mapping) and the `.cube` LUT (applied after the grade).
+        // The v2 chain reads those from `pipeline.grade` / `pipeline.lut` instead, so its pass stays contrast/saturation.
+        ...(legacyPostChain ? legacyChainGradeFields(authoredColorGrade, legacyGradeDiagnostics) : {})
       }
     } : {}),
     ...(authoredOutline ? {
@@ -447,7 +456,7 @@ export function createProductionRuntimePostprocess(
   // compile so `app.ready()` rejects before the first frame — the error never
   // lands in `diagnostics.errors`. `compat.post === "3.0"` opts out of the v2
   // chain entirely; flag-off warns (`option-ignored`) as before.
-  const fieldDiagnostics: PostFieldDiagnostic[] = [];
+  const fieldDiagnostics: PostFieldDiagnostic[] = [...legacyGradeDiagnostics];
   for (const node of nodes) {
     if (node.kind !== "effect") continue;
     const nodeDiagnostics = validatePostEffectNode(node);

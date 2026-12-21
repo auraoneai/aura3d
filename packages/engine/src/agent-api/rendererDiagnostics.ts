@@ -38,22 +38,6 @@ export const renderer = {
  * console.log(report.rendererMode, report.runtime.mounted, report.postprocess.runtimeStatus); // "production" false "disabled"
  * for (const warning of report.warnings) console.warn(warning);
  */
-/** Grade fields beyond contrast/saturation that only the v2 chain reads. Exposure also reaches tone mapping on compat.post "3.0". */
-const V2_ONLY_GRADE_FIELDS = ["temperature", "tint", "vibrance", "lift", "gamma", "gain", "shadows", "midtones", "highlights", "lut", "lutIntensity"] as const;
-
-/**
- * The authored color-grade fields a mounted legacy post chain drops. Empty for the default v2 chain and for an
- * unmounted scene plan (the plan cannot see `compat.post`; the default chain reads every field).
- */
-export function legacyChainUnreadGradeFields(node: AuraEffectNode, chain: AuraRendererRuntimeObservation["postChain"]): readonly string[] {
-  if (chain !== "compat-legacy" && chain !== "flag-off-legacy") return [];
-  const record = node as unknown as Record<string, unknown>;
-  const fields: string[] = [];
-  if (chain === "flag-off-legacy" && typeof node.exposure === "number" && node.exposure !== 1) fields.push("exposure");
-  for (const field of V2_ONLY_GRADE_FIELDS) if (record[field] !== undefined) fields.push(field);
-  return fields;
-}
-
 export function createRendererDiagnosticReport(
   snapshot: AuraSceneSnapshot,
   runtime?: AuraRendererRuntimeObservation,
@@ -150,14 +134,9 @@ export function createRendererDiagnosticReport(
       ? `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} makes reflection zero on every pixel. Use ${SSR_GATE_START} or less for full fallback strength.`
       : `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} scales every reflection to ${ssrGate.toFixed(2)}. The gate fades from ${SSR_GATE_START} to ${SSR_GATE_END}.`);
   }
-  // The default (A3D_QR_POST, v2) chain consumes every grade field: exposure multiplies the tone-mapping exposure
-  // (compiler/postprocess.ts), temperature/tint/lift/gamma/gain/shadows/midtones/highlights run in the S10 linear grade
-  // (hdrGradeUniforms.ts, WebGL2 v2Stages + WebGPU nativeHdrGrade) and `lut` binds the S10b display LUT (postBridge.ts).
-  // Only a mounted legacy chain (`compat.post: "3.0"`, or A3D_QR_POST off) reads contrast/saturation alone; warn there.
-  const legacyGradeFields = colorGradeNode ? legacyChainUnreadGradeFields(colorGradeNode, runtime?.postChain) : [];
-  if (legacyGradeFields.length > 0) {
-    warnings.push(`COLOR_GRADE_LEGACY_CHAIN: color-grade ${legacyGradeFields.join(", ")} ${legacyGradeFields.length === 1 ? "is" : "are"} not read by the ${runtime?.postChain === "compat-legacy" ? "compat.post \"3.0\"" : "A3D_QR_POST-off"} legacy post chain, which grades contrast/saturation only; remove compat.post "3.0" (or re-enable A3D_QR_POST) to run them`);
-  }
+  // Every colour-grade field renders on every post chain: the v2 chain through S10 / S10b, the legacy chains
+  // (`compat.post: "3.0"`, A3D_QR_POST off) through the `color-grade` pass's `linearGrade` / `lut` (postBridge
+  // `legacyChainGradeFields`), so there is no per-chain grade warning.
   if (postprocessRequested && !runtime?.mounted) warnings.push("renderer diagnostics are a scene plan only; call createAuraApp(...).diagnostics() after the first render for pixel-backed pass status");
   if (postprocessRequested && runtime?.mounted && !runtimePostprocess?.pixelBacked) warnings.push("postprocess was requested but the runtime composer did not initialize a pixel-backed pass");
   if (rendererSelection.mode === "production" && !runtime?.mounted && productionEligibility.eligible) {

@@ -6487,7 +6487,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-color-grade",
         fragment: webgpuColorGradeFragment(),
         entryPoint: "fs_grade",
-        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0]),
+        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0, normalized.vibrance, 0, 0, 0]),
         views: [srcView],
         target: out
       });
@@ -7406,6 +7406,25 @@ export class WebGPUDevice implements RenderDevice {
       track(this.executeWebGPUHdrGrade(current, options.nativeHdrGrade));
       if (diagnosticToken) recordPostStage(exposureFrame ? "S10:hdr-grade:folded-s8" : "S10:hdr-grade", diagnosticToken);
     };
+    // Legacy post chains (`compat.post: "3.0"` / A3D_QR_POST off) carry the S10 linear grade and the `.cube` LUT on the
+    // `color-grade` pass (engine `legacyChainGradeFields`): the grade runs on the linear colour before tone mapping and
+    // the LUT on the graded display colour, the same stages the v2 chain draws from `nativeHdrGrade` / `nativeLut`.
+    const legacyGradePass = options.passes.find(candidate => candidate.name === "color-grade");
+    const hasTonePass = options.passes.some(candidate => candidate.name === "tone-mapping");
+    let legacyLinearGradeRun = false;
+    const runLegacyLinearGrade = (gradeOptions: Readonly<Record<string, unknown>>): void => {
+      const grade = gradeOptions["linearGrade"] as NonNullable<WebGPUNativePostPresentationOptions["nativeHdrGrade"]> | undefined;
+      if (legacyLinearGradeRun || !grade || options.nativeHdrGrade) return;
+      legacyLinearGradeRun = true;
+      track(this.executeWebGPUHdrGrade(current, grade));
+      if (diagnosticToken) recordPostStage("S10:hdr-grade:legacy-chain", diagnosticToken);
+    };
+    const runLegacyGradeLut = (gradeOptions: Readonly<Record<string, unknown>>): void => {
+      const lut = gradeOptions["lut"] as { readonly source?: unknown; readonly data?: LutTexture3D; readonly intensity?: number } | undefined;
+      if (!lut || typeof lut.source !== "string" || !lut.data || options.nativeLut) return;
+      const out = this.executeWebGPUDisplayLut(current, { source: lut.source, data: lut.data, ...(lut.intensity !== undefined ? { intensity: lut.intensity } : {}) }, diagnosticToken, displayP3);
+      if (out) { track(out); if (diagnosticToken) recordPostStage("S10b:display-grade:lut:legacy-chain", diagnosticToken); }
+    };
     let lutRun = false;
     const runLut = (): void => {
       if (lutRun || !options.nativeLut) return;
@@ -7643,7 +7662,13 @@ export class WebGPUDevice implements RenderDevice {
         const pass = options.passes[passIndex]!;
         if (pass.name === "fxaa" || (pass.name as string) === "smaa") { runDofVignette(); runEffects(); }
         if (pass.name === "bloom") track(this.executeNativeWebGPUBloom(current, pass.options, displayP3));
-        else if (pass.name === "color-grade") { track(this.executeWebGPUColorGrade(current, pass.options, displayP3)); runLut(); }
+        else if (pass.name === "color-grade") {
+          // Legacy chain without tone mapping: the pass's S10 linear grade runs first (with tone mapping it ran before it).
+          if (!hasTonePass) runLegacyLinearGrade(pass.options);
+          track(this.executeWebGPUColorGrade(current, pass.options, displayP3));
+          runLut();
+          runLegacyGradeLut(pass.options);
+        }
         else if (pass.name === "outline") {
           const depthInfo = resolveChainLinearDepth();
           track(this.executeWebGPUOutline(current, pass.options as WebGPUOutlineOptions, depthInfo?.view ?? null, depthInfo?.far ?? 1000));
@@ -7664,6 +7689,7 @@ export class WebGPUDevice implements RenderDevice {
           if (!temporal) throw new RenderDeviceError("Native WebGPU TAA requires GPU temporal bindings", "TEMPORAL_NATIVE_REQUIRED");
           track(this.executeWebGPUTaa(current, { ...temporal, ...(typeof pass.options.blend === "number" ? { blend: pass.options.blend } : {}) }));
         } else if (pass.name === "tone-mapping") {
+          if (legacyGradePass) runLegacyLinearGrade(legacyGradePass.options);
           const tone = { ...options.toneMappingDefaults, ...pass.options };
           const curve = tone.customToneCurve === undefined ? undefined : toneCurveUniform(tone.customToneCurve);
           const operator = curve ? "linear" : tone.operator ?? "reinhard";

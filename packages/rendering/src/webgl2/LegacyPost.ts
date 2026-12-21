@@ -233,6 +233,9 @@ export class WebGL2LegacyPostPipeline {
   /** One compiled program per feature variant (see `ldrFragmentSource`). */
   readonly ldrPostprocessPrograms = new Map<string, WebGLProgram>();
 
+  /** Legacy-chain `color-grade` `.cube` LUTs, one RGBA8 TEXTURE_3D per source (LRU 4). */
+  readonly legacyGradeLuts = new Map<string, WebGLTexture>();
+
   motionBlurProgram: WebGLProgram | null = null;
 
   nativeFxaaFinalizeProgram: WebGLProgram | null = null;
@@ -476,6 +479,11 @@ export class WebGL2LegacyPostPipeline {
             bloomOptions.intensity * nativeBloomResponseGain(plan, bloomOptions)
           );
           this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
+    if (gradeLut) {
+      gl.activeTexture(gl.TEXTURE0 + 3);
+      gl.bindTexture(gl.TEXTURE_3D, null);
+      gl.activeTexture(gl.TEXTURE0);
+    }
           ldrSourceHandle = bloomResources.textures[1];
           // `temporarySourceIndex` names the ping-pong slot that HOLDS the
           // current source (every later pass writes the other slot). The
@@ -1009,6 +1017,9 @@ export class WebGL2LegacyPostPipeline {
     const fxaaOptions = fxaaPass?.options ?? {};
     const toneVignette = tonePass ? linearVignetteOption(toneOptions) : undefined;
     const toneOperator = toneMappingOperatorId(stringOption(toneOptions, "operator", "reinhard"), neutralToneCurve(this.host.device));
+    // Legacy-chain grade extras (engine `legacyChainGradeFields`): the S10 linear grade and the `.cube` display LUT.
+    const linearGrade = colorPass ? legacyLinearGradeOf(colorOptions) : undefined;
+    const gradeLut = colorPass ? this.legacyGradeLutTexture(colorOptions) : null;
     const program = this.ensureLdrPostprocessProgram({
       toneMapping: Boolean(tonePass),
       vignette: toneVignette !== undefined,
@@ -1017,7 +1028,9 @@ export class WebGL2LegacyPostPipeline {
       outputSrgb: colorSpaceId(stringOption(toneOptions, "outputColorSpace", "linear")) === 1,
       grade: Boolean(colorPass),
       sharpening: Boolean(colorPass) && numberOption(colorOptions, "sharpening", 0) > 0,
-      fxaa: Boolean(fxaaPass)
+      fxaa: Boolean(fxaaPass),
+      ...(linearGrade ? { linearGrade: true } : {}),
+      ...(gradeLut ? { lut: true } : {})
     });
     this.host.lifecycle.bindOutput(framebuffer, width, height);
     this.host.gl.useProgram(program);
@@ -1043,6 +1056,18 @@ export class WebGL2LegacyPostPipeline {
     if ((loc = this.uniformLocation(program, "u_vibrance")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "vibrance", 0));
     if ((loc = this.uniformLocation(program, "u_vignette")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "vignette", 0));
     if ((loc = this.uniformLocation(program, "u_sharpening")) !== null) gl.uniform1f(loc, numberOption(colorOptions, "sharpening", 0));
+    if (linearGrade) {
+      const rows: ReadonlyArray<readonly [string, readonly [number, number, number]]> = [["u_lgWhiteBalance", linearGrade.whiteBalance], ["u_lgLift", linearGrade.lift],
+        ["u_lgGamma", linearGrade.gamma], ["u_lgGain", linearGrade.gain], ["u_lgShadows", linearGrade.shadows], ["u_lgMidtones", linearGrade.midtones], ["u_lgHighlights", linearGrade.highlights]];
+      for (const [name, value] of rows) if ((loc = this.uniformLocation(program, name)) !== null) gl.uniform3f(loc, value[0], value[1], value[2]);
+    }
+    if (gradeLut) {
+      gl.activeTexture(gl.TEXTURE0 + 3);
+      gl.bindTexture(gl.TEXTURE_3D, gradeLut.texture);
+      gl.bindSampler(3, null);
+      if ((loc = this.uniformLocation(program, "u_gradeLut")) !== null) gl.uniform1i(loc, 3);
+      if ((loc = this.uniformLocation(program, "u_gradeLutBypass")) !== null) gl.uniform1f(loc, 1 - gradeLut.intensity);
+    }
     if ((loc = this.uniformLocation(program, "u_hasFxaa")) !== null) gl.uniform1i(loc, fxaaPass ? 1 : 0);
     if ((loc = this.uniformLocation(program, "u_edgeThreshold")) !== null) gl.uniform1f(loc, numberOption(fxaaOptions, "edgeThreshold", 0.125));
     // `effects.antiAlias({ intensity })` scales the blend toward the neighbour average (1 = unchanged).
@@ -3023,6 +3048,53 @@ ${withUv ? "  v_uv = position;\n" : ""}  gl_Position = vec4(position * 2.0 - 1.0
     return program;
   }
 
+  /**
+   * The legacy `color-grade` pass's `.cube` LUT as an RGBA8 TEXTURE_3D (uploaded once per source, LRU 4), or null when
+   * the pass carries none. The lattice is sampled with the half-texel remap, as the v2 S10b stage does.
+   */
+  legacyGradeLutTexture(options: Readonly<Record<string, unknown>>): { readonly texture: WebGLTexture; readonly intensity: number } | null {
+    const lut = options["lut"] as { readonly source?: unknown; readonly data?: { readonly size?: unknown; readonly data?: unknown }; readonly intensity?: unknown } | undefined;
+    if (!lut || typeof lut.source !== "string" || !lut.data || !Number.isInteger(lut.data.size) || !(lut.data.data instanceof Float32Array)) return null;
+    const gl = this.host.gl;
+    let texture = this.legacyGradeLuts.get(lut.source);
+    if (texture) {
+      this.legacyGradeLuts.delete(lut.source);
+      this.legacyGradeLuts.set(lut.source, texture);
+    } else {
+      const n = lut.data.size as number;
+      const values = lut.data.data;
+      const bytes = new Uint8Array(n * n * n * 4);
+      for (let i = 0; i < bytes.length; i += 1) {
+        const v = values[i] ?? 1;
+        bytes[i] = Math.round(Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)) * 255);
+      }
+      const created = gl.createTexture();
+      if (!created) throw new RenderDeviceError("Legacy grade LUT texture allocation failed", "WEBGL_ALLOCATION_FAILED");
+      gl.activeTexture(gl.TEXTURE0 + 3);
+      gl.bindTexture(gl.TEXTURE_3D, created);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_3D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      texture = created;
+      this.legacyGradeLuts.set(lut.source, texture);
+      while (this.legacyGradeLuts.size > 4) {
+        const [oldest, value] = this.legacyGradeLuts.entries().next().value!;
+        this.legacyGradeLuts.delete(oldest);
+        gl.deleteTexture(value);
+      }
+    }
+    const intensity = typeof lut.intensity === "number" && Number.isFinite(lut.intensity) ? Math.min(1, Math.max(0, lut.intensity)) : 1;
+    return { texture, intensity };
+  }
+
   ensureLdrPostprocessProgram(variant: LdrProgramVariant): WebGLProgram {
     const key = ldrVariantKey(variant);
     const cached = this.ldrPostprocessPrograms.get(key);
@@ -3066,6 +3138,24 @@ function bloomNumberOption(options: Readonly<Record<string, unknown>>, key: stri
     throw new RenderDeviceError(`Bloom ${key} must be a finite number.`, "INVALID_POSTPROCESS_OPTIONS", { key, value });
   }
   return value;
+}
+
+/** The legacy `color-grade` pass's resolved S10 linear grade (`legacyChainGradeFields`), when well-formed. */
+function legacyLinearGradeOf(options: Readonly<Record<string, unknown>>): {
+  readonly whiteBalance: readonly [number, number, number]; readonly lift: readonly [number, number, number]; readonly gamma: readonly [number, number, number];
+  readonly gain: readonly [number, number, number]; readonly shadows: readonly [number, number, number]; readonly midtones: readonly [number, number, number];
+  readonly highlights: readonly [number, number, number];
+} | undefined {
+  const grade = options["linearGrade"] as Record<string, unknown> | undefined;
+  if (!grade || typeof grade !== "object") return undefined;
+  const keys = ["whiteBalance", "lift", "gamma", "gain", "shadows", "midtones", "highlights"] as const;
+  for (const key of keys) {
+    const row = grade[key];
+    if (!Array.isArray(row) || row.length < 3 || row.slice(0, 3).some((v) => typeof v !== "number" || !Number.isFinite(v))) {
+      throw new RenderDeviceError(`Legacy color-grade linearGrade.${key} must be three finite numbers.`, "INVALID_POSTPROCESS_OPTIONS", { key });
+    }
+  }
+  return grade as unknown as ReturnType<typeof legacyLinearGradeOf>;
 }
 
 function colorSpaceId(value: string): number {
