@@ -11230,7 +11230,7 @@ export class WebGPUDevice implements RenderDevice {
         // A lobe texture array (LobeTexturePack.ts): a renderer-owned 2d-array target sampled with the slots' sampler.
         const texture = binding?.texture;
         if (!texture || texture.disposed || texture.dimension !== "2d-array" || !texture.usage.includes("sampled") || !binding?.validate().ok) {
-          throw new RenderDeviceError("Generated PBR lobe texture pack is unavailable", "TEXTURE_BINDING_MISSING", { binding: resource.uniform });
+          throw new RenderDeviceError("Generated PBR lobe texture pack has not been built for this material", "TEXTURE_BINDING_MISSING", { binding: resource.uniform });
         }
         const native = this.getNativeSampledTexture(texture);
         this.resourceInterop.assertUsable(native);

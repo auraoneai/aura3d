@@ -4107,6 +4107,75 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
       "* and transparently falls back to deterministic main-thread execution when Workers are unavailable.",
     ]
   },
+  {
+    file: "packages/engine/src/agent-api/nodes/tsl/litStages.ts",
+    reason: "'placeholder' names the per-slot graph node a lit TSL stage keeps so lighting code can reference authored slots; every slot is compiled into real WGSL/GLSL (materials lane rows 16/17).",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "* (`ShaderGraphExternalStages`). The graph keeps one placeholder node per authored slot so that lighting model",
+      "* Build the graph (placeholder slot nodes plus the uniform resources) and the paired external stage code of a lit",
+      "const placeholder = (type: ShaderGraphValueType): number | boolean | readonly number[] =>",
+      "nodes.push({ id, op: \"constant\", type: slot.type, value: placeholder(slot.type) });",
+    ]
+  },
+  {
+    file: "packages/rendering/src/Renderer.ts",
+    reason: "'deferred' is the native WebGPU deferred drawing path (a shipped feature); the probe admission line returns the reason a probe feature cannot be admitted so the caller reports it, not a silent no-op.",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "if (admission.reason || !admission.ibl) return admission.reason ?? \"the physical probe feature is unavailable\";",
+      "const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward,",
+      "const deferred = deferredInFrame ? this.deferredOpaquePass({ forward,",
+      "const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward,",
+      "const deferred = deferredInFrame ? this.deferredOpaquePass({ forward,",
+    ]
+  },
+  {
+    file: "packages/rendering/src/renderer/NativeDeferredAdmission.ts",
+    reason: "'deferred' names the native deferred drawing path whose admission this module decides.",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "// Iridescence is admitted factor-only: the native deferred path carries film strength, IOR and thickness in a",
+    ]
+  },
+  {
+    file: "packages/rendering/src/renderer/ScalarVolumeFrame.ts",
+    reason: "'deferred' names the native deferred drawing path that draws scalar volumes after its resolve.",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "* The frame's opaque pass is the native WebGPU deferred/meshlet/visibility pass. Volumes are composited after it",
+    ]
+  },
+  {
+    file: "packages/rendering/src/webgpu/DeferredPipeline.ts",
+    reason: "'deferred' is the pipeline's own name (WebGPU deferred G-buffer and resolve, including the iridescence film attachment); the capability error is a typed refusal when the device cannot provide 4 attachments, raised instead of drawing wrong.",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "* above zero makes the deferred path allocate a fourth rgba16float G-buffer attachment (32 bytes per sample in",
+      "this.filmGeometryModule ??= this.device.createShaderModule({ label: \"aura-deferred-film-geometry\", code: deferredGeometryWgsl(true) });",
+      "return { label: depthFormat === \"depth32float\" ? \"aura-deferred-film-geometry\" : \"aura-deferred-shared-depth-film-geometry\", layout: \"auto\", vertex: { module, entryPoint: \"vertexMain\", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module, entryPoint: \"fragmentMain\", targets: [{ format: \"rgba16float\" }, { format: \"rgba16float\" }, { format: \"rgba16float\" }, { format: \"rgba16float\" }] }, primitive: { topology: \"triangle-list\", cullMode: \"back\" }, depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: \"less-equal\" }, multisample: { count: this.sampleCount } };",
+      "const label = kind === \"basic\" ? \"aura-deferred-resolve\" : `aura-deferred-${kind === \"probe\" ? \"probe\" : \"physical\"}${film ? \"-film\" : \"\"}-resolve`;",
+      "throw new RenderDeviceError(\"Iridescent deferred materials require 4 color attachments and 32 bytes per sample\", \"NATIVE_DRAW_CAPABILITY_UNAVAILABLE\", { field: \"iridescence\" });",
+      "filmBuffer = this.device.createBuffer({ label: \"aura-deferred-films\", size: prepared.films.byteLength, usage: BUFFER_STORAGE | BUFFER_COPY_DST });",
+      "/** The probe term of the film. It reads the deferred probe bindings, so only the probe resolve emits it. */",
+      "* source is exactly the three-attachment stage the deferred path always used.",
+      "* @internal Every WGSL module the deferred pipeline can create, keyed by variant, for offline validation. The",
+    ]
+  },
+  {
+    file: "packages/rendering/src/webgpu/VisibilityBufferPipeline.ts",
+    reason: "'deferred' names the native deferred drawing path the visibility buffer shares its resolve with.",
+    expires: EXPIRES,
+    reviewer: "agent (materials lane source pass, 2026-12-21)",
+    markers: [
+      "if (prepared.films) throw new RenderDeviceError(\"Iridescent materials require the deferred or forward renderer\", \"NATIVE_DRAW_CAPABILITY_UNAVAILABLE\", { field: \"iridescence\" });",
+    ]
+  },
 ];
 
 export const runtimeEdgeAllowlistMarkers: readonly string[] = runtimeEdgeAllowlist.flatMap((group) =>
