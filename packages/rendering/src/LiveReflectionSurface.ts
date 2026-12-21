@@ -30,6 +30,7 @@ import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat } from "./VertexFormat";
 import { probeHdrTargetFormat } from "./contracts/output";
 import { liveReflectionSurfaceShader, type LiveReflectionSurfaceShaderVariant } from "./LiveReflectionSurfaceShader";
+import { reflectionCaptureQualityFor, type ReflectionCaptureQuality } from "./quality/reflectionCaptureQuality";
 
 export type LiveReflectionSurfaceKind = "planar-reflector" | "refractor-glass" | "water-refraction";
 
@@ -79,6 +80,11 @@ export interface LiveReflectionSurfaceOptions {
   readonly far?: number;
   /** Extra near-plane push for the mirror clip, against acne at the waterline (default 0). */
   readonly clipBias?: number;
+  /**
+   * Receives a message whenever the quality tier or governor lowers this surface's capture resolution or cadence
+   * (and when it is restored). Default: `console.warn`.
+   */
+  readonly onDiagnostic?: (message: string) => void;
 }
 
 export interface ResolvedLiveReflectionSurfaceOptions {
@@ -106,7 +112,7 @@ export interface ResolvedLiveReflectionSurfaceOptions {
 }
 
 /** The scene a live surface captures: the frame's items (without the surface itself) and its lighting. */
-export type LiveReflectionCaptureSource = Pick<RenderSource, "collectedLights" | "environmentLighting" | "environmentFog" | "frustumCulling"> & {
+export type LiveReflectionCaptureSource = Pick<RenderSource, "collectedLights" | "environmentLighting" | "environmentFog" | "frustumCulling" | "shadow"> & {
   readonly renderItems: readonly RenderItem[];
 };
 
@@ -121,6 +127,10 @@ export interface LiveReflectionSurfaceFrame {
 export interface LiveReflectionSurfaceUpdate {
   readonly item: RenderItem;
   readonly revision: number;
+  /** Whether this frame took new captures (false on frames a lowered cadence skips). */
+  readonly captured: boolean;
+  /** The resolution and cadence the tier and governor allow this frame. */
+  readonly quality: ReflectionCaptureQuality;
   /** Which side of the plane the eye is on (+1 = along the normal). */
   readonly facing: 1 | -1;
 }
@@ -291,8 +301,12 @@ function textureUniform(name: string, texture: RenderTarget["colorTexture"] | un
 export class LiveReflectionSurface {
   readonly options: ResolvedLiveReflectionSurfaceOptions;
   private readonly renderer: Renderer;
-  private readonly mirror: PlanarReflectionCapture | null;
-  private readonly refraction: GlassRefractionCapture | null;
+  private mirror: PlanarReflectionCapture | null = null;
+  private refraction: GlassRefractionCapture | null = null;
+  private captureResolution = 0;
+  private framesSinceCapture = 0;
+  private lastNote: string | undefined;
+  private readonly onDiagnostic: (message: string) => void;
   private readonly geometry: Geometry;
   private material: LiveReflectionSurfaceMaterial | null = null;
   private mirrorTarget: RenderTarget | null = null;
@@ -304,14 +318,28 @@ export class LiveReflectionSurface {
   constructor(renderer: Renderer, options: LiveReflectionSurfaceOptions) {
     this.options = resolveLiveReflectionSurfaceOptions(options);
     this.renderer = renderer;
-    const { kind, resolution, id, clipBias } = this.options;
     this.captureFormat = probeHdrTargetFormat(renderer.device) === "rgba16f" ? "rgba16f" : "rgba8";
+    this.onDiagnostic = options.onDiagnostic ?? ((message) => console.warn(message));
+    this.geometry = createLiveReflectionPaneGeometry();
+  }
+
+  /** (Re)creates the captures at `resolution`; the program is rebuilt to bind the new targets. */
+  private ensureCaptures(resolution: number): void {
+    if (this.captureResolution === resolution && (this.mirror || this.refraction)) return;
+    this.mirror?.dispose();
+    this.refraction?.dispose();
+    this.material?.dispose();
+    this.material = null;
+    this.mirrorTarget = null;
+    this.refractionTarget = null;
+    const { kind, id, clipBias } = this.options;
     const common = { resolution, format: this.captureFormat, sampledDepth: true } as const;
     this.mirror = kind === "refractor-glass" ? null
-      : new PlanarReflectionCapture(renderer.device, this.options.position[1], { ...common, clipBias, label: `${id}-live-mirror` });
+      : new PlanarReflectionCapture(this.renderer.device, this.options.position[1], { ...common, clipBias, label: `${id}-live-mirror` });
     this.refraction = kind === "planar-reflector" ? null
-      : new GlassRefractionCapture(renderer.device, { ...common, absorption: this.options.absorption, label: `${id}-live-refraction` });
-    this.geometry = createLiveReflectionPaneGeometry();
+      : new GlassRefractionCapture(this.renderer.device, { ...common, absorption: this.options.absorption, label: `${id}-live-refraction` });
+    this.captureResolution = resolution;
+    this.framesSinceCapture = Number.POSITIVE_INFINITY;
   }
 
   /** Captures taken so far. */
@@ -333,25 +361,38 @@ export class LiveReflectionSurface {
     const direct = fitLiveReflectionPaneFrustum(eye, frame, this.options.far);
     if (!direct) return undefined;
     const normal = cross(frame.axisU, frame.axisV);
+    const quality = reflectionCaptureQualityFor(this.renderer.device, this.options.resolution);
+    if (quality.note !== this.lastNote) {
+      this.onDiagnostic(quality.note
+        ? `REFLECTION_QUALITY_REDUCED: ${this.options.kind} "${this.options.id}": ${quality.note}.`
+        : `REFLECTION_QUALITY_RESTORED: ${this.options.kind} "${this.options.id}" captures at ${quality.resolution} px every frame.`);
+      this.lastNote = quality.note;
+    }
+    this.ensureCaptures(quality.resolution);
+    this.framesSinceCapture += 1;
+    const captured = this.framesSinceCapture >= quality.interval || !this.material;
+    if (captured) this.framesSinceCapture = 0;
     const source = (): RenderSource => ({
       renderItems: scene.renderItems, cameraPolicy: "require", collectedLights: scene.collectedLights,
-      environmentLighting: scene.environmentLighting, environmentFog: scene.environmentFog, frustumCulling: scene.frustumCulling
+      environmentLighting: scene.environmentLighting, environmentFog: scene.environmentFog, frustumCulling: scene.frustumCulling,
+      ...(scene.shadow !== undefined ? { shadow: scene.shadow } : {})
     });
-    if (this.mirror) {
+    if (captured && this.mirror) {
       const mirrorEye = sub(eye, scale(normal, 2 * dot(sub(eye, frame.centre), normal)));
       const mirrored = fitLiveReflectionPaneFrustum(mirrorEye, frame, this.options.far)!;
       this.mirror.captureTexture((capture) => {
         this.mirrorTarget = capture.renderTarget;
-        this.capture(source(), capture.renderTarget, capture.viewProjectionMatrix, capture.mirror.eye, capture.viewMatrix, capture.oblique.projectionMatrix);
+        this.capture(source(), capture.renderTarget, capture.viewProjectionMatrix, capture.mirror.eye, capture.viewMatrix, capture.oblique.projectionMatrix,
+          mirrored.viewProjection);
       }, eye, sub(eye, scale(normal, direct.facing)), frame.axisV, mirrored.projectionMatrix, { point: frame.centre, normal });
     }
-    if (this.refraction) {
+    if (captured && this.refraction) {
       this.refraction.captureTexture((target) => {
         this.refractionTarget = target;
-        this.capture(source(), target, direct.viewProjection, eye, direct.viewMatrix, direct.projectionMatrix);
+        this.capture(source(), target, direct.viewProjection, eye, direct.viewMatrix, direct.projectionMatrix, direct.viewProjection);
       }, { thickness: this.options.thickness, roughness: this.options.roughness });
     }
-    this.revisionValue += 1;
+    if (captured) this.revisionValue += 1;
     const material = this.ensureMaterial();
     this.writeUniforms(material, frame, direct.facing, direct.near, direct.far, normal);
     const [w, h] = frame.size;
@@ -361,6 +402,8 @@ export class LiveReflectionSurface {
     return {
       facing: direct.facing,
       revision: this.revisionValue,
+      captured,
+      quality,
       item: {
         geometry: this.geometry,
         material,
@@ -383,10 +426,14 @@ export class LiveReflectionSurface {
   }
 
   private capture(source: RenderSource, target: RenderTarget, viewProjection: ArrayLike<number>, eye: Vector3,
-    viewMatrix: ArrayLike<number>, projectionMatrix: ArrayLike<number>): void {
+    viewMatrix: ArrayLike<number>, projectionMatrix: ArrayLike<number>, shadowViewProjection: ArrayLike<number>): void {
+    const cameraPosition: [number, number, number] = [eye[0], eye[1], eye[2]];
     const diagnostics = this.renderer.renderProbeFace(source, 0, target, Array.from(viewProjection), {
-      cameraPosition: [eye[0], eye[1], eye[2]],
-      cameraMatrices: { viewMatrix: Array.from(viewMatrix), projectionMatrix: Array.from(projectionMatrix) }
+      cameraPosition,
+      cameraMatrices: { viewMatrix: Array.from(viewMatrix), projectionMatrix: Array.from(projectionMatrix) },
+      // Shadows exactly like the main view: the frame's sun cascades and local shadows, fitted to this capture.
+      ...(source.shadow !== undefined && source.shadow !== false
+        ? { shadow: { viewProjectionMatrix: Array.from(shadowViewProjection), viewMatrix: Array.from(viewMatrix), cameraPosition } } : {})
     });
     if (diagnostics.lastError) throw new Error(`Live reflection capture for ${this.options.id} failed: ${diagnostics.lastError}`);
   }
@@ -420,7 +467,7 @@ export class LiveReflectionSurface {
   private writeUniforms(material: LiveReflectionSurfaceMaterial, frame: LiveReflectionSurfaceFrame, facing: 1 | -1,
     near: number, far: number, normal: Vector3): void {
     for (const [name, value] of Object.entries(liveReflectionSurfaceUniforms(this.options, {
-      frame, facing, near, far, normal, flipV: this.renderer.device.kind === "webgpu"
+      frame, facing, near, far, normal, flipV: this.renderer.device.kind === "webgpu", resolution: this.captureResolution
     }))) material.setParameter(name, value);
   }
 }
@@ -436,11 +483,13 @@ export function liveReflectionSurfaceUniforms(options: ResolvedLiveReflectionSur
   readonly far: number;
   readonly normal: Vector3;
   readonly flipV: boolean;
+  /** Effective capture resolution after quality scaling (default: the authored resolution). */
+  readonly resolution?: number;
 }): Readonly<Record<string, readonly number[]>> {
   const mode = options.kind === "planar-reflector" ? 0 : options.kind === "refractor-glass" ? 1 : 2;
   const side = mode === 0 ? -state.facing : state.facing;
   const f0 = ((options.ior - 1) / (options.ior + 1)) ** 2;
-  const res = options.resolution;
+  const res = state.resolution ?? options.resolution;
   const values: Record<string, readonly number[]> = {
     u_rsTint: [...options.tint, 1],
     u_rsOptics: [options.distortion, options.roughness, options.absorption, options.thickness],
