@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -381,6 +381,8 @@ describe("Minimal WebGL2 cube startup cost guardrail (0 B regression)", () => {
       const distDir = join(outDir, "dist");
       writeFileSync(entryFile, auraConsumer("cube"), "utf8");
       const builtPublicEntry = join(REPO_ROOT, "dist", "engine", "public", "index.js");
+      // The production-bundle half measures the built package (run `pnpm build` first, as the release host does).
+      expect(existsSync(builtPublicEntry), `Missing built entry ${builtPublicEntry}; run pnpm build first`).toBe(true);
       const built = await viteBuild({
         root: outDir,
         logLevel: "silent",
