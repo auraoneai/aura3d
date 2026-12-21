@@ -346,6 +346,10 @@
       "file": "packages/rendering/src/shaders/engine/index.ts"
     },
     {
+      "name": "@aura3d/rendering/neural-pbr-compression",
+      "file": "packages/rendering/src/materials/NeuralPbrCompression.ts"
+    },
+    {
       "name": "@aura3d/rendering/world",
       "file": "packages/rendering/src/world/index.ts"
     },
