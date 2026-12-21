@@ -1,3 +1,4 @@
+import { areaLightNeedsShapes, packedAreaLightFlags, packedAreaLightUp } from "./lighting/AreaLightShapes";
 import { type CollectedLight } from "./LightCollector";
 import { UniformLayout } from "./UniformLayout";
 
@@ -142,11 +143,20 @@ export class LightUniforms {
       data[offset + 19] = packedLocalShadowSlot(light);
       // up.w is unused by the legacy layout. Keep one light slot for both
       // faces (or both legacy proxy cones), rather than spending two slots.
+      // up.w also carries the area-light shape and texture flags, and an anisotropic area light packs `up` at
+      // length 2 + anisotropy (lighting/AreaLightShapes.ts). A plain light packs exactly as before.
       const up = light.up;
-      data[offset + 20] = up ? up[0] : 0;
-      data[offset + 21] = up ? up[1] : 1;
-      data[offset + 22] = up ? up[2] : 0;
-      data[offset + 23] = light.twoSided === true ? 1 : 0;
+      if (up && areaLightNeedsShapes(light)) {
+        const packedUp = packedAreaLightUp(light);
+        data[offset + 20] = packedUp[0];
+        data[offset + 21] = packedUp[1];
+        data[offset + 22] = packedUp[2];
+      } else {
+        data[offset + 20] = up ? up[0] : 0;
+        data[offset + 21] = up ? up[1] : 1;
+        data[offset + 22] = up ? up[2] : 0;
+      }
+      data[offset + 23] = packedAreaLightFlags(light);
     }
     const selectedEntries = selected.map(selectionEntry);
     const droppedEntries = dropped.map(selectionEntry);
@@ -380,7 +390,8 @@ function stableLightKey(light: CollectedLight): string {
     light.castsShadow ? 1 : 0,
     light.layerMask,
     light.twoSided === true ? 1 : 0,
-    ...(light.sampleBudget !== undefined ? [light.sampleBudget] : [])
+    ...(light.sampleBudget !== undefined ? [light.sampleBudget] : []),
+    ...(areaLightNeedsShapes(light) ? [`area:${light.areaShape ?? "rect"}:${light.anisotropy ?? 0}:${light.areaTexture ? 1 : 0}`] : [])
   ].join("|");
 }
 

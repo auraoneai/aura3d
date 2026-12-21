@@ -1233,6 +1233,18 @@ export interface AuraLightNode extends AuraTransformSpec {
   readonly height?: number;
   /** Rect/softbox emission from both sides; omitted is one-sided. */
   readonly twoSided?: boolean;
+  /**
+   * Rect lights (`lights.area({ shape })`): emitter shape inside the `width` x `height` bounding rectangle. `disc` is
+   * the inscribed ellipse, `sphere` a sphere of radius `width / 2`, `tube` a capsule along `areaRight` of segment
+   * length `width` and radius `height / 2`. Omitted is `rect`.
+   */
+  readonly areaShape?: "rect" | "disc" | "sphere" | "tube";
+  /** Rect lights: the emitter's right axis (the tube axis), world space. Omitted derives it from the direction. */
+  readonly areaRight?: AuraVec3;
+  /** Rect lights: specular anisotropy along `areaRight` in [-0.95, 0.95] (`lights.area({ anisotropic })`). */
+  readonly anisotropy?: number;
+  /** Rect lights: emission texture multiplied into the light's colour over the emitter (`lights.area({ textured })`). */
+  readonly areaTexture?: AuraTextureRef;
   /** Directional/spot target, resolved in world space each frame. Coincident positions use the mount direction. */
   readonly targetHandle?: Pick<import("./types/runtime.js").AuraRuntimeNodeHandle, "id">;
   readonly target?: AuraVec3;

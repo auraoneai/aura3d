@@ -21,6 +21,7 @@ import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { AuraLightData } from "@aura3d/rendering";
 import type { PhotometricProfileTable } from "@aura3d/rendering";
 import { sumProbeSH } from "./probeSH.js";
+import { authoredAreaAnisotropy, authoredAreaBasis, authoredAreaShape, authoredAreaTexture } from "./areaLights.js";
 
 
 export function createProductionRuntimeFallbackLights(flags?: { on(name: string): boolean }): readonly CollectedLight[] {
@@ -148,7 +149,7 @@ export function createProductionRuntimeStudioLightDescriptors(
 }
 
 export function createProductionRuntimeCollectedLight(
-  descriptor: ProductionRuntimeLightDescriptor & { readonly decay?: number; readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> },
+  descriptor: ProductionRuntimeLightDescriptor & AreaLightDescriptorFields & { readonly decay?: number; readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> },
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
@@ -202,6 +203,9 @@ export function createProductionRuntimeCollectedLight(
     range: descriptor.range,
     ...(rect ? { width: descriptor.authoredWidth ?? 1, height: descriptor.authoredHeight ?? 1 } : {}),
     ...(descriptor.twoSided === true ? { twoSided: true } : {}),
+    ...(rect && descriptor.areaShape ? { areaShape: descriptor.areaShape } : {}),
+    ...(rect && descriptor.anisotropy !== undefined ? { anisotropy: descriptor.anisotropy } : {}),
+    ...(rect && descriptor.areaTexture ? { areaTexture: descriptor.areaTexture } : {}),
     spotAngle: descriptor.spotAngle,
     penumbra: descriptor.penumbra,
     ...(descriptor.decay !== undefined ? { decay: descriptor.decay } : {}),
@@ -218,11 +222,32 @@ export function createProductionRuntimeCollectedLight(
  * three-r185 units (PRD-02 §6.3). Ambient/hemisphere are non-punctual and
  * resolve through the environment path, so they return `null`.
  */
-export interface PhysicalLightDescriptor extends ProductionRuntimeLightDescriptor {
+export interface PhysicalLightDescriptor extends ProductionRuntimeLightDescriptor, AreaLightDescriptorFields {
   readonly rectBasis?: ReturnType<typeof rectBasisFromDirection>;
   /** Inverse-power exponent (PRD-02 §6.3); 0 = no falloff (directional/ambient). */
   readonly decay: number;
   readonly shadowOptions?: AuraDirectionalShadowOptions | AuraLocalShadowOptions;
+}
+
+/** `lights.area` extras a rect-area descriptor carries into its collected light (`compiler/areaLights.ts`). */
+export interface AreaLightDescriptorFields {
+  readonly areaShape?: CollectedLight["areaShape"];
+  readonly anisotropy?: number;
+  readonly areaTexture?: CollectedLight["areaTexture"];
+}
+
+/** Shape, anisotropy, emission texture and explicit emitter frame of a `lights.area` rect node (empty for a plain rect). */
+function authoredAreaFields(node: AuraLightNode, direction: AuraVec3): AreaLightDescriptorFields & { readonly rectBasis?: ReturnType<typeof rectBasisFromDirection> } {
+  const areaShape = authoredAreaShape(node);
+  const anisotropy = authoredAreaAnisotropy(node);
+  const areaTexture = authoredAreaTexture(node);
+  const basis = areaShape || anisotropy !== undefined || areaTexture ? authoredAreaBasis(node, authoredRectFrame(node, direction).direction) : undefined;
+  return {
+    ...(areaShape ? { areaShape } : {}),
+    ...(anisotropy !== undefined ? { anisotropy } : {}),
+    ...(areaTexture ? { areaTexture } : {}),
+    ...(basis ? { rectBasis: basis } : {})
+  };
 }
 
 const FOUR_PI = 4 * Math.PI;
@@ -332,7 +357,8 @@ export function physicalLightDescriptor(node: AuraLightNode, name: string): Phys
         authoredLight: node.light,
         authoredWidth: node.width ?? 1,
         authoredHeight: node.height ?? 1,
-        ...(authoredRectTwoSided(node) ? { twoSided: true } : {})
+        ...(authoredRectTwoSided(node) ? { twoSided: true } : {}),
+        ...authoredAreaFields(node, direction)
       };
     }
     default:
@@ -1339,7 +1365,8 @@ export function updateRuntimeLight(
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  const basis = rect ? rectBasisFromDirection(direction, rotation) : undefined;
+  // A `lights.area` node's authored right axis (tube axis, anisotropy axis) survives per-frame re-aiming.
+  const basis = rect ? (rotation ? undefined : authoredAreaBasis(node, direction)) ?? rectBasisFromDirection(direction, rotation) : undefined;
   state.shown = { basis, color, intensity, range, direction, position, spotAngle: primary.spotAngle };
   state.lastVersion = handle.version;
 

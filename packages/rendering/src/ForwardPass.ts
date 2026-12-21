@@ -1,3 +1,4 @@
+import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_UNIFORM, areaLightProgramFeatures, boundAreaLightTexture, resolveAreaLightTextures } from "./lighting/AreaLightShapes";
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
@@ -1435,7 +1436,7 @@ export function forwardShadedLights(
   standalone?: Pick<ForwardShadowMapOptions, "pointLight" | "spotLight">
 ): readonly CollectedLight[] {
   if (!lights) return [];
-  if (!localShadows) return lights;
+  if (!localShadows) return resolveAreaLightTextures(lights);
   let changed = false;
   const shaded = lights.map((light): CollectedLight => {
     if (!light.castsShadow || (light.kind !== "spot" && light.kind !== "point")) return light;
@@ -1450,7 +1451,8 @@ export function forwardShadedLights(
     const out: LocalShadowedLight = { ...light, castsShadow: false, ...(slot === undefined ? {} : { localShadowSlot: slot }) };
     return out;
   });
-  return changed ? shaded : lights;
+  // One area-light emission texture per frame; any other textured area light emits its average colour (warned once).
+  return resolveAreaLightTextures(changed ? shaded : lights);
 }
 
 export interface ForwardShadowCascadeOptions {
@@ -3025,6 +3027,7 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_lightData", packed.data);
     }
     applyClusteredLightingUniforms(this.clusteredLighting, shader, uniforms);
+    if (shader.reflection.uniforms.has(AREA_LIGHT_TEXTURE_UNIFORM)) uniforms.set(AREA_LIGHT_TEXTURE_UNIFORM, areaLightTextureBinding(this.shadedLights()));
     applyEnvironmentLightingUniforms(this.options.environmentLighting, environmentItem, shader, uniforms, { conjunction: e3Conjunction, generated });
     if (shader.reflection.uniforms.has(DIRECT_MULTISCATTER_UNIFORM)) {
       uniforms.set(DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel(device) === "kulla-conty" ? 1 : 0);
@@ -4290,6 +4293,11 @@ export class ForwardPass extends BaseRenderPass {
       const count = this.options.projectedSpotFrame?.cache?.packet.count ?? 1;
       if (count > 1) selectedFeatures["a3d.projectedSpotCount"] = count;
     }
+    // Shaped / textured / anisotropic area lights select the extended rect integral (lighting/AreaLightShapes.ts).
+    // Pass-owned like the light buckets: never a material's choice. Plain rect lights leave the program unchanged.
+    delete selectedFeatures[AREA_LIGHT_SHAPES_FEATURE];
+    delete selectedFeatures[AREA_LIGHT_TEXTURE_FEATURE];
+    if (mf.lighting === "lit" && axes.lights.rect > 0) Object.assign(selectedFeatures, areaLightProgramFeatures(this.shadedLights()));
     delete selectedFeatures[PROGRAM_CLIPPING_FEATURE];
     if (clipping && clipping.groups.length > 0) selectedFeatures[PROGRAM_CLIPPING_FEATURE] = true;
     // The variant follows the active frame convention, never the material.
@@ -5541,6 +5549,22 @@ function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
 
 /** Both packed and clustered light data retain input order for their active
  * paths, so the producer's actual light identity selects exactly one entry. */
+const AREA_LIGHT_TEXTURE_SAMPLER = Sampler.trilinear({ wrap: "clamp" });
+const ABSENT_AREA_LIGHT_TEXTURE = new TextureBinding({ name: AREA_LIGHT_TEXTURE_UNIFORM, required: false });
+const areaLightTextureBindings = new WeakMap<Texture, TextureBinding>();
+
+/** The frame's one textured area light's emission texture (`resolveAreaLightTextures` kept at most one). */
+function areaLightTextureBinding(lights: readonly CollectedLight[]): TextureBinding {
+  const bound = boundAreaLightTexture(lights);
+  if (!bound) return ABSENT_AREA_LIGHT_TEXTURE;
+  let binding = areaLightTextureBindings.get(bound.texture);
+  if (!binding) {
+    binding = new TextureBinding({ name: AREA_LIGHT_TEXTURE_UNIFORM, texture: bound.texture, sampler: AREA_LIGHT_TEXTURE_SAMPLER, required: true, expectedDimension: "2d" });
+    areaLightTextureBindings.set(bound.texture, binding);
+  }
+  return binding;
+}
+
 function contactShadowLightIndex(scope: ContactShadowMaskScope | undefined, item: RenderItem, lights: readonly CollectedLight[]): number {
   if (item.receiveShadow === false) return -1;
   const mask = resolveContactShadowMask(scope);

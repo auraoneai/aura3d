@@ -1,3 +1,4 @@
+import { areaLightNeedsShapes, packedAreaLightFlags, packedAreaLightUp } from "./lighting/AreaLightShapes";
 import { type CollectedLight } from "./LightCollector";
 import { packedLightRightX, packedLocalShadowSlot, packedRectSampleBudget } from "./LightUniforms";
 import { registerClusterBins } from "./webgpu/ClusterBins";
@@ -266,10 +267,12 @@ export function createClusteredForwardLighting(
     scratch[17] = light.right?.[1] ?? 0;
     scratch[18] = light.right?.[2] ?? 0;
     scratch[19] = packedLocalShadowSlot(light);
-    scratch[20] = light.up?.[0] ?? 0;
-    scratch[21] = light.up?.[1] ?? 1;
-    scratch[22] = light.up?.[2] ?? 0;
-    scratch[23] = light.twoSided === true ? 1 : 0;
+    const up = light.up && areaLightNeedsShapes(light) ? packedAreaLightUp(light) : light.up;
+    scratch[20] = up?.[0] ?? 0;
+    scratch[21] = up?.[1] ?? 1;
+    scratch[22] = up?.[2] ?? 0;
+    // Same layout as LightUniforms: up.w carries the area-light shape and texture flags (lighting/AreaLightShapes.ts).
+    scratch[23] = packedAreaLightFlags(light);
     const offset = index * 24;
     for (let component = 0; component < 24; component++) {
       if (scratch[component] === lightPixels[offset + component]) continue;

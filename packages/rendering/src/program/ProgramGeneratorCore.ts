@@ -1,3 +1,4 @@
+import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_SHAPES_GLSL, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_GLSL, areaLightBodyGlsl } from "../lighting/AreaLightShapes";
 import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
@@ -919,7 +920,13 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   // runs inside every light iteration (bucketed AND clustered) with L, radiance,
   // V, N, material and the direct accumulators in scope.
   const direct = lobeDirect.map((s) => indent(indent(s)));
-  const rectBody = (row: (index: number) => string): string[] => [
+  // Shaped / textured / anisotropic area lights replace the plain rect body (lighting/AreaLightShapes.ts).
+  const areaShapes = f.features[AREA_LIGHT_SHAPES_FEATURE] === true;
+  const areaTextured = areaShapes && f.features[AREA_LIGHT_TEXTURE_FEATURE] === true;
+  const rectBody = (row: (index: number) => string): string[] => areaShapes ? areaLightBodyGlsl({
+    row, direct: direct.map((s) => indent(indent(s))), textured: areaTextured, localShadowed,
+    cellSpan: RECT_CELL_SPAN, maxCells: RECT_MAX_CELLS
+  }) : [
     `    if (${row(2)}.w > 2.5) {`,
     `      vec4 a3dRectColor = ${row(0)};`,
     `      vec4 a3dRectPosition = ${row(1)};`,
@@ -937,6 +944,8 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      vec3 rectDelta = a3dRectPosition.xyz - v_worldPosition;",
     "      float rectPlane = dot(rectDelta, a3dRectNormal);",
     "      if (a3dRectUpData.w <= 0.5 && rectPlane >= 0.0) continue;",
+    ...(localShadowed ? ["      float a3dAreaShadow = 1.0;",
+      `      a3dAreaShadow = a3dLocalLightShadow(3.0, ${row(4)}.w, a3dRectPosition.xyz, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`] : []),
     "      vec3 rectRay = reflect(-V, N);",
     "      float rectDen = dot(rectRay, a3dRectNormal);",
     "      float rectT = rectPlane * rectDen > 0.0 ? abs(rectPlane) / max(abs(rectDen), 0.00001) : 0.0;",
@@ -978,7 +987,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "        float a3dRectFacing = dot(a3dRectNormal, -L);",
     "        float a3dRectEmitterCosine = a3dRectUpData.w > 0.5 ? abs(a3dRectFacing) : max(a3dRectFacing, 0.0);",
     "        float a3dRectAttenuation = a3dGetDistanceAttenuation(a3dRectDistance, a3dRectPosition.w, 2.0);",
-    "        vec3 radiance = a3dRectColor.rgb * a3dRectColor.a * a3dRectSampleArea * a3dRectEmitterCosine * a3dRectAttenuation;",
+    `        vec3 radiance = a3dRectColor.rgb * a3dRectColor.a * a3dRectSampleArea * a3dRectEmitterCosine * a3dRectAttenuation${localShadowed ? " * a3dAreaShadow" : ""};`,
     "        a3dDirectLight(L, radiance, V, N, material, directDiffuse, directSpecular);",
     ...direct.map((s) => indent(indent(s))),
     "      }",
@@ -1362,6 +1371,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(f.features[ALPHA_HASH] ? [ALPHA_HASH_GLSL] : []),
     ...(lit && defines.A3D_PHOTOMETRIC_PROFILE ? [PHOTOMETRIC_PROFILE_GLSL] : []),
     ...(lit && defines.A3D_PROJECTED_SPOT ? [projectorDeclarationsGLSL(projectorSuffixes(f.features)), PROJECTED_SPOT_GLSL] : []),
+    ...(lit && f.features[AREA_LIGHT_SHAPES_FEATURE] === true ? [AREA_LIGHT_SHAPES_GLSL, ...(f.features[AREA_LIGHT_TEXTURE_FEATURE] === true ? [AREA_LIGHT_TEXTURE_GLSL] : [])] : []),
     ...(lit ? [defines.LIGHTS_CLUSTERED && defines.A3D_PHOTOMETRIC_PROFILE
       ? LIGHTS_LEGACY_CHUNK_GLSL.replace(/(u_a3dPhotometric(?:Offsets|Meta))\[16\]/g, "$1[64]")
       : LIGHTS_LEGACY_CHUNK_GLSL, INDIRECT_DEFAULT_CHUNK_GLSL] : []),

@@ -86,8 +86,11 @@ export interface AuraAreaLightOptions {
   readonly color?: AuraColor;
   readonly intensity?: number;
   readonly twoSided?: boolean;
+  /** Emission texture (a live `texture.*` handle) multiplied into the emission over the emitter; see `lightsArea`. */
   readonly textured?: AuraTextureRef;
+  /** Anisotropic specular along the light's right axis; see `lightsArea`. */
   readonly anisotropic?: boolean;
+  /** Anisotropy in [-0.95, 0.95] when `anisotropic` (default 0.5); ignored otherwise. */
   readonly anisotropy?: number;
 }
 
@@ -189,8 +192,29 @@ export class AuraAreaLightBuilder extends AuraNodeBuilder<AuraLightNode> {
 }
 
 /**
- * One-line analytic Heitz LTC area light builder (`rect`, `tube`, `disc`, `sphere`,
- * with `twoSided`, `textured`, and `anisotropic` support).
+ * Area light builder (`rect`, `tube`, `disc`, `sphere`, with `twoSided`, `textured` and `anisotropic`).
+ *
+ * Renders as a rect area light node whose shape, emission texture and anisotropy reach the renderer
+ * (`areaShape`, `areaTexture`, `anisotropy`, `areaRight` on the node). The generated forward programs (WebGL2 and
+ * WebGPU) integrate the emitter with the adaptive emitter-surface quadrature, exact GGX at every sample, over the
+ * shape's silhouette from the shading point:
+ * - `rect`: `size = [width, height]`.
+ * - `disc`: `size = [radiusX, radiusY]`, the ellipse in the light plane (one-sided unless `twoSided`).
+ * - `sphere`: `size = [radius, radius]` (the mean is used); integrated as the disc that faces the shading point with
+ *   the sphere's exact solid angle. Always emits toward every point outside it.
+ * - `tube`: `size = [length, radius]`, a capsule along the builder's `right` axis; integrated as the stadium through
+ *   the axis that faces the shading point, with the capsule's apparent width.
+ * - `textured`: a live texture handle (`texture.load` / `texture.data` / `texture.canvas`) multiplied into the
+ *   emission at each sample's emitter uv (top-left origin over the shape's bounding rectangle, `right` = +u,
+ *   `up` = -v), sampled at the mip that matches the quadrature cell (prefiltered, like LTC texture filtering). One
+ *   textured area light per frame is sampled per pixel; others (and textured spheres) emit the texture's average
+ *   colour with a one-time `AREA_LIGHT_TEXTURE_LIMIT` / `AREA_LIGHT_TEXTURE_SHAPE` warning.
+ * - `anisotropic` / `anisotropy` (default 0.5 when `anisotropic`): this light's GGX base specular uses
+ *   `alpha_t = alpha (1 + a)` along `right` projected on the surface and `alpha_b = alpha (1 - a)`, so `a > 0`
+ *   stretches the highlight along `right`. Clearcoat, sheen and iridescence stay isotropic.
+ *
+ * `evaluate()` is the CPU Heitz LTC reference for the same light (the shader integral matches its diffuse form
+ * factor within a few percent; see tests/unit/lighting/area-light-shapes.test.ts).
  */
 export function lightsArea(options: AuraAreaLightOptions): AuraAreaLightBuilder {
   const colorLinear = resolveLinearRgb(options.color, "lights.area({ color })");
@@ -228,9 +252,16 @@ export function lightsArea(options: AuraAreaLightOptions): AuraAreaLightBuilder 
     target,
     color: colorHex,
     intensity: spec.intensity,
-    width: spec.size[0],
-    height: spec.size[1],
+    // Bounding rectangle of the shape in the right/up plane (CollectedLight.areaShape).
+    width: spec.shape === "rect" || spec.shape === "tube" ? spec.size[0]
+      : spec.shape === "disc" ? 2 * spec.size[0] : spec.size[0] + spec.size[1],
+    height: spec.shape === "rect" ? spec.size[1]
+      : spec.shape === "disc" ? 2 * spec.size[1] : spec.shape === "tube" ? 2 * spec.size[1] : spec.size[0] + spec.size[1],
     twoSided: spec.twoSided,
+    ...(spec.shape !== "rect" ? { areaShape: spec.shape } : {}),
+    ...(spec.shape !== "rect" || spec.anisotropic || options.textured !== undefined ? { areaRight: spec.right } : {}),
+    ...(spec.anisotropic && spec.anisotropy !== 0 ? { anisotropy: spec.anisotropy } : {}),
+    ...(options.textured !== undefined ? { areaTexture: options.textured } : {}),
     userData: {
       auraLtcAreaLight: {
         shape: spec.shape,
