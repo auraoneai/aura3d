@@ -25,6 +25,7 @@ import { MAX_LOCAL_SHADOW_LIGHTS, shadowCasterVariantId, type DepthVariantFeatur
 import type { FrameCamera } from "../contracts/frameGraph";
 import type { QrFlags } from "../contracts/core";
 import type { AuraQualityTierSettings } from "../contracts/quality";
+import { webgpuShadowColorFormat } from "./ShadowDepthColorFormat";
 import { shadowFitLegacy } from "./shadowLegacy";
 import { cameraDepthOf, standardViewProjection, fitDirectionalCascades, fitFixedDirectionalShadow, isOversizeShadowCaster, itemWorldBounds, type CascadeFitterCamera, type DirectionalCascadeFit, type FixedDirectionalShadowBox } from "./DirectionalCascadeFitter";
 import { isRegisteredStockPrd10WindDeform } from "../program/StockRegistries";
@@ -746,8 +747,7 @@ export class Prd02ShadowSystem {
     // WebGPU graph receivers sample encoded depth through texture_2d<f32>.
     // The GPU depth attachment is still used for raster depth testing, but is
     // not bound as a float texture or an unsupported comparison sampler.
-    // Half float, not rgba8: the encoded depth in `.r` would otherwise be quantised to 1/255 (acne bands).
-    if (this.device.kind === "webgpu") return { width: size, height: size, label, format: "rgba16f", depth: true };
+    if (this.device.kind === "webgpu") return { width: size, height: size, label, ...webgpuShadowColorFormat(this.device), depth: true };
     return this.device.info.capabilities?.includes("depth-textures")
       ? { width: size, height: size, label, depthOnly: true }
       : { width: size, height: size, label, format: "rgba8", depth: "texture" };

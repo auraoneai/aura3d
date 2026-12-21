@@ -2154,7 +2154,9 @@ export class WebGPUDevice implements RenderDevice {
         // Lets r11f_g11f_b10f be a render-target format where the adapter offers it.
         "rg11b10ufloat-renderable",
         // fp16 WGSL for the FFX / OIDN progressive beauty denoiser (`renderer.pathTrace({ denoise: "oidn" })`).
-        "shader-f16"
+        "shader-f16",
+        // Lets float32 maps (shadow depth, linear depth, DDGI probe atlases) bind to filtering layouts.
+        "float32-filterable"
       ];
       const requestedFeatures = !options.device
         ? [...requiredFeatures, ...optionalFeatures.filter((feature) => Boolean(adapter.features?.has(feature)) && !requiredFeatures.includes(feature))]
@@ -3525,6 +3527,7 @@ export class WebGPUDevice implements RenderDevice {
         // and deferred passes. Multisampled targets still reject `depth: "texture"`.
         ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const, "half-float-blending" as const] : []),
         ...(supportsNativeRenderPipeline ? ["native-render-pipeline" as const] : []),
+        ...(supportsNativeRenderPipeline && device.features?.has("float32-filterable") ? ["float32-filterable-textures" as const] : []),
         ...(weightedBindings ? ["weighted-transparency-bindings" as const] : []),
         ...(hasNativeSampledTextureBinding(device) ? ["native-sampled-textures" as const] : []),
         ...(supportsNativeTextureReadback ? ["native-texture-readback" as const] : []),
@@ -10124,7 +10127,8 @@ export class WebGPUDevice implements RenderDevice {
     const target = request.target ? this.requireRenderTarget(request.target) : null;
     if (target?.disposed) return null;
     const targetFormats = target
-      ? target.depthOnly ? [] : (target.colorTextures ?? [target.colorTexture]).map((texture) => webgpuTextureFormat(texture.format))
+      ? target.depthOnly ? [] : target.colorTextures ? target.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
+        : [target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)]
       : [this.presentationFormat];
     // beginFrame always (re)creates the canvas depth attachment.
     const hasDepthStencil = target ? target.nativeDepthView !== null && target.nativeDepthView !== undefined : Boolean(this.canvasContext && this.device.createTexture);
@@ -11147,7 +11151,7 @@ export class WebGPUDevice implements RenderDevice {
         ? EMPTY_COLOR_FORMATS
         : !omitGuides && this.activeRenderTarget.colorTextures
           ? this.activeRenderTarget.colorTextures.map((texture) => webgpuTextureFormat(texture.format))
-          : [webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
+          : [this.activeRenderTarget.nativeColorFormat ?? webgpuTextureFormat(this.activeRenderTarget.colorTexture.format)]
       : [this.presentationFormat];
     const targetFormat = targetFormats[0]!;
     if (shader.generatedPbr) {

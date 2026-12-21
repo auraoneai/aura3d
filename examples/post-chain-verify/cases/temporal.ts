@@ -62,6 +62,19 @@ const H = 720;
 
 interface Frame { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray }
 
+/** The measured frames stay on the page (oldest first): every case disposes its app, which blanks a WebGPU canvas. */
+function keepOnPage(frame: HTMLCanvasElement): void {
+  let strip = document.getElementById("captures");
+  if (!strip) {
+    strip = document.createElement("div");
+    strip.id = "captures";
+    strip.style.cssText = "position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;align-content:start;background:#000;pointer-events:none";
+    document.body.append(strip);
+  }
+  frame.style.cssText = "width:100%;display:block";
+  strip.append(frame);
+}
+
 async function capture(app: AuraApp): Promise<Frame> {
   const shot = app.screenshotAsync ? await app.screenshotAsync() : app.screenshot();
   const image = new Image();
@@ -71,6 +84,7 @@ async function capture(app: AuraApp): Promise<Frame> {
   canvas.width = image.width; canvas.height = image.height;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(image, 0, 0);
+  keepOnPage(canvas);
   return { width: image.width, height: image.height, data: context.getImageData(0, 0, image.width, image.height).data };
 }
 
@@ -130,6 +144,9 @@ function mount(stage: HTMLElement, backend: TemporalBackend, tier: Tier, builder
     autoStart: false,
     resize: false,
     pixelRatio: 1,
+    // Pinned: a scene that authors a post effect leaves the plain look's neutral curve, so an effect on/off pair would
+    // otherwise also compare two tone curves.
+    output: { toneMapping: "aces" },
     renderer: { backend, allowFallback: false, quality: tier, ...extra }
   } as never);
 }
@@ -417,7 +434,7 @@ const taaMediumCost: TemporalCase = {
     // The mover is in every run (parked off-screen while timing) so the three timed scenes are identical.
     const parked: [number, number, number] = [-30, 1.6, 2];
     const build = (msaa: boolean) => {
-      const builder = stageScene().add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#5b6270", roughness: 0.9 }) }).rotate(-Math.PI / 2, 0, 0));
+      const builder = stageScene().add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#5b6270", roughness: 0.9 }) }));
       const transforms: AuraTransformSpec[] = [];
       for (let i = 0; i < 400; i += 1) transforms.push({ position: [((i % 20) - 10) * 0.6, 0.25, -Math.floor(i / 20) * 0.6], scale: 0.4 });
       builder.add(instances.box({ name: "crowd", transforms, material: material.pbr({ color: "#c08040", roughness: 0.5 }) }));

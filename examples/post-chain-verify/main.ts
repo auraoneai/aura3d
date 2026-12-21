@@ -63,7 +63,7 @@ export function depthStage(): AuraSceneBuilder {
     .camera(camera.perspective({ position: [0, 1.6, 4.5], target: [0, 1, -4], fov: 50, near: 0.1, far: 120 }))
     .add(lights.directional({ name: "key", position: [4, 8, 3], target: [0, 0, 0], intensity: 2.4, shadow: true }))
     .add(lights.ambient({ name: "fill", intensity: 0.3 }))
-    .add(primitives.plane({ name: "floor", size: [40, 40], material: material.pbr({ texture: checker([200, 200, 200], [90, 90, 96]), roughness: 0.8 }) }).rotate(-Math.PI / 2, 0, 0))
+    .add(primitives.plane({ name: "floor", size: [40, 40], material: material.pbr({ texture: checker([200, 200, 200], [90, 90, 96]), roughness: 0.8 }) }))
     .add(primitives.box({ name: "near-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#ef4444" }) }).position(-1, 1, 2))
     .add(primitives.box({ name: "mid-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#22c55e" }) }).position(0.6, 1, -2))
     .add(primitives.box({ name: "far-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#3b82f6" }) }).position(-0.4, 1, -10))
@@ -221,6 +221,8 @@ async function main(): Promise<void> {
   const tier = quality ?? spec.quality;
   const app = createAuraApp(stage, {
     scene: spec.build(),
+    // The contact on/off pair must differ only by the effect: authoring any post effect leaves the plain look's neutral curve.
+    ...(caseId.startsWith("contact-") ? { output: { toneMapping: "aces" as const } } : {}),
     renderer: { backend, allowFallback: false, ...(tier ? { quality: tier } : {}) }
   });
   await app.ready?.();
