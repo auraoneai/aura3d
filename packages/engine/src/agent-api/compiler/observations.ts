@@ -286,7 +286,7 @@ export interface ProductionRuntimeCollectedLightsOptions {
   readonly hemisphereAsEnvironment?: boolean;
   /**
    * GU47 E-B: quality tier whose `shadow.localShadowLights` caps the local shadow casters on the physical path
-   * (low 0, medium 1, high 2, ultra 4). Default: the PRD-02 shadow config's own resolution ("medium" on a coarse
+   * (low 1, medium 1, high 2, ultra 4; over-budget lights warn LOCAL_SHADOW_BUDGET_EXCEEDED). Default: the PRD-02 shadow config's own resolution ("medium" on a coarse
    * pointer, else "high").
    */
   readonly shadowTier?: AuraQualityTier;

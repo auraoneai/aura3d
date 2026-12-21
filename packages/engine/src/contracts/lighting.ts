@@ -228,8 +228,8 @@ export interface AuraLightingDiagnostics {
   /** GU47 E-B: visible authored punctual lights (directional, point, spot, rect/softbox) this app submitted on its last frame. */
   readonly punctualLights: number;
   /**
-   * GU47 E-B: visible local (spot/point) lights holding a shadow caster slot on the last frame, at most the quality
-   * tier's `localShadowLights` (low 0, medium 1, high 2, ultra 4; a scene whose only shadow request is one local light
+   * GU47 E-B: visible local (spot/point/rect) lights holding a shadow caster slot on the last frame, at most `shadows.atlas` maxLocalLights or the quality
+   * tier's `localShadowLights` (low 1 on a 128 px tile, medium 1, high 2, ultra 4; a scene whose only shadow request is one local light
    * keeps that caster on every tier). The sun is not counted. When the PRD-02 shadow pass renders local tiles, each
    * caster also has a `local-<i>` row in `shadows`.
    */
