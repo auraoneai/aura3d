@@ -515,15 +515,9 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
             features["prd02.depthGreenMask"] = selected[feature.id] === "uv1" ? 1 : 0;
             continue;
           }
-          if (feature.id === "prd15.parityPoints") {
-            // Points cut their footprint in the point-quad depth program (or by alpha alone without a raster camera);
-            // a sprite's billboard mask (its only selected bit) multiplies alpha by the mask's green channel.
-            if (primitive === "sprite" && isTextureBinding(item.material.getParameter("u_billboardMask"))) {
-              features["prd02.depthGreenMask"] = 0;
-              features["prd02.depthMaskSource"] = "billboard";
-            }
-            continue;
-          }
+          // Points cut their footprint in the point-quad depth program (or by alpha alone without a raster camera); a
+          // sprite's only selected bit is its billboard mask, reproduced below.
+          if (feature.id === "prd15.parityPoints") continue;
           if (COVERAGE_NEUTRAL_FORWARD_FEATURES.has(feature.id)) continue;
           if (feature.id === ALPHA_TO_COVERAGE_FEATURE && multisample) continue;
           // Alpha-to-coverage is a multisample refinement of the same cutoff: the depth pass can use the plain cutoff (as 4.7.x did).
@@ -533,6 +527,11 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
           }
           throw new DepthAlphaDegrade("Masked depth cannot reproduce a forward alpha feature", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
         }
+      }
+      // A generated sprite multiplies alpha by its billboard mask's green channel (`prd15.parityPoints`, mask bit).
+      if (primitive === "sprite" && isTextureBinding(item.material.getParameter("u_billboardMask"))) {
+        features["prd02.depthGreenMask"] = 0;
+        features["prd02.depthMaskSource"] = "billboard";
       }
       const has = (name: string) => item.geometry.vertexBuffer.format.attributes.some((attribute) => attribute.shaderName === name || `a_${attribute.semantic}` === name);
       const geometryFeatures = featuresForGeometry(materialFeatures, has);
@@ -603,6 +602,22 @@ function setInstanceAlphaFeatures(item: RenderItem, key: ShadowCasterVariantKey,
     features["prd02.depthInstanceAttr"] = 1;
   }
   else delete features["prd02.depthInstanceAttr"];
+}
+
+/**
+ * The light ray of a depth pass, from its view-projection: the world point whose clip position is `(0, 0, c, 0)` is the
+ * projection's centre. A perspective pass (a spot / point tile, a perspective camera) returns that position with w = 1
+ * (rays run from it to each fragment); an orthographic pass (sun cascades) returns the direction its depth grows along,
+ * the light's travel direction, with w = 0.
+ */
+export function depthLightRay(viewProjection: Float32Array | readonly number[]): Float32Array {
+  const inverse = invertMat4(Array.from(viewProjection) as Mat4);
+  const h = [inverse[8]!, inverse[9]!, inverse[10]!, inverse[11]!];
+  if (!h.every(Number.isFinite)) return new Float32Array([0, -1, 0, 0]);
+  const scale = Math.max(Math.abs(h[0]!), Math.abs(h[1]!), Math.abs(h[2]!), 1e-30);
+  if (Math.abs(h[3]!) > 1e-6 * scale) return new Float32Array([h[0]! / h[3]!, h[1]! / h[3]!, h[2]! / h[3]!, 1]);
+  const length = Math.hypot(h[0]!, h[1]!, h[2]!) || 1;
+  return new Float32Array([h[0]! / length, h[1]! / length, h[2]! / length, 0]);
 }
 
 /**
@@ -693,10 +708,10 @@ function legacyDepthAlphaMap(item: RenderItem, base: Material): { readonly uvSet
 /**
  * Uniforms of a masked depth draw: the cutoff and base colour, the member / instance alpha, the green mask (an alpha map,
  * or a sprite's billboard mask bound under the same names), the base-colour map with its offset / scale / rotation, and
- * the UV mapping inputs (`u_baseColorMapping`, `u_baseColorLinear`, and the scene eye `cameraPosition` for environment
- * mapping).
+ * the UV mapping inputs (`u_baseColorMapping`, `u_baseColorLinear`, and for environment mapping the pass light ray
+ * `u_a3dDepthLightRay`, see `depthLightRay`).
  */
-function depthAlphaUniformsForItem(item: RenderItem, key: ShadowCasterVariantKey, cameraPosition?: readonly [number, number, number]): ReadonlyMap<string, UniformValue> {
+function depthAlphaUniformsForItem(item: RenderItem, key: ShadowCasterVariantKey, viewProjection?: Float32Array | readonly number[]): ReadonlyMap<string, UniformValue> {
   const material = item.material;
   const cutoff = key.alphaTest ? material?.getParameter("u_alphaCutoff") : 0;
   if (typeof cutoff !== "number" || !Number.isFinite(cutoff) || (key.alphaTest && cutoff <= 0)) {
@@ -760,13 +775,7 @@ function depthAlphaUniformsForItem(item: RenderItem, key: ShadowCasterVariantKey
     if (mapping !== undefined) {
       uniforms.set("u_baseColorMapping", vector("u_baseColorMapping", [0, 0, 0, 0]));
       uniforms.set("u_baseColorLinear", vector("u_baseColorLinear", [0, 0, 0, 0]));
-      if (mapping === 2 || mapping === 3) {
-        const eye = cameraPosition ?? [0, 0, 1];
-        if (eye.length !== 3 || !eye.every(Number.isFinite)) {
-          throw new RenderDeviceError("Depth pass camera position must be a finite vec3", "DEPTH_CAMERA_CONTRACT", { label: item.label });
-        }
-        uniforms.set("u_cameraPosition", new Float32Array(eye));
-      }
+      if (mapping === 2 || mapping === 3) uniforms.set("u_a3dDepthLightRay", depthLightRay(viewProjection ?? identityMat4()));
     }
   } else {
     // Preserve the legacy no-map sampler packet without sampling it in the shader.
@@ -1518,7 +1527,7 @@ export class DepthPass extends BaseRenderPass {
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: Boolean(source.instanceTransforms),
       batched: false, alphaTest, alphaHash, doubleSided: false, features: {} };
     const selected = depthAlphaVariantForItem(source, key, device, this.multisampleDepth(device));
-    if (selected.alphaTest || selected.alphaHash) depthAlphaUniformsForItem(source, selected, this.options.cameraPosition);
+    if (selected.alphaTest || selected.alphaHash) depthAlphaUniformsForItem(source, selected, this.options.viewProjectionMatrix);
   }
 
   private submittedDraws = 0;
@@ -2088,7 +2097,7 @@ export class DepthPass extends BaseRenderPass {
         uniforms.set("u_depthInstanceColors", attributeMode ? colors : colors.subarray(0, Math.min(PRD02_DEPTH_MAX_INSTANCES * 4, instanceAlphaColors.length - start)));
       }
       if (variant.alphaTest || variant.alphaHash) {
-        for (const [name, value] of depthAlphaUniformsForItem(caster, variant, this.options.cameraPosition)) uniforms.set(name, value);
+        for (const [name, value] of depthAlphaUniformsForItem(caster, variant, this.options.viewProjectionMatrix)) uniforms.set(name, value);
         // A forward draw hook that writes an alpha input (u_baseColor, the cutoff, the map) writes it here too.
         applyForwardDrawHooksToDepth(caster, shader, (name, value) => uniforms.set(name, value));
       }

@@ -361,7 +361,9 @@ uniform float u_baseColorTextureRotation;
 #if A3D_DEPTH_ALPHA_MAPPING
 ${TEXTURE_MAPPING_GLSL}
 #if A3D_DEPTH_ALPHA_ENV
-uniform vec3 u_cameraPosition;
+// The light ray of this pass (DepthPass lightRayFor): w > 0.5 is a light / eye position (local tile, camera depth),
+// otherwise xyz is the direction the light travels (sun cascades).
+uniform vec4 u_a3dDepthLightRay;
 in vec3 v_depthMapWorld;
 #if A3D_DEPTH_ALPHA_ENV_NORMAL
 in vec3 v_depthMapNormal;
@@ -390,15 +392,15 @@ void main() {
 #endif
 #if A3D_DEPTH_ALPHA_MAP
 #if A3D_DEPTH_ALPHA_ENV
-  // Environment-mapped base colour: the forward incident ray from the scene camera, the normal it sees.
-  vec3 a3dDepthIncident = v_depthMapWorld - u_cameraPosition;
+  // Environment-mapped base colour along the light ray (the ray-traced sun shadows use the same convention).
+  vec3 a3dDepthIncident = u_a3dDepthLightRay.w > 0.5 ? v_depthMapWorld - u_a3dDepthLightRay.xyz : u_a3dDepthLightRay.xyz;
 #if A3D_DEPTH_ALPHA_ENV_NORMAL
   vec3 a3dDepthMapNormal = v_depthMapNormal;
 #else
   vec3 a3dDepthMapNormal = cross(dFdx(v_depthMapWorld), dFdy(v_depthMapWorld));
 #endif
-  // The forward normal faces the camera (a back face of a double-sided surface is flipped, and the unlit derivative
-  // normal faces the viewer): orient this one toward the scene camera too, so refraction bends the same way.
+  // Orient the normal against the ray (a back face of a double-sided surface is flipped; the unlit derivative normal's
+  // sign follows the raster), so refraction bends the same way on every face.
   if (dot(a3dDepthMapNormal, a3dDepthIncident) > 0.0) a3dDepthMapNormal = -a3dDepthMapNormal;
   vec2 a3dDepthSourceUv = a3dMappedUv(v_depthUv, a3dDepthIncident, a3dDepthMapNormal);
 #else
@@ -689,7 +691,9 @@ const DEPTH_JOINT1_INPUT = "prd02.depthJoint1Input";
  * Alpha inputs of a masked depth variant. `map` is the base-colour map's UV set (0..3). `mapping` reproduces the forward
  * base-colour UV mapping: 1 = the UV linear transform (`u_baseColorLinear`) alone, 2 = environment (reflection /
  * refraction) mapping with the vertex world normal (lit programs), 3 = environment mapping with the derivative normal
- * (unlit programs); both environment modes apply the linear transform too and read the scene eye (`u_cameraPosition`).
+ * (unlit programs); both environment modes apply the linear transform too. The environment ray is the pass's light ray
+ * (`u_a3dDepthLightRay`): the sun's travel direction for cascades, light-to-fragment for a local tile, eye-to-fragment for a
+ * camera depth pass — the convention the ray-traced sun shadows use for the same mapping.
  */
 interface DepthAlphaOptions {
   readonly mask?: 0 | 1;
@@ -1059,7 +1063,7 @@ export function prd02DepthWgsl(
       { name: "u_baseColorTextureRotation", kind: "float" }
     );
     if (mapping) bindings.push({ name: "u_baseColorMapping", kind: "vec4" }, { name: "u_baseColorLinear", kind: "vec4" });
-    if (mapping >= 2) bindings.push({ name: "u_cameraPosition", kind: "vec3" });
+    if (mapping >= 2) bindings.push({ name: "u_a3dDepthLightRay", kind: "vec4" });
   }
 
   const instanceLocation = effectiveSkin === 8 ? 10 : 8;
@@ -1179,9 +1183,9 @@ ${logarithmic ? "struct FragmentOutput { @location(0) color: vec4<f32>, @builtin
 @fragment fn fs_main(input: DepthInput) -> ${logarithmic ? "FragmentOutput" : "@location(0) vec4<f32>"} {
   ${alpha ? `var depthAlpha = aura.u_baseColor.a;
   ${alphaOptions.vertex ? "depthAlpha *= input.color.a;" : ""}
-  ${alphaOptions.map !== undefined ? `${mapping >= 2 ? `let mapIncident = input.worldPosition - aura.u_cameraPosition;
+  ${alphaOptions.map !== undefined ? `${mapping >= 2 ? `let mapIncident = select(aura.u_a3dDepthLightRay.xyz, input.worldPosition - aura.u_a3dDepthLightRay.xyz, aura.u_a3dDepthLightRay.w > 0.5);
   var mapNormal = ${mapping === 2 ? "input.mapNormal" : "cross(dpdy(input.worldPosition), dpdx(input.worldPosition))"};
-  // The forward normal faces the scene camera; orient this one the same way so refraction bends alike.
+  // Orient the normal against the light ray so refraction bends the same way on every face.
   if (dot(mapNormal, mapIncident) > 0.0) { mapNormal = -mapNormal; }
   let sourceUv = a3dDepthMappedUv(input.uv, mapIncident, mapNormal);` : mapping ? "let sourceUv = a3dDepthMappedUv(input.uv, vec3<f32>(0.0), vec3<f32>(0.0));" : "let sourceUv = input.uv;"}
   let scaledUv = sourceUv * aura.u_baseColorTextureScale;
