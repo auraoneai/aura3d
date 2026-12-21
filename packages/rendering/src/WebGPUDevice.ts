@@ -7638,6 +7638,8 @@ export class WebGPUDevice implements RenderDevice {
           const temporal = pass.options.temporal as WebGPUTemporalInputs | undefined;
           if (!temporal) throw new RenderDeviceError("Native WebGPU TAA requires GPU temporal bindings", "TEMPORAL_NATIVE_REQUIRED");
           track(this.executeWebGPUTaa(current, { ...temporal, ...(typeof pass.options.blend === "number" ? { blend: pass.options.blend } : {}) }));
+          // The legacy-plan TAA pass resolves through the same native kernel; trace it so diagnostics see it ran.
+          if (diagnosticToken) recordPostStage("S5:taa", diagnosticToken);
         } else if (pass.name === "tone-mapping") {
           const tone = { ...options.toneMappingDefaults, ...pass.options };
           const curve = tone.customToneCurve === undefined ? undefined : toneCurveUniform(tone.customToneCurve);

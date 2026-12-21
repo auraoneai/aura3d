@@ -1365,11 +1365,14 @@ function createProductionRuntimeRendererInputOwned(
   const getUnsupportedTemporal = (): RenderItem | undefined => {
     if (unsupportedTemporalChecked) return unsupportedTemporalValue;
     unsupportedTemporalChecked = true;
-    const legacyOnly = !postFlagOn;
+    // Flag on, the renderer owns object motion (ObjectMotionPass): rigid, instanced, skinned, morphed and batched
+    // draws reproject their previous pose, and transparent, line and point draws mark reactive coverage, so every
+    // item is supported. Only the legacy camera-velocity history needs opaque rigid triangles.
+    if (postFlagOn) return undefined;
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i]!;
       const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-      if ((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
+      if (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length ||
         item.geometry.topology !== "triangles" || base?.renderState.blend) {
         unsupportedTemporalValue = item;
         break;

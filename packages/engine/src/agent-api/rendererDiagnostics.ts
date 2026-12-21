@@ -75,8 +75,14 @@ export function createRendererDiagnosticReport(
   const sdfTextRequested = flattened.some((node) => node.kind === "primitive" && node.text3D?.backend === "sdf");
   const fxaaRequested = (antiAliasNode?.mode ?? "fxaa") === "fxaa" && Boolean(antiAliasNode);
   const taaRequested = (antiAliasNode?.mode ?? "fxaa") === "taa";
-  const taaWithheld = taaRequested && Boolean(runtime?.mounted) && !(runtime?.postprocess?.actualPasses ?? []).includes("taa");
-  const motionBlurWithheld = Boolean(motionBlurNode) && Boolean(runtime?.mounted) && !(runtime?.postprocess?.actualPasses ?? []).includes("motion-blur");
+  // Execution, not the plan: `actualPasses` carries `taa` / `motion-blur` when their v2 S5 / S7 stage ran on the last
+  // frame (WebGL2 v2 stages or the native WebGPU chain, read from the stage trace by
+  // createProductionRuntimePostprocessObservation), so these warn only when the stage truly did not run.
+  const temporalStages = runtime?.postprocess?.temporalStages;
+  const taaRan = temporalStages?.taa ?? (runtime?.postprocess?.actualPasses ?? []).includes("taa");
+  const motionBlurRan = temporalStages?.motionBlur ?? (runtime?.postprocess?.actualPasses ?? []).includes("motion-blur");
+  const taaWithheld = taaRequested && Boolean(runtime?.mounted) && !taaRan;
+  const motionBlurWithheld = Boolean(motionBlurNode) && Boolean(runtime?.mounted) && !motionBlurRan;
   const runtimePostprocess = runtime?.postprocess;
   const runtimePasses = runtimePostprocess?.actualPasses ?? [];
   const postprocessRequested = Boolean(bloom) || ambientOcclusion || contactOcclusion
@@ -110,6 +116,9 @@ export function createRendererDiagnosticReport(
   if (!contactOcclusion) warnings.push("scene has no contact shadow or contact-occlusion grounding cue");
   if (bloom && (bloom.intensity ?? 0) > 0.95 && bloom.antiBlowout !== true) warnings.push("bloom is high without anti-blowout safeguards");
   if (motionBlurWithheld) warnings.push("TEMPORAL_INPUTS_UNAVAILABLE: motion-blur has no native submission");
+  if (motionBlurNode && motionBlurRan && temporalStages?.motionBlurVelocity === "camera") {
+    warnings.push("TEMPORAL_OBJECT_MOTION_UNAVAILABLE: motion-blur ran from camera reprojection only; moving objects do not blur");
+  }
   // GU47 E-F: the old "flipbook-sprite / light-beam is recorded but withheld" warnings were stale. Under the
   // default-on A3D_QR_VFX flipbooks draw through the particle pass (built-in, atlas-sprite or texture sheet)
   // and light-beam / lightCone / auroraRibbon through the prd07.beams pass; with the flag off the effect
