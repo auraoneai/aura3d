@@ -905,6 +905,7 @@ export class GpuAvbdSolver {
   private gpuDevice: WebGpuComputeDeviceLike | null = null;
   private gpu: GpuAvbdResources | null = null;
   private _gpuFallbackReason: string | undefined = undefined;
+  private _gpuReadbacksLanded = 0;
   /** Bumped on every CPU-side state change; readbacks scheduled under an older value are dropped. */
   private gpuGeneration = 0;
   /** CPU bodies/welds must be uploaded before the next GPU dispatch. */
@@ -1006,6 +1007,15 @@ export class GpuAvbdSolver {
    * initialisation/encode/submit exception, a validation error, a failed readback, or device
    * loss. `undefined` while the GPU path is live, and after a successful `attachWebGpuDevice`.
    */
+  /**
+   * Number of GPU readbacks that have landed in `bodies[]` / `welds[]` since construction. Callers that edit body state
+   * from the CPU (collision projection) should do so once per landed readback and then call `markCpuStateDirty()`;
+   * editing every frame while a readback is in flight would discard every readback.
+   */
+  get gpuReadbacksLanded(): number {
+    return this._gpuReadbacksLanded;
+  }
+
   get gpuFallbackReason(): string | undefined {
     return this._gpuFallbackReason;
   }
@@ -2225,6 +2235,7 @@ export class GpuAvbdSolver {
   }
 
   private unpackGpuReadback(bodyData: Float32Array, weldData: Float32Array, step: number, time: number): void {
+    this._gpuReadbacksLanded += 1;
     const n = Math.min(this.bodies.length, Math.floor(bodyData.length / GPU_AVBD_BODY_FLOATS));
     for (let i = 0; i < n; i++) {
       const b = this.bodies[i]!;

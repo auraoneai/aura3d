@@ -53,6 +53,17 @@ import {
 } from "../RootGeometry.js";
 import { auraColorToHex, parseAuraColorLinear } from "../color.js";
 import { AuraNodeBuilder, toSceneNode } from "../nodes/builder.js";
+import {
+  MeshSimDriver,
+  attachSimDriver,
+  collidePointSet,
+  defaultSimRuntimeId,
+  type AuraSimColliderWorld,
+  type AuraSimCollisionStats,
+  type AuraSimDriveOptions,
+  type MeshFrame,
+  type SimTransform
+} from "../physics/simDrivers.js";
 import { group } from "../nodes/groups.js";
 import { primitive } from "../nodes/primitives.js";
 import type {
@@ -710,7 +721,7 @@ export function worldSdfVolume(options: WorldSdfVolumeOptions): AuraSdfVolumeNod
 /* 5. physicsRope                                                            */
 /* ========================================================================= */
 
-export interface PhysicsRopeOptions {
+export interface PhysicsRopeOptions extends AuraSimDriveOptions {
   readonly from: AuraVec3;
   readonly to: AuraVec3;
   readonly segments?: number;
@@ -731,38 +742,99 @@ export interface PhysicsRopeOptions {
   readonly name?: string;
 }
 
-export class AuraRopeNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode> {
-  readonly rope: XpbdRopeSystem;
-  private tubeGeometry: XpbdRopeTubeGeometry;
+/**
+ * Drives an XPBD rope into its tube node: each frame the Bishop-frame tube is rebuilt from the node positions and
+ * written with `updateAttribute` (same vertex count) or `setGeometry` (a segment snapped, so the tube splits).
+ */
+class RopeSimDriver extends MeshSimDriver<XpbdRopeStepStats> {
+  readonly kind = "physics.rope";
+  private tube: XpbdRopeTubeGeometry;
+  private indices: Uint32Array;
+  private brokenKey: number;
 
-  constructor(node: AuraPrimitiveNode, rope: XpbdRopeSystem, initialTube: XpbdRopeTubeGeometry) {
-    super(node);
-    this.rope = rope;
-    this.tubeGeometry = initialTube;
+  constructor(readonly rope: XpbdRopeSystem, initialTube: XpbdRopeTubeGeometry, options: AuraSimDriveOptions | undefined) {
+    super(options, 0.05);
+    this.tube = initialTube;
+    this.indices = initialTube.indices;
+    this.brokenKey = rope.segments - rope.intactSegmentCount;
+    this.seedPublished(this.meshFrame());
   }
 
+  get currentTube(): XpbdRopeTubeGeometry { return this.tube; }
+
+  protected advance(dt: number): XpbdRopeStepStats {
+    return this.rope.step(dt);
+  }
+
+  protected collide(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): AuraSimCollisionStats {
+    const rope = this.rope;
+    return collidePointSet({ positions: rope.positions, velocities: rope.velocities, inverseMass: rope.invMasses, count: rope.nodeCount, radius: rope.radius }, world, transform, this.coupling, dt);
+  }
+
+  /** Rebuild the tube from the current node positions (called once per step and before publishing). */
+  rebuildTube(): XpbdRopeTubeGeometry {
+    this.tube = this.rope.buildTubeGeometry();
+    const broken = this.rope.segments - this.rope.intactSegmentCount;
+    // Same partition of intact segments ⇒ identical index contents: keep one index array so the publish stays an
+    // attribute update. A new break changes the vertex count and is published with setGeometry.
+    if (broken !== this.brokenKey || this.tube.indices.length !== this.indices.length) {
+      this.indices = this.tube.indices;
+      this.brokenKey = broken;
+    }
+    return this.tube;
+  }
+
+  protected meshFrame(): MeshFrame {
+    return { positions: this.tube.positions, normals: this.tube.normals, uvs: this.tube.uvs, indices: this.indices };
+  }
+
+  protected override publish(handle: Parameters<MeshSimDriver<XpbdRopeStepStats>["frame"]>[0]["handle"]): void {
+    this.rebuildTube();
+    super.publish(handle);
+  }
+}
+
+export class AuraRopeNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode> {
+  readonly rope: XpbdRopeSystem;
+  /** @internal App-loop driver. */
+  readonly driver: RopeSimDriver;
+
+  constructor(node: AuraPrimitiveNode, rope: XpbdRopeSystem, driver: RopeSimDriver) {
+    super(node);
+    this.rope = rope;
+    this.driver = driver;
+  }
+
+  /** The tube mesh for the latest rope state (rebuilt after every `step`). */
   get currentTubeGeometry(): XpbdRopeTubeGeometry {
-    return this.tubeGeometry;
+    return this.driver.currentTube;
   }
 
   get breakEvents(): readonly XpbdRopeBreakEvent[] {
     return this.rope.breakEvents;
   }
 
+  /** Advance the rope now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): XpbdRopeStepStats {
-    const stats = this.rope.step(dt);
-    this.tubeGeometry = this.rope.buildTubeGeometry();
+    const stats = this.driver.manualStep(dt);
+    this.driver.rebuildTube();
     return stats;
   }
 
   setPinPosition(nodeIndex: number, position: AuraVec3): void {
     this.rope.setPinPosition(nodeIndex, position);
+    this.driver.markDirty();
   }
 }
 
 /**
  * 1-line builder for framerate-independent XPBD ropes, cables, chains, hoses, and vines
  * with distance + bending compliance, `breakForce` snapping, and twist-free Bishop-frame skinning.
+ *
+ * Mounted in `createAuraApp`, the rope steps every frame (`autoStep`) and its tube is re-skinned and streamed into the
+ * node (`updateAttribute`, or `setGeometry` when a segment snaps). Rope nodes collide with every non-sensor collider of
+ * the app's physics world (`coupling`); `coupling.twoWay` lets a swinging rope push dynamic bodies. `from` / `to` are
+ * world positions (the node has no transform of its own).
  */
 export function physicsRope(options: PhysicsRopeOptions): AuraRopeNodeBuilder {
   const rope = new XpbdRopeSystem({
@@ -802,12 +874,14 @@ export function physicsRope(options: PhysicsRopeOptions): AuraRopeNodeBuilder {
     metallic: preset.metallic
   };
 
-  const node = primitive("custom", {
+  const driver = new RopeSimDriver(rope, tube, options);
+  const node = attachSimDriver(primitive("custom", {
     name: options.name ?? `xpbd-rope-${rope.style}`,
     geometry: geo,
     material,
     castShadow: true,
     receiveShadow: true,
+    frustumCulled: false,
     userData: {
       auraPhysics: "xpbd-rope",
       style: rope.style,
@@ -815,9 +889,9 @@ export function physicsRope(options: PhysicsRopeOptions): AuraRopeNodeBuilder {
       compliance: rope.compliance,
       breakForce: rope.breakForce
     }
-  }).toJSON();
+  }).runtime({ id: defaultSimRuntimeId("rope") }).toJSON(), driver);
 
-  return new AuraRopeNodeBuilder(node, rope, tube);
+  return new AuraRopeNodeBuilder(node, rope, driver);
 }
 
 /* ========================================================================= */

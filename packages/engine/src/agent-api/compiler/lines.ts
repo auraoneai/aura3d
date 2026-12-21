@@ -765,6 +765,7 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       pointSize: n.size ?? 1,
       sizeAttenuation: n.sizeAttenuation !== false,
       pointMaxScreen: n.maxScreen,
+      ...(n.round === true ? { roundPoints: true } : {}),
       alphaTest: n.alphaTest ?? graph?.graph.alphaTest,
       vertexColors: hasColors,
       renderState: graph

@@ -1949,6 +1949,60 @@ export function createAuraAppWithPhysicsWorldAccess(
   const runtimeFixedDt = 1 / 60;
   let runtimeAlpha = 0;
   const ownedInputControllers = new Set<ReturnType<typeof createGameInput>>();
+  /*
+   * Audit row 12: physics-FX builders (`physics.particleFluids`, `physics.rope`, `effects.cloth`, ...) attach a
+   * simulation driver to their node under a global symbol. The core only reads that symbol, so no solver code is on
+   * the boot path. Drivers run after the frame callbacks: a builder `step(dt)` made in `onFrame` replaces the
+   * automatic step for that frame.
+   */
+  type SimDriverEntry = { readonly id: string; readonly driver: { frame(context: object): void } };
+  const SIM_DRIVER_KEY = Symbol.for("aura3d.physicsFx.simDriver");
+  let simDriverCache: { readonly scene: unknown; readonly version: number; readonly entries: readonly SimDriverEntry[] } | undefined;
+  const reportedSimWarnings = new Set<string>();
+  const collectSimDrivers = (): readonly SimDriverEntry[] => {
+    // Re-walk only when the authored scene or the registry topology changed.
+    const version = runtimeNodes.version;
+    if (simDriverCache && simDriverCache.scene === snapshot && simDriverCache.version === version) return simDriverCache.entries;
+    const scene = runtimeNodes.sceneWithRuntimeAdditions() ?? snapshot;
+    const entries: SimDriverEntry[] = [];
+    const seen = new Set<unknown>();
+    const visit = (node: AuraSceneNode): void => {
+      const driver = (node as unknown as Record<symbol, unknown>)[SIM_DRIVER_KEY] as SimDriverEntry["driver"] | undefined;
+      const id = "runtime" in node ? node.runtime?.id : undefined;
+      if (driver && typeof driver.frame === "function" && id && !seen.has(driver)) { seen.add(driver); entries.push({ id, driver }); }
+      if (node.kind === "group") for (const child of node.children) visit(child);
+    };
+    for (const node of scene.nodes) visit(node);
+    simDriverCache = { scene: snapshot, version, entries };
+    return entries;
+  };
+  const runSimDrivers = (dt: number): void => {
+    const entries = collectSimDrivers();
+    if (entries.length === 0) return;
+    const world = appPhysicsWorldInstance;
+    const backend = diagnosticsState.backend;
+    const device = (productionController?.auraRenderer as { readonly device?: { readonly nativeGpuDevice?: unknown } } | undefined)?.device?.nativeGpuDevice;
+    for (const { id, driver } of entries) {
+      if (disposed) return;
+      const handle = runtimeNodes.get(id);
+      if (!handle) continue;
+      try {
+        driver.frame({
+          dt, handle, nodes: runtimeNodes, world, backend, gpuDevice: backend === "webgpu" ? device : undefined,
+          warn: (code: string, message: string) => {
+            const text = `${code}: ${message}`;
+            if (reportedSimWarnings.has(text)) return;
+            reportedSimWarnings.add(text);
+            diagnosticsState.warnings.push(text);
+            if (typeof console !== "undefined") console.warn(`[aura3d] ${text}`);
+          }
+        });
+      } catch (error) {
+        const text = `PHYSICS_FX_STEP_FAILED: ${id}: ${frameCallbackErrorText(error)}`;
+        if (!reportedSimWarnings.has(text)) { reportedSimWarnings.add(text); diagnosticsState.errors.push(text); }
+      }
+    }
+  };
   const runRuntimeFrame = (dt: number, source: AuraFrameInfo["source"]) => {
     if (disposed) return;
     runtimeFrame += 1;
@@ -1984,6 +2038,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         }
       }
     }
+    if (!disposed) runSimDrivers(dt);
   };
   const shouldUseProductionRendererForScene = (candidate: AuraSceneSnapshot) =>
     Boolean(canvas && hasRootRenderableContent(canvas, declaresWebGLContent(candidate.nodes), runtimeOwner) && typeof window !== "undefined");
@@ -2413,7 +2468,7 @@ export function createAuraAppWithPhysicsWorldAccess(
          * `appPhysicsWorld()` here would instantiate the solver on the first render of every scene
          * and defeat the whole point.
          */
-        () => frameCallbacks.size > 0 || (appPhysicsWorldInstance?.bodies().length ?? 0) > 0,
+        () => frameCallbacks.size > 0 || (appPhysicsWorldInstance?.bodies().length ?? 0) > 0 || collectSimDrivers().length > 0,
         // Paused frames render at the app's own simulated clock, so a held frame really is held.
         () => runtimeTime * 1000,
         // T0-28: flags resolve once per app; every (re-)mount's renderer gets these.
