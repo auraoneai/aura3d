@@ -357,3 +357,14 @@ describe("transitions, beat punch, captions", () => {
     expect(typewriterCharsAt(words, 2)).toBe("Why cities build up".length);
   });
 });
+
+describe("karaoke caption spacing", () => {
+  it("reserves half the pop growth on each side and none when idle", async () => {
+    const { popGrowthPx } = await import("../editorial/src/components/captions/caption-logic");
+    expect(popGrowthPx("Moon", 52, 0)).toBe(0);
+    const g = popGrowthPx("Moon", 52, 0.12);
+    // scaled word grows by 4 * 52 * 0.62 * 0.12 ≈ 15.5 px → ~7.7 px per side
+    expect(g).toBeCloseTo((4 * 52 * 0.62 * 0.12) / 2, 6);
+    expect(popGrowthPx("crystal,", 52, 0.12)).toBeGreaterThan(g);
+  });
+});

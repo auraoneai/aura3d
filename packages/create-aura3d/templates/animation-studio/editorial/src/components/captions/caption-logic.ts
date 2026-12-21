@@ -44,3 +44,12 @@ export function typewriterCharsAt(words: readonly TimedWord[], currentSec: numbe
   }
   return chars;
 }
+
+/**
+ * Half the extra width a word gains from a `scale(1 + extraScale)` pop, using a 0.62 em average
+ * advance for heavy display faces. Used as side margin so popped words keep their spacing.
+ */
+export function popGrowthPx(word: string, fontPx: number, extraScale: number): number {
+  if (!(extraScale > 0)) return 0;
+  return (word.length * fontPx * 0.62 * extraScale) / 2;
+}

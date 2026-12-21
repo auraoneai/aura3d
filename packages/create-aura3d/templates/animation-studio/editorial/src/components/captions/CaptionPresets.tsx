@@ -3,7 +3,7 @@ import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { COLORS, FONT_TOKENS, resolveFonts, secToFrame, windowEnvelope, type EditorialPalette, type ResolvedFonts } from "../../design-tokens";
 import type { CaptionPresetId, PlateDialogueEntry } from "../../types";
 import { WordHighlightCaptions, resolveDialogueWordTokens } from "../KineticOverlays";
-import { captionPageFor, typewriterCharsAt } from "./caption-logic";
+import { captionPageFor, typewriterCharsAt, popGrowthPx } from "./caption-logic";
 
 export interface CaptionLayerProps {
   readonly dialogue: readonly PlateDialogueEntry[];
@@ -181,11 +181,15 @@ export const CaptionLayer: React.FC<CaptionLayerProps> = ({
               const pop = active
                 ? spring({ frame: Math.max(0, frame - secToFrame(w.startTime, fps)), fps, config: { damping: 14, stiffness: 320 } })
                 : 0;
+              // The scale pop widens the word; reserve that growth as side margin so the popped
+              // word never eats the gap to its neighbours (rendered as "theMoon" before).
+              const growPx = popGrowthPx(w.word, size, 0.12 * pop);
               return (
                 <span
                   key={`${cf.entry.id}-${idx}`}
                   style={{
                     display: "inline-block",
+                    margin: `0 ${growPx.toFixed(2)}px`,
                     fontFamily: fonts.display,
                     fontSize: size,
                     fontWeight: 900,
