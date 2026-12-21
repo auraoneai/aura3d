@@ -19,7 +19,7 @@ export interface LocalTRS {
 }
 
 /** The constraint kinds that map to baked node motion. */
-export type FBXConstraintKind = "aim" | "parent" | "position" | "rotation" | "scale";
+export type FBXConstraintKind = "aim" | "parent" | "position" | "rotation" | "scale" | "ik";
 
 export interface FBXConstraintSource {
   readonly id: string;
@@ -53,6 +53,24 @@ export interface FBXConstraintSpec {
   /** The document's scene up axis in FBX space, used by world-up type 0. */
   readonly sceneUp?: Vec3;
   readonly worldUpObject?: string;
+  /** Single-chain IK: the solved joints and solver settings. The effector is `sources[0]`. */
+  readonly ik?: FBXIKChain;
+}
+
+/**
+ * FbxConstraintSingleChainIK. `chain` lists the joints from the first joint down to the end joint; every joint
+ * but the end joint is rotated so the end joint reaches the effector. The rotate-plane solver ("rp") keeps the
+ * chain in the plane through the root, the effector and the pole vector, then turns it by `twist` degrees about
+ * the root-to-effector axis; the single-chain solver ("sc") keeps the plane of the current pose.
+ */
+export interface FBXIKChain {
+  readonly chain: readonly string[];
+  readonly solver: "rp" | "sc";
+  /** World-space pole direction from the first joint when there is no pole object. */
+  readonly poleVector: Vec3;
+  /** Pole object: the pole direction is from the first joint to this node. */
+  readonly poleObject?: string;
+  readonly twist: number;
 }
 
 export const IDENTITY_MATRIX: readonly number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -177,6 +195,28 @@ function rotationBetween(from: Vec3, to: Vec3): Quat {
   return normalizeQuat([c[0], c[1], c[2], 1 + d]);
 }
 
+/** FBX eEulerXYZ angles (radians) of a quaternion, R = Rz * Ry * Rx. */
+export function eulerXYZ(q: Quat): Vec3 {
+  const [x, y, z, w] = q;
+  const sy = Math.max(-1, Math.min(1, 2 * (w * y - x * z)));
+  return [Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), Math.asin(sy), Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))];
+}
+export function quaternionXYZ(e: Vec3): Quat {
+  const h = e.map(v => v / 2), [cx, cy, cz] = h.map(Math.cos) as Vec3, [sx, sy, sz] = h.map(Math.sin) as Vec3;
+  return [sx * cy * cz - cx * sy * sz, cx * sy * cz + sx * cy * sz, cx * cy * sz - sx * sy * cz, cx * cy * cz + sx * sy * sz];
+}
+
+function axisAngle(axis: Vec3, angle: number): Quat {
+  const s = Math.sin(angle / 2); return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
+}
+/** Shortest rotation taking unit `from` to unit `to`. */
+function shortestArc(from: Vec3, to: Vec3): Quat { return rotationBetween(from, to); }
+/** Rotation about unit `axis` that takes the perpendicular unit `from` to the perpendicular unit `to`. */
+function rotationAbout(axis: Vec3, from: Vec3, to: Vec3): Quat {
+  const angle = Math.atan2(dot(axis, cross(from, to)), dot(from, to));
+  return axisAngle(axis, angle);
+}
+
 /** Rotation that maps local `aim` onto world `direction` and local `up` toward world `upHint`. */
 export function aimRotation(aim: Vec3, up: Vec3, direction: Vec3, upHint: Vec3 | undefined): Quat {
   const a = normalizeVec(aim) ?? [1, 0, 0];
@@ -245,6 +285,15 @@ export function createPoseEvaluator(
     const spec = constraints.get(id);
     const base = baseLocal(id, time);
     if (!spec) return store(localCache, k, base);
+    if (spec.ik) {
+      if (active.has(spec.id)) throw new Error(`FBX_CONSTRAINT_CYCLE: constraint ${spec.name} depends on its own result`);
+      active.add(spec.id);
+      try {
+        const solved = solveChain(spec, time);
+        for (const [joint, pose] of solved) store(localCache, key(joint, time), pose);
+        return solved.get(id) ?? store(localCache, k, base);
+      } finally { active.delete(spec.id); }
+    }
     if (active.has(id)) throw new Error(`FBX_CONSTRAINT_CYCLE: constraint ${spec.name} depends on its own result`);
     active.add(id);
     try {
@@ -309,7 +358,12 @@ export function createPoseEvaluator(
       rotation = toLocalRotation(multiplyQuaternion(q, spec.offsetRotation));
     }
     if ((spec.kind === "rotation" || spec.kind === "parent" || spec.kind === "aim") && !spec.affectRotation.every(Boolean)) {
-      rotation = spec.affectRotation.some(Boolean) ? rotation : base.rotation;
+      // Per-axis masks act on the FBX XYZ Euler angles of the local rotation, as in the FBX SDK.
+      if (!spec.affectRotation.some(Boolean)) rotation = base.rotation;
+      else {
+        const solved = eulerXYZ(rotation), kept = eulerXYZ(base.rotation);
+        rotation = quaternionXYZ(solved.map((v, i) => (spec.affectRotation[i] ? v : kept[i]!)) as Vec3);
+      }
     }
     const w = Math.min(1, spec.weight);
     if (w < 1) {
@@ -319,13 +373,94 @@ export function createPoseEvaluator(
     }
     return { translation, rotation, scale };
   }
+  /** Solve a single-chain IK constraint at `time`; returns the new local transform of each rotated joint. */
+  function solveChain(spec: FBXConstraintSpec, time: number): Map<string, LocalTRS> {
+    const ik = spec.ik!, chain = ik.chain;
+    const bases = chain.map(id => baseLocal(id, time));
+    const result = new Map<string, LocalTRS>();
+    const total = spec.sources.reduce((sum, src) => sum + src.weight, 0);
+    if (!(total > 0) || !(spec.weight > 0)) { chain.slice(0, -1).forEach((id, i) => result.set(id, bases[i]!)); return result; }
+    const rootParent = parentWorld(chain[0]!, time);
+    // Forward kinematics of the unsolved chain.
+    const worlds: number[][] = [];
+    bases.forEach((b, i) => worlds.push(multiplyMatrix(i ? worlds[i - 1]! : rootParent, composeMatrix(b))));
+    const pos = (m: readonly number[]): Vec3 => [m[12]!, m[13]!, m[14]!];
+    const points = worlds.map(pos);
+    const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i]![0], p[1] - points[i]![1], p[2] - points[i]![2]));
+    const reach = lengths.reduce((a, b) => a + b, 0);
+    const target = spec.sources.reduce<Vec3>((acc, src) => { const m = world(src.id, time); const w = src.weight / total; return [acc[0] + m[12]! * w, acc[1] + m[13]! * w, acc[2] + m[14]! * w]; }, [0, 0, 0]);
+    const root = points[0]!;
+    const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const scaleV = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+    let solved = points.map(p => [...p] as Vec3);
+    const axis = normalizeVec(sub(target, root));
+    // Pole plane for the rotate-plane solver: the chain's bend direction is the pole component perpendicular to the axis.
+    const poleDirection = (): Vec3 | undefined => {
+      if (ik.solver !== "rp" || !axis) return undefined;
+      const raw = ik.poleObject ? sub(pos(world(ik.poleObject, time)), root) : ik.poleVector;
+      const perp = sub(raw, scaleV(axis, dot(raw, axis)));
+      const unit = normalizeVec(perp);
+      return unit && ik.twist ? rotateVector(axisAngle(axis, (ik.twist * Math.PI) / 180), unit) : unit;
+    };
+    const pole = poleDirection();
+    /** Rotate interior joints about the root-target axis so their mean bend lies along `direction`. */
+    const alignPlane = (direction: Vec3) => {
+      if (!axis || solved.length < 3) return;
+      const mean = solved.slice(1, -1).reduce<Vec3>((acc, p) => add(acc, sub(p, root)), [0, 0, 0]);
+      const bend = normalizeVec(sub(mean, scaleV(axis, dot(mean, axis))));
+      if (!bend) { solved = solved.map((p, i) => (i === 0 || i === solved.length - 1 ? p : add(p, scaleV(direction, 1e-3 * reach)))); return; }
+      const q = rotationAbout(axis, bend, direction);
+      solved = solved.map(p => add(root, rotateVector(q, sub(p, root))));
+    };
+    if (pole) alignPlane(pole);
+    if (axis && Math.hypot(...sub(target, root)) >= reach) {
+      // Out of reach: straighten toward the effector.
+      for (let i = 1; i < solved.length; i++) solved[i] = add(solved[i - 1]!, scaleV(axis, lengths[i - 1]!));
+    } else if (axis) {
+      // FABRIK, anchored at the root.
+      for (let iteration = 0; iteration < 64; iteration++) {
+        solved[solved.length - 1] = [...target];
+        for (let i = solved.length - 2; i >= 0; i--) {
+          const d = normalizeVec(sub(solved[i]!, solved[i + 1]!)) ?? [1, 0, 0];
+          solved[i] = add(solved[i + 1]!, scaleV(d, lengths[i]!));
+        }
+        solved[0] = [...root];
+        for (let i = 1; i < solved.length; i++) {
+          const d = normalizeVec(sub(solved[i]!, solved[i - 1]!)) ?? [1, 0, 0];
+          solved[i] = add(solved[i - 1]!, scaleV(d, lengths[i - 1]!));
+        }
+        if (pole) alignPlane(pole);
+        const end = solved[solved.length - 1]!;
+        if (Math.hypot(...sub(end, target)) < 1e-9 * Math.max(1, reach)) break;
+      }
+    }
+    // Positions to rotations, top-down: turn each joint by the shortest arc that moves its child onto the solution.
+    let parent = rootParent;
+    for (let i = 0; i < chain.length - 1; i++) {
+      const base = bases[i]!;
+      const parentPose = decomposeMatrix(parent);
+      const current = multiplyMatrix(parent, composeMatrix(base));
+      const child = pos(multiplyMatrix(current, composeMatrix(bases[i + 1]!)));
+      const here = pos(current);
+      const from = normalizeVec(sub(child, here)), to = normalizeVec(sub(solved[i + 1]!, here));
+      const worldRotation = decomposeMatrix(current).rotation;
+      const turned = from && to ? multiplyQuaternion(shortestArc(from, to), worldRotation) : worldRotation;
+      let rotation = normalizeQuat(multiplyQuaternion(conjugate(parentPose.rotation), turned));
+      if (spec.weight < 1) rotation = slerpQuaternion(base.rotation, rotation, spec.weight);
+      const local: LocalTRS = { translation: base.translation, rotation, scale: base.scale };
+      result.set(chain[i]!, local);
+      parent = multiplyMatrix(parent, composeMatrix(local));
+    }
+    return result;
+  }
   function dependencies(id: string): Set<string> {
     const out = new Set<string>();
     const visit = (node: string | undefined) => {
       for (let at = node; at !== undefined && !out.has(at); at = parentOf(at)) {
         out.add(at);
         const spec = constraints.get(at);
-        if (spec) { for (const s of spec.sources) visit(s.id); visit(spec.worldUpObject); }
+        if (spec) { for (const s of spec.sources) visit(s.id); visit(spec.worldUpObject); if (spec.ik) { for (const joint of spec.ik.chain) visit(joint); visit(spec.ik.poleObject); } }
       }
     };
     visit(id);

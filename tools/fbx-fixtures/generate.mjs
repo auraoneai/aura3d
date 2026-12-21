@@ -185,7 +185,7 @@ function pivot() {
 }
 
 // 5. Constraints: a target box moves left to right; a pointer aims its +X at it; a follower is
-//    parent-constrained with an authored 1 m offset; an IK constraint has no glTF equivalent.
+//    parent-constrained with an authored 1 m offset; a Character (HumanIK) constraint cannot be evaluated.
 function constraints() {
   const box = (s) => ({ vertices: [-s, -s, 0, s, -s, 0, s, s, 0, -s, s, 0], polygons: [0, 1, 2, -4], count: 4 });
   const arrow = { vertices: [0, -0.05, 0, 1, -0.05, 0, 1, 0.05, 0, 0, 0.05, 0], polygons: [0, 1, 2, -4], count: 4 };
@@ -201,7 +201,8 @@ function constraints() {
       p("Active", "bool", 1), p("Weight", "Number", 100), p("Target.Weight", "Number", 100),
       p("Target.Offset T", "Vector3D", 0, -1, 0), p("Target.Offset R", "Vector3D", 0, 0, 0)
     )]),
-    block('Constraint: 42, "Constraint::LegIK", "Constraint"', ['Type: "Single Chain IK"', "MultiLayer: 0", props(p("Active", "bool", 1), p("Weight", "Number", 100))]),
+    // A HumanIK Character constraint: its solver and retargeting data are not stored in the file, so it is reported.
+    block('Constraint: 42, "Constraint::Rig", "Constraint"', ['Type: "Character"', "MultiLayer: 0", props(p("Active", "bool", 1), p("Weight", "Number", 100))]),
     ...stack(30, 31, "Track", 2),
     curveNode(32, "T"), curve(33, [0, 2], [-2, 2])
   ];
@@ -214,12 +215,179 @@ function constraints() {
   ]);
 }
 
+// ---------------------------------------------------------------- image writers (uncompressed, independently authored)
+
+/** Pixel function (x, y) -> [r, g, b, a] over a w x h image, rows top to bottom. */
+const pixelsOf = (w, h, fn) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => fn(x, y)));
+function pngOf(rows) {
+  const h = rows.length, w = rows[0].length;
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const x of buf) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const out = Buffer.alloc(12 + data.length); out.writeUInt32BE(data.length, 0); out.write(type, 4, "latin1"); data.copy(out, 8); out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length); return out; };
+  const raw = Buffer.alloc(h * (1 + w * 4));
+  rows.forEach((row, y) => { raw[y * (1 + w * 4)] = 0; row.forEach((px, x) => Buffer.from(px).copy(raw, y * (1 + w * 4) + 1 + x * 4)); });
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+/** Uncompressed 32-bit TGA, top-left origin. */
+function tgaOf(rows) {
+  const h = rows.length, w = rows[0].length, out = Buffer.alloc(18 + w * h * 4);
+  out[2] = 2; out.writeUInt16LE(w, 12); out.writeUInt16LE(h, 14); out[16] = 32; out[17] = 0x28;
+  rows.forEach((row, y) => row.forEach(([r, g, b, a], x) => { const o = 18 + (y * w + x) * 4; out[o] = b; out[o + 1] = g; out[o + 2] = r; out[o + 3] = a; }));
+  return out;
+}
+/** 24-bit bottom-up BMP. */
+function bmpOf(rows) {
+  const h = rows.length, w = rows[0].length, stride = Math.ceil((w * 3) / 4) * 4, out = Buffer.alloc(54 + stride * h);
+  out.write("BM", 0, "latin1"); out.writeUInt32LE(out.length, 2); out.writeUInt32LE(54, 10); out.writeUInt32LE(40, 14);
+  out.writeInt32LE(w, 18); out.writeInt32LE(h, 22); out.writeUInt16LE(1, 26); out.writeUInt16LE(24, 28); out.writeUInt32LE(stride * h, 34);
+  rows.forEach((row, y) => row.forEach(([r, g, b], x) => { const o = 54 + (h - 1 - y) * stride + x * 3; out[o] = b; out[o + 1] = g; out[o + 2] = r; }));
+  return out;
+}
+/** Baseline uncompressed little-endian RGB TIFF, one strip. */
+function tiffOf(rows) {
+  const h = rows.length, w = rows[0].length, data = Buffer.alloc(w * h * 3);
+  rows.forEach((row, y) => row.forEach(([r, g, b], x) => { const o = (y * w + x) * 3; data[o] = r; data[o + 1] = g; data[o + 2] = b; }));
+  const entries = [[256, 3, 1, w], [257, 3, 1, h], [258, 3, 3, 0], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 0], [277, 3, 1, 3], [278, 3, 1, h], [279, 4, 1, data.length], [284, 3, 1, 1]];
+  const ifdAt = 8, ifdSize = 2 + entries.length * 12 + 4, bitsAt = ifdAt + ifdSize, dataAt = bitsAt + 6;
+  const out = Buffer.alloc(dataAt + data.length);
+  out.write("II", 0, "latin1"); out.writeUInt16LE(42, 2); out.writeUInt32LE(ifdAt, 4); out.writeUInt16LE(entries.length, ifdAt);
+  entries.forEach(([tag, type, count, value], i) => {
+    const o = ifdAt + 2 + i * 12; out.writeUInt16LE(tag, o); out.writeUInt16LE(type, o + 2); out.writeUInt32LE(count, o + 4);
+    if (tag === 258) out.writeUInt32LE(bitsAt, o + 8); else if (tag === 273) out.writeUInt32LE(dataAt, o + 8);
+    else if (type === 3) out.writeUInt16LE(value, o + 8); else out.writeUInt32LE(value, o + 8);
+  });
+  for (let i = 0; i < 3; i++) out.writeUInt16LE(8, bitsAt + i * 2);
+  data.copy(out, dataAt);
+  return out;
+}
+const embeddedTexture = (id, name, file, bytes, uvSet) => [
+  block(`Texture: ${id}, "Texture::${name}", ""`, ['Type: "TextureVideoClip"', "Version: 202", `TextureName: "Texture::${name}"`, props(...(uvSet ? [p("UVSet", "KString", uvSet)] : [])), `RelativeFilename: "${file}"`]),
+  block(`Video: ${id + 1}, "Video::${name}", "Clip"`, ['Type: "Clip"', `RelativeFilename: "${file}"`, `Content: "${bytes.toString("base64")}"`])
+];
+
+// 6. Texture slots and image formats: a 2 x 2 m panel (8 x 8 quads) whose material uses TGA base colour, TIFF opacity
+//    (a transparent hole in the middle), BMP specular colour, PNG roughness / metalness / AO, a PNG bump map and a
+//    PNG displacement map that raises a 0.3 m dome.
+function textureSlots() {
+  const mesh = grid(8, 8, 2, 2);
+  const size = 16, c = (size - 1) / 2;
+  const base = tgaOf(pixelsOf(size, size, (x, y) => ((x >> 2) + (y >> 2)) % 2 ? [40, 110, 220, 255] : [235, 235, 235, 255]));
+  const opacity = tiffOf(pixelsOf(size, size, (x, y) => Math.hypot(x - c, y - c) < 3 ? [0, 0, 0] : [255, 255, 255]));
+  const specular = bmpOf(pixelsOf(size, size, () => [255, 200, 120]));
+  const rough = pngOf(pixelsOf(size, size, (x) => { const v = Math.round((x / (size - 1)) * 255); return [v, v, v, 255]; }));
+  const metal = pngOf(pixelsOf(size, size, (_, y) => (y < size / 2 ? [255, 255, 255, 255] : [0, 0, 0, 255])));
+  const ao = pngOf(pixelsOf(size, size, (x, y) => { const v = x < 2 || y < 2 || x > size - 3 || y > size - 3 ? 64 : 255; return [v, v, v, 255]; }));
+  const bump = pngOf(pixelsOf(size, size, (x) => (x % 4 < 2 ? [255, 255, 255, 255] : [0, 0, 0, 255])));
+  const disp = pngOf(pixelsOf(size, size, (x, y) => { const v = Math.round(Math.max(0, 1 - Math.hypot(x - c, y - c) / c) * 255); return [v, v, v, 255]; }));
+  const objects = [
+    model(10, "Panel", "Mesh"), geometry(11, "PanelGeo", mesh, [uvLayer(0, "map1", mesh.uv0)]),
+    block('Material: 12, "Material::Slots", ""', ["Version: 102", 'ShadingModel: "phong"', props(p("DiffuseColor", "Color", 1, 1, 1), p("BumpFactor", "double", 0.5), p("DisplacementFactor", "double", 0.3))]),
+    ...embeddedTexture(20, "base", "base.tga", base), ...embeddedTexture(22, "opacity", "opacity.tif", opacity),
+    ...embeddedTexture(24, "spec", "spec.bmp", specular), ...embeddedTexture(26, "rough", "rough.png", rough),
+    ...embeddedTexture(28, "metal", "metal.png", metal), ...embeddedTexture(30, "ao", "ao.png", ao),
+    ...embeddedTexture(32, "bump", "bump.png", bump), ...embeddedTexture(34, "disp", "disp.png", disp)
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10],
+    [21, 20], [20, 12, "DiffuseColor"], [23, 22], [22, 12, "TransparentColor"], [25, 24], [24, 12, "SpecularColor"],
+    [27, 26], [26, 12, "Roughness"], [29, 28], [28, 12, "Metalness"], [31, 30], [30, 12, "AmbientColor"],
+    [33, 32], [32, 12, "Bump"], [35, 34], [34, 12, "DisplacementColor"]]);
+}
+
+// 7. Layered texture: a red/white checker base, a 50 % Normal (over) blue stripe layer and a Modulate (multiply)
+//    yellow-to-white gradient layer on top. FbxLayeredTexture layer 0 is the top layer.
+function layered() {
+  const mesh = grid(1, 1, 2, 2), size = 8;
+  const base = pngOf(pixelsOf(size, size, (x, y) => ((x >> 1) + (y >> 1)) % 2 ? [220, 30, 30, 255] : [255, 255, 255, 255]));
+  const stripes = pngOf(pixelsOf(size, size, (x) => (x < size / 2 ? [0, 0, 255, 255] : [0, 0, 255, 0])));
+  const tint = pngOf(pixelsOf(size, size, (_, y) => { const v = Math.round(255 * (y / (size - 1))); return [255, 255, v, 255]; }));
+  const objects = [
+    model(10, "Layered", "Mesh"), geometry(11, "LayeredGeo", mesh, [uvLayer(0, "map1", mesh.uv0)]), material(12, "LayeredMat", [1, 1, 1]),
+    block('LayeredTexture: 40, "LayeredTexture::Stack", ""', ["LayeredTexture: 100", `BlendModes: ${arr([2, 5, 5])}`, `Alphas: ${arr([1, 0.5, 1])}`]),
+    ...embeddedTexture(20, "tint", "tint.png", tint), ...embeddedTexture(22, "stripes", "stripes.png", stripes), ...embeddedTexture(24, "checker", "checker.png", base)
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10], [21, 20], [23, 22], [25, 24], [20, 40], [22, 40], [24, 40], [40, 12, "DiffuseColor"]]);
+}
+
+// 8. Five distinct UV sets sampled by one material: more than the renderer's four streams (TEXCOORD_0..3).
+function uvLimit() {
+  const mesh = grid(1, 1, 2, 2);
+  const tex = (i) => pngOf(pixelsOf(2, 2, () => [50 * i, 255 - 40 * i, 100, 255]));
+  const slots = ["DiffuseColor", "NormalMap", "EmissiveColor", "AmbientColor", "Roughness"];
+  const objects = [
+    model(10, "UvLimit", "Mesh"),
+    geometry(11, "UvLimitGeo", mesh, [0, 1, 2, 3, 4].map((i) => uvLayer(i, `uv${i}`, mesh.uv0.map((v) => v * (i + 1))))),
+    material(12, "FiveSets", [1, 1, 1]),
+    ...slots.flatMap((_, i) => embeddedTexture(20 + i * 2, `t${i}`, `t${i}.png`, tex(i), `uv${i}`))
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10], ...slots.flatMap((slot, i) => [[21 + i * 2, 20 + i * 2], [20 + i * 2, 12, slot]])]);
+}
+
+// 9. Two vertex colour sets on a quad: set 0 red-to-green across X ("paint"), set 1 a blue mask on the top edge ("mask").
+function vertexColors() {
+  const mesh = grid(1, 1, 2, 2);
+  const paint = [1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1], mask = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1];
+  const colorLayer = (index, name, values) => block(`LayerElementColor: ${index}`, ["Version: 101", `Name: "${name}"`, 'MappingInformationType: "ByVertice"', 'ReferenceInformationType: "Direct"', `Colors: ${arr(values)}`]);
+  const objects = [model(10, "Painted", "Mesh"), geometry(11, "PaintedGeo", mesh, [colorLayer(0, "paint", paint), colorLayer(1, "mask", mask)]), material(12, "White", [1, 1, 1])];
+  return document(objects, [[10, 0], [11, 10], [12, 10]]);
+}
+
+// 10. Curves and surfaces: a rational quadratic NURBS half circle (radius 1, XY plane), a rational quarter cylinder
+//     (radius 1 about Y, 2 m tall), a cubic Bezier patch dome and a polyline. Points are (x, y, z, weight).
+function nurbs() {
+  const w = Math.SQRT1_2;
+  const objects = [
+    model(10, "Arc", "NurbsCurve", [p("Lcl Translation", "Lcl Translation", -2.5, 1, 0)]),
+    block('Geometry: 11, "Geometry::Arc", "NurbsCurve"', ["Type: \"NurbsCurve\"", "NurbsCurveVersion: 100", "Order: 3", "Dimension: 3", 'Form: "Open"', "Rational: 1",
+      `Points: ${arr([1, 0, 0, 1, 1, 1, 0, w, 0, 1, 0, 1, -1, 1, 0, w, -1, 0, 0, 1])}`, `KnotVector: ${arr([0, 0, 0, 1, 1, 2, 2, 2])}`]),
+    model(20, "QuarterCylinder", "Mesh", [p("Lcl Translation", "Lcl Translation", 0, 0, 0)]),
+    block('Geometry: 21, "Geometry::QuarterCylinder", "NurbsSurface"', ['Type: "NurbsSurface"', "NurbsSurfaceVersion: 100", "SurfaceDisplay: 4,4,4", "NurbsSurfaceOrder: 3,2", "Dimensions: 3,2", "Step: 8,1",
+      'Form: "Open","Open"', `Points: ${arr([1, 0, 0, 1, 1, 0, 1, w, 0, 0, 1, 1, 1, 2, 0, 1, 1, 2, 1, w, 0, 2, 1, 1])}`,
+      `KnotVectorU: ${arr([0, 0, 0, 1, 1, 1])}`, `KnotVectorV: ${arr([0, 0, 1, 1])}`, "GridSize: 0,0", "FlipNormals: 0"]),
+    model(30, "Dome", "Mesh", [p("Lcl Translation", "Lcl Translation", 2.5, 0, 0)]),
+    block('Geometry: 31, "Geometry::Dome", "Patch"', ['Type: "Patch"', "PatchVersion: 100", 'PatchType: "Bezier","Bezier"', "Dimensions: 4,4", "Steps: 8,8", "Closed: 0,0", "UCapped: 0", "VCapped: 0",
+      `Points: ${arr(Array.from({ length: 16 }, (_, i) => { const u = i % 4, v = Math.floor(i / 4); const inner = u > 0 && u < 3 && v > 0 && v < 3; return [u / 3 - 0.5, inner ? 1.2 : 0, v / 3 - 0.5, 1]; }).flat())}`]),
+    model(40, "Zigzag", "Line", [p("Lcl Translation", "Lcl Translation", 0, 2.5, 0)]),
+    block('Geometry: 41, "Geometry::Zigzag", "Line"', ['Type: "Line"', "LineVersion: 100", `Points: ${arr([-1, 0, 0, 1, -0.5, 0.5, 0, 1, 0, 0, 0, 1, 0.5, 0.5, 0, 1, 1, 0, 0, 1])}`, `PointsIndex: ${arr([0, 1, 2, 3, -5])}`]),
+    material(50, "Copper", [0.85, 0.45, 0.25])
+  ];
+  return document(objects, [[10, 0], [11, 10], [50, 10], [20, 0], [21, 20], [50, 20], [30, 0], [31, 30], [50, 30], [40, 0], [41, 40], [50, 40]]);
+}
+
+// 11. Two-bone IK: a 1 m + 1 m arm (Shoulder -> Elbow -> Wrist) reaching for an animated effector that moves from
+//     (1.6, 0, 0) to (0.8, 1.2, 0) over 2 s, with a pole vector +Y so the elbow bends upward.
+function ik() {
+  const bar = (len) => ({ vertices: [0, -0.06, 0, len, -0.06, 0, len, 0.06, 0, 0, 0.06, 0], polygons: [0, 1, 2, -4], count: 4 });
+  const objects = [
+    model(10, "Shoulder", "LimbNode", [p("Lcl Translation", "Lcl Translation", 0, 1, 0)]),
+    model(11, "Elbow", "LimbNode", [p("Lcl Translation", "Lcl Translation", 1, 0, 0)]),
+    model(12, "Wrist", "LimbNode", [p("Lcl Translation", "Lcl Translation", 1, 0, 0)]),
+    model(13, "UpperArm", "Mesh"), geometry(14, "UpperArmGeo", bar(1)), model(15, "Forearm", "Mesh"), geometry(16, "ForearmGeo", bar(1)),
+    material(17, "Bone", [0.9, 0.85, 0.7]),
+    model(20, "Goal", "Null", [p("Lcl Translation", "Lcl Translation", 1.6, 1, 0)]),
+    block('Constraint: 30, "Constraint::ArmIK", "Constraint"', ['Type: "Single Chain IK"', "MultiLayer: 0", props(
+      p("Active", "bool", 1), p("Weight", "Number", 100), p("Solver Type", "enum", 0), p("Pole Vector Type", "enum", 0), p("Pole Vector", "Vector3D", 0, 1, 0), p("Twist", "Number", 0)
+    )]),
+    ...stack(40, 41, "Reach", 2),
+    curveNode(42, "T"), curve(43, [0, 2], [1.6, 0.8]), curve(44, [0, 2], [1, 2.2])
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 11], [13, 10], [14, 13], [17, 13], [15, 11], [16, 15], [17, 15], [20, 0],
+    [10, 30, "First Joint"], [12, 30, "End Joint"], [20, 30, "Effector"],
+    [41, 40], [42, 41], [43, 42, "d|X"], [44, 42, "d|Y"], [42, 20, "Lcl Translation"]]);
+}
+
 export const FBX_FIXTURES = {
   "blendshape-inbetween.fbx": blendshape,
   "camera-light.fbx": cameraLight,
   "two-uv-sets.fbx": twoUv,
   "animated-pivot.fbx": pivot,
-  "constraints.fbx": constraints
+  "constraints.fbx": constraints,
+  "texture-slots.fbx": textureSlots,
+  "layered-texture.fbx": layered,
+  "uv-limit.fbx": uvLimit,
+  "vertex-colors.fbx": vertexColors,
+  "nurbs.fbx": nurbs,
+  "ik.fbx": ik
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

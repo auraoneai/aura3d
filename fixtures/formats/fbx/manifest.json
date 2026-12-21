@@ -16,7 +16,31 @@
     "bytes": 2872
   },
   "constraints.fbx": {
-    "sha256": "640e31890cdd61ae0eba6c920c92eecd6b3671013771fce15543d9859f27505a",
-    "bytes": 5081
+    "sha256": "8812644aa46b08d36707d8650362c9b642d573109bf5ad0fa2a399135cc91842",
+    "bytes": 5073
+  },
+  "texture-slots.fbx": {
+    "sha256": "ff7a153d1306267937a58e5a3bcdf15628ff7fd1db2cea9bb3d18d89ecfceb32",
+    "bytes": 11500
+  },
+  "layered-texture.fbx": {
+    "sha256": "6affffb8b27f5fbe421a7c5c7edfef923226ef61cefe7e695c8be79f1b95072a",
+    "bytes": 3000
+  },
+  "uv-limit.fbx": {
+    "sha256": "0c02a032b68a024591045dac22058f804d4950d47f4dc06135c02592e1f1a71b",
+    "bytes": 4407
+  },
+  "vertex-colors.fbx": {
+    "sha256": "2984724e9f90257c5297de2973d637fe557716792db6a675534e755398674df5",
+    "bytes": 1759
+  },
+  "nurbs.fbx": {
+    "sha256": "ea8180e245116293edc580525a50430f4189677d255e05f546360fb0456dd2ef",
+    "bytes": 2851
+  },
+  "ik.fbx": {
+    "sha256": "eeac2b2ae0937be19d531fd20019388cce6e61b1adee9adc8f96e4047a0f1426",
+    "bytes": 4003
   }
 }

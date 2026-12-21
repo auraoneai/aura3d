@@ -7,6 +7,14 @@
  *                     green box follows 1 m below it (Parent-Child with authored offset).
  *   fbx-pivot         brass lever swinging about its left end with pre/post rotation and an animated pivot.
  *   fbx-two-uv        orange/yellow base checker (TEXCOORD_0) plus a blue emissive checker tiled 4x (TEXCOORD_1).
+ *   fbx-texture-slots TGA base checker (white/blue), TIFF opacity hole in the middle, BMP specular, PNG ORM, bump
+ *                     stripes and a displacement dome 0.3 m high.
+ *   fbx-layered       layered texture: red/white checker, 50 % blue stripe over the left half, yellow-to-white
+ *                     multiply gradient top to bottom.
+ *   fbx-vertex-colors COLOR_0 red (left) to green (right); COLOR_1 (blue top-edge mask) is a custom attribute.
+ *   fbx-nurbs         copper NURBS half-circle line (left), quarter-cylinder surface (centre), Bezier dome (right),
+ *                     zigzag polyline (top).
+ *   fbx-ik            two 1 m bones; a single-chain IK solve keeps the wrist on the goal moving (1.6, 1) -> (0.8, 2.2).
  * `&t=<seconds>` pins the clip time for a deterministic capture; without it the clip loops.
  */
 import { camera, createAuraApp, defineAuraAssets, lights, model, scene } from "@aura3d/engine";
@@ -17,7 +25,12 @@ const CASES: Record<string, { file: keyof typeof manifest; clip?: string; eye: [
   "fbx-blendshape": { file: "blendshape-inbetween.fbx", clip: "Stretch", eye: [0, 1.5, 5], target: [0, 1.25, 0] },
   "fbx-constraints": { file: "constraints.fbx", clip: "Track", eye: [0, 1, 8], target: [0, 1, 0] },
   "fbx-pivot": { file: "animated-pivot.fbx", clip: "Swing", eye: [0, 1.2, 4], target: [0, 1.2, 0] },
-  "fbx-two-uv": { file: "two-uv-sets.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] }
+  "fbx-two-uv": { file: "two-uv-sets.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] },
+  "fbx-texture-slots": { file: "texture-slots.fbx", eye: [1.2, 1.6, 2.6], target: [0, 1, 0.1] },
+  "fbx-layered": { file: "layered-texture.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] },
+  "fbx-vertex-colors": { file: "vertex-colors.fbx", eye: [0, 1, 3.2], target: [0, 1, 0] },
+  "fbx-nurbs": { file: "nurbs.fbx", eye: [0, 1.4, 7], target: [0, 1, 0] },
+  "fbx-ik": { file: "ik.fbx", clip: "Reach", eye: [1, 1.5, 4.5], target: [1, 1.4, 0] }
 };
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {

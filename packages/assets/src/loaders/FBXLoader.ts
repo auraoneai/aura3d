@@ -2,25 +2,42 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
 import { fetchBytes } from "../LoaderFetch";
+import type { RGBAImage } from "./FBXTextures";
+import type { P4 } from "./FBXCurves";
 import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, type FBXConstraintSpec, type LocalTRS } from "./FBXConstraints";
 
 /**
  * Bounded FBX 7000-7999 (ASCII and binary) import to glTF 2.0. Lengths are in metres in the resulting scene and
  * the GlobalSettings axis system is converted to glTF +Y up (CoordAxis -> +X, UpAxis -> +Y, FrontAxis -> +Z).
  *
- * Converted: polygon meshes (triangulated), normals, up to four UV sets as `TEXCOORD_0..3` (a texture's `UVSet`
- * name selects its `texCoord`), the first vertex colour set, materials and PNG/JPEG/WebP/GIF/BMP/TGA textures,
- * skin clusters, blend shapes as morph targets (each in-between `Shape` of a `BlendShapeChannel` is its own
- * target; `DeformPercent` maps piecewise-linearly through `FullWeights`, animated or not), perspective and
- * orthographic cameras and point/directional/spot lights (`KHR_lights_punctual`, on child nodes turned to glTF's
- * -Z forward), full FBX transforms including PreRotation/PostRotation, RotationOffset/RotationPivot and
- * ScalingOffset/ScalingPivot (static or animated, baked into node TRS and sampled animation), animation stacks and
- * layers, and Aim, Parent-Child, Position, Rotation and Scale constraints (baked into the constrained node's rest
- * transform and into sampled clips when a source moves).
+ * Converted:
+ * - Geometry: polygon meshes (triangulated), NURBS curves and lines (line primitives), NURBS surfaces including
+ *   trimmed surfaces, and Bezier / quadratic Bezier / Cardinal / B-spline / linear patches with optional caps
+ *   (tessellated triangles with normals and a 0..1 parameter UV).
+ * - Attributes: normals, every UV set (each material's sampled sets are placed in TEXCOORD_0..3, the streams the
+ *   renderer binds, with the texture `texCoord` remapped; the rest follow as TEXCOORD_4+), every vertex colour set
+ *   (`COLOR_0` renders; later sets are `COLOR_n` and, through `FBXLoader`, `a_color<n>` custom attributes), skin
+ *   clusters and blend shapes as morph targets (each in-between `Shape` of a `BlendShapeChannel` is its own target;
+ *   `DeformPercent` maps piecewise-linearly through `FullWeights`, animated or not).
+ * - Textures: PNG, JPEG, WebP, GIF, BMP, TGA, TIFF (strips; none/LZW/Deflate/PackBits), DDS and PSD (merged
+ *   image). Slots: diffuse (with a DiffuseFactor map multiplied in), opacity/transparency into base-colour alpha,
+ *   normal map or bump map (converted to a normal map by BumpFactor), emissive, specular colour and specular factor
+ *   (`KHR_materials_specular`), roughness or gloss (inverted), metalness and ambient occlusion packed into glTF's
+ *   occlusion/roughness/metallic channels, and displacement (baked into vertex positions along the normal by
+ *   DisplacementFactor). `LayeredTexture` stacks are composited with all FbxLayeredTexture blend modes and layer
+ *   alphas.
+ * - Scene: perspective and orthographic cameras and point/directional/spot lights (`KHR_lights_punctual`, on child
+ *   nodes turned to glTF's -Z forward), full FBX transforms including PreRotation/PostRotation,
+ *   RotationOffset/RotationPivot and ScalingOffset/ScalingPivot (static or animated), animation stacks and layers.
+ * - Constraints: Aim, Parent-Child, Position, Rotation and Scale (per-axis masks honoured) and Single Chain IK
+ *   (rotate-plane with pole vector or pole object and twist, or single-chain solver) are baked into the rest pose
+ *   and into sampled clips when a source, pole or ancestor moves.
  *
- * Reported in `diagnostics` and not converted: other constraint types (`FBX_UNSUPPORTED_CONSTRAINT`), inactive,
- * unbound or stacked constraints, UV sets beyond four, extra colour sets, non-polygon geometry, unsupported
- * texture slots and formats, non-quadratic light decay and non-RSrs scale inheritance.
+ * Reported in `diagnostics` and not converted: Character (HumanIK) and custom constraints, whose solvers are not
+ * stored in the file (`FBX_UNSUPPORTED_CONSTRAINT`); inactive, unbound or stacked constraints; a material that samples
+ * more than four distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..3); reflection and
+ * vector-displacement texture slots; textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,
+ * the raw texture is kept in its slot); non-quadratic light decay and non-RSrs scale inheritance.
  */
 export interface FBXImportOptions {
   readonly maxBytes?: number;
@@ -30,6 +47,13 @@ export interface FBXImportOptions {
   readonly maxTexturePixels?: number;
   readonly maxTextureDimension?: number;
   readonly signal?: AbortSignal;
+  /**
+   * Returns the bytes of an external texture path (relative to the FBX document), or undefined when unavailable.
+   * `FBXLoader` supplies one that fetches next to the document. Without it, external PNG/JPEG/WebP textures stay
+   * as relative URIs and textures that need pixel work (other formats, layers, packed maps) are reported with
+   * `FBX_TEXTURE_UNRESOLVED`.
+   */
+  readonly resolveTexture?: (path: string) => Promise<Uint8Array | undefined>;
 }
 export interface FBXDiagnostic {
   readonly code: string;
@@ -43,6 +67,19 @@ export interface FBXImportResult {
   readonly dependencies: readonly string[];
   readonly diagnostics: readonly FBXDiagnostic[];
   readonly embeddedTexturePixels: number;
+  /** Colour sets after the first. They are also `COLOR_n` attributes in `gltf`; `FBXLoader` exposes them as `a_color<n>` custom attributes. */
+  readonly extraVertexColors: readonly FBXExtraVertexColors[];
+}
+/** A vertex colour set after the first, in the corner order of its glTF primitive (`COLOR_<set>`). */
+export interface FBXExtraVertexColors {
+  readonly mesh: number;
+  readonly primitive: number;
+  /** 1 for the second FBX colour layer, and so on. */
+  readonly set: number;
+  /** The FBX layer name, possibly empty. */
+  readonly name: string;
+  /** RGBA, four floats per vertex, unclamped as authored. */
+  readonly values: Float32Array;
 }
 export interface FBXAsset extends GLTFAsset {
   readonly fbx: Omit<FBXImportResult, "gltf">;
@@ -62,8 +99,6 @@ const DEFAULT_TEXTURE_PIXELS = 16_777_216;
 const DEFAULT_TEXTURE_DIMENSION = 8192;
 const FBX_TICKS = 46_186_158_000;
 const BINARY_MAGIC = "Kaydara FBX Binary  \0\x1a\0";
-/** UV sets the renderer samples (TEXCOORD_0..3). */
-const MAX_UV_SETS = 4;
 
 function limits(options: FBXImportOptions): Limits {
   const values = [options.maxBytes ?? DEFAULT_BYTES, options.maxNodes ?? DEFAULT_NODES, options.maxArrayElements ?? DEFAULT_ELEMENTS, options.maxTexturePixels ?? DEFAULT_TEXTURE_PIXELS, options.maxTextureDimension ?? DEFAULT_TEXTURE_DIMENSION];
@@ -595,8 +630,11 @@ function blendWeights(channel: BlendChannel, percent = channel.initial): number[
   return weights;
 }
 
-interface MeshBuild { primitives: Record<string, unknown>[]; skin?: SkinData }
-function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits, uvSetNames?: Map<string, Set<number>>): MeshBuild {
+interface MeshBuild { primitives: Record<string, unknown>[]; skin?: SkinData; colorSets: Array<{ primitive: number; set: number; name: string; values: Float32Array }> }
+interface MeshContext { materialUv: Map<number, MaterialUv>; displacement: Map<number, MaterialDisplacement>; sample: (image: RGBAImage, u: number, v: number) => number }
+/** Renderer UV streams per primitive (TEXCOORD_0..3); further sets are kept as TEXCOORD_4.. data. */
+const RENDER_UV_SLOTS = 4;
+function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits, mesh?: MeshContext): MeshBuild {
   const positions = array(child(geometry, "Vertices"), "vertex"); const polygonIndices = array(child(geometry, "PolygonVertexIndex"), "polygon index");
   if (!positions.length || positions.length % 3 || !polygonIndices.length) throw new Error("FBX_INVALID_MESH: missing positions or polygons");
   if (skin && [...skin.influences.keys()].some((index) => index >= positions.length / 3)) throw new Error("FBX_INVALID_SKIN: cluster references missing vertex");
@@ -607,21 +645,30 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
     }
   }
   const normals = layer(child(geometry, "LayerElementNormal"), "Normals", ["NormalsIndex", "NormalIndex"], 3);
-  // Each LayerElementUV becomes TEXCOORD_n in layer-index order; the renderer samples TEXCOORD_0..3.
-  const uvNodes = children(geometry, "LayerElementUV").map((node, order) => ({ node, order, index: Number(node.values[0] ?? order) }))
-    .sort((a, b) => (Number.isFinite(a.index) ? a.index : a.order) - (Number.isFinite(b.index) ? b.index : b.order) || a.order - b.order);
-  if (uvNodes.length > MAX_UV_SETS) diagnostics.push({ code: "FBX_EXTRA_UV_SETS", message: `Geometry ${cleanName(text(geometry.values[1]))} has ${uvNodes.length} UV sets; only the first ${MAX_UV_SETS} become TEXCOORD_0..${MAX_UV_SETS - 1}.`, severity: "warning" });
-  const keptUvNodes = uvNodes.slice(0, MAX_UV_SETS);
-  keptUvNodes.forEach(({ node }, set) => { const name = scalar(child(node, "Name")); if (name && uvSetNames) { const known = uvSetNames.get(name) ?? new Set<number>(); known.add(set); uvSetNames.set(name, known); } });
-  const uvs = keptUvNodes.map(({ node }) => layer(node, "UV", ["UVIndex"], 2)!);
-  // Vertex colours are RGBA doubles in the same linear space as material colours.
-  if (children(geometry, "LayerElementColor").length > 1) diagnostics.push({ code: "FBX_EXTRA_COLOR_SETS", message: "Only the first vertex colour set is represented.", severity: "warning" });
-  const colors = layer(child(geometry, "LayerElementColor"), "Colors", ["ColorIndex"], 4);
+  // Every LayerElementUV is read, in layer-index order. Each primitive orders them so the sets its material's
+  // textures sample come first (TEXCOORD_0..3, the streams the renderer binds); the rest follow as TEXCOORD_4+.
+  const geometryName = cleanName(text(geometry.values[1]));
+  const byIndex = (list: Node[]) => list.map((node, order) => ({ node, order, index: Number(node.values[0] ?? order) }))
+    .sort((a, b) => (Number.isFinite(a.index) ? a.index : a.order) - (Number.isFinite(b.index) ? b.index : b.order) || a.order - b.order).map(entry => entry.node);
+  const uvNodes = byIndex(children(geometry, "LayerElementUV"));
+  const uvNames = uvNodes.map(node => scalar(child(node, "Name")));
+  const uvs = uvNodes.map(node => layer(node, "UV", ["UVIndex"], 2)!);
+  const resolveUv = (key: string): number => {
+    if (!uvs.length) return -1;
+    if (key === "#0") return 0;
+    const at = uvNames.indexOf(key);
+    if (at < 0) diagnostics.push({ code: "FBX_UV_SET_MISSING", message: `A texture names UV set ${key}, which geometry ${geometryName} does not have; its first UV set is used.`, severity: "warning" });
+    return Math.max(0, at);
+  };
+  // Vertex colours are RGBA doubles in the same linear space as material colours. Set 0 is COLOR_0; the rest are
+  // kept as COLOR_n glTF attributes and a_color<n> shader attributes for custom materials.
+  const colorLayers = byIndex(children(geometry, "LayerElementColor")).map(node => ({ name: scalar(child(node, "Name")), data: layer(node, "Colors", ["ColorIndex"], 4)! }));
+  const colors = colorLayers[0]?.data;
   const materialsNode = child(geometry, "LayerElementMaterial");
   const materialMapping = scalar(child(materialsNode, "MappingInformationType"), "AllSame");
   if (materialsNode && materialMapping !== "AllSame" && materialMapping !== "ByPolygon") throw new Error(`FBX_UNSUPPORTED_MATERIAL_MAPPING: ${materialMapping}`);
   const polygonMaterials = array(child(materialsNode, "Materials"), "material index");
-  const groups = new Map<number, { p: number[]; n: number[]; uv: number[][]; vertices: number[]; color: number[]; joints: number[]; weights: number[] }>();
+  const groups = new Map<number, { p: number[]; n: number[]; uv: number[][]; vertices: number[]; color: number[]; colors: number[][]; joints: number[]; weights: number[] }>();
   let polygon = 0, start = 0;
   for (let cursor = 0; cursor < polygonIndices.length; cursor++) {
     if (!Number.isInteger(polygonIndices[cursor])) throw new Error("FBX_INVALID_MESH: non-integer polygon index");
@@ -640,7 +687,7 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
     const material = materialIndexes[slot] ?? -1;
     let group = groups.get(material);
     if (!group) {
-      group = { p: [], n: [], uv: uvs.map(() => []), vertices: [], color: [], joints: [], weights: [] };
+      group = { p: [], n: [], uv: uvs.map(() => []), vertices: [], color: [], colors: colorLayers.slice(1).map(() => []), joints: [], weights: [] };
       groups.set(material, group);
     }
     for (const tri of triangles) {
@@ -651,6 +698,7 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
         group.vertices.push(corner.vertex);
         uvs.forEach((uv, i) => group.uv[i]!.push(...layerValue(uv, corner.vertex, corner.corner, polygon)));
         if (colors) group.color.push(...layerValue(colors, corner.vertex, corner.corner, polygon).map((value) => Math.min(1, Math.max(0, value))));
+        colorLayers.slice(1).forEach((set, i) => group.colors[i]!.push(...layerValue(set.data, corner.vertex, corner.corner, polygon)));
         if (skin) {
           const influences = [...(skin.influences.get(corner.vertex) ?? [])].filter((entry) => entry.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 4);
           const total = influences.reduce((sum, item) => sum + item.weight, 0);
@@ -664,9 +712,39 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
   }
   if (start !== polygonIndices.length) throw new Error("FBX_INVALID_MESH: unterminated polygon");
   if (!groups.size) throw new Error("FBX_INVALID_MESH: no faces");
-  const primitives = [...groups].map(([material, group]) => {
+  const colorSets: MeshBuild["colorSets"] = [];
+  const primitives = [...groups].map(([material, group], primitiveIndex) => {
+    const uvOrder = uvLayout(material);
+    const disp = mesh?.displacement.get(material);
+    if (disp && uvs.length) {
+      // Displacement: move each corner along its normal by map * DisplacementFactor (source units), then
+      // rebuild smooth normals per control point from the displaced triangles.
+      const uv = group.uv[resolveUv(disp.key)]!;
+      for (let i = 0; i < group.vertices.length; i++) {
+        const n = normalize([group.n[i * 3]!, group.n[i * 3 + 1]!, group.n[i * 3 + 2]!]);
+        // FBX V runs up the image; the sampler reads rows top-down like glTF.
+        const height = mesh!.sample(disp.image, uv[i * 2]!, 1 - uv[i * 2 + 1]!) * disp.scale;
+        for (let k = 0; k < 3; k++) group.p[i * 3 + k]! += n[k]! * height;
+      }
+      const sums = new Map<number, Vec3>();
+      for (let t = 0; t < group.vertices.length; t += 3) {
+        const at = (j: number): Vec3 => [group.p[(t + j) * 3]!, group.p[(t + j) * 3 + 1]!, group.p[(t + j) * 3 + 2]!];
+        const a = at(0), b = at(1), c = at(2);
+        const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const face: Vec3 = [ab[1]! * ac[2]! - ab[2]! * ac[1]!, ab[2]! * ac[0]! - ab[0]! * ac[2]!, ab[0]! * ac[1]! - ab[1]! * ac[0]!];
+        for (let j = 0; j < 3; j++) { const v = group.vertices[t + j]!; const sum = sums.get(v) ?? [0, 0, 0]; for (let k = 0; k < 3; k++) sum[k]! += face[k]!; sums.set(v, sum); }
+      }
+      group.vertices.forEach((v, i) => { const n = normalize(sums.get(v)!); for (let k = 0; k < 3; k++) group.n[i * 3 + k] = n[k]!; });
+      if (!diagnostics.some(d => d.code === "FBX_DISPLACEMENT_BAKED" && d.message.includes(geometryName))) {
+        diagnostics.push({ code: "FBX_DISPLACEMENT_BAKED", message: `Displacement map ${disp.texture} was baked into the vertices of geometry ${geometryName}; detail finer than its vertex spacing is not represented.`, severity: "warning" });
+      }
+    } else if (disp) diagnostics.push({ code: "FBX_DISPLACEMENT_NO_UV", message: `Geometry ${geometryName} has no UV set, so its displacement map cannot be sampled.`, severity: "warning" });
     const attributes: Record<string, number> = { POSITION: builder.add(group.p, 3, "float", true), NORMAL: builder.add(group.n, 3) };
-    group.uv.forEach((uv, i) => { attributes[`TEXCOORD_${i}`] = builder.add(uv, 2); });
+    uvOrder.forEach((layerIndex, slot) => { attributes[`TEXCOORD_${slot}`] = builder.add(group.uv[layerIndex]!, 2); });
+    group.colors.forEach((values, i) => {
+      attributes[`COLOR_${i + 1}`] = builder.add(values.map(v => Math.min(1, Math.max(0, v))), 4);
+      colorSets.push({ primitive: primitiveIndex, set: i + 1, name: colorLayers[i + 1]!.name, values: Float32Array.from(values) });
+    });
     // Expand sparse control-point deltas in exactly the same corner order as
     // the material primitive. Other geometries on this model get zero deltas.
     const targets = shapes.map(shape => {
@@ -685,7 +763,495 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
     if (skin) { attributes.JOINTS_0 = builder.add(group.joints, 4, "ushort"); attributes.WEIGHTS_0 = builder.add(group.weights, 4); }
     return { attributes, ...(targets.length ? { targets } : {}), ...(material >= 0 ? { material } : {}), mode: 4 };
   });
-  return { primitives, ...(skin ? { skin } : {}) };
+  return { primitives, colorSets, ...(skin ? { skin } : {}) };
+
+  /** Layer order for a primitive of `material`: its sampled sets in slot order, then the remaining layers. */
+  function uvLayout(material: number): number[] {
+    const all = uvs.map((_, i) => i), entry = mesh?.materialUv.get(material);
+    if (!entry?.infos.length || !uvs.length) return all;
+    if (!entry.slots) {
+      // First geometry using the material decides its slots: distinct sampled layers in layer order.
+      const layerOf = new Map(entry.infos.map(({ key }) => [key, resolveUv(key)]));
+      const distinct = [...new Set(layerOf.values())].sort((a, b) => a - b);
+      entry.slots = new Map([...layerOf].map(([key, at]) => [key, distinct.indexOf(at)]));
+      if (distinct.length > RENDER_UV_SLOTS) {
+        diagnostics.push({ code: "FBX_MATERIAL_UV_SET_LIMIT", message: `A material on geometry ${geometryName} samples ${distinct.length} distinct UV sets; the renderer binds TEXCOORD_0..${RENDER_UV_SLOTS - 1}, so textures on TEXCOORD_${RENDER_UV_SLOTS}+ sample TEXCOORD_0.`, severity: "warning" });
+      }
+      for (const { info, key } of entry.infos) { const slot = entry.slots.get(key) ?? 0; if (slot > 0) info.texCoord = slot; else delete info.texCoord; }
+    }
+    const order: number[] = [];
+    const bySlot = [...entry.slots].sort((a, b) => a[1] - b[1]);
+    for (const [key, slot] of bySlot) if (order[slot] === undefined) order[slot] = resolveUv(key);
+    for (let i = 0; i < order.length; i++) if (order[i] === undefined) order[i] = 0;
+    return [...order, ...all.filter(i => !order.includes(i))];
+  }
+}
+
+/** UV assignment of one material: which named FBX UV sets its textures sample, and the decided TEXCOORD slots. */
+interface MaterialUv { infos: Array<{ info: Record<string, unknown>; key: string }>; slots?: Map<string, number> }
+/** Displacement baked into the vertices of primitives that use the material. */
+interface MaterialDisplacement { image: RGBAImage; scale: number; key: string; texture: string }
+
+type TextureSlot = "base" | "baseFactor" | "opacity" | "normal" | "bump" | "emissive" | "specularColor" | "specularFactor"
+  | "gloss" | "roughness" | "metalness" | "occlusion" | "displacement";
+/** FBX material property name (lower case) to a glTF-mappable slot. */
+function textureSlot(property: string): TextureSlot | undefined {
+  const p = property.toLowerCase().replace(/\s+/g, "");
+  if (!p || p === "diffusecolor" || p === "diffuse" || p === "basecolor" || p === "maps|base_color_map" || p === "color") return "base";
+  if (p === "diffusefactor") return "baseFactor";
+  if (p.includes("transparen") || p.includes("opacity") || p === "alpha") return "opacity";
+  if (p.includes("normalmap") || p === "normal" || p === "normalcamera") return "normal";
+  if (p.includes("bump")) return "bump";
+  if (p.includes("emissive") || p.includes("emission") || p === "incandescence") return "emissive";
+  if (p === "specularfactor" || p === "specularweight") return "specularFactor";
+  if (p.includes("specular")) return "specularColor";
+  if (p.includes("roughness")) return "roughness";
+  if (p.includes("shininess") || p.includes("gloss")) return "gloss";
+  if (p.includes("metal") || p === "reflectionfactor") return "metalness";
+  if (p.includes("occlusion") || p.startsWith("ambient") || p === "ao" || p.includes("aomap")) return "occlusion";
+  if (p === "displacementcolor" || p === "displacementfactor" || p === "displacement") return "displacement";
+  return undefined;
+}
+
+interface TextureSource { name: string; uvSet: string; bytes?: Uint8Array; path?: string; layer?: { blendMode: number; alpha: number } }
+
+/**
+ * Resolve every Texture and LayeredTexture connected to a material, decode what needs pixel work and write the
+ * glTF images, textures and material texture infos. See {@link FBXImportOptions} for the slot mapping.
+ */
+async function buildMaterialTextures(ctx: {
+  objectMap: Map<string, Node>; links: readonly Link[]; incoming: ReadonlyMap<string, readonly Link[]>;
+  materialEntries: ReadonlyArray<[string, Node]>; materials: Record<string, any>[]; materialIndex: ReadonlyMap<string, number>;
+  images: Record<string, unknown>[]; textures: Record<string, unknown>[]; diagnostics: FBXDiagnostic[]; dependencies: string[];
+  limit: Limits; resolveTexture?: FBXImportOptions["resolveTexture"];
+}): Promise<{ materialUv: Map<number, MaterialUv>; displacement: Map<number, MaterialDisplacement>; usesWebp: boolean }> {
+  const { objectMap, incoming, diagnostics, limit } = ctx;
+  const pixels = await import("./FBXTextures.js");
+  const materialUv = new Map<number, MaterialUv>(), displacement = new Map<number, MaterialDisplacement>();
+  let usesWebp = false;
+  const warn = (code: string, message: string) => diagnostics.push({ code, message, severity: "warning" });
+  const textureLimits = { maxDimension: limit.maxTextureDimension, maxPixels: limit.maxTexturePixels };
+  const charge = (width: number, height: number) => {
+    const n = width * height;
+    if (!Number.isSafeInteger(n) || limit.texturePixels + n > limit.maxTexturePixels) throw new Error("FBX_LIMIT_TEXTURE_PIXELS: aggregate texture pixels exceed limit");
+    limit.texturePixels += n;
+  };
+  const bytesCache = new Map<string, Promise<Uint8Array | undefined>>();
+  /** Bytes of one Texture node, from its Video content or the caller's resolver. */
+  async function source(textureId: string, layer?: TextureSource["layer"]): Promise<TextureSource | undefined> {
+    const texture = objectMap.get(textureId)!;
+    const name = cleanName(text(texture.values[1])) || textureId;
+    const videoLink = (incoming.get(textureId) ?? []).find((candidate) => objectMap.get(candidate.child)?.name === "Video");
+    const video = videoLink && objectMap.get(videoLink.child);
+    const path = scalar(child(texture, "RelativeFilename")) || scalar(child(video, "RelativeFilename")) || scalar(child(texture, "FileName")) || scalar(child(video, "Filename"));
+    const uvSetValue = property(texture, "UVSet")?.[0];
+    const uvSet = typeof uvSetValue === "string" && uvSetValue && uvSetValue !== "default" ? uvSetValue : "#0";
+    const content = child(video, "Content")?.values[0];
+    let embedded: Uint8Array | undefined;
+    if (content instanceof Uint8Array && content.length) embedded = content;
+    else if (typeof content === "string" && content) {
+      try { const decoded = atob(content.replace(/\s/g, "")); embedded = Uint8Array.from(decoded, (char) => char.charCodeAt(0)); }
+      catch { throw new Error("FBX_INVALID_TEXTURE: invalid embedded base64"); }
+    }
+    if (embedded?.length) return { name, uvSet, bytes: embedded, ...(layer ? { layer } : {}) };
+    const normalized = path.replace(/\\/g, "/");
+    if (!path) { warn("FBX_TEXTURE_MISSING_PATH", `Texture ${name} has no external path.`); return undefined; }
+    if (/^(?:[a-z]:\/|\/|file:)/i.test(normalized)) { warn("FBX_TEXTURE_ABSOLUTE_PATH", `Absolute texture path ${normalized} is not portable.`); return undefined; }
+    let decodedPath: string;
+    try { decodedPath = decodeURIComponent(normalized).replace(/\\/g, "/"); }
+    catch { throw new Error("FBX_INVALID_DEPENDENCY: malformed texture path encoding"); }
+    if (decodedPath.includes("\0") || decodedPath.split(/[/?#]/).includes("..")) throw new Error("FBX_INVALID_DEPENDENCY: texture path traversal");
+    if (!/\.(?:png|jpe?g|webp|gif|bmp|tga|tiff?|dds|psd)(?:[?#]|$)/i.test(normalized)) {
+      warn("FBX_UNSUPPORTED_TEXTURE_FORMAT", `Texture ${normalized} is not PNG, JPEG, WebP, GIF, BMP, TGA, TIFF, DDS or PSD.`); return undefined;
+    }
+    ctx.dependencies.push(normalized);
+    let bytes: Promise<Uint8Array | undefined> | undefined = bytesCache.get(normalized);
+    if (!bytes && ctx.resolveTexture) { bytes = ctx.resolveTexture(normalized); bytesCache.set(normalized, bytes); }
+    const resolved = bytes ? await bytes : undefined;
+    throwIfAborted(limit.signal);
+    return { name, uvSet, path: normalized, ...(resolved ? { bytes: resolved } : {}), ...(layer ? { layer } : {}) };
+  }
+  /** One slot's sources: a Texture, or the layers of a LayeredTexture (index 0 on top). */
+  async function slotSources(textureId: string): Promise<TextureSource[]> {
+    const node = objectMap.get(textureId)!;
+    if (node.name !== "LayeredTexture") { const one = await source(textureId); return one ? [one] : []; }
+    const layers = (incoming.get(textureId) ?? []).filter(link => objectMap.get(link.child)?.name === "Texture");
+    const modes = array(child(node, "BlendModes"), "layer blend modes"), alphas = array(child(node, "Alphas"), "layer alphas");
+    const out: TextureSource[] = [];
+    for (const [i, link] of layers.entries()) {
+      const one = await source(link.child, { blendMode: modes[i] ?? 0, alpha: alphas[i] ?? 1 });
+      if (one) out.push(one);
+    }
+    if (modes.some(mode => !Number.isInteger(mode) || mode < 0 || mode >= pixels.FBX_BLEND_MODES.length)) {
+      warn("FBX_LAYER_BLEND_MODE", `Layered texture ${cleanName(text(node.values[1]))} uses an unknown blend mode; Normal is used.`);
+    }
+    return out;
+  }
+  const decodeCache = new Map<Uint8Array, Promise<RGBAImage>>();
+  const decode = (bytes: Uint8Array): Promise<RGBAImage> => {
+    let image = decodeCache.get(bytes);
+    if (!image) {
+      image = pixels.decodeImage(bytes, textureLimits).then(decoded => { charge(decoded.width, decoded.height); return decoded; });
+      decodeCache.set(bytes, image);
+    }
+    return image;
+  };
+  /** Pixels of a slot: one decoded image, or its composited layers. Undefined when bytes are unavailable. */
+  async function slotImage(sources: readonly TextureSource[], label: string): Promise<RGBAImage | undefined> {
+    if (sources.some(src => !src.bytes)) {
+      warn("FBX_TEXTURE_UNRESOLVED", `${label} needs the bytes of ${sources.filter(src => !src.bytes).map(src => src.path).join(", ")} to process its pixels; pass resolveTexture (FBXLoader does) or embed the texture.`);
+      return undefined;
+    }
+    try {
+      if (sources.length === 1 && !sources[0]!.layer) return await decode(sources[0]!.bytes!);
+      const layers = await Promise.all(sources.map(async src => ({ image: await decode(src.bytes!), blendMode: src.layer?.blendMode ?? 5, alpha: src.layer?.alpha ?? 1 })));
+      return pixels.compositeLayers(layers);
+    } catch (error) {
+      // A WebP or progressive JPEG outside a browser has no CPU decoder here; the slot falls back to the raw image.
+      if (!(error instanceof Error) || !error.message.startsWith("FBX_UNSUPPORTED_TEXTURE_FORMAT")) throw error;
+      warn("FBX_TEXTURE_UNRESOLVED", `${label} cannot be decoded for pixel processing (${error.message}).`);
+      return undefined;
+    }
+  }
+  const addImage = async (image: RGBAImage): Promise<number> => {
+    images.push({ uri: `data:image/png;base64,${base64(await pixels.encodePNG(image))}` }); textures.push({ source: images.length - 1 }); return textures.length - 1;
+  };
+  const { images, textures } = ctx;
+  /** A texture the glTF loader can take unchanged (PNG, JPEG, WebP bytes or an external PNG/JPEG/WebP path). */
+  function passthrough(src: TextureSource): number | undefined {
+    if (src.bytes) {
+      const kind = pixels.sniffImage(src.bytes);
+      if (kind !== "png" && kind !== "jpeg" && kind !== "webp") return undefined;
+      inspectTexture(src.bytes, limit);
+      if (kind === "webp") usesWebp = true;
+      images.push({ uri: `data:image/${kind};base64,${base64(src.bytes)}` });
+    } else {
+      if (!/\.(?:png|jpe?g|webp)(?:[?#]|$)/i.test(src.path ?? "")) return undefined;
+      if (/\.webp(?:[?#]|$)/i.test(src.path!)) usesWebp = true;
+      images.push({ uri: src.path });
+    }
+    textures.push({ source: images.length - 1 }); return textures.length - 1;
+  }
+  /**
+   * When pixels are unavailable, put the first source in the slot unchanged so the material still samples it
+   * (the previous import behaviour); packing, inversion or layering for that slot is then not applied.
+   */
+  const fallback = (sources: readonly TextureSource[]): number | undefined => sources.length ? passthrough(sources[0]!) : undefined;
+  /** Texture index for a colour slot: passthrough when possible, else decoded (and layered) pixels as PNG. */
+  async function colorTexture(sources: readonly TextureSource[], label: string): Promise<number | undefined> {
+    if (sources.length === 1 && !sources[0]!.layer) { const direct = passthrough(sources[0]!); if (direct !== undefined) return direct; }
+    const image = await slotImage(sources, label);
+    return image ? addImage(image) : fallback(sources);
+  }
+
+  for (const [materialId, materialNode] of ctx.materialEntries) {
+    const index = ctx.materialIndex.get(materialId)!, target = ctx.materials[index]!;
+    const label = (slot: string) => `Material ${target.name} ${slot} texture`;
+    const bySlot = new Map<TextureSlot, { sources: TextureSource[]; property: string }>();
+    for (const link of incoming.get(materialId) ?? []) {
+      const kind = objectMap.get(link.child)?.name;
+      if (kind !== "Texture" && kind !== "LayeredTexture") continue;
+      const slot = textureSlot(link.property);
+      if (!slot) {
+        warn("FBX_UNSUPPORTED_TEXTURE_SLOT", `Texture slot ${link.property} of material ${target.name} has no glTF equivalent (${/reflection|vectordisplacement/i.test(link.property) ? "environment reflection colour and vector displacement need a renderer-specific map" : "unknown property"}); it is not represented.`);
+        continue;
+      }
+      const sources = await slotSources(link.child);
+      if (!sources.length) continue;
+      const existing = bySlot.get(slot);
+      if (existing) {
+        // Several textures on one slot without a LayeredTexture: stack them with Normal blending, first on top.
+        warn("FBX_TEXTURE_SLOT_STACKED", `${label(slot)} has several textures connected; they are composited with Normal blending.`);
+        existing.sources.push(...sources.map(src => ({ ...src, layer: src.layer ?? { blendMode: 5, alpha: 1 } })));
+        if (existing.sources[0] && !existing.sources[0].layer) existing.sources[0] = { ...existing.sources[0], layer: { blendMode: 5, alpha: 1 } };
+      } else bySlot.set(slot, { sources, property: link.property });
+    }
+    if (!bySlot.size) continue;
+    const uv: MaterialUv = { infos: [] };
+    materialUv.set(index, uv);
+    const info = (textureIndex: number, key: string, extra: Record<string, unknown> = {}): Record<string, unknown> => {
+      const entry: Record<string, unknown> = { index: textureIndex, ...extra }; uv.infos.push({ info: entry, key }); return entry;
+    };
+    const keyOf = (slot: TextureSlot) => bySlot.get(slot)!.sources[0]!.uvSet;
+    const mismatch = (a: TextureSlot, b: TextureSlot) => {
+      if (keyOf(a) !== keyOf(b)) warn("FBX_TEXTURE_UV_MISMATCH", `${label(b)} uses UV set ${keyOf(b)} but is combined with the ${a} texture on ${keyOf(a)}; the ${a} set is used.`);
+    };
+
+    // Base colour, optionally multiplied by a DiffuseFactor map and given alpha from an opacity map.
+    const base = bySlot.get("base"), factor = bySlot.get("baseFactor"), opacity = bySlot.get("opacity");
+    if (base || opacity || factor) {
+      const key = keyOf(base ? "base" : opacity ? "opacity" : "baseFactor");
+      let textureIndex: number | undefined;
+      if (!opacity && !factor) textureIndex = await colorTexture(base!.sources, label("base colour"));
+      else {
+        let rgba = base ? await slotImage(base.sources, label("base colour")) : undefined;
+        if (factor) {
+          const f = await slotImage(factor.sources, label("diffuse factor"));
+          if (f) {
+            if (base) mismatch("base", "baseFactor");
+            rgba = rgba ? pixels.compositeLayers([{ image: f, blendMode: 2, alpha: 1 }, { image: rgba, blendMode: 5, alpha: 1 }])
+              : { ...f, data: Uint8Array.from(f.data, (v, i) => i % 4 === 3 ? 255 : Math.round((0.2126 * f.data[i - (i % 4)]! + 0.7152 * f.data[i - (i % 4) + 1]! + 0.0722 * f.data[i - (i % 4) + 2]!))) };
+          }
+        }
+        if (opacity) {
+          const op = await slotImage(opacity.sources, label("opacity"));
+          if (op) {
+            if (base) mismatch("base", "opacity");
+            // A map with a real alpha channel carries opacity in alpha; otherwise white is opaque (luminance).
+            let hasAlpha = false; for (let i = 3; i < op.data.length; i += 4) if (op.data[i] !== 255) { hasAlpha = true; break; }
+            rgba = pixels.applyOpacity(rgba, target.pbrMetallicRoughness.baseColorFactor, op, hasAlpha ? "alpha" : "luminance", false);
+            target.alphaMode = "BLEND";
+          }
+        }
+        if (rgba) textureIndex = await addImage(rgba);
+        else if (base) textureIndex = await colorTexture(base.sources, label("base colour"));
+        if (opacity && target.alphaMode !== "BLEND") {
+          // Opacity pixels unavailable: blend with the opacity map kept for tooling.
+          target.alphaMode = "BLEND";
+          const raw = fallback(opacity.sources);
+          if (raw !== undefined) target.extras = { ...(target.extras ?? {}), alphaTexture: { index: raw } };
+        }
+      }
+      if (textureIndex !== undefined) target.pbrMetallicRoughness.baseColorTexture = info(textureIndex, key);
+    }
+
+    // Normal map, else a normal map derived from the bump (height) map.
+    const normal = bySlot.get("normal"), bump = bySlot.get("bump");
+    if (normal) {
+      const t = await colorTexture(normal.sources, label("normal"));
+      if (t !== undefined) target.normalTexture = info(t, keyOf("normal"));
+      if (bump) warn("FBX_BUMP_WITH_NORMAL_MAP", `${label("bump")} is ignored because the material also has a normal map.`);
+    } else if (bump) {
+      const height = await slotImage(bump.sources, label("bump"));
+      if (!height) { const raw = fallback(bump.sources); if (raw !== undefined) target.normalTexture = info(raw, keyOf("bump")); }
+      else {
+        // BumpFactor scales the height map: a full black-to-white step across one texel tilts the normal by atan(BumpFactor * 4).
+        const strength = Math.max(0, propNumber(materialNode, "BumpFactor", 1)) * 4;
+        target.normalTexture = info(await addImage(pixels.bumpToNormal(height, strength)), keyOf("bump"));
+      }
+    }
+
+    const emissive = bySlot.get("emissive");
+    if (emissive) {
+      const t = await colorTexture(emissive.sources, label("emissive"));
+      if (t !== undefined) {
+        target.emissiveTexture = info(t, keyOf("emissive"));
+        if (Array.isArray(target.emissiveFactor) && target.emissiveFactor.every((c: number) => c === 0)) target.emissiveFactor = [1, 1, 1];
+      }
+    }
+
+    // KHR_materials_specular: colour map as specularColorTexture, scalar map in the alpha of specularTexture.
+    const specColor = bySlot.get("specularColor"), specFactor = bySlot.get("specularFactor");
+    if (specColor || specFactor) {
+      const ext: Record<string, unknown> = { ...(target.extensions?.KHR_materials_specular ?? {}) };
+      if (specColor) { const t = await colorTexture(specColor.sources, label("specular colour")); if (t !== undefined) ext.specularColorTexture = info(t, keyOf("specularColor")); }
+      if (specFactor) {
+        const img = await slotImage(specFactor.sources, label("specular factor"));
+        if (img) {
+          const data = new Uint8Array(img.data.length);
+          for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = data[i + 2] = 255; data[i + 3] = Math.round(0.2126 * img.data[i]! + 0.7152 * img.data[i + 1]! + 0.0722 * img.data[i + 2]!); }
+          ext.specularTexture = info(await addImage({ ...img, data }), keyOf("specularFactor"));
+        } else { const raw = fallback(specFactor.sources); if (raw !== undefined) ext.specularTexture = info(raw, keyOf("specularFactor")); }
+      }
+      if (Object.keys(ext).length) target.extensions = { ...(target.extensions ?? {}), KHR_materials_specular: ext };
+    }
+
+    // Roughness (or gloss, inverted), metalness and occlusion pack into glTF's ORM channels.
+    const rough = bySlot.get("roughness") ?? bySlot.get("gloss"), metal = bySlot.get("metalness"), occ = bySlot.get("occlusion");
+    if (bySlot.has("roughness") && bySlot.has("gloss")) warn("FBX_GLOSS_WITH_ROUGHNESS", `${label("glossiness")} is ignored because the material has a roughness map.`);
+    const roughSlot: TextureSlot | undefined = bySlot.has("roughness") ? "roughness" : bySlot.has("gloss") ? "gloss" : undefined;
+    if (rough || metal) {
+      const [ri, mi] = await Promise.all([rough && slotImage(rough.sources, label(roughSlot!)), metal && slotImage(metal.sources, label("metalness"))]);
+      const ormKey = keyOf(roughSlot ?? "metalness");
+      if (roughSlot && metal) mismatch(roughSlot, "metalness");
+      const occlusionShares = occ && keyOf("occlusion") === ormKey;
+      const oi = occlusionShares ? await slotImage(occ!.sources, label("occlusion")) : undefined;
+      if (ri || mi) {
+        const packed = pixels.packMetallicRoughness({
+          ...(ri ? { roughness: { image: ri, map: roughSlot === "gloss" ? (g: number) => 1 - g : (r: number) => r } } : {}),
+          ...(mi ? { metalness: { image: mi } } : {}),
+          ...(oi ? { occlusion: { image: oi } } : {})
+        });
+        const t = await addImage(packed);
+        target.pbrMetallicRoughness.metallicRoughnessTexture = info(t, ormKey);
+        if (ri) target.pbrMetallicRoughness.roughnessFactor = 1;
+        if (mi) target.pbrMetallicRoughness.metallicFactor = 1;
+        if (oi) target.occlusionTexture = info(t, ormKey);
+      } else {
+        const raw = fallback((rough ?? metal)!.sources);
+        if (raw !== undefined) {
+          target.pbrMetallicRoughness.metallicRoughnessTexture = info(raw, ormKey);
+          if (rough) target.pbrMetallicRoughness.roughnessFactor = 1;
+          if (metal) target.pbrMetallicRoughness.metallicFactor = 1;
+        }
+      }
+    }
+    if (occ && !target.occlusionTexture) {
+      const oi = await slotImage(occ.sources, label("occlusion"));
+      if (oi) target.occlusionTexture = info(await addImage(pixels.packMetallicRoughness({ occlusion: { image: oi } })), keyOf("occlusion"));
+      else { const raw = fallback(occ.sources); if (raw !== undefined) target.occlusionTexture = info(raw, keyOf("occlusion")); }
+    }
+
+    const disp = bySlot.get("displacement");
+    if (disp) {
+      const image = await slotImage(disp.sources, label("displacement"));
+      if (image) displacement.set(index, { image, scale: propNumber(materialNode, "DisplacementFactor", 1), key: keyOf("displacement"), texture: disp.sources[0]!.name });
+    }
+  }
+  // Texture objects connected to nothing are not an error, but a texture linked to a non-material is reported.
+  for (const link of ctx.links) {
+    const kind = objectMap.get(link.child)?.name;
+    if ((kind === "Texture" || kind === "LayeredTexture") && !ctx.materialIndex.has(link.parent) && objectMap.get(link.parent)?.name !== "LayeredTexture" && objectMap.has(link.parent)) {
+      warn("FBX_TEXTURE_UNBOUND", `Texture ${cleanName(text(objectMap.get(link.child)!.values[1]))} is connected to a ${objectMap.get(link.parent)!.name}, not a material; it is not represented.`);
+    }
+  }
+  return { materialUv, displacement, usesWebp };
+}
+
+const CURVE_GEOMETRY = new Set(["NurbsCurve", "NurbsSurface", "Nurbs", "TrimNurbsSurface", "Line", "Patch"]);
+/** Upper bound on tessellated grid steps per direction and on polyline segments per curve. */
+const MAX_TESSELLATION_STEPS = 1024;
+
+/**
+ * Tessellate FBX NURBS curves and surfaces, trimmed NURBS surfaces, patches and lines into glTF primitives
+ * (triangles for surfaces with normals and a 0..1 parameter UV in TEXCOORD_0, line segments for curves).
+ */
+async function buildCurveGeometry(geometry: Node, objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, material: number | undefined,
+  builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits): Promise<Record<string, unknown>[]> {
+  const curves = await import("./FBXCurves.js");
+  const kind = text(geometry.values[2]), name = cleanName(text(geometry.values[1]));
+  const points4 = (node: Node, label: string, dimension = 4): P4[] => {
+    const data = array(child(node, "Points"), label);
+    if (!data.length || data.length % dimension) throw new Error(`FBX_INVALID_NURBS: ${label} points must be groups of ${dimension}`);
+    return Array.from({ length: data.length / dimension }, (_, i) => [data[i * dimension]!, data[i * dimension + 1]!, dimension > 2 ? data[i * dimension + 2]! : 0, dimension > 3 ? data[i * dimension + 3]! : 1] as P4);
+  };
+  const pairNumbers = (node: Node, field: string, fallback: [number, number]): [number, number] => {
+    const values = child(node, field)?.values ?? [];
+    const list = Array.isArray(values[0]) ? (values[0] as number[]) : values.map(v => Number(v));
+    return list.length >= 2 ? [number(list[0], field), number(list[1], field)] : fallback;
+  };
+  const pairText = (node: Node, field: string): [string, string] => {
+    const values = child(node, field)?.values ?? [];
+    return [text(values[0]), text(values[1] ?? values[0])];
+  };
+  const lineStrips = (strips: Vec3[][]): Record<string, unknown> => {
+    const positions: number[] = [];
+    for (const strip of strips) for (let i = 0; i + 1 < strip.length; i++) positions.push(...strip[i]!, ...strip[i + 1]!);
+    if (!positions.length) throw new Error(`FBX_INVALID_NURBS: ${kind} ${name} has no segments`);
+    chargeElements(limit, positions.length);
+    return { attributes: { POSITION: builder.add(positions, 3, "float", true) }, mode: 1, ...(material !== undefined ? { material } : {}) };
+  };
+  const triangles = (mesh: import("./FBXCurves").SurfaceMesh): Record<string, unknown> => {
+    if (!mesh.indices.length) throw new Error(`FBX_INVALID_NURBS: ${kind} ${name} has no triangles after trimming`);
+    chargeElements(limit, mesh.positions.length * 3);
+    return {
+      attributes: { POSITION: builder.add(mesh.positions, 3, "float", true), NORMAL: builder.add(mesh.normals, 3), TEXCOORD_0: builder.add(mesh.uvs.map((v, i) => i % 2 ? 1 - v : v), 2) },
+      indices: builder.add(mesh.indices, 1, "uint"), mode: 4, ...(material !== undefined ? { material } : {})
+    };
+  };
+  const curve = (node: Node, dimension = 4) => {
+    const order = number(scalar(child(node, "Order"), "4"), "curve order");
+    const spec = curves.curveFromFBX(order - 1, scalar(child(node, "Form"), "Open"), points4(node, "NURBS curve", dimension), array(child(node, "KnotVector"), "curve knots"));
+    const spans = new Set(spec.knots.slice(spec.degree, spec.points.length + 1)).size - 1;
+    const segments = Math.min(MAX_TESSELLATION_STEPS, Math.max(spans * 16, spec.points.length * 8));
+    chargeElements(limit, segments * 3);
+    return curves.tessellateCurve(spec, segments);
+  };
+  const surface = (node: Node): import("./FBXCurves").SurfaceMesh => {
+    const [orderU, orderV] = pairNumbers(node, "NurbsSurfaceOrder", [4, 4]);
+    const [countU, countV] = pairNumbers(node, "Dimensions", [0, 0]);
+    const [stepU, stepV] = pairNumbers(node, "Step", [4, 4]);
+    const points = points4(node, "NURBS surface");
+    if (!Number.isInteger(countU) || !Number.isInteger(countV) || countU * countV !== points.length) throw new Error("FBX_INVALID_NURBS: surface Dimensions do not match its point count");
+    const [formU, formV] = pairText(node, "Form");
+    // Periodic directions wrap their first degree rows/columns, as for curves.
+    let grid = points, cu = countU, cv = countV;
+    const degreeU = orderU - 1, degreeV = orderV - 1;
+    if (/periodic/i.test(formU)) { const rows: P4[] = []; for (let j = 0; j < cv; j++) { const row = grid.slice(j * cu, (j + 1) * cu); rows.push(...row, ...row.slice(0, degreeU)); } grid = rows; cu += degreeU; }
+    if (/periodic/i.test(formV)) { grid = [...grid, ...grid.slice(0, degreeV * cu)]; cv += degreeV; }
+    const extend = (knots: number[], count: number, degree: number) => {
+      const out = [...knots];
+      while (out.length < count + degree + 1) out.push(out[out.length - 1]! + ((out[out.length - 1]! - out[out.length - 2]!) || 1));
+      return out;
+    };
+    const knotsU = extend(array(child(node, "KnotVectorU"), "surface U knots"), cu, degreeU), knotsV = extend(array(child(node, "KnotVectorV"), "surface V knots"), cv, degreeV);
+    curves.checkNurbs(degreeU, knotsU, cu, "surface U"); curves.checkNurbs(degreeV, knotsV, cv, "surface V");
+    const spec = { degreeU, degreeV, countU: cu, countV: cv, knotsU, knotsV, points: grid };
+    const spansU = new Set(knotsU.slice(degreeU, cu + 1)).size - 1, spansV = new Set(knotsV.slice(degreeV, cv + 1)).size - 1;
+    const su = Math.min(MAX_TESSELLATION_STEPS, Math.max(1, spansU * Math.max(1, stepU))), sv = Math.min(MAX_TESSELLATION_STEPS, Math.max(1, spansV * Math.max(1, stepV)));
+    chargeElements(limit, (su + 1) * (sv + 1) * 10);
+    return curves.tessellateGrid(curves.nurbsSurfaceEvaluator(spec), su, sv, propNumber(node, "FlipNormals", number(scalar(child(node, "FlipNormals"), "0"), "FlipNormals")) !== 0);
+  };
+  const linked = (id: string, type: string) => (incoming.get(id) ?? []).map(link => objects.get(link.child)).filter((n): n is Node => n?.name === "Geometry" && text(n.values[2]) === type);
+
+  if (kind === "NurbsCurve") return [lineStrips([curve(geometry)])];
+  if (kind === "Line") {
+    const points = points4(geometry, "line", array(child(geometry, "Points"), "line").length % 3 === 0 && array(child(geometry, "Points"), "line").length % 4 !== 0 ? 3 : 4);
+    const indexes = array(child(geometry, "PointsIndex"), "line index");
+    const strips: Vec3[][] = []; let current: Vec3[] = [];
+    const order = indexes.length ? indexes : points.map((_, i) => i);
+    for (const raw of order) {
+      const at = raw < 0 ? -raw - 1 : raw;
+      const p = points[at]; if (!p) throw new Error("FBX_INVALID_NURBS: line index out of range");
+      current.push([p[0], p[1], p[2]]);
+      if (raw < 0) { strips.push(current); current = []; }
+    }
+    if (current.length) strips.push(current);
+    return [lineStrips(strips)];
+  }
+  if (kind === "NurbsSurface" || kind === "Nurbs") return [triangles(surface(geometry))];
+  if (kind === "TrimNurbsSurface") {
+    const base = linked(identifier(geometry), "NurbsSurface")[0];
+    if (!base) throw new Error(`FBX_INVALID_NURBS: trimmed surface ${name} has no NurbsSurface`);
+    const mesh = surface(base);
+    // Boundaries are NURBS curves in the surface's parameter space; map them to the normalized [0, 1] range.
+    const boundaries = linked(identifier(geometry), "Boundary").map(boundary =>
+      linked(identifier(boundary), "NurbsCurve").flatMap(c => curve(c)).map(p => [p[0], p[1]] as [number, number]));
+    const knotsU = array(child(base, "KnotVectorU"), "surface U knots"), knotsV = array(child(base, "KnotVectorV"), "surface V knots");
+    const [orderU, orderV] = pairNumbers(base, "NurbsSurfaceOrder", [4, 4]), [countU, countV] = pairNumbers(base, "Dimensions", [0, 0]);
+    const range = (knots: number[], degree: number, count: number) => [knots[degree] ?? 0, knots[count] ?? 1] as const;
+    const [ua, ub] = range(knotsU, orderU - 1, countU), [va, vb] = range(knotsV, orderV - 1, countV);
+    const normalized = boundaries.map(loop => loop.map(([u, v]) => [(u - ua) / ((ub - ua) || 1), (v - va) / ((vb - va) || 1)] as [number, number]));
+    return [triangles(curves.trimSurface(mesh, normalized.filter(loop => loop.length >= 3)))];
+  }
+  // Patch
+  const types = pairText(geometry, "PatchType").map(curves.patchType);
+  if (!types[0] || !types[1]) throw new Error(`FBX_INVALID_PATCH: patch ${name} has unknown PatchType ${pairText(geometry, "PatchType").join(",")}`);
+  const [countU, countV] = pairNumbers(geometry, "Dimensions", [0, 0]);
+  const [stepU, stepV] = pairNumbers(geometry, "Steps", [4, 4]);
+  const [closedU, closedV] = pairNumbers(geometry, "Closed", [0, 0]);
+  const points = points4(geometry, "patch", array(child(geometry, "Points"), "patch").length === countU * countV * 3 ? 3 : 4);
+  if (countU * countV !== points.length || countU < 2 || countV < 2) throw new Error("FBX_INVALID_PATCH: patch Dimensions do not match its point count");
+  const patch = curves.patchEvaluator(types[0], types[1], countU, countV, closedU !== 0, closedV !== 0, points);
+  const su = Math.min(MAX_TESSELLATION_STEPS, patch.segmentsU * Math.max(1, stepU)), sv = Math.min(MAX_TESSELLATION_STEPS, patch.segmentsV * Math.max(1, stepV));
+  chargeElements(limit, (su + 1) * (sv + 1) * 10);
+  const mesh = curves.tessellateGrid(patch.point, su, sv);
+  // Caps close a tube: a capped direction fans each end ring (the rows at the other parameter's ends) to its centroid.
+  const cap = (field: string) => { const v = child(geometry, field)?.values[0]; return v !== undefined ? number(v, field) !== 0 : propNumber(geometry, field, 0) !== 0; };
+  const row = su + 1;
+  const gridCount = mesh.positions.length / 3, middle = [0, 1, 2].map(k => { let sum = 0; for (let i = 0; i < gridCount; i++) sum += mesh.positions[i * 3 + k]!; return sum / gridCount; });
+  const fan = (ring: number[]) => {
+    const centre = [0, 0, 0];
+    for (const i of ring) for (let k = 0; k < 3; k++) centre[k]! += mesh.positions[i * 3 + k]! / ring.length;
+    const normal = [0, 0, 0];
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!, p = (j: number, k: number) => mesh.positions[j * 3 + k]! - centre[k]!;
+      normal[0]! += p(a, 1) * p(b, 2) - p(a, 2) * p(b, 1); normal[1]! += p(a, 2) * p(b, 0) - p(a, 0) * p(b, 2); normal[2]! += p(a, 0) * p(b, 1) - p(a, 1) * p(b, 0);
+    }
+    // Face the cap away from the middle of the patch.
+    const outward = normal[0]! * (centre[0]! - middle[0]!) + normal[1]! * (centre[1]! - middle[1]!) + normal[2]! * (centre[2]! - middle[2]!) >= 0;
+    const l = Math.hypot(...normal) || 1, sign = outward ? 1 : -1;
+    const base = mesh.positions.length / 3, centreIndex = base + ring.length;
+    for (const i of ring) { mesh.positions.push(mesh.positions[i * 3]!, mesh.positions[i * 3 + 1]!, mesh.positions[i * 3 + 2]!); mesh.normals.push(...normal.map(n => (n / l) * sign)); mesh.uvs.push(mesh.uvs[i * 2]!, mesh.uvs[i * 2 + 1]!); mesh.params.push(0, 0); }
+    mesh.positions.push(...centre); mesh.normals.push(...normal.map(n => (n / l) * sign)); mesh.uvs.push(0.5, 0.5); mesh.params.push(0, 0);
+    for (let i = 0; i < ring.length; i++) {
+      const a = base + i, b = base + (i + 1) % ring.length;
+      if (outward) mesh.indices.push(centreIndex, a, b); else mesh.indices.push(centreIndex, b, a);
+    }
+  };
+  if (cap("VCapped")) { fan(Array.from({ length: su }, (_, i) => i)); fan(Array.from({ length: su }, (_, i) => sv * row + i)); }
+  if (cap("UCapped")) { fan(Array.from({ length: sv }, (_, j) => j * row)); fan(Array.from({ length: sv }, (_, j) => j * row + su)); }
+  return [triangles(mesh)];
 }
 
 function connections(nodes: readonly Node[]): Link[] {
@@ -694,7 +1260,7 @@ function connections(nodes: readonly Node[]): Link[] {
 function colorProperty(node: Node, name: string, fallback: Vec3): Vec3 {
   const value = propVec(node, name, fallback); return value.map((n) => Math.max(0, Math.min(1, n))) as Vec3;
 }
-function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImportResult {
+async function compile(nodes: readonly Node[], version: number, limit: Limits, resolveTexture?: FBXImportOptions["resolveTexture"]): Promise<FBXImportResult> {
   const objectNode = nodes.find((n) => n.name === "Objects");
   if (!objectNode) throw new Error("FBX_INVALID_DOCUMENT: Objects section missing");
   const objectMap = new Map<string, Node>();
@@ -748,74 +1314,13 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     return { name: cleanName(text(m.values[1])), alphaMode: alpha < 0.999 ? "BLEND" : "OPAQUE", pbrMetallicRoughness: { baseColorFactor: [Math.min(1, diffuse[0] * factor), Math.min(1, diffuse[1] * factor), Math.min(1, diffuse[2] * factor), alpha], metallicFactor: 0, roughnessFactor: Math.sqrt(2 / (shininess + 2)) }, emissiveFactor: colorProperty(m, "EmissiveColor", [0, 0, 0]) } as Record<string, any>;
   });
   const materialIndex = new Map(materialEntries.map(([id], index) => [id, index]));
-  // Texture UVSet names resolve to TEXCOORD indices once every mesh is built.
-  const textureUvSets: Array<{ info: Record<string, unknown>; uvSet: string; texture: string }> = [];
-  const uvSetNames = new Map<string, Set<number>>();
   const images: Record<string, unknown>[] = [], textures: Record<string, unknown>[] = [];
-  for (const link of links) {
-    const texture = objectMap.get(link.child), material = materialIndex.get(link.parent);
-    if (texture?.name !== "Texture" || material === undefined) continue;
-    const videoLink = (incoming.get(link.child) ?? []).find((candidate) => objectMap.get(candidate.child)?.name === "Video");
-    const video = videoLink && objectMap.get(videoLink.child);
-    const path = scalar(child(texture, "RelativeFilename")) || scalar(child(video, "RelativeFilename")) || scalar(child(texture, "FileName")) || scalar(child(video, "Filename"));
-    const content = child(video, "Content")?.values[0];
-    let embedded: Uint8Array | undefined;
-    if (content instanceof Uint8Array && content.length) embedded = content;
-    else if (typeof content === "string" && content) {
-      try { const decoded = atob(content.replace(/\s/g, "")); embedded = Uint8Array.from(decoded, (char) => char.charCodeAt(0)); }
-      catch { throw new Error("FBX_INVALID_TEXTURE: invalid embedded base64"); }
-    }
-    const normalized = path.replace(/\\/g, "/");
-    let uri: string;
-    if (embedded?.length) {
-      const image = inspectTexture(embedded, limit);
-      uri = `data:${image.mime};base64,${base64(embedded)}`;
-    } else {
-      if (!path) { diagnostics.push({ code: "FBX_TEXTURE_MISSING_PATH", message: `Texture ${cleanName(text(texture.values[1]))} has no external path.`, severity: "warning" }); continue; }
-      if (/^(?:[a-z]:\/|\/|file:)/i.test(normalized)) { diagnostics.push({ code: "FBX_TEXTURE_ABSOLUTE_PATH", message: `Absolute texture path ${normalized} is not portable.`, severity: "warning" }); continue; }
-      let decodedPath: string;
-      try { decodedPath = decodeURIComponent(normalized).replace(/\\/g, "/"); }
-      catch { throw new Error("FBX_INVALID_DEPENDENCY: malformed texture path encoding"); }
-      if (decodedPath.includes("\0") || decodedPath.split(/[/?#]/).includes("..")) throw new Error("FBX_INVALID_DEPENDENCY: texture path traversal");
-      if (!/\.(?:png|jpe?g|webp|gif|bmp|tga)(?:[?#]|$)/i.test(normalized)) { diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_FORMAT", message: `Texture ${normalized} requires a supported image codec.`, severity: "warning" }); continue; }
-      uri = normalized; dependencies.push(normalized);
-    }
-    const textureIndex = textures.length; images.push({ uri }); textures.push({ source: images.length - 1 });
-    const target = materials[material]!; const prop = link.property.toLowerCase();
-    const uvSet = property(texture, "UVSet")?.[0];
-    const info = (): Record<string, unknown> => {
-      const entry: Record<string, unknown> = { index: textureIndex };
-      if (typeof uvSet === "string" && uvSet && uvSet !== "default") textureUvSets.push({ info: entry, uvSet, texture: cleanName(text(texture.values[1])) });
-      return entry;
-    };
-    if (!prop || prop.includes("diffuse") || prop.includes("basecolor")) target.pbrMetallicRoughness.baseColorTexture = info();
-    else if (prop.includes("normal") || prop.includes("bump")) target.normalTexture = info();
-    else if (prop.includes("emissive")) {
-      target.emissiveTexture = info();
-      if (Array.isArray(target.emissiveFactor) && target.emissiveFactor.every((c: number) => c === 0)) target.emissiveFactor = [1, 1, 1];
-    } else if (prop.includes("roughness") || prop.includes("shininess") || prop.includes("metallic") || prop.includes("metalness") || prop.includes("reflectionfactor")) {
-      if (!target.pbrMetallicRoughness.metallicRoughnessTexture) {
-        target.pbrMetallicRoughness.metallicRoughnessTexture = info();
-      } else {
-        target.extras = { ...(target.extras ?? {}), secondaryMetallicRoughnessTexture: { index: textureIndex, channel: prop } };
-      }
-      if (prop.includes("metallic") || prop.includes("metalness")) target.pbrMetallicRoughness.metallicFactor = 1;
-      if (prop.includes("roughness")) target.pbrMetallicRoughness.roughnessFactor = 1;
-    } else if (prop.includes("specular")) {
-      target.extensions = {
-        ...(target.extensions ?? {}),
-        KHR_materials_specular: {
-          ...(target.extensions?.KHR_materials_specular ?? {}),
-          ...(prop.includes("factor") ? { specularTexture: info() } : { specularColorTexture: info() })
-        }
-      };
-    } else if (prop.includes("occlusion") || prop.includes("ambient") || prop === "ao" || prop.includes("aomap")) {
-      target.occlusionTexture = info();
-    } else if (prop.includes("transparent") || prop.includes("transparency") || prop.includes("opacity") || prop.includes("alpha")) {
-      target.alphaMode = "BLEND";
-      target.extras = { ...(target.extras ?? {}), alphaTexture: { index: textureIndex } };
-    } else diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_SLOT", message: `Texture slot ${link.property} is not represented.`, severity: "warning" });
-  }
+  const { materialUv, displacement, usesWebp } = await buildMaterialTextures({
+    objectMap, links, incoming, materialEntries, materials, materialIndex, images, textures, diagnostics, dependencies, limit, resolveTexture
+  });
+  const { sampleScalar } = await import("./FBXTextures.js");
+  const meshContext: MeshContext = { materialUv, displacement, sample: (image, u, v) => sampleScalar(image, u, v) };
+  const extraVertexColors: FBXExtraVertexColors[] = [];
   const meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [], geometricNodes: Record<string, unknown>[] = [];
   // The scene path looks a node's geometry up by mesh name, so two models with the same name must not share one.
   const morphs = new Map<number, BlendChannel[]>();
@@ -828,7 +1333,8 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   };
   for (const [id, model] of models) {
     const meshLinks = (incoming.get(id) ?? []).filter((link) => objectMap.get(link.child)?.name === "Geometry" && text(objectMap.get(link.child)?.values[2]) === "Mesh");
-    if (!meshLinks.length) continue;
+    const curveLinks = (incoming.get(id) ?? []).filter((link) => objectMap.get(link.child)?.name === "Geometry" && CURVE_GEOMETRY.has(text(objectMap.get(link.child)?.values[2])));
+    if (!meshLinks.length && !curveLinks.length) continue;
     const localMaterials = (incoming.get(id) ?? []).filter((link) => materialIndex.has(link.child)).map((link) => materialIndex.get(link.child)!);
     const primitives: Record<string, unknown>[] = []; let modelSkin: SkinData | undefined, sawUnskinned = false;
     const channels = meshLinks.flatMap(link => blendChannels(link.child, objectMap, incoming, limit));
@@ -838,8 +1344,11 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       if (modelSkin && skin) throw new Error("FBX_UNSUPPORTED_SKIN: multiple skinned geometry objects on one model");
       if ((skin && sawUnskinned) || (!skin && modelSkin)) throw new Error("FBX_UNSUPPORTED_SKIN: mixed skinned and unskinned geometry on one model");
       if (!skin) sawUnskinned = true;
-      const mesh = buildMesh(geometry, shapes, localMaterials, skin, builder, diagnostics, limit, uvSetNames); primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
+      const mesh = buildMesh(geometry, shapes, localMaterials, skin, builder, diagnostics, limit, meshContext);
+      for (const set of mesh.colorSets) extraVertexColors.push({ mesh: meshes.length, primitive: primitives.length + set.primitive, set: set.set, name: set.name, values: set.values });
+      primitives.push(...mesh.primitives); modelSkin = skin ?? modelSkin;
     }
+    for (const link of curveLinks) primitives.push(...await buildCurveGeometry(objectMap.get(link.child)!, objectMap, incoming, localMaterials[0], builder, diagnostics, limit));
     const modelNode = modelNodes[modelIndex.get(id)! - 1]!;
     const geoTranslation = propVec(model, "GeometricTranslation", [0, 0, 0]), geoRotation = propVec(model, "GeometricRotation", [0, 0, 0]), geoScale = propVec(model, "GeometricScaling", [1, 1, 1]);
     const hasGeometricTransform = geoTranslation.some((v) => v !== 0) || geoRotation.some((v) => v !== 0) || geoScale.some((v) => v !== 1);
@@ -858,17 +1367,10 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       target.skin = skins.length; skins.push({ name: `${cleanName(text(model.values[1]))}-skin`, joints, inverseBindMatrices: builder.add(modelSkin.inverseBind, 16) });
     }
   }
-  for (const { info, uvSet, texture } of textureUvSets) {
-    const sets = uvSetNames.get(uvSet);
-    if (!sets) { diagnostics.push({ code: "FBX_UV_SET_MISSING", message: `Texture ${texture} names UV set ${uvSet}, which no converted mesh has; TEXCOORD_0 is used.`, severity: "warning" }); continue; }
-    if (sets.size > 1) diagnostics.push({ code: "FBX_UV_SET_AMBIGUOUS", message: `UV set ${uvSet} of texture ${texture} has different positions on different meshes; TEXCOORD_${Math.min(...sets)} is used.`, severity: "warning" });
-    const set = Math.min(...sets);
-    if (set > 0) info.texCoord = set;
-  }
   const extraNode = (node: Record<string, unknown>): number => { geometricNodes.push(node); return models.length + geometricNodes.length; };
   const { cameras, lights, bindings } = sceneAttributes(objectMap, modelIndex, modelNodes, outgoing, unitInMeters, diagnostics, extraNode);
   const sceneUp: Vec3 = [0, 0, 0]; sceneUp[up] = us;
-  const constraints = constraintSpecs(objectMap, incoming, modelIndex, diagnostics, sceneUp);
+  const constraints = constraintSpecs(objectMap, incoming, modelIndex, diagnostics, sceneUp, (id: string) => parentByModel.get(id));
   for (const [id, model] of models) {
     const inherit = propNumber(model, "InheritType", 1);
     if (inherit !== 1 && parentByModel.has(id)) diagnostics.push({ code: "FBX_INHERIT_TYPE", message: `Model ${cleanName(text(model.values[1]))} uses scale inheritance ${inherit === 0 ? "RrSs" : "Rrs"}; glTF composes full parent matrices (RSrs), which differs only under non-uniform parent scale.`, severity: "warning" });
@@ -882,11 +1384,12 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
   }
   const animations = buildAnimations(objectMap, incoming, outgoing, modelIndex, builder, diagnostics, limit, morphs, bindings, constraints, parentOf);
   const unsupportedTypes = new Set([...objectMap.values()].filter(node =>
-    node.name === "Geometry" && !["Mesh", "Shape"].includes(text(node.values[2]))
+    node.name === "Geometry" && !["Mesh", "Shape", "Boundary"].includes(text(node.values[2])) && !CURVE_GEOMETRY.has(text(node.values[2]))
   ).map(node => `Geometry:${text(node.values[2])}`));
   if (unsupportedTypes.size) diagnostics.push({ code: "FBX_UNSUPPORTED_OBJECTS", message: `Unrepresented FBX objects: ${[...unsupportedTypes].join(", ")}.`, severity: "warning" });
   const extensionsUsed = [];
   if (lights.length) extensionsUsed.push("KHR_lights_punctual");
+  if (usesWebp) extensionsUsed.push("EXT_texture_webp");
   if (bindings.some(binding => binding.animated)) extensionsUsed.push("KHR_animation_pointer");
   if (materials.some((m) => m.extensions?.KHR_materials_specular)) extensionsUsed.push("KHR_materials_specular");
   const gltf: Record<string, unknown> = {
@@ -899,7 +1402,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     ...(lights.length ? { extensions: { KHR_lights_punctual: { lights } } } : {}),
     scenes: [{ nodes: [0] }], scene: 0, meshes, materials, images, textures, skins, animations
   };
-  return { gltf, version, unitInMeters, dependencies: [...new Set(dependencies)], diagnostics, embeddedTexturePixels: limit.texturePixels };
+  return { gltf, version, unitInMeters, dependencies: [...new Set(dependencies)], diagnostics, embeddedTexturePixels: limit.texturePixels, extraVertexColors };
 }
 
 interface Binding {
@@ -985,7 +1488,7 @@ function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, num
  * path, expression, relation, ...) and constraints without a constrained model
  * or source are reported with a diagnostic and leave the node unchanged.
  */
-function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, modelIndex: ReadonlyMap<string, number>, diagnostics: FBXDiagnostic[], sceneUp: Vec3): Map<string, FBXConstraintSpec> {
+function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, modelIndex: ReadonlyMap<string, number>, diagnostics: FBXDiagnostic[], sceneUp: Vec3, parentOf: (id: string) => string | undefined): Map<string, FBXConstraintSpec> {
   const specs = new Map<string, FBXConstraintSpec>();
   for (const [id, node] of objects) {
     if (node.name !== "Constraint") continue;
@@ -993,8 +1496,37 @@ function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<strin
     const rawType = scalar(child(node, "Type")) || text(node.values[2]);
     const kind: FBXConstraintKind | undefined = /^aim/i.test(rawType) ? "aim" : /parent/i.test(rawType) ? "parent"
       : /^position/i.test(rawType) ? "position" : /^rotation/i.test(rawType) ? "rotation" : /^scale/i.test(rawType) ? "scale" : undefined;
+    if (/ik/i.test(rawType) && /chain/i.test(rawType)) {
+      if (propNumber(node, "Active", 1) === 0) { diagnostics.push({ code: "FBX_CONSTRAINT_INACTIVE", message: `Constraint ${name} is inactive and was not applied.`, severity: "warning" }); continue; }
+      const role = (r: RegExp) => (incoming.get(id) ?? []).find(link => modelIndex.has(link.child) && r.test(link.property))?.child;
+      const first = role(/first\s*joint/i), end = role(/end\s*joint/i), effector = role(/effector/i), poleObject = role(/pole/i);
+      if (!first || !end || !effector) {
+        diagnostics.push({ code: "FBX_CONSTRAINT_UNBOUND", message: `IK constraint ${name} needs a first joint, an end joint and an effector; it was not applied.`, severity: "warning" });
+        continue;
+      }
+      const chain: string[] = [];
+      for (let at: string | undefined = end; at !== undefined; at = parentOf(at)) { chain.unshift(at); if (at === first) break; }
+      if (chain[0] !== first || chain.length < 2) {
+        diagnostics.push({ code: "FBX_CONSTRAINT_UNBOUND", message: `IK constraint ${name}: the end joint is not a descendant of the first joint; it was not applied.`, severity: "warning" });
+        continue;
+      }
+      const taken = chain.slice(0, -1).find(joint => specs.has(joint));
+      if (taken) { diagnostics.push({ code: "FBX_CONSTRAINT_STACKED", message: `IK constraint ${name} rotates a joint that already has a constraint; only the first is applied.`, severity: "warning" }); continue; }
+      const solverValue = property(node, "Solver Type")?.[0] ?? property(node, "SolverType")?.[0];
+      const solver: "rp" | "sc" = solverValue === undefined || Number(solverValue) === 0 || /rp|rotate/i.test(String(solverValue)) ? "rp" : "sc";
+      const usePoleObject = propNumber(node, "Pole Vector Type", poleObject ? 1 : 0) === 1 && poleObject;
+      const spec: FBXConstraintSpec = {
+        id, name, kind: "ik", constrained: first, sources: [{ id: effector, weight: 1 }],
+        weight: Math.max(0, Math.min(1, propNumber(node, "Weight", 100) / 100)),
+        affectTranslation: [false, false, false], affectRotation: [true, true, true], affectScale: [false, false, false],
+        offsetTranslation: [0, 0, 0], offsetRotation: [0, 0, 0, 1], aimVector: [1, 0, 0], upVector: [0, 1, 0], worldUpType: 4, worldUpVector: [0, 1, 0],
+        ik: { chain, solver, poleVector: propVec(node, "Pole Vector", propVec(node, "PoleVector", [0, 1, 0])), ...(usePoleObject ? { poleObject } : {}), twist: propNumber(node, "Twist", 0) }
+      };
+      for (const joint of chain.slice(0, -1)) specs.set(joint, spec);
+      continue;
+    }
     if (!kind) {
-      diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} of type ${rawType || "unknown"} has no glTF or engine equivalent; its effect is not represented.`, severity: "warning" });
+      diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} of type ${rawType || "unknown"} has no glTF or engine equivalent (${/character/i.test(rawType) ? "a Character constraint drives a full HumanIK rig whose solver and retargeting data are not in the FBX file" : /custom/i.test(rawType) ? "a custom constraint is evaluated by plug-in code that is not in the FBX file" : "unknown constraint type"}); bake it in the authoring tool. Its effect is not represented.`, severity: "warning" });
       continue;
     }
     if (propNumber(node, "Active", 1) === 0) {
@@ -1028,15 +1560,12 @@ function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<strin
     });
     const affect = (prefix: string): [boolean, boolean, boolean] => ["X", "Y", "Z"].map(axis => propNumber(node, `${prefix}${axis}`, 1) !== 0) as [boolean, boolean, boolean];
     const affectRotation = kind === "parent" ? affect("AffectRotation") : affect("Affect");
-    if ((kind === "rotation" || kind === "parent" || kind === "aim") && affectRotation.some(v => !v) && affectRotation.some(Boolean)) {
-      diagnostics.push({ code: "FBX_CONSTRAINT_PARTIAL_ROTATION", message: `Constraint ${name} affects only some rotation axes; all three axes are constrained.`, severity: "warning" });
-    }
     const worldUpType = propNumber(node, "WorldUpType", 0);
     specs.set(constrained, {
       id, name, kind, constrained, sources,
       weight: Math.max(0, Math.min(1, propNumber(node, "Weight", 100) / 100)),
       affectTranslation: kind === "parent" ? affect("AffectTranslation") : affect("Affect"),
-      affectRotation: affectRotation.some(Boolean) ? [true, true, true] : [false, false, false],
+      affectRotation,
       affectScale: affect("Affect"),
       offsetTranslation: kind === "position" ? propVec(node, "Translation", [0, 0, 0]) : [0, 0, 0],
       offsetRotation: quaternion(kind === "rotation" ? propVec(node, "Rotation", [0, 0, 0]) : kind === "aim" ? optionalVec("RotationOffset") ?? propVec(node, "Rotation Offset", [0, 0, 0]) : [0, 0, 0]),
@@ -1389,7 +1918,7 @@ export async function parseFBX(input: string | Uint8Array | ArrayBuffer, options
     if (!Number.isInteger(version) || version < 7000 || version >= 8000) throw new Error(`FBX_UNSUPPORTED_VERSION: ${version}`);
   }
   throwIfAborted(limit.signal);
-  return compile(nodes, version, limit);
+  return compile(nodes, version, limit, options.resolveTexture);
 }
 
 /**
@@ -1416,43 +1945,37 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
       request.onProgress?.({ url: documentUrl, phase: "document", loadedBytes: loaded, ...(total !== undefined ? { totalBytes: total } : {}) });
     }, { ...sourceOptions, maxBytes: maximumBytes });
     scope.throwIfAborted(documentUrl);
-    const result = await parseFBX(source, { ...this.options, signal });
-    if (result.dependencies.length) {
+    let remaining = maximumBytes - source.byteLength;
+    const extensions: Record<string, RegExp> = { png: /^\x89PNG/, jpeg: /^\xff\xd8/, webp: /^RIFF....WEBP/s, gif: /^GIF8[79]a/, bmp: /^BM/, tiff: /^(?:II\*\0|MM\0\*)/, dds: /^DDS /, psd: /^8BPS/ };
+    const resolveTexture = async (path: string): Promise<Uint8Array> => {
       if (/^(?:data|blob):/i.test(documentUrl)) throw new Error("FBX_DEPENDENCY_BASE_MISSING: external textures require a document URL");
-      const images = result.gltf.images as Array<{ uri: string }>;
-      const cached = new Map<string, string>(); let remaining = maximumBytes - source.byteLength;
-      const imageLimits = limits(this.options); imageLimits.texturePixels = result.embeddedTexturePixels;
-      for (const image of images) {
-        const original = image.uri;
-        if (original.startsWith("data:")) continue;
-        const resolved = scope.resolve(original);
-        let data = cached.get(resolved);
-        if (!data) {
-          if (remaining <= 0) throw new Error("FBX_LIMIT_BYTES: source and dependencies exceed limit");
-          const policy = scope.requestOptionsFor(original);
-          const imageBytes = await fetchBytes(resolved, signal, ({ loaded, total }) => {
-            request.onProgress?.({ url: resolved, phase: "buffer", loadedBytes: loaded, ...(total !== undefined ? { totalBytes: total } : {}) });
-          }, { ...policy, maxBytes: Math.min(remaining, policy.maxBytes ?? remaining) });
-          remaining -= imageBytes.byteLength;
-          const inspected = inspectTexture(new Uint8Array(imageBytes), imageLimits);
-          const expectedMime = /\.png(?:[?#]|$)/i.test(original) ? "image/png"
-            : /\.jpe?g(?:[?#]|$)/i.test(original) ? "image/jpeg"
-            : /\.webp(?:[?#]|$)/i.test(original) ? "image/webp"
-            : /\.gif(?:[?#]|$)/i.test(original) ? "image/gif"
-            : /\.bmp(?:[?#]|$)/i.test(original) ? "image/bmp"
-            : "image/x-tga";
-          if (inspected.mime !== expectedMime) throw new Error("FBX_INVALID_TEXTURE: file extension and image type do not match");
-          data = `data:${inspected.mime};base64,${base64(new Uint8Array(imageBytes))}`; cached.set(resolved, data);
-        }
-        image.uri = data;
-      }
-    }
+      if (remaining <= 0) throw new Error("FBX_LIMIT_BYTES: source and dependencies exceed limit");
+      const resolved = scope.resolve(path), policy = scope.requestOptionsFor(path);
+      const imageBytes = new Uint8Array(await fetchBytes(resolved, signal, ({ loaded, total }) => {
+        request.onProgress?.({ url: resolved, phase: "buffer", loadedBytes: loaded, ...(total !== undefined ? { totalBytes: total } : {}) });
+      }, { ...policy, maxBytes: Math.min(remaining, policy.maxBytes ?? remaining) }));
+      remaining -= imageBytes.byteLength;
+      const ext = (/\.([a-z0-9]+)(?:[?#]|$)/i.exec(path)?.[1] ?? "").toLowerCase();
+      const family = ext === "jpg" ? "jpeg" : ext === "tif" ? "tiff" : ext;
+      const head = String.fromCharCode(...imageBytes.subarray(0, 12));
+      const pattern = extensions[family];
+      // TGA has no signature; every other extension must match the file's magic bytes.
+      if (pattern ? !pattern.test(head) : family !== "tga") throw new Error("FBX_INVALID_TEXTURE: file extension and image type do not match");
+      return imageBytes;
+    };
+    const result = await parseFBX(source, { ...this.options, signal, resolveTexture });
     const gltf = `data:model/gltf+json,${encodeURIComponent(JSON.stringify(result.gltf))}`;
     // The derived glTF is built only from already verified FBX and dependency bytes;
     // its synthetic data URI must not inherit the FBX document digest.
     const inner = await this.gltfLoader.load({ url: gltf, type: "gltf", signal }, new LoadContext({ signal }));
     if (signal?.aborted) { this.gltfLoader.dispose(inner); throwIfAborted(signal); }
-    const metadata = { version: result.version, unitInMeters: result.unitInMeters, dependencies: result.dependencies, diagnostics: result.diagnostics, embeddedTexturePixels: result.embeddedTexturePixels };
+    const metadata = { version: result.version, unitInMeters: result.unitInMeters, dependencies: result.dependencies, diagnostics: result.diagnostics, embeddedTexturePixels: result.embeddedTexturePixels, extraVertexColors: result.extraVertexColors };
+    // Colour sets after the first become a_color<n> custom vertex attributes for custom materials.
+    const meshes = result.extraVertexColors.length ? inner.meshes.map(mesh => {
+      const sets = result.extraVertexColors.filter(set => set.mesh === mesh.sourceMeshIndex && set.primitive === mesh.primitiveIndex);
+      if (!sets.length) return mesh;
+      return { ...mesh, customAttributes: { ...(mesh.customAttributes ?? {}), ...Object.fromEntries(sets.map(set => [`a_color${set.set}`, { components: 4 as const, values: set.values }])) } };
+    }) : inner.meshes;
     const loaderDiagnostics = {
       ...inner.loaderDiagnostics,
       features: [...new Set([...inner.loaderDiagnostics.features, "fbx", "fbx-native-import"])].sort(),
@@ -1468,7 +1991,7 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
       get disposed() { return inner.disposed; },
       loaderDiagnostics,
       images: inner.images, textures: inner.textures, materials: inner.materials, materialVariants: inner.materialVariants,
-      scenes: inner.scenes, defaultScene: inner.defaultScene, meshes: inner.meshes, cameras: inner.cameras, lights: inner.lights,
+      scenes: inner.scenes, defaultScene: inner.defaultScene, meshes, cameras: inner.cameras, lights: inner.lights,
       skins: inner.skins, animations: inner.animations, createScene: (options) => inner.createScene(options),
       toJSON: () => ({ ...inner.toJSON(), url: documentUrl, loaderDiagnostics }), fbx: metadata
     };

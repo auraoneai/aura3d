@@ -277,7 +277,16 @@ async function importSource(format: string, file: string, options: { unitScale: 
   const diagnostics: ConvertDiagnostic[] = [];
   switch (format) {
     case "fbx": {
-      const result = await importers.parseFBX(new Uint8Array(bytes));
+      // With --embed-textures the importer reads texture files next to the source, so it can decode TGA/BMP/TIFF/DDS/PSD,
+      // composite layered textures and pack metallic-roughness, occlusion, opacity and bump maps.
+      const result = await importers.parseFBX(new Uint8Array(bytes), options.embedTextures ? {
+        resolveTexture: async (path: string) => {
+          const local = localDependency(sourceDir, path);
+          if (!local || statSync(local).size > MAX_SOURCE_BYTES) return undefined;
+          state.embedded.add(path);
+          return new Uint8Array(readFileSync(local));
+        }
+      } : {});
       diagnostics.push(diag("importer", "FBX_SOURCE", "info", `FBX ${result.version}, ${result.unitInMeters} m per unit, converted to metres and +Y up by the importer.`));
       diagnostics.push(...result.diagnostics.map((item) => importerDiagnostic(format, item)));
       return { json: result.gltf as Json, diagnostics };

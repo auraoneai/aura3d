@@ -141,8 +141,8 @@ Objects: {
    P: "Target.Offset R", "Vector3D", "", "A", 0, 0, 0
   }
  }
- Constraint: 42, "Constraint::LegIK", "Constraint" {
-  Type: "Single Chain IK"
+ Constraint: 42, "Constraint::Rig", "Constraint" {
+  Type: "Character"
   MultiLayer: 0
   Properties70: {
    P: "Active", "bool", "", "A", 1

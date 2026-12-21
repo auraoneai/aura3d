@@ -142,15 +142,37 @@ describe("FBX UV sets", () => {
     } finally { loader.dispose(asset); }
   });
 
-  it("keeps four UV sets and reports the rest", async () => {
-    const uvSet = (i: number) => `  LayerElementUV: ${i} {\n   Name: "set${i}"\n   MappingInformationType: "ByVertice"\n   ReferenceInformationType: "Direct"\n   UV: *8 { a: 0,0,1,0,0,1,1,1 }\n  }\n`;
-    const source = fixture("two-uv-sets.fbx").replace("  LayerElementUV: 1 {", uvSet(2) + uvSet(3) + uvSet(4) + "  LayerElementUV: 1 {");
-    const result = await parseFBX(source);
-    expect(result.diagnostics.map(d => d.code)).toEqual(["FBX_EXTRA_UV_SETS"]);
-    const attributes = (result.gltf.meshes as any[])[0].primitives[0].attributes;
-    expect(Object.keys(attributes).filter(k => k.startsWith("TEXCOORD_")).sort()).toEqual(["TEXCOORD_0", "TEXCOORD_1", "TEXCOORD_2", "TEXCOORD_3"]);
+  it("keeps every UV set, maps the sampled sets to TEXCOORD_0..3 and only reports a material that samples more than four", async () => {
+    // Six UV layers; the material samples layers 4 ("set4") and 5 ("set5"), which become TEXCOORD_0 and TEXCOORD_1.
+    const uvSet = (i: number) => `  LayerElementUV: ${i} {\n   Name: "set${i}"\n   MappingInformationType: "ByVertice"\n   ReferenceInformationType: "Direct"\n   UV: *8 { a: ${[0, 0, 1, 0, 0, 1, 1, 1].map(v => v * (i + 1)).join(",")} }\n  }\n`;
+    const six = fixture("two-uv-sets.fbx").replace("  LayerElementUV: 1 {", uvSet(2) + uvSet(3) + uvSet(4) + uvSet(5) + "  LayerElementUV: 1 {")
+      .replace('"UVSet", "KString", "", "A", "map1"', '"UVSet", "KString", "", "A", "set4"').replace('"UVSet", "KString", "", "A", "detail"', '"UVSet", "KString", "", "A", "set5"');
+    const result = await parseFBX(six);
+    expect(result.diagnostics).toEqual([]);
+    const primitive = (result.gltf.meshes as any[])[0].primitives[0];
+    expect(Object.keys(primitive.attributes).filter(k => k.startsWith("TEXCOORD_")).sort()).toEqual(["TEXCOORD_0", "TEXCOORD_1", "TEXCOORD_2", "TEXCOORD_3", "TEXCOORD_4", "TEXCOORD_5"]);
+    const material = (result.gltf.materials as any[])[0];
+    expect(material.pbrMetallicRoughness.baseColorTexture.texCoord).toBeUndefined();
+    expect(material.emissiveTexture.texCoord).toBe(1);
+    const { asset, loader } = await load(six);
+    try {
+      const mesh = asset.meshes[0]!, corner = mesh.positions.findIndex(p => p[0] > 0.9 && p[1] > 1.9);
+      close(mesh.texcoordSets[0]![corner]!, [5, 5]);
+      close(mesh.texcoordSets[1]![corner]!, [6, 6]);
+    } finally { loader.dispose(asset); }
+
     const missing = await parseFBX(fixture("two-uv-sets.fbx").replace('"UVSet", "KString", "", "A", "detail"', '"UVSet", "KString", "", "A", "nope"'));
     expect(missing.diagnostics.map(d => d.code)).toEqual(["FBX_UV_SET_MISSING"]);
+  });
+
+  it("reports a material that samples five distinct UV sets, the renderer's TEXCOORD_0..3 limit", async () => {
+    const result = await parseFBX(fixture("uv-limit.fbx"));
+    expect(result.diagnostics.map(d => d.code)).toEqual(["FBX_MATERIAL_UV_SET_LIMIT"]);
+    const material = (result.gltf.materials as any[])[0];
+    const sets = [material.pbrMetallicRoughness.baseColorTexture, material.normalTexture, material.emissiveTexture, material.occlusionTexture, material.pbrMetallicRoughness.metallicRoughnessTexture]
+      .map((info: any) => info.texCoord ?? 0).sort();
+    // Five distinct slots: TEXCOORD_4 exists in the glTF, but the renderer binds TEXCOORD_0..3 and falls back for it.
+    expect(sets).toEqual([0, 1, 2, 3, 4]);
   });
 });
 
@@ -180,11 +202,11 @@ describe("FBX animated pivots", () => {
 });
 
 describe("FBX constraints", () => {
-  it("bakes aim and parent constraints and reports the IK constraint", async () => {
+  it("bakes aim and parent constraints and reports the Character constraint", async () => {
     const { asset, loader, parsed } = await loadFixture("constraints.fbx");
     try {
       expect(parsed.diagnostics.map(d => d.code)).toEqual(["FBX_UNSUPPORTED_CONSTRAINT"]);
-      expect(parsed.diagnostics[0]!.message).toMatch(/LegIK.*Single Chain IK/);
+      expect(parsed.diagnostics[0]!.message).toMatch(/Rig of type Character.*HumanIK/);
       const target = track(asset, "Target", "translation");
       const aim = track(asset, "Pointer", "rotation"), pointerT = track(asset, "Pointer", "translation");
       const follow = track(asset, "Follower", "translation");
@@ -309,5 +331,208 @@ describe("FBX fixtures through the built-in model format registry (the model(ass
       const weights = lease.asset.animations[0]!.tracks.find(t => t.target.endsWith(".weights"))!;
       close(weights.sample(0.75) as number[], [0.5, 0.5], 3);
     } finally { await lease.dispose(); }
+  });
+});
+
+// ---------------------------------------------------------------- textures, colours, curves and IK
+
+const imageOf = async (gltf: any, info: { index: number } | undefined) => {
+  if (!info) throw new Error("missing texture info");
+  const { decodeImage } = await import("../../../packages/assets/src/loaders/FBXTextures");
+  const uri: string = gltf.images[gltf.textures[info.index].source].uri;
+  return decodeImage(Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64"), { maxDimension: 4096, maxPixels: 1 << 24 });
+};
+const px = (image: { width: number; data: Uint8Array }, x: number, y: number) => [...image.data.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)];
+
+describe("FBX texture slots and image formats", () => {
+  it("decodes TGA, TIFF and BMP and maps opacity, specular, roughness, metalness, AO, bump and displacement", async () => {
+    const result = await parseFBX(fixture("texture-slots.fbx"));
+    expect(result.diagnostics.map(d => d.code)).toEqual(["FBX_DISPLACEMENT_BAKED"]);
+    const gltf = result.gltf as any, m = gltf.materials[0];
+    expect(m.alphaMode).toBe("BLEND");
+    // Base colour from the TGA checker, alpha from the TIFF opacity map (black hole in the middle).
+    const base = await imageOf(gltf, m.pbrMetallicRoughness.baseColorTexture);
+    expect([base.width, base.height]).toEqual([16, 16]);
+    expect(px(base, 0, 0)).toEqual([235, 235, 235, 255]);
+    expect(px(base, 4, 0)).toEqual([40, 110, 220, 255]);
+    expect(px(base, 7, 7)[3]).toBe(0);
+    // Specular colour from the BMP, unchanged.
+    const spec = await imageOf(gltf, m.extensions.KHR_materials_specular.specularColorTexture);
+    expect(px(spec, 3, 9)).toEqual([255, 200, 120, 255]);
+    // ORM: R = AO (64 at the border), G = roughness ramp across X, B = metalness (top half metal).
+    expect(m.pbrMetallicRoughness.metallicRoughnessTexture.index).toBe(m.occlusionTexture.index);
+    expect(m.pbrMetallicRoughness.metallicFactor).toBe(1);
+    expect(m.pbrMetallicRoughness.roughnessFactor).toBe(1);
+    const orm = await imageOf(gltf, m.occlusionTexture);
+    expect(px(orm, 0, 0)).toEqual([64, 0, 255, 255]);
+    expect(px(orm, 15, 15)).toEqual([64, 255, 0, 255]);
+    expect(px(orm, 8, 4)).toEqual([255, 136, 255, 255]);
+    // Bump stripes (2 px white, 2 px black along X) become a normal map tilted in X only.
+    const normal = await imageOf(gltf, m.normalTexture);
+    const [nx0, ny0, nz0] = px(normal, 1, 5).map(v => v / 255 * 2 - 1);
+    expect(nx0).toBeGreaterThan(0.5); expect(ny0).toBeCloseTo(0, 1); expect(nz0).toBeGreaterThan(0.3);
+    expect(px(normal, 3, 5)[0]! / 255 * 2 - 1).toBeLessThan(-0.5);
+    // Displacement: the centre vertex rises 0.3 m (map value ~1 at the centre), the edges stay at 0.
+    const { asset, loader } = await load(fixture("texture-slots.fbx"));
+    try {
+      const positions = asset.meshes[0]!.positions;
+      const centre = positions.filter(p => Math.abs(p[0]) < 1e-6 && Math.abs(p[1] - 1) < 1e-6);
+      expect(centre.length).toBeGreaterThan(0);
+      for (const p of centre) expect(p[2]).toBeGreaterThan(0.25);
+      for (const p of positions.filter(q => Math.abs(q[0]) > 0.99)) expect(Math.abs(p[2])).toBeLessThan(1e-6);
+    } finally { loader.dispose(asset); }
+  });
+
+  it("composites a layered texture with Modulate and 50 % Normal blending", async () => {
+    const result = await parseFBX(fixture("layered-texture.fbx"));
+    expect(result.diagnostics).toEqual([]);
+    const gltf = result.gltf as any;
+    const image = await imageOf(gltf, gltf.materials[0].pbrMetallicRoughness.baseColorTexture);
+    // Pixel (0, 0): white checker, then 50 % blue stripe -> (127.5, 127.5, 255), then multiply by tint row 0 (255, 255, 0).
+    expect(px(image, 0, 0)).toEqual([128, 128, 0, 255]);
+    // Pixel (4, 7): stripe transparent; red checker (220, 30, 30) times tint row 7 (255, 255, 255).
+    expect(px(image, 4, 7)).toEqual([220, 30, 30, 255]);
+    // Pixel (0, 7): red checker under the 50 % blue stripe, tint white.
+    expect(px(image, 0, 7)).toEqual([110, 15, 143, 255]);
+  });
+
+  it("implements the FBX blend modes against the W3C compositing formulas", async () => {
+    const { blendColor, compositeLayers, FBX_BLEND_MODES } = await import("../../../packages/assets/src/loaders/FBXTextures");
+    const b = [0.2, 0.5, 0.8], s = [0.6, 0.3, 0.9];
+    const mode = (name: string) => FBX_BLEND_MODES.indexOf(name as never);
+    close(blendColor(mode("Additive"), b, s), [0.8, 0.8, 1]);
+    close(blendColor(mode("Modulate"), b, s), [0.12, 0.15, 0.72]);
+    close(blendColor(mode("Modulate2"), b, s), [0.24, 0.3, 1]);
+    close(blendColor(mode("Screen"), b, s), [0.68, 0.65, 0.98]);
+    close(blendColor(mode("Overlay"), b, s), [0.24, 0.3, 1 - 2 * 0.1 * 0.2]);
+    close(blendColor(mode("Difference"), b, s), [0.4, 0.2, 0.1]);
+    close(blendColor(mode("Subtract"), b, s), [0, 0.2, 0]);
+    close(blendColor(mode("Darken"), b, s), [0.2, 0.3, 0.8]);
+    close(blendColor(mode("Lighten"), b, s), [0.6, 0.5, 0.9]);
+    const solid = (rgba: number[]) => ({ width: 1, height: 1, data: Uint8Array.from(rgba) });
+    const over = compositeLayers([{ image: solid([255, 0, 0, 255]), blendMode: mode("Normal"), alpha: 0.25 }, { image: solid([0, 0, 255, 255]), blendMode: mode("Normal"), alpha: 1 }]);
+    expect([...over.data]).toEqual([64, 0, 191, 255]);
+  });
+});
+
+describe("FBX vertex colour sets", () => {
+  it("keeps COLOR_0 for rendering and the second set as COLOR_1 and the a_color1 custom attribute", async () => {
+    const result = await parseFBX(fixture("vertex-colors.fbx"));
+    expect(result.diagnostics).toEqual([]);
+    const attributes = (result.gltf.meshes as any[])[0].primitives[0].attributes;
+    expect(Object.keys(attributes)).toEqual(expect.arrayContaining(["COLOR_0", "COLOR_1"]));
+    expect(result.extraVertexColors).toHaveLength(1);
+    expect(result.extraVertexColors[0]).toMatchObject({ mesh: 0, primitive: 0, set: 1, name: "mask" });
+    const { asset, loader } = await load(fixture("vertex-colors.fbx"));
+    try {
+      const mesh = asset.meshes[0]!, custom = mesh.customAttributes!.a_color1!;
+      expect(custom.components).toBe(4);
+      mesh.positions.forEach((p, i) => {
+        close([...custom.values.subarray(i * 4, i * 4 + 4)], p[1] > 1 ? [0, 0, 1, 1] : [0, 0, 0, 1]);
+        close(mesh.colors[i]!.slice(0, 3), p[0] < 0 ? [1, 0, 0] : [0, 1, 0]);
+      });
+    } finally { loader.dispose(asset); }
+  });
+});
+
+describe("FBX NURBS, patches and lines", () => {
+  it("tessellates a rational NURBS curve, a rational NURBS surface, a Bezier patch and a polyline", async () => {
+    const result = await parseFBX(fixture("nurbs.fbx"));
+    expect(result.diagnostics).toEqual([]);
+    const { asset, loader } = await load(fixture("nurbs.fbx"));
+    try {
+      const byName = (name: string) => asset.meshes.find(m => m.name.startsWith(name))!;
+      // The rational quadratic arc is an exact half circle of radius 1: every sample is 1 m from its centre.
+      const arc = byName("Arc");
+      expect(arc.topology).toBe("lines");
+      for (const p of arc.positions) expect(Math.hypot(p[0], p[1])).toBeCloseTo(1, 6);
+      expect(arc.positions.some(p => Math.abs(p[1] - 1) < 1e-6)).toBe(true);
+      // Quarter cylinder: every vertex on x^2 + z^2 = 1, heights 0..2 m along Y.
+      const cylinder = byName("QuarterCylinder");
+      expect(cylinder.topology).toBe("triangles");
+      for (const p of cylinder.positions) expect(Math.hypot(p[0], p[2])).toBeCloseTo(1, 5);
+      const ys = cylinder.positions.map(p => p[1]);
+      expect(Math.min(...ys)).toBeCloseTo(0, 6); expect(Math.max(...ys)).toBeCloseTo(2, 6);
+      // Normals are radial, unit length and all on the same side.
+      const dots = cylinder.positions.map((p, i) => p[0] * cylinder.normals[i]![0] + p[2] * cylinder.normals[i]![2]);
+      expect(dots.every(d => Math.abs(Math.abs(d) - 1) < 1e-3)).toBe(true);
+      expect(new Set(dots.map(Math.sign)).size).toBe(1);
+      // Cubic Bezier dome: the centre is (0, 9/16 * 1.2 * 2 ..) -> the Bernstein value of the inner points at (0.5, 0.5).
+      const dome = byName("Dome");
+      const top = Math.max(...dome.positions.map(p => p[1]));
+      // Inner 2x2 points at 1.2 weight (3/8 + 3/8)^2 = 0.5625 at the centre.
+      expect(top).toBeCloseTo(1.2 * 0.5625, 6);
+      for (const p of dome.positions.filter(q => Math.abs(Math.abs(q[0]) - 0.5) < 1e-9)) expect(p[1]).toBeCloseTo(0, 9);
+      const zig = byName("Zigzag");
+      expect(zig.topology).toBe("lines");
+      expect(zig.positions).toHaveLength(8);
+    } finally { loader.dispose(asset); }
+  });
+
+  it("rejects malformed knot vectors and patch sizes", async () => {
+    const source = fixture("nurbs.fbx");
+    await expect(parseFBX(source.replace("KnotVector: *8 { a: 0,0,0,1,1,2,2,2 }", "KnotVector: *7 { a: 0,0,0,1,1,2,2 }"))).rejects.toThrow("FBX_INVALID_NURBS");
+    await expect(parseFBX(source.replace("KnotVector: *8 { a: 0,0,0,1,1,2,2,2 }", "KnotVector: *8 { a: 0,0,0,2,1,2,2,2 }"))).rejects.toThrow("FBX_INVALID_NURBS");
+    await expect(parseFBX(source.replace("Dimensions: 4,4", "Dimensions: 3,4"))).rejects.toThrow("FBX_INVALID_PATCH");
+  });
+});
+
+describe("FBX single-chain IK", () => {
+  it("bakes the two-bone solve into Shoulder and Elbow rotations so the wrist reaches the animated effector", async () => {
+    const { asset, loader, parsed } = await loadFixture("ik.fbx");
+    try {
+      expect(parsed.diagnostics).toEqual([]);
+      const shoulder = track(asset, "Shoulder", "rotation"), elbow = track(asset, "Elbow", "rotation"), goal = track(asset, "Goal", "translation");
+      for (const time of [0, 0.3, 0.9, 1.4, 2]) {
+        const qs = shoulder(time) as Q, qe = elbow(time) as Q;
+        // Forward kinematics: Shoulder at (0, 1, 0), each bone 1 m along its local +X.
+        const elbowPos: V3 = [0, 1, 0].map((v, i) => v + rotate(qs, [1, 0, 0])[i]!) as V3;
+        const wrist: V3 = elbowPos.map((v, i) => v + rotate(mul(qs, qe), [1, 0, 0])[i]!) as V3;
+        const target = goal(time) as V3;
+        close(wrist, target, 4);
+        // Pole vector +Y: the elbow bends upward, above the shoulder-to-wrist line.
+        const line: V3 = [target[0], target[1] - 1, 0], rel: V3 = [elbowPos[0], elbowPos[1] - 1, 0];
+        expect(line[0] * rel[1] - line[1] * rel[0]).toBeGreaterThan(0);
+        // Rotations stay in the XY plane (no twist out of the pole plane).
+        expect(Math.abs(qs[0])).toBeLessThan(1e-6); expect(Math.abs(qs[1])).toBeLessThan(1e-6);
+      }
+    } finally { loader.dispose(asset); }
+  });
+
+  it("straightens toward an unreachable effector and blends by weight", async () => {
+    const far = (await parseFBX(fixture("ik.fbx").replace('"Lcl Translation", "Lcl Translation", "", "A", 1.6, 1, 0', '"Lcl Translation", "Lcl Translation", "", "A", 5, 1, 0').replace(/AnimationStack[\s\S]*?(?=\n}\nConnections)/, ""))).gltf as any;
+    const node = (name: string) => far.nodes.find((n: any) => n.name === name);
+    close(rotate(node("Shoulder").rotation, [1, 0, 0]), [1, 0, 0], 6);
+    close(node("Elbow").rotation, [0, 0, 0, 1], 6);
+  });
+});
+
+describe("FBX external textures through FBXLoader", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("fetches an external TGA next to the document and converts it to PNG; rejects a mismatched extension", async () => {
+    const tga = Buffer.alloc(18 + 4 * 4); tga[2] = 2; tga.writeUInt16LE(2, 12); tga.writeUInt16LE(2, 14); tga[16] = 32; tga[17] = 0x28;
+    [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]].forEach(([r, g, b], i) => tga.set([b!, g!, r!, 255], 18 + i * 4));
+    const source = fixture("two-uv-sets.fbx")
+      .replace(/Video: 21,[\s\S]*?\n }\n/, "").replace('C: "OO",21,20\n', "")
+      .replace('RelativeFilename: "base.png"', 'RelativeFilename: "tex/base.tga"');
+    const files: Record<string, Uint8Array> = { "/m/panel.fbx": Buffer.from(source), "/m/tex/base.tga": tga };
+    const nativeFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input); if (url.startsWith("data:")) return nativeFetch(input, init);
+      const body = files[new URL(url).pathname];
+      return Promise.resolve(body ? new Response(Uint8Array.from(body).buffer as ArrayBuffer) : new Response("missing", { status: 404 }));
+    }));
+    const loader = new FBXLoader();
+    const asset = await loader.load({ url: "https://assets.test/m/panel.fbx", type: "fbx" }, new LoadContext());
+    try {
+      expect(asset.fbx.dependencies).toContain("tex/base.tga");
+      const base = asset.materials[0]!.baseColorTexture;
+      expect(base).toBeDefined();
+      expect(asset.images.some(image => image.uri?.startsWith("data:image/png;base64,"))).toBe(true);
+    } finally { loader.dispose(asset); }
+    files["/m/tex/base.tga"] = Buffer.from("not an image at all, just text");
+    files["/m/panel.fbx"] = Buffer.from(source.replace('"tex/base.tga"', '"tex/base.png"'));
+    files["/m/tex/base.png"] = tga;
+    await expect(new FBXLoader().load({ url: "https://assets.test/m/panel.fbx", type: "fbx" }, new LoadContext())).rejects.toThrow("FBX_INVALID_TEXTURE");
   });
 });

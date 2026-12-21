@@ -80,7 +80,7 @@ describe("FBX vertex colours", () => {
     expect(clamped.get("0,0")).toEqual([1, 0, 0.5, 1]);
   });
 
-  it("reports a second colour set and rejects malformed colour layers", async () => {
+  it("keeps a second colour set as COLOR_1 and rejects malformed colour layers", async () => {
     const layerText = `  LayerElementColor: 0 {
    MappingInformationType: "AllSame"
    ReferenceInformationType: "Direct"
@@ -88,7 +88,9 @@ describe("FBX vertex colours", () => {
   }
 `;
     const two = await parseFBX(quad(layerText, layerText.replace("LayerElementColor: 0", "LayerElementColor: 1")));
-    expect(two.diagnostics.map((diagnostic) => diagnostic.code)).toContain("FBX_EXTRA_COLOR_SETS");
+    expect(two.diagnostics).toEqual([]);
+    expect(Object.keys((two.gltf.meshes as { primitives: { attributes: Record<string, number> }[] }[])[0]!.primitives[0]!.attributes)).toContain("COLOR_1");
+    expect(two.extraVertexColors).toHaveLength(1);
     // Three components is not an RGBA entry.
     await expect(parseFBX(quad(`  LayerElementColor: 0 {
    MappingInformationType: "AllSame"
