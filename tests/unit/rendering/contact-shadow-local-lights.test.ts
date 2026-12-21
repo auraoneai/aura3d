@@ -414,3 +414,4 @@ describe("WebGL2 mock-device forward receivers", () => {
     expect(wgsl.fragment).not.toContain("generatedContactShadowLight");
   });
 });
+
