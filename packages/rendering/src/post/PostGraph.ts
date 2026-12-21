@@ -117,6 +117,12 @@ export interface TaaOptions {
   readonly reconstruction?: "spatial" | "temporal";
   readonly upscale: boolean;
   readonly sharpness: number;
+  /**
+   * S5 resolve kernel from `PostTierResolution.taa.variant`: `"medium"` (Low/Medium) is the 5-tap,
+   * fixed-gamma, bilinear-history resolve; omitted or `"full"` (High/Ultra) is the full kernel.
+   * Both backends honour it and trace `S5:taa-medium` / `S5:taa-full`.
+   */
+  readonly variant?: "medium" | "full";
 }
 
 export interface DofOptions {

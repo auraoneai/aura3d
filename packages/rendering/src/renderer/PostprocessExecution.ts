@@ -535,7 +535,7 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
       throw new RenderDeviceError("Native TAA requires a single-sample frame, camera and view history", "WEBGPU_TAA_INPUTS_REQUIRED");
     }
     clearPostSkipped("WEBGPU_TAA_INPUTS_REQUIRED", token);
-    const aa = pipeline.taa as { feedbackMin?: number; feedbackMax?: number; varianceGamma?: number } | undefined;
+    const aa = pipeline.taa as { feedbackMin?: number; feedbackMax?: number; varianceGamma?: number; variant?: "medium" | "full" } | undefined;
     nativeTaa = {
       inputs: {
         ...temporal,
@@ -543,7 +543,8 @@ function withWebgpuDepthStages(device: RenderDevice, postprocess: RendererPostPr
         hasExpectedDepth: temporal.v2.expectedPreviousDepth === "velocity-alpha" || temporal.v2.previousDepth === "object-velocity",
         ...(aa?.feedbackMin !== undefined ? { feedbackMin: aa.feedbackMin } : {}),
         ...(aa?.feedbackMax !== undefined ? { feedbackMax: aa.feedbackMax } : {}),
-        ...(aa?.varianceGamma !== undefined ? { varianceGamma: aa.varianceGamma } : {})
+        ...(aa?.varianceGamma !== undefined ? { varianceGamma: aa.varianceGamma } : {}),
+        ...(aa?.variant === "medium" ? { variant: "medium" as const } : {})
       },
       cameraMotion: nativeMotionBlur ?? resolveWebGPUMotionBlur({}, temporal.v2, camera)
     };
