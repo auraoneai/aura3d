@@ -100,7 +100,7 @@ export type {
   ShadowViewMap,
   ShadowViewerWebGL2Context,
   ShadowViewerWebGL2Options,
-} from "../agent-api/nodes/shadowViewer.js";
+} from "../agent-api/packs/shadowViewer.js";
 
 export type {
   AuraIrradianceVolumeOptions, AuraProbeNode as AuraEnvironmentCaptureNode,

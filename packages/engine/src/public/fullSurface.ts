@@ -54,7 +54,7 @@ import { clearGlbResourceCache as _clearGlbResourceCache, configureGlbResourceCa
 import { texture as _texture, TextureHandle as _TextureHandle } from "../agent-api/nodes/shims/texture.js";
 import { frameCameraPose as _frameCameraPose, measureFrameFill as _measureFrameFill } from "../agent-api/camera/frameSubject.js";
 import { computeCameraClearance as _computeCameraClearance } from "../agent-api/camera/clearance.js";
-import { shadowViewer as _shadowViewer } from "../agent-api/nodes/shadowViewer.js";
+import { shadowViewer as _shadowViewer } from "../agent-api/packs/shadowViewer.js";
 import { strokePath as _strokePath, strokeSegments as _strokeSegments, wireframeStrokeGeometry as _wireframeStrokeGeometry } from "../agent-api/nodes/strokes.js";
 import { clips as _clips, materials as _materials } from "./shims/assetsRuntime.js";
 import { defineModelViewer as _defineModelViewer } from "./defineModelViewer.js";

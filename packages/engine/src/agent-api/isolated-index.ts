@@ -10,7 +10,7 @@ export { looks } from "./looks/looksFull.js";
 export { lights } from "./nodes/lights.js";
 export { lighting } from "./nodes/lighting.js";
 export { probes } from "./nodes/probes.js";
-export { createShadowPassResolver, shadowViewer } from "./nodes/shadowViewer.js";
+export { createShadowPassResolver, shadowViewer } from "./packs/shadowViewer.js";
 export { clips, materials } from "@aura3d/assets/browser";
 export { camera } from "./nodes/camera.js";
 export { bindOrbitPointer, createOrbitRig } from "./camera/rigs/orbit.js";
