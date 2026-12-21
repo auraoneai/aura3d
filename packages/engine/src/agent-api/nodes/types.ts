@@ -3565,6 +3565,13 @@ export interface AuraLineNode extends AuraTransformSpec {
   readonly kind: "line";
   readonly line: "line" | "loop" | "segments" | "fat";
   readonly name?: string;
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do.
+   */
+  readonly castShadow?: boolean;
   readonly positions: readonly AuraVec3[] | readonly number[] | Float32Array;
   /** Per-point colors; presence enables vertex coloring. */
   readonly colors?: readonly AuraColor[];
@@ -3589,6 +3596,13 @@ export interface AuraLineNode extends AuraTransformSpec {
 export interface AuraPointsNode extends AuraTransformSpec {
   readonly kind: "points";
   readonly name?: string;
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do.
+   */
+  readonly castShadow?: boolean;
   readonly positions: readonly AuraVec3[] | readonly number[] | Float32Array;
   /** CSS color strings (one per point) or typed linear RGBA: packed bytes / `Uint32Array` words / `Float32Array`. */
   readonly colors?: readonly AuraColor[] | Uint8Array | Uint8ClampedArray | Uint32Array | Float32Array;
@@ -3614,6 +3628,13 @@ export interface AuraPointsNode extends AuraTransformSpec {
 export interface AuraSpriteNode extends AuraTransformSpec {
   readonly kind: "sprite";
   readonly name?: string;
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do.
+   */
+  readonly castShadow?: boolean;
   readonly map?: AuraMaterialTextureInput;
   /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
   readonly alphaMap?: AuraMaterialTextureInput;

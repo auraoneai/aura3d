@@ -11,6 +11,7 @@ import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import type { ShadowCasterVariantKey } from "../../../packages/rendering/src/contracts/shadows";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
+import { registerShaderFeature } from "../../../packages/rendering/src/contracts/program";
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 2, -1, 1];
@@ -171,27 +172,25 @@ describe("single-instance masked depth coverage", () => {
     } finally { material.dispose(); geometry.dispose(); native.dispose(); legacy.dispose(); }
   });
 
-  it("degrades a refused masked caster outside strict mode, and strict mode still throws the coded RenderDeviceError", () => {
-    // A forward program outside the known legacy set: the depth pass cannot know which inputs drive its alpha.
-    const geometry = Geometry.triangle();
-    const material = new Material({ name: "foreign", shaderKey: "test/foreign-forward-program", parameters: { u_alphaCutoff: 0.5, u_baseColor: [1, 1, 1, 1] } });
+  it("a third-party forward alpha feature without a depth twin is refused by name; strict mode throws the coded error", () => {
+    const feature = { id: "test.thirdPartyAlpha", owner: "test", flag: "A3D_QR_CORE", hooks: ["fragment:pars", "fragment:alpha"], chunks: [],
+      select: () => true as const, defines: () => ({}) } as never;
+    const unregister = registerShaderFeature(feature);
+    const geometry = Geometry.triangle(), material = new UnlitMaterial({ alphaTest: 0.5 });
     const strict = deviceFor("webgpu", true), relaxed = deviceFor("webgpu");
-    const item = { geometry, material, label: "foreign-caster" };
+    const item = { geometry, material, label: "third-party" };
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false,
       batched: false, alphaTest: true, alphaHash: false, doubleSided: false, features: {} };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      // Degrading casters are refused on every cascade of every frame (an internal non-Error refusal, no stack capture).
-      for (let i = 0; i < 3; i += 1) {
-        const degraded = depthAlphaVariantForItem(item, key, relaxed);
-        expect(degraded.alphaTest).toBe(false);
-      }
-      expect(warn.mock.calls.filter((call) => /DEPTH_ALPHA_MASK_DEGRADED.*DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED/.test(String(call[0])))).toHaveLength(1);
+      for (let i = 0; i < 3; i += 1) expect(depthAlphaVariantForItem(item, key, relaxed).alphaTest).toBe(false);
+      expect(warn.mock.calls.filter((call) => /DEPTH_ALPHA_MASK_DEGRADED.*test\.thirdPartyAlpha\.depth/.test(String(call[0])))).toHaveLength(1);
       let thrown: unknown;
       try { depthAlphaVariantForItem(item, key, strict); } catch (error) { thrown = error; }
-      expect(thrown).toBeInstanceOf(RenderDeviceError);
-      expect((thrown as RenderDeviceError).code).toBe("DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED");
-    } finally { warn.mockRestore(); material.dispose(); geometry.dispose(); strict.dispose(); relaxed.dispose(); }
+      expect((thrown as RenderDeviceError).code).toBe("DEPTH_ALPHA_PROVIDER_UNSUPPORTED");
+      // With a depth twin selected for the caster, the forward feature is reproduced and nothing is refused.
+      expect(depthAlphaVariantForItem(item, { ...key, features: { "test.thirdPartyAlpha.depth": true } }, strict).alphaTest).toBe(true);
+    } finally { unregister(); warn.mockRestore(); material.dispose(); geometry.dispose(); strict.dispose(); relaxed.dispose(); }
   });
 
   it("combines a transformed base-color map and instance alpha", () => {

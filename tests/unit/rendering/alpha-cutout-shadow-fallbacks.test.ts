@@ -20,6 +20,7 @@ import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { TexturedPBRMaterial } from "../../../packages/rendering/src/TexturedPBRMaterial";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
+import { IndexBuffer } from "../../../packages/rendering/src/IndexBuffer";
 import { VertexFormat } from "../../../packages/rendering/src/VertexFormat";
 import { createSpriteQuadGeometry } from "../../../packages/rendering/src/SpriteGeometry";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
@@ -29,7 +30,7 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { createClippedScreenSpaceLineShader } from "../../../packages/rendering/src/forward/ScreenSpaceLineClipping";
 import { createSpecializedLineDepthShader } from "../../../packages/rendering/src/shadows/SpecializedDepthShader";
 import { logDepthParamsForProjection, wrapGlslFragment, wrapWgslFragment } from "../../../packages/rendering/src/shadows/CustomAlphaDepth";
-import { expandPointQuads, pointQuadDepthSources, pointQuadVariantKey, type PointQuadDepthVariant } from "../../../packages/rendering/src/shadows/PointQuadDepth";
+import { expandPointQuads, pointQuadDepthSources, pointQuadVariantKey, skinPoints, type PointQuadDepthVariant } from "../../../packages/rendering/src/shadows/PointQuadDepth";
 import {
   PRD02_DEPTH_SHADER_NAME, prd02DepthVariantDefines, prd02DepthVariantForVertexFormat, prd02DepthWgsl, registerPrd02DepthShader
 } from "../../../packages/rendering/src/shadows/Prd02DepthShaderLibrary";
@@ -159,6 +160,39 @@ describe("points cut their footprint out of depth and shadows", () => {
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 
+  it("instanced points draw one quad set per instance with the instance alpha; skinned points skin on the CPU", () => {
+    const geometry = points(2);
+    const material = new UnlitMaterial({ alphaTest: 0.5 });
+    const mock = device("webgl2");
+    try {
+      const shifted = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1];
+      const commands = draw(mock, [{ geometry, material, castShadow: true, clippingRasterCamera: camera,
+        instanceTransforms: new Float32Array([...identity, ...shifted]), instanceColors: [1, 1, 1, 1, 1, 1, 1, 0.25] }]);
+      expect(commands.map((command) => command.label)).toEqual(["point-caster:point-quads#0", "point-caster:point-quads#1"]);
+      expect(commands[1]!.uniforms!.get("u_baseColor")).toEqual([1, 1, 1, 0.25]);
+      expect(Array.from(commands[1]!.uniforms!.get("u_modelMatrix") as ArrayLike<number>).slice(12, 15)).toEqual([0, 3, 0]);
+      const skinned = skinPoints(geometry, { start: 0, count: 2 }, { jointCount: 1, matrices: new Float32Array(shifted) });
+      try {
+        // No weights: positions stay unskinned (the forward rule for an all-zero weight vector).
+        expect(skinned.vertexBuffer.getDecodedAttribute(1, "position")).toEqual([0.25, 0, 0]);
+      } finally { skinned.dispose(); }
+    } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
+  });
+
+  it("reads engine index-quad points (u_pointQuad) back as points and cuts them like any point caster", () => {
+    const vertices = new VertexBuffer(VertexFormat.P3, 8);
+    for (let i = 0; i < 8; i += 1) vertices.setAttribute(i, "position", [i < 4 ? 0 : 1, 0, 0]);
+    const geometry = new Geometry(vertices, new IndexBuffer([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], 8));
+    const material = new UnlitMaterial({ alphaTest: 0.5, roundPoints: true, pointSize: 300 });
+    material.setParameter("u_pointQuad", 1);
+    const mock = device("webgl2", GENERATED);
+    try {
+      const [command] = draw(mock, [{ geometry, material, clippingRasterCamera: camera }]);
+      expect(command!.label).toBe("point-caster:point-quads");
+      expect(command!.vertexCount).toBe(12);
+    } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
+  });
+
   it("expands six corners per point with gl_PointCoord-style corners and carries vertex colour", () => {
     const geometry = points(2, true);
     const quads = expandPointQuads(geometry, { start: 0, count: 2 }, true);
@@ -236,16 +270,29 @@ describe("sprites and lines", () => {
     });
   }
 
-  it("a line without its raster camera is the one remaining degraded case (warned, strict throws)", () => {
+  it("a masked line or point without the raster camera that expanded it is a contract error, never an opaque fallback", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const geometry = Geometry.screenSpaceLineSegments([{ start: [-1, 0, 0], end: [1, 0, 0] }]);
     const material = new ScreenSpaceLineMaterial({ width: 6, color: [1, 1, 1, 0.5] });
-    const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false, batched: false,
-      alphaTest: false, alphaHash: true, doubleSided: true, features: {} };
+    const dots = points(2);
+    const dotMaterial = new UnlitMaterial({ alphaTest: 0.5 });
     const mock = device("webgl2");
     try {
-      expect(depthAlphaVariantForItem({ geometry, material, castShadow: true, label: "wire" }, key, mock).alphaHash).toBe(false);
-      expect(warn.mock.calls.some((call) => /DEPTH_ALPHA_MASK_DEGRADED.*DEPTH_ALPHA_RASTER_CAMERA_REQUIRED/.test(String(call[0])))).toBe(true);
+      expect(() => draw(mock, [{ geometry, material, castShadow: true, label: "wire" }], { shaderLibrary: createDefaultShaderLibrary() })).toThrow(/raster camera/);
+      expect(() => draw(mock, [{ geometry: dots, material: dotMaterial, castShadow: true, clippingRasterCamera: { viewMatrix: view, projectionMatrix: projection } }])).toThrow(/viewport/);
+      expect(warn.mock.calls.some((call) => /DEPTH_ALPHA_MASK_DEGRADED/.test(String(call[0])))).toBe(false);
+    } finally { material.dispose(); geometry.dispose(); dotMaterial.dispose(); dots.dispose(); mock.dispose(); }
+  });
+
+  it("instanced generated sprites expand per instance with their own colour alpha", () => {
+    const geometry = createSpriteQuadGeometry();
+    const material = new UnlitMaterial({ spriteMode: true, alphaTest: 0.5 });
+    const mock = device("webgpu", GENERATED);
+    try {
+      const commands = draw(mock, [{ geometry, material, clippingRasterCamera: camera,
+        instanceTransforms: new Float32Array([...identity, ...[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1]]), instanceColors: [1, 1, 1, 1, 1, 1, 1, 0.3] }]);
+      expect(commands).toHaveLength(2);
+      expect(commands[1]!.uniforms!.get("u_a3dPackedLoopColor")).toEqual([1, 1, 1, Math.fround(0.3)]);
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 

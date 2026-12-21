@@ -28,6 +28,13 @@ export interface AuraSpriteOptions {
   readonly position?: AuraVec3;
   /** Sprite size: `scale` sizes the billboard (three's `sprite.scale`), x/y in world units. */
   readonly scale?: number | AuraVec3;
+  /**
+   * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
+   * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
+   * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
+   * sprites and strokes do.
+   */
+  readonly castShadow?: boolean;
 }
 
 /** `sprites.sprite({ map, center, rotation, sizeAttenuation, color })` (SG-08). */
@@ -64,6 +71,7 @@ export function sprite(options: AuraSpriteOptions = {}): AuraNodeBuilder<AuraSpr
     sizeAttenuation: options.sizeAttenuation,
     color: options.color,
     material: options.material,
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     visible: options.visible,
     runtime: options.runtime,
     position: options.position,

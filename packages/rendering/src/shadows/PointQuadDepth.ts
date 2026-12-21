@@ -124,6 +124,64 @@ export function pointQuadGeometry(source: Geometry, range: { readonly start: num
   return geometry;
 }
 
+/**
+ * Linear-blend skinned copy of a point geometry's drawn points (positions, and colours when present) for the quad
+ * expansion: `p' = sum(w_i * M[j_i] * p)` over four (or eight, `extraInfluences`) influences, as the forward skinning
+ * chunk computes it; a vertex whose weights sum to zero stays unskinned. The caller owns and disposes the result.
+ */
+export function skinPoints(source: Geometry, range: { readonly start: number; readonly count: number },
+  skinning: { readonly jointCount: number; readonly matrices: Float32Array; readonly extraInfluences?: boolean }): Geometry {
+  const format = source.vertexBuffer.format;
+  const color = format.hasAttribute("color");
+  const out = new VertexBuffer(color
+    ? new VertexFormat([{ semantic: "position", components: 3, offset: 0 }, { semantic: "color", components: 4, offset: 12 }], 28)
+    : VertexFormat.P3, Math.max(1, range.count));
+  const read = (semantic: "joints" | "weights" | "joints1" | "weights1", vertex: number): readonly number[] =>
+    format.hasAttribute(semantic) ? source.getAttributeBuffer(semantic).getDecodedAttribute(vertex, semantic) : [0, 0, 0, 0];
+  const indices = source.indexBuffer?.data;
+  const last = Math.max(0, skinning.jointCount - 1);
+  for (let point = 0; point < range.count; point += 1) {
+    const vertex = indices ? indices[range.start + point]! : range.start + point;
+    const [x = 0, y = 0, z = 0] = source.getAttributeBuffer("position").getDecodedAttribute(vertex, "position");
+    const sets: (readonly [readonly number[], readonly number[]])[] = [[read("joints", vertex), read("weights", vertex)]];
+    if (skinning.extraInfluences) sets.push([read("joints1", vertex), read("weights1", vertex)]);
+    let sx = 0, sy = 0, sz = 0, total = 0;
+    for (const [joints, weights] of sets) for (let i = 0; i < 4; i += 1) {
+      const weight = weights[i] ?? 0;
+      if (weight === 0) continue;
+      const m = Math.min(last, Math.max(0, Math.round(joints[i] ?? 0))) * 16;
+      const matrix = skinning.matrices;
+      sx += weight * (matrix[m]! * x + matrix[m + 4]! * y + matrix[m + 8]! * z + matrix[m + 12]!);
+      sy += weight * (matrix[m + 1]! * x + matrix[m + 5]! * y + matrix[m + 9]! * z + matrix[m + 13]!);
+      sz += weight * (matrix[m + 2]! * x + matrix[m + 6]! * y + matrix[m + 10]! * z + matrix[m + 14]!);
+      total += weight;
+    }
+    out.setAttribute(point, "position", total > 0.0001 ? [sx, sy, sz] : [x, y, z]);
+    if (color) out.setAttribute(point, "color", [...source.getAttributeBuffer("color").getDecodedAttribute(vertex, "color")] as [number, number, number, number]);
+  }
+  return new Geometry(out, null, "points");
+}
+
+/**
+ * The points of an engine index-quad point geometry (four equal positions per point, six indices per point; see the
+ * engine's `pointQuads`): one point per drawn quad, with its position and colour. The caller owns and disposes it.
+ */
+export function pointsFromIndexQuads(source: Geometry, range: { readonly start: number; readonly count: number }): Geometry {
+  const format = source.vertexBuffer.format;
+  const color = format.hasAttribute("color");
+  const first = Math.floor(range.start / 6), count = Math.floor(range.count / 6);
+  const out = new VertexBuffer(color
+    ? new VertexFormat([{ semantic: "position", components: 3, offset: 0 }, { semantic: "color", components: 4, offset: 12 }], 28)
+    : VertexFormat.P3, Math.max(1, count));
+  const indices = source.indexBuffer?.data;
+  for (let point = 0; point < count; point += 1) {
+    const vertex = indices ? indices[(first + point) * 6]! : (first + point) * 4;
+    out.setAttribute(point, "position", [...source.getAttributeBuffer("position").getDecodedAttribute(vertex, "position")].slice(0, 3) as [number, number, number]);
+    if (color) out.setAttribute(point, "color", [...source.getAttributeBuffer("color").getDecodedAttribute(vertex, "color")] as [number, number, number, number]);
+  }
+  return new Geometry(out, null, "points");
+}
+
 /** Test and diagnostics hook. */
 export function pointQuadCacheSize(): number {
   return quadCache.size;

@@ -52,8 +52,8 @@ import { ScreenSpaceLineMaterial } from "./ScreenSpaceLineMaterial";
 import { createClippedScreenSpaceLineShader, LINE_CLIP_INVERSE_TRANSFORM } from "./forward/ScreenSpaceLineClipping";
 import { certifiedDefaultScreenLineSource } from "./renderer/TrustedShaderLibrary";
 import { assertSpecializedLineDepthClipRange, createSpecializedLineDepthShader } from "./shadows/SpecializedDepthShader";
-import { customDepthIsDefaultOpaque, customForwardDiscards, logDepthParamsForProjection, resolveCustomAlphaDepth } from "./shadows/CustomAlphaDepth";
-import { expandPointQuads, pointQuadDepthProgram, pointQuadGeometry, pointSceneTransforms, type PointQuadDepthVariant } from "./shadows/PointQuadDepth";
+import { customDepthIsDefaultOpaque, customForwardDiscards, deriveForwardAlphaDepth, logDepthParamsForProjection, resolveCustomAlphaDepth } from "./shadows/CustomAlphaDepth";
+import { expandPointQuads, pointQuadDepthProgram, pointQuadGeometry, pointsFromIndexQuads, pointSceneTransforms, skinPoints, type PointQuadDepthVariant } from "./shadows/PointQuadDepth";
 import { assertSpecializedClippedDepthItem, clippedLineDepthTransforms, expandClippedSprite, resolveClippingRasterCamera, retainClippedPoints, specializedClippedPrimitive } from "./shadows/SpecializedClippedDepth";
 
 export interface DepthPassOptions {
@@ -370,6 +370,29 @@ function depthAlphaVariantUncached(item: RenderItem, key: ShadowCasterVariantKey
   }
 }
 
+/** One stable source pair per compiled legacy program text, so the derived depth program is registered once. */
+const legacyPairs = new Map<string, import("./ShaderLibraryCore").ShaderSourcePair>();
+function legacyPairFor(pair: import("./ShaderLibraryCore").ShaderSourcePair): import("./ShaderLibraryCore").ShaderSourcePair {
+  const key = `${pair.name}\u0000${pair.vertex}\u0000${pair.fragment}`;
+  let known = legacyPairs.get(key);
+  if (!known) { known = pair; legacyPairs.set(key, pair); }
+  return known;
+}
+
+/**
+ * True when a caster's forward draw is a library program (not generated, not a custom/portable material with its own
+ * depth program) that the masked depth variant does not model: a program outside `LEGACY_DEPTH_ALPHA_PROGRAMS`, or a
+ * variant of one other than the textured PBR family. Such a caster's masked depth is derived from its forward pair.
+ */
+function legacyForwardDerivedProgram(item: RenderItem, device: RenderDevice): boolean {
+  const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+  if (!base || customDepthShaderKeyOf(item.material) !== undefined) return false;
+  // The matcap alpha-map portable surface has its own masked depth (`prd02.depthGreenMask`).
+  if (base instanceof PortableShaderMaterial && isTextureBinding(base.getParameter("u_matcapMap")) && isTextureBinding(base.getParameter("u_alphaMapTexture"))) return false;
+  if (depthAlphaPrimitive(item) !== undefined || forwardUsesGeneratedProgram(item, device)) return false;
+  return !LEGACY_DEPTH_ALPHA_PROGRAMS.has(base.shaderKey) || (base.shaderVariant !== undefined && base.shaderKey !== DEFAULT_TEXTURED_PBR_SHADER_NAME);
+}
+
 /** The item's forward draw uses a generated program (C-02) rather than its legacy library program. */
 function forwardUsesGeneratedProgram(item: RenderItem, device: RenderDevice): boolean {
   const base = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
@@ -381,8 +404,13 @@ function forwardUsesGeneratedProgram(item: RenderItem, device: RenderDevice): bo
   return materialRoutesToGeneratedProgram(base, route, context, features);
 }
 
-/** Point, billboard-sprite or screen-space-line caster (their forward coverage is not a plain triangle surface). */
+/**
+ * Point, billboard-sprite or screen-space-line caster (their forward coverage is not a plain triangle surface). Large
+ * WebGL2 points the engine pre-expands into index quads (`u_pointQuad = 1`, four equal positions per point, expanded in
+ * the vertex stage by `gl_VertexID`) are points too.
+ */
 export function depthAlphaPrimitive(item: RenderItem): "point" | "sprite" | "line" | undefined {
+  if (item.geometry.topology === "triangles" && item.material?.getParameter("u_pointQuad") === 1) return "point";
   return specializedClippedPrimitive(item, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME);
 }
 
@@ -408,18 +436,49 @@ export function depthAlphaNeedsRasterCamera(item: RenderItem, flags: QrFlags): b
   return primitive !== "sprite" || (qrCoreGeneratorOn(flags) && flags.on("A3D_PARITY_LINES"));
 }
 
-/** The specialized expansion an alpha caster's depth draw uses, when its raster camera is recorded. */
-function alphaSpecializedDraw(item: RenderItem, shadow: boolean): "point" | "sprite" | "line" | undefined {
-  const camera = item.clippingRasterCamera;
-  if (!camera || !item.material || !maskedCaster(item, shadow)) return undefined;
+/**
+ * The specialized expansion an alpha caster's depth draw uses. Points expand from the raster camera's pixels (instanced,
+ * skinned, morphed and geometry-transformed points included); generated sprites face the raster camera (instanced
+ * sprites expand per instance); lines expand by their stroke (the forward line program ignores instancing and
+ * deformation, so the depth does too). Undefined for unmasked casters, other primitives, legacy sprites (whose forward
+ * quad is their model-space quad, which the ordinary depth draw already rasterizes) and point geometry carried by
+ * instance-rate vertex streams (the forward point expansion reads per-vertex positions only).
+ */
+function alphaSpecializedDraw(item: RenderItem, shadow: boolean, device?: RenderDevice): "point" | "sprite" | "line" | undefined {
+  if (!item.material || !item.clippingRasterCamera || !maskedCaster(item, shadow)) return undefined;
   const primitive = depthAlphaPrimitive(item);
-  if (!primitive || item.instanceTransforms !== undefined || item.instanceAttributes !== undefined || (item.instanceCount ?? 1) !== 1
-    || item.skinning !== undefined || item.morphTargets !== undefined || item.morphWeights !== undefined
-    || item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance")) return undefined;
-  const geometryMatrix = item.geometryMatrix;
-  if (geometryMatrix && !Array.from(geometryMatrix).every((value, index) => value === (index % 5 === 0 ? 1 : 0))) return undefined;
-  if (primitive === "point" && !(camera.viewport && camera.viewport.length === 2 && camera.viewport.every((value) => Number.isFinite(value) && value > 0))) return undefined;
-  return primitive;
+  if (!primitive) return undefined;
+  const streams = item.geometry.vertexBuffer.format.streams.some((stream) => stream.stepMode === "instance");
+  if (primitive === "point") {
+    const viewport = item.clippingRasterCamera.viewport;
+    return !streams && item.instanceAttributes === undefined && viewport && viewport.length === 2
+      && viewport.every((value) => Number.isFinite(value) && value > 0) ? "point" : undefined;
+  }
+  if (primitive === "sprite") {
+    if (device && !forwardUsesGeneratedProgram(item, device)) return undefined;
+    const geometryMatrix = item.geometryMatrix;
+    if (streams || item.instanceAttributes !== undefined || item.skinning !== undefined || item.morphTargets !== undefined || item.morphWeights !== undefined
+      || (geometryMatrix && !Array.from(geometryMatrix).every((value, index) => value === (index % 5 === 0 ? 1 : 0)))) return undefined;
+    return "sprite";
+  }
+  return "line";
+}
+
+/**
+ * A masked point, generated sprite or line caster without the raster camera (and, for points, its viewport) that its
+ * forward pass expanded it with has no reproducible footprint: the Renderer always records it
+ * (`depthAlphaNeedsRasterCamera`); a hand-built DepthPass caster must carry `clippingRasterCamera`.
+ */
+function assertAlphaRasterCamera(item: RenderItem, device: RenderDevice, shadow: boolean): void {
+  if (!item.material || !maskedCaster(item, shadow)) return;
+  const primitive = depthAlphaPrimitive(item);
+  if (!primitive || (primitive === "sprite" && !forwardUsesGeneratedProgram(item, device))) return;
+  const camera = item.clippingRasterCamera;
+  const viewport = camera?.viewport;
+  if (!camera || (primitive === "point" && !(viewport && viewport.length === 2 && viewport.every((value) => Number.isFinite(value) && value > 0)))) {
+    throw new RenderDeviceError(`A masked ${primitive} caster's depth requires the raster camera${primitive === "point" ? " and viewport" : ""} that expanded it`,
+      "DEPTH_ALPHA_RASTER_CAMERA_REQUIRED", { label: item.label, primitive });
+  }
 }
 
 /**
@@ -457,13 +516,8 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
   for (const name of ["prd02.depthAlphaMap", "prd02.depthGreenMask", "prd02.depthAlphaVertex", "prd02.depthAlphaMember",
     "prd02.depthInstanceAlpha", "prd02.depthAlphaMapping", "prd02.depthMaskSource"]) delete features[name];
   const primitive = depthAlphaPrimitive(item);
-  if (primitive === "line") {
-    // A screen-space line draws through the specialized line depth program, which cuts the stroke alpha itself.
-    if (!item.clippingRasterCamera) {
-      throw new DepthAlphaDegrade("A screen-space line's depth coverage requires the raster camera that expanded it", "DEPTH_ALPHA_RASTER_CAMERA_REQUIRED", { label: item.label });
-    }
-    return { ...key, features };
-  }
+  // A screen-space line draws through the specialized line depth program, which cuts the stroke alpha itself.
+  if (primitive === "line") return { ...key, features };
   let instanceAlpha = false;
   const colorTarget = materialInstanceColorTarget(item.material);
   if (item.instanceTransforms && item.instanceColors && colorTarget !== "emissive") {
@@ -504,9 +558,8 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
     const route = { core: qrCoreGeneratorOn(context.flags), lobes: qrMaterialsLobeProgramsOn(context.flags) };
     const liveExtensions = route.lobes && item.material instanceof MaterialInstance ? materialFeatures.extensions : undefined;
     if (materialRoutesToGeneratedProgram(base, route, context, liveExtensions)) {
-      if (!key.alphaHash && materialFeatures.alphaMode !== "mask") {
-        throw new DepthAlphaDegrade("Masked depth does not match the forward alpha mode", "DEPTH_ALPHA_FORWARD_MODE_UNSUPPORTED", { label: item.label });
-      }
+      // A generated forward program cuts at the cutoff only in mask mode; when it does not cut, neither does its depth.
+      if (!key.alphaHash && materialFeatures.alphaMode !== "mask") return { ...key, alphaTest: false, features };
       const selected = selectShaderFeatureBits({ item, pass: "forward", ...context });
       for (const feature of shaderFeaturesFor(context.flags)) {
         if (!feature.hooks.some((hook) => hook === "fragment:material" || hook === "fragment:alpha")) continue;
@@ -519,13 +572,16 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
           // sprite's only selected bit is its billboard mask, reproduced below.
           if (feature.id === "prd15.parityPoints") continue;
           if (COVERAGE_NEUTRAL_FORWARD_FEATURES.has(feature.id)) continue;
+          // A feature that registered a depth twin (`<id>.depth`, a DepthVariantFeature selected for this caster) cuts the
+          // depth itself, as prd05.lodDither does.
+          if (key.features[`${feature.id}.depth`] !== undefined || key.features[feature.id] !== undefined) continue;
           if (feature.id === ALPHA_TO_COVERAGE_FEATURE && multisample) continue;
           // Alpha-to-coverage is a multisample refinement of the same cutoff: the depth pass can use the plain cutoff (as 4.7.x did).
           if (feature.id === ALPHA_TO_COVERAGE_FEATURE && !rendererQrFlags(device).on("A3D_QR_STRICT")) {
             warnDepthDegradedOnce("DEPTH_ALPHA_COVERAGE_DEGRADED", item.label, "uses alpha-to-coverage; its depth/shadow pass uses the alpha-test cutoff instead.");
             continue;
           }
-          throw new DepthAlphaDegrade("Masked depth cannot reproduce a forward alpha feature", "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
+          throw new DepthAlphaDegrade(`Masked depth cannot see the forward alpha code of ShaderFeature "${feature.id}"; register a depth twin (DepthVariantFeature "${feature.id}.depth") that applies the same alpha`, "DEPTH_ALPHA_PROVIDER_UNSUPPORTED", { label: item.label, feature: feature.id });
         }
       }
       // A generated sprite multiplies alpha by its billboard mask's green channel (`prd15.parityPoints`, mask bit).
@@ -556,6 +612,8 @@ function depthAlphaVariantContract(item: RenderItem, key: ShadowCasterVariantKey
         setInstanceAlphaFeatures(item, key, features);
       }
     } else {
+      // Unknown library programs draw a depth program derived from their forward pair (DepthPass.legacyForwardAlpha).
+      if (legacyForwardDerivedProgram(item, device)) return { ...key, features };
       const legacy = LEGACY_DEPTH_ALPHA_PROGRAMS.get(base.shaderKey);
       if (!legacy) {
         throw new DepthAlphaDegrade(`Masked depth cannot match the legacy forward program "${base.shaderKey}"`, "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED", { label: item.label, shader: base.shaderKey });
@@ -1517,6 +1575,7 @@ export class DepthPass extends BaseRenderPass {
   }
 
   private assertCasterAlphaContract(source: RenderItem, device: RenderDevice): void {
+    assertAlphaRasterCamera(source, device, (this.options.clippingPass ?? "shadow") === "shadow");
     const material = source.material;
     const alphaHash = casterAlphaHash(source, (this.options.clippingPass ?? "shadow") === "shadow");
     const cutoff = material?.getParameter("u_alphaCutoff");
@@ -1606,9 +1665,9 @@ export class DepthPass extends BaseRenderPass {
     if (source.instanceTransforms !== undefined && source.instanceTransforms.length === 0) return;
     // Alpha-tested / alpha-hashed points, sprites and lines re-expand from their raster camera so the depth cuts out the
     // forward footprint (see depthAlphaNeedsRasterCamera); clipped ones always take the specialized path.
-    const alphaSpecialized = alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow");
-    const specialized = clip.groups.length > 0 || lineProgramFor(source) || alphaSpecialized
-      ? specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) : undefined;
+    const alphaSpecialized = alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow", device);
+    const specialized = alphaSpecialized ?? (clip.groups.length > 0 || lineProgramFor(source)
+      ? specializedClippedPrimitive(source, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME) : undefined);
     if (specialized) {
       this.drawClippedSpecialized(device, source, clip, specialized);
       return;
@@ -1664,21 +1723,43 @@ export class DepthPass extends BaseRenderPass {
    * forward primitive's own clipping semantics (see SpecializedClippedDepth).
    */
   private drawClippedSpecialized(device: RenderDevice, source: RenderItem, clip: ClippingBinding, primitive: "point" | "sprite" | "line"): void {
-    assertSpecializedClippedDepthItem(source, primitive, clip);
+    const alpha = alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow", device);
+    // Clipping keeps its own single-draw contract; an unclipped masked caster may be instanced or deformed.
+    if (clip.groups.length > 0 || !alpha) assertSpecializedClippedDepthItem(source, primitive, clip);
     if (primitive === "line") {
       this.drawClippedLine(device, source, clip);
       return;
     }
-    const range = resolveDepthDrawRange(source.geometry, source.drawRange);
-    if (primitive === "point" && alphaSpecializedDraw(source, (this.options.clippingPass ?? "shadow") === "shadow") === "point") {
-      // Masked points: keep the retained points (by centre, as forward clips them) and cut their quads out.
-      const retained = clip.groups.length > 0 ? retainClippedPoints(source, clip, range) : undefined;
-      if (clip.groups.length > 0 && !retained) return;
-      try {
-        this.drawPointQuads(device, source, retained ?? source.geometry, retained ? resolveDepthDrawRange(retained, undefined) : range, !!retained);
-      } finally { retained?.dispose(); }
+    if (primitive === "sprite" && alpha === "sprite" && source.instanceTransforms !== undefined && source.instanceTransforms !== SINGLE_IDENTITY_INSTANCE) {
+      // Instanced generated sprites face the camera per instance: expand each one at its own model, with its own colour.
+      const model = toMat4(source.modelMatrix ?? identityMat4(), source.label);
+      const colors = depthInstanceColors(source);
+      for (let index = 0; index < depthInstanceCount(source); index += 1) {
+        const instance = Array.from(source.instanceTransforms.slice(index * 16, index * 16 + 16)) as Mat4;
+        const color = colors?.subarray(index * 4, index * 4 + 4);
+        const translucent = color !== undefined && color[3] !== 1;
+        this.drawClippedSpecialized(device, { ...source, label: source.label ? `${source.label}#instance-${index}` : undefined,
+          modelMatrix: multiplyMat4(model, instance), modelViewProjectionMatrix: undefined, normalMatrix: undefined, instanceCount: undefined,
+          instanceTransforms: translucent ? SINGLE_IDENTITY_INSTANCE : undefined, instanceColors: translucent ? Float32Array.from(color) : undefined }, clip, "sprite");
+      }
       return;
     }
+    if (primitive === "point" && alpha === "point") {
+      // Pre-expanded index quads (u_pointQuad) are read back as their points first.
+      const quadded = source.geometry.topology === "triangles";
+      if (quadded && resolveDepthDrawRange(source.geometry, source.drawRange).count < 6) return;
+      const pointsGeometry = quadded ? pointsFromIndexQuads(source.geometry, resolveDepthDrawRange(source.geometry, source.drawRange)) : source.geometry;
+      const pointSource = quadded ? { ...source, geometry: pointsGeometry, drawRange: undefined } : source;
+      const range = resolveDepthDrawRange(pointsGeometry, pointSource.drawRange);
+      // Masked points: keep the retained points (by centre, as forward clips them) and cut their quads out.
+      const retained = clip.groups.length > 0 ? retainClippedPoints(pointSource, clip, range) : undefined;
+      try {
+        if (clip.groups.length > 0 && !retained) return;
+        this.drawPointQuads(device, pointSource, retained ?? pointsGeometry, retained ? resolveDepthDrawRange(retained, undefined) : range, !!retained || quadded);
+      } finally { retained?.dispose(); if (quadded) pointsGeometry.dispose(); }
+      return;
+    }
+    const range = resolveDepthDrawRange(source.geometry, source.drawRange);
     const transient = primitive === "point"
       ? { geometry: retainClippedPoints(source, clip, range), modelMatrix: undefined }
       : expandClippedSprite(source, resolveClippingRasterCamera(source), range);
@@ -1766,10 +1847,27 @@ export class DepthPass extends BaseRenderPass {
    * Masked point casters: one quad per point, expanded in the scene raster camera's clip space by the forward pixel size
    * and projected with this pass's view-projection, cut by the round footprint, the point map, the billboard mask and
    * the alpha inputs (shadows/PointQuadDepth.ts). `geometry` is the source points or, when clipped, the retained ones
-   * (`transient`: expanded once and disposed after the draw).
+   * (`transient`: expanded once and disposed after the draw). Morphed points are morphed on the CPU first and skinned
+   * points skinned on the CPU (`skinPoints`), as the forward vertex stage deforms them; each instance draws at
+   * `model * instance * geometryMatrix` with its instance colour's alpha multiplied into the base alpha.
    */
-  private drawPointQuads(device: RenderDevice, source: RenderItem, geometry: Geometry, range: { readonly start: number; readonly count: number }, transient: boolean): void {
+  private drawPointQuads(device: RenderDevice, source: RenderItem, sourceGeometry: Geometry, sourceRange: { readonly start: number; readonly count: number }, sourceTransient: boolean): void {
     const material = source.material!;
+    const morphed = source.morphTargets !== undefined || source.morphWeights !== undefined
+      ? resolveRenderGeometry({ ...source, geometry: sourceGeometry }) : sourceGeometry;
+    const skinned = source.skinning ? skinPoints(morphed, morphed === sourceGeometry ? sourceRange : resolveDepthDrawRange(morphed, undefined), source.skinning) : undefined;
+    const geometry = skinned ?? morphed;
+    const range = skinned ? { start: 0, count: skinned.vertexBuffer.vertexCount } : morphed === sourceGeometry ? sourceRange : resolveDepthDrawRange(morphed, undefined);
+    const transient = sourceTransient || geometry !== sourceGeometry;
+    try { this.drawPointQuadsFor(device, source, material, geometry, range, transient); }
+    finally {
+      skinned?.dispose();
+      if (morphed !== sourceGeometry) morphed.dispose();
+    }
+  }
+
+  private drawPointQuadsFor(device: RenderDevice, source: RenderItem, material: NonNullable<RenderItem["material"]>, geometry: Geometry,
+    range: { readonly start: number; readonly count: number }, transient: boolean): void {
     const camera = resolveClippingRasterCamera(source);
     const viewport = camera.viewport!;
     const scene = pointSceneTransforms(camera.view, camera.projection, (matrix) => invertMat4(matrix) as Mat4, multiplyMat4);
@@ -1778,7 +1876,7 @@ export class DepthPass extends BaseRenderPass {
     const shadow = (this.options.clippingPass ?? "shadow") === "shadow";
     const cutoffValue = material.getParameter("u_alphaCutoff");
     const cutoff = typeof cutoffValue === "number" && Number.isFinite(cutoffValue) && cutoffValue > 0 ? cutoffValue : 0;
-    const key = depthAlphaVariantForItem(source, { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false, batched: false,
+    const key = depthAlphaVariantForItem(source, { skinning: 0, skinningTexture: false, morphTargets: false, instanced: source.instanceTransforms !== undefined, batched: false,
       alphaTest: cutoff > 0, alphaHash: casterAlphaHash(source, shadow), doubleSided: true, features: {} }, device, false);
     const generated = forwardUsesGeneratedProgram(source, device);
     const number = (name: string, fallback: number): number => {
@@ -1806,15 +1904,19 @@ export class DepthPass extends BaseRenderPass {
     const shader = pointQuadDepthProgram(device, variant);
     const quads = transient ? expandPointQuads(geometry, range, variant.vertexAlpha) : pointQuadGeometry(geometry, range, variant.vertexAlpha);
     try {
-      const baseColor = material.getParameter("u_baseColor");
+      const baseValue = material.getParameter("u_baseColor");
+      const baseColor = baseValue !== undefined && !isTextureBinding(baseValue) && typeof baseValue !== "number" && baseValue.length === 4
+        ? Array.from(baseValue) : [1, 1, 1, 1];
+      const model = toMat4(source.modelMatrix ?? identityMat4(), source.label);
+      const geometryMatrix = source.geometryMatrix ? toMat4(source.geometryMatrix, source.label) : SHARED_IDENTITY_MAT4;
       const uniforms = new Map<string, UniformValue>([
-        ["u_modelMatrix", toMat4(source.modelMatrix ?? identityMat4(), source.label)],
+        ["u_modelMatrix", multiplyMat4(model, geometryMatrix)],
         ["u_a3dPointSceneViewProjection", scene.viewProjection],
         ["u_a3dPointSceneInverseViewProjection", scene.inverse],
         ["u_a3dDepthViewProjection", toMat4(this.options.viewProjectionMatrix ?? identityMat4(), source.label)],
         ["u_a3dPointRaster", [number("u_pointSize", 1), viewport[0], viewport[1], number("u_pointMaxScreen", 0.12)]],
         ["u_a3dClipRange", this.options.depthConvention?.clipRange === "zero-to-one" ? 1 : 0],
-        ["u_baseColor", baseColor !== undefined && !isTextureBinding(baseColor) && typeof baseColor !== "number" ? baseColor : [1, 1, 1, 1]],
+        ["u_baseColor", baseColor],
         ["u_alphaCutoff", key.alphaTest ? cutoff : 0]
       ]);
       if (map) {
@@ -1840,18 +1942,30 @@ export class DepthPass extends BaseRenderPass {
       const vertexBuffers = quads.uploadVertexBuffers(device, 1);
       const vertexBuffer = vertexBuffers[0];
       if (!vertexBuffer) throw new RenderDeviceError("Geometry has no primary vertex stream", "MISSING_VERTEX_BUFFER", {});
-      const command: DrawCommand = {
-        label: `${source.label ?? "point-caster"}:point-quads`,
-        topology: "triangles",
-        vertexBuffer,
-        vertexBuffers,
-        vertexFormat: quads.vertexBuffer.format,
-        vertexCount: range.count * 6,
-        shader,
-        uniforms,
-        renderState: depthRenderState(this.options.scissor, "none", this.options.depthConvention)
-      };
-      this.shadowDraw(source, () => this.submitDraw(device, command));
+      const transforms = source.instanceTransforms;
+      const instances = transforms ? depthInstanceCount(source) : 1;
+      const colors = transforms ? depthInstanceColors(source) : undefined;
+      for (let index = 0; index < instances; index += 1) {
+        const drawUniforms = instances > 1 || transforms ? new Map(uniforms) : uniforms;
+        if (transforms) {
+          const instance = Array.from(transforms.slice(index * 16, index * 16 + 16)) as Mat4;
+          drawUniforms.set("u_modelMatrix", multiplyMat4(multiplyMat4(model, instance), geometryMatrix));
+          const alpha = colors?.[index * 4 + 3] ?? 1;
+          drawUniforms.set("u_baseColor", [baseColor[0]!, baseColor[1]!, baseColor[2]!, baseColor[3]! * alpha]);
+        }
+        const command: DrawCommand = {
+          label: `${source.label ?? "point-caster"}:point-quads${transforms ? `#${index}` : ""}`,
+          topology: "triangles",
+          vertexBuffer,
+          vertexBuffers,
+          vertexFormat: quads.vertexBuffer.format,
+          vertexCount: range.count * 6,
+          shader,
+          uniforms: drawUniforms,
+          renderState: depthRenderState(this.options.scissor, "none", this.options.depthConvention)
+        };
+        this.shadowDraw(source, () => this.submitDraw(device, command));
+      }
     } finally {
       if (transient) quads.dispose();
     }
@@ -1904,7 +2018,13 @@ export class DepthPass extends BaseRenderPass {
       validateGraphDepthSkinning(source);
       customKey = graphSkinningDepthKey(source, graphMaterial, inputs, !!this.options.shadowPoint);
     }
-    const customAlpha = customKey ? this.customCasterAlpha(device, source, sourceBase, customKey, clip) : undefined;
+    let customAlpha = customKey ? this.customCasterAlpha(device, source, sourceBase, customKey, clip) : undefined;
+    if (!customKey && sourceBase) {
+      // A masked caster drawn by a forward library program outside the known legacy set: its own forward pair, wrapped to
+      // cut its output alpha (shadows/CustomAlphaDepth.ts), is the depth program.
+      const derived = this.legacyForwardAlpha(device, source, sourceBase);
+      if (derived) { customKey = derived.key; customAlpha = derived; }
+    }
     // A derived alpha program inherits the clipping stage of the certified forward program it wraps (checked there).
     if (clip.groups.length > 0 && !customAlpha && (graphMaterial?.graphMaterial || (sourceBase instanceof PortableShaderMaterial && sourceBase.pairedClipping))
       && (!PortableShaderMaterial.hasGraphClippingContract(graphMaterial)
@@ -2278,6 +2398,33 @@ export class DepthPass extends BaseRenderPass {
       return degrade("the forward program it derives from has no certified clipping stage");
     }
     return { key: resolved.key, cutoff: cutoffValue, hash, forwardKey };
+  }
+
+  /**
+   * A masked caster whose forward program is a library (legacy) program the masked depth variant does not model
+   * (`legacyForwardDerivedProgram`): the depth program derived from its forward pair (variant included), cut at its
+   * `u_alphaCutoff` (or a discarding fragment) and hashed when it casts while blended.
+   */
+  private legacyForwardAlpha(device: RenderDevice, source: RenderItem, base: Material): { readonly key: string; readonly cutoff: number; readonly hash: boolean } | undefined {
+    const shadow = (this.options.clippingPass ?? "shadow") === "shadow";
+    if (!legacyForwardDerivedProgram(source, device)) return undefined;
+    const cutoffValue = source.material?.getParameter("u_alphaCutoff");
+    const cutoff = typeof cutoffValue === "number" && Number.isFinite(cutoffValue) && cutoffValue > 0 ? cutoffValue : 0;
+    const hash = casterAlphaHash(source, shadow);
+    if (cutoff === 0 && !hash) return undefined;
+    const compiled = this.shaderLibrary.compileSource(base.shaderKey, {}, base.shaderVariant);
+    const pair = { name: `${base.shaderKey}${base.shaderVariant ? `/${base.shaderVariant}` : ""}`, marker: compiled.marker,
+      vertex: compiled.vertex, fragment: compiled.fragment,
+      ...(compiled.webgpu ? { webgpu: compiled.webgpu } : {}), ...(compiled.portableBindings ? { portableBindings: compiled.portableBindings } : {}) };
+    const resolved = deriveForwardAlphaDepth(pair.name, legacyPairFor(pair), { logarithmic: this.options.depthConvention?.mode === "logarithmic" });
+    if (resolved.kind !== "derived") {
+      throw new RenderDeviceError(`The forward program "${pair.name}" cannot be wrapped into a masked depth program: ${resolved.kind === "unsupported" ? resolved.reason : "author depth"}`,
+        "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED", { label: source.label, shader: pair.name });
+    }
+    if (device.kind === "webgpu" && !compiled.webgpu) {
+      throw new RenderDeviceError(`The forward program "${pair.name}" has no WebGPU stages`, "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED", { label: source.label, shader: pair.name });
+    }
+    return { key: resolved.key, cutoff, hash };
   }
 
   private customShader(device: RenderDevice, key: string): RenderShaderProgram {
