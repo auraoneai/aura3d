@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
+import { itNeedsLfs } from "../../support/lfsFixture";
 import { MeshoptDecoder } from "meshoptimizer";
 import { rawKtx2Chain as rawChain } from "../../fixtures/gltf/raw-ktx2.js";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader.js";
@@ -469,7 +470,7 @@ async function encodeBasisFixture(): Promise<Uint8Array> {
 }
 
 describe("independent real compressed glTF fixtures", () => {
-  test("Draco edgebreaker preserves authored sphere positions and faces", async () => {
+  itNeedsLfs(new URL("draco-spheres.glb", FIXTURES))("Draco edgebreaker preserves authored sphere positions and faces", async () => {
     const bytes = fixture("draco-spheres.glb");
     expect(usesExtension(bytes, "KHR_draco_mesh_compression")).toBe(true);
     const calls: GLTFDracoDecodeDescriptor[] = [];
@@ -483,7 +484,7 @@ describe("independent real compressed glTF fixtures", () => {
     expectSpheres(aura, [323, 115], 0.0005);
   });
 
-  test("Meshopt and quantized accessors preserve authored sphere positions and faces", async () => {
+  itNeedsLfs(new URL("meshopt-spheres.glb", FIXTURES))("Meshopt and quantized accessors preserve authored sphere positions and faces", async () => {
     const bytes = fixture("meshopt-spheres.glb");
     expect(usesExtension(bytes, "EXT_meshopt_compression")).toBe(true);
     expect(usesExtension(bytes, "KHR_mesh_quantization")).toBe(true);
@@ -499,7 +500,7 @@ describe("independent real compressed glTF fixtures", () => {
     expectSpheres(aura, [323, 115], 0.0005);
   });
 
-  test("KTX2 container fixture preserves authored sphere positions and RGBA pixels", async () => {
+  itNeedsLfs(new URL("ktx2-spheres.glb", FIXTURES))("KTX2 container fixture preserves authored sphere positions and RGBA pixels", async () => {
     const bytes = fixture("ktx2-spheres.glb");
     expect(usesExtension(bytes, "KHR_texture_basisu")).toBe(true);
     const aura = await loadAura(bytes);

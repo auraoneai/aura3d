@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { itNeedsLfs } from "../../../support/lfsFixture";
 import { prd04ModelAssets } from "../../../../benchmarks/quality-rebuild/scenes/prd04/assets";
 
 const GLB_MAGIC = 0x46546c67; // "glTF"
@@ -19,7 +20,7 @@ const JSON_CHUNK = 0x4e4f534a; // "JSON"
 describe("PRD-04 GLB fixtures", () => {
   for (const entry of Object.values(prd04ModelAssets)) {
     if (!entry.repoPath.endsWith(".glb")) continue;
-    it(`${entry.id}: valid GLB container, space-padded JSON chunk, sha256 matches`, () => {
+    itNeedsLfs(entry.repoPath)(`${entry.id}: valid GLB container, space-padded JSON chunk, sha256 matches`, () => {
       const path = resolve(entry.repoPath);
       expect(existsSync(path), `${entry.repoPath} present`).toBe(true);
       const bytes = readFileSync(path);

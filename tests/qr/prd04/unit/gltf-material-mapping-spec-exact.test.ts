@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { describeNeedsLfs, itNeedsLfs } from "../../../support/lfsFixture";
 import { GLTFLoader, LoadContext, createGLTFRenderResources } from "../../../../packages/assets/src";
 import type { GLTFAsset, GLTFRenderResourceOptions } from "../../../../packages/assets/src";
 import type { Material } from "../../../../packages/rendering/src";
@@ -88,7 +89,7 @@ async function materialsFor(asset: GLTFAsset, options: GLTFRenderResourceOptions
   return new Map(resources.materialLibrary);
 }
 
-describe("gltf material mapping spec-exact (CompareTransmission)", () => {
+describeNeedsLfs(COMPARE_TRANSMISSION_GLB)("gltf material mapping spec-exact (CompareTransmission)", () => {
   it("keeps the real transmission path under the P4-3 gate (flags + env mode)", async () => {
     const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), {
       materialsR185: true,
@@ -166,7 +167,7 @@ describe("gltf material mapping spec-exact on generated-path materials (04-S4)",
       .sort();
   };
 
-  it("every authored KHR_materials_* lobe reaches the generated path; none is invented", async () => {
+  itNeedsLfs(COMPARE_TRANSMISSION_GLB)("every authored KHR_materials_* lobe reaches the generated path; none is invented", async () => {
     const { json } = readGlb(COMPARE_TRANSMISSION_GLB);
     const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), {
       materialsR185: true,
@@ -195,7 +196,7 @@ describe("gltf material mapping spec-exact on generated-path materials (04-S4)",
     expect(glass.alphaMode).toBe("opaque");
   });
 
-  it("flag-off control: no lobe reaches the generated path (differs from flag-on)", async () => {
+  itNeedsLfs(COMPARE_TRANSMISSION_GLB)("flag-off control: no lobe reaches the generated path (differs from flag-on)", async () => {
     const materials = await materialsFor(await loadAsset(COMPARE_TRANSMISSION_GLB), {});
     expect(materialLobes(FLAGS_OFF)).toHaveLength(0);
     const glass = materials.get("glTF Transmission")!;

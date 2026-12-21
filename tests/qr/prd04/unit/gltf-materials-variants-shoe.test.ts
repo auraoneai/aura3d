@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { describeNeedsLfs } from "../../../support/lfsFixture";
 import { GLTFLoader, LoadContext } from "../../../../packages/assets/src";
 import { createTypedGLBActor } from "../../../../packages/engine/src/production-runtime/TypedGLBActor";
 import { setTypedGLBActorQrFlags } from "../../../../packages/engine/src/production-runtime/actor/extensions";
@@ -37,7 +38,7 @@ function fixtureVariantTable(): { variants: string[]; materialFor: number[]; tex
 
 afterEach(() => setTypedGLBActorQrFlags(resolveQrFlags({ options: { A3D_QR_MATERIALS: false } })));
 
-describe("KHR_materials_variants on the Khronos MaterialsVariantsShoe", () => {
+describeNeedsLfs(SHOE)("KHR_materials_variants on the Khronos MaterialsVariantsShoe", () => {
   it("the committed fixture really shares one material name across distinct variant materials", () => {
     const table = fixtureVariantTable();
     expect(table.variants).toEqual(["midnight", "beach", "street"]);
