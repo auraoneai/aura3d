@@ -233,15 +233,32 @@ export function classifyBeat(text: string): ConceptKind {
 const LEAD_FILLER = new Set(["there", "is", "are", "was", "were", "in", "by", "so", "that", "then", "and", "but", "or", "the", "a", "an", "it", "its", "this", "of", "to", "on", "at", "for", "with", "as", "from", "which", "while", "also", "just"]);
 const TRAIL_FILLER = new Set(["the", "a", "an", "of", "to", "in", "on", "for", "with", "and", "or", "but", "is", "are", "was", "were", "has", "had", "have", "some", "more", "than", "can", "could", "will", "would", "that", "this", "by", "at", "as", "from", "it", "its", "be", "most", "very", "so", "into", "between", "how", "which"]);
 
-/** Short on-screen headline (≤ `maxWords` words) taken from the beat's key clause. */
+/** Words that open a new phrase: a safe place to end a headline or cut a sentence before. */
+export const PHRASE_STARTERS: ReadonlySet<string> = new Set(["and", "but", "or", "so", "because", "before", "after", "while", "when", "where", "which", "that", "who", "if", "than", "to", "for", "with", "from", "into", "across", "between", "over", "under", "at", "in", "on", "by", "as", "is", "are", "was", "were", "can", "cannot", "could", "will", "would", "has", "have", "had"]);
+
+/**
+ * Short on-screen headline from the beat's key clause. A clause up to two words over `maxWords`
+ * is kept whole; a longer one ends before a new phrase, so it never stops mid-thought.
+ */
 export function headlineFor(text: string, maxWords = 5): string {
   const clause = (text.split(/(?<!\d),(?!\d)|[;:—–]|\s-\s/)[0] ?? text).replace(/["“”]/g, "").trim();
   const words = clause.split(/\s+/).filter(Boolean);
   // Drop leading filler so the headline starts on a content word, and trailing filler so it
   // does not end mid-phrase ("… some of the").
   while (words.length > 1 && LEAD_FILLER.has(words[0]!.toLowerCase())) words.shift();
-  const kept = words.slice(0, maxWords);
-  while (kept.length > 1 && TRAIL_FILLER.has(kept[kept.length - 1]!.toLowerCase().replace(/[.!?,]+$/, ""))) kept.pop();
+  const limit = maxWords >= 5 ? maxWords + 2 : maxWords;
+  let end = words.length;
+  if (words.length > limit) {
+    end = maxWords;
+    for (let k = limit; k >= 3; k -= 1) {
+      if (PHRASE_STARTERS.has(words[k]!.toLowerCase())) {
+        end = k;
+        break;
+      }
+    }
+  }
+  const kept = words.slice(0, end);
+  while (end < words.length && kept.length > 1 && TRAIL_FILLER.has(kept[kept.length - 1]!.toLowerCase().replace(/[.!?,]+$/, ""))) kept.pop();
   const picked = kept.join(" ").replace(/[.!?,]+$/, "");
   return picked.length > 0 ? picked.charAt(0).toUpperCase() + picked.slice(1) : "Key point";
 }

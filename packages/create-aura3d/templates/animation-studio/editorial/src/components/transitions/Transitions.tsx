@@ -8,6 +8,7 @@ import {
   activeTransitionAt,
   flashOpacity,
   isShotTransitionStyle,
+  signatureTransitionShots,
   transitionCutFrames,
   transitionFrames,
   type ActiveTransition,
@@ -195,7 +196,7 @@ export const ShotTransition: React.FC<ShotTransitionProps> = ({
   if (!isShotTransitionStyle(style) || !shots || shots.length < 2) return <>{children}</>;
 
   const frames = transitionFrames(fps);
-  const cuts = transitionCutFrames(shots, fps, style, durationInFrames);
+  const cuts = transitionCutFrames(signatureTransitionShots(shots), fps, style, durationInFrames);
   const active = activeTransitionAt(frame, cuts, frames);
 
   let plateTransform: string | undefined;

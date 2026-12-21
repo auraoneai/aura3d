@@ -48,6 +48,7 @@ import {
   findPlaces,
   formatNumber,
   headlineFor,
+  PHRASE_STARTERS,
   type ConceptKind,
   type DirectorOverlayKind
 } from "../src/director/concepts.js";
@@ -65,7 +66,6 @@ import {
 } from "../src/style-pack.js";
 import { argFlag, argOpt, loadWorkingDoc, saveWorkingDoc } from "./lib/doc-store.js";
 import { createCostRecorder, estimateChatUsd, prismChatActual, type CostRecorder } from "../src/cost-ledger.js";
-import { CAPTION_CHARS_16X9, CAPTION_CHARS_9X16, CAPTION_MAX_ROWS, wrapCaption } from "./pacing-lint.js";
 
 // ---------------------------------------------------------------------------
 // Sentence segmentation + beat merging
@@ -149,8 +149,8 @@ function splitLong(sentence: string, maxSec: number): string[] {
   if (estimateSpeechDuration(sentence) <= maxSec) return [sentence];
   const words = sentence.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [sentence];
-  // Balanced bisection: prefer the clause boundary (`,;:—–`) nearest the middle, else the middle
-  // word, so neither half becomes a one-word orphan beat.
+  // Balanced bisection: prefer the clause boundary (`,;:—–`) nearest the middle, then the start of
+  // a new phrase ("before", "to", "and"), else the middle word. No one-word orphan beats.
   const mid = words.length / 2;
   let cut = Math.round(mid);
   let best = Number.POSITIVE_INFINITY;
@@ -160,6 +160,17 @@ function splitLong(sentence: string, maxSec: number): string[] {
       cut = i;
     }
   }
+  if (!Number.isFinite(best)) {
+    for (let i = 2; i < words.length - 1; i += 1) {
+      const starts = PHRASE_STARTERS.has(words[i]!.toLowerCase()) && !PHRASE_STARTERS.has(words[i - 1]!.toLowerCase());
+      if (starts && Math.abs(i - mid) < best && Math.abs(i - mid) <= words.length / 3) {
+        best = Math.abs(i - mid);
+        cut = i;
+      }
+    }
+  }
+  // Never separate a figure from its unit ("2.5 | million years").
+  if (!Number.isFinite(best)) while (cut < words.length - 1 && /\d$/.test(words[cut - 1]!)) cut += 1;
   cut = Math.min(words.length - 1, Math.max(1, cut));
   return [...splitLong(words.slice(0, cut).join(" "), maxSec), ...splitLong(words.slice(cut).join(" "), maxSec)];
 }
@@ -399,6 +410,29 @@ function railFor(grammar: CameraGrammar, role: ShotGrammarBeat, index: number, s
   }
 }
 
+/**
+ * Consecutive shots of one subject need different framings, or a cut looks like a glitch and a
+ * whole episode looks like one shot. Each shot turns, scales and lifts the pack's rail around the
+ * subject. The turn stays within 35° so sets built toward one side never show their back.
+ */
+const FRAMINGS: readonly { readonly turnDeg: number; readonly distance: number; readonly lift: number }[] = [
+  { turnDeg: 0, distance: 1, lift: 0 },
+  { turnDeg: 32, distance: 0.66, lift: 0.15 },
+  { turnDeg: -26, distance: 1.3, lift: 1.5 },
+  { turnDeg: 14, distance: 0.8, lift: 0.9 },
+  { turnDeg: -35, distance: 0.72, lift: 0.05 }
+];
+export function varyFraming(rail: ShotCameraRailSpec, grammar: CameraGrammar, index: number, s: Vec3): ShotCameraRailSpec {
+  if (grammar === "locked-ortho") return rail; // the fixed angle is the look
+  const f = FRAMINGS[index % FRAMINGS.length]!;
+  const a = (f.turnDeg * Math.PI) / 180;
+  const move = (p: Vec3): Vec3 => {
+    const [x, y, z] = [p[0] - s[0], p[1] - s[1], p[2] - s[2]];
+    return lift(s, [(x * Math.cos(a) + z * Math.sin(a)) * f.distance, y * f.distance + f.lift, (z * Math.cos(a) - x * Math.sin(a)) * f.distance]);
+  };
+  return { ...rail, from: move(rail.from), to: move(rail.to) };
+}
+
 const PRESET_BY_ROLE: Record<ShotGrammarBeat, string> = {
   hook: "tracking",
   setup: "establishing",
@@ -417,13 +451,7 @@ function portraitFor(rail: ShotCameraRailSpec, preset: string, subject: Vec3): N
 // ---------------------------------------------------------------------------
 // Dialogue + Foley
 // ---------------------------------------------------------------------------
-/** Split beat text into caption-sized lines (≤ CAPTION_MAX_ROWS rows at `limit` chars). */
-export function captionChunks(text: string, limit: number): string[] {
-  const rows = wrapCaption(text, limit);
-  const out: string[] = [];
-  for (let i = 0; i < rows.length; i += CAPTION_MAX_ROWS) out.push(rows.slice(i, i + CAPTION_MAX_ROWS).join(" "));
-  return out;
-}
+const SENTENCE_END_RE = /[.!?…]["”’')\]]*$/;
 
 export const DEFAULT_FOLEY_MAP: Partial<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>> = {
   "shot-cut": { sfx: "whoosh", gain: 0.3 },
@@ -566,7 +594,6 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
   if (texts.length === 0) throw new Error("script has no narration text");
   const aspects = aspectsFor(doc, pack, opts.format);
   const portrait = aspects.includes("9:16");
-  const captionLimit = portrait ? CAPTION_CHARS_9X16 : CAPTION_CHARS_16X9;
   const roles = assignRoles(texts);
   const grammar: CameraGrammar = pack?.camera.grammar ?? "motivated-push";
   const subject: Vec3 = doc.shots[0]?.cameraSubject ?? [0, 1, 0];
@@ -583,9 +610,11 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
   const speakerId = doc.dialogue?.lines[0]?.speakerId ?? doc.assets.characters[0]?.id ?? "narrator";
   const transitionIn: ShotSpec["transitionIn"] =
     pack?.editorial.transition === "onetake-carry" ? "onetake-carry" : pack?.editorial.transition === "cross-dissolve" ? "fade" : "cut";
-  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
 
+  // The end card shows the film's own title; it only reads "UP NEXT" when it names another video.
+  const endTitle = doc.youtube?.title ?? doc.editorial?.brandTitle ?? doc.editorial?.thumbnail?.title ?? scriptTitle(script) ?? headlineFor(texts[0]!, 5);
   let t = 0;
+  let homeCity: ReturnType<typeof findPlaces>[number] | undefined;
   let prev3d = false;
   for (let i = 0; i < texts.length; i += 1) {
     const text = texts[i]!;
@@ -621,6 +650,18 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       overlayKind = chooseOverlay(opts.variation ? orderByFreshness(pool, opts.variation) : pool, text, recent, pack);
     }
     data ??= extractOverlayData(overlayKind, text);
+    // A map stays on the city the story is about: "the border with the United States" in a film
+    // about Vancouver still shows Vancouver, not a continent with one country pin.
+    const city = findPlaces(text).find((p) => p.kind === "city");
+    homeCity ??= city;
+    if (data?.type === "geo" && !city && homeCity) {
+      const home = homeCity;
+      data = {
+        ...data,
+        points: [{ id: home.id, label: home.name, lon: home.lon, lat: home.lat }, ...data.points.filter((p) => p.id !== home.id)],
+        focus: { lon: home.lon, lat: home.lat, zoom: 4 }
+      };
+    }
 
     const nums = extractNumbers(text);
     const keyNumber = nums.find((n) => !n.isYear) ?? nums[0];
@@ -635,7 +676,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const headline =
       overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
     const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
-    const ovEnd = Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
+    const ovEnd = overlayKind === "end-card" ? end : Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
     const shotId = `sb-${String(i + 1).padStart(2, "0")}`;
     const ovEndClamped = Math.min(ovEnd, end);
     const card: EditorialOverlayCard = {
@@ -647,7 +688,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       durationSec: Math.round((ovEndClamped - ovStart) * 100) / 100,
       kind: overlayKind,
       headline,
-      ...(overlayKind === "end-card" ? { subtext: "Watch next" } : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
+      ...(isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
       ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };
@@ -671,7 +712,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     }
     prev3d = kind3d !== undefined;
 
-    const rail = railFor(grammar, role, i, subject, hook);
+    const rail = hook ? railFor(grammar, role, i, subject, hook) : varyFraming(railFor(grammar, role, i, subject), grammar, i, subject);
     const preset = PRESET_BY_ROLE[role];
     shots.push({
       shotId,
@@ -685,21 +726,17 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       ...(format === "long-form" && (role === "setup" || role === "reveal" || role === "payoff") ? { chapterTitle: headlineFor(text, 4) } : {})
     });
 
-    // Dialogue skeleton: caption-sized lines spread across the speech window.
-    const chunks = captionChunks(text, captionLimit);
-    const windowStart = start + 0.05;
-    const windowLen = Math.max(0.2, end - start - 0.1);
-    const ests = chunks.map((c) => estimateSpeechDuration(c));
-    const total = ests.reduce((a, b) => a + b, 0);
-    const scale = total > windowLen ? windowLen / total : 1;
-    let cursor = windowStart;
-    chunks.forEach((chunk, k) => {
-      const d = ests[k]! * scale;
-      const lineStart = Math.round(cursor * 1000) / 1000;
-      const lineEnd = Math.round(Math.min(end - 0.05, cursor + d) * 1000) / 1000;
-      lines.push({ lineId: `sb-l${String(i + 1).padStart(2, "0")}${chunks.length > 1 ? `-${k + 1}` : ""}`, speakerId, text: chunk, startTime: lineStart, endTime: lineEnd });
-      cursor += d;
-    });
+    // Dialogue: one line per sentence, so the voice never pauses mid-sentence. A sentence that
+    // spans several shots stays one line; `beats` records which words each shot covers, and
+    // captions page through the line by word timing.
+    const beatMap = { shotId, words: text.split(/\s+/).filter(Boolean).length };
+    const open = lines[lines.length - 1];
+    const lineEnd = Math.round((end - 0.05) * 1000) / 1000;
+    if (open && !SENTENCE_END_RE.test(open.text)) {
+      lines[lines.length - 1] = { ...open, text: `${open.text} ${text}`, endTime: lineEnd, beats: [...(open.beats ?? []), beatMap] };
+    } else {
+      lines.push({ lineId: `sb-l${String(i + 1).padStart(2, "0")}`, speakerId, text, startTime: Math.round((start + 0.05) * 1000) / 1000, endTime: lineEnd, beats: [beatMap] });
+    }
 
     beats.push({
       index: i,

@@ -431,6 +431,8 @@ export interface DialogueLine {
   readonly audioFile?: string;
   /** Word-level timestamps from ElevenLabs /with-timestamps or Cartesia Sonic. */
   readonly words?: readonly WordTimestamp[];
+  /** Storyboard map: the shots this sentence plays over, in order, and how many words each covers. */
+  readonly beats?: readonly { readonly shotId: string; readonly words: number }[];
 }
 
 export interface DialogueTrack {

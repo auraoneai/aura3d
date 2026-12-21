@@ -34,6 +34,7 @@ import type { ScoreBedId } from "../src/episode-document.js";
 import { isScoreBedId, synthScoreBed } from "../src/audio/score-beds.js";
 import { hashSeed } from "../src/audio/prng.js";
 import { remapTimeRefIds } from "../src/timing.js";
+import { hasStoryboardTiming, retimeStoryboardShots } from "../src/storyboard-timing.js";
 import type { EpisodeDocument } from "../src/episode-document.js";
 import { encodeWavFloat32Stereo } from "./mix-broadcast.js";
 import {
@@ -1017,6 +1018,10 @@ export function applyBeatSheetToDocument<T extends EpisodeDocumentLike>(
   };
 
   if (options.repace !== false && nextLines.length > 0) {
+    // Storyboarded episodes know which words each shot belongs to: move the shots, never re-cut.
+    if (hasStoryboardTiming(updated as unknown as EpisodeDocument)) {
+      return retimeStoryboardShots(updated as unknown as EpisodeDocument) as unknown as T;
+    }
     return repaceShotsToDialogue(updated, options);
   }
   return updated;
