@@ -1,17 +1,26 @@
 /**
  * `effects.gpuParticles` frame driver: runs a `GpuComputeParticleSystem` inside the renderer and hands the particle
- * pass one frame of instances per `prepare` (see `ParticleComputeSource`).
+ * pass one frame of instances per `prepare` (see `ParticleComputeSource`). Both GPU backends simulate every requested
+ * slot and the draw reads the result straight from a GPU buffer (no readback):
  *
- * - WebGPU with compute: the system's storage buffer lives on the GPU (uploaded once, then only the slots the CPU
- *   touches, e.g. `emitBurst`). Each frame one dispatch of `GPU_PARTICLES_SCENE_COMPUTE_WGSL` simulates every slot,
- *   collides against the renderer's opaque depth copy (or the `groundY` plane when no copy exists) and writes the
- *   16-float instance layout into a renderer-owned vertex buffer that the particle draw reads directly. No readback.
- * - Otherwise (WebGL2, a WebGPU device without compute, or after a compute failure): the CPU mirror
- *   (`GpuComputeParticleSystem.step`) runs on at most `cpuSlotCap` slots with ground-plane collision, and the pass
- *   uploads the packed instances. Both paths emit the same colours and on-screen sizes.
+ * - WebGPU: the storage buffer lives on the GPU (uploaded once, then only the slots the CPU touches, e.g. `emitBurst`).
+ *   One dispatch of `GPU_PARTICLES_SCENE_COMPUTE_WGSL` per frame writes the 16-float instance layout into a
+ *   renderer-owned vertex buffer.
+ * - WebGL2: transform feedback (`TransformFeedbackParticleSim`): two ping-pong record buffers, one
+ *   `drawArrays(POINTS)` with RASTERIZER_DISCARD per frame running the GLSL twin of the WGSL kernel.
  *
- * Every degradation is reported once through `onNote`: `GPU_PARTICLES_CPU_FALLBACK`, `GPU_PARTICLES_CPU_CAPPED`,
- * `GPU_PARTICLES_COMPUTE_FAILED`.
+ * Depth collision (`depthCollision`): the source reports `needsSceneDepth`, so the particle pass advances it in the
+ * `after-opaque` phase, after this frame's opaque pass and `aura.scene.depth.copy`; the kernel then collides against
+ * the depth of the frame the particles are drawn over (WebGPU binds the copy as `texture_depth_2d`, WebGL2 samples it
+ * with `texelFetch` in the TF vertex shader). While the runner lives it also asks the renderer to keep a sampleable
+ * forward depth texture (`retainParticleSceneDepthDemand`), so the copy exists on postprocess routes too. A frame that
+ * still has no depth copy (an explicit render target without depth) collides with the `groundY` plane and reports
+ * `GPU_PARTICLES_DEPTH_UNAVAILABLE` once.
+ *
+ * The CPU mirror (`GpuComputeParticleSystem.step`, at most `cpuSlotCap` slots, ground plane) runs only on a device with
+ * neither WebGPU compute nor WebGL2 transform feedback (or after a GPU failure), and reports it:
+ * `GPU_PARTICLES_CPU_FALLBACK`, `GPU_PARTICLES_CPU_CAPPED`, `GPU_PARTICLES_COMPUTE_FAILED`,
+ * `GPU_PARTICLES_TRANSFORM_FEEDBACK_FAILED`.
  */
 
 import type { RenderBuffer, RenderDevice } from "../RenderDevice";
@@ -20,7 +29,12 @@ import type { ParticleComputeFrame, ParticleComputeSource } from "../contracts/p
 import type { ComputeRenderOwner, ComputeGPUDeviceLike } from "../compute/types";
 import { createComputeContext, type ComputeBuffer, type ComputeContext, type ComputePipeline } from "../compute/ComputeContext";
 import { PARTICLE_INSTANCE_FLOATS } from "./ParticleInstanceLayout";
-import { lastSceneDepthFor, type ParticleSceneDepthSnapshot } from "./ParticleBatchPass";
+import { currentSceneDepthFor, type ParticleSceneDepthSnapshot } from "./ParticleBatchPass";
+import { retainParticleSceneDepthDemand } from "./ParticleDepthDemand";
+import { GPU_PARTICLES_TF_INSTANCE_OFFSET, GPU_PARTICLES_TF_RECORD_BYTES } from "./GpuParticleTransformFeedback.glsl";
+import { TransformFeedbackParticleSim, supportsTransformFeedbackParticles, type TransformFeedbackParticleHost } from "./GpuParticleTransformFeedback";
+import { webgl2DeviceHost } from "../webgl2/Counters";
+import type { Texture } from "../Texture";
 import { GPU_PARTICLE_STRIDE_FLOATS, type GpuComputeParticleSystem, type ParticleSurfaceOracle } from "./GpuComputeParticles";
 import {
   GPU_PARTICLES_SCENE_COMPUTE_GROUND_WGSL,
@@ -29,13 +43,16 @@ import {
 } from "./GpuComputeParticleScene.wgsl";
 
 export interface GpuComputeParticleRunnerOptions {
-  /** Most slots the CPU fallback simulates and draws (default 8192). The WebGPU path always runs every slot. */
+  /**
+   * Most slots the CPU fallback simulates and draws (default 8192). Applies only to devices with neither WebGPU compute
+   * nor WebGL2 transform feedback; both GPU paths always run every slot.
+   */
   readonly cpuSlotCap?: number;
   /** Receives one-time degradation notes (code, message). */
   readonly onNote?: (code: string, message: string) => void;
 }
 
-export type GpuComputeParticleBackend = "webgpu-compute" | "cpu" | "none";
+export type GpuComputeParticleBackend = "webgpu-compute" | "webgl2-transform-feedback" | "cpu" | "none";
 
 const DEFAULT_CPU_SLOT_CAP = 8192;
 const FIRST_FRAME_DT = 1 / 60;
@@ -59,6 +76,9 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
   private mode: GpuComputeParticleBackend = "none";
   private computeDisabled = false;
   private gpu: GpuState | null = null;
+  private tf: { readonly device: RenderDevice; readonly sim: TransformFeedbackParticleSim } | null = null;
+  private tfDisabled = false;
+  private releaseDepthDemand: (() => void) | null = null;
   private cpuScratch: Float32Array | null = null;
   private lastTime: number | null = null;
   private lastFrameIndex = -1;
@@ -75,14 +95,19 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     this.onNote = options.onNote;
   }
 
-  /** Upper bound of instances a frame returns: every slot on WebGPU, `min(count, cpuSlotCap)` on the CPU path. */
+  /** True when the system collides against the scene depth: the particle pass then advances it after the opaque pass. */
+  get needsSceneDepth(): boolean {
+    return this.system.config.depthCollisionEnabled;
+  }
+
+  /** Upper bound of instances a frame returns: every slot on WebGPU / WebGL2, `min(count, cpuSlotCap)` on the CPU path. */
   get capacity(): number {
     return this.mode === "cpu" ? Math.min(this.system.config.count, this.cpuSlotCap) : this.system.config.count;
   }
 
-  /** Alive particles after the last frame (CPU path: exact; WebGPU path: the slot count, an upper bound). */
+  /** Alive particles after the last frame (CPU path: exact; GPU paths: the slot count, an upper bound). */
   get liveCount(): number {
-    if (this.mode === "webgpu-compute") return this.system.config.count;
+    if (this.mode === "webgpu-compute" || this.mode === "webgl2-transform-feedback") return this.system.config.count;
     return this.mode === "cpu" ? this.cpuAlive : 0;
   }
 
@@ -102,7 +127,17 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     this.lastTime = ctx.timeSeconds;
     this.lastFrameIndex = ctx.frameIndex;
     let frame: ParticleComputeFrame | null = null;
-    if (!this.computeDisabled && device.kind === "webgpu") {
+    if (this.needsSceneDepth && !this.releaseDepthDemand) this.releaseDepthDemand = retainParticleSceneDepthDemand();
+    if (!this.tfDisabled && device.kind === "webgl2") {
+      try {
+        frame = this.prepareTransformFeedback(ctx, device, dt);
+      } catch (error) {
+        this.tfDisabled = true;
+        this.releaseTransformFeedback();
+        this.note("GPU_PARTICLES_TRANSFORM_FEEDBACK_FAILED", `effects.gpuParticles: the WebGL2 transform-feedback simulation failed (${error instanceof Error ? error.message : String(error)}); continuing on the CPU simulation`);
+      }
+    }
+    if (!frame && !this.computeDisabled && device.kind === "webgpu") {
       try {
         frame = this.prepareGpu(ctx, device, dt);
       } catch (error) {
@@ -120,6 +155,9 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     if (this.disposed) return;
     this.disposed = true;
     this.releaseGpu();
+    this.releaseTransformFeedback();
+    this.releaseDepthDemand?.();
+    this.releaseDepthDemand = null;
     this.mode = "none";
     this.lastFrame = null;
   }
@@ -137,8 +175,8 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
       if (end > start) state.particles.write(system.storageBuffer.subarray(start, end), start * 4);
       system.clearDirtySlots();
     }
-    const depth = lastSceneDepthFor(device);
-    const useDepth = system.config.depthCollisionEnabled && depth !== null && depth.texture !== null;
+    const depth = this.frameDepth(ctx);
+    const useDepth = depth !== null && depth.texture !== null;
     this.elapsed += dt;
     this.gpuFrames += 1;
     state.params.write(this.packParams(dt, depth ?? cameraSnapshot(ctx), useDepth));
@@ -178,6 +216,58 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     });
     this.mode = "webgpu-compute";
     return { kind: "gpu", buffer: state.instanceBuffer, count: system.config.count };
+  }
+
+  /** This frame's depth copy + camera when the system collides against depth (null otherwise); notes a missing copy. */
+  private frameDepth(ctx: FrameContributorContext): ParticleSceneDepthSnapshot | null {
+    if (!this.system.config.depthCollisionEnabled) return null;
+    const depth = currentSceneDepthFor(ctx);
+    if (depth && !depth.texture) {
+      this.note("GPU_PARTICLES_DEPTH_UNAVAILABLE", `effects.gpuParticles: this frame has no scene depth copy (aura.scene.depth.copy; e.g. an explicit render target without depth); the particles collide with the ground plane (y = ${this.system.config.groundY ?? 0}) until one exists`);
+    }
+    return depth;
+  }
+
+  /* ------------------------------ WebGL2 transform feedback ------------------------------ */
+
+  private prepareTransformFeedback(ctx: FrameContributorContext, device: RenderDevice, dt: number): ParticleComputeFrame | null {
+    const sim = this.ensureTransformFeedback(device);
+    if (!sim) return null;
+    const system = this.system;
+    const dirty = system.dirtySlots();
+    if (dirty) {
+      sim.uploadSlots(system.storageBuffer, dirty.start, dirty.end);
+      system.clearDirtySlots();
+    }
+    const depth = this.frameDepth(ctx);
+    const useDepth = depth !== null && depth.texture !== null;
+    this.elapsed += dt;
+    this.gpuFrames += 1;
+    sim.step(this.packParams(dt, depth ?? cameraSnapshot(ctx), useDepth), useDepth ? depth!.texture as Texture : null);
+    this.mode = "webgl2-transform-feedback";
+    return { kind: "gpu", buffer: sim.output, count: sim.count, offset: GPU_PARTICLES_TF_INSTANCE_OFFSET, stride: GPU_PARTICLES_TF_RECORD_BYTES };
+  }
+
+  private ensureTransformFeedback(device: RenderDevice): TransformFeedbackParticleSim | null {
+    if (this.tf && this.tf.device === device && !this.tf.sim.buffers.some((b) => b.disposed)) return this.tf.sim;
+    this.releaseTransformFeedback();
+    const host = webgl2TransformFeedbackHost(device);
+    if (!host || !supportsTransformFeedbackParticles(host.gl)) {
+      this.tfDisabled = true;
+      this.note("GPU_PARTICLES_CPU_FALLBACK", "effects.gpuParticles: this WebGL2 context has no usable transform feedback; the particles run on the CPU simulation and collide with the ground plane only");
+      return null;
+    }
+    const sim = new TransformFeedbackParticleSim(host, this.system.config.count, this.system.storageBuffer);
+    this.system.clearDirtySlots();
+    this.tf = { device, sim };
+    return sim;
+  }
+
+  private releaseTransformFeedback(): void {
+    const state = this.tf;
+    this.tf = null;
+    if (!state) return;
+    try { state.sim.dispose(); } catch { /* the context may be lost */ }
   }
 
   private ensureGpu(device: RenderDevice): GpuState | null {
@@ -251,8 +341,8 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     const cfg = system.config;
     if (this.mode !== "cpu") {
       this.mode = "cpu";
-      if (!this.computeDisabled || device.kind !== "webgpu") {
-        this.note("GPU_PARTICLES_CPU_FALLBACK", `effects.gpuParticles: the ${device.kind} backend has no compute shaders; the particles run on the CPU simulation and collide with the ground plane (y = ${cfg.groundY ?? 0}) instead of the scene depth buffer`);
+      if ((device.kind !== "webgpu" || !this.computeDisabled) && (device.kind !== "webgl2" || !this.tfDisabled)) {
+        this.note("GPU_PARTICLES_CPU_FALLBACK", `effects.gpuParticles: the ${device.kind} backend has neither compute shaders nor transform feedback; the particles run on the CPU simulation and collide with the ground plane (y = ${cfg.groundY ?? 0}) instead of the scene depth buffer`);
       }
     }
     const slots = Math.min(cfg.count, this.cpuSlotCap);
@@ -357,4 +447,19 @@ function invert4(m: ArrayLike<number>): Float32Array {
   if (!Number.isFinite(det) || Math.abs(det) < 1e-20) return new Float32Array(IDENTITY);
   for (let i = 0; i < 16; i++) inv[i] = inv[i]! / det;
   return inv;
+}
+
+/** The WebGL2 device seam the transform-feedback simulation uses (null for a device without a registered GL host). */
+export function webgl2TransformFeedbackHost(device: RenderDevice): TransformFeedbackParticleHost | null {
+  if (device.kind !== "webgl2") return null;
+  const host = webgl2DeviceHost(device);
+  if (!host) return null;
+  return {
+    gl: host.gl,
+    createBuffer: (byteLength, data) => device.createBuffer("vertex", byteLength, data),
+    updateBuffer: (buffer, byteOffset, data) => device.updateBuffer(buffer, byteOffset, data),
+    nativeBuffer: (buffer) => host.drawBinder.requireBuffer(buffer).handle,
+    nativeTexture: (texture) => host.textureRegistry.getTextureHandle(texture),
+    invalidateState: () => host.stateCache.invalidate()
+  };
 }

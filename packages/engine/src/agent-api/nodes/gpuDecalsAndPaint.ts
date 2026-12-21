@@ -58,7 +58,9 @@ import { registerEffectHandle } from "../../production-runtime/effects/EffectHan
 import { defineAuraCustomGeometry, normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { primitive } from "./primitives.js";
 import { texture as textureNamespace } from "./texture.js";
-import { parsePureAuraColorLinear } from "../sceneMathCore.js";
+import { parsePureAuraColorLinear, primitiveSize } from "../sceneMathCore.js";
+import { localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
+import { MESH_PAINT_FOLLOW_KEY, invertAffine4, meshPaintAnchorKey, type MeshPaintFollowSpec } from "./meshPaintFollow.js";
 import type {
   AuraAssetRef,
   AuraColor,
@@ -187,9 +189,13 @@ export interface AuraMeshPaintHandle {
   /**
    * Addable scene node that shows the paint: the target's extracted mesh (its UVs, positions pushed `offset` metres
    * along the normals) with a transparent lit PBR material whose base colour is {@link texture} and whose alpha is the
-   * paint coverage (depth write off, so it never hides the target). Add it under the same parent as the target. The
-   * extracted mesh carries the target's own position and scale but not its rotation, so rotate a group around both
-   * rather than the target itself. Splat points use the same space.
+   * paint coverage (depth write off, so it never hides the target). Add it to the scene root. Every frame the overlay
+   * takes the target's live world matrix (position, rotation, quaternion, scale, size, pivot, parent groups, runtime
+   * handle writes and transform animation), so it stays glued when the target moves, spins or scales; a transform you
+   * give the overlay itself is an extra offset in the target's authored space. While the target is in the scene but not
+   * drawn (hidden, LOD-culled) the overlay is hidden too; when the target is not in the scene at all, the overlay stays
+   * at the target's authored placement. For a group target the overlay follows the group's first primitive.
+   * Splat points are in the target's authored space (where it was when `effects.meshPaint` was called).
    */
   toNode(options?: AuraMeshPaintOverlayOptions): AuraNodeBuilder<AuraPrimitiveNode>;
   readonly resolution: UvMeshPaintResolution;
@@ -450,34 +456,45 @@ interface MutableMeshBuffers {
   readonly indices: number[];
 }
 
-function resolveScaleVec(
-  size: number | AuraVec3 | undefined,
-  scale: number | AuraVec3 | undefined
-): [number, number, number] {
-  const s0 = typeof size === "number" ? [size, size, size] : size ? [size[0], size[1], size[2]] : [1, 1, 1];
-  const s1 = typeof scale === "number" ? [scale, scale, scale] : scale ? [scale[0], scale[1], scale[2]] : [1, 1, 1];
-  return [s0[0]! * s1[0]!, s0[1]! * s1[1]!, s0[2]! * s1[2]!];
+/** Column-major 4×4 product `a · b`. */
+function mulMat4(a: Float32Array, b: Float32Array): Float32Array {
+  const out = new Float32Array(16);
+  multiplyMat4Into(out, a, b);
+  return out;
 }
 
+function scaleMat4(s: readonly [number, number, number]): Float32Array {
+  return new Float32Array([s[0], 0, 0, 0, 0, s[1], 0, 0, 0, 0, s[2], 0, 0, 0, 0, 1]);
+}
+
+/** Append `positions` transformed by `matrix` (normals by its inverse transpose, renormalised). */
 function appendTransformedMesh(
   dst: MutableMeshBuffers,
   positions: ArrayLike<number>,
   normals: ArrayLike<number> | undefined,
   uvs: ArrayLike<number>,
   indices: ArrayLike<number> | undefined,
-  offset: AuraVec3,
-  scale: readonly [number, number, number]
+  matrix: Float32Array
 ): void {
+  const m = matrix;
+  const inv = invertAffine4(m);
   const baseVert = dst.positions.length / 3;
   const vertCount = positions.length / 3;
   for (let i = 0; i < vertCount; i += 1) {
+    const x = positions[i * 3]!, y = positions[i * 3 + 1]!, z = positions[i * 3 + 2]!;
     dst.positions.push(
-      positions[i * 3]! * scale[0] + offset[0],
-      positions[i * 3 + 1]! * scale[1] + offset[1],
-      positions[i * 3 + 2]! * scale[2] + offset[2]
+      m[0]! * x + m[4]! * y + m[8]! * z + m[12]!,
+      m[1]! * x + m[5]! * y + m[9]! * z + m[13]!,
+      m[2]! * x + m[6]! * y + m[10]! * z + m[14]!
     );
     if (normals && normals.length >= (i + 1) * 3) {
-      dst.normals.push(normals[i * 3]!, normals[i * 3 + 1]!, normals[i * 3 + 2]!);
+      const nx = normals[i * 3]!, ny = normals[i * 3 + 1]!, nz = normals[i * 3 + 2]!;
+      // Inverse transpose: n' = (M⁻¹)ᵀ n, i.e. row i of M⁻¹ dotted with n.
+      const tx = inv ? inv[0]! * nx + inv[1]! * ny + inv[2]! * nz : nx;
+      const ty = inv ? inv[4]! * nx + inv[5]! * ny + inv[6]! * nz : ny;
+      const tz = inv ? inv[8]! * nx + inv[9]! * ny + inv[10]! * nz : nz;
+      const len = Math.hypot(tx, ty, tz) || 1;
+      dst.normals.push(tx / len, ty / len, tz / len);
     } else {
       dst.normals.push(0, 1, 0);
     }
@@ -645,56 +662,48 @@ function synthesizePlanarUvs(positions: Float32Array): Float32Array {
   return uvs;
 }
 
+/** The primitive the overlay follows: its authored node and its model matrix in paint space. */
+interface PaintAnchor {
+  readonly node: AuraPrimitiveNode;
+  readonly base: Float32Array;
+}
+
+/**
+ * Bake `node` (and a group's descendants) into paint space with the full authored transform chain (position,
+ * rotation / quaternion / rotationOrder, pivot, scale and primitive size). The first primitive becomes the anchor.
+ */
 function collectNodeGeometry(
   node: AuraSceneNode,
   dst: MutableMeshBuffers,
-  parentOffset: AuraVec3,
-  parentScale: readonly [number, number, number]
+  parentMatrix: Float32Array,
+  anchor: { value: PaintAnchor | null }
 ): void {
-  const localPos = "position" in node && node.position ? node.position : ([0, 0, 0] as const);
-  const offset: AuraVec3 = [
-    parentOffset[0] + localPos[0] * parentScale[0],
-    parentOffset[1] + localPos[1] * parentScale[1],
-    parentOffset[2] + localPos[2] * parentScale[2]
-  ];
-
   if (node.kind === "group") {
     const grp = node as AuraGroupNode;
-    const gs = resolveScaleVec(undefined, grp.scale);
-    const mergedScale: [number, number, number] = [
-      parentScale[0] * gs[0],
-      parentScale[1] * gs[1],
-      parentScale[2] * gs[2]
-    ];
-    for (const child of grp.children) {
-      collectNodeGeometry(child, dst, offset, mergedScale);
-    }
+    const world = mulMat4(parentMatrix, localMatrixOf(grp, new Float32Array(16)));
+    for (const child of grp.children) collectNodeGeometry(child, dst, world, anchor);
     return;
   }
 
   if (node.kind === "primitive") {
     const prim = node as AuraPrimitiveNode;
-    const localScale = resolveScaleVec(prim.size, prim.scale);
-    const totalScale: [number, number, number] = [
-      parentScale[0] * localScale[0],
-      parentScale[1] * localScale[1],
-      parentScale[2] * localScale[2]
-    ];
+    const base = mulMat4(mulMat4(parentMatrix, localMatrixOf(prim, new Float32Array(16))), scaleMat4(primitiveSize(prim)));
+    if (!anchor.value) anchor.value = { node: prim, base };
 
     if (prim.primitive === "custom" && prim.geometry) {
       const normalized = normalizeGeometryAttributes(prim.geometry);
       const uvs = normalized.uvs ?? synthesizePlanarUvs(normalized.positions);
-      appendTransformedMesh(dst, normalized.positions, normalized.normals, uvs, normalized.indices, offset, totalScale);
+      appendTransformedMesh(dst, normalized.positions, normalized.normals, uvs, normalized.indices, base);
       return;
     }
 
-    const base =
+    const mesh =
       prim.primitive === "plane"
         ? buildPlaneMesh()
         : prim.primitive === "sphere"
           ? buildUvSphereMesh()
           : buildAtlasBoxMesh();
-    appendTransformedMesh(dst, base.positions, base.normals, base.uvs, base.indices, offset, totalScale);
+    appendTransformedMesh(dst, mesh.positions, mesh.normals, mesh.uvs, mesh.indices, base);
   }
 }
 
@@ -709,43 +718,52 @@ function flattenPaintAttribute(values: Float32Array | readonly number[] | readon
   return Float32Array.from(out);
 }
 
-function extractTargetMeshData(target: AuraMeshPaintTarget): UvPaintMeshData {
+function extractTargetMeshData(target: AuraMeshPaintTarget): { readonly mesh: UvPaintMeshData; readonly anchor: PaintAnchor | null } {
   if (!target || typeof target !== "object") {
     throw new RangeError("effectsMeshPaint: targetNode must be a valid scene node, builder, geometry spec, or UvPaintMeshData.");
   }
 
   // Direct UvPaintMeshData
   if ("positions" in target && "uvs" in target && !("kind" in target)) {
-    return target as UvPaintMeshData;
+    return { mesh: target as UvPaintMeshData, anchor: null };
   }
 
   // AuraCustomGeometrySpec
   if ("kind" in target && target.kind === "aura-custom-geometry") {
     const normalized = normalizeGeometryAttributes(target as AuraCustomGeometrySpec);
     return {
-      positions: normalized.positions,
-      normals: normalized.normals,
-      uvs: normalized.uvs ?? synthesizePlanarUvs(normalized.positions),
-      indices: normalized.indices
+      mesh: {
+        positions: normalized.positions,
+        normals: normalized.normals,
+        uvs: normalized.uvs ?? synthesizePlanarUvs(normalized.positions),
+        indices: normalized.indices
+      },
+      anchor: null
     };
   }
 
   // AuraNodeBuilder or AuraSceneNode
   const sceneNode = toSceneNode(target as AuraNodeBuilder<AuraSceneNode> | AuraSceneNode);
   const dst: MutableMeshBuffers = { positions: [], normals: [], uvs: [], indices: [] };
-  collectNodeGeometry(sceneNode, dst, [0, 0, 0], [1, 1, 1]);
+  const anchor: { value: PaintAnchor | null } = { value: null };
+  collectNodeGeometry(sceneNode, dst, IDENTITY_MAT4, anchor);
   if (dst.positions.length === 0 || dst.indices.length === 0) {
     throw new RangeError(
       `effectsMeshPaint: target node "${sceneNode.kind}" did not yield paintable triangle geometry.`
     );
   }
   return {
-    positions: new Float32Array(dst.positions),
-    normals: new Float32Array(dst.normals),
-    uvs: new Float32Array(dst.uvs),
-    indices: new Uint32Array(dst.indices)
+    mesh: {
+      positions: new Float32Array(dst.positions),
+      normals: new Float32Array(dst.normals),
+      uvs: new Float32Array(dst.uvs),
+      indices: new Uint32Array(dst.indices)
+    },
+    anchor: anchor.value
   };
 }
+
+const IDENTITY_MAT4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /**
  * Persistent UV-space mesh painting (`effects.meshPaint(targetNode, options?)`). `splat(hit, normal, brush)` stamps a
@@ -758,7 +776,7 @@ export function effectsMeshPaint(
   targetNode: AuraMeshPaintTarget,
   options: AuraMeshPaintOptions = {}
 ): AuraMeshPaintHandle {
-  const meshData = extractTargetMeshData(targetNode);
+  const { mesh: meshData, anchor } = extractTargetMeshData(targetNode);
   const surface = createUvMeshPaintSurface(meshData, {
     ...(options.resolution !== undefined ? { resolution: options.resolution } : {}),
     ...(options.channels !== undefined ? { channels: options.channels } : {}),
@@ -810,9 +828,18 @@ export function effectsMeshPaint(
       const spec: Parameters<typeof defineAuraCustomGeometry>[0] = { positions, uvs: flattenPaintAttribute(meshData.uvs), indices };
       if (normals) Object.assign(spec, { normals });
       const geometry = defineAuraCustomGeometry(spec);
+      const inverseBase = anchor ? invertAffine4(anchor.base) : null;
+      const follow: MeshPaintFollowSpec | undefined = anchor && inverseBase
+        ? {
+            anchorKey: meshPaintAnchorKey(anchor.node),
+            ...(anchor.node.runtime?.id ? { anchorRuntimeId: anchor.node.runtime.id } : {}),
+            inverseBase: Array.from(inverseBase)
+          }
+        : undefined;
       return primitive("custom", {
         name: overlay.name ?? "mesh-paint-overlay",
         geometry,
+        ...(follow ? { userData: { [MESH_PAINT_FOLLOW_KEY]: follow } } : {}),
         castShadow: false,
         receiveShadow: true,
         material: {

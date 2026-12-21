@@ -11,6 +11,7 @@ import {
   createAuraApp,
   decals,
   effects,
+  group,
   lights,
   material,
   primitives,
@@ -156,6 +157,49 @@ const CASES: Record<string, Case> = {
       paint.splat([1, 0.8, 0], [1, 0, 0], { kind: "burn", radius: 0.5 });
       return baseStage().add(target).add(paint.toNode());
     }
+  },
+  // Follow-up (a): the paint overlay follows a spinning, scaling target (rotation + scale + parent group).
+  "meshpaint-rotated": {
+    settleSeconds: 1.2,
+    build: () => {
+      const target = primitives.box({ name: "crate", size: [2, 1.2, 1.2], material: material.pbr({ color: "#d6d3d1" }) }).runtime({ id: "crate" });
+      const paint = effects.meshPaint(target, { resolution: 512 });
+      paint.splat([0, 0.6, 0], [0, 1, 0], { kind: "paint", radius: 0.5, color: "#ef4444" });
+      paint.splat([0, 0, 0.6], [0, 0, 1], { kind: "paint", radius: 0.45, color: "#2563eb" });
+      paint.splat([1, 0, 0], [1, 0, 0], { kind: "paint", radius: 0.45, color: "#facc15" });
+      return baseStage()
+        .add(group("rig", [target], { position: [0, 1.2, 0], rotation: [0, 0.3, 0] }).runtime({ id: "rig" }))
+        .add(paint.toNode({ name: "paint" }));
+    },
+    after(app) {
+      const crate = app.nodes.get("crate");
+      const rig = app.nodes.get("rig");
+      app.onFrame(({ time }) => {
+        crate?.setRotation(0.6 * Math.sin(time * 1.3), time * 2.4, 0.25 * Math.cos(time));
+        crate?.setScale([1 + 0.25 * Math.sin(time * 1.7), 1, 1 + 0.15 * Math.cos(time * 2.1)]);
+        rig?.setPosition(Math.sin(time * 0.8) * 0.8, 1.2, 0);
+      });
+    }
+  },
+  // Follow-up (b): depth collision reads this frame's depth while the camera sweeps fast.
+  "gpu-particles-depth-current": {
+    settleSeconds: 2.0,
+    build: () => baseStage()
+      .add(primitives.box({ name: "shelf", size: [3.2, 0.2, 2], material: material.pbr({ color: "#94a3b8" }) }).position(0, 1.1, 0))
+      .add(effects.gpuParticles({ preset: "sparks", count: 16384, origin: [0, 0, 0], depthCollision: { bounce: 0.35, groundY: -10 } }).position(0, 3.2, 0)),
+    after(app) {
+      const camera = (app as unknown as { camera?: { setPose?(p: { position: readonly number[]; target: readonly number[] }, o?: { cut?: boolean }): void } }).camera;
+      app.onFrame(({ time }) => {
+        const a = time * 3.2;
+        camera?.setPose?.({ position: [Math.sin(a) * 6.5, 1.3 + Math.sin(time * 2.3) * 0.6, Math.cos(a) * 6.5], target: [0, 1.1, 0] }, { cut: true });
+      });
+    }
+  },
+  // Follow-up (c): 65536 particles on WebGL2 through transform feedback (same count as WebGPU).
+  "gpu-particles-65k-webgl2": {
+    settleSeconds: 1.5,
+    build: () => baseStage()
+      .add(effects.gpuParticles({ preset: "magic", count: 65536, origin: [0, 0, 0], depthCollision: { bounce: 0.5, groundY: 0 } }).position(0, 1.5, 0))
   },
   // Row 32: world.lightning alias of effects.lightning.
   "lightning-node": {

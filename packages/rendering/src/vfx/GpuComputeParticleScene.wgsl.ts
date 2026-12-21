@@ -7,7 +7,8 @@
  * particle instance (a_posSize with size = diameter, a_velStretch, a_color, a_rotFrameMisc) into a renderer-owned
  * vertex buffer the particle pass draws directly. Dead slots write size 0 and alpha 0. There is no CPU readback.
  *
- * Collision: the depth variant reads the renderer's opaque depth copy (`aura.scene.depth.copy`, previous frame) as
+ * Collision: the depth variant reads this frame's opaque depth copy (`aura.scene.depth.copy`; the particle pass
+ * dispatches depth-colliding systems in the `after-opaque` phase, after the copy is written) as
  * a `texture_depth_2d`, linearizes it with the `sceneDepthLinearizeUniform` convention (`[near, far, ortho, mode]`,
  * mode 0 standard, 1 reversed, 2 logarithmic — the same as the particle program's `a3dSceneViewZ`), and bounces
  * particles off the reconstructed surface normal. The ground variant (no depth copy available) bounces off the

@@ -199,8 +199,8 @@ export interface LoweredVolumeEffect {
 }
 
 /**
- * `effects.gpuParticles`: a GPU compute particle system (WebGPU compute with scene-depth collision; CPU simulation of
- * the same system on WebGL2) drawn by the particle pass as a `source: "compute"` batch. `handleId` resolves the live
+ * `effects.gpuParticles`: a GPU particle system (WebGPU compute or WebGL2 transform feedback, every slot on the GPU,
+ * collision against this frame's scene depth) drawn by the particle pass as a `source: "compute"` batch. `handleId` resolves the live
  * `GpuComputeParticleSystem` through the effect handle registry.
  */
 export interface LoweredComputeEffect {

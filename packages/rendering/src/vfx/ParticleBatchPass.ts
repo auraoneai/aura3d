@@ -3,7 +3,7 @@
 // batches sorted back-to-front; additive batches appended last.
 
 import type { RenderBuffer, RenderDevice, RenderShaderProgram } from "../RenderDevice";
-import type { FrameContributorContext, TransparentQueueItem } from "../contracts/frameGraph";
+import { FRAME_RESOURCES, type FrameContributorContext, type TransparentQueueItem } from "../contracts/frameGraph";
 import type { ParticleBatchDescriptor, ParticleBatchHandle, ParticleComputeFrame } from "../contracts/particles";
 import { Sampler } from "../Sampler";
 import type { Texture } from "../Texture";
@@ -15,7 +15,7 @@ import { PARTICLE_INSTANCE_BYTES, PARTICLE_INSTANCE_FLOATS, ParticleInstanceRing
 import { consumeBlendFallbackReport, resolveVfxBlend } from "./BlendFallback";
 import { LowResAutoBudget, LowResParticleTarget } from "./LowResParticles";
 import { ParticleSort } from "./ParticleSort";
-import { resolveOutputColorSpace, resolveSceneDepth } from "./SceneDepthAdapter";
+import { resolveOutputColorSpace, resolveSceneDepth, sceneDepthCopyTexture } from "./SceneDepthAdapter";
 import {
   PARTICLE_SHADER_MARKER,
   particleFragmentSource,
@@ -54,12 +54,16 @@ interface BatchState extends ParticleBatchHandle {
   removed: boolean;
   /** `source: "compute"`: the frame its source prepared, keyed by the frame index it was prepared for. */
   computed: { readonly frameIndex: number; readonly frame: ParticleComputeFrame | null } | null;
+  /** Byte offset / stride of the instance layout inside `buffer` (compute frames with an interleaved record). */
+  instanceOffset: number;
+  instanceStride: number;
 }
 
 /**
- * Scene depth and camera the particle pass saw in its last transparent phase on a device. Compute particle sources
- * read it in the next frame's collect, so they collide against the previous frame's opaque depth (one frame latency,
- * no readback). `texture` is null when the frame had no sampleable depth copy (`aura.scene.depth.copy`).
+ * Scene depth and camera of one frame: the opaque depth copy (`aura.scene.depth.copy`; null when the frame has none),
+ * its linearisation and the camera. `currentSceneDepthFor(ctx)` builds it for the frame being rendered (what compute
+ * particle sources collide against); `lastSceneDepthFor(device)` returns the one the particle pass recorded in its
+ * most recent transparent phase (diagnostics).
  */
 export interface ParticleSceneDepthSnapshot {
   readonly frameIndex: number;
@@ -76,6 +80,30 @@ export interface ParticleSceneDepthSnapshot {
 }
 
 const lastSceneDepth = new WeakMap<RenderDevice, ParticleSceneDepthSnapshot>();
+
+/**
+ * This frame's scene depth + camera from a contributor context: the `aura.scene.depth.copy` snapshot the renderer
+ * publishes after the opaque pass (texture null before it is published, e.g. in `collect`, or on a route with no depth
+ * texture), the camera's view-projection, position and forward, and the depth linearisation.
+ */
+export function currentSceneDepthFor(ctx: FrameContributorContext): ParticleSceneDepthSnapshot | null {
+  const camera = ctx.camera;
+  if (!camera?.viewMatrix || !camera.position) return null;
+  const v = camera.viewMatrix;
+  const fx = -(v[2] ?? 0), fy = -(v[6] ?? 0), fz = -(v[10] ?? 1);
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  const texture = sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy));
+  return {
+    frameIndex: ctx.frameIndex,
+    texture,
+    width: texture?.width ?? ctx.width,
+    height: texture?.height ?? ctx.height,
+    linearize: sceneDepthLinearizeUniform(ctx.sceneDepth.linearize),
+    viewProjection: new Float32Array(camera.viewProjectionMatrix),
+    cameraPosition: [camera.position[0], camera.position[1], camera.position[2]],
+    cameraForward: [fx / fl, fy / fl, fz / fl]
+  };
+}
 
 /** The scene depth + camera the particle pass recorded on `device` in its most recent transparent phase, if any. */
 export function lastSceneDepthFor(device: RenderDevice): ParticleSceneDepthSnapshot | null {
@@ -146,7 +174,9 @@ export class ParticleBatchPass {
         changed: true,
         centre: [0, 0, 0],
         removed: false,
-        computed: null
+        computed: null,
+        instanceOffset: 0,
+        instanceStride: PARTICLE_INSTANCE_BYTES
       };
       this.batches.set(desc.key, batch);
     } else {
@@ -203,14 +233,25 @@ export class ParticleBatchPass {
   }
 
   /**
-   * Collect phase: advance every compute-sourced batch (`source: "compute"` with `compute`) once for this frame, before
-   * any render pass of the frame is open, so a WebGPU compute dispatch is queued ahead of the draws that read its
-   * buffer. A batch whose source was not prepared here is prepared lazily when it draws.
+   * Advance compute-sourced batches (`source: "compute"` with `compute`) once for this frame. `"no-depth"` runs in
+   * `collect`, before any render pass opens; `"depth"` (sources with `needsSceneDepth`) runs in the `after-opaque`
+   * pass `prd07.particles.compute`, after this frame's opaque depth copy exists and before the transparent draws.
+   * `"all"` advances both. A batch not prepared here is prepared lazily when it draws.
    */
-  collectCompute(ctx: FrameContributorContext): void {
+  collectCompute(ctx: FrameContributorContext, which: "all" | "depth" | "no-depth" = "all"): void {
     for (const batch of this.batches.values()) {
-      if (!batch.removed && isComputeBatch(batch)) this.computeFrame(batch, ctx);
+      if (batch.removed || !isComputeBatch(batch)) continue;
+      const depth = batch.desc.compute!.needsSceneDepth === true;
+      if (which === "all" || (which === "depth") === depth) this.computeFrame(batch, ctx);
     }
+  }
+
+  /** True when a live compute batch collides against the scene depth (it then runs in `after-opaque`). */
+  hasDepthComputeBatches(): boolean {
+    for (const batch of this.batches.values()) {
+      if (!batch.removed && isComputeBatch(batch) && batch.desc.compute!.needsSceneDepth === true) return true;
+    }
+    return false;
   }
 
   private computeFrame(batch: BatchState, ctx: FrameContributorContext): ParticleComputeFrame | null {
@@ -222,6 +263,8 @@ export class ParticleBatchPass {
       this.note("PARTICLE_COMPUTE_FAILED", null, `batch "${batch.key}" compute source failed: ${error instanceof Error ? error.message : String(error)}`);
     }
     batch.computed = { frameIndex: ctx.frameIndex, frame };
+    batch.instanceOffset = frame && frame.kind === "gpu" ? frame.offset ?? 0 : 0;
+    batch.instanceStride = frame && frame.kind === "gpu" ? frame.stride ?? PARTICLE_INSTANCE_BYTES : PARTICLE_INSTANCE_BYTES;
     if (frame && frame.kind === "cpu") {
       const live = Math.min(frame.count, Math.floor(frame.data.length / PARTICLE_INSTANCE_FLOATS));
       if (live > 0) {
@@ -242,12 +285,25 @@ export class ParticleBatchPass {
 
   /* ---------------- transparent-phase draw ---------------- */
 
+  private depthComputeFrame = -1;
+
+  /**
+   * The renderer scheduled an `after-opaque` pass that advances the depth-colliding compute batches of `frameIndex`
+   * after the opaque depth copy exists; `transparentItems` then leaves them to it.
+   */
+  markDepthComputeScheduled(frameIndex: number): void {
+    this.depthComputeFrame = frameIndex;
+  }
+
   transparentItems(ctx: FrameContributorContext): TransparentQueueItem[] {
     this.frameDiagnostics = { drawCalls: 0, instancesDrawn: 0, errors: [], compositeDrawCalls: 0, instanceUploadBytes: this.uploadBytes };
     this.uploadBytes = 0;
     this.frameDepth = resolveSceneDepth(ctx);
     this.frameOutputColorSpace = resolveOutputColorSpace(ctx);
-    if (ctx.camera && ctx.device) recordSceneDepth(ctx, this.frameDepth);
+    if (ctx.camera?.viewMatrix && ctx.camera.position && ctx.device) recordSceneDepth(ctx, this.frameDepth);
+    // Depth-colliding compute batches run in after-opaque when this frame has a depth copy; on a route without one
+    // (nothing to collide against) they advance here, still before any draw of the frame executes.
+    if (this.depthComputeFrame !== ctx.frameIndex) this.collectCompute(ctx, "depth");
     if (this.frameDepth.pendingNote === "SOFT_DEPTH_PENDING") this.note("SOFT_DEPTH_PENDING", null, "scene depth is the C-01 stub; soft particles are off");
     else if (this.frameDepth.pendingNote === "SOFT_DEPTH_INVALID_SOURCE") this.note("SOFT_DEPTH_INVALID_SOURCE", null, "aura.scene.depth.copy has no sampleable depth texture; soft particles are off");
 
@@ -423,7 +479,7 @@ export class ParticleBatchPass {
       indexType: indexBuffer ? quad.indexBuffer?.type : undefined,
       indexCount: indexBuffer ? 6 : undefined,
       instanceCount: batch.liveCount,
-      instanceAttributes: particleInstanceAttributes(batch.buffer),
+      instanceAttributes: particleInstanceAttributes(batch.buffer, batch.instanceOffset, batch.instanceStride),
       shader,
       uniforms,
       renderState: res.renderState

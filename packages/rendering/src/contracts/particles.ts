@@ -20,11 +20,13 @@ export interface ParticleBatchDescriptor { readonly key: string; readonly capaci
 /**
  * One frame of a compute-driven particle batch, in the 16-float §6.2.1 instance layout (a_posSize with size = diameter,
  * a_velStretch, a_color linear HDR + alpha, a_rotFrameMisc). Dead slots carry size 0 and alpha 0.
- * `gpu`: a renderer-owned buffer (usage "vertex"; on WebGPU it also carries STORAGE) the draw reads directly.
+ * `gpu`: a renderer-owned buffer (usage "vertex"; on WebGPU it also carries STORAGE) the draw reads directly as
+ * instance attributes. `offset` / `stride` (bytes, default 0 / 64) locate the 16-float instance inside a wider
+ * interleaved record (the WebGL2 transform-feedback buffer stores state + instance per particle: offset 64, stride 128).
  * `cpu`: instance data the pass uploads through the batch's instance ring.
  */
 export type ParticleComputeFrame =
-  | { readonly kind: "gpu"; readonly buffer: RenderBuffer; readonly count: number }
+  | { readonly kind: "gpu"; readonly buffer: RenderBuffer; readonly count: number; readonly offset?: number; readonly stride?: number }
   | { readonly kind: "cpu"; readonly data: Float32Array; readonly count: number };
 /** A per-frame particle simulation the particle pass pulls from (e.g. `GpuComputeParticleRunner`). */
 export interface ParticleComputeSource {
@@ -32,6 +34,12 @@ export interface ParticleComputeSource {
   prepare(ctx: FrameContributorContext, device: RenderDevice): ParticleComputeFrame | null;
   /** Upper bound of instances a frame can return. */
   readonly capacity: number;
+  /**
+   * True when the source collides against the scene depth. The particle pass then advances it in the `after-opaque`
+   * phase (after the opaque pass and the scene-depth copy of this frame) instead of in `collect`, so it reads this
+   * frame's depth.
+   */
+  readonly needsSceneDepth?: boolean;
 }
 export interface ParticleBatchHandle { readonly key: string; readonly liveCount: number; }
 export interface ParticleRenderHook {

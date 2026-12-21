@@ -22,6 +22,7 @@ import {
   GPU_PARTICLES_SCENE_COMPUTE_WGSL
 } from "../../../packages/rendering/src/vfx/GpuComputeParticleScene.wgsl";
 import * as root from "../../../packages/rendering/src/index";
+import { particleSceneDepthDemandCount, particleSceneDepthDemanded } from "../../../packages/rendering/src/vfx/ParticleDepthDemand";
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
@@ -232,23 +233,46 @@ describe("GpuComputeParticleRunner WebGPU compute", () => {
     expect(fake.mapAsyncCalls).toBe(0);
   });
 
-  it("collides against the particle pass's previous-frame scene depth copy", () => {
+  it("binds this frame's scene depth copy (not the previous frame's) at dispatch", () => {
     const fake = fakeWebGpu();
-    const pass = new ParticleBatchPass(fake.device);
-    const depth = new Texture({ width: 64, height: 32, format: "depth24", renderAttachment: true });
-    const blackboard = new Map<string, unknown>([["aura.scene.depth.copy", depth]]);
-    pass.transparentItems(ctxFor(fake.device, 0, 0, blackboard));
-    const snapshot = lastSceneDepthFor(fake.device)!;
-    expect(snapshot.texture).toBe(depth);
-    expect(snapshot.cameraForward.map((v) => v + 0)).toEqual([0, 0, -1]);
-    expect(snapshot.linearize).toEqual([0.1, 100, 0, 0]);
     const system = new GpuComputeParticleSystem({ preset: "sparks", count: 64, depthCollision: true });
     const runner = new GpuComputeParticleRunner(system);
-    runner.prepare(ctxFor(fake.device, 1, 0), fake.device);
+    expect(runner.needsSceneDepth).toBe(true);
+    const frame1 = new Texture({ width: 64, height: 32, format: "depth24", renderAttachment: true });
+    const frame2 = new Texture({ width: 64, height: 32, format: "depth24", renderAttachment: true });
+    runner.prepare(ctxFor(fake.device, 1, 0, new Map([["aura.scene.depth.copy", frame1]])), fake.device);
     expect(fake.pipelines.map((p) => p.code)).toEqual([GPU_PARTICLES_SCENE_COMPUTE_WGSL]);
-    const entries = fake.groups.at(-1)!.entries;
-    expect(entries.map((e) => e.binding)).toEqual([0, 1, 2, 3]);
-    expect((entries[3]!.resource as { texture: Texture }).texture).toBe(depth);
+    expect(fake.groups.at(-1)!.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3]);
+    expect((fake.groups.at(-1)!.entries[3]!.resource as { texture: Texture }).texture).toBe(frame1);
+    runner.prepare(ctxFor(fake.device, 2, 1 / 60, new Map([["aura.scene.depth.copy", frame2]])), fake.device);
+    expect((fake.groups.at(-1)!.entries[3]!.resource as { texture: Texture }).texture).toBe(frame2);
+    runner.dispose();
+  });
+
+  it("collides with the ground plane and says so when the frame has no depth copy", () => {
+    const fake = fakeWebGpu();
+    const notes: string[] = [];
+    const runner = new GpuComputeParticleRunner(new GpuComputeParticleSystem({ preset: "sparks", count: 64, depthCollision: true }), { onNote: (c) => notes.push(c) });
+    runner.prepare(ctxFor(fake.device, 1, 0), fake.device);
+    expect(fake.pipelines.map((p) => p.code)).toEqual([GPU_PARTICLES_SCENE_COMPUTE_GROUND_WGSL]);
+    expect(notes).toContain("GPU_PARTICLES_DEPTH_UNAVAILABLE");
+    runner.dispose();
+  });
+
+  it("asks the renderer for a sampleable depth texture while a depth-colliding runner lives", () => {
+    const fake = fakeWebGpu();
+    const before = particleSceneDepthDemandCount();
+    const plain = new GpuComputeParticleRunner(new GpuComputeParticleSystem({ count: 8 }));
+    plain.prepare(ctxFor(fake.device, 1, 0), fake.device);
+    expect(particleSceneDepthDemandCount()).toBe(before);
+    const colliding = new GpuComputeParticleRunner(new GpuComputeParticleSystem({ count: 8, depthCollision: true }));
+    colliding.prepare(ctxFor(fake.device, 1, 0), fake.device);
+    expect(particleSceneDepthDemandCount()).toBe(before + 1);
+    expect(particleSceneDepthDemanded()).toBe(true);
+    colliding.dispose();
+    colliding.dispose();
+    plain.dispose();
+    expect(particleSceneDepthDemandCount()).toBe(before);
   });
 
   it("falls back to the CPU simulation permanently when the compute pipeline fails", () => {
