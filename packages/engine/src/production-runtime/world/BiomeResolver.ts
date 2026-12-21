@@ -79,7 +79,8 @@ export function sceneSignals(snapshot: AuraSceneSnapshot): {
 /** `AuraBiomeEnvironmentSpec` → C-09 resolution probe field. */
 export function probeFor(
   spec: AuraBiomeEnvironmentSpec,
-  tier: AuraQualityTier
+  tier: AuraQualityTier,
+  sky?: AuraBiomeRigDetail["sky"]
 ): AuraEnvironmentSourceResolution["probe"] {
   switch (spec.source) {
     case "sky-capture":
@@ -87,7 +88,9 @@ export function probeFor(
         capture: {
           include: "sky-only",
           resolution: resolveTiered(spec.faceSize, tier),
-          update: "once"
+          update: "once",
+          // The capture renders the rig's sky when the scene authors none (compileScene: authored sky wins).
+          ...(sky ? { sky: sky as unknown as Readonly<Record<string, unknown>> } : {})
         }
       };
     case "hdri":
@@ -101,22 +104,29 @@ export function probeFor(
   }
 }
 
-/** Rig → C-09 resolution. `ambient: null` + IBL > 0 on every path (§6.3 ibl-only). */
+/**
+ * Rig → C-09 resolution. `ambient: null` + IBL > 0 on every path (§6.3 ibl-only).
+ * `drawsBackground: false` keeps the probe as lighting only: `scope: "environment"` biomes
+ * (`environments.outdoor/room/space/underwater`, §7.1.2 "sky/sun/fog untouched") and inferred
+ * §6.3 defaults (the author asked for no biome) never paint the capture over the authored
+ * `scene().background` or sky.
+ */
 export function resolutionFor(
   rig: AuraBiomeRigDetail,
-  tier: AuraQualityTier
+  tier: AuraQualityTier,
+  drawsBackground = true
 ): AuraEnvironmentSourceResolution {
   const spec = rig.environmentSpec;
   const intensity = spec.intensity;
   return {
     kind: "biome",
-    probe: probeFor(spec, tier),
+    probe: probeFor(spec, tier, rig.sky),
     intensity,
     diffuseIntensity: intensity,
     specularIntensity: intensity,
     rotation: spec.source === "hdri" ? spec.rotationDeg * (Math.PI / 180) : 0,
     // a biome always draws a background: sky model for sky rigs, bake/gradient otherwise
-    background: rig.sky !== null || spec.source === "space-bake"
+    background: drawsBackground && (rig.sky !== null || spec.source === "space-bake")
       ? { visible: true, blurriness: 0, intensity, rotation: 0 }
       : false,
     ambient: null
@@ -146,7 +156,7 @@ export function registerBiomeSources(): () => void {
       if (biomeNodes.length > 0) {
         const node = biomeNodes[0]!; // highest-priority match is scene order (deterministic)
         const rig = applyBiomeOverrides(describeBiome(node.biome), node.overrides);
-        return resolutionFor(rig, tier);
+        return resolutionFor(rig, tier, (node.scope ?? "all") === "all");
       }
       // Q-15-6: no world signal → no resolution. Once #266 propagates parent
       // flags to sub-flags, an always-resolving source would replace the
@@ -155,14 +165,13 @@ export function registerBiomeSources(): () => void {
       // world scenes only; scenes without terrain, water or room nodes fall
       // through to lower-priority sources.
       const signals = sceneSignals(snapshot);
-      const hasWorldSignal =
-        signals.hasTerrain ||
-        signals.hasLakeOrOceanWater ||
-        signals.hasRoom ||
-        findNodes(snapshot, "water").length > 0;
+      // A river/pool alone is not a world signal: water draws without the WORLD lane
+      // (A3D_QR_WORLD_WATER, prd10.waterOnly), so a water-only game keeps its lighting
+      // instead of an inferred interior-neutral room capture (no §6.3 row maps it).
+      const hasWorldSignal = signals.hasTerrain || signals.hasLakeOrOceanWater || signals.hasRoom;
       if (!hasWorldSignal) return undefined;
       const id = defaultBiomeId(signals) ?? "interior-neutral";
-      return resolutionFor(describeBiome(id), tier);
+      return resolutionFor(describeBiome(id), tier, false);
     }
   });
   const offTimeOfDay = registerEnvironmentSource({

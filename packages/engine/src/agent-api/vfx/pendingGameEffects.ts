@@ -53,6 +53,11 @@ export function adoptPendingGameEffects(): void {
   for (const rec of [...pendingGameEffects]) adoptGameEffects(rec);
 }
 
+/** True while a `createGameEffects()` controller waits for a flag-on app to adopt it. */
+export function hasPendingGameEffects(): boolean {
+  return pendingGameEffects.size > 0;
+}
+
 export function gameEffectsUnbound(): string | null {
   return gameEffectsUnboundReason;
 }

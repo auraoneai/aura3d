@@ -36,10 +36,22 @@ export const QR_FLAG_STATES: Readonly<Partial<Record<QrFlagName, QrFlagState>>> 
   A3D_QR_VFX: "default-on",
   A3D_QR_CAMERA: "default-on",
   A3D_QR_GAME: "dev",
-  A3D_QR_WORLD: "dev",
+  // Promoted 2026-12-21 (owner rule: a node a scene carries is never ignored
+  // for want of a flag; audit rows 10/11). Like WORLD_WATER, every world
+  // handler and pass selects only scenes that carry world nodes (terrain,
+  // grass, scatter, biome, time-of-day, wind, environments.outdoor/room/space/
+  // underwater), so world-free scenes are unchanged; the sub-flags TERRAIN,
+  // BIOME and WIND follow the lane (DEFAULT_ON_SUB_FLAGS) and stay kill
+  // switches (`-world`, `-world.biome`, `A3D_QR_WORLD_TERRAIN=0`).
+  A3D_QR_WORLD: "default-on",
   A3D_QR_TIERS: "dev",
   A3D_QR_WEBGPU: "dev",
-  A3D_QR_LOOKS: "dev",
+  // Promoted 2026-12-21 (owner rule; audit row 34): looks.preset expands to
+  // the v1 look node (lowered to the same v0 children at flatten, plus the C-36
+  // look handler, look diagnostics and the look backdrop as the scene
+  // background) whenever its contracts are provided. Selects only scenes with
+  // a look or a prompt plan. Revert = set back to "dev".
+  A3D_QR_LOOKS: "default-on",
   // Promoted 2026-10-13 (owner rule): GPU L4 promote run 38455588100 on
   // 0b97a9305, PASS, mean LPIPS vs three.js 0.0368 -> 0.0367 over 19 scenes, 0 regressed.
   A3D_QR_COMPILER: "default-on",
@@ -53,7 +65,8 @@ export const QR_FLAG_STATES: Readonly<Partial<Record<QrFlagName, QrFlagState>>> 
   // a source turned its lane flag off (`none`, `-vfx`, ...).
   A3D_QR_VFX_SKY: "default-on",
   A3D_QR_VFX_FOG: "default-on",
-  // Alone: A3D_QR_WORLD stays `dev`; water draws through prd10.waterOnly.
+  // Promoted alone before the WORLD lane; prd10.waterOnly still draws water
+  // when a source turns the lane off but keeps the sub-flag (`-world,world.water`).
   A3D_QR_WORLD_WATER: "default-on",
   // Selects only after a temporal frame prepared velocity (TAA / motion blur).
   A3D_QR_POST_VELOCITY_MRT: "default-on",

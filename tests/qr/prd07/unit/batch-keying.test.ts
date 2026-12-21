@@ -17,12 +17,13 @@ const ctxFor = () =>
     blackboard: new Map()
   }) as never as FrameContributorContext;
 
-function buildApp(modes: string[]) {
+async function buildApp(modes: string[]) {
   let s = scene();
   for (let i = 0; i < modes.length; i++) {
     s = s.add(effects.particles({ name: `fx-${i}`, materialMode: modes[i] as never, particleCount: 64, position: [i * 20, 0, 0] }));
   }
   const app = createAuraApp(null, { autoStart: false, scene: s, qualityRebuild: { flags: ["vfx"] } });
+  await app.ready(); // the public app boots its core and lanes asynchronously
   return { app, system: prd07SystemFor(app)! };
 }
 
@@ -40,8 +41,8 @@ function renderOnce(app: ReturnType<typeof createAuraApp>, system = prd07SystemF
 }
 
 describe("P1-T5 batch keying", () => {
-  it("two additive emitters on the same atlas merge into 1 draw", () => {
-    const { app, system } = buildApp(["additive-glow", "additive-glow"]);
+  it("two additive emitters on the same atlas merge into 1 draw", async () => {
+    const { app, system } = await buildApp(["additive-glow", "additive-glow"]);
     const { pass, queue } = renderOnce(app, system);
     expect(queue.length).toBe(1);
     expect(pass.diagnostics.drawCalls).toBe(1);
@@ -49,21 +50,21 @@ describe("P1-T5 batch keying", () => {
     app.dispose();
   });
 
-  it("additive + premultiplied material modes produce 2 items and 2 draws", () => {
-    const { app, system } = buildApp(["additive-glow", "soft-alpha"]);
+  it("additive + premultiplied material modes produce 2 items and 2 draws", async () => {
+    const { app, system } = await buildApp(["additive-glow", "soft-alpha"]);
     const { pass, queue } = renderOnce(app, system);
     expect(queue.length).toBe(2);
     expect(pass.diagnostics.drawCalls).toBe(2);
     app.dispose();
   });
 
-  it("two non-additive batches emit queue items back-to-front; additive draws last", () => {
+  it("two non-additive batches emit queue items back-to-front; additive draws last", async () => {
     // spark + soft-alpha differ in softDepth/stretch → two separate batches.
-    const { app, system } = buildApp(["spark", "soft-alpha"]);
+    const { app, system } = await buildApp(["spark", "soft-alpha"]);
     const { queue } = renderOnce(app, system);
     expect(queue.length).toBe(2);
     expect(queue[0].sortDepth).toBeGreaterThanOrEqual(queue[1].sortDepth);
-    const { app: app2, system: system2 } = buildApp(["additive-glow", "soft-alpha"]);
+    const { app: app2, system: system2 } = await buildApp(["additive-glow", "soft-alpha"]);
     const { pass, queue: queue2 } = renderOnce(app2, system2);
     expect(queue2.length).toBe(2);
     expect(pass.diagnostics.drawCalls).toBe(2);

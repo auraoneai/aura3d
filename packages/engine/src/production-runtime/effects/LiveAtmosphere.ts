@@ -781,9 +781,15 @@ export class LiveAtmosphere {
 
   private lastVolume?: import("@aura3d/rendering").RenderDeviceDiagnostics["volumetricFog"];
 
-  /** Record completed main-view work separately from authored state and probe snapshots. */
-  noteVolumetricFrame(frame: import("@aura3d/rendering").RenderDeviceDiagnostics["volumetricFog"]): void {
+  private lastClouds?: import("@aura3d/rendering").SkyCloudsFrameReport;
+
+  /** Record completed main-view work (froxel fog, cloud layer, aerial perspective) separately from authored state and probe snapshots. */
+  noteVolumetricFrame(
+    frame: import("@aura3d/rendering").RenderDeviceDiagnostics["volumetricFog"],
+    clouds?: import("@aura3d/rendering").SkyCloudsFrameReport
+  ): void {
     this.lastVolume = frame;
+    if (clouds) this.lastClouds = clouds;
   }
 
   /** Atmosphere diagnostics section (C-31). */
@@ -798,6 +804,14 @@ export class LiveAtmosphere {
       maskedDraws?: number;
       notes?: readonly string[];
     };
+    /**
+     * The volumetric cloud pass of the last main-view frame (`sky.hillaire({ volumetricClouds })` or a
+     * `world.clouds` node): raymarch resolution, step budget and whether ground cloud shadows were applied.
+     * `null` when no cloud layer drew.
+     */
+    clouds: import("@aura3d/rendering").SkyCloudsFrameReport["clouds"];
+    /** `sky.hillaire({ aerialPerspective: true })` on scene geometry in the last main-view frame. */
+    aerialPerspective: import("@aura3d/rendering").SkyCloudsFrameReport["aerialPerspective"];
   } {
     // Widened: `sky.hillaire` specs carry model "hillaire", which the AuraSkySpec contract union does not list.
     const model: string | undefined = this.sky?.model;
@@ -821,7 +835,9 @@ export class LiveAtmosphere {
       volumetric: this.lastVolume ? {
         ...this.lastVolume, notes: [...this.lastVolume.notes],
         mode: this.lastVolume.mode === "analytic" ? "analytic" : "froxel", resolvedMode: this.lastVolume.mode
-      } : { mode: "analytic", resolvedMode: "analytic", sliceBudget: 0 }
+      } : { mode: "analytic", resolvedMode: "analytic", sliceBudget: 0 },
+      clouds: this.lastClouds?.clouds ?? null,
+      aerialPerspective: this.lastClouds?.aerialPerspective ?? "off"
     };
   }
 }

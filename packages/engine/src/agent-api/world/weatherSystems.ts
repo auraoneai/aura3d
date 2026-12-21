@@ -223,12 +223,43 @@ export type AuraOccludedRainBuilder = AuraWorldNodeBuilder<AuraOccludedRainNode>
   readonly handle: AuraOccludedRainHandle;
 };
 
-const occludedRainRecords = new Map<string, { readonly node: AuraOccludedRainNode; readonly field: OccludedRainField }>();
+/** Occluders the app registered on `.handle`; the mounted rain re-applies them after each scene height-map bake. */
+export interface OccludedRainUserOccluders {
+  readonly boxes: RoofOccluderBox[];
+  readonly discs: RoofOccluderDisc[];
+  bake: ((worldX: number, worldZ: number) => number) | null;
+}
+
+export interface OccludedRainRecord {
+  readonly node: AuraOccludedRainNode;
+  readonly field: OccludedRainField;
+  readonly handle: AuraOccludedRainHandle;
+  readonly user: OccludedRainUserOccluders;
+}
+
+const occludedRainRecords = new Map<string, OccludedRainRecord>();
 let occludedRainSeq = 0;
 
+/** Lane-internal: the rain field and handle behind a `weather.rain` node id (the mounted handler reads it). */
+export function occludedRainRecordFor(id: string): OccludedRainRecord | null {
+  return occludedRainRecords.get(id) ?? null;
+}
+
 /**
- * 1-line builder for roof-occluded GPU rain & splash ripples backed by a top-down orthographic
- * world-Y occluder heightmap (`weather.rain({ occluded: true, ... })`).
+ * Builder for rain occluded by scene geometry, with splash rings (`weather.rain({ occluded: true, ... })`).
+ *
+ * `scene().add(weather.rain(...))` mounts the rain on WebGL2 and WebGPU: `count` wind-slanted camera-facing streaks
+ * falling from `ceilingY` through a `worldExtent` square volume centred on `originX/originZ` (or the node position),
+ * plus splash rings, all animated in the vertex stage (one instanced draw each). With `occluded` (default on) the
+ * mounted rain bakes a top-down height map of the scene's opaque geometry (every opaque render item, CPU-rasterised
+ * into `heightMapSize²` texels, re-baked when the scene's items or their transforms change, at most four times a
+ * second): drops stop at the highest surface under them, so nothing falls under roofs, bridges, canopies or
+ * overhangs, and splashes land on roofs and open ground only. Occluders registered on `.handle` (`registerBoxOccluder`,
+ * `registerDiscOccluder`, `bakeHeightMap`) are added on top of the scene bake. `.handle.step(dt)` remains a separate
+ * CPU simulation for gameplay queries (`isOccluded`, `sampleRoofHeight` read the same height map).
+ *
+ * @example
+ * scene().add(weather.rain({ occluded: true, count: 12000, worldExtent: 60 }));
  */
 export function weatherRainOccluded(options: AuraOccludedRainOptions = {}): AuraOccludedRainBuilder {
   const field = new OccludedRainField({
@@ -254,7 +285,7 @@ export function weatherRainOccluded(options: AuraOccludedRainOptions = {}): Aura
     name: options.name ?? id,
     options
   };
-  occludedRainRecords.set(id, { node, field });
+  const user: OccludedRainUserOccluders = { boxes: [], discs: [], bake: null };
 
   let heightTex: AuraTextureRef | undefined;
   const ensureHeightTex = (): AuraTextureRef =>
@@ -270,10 +301,10 @@ export function weatherRainOccluded(options: AuraOccludedRainOptions = {}): Aura
     id,
     field,
     get heightMapTexture() { return ensureHeightTex(); },
-    registerBoxOccluder: (box) => field.registerBoxOccluder(box),
-    registerDiscOccluder: (disc) => field.registerDiscOccluder(disc),
-    bakeHeightMap: (fn) => field.bakeHeightMap(fn),
-    clearOccluders: (baseGroundY) => field.clearOccluders(baseGroundY),
+    registerBoxOccluder: (box) => { user.boxes.push(box); field.registerBoxOccluder(box); },
+    registerDiscOccluder: (disc) => { user.discs.push(disc); field.registerDiscOccluder(disc); },
+    bakeHeightMap: (fn) => { user.bake = fn; field.bakeHeightMap(fn); },
+    clearOccluders: (baseGroundY) => { user.boxes.length = 0; user.discs.length = 0; user.bake = null; field.clearOccluders(baseGroundY); },
     recenter: (ox, oz) => field.recenter(ox, oz),
     sampleRoofHeight: (x, z) => field.sampleRoofHeight(x, z),
     isOccluded: (x, y, z) => field.isOccluded(x, y, z),
@@ -298,6 +329,8 @@ export function weatherRainOccluded(options: AuraOccludedRainOptions = {}): Aura
       }) as unknown as AuraCustomMaterialSpec;
     }
   };
+
+  occludedRainRecords.set(id, { node, field, handle, user });
 
   const builder = new AuraWorldNodeBuilder<AuraOccludedRainNode>({ ...node }) as AuraOccludedRainBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
@@ -651,10 +684,24 @@ export type AuraTornadoBuilder = AuraWorldNodeBuilder<AuraTornadoNode> & {
 };
 
 let tornadoSeq = 0;
+const tornadoRecords = new Map<string, AuraTornadoHandle>();
+
+/** Lane-internal: the tornado handle behind an `effects.tornado` node id (the mounted handler reads it). */
+export function tornadoRecordFor(id: string): AuraTornadoHandle | null {
+  return tornadoRecords.get(id) ?? null;
+}
 
 /**
- * 1-line builder for raymarched 3D volumetric twisting funnel tornado, spinning ground dust skirt,
- * and analytical radial vortex force field pulling particles, leaves, and debris upward and inward.
+ * Builder for a raymarched volumetric twisting funnel tornado with a spinning ground dust skirt, swirling debris and an
+ * analytical vortex force field.
+ *
+ * `scene().add(effects.tornado(...))` mounts it on WebGL2 and WebGPU: a bounding proxy around the funnel shaded by the
+ * raymarched funnel and dust-skirt density (self-shadowed toward `sunDir`), animated by the tornado's clock, plus the
+ * `debrisCount` debris chunks orbiting and rising in the vortex (instanced). The tornado sits at `position` offset by
+ * the node transform. `.handle.sampleVortexForce(...)` pulls gameplay objects with the same field.
+ *
+ * @example
+ * scene().add(effects.tornado({ position: [0, 0, -40], height: 48, debrisCount: 200 }));
  */
 export function effectsTornado(options: AuraTornadoOptions = {}): AuraTornadoBuilder {
   const system = new VolumetricTornadoSystem({
@@ -701,6 +748,8 @@ export function effectsTornado(options: AuraTornadoOptions = {}): AuraTornadoBui
       }) as unknown as AuraCustomMaterialSpec;
     }
   };
+
+  tornadoRecords.set(id, handle);
 
   const builder = new AuraWorldNodeBuilder<AuraTornadoNode>({ ...node }) as AuraTornadoBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });

@@ -260,12 +260,15 @@ describe("live line geometry and world transforms", () => {
     registry.dispose();
   });
 
-  it("retains authored line ancestry through app creation and scene reset without changing primitive handles", () => {
+  it("retains authored line ancestry through app creation and scene reset without changing primitive handles", async () => {
     const makeScene = () => scene().add(group("parent", [
       primitives.box().position(1, 0, 0).runtime({ id: "box" }),
       lines.line({ points: [[0, 0, 0], [1, 0, 0]], position: [1, 0, 0], runtime: { id: "line" } })
     ], { position: [3, 0, 0], rotation: [0, 0, Math.PI / 2], scale: [2, 1, 1] }).runtime({ id: "parent" }));
     const app = createAuraApp(null, { autoStart: false, scene: makeScene(), qualityRebuild: { flags: { A3D_QR_CORE: false } } });
+    // Since 6.1.3 the first createAuraApp is a deferred facade while the full runtime loads; its pre-boot node
+    // handles carry authored local TRS only. Ancestry composition is the full app's runtime registry, asserted here.
+    await app.ready();
     const assertScene = () => {
       // Existing primitive consumers continue to receive legacy flattened TRS.
       expect(app.nodes.require("box").position).toEqual([4, 0, 0]);

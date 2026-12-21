@@ -9,7 +9,7 @@ import { createInitialDiagnostics, snapshotDiagnostics, validateSceneAssets } fr
 import { assertScenePhysicsPivotSupport, createRuntimeScenePhysicsWithAccess, expandInstancePhysicsNodes, instanceTransformFromPhysics, fixedModelBoundsPhysicsGuard, nodePhysicsPosition, pivotPhysicsColliderSync, nodePositionFromPhysics, nodeRotationQuaternion, offsetPhysicsPosition, resolveNodePhysicsOffset, resolveNodePhysicsShape, writeNodeRotationFromBody } from "../nodes/physics-core.js";
 import { hasNonzeroPivot } from "../pivotGuard.js";
 import { colorToLinearRgba } from "../colorUtils.js";
-import { sceneUsesStudioGlass } from "../nodes/scene.js";
+import { applyLookBackground, sceneUsesStudioGlass } from "../nodes/scene.js";
 import { withFrameFlattenMemo } from "../nodes/groups.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
@@ -701,6 +701,14 @@ export function createAuraAppWithPhysicsWorldAccess(
     }),
     options.animation?.mixer
   ), sceneUsesStudioGlass(snapshot.nodes));
+  // The look backdrop follows this app's resolved A3D_QR_LOOKS (qualityRebuild.flags, URL, then env as runtime override),
+  // not only the URL/env value `scene().toJSON()` saw.
+  const looksOn = resolveQrFlags({
+    options: options.qualityRebuild?.flags,
+    url: options.qualityRebuild?.allowUrlFlags === false ? undefined : typeof location !== "undefined" ? location.href : undefined,
+    env: typeof process !== "undefined" && process.env ? process.env : undefined
+  }).on("A3D_QR_LOOKS");
+  snapshot = applyLookBackground(snapshot, looksOn);
   // T4.5 (PRD-15): strict callers receive the migration error before a
   // physics-declaring app allocates either of its worlds.
   if ((options.strict ?? qrFlags.on("A3D_QR_STRICT")) && options.renderer) {
@@ -2702,7 +2710,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     // An app that booted on the plain path re-decides per scene: a later scene that authors a look, post effect or HDRI
     // drops the neutral output (its look's own output applies again); a plain scene keeps it. Apps that did not boot on
     // the plain path never gain it here, so existing games that switch scenes keep their look.
-    let normalizedNext = normalizeSceneSnapshot(nextScene);
+    let normalizedNext = applyLookBackground(normalizeSceneSnapshot(nextScene), looksOn);
     for (const node of normalizedNext.nodes) validateHdriNode(node);
     let nextPlainOutput = false;
     if (plainBoot) {

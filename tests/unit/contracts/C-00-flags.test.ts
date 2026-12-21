@@ -70,9 +70,14 @@ describe("C-00 flags", () => {
   it("keeps default-on flags, lane kill switches, and explicitly overridden sub-flags", () => {
     const defaults = resolveQrFlags({});
     expect(defaults.on("A3D_QR_CORE")).toBe(true);
-    expect(defaults.on("A3D_QR_WORLD")).toBe(false);
+    // A3D_QR_WORLD and A3D_QR_LOOKS are default-on since 2026-12-21; the world sub-flags follow the lane.
+    expect(defaults.on("A3D_QR_WORLD")).toBe(true);
+    expect(defaults.on("A3D_QR_LOOKS")).toBe(true);
     expect(defaults.on("A3D_QR_WORLD_WATER")).toBe(true);
-    expect(defaults.on("A3D_QR_WORLD_TERRAIN")).toBe(false);
+    expect(defaults.on("A3D_QR_WORLD_TERRAIN")).toBe(true);
+    expect(defaults.on("A3D_QR_WORLD_BIOME")).toBe(true);
+    expect(defaults.on("A3D_QR_WORLD_WIND")).toBe(true);
+    expect(defaults.on("A3D_QR_GAME")).toBe(false);
 
     const world = resolveQrFlags({ options: "all,-world.biome" });
     expect(world.on("A3D_QR_WORLD")).toBe(true);

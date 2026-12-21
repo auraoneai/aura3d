@@ -38,7 +38,7 @@ import { RibbonPass } from "./RibbonPass";
 import { DecalPass } from "./DecalPass";
 import { resolveDecalLighting } from "./decalLighting";
 import type { DecalBatch } from "./DecalBatch";
-import { resolveSceneDepth } from "./SceneDepthAdapter";
+import { resolveSceneDepth, sceneDepthCopyTexture } from "./SceneDepthAdapter";
 import { contextViewProjection, skyDrawPassFor } from "../atmosphere/SkyBackgroundPass";
 import { VolumetricFogPass, froxelGridFor, type VolumetricFogPassInput, type FroxelGridSpec } from "../atmosphere/VolumetricFogPass";
 import type { PackedFogUniforms } from "../atmosphere/HeightFog";
@@ -47,6 +47,19 @@ import { ParticleGpuSim, ParticleGpuSimInitializationError, particleGpuSimAvaila
 import { hasPrd07ManagedFrameContext, producePrd07ManagedFrame } from "./Prd07FrameState";
 import { prd07RendererContextSnapshot } from "./Prd07RendererBridge";
 import { sceneDepthLinearizeUniform } from "../DepthConvention";
+import { FRAME_RESOURCES } from "../contracts/frameGraph";
+import type { RenderPass, RenderPassContext } from "../RenderPass";
+import { invertMat4 } from "@aura3d/scene";
+import { skyPassFor } from "../atmosphere/SkyBackgroundPass";
+import { skyClipZ } from "../atmosphere/sky.glsl";
+import {
+  noteSkyCloudsFrame,
+  skyCloudsBudget,
+  skyCloudsRendererFor,
+  type SkyCloudsBudget,
+  type SkyCloudsState,
+  type WorldCloudsSourceRecord
+} from "../atmosphere/SkyClouds";
 
 /** §8.3 GPU sim request published per emitter whose sim lowered to "gpu". */
 export interface GpuSimRequest {
@@ -271,46 +284,166 @@ const skyContributor: FrameContributor = {
   phases: ["background", "after-opaque"],
   passes: (phase, ctx) => {
     const atmosphere = (ctx.source as Prd07FrameSource).atmosphere;
-    if (!atmosphere?.sky) return [];
-    if (phase === "after-opaque" && ctx.blackboard.get(SKY_DRAWN_KEY) === true) return [];
-    if (phase === "background") ctx.blackboard.set(SKY_DRAWN_KEY, true);
+    const sky = atmosphere?.sky ?? null;
+    const worldClouds = worldCloudsRecord(ctx.source);
+    if (!sky && !worldClouds) return [];
+    const skyPass = skyPassFor(ctx.device);
     const pass = skyDrawPassFor(ctx.device);
-    pass.setSpec(atmosphere.sky, ctx.timeSeconds);
+    if (sky) pass.setSpec(sky, ctx.timeSeconds);
+    else skyPass.setSpec({ model: "none" } as AuraSkySpecLike, ctx.timeSeconds);
+    skyPass.setCloudContext(worldClouds, ctx.camera?.position);
     pass.setViewProjection(contextViewProjection(ctx));
-    // P4-T7 — the prd07.fog contributor's collect ran first this frame; when the
-    // spec affects the background, bind its packed §8.4 uniforms (mode, colour,
-    // volumes) + camera/sun so a3dApplyFog shades the sky at backgroundDistance.
-    const fogEntry = ctx.flags.on("A3D_QR_VFX_FOG")
-      ? (ctx.blackboard.get("prd07.fog") as
-          | {
-              uniforms: ReturnType<typeof packV2>;
-              volumes: readonly Prd07FogVolume[];
-              sunColor: Vec3;
-              affectsBackground: boolean;
-              backgroundDistance: number;
-            }
-          | undefined)
-      : undefined;
-    pass.setFog(
-      fogEntry && fogEntry.affectsBackground
-        ? {
-            uniforms: fogEntry.uniforms,
-            volumes: packFogVolumes(fogEntry.volumes),
-            sunColor: fogEntry.sunColor,
-            cameraPosition: ctx.camera?.position ?? [0, 0, 0],
-            backgroundDistance: fogEntry.backgroundDistance
-          }
-        : null
-    );
-    if (phase === "background") return [pass];
-    return [{
-      name: "prd07.sky.late",
-      reads: [prd07OpaqueColorResource(ctx)],
-      writes: ["prd07.sky.late.color"],
-      execute: () => pass.executeDepthTested()
-    }];
+    const clouds = skyPass.clouds;
+    const drawClouds = (depthTested: boolean): void => {
+      if (!clouds) return;
+      const budget = skyCloudsBudget(ctx.tier, clouds.quality);
+      const resolution = skyCloudsRendererFor(ctx.device).drawClouds({
+        frame: clouds.frame, budget, invViewProj: invertedViewProjection(contextViewProjection(ctx)),
+        cameraPosition: ctx.camera?.position ?? [0, 2, 0], timeSeconds: ctx.timeSeconds,
+        width: ctx.width, height: ctx.height, clipZ: skyClipZ(ctx.device.getDepthConvention?.()), depthTested
+      });
+      ctx.blackboard.set(SKY_CLOUDS_RESOLUTION_KEY, { budget, resolution });
+    };
+    const passes: RenderPass[] = [];
+    if (sky) {
+      if (phase === "after-opaque" && ctx.blackboard.get(SKY_DRAWN_KEY) === true) {
+        // drawn in the background phase
+      } else {
+        if (phase === "background") ctx.blackboard.set(SKY_DRAWN_KEY, true);
+        // P4-T7 — the prd07.fog contributor's collect ran first this frame; when the
+        // spec affects the background, bind its packed §8.4 uniforms (mode, colour,
+        // volumes) + camera/sun so a3dApplyFog shades the sky at backgroundDistance.
+        const fogEntry = ctx.flags.on("A3D_QR_VFX_FOG")
+          ? (ctx.blackboard.get("prd07.fog") as
+              | {
+                  uniforms: ReturnType<typeof packV2>;
+                  volumes: readonly Prd07FogVolume[];
+                  sunColor: Vec3;
+                  affectsBackground: boolean;
+                  backgroundDistance: number;
+                }
+              | undefined)
+          : undefined;
+        pass.setFog(
+          fogEntry && fogEntry.affectsBackground
+            ? {
+                uniforms: fogEntry.uniforms,
+                volumes: packFogVolumes(fogEntry.volumes),
+                sunColor: fogEntry.sunColor,
+                cameraPosition: ctx.camera?.position ?? [0, 0, 0],
+                backgroundDistance: fogEntry.backgroundDistance
+              }
+            : null
+        );
+        if (phase === "background") {
+          if (clouds) ctx.blackboard.set(SKY_CLOUDS_DRAWN_KEY, true);
+          passes.push(clouds ? {
+            name: pass.name, reads: pass.reads, writes: pass.writes,
+            execute: (context: RenderPassContext) => { pass.execute(context); drawClouds(false); }
+          } : pass);
+        } else {
+          if (clouds) ctx.blackboard.set(SKY_CLOUDS_DRAWN_KEY, true);
+          passes.push({
+            name: "prd07.sky.late",
+            reads: [prd07OpaqueColorResource(ctx)],
+            writes: ["prd07.sky.late.color"],
+            execute: () => { pass.executeDepthTested(); drawClouds(true); }
+          });
+        }
+      }
+    } else if (phase === "after-opaque" && clouds) {
+      // world.clouds without a sky node: the deck over the clear colour, depth-tested like the late sky.
+      ctx.blackboard.set(SKY_CLOUDS_DRAWN_KEY, true);
+      passes.push({
+        name: "prd07.sky.late",
+        reads: [prd07OpaqueColorResource(ctx)],
+        writes: ["prd07.sky.late.color"],
+        execute: () => drawClouds(true)
+      });
+    }
+    if (phase === "after-opaque") {
+      const aerialPass = skyAerialPass(ctx, sky, clouds);
+      if (aerialPass) passes.push(aerialPass);
+    }
+    return passes;
   }
 };
+
+const SKY_CLOUDS_DRAWN_KEY = "prd07.sky.clouds.drawn";
+const SKY_CLOUDS_RESOLUTION_KEY = "prd07.sky.clouds.resolution";
+
+/** The `world.clouds` node record the compiler publishes on the render source (`prd07.worldClouds`), if any. */
+function worldCloudsRecord(source: RenderSource): WorldCloudsSourceRecord | null {
+  const raw = (source as { readonly "prd07.worldClouds"?: unknown })["prd07.worldClouds"];
+  if (!raw || typeof raw !== "object") return null;
+  const spec = (raw as { readonly spec?: unknown }).spec;
+  return spec && typeof spec === "object" ? raw as WorldCloudsSourceRecord : null;
+}
+
+function invertedViewProjection(vp: Float32Array): Float32Array {
+  return new Float32Array(invertMat4(vp as unknown as import("@aura3d/scene").Mat4) as unknown as Float32Array);
+}
+
+/**
+ * After-opaque aerial perspective (`sky.hillaire({ aerialPerspective: true })`) and ground cloud shadows
+ * (`cloudShadows`, default on for a cloud deck) over the opaque pixels, read from the scene-depth copy. Records the
+ * frame's C-31 clouds report either way.
+ */
+function skyAerialPass(ctx: FrameContributorContext, sky: AuraSkySpecLike | null, clouds: SkyCloudsState | null): RenderPass | null {
+  const hillaireFrame = sky && (sky as { model?: unknown }).model === "hillaire" ? skyPassFor(ctx.device).skyFrame.hillaire ?? null : null;
+  const aerialRequested = Boolean(sky && (sky as { aerialPerspective?: unknown }).aerialPerspective === true);
+  const shadowsRequested = Boolean(clouds?.frame.cloudShadows);
+  const depth = sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy));
+  const canApply = Boolean(depth && ctx.camera);
+  const aerial = aerialRequested && hillaireFrame !== null && canApply;
+  const cloudShadows = shadowsRequested && canApply;
+  const report = (): void => {
+    const entry = ctx.blackboard.get(SKY_CLOUDS_RESOLUTION_KEY) as { budget: SkyCloudsBudget; resolution: readonly [number, number] } | undefined;
+    const drawn = ctx.blackboard.get(SKY_CLOUDS_DRAWN_KEY) === true;
+    const budget = entry?.budget ?? (clouds ? skyCloudsBudget(ctx.tier, clouds.quality) : null);
+    noteSkyCloudsFrame(ctx.device, {
+      clouds: clouds && drawn && budget ? {
+        source: clouds.source,
+        style: clouds.frame.style,
+        coverage: clouds.frame.coverage,
+        quality: budget.quality,
+        resolution: entry?.resolution ?? [Math.ceil(ctx.width / budget.downscale), Math.ceil(ctx.height / budget.downscale)],
+        downscale: budget.downscale,
+        marchSteps: budget.marchSteps,
+        lightSteps: budget.lightSteps,
+        lightShafts: clouds.frame.lightShafts,
+        cloudShadows: !shadowsRequested ? "off" : cloudShadows ? "applied" : "depth-unavailable"
+      } : null,
+      aerialPerspective: !aerialRequested ? "off" : hillaireFrame === null ? "no-hillaire-sky" : aerial ? "applied" : "depth-unavailable"
+    });
+  };
+  if (!aerial && !cloudShadows) {
+    return clouds || aerialRequested ? { name: "prd07.sky.report", reads: [], writes: ["prd07.sky.report"], execute: report } : null;
+  }
+  const camera = ctx.camera!;
+  const forward: Vec3 = [-camera.viewMatrix[2]!, -camera.viewMatrix[6]!, -camera.viewMatrix[10]!];
+  return {
+    name: "prd07.sky.aerial",
+    reads: prd07DepthCopyReads(ctx),
+    writes: ["prd07.sky.aerial.color"],
+    execute: () => {
+      const boundBefore = ctx.device.getRenderTarget?.() ?? null;
+      const forwardTarget = ctx.blackboard.get("prd01.forwardTarget") as RenderTarget | undefined;
+      skyCloudsRendererFor(ctx.device).applyAerial(forwardTarget ?? boundBefore, {
+        hillaire: hillaireFrame,
+        clouds: clouds?.frame ?? null,
+        sceneDepth: depth!,
+        depthLinearize: sceneDepthLinearizeUniform(ctx.sceneDepth.linearize),
+        invViewProj: invertedViewProjection(contextViewProjection(ctx)),
+        cameraPosition: camera.position,
+        cameraForward: forward,
+        timeSeconds: ctx.timeSeconds
+      }, { aerial, cloudShadows });
+      if ((ctx.device.getRenderTarget?.() ?? null) !== boundBefore) ctx.device.setRenderTarget(boundBefore);
+      report();
+    }
+  };
+}
 
 /**
  * P4-T4 — prd07.fog: notes the camera pose on LiveAtmosphere (the compiler's

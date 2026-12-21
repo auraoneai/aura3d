@@ -1,4 +1,5 @@
 import { A3D_SSR_WGSL } from "./ssr.wgsl";
+import { A3D_SCENE_DEPTH_WGSL } from "./sceneDepth.glsl";
 /**
  * WGSL halves of the `material.custom` author chunks `a3d_scene` and `a3d_shadow` (`shadow.glsl.ts`), for hand-written
  * WebGPU twins: `#include <a3d_shadow>` (or `<a3d_scene>`) on its own line in `spec.wgsl.fragment`. They read the same
@@ -132,5 +133,6 @@ fn a3dSunShadowAuto(worldPosition: vec3<f32>, normal: vec3<f32>) -> f32 {
 export const A3D_AUTHOR_WGSL_CHUNKS: Readonly<Record<string, string>> = Object.freeze({
   a3d_scene: A3D_SCENE_WGSL,
   a3d_shadow: A3D_SHADOW_WGSL,
-  a3d_ssr: A3D_SSR_WGSL
+  a3d_ssr: A3D_SSR_WGSL,
+  a3d_scene_depth: A3D_SCENE_DEPTH_WGSL
 });

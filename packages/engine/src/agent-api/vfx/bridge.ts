@@ -265,7 +265,9 @@ function createVfxBridge(canvas: HTMLCanvasElement, system: ProductionEffectSyst
         beamFeed: () => closed ? [] : system.beamFeed(),
         meshFeed: () => closed ? [] : system.meshFeed(),
         decalFeed: () => closed ? undefined : system.decalFeed(),
-        gpuSimFeed: () => closed ? [] : system.gpuSimFeed()
+        gpuSimFeed: () => closed ? [] : system.gpuSimFeed(),
+        // Soft particles sample the opaque-depth copy; the renderer keeps a sampleable forward depth for them.
+        softDepthRequested: () => !closed && system.softDepthRequested()
       }, "vfx", provenance, validate);
     },
     // P2-T7: transient pool lights flow into the compiled collectedLights

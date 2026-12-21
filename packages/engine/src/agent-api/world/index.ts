@@ -71,7 +71,8 @@ import {
   worldResetDeformations,
   worldRestore,
   worldSnapshot,
-  worldTerrainDem
+  worldTerrainDem,
+  worldDirector
 } from "../nodes/directingPack.js";
 import { worldPcg } from "./pcgWorld.js";
 
@@ -157,6 +158,7 @@ export const world = {
   restore: worldRestore,
   resetDeformations: worldResetDeformations,
   layers: worldLayers,
+  director: worldDirector,
   pcg: worldPcg,
   spline: worldSpline,
   extrude: worldExtrude,

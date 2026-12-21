@@ -238,6 +238,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   customMaterial("material.custom", "blending", "normal", "additive", "custom.blending"),
   customMaterial("material.custom", "fog", false, true, "custom.fog"),
   customMaterial("material.custom", "receiveShadow", false, true, "custom.receiveShadow"),
+  customMaterial("material.custom", "sceneDepth", false, true, "custom.sceneDepth"),
 
   pbr("material.pbr", "color", "#ff0000", "#00ff00", "pbr.color"),
   pbr("material.pbr", "metallic", 0.1, 0.9, "pbr.metallic"),

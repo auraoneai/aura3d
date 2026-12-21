@@ -14,8 +14,9 @@ function stubAppLike(frames: ((f: { dt: number }) => void)[]) {
 }
 
 describe("P2-T1 pooled app.effects", () => {
-  it("1,000 bursts over 10 s keep the pool ≤ cap and live ≤ particleBudget", () => {
+  it("1,000 bursts over 10 s keep the pool ≤ cap and live ≤ particleBudget", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const fx = app.effects!;
     const system = prd07SystemFor(app)!;
     let issued = 0;
@@ -35,7 +36,7 @@ describe("P2-T1 pooled app.effects", () => {
     app.dispose();
   });
 
-  it("over-budget live particles are capped and reported as culled", () => {
+  it("over-budget live particles are capped and reported as culled", async () => {
     const frames: ((f: { dt: number }) => void)[] = [];
     const system = new ProductionEffectSystem(stubAppLike(frames), { tier: "low" });
     const cap = QUALITY_TIERS.low.particleBudget; // 2,000
@@ -56,7 +57,7 @@ describe("P2-T1 pooled app.effects", () => {
     system.dispose();
   });
 
-  it("camera layers drive C-22 and super-flash hits C-05 setOutputOverlay", () => {
+  it("camera layers drive C-22 and super-flash hits C-05 setOutputOverlay", async () => {
     const frames: ((f: { dt: number }) => void)[] = [];
     const system = new ProductionEffectSystem(stubAppLike(frames), { tier: "high" });
     let shakeTotal = 0;
@@ -78,7 +79,7 @@ describe("P2-T1 pooled app.effects", () => {
     system.dispose();
   });
 
-  it("super-flash overlay is LDR, decays on frames and clears (no stuck white frame)", () => {
+  it("super-flash overlay is LDR, decays on frames and clears (no stuck white frame)", async () => {
     const frames: ((f: { dt: number }) => void)[] = [];
     const system = new ProductionEffectSystem(stubAppLike([]), { tier: "high" });
     const overlays: { flash?: number[] }[] = [];
@@ -98,7 +99,7 @@ describe("P2-T1 pooled app.effects", () => {
     system.dispose();
   });
 
-  it("transient flash lights take chromaticity, not the HDR particle colour", () => {
+  it("transient flash lights take chromaticity, not the HDR particle colour", async () => {
     const system = new ProductionEffectSystem(stubAppLike([]), { tier: "high" });
     const lights: { color: readonly number[]; intensity: number }[] = [];
     const flashLight = system.flashLight.bind(system);
@@ -113,7 +114,7 @@ describe("P2-T1 pooled app.effects", () => {
     system.dispose();
   });
 
-  it("without a camera extension the layer is skipped and noted once", () => {
+  it("without a camera extension the layer is skipped and noted once", async () => {
     const frames: ((f: { dt: number }) => void)[] = [];
     const system = new ProductionEffectSystem(stubAppLike(frames), { tier: "high" });
     const fx = createAppEffects({} as AuraApp, system);

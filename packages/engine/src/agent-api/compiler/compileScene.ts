@@ -2383,7 +2383,9 @@ function updateCompiledSceneReal(
                   ...(capture.far !== undefined ? { far: capture.far } : {}),
                   renderFace: (face, target, viewProjection) =>
                     renderer.renderProbeFace!(mergedSource, face, target, viewProjection, {
-                      sky: captureSource.atmosphere?.sky,
+                      // The scene's authored sky wins; a biome capture otherwise renders the rig's own sky (an empty
+                      // sky-only capture would light the scene with the clear colour).
+                      sky: captureSource.atmosphere?.sky ?? capture.sky,
                       skyOnly: capture.include === "sky-only",
                       cameraPosition: capture.position
                     })

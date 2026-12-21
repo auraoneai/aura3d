@@ -111,10 +111,13 @@ describe("root Gaussian splat compilation", () => {
     expect(() => gaussianSplat(asset(binary()), { defaultColorSpace: "invalid" as never })).toThrow(/color space/);
   });
 
-  it("includes typed splat references in the public app asset diagnostics", () => {
+  it("includes typed splat references in the public app asset diagnostics", async () => {
     const bytes = binary();
     const app = createAuraApp(null, { scene: scene().add(gaussianSplat(asset(bytes))), autoStart: false });
     try {
+      // Since 6.1.3 (lean bundle) the first public createAuraApp returns a deferred facade while the full runtime
+      // loads; its pre-boot diagnostics() is a placeholder. The asset manifest is the full app's report.
+      await app.ready();
       expect(app.diagnostics().assets).toEqual(expect.arrayContaining([expect.objectContaining({
         id: "cloud", type: "gaussian-splat", hash: sha(bytes), provenance: expect.objectContaining({ source: "typed-aura-assets-manifest" })
       })]));
@@ -187,8 +190,8 @@ describe("root Gaussian splat compilation", () => {
     Object.defineProperty(gpuDevice, "kind", { value: "webgpu" });
     Object.defineProperty(gpuDevice, "nativeGpuDevice", { value: { queue: {} } });
     const onGpu = await compileScene(snapshot, context(gpuDevice, createAuraRuntimeNodeRegistry(snapshot)));
-    // The sorter module loads lazily; wait for its rejection to settle.
-    await vi.waitFor(() => expect(asRuntimeImpl(onGpu)!.splatSortStatus[0]!.status.fallbackReason).toBeTruthy());
+    // The sorter module (@aura3d/rendering/webgpu) loads lazily; a cold import can exceed waitFor's 1 s default.
+    await vi.waitFor(() => expect(asRuntimeImpl(onGpu)!.splatSortStatus[0]!.status.fallbackReason).toBeTruthy(), { timeout: 15_000 });
     const status = asRuntimeImpl(onGpu)!.splatSortStatus[0]!.status;
     expect(status.requested).toBe(true);
     expect(status.fallbackReason).toMatch(/GPU sorting requires native device\.createShaderModule/);

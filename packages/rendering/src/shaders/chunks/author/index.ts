@@ -6,6 +6,7 @@ import { A3D_NOISE_GLSL } from "./noise.glsl";
 import { A3D_SKY_GLSL } from "./sky.glsl";
 import { A3D_SSR_GLSL } from "./ssr.glsl";
 import { A3D_SCENE_GLSL, A3D_SHADOW_GLSL } from "./shadow.glsl";
+import { A3D_SCENE_DEPTH_GLSL } from "./sceneDepth.glsl";
 import { A3D_TOON_GLSL } from "./toon.glsl";
 import { A3D_TRIPLANAR_GLSL } from "./triplanar.glsl";
 import { COLORSPACE_DECODE_GLSL, COLORSPACE_ENCODE_GLSL } from "./colorspace.glsl";
@@ -115,6 +116,16 @@ export const A3D_AUTHOR_GLSL_CHUNKS: readonly A3dAuthorGlslChunk[] = [
     provides: [
       "void a3dWriteSsrMaterial(worldNormal, worldPosition, roughness[, metalness, f0])",
       "vec3 a3dSsrViewNormal(worldNormal)", "float a3dSsrViewDepth(worldPosition)"
+    ]
+  },
+  {
+    name: "a3d_scene_depth",
+    source: A3D_SCENE_DEPTH_GLSL,
+    stages: ["fragment"],
+    provides: [
+      "bool a3dSceneDepthAvailable()", "float a3dSceneLinearDepth(fragCoord)", "float a3dViewDepth(worldPos)",
+      "float a3dSoftDepthFade(fragCoord, worldPos, distance)", "float a3dLinearizeSceneDepth(stored)",
+      "uniforms u_a3dSceneDepth, u_a3dSceneDepthInfo, u_a3dSceneDepthSize"
     ]
   },
   {

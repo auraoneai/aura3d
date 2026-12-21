@@ -742,11 +742,18 @@ export const looks = {
     return v0Children(preset, clampLookOverrides(overrides)).map((node) => new AuraNodeBuilder(node));
   },
 
-  /** v0 only: renderer quality + DPR cap live here, not in authored code.
-   *  Returns {} when the expansion resolves to v1 (C-27 takes over, §7.1). */
-  appOptions(id: ProfileId, options?: AuraLookBuildOptions): Pick<AuraCreateAppOptions, "pixelRatio" | "renderer"> {
+  /**
+   * Renderer quality + DPR cap for a look route: `renderer.qualityProfile:
+   * "production"` (MSAA + high-DPI AA, the PBR/shadow/post profile every look
+   * is tuned for) and `pixelRatio: min(devicePixelRatio, 2)`. Identical for
+   * every look id and for both expansions: a v1 look lowers to the same v0
+   * children, so it needs the same renderer. C-27 adaptive quality still
+   * scales the backing store through its resolution scale on top of this cap.
+   * `options` is accepted for signature compatibility; it only validates the id.
+   * Throws `LOOK_UNKNOWN:<id>` for an unknown id.
+   */
+  appOptions(id: ProfileId, _options?: AuraLookBuildOptions): Pick<AuraCreateAppOptions, "pixelRatio" | "renderer"> {
     describeOrThrow(profileId(id));
-    if (resolveLookExpansion(options).expansion === "v1-contracts") return {};
     const dpr = typeof globalThis.devicePixelRatio === "number" ? globalThis.devicePixelRatio : 1;
     return {
       renderer: { qualityProfile: "production" },

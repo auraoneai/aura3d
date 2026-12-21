@@ -318,7 +318,9 @@ export function registerWorldNodeHandlers(): () => void {
       // post stack (prereq C-13 contract; applies the PostPresetId verbatim).
       out.set("prd10.post", { preset: rig.post, overrides: rig.postOverrides });
       out.feature("world.biome");
-      const sun = sunLightFor(biomeNode.id, rig);
+      // §7.1.2: `scope: "environment"` (environments.outdoor/room/space/underwater) resolves the
+      // C-09 env source only; the scene's own lights stay the only direct lights (no extra sun).
+      const sun = (biomeNode.scope ?? "all") === "all" ? sunLightFor(biomeNode.id, rig) : null;
       if (sun) out.addLights([sun]);
     },
     update(node, _handle, _ctx, _out, _timeSeconds) {

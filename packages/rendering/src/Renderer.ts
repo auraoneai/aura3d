@@ -59,6 +59,7 @@ import { Bounds3 as SceneBounds3, Camera, DirectionalLight, Light, PerspectiveCa
 import { Frustum, type Ray } from "@aura3d/math";
 import { createRenderDevice, type RenderBackendOptions } from "./RenderBackend";
 import { PortableShaderMaterial } from "./PortableShaderMaterial";
+import { drawsAfterSceneDepthCopy } from "./forward/sceneDepthBinding";
 import { copyFramebuffer, type FramebufferCopyOptions } from "./renderer/FramebufferCopy";
 import { type DrawCommand, type LdrPostprocessPassDescriptor, type NativeWebGPUDofFrame, type PendingProgramDraw, type RenderDevice, RenderDeviceError, type RenderDeviceDiagnostics, type RenderTarget, type RenderTargetDescriptor, type UniformValue } from "./RenderDevice";
 import { ENVIRONMENT_BACKGROUND_COLOR_RESOURCE, EnvironmentBackgroundPass, type EnvironmentBackgroundOptions } from "./EnvironmentBackgroundPass";
@@ -5706,6 +5707,17 @@ export class Renderer {
       throw new RenderDeviceError("Direct transmission cannot replay these opaque draws", "TRANSMISSION_REPLAY_UNSUPPORTED");
     }
     const transmissionRequested = items.some(needsTransmission);
+    // `a3d_scene_depth` readers drawn after the opaque snapshot need the graph route that publishes `aura.scene.depth.copy`.
+    const sceneDepthReaders = items.some(itemReadsSceneDepthCopy) || skyReadsSceneDepth(source)
+      || (transmissionFlags.on("A3D_QR_VFX") && particlesReadSceneDepth(source));
+    // Without the core output (`-core`) and without a post chain the frame draws straight to the canvas, whose depth no
+    // pass can sample, so readers got "no occluder". Give it the same single-sample linear post route the weighted
+    // composite uses (collectPostprocess): a forward target with a sampleable depth texture the copy pass snapshots,
+    // presented with a linear (identity) tone map. `postprocess: false` keeps the caller's direct route.
+    if (!postprocess && !qrOutput && sceneDepthReaders && !explicitRenderTarget && sceneDepthPostRouteAllowed(source)
+      && this.device.info.capabilities?.includes("depth-textures") === true && this.device.presentRenderTarget) {
+      postprocess = { sampleCount: 1, toneMapping: { operator: "linear" } };
+    }
     const scalarVolumeView = resolvedCamera?.viewMatrix ?? resolvedCamera?.shaderViewMatrix;
     const scalarVolumeCameraPosition = scalarVolumes.length
       ? (scalarVolumeView ? cameraPositionFromViewMatrix(scalarVolumeView) : cameraPosition) : undefined;
@@ -5757,7 +5769,8 @@ export class Renderer {
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
         && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
-      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap);
+      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap)
+        || (sceneDepthReaders && this.device.info.capabilities?.includes("depth-textures") === true);
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
         && !webgpuMultisampledDepthServesPost(this.device, postprocess, postprocess.sampleCount ?? 0, this.viewScopeId)) {
@@ -6106,7 +6119,7 @@ export class Renderer {
           || this.renderingViews || this.pendingViewState || this.activeRasterViewport || this.benchmarkMaskArmed || this.staticUnlitCaptureDepth
           || frameHooks.hasExtraSceneGeometry())) : undefined;
       placeContactProducers(frameHooks, this.graph);
-      if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
+      if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues || sceneDepthReaders) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,
         // contributors) → transmission → transmissive → transparent (engine
         // items + contributor TransparentQueueItems interleaved by sortDepth)
@@ -6780,6 +6793,17 @@ export class Renderer {
       throw new RenderDeviceError("Direct transmission cannot replay these opaque draws", "TRANSMISSION_REPLAY_UNSUPPORTED");
     }
     const transmissionRequested = items.some(needsTransmission);
+    // `a3d_scene_depth` readers drawn after the opaque snapshot need the graph route that publishes `aura.scene.depth.copy`.
+    const sceneDepthReaders = items.some(itemReadsSceneDepthCopy) || skyReadsSceneDepth(source)
+      || (transmissionFlags.on("A3D_QR_VFX") && particlesReadSceneDepth(source));
+    // Without the core output (`-core`) and without a post chain the frame draws straight to the canvas, whose depth no
+    // pass can sample, so readers got "no occluder". Give it the same single-sample linear post route the weighted
+    // composite uses (collectPostprocess): a forward target with a sampleable depth texture the copy pass snapshots,
+    // presented with a linear (identity) tone map. `postprocess: false` keeps the caller's direct route.
+    if (!postprocess && !qrOutput && sceneDepthReaders && !explicitRenderTarget && sceneDepthPostRouteAllowed(source)
+      && this.device.info.capabilities?.includes("depth-textures") === true && this.device.presentRenderTarget) {
+      postprocess = { sampleCount: 1, toneMapping: { operator: "linear" } };
+    }
     const scalarVolumeView = resolvedCamera?.viewMatrix ?? resolvedCamera?.shaderViewMatrix;
     const scalarVolumeCameraPosition = scalarVolumes.length
       ? (scalarVolumeView ? cameraPositionFromViewMatrix(scalarVolumeView) : cameraPosition) : undefined;
@@ -6831,7 +6855,8 @@ export class Renderer {
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
         && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
-      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap);
+      const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && scalarVolumeToneMap)
+        || (sceneDepthReaders && this.device.info.capabilities?.includes("depth-textures") === true);
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
         && !webgpuMultisampledDepthServesPost(this.device, postprocess, postprocess.sampleCount ?? 0, this.viewScopeId)) {
@@ -7133,7 +7158,7 @@ export class Renderer {
           || this.renderingViews || this.pendingViewState || this.activeRasterViewport || this.benchmarkMaskArmed || this.staticUnlitCaptureDepth
           || frameHooks.hasExtraSceneGeometry())) : undefined;
       placeContactProducers(frameHooks, this.graph);
-      if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
+      if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues || sceneDepthReaders) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,
         // contributors) → transmission → transmissive → transparent (engine
         // items + contributor TransparentQueueItems interleaved by sortDepth)
@@ -10480,4 +10505,48 @@ Object.defineProperty(Renderer, Symbol.for("@aura3d/rendering/webgpu-native-dept
 
 function needsMaterialGuides(pipeline?: PostPipelineOptions): boolean {
   return Boolean(pipeline?.ssr || (pipeline?.ao as { normalSource?: string } | undefined)?.normalSource === "shading");
+}
+
+/**
+ * The prd07 sky contributor's after-opaque pass reads the opaque-depth copy for `sky.hillaire({ aerialPerspective })`
+ * and for ground cloud shadows (`volumetricClouds` / `world.clouds` with `cloudShadows`, the default), so those
+ * frames keep a sampleable forward depth on every route (post or not) instead of reporting "depth-unavailable".
+ */
+function skyReadsSceneDepth(source: unknown): boolean {
+  if (!source || typeof source !== "object") return false;
+  const shadows = (spec: unknown): boolean => Boolean(spec && typeof spec === "object" && (spec as { cloudShadows?: unknown }).cloudShadows !== false);
+  const world = (source as { readonly "prd07.worldClouds"?: { readonly spec?: unknown } })["prd07.worldClouds"];
+  if (world?.spec && shadows(world.spec)) return true;
+  const sky = (source as { readonly atmosphere?: { readonly sky?: unknown } }).atmosphere?.sky as
+    { readonly model?: unknown; readonly aerialPerspective?: unknown; readonly volumetricClouds?: unknown } | null | undefined;
+  if (!sky || sky.model !== "hillaire") return false;
+  return sky.aerialPerspective === true || (Boolean(sky.volumetricClouds) && shadows(sky.volumetricClouds));
+}
+
+/**
+ * The prd07 particle pass draws soft particles (`softDepth` batches: rain, snow, smoke, `effects.softParticles`), which
+ * fade against the opaque-depth copy. The engine's frame feed answers before the frame's contributors run, so the route
+ * (forward target with a sampleable depth texture) is chosen in time, including `-core` frames with no post chain.
+ */
+function particlesReadSceneDepth(source: unknown): boolean {
+  if (!source || typeof source !== "object" || source instanceof Scene || isIterable(source as never)) return false;
+  const vfx = (source as { readonly vfx?: { readonly softDepthRequested?: () => boolean } | null }).vfx;
+  if (!vfx || typeof vfx.softDepthRequested !== "function") return false;
+  try {
+    return vfx.softDepthRequested() === true;
+  } catch {
+    return false;
+  }
+}
+
+/** A transparent-phase `material.custom` draw whose fragment stage reads `a3d_scene_depth` (`sceneDepth: true`). */
+function itemReadsSceneDepthCopy(item: RenderItem): boolean {
+  const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+  return material instanceof PortableShaderMaterial && material.readsSceneDepth && drawsAfterSceneDepthCopy(material.renderState);
+}
+
+/** A source that did not opt out of post (`postprocess: false`) may take the scene-depth post route. */
+function sceneDepthPostRouteAllowed(source: unknown): boolean {
+  if (!source || typeof source !== "object" || source instanceof Scene || isIterable(source as never)) return false;
+  return (source as { readonly postprocess?: unknown }).postprocess !== false;
 }

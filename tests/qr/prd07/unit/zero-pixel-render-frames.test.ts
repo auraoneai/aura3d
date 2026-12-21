@@ -22,12 +22,13 @@ const ctxFor = (device: MockRenderDevice) =>
     blackboard: new Map()
   }) as never;
 
-function bridgedApp() {
+async function bridgedApp() {
   const app = createAuraApp(null, {
     autoStart: false,
     scene: scene().add(effects.particles({ name: "prewarmed dust", emitter: "fountain", maxParticles: 200, rate: 60, prewarm: 4 })),
     qualityRebuild: { flags: ["vfx"] }
   });
+  await app.ready(); // the public app boots its core and lanes asynchronously
   const system = prd07SystemFor(app)!;
   const canvas = {} as HTMLCanvasElement;
   const bridge = attachVfxBridge(canvas, system);
@@ -52,9 +53,9 @@ const zeroPixelErrors = (app: Parameters<typeof collectEffectsSection>[0]) =>
   collectEffectsSection(app).errors.filter((e) => e.code === "EFFECT_ZERO_PIXELS");
 
 describe("EFFECT_ZERO_PIXELS counts rendered frames on a bridged canvas", () => {
-  it("does not fire while no renderer frame has run (async WebGL mount)", () => {
+  it("does not fire while no renderer frame has run (async WebGL mount)", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { app, system, bridge } = bridgedApp();
+    const { app, system, bridge } = await bridgedApp();
     for (let i = 0; i < 60; i++) app.step(1 / 60);
     expect(system.liveCount()).toBeGreaterThan(0);
     expect(zeroPixelErrors(app)).toEqual([]);
@@ -64,8 +65,8 @@ describe("EFFECT_ZERO_PIXELS counts rendered frames on a bridged canvas", () => 
     app.dispose();
   });
 
-  it("does not fire across fixed-step substeps between drawing renders", () => {
-    const { app, canvas, bridge } = bridgedApp();
+  it("does not fire across fixed-step substeps between drawing renders", async () => {
+    const { app, canvas, bridge } = await bridgedApp();
     const device = new MockRenderDevice();
     for (let i = 0; i < 28; i++) app.step(1 / 60); // pre-mount ticks
     for (let tick = 0; tick < 12; tick++) {
@@ -79,9 +80,9 @@ describe("EFFECT_ZERO_PIXELS counts rendered frames on a bridged canvas", () => 
     app.dispose();
   });
 
-  it("still fires after 30 rendered frames that drew nothing", () => {
+  it("still fires after 30 rendered frames that drew nothing", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { app, canvas, bridge } = bridgedApp();
+    const { app, canvas, bridge } = await bridgedApp();
     app.step(1 / 60);
     for (let i = 0; i < 31; i++) {
       renderFrame(canvas, null); // renderer frame without particle draws

@@ -24,7 +24,7 @@ import {
   type CdlodTree,
   type SplatBakeResult
 } from "@aura3d/rendering/world";
-import { TERRAIN_FRAG_SOLID_GLSL, TERRAIN_VERT_GLSL } from "@aura3d/rendering/world";
+import { terrainPathSShaderSources } from "@aura3d/rendering/world";
 import {
   evalSplatRules,
   defaultSplatRules,
@@ -328,13 +328,9 @@ function terrainProgram(device: RenderDevice, ds: DeviceTerrainState): RenderSha
   ds.program = null;
   if (ds.programFailure !== null || !hasDrawableTerrain()) return null;
   try {
-    ds.program = device.createShaderProgram({
-      label: "prd10.terrain",
-      vertex: TERRAIN_VERT_GLSL,
-      // Tint-only program: Path S binds no layer texture arrays (#752).
-      fragment: TERRAIN_FRAG_SOLID_GLSL,
-      marker: "prd10.terrain"
-    });
+    // Tint-only program: Path S binds no layer texture arrays (#752). The sources carry the GLSL pair for WebGL2 and
+    // the portable WGSL twin for WebGPU (GLSL alone threw WGSL_PROGRAM_MISSING there, so terrain never drew).
+    ds.program = device.createShaderProgram(terrainPathSShaderSources());
   } catch (error) {
     ds.programFailure = error instanceof Error ? error.message : String(error);
     lastTerrainProgramFailure = `terrain program failed to compile: ${ds.programFailure}`;

@@ -178,7 +178,10 @@ export function createPblLivingMeadow(spec: WorldSpec, motionScale: number): Pbl
           color: "#ffffff",
           roughness: 0.45,
           emissive: spec.id === "w6" ? "#6ec8ff" : "#fff0d8",
-          emissiveIntensity: spec.id === "w6" ? 0.65 : 0.14,
+          // PBL-M2: daytime wings get at most a 0.1 lift (no emissive fill); w6's bioluminescent
+          // night swarm glows as a practical light source.
+          emissiveIntensity: spec.id === "w6" ? 0.65 : 0.1,
+          ...(spec.id === "w6" ? { practical: true } : {}),
           doubleSided: true
         }),
         castShadow: false,
@@ -241,6 +244,8 @@ export function createPblLivingMeadow(spec: WorldSpec, motionScale: number): Pbl
             roughness: 0.72,
             emissive: spec.id === "w6" ? "#6898ff" : "#000000",
             emissiveIntensity: spec.id === "w6" ? 0.32 : 0,
+            // w6's glowing night blooms are practicals (PBL-M2), not fill.
+            ...(spec.id === "w6" ? { practical: true } : {}),
             doubleSided: true
           }),
           castShadow: false,
@@ -341,7 +346,9 @@ export function createPblLivingMeadow(spec: WorldSpec, motionScale: number): Pbl
           opacity: isNightOrTwilight ? 0.92 : 0.58,
           transparent: true,
           depthWrite: false,
-          roughness: 0.2
+          roughness: 0.2,
+          // Fireflies are light sources (PBL-M2 practicals).
+          practical: true
         }),
         castShadow: false,
         receiveShadow: false

@@ -18,7 +18,9 @@ import { registerPrd07LookLintRules } from "../agent-api/vfx/lookLint";
 import { skyNodeHandler } from "../agent-api/compiler/sky";
 import { registerPrd07OptionCoverage } from "../agent-api/compiler/effects";
 import { setParticleUpdateMsProvider } from "../agent-api/nodes/particles";
-import { lastParticleUpdateMs, registerPrd07RenderingLane } from "@aura3d/rendering";
+import { hillaireSkyAmbient, lastParticleUpdateMs, registerPrd07RenderingLane, skyFrame } from "@aura3d/rendering";
+import { registerEnvironmentSource } from "../contracts/environment";
+import { prd02LightTerms } from "../agent-api/compiler/environment";
 
 registerPrd07RenderingLane();
 
@@ -57,6 +59,59 @@ try {
   });
 } catch (error) {
   if (!(error instanceof Error && error.message.startsWith("REGISTRY_DUPLICATE:prd07.atmosphere"))) throw error;
+}
+
+// C-09 `prd07.sky` (scene-signal, 100): a `sky.hillaire(...)` scene with no authored environment is lit by its own
+// sky instead of the neutral studio room. The diffuse fill is the sky's analytic irradiance as an up/down hemisphere
+// pair (open sky above, sunlit ground bounce below) and reflections see the sky's mean radiance, all evaluated on the
+// CPU from the same atmosphere the sky program draws, so WebGL2 and WebGPU light the scene identically (no cube
+// capture or GPU readback). `captureEnvironment: false` on the sky keeps the neutral room.
+type SkyNodeLike = { readonly kind?: string; readonly spec?: { readonly model?: string }; readonly captureEnvironment?: boolean; readonly children?: readonly SkyNodeLike[] };
+function findHillaireSky(nodes: readonly SkyNodeLike[]): SkyNodeLike | undefined {
+  for (const node of nodes) {
+    if (node.kind === "sky") return node.spec?.model === "hillaire" ? node : undefined;
+    const nested = node.children ? findHillaireSky(node.children) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+}
+const round = (v: number): number => Math.round(v * 1e4) / 1e4;
+try {
+  registerEnvironmentSource({
+    id: "prd07.sky",
+    owner: "prd07",
+    flag: "A3D_QR_LIGHTING",
+    priority: 100,
+    resolve(snapshot) {
+      const node = findHillaireSky(snapshot.nodes as unknown as readonly SkyNodeLike[]);
+      if (!node || node.captureEnvironment === false) return undefined;
+      const hillaire = skyFrame(node.spec as Parameters<typeof skyFrame>[0]).hillaire;
+      if (!hillaire) return undefined;
+      const ambient = hillaireSkyAmbient(hillaire);
+      const terms = prd02LightTerms(snapshot);
+      const add = (a: readonly number[], b?: readonly number[]): [number, number, number] =>
+        [round(a[0]! + (b?.[0] ?? 0)), round(a[1]! + (b?.[1] ?? 0)), round(a[2]! + (b?.[2] ?? 0))];
+      // An authored hemisphere with another "up" keeps its own term; the sky term then rides in the probe only.
+      const authoredUp = terms.hemisphere?.direction;
+      const sameUp = !authoredUp || (authoredUp[0] === 0 && authoredUp[1] === 1 && authoredUp[2] === 0);
+      return {
+        kind: "scene-signal",
+        probe: { radiance: [round(ambient.meanRadiance[0]), round(ambient.meanRadiance[1]), round(ambient.meanRadiance[2])] },
+        intensity: 1,
+        diffuseIntensity: 1,
+        specularIntensity: 1,
+        rotation: 0,
+        background: false,
+        ambient: terms.ambient,
+        hemisphere: sameUp
+          ? { ...(terms.hemisphere?.probeSH ? { probeSH: terms.hemisphere.probeSH } : {}), sky: add(ambient.skyIrradiance, terms.hemisphere?.sky),
+              ground: add(ambient.groundIrradiance, terms.hemisphere?.ground), direction: [0, 1, 0] }
+          : terms.hemisphere
+      };
+    }
+  });
+} catch (error) {
+  if (!(error instanceof Error && error.message.startsWith("REGISTRY_DUPLICATE"))) throw error;
 }
 
 // C-31 — diagnostics sections.

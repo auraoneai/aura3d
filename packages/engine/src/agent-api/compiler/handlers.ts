@@ -10,6 +10,7 @@ import type { AnyNodeHandler, AuraNodeKindMap, NodeHandler } from "../../contrac
 import { nodeHandlerFor } from "../../contracts/compiler.js";
 import type { QrFlagName, QrFlags } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "./errors.js";
+import { worldCloudsNodeHandler } from "./sky.js";
 
 export const V64_WORLD_NODE_KINDS = [
   "living-flock",
@@ -87,6 +88,120 @@ function v64LazyHandler<K extends V64WorldNodeKind>(kind: K): NodeHandler<{ read
       if (direct && direct !== nodeHandlers[kind]) {
         direct.dispose?.(node);
       }
+    }
+  };
+}
+
+/**
+ * World systems whose scene rendering needs per-frame CPU state on the GPU (grass bend field uploads, living-tree
+ * physics, foliage rustle springs, DEM terrain decode). Their handlers live in the lazily loaded
+ * `worldSystemHandlers.ts` chunk, like the 6.4.2 world kinds above, so minimal apps pay no bytes for them.
+ */
+export const WORLD_SYSTEM_NODE_KINDS = [
+  "interactive-grass",
+  "living-tree",
+  "living-foliage-rustle",
+  "aura-world-terrain-dem"
+] as const;
+
+export type WorldSystemNodeKind = (typeof WORLD_SYSTEM_NODE_KINDS)[number];
+
+const WORLD_SYSTEM_NODE_KIND_SET: ReadonlySet<string> = new Set(WORLD_SYSTEM_NODE_KINDS);
+
+export function isWorldSystemNodeKind(kind: string): kind is WorldSystemNodeKind {
+  return WORLD_SYSTEM_NODE_KIND_SET.has(kind);
+}
+
+let worldSystemHandlersLoaded: Readonly<Record<WorldSystemNodeKind, AnyNodeHandler>> | undefined;
+let worldSystemHandlersLoading: Promise<Readonly<Record<WorldSystemNodeKind, AnyNodeHandler>>> | undefined;
+
+/** Load (once) the world-system handler chunk. */
+export function ensureWorldSystemHandlers(): Promise<Readonly<Record<WorldSystemNodeKind, AnyNodeHandler>>> {
+  if (worldSystemHandlersLoaded) return Promise.resolve(worldSystemHandlersLoaded);
+  worldSystemHandlersLoading ??= import("./worldSystemHandlers.js").then((mod) => {
+    worldSystemHandlersLoaded = mod.worldSystemNodeHandlers as Readonly<Record<WorldSystemNodeKind, AnyNodeHandler>>;
+    return worldSystemHandlersLoaded;
+  });
+  return worldSystemHandlersLoading;
+}
+
+function worldSystemLazyHandler<K extends WorldSystemNodeKind>(kind: K): NodeHandler<{ readonly kind: K }> {
+  const compiledNodes = new WeakSet<object>();
+  const disposedNodes = new WeakSet<object>();
+  const real = (): AnyNodeHandler | undefined => worldSystemHandlersLoaded?.[kind];
+  return {
+    kind: kind as { readonly kind: K }["kind"],
+    owner: "prd10",
+    compile(node, ctx, out) {
+      disposedNodes.delete(node as object);
+      const loaded = real();
+      if (loaded) {
+        compiledNodes.add(node as object);
+        return loaded.compile(node, ctx, out);
+      }
+      return ensureWorldSystemHandlers().then((handlers) => {
+        if (disposedNodes.has(node as object)) return;
+        compiledNodes.add(node as object);
+        return handlers[kind].compile(node, ctx, out);
+      });
+    },
+    update(node, handle, ctx, out, time) {
+      if (compiledNodes.has(node as object)) real()?.update?.(node, handle, ctx, out, time);
+    },
+    dispose(node) {
+      disposedNodes.add(node as object);
+      if (compiledNodes.delete(node as object)) real()?.dispose?.(node);
+    }
+  };
+}
+
+/**
+ * Runtime-updated world fields and weather volumes (`world.paintSurface`, `world.groundTrail`, `effects.tireTrails`,
+ * `effects.tornado`, `weather.rain`). Their handlers live in the lazily loaded `worldFieldHandlers.ts` chunk.
+ */
+export const WORLD_FIELD_NODE_KINDS = ["paintSurface", "groundTrail", "tireTrails", "volumetricTornado", "occludedRain"] as const;
+
+export type WorldFieldNodeKind = (typeof WORLD_FIELD_NODE_KINDS)[number];
+
+let worldFieldHandlersLoaded: Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>> | undefined;
+let worldFieldHandlersLoading: Promise<Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>>> | undefined;
+
+/** Load (once) the world-field handler chunk. */
+export function ensureWorldFieldHandlers(): Promise<Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>>> {
+  if (worldFieldHandlersLoaded) return Promise.resolve(worldFieldHandlersLoaded);
+  worldFieldHandlersLoading ??= import("./worldFieldHandlers.js").then((mod) => {
+    worldFieldHandlersLoaded = mod.worldFieldNodeHandlers as Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>>;
+    return worldFieldHandlersLoaded;
+  });
+  return worldFieldHandlersLoading;
+}
+
+function worldFieldLazyHandler<K extends WorldFieldNodeKind>(kind: K): NodeHandler<{ readonly kind: K }> {
+  const compiledNodes = new WeakSet<object>();
+  const disposedNodes = new WeakSet<object>();
+  const real = (): AnyNodeHandler | undefined => worldFieldHandlersLoaded?.[kind];
+  return {
+    kind: kind as { readonly kind: K }["kind"],
+    owner: "prd10",
+    compile(node, ctx, out) {
+      disposedNodes.delete(node as object);
+      const loaded = real();
+      if (loaded) {
+        compiledNodes.add(node as object);
+        return loaded.compile(node, ctx, out);
+      }
+      return ensureWorldFieldHandlers().then((handlers) => {
+        if (disposedNodes.has(node as object)) return;
+        compiledNodes.add(node as object);
+        return handlers[kind].compile(node, ctx, out);
+      });
+    },
+    update(node, handle, ctx, out, time) {
+      if (compiledNodes.has(node as object)) real()?.update?.(node, handle, ctx, out, time);
+    },
+    dispose(node) {
+      disposedNodes.add(node as object);
+      if (compiledNodes.delete(node as object)) real()?.dispose?.(node);
     }
   };
 }
@@ -176,7 +291,17 @@ export const nodeHandlers: NodeKindHandlers = {
   snowCover: v64LazyHandler("snowCover"),
   aeolianSurface: v64LazyHandler("aeolianSurface"),
   "pcg-biome-graph": v64LazyHandler("pcg-biome-graph"),
-  pcg: v64LazyHandler("pcg")
+  pcg: v64LazyHandler("pcg"),
+  "world-clouds": worldCloudsNodeHandler,
+  "interactive-grass": worldSystemLazyHandler("interactive-grass"),
+  "living-tree": worldSystemLazyHandler("living-tree"),
+  "living-foliage-rustle": worldSystemLazyHandler("living-foliage-rustle"),
+  "aura-world-terrain-dem": worldSystemLazyHandler("aura-world-terrain-dem"),
+  paintSurface: worldFieldLazyHandler("paintSurface"),
+  groundTrail: worldFieldLazyHandler("groundTrail"),
+  tireTrails: worldFieldLazyHandler("tireTrails"),
+  volumetricTornado: worldFieldLazyHandler("volumetricTornado"),
+  occludedRain: worldFieldLazyHandler("occludedRain")
 };
 
 /** True when `kind` is a declared node kind (a key of the C-36 AuraNodeKindMap). */

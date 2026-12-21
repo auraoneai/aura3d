@@ -1,7 +1,7 @@
 /**
- * Cloud-deck description (`worldClouds`, generator-only: no renderer draws it yet) and Hillaire physical sky
- * (`skyHillaire`) node builders following Aura3D's `nodes/sky.ts` and `world/*`
- * builder conventions.
+ * Volumetric cloud layer (`worldClouds`, root `world.clouds`) and Hillaire physical sky (`skyHillaire`, root
+ * `sky.hillaire`) node builders following Aura3D's `nodes/sky.ts` and `world/*` builder conventions. Both decks are
+ * drawn by the prd07 sky pass on WebGL2 and WebGPU (`@aura3d/rendering` `atmosphere/SkyClouds.ts`).
  *
  * Pure, side-effect-free builders (0 B startup impact when unused).
  */
@@ -29,11 +29,15 @@ export interface WorldCloudsOptions extends AuraWorldNodeBase {
   readonly thickness?: number;
   /** Wind velocity in m/s [x, y, z]. */
   readonly wind?: AuraVec3;
-  /** Enable analytical Beer ground cloud shadows (zero extra shadow-map pass). */
+  /**
+   * Darken opaque scene geometry under the deck (default true): an after-opaque pass marches the same density field
+   * along the sun direction from each pixel's depth-reconstructed position (no shadow map). Needs the scene-depth
+   * copy; without it the frame reports `cloudShadows: "depth-unavailable"` in `diagnostics().atmosphere.clouds`.
+   */
   readonly cloudShadows?: boolean;
-  /** Enable volumetric crepuscular light shafts (sunbeams). */
+  /** Crepuscular light shafts (default true): sunbeams through cloud gaps, integrated in the cloud raymarch toward the sun. */
   readonly lightShafts?: boolean;
-  /** Enable distance-exponential aerial haze blending over distant clouds. */
+  /** Distance haze over far clouds toward the horizon colour (default true). */
   readonly aerialHaze?: boolean;
   /** Extinction density multiplier (defaults to style preset). */
   readonly density?: number;
@@ -43,7 +47,11 @@ export interface WorldCloudsOptions extends AuraWorldNodeBase {
   readonly shadowStrength?: number;
   /** Optional cloud tint colour (any valid Aura3D CSS/hex colour). */
   readonly color?: AuraColor;
-  /** Quality hint for raymarch step count. */
+  /**
+   * Raymarch budget (default "high"), capped by the renderer's live quality tier: low = quarter resolution, 24
+   * view steps / 3 light steps; medium = half, 32/4; high = half, 44/6; ultra = half, 64/6. The reduced-resolution
+   * result is bilinearly upsampled over the sky.
+   */
   readonly quality?: AuraWorldQualityTier;
 }
 
@@ -97,15 +105,25 @@ export interface SkyHillaireOptions {
   /** Enable twilight/night procedural starfield (true/false or typed count/brightness). */
   readonly stars?: boolean | SkyHillaireStarsOptions;
   /**
-   * Cloud-deck description stored on the sky node. Not drawn yet: the sky handler ignores it with an
-   * `option-ignored` warning, so no volumetric clouds render.
+   * Raymarched volumetric cloud layer drawn with this sky (`true` = cumulus defaults, or `world.clouds` options),
+   * lit by this sky's sun and atmosphere and moved by `wind`; it also appears in the sky's environment capture.
+   * A `world.clouds(...)` node in the same scene replaces it.
    */
   readonly volumetricClouds?: boolean | WorldCloudsOptions;
-  /** Scene-linear exposure calibration multiplier (defaults to preset). */
+  /**
+   * Scene-linear exposure of the atmosphere radiance before the output tone curve (defaults to the preset: earth
+   * 0.35, mars 0.4, titan 0.45, golden-hour 0.4, dusk 0.55). The preset values put the default sky in the same range
+   * as `sky.gradient` under the default ACES/AgX output, so no exposure tuning is needed.
+   */
   readonly exposure?: number;
   /** Observer altitude above planet surface in km (0.001..2000; supports orbital view). */
   readonly cameraAltitudeKm?: number;
-  /** Enable height-exponential aerial perspective inscatter for distant geometry. */
+  /**
+   * Apply Hillaire aerial perspective to opaque scene geometry: each pixel's colour is attenuated by the
+   * atmosphere's transmittance over its view distance and the in-scattered sky light is added, so distant terrain
+   * hazes toward the sky colour. Off unless set to `true`. Needs the scene-depth copy (HDR/post frames); otherwise
+   * `diagnostics().atmosphere.aerialPerspective` reports `"depth-unavailable"`.
+   */
   readonly aerialPerspective?: boolean;
   /** Optional ground albedo tint colour. */
   readonly groundAlbedo?: AuraColor;
@@ -197,11 +215,11 @@ interface HillairePresetDefaults {
 }
 
 const HILLAIRE_PRESET_DEFAULTS: Readonly<Record<HillaireSkyPreset, HillairePresetDefaults>> = {
-  earth: { planet: "earth", sunElevationDeg: 38, sunAzimuthDeg: 30, turbidity: 1.0, ozone: 1.0, exposure: 0.14, stars: false },
-  mars: { planet: "mars", sunElevationDeg: 26, sunAzimuthDeg: 40, turbidity: 1.0, ozone: 0.0, exposure: 0.16, stars: false },
-  titan: { planet: "titan", sunElevationDeg: 32, sunAzimuthDeg: 20, turbidity: 1.0, ozone: 1.0, exposure: 0.18, stars: false },
-  dusk: { planet: "earth", sunElevationDeg: -1.5, sunAzimuthDeg: 15, turbidity: 1.4, ozone: 1.35, exposure: 0.22, stars: true },
-  "golden-hour": { planet: "earth", sunElevationDeg: 7.0, sunAzimuthDeg: 25, turbidity: 1.5, ozone: 1.15, exposure: 0.16, stars: false }
+  earth: { planet: "earth", sunElevationDeg: 38, sunAzimuthDeg: 30, turbidity: 1.0, ozone: 1.0, exposure: 0.35, stars: false },
+  mars: { planet: "mars", sunElevationDeg: 26, sunAzimuthDeg: 40, turbidity: 1.0, ozone: 0.0, exposure: 0.4, stars: false },
+  titan: { planet: "titan", sunElevationDeg: 32, sunAzimuthDeg: 20, turbidity: 1.0, ozone: 1.0, exposure: 0.45, stars: false },
+  dusk: { planet: "earth", sunElevationDeg: -1.5, sunAzimuthDeg: 15, turbidity: 1.4, ozone: 1.35, exposure: 0.55, stars: true },
+  "golden-hour": { planet: "earth", sunElevationDeg: 7.0, sunAzimuthDeg: 25, turbidity: 1.5, ozone: 1.15, exposure: 0.4, stars: false }
 };
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
@@ -259,8 +277,10 @@ export class AuraWorldCloudsBuilder extends AuraWorldNodeBuilder<AuraWorldClouds
 }
 
 /**
- * Volumetric cloud-deck description (`worldClouds`, root `world.clouds`). Generator-only: it returns a `.spec`
- * that no renderer draws yet, and `scene().add(...)` rejects it with `unknown-node-kind`.
+ * Volumetric cloud layer node (`worldClouds`, root `world.clouds`): `scene().add(world.clouds({...}))` draws a
+ * raymarched Perlin-Worley deck over the sky on WebGL2 and WebGPU, lit by the scene's sky (or a neutral daylight
+ * sun without one), animated by `wind`, with ground cloud shadows and light shafts. One deck per scene; it replaces
+ * a `sky.hillaire({ volumetricClouds })` deck. `diagnostics().atmosphere.clouds` reports the pass.
  *
  * @example
  * worldClouds({ style: "cumulus", coverage: 0.55, altitude: 1400, cloudShadows: true, lightShafts: true })
@@ -340,7 +360,7 @@ export function skyHillaire(options: SkyHillaireOptions = {}): AuraNodeBuilder<A
     ozone,
     exposure,
     cameraAltitudeKm,
-    aerialPerspective: options.aerialPerspective ?? true,
+    aerialPerspective: options.aerialPerspective === true,
     ...(groundAlbedo !== undefined ? { groundAlbedo } : {}),
     stars: {
       enabled: starsEnabled,

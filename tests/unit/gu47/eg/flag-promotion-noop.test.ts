@@ -80,7 +80,8 @@ describe("GU47 E-G promotion prep: A3D_QR_VFX_FOG", () => {
 
 describe("GU47 E-G promotion prep: A3D_QR_WORLD_WATER alone", () => {
   it("the water-only contributor is active under the sub-flag and emits nothing without water", () => {
-    const flags = on("world.water");
+    // A3D_QR_WORLD is default-on (2026-12-21); the water-only path is the lane-off case.
+    const flags = on("-world", "world.water");
     expect(flags.on("A3D_QR_WORLD")).toBe(false);
     expect(frameContributors(flags)).toContain(WATER_ONLY_CONTRIBUTOR);
     expect(frameContributors(flags).some((c) => c.id === "prd10.world")).toBe(false);

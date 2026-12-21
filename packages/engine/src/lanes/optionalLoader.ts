@@ -68,7 +68,7 @@ function scanSceneForOptionalLanes(
       }
       continue;
     }
-    if (kind === "effect" || kind === "sky" || kind === "fog" || kind === "weather" || kind === "particles" || kind === "decal") {
+    if (kind === "effect" || kind === "sky" || kind === "world-clouds" || kind === "fog" || kind === "weather" || kind === "particles" || kind === "decal") {
       needed.vfx = true;
       continue;
     }
@@ -76,6 +76,13 @@ function scanSceneForOptionalLanes(
       needed.looks = true;
       needed.materials = true;
       needed.vfx = true;
+      continue;
+    }
+    if (kind === "scatter") {
+      // Lowered at flatten time to instances.model nodes (lanes/prd10 installs the lowering).
+      needed.world = true;
+      needed.models = true;
+      needed.instances = true;
       continue;
     }
     if (
@@ -135,6 +142,19 @@ export async function ensureOptionalLanesForScene(nodes: readonly AuraSceneNode[
   }
   if (tasks.length > 0) {
     await Promise.all(tasks);
+    flushLateAppExtensions();
+  }
+}
+
+/**
+ * Load the prd07 effects lane for an app that uses `app.effects` at runtime without authoring an effect,
+ * sky, fog or weather node (so the scene scan never requests it). Late extensions then replace the
+ * `app.effects` stub with the pooled API.
+ */
+export async function ensureEffectsLane(): Promise<void> {
+  const p7 = loadLaneOnce("prd07", () => import("./prd07.js"));
+  if (p7) {
+    await p7;
     flushLateAppExtensions();
   }
 }

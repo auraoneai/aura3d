@@ -368,13 +368,32 @@ const DEFAULT_GLSL_VERTEX = `void main() {
   gl_Position = u_modelViewProjection * vec4(position, 1.0);
 }`;
 
-/** `receiveShadow: true` adds `#include <a3d_shadow>` after any `#version` line unless the author already included it. */
-function withShadowInclude(spec: AuraCustomMaterialSpec): string {
-  const source = spec.glsl.fragment;
-  if (spec.receiveShadow !== true || /#include\s*<a3d_shadow>/.test(source)) return source;
+/** Adds `#include <name>` after any `#version` line unless the stage already includes it. */
+function withLeadingInclude(source: string, name: string): string {
+  if (new RegExp(`#include\\s*<${name}>`).test(source)) return source;
   const version = source.match(/^\s*#version[^\n]*\n?/);
   const head = version ? version[0] : "";
-  return `${head}#include <a3d_shadow>\n${source.slice(head.length)}`;
+  return `${head}#include <${name}>\n${source.slice(head.length)}`;
+}
+
+/**
+ * `receiveShadow: true` adds `#include <a3d_shadow>` and `sceneDepth: true` adds `#include <a3d_scene_depth>` after any
+ * `#version` line unless the author already included them.
+ */
+function withShadowInclude(spec: AuraCustomMaterialSpec): string {
+  let source = spec.glsl.fragment;
+  if (spec.receiveShadow === true) source = withLeadingInclude(source, "a3d_shadow");
+  if (spec.sceneDepth === true) source = withLeadingInclude(source, "a3d_scene_depth");
+  return source;
+}
+
+/** `sceneDepth: true`: the WGSL fragment stage gets `#include <a3d_scene_depth>` (the WGSL half of the chunk). */
+function withWgslSceneDepthInclude(spec: AuraCustomMaterialSpec, source: string | undefined): string | undefined {
+  if (spec.sceneDepth !== true || source === undefined || /#include\s*<a3d_scene_depth>/.test(source)) return source;
+  const marker = source.indexOf(WGSL_MARKER);
+  return marker >= 0
+    ? `${source.slice(0, marker + WGSL_MARKER.length)}\n#include <a3d_scene_depth>\n${source.slice(marker + WGSL_MARKER.length)}`
+    : `#include <a3d_scene_depth>\n${source}`;
 }
 
 /** Splits `#version` off the authored stage so the prelude lands legally after it. */
@@ -659,6 +678,7 @@ export function customMaterialCacheKey(spec: AuraCustomMaterialSpec): string {
     patch: spec.patch ?? {},
     ...(spec.wgslPatch ? { wgslPatch: spec.wgslPatch } : {}),
     receiveShadow: spec.receiveShadow === true,
+    ...(spec.sceneDepth === true ? { sceneDepth: true } : {}),
     state: customRenderState(spec),
     fog: spec.fog === true
   });
@@ -934,7 +954,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
         ? {
           wgsl: raw ? { raw: true, ...(spec.rawTransforms ? { rawTransforms: Object.freeze([...spec.rawTransforms]) } : {}), vertex: spec.wgsl.vertex!, fragment: spec.wgsl.fragment! } : {
             vertex: wgslStage(spec.wgsl.vertex, DEFAULT_WGSL_VERTEX, spec.wgslPatch),
-            fragment: (visibility ? visibility.wgsl + "\n" : "") + wgslStage(spec.wgsl.fragment, "", spec.wgslPatch),
+            fragment: (visibility ? visibility.wgsl + "\n" : "") + wgslStage(withWgslSceneDepthInclude(spec, spec.wgsl.fragment), "", spec.wgslPatch),
             ...(graphStorage ? { storageBindings: graphStorage.forwardLayouts } : {})
           }
         }

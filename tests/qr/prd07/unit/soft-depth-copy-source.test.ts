@@ -72,9 +72,10 @@ describe("#868 scene-depth copy source", () => {
     expect(sceneDepthCopyTexture(disposed)).toBeNull();
   });
 
-  it("particle batch draw binds only real Textures when the copy target is published", () => {
+  it("particle batch draw binds only real Textures when the copy target is published", async () => {
     const s = scene().add(effects.particles({ name: "smoke", materialMode: "soft-alpha" as never, particleCount: 64 }));
     const app = createAuraApp(null, { autoStart: false, scene: s, qualityRebuild: { flags: ["vfx"] } });
+    await app.ready(); // the public app boots its core (and the prd07 lane) asynchronously
     const system = prd07SystemFor(app)!;
     const device = new MockRenderDevice();
     const pass = new ParticleBatchPass(device);

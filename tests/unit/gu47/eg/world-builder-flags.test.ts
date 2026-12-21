@@ -22,18 +22,23 @@ afterEach(() => {
 });
 
 describe("GU47 E-G builder-time world flags", () => {
-  it("without a declaration the builder sees the flags.state defaults (WORLD is dev → off)", () => {
-    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(false);
-    expect(worldBuilderSubflagOn("A3D_QR_WORLD_TERRAIN")).toBe(false);
+  it("without a declaration the builder sees the flags.state defaults (WORLD is default-on since 2026-12-21)", () => {
+    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(true);
+    expect(worldBuilderSubflagOn("A3D_QR_WORLD_TERRAIN")).toBe(true);
+    expect(worldBuilderSubflagOn("A3D_QR_WORLD_BIOME")).toBe(true);
   });
 
   it("world.useAppFlags(qualityRebuild) turns the builder read on, null clears it", () => {
     expect(world.useAppFlags).toBe(setWorldBuilderFlags);
+    world.useAppFlags({ flags: ["-world"] });
+    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(false);
     world.useAppFlags({ flags: ["world"] });
     expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(true);
     expect(worldBuilderSubflagOn("A3D_QR_WORLD_WATER")).toBe(true);
-    world.useAppFlags(null);
+    world.useAppFlags({ flags: ["-world"] });
     expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(false);
+    world.useAppFlags(null);
+    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(true);
   });
 
   it("an app's resolved QrFlags object is used verbatim", () => {
@@ -45,10 +50,10 @@ describe("GU47 E-G builder-time world flags", () => {
   });
 
   it("the URL list applies like createAuraApp, and allowUrlFlags:false ignores it", () => {
-    vi.stubGlobal("location", { href: "http://localhost/?a3d-qr=world" });
-    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(true);
-    setWorldBuilderFlags({ allowUrlFlags: false });
+    vi.stubGlobal("location", { href: "http://localhost/?a3d-qr=-world" });
     expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(false);
+    setWorldBuilderFlags({ allowUrlFlags: false });
+    expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(true);
     // URL beats the declared options (resolveQrFlags precedence, #1232).
     vi.stubGlobal("location", { href: "http://localhost/?a3d-qr=-world" });
     setWorldBuilderFlags({ flags: ["world"] });
@@ -74,8 +79,9 @@ describe("GU47 E-G builder-time world flags", () => {
     expect((upgraded.nodes[0] as { kind?: string }).kind).toBe("water");
   });
 
-  it("with the promoted water sub-flag, water.surface upgrades by default without the WORLD lane", () => {
+  it("with the promoted water sub-flag, water.surface upgrades without the WORLD lane", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    world.useAppFlags({ flags: ["-world", "world.water"] });
     expect(worldBuilderFlagOn("A3D_QR_WORLD")).toBe(false);
     expect(worldBuilderSubflagOn("A3D_QR_WORLD_WATER")).toBe(true);
     expect((water.surface({ preset: "calm" }).nodes[0] as { kind?: string }).kind).toBe("water");

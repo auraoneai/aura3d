@@ -31,7 +31,8 @@ const RESERVED_UNIFORM_NAMES = new Set([
   "uTime", "u_time", "uResolution", "u_resolution", "cameraPosition", "u_cameraPosition",
   "modelMatrix", "u_modelMatrix", "viewMatrix", "u_viewMatrix", "projectionMatrix", "u_projectionMatrix",
   "modelViewMatrix", "modelViewProjectionMatrix", "u_modelViewProjection", "normalMatrix", "u_normalMatrix",
-  "position", "normal", "uv", "gl_Position", "gl_FragCoord", "gl_FragColor"
+  "position", "normal", "uv", "gl_Position", "gl_FragCoord", "gl_FragColor",
+  "u_a3dSceneDepth", "u_a3dSceneDepthInfo", "u_a3dSceneDepthSize"
 ]);
 
 const CUSTOM_UNIFORM_TYPES = [
@@ -76,7 +77,7 @@ function graphSpecFingerprint(spec: AuraCustomMaterialSpec): string {
     depthStages: spec.depthStages, skinningStages: spec.skinningStages, raw: spec.rawAttributes,
     lightVisibility: spec.lightVisibility, shadowDepth: spec.shadowDepth, shadowDistance: spec.shadowDistance,
     defines: spec.defines, precision: spec.precision, patch: spec.patch, wgslPatch: spec.wgslPatch, uniforms, aliases: spec.uniformAliases,
-    fog: spec.fog, receiveShadow: spec.receiveShadow, castShadow: spec.castShadow,
+    fog: spec.fog, receiveShadow: spec.receiveShadow, castShadow: spec.castShadow, sceneDepth: spec.sceneDepth,
     storageLayouts: storage ? [storage.forwardLayouts, storage.depthLayouts] : undefined });
 }
 
@@ -135,6 +136,8 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
     if (wgsl.vertex === undefined && wgsl.fragment === undefined) invalidSpec(owner, "spec.wgsl must contain at least one stage");
   }
   if (spec.lightVisibility !== undefined && typeof spec.lightVisibility !== "boolean") invalidSpec(owner, "lightVisibility must be boolean");
+  if (spec.sceneDepth !== undefined && typeof spec.sceneDepth !== "boolean") invalidSpec(owner, "sceneDepth must be boolean");
+  if (spec.sceneDepth === true && spec.rawAttributes) invalidSpec(owner, "sceneDepth needs the adapter prelude; raw stages must declare u_a3dSceneDepth themselves");
   if (spec.lightVisibility && (spec.rawAttributes || spec.receiveShadow || spec.fog || spec.graphDepth ||
       !isRecord(wgsl) || typeof wgsl.fragment !== "string" ||
       ![glsl.fragment, wgsl.fragment].every(stage => /\ba3dLightVisibility\s*\(/.test(stage)) ||

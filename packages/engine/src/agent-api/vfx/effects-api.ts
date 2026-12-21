@@ -12,6 +12,7 @@ import { ownedRootRenderSourceOverlay } from "../RootRuntimeSupport";
 import { attachAppVfxBridge, bindOwnedVfxBridge, detachOwnedVfxBridge, ownedVfxBridgeOverlay, type Prd07MountAuthority } from "./bridge";
 import { parseAuraColorSrgb } from "../color.js";
 import { leaveDirectPath } from "../app/renderPath.js";
+import { mountedAuraApp } from "../app/mountedApp.js";
 
 // Capture the engine implementations before an app can shadow public methods
 // on the diagnostics-visible ProductionEffectSystem instance.
@@ -820,8 +821,10 @@ export function registerPrd07System(app: AuraApp, create: () => ProductionEffect
   return system;
 }
 
+/** The app's effect system, or null when the prd07 lane is not installed for it. Accepts the public
+ *  `createAuraApp` facade once it has booted (`await app.ready()`), resolving it to its core app. */
 export function prd07SystemFor(app: AuraApp): ProductionEffectSystem | null {
-  return systems.get(app) ?? null;
+  return systems.get(app) ?? systems.get(mountedAuraApp(app)) ?? null;
 }
 
 /** Called once by the owning app after its extensions are installed. */

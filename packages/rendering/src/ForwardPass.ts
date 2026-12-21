@@ -1,6 +1,7 @@
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
 import { capturedTransmissionTarget } from "./forward/transmissionTargetStore";
+import { applySceneDepthUniforms, drawsAfterSceneDepthCopy } from "./forward/sceneDepthBinding";
 import { OUTPUT_HOOK_FEATURE } from "./ShaderTemplateHooks";
 import { applyLineNodes } from "./forward/LineNodes";
 import { ALPHA_HASH, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED } from "./program/alphaHash";
@@ -3174,6 +3175,9 @@ export class ForwardPass extends BaseRenderPass {
           (this.options.projectionClipRange ?? linearize?.depth?.clipRange) === "zero-to-one" ? 1 : 0,
           depth?.precision === "full" ? 1 : depth?.precision === "reduced" ? -1 : 0]);
       }
+      // `a3d_scene_depth` (`material.custom({ sceneDepth: true })`): the opaque depth snapshot for transparent-phase draws.
+      applySceneDepthUniforms(device, shader, uniforms, this.options.frameContext, drawsAfterSceneDepthCopy(baseMaterial.renderState),
+        (this.options.projectionClipRange ?? linearize?.depth?.clipRange) === "zero-to-one");
       if (baseMaterial.graphLightingModel === "metallic-roughness") {
         if (shader.reflection.uniforms.has("u_dfgLut")) uniforms.set("u_dfgLut", dfgLutBinding());
         if (shader.reflection.uniforms.has("u_graphBackdrop")) {

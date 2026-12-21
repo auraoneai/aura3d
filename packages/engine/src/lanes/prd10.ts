@@ -13,6 +13,8 @@ import { registerWorldNodeHandlers } from "../agent-api/compiler/world.js";
 import { AuraSceneBuilder } from "../agent-api/nodes/scene.js";
 import { primitives } from "../agent-api/nodes/primitives.js";
 import { registerWorldPhase6 } from "../agent-api/world/register.js";
+import { setScatterLowering } from "../agent-api/sceneMath.lookLowering.js";
+import { lowerScatterNode } from "../agent-api/world/scatterLowering.js";
 import { registerPrd10WindFeatures, registerPrd10FoliageLobe, registerPrd10UnderwaterFeatures, registerPrd10Chunks } from "@aura3d/rendering/world";
 import { withStockDepthRegistration } from "@aura3d/rendering/contracts";
 // 10-CHUNKS: explicit call — the lanes barrel's side-effect registration is
@@ -45,6 +47,8 @@ registerPrd10Chunks();
 registerWorldFramePasses();
 registerWorldDiagnosticsSection();
 registerWorldNodeHandlers();
+// Scatter nodes (world.scatter, kits, world.place*) draw as instances.model nodes spliced in at flatten time.
+setScatterLowering(lowerScatterNode);
 // T6.x — C-34 lint rules + C-09 env sources (biome @300, timeOfDay @250).
 registerWorldPhase6();
 // T3.3/T3.4: Path G program-cache features (wind deform + foliage lobe) —

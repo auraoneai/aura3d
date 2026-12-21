@@ -11,8 +11,9 @@ function step(app: ReturnType<typeof createAuraApp>, seconds: number) {
 
 describe("preset one-shots die with their own life", () => {
   for (const kind of ["spark", "aura-burst", "ring", "dust", "impact-flash"] as const) {
-    it(`${kind}: spawn() and burst() leave no live particles after the preset life`, () => {
+    it(`${kind}: spawn() and burst() leave no live particles after the preset life`, async () => {
       const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+      await app.ready(); // the public app boots its core and lanes asynchronously
       const system = prd07SystemFor(app)!;
       app.effects!.spawn(kind, [0, 1, 0], { color: "#ffd76a" });
       app.effects!.burst(kind, [1, 1, 0], { count: 24 });
@@ -24,8 +25,9 @@ describe("preset one-shots die with their own life", () => {
     });
   }
 
-  it("an authored spec object is still a looping effect the caller stops", () => {
+  it("an authored spec object is still a looping effect the caller stops", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const handle = app.effects!.spawn({ name: "spark", layers: [] } as never, [0, 1, 0], {});
     step(app, 4);

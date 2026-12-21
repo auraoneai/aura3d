@@ -28,6 +28,7 @@ import { A3D_MAX_FOG_VOLUMES } from "./FogVolumes";
 import { starVisibilityAtSunElevation } from "./StarField";
 import { SKY_BAND_CAPACITY, SKY_GRADIENT_GLOW_CAPACITY, SKY_GRADIENT_MID_CAPACITY, type StylizedGradientFrame } from "./GradientSky";
 import { registerProbeSkyPassFactory } from "../program/StockRegistries";
+import { resolveSkyClouds, skyCloudsRendererFor, type SkyCloudsState, type WorldCloudsSourceRecord } from "./SkyClouds";
 
 /** P4-T7 — packed §8.4 fog state the sky fragment consumes when SKY_FOG=1. */
 export interface SkyFogState {
@@ -63,6 +64,8 @@ export class SkyBackgroundPass {
   private readonly programs = new Map<string, RenderShaderProgram>();
   private programGeneration: number | undefined;
   private fullscreen: Geometry | null = null;
+  private worldClouds: WorldCloudsSourceRecord | null = null;
+  private cameraPosition: readonly [number, number, number] = [0, 2, 0];
 
   constructor(private readonly device: RenderDevice) {}
 
@@ -70,6 +73,20 @@ export class SkyBackgroundPass {
     this.spec = spec;
     this.time = time;
     this.frame = skyFrame(spec);
+  }
+
+  /**
+   * The frame's `world.clouds` node (null: none) and main-view camera. Environment capture draws the same cloud
+   * layer as the main view: this node's deck, else the sky's coupled `sky.hillaire({ volumetricClouds })`.
+   */
+  setCloudContext(node: WorldCloudsSourceRecord | null, cameraPosition?: readonly [number, number, number]): void {
+    this.worldClouds = node;
+    if (cameraPosition) this.cameraPosition = [cameraPosition[0], cameraPosition[1], cameraPosition[2]];
+  }
+
+  /** The cloud layer this sky draws (main view and environment capture), or null. */
+  get clouds(): SkyCloudsState | null {
+    return resolveSkyClouds(this.spec as Readonly<Record<string, unknown>> | null, this.frame, this.worldClouds);
   }
 
   /** P4-T7 — affectsBackground fog, null clears (plain sky program variant). */
@@ -104,6 +121,11 @@ export class SkyBackgroundPass {
     this.device.setRenderTarget(target);
     try {
       this.drawSky(viewProjection);
+      const clouds = this.clouds;
+      if (clouds) {
+        skyCloudsRendererFor(this.device).drawCloudsDirect(clouds.frame, invert(viewProjection), this.cameraPosition, this.time,
+          skyClip(this.device));
+      }
     } finally {
       this.device.setRenderTarget(prev);
     }
@@ -400,6 +422,10 @@ export function skyDrawPassFor(device: RenderDevice): SkyDrawPass {
 }
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+function skyClip(device: RenderDevice): number {
+  return skyClipZ(device.getDepthConvention?.());
+}
 
 function invert(m: Float32Array): Float32Array {
   if (!m || m.length < 16) return IDENTITY;

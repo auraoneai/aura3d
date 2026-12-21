@@ -66,6 +66,29 @@ export interface DeformationResetReport {
   readonly categoriesReset: readonly DeformationResetCategory[];
 }
 
+/** The parts of a mounted `AuraApp` that `PersistentWorldController.attach` drives. */
+export interface PersistentWorldApp {
+  readonly nodes: {
+    all(): readonly PersistentWorldNodeHandle[];
+    get(id: string): PersistentWorldNodeHandle | undefined;
+  };
+  readonly camera?: {
+    setPose(pose: { readonly position?: AuraVec3; readonly target?: AuraVec3; readonly fov?: number }, options?: { readonly cut?: boolean }): void;
+  };
+}
+
+/** The runtime node handle members `attach` uses. */
+export interface PersistentWorldNodeHandle {
+  readonly id: string;
+  readonly tags: readonly string[];
+  readonly position: AuraVec3;
+  readonly rotation: AuraVec3;
+  readonly scale: number | AuraVec3;
+  readonly visible: boolean;
+  setVisible(visible: boolean): unknown;
+  setTransform(transform: { readonly position?: AuraVec3; readonly rotation?: AuraVec3; readonly scale?: number | AuraVec3 }): unknown;
+}
+
 export type WorldLayerChangeListener = (enabledLayers: readonly string[], spec: AuraWorldLayerSpec) => void;
 export type WorldTakeActivatedListener = (take: AuraCameraTakeSpec) => void;
 
@@ -349,6 +372,55 @@ export class PersistentWorldController {
     onSubstep?: (substepDt: number, substepIndex: number, alpha: number) => void
   ): BulletTimeStepResult {
     return this.bulletTime.step(rawDt, onSubstep);
+  }
+
+  /**
+   * Bind this controller to a mounted app so its commands act on the scene:
+   * - layers: every runtime node tagged `layer:<name>` is shown while `<name>` is enabled and hidden otherwise
+   *   (applied now and on every `layers`, `activateTake` and `restore`);
+   * - takes: `activateTake` moves the app camera to the take's shot (`position`, `target`, `fov`) with a cut;
+   * - snapshots: `snapshot` / `restore` also capture and restore every runtime node's transform and visibility.
+   * Returns a function that detaches the app again.
+   */
+  attach(app: PersistentWorldApp): () => void {
+    const applyLayers = (): void => {
+      for (const handle of app.nodes.all()) {
+        const layerTags = handle.tags.filter((tag) => tag.startsWith("layer:"));
+        if (layerTags.length === 0) continue;
+        const shown = layerTags.some((tag) => this.enabledLayers.has(tag.slice(6)));
+        if (handle.visible !== shown) handle.setVisible(shown);
+      }
+    };
+    const offLayers = this.onLayerChange(applyLayers);
+    const offTakes = this.onTakeActivated((take) => {
+      if (typeof take.shot === "string" || !app.camera) return;
+      const { position, target, fov } = take.shot;
+      app.camera.setPose({ ...(position ? { position } : {}), ...(target ? { target } : {}), ...(fov !== undefined ? { fov } : {}) }, { cut: true });
+    });
+    const offState = this.registerStateProvider("aura.runtimeNodes", {
+      capture: () => app.nodes.all().map((handle) => ({
+        id: handle.id,
+        position: [...handle.position],
+        rotation: [...handle.rotation],
+        scale: Array.isArray(handle.scale) ? [...handle.scale] : handle.scale,
+        visible: handle.visible
+      })),
+      restore: (data) => {
+        for (const entry of data as readonly { id: string; position: AuraVec3; rotation: AuraVec3; scale: number | AuraVec3; visible: boolean }[]) {
+          const handle = app.nodes.get(entry.id);
+          if (!handle) continue;
+          handle.setTransform({ position: entry.position, rotation: entry.rotation, scale: entry.scale });
+          handle.setVisible(entry.visible);
+        }
+        applyLayers();
+      }
+    });
+    applyLayers();
+    return () => {
+      offLayers();
+      offTakes();
+      offState();
+    };
   }
 
   private emitLayerChange(spec: AuraWorldLayerSpec): void {

@@ -5,6 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import "@aura3d/engine";
+// The lean root entry loads the core lanes (and with them the C-36 compiler impl) on the first createAuraApp; this
+// test compiles without an app, so it installs them directly.
+import "../../../packages/engine/src/lanes/core";
 import { environments } from "@aura3d/engine";
 import { compileScene, updateCompiledScene } from "@aura3d/engine-runtime/contracts";
 import type { MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";

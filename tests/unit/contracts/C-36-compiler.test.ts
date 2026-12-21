@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-// Engine root import binds lane barrels (lanes/prd15.ts → compilerSlot.provide).
 import "@aura3d/engine";
+// The lean public `@aura3d/engine` entry defers lane registration to the first app mount (6.1 Phase A), so bind the
+// core lanes `createAuraApp` loads before compiling: PRD-15 compilerSlot.provide and the PRD-02 environment sources.
+import "../../../packages/engine/src/lanes/core";
 import { environments, sky } from "@aura3d/engine";
 import { DIAGNOSTIC_ONLY_FIELDS, compileScene, updateCompiledScene } from "@aura3d/engine-runtime/contracts";
 import type { MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";
@@ -54,8 +56,16 @@ describe("C-36 compiler", () => {
     expect(typeof scene.dispose).toBe("function");
   });
 
-  it("DIAGNOSTIC_ONLY_FIELDS is seeded with known-unconsumed fields", () => {
-    expect(Object.keys(DIAGNOSTIC_ONLY_FIELDS).length).toBeGreaterThanOrEqual(15);
+  it("DIAGNOSTIC_ONLY_FIELDS lists known-unconsumed fields with reasons", () => {
+    // Lanes delete their entries as they wire the field (PR 0a seeded 15+; e.g. material.unlit, model.lod and
+    // model.collider are consumed now), so the table only needs to be well-formed, not a minimum size.
+    const entries = Object.entries(DIAGNOSTIC_ONLY_FIELDS);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [field, row] of entries) {
+      expect(field).toMatch(/^[a-zA-Z]+(\.[A-Za-z0-9]+)+$/);
+      expect(row.reason.length).toBeGreaterThan(0);
+      expect(Number.isInteger(row.ownerPrd)).toBe(true);
+    }
   });
 
   it("flag off: contract stub returns source:null and no real compiled", async () => {
@@ -274,6 +284,43 @@ describe("C-36 compiler", () => {
 
       compiled.dispose();
       expect(disposeSecond).toHaveBeenCalledTimes(1);
+    } finally {
+      compiled?.dispose();
+      getFactory.mockRestore();
+    }
+  });
+
+  it("a biome sky capture with no authored sky renders the rig's own sky (world default-on, environments.outdoor)", async () => {
+    await import("../../../packages/engine/src/lanes/prd10");
+    const { worldEnvBuilders } = await import("../../../packages/engine/src/agent-api/nodes/environments.world");
+    const { describeBiome } = await import("../../../packages/engine/src/agent-api/world/biomes");
+    const { MockRenderDevice } = await import("../../../packages/rendering/src/RenderDevice");
+    const device = new MockRenderDevice();
+    const probeDraws: { options: unknown }[] = [];
+    const renderProbeFace = vi.fn((_s: unknown, _f: number, _t: unknown, _vp: unknown, options: unknown) => { probeDraws.push({ options }); });
+    const probe = { kind: "environment-probe", source: "capture", dispose: vi.fn() } as unknown as EnvironmentProbe;
+    const fromScene = vi.fn((request: EnvironmentCaptureRequest) => {
+      for (let face = 0; face < 6; face += 1) request.renderFace(face as 0 | 1 | 2 | 3 | 4 | 5, {} as never, new Float32Array(16));
+      return probe;
+    });
+    const factory: EnvironmentProbeFactory = { ...createEnvironmentProbeFactory(device), fromScene };
+    const getFactory = vi.spyOn(environmentProbeFactorySlot, "get").mockReturnValue(() => factory);
+    let compiled: Awaited<ReturnType<typeof compileScene>> | undefined;
+    try {
+      const snapshot = scene()
+        .add(worldEnvBuilders.outdoor({ biome: "golden-hour" } as never) as never)
+        .add(primitive("box", { name: "lit-box", size: 1 }))
+        .toJSON() as AuraSceneSnapshot;
+      compiled = await compileScene(snapshot, mountCtx(resolveQrFlags({ options: ["compiler", "lighting"] }), {
+        renderer: { device, renderProbeFace } as unknown as MountSceneCompileContext["renderer"]
+      }));
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(probeDraws).toHaveLength(6);
+      for (const draw of probeDraws) {
+        expect(draw.options).toMatchObject({ sky: describeBiome("golden-hour").sky, skyOnly: true });
+      }
+      // scope "environment" lights only: the capture is not painted over the scene background.
+      expect((compiled.source as { environmentProbeBackground?: boolean }).environmentProbeBackground).toBe(false);
     } finally {
       compiled?.dispose();
       getFactory.mockRestore();

@@ -11,12 +11,13 @@ import { createAtmosphereExtension } from "../../../../packages/engine/src/agent
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 
 describe("P1-T14 effect-system binding", () => {
-  it("creates one system per app (headless included)", () => {
+  it("creates one system per app (headless included)", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(effects.particles({ name: "fx", particleCount: 32 })),
       qualityRebuild: { flags: ["vfx"] }
     });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app);
     expect(system).toBeTruthy();
     expect(system!.emitterIds()).toContain("fx");
@@ -26,9 +27,10 @@ describe("P1-T14 effect-system binding", () => {
   // QR-07 GPU promote (run 38192268239): every vfx app on a canvas logged
   // VFX_APP_BINDING_AMBIGUOUS because the atmosphere extension re-attached
   // the system the effects extension had already bridged.
-  it("the atmosphere extension reuses the effects bridge (no spurious ambiguity)", () => {
+  it("the atmosphere extension reuses the effects bridge (no spurious ambiguity)", async () => {
     const flags = resolveQrFlags({ options: ["vfx", "vfx.sky"] });
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx", "vfx.sky"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const canvas = {} as HTMLCanvasElement;
     const effectsBridge = attachVfxBridge(canvas, system); // what createEffectsExtension does on a canvas
@@ -40,8 +42,9 @@ describe("P1-T14 effect-system binding", () => {
     app.dispose();
   });
 
-  it("a second bridge on the same canvas reports VFX_APP_BINDING_AMBIGUOUS", () => {
+  it("a second bridge on the same canvas reports VFX_APP_BINDING_AMBIGUOUS", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const canvas = {} as HTMLCanvasElement;
     const first = attachVfxBridge(canvas, system);
@@ -57,8 +60,9 @@ describe("P1-T14 effect-system binding", () => {
   // AuraClashArenaApp.ts, smart-city main.ts) and the vfx bridge share a canvas
   // in either order — no throw, no VFX_APP_BINDING_AMBIGUOUS, one merged view.
   for (const order of ["app-first", "vfx-first"] as const) {
-    it(`coexists with an app compatibility bridge (${order})`, () => {
+    it(`coexists with an app compatibility bridge (${order})`, async () => {
       const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+      await app.ready(); // the public app boots its core and lanes asynchronously
       const system = prd07SystemFor(app)!;
       const canvas = {} as HTMLCanvasElement;
       const onFrame = () => {};

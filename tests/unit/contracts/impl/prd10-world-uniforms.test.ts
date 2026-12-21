@@ -1,13 +1,17 @@
 /**
  * PRD-10 world shaders only declare uniforms the RenderDevice can upload.
  *
- * WebGL2 MultiDraw uploads JS numbers with uniform1f, 16-float arrays with
- * uniformMatrix4fv, longer multiples of 4 with uniform4fv, and 2/3/4-float
- * arrays as vec2/vec3/vec4 — nothing else (#491). An `int`/`bool` uniform,
- * a `float[N]`/`vec2[N]`/`vec3[N]` array, or a `vec4[2..4]` array silently never
- * arrives (or throws UNSUPPORTED_UNIFORM), which is how the Path S terrain lost
- * its layer count and morph ranges and the water its wave speeds.
- * Raw-GL test helpers (terrainGpuHeightReadback) are exempt.
+ * WebGL2 MultiDraw (WebGL2DrawCallBinder.uploadUniforms) picks the GL setter
+ * from the declared uniform type (GU47 phase 2, 90bbc7c2e7): `vec4[N]`
+ * uploads with uniform4fv, `vec3[N]` with uniform3fv, `float[N]` with
+ * uniform1fv and `mat4[N]` with uniformMatrix4fv, whatever N is (see
+ * tests/unit/gu47/eb/uniform-array-upload.test.ts and
+ * tests/unit/rendering/interactive-grass-ring-uniforms.test.ts). Before that,
+ * the setter came from the value length alone, so this lint also banned
+ * vec4[2..4] and non-vec4 arrays; that rule is gone with the length-only path.
+ * World shaders feed JS numbers to every uniform, so an `int`/`bool` uniform
+ * (lost its layer count / wave speeds on Path S terrain and water, #491) is
+ * still banned. Raw-GL test helpers (terrainGpuHeightReadback) are exempt.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -31,10 +35,9 @@ function problem(type: string, arraySize: string | undefined): string | null {
   if (type === "int" || type === "uint" || type === "bool" || /^[iub]vec\d$/.test(type)) return "integer/bool uniform";
   if (arraySize === undefined) return null;
   const n = ARRAY_CONSTANTS[arraySize] ?? Number(arraySize);
-  if (type === "mat4") return null;
-  if (type !== "vec4") return `${type}[] array`;
-  if (!Number.isFinite(n)) return `vec4[${arraySize}] with unknown size`;
-  return n >= 2 && n <= 4 ? `vec4[${n}] (uploads as ${n * 4} floats)` : null;
+  if (!Number.isFinite(n) || n < 1) return `${type}[${arraySize}] with unknown size`;
+  // Declared-type dispatch covers every float scalar/vector/matrix array.
+  return /^(?:float|vec[234]|mat[234])$/.test(type) ? null : `${type}[] array`;
 }
 
 describe("prd10 world shader uniforms are device-uploadable", () => {

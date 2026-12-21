@@ -76,17 +76,20 @@ describe("world builders mount through scene().add", () => {
     expect(tree.sourceNode.kind).toBe("procedural-tree");
   });
 
-  it("world.forest lowers to instanced bark and leaf draws per species covering every placed tree", async () => {
+  it("world.forest lowers to LOD cells of instanced bark and leaf draws per species covering every placed tree", async () => {
     const forest = world.forest({ id: "mount-forest", species: ["oak", "pine"], count: 40, seed: 11, bounds: { min: [-30, -30], max: [30, 30] } });
-    const parts = primitiveChildren(forest.toJSON());
+    const cells = forest.toJSON().children.filter((child): child is AuraGroupNode => child.kind === "group");
+    expect(cells.length).toBeGreaterThanOrEqual(1);
+    const parts = cells.flatMap(primitiveChildren);
     expect(parts.length).toBeGreaterThanOrEqual(2);
-    for (const part of parts) expect(part.name).toMatch(/^mount-forest-(oak|pine)-(bark|leaves)$/);
-    const barkInstances = parts.filter((part) => part.name!.endsWith("-bark")).reduce((sum, part) => sum + (part.instances?.length ?? 0), 0);
+    for (const part of parts) expect(part.name).toMatch(/^mount-forest-(oak|pine)-(bark|leaves|impostor)-(lod0|lod1|impostor)-c\d+_\d+$/);
+    const barkInstances = parts.filter((part) => /-bark-lod0-/.test(part.name!)).reduce((sum, part) => sum + (part.instances?.length ?? 0), 0);
     expect(barkInstances).toBe(forest.placement.count);
 
+    // Only the LOD level selected for each cell draws (see world-systems-impostor-lod.test.ts for the bands).
     const { items, degradations } = await compiledRenderItems([forest]);
     expect(degradations.filter((d) => /unknown to the compiler/.test(d.message))).toEqual([]);
-    expect(items.length).toBeGreaterThanOrEqual(parts.length);
+    expect(items.length).toBeGreaterThanOrEqual(2);
   });
 
   it("world.roadSpline lowers to road, guardrail and pier meshes with overridable materials", async () => {
@@ -105,40 +108,25 @@ describe("world builders mount through scene().add", () => {
   });
 });
 
-describe("generator-only world builders fail fast instead of being dropped", () => {
-  const generators: readonly [string, () => unknown][] = [
-    ["world.clouds", () => world.clouds()],
-    ["world.waterfall", () => world.waterfall()],
-    ["world.interactiveGrass", () => world.interactiveGrass({ count: 100 })],
-    ["world.city", () => world.city({ seed: 4, size: 80 })],
-    ["world.livingTree", () => world.livingTree()],
-    ["world.underwater", () => world.underwater()],
-    ["weather.rain", () => weather.rain()],
-    ["effects.tireTrails", () => effects.tireTrails()],
-    ["effects.tornado", () => effects.tornado()],
-    ["world.snapshot", () => world.snapshot("before-storm")]
-  ];
+describe("generator-only builders fail fast instead of being dropped", () => {
+  // Only the world director commands remain generator-only; every visual builder is an addable scene node.
+  it("world.snapshot is rejected by scene().add and group() with a message naming the builder", () => {
+    const builder = world.snapshot("before-storm");
+    expect(() => scene().add(builder as never)).toThrow(/scene\(\)\.add: world\.snapshot\(/);
+    expect(() => scene({ children: [builder as never] })).toThrow(/not a scene node/);
+    expect(() => group("holder", [builder as never])).toThrow(/group\(name, children\)/);
+  });
 
-  for (const [api, build] of generators) {
-    it(`${api} is rejected by scene().add and group() with a message naming the builder`, () => {
-      const builder = build();
-      expect(() => scene().add(builder as never)).toThrow(new RegExp(`scene\\(\\)\\.add: ${api.replace(".", "\\.")}\\(`));
-      expect(() => scene({ children: [builder as never] })).toThrow(/not a scene node/);
-      expect(() => group("holder", [builder as never])).toThrow(/group\(name, children\)/);
-    });
-  }
-
-  it("the types already keep generator-only builders out of scene().add", () => {
+  it("world.waterfall, weather.rain, effects.tireTrails and effects.tornado are addable scene nodes", () => {
     const s = scene();
-    // @ts-expect-error world.clouds is generator-only
-    expect(() => s.add(world.clouds())).toThrow();
-    // @ts-expect-error world.waterfall is generator-only
-    expect(() => s.add(world.waterfall())).toThrow();
-    // @ts-expect-error weather.rain is generator-only
-    expect(() => s.add(weather.rain())).toThrow();
-    // @ts-expect-error world.city is generator-only
-    expect(() => s.add(world.city({ seed: 1, size: 60 }))).toThrow();
+    s.add(world.waterfall());
+    s.add(weather.rain());
+    s.add(effects.tireTrails());
+    s.add(effects.tornado());
     s.add(world.tree({ seed: 1 }));
-    expect(s.toJSON().nodes.map((node) => node.kind)).toEqual(["group"]);
+    s.add(world.city({ seed: 1, size: 60 }));
+    s.add(world.interactiveGrass({ count: 100 }));
+    expect(s.toJSON().nodes.map((node) => node.kind)).toEqual(["group", "occludedRain", "tireTrails", "volumetricTornado", "group", "group", "interactive-grass"]);
+    expect(() => group("holder", [weather.rain() as never, effects.tornado() as never])).not.toThrow();
   });
 });

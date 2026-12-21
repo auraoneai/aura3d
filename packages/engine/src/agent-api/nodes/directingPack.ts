@@ -39,7 +39,6 @@ import { AudioContextManager } from "@aura3d/audio";
 import {
   PersistentWorldController,
   StaticBufferResidencyTracker,
-  validateCameraTakeSpec,
   type AuraCameraTakeSpec,
   type AuraWorldLayerSpec,
   type DeformationResetCategory,
@@ -66,7 +65,8 @@ import type {
 } from "./types.js";
 
 export interface AuraDemTerrainOptions {
-  readonly dem: AuraAssetRef | string | DemElevationTile;
+  /** DEM tile, DEM bytes (GeoTIFF / `.dem.bin`), or a URL / asset ref fetched once when mounted. */
+  readonly dem: AuraAssetRef | string | DemElevationTile | Uint8Array | ArrayBuffer;
   readonly boundsMeters?: readonly [number, number];
   readonly verticalExaggeration?: number;
   readonly resample?: DemResampleMode;
@@ -76,7 +76,7 @@ export interface AuraDemTerrainOptions {
 
 export interface AuraDemTerrainSpec {
   readonly kind: "aura-world-terrain-dem";
-  readonly dem: AuraAssetRef | string | DemElevationTile;
+  readonly dem: AuraAssetRef | string | DemElevationTile | Uint8Array | ArrayBuffer;
   readonly boundsMeters: readonly [number, number] | undefined;
   readonly verticalExaggeration: number;
   readonly resample: DemResampleMode;
@@ -123,7 +123,12 @@ export interface AuraSplinterBurstNodeResult extends SplinterBurstResult {
   readonly node: AuraGroupNode;
 }
 
-export interface AuraArticulatedPrefabResult {
+/**
+ * `prefabs.articulated(...)` result. It is a scene node builder: `scene().add(prefab)` mounts the rig as a group of
+ * beveled part meshes posed by the joint angles at the time it is added (set them with `setJointAngle` first, or
+ * re-add / `setTransform` the part handles to animate). `.node` is the group at build time; `.rig` the full rig.
+ */
+export interface AuraArticulatedPrefabResult extends AuraNodeBuilder<AuraGroupNode> {
   readonly kind: "aura-articulated-prefab";
   readonly rig: ArticulatedPrefabRig;
   readonly node: AuraGroupNode;
@@ -237,7 +242,13 @@ export function timeBulletTime(options: AuraBulletTimeOptions): BulletTimeContro
 
 const VALID_BIOMES = new Set<DemAutoBiome>(["temperate", "alpine", "coastal", "desert", "none"]);
 
-/** `world.terrain({ dem })` — validated USGS 3DEP / GeoTIFF DEM terrain builder & parallel loader. */
+/**
+ * `world.terrainDem({ dem })`: USGS 3DEP / GeoTIFF / `.dem.bin` terrain. `scene().add(spec)` draws it as a lit
+ * heightfield mesh centred on the origin (resampled to `targetResolution`, at most 257 samples a side) with
+ * auto-biome colours by elevation and slope, on WebGL2 and WebGPU. `dem` may be a `DemElevationTile`, DEM bytes
+ * (`Uint8Array` / `ArrayBuffer`, decoded at mount with no network access), or a URL / asset ref fetched once at
+ * mount. `loadFromBytes` still returns the decoded tile and baked normal/slope maps for custom use.
+ */
 export function worldTerrainDem(options: AuraDemTerrainOptions): AuraDemTerrainSpec {
   if (!options || !options.dem) {
     throw new RangeError("worldTerrainDem requires a `dem` asset ref, path, or DemElevationTile.");
@@ -261,7 +272,7 @@ export function worldTerrainDem(options: AuraDemTerrainOptions): AuraDemTerrainS
     }
   }
 
-  return markGeneratorOnly({
+  return {
     kind: "aura-world-terrain-dem",
     dem: options.dem,
     boundsMeters: options.boundsMeters,
@@ -280,10 +291,26 @@ export function worldTerrainDem(options: AuraDemTerrainOptions): AuraDemTerrainS
         autoBiome
       });
     }
-  });
+  };
 }
 
-/** `world.snapshot(name)` — capture a persistent world checkpoint (or return declarative spec). */
+let defaultWorldController: PersistentWorldController | undefined;
+
+/**
+ * `world.director()`: the page's shared persistent-world controller. `world.snapshot`, `world.restore`,
+ * `world.resetDeformations`, `world.layers` and `camera.takes` run against it when no controller is passed, and
+ * `world.director().attach(app)` makes layers show and hide `layer:<name>`-tagged runtime nodes, takes move the
+ * camera, and snapshots capture node transforms.
+ */
+export function worldDirector(): PersistentWorldController {
+  return (defaultWorldController ??= new PersistentWorldController());
+}
+
+/**
+ * `world.snapshot(name, controller?)`: capture a named checkpoint now (enabled layers, active take, time scale and
+ * every registered state provider; with `attach(app)`, every runtime node's transform). Runs on `controller` or the
+ * shared `world.director()`. A command, not scene content: the returned record is not a scene node.
+ */
 export function worldSnapshot(
   name: string,
   controller?: PersistentWorldController
@@ -292,11 +319,14 @@ export function worldSnapshot(
     throw new RangeError("worldSnapshot requires a non-empty snapshot name.");
   }
   const trimmed = name.trim();
-  const record = controller ? controller.snapshot(trimmed) : undefined;
+  const record = (controller ?? worldDirector()).snapshot(trimmed);
   return markGeneratorOnly({ kind: "aura-world-snapshot", name: trimmed, record });
 }
 
-/** `world.restore(name)` — restore a named persistent world checkpoint (or return declarative spec). */
+/**
+ * `world.restore(name, controller?)`: restore a checkpoint taken with `world.snapshot` on `controller` or the shared
+ * `world.director()`; throws a RangeError for an unknown name. A command; the record is not a scene node.
+ */
 export function worldRestore(
   name: string,
   controller?: PersistentWorldController
@@ -305,16 +335,20 @@ export function worldRestore(
     throw new RangeError("worldRestore requires a non-empty snapshot name.");
   }
   const trimmed = name.trim();
-  const record = controller ? controller.restore(trimmed) : undefined;
+  const record = (controller ?? worldDirector()).restore(trimmed);
   return markGeneratorOnly({ kind: "aura-world-restore", name: trimmed, record });
 }
 
-/** `world.resetDeformations()` — reset dents, shatters, voxel craters & UV paint splats in 1 call. */
+/**
+ * `world.resetDeformations({ categories }?, controller?)`: run every reset callback registered with
+ * `registerDeformationReset` (dents, shatters, voxel craters, paint splats) on `controller` or `world.director()`
+ * and return the report. A command; the result is not a scene node.
+ */
 export function worldResetDeformations(
   options: { readonly categories?: readonly DeformationResetCategory[] } = {},
   controller?: PersistentWorldController
 ): AuraWorldResetDeformationsSpec {
-  const report = controller ? controller.resetDeformations(options.categories) : undefined;
+  const report = (controller ?? worldDirector()).resetDeformations(options.categories);
   return markGeneratorOnly({
     kind: "aura-world-reset-deformations",
     categories: options.categories,
@@ -322,12 +356,16 @@ export function worldResetDeformations(
   });
 }
 
-/** `world.layers({ enable, disable, toggle })` — toggle named scene layers cleanly. */
+/**
+ * `world.layers({ enable, disable, toggle }, controller?)`: change the enabled layer set on `controller` or
+ * `world.director()`. With `attach(app)`, runtime nodes tagged `layer:<name>` show or hide immediately. A command;
+ * the result is not a scene node.
+ */
 export function worldLayers(
   spec: AuraWorldLayerSpec,
   controller?: PersistentWorldController
 ): AuraWorldLayersCommandSpec {
-  const enabledLayers = controller ? controller.layers(spec) : undefined;
+  const enabledLayers = (controller ?? worldDirector()).layers(spec);
   return markGeneratorOnly({
     kind: "aura-world-layers",
     spec,
@@ -335,7 +373,11 @@ export function worldLayers(
   });
 }
 
-/** `camera.takes(specs)` — declare named director camera takes with weather/light/layer overrides. */
+/**
+ * `camera.takes(specs, controller?)`: register named director takes on `controller` or `world.director()`;
+ * `controller.activateTake(name)` then applies the take's layers and, with `attach(app)`, cuts the camera to its
+ * shot. Returns the registry (`names`, `getTake`); it is not a scene node.
+ */
 export function cameraTakes(
   specs: readonly AuraCameraTakeSpec[],
   controller?: PersistentWorldController
@@ -343,19 +385,7 @@ export function cameraTakes(
   if (!Array.isArray(specs) || specs.length === 0) {
     throw new RangeError("cameraTakes requires a non-empty array of AuraCameraTakeSpec items.");
   }
-  const normalized = controller
-    ? controller.registerTakes(specs)
-    : (() => {
-        const seen = new Set<string>();
-        return specs.map((item) => {
-          const valid = validateCameraTakeSpec(item);
-          if (seen.has(valid.name)) {
-            throw new RangeError(`Duplicate camera take name "${valid.name}".`);
-          }
-          seen.add(valid.name);
-          return valid;
-        });
-      })();
+  const normalized = (controller ?? worldDirector()).registerTakes(specs);
 
   const byName = new Map(normalized.map((t) => [t.name, t] as const));
   return markGeneratorOnly({
@@ -366,20 +396,30 @@ export function cameraTakes(
   });
 }
 
-/** `prefabs.articulated(options)` — build a beveled, joint-editable procedural rig ready for `scene().add(res.node)`. */
+class ArticulatedPrefabBuilder extends AuraNodeBuilder<AuraGroupNode> implements AuraArticulatedPrefabResult {
+  readonly kind = "aura-articulated-prefab" as const;
+  readonly node: AuraGroupNode;
+  constructor(readonly rig: ArticulatedPrefabRig) {
+    const node = rig.toSceneGroup();
+    super(node);
+    this.node = node;
+  }
+  get joints(): ArticulatedPrefabRig["joints"] { return this.rig.joints; }
+  get parts(): ArticulatedPrefabRig["parts"] { return this.rig.parts; }
+  setJointAngle(jointName: string, angleRad: number): number { return this.rig.setJointAngle(jointName, angleRad); }
+  /** The rig posed with the current joint angles. */
+  override toJSON(): AuraGroupNode { return this.rig.toSceneGroup(); }
+}
+
+/**
+ * `prefabs.articulated(options)`: a beveled, joint-editable procedural rig (sedan, truck, ship, bridge, building,
+ * aircraft, mecha). `scene().add(prefab)` mounts it posed with the current joint angles.
+ */
 export function prefabsArticulated(
   options: AuraArticulatedPrefabOptions,
   forge?: BeveledGeometryForge
 ): AuraArticulatedPrefabResult {
-  const rig = buildArticulatedPrefab(options, forge);
-  return markGeneratorOnly({
-    kind: "aura-articulated-prefab",
-    rig,
-    node: rig.toSceneGroup(),
-    joints: rig.joints,
-    parts: rig.parts,
-    setJointAngle: (jointName, angleRad) => rig.setJointAngle(jointName, angleRad)
-  });
+  return new ArticulatedPrefabBuilder(buildArticulatedPrefab(options, forge));
 }
 
 /** Lazily resolves the page-wide shared context; `undefined` where Web Audio does not exist (SSR, Node). */

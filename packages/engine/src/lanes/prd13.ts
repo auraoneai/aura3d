@@ -9,7 +9,7 @@
  * T1.2/T1.3: the `looks` authoring surface (looks.ts) + override clamps.
  * T1.4/T1.5: lookLint default rules + the fake-effect name list.
  * T1.8/T1.10: prompt-plan v2 mapping tables + `compilePromptPlanV2`.
- * T1.11: `structuralQA` namespace + deprecated keys on visualQA results.
+ * T1.11: `structuralQA` namespace (re-exported from `lanes/index.ts`, outside this chunk).
  * T1.13: `provide()` for C-34 — registers the C-31 `"look"` diagnostics
  *   section and the C-36 `"look"` NodeHandler. Runs once at barrel load.
  */
@@ -75,11 +75,9 @@ export type {
   AuraPromptPlanV2
 } from "../agent-api/nodes/prompt/promptPlanV2.js";
 
-export { structuralQA } from "../agent-api/looks/structuralQA.js";
-export type {
-  AuraDeprecatedVisualQA,
-  AuraStructuralQAResult
-} from "../agent-api/looks/structuralQA.js";
+// T1.11 `structuralQA` is re-exported by `lanes/index.ts` (the `@aura3d/engine/lanes` subpath) and the root
+// barrel, not here: this barrel is the chunk `ensureOptionalLanesForScene` loads for every look scene, and the
+// QA validators (~14 KB min) are authoring/test tools no look render needs (PRD §16.3 delta budget).
 
 export { lookNodeHandler } from "../agent-api/looks/lookNodeHandler.js";
 export { lookDiagnosticsSection } from "../agent-api/looks/lookDiagnostics.js";

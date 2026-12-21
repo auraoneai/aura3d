@@ -227,13 +227,15 @@ describe("sky.hillaire wiring", () => {
   });
 });
 
-describe("sky.hillaire volumetricClouds disclosure", () => {
-  it("reports the coupled cloud deck as option-ignored while still drawing the atmosphere", () => {
+describe("sky.hillaire volumetricClouds", () => {
+  it("is admitted without an option-ignored warning and records the clouds feature", () => {
     const spec = hillaire({ volumetricClouds: { style: "cumulus", coverage: 0.5 } });
     const degrade = vi.fn();
     const set = vi.fn();
-    skyNodeHandler.compile({ kind: "sky", name: "sky", spec } as never, { degrade } as never, { set, feature: vi.fn() } as never);
+    const feature = vi.fn();
+    skyNodeHandler.compile({ kind: "sky", name: "sky", spec } as never, { degrade } as never, { set, feature } as never);
     expect(set).toHaveBeenCalledWith("atmosphere", { sky: spec });
-    expect(degrade).toHaveBeenCalledWith(expect.objectContaining({ code: "option-ignored", message: expect.stringContaining("volumetricClouds") }));
+    expect(degrade).not.toHaveBeenCalled();
+    expect(feature).toHaveBeenCalledWith("vfx.clouds");
   });
 });

@@ -44,6 +44,8 @@ export function registerPrd07RenderingLane(): void {
 
 export { particlePassFor, notePrd07VolumetricGpuMs, froxelBudgetMs, prd07VolumetricCostFallback, lastParticleUpdateMs } from "../vfx/contributors";
 export { skyPassFor, skyDrawPassFor, SkyBackgroundPass } from "../atmosphere/SkyBackgroundPass";
+export { skyCloudsFrameReport, skyCloudsBudget, resolveSkyClouds, hillaireSkyAmbient, SKY_CLOUDS_BUDGETS } from "../atmosphere/SkyClouds";
+export type { HillaireSkyAmbient, SkyCloudsFrameReport, SkyCloudsBudget, SkyCloudsState, WorldCloudsSourceRecord } from "../atmosphere/SkyClouds";
 export { ParticleBatchPass } from "../vfx/ParticleBatchPass";
 export type { ParticlePassDiagnostics } from "../vfx/ParticleBatchPass";
 export { ParticleInstanceRing, PARTICLE_INSTANCE_FLOATS } from "../vfx/ParticleInstanceLayout";

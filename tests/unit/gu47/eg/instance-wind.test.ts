@@ -24,7 +24,8 @@ const asset = { kind: "asset", type: "model", key: "tree", url: "/tree.glb", for
 const transforms: AuraTransformSpec[] = [{ position: [0, 0, 0] }, { position: [4, 0, 0] }];
 type Loose = Record<string, any>;
 const json = (builder: { toJSON(): unknown }): Loose => builder.toJSON() as Loose;
-const WIND_ONLY = resolveQrFlags({ options: ["world.wind"] });
+// A3D_QR_WORLD is default-on (2026-12-21): "wind alone" is the lane turned off with the wind sub-flag kept.
+const WIND_ONLY = resolveQrFlags({ options: ["-world", "world.wind"] });
 
 describe("GU47 E-G A3D_QR_WORLD_WIND", () => {
   it("is implied by world, can run alone and has its own kill switch", () => {

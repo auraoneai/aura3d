@@ -115,7 +115,8 @@ describe("C-34 lookLint registry (T1.5)", () => {
 describe("C-31 look diagnostics section (T1.13)", () => {
   it("is registered by the lane barrel and returns the flag-off empty value", async () => {
     const prev = process.env.A3D_QR_LOOKS;
-    delete process.env.A3D_QR_LOOKS;
+    // A3D_QR_LOOKS is default-on since 2026-12-21: the flag-off value needs the explicit kill switch.
+    process.env.A3D_QR_LOOKS = "0";
     try {
       const lane = await import("../../../../packages/engine/src/lanes/prd13.js");
       lane.providePrd13Contracts(); // idempotent

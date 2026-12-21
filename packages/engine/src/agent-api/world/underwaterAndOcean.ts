@@ -65,8 +65,38 @@ import {
 import type { AuraCameraPose, AuraCameraRig, AuraCameraRigContext } from "../../contracts/camera.js";
 import { parseAuraColorLinear } from "../color.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraColor, AuraSceneNode, AuraVec3 } from "../nodes/types.js";
+import type { AuraColor, AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraGroupNode, AuraMaterialSpec, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
+import { geometry as geometryNodes } from "../nodes/geometry.js";
+import { group } from "../nodes/groups.js";
+import { instances } from "../nodes/instances.js";
+import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
 import type { AuraWorldNodeBase } from "./types.js";
+import {
+  FOAM_FRAGMENT_GLSL,
+  FOAM_FRAGMENT_WGSL,
+  FOAM_VERTEX_GLSL,
+  FOAM_VERTEX_WGSL,
+  KELP_FRAGMENT_GLSL,
+  KELP_FRAGMENT_WGSL,
+  KELP_VERTEX_GLSL,
+  KELP_VERTEX_WGSL,
+  PARTICLE_FRAGMENT_GLSL,
+  PARTICLE_FRAGMENT_WGSL,
+  PARTICLE_VERTEX_GLSL,
+  PARTICLE_VERTEX_WGSL,
+  SEABED_FRAGMENT_GLSL,
+  SEABED_FRAGMENT_WGSL,
+  SEABED_VERTEX_GLSL,
+  SEABED_VERTEX_WGSL,
+  SWIM_FRAGMENT_GLSL,
+  SWIM_FRAGMENT_WGSL,
+  SWIM_VERTEX_GLSL,
+  SWIM_VERTEX_WGSL,
+  WATERFALL_VOLUME_FRAGMENT_GLSL,
+  WATERFALL_VOLUME_FRAGMENT_WGSL,
+  WATERFALL_VOLUME_VERTEX_GLSL,
+  WATERFALL_VOLUME_VERTEX_WGSL
+} from "./underwaterShaders.js";
 import {
   worldWater,
   type AuraWaterBuoyancy,
@@ -100,6 +130,183 @@ let underwaterFxSeq = 0;
 let buoyantCamSeq = 0;
 let waterNextGenSeq = 0;
 let waterfallVolSeq = 0;
+
+
+/* ========================================================================= */
+/* Scene lowering helpers (scene().add for waterfallVolumetric / underwater)  */
+/* ========================================================================= */
+
+type Rgb = readonly [number, number, number];
+type UniformMap = Record<string, AuraCustomUniformSpec>;
+
+function customSurface(
+  owner: string,
+  glsl: { readonly vertex: string; readonly fragment: string },
+  wgsl: { readonly vertex: string; readonly fragment: string },
+  uniforms: UniformMap,
+  state: Pick<AuraCustomMaterialSpec, "transparent" | "depthWrite" | "side" | "blending" | "sceneDepth">
+): AuraMaterialSpec {
+  const custom: AuraCustomMaterialSpec = { glsl, wgsl, uniforms, ...state };
+  assertPureCustomMaterialSpec(custom, owner);
+  return { kind: "custom", custom, side: state.side ?? "front", userData: { aura3dWorld: owner } };
+}
+
+const v3 = (value: Rgb | AuraVec3): AuraCustomUniformSpec => ({ type: "vec3", value: [value[0], value[1], value[2]] });
+const v4 = (a: number, b: number, c: number, d: number): AuraCustomUniformSpec => ({ type: "vec4", value: [a, b, c, d] });
+const f1 = (value: number): AuraCustomUniformSpec => ({ type: "f32", value });
+
+function transformOf(descriptor: object): AuraTransformSpec {
+  const { position, rotation, scale } = descriptor as AuraTransformSpec;
+  return {
+    ...(position !== undefined ? { position } : {}),
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(scale !== undefined ? { scale } : {})
+  };
+}
+
+/** Unit quad in XY with uv in [0, 1]; the particle vertex stage expands it toward the camera. */
+function particleQuadSpec() {
+  return geometryNodes.define({
+    positions: [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]],
+    normals: [[0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1]],
+    uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+    indices: [0, 1, 2, 0, 2, 3]
+  });
+}
+
+/** Flat disc of radius 1 in XZ facing +Y. */
+function discSpec(segments: number, radius = 1) {
+  const positions: [number, number, number][] = [[0, 0, 0]];
+  const normals: [number, number, number][] = [[0, 1, 0]];
+  const uvs: [number, number][] = [[0.5, 0.5]];
+  const indices: number[] = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const a = (i / segments) * Math.PI * 2;
+    positions.push([Math.cos(a) * radius, 0, Math.sin(a) * radius]);
+    normals.push([0, 1, 0]);
+    uvs.push([0.5 + Math.cos(a) * 0.5, 0.5 + Math.sin(a) * 0.5]);
+    if (i > 0) indices.push(0, i + 1, i);
+  }
+  return geometryNodes.define({ positions, normals, uvs, indices });
+}
+
+/** Seeded deterministic PRNG for lowered placement. */
+function seededRandom(seed: number): () => number {
+  let a = (seed | 0) ^ 0x9e3779b9;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Rolling seabed heightfield across the biome bounds. */
+function seabedSpec(bounds: UnderwaterBiomeBounds, seed: number) {
+  const n = 48;
+  const [minX, minY, minZ] = bounds.min;
+  const [maxX, , maxZ] = bounds.max;
+  const pad = Math.max(maxX - minX, maxZ - minZ) * 0.25;
+  const x0 = minX - pad, z0 = minZ - pad, sx = (maxX - minX + 2 * pad) / n, sz = (maxZ - minZ + 2 * pad) / n;
+  const phase = (seed % 997) * 0.013;
+  const h = (x: number, z: number): number =>
+    minY + 0.45 * Math.sin(x * 0.21 + phase) * Math.cos(z * 0.17 - phase) + 0.25 * Math.sin((x + z) * 0.43 + phase * 2);
+  const positions: [number, number, number][] = [];
+  const normals: [number, number, number][] = [];
+  const uvs: [number, number][] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= n; j += 1) {
+    for (let i = 0; i <= n; i += 1) {
+      const x = x0 + i * sx, z = z0 + j * sz, e = 0.05;
+      const nx = -(h(x + e, z) - h(x - e, z)) / (2 * e);
+      const nz = -(h(x, z + e) - h(x, z - e)) / (2 * e);
+      const len = Math.hypot(nx, 1, nz);
+      positions.push([x, h(x, z), z]);
+      normals.push([nx / len, 1 / len, nz / len]);
+      uvs.push([i / n, j / n]);
+    }
+  }
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  return geometryNodes.define({ positions, normals, uvs, indices });
+}
+
+/** Crossed ribbon strand (two vertical quads) from y = 0 to 1 with `segments` rows, width 1. */
+function kelpStrandSpec(segments = 8) {
+  const positions: [number, number, number][] = [];
+  const normals: [number, number, number][] = [];
+  const uvs: [number, number][] = [];
+  const indices: number[] = [];
+  for (let plane = 0; plane < 2; plane += 1) {
+    const base = positions.length;
+    for (let r = 0; r <= segments; r += 1) {
+      const y = r / segments;
+      const w = 0.5 * (1 - 0.65 * y) * (0.75 + 0.25 * Math.sin(y * 9));
+      for (const side of [-1, 1]) {
+        positions.push(plane === 0 ? [side * w, y, 0] : [0, y, side * w]);
+        normals.push(plane === 0 ? [0, 0, 1] : [1, 0, 0]);
+        uvs.push([side < 0 ? 0 : 1, y]);
+      }
+    }
+    for (let r = 0; r < segments; r += 1) {
+      const a = base + r * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  return geometryNodes.define({ positions, normals, uvs, indices });
+}
+
+/** Spindle fish body facing +Z (length 1) with a tail fin. */
+function fishBodySpec() {
+  const rings = 8, seg = 8;
+  const positions: [number, number, number][] = [];
+  const normals: [number, number, number][] = [];
+  const uvs: [number, number][] = [];
+  const indices: number[] = [];
+  for (let r = 0; r <= rings; r += 1) {
+    const t = r / rings;
+    const z = 0.5 - t;
+    const rad = Math.sin(Math.PI * Math.min(t * 1.15, 1)) * 0.16 + 0.004;
+    for (let k = 0; k <= seg; k += 1) {
+      const a = (k / seg) * Math.PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      positions.push([c * rad * 0.6, s * rad, z]);
+      normals.push([c, s, 0]);
+      uvs.push([k / seg, t]);
+    }
+  }
+  for (let r = 0; r < rings; r += 1) {
+    for (let k = 0; k < seg; k += 1) {
+      const a = r * (seg + 1) + k, b = a + seg + 1;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const tail = positions.length;
+  positions.push([0, 0, -0.48], [0, 0.18, -0.72], [0, -0.18, -0.72]);
+  normals.push([1, 0, 0], [1, 0, 0], [1, 0, 0]);
+  uvs.push([0.5, 1], [0, 1], [1, 1]);
+  indices.push(tail, tail + 1, tail + 2);
+  return geometryNodes.define({ positions, normals, uvs, indices });
+}
+
+/** Flat manta: diamond wings spanning x in [-1, 1], facing +Z, with a slight dorsal ridge and a thin tail (draw double-sided). */
+function mantaBodySpec() {
+  const positions: [number, number, number][] = [
+    [0, 0.06, 0.55], [-1, 0, -0.05], [0, 0.12, -0.1], [1, 0, -0.05], [-0.05, 0.02, -0.45], [0.05, 0.02, -0.45], [0, 0, -1.15]
+  ];
+  const normals: [number, number, number][] = positions.map(() => [0, 1, 0]);
+  const uvs: [number, number][] = positions.map(([x, , z]) => [x * 0.5 + 0.5, z * 0.5 + 0.5]);
+  const indices = [0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 5, 4, 2, 3, 5, 4, 5, 6];
+  return geometryNodes.define({ positions, normals, uvs, indices });
+}
+
+function scaledTransform(position: AuraVec3, scale: AuraVec3): AuraTransformSpec {
+  return { position, scale };
+}
 
 /* ========================================================================= */
 /* 1. worldUnderwater                                                        */
@@ -155,15 +362,150 @@ export interface AuraWorldUnderwaterHandle {
   step(dtSeconds: number, timeSeconds: number): void;
 }
 
-export type AuraWorldUnderwaterBuilder = AuraWorldNodeBuilder<AuraWorldUnderwaterNode> & {
+/**
+ * `world.underwater(...)`: `scene().add(biome)` mounts an `AuraGroupNode` (see {@link worldUnderwater}); `.handle`
+ * keeps the CPU biome simulation and the shader sources.
+ */
+export type AuraWorldUnderwaterBuilder = AuraWorldNodeBuilder<AuraWorldUnderwaterNode, AuraGroupNode> & {
   readonly id: string;
   readonly handle: AuraWorldUnderwaterHandle;
 };
 
+const UNDERWATER_FOG: Rgb = [0.018, 0.13, 0.17];
+const UNDERWATER_SUN: Rgb = [2.1, 1.95, 1.7];
+const UNDERWATER_SUN_DIR: Rgb = [0.25, 0.92, 0.3];
+
+function underwaterSceneNodes(id: string, spec: ResolvedWorldUnderwaterSpec, state: UnderwaterBiomeState): AuraSceneNode[] {
+  const owner = `world.underwater(${id})`;
+  const [minX, minY, minZ] = state.bounds.min;
+  const [maxX, , maxZ] = state.bounds.max;
+  const pad = Math.max(maxX - minX, maxZ - minZ) * 0.25;
+  const shared = (): UniformMap => ({
+    waterLevel: f1(spec.waterHeight),
+    fogParams: v4(UNDERWATER_FOG[0], UNDERWATER_FOG[1], UNDERWATER_FOG[2], 0.045),
+    sunDir: v3(UNDERWATER_SUN_DIR),
+    sunColor: v3(UNDERWATER_SUN),
+    absorption: v3(DEFAULT_UNDERWATER_ABSORPTION)
+  });
+  const fogOnly = (): UniformMap => ({ waterLevel: f1(spec.waterHeight), fogParams: v4(UNDERWATER_FOG[0], UNDERWATER_FOG[1], UNDERWATER_FOG[2], 0.045) });
+  const nodes: AuraSceneNode[] = [];
+
+  // (1) The water body: WaterRuntime draws the surface from above and, with the camera below it,
+  //     the underwater shell plus the Beer-Lambert absorption of the opaque scene (drawSubmergedScene).
+  nodes.push(
+    worldWater({
+      id: `${id}-water`,
+      name: `${id}-water`,
+      kind: "ocean",
+      shape: { kind: "polygon", points: [[minX - pad, minZ - pad], [maxX + pad, minZ - pad], [maxX + pad, maxZ + pad], [minX - pad, maxZ + pad]] },
+      height: spec.waterHeight,
+      waves: "calm",
+      underwater: true,
+      caustics: spec.caustics
+    }).toJSON() as unknown as AuraSceneNode
+  );
+
+  // (2) Seabed: animated caustics, depth absorption, god-ray bands and underwater distance fog.
+  nodes.push(
+    geometryNodes.custom(seabedSpec(state.bounds, spec.seed), {
+      name: `${id}-seabed`,
+      receiveShadow: true,
+      material: customSurface(owner + ".seabed", { vertex: SEABED_VERTEX_GLSL, fragment: SEABED_FRAGMENT_GLSL },
+        { vertex: SEABED_VERTEX_WGSL, fragment: SEABED_FRAGMENT_WGSL },
+        { ...shared(), sandColor: v3([0.62, 0.55, 0.4]), causticParams: v4(spec.caustics ? 1.1 : 0, 0.55, 1.0, spec.godRays ? 1 : 0) }, {})
+    }).toJSON()
+  );
+
+  // (3) Kelp strands swaying in the current (vertex stage).
+  if (state.kelp.length > 0) {
+    nodes.push(
+      instances.custom(kelpStrandSpec(), {
+        name: `${id}-kelp`,
+        transforms: state.kelp.map((k) => scaledTransform([k.x, k.y, k.z], [k.frondWidth * 2.2, k.height, k.frondWidth * 2.2])),
+        frustumCulled: false,
+        material: customSurface(owner + ".kelp", { vertex: KELP_VERTEX_GLSL, fragment: KELP_FRAGMENT_GLSL },
+          { vertex: KELP_VERTEX_WGSL, fragment: KELP_FRAGMENT_WGSL },
+          { ...shared(), kelpColor: v3([0.16, 0.34, 0.08]), swayParams: v4(1.0, 0.9, 0, 0) }, { side: "double" })
+      }).toJSON()
+    );
+  }
+
+  // (4) Rising bubbles and drifting marine-snow plankton (camera-facing, animated in the vertex stage).
+  const spanY = Math.max(0.5, spec.waterHeight - minY);
+  if (state.bubbles.length > 0) {
+    nodes.push(
+      instances.custom(particleQuadSpec(), {
+        name: `${id}-bubbles`,
+        transforms: state.bubbles.map((b) => scaledTransform([b.originX, b.originY, b.originZ], [b.radius * 2.4, b.radius * 2.4, 1])),
+        frustumCulled: false,
+        material: customSurface(owner + ".bubbles", { vertex: PARTICLE_VERTEX_GLSL, fragment: PARTICLE_FRAGMENT_GLSL },
+          { vertex: PARTICLE_VERTEX_WGSL, fragment: PARTICLE_FRAGMENT_WGSL },
+          { ...fogOnly(), motion: v4(1, 0.9, spanY, 1), tint: v4(0.78, 0.92, 1.0, 0.85) }, { transparent: true, depthWrite: false, side: "double", sceneDepth: true })
+      }).toJSON()
+    );
+  }
+  if (state.plankton.length > 0) {
+    nodes.push(
+      instances.custom(particleQuadSpec(), {
+        name: `${id}-plankton`,
+        transforms: state.plankton.map((p) => scaledTransform([p.x, p.y, p.z], [p.size * 3, p.size * 3, 1])),
+        frustumCulled: false,
+        material: customSurface(owner + ".plankton", { vertex: PARTICLE_VERTEX_GLSL, fragment: PARTICLE_FRAGMENT_GLSL },
+          { vertex: PARTICLE_VERTEX_WGSL, fragment: PARTICLE_FRAGMENT_WGSL },
+          { ...fogOnly(), motion: v4(2, 0.18, 0, 0.6), tint: v4(0.85, 0.95, 0.9, 0.55) }, { transparent: true, depthWrite: false, blending: "additive", side: "double", sceneDepth: true })
+      }).toJSON()
+    );
+  }
+
+  // (5) Fish school on figure-eight paths and mantas on wide orbits.
+  if (state.fishSchool.length > 0) {
+    const rand = seededRandom(spec.seed ^ 0x51f15e);
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    const span = Math.min(maxX - minX, maxZ - minZ);
+    nodes.push(
+      instances.custom(fishBodySpec(), {
+        name: `${id}-fish`,
+        transforms: state.fishSchool.map((f) => {
+          const radius = Math.max(1.5, span * (0.12 + 0.1 * rand()));
+          const speed = Math.hypot(f.vx, f.vz);
+          return scaledTransform([cx + (f.x - cx) * 0.35, f.y, cz + (f.z - cz) * 0.35], [radius, f.scale * 3.2, speed]);
+        }),
+        frustumCulled: false,
+        material: customSurface(owner + ".fish", { vertex: SWIM_VERTEX_GLSL, fragment: SWIM_FRAGMENT_GLSL },
+          { vertex: SWIM_VERTEX_WGSL, fragment: SWIM_FRAGMENT_WGSL },
+          { ...shared(), swimParams: v4(0, 1, 0, 0.8), bodyColor: v3([0.38, 0.5, 0.62]), bellyColor: v3([0.86, 0.88, 0.84]) }, { side: "double" })
+      }).toJSON()
+    );
+  }
+  if (state.mantaRays.length > 0) {
+    nodes.push(
+      instances.custom(mantaBodySpec(), {
+        name: `${id}-mantas`,
+        transforms: state.mantaRays.map((m) =>
+          scaledTransform([m.orbitCenterX, m.cruiseAltitude, m.orbitCenterZ], [m.orbitRadius, m.wingSpan * 0.5, m.speed])),
+        frustumCulled: false,
+        material: customSurface(owner + ".mantas", { vertex: SWIM_VERTEX_GLSL, fragment: SWIM_FRAGMENT_GLSL },
+          { vertex: SWIM_VERTEX_WGSL, fragment: SWIM_FRAGMENT_WGSL },
+          { ...shared(), swimParams: v4(1, 0, 2.6, 0.6), bodyColor: v3([0.08, 0.1, 0.13]), bellyColor: v3([0.85, 0.86, 0.84]) }, { side: "double" })
+      }).toJSON()
+    );
+  }
+  return nodes;
+}
+
 /**
- * Pure builder for an underwater biome (`world.underwater`): swaying kelp canopies,
- * rising bubbles, marine-snow plankton, gliding manta rays, schooling fish boids,
- * volumetric god rays & chromatic caustics.
+ * Builder for an underwater biome (`world.underwater`): swaying kelp, rising bubbles, marine-snow plankton,
+ * gliding manta rays, a schooling fish school, seabed caustics and god-ray bands.
+ *
+ * `scene().add(world.underwater(...))` mounts a group of ordinary scene nodes on WebGL2 and WebGPU:
+ * a `world.water` ocean body at `waterHeight` (its surface from above; with the camera below the surface the water
+ * runtime draws the underwater shell and Beer-Lambert absorption of the scene behind it), a seabed with animated
+ * caustics, instanced kelp, bubbles, plankton, fish and mantas. Every layer is animated in its vertex stage from the
+ * frame time and fogs toward the water colour while the camera is below `waterHeight`. `.handle.step(...)` and
+ * `.handle.state` remain the CPU simulation for gameplay queries; they do not drive the mounted draws.
+ *
+ * @example
+ * scene().add(world.underwater({ waterHeight: 0, kelp: 48, marineLife: { fishBoids: 40, manta: 3 } }));
  */
 export function worldUnderwater(options: WorldUnderwaterOptions = {}): AuraWorldUnderwaterBuilder {
   const waterHeight = options.waterHeight ?? 0;
@@ -222,7 +564,12 @@ export function worldUnderwater(options: WorldUnderwaterOptions = {}): AuraWorld
     step: (dtSeconds: number, timeSeconds: number) => stepUnderwaterBiome(state, dtSeconds, timeSeconds)
   };
 
-  const builder = new AuraWorldNodeBuilder<AuraWorldUnderwaterNode>({ ...node }) as AuraWorldUnderwaterBuilder;
+  let parts: readonly AuraSceneNode[] | undefined;
+  const lower = (descriptor: AuraWorldUnderwaterNode): AuraGroupNode => {
+    parts ??= underwaterSceneNodes(id, spec, state);
+    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraWorldUnderwaterNode, AuraGroupNode>({ ...node }, lower) as AuraWorldUnderwaterBuilder;
   Object.defineProperties(builder, {
     id: { value: id, enumerable: true },
     handle: { value: handle, enumerable: true }
@@ -893,15 +1240,118 @@ export interface AuraVolumetricWaterfallHandle {
   ): VolumetricWaterfallSpraySample;
 }
 
-export type AuraVolumetricWaterfallBuilder = AuraWorldNodeBuilder<AuraVolumetricWaterfallNode> & {
+/**
+ * `world.waterfallVolumetric(...)`: `scene().add(fall)` mounts an `AuraGroupNode` (see
+ * {@link worldWaterfallVolumetric}); `.handle` keeps the system, proxy geometry and raw shader sources.
+ */
+export type AuraVolumetricWaterfallBuilder = AuraWorldNodeBuilder<AuraVolumetricWaterfallNode, AuraGroupNode> & {
   readonly id: string;
   readonly handle: AuraVolumetricWaterfallHandle;
 };
 
+const WATERFALL_SUN_DIR: Rgb = [0.35, 0.88, 0.32];
+const WATERFALL_SUN: Rgb = [1.0, 0.96, 0.88];
+const WATERFALL_SKY: Rgb = [0.52, 0.72, 0.94];
+
+function waterfallSceneNodes(id: string, system: VolumetricWaterfallSystem, geometry: VolumetricWaterfallGeometryData, seed: number): AuraSceneNode[] {
+  const owner = `world.waterfallVolumetric(${id})`;
+  const packed = system.packUniforms(0, WATERFALL_SUN_DIR, WATERFALL_SUN, WATERFALL_SKY);
+  const vec = (name: string): AuraCustomUniformSpec => {
+    const value = packed[name] as Float32Array;
+    return value.length === 4 ? v4(value[0]!, value[1]!, value[2]!, value[3]!) : v3([value[0]!, value[1]!, value[2]!]);
+  };
+  const scatter = packed.u_scatterParams as Float32Array;
+  const nodes: AuraSceneNode[] = [];
+
+  // Raymarched vapour curtain inside the volume proxy box.
+  nodes.push(
+    geometryNodes.custom(geometryNodes.define({ positions: geometry.positions, normals: geometry.normals, uvs: geometry.uvs, indices: geometry.indices }), {
+      name: `${id}-volume`,
+      castShadow: false,
+      receiveShadow: false,
+      renderOrder: 2,
+      material: customSurface(owner + ".volume", { vertex: WATERFALL_VOLUME_VERTEX_GLSL, fragment: WATERFALL_VOLUME_FRAGMENT_GLSL },
+        { vertex: WATERFALL_VOLUME_VERTEX_WGSL, fragment: WATERFALL_VOLUME_FRAGMENT_WGSL }, {
+          volumeBounds: vec("u_volumeBounds"),
+          volumetricFlags: vec("u_volumetricFlags"),
+          scatterParams: v4(scatter[0]!, scatter[1]!, Math.min(48, Math.max(8, scatter[2]!)), scatter[3]!),
+          sunDir: vec("u_sunDirection"),
+          sunColor: vec("u_sunColor"),
+          skyColor: vec("u_skyColor"),
+          waterColor: vec("u_waterColor"),
+          foamColor: vec("u_foamColor"),
+          mistTint: vec("u_mistTint")
+        }, { transparent: true, depthWrite: false, side: "back", sceneDepth: true })
+    }).toJSON()
+  );
+
+  // Plunge-pool foam disc at the base of the curtain.
+  const poolRadius = Math.max(system.width * 0.75, system.depth * 1.2);
+  nodes.push(
+    geometryNodes.custom(discSpec(48, poolRadius), {
+      name: `${id}-foam`,
+      position: [0, 0.02, system.depth * 0.6],
+      renderOrder: 1,
+      material: customSurface(owner + ".foam", { vertex: FOAM_VERTEX_GLSL, fragment: FOAM_FRAGMENT_GLSL },
+        { vertex: FOAM_VERTEX_WGSL, fragment: FOAM_FRAGMENT_WGSL }, {
+          foamParams: v4(poolRadius, system.flowSpeed, 0.92, 0),
+          waterColor: vec("u_waterColor"),
+          foamColor: vec("u_foamColor"),
+          sunColor: vec("u_sunColor"),
+          skyColor: vec("u_skyColor")
+        }, { transparent: true, depthWrite: false, side: "double" })
+    }).toJSON()
+  );
+
+  // Spray and mist particles rising and spreading from the plunge pool.
+  if (system.volumetricMist || system.backlitSpray) {
+    const rand = seededRandom(seed);
+    const count = Math.round(Math.min(900, 160 + system.width * system.height * 6 * system.mistDensity));
+    const transforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const size = 0.12 + rand() * 0.32;
+      transforms.push(scaledTransform(
+        [(rand() - 0.5) * system.width * 0.9, rand() * 0.25, system.depth * (0.35 + rand() * 0.5)],
+        [size, size, 1]
+      ));
+    }
+    const tint = system.mistTint;
+    nodes.push(
+      instances.custom(particleQuadSpec(), {
+        name: `${id}-spray`,
+        transforms,
+        frustumCulled: false,
+        renderOrder: 3,
+        material: customSurface(owner + ".spray", { vertex: PARTICLE_VERTEX_GLSL, fragment: PARTICLE_FRAGMENT_GLSL },
+          { vertex: PARTICLE_VERTEX_WGSL, fragment: PARTICLE_FRAGMENT_WGSL }, {
+            motion: v4(0, system.flowSpeed, Math.max(1, system.height * 0.35), Math.max(0.8, system.width * 0.45)),
+            tint: v4(tint[0] * 1.1, tint[1] * 1.1, tint[2] * 1.1, Math.min(0.9, 0.35 + 0.35 * system.mistDensity)),
+            // Spray is above water: disable the underwater fog term.
+            waterLevel: f1(-1e9),
+            fogParams: v4(0, 0, 0, 0)
+          }, { transparent: true, depthWrite: false, side: "double", sceneDepth: true })
+      }).toJSON()
+    );
+  }
+  return nodes;
+}
+
 /**
- * Pure builder for the 3D volumetric backlit waterfall (`world.waterfall` 6.4.2 upgrade):
- * raymarched 3D vapor curtain, cascaded shadow-map self-lighting, sunlit Henyey-Greenstein
- * backscatter spray plumes, and depth-soft scene intersection fade.
+ * Builder for the 3D volumetric backlit waterfall (`world.waterfall` 6.4.2 upgrade).
+ *
+ * `scene().add(world.waterfallVolumetric(...))` mounts a group on WebGL2 and WebGPU: the volume proxy box shaded by a
+ * raymarched vapour curtain (curtain core plus base mist plume, flowing ripples and streaks over time, Henyey-Greenstein
+ * backlit sun phase, Beer-Lambert self-attenuation), an animated plunge-pool foam disc, and instanced spray/mist
+ * particles that rise and spread from the pool (omitted when both `volumetricMist` and `backlitSpray` are false).
+ * With `shadowReceivers` (default on) every lit march sample marches four density steps toward the sun, so the curtain's
+ * sun-facing side is bright and its far side and the plume behind it fall into its own shadow. The volume and the spray
+ * read the opaque scene depth (`sceneDepth: true` materials): the march stops at rocks or ground inside the box and
+ * fades over `depthSoftFade` metres in front of them, and spray fades where it meets a surface, on both backends.
+ * The curtain spans `x ∈ [-width/2, width/2]`, `y ∈ [0, height]`, `z ∈ [0, depth]` in local space. `.handle` keeps the
+ * raw system, geometry and the screen-depth-soft shader sources for custom render paths.
+ *
+ * @example
+ * scene().add(world.waterfallVolumetric({ width: 6, height: 12, depth: 2.5 }).position(0, 0, -8));
  */
 export function worldWaterfallVolumetric(options: AuraVolumetricWaterfallOptions = {}): AuraVolumetricWaterfallBuilder {
   const waterColor = toLinearRgb(options.waterColor, [0.12, 0.48, 0.58], "worldWaterfallVolumetric(waterColor)");
@@ -947,7 +1397,13 @@ export function worldWaterfallVolumetric(options: AuraVolumetricWaterfallOptions
       system.evaluateBacklitSpraySample(localPos, viewDir, sunDir, shadowVisibility, timeSeconds)
   };
 
-  const builder = new AuraWorldNodeBuilder<AuraVolumetricWaterfallNode>({ ...node }) as AuraVolumetricWaterfallBuilder;
+  let parts: readonly AuraSceneNode[] | undefined;
+  const seed = Array.from(id).reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  const lower = (descriptor: AuraVolumetricWaterfallNode): AuraGroupNode => {
+    parts ??= waterfallSceneNodes(id, system, geometry, seed);
+    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraVolumetricWaterfallNode, AuraGroupNode>({ ...node }, lower) as AuraVolumetricWaterfallBuilder;
   Object.defineProperties(builder, {
     id: { value: id, enumerable: true },
     handle: { value: handle, enumerable: true }

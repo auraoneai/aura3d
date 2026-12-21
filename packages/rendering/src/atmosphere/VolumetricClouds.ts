@@ -15,6 +15,7 @@
 import type { NativeShaderStages, PortableShaderBinding } from "../RenderDevice";
 import { SKY_STANDARD_CLIP_Z, skyClipZLiteral } from "./sky.glsl";
 import { skyVertexWgsl } from "./sky.wgsl";
+import { sampleCloudNoiseCpu } from "./CloudNoise";
 
 export type Vec3 = readonly [number, number, number];
 export type VolumetricCloudStyle = "cumulus" | "stratus" | "anvil" | "stylised";
@@ -396,12 +397,12 @@ export function tileablePerlinWorley3D(x: number, y: number, z: number): number 
 export function cloudHeightProfile(heightFraction: number, styleIndex: number, anvilBias: number): number {
   const h = clamp(heightFraction, 0, 1);
   if (styleIndex === 1) {
-    // Stratus: low uniform deck
-    return smoothstep(0.02, 0.14, h) * (1 - smoothstep(0.45, 0.88, h));
+    // Stratus: a flat sheet in the lower part of the layer
+    return smoothstep(0.0, 0.18, h) * (1 - smoothstep(0.38, 0.9, h));
   }
   if (styleIndex === 2) {
     // Anvil cumulonimbus: dense lower tower + wide spreading upper anvil canopy
-    const base = smoothstep(0.0, 0.12, h);
+    const base = smoothstep(0.0, 0.08, h);
     const topCut = 1 - smoothstep(0.84, 1.0, h);
     const waist = mix(1.0, 0.72, smoothstep(0.25, 0.58, h) * (1 - smoothstep(0.58, 0.78, h)));
     const flare = mix(1.0, 1.28, smoothstep(0.64, 0.85, h) * anvilBias);
@@ -409,10 +410,10 @@ export function cloudHeightProfile(heightFraction: number, styleIndex: number, a
   }
   if (styleIndex === 3) {
     // Stylised painterly cumulus: bold crisp bottom & bulbous upper crown
-    return smoothstep(0.0, 0.1, h) * (1 - smoothstep(0.68, 0.98, h));
+    return smoothstep(0.0, 0.06, h) * (1 - smoothstep(0.6, 0.98, h));
   }
-  // Default cumulus
-  return smoothstep(0.0, 0.16, h) * (1 - smoothstep(0.62, 1.0, h));
+  // Cumulus: flat dense base, rounded crown
+  return smoothstep(0.0, 0.07, h) * (1 - smoothstep(0.45, 1.0, h));
 }
 
 /** Dual-lobe Henyey-Greenstein phase function (crisp forward silver lining + soft back scatter). */
@@ -457,42 +458,39 @@ export function ignBlueNoise(pixelX: number, pixelY: number, frameIndex = 0): nu
 }
 
 /**
- * Evaluate procedural 3D volumetric cloud density in [0, 1] at world position (x, y, z)
- * and time `timeSeconds`. CPU twin of the GLSL/WGSL raymarch density sampler.
+ * Volumetric cloud density in [0, 1] at world position (x, y, z) and time `timeSeconds`: the CPU twin of
+ * `a3dCloudSampleDensity` (same baked noise volume, coverage field, height profile and erosion). `sampleDetail`
+ * false skips the detail erosion, like the light march's far samples.
  */
 export function evaluateCloudDensity3D(
   x: number,
   y: number,
   z: number,
   timeSeconds: number,
-  frame: VolumetricCloudsFrame
+  frame: VolumetricCloudsFrame,
+  sampleDetail = true
 ): number {
-  if (frame.coverage <= 0 || frame.density <= 0) return 0;
-  const hFrac = (y - frame.altitude) / Math.max(1, frame.thickness);
-  if (hFrac <= 0 || hFrac >= 1) return 0;
-
+  if (frame.coverage <= 0.001 || frame.density <= 0) return 0;
+  const h = (y - frame.altitude) / Math.max(1, frame.thickness);
+  if (h <= 0 || h >= 1) return 0;
   const t = finiteOr(timeSeconds, 0);
-  const shear = hFrac * 180;
-  const wx = x - frame.wind[0] * t - frame.wind[0] * 0.02 * shear;
-  const wy = y - frame.wind[1] * t;
-  const wz = z - frame.wind[2] * t - frame.wind[2] * 0.02 * shear;
-
-  const baseNoise = tileablePerlinWorley3D(wx * frame.shapeScale, wy * frame.shapeScale * 1.35, wz * frame.shapeScale);
-  const heightGrad = cloudHeightProfile(hFrac, frame.styleIndex, frame.anvilBias);
-  let baseCloud = baseNoise * heightGrad;
-
-  const coverageThreshold = 1 - frame.coverage;
-  baseCloud = clamp(remap(baseCloud, coverageThreshold * 0.85, 1.0, 0.0, 1.0), 0, 1);
-  if (baseCloud <= 1e-4) return 0;
-
-  if (frame.detailErosion > 0) {
-    const erode = tileableWorley3D(wx * frame.detailScale, wy * frame.detailScale, wz * frame.detailScale, 16);
-    const heightMod = mix(erode, 1 - erode, clamp(hFrac * 1.35, 0, 1));
-    const carved = remap(baseCloud, heightMod * frame.detailErosion * 0.45, 1.0, 0.0, 1.0);
-    baseCloud = clamp(carved, 0, 1);
-  }
-
-  return baseCloud;
+  const ax = x - frame.wind[0] * t - frame.wind[0] * h * CLOUD_WIND_SHEAR_SECONDS;
+  const ay = y - frame.wind[1] * t;
+  const az = z - frame.wind[2] * t - frame.wind[2] * h * CLOUD_WIND_SHEAR_SECONDS;
+  const s = frame.shapeScale * CLOUD_SHAPE_TILE;
+  const weather = sampleCloudNoiseCpu(ax * s * CLOUD_WEATHER_SCALE, 0.23, az * s * CLOUD_WEATHER_SCALE)[0];
+  const localCoverage = clamp(frame.coverage + (weather - 0.5) * CLOUD_WEATHER_SPREAD, 0, 1);
+  const sheet = frame.styleIndex === 1 ? 1 : 0;
+  const hs = mix(1, STRATUS_HORIZONTAL_STRETCH, sheet);
+  const shape = sampleCloudNoiseCpu(ax * s * hs, ay * s * mix(CLOUD_VERTICAL_STRETCH, STRATUS_VERTICAL_STRETCH, sheet), az * s * hs)[0];
+  const prof = cloudHeightProfile(h, frame.styleIndex, frame.anvilBias);
+  const dens = clamp(remap(shape * prof, 1 - localCoverage * (CLOUD_COVERAGE_GAIN + STRATUS_COVERAGE_BOOST * sheet), 1, 0, 1), 0, 1);
+  if (dens <= 0 || !sampleDetail || frame.detailErosion <= 0.001) return dens;
+  const k = frame.detailScale * CLOUD_DETAIL_TILE;
+  const d = sampleCloudNoiseCpu(ax * k, ay * k, az * k);
+  const hf = d[1] * 0.625 + d[2] * 0.25 + d[3] * 0.125;
+  const hm = mix(1 - hf, hf, clamp(h * 5, 0, 1));
+  return clamp(remap(dens, hm * frame.detailErosion * CLOUD_EROSION_GAIN, 1, 0, 1), 0, 1);
 }
 
 /**
@@ -531,6 +529,89 @@ export function sampleCloudShadowAt(
   const opticalDepth = avgDensity * frame.thickness * frame.density * frame.shadowStrength * Math.min(invSin, 3.0) * 0.032;
   const transmittance = Math.exp(-Math.max(0, opticalDepth));
   return clamp(mix(1.0, transmittance, horizonFade), 0, 1);
+}
+
+/**
+ * Scale on the sun-ward optical depth of the light march. The 6-step light march samples a cone of the deck far
+ * coarser than the ~20 m mean free path of cumulus extinction, and single-path Beer transmittance through it ignores
+ * the forward-peaked multiple scattering that carries sunlight into the deck; 0.25 keeps sunlit tops and faces bright
+ * and 1–2 km-thick bases dark (CPU twin `marchVolumetricCloudsCpu`, real-GPU look in `examples/sky-clouds-verify`).
+ */
+export const CLOUD_LIGHT_EXTINCTION = 0.25;
+/** Path length (m) over which the powder term reads local density: edges thinner than this darken away from the sun. */
+export const CLOUD_POWDER_DEPTH = 40;
+
+/** Result of `marchVolumetricCloudsCpu`: premultiplied in-scattered radiance and coverage along one view ray. */
+export interface CloudMarchSample {
+  readonly radiance: Vec3;
+  readonly opacity: number;
+}
+
+/**
+ * CPU reference of the GPU raymarch lighting (same step integration, light march, 3-octave multi-scattering,
+ * Beer-Powder and ambient terms as `volumetricCloudsFragmentGlsl`, without light shafts and aerial haze), for tests
+ * and lighting calibration. `origin` is the camera position in world metres; `dir` is a unit view direction.
+ * Uses the flat-deck slab bounds (no planet curvature), which is exact for near-zenith rays.
+ */
+export function marchVolumetricCloudsCpu(
+  frame: VolumetricCloudsFrame,
+  origin: Vec3,
+  dir: Vec3,
+  timeSeconds = 0,
+  options: { readonly marchSteps?: number; readonly lightSteps?: number; readonly lightExtinction?: number } = {}
+): CloudMarchSample {
+  const d = normalize3(dir);
+  const steps = Math.max(8, Math.round(options.marchSteps ?? 44));
+  const lightSteps = Math.max(2, Math.round(options.lightSteps ?? 6));
+  const base = frame.altitude;
+  const top = frame.altitude + frame.thickness;
+  if (Math.abs(d[1]) < 1e-4) return { radiance: [0, 0, 0], opacity: 0 };
+  const t0 = (base - origin[1]) / d[1];
+  const t1 = (top - origin[1]) / d[1];
+  const tStart = Math.max(0, Math.min(t0, t1));
+  const tEnd = Math.min(Math.max(t0, t1), tStart + 36000);
+  if (tEnd <= tStart) return { radiance: [0, 0, 0], opacity: 0 };
+  const sun = frame.sunDirection;
+  const cosTheta = clamp(d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2], -1, 1);
+  const phase = dualLobeHGPhase(cosTheta, frame.eccentricityForward, frame.eccentricityBack, frame.forwardLobeWeight);
+  const ds = (tEnd - tStart) / steps;
+  let transmittance = 1;
+  const out: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < steps; i++) {
+    const t = tStart + (i + 0.5) * ds;
+    const px = origin[0] + d[0] * t, py = origin[1] + d[1] * t, pz = origin[2] + d[2] * t;
+    const dens = evaluateCloudDensity3D(px, py, pz, timeSeconds, frame);
+    if (dens <= 0.003) continue;
+    const sigmaT = dens * frame.density;
+    const lightStep = (frame.thickness * 0.6) / lightSteps;
+    let lightDepth = 0;
+    for (let l = 0; l < lightSteps; l++) {
+      const lt = (l + 0.5) * lightStep;
+      lightDepth += evaluateCloudDensity3D(px + sun[0] * lt, py + sun[1] * lt, pz + sun[2] * lt, timeSeconds, frame, l < 2) * frame.density * lightStep;
+    }
+    lightDepth *= options.lightExtinction ?? CLOUD_LIGHT_EXTINCTION;
+    // Powder (dark-edge) term on the local density, so thin edges darken away from the sun while sunlit faces stay bright.
+    const powder = 1 - frame.powderStrength * Math.exp(-sigmaT * CLOUD_POWDER_DEPTH * 2);
+    let ms = 0;
+    let a = 1, b = 1, c = 1;
+    for (let o = 0; o < 3; o++) {
+      const beer = Math.exp(-lightDepth * b);
+      const pMix = mix(powder, 1, clamp(cosTheta * 0.5 + 0.5, 0, 1) * 0.65);
+      ms += a * beer * pMix * mix(0.07957747, phase, c);
+      a *= 0.52; b *= 0.45; c *= 0.55;
+    }
+    const silver = Math.exp(-lightDepth * 0.35) * Math.pow(Math.max(cosTheta, 0), 6) * frame.silverLiningIntensity * 0.22;
+    const hFrac = clamp((py - frame.altitude) / Math.max(frame.thickness, 1), 0, 1);
+    const stepTrans = Math.exp(-sigmaT * ds);
+    for (let k = 0; k < 3; k++) {
+      const ambient = mix(frame.skyHorizonColor[k]! * 0.5, (frame.skyZenithColor[k]! + frame.skyHorizonColor[k]!) * 0.62, hFrac);
+      const lum = (frame.sunColor[k]! * (ms * 3.8 + silver) + ambient * 0.5) * frame.cloudTint[k]!;
+      out[k] += transmittance * (1 - stepTrans) * lum;
+    }
+    transmittance *= stepTrans;
+    if (transmittance < 0.01) break;
+  }
+  return { radiance: out, opacity: clamp(1 - transmittance, 0, 1) };
 }
 
 // ---------------------------------------------------------------------------
@@ -661,6 +742,137 @@ fn a3dSampleCloudShadow(worldPos: vec3<f32>, sunDir: vec3<f32>, time: f32, cloud
 
 export const VOLUMETRIC_CLOUDS_SHADER_MARKER = "aura3d.volumetric.clouds";
 
+/** Noise-volume tiles per metre = shapeScale x this (cumulus: one 64^3 tile spans ~5.2 km, base cells ~1.3 km). */
+export const CLOUD_SHAPE_TILE = 0.8;
+/** Coverage field frequency relative to the shape tile (clusters and clear gaps several km across). */
+export const CLOUD_WEATHER_SCALE = 0.17;
+/** How far the coverage field moves local coverage around the authored value. */
+export const CLOUD_WEATHER_SPREAD = 1.1;
+/** Vertical compression of the shape noise inside the deck. */
+export const CLOUD_VERTICAL_STRETCH = 1.6;
+/** Coverage -> shape threshold gain (coverage 1 keeps every cell, 0.5 about the upper half of the shape noise). */
+export const CLOUD_COVERAGE_GAIN = 0.55;
+/** Detail erosion depth at detailErosion 1. */
+export const CLOUD_EROSION_GAIN = 0.9;
+/** Detail-noise tiles per metre = detailScale x this (cumulus: 32-cell octave ~50 m, 8-cell ~200 m). */
+export const CLOUD_DETAIL_TILE = 0.35;
+/** Stratus (style 1): horizontal stretch of the shape noise, vertical compression and extra coverage, for a sheet. */
+export const STRATUS_HORIZONTAL_STRETCH = 0.6;
+export const STRATUS_VERTICAL_STRETCH = 3.2;
+export const STRATUS_COVERAGE_BOOST = 0.08;
+/** Distance (m) at which the deck starts to fade into the horizon haze. */
+export const CLOUD_FADE_START = 16000;
+/** Distance (m) beyond which no cloud is drawn (fully faded). */
+export const CLOUD_FADE_END = 36000;
+/** Extinction of the cloud-to-camera haze per metre (about 60% haze at 20 km). */
+export const CLOUD_HAZE_PER_METRE = 4.6e-5;
+/** Seconds of wind lead at the deck top relative to its base (wind shear tilts towers downwind). */
+export const CLOUD_WIND_SHEAR_SECONDS = 40;
+
+/**
+ * Procedural cloud density field shared by the raymarch pass and the ground cloud-shadow apply pass (GLSL 300 es):
+ * `a3dCloudSampleDensity(worldPos, sampleDetail)` reads `u_wind`, `u_cloudLayer`, `u_cloudShape` and `u_cloudMisc`
+ * (layout in `VOLUMETRIC_CLOUDS_PORTABLE_BINDINGS`) and samples the baked noise volume `u_cloudNoise` (CloudNoise.ts).
+ */
+export const VOLUMETRIC_CLOUD_DENSITY_GLSL = /* glsl */ `
+precision highp sampler3D;
+uniform highp sampler3D u_cloudNoise;
+
+float a3dCloudRemap(float v, float inLo, float inHi, float outLo, float outHi) {
+  return outLo + ((v - inLo) / max(inHi - inLo, 1e-5)) * (outHi - outLo);
+}
+
+float a3dCloudHeightProfile(float h, float styleIdx, float anvilBias) {
+  if (styleIdx > 0.5 && styleIdx < 1.5) {
+    return smoothstep(0.0, 0.18, h) * (1.0 - smoothstep(0.38, 0.9, h));
+  }
+  if (styleIdx >= 1.5 && styleIdx < 2.5) {
+    float base = smoothstep(0.0, 0.08, h);
+    float topCut = 1.0 - smoothstep(0.84, 1.0, h);
+    float waist = mix(1.0, 0.72, smoothstep(0.25, 0.58, h) * (1.0 - smoothstep(0.58, 0.78, h)));
+    float flare = mix(1.0, 1.28, smoothstep(0.64, 0.85, h) * anvilBias);
+    return clamp(base * topCut * waist * flare, 0.0, 1.0);
+  }
+  if (styleIdx >= 2.5) {
+    return smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.6, 0.98, h));
+  }
+  return smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.45, 1.0, h));
+}
+
+// Density in [0, 1]: a low-frequency coverage field and the Perlin-Worley base shape from the baked noise volume
+// (CloudNoise.ts), shaped by the style's height profile, then eroded by the high-frequency Worley octaves
+// (wispy bases, billowy tops) when sampleDetail is set.
+float a3dCloudSampleDensity(vec3 pos, bool sampleDetail) {
+  float thickness = max(u_cloudLayer.y, 1.0);
+  float h = (pos.y - u_cloudLayer.x) / thickness;
+  if (h <= 0.0 || h >= 1.0 || u_cloudLayer.z <= 0.001) return 0.0;
+  vec3 adv = pos - u_wind.xyz * u_wind.w;
+  adv.xz -= u_wind.xz * (h * ${CLOUD_WIND_SHEAR_SECONDS.toFixed(1)});
+  float s = u_cloudShape.x * ${CLOUD_SHAPE_TILE.toFixed(3)};
+  float weather = texture(u_cloudNoise, vec3(adv.x * s * ${CLOUD_WEATHER_SCALE.toFixed(3)}, 0.23, adv.z * s * ${CLOUD_WEATHER_SCALE.toFixed(3)})).r;
+  float localCoverage = clamp(u_cloudLayer.z + (weather - 0.5) * ${CLOUD_WEATHER_SPREAD.toFixed(3)}, 0.0, 1.0);
+  float sheet = u_cloudMisc.x > 0.5 && u_cloudMisc.x < 1.5 ? 1.0 : 0.0;
+  float hs = mix(1.0, ${STRATUS_HORIZONTAL_STRETCH.toFixed(3)}, sheet);
+  float shape = texture(u_cloudNoise, adv * s * vec3(hs, mix(${CLOUD_VERTICAL_STRETCH.toFixed(3)}, ${STRATUS_VERTICAL_STRETCH.toFixed(3)}, sheet), hs)).r;
+  float prof = a3dCloudHeightProfile(h, u_cloudMisc.x, u_cloudShape.w);
+  float dens = clamp(a3dCloudRemap(shape * prof, 1.0 - localCoverage * (${CLOUD_COVERAGE_GAIN.toFixed(3)} + ${STRATUS_COVERAGE_BOOST.toFixed(3)} * sheet), 1.0, 0.0, 1.0), 0.0, 1.0);
+  if (dens <= 0.0 || !sampleDetail || u_cloudShape.z <= 0.001) return dens;
+  vec4 d = texture(u_cloudNoise, adv * u_cloudShape.y * ${CLOUD_DETAIL_TILE.toFixed(3)});
+  float hf = d.g * 0.625 + d.b * 0.25 + d.a * 0.125;
+  float hm = mix(1.0 - hf, hf, clamp(h * 5.0, 0.0, 1.0));
+  return clamp(a3dCloudRemap(dens, hm * u_cloudShape.z * ${CLOUD_EROSION_GAIN.toFixed(3)}, 1.0, 0.0, 1.0), 0.0, 1.0);
+}
+`;
+
+/** WGSL twin of `VOLUMETRIC_CLOUD_DENSITY_GLSL` (reads the same uniforms through the portable `aura` block). */
+export const VOLUMETRIC_CLOUD_DENSITY_WGSL = /* wgsl */ `
+fn a3dCloudRemap(v: f32, inLo: f32, inHi: f32, outLo: f32, outHi: f32) -> f32 {
+  return outLo + ((v - inLo) / max(inHi - inLo, 1e-5)) * (outHi - outLo);
+}
+
+fn a3dCloudHeightProfile(h: f32, styleIdx: f32, anvilBias: f32) -> f32 {
+  if (styleIdx > 0.5 && styleIdx < 1.5) {
+    return smoothstep(0.0, 0.18, h) * (1.0 - smoothstep(0.38, 0.9, h));
+  }
+  if (styleIdx >= 1.5 && styleIdx < 2.5) {
+    let base = smoothstep(0.0, 0.08, h);
+    let topCut = 1.0 - smoothstep(0.84, 1.0, h);
+    let waist = mix(1.0, 0.72, smoothstep(0.25, 0.58, h) * (1.0 - smoothstep(0.58, 0.78, h)));
+    let flare = mix(1.0, 1.28, smoothstep(0.64, 0.85, h) * anvilBias);
+    return clamp(base * topCut * waist * flare, 0.0, 1.0);
+  }
+  if (styleIdx >= 2.5) {
+    return smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(0.6, 0.98, h));
+  }
+  return smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(0.45, 1.0, h));
+}
+
+fn a3dCloudNoise(uvw: vec3<f32>) -> vec4<f32> {
+  return textureSampleLevel(u_cloudNoiseTexture, u_cloudNoiseSampler, uvw, 0.0);
+}
+
+fn a3dCloudSampleDensity(pos: vec3<f32>, sampleDetail: bool) -> f32 {
+  let thickness = max(aura.u_cloudLayer.y, 1.0);
+  let h = (pos.y - aura.u_cloudLayer.x) / thickness;
+  if (h <= 0.0 || h >= 1.0 || aura.u_cloudLayer.z <= 0.001) { return 0.0; }
+  var adv = pos - aura.u_wind.xyz * aura.u_wind.w;
+  adv = vec3<f32>(adv.x - aura.u_wind.x * h * ${CLOUD_WIND_SHEAR_SECONDS.toFixed(1)}, adv.y, adv.z - aura.u_wind.z * h * ${CLOUD_WIND_SHEAR_SECONDS.toFixed(1)});
+  let s = aura.u_cloudShape.x * ${CLOUD_SHAPE_TILE.toFixed(3)};
+  let weather = a3dCloudNoise(vec3<f32>(adv.x * s * ${CLOUD_WEATHER_SCALE.toFixed(3)}, 0.23, adv.z * s * ${CLOUD_WEATHER_SCALE.toFixed(3)})).r;
+  let localCoverage = clamp(aura.u_cloudLayer.z + (weather - 0.5) * ${CLOUD_WEATHER_SPREAD.toFixed(3)}, 0.0, 1.0);
+  let sheet = select(0.0, 1.0, aura.u_cloudMisc.x > 0.5 && aura.u_cloudMisc.x < 1.5);
+  let hs = mix(1.0, ${STRATUS_HORIZONTAL_STRETCH.toFixed(3)}, sheet);
+  let shape = a3dCloudNoise(adv * s * vec3<f32>(hs, mix(${CLOUD_VERTICAL_STRETCH.toFixed(3)}, ${STRATUS_VERTICAL_STRETCH.toFixed(3)}, sheet), hs)).r;
+  let prof = a3dCloudHeightProfile(h, aura.u_cloudMisc.x, aura.u_cloudShape.w);
+  let dens = clamp(a3dCloudRemap(shape * prof, 1.0 - localCoverage * (${CLOUD_COVERAGE_GAIN.toFixed(3)} + ${STRATUS_COVERAGE_BOOST.toFixed(3)} * sheet), 1.0, 0.0, 1.0), 0.0, 1.0);
+  if (dens <= 0.0 || !sampleDetail || aura.u_cloudShape.z <= 0.001) { return dens; }
+  let d = a3dCloudNoise(adv * aura.u_cloudShape.y * ${CLOUD_DETAIL_TILE.toFixed(3)});
+  let hf = d.g * 0.625 + d.b * 0.25 + d.a * 0.125;
+  let hm = mix(1.0 - hf, hf, clamp(h * 5.0, 0.0, 1.0));
+  return clamp(a3dCloudRemap(dens, hm * aura.u_cloudShape.z * ${CLOUD_EROSION_GAIN.toFixed(3)}, 1.0, 0.0, 1.0), 0.0, 1.0);
+}
+`;
+
 export const VOLUMETRIC_CLOUDS_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_invViewProj", kind: "mat4" },
   { name: "u_cameraPosition", kind: "vec3" },
@@ -673,7 +885,8 @@ export const VOLUMETRIC_CLOUDS_PORTABLE_BINDINGS: readonly PortableShaderBinding
   { name: "u_cloudLayer", kind: "vec4" }, // x altitude, y thickness, z coverage, w density
   { name: "u_cloudShape", kind: "vec4" }, // x shapeScale, y detailScale, z detailErosion, w anvilBias
   { name: "u_cloudPhase", kind: "vec4" }, // x gForward, y gBack, z forwardWeight, w silverLiningIntensity
-  { name: "u_cloudMisc", kind: "vec4" } // x styleIndex, y powderStrength, z lightShaftIntensity, w frameIndex
+  { name: "u_cloudMisc", kind: "vec4" }, // x styleIndex, y powderStrength, z lightShaftIntensity, w frameIndex
+  { name: "u_cloudNoise", kind: "texture3d", required: true } // baked noise volume (CloudNoise.ts), repeat-addressed
 ];
 
 export interface VolumetricCloudsUniformBlock {
@@ -708,6 +921,37 @@ export function packVolumetricCloudsUniforms(
   };
 }
 
+/**
+ * Shared sun-visibility term (GLSL): Beer transmittance of the sun path from `p` up through the deck, marching the
+ * same density field the clouds draw (detail erosion included, so shadows match the visible cloud edges). Ground cloud shadows and the light-shaft term use it.
+ */
+export const CLOUD_SUN_TRANSMITTANCE_GLSL = /* glsl */ `
+float a3dCloudSunTransmittance(vec3 p, vec3 s) {
+  float top = u_cloudLayer.x + max(u_cloudLayer.y, 1.0);
+  if (s.y < 0.02 || p.y >= top || u_cloudLayer.z <= 0.001) return 1.0;
+  float t0 = max(0.0, (u_cloudLayer.x - p.y) / s.y);
+  float t1 = (top - p.y) / s.y;
+  float seg = (t1 - t0) * 0.25;
+  float tau = 0.0;
+  for (int i = 0; i < 4; i++) tau += a3dCloudSampleDensity(p + s * (t0 + (float(i) + 0.5) * seg), true);
+  return exp(-tau * seg * u_cloudLayer.w * ${CLOUD_LIGHT_EXTINCTION.toFixed(4)});
+}
+`;
+
+/** WGSL twin of `CLOUD_SUN_TRANSMITTANCE_GLSL`. */
+export const CLOUD_SUN_TRANSMITTANCE_WGSL = /* wgsl */ `
+fn a3dCloudSunTransmittance(p: vec3<f32>, s: vec3<f32>) -> f32 {
+  let top = aura.u_cloudLayer.x + max(aura.u_cloudLayer.y, 1.0);
+  if (s.y < 0.02 || p.y >= top || aura.u_cloudLayer.z <= 0.001) { return 1.0; }
+  let t0 = max(0.0, (aura.u_cloudLayer.x - p.y) / s.y);
+  let t1 = (top - p.y) / s.y;
+  let seg = (t1 - t0) * 0.25;
+  var tau = 0.0;
+  for (var i = 0; i < 4; i += 1) { tau += a3dCloudSampleDensity(p + s * (t0 + (f32(i) + 0.5) * seg), true); }
+  return exp(-tau * seg * aura.u_cloudLayer.w * ${CLOUD_LIGHT_EXTINCTION.toFixed(4)});
+}
+`;
+
 /** Fullscreen vertex shader for the volumetric cloud pass (GLSL 300 es). */
 export function volumetricCloudsVertexGlsl(clipZ: number = SKY_STANDARD_CLIP_Z): string {
   return `#version 300 es
@@ -721,12 +965,197 @@ void main() {
 `;
 }
 
-/** Full 3D raymarched volumetric cloud + crepuscular shaft fragment shader (GLSL 300 es). */
+interface MarchDialect {
+  readonly u: string; // uniform prefix ("" or "aura.")
+  readonly v3: string; readonly v4: string; readonly f: string;
+  readonly letv: string; // immutable binding keyword
+  readonly varv: string; // mutable binding keyword
+  readonly decl: (kw: string, name: string, type: string) => string;
+}
+
+const GLSL_DIALECT: MarchDialect = { u: "", v3: "vec3", v4: "vec4", f: "float", letv: "", varv: "", decl: (_kw, name, type) => `${type} ${name}` };
+const WGSL_DIALECT: MarchDialect = { u: "aura.", v3: "vec3<f32>", v4: "vec4<f32>", f: "f32", letv: "let", varv: "var", decl: (kw, name) => `${kw} ${name}` };
+
+/**
+ * The raymarch body shared by the GLSL and WGSL stages. Inputs: `dir` (unit view ray), `fragXY` (pixel). Output:
+ * `outColor` (premultiplied scattered radiance, coverage).
+ */
+function marchBody(d: MarchDialect, marchSteps: number, lightSteps: number, enableShafts: boolean, enableHaze: boolean): string {
+  const U = d.u, V3 = d.v3, F = d.f;
+  const L = (name: string, type: string): string => d.decl(d.letv, name, type);
+  const M = (name: string, type: string): string => d.decl(d.varv, name, type);
+  const loop = (i: string, n: string | number): string => d === GLSL_DIALECT ? `for (int ${i} = 0; ${i} < ${n}; ${i}++)` : `for (var ${i} = 0; ${i} < ${n}; ${i} += 1)`;
+  const fi = (i: string): string => d === GLSL_DIALECT ? `float(${i})` : `f32(${i})`;
+  return `
+  ${L("sunDir", V3)} = normalize(${U}u_sunDirection);
+  ${L("rInner", F)} = A3D_CLD_PLANET_R + ${U}u_cloudLayer.x;
+  ${L("rOuter", F)} = rInner + max(${U}u_cloudLayer.y, 1.0);
+  ${L("hitInner", d === GLSL_DIALECT ? "vec2" : "vec2<f32>")} = a3dCloudShellHit(${U}u_cameraPosition.y, dir.y, rInner);
+  ${L("hitOuter", d === GLSL_DIALECT ? "vec2" : "vec2<f32>")} = a3dCloudShellHit(${U}u_cameraPosition.y, dir.y, rOuter);
+  ${M("tStart", F)} = 0.0;
+  ${M("tEnd", F)} = -1.0;
+  if (${U}u_cameraPosition.y < ${U}u_cloudLayer.x) {
+    if (dir.y > -0.02 && hitInner.y > 0.0) { tStart = max(0.0, hitInner.y); tEnd = max(tStart, hitOuter.y); }
+  } else if (${U}u_cameraPosition.y > ${U}u_cloudLayer.x + ${U}u_cloudLayer.y) {
+    if (hitOuter.y > 0.0) { tStart = max(0.0, hitOuter.x); tEnd = select3(hitOuter.y, min(hitInner.x, hitOuter.y), hitInner.x > 0.0); }
+  } else {
+    tEnd = select3(hitOuter.y, hitInner.x, dir.y < 0.0 && hitInner.x > 0.0);
+  }
+  // The deck fades out between CLOUD_FADE_START and CLOUD_FADE_END metres (it sinks into the horizon haze there), so
+  // nothing past the fade end is marched and no hard cut-off line appears.
+  tEnd = min(tEnd, min(tStart + 20000.0, ${CLOUD_FADE_END.toFixed(1)}));
+  ${L("raySpan", F)} = tEnd - tStart;
+  ${M("scattered", V3)} = ${V3}(0.0);
+  ${M("transmittance", F)} = 1.0;
+  ${M("shaftDim", F)} = 0.0;
+  ${M("avgDist", F)} = tStart;
+  ${L("jitter", F)} = a3dCloudBlueNoise(fragXY, ${U}u_cloudMisc.w);
+  ${L("cosTheta", F)} = clamp(dot(dir, sunDir), -1.0, 1.0);
+  if (raySpan > 1.0 && ${U}u_cloudLayer.z > 0.001 && ${U}u_cloudLayer.w > 0.0) {
+    // Fine step: the budget over the ray, with up to twice the budget on long grazing rays (towards the horizon).
+    // Empty air is crossed at twice the fine step; the first sample that lands in cloud backs up one fine step and
+    // the march continues fine until several empty samples in a row, so cloud edges are sampled at the fine step
+    // (no stair-stepped or dithered silhouettes) while clear sky costs half.
+    ${L("stepCount", F)} = floor(${marchSteps.toFixed(1)} * (1.0 + smoothstep(4000.0, 16000.0, raySpan)));
+    ${L("ds", F)} = raySpan / stepCount;
+    ${M("t", F)} = tStart + ds * jitter;
+    ${M("fine", F)} = 0.0;
+    ${M("emptyRun", F)} = 0.0;
+    ${L("phase", F)} = a3dCloudDualPhase(cosTheta);
+    ${L("lightStep", F)} = (${U}u_cloudLayer.y * 0.6) / ${lightSteps.toFixed(1)};
+    ${M("weightedDist", F)} = 0.0;
+    ${M("distWeight", F)} = 0.0;
+    ${loop("i", marchSteps * 2 + 8)} {
+      if (t >= tEnd) { break; }
+      ${L("p", V3)} = ${U}u_cameraPosition + dir * t;
+      ${L("dens", F)} = a3dCloudSampleDensity(p, true) * (1.0 - smoothstep(${CLOUD_FADE_START.toFixed(1)}, ${CLOUD_FADE_END.toFixed(1)}, t));
+      if (dens > 0.003 && fine < 0.5) {
+        // Coarse step hit cloud: back up and resample at the fine step.
+        fine = 1.0;
+        emptyRun = 0.0;
+        t = max(tStart, t - ds);
+        continue;
+      }
+      if (dens > 0.003) {
+        emptyRun = 0.0;
+        ${L("sigmaT", F)} = dens * ${U}u_cloudLayer.w;
+        ${M("lightOpticalDepth", F)} = 0.0;
+        ${loop("l", lightSteps)} {
+          lightOpticalDepth += a3dCloudSampleDensity(p + sunDir * ((${fi("l")} + 0.5) * lightStep), l < 2);
+        }
+        lightOpticalDepth *= ${U}u_cloudLayer.w * lightStep * ${CLOUD_LIGHT_EXTINCTION.toFixed(4)};
+        ${L("powder", F)} = 1.0 - ${U}u_cloudMisc.y * exp(-sigmaT * ${(CLOUD_POWDER_DEPTH * 2).toFixed(1)});
+        ${L("pMix", F)} = mix(powder, 1.0, clamp(cosTheta * 0.5 + 0.5, 0.0, 1.0) * 0.65);
+        // Three-octave multiple-scattering approximation (Wrenninge): each octave scatters less, sees less extinction
+        // and a more isotropic phase.
+        ${M("msEnergy", F)} = 0.0;
+        ${M("aOct", F)} = 1.0;
+        ${M("bOct", F)} = 1.0;
+        ${M("cOct", F)} = 1.0;
+        ${loop("o", 3)} {
+          msEnergy += aOct * exp(-lightOpticalDepth * bOct) * pMix * mix(0.07957747, phase, cOct);
+          aOct *= 0.52; bOct *= 0.45; cOct *= 0.55;
+        }
+        ${L("silver", F)} = exp(-lightOpticalDepth * 0.35) * pow(max(cosTheta, 1e-4), 6.0) * ${U}u_cloudPhase.w * 0.22;
+        ${L("hFrac", F)} = clamp((p.y - ${U}u_cloudLayer.x) / max(${U}u_cloudLayer.y, 1.0), 0.0, 1.0);
+        ${L("ambient", V3)} = mix(${U}u_skyHorizon * 0.5, (${U}u_skyZenith + ${U}u_skyHorizon) * 0.62, hFrac);
+        ${L("luminance", V3)} = (${U}u_sunColor * (msEnergy * 3.8 + silver) + ambient * 0.5) * ${U}u_cloudTint;
+        // Energy-conserving step integration (Hillaire 2015): S * (1 - exp(-sigma ds)) with S = luminance (albedo 1).
+        ${L("stepTrans", F)} = exp(-sigmaT * ds);
+        scattered += transmittance * (1.0 - stepTrans) * luminance;
+        ${L("stepAlpha", F)} = transmittance * (1.0 - stepTrans);
+        weightedDist += t * stepAlpha;
+        distWeight += stepAlpha;
+        transmittance *= stepTrans;
+        if (transmittance < 0.01) { break; }
+      } else if (fine > 0.5) {
+        emptyRun += 1.0;
+        if (emptyRun >= 4.0) { fine = 0.0; }
+      }
+      t += ds * (2.0 - fine);
+    }
+    if (distWeight > 1e-4) { avgDist = weightedDist / distWeight; }
+  }
+${enableShafts ? `
+  // Light shafts: the haze between the camera and the deck is lit only where the sun reaches it, so the cloud
+  // shadows in that haze read as darker beams around the sun. Drawn as extra coverage (darkening) over the sky.
+  if (${U}u_cloudMisc.z > 0.001 && cosTheta > 0.0 && sunDir.y > 0.03) {
+    ${L("span", F)} = min(select3(6000.0, tStart, tStart > 1.0), 6000.0);
+    ${M("vis", F)} = 0.0;
+    ${loop("k", 5)} {
+      vis += a3dCloudSunTransmittance(${U}u_cameraPosition + dir * ((${fi("k")} + jitter) * span * 0.2), sunDir);
+    }
+    ${L("forward", F)} = pow(cosTheta, 8.0);
+    shaftDim = (1.0 - vis * 0.2) * forward * ${U}u_cloudMisc.z * 0.55 * (1.0 - exp(-span * 0.0003));
+  }` : ""}
+  ${M("opacity", F)} = clamp(1.0 - transmittance, 0.0, 1.0);
+${enableHaze ? `
+  // Distance haze: far cloud blends toward the horizon colour (the Hillaire aerial term in miniature).
+  ${L("aerial", F)} = clamp((1.0 - exp(-avgDist * ${CLOUD_HAZE_PER_METRE.toExponential(2)})) * 0.95, 0.0, 0.95);
+  ${L("hazeColor", V3)} = mix(${U}u_skyHorizon, ${U}u_sunColor * 0.25, pow(max(cosTheta, 0.0), 8.0) * 0.4);
+  scattered = mix(scattered, hazeColor * opacity, aerial);` : ""}
+  opacity = 1.0 - (1.0 - opacity) * (1.0 - clamp(shaftDim, 0.0, 0.6));
+  outColor = ${d.v4}(max(${V3}(0.0), scattered), opacity);`;
+}
+
+const MARCH_HELPERS = (d: MarchDialect): string => d === GLSL_DIALECT ? `
+float a3dCloudHG(float cosTheta, float g) {
+  float g2 = g * g;
+  float d = max(1e-4, 1.0 + g2 - 2.0 * g * cosTheta);
+  return (1.0 - g2) / (4.0 * A3D_CLD_PI * d * sqrt(d));
+}
+float a3dCloudDualPhase(float cosTheta) {
+  return mix(a3dCloudHG(cosTheta, u_cloudPhase.y), a3dCloudHG(cosTheta, u_cloudPhase.x), u_cloudPhase.z);
+}
+float a3dCloudBlueNoise(vec2 fragCoord, float frameIdx) {
+  vec2 p = floor(fragCoord) + vec2(5.588238 * frameIdx);
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+vec2 a3dCloudShellHit(float y0, float dy, float radius) {
+  float r = A3D_CLD_PLANET_R + y0;
+  float b = r * dy;
+  float c = r * r - radius * radius;
+  float disc = b * b - c;
+  if (disc < 0.0) return vec2(-1.0);
+  float s = sqrt(disc);
+  return vec2(-b - s, -b + s);
+}
+float select3(float f, float t, bool c) { return c ? t : f; }
+` : `
+fn a3dCloudHG(cosTheta: f32, g: f32) -> f32 {
+  let g2 = g * g;
+  let d = max(1e-4, 1.0 + g2 - 2.0 * g * cosTheta);
+  return (1.0 - g2) / (4.0 * A3D_CLD_PI * d * sqrt(d));
+}
+fn a3dCloudDualPhase(cosTheta: f32) -> f32 {
+  return mix(a3dCloudHG(cosTheta, aura.u_cloudPhase.y), a3dCloudHG(cosTheta, aura.u_cloudPhase.x), aura.u_cloudPhase.z);
+}
+fn a3dCloudBlueNoise(fragCoord: vec2<f32>, frameIdx: f32) -> f32 {
+  let p = floor(fragCoord) + vec2<f32>(5.588238 * frameIdx);
+  return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
+}
+fn a3dCloudShellHit(y0: f32, dy: f32, radius: f32) -> vec2<f32> {
+  let r = A3D_CLD_PLANET_R + y0;
+  let b = r * dy;
+  let c = r * r - radius * radius;
+  let disc = b * b - c;
+  if (disc < 0.0) { return vec2<f32>(-1.0); }
+  let s = sqrt(disc);
+  return vec2<f32>(-b - s, -b + s);
+}
+fn select3(f: f32, t: f32, c: bool) -> f32 { return select(f, t, c); }
+`;
+
+function clampSteps(options: VolumetricCloudsShaderOptions): { marchSteps: number; lightSteps: number } {
+  return {
+    marchSteps: Math.max(16, Math.min(96, Math.round(options.marchSteps ?? 44))),
+    lightSteps: Math.max(3, Math.min(10, Math.round(options.lightSteps ?? 6)))
+  };
+}
+
+/** Raymarched volumetric cloud + light-shaft fragment shader (GLSL 300 es). */
 export function volumetricCloudsFragmentGlsl(options: VolumetricCloudsShaderOptions = {}): string {
-  const marchSteps = Math.max(16, Math.min(96, Math.round(options.marchSteps ?? 44)));
-  const lightSteps = Math.max(3, Math.min(10, Math.round(options.lightSteps ?? 6)));
-  const enableShafts = options.lightShafts !== false;
-  const enableHaze = options.aerialHaze !== false;
+  const { marchSteps, lightSteps } = clampSteps(options);
   return `#version 300 es
 // ${VOLUMETRIC_CLOUDS_SHADER_MARKER} fragment
 precision highp float;
@@ -750,466 +1179,43 @@ layout(location=0) out vec4 o_color;
 const float A3D_CLD_PI = 3.141592653589793;
 const float A3D_CLD_PLANET_R = 6360000.0;
 
-${CLOUD_SHADOW_GLSL}
-
-vec3 a3dCloudHash33(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.xxy + p.yxx) * p.zyx);
-}
-
-float a3dCloudWorley3(vec3 p, float period) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  float minD2 = 1.5;
-  for (int dz = -1; dz <= 1; dz++) {
-    for (int dy = -1; dy <= 1; dy++) {
-      for (int dx = -1; dx <= 1; dx++) {
-        vec3 off = vec3(float(dx), float(dy), float(dz));
-        vec3 cell = mod(mod(i + off, period) + period, period);
-        vec3 jitter = a3dCloudHash33(cell);
-        vec3 r = off + jitter - f;
-        minD2 = min(minD2, dot(r, r));
-      }
-    }
-  }
-  return clamp(1.0 - sqrt(minD2), 0.0, 1.0);
-}
-
-float a3dCloudRemap(float v, float inLo, float inHi, float outLo, float outHi) {
-  return outLo + ((v - inLo) / max(inHi - inLo, 1e-5)) * (outHi - outLo);
-}
-
-float a3dCloudHeightProfile(float h, float styleIdx, float anvilBias) {
-  if (styleIdx > 0.5 && styleIdx < 1.5) {
-    return smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.45, 0.88, h));
-  }
-  if (styleIdx >= 1.5 && styleIdx < 2.5) {
-    float base = smoothstep(0.0, 0.12, h);
-    float topCut = 1.0 - smoothstep(0.84, 1.0, h);
-    float waist = mix(1.0, 0.72, smoothstep(0.25, 0.58, h) * (1.0 - smoothstep(0.58, 0.78, h)));
-    float flare = mix(1.0, 1.28, smoothstep(0.64, 0.85, h) * anvilBias);
-    return clamp(base * topCut * waist * flare, 0.0, 1.0);
-  }
-  if (styleIdx >= 2.5) {
-    return smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.68, 0.98, h));
-  }
-  return smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.62, 1.0, h));
-}
-
-float a3dCloudSampleDensity(vec3 pos, bool sampleDetail) {
-  float altitude = u_cloudLayer.x;
-  float thickness = max(u_cloudLayer.y, 1.0);
-  float coverage = u_cloudLayer.z;
-  float h = (pos.y - altitude) / thickness;
-  if (h <= 0.0 || h >= 1.0 || coverage <= 0.001) return 0.0;
-
-  vec3 adv = pos - u_wind.xyz * u_wind.w - u_wind.xyz * (h * 3.6);
-  vec3 sp = adv * vec3(u_cloudShape.x, u_cloudShape.x * 1.35, u_cloudShape.x);
-  float perlin = a3dCloudShadowNoise3(sp, 8.0) * 0.57
-               + a3dCloudShadowNoise3(sp * 2.0, 16.0) * 0.29
-               + a3dCloudShadowNoise3(sp * 4.0, 32.0) * 0.14;
-  float worley = a3dCloudWorley3(sp, 8.0) * 0.65 + a3dCloudWorley3(sp * 2.0, 16.0) * 0.35;
-  float pw = clamp(a3dCloudRemap(perlin, -(1.0 - worley) * 0.65, 1.0, 0.0, 1.0), 0.0, 1.0);
-
-  float prof = a3dCloudHeightProfile(h, u_cloudMisc.x, u_cloudShape.w);
-  float baseCloud = clamp(a3dCloudRemap(pw * prof, (1.0 - coverage) * 0.85, 1.0, 0.0, 1.0), 0.0, 1.0);
-  if (baseCloud <= 0.001) return 0.0;
-
-  if (sampleDetail && u_cloudShape.z > 0.001) {
-    float erode = a3dCloudWorley3(adv * u_cloudShape.y, 16.0);
-    float hm = mix(erode, 1.0 - erode, clamp(h * 1.35, 0.0, 1.0));
-    baseCloud = clamp(a3dCloudRemap(baseCloud, hm * u_cloudShape.z * 0.45, 1.0, 0.0, 1.0), 0.0, 1.0);
-  }
-  return baseCloud;
-}
-
-float a3dCloudHG(float cosTheta, float g) {
-  float g2 = g * g;
-  float d = max(1e-4, 1.0 + g2 - 2.0 * g * cosTheta);
-  return (1.0 - g2) / (4.0 * A3D_CLD_PI * d * sqrt(d));
-}
-
-float a3dCloudDualPhase(float cosTheta) {
-  return mix(a3dCloudHG(cosTheta, u_cloudPhase.y), a3dCloudHG(cosTheta, u_cloudPhase.x), u_cloudPhase.z);
-}
-
-float a3dCloudBlueNoise(vec2 fragCoord, float frameIdx) {
-  vec2 p = fragCoord + vec2(5.588238 * frameIdx);
-  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
-
-vec2 a3dCloudShellHit(float y0, float dy, float radius) {
-  float r = A3D_CLD_PLANET_R + y0;
-  float b = r * dy;
-  float c = r * r - radius * radius;
-  float disc = b * b - c;
-  if (disc < 0.0) return vec2(-1.0);
-  float s = sqrt(disc);
-  return vec2(-b - s, -b + s);
-}
-
+${VOLUMETRIC_CLOUD_DENSITY_GLSL}
+${CLOUD_SUN_TRANSMITTANCE_GLSL}
+${MARCH_HELPERS(GLSL_DIALECT)}
 void main() {
   vec4 farW = u_invViewProj * vec4(v_clip, 1.0, 1.0);
   vec4 nearW = u_invViewProj * vec4(v_clip, 0.0, 1.0);
   vec3 dir = normalize(farW.xyz / farW.w - nearW.xyz / nearW.w);
-  vec3 sunDir = normalize(u_sunDirection);
-
-  float rInner = A3D_CLD_PLANET_R + u_cloudLayer.x;
-  float rOuter = rInner + max(u_cloudLayer.y, 1.0);
-  vec2 hitInner = a3dCloudShellHit(u_cameraPosition.y, dir.y, rInner);
-  vec2 hitOuter = a3dCloudShellHit(u_cameraPosition.y, dir.y, rOuter);
-
-  float tStart = 0.0;
-  float tEnd = 0.0;
-  if (u_cameraPosition.y < u_cloudLayer.x) {
-    if (dir.y < -0.02 || hitInner.y <= 0.0) {
-      o_color = vec4(0.0, 0.0, 0.0, 0.0);
-      return;
-    }
-    tStart = max(0.0, hitInner.y);
-    tEnd = max(tStart, hitOuter.y);
-  } else if (u_cameraPosition.y > u_cloudLayer.x + u_cloudLayer.y) {
-    if (hitOuter.y <= 0.0) {
-      o_color = vec4(0.0, 0.0, 0.0, 0.0);
-      return;
-    }
-    tStart = max(0.0, hitOuter.x);
-    tEnd = hitInner.x > 0.0 ? min(hitInner.x, hitOuter.y) : hitOuter.y;
-  } else {
-    tStart = 0.0;
-    tEnd = dir.y < 0.0 && hitInner.x > 0.0 ? hitInner.x : hitOuter.y;
-  }
-
-  tEnd = min(tEnd, tStart + 36000.0);
-  float raySpan = tEnd - tStart;
-  if (raySpan <= 1.0 || u_cloudLayer.z <= 0.001 || u_cloudLayer.w <= 0.0) {
-    o_color = vec4(0.0, 0.0, 0.0, 0.0);
-    return;
-  }
-
-  float jitter = a3dCloudBlueNoise(gl_FragCoord.xy, u_cloudMisc.w);
-  float ds = raySpan / float(${marchSteps});
-  float t = tStart + ds * jitter;
-  float cosTheta = clamp(dot(dir, sunDir), -1.0, 1.0);
-  float phase = a3dCloudDualPhase(cosTheta);
-
-  vec3 scattered = vec3(0.0);
-  float transmittance = 1.0;
-  float weightedDist = 0.0;
-  float distWeight = 0.0;
-
-  for (int i = 0; i < ${marchSteps}; i++) {
-    vec3 p = u_cameraPosition + dir * t;
-    float dens = a3dCloudSampleDensity(p, true);
-    if (dens > 0.002) {
-      float sigmaT = dens * u_cloudLayer.w;
-      float lightStep = (u_cloudLayer.y * 0.65) / float(${lightSteps});
-      float lightOpticalDepth = 0.0;
-      for (int l = 0; l < ${lightSteps}; l++) {
-        float lt = (float(l) + 0.5) * lightStep;
-        float ld = a3dCloudSampleDensity(p + sunDir * lt, l < 2);
-        lightOpticalDepth += ld * u_cloudLayer.w * lightStep;
-      }
-
-      // Multi-scattering 3-octave approximation + Beer-Powder silver lining.
-      float msEnergy = 0.0;
-      float aOct = 1.0;
-      float bOct = 1.0;
-      float cOct = 1.0;
-      for (int o = 0; o < 3; o++) {
-        float beer = exp(-lightOpticalDepth * bOct);
-        float powder = 1.0 - u_cloudMisc.y * exp(-lightOpticalDepth * 2.0 * bOct);
-        float pMix = mix(powder, 1.0, clamp(cosTheta * 0.5 + 0.5, 0.0, 1.0) * 0.65);
-        float phOct = mix(0.07957747, phase, cOct);
-        msEnergy += aOct * beer * pMix * phOct;
-        aOct *= 0.52;
-        bOct *= 0.45;
-        cOct *= 0.55;
-      }
-      float silver = exp(-lightOpticalDepth * 0.35) * pow(max(cosTheta, 0.0), 6.0) * u_cloudPhase.w * 0.22;
-      float hFrac = clamp((p.y - u_cloudLayer.x) / max(u_cloudLayer.y, 1.0), 0.0, 1.0);
-      vec3 ambient = mix(u_skyHorizon * 0.55, u_skyZenith * 0.9 + vec3(0.18), hFrac);
-      vec3 direct = u_sunColor * (msEnergy * 3.8 + silver);
-      vec3 luminance = (direct + ambient * 0.42) * u_cloudTint * sigmaT;
-
-      // Frostbite energy-conserving step integration.
-      float stepTrans = exp(-sigmaT * ds);
-      vec3 integ = (luminance - luminance * stepTrans) / max(sigmaT, 1e-5);
-      scattered += transmittance * integ;
-      float stepAlpha = transmittance * (1.0 - stepTrans);
-      weightedDist += t * stepAlpha;
-      distWeight += stepAlpha;
-      transmittance *= stepTrans;
-      if (transmittance < 0.015) break;
-    }
-    t += ds;
-  }
-
-  ${enableShafts ? `
-  if (u_cloudMisc.z > 0.001 && cosTheta > 0.05 && sunDir.y > 0.02) {
-    float shaftSpan = min(tStart, 6500.0);
-    float shaftDs = shaftSpan / 6.0;
-    vec4 shadowParams = vec4(u_cloudLayer.x, u_cloudLayer.y, u_cloudLayer.z, u_cloudLayer.w);
-    float shaftAcc = 0.0;
-    for (int sIdx = 0; sIdx < 6; sIdx++) {
-      float st = (float(sIdx) + jitter) * shaftDs;
-      vec3 sp = u_cameraPosition + dir * st;
-      float lit = a3dSampleCloudShadow(sp, sunDir, u_wind.w, shadowParams, u_wind.xyz);
-      shaftAcc += lit * exp(-st * 0.00022);
-    }
-    float beam = (shaftAcc / 6.0) * pow(max(cosTheta, 0.0), 4.0) * u_cloudMisc.z;
-    scattered += u_sunColor * beam * (0.35 + 0.65 * transmittance);
-  }` : ""}
-
-  float opacity = clamp(1.0 - transmittance, 0.0, 1.0);
-  ${enableHaze ? `
-  float avgDist = distWeight > 1e-4 ? weightedDist / distWeight : tStart;
-  float aerial = 1.0 - exp(-avgDist * 0.000038);
-  vec3 hazeColor = mix(u_skyHorizon, u_sunColor, pow(max(cosTheta, 0.0), 6.0) * 0.35);
-  scattered = mix(scattered, hazeColor * opacity, clamp(aerial * 0.85, 0.0, 0.9));
-  ` : ""}
-
-  o_color = vec4(max(vec3(0.0), scattered), opacity);
+  vec2 fragXY = gl_FragCoord.xy;
+  vec4 outColor;
+${marchBody(GLSL_DIALECT, marchSteps, lightSteps, options.lightShafts !== false, options.aerialHaze !== false)}
+  o_color = outColor;
 }
 `;
 }
 
-/** Native WebGPU (WGSL) 3D volumetric cloud + crepuscular shaft stages (twin of GLSL). */
+/** Native WebGPU (WGSL) twin of `volumetricCloudsFragmentGlsl`. */
 export function volumetricCloudsWgsl(options: VolumetricCloudsShaderOptions = {}): NativeShaderStages {
   const clipZ = skyClipZLiteral(options.clipZ ?? SKY_STANDARD_CLIP_Z);
-  const marchSteps = Math.max(16, Math.min(96, Math.round(options.marchSteps ?? 44)));
-  const lightSteps = Math.max(3, Math.min(10, Math.round(options.lightSteps ?? 6)));
-  const enableShafts = options.lightShafts !== false;
-  const enableHaze = options.aerialHaze !== false;
-
+  const { marchSteps, lightSteps } = clampSteps(options);
   const fragment = /* wgsl */ `
 // ${VOLUMETRIC_CLOUDS_SHADER_MARKER} fragment
 /* @aura3d-bindings */
 const A3D_CLD_PI: f32 = 3.141592653589793;
 const A3D_CLD_PLANET_R: f32 = 6360000.0;
 
-${CLOUD_SHADOW_WGSL}
-
-fn a3dCloudHash33(p0: vec3<f32>) -> vec3<f32> {
-  var p = fract(p0 * vec3<f32>(0.1031, 0.1030, 0.0973));
-  p += vec3<f32>(dot(p, p.yxz + vec3<f32>(33.33)));
-  return fract((p.xxy + p.yxx) * p.zyx);
-}
-
-fn a3dCloudWorley3(p: vec3<f32>, period: f32) -> f32 {
-  let i = floor(p);
-  let f = fract(p);
-  var minD2 = 1.5;
-  for (var dz = -1; dz <= 1; dz += 1) {
-    for (var dy = -1; dy <= 1; dy += 1) {
-      for (var dx = -1; dx <= 1; dx += 1) {
-        let off = vec3<f32>(f32(dx), f32(dy), f32(dz));
-        let cell = a3dCloudShadowMod3(i + off, period);
-        let jitter = a3dCloudHash33(cell);
-        let r = off + jitter - f;
-        minD2 = min(minD2, dot(r, r));
-      }
-    }
-  }
-  return clamp(1.0 - sqrt(minD2), 0.0, 1.0);
-}
-
-fn a3dCloudRemap(v: f32, inLo: f32, inHi: f32, outLo: f32, outHi: f32) -> f32 {
-  return outLo + ((v - inLo) / max(inHi - inLo, 1e-5)) * (outHi - outLo);
-}
-
-fn a3dCloudHeightProfile(h: f32, styleIdx: f32, anvilBias: f32) -> f32 {
-  if (styleIdx > 0.5 && styleIdx < 1.5) {
-    return smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.45, 0.88, h));
-  }
-  if (styleIdx >= 1.5 && styleIdx < 2.5) {
-    let base = smoothstep(0.0, 0.12, h);
-    let topCut = 1.0 - smoothstep(0.84, 1.0, h);
-    let waist = mix(1.0, 0.72, smoothstep(0.25, 0.58, h) * (1.0 - smoothstep(0.58, 0.78, h)));
-    let flare = mix(1.0, 1.28, smoothstep(0.64, 0.85, h) * anvilBias);
-    return clamp(base * topCut * waist * flare, 0.0, 1.0);
-  }
-  if (styleIdx >= 2.5) {
-    return smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.68, 0.98, h));
-  }
-  return smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.62, 1.0, h));
-}
-
-fn a3dCloudSampleDensity(pos: vec3<f32>, sampleDetail: bool) -> f32 {
-  let altitude = aura.u_cloudLayer.x;
-  let thickness = max(aura.u_cloudLayer.y, 1.0);
-  let coverage = aura.u_cloudLayer.z;
-  let h = (pos.y - altitude) / thickness;
-  if (h <= 0.0 || h >= 1.0 || coverage <= 0.001) { return 0.0; }
-
-  let adv = pos - aura.u_wind.xyz * aura.u_wind.w - aura.u_wind.xyz * (h * 3.6);
-  let sp = adv * vec3<f32>(aura.u_cloudShape.x, aura.u_cloudShape.x * 1.35, aura.u_cloudShape.x);
-  let perlin = a3dCloudShadowNoise3(sp, 8.0) * 0.57
-             + a3dCloudShadowNoise3(sp * 2.0, 16.0) * 0.29
-             + a3dCloudShadowNoise3(sp * 4.0, 32.0) * 0.14;
-  let worley = a3dCloudWorley3(sp, 8.0) * 0.65 + a3dCloudWorley3(sp * 2.0, 16.0) * 0.35;
-  let pw = clamp(a3dCloudRemap(perlin, -(1.0 - worley) * 0.65, 1.0, 0.0, 1.0), 0.0, 1.0);
-
-  let prof = a3dCloudHeightProfile(h, aura.u_cloudMisc.x, aura.u_cloudShape.w);
-  var baseCloud = clamp(a3dCloudRemap(pw * prof, (1.0 - coverage) * 0.85, 1.0, 0.0, 1.0), 0.0, 1.0);
-  if (baseCloud <= 0.001) { return 0.0; }
-
-  if (sampleDetail && aura.u_cloudShape.z > 0.001) {
-    let erode = a3dCloudWorley3(adv * aura.u_cloudShape.y, 16.0);
-    let hm = mix(erode, 1.0 - erode, clamp(h * 1.35, 0.0, 1.0));
-    baseCloud = clamp(a3dCloudRemap(baseCloud, hm * aura.u_cloudShape.z * 0.45, 1.0, 0.0, 1.0), 0.0, 1.0);
-  }
-  return baseCloud;
-}
-
-fn a3dCloudHG(cosTheta: f32, g: f32) -> f32 {
-  let g2 = g * g;
-  let d = max(1e-4, 1.0 + g2 - 2.0 * g * cosTheta);
-  return (1.0 - g2) / (4.0 * A3D_CLD_PI * d * sqrt(d));
-}
-
-fn a3dCloudDualPhase(cosTheta: f32) -> f32 {
-  return mix(a3dCloudHG(cosTheta, aura.u_cloudPhase.y), a3dCloudHG(cosTheta, aura.u_cloudPhase.x), aura.u_cloudPhase.z);
-}
-
-fn a3dCloudBlueNoise(fragCoord: vec2<f32>, frameIdx: f32) -> f32 {
-  let p = fragCoord + vec2<f32>(5.588238 * frameIdx);
-  return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
-}
-
-fn a3dCloudShellHit(y0: f32, dy: f32, radius: f32) -> vec2<f32> {
-  let r = A3D_CLD_PLANET_R + y0;
-  let b = r * dy;
-  let c = r * r - radius * radius;
-  let disc = b * b - c;
-  if (disc < 0.0) { return vec2<f32>(-1.0); }
-  let s = sqrt(disc);
-  return vec2<f32>(-b - s, -b + s);
-}
-
+${VOLUMETRIC_CLOUD_DENSITY_WGSL}
+${CLOUD_SUN_TRANSMITTANCE_WGSL}
+${MARCH_HELPERS(WGSL_DIALECT)}
 @fragment fn fs_main(@builtin(position) fragCoord: vec4<f32>, @location(0) clip: vec2<f32>) -> @location(0) vec4<f32> {
   let farW = aura.u_invViewProj * vec4<f32>(clip, 1.0, 1.0);
   let nearW = aura.u_invViewProj * vec4<f32>(clip, 0.0, 1.0);
   let dir = normalize(farW.xyz / farW.w - nearW.xyz / nearW.w);
-  let sunDir = normalize(aura.u_sunDirection);
-
-  let rInner = A3D_CLD_PLANET_R + aura.u_cloudLayer.x;
-  let rOuter = rInner + max(aura.u_cloudLayer.y, 1.0);
-  let hitInner = a3dCloudShellHit(aura.u_cameraPosition.y, dir.y, rInner);
-  let hitOuter = a3dCloudShellHit(aura.u_cameraPosition.y, dir.y, rOuter);
-
-  var tStart = 0.0;
-  var tEnd = 0.0;
-  if (aura.u_cameraPosition.y < aura.u_cloudLayer.x) {
-    if (dir.y < -0.02 || hitInner.y <= 0.0) {
-      return vec4<f32>(0.0, 0.0, 0.0, 0.0);
-    }
-    tStart = max(0.0, hitInner.y);
-    tEnd = max(tStart, hitOuter.y);
-  } else if (aura.u_cameraPosition.y > aura.u_cloudLayer.x + aura.u_cloudLayer.y) {
-    if (hitOuter.y <= 0.0) {
-      return vec4<f32>(0.0, 0.0, 0.0, 0.0);
-    }
-    tStart = max(0.0, hitOuter.x);
-    tEnd = select(hitOuter.y, min(hitInner.x, hitOuter.y), hitInner.x > 0.0);
-  } else {
-    tStart = 0.0;
-    tEnd = select(hitOuter.y, hitInner.x, dir.y < 0.0 && hitInner.x > 0.0);
-  }
-
-  tEnd = min(tEnd, tStart + 36000.0);
-  let raySpan = tEnd - tStart;
-  if (raySpan <= 1.0 || aura.u_cloudLayer.z <= 0.001 || aura.u_cloudLayer.w <= 0.0) {
-    return vec4<f32>(0.0, 0.0, 0.0, 0.0);
-  }
-
-  let jitter = a3dCloudBlueNoise(fragCoord.xy, aura.u_cloudMisc.w);
-  let ds = raySpan / f32(${marchSteps});
-  var t = tStart + ds * jitter;
-  let cosTheta = clamp(dot(dir, sunDir), -1.0, 1.0);
-  let phase = a3dCloudDualPhase(cosTheta);
-
-  var scattered = vec3<f32>(0.0);
-  var transmittance = 1.0;
-  var weightedDist = 0.0;
-  var distWeight = 0.0;
-
-  for (var i = 0; i < ${marchSteps}; i += 1) {
-    let p = aura.u_cameraPosition + dir * t;
-    let dens = a3dCloudSampleDensity(p, true);
-    if (dens > 0.002) {
-      let sigmaT = dens * aura.u_cloudLayer.w;
-      let lightStep = (aura.u_cloudLayer.y * 0.65) / f32(${lightSteps});
-      var lightOpticalDepth = 0.0;
-      for (var l = 0; l < ${lightSteps}; l += 1) {
-        let lt = (f32(l) + 0.5) * lightStep;
-        let ld = a3dCloudSampleDensity(p + sunDir * lt, l < 2);
-        lightOpticalDepth += ld * aura.u_cloudLayer.w * lightStep;
-      }
-
-      var msEnergy = 0.0;
-      var aOct = 1.0;
-      var bOct = 1.0;
-      var cOct = 1.0;
-      for (var o = 0; o < 3; o += 1) {
-        let beer = exp(-lightOpticalDepth * bOct);
-        let powder = 1.0 - aura.u_cloudMisc.y * exp(-lightOpticalDepth * 2.0 * bOct);
-        let pMix = mix(powder, 1.0, clamp(cosTheta * 0.5 + 0.5, 0.0, 1.0) * 0.65);
-        let phOct = mix(0.07957747, phase, cOct);
-        msEnergy += aOct * beer * pMix * phOct;
-        aOct *= 0.52;
-        bOct *= 0.45;
-        cOct *= 0.55;
-      }
-      let silver = exp(-lightOpticalDepth * 0.35) * pow(max(cosTheta, 1e-6), 6.0) * aura.u_cloudPhase.w * 0.22;
-      let hFrac = clamp((p.y - aura.u_cloudLayer.x) / max(aura.u_cloudLayer.y, 1.0), 0.0, 1.0);
-      let ambient = mix(aura.u_skyHorizon * 0.55, aura.u_skyZenith * 0.9 + vec3<f32>(0.18), hFrac);
-      let direct = aura.u_sunColor * (msEnergy * 3.8 + silver);
-      let luminance = (direct + ambient * 0.42) * aura.u_cloudTint * sigmaT;
-
-      let stepTrans = exp(-sigmaT * ds);
-      let integ = (luminance - luminance * stepTrans) / max(sigmaT, 1e-5);
-      scattered += transmittance * integ;
-      let stepAlpha = transmittance * (1.0 - stepTrans);
-      weightedDist += t * stepAlpha;
-      distWeight += stepAlpha;
-      transmittance *= stepTrans;
-      if (transmittance < 0.015) { break; }
-    }
-    t += ds;
-  }
-
-  ${enableShafts ? `
-  if (aura.u_cloudMisc.z > 0.001 && cosTheta > 0.05 && sunDir.y > 0.02) {
-    let shaftSpan = min(tStart, 6500.0);
-    let shaftDs = shaftSpan / 6.0;
-    let shadowParams = vec4<f32>(aura.u_cloudLayer.x, aura.u_cloudLayer.y, aura.u_cloudLayer.z, aura.u_cloudLayer.w);
-    var shaftAcc = 0.0;
-    for (var sIdx = 0; sIdx < 6; sIdx += 1) {
-      let st = (f32(sIdx) + jitter) * shaftDs;
-      let sp = aura.u_cameraPosition + dir * st;
-      let lit = a3dSampleCloudShadow(sp, sunDir, aura.u_wind.w, shadowParams, aura.u_wind.xyz);
-      shaftAcc += lit * exp(-st * 0.00022);
-    }
-    let beam = (shaftAcc / 6.0) * pow(max(cosTheta, 1e-6), 4.0) * aura.u_cloudMisc.z;
-    scattered += aura.u_sunColor * beam * (0.35 + 0.65 * transmittance);
-  }` : ""}
-
-  let opacity = clamp(1.0 - transmittance, 0.0, 1.0);
-  ${enableHaze ? `
-  let avgDist = select(tStart, weightedDist / distWeight, distWeight > 1e-4);
-  let aerial = 1.0 - exp(-avgDist * 0.000038);
-  let hazeColor = mix(aura.u_skyHorizon, aura.u_sunColor, pow(max(cosTheta, 1e-6), 6.0) * 0.35);
-  scattered = mix(scattered, hazeColor * opacity, clamp(aerial * 0.85, 0.0, 0.9));
-  ` : ""}
-
-  return vec4<f32>(max(vec3<f32>(0.0), scattered), opacity);
+  let fragXY = fragCoord.xy;
+  var outColor: vec4<f32>;
+${marchBody(WGSL_DIALECT, marchSteps, lightSteps, options.lightShafts !== false, options.aerialHaze !== false)}
+  return outColor;
 }
 `;
-
-  return {
-    vertex: skyVertexWgsl(clipZ),
-    fragment
-  };
+  return { vertex: skyVertexWgsl(clipZ), fragment };
 }

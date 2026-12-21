@@ -53,6 +53,7 @@ import { groups } from "./nodes/groups.js";
 import type { AuraApp, AuraCreateAppOptions, AuraEffectNode, AuraSceneNode, AuraSceneSnapshot, AuraTextureRef } from "./nodes/types.js";
 import { expandPostPreset } from "./postPresets.js";
 import { mergeLookColorGrade } from "./looks/lookGrade.js";
+import { withBiomePost } from "./world/biomePost.js";
 import { lookOutputPreset } from "./looks/lookOutputPreset.js";
 import { colorToRgba } from "./colorUtils.js";
 import { auraTextureRefTexture } from "./nodes/texture.js";
@@ -1874,6 +1875,12 @@ export function mapBloomOptionsV2(node: AuraEffectNode, mipLevels: 3 | 5 | 6): {
  * `setEffectEnabled` apply after the look-grade merge and preset expansion,
  * every derivation (the compiler derives once per frame). `canvas` scopes
  * them to one app; without it the latest app's overrides apply.
+ *
+ * PRD-10 §6.3: a scope-"all" `world.biome` node contributes its C-13 preset
+ * (when neither `output.preset` nor a look names one) and its `postOverrides`
+ * (exposure `2^exposureEv` on the grade, bloom threshold/strength, the named
+ * grade) as look-sourced nodes; authored nodes and a look's stages win
+ * (`world/biomePost.ts` `withBiomePost`).
  */
 export function createRootPostPipeline(
   snapshot: AuraSceneSnapshot,
@@ -1885,6 +1892,8 @@ export function createRootPostPipeline(
   canvas?: PostCanvas,
   renderScale?: number
 ): { readonly options: PostPipelineOptions; readonly diagnostics: readonly PostFieldDiagnostic[] } {
+  // PRD-10 §6.3: a scope-"all" biome's post preset + overrides (idempotent when the caller already applied them).
+  snapshot = withBiomePost(snapshot);
   const nodes = groups.flatten(snapshot.nodes);
   const diagnostics: PostFieldDiagnostic[] = [];
   for (const node of nodes) {

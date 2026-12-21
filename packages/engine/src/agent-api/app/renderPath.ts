@@ -35,7 +35,9 @@ export function bloomFusionAllowed(quality: AuraQualityMode): boolean {
 function reportedBloomFusion(quality: AuraQualityMode, path: RenderPathDecision["path"], legacyLdrRoute: boolean, snapshot: AuraSceneSnapshot, options: AuraCreateAppOptions, search: string | null, policy: UrlOptionPolicy): AuraBloomFusion | "off" {
   const mode = parseBloomFusionOption(options.renderer, search, policy);
   if (!bloomFusionAllowed(quality) || path !== "hdr-msaa" || legacyLdrRoute) return "off";
-  const hasBloom = groups.flatten(snapshot.nodes).some((node) => node.kind === "effect" && node.effect === "bloom");
+  // A scope-"all" biome always contributes a bloom stage (its C-13 preset and bloom overrides, world/biomePost.ts).
+  const hasBloom = groups.flatten(snapshot.nodes).some((node) => (node.kind === "effect" && node.effect === "bloom")
+    || ((node.kind as string) === "biome" && ((node as { readonly scope?: string }).scope ?? "all") === "all"));
   return hasBloom ? mode : "off";
 }
 

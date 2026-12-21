@@ -28,7 +28,7 @@ function ctxFor(device: MockRenderDevice) {
 }
 
 describe("P6-T1 merged decal batching", () => {
-  it("100 decals on one page build into a single group and a single draw", () => {
+  it("100 decals on one page build into a single group and a single draw", async () => {
     const batch = new DecalBatch(200);
     for (let i = 0; i < 100; i += 1) {
       batch.upsert({ id: `d${i}`, pageKey: "atlas:page0", blend: "alpha", geometry: quadGeom() }, 0);
@@ -47,7 +47,7 @@ describe("P6-T1 merged decal batching", () => {
     expect(device.drawCommands.length).toBe(1);
   });
 
-  it("capacity evicts oldest-first; upsert keeps insertion order", () => {
+  it("capacity evicts oldest-first; upsert keeps insertion order", async () => {
     const batch = new DecalBatch(3);
     batch.upsert({ id: "a", pageKey: "p", geometry: quadGeom() }, 0);
     batch.upsert({ id: "b", pageKey: "p", geometry: quadGeom() }, 0);
@@ -61,11 +61,11 @@ describe("P6-T1 merged decal batching", () => {
     expect(batch.ids()).toEqual(["c", "d", "e"]);
   });
 
-  it("C-27 tier caps: low 64 / medium 128 / high 256 / ultra 512", () => {
+  it("C-27 tier caps: low 64 / medium 128 / high 256 / ultra 512", async () => {
     expect(DECAL_TIER_CAP).toEqual({ low: 64, medium: 128, high: 256, ultra: 512 });
   });
 
-  it("splits draws on page and blend keys", () => {
+  it("splits draws on page and blend keys", async () => {
     const batch = new DecalBatch(10);
     batch.upsert({ id: "a", pageKey: "p0", blend: "alpha", geometry: quadGeom() }, 0);
     batch.upsert({ id: "b", pageKey: "p1", blend: "alpha", geometry: quadGeom() }, 0);
@@ -73,22 +73,23 @@ describe("P6-T1 merged decal batching", () => {
     expect(batch.buildAll(0).length).toBe(3);
   });
 
-  it("life/fadeOut expires slots from merged output", () => {
+  it("life/fadeOut expires slots from merged output", async () => {
     const batch = new DecalBatch(10);
     batch.upsert({ id: "splash", pageKey: "p", geometry: quadGeom(), life: 0.5, fadeOut: 0.25 }, 1);
     expect(batch.buildAll(1.2).length).toBe(1);
     expect(batch.buildAll(1.8).length).toBe(0);
   });
 
-  it("flag-off: the contributor is gated on A3D_QR_VFX_DECALS and yields no passes without a feed", () => {
+  it("flag-off: the contributor is gated on A3D_QR_VFX_DECALS and yields no passes without a feed", async () => {
     expect(decalsContributor.flag).toBe("A3D_QR_VFX_DECALS");
     expect(decalsContributor.phases).toContain("after-opaque");
     const passes = decalsContributor.passes!("after-opaque", ctxFor(new MockRenderDevice()) as never);
     expect(passes).toEqual([]);
   });
 
-  it("P6 runtime decals: app.effects.decal lands in the merged ring; stop() evicts it", () => {
+  it("P6 runtime decals: app.effects.decal lands in the merged ring; stop() evicts it", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx", "vfx.decals"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const handle = app.effects!.decal(
       { position: [1, 0.5, -2], normal: [0, 1, 0] },

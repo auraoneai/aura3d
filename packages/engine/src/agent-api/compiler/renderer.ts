@@ -39,7 +39,7 @@ import { updateRuntimePhotometricLights } from "./lights.js";
 import { runtimeMaterialRevision, runtimeNodeHandleForSceneNode, setRuntimeQueryRenderItems, type RuntimeMaterialChange } from "../app/runtimeNodes.js";
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
-import { qrCoreGeneratorOn } from "@aura3d/rendering";
+import { qrCoreGeneratorOn, skyCloudsFrameReport } from "@aura3d/rendering";
 import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
@@ -2660,7 +2660,7 @@ export async function createProductionRuntimeSceneRenderer(
             if (hasUserBridge && frameBridge) {
               frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
             }
-            prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
+            prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog, skyCloudsFrameReport(productionRenderer.device));
             if (!latestFeatureInput || latestFeatureInput.metadata !== input.metadata || latestFeatureInput.transmissionBackdropCapture !== input.transmissionBackdropCapture) {
               latestFeatureInput = {
                 metadata: input.metadata,
@@ -2724,7 +2724,7 @@ export async function createProductionRuntimeSceneRenderer(
                 if (hasUserBridge && frameBridge) {
                   frameBridge.onFrame?.(latestDeviceDiagnostics, [...(input.source.collectRenderItems?.() ?? [])]);
                 }
-                prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog);
+                prd07FogRuntimeState(runtimeOwner)?.atmosphere.noteVolumetricFrame(latestDeviceDiagnostics.volumetricFog, skyCloudsFrameReport(productionRenderer.device));
                 latestFeatureInput = {
                   metadata: input.metadata,
                   ...(input.transmissionBackdropCapture ? { transmissionBackdropCapture: input.transmissionBackdropCapture } : {})

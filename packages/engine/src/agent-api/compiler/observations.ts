@@ -91,10 +91,11 @@ export function isWebGLRenderableNode(node: AuraSceneNode): node is AuraModelNod
 
 /**
  * PRD-10 world nodes the production renderer draws through the prd10 frame
- * contributor (terrain CDLOD, water surface, grass). They are not
+ * contributor (terrain CDLOD, water surface, grass) or, for `scatter`, through
+ * the instances.model nodes it lowers to at flatten time. They are not
  * `AuraSceneNode` kinds in the type union, so this reads `kind` as a string.
  */
-const WEBGL_WORLD_NODE_KINDS: ReadonlySet<string> = new Set(["terrain", "water", "grass"]);
+const WEBGL_WORLD_NODE_KINDS: ReadonlySet<string> = new Set(["terrain", "water", "grass", "scatter"]);
 
 /**
  * True when the scene declares content only WebGL can draw: a renderable

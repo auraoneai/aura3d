@@ -6,8 +6,9 @@ import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { ParticleBatchPass } from "../../../packages/rendering/src/vfx/ParticleBatchPass";
 import type { FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
 
-it("releases Hoops court dust buffers after each steal, brick and juke", () => {
+it("releases Hoops court dust buffers after each steal, brick and juke", async () => {
   const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+  await app.ready(); // the public app boots its core and lanes asynchronously
   const device = new MockRenderDevice();
   const pass = new ParticleBatchPass(device);
   const ctx = {

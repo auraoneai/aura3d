@@ -10,8 +10,9 @@ import { prd07SystemFor } from "../../../../packages/engine/src/agent-api/vfx/ef
 const METHODS = ["burst", "spawn", "trail", "decal", "presets", "registerPreset", "liveCount", "clear"];
 
 describe("C-20 AuraAppEffects surface", () => {
-  it("flag-on exposes the real pooled API", () => {
+  it("flag-on exposes the real pooled API", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const fx = app.effects!;
     for (const m of METHODS) {
       const member = fx[m as keyof typeof fx];
@@ -28,8 +29,9 @@ describe("C-20 AuraAppEffects surface", () => {
     app.dispose();
   });
 
-  it("flag-off keeps the PR 0a stub surface (no emitters are created)", () => {
+  it("flag-off keeps the PR 0a stub surface (no emitters are created)", async () => {
     const app = createAuraApp(null, { autoStart: false, scene: scene() });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const fx = app.effects!;
     for (const m of METHODS) {
       expect(fx[m as keyof typeof fx], m).toBeDefined();

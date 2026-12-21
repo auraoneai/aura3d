@@ -12,6 +12,7 @@ import { clampNumber, resolveNativeBloomRadius } from "../compiler/observations.
 import { groups } from "../nodes/groups.js";
 import { mediaMatches } from "../platform.js";
 import { mergeLookColorGrade } from "../looks/lookGrade.js";
+import { withBiomePost } from "../world/biomePost.js";
 import { resolveCameraClipping } from "../RootRuntimeSupport.js";
 import { QUALITY_TIERS, postOnlyTierFor, postV2ModulesReady, resolvePostAntiAlias, webgpuTaaEligible, resolvePostTier, resolveVolumetricFog, postVelocityCoverage, runtimeQualityStateFor, type CollectedLight, type RendererPostProcessOptions } from "@aura3d/rendering";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
@@ -114,6 +115,10 @@ export function createProductionRuntimePostprocess(
   // 6.0 visual defaults: the default AO / SSR stages this canvas gets ride as extra effect nodes on the v2 chain (an
   // authored or look-preset node of the same stage wins). The temporal scene key stays on the authored snapshot.
   const authoredSnapshot = snapshot;
+  // PRD-10 §6.3: a scope-"all" `world.biome` applies its post preset and `postOverrides` (EV, bloom, grade) as
+  // look-sourced nodes, below anything the app or a look authors (world/biomePost.ts). Before the visual defaults so
+  // their preset-stage check sees the biome's preset.
+  snapshot = withBiomePost(snapshot);
   const defaultsContext = authoredPostContextFor(attach?.canvas);
   if (defaultsContext?.flags.post === true && !defaultsContext.compatPost3) {
     snapshot = withVisualDefaultEffects(snapshot, attach?.canvas, presetEffectNames(defaultsContext.output?.preset ?? lookOutputPreset(snapshot.nodes)), defaultsContext.output as { readonly toneMapping?: unknown; readonly lut?: unknown } | undefined);

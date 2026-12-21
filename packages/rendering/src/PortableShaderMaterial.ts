@@ -192,7 +192,11 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_graphGlobalEnvCubeInfo", kind: "vec4", required: false },
   { name: "u_graphGlobalEnvCubeEncoding", kind: "float", required: false },
   { name: "u_graphGlobalEnvCubeDiffuseIntensity", kind: "float", required: false },
-  { name: "u_a3dEnvMap", kind: "texture2d", required: false }
+  { name: "u_a3dEnvMap", kind: "texture2d", required: false },
+  // `a3d_scene_depth` (`material.custom({ sceneDepth: true })`): the opaque depth snapshot and its decode parameters.
+  { name: "u_a3dSceneDepthInfo", kind: "vec4", required: false },
+  { name: "u_a3dSceneDepthSize", kind: "vec4", required: false },
+  { name: "u_a3dSceneDepth", kind: "depth2d", required: false }
 ];
 
 /** The GLSL ES 3.00 source of one program: its vertex stage and its fragment stage. */
@@ -307,6 +311,14 @@ export class PortableShaderMaterial extends Material {
   /** A per-fragment graph may become transmissive anywhere in this draw. */
   get graphTransmission(): boolean {
     return !!this.graphLightingModel && this.sources.glsl.fragment.includes("uniform sampler2D u_graphBackdrop;");
+  }
+  /**
+   * The fragment stage reads the opaque scene depth (`#include <a3d_scene_depth>`, `material.custom({ sceneDepth: true })`).
+   * The renderer then routes the frame through the graph that snapshots opaque depth (`aura.scene.depth.copy`) and binds
+   * it as `u_a3dSceneDepth` for this material's transparent-phase draws.
+   */
+  get readsSceneDepth(): boolean {
+    return /\bu_a3dSceneDepth\b/.test(this.sources.glsl.fragment);
   }
   static readonly clippingChunks = Object.freeze({ glsl: GRAPH_CLIPPING_GLSL, wgsl: GRAPH_CLIPPING_WGSL });
   static readonly surfaceChunks = portableSurface;

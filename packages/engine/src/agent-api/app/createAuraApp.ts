@@ -34,7 +34,11 @@ import {
 
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
+import { bindMountedAuraApp, declarePendingAppFlags } from "./mountedApp.js";
+import { hasPendingGameEffects } from "../vfx/pendingGameEffects.js";
 import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
+import { composeWorldMatrixWithLookAt, decomposeMatrix, identityMat4Into, localMatrixOf, multiplyMat4Into } from "../sceneGraphCore.js";
+import type { AuraEulerOrder, AuraQuat } from "../../contracts/sceneGraph.js";
 
 const DEFAULT_PHYSICS_ACCESS_KEY = Symbol.for("aura3d.physics.defaultAccess");
 /** Same key as GameEvidence's GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY; read lazily so this file keeps no edge to it. */
@@ -83,6 +87,25 @@ function sceneDeclaresPhysicsNodes(nodes: readonly AuraSceneNode[]): boolean {
     if ((raw.kind === "primitive" || raw.kind === "model") && (raw as { readonly physics?: unknown }).physics !== undefined) {
       return true;
     }
+  }
+  return false;
+}
+
+/**
+ * True when `qualityRebuild.flags` explicitly turns the VFX lane on (`["vfx"]`, `"vfx,..."`, `"all"`,
+ * `{ A3D_QR_VFX: true }`): the caller asked for the effects system, scene content or not.
+ */
+function effectsLaneRequested(options: AuraCreateAppOptions): boolean {
+  const flags = (options as { readonly qualityRebuild?: { readonly flags?: unknown } }).qualityRebuild?.flags;
+  const tokenOn = (token: string): boolean => {
+    const t = token.trim();
+    return t === "all" || t === "vfx" || t.startsWith("vfx.");
+  };
+  if (typeof flags === "string") return flags.split(",").some(tokenOn);
+  if (Array.isArray(flags)) return flags.some((token) => typeof token === "string" && tokenOn(token));
+  if (flags && typeof flags === "object") {
+    const value = (flags as Record<string, unknown>).A3D_QR_VFX;
+    return value === true || value === "on" || value === "1" || value === 1;
   }
   return false;
 }
@@ -136,6 +159,75 @@ interface PendingNodeEntry {
   frustumCulled: boolean;
   userData: Record<string, unknown>;
   readonly queuedCalls: Array<(target: AuraRuntimeNodeHandle) => void>;
+  /** Authored quaternion / Euler order / lookAt: the local matrix reads them exactly as the mounted registry does. */
+  readonly quaternion?: AuraQuat;
+  readonly rotationOrder?: AuraEulerOrder;
+  readonly lookAt?: AuraVec3;
+  /** Nearest ancestor that carries a runtime id (its pending transform is live), when any. */
+  parent?: PendingNodeEntry;
+  /** Product of the static local matrices of the id-less groups between `parent` (or the scene root) and this node. */
+  between?: Float32Array;
+  /** True when no group encloses the node (the mounted registry's own-lookAt rule applies only then). */
+  topLevel: boolean;
+  /** Pending entries whose `parent` is this one, in scene order (pre-mount `traverse`). */
+  readonly children: PendingNodeEntry[];
+}
+
+/** Local matrix of a pending node from its current pre-mount fields (`localMatrixOf`, the registry's composition). */
+function pendingLocalMatrix(entry: PendingNodeEntry, out: Float32Array): Float32Array {
+  const spec: AuraTransformSpec & { readonly pivot?: AuraVec3; readonly lookAt?: AuraVec3 } = {
+    position: entry.position,
+    rotation: entry.rotation,
+    scale: entry.scale,
+    pivot: entry.pivot,
+    ...(entry.quaternion ? { quaternion: entry.quaternion } : {}),
+    ...(entry.rotationOrder ? { rotationOrder: entry.rotationOrder } : {}),
+    ...(entry.lookAt ? { lookAt: entry.lookAt } : {})
+  } as AuraTransformSpec;
+  // An unparented model/primitive's own lookAt rotates it in place (runtimeNodes `parityL7WorldMatrix`).
+  if (entry.topLevel && entry.lookAt && (entry.kind === "model" || entry.kind === "primitive")) return composeWorldMatrixWithLookAt(null, spec, out);
+  return localMatrixOf(spec, out);
+}
+
+/**
+ * Pre-mount world matrix of a pending node: parent world x id-less group locals x own local, the same composition the
+ * mounted registry runs (`parityL7WorldMatrix`), so `getWorldPosition()` and friends answer identically before and after mount.
+ */
+function pendingWorldMatrix(entry: PendingNodeEntry, out: Float32Array): Float32Array {
+  const local = pendingLocalMatrix(entry, new Float32Array(16));
+  const parent = entry.parent ? pendingWorldMatrix(entry.parent, new Float32Array(16)) : identityMat4Into(new Float32Array(16));
+  if (entry.between) { const p = new Float32Array(16); multiplyMat4Into(p, parent, entry.between); parent.set(p); }
+  multiplyMat4Into(out, parent, local);
+  return out;
+}
+
+function invertMat4(m: Float32Array): Float32Array {
+  const out = new Float32Array(16);
+  const a00 = m[0]!, a01 = m[1]!, a02 = m[2]!, a03 = m[3]!, a10 = m[4]!, a11 = m[5]!, a12 = m[6]!, a13 = m[7]!;
+  const a20 = m[8]!, a21 = m[9]!, a22 = m[10]!, a23 = m[11]!, a30 = m[12]!, a31 = m[13]!, a32 = m[14]!, a33 = m[15]!;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return out;
+  const d = 1 / det;
+  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * d; out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * d;
+  out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * d; out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * d;
+  out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * d; out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * d;
+  out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * d; out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * d;
+  out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * d; out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * d;
+  out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * d; out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * d;
+  out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * d; out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * d;
+  out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * d; out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * d;
+  return out;
+}
+
+function transformPoint(m: Float32Array, v: readonly number[]): AuraVec3 {
+  return [
+    m[0]! * v[0]! + m[4]! * v[1]! + m[8]! * v[2]! + m[12]!,
+    m[1]! * v[0]! + m[5]! * v[1]! + m[9]! * v[2]! + m[13]!,
+    m[2]! * v[0]! + m[6]! * v[1]! + m[10]! * v[2]! + m[14]!
+  ];
 }
 
 function normalizeScaleValue(value: number | AuraVec3 | undefined): number | [number, number, number] {
@@ -154,7 +246,10 @@ function createPendingNodeEntry(node: AuraSceneNode & {
   readonly renderOrder?: number;
   readonly frustumCulled?: boolean;
   readonly userData?: Record<string, unknown>;
-}): PendingNodeEntry {
+  readonly quaternion?: AuraQuat;
+  readonly rotationOrder?: AuraEulerOrder;
+  readonly lookAt?: AuraVec3;
+}, link: { readonly parent?: PendingNodeEntry; readonly between?: Float32Array; readonly topLevel: boolean } = { topLevel: true }): PendingNodeEntry {
   const vec = (v?: AuraVec3): [number, number, number] => (v ? [v[0], v[1], v[2]] : [0, 0, 0]);
   return {
     id: node.runtime!.id!,
@@ -173,11 +268,29 @@ function createPendingNodeEntry(node: AuraSceneNode & {
     renderOrder: node.renderOrder ?? 0,
     frustumCulled: node.frustumCulled ?? true,
     userData: node.userData ? { ...node.userData } : {},
-    queuedCalls: []
+    queuedCalls: [],
+    ...(node.quaternion ? { quaternion: [node.quaternion[0], node.quaternion[1], node.quaternion[2], node.quaternion[3]] as AuraQuat } : {}),
+    ...(node.rotationOrder ? { rotationOrder: node.rotationOrder } : {}),
+    ...(Array.isArray(node.lookAt) && node.lookAt.length === 3 ? { lookAt: [node.lookAt[0], node.lookAt[1], node.lookAt[2]] as AuraVec3 } : {}),
+    ...(link.parent ? { parent: link.parent } : {}),
+    ...(link.between ? { between: link.between } : {}),
+    topLevel: link.topLevel,
+    children: []
   };
 }
 
-function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<string, PendingNodeEntry>): void {
+/**
+ * Index every node with a runtime id, linking each to its nearest id-carrying ancestor and to the static matrix of the
+ * id-less groups in between, so pre-mount world queries compose parents like the mounted registry (which gives every
+ * group a handle).
+ */
+function collectPendingRuntimeNodes(
+  nodes: readonly AuraSceneNode[],
+  out: Map<string, PendingNodeEntry>,
+  parent?: PendingNodeEntry,
+  between?: Float32Array,
+  topLevel = true
+): void {
   for (const raw of nodes) {
     if (!raw || typeof raw !== "object") continue;
     const node = raw as AuraSceneNode & {
@@ -191,11 +304,20 @@ function collectPendingRuntimeNodes(nodes: readonly AuraSceneNode[], out: Map<st
       readonly frustumCulled?: boolean;
       readonly userData?: Record<string, unknown>;
     };
+    let entry: PendingNodeEntry | undefined;
     if (node.runtime?.id) {
-      out.set(node.runtime.id, createPendingNodeEntry(node));
+      entry = createPendingNodeEntry(node, { ...(parent ? { parent } : {}), ...(between ? { between } : {}), topLevel });
+      out.set(node.runtime.id, entry);
+      parent?.children.push(entry);
     }
     if (node.kind === "group" && Array.isArray(node.children)) {
-      collectPendingRuntimeNodes(node.children, out);
+      if (entry) collectPendingRuntimeNodes(node.children, out, entry, undefined, false);
+      else {
+        const local = localMatrixOf(node as AuraTransformSpec, new Float32Array(16));
+        let next = local;
+        if (between) { next = new Float32Array(16); multiplyMat4Into(next, between, local); }
+        collectPendingRuntimeNodes(node.children, out, parent, next, false);
+      }
     }
   }
 }
@@ -289,6 +411,8 @@ function createDeferredFullAuraApp(
   const mountTarget: AuraAppTarget = mountedCanvas ?? target;
   let realApp: AuraApp | undefined;
   let disposed = false;
+  let effectsRequested = false;
+  let releasePendingFlags: () => void = () => {};
   let bootError: Error | undefined;
   let currentSceneInput: AuraSceneBuilder | AuraSceneSnapshot = options.scene;
   let currentSnapshot = initialSnapshot;
@@ -400,7 +524,7 @@ function createDeferredFullAuraApp(
         else setVec(dst, add ? dst[0] + x : x, add ? dst[1] + y : y, add ? dst[2] + z : z);
         return proxyHandle;
       };
-    const { position: p } = entry;
+    const worldMatrix = (): Float32Array => pendingWorldMatrix(entry, new Float32Array(16));
     const baseHandle: Record<string, unknown> = {
       get id() { return entry.id; },
       get kind() { return entry.kind; },
@@ -478,16 +602,46 @@ function createDeferredFullAuraApp(
       },
       effects: (): readonly AuraRuntimeNodeEffectAttachment[] => live()?.effects() ?? [...entry.effectsList],
       importedAssetEvidence: () => live()?.importedAssetEvidence(),
-      bounds: () => live()?.bounds() ?? { min: [p[0] - 0.5, p[1] - 0.5, p[2] - 0.5] as AuraVec3, max: [p[0] + 0.5, p[1] + 0.5, p[2] + 0.5] as AuraVec3, center: [...p] as AuraVec3, size: [1, 1, 1] as AuraVec3, radius: 0.8660254037844386 },
+      bounds: () => {
+        const t = live(); if (t) return t.bounds();
+        const c = transformPoint(worldMatrix(), [0, 0, 0]);
+        return { min: [c[0] - 0.5, c[1] - 0.5, c[2] - 0.5] as AuraVec3, max: [c[0] + 0.5, c[1] + 0.5, c[2] + 0.5] as AuraVec3, center: c, size: [1, 1, 1] as AuraVec3, radius: 0.8660254037844386 };
+      },
       part: (name: string) => live()?.part?.(name),
-      traverse: (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => { const t = live(); if (t) t.traverse(cb); else cb(proxyHandle); },
-      getWorldPosition: (): AuraVec3 => live()?.getWorldPosition() ?? [...p] as AuraVec3,
-      getWorldQuaternion: (): readonly [number, number, number, number] => live()?.getWorldQuaternion() ?? [0, 0, 0, 1],
-      getWorldScale: (): AuraVec3 => live()?.getWorldScale() ?? (Array.isArray(entry.scale) ? [...entry.scale] as AuraVec3 : [entry.scale, entry.scale, entry.scale]),
+      traverse: (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => {
+        const t = live(); if (t) { t.traverse(cb); return; }
+        // Pre-mount: this node, then its id-carrying descendants depth first; `false` stops the walk.
+        const visit = (e: PendingNodeEntry): boolean => {
+          const h = e === entry ? proxyHandle : pendingHandles.get(e.id);
+          if (h && cb(h) === false) return false;
+          for (const child of e.children) if (!visit(child)) return false;
+          return true;
+        };
+        visit(entry);
+      },
+      getWorldPosition: (): AuraVec3 => { const t = live(); if (t) return t.getWorldPosition(); return [...decomposeMatrix(worldMatrix()).position] as AuraVec3; },
+      getWorldQuaternion: (): readonly [number, number, number, number] => { const t = live(); if (t) return t.getWorldQuaternion(); return decomposeMatrix(worldMatrix()).quaternion; },
+      getWorldScale: (): AuraVec3 => { const t = live(); if (t) return t.getWorldScale(); return [...decomposeMatrix(worldMatrix()).scale] as AuraVec3; },
+      getWorldDirection: (): AuraVec3 => {
+        const t = live(); if (t?.getWorldDirection) return t.getWorldDirection();
+        const m = worldMatrix();
+        const length = Math.hypot(m[8]!, m[9]!, m[10]!);
+        return length > 0 ? [-m[8]! / length, -m[9]! / length, -m[10]! / length] : [0, 0, -1];
+      },
+      localToWorld: (point: AuraVec3): AuraVec3 => {
+        const t = live(); if (t?.localToWorld) return t.localToWorld(point);
+        if (point.length !== 3 || !point.every(Number.isFinite)) throw new RangeError("Aura3D localToWorld requires a finite vec3.");
+        return transformPoint(worldMatrix(), point);
+      },
+      worldToLocal: (point: AuraVec3): AuraVec3 => {
+        const t = live(); if (t?.worldToLocal) return t.worldToLocal(point);
+        if (point.length !== 3 || !point.every(Number.isFinite)) throw new RangeError("Aura3D worldToLocal requires a finite vec3.");
+        return transformPoint(invertMat4(worldMatrix()), point);
+      },
       attach: (child: AuraRuntimeNodeHandle) => { const cid = child.id; return mut((n) => { n.attach(realApp?.nodes.get(cid) ?? child); }); },
       snapshot: () => live()?.snapshot() ?? {
         id: entry.id, kind: entry.kind, name: entry.name, tags: entry.tags,
-        position: [...p] as AuraVec3, pivot: [...entry.pivot] as AuraVec3, rotation: [...entry.rotation] as AuraVec3,
+        position: [...entry.position] as AuraVec3, pivot: [...entry.pivot] as AuraVec3, rotation: [...entry.rotation] as AuraVec3,
         scale: Array.isArray(entry.scale) ? ([...entry.scale] as AuraVec3) : entry.scale, visible: entry.visible,
         ...(entry.pendingInstances ? { instances: entry.pendingInstances.transforms } : {}),
         ...(entry.pendingInstanceMatrices ? { instanceMatrices: entry.pendingInstanceMatrices.matrices, ...(entry.pendingInstanceMatrices.rgba ? { instanceRgba: entry.pendingInstanceMatrices.rgba } : {}) } : {}),
@@ -516,14 +670,18 @@ function createDeferredFullAuraApp(
     return proxyHandle;
   };
 
-    const registerPendingNode = (raw: AuraSceneNode): AuraRuntimeNodeHandle | undefined => {
+    const registerPendingNode = (raw: AuraSceneNode, parentId?: string): AuraRuntimeNodeHandle | undefined => {
       const id = raw && typeof raw === "object" && "runtime" in raw ? (raw as { readonly runtime?: { readonly id?: string } }).runtime?.id : undefined;
       if (!id) return undefined;
-      const entry = createPendingNodeEntry(raw as never);
-      const handle = makePendingHandle(entry);
-      pendingEntries.set(id, entry);
-      pendingHandles.set(id, handle);
-      return handle;
+      // The subtree's id-carrying nodes, linked under `parent` (`nodes.add(node, { parent })`) like the core registry.
+      const parent = parentId !== undefined ? pendingEntries.get(parentId) : undefined;
+      const added = new Map<string, PendingNodeEntry>();
+      collectPendingRuntimeNodes([raw], added, parent, undefined, parent === undefined);
+      for (const [addedId, entry] of added) {
+        pendingEntries.set(addedId, entry);
+        pendingHandles.set(addedId, makePendingHandle(entry));
+      }
+      return pendingHandles.get(id);
     };
     const rebuildPendingNodes = (snapshot: AuraSceneSnapshot): void => {
       pendingEntries.clear();
@@ -590,6 +748,7 @@ function createDeferredFullAuraApp(
   const getDeferredNs = (key: string): Record<string, unknown> => {
     const live = nsOf(realApp, key);
     if (live) return live;
+    if (key === "effects") effectsRequested = true;
     let cached = nsCache.get(key);
     if (cached) return cached;
     cached = new Proxy({}, {
@@ -640,6 +799,19 @@ function createDeferredFullAuraApp(
   const bootPromise: Promise<AuraApp | undefined> = loadFullRuntime(needsPhysics, explicitPhysicsAccess).then(
     async ({ core, physicsAccess }) => {
       if (disposed) return undefined;
+      // Optional lanes the scene needs (prd07 effects, prd10 world, prd13 looks, ...) register their app
+      // extensions and per-app systems at core-app creation. The renderer mount loads them too, but a
+      // headless app (`createAuraApp(null, ...)`) never mounts one, so without this its particles had no
+      // effect system and `app.effects` stayed the stub.
+      // A caller that reached for `app.effects` before the boot finished (runtime bursts with no effect
+      // node in the scene), or created a `createGameEffects()` controller waiting for an app to adopt it,
+      // gets the effects lane too, so its queued calls replay on the pooled API.
+      const lanes = await import("../../lanes/optionalLoader.js");
+      await Promise.all([
+        lanes.ensureOptionalLanesForScene(currentSnapshot.nodes),
+        effectsRequested || hasPendingGameEffects() || effectsLaneRequested(options) ? lanes.ensureEffectsLane() : undefined
+      ]);
+      if (disposed) return undefined;
       const mounted = core.createAuraAppWithPhysicsWorldAccess(physicsAccess, mountTarget, {
         ...options,
         scene: currentSceneInput,
@@ -647,6 +819,8 @@ function createDeferredFullAuraApp(
       });
       if (disposed) { mounted.dispose(); return undefined; }
       realApp = mounted;
+      bindMountedAuraApp(facade, mounted);
+      releasePendingFlags();
       for (const op of pendingNodeOps.splice(0, pendingNodeOps.length)) op(mounted);
       for (const [id, entry] of pendingEntries) {
         const targetNode = mounted.nodes.get(id);
@@ -664,6 +838,7 @@ function createDeferredFullAuraApp(
       return mounted;
     },
     (error: unknown) => {
+      releasePendingFlags();
       bootError = error instanceof Error ? error : new Error(String(error));
       // No core app adopted the channel: close it so pending and later app-owned loads settle as cancelled.
       assetChannel?.scope.dispose();
@@ -693,7 +868,8 @@ function createDeferredFullAuraApp(
         ? (typeof candidate.toJSON === "function" ? candidate.toJSON() : typeof candidate.build === "function" ? candidate.build() : undefined)
         : (node as AuraSceneNode | undefined);
       pendingNodesVersion += 1;
-      return (built ? registerPendingNode(built) : undefined) as AuraRuntimeNodeHandle;
+      const parentId = typeof addOptions === "string" ? addOptions : addOptions?.parent;
+      return (built ? registerPendingNode(built, parentId) : undefined) as AuraRuntimeNodeHandle;
     },
     remove(idOrHandle: string | AuraRuntimeNodeHandle) {
       if (realApp) return Boolean(callOn(realApp.nodes, "remove", [idOrHandle]));
@@ -702,6 +878,8 @@ function createDeferredFullAuraApp(
       if (typeof id !== "string") return false;
       pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "remove", [id]); });
       const existed = pendingHandles.delete(id);
+      const removed = pendingEntries.get(id);
+      if (removed?.parent) removed.parent.children.splice(removed.parent.children.indexOf(removed), 1);
       pendingEntries.delete(id);
       if (existed) pendingNodesVersion += 1;
       return existed;
@@ -820,11 +998,12 @@ function createDeferredFullAuraApp(
       }
       return ({ kind: "aura-game-runtime-evidence", backend: fallbackBackend, frame: frameCount, time: elapsedTime, warnings: [], errors: [] } as never);
     },
-    dispose() { disposed = true; cleanupDeferred(); if (realApp) realApp.dispose(); else { closeAssetChannel(); createdCanvas?.remove(); } },
+    dispose() { disposed = true; releasePendingFlags(); cleanupDeferred(); if (realApp) realApp.dispose(); else { closeAssetChannel(); createdCanvas?.remove(); } },
     async disposeAsync(): Promise<void> {
       if (realApp) { disposed = true; cleanupDeferred(); return realApp.disposeAsync(); }
       if (disposed) return;
       disposed = true;
+      releasePendingFlags();
       closeAssetChannel();
       const mounted = await bootPromise;
       if (mounted) await mounted.disposeAsync(); else createdCanvas?.remove();
@@ -853,6 +1032,8 @@ function createDeferredFullAuraApp(
       return undefined;
     }
   });
+  // World builders called before the boot finishes decide with this app's declared flags (world/flags.ts).
+  releasePendingFlags = declarePendingAppFlags(facade, (options as { readonly qualityRebuild?: unknown }).qualityRebuild ?? null);
   // The app's asset channel exists from the first call: `texture.load(url, { app })` joins it before the core
   // app exists, and the core adopts the same scope and manager when it mounts.
   if (assetChannel) bindAppAssetEventScope(facade, assetChannel.scope);

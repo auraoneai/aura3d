@@ -11,6 +11,11 @@ import { group } from "../nodes/groups.js";
 import { instances } from "../nodes/instances.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
+import { OctahedralImpostorBaker, type BakedOctahedralImpostorAtlas } from "@aura3d/rendering/world";
+import { octahedralImpostorCardGeometry, octahedralImpostorCardMaterial } from "./octahedralImpostorMaterial.js";
+import { ensureForestLodContributor, type ForestLodTag } from "./forestLod.js";
+import { simplifyProceduralTreeForLod } from "@aura3d/rendering/world";
+import { WATERFALL_FRAGMENT_GLSL, WATERFALL_FRAGMENT_WGSL, WATERFALL_VERTEX_GLSL, WATERFALL_VERTEX_WGSL } from "./waterfallMaterial.js";
 import type { ShaderSources } from "@aura3d/rendering";
 import {
   INTERACTIVE_GRASS_MAX_BLADES,
@@ -118,6 +123,13 @@ export interface AuraInteractiveGrassOptions extends AuraWorldNodeBase {
   readonly stateExtent?: number;
   /** Optional terrain heightfield sampler `(x, z) => y`. */
   readonly heightAt?: AuraVegetationHeightSampler;
+  /**
+   * Runtime node ids (`.runtime({ id })`) that trample the grass while mounted: each frame their world position is
+   * stamped into the ground memory along their direction of travel, so blades bend around them and recover after.
+   */
+  readonly trampleBy?: readonly string[];
+  /** Footprint radius in metres for `trampleBy` stamps (default `0.8`). */
+  readonly trampleRadius?: number;
 }
 
 export interface AuraInteractiveGrassNode extends AuraWorldNodeBase {
@@ -145,6 +157,12 @@ export interface AuraInteractiveGrassHandle {
   heightAt(x: number, z: number): number;
 }
 
+/**
+ * `world.interactiveGrass(...)`: `scene().add(grass)` draws a world-locked blade mesh (up to 80,000 blades over
+ * `radius` around the node) on WebGL2 and WebGPU. Each frame the mounted scene stamps the `trampleBy` nodes, advances
+ * regrowth and wildfire with `step`, and uploads the ground-memory texture, so `stamp`, `mow` and `ignite` calls show
+ * as bent, cut and burning blades. `.handle` keeps the simulation, clipmap plan and clipmap shader sources.
+ */
 export type AuraInteractiveGrassBuilder = AuraWorldNodeBuilder<AuraInteractiveGrassNode> & {
   readonly handle: AuraInteractiveGrassHandle;
   readonly stamp: AuraInteractiveGrassHandle["stamp"];
@@ -259,11 +277,18 @@ export interface AuraForestHandle {
   readonly shaderSources: ShaderSources;
   readonly impostorShaderSources: ShaderSources;
   classifyLod(cameraXZ: readonly [number, number]): ForestLodClassification;
+  /** Side length in metres of the square spatial cells `scene().add(forest)` mounts (per-cell frustum culling; LOD is per tree). */
+  readonly lodCellSize: number;
 }
 
 /**
- * `world.forest(...)`: `scene().add(forest)` mounts one instanced bark draw and one instanced leaf draw per species
- * at every placed tree (full detail; the LOD and impostor bands in `.handle.classifyLod` are not applied).
+ * `world.forest(...)`: `scene().add(forest)` mounts the forest as spatial cells of `.handle.lodCellSize` metres
+ * (frustum-culled per cell) and switches every tree on its own planar camera distance, with the same bands as
+ * `.handle.classifyLod` (`placement.lodDistances`) plus a small per-tree hysteresis: up to `lod0` the full hero bark
+ * and leaf meshes with shadows, up to `lod1` a simplified mesh (vertex-clustered trunk, one leaf pair in three
+ * enlarged to keep crown coverage) without shadow casting, up to `cull` an octahedral impostor card per species (atlas
+ * baked from that species' procedural tree on the first mount), and nothing beyond. Off-screen `lod1` and impostor
+ * trees are skipped per tree. Selection runs in the `prd10.forestLod` collect contributor on WebGL2 and WebGPU.
  */
 export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode> & {
   readonly handle: AuraForestHandle;
@@ -303,7 +328,11 @@ export interface AuraWaterfallHandle {
   uniformValues(timeSeconds: number): Readonly<Record<string, number | Float32Array>>;
 }
 
-export type AuraWaterfallBuilder = AuraWorldNodeBuilder<AuraWaterfallNode> & {
+/**
+ * `world.waterfall(...)`: `scene().add(fall)` mounts an `AuraGroupNode` (see {@link worldWaterfall}); `.handle` keeps
+ * the raw geometry, the standalone shader sources and the uniform packer for custom render paths.
+ */
+export type AuraWaterfallBuilder = AuraWorldNodeBuilder<AuraWaterfallNode, AuraGroupNode> & {
   readonly handle: AuraWaterfallHandle;
 };
 
@@ -573,34 +602,166 @@ function treeSubmeshNode(
   return geometryNodes.custom(treeGeometrySpec(mesh), { name, material: surface, castShadow, receiveShadow: true }).toJSON();
 }
 
-/** One instanced bark draw and one instanced leaf draw per species, placed at the forest's trees. */
-function forestInstanceNodes(
+/** Cell partition of a forest placement: square cells holding the indices of their trees. */
+interface ForestLodCell {
+  readonly ix: number;
+  readonly iz: number;
+  readonly center: AuraVec3;
+  readonly trees: number[];
+}
+
+/** Square LOD cell size: half the hero band, at least 1/6 of the forest span (at most 36 cells per side pair). */
+function forestLodCellSize(placement: ForestPlacementResult): number {
+  const span = Math.max(placement.bounds.maxX - placement.bounds.minX, placement.bounds.maxZ - placement.bounds.minZ, 1);
+  return Math.max(placement.lodDistances.lod0 * 0.5, span / 6, 4);
+}
+
+function forestLodCells(placement: ForestPlacementResult, cellSize: number): ForestLodCell[] {
+  const cells = new Map<string, ForestLodCell>();
+  const { minX, minZ } = placement.bounds;
+  for (let i = 0; i < placement.count; i += 1) {
+    const x = placement.positions[i * 3]!;
+    const z = placement.positions[i * 3 + 2]!;
+    const ix = Math.floor((x - minX) / cellSize);
+    const iz = Math.floor((z - minZ) / cellSize);
+    const key = `${ix}:${iz}`;
+    let cell = cells.get(key);
+    if (!cell) {
+      cell = { ix, iz, center: [minX + (ix + 0.5) * cellSize, 0, minZ + (iz + 0.5) * cellSize], trees: [] };
+      cells.set(key, cell);
+    }
+    cell.trees.push(i);
+  }
+  for (const cell of cells.values()) {
+    let y = 0;
+    for (const i of cell.trees) y += placement.positions[i * 3 + 1]!;
+    (cell.center as [number, number, number])[1] = y / cell.trees.length;
+  }
+  return [...cells.values()];
+}
+
+/** One species template merged (trunk + leaves) into an impostor bake input with RGB vertex colours. */
+function bakeForestSpeciesImpostor(template: ProceduralTreeGeometry): BakedOctahedralImpostorAtlas {
+  const parts = [template.trunk, template.leaves];
+  const vertexCount = parts.reduce((sum, part) => sum + part.vertexCount, 0);
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const colors = new Float32Array(vertexCount * 3);
+  const indexCount = parts.reduce((sum, part) => sum + part.indices.length, 0);
+  const indices = new Uint32Array(indexCount);
+  let v = 0;
+  let k = 0;
+  for (const part of parts) {
+    positions.set(part.positions.subarray(0, part.vertexCount * 3), v * 3);
+    normals.set(part.normals.subarray(0, part.vertexCount * 3), v * 3);
+    const stride = part.colors.length >= part.vertexCount * 4 ? 4 : 3;
+    for (let i = 0; i < part.vertexCount; i += 1) {
+      colors[(v + i) * 3] = part.colors[i * stride]!;
+      colors[(v + i) * 3 + 1] = part.colors[i * stride + 1]!;
+      colors[(v + i) * 3 + 2] = part.colors[i * stride + 2]!;
+    }
+    for (let i = 0; i < part.indices.length; i += 1) indices[k + i] = part.indices[i]! + v;
+    v += part.vertexCount;
+    k += part.indices.length;
+  }
+  return new OctahedralImpostorBaker({ views: 64, tileResolution: 32, mipLevels: 1, alphaCutoff: 0.5 }).bake({ positions, normals, colors, indices });
+}
+
+const forestImpostorAtlases = new WeakMap<ProceduralTreeGeometry, BakedOctahedralImpostorAtlas>();
+
+function forestSpeciesImpostor(template: ProceduralTreeGeometry): BakedOctahedralImpostorAtlas {
+  let atlas = forestImpostorAtlases.get(template);
+  if (!atlas) {
+    atlas = bakeForestSpeciesImpostor(template);
+    forestImpostorAtlases.set(template, atlas);
+  }
+  return atlas;
+}
+
+const forestLod1Templates = new WeakMap<ProceduralTreeGeometry, ProceduralTreeGeometry>();
+
+/** The species' LOD1 mesh: vertex-clustered trunk and thinned, enlarged leaf cards (`simplifyProceduralTreeForLod`). */
+function forestSpeciesLod1(template: ProceduralTreeGeometry): ProceduralTreeGeometry {
+  let lod1 = forestLod1Templates.get(template);
+  if (!lod1) {
+    lod1 = simplifyProceduralTreeForLod(template);
+    forestLod1Templates.set(template, lod1);
+  }
+  return lod1;
+}
+
+/**
+ * The forest as spatial cells (see `AuraForestBuilder`). Each cell is a group at its centre holding, per species,
+ * the three band draws over the same tree list (hero bark + leaves, simplified bark + leaves, impostor card), each
+ * tagged `userData.aura3dForestLod`; the `prd10.forestLod` collect contributor hands every band only its trees.
+ */
+function forestLodCellNodes(
   id: string,
   placement: ForestPlacementResult,
   templates: Readonly<Partial<Record<TreeSpecies, ProceduralTreeGeometry>>>,
   speciesMaterials: Readonly<Partial<Record<TreeSpecies, AuraTreeMaterials>>>,
-  castShadow: boolean
+  castShadow: boolean,
+  cellSize: number
 ): AuraSceneNode[] {
-  const nodes: AuraSceneNode[] = [];
-  placement.species.forEach((species, speciesIndex) => {
+  const { lod0, lod1, impostor, cull } = placement.lodDistances;
+  const thresholds: readonly [number, number, number] = [lod0, lod1, Math.max(impostor, cull)];
+  const hysteresis = Math.min(2, Math.max(0.5, lod0 * 0.04));
+  ensureForestLodContributor();
+  // One template node per species, band and part: every cell shares its geometry spec object, so the renderer hashes
+  // and uploads each species mesh once.
+  const speciesNodes = new Map<TreeSpecies, { bark0: AuraSceneNode; leaves0: AuraSceneNode; bark1: AuraSceneNode; leaves1: AuraSceneNode; card: AuraSceneNode; radius: number }>();
+  placement.species.forEach((species) => {
     const template = templates[species];
-    const treeMaterials = speciesMaterials[species];
-    if (!template || !treeMaterials) return;
-    const transforms: AuraTransformSpec[] = [];
-    for (let i = 0; i < placement.count; i += 1) {
-      if (placement.speciesIndices[i] !== speciesIndex) continue;
-      transforms.push({
-        position: [placement.positions[i * 3]!, placement.positions[i * 3 + 1]!, placement.positions[i * 3 + 2]!],
-        rotation: [0, placement.yaws[i]!, 0],
-        scale: placement.scales[i]!
-      });
-    }
-    if (transforms.length === 0) return;
-    nodes.push(
-      instances.custom(treeGeometrySpec(template.trunk), { name: `${id}-${species}-bark`, transforms, material: treeMaterials.bark, castShadow, receiveShadow: true }).toJSON(),
-      instances.custom(treeGeometrySpec(template.leaves), { name: `${id}-${species}-leaves`, transforms, material: treeMaterials.leaves, castShadow, receiveShadow: true }).toJSON()
-    );
+    const surfaces = speciesMaterials[species];
+    if (!template || !surfaces || speciesNodes.has(species)) return;
+    const one = [{ position: [0, 0, 0] as AuraVec3 }];
+    const atlas = forestSpeciesImpostor(template);
+    const simple = forestSpeciesLod1(template);
+    const part = (mesh: ProceduralTreeGeometry["trunk"], name: string, surface: AuraMaterialSpec, shadows: boolean) =>
+      instances.custom(treeGeometrySpec(mesh), { name, transforms: one, material: surface, castShadow: shadows, receiveShadow: true }).toJSON();
+    speciesNodes.set(species, {
+      bark0: part(template.trunk, `${id}-${species}-bark`, surfaces.bark, castShadow),
+      leaves0: part(template.leaves, `${id}-${species}-leaves`, surfaces.leaves, castShadow),
+      bark1: part(simple.trunk, `${id}-${species}-bark`, surfaces.bark, false),
+      leaves1: part(simple.leaves, `${id}-${species}-leaves`, surfaces.leaves, false),
+      card: instances.custom(octahedralImpostorCardGeometry(atlas), { name: `${id}-${species}-impostor`, transforms: one, material: octahedralImpostorCardMaterial(atlas), castShadow: false, receiveShadow: false }).toJSON(),
+      radius: Math.max(template.bounds.boundingSphereRadius, template.bounds.height * 0.6)
+    });
   });
+  const nodes: AuraSceneNode[] = [];
+  for (const cell of forestLodCells(placement, cellSize)) {
+    const [cx, cy, cz] = cell.center;
+    const cellName = `${id}-cell-${cell.ix}-${cell.iz}`;
+    const children: AuraSceneNode[] = [];
+    placement.species.forEach((species, speciesIndex) => {
+      const shared = speciesNodes.get(species);
+      if (!shared) return;
+      const transforms: AuraTransformSpec[] = [];
+      for (const i of cell.trees) {
+        if (placement.speciesIndices[i] !== speciesIndex) continue;
+        transforms.push({
+          position: [placement.positions[i * 3]! - cx, placement.positions[i * 3 + 1]! - cy, placement.positions[i * 3 + 2]! - cz],
+          rotation: [0, placement.yaws[i]!, 0],
+          scale: placement.scales[i]!
+        });
+      }
+      if (transforms.length === 0) return;
+      const key = `${cellName}:${species}`;
+      const tag = (node: AuraSceneNode, band: 0 | 1 | 2, label: string, shadows: boolean): AuraSceneNode => {
+        const lodTag: ForestLodTag = { key, band, thresholds, hysteresis, radius: shared.radius };
+        const userData = { ...((node as { readonly userData?: Record<string, unknown> }).userData ?? {}), aura3dForestLod: lodTag };
+        return { ...node, name: `${(node as { readonly name?: string }).name}-${label}-c${cell.ix}_${cell.iz}`, instances: transforms, castShadow: shadows, userData } as AuraSceneNode;
+      };
+      children.push(
+        tag(shared.bark0, 0, "lod0", castShadow),
+        tag(shared.leaves0, 0, "lod0", castShadow),
+        tag(shared.bark1, 1, "lod1", false),
+        tag(shared.leaves1, 1, "lod1", false),
+        tag(shared.card, 2, "impostor", false)
+      );
+    });
+    if (children.length > 0) nodes.push(group(cellName, children, { position: [cx, cy, cz] }).toJSON());
+  }
   return nodes;
 }
 
@@ -740,6 +901,7 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
   const shaderSources = createProceduralTreeShaderSources();
   const impostorShaderSources = createForestImpostorShaderSources();
   const id = options.id ?? `forest-${++forestSeq}`;
+  const lodCellSize = forestLodCellSize(placement);
 
   const node: AuraForestNode = {
     kind: "procedural-forest",
@@ -762,14 +924,19 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
     materials: primaryMaterials,
     shaderSources,
     impostorShaderSources,
-    classifyLod: (cameraXZ) => classifyForestLodBands(placement, cameraXZ)
+    classifyLod: (cameraXZ) => classifyForestLodBands(placement, cameraXZ),
+    lodCellSize
   };
   forestRecords.set(id, handle);
 
-  let parts: readonly AuraSceneNode[] | undefined;
+  let lowered: { readonly key: string; readonly parts: readonly AuraSceneNode[] } | undefined;
   const lower = (descriptor: AuraForestNode): AuraGroupNode => {
-    parts ??= forestInstanceNodes(id, placement, templates, speciesMaterials, castShadow);
-    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+    const transform = transformOf(descriptor);
+    const key = JSON.stringify(transform);
+    if (lowered?.key !== key) {
+      lowered = { key, parts: forestLodCellNodes(id, placement, templates, speciesMaterials, castShadow, lodCellSize) };
+    }
+    return group(descriptor.name ?? id, lowered.parts, transform).toJSON();
   };
   const builder = new AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode>({ ...node }, lower) as AuraForestBuilder;
   Object.defineProperties(builder, {
@@ -780,8 +947,50 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
   return builder;
 }
 
+/** Scene node for the two-curtain waterfall mesh: the curtain layer is packed into `uv.x` (`u + 2 * layer`). */
+function waterfallSceneNode(id: string, geometry: WaterfallGeometryData, uniforms: Record<string, AuraCustomUniformSpec>): AuraSceneNode {
+  const uvs: [number, number][] = [];
+  for (let i = 0; i < geometry.vertexCount; i += 1) {
+    uvs.push([geometry.uvs[i * 2]! + 2 * geometry.curtainLayers[i]!, geometry.uvs[i * 2 + 1]!]);
+  }
+  const custom: AuraCustomMaterialSpec = {
+    glsl: { vertex: WATERFALL_VERTEX_GLSL, fragment: WATERFALL_FRAGMENT_GLSL },
+    wgsl: { vertex: WATERFALL_VERTEX_WGSL, fragment: WATERFALL_FRAGMENT_WGSL },
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: "double",
+    sceneDepth: true
+  };
+  const owner = `world.waterfall(${id})`;
+  assertPureCustomMaterialSpec(custom, owner);
+  return geometryNodes.custom(geometryNodes.define({
+    positions: geometry.positions,
+    normals: geometry.normals,
+    uvs,
+    indices: geometry.indices
+  }), {
+    name: `${id}-curtains`,
+    castShadow: false,
+    receiveShadow: false,
+    renderOrder: 2,
+    material: { kind: "custom", custom, side: "double", userData: { aura3dWorld: owner } }
+  }).toJSON();
+}
+
 /**
- * 1-line builder for a two-curtain animated cascading waterfall + boiling plunge-pool foam primitive.
+ * Builder for a two-curtain animated cascading waterfall with a boiling plunge-pool foam disc.
+ *
+ * `scene().add(world.waterfall(...))` mounts a group with one transparent custom-geometry node on WebGL2 and WebGPU:
+ * an inner aerated core curtain and an outer spray veil falling along a parabolic arc from `y = height` to the pool at
+ * `y = 0` (billowing in the vertex stage, streaks scrolling at `flowSpeed`, crest shimmer, plunge foam), and the
+ * foam disc at the base. The material reads the opaque scene depth (`sceneDepth: true`), so the curtains and foam fade
+ * softly where they meet the cliff, rocks or pool floor instead of cutting a hard line. Sun direction and colour use
+ * the builder defaults (`sunDir [0.4, 0.82, 0.4]`). `.handle` keeps the raw geometry, standalone shader sources and
+ * `uniformValues(t)` for custom render paths.
+ *
+ * @example
+ * scene().add(world.waterfall({ width: 4, height: 8 }).position(0, 0, -6));
  */
 export function worldWaterfall(options: AuraWaterfallOptions = {}): AuraWaterfallBuilder {
   const width = options.width ?? 4.0;
@@ -830,7 +1039,20 @@ export function worldWaterfall(options: AuraWaterfallOptions = {}): AuraWaterfal
   };
   waterfallRecords.set(id, handle);
 
-  const builder = new AuraWorldNodeBuilder<AuraWaterfallNode>({ ...node }) as AuraWaterfallBuilder;
+  const v3 = (value: readonly [number, number, number]): AuraCustomUniformSpec => ({ type: "vec3", value: [value[0], value[1], value[2]] });
+  let parts: readonly AuraSceneNode[] | undefined;
+  const lower = (descriptor: AuraWaterfallNode): AuraGroupNode => {
+    parts ??= [waterfallSceneNode(id, geometry, {
+      waterfallParams: { type: "vec4", value: [flowSpeed, width, height, mist ? 1 : 0] },
+      waterColor: v3(waterColor),
+      foamColor: v3(foamColor),
+      sunDir: v3([0.4, 0.82, 0.4]),
+      sunColor: v3([1.0, 0.96, 0.88]),
+      skyColor: v3([0.52, 0.72, 0.94])
+    })];
+    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraWaterfallNode, AuraGroupNode>({ ...node }, lower) as AuraWaterfallBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
   return builder;
 }

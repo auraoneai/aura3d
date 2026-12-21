@@ -2048,6 +2048,19 @@ export class ProductionEffectSystem {
     return [...this.emitters.keys(), ...this.volumes.keys()];
   }
 
+  /**
+   * True when a mounted emitter or weather volume draws soft particles (`batch.softDepth`), i.e. this frame's particle
+   * pass samples the opaque-depth copy (`aura.scene.depth.copy`). The renderer reads it before the frame picks its
+   * route, so a `-core` frame with no post chain still renders into a target whose depth the copy pass can snapshot
+   * instead of degrading the particles to hard ones (`SOFT_DEPTH_PENDING`).
+   */
+  softDepthRequested(): boolean {
+    if (this.#disposed) return false;
+    for (const binding of this.emitters.values()) if (binding.lowered.batch.softDepth) return true;
+    for (const binding of this.volumes.values()) if (binding.lowered.batch.softDepth && binding.lowered.count > 0) return true;
+    return false;
+  }
+
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;

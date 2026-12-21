@@ -55,6 +55,8 @@ export function collectAtmosphereSection(app: AuraApp): ReturnType<import("../..
     : {
         background: "none",
         fog: { mode: "exp2", path: "legacy-uniforms", activeNodeId: null, maxOpacity: null },
-        volumetric: { mode: "analytic" }
+        volumetric: { mode: "analytic" },
+        clouds: null,
+        aerialPerspective: "off"
       };
 }

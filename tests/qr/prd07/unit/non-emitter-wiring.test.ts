@@ -7,7 +7,7 @@ import { createAuraApp, effects, scene } from "../../../../packages/engine/src";
 import { prd07SystemFor } from "../../../../packages/engine/src/agent-api/vfx/effects-api";
 
 describe("P2-T9 non-emitter node wiring", () => {
-  it("trail nodes preseed the RibbonBatch from `path` and accept live pushes", () => {
+  it("trail nodes preseed the RibbonBatch from `path` and accept live pushes", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(effects.trail({
@@ -19,6 +19,7 @@ describe("P2-T9 non-emitter node wiring", () => {
       })),
       qualityRebuild: { flags: ["vfx"] }
     });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const batch = system.ribbonFeed();
     const geometry = batch.buildAll([10, 0, 10]);
@@ -32,7 +33,7 @@ describe("P2-T9 non-emitter node wiring", () => {
     app.dispose();
   });
 
-  it("beam-family nodes surface BeamDrawSpec entries per lowered kind", () => {
+  it("beam-family nodes surface BeamDrawSpec entries per lowered kind", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene()
@@ -40,6 +41,7 @@ describe("P2-T9 non-emitter node wiring", () => {
         .add(effects.auroraRibbon({ name: "aurora", position: [0, 3.4, -9], width: 18, height: 4.5, color: "#46e8a4", colorTop: "#5a4fd8" })),
       qualityRebuild: { flags: ["vfx"] }
     });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const specs = system.beamFeed();
     const kinds = specs.map((s) => s.kind).sort();
@@ -54,12 +56,13 @@ describe("P2-T9 non-emitter node wiring", () => {
     app.dispose();
   });
 
-  it("meshParticles nodes own a stepped MeshParticleBatch", () => {
+  it("meshParticles nodes own a stepped MeshParticleBatch", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(effects.meshParticles({ name: "debris", position: [3.6, 1.1, -2], particleCount: 24, color: "#b0a89a", seed: 8812 })),
       qualityRebuild: { flags: ["vfx"] }
     });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     const system = prd07SystemFor(app)!;
     const feeds = system.meshFeed();
     expect(feeds.length).toBe(1);
@@ -70,12 +73,13 @@ describe("P2-T9 non-emitter node wiring", () => {
     app.dispose();
   });
 
-  it("flag-off: the bridge still attaches but feeds stay inert (no lane draws)", () => {
+  it("flag-off: the bridge still attaches but feeds stay inert (no lane draws)", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: scene().add(effects.trail({ name: "ribbon", color: "#ffffff", path: [[0, 0, 0], [1, 0, 0]] }))
       // no qualityRebuild flags — A3D_QR_VFX off
     });
+    await app.ready(); // the public app boots its core and lanes asynchronously
     // System exists (extension always binds) but the prd07.* contributors are
     // flag-gated, so feeds merely being populated is fine; assert the source
     // getter does not throw when read through the bridge contract.

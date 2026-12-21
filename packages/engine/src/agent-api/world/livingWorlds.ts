@@ -122,6 +122,11 @@ import type { AuraAssetRef, AuraColor, AuraVec3 } from "../nodes/types.js";
 import { parsePureAuraColorLinear } from "../sceneMathCore.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
+import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import type { AuraGroupNode, AuraSceneNode } from "../nodes/types.js";
+import { geometry as impostorGeometryNodes } from "../nodes/geometry.js";
+import { lod as impostorLodGroup } from "../nodes/groups.js";
+import { octahedralImpostorCardGeometry, octahedralImpostorCardMaterial } from "./octahedralImpostorMaterial.js";
 
 export {
   BOIDS_MAX_COUNT,
@@ -609,6 +614,13 @@ export type AuraOctahedralImpostorTarget =
 export interface AuraOctahedralImpostorOptions extends AuraWorldNodeBase, OctahedralBakeOptions {
   readonly id?: string;
   readonly position?: AuraVec3;
+  /**
+   * Camera distance in metres at which `scene().add(impostor)` swaps the full mesh for the impostor card
+   * (default `10 × atlas.boundingRadius`). Measured from `position` to the camera.
+   */
+  readonly lodDistance?: number;
+  /** Hysteresis band in metres around `lodDistance` (default `5%` of it). */
+  readonly lodHysteresis?: number;
 }
 
 export interface AuraOctahedralImpostorNode extends AuraWorldNodeBase {
@@ -623,13 +635,23 @@ export interface AuraOctahedralImpostorHandle {
   readonly id: string;
   readonly targetId: string;
   readonly baker: OctahedralImpostorBaker;
+  /** The latest bake: the target's at construction, replaced by every `bake` / `bakeAsync` call. */
   readonly atlas: BakedOctahedralImpostorAtlas | null;
+  /** The mesh the latest atlas was baked from (level 0 of the mounted LOD), or `null` before any bake. */
+  readonly mesh: OctahedralMeshInput | null;
   readonly shaderSources: ShaderSources;
   bake(mesh: OctahedralMeshInput): BakedOctahedralImpostorAtlas;
   bakeAsync(mesh: OctahedralMeshInput): Promise<BakedOctahedralImpostorAtlas>;
 }
 
-export type AuraOctahedralImpostorBuilder = AuraWorldNodeBuilder<AuraOctahedralImpostorNode> & {
+/**
+ * `lod.octahedralImpostor(target, options)`: `scene().add(impostor)` mounts a two-level distance LOD, the full
+ * mesh (vertex-coloured PBR) up to `lodDistance` and a camera-facing impostor card beyond it that reconstructs
+ * the mesh from the 64/144-view hemi-octahedral atlas (3-view barycentric blend, normal/depth atlas lighting,
+ * alpha-cutoff silhouette) on WebGL2 and WebGPU. `.handle.bake(mesh)` re-bakes; the next `scene().add` (or
+ * `toJSON()`) uses the latest bake.
+ */
+export type AuraOctahedralImpostorBuilder = AuraWorldNodeBuilder<AuraOctahedralImpostorNode, AuraGroupNode> & {
   readonly handle: AuraOctahedralImpostorHandle;
   readonly baker: OctahedralImpostorBaker;
   readonly atlas: BakedOctahedralImpostorAtlas | null;
@@ -658,22 +680,39 @@ export function lodOctahedralImpostor(
   target: AuraOctahedralImpostorTarget,
   options: AuraOctahedralImpostorOptions = {}
 ): AuraOctahedralImpostorBuilder {
-  const { id: optId, name, diagnosticsLabel, position, ...bakeOpts } = options;
+  const { id: optId, name, diagnosticsLabel, position, lodDistance, lodHysteresis, ...bakeOpts } = options;
+  if (lodDistance !== undefined && (!Number.isFinite(lodDistance) || lodDistance <= 0)) {
+    throw new RangeError("lodOctahedralImpostor: lodDistance must be a positive finite number");
+  }
+  if (lodHysteresis !== undefined && (!Number.isFinite(lodHysteresis) || lodHysteresis < 0)) {
+    throw new RangeError("lodOctahedralImpostor: lodHysteresis must be a non-negative finite number");
+  }
   const baker = new OctahedralImpostorBaker(bakeOpts);
   const shaderSources = createOctahedralImpostorShaderSources();
   const targetId = describeTargetId(target, "mesh");
-  const mesh = extractTargetMesh(target);
-  const atlas = mesh ? baker.bake(mesh) : null;
+  let currentMesh = extractTargetMesh(target);
+  let currentAtlas = currentMesh ? baker.bake(currentMesh) : null;
+  const atlas = currentAtlas;
   const id = optId ?? `oct-impostor-${targetId}-${baker.views}`;
+  const record = (m: OctahedralMeshInput, baked: BakedOctahedralImpostorAtlas): BakedOctahedralImpostorAtlas => {
+    currentMesh = m;
+    currentAtlas = baked;
+    return baked;
+  };
 
   const handle: AuraOctahedralImpostorHandle = {
     id,
     targetId,
     baker,
-    atlas,
+    get atlas() {
+      return currentAtlas;
+    },
+    get mesh() {
+      return currentMesh;
+    },
     shaderSources,
-    bake: (m) => baker.bake(m),
-    bakeAsync: (m) => baker.bakeAsync(m)
+    bake: (m) => record(m, baker.bake(m)),
+    bakeAsync: async (m) => record(m, await baker.bakeAsync(m))
   };
   const node: AuraOctahedralImpostorNode = {
     kind: "lod-octahedral-impostor",
@@ -684,7 +723,50 @@ export function lodOctahedralImpostor(
     ...(position ? { position } : {}),
     options
   };
-  const builder = new AuraWorldNodeBuilder<AuraOctahedralImpostorNode>({ ...node }) as AuraOctahedralImpostorBuilder;
+  let lowered: { readonly atlas: BakedOctahedralImpostorAtlas; readonly levels: readonly [AuraSceneNode, AuraSceneNode] } | undefined;
+  const lower = (descriptor: AuraOctahedralImpostorNode): AuraGroupNode => {
+    const bakedAtlas = currentAtlas;
+    const bakedMesh = currentMesh;
+    if (!bakedAtlas || !bakedMesh) {
+      throw new AuraRuntimeError(
+        "missing-asset",
+        `lod.octahedralImpostor("${targetId}") has no baked atlas: the target is not an OctahedralMeshInput, a botanical ` +
+          "species id or an object with { mesh } / { species }, so scene().add has nothing to draw. Bake one first with " +
+          "impostor.handle.bake(mesh) (or bakeAsync), or pass the mesh as the target."
+      );
+    }
+    if (lowered?.atlas !== bakedAtlas) {
+      lowered = {
+        atlas: bakedAtlas,
+        levels: [
+          impostorMeshNode(`${id}-mesh`, bakedMesh),
+          impostorGeometryNodes.custom(octahedralImpostorCardGeometry(bakedAtlas), {
+            name: `${id}-card`,
+            material: octahedralImpostorCardMaterial(bakedAtlas),
+            castShadow: false,
+            receiveShadow: false
+          }).toJSON()
+        ]
+      };
+    }
+    const switchDistance = lodDistance ?? Math.max(1, bakedAtlas.boundingRadius * 10);
+    const { position: at, rotation, scale } = descriptor as AuraOctahedralImpostorNode & {
+      readonly rotation?: AuraVec3;
+      readonly scale?: number | AuraVec3;
+    };
+    return impostorLodGroup({
+      name: descriptor.name ?? id,
+      ...(at !== undefined ? { position: at } : {}),
+      ...(rotation !== undefined ? { rotation } : {}),
+      ...(scale !== undefined ? { scale } : {}),
+      hysteresis: lodHysteresis ?? switchDistance * 0.05,
+      levels: [
+        { name: "mesh", maxDistance: switchDistance, children: [lowered.levels[0]] },
+        { name: "impostor", children: [lowered.levels[1]] }
+      ]
+    }).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraOctahedralImpostorNode, AuraGroupNode>({ ...node }, lower) as AuraOctahedralImpostorBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     baker: { value: baker, enumerable: true },
@@ -693,12 +775,45 @@ export function lodOctahedralImpostor(
   return builder;
 }
 
+/** Level 0 of the impostor LOD: the baked mesh with its per-vertex colours on a PBR surface. */
+function impostorMeshNode(name: string, mesh: OctahedralMeshInput): AuraSceneNode {
+  const vertexCount = Math.floor(mesh.positions.length / 3);
+  let colors: Float32Array | undefined;
+  if (mesh.colors) {
+    const stride = mesh.colors.length >= vertexCount * 4 ? 4 : 3;
+    colors = new Float32Array(vertexCount * 4);
+    for (let i = 0; i < vertexCount; i += 1) {
+      colors[i * 4] = mesh.colors[i * stride]!;
+      colors[i * 4 + 1] = mesh.colors[i * stride + 1]!;
+      colors[i * 4 + 2] = mesh.colors[i * stride + 2]!;
+      colors[i * 4 + 3] = 1;
+    }
+  }
+  const spec = impostorGeometryNodes.define({
+    positions: mesh.positions,
+    ...(mesh.normals ? { normals: mesh.normals } : {}),
+    ...(colors ? { colors } : {}),
+    indices: mesh.indices
+  });
+  return impostorGeometryNodes.custom(spec, {
+    name,
+    material: { color: "#ffffff", roughness: 0.78, metallic: 0, ...(colors ? { vertexColors: "on" as const } : {}) },
+    castShadow: true,
+    receiveShadow: true
+  }).toJSON();
+}
+
 /* -------------------------------------------------------------------------- */
 /* 6. worldFoliageRustle                                                      */
 /* -------------------------------------------------------------------------- */
 
 export interface AuraFoliageRustleOptions extends AuraWorldNodeBase, FoliageRustleOptions {
   readonly id?: string;
+  /**
+   * What pushes the foliage: `[x, y, z]` points, `{ position, velocity?, radius? }` objects, runtime node ids
+   * (`"player"`), or node builders with `.runtime({ id })`. Ids and runtime builders are tracked live while the
+   * rustle is mounted with `scene().add`.
+   */
   readonly interactors: readonly unknown[];
   readonly position?: AuraVec3;
 }
@@ -726,21 +841,86 @@ export type AuraFoliageRustleBuilder = AuraWorldNodeBuilder<AuraFoliageRustleNod
   readonly step: AuraFoliageRustleHandle["step"];
 };
 
+/** Mounted state of a foliage rustle: the mesh it bends and which interactors are runtime nodes. */
+export interface FoliageRustleRecord {
+  readonly field: FoliageRustleField;
+  readonly mesh: OctahedralMeshInput;
+  /** Runtime node ids whose world position feeds the field every frame. */
+  trackedInteractors: readonly string[];
+  /** Fixed interactors (points and objects) kept alongside the tracked ones. */
+  staticInteractors: readonly FoliageRustleInteractor[];
+}
+
+const foliageRustleRecords = new Map<string, FoliageRustleRecord>();
+
+/** The rustle record behind a `living-foliage-rustle` node id (used by the scene compiler). */
+export function foliageRustleRecordFor(id: string): FoliageRustleRecord | undefined {
+  return foliageRustleRecords.get(id);
+}
+
+function runtimeIdOfInteractor(item: unknown): string | undefined {
+  if (typeof item === "string" && item.length > 0) return item;
+  if (item && typeof item === "object" && typeof (item as { toJSON?: unknown }).toJSON === "function") {
+    const json = (item as { toJSON(): { runtime?: { id?: unknown } } }).toJSON();
+    if (typeof json?.runtime?.id === "string") return json.runtime.id;
+  }
+  return undefined;
+}
+
+function splitRustleInteractors(raw: readonly unknown[]): { tracked: string[]; fixed: FoliageRustleInteractor[] } {
+  const tracked: string[] = [];
+  const rest: unknown[] = [];
+  for (const item of raw) {
+    const runtimeId = runtimeIdOfInteractor(item);
+    if (runtimeId) tracked.push(runtimeId);
+    else rest.push(item);
+  }
+  return { tracked, fixed: normalizeRustleInteractors(rest) };
+}
+
+/** The mesh a rustle bends: the target's own proxy mesh when it has one, else the named species or a shrub. */
+function rustleTargetMesh(target: unknown): OctahedralMeshInput {
+  if (typeof target === "string" && target in BOTANICAL_SPECIES_38_MAP) return generateBotanicalTreeProxyMesh(target as BotanicalSpeciesId);
+  if (target && typeof target === "object") {
+    const rec = target as Record<string, unknown>;
+    const mesh = (rec.mesh ?? rec) as Partial<OctahedralMeshInput>;
+    if (mesh.positions instanceof Float32Array && (mesh.indices instanceof Uint16Array || mesh.indices instanceof Uint32Array)) {
+      return mesh as OctahedralMeshInput;
+    }
+    if (typeof rec.species === "string" && rec.species in BOTANICAL_SPECIES_38_MAP) return generateBotanicalTreeProxyMesh(rec.species as BotanicalSpeciesId);
+  }
+  return generateBotanicalTreeProxyMesh("bush", 7);
+}
+
+/**
+ * Proximity foliage rustle (`world.foliageRustle(foliage, { interactors })`). `scene().add(rustle)` draws the target
+ * foliage (a `world.livingTree` builder, mesh, or species id; a shrub otherwise) at the rustle's position and bends
+ * it every frame with the damped-spring field as interactors brush through it, plus wind gusts. Runtime node ids
+ * among `interactors` are followed live. `.handle.step` / `.evaluateAt` still give the raw spring state.
+ */
 export function worldFoliageRustle(
   foliageNode: unknown,
   options: AuraFoliageRustleOptions
 ): AuraFoliageRustleBuilder {
   const { id: optId, name, diagnosticsLabel, position, interactors, ...rustleOpts } = options;
   const field = new FoliageRustleField(rustleOpts);
-  field.setInteractors(normalizeRustleInteractors(interactors));
+  const split = splitRustleInteractors(interactors);
+  field.setInteractors(split.fixed);
   const foliageTargetId = describeTargetId(foliageNode, "foliage");
   const id = optId ?? `foliage-rustle-${foliageTargetId}`;
+  const record: FoliageRustleRecord = { field, mesh: rustleTargetMesh(foliageNode), trackedInteractors: split.tracked, staticInteractors: split.fixed };
+  foliageRustleRecords.set(id, record);
 
   const handle: AuraFoliageRustleHandle = {
     id,
     foliageTargetId,
     field,
-    setInteractors: (list) => field.setInteractors(normalizeRustleInteractors(list)),
+    setInteractors: (list) => {
+      const next = splitRustleInteractors(list);
+      record.trackedInteractors = next.tracked;
+      record.staticInteractors = next.fixed;
+      field.setInteractors(next.fixed);
+    },
     evaluateAt: (pt, windDir) => field.evaluateAt(toVec3(pt), windDir),
     step: (dt, anchor, windDir) => field.step(dt, anchor ? toVec3(anchor) : [0, 0, 0], windDir)
   };
@@ -835,6 +1015,24 @@ export interface AuraWorldLivingTreeOptions extends AuraWorldNodeBase {
   readonly position?: AuraVec3;
   readonly livingPhysics?: boolean | Omit<LivingTreePhysicsOptions, "species" | "anchor">;
   readonly distanceAlphaPreservation?: boolean;
+  /** Wind vector `[x, z]` in m/s driving the mounted tree's sway (default `[2.4, 0.8]`). */
+  readonly wind?: readonly [number, number];
+  /** Runtime node ids whose world positions push the canopy (leaf contact) while the tree is mounted. */
+  readonly interactors?: readonly string[];
+}
+
+/** Mounted state of a living tree: its proxy mesh, physics and wind (used by the scene compiler). */
+export interface LivingTreeRecord {
+  readonly mesh: OctahedralMeshInput;
+  readonly physics: LivingTreePhysicsController | null;
+  readonly wind: readonly [number, number];
+}
+
+const livingTreeRecords = new Map<string, LivingTreeRecord>();
+
+/** The living-tree record behind a `living-tree` node id. */
+export function livingTreeRecordFor(id: string): LivingTreeRecord | undefined {
+  return livingTreeRecords.get(id);
 }
 
 export interface AuraWorldLivingTreeNode extends AuraWorldNodeBase {
@@ -863,6 +1061,12 @@ export type AuraWorldLivingTreeBuilder = AuraWorldNodeBuilder<AuraWorldLivingTre
   readonly physics: LivingTreePhysicsController | null;
 };
 
+/**
+ * Living botanical tree (`world.livingTree`), one of 38 species. `scene().add(tree)` draws the species proxy mesh
+ * and deforms it every frame with the three-tier wind physics (trunk sway, branch flex, twig flutter) and leaf
+ * contact from `interactors`, on WebGL2 and WebGPU. `livingPhysics: false` draws it still. `.handle.step` drives
+ * the same physics manually for custom renderers.
+ */
 export function worldLivingTree(options: AuraWorldLivingTreeOptions = {}): AuraWorldLivingTreeBuilder {
   const species: BotanicalSpeciesId = options.species ?? "oak";
   const descriptor = getBotanicalSpecies(species);
@@ -879,6 +1083,7 @@ export function worldLivingTree(options: AuraWorldLivingTreeOptions = {}): AuraW
   const preserveAlpha = options.distanceAlphaPreservation ?? true;
   const shaderSources = createOctahedralImpostorShaderSources(`wp10-living-tree-${species}`);
   const id = options.id ?? `living-tree-${species}-${seed}`;
+  livingTreeRecords.set(id, { mesh, physics, wind: options.wind ?? [2.4, 0.8] });
 
   const handle: AuraWorldLivingTreeHandle = {
     id,

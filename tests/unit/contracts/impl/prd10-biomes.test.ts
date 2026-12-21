@@ -36,6 +36,7 @@ import {
   sceneSignals
 } from "../../../../packages/engine/src/production-runtime/world/BiomeResolver";
 import { resolveEnvironment } from "../../../../packages/engine/src/contracts/environment";
+import { nodeHandlerFor } from "../../../../packages/engine/src/contracts/compiler";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { worldSubflagOn } from "../../../../packages/engine/src/agent-api/world/flags";
 import {
@@ -196,7 +197,34 @@ describe("prd10 env sources + probes (T6.1)", () => {
     const s = snapshot([worldBiome("golden-hour").toJSON()]);
     const r = resolveEnvironment(s, "high", FLAGS_BIOME);
     expect(r.kind).toBe("biome");
-    expect(r.probe).toEqual({ capture: { include: "sky-only", resolution: 128, update: "once" } });
+    // The capture carries the rig's sky so a scene with no authored sky still captures the biome's sky.
+    expect(r.probe).toEqual({ capture: { include: "sky-only", resolution: 128, update: "once", sky: describeBiome("golden-hour").sky } });
+    // scope "all" draws the captured sky as the background.
+    expect(r.background).not.toBe(false);
+  });
+
+  it("biome handler: scope 'all' contributes the rig sun; scope 'environment' adds no light (§7.1.2)", () => {
+    const handler = nodeHandlerFor("biome")!;
+    const run = (node: unknown) => {
+      const lightsOut: unknown[] = [];
+      const out = { addItems() {}, addLights(l: readonly unknown[]) { lightsOut.push(...l); }, set() {}, feature() {} };
+      handler.compile(node as never, { flags: FLAGS_BIOME } as never, out as never);
+      return lightsOut;
+    };
+    expect(run(worldBiome("golden-hour").toJSON())).toHaveLength(1);
+    expect(run(worldEnvBuilders.outdoor({ biome: "golden-hour" } as never).toJSON())).toHaveLength(0);
+  });
+
+  it("scope:'environment' biomes and inferred defaults light only: no background over the authored scene", () => {
+    // environments.outdoor (§7.1.2 "sky/sun/fog untouched") resolves the env source without painting a background.
+    const env = resolveEnvironment(snapshot([worldEnvBuilders.outdoor({ biome: "golden-hour" } as never).toJSON()]), "high", FLAGS_BIOME);
+    expect(env.kind).toBe("biome");
+    expect(env.background).toBe(false);
+    expect((env.probe as { capture: { sky?: unknown } }).capture.sky).toEqual(describeBiome("golden-hour").sky);
+    // An inferred default (ocean water, no biome node) never replaces the authored background or sky either.
+    const inferred = resolveEnvironment(snapshot([{ kind: "water", options: { kind: "ocean" } }]), "high", FLAGS_BIOME);
+    expect(inferred.kind).toBe("biome");
+    expect(inferred.background).toBe(false);
   });
 
   it("no nodes → default rules: ocean water resolves outdoor-day; Q-15-6: a scene with no world signal resolves no prd10 source", () => {
@@ -211,10 +239,11 @@ describe("prd10 env sources + probes (T6.1)", () => {
     expect(empty.kind).toBe("legacy");
     const box = resolveEnvironment(snapshot([{ kind: "mesh" }]), "high", FLAGS_BIOME);
     expect(box.kind).toBe("legacy");
-    // a river water node is still a world signal for the gate, even though it
-    // does not map to outdoor-day in the default rules
+    // A river/pool alone is not a world signal (2026-12-21, WORLD default-on): water draws
+    // without the WORLD lane, so water-only games keep their lighting instead of an inferred
+    // interior-neutral room capture that no §6.3 row maps a river to.
     const river = resolveEnvironment(snapshot([{ kind: "water", options: { kind: "river" } }]), "high", FLAGS_BIOME);
-    expect(river.kind).toBe("biome");
+    expect(river.kind).toBe("legacy");
   });
 
   it("time-of-day source (250) resolves its keyframe rig when no biome node exists", () => {
@@ -386,7 +415,15 @@ describe("environments.* world builders (T6.3)", () => {
     expect(worldEnvBuilders.outdoor().toJSON()).toMatchObject({ kind: "biome", scope: "environment" });
   });
 
-  it("flag off: studio() emitted + one option-ignored degradation each", () => {
+  it("by default (WORLD default-on since 2026-12-21) outdoor/room/space/underwater emit biome nodes, no degradation", () => {
+    for (const make of [worldEnvBuilders.outdoor, worldEnvBuilders.room, worldEnvBuilders.space, worldEnvBuilders.underwater]) {
+      expect(make().toJSON()).toMatchObject({ kind: "biome", scope: "environment" });
+    }
+    expect(takeWorldEnvDegradations()).toHaveLength(0);
+  });
+
+  it("flag off (-world.biome kill switch): studio() emitted + one option-ignored degradation each", () => {
+    process.env.A3D_QR = "-world.biome";
     const n = worldEnvBuilders.outdoor({ intensity: 0.5 }).toJSON();
     expect((n as { kind: string }).kind).not.toBe("biome");
     const drain = takeWorldEnvDegradations();

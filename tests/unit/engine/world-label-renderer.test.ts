@@ -213,3 +213,18 @@ describe("resolveLabelCollisions", () => {
     expect(resolved[1].y).toBe(projected[1].y);
   });
 });
+
+describe("hidden labels", () => {
+  const viewport = { width: 800, height: 600 };
+  it("never reports a hidden label as visible, even when its placeholder anchor is in view", () => {
+    const labels: WorldLabel[] = [
+      { id: "shown", text: "Shown", anchor: [0, 0, 0] },
+      { id: "hidden", text: "Hidden", anchor: [0, 0, 0], offscreenPolicy: "hide", hidden: true },
+      { id: "hud-hidden", text: "HUD", anchor: [0, 0, 0], screenAnchor: "top-left", hidden: true }
+    ];
+    const projected = projectWorldLabels(labels, lookDownNegativeZ(5), viewport);
+    expect(projected.find((l) => l.id === "shown")?.visible).toBe(true);
+    expect(projected.find((l) => l.id === "hidden")?.visible).toBe(false);
+    expect(projected.find((l) => l.id === "hud-hidden")?.visible).toBe(false);
+  });
+});

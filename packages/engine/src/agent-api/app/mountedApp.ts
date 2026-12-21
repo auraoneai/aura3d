@@ -1,0 +1,34 @@
+/**
+ * The public `createAuraApp` returns a facade that boots the full core app asynchronously (WP04 lean
+ * bundle). Per-app registries (the prd07 effect system, diagnostics sections) are keyed by the core
+ * app, so a caller holding the facade resolves it through here. A core app resolves to itself.
+ */
+const mountedByFacade = new WeakMap<object, object>();
+
+/** Record the core app a public facade mounted (called once, when the facade's boot creates it). */
+export function bindMountedAuraApp(facade: object, mounted: object): void {
+  mountedByFacade.set(facade, mounted);
+}
+
+/** The core app behind `app`: the mounted app for a booted facade, otherwise `app` itself. */
+export function mountedAuraApp<T extends object>(app: T): T {
+  return (mountedByFacade.get(app) as T | undefined) ?? app;
+}
+
+/**
+ * `qualityRebuild` declarations of public facades that have not booted yet. World builders called right
+ * after `createAuraApp` (before `await app.ready()`) read them, so they decide with the app's flags as
+ * they would with a booted core app (`world/flags.ts`). Released when the core app takes over or the
+ * facade is disposed.
+ */
+const pendingDeclarations = new Map<object, unknown>();
+
+export function declarePendingAppFlags(facade: object, source: unknown): () => void {
+  pendingDeclarations.set(facade, source ?? null);
+  return () => { pendingDeclarations.delete(facade); };
+}
+
+/** The pending facades and their `qualityRebuild` declarations (`null` = none declared). */
+export function pendingAppFlagDeclarations(): ReadonlyMap<object, unknown> {
+  return pendingDeclarations;
+}

@@ -117,7 +117,8 @@ describe("S12 (a) Renderer.renderProbeFace", () => {
     try {
       renderer.renderProbeFace([near, far], 0, target as never, IDENTITY, { cameraPosition: [0, 30, 0] });
       expect(s.labels.filter((label) => label === "near" || label === "far")).toEqual(["far", "near"]);
-      expect(s.cameras).toContainEqual([0, 30, 0]);
+      // The forward pass now carries the eye as a Float32Array (same values); compare the components.
+      expect(s.cameras.map((camera) => Array.from(camera as ArrayLike<number>))).toContainEqual([0, 30, 0]);
     } finally {
       material.dispose();
       target.dispose();

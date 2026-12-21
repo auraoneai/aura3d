@@ -20,3 +20,18 @@ export function setLookLowering(lowering: AuraLookLowering | undefined): void {
 export function getLookLowering(): AuraLookLowering | undefined {
   return lookLowering;
 }
+
+/**
+ * Lane-10 scatter-lowering slot (same leaf rationale as the look slot): a `scatter` node (`world.scatter(...).node`,
+ * world kits and `world.place*`) keeps its slot for the C-36 handler and is followed by the `instances.model` nodes
+ * that draw its placements. Installed by `lanes/prd10.ts`; unset, scatter nodes lower to nothing.
+ */
+let scatterLowering: AuraLookLowering | undefined;
+
+export function setScatterLowering(lowering: AuraLookLowering | undefined): void {
+  scatterLowering = lowering;
+}
+
+export function getScatterLowering(): AuraLookLowering | undefined {
+  return scatterLowering;
+}

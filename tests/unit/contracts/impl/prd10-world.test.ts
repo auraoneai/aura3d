@@ -16,7 +16,8 @@ import { BIOME_RIGS, describeBiome, listBiomes } from "../../../../packages/engi
 import "../../../../packages/engine/src/lanes/prd10";
 
 const flagsOn = resolveQrFlags({ options: ["world"], env: {} });
-const flagsOff = resolveQrFlags({ options: [], env: {} });
+// A3D_QR_WORLD is default-on since 2026-12-21; the stub path is the lane turned off.
+const flagsOff = resolveQrFlags({ options: ["-world"], env: {} });
 
 function fakeApp(raycastHit?: { point: AuraVec3; normal: AuraVec3; distance: number; nodeName?: string }): AuraApp {
   return {

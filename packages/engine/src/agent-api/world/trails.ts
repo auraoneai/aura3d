@@ -114,6 +114,22 @@ export interface AuraPaintSurfaceOptions extends AuraWorldNodeBase {
   readonly rippleDurationSeconds?: number;
   readonly wallDripStrength?: number;
   readonly palette?: readonly TrailColorInput[];
+  /**
+   * Runtime nodes that paint the surface as they move (mounted surface only): each frame a splat of `radius`
+   * (default 0.6 m) in `team`'s colour is stamped under the node once it has moved `radius / 2` since its last splat,
+   * while it is within `maxHeight` (default 1.5 m) of the surface. Projectiles and players use `.handle.splat(...)`.
+   */
+  readonly splatBy?: readonly AuraPaintSplatter[];
+}
+
+/** A runtime node that paints `world.paintSurface` as it moves (`splatBy`). */
+export interface AuraPaintSplatter {
+  /** Runtime node id (`.runtime({ id })`). */
+  readonly node: string;
+  /** Palette team id (1-based). */
+  readonly team: number;
+  readonly radius?: number;
+  readonly maxHeight?: number;
 }
 
 export interface AuraPaintSurfaceNode extends AuraWorldNodeBase {
@@ -150,6 +166,7 @@ export interface PaintSurfaceRecord {
   readonly node: AuraPaintSurfaceNode;
   readonly options: AuraPaintSurfaceOptions;
   readonly field: PaintSurfaceField;
+  readonly handle: AuraPaintSurfaceHandle;
 }
 
 export type AuraPaintSurfaceBuilder = AuraWorldNodeBuilder<AuraPaintSurfaceNode> & {
@@ -164,9 +181,18 @@ export function paintSurfaceRecordFor(id: string): PaintSurfaceRecord | null {
 }
 
 /**
- * 1-line builder for persistent wet-paint turf / splat surfaces with cubic B-spline silhouettes,
- * raised wet-meniscus lip normal perturbation, 24-slot GPU expanding impact ripples, wall drips,
- * and wetness-driven clearcoat specular drying (`blendi/inkwave`, MIT).
+ * Builder for a persistent wet-paint turf surface (splat silhouettes with cubic B-spline edges, a raised wet-meniscus
+ * lip, 24 expanding impact ripples, wall drips and wetness-driven specular drying; `blendi/inkwave`, MIT).
+ *
+ * `scene().add(world.paintSurface(...))` mounts a `width × depth` surface centred on `originX/originZ` at the node's
+ * height, on WebGL2 and WebGPU. Every frame the mounted surface stamps the `splatBy` runtime nodes, advances drying and
+ * ripples (`handle.step`), and re-uploads the paint atlas and ripple textures when they changed, so `.handle.splat(...)`
+ * and `.handle.addRipple(...)` calls from gameplay appear on the next frame. `.handle.coverageFraction(team)` scores turf.
+ *
+ * @example
+ * const turf = world.paintSurface({ width: 30, depth: 30, splatBy: [{ node: "player", team: 1 }] });
+ * scene().add(turf);
+ * turf.handle.splat(2, -3, 1.2, 2); // team 2 paint ball
  */
 export function worldPaintSurface(options: AuraPaintSurfaceOptions = {}): AuraPaintSurfaceBuilder {
   const palette = options.palette?.map((c, idx) => resolveLinearRgb(c, `worldPaintSurface.palette[${idx}]`));
@@ -191,7 +217,6 @@ export function worldPaintSurface(options: AuraPaintSurfaceOptions = {}): AuraPa
     name: options.name ?? id,
     options
   };
-  paintSurfaceRecords.set(id, { node, options, field });
 
   let atlasTex: AuraTextureRef | undefined;
   let paletteTex: AuraTextureRef | undefined;
@@ -247,6 +272,8 @@ export function worldPaintSurface(options: AuraPaintSurfaceOptions = {}): AuraPa
     }
   };
 
+  paintSurfaceRecords.set(id, { node, options, field, handle });
+
   const builder = new AuraWorldNodeBuilder<AuraPaintSurfaceNode>({ ...node }) as AuraPaintSurfaceBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
   return builder;
@@ -266,6 +293,18 @@ export interface AuraGroundTrailOptions extends AuraWorldNodeBase {
   readonly maxDepth?: number;
   readonly bermHeight?: number;
   readonly windDirectionDeg?: number;
+  /** Runtime nodes that leave footprints (mounted trail only): a footprint every stride, oriented along their motion. */
+  readonly trampleBy?: readonly string[];
+  /** Footprint radius in metres (default 0.16). */
+  readonly footprintRadius?: number;
+  /** Runtime nodes (wheels, sleds) that carve continuous ruts from their previous to their current position. */
+  readonly rutsBy?: readonly string[];
+  /** Rut width in metres (default 0.3). */
+  readonly rutWidth?: number;
+  /** Runtime node the trail field and its surface follow (toroidal recentring, no copy); default: fixed at the node. */
+  readonly follow?: string;
+  /** Surface mesh grid segments per side (default 160; displacement detail of the mounted surface). */
+  readonly meshSegments?: number;
 }
 
 export interface AuraGroundTrailNode extends AuraWorldNodeBase {
@@ -299,6 +338,7 @@ export interface GroundTrailRecord {
   readonly node: AuraGroundTrailNode;
   readonly options: AuraGroundTrailOptions;
   readonly field: DeformableGroundField;
+  readonly handle: AuraGroundTrailHandle;
 }
 
 export type AuraGroundTrailBuilder = AuraWorldNodeBuilder<AuraGroundTrailNode> & {
@@ -313,10 +353,17 @@ export function groundTrailRecordFor(id: string): GroundTrailRecord | null {
 }
 
 /**
- * 1-line builder for toroidally-addressed deformable snow, sand, or mud ground tracks
- * (`uv = fract(worldXZ / span)`, zero copy recentering, displaced shoulder berms,
- * anisotropic slump/wind infill, and paired GLSL+WGSL displacement + micro-sparkle / dune shading;
- * `Noniv/snowflow_demo`, MIT).
+ * Builder for deformable snow, sand or mud ground with persistent tracks (toroidal `uv = fract(worldXZ / span)`
+ * addressing with zero-copy recentring, displaced shoulder berms, slump and wind infill; `Noniv/snowflow_demo`, MIT).
+ *
+ * `scene().add(world.groundTrail(...))` mounts a `span × span` displaced surface at the node position on WebGL2 and
+ * WebGPU, shaded per mode (snow sparkle, sand dunes, mud glaze). Every frame the mounted trail stamps footprints for the
+ * `trampleBy` runtime nodes and ruts for `rutsBy`, advances infill (`handle.step`), and re-uploads the trail texture when
+ * it changed; with `follow` the field and surface recentre on that node. `.handle.stampFootprint(...)` and
+ * `.handle.stampTireRut(...)` calls appear on the next frame.
+ *
+ * @example
+ * scene().add(world.groundTrail({ mode: "snow", span: 40, trampleBy: ["hero"], rutsBy: ["sled"] }));
  */
 export function worldGroundTrail(options: AuraGroundTrailOptions): AuraGroundTrailBuilder {
   if (!options || (options.mode !== "snow" && options.mode !== "sand" && options.mode !== "mud")) {
@@ -340,7 +387,6 @@ export function worldGroundTrail(options: AuraGroundTrailOptions): AuraGroundTra
     name: options.name ?? id,
     options
   };
-  groundTrailRecords.set(id, { node, options, field });
 
   let trailTex: AuraTextureRef | undefined;
   const ensureTrailTex = (): AuraTextureRef =>
@@ -378,6 +424,8 @@ export function worldGroundTrail(options: AuraGroundTrailOptions): AuraGroundTra
     }
   };
 
+  groundTrailRecords.set(id, { node, options, field, handle });
+
   const builder = new AuraWorldNodeBuilder<AuraGroundTrailNode>({ ...node }) as AuraGroundTrailBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });
   return builder;
@@ -396,6 +444,24 @@ export interface AuraTireTrailsOptions extends AuraWorldNodeBase {
   readonly liftY?: number;
   readonly minSegmentLength?: number;
   readonly maxSegmentLength?: number;
+  /** Runtime wheel nodes that lay marks as they move (mounted trails only). */
+  readonly wheels?: readonly AuraTireTrailWheel[];
+}
+
+/** A runtime node whose ground contact lays tire marks (`effects.tireTrails({ wheels })`). */
+export interface AuraTireTrailWheel {
+  /** Runtime node id (`.runtime({ id })`); its world position is the contact point. */
+  readonly node: string;
+  readonly surface?: TireTrailSurface;
+  /** Contact width in metres (default: the trail `width`). */
+  readonly width?: number;
+  /**
+   * Slip in [0, 1+] (mark opacity and emission). Default: measured each frame as the sideways share of the node's
+   * velocity relative to its facing (+Z), so marks appear when it drifts or skids.
+   */
+  readonly slip?: number;
+  /** Contact height above the tire-trails node's world Y above which no mark is laid (default 0.6 m; airborne wheels leave none). */
+  readonly maxHeight?: number;
 }
 
 export interface AuraTireTrailsNode extends AuraWorldNodeBase {
@@ -436,6 +502,7 @@ export interface TireTrailsRecord {
   readonly node: AuraTireTrailsNode;
   readonly options: AuraTireTrailsOptions;
   readonly buffer: TireTrailRibbonBuffer;
+  readonly handle: AuraTireTrailsHandle;
 }
 
 export type AuraTireTrailsBuilder = AuraWorldNodeBuilder<AuraTireTrailsNode> & {
@@ -450,9 +517,16 @@ export function tireTrailsRecordFor(id: string): TireTrailsRecord | null {
 }
 
 /**
- * 1-line builder for zero-allocation ring-buffer tire skidmarks & drift ribbons keyed by surface
- * (`"tarmac" | "gravel" | "grass" | "sand" | "snow"`), smooth age fade, and surface-keyed
- * dust/smoke/mud emission descriptors (`patch/car`, MIT).
+ * Builder for ring-buffer tire skidmarks and drift ribbons keyed by surface (`"tarmac" | "gravel" | "grass" | "sand" |
+ * "snow"`) with an age fade and surface-keyed dust, smoke and mud emission descriptors (`patch/car`, MIT).
+ *
+ * `scene().add(effects.tireTrails(...))` mounts the ribbon on WebGL2 and WebGPU (one transparent draw of the ring
+ * buffer, world space). Every frame the mounted trails sample the `wheels` runtime nodes (one track each), age the
+ * marks (`handle.step`) and re-upload the ribbon vertices when they changed; `.handle.addSample(...)` from a vehicle
+ * controller works the same way.
+ *
+ * @example
+ * scene().add(effects.tireTrails({ wheels: [{ node: "wheel-rl", surface: "tarmac" }, { node: "wheel-rr", surface: "tarmac" }] }));
  */
 export function effectsTireTrails(options: AuraTireTrailsOptions = {}): AuraTireTrailsBuilder {
   const buffer = new TireTrailRibbonBuffer({
@@ -472,7 +546,6 @@ export function effectsTireTrails(options: AuraTireTrailsOptions = {}): AuraTire
     name: options.name ?? id,
     options
   };
-  tireTrailsRecords.set(id, { node, options, buffer });
 
   const handle: AuraTireTrailsHandle = {
     id,
@@ -487,6 +560,8 @@ export function effectsTireTrails(options: AuraTireTrailsOptions = {}): AuraTire
     geometryBuffers: () => buffer.getGeometryBuffers(),
     shaderSpec: (shaderOptions = {}) => createTireTrailShaderSpec(shaderOptions) as unknown as AuraCustomMaterialSpec
   };
+
+  tireTrailsRecords.set(id, { node, options, buffer, handle });
 
   const builder = new AuraWorldNodeBuilder<AuraTireTrailsNode>({ ...node }) as AuraTireTrailsBuilder;
   Object.defineProperty(builder, "handle", { value: handle, enumerable: true });

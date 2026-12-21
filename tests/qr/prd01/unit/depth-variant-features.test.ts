@@ -24,7 +24,8 @@ describe("#751 depthVariantFeaturesFor", () => {
     disposers.push(registerDepthVariantFeature(feature("prd01.t751b", "A3D_QR_CORE", 20)));
     disposers.push(registerDepthVariantFeature(feature("prd01.t751a", "A3D_QR_CORE", 10)));
     disposers.push(registerDepthVariantFeature(feature("prd01.t751world", "A3D_QR_WORLD", 5)));
-    const core = depthVariantFeaturesFor(resolveQrFlags({ env: { A3D_QR: "core" } })).map((f) => f.id).filter((id) => id.startsWith("prd01.t751"));
+    // A3D_QR_WORLD is default-on (2026-12-21), so the "core only" list turns it off explicitly.
+    const core = depthVariantFeaturesFor(resolveQrFlags({ env: { A3D_QR: "core,-world" } })).map((f) => f.id).filter((id) => id.startsWith("prd01.t751"));
     expect(core).toEqual(["prd01.t751a", "prd01.t751b"]);
     const both = depthVariantFeaturesFor(resolveQrFlags({ env: { A3D_QR: "core,world" } })).map((f) => f.id).filter((id) => id.startsWith("prd01.t751"));
     expect(both).toEqual(["prd01.t751world", "prd01.t751a", "prd01.t751b"]);

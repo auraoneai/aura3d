@@ -19,7 +19,13 @@ describe("C-36 nodeHandlers table", () => {
       // 6.4.2: declarative world, urban, weather, and PCG bridge handlers.
       "living-flock", "living-fireflies", "living-leaves", "living-understory", "living-crowd",
       "flowerMeadow", "neon-sign", "branchingLightning", "snowCover", "aeolianSurface",
-      "pcg-biome-graph", "pcg"
+      "pcg-biome-graph", "pcg",
+      // World systems with per-frame GPU state (compiler/worldSystemHandlers.ts).
+      "interactive-grass", "living-tree", "living-foliage-rustle", "aura-world-terrain-dem",
+      // `world.clouds(...)`: raymarched cloud layer drawn by the prd07 sky pass.
+      "world-clouds",
+      // Runtime-updated world fields and weather volumes (compiler/worldFieldHandlers.ts).
+      "paintSurface", "groundTrail", "tireTrails", "volumetricTornado", "occludedRain"
     ].sort());
     for (const kind of Object.keys(nodeHandlers)) {
       expect(isKnownNodeKind(kind)).toBe(true);
@@ -47,7 +53,8 @@ describe("C-36 nodeHandlers table", () => {
 });
 
 describe("C-36 handler resolution", () => {
-  const flagsOff = resolveQrFlags({});
+  // A3D_QR_WORLD is default-on since 2026-12-21, so the flag-off case turns the world lane off explicitly.
+  const flagsOff = resolveQrFlags({ options: ["-world"] });
   const flagsCompiler = resolveQrFlags({ options: ["compiler"] });
 
   it("returns the legacy default when no lane handler is registered", () => {
@@ -67,8 +74,8 @@ describe("C-36 handler resolution", () => {
       // flag off: the lane handler exists but is not active → default wins
       expect(resolveNodeHandler("water", flagsOff)?.owner).toBe("prd15");
       expect(nodeHandlerFor("water")?.owner).toBe("prd10");
-      // wrong flag (compiler ≠ world): still default
-      expect(resolveNodeHandler("water", flagsCompiler)?.owner).toBe("prd15");
+      // wrong flag (compiler ≠ world): still default. WORLD is default-on since 2026-12-21, so turn it off explicitly.
+      expect(resolveNodeHandler("water", resolveQrFlags({ options: ["compiler", "-world"] }))?.owner).toBe("prd15");
       // its own flag on: lane handler wins
       const flagsWorld = resolveQrFlags({ options: ["world"] });
       expect(resolveNodeHandler("water", flagsWorld)?.owner).toBe("prd10");

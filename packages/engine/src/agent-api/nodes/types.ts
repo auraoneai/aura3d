@@ -2305,6 +2305,13 @@ export interface AuraSceneSnapshot {
   readonly clipping?: AuraClipGroupSnapshot;
   readonly background: AuraColor;
   /**
+   * The look backdrop choice, present when the scene sets no explicit `background(...)` and a look supplies one.
+   * `toJSON()` resolves `background` with the URL/env `A3D_QR_LOOKS` flag (no app exists yet); `createAuraApp`
+   * re-resolves it against the app's own flag set (`qualityRebuild.flags`, URL, env), so `qualityRebuild: ["-looks"]`
+   * clears `look` back to `base` and the reverse. Informational for every other reader.
+   */
+  readonly lookBackground?: { readonly look: AuraColor; readonly base: AuraColor };
+  /**
    * threejs-parity L7/SG-10: texture/cube background (three's `scene.background`).
    * Wins over the `background` clear colour once its bitmaps decode.
    */
@@ -3439,6 +3446,30 @@ export interface AuraCustomMaterialSpec {
    * Honours the light's `shadow` options (cascades, bias, normalBias, filter). GLSL only.
    */
   readonly receiveShadow?: boolean;
+  /**
+   * Read the opaque scene depth in the fragment stage (soft intersections, depth fades, thickness, shoreline foam).
+   * Adds `#include <a3d_scene_depth>` to both fragment stages (GLSL and WGSL), which provides:
+   *
+   * - `a3dSoftDepthFade(fragCoord, worldPos, distance)`: 0 where the fragment touches opaque geometry, rising to 1 at
+   *   `distance` metres in front of it (pass `gl_FragCoord.xy` / the WGSL `@builtin(position)` `.xy`).
+   * - `a3dSceneLinearDepth(fragCoord)`: view-space distance to the opaque surface behind the fragment (`1e30` over sky).
+   * - `a3dViewDepth(worldPos)`, `a3dSceneDepthAvailable()`, `a3dLinearizeSceneDepth(stored)`.
+   *
+   * The depth is the renderer's single-sample snapshot of the opaque pass (`aura.scene.depth.copy`), so it is bound for
+   * materials that draw after it in the transparent phase (`transparent: true` or a blending mode). A frame with such a
+   * material renders through the graph that produces the snapshot on WebGL2 and WebGPU (the default `createAuraApp`
+   * route and postprocess chains). For an opaque material, a device without sampleable depth textures, or a frame
+   * drawn straight to the canvas with `A3D_QR_CORE` off, `a3dSceneDepthAvailable()` is false and `a3dSoftDepthFade`
+   * returns 1 (the material draws without the soft edge). Uniforms `u_a3dSceneDepth`, `u_a3dSceneDepthInfo` and `u_a3dSceneDepthSize`
+   * are reserved.
+   *
+   * @example
+   * material.custom({
+   *   transparent: true, depthWrite: false, sceneDepth: true,
+   *   glsl: { fragment: "in vec3 vWorld; out vec4 c; void main(){ c = vec4(1.0) * a3dSoftDepthFade(gl_FragCoord.xy, vWorld, 0.5); }", vertex: "..." }
+   * })
+   */
+  readonly sceneDepth?: boolean;
   /** Portable per-light visibility. Call a3dLightVisibility(index, world, normal, screen)
    * in both fragment stages, with gl_FragCoord.xyz or the WGSL position.xyz. */
   readonly lightVisibility?: boolean;

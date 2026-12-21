@@ -19,6 +19,7 @@ import type { AuraPostPresetId } from "../../contracts/post.js"; // C-13
 import type { AuraColor, AuraAssetRef } from "../index.js";
 import type { AuraBiomeId, AuraBiomeRig } from "../../contracts/world.js"; // C-26
 import type { AuraTiered, AuraWorldNodeBase, AuraWorldQualityTier } from "./types.js";
+import { BIOME_POST_RIGS, type AuraBiomePostOverrides } from "./biomePost.js";
 
 export interface AuraBiomeSunSpec {
   readonly elevationDeg: number;
@@ -35,12 +36,7 @@ export type AuraBiomeEnvironmentSpec =
   | { readonly source: "room"; readonly colorTemperatureK: number; readonly intensity: number }
   | { readonly source: "space-bake"; readonly intensity: number };
 
-export interface AuraBiomePostOverrides {
-  readonly exposureEv?: number;
-  readonly bloomThreshold?: number;
-  readonly bloomStrength?: number;
-  readonly grade?: "neutral" | "warm" | "cool" | "teal-orange" | "low-contrast";
-}
+export type { AuraBiomePostOverrides } from "./biomePost.js";
 
 /** Superset of the frozen C-26 `AuraBiomeRig`: every C-26 field keeps its contract type. */
 export interface AuraBiomeRigDetail extends AuraBiomeRig {
@@ -137,8 +133,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 48, azimuthDeg: 135, intensity: 3.5, colorTemperatureK: 5800, castShadow: true },
     shadows: { cascades: 3, maxDistance: 120, strength: 1.0, softness: 1 },
     fog: { color: "sky", density: 0.0025, heightFalloff: 0.08 },
-    post: "daylight-outdoor",
-    postOverrides: { bloomThreshold: 1.2, bloomStrength: 0.04, grade: "neutral" },
+    post: BIOME_POST_RIGS["outdoor-day"].post,
+    postOverrides: BIOME_POST_RIGS["outdoor-day"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -151,8 +147,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 9, azimuthDeg: 250, intensity: 3.0, colorTemperatureK: 3300, castShadow: true },
     shadows: { cascades: 3, maxDistance: 150, strength: 1.0, softness: 1 },
     fog: { color: "sky", density: 0.004, sunInscatter: 1.0 },
-    post: "daylight-outdoor",
-    postOverrides: { exposureEv: 0.3, bloomThreshold: 1.0, bloomStrength: 0.06, grade: "warm" },
+    post: BIOME_POST_RIGS["golden-hour"].post,
+    postOverrides: BIOME_POST_RIGS["golden-hour"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -165,8 +161,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 60, azimuthDeg: 135, intensity: 1.0, colorTemperatureK: 6500, castShadow: true },
     shadows: { cascades: 2, maxDistance: 80, strength: 0.85, softness: 2 }, // PCSS radius ×2
     fog: { color: "sky", density: 0.006 },
-    post: "daylight-outdoor",
-    postOverrides: { exposureEv: 0.2, grade: "low-contrast" },
+    post: BIOME_POST_RIGS["overcast"].post,
+    postOverrides: BIOME_POST_RIGS["overcast"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -179,8 +175,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 35, azimuthDeg: 210, intensity: 0.25, colorTemperatureK: 7500, castShadow: true },
     shadows: { cascades: 2, maxDistance: 60, strength: 1.0, softness: 1 }, // + point/spot shadows for ≤4 hero lights (PRD 02)
     fog: { color: "#1a2238", density: 0.012 },
-    post: "neon-night",
-    postOverrides: { exposureEv: 0.8, bloomThreshold: 0.9, bloomStrength: 0.12, grade: "teal-orange" },
+    post: BIOME_POST_RIGS["night-city"].post,
+    postOverrides: BIOME_POST_RIGS["night-city"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -193,8 +189,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 40, azimuthDeg: 190, intensity: 0.35, colorTemperatureK: 8000, castShadow: true },
     shadows: { cascades: 2, maxDistance: 80, strength: 1.0, softness: 1 },
     fog: { color: "#1b2a44", density: 0.008 },
-    post: "neon-night",
-    postOverrides: { exposureEv: 0.6, bloomThreshold: 0.9 },
+    post: BIOME_POST_RIGS["polar-night"].post,
+    postOverrides: BIOME_POST_RIGS["polar-night"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -207,8 +203,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 22, azimuthDeg: 200, intensity: 3.2, colorTemperatureK: 6000, castShadow: true },
     shadows: { cascades: 3, maxDistance: 150, strength: 1.0, softness: 1 },
     fog: { color: "sky", density: 0.003, heightFalloff: 0.05 },
-    post: "daylight-outdoor",
-    postOverrides: { exposureEv: -0.2, bloomThreshold: 1.3 }, // snow albedo
+    post: BIOME_POST_RIGS["alpine-snow"].post,
+    postOverrides: BIOME_POST_RIGS["alpine-snow"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -221,8 +217,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 65, azimuthDeg: 90, intensity: 2.0, colorTemperatureK: 2700, castShadow: true },
     shadows: { cascades: 1, maxDistance: 30, strength: 1.0, softness: 1 }, // spot/point shadows on key lights (C-11)
     fog: { density: 0.01, heightFalloff: 0.4 }, // haze
-    post: "cinematic-film",
-    postOverrides: { exposureEv: 0.4, bloomThreshold: 1.0 },
+    post: BIOME_POST_RIGS["interior-warm"].post,
+    postOverrides: BIOME_POST_RIGS["interior-warm"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -235,8 +231,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: null, // ceiling grid area/point lights
     shadows: { cascades: 1, maxDistance: 20, strength: 1.0, softness: 1 }, // spot/point shadows on 2 hero lights
     fog: { density: 0 },
-    post: "product-studio",
-    postOverrides: { exposureEv: 0 },
+    post: BIOME_POST_RIGS["interior-neutral"].post,
+    postOverrides: BIOME_POST_RIGS["interior-neutral"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -249,8 +245,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 35, azimuthDeg: 250, intensity: 2.0, colorTemperatureK: 5600, castShadow: true },
     shadows: { cascades: 1, maxDistance: 60, strength: 1.0, softness: 1 },
     fog: { density: 0.015 }, // dust; volumetric via C-21 AuraVolumetricFogSpec when real
-    post: "cinematic-film",
-    postOverrides: { exposureEv: 0.2, grade: "cool" },
+    post: BIOME_POST_RIGS["interior-industrial"].post,
+    postOverrides: BIOME_POST_RIGS["interior-industrial"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -263,8 +259,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 15, azimuthDeg: 90, intensity: 4.0, colorTemperatureK: 5778, castShadow: true },
     shadows: { cascades: 2, maxDistance: 60, strength: 1.0, softness: 1 }, // hero bodies only
     fog: null,
-    post: "space",
-    postOverrides: { exposureEv: 0.5, bloomThreshold: 1.0, bloomStrength: 0.08 },
+    post: BIOME_POST_RIGS["space"].post,
+    postOverrides: BIOME_POST_RIGS["space"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   },
@@ -277,8 +273,8 @@ export const BIOME_RIGS: Readonly<Record<AuraBiomeId, AuraBiomeRigDetail>> = dee
     sunDetail: { elevationDeg: 75, azimuthDeg: 135, intensity: 1.5, colorTemperatureK: 6500, castShadow: true },
     shadows: { cascades: 1, maxDistance: 40, strength: 1.0, softness: 1 },
     fog: { mode: "absorption", color: "#0e3548", density: 0.035, absorption: [0.4, 0.15, 0.1] }, // colour by depth
-    post: "underwater",
-    postOverrides: { exposureEv: 0.3, bloomThreshold: 1.1 },
+    post: BIOME_POST_RIGS["underwater"].post,
+    postOverrides: BIOME_POST_RIGS["underwater"].postOverrides, // §6.3 post columns live in biomePost.ts
     practicalScale: 1.0,
     ambientPolicy: "ibl-only"
   }

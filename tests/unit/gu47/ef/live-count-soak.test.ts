@@ -23,9 +23,10 @@ const GAME_KINDS: readonly GameEffectKind[] = ["hit-spark", "block-spark", "grou
 /** Built-in burst kinds whose preset life is at most 1.1 s, plus their genre variants. */
 const BURST_KINDS = ["spark", "ring", "streak", "pickup", "explosion-small", "muzzle", "splash", "impact-flash", "super-flash", "aura-burst", "spark-fire", "spark-electric", "pickup-gold", "pickup-gem"];
 
-function soak(fire: (rng: () => number, app: ReturnType<typeof createAuraApp>) => void) {
+async function soak(fire: (rng: () => number, app: ReturnType<typeof createAuraApp>) => void) {
   resetPrd07AppRegistry();
   const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });
+  await app.ready(); // the public app boots its core and lanes asynchronously
   const system = prd07SystemFor(app)!;
   const pass = new ParticleBatchPass(new MockRenderDevice());
   const rng = mulberry32(1414);
@@ -62,9 +63,9 @@ function soak(fire: (rng: () => number, app: ReturnType<typeof createAuraApp>) =
 }
 
 describe("GU47 E-F item 9: liveCount soak", () => {
-  it("game effects (the Links / FC / Iron Crown path): liveCount is 0 within 1.2 s of the last effect after 60 s", () => {
+  it("game effects (the Links / FC / Iron Crown path): liveCount is 0 within 1.2 s of the last effect after 60 s", async () => {
     let fx: ReturnType<typeof createGameEffects> | null = null;
-    const result = soak((rng, app) => {
+    const result = await soak((rng, app) => {
       fx ??= createGameEffects({ app });
       const kind = GAME_KINDS[Math.floor(rng() * GAME_KINDS.length)]!;
       fx.spawn(kind, [rng() * 10 - 5, 0.5 + rng(), rng() * 10 - 5]);
@@ -75,8 +76,8 @@ describe("GU47 E-F item 9: liveCount soak", () => {
     expect(result.emitters).toBe(0);
   });
 
-  it("raw bursts of the short-lived presets: liveCount is 0 within 1.2 s of the last burst after 60 s", () => {
-    const result = soak((rng, app) => {
+  it("raw bursts of the short-lived presets: liveCount is 0 within 1.2 s of the last burst after 60 s", async () => {
+    const result = await soak((rng, app) => {
       const kind = BURST_KINDS[Math.floor(rng() * BURST_KINDS.length)]!;
       app.effects!.burst(kind, [rng() * 8 - 4, 1, rng() * 8 - 4], { count: 8 + Math.floor(rng() * 24) });
     });

@@ -701,7 +701,9 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       flowSpeed: 1.8,
       mist: true
     });
-    expect(falls.toJSON().kind).toBe("waterfall");
+    // The descriptor stays a waterfall; scene().add mounts it as a group (two-curtain transparent mesh).
+    expect(falls.sourceNode.kind).toBe("waterfall");
+    expect(falls.toJSON().kind).toBe("group");
     expect(falls.toJSON().position).toEqual([0, 12, -20]);
     expect(waterfallRecordFor("cliff-falls")).toBe(falls.handle);
     const uniforms = falls.handle.uniformValues(3.5);

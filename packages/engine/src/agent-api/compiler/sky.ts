@@ -6,7 +6,8 @@
 import type { NodeHandler, RenderSourceContributions, SceneCompileContext } from "../../contracts/compiler";
 import type { AuraSkyNode, AuraSkySpec } from "../../contracts/atmosphere";
 
-// "hillaire": `sky.hillaire(...)`, drawn by the Hillaire multi-scattering sky program (WebGL2 + WebGPU).
+// "hillaire": `sky.hillaire(...)`, drawn by the Hillaire multi-scattering sky program (WebGL2 + WebGPU); its
+// `volumetricClouds` deck and `aerialPerspective` are drawn by the same contributor (`atmosphere/SkyClouds.ts`).
 const SKY_MODELS = new Set(["preetham", "gradient", "hillaire", "hdri", "cubemap"]);
 
 function validSkySpec(spec: AuraSkySpec | undefined): spec is AuraSkySpec {
@@ -25,12 +26,9 @@ export const skyNodeHandler: NodeHandler<{ readonly kind: "sky" }> = {
     }
     out.set("atmosphere", { sky: skyNode.spec });
     out.feature("vfx.sky" as never);
-    const volumetricClouds = (skyNode.spec as { readonly model: string; readonly volumetricClouds?: unknown }).volumetricClouds;
-    if (skyNode.spec.model === ("hillaire" as never) && volumetricClouds) {
-      ctx.degrade({
-        code: "option-ignored",
-        message: `sky node "${skyNode.name}": sky.hillaire({ volumetricClouds }) is recorded on the spec but the sky pass draws only the atmosphere; no renderer draws the coupled cloud deck`
-      });
+    // sky.hillaire({ volumetricClouds }) is drawn by the prd07.sky contributor from the spec (SkyClouds.ts).
+    if (skyNode.spec.model === ("hillaire" as never) && (skyNode.spec as { readonly volumetricClouds?: unknown }).volumetricClouds) {
+      out.feature("vfx.clouds" as never);
     }
   },
   update(node: { readonly kind: "sky" }, _handle, ctx: SceneCompileContext, out: RenderSourceContributions) {
@@ -40,5 +38,41 @@ export const skyNodeHandler: NodeHandler<{ readonly kind: "sky" }> = {
       return;
     }
     out.set("atmosphere", { sky: skyNode.spec });
+  }
+};
+
+/** Render-source field the prd07.sky contributor reads the `world.clouds` deck from (`atmosphere/SkyClouds.ts`). */
+export const WORLD_CLOUDS_SOURCE_FIELD = "prd07.worldClouds";
+
+interface WorldCloudsNodeLike {
+  readonly kind: "world-clouds";
+  readonly id?: string;
+  readonly name?: string;
+  readonly spec?: unknown;
+}
+
+function publishWorldClouds(node: WorldCloudsNodeLike, ctx: SceneCompileContext, out: RenderSourceContributions): void {
+  if (!node.spec || typeof node.spec !== "object") {
+    ctx.degrade({ code: "option-ignored", message: `world.clouds node "${node.name ?? node.id ?? "world-clouds"}" has no resolved spec` });
+    return;
+  }
+  out.set(WORLD_CLOUDS_SOURCE_FIELD, { id: node.id, spec: node.spec });
+}
+
+/**
+ * C-36 handler for `world.clouds(...)` nodes: publishes the resolved cloud spec on the render source; the prd07.sky
+ * contributor raymarches it (lit by the scene's sky, or a neutral daylight sun without one) and applies its ground
+ * shadows. One deck per scene: a later `world.clouds` node replaces an earlier one, and it replaces the sky's coupled
+ * `sky.hillaire({ volumetricClouds })` deck.
+ */
+export const worldCloudsNodeHandler: NodeHandler<{ readonly kind: "world-clouds" }> = {
+  kind: "world-clouds",
+  owner: "prd07",
+  compile(node, ctx, out) {
+    publishWorldClouds(node as unknown as WorldCloudsNodeLike, ctx, out);
+    out.feature("vfx.clouds" as never);
+  },
+  update(node, _handle, ctx, out) {
+    publishWorldClouds(node as unknown as WorldCloudsNodeLike, ctx, out);
   }
 };

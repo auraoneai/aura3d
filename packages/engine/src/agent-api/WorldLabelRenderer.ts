@@ -66,6 +66,11 @@ export interface WorldLabel {
    * label for geometry behind the viewer is misleading.
    */
   readonly hideWhenBehindCamera?: boolean | undefined;
+  /**
+   * The label's scene node is hidden (for example a runtime node set invisible). The label stays in
+   * telemetry with `visible: false` and is never drawn or reported as placed.
+   */
+  readonly hidden?: boolean | undefined;
   /** Screen-anchored HUD labels ignore the projection entirely. */
   readonly screenAnchor?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | undefined;
   /**
@@ -227,7 +232,7 @@ export function projectWorldLabels(
         y,
         anchorX: x,
         anchorY: y,
-        visible: true,
+        visible: label.hidden !== true,
         clamped: false,
         behindCamera: false,
         fontSize,
@@ -266,7 +271,9 @@ export function projectWorldLabels(
 
     let clamped = false;
     let visible = true;
-    if (behindCamera && hideBehind) {
+    if (label.hidden === true) {
+      visible = false;
+    } else if (behindCamera && hideBehind) {
       visible = false;
     } else if (!withinViewport) {
       if (policy === "hide") {

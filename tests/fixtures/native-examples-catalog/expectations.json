@@ -1440,7 +1440,7 @@
         },
         {
           "path": "packages/rendering/src/contracts/flags.state.ts",
-          "sha256": "1907fb5d437eb39f9642e84498fce6f951a4e256bd2f91309b9668c4d5a8ee3b"
+          "sha256": "3991640c5826507f2d32b9da6451265b14c538ffe2e7d1de761e2e7952c08131"
         },
         {
           "path": "packages/engine/src/contracts/flags.ts",
@@ -1452,7 +1452,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/app/createAuraAppCore.ts",
-          "sha256": "9570aee6f3d9123808ec40dcb2bf244db48dbbebbef1784d842c6d2700a46ea7"
+          "sha256": "8ffe54f1351ad40ccadadfb095b71638ec78215e036e55494add37ace1edd327"
         },
         {
           "path": "packages/engine/src/agent-api/app/runtimeNodes.ts",
@@ -1464,7 +1464,7 @@
         },
         {
           "path": "packages/engine/src/agent-api/sceneGraph.ts",
-          "sha256": "24485e71aee89ade98bf17985a4e10aad4989ef7935b357da3ac2e9c96bc62b4"
+          "sha256": "aa403bd1e685c148e23c79d4493b70256ef558ac62748efe52f076450f9752b3"
         },
         {
           "path": "packages/engine/src/agent-api/SceneGroundingUtils.ts",
@@ -1500,11 +1500,11 @@
         },
         {
           "path": "packages/engine/src/agent-api/compiler/renderer.ts",
-          "sha256": "be92fd09330cef23e77eef633fe7e759b0652e8497f4694b942a483a10ed7e6c"
+          "sha256": "c78501e9e6ea315cb0d62bd8d3ea70d371ecc0a2917d00c78d58a02d657b9cc7"
         },
         {
           "path": "packages/engine/src/agent-api/compiler/compileScene.ts",
-          "sha256": "877b4b0e5ac43341cb9a5cfe6d46f3a3a6bc81637dc6a9550888331199e90959"
+          "sha256": "96d7baf1e5b8d58cdadc068ff60297bf6503c8c5a35ddaf467294209b917e095"
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",

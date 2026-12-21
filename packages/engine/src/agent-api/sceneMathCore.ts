@@ -2,7 +2,7 @@
 // `camera`, `primitives`, `environments`, `material`). Zero runtime imports
 // from `@aura3d/rendering`, `@aura3d/assets`, `compiler/`, or `nodes/scene.ts`.
 
-import { getLookLowering } from "./sceneMath.lookLowering.js";
+import { getLookLowering, getScatterLowering } from "./sceneMath.lookLowering.js";
 import type {
   AuraAnimationSpec,
   AuraCustomMaterialSpec,
@@ -424,10 +424,15 @@ export function markLookNodeLowered(node: AuraSceneNode): AuraSceneNode {
   return Object.assign({}, node, { [LOWERED_LOOK]: true });
 }
 export { setLookLowering } from "./sceneMath.lookLowering.js";
+/**
+ * Flatten-time lowering of a node that keeps its slot and is followed by the nodes that draw it: a v1 `look` (lane 13)
+ * or a world `scatter` (lane 10, `instances.model` per asset). Returns `undefined` for every other node, for an
+ * already-lowered node and when the owning lane has not installed its lowering.
+ */
 export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
-  return (node as { kind?: string }).kind === "look" && !(node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]
-    ? getLookLowering()?.(node)
-    : undefined;
+  const kind = (node as { kind?: string }).kind;
+  if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
+  return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
 }
 
 type MutableSceneGroupSpan = { -readonly [K in keyof SceneGroupSpan]: SceneGroupSpan[K] };

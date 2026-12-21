@@ -287,6 +287,17 @@ function looksFlagOn(): boolean {
   return resolveQrFlagOnPure("A3D_QR_LOOKS", { url, env });
 }
 
+/**
+ * Re-resolve a snapshot's look backdrop against an app's resolved `A3D_QR_LOOKS` value (`snapshot.lookBackground`).
+ * Returns the same snapshot when nothing changes or the scene has no look backdrop.
+ */
+export function applyLookBackground<T extends AuraSceneSnapshot>(snapshot: T, looksOn: boolean): T {
+  const choice = snapshot.lookBackground;
+  if (!choice) return snapshot;
+  const background = looksOn ? choice.look : choice.base;
+  return background === snapshot.background ? snapshot : { ...snapshot, background };
+}
+
 export function resolveFrameAssetRenderScale(bounds: ReturnType<typeof boundsFromAsset>, options: AuraCameraFrameAssetOptions): number {
   const size = boundsSize(bounds);
   const height = Math.max(0.001, boundsHeight(bounds));
@@ -409,6 +420,7 @@ export class AuraSceneBuilder {
 
   toJSON(): AuraSceneSnapshot {
     const clipping = this.clippingGroup;
+    const lookBackdropColor = this.backgroundExplicit ? undefined : lookBackdrop(this.nodes);
     const clippingSnapshot = clipping ? snapshotClipping(clipping, "global") : undefined;
     const lookNodes = dropShadowedLookFill(this.overrideMaterialSpec ? applyOverrideMaterialPure(this.nodes, this.overrideMaterialSpec) : [...this.nodes]);
     const nodes = needsSoftboxEnvironment(lookNodes)
@@ -421,7 +433,9 @@ export class AuraSceneBuilder {
         ? { [LIVE_SCENE_CLIPPING]: { group: clipping, snapshot: clippingSnapshot, fingerprint: JSON.stringify(clippingSnapshot) } }
         : {}),
       ...(this.transparency ? { transparencyMode: this.transparency } : {}),
-      background: this.backgroundExplicit ? this.backgroundColor : (looksFlagOn() ? lookBackdrop(this.nodes) : undefined) ?? this.backgroundColor,
+      // URL/env flag here (no app yet); createAuraApp re-resolves with its own flag set through `lookBackground`.
+      background: lookBackdropColor !== undefined && looksFlagOn() ? lookBackdropColor : this.backgroundColor,
+      ...(lookBackdropColor !== undefined ? { lookBackground: { look: lookBackdropColor, base: this.backgroundColor } } : {}),
       ...(this.backgroundImageSpec ? { backgroundImage: this.backgroundImageSpec } : {}),
       ...(this.backgroundToneMapped ? {} : { backgroundToneMapped: false as const }),
       camera: applyOrbitInteraction(this.resolvedCamera(), this.nodes),

@@ -14,6 +14,7 @@
 import { resolveQrFlags, type QrFlagInput } from "../../contracts/flags.js";
 import type { QrFlagName, QrFlags } from "@aura3d/rendering/contracts";
 import { soleLiveAuraApp } from "../app/liveApps.js";
+import { mountedAuraApp, pendingAppFlagDeclarations } from "../app/mountedApp.js";
 
 /** The `qualityRebuild` option shape of `createAuraApp` / `createGameApp`. */
 export interface AuraWorldBuilderFlagSource {
@@ -83,7 +84,10 @@ export function withWorldBuilderFlags<T>(owner: object, build: () => T): T {
 export function worldBuilderFlags(owner?: object): QrFlags {
   let source: BuilderDeclaration;
   if (owner !== undefined) {
-    source = ownedDeclarations.get(owner)?.source ?? null;
+    const pending = pendingAppFlagDeclarations();
+    source = ownedDeclarations.get(owner)?.source
+      ?? ownedDeclarations.get(mountedAuraApp(owner))?.source
+      ?? (pending.has(owner) ? pending.get(owner) as BuilderDeclaration : null);
   } else if (activeScope) {
     const registration = ownedDeclarations.get(activeScope.owner);
     // Do not keep an override from an earlier registration alive after its
@@ -94,8 +98,13 @@ export function worldBuilderFlags(owner?: object): QrFlags {
   } else {
     // Preserve the single-app builder convenience without choosing one app's
     // flags when several apps are registered. A failed startup is not live.
+    // A public facade that has not booted yet counts as a live app with its declared flags.
     const app = soleLiveAuraApp();
-    source = declared ?? (app ? ownedDeclarations.get(app)?.source : null) ?? null;
+    const pending = pendingAppFlagDeclarations();
+    const sole = app && pending.size === 0
+      ? ownedDeclarations.get(app)?.source
+      : !app && pending.size === 1 ? pending.values().next().value as BuilderDeclaration : null;
+    source = declared ?? sole ?? null;
   }
   if (source !== null && isResolvedFlags(source)) return source;
   const proc = (globalThis as { process?: { env?: Readonly<Record<string, string | undefined>> } }).process;

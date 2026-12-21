@@ -29,7 +29,8 @@ export function worldLabelsFromSnapshot(snapshot: AuraSceneSnapshot, runtimeNode
         text: node.text,
         role: labelTelemetryRoleFor(node.label),
         anchor: [0, 0, 0] as const,
-        offscreenPolicy: "hide" as const
+        offscreenPolicy: "hide" as const,
+        hidden: true
       };
     }
     const position = (runtimeSnapshot?.position ?? node.position ?? labelDefaultPosition(node)) as AuraVec3;

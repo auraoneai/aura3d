@@ -18,7 +18,8 @@ import { lookPresets } from "../../../packages/engine/src/agent-api/looks/lookPr
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import type { AuraLookId } from "../../../packages/engine/src/contracts/looks";
 
-const OFF = resolveQrFlags({ options: {} });
+// A3D_QR_LOOKS is default-on since 2026-12-21, so "off" is an explicit kill switch.
+const OFF = resolveQrFlags({ options: { A3D_QR_LOOKS: false } });
 const ON = resolveQrFlags({ options: { A3D_QR_LOOKS: true } });
 const ids = Object.keys(lookPresets) as AuraLookId[];
 
@@ -81,8 +82,18 @@ describe("A3D_QR_LOOKS look expansion", () => {
 
 describe("A3D_QR_LOOKS scene backdrop", () => {
   it("flag off keeps the default background (byte-identical)", () => {
+    // The lean scene builder reads the flag without the full list parser, so use the per-flag kill switch.
+    process.env.A3D_QR_LOOKS = "0";
+    try {
+      expect(scene().add(looks.preset("outdoor-day")).toJSON().background).toBe("#070b12");
+    } finally {
+      delete process.env.A3D_QR_LOOKS;
+    }
+  });
+
+  it("by default (LOOKS default-on) an unset background takes the look's backdrop", () => {
     delete process.env.A3D_QR;
-    expect(scene().add(looks.preset("outdoor-day")).toJSON().background).toBe("#070b12");
+    expect(scene().add(looks.preset("outdoor-day")).toJSON().background).toBe(looks.describe("outdoor-day").v0.background);
   });
 
   it("flag on: an unset background takes the look's backdrop", () => {

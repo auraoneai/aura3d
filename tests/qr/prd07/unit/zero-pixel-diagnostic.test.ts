@@ -32,9 +32,12 @@ const ctxFor = (device: MockRenderDevice) =>
   }) as never;
 
 describe("P1-T2 zero-pixel diagnostic", () => {
-  it("flags none: reports EFFECT_ZERO_PIXELS after 30 frames", () => {
+  // The public createAuraApp boots the core app asynchronously (WP04 lean bundle); await it before
+  // reading the per-app effect system.
+  it("flags none: reports EFFECT_ZERO_PIXELS after 30 frames", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const app = createAuraApp(null, { autoStart: false, scene: particleScene() });
+    await app.ready();
     expect(prd07SystemFor(app)).toBeTruthy();
 
     for (let i = 0; i < 31; i++) app.step(1 / 60);
@@ -47,12 +50,13 @@ describe("P1-T2 zero-pixel diagnostic", () => {
     app.dispose();
   });
 
-  it("flags vfx: draws through MockRenderDevice put the node in pixelBacked", () => {
+  it("flags vfx: draws through MockRenderDevice put the node in pixelBacked", async () => {
     const app = createAuraApp(null, {
       autoStart: false,
       scene: particleScene(),
       qualityRebuild: { flags: ["vfx"] }
     });
+    await app.ready();
     const system = prd07SystemFor(app);
     expect(system).toBeTruthy();
 

@@ -210,6 +210,38 @@ describe("looks.preset v0 expansion (T1.2)", () => {
     expect(options.renderer?.qualityProfile).toBe("production");
     expect(options.pixelRatio).toBe(1); // no devicePixelRatio under vitest
   });
+
+  // Regression (A3D_QR_LOOKS default-on): appOptions used to return {} once the
+  // expansion resolved to v1, so look routes lost the production profile and
+  // the DPR cap. A v1 look lowers to the same v0 children, so every id keeps
+  // the same renderer options under every expansion.
+  it("appOptions returns the production profile + min(dpr, 2) for every look id and expansion", () => {
+    const all = ["environments.preset", "lights.hemisphere", "output.preset", "world.biome", "quality.auto"] as const;
+    const restore = stubLookContractRequirements(all);
+    const g = globalThis as { devicePixelRatio?: number };
+    const previous = g.devicePixelRatio;
+    try {
+      const flagsOn = resolveQrFlags({ options: ["tiers"] });
+      expect(resolveLookExpansion({ flags: flagsOn }).expansion).toBe("v1-contracts");
+      const ids = [...looks.list(), "studio", "interior", "daylight"] as const;
+      for (const dpr of [1, 1.5, 3]) {
+        g.devicePixelRatio = dpr;
+        for (const id of ids) {
+          for (const options of [undefined, V0, { expansion: "v1" as const }, { flags: flagsOn }]) {
+            expect(looks.appOptions(id, options), `${id} dpr=${dpr} ${JSON.stringify(options ?? null)}`).toEqual({
+              renderer: { qualityProfile: "production" },
+              pixelRatio: Math.min(dpr, 2)
+            });
+          }
+        }
+      }
+      expect(() => looks.appOptions("no-such-look" as never)).toThrow("LOOK_UNKNOWN:no-such-look");
+    } finally {
+      restore();
+      if (previous === undefined) delete g.devicePixelRatio;
+      else g.devicePixelRatio = previous;
+    }
+  });
 });
 
 describe("looks expansion resolution (T1.2)", () => {

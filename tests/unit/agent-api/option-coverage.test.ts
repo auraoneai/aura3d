@@ -285,7 +285,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     const output = entry.resources[0]!.material as import("../../../packages/engine/src/agent-api/compiler/customMaterial").AuraCustomShaderMaterial;
     try {
       switch (row.field) {
-        case "glsl": case "defines": case "fog": case "receiveShadow": return output.sources.glsl.fragment;
+        case "glsl": case "defines": case "fog": case "receiveShadow": case "sceneDepth": return output.sources.glsl.fragment;
         case "wgsl": return output.sources.wgsl?.fragment;
         case "uniforms": return output.getParameter("u_strength");
         case "side": return output.renderState.cullMode;

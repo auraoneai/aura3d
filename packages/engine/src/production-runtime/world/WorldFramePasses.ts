@@ -15,6 +15,7 @@ import type { FrameContributor, QrFlags } from "@aura3d/rendering/contracts";
 import { programCacheSlot } from "@aura3d/rendering/contracts";
 import { optInWorldFeatures, publishWorldFeatureState } from "./WorldFeatureState.js";
 import { noteWorldPhase, terrainAfterOpaquePass, terrainBackgroundPass } from "./TerrainRuntime.js";
+import { grassOpaquePass, syncGrassNodes } from "./GrassRuntime.js";
 import { allWaterStates, waterAfterOpaquePasses, waterBackgroundPasses, waterTransparentPass, WORLD_BACKGROUND_PHASE_KEY } from "./WaterRuntime.js";
 import { terrainRecordIds } from "../../agent-api/world/terrain.js";
 import { timeOfDayRecords } from "../../agent-api/compiler/world.js";
@@ -120,7 +121,10 @@ export function registerWorldFramePasses(): () => void {
         const late = terrainRecordIds().length > 0 && ctx.blackboard.get(WORLD_BACKGROUND_PHASE_KEY) !== true
           ? [terrainAfterOpaquePass(ctx)]
           : [];
-        return [...late, ...waterAfterOpaquePasses(ctx)];
+        // Grass draws after the opaque scene and the terrain (depth-tested against both) and before the water
+        // scene copy, so refraction sees it. Emitted only when a compiled grass node exists.
+        const grass = syncGrassNodes() ? [grassOpaquePass(ctx)] : [];
+        return [...late, ...grass, ...waterAfterOpaquePasses(ctx)];
       }
       if (phase === "transparent" && worldDrawPath(ctx.flags) === "S") {
         return allWaterStates().length > 0 ? [waterTransparentPass(ctx)] : [];

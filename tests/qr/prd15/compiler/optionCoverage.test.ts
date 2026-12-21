@@ -1,6 +1,8 @@
 // This suite verifies lowering of valid, explicitly chosen authored values.
 // Compile-only results are not rendered or visual evidence.
 import "@aura3d/engine";
+// The lean entry defers lane registration; createAuraApp installs the compiler lane, so the test does too.
+import "../../../../packages/engine/src/lanes/prd15";
 import { describe, expect, it } from "vitest";
 import { compileScene, asRuntimeCompiled } from "@aura3d/engine-runtime/contracts";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";

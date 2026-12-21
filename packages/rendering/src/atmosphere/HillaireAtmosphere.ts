@@ -183,7 +183,21 @@ export function hillaireSunDirection(elevationDeg: number, azimuthDeg: number): 
   return [c * Math.sin(az), Math.sin(el), c * Math.cos(az)];
 }
 
-/** Physically calibrated optical presets for Earth, Mars, Titan, Dusk, and Golden Hour. */
+/**
+ * Scale from the presets' radiance to the engine's scene-linear exposure model. The atmosphere integrates
+ * `solarIlluminance` (about 20 per channel) in physical proportion; the preset `exposure` maps that into the
+ * scene-linear range the output stage expects *before* its tone curve (ACES / AgX at exposure 1). The 5.x presets
+ * (0.14–0.22) were tuned for radiance displayed without a tone curve, which under the engine's curve rendered every
+ * preset about 1.3 EV dark (Earth noon zenith sRGB ~5,47,91 on a real GPU). 2.5x lands Earth noon at a zenith of about
+ * (0.08, 0.15, 0.32) and a horizon of about (0.5, 0.8, 0.97) scene-linear, the same as the `sky.gradient` default, so
+ * the default sky, its environment capture and the cloud lighting need no exposure tuning.
+ */
+export const HILLAIRE_EXPOSURE_CALIBRATION = 2.5;
+
+/**
+ * Physically calibrated optical presets for Earth, Mars, Titan, Dusk, and Golden Hour. `exposure` already includes
+ * `HILLAIRE_EXPOSURE_CALIBRATION` (5.x value x 2.5).
+ */
 export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePreset, HillaireAtmospherePresetData>> = {
   earth: {
     preset: "earth",
@@ -204,7 +218,7 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     multiScatteringFactor: 1.0,
     defaultSunElevationDeg: 38.0,
     defaultSunAzimuthDeg: 30.0,
-    exposure: 0.14,
+    exposure: 0.35,
     starsEnabled: false
   },
   mars: {
@@ -215,8 +229,10 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     // Thin CO2 Rayleigh + suspended iron-oxide dust Mie (red/ochre forward scatter + strong blue absorption).
     rayleighScattering: [0.38e-3, 0.88e-3, 2.15e-3],
     rayleighScaleHeightKm: 11.1,
-    mieScattering: [16.8e-3, 10.4e-3, 4.2e-3],
-    mieAbsorption: [1.8e-3, 4.9e-3, 13.6e-3],
+    // Blue absorption tuned on a real GPU under the default output curve: the 5.x value (13.6e-3) left no blue at
+    // all (zenith sRGB 79,45,0); 2.8e-3 keeps the butterscotch zenith with a trace of blue and a pale-tan horizon.
+    mieScattering: [16.8e-3, 10.4e-3, 5.6e-3],
+    mieAbsorption: [1.5e-3, 3.7e-3, 2.8e-3],
     mieScaleHeightKm: 11.1,
     miePhaseG: 0.72,
     ozoneAbsorption: [0.0, 0.0, 0.0],
@@ -227,7 +243,7 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     multiScatteringFactor: 1.05,
     defaultSunElevationDeg: 26.0,
     defaultSunAzimuthDeg: 40.0,
-    exposure: 0.16,
+    exposure: 0.4,
     starsEnabled: false
   },
   titan: {
@@ -239,10 +255,11 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     rayleighScattering: [1.2e-3, 2.8e-3, 6.8e-3],
     rayleighScaleHeightKm: 21.0,
     mieScattering: [12.6e-3, 7.2e-3, 1.7e-3],
-    mieAbsorption: [0.6e-3, 3.0e-3, 19.5e-3],
+    // Tholin blue absorption tuned on a real GPU (19.5e-3 rendered zenith and horizon with zero blue, 128,84,0).
+    mieAbsorption: [0.6e-3, 2.4e-3, 5.0e-3],
     mieScaleHeightKm: 42.0,
     miePhaseG: 0.58,
-    ozoneAbsorption: [0.0, 0.45e-3, 2.4e-3],
+    ozoneAbsorption: [0.0, 0.35e-3, 1.4e-3],
     ozoneCenterAltitudeKm: 120.0,
     ozoneWidthKm: 80.0,
     groundAlbedo: [0.32, 0.18, 0.07],
@@ -250,7 +267,7 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     multiScatteringFactor: 1.15,
     defaultSunElevationDeg: 32.0,
     defaultSunAzimuthDeg: 20.0,
-    exposure: 0.18,
+    exposure: 0.45,
     starsEnabled: false
   },
   dusk: {
@@ -272,7 +289,7 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     multiScatteringFactor: 1.15,
     defaultSunElevationDeg: -1.5,
     defaultSunAzimuthDeg: 15.0,
-    exposure: 0.22,
+    exposure: 0.55,
     starsEnabled: true
   },
   "golden-hour": {
@@ -294,7 +311,7 @@ export const HILLAIRE_ATMOSPHERE_PRESETS: Readonly<Record<HillaireAtmospherePres
     multiScatteringFactor: 1.08,
     defaultSunElevationDeg: 7.0,
     defaultSunAzimuthDeg: 25.0,
-    exposure: 0.16,
+    exposure: 0.4,
     starsEnabled: false
   }
 };
