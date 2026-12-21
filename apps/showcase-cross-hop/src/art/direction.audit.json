@@ -209,6 +209,138 @@
         "practical": true
       },
       {
+        "node": "ch-living-flock",
+        "practical": false
+      },
+      {
+        "node": "ch-living-leaves",
+        "practical": false
+      },
+      {
+        "node": "ch-living-fireflies",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "node": "ch-neon-sign-backing",
+        "practical": false
+      },
+      {
+        "node": "ch-neon-sign-tubes",
+        "emissiveIntensity": 4.2,
+        "practical": true
+      },
+      {
+        "node": "ch-v64-fur-bush-0-s0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-0-s1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-0-s2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-0-s3",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-1-s0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-1-s1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-1-s2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-1-s3",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-2-s0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-2-s1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-2-s2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-2-s3",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-3-s0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-3-s1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-3-s2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-fur-bush-3-s3",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-3",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-4",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-river-bubble-5",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-study-paver-0",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-study-paver-1",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-study-paver-2",
+        "practical": false
+      },
+      {
+        "node": "ch-v64-study-paver-3",
+        "practical": false
+      },
+      {
+        "name": "cross-hop loopback ghost rival",
+        "node": "ch-v64-ghost-hopper",
+        "emissiveIntensity": 0.45,
+        "practical": true
+      },
+      {
         "node": "world-floor",
         "practical": false
       },

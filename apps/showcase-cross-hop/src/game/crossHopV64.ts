@@ -260,6 +260,8 @@ export function createCrossHopV64Enhancements(): CrossHopV64Runtime {
     color: "#6ce6ff",
     emissive: "#2bb8e6",
     emissiveIntensity: 0.45,
+    // self-lit loopback hologram: a practical glow, not fill light smuggled into a material
+    practical: true,
     roughness: 0.25,
     metalness: 0.05,
     opacity: 0.56
