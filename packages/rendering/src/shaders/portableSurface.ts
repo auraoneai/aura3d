@@ -1,4 +1,5 @@
 import { localFilterGlsl, localFilterWgsl } from "../program/chunks/local_filter";
+import { AREA_SHADOW_PCSS_GRAPH_GLSL, AREA_SHADOW_PCSS_GRAPH_WGSL } from "../shadows/AreaShadowPcss";
 import { VARIANCE_RECEIVER_GLSL, VARIANCE_RECEIVER_WGSL } from "../shadows/VarianceReceiver";
 
 // Shared by graph and classic programs. Keep the raw atlas coordinate conventions,
@@ -30,7 +31,8 @@ uniform vec4 u_localShadowRects[6];
 uniform vec4 u_localShadowReceivers[6];
 uniform vec4 u_localShadowTexelScale[2];
 uniform vec4 u_localShadowParams;
-uniform vec2 u_localShadowAtlasTexel;`;
+uniform vec2 u_localShadowAtlasTexel;
+uniform vec4 u_localShadowPcss[12];`;
 
 export const ATLAS_GLSL = `float auraGraphAtlasCompare(vec2 uv, float reference) {
   vec2 pixel = uv / u_localShadowAtlasTexel - 0.5;
@@ -70,12 +72,6 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   }
   if (tile < 0 || tile >= 6) return 1.0;
   vec4 axis = auraGraphLocalShadowClip(tile, face, lightPosition, world);
-  // A two-sided rect light's back tile is the next tile, looking the opposite way from the same centre: a receiver
-  // behind the front tile (w <= 0) whose next tile mirrors that depth takes the back tile.
-  if (kind > 2.5 && axis.w <= 0.0 && tile < 5) {
-    vec4 back = auraGraphLocalShadowClip(tile + 1, -1, lightPosition, world);
-    if (back.w > 0.0 && abs(back.w + axis.w) <= 0.001 * max(1.0, back.w)) { tile += 1; axis = back; }
-  }
   if (axis.w <= 0.0) return 1.0;
   float texelWorld = axis.w * u_localShadowTexelScale[tile / 4][tile - (tile / 4) * 4];
   float nl = clamp(abs(dot(n, l)), 0.0, 1.0);
@@ -97,7 +93,8 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(u_localShadowParams.x * tuning.x, 0.0, 1.0));
-}`;
+}
+${AREA_SHADOW_PCSS_GRAPH_GLSL}`;
 
 export const ATLAS_WGSL = `fn auraGraphAtlasDepth(uv: vec2<f32>) -> vec4f {
   return textureSampleLevel(u_localShadowAtlasTexture, u_localShadowAtlasSampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0);
@@ -142,11 +139,7 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
     if (aura.u_localShadowTexelScale[1].z > 0.5) { cubeFace = face; } else { tile += face; }
   }
   if (tile < 0 || tile >= 6) { return 1.0; }
-  var axis = auraGraphLocalShadowClip(tile, cubeFace, lightPosition, world);
-  if (kind > 2.5 && axis.w <= 0.0 && tile < 5) {
-    let back = auraGraphLocalShadowClip(tile + 1, -1, lightPosition, world);
-    if (back.w > 0.0 && abs(back.w + axis.w) <= 0.001 * max(1.0, back.w)) { tile += 1; axis = back; }
-  }
+  let axis = auraGraphLocalShadowClip(tile, cubeFace, lightPosition, world);
   if (axis.w <= 0.0) { return 1.0; }
   let row = u32(tile / 4);
   let texelWorld = axis.w * aura.u_localShadowTexelScale[row][u32(tile % 4)];
@@ -169,7 +162,8 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
   let halfTexel = 0.5 * aura.u_localShadowAtlasTexel;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(aura.u_localShadowParams.x * tuning.x, 0.0, 1.0));
-}`;
+}
+${AREA_SHADOW_PCSS_GRAPH_WGSL}`;
 export const portableSurface = Object.freeze({
   skinningWgsl: GRAPH_SKINNING_WGSL,
   localShadowGlsl: [ATLAS_UNIFORMS, VARIANCE_RECEIVER_GLSL, ATLAS_GLSL].join("\n"),

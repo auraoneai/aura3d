@@ -1814,7 +1814,8 @@ AuraGraphLight auraGraphSampleLight(ivec2 list, int i, vec3 world, vec3 n) {
   if (s.z > 0.5 && d.w > 1.5 && d.w < 2.5 && length(p.xyz - u_spotShadowLightPosition) <= 0.0001 && dot(d.xyz / max(length(d.xyz), 0.0001), u_spotShadowLightDirection / max(length(u_spotShadowLightDirection), 0.0001)) >= 0.9999) visibility *= auraGraphSpotShadow(world, n, l);
 // @graph-shadow end spot
 // @graph-shadow begin local
-  visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
+  // Rect lights take area PCSS and two-sided tile selection (shadows/AreaShadowPcss.ts); other kinds the tile filter.
+  visibility *= d.w > 2.5 ? auraGraphAreaLightShadow(right.w, p.xyz, normalize(d.xyz), world, n, l) : auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
 // @graph-shadow end local
   return AuraGraphLight(l, c.rgb * c.a * attenuation, visibility);
 }
@@ -2083,7 +2084,8 @@ fn auraGraphSampleLight(list: vec2<i32>, i: i32, world: vec3<f32>, n: vec3<f32>,
   if (s.z > 0.5 && d.w > 1.5 && d.w < 2.5 && distance(p.xyz, aura.u_spotShadowLightPosition) <= 0.0001 && dot(d.xyz / max(length(d.xyz), 0.0001), aura.u_spotShadowLightDirection / max(length(aura.u_spotShadowLightDirection), 0.0001)) >= 0.9999) { visibility *= auraGraphSpotShadow(world, n, l); }
 // @graph-shadow end spot
 // @graph-shadow begin local
-  visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l);
+  if (d.w > 2.5) { visibility *= auraGraphAreaLightShadow(right.w, p.xyz, normalize(d.xyz), world, n, l, contactScreen); }
+  else { visibility *= auraGraphAtlasShadow(d.w, right.w, p.xyz, world, n, l); }
 // @graph-shadow end local
   return AuraGraphLight(l, c.rgb * c.a * attenuation, visibility);
 }

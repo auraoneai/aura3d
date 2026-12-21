@@ -30,6 +30,7 @@ import type { ProgramFeatures } from "../../../packages/rendering/src/contracts/
 import type { QrFlags } from "../../../packages/rendering/src/contracts/core";
 import { createGeneratedPbrProgram, GENERATED_PBR_MATERIAL_LAYOUT } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { AREA_LIGHT_SHAPES_FEATURE } from "../../../packages/rendering/src/lighting/AreaLightShapes";
+import { portableSurface } from "../../../packages/rendering/src/shaders/portableSurface";
 import { createProductionRuntimeCollectedLights } from "../../../packages/engine/src/agent-api/compiler/observations";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { lights as lightBuilders } from "../../../packages/engine/src/agent-api/nodes/lights";
@@ -281,6 +282,54 @@ describe("generated programs", () => {
         writeFileSync(file, source);
         expect(() => execFileSync("naga", [file], { encoding: "utf8", stdio: "pipe" }), stage).not.toThrow();
       }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe("portable graph receivers carry area PCSS too", () => {
+  it("graph GLSL / WGSL declare the area shadow over the graph helpers", () => {
+    expect(portableSurface.localShadowGlsl).toContain("uniform vec4 u_localShadowPcss[12];");
+    expect(portableSurface.localShadowGlsl).toContain("float auraGraphAreaLightShadow(");
+    expect(portableSurface.localShadowGlsl).not.toContain("a3dLocalShadowClip(");
+    expect(portableSurface.localShadowWgsl).toContain("fn auraGraphAreaLightShadow(");
+    expect(portableSurface.localShadowWgsl).not.toContain("material.");
+    expect(portableSurface.localShadowWgsl).not.toContain("generated");
+  });
+
+  const glslang = spawnSync("glslangValidator", ["--version"]).status === 0;
+  it.runIf(glslang)("graph GLSL compiles", () => {
+    const fragment = `#version 300 es
+precision highp float;
+precision highp int;
+${portableSurface.localShadowGlsl}
+out vec4 color;
+void main() { color = vec4(auraGraphAreaLightShadow(1.0, vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), vec3(0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0))); }`;
+    const dir = mkdtempSync(join(tmpdir(), "a3d-area-pcss-graph-"));
+    try {
+      writeFileSync(join(dir, "s.frag"), fragment);
+      const res = spawnSync("glslangValidator", [join(dir, "s.frag")], { encoding: "utf8" });
+      expect(res.status, `${res.stdout}${res.stderr}`).toBe(0);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  const naga = spawnSync("naga", ["--version"], { encoding: "utf8" }).status === 0;
+  it.runIf(naga)("graph WGSL validates", () => {
+    const source = `struct Aura {
+  u_localShadowMatrices: array<mat4x4f, 6>, u_localShadowReceivers: array<vec4f, 6>, u_localShadowRects: array<vec4f, 6>,
+  u_localShadowTexelScale: array<vec4f, 2>, u_localShadowParams: vec4f, u_localShadowAtlasTexel: vec2f, u_localShadowPcss: array<vec4f, 12>,
+};
+@group(0) @binding(0) var<uniform> aura: Aura;
+@group(0) @binding(1) var u_localShadowAtlasTexture: texture_2d<f32>;
+@group(0) @binding(2) var u_localShadowAtlasSampler: sampler;
+${portableSurface.localShadowWgsl}
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  return vec4f(auraGraphAreaLightShadow(1.0, vec3f(0.0, 3.0, 0.0), vec3f(0.0, -1.0, 0.0), vec3f(0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 1.0, 0.0), p.xy));
+}`;
+    const dir = mkdtempSync(join(tmpdir(), "a3d-area-pcss-graph-wgsl-"));
+    try {
+      const file = join(dir, "g.wgsl");
+      writeFileSync(file, source);
+      expect(() => execFileSync("naga", [file], { encoding: "utf8", stdio: "pipe" })).not.toThrow();
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

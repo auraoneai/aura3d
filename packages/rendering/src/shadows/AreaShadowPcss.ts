@@ -404,3 +404,36 @@ fn generatedAreaLightShadow(slot: f32, lightPosition: vec3f, emitterNormal: vec3
   return generatedAreaShadowTile(tile, lightPosition, world, normal, toLight, fragCoord);
 }
 `;
+
+/**
+ * `AREA_SHADOW_PCSS_GLSL` for portable graph receivers (`shaders/portableSurface.ts` `ATLAS_GLSL`): same algorithm over
+ * the graph's `auraGraphLocalShadowClip` / `auraGraphAtlasShadow` helpers and raw `sampler2D` atlas. The uniform array is
+ * declared by `ATLAS_UNIFORMS`.
+ */
+export const AREA_SHADOW_PCSS_GRAPH_GLSL = AREA_SHADOW_PCSS_GLSL
+  .replace("uniform vec4 u_localShadowPcss[12];\n", "")
+  .replaceAll("a3dLocalShadowClip(", "auraGraphLocalShadowClip(")
+  .replace("return a3dLocalShadowTile(tile, -1, lightPosition, worldPosition, normal, toLight);", "return auraGraphAtlasShadow(3.0, float(tile + 1), lightPosition, worldPosition, normal, toLight);")
+  .replaceAll("a3dAreaKernelTap(", "auraGraphAreaKernelTap(")
+  .replaceAll("a3dAreaClampAxis(", "auraGraphAreaClampAxis(")
+  .replaceAll("a3dAreaShadowTile(", "auraGraphAreaShadowTile(")
+  .replaceAll("a3dAreaLightShadow(", "auraGraphAreaLightShadow(");
+
+/**
+ * `AREA_SHADOW_PCSS_WGSL` for portable graph receivers (`ATLAS_WGSL`): uniforms live in the graph's `aura` struct and
+ * the atlas is read through `auraGraphAtlasDepth`. The per-pixel jitter comes from the caller's `fragCoord` argument.
+ */
+export const AREA_SHADOW_PCSS_GRAPH_WGSL = AREA_SHADOW_PCSS_WGSL
+  .replaceAll("material.localShadowPcss", "aura.u_localShadowPcss")
+  .replaceAll("material.localShadowScales", "aura.u_localShadowTexelScale")
+  .replaceAll("material.localShadowReceivers", "aura.u_localShadowReceivers")
+  .replaceAll("material.localShadowParams", "aura.u_localShadowParams")
+  .replaceAll("material.localShadowRects", "aura.u_localShadowRects")
+  .replaceAll("material.localShadowTexel.xy", "aura.u_localShadowAtlasTexel")
+  .replaceAll("generatedLocalShadowClip(", "auraGraphLocalShadowClip(")
+  .replaceAll("generatedAtlasDepth(", "auraGraphAtlasDepth(")
+  .replace("return generatedLocalShadow(3.0, f32(tile + 1), lightPosition, world, normal, toLight);", "return auraGraphAtlasShadow(3.0, f32(tile + 1), lightPosition, world, normal, toLight);")
+  .replaceAll("generatedAreaKernelTap(", "auraGraphAreaKernelTap(")
+  .replaceAll("generatedAreaClampAxis(", "auraGraphAreaClampAxis(")
+  .replaceAll("generatedAreaShadowTile(", "auraGraphAreaShadowTile(")
+  .replaceAll("generatedAreaLightShadow(", "auraGraphAreaLightShadow(");

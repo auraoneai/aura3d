@@ -114,6 +114,7 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_localShadowTexelScale", kind: "vec4", arrayLength: 2, required: false },
   { name: "u_localShadowParams", kind: "vec4", required: false },
   { name: "u_localShadowAtlasTexel", kind: "vec2", required: false },
+  { name: "u_localShadowPcss", kind: "vec4", arrayLength: 12, required: false },
   { name: "u_graphCascadeCount", kind: "float", required: false },
   { name: "u_graphCascadeViewMode", kind: "float", required: false },
   { name: "u_graphCascadeSplits", kind: "vec4", required: false },
