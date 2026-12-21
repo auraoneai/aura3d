@@ -631,10 +631,11 @@ function webgpuNativePostOptions(device: RenderDevice, postprocess: RendererPost
   }
   // The v2 bag's chromatic aberration, vignette and grain run as native display stages on every native chain
   // (sRGB and Display-P3 alike), matching the WebGL2 v2 graph with or without depth of field.
-  const nativeDofDisplay = nativeDofDisplayStagesFor(pipeline);
+  const nativeDofDisplay = nativeDofDisplayStagesFor(pipeline as Parameters<typeof nativeDofDisplayStagesFor>[0]);
   const validView = typeof context?.viewId === "string" || (typeof context?.viewId === "number" && Number.isFinite(context.viewId));
   const frame = context?.scopeId && typeof context.scopeId === "object" && validView && Number.isSafeInteger(context.frameId) && context.frameId! >= 0
     ? { scopeId: context.scopeId, viewId: context.viewId, frameId: context.frameId!, cameraCut: context.cameraCut,
+      ...(context.noiseFrameId !== undefined ? { noiseFrameId: context.noiseFrameId } : {}),
       ...(context.timeSeconds !== undefined ? { timeSeconds: context.timeSeconds } : {}),
       ...(context.diagnosticToken ? { diagnosticToken: context.diagnosticToken } : {}) }
     : undefined;

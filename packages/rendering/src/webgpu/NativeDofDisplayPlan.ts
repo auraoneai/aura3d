@@ -21,7 +21,7 @@ export interface NativeDofDisplayStages {
   /** Display-referred, after tone mapping and grade, before FXAA. */
   readonly vignette?: { readonly intensity: number; readonly smoothness: number; readonly roundness: number; readonly color: readonly [number, number, number] };
   /** The last display write: grain (intensity may be zero) plus the triangular dither. */
-  readonly finalize?: { readonly grainIntensity: number; readonly grainSize: number; readonly grainLuminanceResponse: number };
+  readonly finalize?: { readonly grainIntensity: number; readonly grainSize: number; readonly grainLuminanceResponse: number; readonly dither?: boolean };
 }
 
 const finite = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
@@ -32,7 +32,7 @@ const finite = (value: unknown, fallback: number): number => (typeof value === "
  * and the finalize pass whenever the LDR tail runs (vignette or grain).
  */
 export function nativeDofDisplayStagesFor(pipeline: {
-  readonly chromaticAberration?: unknown; readonly vignette?: unknown; readonly filmGrain?: unknown;
+  readonly chromaticAberration?: unknown; readonly vignette?: unknown; readonly filmGrain?: unknown; readonly dither?: unknown;
 } | undefined): NativeDofDisplayStages | undefined {
   if (!pipeline) return undefined;
   const ca = pipeline.chromaticAberration as { intensity?: unknown } | undefined;
@@ -53,7 +53,8 @@ export function nativeDofDisplayStagesFor(pipeline: {
   if (stages.vignette || grainObject) {
     stages.finalize = { grainIntensity: grainObject ? finite(grainObject.intensity, 0) : 0,
       grainSize: grainObject ? finite(grainObject.size, 1) : 1,
-      grainLuminanceResponse: grainObject ? finite(grainObject.luminanceResponse, 1) : 1 };
+      grainLuminanceResponse: grainObject ? finite(grainObject.luminanceResponse, 1) : 1,
+      ...(pipeline.dither === false ? { dither: false } : {}) };
   }
   return stages.chromaticAberration || stages.vignette || stages.finalize ? stages : undefined;
 }

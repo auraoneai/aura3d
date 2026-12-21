@@ -318,7 +318,7 @@ const WEBGPU_NATIVE_COPY_FRAGMENT = `
 /** Detach the per-frame display-stage values from caller-owned objects. */
 function snapshotNativeDofDisplay(stages: NativeDofDisplayStages): NativeDofDisplayStages {
   const values = [stages.chromaticAberration?.intensity, ...(stages.vignette ? [stages.vignette.intensity, stages.vignette.smoothness,
-    stages.vignette.roundness, ...stages.vignette.color] : []), ...(stages.finalize ? Object.values(stages.finalize) : [])];
+    stages.vignette.roundness, ...stages.vignette.color] : []), ...(stages.finalize ? Object.values(stages.finalize).filter(value => typeof value !== "boolean") : [])];
   if (values.some(value => value !== undefined && (typeof value !== "number" || !Number.isFinite(value)))) {
     throw new RenderDeviceError("Native depth-of-field display stages require finite values", "WEBGPU_DOF_INVALID");
   }
@@ -6976,7 +6976,7 @@ export class WebGPUDevice implements RenderDevice {
       } else {
         const f = stages.finalize!;
         fragment = NATIVE_DOF_FINALIZE_WGSL; entryPoint = "fs_dof_finalize";
-        uniforms = new Float32Array([frameIndex, f.grainIntensity, f.grainSize, f.grainLuminanceResponse]);
+        uniforms = new Float32Array([f.dither === false ? -1 - frameIndex : frameIndex, f.grainIntensity, f.grainSize, f.grainLuminanceResponse]);
       }
       this.runWebGPUFullscreenPass({ label: `webgpu-dof-${stage}`, fragment, entryPoint, uniforms, views: [src.nativeView], target: out });
       return out;
@@ -7529,7 +7529,7 @@ export class WebGPUDevice implements RenderDevice {
     const anyNativeDof = !!(options.nativeDepthOfField || options.nativeSceneDepthOfField);
     const preDofCustoms = anyNativeDof || options.nativeTaa ? takeNativeDofPrecedingCustoms(customAt) : undefined;
     const dofDisplay = options.nativeDofDisplay;
-    const dofFrameIndex = Number.isSafeInteger(options.postFrameContext?.frameId) ? options.postFrameContext!.frameId : 0;
+    const dofFrameIndex = Number.isSafeInteger(options.postFrameContext?.frameId) ? options.postFrameContext!.noiseFrameId ?? options.postFrameContext!.frameId : 0;
     let vignetteRun = false;
     const runDofVignette = (): void => {
       if (vignetteRun || !dofDisplay?.vignette) return;
@@ -7707,7 +7707,7 @@ export class WebGPUDevice implements RenderDevice {
       if (preDofCustoms) runCustoms(preDofCustoms.afterDepth);
       // v2 S2: ambient occlusion composes in linear HDR, before SSR (S3), TAA, depth of field, bloom and tone.
       if (options.nativeAmbientOcclusion) {
-        track(this.executeWebGPUAmbientOcclusion(current, source, options.nativeAmbientOcclusion, options.postFrameContext?.frameId ?? 0, diagnosticToken));
+        track(this.executeWebGPUAmbientOcclusion(current, source, options.nativeAmbientOcclusion, options.postFrameContext?.noiseFrameId ?? options.postFrameContext?.frameId ?? 0, diagnosticToken));
       }
       if (options.nativeIndirectLight) {
         track(this.executeScreenLight(current, source, options.nativeIndirectLight.camera, { kind: "ssgi", options: options.nativeIndirectLight.options }, diagnosticToken));
@@ -8335,7 +8335,7 @@ export class WebGPUDevice implements RenderDevice {
         if (!destination.nativeTexture || [sourceNative, auxiliary, maskNative, fromNative, revealNative].includes(destination.nativeTexture)) {
           throw new RenderDeviceError("Native post effect reads its output attachment", "POSTPROCESS_INPUT_OUTPUT_ALIAS", { effect: effect.kind });
         }
-        const uniforms = nativeEffectUniforms(effect, source.width, source.height, frame?.frameId ?? 0, Boolean(history?.read), mask);
+        const uniforms = nativeEffectUniforms(effect, source.width, source.height, frame?.noiseFrameId ?? frame?.frameId ?? 0, Boolean(history?.read), mask);
         this.runWebGPUFullscreenPass({ label: `webgpu-native-effect-${effectIndex}-${effect.kind}`, fragment: NATIVE_EFFECT_WGSL, entryPoint: "nativeEffect",
           uniforms, views: [sourceNative.createView(), auxiliary.createView(), maskNative.createView(), fromNative.createView(), revealNative.createView()], target,
           nativeEffectBindings: true,
@@ -14469,7 +14469,7 @@ function snapshotNativePostFrame(frame: WebGPUNativePostFrame | undefined): WebG
   if (frame === undefined) return undefined;
   if (!frame || typeof frame !== "object") throw new RenderDeviceError("Invalid native post frame", "POSTPROCESS_HISTORY_IDENTITY_REQUIRED");
   const captured: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const field of ["scopeId", "viewId", "frameId", "cameraCut", "timeSeconds", "diagnosticToken"]) {
+  for (const field of ["scopeId", "viewId", "frameId", "noiseFrameId", "cameraCut", "timeSeconds", "diagnosticToken"]) {
     const descriptor = Object.getOwnPropertyDescriptor(frame, field);
     if (!descriptor) continue;
     if (!("value" in descriptor)) throw new RenderDeviceError("Native post frame accessors are unsupported", "POSTPROCESS_HISTORY_IDENTITY_REQUIRED");

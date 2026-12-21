@@ -55,6 +55,13 @@ describe("lazily mounted createAuraApp facade surface", () => {
       expect(app.nodes).toBe(core.nodes);
       expect(typeof (app.nodes as unknown as { dispose?: unknown }).dispose).toBe("function");
       expect(app.nodes.ids()).toEqual(["box"]);
+
+      // A frame token is matched by identity (`getFrameCapture(frame)`), so the facade hands over the caller's object.
+      const frame = Object.freeze({ index: 0 }), seen: unknown[] = [], request = core.requestFrameCapture;
+      core.requestFrameCapture = (token) => { seen.push(token); };
+      app.requestFrameCapture!(frame, new Map([["box", 1]]));
+      core.requestFrameCapture = request;
+      expect(seen[0]).toBe(frame);
     } finally {
       app.dispose();
     }

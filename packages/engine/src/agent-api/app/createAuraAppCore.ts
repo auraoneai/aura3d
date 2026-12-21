@@ -1927,7 +1927,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     const entries = collectSimDrivers();
     if (entries.length === 0) return;
     const world = appPhysicsWorldInstance;
-    const backend = diagnosticsState.backend;
+    // The first simulated frame runs while the renderer still mounts: the GPU solvers must not settle on the CPU yet.
+    const backend = productionMountPending && !productionController ? "pending" : diagnosticsState.backend;
     const device = (productionController?.auraRenderer as { readonly device?: { readonly nativeGpuDevice?: unknown } } | undefined)?.device?.nativeGpuDevice;
     for (const { id, driver } of entries) {
       if (disposed) return;

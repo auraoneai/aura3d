@@ -2846,9 +2846,12 @@ export class Renderer {
       return true;
     });
   }
+  /** Frames drawn as a redraw of the instant before them: noise patterns repeat for those. */
+  private redrawnFrames = 0;
   /** The next frame redraws the instant just drawn (a screenshot): it reuses that frame's temporal inputs. */
   rewindTemporalHistory(): void {
     if (this.disposed || this.pendingAuthoredFrame) return;
+    if (this.hasAuthoredFrame && this.redrawnFrames < this.authoredFrameId) this.redrawnFrames += 1;
     this.withTemporalHistoryOperation(() => this.temporalHistory?.rewind());
   }
   resetTemporalHistory(reason = "explicit-reset"): void {
@@ -6603,6 +6606,7 @@ export class Renderer {
             scopeId: this.viewScopeId,
             viewId: this.activeViewId,
             frameId: this.authoredFrameId,
+            noiseFrameId: this.authoredFrameId - this.redrawnFrames,
             timeSeconds: frameHooks.timeSeconds,
             diagnosticToken,
             cameraCut: this.activeCameraCut || temporalAutoReset,
@@ -7667,6 +7671,7 @@ export class Renderer {
             scopeId: this.viewScopeId,
             viewId: this.activeViewId,
             frameId: this.authoredFrameId,
+            noiseFrameId: this.authoredFrameId - this.redrawnFrames,
             timeSeconds: frameHooks.timeSeconds,
             diagnosticToken,
             cameraCut: this.activeCameraCut || temporalAutoReset,
@@ -7867,7 +7872,11 @@ export class Renderer {
       if (selected[PRD02_IBL_FEATURE] !== undefined && !prd02IblEnvironmentAvailable(environmentLighting, item)) {
         delete selected[PRD02_IBL_FEATURE];
       }
-      if (this.warmOutputSrgb) selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+      if (this.warmOutputSrgb) {
+        selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+        // Same rule as ForwardPass: direct sRGB output on WebGPU carries no indirect-fraction tag.
+        if (this.device.kind === "webgpu") delete selected["prd03.indirectFraction"];
+      }
       if (this.warmOutputSrgb && this.device.kind === "webgl2" && directOutputTone(this.device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
       // #867 (games): same geometry-driven feature mask ForwardPass applies.
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);

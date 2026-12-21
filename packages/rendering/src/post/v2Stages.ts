@@ -1186,6 +1186,8 @@ export interface PostFrameContextBag {
   readonly scopeId?: object;
   readonly viewId?: string | number;
   readonly frameId?: number;
+  /** Frame number the noise patterns (dither, grain, AO rotation) follow; a redraw of one instant repeats it. */
+  readonly noiseFrameId?: number;
   readonly timeSeconds?: number;
   /** Exact frame token, captured before any asynchronous post work. */
   readonly diagnosticToken?: PostDiagnosticToken;
@@ -1689,7 +1691,7 @@ export function runV2HdrStages(
       g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_falloff"), ao.falloff ?? 1);
       g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_distanceExponent"), kernel.exponent);
       g.uniform1f(cachedUniformLocation(g, gtaoProg, "u_thickness"), kernel.thickness);
-      g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.frameId ?? state.frameIndex);
+      g.uniform1i(cachedUniformLocation(g, gtaoProg, "u_frameIndex"), kernel.ssao ? kernel.seed : frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
     });
     // Bilateral denoise: H then V (5-tap, exp depth weight).
     let filtered = aoRawLease;
@@ -2153,7 +2155,7 @@ export function runV2HdrStages(
       g.uniform1f(cachedUniformLocation(g, reconProg, "u_maxBlurPx"), mb.maxBlurPx ?? 32);
       g.uniform1i(cachedUniformLocation(g, reconProg, "u_samples"), samples);
       g.uniform1i(cachedUniformLocation(g, reconProg, "u_tileSize"), tile);
-      g.uniform1i(cachedUniformLocation(g, reconProg, "u_frameIndex"), frameContext?.frameId ?? state.frameIndex);
+      g.uniform1i(cachedUniformLocation(g, reconProg, "u_frameIndex"), frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
     });
     scratch.release(tileMaxLease); scratch.release(neighborLease);
     replaceHdr(blurred, blurredLease);
@@ -2584,7 +2586,7 @@ export function runV2LdrTail(
     gl.uniform1i(cachedUniformLocation(gl, prog, "u_outputAlphaMode"), outputAlphaMode);
     gl.uniform2f(cachedUniformLocation(gl, prog, "u_texelSize"), 1 / w, 1 / h);
     gl.uniform2f(cachedUniformLocation(gl, prog, "u_outputTexel"), 1 / w, 1 / h);
-    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainIntensity"), grain?.intensity ?? 0);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainSize"), grain?.size ?? 1);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
@@ -2721,7 +2723,7 @@ export function runV2LdrTail(
           g.uniform1i(cachedUniformLocation(g, nativeProg, "u_mask"), 2);
           g.uniform2f(cachedUniformLocation(g, nativeProg, "u_resolution"), w, h);
           g.uniform1i(cachedUniformLocation(g, nativeProg, "u_kind"), kind);
-          const controls = nativeScreenControls(effect, frameContext?.frameId ?? state.frameIndex);
+          const controls = nativeScreenControls(effect, frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
           g.uniform4f(cachedUniformLocation(g, nativeProg, "u_screen"), controls[0]!, controls[1]!, controls[2]!, controls[3]!);
           g.uniform4f(cachedUniformLocation(g, nativeProg, "u_angles"), controls[4]!, controls[5]!, controls[6]!, controls[7]!);
           g.uniform4f(cachedUniformLocation(g, nativeProg, "u_ink"), controls[8]!, controls[9]!, controls[10]!, controls[11]!);
@@ -2730,7 +2732,7 @@ export function runV2LdrTail(
           g.uniform1f(cachedUniformLocation(g, nativeProg, "u_strength"), "strength" in effect ? effect.strength : 0);
           g.uniform1f(cachedUniformLocation(g, nativeProg, "u_intensity"), "intensity" in effect ? effect.intensity : 0);
           g.uniform1f(cachedUniformLocation(g, nativeProg, "u_seed"), "seed" in effect ? effect.seed : 0);
-          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+          g.uniform1f(cachedUniformLocation(g, nativeProg, "u_frame"), frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
           g.uniform1f(cachedUniformLocation(g, nativeProg, "u_progress"), "progress" in effect ? effect.progress : 0);
           g.uniform1f(cachedUniformLocation(g, nativeProg, "u_decay"), "decay" in effect ? effect.decay : 0);
           g.uniform1i(cachedUniformLocation(g, nativeProg, "u_hasHistory"), history?.read ? 1 : 0);
@@ -2819,7 +2821,7 @@ export function runV2LdrTail(
     bindMaterialOutput(prog);
     gl.uniform1i(cachedUniformLocation(gl, prog, "u_outputAlphaMode"), outputAlphaMode);
     gl.uniform2f(cachedUniformLocation(gl, prog, "u_texelSize"), 1 / w, 1 / h);
-    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
+    gl.uniform1f(cachedUniformLocation(gl, prog, "u_frame"), frameContext?.noiseFrameId ?? frameContext?.frameId ?? state.frameIndex);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainIntensity"), grain?.intensity ?? 0);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainSize"), grain?.size ?? 1);
     gl.uniform1f(cachedUniformLocation(gl, prog, "u_grainLuminanceResponse"), grain?.luminanceResponse ?? 1);
