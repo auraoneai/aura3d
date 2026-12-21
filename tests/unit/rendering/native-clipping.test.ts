@@ -413,20 +413,17 @@ describe("depth and shadow clipping submissions", () => {
   it("selects an alpha-test depth shader even without a custom variant resolver", () => {
     const device = new MockRenderDevice();
     const geometry = Geometry.triangle();
-    // Masked depth must reproduce the forward program's alpha, so it runs for
-    // the stock forward shaders; an unknown legacy program fails closed.
+    // Masked depth reproduces the forward program's alpha: stock programs through the masked variant, any other library
+    // program through a depth program derived from its forward pair. An unregistered program has no forward to derive
+    // from (it cannot draw forward either), so it fails loudly in both modes instead of casting opaque.
     const material = new Material({ shaderKey: DEFAULT_UNLIT_SHADER_NAME, parameters: { u_alphaCutoff: 0.4 } });
     const unknown = new Material({ shaderKey: "probe", parameters: { u_alphaCutoff: 0.4 } });
     device.beginFrame(8, 8);
     setRendererQrFlags(createTrustedQrFlags({ A3D_QR_STRICT: true }), device);
-    expect(() => new DepthPass({ casters: [{ geometry, material: unknown }] }).execute({ device, width: 8, height: 8 }))
-      .toThrow(expect.objectContaining({ code: "DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED" }));
+    expect(() => new DepthPass({ casters: [{ geometry, material: unknown }] }).execute({ device, width: 8, height: 8 })).toThrow(/not registered: probe/);
     expect(device.drawCommands).toHaveLength(0);
-    // Outside strict mode the same caster is drawn as an opaque caster (one-time DEPTH_ALPHA_MASK_DEGRADED warning).
     setRendererQrFlags(createTrustedQrFlags({}), device);
-    new DepthPass({ casters: [{ geometry, material: unknown }] }).execute({ device, width: 8, height: 8 });
-    expect(device.drawCommands).toHaveLength(1);
-    device.drawCommands.length = 0;
+    expect(() => new DepthPass({ casters: [{ geometry, material: unknown }] }).execute({ device, width: 8, height: 8 })).toThrow(/not registered: probe/);
     new DepthPass({ casters: [{ geometry, material }] }).execute({ device, width: 8, height: 8 });
     expect(device.drawCommands).toHaveLength(1);
     const draw = device.drawCommands[0]!;

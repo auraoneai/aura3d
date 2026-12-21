@@ -37,9 +37,17 @@ export interface ClippingRasterCamera {
   readonly view: Mat4;
   readonly viewInverse: Mat4;
   readonly projection: Mat4;
+  /** Raster target size in device pixels, when recorded. */
+  readonly viewport?: readonly [number, number];
 }
 
 export type SpecializedClippedPrimitive = "point" | "sprite" | "line";
+
+/** Expanded sprite corners with their quad UVs (`expandClippedSprite`). */
+const SPRITE_DEPTH_FORMAT = new VertexFormat([
+  { semantic: "position", components: 3, offset: 0 },
+  { semantic: "uv", components: 2, offset: 12 }
+], 20);
 
 const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -102,7 +110,9 @@ export function resolveClippingRasterCamera(item: RenderItem): ClippingRasterCam
     throw new RenderDeviceError("Clipped camera-facing depth geometry requires a finite, affine and invertible view",
       "DEPTH_CLIPPING_RASTER_CAMERA_REQUIRED", { label: item.label });
   }
-  return { view, viewInverse, projection };
+  const viewport = camera.viewport;
+  const validViewport = viewport && viewport.length === 2 && viewport.every((value) => Number.isFinite(value) && value > 0);
+  return { view, viewInverse, projection, ...(validViewport ? { viewport: [viewport[0], viewport[1]] as const } : {}) };
 }
 
 /** Reject the clipped specialized cases that the depth expansion does not reproduce. */
@@ -188,6 +198,8 @@ export function retainClippedPoints(
  * returned in object space with the original model when it is invertible
  * (local clipping then reads the same object coordinates as forward), and in
  * world space with an identity model otherwise (world-only clipping).
+ * The quad's `uv` attribute is carried over when the source has one, so an alpha-tested or alpha-hashed sprite can cut
+ * its map and mask out of the expanded corners.
  * The caller owns and must dispose the returned geometry.
  */
 export function expandClippedSprite(
@@ -217,8 +229,9 @@ export function expandClippedSprite(
   const cos = Math.cos(rotation), sin = Math.sin(rotation);
   const source = item.geometry;
   const positions = source.getAttributeBuffer("position");
+  const uvs = source.vertexBuffer.format.hasAttribute("uv") ? source.getAttributeBuffer("uv") : undefined;
   const vertexCount = source.vertexBuffer.vertexCount;
-  const vertices = new VertexBuffer(VertexFormat.P3, vertexCount);
+  const vertices = new VertexBuffer(uvs ? SPRITE_DEPTH_FORMAT : VertexFormat.P3, vertexCount);
   let index: IndexBuffer | null = null;
   try {
     for (let vertex = 0; vertex < vertexCount; vertex += 1) {
@@ -234,6 +247,10 @@ export function expandClippedSprite(
         throw new RenderDeviceError("Clipped sprite depth corner is not finite", "DEPTH_CLIPPING_SPRITE_TRANSFORM", { label: item.label });
       }
       vertices.setAttribute(vertex, "position", [corner[0]!, corner[1]!, corner[2]!]);
+      if (uvs) {
+        const [u = 0, v = 0] = uvs.getDecodedAttribute(vertex, "uv");
+        vertices.setAttribute(vertex, "uv", [u, v]);
+      }
     }
     index = new IndexBuffer(drawIndices(source, range), vertexCount);
     const geometry = new Geometry(vertices, index, source.topology);

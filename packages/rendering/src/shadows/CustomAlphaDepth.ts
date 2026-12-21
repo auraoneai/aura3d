@@ -12,8 +12,16 @@
  * light is still, and the receiver filter averages it to the surface opacity.
  *
  * A caster with an author-supplied depth fragment (`shadowDepth`, graph depth stages) keeps that fragment: its author
- * owns the coverage. A forward pair that cannot be wrapped (several colour outputs, `gl_FragDepth`, a WGSL entry that
- * does not return `@location(0) vec4`) returns a reason the caller reports once per caster.
+ * owns the coverage. A forward pair that cannot be wrapped (several colour outputs, a WGSL entry that does not return
+ * `@location(0) vec4`, a raw WGSL stage) returns a reason the caller reports once per caster.
+ *
+ * The logarithmic variant (`{ logarithmic: true }`, a logarithmic camera depth prepass) writes the same encoded log depth
+ * the native depth programs write. The view distance is recovered from the fragment's window depth with
+ * `u_a3dLogDepthParams` (`distance = -(x + y·d) / (z + w·d)`, from the camera projection and clip range, see
+ * `logDepthParamsForProjection`; exact for perspective and orthographic projections) and encoded with
+ * `u_a3dLogDepthRange`; it overrides any depth the forward fragment writes. The same wrapping serves forward programs that
+ * have no depth program of their own at all (`deriveForwardAlphaDepth`: portable and library-registered legacy materials
+ * that are alpha-tested or alpha-hashed).
  */
 
 import { globalShaderSource, registerGlobalShaderSource, type ShaderSourcePair } from "../ShaderLibraryCore";
@@ -23,44 +31,74 @@ import type { PortableShaderBinding } from "../RenderDevice";
 const DEFAULT_CUSTOM_DEPTH_FRAGMENT = "a3dDepthColor = vec4(vec3(gl_FragCoord.z), 1.0);";
 
 /** Uniforms the derived program adds to the material's own. */
-export const CUSTOM_ALPHA_DEPTH_UNIFORMS = Object.freeze(["u_a3dDepthAlphaCutoff", "u_a3dDepthAlphaHash"] as const);
+export const CUSTOM_ALPHA_DEPTH_UNIFORMS = Object.freeze(["u_a3dDepthAlphaCutoff", "u_a3dDepthAlphaHash", "u_a3dLogDepthRange", "u_a3dLogDepthParams"] as const);
 
 const ALPHA_DEPTH_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_a3dDepthAlphaCutoff", kind: "float" },
   { name: "u_a3dDepthAlphaHash", kind: "float" }
 ];
+const LOG_DEPTH_BINDINGS: readonly PortableShaderBinding[] = [{ name: "u_a3dLogDepthRange", kind: "vec2" }, { name: "u_a3dLogDepthParams", kind: "vec4" }];
+
+/**
+ * `u_a3dLogDepthParams` of the logarithmic derived program: `(x, y, z, w)` with view distance `-(x + y·d) / (z + w·d)`
+ * for window depth `d`. `projection` is the column-major camera projection (view-projection times inverse view).
+ * `zeroToOne` is the clip range the vertex stage rasterizes with (WebGPU native depth); otherwise window depth is
+ * `(ndc + 1) / 2`.
+ */
+export function logDepthParamsForProjection(projection: ArrayLike<number>, zeroToOne: boolean): readonly [number, number, number, number] {
+  const p10 = projection[10]!, p14 = projection[14]!, p11 = projection[11]!, p15 = projection[15]!;
+  // ndc = zeroToOne ? d : 2d - 1; view z solves ndc·(p11·z + p15) = p10·z + p14.
+  return zeroToOne ? [p14, -p15, -p10, p11] : [p14 + p15, -2 * p15, -p10 - p11, 2 * p11];
+}
+
+/** Options of a derived alpha depth program. */
+export interface CustomAlphaDepthOptions {
+  /** Write logarithmic depth (`u_a3dLogDepthRange`, perspective view distance) instead of `gl_FragCoord.z`. */
+  readonly logarithmic?: boolean;
+}
 
 export type CustomAlphaDepthResult =
   | { readonly kind: "derived"; readonly key: string }
   | { readonly kind: "author" }
   | { readonly kind: "unsupported"; readonly reason: string };
 
-const derived = new WeakMap<ShaderSourcePair, string>();
+const derived = new WeakMap<ShaderSourcePair, Map<string, string>>();
 let derivedCounter = 0;
 
 /**
  * The depth program a custom caster draws with when its coverage must be cut out.
  * `depthKey` is the caster's registered depth program (`customDepthShaderKey`), `forwardKey` its forward shader key.
  */
-export function resolveCustomAlphaDepth(forwardKey: string, depthKey: string): CustomAlphaDepthResult {
+export function resolveCustomAlphaDepth(forwardKey: string, depthKey: string, options: CustomAlphaDepthOptions = {}): CustomAlphaDepthResult {
   const depthPair = globalShaderSource(depthKey);
   if (!depthPair) return { kind: "unsupported", reason: `depth program "${depthKey}" is not registered` };
   if (!isDefaultOpaqueDepth(depthPair)) return { kind: "author" };
-  const forward = globalShaderSource(forwardKey);
+  return deriveForwardAlphaDepth(forwardKey, undefined, options);
+}
+
+/**
+ * A depth program derived from a forward pair (registered globally under a new key): the forward vertex stage and the
+ * forward fragment wrapped to cut / hash its alpha and write encoded depth. `pair` defaults to the global source of
+ * `forwardKey`; a library-registered legacy program passes its own pair.
+ */
+export function deriveForwardAlphaDepth(forwardKey: string, pair?: ShaderSourcePair, options: CustomAlphaDepthOptions = {}): CustomAlphaDepthResult {
+  const forward = pair ?? globalShaderSource(forwardKey);
   if (!forward) return { kind: "unsupported", reason: `forward program "${forwardKey}" is not registered globally` };
-  const known = derived.get(forward);
+  const logarithmic = options.logarithmic === true;
+  const variant = logarithmic ? "log" : "plain";
+  const known = derived.get(forward)?.get(variant);
   if (known) return { kind: "derived", key: known };
-  const glsl = wrapGlslFragment(forward.fragment);
+  const glsl = wrapGlslFragment(forward.fragment, options);
   if (typeof glsl !== "string") return { kind: "unsupported", reason: glsl.reason };
   let webgpu: ShaderSourcePair["webgpu"] | undefined;
   if (forward.webgpu) {
     if ((forward.webgpu as { raw?: boolean }).raw) return { kind: "unsupported", reason: "raw WGSL stages cannot be wrapped" };
-    const fragment = wrapWgslFragment(forward.webgpu.fragment);
+    const fragment = wrapWgslFragment(forward.webgpu.fragment, options);
     if (typeof fragment !== "string") return { kind: "unsupported", reason: fragment.reason };
     webgpu = { ...forward.webgpu, fragment };
   }
   derivedCounter += 1;
-  const name = `${forwardKey}/alpha-depth-${derivedCounter}`;
+  const name = `${forwardKey}/alpha-depth${logarithmic ? "-log" : ""}-${derivedCounter}`;
   const marker = `@aura3d-portable:${name}`;
   const retag = (source: string): string => source.includes(`// ${forward.marker}\n`)
     ? source.replace(`// ${forward.marker}\n`, `// ${marker}\n`) : withMarker(source, marker);
@@ -71,11 +109,20 @@ export function resolveCustomAlphaDepth(forwardKey: string, depthKey: string): C
     fragment: retag(glsl),
     ...(webgpu && forward.portableBindings ? {
       webgpu: { ...webgpu, vertex: retag(webgpu.vertex), fragment: retag(webgpu.fragment) },
-      portableBindings: [...forward.portableBindings.filter((binding) => !CUSTOM_ALPHA_DEPTH_UNIFORMS.includes(binding.name as never)), ...ALPHA_DEPTH_BINDINGS]
+      portableBindings: [...forward.portableBindings.filter((binding) => !CUSTOM_ALPHA_DEPTH_UNIFORMS.includes(binding.name as never)),
+        ...ALPHA_DEPTH_BINDINGS, ...(logarithmic ? LOG_DEPTH_BINDINGS : [])]
     } : {})
   });
-  derived.set(forward, name);
+  let variants = derived.get(forward);
+  if (!variants) { variants = new Map(); derived.set(forward, variants); }
+  variants.set(variant, name);
   return { kind: "derived", key: name };
+}
+
+/** True when `depthKey` is the engine's default opaque custom depth program (a masked caster then derives its own). */
+export function customDepthIsDefaultOpaque(depthKey: string): boolean {
+  const pair = globalShaderSource(depthKey);
+  return pair !== undefined && isDefaultOpaqueDepth(pair);
 }
 
 /** The forward fragment of a custom caster discards (an author cutout such as `if (a < cutoff) discard;`). */
@@ -98,8 +145,10 @@ const GLSL_HASH = `float a3dDepthAlphaHashTexel(vec2 texel) {
 }`;
 
 /** @internal Exported for tests. Wraps a GLSL ES 3.00 forward fragment so it writes depth with alpha coverage. */
-export function wrapGlslFragment(source: string): string | { readonly reason: string } {
-  if (/\bgl_FragDepth\b/.test(source)) return { reason: "the forward fragment writes gl_FragDepth" };
+export function wrapGlslFragment(source: string, options: CustomAlphaDepthOptions = {}): string | { readonly reason: string } {
+  const logarithmic = options.logarithmic === true;
+  // A logarithmic variant overrides any depth the forward writes; a plain one must not inherit a forward depth write.
+  if (!logarithmic && /\bgl_FragDepth\b/.test(source)) return { reason: "the forward fragment writes gl_FragDepth" };
   const outputs = [...source.matchAll(/(?:^|(?<=[;{}]))\s*(?:layout\s*\([^)]*\)\s*)?out\s+(?:(?:highp|mediump|lowp)\s+)?vec4\s+(\w+)\s*;/gm)];
   if (outputs.length !== 1) return { reason: `the forward fragment declares ${outputs.length} colour outputs (exactly one vec4 is wrappable)` };
   const output = outputs[0]![1]!;
@@ -108,13 +157,17 @@ export function wrapGlslFragment(source: string): string | { readonly reason: st
   return `${source.replace(main, "void a3dAuthorFragmentMain()")}
 uniform float u_a3dDepthAlphaCutoff;
 uniform float u_a3dDepthAlphaHash;
-${GLSL_HASH}
+${logarithmic ? "uniform vec2 u_a3dLogDepthRange;\nuniform vec4 u_a3dLogDepthParams;\n" : ""}${GLSL_HASH}
 void main() {
   a3dAuthorFragmentMain();
   float a3dDepthAlpha = ${output}.a;
   if (a3dDepthAlpha < u_a3dDepthAlphaCutoff) discard;
   if (u_a3dDepthAlphaHash > 0.5 && a3dDepthAlpha <= a3dDepthAlphaHashTexel(gl_FragCoord.xy)) discard;
-  ${output} = vec4(vec3(gl_FragCoord.z), 1.0);
+${logarithmic ? `  float a3dViewDistance = -(u_a3dLogDepthParams.x + u_a3dLogDepthParams.y * gl_FragCoord.z) / (u_a3dLogDepthParams.z + u_a3dLogDepthParams.w * gl_FragCoord.z);
+  float a3dLogNear = log(u_a3dLogDepthRange.x);
+  float a3dLogDepth = clamp((log(max(a3dViewDistance, u_a3dLogDepthRange.x)) - a3dLogNear) / (log(u_a3dLogDepthRange.y) - a3dLogNear), 0.0, 1.0);
+  gl_FragDepth = a3dLogDepth;
+  ${output} = vec4(vec3(a3dLogDepth), 1.0);` : `  ${output} = vec4(vec3(gl_FragCoord.z), 1.0);`}
 }
 `;
 }
@@ -135,7 +188,8 @@ function splitTopLevel(list: string): string[] {
 }
 
 /** @internal Exported for tests. Wraps a portable WGSL fragment (entry returning `@location(0) vec4`). */
-export function wrapWgslFragment(source: string): string | { readonly reason: string } {
+export function wrapWgslFragment(source: string, options: CustomAlphaDepthOptions = {}): string | { readonly reason: string } {
+  const logarithmic = options.logarithmic === true;
   if (/@builtin\s*\(\s*frag_depth\s*\)/.test(source)) return { reason: "the forward WGSL fragment writes frag_depth" };
   const entry = /@fragment\s+fn\s+(\w+)\s*\(/.exec(source);
   if (!entry) return { reason: "the forward WGSL fragment has no @fragment entry" };
@@ -178,11 +232,15 @@ export function wrapWgslFragment(source: string): string | { readonly reason: st
 fn a3dDepthAlphaHashTexel(texel: vec2<f32>) -> f32 {
   return fract(52.9829189 * fract(dot(floor(texel), vec2<f32>(0.06711056, 0.00583715))));
 }
-@fragment fn ${entry[1]}(${params}${extra}) -> @location(0) vec4<f32> {
+${logarithmic ? "struct A3dAlphaLogDepthOutput { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32, };\n" : ""}@fragment fn ${entry[1]}(${params}${extra}) -> ${logarithmic ? "A3dAlphaLogDepthOutput" : "@location(0) vec4<f32>"} {
   let a3dDepthAlpha = a3dAuthorFragmentMain(${args.join(", ")}).a;
   if (a3dDepthAlpha < aura.u_a3dDepthAlphaCutoff) { discard; }
   if (aura.u_a3dDepthAlphaHash > 0.5 && a3dDepthAlpha <= a3dDepthAlphaHashTexel(${texel})) { discard; }
-  return vec4<f32>(vec3<f32>(${depthZ}), 1.0);
+${logarithmic ? `  let a3dLogParams = aura.u_a3dLogDepthParams;
+  let a3dViewDistance = -(a3dLogParams.x + a3dLogParams.y * ${depthZ}) / (a3dLogParams.z + a3dLogParams.w * ${depthZ});
+  let a3dLogNear = log(aura.u_a3dLogDepthRange.x);
+  let a3dLogDepth = clamp((log(max(a3dViewDistance, aura.u_a3dLogDepthRange.x)) - a3dLogNear) / (log(aura.u_a3dLogDepthRange.y) - a3dLogNear), 0.0, 1.0);
+  return A3dAlphaLogDepthOutput(vec4<f32>(vec3<f32>(a3dLogDepth), 1.0), a3dLogDepth);` : `  return vec4<f32>(vec3<f32>(${depthZ}), 1.0);`}
 }
 `;
 }

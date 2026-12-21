@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { DepthPass, depthAlphaVariantForItem } from "../../../packages/rendering/src/DepthPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { Material } from "../../../packages/rendering/src/Material";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { MockRenderDevice, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { ShadowPass } from "../../../packages/rendering/src/ShadowPass";
@@ -127,23 +128,23 @@ describe("alpha-tested and alpha-hashed shadow casters", () => {
     });
   }
 
-  it("legacy refusals name the exact reason, once per caster label", () => {
+  it("a library program outside the legacy set casts through a depth program derived from its forward pair", () => {
+    const library = createLeanCoreShaderLibrary();
+    library.register({ name: "test/foreign-legacy-program", marker: "@aura3d-shader:test-foreign",
+      vertex: "#version 300 es\n// @aura3d-shader:test-foreign\nlayout(location = 0) in vec3 a_position;\nuniform mat4 u_modelViewProjection;\nvoid main() { gl_Position = u_modelViewProjection * vec4(a_position, 1.0); }\n",
+      fragment: "#version 300 es\n// @aura3d-shader:test-foreign\nprecision highp float;\nuniform vec4 u_baseColor;\nout vec4 outColor;\nvoid main() { outColor = u_baseColor * vec4(1.0, 1.0, 1.0, step(0.5, fract(gl_FragCoord.x * 0.25))); }\n" });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const geometry = Geometry.litPlane({ textured: true });
-    const material = texturedPbr({ cutoff: 0.5 });
-    material.setParameter("u_baseColorMapping", [1, 0, 0, 1]); // reflection-mapped base color
+    const geometry = Geometry.triangle();
+    const material = new Material({ name: "foreign", shaderKey: "test/foreign-legacy-program", parameters: { u_alphaCutoff: 0.5, u_baseColor: [1, 1, 1, 1] } });
     const mock = device("webgl2", {});
-    const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false, batched: false,
-      alphaTest: true, alphaHash: false, doubleSided: false, features: {} };
     try {
-      for (const label of ["mirror-a", "mirror-a", "mirror-b"]) {
-        const selected = depthAlphaVariantForItem({ geometry, material, label }, key, mock);
-        expect(selected.alphaTest).toBe(false);
-      }
-      const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith("DEPTH_ALPHA_MASK_DEGRADED"));
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatch(/"mirror-a".*DEPTH_ALPHA_UV_MAPPING_UNSUPPORTED/);
-      expect(lines[1]).toMatch(/"mirror-b"/);
+      mock.beginFrame(8, 8);
+      new DepthPass({ checkedSubmission: true, shaderLibrary: library, casters: [{ geometry, material, label: "foreign" }] }).execute({ device: mock, width: 8, height: 8 });
+      const draw = mock.drawCommands[0]!;
+      expect(draw.shader!.label).toMatch(/test\/foreign-legacy-program\/alpha-depth/);
+      expect(draw.uniforms?.get("u_a3dDepthAlphaCutoff")).toBe(0.5);
+      expect(warn.mock.calls.some((call) => /DEPTH_ALPHA_MASK_DEGRADED/.test(String(call[0])))).toBe(false);
+      mock.endFrame();
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 
