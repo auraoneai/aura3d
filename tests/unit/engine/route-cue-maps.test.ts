@@ -8,18 +8,34 @@
  * the template guard below remains.
  */
 
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "../../..");
 
+/**
+ * The `animation-studio` template (a4a5514d38, 9cd5d9a154 ExplainerMotion) ships a broadcast audio pipeline —
+ * procedural Foley, score beds, fit-to-slot, Prism voice/music — that renders episode soundtracks offline and never
+ * reaches C-25 `GameAudio`. These paths are not cue maps; the test below proves they never touch the game sound API.
+ */
+const BROADCAST_AUDIO_PIPELINE = /^animation-studio\/(?:src\/audio(?:\/|$)|scripts\/audio-prism\.ts$|scripts\/lib\/audio-sync-args\.ts$)/;
+const C25_GAME_AUDIO = /\b(?:createGameAudio|GameAudio|gameSoundSlot|GameSoundOptions|cueMap)\b/;
+
 describe("route/template cue maps satisfy C-25 (PRD-09 1734)", () => {
+  const templatesDir = join(ROOT, "packages/create-aura3d/templates");
+  const audioPaths = readdirSync(templatesDir, { recursive: true })
+    .map(String)
+    .map((p) => p.split("\\").join("/"))
+    .filter((p) => /audio|cue.?map/i.test(p));
+
   it("no create-aura3d template ships an audio cue map", () => {
-    const templatesDir = join(ROOT, "packages/create-aura3d/templates");
-    const cueMapFiles = readdirSync(templatesDir, { recursive: true })
-      .map(String)
-      .filter((p) => /audio|cue.?map/i.test(p));
-    expect(cueMapFiles).toEqual([]);
+    expect(audioPaths.filter((p) => !BROADCAST_AUDIO_PIPELINE.test(p))).toEqual([]);
+  });
+
+  it("the animation-studio broadcast audio pipeline never uses the C-25 game sound API", () => {
+    const sources = audioPaths.filter((p) => BROADCAST_AUDIO_PIPELINE.test(p) && statSync(join(templatesDir, p)).isFile());
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((p) => C25_GAME_AUDIO.test(readFileSync(join(templatesDir, p), "utf8")))).toEqual([]);
   });
 });

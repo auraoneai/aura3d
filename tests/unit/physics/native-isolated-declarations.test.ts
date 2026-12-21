@@ -9,6 +9,7 @@ const physicsSource = join(root, "packages/physics/src");
 const solverlessSource = join(physicsSource, "solverless.ts");
 const accessSource = join(root, "packages/engine/src/agent-api/physics/PhysicsWorldAccess.ts");
 const providerSource = join(root, "packages/engine/src/agent-api/physics/PhysicsWorldProvider.ts");
+const mathSource = join(root, "packages/math/src/index.ts");
 const forbidden = /^(?:@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/;
 
 function diagnosticsText(diagnostics: readonly ts.Diagnostic[]): string {
@@ -40,6 +41,7 @@ function emitSourceDeclarations(directory: string): void {
     outDir: output,
     baseUrl: root,
     paths: {
+      "@aura3d/math": ["packages/math/src/index.ts"],
       "@aura3d/physics": ["packages/physics/src/index.ts"],
       "@aura3d/physics/solverless": ["packages/physics/src/solverless.ts"],
       "@aura3d/physics/world": ["packages/physics/src/world.ts"]
@@ -47,7 +49,7 @@ function emitSourceDeclarations(directory: string): void {
   };
   const host = ts.createCompilerHost(options);
   const program = ts.createProgram([
-    join(physicsSource, "index.ts"), solverlessSource, accessSource, providerSource
+    join(physicsSource, "index.ts"), solverlessSource, accessSource, providerSource, mathSource
   ], options, host);
   const result = program.emit();
   expect(result.emitSkipped, diagnosticsText(result.diagnostics)).toBe(false);
@@ -57,6 +59,11 @@ function emitSourceDeclarations(directory: string): void {
   mkdirSync(stagedPhysics, { recursive: true });
   cpSync(join(root, "packages/physics/package.json"), join(stagedPhysics, "package.json"));
   cpSync(join(output, "packages/physics/src"), join(stagedPhysics, "dist"), { recursive: true });
+  // @aura3d/math is a declared dependency of @aura3d/physics (shared Vec3Tuple, d241c17bd0), so a real install has it.
+  const stagedMath = join(directory, "node_modules/@aura3d/math");
+  mkdirSync(stagedMath, { recursive: true });
+  cpSync(join(root, "packages/math/package.json"), join(stagedMath, "package.json"));
+  cpSync(join(output, "packages/math/src"), join(stagedMath, "dist"), { recursive: true });
   cpSync(join(output, "packages/engine/src/agent-api/physics"), join(directory, "engine-physics"), { recursive: true });
   writeFileSync(join(directory, "package.json"), JSON.stringify({ private: true, type: "module" }));
 }

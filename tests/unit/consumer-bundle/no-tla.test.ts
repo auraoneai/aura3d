@@ -9,7 +9,10 @@ import { findTopLevelAwait, verifyNoTopLevelAwait } from "../../../tools/verify-
 const root = process.cwd();
 const built = existsSync(join(root, "dist/physics-rapier/rapierInit.lazy.js")) && existsSync(join(root, "dist/index.js"));
 const external = ["node:*", "@dimforge/rapier3d-compat", "recast-navigation", "@gltf-transform/*", "@loaders.gl/*", "ktx-parse", "meshoptimizer"];
-const entries = ["dist/index.js", "dist/physics/index.js", "dist/game/index.js"].map((entry) => resolve(root, entry));
+// The published entries (package.json#exports ".", "./physics", "./game"). dist/index.js is tsc's unpublished
+// compatibility barrel over every public workspace package, including the Node-only @aura3d/cli and @aura3d/mcp
+// (public since 6.2.0), which a browser consumer never imports.
+const entries = ["dist/engine/public/index.js", "dist/physics/index.js", "dist/game/index.js"].map((entry) => resolve(root, entry));
 
 function readOutputs(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -43,7 +46,7 @@ describe.skipIf(!built)("consumer bundles of the built engine without top-level 
   it("published dist contains no top-level await except the default solver init", () => {
     const report = verifyNoTopLevelAwait(root);
     expect(report.hits).toEqual([]);
-  });
+  }, 60_000); // parses every shipped dist file (~6 s on a loaded host)
 
   it("the lazy solver init has no top-level await and the default one does", () => {
     expect(findTopLevelAwait(readFileSync(join(root, "dist/physics-rapier/rapierInit.lazy.js"), "utf8"))).toEqual([]);

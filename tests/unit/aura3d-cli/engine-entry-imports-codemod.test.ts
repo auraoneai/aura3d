@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { createEngineEntryImportsCodemod } from "../../../packages/aura3d-cli/src/codemods/engine-entry-imports";
 
 const run = (src: string) => createEngineEntryImportsCodemod().transform(src, "sample.ts");
+// invariant: the codemod rewrites imports to `@aura3d/engine`, so every name it emits there must be a named export of
+// the public root barrel (packages/engine/src/public/index.ts); a codemod naming a non-export produces broken user code.
 const rootSource = readFileSync("packages/engine/src/public/index.ts", "utf8");
 
 describe("engine-entry-imports codemod (6.4.2 root)", () => {

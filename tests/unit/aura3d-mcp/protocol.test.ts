@@ -42,6 +42,8 @@ describe("MCP protocol (in process)", () => {
   const server = createServer(context(project));
 
   it("reads SERVER_INFO.version dynamically from packages/aura3d-mcp/package.json", () => {
+    // invariant: the manifest is the published package contract: @aura3d/mcp is public (6.2.0), ships both bin names,
+    // and the server must report the exact version npm installs, never a pinned literal.
     const pkg = JSON.parse(readFileSync(join(repoRoot, "packages/aura3d-mcp/package.json"), "utf8")) as { version: string; private?: boolean; bin?: Record<string, string> };
     expect(pkg.private).toBeUndefined();
     expect(pkg.bin).toEqual({ mcp: "dist/cli.js", "aura3d-mcp": "dist/cli.js" });

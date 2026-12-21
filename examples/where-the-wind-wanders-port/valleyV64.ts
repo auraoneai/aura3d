@@ -24,8 +24,8 @@ import {
   type AuraApp,
   type AuraVec3
 } from "@aura3d/engine";
-import { BELL, START } from "../../../examples/where-the-wind-wanders-port/sim";
-import { SEA_LEVEL, STREAM_POINTS, pathZ, terrainHeight } from "../../../examples/where-the-wind-wanders-port/terrain";
+import { BELL, START } from "./sim";
+import { SEA_LEVEL, STREAM_POINTS, pathZ, terrainHeight } from "./terrain";
 
 export type ValleySceneAddNode = Parameters<ReturnType<typeof scene>["add"]>[0];
 
