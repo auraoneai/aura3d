@@ -70,7 +70,7 @@ import { DEPTH_CHUNK_GLSL, DISTANCE_CHUNK_PARS_GLSL } from "./chunks/depth.glsl"
 import { ACES_FILMIC_GLSL } from "../output/ToneMappingOperators.glsl";
 import { OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL, PROGRAM_OUTPUT_TONE_FEATURE } from "../output/directOutputTone";
 import { SHADOW_CONTACT_HARDENING_FEATURE } from "./ProgramFeatures";
-import { normalizeProgramFeatures, directLightLoopBound, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
+import { normalizeProgramFeatures, directLightLoopBound, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
 import type { ShaderGraphBuiltin, ShaderGraphValueType } from "./ShaderGraphCompiler";
 import { programKey } from "./ProgramKey";
 import { PRD02_IBL_FEATURE } from "../contracts/environment";
@@ -78,6 +78,8 @@ import { PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, PROBE_BOX_C
 import { NATIVE_PROBE_GLSL } from "../shaders/advanced-lighting/native-probe.glsl";
 import { NATIVE_VOXEL_GLSL } from "../shaders/advanced-lighting/native-voxel.glsl";
 import { NATIVE_LIGHTMAP_GLSL } from "../shaders/advanced-lighting/native-lightmap.glsl";
+import { DDGI_SAMPLE_GLSL } from "../shaders/advanced-lighting/native-ddgi";
+import { VOXEL_REFLECTION_GLSL } from "../shaders/advanced-lighting/voxel-reflections";
 import {
   isRegisteredStockPrd04Feature,
   isRegisteredStockPrd04Lobe,
@@ -255,12 +257,14 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   if (f.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true && f.pass === "forward" && f.lighting === "lit") d.A3D_IRRADIANCE_VOLUME = true;
   if (f.features[NATIVE_PROBE_GRID_FEATURE] === true) d.A3D_NATIVE_PROBE_GRID = true;
   if (f.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true) d.A3D_NATIVE_VOXEL_INDIRECT = true;
+  if (f.features[NATIVE_DDGI_FEATURE] === true) d.A3D_NATIVE_DDGI = true;
+  if (f.features[VOXEL_REFLECTIONS_FEATURE] === true && f.pass === "forward" && f.lighting === "lit") d.A3D_VOXEL_REFLECTIONS = true;
   if (f.features[NATIVE_BAKED_LIGHTMAP_FEATURE] !== undefined) {
     d.A3D_NATIVE_BAKED_LIGHTMAP = true;
     if (f.features[NATIVE_BAKED_LIGHTMAP_FEATURE] === "add-indirect") d.A3D_NATIVE_LIGHTMAP_ADD = true;
     if (f.features[NATIVE_LIGHTMAP_UV_FEATURE] === 1) d.A3D_NATIVE_LIGHTMAP_UV1 = true;
   }
-  if (d.A3D_IRRADIANCE_VOLUME || d.A3D_NATIVE_PROBE_GRID || d.A3D_NATIVE_VOXEL_INDIRECT) d.A3D_LOCAL_DIFFUSE_IRRADIANCE = true;
+  if (d.A3D_IRRADIANCE_VOLUME || d.A3D_NATIVE_PROBE_GRID || d.A3D_NATIVE_VOXEL_INDIRECT || d.A3D_NATIVE_DDGI) d.A3D_LOCAL_DIFFUSE_IRRADIANCE = true;
   if (f.features[PHYSICAL_GEOMETRY_TANGENT_FEATURE] === true) d.A3D_HAS_TANGENT = true;
   if (f.environment === "equirect") d.ENVMAP_TYPE_EQUIRECT = true;
   if (f.environment === "pmrem-cube") d.ENVMAP_TYPE_CUBE_UV = true;
@@ -753,8 +757,27 @@ uniform float u_a3dNativeVoxelIntensity;`);
     u_a3dNativeVoxelMax.xyz, ivec3(u_a3dNativeVoxelResolution.xyz), u_a3dNativeVoxelLevels,
     int(u_a3dNativeVoxelConfig.x), int(u_a3dNativeVoxelConfig.y), int(u_a3dNativeVoxelConfig.z), u_a3dNativeVoxelConfig.w);
   return mix(globalIrradiance, sampleValue.rgb * u_a3dNativeVoxelIntensity, sampleValue.a);`;
+  } else if (defines.A3D_NATIVE_DDGI) {
+    declarations.push(DDGI_SAMPLE_GLSL, `
+uniform highp sampler2D u_a3dNativeDdgiTexture;
+uniform vec4 u_a3dNativeDdgiMin;
+uniform vec4 u_a3dNativeDdgiMax;
+uniform vec4 u_a3dNativeDdgiDimensions;
+uniform vec4 u_a3dNativeDdgiConfig;
+uniform float u_a3dNativeDdgiIntensity;`);
+    local = `vec4 sampleValue = a3dDdgiIrradiance(u_a3dNativeDdgiTexture, position, normal, u_a3dNativeDdgiMin, u_a3dNativeDdgiMax,
+    u_a3dNativeDdgiDimensions, u_a3dNativeDdgiConfig);
+  return mix(globalIrradiance, sampleValue.rgb * u_a3dNativeDdgiIntensity, sampleValue.a);`;
   }
   if (local) declarations.push(`vec3 a3dLocalDiffuseBlend(vec3 globalIrradiance, vec3 position, vec3 normal) {\n  ${local}\n}`);
+  if (defines.A3D_VOXEL_REFLECTIONS) declarations.push(VOXEL_REFLECTION_GLSL, `
+uniform highp sampler2D u_a3dVoxelReflTexture;
+uniform vec4 u_a3dVoxelReflMin;
+uniform vec4 u_a3dVoxelReflMax;
+uniform vec4 u_a3dVoxelReflResolution;
+uniform vec4 u_a3dVoxelReflLevels[7];
+uniform vec4 u_a3dVoxelReflConfig;
+uniform float u_a3dVoxelReflIntensity;`);
   if (defines.A3D_NATIVE_BAKED_LIGHTMAP) declarations.push(NATIVE_LIGHTMAP_GLSL, `
 uniform highp sampler2D u_a3dNativeLightmapTexture;
 uniform float u_a3dNativeLightmapIntensity;`);
@@ -1240,6 +1263,11 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       body.push(defaultIndirectBody(f, e3Conjunction));
       if (indirectHooks.length > 0) body.push(...indirectHooks.map((s) => indent(s)));
     }
+    if (defines.A3D_VOXEL_REFLECTIONS) {
+      // Voxel-traced reflection replaces the environment specular where it hits (coverage), keeps it on a miss.
+      body.push("  vec4 a3dVoxelRefl = a3dVoxelReflection(u_a3dVoxelReflTexture, v_worldPosition, N, V, material.roughness, u_a3dVoxelReflMin, u_a3dVoxelReflMax, u_a3dVoxelReflResolution, u_a3dVoxelReflLevels, u_a3dVoxelReflConfig);");
+      body.push("  indirectSpecular = mix(indirectSpecular, a3dIndirectSpecular(a3dVoxelRefl.rgb * u_a3dVoxelReflIntensity, vec3(0.0), V, N, material), a3dVoxelRefl.a);");
+    }
     if (defines.A3D_NATIVE_BAKED_LIGHTMAP) {
       const uv = defines.A3D_NATIVE_LIGHTMAP_UV1 ? "v_uv1" : "v_uv";
       body.push(`  vec4 a3dNativeLightmap = a3dNativeLightmapIrradiance(u_a3dNativeLightmapTexture, ${uv});`);
@@ -1630,12 +1658,13 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   const nativeVoxel = f.features[NATIVE_VOXEL_INDIRECT_FEATURE];
   const nativeLightmap = f.features[NATIVE_BAKED_LIGHTMAP_FEATURE];
   const nativeUv = f.features[NATIVE_LIGHTMAP_UV_FEATURE];
-  if ((nativeProbe !== undefined && nativeProbe !== true) || (nativeVoxel !== undefined && nativeVoxel !== true)
+  const nativeDdgi = f.features[NATIVE_DDGI_FEATURE];
+  if ((nativeProbe !== undefined && nativeProbe !== true) || (nativeVoxel !== undefined && nativeVoxel !== true) || (nativeDdgi !== undefined && nativeDdgi !== true)
       || (nativeLightmap !== undefined && nativeLightmap !== "replace-diffuse" && nativeLightmap !== "add-indirect")
       || (nativeLightmap === undefined ? nativeUv !== undefined : nativeUv !== 0 && nativeUv !== 1)) {
     throw new Error("ADVANCED_LIGHTING_FEATURE_INVALID");
   }
-  const nativeCount = Number(nativeProbe === true) + Number(nativeVoxel === true) + Number(nativeLightmap !== undefined);
+  const nativeCount = Number(nativeProbe === true) + Number(nativeVoxel === true) + Number(nativeDdgi === true) + Number(nativeLightmap !== undefined);
   if (nativeCount > 1 || (nativeCount > 0 && f.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true)) {
     throw new Error("ADVANCED_LIGHTING_SOURCE_CONFLICT");
   }

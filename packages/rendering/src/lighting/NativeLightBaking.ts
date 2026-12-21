@@ -870,6 +870,21 @@ function uploadLightmap(data: Omit<LightmapCertificate, "revision"> & { width: n
   return Object.freeze({ texture, uvChannel: data.uvChannel, gutter: data.gutter, texelDensity: data.texelDensity, provenance: data.provenance });
 }
 
+/**
+ * Certified lightmap render data from pixels computed outside `NativeLightmapBake` by the engine's own GPU
+ * progressive baker (indirect-only; no authored lights). `pixels` holds linear irradiance (3 per texel) and
+ * `coverage` 0 / 1 / 2 per texel as in `NativeBakedLightmap`.
+ */
+export function createProgressiveLightmapRenderData(data: {
+  readonly width: number; readonly height: number; readonly pixels: Float32Array; readonly coverage: Uint8Array;
+  readonly uvChannel: number; readonly gutter: number; readonly texelDensity: number;
+}): NativeBakedLightmapRenderData {
+  if (data.pixels.length !== data.width * data.height * 3 || data.coverage.length !== data.width * data.height) throw new RangeError("lightmap pixel arrays do not match the atlas size");
+  for (let i = 0; i < data.pixels.length; i += 1) if (!(data.pixels[i]! >= 0 && data.pixels[i]! <= 3.402823466e38)) throw new RangeError("baked irradiance must be finite and non-negative");
+  return uploadLightmap({ ...data, pixels: data.pixels.slice(), coverage: data.coverage.slice(),
+    provenance: Object.freeze({ hasAuthoredLights: false, hasIndirectSampler: true }) });
+}
+
 /** Snapshot the visible scene and step the returned job across frames. */
 export function bakeScene(options: SceneLightmapOptions): NativeLightmapBake {
   return new NativeLightmapBake(snapshotLightmap(options).sample(0));

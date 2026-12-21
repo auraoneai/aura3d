@@ -958,7 +958,7 @@ export { LightCollector, collectLight, collectHemisphereLights } from "./LightCo
 export type { CollectedLight, CollectedLightKind, CollectedHemisphereLight, LightCollectorOptions } from "./LightCollector";
 export { LightUniforms, MAX_DIRECT_LIGHTS } from "./LightUniforms";
 export type { PackedLightUniforms } from "./LightUniforms";
-export { DynamicLightScheduler, CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
+export { DynamicLightScheduler, CLUSTER_TILE_SIZE, MAX_LIGHTS_PER_CLUSTER, clusterDepthSlice01, createClusteredForwardLighting, resetClusteredForwardLightingWarnings } from "./ClusteredForwardLighting";
 export type { ClusteredLightingPolicy, ClusteredForwardFallbackPolicy, ClusteredForwardLightingDiagnostics, ClusteredForwardLightingOptions, ClusteredForwardLightingResources } from "./ClusteredForwardLighting";
 export { DepthMaterial, DepthPass } from "./DepthPass";
 export type { DepthPassOptions } from "./DepthPass";

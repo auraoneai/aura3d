@@ -664,8 +664,10 @@ describe("stylizedAndLighting — all 6 one-line engine builders", () => {
       userData: { auraGlobalIllumination: { model: string; bounces: number; maxUpdateMs: number } };
     };
     expect(node.kind).toBe("effect");
-    expect(node.effect).toBe("indirect-light");
+    // "auto" is ray-traced DDGI in the forward lighting; the post bridge serves it with SSGI only on fallback mounts.
+    expect(node.effect).toBe("global-illumination");
     expect(node.userData.auraGlobalIllumination.model).toBe("auto");
+    expect((effectsGlobalIllumination({ model: "ssgi" }).toJSON() as unknown as { effect: string }).effect).toBe("indirect-light");
     const allowed = new Set([...POST_EFFECT_FIELDS["indirect-light"]!, "name", "intensity"]);
     for (const key of node.postAuthored) {
       expect(allowed.has(key), `unexpected GI postAuthored key ${key}`).toBe(true);

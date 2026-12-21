@@ -7,7 +7,8 @@ import type { RenderItem } from "../contracts/renderItem";
 import type { NativeLightProbeGridRenderData, ProbeOutsidePolicy } from "./NativeLightProbeGrid";
 import { verifyNativeBakedLightmap, type NativeBakedLightmapRenderData } from "./NativeLightBaking";
 import type { VoxelIndirectRenderData } from "./VoxelIndirectLighting";
-import { NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE } from "../program/ProgramFeatures";
+import { NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_DDGI_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE } from "../program/ProgramFeatures";
+import type { DDGIProbeFieldRenderData } from "./DdgiProbeField";
 
 /** Identity supplied by the renderer for a single view of a single frame. */
 export type AdvancedLightingFrame = Pick<FrameContributorContext, "device" | "postScopeId" | "viewId" | "frameIndex">;
@@ -19,7 +20,9 @@ export type AdvancedLightingSource =
   | { readonly kind: "voxel"; readonly data: VoxelIndirectRenderData; readonly intensity: number; readonly maxDistance: number;
       readonly assertCurrent: () => void; readonly current?: () => VoxelIndirectRenderData }
   | { readonly kind: "lightmap"; readonly data: NativeBakedLightmapRenderData; readonly intensity: number; readonly composition: "replace-diffuse" | "add-indirect";
-      readonly assertCurrent: () => void };
+      readonly assertCurrent: () => void }
+  | { readonly kind: "ddgi"; readonly data: DDGIProbeFieldRenderData; readonly intensity: number;
+      readonly assertCurrent: () => void; readonly current?: () => DDGIProbeFieldRenderData };
 
 /**
  * The shader inputs one render item needs to read a probe grid, a voxel volume or a baked lightmap:
@@ -49,6 +52,7 @@ export interface AdvancedLightingBinding {
 export function advancedLightingFeatures(binding: AdvancedLightingBinding): Record<string, string | number | boolean> {
   if (binding.kind === "probe-grid") return { [NATIVE_PROBE_GRID_FEATURE]: true };
   if (binding.kind === "voxel") return { [NATIVE_VOXEL_INDIRECT_FEATURE]: true };
+  if (binding.kind === "ddgi") return { [NATIVE_DDGI_FEATURE]: true };
   if (binding.uvSet === undefined || !binding.composition) return fail("Lightmap feature metadata is incomplete");
   return { [NATIVE_BAKED_LIGHTMAP_FEATURE]: binding.composition, [NATIVE_LIGHTMAP_UV_FEATURE]: binding.uvSet };
 }
@@ -166,6 +170,28 @@ function sourceUniforms(source: AdvancedLightingSource, deferLightmapContentChec
       // The cone count sign selects scene visibility without changing the shared GPU uniform layout.
       u_a3dNativeVoxelConfig: new Float32Array([data.levels.length, data.maxConeSteps, data.sceneVisibility ? -data.hemisphereCones : data.hemisphereCones, distance]), u_a3dNativeVoxelIntensity: intensity } };
   }
+  if (source.kind === "ddgi") {
+    const { data } = source;
+    const counts = dimensions(data.probeCount, 64);
+    const spacing = data.spacing.map((value) => finiteFloat(value, "DDGI probe spacing", true));
+    for (const value of data.origin) if (!Number.isFinite(Math.fround(value))) return fail("Invalid DDGI probe origin");
+    const irrOct = data.irradianceOctSize, visOct = data.visibilityOctSize;
+    if (![irrOct, visOct].every((n) => Number.isInteger(n) && n >= 4 && n <= 32)) return fail("Invalid DDGI octahedral tile size");
+    const texture = textureBinding("u_a3dNativeDdgiTexture", data.texture);
+    const columns = data.probeCount[0] * data.probeCount[2];
+    if (data.irradianceAtlasHeight !== data.probeCount[1] * (irrOct + 2)
+        || data.texture.width < columns * Math.max(irrOct + 2, visOct + 2)
+        || data.texture.height !== data.irradianceAtlasHeight + data.probeCount[1] * (visOct + 2)) {
+      return fail("DDGI atlas texture dimensions do not match its probe grid");
+    }
+    return { kind: source.kind, uniforms: {
+      u_a3dNativeDdgiTexture: texture,
+      u_a3dNativeDdgiMin: new Float32Array([...data.origin, finiteFloat(data.normalBias, "DDGI normal bias")]),
+      u_a3dNativeDdgiMax: new Float32Array([...spacing, 0]),
+      u_a3dNativeDdgiDimensions: new Float32Array([counts[0]!, counts[1]!, counts[2]!, irrOct]),
+      u_a3dNativeDdgiConfig: new Float32Array([visOct, data.irradianceAtlasHeight, finiteFloat(data.chebyshevBias, "DDGI Chebyshev bias", true), 0]),
+      u_a3dNativeDdgiIntensity: intensity } };
+  }
   if (source.kind !== "lightmap" || (source.composition !== "replace-diffuse" && source.composition !== "add-indirect")) {
     return fail("Invalid advanced lighting source");
   }
@@ -244,7 +270,7 @@ export function advancedLightingItemBinding(item: RenderItem, frame?: AdvancedLi
   }
   const source = packet.source;
   source.assertCurrent();
-  if (source.kind !== "lightmap" && source.current) {
+  if ((source.kind === "probe-grid" || source.kind === "voxel" || source.kind === "ddgi") && source.current) {
     const current = source.current();
     if (current.texture !== source.data.texture || current.revision !== source.data.revision) {
       return fail("Advanced lighting resource changed after this frame was prepared", "ADVANCED_LIGHTING_RESOURCE_CHANGED");

@@ -39,6 +39,12 @@ export interface VoxelLightingOptions {
   readonly resolution?: number | VoxelVector3;
   /** Requested volume-construction backend; volume construction currently runs on the CPU. */
   readonly backend?: VoxelLightingBackend;
+  /**
+   * Treat occupied cells as opaque surfaces for visibility, as scene volumes do: cones are traced as three base-cell
+   * rays and a receiver inside an occupied cell starts outside it, so a surface never lights itself. Use it for
+   * volumes filled with `setVoxels` from surface radiance (the radiance cache). Default false.
+   */
+  readonly surfaceVisibility?: boolean;
 }
 
 /**
@@ -302,6 +308,8 @@ export class VoxelIndirectLighting {
   private disposed = false;
   private version = 0;
   private bricks: PreparedTriangle[][] | null = null;
+  private readonly surfaceVisibility: boolean;
+  private get visibilityRays(): boolean { return this.surfaceVisibility || this.bricks !== null; }
   private sceneUpdate: VoxelSceneUpdate | null = null;
   get lastSceneUpdate(): VoxelSceneUpdate | null { return this.sceneUpdate; }
   private renderTexture: Texture | null = null;
@@ -334,6 +342,7 @@ export class VoxelIndirectLighting {
     this.execution = Object.freeze({ requestedBackend: backend, implementation: "cpu", fallbackReason: backend === "cpu" ? null
       : "GPU voxelization is unavailable; using the bounded CPU volume. A compatible renderer may trace that volume on the GPU." });
     this.data = new Float32Array(size[0] * size[1] * size[2] * 4);
+    this.surfaceVisibility = options.surfaceVisibility === true;
   }
 
   get revision(): number { return this.version; }
@@ -360,6 +369,32 @@ export class VoxelIndirectLighting {
     const i = indexOf(pos[0], pos[1], pos[2], this.resolution);
     this.data.set([color[0] * alpha, color[1] * alpha, color[2] * alpha, alpha], i);
     this.changed();
+  }
+
+  /**
+   * Replace many cells in one revision: `cells` holds flat base-level cell indices (x-fastest) and `rgba`
+   * four floats per entry (linear radiance, opacity; radiance is premultiplied here). Every value is validated
+   * before any cell changes. Listeners are notified once.
+   */
+  setVoxels(cells: ArrayLike<number>, rgba: ArrayLike<number>): void {
+    this.assertLive();
+    const total = this.resolution[0] * this.resolution[1] * this.resolution[2];
+    if (rgba.length !== cells.length * 4) throw new RangeError("setVoxels needs four values per cell.");
+    for (let i = 0; i < cells.length; i += 1) {
+      const cell = cells[i]!;
+      if (!Number.isInteger(cell) || cell < 0 || cell >= total) throw new RangeError("voxel index is outside the volume.");
+      const alpha = rgba[i * 4 + 3]!;
+      if (!(alpha >= 0 && alpha <= 1)) throw new RangeError("opacity must be finite and in [0, 1].");
+      for (let c = 0; c < 3; c += 1) {
+        const v = rgba[i * 4 + c]!;
+        if (!(v >= 0 && v <= MAX_RADIANCE)) throw new RangeError(`radiance components must be in [0, ${MAX_RADIANCE}].`);
+      }
+    }
+    for (let i = 0; i < cells.length; i += 1) {
+      const o = cells[i]! * 4, alpha = rgba[i * 4 + 3]!;
+      this.data[o] = rgba[i * 4]! * alpha; this.data[o + 1] = rgba[i * 4 + 1]! * alpha; this.data[o + 2] = rgba[i * 4 + 2]! * alpha; this.data[o + 3] = alpha;
+    }
+    if (cells.length > 0) this.changed();
   }
 
   /**
@@ -504,6 +539,11 @@ export class VoxelIndirectLighting {
     this.changed();
   }
 
+  /** Tracing limits the shaders read with this volume (also used by GPU-produced copies of it). */
+  get tracingLimits(): { readonly sceneVisibility: boolean; readonly maxConeSteps: number; readonly hemisphereCones: number } {
+    return { sceneVisibility: this.visibilityRays, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones };
+  }
+
   /** Return a caller-owned immutable-by-convention copy for upload or inspection. */
   snapshot(): VoxelVolumeSnapshot {
     this.assertLive();
@@ -535,7 +575,7 @@ export class VoxelIndirectLighting {
       this.renderVersion = this.version;
     }
     return { texture: this.renderTexture, bounds: this.bounds, resolution: this.resolution, levels: this.renderLevels,
-      sceneVisibility: !!this.bricks, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
+      sceneVisibility: this.visibilityRays, maxConeSteps: this.limits.maxConeSteps, hemisphereCones: this.limits.hemisphereCones, revision: this.renderVersion };
   }
 
   /** Trilinearly sample the unfiltered base volume at a world-space location. */
@@ -560,7 +600,7 @@ export class VoxelIndirectLighting {
     if (!Number.isFinite(start) || start < 0 || start > maximum) throw new RangeError("startDistance must be between zero and maxDistance.");
     // Spatial filtering across depth mixes bright and opaque surfaces before visibility
     // is known. For scene volumes integrate three independent visibility rays per cone.
-    if (this.bricks && halfAngle > 0) {
+    if (this.visibilityRays && halfAngle > 0) {
       const side = normalized(cross(Math.abs(direction[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], direction), "cone tangent");
       const rays = [0, -1, 1].map(sign => {
         const spread = sign * Math.tan(halfAngle * 0.5);
@@ -588,7 +628,7 @@ export class VoxelIndirectLighting {
       exit = Math.min(exit, Math.max(d0, d1));
     }
     if (enter > exit) return { radiance: [0, 0, 0], transmittance: 1, samples: 0, truncated: false };
-    const levels = this.bricks ? [] : this.getLevels();
+    const levels = this.visibilityRays ? [] : this.getLevels();
     // A world-space step must advance at most one cell along the ray even
     // when the grid has different cell sizes along its axes.
     const base = 1 / Math.hypot(direction[0] / this.cellSize[0], direction[1] / this.cellSize[1], direction[2] / this.cellSize[2]);
@@ -598,7 +638,7 @@ export class VoxelIndirectLighting {
     const result: MutableVector3 = [0, 0, 0];
     let lastCell = -1;
     while (distance <= exit && count < this.limits.maxConeSteps && transmittance > 1e-4) {
-      if (this.bricks) {
+      if (this.visibilityRays) {
         const cell = (axis: number) => Math.min(this.resolution[axis] - 1, Math.max(0,
           Math.floor((origin[axis] + direction[axis] * distance - this.bounds.min[axis]) / this.cellSize[axis])));
         const i = indexOf(cell(0), cell(1), cell(2), this.resolution);
@@ -636,7 +676,7 @@ export class VoxelIndirectLighting {
     const bitangent = cross(n, tangent);
     // Start outside the receiver's own voxel, even on an exact cell boundary.
     let origin = position;
-    if (this.bricks) {
+    if (this.visibilityRays) {
       const cell = position.map((v, i) => Math.floor((v - this.bounds.min[i]) / this.cellSize[i]));
       if (cell.every((v, i) => v >= 0 && v < this.resolution[i]) && this.data[indexOf(cell[0], cell[1], cell[2], this.resolution) + 3]) {
         const bias = 1 / Math.max(...n.map((v, i) => Math.abs(v / this.cellSize[i])));

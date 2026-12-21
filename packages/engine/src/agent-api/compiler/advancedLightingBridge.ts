@@ -19,6 +19,11 @@ export function withAdvancedLightingOrigin<T extends RenderItem>(item: T, node: 
   return item;
 }
 
+/** The authored node identity recorded for a submitted item, if any. */
+export function advancedLightingOrigin(item: RenderItem): AdvancedLightingOrigin | undefined {
+  return origins.get(item);
+}
+
 /** The renderer recognizes this carrier without importing engine code. */
 export const ADVANCED_LIGHTING_PREPARE_FRAME = Symbol.for("a3d.advancedLighting.prepareFrame");
 export type AdvancedLightingPrepareFrame = (

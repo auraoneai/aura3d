@@ -205,7 +205,7 @@ export interface LoweredOtherEffect {
   readonly type: "other";
   readonly nodeId: string;
   readonly effect: string;
-  readonly consumer: "post" | "scene-fog" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "none";
+  readonly consumer: "post" | "scene-fog" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "scene-lighting" | "none";
   readonly sim: "none";
 }
 
@@ -681,6 +681,13 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "chromatic-aberration":
     case "god-rays":
       return { type: "other", nodeId, effect, consumer: "post", sim: "none" };
+    // Read at mount by the production renderer's scene-lighting driver (compiler/sceneLighting.ts).
+    case "clustered-lighting":
+    case "global-illumination":
+    case "lightmap-bake":
+    case "radiance-cache":
+    case "voxel-reflections":
+      return { type: "other", nodeId, effect, consumer: "scene-lighting", sim: "none" };
     default:
       return { type: "other", nodeId, effect, consumer: "none", sim: "none" };
   }

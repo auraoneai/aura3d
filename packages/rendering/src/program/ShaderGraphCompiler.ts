@@ -1751,7 +1751,7 @@ ivec2 auraGraphLightList() {
     ivec2 tile = clamp(ivec2(floor(min(gl_FragCoord.xy, u_clusterViewportSize) / 64.0)), ivec2(0), ivec2(grid) - ivec2(1));
     int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
     int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
-    int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+    int clusterSlice = clamp(int(clamp(-log2(max(1.0 - gl_FragCoord.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * float(clusterSlices)), 0, clusterSlices - 1);
     cluster = clusterSlice * clusterPlane + tile.y * int(grid.x) + tile.x;
     count = min(int(texelFetch(u_clusterLightIndices, ivec2(0, cluster), 0).g), 64);
   }
@@ -2019,7 +2019,7 @@ fn auraGraphLightList(fragment: vec3<f32>) -> vec2<i32> {
     let tile = vec2<i32>(clamp(floor(min(screen, aura.u_clusterViewportSize) / 64.0), vec2<f32>(0.0), grid - vec2<f32>(1.0)));
     let plane = max(1, i32(grid.x * grid.y));
     let slices = max(1, i32(textureDimensions(u_clusterLightIndicesTexture).y) / plane);
-    cluster = clamp(i32(fragment.z * f32(slices)), 0, slices - 1) * plane + tile.y * i32(grid.x) + tile.x;
+    cluster = clamp(i32(clamp(-log2(max(1.0 - fragment.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * f32(slices)), 0, slices - 1) * plane + tile.y * i32(grid.x) + tile.x;
     count = min(i32(auraGraphSamplePixel(u_clusterLightIndicesTexture, u_clusterLightIndicesSampler, vec2<i32>(0, cluster)).g), 64);
   }
   return vec2<i32>(cluster, count);

@@ -106,16 +106,30 @@ export interface AuraVoxelReflectionsOptions extends VoxelReflectionsOptions {
   readonly name?: string;
   readonly order?: AuraPostPassOrder;
   readonly enabled?: boolean;
+  /** Scale on the voxel-traced reflection (default 1). */
+  readonly intensity?: number;
+  /** CPU tracer (WebGL2) volume update time per frame in milliseconds (default 2; halved on low). WebGPU relights the whole volume every frame with compute. */
+  readonly budgetMs?: number;
 }
 
 export interface AuraRadianceCacheOptions extends RadianceCacheOptions {
   readonly name?: string;
+  /** CPU tracer (WebGL2) cache update time per frame in milliseconds (default 2; halved on low). WebGPU relights every surface cell every frame with compute. */
+  readonly budgetMs?: number;
+  /** Indirect gather rays per surface cell update in [1, 64] (default 8; 4 on low). */
+  readonly gatherRays?: number;
 }
 
 export interface AuraBakeLightMapOptions extends LightMapBakerOptions {
   readonly name?: string;
   readonly bounds?: VoxelBounds;
   readonly voxelResolution?: 32 | 64 | 128;
+  /** Names of the scene meshes to bake. Default: the first 16 static lit meshes. */
+  readonly targets?: readonly string[];
+  /** Bake time per frame in milliseconds (default 4; halved on low): CPU tracer time on WebGL2, the compute ray budget on WebGPU (400,000 rays per ms). */
+  readonly budgetMs?: number;
+  /** Scale on the baked indirect light (default 1). */
+  readonly intensity?: number;
 }
 
 export interface AuraWavefrontContactShadowOptions extends WavefrontContactShadowOptions {
@@ -394,8 +408,25 @@ export class AuraVoxelReflectionsBuilder extends AuraNodeBuilder<AuraEffectNode>
 }
 
 /**
- * One-line camera-independent voxel cone reflections builder with 3D DDA mirror rays
- * (`roughness < 0.12`), 6-cone rough mip sampling, and smooth SSR edge fallback.
+ * Voxel-traced reflections that also show what is off screen, combined with screen-space reflections.
+ *
+ * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a radiance volume (`resolution` cells per
+ * axis: 128 is served as 64, the low tier uses 32) and keeps it lit by ray tracing (the same world-space radiance
+ * cache as `lighting.radianceCache`, shared when both are present): on WebGPU one full compute relight pass and
+ * mip-pyramid rebuild per frame, on WebGL2 the CPU tracer within `budgetMs` per frame. Every lit physical
+ * draw inside the bounds traces its reflection direction through the volume in its forward lighting, on WebGL2 and
+ * WebGPU: a cell-by-cell 3D DDA below `mirrorRoughnessThreshold`, a roughness-wide cone through the volume's mip
+ * levels above it (`roughnessCones: false` uses the DDA for every roughness). A hit replaces the environment
+ * reflection by its coverage; a miss keeps the environment. With `fallbackWithSsr` (default true) the node also
+ * enables screen-space reflections, which composite over this result where the reflected point is on screen
+ * (SSR first, voxels for the misses); SSR runs on High and above, the voxel part on every tier.
+ * `updateIntervalFrames` spaces out volume updates. `ssrEdgeFade` and `.postPass` configure the standalone
+ * screen-edge blend helper only; the renderer does not mount it.
+ *
+ * @example
+ * import { effects, scene } from "@aura3d/engine";
+ *
+ * const showroom = scene().add(effects.voxelReflections({ bounds: { min: [-8, 0, -8], max: [8, 6, 8] }, resolution: 64 }));
  */
 export function effectsVoxelReflections(
   options: AuraVoxelReflectionsOptions = {}
@@ -423,15 +454,25 @@ export function effectsVoxelReflections(
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
   });
 
+  if (options.intensity !== undefined && (!Number.isFinite(options.intensity) || options.intensity < 0)) {
+    throw new RangeError("effects.voxelReflections intensity must be finite and non-negative.");
+  }
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("effects.voxelReflections budgetMs must be finite and positive.");
+  }
   const node = {
     kind: "effect",
-    effect: "screen-space-reflections",
+    // With the SSR fallback the node is also the scene's screen-space-reflections node.
+    effect: norm.fallbackWithSsr ? "screen-space-reflections" : "voxel-reflections",
     name: options.name ?? `voxel cone reflections (${norm.resolution}³)`,
+    ...(options.enabled === false ? { visible: false } : {}),
     userData: {
       auraVoxelReflections: {
         ...norm,
         mipCount,
-        postPass
+        postPass,
+        ...(options.intensity !== undefined ? { intensity: options.intensity } : {}),
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {})
       }
     }
   } as unknown as AuraEffectNode;
@@ -460,20 +501,44 @@ export class AuraRadianceCacheBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * One-line zero-bake online multi-bounce diffuse GI radiance cache builder
- * reacting instantaneously to moving lights and dynamic geometry.
+ * World-space radiance cache: real-time multi-bounce diffuse GI with no bake, on WebGL2 and WebGPU.
+ *
+ * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a `resolution`³ grid (16 on the low
+ * tier) and keeps each surface cell's outgoing radiance up to date by ray tracing (WebGPU: every cell each frame in a
+ * compute pass, with the voxel pyramid built on the GPU; WebGL2: the CPU tracer within `budgetMs` per frame):
+ * shadowed direct light from the scene's lights plus `gatherRays` cosine rays whose hits read the cache itself, so
+ * each full pass adds a bounce up to `bounces` (each scaled by `energyConservation`). Moving geometry or lights
+ * rebuild or restart the cache (`dynamicUpdate: false` keeps the first result). Every lit physical draw inside the
+ * bounds samples the cache as indirect diffuse light through hemisphere cones with surface visibility (no leaks
+ * through walls). A scene that also has `effects.globalIllumination` DDGI or baked lightmaps keeps those on their
+ * draws; the cache serves the rest.
+ *
+ * @example
+ * import { lighting, scene } from "@aura3d/engine";
+ *
+ * const hall = scene().add(lighting.radianceCache({ bounds: { min: [-10, 0, -10], max: [10, 6, 10] }, bounces: 2 }));
  */
 export function lightingRadianceCache(
   options: AuraRadianceCacheOptions = {}
 ): AuraRadianceCacheBuilder {
   const norm = normalizeRadianceCacheOptions(options);
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("lighting.radianceCache budgetMs must be finite and positive.");
+  }
+  if (options.gatherRays !== undefined && (!Number.isInteger(options.gatherRays) || options.gatherRays < 1 || options.gatherRays > 64)) {
+    throw new RangeError("lighting.radianceCache gatherRays must be an integer in [1, 64].");
+  }
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "radiance-cache",
     name: options.name ?? `radiance cache (${norm.resolution}³, ${norm.bounces} bounces)`,
     intensity: norm.energyConservation,
     userData: {
-      auraRadianceCache: norm
+      auraRadianceCache: {
+        ...norm,
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}),
+        ...(options.gatherRays !== undefined ? { gatherRays: options.gatherRays } : {})
+      }
     }
   } as unknown as AuraEffectNode;
 
@@ -538,7 +603,27 @@ export class AuraLightMapBakeBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * One-line progressive in-browser diffuse / AO / SH9 lightmap baker builder.
+ * Bakes indirect light into lightmaps for the scene's static meshes, in the browser, on WebGL2 and WebGPU.
+ *
+ * Each target (a static, uninstanced lit triangle mesh, named in `targets` or the first 16 found) gets a second UV
+ * channel from `geometry.buildUVAtlas` (`resolution` x `resolution` texels; the low quality tier halves it), then a
+ * progressive bake: per texel, `samples` cosine-weighted rays (halved on low) are cast against a BVH of the
+ * scene; each hit returns its emission plus its textured material colour times the shadowed direct light there,
+ * and escaping rays return the sky colour. On WebGPU the gather runs as compute passes of 8 interleaved samples
+ * per texel, each pass applied as it finishes until all `samples` are in; on WebGL2 the CPU tracer applies an
+ * 8-sample pass first, then the full pass. Baking runs within `budgetMs` per frame and restarts when a light or
+ * another mesh moves; a mesh that moves itself is re-atlased.
+ * The map is applied as additive indirect light (direct light stays dynamic) through the generated forward
+ * program. `maxDistance` caps ray length (default: the scene diagonal). `sh9`, `aoRadius`, `bounds` and
+ * `voxelResolution` configure the standalone `createBaker()` helper only. Progress is in
+ * `app.diagnostics().warnings` only for failures (`LIGHTMAP_*` codes).
+ *
+ * @example
+ * import { lighting, primitives, scene } from "@aura3d/engine";
+ *
+ * const room = scene()
+ *   .add(primitives.plane({ name: "floor", size: [4, 4] }))
+ *   .add(lighting.bakeLightMap({ targets: ["floor"], resolution: 128, samples: 64 }));
  */
 export function lightingBakeLightMap(
   options: AuraBakeLightMapOptions = {}
@@ -564,9 +649,18 @@ export function lightingBakeLightMap(
   }
   const sh9 = options.sh9 ?? true;
 
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("lighting.bakeLightMap budgetMs must be finite and positive.");
+  }
+  if (options.intensity !== undefined && (!Number.isFinite(options.intensity) || options.intensity < 0)) {
+    throw new RangeError("lighting.bakeLightMap intensity must be finite and non-negative.");
+  }
+  if (options.targets !== undefined && (!Array.isArray(options.targets) || options.targets.some((t) => typeof t !== "string" || !t))) {
+    throw new RangeError("lighting.bakeLightMap targets must be non-empty mesh names.");
+  }
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "lightmap-bake",
     name: options.name ?? `lightmap baker (${resolution}×${resolution}, ${samples} spp)`,
     userData: {
       auraLightMapBake: {
@@ -576,7 +670,10 @@ export function lightingBakeLightMap(
         aoRadius,
         maxDistance: options.maxDistance,
         bounds: options.bounds,
-        voxelResolution
+        voxelResolution,
+        ...(options.targets ? { targets: [...options.targets] } : {}),
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}),
+        ...(options.intensity !== undefined ? { intensity: options.intensity } : {})
       }
     }
   } as unknown as AuraEffectNode;
@@ -679,8 +776,26 @@ export class AuraClusteredLightsBuilder extends AuraNodeBuilder<AuraEffectNode> 
 }
 
 /**
- * One-line Exponential-Z 3D frustum clustered lighting builder (`<= 2048` dynamic lights,
- * shadow atlas, localized cubemap reflection probes, WebGPU compute + WebGL2 RGBA8 LUT).
+ * Clustered forward light culling for scenes with many point, spot and rect lights. Add the node to a
+ * scene and the renderer bins every light into a froxel grid (64 px screen tiles times `depthSlices`
+ * exponential view-depth slices) and each fragment shades only the lights of its froxel, on WebGL2 and
+ * WebGPU alike (WebGPU bins on a compute pass when the device allows it). Without the node the renderer
+ * clusters only above 16 lights; with it clustering is always on and uses the dynamic scheduler, which
+ * re-bins only the froxels whose lights changed.
+ *
+ * Read by the renderer: `maxLights` (more lights fall back to forward lighting with a warning),
+ * `depthSlices` (reduced when the screen needs more than 8192 froxel rows) and `maxLightsPerCluster`
+ * (capped at 64; an over-budget froxel keeps its strongest lights). The froxel tile is fixed at 64 px:
+ * another `tileSize` is reported as a `CLUSTERED_LIGHTING_TILE_SIZE` warning in
+ * `app.diagnostics().warnings`. `shadows`, `near`, `far` and `backend` configure the standalone
+ * `createGrid()` helper only; scene shadows follow the renderer's local shadow budget. The app option
+ * `createAuraApp({ lighting: { clustered } })` overrides the node field by field.
+ *
+ * @example
+ * import { lighting, lights, scene } from "@aura3d/engine";
+ *
+ * const city = scene().add(lighting.clustered({ maxLights: 512, depthSlices: 16 }));
+ * for (let i = 0; i < 256; i += 1) city.add(lights.point({ position: [(i % 16) * 2 - 16, 0.5, Math.floor(i / 16) * 2 - 16], distance: 3 }));
  */
 export function lightingClustered(
   options: AuraClusteredLightsConfig = {}
@@ -688,7 +803,7 @@ export function lightingClustered(
   const config = normalizeClusteredLightGridConfig(options, options.backend !== "raster-webgl2");
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "clustered-lighting",
     name: options.name ?? `clustered lighting (${config.maxLights} lights, ${config.depthSlices} slices)`,
     userData: {
       auraClusteredLighting: config

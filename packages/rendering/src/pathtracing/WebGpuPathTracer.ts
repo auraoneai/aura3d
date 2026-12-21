@@ -114,24 +114,6 @@ function assertFinite(v: number, name: string): number {
   return v;
 }
 
-interface BuildTri {
-  readonly srcIdx: number;
-  readonly matId: number;
-  readonly v0x: number; readonly v0y: number; readonly v0z: number;
-  readonly v1x: number; readonly v1y: number; readonly v1z: number;
-  readonly v2x: number; readonly v2y: number; readonly v2z: number;
-  readonly cx: number; readonly cy: number; readonly cz: number;
-  readonly minX: number; readonly minY: number; readonly minZ: number;
-  readonly maxX: number; readonly maxY: number; readonly maxZ: number;
-}
-
-function surfaceArea(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): number {
-  const dx = Math.max(0, maxX - minX);
-  const dy = Math.max(0, maxY - minY);
-  const dz = Math.max(0, maxZ - minZ);
-  return 2 * (dx * dy + dy * dz + dz * dx);
-}
-
 /**
  * Builds a Surface Area Heuristic (SAH) binned BVH on the CPU and packs linear
  * storage buffers ready for `WEBGPU_PATHTRACE_WGSL` and CPU fallback tracing.
@@ -161,7 +143,8 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     throw new RangeError("buildPathTraceBvh: indices length must be a multiple of 3.");
   }
 
-  const tris: BuildTri[] = new Array(triCount);
+  const tVerts = new Float64Array(triCount * 9);
+  const tMat = new Float64Array(triCount);
   for (let t = 0; t < triCount; t += 1) {
     const i0 = hasIndices ? mesh.indices![t * 3]! : t * 3;
     const i1 = hasIndices ? mesh.indices![t * 3 + 1]! : t * 3 + 1;
@@ -169,34 +152,79 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) {
       throw new RangeError(`buildPathTraceBvh: triangle ${t} index out of bounds.`);
     }
-    const v0x = pos[i0 * 3]!, v0y = pos[i0 * 3 + 1]!, v0z = pos[i0 * 3 + 2]!;
-    const v1x = pos[i1 * 3]!, v1y = pos[i1 * 3 + 1]!, v1z = pos[i1 * 3 + 2]!;
-    const v2x = pos[i2 * 3]!, v2y = pos[i2 * 3 + 1]!, v2z = pos[i2 * 3 + 2]!;
-    const matId = mesh.materialIds ? (mesh.materialIds[t] ?? 0) : 0;
-    tris[t] = {
-      srcIdx: t,
-      matId,
-      v0x, v0y, v0z,
-      v1x, v1y, v1z,
-      v2x, v2y, v2z,
-      cx: (v0x + v1x + v2x) / 3,
-      cy: (v0y + v1y + v2y) / 3,
-      cz: (v0z + v1z + v2z) / 3,
-      minX: Math.min(v0x, v1x, v2x),
-      minY: Math.min(v0y, v1y, v2y),
-      minZ: Math.min(v0z, v1z, v2z),
-      maxX: Math.max(v0x, v1x, v2x),
-      maxY: Math.max(v0y, v1y, v2y),
-      maxZ: Math.max(v0z, v1z, v2z)
-    };
+    for (let a = 0; a < 3; a += 1) {
+      tVerts[t * 9 + a] = pos[i0 * 3 + a]!; tVerts[t * 9 + 3 + a] = pos[i1 * 3 + a]!; tVerts[t * 9 + 6 + a] = pos[i2 * 3 + a]!;
+    }
+    tMat[t] = mesh.materialIds ? (mesh.materialIds[t] ?? 0) : 0;
+  }
+  const built = buildPathTraceBvhBuffers(tVerts, tMat, maxLeafTriangles);
+  const nb = built.nodeBuffer;
+  const nodes: PathTraceBvhNode[] = new Array(built.nodeCount);
+  for (let i = 0; i < built.nodeCount; i += 1) {
+    const o = i * 8;
+    nodes[i] = { minX: nb[o]!, minY: nb[o + 1]!, minZ: nb[o + 2]!, leftOrFirst: nb[o + 3]!, maxX: nb[o + 4]!, maxY: nb[o + 5]!, maxZ: nb[o + 6]!, count: nb[o + 7]! };
+  }
+  const { nodeLinks: _links, ...packed } = built;
+  return Object.freeze({ ...packed, nodes: Object.freeze(nodes) });
+}
+
+/** Packed BVH storage buffers without per-node objects (see `PathTraceBvh`). */
+export interface PathTraceBvhBuffers {
+  readonly nodeCount: number;
+  readonly triangleCount: number;
+  readonly maxDepth: number;
+  readonly nodeBuffer: Float32Array;
+  /** Per node `(leftOrFirst, count)` as exact integers (the float words of `nodeBuffer` round above 2^24). */
+  readonly nodeLinks: Uint32Array;
+  readonly triangleBuffer: Float32Array;
+  readonly triIndices: Uint32Array;
+}
+
+/**
+ * The SAH builder behind `buildPathTraceBvh`, over a non-indexed triangle soup (`triangleVertices`: 9 floats per
+ * triangle) and per-triangle material ids. Unvalidated. Self-contained (it references nothing outside its own
+ * body), so its source can run in a Web Worker: the scene tracers build large BVHs off the main thread with it.
+ */
+export function buildPathTraceBvhBuffers(triangleVertices: Float64Array | Float32Array, materialIds: ArrayLike<number> | null, maxLeafTriangles = 4): PathTraceBvhBuffers {
+  const triCount = Math.floor(triangleVertices.length / 9);
+  const tVerts = triangleVertices;
+  const surfaceArea = (minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): number => {
+    const dx = Math.max(0, maxX - minX), dy = Math.max(0, maxY - minY), dz = Math.max(0, maxZ - minZ);
+    return 2 * (dx * dy + dy * dz + dz * dx);
+  };
+  // Structure-of-arrays triangle records (one allocation per field instead of one object per triangle).
+  const tMin = new Float64Array(triCount * 3), tMax = new Float64Array(triCount * 3), tCen = new Float64Array(triCount * 3);
+  for (let t = 0; t < triCount; t += 1) {
+    const o = t * 3;
+    for (let a = 0; a < 3; a += 1) {
+      const p0 = tVerts[t * 9 + a]!, p1 = tVerts[t * 9 + 3 + a]!, p2 = tVerts[t * 9 + 6 + a]!;
+      tCen[o + a] = (p0 + p1 + p2) / 3;
+      tMin[o + a] = Math.min(p0, p1, p2);
+      tMax[o + a] = Math.max(p0, p1, p2);
+    }
   }
 
   const order = new Uint32Array(triCount);
   for (let i = 0; i < triCount; i += 1) order[i] = i;
 
-  const nodes: PathTraceBvhNode[] = [];
+  // Node records grow by doubling: min3, leftOrFirst, max3, count per node.
+  let nodeData = new Float64Array(Math.max(16, triCount) * 8);
+  let nodeTotal = 0;
+  const pushNode = (): number => {
+    if ((nodeTotal + 1) * 8 > nodeData.length) {
+      const grown = new Float64Array(nodeData.length * 2);
+      grown.set(nodeData);
+      nodeData = grown;
+    }
+    return nodeTotal++;
+  };
   let maxDepth = 1;
   const BINS = 8;
+  // Binning scratch, reused by every node (the builder is not re-entrant across nodes at one depth).
+  const binCount = new Int32Array(BINS);
+  const binMin = new Float64Array(BINS * 3), binMax = new Float64Array(BINS * 3);
+  const leftArea = new Float64Array(BINS - 1);
+  const leftCounts = new Int32Array(BINS - 1);
 
   const buildNode = (start: number, count: number, depth: number): number => {
     if (depth > maxDepth) maxDepth = depth;
@@ -206,23 +234,31 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     let cMaxX = -Infinity, cMaxY = -Infinity, cMaxZ = -Infinity;
 
     for (let i = start; i < start + count; i += 1) {
-      const tr = tris[order[i]!]!;
-      if (tr.minX < minX) minX = tr.minX;
-      if (tr.minY < minY) minY = tr.minY;
-      if (tr.minZ < minZ) minZ = tr.minZ;
-      if (tr.maxX > maxX) maxX = tr.maxX;
-      if (tr.maxY > maxY) maxY = tr.maxY;
-      if (tr.maxZ > maxZ) maxZ = tr.maxZ;
-      if (tr.cx < cMinX) cMinX = tr.cx;
-      if (tr.cy < cMinY) cMinY = tr.cy;
-      if (tr.cz < cMinZ) cMinZ = tr.cz;
-      if (tr.cx > cMaxX) cMaxX = tr.cx;
-      if (tr.cy > cMaxY) cMaxY = tr.cy;
-      if (tr.cz > cMaxZ) cMaxZ = tr.cz;
+      const o = order[i]! * 3;
+      const ax = tMin[o]!, ay = tMin[o + 1]!, az = tMin[o + 2]!;
+      const bx = tMax[o]!, by = tMax[o + 1]!, bz = tMax[o + 2]!;
+      const cx = tCen[o]!, cy = tCen[o + 1]!, cz = tCen[o + 2]!;
+      if (ax < minX) minX = ax;
+      if (ay < minY) minY = ay;
+      if (az < minZ) minZ = az;
+      if (bx > maxX) maxX = bx;
+      if (by > maxY) maxY = by;
+      if (bz > maxZ) maxZ = bz;
+      if (cx < cMinX) cMinX = cx;
+      if (cy < cMinY) cMinY = cy;
+      if (cz < cMinZ) cMinZ = cz;
+      if (cx > cMaxX) cMaxX = cx;
+      if (cy > cMaxY) cMaxY = cy;
+      if (cz > cMaxZ) cMaxZ = cz;
     }
 
-    const nodeIndex = nodes.length;
-    nodes.push({ minX, minY, minZ, maxX, maxY, maxZ, leftOrFirst: start, count });
+    const nodeIndex = pushNode();
+    const writeNode = (index: number, leftOrFirst: number, nodeCount: number) => {
+      const o = index * 8;
+      nodeData[o] = minX; nodeData[o + 1] = minY; nodeData[o + 2] = minZ; nodeData[o + 3] = leftOrFirst;
+      nodeData[o + 4] = maxX; nodeData[o + 5] = maxY; nodeData[o + 6] = maxZ; nodeData[o + 7] = nodeCount;
+    };
+    writeNode(nodeIndex, start, count);
 
     if (count <= maxLeafTriangles || depth >= 32) {
       return nodeIndex;
@@ -239,42 +275,37 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
       const extent = cMax - cMin;
       if (extent <= 1e-7) continue;
 
-      const binCount = new Int32Array(BINS);
-      const binMinX = new Float64Array(BINS).fill(Infinity);
-      const binMinY = new Float64Array(BINS).fill(Infinity);
-      const binMinZ = new Float64Array(BINS).fill(Infinity);
-      const binMaxX = new Float64Array(BINS).fill(-Infinity);
-      const binMaxY = new Float64Array(BINS).fill(-Infinity);
-      const binMaxZ = new Float64Array(BINS).fill(-Infinity);
+      binCount.fill(0);
+      binMin.fill(Infinity);
+      binMax.fill(-Infinity);
 
       const scale = BINS / extent;
       for (let i = start; i < start + count; i += 1) {
-        const tr = tris[order[i]!]!;
-        const c = axis === 0 ? tr.cx : axis === 1 ? tr.cy : tr.cz;
-        const b = Math.min(BINS - 1, Math.max(0, Math.floor((c - cMin) * scale)));
+        const o = order[i]! * 3;
+        const b = Math.min(BINS - 1, Math.max(0, Math.floor((tCen[o + axis]! - cMin) * scale)));
         binCount[b] = binCount[b]! + 1;
-        if (tr.minX < binMinX[b]!) binMinX[b] = tr.minX;
-        if (tr.minY < binMinY[b]!) binMinY[b] = tr.minY;
-        if (tr.minZ < binMinZ[b]!) binMinZ[b] = tr.minZ;
-        if (tr.maxX > binMaxX[b]!) binMaxX[b] = tr.maxX;
-        if (tr.maxY > binMaxY[b]!) binMaxY[b] = tr.maxY;
-        if (tr.maxZ > binMaxZ[b]!) binMaxZ[b] = tr.maxZ;
+        const bo = b * 3;
+        if (tMin[o]! < binMin[bo]!) binMin[bo] = tMin[o]!;
+        if (tMin[o + 1]! < binMin[bo + 1]!) binMin[bo + 1] = tMin[o + 1]!;
+        if (tMin[o + 2]! < binMin[bo + 2]!) binMin[bo + 2] = tMin[o + 2]!;
+        if (tMax[o]! > binMax[bo]!) binMax[bo] = tMax[o]!;
+        if (tMax[o + 1]! > binMax[bo + 1]!) binMax[bo + 1] = tMax[o + 1]!;
+        if (tMax[o + 2]! > binMax[bo + 2]!) binMax[bo + 2] = tMax[o + 2]!;
       }
 
-      const leftArea = new Float64Array(BINS - 1);
-      const leftCounts = new Int32Array(BINS - 1);
       let lMinX = Infinity, lMinY = Infinity, lMinZ = Infinity;
       let lMaxX = -Infinity, lMaxY = -Infinity, lMaxZ = -Infinity;
       let lCount = 0;
       for (let b = 0; b < BINS - 1; b += 1) {
         if (binCount[b]! > 0) {
+          const bo = b * 3;
           lCount += binCount[b]!;
-          lMinX = Math.min(lMinX, binMinX[b]!);
-          lMinY = Math.min(lMinY, binMinY[b]!);
-          lMinZ = Math.min(lMinZ, binMinZ[b]!);
-          lMaxX = Math.max(lMaxX, binMaxX[b]!);
-          lMaxY = Math.max(lMaxY, binMaxY[b]!);
-          lMaxZ = Math.max(lMaxZ, binMaxZ[b]!);
+          lMinX = Math.min(lMinX, binMin[bo]!);
+          lMinY = Math.min(lMinY, binMin[bo + 1]!);
+          lMinZ = Math.min(lMinZ, binMin[bo + 2]!);
+          lMaxX = Math.max(lMaxX, binMax[bo]!);
+          lMaxY = Math.max(lMaxY, binMax[bo + 1]!);
+          lMaxZ = Math.max(lMaxZ, binMax[bo + 2]!);
         }
         leftCounts[b] = lCount;
         leftArea[b] = lCount > 0 ? surfaceArea(lMinX, lMinY, lMinZ, lMaxX, lMaxY, lMaxZ) : 0;
@@ -285,13 +316,14 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
       let rCount = 0;
       for (let b = BINS - 1; b >= 1; b -= 1) {
         if (binCount[b]! > 0) {
+          const bo = b * 3;
           rCount += binCount[b]!;
-          rMinX = Math.min(rMinX, binMinX[b]!);
-          rMinY = Math.min(rMinY, binMinY[b]!);
-          rMinZ = Math.min(rMinZ, binMinZ[b]!);
-          rMaxX = Math.max(rMaxX, binMaxX[b]!);
-          rMaxY = Math.max(rMaxY, binMaxY[b]!);
-          rMaxZ = Math.max(rMaxZ, binMaxZ[b]!);
+          rMinX = Math.min(rMinX, binMin[bo]!);
+          rMinY = Math.min(rMinY, binMin[bo + 1]!);
+          rMinZ = Math.min(rMinZ, binMin[bo + 2]!);
+          rMaxX = Math.max(rMaxX, binMax[bo]!);
+          rMaxY = Math.max(rMaxY, binMax[bo + 1]!);
+          rMaxZ = Math.max(rMaxZ, binMax[bo + 2]!);
         }
         const lc = leftCounts[b - 1]!;
         if (lc === 0 || rCount === 0) continue;
@@ -313,9 +345,7 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     let left = start;
     let right = start + count - 1;
     while (left <= right) {
-      const tr = tris[order[left]!]!;
-      const c = bestAxis === 0 ? tr.cx : bestAxis === 1 ? tr.cy : tr.cz;
-      if (c < bestSplit) {
+      if (tCen[order[left]! * 3 + bestAxis]! < bestSplit) {
         left += 1;
       } else {
         const tmp = order[left]!;
@@ -330,58 +360,44 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     }
 
     // Allocate left and right children contiguously so `right = leftChild + 1`
-    const leftIdx = nodes.length;
-    const rightIdx = leftIdx + 1;
-    nodes.push({ minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0, leftOrFirst: 0, count: 0 });
-    nodes.push({ minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0, leftOrFirst: 0, count: 0 });
-    nodes[nodeIndex] = { minX, minY, minZ, maxX, maxY, maxZ, leftOrFirst: leftIdx, count: 0 };
-
-    const fillChild = (slot: number, childStart: number, childCount: number, childDepth: number): void => {
-      const built = buildSubtreeInto(slot, childStart, childCount, childDepth);
-      void built;
-    };
+    const leftIdx = pushNode();
+    const rightIdx = pushNode();
+    for (const slot of [leftIdx, rightIdx]) nodeData.fill(0, slot * 8, slot * 8 + 8);
+    writeNode(nodeIndex, leftIdx, 0);
 
     const buildSubtreeInto = (slot: number, s: number, cnt: number, d: number): void => {
       const builtIdx = buildNode(s, cnt, d);
-      // Copy built node into reserved sibling slot and compact if needed
-      nodes[slot] = nodes[builtIdx]!;
-      if (builtIdx === nodes.length - 1) {
-        nodes.pop();
-      }
+      // Copy the built node into the reserved sibling slot; drop it when it was the last record (a leaf).
+      nodeData.copyWithin(slot * 8, builtIdx * 8, builtIdx * 8 + 8);
+      if (builtIdx === nodeTotal - 1) nodeTotal -= 1;
     };
 
-    fillChild(leftIdx, start, leftCount, depth + 1);
-    fillChild(rightIdx, start + leftCount, count - leftCount, depth + 1);
+    buildSubtreeInto(leftIdx, start, leftCount, depth + 1);
+    buildSubtreeInto(rightIdx, start + leftCount, count - leftCount, depth + 1);
     return nodeIndex;
   };
 
   buildNode(0, triCount, 1);
 
-  const nodeBuffer = new Float32Array(nodes.length * 8);
-  for (let i = 0; i < nodes.length; i += 1) {
-    const n = nodes[i]!;
-    const o = i * 8;
-    nodeBuffer[o] = n.minX;
-    nodeBuffer[o + 1] = n.minY;
-    nodeBuffer[o + 2] = n.minZ;
-    nodeBuffer[o + 3] = n.leftOrFirst;
-    nodeBuffer[o + 4] = n.maxX;
-    nodeBuffer[o + 5] = n.maxY;
-    nodeBuffer[o + 6] = n.maxZ;
-    nodeBuffer[o + 7] = n.count;
-  }
+  const nodeBuffer = new Float32Array(nodeTotal * 8);
+  for (let i = 0; i < nodeTotal * 8; i += 1) nodeBuffer[i] = nodeData[i]!;
+  // Exact integer links (float32 node words are exact only below 2^24).
+  const nodeLinks = new Uint32Array(nodeTotal * 2);
+  for (let i = 0; i < nodeTotal; i += 1) { nodeLinks[i * 2] = nodeData[i * 8 + 3]!; nodeLinks[i * 2 + 1] = nodeData[i * 8 + 7]!; }
 
   const triangleBuffer = new Float32Array(triCount * 16);
   const triIndices = new Uint32Array(triCount);
   for (let i = 0; i < triCount; i += 1) {
-    const tr = tris[order[i]!]!;
-    triIndices[i] = tr.srcIdx;
-    const e1x = tr.v1x - tr.v0x;
-    const e1y = tr.v1y - tr.v0y;
-    const e1z = tr.v1z - tr.v0z;
-    const e2x = tr.v2x - tr.v0x;
-    const e2y = tr.v2y - tr.v0y;
-    const e2z = tr.v2z - tr.v0z;
+    const src = order[i]!;
+    triIndices[i] = src;
+    const v = src * 9;
+    const v0x = tVerts[v]!, v0y = tVerts[v + 1]!, v0z = tVerts[v + 2]!;
+    const e1x = tVerts[v + 3]! - v0x;
+    const e1y = tVerts[v + 4]! - v0y;
+    const e1z = tVerts[v + 5]! - v0z;
+    const e2x = tVerts[v + 6]! - v0x;
+    const e2y = tVerts[v + 7]! - v0y;
+    const e2z = tVerts[v + 8]! - v0z;
     let nx = e1y * e2z - e1z * e2y;
     let ny = e1z * e2x - e1x * e2z;
     let nz = e1x * e2y - e1y * e2x;
@@ -389,9 +405,9 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     nx /= nLen; ny /= nLen; nz /= nLen;
 
     const o = i * 16;
-    triangleBuffer[o] = tr.v0x;
-    triangleBuffer[o + 1] = tr.v0y;
-    triangleBuffer[o + 2] = tr.v0z;
+    triangleBuffer[o] = v0x;
+    triangleBuffer[o + 1] = v0y;
+    triangleBuffer[o + 2] = v0z;
     triangleBuffer[o + 3] = 0;
     triangleBuffer[o + 4] = e1x;
     triangleBuffer[o + 5] = e1y;
@@ -404,18 +420,10 @@ export function buildPathTraceBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles 
     triangleBuffer[o + 12] = nx;
     triangleBuffer[o + 13] = ny;
     triangleBuffer[o + 14] = nz;
-    triangleBuffer[o + 15] = tr.matId;
+    triangleBuffer[o + 15] = materialIds ? (materialIds[src] ?? 0) : 0;
   }
 
-  return Object.freeze({
-    nodeCount: nodes.length,
-    triangleCount: triCount,
-    maxDepth,
-    nodes: Object.freeze(nodes),
-    nodeBuffer,
-    triangleBuffer,
-    triIndices
-  });
+  return { nodeCount: nodeTotal, triangleCount: triCount, maxDepth, nodeBuffer, nodeLinks, triangleBuffer, triIndices };
 }
 
 function slabHit(

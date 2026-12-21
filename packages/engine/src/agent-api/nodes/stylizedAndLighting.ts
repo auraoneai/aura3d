@@ -378,7 +378,7 @@ export function effectsAmbientOcclusion(
 
 export interface AuraGlobalIlluminationOptions {
   readonly name?: string;
-  /** `"ddgi"` (WebGPU primary), `"ssgi"` (universal fallback), or `"auto"` (DDGI on WebGPU, SSGI fallback). */
+  /** `"ddgi"` (ray-traced probes, WebGL2 and WebGPU), `"ssgi"` (screen-space post pass) or `"auto"` (DDGI, SSGI fallback). */
   readonly model?: GlobalIlluminationModel;
   /** Indirect diffuse bounces in [1, 4] (default 2). */
   readonly bounces?: number;
@@ -386,8 +386,14 @@ export interface AuraGlobalIlluminationOptions {
   readonly intensity?: number;
   /** Optional DDGI 3D probe grid configuration. */
   readonly probeGrid?: Pick<DDGIVolumeOptions, "probeCount" | "origin" | "spacing" | "irradianceOctSize" | "visibilityOctSize" | "hysteresis" | "normalBias" | "viewBias">;
-  /** Per-frame probe update budget in milliseconds (default 0.4). */
+  /**
+   * Per-frame probe update budget in milliseconds (default 0.4; halved on the low quality tier). On WebGPU it sets the
+   * compute ray budget (400,000 probe rays per ms, at least 65,536 rays: every probe of a typical grid each frame); on
+   * WebGL2 it is the CPU tracer's wall time per frame.
+   */
   readonly maxUpdateMs?: number;
+  /** DDGI rays traced per probe update in [16, 256] (default 64; 32 on low, 128 on ultra). */
+  readonly raysPerProbe?: number;
   /** Optional SSGI screen-space raymarch parameters. */
   readonly ssgi?: Omit<SSGIOptions, "bounces" | "intensity">;
   readonly order?: AuraPostPassOrder;
@@ -436,8 +442,34 @@ export class AuraGlobalIlluminationBuilder extends AuraNodeBuilder<AuraEffectNod
 }
 
 /**
- * One-line real-time Diffuse Global Illumination builder:
- * WebGPU-primary `DDGIVolume` (`pmndrs/gi`, MIT) + universal `SSGI` fallback (`0beqz/realism-effects`, MIT).
+ * Real-time diffuse global illumination (coloured bounce light).
+ *
+ * - `model: "ddgi"`: a grid of irradiance probes (`probeGrid`: count, origin, spacing; octahedral irradiance and
+ *   Chebyshev visibility tiles). Each frame the renderer ray-traces probes against a BVH of all of the scene's
+ *   opaque triangles and instances (no triangle cap; large scenes build their BVH in a worker), lighting every ray
+ *   hit with its material colour (base colour times base-colour texture; alpha-tested texels let rays through), the
+ *   scene's directional, point, spot and rect lights (shadowed) and the probes' own previous irradiance, so bounces
+ *   accumulate (temporal `hysteresis`). On WebGPU the tracing and probe blending run as compute kernels and the
+ *   probe atlas never leaves the GPU; on WebGL2 (and on WebGPU after device loss, reported as `GI_GPU_TRACER_LOST`)
+ *   the CPU tracer updates probes round robin within `maxUpdateMs`. `app.diagnostics().renderer.runtime.sceneLighting`
+ *   reports the backend and the per-update convergence (`ddgi.relativeChange`).
+ *   Lit physical materials sample the probes in their forward lighting on WebGL2 and WebGPU alike, with
+ *   visibility weighting against light leaks. Probes inside geometry switch themselves off. A renderer without the
+ *   generated forward program serves the node with SSGI and reports `GI_DDGI_UNAVAILABLE` in the app warnings.
+ * - `model: "ssgi"`: the screen-space GI post pass (only what is on screen bounces).
+ * - `model: "auto"` (default): DDGI, with the same SSGI fallback.
+ *
+ * Cover the lit area with the probe grid (`origin` is the minimum-corner probe, `spacing` the distance between
+ * probes); surfaces up to one spacing outside the grid fade out. `bounces` scales the SSGI fallback only;
+ * DDGI's bounce count follows from its recurrence. The low quality tier traces 32 rays per probe at half the budget.
+ *
+ * @example
+ * import { effects, scene } from "@aura3d/engine";
+ *
+ * const room = scene().add(effects.globalIllumination({
+ *   model: "ddgi",
+ *   probeGrid: { probeCount: [6, 4, 6], origin: [-2.5, 0.25, -2.5], spacing: [1, 0.9, 1] }
+ * }));
  */
 export function effectsGlobalIllumination(
   options: AuraGlobalIlluminationOptions = {}
@@ -484,9 +516,11 @@ export function effectsGlobalIllumination(
   ]);
   const postAuthored = Object.keys(options).filter((k) => GI_BRIDGE_KEYS.has(k));
 
+  // "ssgi" stays the screen-space post pass. "ddgi" and "auto" are ray-traced probe GI in the forward lighting on
+  // WebGL2 and WebGPU; "auto" (and "ddgi" on a renderer without the generated forward program) falls back to SSGI.
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: model === "ssgi" ? "indirect-light" : "global-illumination",
     name: options.name ?? `diffuse global illumination (${model})`,
     mode: "screen",
     intensity,
@@ -498,7 +532,9 @@ export function effectsGlobalIllumination(
         model,
         bounces,
         probeGrid,
-        maxUpdateMs
+        maxUpdateMs,
+        intensity,
+        ...(options.raysPerProbe !== undefined ? { raysPerProbe: options.raysPerProbe } : {})
       }
     }
   } as unknown as AuraEffectNode;

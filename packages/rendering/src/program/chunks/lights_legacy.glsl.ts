@@ -97,7 +97,7 @@ int a3dClusterIndex(vec2 fragCoord) {
   );
   int clusterPlane = max(1, int(u_clusterGridSize.x * u_clusterGridSize.y));
   int clusterSlices = max(1, textureSize(u_clusterLightIndices, 0).y / clusterPlane);
-  int clusterSlice = clamp(int(gl_FragCoord.z * float(clusterSlices)), 0, clusterSlices - 1);
+  int clusterSlice = clamp(int(clamp(-log2(max(1.0 - gl_FragCoord.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * float(clusterSlices)), 0, clusterSlices - 1);
   return clusterSlice * clusterPlane + clusterTile.y * int(u_clusterGridSize.x) + clusterTile.x;
 }
 vec3 a3dClusteredLightRadiance(int lightIndex, vec3 worldPos, out vec3 L) {

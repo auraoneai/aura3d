@@ -252,7 +252,9 @@ describe("generate-resolution-maps", () => {
     expect(aliases.indexOf('"@aura3d/assets/importers"')).toBeLessThan(aliases.indexOf('"@aura3d/assets"'));
   });
 
-  it("loads opt-in source entrypoints without creating browser resources", async () => {
+  // Cold-transforms five full source entrypoint graphs: 18-22 s measured alone (all of it Vite transform time), more
+  // under parallel load, so the 5 s default timeout fails deterministically rather than flakily.
+  it("loads opt-in source entrypoints without creating browser resources", { timeout: 120_000 }, async () => {
     const [importers, exporters, worker, graph, lighting] = await Promise.all([
       import("@aura3d/assets/importers"),
       import("@aura3d/assets/exporters"),

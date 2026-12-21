@@ -71,6 +71,7 @@ import {
   resolveAppRenderPath
 } from "./app/renderPath.js";
 import { visualDefaultsNeedPost } from "./visualDefaultOptions.js";
+import { globalIlluminationSsgiFallback } from "./compiler/sceneLighting.js";
 
 // These stores only use canvas identity. DOM diagnostics overlays are mounted
 // elsewhere and do not exist for an OffscreenCanvas.
@@ -1997,7 +1998,10 @@ export function createRootPostPipeline(
   const volumetricNode = effect("god-rays") ?? effect("volumetric-fog");
   const dofNode = effect("depth-of-field");
   const mbNode = effect("motion-blur");
-  const indirect = effect("indirect-light");
+  // `effects.globalIllumination({ model: "ddgi" | "auto" })` is shaded by ray-traced probes in the forward pass;
+  // only a mount whose renderer cannot sample them (marked by the scene-lighting driver) serves it with SSGI here.
+  const giFallback = canvas !== undefined && globalIlluminationSsgiFallback(canvas) ? effect("global-illumination") : undefined;
+  const indirect = effect("indirect-light") ?? (giFallback ? { ...giFallback, effect: "indirect-light", mode: "screen" } as AuraEffectNode : undefined);
   const ssrNode = effect("screen-space-reflections");
 
   // §6.9/§8.4 (Phase 3): ambient-occlusion and contact-occlusion both target
