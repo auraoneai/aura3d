@@ -25,7 +25,7 @@ export const FOLEY_MAX_EVENTS_PER_WINDOW = Math.floor(FOLEY_DENSITY_WINDOW_SEC /
 
 export const DEFAULT_FOLEY_MAP: Readonly<Record<FoleyTrigger, { readonly sfx: FoleySfxId; readonly gain: number }>> = {
   "shot-cut": { sfx: "whoosh", gain: 0.3 },
-  chapter: { sfx: "riser", gain: 0.3 },
+  chapter: { sfx: "swell_reverse", gain: 0.24 },
   "overlay:title": { sfx: "swell_reverse", gain: 0.28 },
   "overlay:metric": { sfx: "pop", gain: 0.4 },
   "overlay:counter": { sfx: "data_tick", gain: 0.22 },

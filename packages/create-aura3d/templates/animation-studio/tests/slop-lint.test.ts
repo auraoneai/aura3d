@@ -59,6 +59,12 @@ describe("slop lint — baseline", () => {
   });
 });
 
+const makeDocForCounter = (text: string) => (to: number) => ({
+  id: "c", duration: 4, shots: [], blocking: [], set: {}, assets: { characters: [] },
+  dialogue: { language: "en", lines: [{ lineId: "l", speakerId: "n", text, startTime: 0, endTime: 4 }] },
+  editorial: { composition: "ShortsVertical", fps: 30, aspectRatios: ["9:16"], overlays: [{ id: "o", kind: "counter", startSec: 0, endSec: 3, headline: `${to} million years`, metricValue: `${to} million years`, data: { type: "counter", from: 0, to, suffix: " million years", decimals: 1 } }] }
+});
+
 describe("floor: invented statistics", () => {
   it("normalizes separators, %, $ and k/m suffixes", () => {
     const corpus = extractNormalizedNumbers("Rent rose 12% to $1200 while 3.4 million people moved and 15k left.", { words: true });
@@ -71,6 +77,13 @@ describe("floor: invented statistics", () => {
     expect(ok("15,000")).toBe(true);
     expect(ok("$1,250")).toBe(false);
     expect(ok("47%")).toBe(false);
+  });
+
+  it("accepts a counter whose scale word is followed by a unit", () => {
+    const base = makeDocForCounter("Light travels 2.5 million years to reach us.");
+    const run = (to: number) => runSlopLint({ doc: base(to) } as never).findings.filter((f) => f.rule === "invented-statistic");
+    expect(run(2.5)).toEqual([]);
+    expect(run(3.5).length).toBeGreaterThan(0);
   });
 
   it("reads spelled-out narration numbers, including compounds and decimals", () => {

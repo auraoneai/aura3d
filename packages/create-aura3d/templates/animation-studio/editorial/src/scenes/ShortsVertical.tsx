@@ -53,7 +53,10 @@ export const ShortsVertical: React.FC<EditorialCompositionProps> = ({
     (card) => card.kind === "title" && card.startSec <= 0.5
   );
   const hookHeadline =
-    hookText ?? titleOverlay?.headline ?? title ?? "";
+    hookText ??
+    titleOverlay?.headline ??
+    // Another card already opens the film: a second title on top of it would collide.
+    (editorial?.overlays?.some((card) => card.startSec < 2) ? "" : (title ?? ""));
   const hookSubtext = titleOverlay?.subtext ?? subtitle;
 
   // Hook card timing: spring in 0..0.35s, hold 0.35..1.9s, smooth ease-out fade & slight upward lift 1.9..2.35s

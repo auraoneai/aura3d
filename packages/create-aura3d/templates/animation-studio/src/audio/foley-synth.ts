@@ -533,16 +533,15 @@ export function synthSfx(id: FoleySfxId, { seed, pan = 0, sampleRate = FOLEY_SAM
       break;
     }
     case "swell_reverse": {
-      // A decaying noise + tone "cymbal" rendered forward, then time-reversed (original recipe).
+      // Decaying noise rendered forward, then time-reversed. No pitched partials: a tone that swells
+      // and stops dead under narration reads as a cartoon effect.
       const forward = noiseBuffer(n, normal);
-      bandLimit(forward, 300, Math.min(5000, sr * 0.45), sr, 1);
+      bandLimit(forward, 180, Math.min(1500, sr * 0.45), sr, 1); // air, not hiss
       for (let i = 0; i < n; i += 1) {
         const t = i / sr;
         const decay = Math.exp(-t * 5.5);
-        const tone =
-          Math.sin(TWO_PI * 220 * t) * 0.3 + Math.sin(TWO_PI * 330 * t) * 0.2 + Math.sin(TWO_PI * 440 * t) * 0.12;
         const attack = 1 - Math.exp(-t * 400);
-        forward[i] = (forward[i]! * 0.8 + tone) * decay * attack;
+        forward[i] = forward[i]! * decay * attack;
       }
       for (let i = 0; i < n; i += 1) mono[i] = forward[n - 1 - i]!;
       // Fast 8 ms release so the swell stops dead at the trigger point.

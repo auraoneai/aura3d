@@ -8,6 +8,7 @@ import {
   activeTransitionAt,
   flashOpacity,
   isShotTransitionStyle,
+  signatureTransitionShots,
   transitionCutFrames,
   transitionFrames,
   type ActiveTransition,
@@ -182,6 +183,17 @@ function TransitionOverlay({
  * Only the 7 new transition ids render anything; legacy ids (onetake-carry/cut/cross-dissolve)
  * and an unset style return children untouched.
  */
+/** Wipes use the darker theme colour: on a dark theme the text colour would flash white. */
+export function darker(a: string, b: string): string {
+  const lum = (hex: string): number => {
+    const m = /^#?([0-9a-f]{6})/i.exec(hex);
+    if (!m) return 1;
+    const n = parseInt(m[1]!, 16);
+    return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+  };
+  return lum(a) <= lum(b) ? a : b;
+}
+
 export const ShotTransition: React.FC<ShotTransitionProps> = ({
   style,
   shots,
@@ -195,7 +207,7 @@ export const ShotTransition: React.FC<ShotTransitionProps> = ({
   if (!isShotTransitionStyle(style) || !shots || shots.length < 2) return <>{children}</>;
 
   const frames = transitionFrames(fps);
-  const cuts = transitionCutFrames(shots, fps, style, durationInFrames);
+  const cuts = transitionCutFrames(signatureTransitionShots(shots), fps, style, durationInFrames);
   const active = activeTransitionAt(frame, cuts, frames);
 
   let plateTransform: string | undefined;
@@ -249,7 +261,7 @@ export const EditorialPlateFx: React.FC<EditorialPlateFxProps> = ({ editorial, s
         shots={shots}
         accentColor={accentColor}
         paperColor={editorial?.palette ? colors?.bg : undefined}
-        inkColor={editorial?.palette ? colors?.fg : undefined}
+        inkColor={editorial?.palette && colors ? darker(colors.bg, colors.fg) : undefined}
       >
         {node}
       </ShotTransition>

@@ -212,6 +212,10 @@ export function runControlTake(opts: RunControlTakeOptions): number {
     console.error(`render --control: ${err instanceof Error ? err.message : String(err)}`);
     return 1;
   }
+  if (plan.changes.length === 0) {
+    console.error(`render --control: recipe ${recipe.id} removes nothing this episode shows, so both takes would be identical. ${plan.notes.join("; ")}`);
+    return 1;
+  }
   const controlDocPath = resolve(TEMPLATE_DIR, CONTROL_DOC_PATH);
   const controlDir = opts.controlDir ?? resolve(TEMPLATE_DIR, CONTROL_OUT_DIR);
   mkdirSync(dirname(controlDocPath), { recursive: true });

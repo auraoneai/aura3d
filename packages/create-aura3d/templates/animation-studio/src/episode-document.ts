@@ -431,6 +431,8 @@ export interface DialogueLine {
   readonly audioFile?: string;
   /** Word-level timestamps from ElevenLabs /with-timestamps or Cartesia Sonic. */
   readonly words?: readonly WordTimestamp[];
+  /** Storyboard map: the shots this sentence plays over, in order, and how many words each covers. */
+  readonly beats?: readonly { readonly shotId: string; readonly words: number }[];
 }
 
 export interface DialogueTrack {
@@ -728,7 +730,7 @@ export type OverlayDataPayload =
   | { readonly type: "series"; readonly labels: readonly string[]; readonly values: readonly number[]; readonly unit?: string; readonly highlightIndex?: number }
   | { readonly type: "multi-series"; readonly labels: readonly string[]; readonly series: readonly { readonly name: string; readonly values: readonly number[]; readonly color?: string }[] }
   | { readonly type: "segments"; readonly segments: readonly { readonly label: string; readonly value: number; readonly color?: string }[] }
-  | { readonly type: "counter"; readonly from: number; readonly to: number; readonly prefix?: string; readonly suffix?: string; readonly decimals?: number }
+  | { readonly type: "counter"; readonly from: number; readonly to: number; readonly prefix?: string; readonly suffix?: string; readonly decimals?: number; /** Episode time the count lands (set when the narration says the figure). */ readonly landSec?: number }
   | { readonly type: "geo"; readonly points: readonly { readonly id: string; readonly label?: string; readonly lon: number; readonly lat: number }[]; readonly routes?: readonly { readonly from: string; readonly to: string }[]; readonly focus?: { readonly lon: number; readonly lat: number; readonly zoom: number } }
   | { readonly type: "graph"; readonly nodes: readonly { readonly id: string; readonly label: string }[]; readonly edges: readonly { readonly from: string; readonly to: string; readonly label?: string }[] }
   | { readonly type: "layers"; readonly layers: readonly { readonly label: string; readonly color?: string }[] }

@@ -222,7 +222,10 @@ describe("storyboard", () => {
     const r = await runStoryboard({ scriptText: FIXTURE, doc: emptyDocument, format: "long-form", llm: true, foley: false, prism: { apiKey: "test", fetchImpl } });
     expect(r.llm.used).toBe(true);
     expect(r.beats.every((b) => b.classifiedBy === "llm")).toBe(true);
-    expect(r.beats.slice(0, -1).every((b) => b.overlayKind === "sketch-circle")).toBe(true);
+    // The model's pick is used, but never three times running.
+    const kinds = r.beats.map((b) => b.overlayKind);
+    expect(kinds.slice(0, 2)).toEqual(["sketch-circle", "sketch-circle"]);
+    expect(kinds.some((k, i) => i >= 2 && k === kinds[i - 1] && k === kinds[i - 2])).toBe(false);
   });
 
   it("rejects malformed LLM output", () => {
@@ -331,9 +334,11 @@ describe("pacing lint", () => {
 
   it("RL011 caption length per aspect", () => {
     const d = cleanDoc();
-    const text = "This caption line is deliberately written to be far too long to fit in two rows at forty-two characters each.";
-    expect(codes({ ...d, dialogue: { language: "en", lines: [{ lineId: "l", speakerId: "n", text, startTime: 0.1, endTime: 4 }] } })).toContain("RL011");
-    const vertical = { ...d, editorial: { ...d.editorial!, aspectRatios: ["9:16"] as const }, dialogue: { language: "en", lines: [{ lineId: "l", speakerId: "n", text: "Fits in two rows at forty two but not twenty eight wide.", startTime: 0.1, endTime: 4 }] } };
+    const withText = (text: string) => codes({ ...d, dialogue: { language: "en", lines: [{ lineId: "l", speakerId: "n", text, startTime: 0.1, endTime: 4 }] } });
+    // A long sentence is fine (captions page by word); a row that cannot wrap is not.
+    expect(withText("This caption line is deliberately written to be far too long to fit in two rows at forty-two characters each.")).not.toContain("RL011");
+    expect(withText("x".repeat(43))).toContain("RL011");
+    const vertical = { ...d, editorial: { ...d.editorial!, aspectRatios: ["9:16"] as const }, dialogue: { language: "en", lines: [{ lineId: "l", speakerId: "n", text: "y".repeat(29), startTime: 0.1, endTime: 4 }] } };
     expect(codes(vertical as EpisodeDocument)).toContain("RL011");
     expect(wrapCaption("a b c", 3)).toEqual(["a b", "c"]);
   });

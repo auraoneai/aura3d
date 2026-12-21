@@ -173,15 +173,15 @@ describe("autoPlaceFoley", () => {
     expect(cuts.map((e) => e.t)).toEqual([8, 18]);
   });
 
-  it("skips the first shot, lands risers on chapter boundaries", () => {
+  it("skips the first shot, lands swells on chapter boundaries", () => {
     const events = autoPlaceFoley(doc, DEFAULT_FOLEY_MAP);
     const first = [...doc.shots].sort((a, b) => a.startTime - b.startTime)[0]!;
     expect(events.some((e) => e.sfx === "whoosh" && Math.abs(e.t - first.startTime) < 1e-6)).toBe(false);
     const chapterStarts = doc.shots.filter((s) => s.chapterTitle && s.startTime > 1).map((s) => s.startTime);
-    const risers = events.filter((e) => e.sfx === "riser");
+    const risers = events.filter((e) => e.sfx === "swell_reverse");
     expect(risers.length).toBeGreaterThan(0);
     for (const r of risers) {
-      expect(chapterStarts.some((c) => Math.abs(r.t + SFX_DURATION_SEC.riser - c) < 0.002)).toBe(true);
+      expect(chapterStarts.some((c) => Math.abs(r.t + SFX_DURATION_SEC.swell_reverse - c) < 0.002)).toBe(true);
     }
   });
 

@@ -121,7 +121,9 @@ const PLACE_PATTERNS: readonly { place: Place; re: RegExp }[] = PLACES.flatMap((
 ).sort((a, b) => b.place.name.length - a.place.name.length);
 
 /** Places named in `text`, in order of first appearance, de-duplicated. */
-export function findPlaces(text: string): Place[] {
+export function findPlaces(source: string): Place[] {
+  // "North America" is a continent, not the United States. Blank it, keeping indices.
+  const text = source.replace(/\b(?:North|South|Latin|Central)\s+America\b/gi, (m) => "_".repeat(m.length));
   const hits: { place: Place; index: number }[] = [];
   const consumed: [number, number][] = [];
   for (const { place, re } of PLACE_PATTERNS) {
@@ -233,15 +235,32 @@ export function classifyBeat(text: string): ConceptKind {
 const LEAD_FILLER = new Set(["there", "is", "are", "was", "were", "in", "by", "so", "that", "then", "and", "but", "or", "the", "a", "an", "it", "its", "this", "of", "to", "on", "at", "for", "with", "as", "from", "which", "while", "also", "just"]);
 const TRAIL_FILLER = new Set(["the", "a", "an", "of", "to", "in", "on", "for", "with", "and", "or", "but", "is", "are", "was", "were", "has", "had", "have", "some", "more", "than", "can", "could", "will", "would", "that", "this", "by", "at", "as", "from", "it", "its", "be", "most", "very", "so", "into", "between", "how", "which"]);
 
-/** Short on-screen headline (≤ `maxWords` words) taken from the beat's key clause. */
+/** Words that open a new phrase: a safe place to end a headline or cut a sentence before. */
+export const PHRASE_STARTERS: ReadonlySet<string> = new Set(["and", "but", "or", "so", "because", "before", "after", "while", "when", "where", "which", "that", "who", "if", "than", "to", "for", "with", "from", "into", "across", "between", "over", "under", "at", "in", "on", "by", "as", "is", "are", "was", "were", "can", "cannot", "could", "will", "would", "has", "have", "had"]);
+
+/**
+ * Short on-screen headline from the beat's key clause. A clause up to two words over `maxWords`
+ * is kept whole; a longer one ends before a new phrase, so it never stops mid-thought.
+ */
 export function headlineFor(text: string, maxWords = 5): string {
   const clause = (text.split(/(?<!\d),(?!\d)|[;:—–]|\s-\s/)[0] ?? text).replace(/["“”]/g, "").trim();
   const words = clause.split(/\s+/).filter(Boolean);
   // Drop leading filler so the headline starts on a content word, and trailing filler so it
   // does not end mid-phrase ("… some of the").
   while (words.length > 1 && LEAD_FILLER.has(words[0]!.toLowerCase())) words.shift();
-  const kept = words.slice(0, maxWords);
-  while (kept.length > 1 && TRAIL_FILLER.has(kept[kept.length - 1]!.toLowerCase().replace(/[.!?,]+$/, ""))) kept.pop();
+  const limit = maxWords >= 5 ? maxWords + 2 : maxWords;
+  let end = words.length;
+  if (words.length > limit) {
+    end = maxWords;
+    for (let k = limit; k >= 2; k -= 1) {
+      if (PHRASE_STARTERS.has(words[k]!.toLowerCase())) {
+        end = k;
+        break;
+      }
+    }
+  }
+  const kept = words.slice(0, end);
+  while (end < words.length && kept.length > 1 && TRAIL_FILLER.has(kept[kept.length - 1]!.toLowerCase().replace(/[.!?,]+$/, ""))) kept.pop();
   const picked = kept.join(" ").replace(/[.!?,]+$/, "");
   return picked.length > 0 ? picked.charAt(0).toUpperCase() + picked.slice(1) : "Key point";
 }
@@ -288,12 +307,15 @@ function listItems(text: string): string[] {
 }
 
 function causeChain(text: string): string[] {
-  return text
+  // "Y because X" / "Y due to X" state the effect first; the arrow must run cause to effect.
+  const effectFirst = /\b(?:because|due to)\b/i.test(text) && !/^\s*(?:because|due to)\b/i.test(text);
+  const steps = text
     .replace(/[.!?]+$/, "")
     .split(/\b(?:because|leads? to|led to|results? in|resulted in|causes?|caused|therefore|so that|which means|triggers?|due to|as a result|so|which|then)\b/i)
     .map((s) => headlineFor(s, 4))
     .filter((s) => s !== "Key point")
     .slice(0, 5);
+  return effectFirst ? steps.reverse() : steps;
 }
 
 /** The data `kind` accepts, or undefined if the beat has nothing that satisfies it. */
@@ -331,6 +353,11 @@ export function extractOverlayData(kind: DirectorOverlayKind, text: string): Ove
       // With a dated series ("in 1990 … 40,000; by 2020 … 100,000") the latest value is the headline.
       const n = (years.length >= 2 ? values.at(-1) : values[0]) ?? years[0];
       if (n) payload = counterPayload(n);
+      // A dated series counts from its first figure (40,000 to 100,000), not from zero.
+      const first = values[0];
+      if (payload?.type === "counter" && first && n && years.length >= 2 && values.length >= 2 && n.value !== 0) {
+        payload = { ...payload, from: +((first.value / n.value) * payload.to).toFixed(2) };
+      }
       break;
     }
     case "compare-split":

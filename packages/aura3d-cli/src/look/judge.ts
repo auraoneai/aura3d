@@ -27,6 +27,7 @@ import {
   type AgentLookCategory,
   type LookJudgement
 } from "./rubric.js";
+import { runLookJudgeCompare } from "./judge-compare.js";
 import type { AuraCliCommand } from "../contracts/commands.js";
 import { monorepoOnlyMessage, unmetMonorepoRule } from "../monorepo-only.js";
 
@@ -285,6 +286,10 @@ export async function runLookJudge(argv: readonly string[], io: JudgeIo, deps: L
   const judge = flags.get("judge") ?? "self";
   const asJson = switches.has("json");
 
+  const compare = flags.get("compare");
+  if (compare && (judge === "self" || judge === "prism")) {
+    return runLookJudgeCompare({ compare, prism: judge === "prism", json: asJson, ...(flags.get("out") ? { out: flags.get("out")! } : {}) }, io);
+  }
   if (judge === "prism" && !flags.has("validate")) return runPrismLookJudge(flags, asJson, io, deps);
   if (judge !== "self" && judge !== "prism") {
     io.stderr(`unknown judge "${judge}" (self or prism)`);
@@ -352,7 +357,7 @@ export const lookJudgeCommand: AuraCliCommand = {
   name: "look judge",
   owner: "prd13",
   summary: "Validate a LookJudgement, print scores, weakest category and next-change hint",
-  usage: "aura3d look judge --validate <look-judgement.json> [--json] | aura3d look judge --judge prism --shots <a.jpg,b.jpg,...|dir> [--round 1] [--genre <genre>] [--item <id>] [--subject <text>] [--references <id,...>] [--out look-judgement.json] [--json]",
+  usage: "aura3d look judge --validate <look-judgement.json> [--json] | aura3d look judge --judge prism --shots <a.jpg,b.jpg,...|dir> [--round 1] [--genre <genre>] [--item <id>] [--subject <text>] [--references <id,...>] [--out look-judgement.json] [--json] | aura3d look judge --compare <compare.json> [--judge prism] [--out <json>] [--json]",
   run: (argv, io) => runLookJudge(argv, io)
 };
 
