@@ -12,6 +12,7 @@ import type { RenderItem } from "../../../packages/rendering/src/ForwardPass";
 import { createProductionParitySurfaces, liveReflectionFrame, liveReflectionOptions } from "../../../packages/engine/src/agent-api/compiler/paritySurfaces";
 import { isAuraReflectionSurfaceNode, type AuraReflectionSurfaceNode } from "../../../packages/engine/src/agent-api/nodes/surfaces";
 import { camera, primitives, scene, surfaces } from "../../../packages/engine/src";
+import { bindRuntimeQualityDevice } from "../../../packages/rendering/src/quality/RuntimeQualityGovernor";
 
 const behind: RenderItem = {
   geometry: Geometry.litCube(1),
@@ -92,4 +93,36 @@ describe("surfaces.reflection", () => {
       renderer.dispose();
     }
   });
+
+  for (const kind of ["mirror", "glass"] as const) {
+    it(`scales surfaces.${kind} captures on a low tier, reuses them between due frames and warns once`, async () => {
+      const renderer = await Renderer.create({ backend: "mock", width: 32, height: 32 });
+      bindRuntimeQualityDevice(renderer.device, { rung: 2, postTier: "low" });
+      const warnings: string[] = [];
+      const parity = createProductionParitySurfaces(renderer, (message) => warnings.push(message));
+      try {
+        const node = kind === "mirror"
+          ? surfaces.mirror({ name: "pane", position: [0, 0, 0], resolution: 512 })
+          : surfaces.glass({ name: "pane", position: [0, 1, 0], resolution: 512, roughness: 0 });
+        const snapshot = scene().camera(camera.perspective({ position: [0, 2, 6], target: [0, 0.5, 0], fov: 45 })).add(node).toJSON();
+        const targets = vi.spyOn(renderer.device, "createRenderTarget");
+        const render = vi.spyOn(renderer, "render");
+        const frame = (t: number) => [...parity.prepare({ collectRenderItems: () => [behind], cameraPolicy: "require" }, snapshot as never, undefined, t, 1).collectRenderItems!()] as RenderItem[];
+        const first = frame(0);
+        expect(targets.mock.calls.some(([descriptor]) => descriptor.width === 128)).toBe(true);
+        expect(targets.mock.calls.some(([descriptor]) => descriptor.width === 512)).toBe(false);
+        expect(render).toHaveBeenCalledTimes(1);
+        const second = frame(1 / 60);
+        expect(render).toHaveBeenCalledTimes(1);
+        const pane = (items: RenderItem[]) => items.find((item) => item.label?.startsWith("pane"))!;
+        expect(pane(second).label).toBe(pane(first).label);
+        frame(2 / 60);
+        expect(render).toHaveBeenCalledTimes(2);
+        expect(warnings).toEqual([expect.stringMatching(new RegExp(`^REFLECTION_QUALITY_REDUCED: ${kind} "pane": quality tier "low" captures at 128 px \\(authored 512\\) every 2 frames`))]);
+      } finally {
+        parity.dispose();
+        renderer.dispose();
+      }
+    });
+  }
 });

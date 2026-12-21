@@ -3,7 +3,8 @@
  "notes": [
   "Both backends forced with allowFallback:false; diag.backend must equal the case backend.",
   "Frame-time budget per case: frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720.",
-  "WebGL2 and WebGPU shots of the same case must match in layout; mean abs diff between backends in the surface region < 12/255."
+  "WebGL2 and WebGPU shots of the same case must match in layout; mean abs diff between backends in the surface region < 12/255.",
+  "Cases listed in cases/reflection.ts reflectionAppOptions must merge those options into createAuraApp (renderer.quality: 'low' for the *-low-tier cases)."
  ],
  "cases": [
   {
@@ -347,6 +348,172 @@
     "backend": "webgpu"
    },
    "animation": "sphere and reflection centroids both move > 20 px between shots"
+  },
+  {
+   "name": "reflection-planar-shadow-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-shadow-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-shadow&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "a white wall stands on the mirror with a dark post in front of it; the post casts a dark shadow band on the wall (wall luma inside the shadow < 0.6 x the lit wall luma)",
+    "SHADOW IN THE MIRROR: the wall's mirror image below the floor line shows the same dark shadow band at the mirrored position (mirrored-shadow luma < 0.65 x the mirrored lit-wall luma); a reflection with a uniformly lit wall FAILS",
+    "the slab on the right casts a shadow on the floor and its reflection shows the slab's shaded underside, not a lit one",
+    "diag render items include a label containing 'live planar-reflector'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time after warm-up (frames 60-180): median <= 16.7 ms and p95 <= 25 ms on the M-series GPU at 1280x720",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-planar-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-planar-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "same layout as reflection-planar; the reflections are visibly softer/lower resolution than reflection-planar (captured at 128 px instead of 512) but still show all three posts with correct colours",
+    "diag runtime warnings (window.__diag().warnings or the app's runtime warning list) contain a line starting 'REFLECTION_QUALITY_REDUCED: planar-reflector \"mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up (low tier halves capture cadence)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgl2",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "reflection-mirror-low-tier-webgpu",
+   "url": "/instances-pathtrace-verify/?case=reflection-mirror-low-tier&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    5000,
+    6500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 7000,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "the legacy surfaces.mirror shows the red and blue posts reflected, at reduced resolution",
+    "diag runtime warnings contain a line starting 'REFLECTION_QUALITY_REDUCED: mirror \"legacy-mirror\": quality tier \"low\" captures at 128 px (authored 512) every 2 frames'",
+    "body[data-aura3d-ready=true] reached; __v.status == 'ready'; no WebGL/WebGPU error in diag.errors",
+    "frame is not black (mean luma > 20) and has no NaN / magenta / flat-pink pixels"
+   ],
+   "frameBudget": "frame time median <= 12 ms after warm-up",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
   }
  ]
 }

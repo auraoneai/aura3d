@@ -29,6 +29,23 @@ import {
 } from "../../../packages/rendering/src/LiveReflectionSurface";
 import { liveReflectionSurfaceShader } from "../../../packages/rendering/src/LiveReflectionSurfaceShader";
 import { multiplyPlanarMatrices } from "../../../packages/rendering/src/PlanarReflection";
+import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import type { CollectedLight } from "../../../packages/rendering/src/LightCollector";
+import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
+import { takePrd02BridgedShadowFrame } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
+import { bindLiveQualityTier } from "../../../packages/rendering/src/quality/liveTier";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
+import { reflectionCaptureQuality } from "../../../packages/rendering/src/quality/reflectionCaptureQuality";
+import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
+import "../../../packages/rendering/src/lanes/prd02";
+
+function sunLight(): CollectedLight {
+  return {
+    kind: "directional", color: [1, 1, 1], intensity: 2, position: [3, 4, 3],
+    direction: [-0.5, -0.7, -0.5], range: 0, spotAngle: 0, penumbra: 0,
+    castsShadow: true, layerMask: 1, source: { id: "sun", name: "sun", visible: true }
+  } as unknown as CollectedLight;
+}
 
 const glslangAvailable = spawnSync("glslangValidator", ["--version"]).status === 0;
 const nagaAvailable = spawnSync("naga", ["--version"], { encoding: "utf8" }).status === 0;
@@ -302,3 +319,97 @@ async function nativeFixture() {
   const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native }, device: native });
   return { device, modules };
 }
+
+describe("live reflection captures are shadowed like the main view", () => {
+  it("renders the frame's sun cascades fitted to the capture and binds them to the capture draws", async () => {
+    setRendererQrFlags(resolveQrFlags({ options: { A3D_QR_LIGHTING: true } }));
+    const renderer = await Renderer.create({ backend: "mock", width: 32, height: 32 });
+    try {
+      const faces = vi.spyOn(renderer, "renderProbeFace");
+      const surface = createReflectionSurface({ id: "shadowed", kind: "planar-reflector", renderer, size: [6, 6], live: { resolution: 16 } });
+      const caster = { ...cubeAt(0, 1.5, 0, "caster"), material: new PBRMaterial({ name: "caster" }) };
+      const receiver = { ...cubeAt(0, 0.2, 0, "receiver"), material: new PBRMaterial({ name: "receiver" }) };
+      const device = renderer.device as MockRenderDevice;
+      const before = device.drawCommands.length;
+      surface.update!({
+        renderItems: [caster, receiver],
+        collectedLights: [sunLight()],
+        shadow: { enabled: true, prd02Shadows: { enabled: true, mapSize: 1024, cascades: 2, maxDistance: 60, splitLambda: 0.75, blend: 0.1, filter: "pcf", strength: 1, bias: 0, normalBias: 0.02, sceneRadius: 6 } } as never
+      }, [0, 3, 6]);
+      const options = faces.mock.calls[0]![4]!;
+      expect(options.shadow?.cameraPosition).toEqual([0, -3, 6]);
+      // The shadow camera is the un-clipped pane frustum (the oblique raster matrix would skew the cascade fit).
+      expect(Array.from(options.shadow!.viewProjectionMatrix)).not.toEqual(Array.from(faces.mock.calls[0]![3]));
+      const captureDraws = device.drawCommands.slice(before).filter((draw) => draw.label === "receiver" || draw.label === "caster");
+      expect(captureDraws.length).toBeGreaterThan(0);
+      const shadowed = captureDraws.filter((draw) => [...(draw.uniforms?.keys() ?? [])].some((name) => /^u_(shadowMap|graphCascade)/.test(name)
+        && (draw.uniforms!.get(name) as { texture?: unknown } | undefined)?.texture !== undefined));
+      expect(shadowed.length).toBe(captureDraws.length);
+      // The capture never publishes a bridged frame for the main view's shadow contributor.
+      expect(takePrd02BridgedShadowFrame(device)).toBeNull();
+      surface.dispose!();
+    } finally {
+      renderer.dispose();
+      setRendererQrFlags(resolveQrFlags({ options: ["none"] }));
+    }
+  });
+
+  it("captures without frame shadows stay unshadowed (no shadow option, no passes)", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });
+    try {
+      const faces = vi.spyOn(renderer, "renderProbeFace");
+      const surface = createReflectionSurface({ id: "plain", kind: "refractor-glass", renderer, live: { resolution: 16 } });
+      surface.update!({ renderItems: [cubeAt(0, 1, -3, "behind")] }, [0, 1, 5]);
+      expect(faces.mock.calls[0]![4]!.shadow).toBeUndefined();
+      surface.dispose!();
+    } finally { renderer.dispose(); }
+  });
+});
+
+describe("reflection capture quality tiers", () => {
+  it("maps tiers to capture resolution and cadence", () => {
+    expect(reflectionCaptureQuality(512, "ultra")).toEqual({ resolution: 512, interval: 1 });
+    expect(reflectionCaptureQuality(512, "high")).toEqual({ resolution: 512, interval: 1 });
+    expect(reflectionCaptureQuality(512, undefined)).toEqual({ resolution: 512, interval: 1 });
+    const medium = reflectionCaptureQuality(512, "medium");
+    expect(medium).toMatchObject({ resolution: 256, interval: 1 });
+    expect(medium.note).toMatch(/tier "medium" captures at 256 px \(authored 512\)/);
+    const low = reflectionCaptureQuality(512, "low");
+    expect(low).toMatchObject({ resolution: 128, interval: 2 });
+    expect(low.note).toMatch(/every 2 frames/);
+    // Floors at 64 px, never above the authored size.
+    expect(reflectionCaptureQuality(128, "low").resolution).toBe(64);
+    expect(reflectionCaptureQuality(32, "low").resolution).toBe(32);
+    const governed = reflectionCaptureQuality(512, "low", 3);
+    expect(governed.interval).toBe(6);
+    expect(governed.note).toMatch(/quality governor stretches capture cadence to every 6 frames/);
+  });
+
+  it("scales a live surface on a low tier, skips captures between due frames and says so", async () => {
+    const flags = resolveQrFlags({ options: { A3D_QR_TIERS: true } });
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });
+    setRendererQrFlags(flags, renderer.device);
+    const unbind = bindLiveQualityTier(flags, { tier: "low", settings: QUALITY_TIERS.low });
+    const messages: string[] = [];
+    try {
+      const faces = vi.spyOn(renderer, "renderProbeFace");
+      const surface = createReflectionSurface({ id: "lowtier", kind: "planar-reflector", renderer, live: { resolution: 512, onDiagnostic: (m) => messages.push(m) } });
+      const first = surface.update!({ renderItems: [] }, [0, 2, 6])!;
+      expect(first.quality).toMatchObject({ resolution: 128, interval: 2 });
+      expect(first.captured).toBe(true);
+      expect(faces.mock.calls[0]![2].width).toBe(128);
+      expect((first.item.material as { getParameter(n: string): unknown }).getParameter("u_rsTexel")).toEqual([1 / 128, 1 / 128, 128, 128]);
+      const second = surface.update!({ renderItems: [] }, [0, 2, 6])!;
+      expect(second.captured).toBe(false);
+      expect(second.revision).toBe(1);
+      const third = surface.update!({ renderItems: [] }, [0, 2, 6])!;
+      expect(third.captured).toBe(true);
+      expect(faces).toHaveBeenCalledTimes(2);
+      expect(messages).toEqual([expect.stringMatching(/^REFLECTION_QUALITY_REDUCED: planar-reflector "lowtier": quality tier "low" captures at 128 px/)]);
+      surface.dispose!();
+    } finally {
+      unbind();
+      renderer.dispose();
+    }
+  });
+});
