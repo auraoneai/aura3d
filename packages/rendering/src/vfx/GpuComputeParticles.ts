@@ -30,7 +30,12 @@ export interface GpuParticleDepthCollisionOptions {
   readonly friction?: number;
   /** Depth slab thickness in metres for depth-buffer intersection (default 0.65). */
   readonly thickness?: number;
-  /** Optional fallback horizontal floor height when no scene depth buffer is supplied. */
+  /**
+   * Horizontal floor height used when the step has no scene depth: the CPU simulation (no WebGPU compute, no WebGL2
+   * transform feedback) and headless `step()` calls. Inside the renderer both GPU paths always collide against this
+   * frame's depth (the scene depth copy, or the particle depth prepass on a target without sampleable depth); only a
+   * prepass that fails on the device falls back to this plane for that frame (`GPU_PARTICLES_DEPTH_PREPASS_FAILED`).
+   */
   readonly groundY?: number;
 }
 
