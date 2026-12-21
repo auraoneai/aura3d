@@ -9,9 +9,9 @@
  */
 
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
-import type { AuraEffectNode, AuraVec3 } from "./types.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { postEffectBuilders } from "./effects.post.js";
+import type { AuraEffectNode, AuraVec3 } from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { postEffectBuilders } from "../nodes/effects.post.js";
 import {
   buildBlasBvh,
   buildTlasBvh,

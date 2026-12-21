@@ -163,8 +163,8 @@ let coreLanesLoading: Promise<unknown> | null = null;
  * `createAuraApp` loads the same module before it mounts; a direct
  * `compileScene` caller (tests, tools, headless consumers of the public
  * `compileScene` export) has no app, so without this the call resolved to the
- * stub's empty scene even with `A3D_QR_COMPILER` on. Dynamic so the minimal
- * boot path never pulls the compiler graph eagerly.
+ * flag-off compiler's empty scene even with `A3D_QR_COMPILER` on. Loaded with
+ * `import()` so the minimal boot path never pulls the compiler graph eagerly.
  */
 function ensureCoreLanes(): Promise<unknown> {
   coreLanesLoading ??= import("../lanes/core.js").catch((error: unknown) => {
@@ -177,8 +177,8 @@ function ensureCoreLanes(): Promise<unknown> {
 /**
  * Compile a scene snapshot into a `CompiledScene`. With `A3D_QR_COMPILER` on
  * (the production default) this loads the core lanes on first use and runs
- * the real compiler; with it off it returns the stub scene, which carries a
- * `capability-degraded` "compiler stub" degradation and no render source.
+ * the real compiler; with it off it returns the contract's flag-off scene: no
+ * render source and one `capability-degraded` degradation naming the cause.
  */
 export async function compileScene(snapshot: AuraSceneSnapshot, ctx: SceneCompileContext): Promise<CompiledScene> {
   const flags = ctx?.flags ?? resolveQrFlags({});

@@ -20,7 +20,7 @@ import {
   wetCarPaint,
   wetPavement,
   wiperGlass
-} from "./wetUrbanMaterials.js";
+} from "../packs/wetUrbanMaterials.js";
 
 interface PaneOptions extends Pick<AuraTransformSpec, "rotation" | "scale" | "pivot" | "rotationOrder" | "quaternion"> {
   /** Local plane through the node origin. Up is projected onto this plane. */

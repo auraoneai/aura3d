@@ -11,9 +11,9 @@ import { rigFactory } from "../camera/rigs/registry.js";
 import { frameCameraPose, type AuraFrameBounds, type AuraFramePose } from "../camera/frameSubject.js";
 import { isGroundLikeNode, worldBoundsOfNodes, type AuraCameraFrameOptions, type AuraFrameSubject } from "../camera/frameNodes.js";
 import { markAutoFrameSpec, type AuraCameraAutoOptions } from "../camera/autoFrame.js";
-import type { cameraDirector, cameraIsometricCutaway } from "./frontierSystems.js";
+import type { cameraDirector, cameraIsometricCutaway } from "../packs/frontierSystems.js";
 import type { cameraBuoyant } from "../world/underwaterAndOcean.js";
-import type { cameraTakes } from "./directingPack.js";
+import type { cameraTakes } from "../packs/directingPack.js";
 import { installCameraExtensions } from "./cameraBridge.js";
 
 const GAME_CAMERA_RIGS_KEY = Symbol.for("aura3d.camera.gameRigs");

@@ -5,8 +5,8 @@
 // without top-level side effects or `fullSurface.ts`. Unused by minimal cube apps (0 B).
 
 import { looks as coreLooks } from "../../agent-api/looks/looks.js";
-import { looksNprPreset, looksPixelArt3D } from "../../agent-api/nodes/vfxNprTextPack.js";
-import { looksEdinburghOrSunfall } from "../../agent-api/nodes/frontierSystems.js";
+import { looksNprPreset, looksPixelArt3D } from "../../agent-api/packs/vfxNprTextPack.js";
+import { looksEdinburghOrSunfall } from "../../agent-api/packs/frontierSystems.js";
 
 type LK = typeof coreLooks;
 
@@ -36,12 +36,12 @@ export {
   heroRig,
   heroStage
 } from "../../agent-api/looks/lookStage.js";
-export { looksStylized as stylized } from "../../agent-api/nodes/stylizedAndLighting.js";
+export { looksStylized as stylized } from "../../agent-api/packs/stylizedAndLighting.js";
 export {
   looksNprPreset as npr,
   looksPixelArt3D as pixelArt3D
-} from "../../agent-api/nodes/vfxNprTextPack.js";
-export { looksEdinburghOrSunfall as edinburgh } from "../../agent-api/nodes/frontierSystems.js";
+} from "../../agent-api/packs/vfxNprTextPack.js";
+export { looksEdinburghOrSunfall as edinburgh } from "../../agent-api/packs/frontierSystems.js";
 
 export const preset: LK["preset"] = ((
   id: Parameters<LK["preset"]>[0],

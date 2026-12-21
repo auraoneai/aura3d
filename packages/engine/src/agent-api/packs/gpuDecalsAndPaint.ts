@@ -53,7 +53,7 @@ import {
   type UvPaintStampCommand,
   type UvPaintTexelSample
 } from "@aura3d/rendering";
-import { AuraNodeBuilder, toSceneNode } from "./builder.js";
+import { AuraNodeBuilder, toSceneNode } from "../nodes/builder.js";
 import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
 import { parsePureAuraColorLinear } from "../sceneMathCore.js";
 import type {
@@ -65,7 +65,7 @@ import type {
   AuraSceneNode,
   AuraTextureRef,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 
 export type {
   DualShaderStagePair,

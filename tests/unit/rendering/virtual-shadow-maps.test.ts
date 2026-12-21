@@ -51,7 +51,7 @@ import {
   virtualShadowBuilders,
   VSM_SHADOW_POST_PASS_GLSL,
   VSM_SHADOW_POST_PASS_WGSL
-} from "../../../packages/engine/src/agent-api/nodes/virtualShadows.js";
+} from "../../../packages/engine/src/agent-api/packs/virtualShadows.js";
 
 function assertBalancedDelimiters(source: string, label: string): void {
   let braces = 0;

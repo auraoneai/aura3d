@@ -142,7 +142,7 @@ export { clipping, AuraClipGroup } from "./nodes/clipping.js";
 export { probes } from "./nodes/probes.js";
 export { lighting } from "./nodes/lighting.js";
 export { animation } from "./nodes/animation.js";
-export { splats } from "./nodes/splats.js";
+export { splats } from "./packs/splats.js";
 export { lod } from "./nodes/lod.js";
 export { text } from "./nodes/textGpu.js";
 export { time } from "./nodes/timeNamespace.js";

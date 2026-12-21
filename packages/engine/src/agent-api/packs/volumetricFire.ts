@@ -10,11 +10,11 @@ import type {
   AuraGroupNode,
   AuraMaterialSpec,
   AuraVec3
-} from "./types.js";
-import type { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
-import { lights } from "./lights.js";
-import { primitives } from "./primitives.js";
+} from "../nodes/types.js";
+import type { AuraNodeBuilder } from "../nodes/builder.js";
+import { group } from "../nodes/groups.js";
+import { lights } from "../nodes/lights.js";
+import { primitives } from "../nodes/primitives.js";
 import { auraColorToHex } from "../color.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 

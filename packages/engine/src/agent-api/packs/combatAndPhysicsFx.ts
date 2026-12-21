@@ -51,9 +51,9 @@ import {
   type AuraCustomGeometrySpec
 } from "../RootGeometry.js";
 import { auraColorToHex, parseAuraColorLinear } from "../color.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
-import { primitive } from "./primitives.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { group } from "../nodes/groups.js";
+import { primitive } from "../nodes/primitives.js";
 import type {
   AuraColor,
   AuraCustomMaterialSpec,
@@ -63,7 +63,7 @@ import type {
   AuraPrimitiveNode,
   AuraPrimitiveOptions,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 
 function toLinearRgb(color: AuraColor | Vec3Tuple | undefined, fallback: Vec3Tuple): Vec3Tuple {
   if (color === undefined) return fallback;

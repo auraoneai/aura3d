@@ -4,9 +4,9 @@ import {
   type StylisedSkyOptions,
   type StylisedSkyWeather
 } from "@aura3d/rendering";
-import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "./types.js";
-import type { AuraNodeBuilder } from "./builder.js";
-import { primitives } from "./primitives.js";
+import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "../nodes/types.js";
+import type { AuraNodeBuilder } from "../nodes/builder.js";
+import { primitives } from "../nodes/primitives.js";
 import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
 
 export type AuraStylisedSkyWeather = StylisedSkyWeather;

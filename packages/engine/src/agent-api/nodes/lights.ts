@@ -7,7 +7,7 @@ import { AuraNodeBuilder } from "./builder.js";
 import { createLensFlareNode } from "./lensFlare.js";
 import { assertAuraColorOption } from "../color.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
-import type { lightsArea, lightsFromEnvironment } from "./nextGenLighting.js";
+import type { lightsArea, lightsFromEnvironment } from "../packs/nextGenLighting.js";
 
 const LIGHTS_EXTENSIONS_KEY = Symbol.for("aura3d.lights.extensions");
 

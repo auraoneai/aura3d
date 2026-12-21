@@ -4,7 +4,7 @@
 import { lazyNamespace } from "../../lazyNamespace.js";
 import { prefabs as basePrefabs } from "./index.js";
 import { prefabsNeonSign } from "../../world/urbanSystems.js";
-import { prefabsArticulated } from "../directingPack.js";
+import { prefabsArticulated } from "../../packs/directingPack.js";
 
 export const prefabs = /* @__PURE__ */ lazyNamespace(() => ({
   ...basePrefabs,

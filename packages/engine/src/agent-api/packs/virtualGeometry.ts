@@ -61,15 +61,15 @@ import {
   type AuraCustomGeometrySpec
 } from "../RootGeometry.js";
 import { auraColorToHex } from "../color.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { primitive } from "./primitives.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { primitive } from "../nodes/primitives.js";
 import type {
   AuraColor,
   AuraGroupNode,
   AuraMaterialSpec,
   AuraPrimitiveNode,
   AuraTransformSpec
-} from "./types.js";
+} from "../nodes/types.js";
 
 export type {
   BuildClusterLodDagOptions,

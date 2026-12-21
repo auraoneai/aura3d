@@ -60,4 +60,4 @@ export function materialLab(...args: Parameters<L["materialLab"]>): ReturnType<L
 export {
   lightsArea as area,
   lightsFromEnvironment as fromEnvironment
-} from "../../agent-api/nodes/nextGenLighting.js";
+} from "../../agent-api/packs/nextGenLighting.js";

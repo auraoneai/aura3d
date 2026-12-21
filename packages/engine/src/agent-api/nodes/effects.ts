@@ -51,11 +51,11 @@ import { lazyNamespace } from "../lazyNamespace.js";
 import { assertWeatherTransformFields } from "../../production-runtime/effects/WeatherTransform.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
 import { auraColorToHex } from "../color.js";
-import { createVolumetricFireNode, type AuraVolumetricFireKind, type AuraVolumetricFireOptions } from "./volumetricFire.js";
+import { createVolumetricFireNode, type AuraVolumetricFireKind, type AuraVolumetricFireOptions } from "../packs/volumetricFire.js";
 import { effectsTireTrails } from "../world/trails.js";
-import { effectsCloth, effectsBladeSlash, effectsSpell, effectsSoftParticles } from "./combatAndPhysicsFx.js";
-import { effectsBodycam, effectsRetroDither, effectsFilmStock, effectsAmbientOcclusion, effectsGlobalIllumination } from "./stylizedAndLighting.js";
-import { anamorphicFlare } from "./wetUrbanMaterials.js";
+import { effectsCloth, effectsBladeSlash, effectsSpell, effectsSoftParticles } from "../packs/combatAndPhysicsFx.js";
+import { effectsBodycam, effectsRetroDither, effectsFilmStock, effectsAmbientOcclusion, effectsGlobalIllumination } from "../packs/stylizedAndLighting.js";
+import { anamorphicFlare } from "../packs/wetUrbanMaterials.js";
 
 export type { AuraVolumetricFireKind, AuraVolumetricFireOptions };
 

@@ -19,13 +19,13 @@ import type {
   AuraCustomUniformSpec,
   AuraMaterialSpec,
   AuraTextureRef
-} from "./types.js";
+} from "../nodes/types.js";
 import {
   assertPureCustomMaterialSpec,
   isAuraTextureRefPure,
   parsePureAuraColorLinear
 } from "../sceneMathCore.js";
-import { postEffectBuilders } from "./effects.post.js";
+import { postEffectBuilders } from "../nodes/effects.post.js";
 import {
   buildSeparableSSSUniforms,
   computeCorneaF0,

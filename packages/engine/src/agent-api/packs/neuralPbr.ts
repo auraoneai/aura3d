@@ -12,7 +12,7 @@ import type {
   AuraCustomUniformSpec,
   AuraMaterialSpec,
   AuraTextureRef
-} from "./types.js";
+} from "../nodes/types.js";
 import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
 import {
   AFNTC_DECODER_GLSL,

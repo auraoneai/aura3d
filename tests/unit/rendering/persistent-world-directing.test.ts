@@ -57,7 +57,7 @@ import {
   worldRestore,
   worldSnapshot,
   worldTerrainDem
-} from "../../../packages/engine/src/agent-api/nodes/directingPack.js";
+} from "../../../packages/engine/src/agent-api/packs/directingPack.js";
 import {
   accumulateLinearLightSubframes,
   buildFfmpegRenderArgs,

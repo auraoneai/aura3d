@@ -24,10 +24,10 @@
 import type { AuraCameraRig, AuraEaseName } from "../../contracts/camera.js";
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { postEffectBuilders } from "./effects.post.js";
-import { lights } from "./lights.js";
-import { primitives } from "./primitives.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { postEffectBuilders } from "../nodes/effects.post.js";
+import { lights } from "../nodes/lights.js";
+import { primitives } from "../nodes/primitives.js";
 import type {
   AuraColor,
   AuraCustomMaterialSpec,
@@ -36,7 +36,7 @@ import type {
   AuraMaterialSpec,
   AuraSceneNode,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 import {
   BRUNETON_PLANET_PRESETS,
   bakeBrunetonTransmittanceLut,

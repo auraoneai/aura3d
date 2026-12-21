@@ -12,11 +12,11 @@
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import { defineAuraCustomGeometry } from "../RootGeometry.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { postEffectBuilders } from "./effects.post.js";
-import { lights } from "./lights.js";
-import { primitive } from "./primitives.js";
-import { text3D } from "./text3d.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { postEffectBuilders } from "../nodes/effects.post.js";
+import { lights } from "../nodes/lights.js";
+import { primitive } from "../nodes/primitives.js";
+import { text3D } from "../nodes/text3d.js";
 import type {
   AuraAssetRef,
   AuraColor,
@@ -28,7 +28,7 @@ import type {
   AuraPrimitiveNode,
   AuraSceneNode,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 import {
   AudioReactiveAnalyzer,
   BokehDofPass,

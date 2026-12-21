@@ -10,8 +10,8 @@ import {
   shadowsContact,
   type AuraWavefrontContactShadowBuilder,
   type AuraWavefrontContactShadowOptions
-} from "./nextGenLighting.js";
-import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "./virtualShadows.js";
+} from "../packs/nextGenLighting.js";
+import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "../packs/virtualShadows.js";
 
 /** Add this world-space mesh at the scene root. Each depth-passing fragment claims its stencil bit once per frame. */
 function planarShadow(options: AuraPlanarShadowOptions): AuraNodeBuilder<AuraPrimitiveNode> {

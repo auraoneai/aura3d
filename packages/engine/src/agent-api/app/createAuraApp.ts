@@ -898,8 +898,8 @@ function createDeferredFullAuraApp(
 
 export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions, _physicsAccess?: PhysicsWorldAccess): AuraApp {
   // T4.5: an explicit `strict: true` caller gets the migration error synchronously, before the
-  // deferred facade hides it behind the async core import. `A3D_QR_STRICT` (flag/URL) callers
-  // are checked by the core mount with the same helper.
+  // lazy-boot facade would raise it inside the async core import. `A3D_QR_STRICT` (flag/URL)
+  // callers are checked by the core mount with the same helper.
   if (options.strict === true) assertNoRemovedRendererSurface(options.renderer);
   const snapshot = normalizeMinimalSnapshot(options.scene);
   if (!_physicsAccess && target != null && isMinimalDirectWebGL2Scene(snapshot, options)) {

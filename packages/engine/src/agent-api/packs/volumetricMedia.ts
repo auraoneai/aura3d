@@ -44,11 +44,11 @@ import type {
   AuraMaterialSpec,
   AuraPrimitiveNode,
   AuraVec3
-} from "./types.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
-import { lights } from "./lights.js";
-import { primitive, primitives } from "./primitives.js";
+} from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { group } from "../nodes/groups.js";
+import { lights } from "../nodes/lights.js";
+import { primitive, primitives } from "../nodes/primitives.js";
 import { defineAuraDynamicGeometry } from "../RootGeometry.js";
 import { auraColorToHex } from "../color.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";

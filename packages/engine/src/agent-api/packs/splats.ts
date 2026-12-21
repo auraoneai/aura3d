@@ -74,16 +74,16 @@ import {
   type SplatProjectionMode
 } from "@aura3d/rendering";
 import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
-import { primitives } from "./primitives.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { group } from "../nodes/groups.js";
+import { primitives } from "../nodes/primitives.js";
 import type {
   AuraAssetRef,
   AuraCustomMaterialSpec,
   AuraCustomUniformSpec,
   AuraGroupNode,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 
 export {
   GAUSSIAN_RADIX_SORT_WGSL,

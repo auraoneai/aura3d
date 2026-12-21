@@ -23,10 +23,10 @@ import type {
   AuraSceneNode,
   AuraTextureRef,
   AuraVec3
-} from "./types.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { postEffectBuilders } from "./effects.post.js";
-import { lights } from "./lights.js";
+} from "../nodes/types.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { postEffectBuilders } from "../nodes/effects.post.js";
+import { lights } from "../nodes/lights.js";
 import { assertAuraColorOption, auraColorToHex, parseAuraColorLinear } from "../color.js";
 import {
   buildWavefrontContactShadowUniforms,

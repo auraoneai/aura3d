@@ -85,7 +85,7 @@ vi.mock("@aura3d/rendering", async (importOriginal) => {
 import {
   effectsFfxDenoise,
   rendererUpscaler
-} from "../../../packages/engine/src/agent-api/nodes/upscalerAndDenoiser.js";
+} from "../../../packages/engine/src/agent-api/packs/upscalerAndDenoiser.js";
 
 function hasGlslang(): boolean {
   try {

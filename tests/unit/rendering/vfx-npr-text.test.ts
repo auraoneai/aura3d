@@ -100,7 +100,7 @@ const {
   layoutGpuTextInBox
 } = GpuSlugMsdfTextMod;
 
-import * as VfxNprTextPackMod from "../../../packages/engine/src/agent-api/nodes/vfxNprTextPack.js";
+import * as VfxNprTextPackMod from "../../../packages/engine/src/agent-api/packs/vfxNprTextPack.js";
 
 // Provide WP-11 exports via `@aura3d/rendering` for testing `vfxNprTextPack.ts` before WP-18 barrel wiring
 vi.mock("@aura3d/rendering", async (importOriginal) => {

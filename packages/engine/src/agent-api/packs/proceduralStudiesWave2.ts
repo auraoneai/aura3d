@@ -18,13 +18,13 @@ import type {
   AuraCustomUniformSpec,
   AuraMaterialSpec,
   AuraTextureRef
-} from "./types.js";
+} from "../nodes/types.js";
 import {
   assertPureCustomMaterialSpec,
   isAuraTextureRefPure,
   parsePureAuraColorLinear
 } from "../sceneMathCore.js";
-import { tslHexTileSample, type AuraHexTileSampleOptions } from "./tsl/hexTileSample.js";
+import { tslHexTileSample, type AuraHexTileSampleOptions } from "../nodes/tsl/hexTileSample.js";
 
 export { tslHexTileSample, type AuraHexTileSampleOptions };
 import {

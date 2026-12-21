@@ -52,10 +52,10 @@ import {
   buildArticulatedPrefab,
   type ArticulatedPrefabRig,
   type AuraArticulatedPrefabOptions
-} from "./prefabs/ArticulatedPrefabs.js";
-import { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
-import { primitive } from "./primitives.js";
+} from "../nodes/prefabs/ArticulatedPrefabs.js";
+import { AuraNodeBuilder } from "../nodes/builder.js";
+import { group } from "../nodes/groups.js";
+import { primitive } from "../nodes/primitives.js";
 import { markGeneratorOnly } from "../world/generatorOnlyKinds.js";
 import type {
   AuraAssetRef,
@@ -63,7 +63,7 @@ import type {
   AuraMaterialSpec,
   AuraPrimitiveNode,
   AuraVec3
-} from "./types.js";
+} from "../nodes/types.js";
 
 export interface AuraDemTerrainOptions {
   readonly dem: AuraAssetRef | string | DemElevationTile;

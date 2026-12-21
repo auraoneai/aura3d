@@ -103,7 +103,7 @@ import {
   worldFloatingOrigin,
   worldPlanet,
   worldPortal
-} from "../../../packages/engine/src/agent-api/nodes/frontierSystems.js";
+} from "../../../packages/engine/src/agent-api/packs/frontierSystems.js";
 
 function findGlslangValidator(): string | null {
   try {

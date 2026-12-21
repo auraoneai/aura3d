@@ -23,7 +23,7 @@ import { composeTRSInto, decomposeMatrix, localMatrixOf, multiplyMat4Into } from
 import { assertValidPivot, assertValidPivotTree, hasNonzeroPivot } from "../pivotGuard.js";
 import { parentTransformOf, worldTransformOf } from "../compiler/sceneGraph.js";
 import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
-import { physicsParticleFluids, worldDestructible } from "./combatAndPhysicsFx.js";
+import { physicsParticleFluids, worldDestructible } from "../packs/combatAndPhysicsFx.js";
 
 type AuraPhysicsBodyOptions = RigidBodyDescriptor & {
   readonly shape?: PhysicsShape;
