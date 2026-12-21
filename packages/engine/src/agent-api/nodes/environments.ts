@@ -119,6 +119,13 @@ export interface AuraHdriBuilder {
   (options: AuraEnvironmentOptionsV2 & {
     readonly texture: AuraAssetRef<"texture">;
     readonly reflectionTexture?: AuraAssetRef<"texture">;
+    /**
+     * OpenEXR part, channel layer and tile level for `texture` (overrides the asset's own `exr` selection). Default:
+     * part 0, the unlayered R/G/B(/A) or Y channels, level { x: 0, y: 0 }. `deep` opts in to point-sample compositing.
+     */
+    readonly exr?: AuraAssetRef<"texture">["exr"];
+    /** The same selection for `reflectionTexture`. */
+    readonly reflectionExr?: AuraAssetRef<"texture">["exr"];
   }): AuraNodeBuilder<AuraEnvironmentNode>;
 }
 

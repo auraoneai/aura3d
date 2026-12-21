@@ -225,16 +225,19 @@ export interface WebGPUScalarVolumeDraw {
  *  covers exactly the dimensions used to address the copied depth. */
 function assertWebGPUVolumeTarget(device: RenderDevice, width: number, height: number, depth: Texture): { assertCurrent(): void } {
   const target = device.getRenderTarget?.();
+  // The attachment the volume depth-tests against: the single-sample depth, or a 4x target's multisampled depth
+  // (its single-sample copy, resolved by the resolve4x depth-copy pass, is what the shader samples).
+  const attachment = target && (target.sampleCount ?? 1) === 4 ? target.multisampledDepthTexture ?? target.depthTexture : target?.depthTexture;
   const valid = (): boolean => Boolean(Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 &&
-    target && !target.disposed && device.getRenderTarget?.() === target && (target.sampleCount ?? 1) === 1 &&
+    target && !target.disposed && device.getRenderTarget?.() === target && ((target.sampleCount ?? 1) === 1 || target.sampleCount === 4) &&
     (target.dimension ?? "2d") === "2d" && target.width === width && target.height === height &&
     target.colorTexture && !target.colorTexture.disposed && target.colorTexture.dimension === "2d" &&
     target.colorTexture.colorSpace === "linear" && (target.colorTexture.format === "rgba8" || target.colorTexture.format === "rgba16f") &&
     getRenderTargetTextureOwner(target.colorTexture) === device &&
-    target.depthTexture && !target.depthTexture.disposed && target.depthTexture.dimension === "2d" && target.depthTexture.format === "depth24" &&
-    target.depthTexture.width === width && target.depthTexture.height === height && getRenderTargetTextureOwner(target.depthTexture) === device &&
+    attachment && !attachment.disposed && attachment.dimension === "2d" && attachment.format === "depth24" &&
+    attachment.width === width && attachment.height === height && getRenderTargetTextureOwner(attachment) === device &&
     depth && !depth.disposed && depth.dimension === "2d" && depth.format === "depth24" && depth.width === width && depth.height === height &&
-    getRenderTargetTextureOwner(depth) === device && depth !== target.depthTexture && depth !== target.colorTexture);
+    getRenderTargetTextureOwner(depth) === device && depth !== attachment && depth !== target.depthTexture && depth !== target.colorTexture);
   if (!valid()) throw new RenderDeviceError("Scalar volume requires an owned, distinct matching opaque depth texture and linear target", "SCALAR_VOLUME_DEPTH_COPY_UNAVAILABLE");
   const viewportDevice = device as RenderDevice & {
     getNativePointViewport?: () => WebGPUNativePointViewport;

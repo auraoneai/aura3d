@@ -4,7 +4,7 @@ import { AssetLoadError, mergeAssetRequestOptions, redactAssetUrl, validateAsset
 import type { LoadContext } from "../LoadContext";
 import type { GLTFAsset, GLTFLoader as GLTFLoaderType } from "../GLTFLoader";
 import { AssetIntegrityError, AssetSizeError, fetchBytes, validateAssetUrlPolicy, verifyAssetBytes } from "../LoaderFetch";
-import { readNRRDHeader } from "../NRRDHeader";
+import { readNRRDDataFiles, readNRRDHeader } from "../NRRDHeader";
 import {
   checkedScientificInput,
   DEFAULT_SCIENTIFIC_INPUT_BYTES,
@@ -13,7 +13,7 @@ import {
   scientificUtf8 as utf8
 } from "../ScientificInput";
 
-export { inspectNRRDDataReference } from "../NRRDHeader";
+export { inspectNRRDDataFiles, inspectNRRDDataReference } from "../NRRDHeader";
 export { ScientificImportError } from "../ScientificInput";
 
 /** Scientific imports preserve source axes; no implicit handedness conversion is applied. */
@@ -43,6 +43,11 @@ export interface ScientificImportOptions {
   readonly vtkColorSource?: "point" | "cell";
   /** Optional detached NRRD bytes; the loader applies the dependency integrity policy to them. */
   readonly detachedData?: Uint8Array | ArrayBuffer;
+  /**
+   * Bytes of every file of a multi-file detached NRRD (`data file: LIST` or a printf-style range), in the header's
+   * order. Each file holds an equal slab of the samples and has its own skips and encoding.
+   */
+  readonly detachedFiles?: readonly (Uint8Array | ArrayBuffer)[];
 }
 interface CommonAsset { readonly format: ScientificFormat; readonly diagnostics: readonly ScientificDiagnostic[] }
 export interface ScientificPointCloud extends CommonAsset {
@@ -652,12 +657,12 @@ export async function parseNRRD(input: string | Uint8Array | ArrayBuffer, option
   const bytes = checkedInput(input, options), lim = limits(options);
   const parsedHeader = readNRRDHeader(bytes), header = parsedHeader.fields;
   const detached = header["data file"];
-  if (detached && options.detachedData === undefined) fail("SCIENTIFIC_UNSUPPORTED", "Detached NRRD data requires verified dependency bytes");
   const type = nrrdTypes[(header.type ?? "").toLowerCase()];
   if (!type) fail("SCIENTIFIC_UNSUPPORTED", `Unsupported NRRD scalar type ${header.type ?? ""}`);
   const dimension = int(header.dimension, "NRRD dimension"), sizes = (header.sizes ?? "").split(/\s+/).filter(Boolean).map((v) => int(v, "NRRD size"));
   if (dimension < 1 || dimension > 8 || sizes.length !== dimension || sizes.some((v) => v < 1)) fail("SCIENTIFIC_MALFORMED", "NRRD dimensions and sizes disagree");
-  const count = sizeProduct(sizes, lim.elements, "NRRD sample count"), expected = sizeProduct([count, scalarBytes[type]], lim.output, "NRRD decoded bytes");
+  const count = sizeProduct(sizes, lim.elements, "NRRD sample count");
+  sizeProduct([count, scalarBytes[type]], lim.output, "NRRD decoded bytes");
   const encoding = (header.encoding ?? "").toLowerCase();
   const endian = (header.endian ?? "").toLowerCase();
   if (scalarBytes[type] > 1 && encoding !== "ascii" && encoding !== "text" && encoding !== "txt" && endian !== "little" && endian !== "big") fail("SCIENTIFIC_MALFORMED", "NRRD binary data requires endian");
@@ -665,33 +670,52 @@ export async function parseNRRD(input: string | Uint8Array | ArrayBuffer, option
   const byteSkip = header["byte skip"] === undefined ? 0 : int(header["byte skip"], "NRRD byte skip");
   if (lineSkip < 0 || byteSkip < -1) fail("SCIENTIFIC_MALFORMED", "Invalid NRRD skip");
   if (byteSkip === -1 && encoding !== "raw") fail("SCIENTIFIC_UNSUPPORTED", "NRRD byte skip -1 requires raw encoding");
-  let payload = detached ? checkedInput(options.detachedData!, options) : bytes.subarray(parsedHeader.cursor);
-  if (detached && bytes.byteLength + payload.byteLength > lim.bytes) fail("SCIENTIFIC_INPUT_LIMIT", "NRRD header and detached data exceed maxBytes");
-  if (byteSkip !== -1) payload = skipNRRDLines(payload, lineSkip);
-  if (encoding === "gzip" || encoding === "gz") {
-    if (byteSkip > lim.output - expected) fail("SCIENTIFIC_ALLOCATION_LIMIT", "NRRD gzip byte skip exceeds output limit");
-    const expanded = expected + byteSkip;
-    sizeProduct([expanded, 3], lim.output, "NRRD gzip working bytes");
-    payload = (await gunzipBounded(payload, expanded)).subarray(byteSkip);
-  } else if (byteSkip === -1) {
-    if (payload.length < expected) fail("SCIENTIFIC_TRUNCATED", "NRRD data is shorter than dimensions");
-    payload = payload.subarray(payload.length - expected);
-  } else {
-    if (byteSkip > payload.length) fail("SCIENTIFIC_TRUNCATED", "NRRD byte skip exceeds data");
-    payload = payload.subarray(byteSkip);
+  const dataFiles = readNRRDDataFiles(parsedHeader, dimension);
+  const pieces: Uint8Array[] = dataFiles && dataFiles.files.length > 1
+    ? (options.detachedFiles ?? fail("SCIENTIFIC_UNSUPPORTED", "Multi-file NRRD data requires verified bytes for every data file")).map((piece) => checkedInput(piece, options))
+    : [detached ? checkedInput(options.detachedData ?? options.detachedFiles?.[0] ?? fail("SCIENTIFIC_UNSUPPORTED", "Detached NRRD data requires verified dependency bytes"), options) : bytes.subarray(parsedHeader.cursor)];
+  if (dataFiles && pieces.length !== dataFiles.files.length) fail("SCIENTIFIC_MALFORMED", `NRRD names ${dataFiles.files.length} data files but ${pieces.length} were supplied`);
+  if (detached && pieces.reduce((sum, piece) => sum + piece.byteLength, bytes.byteLength) > lim.bytes) fail("SCIENTIFIC_INPUT_LIMIT", "NRRD header and detached data exceed maxBytes");
+  // Every data file holds the same number of samples (whole slabs along the slowest axes).
+  if (count % pieces.length !== 0) fail("SCIENTIFIC_MALFORMED", "NRRD sample count does not divide evenly across its data files");
+  if (dataFiles && pieces.length > 1) {
+    const slab = sizes.slice(0, dataFiles.subdim).reduce((a, b) => a * b, 1);
+    const slabs = count / slab;
+    if (slabs % pieces.length !== 0) fail("SCIENTIFIC_MALFORMED", "NRRD data files do not hold whole slabs of the subdim axes");
   }
-  // A detached raw file may contain unrelated bytes after its raster.
-  if (detached && encoding === "raw" && payload.length >= expected) payload = payload.subarray(0, expected);
+  const pieceCount = count / pieces.length, pieceBytes = pieceCount * scalarBytes[type];
   const samples = typed(type, count);
-  if (encoding === "ascii" || encoding === "text" || encoding === "txt") {
-    const values = utf8(payload).trim().split(/\s+/).filter(Boolean);
-    if (values.length !== count) fail("SCIENTIFIC_MALFORMED", "NRRD ASCII sample count differs from dimensions");
-    values.forEach((v, i) => assignScalar(samples, i, type.startsWith("f") ? nrrdFloat(v) : num(v, "NRRD sample"), type));
-  } else if (encoding === "raw" || encoding === "gzip" || encoding === "gz") {
-    if (payload.length !== expected) fail("SCIENTIFIC_TRUNCATED", "NRRD data length differs from dimensions");
-    const view = byteView(payload);
-    for (let i = 0; i < count; i++) samples[i] = scalar(view, i * scalarBytes[type], type, endian === "little");
-  } else fail("SCIENTIFIC_UNSUPPORTED", `Unsupported NRRD encoding ${encoding}`);
+  const ascii = encoding === "ascii" || encoding === "text" || encoding === "txt";
+  if (!ascii && encoding !== "raw" && encoding !== "gzip" && encoding !== "gz") fail("SCIENTIFIC_UNSUPPORTED", `Unsupported NRRD encoding ${encoding}`);
+  for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex++) {
+    // The skips apply to each data file (NRRD format: "line skip" and "byte skip" are per file).
+    let payload = pieces[pieceIndex]!;
+    if (byteSkip !== -1) payload = skipNRRDLines(payload, lineSkip);
+    if (encoding === "gzip" || encoding === "gz") {
+      if (byteSkip > lim.output - pieceBytes) fail("SCIENTIFIC_ALLOCATION_LIMIT", "NRRD gzip byte skip exceeds output limit");
+      const expanded = pieceBytes + byteSkip;
+      sizeProduct([expanded, 3], lim.output, "NRRD gzip working bytes");
+      payload = (await gunzipBounded(payload, expanded)).subarray(byteSkip);
+    } else if (byteSkip === -1) {
+      if (payload.length < pieceBytes) fail("SCIENTIFIC_TRUNCATED", "NRRD data is shorter than dimensions");
+      payload = payload.subarray(payload.length - pieceBytes);
+    } else {
+      if (byteSkip > payload.length) fail("SCIENTIFIC_TRUNCATED", "NRRD byte skip exceeds data");
+      payload = payload.subarray(byteSkip);
+    }
+    // A detached raw file may contain unrelated bytes after its raster.
+    if (detached && encoding === "raw" && payload.length >= pieceBytes) payload = payload.subarray(0, pieceBytes);
+    const base = pieceIndex * pieceCount;
+    if (ascii) {
+      const values = utf8(payload).trim().split(/\s+/).filter(Boolean);
+      if (values.length !== pieceCount) fail("SCIENTIFIC_MALFORMED", "NRRD ASCII sample count differs from dimensions");
+      values.forEach((v, i) => assignScalar(samples, base + i, type.startsWith("f") ? nrrdFloat(v) : num(v, "NRRD sample"), type));
+    } else {
+      if (payload.length !== pieceBytes) fail("SCIENTIFIC_TRUNCATED", "NRRD data length differs from dimensions");
+      const view = byteView(payload);
+      for (let i = 0; i < pieceCount; i++) samples[base + i] = scalar(view, i * scalarBytes[type], type, endian === "little");
+    }
+  }
   const unitsText = header["space units"] ?? "";
   const unitTokens = unitsText.match(/"(?:\\.|[^"\\])*"/g) ?? [];
   if (unitsText.replace(/"(?:\\.|[^"\\])*"/g, "").trim()) fail("SCIENTIFIC_MALFORMED", "Invalid NRRD space units");
@@ -895,7 +919,26 @@ export class ScientificFormatLoader implements AssetLoader<ScientificAsset> {
     if (signal?.aborted) throw new AssetLoadError("Asset load aborted", url, context.dependencyChain, signal.reason);
     let options = { ...sourceOptions, maxBytes: inputBudget };
     if (this.type === "nrrd") {
-      const reference = nrrdExternalReference(new Uint8Array(buffer));
+      const files = nrrdExternalReferences(new Uint8Array(buffer));
+      const reference = files?.length === 1 ? files[0] : undefined;
+      if (files && files.length > 1 && child) {
+        // Multi-file data: fetch every file in order with its own declared dependency integrity, inside one budget.
+        if (supplied !== undefined) fail("SCIENTIFIC_UNSUPPORTED", "Supplied detachedData covers one file; multi-file NRRD data is fetched");
+        let remaining = inputBudget - buffer.byteLength;
+        const pieces: ArrayBuffer[] = [];
+        for (const name of files) {
+          if (remaining <= 0) fail("SCIENTIFIC_INPUT_LIMIT", "No input budget remains for NRRD data files");
+          const dependencyUrl = child.resolve(name);
+          const dependencyOptions = nrrdDependencyOptions(child, url, dependencyUrl);
+          const piece = await fetchBytes(dependencyUrl, signal, ({ loaded, total }) => {
+            onProgress?.({ url: dependencyUrl, phase: "buffer", loadedBytes: loaded, ...(total === undefined ? {} : { totalBytes: total }) });
+          }, { ...dependencyOptions, maxBytes: Math.min(dependencyOptions.maxBytes ?? remaining, remaining) });
+          if (signal?.aborted) throw new AssetLoadError("Asset load aborted", url, context.dependencyChain, signal.reason);
+          remaining -= piece.byteLength;
+          pieces.push(piece);
+        }
+        options = { ...options, detachedFiles: pieces };
+      }
       if (reference && child) {
         const dependencyUrl = child.resolve(reference);
         const dependencyOptions = nrrdDependencyOptions(child, url, dependencyUrl);
@@ -974,8 +1017,10 @@ async function verifyDetachedNRRD(bytes: ArrayBuffer, integrity: AssetIntegrity 
   });
 }
 
-function nrrdExternalReference(bytes: Uint8Array): string | undefined {
-  return readNRRDHeader(bytes).fields["data file"];
+function nrrdExternalReferences(bytes: Uint8Array): readonly string[] | undefined {
+  const header = readNRRDHeader(bytes);
+  const dimension = Number(header.fields.dimension);
+  return readNRRDDataFiles(header, Number.isInteger(dimension) && dimension > 0 ? dimension : 1)?.files;
 }
 
 /** A renderable projection also retains the complete typed scientific source and its declared losses. */

@@ -4,6 +4,7 @@ import "../../../packages/rendering/src/lanes/prd01";
 import "../../../packages/rendering/src/lanes/prd02";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { resolveHdriSource } from "../../../packages/engine/src/agent-api/nodes/hdriSource";
+import { defineAuraAssets } from "../../../packages/engine/src/agent-api/nodes/assets";
 import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
 import { texture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import type { AuraLightNode, AuraSceneNode, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
@@ -76,7 +77,11 @@ describe("WP06 lighting, HDRI & shadows parity regressions", () => {
     // Mixed typed + URL / format / exr / reflectionExr without reflectionUrl reject cleanly.
     expect(() => resolveHdriSource({ url: "/a.hdr", texture: tex } as never)).toThrow(/HDRI_SOURCE_INVALID/);
     expect(() => resolveHdriSource({ texture: tex, format: "hdr" } as never)).toThrow(/HDRI_SOURCE_INVALID/);
-    expect(() => resolveHdriSource({ texture: tex, exr: { maxBytes: 1024 } } as never)).toThrow(/HDRI_SOURCE_INVALID/);
+    // `{ texture, exr }` selects an EXR part/layer/level on the typed asset; a non-object selection is rejected.
+    const exrAsset = defineAuraAssets({ sky: { type: "texture", format: "exr", url: "/sky.exr" } }).sky;
+    expect(resolveHdriSource({ texture: exrAsset, exr: { part: 1 } } as never).texture).toMatchObject({ url: "/sky.exr", exr: { part: 1 } });
+    expect(() => resolveHdriSource({ texture: exrAsset, exr: 3 } as never)).toThrow(/HDRI_SOURCE_INVALID/);
+    expect(() => resolveHdriSource({ texture: tex, reflectionExr: { part: 1 } } as never)).toThrow(/HDRI_SOURCE_INVALID/);
     expect(() => resolveHdriSource({ url: "/a.hdr", reflectionExr: { maxBytes: 1024 } } as never)).toThrow(/HDRI_REFLECTION_URL_REQUIRED|HDRI_SOURCE_INVALID/);
     expect(() => resolveHdriSource({ texture: { url: "/not-a-handle.hdr" } } as never)).toThrow();
   });

@@ -6,6 +6,11 @@
  *                         `&exp=<n>` sets output exposure (default 1). <codec>: none|rle|zips|zip|piz|pxr24 (half),
  *                         piz-float, pxr24-float, zip-float-rgba, odd-piz (61x37 mixed half/float/uint, offset window).
  *   exr-hdri              the PIZ fixture as environments.hdri({ texture }) background + IBL on a grey sphere, ACES.
+ *   exr-hdri-part         parts-warm-cool.exr with environments.hdri({ texture, exr: { part: 1 } }): cool (0.5,1,4) sky;
+ *                         `&part=0` selects warm (4,2,1); `&layer=sky` (with part 1) selects the (8,8,8) grey layer.
+ *   exr-hdri-level        mip-levels-grey.exr with exr: { level: { x: n, y: n } } (`&level=n`, default 2): constant
+ *                         grey 2^n, so the background brightens one stop per level.
+ *   exr-texture-no-offsets  pattern-zip-half with a zeroed chunk offset table (rebuilt by walking the chunks).
  */
 import { camera, createAuraApp, defineAuraAssets, environments, material, primitives, scene } from "@aura3d/engine";
 import manifest from "../../../fixtures/formats/exr/manifest.json";
@@ -15,7 +20,8 @@ type ExrFile = keyof typeof manifest;
 const TEXTURE_FILES: Record<string, ExrFile> = {
   none: "pattern-none-half.exr", rle: "pattern-rle-half.exr", zips: "pattern-zips-half.exr", zip: "pattern-zip-half.exr",
   piz: "pattern-piz-half.exr", pxr24: "pattern-pxr24-half.exr", "piz-float": "pattern-piz-float.exr",
-  "pxr24-float": "pattern-pxr24-float.exr", "zip-float-rgba": "pattern-zip-float-rgba.exr", "odd-piz": "odd-mixed-piz.exr"
+  "pxr24-float": "pattern-pxr24-float.exr", "zip-float-rgba": "pattern-zip-float-rgba.exr", "odd-piz": "odd-mixed-piz.exr",
+  "no-offsets": "pattern-zip-half-no-offsets.exr"
 };
 
 function exrAsset(file: ExrFile) {
@@ -25,11 +31,16 @@ function exrAsset(file: ExrFile) {
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const id = q.get("case") ?? "exr-texture-piz";
   const exposure = Number(q.get("exp") ?? "1");
-  if (id === "exr-hdri") {
-    const sky = exrAsset("pattern-piz-half.exr");
+  if (id === "exr-hdri" || id === "exr-hdri-part" || id === "exr-hdri-level") {
+    const file: ExrFile = id === "exr-hdri-part" ? "parts-warm-cool.exr" : id === "exr-hdri-level" ? "mip-levels-grey.exr" : "pattern-piz-half.exr";
+    const sky = exrAsset(file);
+    const level = Number(q.get("level") ?? "2");
+    const exr = id === "exr-hdri-part"
+      ? { part: Number(q.get("part") ?? "1"), ...(q.get("layer") ? { layer: q.get("layer")! } : {}) }
+      : id === "exr-hdri-level" ? { level: { x: level, y: level } } : undefined;
     const app = createAuraApp(canvas, {
       scene: scene()
-        .add(environments.hdri({ texture: sky, intensity: 1, background: true }))
+        .add(environments.hdri({ texture: sky, intensity: 1, background: true, ...(exr ? { exr } : {}) }))
         .add(primitives.sphere({ name: "probe-ball", size: [1.6, 1.6, 1.6], material: material.pbr({ color: "#bfbfbf", roughness: 0.35, metalness: 0 }) }))
         .camera(camera.perspective({ position: [0, 0, 3], target: [0, 0, 0], fov: 60 })),
       renderer: { backend, allowFallback: false },
@@ -39,7 +50,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
       app,
       diag: () => {
         const d = (app as unknown as { diagnostics(): Record<string, any> }).diagnostics();
-        return { file: "pattern-piz-half.exr", backend: d.backend, environment: d.renderer?.environment ?? d.environment, errors: d.errors, warnings: d.warnings };
+        return { file, exr, backend: d.backend, environment: d.renderer?.environment ?? d.environment, errors: d.errors, warnings: d.warnings };
       }
     };
   }

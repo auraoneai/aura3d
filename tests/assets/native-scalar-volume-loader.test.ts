@@ -97,7 +97,8 @@ describe("native scalar-volume NRRD adapter", () => {
     ]);
     expect(descriptor.metadata).toMatchObject({ centers: ["cell", "node", "node"], extent: "sample-centers" });
     expect(() => inspectScalarVolume(volume, { maxVoxels: 7 })).toThrow(/SCALAR_VOLUME_INVALID_SIZE/);
-    expect(() => inspectScalarVolume({ ...volume, samples: new Int32Array(8) })).toThrow(/SCALAR_VOLUME_UNSUPPORTED_TYPE/);
+    expect(inspectScalarVolume({ ...volume, samples: new Int32Array(8) }).data).toBeInstanceOf(Float32Array);
+    expect(() => inspectScalarVolume({ ...volume, samples: new BigInt64Array(8) as never })).toThrow(/SCALAR_VOLUME_UNSUPPORTED_TYPE/);
     expect([...descriptor.data]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
@@ -267,8 +268,8 @@ describe("native scalar-volume NRRD adapter", () => {
   it.each([
     [{ sizes: [2, 2, 1] }, /dimensions/i],
     [{ sizes: [2, 2, 2, 1], directions: "(1,0,0) (0,2,0) (0,0,3) none" }, /dimensions/i],
-    [{ type: "int32" }, /unsupported_type/i],
-    [{ type: "double" }, /unsupported_type/i],
+    // int32 and double convert to float32 (range-checked); out-of-range values reject.
+    [{ type: "double", values: "1 2 3 4 5 6 1e39 8" }, /scalar_volume_range/i],
     [{ type: "float", values: "1 2 3 4 5 6 NaN 8" }, /nonfinite_sample/i],
     [{ space: null }, /unsupported_space/i],
     [{ space: "scanner-xyz" }, /unsupported_space/i],

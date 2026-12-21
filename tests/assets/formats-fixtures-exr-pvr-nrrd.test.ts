@@ -53,7 +53,7 @@ describe("committed format fixtures", () => {
   });
 
   describe("EXR", () => {
-    const patternFiles = Object.entries(exrManifest).filter(([name]) => name.startsWith("pattern-"));
+    const patternFiles = Object.entries(exrManifest).filter(([name]) => name.startsWith("pattern-") && !name.includes("no-offsets"));
     it.each(patternFiles)("%s decodes to the HDR pattern", async (name, manifestEntry) => {
       const entry = manifestEntry as { readonly width: number; readonly height: number; readonly type: string };
       const image = await parseEXR(buffer(read("exr", name)), { type: "float" });
@@ -116,23 +116,39 @@ describe("committed format fixtures", () => {
         expect(theirs.data).toEqual(ours.data);
       } finally { rmSync(directory, { recursive: true, force: true }); }
     });
-    it.runIf(referenceAvailable).each(["b44", "b44a", "dwaa", "dwab", "piz", "pxr24", "zip", "rle"])("OpenEXR-encoded %s tiled copy of the half pattern decodes within codec tolerance", async (codec) => {
+    // Lossy codecs: OpenEXR encodes the pattern, then OpenEXR itself decodes that same file to an uncompressed copy.
+    // Aura's decode of the lossy file must equal the reference decode bit for bit (the codec loss vs the source is the
+    // encoder's, not the decoder's). Half output compares the binary16 bits directly.
+    it.runIf(referenceAvailable).each(["b44", "b44a", "dwaa", "dwab", "piz", "pxr24", "zip", "rle"])("%s: Aura decode equals the OpenEXR reference decode of the same file", async (codec) => {
       const directory = mkdtempSync(path.join(tmpdir(), "aura-exr-ref-"));
       try {
-        const out = path.join(directory, `ref-${codec}.exr`);
+        const lossy = path.join(directory, `ref-${codec}.exr`), oracle = path.join(directory, `ref-${codec}-none.exr`);
+        for (const [args, label] of [[["-z", codec, "-t", "16", "16", path.join(root, "fixtures/formats/exr/pattern-none-half.exr"), lossy], "encode"],
+          [["-z", "none", "-t", "16", "16", lossy, oracle], "reference decode"]] as const) {
+          const run = spawnSync("exrmaketiled", [...args], { encoding: "utf8" });
+          expect(run.status, `${label}: ${run.stderr}`).toBe(0);
+        }
+        for (const type of ["half", "float"] as const) {
+          const ours = await parseEXR(buffer(new Uint8Array(readFileSync(lossy))), { type });
+          const theirs = await parseEXR(buffer(new Uint8Array(readFileSync(oracle))), { type });
+          expect([ours.width, ours.height]).toEqual([64, 32]);
+          expect(ours.data).toEqual(theirs.data);
+        }
+      } finally { rmSync(directory, { recursive: true, force: true }); }
+    });
+  });
+
+  describe("EXR HTJ2K", () => {
+    const referenceAvailable = spawnSync("exrmaketiled", ["-h"], { encoding: "utf8" }).error === undefined;
+    // HTJ2K (ISO/IEC 15444-15 block coding inside a JPEG 2000 Part 1 codestream) has no decoder in Aura3D: a file
+    // written by OpenEXR 3.4.6 with htj2k256 / htj2k32 must fail with a stable, named error, never decode silently.
+    it.runIf(referenceAvailable).each(["htj2k256", "htj2k32"])("an OpenEXR-written %s file is refused by name", async (codec) => {
+      const directory = mkdtempSync(path.join(tmpdir(), "aura-exr-ht-"));
+      try {
+        const out = path.join(directory, `${codec}.exr`);
         const run = spawnSync("exrmaketiled", ["-z", codec, "-t", "16", "16", path.join(root, "fixtures/formats/exr/pattern-none-half.exr"), out], { encoding: "utf8" });
         expect(run.status, run.stderr).toBe(0);
-        const lossless = await parseEXR(buffer(read("exr", "pattern-none-half.exr")), { type: "float" });
-        const decoded = await parseEXR(buffer(new Uint8Array(readFileSync(out))), { type: "float" });
-        expect([decoded.width, decoded.height]).toEqual([64, 32]);
-        const lossy = codec.startsWith("b44") || codec.startsWith("dwa");
-        let worst = 0;
-        for (let i = 0; i < lossless.data.length; i++) {
-          const a = lossless.data[i]!, b = decoded.data[i]!;
-          worst = Math.max(worst, Math.abs(a - b) / Math.max(Math.abs(a), 0.0625));
-        }
-        // B44 quantizes 4x4 blocks in a log-like domain; DWA is a lossy DCT codec at its default quality.
-        expect(worst, codec).toBeLessThanOrEqual(lossy ? 0.1 : 0);
+        await expect(parseEXR(buffer(new Uint8Array(readFileSync(out))))).rejects.toThrow(new RegExp(`${codec.toUpperCase()} compression is unsupported`));
       } finally { rmSync(directory, { recursive: true, force: true }); }
     });
   });

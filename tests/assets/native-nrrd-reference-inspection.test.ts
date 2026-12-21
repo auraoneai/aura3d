@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inspectNRRDDataReference as rootInspector } from "../../packages/assets/src";
 import { inspectNRRDDataReference, parseNRRD, ScientificImportError } from "../../packages/assets/src/loaders/ScientificFormatLoaders";
+import { inspectNRRDDataFiles } from "../../packages/assets/src/NRRDHeader";
 
 const encode = (value: string): Uint8Array => new TextEncoder().encode(value);
 const detached = (reference: string): string =>
@@ -36,9 +37,11 @@ describe("bounded NRRD dependency-reference inspection", () => {
     ["NOT-NRRD\ndata file: voxels.raw\n", /unsupported/i],
     ["NRRD0005\nmalformed line\n", /malformed/i],
     ["NRRD0005\ndata file: one.raw\ndatafile: two.raw\n", /duplicate/i],
-    ["NRRD0005\ndata file: LIST\n", /unsupported/i],
-    ["NRRD0005\ndata file: slice%03d.raw 0 3 1\n", /unsupported/i],
-    ["NRRD0005\ndata file:\n", /unsupported/i],
+    // Multi-file forms are supported (see inspectNRRDDataFiles); one with no files is malformed, and the
+    // single-reference API refuses to pick one file out of several.
+    ["NRRD0005\ndata file: LIST\n", /LIST data file names no files/i],
+    ["NRRD0005\ndimension: 3\ndata file: slice%03d.raw 0 3 1\n", /several data files/i],
+    ["NRRD0005\ndata file:\n", /data file is empty/i],
     ["NRRD0005\ntype: uint8\n", /truncated/i]
   ] as const)("rejects malformed or unsupported headers: %#", (source, error) => {
     expect(() => inspectNRRDDataReference(source)).toThrow(error);
@@ -57,5 +60,13 @@ describe("bounded NRRD dependency-reference inspection", () => {
     const input = new Uint8Array(prefix.length + 2);
     input.set(prefix); input.set([0xff, 0x0a], prefix.length);
     expect(() => inspectNRRDDataReference(input)).toThrow(/UTF-8/i);
+  });
+
+  it("expands printf-style and LIST data files in data order", () => {
+    expect(inspectNRRDDataFiles("NRRD0005\ndimension: 3\nsizes: 2 2 3\ndata file: slice%02d.raw 0 2 1\n")).toEqual(["slice00.raw", "slice01.raw", "slice02.raw"]);
+    expect(inspectNRRDDataFiles("NRRD0005\ndimension: 3\nsizes: 2 2 4\ndata file: s%d.raw 6 0 -2 2\n")).toEqual(["s6.raw", "s4.raw", "s2.raw", "s0.raw"]);
+    expect(inspectNRRDDataFiles("NRRD0005\ndimension: 3\nsizes: 2 2 2\ndata file: LIST\nb.raw\na.raw\n")).toEqual(["b.raw", "a.raw"]);
+    expect(inspectNRRDDataFiles("NRRD0005\ndimension: 3\nsizes: 2 2 2\ndata file: one.raw\n")).toEqual(["one.raw"]);
+    expect(() => inspectNRRDDataFiles("NRRD0005\ndimension: 3\ndata file: s%d.raw 0 3 -1\n")).toThrow(/does not reach its end/);
   });
 });

@@ -74,7 +74,7 @@ export type { AssetLoader, AssetLoadProgress, AssetLoadRequest, AssetRequestOpti
 export { AssetManager } from "./AssetManager";
 export type { AssetLoadOptions, AssetManagerOptions } from "./AssetManager";
 export { AssetRegistry } from "./AssetRegistry";
-export { inspectNRRDDataReference } from "./NRRDHeader";
+export { inspectNRRDDataFiles, inspectNRRDDataReference } from "./NRRDHeader";
 export { createAssetImportPreflightReport, detectAssetImportFormat } from "./AssetImportPreflight";
 export type {
   AssetImportPreflightFormat,

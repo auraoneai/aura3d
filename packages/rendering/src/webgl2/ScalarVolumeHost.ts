@@ -66,7 +66,9 @@ export function drawScalarVolumeOnWebGL2(
   if (!target || !copy || !host.renderTargets.has(target) || !host.renderTargets.has(copy) ||
       target.disposed || target.nativeInvalid || copy.disposed || copy.nativeInvalid || target === copy ||
       host.activeRenderTarget !== target || !device.getRenderTarget || device.getRenderTarget() !== target ||
-      target.sampleCount !== 1 || copy.sampleCount !== 1 ||
+      // A 4x target draws per pixel into its multisampled framebuffer; its depth was resolved into the
+      // single-sample copy on the target switch, which is what the volume samples.
+      (target.sampleCount !== 1 && target.sampleCount !== 4) || copy.sampleCount !== 1 ||
       target.width !== context.width || target.height !== context.height || copy.width !== target.width || copy.height !== target.height ||
       !target.colorTexture || target.colorTexture.disposed || target.colorTexture.colorSpace !== "linear" ||
       !target.depthTexture || target.depthTexture.disposed || !target.depthTextureHandle ||

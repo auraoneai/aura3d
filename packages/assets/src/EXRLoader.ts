@@ -275,8 +275,11 @@ function validateEXRContainer(buffer: ArrayBuffer, options: AuraEXRParseOptions)
       if (partDeep && !deep) fail("deep part is missing the non-image flag.");
       if (partDeep && (compression > 3 || view.getInt32(required("version", "int").start, true) !== 1)) fail("unsupported deep compression or version.");
     }
-    if (partDeep && channelList.some(channel => channel.xSampling !== 1 || channel.ySampling !== 1)) fail("deep channel subsampling is unsupported.");
-    if (partTiled && channelList.some(channel => channel.xSampling !== 1 || channel.ySampling !== 1)) fail("tiled images cannot contain subsampled channels.");
+    // The OpenEXR file format defines x/y subsampling for flat scanline parts only: tiled and deep parts must use
+    // sampling 1 1 (OpenEXRCore validation.c rejects such headers as EXR_ERR_INVALID_ATTR). A tiled or deep file
+    // with a subsampled channel is therefore malformed, not an unsupported variant.
+    if (partDeep && channelList.some(channel => channel.xSampling !== 1 || channel.ySampling !== 1)) fail("invalid file: deep parts require x/y sampling 1 (the OpenEXR format defines no deep subsampling).");
+    if (partTiled && channelList.some(channel => channel.xSampling !== 1 || channel.ySampling !== 1)) fail("invalid file: tiled parts require x/y sampling 1 (the OpenEXR format defines no tiled subsampling).");
     if (channelList.some(channel => exrSampleCount(xmin, width, channel.xSampling) === 0 || exrSampleCount(ymin, height, channel.ySampling) === 0)) fail("channel sampling has no samples in the data window.");
     let tileWidth = width, tileHeight = blockHeights[compression];
     let levelMode: 0 | 1 | 2 = 0, roundUp = false, levelsX = 1, levelsY = 1;
@@ -319,13 +322,51 @@ function validateEXRContainer(buffer: ArrayBuffer, options: AuraEXRParseOptions)
   if (totalChunks > 65_536) fail("total chunk count exceeds the limit.");
   const tableEnd = cursor + totalChunks * 8;
   if (tableEnd > bytes.length) fail("truncated chunk offset table.");
+  // Offset tables. OpenEXR writers may leave a table incomplete (zero entries, e.g. an interrupted write or a part
+  // appended by a combining tool); the library then reconstructs it by walking the chunks that follow the tables in
+  // file order, each chunk's own header giving its part and byte length. Do the same, bounded by the declared counts.
+  const tables: number[][] = headers.map((header) => {
+    const entries: number[] = [];
+    for (let chunk = 0; chunk < header.chunkCount; chunk++) {
+      const offset64 = view.getBigUint64(cursor, true); cursor += 8;
+      entries.push(offset64 > BigInt(Number.MAX_SAFE_INTEGER) ? -1 : Number(offset64));
+    }
+    return entries;
+  });
+  if (tables.some((entries) => entries.some((offset) => offset < tableEnd || offset >= bytes.length))) {
+    const rebuilt: number[][] = headers.map(() => []);
+    let at = tableEnd;
+    const total = headers.reduce((sum, header) => sum + header.chunkCount, 0);
+    for (let found = 0; found < total && at < bytes.length; found++) {
+      const start = at;
+      let part = 0;
+      if (multipart) { if (at + 4 > bytes.length) break; part = view.getInt32(at, true); at += 4; }
+      const header = headers[part];
+      if (!header || rebuilt[part]!.length >= header.chunkCount) fail("chunk offset table cannot be reconstructed.");
+      if (header.deep) {
+        at += header.tiled ? 16 : 4;
+        if (at + 24 > bytes.length) break;
+        const countLen = Number(view.getBigUint64(at, true)), sampleLen = Number(view.getBigUint64(at + 8, true));
+        at += 24 + countLen + sampleLen;
+      } else {
+        at += header.tiled ? 16 : 4;
+        if (at + 4 > bytes.length) break;
+        at += 4 + view.getUint32(at, true);
+      }
+      if (at > bytes.length) break;
+      rebuilt[part]!.push(start);
+    }
+    for (let part = 0; part < headers.length; part++) {
+      if (rebuilt[part]!.length !== headers[part]!.chunkCount) fail("chunk offset is outside the input.");
+      tables[part] = tables[part]!.map((offset, index) => offset >= tableEnd && offset < bytes.length ? offset : rebuilt[part]![index]!);
+    }
+  }
   const intervals: Array<[number, number]> = [];
   for (let part = 0; part < headers.length; part++) {
     const header = headers[part];
     const seen = new Set<string>();
     for (let chunk = 0; chunk < header.chunkCount; chunk++) {
-      const offset64 = view.getBigUint64(cursor, true); cursor += 8;
-      if (offset64 > BigInt(Number.MAX_SAFE_INTEGER)) fail("chunk offset exceeds the safe integer range.");
+      const offset64 = BigInt(tables[part]![chunk]!);
       let offset = Number(offset64);
       const prefix = (header.tiled ? 20 : 8) + (multipart ? 4 : 0) + (header.deep ? 20 : 0);
       if (offset < tableEnd || offset + prefix > bytes.length) fail("chunk offset is outside the input.");

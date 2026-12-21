@@ -353,20 +353,24 @@ describe("typed native PVR texture acquisition", () => {
     await expect(texture.loadNativeAsset(asset(bytes), { maxFileBytes: 128 * 1024 * 1024 + 1 })).rejects.toThrow(/maxFileBytes/);
   });
 
-  it("releases the parsed acquisition when unsupported alpha or orientation cannot be converted", async () => {
+  it("releases the parsed acquisition when premultiplied alpha cannot be converted", async () => {
     const release = vi.spyOn(AssetManager.prototype, "release");
-    for (const bytes of [pvr({ flags: 2 }), pvr({ metadata: Uint8Array.of(1, 2, 3, 4) })]) {
-      vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
-      await expect(texture.loadNativeAsset(asset(bytes))).rejects.toThrow(/premultiplied|orientation/i);
-    }
-    expect(release).toHaveBeenCalledTimes(2);
+    // Colour greater than alpha cannot be premultiplied data: the conversion fails after the parse.
+    const bytes = pvr({ flags: 2 }); // texel (0, 255, 0, 128) has green above alpha
+    vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
+    await expect(texture.loadNativeAsset(asset(bytes))).rejects.toThrow(/premultiplied/i);
+    expect(release).toHaveBeenCalledTimes(1);
     expect(release.mock.calls.every(([entry]) => entry.disposed)).toBe(true);
   });
 
-  it("rejects compressed formats that require undeclared device capabilities", async () => {
-    const bytes = pvr({ format: 2 }); // PVRTC cannot be decoded by the CPU path.
+  it("CPU-decodes PVRTC when the device compression format is not declared", async () => {
+    const bytes = pvr({ format: 2 }); // PVRTC1 4bpp RGB: decoded to RGBA8 by the CPU fallback.
     vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
-    await expect(texture.loadNativeAsset(asset(bytes))).rejects.toThrow(/load asset|codec|gpu/i);
+    const handle = await texture.loadNativeAsset(asset(bytes));
+    try {
+      expect(handle.texture.format).toBe("rgba8");
+      expect(handle.diagnostics.some((entry) => entry.includes("pvrtc1-4-rgb decoded to RGBA8"))).toBe(true);
+    } finally { handle.dispose(); }
   });
 
   it("uses a CPU-decoded BC fallback without assuming a device compression format", async () => {

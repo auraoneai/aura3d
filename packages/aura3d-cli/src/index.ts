@@ -9,7 +9,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { inflateSync } from "node:zlib";
 import { writeAgentSkills, type AuraSkillMode } from "create-aura3d";
 import { measureLoudness } from "@aura3d/audio";
-import { inspectNRRDDataReference, OBJLoader, parseModel3MF, parsePLY, parseSTL, type NativeMeshData } from "@aura3d/assets";
+import { inspectNRRDDataFiles, OBJLoader, parseModel3MF, parsePLY, parseSTL, type NativeMeshData } from "@aura3d/assets";
 import { admitAssetForRole } from "./asset-role-admission.js";
 import { lookHdriWarnings } from "./look-hdri-check.js";
 import { assertStagedGlbFile, captureGlbSource, checkGlbDependencies, referencedGlbResourcePaths, type CapturedGlb } from "./glb-dependency-validation.js";
@@ -474,7 +474,6 @@ async function addAssetAsyncInspected(options: AddAssetOptions): Promise<AssetCl
       maxPixels: 16 * 1024 * 1024,
       maxDecodedBytes: 64 * 1024 * 1024
     });
-    const metadata = parsed.metadata.metadata;
     const pixelFormat = parsed.metadata.pixelFormat;
     const premultiplied = (typeof parsed.metadata.flags === "number" && (parsed.metadata.flags & 2) !== 0)
       || (Array.isArray(pixelFormat) && pixelFormat[1] === 0 && (pixelFormat[0] === 8 || pixelFormat[0] === 10));
@@ -482,9 +481,7 @@ async function addAssetAsyncInspected(options: AddAssetOptions): Promise<AssetCl
       "PVR container inspection does not establish renderer, texture-upload, or device support.",
       ...(parsed.levels.some((level) => level.encoding !== "rgba8" && level.encoding !== "rgba16")
         ? ["The parsed PVR pixel encoding may not be supported by the current native texture bridge."] : []),
-      ...(metadata instanceof Uint8Array && metadata.byteLength > 0
-        ? ["The current native texture bridge does not support PVR orientation or other metadata."] : []),
-      ...(premultiplied ? ["Premultiplied PVR conversion supports opaque RGBA8 or UNORM16 pixels and transparent linear RGBA8 pixels; compressed GPU payloads and other cases may be rejected."] : []),
+      ...(premultiplied ? ["Premultiplied PVR pixels are converted to straight alpha on CPU-decoded and uncompressed levels; a retained compressed GPU payload must be opaque."] : []),
       ...parsed.diagnostics
     ];
     return addAssetPrepared(admission, {
@@ -532,29 +529,32 @@ async function addAssetAsyncInspected(options: AddAssetOptions): Promise<AssetCl
     // Read and retain the exact root and child snapshots before inspection;
     // neither staged file is reread from the source after the parser yields.
     const bytes = readBoundedNativeFile(sourcePath);
-    const reference = inspectNRRDDataReference(bytes, { maxBytes: NATIVE_IMPORT_MAX_BYTES });
+    // One detached data file, or every file of a multi-file (printf-range or LIST) header, each hashed separately.
+    const references = inspectNRRDDataFiles(bytes, { maxBytes: NATIVE_IMPORT_MAX_BYTES }) ?? [];
     const dependencies: Array<{ uri: string; path: string; bytes: Buffer }> = [];
-    if (reference !== undefined) {
+    let remaining = NATIVE_IMPORT_MAX_BYTES - bytes.byteLength;
+    for (const reference of references) {
       const path = safeNRRDDependencyPath(reference, `volume.${format}`);
       const sourceDir = dirname(sourcePath);
       const dependency = resolve(sourceDir, path);
       assertNoNativeSymlinks(sourceDir, dependency);
-      const remaining = NATIVE_IMPORT_MAX_BYTES - bytes.byteLength;
-      if (remaining <= 0) throw new Error("Aura3D assets add failed: NRRD root and dependency exceed the 64 MiB input budget.");
-      dependencies.push({ uri: reference, path, bytes: readBoundedNativeFile(dependency, remaining) });
+      if (remaining <= 0) throw new Error("Aura3D assets add failed: NRRD root and dependencies exceed the 64 MiB input budget.");
+      const data = readBoundedNativeFile(dependency, remaining);
+      remaining -= data.byteLength;
+      dependencies.push({ uri: reference, path, bytes: data });
     }
     const { parseNRRD, inspectScalarVolume } = await import("@aura3d/assets/importers");
     const parsed = await parseNRRD(bytes, {
       maxBytes: NATIVE_IMPORT_MAX_BYTES,
       maxElements: 16_777_216,
       maxOutputBytes: 256 * 1024 * 1024,
-      ...(dependencies[0] ? { detachedData: dependencies[0].bytes } : {})
+      ...(dependencies.length === 1 ? { detachedData: dependencies[0]!.bytes } : dependencies.length > 1 ? { detachedFiles: dependencies.map((item) => item.bytes) } : {})
     });
     const volume = inspectScalarVolume(parsed, { maxVoxels: 16_777_216 });
     const inspection = inspectScalarVolumeBounds(sourcePath, format, volume.dataToLocal);
     return withScalarVolumeAdmissionLock(resolve(admission.projectDir ?? process.cwd()), () => addAssetPrepared(admission, {
       bytes, inspector: "nrrd", dependencies,
-      inspection: { ...inspection, dependencies: reference === undefined ? [] : [reference],
+      inspection: { ...inspection, dependencies: [...references],
         nativeWarnings: volume.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`) }
     }));
   }
@@ -1530,30 +1530,36 @@ function validateGlbBundleNamespace(
 function validateScalarVolumeDependencies(projectDir: string, outputDir: string, asset: AuraCliAssetEntry, outputPath: string, root: Buffer): string[] {
   const failures: string[] = [];
   try {
-    const reference = inspectNRRDDataReference(root, { maxBytes: NATIVE_IMPORT_MAX_BYTES });
+    const references = inspectNRRDDataFiles(root, { maxBytes: NATIVE_IMPORT_MAX_BYTES }) ?? [];
     const integrity = asset.integrity;
     const digests = integrity?.dependencies ?? {};
     const keys = Object.keys(digests);
     const listed = asset.dependencies ?? [];
     if (integrity?.requireDependencies !== true) failures.push(`${asset.id}: scalar volume must require dependency integrity.`);
-    if (reference === undefined) {
+    if (references.length === 0) {
       if (keys.length || listed.length) failures.push(`${asset.id}: embedded NRRD has unexpected dependency metadata.`);
       validateScalarVolumeNamespace(projectDir, outputDir, asset, outputPath, root, [], failures);
       return failures;
     }
-    const path = safeNRRDDependencyPath(reference, basename(outputPath));
-    if (keys.length !== 1 || !Object.hasOwn(digests, reference) || listed.length !== 1 || listed[0] !== reference) {
-      failures.push(`${asset.id}: NRRD dependency metadata does not match the declared reference.`);
+    if (keys.length !== references.length || references.some((reference) => !Object.hasOwn(digests, reference))
+      || listed.length !== references.length || listed.some((item, index) => item !== references[index])) {
+      failures.push(`${asset.id}: NRRD dependency metadata does not match the declared references.`);
       return failures;
     }
-    const child = resolve(dirname(outputPath), path);
-    assertNoNativeSymlinks(projectDir, child);
-    const remaining = NATIVE_IMPORT_MAX_BYTES - root.byteLength;
-    if (remaining <= 0) throw new Error("NRRD root and dependency exceed the 64 MiB input budget");
-    const bytes = readBoundedNativeFile(child, remaining);
-    const digest = `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
-    if (digest !== digests[reference]!.toLowerCase()) failures.push(`${asset.id}: NRRD dependency hash mismatch for ${reference}.`);
-    validateScalarVolumeNamespace(projectDir, outputDir, asset, outputPath, root, [{ uri: reference, path, bytes }], failures);
+    let remaining = NATIVE_IMPORT_MAX_BYTES - root.byteLength;
+    const prepared: { uri: string; path: string; bytes: Buffer }[] = [];
+    for (const reference of references) {
+      const path = safeNRRDDependencyPath(reference, basename(outputPath));
+      const child = resolve(dirname(outputPath), path);
+      assertNoNativeSymlinks(projectDir, child);
+      if (remaining <= 0) throw new Error("NRRD root and dependencies exceed the 64 MiB input budget");
+      const bytes = readBoundedNativeFile(child, remaining);
+      remaining -= bytes.byteLength;
+      const digest = `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
+      if (digest !== digests[reference]!.toLowerCase()) failures.push(`${asset.id}: NRRD dependency hash mismatch for ${reference}.`);
+      prepared.push({ uri: reference, path, bytes });
+    }
+    validateScalarVolumeNamespace(projectDir, outputDir, asset, outputPath, root, prepared, failures);
   } catch (error) {
     failures.push(`${asset.id}: NRRD dependency validation failed: ${error instanceof Error ? error.message : String(error)}`);
   }

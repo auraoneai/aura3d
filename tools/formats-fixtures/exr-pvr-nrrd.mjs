@@ -335,14 +335,107 @@ export function encodeEXR({ width, height, channels, compression, lineOrder = 0,
   return new Writer().bytes(head).bytes(table.done()).bytes(body.done()).done();
 }
 
+/**
+ * Multipart / tiled writer (OpenEXR 2.0 multi-part layout): each part is { name, width, height, channels,
+ * compression: "none" | "zip", tiles?: { size, mipmap } }. Scanline parts use the compression's line count; tiled
+ * parts write every mip level (round down) of a MIPMAP_LEVELS pyramid, the level-n sample(x, y) being called with
+ * level-n coordinates and the level index as a third argument. `multipart` false writes a single-part file.
+ */
+export function encodeEXRParts(parts, multipart = parts.length > 1) {
+  const pixelType = { uint: 0, half: 1, float: 2 };
+  const size = (c) => (c.type === "half" ? 2 : 4);
+  const anyTiled = parts.some((p) => p.tiles);
+  const header = new Writer().u32(20000630).u32(2 | (multipart ? 0x1000 : 0) | (!multipart && anyTiled ? 0x200 : 0));
+  const plans = parts.map((part) => {
+    const chans = [...part.channels].sort((a, b) => (a.name < b.name ? -1 : 1));
+    const blocks = [];
+    if (part.tiles) {
+      const levels = part.tiles.mipmap ? Math.floor(Math.log2(Math.max(part.width, part.height))) + 1 : 1;
+      for (let l = 0; l < levels; l++) {
+        const lw = Math.max(1, Math.floor(part.width / 2 ** l)), lh = Math.max(1, Math.floor(part.height / 2 ** l));
+        for (let ty = 0; ty * part.tiles.size < lh; ty++) for (let tx = 0; tx * part.tiles.size < lw; tx++) {
+          const x0 = tx * part.tiles.size, y0 = ty * part.tiles.size;
+          blocks.push({ tile: [tx, ty, l, l], x0, y0, w: Math.min(part.tiles.size, lw - x0), h: Math.min(part.tiles.size, lh - y0), level: l });
+        }
+      }
+    } else {
+      const lines = LINES[part.compression];
+      for (let y0 = 0; y0 < part.height; y0 += lines) blocks.push({ y: y0, x0: 0, y0, w: part.width, h: Math.min(lines, part.height - y0), level: 0 });
+    }
+    return { part, chans, blocks };
+  });
+  for (const { part, chans, blocks } of plans) {
+    const attr = (name, type, body) => header.str(name).str(type).i32(body.length).bytes(body);
+    const chlist = new Writer();
+    for (const c of chans) chlist.str(c.name).i32(pixelType[c.type]).u8(0).bytes([0, 0, 0]).i32(1).i32(1);
+    chlist.u8(0);
+    attr("channels", "chlist", chlist.done());
+    if (multipart) attr("chunkCount", "int", new Writer().i32(blocks.length).done());
+    attr("compression", "compression", [COMPRESSION[part.compression]]);
+    const box = new Writer().i32(0).i32(0).i32(part.width - 1).i32(part.height - 1).done();
+    attr("dataWindow", "box2i", box);
+    attr("displayWindow", "box2i", box);
+    attr("lineOrder", "lineOrder", [0]);
+    if (multipart) attr("name", "string", Buffer.from(part.name, "latin1"));
+    attr("pixelAspectRatio", "float", new Writer().f32(1).done());
+    attr("screenWindowCenter", "v2f", new Writer().f32(0).f32(0).done());
+    attr("screenWindowWidth", "float", new Writer().f32(1).done());
+    if (part.tiles) attr("tiles", "tiledesc", new Writer().u32(part.tiles.size).u32(part.tiles.size).u8(part.tiles.mipmap ? 1 : 0).done());
+    if (multipart) attr("type", "string", Buffer.from(part.tiles ? "tiledimage" : "scanlineimage", "latin1"));
+    header.u8(0);
+  }
+  if (multipart) header.u8(0);
+  const head = header.done();
+  const total = plans.reduce((sum, p) => sum + p.blocks.length, 0);
+  const body = new Writer();
+  const offsets = [];
+  const dataStart = head.length + total * 8;
+  plans.forEach(({ part, chans, blocks }, partIndex) => {
+    for (const block of blocks) {
+      const raw = new Uint8Array(block.h * block.w * chans.reduce((s, ch) => s + size(ch), 0));
+      const dv = new DataView(raw.buffer);
+      let o = 0;
+      for (let y = block.y0; y < block.y0 + block.h; y++) for (const ch of chans) for (let x = block.x0; x < block.x0 + block.w; x++) {
+        const v = ch.sample(x, y, block.level);
+        if (ch.type === "half") { dv.setUint16(o, toHalf(v), true); o += 2; }
+        else if (ch.type === "float") { dv.setFloat32(o, v, true); o += 4; }
+        else { dv.setUint32(o, v >>> 0, true); o += 4; }
+      }
+      let packed = part.compression === "zip" ? new Uint8Array(deflateSync(reorderPredict(raw), { level: 9 })) : raw;
+      if (packed.length >= raw.length) packed = raw;
+      offsets.push(dataStart + body.length);
+      if (multipart) body.i32(partIndex);
+      if (block.tile) for (const v of block.tile) body.i32(v); else body.i32(block.y);
+      body.i32(packed.length).bytes(packed);
+    }
+  });
+  const table = new Writer();
+  for (const off of offsets) table.u64(off);
+  return new Writer().bytes(head).bytes(table.done()).bytes(body.done()).done();
+}
+
 // ---------------------------------------------------------------- PVR v3
-function pvr({ width, height, channelBits, channelType, colorSpace, levels, pixelFormatLo = 0, pixelFormatHi }) {
-  const w = new Writer().u32(0x03525650).u32(0);
+function pvr({ width, height, channelBits, channelType, colorSpace, levels, pixelFormatLo = 0, pixelFormatHi, flags = 0, surfaces = 1, faces = 1, metadata = new Uint8Array(0), mips }) {
+  const w = new Writer().u32(0x03525650).u32(flags);
   if (pixelFormatHi === 0) w.u32(pixelFormatLo).u32(0);
   else w.u32(0x61626772).u32(channelBits);
-  w.u32(colorSpace === "srgb" ? 1 : 0).u32(channelType).u32(height).u32(width).u32(1).u32(1).u32(1).u32(levels.length).u32(0);
+  w.u32(colorSpace === "srgb" ? 1 : 0).u32(channelType).u32(height).u32(width).u32(1).u32(surfaces).u32(faces).u32(mips ?? levels.length).u32(metadata.length);
+  w.bytes(metadata);
   for (const level of levels) w.bytes(level);
   return w.done();
+}
+/** PVR v3 metadata block: FourCC "PVR\x03", key, data. */
+function pvrMeta(key, data) { return new Writer().u32(0x03525650).u32(key).u32(data.length).bytes(data).done(); }
+/**
+ * One solid-colour PVRTC1 4bpp RGB word: colour A = colour B = the RGB555 opaque colour, modulation all 0 (colour A).
+ * Neighbour interpolation of identical words is the same colour, so the texture is uniform at the 5-bit value.
+ */
+function pvrtcSolid4(r5, g5, b5) {
+  const color = 0x8000 | (r5 << 10) | (g5 << 5) | b5;
+  const a = 0x8000 | (r5 << 10) | (g5 << 5) | (b5 & 0x1e); // colour A has a 4-bit blue; its bit 0 is the mode flag (0)
+  const bytes = new Uint8Array(8), dv = new DataView(bytes.buffer);
+  dv.setUint32(0, 0, true); dv.setUint16(4, a, true); dv.setUint16(6, color, true);
+  return bytes;
 }
 function rgb565(r, g, b) { return ((Math.round(r * 31 / 255) << 11) | (Math.round(g * 63 / 255) << 5) | Math.round(b * 31 / 255)) & 0xffff; }
 /** One solid-colour BC1 block: color0 > color1 selects 4-colour mode, all indices 0 => color0 everywhere. */
@@ -408,6 +501,30 @@ for (const compression of ["piz", "zip", "rle", "pxr24"]) {
     { width: oddW, height: oddH, compression, dataWindow: [3, -2, 3 + oddW - 1, -2 + oddH - 1], lineOrder: compression === "zip" ? "decreasing" : "increasing", channels: "B half, G float, R half, id uint = x*1000+y", pattern: "exrPattern" });
 }
 
+// HDRI selection fixtures: a two-part file (part 0 "warm" constant (4, 2, 1), part 1 "cool" constant (0.5, 1, 4) with a
+// "sky" layer (sky.R/G/B = 8, 8, 8) beside its root RGB), and a tiled mipmapped panorama whose level n is the constant
+// 2^n grey (level 0 = 1, level 1 = 2, level 2 = 4 ...), so a level selection is visible as exposure.
+const constant = (r, g, b) => ["R", "G", "B"].map((name, i) => ({ name, type: "half", sample: () => [r, g, b][i] }));
+describe("exr", "parts-warm-cool.exr", encodeEXRParts([
+  { name: "warm", width: 64, height: 32, compression: "zip", channels: constant(4, 2, 1) },
+  { name: "cool", width: 64, height: 32, compression: "none", channels: [...constant(0.5, 1, 4), ...["R", "G", "B"].map((c) => ({ name: `sky.${c}`, type: "half", sample: () => 8 }))] }
+]), { parts: ["warm (4,2,1) zip", "cool (0.5,1,4) none + layer sky (8,8,8)"], width: 64, height: 32 });
+describe("exr", "mip-levels-grey.exr", encodeEXRParts([
+  { name: "mip", width: 64, height: 32, compression: "zip", tiles: { size: 16, mipmap: true },
+    channels: ["R", "G", "B"].map((name) => ({ name, type: "half", sample: (_x, _y, level) => 2 ** level })) }
+], false), { width: 64, height: 32, tiles: "16x16 MIPMAP_LEVELS round-down", levels: "level n = constant grey 2^n (7 levels)" });
+// Incomplete offset table (all zero entries), as left by an interrupted writer or a combining tool: readers rebuild
+// it by walking the chunks. Same pixels as pattern-zip-half.exr.
+{
+  const bytes = encodeEXR({ width: 64, height: 32, channels: rgbChannels(64, 32, "half"), compression: "zip" }).slice();
+  const dv = new DataView(bytes.buffer);
+  let at = 8;
+  const cstr = () => { const s = at; while (bytes[at] !== 0) at++; at++; return at - s - 1; };
+  while (cstr() > 0) { cstr(); at += 4 + dv.getInt32(at, true); }
+  for (let i = 0; i < 2; i++) dv.setBigUint64(at + i * 8, 0n, true);
+  describe("exr", "pattern-zip-half-no-offsets.exr", bytes, { width: 64, height: 32, compression: "zip", pattern: "exrPattern", note: "zeroed offset table" });
+}
+
 const rgba8 = new Uint8Array(8 * 8 * 4);
 for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) rgba8.set(PVR_RGBA8_COLORS[(y < 4 ? 0 : 2) + (x < 4 ? 0 : 1)], (y * 8 + x) * 4);
 const rgba8Mip = new Uint8Array(4 * 4 * 4);
@@ -427,6 +544,71 @@ PVR_BC1_COLORS.forEach((c, i) => bc1.set(bc1Solid(...c), i * 8));
 describe("pvr", "quadrants-bc1.pvr", pvr({ width: 8, height: 8, channelType: 0, colorSpace: "linear", levels: [bc1], pixelFormatLo: 7, pixelFormatHi: 0 }),
   { width: 8, height: 8, encoding: "bc1", colorSpace: "linear", quadrants: "TL red, TR green, BL blue, BR white (565 endpoints)" });
 
+// ETC1: blocks from Android's etc1tool (independent encoder) for the same 8x8 quadrant image as the RGBA8 fixture.
+const etc1Blocks = new Uint8Array(readFileSync(path.join(root, "tools/formats-fixtures/sources/quadrants-8x8.etc1")));
+describe("pvr", "quadrants-etc1.pvr", pvr({ width: 8, height: 8, channelType: 0, colorSpace: "linear", levels: [etc1Blocks], pixelFormatLo: 6, pixelFormatHi: 0 }),
+  { width: 8, height: 8, encoding: "etc1 (etc1tool blocks)", quadrants: "TL (230,40,40) TR (40,200,60) BL (40,80,230) BR (240,220,40), ETC1 quantized (+-12)" });
+// The same ETC1 blocks are valid ETC2 RGB8 (ETC2 is a superset: no out-of-range differential sums here).
+describe("pvr", "quadrants-etc2.pvr", pvr({ width: 8, height: 8, channelType: 0, colorSpace: "linear", levels: [etc1Blocks], pixelFormatLo: 22, pixelFormatHi: 0 }),
+  { width: 8, height: 8, encoding: "etc2-rgb", quadrants: "same as quadrants-etc1.pvr" });
+// PVRTC1 4bpp, 8x8 (2x2 words, Morton order): uniform colour (31, 16, 4) in RGB555, i.e. sRGB-stored (255, 132, 33).
+describe("pvr", "solid-pvrtc4.pvr", pvr({ width: 8, height: 8, channelType: 0, colorSpace: "linear",
+  levels: [new Uint8Array([...pvrtcSolid4(31, 16, 4), ...pvrtcSolid4(31, 16, 4), ...pvrtcSolid4(31, 16, 4), ...pvrtcSolid4(31, 16, 4)])], pixelFormatLo: 2, pixelFormatHi: 0 }),
+  { width: 8, height: 8, encoding: "pvrtc1-4-rgb", color: "uniform (255, 132, 33) +-2" });
+// Premultiplied sRGB RGBA8, flag 2: left half straight (230,40,40) at alpha 128 stored as round(c*128/255);
+// right half opaque (40,200,60).
+{
+  const px = new Uint8Array(8 * 8 * 4);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const o = (y * 8 + x) * 4;
+    if (x < 4) px.set([Math.round(230 * 128 / 255), Math.round(40 * 128 / 255), Math.round(40 * 128 / 255), 128], o);
+    else px.set([40, 200, 60, 255], o);
+  }
+  describe("pvr", "premultiplied-srgb.pvr", pvr({ width: 8, height: 8, channelBits: 0x08080808, channelType: 0, colorSpace: "srgb", levels: [px], pixelFormatHi: 1, flags: 2 }),
+    { width: 8, height: 8, premultiplied: true, pixels: "left half straight (230,40,40) a=128 (+-2 after straightening), right half opaque (40,200,60)" });
+}
+// Orientation metadata y = up: rows are stored bottom first. Stored top row is blue/yellow, so after the flip the
+// displayed image equals quadrants-rgba8-srgb.pvr (TL red, TR green, BL blue, BR yellow).
+{
+  const flipped = new Uint8Array(8 * 8 * 4);
+  for (let y = 0; y < 8; y++) flipped.set(rgba8.subarray((7 - y) * 32, (8 - y) * 32), y * 32);
+  describe("pvr", "orientation-flip-y.pvr", pvr({ width: 8, height: 8, channelBits: 0x08080808, channelType: 0, colorSpace: "srgb", levels: [flipped], pixelFormatHi: 1,
+    metadata: pvrMeta(3, Uint8Array.of(0, 1, 0)) }),
+    { width: 8, height: 8, orientation: "x right, y up, z in", displayed: "same as quadrants-rgba8-srgb.pvr after the flip" });
+}
+// Cube map, 4x4 faces in file order +X -X +Y -Y +Z -Z, each a distinct solid colour.
+const CUBE_COLORS = [[255, 0, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [0, 0, 255], [255, 255, 0]];
+describe("pvr", "cube-faces.pvr", pvr({ width: 4, height: 4, channelBits: 0x08080808, channelType: 0, colorSpace: "srgb", pixelFormatHi: 1, faces: 6, mips: 1,
+  levels: CUBE_COLORS.map((c) => new Uint8Array(16 * 4).map((_, i) => (i % 4 === 3 ? 255 : c[i % 4]))) }),
+  { width: 4, height: 4, faces: "+X red, -X cyan, +Y green, -Y magenta, +Z blue, -Z yellow" });
+// Texture array: 3 surfaces of 4x4, solid red, green, blue.
+describe("pvr", "array-3-layers.pvr", pvr({ width: 4, height: 4, channelBits: 0x08080808, channelType: 0, colorSpace: "srgb", pixelFormatHi: 1, surfaces: 3, mips: 1,
+  levels: [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map((c) => new Uint8Array(16 * 4).map((_, i) => (i % 4 === 3 ? 255 : c[i % 4]))) }),
+  { width: 4, height: 4, layers: "0 red, 1 green, 2 blue" });
+
+// Multi-file detached data: a .nhdr naming 4 gzip slab files via a printf range (each holds 6 z-slices of the
+// same 24^3 field), and an int32 variant (values x1000 + 17, so float32 conversion is exact) and a float64 one.
+{
+  const n = 24, field = new Uint8Array(n * n * n);
+  let o = 0;
+  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) field[o++] = nrrdField(x, y, z, n);
+  const slab = (n * n * n) / 4;
+  for (let i = 0; i < 4; i++) {
+    const gz = new Uint8Array(gzipSync(field.subarray(i * slab, (i + 1) * slab), { level: 9, mtime: 0 })); gz[9] = 255;
+    describe("nrrd", `shells-slab${i}.raw.gz`, gz, { slab: i, of: "shells-multi.nhdr" });
+  }
+  const nhdr = `NRRD0004\n# Aura3D generated fixture (CC0): shells field split into 4 gzip slabs\ntype: uint8\ndimension: 3\nspace: left-posterior-superior\nsizes: ${n} ${n} ${n}\nspace directions: (1,0,0) (0,1,0) (0,0,1)\nkinds: domain domain domain\nencoding: gzip\nspace origin: (0,0,0)\ndata file: shells-slab%d.raw.gz 0 3 1 2\n`;
+  describe("nrrd", "shells-multi.nhdr", new Uint8Array(Buffer.from(nhdr, "latin1")), { sizes: [n, n, n], files: 4, subdim: 2, field: "same samples as shells-raw.nrrd" });
+  const ints = new Uint8Array(n * n * n * 4), iv = new DataView(ints.buffer);
+  for (let i = 0; i < field.length; i++) iv.setInt32(i * 4, field[i] * 1000 + 17, true);
+  const ihdr = `NRRD0004\n# Aura3D generated fixture (CC0): shells field as int32 = value*1000+17\ntype: int32\ndimension: 3\nspace: left-posterior-superior\nsizes: ${n} ${n} ${n}\nspace directions: (1,0,0) (0,1,0) (0,0,1)\nendian: little\nencoding: raw\nspace origin: (0,0,0)\n\n`;
+  describe("nrrd", "shells-int32.nrrd", new Writer().bytes(Buffer.from(ihdr, "latin1")).bytes(ints).done(), { sizes: [n, n, n], type: "int32", values: "nrrdField*1000+17 (17..250017)" });
+  const dbl = new Uint8Array(n * n * n * 8), dv = new DataView(dbl.buffer);
+  for (let i = 0; i < field.length; i++) dv.setFloat64(i * 8, field[i] / 250, true);
+  const dhdr = `NRRD0004\n# Aura3D generated fixture (CC0): shells field as float64 = value/250\ntype: double\ndimension: 3\nspace: left-posterior-superior\nsizes: ${n} ${n} ${n}\nspace directions: (1,0,0) (0,1,0) (0,0,1)\nendian: little\nencoding: gzip\nspace origin: (0,0,0)\n\n`;
+  const dgz = new Uint8Array(gzipSync(dbl, { level: 9, mtime: 0 })); dgz[9] = 255;
+  describe("nrrd", "shells-float64.nrrd", new Writer().bytes(Buffer.from(dhdr, "latin1")).bytes(dgz).done(), { sizes: [n, n, n], type: "double", values: "nrrdField/250 (0..1)" });
+}
 describe("nrrd", "shells-raw.nrrd", nrrd("raw", 24), { sizes: [24, 24, 24], type: "uint8", encoding: "raw", space: "left-posterior-superior", field: "nrrdField: 250 core r<0.3, 160 shell 0.55-0.65, 90 shell 0.85-0.95" });
 describe("nrrd", "shells-gzip.nrrd", nrrd("gzip", 24), { sizes: [24, 24, 24], type: "uint8", encoding: "gzip", space: "left-posterior-superior", field: "same as shells-raw.nrrd" });
 

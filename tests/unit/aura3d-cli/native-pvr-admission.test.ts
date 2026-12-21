@@ -92,10 +92,11 @@ describe("bounded PVR texture admission", () => {
     const root = project();
     const badMagic = pvr(); badMagic.writeUInt32LE(0, 0);
     const badDimensions = pvr(); badDimensions.writeUInt32LE(0, 28);
+    const malformedMetadata = pvr({ metadata: Buffer.from([1, 2, 3, 4]) }); // shorter than a metadata block header
     const unsupported = Buffer.concat([pvr().subarray(0, 52), Buffer.alloc(32)]);
-    unsupported.writeUInt32LE(0, 8); unsupported.writeUInt32LE(0, 12); // PVRTC blocks, no device declared
+    unsupported.writeUInt32LE(27, 8); unsupported.writeUInt32LE(0, 12); // ASTC 4x4: no CPU decoder, no device declared
     for (const [name, bytes] of [
-      ["magic", badMagic], ["short", pvr().subarray(0, 55)], ["dimensions", badDimensions], ["unsupported", unsupported]
+      ["magic", badMagic], ["short", pvr().subarray(0, 55)], ["dimensions", badDimensions], ["unsupported", unsupported], ["metadata", malformedMetadata]
     ] as const) {
       writeFileSync(join(root, `assets/${name}.pvr`), bytes);
       await expect(addAssetAsync({ projectDir: root, file: `assets/${name}.pvr`, name })).rejects.toThrow();
@@ -105,7 +106,7 @@ describe("bounded PVR texture admission", () => {
     writeFileSync(join(root, "assets/large.pvr"), pvr());
     truncateSync(join(root, "assets/large.pvr"), 64 * 1024 * 1024 + 1);
     await expect(addAssetAsync({ projectDir: root, file: "assets/large.pvr", name: "large" })).rejects.toThrow(/64 MiB/);
-    await expect(addAssetAsync({ projectDir: root, file: "assets/unsupported.pvr", name: "unsupported" })).rejects.toThrow(/requires a GPU format or a transcoder/);
+    await expect(addAssetAsync({ projectDir: root, file: "assets/unsupported.pvr", name: "unsupported" })).rejects.toThrow(/PVR pixel format 27 is unsupported/);
     writeFileSync(join(root, "assets/good.pvr"), pvr());
     await expect(addAssetAsync({ projectDir: root, file: "assets/good.pvr", name: "wrong", type: "model" })).rejects.toThrow(/must use --type texture/);
     expect(existsSync(join(root, "aura.assets.json"))).toBe(false);
@@ -146,8 +147,9 @@ describe("bounded PVR texture admission", () => {
   it("reports bridge limits for metadata and premultiplied textures while admitting supported high-bit-depth encodings", async () => {
     const root = project();
     for (const [name, bytes, warning] of [
-      ["metadata", pvr({ metadata: Buffer.from([1, 2, 3, 4]) }), /does not support PVR orientation or other metadata/],
-      ["premultiplied", pvr({ flags: 2 }), /transparent linear RGBA8 pixels/]
+      // A real orientation block (FourCC PVR\x03, key 3, 3 bytes: x right, y up, z in) is applied, not refused.
+      ["metadata", pvr({ metadata: Buffer.from([0x50, 0x56, 0x52, 0x03, 3, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0]) }), /orientation applied: y flipped/],
+      ["premultiplied", pvr({ flags: 2 }), /converted to straight alpha/]
     ] as const) {
       writeFileSync(join(root, `assets/${name}.pvr`), bytes);
       const entry = (await addAssetAsync({ projectDir: root, file: `assets/${name}.pvr`, name })).manifest.assets.find((item) => item.id === name)!;

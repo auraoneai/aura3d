@@ -213,9 +213,31 @@ export function inspectScalarVolume(
   if (!Number.isSafeInteger(count) || count > maxVoxels || count !== scientific.samples.length) {
     fail("SCALAR_VOLUME_INVALID_SIZE", "The sample count exceeds the volume limit or does not match its dimensions");
   }
-  const samples = scientific.samples;
+  let samples = scientific.samples;
+  const conversionDiagnostics: ScientificDiagnostic[] = [];
+  if (!convert && (samples instanceof Int32Array || samples instanceof Uint32Array || samples instanceof Float64Array)) {
+    // 32-bit integer and float64 samples keep their source units: they convert to float32 storage with a range
+    // check. Values beyond the float32 range fail; integers above 2^24 and doubles round to the nearest float32,
+    // and the largest resulting error is reported.
+    const out = new Float32Array(samples.length);
+    let maxAbsolute = 0, maxRelative = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const value = samples[i]!;
+      if (!Number.isFinite(value)) fail("SCALAR_VOLUME_NONFINITE_SAMPLE", "Scalar samples must be finite");
+      const rounded = Math.fround(value);
+      if (!Number.isFinite(rounded)) fail("SCALAR_VOLUME_RANGE", `Sample ${value} at index ${i} is outside the float32 range`);
+      out[i] = rounded;
+      const error = Math.abs(rounded - value);
+      if (error > 0) { maxAbsolute = Math.max(maxAbsolute, error); maxRelative = Math.max(maxRelative, error / Math.abs(value)); }
+    }
+    const typeName = samples instanceof Int32Array ? "int32" : samples instanceof Uint32Array ? "uint32" : "float64";
+    conversionDiagnostics.push(maxAbsolute === 0
+      ? { code: "SCALAR_VOLUME_CONVERTED", message: `${typeName} samples were converted to float32 exactly` }
+      : { code: "SCALAR_VOLUME_ROUNDED", message: `${typeName} samples were rounded to float32 (max absolute error ${maxAbsolute}, max relative error ${maxRelative.toExponential(2)})` });
+    samples = out;
+  }
   if (!convert && !(samples instanceof Int8Array || samples instanceof Uint8Array || samples instanceof Int16Array || samples instanceof Uint16Array || samples instanceof Float32Array)) {
-    fail("SCALAR_VOLUME_UNSUPPORTED_TYPE", "Only int8, uint8, int16, uint16 and float32 samples are supported without conversion");
+    fail("SCALAR_VOLUME_UNSUPPORTED_TYPE", "Only int8, uint8, int16, uint16, int32, uint32, float32 and float64 samples are supported");
   }
   let low = Infinity, high = -Infinity;
   for (const value of samples) {
@@ -271,7 +293,7 @@ export function inspectScalarVolume(
     data,
     dataToLocal,
     metadata,
-    diagnostics: Object.freeze([...scientific.diagnostics])
+    diagnostics: Object.freeze([...scientific.diagnostics, ...conversionDiagnostics])
   };
 }
 
