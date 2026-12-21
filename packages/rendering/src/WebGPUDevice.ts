@@ -2127,7 +2127,9 @@ export class WebGPUDevice implements RenderDevice {
         "texture-compression-etc2",
         "texture-compression-bc",
         // Lets r11f_g11f_b10f be a render-target format where the adapter offers it.
-        "rg11b10ufloat-renderable"
+        "rg11b10ufloat-renderable",
+        // fp16 WGSL for the FFX / OIDN progressive beauty denoiser (`renderer.pathTrace({ denoise: "oidn" })`).
+        "shader-f16"
       ];
       const requestedFeatures = !options.device
         ? [...requiredFeatures, ...optionalFeatures.filter((feature) => Boolean(adapter.features?.has(feature)) && !requiredFeatures.includes(feature))]

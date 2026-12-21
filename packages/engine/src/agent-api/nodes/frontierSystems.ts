@@ -25,6 +25,7 @@ import type { AuraCameraRig, AuraEaseName } from "../../contracts/camera.js";
 import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
 import { AuraNodeBuilder } from "./builder.js";
+import { PATH_TRACE_USER_DATA_KEY, readPathTraceStats, type AuraPathTraceNodeSpec, type ScenePathTraceStats } from "../pathtrace/state.js";
 import { postEffectBuilders } from "./effects.post.js";
 import { lights } from "./lights.js";
 import { primitives } from "./primitives.js";
@@ -693,17 +694,92 @@ export function worldFloatingOrigin(options: AuraFloatingOriginBuilderOptions = 
 export interface AuraPathTraceBuilderOptions extends PathTracerOptions {
   readonly name?: string;
   readonly order?: AuraPostPassOrder;
+  /** `false` keeps the node in the scene but draws the raster frame (default `true`). */
   readonly enabled?: boolean;
+  /**
+   * Trace resolution as a fraction of the canvas, in (0, 1]. Default from the quality tier: `low` 0.5, `medium` 0.75,
+   * `high` and `ultra` 1. The traced image is upsampled bilinearly onto the frame.
+   */
+  readonly resolutionScale?: number;
+  /** Samples per pixel after which tracing stops and the converged image is kept (default 4096). */
+  readonly maxSamples?: number;
+  /** Triangle budget over all distinct meshes (default 4 000 000); meshes past it stay raster-only with a warning. */
+  readonly maxTriangles?: number;
+  /** Edge of the per-texture tile in the material texture atlas (default by tier: 256 low/medium, 512 high/ultra). */
+  readonly textureSize?: number;
 }
+
+/** What the mounted path tracer reports; see {@link AuraPathTraceBuilder.stats}. */
+export type AuraPathTraceStats = ScenePathTraceStats;
 
 export interface AuraPathTraceHandle {
   readonly descriptor: PathTracerDescriptor;
   readonly fallbackPostPass: AuraCustomPostPass;
   buildBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles?: number): PathTraceBvh;
+  /** Live state of the tracer this node mounted (backend, samples accumulated, resets, timings, warnings). */
+  stats(): AuraPathTraceStats;
 }
 
-/** `renderer.pathTrace(...)` — BVH-accelerated WebGPU compute progressive path tracer + Hush 1-spp denoiser. */
-export function rendererPathTrace(options: AuraPathTraceBuilderOptions = {}): AuraPathTraceHandle {
+let pathTraceSequence = 0;
+
+/**
+ * Scene node returned by `renderer.pathTrace(...)`. Add it to a scene and every frame of that app is path traced on
+ * the GPU: a BVH is built from the frame's render items (static meshes are cached, skinned and morphed meshes are
+ * refitted), materials keep their base colour, metallic-roughness, normal and emissive textures, alpha cut-outs,
+ * transmission and unlit surfaces, directional / point / spot / rect-area lights are sampled with shadow rays, and
+ * escaped paths read the environment (HDRI map, cube probe, hemisphere, gradient or ambient). Samples accumulate
+ * while the camera, scene, lights and environment stay still and reset on any change; the running mean is denoised
+ * and composited over the raster frame before bloom and tone mapping, so the frame's post stack still applies and
+ * pixels whose primary ray hits nothing keep the raster background (sky, HDRI backdrop, particles).
+ *
+ * WebGPU traces in a compute shader on the renderer's own device; WebGL2 traces in a fragment shader with the scene
+ * packed into float textures. Both read the same packed scene and produce matching images.
+ */
+export class AuraPathTraceBuilder extends AuraNodeBuilder<AuraGroupNode> implements AuraPathTraceHandle {
+  readonly descriptor: PathTracerDescriptor;
+  readonly fallbackPostPass: AuraCustomPostPass;
+  /** Id the mounted tracer publishes its stats under. */
+  readonly pathTraceId: string;
+
+  constructor(node: AuraGroupNode, descriptor: PathTracerDescriptor, fallbackPostPass: AuraCustomPostPass, id: string) {
+    super(node);
+    this.descriptor = descriptor;
+    this.fallbackPostPass = fallbackPostPass;
+    this.pathTraceId = id;
+  }
+
+  buildBvh(mesh: PathTraceTriangleMesh, maxLeafTriangles?: number): PathTraceBvh {
+    return buildPathTraceBvh(mesh, maxLeafTriangles);
+  }
+
+  stats(): AuraPathTraceStats {
+    return readPathTraceStats(this.pathTraceId);
+  }
+}
+
+/**
+ * `renderer.pathTrace(...)`: a progressive GPU path tracer for the whole scene. Add the returned node to a scene
+ * (`scene().add(renderer.pathTrace({ maxBounces: 6 }))`); see {@link AuraPathTraceBuilder} for what is traced.
+ * `denoise` picks the denoiser applied to the running mean: `"hush"` (default, edge-stopping a-trous on depth and
+ * normal), `"oidn"` (the FFX / OIDN progressive beauty denoiser: fp16 compute on WebGPU with `shader-f16`, its
+ * joint-bilateral fallback on WebGL2) or `"none"`. `descriptor`, `fallbackPostPass` and `buildBvh` remain available
+ * for apps that drive the kernels themselves.
+ *
+ * @example
+ * ```ts
+ * import { createAuraApp, lights, material, primitives, renderer, scene } from "@aura3d/engine";
+ *
+ * const pathTrace = renderer.pathTrace({ maxBounces: 6, denoise: "oidn" });
+ * const world = scene()
+ *   .add(primitives.sphere({ size: [1, 1, 1], position: [0, 0.5, 0], material: material.pbr({ color: "#ffffff", metallic: 1, roughness: 0.1 }) }))
+ *   .add(primitives.plane({ size: [10, 1, 10], material: material.pbr({ color: "#808080" }) }))
+ *   .add(lights.sun({ elevationDeg: 40, intensity: 3 }))
+ *   .add(pathTrace);
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: world });
+ * app.onFrame(() => console.log(pathTrace.stats().samples));
+ * ```
+ */
+export function rendererPathTrace(options: AuraPathTraceBuilderOptions = {}): AuraPathTraceBuilder {
   const descriptor = createPathTracerConfig(options);
   const fallbackPostPass = postEffectBuilders.shaderPass({
     name: options.name ?? `path-trace-denoise:${descriptor.denoise}`,
@@ -714,11 +790,34 @@ export function rendererPathTrace(options: AuraPathTraceBuilderOptions = {}): Au
     inputs: descriptor.fallbackPass.inputs,
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
   });
-  return Object.freeze({
-    descriptor,
-    fallbackPostPass,
-    buildBvh: (mesh: PathTraceTriangleMesh, maxLeafTriangles?: number) => buildPathTraceBvh(mesh, maxLeafTriangles)
-  });
+  const positive = (value: number | undefined, label: string, max = Infinity): number | undefined => {
+    if (value === undefined) return undefined;
+    if (!Number.isFinite(value) || value <= 0 || value > max) throw new RangeError(`renderer.pathTrace: ${label} must be in (0, ${max}] (got ${value}).`);
+    return value;
+  };
+  const resolutionScale = positive(options.resolutionScale, "resolutionScale", 1);
+  const maxSamples = positive(options.maxSamples, "maxSamples") ?? 4096;
+  const maxTriangles = positive(options.maxTriangles, "maxTriangles") ?? 4_000_000;
+  const textureSize = positive(options.textureSize, "textureSize", 4096);
+  if (textureSize !== undefined && !Number.isInteger(textureSize)) throw new RangeError("renderer.pathTrace: textureSize must be an integer.");
+  pathTraceSequence += 1;
+  const id = `${options.name ?? "path-trace"}#${pathTraceSequence}`;
+  const spec: AuraPathTraceNodeSpec = {
+    id,
+    enabled: options.enabled !== false,
+    denoise: descriptor.denoise,
+    maxBounces: descriptor.maxBounces,
+    samplesPerFrame: descriptor.samplesPerFrame,
+    progressive: descriptor.progressive,
+    russianRouletteBounce: descriptor.russianRouletteBounce,
+    radianceClamp: descriptor.radianceClamp,
+    ...(resolutionScale !== undefined ? { resolutionScale } : {}),
+    maxSamples: Math.ceil(maxSamples),
+    maxTriangles: Math.ceil(maxTriangles),
+    ...(textureSize !== undefined ? { textureSize } : {})
+  };
+  const node: AuraGroupNode = { kind: "group", name: options.name ?? "path-trace", children: [], userData: { [PATH_TRACE_USER_DATA_KEY]: spec } };
+  return new AuraPathTraceBuilder(node, descriptor, fallbackPostPass, id);
 }
 
 export interface AuraCameraDirectorHandle {
