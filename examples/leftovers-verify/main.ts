@@ -3,7 +3,7 @@
  *
  *   /examples/leftovers-verify/index.html?case=<id>&backend=webgl2|webgpu
  *
- * Case tables live in ./cases/*.ts (physics, options, labels). The engine sets `data-aura3d-ready="true"` on <body>
+ * Case tables live in ./cases/*.ts (physics, options, labels, assets). The engine sets `data-aura3d-ready="true"` on <body>
  * after the first complete frame; a mount failure sets it to "error" with the message in `window.__LEFTOVERS__.error`.
  * `window.__LEFTOVERS__.probe` holds the case's post-ready probe result, `.live()` a per-frame probe, `.diagnostics()`
  * the app diagnostics.
@@ -13,8 +13,9 @@ import type { LeftoverCaseTable } from "./cases/types";
 import { PHYSICS_CASES } from "./cases/physics";
 import { OPTIONS_CASES } from "./cases/options";
 import { LABEL_CASES } from "./cases/labels";
+import { ASSET_CASES } from "./cases/assets";
 
-const CASES: LeftoverCaseTable = { ...PHYSICS_CASES, ...OPTIONS_CASES, ...LABEL_CASES };
+const CASES: LeftoverCaseTable = { ...PHYSICS_CASES, ...OPTIONS_CASES, ...LABEL_CASES, ...ASSET_CASES };
 
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
