@@ -74,7 +74,7 @@ import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import type { ProjectedSpotResource as RendererProjectedSpotResource } from "@aura3d/rendering";
 import { disposePrd02Probes, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
-import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
+import { postV2ModulesReady, preloadLegacySmaa, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
 import { isPlainDefaultOutput, recordPlainLookHdrSupport, usesKhronosNeutral } from "../looks/plainLook.js";
 import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginPrd07RendererOperation, bindPrd07RendererAuthority,
   endPrd07RendererOperation, withBorrowedPrd07RendererOperation, withPrd07RendererCanvasLock,
@@ -427,6 +427,19 @@ function webGPUOwnershipCleanupFailure(error: unknown, cleanupFailures: readonly
   );
   failure.cause = new AggregateError([error, ...cleanupFailures], "Renderer initialization and cleanup failed", { cause: error });
   return failure;
+}
+
+/**
+ * Whether the mount's post bag (authored look, output context, tier AA; the same compile the frame path submits) carries
+ * the legacy `smaa` pass: `compat.post: "3.0"` / A3D_QR_POST off with an SMAA resolution. The v2 chain runs SMAA as S11
+ * from its own lazily loaded bundle and never submits it.
+ */
+export function mountSubmitsLegacySmaa(snapshot: AuraSceneSnapshot, canvas: HTMLCanvasElement | OffscreenCanvas): boolean {
+  try {
+    return Boolean(createProductionRuntimePostprocess(snapshot, [], canvas.width, canvas.height, true, { canvas }).smaa);
+  } catch {
+    return false;
+  }
 }
 
 /** Preserve the canvas-specific overload so WebGL2 is not widened to all rendering contexts. */
@@ -1398,9 +1411,15 @@ export async function createProductionRuntimeSceneRenderer(
       (requestedOutput?.toneMapping === "custom" || (outputPolicy.alphaMode !== "opaque" && flags.on("A3D_QR_POST")))
       ? postV2ModulesReady().catch(() => undefined)
       : undefined;
+    // The legacy WebGL2 chain's SMAA programs and lookup tables load lazily; when this mount's post bag submits a
+    // `smaa` pass, load them alongside the scene compile so the first frame is anti-aliased (no `SMAA_PENDING`).
+    const legacySmaaModules = backendSelection.active === "webgl2" && mountSubmitsLegacySmaa(snapshot, canvas)
+      ? preloadLegacySmaa()
+      : undefined;
     await ensureOptionalLanesForScene(snapshot.nodes);
     const compiledScene = await compileScene(snapshot, sceneCompileCtx);
     if (outputPostModules) await outputPostModules;
+    if (legacySmaaModules) await legacySmaaModules;
     markTiming("a3d:mount:compile-scene:resolved");
     const compiled = asRuntimeCompiled(compiledScene);
     activeCompiled = compiled;

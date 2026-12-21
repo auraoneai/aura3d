@@ -23,7 +23,9 @@ import { antiAliasStrength, smaaPixels } from "../../../packages/rendering/src/r
 import { fusedLdrPostprocessPixels, fxaaPixels } from "../../../packages/rendering/src/reference/PostProcessPass";
 import { createPostProcessCapabilityReport, PostProcessComposer } from "../../../packages/rendering/src/reference/EffectComposer";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
-import { legacySmaaSettled } from "../../../packages/rendering/src/webgl2/LegacyPost";
+import { legacySmaaLoaded, legacySmaaSettled, preloadLegacySmaa } from "../../../packages/rendering/src/webgl2/LegacyPost";
+import * as postSkipped from "../../../packages/rendering/src/renderer/postSkipped";
+import { mountSubmitsLegacySmaa } from "../../../packages/engine/src/agent-api/compiler/renderer";
 import { SMAA_BLEND_GLSL, SMAA_EDGES_GLSL, SMAA_WEIGHTS_GLSL } from "../../../packages/rendering/src/post/shaders/smaa.glsl";
 import { SMAA_BLEND_WGSL } from "../../../packages/rendering/src/post/shaders/smaa.wgsl";
 import { FXAA_185_FRAGMENT_GLSL } from "../../../packages/rendering/src/post/shaders/fxaa.glsl";
@@ -235,5 +237,40 @@ describe("WebGPU native present", () => {
       f.device.endFrame();
       expect(fxaa.mock.calls[0]![1]).toBe(0.5);
     } finally { f.device.dispose(); }
+  });
+});
+
+describe("first-frame SMAA on the legacy chain (leftovers item 6)", () => {
+  beforeEach(() => { resetSubmittedPostprocess(); resetAuthoredPostContext(); });
+  afterEach(() => { resetSubmittedPostprocess(); resetAuthoredPostContext(); });
+
+  it("a mount whose post bag submits smaa is detected; v2 and non-SMAA mounts are not", () => {
+    const canvas = { width: 320, height: 200 } as unknown as HTMLCanvasElement;
+    recordAuthoredPostContext(compat(), { canvas } as never);
+    expect(mountSubmitsLegacySmaa(smaaScene({ mode: "smaa" }), canvas)).toBe(true);
+    expect(mountSubmitsLegacySmaa(smaaScene({ mode: "fxaa" }), canvas)).toBe(false);
+    recordAuthoredPostContext(flagOff(), { canvas } as never);
+    expect(mountSubmitsLegacySmaa(smaaScene({ mode: "smaa" }), canvas)).toBe(true);
+    recordAuthoredPostContext(flagOn(), { canvas } as never);
+    expect(mountSubmitsLegacySmaa(smaaScene({ mode: "smaa" }), canvas)).toBe(false);
+  });
+
+  it("after preloadLegacySmaa the very first present runs the three S11 programs and records no SMAA_PENDING", async () => {
+    await preloadLegacySmaa();
+    expect(legacySmaaLoaded()).toBe(true);
+    const f = webgl2Fixture();
+    const skipped = vi.spyOn(postSkipped, "recordPostSkipped");
+    try {
+      const source = f.device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: false });
+      f.device.beginFrame(8, 8);
+      f.device.presentLdrPostprocess!(source, { passes: [
+        { name: "tone-mapping", options: { operator: "aces", outputColorSpace: "srgb" } },
+        { name: "smaa", options: {} }
+      ] });
+      f.device.endFrame();
+      const isOf = (needle: string) => (d: (typeof f.state.draws)[number]) => d.program.some((s) => s.includes(needle));
+      expect(f.state.draws.filter(isOf("SMAANeighborhoodBlendingPS"))).toHaveLength(1);
+      expect(skipped.mock.calls.map((c) => c[0])).not.toContain("SMAA_PENDING:legacy-chain");
+    } finally { skipped.mockRestore(); f.device.dispose(); }
   });
 });

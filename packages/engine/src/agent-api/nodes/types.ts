@@ -1328,11 +1328,11 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly saturation?: number;
   /**
    * Color-grade shadow-range multiplier (scalar, or per channel through `effects.colorGrade`): the S10 linear grade
-   * weights it by a log-luminance shadow mask (`hdrGradeUniforms.ts`) on WebGL2 and WebGPU. The legacy
-   * `compat.post: "3.0"` chain does not read it and warns `COLOR_GRADE_LEGACY_CHAIN`.
+   * weights it by a log-luminance shadow mask (`hdrGradeUniforms.ts`) on WebGL2 and WebGPU. The legacy chains
+   * (`compat.post: "3.0"`, A3D_QR_POST off) run the same linear grade before tone mapping, so it renders on every chain.
    */
   readonly shadows?: number;
-  /** Color-grade highlight-range multiplier, applied by the S10 linear grade like `shadows` (legacy chain: warned). */
+  /** Color-grade highlight-range multiplier, applied by the S10 linear grade like `shadows` (every post chain). */
   readonly highlights?: number;
   /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
   readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
@@ -2217,7 +2217,7 @@ export interface AuraRendererRuntimeObservation {
   readonly frameTiming?: AuraRendererFrameTiming;
   /**
    * The post chain serving this mount: `"v2"` (default, A3D_QR_POST), `"compat-legacy"` (`compat.post: "3.0"`) or
-   * `"flag-off-legacy"` (A3D_QR_POST off). The legacy chains grade contrast/saturation only.
+   * `"flag-off-legacy"` (A3D_QR_POST off). Every colour-grade field renders on all three.
    */
   readonly postChain?: "v2" | "compat-legacy" | "flag-off-legacy";
   readonly postprocess: {
