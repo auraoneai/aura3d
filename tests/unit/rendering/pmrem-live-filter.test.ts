@@ -56,6 +56,24 @@ describe("live GGX prefilter", () => {
     expect(widths[2]).toBeGreaterThan(widths[1]!);
   });
 
+  it("spreads a small bright light into one smooth lobe instead of separate sample spots", () => {
+    const edge = 256;
+    const faces = CUBE_FACE_ORDER.map(() => new Float32Array(edge * edge * 4));
+    for (let y = 104; y < 120; y++) for (let x = 152; x < 168; x++) faces[4]!.fill(400, (y * edge + x) * 4, (y * edge + x) * 4 + 3);
+    // Strict local maxima on the lit face, for roughness ~0.13, 0.29 and 0.5. One level for the whole lobe gave 1, 15, 12.
+    const peaks = prefilterCubeGGX({ faceSize: edge, faces }, { samples: 64 }).levels.slice(1, 4).map(({ faceSize: n, faces: filtered }) => {
+      const at = (x: number, y: number) => filtered[4]![(y * n + x) * 4]!;
+      let top = 0, count = 0;
+      for (let i = 0; i < n * n; i++) top = Math.max(top, at(i % n, Math.floor(i / n)));
+      for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+        const v = at(x, y);
+        if (v > top * 0.05 && [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => (dx === 0 && dy === 0) || v > at(x + dx, y + dy)))) count++;
+      }
+      return count;
+    });
+    expect(peaks).toEqual([1, 1, 1]);
+  }, 20_000);
+
   it("submits only six faces per filtered level and restores the caller target on cancellation", () => {
     const device = new MockRenderDevice();
     const target = device.createRenderTarget({ width: 4, height: 4, format: "rgba16f" });
@@ -65,7 +83,7 @@ describe("live GGX prefilter", () => {
     expect(probe.levels.map(m => m.faceSize)).toEqual([64, 32, 16]);
     expect(draw).toHaveBeenCalledTimes(12);
     const settings = draw.mock.calls.map(([command]) => command.uniforms?.get("u_settings"));
-    expect(settings.slice(6)).toEqual(CUBE_FACE_ORDER.map((_, f) => [f, 1, 32, 0]));
+    expect(settings.slice(6)).toEqual(CUBE_FACE_ORDER.map((_, f) => [f, 1, 32, 64]));
     expect(device.getRenderTarget()).toBe(target);
     const controller = new AbortController();
     vi.spyOn(device, "readFloatPixels").mockImplementationOnce(() => {

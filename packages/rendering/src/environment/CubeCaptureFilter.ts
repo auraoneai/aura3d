@@ -1,5 +1,5 @@
 import { cubeCaptureShader } from "../shaders/cubeCapture";
-import { mipRoughness, mipCountForFaceSize, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter";
+import { mipRoughness, mipCountForFaceSize, sourcePyramid, type PrefilterCubeSource, type PrefilterResult } from "./workers/cpuPrefilter";
 import type { RenderDevice, RenderResourceCopyOptions, RenderTarget, UniformValue } from "../RenderDevice";
 import { RenderPipeline } from "../RenderPipeline";
 import { ShaderModule } from "../ShaderModule";
@@ -55,6 +55,7 @@ function filterResourcesFor(device: RenderDevice): FilterResources {
 function* filteredFaces(device: RenderDevice, source: Texture, levels: number, first: number, samples: number, signal?: AbortSignal) {
   const { pipeline, vertexBuffer } = filterResourcesFor(device);
   const binding = new TextureBinding({ name: "u_source", texture: source, expectedDimension: "cube", required: true });
+  const mipSize = source.mipLevelCount > 1 ? source.width : 0;
   for (let level = first; level < levels; level++) {
     const size = source.width >> level;
     const roughness = mipRoughness(level, levels);
@@ -68,7 +69,7 @@ function* filteredFaces(device: RenderDevice, source: Texture, levels: number, f
           device.beginFrame(size, size);
           try {
             const command = pipeline.createDrawCommand({ label: "cube-capture-ggx", vertexBuffer, vertexCount: 3,
-              uniforms: new Map<string, UniformValue>([["u_source", binding], ["u_settings", [face, roughness ** 4, samples, 0]]]) });
+              uniforms: new Map<string, UniformValue>([["u_source", binding], ["u_settings", [face, roughness ** 4, samples, mipSize]]]) });
             if (device.drawChecked) device.drawChecked(command);
             else device.draw(command);
           } finally { device.endFrame(); }
@@ -87,10 +88,11 @@ export function filterProbeSync(device: RenderDevice, input: PrefilterCubeSource
   const levels = Array.from({ length: mipCount }, (_, i) => ({
     faceSize: size >> i, faces: i === 0 ? input.faces.slice() : new Array<Float32Array>(6)
   }));
-  const source = new Texture({ width: size, height: size, format: "rgba16f",
-    cubeFaces: CUBE_FACE_ORDER.map((face, i) => ({ face, mipLevels: [
-      { width: size, height: size, data: Uint16Array.from(input.faces[i]!, floatToHalf) }
-    ] }))
+  const pyramid = sourcePyramid(input);
+  const source = new Texture({ width: size, height: size, format: "rgba16f", filter: "linear",
+    cubeFaces: CUBE_FACE_ORDER.map((face, i) => ({ face, mipLevels: pyramid.map((level) => (
+      { width: level.faceSize, height: level.faceSize, data: Uint16Array.from(level.faces[i]!, floatToHalf) }
+    )) }))
   });
   try {
     for (const { scratch, face, level } of filteredFaces(device, source, mipCount, 1, samples, signal)) {
@@ -110,6 +112,8 @@ function* filterSteps(device: RenderDevice, source: RenderTarget, signal?: Abort
   const levels = 1 + Math.floor(Math.log2(source.width));
   let cube: RenderTarget | undefined;
   try {
+    // Captured sources allocate their mips; the filter reads them per sample.
+    if (source.colorTexture.mipLevelCount > 1) device.generateRenderTargetMipmaps!(source);
     cube = device.createRenderTarget({ width: source.width, height: source.height, format: "rgba16f", depth: false,
       label: source.label + "-ggx", dimension: "cube", mipLevelCount: levels });
     for (const { scratch, face, level } of filteredFaces(device, source.colorTexture, levels, 0, 64, signal)) {
