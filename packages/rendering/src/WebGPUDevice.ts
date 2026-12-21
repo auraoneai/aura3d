@@ -11447,16 +11447,18 @@ export class WebGPUDevice implements RenderDevice {
         const origin = command.uniforms?.get("u_a3dTransparencyDepthOrigin");
         const reversed = command.uniforms?.get("u_a3dTransparencyReversedDepth");
         const premul = command.uniforms?.get("u_a3dTransparencyInputPremultiplied");
+        const weightScale = command.uniforms?.get("u_a3dTransparencyWeightScale") ?? 1;
         if (!depth || depth.disposed || depth.format !== "depth24" || depth.dimension !== "2d"
           || !target || target.colorTexture.format !== "rgba16f" || target.sampleCount !== 1
           || target.depthTexture === depth || depth.width !== target.width || depth.height !== target.height
           || !Array.isArray(origin) || origin.length !== 2 || !origin.every(Number.isSafeInteger)
-          || (reversed !== 0 && reversed !== 1) || (premul !== 0 && premul !== 1)) {
+          || (reversed !== 0 && reversed !== 1) || (premul !== 0 && premul !== 1)
+          || typeof weightScale !== "number" || !(weightScale > 0 && weightScale <= 1)) {
           throw new RenderDeviceError("Weighted rendering requires matching depth and a single-sample RGBA16F target", "WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED");
         }
         const nativeDepth = this.prepareNativeTargetTexture(depth, undefined, true);
         if (!nativeDepth) throw new RenderDeviceError("Missing opaque depth attachment", "WEIGHTED_TRANSPARENCY_DEPTH_UNSUPPORTED");
-        weightedControls = this.acquireTransientUniform("weighted-controls", new Float32Array([origin[0], origin[1], reversed, premul]));
+        weightedControls = this.acquireTransientUniform("weighted-controls", new Float32Array([origin[0], origin[1], reversed, premul, weightScale, 0, 0, 0]));
         storageGroups.set(2, this.cachedBindGroup({
           label: "weighted-depth", layout: this.pipelineGroupLayout(pipeline, 2),
           entries: [{ binding: 0, resource: uniformResource(weightedControls) }, { binding: 1, resource: this.depthOnlyView(nativeDepth) }]

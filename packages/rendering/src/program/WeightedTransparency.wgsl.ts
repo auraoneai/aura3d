@@ -12,11 +12,12 @@ export type WeightedWgslPhase = "accumulation" | "revealage";
 
 export const WEIGHTED_WGSL_BINDINGS = Object.freeze({
   controls: Object.freeze({
-    group: 2, binding: 0, byteLength: 16,
+    group: 2, binding: 0, byteLength: 32,
     offsets: Object.freeze({
       u_a3dTransparencyDepthOrigin: 0,
       u_a3dTransparencyReversedDepth: 8,
-      u_a3dTransparencyInputPremultiplied: 12
+      u_a3dTransparencyInputPremultiplied: 12,
+      u_a3dTransparencyWeightScale: 16
     })
   }),
   opaqueDepth: Object.freeze({
@@ -43,9 +44,12 @@ export function weightedWgslPhaseContract(phase: WeightedWgslPhase) {
     opaqueDepthFormat: "depth24" as const,
     opaqueDepthSize: "match-color" as const,
     requiresFloatBlend: true as const,
-    // With |straight radiance| <= 32 and weight <= 1, at most 1024
-    // contributions keep the rgba16f accumulation finite.
-    maxFragmentsPerPixel: 1024 as const,
+    // With |straight radiance| <= 32 and weight <= 1, 1024 contributions keep
+    // the rgba16f accumulation finite. Larger groups scale every weight by
+    // 1024 / bound (u_a3dTransparencyWeightScale), which cancels in the
+    // composite, so the group size is unbounded.
+    maxFragmentsPerPixel: Infinity,
+    unscaledFragmentsPerPixel: 1024 as const,
     clear: Object.freeze(accumulation ? [0, 0, 0, 0] as const : [1, 1, 1, 1] as const),
     state: Object.freeze({
       blend: true as const,
@@ -67,6 +71,10 @@ struct A3dWeightedTransparency {
   u_a3dTransparencyDepthOrigin: vec2f,
   u_a3dTransparencyReversedDepth: f32,
   u_a3dTransparencyInputPremultiplied: f32,
+  u_a3dTransparencyWeightScale: f32,
+  u_a3dTransparencyPad0: f32,
+  u_a3dTransparencyPad1: f32,
+  u_a3dTransparencyPad2: f32,
 };
 @group(2) @binding(0) var<uniform> a3dWeighted: A3dWeightedTransparency;
 @group(2) @binding(1) var u_a3dOpaqueDepth: texture_depth_2d;
@@ -111,7 +119,7 @@ fn a3dWeightedStraightChannel(channel: f32, alpha: f32, premultiplied: f32) -> f
 
 fn a3dWeightedAccumulation(color: vec3f, alpha: f32, depth: f32) -> vec4f {
   let a = clamp(alpha, 0.0, 1.0);
-  let weight = a3dWeightedWeight(depth, a3dWeighted.u_a3dTransparencyReversedDepth);
+  let weight = a3dWeightedWeight(depth, a3dWeighted.u_a3dTransparencyReversedDepth) * a3dWeighted.u_a3dTransparencyWeightScale;
   let premultiplied = a3dWeighted.u_a3dTransparencyInputPremultiplied;
   return vec4f(
     a3dWeightedStraightChannel(color.x, a, premultiplied) * a * weight,

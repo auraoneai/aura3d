@@ -6,7 +6,7 @@
  * drawn material must sample a worker-owned texture with the snapshot pixels.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { material, primitives, scene, camera, lights } from "../../../packages/engine/src/public/index.js";
+import { createAuraApp, material, primitives, scene, camera, lights } from "../../../packages/engine/src/public/index.js";
 import { texture, TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture.js";
 import { createWorkerRenderer, installWorkerRenderer } from "../../../packages/engine/src/agent-api/app/workerRuntime.js";
 import type { AuraWorkerEndpoint, AuraWorkerHostEndpoint, AuraWorkerRequest, AuraWorkerResponse } from "../../../packages/engine/src/agent-api/app/workerProtocol.js";
@@ -38,7 +38,21 @@ class Port {
   terminate(): void { this.terminated++; }
 }
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+/** An HTML canvas as createAuraApp sees it, with a spied transferControlToOffscreen. */
+class HostCanvas extends Canvas {
+  clientWidth = 64; clientHeight = 32;
+  style: Record<string, string> = {}; dataset: Record<string, string> = {}; parentElement = null;
+  readonly offscreen = super.transferControlToOffscreen();
+  readonly transfer = vi.fn(() => this.offscreen);
+  override transferControlToOffscreen(): OffscreenCanvas { return this.transfer(); }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 64, height: 32 }; }
+  hasAttribute() { return false; }
+  getContext() { return null; }
+  addEventListener() {}
+  removeEventListener() {}
+}
 
 function mockDevices() {
   const devices: MockRenderDevice[] = [];
@@ -110,5 +124,39 @@ describe("worker texture snapshots with the default worker renderer", () => {
       expect(hdrBinding?.first).toEqual([0x00, 0x3c, 0x00, 0x3c]);
       expect(app.backend).toBe("webgl2");
     } finally { await app.dispose(); await stop(); handle.dispose(); hdr.dispose(); }
+  });
+
+  it("createAuraApp({ worker }) transfers the canvas with transferControlToOffscreen and the worker presents the snapshot", async () => {
+    vi.stubGlobal("HTMLCanvasElement", HostCanvas);
+    vi.stubGlobal("window", { innerWidth: 64, innerHeight: 32, devicePixelRatio: 1, location: { search: "", href: "http://localhost/" }, addEventListener() {}, removeEventListener() {} });
+    const devices = mockDevices();
+    const host = new Port(), remote = new Port(); host.peer = remote; remote.peer = host;
+    const sent: { type?: string; canvas?: unknown; transfer: Transferable[] }[] = [];
+    const post = host.postMessage.bind(host);
+    host.postMessage = (message: any, transfer: Transferable[] = []) => { sent.push({ type: message?.type, canvas: message?.canvas, transfer }); post(message, transfer); };
+    const stop = installWorkerRenderer(remote as unknown as AuraWorkerEndpoint<AuraWorkerRequest, AuraWorkerResponse>);
+    const handle = checker();
+    const canvas = new HostCanvas();
+    const app = createAuraApp(canvas as unknown as HTMLCanvasElement, {
+      scene: scene().add(lights.sun({ elevationDeg: 45, azimuthDeg: 20, intensity: 2 }))
+        .add(primitives.box({ name: "checker-box", material: material.pbr({ texture: handle } as never) }))
+        .camera(camera.perspective({ position: [0, 1, 3], target: [0, 0, 0] })),
+      autoStart: false, resize: false,
+      qualityRebuild: { flags: { A3D_QR_POST: false, A3D_QR_CORE_OUTPUT: false } },
+      worker: { createWorker: () => host as unknown as Worker, fallback: "error" }
+    } as never);
+    try {
+      await app.ready();
+      expect(app.execution?.active).toBe("worker");
+      expect(canvas.transfer).toHaveBeenCalledTimes(1);
+      const init = sent.find((message) => message.type === "init");
+      expect(init?.canvas).toBe(canvas.offscreen);
+      expect(init?.transfer).toContain(canvas.offscreen);
+      await (app as unknown as { stepAsync(dt: number): Promise<unknown> }).stepAsync(1 / 60);
+      const outcome = await app.readiness({ stage: "first-frame" });
+      expect(outcome.state).toBe("ready");
+      const found = boundTextures(devices.at(-1)!);
+      expect(found.find((t) => t.width === 8 && t.height === 8)?.first).toEqual([250, 40, 30, 255]);
+    } finally { app.dispose(); await stop(); handle.dispose(); }
   });
 });

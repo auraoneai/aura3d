@@ -103,7 +103,7 @@ describe("renderOrder across split renderer phases", () => {
 });
 
 describe("weighted transparency with renderer-driven transmission", () => {
-  it.each([false, true])("keeps the sorted path after a real transmission capture and reports a stable code (async=%s)", async (asynchronous) => {
+  it.each([false, true])("composites the weighted group after the transmission capture and the transmissive draws (async=%s)", async (asynchronous) => {
     const renderer = await Renderer.create({ backend: "mock", width: 1, height: 1, qrFlags: flags });
     const device = renderer.device as MockRenderDevice & { drawTransmissionCapture(command: DrawCommand): void };
     device.drawTransmissionCapture = (command) => device.draw(command);
@@ -118,16 +118,20 @@ describe("weighted transparency with renderer-driven transmission", () => {
       const source = { cameraPolicy: "identity" as const, transparencyMode: "weighted" as const,
         postprocess: { sampleCount: 1, targetFormat: "rgba8" as const },
         renderItems: [{ geometry, material: opaque, label: "opaque" }, { geometry, material: glass, label: "glass" }, { geometry, material: blend, label: "blend" }] };
-      if (asynchronous) await renderer.renderAsync({ source, frameId: 1 });
-      else renderer.render({ source, frameId: 1 });
+      for (let frame = 1; frame <= 8 && renderer.transparencyDiagnostics?.mode !== "weighted"; frame++) {
+        device.drawCommands.length = 0;
+        if (asynchronous) await renderer.renderAsync({ source, frameId: frame });
+        else renderer.render({ source, frameId: frame });
+      }
       const labels = device.drawCommands.map((command) => command.label);
       const copy = labels.indexOf("prd04-transmission-scene-color-copy");
       expect(copy).toBeGreaterThan(labels.indexOf("opaque"));
       expect(labels.indexOf("glass")).toBeGreaterThan(copy);
-      expect(labels.indexOf("blend")).toBeGreaterThan(copy);
-      expect(labels).not.toContain("weighted-transparency-composite");
-      expect(device.drawCommands.some((command) => command.uniforms?.has("u_a3dOpaqueDepth"))).toBe(false);
-      expect(renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_TRANSMISSION_SORTED" });
+      // The blended group is drawn in the weighted phases after the refractive glass, then composited.
+      const weightedBlend = device.drawCommands.findIndex((command) => command.label === "blend" && command.uniforms?.has("u_a3dOpaqueDepth"));
+      expect(weightedBlend).toBeGreaterThan(labels.indexOf("glass"));
+      expect(labels.lastIndexOf("weighted-transparency-composite")).toBeGreaterThan(weightedBlend);
+      expect(renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
     } finally {
       unregister(); renderer.dispose(); geometry.dispose(); opaque.dispose(); glass.dispose(); blend.dispose();
     }

@@ -425,20 +425,20 @@ describe("WP-7b: R187-714 Weighted OIT under default engine flags & WP-2 Rendere
       // Declarative scene({ transparencyMode: "weighted" }) carries the mode cleanly.
       expect(scene({ transparencyMode: "weighted" }).toJSON().transparencyMode).toBe("weighted");
 
-      // Safety preserved: an untrusted custom contributor STILL declines OIT with WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED.
+      // A custom frame contributor is not replayed (its passes run once in the graph, after the weighted
+      // composite for after-transparent), so it keeps OIT and still runs exactly once.
+      const ran = vi.fn();
       const unregister = registerFrameContributor({
         id: "custom.third-party.overlay",
         owner: "prd07",
         flag: "A3D_QR_LIGHTING",
         phases: ["after-transparent"],
-        passes: () => []
+        passes: () => [{ name: "custom.third-party.overlay", reads: ["aura.scene.color"], writes: ["custom.overlay"], execute: ran }]
       });
       try {
         renderer.render(source);
-        expect(renderer.transparencyDiagnostics).toMatchObject({
-          mode: "sorted",
-          code: "WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED"
-        });
+        expect(renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+        expect(ran).toHaveBeenCalledTimes(1);
       } finally {
         unregister();
       }

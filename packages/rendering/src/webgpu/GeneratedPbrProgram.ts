@@ -556,7 +556,9 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const procedural = f.lights.hemisphere;
   const directBound = directLightLoopBound(f.lights);
   if (ibl !== descriptor.lighting.iblReplacesIndirect || (ibl && (!descriptor.lighting.compilerLightingConjunction || active.get("prd02.ibl") !== true))) unsupported("lighting", "inconsistent IBL contributor metadata");
-  if (ibl && f.environment !== "pmrem-cube") unsupported("environment", `environment ${f.environment} with the probe path`);
+  // The PRD-02 probe path shades from its own prefiltered probe cube (u_envSpecular) and SH9, whatever the frame's
+  // environment map kind is (none, equirect or a PMREM cube), exactly as the GLSL generator's IBL replacement body;
+  // the separate sampled environment map is then not bound (`sampled` is "none").
   if (!["none", "pmrem-cube", "equirect"].includes(f.environment)) unsupported("environment", `environment ${String(f.environment)}`);
   const sampled = ibl || f.environment === "none" ? "none" : f.environment === "pmrem-cube" ? "cube" : "equirect";
   const expected: Readonly<Record<string, boolean>> = {

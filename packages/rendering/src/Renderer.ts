@@ -11,7 +11,7 @@ import { collectEnvironmentBackground, collectEnvironmentFog, EnvironmentLightin
 import { applyRendererOwnedStaticBatching, applyRendererOwnedStaticMeshConsolidation, cullExplicitRenderItems, culledCastersReachingView, disposeBatchPlanCacheFor, explicitCullingFrustum, hasNoBatchSensitiveHooks } from "./renderer/CullingBatching";
 import { isTrustedBatchExecutionDevice } from "./renderer/BatchExecutionTrust";
 import { GaussianSplatColorComposite } from "./GaussianSplatColorComposite";
-import { WeightedTransparency, weightedExtensionsSupported, weightedProgramFeaturesSupported, weightedTransparencyIneligibility, weightedTransparencyState, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
+import { WeightedTransparency, weightedTransparencyState, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { rendererDeviceIsLost, subscribeRendererDeviceLost, subscribeRendererDeviceRestored } from "./renderer/DeviceLifecycle";
 import { contextLossSupport, forceDeviceContextLoss, forceDeviceContextRestore, type ContextLossSupport } from "./renderer/ContextLossControl";
 import { createRendererFrameHooks, toFrameCamera } from "./renderer/FrameGraph";
@@ -124,7 +124,7 @@ import { webgl2DeviceHost } from "./webgl2/Counters";
 import { postDiagnostics, type PostDiagnosticSnapshot, type PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { disposeRendererProgramCaches, qrCoreGeneratorOn, qrCoreOutputOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererOutputPass, rendererProgramCache } from "./renderer/qrSubFlags";
 import { resolveCoreOutputPostRoute, withCoreOutputOff, type CoreOutputPostSkipped } from "./renderer/coreOutputPostRoute";
-import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardWeightedReplaySafe, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, beginForwardSkinningPaletteFrame, forwardDrawReplaySafe, forwardWeightedReplaySafe, weightedItemIneligibility, forwardDrawReplayUnsafeReason, forwardFogMode, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasActiveSpecularResponse, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
 import { MAX_DIRECT_LIGHTS } from "./LightUniforms";
 import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
@@ -560,13 +560,15 @@ function withScalarVolumeDepthGuard(pass: RenderPass, draws: readonly ScalarVolu
 /** The compiler's default post bag is one final tone-map/encode pass. Other
  *  effects need their own volume/depth integration and remain unsupported. */
 /**
- * A postprocess chain that scalar volumes can run under: single-sample (or unspecified, which then resolves to one
- * sample) on a WebGL2 or WebGPU device with sampleable depth textures. The volume reads the opaque-depth copy of the
- * forward target and composites before the chain, so the chain's effects apply to the volume like any transparent item.
+ * A postprocess chain that scalar volumes can run under, on a WebGL2 or WebGPU device with sampleable depth textures.
+ * The volume reads a single-sample copy of the forward target's opaque depth (a 4x target's depth is resolved into
+ * it first: WebGL2 resolves on the target switch, WebGPU runs the resolve4x copy) and composites before the chain,
+ * so the chain's effects apply to the volume like any transparent item. Single-sample and 4x forward targets are
+ * admitted; other sample counts are refused explicitly.
  */
 function scalarVolumePostAdmitted(device: RenderDevice, post: RendererPostProcessOptions | undefined): boolean {
   return post !== undefined && (device.kind === "webgl2" || device.kind === "webgpu")
-    && (post.sampleCount === undefined || post.sampleCount === 1)
+    && (post.sampleCount === undefined || post.sampleCount === 1 || post.sampleCount === 4)
     && device.info.capabilities?.includes("depth-textures") === true;
 }
 
@@ -1283,6 +1285,13 @@ export interface NodesHandler {
  * });
  * ```
  */
+/** Builds the weighted transparent pass once the frame's graph reads and queue items are known. */
+type WeightedPassBuilder = (args: {
+  readonly reads: readonly string[];
+  readonly queues: readonly TransparentQueueItem[];
+  readonly contributorContext: FrameContributorContext;
+}) => RenderPass;
+
 export class Renderer {
   /** @internal Collect logical scene members before batching so each guide keeps its own identity. */
   collectSceneGuideItems(source: RenderSource, camera: CameraLike): readonly RenderItem[] {
@@ -1342,9 +1351,14 @@ export class Renderer {
    * `transparencyMode: "weighted"`: `{ mode: "weighted" }` when the weighted
    * phases and composite ran (WebGL2 or WebGPU), `{ mode: "sorted", code,
    * reason }` when the group kept sorted transparency (for example
-   * `WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED` naming the frame features,
-   * `..._PROGRAM_UNSUPPORTED`, `..._FLOAT_BLEND_UNSUPPORTED`,
-   * `..._MSAA_UNSUPPORTED`, `..._MULTIVIEW_UNSUPPORTED`), or `{ mode: "failed" }`.
+   * `WEIGHTED_TRANSPARENCY_ITEM_UNSUPPORTED` for a custom shader, per-draw
+   * callback or non-alpha blend, `..._FLOAT_BLEND_UNSUPPORTED`,
+   * `..._DEPTH_UNSUPPORTED`, `..._DEPTH_CONVENTION_UNSUPPORTED`,
+   * `..._PROGRAM_UNSUPPORTED` while a variant compiles, or
+   * `..._FRAME_UNSUPPORTED` for an internal benchmark-mask or unlit capture),
+   * or `{ mode: "failed" }`. MSAA, TAA, fog, image lighting, transmission,
+   * splats, volumes, clipping, contact shadows, photometric/projected lights,
+   * advanced lighting, deferred-opaque and multi-view frames run weighted.
    * `null` when the last frame did not request weighted transparency. Engine
    * apps read the same value from `app.diagnostics().transparency`.
    */
@@ -5282,27 +5296,23 @@ export class Renderer {
     if (current()) authorizeRendererStaticUnlitPairs(forward, current);
   }
 
-  /** Verify that every potentially active contributor for this frame is inert or non-conflicting with weighted OIT. */
-  private weightedTransparencyContributorsSafe(flags: QrFlags): boolean {
-    for (const contributor of potentiallyActiveFrameContributors(flags)) {
-      if (selectiveContributorContract(contributor, this.device) !== null) continue;
-      if (contributor.id === "prd04.transmission") continue;
-      if (
-        contributor.transparentItems === undefined
-        && (contributor.id.startsWith("prd11.") || contributor.id === "prd10.instanceWind")
-        && contributor.phases.every((phase) => phase === "collect" || phase === "after-output")
-      ) continue;
-      return false;
+  /** The first check that refuses a weighted group, for the diagnostic reason. */
+  private weightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags, frameContext?: FrameContributorContext): string {
+    if (!qrCoreGeneratorOn(flags)) return "generated programs are off";
+    if (!isTrustedDefaultShaderLibrary(this.shaderLibrary)) return "custom shader library";
+    if (!this.weightedTransparencyReplaySafe(items, flags, frameContext)) {
+      return `draw replay (${forwardDrawReplayUnsafeReason(items, flags) ?? "masked stock feature"})`;
     }
-    return true;
+    return "unknown";
   }
 
   /**
-   * Replay proof for weighted OIT under default engine flags: stock features that
-   * are provably inert on this frame (velocity MRT without temporal, empty PRD-07
-   * fog/wetness, unlabelled PRD-10 wind, non-skinned/non-morphed PRD-06 deform)
-   * do not veto OIT, while any active VFX, custom feature, draw hook, or modified
-   * prototype still fails the proof.
+   * Replay proof for weighted OIT under default engine flags. The weighted group
+   * is drawn once per phase, so the proof asks only whether a second draw has
+   * side effects. Stock shading features (velocity MRT, which weighted phases do
+   * not select; PRD-07 fog and wetness; PRD-10 wind; PRD-06 skin/morph deform;
+   * the parity line/point/sprite selectors) are pure program selections and do
+   * not veto it; a custom feature, draw hook or modified prototype still does.
    */
   private weightedTransparencyReplaySafe(
     items: readonly RenderItem[],
@@ -5333,9 +5343,11 @@ export class Renderer {
       hasMask = true;
     }
 
-    const wetness = readRegisteredPrd07WetnessState(frameContext);
-    const prd07Inert = !isRegisteredPrd07ForwardFogActive(frameContext) && wetness.wetness <= 0 && wetness.snowCover <= 0;
-    if (prd07Inert) {
+    // Stock shading features are pure program selections with no draw side
+    // effects, so drawing the weighted group once per phase replays them
+    // exactly; that holds whether or not they are active this frame (fog,
+    // wetness, wind, skinning/morph deform all shade the weighted fragments).
+    {
       for (const flagName of ["A3D_QR_VFX", "A3D_QR_VFX_FOG"] as const) {
         const list = byFlag.get(flagName);
         if (list && list.length > 0 && list.every((f) => isRegisteredOriginalPrd07FeatureIdentity(f) && registeredOriginalPrd07FeatureFlag(f) !== undefined)) {
@@ -5348,7 +5360,6 @@ export class Renderer {
     const windFeatures = byFlag.get("A3D_QR_WORLD_WIND");
     if (
       windFeatures && windFeatures.length > 0
-      && !items.some((item) => item.label?.startsWith("prd10.wind:"))
       && windFeatures.every(isRegisteredStockPrd10WindDeform)
     ) {
       masked.A3D_QR_WORLD_WIND = false;
@@ -5358,7 +5369,6 @@ export class Renderer {
     const animFeatures = byFlag.get("A3D_QR_ANIMATION");
     if (
       animFeatures && animFeatures.length > 0
-      && !items.some((item) => item.skinning !== undefined || item.morphTargets !== undefined)
       && animFeatures.every((f) => f.id === "prd06.deform" && f.owner === "prd06")
     ) {
       masked.A3D_QR_ANIMATION = false;
@@ -5367,10 +5377,7 @@ export class Renderer {
 
     // Frozen static-forward selectors (the engine's line/point/sprite parity
     // features) are pure: they read material parameters only and have no draw
-    // side effects, so drawing the transparent group twice is replay-safe. Any
-    // transparent item that would actually select one (point maps, sprite mode,
-    // billboard masks) is still refused by the weighted program preflight, which
-    // admits no extra program feature beyond the transparency phase.
+    // side effects, so drawing the transparent group twice is replay-safe.
     const parityFeatures = byFlag.get("A3D_PARITY_LINES");
     if (parityFeatures && parityFeatures.length > 0 && parityFeatures.every(isStaticForwardShaderFeature)) {
       masked.A3D_PARITY_LINES = false;
@@ -5382,95 +5389,20 @@ export class Renderer {
   }
 
   /**
-   * Preflight weighted OIT items under default engine flags when `ForwardPass.canDrawWeighted`
-   * declined solely due to inert stock features (`prd02.shadowFilter`, `prd02.ibl`, `prd03.indirectFraction`,
-   * inert `prd07`/`prd06`/`prd10` flags). Enforces the identical material/geometry/blend/uniform contract.
+   * Weighted blended order-independent transparency for the frame's engine
+   * transparent group. Returns a pass builder; the caller supplies the graph
+   * reads and the contributor/splat/volume queue items, which are drawn once
+   * (sorted among themselves) around the weighted composite: queue items
+   * farther than the nearest weighted item before it, nearer ones after it.
+   * A declined group records a stable `code` in `transparencyDiagnostics` and
+   * the caller keeps the interleaved sorted pass.
    */
-  private canDrawWeightedUnderDefaultFlags(
-    transparent: readonly RenderItem[],
-    shared: ForwardPassOptions,
-    phase: WeightedTransparencyPhase,
-    flags: QrFlags
-  ): boolean {
-    const tier = shared.qualityTier ?? this.liveQualityTier()?.settings ?? QUALITY_TIERS.high;
-    const passAxes = forwardPassFeatureAxes(shared, this.clusteredLighting !== null);
-    const cache = rendererProgramCache(this.device, flags);
-    try {
-      for (const item of transparent) {
-        const material = item.material;
-        if (!(material instanceof UnlitMaterial || material instanceof PBRMaterial)) return false;
-        const prototype = Object.getPrototypeOf(material);
-        const lit = prototype === PBRMaterial.prototype;
-        if ((prototype !== UnlitMaterial.prototype && !lit) || material.disposed
-          || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
-          || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
-          || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
-          || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
-          || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
-          || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
-          || (material.renderState.blendMode !== undefined && material.renderState.blendMode !== "alpha")) return false;
-        const mf = withLiveAlphaCutoff(
-          withLivePhysicalMapFeatures(material.programFeatures({ flags, tier }), material, { flags, tier }),
-          material
-        );
-        const selected: Record<string, string | number | boolean> = selectShaderFeatureBits({
-          item,
-          pass: "forward",
-          tier,
-          flags,
-          frameContext: shared.frameContext
-        });
-        selected[PROGRAM_TRANSPARENCY_FEATURE] = phase;
-        if (selected[PRD02_IBL_FEATURE] !== undefined && !prd02IblEnvironmentAvailable(shared.environmentLighting, item)) {
-          delete selected[PRD02_IBL_FEATURE];
-        }
-        const selectedFeatures: Record<string, string | number | boolean> = { ...mf.features, ...selected };
-        const nativePrimitive = nativeUnlitPrimitiveForGeometry(item.geometry, this.device, mf.lighting);
-        if (nativePrimitive) selectedFeatures["a3d.nativePrimitive"] = nativePrimitive;
-        const attrs = item.geometry.vertexBuffer.format.attributes;
-        const record = featuresForGeometry(
-          { ...mf, features: selectedFeatures },
-          (attr) => attrs.some((a) => a.semantic === attr || a.shaderName === attr)
-        );
-        const features = normalizeProgramFeatures({
-          ...record,
-          ...passAxes,
-          shadows: { ...passAxes.shadows, cascades: 0 as const, localShadows: 0, contact: false },
-          backgroundCoverage: false,
-          pass: "forward",
-          target: this.device.kind === "webgpu" ? "wgsl" : "glsl300es"
-        });
-        if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
-          || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
-          || Object.values(features.maps).some((value) => value !== undefined) || !weightedExtensionsSupported(features.extensions)
-          || !weightedProgramFeaturesSupported(features.features)) return false;
-        const handle = cache.acquire(features);
-        if (handle.status !== "ready" || !handle.program || handle.program.disposed
-          || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
-            .some((name) => !handle.program!.reflection.uniforms.has(name))) return false;
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** A bounded opt-in path; a declined group leaves the original graph intact. */
   private prepareWeightedTransparency(
     source: RenderSource | Iterable<RenderItem> | Scene,
     items: readonly RenderItem[], target: RenderTarget | undefined,
     shared: ForwardPassOptions, blockers: readonly string[]
-  ): RenderPass | undefined {
-    // `blockers` names the frame features (temporal post, depth of field,
-    // environment background, fog, splats, clipping, ...) that this frame uses
-    // and that the weighted path does not compose with. Shadow maps and image
-    // lighting are not blockers: the weighted programs receive the same
-    // lighting inputs as sorted transparent draws.
-    const blocked = blockers.length > 0;
+  ): WeightedPassBuilder | undefined {
     if (source instanceof Scene || isIterable(source) || source.transparencyMode !== "weighted") return undefined;
-    // Explicit, stable refusals for the unsupported device/view families: the
-    // whole group keeps exact sorted transparency and reports why.
     const decline = (code: string, reason: string): undefined => {
       this.lastTransparency = { mode: "sorted", code, reason };
       return undefined;
@@ -5478,86 +5410,138 @@ export class Renderer {
     if (shared.sorting?.transparentSort || shared.sorting?.sortObjects === false) {
       return decline("WEIGHTED_TRANSPARENCY_CUSTOM_ORDER", "Explicit view ordering requires sorted transparency.");
     }
-    if (this.device.kind === "webgpu" && !this.device.info.capabilities?.includes("depth-textures")) {
-      return decline("WEIGHTED_TRANSPARENCY_DEPTH_UNSUPPORTED", "WebGPU requires single-sample depth texture support.");
-    }
-    if (this.renderingViews) {
-      return decline("WEIGHTED_TRANSPARENCY_MULTIVIEW_UNSUPPORTED", "Multi-view frames use sorted transparency; weighted targets are single-view.");
-    }
-    if (splitForwardItems(items, shared.cameraPosition).transmission.length > 0) {
-      return decline("WEIGHTED_TRANSPARENCY_TRANSMISSION_SORTED", "Refractive transmission keeps exact sorted transparency after the renderer's transmission capture.");
+    if (!this.device.info.capabilities?.includes("depth-textures")) {
+      return decline("WEIGHTED_TRANSPARENCY_DEPTH_UNSUPPORTED", "The device cannot sample depth textures.");
     }
     if (this.device.kind === "webgpu" && !this.device.info.capabilities?.includes("weighted-transparency-bindings")) {
       return decline("WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED", "The native depth group or two-texture resolve exceeds the device binding limits.");
     }
-    if (target && (target.sampleCount ?? 1) !== 1) {
-      return decline("WEIGHTED_TRANSPARENCY_MSAA_UNSUPPORTED", "Multisampled frames use sorted transparency; weighted composition reads single-sample opaque depth.");
-    }
-    // Weighted transparency is integrated for standard depth only; reversed
-    // and logarithmic frames keep exact sorted transparency.
     if (!this.device.info.capabilities?.includes("float-blending")) {
       return decline("WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED", "The device lacks blendable floating point attachments.");
     }
-    const frameBlockers = blockers.filter((name) => name !== "no-postprocess" && name !== "viewport");
-    if (frameBlockers.length > 0) {
-      return decline("WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", `Frame features that keep sorted transparency: ${frameBlockers.join(", ")}.`);
+    if (blockers.length > 0) {
+      return decline("WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", `Frame features that keep sorted transparency: ${blockers.join(", ")}.`);
     }
-    if (blocked
-      || (this.device.getDepthConvention?.()?.mode ?? "standard") !== "standard"
-      || (this.device.kind !== "webgl2" && this.device.kind !== "webgpu" && this.device.kind !== "mock")
-      || !target || target.disposed
-      || target.width !== this.width || target.height !== this.height || (target.sampleCount ?? 1) !== 1
-      || !target.depthTexture || target.depthTexture.disposed || target.depthTexture.format !== "depth24"
+    if ((this.device.getDepthConvention?.()?.mode ?? "standard") !== "standard") {
+      return decline("WEIGHTED_TRANSPARENCY_DEPTH_CONVENTION_UNSUPPORTED", "Reversed and logarithmic depth keep sorted transparency.");
+    }
+    const samples = target?.sampleCount ?? 1;
+    if ((this.device.kind !== "webgl2" && this.device.kind !== "webgpu" && this.device.kind !== "mock")
+      || !target || target.disposed || target.width !== this.width || target.height !== this.height
       || !this.device.getRenderTarget || this.device.getRenderTarget() !== target
-      || !this.device.setViewport || !this.device.setScissor || !this.device.setScissorTest) return decline("WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED", "The view requires a bound, full-size single-sample target with standard depth.");
-    const flags = rendererQrFlags(this.device);
-    if (!qrCoreGeneratorOn(flags) || !this.weightedTransparencyContributorsSafe(flags)
-      || !this.weightedTransparencyReplaySafe(items, flags, shared.frameContext)
-      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", "The frame has incompatible contributors or draw hooks.");
+      || !this.device.setViewport || !this.device.setScissor || !this.device.setScissorTest) {
+      return decline("WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED", "The view requires a bound, full-size scene target (a direct-canvas frame has no sampleable depth).");
+    }
+    // Single-sample frames read the scene target's own depth texture. A
+    // multisampled frame reads the renderer's resolved single-sample scene
+    // depth copy (written after the opaque phase), so MSAA keeps running.
+    let opaqueDepth: Texture | undefined;
+    let depthCopy = false;
+    if (samples === 1 && target.depthTexture && !target.depthTexture.disposed && target.depthTexture.format === "depth24") {
+      opaqueDepth = target.depthTexture;
+    } else if (target.depthTexture || target.multisampledDepthTexture) {
+      const copy = this.ensureSceneDepthCopy(target.width, target.height, target.depthStorage ?? "fixed");
+      opaqueDepth = copy.depthTexture;
+      depthCopy = true;
+    }
+    if (!opaqueDepth || opaqueDepth.format !== "depth24" || opaqueDepth.width !== target.width || opaqueDepth.height !== target.height) {
+      return decline("WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED", "The scene target has no sampleable or resolvable depth attachment.");
+    }
+    const viewport = this.activeRasterViewport;
+    const view = viewport && (viewport.x !== 0 || viewport.y !== 0 || viewport.width !== target.width || viewport.height !== target.height)
+      ? { x: viewport.x, y: viewport.y, width: viewport.width, height: viewport.height } : undefined;
     const split = splitForwardItems(items, shared.cameraPosition);
-    if (split.transmission.length || !split.transparent.length) return decline("WEIGHTED_TRANSPARENCY_QUEUE_UNSUPPORTED", "The frame has no eligible transparent group.");
+    if (!split.transparent.length) return decline("WEIGHTED_TRANSPARENCY_QUEUE_UNSUPPORTED", "The frame has no transparent group.");
     let earliestTransparent = Infinity;
     for (const { item } of split.transparent) earliestTransparent = Math.min(earliestTransparent, item.renderOrder ?? 0);
     if (split.opaque.some((item) => (item.renderOrder ?? 0) > earliestTransparent)) return decline("WEIGHTED_TRANSPARENCY_ORDER_UNSUPPORTED", "Opaque and transparent render orders overlap.");
     const transparent = split.transparent.map(({ item }) => item);
-    let maxFragments = 0;
+    // An explicit renderOrder is honoured by weighting each order bucket on its
+    // own and compositing the buckets in ascending order: inside a bucket the
+    // blend is order independent, between buckets it is the authored order.
+    const buckets = [...new Set(transparent.map((item) => item.renderOrder ?? 0))].sort((a, b) => a - b)
+      .map((order) => transparent.filter((item) => (item.renderOrder ?? 0) === order));
     for (const item of transparent) {
-      const count = item.geometry.indexBuffer?.count ?? item.geometry.vertexBuffer.vertexCount;
-      if (!Number.isSafeInteger(count) || count < 0) return decline("WEIGHTED_TRANSPARENCY_GEOMETRY_UNSUPPORTED", "The geometry has an invalid fragment bound.");
-      maxFragments += Math.ceil(count / 3);
-      if (maxFragments > 1024) return decline("WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED", "The conservative fragment bound exceeds 1024 per pixel.");
+      const reason = weightedItemIneligibility(item);
+      if (reason) return decline("WEIGHTED_TRANSPARENCY_ITEM_UNSUPPORTED", `A transparent item needs sorted transparency: ${reason}.`);
     }
-    const depth = new TextureBinding({ name: "u_a3dOpaqueDepth", texture: target.depthTexture,
+    const flags = rendererQrFlags(this.device);
+    // Frame contributors are not replayed: their passes stay in the graph in
+    // every phase, and their transparent queue items are drawn once, sorted,
+    // around the weighted composite. Only the engine transparent items are
+    // drawn twice (one draw per phase), which the replay proof covers.
+    if (!qrCoreGeneratorOn(flags)
+      || !this.weightedTransparencyReplaySafe(transparent, flags, shared.frameContext)
+      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) {
+      return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", `The frame has incompatible contributors or draw hooks: ${this.weightedReplayUnsafeReason(transparent, flags, shared.frameContext)}.`);
+    }
+    // Conservative per-pixel fragment bound: every submitted primitive of every
+    // instance. There is no cap; groups above 1024 scale the weights.
+    const fragmentBounds: number[] = [];
+    for (const bucket of buckets) {
+      let maxFragments = 0;
+      for (const item of bucket) {
+        const count = item.geometry.indexBuffer?.count ?? item.geometry.vertexBuffer.vertexCount;
+        if (!Number.isSafeInteger(count) || count < 0) return decline("WEIGHTED_TRANSPARENCY_GEOMETRY_UNSUPPORTED", "The geometry has an invalid fragment bound.");
+        const perPrimitive = item.geometry.topology === "points" ? 1 : item.geometry.topology === "lines" ? 2 : 3;
+        const instances = Math.max(1, item.instanceCount ?? 1);
+        maxFragments = Math.min(Number.MAX_SAFE_INTEGER, maxFragments + Math.ceil(count / perPrimitive) * instances);
+      }
+      fragmentBounds.push(maxFragments);
+    }
+    const depth = new TextureBinding({ name: "u_a3dOpaqueDepth", texture: opaqueDepth,
       sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), required: true });
     for (const phase of ["accumulation", "revealage"] as const) {
       const bindings = { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0] as const, reversedDepth: 0 as const };
       const passReady = new ForwardPass({ ...shared, items: transparent, disableCombinedDraw: true,
-        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device, true)
-        || this.canDrawWeightedUnderDefaultFlags(transparent, shared, phase, flags);
-      if (!passReady) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is incompatible or not ready.");
+        weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device, true);
+      if (!passReady) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is not compiled yet or failed to compile.");
     }
     const owner = (this.weightedTransparency ??= new WeightedTransparency(this.device));
     if (!owner.prepare(this.activeViewId, this.width, this.height, this.device.generation)) return decline("WEIGHTED_TRANSPARENCY_ALLOCATION_UNSUPPORTED", "Weighted attachments or composite shaders are unavailable.");
-    return {
+    const viewId = this.activeViewId;
+    const width = this.width, height = this.height;
+    const nearestSortDepth = Math.min(...split.transparent.map((entry) => entry.sortDepth).filter(Number.isFinite), Infinity);
+    const depthCopyTarget = depthCopy ? this.ensureSceneDepthCopy(target.width, target.height, target.depthStorage ?? "fixed") : undefined;
+    return ({ reads, queues, contributorContext }) => ({
       name: "prd01.transparent",
-      reads: ["color"],
+      reads,
       writes: ["aura.scene.color"],
       execute: (context) => {
+        // Splats, scalar volumes and contributor queue items keep their own
+        // sorted order; the weighted composite goes between the farther and
+        // the nearer ones.
+        const behind = queues.filter((queue) => !(queue.sortDepth < nearestSortDepth));
+        const front = queues.filter((queue) => queue.sortDepth < nearestSortDepth);
+        const drawQueues = (list: readonly TransparentQueueItem[]): void => {
+          if (list.length) new InterleavedTransparentPass({ ...shared, items: [] }, [], list, contributorContext, reads).execute(context);
+        };
         try {
-          const result = owner.execute({ viewId: this.activeViewId, width: this.width, height: this.height,
-            sceneTarget: target, opaqueDepth: target.depthTexture!, depthConvention: "standard", sampleCount: 1,
-            maxFragmentsPerPixel: maxFragments, deviceGeneration: this.device.generation,
-            support: { floatBlend: true, depthTexture: true, shaderVariants: true }, items: transparent,
-            drawWeighted: (phase, drawItems, bindings) => new ForwardPass({ ...shared, items: drawItems,
-              disableCombinedDraw: true, weightedTransparency: { phase, bindings } }).execute(context),
-            drawSorted: (drawItems) => new ForwardPass({ ...shared, items: drawItems }).execute(context) });
-          this.lastTransparency = result.mode === "weighted" ? { mode: "weighted" } : { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: result.reason };
+          // A multisampled frame resolves its opaque depth into the single-sample
+          // copy the weighted programs test against (the 4x WebGPU resolve or the
+          // WebGL2 blit), after every opaque and transmissive draw.
+          if (depthCopyTarget) new SceneDepthCopyPass(target, depthCopyTarget, []).execute(context);
+          drawQueues(behind);
+          if (this.device.getRenderTarget?.() !== target) this.device.setRenderTarget(target);
+          let sorted: string | undefined;
+          buckets.forEach((bucket, index) => {
+            const result = owner.execute({ viewId, width, height, ...(view ? { view } : {}),
+              sceneTarget: target, opaqueDepth, depthConvention: "standard", sampleCount: samples,
+              maxFragmentsPerPixel: fragmentBounds[index]!, deviceGeneration: this.device.generation,
+              support: { floatBlend: true, depthTexture: true, shaderVariants: true }, items: bucket,
+              drawWeighted: (phase, drawItems, bindings) => new ForwardPass({ ...shared, items: drawItems,
+                disableCombinedDraw: true, weightedTransparency: { phase, bindings } }).execute(context),
+              drawSorted: (drawItems) => new ForwardPass({ ...shared, items: drawItems }).execute(context) });
+            if (result.mode !== "weighted") sorted ??= result.reason;
+          });
+          drawQueues(front);
+          this.lastTransparency = sorted === undefined ? { mode: "weighted" } : { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: sorted };
         } catch (error) {
           this.lastTransparency = { mode: "failed", reason: error instanceof Error ? error.message : String(error) };
           throw error;
         }
       }
-    };
+    });
   }
 
   private renderFrame(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike, deferredInFrame = false,
@@ -5792,8 +5776,12 @@ export class Renderer {
       // attachment (WebGPUDepthEffects), so those frames request no public sampleable depth texture.
       const requiresPostDepthTexture = postprocessRequiresDepthTexture(postprocess, this.viewScopeId)
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
+      // Weighted transparency samples opaque depth. WebGL2 resolves a 4x depth
+      // attachment into its texture; a WebGPU 4x target keeps its multisampled
+      // depth, which the scene depth copy resolves, so MSAA is kept.
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
-        && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
+        && this.device.info.capabilities?.includes("depth-textures") === true
+        && (this.device.kind !== "webgpu" || (postprocess.sampleCount ?? 1) === 1);
       const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost));
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
@@ -5805,7 +5793,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -6136,12 +6124,8 @@ export class Renderer {
         customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
-      }, Object.entries({ "no-postprocess": !postprocess, qrOutput, temporal: Boolean(postprocess && (postprocess.temporal || postprocess.motionBlur || postprocess.taa)),
-        deferred: deferredInFrame, dof: nativeDofPlan, transmission: transmissionRequested, splats: gaussianSplats.length, volumes: scalarVolumes.length,
-        environmentBackground, environmentFog, prepareAdvanced,
-        clipping: clippingFrame.mayClip, clippingResolver: clippingFrame.hasMaterialResolver, contactReads: contactReads.length, photometricFrame, projectedSpotFrame,
-        views: this.renderingViews, pendingView: this.pendingViewState, viewport: this.activeRasterViewport, benchmark: this.benchmarkMaskArmed,
-        staticUnlit: this.staticUnlitCaptureDepth, extraGeometry: frameHooks.hasExtraSceneGeometry() }).filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
+      }, Object.entries({ benchmark: this.benchmarkMaskArmed, staticUnlitCapture: this.staticUnlitCaptureDepth })
+        .filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
       placeContactProducers(frameHooks, this.graph);
       if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,
@@ -6258,8 +6242,10 @@ export class Renderer {
         const transparentQueues = [...queues, ...volumeRuns];
         const splatRuns = this.gaussianSplatRuns(gaussianSplats, source, resolvedCamera, postprocess, qrOutput, phaseOrder.transparent.filter(entry => Number.isFinite(entry.sortDepth)), transparentQueues);
         assertForwardPhaseOrder(phaseOrder, frameHooks, contributorFlags, queues, [...transparentQueues, ...splatRuns]);
-        this.graph.addPass(weightedPass ?? new InterleavedTransparentPass({ ...shared, items: [] }, phaseOrder.transparent, [...transparentQueues, ...splatRuns], contributorCtx,
-          [lastColorResource, ...captureReads, ...(scalarVolumes.length ? ["aura.scene.depth.copy"] : [])]));
+        const transparentReads = [lastColorResource, ...captureReads, ...(scalarVolumes.length ? ["aura.scene.depth.copy"] : [])];
+        this.graph.addPass(weightedPass
+          ? weightedPass({ reads: transparentReads, queues: [...transparentQueues, ...splatRuns], contributorContext: contributorCtx })
+          : new InterleavedTransparentPass({ ...shared, items: [] }, phaseOrder.transparent, [...transparentQueues, ...splatRuns], contributorCtx, transparentReads));
         frameHooks.addPasses(this.graph, "after-transparent", items);
       } else {
         const forwardContext = frameHooks.frameContext(items);
@@ -6870,8 +6856,12 @@ export class Renderer {
       // attachment (WebGPUDepthEffects), so those frames request no public sampleable depth texture.
       const requiresPostDepthTexture = postprocessRequiresDepthTexture(postprocess, this.viewScopeId)
         && !(this.device.kind === "webgpu" && !nativeDofPlan && webgpuNativeDepthPassesCover(postprocess, this.viewScopeId));
+      // Weighted transparency samples opaque depth. WebGL2 resolves a 4x depth
+      // attachment into its texture; a WebGPU 4x target keeps its multisampled
+      // depth, which the scene depth copy resolves, so MSAA is kept.
       const weightedDepth = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
-        && (postprocess.sampleCount ?? 1) === 1 && this.device.info.capabilities?.includes("depth-textures") === true;
+        && this.device.info.capabilities?.includes("depth-textures") === true
+        && (this.device.kind !== "webgpu" || (postprocess.sampleCount ?? 1) === 1);
       const requiresDepthTexture = weightedDepth || requiresPostDepthTexture || (scalarVolumes.length > 0 && (scalarVolumeToneMap || scalarVolumePost));
       // W3: an explicit 4x WebGPU frame whose only depth reader is SSR reads the multisampled attachment, no capability needed.
       if (requiresPostDepthTexture && !nativeDofPlan && !this.device.info.capabilities?.includes("depth-textures")
@@ -6883,7 +6873,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (scalarVolumePost || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -7167,12 +7157,8 @@ export class Renderer {
         customFrameCamera: resolvedCamera?.shaderViewMatrix || resolvedCamera?.shaderProjectionMatrix ? { viewMatrix: resolvedCamera.shaderViewMatrix, projectionMatrix: resolvedCamera.shaderProjectionMatrix } : undefined,
         timeSeconds: frameHooks.timeSeconds, outputColorSpace: "linear", shaderLibrary: this.shaderLibrary,
         qualityTier: this.liveQualityTier()?.settings
-      }, Object.entries({ "no-postprocess": !postprocess, qrOutput, temporal: Boolean(postprocess && (postprocess.temporal || postprocess.motionBlur || postprocess.taa)),
-        deferred: deferredInFrame, dof: nativeDofPlan, transmission: transmissionRequested, splats: gaussianSplats.length, volumes: scalarVolumes.length,
-        environmentBackground, environmentFog, prepareAdvanced,
-        clipping: clippingFrame.mayClip, clippingResolver: clippingFrame.hasMaterialResolver, contactReads: contactReads.length, photometricFrame, projectedSpotFrame,
-        views: this.renderingViews, pendingView: this.pendingViewState, viewport: this.activeRasterViewport, benchmark: this.benchmarkMaskArmed,
-        staticUnlit: this.staticUnlitCaptureDepth, extraGeometry: frameHooks.hasExtraSceneGeometry() }).filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
+      }, Object.entries({ benchmark: this.benchmarkMaskArmed, staticUnlitCapture: this.staticUnlitCaptureDepth })
+        .filter(([, v]) => Boolean(v)).map(([k]) => k)) : undefined;
       placeContactProducers(frameHooks, this.graph);
       if (qrOutput || gaussianSplats.length > 0 || scalarVolumes.length > 0 || transmissionRequested || weightedPass || hasTransparentQueues) {
         // §9.1 v2 frame order: opaque → after-opaque (scene-depth copy,
@@ -7288,8 +7274,10 @@ export class Renderer {
         const transparentQueues = [...queues, ...volumeRuns];
         const splatRuns = this.gaussianSplatRuns(gaussianSplats, source, resolvedCamera, postprocess, qrOutput, phaseOrder.transparent.filter(entry => Number.isFinite(entry.sortDepth)), transparentQueues);
         assertForwardPhaseOrder(phaseOrder, frameHooks, contributorFlags, queues, [...transparentQueues, ...splatRuns]);
-        this.graph.addPass(weightedPass ?? new InterleavedTransparentPass({ ...shared, items: [] }, phaseOrder.transparent, [...transparentQueues, ...splatRuns], contributorCtx,
-          [lastColorResource, ...captureReads, ...(scalarVolumes.length ? ["aura.scene.depth.copy"] : [])]));
+        const transparentReads = [lastColorResource, ...captureReads, ...(scalarVolumes.length ? ["aura.scene.depth.copy"] : [])];
+        this.graph.addPass(weightedPass
+          ? weightedPass({ reads: transparentReads, queues: [...transparentQueues, ...splatRuns], contributorContext: contributorCtx })
+          : new InterleavedTransparentPass({ ...shared, items: [] }, phaseOrder.transparent, [...transparentQueues, ...splatRuns], contributorCtx, transparentReads));
         frameHooks.addPasses(this.graph, "after-transparent", items);
       } else {
         const forwardContext = frameHooks.frameContext(items);

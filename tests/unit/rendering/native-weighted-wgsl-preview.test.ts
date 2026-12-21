@@ -179,12 +179,13 @@ describe("source-only generated weighted WGSL", () => {
     const result = preview(phase);
     expect(result.weightedWgsl).toMatchObject({
       phase, colorFormat: "rgba16f", colorSpace: "linear", sampleCount: 1, location: 0, opaqueDepthFormat: "depth24",
-      opaqueDepthSize: "match-color", requiresFloatBlend: true, maxFragmentsPerPixel: 1024,
+      opaqueDepthSize: "match-color", requiresFloatBlend: true, maxFragmentsPerPixel: Infinity, unscaledFragmentsPerPixel: 1024,
       clear: phase === "accumulation" ? [0, 0, 0, 0] : [1, 1, 1, 1],
       state: weightedTransparencyState(phase),
       bindings: {
-        controls: { group: 2, binding: 0, byteLength: 16, offsets: {
-          u_a3dTransparencyDepthOrigin: 0, u_a3dTransparencyReversedDepth: 8, u_a3dTransparencyInputPremultiplied: 12
+        controls: { group: 2, binding: 0, byteLength: 32, offsets: {
+          u_a3dTransparencyDepthOrigin: 0, u_a3dTransparencyReversedDepth: 8, u_a3dTransparencyInputPremultiplied: 12,
+          u_a3dTransparencyWeightScale: 16
         } },
         opaqueDepth: { group: 2, binding: 1, sampleType: "depth", aspect: "depth-only", dimension: "2d", multisampled: false }
       }
@@ -203,20 +204,25 @@ describe("source-only generated weighted WGSL", () => {
     const fields = [
       { name: "u_a3dTransparencyDepthOrigin", type: { kind: "vector", element: "f32", length: 2 } },
       { name: "u_a3dTransparencyReversedDepth", type: "f32" },
-      { name: "u_a3dTransparencyInputPremultiplied", type: "f32" }
+      { name: "u_a3dTransparencyInputPremultiplied", type: "f32" },
+      { name: "u_a3dTransparencyWeightScale", type: "f32" },
+      { name: "u_a3dTransparencyPad0", type: "f32" },
+      { name: "u_a3dTransparencyPad1", type: "f32" },
+      { name: "u_a3dTransparencyPad2", type: "f32" }
     ] as const;
     const layout = deriveShaderDataLayout({ kind: "struct", fields }, "wgsl-uniform");
     expect(layout.size).toBe(controls.byteLength);
-    expect(Object.fromEntries(layout.members!.map(({ name, offset }) => [name, offset]))).toEqual(controls.offsets);
+    expect(Object.fromEntries(layout.members!.filter(({ name }) => !name.includes("Pad")).map(({ name, offset }) => [name, offset]))).toEqual(controls.offsets);
     expect(result.fragment).toContain(
       "u_a3dTransparencyDepthOrigin: vec2f,\n  u_a3dTransparencyReversedDepth: f32,\n  u_a3dTransparencyInputPremultiplied: f32,"
     );
     const bytes = writeShaderData(layout, {
       u_a3dTransparencyDepthOrigin: [2, -3], u_a3dTransparencyReversedDepth: 1,
-      u_a3dTransparencyInputPremultiplied: 0
+      u_a3dTransparencyInputPremultiplied: 0, u_a3dTransparencyWeightScale: 0.5,
+      u_a3dTransparencyPad0: 0, u_a3dTransparencyPad1: 0, u_a3dTransparencyPad2: 0
     });
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    expect([0, 4, 8, 12].map((offset) => view.getFloat32(offset, true))).toEqual([2, -3, 1, 0]);
+    expect([0, 4, 8, 12, 16].map((offset) => view.getFloat32(offset, true))).toEqual([2, -3, 1, 0, 0.5]);
   });
 
   it.each(combinations.map((change, index) => [index, change] as const))(
@@ -401,7 +407,7 @@ function shaderArithmetic(reversed: boolean, premultiplied: boolean) {
   const a3dWeightedStraightChannel = scalarFunction(accumulation, "a3dWeightedStraightChannel", { clamp });
   const accumulate = scalarFunction(accumulation, "a3dWeightedAccumulation", {
     clamp, vec4f, a3dWeightedWeight, a3dWeightedStraightChannel,
-    a3dWeighted: { u_a3dTransparencyReversedDepth: Number(reversed), u_a3dTransparencyInputPremultiplied: Number(premultiplied) }
+    a3dWeighted: { u_a3dTransparencyReversedDepth: Number(reversed), u_a3dTransparencyInputPremultiplied: Number(premultiplied), u_a3dTransparencyWeightScale: 1 }
   });
   return {
     accumulate: (color: readonly [number, number, number], alpha: number, depth: number) =>

@@ -76,7 +76,7 @@ import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShade
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
-import { weightedExtensionsSupported, weightedProgramFeaturesSupported, weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
+import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
 import { bindMaterialLobeUniforms, observeSelectiveLobes, withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
@@ -588,24 +588,63 @@ export function forwardDrawReplaySafe(items: readonly RenderItem[], flags: QrFla
   return true;
 }
 
+/** Material classes whose draws use the generated forward program (unlit, PBR, textured, instanced, skinned, physical). */
+const WEIGHTED_MATERIAL_PROTOTYPES = new Set<object>([
+  PBRMaterial.prototype, TexturedPBRMaterial.prototype, InstancedPBRMaterial.prototype,
+  InstancedUnlitMaterial.prototype, SkinnedLitMaterial.prototype, UnlitMaterial.prototype,
+  PhysicalMaterial.prototype, NormalMappedPBRMaterial.prototype
+]);
+
+/**
+ * Why a transparent item cannot join a weighted blended group, or undefined.
+ * Only semantics weighted blending cannot reproduce refuse an item: a custom or
+ * portable shader (no generated weighted variant), a per-draw callback (the
+ * group is drawn once per phase), a non-alpha or depth-writing blend state, or a
+ * disposed material. An explicit render order is supported (per-order buckets). Maps, skinning, morphs,
+ * instancing, vertex colours, clipping and fog are supported by the generated
+ * weighted programs.
+ */
+export function weightedItemIneligibility(item: RenderItem): string | undefined {
+  const input = item.material;
+  const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+  if (!material || material.disposed) return "missing or disposed material";
+  if (!WEIGHTED_MATERIAL_PROTOTYPES.has(Object.getPrototypeOf(material))) return "custom or portable shader material";
+  if (item.onBeforeRender || item.onAfterRender) return "per-draw callback";
+  const state = material.renderState;
+  // An explicit renderOrder is honoured by the renderer's per-order weighted buckets.
+  const reason = weightedTransparencyIneligibility(state, { depthConvention: "standard" });
+  if (reason) return reason;
+  if (state.blendMode !== undefined && state.blendMode !== "alpha" && state.blendMode !== "premultiplied") return "blend mode is not weighted alpha";
+  return undefined;
+}
+
 /**
  * Replay proof for the weighted-transparency group, which draws the same
  * transparent items once per phase (accumulation, revealage). It is the
- * `forwardDrawReplaySafe` proof except that the engine's pooled primitive
- * geometry (a `Geometry` subclass whose only override is a reference-counted
- * `dispose`, never called by a draw) is admitted, as for contact depth.
+ * `forwardDrawReplaySafe` proof extended to the physical material classes and
+ * the engine's pooled primitive geometry (a `Geometry` subclass whose only
+ * override is a reference-counted `dispose`, never called by a draw).
  */
 export function forwardWeightedReplaySafe(items: readonly RenderItem[], flags: QrFlags): boolean {
-  if (!forwardDrawProvidersVerified(flags)) return false;
+  if (!forwardDrawProvidersVerified(flags) || !passLightsExtraPrototypesUnchanged()) return false;
   const memo = createReplayProofMemo();
   for (let i = 0; i < items.length; i += 1) {
-    if (!builtinParticipantSafe(items[i]!, true, memo)) return false;
+    const item = items[i]!;
+    const input = item.material;
+    const material = input instanceof MaterialInstance ? input.baseMaterial : input;
+    const physical = material instanceof PhysicalMaterial || material instanceof NormalMappedPBRMaterial;
+    if (physical) {
+      if (item.onBeforeRender || !replayGeometrySafe(item.geometry, true, memo)
+        || !replayBuiltinObject(material, Object.getPrototypeOf(material), memo) || !replayMaterialTexturesSafe(input!, memo)) return false;
+      continue;
+    }
+    if (!builtinParticipantSafe(item, true, memo)) return false;
   }
   return true;
 }
 
 /** Diagnostic form of `forwardDrawReplaySafe`: which provider or participant fails, or undefined when all are verified. */
-function forwardDrawReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
+export function forwardDrawReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags): string | undefined {
   const providers = forwardDrawProvidersUnsafeReason(flags);
   if (providers) return `provider ${providers}`;
   const memo = createReplayProofMemo();
@@ -1719,26 +1758,16 @@ export class ForwardPass extends BaseRenderPass {
       || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) return false;
     try {
       for (const item of this.options.items) {
-        const material = item.material;
-        // Generated unlit and lit (PBR) alpha surfaces: the GLSL generator
-        // emits the opaque-depth test and weighted outputs for both models.
-        if (!(material instanceof UnlitMaterial || material instanceof PBRMaterial)) return false;
-        const prototype = Object.getPrototypeOf(material);
-        const lit = prototype === PBRMaterial.prototype;
-        if ((prototype !== UnlitMaterial.prototype && !lit) || material.disposed
-          || item.geometry.topology !== "triangles" || item.geometryMatrix || item.instanceTransforms
-          || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1)
-          || item.skinning || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
-          || item.inheritedClipping?.length || item.globalClipping || item.materialClipping || item.cameraFade !== undefined || item.lodFade !== undefined
-          || material.requiredAttributes.includes("a_color") || material.getParameter("u_pointMap") !== undefined
-          || material.getParameter("u_spriteMode") === 1 || (material.getParameter("u_alphaCutoff") ?? 0) !== 0
-          || weightedTransparencyIneligibility(material.renderState, { renderOrder: item.renderOrder, depthConvention: "standard" })
-          || (material.renderState.blendMode !== undefined && material.renderState.blendMode !== "alpha")) return false;
+        if (weightedItemIneligibility(item) !== undefined || !item.material) return false;
+        const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+        if (!(material instanceof Material)) return false;
+        // The generated program generator is the gate for every material and
+        // geometry feature (maps, skinning, morphs, instancing, vertex colours,
+        // clipping, fog, lobes): it composes the weighted outputs onto the same
+        // shading body or throws, and the acquired program must carry the
+        // weighted opaque-depth uniforms.
         const features = this.programFeaturesFor(material, device, item);
-        if (features.alphaMode !== "blend" || features.lighting !== (lit ? "lit" : "unlit") || features.fog !== "none"
-          || features.skinning || features.morph || features.instancing || features.drawId || features.backgroundCoverage
-          || Object.values(features.maps).some((value) => value !== undefined) || !weightedExtensionsSupported(features.extensions)
-          || !weightedProgramFeaturesSupported(features.features)) return false;
+        if (features.alphaMode !== "blend" || features.backgroundCoverage || features.drawId) return false;
         const handle = this.programCache(device).acquire(features);
         if (handle.status !== "ready" || !handle.program || handle.program.disposed
           || ["u_a3dOpaqueDepth", "u_a3dTransparencyDepthOrigin", "u_a3dTransparencyReversedDepth"]
@@ -3158,6 +3187,7 @@ export class ForwardPass extends BaseRenderPass {
       uniforms.set("u_a3dTransparencyDepthOrigin", bindings.depthOrigin);
       uniforms.set("u_a3dTransparencyReversedDepth", bindings.reversedDepth);
       uniforms.set("u_a3dTransparencyInputPremultiplied", 0);
+      uniforms.set("u_a3dTransparencyWeightScale", bindings.weightScale ?? 1);
     }
     if (!rawStages) applyTransformUniforms(item, shader, uniforms, this.options.cameraViewProjectionMatrix,
       baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphMaterial,
@@ -4258,7 +4288,13 @@ export class ForwardPass extends BaseRenderPass {
     // Alpha-preserving output keeps opacity in colour alpha, so no draw writes the f_ind tag there (both backends; the
     // feature's own `select` applies the same rule when the frame context names this device).
     if (selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined && outputAlphaPreserving(device)) delete selected[INDIRECT_FRACTION_FEATURE_ID];
-    if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
+    if (this.options.weightedTransparency) {
+      selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
+      // Weighted phases draw into single-attachment accumulation targets: the
+      // temporal velocity/reactive MRT outputs are not written by transparents
+      // (TAA reprojects them with the opaque velocity behind them).
+      delete selected["prd03.velocity"];
+    }
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
     if (mf.lighting === "lit" && mf.alphaMode !== "blend" && !this.options.weightedTransparency &&
         !this.options.backgroundCoverage && !this.options.nativeDepthCoverage && !selective?.enabled &&

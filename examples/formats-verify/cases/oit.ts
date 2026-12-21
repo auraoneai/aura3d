@@ -1,20 +1,49 @@
 /**
- * AUDIT row 41: weighted blended order-independent transparency through the public scene API.
- *   oit          scene().transparencyMode("weighted"): three mutually intersecting 50%-opacity panels (red, green,
- *                blue) plus a translucent yellow box crossing them, over an opaque grey ground and an opaque white
- *                pillar behind the stack, lit by a shadow-casting sun.
- *   oit-sorted   the same scene with the default sorted transparency (reference for the intersections).
- *   oit-msaa     weighted mode with an explicit effects.antiAlias({ mode: "msaa" }): must keep sorted
- *                transparency and report WEIGHTED_TRANSPARENCY_MSAA_UNSUPPORTED in diag().transparency.
- * diag().transparency is app.diagnostics().transparency ({ requested, mode, code?, reason? }).
+ * AUDIT row 41: weighted blended order-independent transparency through the public scene API, on both backends.
+ * Every case except `oit-sorted` uses scene().transparencyMode("weighted") and must report
+ * diag().transparency = { requested: "weighted", mode: "weighted" } (app.diagnostics().transparency).
+ *   oit                  three mutually intersecting 50% panels (red, green, blue) and a translucent yellow box over an
+ *                        opaque grey ground and white pillar, sun with shadows (default anti-aliasing).
+ *   oit-sorted           the same scene with default sorted transparency (reference for the intersections).
+ *   oit-msaa             `oit` with an explicit effects.antiAlias({ mode: "msaa" }) (4x scene target, resolved depth).
+ *   oit-taa              `oit` with effects.antiAlias({ mode: "taa" }).
+ *   oit-fog              `oit` with effects.fog({ density: 0.18 }).
+ *   oit-env-background   `oit` lit by and drawn over environments.studio({ background: true }) (image lighting).
+ *   oit-dof              `oit` with effects.depthOfField focused on the panels.
+ *   oit-transmission     a refractive glass sphere (transmission 0.9) in front of the panels.
+ *   oit-textured         panels with a 4x4 checkerboard base-colour texture at 60% opacity.
+ *   oit-emissive-map     panels with a checkerboard emissive map (glowing squares) at 50% opacity.
+ *   oit-instanced        nine instanced 50% cubes with per-instance colours, overlapping in a 3x3 cluster.
+ *   oit-vertex-colors    one large triangle with red/green/blue vertex colours at 50% opacity crossing the panels.
+ *   oit-clipping         `oit` with a scene clipping plane removing everything left of x = -0.2.
+ *   oit-skinned          the skinned glTF quad fixture (alphaMode BLEND, 50%) over the panels; its joint shifts it +0.5 x.
+ *   oit-large            a 64x48-segment 50% sphere (about 6000 triangles) intersecting the panels (no group cap).
+ *   oit-ordered          `oit` where the yellow box has renderOrder 1 (composited after the panels' weighted group).
  */
-import { camera, createAuraApp, effects, lights, material, primitives, scene } from "@aura3d/engine";
-import type { FormatsVerifyMount } from "./types";
+import {
+  camera, clipping, createAuraApp, defineAuraAssets, effects, environments, geometry, instances, lights, material, model,
+  primitives, scene, texture
+} from "@aura3d/engine";
+import manifest from "../../../fixtures/formats/gltf/manifest.json";
+import { fixtureUrl, type FormatsVerifyMount } from "./types";
 
-const glass = (color: string) => material.pbr({ color, opacity: 0.5, roughness: 0.35, metalness: 0 });
+const glass = (color: string, extra: Record<string, unknown> = {}) =>
+  material.pbr({ color, opacity: 0.5, roughness: 0.35, metalness: 0, ...extra } as never);
+
+function checker(alpha: number, a: readonly number[] = [240, 50, 40], b: readonly number[] = [40, 60, 240]) {
+  const data = new Uint8Array(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) data.set([...(((i % 4) + (i >> 2)) % 2 ? a : b), alpha], i * 4);
+  const handle = texture.data({ width: 4, height: 4, data, colorSpace: "srgb" });
+  handle.minFilter = "nearest"; handle.magFilter = "nearest";
+  return handle;
+}
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
   const id = q.get("case") ?? "oit";
+  const panelMaterial = (color: string) =>
+    id === "oit-textured" ? material.pbr({ texture: checker(153), roughness: 0.4 } as never)
+      : id === "oit-emissive-map" ? glass("#202020", { emissive: "#ffffff", emissiveIntensity: 2, emissiveMap: checker(255, [255, 200, 60], [0, 0, 0]) })
+        : glass(color);
   let s = scene().background("#1b1f27");
   if (id !== "oit-sorted") s = s.transparencyMode("weighted");
   s = s
@@ -23,12 +52,35 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     .add(primitives.plane({ name: "ground", size: [12, 1, 12], material: material.pbr({ color: "#7a7a7a", roughness: 0.9 }) }))
     .add(primitives.box({ name: "pillar", size: [0.6, 3, 0.6], position: [0, 1.5, -1.6], material: material.pbr({ color: "#f2f2f2", roughness: 0.6 }) }))
     // Three panels crossing at the origin: each pair intersects, so per-object sorting cannot order them per pixel.
-    .add(primitives.box({ name: "panel-red", size: [2.4, 1.6, 0.04], position: [0, 1.1, 0], rotation: [0, 0.6, 0], material: glass("#ff2a2a") }))
-    .add(primitives.box({ name: "panel-green", size: [2.4, 1.6, 0.04], position: [0, 1.1, 0], rotation: [0, -0.6, 0], material: glass("#22dd44") }))
-    .add(primitives.box({ name: "panel-blue", size: [2.4, 0.04, 2.0], position: [0, 1.1, 0], material: glass("#2a5cff") }))
-    .add(primitives.box({ name: "box-yellow", size: [0.9, 0.9, 0.9], position: [0.9, 0.75, 0.6], rotation: [0.3, 0.5, 0], material: glass("#ffd21a") }))
+    .add(primitives.box({ name: "panel-red", size: [2.4, 1.6, 0.04], position: [0, 1.1, 0], rotation: [0, 0.6, 0], material: panelMaterial("#ff2a2a") }))
+    .add(primitives.box({ name: "panel-green", size: [2.4, 1.6, 0.04], position: [0, 1.1, 0], rotation: [0, -0.6, 0], material: panelMaterial("#22dd44") }))
+    .add(primitives.box({ name: "panel-blue", size: [2.4, 0.04, 2.0], position: [0, 1.1, 0], material: panelMaterial("#2a5cff") }))
+    .add(primitives.box({ name: "box-yellow", size: [0.9, 0.9, 0.9], position: [0.9, 0.75, 0.6], rotation: [0.3, 0.5, 0],
+      material: glass("#ffd21a"), ...(id === "oit-ordered" ? { renderOrder: 1 } : {}) } as never))
     .camera(camera.perspective({ position: [0, 2.6, 4.6], target: [0, 1, 0], fov: 45 }));
   if (id === "oit-msaa") s = s.add(effects.antiAlias({ mode: "msaa" }));
+  if (id === "oit-taa") s = s.add(effects.antiAlias({ mode: "taa" }));
+  if (id === "oit-fog") s = s.add(effects.fog({ density: 0.18, color: "#9fb7d9" }));
+  if (id === "oit-env-background") s = s.add(environments.studio({ background: true } as never));
+  if (id === "oit-dof") s = s.add(effects.depthOfField({ focusDistance: 4.8, aperture: 0.6 } as never));
+  if (id === "oit-transmission") s = s.add(primitives.sphere({ name: "lens", size: 0.9, position: [-0.7, 1.0, 1.4],
+    material: material.pbr({ color: "#ffffff", transmission: 0.95, roughness: 0.05, metalness: 0, ior: 1.5 } as never) } as never));
+  if (id === "oit-instanced") {
+    const transforms = Array.from({ length: 9 }, (_, i) => ({ position: [((i % 3) - 1) * 0.45, 1.0 + Math.floor(i / 3) * 0.3, 1.2 - (i % 2) * 0.2] as const }));
+    s = s.add(instances.box({ name: "cubes", size: [0.6, 0.6, 0.6], transforms,
+      colors: ["#ff4040", "#40ff40", "#4040ff", "#ffff40", "#ff40ff", "#40ffff", "#ffffff", "#ff8040", "#8040ff"], material: glass("#ffffff") }));
+  }
+  if (id === "oit-vertex-colors") s = s.add(geometry.custom({ positions: [[-1.6, 0.3, 0.6], [1.6, 0.3, 0.6], [0, 2.4, -0.4]],
+    normals: [[0, 0, 1], [0, 0, 1], [0, 0, 1]], colors: ["#ff0000", "#00ff00", "#0000ff"] } as never,
+    { name: "rgb-triangle", material: glass("#ffffff", { vertexColors: "on" }) } as never));
+  if (id === "oit-clipping") s = s.clipping(clipping.global({ planes: [[1, 0, 0, 0.2]] } as never));
+  if (id === "oit-large") s = s.add(primitives.sphere({ name: "dense", size: 1.6, position: [0, 1.1, 0.2], material: glass("#ff60c0"),
+    params: { widthSegments: 64, heightSegments: 48 } } as never));
+  if (id === "oit-skinned") {
+    const file = "skinned-blend.gltf" as const;
+    const assets = defineAuraAssets({ quad: { type: "model", format: "gltf", url: fixtureUrl(`gltf/${file}`), sha256: manifest[file].sha256 } });
+    s = s.add(model(assets.quad, { name: "skinned-glass", scaleMode: "world", position: [0, 1.2, 1.0], scale: 1.6 } as never));
+  }
   const app = createAuraApp(canvas, { scene: s, renderer: { backend, allowFallback: false } } as never);
   return {
     app,

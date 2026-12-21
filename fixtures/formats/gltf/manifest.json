@@ -10,5 +10,9 @@
   "skinned-unlit.gltf": {
     "sha256": "6fed84dc0eb7c81824429ad2232f9eb44e2f9b51b0fb68aa6dd0f09e8dd7771e",
     "bytes": 2201
+  },
+  "skinned-blend.gltf": {
+    "sha256": "75424aa1865c6aa45303602e5f4525913f405c3b13d192d52b829af5bbd7e20d",
+    "bytes": 2443
   }
 }

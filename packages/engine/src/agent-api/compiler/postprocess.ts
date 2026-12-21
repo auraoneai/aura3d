@@ -241,16 +241,7 @@ export function createProductionRuntimePostprocess(
       effectiveAaExact = true;
     }
   }
-  // Weighted blended transparency composes over a single-sample, non-jittered
-  // scene target. When the scene opts into it and leaves anti-aliasing on
-  // `auto` (no authored mode, no app-level choice), resolve to SMAA 1x instead
-  // of the tier's MSAA/TAA so the weighted path can run; the substitution is
-  // reported as `resolvedAntiAlias.reason`. An explicitly authored MSAA/TAA
-  // keeps that mode and the transparent group reports its sorted fallback.
-  const weightedAaOverride = snapshot.transparencyMode === "weighted" && !reconstruction.requested
-    && authoredAaMode === "auto" && canvasDefaults?.antiAliasExplicit === undefined;
-  if (weightedAaOverride) effectiveAaMode = "smaa";
-  const resolvedAaBase = postFlagOn || effectiveAaMode === "ssaa"
+  const resolvedAa = postFlagOn || effectiveAaMode === "ssaa"
     ? resolvePostAntiAlias({
       settings: QUALITY_TIERS[resolvedTier],
       tier: resolvedTier,
@@ -274,9 +265,6 @@ export function createProductionRuntimePostprocess(
       })()
     })
     : null;
-  const resolvedAa = resolvedAaBase && weightedAaOverride && resolvedAaBase.mode === "smaa" && resolvedAaBase.sampleCount === 1
-    ? { ...resolvedAaBase, reason: resolvedAaBase.reason ?? "WEIGHTED_TRANSPARENCY_SINGLE_SAMPLE" }
-    : resolvedAaBase;
   if (runtimeQuality && runtimeQuality.pinnedSampleCount === undefined && resolvedAa) {
     runtimeQuality.pinnedSampleCount = resolvedAa.sampleCount;
   }
