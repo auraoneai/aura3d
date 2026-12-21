@@ -507,7 +507,7 @@ async function decodeTIFF(bytes: Uint8Array, limits: FBXTextureLimits): Promise<
 // ---------------------------------------------------------------- dispatch
 
 /** Identify an image by its signature. */
-export function sniffImage(bytes: Uint8Array): "png" | "jpeg" | "bmp" | "gif" | "tga" | "tiff" | "dds" | "psd" | "webp" | undefined {
+export function sniffImage(bytes: Uint8Array): "png" | "jpeg" | "bmp" | "gif" | "tga" | "tiff" | "dds" | "psd" | "webp" | "exr" | undefined {
   const s = (a: number, b: number) => String.fromCharCode(...bytes.subarray(a, b));
   if (bytes.length >= 8 && bytes[0] === 137 && s(1, 4) === "PNG") return "png";
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8) return "jpeg";
@@ -517,6 +517,7 @@ export function sniffImage(bytes: Uint8Array): "png" | "jpeg" | "bmp" | "gif" | 
   if (bytes.length >= 4 && s(0, 4) === "DDS ") return "dds";
   if (bytes.length >= 4 && s(0, 4) === "8BPS") return "psd";
   if (bytes.length >= 12 && s(0, 4) === "RIFF" && s(8, 12) === "WEBP") return "webp";
+  if (isEXR(bytes)) return "exr";
   if (bytes.length >= 18 && [1, 2, 3, 9, 10, 11].includes(bytes[2]!) && [8, 15, 16, 24, 32].includes(bytes[16]!)) return "tga";
   return undefined;
 }
@@ -785,4 +786,49 @@ export function bumpToNormal(height: RGBAImage, strength: number): RGBAImage {
 export function sampleScalar(image: RGBAImage, u: number, v: number, source: ScalarSource = "luminance"): number {
   const px = [0, 0, 0, 0]; sample(image, u, v, px);
   return source === "alpha" ? px[3]! : source === "red" ? px[0]! : 0.2126 * px[0]! + 0.7152 * px[1]! + 0.0722 * px[2]!;
+}
+
+// ---------------------------------------------------------------- vector displacement
+
+/** Float RGB vectors per texel (3 floats each), rows top to bottom. */
+export interface VectorImage {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Float32Array;
+}
+
+const isEXR = (bytes: Uint8Array) => bytes.length >= 4 && bytes[0] === 0x76 && bytes[1] === 0x2f && bytes[2] === 0x31 && bytes[3] === 0x01;
+
+/**
+ * Decode a vector displacement map. OpenEXR maps keep their float RGB values unchanged (the usual Mudbox / Maya
+ * export). 8-bit maps are signed-encoded: each channel maps 0..255 to -1..1, so mid-grey (128) is no offset.
+ */
+export async function decodeVectorMap(bytes: Uint8Array, limits: FBXTextureLimits): Promise<VectorImage> {
+  if (isEXR(bytes)) {
+    const { parseEXR } = await import("../EXRLoader.js");
+    const exr = await parseEXR(bytes.slice().buffer as ArrayBuffer, { type: "float", outputFormat: "rgba" } as never);
+    checkSize(exr.width, exr.height, limits);
+    const count = exr.width * exr.height, data = new Float32Array(count * 3), src = exr.data as Float32Array;
+    for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = c < exr.channels ? src[i * exr.channels + c]! : 0;
+    return { width: exr.width, height: exr.height, data };
+  }
+  const image = await decodeImage(bytes, limits), count = image.width * image.height, data = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = (image.data[i * 4 + c]! / 255) * 2 - 1;
+  return { width: image.width, height: image.height, data };
+}
+
+/**
+ * Bilinear vector lookup at glTF texture coordinate (u, v), v down. Coordinates repeat (fractional part), and the
+ * texel lookup clamps at the image edge so vertices on a UV border do not blend in the opposite side and tear.
+ */
+export function sampleVector(image: VectorImage, u: number, v: number): [number, number, number] {
+  const fract = (n: number) => (n >= 0 && n <= 1 ? n : n - Math.floor(n));
+  const x = fract(u) * image.width - 0.5, y = fract(v) * image.height - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const wrap = (n: number, m: number) => Math.max(0, Math.min(m - 1, n));
+  const out: [number, number, number] = [0, 0, 0];
+  for (const [dx, dy, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]] as const) {
+    const o = (wrap(y0 + dy, image.height) * image.width + wrap(x0 + dx, image.width)) * 3;
+    for (let c = 0; c < 3; c++) out[c] += image.data[o + c]! * w;
+  }
+  return out;
 }

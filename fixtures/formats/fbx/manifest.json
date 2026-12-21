@@ -42,5 +42,13 @@
   "ik.fbx": {
     "sha256": "eeac2b2ae0937be19d531fd20019388cce6e61b1adee9adc8f96e4047a0f1426",
     "bytes": 4003
+  },
+  "character.fbx": {
+    "sha256": "227ed97de902d8c332f231f58aa00bc6fb09f31425687e1333d6dc6fd465078a",
+    "bytes": 8096
+  },
+  "vector-displacement.fbx": {
+    "sha256": "9683d651f1eac3639401ba23e13820e5286bc739a4cbc0ab09933ab65a769f4e",
+    "bytes": 9399
   }
 }

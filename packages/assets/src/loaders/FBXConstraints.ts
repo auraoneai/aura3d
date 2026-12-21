@@ -19,7 +19,7 @@ export interface LocalTRS {
 }
 
 /** The constraint kinds that map to baked node motion. */
-export type FBXConstraintKind = "aim" | "parent" | "position" | "rotation" | "scale" | "ik";
+export type FBXConstraintKind = "aim" | "parent" | "position" | "rotation" | "scale" | "ik" | "retarget";
 
 export interface FBXConstraintSource {
   readonly id: string;
@@ -53,8 +53,25 @@ export interface FBXConstraintSpec {
   /** The document's scene up axis in FBX space, used by world-up type 0. */
   readonly sceneUp?: Vec3;
   readonly worldUpObject?: string;
+  /** Character (HumanIK) FK retarget of one target bone from `sources[0]`, the matching source bone. */
+  readonly retarget?: FBXRetarget;
   /** Single-chain IK: the solved joints and solver settings. The effector is `sources[0]`. */
   readonly ik?: FBXIKChain;
+}
+
+/**
+ * One slot of an FBX Character: the source bone's world rotation change from its bind pose is applied to the
+ * target bone's bind world rotation (`R_t = R_s(t) * R_s0^-1 * R_t0`), which maps the motion into the target's own
+ * bone frame regardless of how the two skeletons orient their bones. The Hips slot also carries translation: the
+ * source hips' world displacement from bind, scaled by `hipsScale` (target leg length / source leg length), is
+ * added to the target hips' bind position.
+ */
+export interface FBXRetarget {
+  readonly slot: string;
+  /** Bind (rest) world matrices in FBX document space. */
+  readonly sourceBind: readonly number[];
+  readonly targetBind: readonly number[];
+  readonly hipsScale?: number;
 }
 
 /**
@@ -316,7 +333,16 @@ export function createPoseEvaluator(
       entries.reduce<Vec3>((acc, { m, w }) => [acc[0] + m[12]! * w, acc[1] + m[13]! * w, acc[2] + m[14]! * w], [0, 0, 0]);
     let translation = base.translation, rotation = base.rotation, scale = base.scale;
     const mask = (from: Vec3, to: Vec3, affect: readonly boolean[]): Vec3 => from.map((v, i) => affect[i] ? to[i]! : v) as Vec3;
-    if (spec.kind === "position") {
+    if (spec.kind === "retarget") {
+      const r = spec.retarget!, source = world(spec.sources[0]!.id, time);
+      const s0 = decomposeMatrix(r.sourceBind), t0 = decomposeMatrix(r.targetBind), st = decomposeMatrix(source);
+      const delta = multiplyQuaternion(st.rotation, conjugate(s0.rotation));
+      rotation = toLocalRotation(normalizeQuat(multiplyQuaternion(delta, t0.rotation)));
+      if (r.hipsScale !== undefined) {
+        const k = r.hipsScale;
+        translation = toLocalPoint([0, 1, 2].map(i => r.targetBind[12 + i]! + (source[12 + i]! - r.sourceBind[12 + i]!) * k) as Vec3);
+      }
+    } else if (spec.kind === "position") {
       const p = avgPosition(sourceWorlds);
       translation = mask(base.translation, toLocalPoint([p[0] + spec.offsetTranslation[0], p[1] + spec.offsetTranslation[1], p[2] + spec.offsetTranslation[2]]), spec.affectTranslation);
     } else if (spec.kind === "rotation") {

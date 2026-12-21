@@ -2,7 +2,7 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import { GLTFLoader, type GLTFAsset } from "../GLTFLoader";
 import { LoadContext } from "../LoadContext";
 import { fetchBytes } from "../LoaderFetch";
-import type { RGBAImage } from "./FBXTextures";
+import type { RGBAImage, VectorImage } from "./FBXTextures";
 import type { P4 } from "./FBXCurves";
 import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, type FBXConstraintSpec, type LocalTRS } from "./FBXConstraints";
 
@@ -23,8 +23,10 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  *   image). Slots: diffuse (with a DiffuseFactor map multiplied in), opacity/transparency into base-colour alpha,
  *   normal map or bump map (converted to a normal map by BumpFactor), emissive, specular colour and specular factor
  *   (`KHR_materials_specular`), roughness or gloss (inverted), metalness and ambient occlusion packed into glTF's
- *   occlusion/roughness/metallic channels, and displacement (baked into vertex positions along the normal by
- *   DisplacementFactor). `LayeredTexture` stacks are composited with all FbxLayeredTexture blend modes and layer
+ *   occlusion/roughness/metallic channels, displacement (baked into vertex positions along the normal by
+ *   DisplacementFactor) and vector displacement (`VectorDisplacementColor`, object space or tangent space by
+ *   `VectorDisplacementSpace` 0/1, scaled by `VectorDisplacementFactor`; EXR maps keep float vectors, 8-bit maps are
+ *   signed with 128 as zero), with normals rebuilt from the displaced surface. `LayeredTexture` stacks are composited with all FbxLayeredTexture blend modes and layer
  *   alphas.
  * - Scene: perspective and orthographic cameras and point/directional/spot lights (`KHR_lights_punctual`, on child
  *   nodes turned to glTF's -Z forward), full FBX transforms including PreRotation/PostRotation,
@@ -32,11 +34,17 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  * - Constraints: Aim, Parent-Child, Position, Rotation and Scale (per-axis masks honoured) and Single Chain IK
  *   (rotate-plane with pole vector or pole object and twist, or single-chain solver) are baked into the rest pose
  *   and into sampled clips when a source, pole or ancestor moves.
+ * - Characters (HumanIK): a Character whose source is another Character or a ControlSetPlug is FK-retargeted slot
+ *   by slot (`<Slot>Link` connections): each target bone takes the source bone's world rotation change from bind,
+ *   applied in its own bind frame, and the Hips slot also takes the source hips' travel scaled by the leg-length
+ *   ratio. The result is baked into sampled rotation and translation.
  *
- * Reported in `diagnostics` and not converted: Character (HumanIK) and custom constraints, whose solvers are not
- * stored in the file (`FBX_UNSUPPORTED_CONSTRAINT`); inactive, unbound or stacked constraints; a material that samples
- * more than four distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..3); reflection and
- * vector-displacement texture slots; textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,
+ * Reported in `diagnostics` and not converted: a Character with no source character or control rig
+ * (`FBX_CHARACTER_NO_SOURCE`); custom plug-in constraints, whose code is not stored in the file
+ * (`FBX_UNSUPPORTED_CONSTRAINT`); inactive, unbound or stacked constraints; a material that samples
+ * more than four distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..3); reflection
+ * texture slots (the Phong reflection term adds an environment-map lookup that KHR_materials_specular cannot express);
+ * textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,
  * the raw texture is kept in its slot); non-quadratic light decay and non-RSrs scale inheritance.
  */
 export interface FBXImportOptions {
@@ -631,7 +639,40 @@ function blendWeights(channel: BlendChannel, percent = channel.initial): number[
 }
 
 interface MeshBuild { primitives: Record<string, unknown>[]; skin?: SkinData; colorSets: Array<{ primitive: number; set: number; name: string; values: Float32Array }> }
-interface MeshContext { materialUv: Map<number, MaterialUv>; displacement: Map<number, MaterialDisplacement>; sample: (image: RGBAImage, u: number, v: number) => number }
+interface MeshContext {
+  materialUv: Map<number, MaterialUv>; displacement: Map<number, MaterialDisplacement>;
+  sample: (image: RGBAImage, u: number, v: number) => number;
+  sampleVector: (image: VectorImage, u: number, v: number) => [number, number, number];
+}
+/** Per-corner orthonormal tangent and bitangent from positions, normals and one UV set (corners in triangle order). */
+function tangentFrames(p: readonly number[], n: readonly number[], uv: readonly number[], vertices: readonly number[]) {
+  const tSum = new Map<number, Vec3>(), bSum = new Map<number, Vec3>();
+  for (let t = 0; t < vertices.length; t += 3) {
+    const P = (j: number): Vec3 => [p[(t + j) * 3]!, p[(t + j) * 3 + 1]!, p[(t + j) * 3 + 2]!];
+    const U = (j: number) => [uv[(t + j) * 2]!, uv[(t + j) * 2 + 1]!] as const;
+    const e1 = P(1).map((v, k) => v - P(0)[k]!), e2 = P(2).map((v, k) => v - P(0)[k]!);
+    const du1 = U(1)[0] - U(0)[0], dv1 = U(1)[1] - U(0)[1], du2 = U(2)[0] - U(0)[0], dv2 = U(2)[1] - U(0)[1];
+    const det = du1 * dv2 - du2 * dv1;
+    if (Math.abs(det) < 1e-20) continue;
+    const r = 1 / det;
+    const tangent = [0, 1, 2].map(k => (e1[k]! * dv2 - e2[k]! * dv1) * r) as Vec3, bitangent = [0, 1, 2].map(k => (e2[k]! * du1 - e1[k]! * du2) * r) as Vec3;
+    for (let j = 0; j < 3; j++) {
+      const v = vertices[t + j]!, ts = tSum.get(v) ?? [0, 0, 0], bs = bSum.get(v) ?? [0, 0, 0];
+      for (let k = 0; k < 3; k++) { ts[k]! += tangent[k]!; bs[k]! += bitangent[k]!; }
+      tSum.set(v, ts); bSum.set(v, bs);
+    }
+  }
+  const tangent: Vec3[] = [], bitangent: Vec3[] = [];
+  vertices.forEach((v, i) => {
+    const N = normalize([n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!]), T0 = tSum.get(v) ?? [1, 0, 0], B0 = bSum.get(v) ?? [0, 1, 0];
+    const d = T0[0] * N[0] + T0[1] * N[1] + T0[2] * N[2];
+    const T = normalize([T0[0] - N[0] * d, T0[1] - N[1] * d, T0[2] - N[2] * d]);
+    let B: Vec3 = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]];
+    if (B[0] * B0[0] + B[1] * B0[1] + B[2] * B0[2] < 0) B = [-B[0], -B[1], -B[2]];
+    tangent.push(T); bitangent.push(B);
+  });
+  return { tangent, bitangent };
+}
 /** Renderer UV streams per primitive (TEXCOORD_0..3); further sets are kept as TEXCOORD_4.. data. */
 const RENDER_UV_SLOTS = 4;
 function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly number[], skin: SkinData | undefined, builder: BufferBuilder, diagnostics: FBXDiagnostic[], limit: Limits, mesh?: MeshContext): MeshBuild {
@@ -720,12 +761,28 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
       // Displacement: move each corner along its normal by map * DisplacementFactor (source units), then
       // rebuild smooth normals per control point from the displaced triangles.
       const uv = group.uv[resolveUv(disp.key)]!;
+      // Tangent frames for tangent-space vector maps: per-triangle dP/dUV accumulated per control point,
+      // then made orthonormal against the vertex normal (Gram-Schmidt; bitangent sign from handedness).
+      const frames = disp.vector?.space === "tangent" ? tangentFrames(group.p, group.n, uv, group.vertices) : undefined;
+      const offsets = new Float64Array(group.p.length);
       for (let i = 0; i < group.vertices.length; i++) {
         const n = normalize([group.n[i * 3]!, group.n[i * 3 + 1]!, group.n[i * 3 + 2]!]);
-        // FBX V runs up the image; the sampler reads rows top-down like glTF.
-        const height = mesh!.sample(disp.image, uv[i * 2]!, 1 - uv[i * 2 + 1]!) * disp.scale;
-        for (let k = 0; k < 3; k++) group.p[i * 3 + k]! += n[k]! * height;
+        // FBX V runs up the image; the samplers read rows top-down like glTF.
+        const u = uv[i * 2]!, v = 1 - uv[i * 2 + 1]!;
+        if (disp.image) {
+          const height = mesh!.sample(disp.image, u, v) * disp.scale;
+          for (let k = 0; k < 3; k++) offsets[i * 3 + k]! += n[k]! * height;
+        }
+        if (disp.vector) {
+          const d = mesh!.sampleVector(disp.vector.image, u, v);
+          const scale = disp.vector.scale;
+          if (frames) {
+            const t = frames.tangent[i]!, b = frames.bitangent[i]!;
+            for (let k = 0; k < 3; k++) offsets[i * 3 + k]! += (d[0] * t[k]! + d[1] * b[k]! + d[2] * n[k]!) * scale;
+          } else for (let k = 0; k < 3; k++) offsets[i * 3 + k]! += d[k]! * scale;
+        }
       }
+      for (let i = 0; i < group.p.length; i++) group.p[i]! += offsets[i]!;
       const sums = new Map<number, Vec3>();
       for (let t = 0; t < group.vertices.length; t += 3) {
         const at = (j: number): Vec3 => [group.p[(t + j) * 3]!, group.p[(t + j) * 3 + 1]!, group.p[(t + j) * 3 + 2]!];
@@ -736,7 +793,7 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
       }
       group.vertices.forEach((v, i) => { const n = normalize(sums.get(v)!); for (let k = 0; k < 3; k++) group.n[i * 3 + k] = n[k]!; });
       if (!diagnostics.some(d => d.code === "FBX_DISPLACEMENT_BAKED" && d.message.includes(geometryName))) {
-        diagnostics.push({ code: "FBX_DISPLACEMENT_BAKED", message: `Displacement map ${disp.texture} was baked into the vertices of geometry ${geometryName}; detail finer than its vertex spacing is not represented.`, severity: "warning" });
+        diagnostics.push({ code: "FBX_DISPLACEMENT_BAKED", message: `${disp.vector ? `Vector displacement (${disp.vector.space} space)` : "Displacement"} map ${disp.texture} was baked into the vertices of geometry ${geometryName}; detail finer than its vertex spacing is not represented.`, severity: "warning" });
       }
     } else if (disp) diagnostics.push({ code: "FBX_DISPLACEMENT_NO_UV", message: `Geometry ${geometryName} has no UV set, so its displacement map cannot be sampled.`, severity: "warning" });
     const attributes: Record<string, number> = { POSITION: builder.add(group.p, 3, "float", true), NORMAL: builder.add(group.n, 3) };
@@ -790,10 +847,16 @@ function buildMesh(geometry: Node, shapes: Shape[], materialIndexes: readonly nu
 /** UV assignment of one material: which named FBX UV sets its textures sample, and the decided TEXCOORD slots. */
 interface MaterialUv { infos: Array<{ info: Record<string, unknown>; key: string }>; slots?: Map<string, number> }
 /** Displacement baked into the vertices of primitives that use the material. */
-interface MaterialDisplacement { image: RGBAImage; scale: number; key: string; texture: string }
+interface MaterialDisplacement {
+  /** Scalar height map (moves along the normal). */
+  image?: RGBAImage;
+  /** Vector map: offsets in object space or in the tangent frame (X tangent, Y bitangent, Z normal). */
+  vector?: { image: VectorImage; space: "object" | "tangent"; scale: number };
+  scale: number; key: string; texture: string;
+}
 
 type TextureSlot = "base" | "baseFactor" | "opacity" | "normal" | "bump" | "emissive" | "specularColor" | "specularFactor"
-  | "gloss" | "roughness" | "metalness" | "occlusion" | "displacement";
+  | "gloss" | "roughness" | "metalness" | "occlusion" | "displacement" | "vectorDisplacement";
 /** FBX material property name (lower case) to a glTF-mappable slot. */
 function textureSlot(property: string): TextureSlot | undefined {
   const p = property.toLowerCase().replace(/\s+/g, "");
@@ -810,6 +873,7 @@ function textureSlot(property: string): TextureSlot | undefined {
   if (p.includes("metal") || p === "reflectionfactor") return "metalness";
   if (p.includes("occlusion") || p.startsWith("ambient") || p === "ao" || p.includes("aomap")) return "occlusion";
   if (p === "displacementcolor" || p === "displacementfactor" || p === "displacement") return "displacement";
+  if (p === "vectordisplacementcolor" || p === "vectordisplacement" || p === "vectordisplacementfactor") return "vectorDisplacement";
   return undefined;
 }
 
@@ -953,7 +1017,7 @@ async function buildMaterialTextures(ctx: {
       if (kind !== "Texture" && kind !== "LayeredTexture") continue;
       const slot = textureSlot(link.property);
       if (!slot) {
-        warn("FBX_UNSUPPORTED_TEXTURE_SLOT", `Texture slot ${link.property} of material ${target.name} has no glTF equivalent (${/reflection|vectordisplacement/i.test(link.property) ? "environment reflection colour and vector displacement need a renderer-specific map" : "unknown property"}); it is not represented.`);
+        warn("FBX_UNSUPPORTED_TEXTURE_SLOT", `Texture slot ${link.property} of material ${target.name} has no glTF equivalent (${/reflection/i.test(link.property) ? "the FBX Phong reflection term adds ReflectionColor x ReflectionFactor x an environment map lookup on top of shading, which KHR_materials_specular (a scale on the specular lobe's Fresnel F0) cannot express" : "unknown property"}); it is not represented.`);
         continue;
       }
       const sources = await slotSources(link.child);
@@ -1096,6 +1160,22 @@ async function buildMaterialTextures(ctx: {
     if (disp) {
       const image = await slotImage(disp.sources, label("displacement"));
       if (image) displacement.set(index, { image, scale: propNumber(materialNode, "DisplacementFactor", 1), key: keyOf("displacement"), texture: disp.sources[0]!.name });
+    }
+    const vdisp = bySlot.get("vectorDisplacement");
+    if (vdisp) {
+      const src = vdisp.sources[0]!;
+      if (vdisp.sources.length > 1 || src.layer) warn("FBX_TEXTURE_SLOT_STACKED", `${label("vector displacement")} is layered; only its first layer is used because vector offsets do not composite as colours.`);
+      if (!src.bytes) warn("FBX_TEXTURE_UNRESOLVED", `${label("vector displacement")} needs the bytes of ${src.path} to bake its offsets; pass resolveTexture (FBXLoader does) or embed the texture.`);
+      else {
+        const image = await pixels.decodeVectorMap(src.bytes, textureLimits);
+        charge(image.width, image.height);
+        // VectorDisplacementSpace: 0 object space (default), 1 tangent space.
+        const space = propNumber(materialNode, "VectorDisplacementSpace", 0) === 1 ? "tangent" : "object";
+        const existing = displacement.get(index), vector = { image, space, scale: propNumber(materialNode, "VectorDisplacementFactor", 1) } as const;
+        if (existing) existing.vector = vector;
+        else displacement.set(index, { vector, scale: 1, key: src.uvSet, texture: src.name });
+        if (existing) warn("FBX_DISPLACEMENT_COMBINED", `${label("vector displacement")} is added to the scalar displacement of the same material.`);
+      }
     }
   }
   // Texture objects connected to nothing are not an error, but a texture linked to a non-material is reported.
@@ -1318,8 +1398,8 @@ async function compile(nodes: readonly Node[], version: number, limit: Limits, r
   const { materialUv, displacement, usesWebp } = await buildMaterialTextures({
     objectMap, links, incoming, materialEntries, materials, materialIndex, images, textures, diagnostics, dependencies, limit, resolveTexture
   });
-  const { sampleScalar } = await import("./FBXTextures.js");
-  const meshContext: MeshContext = { materialUv, displacement, sample: (image, u, v) => sampleScalar(image, u, v) };
+  const { sampleScalar, sampleVector } = await import("./FBXTextures.js");
+  const meshContext: MeshContext = { materialUv, displacement, sample: (image, u, v) => sampleScalar(image, u, v), sampleVector };
   const extraVertexColors: FBXExtraVertexColors[] = [];
   const meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [], geometricNodes: Record<string, unknown>[] = [];
   // The scene path looks a node's geometry up by mesh name, so two models with the same name must not share one.
@@ -1490,12 +1570,64 @@ function sceneAttributes(objects: Map<string, Node>, modelIndex: Map<string, num
  */
 function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<string, readonly Link[]>, modelIndex: ReadonlyMap<string, number>, diagnostics: FBXDiagnostic[], sceneUp: Vec3, parentOf: (id: string) => string | undefined): Map<string, FBXConstraintSpec> {
   const specs = new Map<string, FBXConstraintSpec>();
+  // Character (HumanIK) support: body slots are "<Slot>Link" connections from bones; the source is another
+  // Character or a ControlSetPlug (control rig) connected with an Input/Source property.
+  const isRig = (objectId: string) => { const o = objects.get(objectId); return !!o && (o.name === "ControlSetPlug" || (o.name === "Constraint" && /^character$/i.test(scalar(child(o, "Type")) || text(o.values[2])))); };
+  const characterSource = (characterId: string) => (incoming.get(characterId) ?? []).find(link => /^(input|source)/i.test(link.property) && isRig(link.child))?.child;
+  const characterSources = new Set([...objects.keys()].map(characterSource).filter((x): x is string => !!x));
+  const slotLinks = (rigId: string) => new Map((incoming.get(rigId) ?? []).filter(link => modelIndex.has(link.child) && /link$/i.test(link.property)).map(link => [link.property.replace(/link$/i, ""), link.child] as [string, string]));
+  const restWorlds = new Map<string, number[]>();
+  const restWorld = (modelId: string): number[] => {
+    let m = restWorlds.get(modelId);
+    if (!m) {
+      const local = transformSampler(objects.get(modelId)!)(0);
+      const parent = parentOf(modelId);
+      m = multiply(parent ? restWorld(parent) : IDENTITY, trs(local.translation as Vec3, local.rotation as Quat, local.scale as Vec3));
+      restWorlds.set(modelId, m);
+    }
+    return m;
+  };
   for (const [id, node] of objects) {
     if (node.name !== "Constraint") continue;
     const name = cleanName(text(node.values[1])) || id;
     const rawType = scalar(child(node, "Type")) || text(node.values[2]);
     const kind: FBXConstraintKind | undefined = /^aim/i.test(rawType) ? "aim" : /parent/i.test(rawType) ? "parent"
       : /^position/i.test(rawType) ? "position" : /^rotation/i.test(rawType) ? "rotation" : /^scale/i.test(rawType) ? "scale" : undefined;
+    if (/^character$/i.test(rawType)) {
+      if (propNumber(node, "Active", 1) === 0) { diagnostics.push({ code: "FBX_CONSTRAINT_INACTIVE", message: `Character ${name} is inactive and was not applied.`, severity: "warning" }); continue; }
+      const sourceId = characterSource(id);
+      if (!sourceId) {
+        if (!characterSources.has(id)) diagnostics.push({ code: "FBX_CHARACTER_NO_SOURCE", message: `Character ${name} has no source character or control rig in the file, so there is no motion to retarget; its bones keep their own animation.`, severity: "warning" });
+        continue;
+      }
+      const targetSlots = slotLinks(id), sourceSlots = slotLinks(sourceId);
+      const legLength = (slots: Map<string, string>) => {
+        const at = (slot: string) => { const bone = slots.get(slot); return bone ? restWorld(bone) : undefined; };
+        for (const side of ["Left", "Right"]) {
+          const hip = at(`${side}UpLeg`), knee = at(`${side}Leg`), foot = at(`${side}Foot`);
+          if (hip && knee && foot) return Math.hypot(knee[12]! - hip[12]!, knee[13]! - hip[13]!, knee[14]! - hip[14]!) + Math.hypot(foot[12]! - knee[12]!, foot[13]! - knee[13]!, foot[14]! - knee[14]!);
+        }
+        const hips = at("Hips"); return hips ? Math.abs(hips[13]!) : 0;
+      };
+      const sourceLeg = legLength(sourceSlots), targetLeg = legLength(targetSlots);
+      const hipsScale = sourceLeg > 1e-9 && targetLeg > 1e-9 ? targetLeg / sourceLeg : 1;
+      if (!(sourceLeg > 1e-9 && targetLeg > 1e-9)) diagnostics.push({ code: "FBX_CHARACTER_LEG_LENGTH", message: `Character ${name}: leg lengths could not be measured, so hips translation is copied unscaled.`, severity: "warning" });
+      let mapped = 0;
+      for (const [slot, target] of targetSlots) {
+        const source = sourceSlots.get(slot);
+        if (!source) continue;
+        if (specs.has(target)) { diagnostics.push({ code: "FBX_CONSTRAINT_STACKED", message: `Character ${name} slot ${slot} targets a bone that already has a constraint; only the first is applied.`, severity: "warning" }); continue; }
+        specs.set(target, {
+          id: `${id}:${slot}`, name: `${name}.${slot}`, kind: "retarget", constrained: target, sources: [{ id: source, weight: 1 }], weight: 1,
+          affectTranslation: [true, true, true], affectRotation: [true, true, true], affectScale: [false, false, false],
+          offsetTranslation: [0, 0, 0], offsetRotation: [0, 0, 0, 1], aimVector: [1, 0, 0], upVector: [0, 1, 0], worldUpType: 4, worldUpVector: [0, 1, 0],
+          retarget: { slot, sourceBind: restWorld(source), targetBind: restWorld(target), ...(slot === "Hips" ? { hipsScale } : {}) }
+        });
+        mapped++;
+      }
+      if (!mapped) diagnostics.push({ code: "FBX_CHARACTER_NO_SLOTS", message: `Character ${name} and its source share no mapped body slots; nothing was retargeted.`, severity: "warning" });
+      continue;
+    }
     if (/ik/i.test(rawType) && /chain/i.test(rawType)) {
       if (propNumber(node, "Active", 1) === 0) { diagnostics.push({ code: "FBX_CONSTRAINT_INACTIVE", message: `Constraint ${name} is inactive and was not applied.`, severity: "warning" }); continue; }
       const role = (r: RegExp) => (incoming.get(id) ?? []).find(link => modelIndex.has(link.child) && r.test(link.property))?.child;
@@ -1526,7 +1658,7 @@ function constraintSpecs(objects: Map<string, Node>, incoming: ReadonlyMap<strin
       continue;
     }
     if (!kind) {
-      diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} of type ${rawType || "unknown"} has no glTF or engine equivalent (${/character/i.test(rawType) ? "a Character constraint drives a full HumanIK rig whose solver and retargeting data are not in the FBX file" : /custom/i.test(rawType) ? "a custom constraint is evaluated by plug-in code that is not in the FBX file" : "unknown constraint type"}); bake it in the authoring tool. Its effect is not represented.`, severity: "warning" });
+      diagnostics.push({ code: "FBX_UNSUPPORTED_CONSTRAINT", message: `Constraint ${name} of type ${rawType || "unknown"} has no glTF or engine equivalent (${/custom/i.test(rawType) ? "a custom constraint is evaluated by plug-in code that is not in the FBX file" : "unknown constraint type"}); bake it in the authoring tool. Its effect is not represented.`, severity: "warning" });
       continue;
     }
     if (propNumber(node, "Active", 1) === 0) {

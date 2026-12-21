@@ -202,11 +202,11 @@ describe("FBX animated pivots", () => {
 });
 
 describe("FBX constraints", () => {
-  it("bakes aim and parent constraints and reports the Character constraint", async () => {
+  it("bakes aim and parent constraints and reports the Character with no source", async () => {
     const { asset, loader, parsed } = await loadFixture("constraints.fbx");
     try {
-      expect(parsed.diagnostics.map(d => d.code)).toEqual(["FBX_UNSUPPORTED_CONSTRAINT"]);
-      expect(parsed.diagnostics[0]!.message).toMatch(/Rig of type Character.*HumanIK/);
+      expect(parsed.diagnostics.map(d => d.code)).toEqual(["FBX_CHARACTER_NO_SOURCE"]);
+      expect(parsed.diagnostics[0]!.message).toMatch(/Character Rig has no source character or control rig/);
       const target = track(asset, "Target", "translation");
       const aim = track(asset, "Pointer", "rotation"), pointerT = track(asset, "Pointer", "translation");
       const follow = track(asset, "Follower", "translation");
@@ -534,5 +534,90 @@ describe("FBX external textures through FBXLoader", () => {
     files["/m/panel.fbx"] = Buffer.from(source.replace('"tex/base.tga"', '"tex/base.png"'));
     files["/m/tex/base.png"] = tga;
     await expect(new FBXLoader().load({ url: "https://assets.test/m/panel.fbx", type: "fbx" }, new LoadContext())).rejects.toThrow("FBX_INVALID_TEXTURE");
+  });
+});
+
+describe("FBX vector displacement", () => {
+  it("bakes object-space and tangent-space vector maps into the vertices and rebuilds normals", async () => {
+    const result = await parseFBX(fixture("vector-displacement.fbx"));
+    expect(result.diagnostics.map(d => d.code)).toEqual(["FBX_DISPLACEMENT_BAKED", "FBX_DISPLACEMENT_BAKED"]);
+    const { asset, loader } = await load(fixture("vector-displacement.fbx"));
+    try {
+      const mesh = (name: string) => asset.meshes.find(m => m.name === name)!;
+      // Object space: (0, -0.5, u) x 0.5. The grid spans x -1..1 (u = (x + 1) / 2) and y 0..2 before displacement.
+      const object = mesh("ObjectSpace");
+      for (const p of object.positions) {
+        // 8-bit encoding puts "zero" at 128/255, a 0.002 m bias on the X offset.
+        const u = (p[0] - 0.002 + 1) / 2;
+        expect(p[2]).toBeCloseTo(0.5 * Math.min(Math.max(u, 0.5 / 16), 15.5 / 16), 2);
+      }
+      const ys = object.positions.map(p => p[1]);
+      expect(Math.min(...ys)).toBeCloseTo(-0.25, 2); expect(Math.max(...ys)).toBeCloseTo(1.75, 2);
+      // The ramp tilts the surface: rebuilt normals lean toward -X with Z still dominant.
+      const centre = object.normals[object.positions.findIndex(p => Math.abs(p[0]) < 0.01 && Math.abs(p[1] - 0.75) < 0.01)]!;
+      close(centre, [-0.24253563, 0, 0.9701425], 2);
+      // Tangent space: (0.5, 0, 0.5) x 0.5 with tangent +X (u grows with x) and normal +Z.
+      const tangent = mesh("TangentSpace");
+      for (const p of tangent.positions) {
+        expect(p[2]).toBeCloseTo(0.25, 2);
+        expect([-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.25].some(x => Math.abs(p[0] - x) < 4e-3)).toBe(true);
+      }
+      close(tangent.normals[0]!, [0, 0, 1], 4);
+    } finally { loader.dispose(asset); }
+  });
+});
+
+describe("FBX Character (HumanIK) retargeting", () => {
+  const worldOf = (gltf: any, asset: FBXAsset, name: string, time: number): number[] => {
+    const index = gltf.nodes.findIndex((n: any) => n.name === name);
+    const parent = gltf.nodes.findIndex((n: any) => n.children?.includes(index));
+    const node = gltf.nodes[index];
+    const sampled = (path: string, fallback: number[]) => {
+      const t = asset.animations[0]!.tracks.find(tr => tr.target.endsWith("." + path) && asset.nodeIndexForTrack!(tr) === index);
+      return t ? (t.sample(time) as number[]) : fallback;
+    };
+    const t = sampled("translation", node.translation ?? [0, 0, 0]), r = sampled("rotation", node.rotation ?? [0, 0, 0, 1]) as Q, s = sampled("scale", node.scale ?? [1, 1, 1]);
+    const [x, y, z, w] = r;
+    const local = [
+      (1 - 2 * (y * y + z * z)) * s[0]!, 2 * (x * y + z * w) * s[0]!, 2 * (x * z - y * w) * s[0]!, 0,
+      2 * (x * y - z * w) * s[1]!, (1 - 2 * (x * x + z * z)) * s[1]!, 2 * (y * z + x * w) * s[1]!, 0,
+      2 * (x * z + y * w) * s[2]!, 2 * (y * z - x * w) * s[2]!, (1 - 2 * (x * x + y * y)) * s[2]!, 0, t[0]!, t[1]!, t[2]!, 1];
+    if (parent <= 0) return local;
+    const p = worldOf(gltf, asset, gltf.nodes[parent].name, time), out = Array(16).fill(0);
+    for (let c = 0; c < 4; c++) for (let rr = 0; rr < 4; rr++) for (let k = 0; k < 4; k++) out[c * 4 + rr] += p[k * 4 + rr] * local[c * 4 + k];
+    return out;
+  };
+  const pos = (m: number[]): V3 => [m[12]!, m[13]!, m[14]!];
+  const unit = (v: V3): V3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+
+  it("retargets limb directions into the target's bind frame and scales hips travel by the leg-length ratio", async () => {
+    const { asset, loader, parsed } = await loadFixture("character.fbx");
+    const gltf = parsed.gltf as any;
+    try {
+      expect(parsed.diagnostics).toEqual([]);
+      for (const time of [0, 0.25, 0.5, 0.75, 1]) {
+        const w = (name: string) => pos(worldOf(gltf, asset, name, time));
+        // Thigh and shin directions match the source exactly despite the target's -90 deg bind turn.
+        close(unit(sub(w("TgtLeftLeg"), w("TgtLeftUpLeg"))), unit(sub(w("SrcLeftLeg"), w("SrcLeftUpLeg"))), 4);
+        close(unit(sub(w("TgtLeftFoot"), w("TgtLeftLeg"))), unit(sub(w("SrcLeftFoot"), w("SrcLeftLeg"))), 4);
+        close(unit(sub(w("TgtSpine"), w("TgtHips"))), unit(sub(w("SrcSpine"), w("SrcHips"))), 4);
+        // Target legs are 1.35 m vs 0.9 m: hips travel is scaled by 1.5 from the target's own bind position.
+        const src = w("SrcHips"), tgt = w("TgtHips");
+        close(tgt, [3 + 1.5 * src[0], 1.5 + 1.5 * (src[1] - 1), 1.5 * src[2]], 4);
+        // Bone lengths are the target's own.
+        expect(Math.hypot(...sub(w("TgtLeftLeg"), w("TgtLeftUpLeg")))).toBeCloseTo(0.675, 5);
+      }
+      // At t = 1 the source thigh has swung 45 degrees forward (toward -Z) and the hips moved 0.5 m along X.
+      close(unit(sub(pos(worldOf(gltf, asset, "TgtLeftLeg", 1)), pos(worldOf(gltf, asset, "TgtLeftUpLeg", 1)))), [0, -Math.SQRT1_2, -Math.SQRT1_2], 4);
+      close(pos(worldOf(gltf, asset, "TgtHips", 1)), [3.75, 1.5, 0], 4);
+    } finally { loader.dispose(asset); }
+  });
+
+  it("only diagnoses a Character without a source character or control rig", async () => {
+    const lonely = await parseFBX(fixture("character.fbx").replace('C: "OP",100,200,"InputCharacter"\n', ""));
+    expect(lonely.diagnostics.map(d => d.code).sort()).toEqual(["FBX_CHARACTER_NO_SOURCE", "FBX_CHARACTER_NO_SOURCE"]);
+    const rig = fixture("character.fbx").replace('Constraint: 100, "Character::Source", "Character" {\n  Type: "Character"', 'ControlSetPlug: 100, "ControlSetPlug::Rig", "" {\n  Type: "ControlSetPlug"');
+    expect((await parseFBX(rig)).diagnostics).toEqual([]);
   });
 });

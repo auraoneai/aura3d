@@ -376,6 +376,59 @@ function ik() {
     [41, 40], [42, 41], [43, 42, "d|X"], [44, 42, "d|Y"], [42, 20, "Lcl Translation"]]);
 }
 
+// 12. Character (HumanIK) retarget: a source skeleton (bones along +Y, legs 0.9 m) walks forward over 1 s;
+//     a target skeleton (bones along local +X with a -90 deg Z bind turn on the legs, legs 1.35 m, 3 m to the right)
+//     is driven by a Character whose source is the source Character.
+function character() {
+  const box = (w, h) => ({ vertices: [-w, -h, 0, w, -h, 0, w, h, 0, -w, h, 0], polygons: [0, 1, 2, -4], count: 4 });
+  const bone = (id, name, t, r = [0, 0, 0]) => model(id, name, "LimbNode", [p("Lcl Translation", "Lcl Translation", ...t), p("Lcl Rotation", "Lcl Rotation", ...r)]);
+  const slots = ["Hips", "Spine", "LeftUpLeg", "LeftLeg", "LeftFoot"];
+  const objects = [
+    // Source: Hips (0, 1, 0) -> Spine +0.25 Y; LeftUpLeg (0.1, -0.05) -> LeftLeg -0.45 Y -> LeftFoot -0.45 Y.
+    bone(10, "SrcHips", [0, 1, 0]), bone(11, "SrcSpine", [0, 0.25, 0]), bone(12, "SrcLeftUpLeg", [0.1, -0.05, 0]), bone(13, "SrcLeftLeg", [0, -0.45, 0]), bone(14, "SrcLeftFoot", [0, -0.45, 0]),
+    // Target: Hips (3, 1.5, 0) -> Spine +0.375 Y; LeftUpLeg turned -90 deg about Z so its local +X points down the leg.
+    bone(20, "TgtHips", [3, 1.5, 0]), bone(21, "TgtSpine", [0, 0.375, 0]), bone(22, "TgtLeftUpLeg", [0.15, -0.075, 0], [0, 0, -90]), bone(23, "TgtLeftLeg", [0.675, 0, 0]), bone(24, "TgtLeftFoot", [0.675, 0, 0]),
+    model(30, "SrcBody", "Mesh"), geometry(31, "SrcBodyGeo", box(0.08, 0.2)), model(32, "TgtBody", "Mesh"), geometry(33, "TgtBodyGeo", box(0.12, 0.3)),
+    model(34, "SrcShin", "Mesh"), geometry(35, "SrcShinGeo", box(0.04, 0.2)), model(36, "TgtShin", "Mesh"), geometry(37, "TgtShinGeo", box(0.06, 0.3)),
+    material(38, "SourceBlue", [0.2, 0.4, 0.9]), material(39, "TargetOrange", [0.95, 0.5, 0.15]),
+    block('Constraint: 100, "Character::Source", "Character"', ['Type: "Character"', props(p("Active", "bool", 1))]),
+    block('Constraint: 200, "Character::Target", "Character"', ['Type: "Character"', props(p("Active", "bool", 1), p("InputType", "enum", 1))]),
+    ...stack(40, 41, "Walk", 1),
+    curveNode(42, "T"), curve(43, [0, 1], [0, 0.5]), curve(44, [0, 0.5, 1], [1, 0.9, 1]),
+    curveNode(45, "R"), curve(46, [0, 1], [0, 45]),
+    curveNode(47, "R"), curve(48, [0, 1], [0, 30])
+  ];
+  const bones = (base) => [[base + 1, base], [base + 2, base], [base + 3, base + 2], [base + 4, base + 3]];
+  return document(objects, [
+    [10, 0], ...bones(10), [20, 0], ...bones(20),
+    [30, 11], [31, 30], [38, 30], [32, 21], [33, 32], [39, 32], [34, 13], [35, 34], [38, 34], [36, 23], [37, 36], [39, 36],
+    ...slots.flatMap((slot, i) => [[10 + i, 100, `${slot}Link`], [20 + i, 200, `${slot}Link`]]),
+    [100, 200, "InputCharacter"],
+    [41, 40], [42, 41], [43, 42, "d|X"], [44, 42, "d|Y"], [42, 10, "Lcl Translation"],
+    [45, 41], [46, 45, "d|X"], [45, 12, "Lcl Rotation"], [47, 41], [48, 47, "d|Z"], [47, 11, "Lcl Rotation"]
+  ]);
+}
+
+// 13. Vector displacement, 8-bit signed maps (0..255 -> -1..1) scaled by VectorDisplacementFactor 0.5:
+//     left grid, object space: vector (0, -0.5, u), so the grid drops 0.25 m and ramps 0..0.5 m toward +Z left to right;
+//     right grid, tangent space: vector (0.5, 0, 0.5), i.e. 0.25 m along the tangent (+X) and 0.25 m along the normal.
+function vectorDisplacement() {
+  const size = 16;
+  const enc = (v) => Math.round(((v + 1) / 2) * 255);
+  const objectMap = pngOf(pixelsOf(size, size, (x) => [128, enc(-0.5), enc((x + 0.5) / size), 255]));
+  const tangentMap = pngOf(pixelsOf(size, size, () => [enc(0.5), 128, enc(0.5), 255]));
+  const left = grid(8, 8, 2, 2);
+  const objects = [
+    model(10, "ObjectSpace", "Mesh", [p("Lcl Translation", "Lcl Translation", -1.2, 0, 0)]), geometry(11, "ObjectSpaceGeo", left, [uvLayer(0, "map1", left.uv0)]),
+    block('Material: 12, "Material::ObjectVD", ""', ["Version: 102", 'ShadingModel: "phong"', props(p("DiffuseColor", "Color", 0.8, 0.8, 0.8), p("VectorDisplacementFactor", "double", 0.5), p("VectorDisplacementSpace", "enum", 0))]),
+    ...embeddedTexture(20, "objectvd", "objectvd.png", objectMap),
+    model(30, "TangentSpace", "Mesh", [p("Lcl Translation", "Lcl Translation", 1.2, 0, 0)]), geometry(31, "TangentSpaceGeo", left, [uvLayer(0, "map1", left.uv0)]),
+    block('Material: 32, "Material::TangentVD", ""', ["Version: 102", 'ShadingModel: "phong"', props(p("DiffuseColor", "Color", 0.8, 0.8, 0.8), p("VectorDisplacementFactor", "double", 0.5), p("VectorDisplacementSpace", "enum", 1))]),
+    ...embeddedTexture(40, "tangentvd", "tangentvd.png", tangentMap)
+  ];
+  return document(objects, [[10, 0], [11, 10], [12, 10], [21, 20], [20, 12, "VectorDisplacementColor"], [30, 0], [31, 30], [32, 30], [41, 40], [40, 32, "VectorDisplacementColor"]]);
+}
+
 export const FBX_FIXTURES = {
   "blendshape-inbetween.fbx": blendshape,
   "camera-light.fbx": cameraLight,
@@ -387,7 +440,9 @@ export const FBX_FIXTURES = {
   "uv-limit.fbx": uvLimit,
   "vertex-colors.fbx": vertexColors,
   "nurbs.fbx": nurbs,
-  "ik.fbx": ik
+  "ik.fbx": ik,
+  "character.fbx": character,
+  "vector-displacement.fbx": vectorDisplacement
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -404,7 +404,7 @@ withToolkit("assets convert: one fixture per format -> verified GLB", () => {
 
     const constrained = await convertJson(["fbx-features/constraints.fbx", "--out", "out/constraints.glb"]);
     expect(constrained.ok).toBe(true);
-    expect(constrained.diagnostics.find((d) => d.code === "FBX_UNSUPPORTED_CONSTRAINT")).toMatchObject({ source: "importer", severity: "warning" });
+    expect(constrained.diagnostics.find((d) => d.code === "FBX_CHARACTER_NO_SOURCE")).toMatchObject({ source: "importer", severity: "warning" });
     const channels = (await read("constraints.glb")).getRoot().listAnimations()[0].listChannels().map((c: any) => `${c.getTargetNode().getName()}.${c.getTargetPath()}`);
     expect(channels).toEqual(expect.arrayContaining(["Pointer.rotation", "Follower.translation", "Target.translation"]));
   }, TIMEOUT);
