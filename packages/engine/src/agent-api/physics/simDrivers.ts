@@ -180,7 +180,6 @@ interface ActiveCollider { readonly collider: Collider; readonly body: RigidBody
 /** Result of one collision pass, for tests and stats. */
 export interface AuraSimCollisionStats { readonly colliders: number; readonly contacts: number }
 
-export type { SimTransform };
 
 export interface SimPointSet {
   /** Local-space xyz positions (mutated in place). */

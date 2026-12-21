@@ -683,6 +683,7 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
           stretch: false,
           frameBlend: true,
           atlasKey,
+          ...(node.maxScreen !== undefined && node.maxScreen > 0 ? { maxScreen: node.maxScreen } : {}),
           ...(node.lowRes === true ? { lowRes: true } : {})
         },
         ...(sprite ? { sprite } : {}),
@@ -832,7 +833,8 @@ function lowerPixelVfx(node: EffectNodeLike, nodeId: string, seedOverride: numbe
     blend: node.blend ?? "alpha"
   }, seedOverride);
   if (flip.type !== "emitter") return flip;
-  return { ...flip, effect: "pixel-vfx", batch: { ...flip.batch, atlasFilter: "nearest" } };
+  // One authored sprite of `worldSize` metres: the 10 %-of-screen cap for drifting glow discs does not apply (0 = none).
+  return { ...flip, effect: "pixel-vfx", batch: { ...flip.batch, atlasFilter: "nearest", maxScreen: node.maxScreen ?? 0 } };
 }
 
 /**

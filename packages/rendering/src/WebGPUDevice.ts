@@ -992,6 +992,8 @@ export interface WebGPUNativePostFrame {
   readonly scopeId: object;
   readonly viewId: string | number;
   readonly frameId: number;
+  /** Frame number the noise patterns follow (default `frameId`). */
+  readonly noiseFrameId?: number;
   readonly timeSeconds?: number;
   readonly cameraCut?: boolean;
   readonly diagnosticToken?: PostDiagnosticToken;
@@ -8658,7 +8660,7 @@ export class WebGPUDevice implements RenderDevice {
       out = this.createRenderTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-motion-blur" });
       this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-motion-reconstruct-ms" : "webgpu-motion-reconstruct", fragment: webgpuMotionReconstructFragment(depth.multisampled),
         entryPoint: "fs_motion_reconstruct", uniforms: webgpuMotionReconstructUniforms(request),
-        views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view], target: out });
+        views: [color.nativeView, this.requireRenderTarget(neighbor).nativeView, depth.view, this.requireRenderTarget(velocity).nativeView], target: out });
       this.nativeDepthStagePasses += request.velocity ? 3 : 4;
       return out;
     } catch (error) {

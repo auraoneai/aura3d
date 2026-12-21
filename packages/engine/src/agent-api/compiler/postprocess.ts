@@ -307,7 +307,8 @@ export function createProductionRuntimePostprocess(
   const aaIntensityField = aaIntensity < 1 ? { intensity: aaIntensity } : {};
   const smaaRequested = resolvedAa ? resolvedAa.mode === "smaa" && (resolvedAa.sampleCount ?? 1) === 1 : (authoredAntiAlias?.mode as string | undefined) === "smaa";
   const outlineChannels = colorToRgba(authoredOutline?.color ?? "#ff9822");
-  const outlineTargets = outlineTargetsField(authoredOutline, nodes);
+  // The authored tree, not the flattened list: a target may name a group.
+  const outlineTargets = outlineTargetsField(authoredOutline, snapshot.nodes);
   const hiddenInkChannels = outlineTargets.targets && authoredOutline?.hiddenInkColor !== undefined
     ? colorToRgba(authoredOutline.hiddenInkColor) : undefined;
   let options: RendererPostProcessOptions = {

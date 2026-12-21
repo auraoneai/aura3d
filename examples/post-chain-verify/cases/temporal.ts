@@ -133,16 +133,22 @@ function flickerFraction(a: Frame, b: Frame, r: Region, delta: number): number {
   return list.filter(([x, y]) => Math.abs(luma(a, x, y) - luma(b, x, y)) > delta).length / Math.max(1, list.length);
 }
 
-/** Mean horizontal and vertical luma gradient magnitude: how sharp a region is. */
-function gradient(frame: Frame, r: Region): { readonly horizontal: number; readonly vertical: number } {
+/** Mean horizontal and vertical luma gradient magnitude. */
+function gradient(frame: Frame, r: Region, power = 1): { readonly horizontal: number; readonly vertical: number } {
   let h = 0, v = 0, n = 0;
   for (const [x, y] of pixels(frame, r)) {
-    h += Math.abs(luma(frame, x + 1, y) - luma(frame, x - 1, y));
-    v += Math.abs(luma(frame, x, y + 1) - luma(frame, x, y - 1));
+    h += Math.abs(luma(frame, x + 1, y) - luma(frame, x - 1, y)) ** power;
+    v += Math.abs(luma(frame, x, y + 1) - luma(frame, x, y - 1)) ** power;
     n += 1;
   }
   return { horizontal: h / Math.max(1, n), vertical: v / Math.max(1, n) };
 }
+
+/**
+ * How sharp a region is: the mean squared gradient. The plain magnitude is the total variation of a row, and a blurred
+ * edge spreads the same step over more pixels, so it scores the same as a sharp one.
+ */
+const sharpness = (frame: Frame, r: Region) => gradient(frame, r, 2);
 
 // ── app helpers ─────────────────────────────────────────────────────────────
 
@@ -417,8 +423,8 @@ const motionBlurObject: TemporalCase = {
     try {
       const wheelRing: Region = { x0: 0.42, y0: 0.18, x1: 0.58, y1: 0.36 };
       const backdropStrip: Region = { x0: 0.05, y0: 0.15, x1: 0.2, y1: 0.85 };
-      const gSharp = gradient(sharpFrame, wheelRing), gBlur = gradient(blurred.frame, wheelRing);
-      const bSharp = gradient(sharpFrame, backdropStrip), bBlur = gradient(blurred.frame, backdropStrip);
+      const gSharp = sharpness(sharpFrame, wheelRing), gBlur = sharpness(blurred.frame, wheelRing);
+      const bSharp = sharpness(sharpFrame, backdropStrip), bBlur = sharpness(blurred.frame, backdropStrip);
       const metrics = {
         wheelSharpnessLoss: 1 - (gBlur.horizontal + gBlur.vertical) / Math.max(1e-6, gSharp.horizontal + gSharp.vertical),
         backdropSharpnessLoss: 1 - bBlur.horizontal / Math.max(1e-6, bSharp.horizontal),

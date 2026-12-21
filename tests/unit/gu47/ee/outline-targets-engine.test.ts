@@ -3,7 +3,8 @@
  * `postprocess.outline.targets` match keys; an outline without `targets` adds nothing to the compiled options.
  */
 import { describe, expect, it, vi } from "vitest";
-import { effects } from "@aura3d/engine";
+import { effects, group, primitives, scene } from "@aura3d/engine";
+import { createProductionRuntimeRendererInput } from "../../../../packages/engine/src/agent-api/compiler/renderInput";
 import type { AuraEffectNode } from "../../../../packages/engine/src/agent-api/nodes/types";
 import { outlineTargetKeys, outlineTargetsField, outlineTargetsOfNode } from "../../../../packages/engine/src/agent-api/nodes/outlineTargets";
 import { lastOutlineTargetRecord, outlineTargetLabelMatches, outlineTargetsOf, resetOutlineTargetRecord } from "../../../../packages/rendering/src/renderer/OutlineTargets";
@@ -44,6 +45,14 @@ describe("GU47 E-E outline targets: engine field", () => {
     ] }, { kind: "primitive", name: "floor" }];
     expect(outlineTargetKeys(["hero"], nodes)).toEqual(["hero", "hero-body", "sword", "blade", "arm", "hero-rig"]);
     expect(outlineTargetKeys(["sword"], nodes)).toEqual(["sword", "blade"]);
+  });
+
+  it("a compiled frame keeps group targets (the compiler flattens groups before it reads the effects)", () => {
+    const snapshot = scene().add(group("hero", [primitives.sphere({ name: "hero-body" })]).runtime({ id: "hero" }))
+      .add(effects.outline({ targets: ["hero"] })).toJSON();
+    const input = createProductionRuntimeRendererInput(snapshot, { width: 100, height: 50 } as HTMLCanvasElement, [], [], 0, undefined, new Set(),
+      { color: [0, 0, 0], intensity: 0 }, []) as unknown as { postprocess?: { outline?: { targets?: string[] } }; source: { postprocess?: { outline?: { targets?: string[] } } } };
+    expect((input.postprocess ?? input.source.postprocess)?.outline?.targets).toEqual(["hero", "hero-body"]);
   });
 
   it("the keys match the engine's render-item labels for the targets and nothing else", () => {

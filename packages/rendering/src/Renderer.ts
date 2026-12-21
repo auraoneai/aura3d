@@ -1128,6 +1128,7 @@ export interface RendererPostProcessOptions extends RendererPostprocessPlanOptio
     readonly scopeId?: object;
     readonly viewId?: string | number;
     readonly frameId?: number;
+    readonly noiseFrameId?: number;
     readonly timeSeconds?: number;
     /** Internal renderer/view/frame attribution for post diagnostics. */
     readonly diagnosticToken?: PostDiagnosticToken;

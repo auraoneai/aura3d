@@ -179,7 +179,7 @@ const cases: Record<string, () => ReturnType<typeof scene>> = {
   // ---- Default flags (audit rows 10/11/34): no qualityRebuild flags anywhere in this route. ----
   "default-terrain": () => scene()
     .add(world.terrain({
-      id: "verify-dflt-terrain", size: [256, 256], origin: [-128, 0, -128], heightScale: 24, height: { kind: "procedural", seed: 11 },
+      id: "verify-dflt-terrain", size: [256, 256], origin: [-128, 0, -128], heightScale: 56, height: { kind: "procedural", seed: 11 },
       layers: [{ name: "grass-meadow", preset: "grass-meadow" }, { name: "rock-cliff", preset: "rock-cliff" }, { name: "snow", preset: "snow" }]
     } as never))
     .add(sun(35, 40))
