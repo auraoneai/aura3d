@@ -23,6 +23,7 @@ import {
   type AuraApp,
   type AuraSceneBuilder
 } from "@aura3d/engine";
+import { Geometry, Renderer, UnlitMaterial, createDepthTextureBinding } from "@aura3d/rendering";
 
 type Backend = "webgl2" | "webgpu";
 type Quality = "low" | "medium" | "high" | "ultra";
@@ -143,13 +144,52 @@ interface SelfRunningCase {
   run(stage: HTMLElement, backend: Backend): Promise<unknown>;
 }
 
+/**
+ * Row 20 follow-up: a caller-supplied CPU depth array on the legacy contact-shadow pass next to S2 AO, through the
+ * renderer API (the only surface that accepts caller depth). WebGPU uploads the array into a depth attachment each frame
+ * it changes; WebGL2 consumes it in the CPU kernel. The array is a far plane (0.9) with a raised band (0.4) in the middle
+ * third of the rows, so contact darkening appears just beside the band edge.
+ */
+const CALLER_DEPTH_CASE: SelfRunningCase = {
+  async run(host, requested) {
+    const width = 640, height = 360;
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    canvas.style.cssText = "width:100vw;height:100vh;display:block";
+    host.append(canvas);
+    const renderer = await Renderer.create({ backend: requested, canvas, width, height, clearColor: [0.55, 0.57, 0.6, 1] });
+    const data = new Float32Array(width * height);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data[y * width + x] = y > height / 3 && y < (2 * height) / 3 && x < width / 2 ? 0.4 : 0.9;
+    const depth = createDepthTextureBinding({ label: "caller-depth", width, height, data });
+    const geometry = Geometry.cube(1.4);
+    const surface = new UnlitMaterial({ color: [0.85, 0.8, 0.7, 1] });
+    const projection = new Float32Array([1.2, 0, 0, 0, 0, 2.1, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.202, 0]);
+    const view = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -4, 1]);
+    const camera = { viewMatrix: view, projectionMatrix: projection, projectionMetadata: { kind: "perspective" as const, near: 0.1, far: 10, mode: "standard" as const, clipRange: "minus-one-to-one" as const } };
+    const frameTimes: number[] = [];
+    let last = performance.now();
+    for (let frame = 0; frame < 90; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      renderer.render({ renderItems: [{ geometry, material: surface }], postprocess: {
+        v2: true, toneMapping: { operator: "aces" }, contactShadow: { depth, radius: 8, intensity: 1.2 },
+        pipeline: { toneMapping: "aces", exposure: 1, ao: { intensity: 1 } }
+      } } as never, camera as never);
+      const now = performance.now(); frameTimes.push(now - last); last = now;
+    }
+    const diagnostics = renderer.getDiagnostics?.() as unknown as { postprocessPassNames?: readonly string[] } | undefined;
+    const sorted = [...frameTimes].sort((a, b) => a - b);
+    return { case: "caller-depth-ao-webgpu", requestedBackend: requested, backend: renderer.device.kind, passes: diagnostics?.postprocessPassNames ?? [],
+      frameMs: { mean: frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length, p95: sorted[Math.floor(sorted.length * 0.95)] } };
+  }
+};
+
 const SUB_LANE_CASES = import.meta.glob<Record<string, unknown>>("./cases/*.ts", { eager: true });
 
 /** A case factory (contact-shadow sub-lane): `{ contact }` toggles the effect for the paired reference capture. */
 type CaseFactory = (ctx: { readonly contact: boolean }) => { readonly settleSeconds: number; readonly scene: AuraSceneBuilder };
 
 function allCases(): Record<string, PostChainCase | SelfRunningCase> {
-  const merged: Record<string, PostChainCase | SelfRunningCase> = { ...CORE_CASES };
+  const merged: Record<string, PostChainCase | SelfRunningCase> = { ...CORE_CASES, "caller-depth-ao-webgpu": CALLER_DEPTH_CASE };
   const contact = params.get("contact") !== "off";
   for (const module of Object.values(SUB_LANE_CASES)) {
     for (const exported of Object.values(module)) {

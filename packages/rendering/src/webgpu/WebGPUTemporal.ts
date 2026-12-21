@@ -1,6 +1,7 @@
 import { getRenderAttachmentIdentity, validateRenderAttachmentAccess, type RenderTarget } from "../RenderDevice";
 import type { TemporalV2Frame } from "../TemporalHistory";
 import { temporalAccumulationWeight, temporalCanAccumulate } from "../TemporalMath";
+import { replaceTaaShaderBlock, replaceTaaShaderOnce, type TaaResolveVariant } from "../post/shaders/taaVariant";
 export { temporalAccumulationWeight } from "../TemporalMath";
 
 /** GPU-only temporal contract. All targets use the native top-left UV convention. */
@@ -19,6 +20,12 @@ export interface WebGPUTemporalInputs {
   readonly varianceGamma?: number;
   /** True only when velocity.a contains expected previous linear depth. */
   readonly hasExpectedDepth?: boolean;
+  /**
+   * S5 resolve kernel from the post tier (`pipeline.taa.variant`): `"medium"`
+   * runs `WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT`; omitted or `"full"` runs the
+   * full `WEBGPU_TAA_V2_RESOLVE_FRAGMENT`.
+   */
+  readonly variant?: TaaResolveVariant;
 }
 
 /** Renderer-owned S5 input. Keep the original forward depth even after AO or SSR changes color targets. */
@@ -298,6 +305,66 @@ fn fs_taa_v2_resolve(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   return vec4<f32>(mix(current.rgb, history_rgb, clamp(feedback, 0.0, 1.0)), current.a);
 }
 `;
+
+/**
+ * Medium-tier native resolve (`WebGPUTemporalInputs.variant === "medium"`),
+ * derived from `WEBGPU_TAA_V2_RESOLVE_FRAGMENT` with the same bindings,
+ * uniforms and entry point: 5-tap plus neighbourhood intersected with its
+ * min/max box, fixed `variance_gamma` (no motion widening) and a 4-tap
+ * bilinear history fetch instead of the 16-tap Catmull-Rom. Velocity
+ * reprojection and the 3x3 previous-depth disocclusion test are unchanged.
+ */
+export const WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT = [
+  (source: string) => replaceTaaShaderBlock(source, "fn a3d_cubic_weights(f: f32)", "fn a3d_current_at(", `// Medium: 4-tap bilinear history, bounded explicitly like the full kernel.
+fn a3d_history_at(uv: vec2<f32>) -> vec4<f32> {
+  let size = vec2<i32>(textureDimensions(u_history_tex));
+  let p = uv * vec2<f32>(size) - vec2<f32>(0.5);
+  let base = vec2<i32>(floor(p));
+  let f = fract(p);
+  let a = textureLoad(u_history_tex, clamp(base, vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let b = textureLoad(u_history_tex, clamp(base + vec2<i32>(1, 0), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let c = textureLoad(u_history_tex, clamp(base + vec2<i32>(0, 1), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let d = textureLoad(u_history_tex, clamp(base + vec2<i32>(1, 1), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let blended = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  return vec4<f32>(a3d_taa_sanitize_rgb(blended.rgb), blended.a);
+}
+
+`),
+  (source: string) => replaceTaaShaderBlock(source, "  var mu = vec3<f32>(0.0);", "  mu = mu / wsum;", `  // Medium: 5-tap plus neighbourhood; the min/max box bounds the sparse variance estimate.
+  var taps = array<vec3<f32>, 5>(
+    a3d_taa_sanitize_rgb(textureLoad(u_current_tex, current_pixel, 0).rgb),
+    a3d_taa_sanitize_rgb(textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(1, 0), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb),
+    a3d_taa_sanitize_rgb(textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(-1, 0), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb),
+    a3d_taa_sanitize_rgb(textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(0, 1), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb),
+    a3d_taa_sanitize_rgb(textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(0, -1), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb));
+  var mu = vec3<f32>(0.0);
+  var m2 = vec3<f32>(0.0);
+  var box_min = vec3<f32>(3.0e38);
+  var box_max = vec3<f32>(-3.0e38);
+  var wsum = 0.0;
+  for (var i = 0; i < 5; i = i + 1) {
+    let tap = taps[i];
+    let w = 1.0 / (1.0 + max(a3d_taa_luma(tap), 0.0));
+    let yc = a3d_rgb_to_ycocg(tap);
+    mu = mu + yc * w;
+    m2 = m2 + yc * yc * w;
+    wsum = wsum + w;
+    box_min = min(box_min, yc);
+    box_max = max(box_max, yc);
+  }
+`),
+  (source: string) => replaceTaaShaderOnce(source,
+    `  let gamma = mix(0.5, max(u_params.variance_gamma, 0.0), (1.0 - motion_factor) * (1.0 - motion_factor));
+  let history_rgb = max(a3d_ycocg_to_rgb(clamp(a3d_rgb_to_ycocg(history.rgb), mu - gamma * sigma, mu + gamma * sigma)), vec3<f32>(0.0));`,
+    `  // Medium: fixed gamma (no motion-adaptive widening), clipped to the 5-tap min/max box.
+  let gamma = max(u_params.variance_gamma, 0.0);
+  let history_rgb = max(a3d_ycocg_to_rgb(clamp(a3d_rgb_to_ycocg(history.rgb), max(mu - gamma * sigma, box_min), min(mu + gamma * sigma, box_max))), vec3<f32>(0.0));`)
+].reduce((source, edit) => edit(source), WEBGPU_TAA_V2_RESOLVE_FRAGMENT);
+
+/** The native S5 resolve fragment for a tier variant; omitted or `"full"` is the full kernel. */
+export function webgpuTaaV2ResolveFragment(variant: TaaResolveVariant | undefined): string {
+  return variant === "medium" ? WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT : WEBGPU_TAA_V2_RESOLVE_FRAGMENT;
+}
 
 export const WEBGPU_TAA_V2_UPSCALE_FRAGMENT = /* wgsl */ `@group(0) @binding(0) var<uniform> u_params: vec4<f32>;
 @group(0) @binding(2) var u_resolved_tex: texture_2d<f32>;

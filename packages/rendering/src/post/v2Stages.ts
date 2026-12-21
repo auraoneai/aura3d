@@ -74,7 +74,7 @@ import { FINALIZE_FXAA_FUSED_GLSL, FINALIZE_GLSL, FINALIZE_P3_GLSL } from "./sha
 import { vignetteColorRgb } from "./vignetteColor.js";
 import { VELOCITY_DILATE_GLSL } from "./shaders/velocityDilate.glsl.js";
 import { NORMAL_FROM_DEPTH_GLSL } from "./shaders/normalReconstruct.glsl.js";
-import { TAA_RESOLVE_GLSL, TAA_UPSCALE_GLSL } from "./shaders/taa.glsl.js";
+import { TAA_RESOLVE_GLSL, TAA_RESOLVE_MEDIUM_GLSL, TAA_UPSCALE_GLSL } from "./shaders/taa.glsl.js";
 import { DOF_COMPOSITE_GLSL, DOF_GATHER_GLSL, DOF_NEAR_TILE_GLSL, DOF_PREFILTER_GLSL } from "./shaders/dof.glsl.js";
 import { supportedLens, validateMotionVelocity } from "./LensInputs";
 import { MB_NEIGHBOR_GLSL, MB_RECONSTRUCT_GLSL, MB_TILE_MAX_GLSL } from "./shaders/motionBlur.glsl.js";
@@ -1985,7 +1985,12 @@ export function runV2HdrStages(
     assertExpectedDepth([temporal.historyOutput, dilatedVelocity]);
     if (reactivePass && customReactive) assertCustomReactiveInput(host, customReactive, reactivePass.id, temporal.historyOutput);
     const taa = (pipeline.taa ?? {}) as Partial<TaaOptions>;
-    const taaProg = program(state, gl, "taa-resolve", TAA_RESOLVE_GLSL);
+    // Tier kernel: Low/Medium run the 5-tap / bilinear-history medium resolve, High/Ultra the full one.
+    const taaMedium = taa.variant === "medium";
+    recordStage(taaMedium ? "S5:taa-medium" : "S5:taa-full");
+    const taaProg = taaMedium
+      ? program(state, gl, "taa-resolve-medium", TAA_RESOLVE_MEDIUM_GLSL)
+      : program(state, gl, "taa-resolve", TAA_RESOLVE_GLSL);
     const resolved = temporal.historyOutput;
     draw(host, state, taaProg, asGlTarget(resolved), [
       asGlTarget(hdr).colorHandle,

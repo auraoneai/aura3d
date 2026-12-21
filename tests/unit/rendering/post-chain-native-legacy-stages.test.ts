@@ -20,6 +20,7 @@ import { DOF_TRANSPARENT_COVERAGE, dofTransparentDepthItems } from "../../../pac
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
+import { CALLER_DEPTH_UPLOAD_SHADER, callerDepthUploadFor, isCallerDepthTarget } from "../../../packages/rendering/src/renderer/CallerDepthUpload";
 
 const VERTEX = `struct VsOut { @builtin(position) position: vec4<f32>, };
 @vertex fn vs_post(@builtin(vertex_index) i: u32) -> VsOut {
@@ -130,14 +131,64 @@ describe("row 20: AO, SSGI and scene DoF stay on the native chain next to every 
     } finally { f.dispose(); }
   });
 
-  it("fails loudly, never silently, when a caller depth array forces a frame off the native chain with AO", () => {
+  it.each(["contactShadow", "ssao", "depthOfField", "volumetricLight"] as const)("runs %s with a caller depth array natively next to AO/SSGI (uploaded once, reused while unchanged)", (key) => {
     const f = webgpuFixture();
     try {
-      const depth = { label: "d", width: 4, height: 4, format: "depth32float", data: new Float32Array(16) };
-      expect(() => f.post.executePostprocess({ v2: true, toneMapping: { operator: "aces" }, contactShadow: { depth }, cameraFrame: f.cameraFrame,
-        postFrameContext: f.postFrameContext, pipeline: { toneMapping: "aces", ao: { intensity: 1 } } } as unknown as RendererPostProcessOptions, [f.target]))
-        .toThrowError(expect.objectContaining({ code: "WEBGPU_NATIVE_CHAIN_REQUIRED" }));
-    } finally { f.dispose(); }
+      const data = new Float32Array(16).map((_, i) => i / 16);
+      const depth = { label: "caller", width: 4, height: 4, format: "depth24" as const, data };
+      const options = { v2: true, toneMapping: { operator: "aces" }, cameraFrame: f.cameraFrame, postFrameContext: f.postFrameContext,
+        // Native S2 AO supersedes the legacy ssao twin, so the ssao case carries SSGI instead.
+        pipeline: { toneMapping: "aces", ...(key === "ssao" ? { indirectLight: { intensity: 1 } } : { ao: { intensity: 1 } }) }, [key]: key === "depthOfField" ? { depth, focusDepth: 0.3 } : { depth } } as unknown as RendererPostProcessOptions;
+      f.device.beginFrame(4, 4);
+      const uploader = callerDepthUploadFor(f.device);
+      const name = { contactShadow: "contact-shadow", ssao: "ssao", depthOfField: "depth-of-field", volumetricLight: "volumetric-light" }[key];
+      f.post.executePostprocess(options, [f.target]);
+      expect(f.present).toHaveBeenCalledOnce();
+      const presented = f.present.mock.calls[0]![1];
+      expect(key === "ssao" ? presented.nativeIndirectLight : presented.nativeAmbientOcclusion).toBeDefined();
+      const pass = presented.passes.find(candidate => candidate.name === name)!;
+      expect(pass.options["depth"]).toBeUndefined();
+      expect(isCallerDepthTarget(pass.options["depthSource"] as RenderTarget)).toBe(true);
+      expect(pass.options["linearDepthInput"]).toBe(key === "depthOfField" ? true : undefined);
+      expect(uploader.uploadsFor(name)).toBe(1);
+      // A fresh binding object with the same contents re-uses the target without another upload.
+      f.post.executePostprocess({ ...options, [key]: { ...(options as Record<string, object>)[key], depth: { ...depth, data: data.slice() } } } as RendererPostProcessOptions, [f.target]);
+      expect(uploader.uploadsFor(name)).toBe(1);
+      data[3] = 0.9;
+      f.post.executePostprocess(options, [f.target]);
+      expect(uploader.uploadsFor(name)).toBe(2);
+      f.device.endFrame();
+    } finally { callerDepthUploadFor(f.device).dispose(); f.dispose(); }
+  });
+
+  it("writes the caller array into a real depth attachment with flipped rows and the device convention", () => {
+    const f = webgpuFixture();
+    try {
+      f.device.beginFrame(4, 4);
+      const data = new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 0, 0.25, 0.5, 0.75, 0.125, 0.375]);
+      const target = callerDepthUploadFor(f.device).targetFor("ssao", { label: "c", width: 4, height: 4, format: "depth24" as const, data }, { width: 4, height: 4 });
+      expect(target.depthTexture).toBeDefined();
+      const draw = f.device.drawCommands.at(-1)!;
+      expect(draw.label).toBe("a3d-caller-depth-upload");
+      const binding = draw.uniforms!.get("u_callerDepth") as { texture: { format: string; data: Float32Array } };
+      expect(binding.texture.format).toBe("r32f");
+      expect(Array.from(binding.texture.data.subarray(0, 4))).toEqual(Array.from(data.subarray(12, 16)));
+      expect(draw.uniforms!.get("u_reversed")).toBe(0);
+      expect(() => callerDepthUploadFor(f.device).targetFor("ssao", { label: "c", width: 2, height: 2, format: "depth24" as const, data: new Float32Array(4) }, { width: 4, height: 4 }))
+        .toThrowError(expect.objectContaining({ code: "INVALID_POSTPROCESS_OPTIONS" }));
+      f.device.endFrame();
+    } finally { callerDepthUploadFor(f.device).dispose(); f.dispose(); }
+  });
+
+  it.skipIf(!hasNaga())("the caller-depth upload WGSL validates under naga", () => {
+    const dir = mkdtempSync(join(tmpdir(), "caller-depth-wgsl-"));
+    const header = `struct Aura { u_reversed: f32 };
+@group(0) @binding(0) var<uniform> aura: Aura;
+@group(0) @binding(1) var u_callerDepthTexture: texture_2d<f32>;
+`;
+    const file = join(dir, "upload.wgsl");
+    writeFileSync(file, header + CALLER_DEPTH_UPLOAD_SHADER.webgpu!.vertex.replace("/* @aura3d-bindings */", "") + CALLER_DEPTH_UPLOAD_SHADER.webgpu!.fragment.replace("/* @aura3d-bindings */", ""));
+    expect(() => execFileSync("naga", [file], { encoding: "utf8", stdio: "pipe" })).not.toThrow();
   });
 
   it("leaves a frame without these passes on the exact previous pass list (regression)", () => {

@@ -19,6 +19,7 @@ import type { RendererHost } from "../../../packages/rendering/src/renderer/Rend
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { WebGPUDevice, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
+import { WEBGPU_TAA_V2_RESOLVE_FRAGMENT, WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT } from "../../../packages/rendering/src/webgpu/WebGPUTemporal";
 import {
   invertColumnMajor4, resolveWebGPUGodRays, resolveWebGPUMotionBlur, resolveWebGPUVolumetricLight, webgpuGodRaysFragment, webgpuGodRaysUniforms,
   webgpuMotionReconstructFragment, webgpuMotionVelocityUniforms, webgpuMotionTileUniforms, webgpuVolumetricLightUniforms, type WebGPUDepthEffectCamera
@@ -365,6 +366,36 @@ describe("WebGPU device depth stages", () => {
       expect(f.resolveHistory).toEqual([0, 1]);
     } finally { postDiagnostics.resetScope(scopeId); geometry.dispose(); owner.dispose(); f.device.dispose(); }
   });
+
+  it.each([["medium", "webgpu-taa-v2-resolve-medium-pass", "S5:taa-medium"], ["full", "webgpu-taa-v2-resolve-pass", "S5:taa-full"], [undefined, "webgpu-taa-v2-resolve-pass", "S5:taa-full"]] as const)(
+    "pipeline.taa.variant=%s runs the matching native S5 resolve and traces it", async (variant, pass, stage) => {
+      const f = await deviceFixture(1, false);
+      setRendererQrFlags(createTrustedQrFlags({ A3D_QR_POST: true }), f.device);
+      const owner = new TemporalHistory(), scopeId = {}, cam = camera(), key = {};
+      const post = new RendererPostprocessPipeline({ device: f.device, width: 16, height: 8 } as unknown as RendererHost);
+      const vertices = new VertexBuffer(VertexFormat.P3, 3);
+      vertices.floats.set([-1, -1, 0, 1, -1, 0, 0, 1, 0]);
+      const geometry = new Geometry(vertices, null, "triangles");
+      try {
+        f.device.beginFrame(16, 8);
+        const temporal = owner.prepare(f.device, 16, 8, [{ geometry, temporalObjectKey: key, modelMatrix: Float32Array.from(translation(0, 0, 0)) }],
+          Float32Array.from(cam.viewProjectionMatrix), { viewId: "main", frameId: 1, jitter: true, motion: "renderer", projection: Float32Array.from(cam.projectionMatrix) });
+        f.device.endFrame();
+        const diagnosticToken = postDiagnostics.begin(scopeId, "main", 1);
+        post.executePostprocess({
+          v2: true, toneMapping: { operator: "aces" }, temporal: { sceneKey: "s" }, taa: { temporal },
+          pipeline: { antiAliasing: "taa", taa: variant ? { variant } : {} },
+          cameraFrame: cam, postFrameContext: { scopeId, viewId: "main", frameId: 1, diagnosticToken }
+        } as unknown as RendererPostProcessOptions, [f.source], f.outputTarget);
+        expect(f.passes).toContain(pass);
+        expect(f.passes.filter(label => label.startsWith("webgpu-taa-v2-resolve"))).toEqual([pass]);
+        expect(f.modules).toContain(variant === "medium" ? WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT : WEBGPU_TAA_V2_RESOLVE_FRAGMENT);
+        expect(f.modules).not.toContain(variant === "medium" ? WEBGPU_TAA_V2_RESOLVE_FRAGMENT : WEBGPU_TAA_V2_RESOLVE_MEDIUM_FRAGMENT);
+        // Same bind layout as the full kernel.
+        expect(f.groups.find(group => group.label.startsWith("webgpu-taa-v2-resolve"))?.bindings).toEqual([0, 2, 3, 4, 5, 6]);
+        expect(postStagesRan(diagnosticToken)).toEqual(expect.arrayContaining(["S5:taa", stage]));
+      } finally { postDiagnostics.resetScope(scopeId); geometry.dispose(); owner.dispose(); f.device.dispose(); }
+    });
 
   it("binds reproject guides before S5 and sharpens display-size history after it", async () => {
     const f = await deviceFixture(1, false, "texture");

@@ -399,23 +399,35 @@ const motionBlurObject: TemporalCase = {
   }
 };
 
-/** Same scene at Medium, once with the tier's TAA and once with authored MSAA: frame-time cost of TAA at Medium. */
+/**
+ * Frame cost of the Medium TAA kernel. The same 400-object scene runs three times: Medium with authored MSAA 4x,
+ * Medium with its tier-default TAA (the cheap `"medium"` S5 resolve: 5-tap moments, fixed gamma, bilinear history)
+ * and High with the full S5 resolve as the kernel reference. After timing, the Medium TAA app moves a bright box
+ * across the dark sky band and checks the strip it just left against a clean capture (no ghost trail).
+ */
 const taaMediumCost: TemporalCase = {
-  description: "Medium tier: median and p95 frame time with TAA (tier default) vs authored MSAA 4x on the same 400-object scene. Decides whether Medium keeps TAA.",
+  description: "Medium tier: median and p95 frame time of Medium TAA (medium S5 kernel) vs Medium MSAA 4x and High's full TAA kernel on the same 400-object scene, plus a moving-object ghosting check on the Medium kernel.",
   tier: "medium",
   warmupFrames: 30,
-  thresholds: { maxTaaMedianMs: 16.7, maxTaaOverMsaaRatio: 1.25, frames: 120 },
+  thresholds: {
+    maxTaaMedianMs: 16.7, maxTaaOverMsaaRatio: 1.1, frames: 120,
+    maxTrailLumaDelta: 0.03, maxTrailFractionAboveDelta: 0.02, minSilhouetteContrast: 0.05
+  },
   async run(stage, backend) {
+    // The mover is in every run (parked off-screen while timing) so the three timed scenes are identical.
+    const parked: [number, number, number] = [-30, 1.6, 2];
     const build = (msaa: boolean) => {
       const builder = stageScene().add(primitives.plane({ name: "floor", size: [30, 30], material: material.pbr({ color: "#5b6270", roughness: 0.9 }) }).rotate(-Math.PI / 2, 0, 0));
       const transforms: AuraTransformSpec[] = [];
       for (let i = 0; i < 400; i += 1) transforms.push({ position: [((i % 20) - 10) * 0.6, 0.25, -Math.floor(i / 20) * 0.6], scale: 0.4 });
       builder.add(instances.box({ name: "crowd", transforms, material: material.pbr({ color: "#c08040", roughness: 0.5 }) }));
+      builder.add(primitives.box({ name: "mover", size: [0.5, 0.5, 0.5], material: material.pbr({ color: "#f0f0f0", emissive: "#f0f0f0", emissiveIntensity: 1, roughness: 1 }) })
+        .position(...parked).runtime({ id: "mover", mutable: true }));
       if (msaa) builder.add(effects.antiAlias({ mode: "msaa" }));
       return builder;
     };
-    const measure = async (msaa: boolean) => {
-      const app = mount(stage, backend, this.tier, build(msaa));
+    const measure = async (msaa: boolean, tier: Tier) => {
+      const app = mount(stage, backend, tier, build(msaa));
       await app.ready();
       await stepFrames(app, this.warmupFrames);
       const samples: number[] = [];
@@ -428,18 +440,50 @@ const taaMediumCost: TemporalCase = {
       samples.sort((a, b) => a - b);
       return { app, median: samples[Math.floor(samples.length / 2)]!, p95: samples[Math.floor(samples.length * 0.95)]! };
     };
-    const msaa = await measure(true);
+    const msaa = await measure(true, "medium");
     const msaaAa = postReport(msaa.app).antiAlias;
     msaa.app.dispose();
-    const taa = await measure(false);
+    const full = await measure(false, "high");
+    const fullPost = postReport(full.app);
+    full.app.dispose();
+    const taa = await measure(false, "medium");
     try {
-      const metrics = { taaMedianMs: taa.median, taaP95Ms: taa.p95, msaaMedianMs: msaa.median, msaaP95Ms: msaa.p95, taaOverMsaaRatio: taa.median / Math.max(1e-3, msaa.median) };
+      const mediumPost = postReport(taa.app);
+      // Ghosting: clean capture with the mover parked, then 40 frames of the mover crossing at 3 m/s.
+      const mover = taa.app.nodes.require("mover");
+      const clean = await capture(taa.app);
+      let x = -2;
+      await stepFrames(taa.app, 40, () => { x += 3 * DT; mover.setPosition(x, parked[1], parked[2]); });
+      const frame = await capture(taa.app);
+      // Camera at z 6, mover plane z 2 (4 m away), fov 40: screen u of world x; the box spans ~0.05 u.
+      const halfWidthAtMover = Math.tan((40 * Math.PI / 180) / 2) * 4 * (W / H);
+      const moverU = 0.5 + x / (2 * halfWidthAtMover);
+      const trail: Region = { x0: Math.max(0.02, moverU - 0.2), y0: 0.28, x1: Math.max(0.03, moverU - 0.07), y1: 0.43 };
+      const silhouette: Region = { x0: moverU - 0.02, y0: 0.3, x1: moverU + 0.02, y1: 0.42 };
+      const deltas = pixels(frame, trail).map(([px, py]) => Math.abs(luma(frame, px, py) - luma(clean, px, py)));
+      const metrics = {
+        taaMedianMs: taa.median, taaP95Ms: taa.p95, msaaMedianMs: msaa.median, msaaP95Ms: msaa.p95,
+        fullTaaMedianMs: full.median, fullTaaP95Ms: full.p95,
+        taaOverMsaaRatio: taa.median / Math.max(1e-3, msaa.median),
+        mediumOverFullTaaRatio: taa.median / Math.max(1e-3, full.median),
+        trailLumaDelta: deltas.reduce((sum, d) => sum + d, 0) / Math.max(1, deltas.length),
+        trailFractionAboveDelta: deltas.filter((d) => d > 0.08).length / Math.max(1, deltas.length),
+        silhouetteContrast: meanAbsDiff(frame, clean, silhouette),
+        moverScreenU: moverU
+      };
       const t = this.thresholds;
+      const mode = (aa: unknown) => (aa as { mode?: string } | null)?.mode;
       return finish("taa-medium-cost", backend, this.tier, taa.app, metrics, t, [
-        [(postReport(taa.app).antiAlias as { mode?: string } | null)?.mode === "taa", "Medium auto AA did not resolve to taa"],
-        [(msaaAa as { mode?: string } | null)?.mode === "msaa", "authored MSAA comparison did not resolve to msaa"],
+        [mode(mediumPost.antiAlias) === "taa", "Medium auto AA did not resolve to taa"],
+        [mode(msaaAa) === "msaa", "authored MSAA comparison did not resolve to msaa"],
+        [mode(fullPost.antiAlias) === "taa", "High full-kernel reference did not resolve to taa"],
+        [mediumPost.stagesRan.includes("S5:taa-medium"), "Medium TAA did not run the medium S5 kernel (S5:taa-medium missing)"],
+        [fullPost.stagesRan.includes("S5:taa-full"), "High reference did not run the full S5 kernel (S5:taa-full missing)"],
         [metrics.taaMedianMs <= t.maxTaaMedianMs!, `Medium TAA median ${metrics.taaMedianMs.toFixed(2)} ms over ${t.maxTaaMedianMs} ms`],
-        [metrics.taaOverMsaaRatio <= t.maxTaaOverMsaaRatio!, `TAA/MSAA ratio ${metrics.taaOverMsaaRatio.toFixed(2)} > ${t.maxTaaOverMsaaRatio}`]
+        [metrics.taaOverMsaaRatio <= t.maxTaaOverMsaaRatio!, `Medium TAA/MSAA ratio ${metrics.taaOverMsaaRatio.toFixed(2)} > ${t.maxTaaOverMsaaRatio}`],
+        [metrics.trailLumaDelta <= t.maxTrailLumaDelta!, `trail luma delta ${metrics.trailLumaDelta.toFixed(4)} > ${t.maxTrailLumaDelta}`],
+        [metrics.trailFractionAboveDelta <= t.maxTrailFractionAboveDelta!, `ghost pixels ${metrics.trailFractionAboveDelta.toFixed(4)} > ${t.maxTrailFractionAboveDelta}`],
+        [metrics.silhouetteContrast >= t.minSilhouetteContrast!, "mover not visible where expected (measurement invalid)"]
       ], [[/^S5:(taa|history:)/, "S5 TAA history"]]);
     } finally { taa.app.dispose(); }
   }

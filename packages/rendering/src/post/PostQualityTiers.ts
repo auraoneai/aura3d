@@ -64,6 +64,13 @@ export interface PostTierResolution {
   readonly motionBlur:
   | { readonly enabled: false }
   | { readonly enabled: true; readonly samples: 8 | 12 };
+  /**
+   * S5 TAA resolve kernel (only read when TAA runs). `"medium"` on Low and Medium: 5-tap plus
+   * neighbourhood, fixed variance gamma, bilinear history (keeps Medium inside its frame budget).
+   * `"full"` on High and Ultra: 3x3 moments, motion-adaptive gamma, Catmull-Rom history.
+   * Both keep velocity reprojection and previous-depth disocclusion rejection.
+   */
+  readonly taa: { readonly variant: "medium" | "full" };
   /** C-27 row: bloom mip count 3 | 5 | 6. */
   readonly bloomMipLevels: 3 | 5 | 6;
   /** S8 auto-exposure — off on Low, otherwise "if preset" (§6.8). */
@@ -134,6 +141,7 @@ export function resolvePostTier(
     godRays,
     dof,
     motionBlur,
+    taa: { variant: tier === "low" || tier === "medium" ? "medium" : "full" },
     bloomMipLevels: settings.bloomMipLevels,
     autoExposure: tier !== "low" && ctx.autoExposureAuthored === true,
     displayLut: true,

@@ -533,6 +533,8 @@ export function createProductionRuntimePostprocess(
             feedbackMax: Math.min(0.97, reconstruction.confidence),
             ...(reconstruction.temporal ? { reconstruction: "temporal" as const } : {}),
             varianceGamma: 1.0,
+            // §6.8 tier kernel: Low/Medium resolve with the cheap medium S5 variant, High/Ultra the full one.
+            variant: tierResolution.taa.variant,
             upscale: Boolean((pipelineResult.options.renderScale ?? 1) < 1),
             sharpness: typeof authoredAntiAlias?.sharpness === "number" ? authoredAntiAlias.sharpness : 0.2
           }

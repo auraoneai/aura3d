@@ -66,8 +66,8 @@ import {
   webgpuTaaResolveUniforms,
   WEBGPU_TAA_FRAGMENT,
   WEBGPU_TAA_OUTPUT_FRAGMENT,
-  WEBGPU_TAA_V2_RESOLVE_FRAGMENT,
   WEBGPU_TAA_V2_UPSCALE_FRAGMENT,
+  webgpuTaaV2ResolveFragment,
   type WebGPUTemporalInputs
 } from "./webgpu/WebGPUTemporal";
 import {
@@ -1266,6 +1266,12 @@ interface NativeDofFrameProof {
 function renderTargetOwnsTexture(candidate: WebGPURenderTarget, texture: Texture): boolean {
   return !candidate.disposed
     && (candidate.nativeColorFor(texture) !== undefined || candidate.depthTexture === texture || candidate.multisampledDepthTexture === texture);
+}
+
+/** A legacy pass's own depth target (an uploaded caller depth array, `renderer/CallerDepthUpload.ts`), if any. */
+function passDepthSource(pass: { readonly options: Readonly<Record<string, unknown>> }): RenderTarget | undefined {
+  const value = pass.options["depthSource"];
+  return value && typeof value === "object" ? value as RenderTarget : undefined;
 }
 
 function nativeColorSlice(target: WebGPURenderTarget | null | undefined): { readonly depthSlice?: number } {
@@ -6817,7 +6823,7 @@ export class WebGPUDevice implements RenderDevice {
     let uniforms: Float32Array, fragment: string, entryPoint: string;
     try {
       if (name === "depth-of-field") {
-        uniforms = packWebGPULegacyDofUniforms(options, depth!.reversed, depthRange);
+        uniforms = packWebGPULegacyDofUniforms(options, depth!.reversed, depthRange, options["linearDepthInput"] === true);
         fragment = webgpuLegacyDofFragment(depth!.multisampled); entryPoint = "fs_legacy_dof";
       } else if (name === "contact-shadow") {
         uniforms = packWebGPULegacyContactShadowUniforms(options, depth!.reversed);
@@ -7587,7 +7593,7 @@ export class WebGPUDevice implements RenderDevice {
       const ssrPass = options.passes.find(pass => pass.name === "ssr");
       if (ssrPass) {
         if (!hasSsrGuides(source) && ssrPass.options["mirrorIds"] === undefined) recordPostSkipped("POST_SSR_MATERIAL_INPUTS_UNAVAILABLE", diagnosticToken);
-        track(this.executeWebGPUSsr(current, ssrPass.options, source, options.postFrameContext?.cameraCut ? undefined : options.nativeTaa?.inputs));
+        track(this.executeWebGPUSsr(current, ssrPass.options, passDepthSource(ssrPass) ?? source, options.postFrameContext?.cameraCut ? undefined : options.nativeTaa?.inputs));
         if (diagnosticToken) recordPostStage(`S3:ssr-${resolveWebGPUSsrOptions(ssrPass.options).steps}`, diagnosticToken);
       }
       // v2 S4: god rays precede TAA and depth of field.
@@ -7603,6 +7609,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         track(this.executeWebGPUTaa(current, inputs, { source, cameraMotion }));
         recordPostStage("S5:taa", diagnosticToken);
+        recordPostStage(inputs.variant === "medium" ? "S5:taa-medium" : "S5:taa-full", diagnosticToken);
         recordPostStage(`S5:${inputs.historyValid ? "history" : "seed"}:frames=${inputs.historyFrames ?? 0}`, diagnosticToken);
         if (!inputs.historyValid) recordPostStage(`S5:reset:${inputs.v2.resetReason ?? "camera-cut"}`, diagnosticToken);
       }
@@ -7682,13 +7689,13 @@ export class WebGPUDevice implements RenderDevice {
           track(this.executeWebGPUSmaa(current, options.smaaEdgeMode));
           if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
         }
-        else if (pass.name === "ssao") track(this.executeWebGPUSsao(current, source, pass.options));
+        else if (pass.name === "ssao") track(this.executeWebGPUSsao(current, passDepthSource(pass) ?? source, pass.options));
         else if (pass.name === "depth-of-field" || (pass.name as string) === "contact-shadow" || (pass.name as string) === "chromatic-aberration" || (pass.name as string) === "film-grain") {
-          track(this.executeWebGPULegacyPass(pass.name as "depth-of-field", current, source, pass.options, options.depthRange));
+          track(this.executeWebGPULegacyPass(pass.name as "depth-of-field", current, passDepthSource(pass) ?? source, pass.options, options.depthRange));
           if (diagnosticToken) recordPostStage(`legacy:${pass.name}`, diagnosticToken);
         }
         // The renderer offers legacy volumetric light only to this WebGPU chain (outside the shared LDR pass-name union).
-        else if ((pass.name as string) === "volumetric-light") track(this.executeWebGPUVolumetricLight(current, source, pass.options, options.depthRange));
+        else if ((pass.name as string) === "volumetric-light") track(this.executeWebGPUVolumetricLight(current, passDepthSource(pass) ?? source, pass.options, options.depthRange));
         else if (pass.name === "taa") {
           const temporal = pass.options.temporal as WebGPUTemporalInputs | undefined;
           if (!temporal) throw new RenderDeviceError("Native WebGPU TAA requires GPU temporal bindings", "TEMPORAL_NATIVE_REQUIRED");
@@ -8555,7 +8562,11 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
-  /** Resolve GPU velocity/history into caller-owned historyOutput, returning scene-alpha color. */
+  /**
+   * Resolve GPU velocity/history into caller-owned historyOutput, returning scene-alpha color. On the v2 path
+   * `options.variant` picks the S5 kernel: `"medium"` (Low/Medium tiers) runs the 5-tap, fixed-gamma,
+   * bilinear-history resolve; omitted or `"full"` runs the full 3x3 / Catmull-Rom resolve.
+   */
   executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs,
     guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }): RenderTarget {
     this.assertAlive();
@@ -8599,9 +8610,11 @@ export class WebGPUDevice implements RenderDevice {
       const outFormat = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
       const out = this.transientPostTarget({ width: outWidth, height: outHeight, format: outFormat, depth: false, label: "a3d-webgpu-taa-v2-color" });
       try {
+        // Tier kernel: Low/Medium run the 5-tap / bilinear-history medium resolve, High/Ultra the full one.
+        const medium = options.variant === "medium";
         this.runWebGPUFullscreenPass({
-          label: "webgpu-taa-v2-resolve",
-          fragment: WEBGPU_TAA_V2_RESOLVE_FRAGMENT,
+          label: medium ? "webgpu-taa-v2-resolve-medium" : "webgpu-taa-v2-resolve",
+          fragment: webgpuTaaV2ResolveFragment(options.variant),
           entryPoint: "fs_taa_v2_resolve",
           uniforms: resolveUniforms,
           views: [src.nativeView, history.nativeView, cameraGuide ? linZOut.nativeView : velocity.nativeView, linZ.nativeView, reactiveView],
