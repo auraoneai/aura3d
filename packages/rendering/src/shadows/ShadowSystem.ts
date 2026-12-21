@@ -320,7 +320,7 @@ export class Prd02ShadowSystem {
         for (let i = 0; i < levels; i += 1) this.ensureCascadeTarget(i);
         this.lastClipmap = this.clipmap.plan({
           camera: cameraDepthOf(camera) ? { viewProjectionMatrix: camera.viewProjectionMatrix, near: camera.near, far: camera.far, depth: cameraDepthOf(camera) } : camera,
-          eye, lightDirection: sun.direction, mapSize: this.config.mapSize, casters,
+          eye, lightDirection: sun!.direction, mapSize: this.config.mapSize, casters,
           ...(frame.vsmReceivers ? { receivers: frame.vsmReceivers } : {}),
           maxLevels: this.config.cascades,
           targets: Array.from({ length: 4 }, (_, i) => this.cascadeTargets[i] ?? null)
