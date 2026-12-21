@@ -153,11 +153,12 @@ describe("composition onto captures", () => {
 });
 
 describe("lazy burn-in loading", () => {
-  it("returns a draw-nothing stand-in before loading when no label is visible, throws when one is, then serves the module", async () => {
+  it("returns a draw-nothing stand-in before loading when no label is visible, flags the impossible visible-but-unloaded state, then serves the module", async () => {
     if (!labelBurnInIfLoaded()) {
       const standIn = requireLabelBurnIn([label({ visible: false })], "app.screenshot");
       expect(standIn.frameCaptureLabels(2, 2, [], { width: 2, height: 2 }).instructions).toEqual([]);
-      expect(() => requireLabelBurnIn([label()], "app.screenshot")).toThrow(/LABEL_BURN_IN_NOT_READY/);
+      // No label layer can exist before the module loads, so visible labels here are an engine bug, not a race.
+      expect(() => requireLabelBurnIn([label()], "app.screenshot")).toThrow(/LABEL_BURN_IN_INTERNAL/);
     }
     const mod = await loadLabelBurnIn();
     expect(requireLabelBurnIn([label()], "app.screenshot")).toBe(mod);

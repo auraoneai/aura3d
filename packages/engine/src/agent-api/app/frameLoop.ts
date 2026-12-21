@@ -27,8 +27,8 @@ import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveCameraFrame } from "../compiler/camera.js";
 import { updateRouteDiagnostics } from "./routeState.js";
-import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest } from "../compiler/labels.js";
-import { prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
+import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest, sceneLabelLayerWanted } from "../compiler/labels.js";
+import { loadLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { authoredBackingResize, canvasContentBox, noteEngineCanvasSize, ownSizedCanvasAxes, refreshOwnSizedAxes } from "./canvas.js";
 import { setAdvancedLightingInvalidator } from "./advancedLightingState.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
@@ -205,6 +205,11 @@ export async function startProductionRender(
     renderer = await mountRenderer();
     rawRetirement = "not-started";
   }
+  // Capture burn-in (`screenshot({ includeLabels: true })`, `getFrameCapture(frame, { includeLabels: true })`): a scene
+  // that mounts a label layer loads the lazy burn-in module before the layer exists, so whenever a label can be visible
+  // the module is ready and the synchronous captures can draw it (mount, `setScene`, every later remount alike).
+  // Label-free scenes never load it. A failed load is recorded by the loader and reported by the capture that needs it.
+  if (sceneLabelLayerWanted(canvas, snapshot)) await loadLabelBurnIn().catch(() => undefined);
   const cancelledController = (): WebGLRenderController => ({
       update() { /* cancelled mount */ },
       render() { /* cancelled mount */ },
@@ -229,8 +234,6 @@ export async function startProductionRender(
   diagnosticsState.renderer = renderer.diagnostics;
   const sceneWantsFrames = shouldContinuouslyRender(snapshot);
   const labelLayer = createSceneLabelLayer(canvas, snapshot);
-  // Captures can burn labels in (`screenshot({ includeLabels: true })`); warm that lazy module only for scenes that have labels.
-  if (labelLayer) prefetchLabelBurnIn();
   const rendererSelection = normalizeCreateAppRendererOptions(options.renderer);
   // PRD-01 §6.9 (Q-15-1): same resolver as createAuraApp; under A3D_QR_CORE it
   // is re-evaluated on every resize (devicePixelRatio can change) with a 1×1 minimum.

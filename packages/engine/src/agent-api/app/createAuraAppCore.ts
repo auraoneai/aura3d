@@ -3046,7 +3046,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
-        // Scenes with labels: the capture burn-in module (a failed load surfaces as LABEL_BURN_IN_NOT_READY on capture).
+        // Scenes with labels: the capture burn-in module (a failed load surfaces as LABEL_BURN_IN_UNAVAILABLE on capture).
         if (labelBurnInLoad) await labelBurnInLoad;
         // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
         await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();

@@ -1058,12 +1058,12 @@ export interface AuraScreenshotOptions {
    * drawn. A scene without labels returns the same image as without the option. Use
    * `labelBurnInInstructions()` to measure the exact boxes drawn.
    *
-   * The burn-in module is loaded lazily, only for scenes that have labels: a mount (or a `setScene` /
-   * scene update) whose scene contains label nodes starts loading it, and `app.ready()` waits for that load,
-   * so the synchronous `screenshot({ includeLabels: true })` works right after `await app.ready()`.
-   * `LABEL_BURN_IN_NOT_READY` is thrown only when labels first appear through a scene change and
-   * `screenshot()` runs before the module has arrived without awaiting `app.ready()` again;
-   * `screenshotAsync()` always waits.
+   * The burn-in module is loaded lazily, only for scenes that have labels, and always before any label can be
+   * visible: the frame loop loads it before it mounts a scene's label layer (on mount, `setScene` and scene
+   * updates alike). So the synchronous `screenshot({ includeLabels: true })` never waits for it, including
+   * immediately after a `setScene` that adds labels (labels not yet mounted are not visible, so that frame is
+   * the plain image). The only throw is `LABEL_BURN_IN_UNAVAILABLE`, when the module's chunk failed to load
+   * (network/CSP; retried, `cause` set); `screenshotAsync()` waits for the retry.
    */
   readonly includeLabels?: boolean;
 }
@@ -1079,7 +1079,7 @@ export interface AuraFrameCaptureOptions {
    * with source-over after converting the radiance to display colour; with `tonemapped: true` the capture
    * also returns `display`, already composited. Placement matches `screenshot({ includeLabels: true })`.
    * Labels load with the scene (see {@link AuraScreenshotOptions.includeLabels}); throws
-   * `LABEL_BURN_IN_NOT_READY` only in the same scene-change race as the synchronous screenshot.
+   * `LABEL_BURN_IN_UNAVAILABLE` only when the burn-in chunk failed to load, as the synchronous screenshot does.
    */
   readonly includeLabels?: boolean;
   /**

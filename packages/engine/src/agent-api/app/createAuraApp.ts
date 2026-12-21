@@ -793,7 +793,9 @@ function createDeferredFullAuraApp(
     advance(dt = 1 / 60) { if (realApp) realApp.advance(dt); else if (disposed) throw new Error("Aura3D app is disposed."); else runPendingStep(dt); },
     step(dt = 1 / 60) { if (realApp) realApp.step(dt); else if (disposed) throw new Error("Aura3D app is disposed."); else runPendingStep(dt); },
     stepAsync: async (dt = 1 / 60): Promise<void> => (await requireMounted()).stepAsync(dt),
-    ready: async (): Promise<void> => { await bootPromise; },
+    // After boot, defer to the mounted app so `ready()` also covers later mounts (`setScene`, scene updates): the
+    // boot promise alone settles once, at the first mount.
+    ready: async (): Promise<void> => { const mounted = await bootPromise; if (mounted && !disposed) await mounted.ready(); },
     async readiness(opts?: AuraReadinessOptions): Promise<AuraReadyOutcome> {
       const mounted = realApp ?? (await bootPromise);
       if (disposed) return { state: "disposed", revision: 1 } as unknown as AuraReadyOutcome;

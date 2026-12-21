@@ -100,6 +100,11 @@ export function sceneHasLabels(snapshot: AuraSceneSnapshot): boolean {
     (node.kind === "primitive" && typeof node.text3D?.sdfAccessibleLabel === "string"));
 }
 
+/** True when {@link createSceneLabelLayer} would mount a layer for this canvas and scene (DOM canvas with labels). */
+export function sceneLabelLayerWanted(canvas: HTMLCanvasElement | OffscreenCanvas | undefined, snapshot: AuraSceneSnapshot): boolean {
+  return Boolean(canvas) && typeof document !== "undefined" && isHtmlCanvas(canvas!) && sceneHasLabels(snapshot);
+}
+
 /**
  * Mount the world-label layer for a canvas, if the scene has any label nodes.
  *
