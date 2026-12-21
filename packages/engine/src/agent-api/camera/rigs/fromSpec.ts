@@ -189,7 +189,23 @@ export class LegacySpecRig implements AuraCameraRig {
    * position/target spec is a fixed pose and may idle out once settled.
    */
   get continuous(): boolean {
-    return Boolean(this.spec.targetNode) || this.spec.mode === "follow" || (this.spec.mode === "orbit" && Boolean(this.spec.autoRotate));
+    // A pinned `captureTime` freezes the orbit angle, so that orbit is a fixed pose (compiler/frameLoop agree).
+    return Boolean(this.spec.targetNode) || this.spec.mode === "follow" ||
+      (this.spec.mode === "orbit" && Boolean(this.spec.autoRotate) && this.spec.captureTime === undefined);
+  }
+
+  /**
+   * The spec resolves to one pose for every frame: no tracked subject, and no clock-driven eye (a dolly always moves;
+   * an orbit with `autoRotate` or a path/flythrough moves unless `captureTime` pins it).
+   */
+  get fixed(): boolean {
+    const spec = this.spec;
+    if (spec.targetNode || spec.mode === "follow" || spec.mode === "dolly") return false;
+    if (spec.captureTime === undefined) {
+      if (spec.mode === "orbit" && spec.autoRotate) return false;
+      if (spec.mode === "path" || spec.mode === "flythrough") return false;
+    }
+    return true;
   }
 
   private depsFor(ctx: AuraCameraRigContext): LegacySpecRigDeps {

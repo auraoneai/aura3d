@@ -42,6 +42,12 @@ export interface AuraCameraRig {
    * spec shots without a target) omit this and may idle out once settled.
    */
   readonly continuous?: boolean;
+  /**
+   * `true` when `update()` returns the same pose on every frame (no clock, subject, pointer or smoothing input): the
+   * controller can then tell after the first presented frame that nothing will move, so an idle scene stops at one
+   * frame. Omitted means unknown (the controller waits for a second frame to measure motion).
+   */
+  readonly fixed?: boolean;
   update(ctx: AuraCameraRigContext): AuraCameraPose;
   reset?(pose?: AuraCameraPose): void;
 }
