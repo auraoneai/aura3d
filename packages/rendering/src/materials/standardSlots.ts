@@ -71,13 +71,19 @@ ${uvTransformGlsl("a3dStdDisplacementUv", STANDARD_DISPLACEMENT_TEXTURE_PARAM)}
 `
 };
 
-/** `transformed`, `objectNormal`, `a3dLocal`, `a3dWorld` and `instanceMatrix` are the generator's vertex locals. */
+/**
+ * `transformed`, `objectNormal`, `a3dLocal`, `a3dWorld` and `instanceMatrix` are the generator's vertex locals.
+ * The body reads the UV stream the slot's value declared (`A3D_NEED_UV0` / `A3D_NEED_UV1`); a program that declares
+ * neither (no UV set selected, e.g. a depth/velocity record without texture coordinates) has nothing to sample and
+ * keeps the undisplaced position instead of reading an undeclared attribute.
+ */
 const DISPLACEMENT_CALL: ShaderChunk = {
   name: "a3d_std_displacement_call",
   owner: OWNER,
   stage: "vertex",
   requires: [DISPLACEMENT_PARS.name],
-  glsl: /* glsl */ `{
+  glsl: /* glsl */ `#if defined(A3D_STD_DISPLACEMENT_MAP_UV1) || defined(A3D_NEED_UV0)
+{
 #ifdef A3D_STD_DISPLACEMENT_MAP_UV1
   vec2 a3dStdDisplacementCoord = a3dStdDisplacementUv(a_uv1);
 #else
@@ -89,7 +95,8 @@ const DISPLACEMENT_CALL: ShaderChunk = {
     a3dLocal = u_geometryMatrix * vec4(transformed, 1.0);
     a3dWorld = u_modelMatrix * instanceMatrix * a3dLocal;
   }
-}`
+}
+#endif`
 };
 
 const ALPHA_MAP_PARS: ShaderChunk = {
