@@ -1287,7 +1287,9 @@ export const POST_EFFECT_DEPRECATED_FIELDS: Readonly<Record<string, readonly str
  * instead of passing through the common allowlist as a silent no-op.
  */
 export const POST_EFFECT_INERT_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  bloom: ["animation", "postIntensity", "position", "pivot", "rotation", "scale", "lookAt", "rotationOrder", "quaternion"]
+  // `userData` joined POST_EFFECT_COMMON_FIELDS in 6.4.1 for effects that carry it; `effects.bloom`
+  // does not copy it onto the node, so an authored bloom `userData` is rejected instead of dropped.
+  bloom: ["animation", "postIntensity", "position", "pivot", "rotation", "scale", "lookAt", "rotationOrder", "quaternion", "userData"]
 };
 
 export interface PostFieldDiagnostic {

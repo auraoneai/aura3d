@@ -54,8 +54,18 @@ describe("C-36 compiler", () => {
     expect(typeof scene.dispose).toBe("function");
   });
 
+  // The map shrinks by design: lanes delete their entries as they wire the
+  // field (0c51a09c6a removed material.unlit, model.lod and model.collider).
+  // Pin the still-unconsumed seed rows and the row shape, not a count floor.
   it("DIAGNOSTIC_ONLY_FIELDS is seeded with known-unconsumed fields", () => {
-    expect(Object.keys(DIAGNOSTIC_ONLY_FIELDS).length).toBeGreaterThanOrEqual(15);
+    expect(Object.keys(DIAGNOSTIC_ONLY_FIELDS)).toEqual(expect.arrayContaining([
+      "transform.rotationOrder", "light.power", "material.doubleSided", "model.variant", "animation.layer"
+    ]));
+    for (const [field, row] of Object.entries(DIAGNOSTIC_ONLY_FIELDS)) {
+      expect(field).toMatch(/^[a-z]+\.[A-Za-z]+$/);
+      expect(row.reason.length).toBeGreaterThan(0);
+      expect(Number.isInteger(row.ownerPrd)).toBe(true);
+    }
   });
 
   it("flag off: contract stub returns source:null and no real compiled", async () => {
