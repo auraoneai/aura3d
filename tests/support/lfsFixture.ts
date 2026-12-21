@@ -14,7 +14,7 @@
 import { closeSync, openSync, readSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, it } from "vitest";
+import { describe, it, type TestFunction } from "vitest";
 
 const LFS_POINTER_HEADER = "version https://git-lfs.github.com/spec/v1";
 const repoRoot = resolve(fileURLToPath(new URL(".", import.meta.url)), "../..");
@@ -51,7 +51,7 @@ export function lfsSkipReason(...paths: FixturePath[]): string | undefined {
 /** `it`, skipped (with the reason in the title) when any of `paths` is an LFS pointer. */
 export function itNeedsLfs(...paths: FixturePath[]) {
   const reason = lfsSkipReason(...paths);
-  return (name: string, fn: Parameters<typeof it>[1], timeout?: number): void => {
+  return (name: string, fn: TestFunction, timeout?: number): void => {
     if (reason) it.skip(`${name} [${reason}]`, fn, timeout);
     else it(name, fn, timeout);
   };

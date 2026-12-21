@@ -11406,7 +11406,7 @@ export class WebGPUDevice implements RenderDevice {
             entries: portableResources?.entries ?? [
               { binding: 0, resource: uniformResource(uniformBuffer!) },
               ...generatedTextures.flatMap(resource => [
-                ...("samplerBinding" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
+                ...("samplerBinding" in resource && "sampler" in resource ? [{ binding: resource.samplerBinding, resource: resource.sampler }] : []),
                 { binding: resource.textureBinding, resource: resource.view }
               ]),
               ...generatedUnlitTextures.flatMap(resource => [
