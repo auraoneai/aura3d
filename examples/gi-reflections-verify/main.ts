@@ -62,6 +62,10 @@ const CASES: readonly VerifyCase[] = [
       .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
       .add(lighting.bakeLightMap({ targets: ["floor", "back-wall", "ceiling"], resolution: 128, samples: 64, budgetMs: 8 })),
     note: "Cornell box + lighting.bakeLightMap on floor, back wall and ceiling (baked indirect, dynamic direct)" },
+  { id: "radiance-cache-room", build: () => room()
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lighting.radianceCache({ bounds: { min: [-2.2, -0.2, -2.2], max: [2.2, 3.2, 2.2] }, resolution: 32, bounces: 2, budgetMs: 3 })),
+    note: "Cornell box + lighting.radianceCache (32³ world-space cache, 2 bounces)" },
   { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 

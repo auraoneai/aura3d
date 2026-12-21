@@ -6,3 +6,4 @@ export * from "./VoxelIndirectLighting.js";
 export * from "./AdvancedLightingBindings.js";
 export * from "./SceneRayTracer.js";
 export * from "./DdgiProbeField.js";
+export * from "./SceneRadianceCache.js";

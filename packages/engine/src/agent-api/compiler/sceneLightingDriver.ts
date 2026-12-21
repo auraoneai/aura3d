@@ -1,7 +1,8 @@
 /**
- * Per-frame driver for the ray-traced scene-lighting nodes: `effects.globalIllumination({ model: "ddgi" | "auto" })`
- * and `lighting.bakeLightMap(...)`. Lightmapped draws get an `add-indirect` baked lightmap (geometry rebuilt with a
- * generated UV1 atlas) and take precedence over DDGI on that draw; every other eligible draw samples the probes.
+ * Per-frame driver for the ray-traced scene-lighting nodes: `effects.globalIllumination({ model: "ddgi" | "auto" })`,
+ * `lighting.bakeLightMap(...)` and `lighting.radianceCache(...)`. Lightmapped draws get an `add-indirect` baked
+ * lightmap (geometry rebuilt with a generated UV1 atlas); other eligible draws sample the DDGI probes, or else the
+ * radiance cache (voxel source).
  *
  * Loaded lazily by the production renderer only when the scene authors one of these nodes. It wraps the frame's
  * render source with the renderer's advanced-lighting carrier: before batching it flattens the opaque items into a
@@ -12,7 +13,7 @@
  */
 import { prd02ItemIrradianceBindings, type CollectedLight, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import {
-  DDGIProbeField, SceneRayTracer, stampAdvancedLightingBinding, traceLightsFromCollected, traceMeshesFromRenderItems,
+  DDGIProbeField, SceneRadianceCache, SceneRayTracer, stampAdvancedLightingBinding, traceLightsFromCollected, traceMeshesFromRenderItems,
   ADVANCED_LIGHTING_BINDING, type AdvancedLightingFrame, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneNode } from "../nodes/types.js";
@@ -44,6 +45,13 @@ export interface SceneLightingLightmapReport {
 
 export interface SceneLightingReport {
   readonly lightmaps: readonly SceneLightingLightmapReport[];
+  readonly radianceCache: null | {
+    readonly resolution: number;
+    readonly surfaceCells: number;
+    readonly completedPasses: number;
+    readonly lastUpdateMs: number;
+    readonly stampedDraws: number;
+  };
   readonly ddgi: null | {
     readonly probes: number;
     readonly convergedProbes: number;
@@ -70,6 +78,16 @@ interface LightmapNodeConfig {
   readonly targets?: readonly string[];
   readonly budgetMs?: number;
   readonly intensity?: number;
+}
+
+interface RadianceCacheNodeConfig {
+  readonly bounces?: 1 | 2 | 3;
+  readonly resolution?: 32 | 64;
+  readonly bounds?: { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] };
+  readonly dynamicUpdate?: boolean;
+  readonly energyConservation?: number;
+  readonly budgetMs?: number;
+  readonly gatherRays?: number;
 }
 
 interface GiNodeConfig {
@@ -135,7 +153,9 @@ interface LightmapState {
 export function createSceneLightingDriver(options: SceneLightingDriverOptions): SceneLightingDriver | null {
   const giNodes = sceneLightingNodes(options.nodes, "global-illumination");
   const bakeNodes = sceneLightingNodes(options.nodes, "lightmap-bake");
-  if (giNodes.length === 0 && bakeNodes.length === 0) return null;
+  const cacheNodes = sceneLightingNodes(options.nodes, "radiance-cache");
+  if (giNodes.length === 0 && bakeNodes.length === 0 && cacheNodes.length === 0) return null;
+  if (cacheNodes.length > 1) options.warn(`RADIANCE_CACHE_DUPLICATE: ${cacheNodes.length} lighting.radianceCache nodes; the first one drives the cache.`);
   if (giNodes.length > 1) options.warn(`GI_DUPLICATE: ${giNodes.length} effects.globalIllumination nodes; the first one drives the probe field.`);
   if (bakeNodes.length > 1) options.warn(`LIGHTMAP_DUPLICATE: ${bakeNodes.length} lighting.bakeLightMap nodes; the first one configures baking.`);
   const low = options.tier === "low";
@@ -148,6 +168,23 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   const field = config ? new DDGIProbeField({ ...config.probeGrid, raysPerProbe: rays, ...(config.intensity !== undefined ? { intensity: config.intensity } : {}) }) : null;
   // Probe updates are CPU ray tracing; the budget is per-frame wall time. Low tier halves it (slower convergence).
   const budgetMs = Math.max(0.05, (config?.maxUpdateMs ?? 0.4) * (low ? 0.5 : 1));
+
+  // --- Radiance cache -----------------------------------------------------------------------------------------
+  const cacheConfig = cacheNodes.length
+    ? ((cacheNodes[0] as { readonly userData?: { readonly auraRadianceCache?: RadianceCacheNodeConfig } }).userData?.auraRadianceCache ?? {}) as RadianceCacheNodeConfig
+    : undefined;
+  const cache = cacheConfig ? new SceneRadianceCache({
+    bounds: cacheConfig.bounds ?? { min: [-16, -4, -16], max: [16, 28, 16] },
+    resolution: low ? 16 : (cacheConfig.resolution ?? 32),
+    bounces: cacheConfig.bounces ?? 2,
+    energyConservation: cacheConfig.energyConservation ?? 0.85,
+    gatherRays: cacheConfig.gatherRays ?? (low ? 4 : 8)
+  }) : null;
+  const cacheBudgetMs = Math.max(0.05, (cacheConfig?.budgetMs ?? 2) * (low ? 0.5 : 1));
+  const cacheDynamic = cacheConfig?.dynamicUpdate !== false;
+  let cacheBuilt = false;
+  let cacheUpdateMs = 0;
+  let cacheStamped = 0;
 
   // --- Lightmaps ----------------------------------------------------------------------------------------------
   const bake = bakeNodes.length
@@ -268,6 +305,13 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         // While warming, update every probe so the first frames already carry indirect light.
         field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
       }
+      if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
+        if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(traceMeshesFromRenderItems(traceable)); cacheBuilt = true; }
+        else if (cacheDynamic && lightsChanged) cache.invalidate();
+        const cacheStarted = performance.now();
+        cache.update(tracer, traced, cacheBudgetMs);
+        cacheUpdateMs = performance.now() - cacheStarted;
+      }
       if (warmFrames > 0) warmFrames -= 1;
       // A moved occluder or light restarts every bake (a mesh's own move re-atlases just that mesh).
       updateLightmaps(items, traced, (sceneChanged || lightsChanged) && lightmaps.size > 0);
@@ -283,7 +327,18 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         current: () => field.renderData()
       };
     }
-    stamped = 0; unlit = 0;
+    let cacheSource: AdvancedLightingSource | undefined;
+    if (cache) {
+      const data = cache.volume.renderData();
+      const revision = cache.volume.revision;
+      const diagonal = Math.hypot(...[0, 1, 2].map((a) => data.bounds.max[a]! - data.bounds.min[a]!));
+      cacheSource = {
+        kind: "voxel", data, intensity: 1, maxDistance: diagonal,
+        assertCurrent: () => { if (disposed || cache.volume.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: radiance cache changed while rendering"); },
+        current: () => cache.volume.renderData()
+      };
+    }
+    stamped = 0; unlit = 0; cacheStamped = 0;
     const own = (item: RenderItem): RenderItem => {
       const packet = (item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING];
       if (packet) ownPackets.add(packet as object);
@@ -293,7 +348,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       if ((item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING]) return item;
       if (!isTraceable(item)) return item;
       if (!item.geometry.vertexBuffer.format.hasAttribute("normal") || !options.eligible(item)) {
-        if (field) unlit += 1;
+        if (field || cache) unlit += 1;
         return item;
       }
       const name = advancedLightingOrigin(item)?.name;
@@ -306,9 +361,13 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
           assertCurrent: () => { if (disposed || data.texture.disposed) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: lightmap replaced while rendering"); }
         }));
       }
-      if (!ddgiSource) return item;
-      stamped += 1;
-      return own(stampAdvancedLightingBinding(item, frame, ddgiSource));
+      if (ddgiSource) {
+        stamped += 1;
+        return own(stampAdvancedLightingBinding(item, frame, ddgiSource));
+      }
+      if (!cacheSource) return item;
+      cacheStamped += 1;
+      return own(stampAdvancedLightingBinding(item, frame, cacheSource));
     });
   };
 
@@ -350,6 +409,13 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
           resolution: state.resolution,
           ...(state.error ? { error: state.error } : {})
         })),
+        radianceCache: cache ? {
+          resolution: cache.resolution,
+          surfaceCells: cache.surfaceCells,
+          completedPasses: cache.completedPasses,
+          lastUpdateMs: cacheUpdateMs,
+          stampedDraws: cacheStamped
+        } : null,
         ddgi: field ? {
           probes: field.volume.totalProbes,
           convergedProbes: field.convergedProbes,
@@ -366,6 +432,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       if (disposed) return;
       disposed = true;
       field?.dispose();
+      cache?.dispose();
       for (const state of lightmaps.values()) state.map?.texture.dispose();
       lightmaps.clear();
     }

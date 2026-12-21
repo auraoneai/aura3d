@@ -110,6 +110,10 @@ export interface AuraVoxelReflectionsOptions extends VoxelReflectionsOptions {
 
 export interface AuraRadianceCacheOptions extends RadianceCacheOptions {
   readonly name?: string;
+  /** Cache update time per frame in milliseconds (default 2; halved on the low quality tier). */
+  readonly budgetMs?: number;
+  /** Indirect gather rays per surface cell update in [1, 64] (default 8; 4 on low). */
+  readonly gatherRays?: number;
 }
 
 export interface AuraBakeLightMapOptions extends LightMapBakerOptions {
@@ -466,20 +470,43 @@ export class AuraRadianceCacheBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * One-line zero-bake online multi-bounce diffuse GI radiance cache builder
- * reacting instantaneously to moving lights and dynamic geometry.
+ * World-space radiance cache: real-time multi-bounce diffuse GI with no bake, on WebGL2 and WebGPU.
+ *
+ * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a `resolution`³ grid (16 on the low
+ * tier) and keeps each surface cell's outgoing radiance up to date by ray tracing within `budgetMs` per frame:
+ * shadowed direct light from the scene's lights plus `gatherRays` cosine rays whose hits read the cache itself, so
+ * each full pass adds a bounce up to `bounces` (each scaled by `energyConservation`). Moving geometry or lights
+ * rebuild or restart the cache (`dynamicUpdate: false` keeps the first result). Every lit physical draw inside the
+ * bounds samples the cache as indirect diffuse light through hemisphere cones with surface visibility (no leaks
+ * through walls). A scene that also has `effects.globalIllumination` DDGI or baked lightmaps keeps those on their
+ * draws; the cache serves the rest.
+ *
+ * @example
+ * import { lighting, scene } from "@aura3d/engine";
+ *
+ * const hall = scene().add(lighting.radianceCache({ bounds: { min: [-10, 0, -10], max: [10, 6, 10] }, bounces: 2 }));
  */
 export function lightingRadianceCache(
   options: AuraRadianceCacheOptions = {}
 ): AuraRadianceCacheBuilder {
   const norm = normalizeRadianceCacheOptions(options);
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("lighting.radianceCache budgetMs must be finite and positive.");
+  }
+  if (options.gatherRays !== undefined && (!Number.isInteger(options.gatherRays) || options.gatherRays < 1 || options.gatherRays > 64)) {
+    throw new RangeError("lighting.radianceCache gatherRays must be an integer in [1, 64].");
+  }
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "radiance-cache",
     name: options.name ?? `radiance cache (${norm.resolution}³, ${norm.bounces} bounces)`,
     intensity: norm.energyConservation,
     userData: {
-      auraRadianceCache: norm
+      auraRadianceCache: {
+        ...norm,
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}),
+        ...(options.gatherRays !== undefined ? { gatherRays: options.gatherRays } : {})
+      }
     }
   } as unknown as AuraEffectNode;
 
