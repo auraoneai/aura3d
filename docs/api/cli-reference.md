@@ -31,10 +31,16 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d import-three`](#aura3d-import-three) | Bridge a three.js scene factory into a typed GLB asset, Aura3D scene source and a compatibility report. |  |
 | [`aura3d info`](#aura3d-info) | Installed Aura3D versions and the @aura3d/engine API surface (namespaces and members) read from the installed types; --name <export> for signatures. |  |
 | [`aura3d init`](#aura3d-init) | Write agent instruction files, Aura3D agent skills and llms.txt; never overwrites user-edited files. |  |
+| [`aura3d looks apply`](#aura3d-looks-apply) | Apply a look recipe to an animation-studio document (set post pass, template, lookRecipeId; undoable) or to aura.look.json |  |
+| [`aura3d looks find`](#aura3d-looks-find) | Find up to 3 look recipes for a brief (BM25 over title, signature, tags, mechanism and facets) with the matched terms |  |
+| [`aura3d looks show`](#aura3d-looks-show) | Print a full look recipe: signature, mechanism, motion risk, check, build, control, transfer, entry points and apply block |  |
+| [`aura3d looks validate`](#aura3d-looks-validate) | Validate look recipes (standalone and style-pack) against the schema and the engine's preset, stock, pass and template ids |  |
 | [`aura3d materials preview`](#aura3d-materials-preview) | Render a material preset, custom PBR JSON, or live route under the Three Lights Check (afternoon-sun, backlight, dusk) with luminance and clipping metrics. |  |
 | [`aura3d mcp`](#aura3d-mcp) | Start the @aura3d/mcp closed-loop stdio MCP server for coding agents. |  |
 | [`aura3d render`](#aura3d-render) | Build, serve and screenshot the app in headless Chrome; diagnostics JSON with errors, codes, luma/saturation and subject fill. |  |
 | [`aura3d render take`](#aura3d-render-take) | Render a deterministic offline camera take with linear-light shutter accumulation, optional procedural soundscape WAV, and FFmpeg MP4/ProRes encoding. |  |
+| [`aura3d skills bundle`](#aura3d-skills-bundle) | Copy the Aura3D agent skills into <dir>/skills and write a plugin.json marketplace manifest (version, license, per-file sha256, pinned @aura3d/mcp server, git SHA). |  |
+| [`aura3d skills details`](#aura3d-skills-details) | Print every bundled Aura3D agent skill with its tier, when-to-use, compatibility, related skills and files; exits 1 on invalid skill metadata. |  |
 | [`aura3d studio`](#aura3d-studio) | Launch or dry-run the Aura3D Viewport Studio bridge server, AST source provenance stamper, and ScenePatch TypeScript write-back tool. |  |
 | [`aura3d validate`](#aura3d-validate) | Static checks of scene source: colours, unknown options/members/exports, invented assets, framing, lighting. |  |
 | [`aura3d verify`](#aura3d-verify) | Typecheck, asset check, lint, build, serve, render in Chrome and inspect a project; emit one JSON report (--json). |  |
@@ -83,6 +89,7 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d animation validate-hero`](#aura3d-animation-validate-hero) | Validate a character GLB against the hero-character / template-hero bar (§6.9). |  |
 | [`aura3d animation verify`](#aura3d-animation-verify) | Removed with the legacy episode:verify script; exits 2 and names the replacement (aura3d animation scene validate, then aura3d animation scene qc). |  |
 | [`aura3d look capture`](#aura3d-look-capture) | Capture look-dev screenshots on a remote runner (default), or explicitly via local Playwright or the legacy gh-actions workflow |  |
+| [`aura3d look control`](#aura3d-look-control) | Capture the matched control take (look recipe's control.overrides applied, everything else locked) and write compare.json beside the take |  |
 | [`aura3d look judge`](#aura3d-look-judge) | Validate a LookJudgement, print scores, weakest category and next-change hint | yes for --judge prism: needs tools/quality-gate/src/judge-prism.ts from an Aura3D repository checkout |
 | [`aura3d look lint`](#aura3d-look-lint) | Static look-lint over src/** (AST) plus every C-39 registerDoctorRule rule |  |
 | [`aura3d look rubric`](#aura3d-look-rubric) | Print the agent look rubric and (with --genre) the genre recipe row |  |
@@ -215,6 +222,62 @@ aura3d init [--agent claude|cursor|copilot|generic|all] [--skills core|all|none]
 
 Flags: `--agent`, `--skills`, `--template`.
 
+<a id="aura3d-looks-apply"></a>
+
+### `aura3d looks apply`
+
+Apply a look recipe to an animation-studio document (set post pass, template, lookRecipeId; undoable) or to aura.look.json
+
+```text
+aura3d looks apply <id> [--doc <episode.json>] [--json]
+  --doc   EpisodeDocument to edit (default: dist/scene/working.document.json when present, else aura.look.json in this directory)
+  --json  machine-readable result
+```
+
+Flags: `--doc`, `--json`.
+
+<a id="aura3d-looks-find"></a>
+
+### `aura3d looks find`
+
+Find up to 3 look recipes for a brief (BM25 over title, signature, tags, mechanism and facets) with the matched terms
+
+```text
+aura3d looks find "<brief>" [--family <family>] [--light <light>] [--camera <camera>] [--simple] [--limit 3] [--json]
+  --family  one of optics, cinematography, graphic, painterly, material, nature, architecture, science, sculpture, print, textile, surreal
+  --light   one of day, golden, overcast, night, studio, practical, underwater, space
+  --camera  one of locked, push-in, pull-back, track, follow, orbit, overhead, tilt, crane
+  --simple  prefer recipes that apply the fewest mechanisms
+  --limit   number of results (1..20, default 3)
+  --json    machine-readable results with scores and matched terms
+```
+
+Flags: `--camera`, `--family`, `--json`, `--light`, `--limit`, `--simple`.
+
+<a id="aura3d-looks-show"></a>
+
+### `aura3d looks show`
+
+Print a full look recipe: signature, mechanism, motion risk, check, build, control, transfer, entry points and apply block
+
+```text
+aura3d looks show <id> [--json]
+```
+
+Flags: `--json`.
+
+<a id="aura3d-looks-validate"></a>
+
+### `aura3d looks validate`
+
+Validate look recipes (standalone and style-pack) against the schema and the engine's preset, stock, pass and template ids
+
+```text
+aura3d looks validate [<id> | --all] [--json]
+```
+
+Flags: `--all`, `--json`.
+
 <a id="aura3d-materials-preview"></a>
 
 ### `aura3d materials preview`
@@ -278,6 +341,30 @@ aura3d render take <route-or-scene> --take <name> --mp4 <out.mp4> --fps 60 --res
 ```
 
 Flags: `--audio`, `--codec`, `--dry-run`, `--duration`, `--fps`, `--hush`, `--json`, `--mp4`, `--path-trace`, `--res`, `--shutter-angle`, `--shutter-samples`, `--take`.
+
+<a id="aura3d-skills-bundle"></a>
+
+### `aura3d skills bundle`
+
+Copy the Aura3D agent skills into <dir>/skills and write a plugin.json marketplace manifest (version, license, per-file sha256, pinned @aura3d/mcp server, git SHA).
+
+```text
+aura3d skills bundle --out <dir> [--pin <sha|HEAD>] [--skills-dir <dir>] [--json]
+```
+
+Flags: `--json`, `--out`, `--pin`, `--skills-dir`.
+
+<a id="aura3d-skills-details"></a>
+
+### `aura3d skills details`
+
+Print every bundled Aura3D agent skill with its tier, when-to-use, compatibility, related skills and files; exits 1 on invalid skill metadata.
+
+```text
+aura3d skills details [--skills-dir <dir>] [--json]
+```
+
+Flags: `--json`, `--skills-dir`.
 
 <a id="aura3d-studio"></a>
 
@@ -983,6 +1070,20 @@ aura3d look capture [--route /] [--shots opening,mid,action] [--viewports deskto
 ```
 
 Flags: `--from`, `--json`, `--out`, `--remote-cmd`, `--route`, `--runner`, `--shots`, `--viewports`.
+
+<a id="aura3d-look-control"></a>
+
+### `aura3d look control`
+
+Capture the matched control take (look recipe's control.overrides applied, everything else locked) and write compare.json beside the take
+
+```text
+aura3d look control --recipe <id> [--take dist/lookdev/<n>] [--route /] [--shots ...] [--viewports ...] [--runner remote|local|gh-actions] [--remote-cmd <cmd>] [--from <reports-dir>] [--json]
+  --take  the look-dev round to match (default: the newest dist/lookdev/<n>); captures go to <take>/control/
+  animation-studio episodes: pnpm scene render --control
+```
+
+Flags: `--from`, `--json`, `--recipe`, `--remote-cmd`, `--route`, `--runner`, `--shots`, `--take`, `--viewports`.
 
 <a id="aura3d-look-judge"></a>
 

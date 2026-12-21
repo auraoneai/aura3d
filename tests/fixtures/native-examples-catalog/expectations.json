@@ -1508,7 +1508,7 @@
         },
         {
           "path": "packages/engine/src/production-runtime/TypedGLBActor.ts",
-          "sha256": "39edef292bbfef4b6804aee07e0a79cc7c655ca8db031bf6bc3aae2b7d2194f4"
+          "sha256": "a8afe9059f26c0f4756e9325e925522d45e089c33f62950db232f50cff907999"
         },
         {
           "path": "packages/engine/src/production-runtime/actor/extensions.ts",
