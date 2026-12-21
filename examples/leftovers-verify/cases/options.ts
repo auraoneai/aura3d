@@ -7,7 +7,7 @@ import type { LeftoverCase, LeftoverCaseTable } from "./types";
 function gradeStage(grade: Parameters<typeof effects.colorGrade>[0] | null): ReturnType<typeof scene> {
   let world = scene().background("#202020")
     .camera(camera.perspective({ position: [0, 1.4, 7], target: [0, 1, 0], fov: 45 }))
-    .add(lights.directional({ direction: [-0.3, -1, -0.5], intensity: 2.2 }))
+    .add(lights.directional({ position: [3, 10, 5], target: [0, 0, 0], intensity: 2.2 }))
     .add(lights.ambient({ intensity: 0.5 }))
     .add(primitives.plane({ name: "floor", size: [20, 20], material: material.pbr({ color: "#505050", roughness: 0.9 }) }));
   const greys = ["#141414", "#404040", "#909090", "#e8e8e8"];

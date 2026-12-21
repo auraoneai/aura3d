@@ -248,7 +248,7 @@ describe("the renderer binds gpuStreams instead of uploading", () => {
       device.beginFrame(64, 64);
       new ForwardPass({ items: [item, { geometry, material, label: "plain" }] }).execute({ device, width: 64, height: 64 });
       device.endFrame();
-      expect(device.drawCalls).toBe(2);
+      expect((device as unknown as { drawCalls: number }).drawCalls).toBe(2);
       const order = shared.events.map((e) => e.kind === "compute" ? `compute:${e.label}` : e.kind === "setVertexBuffer" ? `vb:${e.label}` : e.kind);
       const pack = order.indexOf("compute:aura3d-avbd-display-pack");
       const firstSubmit = order.indexOf("submit");
@@ -326,7 +326,7 @@ describe("drivers publish GPU streams and prove zero lag", () => {
   it("physics.mpm and physics.deformable on WebGPU publish GPU streams; on WebGL2 they clear them and stream CPU data", () => {
     const { native } = sharedNativeDevice();
     for (const builder of [physics.mpm({ particles: 64, cpuParticleCap: 64 }), physics.deformable(null, { mode: "softbody" })]) {
-      if ("emitBlock" in builder) (builder as { emitBlock(c: number[], n: number[]): number }).emitBlock([0, 1, 0], [4, 4, 4]);
+      if ("emitBlock" in builder) (builder as unknown as { emitBlock(c: number[], n: number[]): number }).emitBlock([0, 1, 0], [4, 4, 4]);
       const h = fakeHandle();
       driverFrame(builder as never, h.handle, new Map(), "webgpu", native);
       const streams = handleGpuStreams(h.handle);

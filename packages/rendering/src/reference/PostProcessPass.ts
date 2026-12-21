@@ -62,11 +62,15 @@ export interface ToneMappingOptions {
   readonly operator?: ToneMappingOperator;
   readonly inputColorSpace?: PostProcessColorSpace;
   readonly outputColorSpace?: PostProcessColorSpace;
-  /**
-   * Legacy-chain S10 linear grade (`resolveHdrGradeUniforms`), applied to the decoded linear colour before the operator
-   * exactly as the v2 chain's S10 stage runs before tone mapping. Renderers move a `color-grade` pass's `linearGrade`
-   * here when the chain tone-maps.
-   */
+}
+
+/**
+ * Legacy-chain extras the CPU tone kernels read (`toneMapPixels`, `toneMapFloatPixels`, `ToneMappingPass`): the S10
+ * linear grade (`resolveHdrGradeUniforms`), applied to the decoded linear colour before the operator exactly as the v2
+ * chain's S10 stage runs before tone mapping. Renderers move a `color-grade` pass's `linearGrade` here when the chain
+ * tone-maps.
+ */
+export interface LinearGradeToneOptions {
   readonly linearGrade?: HdrGradeUniforms;
 }
 
@@ -86,12 +90,19 @@ export interface ColorGradeOptions {
   readonly vibrance?: number;
   readonly vignette?: number;
   readonly sharpening?: number;
+}
+
+/**
+ * The legacy post chains' `color-grade` pass extras (engine `legacyChainGradeFields`), read by `colorGradePixels`,
+ * `fusedLdrPostprocessPixels` and the WebGL2 / WebGPU legacy presents.
+ */
+export interface LegacyChainGradeExtras {
   /**
-   * Legacy-chain S10 linear grade (temperature/tint white balance, lift/gamma/gain, shadows/midtones/highlights). The
-   * colour-grade stage applies it first only when the chain has no tone-mapping pass (otherwise tone mapping does).
+   * S10 linear grade (temperature/tint white balance, lift/gamma/gain, shadows/midtones/highlights). The colour-grade
+   * stage applies it first only when the chain has no tone-mapping pass (otherwise tone mapping does).
    */
   readonly linearGrade?: HdrGradeUniforms;
-  /** Legacy-chain S10b display LUT, applied to the graded display colour (lattice sampling, trilinear). */
+  /** S10b display LUT, applied to the graded display colour (lattice sampling, trilinear). */
   readonly lut?: ColorGradeLut;
 }
 
@@ -489,7 +500,7 @@ export interface DepthVisualizationResult {
   readonly stats: DepthTextureStats;
 }
 
-export interface ToneMappingPassOptions extends ToneMappingOptions {
+export interface ToneMappingPassOptions extends ToneMappingOptions, LinearGradeToneOptions {
   readonly name?: string;
   readonly source: RenderTarget;
   readonly target?: RenderTarget;
@@ -702,7 +713,7 @@ export function toneMapPixels(
   pixels: Uint8Array,
   width: number,
   height: number,
-  options: ToneMappingOptions = {}
+  options: ToneMappingOptions & LinearGradeToneOptions = {}
 ): ToneMappingResult {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new Error("Tone mapping dimensions must be positive integers.");
@@ -751,7 +762,7 @@ export function toneMapFloatPixels(
   pixels: Float32Array,
   width: number,
   height: number,
-  options: ToneMappingOptions = {}
+  options: ToneMappingOptions & LinearGradeToneOptions = {}
 ): HdrToneMappingResult {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new Error("HDR tone mapping dimensions must be positive integers.");
@@ -804,7 +815,7 @@ export function colorGradePixels(
   pixels: Uint8Array,
   width: number,
   height: number,
-  options: ColorGradeOptions = {}
+  options: ColorGradeOptions & LegacyChainGradeExtras = {}
 ): ColorGradeResult {
   validatePixelBuffer(pixels, width, height, "Color grading");
   const settings = {
@@ -2116,8 +2127,8 @@ export function fusedLdrPostprocessPixels(
 
   // Legacy-chain grade extras: the S10 linear grade is cross-channel (tonal ranges weight by luma), so a frame that
   // carries one tone-maps per pixel instead of through the per-channel lookup; the display LUT follows the grade.
-  const gradeOptions = colorGrade?.options as ColorGradeOptions | undefined;
-  const linearGrade = gradeOptions?.linearGrade ?? (toneMapping?.options as ToneMappingOptions | undefined)?.linearGrade;
+  const gradeOptions = colorGrade?.options as (ColorGradeOptions & LegacyChainGradeExtras) | undefined;
+  const linearGrade = gradeOptions?.linearGrade ?? (toneMapping?.options as LinearGradeToneOptions | undefined)?.linearGrade;
   if (linearGrade && toneMapping) {
     const tone = { ...(options.toneMappingDefaults ?? {}), ...(toneMapping.options as ToneMappingOptions) };
     current = toneMapPixels(current, width, height, { ...tone, linearGrade }).pixels;

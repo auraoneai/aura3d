@@ -495,11 +495,6 @@ export class WebGL2LegacyPostPipeline {
             bloomOptions.intensity * nativeBloomResponseGain(plan, bloomOptions)
           );
           this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
-    if (gradeLut) {
-      gl.activeTexture(gl.TEXTURE0 + 3);
-      gl.bindTexture(gl.TEXTURE_3D, null);
-      gl.activeTexture(gl.TEXTURE0);
-    }
           ldrSourceHandle = bloomResources.textures[1];
           // `temporarySourceIndex` names the ping-pong slot that HOLDS the
           // current source (every later pass writes the other slot). The
@@ -1099,6 +1094,12 @@ export class WebGL2LegacyPostPipeline {
       if ((loc = this.uniformLocation(program, "u_vignetteColor")) !== null) gl.uniform3f(loc, toneVignette.color[0], toneVignette.color[1], toneVignette.color[2]);
     }
     this.host.gl.drawArrays(this.host.gl.TRIANGLES, 0, 3);
+    if (gradeLut) {
+      // Leave unit 3 clean for later passes that declare only 2-D samplers there.
+      gl.activeTexture(gl.TEXTURE0 + 3);
+      gl.bindTexture(gl.TEXTURE_3D, null);
+      gl.activeTexture(gl.TEXTURE0);
+    }
   }
 
   executeNativeBloomPasses(

@@ -7868,7 +7868,8 @@ function gpuInstanceBinding(
   colors: RenderBuffer | undefined,
   device: RenderDevice,
   generated: boolean
-): { readonly count: number; readonly attributes: readonly InstanceVertexAttribute[] } {
+): { readonly count: number; readonly attributes: readonly InstanceVertexAttribute[]; readonly buffers?: undefined } {
+  // `buffers` stays empty: the streams are producer-owned and borrowed, never disposed by the draw.
   const count = validateInstanceTransformSource(item).length / 16;
   if (matrices.byteLength < count * 64) throw new RenderDeviceError("GPU instance matrix stream is shorter than the instance count", "GPU_STREAM_TOO_SHORT", { label: item.label });
   if (colors && colors.byteLength < count * 16) throw new RenderDeviceError("GPU instance colour stream is shorter than the instance count", "GPU_STREAM_TOO_SHORT", { label: item.label });
