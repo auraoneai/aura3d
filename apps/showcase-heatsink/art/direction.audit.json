@@ -25,37 +25,37 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 1.35
+        "intensity": 2.15
       },
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 0.2
+        "intensity": 0.68
       },
       {
         "type": "spot",
         "shadow": false,
-        "intensity": 26
+        "intensity": 36
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 24
+        "intensity": 32
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 24
+        "intensity": 32
       },
       {
         "type": "rect",
         "shadow": false,
-        "intensity": 6
+        "intensity": 11
       },
       {
         "type": "rect",
         "shadow": false,
-        "intensity": 6
+        "intensity": 11
       }
     ],
     "hasAmbient": false,
@@ -292,6 +292,18 @@
         "practical": false
       },
       {
+        "node": "td-carbon-hex-apron",
+        "practical": false
+      },
+      {
+        "node": "td-apex-wear-curbs",
+        "practical": false
+      },
+      {
+        "node": "td-thermal-crust-strips",
+        "practical": false
+      },
+      {
         "node": "drone-contact-shadows",
         "practical": false
       },
@@ -501,6 +513,10 @@
       },
       {
         "node": "drone-thruster-jet-r volume",
+        "practical": false
+      },
+      {
+        "node": "td-tire-trails",
         "practical": false
       }
     ],
