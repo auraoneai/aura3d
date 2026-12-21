@@ -205,11 +205,15 @@ export const particlesContributor: FrameContributor = {
 
 /**
  * `prd07.particles.compute`: depth-colliding compute batches (effects.gpuParticles with depthCollision) advance after
- * the opaque pass and the scene-depth copy of this frame, so the simulation collides against the depth the particles
- * are drawn over (no frame of lag). The pass reads `aura.scene.depth.copy`, which orders it after `SceneDepthCopyPass`,
- * and runs before the transparent pass that draws the particles. It emits nothing when no batch collides with depth
- * or the frame publishes no depth copy (the batches then advance in the particle pass's transparent collection
- * against the ground plane, with GPU_PARTICLES_DEPTH_UNAVAILABLE).
+ * the opaque pass, so the simulation collides against the depth of the frame the particles are drawn over (no frame of
+ * lag), and before the transparent pass that draws them. When the frame publishes `aura.scene.depth.copy` the pass
+ * reads it (ordered after `SceneDepthCopyPass`). When it publishes none (the frame renders into a target without a
+ * sampleable depth attachment, e.g. an explicit `renderTarget` without depth), the pass first draws the particle
+ * depth prepass (`ParticleDepthPrepass`: the frame's opaque items, depth only, into an internal single-sample depth
+ * texture) and binds that instead. The pass is emitted only while a depth-colliding batch is alive. The one route that
+ * takes no after-opaque contributor pass, direct transmission (core output off, transmission capture, no owned
+ * target), advances the batches in the particle pass's transparent collection instead, before any draw of the frame,
+ * against the same prepass.
  */
 export const particleComputeContributor: FrameContributor = {
   id: "prd07.particles.compute",
@@ -221,12 +225,17 @@ export const particleComputeContributor: FrameContributor = {
     const vfx = (ctx.source as Prd07FrameSource).vfx;
     if (!vfx) return [];
     const pass = particlePassFor(ctx.device);
-    if (!pass.hasDepthComputeBatches()) return [];
-    if (!sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy))) return [];
+    if (!pass.hasDepthComputeBatches()) {
+      pass.releaseDepthPrepassIfIdle();
+      return [];
+    }
+    const copy = sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy)) !== null;
+    // Direct transmission replays the opaque draws and rejects contributor passes in after-opaque.
+    if (!copy && ctx.blackboard.get("prd01.transmissionCapturePlanned") === true) return [];
     pass.markDepthComputeScheduled(ctx.frameIndex);
     return [{
       name: "prd07.particles.compute",
-      reads: [prd07OpaqueColorResource(ctx), FRAME_RESOURCES.sceneDepthCopy],
+      reads: copy ? [prd07OpaqueColorResource(ctx), FRAME_RESOURCES.sceneDepthCopy] : [prd07OpaqueColorResource(ctx)],
       writes: ["prd07.particles.compute"],
       execute: () => particleScope(() => pass.collectCompute(ctx, "depth"))
     }];

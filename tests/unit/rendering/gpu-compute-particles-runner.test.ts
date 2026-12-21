@@ -249,13 +249,15 @@ describe("GpuComputeParticleRunner WebGPU compute", () => {
     runner.dispose();
   });
 
-  it("collides with the ground plane and says so when the frame has no depth copy", () => {
+  it("a direct step without depth (no prepass ran) binds no depth and reports nothing; a failed prepass is reported", () => {
     const fake = fakeWebGpu();
     const notes: string[] = [];
     const runner = new GpuComputeParticleRunner(new GpuComputeParticleSystem({ preset: "sparks", count: 64, depthCollision: true }), { onNote: (c) => notes.push(c) });
     runner.prepare(ctxFor(fake.device, 1, 0), fake.device);
     expect(fake.pipelines.map((p) => p.code)).toEqual([GPU_PARTICLES_SCENE_COMPUTE_GROUND_WGSL]);
-    expect(notes).toContain("GPU_PARTICLES_DEPTH_UNAVAILABLE");
+    expect(notes).toEqual([]);
+    runner.prepare(ctxFor(fake.device, 2, 1 / 60, new Map([["prd07.particles.depth.failed", "device lost"]])), fake.device);
+    expect(notes).toEqual(["GPU_PARTICLES_DEPTH_PREPASS_FAILED"]);
     runner.dispose();
   });
 

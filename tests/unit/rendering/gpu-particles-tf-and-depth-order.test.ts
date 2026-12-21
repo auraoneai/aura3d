@@ -136,19 +136,23 @@ describe("effects.gpuParticles depth collision reads this frame's depth (b)", ()
     runner.dispose();
   });
 
-  it("emits no after-opaque pass without a depth-colliding batch or without a depth copy", () => {
+  it("emits no after-opaque pass without a depth-colliding batch; without a depth copy it emits the prepass-backed compute", () => {
     const device = new MockRenderDevice();
     const pass = particlePassFor(device);
     const ctx = ctxFor(device, 1, 0, new Map(), { vfx: { feed() {} } });
     expect(particleComputeContributor.passes!("after-opaque", ctx)).toEqual([]);
     const runner = new GpuComputeParticleRunner(new GpuComputeParticleSystem({ count: 8, depthCollision: true }));
-    pass.upsertBatch({ key: "d", capacity: 8, source: "compute", compute: runner, atlas: new Texture({ width: 1, height: 1, data: new Uint8Array(4) }), blend: "additive", shading: "unlit", softDepth: false, stretch: false, frameBlend: false });
-    expect(particleComputeContributor.passes!("after-opaque", ctx)).toEqual([]);
-    // Without a depth copy the batch still advances once, in the transparent collection.
+    const handle = pass.upsertBatch({ key: "d", capacity: 8, source: "compute", compute: runner, atlas: new Texture({ width: 1, height: 1, data: new Uint8Array(4) }), blend: "additive", shading: "unlit", softDepth: false, stretch: false, frameBlend: false });
+    const passes = particleComputeContributor.passes!("after-opaque", ctx);
+    expect(passes.map((p) => p.name)).toEqual(["prd07.particles.compute"]);
+    expect(passes[0]!.reads).not.toContain("aura.scene.depth.copy");
+    // Direct transmission takes no after-opaque contributor pass: the batch advances once in the transparent collection.
+    const direct = ctxFor(device, 2, 1 / 60, new Map<string, unknown>([["prd01.transmissionCapturePlanned", true]]), { vfx: { feed() {} } });
+    expect(particleComputeContributor.passes!("after-opaque", direct)).toEqual([]);
     device.beginFrame(64, 32);
-    pass.transparentItems(ctx);
+    pass.transparentItems(direct);
     expect(runner.backend).toBe("cpu");
-    pass.removeBatch({ key: "d", liveCount: 0 });
+    pass.removeBatch(handle);
     runner.dispose();
   });
 

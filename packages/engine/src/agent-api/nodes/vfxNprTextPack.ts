@@ -214,8 +214,10 @@ export class AuraGpuParticlesNodeBuilder extends AuraNodeBuilder<AuraEffectNode>
  *   and the draw reads its output buffer directly; no CPU readback.
  * Both backends simulate every requested slot (`count`, e.g. 65536). With `depthCollision` the particles bounce off
  * this frame's scene depth (the simulation runs after the opaque pass and its depth copy, before the transparent draw)
- * on both backends; a frame with no depth copy (an explicit render target without depth) bounces them off
- * `depthCollision.groundY` (default y 0) and reports `GPU_PARTICLES_DEPTH_UNAVAILABLE`. A device with neither WebGPU
+ * on both backends and on every render route. A frame rendered into a target without sampleable depth (e.g. an
+ * explicit render target without a depth attachment) gets a depth-only prepass of its opaque items into an internal
+ * depth texture, so the particles still bounce off the scene; `depthCollision.groundY` only applies on the CPU path, or
+ * for one frame if that prepass fails on the device (`GPU_PARTICLES_DEPTH_PREPASS_FAILED`). A device with neither WebGPU
  * compute nor WebGL2 transform feedback simulates on the CPU (`GPU_PARTICLES_CPU_FALLBACK`, capped at 8192 slots with
  * `GPU_PARTICLES_CPU_CAPPED`).
  * The emitter follows the node's `position(...)` (added to `options.origin`). Do not call `step()` on a mounted node:
