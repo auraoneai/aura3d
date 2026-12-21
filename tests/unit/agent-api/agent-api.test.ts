@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   type AuraModelNode,
   type AuraGroupNode,
@@ -1064,7 +1064,18 @@ describe("agent API", () => {
         "turntable rotation evidence is visible"
       ]
     } as const);
-    const snapshot = promptPlanToScene(plan).toJSON();
+    // Default (A3D_QR_LOOKS on): the look recipe — plinth contact, turntable subject, orbit camera, studio look group.
+    const looked = promptPlanToScene(plan).toJSON();
+    const lookedModel = looked.nodes.find((node): node is AuraModelNode => node.kind === "model" && node.asset.id === "robot");
+    expect(looked.nodes.some((node) => node.kind === "primitive" && node.name === "low ceramic product plinth")).toBe(true);
+    expect(looked.nodes.some((node) => node.kind === "group" && String(node.name ?? "").startsWith("aura-look:"))).toBe(true);
+    expect(lookedModel).toMatchObject({ animation: { clip: "turntable", speed: 0.42 } });
+    expect(looked.camera.mode).toBe("orbit");
+
+    // Flag-off 1.0 recipe (A3D_QR_LOOKS=0), still supported: plinth, contact shadow and turntable cue primitives.
+    vi.stubEnv("A3D_QR_LOOKS", "0");
+    let snapshot: ReturnType<ReturnType<typeof promptPlanToScene>["toJSON"]>;
+    try { snapshot = promptPlanToScene(plan).toJSON(); } finally { vi.unstubAllEnvs(); }
     const productModel = snapshot.nodes.find((node): node is AuraModelNode => node.kind === "model" && node.asset.id === "robot");
 
     expect(snapshot.nodes.some((node) => node.kind === "primitive" && node.name === "low matte hero product plinth")).toBe(true);
@@ -1227,8 +1238,33 @@ describe("agent API", () => {
       interaction: "orbit",
       acceptanceCriteria: ["hero asset visible", "rain visible", "wet floor visible"]
     } as const);
-    const compiled = compilePromptPlan(plan);
-    const snapshot = promptPlanToScene(plan).toJSON();
+    // Default (A3D_QR_LOOKS on): the v2 pipeline narrowed to the 1.0 report. Systems and repair hints are honest
+    // (lookLint on the compiled scene), not prose: the neon look, dolly rig, real rain/fog/bloom/SSR nodes.
+    const looked = compilePromptPlan(plan);
+    expect(looked.report).toMatchObject({
+      schema: "aura3d-prompt-plan-report/1.0",
+      sceneType: "cinematic-scene",
+      subjectAssetId: "robot",
+      cameraPreset: "cinematic-dolly",
+      lightingPreset: "neon-practicals"
+    });
+    expect(looked.report.visualSystems).toEqual(expect.arrayContaining([
+      "cinematic-scene recipe", "look:neon-arcade", "effect:rain", "atmosphere:fog", "post:bloom", "post:screen-space-reflections"
+    ]));
+    expect(looked.report.repairHints.join(" ")).not.toMatch(/produced no pixels/);
+    expect(looked.report.repairHints.join(" ")).not.toMatch(/rejected style/);
+    const lookedScene = looked.scene.toJSON();
+    expect(lookedScene.camera.mode).toBe("dolly");
+    expect(lookedScene.nodes.some((node) => node.kind === "model" && node.asset.id === "robot")).toBe(true);
+
+    // Flag-off 1.0 recipe (A3D_QR_LOOKS=0), still supported: its prose repair hints and authored alley set.
+    vi.stubEnv("A3D_QR_LOOKS", "0");
+    let compiled: ReturnType<typeof compilePromptPlan>;
+    let snapshot: ReturnType<ReturnType<typeof promptPlanToScene>["toJSON"]>;
+    try {
+      compiled = compilePromptPlan(plan);
+      snapshot = promptPlanToScene(plan).toJSON();
+    } finally { vi.unstubAllEnvs(); }
 
     expect(compiled.report).toMatchObject({
       schema: "aura3d-prompt-plan-report/1.0",

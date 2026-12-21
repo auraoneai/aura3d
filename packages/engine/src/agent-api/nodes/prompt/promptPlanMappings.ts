@@ -63,7 +63,7 @@ export const PROMPT_PLAN_STYLE_TO_GRADE: readonly PromptPlanStyleRow[] = Object.
   Object.freeze({ keywords: Object.freeze(["vibrant", "toy", "cartoon"]), grade: Object.freeze({ contrast: 1, saturation: 1.1, lift: 0 }) }),
   Object.freeze({ keywords: Object.freeze(["realistic", "photo"]), grade: Object.freeze({ contrast: 1, saturation: 1, lift: 0 }) }),
   Object.freeze({
-    keywords: Object.freeze(["retro", "synthwave"]),
+    keywords: Object.freeze(["retro", "synthwave", "neon", "cyberpunk"]),
     grade: Object.freeze({ contrast: 1, saturation: 1, lift: 0 }),
     post: "neon-night"
   })

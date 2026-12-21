@@ -5,8 +5,10 @@
 //     PRD-13 research §4.4 fake-effect names / stems (`isFakeEffectName`);
 // (b) `primitive` nodes named like VFX — the tell that a scene fakes an
 //     effect with geometry;
-// (c) `effect` nodes whose effect kind never produced pixels this frame
-//     (`capabilities.effectsPixelBacked`).
+// (c) particle-system `effect` nodes whose effect kind never produced pixels this frame
+//     (`capabilities.effectsPixelBacked`). Effects a renderer pass draws itself (post chain, fog, atmosphere,
+//     decals, shadow and lighting systems, uniform drivers: `RENDERER_PASS_EFFECTS`) are not particle output and are
+//     never reported as pixel-less.
 // One finding per node; a node is reported at most once.
 
 import { registerLookLintRule, type AuraLookLintContext, type AuraLookLintFinding } from "../../contracts/looks";
@@ -16,6 +18,21 @@ import { isFakeEffectName } from "../looks/fakeEffectNames.js";
 import type { AuraSceneSnapshot } from "../index";
 
 const FAKE_NAME = /spark|smoke|fire|rain|snow|explosion|trail|fog|sky/i;
+
+/**
+ * Effect values whose consumer is a renderer pass rather than the particle system (`lowerEffectNode` consumers post,
+ * scene-fog, atmosphere, decal-pass, shadow-system, scene-lighting and uniform-driver). Kept in step with the lowering
+ * by tests/unit/agent-api/look-lint-renderer-pass-effects.test.ts.
+ */
+export const RENDERER_PASS_EFFECTS: ReadonlySet<string> = new Set([
+  "decal", "gpu-decal", "gpu-decal-pool", "fogVolume", "fog", "volumetric-fog", "height-fog", "wetness",
+  "contact-shadows", "virtual-shadow-maps", "shadow-atlas", "ray-traced-shadows",
+  "clustered-lighting", "global-illumination", "lightmap-bake", "radiance-cache", "voxel-reflections",
+  "audio-reactive", "underwater", "bloom", "indirect-light", "ambient-occlusion", "contact-occlusion", "color-grade",
+  "anti-alias", "outline", "screen-space-reflections", "depth-of-field", "motion-blur", "vignette", "film-grain",
+  "chromatic-aberration", "god-rays", "pixelation", "halftone", "dot-screen", "glitch", "transition", "lens-dirt",
+  "mask", "clear-mask", "afterimage"
+]);
 
 interface LintNode {
   readonly kind?: string;
@@ -55,7 +72,7 @@ function lintScene(scene: AuraSceneSnapshot, ctx: AuraLookLintContext): AuraLook
     }
     if (node.kind === "effect") {
       const effect = node.effect ?? "";
-      if (effect && !pixelBacked.includes(effect)) {
+      if (effect && !RENDERER_PASS_EFFECTS.has(effect) && !pixelBacked.includes(effect)) {
         findings.push(finding(`effect node "${name}" (${effect}) produced no pixels — it is not in capabilities.effectsPixelBacked`, name));
         continue;
       }

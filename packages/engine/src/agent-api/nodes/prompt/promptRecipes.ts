@@ -57,7 +57,7 @@ const cinematicSceneLookRecipe = (asset: AuraAssetRef<"model">, plan: AuraPrompt
   scene()
     .background(looks.describe(look).v0.background)
     .add(lookNode(look))
-    .add(primitives.plane({ name: "rainy alley back wall", material: material.fabric({ color: "#101722", roughness: 0.9 }) }).position(0, 1.06, -2.55).rotate(1.5708, 0, 0).scale([6.25, 1, 3.1]))
+    .add(primitives.plane({ name: "alley back wall", material: material.fabric({ color: "#101722", roughness: 0.9 }) }).position(0, 1.06, -2.55).rotate(1.5708, 0, 0).scale([6.25, 1, 3.1]))
     .add(primitives.plane({ name: "textured asphalt ground", material: material.blackRubber({ color: "#0c1119", roughness: 0.32 }) }).position(0, -0.07, -0.55).scale([7.0, 1, 5.9]))
     .add(primitives.box({ name: "left alley slab", material: material.matteClay({ color: "#121a26" }) }).position(-2.9, 0.9, -0.95).rotate(0, 0.18, 0).scale([0.42, 2.25, 3.25]))
     .add(primitives.box({ name: "right alley slab", material: material.matteClay({ color: "#101723" }) }).position(2.95, 0.92, -1.05).rotate(0, -0.16, 0).scale([0.42, 2.35, 3.15]))

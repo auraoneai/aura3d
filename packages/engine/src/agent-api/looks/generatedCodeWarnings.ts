@@ -53,8 +53,20 @@ export function collectGeneratedCodeWarnings(
   };
   return [
     ...lookLint(snapshot, lintContext).map((finding: { message: string }) => finding.message),
+    ...unsafeUrlWarnings(snapshot.nodes),
     ...modelWarnings(groups.flatten(snapshot.nodes))
   ];
+}
+
+/** A model loaded through `unsafeModelUrl` (and not the explicit unverified opt-in) names its URL, on every flag path. */
+function unsafeUrlWarnings(nodes: readonly AuraSceneNode[]): string[] {
+  const warnings: string[] = [];
+  for (const node of nodes) {
+    if (node.kind === "model" && createAssetProvenance(node.asset).source === "unsafe-url" && createAssetProvenance(node.asset).unverifiedOptIn !== true) {
+      warnings.push(`Model uses unsafeModelUrl("${node.asset.url}"). Suggested fix: run assets add and use typed assets.`);
+    }
+  }
+  return warnings;
 }
 
 /** Inspect each model once while preserving inline warnings before URL warnings. */
@@ -91,10 +103,6 @@ function legacyWarnings(snapshot: AuraSceneSnapshot): string[] {
       warnings.push(`procedural texture ${procedural} on "${label}" has no rasterizer; recorded only, scalar material retained`);
     }
   }
-  for (const node of snapshot.nodes) {
-    if (node.kind === "model" && createAssetProvenance(node.asset).source === "unsafe-url" && createAssetProvenance(node.asset).unverifiedOptIn !== true) {
-      warnings.push(`Model uses unsafeModelUrl("${node.asset.url}"). Suggested fix: run assets add and use typed assets.`);
-    }
-  }
+  warnings.push(...unsafeUrlWarnings(snapshot.nodes));
   return warnings.concat(modelWarnings(flatNodes));
 }
