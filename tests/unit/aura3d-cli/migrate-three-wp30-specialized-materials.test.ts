@@ -142,7 +142,9 @@ describe("migrate three: suggested public material options", () => {
       const distance = material.distance({ referencePosition, near: 2, far: 12 });
       referencePosition[0] = 99;
       expect(distance.custom!.uniforms!.distanceOrigin).toEqual({ type: "vec3", value: [1, 2, 3] });
-      expect(distance.custom!.glsl.fragment).toContain("length(vPreviewWorld - distanceOrigin)");
+      // 6.1.4 moved material.distance onto the classic view-material builder: the world-space distance from the
+      // reference origin is remapped through the near/far uniforms.
+      expect(distance.custom!.glsl.fragment).toContain("clamp((length(worldPosition - u_distanceOrigin) - u_distanceNear) / max(u_distanceFar - u_distanceNear, 1e-6), 0.0, 1.0)");
       expect(distance.custom!.wgsl?.fragment).toBeTruthy();
 
       for (const light of ["directional", "point", "spot"] as const) {
@@ -175,7 +177,8 @@ describe("migrate three: suggested public material options", () => {
     const map = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
     try {
       for (const [spec, supportsSkinning] of [
-        [material.matcap({ map }), true], [material.distance(), false],
+        // material.distance gained paired skinning stages (and skinned point-shadow distance casters) in 6.1.4.
+        [material.matcap({ map }), true], [material.distance(), true],
         [material.shadow(), false], [material.toon(), true]
       ] as const) {
         const node = model(asset, { material: spec }).toJSON();
