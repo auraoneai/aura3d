@@ -160,8 +160,8 @@ describe("row 22: native DoF for every draw kind", () => {
 
   it("puts dominant transparent surfaces into the lens depth and leaves faint ones out", () => {
     const geometry = Geometry.triangle();
-    const glass = new UnlitMaterial({ color: [1, 1, 1, 0.8] }); glass.renderState.blend = true;
-    const haze = new UnlitMaterial({ color: [1, 1, 1, DOF_TRANSPARENT_COVERAGE - 0.1] }); haze.renderState.blend = true;
+    const glass = new UnlitMaterial({ color: [1, 1, 1, 0.8], renderState: { blend: true, depthWrite: false } });
+    const haze = new UnlitMaterial({ color: [1, 1, 1, DOF_TRANSPARENT_COVERAGE - 0.1], renderState: { blend: true, depthWrite: false } });
     const solid = new UnlitMaterial({ color: [1, 1, 1, 1] });
     try {
       const items = [{ geometry, material: glass, label: "glass" }, { geometry, material: haze, label: "haze" }, { geometry, material: solid, label: "solid" }];

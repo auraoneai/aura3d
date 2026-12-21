@@ -62,7 +62,7 @@ export function depthStage(): AuraSceneBuilder {
     .camera(camera.perspective({ position: [0, 1.6, 4.5], target: [0, 1, -4], fov: 50, near: 0.1, far: 120 }))
     .add(lights.directional({ name: "key", position: [4, 8, 3], target: [0, 0, 0], intensity: 2.4, shadow: true }))
     .add(lights.ambient({ name: "fill", intensity: 0.3 }))
-    .add(primitives.plane({ name: "floor", size: [40, 40], material: material.pbr({ map: checker([200, 200, 200], [90, 90, 96]), roughness: 0.8 }) }).rotate(-Math.PI / 2, 0, 0))
+    .add(primitives.plane({ name: "floor", size: [40, 40], material: material.pbr({ texture: checker([200, 200, 200], [90, 90, 96]), roughness: 0.8 }) }).rotate(-Math.PI / 2, 0, 0))
     .add(primitives.box({ name: "near-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#ef4444" }) }).position(-1, 1, 2))
     .add(primitives.box({ name: "mid-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#22c55e" }) }).position(0.6, 1, -2))
     .add(primitives.box({ name: "far-column", size: [0.6, 2, 0.6], material: material.pbr({ color: "#3b82f6" }) }).position(-0.4, 1, -10))
@@ -102,7 +102,7 @@ const CORE_CASES: Record<string, PostChainCase> = {
     build: () => depthStage()
       .add(effects.antiAlias({ mode: "msaa" }))
       .add(instances.box({
-        name: "crates", size: [0.5, 0.5, 0.5], material: material.pbr({ map: checker([230, 180, 60], [60, 40, 20], 4) }),
+        name: "crates", size: [0.5, 0.5, 0.5], material: material.pbr({ texture: checker([230, 180, 60], [60, 40, 20], 4) }),
         transforms: Array.from({ length: 24 }, (_, i) => ({ position: [-3 + (i % 6) * 1.2, 0.25, -1 - Math.floor(i / 6) * 3] as [number, number, number] }))
       }))
       .add(primitives.box({ name: "glass-pane", size: [1.6, 1.6, 0.05], material: material.glass({ color: "#a5f3fc", opacity: 0.7 }) }).position(1.4, 1, 0.5))
@@ -128,7 +128,7 @@ const CORE_CASES: Record<string, PostChainCase> = {
   "outline-targets-moving": {
     settleSeconds: 0.8,
     build: () => depthStage()
-      .add(group("hero", [primitives.sphere({ name: "hero-body", radius: 0.5, material: material.pbr({ color: "#e879f9" }) }).position(0, 0.5, 0)], { position: [0, 0, 0.5] }).runtime({ id: "hero" }))
+      .add(group("hero", [primitives.sphere({ name: "hero-body", size: [1, 1, 1], material: material.pbr({ color: "#e879f9" }) }).position(0, 0.5, 0)], { position: [0, 0, 0.5] }).runtime({ id: "hero" }))
       .add(effects.antiAlias({ mode: "off" }))
       .add(effects.outline({ targets: ["hero"], color: "#f97316", width: 4 })),
     after(app) {
