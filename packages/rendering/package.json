@@ -68,6 +68,10 @@
     "./wireframe-edges": {
       "types": "./dist/geometry/WireframeEdges.d.ts",
       "import": "./dist/geometry/WireframeEdges.js"
+    },
+    "./engine-shaders": {
+      "types": "./dist/shaders/engine/index.d.ts",
+      "import": "./dist/shaders/engine/index.js"
     }
   },
   "main": "./dist/index.js",
