@@ -45,7 +45,7 @@ export function webgpuLegacyDofFragment(multisampled: boolean): string {
   reversed: f32,
   near: f32,
   far: f32,
-  _pad0: f32,
+  linear_input: f32,
   _pad1: f32,
 };
 @group(0) @binding(0) var<uniform> u_dof: LegacyDofParams;
@@ -64,7 +64,9 @@ fn fs_legacy_dof(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f3
   let pixel = vec2<i32>(position.xy);
   let size = vec2<i32>(textureDimensions(u_source));
   let source = textureLoad(u_source, pixel, 0);
-  let linear_depth = dof_linear(load_depth(pixel, u_dof.reversed > 0.5));
+  // A caller depth array holds linear-distance fractions already (the CPU kernel's contract).
+  let raw = load_depth(pixel, u_dof.reversed > 0.5);
+  let linear_depth = select(dof_linear(raw), raw, u_dof.linear_input > 0.5);
   let blur = max(0.0, abs(linear_depth - u_dof.focus_depth) - u_dof.focus_range) / max(u_dof.focus_range, 0.001) * u_dof.max_radius;
   let radius = min(i32(u_dof.max_radius), i32(round(blur)));
   if (radius == 0) { return source; }
@@ -192,14 +194,14 @@ const inRange = (value: number, min: number, max: number, name: string): number 
 
 /** `LegacyDofParams`, same defaults and ranges as the CPU and WebGL2 kernels. */
 export function packWebGPULegacyDofUniforms(options: Readonly<Record<string, unknown>>, reversed: boolean,
-  depthRange: { readonly near: number; readonly far: number } | undefined): Float32Array {
+  depthRange: { readonly near: number; readonly far: number } | undefined, linearInput = false): Float32Array {
   const focusDepth = inRange(finite(options, "focusDepth", 0.5), 0, 1, "Depth of field focusDepth");
   const focusRange = inRange(finite(options, "focusRange", 0.12), 0.001, 1, "Depth of field focusRange");
   const maxRadius = finite(options, "maxRadius", 2);
   if (!Number.isInteger(maxRadius) || maxRadius < 0 || maxRadius > 8) throw new RangeError("Depth of field maxRadius must be an integer in [0, 8]");
   const near = depthRange && Number.isFinite(depthRange.near) && depthRange.near > 0 ? depthRange.near : 0.1;
   const far = depthRange && Number.isFinite(depthRange.far) && depthRange.far > near ? depthRange.far : 1000;
-  return new Float32Array([focusDepth, focusRange, maxRadius, reversed ? 1 : 0, near, far, 0, 0]);
+  return new Float32Array([focusDepth, focusRange, maxRadius, reversed ? 1 : 0, near, far, linearInput ? 1 : 0, 0]);
 }
 
 /** `LegacyCaParams`. */

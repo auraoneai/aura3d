@@ -23,6 +23,7 @@ import { validateWebGPUDepthOfFieldOptions } from "../webgpu/WebGPUDepthOfFieldV
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
 import { dofTransparentDepthFor } from "./DofTransparentDepth";
+import { callerDepthUploadFor } from "./CallerDepthUpload";
 import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } from "./OutlineTargets";
 import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
@@ -351,6 +352,28 @@ function postprocessPassesForRoute(postprocess: RendererPostProcessOptions, nati
   return out;
 }
 
+/** Legacy passes whose options may carry a caller-supplied CPU depth array (`options.depth`). */
+const CALLER_DEPTH_PASSES: ReadonlySet<string> = new Set(["depth-of-field", "contact-shadow", "ssao", "ssr", "volumetric-light"]);
+
+/**
+ * WebGPU: a legacy pass with a caller-supplied CPU depth array runs on the native chain. The array is uploaded into a
+ * depth attachment (`CallerDepthUpload`, re-written only when its contents change) and handed to the pass as
+ * `depthSource`; the native kernel reads it as it reads the frame's own depth. WebGL2 and cpu-deterministic frames keep
+ * their CPU kernels, which consume the array directly.
+ */
+export function withWebgpuCallerDepth(device: RenderDevice, postprocess: RendererPostProcessOptions, source: RenderTarget,
+  passes: readonly RendererPostProcessPassPlan[]): readonly RendererPostProcessPassPlan[] {
+  if (device.kind !== "webgpu" || postprocess.execution === "cpu-deterministic" || !device.presentLdrPostprocess) return passes;
+  if (!passes.some(pass => CALLER_DEPTH_PASSES.has(pass.name) && postprocessPassHasDepth(pass.options))) return passes;
+  const uploader = callerDepthUploadFor(device);
+  return passes.map(pass => {
+    if (!CALLER_DEPTH_PASSES.has(pass.name) || !postprocessPassHasDepth(pass.options)) return pass;
+    const { depth, ...rest } = pass.options as Readonly<Record<string, unknown>> & { readonly depth: DepthTextureBinding };
+    const depthSource = uploader.targetFor(pass.name, depth, { width: source.width, height: source.height });
+    return { ...pass, options: { ...rest, depthSource, ...(pass.name === "depth-of-field" ? { linearDepthInput: true } : {}) } } as RendererPostProcessPassPlan;
+  });
+}
+
 /**
  * W3: a 4x WebGPU source exposes no resolved depth texture, but the native SSR trace reads its multisampled attachment.
  * The C-27 guard then keeps the SSR pass, as long as no other depth-sampling pass (depth of field, SSAO) is planned.
@@ -364,6 +387,10 @@ function webgpuSsrReadsMultisampledDepth(device: RenderDevice, source: RenderTar
  * The depth a fused depth-reading pass can use: the sampleable depth texture, or on WebGPU a 4x target's
  * multisampled attachment, which the native SSAO, depth-of-field and contact-shadow kernels load directly.
  */
+function passHasDepthSource(pass: RendererPostProcessPassPlan): boolean {
+  return Boolean((pass.options as { readonly depthSource?: unknown } | undefined)?.depthSource);
+}
+
 function webgpuPassDepthSource(device: RenderDevice, source: RenderTarget): boolean {
   return Boolean(source.depthTexture) || (device.kind === "webgpu" && webgpuSsrDepthSource(source));
 }
@@ -407,7 +434,8 @@ export function withWebgpuSsrFrame(device: RenderDevice, postprocess: RendererPo
     return passes.filter(pass => pass.name !== "ssr");
   };
   if (postprocess.v2 === true && !v2Ssr) return skip("");
-  if (!webgpuSsrDepthSource(source)) return skip("WEBGPU_SSR_DEPTH_UNAVAILABLE");
+  const ssrDepth = (passes.find(pass => pass.name === "ssr")?.options as { readonly depthSource?: RenderTarget } | undefined)?.depthSource;
+  if (!webgpuSsrDepthSource(ssrDepth ?? source)) return skip("WEBGPU_SSR_DEPTH_UNAVAILABLE");
   const inverse = camera?.projectionMatrixInverse;
   if (!camera || !inverse || !camera.depth) return skip("WEBGPU_SSR_CAMERA_UNAVAILABLE");
   const webgpuFrame = { view: camera.viewMatrix, projection: camera.projectionMatrix, inverseProjection: inverse, far: camera.far,
@@ -1391,7 +1419,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
     }
     const outputDefaults = webgpuOutputDefaults(this.host.device, postprocess, outputTarget);
-    let passes = withWebgpuExposureOutputPass(guardRendererPostprocessPlan(this.host.device, postprocess, current, withWebgpuSsrFrame(this.host.device, postprocess, current, postprocessPassesForRoute(postprocess, nativePost, this.host.device))), postprocess, nativePost, this.host.device.kind === "webgpu" ? current : undefined);
+    let passes = withWebgpuExposureOutputPass(guardRendererPostprocessPlan(this.host.device, postprocess, current, withWebgpuSsrFrame(this.host.device, postprocess, current, withWebgpuCallerDepth(this.host.device, postprocess, current, postprocessPassesForRoute(postprocess, nativePost, this.host.device)))), postprocess, nativePost, this.host.device.kind === "webgpu" ? current : undefined);
     if (passes.length === 0) {
       // §6.9: a pipeline-only frame (e.g. vignette + toneMapping:"none")
       // emits no plan passes — the v2 route still applies its stages.
@@ -1416,12 +1444,11 @@ export class RendererPostprocessPipeline {
     if (this.executeFusedLdrPostprocess(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
-    // Every renderer pass now has a native WGSL stage (row 20), so a WebGPU frame with S2 AO, SSGI or scene DoF only
-    // misses the native chain when a pass carries a caller-supplied CPU depth array. That frame cannot run on the CPU
-    // route either (WebGPU has no synchronous readback), so it fails loudly instead of dropping the stages.
+    // Every renderer pass has a native WGSL stage (row 20) and caller depth arrays are uploaded (withWebgpuCallerDepth),
+    // so a native WebGPU frame always fuses above. This guard only fires on a device without native presentation.
     if (nativePost?.nativeSceneDepthOfField || nativePost?.nativeIndirectLight || nativePost?.nativeAmbientOcclusion) {
-      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field run on the native chain; a pass with a caller-supplied depth array cannot join it",
-        "WEBGPU_NATIVE_CHAIN_REQUIRED", { passes: passes.map(pass => pass.name).join(",") });
+      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field require the native chain", "WEBGPU_NATIVE_CHAIN_REQUIRED",
+        { passes: passes.map(pass => pass.name).join(",") });
     }
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
@@ -1516,7 +1543,7 @@ export class RendererPostprocessPipeline {
     // `WEBGL_LDR_POSTPROCESS_DEPTH_REQUIRED`, failing the whole render rather than falling
     // back. Declining fusion here routes those passes through the per-pass CPU path, which
     // consumes the caller's depth directly and is the behaviour the options already imply.
-    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
+    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => !passHasDepthSource(pass) && (pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current)))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
       const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {
@@ -1576,7 +1603,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
     }
     const outputDefaults = webgpuOutputDefaults(this.host.device, postprocess, outputTarget);
-    let passes = withWebgpuExposureOutputPass(guardRendererPostprocessPlan(this.host.device, postprocess, current, withWebgpuSsrFrame(this.host.device, postprocess, current, postprocessPassesForRoute(postprocess, nativePost, this.host.device))), postprocess, nativePost, this.host.device.kind === "webgpu" ? current : undefined);
+    let passes = withWebgpuExposureOutputPass(guardRendererPostprocessPlan(this.host.device, postprocess, current, withWebgpuSsrFrame(this.host.device, postprocess, current, withWebgpuCallerDepth(this.host.device, postprocess, current, postprocessPassesForRoute(postprocess, nativePost, this.host.device)))), postprocess, nativePost, this.host.device.kind === "webgpu" ? current : undefined);
     if (passes.length === 0) {
       const v2ModulesEmpty = postprocess.v2 === true && this.host.device.kind === "webgl2"
         ? await import("../post/v2Entry")
@@ -1611,12 +1638,11 @@ export class RendererPostprocessPipeline {
     if (await this.executeFusedLdrPostprocessAsync(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
-    // Every renderer pass now has a native WGSL stage (row 20), so a WebGPU frame with S2 AO, SSGI or scene DoF only
-    // misses the native chain when a pass carries a caller-supplied CPU depth array. That frame cannot run on the CPU
-    // route either (WebGPU has no synchronous readback), so it fails loudly instead of dropping the stages.
+    // Every renderer pass has a native WGSL stage (row 20) and caller depth arrays are uploaded (withWebgpuCallerDepth),
+    // so a native WebGPU frame always fuses above. This guard only fires on a device without native presentation.
     if (nativePost?.nativeSceneDepthOfField || nativePost?.nativeIndirectLight || nativePost?.nativeAmbientOcclusion) {
-      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field run on the native chain; a pass with a caller-supplied depth array cannot join it",
-        "WEBGPU_NATIVE_CHAIN_REQUIRED", { passes: passes.map(pass => pass.name).join(",") });
+      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field require the native chain", "WEBGPU_NATIVE_CHAIN_REQUIRED",
+        { passes: passes.map(pass => pass.name).join(",") });
     }
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
@@ -1708,7 +1734,7 @@ export class RendererPostprocessPipeline {
     // `WEBGL_LDR_POSTPROCESS_DEPTH_REQUIRED`, failing the whole render rather than falling
     // back. Declining fusion here routes those passes through the per-pass CPU path, which
     // consumes the caller's depth directly and is the behaviour the options already imply.
-    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
+    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => !passHasDepthSource(pass) && (pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current)))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
       const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {
