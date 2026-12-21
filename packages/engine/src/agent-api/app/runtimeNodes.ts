@@ -4,6 +4,7 @@ import type { MountedRuntimeNodeHandle } from "../nodes/types/runtime.js";
 import type { AuraPointStreamNodeSpec } from "../nodes/pointStream.js";
 import type { AuraAnimationSpec, AuraApp, AuraCustomMaterialSpec, AuraLayerMask, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraRuntimeNodeImportedAssetEvidence, AuraRuntimeNodeRegistry, AuraRuntimeNodeSpec, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraUniformValue, AuraVec3 } from "../nodes/types.js";
 import { validateHdriNode } from "../nodes/assets.js";
+import { liveRuntimeHandle } from "./mountedApp.js";
 import { composeTRSInto, composeWorldMatrixWithLookAt, decomposeMatrix, eulerToQuaternion, identityMat4Into, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionConjugate, quaternionMultiply } from "../sceneGraph.js";
 import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
@@ -1607,6 +1608,8 @@ export function runtimeNodeQueryState(handle: AuraRuntimeNodeHandle): {
   readonly instanceMatrices?: Float32Array;
   readonly morphTargets: Readonly<Record<string, number>>;
 } | undefined {
+  // A handle taken from the lazily booting facade before its mount resolves to the core handle it was bound to.
+  handle = liveRuntimeHandle(handle);
   const node = parityL7NodeSpecs.get(handle);
   if (!node || !runtimeNodeEffectiveVisibility(handle)) return undefined;
   const snapshot = handle.snapshot();

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createAuraApp, group, primitives, scene } from "../../../packages/engine/src";
+import { isDeferredFacade, loadFullAppRuntime } from "../_support/fullAppRuntime";
 
 function nestedScene(childRotation = 0, parentScale: readonly [number, number, number] = [2, 1, 1]) {
   const body = primitives.box({ name: "nested-body", size: [1, 1, 1] })
@@ -12,7 +13,28 @@ function nestedScene(childRotation = 0, parentScale: readonly [number, number, n
   }));
 }
 
+describe("root-app nested physics transforms on a cold page", () => {
+  // The first app of a page boots the full runtime asynchronously (6.1.3): a construction error the core app throws
+  // from `createAuraApp` once the runtime is cached rejects this app's `ready()` and fails its readiness instead.
+  it("rejects a sheared hierarchical pose through ready() and readiness()", async () => {
+    const app = createAuraApp(undefined as never, {
+      scene: nestedScene(Math.PI / 4), autoStart: false,
+      qualityRebuild: { flags: { A3D_QR_CORE: true } }
+    });
+    expect(isDeferredFacade(app)).toBe(true);
+    await expect(app.ready()).rejects.toThrow(/PHYSICS_UNSUPPORTED_WORLD_TRANSFORM/);
+    await expect(app.readiness()).resolves.toMatchObject({ state: "failed", message: expect.stringMatching(/PHYSICS_UNSUPPORTED_WORLD_TRANSFORM/) });
+    await expect(app.readyStrict()).rejects.toThrow(/PHYSICS_UNSUPPORTED_WORLD_TRANSFORM/);
+    expect(app.diagnostics().errors.join("\n")).toMatch(/PHYSICS_UNSUPPORTED_WORLD_TRANSFORM/);
+    app.dispose();
+  });
+});
+
 describe("root-app nested physics transforms", () => {
+  // Once a page has loaded the runtime (and physics), `createAuraApp` builds the core app and stages declared bodies
+  // synchronously; these assert that synchronous behaviour.
+  beforeAll(() => loadFullAppRuntime({ physics: true }));
+
   it("stages one body at the selected renderer's flattened position", () => {
     for (const [core, expected] of [[false, [4, 0, 0]], [true, [3, 2, 0]]] as const) {
       const app = createAuraApp(undefined as never, {

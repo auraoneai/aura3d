@@ -198,6 +198,8 @@ export function createCameraController(deps: AuraCameraControllerDeps = {}): Aur
   let barsEntry: BarsEntry | undefined;
   /** Pose distance between the two most recent `update` outputs. */
   let lastPoseDelta = Number.POSITIVE_INFINITY;
+  /** Whether `update` has presented a pose yet. */
+  let hasPresented = false;
 
   /** Q-3 bars honoring: attach while a `bars: true` shot plays; release eases
    * out and the entry is disposed once the bars fully close (see update()). */
@@ -427,7 +429,10 @@ export function createCameraController(deps: AuraCameraControllerDeps = {}): Aur
       }
       previous = presented;
       presented = pose;
-      lastPoseDelta = poseDistance(previous, pose);
+      // The first update has no earlier presented pose (`previous` is the construction default, never shown): a fixed
+      // rig with nothing layered on it is already at rest, anything else measures motion from the next frame.
+      lastPoseDelta = !hasPresented && activeRig.fixed === true ? 0 : poseDistance(previous, pose);
+      hasPresented = true;
       presentedVp = viewProjection(pose, deps.aspect?.() ?? 16 / 9);
       deps.applyPose?.(pose);
       return pose;

@@ -15,12 +15,15 @@ function createApp() {
 }
 
 describe("app-owned query handles", () => {
-  it("invalidates retained handles once without affecting another app", () => {
+  it("invalidates retained handles once without affecting another app", async () => {
     const first = createApp();
     const second = createApp();
+    // Taken right after createAuraApp: on a cold page these are the lazily booting facade's handles, which resolve
+    // to the core handles they were bound to once the apps have mounted (the query geometry exists from then on).
     const firstHandle = first.nodes.require("box");
     const secondHandle = second.nodes.require("box");
     const hits = (handle: typeof firstHandle, mode: "mesh" | "bounds") => raycast(ray, { handles: [handle], mode });
+    await Promise.all([first.ready(), second.ready()]);
 
     try {
       for (const mode of ["mesh", "bounds"] as const) {
@@ -44,8 +47,10 @@ describe("app-owned query handles", () => {
     expect(hits(secondHandle, "mesh")).toEqual([]);
   });
 
-  it("continues app teardown when registry cleanup fails", () => {
+  it("continues app teardown when registry cleanup fails", async () => {
     const app = createApp();
+    // The registry's teardown hook belongs to the core app's registry, which exists once the app has mounted.
+    await app.ready();
     const handle = app.nodes.require("box");
     const registry = app.nodes as typeof app.nodes & { dispose(): void };
     const disposeRegistry = registry.dispose.bind(registry);

@@ -325,8 +325,9 @@ describe("typed root EXR environment", () => {
     const attribute = Buffer.from(image).indexOf(attributePrefix);
     expect(attribute).toBeGreaterThan(0);
     expect(image[attribute + attributePrefix.length]).toBe(0);
-    image[attribute + attributePrefix.length] = 10; // HTJ2K256, outside the implemented codec set.
-    await expect(decodeProductionEnvironmentImage(image.buffer, "exr")).rejects.toThrow(/HTJ2K256.*unsupported/i);
+    // Every OpenEXR codec through HTJ2K32 (11) decodes since HTJ2K landed; 12 is outside the codec set.
+    image[attribute + attributePrefix.length] = 12;
+    await expect(decodeProductionEnvironmentImage(image.buffer, "exr")).rejects.toThrow(/unknown compression method/i);
   });
 
   it("retains complete typed illumination and reflection refs through scene compilation", () => {

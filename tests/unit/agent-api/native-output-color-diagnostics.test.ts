@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuraApp, primitives, renderer, scene } from "../../../packages/engine/src/public/index";
 import { readActiveOutputColorSpace } from "../../../packages/engine/src/agent-api/app/outputColorDiagnostics";
 import { createRendererDiagnosticReport } from "../../../packages/engine/src/agent-api/rendererDiagnostics";
@@ -7,6 +7,7 @@ import { MockRenderDevice, type RenderOutputColorSpaceNegotiation } from "../../
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { WebGPUDevice, type WebGPUCanvasConfigurationLike, type WebGPUDeviceLike } from "../../../packages/rendering/src/WebGPUDevice";
+import { loadFullAppRuntime } from "../_support/fullAppRuntime";
 
 const p3: RenderOutputColorSpaceNegotiation = {
   requested: "display-p3", active: "display-p3", supported: ["srgb", "display-p3"]
@@ -26,13 +27,15 @@ afterEach(() => {
 });
 
 describe("public output color-space diagnostics", () => {
-  it("keeps scene plans and headless apps unknown, even for an authored P3 request", () => {
+  it("keeps scene plans and headless apps unknown, even for an authored P3 request", async () => {
     const input = scene().add(primitives.box());
     const plan = renderer.diagnostics(input, { output: { outputColorSpace: "display-p3" } });
     expect(plan.outputColorSpace).toBe("unknown");
     expect(plan.colorManagement.outputColorSpace).toBe("srgb"); // the default preset, not the active surface
     expect(plan.colorManagement.notes.join(" ")).toContain("mounted output is reported separately");
     const app = createAuraApp(null, { scene: input, autoStart: false, output: { outputColorSpace: "display-p3" } });
+    // The renderer report belongs to the core app (a lazily booting app has none before its boot, 6.1.3).
+    await app.ready();
     try { expect(app.diagnostics().renderer?.outputColorSpace).toBe("unknown"); }
     finally { app.dispose(); }
   });
@@ -191,6 +194,10 @@ class FakeCanvas {
 }
 
 describe("production app diagnostic wiring (mock devices, no browser or GPU)", () => {
+  // Asserts the core app's renderer report while its mount is still in flight (`createAuraApp` mounts synchronously
+  // once the full runtime is cached; a lazily booting app has no renderer report before its boot).
+  beforeAll(() => loadFullAppRuntime());
+
   it("reads each mounted device, exposes fallback, and masks stale in-flight and disposed values", async () => {
     vi.stubGlobal("HTMLCanvasElement", FakeCanvas);
     vi.stubGlobal("WebGL2RenderingContext", class { static MAX_TEXTURE_SIZE = 0x0d33; });

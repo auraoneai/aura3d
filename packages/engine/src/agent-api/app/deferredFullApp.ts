@@ -32,13 +32,22 @@ import type { PhysicsWorldAccess, PhysicsWorldConstructor } from "../physics/Phy
 import { normalizeMinimalSnapshot } from "./directWebGL2Kernel.js";
 import { createLazyComputeSurface } from "./lazyComputeSurface.js";
 import type { AuraComputeDeviceSource, AuraComputeSurface } from "../nodes/compute.js";
-import { pendingAttachLocal } from "./pendingSceneGraph.js";
+import { pendingAttachLocal, quaternionToEuler } from "./pendingSceneGraph.js";
 import { validateHdriNode } from "../nodes/assets.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
-import { bindMountedAuraApp, declarePendingAppFlags } from "./mountedApp.js";
+import { bindMountedAuraApp, declarePendingAppFlags, PENDING_RUNTIME_HANDLE_LIVE } from "./mountedApp.js";
 import { hasPendingGameEffects } from "../vfx/pendingGameEffects.js";
 import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
-import { composeWorldMatrixWithLookAt, decomposeMatrix, identityMat4Into, localMatrixOf, multiplyMat4Into } from "../sceneGraphCore.js";
+import {
+  composeWorldMatrixWithLookAt, decomposeMatrix, identityMat4Into, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into,
+  quaternionConjugate, quaternionMultiply
+} from "../sceneGraphCore.js";
+import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import { formatDiagnosticError, sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
+import { createOnDemandPhysicsFacade } from "../physics/onDemandPhysics.js";
+import type { AuraCollisionLayers } from "../PhysicsRuntime.js";
+import { readinessErrorCode, readyStrictOutcome } from "./readinessOutcome.js";
+import { adoptLiveAuraApp, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import type { AuraEulerOrder, AuraQuat } from "../../contracts/sceneGraph.js";
 
 const DEFAULT_PHYSICS_ACCESS_KEY = Symbol.for("aura3d.physics.defaultAccess");
@@ -180,6 +189,10 @@ interface PendingNodeEntry {
   topLevel: boolean;
   /** Pending entries whose `parent` is this one, in scene order (pre-mount `traverse`). */
   readonly children: PendingNodeEntry[];
+  /** Removed before the mount, or replaced by a pre-mount `setScene`: the handle is retired, as a core handle would be. */
+  retired?: boolean;
+  /** The core handle this entry was bound to when the app mounted (a later remove or scene change retires that one). */
+  live?: AuraRuntimeNodeHandle;
 }
 
 /** Local matrix of a pending node from its current pre-mount fields (`localMatrixOf`, the registry's composition). */
@@ -345,7 +358,7 @@ function cloneArg<T>(value: T): T {
 }
 
 const S = (list: string): ReadonlySet<string> => new Set(list.split(" "));
-const DEFERRED_HANDLE_EXTRA = S("play lookAt updateAttribute");
+const DEFERRED_HANDLE_EXTRA = S("play updateAttribute");
 const DEFERRED_NAMESPACES = S("camera xr effects atmosphere lighting feel post output quality time world loading");
 const DEFERRED_QUEUED_APP_EXTRA = S("resize cutCamera requestFrameCapture");
 const DEFERRED_BOOL_APP_METHODS = S("deviceLost forceContextLoss forceContextRestore");
@@ -440,6 +453,27 @@ function createDeferredFullAuraApp(
   const frameCallbacks = new Set<AuraFrameCallback>();
   const realUnsubs = new Map<AuraFrameCallback, () => void>();
   const nsCache = new Map<string, Record<string, unknown>>();
+  // Errors raised while the facade runs the app itself (pre-mount frame callbacks, calls replayed at mount): reported
+  // once each, like the core app's, and kept at the head of `diagnostics().errors` after the mount.
+  const premountErrors: string[] = [];
+  const reportedPremountErrors = new Set<string>();
+  const errorText = (error: unknown): string => {
+    if (error instanceof Error) {
+      try {
+        const message: unknown = error.message;
+        if (typeof message === "string") return sanitizeDiagnosticText(message);
+      } catch { /* Fall through to the accessor-safe formatter. */ }
+    }
+    return formatDiagnosticError(error);
+  };
+  const reportPremountError = (message: string): void => {
+    if (reportedPremountErrors.has(message)) return;
+    if (reportedPremountErrors.size >= 128) reportedPremountErrors.delete(reportedPremountErrors.values().next().value!);
+    reportedPremountErrors.add(message);
+    if (premountErrors.length >= 128) premountErrors.shift();
+    premountErrors.push(message);
+    if (typeof console !== "undefined") console.error(`[aura3d] ${message}`);
+  };
 
   const queueAppCall = (fn: (mounted: AuraApp) => void): void => {
     if (!disposed) { if (realApp) fn(realApp); else pendingAppCalls.push(fn); }
@@ -520,12 +554,19 @@ function createDeferredFullAuraApp(
   const pendingAttachOrder: Array<readonly [parentId: string, childId: string]> = [];
 
   const makePendingHandle = (entry: PendingNodeEntry): AuraRuntimeNodeHandle => {
-    const live = (): AuraRuntimeNodeHandle | undefined => realApp?.nodes.get(entry.id);
-    const queue = (fn: (t: AuraRuntimeNodeHandle) => void): void => { entry.queuedCalls.push(fn); entry.version += 1; };
+    // The core handle this one was bound to at mount; never another node that later reuses the id.
+    const live = (): AuraRuntimeNodeHandle | undefined => entry.live;
+    // A handle removed before the mount (or whose scene a pre-mount `setScene` replaced) is retired, as on the core.
+    const writable = (): void => {
+      if (entry.retired) {
+        throw Object.assign(new Error(`RUNTIME_NODE_RETIRED: runtime node "${entry.id}" is no longer mounted.`), { code: "RUNTIME_NODE_RETIRED" });
+      }
+    };
+    const queue = (fn: (t: AuraRuntimeNodeHandle) => void): void => { writable(); entry.queuedCalls.push(fn); entry.version += 1; };
     const mut = (fn: (t: AuraRuntimeNodeHandle) => void, local?: () => void) => {
       const t = live();
       if (t) fn(t);
-      else { local?.(); queue(fn); }
+      else { writable(); local?.(); queue(fn); }
       return proxyHandle;
     };
     // Before mount the mask lives on the entry; each change queues the same write for the live handle.
@@ -547,6 +588,7 @@ function createDeferredFullAuraApp(
       isEnabled(channel: number) { return validChannel(channel) && (entry.layers & (1 << channel)) !== 0; }
     };
     const setVec = (dst: [number, number, number], x: number, y: number, z: number): void => {
+      writable();
       dst[0] = x; dst[1] = y; dst[2] = z; entry.dirtyTransform = true; entry.version += 1;
     };
     const vecMethod = (key: "setPosition" | "setPivot" | "setRotation" | "translate", dst: [number, number, number], add = false) =>
@@ -557,7 +599,8 @@ function createDeferredFullAuraApp(
         return proxyHandle;
       };
     const worldMatrix = (): Float32Array => pendingWorldMatrix(entry, new Float32Array(16));
-    const baseHandle: Record<string, unknown> = {
+    const baseHandle: Record<string | symbol, unknown> = {
+      get [PENDING_RUNTIME_HANDLE_LIVE]() { return entry.live; },
       get id() { return entry.id; },
       get kind() { return entry.kind; },
       get name() { return entry.name; },
@@ -582,10 +625,11 @@ function createDeferredFullAuraApp(
       setPivot: vecMethod("setPivot", entry.pivot),
       translate: vecMethod("translate", entry.position, true),
       setRotation: vecMethod("setRotation", entry.rotation),
-      setScale(v: number | AuraVec3) { const t = live(); if (t) t.setScale(v); else { entry.scale = normalizeScaleValue(v); entry.dirtyTransform = true; entry.version += 1; } return proxyHandle; },
+      setScale(v: number | AuraVec3) { const t = live(); if (t) t.setScale(v); else { writable(); entry.scale = normalizeScaleValue(v); entry.dirtyTransform = true; entry.version += 1; } return proxyHandle; },
       setTransform(tr: AuraTransformSpec & { readonly pivot?: AuraVec3 }) {
         const t = live();
         if (t) { t.setTransform(tr); return proxyHandle; }
+        writable();
         if (tr.position) setVec(entry.position, tr.position[0], tr.position[1], tr.position[2]);
         if (tr.rotation) setVec(entry.rotation, tr.rotation[0], tr.rotation[1], tr.rotation[2]);
         if (tr.scale !== undefined) entry.scale = normalizeScaleValue(tr.scale);
@@ -598,6 +642,7 @@ function createDeferredFullAuraApp(
       setInstances(transforms: readonly AuraTransformSpec[], colors?: readonly AuraColor[]) {
         const t = live();
         if (t) { t.setInstances(transforms, colors); return proxyHandle; }
+        writable();
         entry.pendingInstances = { transforms: cloneArg(transforms) as AuraTransformSpec[], ...(colors !== undefined ? { colors: [...colors] } : {}) };
         entry.pendingInstanceMatrices = undefined;
         entry.version += 1;
@@ -606,6 +651,7 @@ function createDeferredFullAuraApp(
       setInstanceMatrices(matrices: Float32Array, count: number, rgba?: Float32Array) {
         const t = live();
         if (t) { t.setInstanceMatrices(matrices, count, rgba); return proxyHandle; }
+        writable();
         const n = Math.max(0, count | 0);
         entry.pendingInstanceMatrices = { matrices: matrices.slice(0, n * 16), count: n, ...(rgba ? { rgba: rgba.slice(0, n * 4) } : {}) };
         entry.pendingInstances = undefined;
@@ -651,6 +697,69 @@ function createDeferredFullAuraApp(
         };
         visit(entry);
       },
+      // three.js Object3D lookups over the pending hierarchy (the node itself, then its id-carrying descendants).
+      getObjectByName: (name: string) => {
+        const t = live(); if (t?.getObjectByName) return t.getObjectByName(name);
+        let found: AuraRuntimeNodeHandle | undefined;
+        (baseHandle.traverse as (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => void)((h) => { if (h.name === name) { found = h; return false; } return undefined; });
+        return found;
+      },
+      getObjectById: (id: string) => {
+        const t = live(); if (t?.getObjectById) return t.getObjectById(id);
+        let found: AuraRuntimeNodeHandle | undefined;
+        (baseHandle.traverse as (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => void)((h) => { if (h.id === id) { found = h; return false; } return undefined; });
+        return found;
+      },
+      getObjectByProperty: (name: string, value: unknown) => {
+        const t = live(); if (t?.getObjectByProperty) return t.getObjectByProperty(name, value);
+        let found: AuraRuntimeNodeHandle | undefined;
+        (baseHandle.traverse as (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => void)((h) => {
+          const own = (h as unknown as Record<string, unknown>)[name];
+          const actual = own !== undefined && typeof own !== "function" ? own : h.userData[name];
+          if (actual === value) { found = h; return false; }
+          return undefined;
+        });
+        return found;
+      },
+      traverseVisible: (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => {
+        const t = live(); if (t?.traverseVisible) { t.traverseVisible(cb); return; }
+        // A hidden node hides its whole sub-tree; `false` stops the walk.
+        const visit = (e: PendingNodeEntry): boolean => {
+          if (!e.visible) return true;
+          const h = e === entry ? proxyHandle : pendingHandles.get(e.id);
+          if (h && cb(h) === false) return false;
+          for (const child of e.children) if (!visit(child)) return false;
+          return true;
+        };
+        visit(entry);
+      },
+      traverseAncestors: (cb: (h: AuraRuntimeNodeHandle) => boolean | void) => {
+        const t = live(); if (t?.traverseAncestors) { t.traverseAncestors(cb); return; }
+        for (let parent = entry.parent; parent; parent = parent.parent) {
+          const h = pendingHandles.get(parent.id);
+          if (h && cb(h) === false) return;
+        }
+      },
+      // Turns the node's forward axis (-Z) toward a world point over the pending hierarchy, written as its Euler
+      // rotation exactly like the mounted handle's lookAt (so later world queries and the mount see the same pose).
+      lookAt: (target: AuraVec3, up: AuraVec3 = [0, 1, 0]) => {
+        const t = live(); if (t?.lookAt) { t.lookAt(target, up); return proxyHandle; }
+        if (target.length !== 3 || !target.every(Number.isFinite)) throw new RangeError("Aura3D lookAt requires a finite vec3 target.");
+        if (up.length !== 3 || !up.every(Number.isFinite)) throw new RangeError("Aura3D lookAt requires a finite vec3 up vector.");
+        writable();
+        const world = worldMatrix();
+        const eye: AuraVec3 = [world[12]!, world[13]!, world[14]!];
+        if (Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) < 1e-12) return proxyHandle;
+        let rotation = lookAtWorldQuaternion(eye, [target[0], target[1], target[2]], [up[0], up[1], up[2]]);
+        if (entry.parent || entry.between) {
+          const parentWorld = entry.parent ? pendingWorldMatrix(entry.parent, new Float32Array(16)) : identityMat4Into(new Float32Array(16));
+          if (entry.between) { const p = new Float32Array(16); multiplyMat4Into(p, parentWorld, entry.between); parentWorld.set(p); }
+          rotation = quaternionMultiply(quaternionConjugate(decomposeMatrix(parentWorld).quaternion), rotation);
+        }
+        const euler = quaternionToEuler(rotation, entry.rotationOrder ?? "ZYX");
+        setVec(entry.rotation, euler[0], euler[1], euler[2]);
+        return proxyHandle;
+      },
       getWorldPosition: (): AuraVec3 => { const t = live(); if (t) return t.getWorldPosition(); return [...decomposeMatrix(worldMatrix()).position] as AuraVec3; },
       getWorldQuaternion: (): readonly [number, number, number, number] => { const t = live(); if (t) return t.getWorldQuaternion(); return decomposeMatrix(worldMatrix()).quaternion; },
       getWorldScale: (): AuraVec3 => { const t = live(); if (t) return t.getWorldScale(); return [...decomposeMatrix(worldMatrix()).scale] as AuraVec3; },
@@ -675,7 +784,9 @@ function createDeferredFullAuraApp(
       attach: (child: AuraRuntimeNodeHandle) => {
         const cid = child.id;
         const childEntry = pendingEntries.get(cid);
-        if (live() || !childEntry) return mut((n) => { n.attach(realApp?.nodes.get(cid) ?? child); });
+        if (live() || !childEntry) return mut((n) => { n.attach(childEntry?.live ?? realApp?.nodes.get(cid) ?? child); });
+        writable();
+        if (childEntry.retired) throw Object.assign(new Error(`RUNTIME_NODE_RETIRED: runtime node "${cid}" is no longer mounted.`), { code: "RUNTIME_NODE_RETIRED" });
         if (childEntry === entry) throw new Error("Aura3D attach() cannot attach a node to itself.");
         for (let ancestor: PendingNodeEntry | undefined = entry; ancestor; ancestor = ancestor.parent) {
           if (ancestor === childEntry) throw new Error("PARENTED_TRANSFORM_CYCLE: cannot attach an ancestor beneath its descendant.");
@@ -732,6 +843,20 @@ function createDeferredFullAuraApp(
     return proxyHandle;
   };
 
+    /** Retire a pending entry and its id-carrying sub-tree (a removed core node takes its descendants with it). */
+    const retirePendingEntry = (entry: PendingNodeEntry): void => {
+      if (entry.parent) {
+        const siblings = entry.parent.children;
+        const index = siblings.indexOf(entry);
+        if (index >= 0) siblings.splice(index, 1);
+      }
+      const visit = (e: PendingNodeEntry): void => {
+        e.retired = true;
+        if (pendingEntries.get(e.id) === e) { pendingEntries.delete(e.id); pendingHandles.delete(e.id); }
+        for (const child of e.children) visit(child);
+      };
+      visit(entry);
+    };
     const registerPendingNode = (raw: AuraSceneNode, parentId?: string): AuraRuntimeNodeHandle | undefined => {
       const id = raw && typeof raw === "object" && "runtime" in raw ? (raw as { readonly runtime?: { readonly id?: string } }).runtime?.id : undefined;
       if (!id) return undefined;
@@ -740,12 +865,17 @@ function createDeferredFullAuraApp(
       const added = new Map<string, PendingNodeEntry>();
       collectPendingRuntimeNodes([raw], added, parent, undefined, parent === undefined);
       for (const [addedId, entry] of added) {
+        // An added node that reuses a live id replaces it: the earlier handle is retired.
+        const replaced = pendingEntries.get(addedId);
+        if (replaced && replaced !== entry) retirePendingEntry(replaced);
         pendingEntries.set(addedId, entry);
         pendingHandles.set(addedId, makePendingHandle(entry));
       }
       return pendingHandles.get(id);
     };
     const rebuildPendingNodes = (snapshot: AuraSceneSnapshot): void => {
+      // The replaced scene's handles are retired; the new scene gets fresh ones (as a core `setScene` does).
+      for (const entry of pendingEntries.values()) entry.retired = true;
       pendingEntries.clear();
       pendingHandles.clear();
       pendingNodeOps.length = 0;
@@ -859,8 +989,66 @@ function createDeferredFullAuraApp(
 
   const needsPhysics = options.physics !== undefined || sceneDeclaresPhysicsNodes(initialSnapshot.nodes);
 
-  const bootPromise: Promise<AuraApp | undefined> = loadFullRuntime(needsPhysics, explicitPhysicsAccess).then(
-    async ({ core, physicsAccess }) => {
+  // `readiness()` waiters registered before the core app exists. The core takes them over when it mounts; before that
+  // a pre-mount `setScene` supersedes them, `dispose()` settles them as disposed and a failed boot as failed.
+  interface PremountReadinessWaiter { readonly options: AuraReadinessOptions; settle(outcome: AuraReadyOutcome): void }
+  const premountReadiness = new Set<PremountReadinessWaiter>();
+  const settlePremountReadiness = (outcome: AuraReadyOutcome): void => {
+    for (const waiter of [...premountReadiness]) waiter.settle(outcome);
+  };
+  const bootFailureOutcome = (): AuraReadyOutcome => ({
+    state: "failed",
+    code: readinessErrorCode(bootError, "runtime-load-failed"),
+    message: formatDiagnosticError(bootError ?? new Error("Aura3D runtime failed to load."))
+  });
+
+  const adoptCore = (mounted: AuraApp): void => {
+    realApp = mounted;
+    bindMountedAuraApp(facade, mounted);
+    // The live-app registry keeps listing the handle the caller holds.
+    adoptLiveAuraApp(facade, mounted);
+    releasePendingFlags();
+    // A queued call that throws on the core app would have thrown at its call site on a booted app. It is reported
+    // (console and `diagnostics().errors`) and the rest of the queue still replays, so one bad call cannot leave the
+    // app half adopted.
+    const replay = (run: () => void): void => {
+      try { run(); } catch (error) { reportPremountError(`Queued call failed when the app mounted: ${errorText(error)}`); }
+    };
+    for (const op of pendingNodeOps.splice(0, pendingNodeOps.length)) replay(() => op(mounted));
+    // Re-parent first; each child's dirty local transform (already relative to its parent) is applied below.
+    for (const [parentId, childId] of pendingAttachOrder.splice(0, pendingAttachOrder.length)) {
+      const liveParent = mounted.nodes.get(parentId), liveChild = mounted.nodes.get(childId);
+      if (liveParent && liveChild) replay(() => { liveParent.attach(liveChild); });
+    }
+    for (const [id, entry] of pendingEntries) {
+      const targetNode = mounted.nodes.get(id);
+      if (!targetNode) continue;
+      // From here on the pending handle is this core handle (identity-bound, so a later id reuse is not followed).
+      entry.live = targetNode;
+      if (entry.dirtyTransform) replay(() => { targetNode.setTransform({ position: entry.position, rotation: entry.rotation, scale: entry.scale, pivot: entry.pivot }); });
+      if (entry.pendingInstances) replay(() => { targetNode.setInstances(entry.pendingInstances!.transforms, entry.pendingInstances!.colors); });
+      if (entry.pendingInstanceMatrices) replay(() => { targetNode.setInstanceMatrices(entry.pendingInstanceMatrices!.matrices, entry.pendingInstanceMatrices!.count, entry.pendingInstanceMatrices!.rgba); });
+      if (Object.keys(entry.userData).length > 0) Object.assign(targetNode.userData, entry.userData);
+      for (const call of entry.queuedCalls.splice(0, entry.queuedCalls.length)) replay(() => call(targetNode));
+    }
+    for (const call of pendingAppCalls.splice(0, pendingAppCalls.length)) replay(() => call(mounted));
+    replay(() => physicsHandoff.flush());
+    for (const cb of frameCallbacks) realUnsubs.set(cb, mounted.onFrame(cb));
+    if (pauseTouched) { if (paused) mounted.pause(); else mounted.resume(); }
+    // Pre-mount readiness waiters now wait on the core app's mount.
+    for (const waiter of [...premountReadiness]) {
+      premountReadiness.delete(waiter);
+      mounted.readiness(waiter.options).then(waiter.settle, (error: unknown) => {
+        waiter.settle({ state: "failed", code: readinessErrorCode(error), message: formatDiagnosticError(error) });
+      });
+    }
+  };
+
+  /** The core app once it exists (`undefined` when the facade was disposed first or the boot failed, see `bootError`). */
+  // Started from a resolved promise, so it never runs before the facade below is constructed.
+  const corePromise: Promise<AuraApp | undefined> = Promise.resolve().then(async () => {
+    try {
+      const { core, physicsAccess } = await loadFullRuntime(needsPhysics, explicitPhysicsAccess);
       if (disposed) return undefined;
       // Optional lanes the scene needs (prd07 effects, prd10 world, prd13 looks, ...) register their app
       // extensions and per-app systems at core-app creation. The renderer mount loads them too, but a
@@ -875,44 +1063,32 @@ function createDeferredFullAuraApp(
         effectsRequested || hasPendingGameEffects() || effectsLaneRequested(options) ? lanes.ensureEffectsLane() : undefined
       ]);
       if (disposed) return undefined;
+      // Construction errors the core app throws synchronously (scene validation, physics staging) land here: the
+      // cached-core path throws them from `createAuraApp`; this path rejects `ready()` and fails `readiness()`.
       const mounted = core.createAuraAppWithPhysicsWorldAccess(physicsAccess, mountTarget, {
         ...options,
         scene: currentSceneInput,
         ...(assetChannel ? { [PREMOUNT_ASSET_CHANNEL]: assetChannel } : {})
       });
       if (disposed) { mounted.dispose(); return undefined; }
-      realApp = mounted;
-      bindMountedAuraApp(facade, mounted);
-      releasePendingFlags();
-      for (const op of pendingNodeOps.splice(0, pendingNodeOps.length)) op(mounted);
-      // Re-parent first; each child's dirty local transform (already relative to its parent) is applied below.
-      for (const [parentId, childId] of pendingAttachOrder.splice(0, pendingAttachOrder.length)) {
-        const liveParent = mounted.nodes.get(parentId), liveChild = mounted.nodes.get(childId);
-        if (liveParent && liveChild) liveParent.attach(liveChild);
-      }
-      for (const [id, entry] of pendingEntries) {
-        const targetNode = mounted.nodes.get(id);
-        if (!targetNode) continue;
-        if (entry.dirtyTransform) targetNode.setTransform({ position: entry.position, rotation: entry.rotation, scale: entry.scale, pivot: entry.pivot });
-        if (entry.pendingInstances) targetNode.setInstances(entry.pendingInstances.transforms, entry.pendingInstances.colors);
-        if (entry.pendingInstanceMatrices) targetNode.setInstanceMatrices(entry.pendingInstanceMatrices.matrices, entry.pendingInstanceMatrices.count, entry.pendingInstanceMatrices.rgba);
-        if (Object.keys(entry.userData).length > 0) Object.assign(targetNode.userData, entry.userData);
-        for (const call of entry.queuedCalls.splice(0, entry.queuedCalls.length)) call(targetNode);
-      }
-      for (const call of pendingAppCalls.splice(0, pendingAppCalls.length)) call(mounted);
-      for (const cb of frameCallbacks) realUnsubs.set(cb, mounted.onFrame(cb));
-      if (pauseTouched) { if (paused) mounted.pause(); else mounted.resume(); }
-      await mounted.ready();
+      adoptCore(mounted);
       return mounted;
-    },
-    (error: unknown) => {
+    } catch (error: unknown) {
       releasePendingFlags();
       bootError = error instanceof Error ? error : new Error(String(error));
       // No core app adopted the channel: close it so pending and later app-owned loads settle as cancelled.
       assetChannel?.scope.dispose();
+      // The app never came alive: it leaves the live-app registry, as a construction that threw never joined it.
+      unregisterAuraApp(facade);
+      if (!disposed) settlePremountReadiness(bootFailureOutcome());
       return undefined;
     }
-  );
+  });
+  /** The core app once it exists and its first `ready()` has settled. */
+  const bootPromise: Promise<AuraApp | undefined> = corePromise.then(async (mounted) => {
+    if (mounted && !disposed) await mounted.ready();
+    return mounted;
+  });
   void bootPromise.catch(() => undefined);
 
   let pendingNodesVersion = 0;
@@ -923,7 +1099,12 @@ function createDeferredFullAuraApp(
     require: (id: string) => {
       if (realApp) return realApp.nodes.require(id);
       const found = pendingHandles.get(id);
-      if (!found) throw new Error(`Aura3D runtime node "${id}" was not found in the active scene.`);
+      if (!found) {
+        throw new AuraRuntimeError(
+          "missing-asset",
+          `Aura3D runtime node "${id}" was not found. Suggested fix: add .runtime({ id: "${id}" }) to the model, primitive, group, or label you want to mutate.`
+        );
+      }
       return found;
     },
     all: () => realApp?.nodes.all() ?? [...pendingHandles.values()],
@@ -935,6 +1116,7 @@ function createDeferredFullAuraApp(
       const built = candidate && typeof candidate === "object" && !("kind" in candidate)
         ? (typeof candidate.toJSON === "function" ? candidate.toJSON() : typeof candidate.build === "function" ? candidate.build() : undefined)
         : (node as AuraSceneNode | undefined);
+      if (built && sceneDeclaresPhysicsNodes([built])) pendingNodesDeclarePhysics = true;
       pendingNodesVersion += 1;
       const parentId = typeof addOptions === "string" ? addOptions : addOptions?.parent;
       return (built ? registerPendingNode(built, parentId) : undefined) as AuraRuntimeNodeHandle;
@@ -944,13 +1126,14 @@ function createDeferredFullAuraApp(
       // The public registry accepts an id or a handle; a pending handle carries its runtime id.
       const id = typeof idOrHandle === "string" ? idOrHandle : idOrHandle?.id;
       if (typeof id !== "string") return false;
-      pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "remove", [id]); });
-      const existed = pendingHandles.delete(id);
+      // A handle removes only the node it names: a retired handle whose id was reused removes nothing.
+      if (typeof idOrHandle !== "string" && pendingHandles.get(id) !== idOrHandle) return false;
       const removed = pendingEntries.get(id);
-      if (removed?.parent) removed.parent.children.splice(removed.parent.children.indexOf(removed), 1);
-      pendingEntries.delete(id);
-      if (existed) pendingNodesVersion += 1;
-      return existed;
+      if (!removed) return false;
+      pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "remove", [id]); });
+      retirePendingEntry(removed);
+      pendingNodesVersion += 1;
+      return true;
     },
     /** Increments on add/remove, as on the core registry. */
     get version() { return realApp ? (realApp.nodes.version ?? 0) : pendingNodesVersion; }
@@ -962,31 +1145,51 @@ function createDeferredFullAuraApp(
     elapsedTime += safeDt;
     if (frameCallbacks.size > 0) {
       const info = { dt: safeDt, fixedDt: 1 / 60, time: elapsedTime, frame: frameCount, alpha: 1, paused, source: "manual" as const, substep: 0, substeps: 1 };
-      for (const cb of [...frameCallbacks]) cb(info);
+      for (const cb of [...frameCallbacks]) {
+        // Disposal or an unsubscribe may occur in an earlier callback.
+        if (disposed) break;
+        if (!frameCallbacks.has(cb)) continue;
+        // As on the core app: a throwing callback is reported once and the others (and later frames) keep running.
+        try { cb(info); } catch (error) { reportPremountError(`onFrame callback threw: ${errorText(error)}`); }
+      }
     }
   };
 
   const fallbackBackend: AuraBackend = !target ? "headless" : options.renderer?.backend === "webgpu" ? "webgpu" : "webgl2";
 
-  const physicsFacade = new Proxy({
-    ready: async () => { const mounted = realApp ?? (await bootPromise); if (bootError) throw bootError; await mounted?.physics?.ready?.(); },
-    onCollision: (listener: (...args: unknown[]) => void) => queueUnsubCall((m) => m.physics?.onCollision?.(listener as never)),
-    get bodies() {
-      return realApp?.physics?.bodies ?? {
-        ids: () => [], has: () => false, get: () => undefined, all: () => [],
-        require: (id: string) => { throw new Error(`Aura3D physics body "${id}" is not ready yet. Await app.physics.ready() or app.ready().`); }
-      };
+  // `app.physics` before the core app exists, with the documented on-demand semantics (docs/concepts/physics.md):
+  // collision/trigger handlers queue, `step()` / `contacts()` return `[]`, every other member throws a typed
+  // `PHYSICS_NOT_READY` (or the boot failure), and `await app.physics.ready()` loads the runtime. The same object stays
+  // `app.physics` after the mount and forwards every member to the core app's physics runtime.
+  const physicsHandoff = createOnDemandPhysicsFacade({
+    isReady: () => realApp !== undefined,
+    async load() {
+      const mounted = realApp ?? (await corePromise);
+      if (bootError) throw bootError;
+      if (!mounted) throw new Error("Aura3D app was disposed.");
+      await mounted.physics?.ready?.();
     },
-    step: (dt = 1 / 60) => realApp?.physics?.step?.(dt),
-    contacts: () => realApp?.physics?.contacts?.() ?? []
-  }, {
-    get(targetObj, prop, receiver) {
-      if (realApp?.physics && prop !== "ready" && prop !== "onCollision") {
-        const value = boundProp(realApp.physics as object, prop);
-        if (value !== undefined) return value;
+    failure: () => bootError,
+    real: () => realApp!.physics,
+    layers: (options.physics as { readonly layers?: AuraCollisionLayers } | undefined)?.layers
+  });
+  // Declared bodies the core app will stage at mount: the initial or replacement scene's, or nodes added before it.
+  let pendingNodesDeclarePhysics = false;
+  const premountBodiesDeclared = (): boolean => pendingNodesDeclarePhysics || sceneDeclaresPhysicsNodes(currentSnapshot.nodes);
+  // With no declared body the empty registry is the true pre-mount answer (no body can exist until `createBody`, which
+  // needs the runtime); with declared bodies pending, every read throws the typed PHYSICS_NOT_READY.
+  const emptyBodies = { ids: () => [], all: () => [], has: () => false, get: () => undefined };
+  const physicsFacade = new Proxy(physicsHandoff.facade as object, {
+    get(target, key) {
+      if (key === "bodies" && !realApp && !bootError && !premountBodiesDeclared()) {
+        const pending = Reflect.get(target, key) as Record<string, unknown>;
+        return new Proxy(emptyBodies, {
+          get: (empty, member) => (typeof member === "string" && member in empty) ? Reflect.get(empty, member) : Reflect.get(pending, member)
+        });
       }
-      return Reflect.has(targetObj, prop) ? Reflect.get(targetObj, prop, receiver) : undefined;
-    }
+      return Reflect.get(target, key);
+    },
+    has: (target, key) => Reflect.has(target, key)
   });
 
   // Before the core adopts it the facade owns the channel; afterwards the core app's disposal closes it.
@@ -1022,6 +1225,8 @@ function createDeferredFullAuraApp(
       ).surface;
       return pendingCompute;
     },
+    // Before mount: the on-demand pre-mount surface. Once mounted, the core app's own `app.physics` (same identity and
+    // getter, so e.g. a missing backend throws PHYSICS_BACKEND_MISSING from the read, as on a core app).
     get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
     input: (inputOptions: GameInputOptions): GameInputController => createDeferredInputController(inputOptions),
     setOutputOverlay: (overlaySpec: Record<string, unknown>) => deferOverlay(overlaySpec),
@@ -1035,7 +1240,11 @@ function createDeferredFullAuraApp(
       currentSceneInput = next;
       currentSnapshot = normalized;
       if (realApp) realApp.setScene(next);
-      else rebuildPendingNodes(currentSnapshot);
+      else {
+        rebuildPendingNodes(currentSnapshot);
+        // Readiness asked for the replaced scene is superseded, as a core `setScene` supersedes the mount in flight.
+        settlePremountReadiness({ state: "superseded" });
+      }
     },
     onFrame(cb: AuraFrameCallback) {
       if (disposed) return () => {};
@@ -1056,17 +1265,40 @@ function createDeferredFullAuraApp(
     stepAsync: async (dt = 1 / 60): Promise<void> => (await requireMounted()).stepAsync(dt),
     // Once the core app exists it owns readiness: a `setScene()` remount is in flight there, so awaiting only the
     // boot would resolve before the replacement scene has a renderer (and `step()` would draw nothing).
+    // A boot that failed (the core app's construction threw, or the runtime could not load) rejects with that error:
+    // the same error `createAuraApp` throws synchronously once the runtime is cached.
     ready: async (): Promise<void> => {
-      const mounted = realApp ?? (await bootPromise);
-      if (mounted && !disposed) await mounted.ready();
+      const mounted = realApp ?? (await corePromise);
+      if (disposed) return;
+      if (bootError) throw bootError;
+      if (mounted) await mounted.ready();
     },
-    async readiness(opts?: AuraReadinessOptions): Promise<AuraReadyOutcome> {
-      const mounted = realApp ?? (await bootPromise);
-      if (disposed) return { state: "disposed", revision: 1 } as unknown as AuraReadyOutcome;
-      if (bootError || !mounted) return { state: "failed", revision: 1, error: bootError ?? new Error("Aura3D runtime failed to load.") } as unknown as AuraReadyOutcome;
-      return mounted.readiness(opts);
+    // Same outcomes as the core app's `readiness()`. Before the core exists a waiter is cancelled by its signal,
+    // superseded by a `setScene`, settled by `dispose()`, failed by a failed boot, and otherwise handed to the core.
+    readiness(opts: AuraReadinessOptions = {}): Promise<AuraReadyOutcome> {
+      if (realApp) return realApp.readiness(opts);
+      if (disposed) return Promise.resolve({ state: "disposed" });
+      if (opts.signal?.aborted) return Promise.resolve({ state: "cancelled" });
+      if (bootError) return Promise.resolve(bootFailureOutcome());
+      return new Promise<AuraReadyOutcome>((resolve) => {
+        let settled = false;
+        const signal = opts.signal;
+        const waiter: PremountReadinessWaiter = {
+          options: opts,
+          settle(outcome) {
+            if (settled) return;
+            settled = true;
+            premountReadiness.delete(waiter);
+            signal?.removeEventListener("abort", onAbort);
+            resolve(outcome);
+          }
+        };
+        const onAbort = (): void => waiter.settle({ state: "cancelled" });
+        signal?.addEventListener("abort", onAbort, { once: true });
+        premountReadiness.add(waiter);
+      });
     },
-    readyStrict: async (opts?: AuraReadinessOptions) => (await requireMounted()).readyStrict(opts),
+    readyStrict: async (opts?: AuraReadinessOptions) => readyStrictOutcome(await base.readiness(opts)),
     // Core-app members a caller may read before the mount: no compile has run yet, and no renderer can capture.
     compileEvidence: () => realApp ? (realApp.compileEvidence?.() ?? {}) : {},
     getFrameCapture: (frame: object, captureOptions?: Parameters<NonNullable<AuraApp["getFrameCapture"]>>[1]) => {
@@ -1075,7 +1307,24 @@ function createDeferredFullAuraApp(
     },
     contextLossSupport: () => realApp?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" as const },
     renderTermination: () => realApp?.renderTermination?.(),
-    diagnostics: (): AuraDiagnostics => realApp ? realApp.diagnostics() : ({ backend: fallbackBackend, errors: bootError ? [bootError.message] : [], warnings: [], stats: { frame: frameCount, drawCalls: 0, triangles: 0 } } as unknown as AuraDiagnostics),
+    diagnostics: (): AuraDiagnostics => {
+      if (realApp) {
+        const mounted = realApp.diagnostics();
+        return premountErrors.length ? { ...mounted, errors: [...premountErrors, ...mounted.errors] } : mounted;
+      }
+      // Before the mount: the required `AuraDiagnostics` fields with nothing drawn yet (the renderer report and scene
+      // evidence belong to the core app and appear once it exists).
+      return {
+        backend: fallbackBackend,
+        fps: 0,
+        drawCalls: 0,
+        renderSize: [0, 0],
+        assets: [],
+        errors: [...premountErrors, ...(bootError ? [errorText(bootError)] : [])],
+        warnings: [],
+        stats: { frame: frameCount, drawCalls: 0, triangles: 0 }
+      } as AuraDiagnostics;
+    },
     evidence: (o?: unknown) => {
       if (realApp) return realApp.evidence(o as never);
       // Not mounted yet (or never, in Node): collect from the pending nodes and the facade clock so the
@@ -1086,13 +1335,19 @@ function createDeferredFullAuraApp(
       }
       return ({ kind: "aura-game-runtime-evidence", backend: fallbackBackend, frame: frameCount, time: elapsedTime, warnings: [], errors: [] } as never);
     },
-    dispose() { disposed = true; releasePendingFlags(); cleanupDeferred(); if (realApp) realApp.dispose(); else { closeAssetChannel(); createdCanvas?.remove(); } },
+    dispose() {
+      disposed = true; releasePendingFlags(); cleanupDeferred();
+      if (realApp) { realApp.dispose(); unregisterAuraApp(facade); }
+      else { closeAssetChannel(); unregisterAuraApp(facade); settlePremountReadiness({ state: "disposed" }); createdCanvas?.remove(); }
+    },
     async disposeAsync(): Promise<void> {
-      if (realApp) { disposed = true; cleanupDeferred(); return realApp.disposeAsync(); }
+      if (realApp) { disposed = true; cleanupDeferred(); try { return await realApp.disposeAsync(); } finally { unregisterAuraApp(facade); } }
       if (disposed) return;
       disposed = true;
       releasePendingFlags();
       closeAssetChannel();
+      unregisterAuraApp(facade);
+      settlePremountReadiness({ state: "disposed" });
       const mounted = await bootPromise;
       if (mounted) await mounted.disposeAsync(); else createdCanvas?.remove();
       cleanupDeferred();
@@ -1125,6 +1380,10 @@ function createDeferredFullAuraApp(
   // The app's asset channel exists from the first call: `texture.load(url, { app })` joins it before the core
   // app exists, and the core adopts the same scope and manager when it mounts.
   if (assetChannel) bindAppAssetEventScope(facade, assetChannel.scope);
+  // Live on the page from creation, like a core app (`auraAppRegistry`, `__AURA3D_LIVE_APPS__` for route-state apps);
+  // the core app it boots is adopted under this handle. A worker app registers its worker-backed app itself once that
+  // resolves (as the core's worker path does), so it is not listed twice.
+  if (options.worker === undefined) registerAuraApp(facade, { publish: options.routeState !== false });
   return facade;
 }
 

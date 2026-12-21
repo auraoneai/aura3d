@@ -26,8 +26,15 @@ const liveAuraApps = new Set<AuraApp>();
 /** Apps that published the page-global registry handle; the global is removed with the last of them. */
 const publishedAuraApps = new Set<AuraApp>();
 
+/**
+ * The public handle an inner app answers to: the lazily booting `createAuraApp` facade adopts the core (or worker) app
+ * it boots, so the registry lists the object the caller holds, once, and the inner app's own disposal removes it.
+ */
+const publicAppOf = new WeakMap<AuraApp, AuraApp>();
+
 /** `publish: false` (embedded apps) registers for ownerless-builder lookup without touching `globalThis`. */
 export function registerAuraApp(app: AuraApp, options: { readonly publish?: boolean } = {}): void {
+  app = publicAppOf.get(app) ?? app;
   liveAuraApps.add(app);
   if (options.publish !== false) {
     publishedAuraApps.add(app);
@@ -37,7 +44,19 @@ export function registerAuraApp(app: AuraApp, options: { readonly publish?: bool
   }
 }
 
+/**
+ * `publicApp` (a facade registered since its creation) now fronts `inner`: the registry keeps listing `publicApp` in
+ * `inner`'s place, and `unregisterAuraApp(inner)` (the inner app's disposal) removes `publicApp`.
+ */
+export function adoptLiveAuraApp(publicApp: AuraApp, inner: AuraApp): void {
+  if (publicApp === inner) return;
+  publicAppOf.set(inner, publicApp);
+  if (liveAuraApps.delete(inner)) liveAuraApps.add(publicApp);
+  if (publishedAuraApps.delete(inner)) publishedAuraApps.add(publicApp);
+}
+
 export function unregisterAuraApp(app: AuraApp): void {
+  app = publicAppOf.get(app) ?? app;
   liveAuraApps.delete(app);
   if (!publishedAuraApps.delete(app) || publishedAuraApps.size > 0 || typeof globalThis === "undefined") return;
   const page = globalThis as Record<string, unknown>;

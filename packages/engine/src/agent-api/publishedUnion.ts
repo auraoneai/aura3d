@@ -13,7 +13,7 @@ export { auditArtDirection } from "../contracts/art.js";
 export type { ArtDirectionViolation, GameAcceptance, GameBudgets, GameEntryV2, GameGenre, RebuildTier, RouteHealthQualityGate } from "../contracts/art.js";
 export type { AuraAssetBudget, AuraAssetDecodersOption, AuraAssetLodLevel, AuraAssetLodOption, AuraAssetRequiredDecoder, AuraAssetVariants, AuraAssetsOption, AuraModelColliderOption, AuraModelLodOption } from "../contracts/assets.js";
 export { StubAppAtmosphere } from "../contracts/atmosphere.js";
-export type { AuraAppAtmosphere, AuraHeightFogSpec, AuraSkyNode, AuraSkySpec, AuraSkySunSpec, AuraVolumetricFogSpec } from "../contracts/atmosphere.js";
+export type { AuraAppAtmosphere, AuraHeightFogSpec, AuraSkyNode, AuraSkySpec, AuraSkySunSpec, AuraVolumetricFogNoise, AuraVolumetricFogSpec } from "../contracts/atmosphere.js";
 export { stubCameraRigFactories } from "../contracts/camera.js";
 export type { AuraCameraController, AuraCameraEvidence, AuraCameraLayer, AuraCameraOption, AuraCameraPose, AuraCameraProbe, AuraCameraRailOptions, AuraCameraRig, AuraCameraRigContext, AuraCameraRigFactories, AuraCameraSequence, AuraCameraSequencePlayback, AuraCameraShot, AuraCameraSubject, AuraEaseName, AuraFovKickLayer, AuraPunchLayer, AuraTraumaLayer } from "../contracts/camera.js";
 export { DIAGNOSTIC_ONLY_FIELDS, asRuntimeCompiled, bindRuntimeCompiled, compileScene, compilerSlot, nodeHandlerFor, nodeHandlersAll, optionCoverageRows, registerNodeHandler, registerOptionCoverage, setCompilerImpl, updateCompiledScene } from "../contracts/compiler.js";

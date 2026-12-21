@@ -20,6 +20,7 @@ export function staticRig(pose: Partial<AuraCameraPose> = {}, id = "static"): Au
   const full: AuraCameraPose = { ...DEFAULT_POSE, ...pose };
   return {
     id,
+    fixed: true,
     update: () => full,
     reset: () => {
       /* static rig keeps its authored pose */

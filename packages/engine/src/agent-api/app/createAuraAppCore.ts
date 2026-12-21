@@ -59,6 +59,7 @@ import { StubAppEffects } from "../../contracts/effects.js";
 import { StubAppAtmosphere } from "../../contracts/atmosphere.js";
 import { worldQueriesSlot } from "../../contracts/world.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
+import { readinessErrorCode, readyStrictOutcome } from "./readinessOutcome.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import { assertWarmupActive, beginRendererPrecompileRequest, waitForWarmup, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode, type RenderDevice } from "@aura3d/rendering";
@@ -458,14 +459,6 @@ function waitForReadiness(result: Promise<AuraReadyOutcome>, signal?: AbortSigna
     // Abort may race registration for a foreign AbortSignal implementation.
     if (signal.aborted) abort();
   });
-}
-
-function readinessErrorCode(error: unknown, fallback = "renderer-mount-failed"): string {
-  try {
-    const code = (error as { code?: unknown } | null)?.code;
-    if (typeof code === "string" && /^[\w.-]{1,80}$/.test(code)) return code;
-  } catch { /* A hostile error getter is not a reason to lose readiness. */ }
-  return fallback;
 }
 
 /** Restrict a bridge authority to one app mount, even if the bridge survives a remount. */
@@ -2998,13 +2991,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       return waitForReadiness(stage === "first-frame" ? mountReadiness.firstFrame.promise : mountReadiness.renderer.promise, readinessOptions.signal);
     },
     async readyStrict(readinessOptions: AuraReadinessOptions = {}) {
-      const outcome = await app.readiness(readinessOptions);
-      if (outcome.state === "ready") return outcome;
-      const message = outcome.state === "failed" ? outcome.message : `Aura3D readiness ${outcome.state}.`;
-      const error = new Error(message);
-      error.name = outcome.state === "cancelled" ? "AbortError" : "AuraReadinessError";
-      Object.assign(error, { code: outcome.state === "failed" ? outcome.code : outcome.state });
-      throw error;
+      return readyStrictOutcome(await app.readiness(readinessOptions));
     },
     onRenderTermination(listener) {
       if (disposed) return () => {};

@@ -32,3 +32,15 @@ export function declarePendingAppFlags(facade: object, source: unknown): () => v
 export function pendingAppFlagDeclarations(): ReadonlyMap<object, unknown> {
   return pendingDeclarations;
 }
+
+/**
+ * A runtime node handle the facade returned before the boot (`app.nodes.require(id)` on a cold app) answers this key
+ * with the core handle it was bound to at mount, so internals keyed by core handles (scene queries) resolve it.
+ */
+export const PENDING_RUNTIME_HANDLE_LIVE = Symbol.for("aura3d.pendingRuntimeHandle.live");
+
+/** The core handle behind a pre-boot facade handle once the app has mounted; any other handle is returned as is. */
+export function liveRuntimeHandle<T extends object>(handle: T): T {
+  const live = (handle as Record<symbol, unknown>)[PENDING_RUNTIME_HANDLE_LIVE];
+  return live && typeof live === "object" ? live as T : handle;
+}
