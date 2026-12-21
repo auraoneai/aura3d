@@ -49,7 +49,7 @@ import { tslLighting } from "./lighting.js";
 import { tslMaterialX } from "./materialX.js";
 import { buildDepthPass, buildPostPass, buildToonOutlinePass, type TslPassInputs } from "./display.js";
 import { TSL_UTIL_EXTRA_NAMES, TSL_UTIL_NAMES, tslUtils } from "./utils.js";
-import { tslHexTileSample } from "../proceduralStudiesWave2.js";
+import { tslHexTileSample } from "./hexTileSample.js";
 export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";

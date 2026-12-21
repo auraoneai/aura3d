@@ -100,7 +100,7 @@ export type TslNodeData =
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
   | { readonly k: "loopIndex" }
-  | { readonly k: "call"; readonly native?: import("./stageFunctions.js").PairedExpression; readonly operationId?: string; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
+  | { readonly k: "call"; readonly native?: import("./pairedExpression.js").PairedExpression; readonly operationId?: string; readonly block: TslBlock; readonly result: TslNode; readonly args: readonly TslNode[] };
 
 export type TslInput = TslNode | number | boolean | readonly number[] | string;
 

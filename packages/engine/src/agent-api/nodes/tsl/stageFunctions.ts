@@ -1,14 +1,12 @@
 import { TslNode, constNode, construct, constructMatrix, op, toNode, tslError, type TslInput, type TslType } from "./ir.js";
 import { tslAccessors, tslUv } from "./accessors.js";
 import { compileGlslFunction } from "./translator.js";
+import type { PairedExpression } from "./pairedExpression.js";
+
+export { pairedExpression, type PairedExpression } from "./pairedExpression.js";
 
 type Numeric = Exclude<TslType, "sampler2D">;
 type Inputs<T extends readonly Numeric[], V> = { -readonly [K in keyof T]: V };
-export interface PairedExpression {
-  readonly stage: "vertex" | "fragment" | "both";
-  readonly glsl: string;
-  readonly wgsl: string;
-}
 
 /** Trusted shader expressions use $0, $1, ... for arguments. The reference also runs on the CPU. */
 function code<const T extends readonly Numeric[]>(definition: PairedExpression & {
@@ -39,13 +37,6 @@ function code<const T extends readonly Numeric[]>(definition: PairedExpression &
     if (!(result instanceof TslNode) || result.type !== output) return tslError("tsl-type-mismatch", `code must return ${output}`);
     return new TslNode(output, { k: "call", args, result, block: [], native: { stage, glsl, wgsl } });
   };
-}
-
-export function pairedExpression(source: PairedExpression, stage: "vertex" | "fragment", language: "glsl" | "wgsl", args: string[]): string {
-  if (source.stage !== "both" && source.stage !== stage) {
-    return tslError("invalid-tsl-graph", `Cannot use a ${source.stage}-only function in the ${stage} stage`);
-  }
-  return source[language].replace(/\$(\d+)/g, (_, i: string) => `(${args[Number(i)]})`);
 }
 
 function checked(input: TslInput, type: Numeric): TslNode {

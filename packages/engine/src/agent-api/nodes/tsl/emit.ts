@@ -34,7 +34,7 @@ import { isGraphFailure } from "../../materials/graphAdapter.js";
 import { validateNodeSlots, hasLightingSlots, migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
-import { pairedExpression } from "./stageFunctions.js";
+import { pairedExpression } from "./pairedExpression.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../materials/customSpec.js";
 

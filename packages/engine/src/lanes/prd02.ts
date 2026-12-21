@@ -44,7 +44,7 @@ export {
 export { descriptorToAuraLightData } from "../agent-api/compiler/lights.js";
 export { probes, type AuraProbeNode, type AuraReflectionProbeOptions, type AuraIrradianceVolumeOptions } from "../agent-api/nodes/probes.js";
 export { prd02EnvironmentBuilders, type AuraEnvironmentNodeV2, type AuraEnvironmentPresetName } from "../agent-api/nodes/environments.js";
-export { prd02KitLighting } from "../agent-api/nodes/sceneKitsCore.js";
+export { prd02KitLighting } from "../agent-api/nodes/sceneKitLighting.js";
 
 /**
  * C-34 `look/ambient-flattens` (PRD-02): an ambient light stronger than 1

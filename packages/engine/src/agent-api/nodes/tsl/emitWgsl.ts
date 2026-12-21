@@ -33,7 +33,7 @@ import {
 } from "./ir.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { assertRegisteredCall } from "./operations.js";
-import { pairedExpression } from "./stageFunctions.js";
+import { pairedExpression } from "./pairedExpression.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
