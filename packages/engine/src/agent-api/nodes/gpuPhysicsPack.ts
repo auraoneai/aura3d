@@ -48,13 +48,31 @@ import {
 } from "../RootGeometry.js";
 import { auraColorToHex } from "../color.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
+import { pointStream } from "./pointStream.js";
+import { AvbdFragmentDriver, buildFragmentGroup } from "./avbdFragments.js";
+import {
+  GpuSolverBinding,
+  MeshSimDriver,
+  ParticleSimDriver,
+  attachSimDriver,
+  collidePointSet,
+  defaultSimRuntimeId,
+  hexToLinear,
+  recomputeVertexNormals,
+  type AuraSimColliderWorld,
+  type AuraSimCollisionStats,
+  type AuraSimDriveOptions,
+  type AuraSimGpuBuffer,
+  type GpuSolverLike,
+  type MeshFrame,
+  type SimTransform
+} from "../physics/simDrivers.js";
 import type {
   AuraColor,
-  AuraEffectNode,
   AuraGroupNode,
   AuraMaterialSpec,
+  AuraPointsNode,
   AuraPrimitiveNode,
   AuraVec3
 } from "./types.js";
@@ -85,7 +103,7 @@ export type DeformableMeshSource =
   | null
   | undefined;
 
-export interface PhysicsDeformableOptions {
+export interface PhysicsDeformableOptions extends AuraSimDriveOptions {
   readonly mode: DeformableMode;
   readonly weave?: ClothWeavePreset;
   readonly tearThreshold?: number;
@@ -179,20 +197,60 @@ function extractDeformableMesh(mesh: DeformableMeshSource, pinnedIndices?: reado
   return pinnedIndices ? { ...input, pinnedIndices } : input;
 }
 
+/** CPU budget used when the deformable cannot run on WebGPU (WebGL2 or a failed device). */
+const DEFORMABLE_CPU_BUDGET = { substeps: 2, vCycles: 1 } as const;
+
+/** Drives a `NeuralDeformableSolver` into its custom-geometry node; tears are published with `setGeometry`. */
+class DeformableSimDriver extends MeshSimDriver<NeuralDeformableStepStats> {
+  readonly kind = "physics.deformable";
+  constructor(readonly solver: NeuralDeformableSolver, options: AuraSimDriveOptions | undefined) {
+    super(options, 0.02);
+    this.gpu = new GpuSolverBinding(solver as unknown as GpuSolverLike, "physics.deformable", DEFORMABLE_CPU_BUDGET,
+      () => `${solver.vertexCount} vertices, ${DEFORMABLE_CPU_BUDGET.substeps} substeps, ${DEFORMABLE_CPU_BUDGET.vCycles} V-cycle`);
+    // Same-frame display on WebGPU: the node's custom geometry record is position, normal (24 bytes) plus uv when the
+    // mesh has one (32 bytes); the solver packs exactly that record each GPU step.
+    const hasUv = solver.uvs.length >= solver.vertexCount * 2 && solver.vertexCount > 0;
+    solver.enableGpuDisplay(hasUv ? { strideBytes: 32, uvOffsetBytes: 24 } : { strideBytes: 24 });
+    this.seedPublished(this.meshFrame());
+  }
+  protected advance(dt: number): NeuralDeformableStepStats { return this.solver.step(dt); }
+  protected collide(world: AuraSimColliderWorld | undefined, transform: SimTransform, dt: number): AuraSimCollisionStats {
+    const sv = this.solver;
+    const stats = collidePointSet({ positions: sv.positions, velocities: sv.velocities, inverseMass: sv.invMasses, count: sv.vertexCount, radius: 0.01 }, world, transform, this.coupling, dt);
+    if (stats.contacts > 0) recomputeVertexNormals(sv.positions, sv.indices, sv.normals);
+    return stats;
+  }
+  protected meshFrame(): MeshFrame {
+    const sv = this.solver;
+    return { positions: sv.positions, normals: sv.normals, uvs: sv.uvs, indices: sv.indices };
+  }
+  protected override gpuVertexStream(): AuraSimGpuBuffer | undefined {
+    return this.solver.gpuDisplayBuffers();
+  }
+}
+
 export class AuraDeformableNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode> {
   readonly solver: NeuralDeformableSolver;
   readonly wgsl: string;
+  /** @internal App-loop driver. */
+  readonly driver: DeformableSimDriver;
 
-  constructor(node: AuraPrimitiveNode, solver: NeuralDeformableSolver) {
+  constructor(node: AuraPrimitiveNode, solver: NeuralDeformableSolver, driver: DeformableSimDriver) {
     super(node);
     this.solver = solver;
     this.wgsl = NEURAL_DEFORMABLE_WGSL;
+    this.driver = driver;
   }
 
+  /** Advance the mesh now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): NeuralDeformableStepStats {
-    return this.solver.step(dt);
+    return this.driver.manualStep(dt);
   }
 
+  /**
+   * Attach a WebGPU device yourself. Inside `createAuraApp` this is automatic: the app's device is attached when the
+   * app renders with WebGPU, and the CPU solver runs otherwise (with a `PHYSICS_FX_CPU_FALLBACK` diagnostic).
+   */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
     return this.solver.attachWebGpuDevice(device);
   }
@@ -211,6 +269,11 @@ export class AuraDeformableNodeBuilder extends AuraNodeBuilder<AuraPrimitiveNode
 /**
  * 1-line WebGPU 3-level multigrid FP16 neural deformable mesh node
  * (`"softbody" | "hairRods" | "tearingCloth"` with `"silk" | "linen" | "denim"` weave & 3D SDF colliders).
+ *
+ * Mounted in `createAuraApp`, the solver steps every frame (`autoStep`): on WebGPU on the app's device (the solver packs the vertex
+ * records that the renderer binds in the same frame; results are read back asynchronously for queries and collision only), otherwise on the CPU at a lower budget (2 substeps, 1 V-cycle) with a
+ * `PHYSICS_FX_CPU_FALLBACK` diagnostic. Vertices and normals stream into the node with `updateAttribute`; a tear is
+ * published with `setGeometry`. Vertices collide with the app's Rapier colliders (`coupling`) as well as `sdfColliders`.
  */
 export function physicsDeformable(
   mesh: DeformableMeshSource,
@@ -271,7 +334,8 @@ export function physicsDeformable(
     doubleSided: options.mode !== "softbody"
   };
 
-  const node = primitive("custom", {
+  const driver = new DeformableSimDriver(solver, options);
+  const node = attachSimDriver(primitive("custom", {
     name: options.name ?? `deformable-${options.mode}`,
     position: options.position,
     geometry: geo,
@@ -287,17 +351,18 @@ export function physicsDeformable(
       vertexCount: solver.vertexCount,
       sdfColliderCount: sdfColliders.length,
       fp16WeightBytes: solver.weights.byteLength
-    }
-  }).toJSON();
+    },
+    frustumCulled: false
+  }).runtime({ id: defaultSimRuntimeId("deformable") }).toJSON(), driver);
 
-  return new AuraDeformableNodeBuilder(node, solver);
+  return new AuraDeformableNodeBuilder(node, solver, driver);
 }
 
 /* ========================================================================= */
 /* 2. physicsMpm                                                             */
 /* ========================================================================= */
 
-export interface PhysicsMpmOptions {
+export interface PhysicsMpmOptions extends AuraSimDriveOptions {
   readonly material?: MlsMpmMaterialPreset;
   readonly particles?: number;
   readonly cpuParticleCap?: number;
@@ -307,22 +372,31 @@ export interface PhysicsMpmOptions {
   readonly substeps?: number;
   readonly boundaryMode?: MlsMpmBoundaryMode;
   readonly color?: AuraColor;
+  /** Rendered particle diameter in world units. Default: 0.9 grid cells. */
+  readonly particleSize?: number;
   readonly name?: string;
   readonly position?: AuraVec3;
 }
 
-export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
+/** CPU budget when MLS-MPM cannot run on WebGPU. */
+const MPM_CPU_BUDGET = { substeps: 2 } as const;
+
+export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraPointsNode> {
   readonly solver: MlsMpmSolver;
   readonly wgsl: string;
+  /** @internal App-loop driver. */
+  readonly driver: ParticleSimDriver<MlsMpmStepMetrics>;
 
-  constructor(node: AuraEffectNode, solver: MlsMpmSolver) {
+  constructor(node: AuraPointsNode, solver: MlsMpmSolver, driver: ParticleSimDriver<MlsMpmStepMetrics>) {
     super(node);
     this.solver = solver;
     this.wgsl = MLS_MPM_WGSL;
+    this.driver = driver;
   }
 
+  /** Advance the continuum now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): MlsMpmStepMetrics {
-    return this.solver.step(dt);
+    return this.driver.manualStep(dt);
   }
 
   emitBlock(
@@ -331,19 +405,31 @@ export class AuraMpmNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
     spacing?: number,
     velocity?: AuraVec3
   ): number {
-    return this.solver.emitBlock(center, counts, spacing, velocity);
+    const added = this.solver.emitBlock(center, counts, spacing, velocity);
+    this.driver.markDirty();
+    return added;
   }
 
   emitSphere(center: AuraVec3, radius: number, spacing?: number, velocity?: AuraVec3): number {
-    return this.solver.emitSphere(center, radius, spacing, velocity);
+    const added = this.solver.emitSphere(center, radius, spacing, velocity);
+    this.driver.markDirty();
+    return added;
   }
 
+  /** Attach a WebGPU device yourself. Inside `createAuraApp` the app's device is attached automatically on WebGPU. */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
     return this.solver.attachWebGpuDevice(device);
   }
 }
 
-/** 1-line WebGPU 100k-particle MLS-MPM continuum solver node (`"snow" | "sand" | "jelly" | "ink" | "mud"`). */
+/**
+ * 1-line WebGPU 100k-particle MLS-MPM continuum solver node (`"snow" | "sand" | "jelly" | "ink" | "mud"`).
+ *
+ * The node is a `points.stream` of round, size-attenuated particles (capacity `particles`). Mounted in `createAuraApp`
+ * the solver steps every frame (`autoStep`): on WebGPU on the app's device with up to `particles` particles (drawn the same frame as instanced unit spheres
+ * from GPU-packed buffers; results are read back asynchronously for queries and collision only), otherwise on the CPU with up to `cpuParticleCap` particles and 2 substeps, with a
+ * `PHYSICS_FX_CPU_FALLBACK` diagnostic. Particles collide with the app's Rapier colliders (`coupling`).
+ */
 export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder {
   const material: MlsMpmMaterialPreset = options.material ?? "snow";
   if (!MLS_MPM_MATERIAL_NAMES.includes(material)) {
@@ -365,28 +451,41 @@ export function physicsMpm(options: PhysicsMpmOptions = {}): AuraMpmNodeBuilder 
 
   const matInfo = MLS_MPM_MATERIALS[material];
   const colorHex = toHexColor(options.color, matInfo.defaultColor, "physicsMpm({ color })");
+  const base = hexToLinear(colorHex);
+  const size = options.particleSize ?? solver.dx * 0.9;
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError("physicsMpm: particleSize must be positive and finite.");
+  const capacity = Math.max(solver.requestedParticles, solver.maxParticles);
+  const fast: [number, number, number] = [Math.min(1, base[0] * 0.6 + 0.4), Math.min(1, base[1] * 0.6 + 0.4), Math.min(1, base[2] * 0.6 + 0.4)];
+  const driver = new ParticleSimDriver("physics.mpm", solver, solver.dx * 0.3, {
+    base, fast, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1
+  }, capacity, options, 0.01);
+  (driver as unknown as { gpu: GpuSolverBinding }).gpu = new GpuSolverBinding(solver as unknown as GpuSolverLike, "physics.mpm", MPM_CPU_BUDGET,
+    () => `${solver.maxParticles} of ${solver.requestedParticles} particles, ${MPM_CPU_BUDGET.substeps} substeps`);
+  // Same-frame display on WebGPU: one unit sphere per particle, `size` across, coloured by the same speed ramp.
+  solver.enableGpuDisplay({ diameter: size, foamSpeed: 4, alpha: material === "ink" ? 0.6 : 1, base, fast });
 
-  const node = {
-    kind: "effect" as const,
-    effect: "particles" as const,
+  const node = attachSimDriver(pointStream({
     name: options.name ?? `mpm-${material}`,
-    ...(options.position ? { position: options.position } : {}),
-    particleCount: solver.requestedParticles,
-    color: colorHex,
-    softParticles: material === "snow" || material === "ink",
-    materialMode: material === "ink" || material === "jelly" ? "soft-alpha" : "opaque",
-    userData: {
-      auraPhysics: "mls-mpm",
-      material,
-      requestedParticles: solver.requestedParticles,
-      cpuFallbackCap: solver.maxParticles,
-      bounds: solver.bounds,
-      gridDims: solver.gridDims,
-      boundaryMode: solver.boundaryMode
-    }
-  } as unknown as AuraEffectNode;
+    capacity,
+    colors: "f32x4",
+    size,
+    sizeAttenuation: true,
+    round: true,
+    ...(material === "ink" ? { transparent: true, material: { depthWrite: false } as AuraMaterialSpec } : {}),
+    runtime: { id: defaultSimRuntimeId("mpm") },
+    ...(options.position ? { position: options.position } : {})
+  }).toJSON(), driver);
+  (node as { userData?: unknown }).userData = {
+    auraPhysics: "mls-mpm",
+    material,
+    requestedParticles: solver.requestedParticles,
+    cpuFallbackCap: solver.maxParticles,
+    bounds: solver.bounds,
+    gridDims: solver.gridDims,
+    boundaryMode: solver.boundaryMode
+  };
 
-  return new AuraMpmNodeBuilder(node, solver);
+  return new AuraMpmNodeBuilder(node, solver, driver);
 }
 
 /* ========================================================================= */
@@ -401,7 +500,7 @@ export const AVBD_SOLVER_SELECTIONS: readonly AvbdSolverSelection[] = [
   "cpu-avbd"
 ] as const;
 
-export interface PhysicsGpuAvbdOptions {
+export interface PhysicsGpuAvbdOptions extends AuraSimDriveOptions {
   readonly solver?: AvbdSolverSelection;
   readonly material?: AvbdMaterialPreset;
   readonly blocks: readonly AvbdBlockSpec[];
@@ -426,30 +525,40 @@ const GPU_AVBD_PBR: Readonly<Record<AvbdMaterialPreset, AuraMaterialSpec>> = Obj
   glass: { color: "#d8f0ff", roughness: 0.08, metallic: 0, opacity: 0.42, alphaMode: "blend", ior: 1.52 }
 });
 
+/** CPU budget when GPU AVBD cannot run on WebGPU. */
+const GPU_AVBD_CPU_BUDGET = { iterations: 6, substeps: 1 } as const;
+
 export class AuraGpuAvbdNodeBuilder extends AuraNodeBuilder<AuraGroupNode> {
   readonly solver: GpuAvbdSolver | AvbdStructureSolver;
   readonly solverMode: "gpu-avbd" | "cpu-avbd";
   readonly wgsl: string;
+  /** @internal App-loop driver. */
+  readonly driver: AvbdFragmentDriver<GpuAvbdStepStats | AvbdStepStats>;
 
-  constructor(node: AuraGroupNode, solver: GpuAvbdSolver | AvbdStructureSolver, solverMode: "gpu-avbd" | "cpu-avbd") {
+  constructor(node: AuraGroupNode, solver: GpuAvbdSolver | AvbdStructureSolver, solverMode: "gpu-avbd" | "cpu-avbd", driver: AvbdFragmentDriver<GpuAvbdStepStats | AvbdStepStats>) {
     super(node);
     this.solver = solver;
     this.solverMode = solverMode;
     this.wgsl = GPU_AVBD_WGSL;
+    this.driver = driver;
   }
 
+  /** Advance the structure now (replaces this frame's automatic step when called during a frame). */
   step(dt: number): GpuAvbdStepStats | AvbdStepStats {
-    return this.solver.step(dt);
+    return this.driver.manualStep(dt);
   }
 
   applyImpulse(bodyIndex: number, impulse: AuraVec3, worldPoint?: AuraVec3): void {
     this.solver.applyImpulse(bodyIndex, impulse, worldPoint);
+    this.driver.markDirty();
   }
 
   applyExplosion(center: AuraVec3, radius: number, impulseStrength: number): void {
     this.solver.applyExplosion(center, radius, impulseStrength);
+    this.driver.markDirty();
   }
 
+  /** Attach a WebGPU device yourself. Inside `createAuraApp` the app's device is attached automatically on WebGPU. */
   attachWebGpuDevice(device: WebGpuComputeDeviceLike): boolean {
     if (this.solver instanceof GpuAvbdSolver) {
       return this.solver.attachWebGpuDevice(device);
@@ -461,6 +570,13 @@ export class AuraGpuAvbdNodeBuilder extends AuraNodeBuilder<AuraGroupNode> {
 /**
  * 1-line parallel graph-colored GPU AVBD destructible structure builder
  * (`solver: "auto" | "gpu-avbd" | "cpu-avbd"`).
+ *
+ * The node is a group of instanced unit-box fragment batches (one per material). Mounted in `createAuraApp`, the
+ * structure steps every frame (`autoStep`) and every fragment pose is written with `setInstanceMatrices`.
+ * `"auto"` and `"gpu-avbd"` run the graph-colored solver on the app's WebGPU device (drawn the same frame from the GPU: the solver packs instance matrices that the renderer binds directly; poses are read back asynchronously for queries and collision only);
+ * on WebGL2 or a failed device the same model runs on the CPU at 6 iterations / 1 substep with a
+ * `PHYSICS_FX_CPU_FALLBACK` / `PHYSICS_FX_GPU_FALLBACK` diagnostic. `"cpu-avbd"` always runs the CPU solver at the
+ * configured budget. Fragments collide with the app's Rapier colliders (`coupling`).
  */
 export function physicsGpuAvbd(options: PhysicsGpuAvbdOptions): AuraGpuAvbdNodeBuilder {
   const selection: AvbdSolverSelection = options.solver ?? "auto";
@@ -497,30 +613,22 @@ export function physicsGpuAvbd(options: PhysicsGpuAvbdOptions): AuraGpuAvbdNodeB
       ? new GpuAvbdSolver(solverConfig).createStructure(options.blocks, options.welds)
       : new AvbdStructureSolver(solverConfig).createStructure(options.blocks, options.welds);
 
-  const children = solver.bodies.map((body) =>
-    primitive("box", {
-      name: body.id,
-      position: [...body.position] as AuraVec3,
-      quaternion: [...body.rotation] as [number, number, number, number],
-      size: [body.halfExtents[0] * 2, body.halfExtents[1] * 2, body.halfExtents[2] * 2],
-      material: GPU_AVBD_PBR[body.material],
-      castShadow: body.material !== "glass",
-      receiveShadow: true
-    })
-  );
-
-  const root = group(options.name ?? `destructible-${resolvedMode}-${matPreset}`, children, {
-    position: options.position,
-    userData: {
-      auraPhysics: resolvedMode,
-      material: matPreset,
-      blockCount: solver.bodies.length,
-      weldCount: solver.welds.length,
-      constraintColors: solver instanceof GpuAvbdSolver ? solver.constraintColoring.colorCount : 0,
-      bodyColors: solver instanceof GpuAvbdSolver ? solver.bodyColoring.colorCount : 0,
-      breakThreshold: options.breakThreshold ?? 1.0
-    }
-  }).toJSON();
-
-  return new AuraGpuAvbdNodeBuilder(root, solver, resolvedMode);
+  const name = options.name ?? `destructible-${resolvedMode}-${matPreset}`;
+  const { node, batches } = buildFragmentGroup(name, solver.bodies, GPU_AVBD_PBR, defaultSimRuntimeId("gpu-avbd"), options.position, {
+    auraPhysics: resolvedMode,
+    material: matPreset,
+    blockCount: solver.bodies.length,
+    weldCount: solver.welds.length,
+    constraintColors: solver instanceof GpuAvbdSolver ? solver.constraintColoring.colorCount : 0,
+    bodyColors: solver instanceof GpuAvbdSolver ? solver.bodyColoring.colorCount : 0,
+    breakThreshold: options.breakThreshold ?? 1.0
+  });
+  const gpu = solver instanceof GpuAvbdSolver
+    ? new GpuSolverBinding(solver as unknown as GpuSolverLike, "physics.gpuAvbd", GPU_AVBD_CPU_BUDGET,
+        () => `${solver.bodies.length} blocks, ${GPU_AVBD_CPU_BUDGET.iterations} iterations, ${GPU_AVBD_CPU_BUDGET.substeps} substep`)
+    : undefined;
+  if (solver instanceof GpuAvbdSolver) solver.enableGpuDisplay(batches.map((batch) => batch.bodyIndices));
+  const driver = new AvbdFragmentDriver<GpuAvbdStepStats | AvbdStepStats>("physics.gpuAvbd", solver, batches, options, gpu,
+    solver instanceof GpuAvbdSolver ? () => solver.gpuDisplayBuffers() : undefined);
+  return new AuraGpuAvbdNodeBuilder(attachSimDriver(node, driver), solver, resolvedMode, driver);
 }

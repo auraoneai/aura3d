@@ -56,12 +56,13 @@ describe("C-36 compiler", () => {
     expect(typeof scene.dispose).toBe("function");
   });
 
-  it("DIAGNOSTIC_ONLY_FIELDS lists known-unconsumed fields with reasons", () => {
-    // Lanes delete their entries as they wire the field (PR 0a seeded 15+; e.g. material.unlit, model.lod and
-    // model.collider are consumed now), so the table only needs to be well-formed, not a minimum size.
-    const entries = Object.entries(DIAGNOSTIC_ONLY_FIELDS);
-    expect(entries.length).toBeGreaterThan(0);
-    for (const [field, row] of entries) {
+  it("DIAGNOSTIC_ONLY_FIELDS carries none of the consumed PR 0a seeds and any remaining rows are well-formed", () => {
+    // Row 30: every seed was consumed; tests/unit/contracts/diagnostic-only-drift.test.ts proves each one.
+    for (const key of ["light.power", "material.doubleSided", "model.materialOverrides", "model.variant", "animation.layer", "animation.mask"]) {
+      expect(DIAGNOSTIC_ONLY_FIELDS[key], key).toBeUndefined();
+    }
+    // Lanes delete their entries as they wire the field, so the table may be empty; any row left must be well-formed.
+    for (const [field, row] of Object.entries(DIAGNOSTIC_ONLY_FIELDS)) {
       expect(field).toMatch(/^[a-zA-Z]+(\.[A-Za-z0-9]+)+$/);
       expect(row.reason.length).toBeGreaterThan(0);
       expect(Number.isInteger(row.ownerPrd)).toBe(true);

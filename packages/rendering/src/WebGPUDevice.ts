@@ -1,4 +1,5 @@
 import { timedPass } from "./webgpu/PassTimestamps";
+import { installWebGPUDebugAids, type WebGPUDebugAids, type WebGPUDebugAidsOptions, type WebGPUDebugNativeDevice } from "./webgpu/DebugAids";
 import { PassSurfaces, deviceCapabilities, type DeviceCapabilities } from "./DeviceRuntime";
 import { CUSTOM_TONE_WGSL } from "./shaders/CustomToneCurve";
 import { toneCurveUniform } from "./output/customToneCurve";
@@ -109,6 +110,7 @@ import { generateSmaaAreaData, generateSmaaSearchData } from "./post/smaa/textur
 import { DEFAULT_DEPTH_SHADER_MARKER } from "./ShaderLibraryCore";
 import { resolveBloomPyramidPlan, resolveBloomPyramidV2Response } from "./postprocess/NativeBloomPyramid";
 import { FXAA_NATIVE_INTERMEDIATE_WGSL } from "./post/shaders/fxaa.wgsl";
+import { antiAliasStrength } from "./reference/SmaaPixels";
 import { reflectShaderSources } from "./ShaderReflection";
 import { clearPostSkipped, recordPostSkipped, recordPostStage } from "./renderer/postSkipped";
 import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
@@ -998,6 +1000,8 @@ export interface WebGPUNativePostPresentationOptions extends LdrPostprocessPrese
   readonly postFrameContext?: WebGPUNativePostFrame;
   readonly nativeSmaa?: boolean;
   readonly smaaEdgeMode?: "color" | "luma" | "alpha" | undefined;
+  /** v2 `pipeline.antiAliasIntensity` for the native FXAA/SMAA stages (absent = 1). */
+  readonly antiAliasIntensity?: number;
   readonly customPasses?: readonly PostPassDescriptor[];
   readonly cameraFrame?: {
     readonly near: number;
@@ -1839,6 +1843,8 @@ export class WebGPUDevice implements RenderDevice {
   private readonly activeBufferDisposals = new Set<WebGPURenderBuffer>();
   private readonly ownedBuffers = new WeakSet<WebGPURenderBuffer>();
   private readonly nativeExposedBuffers = new WeakSet<WebGPURenderBuffer>();
+  /** `borrowNativeVertexBuffer` wrappers by producer buffer. */
+  readonly #borrowedVertexBuffers = new WeakMap<object, { readonly buffer: WebGPURenderBuffer; readonly generation: number }>();
   // The budget includes cached and fence-retired conversions until destruction.
   private readonly vertexConversions = new Map<WebGPURenderBuffer, Map<string, { readonly handle: WebGPUBufferLike; readonly count: number; readonly size: number; readonly plan: NativeVertexConversionPlan; dirty?: [number, number] }>>();
   private vertexConversionBytes = 0;
@@ -2248,6 +2254,22 @@ export class WebGPUDevice implements RenderDevice {
     } finally {
       if (lease && !transferred && !lease.uncertain) releaseManagedCanvasLease(lease);
     }
+  }
+
+  #debugAids: WebGPUDebugAids | null = null;
+
+  /**
+   * `renderer.debug` on WebGPU: install (or, with `null`, remove) GPU debug groups around every pass and per-frame
+   * validation error scopes. Returns what is active.
+   */
+  setDebugAids(options: WebGPUDebugAidsOptions | null): Pick<WebGPUDebugAids, "labels" | "validation"> & { readonly errorCount: number } {
+    this.#debugAids?.dispose();
+    this.#debugAids = null;
+    if (options && (options.labels || options.validation) && !this.disposed) {
+      this.#debugAids = installWebGPUDebugAids(this.device as unknown as WebGPUDebugNativeDevice, options);
+    }
+    const aids = this.#debugAids;
+    return { labels: aids?.labels ?? "off", validation: aids?.validation ?? "off", get errorCount() { return aids?.errorCount ?? 0; } };
   }
 
   /** The native `GPUDevice` this render device owns; used by `createComputeContext` (SH-04). */
@@ -2710,6 +2732,36 @@ export class WebGPUDevice implements RenderDevice {
     owned.shadowValid = false;
     owned.writeRevision += 1;
     return handle;
+  }
+
+  /**
+   * Borrow a producer-owned native vertex `GPUBuffer` (a compute simulation's output on this device) as a
+   * RenderBuffer that draws can bind as a vertex or instance stream (`RenderItem.gpuStreams`). The device never
+   * writes, maps or destroys it: `dispose()` on the wrapper only ends the borrow. The wrapper is cached per native
+   * buffer and device generation; it has no valid CPU shadow, so CPU-replay fast paths skip it.
+   * Throws `WEBGPU_BORROWED_VERTEX_BUFFER_INVALID` for a size or usage the draw cannot read.
+   */
+  borrowNativeVertexBuffer(native: object, byteLength: number): RenderBuffer {
+    this.assertAlive();
+    const handle = native as WebGPUBufferLike & { readonly size?: unknown; readonly usage?: unknown };
+    if (!handle || typeof handle !== "object" || !Number.isSafeInteger(byteLength) || byteLength <= 0 || byteLength % 4 !== 0
+      || (typeof handle.size === "number" && handle.size < byteLength)
+      || (typeof handle.usage === "number" && (handle.usage & BUFFER_USAGE.VERTEX) === 0)) {
+      throw new RenderDeviceError("A borrowed vertex buffer needs VERTEX usage and at least byteLength bytes", "WEBGPU_BORROWED_VERTEX_BUFFER_INVALID", { byteLength });
+    }
+    const cached = this.#borrowedVertexBuffers.get(native);
+    if (cached && !cached.buffer.disposed && cached.generation === this.generation && cached.buffer.byteLength === byteLength) return cached.buffer;
+    if (cached && !cached.buffer.disposed) cached.buffer.dispose();
+    const release = this.resourceInterop.borrowSampled(native);
+    const buffer = new WebGPURenderBuffer(this.nextId++, "vertex", byteLength, byteLength, handle, () => release(), (retired) => {
+      this.buffers.delete(retired);
+    });
+    buffer.shadowValid = false;
+    this.nativeExposedBuffers.add(buffer);
+    this.ownedBuffers.add(buffer);
+    this.buffers.add(buffer);
+    this.#borrowedVertexBuffers.set(native, { buffer, generation: this.generation });
+    return buffer;
   }
 
   /** Validate the numeric metadata required by native storage/compute APIs. */
@@ -5419,6 +5471,7 @@ export class WebGPUDevice implements RenderDevice {
       this.frameActive = false;
       throw error;
     }
+    this.#debugAids?.beginFrame();
   }
 
   /** threejs-parity L7/SC-01: raster viewport in target pixels, origin bottom-left; converted to WebGPU's top-left origin per draw pass. */
@@ -5989,6 +6042,7 @@ export class WebGPUDevice implements RenderDevice {
     this.frameToken = null;
     this.frameActive = false;
     this.resourceInterop.submit([]);
+    this.#debugAids?.endFrame();
   }
 
   captureState(): ReadonlyMap<string, string | number | boolean | null> {
@@ -6465,7 +6519,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-color-grade",
         fragment: webgpuColorGradeFragment(),
         entryPoint: "fs_grade",
-        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0]),
+        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0, normalized.vibrance, 0, 0, 0]),
         views: [srcView],
         target: out
       });
@@ -6561,7 +6615,8 @@ export class WebGPUDevice implements RenderDevice {
    * blend tap pair; flat neighborhoods pass through untouched). Temporal
    * antialiasing has a separate GPU history contract in executeWebGPUTaa.
    */
-  executeWebGPUFxaa(source: RenderTarget): RenderTarget {
+  /** `intensity`: `effects.antiAlias({ intensity })` scale of the FXAA blend amount (1 = full filter). */
+  executeWebGPUFxaa(source: RenderTarget, intensity = 1): RenderTarget {
     const src = this.requireRenderTarget(source);
     const srcView = src.nativeView;
     if (!srcView) {
@@ -6573,7 +6628,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-fxaa",
         fragment: FXAA_NATIVE_INTERMEDIATE_WGSL,
         entryPoint: "fs_fxaa",
-        uniforms: new Float32Array([1 / src.width, 1 / src.height, 0, 0]),
+        uniforms: new Float32Array([1 / src.width, 1 / src.height, antiAliasStrength(intensity), 0]),
         views: [srcView],
         target: out
       });
@@ -6698,7 +6753,7 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   /** Native WebGPU SMAA 1x (luma edge detection -> diagonal/corner area+search weights -> neighborhood blend). */
-  executeWebGPUSmaa(source: RenderTarget, edgeMode: "color" | "luma" | "alpha" = "color"): RenderTarget {
+  executeWebGPUSmaa(source: RenderTarget, edgeMode: "color" | "luma" | "alpha" = "color", intensity = 1): RenderTarget {
     const src = this.requireRenderTarget(source);
     if (!src.nativeView) {
       throw new RenderDeviceError("WebGPU SMAA source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
@@ -6736,7 +6791,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-smaa-blend",
         fragment: WEBGPU_SMAA_BLEND_FRAGMENT,
         entryPoint: "fs_smaa_blend",
-        uniforms: texelUniforms,
+        uniforms: new Float32Array([1 / w, 1 / h, w, h, antiAliasStrength(intensity), 0, 0, 0]),
         views: [weightsView, src.nativeView],
         target: out
       });
@@ -7383,6 +7438,25 @@ export class WebGPUDevice implements RenderDevice {
       track(this.executeWebGPUHdrGrade(current, options.nativeHdrGrade));
       if (diagnosticToken) recordPostStage(exposureFrame ? "S10:hdr-grade:folded-s8" : "S10:hdr-grade", diagnosticToken);
     };
+    // Legacy post chains (`compat.post: "3.0"` / A3D_QR_POST off) carry the S10 linear grade and the `.cube` LUT on the
+    // `color-grade` pass (engine `legacyChainGradeFields`): the grade runs on the linear colour before tone mapping and
+    // the LUT on the graded display colour, the same stages the v2 chain draws from `nativeHdrGrade` / `nativeLut`.
+    const legacyGradePass = options.passes.find(candidate => candidate.name === "color-grade");
+    const hasTonePass = options.passes.some(candidate => candidate.name === "tone-mapping");
+    let legacyLinearGradeRun = false;
+    const runLegacyLinearGrade = (gradeOptions: Readonly<Record<string, unknown>>): void => {
+      const grade = gradeOptions["linearGrade"] as NonNullable<WebGPUNativePostPresentationOptions["nativeHdrGrade"]> | undefined;
+      if (legacyLinearGradeRun || !grade || options.nativeHdrGrade) return;
+      legacyLinearGradeRun = true;
+      track(this.executeWebGPUHdrGrade(current, grade));
+      if (diagnosticToken) recordPostStage("S10:hdr-grade:legacy-chain", diagnosticToken);
+    };
+    const runLegacyGradeLut = (gradeOptions: Readonly<Record<string, unknown>>): void => {
+      const lut = gradeOptions["lut"] as { readonly source?: unknown; readonly data?: LutTexture3D; readonly intensity?: number } | undefined;
+      if (!lut || typeof lut.source !== "string" || !lut.data || options.nativeLut) return;
+      const out = this.executeWebGPUDisplayLut(current, { source: lut.source, data: lut.data, ...(lut.intensity !== undefined ? { intensity: lut.intensity } : {}) }, diagnosticToken, displayP3);
+      if (out) { track(out); if (diagnosticToken) recordPostStage("S10b:display-grade:lut:legacy-chain", diagnosticToken); }
+    };
     let lutRun = false;
     const runLut = (): void => {
       if (lutRun || !options.nativeLut) return;
@@ -7620,15 +7694,23 @@ export class WebGPUDevice implements RenderDevice {
         const pass = options.passes[passIndex]!;
         if (pass.name === "fxaa" || (pass.name as string) === "smaa") { runDofVignette(); runEffects(); }
         if (pass.name === "bloom") track(this.executeNativeWebGPUBloom(current, pass.options, displayP3));
-        else if (pass.name === "color-grade") { track(this.executeWebGPUColorGrade(current, pass.options, displayP3)); runLut(); }
+        else if (pass.name === "color-grade") {
+          // Legacy chain without tone mapping: the pass's S10 linear grade runs first (with tone mapping it ran before it).
+          if (!hasTonePass) runLegacyLinearGrade(pass.options);
+          track(this.executeWebGPUColorGrade(current, pass.options, displayP3));
+          runLut();
+          runLegacyGradeLut(pass.options);
+        }
         else if (pass.name === "outline") {
           const depthInfo = resolveChainLinearDepth();
           track(this.executeWebGPUOutline(current, pass.options as WebGPUOutlineOptions, depthInfo?.view ?? null, depthInfo?.far ?? 1000));
           if (diagnosticToken) recordPostStage("S11:outline", diagnosticToken);
         }
-        else if (pass.name === "fxaa") track(this.executeWebGPUFxaa(current));
-        else if ((pass.name as string) === "smaa") {
-          track(this.executeWebGPUSmaa(current, options.smaaEdgeMode));
+        else if (pass.name === "fxaa") track(this.executeWebGPUFxaa(current, (pass.options as { readonly intensity?: number }).intensity ?? options.antiAliasIntensity));
+        else if (pass.name === "smaa") {
+          // A legacy-chain `smaa` pass carries its own edge mode; the v2 route passes `smaaEdgeMode` on the options.
+          const passOptions = pass.options as { readonly edgeMode?: "color" | "luma" | "alpha"; readonly intensity?: number };
+          track(this.executeWebGPUSmaa(current, passOptions.edgeMode ?? options.smaaEdgeMode, passOptions.intensity ?? options.antiAliasIntensity));
           if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
         }
         else if (pass.name === "ssao") track(this.executeWebGPUSsao(current, source, pass.options));
@@ -7639,6 +7721,7 @@ export class WebGPUDevice implements RenderDevice {
           if (!temporal) throw new RenderDeviceError("Native WebGPU TAA requires GPU temporal bindings", "TEMPORAL_NATIVE_REQUIRED");
           track(this.executeWebGPUTaa(current, { ...temporal, ...(typeof pass.options.blend === "number" ? { blend: pass.options.blend } : {}) }));
         } else if (pass.name === "tone-mapping") {
+          if (legacyGradePass) runLegacyLinearGrade(legacyGradePass.options);
           const tone = { ...options.toneMappingDefaults, ...pass.options };
           const curve = tone.customToneCurve === undefined ? undefined : toneCurveUniform(tone.customToneCurve);
           const operator = curve ? "linear" : tone.operator ?? "reinhard";
@@ -7681,7 +7764,7 @@ export class WebGPUDevice implements RenderDevice {
       runHdrGrade();
       runEffects();
       if (options.nativeSmaa && !options.passes.some(candidate => (candidate.name as string) === "smaa" || candidate.name === "fxaa")) {
-        track(this.executeWebGPUSmaa(current, options.smaaEdgeMode));
+        track(this.executeWebGPUSmaa(current, options.smaaEdgeMode, options.antiAliasIntensity));
         if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
       }
       if (dofDisplay?.finalize) {
@@ -9108,6 +9191,8 @@ export class WebGPUDevice implements RenderDevice {
 
   dispose(): void {
     this.#stopCustomPassPreparer();
+    this.#debugAids?.dispose();
+    this.#debugAids = null;
     // Readiness waiters stop waiting for this device's program checks (checked again once `disposed` is set below).
     queueMicrotask(notifyCustomPassDeviceChange);
     if (this.deviceDisposing) return;

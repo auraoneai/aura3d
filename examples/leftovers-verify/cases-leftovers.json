@@ -1,0 +1,202 @@
+{
+ "lane": "leftovers",
+ "branch": "worktree-agent-af5e0d1a86e53b955",
+ "route": "/examples/leftovers-verify/index.html",
+ "build": "pnpm exec vite build --config examples/leftovers-verify/vite.config.ts (serve from the repo root so /fixtures and /tests/fixtures resolve for the asset cases)",
+ "notes": "renderer.allowFallback is false: a WebGPU request never silently becomes WebGL2 (check window.__LEFTOVERS__.backend). window.__LEFTOVERS__ = { status, error, backend, probe, live(), diagnostics() }.",
+ "cases": [
+  {
+   "id": "gpu-same-frame-avbd",
+   "item": 1,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-avbd&backend=webgpu",
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-avbd&backend=webgl2"
+   ],
+   "capture": "wait ready, wait 1.5 s (explosion at 0.3 s), capture 2 frames 0.5 s apart; read window.__LEFTOVERS__.live() at each",
+   "pass": "WebGPU: live().mode=='gpu', solverBackend=='webgpu', stepLag==0, frameLag==0, binds increases between reads; concrete tower visibly blown apart with fragments on the floor, poses differ between frames. WebGL2: mode=='cpu', diagnostics warnings include PHYSICS_FX_CPU_FALLBACK, fragments also fly. No PHYSICS_FX_PUBLISH_FAILED in either backend."
+  },
+  {
+   "id": "gpu-same-frame-mpm",
+   "item": 1,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-mpm&backend=webgpu",
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-mpm&backend=webgl2"
+   ],
+   "capture": "wait ready, capture at +1 s and +1.5 s; read live() each time",
+   "pass": "WebGPU: mode=='gpu', solverBackend=='webgpu', stepLag==0, frameLag==0, count>0; snow block of white/blue-white round particles collapsing and piling on and around the grey boulder (not passing through it), shape differs between frames. WebGL2: mode=='cpu', same behaviour with fewer particles and PHYSICS_FX_CPU_FALLBACK."
+  },
+  {
+   "id": "gpu-same-frame-deformable",
+   "item": 1,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-deformable&backend=webgpu",
+    "/examples/leftovers-verify/index.html?case=gpu-same-frame-deformable&backend=webgl2"
+   ],
+   "capture": "wait ready, capture at +1 s and +2 s; read live() each time",
+   "pass": "WebGPU: mode=='gpu', solverBackend=='webgpu', stepLag==0, frameLag==0; linen sheet pinned along its top edge drapes over the blue sphere with smooth lit folds (no flat or black faces, no spikes to the origin), shape differs between frames. WebGL2: mode=='cpu', same drape, PHYSICS_FX_CPU_FALLBACK."
+  },
+  {
+   "id": "capsule-ray-inside",
+   "item": 2,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=capsule-ray-inside&backend=webgpu",
+    "/examples/leftovers-verify/index.html?case=capsule-ray-inside&backend=webgl2"
+   ],
+   "capture": "wait ready, capture one frame; read window.__LEFTOVERS__.probe",
+   "pass": "probe.total==72, probe.throws==0, probe.ok==72, probe.failures empty; frame shows a translucent capsule with green normal segments at the origins (no red); both backends agree."
+  },
+  {
+   "id": "grade-legacy-compat",
+   "item": 3,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=grade-legacy-compat&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=grade-legacy-compat&backend=webgpu"
+   ],
+   "compare": "grade-legacy-none (same backend)",
+   "capture": "wait body[data-aura3d-ready=true] (\"error\" = fail), capture one frame; read window.__LEFTOVERS__.probe; capture grade-legacy-none and grade-v2 the same way",
+   "pass": "probe.postChain === \"compat-legacy\" and probe.gradeWarnings is empty. Versus grade-legacy-none: the image is clearly warmer (mean R minus mean B over the grey boxes rises by >= 15/255, temperature 0.6), the darkest grey box gets darker relative to the brightest (shadows 0.5 / highlights 1.4: luma ratio brightest/darkest box increases >= 1.3x), overall mean luma rises (exposure 1.3) and the red/green/blue spheres are more saturated (vibrance). Versus grade-v2 (same grade on the v2 chain): the same direction for every one of those measures (warmer, more tonal contrast, brighter); a per-channel mean difference within 25/255 is acceptable. WebGL2 and WebGPU agree within 12/255 mean."
+  },
+  {
+   "id": "grade-legacy-compat-lut",
+   "item": 3,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=grade-legacy-compat-lut&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=grade-legacy-compat-lut&backend=webgpu"
+   ],
+   "capture": "wait ready, wait 1 s more (the inline .cube loads asynchronously; the first frames render without it and report POST_LUT_PENDING), capture",
+   "pass": "The inverting LUT is visibly applied: the dark background (#202020) renders bright (luma >= 180/255) and the brightest grey box renders dark; the red sphere reads cyan-ish (G and B > R). probe.gradeWarnings empty. Both backends agree."
+  },
+  {
+   "id": "grade-legacy-flagoff",
+   "item": 3,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=grade-legacy-flagoff&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=grade-legacy-flagoff&backend=webgpu"
+   ],
+   "capture": "wait ready, capture; compare with grade-legacy-none",
+   "pass": "probe.postChain === \"flag-off-legacy\", probe.gradeWarnings empty; same visible changes as grade-legacy-compat versus grade-legacy-none (warmer, more tonal contrast, brighter from exposure 1.3). Both backends agree."
+  },
+  {
+   "id": "grade-legacy-none",
+   "item": 3,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=grade-legacy-none&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=grade-legacy-none&backend=webgpu"
+   ],
+   "capture": "wait ready, capture (reference frame for the grade cases)",
+   "pass": "Neutral reference: grey boxes read neutral (|mean R - mean B| <= 6/255 on each box), no errors."
+  },
+  {
+   "id": "grade-v2",
+   "item": 3,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=grade-v2&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=grade-v2&backend=webgpu"
+   ],
+   "capture": "wait ready, capture (v2-chain reference for the same grade)",
+   "pass": "Warm, high-contrast graded frame; used as the comparison target for grade-legacy-compat."
+  },
+  {
+   "id": "fog-noise-low",
+   "item": 4,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=fog-noise-low&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=fog-noise-low&backend=webgpu"
+   ],
+   "compare": "fog-noise-low-off (same backend)",
+   "capture": "wait ready, capture one frame; read window.__LEFTOVERS__.probe; capture fog-noise-low-off the same way",
+   "pass": "probe.volumetric.mode === \"analytic\" and probe.volumetric.notes contains \"VOLUMETRIC_NOISE_ANALYTIC\" (never VOLUMETRIC_NOISE_FROXEL_ONLY). Versus fog-noise-low-off: the fog over the floor and between the five pillars breaks into visible lighter/darker patches. Measure luma std-dev in the band between floor horizon and pillar tops: >= 1.5x the noise-off frame's, and the per-pixel absolute difference between the two frames averages >= 6/255 in that band. Pillars stay visible through thin patches. Both backends show patches at the same screen locations (same noise field); mean luma within 12/255."
+  },
+  {
+   "id": "fog-noise-medium",
+   "item": 4,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=fog-noise-medium&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=fog-noise-medium&backend=webgpu"
+   ],
+   "capture": "wait ready, capture",
+   "pass": "Same as fog-noise-low (analytic tier on Medium): patchy fog, notes contain VOLUMETRIC_NOISE_ANALYTIC (or, if the device maps medium to a froxel grid, mode is froxel and the fog is still patchy)."
+  },
+  {
+   "id": "fog-noise-low-off",
+   "item": 4,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=fog-noise-low-off&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=fog-noise-low-off&backend=webgpu"
+   ],
+   "capture": "wait ready, capture (reference)",
+   "pass": "Smooth height fog with no patches (regression reference); notes do not contain any VOLUMETRIC_NOISE_* note."
+  },
+  {
+   "id": "smaa-first-frame",
+   "item": 6,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=smaa-first-frame&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=smaa-first-frame&backend=webgpu"
+   ],
+   "compare": "smaa-first-frame-off (same backend)",
+   "capture": "capture the FIRST frame: as soon as body[data-aura3d-ready=true] appears, capture immediately (no extra wait); read window.__LEFTOVERS__.probe",
+   "pass": "probe.smaaPending === false (no SMAA_PENDING:legacy-chain in post.skipped). The six thin rotated black bars have anti-aliased edges in this first frame: along each bar edge, intermediate grey pixels (luma 40..215) make up >= 3x the count found in smaa-first-frame-off's first frame. Both backends agree."
+  },
+  {
+   "id": "smaa-first-frame-off",
+   "item": 6,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=smaa-first-frame-off&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=smaa-first-frame-off&backend=webgpu"
+   ],
+   "capture": "capture the first frame immediately after ready (aliased reference)",
+   "pass": "Hard stair-stepped bar edges (reference)."
+  },
+  {
+   "id": "asset-variant-unhashed",
+   "item": 5,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=asset-variant-unhashed&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=asset-variant-unhashed&backend=webgpu"
+   ],
+   "capture": "wait for body[data-aura3d-ready=true] (\"error\" = fail; read window.__LEFTOVERS__.error), capture one frame, read window.__LEFTOVERS__.probe",
+   "pass": "Frame shows the morph cube (not the car body with four wheels) on a dark floor. probe.url ends with /fixtures/asset-corpus/animated-morph-cube.glb, probe.variant === \"mobile\", probe.pinWarning === true, probe.unverifiedWarning === false, probe.pinMatchesFile === true (localStorage pin equals the SHA-256 the page computed), probe.errors empty. Both backends agree."
+  },
+  {
+   "id": "asset-variant-pinned",
+   "item": 5,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=asset-variant-pinned&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=asset-variant-pinned&backend=webgpu"
+   ],
+   "capture": "wait ready, capture, read window.__LEFTOVERS__.probe",
+   "pass": "Same frame as asset-variant-unhashed (morph cube); probe.pinMatchesFile === true, probe.variant === \"mobile\", no errors."
+  },
+  {
+   "id": "asset-variant-tampered",
+   "item": 5,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=asset-variant-tampered&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=asset-variant-tampered&backend=webgpu"
+   ],
+   "capture": "wait for body[data-aura3d-ready] to be set; read window.__LEFTOVERS__.status/error and app diagnostics errors",
+   "pass": "A wrong pin is stored before mount, so the morph cube must NOT render: either body[data-aura3d-ready=\"error\"] with window.__LEFTOVERS__.error matching /integrity|SHA-256/i, or ready with probe.errors containing an integrity/SHA-256 failure for asset car and no cube visible (floor only). Both backends agree."
+  },
+  {
+   "id": "labels-sync-screenshot",
+   "item": 7,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=labels-sync-screenshot&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=labels-sync-screenshot&backend=webgpu"
+   ],
+   "capture": "wait for body[data-aura3d-ready=true] (\"error\" = fail; read window.__LEFTOVERS__.error), then read window.__LEFTOVERS__.probe; the first capture after app.ready() is the synchronous screenshot({ includeLabels: true })",
+   "pass": "probe.ok === true and probe.syncError undefined (no LABEL_BURN_IN_NOT_READY); probe.labelBoxes === 3; probe.identicalToPlain === false; probe.insideChanged >= 0.25; probe.outsideChanged <= 0.01. Decoding probe.syncDataUrl shows the 'Left crate' callout with leader, the 'Right crate' billboard and the 'Score 1200' HUD pill at top right. Same result on webgl2 and webgpu; window.__LEFTOVERS__.backend matches the requested backend."
+  },
+  {
+   "id": "frame-capture-tonemapped",
+   "item": 8,
+   "urls": [
+    "/examples/leftovers-verify/index.html?case=frame-capture-tonemapped&backend=webgl2",
+    "/examples/leftovers-verify/index.html?case=frame-capture-tonemapped&backend=webgpu"
+   ],
+   "capture": "wait for body[data-aura3d-ready=true], read window.__LEFTOVERS__.probe, then take a page screenshot (the composited capture is drawn full-screen on top with the DOM labels hidden)",
+   "pass": "probe.ok === true; probe.size equals probe.captureSize; probe.labelsComposited === true; probe.labelBoxes === 2; probe.vsScreenshotPlain.outsideChanged <= 0.005 and vsScreenshotPlain.maxOutsideDiff <= 6 (tonemapped capture equals the presented frame, ACES at exposure 0.5); probe.vsScreenshotWithLabels.outsideChanged <= 0.01; probe.labelsVsNoLabels.insideChanged >= 0.25 and labelsVsNoLabels.outsideChanged <= 0.005; probe.redCentre: R in 120..255, G and B <= 40. The page screenshot shows the red and blue boxes, the 'Red' callout and the 'Frame capture' HUD pill. Same result on both backends."
+  }
+ ]
+}

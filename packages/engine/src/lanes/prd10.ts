@@ -21,6 +21,8 @@ import { withStockDepthRegistration } from "@aura3d/rendering/contracts";
 // dropped by "sideEffects": false in chunked builds. T0-23: imported through
 // the `@aura3d/rendering/world` subpath, not a cross-package relative path.
 import "../agent-api/compiler/diagnosticOnly.prd10.js";
+import { setPracticalScaleProvider } from "../agent-api/compiler/practicalEmission.js";
+import { worldPracticalScale } from "../production-runtime/world/PracticalScale.js";
 
 worldQueriesSlot.provide(createWorldQueries);
 
@@ -49,6 +51,8 @@ registerWorldDiagnosticsSection();
 registerWorldNodeHandlers();
 // Scatter nodes (world.scatter, kits, world.place*) draw as instances.model nodes spliced in at flatten time.
 setScatterLowering(lowerScatterNode);
+// C-10: `practical: true` emission follows the biome / time-of-day practical scale.
+setPracticalScaleProvider(worldPracticalScale);
 // T6.x — C-34 lint rules + C-09 env sources (biome @300, timeOfDay @250).
 registerWorldPhase6();
 // T3.3/T3.4: Path G program-cache features (wind deform + foliage lobe) —

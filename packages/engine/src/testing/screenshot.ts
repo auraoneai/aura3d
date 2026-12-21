@@ -1,8 +1,9 @@
-import type { AuraApp, AuraScreenshot } from "../agent-api/index.js";
+import type { AuraApp, AuraScreenshot, AuraScreenshotOptions } from "../agent-api/index.js";
 
 /**
  * Resolves with `app.screenshot()`: the current canvas as a PNG data URL with its pixel width and height. It adds
- * nothing to that call except a promise, so render a frame first.
+ * nothing to that call except a promise, so render a frame first. With `{ includeLabels: true }` it uses
+ * `app.screenshotAsync(options)` so the world/HUD labels are burned into the image.
  *
  * @example
  * import { createAuraApp, primitives, scene } from "@aura3d/engine";
@@ -16,8 +17,10 @@ import type { AuraApp, AuraScreenshot } from "../agent-api/index.js";
  *   console.log(shot.width, shot.height, shot.dataUrl.length);
  * });
  */
-export async function captureAuraAppScreenshot(app: AuraApp): Promise<AuraScreenshot> {
-  return app.screenshot();
+export async function captureAuraAppScreenshot(app: AuraApp, options?: AuraScreenshotOptions): Promise<AuraScreenshot> {
+  // With labels requested, prefer the async path: it waits for the lazily loaded burn-in module.
+  if (options?.includeLabels === true && app.screenshotAsync) return app.screenshotAsync(options);
+  return app.screenshot(options);
 }
 
 /**

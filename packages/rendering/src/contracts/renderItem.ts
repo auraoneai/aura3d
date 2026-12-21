@@ -15,6 +15,41 @@ import type { ClippingGroupInput } from "../ClippingPlanes";
 import type { TemporalIdentity } from "./velocity";
 
 /**
+ * A native WebGPU `GPUBuffer` that a producer (a compute simulation) owns and writes on the same `GPUDevice` the
+ * renderer draws with. The renderer never writes, maps or destroys it; it only binds it as a vertex buffer.
+ */
+export interface GpuStreamBuffer {
+  /** The native `GPUBuffer`. It must have `GPUBufferUsage.VERTEX` and stay alive while items reference it. */
+  readonly native: object;
+  /** Bytes the draw may read, from offset 0. */
+  readonly byteLength: number;
+  /** The `GPUDevice` that created `native`. A renderer on a different device ignores the stream. */
+  readonly producer: object;
+}
+
+/**
+ * GPU-resident draw data for a {@link RenderItem} (WebGPU only). A WebGPU renderer whose native device is
+ * `producer` binds these buffers instead of uploading the item's CPU arrays, so a compute simulation's result is drawn
+ * in the same frame it was dispatched (queue order puts the compute submit first). Any other device (WebGL2, a
+ * different GPUDevice) ignores `gpuStreams` and draws the CPU arrays, which must therefore stay valid:
+ *
+ * - `vertex` replaces vertex stream slot 0 of `geometry`; it must hold `geometry.vertexBuffer.vertexCount` records
+ *   of the slot-0 stride. Bounds and the index buffer still come from `geometry`.
+ * - `instanceMatrices` (64-byte column-major mat4 per instance) and `instanceColors` (16-byte linear RGBA) replace
+ *   the upload of `instanceTransforms` / `instanceColors`; `instanceTransforms` must still be present with
+ *   `instanceCount` matrices (its contents are used only for bounds, never drawn).
+ *
+ * Items with GPU streams are drawn on their own: never batched, merged, replayed from a bundle, or frustum-culled
+ * per instance. `onBind` is called each time the forward pass binds the streams for a draw.
+ */
+export interface RenderItemGpuStreams {
+  readonly vertex?: GpuStreamBuffer;
+  readonly instanceMatrices?: GpuStreamBuffer;
+  readonly instanceColors?: GpuStreamBuffer;
+  readonly onBind?: () => void;
+}
+
+/**
  * One draw: a `geometry`, the `material` to shade it with and where it goes. `modelMatrix` is 16 numbers
  * in column-major order and defaults to the identity; an item without a material is drawn with a default
  * white `UnlitMaterial`. `instanceTransforms` (16 numbers per instance) draws the geometry many times.
@@ -106,6 +141,8 @@ export interface RenderItem {
   readonly instanceCount?: number;
   readonly instanceColors?: Float32Array | readonly number[];
   readonly instanceAttributes?: readonly RenderItemInstanceAttribute[];
+  /** GPU-resident vertex / instance buffers written by a compute producer; see {@link RenderItemGpuStreams}. */
+  readonly gpuStreams?: RenderItemGpuStreams;
   readonly boundingBoxCenter?: readonly [number, number, number];
   /**
    * Coarser stand-in for the shadow depth passes (same vertex format as `geometry`). A dense instanced node is drawn once per cascade

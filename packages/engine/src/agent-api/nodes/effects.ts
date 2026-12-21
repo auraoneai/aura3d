@@ -45,10 +45,11 @@ function createBeamDescriptorPure(options: {
   return { from: options.from, to: options.to, widthWorld, segmentCount };
 }
 import type { AuraLegacyParticleFields, AuraParticleEmitterOptions } from "../../contracts/effects.js";
-import type { AuraHeightFogSpec } from "../../contracts/atmosphere.js";
+import type { AuraHeightFogSpec, AuraVolumetricFogNoise } from "../../contracts/atmosphere.js";
 import { PARTICLE_DEFAULT_ALPHA_OVER_LIFE, PARTICLE_DEFAULT_SIZE_OVER_LIFE } from "./particleDefaults.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { assertWeatherTransformFields } from "../../production-runtime/effects/WeatherTransform.js";
+import { resolveFlipbookAtlas, type AuraFlipbookAtlasJson } from "../../production-runtime/effects/FlipbookAtlasLayout.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
 import { auraColorToHex } from "../color.js";
 import { createVolumetricFireNode, type AuraVolumetricFireKind, type AuraVolumetricFireOptions } from "./volumetricFire.js";
@@ -75,7 +76,7 @@ function fogColor(color: unknown, where: string): unknown {
 export const FOG_OPTION_KEYS: readonly string[] = [
   "name", "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference", "start", "maxOpacity",
   "near", "far", "absorption", "sunInscatter", "anisotropy", "ambientScale", "affectsBackground",
-  "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity"
+  "backgroundDistance", "transitionSeconds", "legacyOpacityCap", "intensity", "noise"
 ];
 
 /**
@@ -90,7 +91,10 @@ type VfxNodeOptions = Omit<AuraEffectNode, "kind" | "effect"> & Record<string, u
  * (`AuraHeightFogSpec.mode`), not the anti-alias mode the shared effect node
  * declares for `effects.antiAlias`.
  */
-type FogNodeOptions = Omit<AuraEffectNode, "kind" | "effect" | "mode"> & Pick<AuraHeightFogSpec, "mode" | "depth" | "interpolation"> & Record<string, unknown>;
+type FogNodeOptions = Omit<AuraEffectNode, "kind" | "effect" | "mode" | "noise"> & Pick<AuraHeightFogSpec, "mode" | "depth" | "interpolation"> & {
+  /** `atmosphere.volumetric.noise` — 3D density noise of the froxel medium (see `AuraVolumetricFogNoise`). */
+  readonly noise?: AuraVolumetricFogNoise | boolean;
+} & Record<string, unknown>;
 
 /**
  * Lane effect kinds ("trail", "lightCone", "auroraRibbon", "meshParticles")
@@ -130,7 +134,15 @@ export interface AuraDepthOfFieldTiltShift {
 /** GU47 E-C: `effects.depthOfField` options (adds `tiltShift`). */
 export type AuraDepthOfFieldOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly tiltShift?: AuraDepthOfFieldTiltShift };
 /** GU47 E-C: `effects.volumetricFog` options (adds `godRayDensity`, decoupled from scene-fog density; behaviour in E-C). */
-export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly godRayDensity?: number };
+export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect" | "noise"> & {
+  readonly godRayDensity?: number;
+  /**
+   * `atmosphere.volumetric.noise`: drifting 3D density noise for the fog medium on every tier (froxel medium on
+   * High/Ultra, the analytic fog integral on Low/Medium and forward surfaces). It modulates the scene fog
+   * (`effects.fog` / `app.atmosphere.setFog`) when that spec has no `noise` of its own.
+   */
+  readonly noise?: AuraVolumetricFogNoise | boolean;
+};
 /**
  * GU47 E-C (EC-6): `effects.screenSpaceReflections` options. `maxDistance` (world units, default 18), `roughness`
  * and `thickness` (hit thickness, default 0.25) reach the v2 S3 stage. S3 reads each pixel's roughness, metalness, F0
@@ -255,7 +267,8 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       ...(options.volumetricQuality ? { volumetricQuality: options.volumetricQuality } : {}),
       ...(options.lightPosition ? { lightPosition: options.lightPosition } : {}),
       ...(options.heightFalloff !== undefined ? { heightFalloff: options.heightFalloff } : {}),
-      ...(options.heightReference !== undefined ? { heightReference: options.heightReference } : {})
+      ...(options.heightReference !== undefined ? { heightReference: options.heightReference } : {}),
+      ...(options.noise !== undefined ? { noise: options.noise as unknown as number } : {})
     }, "godRayDensity", options.godRayDensity)),
   depthFog: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
     effects.fog({
@@ -375,6 +388,20 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
    * "flame-loop"), else the built-in seeded `fireball` sheet. A texture or
    * sprite draws the soft-dot until it has loaded. `prewarm` starts the
    * sprite that many seconds in.
+   *
+   * `atlas` takes the sheet layout from JSON instead of `spriteColumns ×
+   * spriteRows`: a grid `{ columns, rows, frames?, fps?, loop? }`, a baked
+   * manifest sequence `{ manifest, sequence }` (the sequence's pixel rect on
+   * its page; the page `uri` is the sheet when `texture` is omitted), or a
+   * frame list `{ width, height, frames: [[x, y, w, h], ...] }` (≤ 64 pixel
+   * rects, top-left origin) where each frame samples its own rect. The
+   * atlas's `fps` / `loop` apply unless `frameRate` / `loop` are passed. A
+   * malformed atlas throws `FLIPBOOK_ATLAS_INVALID`.
+   *
+   * `frameStagger` (0..1, or `true` = 1) offsets each sprite's start frame by
+   * that fraction of the sequence, from the seeded per-sprite random, so
+   * several sprites (`particleCount`) or flipbook nodes with different `seed`s
+   * do not play in lockstep. Omitted, every sprite starts on frame 0.
    */
   flipbook: (options: Omit<AuraEffectNode, "kind" | "effect" | "size" | "texture"> & {
     readonly blend?: AuraBlendMode;
@@ -388,10 +415,16 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
      * `texture.data(...)` or `createFlipbookAtlas(kind).texture`; grid from `spriteColumns × spriteRows`.
      */
     readonly texture?: AuraAssetRef<"texture"> | AuraTextureRef | string;
+    /** Sheet layout JSON: grid, `{ manifest, sequence }`, or `{ width, height, frames: [[x, y, w, h], ...] }`. */
+    readonly atlas?: AuraFlipbookAtlasJson;
+    /** Per-sprite start-frame offset as a fraction of the sequence (0..1, `true` = 1). */
+    readonly frameStagger?: number | boolean;
   } = {}) => {
     const columns = options.spriteColumns ?? 4;
     const rows = options.spriteRows ?? 4;
     resolveFlipbookUvPure(0, columns, rows);
+    // Fail at authoring time, not at mount: the lowering resolves the same JSON.
+    if (options.atlas !== undefined) resolveFlipbookAtlas(options.atlas);
     return new AuraNodeBuilder<AuraEffectNode>(withEmitterOptions({
       kind: "effect",
       effect: "flipbook-sprite",

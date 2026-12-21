@@ -10,6 +10,7 @@ import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from
 import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/runtime";
 
 import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
+import { resolveAssetVariant } from "../production-runtime/actor/assetVariant.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 
 export function resolveAssetManifestHash(asset: AuraAssetRef): string | undefined {
@@ -23,11 +24,21 @@ export function formatSkippedInlineModelWarning(node: { readonly name?: string; 
   return `Model node "${node.name ?? node.asset.id}" (asset "${node.asset.id}") has no manifest hash/sha256 and was skipped by the production GLTF bridge`;
 }
 
+/**
+ * Validates every model / splat / volume asset of `snapshot` and appends its load state to `assets`.
+ * `variant` (C-17 `createAuraApp({ assets: { variant } })`) records the file each model loads in
+ * `assets[i].url` / `assets[i].variant`, and pushes one `ASSET_VARIANT_*` message per asset to `warnings`
+ * when the variant falls back or loads against a first-load digest pin (`ASSET_VARIANT_DIGEST_PINNED`; the same
+ * rule `createTypedGLBActor` applies).
+ */
 export function validateSceneAssets(
   snapshot: AuraSceneSnapshot,
   assets: AuraAssetLoadState[],
-  formatRegistry?: import("@aura3d/assets").FormatRegistry
+  formatRegistry?: import("@aura3d/assets").FormatRegistry,
+  variant?: import("../contracts/assets.js").AuraAssetsOption["variant"],
+  warnings?: string[]
 ): void {
+  const variantWarned = new Set<string>();
   const pending = [...snapshot.nodes].reverse();
   while (pending.length) {
     const node = pending.pop()!;
@@ -62,10 +73,16 @@ export function validateSceneAssets(
       }
     }
     const resolvedHash = resolveAssetManifestHash(asset);
+    const selected = node.kind === "model" && asset.url ? resolveAssetVariant(asset, variant) : undefined;
+    if (selected?.warning && warnings && !variantWarned.has(asset.id)) {
+      variantWarned.add(asset.id);
+      if (!warnings.includes(selected.warning.message)) warnings.push(selected.warning.message);
+    }
     assets.push({
       id: asset.id,
       type: asset.type,
-      url: asset.url,
+      url: selected?.url ?? asset.url,
+      ...(selected ? { variant: selected.used } : {}),
       status: asset.url ? "ready" : "optional-missing",
       provenance: createAssetProvenance(asset),
       ...(resolvedHash ? { hash: resolvedHash } : {}),
@@ -153,6 +170,7 @@ export interface MutableDiagnostics {
   renderer: AuraRendererDiagnosticReport;
   renderPath?: AuraDiagnostics["renderPath"];
   visualDefaults?: AuraDiagnostics["visualDefaults"];
+  rendererMount?: AuraDiagnostics["rendererMount"];
   warnings: string[];
   errors: string[];
   /**
@@ -313,6 +331,9 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
     renderer: value.renderer,
     ...(value.renderPath ? { renderPath: value.renderPath } : {}),
     ...(value.visualDefaults ? { visualDefaults: value.visualDefaults } : {}),
+    // Spread so the live `debug.validationErrors` getter is read now (the sanitizer skips accessors).
+    ...(value.rendererMount ? { rendererMount: { ...value.rendererMount, ...(value.rendererMount.debug ? { debug: { ...value.rendererMount.debug } } : {}),
+      ...(value.rendererMount.msaa ? { msaa: { ...value.rendererMount.msaa } } : {}) } } : {}),
     warnings: [...value.warnings],
     errors: shaderFailures.length > 0 ? [...value.errors, ...shaderFailures.map(formatShaderFailure)] : [...value.errors],
     ...(shaderFailures.length > 0 ? { shaderFailures } : {}),

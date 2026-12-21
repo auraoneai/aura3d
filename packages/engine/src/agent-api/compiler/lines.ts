@@ -241,7 +241,50 @@ interface ParityRecord {
   lastDistanceMatrix?: Float32Array;
   lineData?: LineData;
   appliedGeometry?: AuraCustomGeometrySpec;
+  /** Physics FX on WebGPU: the instanced unit sphere, its material and per-count placeholder arrays (see `gpuPointItem`). */
+  gpu?: { readonly sphere: Geometry; readonly material: UnlitMaterial; matrices: Float32Array; colors: Float32Array };
   dispose(): void;
+}
+
+const PHYSICS_GPU_STREAMS = Symbol.for("aura3d.physicsFx.gpuStreams");
+type PointGpuStreams = NonNullable<RenderItem["gpuStreams"]> & { readonly instanceCount?: number };
+
+/**
+ * A `points.stream` whose WebGPU solver packs per-particle instance buffers (`physics.mpm`): the node draws one
+ * instanced unit sphere per particle, unlit, straight from the solver's buffers (`RenderItem.gpuStreams`), so the
+ * frame shows the particles solved in that frame. The CPU `instanceTransforms` are identity placeholders that only
+ * carry the count (the item is never culled per instance and casts no shadow).
+ */
+function gpuPointItem(record: ParityRecord, node: AuraPointsNode, handle: AuraRuntimeNodeHandle | undefined, streams: PointGpuStreams): RenderItem | undefined {
+  const count = streams.instanceCount ?? 0;
+  if (count <= 0 || !streams.instanceMatrices) return undefined;
+  const base = record.material as UnlitMaterial;
+  if (!record.gpu) {
+    record.gpu = {
+      sphere: Geometry.uvSphere(0.5, 12, 8),
+      material: new UnlitMaterial({ name: `${record.label}:gpu`, color: base.getParameter("u_baseColor") as unknown as readonly [number, number, number, number], renderState: base.renderState }),
+      matrices: new Float32Array(0),
+      colors: new Float32Array(0)
+    };
+  }
+  const gpu = record.gpu;
+  if (gpu.matrices.length !== count * 16) {
+    gpu.matrices = new Float32Array(count * 16);
+    for (let i = 0; i < count; i += 1) { const o = i * 16; gpu.matrices[o] = 1; gpu.matrices[o + 5] = 1; gpu.matrices[o + 10] = 1; gpu.matrices[o + 15] = 1; }
+    gpu.colors = new Float32Array(count * 4).fill(1);
+  }
+  return {
+    geometry: gpu.sphere,
+    material: gpu.material,
+    ...drawStateOf(node),
+    modelMatrix: modelMatrixFor(node, handle),
+    label: `${record.label}:gpu`,
+    frustumCulled: false,
+    castShadow: false,
+    instanceTransforms: gpu.matrices,
+    ...(streams.instanceColors ? { instanceColors: gpu.colors } : {}),
+    gpuStreams: streams
+  };
 }
 
 function makeRecord(geometry: Geometry, material: UnlitMaterial | ScreenSpaceLineMaterial, kind: ParityRecord["kind"], label: string, lineSegments?: readonly LineSegment[], lastDistanceMatrix?: Float32Array): ParityRecord {
@@ -255,6 +298,8 @@ function makeRecord(geometry: Geometry, material: UnlitMaterial | ScreenSpaceLin
     dispose() {
       this.maps?.dispose();
       this.quads?.dispose();
+      this.gpu?.sphere.dispose();
+      this.gpu?.material.dispose();
       geometry.dispose();
       this.material.dispose();
     }
@@ -765,6 +810,7 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
       pointSize: n.size ?? 1,
       sizeAttenuation: n.sizeAttenuation !== false,
       pointMaxScreen: n.maxScreen,
+      ...(n.round === true ? { roundPoints: true } : {}),
       alphaTest: n.alphaTest ?? graph?.graph.alphaTest,
       vertexColors: hasColors,
       renderState: graph
@@ -794,6 +840,12 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
     const size = (frame?.sizeOrAngle ?? n.size ?? 1) * (attenuated ? 1 : canvasDpr(ctx));
     record.material.setParameter("u_pointSize", size);
     const materialClipping = materialClippingFor(n, handle);
+    const gpuStreams = n.stream && handle ? (handle as unknown as Record<symbol, PointGpuStreams | undefined>)[PHYSICS_GPU_STREAMS] : undefined;
+    if (gpuStreams && (ctx.renderer as { device?: { kind?: string } } | undefined)?.device?.kind === "webgpu") {
+      const item = gpuPointItem(record, n, handle, gpuStreams);
+      if (item) out.addItems([materialClipping ? { ...item, materialClipping } : item]);
+      return;
+    }
     // A stream draws only its committed prefix; zero points draws nothing (the range is a draw-count change, never a rebuild).
     const streamCount = n.stream ? pointStreamControllerFor(n.stream)?.drawCount : undefined;
     if (streamCount === 0) return;

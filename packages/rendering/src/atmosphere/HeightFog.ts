@@ -8,6 +8,7 @@
 
 import { srgbToLinearChannel } from "../ColorManagement";
 import { evaluateSky, skyFrame } from "./SkyEval";
+import { resolveVolumetricNoise, volumetricValueNoise } from "../VolumetricFog";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -37,6 +38,12 @@ export interface Prd07FogSpec {
   readonly legacyOpacityCap?: boolean;
   /** Legacy scalar — only read when legacyOpacityCap restores the §11 cap. */
   readonly intensity?: number;
+  /**
+   * `atmosphere.volumetric.noise`: 3D density noise (`resolveVolumetricNoise`). Froxel tiers modulate the medium per
+   * froxel; the analytic fog every tier draws modulates its optical depth by the same noise averaged over
+   * `ANALYTIC_FOG_NOISE_TAPS` points along the view ray (`analyticFogNoiseFactor`).
+   */
+  readonly noise?: import("../VolumetricFog").VolumetricFogNoiseSpec | boolean;
 }
 
 /** §6.6 C-21 frozen defaults — applied at resolve time, not by the builder. */
@@ -185,8 +192,49 @@ export function fogTau(cam: Vec3, dir: Vec3, distance: number, spec: Prd07FogSpe
   }
 }
 
-/** `min(f, maxOpacity)` where f is per mode (linear uses near/far). */
-export function fogAmount(cam: Vec3, worldPos: Vec3, spec: Prd07FogSpec, viewDepth?: number): number {
+/** Taps of the analytic fog's density-noise average along the view ray (shader twins use the same count). */
+export const ANALYTIC_FOG_NOISE_TAPS = 4;
+
+/**
+ * Packed analytic fog noise: `fogNoise` = (scale 1/m, strength, 0, 0), `fogNoiseOffset` = wind · speed · t (metres), the
+ * froxel inject's drift. Absent noise packs strength 0 (the shader factor is exactly 1).
+ */
+export function packAnalyticFogNoise(noise: unknown, timeSeconds: number): { readonly fogNoise: readonly [number, number, number, number]; readonly fogNoiseOffset: Vec3 } {
+  const resolved = resolveVolumetricNoise(noise);
+  if (!resolved) return { fogNoise: [0, 0, 0, 0], fogNoiseOffset: [0, 0, 0] };
+  const t = Number.isFinite(timeSeconds) ? timeSeconds : 0;
+  const drift = resolved.noiseSpeed * t;
+  return {
+    fogNoise: [resolved.noiseScale, resolved.noiseStrength, 0, 0],
+    fogNoiseOffset: [resolved.noiseWind[0] * drift, resolved.noiseWind[1] * drift, resolved.noiseWind[2] * drift]
+  };
+}
+
+/**
+ * The analytic fog's density-noise factor for a view ray: the froxel medium's multiplier `max(0, 1 + (n·2 − 1)·strength)`
+ * (n = `volumetricValueNoise((p − offset)·scale)`) averaged at `ANALYTIC_FOG_NOISE_TAPS` midpoints of the segment
+ * `[cam, cam + dir·distance]`. Optical depth (and the linear / legacy fog factor, and absorption distance) scale by
+ * it, so the analytic fog breaks into the same drifting patches as the froxel fog. 1 when strength is 0.
+ */
+export function analyticFogNoiseFactor(cam: Vec3, dir: Vec3, distance: number, fogNoise: readonly number[], fogNoiseOffset: Vec3): number {
+  const scale = fogNoise[0] ?? 0, strength = fogNoise[1] ?? 0;
+  if (!(strength > 0) || !(distance > 0)) return 1;
+  let sum = 0;
+  for (let i = 0; i < ANALYTIC_FOG_NOISE_TAPS; i += 1) {
+    const t = distance * (i + 0.5) / ANALYTIC_FOG_NOISE_TAPS;
+    const n = volumetricValueNoise((cam[0] + dir[0] * t - fogNoiseOffset[0]) * scale, (cam[1] + dir[1] * t - fogNoiseOffset[1]) * scale,
+      (cam[2] + dir[2] * t - fogNoiseOffset[2]) * scale);
+    sum += Math.max(0, 1 + (n * 2 - 1) * strength);
+  }
+  return sum / ANALYTIC_FOG_NOISE_TAPS;
+}
+
+/**
+ * `min(f, maxOpacity)` where f is per mode (linear uses near/far). With `noise` (`packAnalyticFogNoise`) the optical
+ * depth, or the linear ramp, is scaled by `analyticFogNoiseFactor` exactly as the shader chunks do.
+ */
+export function fogAmount(cam: Vec3, worldPos: Vec3, spec: Prd07FogSpec, viewDepth?: number,
+  noise?: { readonly fogNoise: readonly number[]; readonly fogNoiseOffset: Vec3 }): number {
   const s = resolvePrd07FogSpec(spec);
   const r = [worldPos[0] - cam[0], worldPos[1] - cam[1], worldPos[2] - cam[2]] as const;
   const d = Math.hypot(r[0], r[1], r[2]);
@@ -200,9 +248,15 @@ export function fogAmount(cam: Vec3, worldPos: Vec3, spec: Prd07FogSpec, viewDep
     if (s.interpolation === "smooth" || (s.interpolation === undefined && viewDepth !== undefined && viewDepth >= 0)) {
       f = f * f * (3 - 2 * f);
     }
+    if (noise) {
+      const inv = d > 1e-5 ? 1 / d : 0;
+      f = Math.min(1, f * analyticFogNoiseFactor(cam, [r[0] * inv, r[1] * inv, r[2] * inv], d, noise.fogNoise, noise.fogNoiseOffset));
+    }
   } else {
     const inv = d > 1e-5 ? 1 / d : 0;
-    f = 1 - Math.exp(-fogTau(cam, [r[0] * inv, r[1] * inv, r[2] * inv], depth, s));
+    const dir: Vec3 = [r[0] * inv, r[1] * inv, r[2] * inv];
+    const m = noise ? analyticFogNoiseFactor(cam, dir, d, noise.fogNoise, noise.fogNoiseOffset) : 1;
+    f = 1 - Math.exp(-fogTau(cam, dir, depth, s) * m);
   }
   return Math.min(f, s.maxOpacity);
 }
@@ -562,6 +616,10 @@ export interface PackedFogUniforms {
   readonly fogMode: number;
   readonly fogNear: number;
   readonly fogFar: number;
+  /** Analytic density noise (`packAnalyticFogNoise`): scale, strength, 0, 0. Absent = no noise. */
+  readonly fogNoise?: readonly [number, number, number, number];
+  /** Analytic noise drift offset in metres (wind · speed · t). */
+  readonly fogNoiseOffset?: Vec3;
 }
 
 /**
@@ -570,8 +628,11 @@ export interface PackedFogUniforms {
  * chunk) so PRD 07 programs evaluate the exact legacy formula — the §6.6
  * parity rule while forward geometry is on the legacy path.
  */
-export function packV2(spec: Prd07FogSpec, opts: { readonly fogColor: Vec3; readonly cameraY?: number; readonly parity?: boolean }): PackedFogUniforms {
+export function packV2(spec: Prd07FogSpec, opts: { readonly fogColor: Vec3; readonly cameraY?: number; readonly parity?: boolean; readonly timeSeconds?: number }): PackedFogUniforms {
   const s = resolvePrd07FogSpec(spec);
+  // `noise` modulates the analytic fog on every tier (froxel tiers modulate the medium too); fog-free specs pack none.
+  const noise = s.noise !== undefined ? packAnalyticFogNoise(s.noise, opts.timeSeconds ?? 0) : undefined;
+  const noiseFields = noise && noise.fogNoise[1] > 0 ? noise : {};
   if (opts.parity) {
     const legacy = packLegacy(s, opts.cameraY ?? 0);
     return {
@@ -581,7 +642,8 @@ export function packV2(spec: Prd07FogSpec, opts: { readonly fogColor: Vec3; read
       fogAbsorption: s.absorption ?? [0, 0, 0],
       fogMode: FOG_MODE.legacyParity,
       fogNear: legacy.near,
-      fogFar: legacy.far
+      fogFar: legacy.far,
+      ...noiseFields
     };
   }
   return {
@@ -595,7 +657,8 @@ export function packV2(spec: Prd07FogSpec, opts: { readonly fogColor: Vec3; read
       : s.absorption ?? [0, 0, 0],
     fogMode: FOG_MODE[s.mode === "height" ? "height" : s.mode] ?? 0,
     fogNear: s.near ?? PRD07_FOG_DEFAULTS.linearNear,
-    fogFar: s.far ?? PRD07_FOG_DEFAULTS.linearFar
+    fogFar: s.far ?? PRD07_FOG_DEFAULTS.linearFar,
+    ...noiseFields
   };
 }
 

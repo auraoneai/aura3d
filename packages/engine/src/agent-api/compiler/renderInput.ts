@@ -11,7 +11,7 @@ import { createModelMatrix, shouldNormalizeModelNode } from "../sceneMath.js";
 import { applyProductionActorFootPlanting, applyProductionActorMorphTargets, attachProductionActorEvidence, createProductionRuntimeMetadata, productionActorModelBounds, resolveProductionActorRuntimeState } from "./actors.js";
 import type { AppTextureResidency } from "./textureResidency.js";
 import { withAdvancedLightingOrigin } from "./advancedLightingBridge.js";
-import { resolveCameraFrame } from "./camera.js";
+import { cameraUpWithRoll, resolveCameraFrame } from "./camera.js";
 import { resolveProductionCameraDepth } from "./cameraDepth.js";
 import { createSceneLabelOcclusionTest, isHtmlCanvas } from "./labels.js";
 import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
@@ -141,7 +141,7 @@ function createCameraMatricesFromFrame(
   aspect: number
 ): { readonly view: Float32Array; readonly projection: Float32Array; readonly viewProjection: Float32Array } {
   const view = new Float32Array(16);
-  lookAtMat4Into(view, frame.eye, frame.target, cameraSpec.up ?? DEFAULT_CAMERA_UP);
+  lookAtMat4Into(view, frame.eye, frame.target, cameraUpWithRoll(cameraSpec.up ?? DEFAULT_CAMERA_UP, frame.eye, frame.target, cameraSpec.roll));
   const { projectionCamera } = resolveProductionCameraDepth(cameraSpec);
   const rawProjection = createCameraProjection(projectionCamera, aspect);
   const projection = new Float32Array(16);
@@ -578,6 +578,15 @@ function prd01InstanceTransforms(transforms: readonly AuraTransformSpec[], node:
   const result = createProductionInstanceTransforms(transforms, node);
   cache.transforms.set(transforms, { fp, result });
   return result;
+}
+
+const PHYSICS_GPU_STREAMS = Symbol.for("aura3d.physicsFx.gpuStreams");
+
+/** `RenderItem.gpuStreams` published on a runtime handle by a WebGPU physics-FX driver (read by symbol: no solver import). */
+function primitiveGpuStreams(handle: unknown): { readonly gpuStreams?: RenderItem["gpuStreams"] } {
+  if (!handle || typeof handle !== "object") return {};
+  const streams = (handle as Record<symbol, RenderItem["gpuStreams"] | undefined>)[PHYSICS_GPU_STREAMS];
+  return streams ? { gpuStreams: streams } : {};
 }
 
 type DenseInstanceNode = AuraPrimitiveNode & { readonly instanceMatrices?: Float32Array; readonly instanceRgba?: Float32Array };
@@ -1333,6 +1342,8 @@ function createProductionRuntimeRendererInputOwned(
         ? { cubeCameraEnvMap: currentState.node.material.envMap.cubeCamera }
         : {}),
       ...(currentState.node.instanceAttributes ? { instanceAttributes: currentState.node.instanceAttributes } : {}),
+      // Physics FX on WebGPU: GPU-resident vertex / instance buffers the solver wrote this frame (RenderItem.gpuStreams).
+      ...primitiveGpuStreams(primitiveHandle),
       ...(denseMatrices && currentState.node.instances
         ? (() => {
             const dense = prd01DenseInstanceColors(currentState.node, denseMatrices.length / 16, cache);

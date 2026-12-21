@@ -353,10 +353,14 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
       mkdirSync(derivedDir, { recursive: true });
       writeFileSync(join(derivedDir, `${entry.id}.${hash8}.glb`), Buffer.from(result.glb));
       let mobileUrl: string | undefined;
+      let mobileDigest: string | undefined;
       if (result.mobile) {
-        const mobileHash = createHash("sha256").update(result.mobile).digest("hex").slice(0, 8);
+        const mobileFullHash = createHash("sha256").update(result.mobile).digest("hex");
+        const mobileHash = mobileFullHash.slice(0, 8);
         writeFileSync(join(derivedDir, `${entry.id}.${mobileHash}.mobile.glb`), Buffer.from(result.mobile));
         mobileUrl = `/aura-assets/${entry.id}.${mobileHash}.mobile.glb`;
+        // C-17: the runtime SHA-256 checks a `assets: { variant: "mobile" }` load against this digest.
+        mobileDigest = `sha256-${mobileFullHash}`;
       }
       let collisionUrl: string | undefined;
       if (result.collisionGlb) {
@@ -372,6 +376,7 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
             url,
             hash: `sha256-${derivedHash}`,
             mobileUrl,
+            ...(mobileDigest ? { mobileHash: mobileDigest } : {}),
             collisionUrl,
             profile: profile.id,
             steps: recordedSteps,

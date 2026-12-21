@@ -110,9 +110,12 @@ describe("independent native collider queries", () => {
     close(short.normal, [0, -1, 0]);
     const ordinary = nativeRaycastCollider(origin, direction, sphere.collider, sphere.body, { maxDistance: 0.7 })!;
     close(ordinary.normal, [0, Math.cos(theta), Math.sin(theta)]);
-    expect(() => nativeWheelRaycastCollider([0, 0, 0], [1, 0, 0], sphere.collider, sphere.body, { maxDistance: 0.1 })).toThrow(/sphere center/);
+    // Exact center, ray shorter than the radius: minus the ray direction (every exit normal from the center), no throw.
+    close(nativeWheelRaycastCollider([0, 0, 0], [1, 0, 0], sphere.collider, sphere.body, { maxDistance: 0.1 })!.normal, [-1, 0, 0]);
     close(nativeWheelRaycastCollider([0, 0, 0], [1, 0, 0], sphere.collider, sphere.body, { maxDistance: 2 })!.normal, [-1, 0, 0]);
-    expect(() => nativeWheelRaycastCollider([0, 1, 0], [0, -1, 0], sphere.collider, sphere.body, { maxDistance: 0.7 })).toThrow(/sphere boundary/);
+    // Boundary origin: no certified side, so the ordinary zero-time hit is returned unchanged.
+    expect(nativeWheelRaycastCollider([0, 1, 0], [0, -1, 0], sphere.collider, sphere.body, { maxDistance: 0.7 })).toEqual(
+      nativeRaycastCollider([0, 1, 0], [0, -1, 0], sphere.collider, sphere.body, { maxDistance: 0.7 }));
   });
 
   it("matches the public finite wheel normal at a sphere center when the ray reaches the exit", async () => {
@@ -163,7 +166,11 @@ describe("independent native collider queries", () => {
       }
     }
     const capsule = fixture(Shape.capsule(0.5, 1));
-    expect(() => nativeWheelRaycastCollider([0, 0, 0], [0, -Math.cos(1.75), -Math.sin(1.75)], capsule.collider, capsule.body, { maxDistance: 0.7 })).toThrow(/capsule/);
+    // Inside-origin oblique ray whose exit lies within the ray: inward normal at the cylinder exit.
+    const oblique = nativeWheelRaycastCollider([0, 0, 0], [0, -Math.cos(1.75), -Math.sin(1.75)], capsule.collider, capsule.body, { maxDistance: 0.7 })!;
+    expect(oblique.normal[0]).toBeCloseTo(0, 6);
+    expect(oblique.normal[1]).toBeCloseTo(0, 6);
+    expect(oblique.normal[2]).toBeCloseTo(1, 6);
   });
 
   it("certifies long inside-convex rays through opposing faces across lengths and rotations", async () => {
@@ -282,20 +289,30 @@ describe("independent native collider queries", () => {
     close(outside.normal, [0, 1, 0]);
   });
 
-  it("rejects an oblique capsule wheel ray whose public inside normal changes with ray length", async () => {
+  it("returns a length-independent fallback for an oblique capsule wheel ray whose public inside normal changes with ray length", async () => {
     const shape = Shape.capsule(0.5, 1), capsule = fixture(shape), theta = 0.3;
     const origin: Vec3 = [0, 0, 0], direction: Vec3 = [0, -Math.cos(theta), -Math.sin(theta)];
     const short = await publicWheel(shape, origin, [0, 0, 0, 1], origin, direction, 0.1);
     const long = await publicWheel(shape, origin, [0, 0, 0, 1], origin, direction, 0.2);
     expect(short.grounded && long.grounded).toBe(true);
     expect(Math.hypot(...short.contactNormal!.map((value, axis) => value - long.contactNormal![axis]!))).toBeGreaterThan(0.1);
+    // On-axis origin: the radial direction is undefined, so both lengths keep the ordinary zero-time hit (same result).
+    const ordinary = nativeRaycastCollider(origin, direction, capsule.collider, capsule.body, { maxDistance: 0.2 })!;
     for (const distance of [0.1, 0.2]) {
-      expect(() => nativeWheelRaycastCollider(origin, direction, capsule.collider, capsule.body, { maxDistance: distance })).toThrow(/capsule/);
+      const wheel = nativeWheelRaycastCollider(origin, direction, capsule.collider, capsule.body, { maxDistance: distance })!;
+      expect(wheel.distance).toBe(0);
+      close(wheel.normal, ordinary.normal);
     }
+    // Off-axis origin: the radial inward normal (towards the core segment), identical for both lengths and rotated with the body.
+    const offAxis: Vec3 = [0.2, 0.1, 0];
+    for (const distance of [0.05, 0.1]) close(nativeWheelRaycastCollider(offAxis, direction, capsule.collider, capsule.body, { maxDistance: distance })!.normal, [-1, 0, 0]);
     const angle = 0.3, rotation: Quat = [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)];
     const rotated = fixture(shape, { rotation }), rotatedDirection = rotateVec3ByQuat(direction, rotation);
-    expect(() => nativeWheelRaycastCollider(origin, rotatedDirection, rotated.collider, rotated.body, { maxDistance: 0.2 })).toThrow(/capsule/);
-    expect(() => nativeWheelRaycastCollider([0.5 - 1e-7, 0, 0], direction, capsule.collider, capsule.body, { maxDistance: 0.2 })).toThrow(/capsule/);
+    close(nativeWheelRaycastCollider(rotateVec3ByQuat(offAxis, rotation), rotatedDirection, rotated.collider, rotated.body, { maxDistance: 0.05 })!.normal, rotateVec3ByQuat([-1, 0, 0], rotation));
+    // Within the float32 clearance of the wall: the ordinary zero-time hit.
+    const nearWall: Vec3 = [0.5 - 1e-7, 0, 0];
+    expect(nativeWheelRaycastCollider(nearWall, direction, capsule.collider, capsule.body, { maxDistance: 0.2 })).toEqual(
+      nativeRaycastCollider(nearWall, direction, capsule.collider, capsule.body, { maxDistance: 0.2 }));
   });
 
   it("sweeps a sphere against rounded box corners rather than an inflated box", () => {

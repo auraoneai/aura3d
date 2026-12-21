@@ -299,6 +299,7 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
     if (geometry.topology !== "triangles") fail(`${field}.geometry.topology`, "must be triangles");
     if (item.skinning || item.morphTargets?.length || item.morphWeights?.some(value => value !== 0) || item.instanceTransforms || item.instanceAttributes?.length || item.instanceColors || (item.instanceCount !== undefined && item.instanceCount !== 1) || geometry.morphTargets?.length) fail(field, "deformed and instanced geometry needs the forward renderer");
     if (item.modelViewProjectionMatrix || item.normalMatrix || item.onBeforeRender || item.environmentCube || item.cubeCameraEnvMap) fail(field, "custom transforms, callbacks and environment bindings require the forward renderer");
+    if (item.gpuStreams) fail(field, "GPU-resident vertex and instance streams require the forward renderer");
     // The lean unlit forward shader does not consume u_geometryMatrix. Do not
     // apply a non-identity matrix here and silently change that draw.
     if (item.geometryMatrix && (item.geometryMatrix.length !== 16 || Array.from(item.geometryMatrix).some((value, index) => value !== IDENTITY[index]))) fail(`${field}.geometryMatrix`, "requires the forward renderer");

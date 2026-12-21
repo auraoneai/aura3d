@@ -84,7 +84,8 @@ struct FinalizeFusedParams {
   vignette_color: vec3<f32>,
   _pad0: f32,
   resolution: vec2<f32>,
-  _pad1: vec2<f32>,
+  aa_intensity: f32,
+  _pad1: f32,
 };
 
 @group(0) @binding(0) var<uniform> u_params: FinalizeFusedParams;
@@ -95,6 +96,7 @@ struct FinalizeFusedParams {
 
 ${POST_COMMON_WGSL}
 ${FINALIZE_FNS_WGSL}
+fn fxaa_strength() -> f32 { return u_params.aa_intensity; }
 ${FXAA_185_FNS_WGSL}
 
 // S10b inline: the FXAA taps sample the display-graded source — each tap is

@@ -9,7 +9,7 @@ export { normalizeSceneSnapshot } from "./nodes/normalizeSceneSnapshot.js";
 import { colorToClearColor } from "./colorUtils.js";
 import { createCameraProjection } from "./RootRuntimeSupport.js";
 import { lookAtMat4, multiplyMat4 } from "@aura3d/scene/math";
-import { resolveCameraFrame } from "./compiler/camera.js";
+import { cameraUpWithRoll, resolveCameraFrame } from "./compiler/camera.js";
 import { resolveProductionCameraDepth, standardDepthCamera } from "./compiler/cameraDepth.js";
 import {
   flattenSceneNodes,
@@ -180,7 +180,7 @@ export function createCameraMatrices(
 ): { readonly view: Float32Array; readonly projection: Float32Array; readonly viewProjection: Float32Array } {
   const cameraSpec = snapshot.camera;
   const { target, eye } = resolveCameraFrame(snapshot, cameraSpec, time, runtimeNodes);
-  const view = lookAtMat4([...eye], [...target], [...(cameraSpec.up ?? [0, 1, 0])]);
+  const view = lookAtMat4([...eye], [...target], [...cameraUpWithRoll(cameraSpec.up ?? [0, 1, 0], eye, target, cameraSpec.roll)]);
   const { projectionCamera } = resolveProductionCameraDepth(cameraSpec);
   const projection = createCameraProjection(depth === "frame" ? projectionCamera : standardDepthCamera(projectionCamera), aspect);
   return { view: new Float32Array(view), projection: new Float32Array(projection), viewProjection: new Float32Array(multiplyMat4(projection, view)) };

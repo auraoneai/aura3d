@@ -100,10 +100,29 @@ export interface AuraHeightFogSpec {
   /** Linear fog eases with smoothstep by default. */
   readonly interpolation?: "smooth" | "linear";
   readonly mode?: "height" | "exp" | "exp2" | "linear" | "absorption"; readonly color?: AuraColor | "sky"; readonly density?: number; readonly heightDensity?: number; readonly heightFalloff?: number; readonly heightReference?: number; readonly start?: number; readonly maxOpacity?: number; readonly near?: number; readonly far?: number; readonly absorption?: AuraVec3; readonly sunInscatter?: number; readonly anisotropy?: number; readonly affectsBackground?: boolean; readonly backgroundDistance?: number; readonly transitionSeconds?: number; }
-export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: unknown; readonly lightShafts?: boolean; readonly localLights?: boolean; }
+/**
+ * `atmosphere.volumetric.noise`: 3D density noise of the froxel fog medium. The density at a point is multiplied by
+ * `1 + (n · 2 − 1) · strength` with `n` a value noise at `(p − wind · speed · t) · scale`, so the fog breaks into
+ * drifting patches. It renders on every tier: froxel tiers (High: froxel-medium, Ultra: froxel-high) modulate the medium
+ * per froxel, and the analytic fog that Low/Medium (and every forward surface) draw scales its optical depth by the same
+ * noise averaged at four points along each view ray, so the patches appear on WebGL2 and WebGPU alike. An analytic frame
+ * notes `VOLUMETRIC_NOISE_ANALYTIC` in `app.diagnostics().atmosphere.volumetric.notes`.
+ * `true` uses the defaults.
+ */
+export interface AuraVolumetricFogNoise {
+  /** Noise frequency in 1/metres (feature size about 1/scale m), clamped to [0.005, 4]. Default 0.15. */
+  readonly scale?: number;
+  /** Relative density modulation in [0, 1]. Default 0.5; 0 disables the noise. */
+  readonly strength?: number;
+  /** Drift speed in m/s along `wind`, clamped to [0, 50]. Default 0.6. */
+  readonly speed?: number;
+  /** Drift direction (normalized). Default [1, 0, 0]. */
+  readonly wind?: AuraVec3;
+}
+export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: AuraVolumetricFogNoise | boolean; readonly lightShafts?: boolean; readonly localLights?: boolean; }
 export interface AuraSkyNode { readonly kind: "sky"; readonly name: string; readonly spec: AuraSkySpec; readonly captureEnvironment: boolean; readonly affectsFog: boolean; }
 /** GU47 E-B: `app.atmosphere.setFog` spec (PRD §3.1 E-B). `null` clears the fog. */
-export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number };
+export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number; readonly noise?: AuraVolumetricFogNoise | boolean };
 /** GU47 E-B: `app.atmosphere.setFog` options. */
 export interface AuraSetFogOptions {
   /** Seconds to blend from the fog shown now (density in linear space, colour in linear RGB). */

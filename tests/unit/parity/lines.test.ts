@@ -233,6 +233,18 @@ describe("L6 handlers — flag gate + per-frame items", () => {
     pointsNodeHandler.dispose?.(node as never);
   });
 
+  it("points({ round: true }) sets u_roundPoints; default points stay square (regression)", () => {
+    const ctx = fakeCtx(flagOn);
+    for (const [round, expected] of [[true, 1], [undefined, 0]] as const) {
+      const node = points({ positions: [[0, 0, 0]], size: 4, ...(round ? { round } : {}) }).toJSON();
+      const out = fakeOut();
+      pointsNodeHandler.compile(node as never, ctx, out as never);
+      pointsNodeHandler.update?.(node as never, undefined, ctx, out as never, 0);
+      expect(out.items[0]!.material.getParameter("u_roundPoints")).toBe(expected);
+      pointsNodeHandler.dispose?.(node as never);
+    }
+  });
+
   it("an attenuated point keeps the bare size: the shader's device-pixel height already carries dpr", () => {
     const ctx = fakeCtx(flagOn); // dpr 2
     const node = points({ positions: [[0, 0, 0], [1, 1, 1]], size: 8 }).toJSON();

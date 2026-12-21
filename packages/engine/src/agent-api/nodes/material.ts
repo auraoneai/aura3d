@@ -1026,9 +1026,10 @@ export const material = /* @__PURE__ */ lazyNamespace(() => {
     envMapIntensity: options.envMapIntensity ?? 1.25
   }, options),
   /**
-   * A glowing material for a sun sphere: yellow (`#ffd166`), `emissiveIntensity` 2.45, tagged `shader: "solar-sun"`.
-   * The tag and its `coreColor`, `rimColor` and `noiseStrength` fields are metadata that the solar scene checks read;
-   * they do not change how the surface is drawn, which is as an emissive PBR surface.
+   * A glowing sun sphere drawn with the `solar-sun` shader on both WebGL2 and WebGPU: `coreColor` (`#fff7ad`) at the
+   * disc centre blends to `rimColor` (`#f97316`) at the limb with limb-darkening exponent `falloff` (default 1.4),
+   * mottled by animated granulation of amplitude `noiseStrength` (0.18); `emissiveIntensity` (2.45) sets the
+   * brightness and `color` (`#ffd166`) tints the limb. Texture maps are not sampled (the shader is procedural).
    *
    * @example
    * ```ts
@@ -1050,9 +1051,10 @@ export const material = /* @__PURE__ */ lazyNamespace(() => {
     roughness: options.roughness ?? 0.18
   }, options),
   /**
-   * A translucent orange glow for a slightly larger sphere around a sun: `opacity` 0.36, `emissiveIntensity` 1.55,
-   * tagged `shader: "solar-corona"`. As with `material.solarSun`, the tag, `coreColor`, `rimColor`, `falloff` and
-   * `noiseStrength` are metadata and do not change the drawn surface.
+   * A translucent additive halo for a slightly larger sphere around a sun, drawn with the `solar-corona` shader on both
+   * WebGL2 and WebGPU: `coreColor` (`#ffd166`) near the sun blends to `rimColor` (`#f97316`) at the shell edge and the
+   * glow fades to nothing at the silhouette with exponent `falloff` (2.7; higher is a tighter halo), streaked by
+   * animated noise of amplitude `noiseStrength` (0.14). `opacity` (0.36) and `emissiveIntensity` (1.55) scale it.
    *
    * @example
    * ```ts

@@ -41,6 +41,7 @@ import type { DecalBatch } from "./DecalBatch";
 import { resolveSceneDepth, sceneDepthCopyTexture } from "./SceneDepthAdapter";
 import { contextViewProjection, skyDrawPassFor } from "../atmosphere/SkyBackgroundPass";
 import { VolumetricFogPass, froxelGridFor, type VolumetricFogPassInput, type FroxelGridSpec } from "../atmosphere/VolumetricFogPass";
+import { resolveVolumetricNoise } from "../VolumetricFog";
 import type { PackedFogUniforms } from "../atmosphere/HeightFog";
 import { SkyCaptureAdapter, type SkyCaptureAppLike } from "../atmosphere/SkyCaptureAdapter";
 import { ParticleGpuSim, ParticleGpuSimInitializationError, particleGpuSimAvailable, type GpuSimSpec } from "./ParticleGpuSim";
@@ -478,6 +479,7 @@ const fogContributor: FrameContributor = {
         const resolvedSnapshotFog = snapshot?.fog ? resolvePrd07FogSpec(snapshot.fog as Parameters<typeof resolvePrd07FogSpec>[0]) : null;
         ctx.blackboard.set("prd07.fog", {
           uniforms: fog.uniforms, volumes: fog.volumes, sunColor: fog.sunColor,
+          ...(snapshot?.fog?.noise !== undefined ? { noise: snapshot.fog.noise } : {}),
           affectsBackground: resolvedSnapshotFog ? resolvedSnapshotFog.affectsBackground !== false : false,
           backgroundDistance: snapshot?.fog?.backgroundDistance ?? ctx.camera?.far ?? 1000
         });
@@ -506,7 +508,8 @@ const fogContributor: FrameContributor = {
       ? [-cam.viewMatrix[2], -cam.viewMatrix[6], -cam.viewMatrix[10]]
       : [0, 0, -1];
     if (cam) atmosphere.noteCamera?.(cam.position, forward);
-    const spec = atmosphere.resolveFog?.(atmosphere.clockNow?.() ?? ctx.timeSeconds) ?? null;
+    const fogClock = atmosphere.clockNow?.() ?? ctx.timeSeconds;
+    const spec = atmosphere.resolveFog?.(fogClock) ?? null;
     const resolved = resolvePrd07FogSpec(spec as Parameters<typeof resolvePrd07FogSpec>[0]);
     const sky = atmosphere.sky ?? null;
     const azimuth = Math.atan2(forward[0], forward[2]);
@@ -526,7 +529,9 @@ const fogContributor: FrameContributor = {
     const resolvedPacked = packV2(resolved, {
       fogColor,
       cameraY: cam?.position[1] ?? 0,
-      parity
+      parity,
+      // `noise` drifts the analytic fog with the same clock the froxel inject uses.
+      timeSeconds: ctx.timeSeconds
     });
     // No live fog node → fog off for the sky pass and the froxel density too,
     // matching forward geometry (IC-0, setPrd07ForwardFog(null) below). The
@@ -565,6 +570,7 @@ const fogContributor: FrameContributor = {
       uniforms: packed,
       volumes,
       sunColor,
+      ...(spec && (spec as { noise?: unknown }).noise !== undefined ? { noise: (spec as { noise?: unknown }).noise } : {}),
       affectsBackground: resolved.affectsBackground !== false,
       backgroundDistance: resolved.backgroundDistance ?? cam?.far ?? 1000
     });
@@ -964,7 +970,10 @@ const volumetricContributor: FrameContributor = {
       });
     };
     if (!grid || !depth.available || !ctx.camera || ctx.blackboard.get("prd07.volumetric.maskUnsupported")) {
-      analytic(!grid ? undefined : !depth.available ? "VOLUMETRIC_DEPTH_PENDING"
+      // atmosphere.volumetric.noise also modulates the analytic fog (fog chunk `a3dFogNoiseFactor`), so an analytic
+      // frame renders it; the note says which method drew it.
+      const noiseAuthored = resolveVolumetricNoise((ctx.blackboard.get("prd07.fog") as { noise?: unknown } | undefined)?.noise) !== null;
+      analytic(!grid ? (noiseAuthored ? "VOLUMETRIC_NOISE_ANALYTIC" : undefined) : !depth.available ? "VOLUMETRIC_DEPTH_PENDING"
         : !ctx.camera ? "VOLUMETRIC_CAMERA_PENDING" : "VOLUMETRIC_MASK_UNSUPPORTED");
       return [];
     }
@@ -975,7 +984,7 @@ const volumetricContributor: FrameContributor = {
     }
     // Fog spec comes from the prd07.fog blackboard entry (written in collect).
     const fogEntry = ctx.flags.on("A3D_QR_VFX_FOG")
-      ? (ctx.blackboard.get("prd07.fog") as { uniforms?: PackedFogUniforms; volumes?: readonly Prd07FogVolume[]; sunColor?: Vec3 } | undefined)
+      ? (ctx.blackboard.get("prd07.fog") as { uniforms?: PackedFogUniforms; volumes?: readonly Prd07FogVolume[]; sunColor?: Vec3; noise?: unknown } | undefined)
       : undefined;
     const sky = managedPrd07Collect(ctx)
       ? (prd07RendererContextSnapshot(ctx)?.skyForFog as Record<string, unknown> | null | undefined) ?? null
@@ -1009,8 +1018,10 @@ const volumetricContributor: FrameContributor = {
     const packed = fogEntry?.uniforms;
     const fog = packed?.fogMode === 1 ? packed : packed?.fogMode === 2
       ? { ...packed, fogA: [packed.fogA[0], 0, 0, 0] as const } : null;
+    const noise = resolveVolumetricNoise(fogEntry?.noise);
     const input: VolumetricFogPassInput = {
       clouds, fog,
+      ...(noise ?? {}),
       fogColor: [0.663, 0.737, 0.812],
       volumes: fogEntry?.volumes ?? [],
       sunDirection,

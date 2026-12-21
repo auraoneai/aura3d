@@ -52,6 +52,8 @@ export interface AtmosphereRenderFog {
   readonly transitionSeconds?: number;
   readonly legacyOpacityCap?: boolean;
   readonly intensity?: number;
+  /** `atmosphere.volumetric.noise`: the froxel medium's density noise (copied scalar fields only). */
+  readonly noise?: { readonly scale?: number; readonly strength?: number; readonly speed?: number; readonly wind?: readonly [number, number, number] } | boolean;
 }
 
 export interface AtmosphereRenderVolume {
@@ -177,6 +179,15 @@ function copyRenderFog(spec: AuraHeightFogSpec | null): AtmosphereRenderFog | nu
   }
   const absorption = input.absorption;
   if (absorption !== undefined) out.absorption = copyRenderVector(absorption);
+  const noise = input.noise;
+  if (typeof noise === "boolean") out.noise = noise;
+  else if (noise !== undefined && noise !== null) {
+    if (typeof noise !== "object") throw new Error("PRD07_ATMOSPHERE_FOG_NOISE_INVALID");
+    const fields = noise as Record<string, unknown>;
+    const copy: Record<string, unknown> = copyScalarFields(fields, ["scale", "strength", "speed"]);
+    if (fields.wind !== undefined) copy.wind = copyRenderVector(fields.wind);
+    out.noise = Object.freeze(copy);
+  }
   return Object.freeze(out) as AtmosphereRenderFog;
 }
 
@@ -272,7 +283,7 @@ function specFromNode(node: EffectNodeLike): AuraHeightFogSpec {
     "mode", "depth", "interpolation", "color", "density", "heightDensity", "heightFalloff", "heightReference",
     "start", "maxOpacity", "near", "far", "absorption", "sunInscatter", "anisotropy",
     "ambientScale", "affectsBackground", "backgroundDistance", "transitionSeconds",
-    "legacyOpacityCap", "intensity",
+    "legacyOpacityCap", "intensity", "noise",
     // fogVolume fields (§6.6): constant-density box/ellipsoid
     "shape", "center", "halfSize"
   ]) {
@@ -708,6 +719,22 @@ export class LiveAtmosphere {
   }
 
   /**
+   * `effects.volumetricFog({ noise })` shapes the froxel medium the scene fog defines: when the frame's fog spec
+   * authors no `noise` of its own, the last visible volumetric-fog node's noise rides on it. Without a scene fog there
+   * is no medium to modulate (the node's shafts are the S4 god-ray stage), so the spec stays null.
+   */
+  private withVolumetricNoise(spec: AuraHeightFogSpec | null): AuraHeightFogSpec | null {
+    if (!spec || (spec as { noise?: unknown }).noise !== undefined) return spec;
+    for (let i = this.fogNodes.length - 1; i >= 0; i--) {
+      const node = this.fogNodes[i]!;
+      if (!isVolumetricFogNode(node) || !this.fogStates.get(node as object)?.visible) continue;
+      const noise = (node as { readonly noise?: unknown }).noise;
+      if (noise !== undefined && noise !== null && typeof noise !== "number") return { ...spec, noise } as AuraHeightFogSpec;
+    }
+    return spec;
+  }
+
+  /**
    * Copy frame inputs at the app clock. The sky subset is solely for fog
    * evaluation and carries no sky textures or arbitrary borrowed objects.
    */
@@ -726,7 +753,7 @@ export class LiveAtmosphere {
     ) {
       return this.lastRenderSnapshot;
     }
-    const fog = copyRenderFog(this.resolveFog());
+    const fog = copyRenderFog(this.withVolumetricNoise(this.resolveFog()));
     const skyForFog = copySkyForFog(this.sky);
     const volumes = Object.freeze(this.fogVolumes(app).map((volume): AtmosphereRenderVolume => {
       if (!Number.isFinite(volume.density)) throw new Error("PRD07_ATMOSPHERE_NUMBER_INVALID");

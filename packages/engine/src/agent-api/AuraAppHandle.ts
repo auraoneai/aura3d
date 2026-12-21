@@ -60,7 +60,8 @@ export interface AuraAppHandle<TScene = unknown, TDiagnostics = unknown, TNode =
   advance?(dt?: number): void;
   diagnostics(): TDiagnostics;
   evidence(options?: GameRuntimeEvidenceOptions): GameRuntimeEvidence;
-  screenshot(): AuraAppScreenshot;
+  /** `{ includeLabels: true }` burns world/HUD labels into the image (see `AuraScreenshotOptions`). */
+  screenshot(options?: { readonly includeLabels?: boolean }): AuraAppScreenshot;
   dispose(): void;
 }
 

@@ -142,6 +142,8 @@ export { defaultProgramFeatures, materialFeatureWarning, materialUsesGeneratedPr
 export type { ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 export { qrCoreGeneratorOn, qrCoreOutputOn, qrE3CompilerLightingOn, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame, rendererOutputPass, setRendererProgramDegradationSink } from "./renderer/qrSubFlags";
 export { createPrd06ProgramCacheWarmup, type Prd06ShaderWarmupOptions } from "./renderer/Prd06ShaderWarmup";
+export { resolveHdrGradeUniforms, applyHdrGrade, type HdrGradeUniforms, type HdrGradeInput } from "./renderer/hdrGradeUniforms";
+export { preloadLegacySmaa, legacySmaaLoaded } from "./webgl2/LegacyPost";
 export { OutputPass } from "./output/OutputPass";
 export { createHdrTarget, ensureHdrTarget, type HdrTargetOptions } from "./output/HdrTarget";
 export {
@@ -421,6 +423,8 @@ export { createExternalParityDepthBinding, runExternalParitySSAO } from "./postp
 export { runExternalParityDepthOfField } from "./postprocess/DepthOfFieldPass";
 export { runExternalParityColorGrade } from "./postprocess/ColorGradingPass";
 export type { ExternalParityColorGradePreset } from "./postprocess/ColorGradingPass";
+export { smaaPixels, smaaEdgeModeIndex, validateSmaaOptions } from "./reference/SmaaPixels";
+export type { SmaaEdgeMode, SmaaOptions, SmaaResult } from "./reference/SmaaPixels";
 export { PostProcessComposer, createPostProcessCapabilityReport } from "./postprocess/EffectComposer";
 export type { PostGraphReport, PostInsertAt, PostPassDescriptor, PostPipelineOptions, PostSpace } from "./contracts/post";
 export type { NativePostEffect } from "./post/NativeEffectShaders";

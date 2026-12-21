@@ -59,6 +59,9 @@ export function bindPrd07FogUniforms(set: (name: string, value: UniformValue) =>
   set("u_fogMode", f.fogMode);
   set("u_fogNear", f.fogNear);
   set("u_fogFar", f.fogFar);
+  // `atmosphere.volumetric.noise` on the analytic fog: always written so a noise-free fog never reads a stale packet.
+  set("u_fogNoise", [...(f.fogNoise ?? [0, 0, 0, 0])]);
+  set("u_fogNoiseOffset", [...(f.fogNoiseOffset ?? [0, 0, 0])]);
   set("u_fogVolumes", packFogVolumes(state.volumes));
   set("u_cameraPosition", [...state.cameraPosition]);
   set("u_sunDirection", [...state.sunDirection]);

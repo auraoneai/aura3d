@@ -4805,13 +4805,17 @@ export class WebGL2Device implements RenderDevice {
       "bloomFusedCompositeProgram", "bloomPrefilterDownsampleProgram",
       // 4.7.x selective-bloom twins.
       "bloomBrightExtractSelectiveProgram", "bloomPrefilterDownsampleSelectiveProgram", "outlineProgram", "ssaoProgram", "ssrProgram",
-      "depthOfFieldProgram", "motionBlurProgram", "taaProgram", "taaPresentationProgram", "nativeFxaaFinalizeProgram"
+      "depthOfFieldProgram", "motionBlurProgram", "taaProgram", "taaPresentationProgram", "nativeFxaaFinalizeProgram",
+      "smaaEdgesProgram", "smaaWeightsProgram", "smaaBlendProgram"
     ] as const) {
       const program = post[key];
       if (program) record(programs, program, () => { if (post[key] === program) post[key] = null; });
     }
     for (const [key, program] of post.ldrPostprocessPrograms) {
       record(programs, program, () => { if (post.ldrPostprocessPrograms.get(key) === program) post.ldrPostprocessPrograms.delete(key); });
+    }
+    for (const [key, texture] of post.legacyGradeLuts) {
+      record(textures, texture, () => { if (post.legacyGradeLuts.get(key) === texture) post.legacyGradeLuts.delete(key); });
     }
     const depthProgram = this.host.probe.depthReadbackProgram;
     if (depthProgram) record(programs, depthProgram, () => { if (this.host.probe.depthReadbackProgram === depthProgram) this.host.probe.depthReadbackProgram = null; });
@@ -4820,7 +4824,9 @@ export class WebGL2Device implements RenderDevice {
       ["taaHistoryTexture", () => { post.taaHistorySize = null; }],
       ["bloomBrightLutTexture", () => { post.bloomBrightLutThreshold = null; }],
       ["bloomCompositeLutTexture", () => { post.bloomCompositeLutIntensity = null; post.bloomCompositeLutShoulder = null; }],
-      ["outlineBlendLutTexture", () => { post.outlineBlendLutKey = null; }]
+      ["outlineBlendLutTexture", () => { post.outlineBlendLutKey = null; }],
+      ["smaaAreaTexture", () => undefined],
+      ["smaaSearchTexture", () => undefined]
     ] as const) {
       const texture = post[key];
       if (texture) record(textures, texture, () => { if (post[key] === texture) { post[key] = null; clearExtra(); } });
@@ -4832,6 +4838,13 @@ export class WebGL2Device implements RenderDevice {
       const clear = (): void => { if (--remaining === 0 && post.bloomPingPongResources === ping) post.bloomPingPongResources = null; };
       for (const texture of ts) record(textures, texture, clear);
       for (const framebuffer of fs) record(framebuffers, framebuffer, clear);
+    }
+    const smaaTargets = post.smaaResources;
+    if (smaaTargets) {
+      let remaining = smaaTargets.textures.length + smaaTargets.framebuffers.length;
+      const clear = (): void => { if (--remaining === 0 && post.smaaResources === smaaTargets) post.smaaResources = null; };
+      for (const texture of smaaTargets.textures) record(textures, texture, clear);
+      for (const framebuffer of smaaTargets.framebuffers) record(framebuffers, framebuffer, clear);
     }
     const pyramid = post.bloomPyramidResources;
     if (pyramid) {

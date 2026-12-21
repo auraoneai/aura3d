@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { effects, primitives, renderer, scene } from "@aura3d/engine";
+import type { AuraEffectNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import { createRendererDiagnosticReport } from "../../../packages/engine/src/agent-api/rendererDiagnostics";
 
 /** muse3jsparity-PRD A3: new root effect nodes are constructible and honest. */
 describe("root effects A3 nodes", () => {
@@ -60,15 +62,26 @@ describe("root effects A3 nodes", () => {
     expect(diagnostics.warnings.join(" ")).not.toContain("withheld");
   });
 
-  test("unmapped grade params are recorded and warned", () => {
+  test("grade params the default chain consumes raise no warning (row 29)", () => {
     const diagnostics = renderer.diagnostics(
       scene()
         .add(primitives.box({ name: "a3 grade params subject" }))
         .add(effects.colorGrade({ exposure: 1.2, shadows: 0.1, highlights: 0.1, lut: "warm-table" }))
     );
     const warnings = diagnostics.warnings.join(" ");
-    expect(warnings).toContain("color-grade exposure is recorded");
-    expect(warnings).toContain("color-grade shadows/highlights are recorded");
-    expect(warnings).toContain("color-grade lut is recorded");
+    expect(warnings).not.toContain("color-grade");
+    expect(warnings).not.toContain("COLOR_GRADE_LEGACY_CHAIN");
+  });
+
+  test("no mounted chain drops a grade field (legacy chains run linearGrade/lut on the grade pass)", () => {
+    const snapshot = scene().add(primitives.box({ name: "legacy grade subject" })).add(effects.colorGrade({ shadows: 0.2 })).toJSON();
+    const observation = (postChain: "v2" | "compat-legacy" | "flag-off-legacy") => ({
+      mounted: true, backend: "production-runtime" as const, postChain,
+      postprocess: { renderPass: true, outputPass: true, bloomPass: false, ambientOcclusionPass: false, contactOcclusionReceiver: false,
+        pixelBacked: true, actualPasses: ["tone-mapping", "color-grade"], fallbackPasses: [], executionMode: "unknown" as const }
+    });
+    for (const chain of ["v2", "compat-legacy", "flag-off-legacy"] as const) {
+      expect(createRendererDiagnosticReport(snapshot, observation(chain)).warnings.join(" ")).not.toContain("COLOR_GRADE_LEGACY_CHAIN");
+    }
   });
 });

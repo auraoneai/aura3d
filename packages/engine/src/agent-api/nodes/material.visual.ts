@@ -36,7 +36,8 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-const WGSL_VIS_CLIP = /* wgsl */ `
+/** Shared with `material.solar.ts`. */
+export const WGSL_VIS_CLIP = /* wgsl */ `
 override a3dZeroToOneProjection: bool = false;
 fn a3dRasterPosition(clip: vec4<f32>) -> vec4<f32> {
   return vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
@@ -69,7 +70,8 @@ struct VisVertexOutput {
   return out;
 }`;
 
-const WGSL_VIS_NOISE_3D = /* wgsl */ `
+/** WGSL twin of `#include <a3d_noise>` hash/value/fbm (shared with `material.solar.ts`). */
+export const WGSL_VIS_NOISE_3D = /* wgsl */ `
 fn a3dHash11(p0: f32) -> f32 {
   var p = fract(p0 * 0.1031);
   p = p * (p + 33.33);

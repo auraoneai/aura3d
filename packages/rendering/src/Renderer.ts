@@ -1793,7 +1793,7 @@ export class Renderer {
       probeSky.setFog(null);
       probeSky.setSpec(options.sky, 0);
     }
-    preparePrd07RendererView(prd07View, frameCamera, rendererQrFlags(this.device));
+    preparePrd07RendererView(prd07View, frameCamera, rendererQrFlags(this.device), this.authoredTimeSeconds);
     const hooks = prd07View ? createRendererFrameHooks({ device: this.device, source, camera: frameCamera,
       width: target.width, height: target.height, frameIndex: this.authoredFrameId, viewId: `probe:${face}`,
       postScopeId: this.viewScopeId, onContext: (context) => registerPrd07RendererContext(prd07View, context) }) : undefined;
@@ -1957,7 +1957,7 @@ export class Renderer {
       const frameCamera = checkedView
         ? checkedView.frameCamera && { ...checkedView.frameCamera, position: collectSourceCameraPosition(source) ?? checkedView.frameCamera.position }
         : toFrameCamera(resolvedCamera, cameraViewProjection, collectSourceCameraPosition(source) ?? resolvedCamera?.cameraPosition);
-      preparePrd07RendererView(prd07View, frameCamera, rendererQrFlags(this.device));
+      preparePrd07RendererView(prd07View, frameCamera, rendererQrFlags(this.device), this.authoredTimeSeconds);
       const hooks = prd07View ? createRendererFrameHooks({ device: this.device, source, camera: frameCamera,
         width: viewport?.width ?? this.width, height: viewport?.height ?? this.height,
         frameIndex: this.authoredFrameId, viewId, postScopeId: this.viewScopeId,
@@ -4710,6 +4710,7 @@ export class Renderer {
         !mat ||
         item.onBeforeRender ||
         item.onAfterRender ||
+        item.gpuStreams ||
         item.morphTargets?.length ||
         item.instanceAttributes?.length ||
         item.inheritedClipping?.length ||
@@ -4931,6 +4932,7 @@ export class Renderer {
         !mat ||
         item.onBeforeRender ||
         item.onAfterRender ||
+        item.gpuStreams ||
         item.morphTargets?.length ||
         item.instanceAttributes?.length ||
         item.inheritedClipping?.length ||
@@ -5626,7 +5628,7 @@ export class Renderer {
     }
     const forwardCamera = resolveForwardCameraMatrices(resolvedCamera, cameraViewProjection);
     const prd07Camera = toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition);
-    preparePrd07RendererView(prd07View, prd07Camera, rendererQrFlags(this.device));
+    preparePrd07RendererView(prd07View, prd07Camera, rendererQrFlags(this.device), this.authoredTimeSeconds);
     if (prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")) environmentFog = prd07RendererLegacyFog(prd07View, prd07Camera);
     if (deferredInFrame && (this.drawingPathOptions.mode === "meshlet" || this.drawingPathOptions.mode === "visibility") && nativeWebGPUDofRequested(this.device, routePost)) {
       this.deferredFrameFallback("native depth of field requires the full forward renderer");
@@ -6696,7 +6698,7 @@ export class Renderer {
     }
     const forwardCamera = resolveForwardCameraMatrices(resolvedCamera, cameraViewProjection);
     const prd07Camera = toFrameCamera(resolvedCamera, cameraViewProjection, cameraPosition);
-    preparePrd07RendererView(prd07View, prd07Camera, rendererQrFlags(this.device));
+    preparePrd07RendererView(prd07View, prd07Camera, rendererQrFlags(this.device), this.authoredTimeSeconds);
     if (prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")) environmentFog = prd07RendererLegacyFog(prd07View, prd07Camera);
     if (deferredInFrame && (this.drawingPathOptions.mode === "meshlet" || this.drawingPathOptions.mode === "visibility") && nativeWebGPUDofRequested(this.device, routePost)) {
       this.deferredFrameFallback("native depth of field requires the full forward renderer");

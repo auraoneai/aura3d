@@ -1,6 +1,8 @@
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { RenderDeviceError, type RenderDevice, type RenderTarget } from "../RenderDevice";
 import { OUTLINE_LUMA_SCALE, createOutlineGradientBound } from "../postprocess/NativeLdrEffectLuts";
+import { antiAliasStrength, smaaPixels, type SmaaOptions } from "./SmaaPixels";
+import { applyHdrGrade, type HdrGradeUniforms } from "../renderer/hdrGradeUniforms";
 
 export type ToneMappingOperator = "linear" | "reinhard" | "aces" | "filmic" | "uncharted2" | "agx" | "neutral" | "cineon";
 export type PostProcessColorSpace = "linear" | "srgb";
@@ -46,6 +48,11 @@ export interface FXAAOptions {
    * the in-shader `u_hasFxaa` taps — the flag-off path.
    */
   readonly variant?: "legacy" | "r185";
+  /**
+   * `effects.antiAlias({ intensity })`: FXAA strength in [0, 1] (default 1). The byte kernels and the legacy in-shader
+   * taps scale `subpixelBlend` by it; the r185 programs scale their blend amount by it.
+   */
+  readonly intensity?: number;
 }
 
 export interface ToneMappingOptions {
@@ -57,6 +64,24 @@ export interface ToneMappingOptions {
   readonly outputColorSpace?: PostProcessColorSpace;
 }
 
+/**
+ * Legacy-chain extras the CPU tone kernels read (`toneMapPixels`, `toneMapFloatPixels`, `ToneMappingPass`): the S10
+ * linear grade (`resolveHdrGradeUniforms`), applied to the decoded linear colour before the operator exactly as the v2
+ * chain's S10 stage runs before tone mapping. Renderers move a `color-grade` pass's `linearGrade` here when the chain
+ * tone-maps.
+ */
+export interface LinearGradeToneOptions {
+  readonly linearGrade?: HdrGradeUniforms;
+}
+
+/** A `.cube` display LUT on the legacy `color-grade` pass: size³ RGBA, red-fastest, sRGB-encoded display domain. */
+export interface ColorGradeLut {
+  readonly source: string;
+  readonly data: { readonly size: number; readonly data: Float32Array };
+  /** Blend of the LUT over the graded colour in [0, 1] (default 1). */
+  readonly intensity?: number;
+}
+
 export interface ColorGradeOptions {
   readonly contrast?: number;
   readonly temperature?: number;
@@ -65,6 +90,56 @@ export interface ColorGradeOptions {
   readonly vibrance?: number;
   readonly vignette?: number;
   readonly sharpening?: number;
+}
+
+/**
+ * The legacy post chains' `color-grade` pass extras (engine `legacyChainGradeFields`), read by `colorGradePixels`,
+ * `fusedLdrPostprocessPixels` and the WebGL2 / WebGPU legacy presents.
+ */
+export interface LegacyChainGradeExtras {
+  /**
+   * S10 linear grade (temperature/tint white balance, lift/gamma/gain, shadows/midtones/highlights). The colour-grade
+   * stage applies it first only when the chain has no tone-mapping pass (otherwise tone mapping does).
+   */
+  readonly linearGrade?: HdrGradeUniforms;
+  /** S10b display LUT, applied to the graded display colour (lattice sampling, trilinear). */
+  readonly lut?: ColorGradeLut;
+}
+
+/**
+ * Trilinear sample of a `.cube` lattice (`data[i]` = sample at i/(N-1), red-fastest) at an sRGB-encoded display colour,
+ * blended over the input by `intensity`. CPU mirror of `DISPLAY_LUT_FETCH_GLSL` with `u_lutLattice = 1`.
+ */
+export function sampleColorGradeLut(lut: ColorGradeLut, rgb: readonly [number, number, number]): [number, number, number] {
+  const n = lut.data.size;
+  const table = lut.data.data;
+  const coord = rgb.map((v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)) * (n - 1));
+  const i0 = coord.map((c) => Math.min(n - 2, Math.floor(c)));
+  const f = coord.map((c, axis) => c - i0[axis]!);
+  const at = (r: number, g: number, b: number, ch: number) => table[((b * n + g) * n + r) * 4 + ch] ?? 0;
+  const out: [number, number, number] = [0, 0, 0];
+  for (let ch = 0; ch < 3; ch += 1) {
+    let value = 0;
+    for (let corner = 0; corner < 8; corner += 1) {
+      const dr = corner & 1, dg = (corner >> 1) & 1, db = (corner >> 2) & 1;
+      const w = (dr ? f[0]! : 1 - f[0]!) * (dg ? f[1]! : 1 - f[1]!) * (db ? f[2]! : 1 - f[2]!);
+      if (w > 0) value += w * at(i0[0]! + dr, i0[1]! + dg, i0[2]! + db, ch);
+    }
+    out[ch] = value;
+  }
+  const t = Math.min(1, Math.max(0, lut.intensity ?? 1));
+  return [rgb[0] + (out[0] - rgb[0]) * t, rgb[1] + (out[1] - rgb[1]) * t, rgb[2] + (out[2] - rgb[2]) * t];
+}
+
+/** Tone-map one linear RGB triple through `linearGrade` (when set) and the operator, returning encoded bytes. */
+function toneMapGradedRgb(rgb: readonly [number, number, number], exposure: number, whitePoint: number, gamma: number, operator: ToneMappingOperator,
+  outputColorSpace: PostProcessColorSpace, linearGrade: HdrGradeUniforms | undefined): [number, number, number] {
+  const graded = linearGrade ? applyHdrGrade(rgb, linearGrade) : rgb;
+  const mapped = operator === "aces" ? acesFilmicRgb([graded[0], graded[1], graded[2]], exposure, whitePoint) : undefined;
+  return mapped
+    ? [encodeColorByte(mapped[0], gamma, outputColorSpace), encodeColorByte(mapped[1], gamma, outputColorSpace), encodeColorByte(mapped[2], gamma, outputColorSpace)]
+    : [encodeToneMappedChannel(graded[0], exposure, whitePoint, gamma, operator, outputColorSpace), encodeToneMappedChannel(graded[1], exposure, whitePoint, gamma, operator, outputColorSpace),
+      encodeToneMappedChannel(graded[2], exposure, whitePoint, gamma, operator, outputColorSpace)];
 }
 
 export interface ColorGradeResult {
@@ -357,11 +432,11 @@ export interface FXAAResult {
   readonly edgeMask: Uint8Array;
 }
 
-export type FusedLdrPostProcessPassName = "bloom" | "tone-mapping" | "color-grade" | "fxaa";
+export type FusedLdrPostProcessPassName = "bloom" | "tone-mapping" | "color-grade" | "fxaa" | "smaa";
 
 export interface FusedLdrPostProcessPass {
   readonly name: FusedLdrPostProcessPassName;
-  readonly options: BloomOptions | ToneMappingOptions | ColorGradeOptions | FXAAOptions;
+  readonly options: BloomOptions | ToneMappingOptions | ColorGradeOptions | FXAAOptions | SmaaOptions;
 }
 
 export interface FusedLdrPostProcessScratch {
@@ -425,7 +500,7 @@ export interface DepthVisualizationResult {
   readonly stats: DepthTextureStats;
 }
 
-export interface ToneMappingPassOptions extends ToneMappingOptions {
+export interface ToneMappingPassOptions extends ToneMappingOptions, LinearGradeToneOptions {
   readonly name?: string;
   readonly source: RenderTarget;
   readonly target?: RenderTarget;
@@ -498,7 +573,8 @@ export class ToneMappingPass extends BaseRenderPass {
           whitePoint: this.whitePoint,
           gamma: this.gamma,
           operator: this.operator,
-          outputColorSpace: this.outputColorSpace
+          outputColorSpace: this.outputColorSpace,
+          ...(this.options.linearGrade ? { linearGrade: this.options.linearGrade } : {})
         })
       : toneMapPixels(context.device.readPixels(0, 0, this.options.source.width, this.options.source.height), this.options.source.width, this.options.source.height, {
           exposure: this.exposure,
@@ -506,7 +582,8 @@ export class ToneMappingPass extends BaseRenderPass {
           gamma: this.gamma,
           operator: this.operator,
           inputColorSpace: this.inputColorSpace,
-          outputColorSpace: this.outputColorSpace
+          outputColorSpace: this.outputColorSpace,
+          ...(this.options.linearGrade ? { linearGrade: this.options.linearGrade } : {})
         });
     writeRenderTarget(context.device, this.options.source, this.options.target, mapped.pixels);
     this.lastResult = mapped;
@@ -636,7 +713,7 @@ export function toneMapPixels(
   pixels: Uint8Array,
   width: number,
   height: number,
-  options: ToneMappingOptions = {}
+  options: ToneMappingOptions & LinearGradeToneOptions = {}
 ): ToneMappingResult {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new Error("Tone mapping dimensions must be positive integers.");
@@ -666,10 +743,10 @@ export function toneMapPixels(
       decodeColorByte(pixels[index + 1]!, inputColorSpace),
       decodeColorByte(pixels[index + 2]!, inputColorSpace)
     ];
-    const mapped = operator === "aces" ? acesFilmicRgb(decoded, exposure, whitePoint) : undefined;
-    output[index] = mapped ? encodeColorByte(mapped[0], gamma, outputColorSpace) : encodeToneMappedChannel(decoded[0], exposure, whitePoint, gamma, operator, outputColorSpace);
-    output[index + 1] = mapped ? encodeColorByte(mapped[1], gamma, outputColorSpace) : encodeToneMappedChannel(decoded[1], exposure, whitePoint, gamma, operator, outputColorSpace);
-    output[index + 2] = mapped ? encodeColorByte(mapped[2], gamma, outputColorSpace) : encodeToneMappedChannel(decoded[2], exposure, whitePoint, gamma, operator, outputColorSpace);
+    const encoded = toneMapGradedRgb(decoded, exposure, whitePoint, gamma, operator, outputColorSpace, options.linearGrade);
+    output[index] = encoded[0];
+    output[index + 1] = encoded[1];
+    output[index + 2] = encoded[2];
     output[index + 3] = pixels[index + 3]!;
   }
   return {
@@ -685,7 +762,7 @@ export function toneMapFloatPixels(
   pixels: Float32Array,
   width: number,
   height: number,
-  options: ToneMappingOptions = {}
+  options: ToneMappingOptions & LinearGradeToneOptions = {}
 ): HdrToneMappingResult {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new Error("HDR tone mapping dimensions must be positive integers.");
@@ -717,10 +794,10 @@ export function toneMapFloatPixels(
     const a = finiteHdrChannel(pixels[index + 3]!, index + 3);
     if (r > 1 || g > 1 || b > 1) inputOverbrightPixels += 1;
     maxInputValue = Math.max(maxInputValue, r, g, b);
-    const mapped = operator === "aces" ? acesFilmicRgb([r, g, b], exposure, whitePoint) : undefined;
-    output[index] = mapped ? encodeColorByte(mapped[0], gamma, outputColorSpace) : encodeToneMappedChannel(r, exposure, whitePoint, gamma, operator, outputColorSpace);
-    output[index + 1] = mapped ? encodeColorByte(mapped[1], gamma, outputColorSpace) : encodeToneMappedChannel(g, exposure, whitePoint, gamma, operator, outputColorSpace);
-    output[index + 2] = mapped ? encodeColorByte(mapped[2], gamma, outputColorSpace) : encodeToneMappedChannel(b, exposure, whitePoint, gamma, operator, outputColorSpace);
+    const encoded = toneMapGradedRgb([r, g, b], exposure, whitePoint, gamma, operator, outputColorSpace, options.linearGrade);
+    output[index] = encoded[0];
+    output[index + 1] = encoded[1];
+    output[index + 2] = encoded[2];
     output[index + 3] = clampByte(a * 255);
   }
   return {
@@ -738,7 +815,7 @@ export function colorGradePixels(
   pixels: Uint8Array,
   width: number,
   height: number,
-  options: ColorGradeOptions = {}
+  options: ColorGradeOptions & LegacyChainGradeExtras = {}
 ): ColorGradeResult {
   validatePixelBuffer(pixels, width, height, "Color grading");
   const settings = {
@@ -767,6 +844,7 @@ export function colorGradePixels(
       let r = (pixels[index] ?? 0) / 255;
       let g = (pixels[index + 1] ?? 0) / 255;
       let b = (pixels[index + 2] ?? 0) / 255;
+      if (options.linearGrade) [r, g, b] = applyHdrGrade([r, g, b], options.linearGrade);
       const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       r = (r - 0.5) * settings.contrast + 0.5;
       g = (g - 0.5) * settings.contrast + 0.5;
@@ -786,6 +864,7 @@ export function colorGradePixels(
       r *= vignette;
       g *= vignette;
       b *= vignette;
+      if (options.lut) [r, g, b] = sampleColorGradeLut(options.lut, [Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))]);
       graded[index] = clampByte(r * 255);
       graded[index + 1] = clampByte(g * 255);
       graded[index + 2] = clampByte(b * 255);
@@ -1981,8 +2060,10 @@ export function fxaaPixels(
 ): FXAAResult {
   validatePixelBuffer(pixels, width, height, "FXAA");
   const edgeThreshold = options.edgeThreshold ?? 0.125;
-  const subpixelBlend = options.subpixelBlend ?? 0.75;
-  validateFXAAOptions(edgeThreshold, subpixelBlend);
+  const authoredBlend = options.subpixelBlend ?? 0.75;
+  validateFXAAOptions(edgeThreshold, authoredBlend);
+  const strength = antiAliasStrength(options.intensity);
+  const subpixelBlend = strength === 1 ? authoredBlend : authoredBlend * strength;
 
   const output = new Uint8Array(pixels);
   const edgeMask = new Uint8Array(width * height);
@@ -2044,14 +2125,45 @@ export function fusedLdrPostprocessPixels(
     ? bloomPixels(pixels, width, height, bloom.options as BloomOptions).pixels
     : pixels;
 
-  if (toneMappingLookup || colorGradeSettings) {
+  // Legacy-chain grade extras: the S10 linear grade is cross-channel (tonal ranges weight by luma), so a frame that
+  // carries one tone-maps per pixel instead of through the per-channel lookup; the display LUT follows the grade.
+  const gradeOptions = colorGrade?.options as (ColorGradeOptions & LegacyChainGradeExtras) | undefined;
+  const linearGrade = gradeOptions?.linearGrade ?? (toneMapping?.options as LinearGradeToneOptions | undefined)?.linearGrade;
+  if (linearGrade && toneMapping) {
+    const tone = { ...(options.toneMappingDefaults ?? {}), ...(toneMapping.options as ToneMappingOptions) };
+    current = toneMapPixels(current, width, height, { ...tone, linearGrade }).pixels;
+    if (colorGradeSettings) {
+      const target = acquireFusedLdrBuffer(options.scratch, byteLength, current === options.scratch?.bufferA ? 1 : 0);
+      const vignetteFactors = colorGradeSettings.vignette > 0 ? getVignetteFactors(width, height, colorGradeSettings.vignette, options.scratch) : undefined;
+      applyToneMappingAndColorGrade(current, target, width, height, undefined, colorGradeSettings, vignetteFactors);
+      current = target;
+    }
+  } else if (toneMappingLookup || colorGradeSettings) {
     const target = options.mutateInput
       ? pixels
       : acquireFusedLdrBuffer(options.scratch, byteLength, 0);
     const vignetteFactors = colorGradeSettings && colorGradeSettings.vignette > 0
       ? getVignetteFactors(width, height, colorGradeSettings.vignette, options.scratch)
       : undefined;
-    applyToneMappingAndColorGrade(current, target, width, height, toneMappingLookup, colorGradeSettings, vignetteFactors);
+    if (linearGrade) {
+      // No tone mapping: the grade stage applies the linear grade first (`colorGradePixels` semantics).
+      const graded = colorGradePixels(current, width, height, { ...gradeOptions!, lut: undefined, sharpening: 0 }).pixels;
+      target.set(graded);
+    } else {
+      applyToneMappingAndColorGrade(current, target, width, height, toneMappingLookup, colorGradeSettings, vignetteFactors);
+    }
+    current = target;
+  }
+  if (gradeOptions?.lut) {
+    const lut = gradeOptions.lut;
+    const target = acquireFusedLdrBuffer(options.scratch, byteLength, current === options.scratch?.bufferA ? 1 : 0);
+    for (let index = 0; index < byteLength; index += 4) {
+      const mapped = sampleColorGradeLut(lut, [current[index]! / 255, current[index + 1]! / 255, current[index + 2]! / 255]);
+      target[index] = clampByte(mapped[0] * 255);
+      target[index + 1] = clampByte(mapped[1] * 255);
+      target[index + 2] = clampByte(mapped[2] * 255);
+      target[index + 3] = current[index + 3]!;
+    }
     current = target;
   }
 
@@ -2067,6 +2179,10 @@ export function fusedLdrPostprocessPixels(
     fxaaPixelsInto(current, target, width, height, settings.edgeThreshold, settings.subpixelBlend);
     current = target;
   }
+
+  // SMAA 1x runs last, on the finished display-encoded frame (the GPU chains' S11 position).
+  const smaa = passes.find((pass) => pass.name === "smaa");
+  if (smaa) current = smaaPixels(current, width, height, smaa.options as SmaaOptions).pixels;
 
   return current;
 }
@@ -2129,9 +2245,12 @@ function normalizeFXAAOptions(options: FXAAOptions): Required<FXAAOptions> {
   const settings = {
     edgeThreshold: options.edgeThreshold ?? 0.125,
     subpixelBlend: options.subpixelBlend ?? 0.75,
-    variant: options.variant ?? "legacy" as const
+    variant: options.variant ?? "legacy" as const,
+    intensity: antiAliasStrength(options.intensity)
   };
   validateFXAAOptions(settings.edgeThreshold, settings.subpixelBlend);
+  // Strength scales the blend toward the neighbour average; 1 keeps the authored subpixelBlend exactly.
+  if (settings.intensity !== 1) settings.subpixelBlend *= settings.intensity;
   return settings;
 }
 

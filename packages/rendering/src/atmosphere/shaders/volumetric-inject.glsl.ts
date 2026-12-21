@@ -35,7 +35,8 @@ uniform vec4 u_fogDensity;       // σ_d, σ_h, b, h0 — height fog coefficient
 uniform vec4 u_fogVolumes[16];   // centre.xyz+shape, halfSize.xyz+density (≤8)
 uniform float u_noiseScale;
 uniform float u_noiseSpeed;
-uniform float u_noiseStrength;
+uniform float u_noiseStrength;   // relative density modulation in [0, 1]; 0 = no noise
+uniform vec3 u_noiseWind;        // unit drift direction of the noise field (speed is u_noiseSpeed, m/s)
 uniform float u_time;
 uniform vec3 u_sunDirection;
 uniform vec3 u_sunColor;
@@ -132,7 +133,9 @@ void main() {
   vec3 p = u_cameraPosition + relative;
 
   float sigma = a3dInjectHeightDensity(p) + a3dInjectVolumeDensity(p);
-  if (u_noiseStrength > 0.0) sigma += (a3dVolNoise(p * u_noiseScale + vec3(0.0, 0.0, -u_time * u_noiseSpeed)) * 2.0 - 1.0) * u_noiseStrength;
+  // atmosphere.volumetric.noise: a drifting 3D value-noise field breaks the medium into patches,
+  // sigma * (1 + (n * 2 - 1) * strength). Multiplicative, so it never creates fog where there is none.
+  if (u_noiseStrength > 0.0) sigma *= max(0.0, 1.0 + (a3dVolNoise((p - u_noiseWind * (u_time * u_noiseSpeed)) * u_noiseScale) * 2.0 - 1.0) * u_noiseStrength);
   sigma = clamp(sigma, 0.0, 100.0);
 
   float cloud = a3dCloudDensity(relative);

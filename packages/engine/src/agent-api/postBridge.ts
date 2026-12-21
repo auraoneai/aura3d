@@ -29,6 +29,7 @@ import {
   prepareCustomPostPassPrograms,
   postVelocityCoverage,
   qrCoreOutputOn,
+  resolveHdrGradeUniforms,
   runtimeQualityStateFor,
   volumetricLightDirection,
   type CollectedLight,
@@ -195,6 +196,11 @@ export function recordSubmittedPostprocess(
 
 export function latestSubmittedPostprocess(): SubmittedPostprocessRecord | null {
   return latest;
+}
+
+/** The last postprocess submission recorded for `canvas` (null before its first compile). */
+export function submittedPostprocessFor(canvas: PostCanvas): SubmittedPostprocessRecord | null {
+  return canvasRecords.get(canvas) ?? null;
 }
 
 /** Test hook: clears the store between specs. */
@@ -1246,7 +1252,8 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // Lane-07 factories route through this bridge on the v2 chain (§6.9).
   // GU47 E-C (EC-8): `godRayDensity` (S4 shaft density, decoupled from the fog
   // `density`) and the DOF `tiltShift` band; E-F adds the factory option types.
-  "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity"],
+  // `noise` is atmosphere.volumetric.noise: consumed by the froxel medium (LiveAtmosphere → prd07.volumetric), not S4.
+  "volumetric-fog": ["density", "color", "volumetricQuality", "lightPosition", "heightFalloff", "heightReference", "godRayDensity", "noise"],
   // Lane 514: `effects.godRays`: the S4 stage alone (no forward fog).
   "god-rays": ["godRayShadow", "density", "color", "lightPosition", "godRayDensity", "godRayDirection", "decay", "samples"],
   "depth-of-field": ["focusDistance", "fStop", "focalLength", "sensorHeightMm", "maxBlur", "tiltShift"],
@@ -1796,6 +1803,52 @@ function resolvePipelineLut(gradeNode: AuraEffectNode, diagnostics: PostFieldDia
     ? { code: "POST_LUT_UNAVAILABLE", effect: "color-grade", field: "lut", message: `colorGrade lut ${url} failed to load (${record.error ?? "unknown"}); S10b binds the identity LUT.` }
     : { code: "POST_LUT_PENDING", effect: "color-grade", field: "lut", message: `colorGrade lut ${url} is loading; S10b binds the identity LUT until it arrives.` });
   return { source: url, intensity, status: record.status === "failed" ? "failed" : "pending" };
+}
+
+/** The `.cube` LUT a legacy-chain `color-grade` pass applies after its display grade (`data` = parsed table). */
+export interface LegacyChainGradeLut {
+  readonly source: string;
+  /** size³ RGBA, red-fastest, sRGB-encoded display domain (the parsed `.cube` / baked table). */
+  readonly data: { readonly size: number; readonly data: Float32Array };
+  readonly intensity: number;
+}
+
+/** The grade fields a legacy post chain's `color-grade` pass carries beyond contrast/saturation. */
+export interface LegacyChainGradeFields {
+  /** Display-domain vibrance in [-1, 1] (the legacy present's vibrance term). */
+  readonly vibrance?: number;
+  /** Resolved S10 linear grade (white balance from temperature/tint, lift/gamma/gain, tonal ranges), applied before tone mapping. */
+  readonly linearGrade?: import("@aura3d/rendering").HdrGradeUniforms;
+  /** The S10b display LUT, applied to the graded display colour; absent while the `.cube` loads (`POST_LUT_PENDING`). */
+  readonly lut?: LegacyChainGradeLut;
+}
+
+/**
+ * The rest of an authored `effects.colorGrade` for the legacy post chains (`compat.post: "3.0"`, A3D_QR_POST off),
+ * which have no S10 / S10b stages: the legacy `color-grade` pass carries the same resolved S10 linear grade the v2
+ * chain draws (`resolveHdrGradeUniforms`, identity omitted), vibrance, and the parsed `.cube` LUT. WebGL2, WebGPU and
+ * the CPU readback route all apply them, so every grade field renders on both chains. A LUT that is still loading or
+ * failed reports `POST_LUT_PENDING` / `POST_LUT_UNAVAILABLE` exactly as on the v2 chain and renders without it.
+ */
+export function legacyChainGradeFields(gradeNode: AuraEffectNode, diagnostics: PostFieldDiagnostic[]): LegacyChainGradeFields {
+  const vibrance = authoredNumber(gradeNode, "vibrance", 0);
+  const linearGrade = resolveHdrGradeUniforms({
+    temperature: clampUnit(authoredNumber(gradeNode, "temperature", 0)),
+    tint: clampUnit(authoredNumber(gradeNode, "tint", 0)),
+    lift: gradeRgbField(gradeNode, "lift", { r: 0, g: 0, b: 0 }),
+    gamma: gradeRgbField(gradeNode, "gamma", { r: 1, g: 1, b: 1 }),
+    gain: gradeRgbField(gradeNode, "gain", { r: 1, g: 1, b: 1 }),
+    shadows: gradeRgbField(gradeNode, "shadows", { r: 1, g: 1, b: 1 }),
+    midtones: gradeRgbField(gradeNode, "midtones", { r: 1, g: 1, b: 1 }),
+    highlights: gradeRgbField(gradeNode, "highlights", { r: 1, g: 1, b: 1 })
+  });
+  const lutBag = resolvePipelineLut(gradeNode, diagnostics);
+  const lutData = lutBag?.data;
+  return {
+    ...(vibrance !== 0 ? { vibrance: Math.min(1, Math.max(-1, vibrance)) } : {}),
+    ...(linearGrade ? { linearGrade } : {}),
+    ...(lutBag && lutData && !lutBag.status ? { lut: { source: lutBag.source, data: lutData, intensity: lutBag.intensity } } : {})
+  };
 }
 
 /**

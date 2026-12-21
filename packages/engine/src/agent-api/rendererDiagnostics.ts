@@ -91,6 +91,7 @@ export function createRendererDiagnosticReport(
       {
         colorGrade: Boolean(colorGradeNode),
         fxaa: fxaaRequested,
+        smaa: (antiAliasNode?.mode as string | undefined) === "smaa",
         outline: Boolean(outlineNode),
         ssr: Boolean(ssrNode),
         depthOfField: Boolean(dofNode),
@@ -133,9 +134,9 @@ export function createRendererDiagnosticReport(
       ? `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} makes reflection zero on every pixel. Use ${SSR_GATE_START} or less for full fallback strength.`
       : `SSR_ROUGHNESS_GATED: on the fallback path without material guides, roughness ${roughness} scales every reflection to ${ssrGate.toFixed(2)}. The gate fades from ${SSR_GATE_START} to ${SSR_GATE_END}.`);
   }
-  if (colorGradeNode && (colorGradeNode.exposure ?? 1) !== 1) warnings.push("color-grade exposure is recorded but has no native grade target yet; contrast/saturation execute");
-  if (colorGradeNode && (colorGradeNode.shadows !== undefined || colorGradeNode.highlights !== undefined)) warnings.push("color-grade shadows/highlights are recorded but have no native grade target yet; contrast/saturation execute");
-  if (colorGradeNode?.lut !== undefined) warnings.push("color-grade lut is recorded but LUT samplers are not bound yet; the lut is ignored");
+  // Every colour-grade field renders on every post chain: the v2 chain through S10 / S10b, the legacy chains
+  // (`compat.post: "3.0"`, A3D_QR_POST off) through the `color-grade` pass's `linearGrade` / `lut` (postBridge
+  // `legacyChainGradeFields`), so there is no per-chain grade warning.
   if (postprocessRequested && !runtime?.mounted) warnings.push("renderer diagnostics are a scene plan only; call createAuraApp(...).diagnostics() after the first render for pixel-backed pass status");
   if (postprocessRequested && runtime?.mounted && !runtimePostprocess?.pixelBacked) warnings.push("postprocess was requested but the runtime composer did not initialize a pixel-backed pass");
   if (rendererSelection.mode === "production" && !runtime?.mounted && productionEligibility.eligible) {
@@ -303,6 +304,7 @@ function requestedRendererPostProcessPasses(
   extra: {
     readonly colorGrade?: boolean;
     readonly fxaa?: boolean;
+    readonly smaa?: boolean;
     readonly outline?: boolean;
     readonly ssr?: boolean;
     readonly depthOfField?: boolean;
@@ -310,7 +312,7 @@ function requestedRendererPostProcessPasses(
     readonly taaWithheld?: boolean;
   } = {}
 ): readonly string[] {
-  if (!hasBloom && !ambientOcclusion && !contactOcclusion && !extra.colorGrade && !extra.fxaa
+  if (!hasBloom && !ambientOcclusion && !contactOcclusion && !extra.colorGrade && !extra.fxaa && !extra.smaa
     && !extra.outline && !extra.ssr && !extra.depthOfField && !extra.motionBlurWithheld && !extra.taaWithheld) return [];
   const passes = ["render"];
   if (ambientOcclusion || contactOcclusion) passes.push("ssao");
@@ -320,6 +322,7 @@ function requestedRendererPostProcessPasses(
   if (extra.depthOfField) passes.push("depth-of-field");
   if (extra.outline) passes.push("outline");
   if (extra.fxaa) passes.push("fxaa");
+  if (extra.smaa) passes.push("smaa");
   // Withheld intents stay visible in the request list with an explicit suffix
   // so requested-vs-actual never silently agrees on an unexecuted pass.
   if (extra.motionBlurWithheld) passes.push("motion-blur");

@@ -33,6 +33,10 @@ import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidence
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
+import { labelLayerViewport } from "../WorldLabelRenderer.js";
+import { labelBurnInIfLoaded, loadLabelBurnIn, requireLabelBurnIn, type LabelBurnInModule } from "../lazy/labelBurnIn.js";
+import { sceneHasLabels } from "../compiler/labels.js";
+import { frameCaptureDisplayPixels } from "../compiler/frameCapture.js";
 import { registerFrameSubmissionPending } from "./frameSubmissionState.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
@@ -383,10 +387,10 @@ function createDeferredWorkerRootApp(
     async stepAsync(dt) { return (await waitInner()).stepAsync(dt); },
     diagnostics() { return inner ? inner.diagnostics() : snapshotDiagnostics(initialDiagnostics, initialShaderFailures); },
     evidence(evidenceOptions) { return inner ? inner.evidence(evidenceOptions) : collectGameRuntimeEvidenceV105({ runtime: app.runtime, nodes: createAuraRuntimeNodeRegistry(initialSnapshot) }, evidenceOptions); },
-    screenshot() { return inner ? inner.screenshot() : unsupportedLazy("app.screenshot"); },
-    async screenshotAsync() {
+    screenshot(screenshotOptions) { return inner ? inner.screenshot(screenshotOptions) : unsupportedLazy("app.screenshot"); },
+    async screenshotAsync(screenshotOptions) {
       const target = await waitInner();
-      return target.screenshotAsync ? target.screenshotAsync() : target.screenshot();
+      return target.screenshotAsync ? target.screenshotAsync(screenshotOptions) : target.screenshot(screenshotOptions);
     },
     dispose() {
       if (disposed) return;
@@ -709,6 +713,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     env: typeof process !== "undefined" && process.env ? process.env : undefined
   }).on("A3D_QR_LOOKS");
   snapshot = applyLookBackground(snapshot, looksOn);
+  /** `renderer.strictMount ?? strict ?? A3D_QR_STRICT`: fail the mount (and app.ready()) on its first error. */
+  const strictMountEnabled = (): boolean => options.renderer?.strictMount ?? options.strict ?? qrFlags.on("A3D_QR_STRICT");
   // T4.5 (PRD-15): strict callers receive the migration error before a
   // physics-declaring app allocates either of its worlds.
   if ((options.strict ?? qrFlags.on("A3D_QR_STRICT")) && options.renderer) {
@@ -747,6 +753,8 @@ export function createAuraAppWithPhysicsWorldAccess(
     || (options.physics?.load === undefined && physicsAccess.loadMode === "on-demand");
   let physicsDeferred = physicsOnDemand;
   let physicsLoad: Promise<void> | undefined;
+  /** In-flight preload of the capture label burn-in module for a scene with labels (awaited by `app.ready()`). */
+  let labelBurnInLoad: Promise<void> | undefined;
   let physicsLoadFailure: unknown;
   type DeferredStage = {
     readonly candidate: AuraSceneSnapshot;
@@ -1251,6 +1259,16 @@ export function createAuraAppWithPhysicsWorldAccess(
   const diagnosticsState = createInitialDiagnostics(renderSnapshot, options.renderer);
   startupDiagnostics = diagnosticsState;
   if (options.routeState !== false) enrollRouteState(diagnosticsState);
+  /*
+   * Capture label burn-in. Reads the label layer's latest projection (`diagnosticsState.labels`, refreshed by the
+   * render that precedes every capture) and must run in the same task as that render, while the drawing buffer
+   * still holds the frame. Without visible labels it returns the plain readback, byte-identical to no option.
+   */
+  const burnInScreenshot = (burnIn: LabelBurnInModule | undefined) => {
+    const labels = diagnosticsState.labels;
+    if (!burnIn || !canvas || !labels?.some((label) => label.visible)) return captureAuraScreenshot(canvas);
+    return burnIn.screenshotWithLabels(canvas, canvas.width, canvas.height, labels, labelLayerViewport(canvas));
+  };
   if (canvas) {
     // PRD-01 §6.9 (Q-15-1): under A3D_QR_CORE the ratio is min(devicePixelRatio, tier cap), not the profile's 1.5.
     const coreDpr = qrFlags.on("A3D_QR_CORE");
@@ -1260,7 +1278,8 @@ export function createAuraAppWithPhysicsWorldAccess(
       profilePixelRatio: rendererSelection.profile.pixelRatio,
       maxPixelRatio: appTierMaxPixelRatio(resolveMountQuality(options.renderer).tier),
       devicePixelRatio: currentDevicePixelRatio(),
-      legacyDevicePixelRatio: devicePixelRatioSafe
+      legacyDevicePixelRatio: devicePixelRatioSafe,
+      resolution: options.renderer?.resolution
     }), options.resize ?? true, minimumBackingSize(coreDpr));
     initializeRootPerformanceQuality(canvas);
     // Apply a caller's device/capture budget before the production controller
@@ -1957,6 +1976,60 @@ export function createAuraAppWithPhysicsWorldAccess(
   const runtimeFixedDt = 1 / 60;
   let runtimeAlpha = 0;
   const ownedInputControllers = new Set<ReturnType<typeof createGameInput>>();
+  /*
+   * Audit row 12: physics-FX builders (`physics.particleFluids`, `physics.rope`, `effects.cloth`, ...) attach a
+   * simulation driver to their node under a global symbol. The core only reads that symbol, so no solver code is on
+   * the boot path. Drivers run after the frame callbacks: a builder `step(dt)` made in `onFrame` replaces the
+   * automatic step for that frame.
+   */
+  type SimDriverEntry = { readonly id: string; readonly driver: { frame(context: object): void } };
+  const SIM_DRIVER_KEY = Symbol.for("aura3d.physicsFx.simDriver");
+  let simDriverCache: { readonly scene: unknown; readonly version: number; readonly entries: readonly SimDriverEntry[] } | undefined;
+  const reportedSimWarnings = new Set<string>();
+  const collectSimDrivers = (): readonly SimDriverEntry[] => {
+    // Re-walk only when the authored scene or the registry topology changed.
+    const version = runtimeNodes.version;
+    if (simDriverCache && simDriverCache.scene === snapshot && simDriverCache.version === version) return simDriverCache.entries;
+    const scene = runtimeNodes.sceneWithRuntimeAdditions() ?? snapshot;
+    const entries: SimDriverEntry[] = [];
+    const seen = new Set<unknown>();
+    const visit = (node: AuraSceneNode): void => {
+      const driver = (node as unknown as Record<symbol, unknown>)[SIM_DRIVER_KEY] as SimDriverEntry["driver"] | undefined;
+      const id = "runtime" in node ? node.runtime?.id : undefined;
+      if (driver && typeof driver.frame === "function" && id && !seen.has(driver)) { seen.add(driver); entries.push({ id, driver }); }
+      if (node.kind === "group") for (const child of node.children) visit(child);
+    };
+    for (const node of scene.nodes) visit(node);
+    simDriverCache = { scene: snapshot, version, entries };
+    return entries;
+  };
+  const runSimDrivers = (dt: number): void => {
+    const entries = collectSimDrivers();
+    if (entries.length === 0) return;
+    const world = appPhysicsWorldInstance;
+    const backend = diagnosticsState.backend;
+    const device = (productionController?.auraRenderer as { readonly device?: { readonly nativeGpuDevice?: unknown } } | undefined)?.device?.nativeGpuDevice;
+    for (const { id, driver } of entries) {
+      if (disposed) return;
+      const handle = runtimeNodes.get(id);
+      if (!handle) continue;
+      try {
+        driver.frame({
+          dt, handle, nodes: runtimeNodes, world, backend, gpuDevice: backend === "webgpu" ? device : undefined,
+          warn: (code: string, message: string) => {
+            const text = `${code}: ${message}`;
+            if (reportedSimWarnings.has(text)) return;
+            reportedSimWarnings.add(text);
+            diagnosticsState.warnings.push(text);
+            if (typeof console !== "undefined") console.warn(`[aura3d] ${text}`);
+          }
+        });
+      } catch (error) {
+        const text = `PHYSICS_FX_STEP_FAILED: ${id}: ${frameCallbackErrorText(error)}`;
+        if (!reportedSimWarnings.has(text)) { reportedSimWarnings.add(text); diagnosticsState.errors.push(text); }
+      }
+    }
+  };
   const runRuntimeFrame = (dt: number, source: AuraFrameInfo["source"]) => {
     if (disposed) return;
     runtimeFrame += 1;
@@ -1992,6 +2065,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         }
       }
     }
+    if (!disposed) runSimDrivers(dt);
   };
   const shouldUseProductionRendererForScene = (candidate: AuraSceneSnapshot) =>
     Boolean(canvas && hasRootRenderableContent(canvas, declaresWebGLContent(candidate.nodes), runtimeOwner) && typeof window !== "undefined");
@@ -2007,7 +2081,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     diagnosticsState.renderer = fresh.renderer;
     diagnosticsState.warnings = [...fresh.warnings, ...rendererQualityWarnings(options.renderer)];
     diagnosticsState.errors = physicsBackendFailureMessage === undefined ? [] : [physicsBackendFailureMessage];
-    validateSceneAssets(renderSnapshot, diagnosticsState.assets, formatRegistry);
+    validateSceneAssets(renderSnapshot, diagnosticsState.assets, formatRegistry, options.assets?.variant, diagnosticsState.warnings);
     diagnosticsState.warnings.push(
       ...collectGeneratedCodeWarnings(renderSnapshot, qrFlags, {
         production: options.renderer?.qualityProfile === "production"
@@ -2046,6 +2120,14 @@ export function createAuraAppWithPhysicsWorldAccess(
     }
   };
   const mountCurrentScene = (prepared?: { runtimePhysics: ReturnType<typeof createRuntimeScenePhysicsWithAccess> }) => {
+    // A scene with labels warms the capture burn-in module now, and `app.ready()` waits for it, so the synchronous
+    // `screenshot({ includeLabels: true })` / `getFrameCapture(frame, { includeLabels: true })` work after ready.
+    // Label-free scenes never load it (it stays off the minimal boot path).
+    if (canvas && !labelBurnInIfLoaded() && sceneHasLabels(renderSnapshot)) {
+      const load = loadLabelBurnIn().then(() => undefined, () => undefined);
+      labelBurnInLoad = load;
+      void load.then(() => { if (labelBurnInLoad === load) labelBurnInLoad = undefined; });
+    }
     // The prepared preview world is not app-owned until it is installed below.
     // A failed or superseded mount must release it independently.
     let preparedPhysics = prepared?.runtimePhysics;
@@ -2421,7 +2503,7 @@ export function createAuraAppWithPhysicsWorldAccess(
          * `appPhysicsWorld()` here would instantiate the solver on the first render of every scene
          * and defeat the whole point.
          */
-        () => frameCallbacks.size > 0 || (appPhysicsWorldInstance?.bodies().length ?? 0) > 0,
+        () => frameCallbacks.size > 0 || (appPhysicsWorldInstance?.bodies().length ?? 0) > 0 || collectSimDrivers().length > 0,
         // Paused frames render at the app's own simulated clock, so a held frame really is held.
         () => runtimeTime * 1000,
         // T0-28: flags resolve once per app; every (re-)mount's renderer gets these.
@@ -2545,6 +2627,20 @@ export function createAuraAppWithPhysicsWorldAccess(
           }
           if (rendererBackend) readiness.renderer.settle({ state: "ready", stage: "renderer", backend: rendererBackend });
           if (firstFrameBackend) readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: firstFrameBackend });
+          // `renderer.strictMount`: the mount includes the first presented frame. app.ready() waits for it and rejects
+          // (with the error overlay) when it fails or times out. An app that never presents on its own (`autoStart:
+          // false`, or a hidden page) settles at mount, since no frame can arrive without the caller.
+          if (strictMountEnabled() && options.autoStart !== false && !(typeof document !== "undefined" && document.visibilityState === "hidden")) {
+            void readiness.firstFrame.promise.then((outcome) => {
+              if (disposed || revision !== mountRevision) { settleMount(); return; }
+              if (outcome.state === "failed") {
+                const safeError = Object.assign(new AuraRuntimeError("renderer-mount-failed", `renderer.strictMount: the first frame failed (${outcome.code}): ${outcome.message}`), { code: outcome.code });
+                attachErrorOverlay(canvas, safeError);
+                failMount(safeError);
+              } else settleMount();
+            });
+            return;
+          }
           settleMount();
           // 6.0: the page-level route marker (`data-aura3d-ready`, `__AURA3D_ROUTE_READY__`) means "a complete frame is
           // on screen", not "mount finished". The frame loop settles first-frame only after a frame with no pending
@@ -2586,7 +2682,8 @@ export function createAuraAppWithPhysicsWorldAccess(
           // T4.2 (PRD-15): under strict the mount failure is fatal — the
           // overlay surfaces it on the canvas and `app.ready()` rejects with
           // the AuraRuntimeError("renderer-mount-failed") mountRenderer threw.
-          const strict = options.strict ?? qrFlags.on("A3D_QR_STRICT");
+          // `renderer.strictMount` (default: `strict`) decides whether a mount failure rejects app.ready().
+          const strict = strictMountEnabled();
           if (ownershipFailure) {
             // Do not paint an error overlay on a canvas that may belong to a
             // peer; the exact typed conflict remains available in readiness.
@@ -2957,6 +3054,8 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
+        // Scenes with labels: the capture burn-in module (a failed load surfaces as LABEL_BURN_IN_UNAVAILABLE on capture).
+        if (labelBurnInLoad) await labelBurnInLoad;
         // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
         await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();
       })(), {
@@ -3221,10 +3320,29 @@ export function createAuraAppWithPhysicsWorldAccess(
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.requestFrameCapture) throw new Error("No idle renderer available for frame capture");
       controller.requestFrameCapture(frame, objectIds, captureOptions);
     },
-    getFrameCapture(frame) {
+    getFrameCapture(frame, captureOptions) {
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
-      return controller.getFrameCapture(frame);
+      const capture = controller.getFrameCapture(frame);
+      const includeLabels = captureOptions?.includeLabels === true;
+      const tonemapped = captureOptions?.tonemapped === true;
+      if (!includeLabels && !tonemapped) return capture;
+      // Labels projected by the frame that was just captured: the label layer reprojects after every submission.
+      // Capture attachments are full renderer size, which is the canvas backing size of that submission.
+      if (!canvas) throw new Error(includeLabels ? "Frame capture labels require a DOM canvas" : "Tonemapped frame capture requires a DOM canvas");
+      const labels = diagnosticsState.labels ?? [];
+      const burnIn = includeLabels ? requireLabelBurnIn(labels, "app.getFrameCapture") : undefined;
+      const viewport = labelLayerViewport(canvas);
+      const overlay = burnIn ? { labels: burnIn.frameCaptureLabels(canvas.width, canvas.height, labels, viewport) } : {};
+      if (!tonemapped) return { ...capture, ...overlay };
+      // The presented image of this capture's submission, copied in that task (see FrameCaptureSession.recordDisplay).
+      if (!controller.getFrameCaptureDisplay) throw new Error("FRAME_CAPTURE_DISPLAY_UNAVAILABLE: this renderer does not record presented frames");
+      const presented = controller.getFrameCaptureDisplay(frame);
+      const composite = Boolean(burnIn) && labels.some((label) => label.visible);
+      const pixels = frameCaptureDisplayPixels(presented, composite
+        ? (context) => burnIn!.drawLabelBurnIn(context, burnIn!.labelBurnInInstructions(labels, burnIn!.labelBurnInScale({ width: presented.width, height: presented.height }, viewport)))
+        : undefined);
+      return { ...capture, ...overlay, display: { width: presented.width, height: presented.height, pixels, labelsComposited: composite } };
     },
     async inspectFrame(options) {
       const controller = productionController;
@@ -3300,7 +3418,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         evidenceOptions
       );
     },
-    screenshot() {
+    screenshot(screenshotOptions) {
       /*
        * `toDataURL` reads the drawing buffer, which the browser clears after presenting a frame unless
        * the context was created with `preserveDrawingBuffer` (capture/evidence runs only). Called in a
@@ -3318,9 +3436,11 @@ export function createAuraAppWithPhysicsWorldAccess(
         const warning = "SCREENSHOT_DURING_ASYNC_FRAME: app.screenshot() was called while an async frame was in flight, so it could not re-render and may return a cleared canvas. Use await app.screenshotAsync().";
         if (!diagnosticsState.warnings.includes(warning)) diagnosticsState.warnings.push(warning);
       }
-      return captureAuraScreenshot(canvas);
+      // Resolved after the render, against the labels that render just projected.
+      return burnInScreenshot(screenshotOptions?.includeLabels === true ? requireLabelBurnIn(diagnosticsState.labels, "app.screenshot") : undefined);
     },
-    async screenshotAsync() {
+    async screenshotAsync(screenshotOptions) {
+      const burnIn = screenshotOptions?.includeLabels === true ? await loadLabelBurnIn() : undefined;
       // RP-08: wait for pending stepAsync() calls and the controller's in-flight frame, then re-render and read in one task.
       await asyncSteps;
       await productionController?.whenIdle?.();
@@ -3331,7 +3451,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         // the re-rendered frame and no submission is left pending for the next step().
         if (!disposed && productionController.busy?.()) await productionController.whenIdle?.();
       }
-      return captureAuraScreenshot(canvas);
+      return burnInScreenshot(burnIn);
     },
     dispose() {
       if (disposingApp) return;

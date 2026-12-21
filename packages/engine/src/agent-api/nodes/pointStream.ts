@@ -28,6 +28,8 @@ export interface AuraPointStreamSpec {
   readonly maxScreen?: number;
   /** Device-pixel limit for native points. Explicit limits use quads for depth-dependent sizes. */
   readonly maxPointSize?: number;
+  /** Draw discs instead of squares (same as `points({ round })`). Default false. */
+  readonly round?: boolean;
   readonly map?: AuraMaterialTextureInput;
   /** Green channel multiplies opacity. Both live handles retain their own sampler and UV transform. */
   readonly alphaMap?: AuraMaterialTextureInput;
@@ -161,6 +163,7 @@ export function pointStream(spec: AuraPointStreamSpec): AuraNodeBuilder<AuraPoin
     sizeAttenuation: spec.sizeAttenuation,
     maxScreen: spec.maxScreen,
     maxPointSize: spec.maxPointSize,
+    ...(spec.round ? { round: true } : {}),
     map: spec.map,
     alphaMap: spec.alphaMap,
     alphaTest: spec.alphaTest,

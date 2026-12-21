@@ -315,7 +315,11 @@ export const postEffectBuilders = {
    * Root color-grade node (muse3jsparity-PRD A3). contrast/saturation run in
    * the fused present; GU47 E-C: temperature/tint/lift/gamma/gain/shadows/
    * midtones/highlights run in the S10 linear grade and `lut` (a `.cube`
-   * asset, URL or baked table) in the S10b display grade on the v2 chain.
+   * asset, URL or baked table) in the S10b display grade on the v2 chain. The
+   * legacy chains (`compat.post: "3.0"`, A3D_QR_POST off) run the same linear
+   * grade before tone mapping, vibrance in the display grade and the LUT after
+   * it, on WebGL2, WebGPU and the CPU readback route, so every field renders on
+   * every chain.
    */
   colorGrade: (options: AuraColorGradeOptions = {}) => {
     const fields = options as unknown as Record<string, unknown>;

@@ -1,6 +1,6 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraLabelNode, AuraSceneSnapshot, AuraFrameInfo, AuraRuntimeNodeRegistry, AuraCreateAppOptions, WebGLRenderController } from "../nodes/types.js";
+import type { AuraLabelNode, AuraSceneSnapshot, AuraFrameInfo, AuraRuntimeNodeRegistry, AuraCreateAppOptions, WebGLRenderController, WebGLSceneRenderer } from "../nodes/types.js";
 import { createParentFit } from "./parentFit.js";
 import { bindLazyFrameDiagnostics, deviceFrameCounters, rethrowShaderFailure, type MutableDiagnostics } from "../diagnostics.js";
 import { AuraRuntimeError } from "./errors.js";
@@ -8,9 +8,12 @@ import { DeferredFrameResources, applyRootParticleQuality, getRootPerformanceBas
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.js";
 import { createProductionSceneRenderer } from "./mountRenderer.js";
+import { applyRendererDebug } from "./rendererDebug.js";
+import { applyRendererMsaa } from "./rendererMsaa.js";
+import { submittedPostprocessFor } from "../postBridge.js";
 import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";
 import { recordCanvasContextMsaa, applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
-import { appTierMaxPixelRatio, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
+import { appTierMaxPixelRatio, automaticResolutionScaleFloor, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
 import { explicitMountQualityTier, resolveMountQuality } from "../compiler/renderer.js";
 import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js";
 import { groups, withFrameFlattenMemo } from "../nodes/groups.js";
@@ -24,7 +27,8 @@ import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveCameraFrame } from "../compiler/camera.js";
 import { updateRouteDiagnostics } from "./routeState.js";
-import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest } from "../compiler/labels.js";
+import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest, sceneLabelLayerWanted } from "../compiler/labels.js";
+import { loadLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { authoredBackingResize, canvasContentBox, noteEngineCanvasSize, ownSizedCanvasAxes, refreshOwnSizedAxes } from "./canvas.js";
 import { setAdvancedLightingInvalidator } from "./advancedLightingState.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
@@ -141,13 +145,21 @@ export async function startProductionRender(
     });
   };
   refreshVisualDefaultsReport();
+  // `renderer.msaa`: pin the forward sample count before the first compile resolves anti-aliasing.
+  const msaaReport = applyRendererMsaa(canvas, options.renderer?.msaa, () => submittedPostprocessFor(canvas),
+    (message) => { if (!diagnosticsState.warnings.includes(message)) diagnosticsState.warnings.push(message); });
+  if (msaaReport) diagnosticsState.rendererMount = { ...diagnosticsState.rendererMount, msaa: msaaReport };
   const mountRenderer = () => createProductionSceneRenderer(
     canvas,
     snapshot,
     options.renderer,
     runtimeNodes,
     renderPath.flags,
-    { strict: options.strict, onDegradation: options.onDegradation },
+    {
+      strict: options.strict,
+      ...(options.renderer?.strictMount !== undefined ? { strictMount: options.renderer.strictMount } : {}),
+      onDegradation: options.onDegradation
+    },
     {
       preserveDrawingBuffer: wantsPreservedDrawingBuffer(options),
       // N3: the plain output object travels as-is, so the renderer can tell it from an authored output.
@@ -193,6 +205,11 @@ export async function startProductionRender(
     renderer = await mountRenderer();
     rawRetirement = "not-started";
   }
+  // Capture burn-in (`screenshot({ includeLabels: true })`, `getFrameCapture(frame, { includeLabels: true })`): a scene
+  // that mounts a label layer loads the lazy burn-in module before the layer exists, so whenever a label can be visible
+  // the module is ready and the synchronous captures can draw it (mount, `setScene`, every later remount alike).
+  // Label-free scenes never load it. A failed load is recorded by the loader and reported by the capture that needs it.
+  if (sceneLabelLayerWanted(canvas, snapshot)) await loadLabelBurnIn().catch(() => undefined);
   const cancelledController = (): WebGLRenderController => ({
       update() { /* cancelled mount */ },
       render() { /* cancelled mount */ },
@@ -239,7 +256,10 @@ export async function startProductionRender(
   })();
   const runtimeTargetFrameMs = (() => {
     const rate = (options.renderer as { readonly targetFrameRate?: unknown } | undefined)?.targetFrameRate;
-    return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? 1000 / rate : 16.67;
+    if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) return 1000 / rate;
+    // `renderer.resolution.targetFrameMs` is the governor budget when no targetFrameRate is set.
+    const budget = options.renderer?.resolution?.targetFrameMs;
+    return typeof budget === "number" && Number.isFinite(budget) && budget > 0 ? budget : 16.67;
   })();
   const policy = rendererSelection.runtimeQualityPolicy;
   const runtimeGovernor = runtimeGovernorEnabled
@@ -280,7 +300,8 @@ export async function startProductionRender(
       ? Math.min(tierMaxPixelRatio, runtimeQualityState.maxPixelRatioCap)
       : tierMaxPixelRatio,
     devicePixelRatio: currentDevicePixelRatio(),
-    legacyDevicePixelRatio: devicePixelRatioSafe
+    legacyDevicePixelRatio: devicePixelRatioSafe,
+    resolution: options.renderer?.resolution
   });
   const legacyPixelRatio = coreDpr ? 0 : resolvePixelRatio();
   let disposed = false;
@@ -676,7 +697,8 @@ export async function startProductionRender(
     }
     const costs = runtimeQualityState?.eligibleCosts;
     if (costs && runtimeQualityState) {
-      costs.renderScale = options.resize !== false && options.pixelRatio === undefined && options.renderer?.resolution === undefined && !userLockedPerformanceQuality;
+      // `renderer.resolution.dynamic: false` (or a fixed top-level pixelRatio) keeps the backing size out of the governor.
+      costs.renderScale = options.resize !== false && options.pixelRatio === undefined && options.renderer?.resolution?.dynamic !== false && !userLockedPerformanceQuality;
       useEligibleCostsA = !useEligibleCostsA;
       const nextCosts = useEligibleCostsA ? eligibleCostsA : eligibleCostsB;
       for (const key in nextCosts) delete nextCosts[key];
@@ -702,8 +724,9 @@ export async function startProductionRender(
           runtimeQualityState.defaultContactHardening = step.allocation.defaultContactHardening !== false;
           bindRuntimeQualityDevice(auraRendererDevice(), runtimeQualityState);
           refreshVisualDefaultsReport();
-          if (automaticResolutionScale !== step.allocation.resolutionScale) {
-            automaticResolutionScale = step.allocation.resolutionScale;
+          const governedScale = Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(options.renderer?.resolution, resolvePixelRatio()));
+          if (automaticResolutionScale !== governedScale) {
+            automaticResolutionScale = governedScale;
             resizeRenderer();
           }
         } else {
@@ -720,7 +743,9 @@ export async function startProductionRender(
           if (!userLockedPerformanceQuality) {
             const particleScale = step.rung === 0 ? 1 : 0.75;
             setRootPerformanceQuality(canvas, {
-              resolutionScale: step.allocation.resolutionScale,
+              resolutionScale: options.renderer?.resolution?.dynamic === false
+                ? 1
+                : Math.max(step.allocation.resolutionScale, automaticResolutionScaleFloor(options.renderer?.resolution, resolvePixelRatio())),
               particleScale,
               lodBias: 1,
               shadowSize: step.allocation.maxShadowMapSize
@@ -952,6 +977,10 @@ export async function startProductionRender(
       if (disposed || pendingFrames || !renderer.getFrameCapture) throw new Error("Frame capture unavailable");
       return renderer.getFrameCapture(frame);
     },
+    getFrameCaptureDisplay(frame) {
+      if (disposed || pendingFrames || !renderer.getFrameCaptureDisplay) throw new Error("Frame capture unavailable");
+      return renderer.getFrameCaptureDisplay(frame);
+    },
     async inspectFrame(options) {
       if (disposed || pendingFrames || !renderer.inspectFrame) throw new Error("Frame inspection unavailable");
       return renderer.inspectFrame(options);
@@ -1084,6 +1113,24 @@ export async function startProductionRender(
     // Publish the controller before the first submission can stall. Callers may
     // subscribe to device events and dispose it while the first frame is pending.
     if (backend) readiness?.onRendererReady(backend, controller);
+    if (disposed || isCancelled()) {
+      controller.dispose();
+      await controller.whenIdle?.();
+      return cancelledController();
+    }
+    // `renderer.debug`: GPU debug groups / validation scopes on WebGPU; WebGL2 validation was chosen at device creation.
+    const debugReport = applyRendererDebug(options.renderer?.debug, backend,
+      (renderer.auraRenderer as { readonly device?: unknown } | undefined)?.device,
+      (message) => {
+        if (disposed || diagnosticsState.errors.includes(message)) return;
+        while (diagnosticsState.errors.length >= 128) diagnosticsState.errors.shift();
+        diagnosticsState.errors.push(message);
+      },
+      () => diagnosticsState.errors.filter((entry) => entry.includes("WEBGL_DRAW_FAILED") || /WebGL2 .* failed/.test(entry)).length);
+    if (debugReport) diagnosticsState.rendererMount = { ...diagnosticsState.rendererMount, debug: debugReport };
+    // `renderer.compile`: warm every program and native pipeline this scene's first frame needs before that frame is
+    // presented (both backends: Renderer.precompile compiles WebGL2 programs and builds WebGPU pipelines).
+    await runMountPrecompile(renderer, options, qrFlags, diagnosticsState);
     if (disposed || isCancelled()) {
       controller.dispose();
       await controller.whenIdle?.();
@@ -1224,4 +1271,64 @@ function isWebGPUProbeAsyncRequired(error: unknown, depth = 0): boolean {
   if (typeof message === "string" && message.startsWith("WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED")) return true;
   if (error instanceof AggregateError && error.errors.some((inner) => isWebGPUProbeAsyncRequired(inner, depth + 1))) return true;
   return isWebGPUProbeAsyncRequired((error as { readonly cause?: unknown }).cause, depth + 1);
+}
+
+/** Normalised `renderer.compile`: `undefined` when the app did not ask for a pre-first-frame warmup. */
+export function resolveRendererCompileOption(option: unknown): import("@aura3d/rendering").RendererPrecompileOptions | undefined {
+  if (option === undefined || option === false || option === null) return undefined;
+  if (option === true) return { timeoutMs: MOUNT_PRECOMPILE_TIMEOUT_MS };
+  if (typeof option !== "object") {
+    throw new TypeError(`renderer.compile must be a boolean or an options object; got ${typeof option}.`);
+  }
+  const { timeoutMs, ...rest } = option as import("@aura3d/rendering").RendererPrecompileOptions;
+  return { ...rest, timeoutMs: timeoutMs ?? MOUNT_PRECOMPILE_TIMEOUT_MS };
+}
+
+/** Default bound on the mount warmup, the same wait a first frame gets for pending programs. */
+const MOUNT_PRECOMPILE_TIMEOUT_MS = 15_000;
+
+/**
+ * Runs `renderer.compile` on a freshly mounted renderer and records the outcome in
+ * `diagnostics().rendererMount.precompile`. A failure fails the mount under `renderer.strictMount ?? strict ??
+ * A3D_QR_STRICT`; otherwise it becomes a warning and the first frame compiles whatever is left on demand.
+ */
+export async function runMountPrecompile(
+  renderer: Pick<WebGLSceneRenderer, "precompile">,
+  options: Pick<AuraCreateAppOptions, "renderer" | "strict">,
+  flags: QrFlags,
+  diagnosticsState: MutableDiagnostics
+): Promise<void> {
+  const request = resolveRendererCompileOption(options.renderer?.compile);
+  if (!request) return;
+  const strictMount = options.renderer?.strictMount ?? options.strict ?? flags.on("A3D_QR_STRICT");
+  const startedAt = performanceNow();
+  const fail = (error: unknown): void => {
+    const message = error instanceof Error ? error.message : String(error);
+    diagnosticsState.rendererMount = {
+      ...diagnosticsState.rendererMount,
+      precompile: { status: "failed", compiledPrograms: 0, durationMs: performanceNow() - startedAt, fallbackReasons: [], error: message }
+    };
+    if (strictMount) throw new AuraRuntimeError("renderer-mount-failed", `renderer.compile: the pre-first-frame warmup failed: ${message}`, { cause: error });
+    diagnosticsState.warnings.push(`RENDERER_PRECOMPILE_FAILED: renderer.compile warmup failed (${message}); the first frame compiles its programs on demand.`);
+  };
+  if (!renderer.precompile) {
+    fail(new Error("the mounted renderer has no precompile path"));
+    return;
+  }
+  let result: import("../nodes/types/runtime.js").AuraPrecompileResult;
+  try {
+    result = await renderer.precompile(0, request);
+  } catch (error) {
+    fail(error);
+    return;
+  }
+  diagnosticsState.rendererMount = {
+    ...diagnosticsState.rendererMount,
+    precompile: {
+      status: "compiled",
+      compiledPrograms: result.compiledPrograms,
+      durationMs: result.durationMs,
+      fallbackReasons: [...(result.fallbackReasons ?? [])]
+    }
+  };
 }

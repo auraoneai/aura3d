@@ -15,7 +15,7 @@ import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRendererDiagnosticReport, rendererFrameTimingFromInspection } from "../rendererDiagnostics.js";
 import { createViewProjection, primitiveSize } from "../sceneMath.js";
-import { resolveCameraFrame } from "./camera.js";
+import { cameraUpWithRoll, resolveCameraFrame } from "./camera.js";
 import { withLocalShadowLightBudget } from "./observations.js";
 import { createProductionRuntimeCollectedLights, createProductionRuntimePostprocessObservation, createProductionRuntimeShadowObservation, createProductionTexturesObservation, countContributorContentNodes, formatLightModulationWarning, isRenderableModelNode, unsupportedLightModulationDegradations } from "./observations.js";
 import { createProductionTextObservation } from "./text.js";
@@ -57,6 +57,7 @@ import { asRuntimeCompiled, compileScene, compilerSlot, updateCompiledScene } fr
 import { ensureOptionalLanesForScene } from "../../lanes/optionalLoader.js";
 import { inheritCompiledBatchFrame, retainCompiledBatchFrame, type MountSceneCompileContext } from "./compileScene.js";
 import { createDegradationSink } from "./degradation.js";
+import { resolveRendererDebugOption } from "../app/rendererDebug.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { markTiming, mediaMatches } from "../platform.js";
 import { QUALITY_TIERS, resolveTierSettings, type AuraQualityTier } from "@aura3d/rendering/contracts";
@@ -73,7 +74,7 @@ import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import type { ProjectedSpotResource as RendererProjectedSpotResource } from "@aura3d/rendering";
 import { disposePrd02Probes, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
-import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
+import { postV2ModulesReady, preloadLegacySmaa, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
 import { isPlainDefaultOutput, recordPlainLookHdrSupport, usesKhronosNeutral } from "../looks/plainLook.js";
 import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginPrd07RendererOperation, bindPrd07RendererAuthority,
   endPrd07RendererOperation, withBorrowedPrd07RendererOperation, withPrd07RendererCanvasLock,
@@ -428,6 +429,19 @@ function webGPUOwnershipCleanupFailure(error: unknown, cleanupFailures: readonly
   return failure;
 }
 
+/**
+ * Whether the mount's post bag (authored look, output context, tier AA; the same compile the frame path submits) carries
+ * the legacy `smaa` pass: `compat.post: "3.0"` / A3D_QR_POST off with an SMAA resolution. The v2 chain runs SMAA as S11
+ * from its own lazily loaded bundle and never submits it.
+ */
+export function mountSubmitsLegacySmaa(snapshot: AuraSceneSnapshot, canvas: HTMLCanvasElement | OffscreenCanvas): boolean {
+  try {
+    return Boolean(createProductionRuntimePostprocess(snapshot, [], canvas.width, canvas.height, true, { canvas }).smaa);
+  } catch {
+    return false;
+  }
+}
+
 /** Preserve the canvas-specific overload so WebGL2 is not widened to all rendering contexts. */
 function webGL2Context(canvas: HTMLCanvasElement | OffscreenCanvas): WebGL2RenderingContext | null {
   if (isHtmlCanvas(canvas)) return canvas.getContext("webgl2", { stencil: true });
@@ -544,9 +558,14 @@ export async function createProductionRuntimeSceneRenderer(
   const photometricSinkKeys = new Set<string>();
   const projectedSpotViewWarnings = new Map<string, { readonly frame: number; readonly warning: string }>();
   const projectedSpotSinkKeys = new Set<string>();
+  // While the mount is in progress `renderer.strictMount ?? strict ?? A3D_QR_STRICT` decides whether a degradation
+  // throws (failing the mount); after it, only the whole-app `strict` does.
   const strict = degradation?.strict ?? flags.on("A3D_QR_STRICT");
+  const strictMount = degradation?.strictMount ?? strict;
+  let mountInProgress = true;
+  const strictNow = (): boolean => mountInProgress ? strictMount : strict;
   const appDegrade = createDegradationSink({
-    strict,
+    strict: strictNow,
     ...(degradation?.onDegradation ? { onDegradation: degradation.onDegradation } : {}),
     warn: (message) => { runtimeWarnings.add(message); }
   });
@@ -746,7 +765,10 @@ export async function createProductionRuntimeSceneRenderer(
     requiredFeatures: ["basic-rendering", "pixel-readback", "render-targets", "hdr-image-based-lighting"],
     // Evidence/QA runs (a user render source), strict apps and `?diag=1` opt into frame error polling.
     // An internal app-owned VFX overlay (`ownedRootRenderSourceOverlay`) is not a user QA bridge.
-    ...(isUserRootRenderSource(htmlCanvas, htmlCanvas ? getRootRenderSource(htmlCanvas, runtimeOwner) : undefined) || degradation?.strict === true || (typeof location !== "undefined" && /[?&]diag=1(&|$)/.test(location.search))
+    // `renderer.debug.validation` checks every upload and draw ("strict").
+    ...(resolveRendererDebugOption(rendererOptions?.debug).validation
+      ? { errorCheckMode: "strict" as const }
+      : isUserRootRenderSource(htmlCanvas, htmlCanvas ? getRootRenderSource(htmlCanvas, runtimeOwner) : undefined) || degradation?.strict === true || (typeof location !== "undefined" && /[?&]diag=1(&|$)/.test(location.search))
       ? { errorCheckMode: "frame" as const }
       : {}),
     // Background colors are display intent. Pre-invert the renderer's coupled
@@ -1340,7 +1362,7 @@ export async function createProductionRuntimeSceneRenderer(
       // the desktop default "high" (the same stub resolution the lighting
       // handlers use for their own auto tier).
       quality: resolveMountQuality(rendererOptions),
-      strict,
+      get strict() { return strictNow(); },
       flags,
       // T4.1: the C-36 degrade handler. Strict → AuraRuntimeError with code and
       // cause; non-strict → C-38 onDegradation + warn-once per (code,nodeId).
@@ -1389,9 +1411,15 @@ export async function createProductionRuntimeSceneRenderer(
       (requestedOutput?.toneMapping === "custom" || (outputPolicy.alphaMode !== "opaque" && flags.on("A3D_QR_POST")))
       ? postV2ModulesReady().catch(() => undefined)
       : undefined;
+    // The legacy WebGL2 chain's SMAA programs and lookup tables load lazily; when this mount's post bag submits a
+    // `smaa` pass, load them alongside the scene compile so the first frame is anti-aliased (no `SMAA_PENDING`).
+    const legacySmaaModules = backendSelection.active === "webgl2" && mountSubmitsLegacySmaa(snapshot, canvas)
+      ? preloadLegacySmaa()
+      : undefined;
     await ensureOptionalLanesForScene(snapshot.nodes);
     const compiledScene = await compileScene(snapshot, sceneCompileCtx);
     if (outputPostModules) await outputPostModules;
+    if (legacySmaaModules) await legacySmaaModules;
     markTiming("a3d:mount:compile-scene:resolved");
     const compiled = asRuntimeCompiled(compiledScene);
     activeCompiled = compiled;
@@ -1516,6 +1544,10 @@ export async function createProductionRuntimeSceneRenderer(
           outputColorSpace: deviceLost ? "unknown" : readActiveOutputColorSpace(productionRenderer.device, () => webGL2Context(canvas)),
           ...(!deviceLost && productionRenderer.getDepthConvention?.() ? { depth: productionRenderer.getDepthConvention()! } : {}),
           ...frameTimingObservation(productionRenderer),
+          postChain: (() => {
+            const post = authoredPostContextFor(canvas);
+            return post?.flags.post !== true ? "flag-off-legacy" as const : post.compatPost3 ? "compat-legacy" as const : "v2" as const;
+          })(),
           postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics),
           shadow: {
             ...shadowObservation,
@@ -1663,6 +1695,7 @@ export async function createProductionRuntimeSceneRenderer(
       readonly cameraUpX: number;
       readonly cameraUpY: number;
       readonly cameraUpZ: number;
+      readonly cameraRoll: number | undefined;
       lastEyeX: number;
       lastEyeY: number;
       lastEyeZ: number;
@@ -2142,6 +2175,7 @@ export async function createProductionRuntimeSceneRenderer(
         cameraUpX: up[0],
         cameraUpY: up[1],
         cameraUpZ: up[2],
+        cameraRoll: snapshot.camera.roll,
         lastEyeX: cameraFrame.eye[0],
         lastEyeY: cameraFrame.eye[1],
         lastEyeZ: cameraFrame.eye[2],
@@ -2299,7 +2333,8 @@ export async function createProductionRuntimeSceneRenderer(
         (camSpec as { zoom?: number }).zoom !== state.cameraZoom ||
         (camSpec as { kind?: string }).kind !== state.cameraKind ||
         camSpec.layers !== state.cameraLayers ||
-        up[0] !== state.cameraUpX || up[1] !== state.cameraUpY || up[2] !== state.cameraUpZ
+        up[0] !== state.cameraUpX || up[1] !== state.cameraUpY || up[2] !== state.cameraUpZ ||
+        camSpec.roll !== state.cameraRoll
       ) {
         // Projection changed — recompute projection matrix & metadata via full frame build.
         retainedFrameState = null;
@@ -2351,7 +2386,7 @@ export async function createProductionRuntimeSceneRenderer(
           retainedFrameState = null;
           return null;
         }
-        lookAtMat4Into(eye, target, up, retainedCache.camera.view);
+        lookAtMat4Into(eye, target, cameraUpWithRoll(up as readonly [number, number, number], eye, target, camSpec.roll), retainedCache.camera.view);
         multiplyMat4Into(retainedCache.camera.projection, retainedCache.camera.view, retainedCache.camera.viewProjection);
         retainedCache.camera.position[0] = eye[0];
         retainedCache.camera.position[1] = eye[1];
@@ -2564,6 +2599,8 @@ export async function createProductionRuntimeSceneRenderer(
         }
       };
     };
+    // The mount is complete: later degradations fall back to record-and-warn unless the whole app is strict.
+    mountInProgress = false;
     return {
       // Entries only reach this point after their actor factories have resolved.
       get loadedAssetIds() {
@@ -2582,6 +2619,12 @@ export async function createProductionRuntimeSceneRenderer(
         if (canvas.width !== benchmarkWidth || canvas.height !== benchmarkHeight) invalidateBenchmarkFrame();
         if (!benchmarkFrameReady) throw new Error("Frame capture requires a complete current submission");
         return capture.read(frame);
+      },
+      getFrameCaptureDisplay(frame) {
+        assertBenchmarkIdle();
+        if (canvas.width !== benchmarkWidth || canvas.height !== benchmarkHeight) invalidateBenchmarkFrame();
+        if (!benchmarkFrameReady) throw new Error("Frame capture requires a complete current submission");
+        return capture.readDisplay(frame);
       },
       async inspectFrame(options) {
         const end = beginOperation();
@@ -2672,6 +2715,8 @@ export async function createProductionRuntimeSceneRenderer(
             benchmarkHeight = canvas.height;
             benchmarkFrameReady = !disposed && !latestDeviceDiagnostics.pendingProgramDraws &&
               benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+            // Same task as the submission: keep the presented image for `getFrameCapture(frame, { tonemapped: true })`.
+            if (armCapture && benchmarkFrameReady) capture.recordDisplay(canvas);
             return latestDeviceDiagnostics.drawCalls;
           } finally { releaseFrame?.(); }
         } finally {
@@ -2734,6 +2779,7 @@ export async function createProductionRuntimeSceneRenderer(
                 benchmarkHeight = canvas.height;
                 benchmarkFrameReady = !latestDeviceDiagnostics.pendingProgramDraws &&
                   benchmarkBusy === 1 && benchmarkVersion === benchmarkInvalidation;
+                if (armCapture && benchmarkFrameReady) capture.recordDisplay(canvas);
               }
               return latestDeviceDiagnostics.drawCalls;
             } finally { try { frame?.release(); } finally { endOperation(); } }
@@ -3261,3 +3307,4 @@ function frameResourceObservation(renderer: Renderer): Pick<AuraRendererDiagnost
     }))
   } };
 }
+

@@ -69,6 +69,7 @@ import { renderStateKey } from "./contracts/blend";
 import { MAX_LOCAL_SHADOW_LIGHTS } from "./contracts/shadows";
 import type { PendingProgramDraw, RenderCommandState } from "./RenderDevice";
 import { type RenderItem } from "./contracts/renderItem";
+import { resolveItemGpuStreams } from "./webgpu/GpuStreams";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
 import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometry";
 import { VertexFormat } from "./VertexFormat";
@@ -610,7 +611,7 @@ export function forwardContactParticipantSafe(item: RenderItem, flags: QrFlags, 
  */
 export function forwardContactGeometrySafe(item: RenderItem, flags: QrFlags, providersVerified = false, memo?: ReplayProofMemo): boolean {
   return (providersVerified || forwardContactProvidersSafe(flags)) && replayBuiltinObject(item, Object.prototype, memo)
-    && !item.onBeforeRender && replayGeometrySafe(item.geometry, true, memo);
+    && !item.onBeforeRender && !item.gpuStreams && replayGeometrySafe(item.geometry, true, memo);
 }
 
 function forwardBuiltinParticipantSafe(item: RenderItem): boolean {
@@ -651,7 +652,7 @@ function forwardPassLightsProvidersSafe(flags: QrFlags, sharedPrototypesVerified
 }
 
 function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
-  if (item.onBeforeRender || !replayBuiltinObject(item, Object.prototype, memo) || !replayGeometrySafe(item.geometry, true, memo)) return false;
+  if (item.onBeforeRender || item.gpuStreams || !replayBuiltinObject(item, Object.prototype, memo) || !replayGeometrySafe(item.geometry, true, memo)) return false;
   const input = item.material;
   if (!input) return true;
   const cachedMat = memo.passLightMaterials.get(input);
@@ -678,7 +679,7 @@ function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boo
 }
 
 function builtinParticipantSafe(item: RenderItem, allowPooledGeometry: boolean, memo?: ReplayProofMemo): boolean {
-  if (item.onBeforeRender || !replayGeometrySafe(item.geometry, allowPooledGeometry, memo)) return false;
+  if (item.onBeforeRender || item.gpuStreams || !replayGeometrySafe(item.geometry, allowPooledGeometry, memo)) return false;
   const input = item.material;
   if (!input) return true;
   const cachedMat = memo?.materials.get(input);
@@ -888,7 +889,7 @@ function fillStaticForwardFeatureInputs(
   if (device.kind !== "webgl2" || !stockSelectiveMaterial(material, verifiedProtoMask) || !isTrustedQrFlags(flags)
     || (input instanceof MaterialInstance && (Object.getPrototypeOf(input) !== MaterialInstance.prototype
       || input.getParameter !== MaterialInstance.prototype.getParameter))
-    || item.onBeforeRender || item.onAfterRender
+    || item.onBeforeRender || item.onAfterRender || item.gpuStreams
     || item.morphTargets?.length || item.morphWeights?.length || item.geometry.morphTargets?.length
     || item.instanceAttributes?.length || item.instanceEmissive
     || item.environmentCube || item.inheritedClipping?.length || item.bundleGroup || item.globalClipping || item.materialClipping || isActiveCombinedDrawCarrier(item)
@@ -1136,7 +1137,7 @@ export function invalidateSelectiveBloomFrame(frame: { valid: boolean; invalidRe
 function selectiveDrawDecline(item: RenderItem): string | null {
   const material = item.material;
   if (!stockSelectiveMaterial(material)) return "material-program";
-  if (item.onBeforeRender || item.skinning || item.morphTargets || item.morphWeights ||
+  if (item.onBeforeRender || item.gpuStreams || item.skinning || item.morphTargets || item.morphWeights ||
       item.instanceTransforms || item.instanceAttributes || (item as RenderItem & { multiDraw?: unknown }).multiDraw) return "draw-producer";
   const state = material.renderState;
   if (blendStateIsTransparent(state) || state.alphaToCoverage || renderStateHasExtendedCommandFields(state) || !stockArrayMatches(state.colorWrite, [true, true, true, true]) ||
@@ -2710,7 +2711,8 @@ export class ForwardPass extends BaseRenderPass {
     }
     // Large instanced draws: submit only the instances whose bounding sphere meets this pass's view frustum.
     // Compaction changes the original instance indices used by TSL and the shadow pass.
-    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") ? null : this.cullInstancesToView(item, baseMaterial, device);
+    const gpuStreams = resolveItemGpuStreams(device, item);
+    const culled = shader.reflection.uniforms.has("u_a3dInstanceBase") || gpuStreams?.instanceMatrices ? null : this.cullInstancesToView(item, baseMaterial, device);
     if (culled !== null) {
       if (culled.count === 0) return;
       item = { ...item, instanceTransforms: culled.transforms, ...(item.instanceCount !== undefined ? { instanceCount: culled.count } : {}), ...(culled.colors ? { instanceColors: culled.colors } : {}) };
@@ -2718,7 +2720,7 @@ export class ForwardPass extends BaseRenderPass {
     const usesGeometryMatrix = shader.reflection.uniforms.has("u_geometryMatrix")
       && (generated || (baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphSourcesPristine
         && (baseMaterial.graphMaterial || baseMaterial.pairedClipping || baseMaterial.sources.wgsl?.rawTransforms?.includes("u_geometryMatrix") === true)));
-    if (item.instanceTransforms && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
+    if (item.instanceTransforms && !gpuStreams?.instanceMatrices && (baseMaterial.renderState.cullMode !== "none" || baseMaterial.renderState.forceSinglePass === false) && instancedItemNeedsPerInstanceCullState(item, usesGeometryMatrix)) {
       if (hasInstanceVertexStreams(item.geometry)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", {});
       for (const expanded of expandInstancedRenderItem(item, this.options.cameraViewProjectionMatrix)) {
         this.drawItem(device, expanded);
@@ -3264,7 +3266,10 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const instanceBinding = namedInstancing
+      const gpuInstances = gpuStreams?.instanceMatrices && (generated || authorInstancing || supportsInstanceAttributes(shader)) ? gpuStreams : undefined;
+      const instanceBinding = gpuInstances
+        ? gpuInstanceBinding(item, shader, uniforms, gpuInstances.instanceMatrices!, gpuInstances.instanceColors, device, generated || authorInstancing)
+        : namedInstancing
         ? namedInstanceBinding(device, item)
         : item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing)
         : plainInstanceBinding(device, shader, item.instanceCount ?? 1, generated || hasInstanceVertexStreams(item.geometry));
@@ -3296,9 +3301,12 @@ export class ForwardPass extends BaseRenderPass {
         let submittedIndex: RenderBuffer | undefined;
         if (!nativePoint) {
           submittedVertices = submittedGeometry.uploadVertexBuffers(device, instanceBinding.count);
+          // RenderItem.gpuStreams.vertex: the producer's buffer replaces slot 0 (same record layout); nothing is uploaded for it.
+          if (gpuStreams?.vertex && !usePacked && submittedGeometry === item.geometry) submittedVertices = [gpuStreams.vertex, ...submittedVertices.slice(1)];
           submittedVertex = submittedVertices[0];
           if (!submittedVertex) throw new RenderDeviceError("Geometry has no primary vertex stream", "MISSING_VERTEX_BUFFER", {});
           submittedIndex = submittedGeometry.indexBuffer?.upload(device);
+          if (!preflight && gpuStreams && (gpuInstances || gpuStreams.vertex)) item.gpuStreams?.onBind?.();
         }
         const pipeline = nativePoint ? undefined : this.pipelineFor(device, item, baseMaterial, shader, geometry, usesGeometryMatrix);
         const nativeStorageBindings = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphRequiresWebGPU
@@ -7852,6 +7860,38 @@ function applyInstanceBinding(
 }
 
 /** A custom shader can use named offsets without declaring matrix or color inputs. */
+/**
+ * `RenderItem.gpuStreams.instanceMatrices` / `instanceColors`: bind the producer's buffers as the per-instance matrix
+ * (4 x vec4, stride 64) and colour (vec4, stride 16) streams. The CPU `instanceTransforms` supply only the count.
+ */
+function gpuInstanceBinding(
+  item: RenderItem,
+  shader: RenderShaderProgram,
+  uniforms: Map<string, UniformValue>,
+  matrices: RenderBuffer,
+  colors: RenderBuffer | undefined,
+  device: RenderDevice,
+  generated: boolean
+): { readonly count: number; readonly attributes: readonly InstanceVertexAttribute[]; readonly buffers?: undefined } {
+  // `buffers` stays empty: the streams are producer-owned and borrowed, never disposed by the draw.
+  const count = validateInstanceTransformSource(item).length / 16;
+  if (matrices.byteLength < count * 64) throw new RenderDeviceError("GPU instance matrix stream is shorter than the instance count", "GPU_STREAM_TOO_SHORT", { label: item.label });
+  if (colors && colors.byteLength < count * 16) throw new RenderDeviceError("GPU instance colour stream is shorter than the instance count", "GPU_STREAM_TOO_SHORT", { label: item.label });
+  if (!generated) {
+    uniforms.set("u_instanceCount", count);
+    uniforms.set("u_instanceAttributeMode", 1);
+  }
+  const colorAttribute = materialInstanceColorTarget(item.material) === "emissive" && device.kind !== "webgpu" ? A3D_INSTANCE_EMISSIVE_ATTRIBUTE : "a_instanceColor";
+  const bindColors = colors !== undefined && shader.reflection.attributes.has(colorAttribute);
+  return {
+    count,
+    attributes: [
+      ...INSTANCE_MATRIX_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer: matrices, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 })),
+      ...(bindColors ? [{ buffer: colors!, shaderName: colorAttribute, components: 4 as const, offset: 0, stride: 16, divisor: 1 }] : [])
+    ]
+  };
+}
+
 function namedInstanceBinding(device: RenderDevice, item: RenderItem) {
   const count = validateInstanceTransformSource(item).length / 16;
   return { count, ...createExtraInstanceAttributeBindings(device, item, count, false) };

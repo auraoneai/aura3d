@@ -26,12 +26,20 @@ export interface LdrProgramVariant {
   readonly fxaa: boolean;
   /** Linear-light vignette applied to the HDR/linear colour just before the tone operator (only meaningful with `toneMapping`). */
   readonly vignette?: boolean;
+  /**
+   * Legacy-chain S10 linear grade (`u_lgWhiteBalance`..`u_lgHighlights`, `HDR_GRADE_GLSL` math): applied to the decoded
+   * linear colour before the operator, or first in the grade when the frame does not tone-map.
+   */
+  readonly linearGrade?: boolean;
+  /** Legacy-chain S10b `.cube` LUT (`u_gradeLut`, lattice sampling) applied to the graded display colour. */
+  readonly lut?: boolean;
 }
 
 export function ldrVariantKey(variant: LdrProgramVariant): string {
   const op = variant.toneMapping ? Math.min(8, Math.max(0, Math.floor(variant.operator))) : 0;
   const base = [variant.toneMapping ? 1 : 0, op, variant.inputSrgb ? 1 : 0, variant.outputSrgb ? 1 : 0, variant.grade ? 1 : 0, variant.grade && variant.sharpening ? 1 : 0, variant.fxaa ? 1 : 0].join("");
-  return variant.toneMapping && variant.vignette ? `${base}v` : base;
+  const extras = `${variant.toneMapping && variant.vignette ? "v" : ""}${variant.linearGrade ? "g" : ""}${variant.grade && variant.lut ? "l" : ""}`;
+  return `${base}${extras}`;
 }
 
 export function ldrFragmentSource(variant: LdrProgramVariant): string {
@@ -46,6 +54,8 @@ precision highp float;
 #define LDR_SHARPEN ${variant.grade && variant.sharpening ? 1 : 0}
 #define LDR_FXAA ${variant.fxaa ? 1 : 0}
 #define LDR_VIGNETTE ${variant.toneMapping && variant.vignette ? 1 : 0}
+#define LDR_LINEAR_GRADE ${variant.linearGrade ? 1 : 0}
+#define LDR_LUT ${variant.grade && variant.lut ? 1 : 0}
 uniform sampler2D u_source;
 uniform vec2 u_texelSize;
 uniform int u_hasToneMapping;
@@ -74,8 +84,32 @@ uniform float u_vignetteSmoothness;
 uniform float u_vignetteRoundness;
 uniform vec3 u_vignetteColor;
 #endif
+#if LDR_LINEAR_GRADE
+uniform vec3 u_lgWhiteBalance;
+uniform vec3 u_lgLift;
+uniform vec3 u_lgGamma;
+uniform vec3 u_lgGain;
+uniform vec3 u_lgShadows;
+uniform vec3 u_lgMidtones;
+uniform vec3 u_lgHighlights;
+#endif
+#if LDR_LUT
+precision highp sampler3D;
+uniform sampler3D u_gradeLut;
+uniform float u_gradeLutBypass;
+#endif
 in vec2 v_uv;
 out vec4 outColor;
+
+#if LDR_LINEAR_GRADE
+// The v2 S10 linear grade (post/shaders/hdrGrade.glsl.ts), run by the legacy chain so every colour-grade field renders.
+vec3 applyLinearGrade(vec3 c) {
+  c *= u_lgWhiteBalance;
+  c = pow(max(c * u_lgGain + u_lgLift, vec3(0.0)), vec3(1.0) / max(u_lgGamma, vec3(1e-3)));
+  float s = clamp(log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-6) / 0.18) / 8.0 + 0.5, 0.0, 1.0);
+  return c * (u_lgShadows * (1.0 - s) * (1.0 - s) + u_lgMidtones * 2.0 * s * (1.0 - s) + u_lgHighlights * s * s);
+}
+#endif
 
 float srgbToLinear(float value) {
   return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
@@ -238,6 +272,9 @@ vec3 vignetteLinear(vec3 color, vec2 uv) {
 vec3 applyToneMapping(vec3 color, vec2 uv) {
 #if LDR_TONE
   vec3 decoded = decodeColor(color);
+#if LDR_LINEAR_GRADE
+  decoded = applyLinearGrade(decoded);
+#endif
 #if LDR_VIGNETTE
   decoded = vignetteLinear(decoded, uv);
 #endif
@@ -258,6 +295,9 @@ vec3 applyToneMapping(vec3 color, vec2 uv) {
 
 vec3 applyColorGrade(vec3 color, vec2 uv) {
 #if LDR_GRADE
+#if LDR_LINEAR_GRADE && !LDR_TONE
+  color = applyLinearGrade(color);
+#endif
   float contrastOffset = 0.5 - 0.5 * u_contrast;
   float redShift = u_temperature * 0.08 - u_tint * 0.02;
   float greenShift = u_tint * 0.06;
@@ -270,7 +310,21 @@ vec3 applyColorGrade(vec3 color, vec2 uv) {
   graded = vec3(luma) + (graded - vec3(luma)) * saturation;
   vec2 centered = uv * 2.0 - 1.0;
   float vignette = 1.0 - u_vignette * clamp((length(centered) - 0.28) / 1.12, 0.0, 1.0);
+#if LDR_LUT
+  // The .cube is authored on sRGB-encoded display values: a linear-output frame is encoded around the fetch.
+  vec3 disp = clamp(graded * vignette, 0.0, 1.0);
+#if !LDR_OUT_SRGB
+  disp = vec3(linearToSrgb(disp.r), linearToSrgb(disp.g), linearToSrgb(disp.b));
+#endif
+  vec3 lutSize = vec3(textureSize(u_gradeLut, 0));
+  vec3 lutColor = mix(texture(u_gradeLut, disp * ((lutSize - 1.0) / lutSize) + 0.5 / lutSize).rgb, disp, u_gradeLutBypass);
+#if !LDR_OUT_SRGB
+  lutColor = vec3(srgbToLinear(lutColor.r), srgbToLinear(lutColor.g), srgbToLinear(lutColor.b));
+#endif
+  return clamp(lutColor, 0.0, 1.0);
+#else
   return clamp(graded * vignette, 0.0, 1.0);
+#endif
 #else
   return color;
 #endif

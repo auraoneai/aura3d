@@ -93,6 +93,20 @@ export function isHtmlCanvas(canvas: HTMLCanvasElement | OffscreenCanvas): canva
 }
 
 /**
+ * True when the scene has a node the world-label layer draws (`labels.*` nodes, or SDF text with an accessible label).
+ * The app uses it to preload the capture label burn-in module during mount, so `app.ready()` covers it.
+ */
+export function sceneHasLabels(snapshot: AuraSceneSnapshot): boolean {
+  return groups.flatten(snapshot.nodes).some((node) => node.kind === "label" ||
+    (node.kind === "primitive" && typeof node.text3D?.sdfAccessibleLabel === "string"));
+}
+
+/** True when {@link createSceneLabelLayer} would mount a layer for this canvas and scene (DOM canvas with labels). */
+export function sceneLabelLayerWanted(canvas: HTMLCanvasElement | OffscreenCanvas | undefined, snapshot: AuraSceneSnapshot): boolean {
+  return Boolean(canvas) && typeof document !== "undefined" && isHtmlCanvas(canvas!) && sceneHasLabels(snapshot);
+}
+
+/**
  * Mount the world-label layer for a canvas, if the scene has any label nodes.
  *
  * The label and accessible-text layers require a DOM canvas and are unavailable
@@ -104,9 +118,7 @@ export function createSceneLabelLayer(
   snapshot: AuraSceneSnapshot
 ): WorldLabelLayer | undefined {
   if (!canvas || typeof document === "undefined" || !isHtmlCanvas(canvas)) return undefined;
-  const hasLabels = groups.flatten(snapshot.nodes).some((node) => node.kind === "label" ||
-    (node.kind === "primitive" && typeof node.text3D?.sdfAccessibleLabel === "string"));
-  if (!hasLabels) return undefined;
+  if (!sceneHasLabels(snapshot)) return undefined;
   const container = canvas.parentElement ?? document.body;
   const layer = createWorldLabelLayer({ container, canvas });
   const accessible = document.createElement("div");

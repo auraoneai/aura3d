@@ -564,8 +564,12 @@ export interface AuraApp {
    * The same opaque frame object must be passed to getFrameCapture after submission.
    */
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
-  /** Borrow same-frame native attachments for a device probe without drawing again. */
-  getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /**
+   * Borrow same-frame native attachments for a device probe without drawing again.
+   * Pass `{ includeLabels: true }` to also receive the label overlay for that frame, and `{ tonemapped: true }` for the
+   * presented display-referred frame (labels composited when both are set); see {@link AuraFrameCaptureOptions}.
+   */
+  getFrameCapture?(frame: object, options?: AuraFrameCaptureOptions): AuraFrameCapture;
   /** Capture the mounted scene independently of draw culling. Pass the snapshot to @aura3d/assets/exporters. */
   exportScene(options?: { signal?: AbortSignal }): Promise<import("@aura3d/assets/exporters").AuraExportScene>;
   readonly canvas?: HTMLCanvasElement;
@@ -790,12 +794,14 @@ export interface AuraApp {
   inspectFrame?: InspectMountedFrame;
   diagnostics(): AuraDiagnostics;
   evidence(options?: GameRuntimeEvidenceOptions): ReturnType<typeof collectGameRuntimeEvidenceV105>;
-  screenshot(): AuraScreenshot;
+  /** Re-render the current state and read the canvas as PNG. `{ includeLabels: true }` burns labels in (see {@link AuraScreenshotOptions}). */
+  screenshot(options?: AuraScreenshotOptions): AuraScreenshot;
   /**
    * Like {@link screenshot}, but first waits for pending `stepAsync()` calls and any in-flight async frame, then re-renders the
    * current state and reads the canvas in the same task. `screenshot()` cannot re-render while an async frame is in flight.
+   * `{ includeLabels: true }` burns labels in and waits for the burn-in module if needed.
    */
-  screenshotAsync?(): Promise<AuraScreenshot>;
+  screenshotAsync?(options?: AuraScreenshotOptions): Promise<AuraScreenshot>;
   dispose(): void;
   // C-38 extension surface (PR 0a, all optional until providers register)
   readonly lighting?: import("../../../contracts/app").AuraAppExtensionMap["lighting"];
@@ -1039,6 +1045,75 @@ export interface AuraScreenshot {
   readonly height: number;
 }
 
+/** Options for `app.screenshot()` and `app.screenshotAsync()`. */
+export interface AuraScreenshotOptions {
+  /**
+   * Burn the currently visible world and HUD labels (`labels.*`) into the image. Default `false`.
+   *
+   * Labels are a DOM layer above the canvas, so a plain readback never contains them. With this set the
+   * capture redraws that layer's latest projection (`app.diagnostics().labels`) at backing-store
+   * resolution: pill background and border, text at the label's font size and colour, leader line,
+   * occlusion dimming, and the clamped and collision-resolved placement, scaled by
+   * `canvas.width / cssWidth` (devicePixelRatio and render scale). Hidden and suppressed labels are not
+   * drawn. A scene without labels returns the same image as without the option. Use
+   * `labelBurnInInstructions()` to measure the exact boxes drawn.
+   *
+   * The burn-in module is loaded lazily, only for scenes that have labels, and always before any label can be
+   * visible: the frame loop loads it before it mounts a scene's label layer (on mount, `setScene` and scene
+   * updates alike). So the synchronous `screenshot({ includeLabels: true })` never waits for it, including
+   * immediately after a `setScene` that adds labels (labels not yet mounted are not visible, so that frame is
+   * the plain image). The only throw is `LABEL_BURN_IN_UNAVAILABLE`, when the module's chunk failed to load
+   * (network/CSP; retried, `cause` set); `screenshotAsync()` waits for the retry.
+   */
+  readonly includeLabels?: boolean;
+}
+
+/** Options for `app.getFrameCapture()`. */
+export interface AuraFrameCaptureOptions {
+  /**
+   * Also return `labels`: the visible world and HUD labels rasterized at the capture's resolution as a
+   * straight-alpha RGBA8 overlay, plus the draw instructions. Default `false`.
+   *
+   * Native capture attachments hold linear HDR radiance, which labels (display-referred DOM text) cannot
+   * be mixed into without being tone mapped with the scene. Without `tonemapped`, composite `labels.pixels`
+   * with source-over after converting the radiance to display colour; with `tonemapped: true` the capture
+   * also returns `display`, already composited. Placement matches `screenshot({ includeLabels: true })`.
+   * Labels load with the scene (see {@link AuraScreenshotOptions.includeLabels}); throws
+   * `LABEL_BURN_IN_UNAVAILABLE` only when the burn-in chunk failed to load, as the synchronous screenshot does.
+   */
+  readonly includeLabels?: boolean;
+  /**
+   * Also return `display`: the captured frame as the canvas presented it, display-referred RGBA8 (the frame's
+   * own post chain, tone-mapping operator, exposure and output colour encoding, on WebGL2 and WebGPU alike),
+   * with the visible labels composited over it when `includeLabels` is also set. Default `false`.
+   *
+   * The engine copies the presented canvas in the same task as the submission that resolved the capture
+   * request (one canvas copy, only on capture frames), so this is the exact presented image, not a CPU
+   * re-tonemap of `radiance`. Its size is the canvas backing size, which equals the capture attachments.
+   * Throws `FRAME_CAPTURE_DISPLAY_UNAVAILABLE` if the presented frame could not be copied.
+   */
+  readonly tonemapped?: boolean;
+}
+
+/** Display-referred frame returned by `getFrameCapture(frame, { tonemapped: true })`. */
+export interface AuraFrameCaptureDisplay {
+  readonly width: number;
+  readonly height: number;
+  /** Straight-alpha RGBA8, row 0 at the top (canvas order), `width * height * 4` bytes. */
+  readonly pixels: Uint8ClampedArray;
+  /** True when the visible labels were composited into `pixels` (`includeLabels: true` and at least one label visible). */
+  readonly labelsComposited: boolean;
+}
+
+/**
+ * A native frame capture. With `includeLabels` it carries `labels` (the overlay); with `tonemapped` it carries
+ * `display` (the presented frame, labels composited when both are set).
+ */
+export type AuraFrameCapture = ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]> & {
+  readonly labels?: import("../../LabelBurnIn.js").AuraFrameCaptureLabels;
+  readonly display?: AuraFrameCaptureDisplay;
+};
+
 export type AuraAppTarget = string | HTMLElement | HTMLCanvasElement | null | undefined;
 
 /**
@@ -1072,6 +1147,8 @@ type InspectMountedFrame = (options?: import("../../inspectFrame.js").FrameInspe
 export interface WebGLRenderController {
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /** The presented, display-referred image copied in the task that resolved the capture. */
+  getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;
   exportResources?(): { actors: readonly ProductionRuntimeActorEntry[]; primitives: readonly ProductionRuntimePrimitiveEntry[] };
   inspectFrame?: InspectMountedFrame;
   diagnostics?(): AuraRendererDiagnosticReport | undefined;
@@ -1222,6 +1299,8 @@ export type AuraFountainParticleLayer = "plume" | "splash" | "mist";
 export interface WebGLSceneRenderer {
   requestFrameCapture?(frame: object, objectIds: ReadonlyMap<string, number>, options?: { readonly includeNormals?: boolean }): void;
   getFrameCapture?(frame: object): ReturnType<import("@aura3d/rendering").Renderer["getFrameCapture"]>;
+  /** The presented, display-referred image copied in the task that resolved the capture. */
+  getFrameCaptureDisplay?(frame: object): import("../../compiler/frameCapture.js").FrameCaptureDisplayImage;
   exportResources?: WebGLRenderController["exportResources"];
   inspectFrame?: InspectMountedFrame;
   readonly backend: AuraBackend;
