@@ -216,10 +216,20 @@ function generate() {
    * The object literal behind an exported namespace: `const ns = {...}`, or a factory around one such as
    * `lazyNamespace(() => ({...}))` / `Object.freeze({...})`.
    */
-  const namespaceLiteral = (declaration) => {
+  const namespaceLiteral = (declaration, hops = 0) => {
     if (!ts.isVariableDeclaration(declaration) || !declaration.initializer) return undefined;
     const init = unwrap(declaration.initializer);
     if (ts.isObjectLiteralExpression(init)) return init;
+    // `export const prefabs = _prefabs` (public shims re-bind imported namespaces as identity consts so bundlers can
+    // drop unused ones): the namespace is the aliased declaration's literal.
+    if (ts.isIdentifier(init) && hops < 4 && (declaration.parent.flags & ts.NodeFlags.Const)) {
+      for (const target of resolve(init)?.declarations ?? []) {
+        if (target === declaration) continue;
+        const literal = namespaceLiteral(target, hops + 1);
+        if (literal) return literal;
+      }
+      return undefined;
+    }
     if (!ts.isCallExpression(init)) return undefined;
     for (const argument of [...init.arguments].reverse()) {
       const value = unwrap(argument);
