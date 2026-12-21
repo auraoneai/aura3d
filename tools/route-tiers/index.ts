@@ -25,7 +25,7 @@
  *   `retained * evidence`, or `prototype` by the classification document; marked
  *   `internal-diagnostic` / `removed-from-public-showcase` in the gate file; redirected by the
  *   marketing build; or named by an existing diagnostic convention (`wow-*`, `regression-*`,
- *   `legacy-*`, `v9-*`, `*-check`, `*-evidence`, `three-compat-*`, `threejs-parity-*`).
+ *   `legacy-*`, `v9-*`, `*-check`, `*-evidence`, `*-verify`, `three-compat-*`, `threejs-parity-*`).
  * - **Tier 4 — obsolete or duplicative.** Nothing reaches it automatically; see
  *   `TIER_4_CANDIDATES`.
  *
@@ -87,6 +87,8 @@ const DIAGNOSTIC_PATTERNS: readonly RegExp[] = [
   /^v9-/,
   /-check$/,
   /-evidence$/,
+  // examples/*-verify: real-GPU verification harnesses for engine lanes.
+  /-verify$/,
   /^threejs-parity-/
 ];
 

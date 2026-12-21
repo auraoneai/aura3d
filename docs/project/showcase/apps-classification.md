@@ -135,12 +135,16 @@ gate, visual approval or launch claim.
 | `ember-courier` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
 | `vesper-gt` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
 | `relay-workcell` | development showcase | Featured interactive example on the site; no `route-gates.json` entry. Not release-ready. |
+| `directing-stage` | development showcase | Featured interactive example on the site (added in 6.4.0, listed first in `tools/site/interactive-examples.mjs`); no `route-gates.json` entry. Not release-ready. |
 
 ## Example Diagnostics
 
 The example diagnostics (labs, probes and harness examples under `examples/`) were removed in the
 30-game prune. `examples/native-capabilities` remains as the capability-scenario source of the
 native examples catalog.
+
+The `examples/*-verify` routes (for example `examples/materials-verify`, `examples/sky-clouds-verify`) are real-GPU
+verification harnesses for engine lanes. They are diagnostics by naming convention (`*-verify`), not public examples.
 
 ## Retained Engine Evidence
 
