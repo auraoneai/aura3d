@@ -101,6 +101,7 @@ export const ALPHA_2_CASES: readonly VerifyCase[] = [
     title: "a slat texture under a rotated UV matrix casts rotated slats",
     build: () => {
       const slats = slatTexture();
+      slats.wrapS = "repeat"; slats.wrapT = "repeat"; // the rotation leaves the unit square
       const c = Math.cos(Math.PI / 4), s = Math.sin(Math.PI / 4);
       slats.matrix = [c, s, 0, -s, c, 0, 0, 0, 1];
       return stage()

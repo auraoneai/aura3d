@@ -11,7 +11,7 @@ import { collectLabelTelemetry, summarizeTextBuckets } from "../LabelTelemetry.j
 import { createProductionSceneRenderer } from "./mountRenderer.js";
 import { applyRendererDebug } from "../compiler/rendererDebug.js";
 import { applyRendererMsaa } from "./rendererMsaa.js";
-import { submittedPostprocessFor } from "../postBridge.js";
+import { onPostLutSettled, submittedPostprocessFor } from "../postBridge.js";
 import { setVisualDefaults, visualDefaultsReport } from "./visualDefaults.js";
 import { recordCanvasContextMsaa, applyRenderPathToCanvas, canvasMsaaDirectPathBlockers, directPathVetoReasons, resolveAppRenderPath, takeDecodedDirectPathBlockers, wantsPreservedDrawingBuffer } from "./renderPath.js";
 import { appTierMaxPixelRatio, automaticResolutionScaleFloor, currentDevicePixelRatio, minimumBackingSize, resolveAppPixelRatio } from "./pixelRatio.js";
@@ -54,6 +54,9 @@ interface Prd07AppMountHooks {
 
 /** Longest time the first-frame report waits for frames whose generated programs are still compiling. */
 const INCOMPLETE_FIRST_FRAME_WAIT_MS = 15_000;
+
+/** Frames a static scene keeps drawing after its last change while its temporal effects converge (two jitter cycles). */
+const STATIC_SETTLE_FRAMES = 32;
 
 export async function startProductionRender(
   canvas: HTMLCanvasElement,
@@ -328,6 +331,17 @@ export async function startProductionRender(
   let activeSynchronousFrames = 0;
   let disposeAfterSynchronousFrames = false;
   let frameInvalidated = false;
+  // A static scene stops drawing, but not before what it accumulates over frames has converged: temporal anti-aliasing
+  // and ray-traced shadows start again from their first sample after every change.
+  const accumulatesFrames = (): boolean => Boolean((submittedPostprocessFor(canvas)?.options as { readonly temporal?: unknown } | undefined)?.temporal)
+    || snapshot.nodes.some((node) => node.kind === "effect" && node.effect === "ray-traced-shadows" && (node as { readonly enabled?: boolean }).enabled !== false);
+  let settleFrames = 0;
+  let restartSettling = true;
+  const noteSettlingFrame = (): void => {
+    if (restartSettling) { settleFrames = accumulatesFrames() ? STATIC_SETTLE_FRAMES : 0; restartSettling = false; }
+    else if (settleFrames > 0) settleFrames -= 1;
+  };
+  const wantsFrame = (): boolean => frameInvalidated || sceneWantsFrames || settleFrames > 0 || requiresFrames();
   let frameTail: Promise<void> = Promise.resolve();
   const lazyFrameDiagnostics = bindLazyFrameDiagnostics(diagnosticsState, {
     renderer: () => renderer.diagnostics,
@@ -758,7 +772,8 @@ export async function startProductionRender(
       }
     }
     if (lastTime !== 0 && !firstFrameEndMarked) { firstFrameEndMarked = true; markTiming("a3d:mount:first-renderFrame:end"); }
-    if (!explicit && canSchedule() && !animationHandle && (frameInvalidated || sceneWantsFrames || requiresFrames())) {
+    if (!explicit || presentingAsyncFrame) noteSettlingFrame();
+    if (!explicit && canSchedule() && !animationHandle && wantsFrame()) {
       animationHandle = requestAnimationFrame(scheduleFrame);
     }
   };
@@ -815,7 +830,7 @@ export async function startProductionRender(
       pendingFrames -= 1;
       // Coalesce invalidations that arrived while a frame owned the renderer;
       // do not enqueue a second draw until the first one has settled.
-      if (pendingFrames === 0 && canSchedule() && !animationHandle && (frameInvalidated || sceneWantsFrames || requiresFrames())) {
+      if (pendingFrames === 0 && canSchedule() && !animationHandle && wantsFrame()) {
         animationHandle = requestAnimationFrame(scheduleFrame);
       }
     }));
@@ -840,7 +855,7 @@ export async function startProductionRender(
   };
   /** Present the frame whose synchronous attempt was rejected, without running the simulation callback again. */
   const presentRejectedFrameAsync = (clock: () => number): Promise<void> => submitAsync(clock).then(() => {
-    if (canSchedule() && !animationHandle && (frameInvalidated || sceneWantsFrames || requiresFrames())) {
+    if (canSchedule() && !animationHandle && wantsFrame()) {
       animationHandle = requestAnimationFrame(scheduleFrame);
     }
   });
@@ -869,7 +884,7 @@ export async function startProductionRender(
     if (asyncFrames()) {
       frameInvalidated = false;
       void submitAsync(() => time, true).then(() => {
-        if (canSchedule() && !animationHandle && (frameInvalidated || sceneWantsFrames || requiresFrames())) {
+        if (canSchedule() && !animationHandle && wantsFrame()) {
           animationHandle = requestAnimationFrame(scheduleFrame);
         }
       }).catch((error: unknown) => {
@@ -1008,6 +1023,7 @@ export async function startProductionRender(
     invalidate() {
       if (disposed) return;
       frameInvalidated = true;
+      restartSettling = true;
       if (canSchedule() && !animationHandle) animationHandle = requestAnimationFrame(scheduleFrame);
     },
     resetTemporalHistory(reason) {
@@ -1026,7 +1042,7 @@ export async function startProductionRender(
       if (!canSchedule() || animationHandle) return;
       lastTime = 0;
       resetHistory("resume");
-      if (frameInvalidated || sceneWantsFrames || requiresFrames()) animationHandle = requestAnimationFrame(scheduleFrame);
+      if (wantsFrame()) animationHandle = requestAnimationFrame(scheduleFrame);
     },
     // threejs-parity L7/SR-07: forward the backing renderer's program warm-up.
     exportResources: renderer.exportResources?.bind(renderer),
@@ -1102,7 +1118,10 @@ export async function startProductionRender(
   try {
     unregisterLightingInvalidator = runtimeNodes && controller.invalidate
       ? setAdvancedLightingInvalidator(runtimeNodes, () => controller.invalidate?.()) : undefined;
-    unregisterResourceInvalidator = renderer.onResourceChange?.(() => controller.invalidate?.());
+    const unregisterResources = renderer.onResourceChange?.(() => controller.invalidate?.());
+    // A `.cube` that arrives after a static scene stopped drawing would otherwise never show.
+    const unregisterLuts = onPostLutSettled(() => controller.invalidate?.());
+    unregisterResourceInvalidator = () => { unregisterLuts(); unregisterResources?.(); };
     // App mounts subscribe through their owner, never through a canvas-global
     // source which could belong to a different app sharing that canvas.
     if (prd07?.subscribePrd07Atmosphere) {
@@ -1143,7 +1162,7 @@ export async function startProductionRender(
     firstSubmissionStarted = true;
     if (options.frameMode === "async") {
       await submitAsync(() => performanceNow(), true);
-      if (canSchedule() && (sceneWantsFrames || requiresFrames())) {
+      if (canSchedule() && !animationHandle && wantsFrame()) {
         animationHandle = requestAnimationFrame(scheduleFrame);
       }
     } else {

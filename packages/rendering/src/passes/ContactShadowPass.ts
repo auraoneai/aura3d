@@ -639,8 +639,8 @@ export class ContactShadowPass extends BaseRenderPass {
   /**
    * Trace mode: ping-pongs two mask targets. The target written last frame becomes this frame's history; the history
    * is blended in (`mix(previous, current, temporalAlpha)`) only when the camera view-projection is bit-identical to
-   * the last traced frame and the mask size is unchanged. Any camera motion, resize or skipped frame uses the current
-   * frame alone, so a moving camera never smears stale visibility.
+   * the last traced frame, the traced scene is unchanged and the mask keeps its size. Any camera or caster motion, a
+   * late alpha map, a resize or a skipped frame uses the current frame alone, so stale visibility never smears.
    */
   private executeTrace(device: RenderDevice, trace: ContactTraceInput, depthTex: Texture, viewProjection: Mat4, invViewProjection: Mat4,
     sun: [number, number, number], depthMode: [number, number], steps: number, w: number, h: number): void {
@@ -650,7 +650,7 @@ export class ContactShadowPass extends BaseRenderPass {
     }
     const previous = this.mask!;
     const vp = Float32Array.from(viewProjection as ArrayLike<number>);
-    const historyUsable = this.traceHistoryValid && !previous.disposed && previous.width === w && previous.height === h
+    const historyUsable = this.traceHistoryValid && !trace.scene.rebuilt && !previous.disposed && previous.width === w && previous.height === h
       && this.lastTraceViewProjection !== null && this.lastTraceViewProjection.every((value, index) => value === vp[index]);
     // The previous output becomes the history; draw into the other target.
     const write = this.target(device, this.traceHistory, w, h, false);

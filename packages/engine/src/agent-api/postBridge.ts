@@ -1723,6 +1723,13 @@ export function resetPostLuts(): void {
   postLutRecords.clear();
 }
 
+const postLutListeners = new Set<() => void>();
+/** Calls `listener` whenever a requested `.cube` has loaded or failed; returns the unsubscribe. */
+export function onPostLutSettled(listener: () => void): () => void {
+  postLutListeners.add(listener);
+  return () => { postLutListeners.delete(listener); };
+}
+
 function requestPostLut(url: string): PostLutRecord {
   const existing = postLutRecords.get(url);
   if (existing) return existing;
@@ -1745,6 +1752,7 @@ function requestPostLut(url: string): PostLutRecord {
       record.status = "failed";
       record.error = error instanceof Error ? error.message : String(error);
     }
+    for (const listener of [...postLutListeners]) listener();
   })();
   return record;
 }
