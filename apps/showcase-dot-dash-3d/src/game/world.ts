@@ -72,8 +72,12 @@ export const ACTOR = {
   eye: 0.3,
   pupil: 0.5
 } as const;
-/** Pellets and power cells (diameter, tiles). */
-export const PELLET_SIZE = 0.28;
+/**
+ * Pellets and power cells (diameter, tiles). The a58cacf242 polish grew both (0.2 -> 0.28, 0.46 -> 0.54); at 0.28 a
+ * pellet read as a quarter of the courier and half a power cell, which loses the arcade dot hierarchy (courier >= 5x a
+ * pellet, cell > 2x a pellet). 0.22 keeps the larger, brighter shard and the polish's bigger cell inside it.
+ */
+export const PELLET_SIZE = 0.22;
 export const CELL_SIZE = 0.54;
 /** Sentry star spin (rad/s): the moving part that keeps every drone alive on screen. */
 export const SENTRY_SPIN: Record<GhostId, number> = { blitz: 3.4, sly: -1.8, flick: 2.4, dim: -2.8 };
