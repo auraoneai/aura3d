@@ -1061,6 +1061,239 @@ function segmentBoxClosest(a: Vec3, b: Vec3, half: Vec3): PointPair {
   return pair;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Point projection: push a particle (a sphere of `radius`, possibly 0) out of a collider's true shape.
+//
+// Called per particle per frame, so the per-call path avoids the allocating helpers above where it can: the body
+// transform is applied with an inline quaternion rotation into module scratch, and the derived geometry (convex hull,
+// mesh triangles with per-triangle bounds, heightfield triangles) is built once per shape object and memoized.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface NativePointPenetration { readonly position: Vec3; readonly normal: Vec3; readonly depth: number }
+
+/** Contact tolerance: a sphere whose distance to the surface is within this of `radius` is not penetrating. */
+const PROJECT_EPS = 1e-9;
+interface MeshProjectionCache { readonly triangles: readonly Triangle[]; readonly normals: readonly Vec3[]; readonly bounds: Float64Array }
+const hullCache = new WeakMap<ConvexHullShape, Hull>();
+const meshCache = new WeakMap<MeshShape, MeshProjectionCache>();
+const heightfieldCache = new WeakMap<HeightfieldShape, readonly Triangle[]>();
+function cachedHull(shape: ConvexHullShape): Hull {
+  let hull = hullCache.get(shape);
+  if (!hull) { hull = convexHull(shape); hullCache.set(shape, hull); }
+  return hull;
+}
+function cachedMesh(shape: MeshShape): MeshProjectionCache {
+  let entry = meshCache.get(shape);
+  if (!entry) {
+    const list = triangles(shape), bounds = new Float64Array(list.length * 6), normals: Vec3[] = [];
+    list.forEach(([a, b, c], i) => {
+      for (let axis = 0; axis < 3; axis++) {
+        bounds[i * 6 + axis] = Math.min(a[axis]!, b[axis]!, c[axis]!);
+        bounds[i * 6 + 3 + axis] = Math.max(a[axis]!, b[axis]!, c[axis]!);
+      }
+      normals.push(unit(cross(sub(b, a), sub(c, a)), "mesh triangle normal"));
+    });
+    entry = { triangles: list, normals, bounds };
+    meshCache.set(shape, entry);
+  }
+  return entry;
+}
+function cachedHeightfield(shape: HeightfieldShape): readonly Triangle[] {
+  let list = heightfieldCache.get(shape);
+  if (!list) { list = triangles(shape); heightfieldCache.set(shape, list); }
+  return list;
+}
+
+// Scratch: local query point, closest surface point and outward normal (all body-local).
+const P: V = [0, 0, 0], C: V = [0, 0, 0], N: V = [0, 0, 0];
+let QX = 0, QY = 0, QZ = 0, QW = 1;
+function bodyRotation(body: RigidBody): void {
+  const q = body.rotation, n = Math.hypot(q[0], q[1], q[2], q[3]);
+  if (!Number.isFinite(n) || !(n > EPS)) throw new Error("body rotation must be a finite non-zero quaternion.");
+  QX = q[0] / n; QY = q[1] / n; QZ = q[2] / n; QW = q[3] / n;
+}
+/** out = rotate(v) by (sign * xyz, w): sign -1 applies the inverse rotation. */
+function rotateInto(out: V, x: number, y: number, z: number, sign: number): void {
+  const qx = QX * sign, qy = QY * sign, qz = QZ * sign, qw = QW;
+  const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+  out[0] = x + qw * tx + (qy * tz - qz * ty);
+  out[1] = y + qw * ty + (qz * tx - qx * tz);
+  out[2] = z + qw * tz + (qx * ty - qy * tx);
+}
+function setNormal(x: number, y: number, z: number): void {
+  const m = Math.hypot(x, y, z);
+  N[0] = x / m; N[1] = y / m; N[2] = z / m;
+}
+/**
+ * Sphere of `r` around the local point `(ox, oy, oz)`. A point on the centre exits along +Y for a sphere and along +X
+ * (any radial direction is a nearest exit) for a capsule axis.
+ */
+function projectRound(ox: number, oy: number, oz: number, r: number, onAxis: boolean): number {
+  const dx = P[0] - ox, dy = P[1] - oy, dz = P[2] - oz, d = Math.hypot(dx, dy, dz);
+  if (d > EPS) { N[0] = dx / d; N[1] = dy / d; N[2] = dz / d; }
+  else if (onAxis) { N[0] = 1; N[1] = 0; N[2] = 0; }
+  else { N[0] = 0; N[1] = 1; N[2] = 0; }
+  C[0] = ox + N[0] * r; C[1] = oy + N[1] * r; C[2] = oz + N[2] * r;
+  return d - r;
+}
+function projectBox(half: Vec3): number {
+  let outside = false;
+  for (let axis = 0; axis < 3; axis++) {
+    const v = P[axis]!, h = half[axis]!;
+    C[axis] = v < -h ? -h : v > h ? h : v;
+    if (C[axis] !== v) outside = true;
+  }
+  if (outside) {
+    const dx = P[0] - C[0], dy = P[1] - C[1], dz = P[2] - C[2], d = Math.hypot(dx, dy, dz);
+    N[0] = dx / d; N[1] = dy / d; N[2] = dz / d;
+    return d;
+  }
+  // Inside (or on the surface): leave through the nearest face.
+  let best = 0, gap = Infinity;
+  for (let axis = 0; axis < 3; axis++) {
+    const g = half[axis]! - Math.abs(P[axis]!);
+    if (g < gap) { gap = g; best = axis; }
+  }
+  const sign = P[best]! < 0 ? -1 : 1;
+  N[0] = N[1] = N[2] = 0; N[best] = sign;
+  C[0] = P[0]; C[1] = P[1]; C[2] = P[2]; C[best] = sign * half[best]!;
+  return -gap;
+}
+function projectPlane(normal: Vec3, constant: number): number {
+  setNormal(normal[0], normal[1], normal[2]);
+  const s = N[0] * P[0] + N[1] * P[1] + N[2] * P[2] - constant;
+  C[0] = P[0] - N[0] * s; C[1] = P[1] - N[1] * s; C[2] = P[2] - N[2] * s;
+  return s;
+}
+function projectHull(hull: Hull, r: number): number {
+  let bestFace: Face | undefined, bestSigned = -Infinity;
+  for (const face of hull.faces) {
+    const s = face.normal[0] * P[0] + face.normal[1] * P[1] + face.normal[2] * P[2] - face.constant;
+    if (s > bestSigned) { bestSigned = s; bestFace = face; }
+  }
+  if (!bestFace) return Infinity;
+  // Separated from the face planes by more than r: no surface point is within r.
+  if (bestSigned >= r) return Infinity;
+  if (bestSigned <= EPS * 16) {
+    const n = bestFace.normal;
+    N[0] = n[0]; N[1] = n[1]; N[2] = n[2];
+    C[0] = P[0] - n[0] * bestSigned; C[1] = P[1] - n[1] * bestSigned; C[2] = P[2] - n[2] * bestSigned;
+    return bestSigned;
+  }
+  let best = Infinity;
+  for (const face of hull.faces) {
+    const q = closestTriangle(P, [hull.vertices[face.a]!, hull.vertices[face.b]!, hull.vertices[face.c]!]);
+    const d2 = distanceSquared(P, q);
+    if (d2 < best) { best = d2; C[0] = q[0]; C[1] = q[1]; C[2] = q[2]; }
+  }
+  const d = Math.sqrt(best);
+  setNormal(P[0] - C[0], P[1] - C[1], P[2] - C[2]);
+  return d;
+}
+/** Two-sided shell: unsigned distance to the closest triangle. */
+function projectMesh(shape: MeshShape, r: number): number {
+  const { triangles: list, normals, bounds } = cachedMesh(shape);
+  const reach = r + PROJECT_EPS;
+  let best = Infinity, bestIndex = -1;
+  for (let i = 0; i < list.length; i++) {
+    const o = i * 6;
+    if (P[0] < bounds[o]! - reach || P[0] > bounds[o + 3]! + reach
+      || P[1] < bounds[o + 1]! - reach || P[1] > bounds[o + 4]! + reach
+      || P[2] < bounds[o + 2]! - reach || P[2] > bounds[o + 5]! + reach) continue;
+    const q = closestTriangle(P, list[i]!), d2 = distanceSquared(P, q);
+    if (d2 < best) { best = d2; bestIndex = i; C[0] = q[0]; C[1] = q[1]; C[2] = q[2]; }
+  }
+  if (bestIndex < 0) return Infinity;
+  const d = Math.sqrt(best);
+  if (d > EPS) setNormal(P[0] - C[0], P[1] - C[1], P[2] - C[2]);
+  else { const n = normals[bestIndex]!; N[0] = n[0]; N[1] = n[1]; N[2] = n[2]; }
+  return d;
+}
+/** Solid below the height surface; near-surface points above use the closest triangle. */
+function projectHeightfield(shape: HeightfieldShape, r: number): number {
+  const list = cachedHeightfield(shape), cs = shape.cellSize, cols = shape.columns, cells = cols - 1;
+  const halfWidth = cells * cs * 0.5, halfDepth = (shape.rows - 1) * cs * 0.5;
+  const gx = (P[0] + halfWidth) / cs, gz = (P[2] + halfDepth) / cs;
+  if (gx >= 0 && gx <= cells && gz >= 0 && gz <= shape.rows - 1) {
+    const col = Math.min(Math.floor(gx), cells - 1), row = Math.min(Math.floor(gz), shape.rows - 2);
+    const u = gx - col, v = gz - row, h = shape.heights;
+    const ha = h[row * cols + col]!, hb = h[row * cols + col + 1]!, hc = h[(row + 1) * cols + col]!, hd = h[(row + 1) * cols + col + 1]!;
+    let height: number, sx: number, sz: number;
+    // Cell triangles are [a, c, b] (u + v <= 1) and [b, c, d]; both upward-facing.
+    if (u + v <= 1) { height = ha + u * (hb - ha) + v * (hc - ha); sx = hb - ha; sz = hc - ha; }
+    else { height = hd + (1 - u) * (hc - hd) + (1 - v) * (hb - hd); sx = hd - hc; sz = hd - hb; }
+    if (P[1] <= height) {
+      // Upward triangle normal: (-dh/dx, 1, -dh/dz) with slopes per world unit.
+      setNormal(-sx / cs, 1, -sz / cs);
+      C[0] = P[0]; C[1] = height; C[2] = P[2];
+      return (P[1] - height) * N[1];
+    }
+  }
+  // Above the surface or outside the footprint: closest point on the cells within reach.
+  const reach = r + PROJECT_EPS;
+  const c0 = Math.max(0, Math.floor((P[0] - reach + halfWidth) / cs)), c1 = Math.min(cells - 1, Math.floor((P[0] + reach + halfWidth) / cs));
+  const r0 = Math.max(0, Math.floor((P[2] - reach + halfDepth) / cs)), r1 = Math.min(shape.rows - 2, Math.floor((P[2] + reach + halfDepth) / cs));
+  let best = Infinity, bestIndex = -1;
+  for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
+    for (let k = 0; k < 2; k++) {
+      const index = (row * cells + col) * 2 + k, q = closestTriangle(P, list[index]!), d2 = distanceSquared(P, q);
+      if (d2 < best) { best = d2; bestIndex = index; C[0] = q[0]; C[1] = q[1]; C[2] = q[2]; }
+    }
+  }
+  if (bestIndex < 0) return Infinity;
+  const d = Math.sqrt(best);
+  if (d > EPS) setNormal(P[0] - C[0], P[1] - C[1], P[2] - C[2]);
+  else {
+    const [a, b, c] = list[bestIndex]!;
+    const n = cross(sub(b, a), sub(c, a));
+    setNormal(n[0], n[1], n[2]);
+  }
+  return d;
+}
+
+/**
+ * Push a world-space particle of `radius` (>= 0) out of a collider's true shape.
+ *
+ * Returns `undefined` when the sphere does not penetrate (distance to the surface >= radius, within 1e-9) and for
+ * sensors. Otherwise returns the corrected world position (closest surface point offset by `radius` along the outward
+ * normal), the unit world outward normal, and the penetration depth (`radius - signedDistance`, > 0).
+ *
+ * Solids (sphere, box, capsule, plane half-space, convex hull, heightfield below its surface) push interior points out
+ * through the nearest exit; a heightfield pushes any point under its surface straight up to it. Meshes are a two-sided
+ * shell, so a point can only penetrate one within `radius`.
+ */
+export function nativeProjectPointOutOfCollider(point: Vec3, radius: number, collider: Collider, body: RigidBody): NativePointPenetration | undefined {
+  if (collider.bodyId !== body.id) throw new Error("Collider and query body do not match.");
+  if (collider.sensor) return undefined;
+  validateFiniteVec3(point, "projection point");
+  if (!Number.isFinite(radius) || radius < 0) throw new Error("projection radius must be finite and non-negative.");
+  bodyRotation(body);
+  const bp = body.position;
+  rotateInto(P, point[0] - bp[0], point[1] - bp[1], point[2] - bp[2], -1);
+  const shape = collider.shape;
+  let signed: number;
+  switch (shape.kind) {
+    case "sphere": signed = projectRound(0, 0, 0, shape.radius, false); break;
+    case "box": signed = projectBox(shape.halfExtents); break;
+    case "capsule": {
+      const y = clamp(P[1], -shape.halfHeight, shape.halfHeight);
+      signed = projectRound(0, y, 0, shape.radius, true);
+      break;
+    }
+    case "plane": signed = projectPlane(shape.normal, shape.constant); break;
+    case "convex-hull": signed = projectHull(cachedHull(shape), radius); break;
+    case "mesh": signed = projectMesh(shape, radius); break;
+    case "heightfield": signed = projectHeightfield(shape, radius); break;
+    default: return unknownShapeKind(shape, "point projection");
+  }
+  if (!(signed < radius - PROJECT_EPS)) return undefined;
+  const normal: V = [0, 0, 0], position: V = [0, 0, 0];
+  rotateInto(normal, N[0], N[1], N[2], 1);
+  rotateInto(position, C[0] + N[0] * radius, C[1] + N[1] * radius, C[2] + N[2] * radius, 1);
+  position[0] += bp[0]; position[1] += bp[1]; position[2] += bp[2];
+  return { position, normal, depth: radius - signed };
+}
+
 // Internal geometry shared by the isolated CCD prototype; these helpers are
 // not exported from the physics package entry point.
 export { convexHull as nativeConvexHullGeometry, triangles as nativeTriangleGeometry, closestTriangle as nativeClosestTriangle };
