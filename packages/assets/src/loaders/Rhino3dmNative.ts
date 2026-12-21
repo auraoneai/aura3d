@@ -13,15 +13,17 @@
  * - Mesh objects (`ON_Mesh` chunk versions 1 and 3) with vertices, quad and
  *   triangle faces, normals, texture coordinates and vertex colours, including
  *   zlib-compressed buffers verified by their CRC32.
- * - Brep objects through the render meshes cached on their faces, and extrusions
- *   through their mesh cache (Rhino 6 and later); geometry saved without render
- *   meshes is reported, never tessellated.
+ * - Brep objects and extrusions through their cached render meshes when present.
  * - Instance definitions (blocks) and nested instance references, expanded
  *   with their transforms.
  * - Object name, material source, visibility and layer.
  *
- * Curves, points, annotations, SubD, extrusions, lights and other object types,
- * material textures, hidden objects, and objects on hidden layers are counted in
+ * Without cached meshes, Brep faces (NURBS, plane, revolution and sum surfaces with
+ * their 2D trim loops), standalone surfaces, extrusions and SubD control nets (two
+ * Catmull–Clark levels) are tessellated by `Rhino3dmGeometry`; curves draw as line
+ * primitives, points and point clouds as point primitives and hatches as their
+ * filled region. Annotations (text and dimensions need fonts), lights, material
+ * textures, hidden objects and objects on hidden layers are counted in
  * `unsupportedObjects`; the loader turns those counts into diagnostics.
  *
  * Compressed mesh buffers and leaf chunks (class ids, units) are checked against
@@ -29,6 +31,7 @@
  * `RhinoImportError`. Allocations are bounded by the
  * `RhinoImportLimits` the loader passes in.
  */
+import { arcCurve, catmullClark, extrusionSurface, lineCurve, nurbsCurve, nurbsSurface, planeSurface, polyCurve, polylineCurve, revSurface, sampleCurve, sumSurface, tessellateFace, tessellatePlanarRegion, type Curve, type Plane, type Surface, type V2, type V3 } from "./Rhino3dmGeometry.js";
 import { RhinoImportError, type RhinoDecoder, type RhinoImportLimits, type RhinoMaterialData, type RhinoMeshData, type RhinoObjectData } from "./RhinoLoader.js";
 
 const TCODE_SHORT = 0x80000000;
@@ -60,6 +63,10 @@ const CLASS_MESH = "4ed7d4e4-e947-11d3-bfe5-0010830122f0";
 const CLASS_BREP = "60b5dbc5-e660-11d3-bfe4-0010830122f0";
 const CLASS_INSTANCE_REF = "f9cfb638-b9d4-4340-87e3-c56e7865d96a";
 const CLASS_EXTRUSION = "36f53175-72b8-4d47-bf1f-b4e6fc24f4b9";
+const CLASS_HATCH = "0559733b-5332-49d1-a936-0532ac76ade5";
+const CLASS_SUBD = "f09ba4d9-455b-42c3-ba3b-e6ccacef853b";
+const CLASS_POINT = "c3101a1d-f157-11d3-bfe7-0010830122f0";
+const CLASS_POINT_CLOUD = "2488f347-f8fa-11d3-bfec-0010830122f0";
 /** ON_MeshCache ids (ON_MeshCache::RenderMeshId / AnyMeshId) whose meshes are drawn. */
 const RENDER_MESH_IDS = new Set(["f5e3baa9-a7a2-49fd-b8a1-66eb274a5f91", "a82c0f1b-13e8-4dec-ad35-d3ddd277203c"]);
 const CLASS_LAYER = "95809813-e985-11d3-bfe5-0010830122f0";
@@ -422,6 +429,321 @@ async function readExtrusionMeshes(state: ArchiveState, data: Cursor, budget: Bu
   return meshes.length ? meshes : fallback;
 }
 
+
+// ------------------------------------------------------------------ analytic geometry (no cached mesh)
+
+const CLASS_GEOMETRY: Readonly<Record<string, string>> = {
+  "4ed7d4dd-e947-11d3-bfe5-0010830122f0": "nurbs-curve",
+  "4ed7d4db-e947-11d3-bfe5-0010830122f0": "line-curve",
+  "4ed7d4e6-e947-11d3-bfe5-0010830122f0": "polyline-curve",
+  "cf33be2a-09b4-11d4-bffb-0010830122f0": "arc-curve",
+  "4ed7d4e0-e947-11d3-bfe5-0010830122f0": "poly-curve",
+  "4ed7d4de-e947-11d3-bfe5-0010830122f0": "nurbs-surface",
+  "4ed7d4df-e947-11d3-bfe5-0010830122f0": "plane-surface",
+  "a16220d3-163b-11d4-8000-0010830122f0": "rev-surface",
+  "c4cd5359-446d-4690-9ff5-29059732472b": "sum-surface"
+};
+
+const point3 = (c: Cursor): V3 => [c.f64(), c.f64(), c.f64()];
+const interval = (c: Cursor): [number, number] => [c.f64(), c.f64()];
+function plane(c: Cursor): Plane {
+  const origin = point3(c), x = point3(c), y = point3(c), z = point3(c);
+  c.skip(32); // plane equation
+  return { origin, x, y, z };
+}
+/** ON_SimpleArray<double>: int count, then doubles. */
+function doubles(state: ArchiveState, c: Cursor, width = 1): number[] {
+  const count = c.i32();
+  if (count < 0 || count * width > state.limits.maxVertices * 4) fail("RHINO_GEOMETRY_LIMIT", "3DM array exceeds limits.");
+  return Array.from({ length: count * width }, () => c.f64());
+}
+
+/** Read one polymorphic curve object (ON_NurbsCurve, line, polyline, arc or polycurve). */
+function readCurve(state: ArchiveState, cursor: Cursor, depth = 0): Curve {
+  if (depth > 16) fail("RHINO_BAD_GEOMETRY", "3DM polycurve nesting too deep.");
+  const { classId, data } = readObject(state, cursor);
+  return curveFromClass(state, classId, data, depth);
+}
+function curveFromClass(state: ArchiveState, classId: string, data: Cursor, depth = 0): Curve {
+  const kind = CLASS_GEOMETRY[classId];
+  const [major] = data.version();
+  switch (kind) {
+    case "nurbs-curve": {
+      if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM NURBS curve version.");
+      const dim = data.i32(), rational = data.i32() !== 0, order = data.i32(), count = data.i32();
+      data.skip(8 + 48);
+      if (dim < 1 || dim > 3 || order < 2 || order > 32 || count < order || count > state.limits.maxVertices) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM NURBS curve.");
+      const knots = doubles(state, data);
+      const cvCount = data.i32(), size = dim + (rational ? 1 : 0);
+      if (cvCount !== count) fail("RHINO_BAD_GEOMETRY", "3DM NURBS curve CV count mismatch.");
+      const cvs = Array.from({ length: count }, () => Array.from({ length: size }, () => data.f64()));
+      return nurbsCurve(dim, rational, order, knots, cvs);
+    }
+    case "line-curve": { const from = point3(data), to = point3(data), t = interval(data), dim = data.i32(); return lineCurve(from, to, t, dim); }
+    case "polyline-curve": {
+      const pts = doubles(state, data, 3), t = doubles(state, data), dim = data.i32();
+      const points = Array.from({ length: pts.length / 3 }, (_, i) => [pts[i * 3]!, pts[i * 3 + 1]!, pts[i * 3 + 2]!] as V3);
+      return polylineCurve(points, t, dim);
+    }
+    case "arc-curve": {
+      const p = plane(data), radius = data.f64();
+      data.skip(72); // three points on the circle
+      const angle = interval(data), t = interval(data), dim = data.i32();
+      return arcCurve(p, radius, angle, t, dim);
+    }
+    case "poly-curve": {
+      const count = data.i32();
+      data.skip(8 + 48);
+      const params = doubles(state, data);
+      if (count < 1 || count > 4096) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM polycurve.");
+      const segments = Array.from({ length: count }, () => readCurve(state, data, depth + 1));
+      return polyCurve(segments, params);
+    }
+    default: return fail("RHINO_UNSUPPORTED_GEOMETRY", `3DM curve class ${classId} is not supported.`);
+  }
+}
+
+function readSurface(state: ArchiveState, cursor: Cursor): Surface {
+  const { classId, data } = readObject(state, cursor);
+  return surfaceFromClass(state, classId, data);
+}
+function surfaceFromClass(state: ArchiveState, classId: string, data: Cursor): Surface {
+  const kind = CLASS_GEOMETRY[classId];
+  const [major, minor] = data.version();
+  switch (kind) {
+    case "nurbs-surface": {
+      const dim = data.i32(), rational = data.i32() !== 0, order = [data.i32(), data.i32()] as [number, number], count = [data.i32(), data.i32()] as [number, number];
+      data.skip(8 + 48);
+      if (dim !== 3 || order.some((o) => o < 2 || o > 32) || count[0] < order[0] || count[1] < order[1] || count[0] * count[1] > state.limits.maxVertices) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM NURBS surface.");
+      const k0 = doubles(state, data), k1 = doubles(state, data);
+      if (data.i32() !== count[0] * count[1]) fail("RHINO_BAD_GEOMETRY", "3DM NURBS surface CV count mismatch.");
+      const size = dim + (rational ? 1 : 0);
+      const cvs = Array.from({ length: count[0] }, () => Array.from({ length: count[1] }, () => Array.from({ length: size }, () => data.f64())));
+      return nurbsSurface(dim, rational, order, [k0, k1], cvs);
+    }
+    case "plane-surface": {
+      const p = plane(data), d0 = interval(data), d1 = interval(data);
+      const e0 = minor >= 1 ? interval(data) : d0, e1 = minor >= 1 ? interval(data) : d1;
+      return planeSurface(p, [d0, d1], [e0, e1]);
+    }
+    case "rev-surface": {
+      const from = point3(data), to = point3(data), angle = interval(data);
+      const t = major >= 2 ? interval(data) : angle;
+      data.skip(48);
+      const transposed = data.i32() !== 0;
+      if (!data.u8()) fail("RHINO_BAD_GEOMETRY", "3DM revolution surface has no profile.");
+      const profile = readCurve(state, data);
+      return revSurface(from, to, angle, t, profile, transposed);
+    }
+    case "sum-surface": {
+      const base = point3(data);
+      data.skip(48);
+      const a = readCurve(state, data), b = readCurve(state, data);
+      return sumSurface(base, a, b);
+    }
+    default: return fail("RHINO_UNSUPPORTED_GEOMETRY", `3DM surface class ${classId} is not supported.`);
+  }
+}
+
+/** ON_CurveArray / ON_SurfaceArray: anonymous chunk, version, count, then (flag, object) pairs. */
+function readArray<T>(state: ArchiveState, cursor: Cursor, read: (c: Cursor) => T): (T | undefined)[] {
+  const content = expectChunk(state, cursor, TCODE_ANONYMOUS_CHUNK);
+  const [major] = content.version();
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM geometry array version.");
+  const count = content.i32();
+  if (count < 0 || count > state.limits.maxObjects * 16) fail("RHINO_OBJECT_LIMIT", "3DM geometry array exceeds limits.");
+  return Array.from({ length: count }, () => content.i32() === 1 ? read(content) : undefined);
+}
+/** ON_Brep{Trim,Loop,Face}Array: anonymous chunk, version, count, records. */
+function readRecords<T>(state: ArchiveState, cursor: Cursor, read: (c: Cursor, minor: number) => T): T[] {
+  const content = expectChunk(state, cursor, TCODE_ANONYMOUS_CHUNK);
+  const [major, minor] = content.version();
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM Brep array version.");
+  const count = content.i32();
+  if (count < 0 || count > state.limits.maxFaces) fail("RHINO_OBJECT_LIMIT", "3DM Brep array exceeds limits.");
+  return Array.from({ length: count }, () => read(content, minor));
+}
+const intArray = (c: Cursor): number[] => { const n = c.i32(); if (n < 0 || n > 1_000_000) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM index array."); return Array.from({ length: n }, () => c.i32()); };
+
+/** Tessellate an ON_Brep from its surfaces, 2D trim curves and loops. */
+function tessellateBrep(state: ArchiveState, data: Cursor, budget: Budget): RhinoMeshData[] {
+  const [major] = data.version();
+  if (major !== 3) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM Brep version.");
+  const curves2 = readArray(state, data, (c) => readCurve(state, c));
+  skipChunk(state, data); // 3d curves (edges are not needed for display)
+  const surfaces = readArray(state, data, (c) => readSurface(state, c));
+  skipChunk(state, data); // vertices
+  skipChunk(state, data); // edges
+  const modern = state.archiveVersion >= 3 && state.opennurbsVersion >= 200206180;
+  const trims = readRecords(state, data, (c) => {
+    c.i32(); const c2 = c.i32(); const domain = interval(c);
+    c.i32(); c.skip(8); c.i32(); c.i32(); c.i32(); c.i32(); c.skip(16);
+    let proxy = domain, reversed = false;
+    if (modern) { proxy = interval(c); reversed = c.u8() === 1; c.skip(7 + 24); } else c.skip(48);
+    c.skip(16);
+    return { c2, proxy, reversed };
+  });
+  const loops = readRecords(state, data, (c) => { c.i32(); const ti = intArray(c); const type = c.i32(); c.i32(); return { ti, type }; });
+  const faces = readRecords(state, data, (c) => { c.i32(); const li = intArray(c); const si = c.i32(); const rev = c.i32() !== 0; c.i32(); return { li, si, rev }; });
+  const out: RhinoMeshData[] = [];
+  for (const face of faces) {
+    const surface = surfaces[face.si];
+    if (!surface) fail("RHINO_BAD_GEOMETRY", "3DM Brep face references a missing surface.");
+    const polygons: V2[][] = [];
+    for (const li of face.li) {
+      const loop = loops[li];
+      if (!loop || loop.type === 3) continue; // slit loops carry no area
+      const points: V2[] = [];
+      for (const ti of loop.ti) {
+        const trim = trims[ti], curve = trim ? curves2[trim.c2] : undefined;
+        if (!trim || !curve) fail("RHINO_BAD_GEOMETRY", "3DM Brep trim references a missing 2D curve.");
+        const samples = sampleCurve(curve, trim.reversed, trim.proxy);
+        for (const p of samples.slice(points.length ? 1 : 0)) points.push([p[0], p[1]]);
+      }
+      if (points.length >= 3) polygons.push(points);
+    }
+    const t = tessellateFace(surface, polygons, face.rev, Math.max(1, state.limits.maxFaces - budget.faces));
+    budget.vertices += t.positions.length; budget.faces += t.triangles.length;
+    if (budget.vertices > state.limits.maxVertices || budget.faces > state.limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
+    if (t.triangles.length) out.push({ positions: t.positions, normals: t.normals, texcoords: t.uvs, faces: t.triangles });
+  }
+  return out;
+}
+
+/** ON_Extrusion without a mesh cache: the profile swept along the path, plus planar caps. */
+function tessellateExtrusion(state: ArchiveState, data: Cursor, budget: Budget): RhinoMeshData[] {
+  const { content, major, minor } = versionedChunk(state, data);
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM extrusion version.");
+  const profile = readCurve(state, content);
+  const from = point3(content), to = point3(content), pathT = interval(content), up = point3(content);
+  content.skip(2 + 48);
+  content.skip(16); // path domain
+  const transposed = content.u8() !== 0;
+  const profileCount = minor >= 1 ? content.i32() : 1;
+  const caps = minor >= 2 ? [content.u8() !== 0, content.u8() !== 0] : [false, false];
+  // m_t is the sub-interval of the path line's 0..1 parameter that is swept. Only the outer profile
+  // (profile_count 1) is supported; multi-profile extrusions store a polycurve of all profiles.
+  if (profileCount > 1) fail("RHINO_UNSUPPORTED_GEOMETRY", "3DM extrusions with inner profiles need a cached render mesh.");
+  const sweep = extrusionSurface(profile, from, to, up, [pathT[0], pathT[1]], transposed);
+  const out: RhinoMeshData[] = [];
+  const side = tessellateFace(sweep.surface, [], false, state.limits.maxFaces);
+  out.push({ positions: side.positions, normals: side.normals, texcoords: side.uvs, faces: side.triangles });
+  const ring = sampleCurve(profile).map((p) => [p[0], p[1]] as V2);
+  const dir = unit3(sub3(to, from));
+  for (const [end, s] of [[0, 0], [1, 1]] as const) {
+    if (!caps[end]) continue;
+    const cap = tessellatePlanarRegion([ring], (p) => sweep.frame(p, s), end ? dir : [-dir[0], -dir[1], -dir[2]], state.limits.maxFaces);
+    out.push({ positions: cap.positions, normals: cap.normals, texcoords: cap.uvs, faces: cap.triangles });
+  }
+  for (const mesh of out) { budget.vertices += mesh.positions.length; budget.faces += mesh.faces.length; }
+  if (budget.vertices > state.limits.maxVertices || budget.faces > state.limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
+  return out;
+}
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const unit3 = (a: V3): V3 => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+
+/** A curve object as a line strip. */
+function curveLines(curve: Curve): RhinoMeshData {
+  const points = sampleCurve(curve, false, curve.domain, 32);
+  return { positions: points as unknown as RhinoMeshData["positions"], faces: [], topology: "lines", segments: points.slice(1).map((_, i) => [i, i + 1] as const) };
+}
+
+/** ON_Hatch: plane, pattern data, then 2D loop curves; drawn as its filled region (solid fill). */
+function tessellateHatch(state: ArchiveState, data: Cursor): RhinoMeshData {
+  const [major, minor] = data.version();
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM hatch version.");
+  const p = plane(data);
+  data.skip(16); data.i32();
+  const count = data.i32();
+  if (count < 1 || count > 4096) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM hatch loop count.");
+  const loops: V2[][] = [];
+  for (let i = 0; i < count; i++) {
+    const [loopMajor] = data.version();
+    if (loopMajor !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM hatch loop version.");
+    data.i32();
+    loops.push(sampleCurve(readCurve(state, data)).map((q) => [q[0], q[1]] as V2));
+  }
+  if (minor >= 2) data.skip(24);
+  const face = tessellatePlanarRegion(loops, (q) => [p.origin[0] + p.x[0] * q[0] + p.y[0] * q[1], p.origin[1] + p.x[1] * q[0] + p.y[1] * q[1], p.origin[2] + p.x[2] * q[0] + p.y[2] * q[1]], p.z, state.limits.maxFaces);
+  return { positions: face.positions, normals: face.normals, faces: face.triangles };
+}
+
+/**
+ * ON_SubD (Rhino 7+ archives): the level-0 control net (vertices, edges, faces with oriented edge
+ * references), refined by two Catmull–Clark levels to approximate the limit surface.
+ */
+function tessellateSubD(state: ArchiveState, data: Cursor): RhinoMeshData | undefined {
+  if (data.u8() !== 1) return undefined;
+  const { content, major } = versionedChunk(state, data);
+  if (major !== 1 || state.archiveVersion < 70) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM SubD version.");
+  const levelCount = content.u32();
+  content.skip(12 + 48);
+  if (levelCount < 1) return undefined;
+  const level = versionedChunk(state, content).content;
+  level.i16(); level.skip(3 + 48);
+  const partition = [level.u32(), level.u32(), level.u32(), level.u32()];
+  const finishAdditions = (c: Cursor) => {
+    for (let sz = c.u8(); sz !== 255; sz = c.u8()) { if (sz === 254) skipChunk(state, c); else c.skip(sz); }
+  };
+  const base = (c: Cursor) => {
+    c.u32(); c.u32(); c.i16();
+    const additions: [number, number][] = [[24, 24], [4, 4], [5, 5]];
+    for (const [valid] of additions) {
+      const sz = c.u8();
+      if (sz === 255) return;
+      if (sz !== 0 && sz !== valid) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM SubD component.");
+      if (sz) c.skip(valid);
+    }
+    finishAdditions(c);
+  };
+  const ptrList = (c: Cursor) => { const n = c.i16() & 0xffff; return Array.from({ length: n }, () => { const id = c.u32(); const flags = c.u8(); return { id, dir: flags & 1 }; }); };
+  const positions = new Map<number, V3>();
+  const edges = new Map<number, [number, number]>();
+  const faces: number[][] = [];
+  if (partition[3]! - partition[0]! > state.limits.maxVertices) fail("RHINO_GEOMETRY_LIMIT", "3DM SubD exceeds limits.");
+  for (let id = partition[0]!; id < partition[1]!; id++) {
+    base(level); level.u8(); const p = point3(level);
+    const ec = level.i16(), fc = level.i16();
+    void ec;
+    if (level.u8()) { const n = level.u32(); if (n > fc) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM SubD limit points."); level.skip(n * (96 + 5)); }
+    ptrList(level); ptrList(level);
+    finishAdditions(level);
+    positions.set(id, p);
+  }
+  for (let id = partition[1]!; id < partition[2]!; id++) {
+    base(level); level.u8(); level.i16(); level.skip(24);
+    const v = ptrList(level); ptrList(level);
+    if (state.archiveVersion >= 80) { const sz = level.u8(); if (sz !== 255) { if (sz !== 8) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM SubD edge."); level.skip(8); finishAdditions(level); } }
+    else finishAdditions(level);
+    edges.set(id, [v[0]!.id, v[1]!.id]);
+  }
+  for (let id = partition[2]!; id < partition[3]!; id++) {
+    base(level); level.u32(); level.u32();
+    const edgeRefs = ptrList(level);
+    // Remaining face additions (texture packing, material channel, colour, pack id, texture points).
+    const valid = [34, 4, 4, 4];
+    let ended = false;
+    for (const size of valid) { const sz = level.u8(); if (sz === 255) { ended = true; break; } if (sz && sz !== size) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM SubD face."); level.skip(sz); }
+    if (!ended) {
+      const sz = level.u8();
+      if (sz !== 255) {
+        if (sz !== 0) {
+          if (sz !== 4) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM SubD face texture points.");
+          const chunks = level.u32();
+          for (let i = 0; i < chunks; i++) { level.u8(); level.skip(240); }
+          if (edgeRefs.length % 10) { level.u8(); level.skip((edgeRefs.length % 10) * 24); }
+        }
+        finishAdditions(level);
+      }
+    }
+    faces.push(edgeRefs.map((ref) => { const e = edges.get(ref.id); if (!e) fail("RHINO_BAD_GEOMETRY", "3DM SubD face references a missing edge."); return ref.dir ? e[1] : e[0]; }));
+  }
+  const ids = [...positions.keys()], index = new Map(ids.map((id, i) => [id, i]));
+  const net = catmullClark(ids.map((id) => positions.get(id)!), faces.map((f) => f.map((v) => index.get(v)!)), 2);
+  if (net.points.length > state.limits.maxVertices) fail("RHINO_GEOMETRY_LIMIT", "Subdivided 3DM SubD exceeds limits.");
+  return { positions: net.points, faces: net.faces as unknown as RhinoMeshData["faces"] };
+}
+
 interface Attributes {
   id: string;
   name?: string;
@@ -658,13 +980,42 @@ export function createNative3dmDecoder(): RhinoDecoder {
               if (object.classId === CLASS_MESH) {
                 entries.set(attributes.id, { kind: "mesh", attributes, meshes: [await readMesh(state, object.data, budget)] });
               } else if (object.classId === CLASS_BREP) {
+                // Cached render meshes when present; otherwise the trimmed NURBS faces are tessellated.
+                const start = object.data.offset;
                 const meshes = await readBrepRenderMeshes(state, object.data, budget);
-                if (!meshes?.length) { report("Brep without cached render meshes"); return; }
-                entries.set(attributes.id, { kind: "mesh", attributes, meshes });
+                const drawn = meshes?.length ? meshes : tessellateBrep(state, new Cursor(object.data.bytes, start, object.data.end), budget);
+                if (!drawn.length) { report("Brep with no faces"); return; }
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: drawn });
               } else if (object.classId === CLASS_EXTRUSION) {
+                const start = object.data.offset;
                 const meshes = await readExtrusionMeshes(state, object.data, budget);
-                if (!meshes?.length) { report("extrusion without cached render meshes"); return; }
-                entries.set(attributes.id, { kind: "mesh", attributes, meshes });
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: meshes?.length ? meshes : tessellateExtrusion(state, new Cursor(object.data.bytes, start, object.data.end), budget) });
+              } else if (CLASS_GEOMETRY[object.classId]?.endsWith("-curve")) {
+                const lines = curveLines(curveFromClass(state, object.classId, object.data));
+                budget.vertices += lines.positions.length;
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: [lines] });
+              } else if (CLASS_GEOMETRY[object.classId]?.endsWith("-surface")) {
+                // An untrimmed standalone surface: its whole domain.
+                const t = tessellateFace(surfaceFromClass(state, object.classId, object.data), [], false, Math.max(1, limits.maxFaces - budget.faces));
+                budget.vertices += t.positions.length; budget.faces += t.triangles.length;
+                if (budget.vertices > limits.maxVertices || budget.faces > limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: [{ positions: t.positions, normals: t.normals, texcoords: t.uvs, faces: t.triangles }] });
+              } else if (object.classId === CLASS_HATCH) {
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: [tessellateHatch(state, object.data)] });
+              } else if (object.classId === CLASS_SUBD) {
+                const mesh = tessellateSubD(state, object.data);
+                if (!mesh) { report("empty SubD"); return; }
+                budget.vertices += mesh.positions.length; budget.faces += mesh.faces.length;
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: [mesh] });
+              } else if (object.classId === CLASS_POINT || object.classId === CLASS_POINT_CLOUD) {
+                const [major] = object.data.version();
+                if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM point version.");
+                const points: V3[] = [];
+                if (object.classId === CLASS_POINT) points.push(point3(object.data));
+                else { const flat = doubles(state, object.data, 3); for (let i = 0; i < flat.length; i += 3) points.push([flat[i]!, flat[i + 1]!, flat[i + 2]!]); }
+                budget.vertices += points.length;
+                if (budget.vertices > limits.maxVertices) fail("RHINO_GEOMETRY_LIMIT", "Decoded 3DM geometry exceeds limits.");
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes: [{ positions: points as unknown as RhinoMeshData["positions"], faces: [], topology: "points" }] });
               } else if (object.classId === CLASS_INSTANCE_REF) {
                 const [major] = object.data.version();
                 if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM instance reference version.");

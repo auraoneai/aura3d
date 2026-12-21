@@ -3,6 +3,8 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { createNative3dmDecoder, crc32 } from "../../packages/assets/src/loaders/Rhino3dmNative";
+import { catmullClark, planeSurface, tessellateFace, type V2 } from "../../packages/assets/src/loaders/Rhino3dmGeometry";
+import type { RhinoMeshData } from "../../packages/assets/src/loaders/RhinoLoader";
 import { DEFAULT_RHINO_IMPORT_LIMITS, inspectRhinoArchive, parseRhinoArchive, RhinoLoader } from "../../packages/assets/src/loaders/RhinoLoader";
 import { createBuiltinFormatRegistry } from "../../packages/assets/src/BuiltinFormatRegistry";
 
@@ -19,7 +21,9 @@ describe("built-in 3DM reader on rhino3dm-written archives", () => {
     expect(document.materials?.map((m) => m.name)).toEqual(["Orange", "Blue"]);
     expect(document.materials![0]!.diffuse![0]).toBeCloseTo(1); // sRGB 255,128,0 -> linear
     expect(document.materials![0]!.diffuse![1]).toBeCloseTo(0.2158, 3);
-    expect(document.unsupportedObjects).toEqual([{ type: "curve", count: 1 }]);
+    expect(document.unsupportedObjects).toEqual([]);
+    // The Rail line curve draws as a line primitive.
+    expect(document.objects.find((o) => o.name === "Rail")!.mesh).toMatchObject({ topology: "lines", positions: [[0, -900, 0], [1000, -900, 0]], segments: [[0, 1]] });
     const byName = new Map(document.objects.map((o) => [o.name, o]));
     const grid = byName.get("ColorGrid")!;
     expect(grid.mesh!.positions).toHaveLength(64);
@@ -48,7 +52,7 @@ describe("built-in 3DM reader on rhino3dm-written archives", () => {
     const asset = await loader.load({ url, type: "3dm" }, new LoadContext());
     expect(asset.rhino).toMatchObject({ archiveVersion: 80, metersPerUnit: 0.001 });
     expect(asset.meshes.length).toBeGreaterThanOrEqual(8);
-    expect(asset.loaderDiagnostics.unsupportedFeatures.join(" ")).toMatch(/Unsupported 3DM curve: 1 object/);
+    expect(asset.loaderDiagnostics.unsupportedFeatures.join(" ")).not.toMatch(/Unsupported 3DM/);
     const grid = asset.meshes.find((m) => m.colors.length > 0)!;
     expect(grid.colors[7]).toEqual([1, 0, expect.closeTo(64 / 255, 6), 1]);
     loader.dispose(asset);
@@ -211,5 +215,118 @@ describe("built-in 3DM reader on independently written archives", () => {
     const at = Buffer.from(badClass).indexOf(Buffer.from([0xfb, 0xff, 0x02, 0x00])) + 12;
     badClass[at] ^= 0x01;
     await expect(decode(badClass)).rejects.toMatchObject({ code: "RHINO_BAD_CRC" });
+  });
+});
+
+// ------------------------------------------------------------------ NURBS / analytic tessellation
+const meshArea = (mesh: RhinoMeshData) => {
+  let total = 0;
+  for (const f of mesh.faces) for (const [a, b, c] of f.length === 4 ? [[f[0], f[1], f[2]], [f[0], f[2], f[3]]] : [f]) {
+    const A = mesh.positions[a!]!, B = mesh.positions[b!]!, C = mesh.positions[c!]!;
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    total += Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2;
+  }
+  return total;
+};
+const bounds = (meshes: RhinoMeshData[]) => {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const m of meshes) for (const p of m.positions) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k]!, p[k]!); max[k] = Math.max(max[k]!, p[k]!); }
+  return { min, max };
+};
+
+describe("built-in 3DM reader tessellates geometry saved without render meshes", () => {
+  // nurbs-v8.3dm: rhino3dm Breps / curves / extrusion written with saveRenderMeshes = false.
+  const named = async () => {
+    const { document } = await decode(fixture("nurbs-v8.3dm"));
+    const group = (name: string) => {
+      const index = document.objects.findIndex((o) => o.name === name);
+      return document.objects.filter((o, i) => (i === index || o.parentIndex === index) && o.mesh).map((o) => o.mesh!);
+    };
+    return { document, group };
+  };
+
+  it("matches analytic area and bounds for a NURBS sphere, a capped cylinder and a trimmed plane", async () => {
+    const { document, group } = await named();
+    expect(document.unsupportedObjects).toEqual([]);
+    const sphere = group("Sphere");
+    expect(meshArea(sphere[0]!) / (4 * Math.PI)).toBeCloseTo(1, 2); // within 0.5 %
+    const sb = bounds(sphere);
+    for (let k = 0; k < 3; k++) { expect(sb.min[k]).toBeCloseTo([-1, -1, 0][k]!, 2); expect(sb.max[k]).toBeCloseTo([1, 1, 2][k]!, 2); }
+    // Every sphere vertex lies on the surface (rational NURBS evaluation, not the control net).
+    for (const p of sphere[0]!.positions) expect(Math.hypot(p[0], p[1], p[2] - 1)).toBeCloseTo(1, 6);
+    const cylinder = group("Cylinder");
+    expect(cylinder).toHaveLength(3); // side and two caps
+    const expected = 2 * Math.PI * 0.5 * 2 + 2 * Math.PI * 0.25;
+    expect(cylinder.reduce((sum, m) => sum + meshArea(m), 0) / expected).toBeCloseTo(1, 2);
+    expect(bounds(cylinder).max[2]).toBeCloseTo(2, 6);
+    const square = group("TrimmedSquare");
+    expect(square.reduce((sum, m) => sum + meshArea(m), 0)).toBeCloseTo(4, 6);
+    expect(bounds(square)).toEqual({ min: [-4, -1, 0], max: [-2, 1, 0] });
+  });
+
+  it("sweeps an extrusion with caps and draws line and arc curves as line primitives", async () => {
+    const { group } = await named();
+    const rod = group("ExtrudedRod");
+    expect(rod.reduce((sum, m) => sum + meshArea(m), 0) / (2 * Math.PI * 0.4 * 1 + 2 * Math.PI * 0.16)).toBeCloseTo(1, 2);
+    expect(bounds(rod).max[2]).toBeCloseTo(1, 6);
+    const arc = group("RailArc")[0]!;
+    expect(arc.topology).toBe("lines");
+    for (const p of arc.positions) expect(Math.hypot(p[0], p[1] - 3)).toBeCloseTo(1, 9);
+    expect(arc.positions[0]).toEqual([1, 3, 0]);
+    expect(arc.positions.at(-1)![0]).toBeCloseTo(-1, 9);
+    expect(group("RailLine")[0]).toMatchObject({ topology: "lines", positions: [[-4, 3, 0], [4, 3, 0]] });
+  });
+
+  it("cuts an inner trim loop out of a face: square minus a circular hole", () => {
+    const surface = planeSurface({ origin: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, [[0, 2], [0, 2]], [[0, 2], [0, 2]]);
+    const outer: V2[] = [[0, 0], [2, 0], [2, 2], [0, 2]];
+    const hole: V2[] = Array.from({ length: 256 }, (_, i) => [1 + 0.5 * Math.cos(-i / 256 * 2 * Math.PI), 1 + 0.5 * Math.sin(-i / 256 * 2 * Math.PI)]);
+    const face = tessellateFace(surface, [outer, hole], false, 1e6);
+    const area = meshArea({ positions: face.positions, faces: face.triangles } as RhinoMeshData);
+    // Analytic 4 - pi / 4 (the 256-gon hole is 0.01 % smaller than the circle).
+    expect(area).toBeCloseTo(4 - Math.PI * 0.25, 3);
+    for (const p of face.positions) expect(Math.hypot(p[0] - 1, p[1] - 1)).toBeGreaterThan(0.4999);
+  });
+
+  it("subdivides a SubD control net with two Catmull-Clark levels", () => {
+    const cube = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] as [number, number, number][];
+    const faces = [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+    const net = catmullClark(cube, faces, 2);
+    expect(net.faces).toHaveLength(96);
+    expect(net.points).toHaveLength(98);
+    // Level-1 vertex rule moves the cube corners to (Q + 2R + (n - 3)P) / n = 5/9 on each axis; level 2 shrinks further.
+    const once = catmullClark(cube, faces, 1);
+    expect(once.points[6]).toEqual([5 / 9, 5 / 9, 5 / 9].map((v) => expect.closeTo(v, 12)));
+    for (const p of net.points) expect(Math.max(...p.map(Math.abs))).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("built-in 3DM reader draws hatches and points from an independently written archive", () => {
+  const polylineObject = (points: number[][]) => object("4ed7d4e6-e947-11d3-bfe5-0010830122f0", Buffer.concat([byte(0x10), i32(points.length), f64(...points.flat()), i32(points.length), f64(...points.map((_, i) => i)), i32(2)]));
+  const hatchLoop = (type: number, points: number[][]) => Buffer.concat([byte(0x10), i32(type), polylineObject(points)]);
+  const ring = (cx: number, cy: number, r: number, n: number, sign: number) => Array.from({ length: n + 1 }, (_, i) => [cx + r * Math.cos(sign * i / n * 2 * Math.PI), cy + r * Math.sin(sign * i / n * 2 * Math.PI), 0]);
+  const hatch = Buffer.concat([
+    byte(0x12), f64(0, 0, 5, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, -5), f64(1, 0), i32(-1), i32(2),
+    hatchLoop(0, [[0, 0, 0], [4, 0, 0], [4, 2, 0], [0, 2, 0], [0, 0, 0]]), hatchLoop(1, ring(2, 1, 0.5, 128, -1)),
+    f64(0, 0, 0)
+  ]);
+  const archive = () => new Uint8Array(Buffer.concat([
+    Buffer.from("3D Geometry File Format       80", "ascii"),
+    table(0x10000014, [short(0xa0000026, 2420412516)]),
+    table(0x10000015, [long(0x20008031, Buffer.concat([i32(102), i32(4), f64(0.001, 0.01, 0), i32(0), i32(3), f64(1), wstr("")]))]),
+    table(0x10000013, [
+      record("0559733b-5332-49d1-a936-0532ac76ade5", hatch, attributes(1, "Hatch")),
+      record("c3101a1d-f157-11d3-bfe7-0010830122f0", Buffer.concat([byte(0x10), f64(7, 8, 9)]), attributes(2, "Marker"))
+    ]),
+    long(0x00007fff, Buffer.alloc(0))
+  ]));
+
+  it("fills the hatch region minus its inner loop on the hatch plane and draws a point", async () => {
+    const { document } = await decode(archive());
+    const hatchMesh = document.objects.find((o) => o.name === "Hatch")!.mesh!;
+    expect(meshArea(hatchMesh)).toBeCloseTo(8 - Math.PI * 0.25, 2);
+    expect(hatchMesh.positions.every((p) => p[2] === 5)).toBe(true);
+    expect(hatchMesh.normals![0]).toEqual([0, 0, 1]);
+    expect(document.objects.find((o) => o.name === "Marker")!.mesh).toMatchObject({ topology: "points", positions: [[7, 8, 9]] });
   });
 });

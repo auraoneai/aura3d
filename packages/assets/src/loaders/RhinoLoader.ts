@@ -64,6 +64,13 @@ export interface RhinoMeshData {
   readonly texcoords?: readonly Vec2[];
   /** RGB or RGBA colors normalized to [0, 1]. */
   readonly colors?: readonly (readonly [number, number, number] | Vec4)[];
+  /**
+   * Primitive kind: `triangles` (default) draws `faces`; `lines` draws `segments` as line primitives
+   * (curves); `points` draws every position as a point primitive. `faces` is empty for lines and points.
+   */
+  readonly topology?: "triangles" | "lines" | "points";
+  /** Vertex index pairs for `topology: "lines"`. */
+  readonly segments?: readonly (readonly [number, number])[];
 }
 
 export interface RhinoMaterialData {
@@ -511,7 +518,8 @@ function materialToGltf(material: RhinoMaterialData, index: number, diagnostics:
 }
 
 function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectIndex: number, buffers: BinaryBuilder, accessors: Record<string, unknown>[]): Record<string, unknown> {
-  if (mesh.positions.length < 3 || mesh.faces.length < 1) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} mesh is empty.`);
+  const topology = mesh.topology ?? "triangles";
+  if (topology === "triangles" ? mesh.positions.length < 3 || mesh.faces.length < 1 : mesh.positions.length < (topology === "lines" ? 2 : 1)) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} mesh is empty.`);
   const attributes: Record<string, number> = {};
   const addAttribute = (name: string, rows: readonly (readonly number[])[], size: number): void => {
     if (!Array.isArray(rows) || rows.length !== mesh.positions.length) throw new RhinoImportError("RHINO_BAD_ATTRIBUTE", `3DM object ${objectIndex} ${name} count must match positions.`);
@@ -546,7 +554,14 @@ function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectInd
     addAttribute("COLOR_0", colors, 4);
   }
   const triangles: number[] = [];
-  for (const face of mesh.faces) {
+  if (topology === "lines") {
+    for (const segment of mesh.segments ?? []) {
+      if (!Array.isArray(segment) || segment.length !== 2 || segment.some((n) => !Number.isSafeInteger(n) || n < 0 || n >= mesh.positions.length)) throw new RhinoImportError("RHINO_BAD_FACE", `3DM object ${objectIndex} line has invalid vertex indices.`);
+      triangles.push(segment[0]!, segment[1]!);
+    }
+    if (!triangles.length) throw new RhinoImportError("RHINO_BAD_MESH", `3DM object ${objectIndex} curve has no segments.`);
+  } else if (topology === "points") for (let i = 0; i < mesh.positions.length; i++) triangles.push(i);
+  for (const face of topology === "triangles" ? mesh.faces : []) {
     if (!Array.isArray(face) || (face.length !== 3 && face.length !== 4) || face.some((n) => !Number.isSafeInteger(n) || n < 0 || n >= mesh.positions.length)) {
       throw new RhinoImportError("RHINO_BAD_FACE", `3DM object ${objectIndex} face has invalid vertex indices.`);
     }
@@ -557,7 +572,7 @@ function meshToGltf(mesh: RhinoMeshData, material: number | undefined, objectInd
   const indexView = buffers.append(new Uint32Array(triangles));
   const indexAccessor = accessors.length;
   accessors.push({ bufferView: indexView, componentType: 5125, count: triangles.length, type: "SCALAR" });
-  return { primitives: [{ attributes, indices: indexAccessor, ...(material !== undefined ? { material } : {}) }] };
+  return { primitives: [{ attributes, indices: indexAccessor, mode: topology === "lines" ? 1 : topology === "points" ? 0 : 4, ...(material !== undefined ? { material } : {}) }] };
 }
 
 function validateVector(value: readonly number[], count: number, label: string, normalized = false): void {

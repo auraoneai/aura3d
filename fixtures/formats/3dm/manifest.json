@@ -1,22 +1,26 @@
 {
   "extrusion-v8.3dm": {
-    "sha256": "fff2f7ca30b635617e6e2e2288b4650a71008a709601238577b4e94c7a4519b5",
+    "sha256": "0f038f73ed3e7bfddf15ba8d35d72c498f5f62945c18aba3fca0c8dad331a1fc",
     "bytes": 8625
   },
+  "nurbs-v8.3dm": {
+    "sha256": "dc33899fea9033f27768ee56481c55395e4ee2ff624b537c030cb92bae8ff01f",
+    "bytes": 19796
+  },
   "scene-v5.3dm": {
-    "sha256": "5deaf86fcb5eebeffced8e96134364159046738ed8654e4c4e11139fa837ea9c",
+    "sha256": "0d795d4b040dad2dd0080b78c8fa3a9e4582d96e4df12d9934b9dd0e71c44b8c",
     "bytes": 31536
   },
   "scene-v6.3dm": {
-    "sha256": "645da3cd419432849cf6f8af892dd2bcbdf1c182aaf5ab210246d276f9aee3a4",
+    "sha256": "c473269105303b8f7de86bb94fab7c439de7b03d32f160d039f94ced366c30df",
     "bytes": 28027
   },
   "scene-v7.3dm": {
-    "sha256": "b0a00608d6131375c53c46e891696dff5247116ae87cb8e4af3a5a0e23988d93",
+    "sha256": "ff34921ada6f60a3ddb81720c886939a257e781028d24def8e0006027d758047",
     "bytes": 28028
   },
   "scene-v8.3dm": {
-    "sha256": "921f11f481e53ff529a4beeaaf37c24a7b6cf2744075f55eed4ea22265901939",
+    "sha256": "da60b09bb68cbec870a2da7bff62925d3314507359b4d290a6a8e619e5893acc",
     "bytes": 28028
   }
 }

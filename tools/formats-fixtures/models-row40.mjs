@@ -216,4 +216,21 @@ async function write3dm(rh, out) {
   doc.objects().add(box, attributes);
   const opts = new rh.File3dmWriteOptions(); opts.version = 8; opts.saveRenderMeshes = true;
   writeFileSync(`${out}extrusion-v8.3dm`, Buffer.from(doc.toByteArrayOptions(opts)));
+  // Analytic geometry saved WITHOUT render meshes, so the reader must tessellate it: a unit sphere at z 1,
+  // a capped r 0.5 x 2 m cylinder at x 3, a 2 x 2 m trimmed planar square at x -3, a line and a half-circle
+  // arc (drawn as lines) and a capped r 0.4 x 1 m cylinder extrusion at y -3.
+  const nurbs = new rh.File3dm();
+  nurbs.settings().modelUnitSystem = rh.UnitSystem.Meters;
+  const add = (geometry, name) => { const a = new rh.ObjectAttributes(); a.name = name; nurbs.objects().add(geometry, a); };
+  add(rh.Brep.createFromSphere(new rh.Sphere([0, 0, 1], 1)), "Sphere");
+  const circle = new rh.Circle(0.5); circle.center = [3, 0, 0];
+  add(rh.Brep.createFromCylinder(new rh.Cylinder(circle, 2), true, true), "Cylinder");
+  const square = new rh.Polyline(5);
+  for (const p of [[-4, -1, 0], [-2, -1, 0], [-2, 1, 0], [-4, 1, 0], [-4, -1, 0]]) square.add(...p);
+  add(rh.Brep.createTrimmedPlane(rh.Plane.worldXY(), square.toPolylineCurve()), "TrimmedSquare");
+  add(new rh.LineCurve([-4, 3, 0], [4, 3, 0]), "RailLine");
+  add(rh.ArcCurve.createFromArc(new rh.Arc([0, 3, 0], 1, Math.PI)), "RailArc");
+  add(rh.Extrusion.createCylinderExtrusion(new rh.Cylinder(new rh.Circle([0, -3, 0], 0.4), 1), true, true), "ExtrudedRod");
+  const nurbsOpts = new rh.File3dmWriteOptions(); nurbsOpts.version = 8; nurbsOpts.saveRenderMeshes = false;
+  writeFileSync(`${out}nurbs-v8.3dm`, Buffer.from(nurbs.toByteArrayOptions(nurbsOpts)));
 }
