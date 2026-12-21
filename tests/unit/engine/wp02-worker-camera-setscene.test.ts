@@ -48,6 +48,7 @@ class TransferableDomCanvas {
   clientHeight = 400;
   style: Record<string, string> = {};
   parentElement: unknown = null;
+  dataset: Record<string, string> = {};
   rectCalls = 0;
   listeners = new Map<string, Set<(event: any) => void>>();
   transferControlToOffscreen(): OffscreenCanvas {
