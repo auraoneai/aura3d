@@ -362,3 +362,39 @@ describe("storyboard set compatibility", () => {
     }
   });
 });
+
+describe("storyboard content quality", () => {
+  it("keeps numbers and their units on one caption row", () => {
+    const rows = wrapCaption("North America, with a typical house costing $1.2 million today.", 44);
+    expect(rows.some((r) => r.includes("$1.2 million"))).toBe(true);
+    expect(rows.every((r) => !r.endsWith("$1.2"))).toBe(true);
+  });
+
+  it("only builds label leaders and monuments from places and figures", () => {
+    const p = pack("editorial-relief-map");
+    const r = buildStoryboard(applyStylePack(emptyDocument, p), FIXTURE, { pack: p, format: "long-form" });
+    for (const b of r.doc.explainer3d ?? []) {
+      if (b.params.kind === "label-leaders") {
+        expect(b.params.anchors.length).toBeGreaterThanOrEqual(2);
+        for (const a of b.params.anchors) expect(a.text).toMatch(/[0-9]|^[A-Z]/);
+      }
+      if (b.params.kind === "monument-type") expect(b.params.text).toMatch(/[0-9]/);
+    }
+  });
+});
+
+describe("storyboard text budget across 2D and 3D", () => {
+  it("never pairs label-leaders callouts with a mid-frame chart/map card", async () => {
+    const { LABEL_LEADER_COMPATIBLE_OVERLAYS } = await import("../scripts/storyboard");
+    for (const id of ["editorial-relief-map", "flat-vector-cosmos", "orbital-network", "data-skyline"]) {
+      const p = pack(id);
+      for (const format of ["short", "long-form"] as const) {
+        const r = buildStoryboard(applyStylePack(emptyDocument, p), FIXTURE, { pack: p, format });
+        for (const b of (r.doc.explainer3d ?? []).filter((x) => x.kind === "label-leaders")) {
+          const cards = (r.doc.editorial?.overlays ?? []).filter((o) => o.startSec < b.endSec && o.endSec > b.startSec);
+          for (const c of cards) expect(LABEL_LEADER_COMPATIBLE_OVERLAYS.has(c.kind)).toBe(true);
+        }
+      }
+    }
+  });
+});

@@ -31,8 +31,14 @@ import {
 const LEADER_REACH = 0.95;
 const LEADER_LIFT = 0.42;
 const LABEL_SIZE = EXPLAINER_LABEL_SIZE;
-/** Highest NDC y a label may sit at before it flips below its anchor (16:9 safe top ≈ y 72 px + glyph height). */
-const SAFE_TOP_NDC = 0.78;
+/**
+ * Highest NDC y a label's top edge may reach before it flips below its anchor. The top 40% of the
+ * frame is the editorial card band (headline/highlighter/counter cards sit at y 12–38%), so 3D
+ * callouts stay under it; real 9:16 renders collided there.
+ */
+const CARD_BAND_NDC = 0.2;
+/** Label half-height in NDC y (≈ 32 px box on a 1080/1920 px frame height). */
+const LABEL_HALF_H_NDC = 0.035;
 /** Widest NDC |x| a label box edge may reach (safe zone x 96/1920 ≈ 72/1080 ≈ 0.9 NDC, with margin). */
 const SAFE_SIDE_NDC = 0.86;
 
@@ -125,9 +131,9 @@ export function planLabelLeaders(beat: Explainer3DBeat, p: Explainer3DParamsOf<"
                   labelPos = v3add(lateral, [0, LEADER_LIFT, 0]);
                 }
               }
-              // Keep the label inside the frame's top safe band: drop it below the anchor instead.
+              // Keep the label under the editorial card band: drop it below the anchor instead.
               const ndcTop = projectToNdc(ctx.camera, aspect, labelPos);
-              if (ndcTop && ndcTop[1] > SAFE_TOP_NDC) labelPos = v3add(lateral, [0, -LEADER_LIFT, 0]);
+              if (ndcTop && ndcTop[1] + LABEL_HALF_H_NDC > CARD_BAND_NDC) labelPos = v3add(lateral, [0, -LEADER_LIFT, 0]);
             }
             const dir = v3sub(labelPos, part.wp);
             const len = v3length(dir) * k;

@@ -293,15 +293,19 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
       return { kind, unitSize: [0.4, 0.4, 0.4], count, layout: count <= 40 ? "tower" : "grid" };
     }
     case "monument-type": {
+      // A monument needs a figure worth carving; sentence fragments read as noise.
       const n = values[0];
-      const word = toMonumentText(n ? formatNumber(n) : headlineFor(text, 2));
+      if (!n) return undefined;
+      const word = toMonumentText(formatNumber(n));
       if (!word || word.length > 18) return undefined;
       return { kind, text: word, depth: 0.4, material: "concrete", riseSec: 0.8 };
     }
     case "label-leaders": {
-      const words = headlineFor(text, 6).split(/\s+/);
-      const labels = [words.slice(0, 2).join(" "), words.slice(2, 4).join(" "), words.slice(4, 6).join(" ")].filter(Boolean);
-      if (labels.length === 0) return undefined;
+      // Callouts must name something: places and figures from the line, never word fragments.
+      const labels = [...new Set([...places.map((p) => p.name), ...values.map((n) => formatNumber(n))])]
+        .filter((t) => t.trim().length > 0 && t.length <= 24)
+        .slice(0, 3);
+      if (labels.length < 2) return undefined;
       const offsets: Vec3[] = [[-0.9, 1.2, 0], [0.9, 0.8, 0], [0, 1.8, 0]];
       return { kind, anchors: labels.map((t, i) => ({ worldPos: lift(subject, offsets[i]!), text: t, side: "auto" as const })) };
     }
@@ -321,6 +325,16 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
  * relief and route on the tabletop, so a second free-standing `terrain-route` heightfield at the
  * same anchor cuts straight through the table (seen on real-GPU plates).
  */
+/**
+ * 2D cards that stay inside the top card band (≤ ~38% of frame height in both aspects), so they can
+ * share a beat with `label-leaders` callouts, which keep below that band. Larger cards (charts,
+ * maps, flows, diagrams) fill the middle of the frame and would collide with the callouts.
+ */
+export const LABEL_LEADER_COMPATIBLE_OVERLAYS: ReadonlySet<string> = new Set([
+  "title", "callout", "metric", "lower-third", "date-stamp", "chapter", "end-card",
+  "highlighter", "counter", "stamp", "strike", "quote"
+]);
+
 export const SET_INCOMPATIBLE_3D: Readonly<Partial<Record<string, readonly Explainer3DKind[]>>> = {
   // Only callouts sit on the tabletop; rigs with their own large geometry would intersect it.
   "history-diorama": ["terrain-route", "globe-arcs", "data-columns", "scale-stack", "chain-reaction", "cutaway", "exploded-view"]
@@ -632,7 +646,8 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const want3d = role === "hook" || role === "reveal" || Boolean(annIs3d) || (pack !== undefined && !prev3d && role !== "cta");
     if (want3d && role !== "cta") {
       const candidates = annIs3d ? [annIs3d] : hook ? hook.explainer3d : CONCEPT_TO_VISUAL[concept].explainer3d;
-      const picked = choose3D(candidates, text, subject, annIs3d ? undefined : pack, doc.set.enhancement641?.templateId);
+      const pickable = LABEL_LEADER_COMPATIBLE_OVERLAYS.has(overlayKind) ? candidates : candidates.filter((k) => k !== "label-leaders");
+      const picked = choose3D(pickable, text, subject, annIs3d ? undefined : pack, doc.set.enhancement641?.templateId);
       if (picked) {
         kind3d = picked.kind;
         beats3d.push({ id: `sb-3d-${String(i + 1).padStart(2, "0")}`, kind: picked.kind, startSec: start, endSec: end, anchor: subject, seed: 1000 + i, params: picked.params });

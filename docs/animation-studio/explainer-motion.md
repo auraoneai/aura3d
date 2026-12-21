@@ -101,7 +101,15 @@ Kinds: `globe-arcs` (arcs and pins on `world.planet`), `data-columns`
 points), `terrain-route` (route draped on a DEM). Beats mount in the Broadcast Stage Host and
 are a pure function of time, so seeking and shot-sharded `--parallel` renders stay
 deterministic. `chain-reaction` needs a physics backend; validation prints the install
-command when it is missing.
+command when it is missing. `scene validate` runs the same per-kind checks as the stage host, so
+a bad beat fails before a GPU render.
+
+Engine `labels.*` render as DOM overlays, which a canvas capture never contains, so the plate
+renderer paints each visible world label (pins, ticks, part labels, callouts) onto the captured
+frame at exactly the box readcheck measures. Labels keep below the top 40% of the frame (the
+editorial card band) and inside the side safe bands. `storyboard` only pairs `label-leaders`
+with compact cards (title, highlighter, counter, quote and similar), never with charts or maps,
+and never places free-standing 3D geometry on a `history-diorama` tabletop.
 
 ## Sound: Foley and procedural score
 
@@ -170,12 +178,30 @@ pnpm scene localize --lang es,pt-BR,ja [--voice-map @voices.json] [--dry-run]
 
 Translates dialogue, overlay and thumbnail text through Kiro Prism while keeping numbers,
 units, URLs and names verbatim, and writes `dist/scene/locales/<lang>.document.json`. For CJK
-languages it switches `editorial.typography` to CJK-capable fonts. The font stack, caption
-character limit and right-to-left alignment flag go into a `<lang>.locale.json` sidecar; the
-editorial layer does not apply RTL alignment automatically yet. It then prints the
+languages it switches `editorial.typography` to CJK-capable fonts, and writes the font stack,
+caption character limit and right-to-left flag to a `<lang>.locale.json` sidecar. The editorial
+layer reads the document's `locale`: it sets `lang` (correct Han glyphs for zh, ja and ko) and
+`dir` on the composition, every font stack falls back to CJK, Arabic and Hebrew system faces, and
+right-to-left locales mirror card anchors, normalized boxes and lower thirds. It then prints the
 per-locale `audio-sync`, `readcheck`, `render` and `compose` commands (timing differs per
 language). A string whose protected tokens are dropped, repeated or invented by the
 translator keeps its source text and is reported as a warning.
+
+## Real-GPU acceptance
+
+`scripts/explainer-acceptance.sh` runs two reference episodes end to end on a real GPU host
+(Apple Silicon Metal or Linux NVIDIA): `relief` (`editorial-relief-map`, 16:9 DocMaster16x9,
+long-form) and `cosmos` (`flat-vector-cosmos`, 9:16 ShortsVertical, Short). Each goes through
+new, style, storyboard, Prism narration, Foley, validate, final render, compose, exact readcheck,
+mix and the 9-gate QC, and exits 0 only when every gate passes.
+
+```sh
+PRISM_API_KEY=... bash packages/create-aura3d/templates/animation-studio/scripts/explainer-acceptance.sh [relief|cosmos|all]
+```
+
+Evidence lands in `dist/explainer-acceptance/<episode>/` (document, readcheck, QC report, final
+MP4, logs). `scene mix` without `--video` muxes onto the latest composed render, so `mix` then
+`qc` checks the finished broadcast file.
 
 ## Agent access (MCP)
 

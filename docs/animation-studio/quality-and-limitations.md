@@ -137,8 +137,9 @@ never change `passed`.
 
 Limits: `readcheck --preflight` estimates text width from per-font advance tables and is an
 authoring aid only; the exact mode needs a composed editorial bundle and a browser, so run it
-on the remote render host. Text baked into plate pixels (for example `text3D` monument type)
-is not measured as text; judge it with the look-dev loop.
+on the remote render host. 3D world labels are measured from the engine projection and burned
+into the plate at the same boxes. Text that is geometry (for example `text3D` monument type) is
+not measured as text; judge it with the look-dev loop.
 
 ## Running the gates
 

@@ -69,11 +69,30 @@ export function documentAspects(doc: EpisodeDocument): readonly ("16:9" | "9:16"
  * Greedy word wrap at `limit` characters. A single word longer than `limit` becomes its own
  * (over-long) row so the caller can flag it.
  */
+/** Units that must stay on the same caption row as the number before them ("$1.2 million"). */
+const CAPTION_UNIT_RE =
+  /^(million|billion|trillion|thousand|hundred|percent|per|%|km|m|cm|kg|g|mph|km\/h|miles?|metres?|meters?|feet|ft|years?|days?|hours?|minutes?|seconds?|light|light-years?|times|x)[.,;:!?)]*$/i;
+
+/** Split into words, gluing a number to the unit that follows it so wraps never separate them. */
+export function captionWords(line: string): string[] {
+  const raw = line.trim().split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (const word of raw) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && /[0-9]/.test(prev) && !/[.,;:!?]$/.test(prev) && CAPTION_UNIT_RE.test(word)) {
+      out[out.length - 1] = `${prev} ${word}`;
+    } else {
+      out.push(word);
+    }
+  }
+  return out;
+}
+
 export function wrapCaption(text: string, limit: number): string[] {
   const rows: string[] = [];
   for (const hard of text.split("\n")) {
     let row = "";
-    for (const word of hard.trim().split(/\s+/).filter(Boolean)) {
+    for (const word of captionWords(hard)) {
       if (row.length === 0) row = word;
       else if (row.length + 1 + word.length <= limit) row += ` ${word}`;
       else {
