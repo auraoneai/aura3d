@@ -269,11 +269,12 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
         </svg>
         {events.map((ev, i) => {
           const reach = tickAt(i);
-          const appear = Math.max(0, Math.min(1, (rule - reach) * 8));
+          // The last tick sits near the end of the rule, so its fade must finish within what is left.
+          const appear = Math.max(0, Math.min(1, (rule - reach) / Math.min(0.12, 1 - reach)));
           const x = vertical ? 52 : reach * w;
           const y = vertical ? reach * h : h * 0.5;
           const above = !vertical && i % 2 === 0;
-          const slotW = vertical ? w - 60 : Math.min(w / Math.max(1, Math.ceil(n / 2)), 360);
+          const slotW = vertical ? w - 60 : Math.min((w * 0.96) / Math.max(1, Math.ceil(n / 2)), n <= 3 ? 640 : 360);
           // End labels stay inside the card: aligned to its edge instead of centred on the tick.
           const slotX = Math.max(0, Math.min(w - slotW, x - slotW / 2));
           const align = vertical || slotX > x - slotW / 2 + 1 ? "left" : slotX < x - slotW / 2 - 1 ? "right" : "center";

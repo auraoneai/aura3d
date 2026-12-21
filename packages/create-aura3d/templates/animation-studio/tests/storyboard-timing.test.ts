@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { acceptHeadline, buildExplainer3DParams, buildStoryboard, varyFraming } from "../scripts/storyboard";
+import { acceptHeadline, buildExplainer3DParams, buildStoryboard, parseLlmAnnotations, varyFraming } from "../scripts/storyboard";
 import { applyBeatSheetToDocument, type EpisodeDocumentLike } from "../scripts/audio-prism";
 import { extractOverlayData, headlineFor } from "../src/director/concepts";
 import { foleyMapFor } from "../scripts/lib/foley-map";
@@ -165,5 +165,14 @@ describe("stacked blocks picture counts only", () => {
     expect(buildExplainer3DParams("scale-stack", "travels 2.5 million years to reach your eyes", [0, 0, 0])).toBeUndefined();
     expect(buildExplainer3DParams("scale-stack", "a house costs $1.2 million", [0, 0, 0])).toBeUndefined();
     expect(buildExplainer3DParams("scale-stack", "one tower holds 300 homes", [0, 0, 0])).toMatchObject({ kind: "scale-stack" });
+  });
+});
+
+describe("model card choices", () => {
+  const reply = (visual: string) => JSON.stringify({ beats: [{ text: "x", concept: "statement", visual, headline: "Old light" }] });
+  it("ignores structural cards and keeps explaining ones", () => {
+    expect(parseLlmAnnotations(reply("chapter"), ["x"])[0]!.visual).toBeUndefined();
+    expect(parseLlmAnnotations(reply("lower-third"), ["x"])[0]!.visual).toBeUndefined();
+    expect(parseLlmAnnotations(reply("highlighter"), ["x"])[0]).toMatchObject({ visual: "highlighter", headline: "Old light" });
   });
 });

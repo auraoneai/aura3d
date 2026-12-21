@@ -880,7 +880,9 @@ export interface PrismClientOptions {
   readonly recorder?: CostRecorder;
 }
 
-const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS, ...EXPLAINER_3D_KINDS];
+/** Structural cards (chapter slates, name straps) and cards that need a licensed image are not beat visuals. */
+const NOT_BEAT_VISUALS: ReadonlySet<string> = new Set(["title", "chapter", "lower-third", "date-stamp", "end-card", "metric", "polaroid", "halftone-panel"]);
+const VISUAL_IDS = [...STYLE_PACK_OVERLAY_KINDS.filter((k) => !NOT_BEAT_VISUALS.has(k)), ...EXPLAINER_3D_KINDS];
 
 export function storyboardLlmSchema(): Record<string, unknown> {
   return {
