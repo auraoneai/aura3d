@@ -62,6 +62,22 @@ describe("armed benchmark frame snapshots", () => {
     } finally { disarm(); unregister(); renderer.dispose(); geometry.dispose(); material.dispose(); }
   });
 
+  it("accepts the camera's own product when the projected item carries it rounded to float32", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 64, height: 64, qrFlags: flags });
+    const geometry = Geometry.triangle(), material = new UnlitMaterial();
+    // A perspective-like camera and a scaled, translated model whose double product does not round-trip through float32.
+    const viewProjection = [1.7843376398086548, -0.4569220542907715, -0.5131728649139404, -0.5121475458145142, 0, 1.979995608329773, -0.38487961888313293, -0.38411062955856323,
+      -1.1895583868026733, -0.6853830218315125, -0.7697592377662659, -0.7682212591171265, 0, 0, 7.625685691833496, 7.8102498054504395];
+    const source = { renderItems: [{ geometry, material, label: "ground", modelMatrix: [8, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8, 0, 0, -1, 0, 1] }] };
+    const disarm = renderer.armBenchmarkMaskFrame();
+    try {
+      renderer.render(source, { viewProjectionMatrix: viewProjection, layerMask: 1 });
+      const frame = renderer.benchmarkMaskFrame();
+      expect(frame && "unsupported" in frame ? frame.unsupported : undefined).toBeUndefined();
+      expect(frame && "items" in frame ? frame.items.map(item => item.label) : []).toEqual(["ground"]);
+    } finally { disarm(); renderer.dispose(); geometry.dispose(); material.dispose(); }
+  });
+
   it("rejects additional contributor passes and multiview instead of guessing their identities", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 64, height: 64, qrFlags: flags });
     const geometry = Geometry.triangle(), material = new UnlitMaterial();
