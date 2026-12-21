@@ -536,7 +536,7 @@ export function synthSfx(id: FoleySfxId, { seed, pan = 0, sampleRate = FOLEY_SAM
       // Decaying noise rendered forward, then time-reversed. No pitched partials: a tone that swells
       // and stops dead under narration reads as a cartoon effect.
       const forward = noiseBuffer(n, normal);
-      bandLimit(forward, 300, Math.min(5000, sr * 0.45), sr, 1);
+      bandLimit(forward, 180, Math.min(1500, sr * 0.45), sr, 1); // air, not hiss
       for (let i = 0; i < n; i += 1) {
         const t = i / sr;
         const decay = Math.exp(-t * 5.5);

@@ -186,3 +186,15 @@ describe("date stamps", () => {
     expect(kinds).not.toContain("date-stamp");
   });
 });
+
+describe("card variety", () => {
+  it("never shows three cards of one kind in a row, even if the model asks for it", () => {
+    const cosmos = readFileSync(join(__dirname, "fixtures", "explainer-cosmos.txt"), "utf8");
+    const n = buildStoryboard(emptyDocument, cosmos, { format: "short" }).beats.length;
+    for (const visual of ["highlighter", "callout", "stamp"]) {
+      const annotations = Array.from({ length: n }, () => ({ concept: "statement" as const, visual, headline: "Old light" }));
+      const kinds = buildStoryboard(emptyDocument, cosmos, { format: "short", annotations }).doc.editorial!.overlays.map((o) => o.kind);
+      for (let i = 2; i < kinds.length; i += 1) expect(new Set(kinds.slice(i - 2, i + 1)).size, kinds.join()).toBeGreaterThan(1);
+    }
+  });
+});

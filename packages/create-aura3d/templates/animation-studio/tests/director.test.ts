@@ -222,7 +222,10 @@ describe("storyboard", () => {
     const r = await runStoryboard({ scriptText: FIXTURE, doc: emptyDocument, format: "long-form", llm: true, foley: false, prism: { apiKey: "test", fetchImpl } });
     expect(r.llm.used).toBe(true);
     expect(r.beats.every((b) => b.classifiedBy === "llm")).toBe(true);
-    expect(r.beats.slice(0, -1).every((b) => b.overlayKind === "sketch-circle")).toBe(true);
+    // The model's pick is used, but never three times running.
+    const kinds = r.beats.map((b) => b.overlayKind);
+    expect(kinds.slice(0, 2)).toEqual(["sketch-circle", "sketch-circle"]);
+    expect(kinds.some((k, i) => i >= 2 && k === kinds[i - 1] && k === kinds[i - 2])).toBe(false);
   });
 
   it("rejects malformed LLM output", () => {

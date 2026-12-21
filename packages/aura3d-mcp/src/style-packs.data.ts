@@ -1248,7 +1248,7 @@ export const STYLE_PACKS: readonly Record<string, unknown>[] = [
         },
         "chapter": {
           "sfx": "swell_reverse",
-          "gain": 0.4
+          "gain": 0.2
         },
         "explainer3d:enter": {
           "sfx": "whoosh",

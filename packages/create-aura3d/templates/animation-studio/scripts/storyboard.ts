@@ -701,6 +701,14 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       overlayKind = "highlighter";
       data = undefined;
     }
+    // A stamp is a two or three word verdict; a sentence in one runs off a vertical frame.
+    const stampText = ann?.headline ?? headlineFor(text, 5);
+    if (overlayKind === "stamp" && (stampText.length > 20 || stampText.split(/\s+/).length > 3)) overlayKind = "highlighter";
+    // Never three of a kind in a row, whoever chose them.
+    if (recent.length === 2 && recent.every((k) => k === overlayKind)) {
+      overlayKind = overlayKind === "highlighter" ? "callout" : "highlighter";
+      data = undefined;
+    }
     data ??= extractOverlayData(overlayKind, text);
     // A map stays on the city the story is about: "the border with the United States" in a film
     // about Vancouver still shows Vancouver, not a continent with one country pin.
