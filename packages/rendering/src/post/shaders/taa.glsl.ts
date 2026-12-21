@@ -13,6 +13,8 @@
  * The separate spatial-upscale shader does not accumulate temporal history.
  */
 
+import { replaceTaaShaderBlock, replaceTaaShaderOnce, type TaaResolveVariant } from "./taaVariant.js";
+
 const HEADER = `#version 300 es
 precision highp float;
 `;
@@ -143,6 +145,63 @@ void main() {
   o_color = vec4(mix(current.rgb, historyRgb, clamp(feedback, 0.0, 1.0)), current.a);
 }
 `;
+
+/**
+ * Medium-tier S5 resolve (`pipeline.taa.variant === "medium"`): same inputs,
+ * uniforms and rejection rules as `TAA_RESOLVE_GLSL`, with a 5-tap plus
+ * neighbourhood (variance box intersected with the taps' min/max), a fixed
+ * `u_varianceGamma` (no motion-adaptive widening) and a 4-tap bilinear history
+ * fetch in place of the 16-tap Catmull-Rom. Previous-depth disocclusion keeps
+ * its 3x3 search so moving objects do not ghost.
+ */
+export const TAA_RESOLVE_MEDIUM_GLSL = [
+  (source: string) => replaceTaaShaderBlock(source, "vec4 cubicWeights(float f) {", "// Current raster reconstruction", `// Medium: 4-tap bilinear history, bounded explicitly like the full kernel.
+vec4 historyAt(vec2 uv) {
+  ivec2 size = textureSize(u_history, 0);
+  vec2 p = uv * vec2(size) - 0.5;
+  ivec2 base = ivec2(floor(p));
+  vec2 f = fract(p);
+  vec4 a = texelFetch(u_history, clamp(base, ivec2(0), size - 1), 0);
+  vec4 b = texelFetch(u_history, clamp(base + ivec2(1, 0), ivec2(0), size - 1), 0);
+  vec4 c = texelFetch(u_history, clamp(base + ivec2(0, 1), ivec2(0), size - 1), 0);
+  vec4 d = texelFetch(u_history, clamp(base + ivec2(1, 1), ivec2(0), size - 1), 0);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+`),
+  (source: string) => replaceTaaShaderBlock(source, "  vec3 mu = vec3(0.0), m2 = vec3(0.0);", "  mu /= wsum;", `  // Medium: 5-tap plus neighbourhood; the min/max box bounds the sparse variance estimate.
+  vec3 taps[5] = vec3[5](
+    texelFetch(u_current, currentPixel, 0).rgb,
+    texelFetch(u_current, clamp(currentPixel + ivec2(1, 0), ivec2(0), currentSize - 1), 0).rgb,
+    texelFetch(u_current, clamp(currentPixel - ivec2(1, 0), ivec2(0), currentSize - 1), 0).rgb,
+    texelFetch(u_current, clamp(currentPixel + ivec2(0, 1), ivec2(0), currentSize - 1), 0).rgb,
+    texelFetch(u_current, clamp(currentPixel - ivec2(0, 1), ivec2(0), currentSize - 1), 0).rgb);
+  vec3 mu = vec3(0.0), m2 = vec3(0.0);
+  vec3 boxMin = vec3(3.0e38), boxMax = vec3(-3.0e38);
+  float wsum = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec3 tap = taps[i];
+    float w = 1.0 / (1.0 + max(luma(tap), 0.0));
+    vec3 yc = rgbToYCoCg(tap);
+    mu += yc * w;
+    m2 += yc * yc * w;
+    wsum += w;
+    boxMin = min(boxMin, yc);
+    boxMax = max(boxMax, yc);
+  }
+`),
+  (source: string) => replaceTaaShaderOnce(source,
+    `  float gamma = mix(0.5, max(u_varianceGamma, 0.0), (1.0 - motionFactor) * (1.0 - motionFactor));
+  vec3 historyRgb = ycocgToRgb(clamp(rgbToYCoCg(history.rgb), mu - gamma * sigma, mu + gamma * sigma));`,
+    `  // Medium: fixed gamma (no motion-adaptive widening), clipped to the 5-tap min/max box.
+  float gamma = max(u_varianceGamma, 0.0);
+  vec3 historyRgb = ycocgToRgb(clamp(rgbToYCoCg(history.rgb), max(mu - gamma * sigma, boxMin), min(mu + gamma * sigma, boxMax)));`)
+].reduce((source, edit) => edit(source), TAA_RESOLVE_GLSL);
+
+/** The S5 resolve fragment for a tier variant; omitted or `"full"` returns `TAA_RESOLVE_GLSL` unchanged. */
+export function taaResolveGlsl(variant: TaaResolveVariant | undefined): string {
+  return variant === "medium" ? TAA_RESOLVE_MEDIUM_GLSL : TAA_RESOLVE_GLSL;
+}
 
 /** §8.6 TAAU: 9-tap Blackman-Harris reconstruct of the render-res resolved frame. */
 export const TAA_UPSCALE_GLSL = /* glsl */ `${HEADER}

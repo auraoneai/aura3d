@@ -2,7 +2,10 @@
   "lane": "post-chain/temporal (audit row 21)",
   "route": "examples/post-chain-verify/index.html",
   "module": "examples/post-chain-verify/cases/temporal.ts (export temporalCases)",
-  "backends": ["webgl2", "webgpu"],
+  "backends": [
+    "webgl2",
+    "webgpu"
+  ],
   "howToCapture": "Serve the repo root with the Vite dev server, open /examples/post-chain-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu --headless=new), wait for body[data-aura3d-ready=\"true\"] and read the published TemporalCaseReport. Each case steps the app at a fixed 1/60 s, captures its own frames with app.screenshot() and computes metrics in the page; report.pass is the verdict and report.failures names each failed criterion. Every case also fails when report.backend differs from the requested backend, when renderer warnings contain TEMPORAL_INPUTS_UNAVAILABLE, or when the named post stages are missing from report.stagesRan. Keep the 1280x720 canvas at pixelRatio 1 (the regions below are fractions of that frame).",
   "cases": [
     {
@@ -63,12 +66,15 @@
       "id": "taa-medium-cost",
       "url": "/examples/post-chain-verify/index.html?case=taa-medium-cost&backend={backend}",
       "tier": "medium",
-      "frames": "30 warmup frames, then 120 timed frames, run twice: authored MSAA 4x, then the Medium tier default (TAA)",
+      "frames": "Three runs of the same 400-object scene, each 30 warmup + 120 timed frames: Medium with authored MSAA 4x, High with tier TAA (full S5 kernel reference), Medium with tier TAA (medium S5 kernel). Then, in the Medium TAA app: one clean capture, 40 frames of a bright 0.5 m box crossing the dark sky band at 3 m/s, one capture.",
       "pass": [
-        "TAA run: report.antiAlias.mode is \"taa\"; MSAA run resolved \"msaa\".",
+        "Medium TAA run: report.antiAlias.mode is \"taa\" and report.stagesRan contains \"S5:taa-medium\" (5-tap moments, fixed gamma, bilinear history). MSAA run resolved \"msaa\". The High reference resolved \"taa\" and ran \"S5:taa-full\" (checked in-page; failure messages name it).",
         "taaMedianMs <= 16.7 (GPU time from diagnostics().renderer.frameTiming when available, else wall time per stepped frame).",
-        "taaOverMsaaRatio <= 1.25: Medium TAA costs at most 25% more than MSAA 4x on the same 400-object scene.",
-        "Decision input: Medium now defaults to TAA in the C-27 row. If this case fails on the reference GPU, revert QUALITY_TIERS.medium.postAntiAlias to \"none\" (MSAA) and record taaMedianMs, taaP95Ms, msaaMedianMs, msaaP95Ms."
+        "taaOverMsaaRatio <= 1.1: Medium TAA (medium kernel) costs at most 10% more than Medium MSAA 4x on the same scene.",
+        "Informational, not gated: mediumOverFullTaaRatio = taaMedianMs / fullTaaMedianMs (High also differs in DPR cap and tier post rows, so it is a kernel-cost hint, expected < 1).",
+        "Ghosting (medium kernel): trailLumaDelta <= 0.03 and trailFractionAboveDelta <= 0.02 (fraction of pixels differing by > 0.08 luma) in the strip 7-20% of the frame width behind the box (y 0.28-0.43) against the clean capture; silhouetteContrast >= 0.05 at the box's projected column (guards against a vacuous pass).",
+        "Visually: a crisp bright cube over the dark sky with no bright smear or double image behind it; crowd cube edges smooth.",
+        "Record taaMedianMs, taaP95Ms, msaaMedianMs, msaaP95Ms, fullTaaMedianMs, fullTaaP95Ms for both backends. If the cost criteria fail on the reference GPU, report the numbers; the decision input is whether Medium keeps TAA as its C-27 default."
       ],
       "frameBudgetMs": 16.7
     }

@@ -66,8 +66,8 @@ import {
   webgpuTaaResolveUniforms,
   WEBGPU_TAA_FRAGMENT,
   WEBGPU_TAA_OUTPUT_FRAGMENT,
-  WEBGPU_TAA_V2_RESOLVE_FRAGMENT,
   WEBGPU_TAA_V2_UPSCALE_FRAGMENT,
+  webgpuTaaV2ResolveFragment,
   type WebGPUTemporalInputs
 } from "./webgpu/WebGPUTemporal";
 import {
@@ -7609,6 +7609,7 @@ export class WebGPUDevice implements RenderDevice {
         }
         track(this.executeWebGPUTaa(current, inputs, { source, cameraMotion }));
         recordPostStage("S5:taa", diagnosticToken);
+        recordPostStage(inputs.variant === "medium" ? "S5:taa-medium" : "S5:taa-full", diagnosticToken);
         recordPostStage(`S5:${inputs.historyValid ? "history" : "seed"}:frames=${inputs.historyFrames ?? 0}`, diagnosticToken);
         if (!inputs.historyValid) recordPostStage(`S5:reset:${inputs.v2.resetReason ?? "camera-cut"}`, diagnosticToken);
       }
@@ -8561,7 +8562,11 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
-  /** Resolve GPU velocity/history into caller-owned historyOutput, returning scene-alpha color. */
+  /**
+   * Resolve GPU velocity/history into caller-owned historyOutput, returning scene-alpha color. On the v2 path
+   * `options.variant` picks the S5 kernel: `"medium"` (Low/Medium tiers) runs the 5-tap, fixed-gamma,
+   * bilinear-history resolve; omitted or `"full"` runs the full 3x3 / Catmull-Rom resolve.
+   */
   executeWebGPUTaa(source: RenderTarget, options: WebGPUTemporalInputs,
     guide?: { source: RenderTarget; cameraMotion: WebGPUMotionBlurRequest }): RenderTarget {
     this.assertAlive();
@@ -8605,9 +8610,11 @@ export class WebGPUDevice implements RenderDevice {
       const outFormat = src.colorTexture.format === "rgba32f" ? "rgba32f" : src.colorTexture.format === "rgba8" ? "rgba8" : "rgba16f";
       const out = this.transientPostTarget({ width: outWidth, height: outHeight, format: outFormat, depth: false, label: "a3d-webgpu-taa-v2-color" });
       try {
+        // Tier kernel: Low/Medium run the 5-tap / bilinear-history medium resolve, High/Ultra the full one.
+        const medium = options.variant === "medium";
         this.runWebGPUFullscreenPass({
-          label: "webgpu-taa-v2-resolve",
-          fragment: WEBGPU_TAA_V2_RESOLVE_FRAGMENT,
+          label: medium ? "webgpu-taa-v2-resolve-medium" : "webgpu-taa-v2-resolve",
+          fragment: webgpuTaaV2ResolveFragment(options.variant),
           entryPoint: "fs_taa_v2_resolve",
           uniforms: resolveUniforms,
           views: [src.nativeView, history.nativeView, cameraGuide ? linZOut.nativeView : velocity.nativeView, linZ.nativeView, reactiveView],

@@ -1,3 +1,5 @@
+import { replaceTaaShaderBlock, replaceTaaShaderOnce, type TaaResolveVariant } from "./taaVariant.js";
+
 /**
  * Native-GPU temporal resolve. Inputs may use render resolution while history
  * and output use display resolution. `jitter_uv` uses WebGPU texture (top-left)
@@ -145,6 +147,64 @@ fn fs_taa_resolve(@builtin(position) frag_coord: vec4<f32>) -> @location(0) vec4
   return vec4<f32>(mix(current.rgb, history_rgb, clamp(feedback, 0.0, 1.0)), current.a);
 }
 `;
+
+/**
+ * Medium-tier WGSL resolve (`pipeline.taa.variant === "medium"`), derived from
+ * `TAA_RESOLVE_WGSL`: 5-tap plus neighbourhood intersected with its min/max
+ * box, fixed `variance_gamma`, 4-tap bilinear history. Bindings, uniforms,
+ * velocity reprojection and the 3x3 previous-depth disocclusion test are
+ * identical to the full kernel. See taaVariant.ts.
+ */
+export const TAA_RESOLVE_MEDIUM_WGSL = [
+  (source: string) => replaceTaaShaderBlock(source, "fn cubic_weights(f: f32)", "fn current_at(", `// Medium: 4-tap bilinear history, bounded explicitly like the full kernel.
+fn history_at(uv: vec2<f32>) -> vec4<f32> {
+  let size = vec2<i32>(textureDimensions(u_history_tex));
+  let p = uv * vec2<f32>(size) - vec2<f32>(0.5);
+  let base = vec2<i32>(floor(p));
+  let f = fract(p);
+  let a = textureLoad(u_history_tex, clamp(base, vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let b = textureLoad(u_history_tex, clamp(base + vec2<i32>(1, 0), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let c = textureLoad(u_history_tex, clamp(base + vec2<i32>(0, 1), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  let d = textureLoad(u_history_tex, clamp(base + vec2<i32>(1, 1), vec2<i32>(0), size - vec2<i32>(1)), 0);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+`),
+  (source: string) => replaceTaaShaderBlock(source, "  var mu = vec3<f32>(0.0);", "  mu = mu / wsum;", `  // Medium: 5-tap plus neighbourhood; the min/max box bounds the sparse variance estimate.
+  var taps = array<vec3<f32>, 5>(
+    textureLoad(u_current_tex, current_pixel, 0).rgb,
+    textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(1, 0), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb,
+    textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(-1, 0), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb,
+    textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(0, 1), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb,
+    textureLoad(u_current_tex, clamp(current_pixel + vec2<i32>(0, -1), vec2<i32>(0), current_size - vec2<i32>(1)), 0).rgb);
+  var mu = vec3<f32>(0.0);
+  var m2 = vec3<f32>(0.0);
+  var box_min = vec3<f32>(3.0e38);
+  var box_max = vec3<f32>(-3.0e38);
+  var wsum = 0.0;
+  for (var i = 0; i < 5; i = i + 1) {
+    let tap = taps[i];
+    let w = 1.0 / (1.0 + max(taa_luma(tap), 0.0));
+    let yc = rgb_to_ycocg(tap);
+    mu = mu + yc * w;
+    m2 = m2 + yc * yc * w;
+    wsum = wsum + w;
+    box_min = min(box_min, yc);
+    box_max = max(box_max, yc);
+  }
+`),
+  (source: string) => replaceTaaShaderOnce(source,
+    `  let gamma = mix(0.5, max(u_params.variance_gamma, 0.0), (1.0 - motion_factor) * (1.0 - motion_factor));
+  let history_rgb = ycocg_to_rgb(clamp(rgb_to_ycocg(history.rgb), mu - gamma * sigma, mu + gamma * sigma));`,
+    `  // Medium: fixed gamma (no motion-adaptive widening), clipped to the 5-tap min/max box.
+  let gamma = max(u_params.variance_gamma, 0.0);
+  let history_rgb = ycocg_to_rgb(clamp(rgb_to_ycocg(history.rgb), max(mu - gamma * sigma, box_min), min(mu + gamma * sigma, box_max)));`)
+].reduce((source, edit) => edit(source), TAA_RESOLVE_WGSL);
+
+/** The WGSL S5 resolve for a tier variant; omitted or `"full"` returns `TAA_RESOLVE_WGSL` unchanged. */
+export function taaResolveWgsl(variant: TaaResolveVariant | undefined): string {
+  return variant === "medium" ? TAA_RESOLVE_MEDIUM_WGSL : TAA_RESOLVE_WGSL;
+}
 
 export const TAA_UPSCALE_WGSL = /* wgsl */ `struct TaaUpscaleParams {
   render_size: vec2<f32>,   // render resolution (input texel space)

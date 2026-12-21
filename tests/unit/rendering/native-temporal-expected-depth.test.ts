@@ -8,6 +8,9 @@ import { TemporalHistory, assertExpectedPreviousDepthBindingsCurrent, type Tempo
 import { temporalDepthAccepted } from "../../../packages/rendering/src/TemporalMath";
 import { disposeNativePostEffects, runV2HdrStages, type PostFrameContextBag } from "../../../packages/rendering/src/post/v2Stages";
 import { VELOCITY_DILATE_GLSL } from "../../../packages/rendering/src/post/shaders/velocityDilate.glsl";
+import { TAA_RESOLVE_GLSL, TAA_RESOLVE_MEDIUM_GLSL } from "../../../packages/rendering/src/post/shaders/taa.glsl";
+import { postDiagnostics } from "../../../packages/rendering/src/renderer/PostDiagnosticsScope";
+import { postStagesRan } from "../../../packages/rendering/src/renderer/postSkipped";
 import type { Texture } from "../../../packages/rendering/src/Texture";
 import type { WebGL2DeviceHost } from "../../../packages/rendering/src/webgl2/DeviceHost";
 
@@ -471,4 +474,24 @@ describe("opt-in expected previous depth", () => {
     expect(temporalDepthAccepted(3e38, [5], 0.1, 0.001, 0.1)).toBe(false);
     expect(temporalDepthAccepted(-1, [-0.9], 0.1, 0.001, -2)).toBe(true);
   });
+});
+
+describe("S5 tier kernel selection (WebGL2)", () => {
+  it.each([["medium", TAA_RESOLVE_MEDIUM_GLSL, "S5:taa-medium"], ["full", TAA_RESOLVE_GLSL, "S5:taa-full"], [undefined, TAA_RESOLVE_GLSL, "S5:taa-full"]] as const)(
+    "pipeline.taa.variant=%s compiles and draws the matching resolve and traces it", (variant, expected, stage) => {
+      const f = fixture();
+      const scopeId = {};
+      const diagnosticToken = postDiagnostics.begin(scopeId, "view", 1);
+      Object.assign(f.frame, { scopeId, diagnosticToken });
+      try {
+        const result = run(f, prepare(f), { taa: { feedbackMin: 0.88, feedbackMax: 0.97, varianceGamma: 1, upscale: false, sharpness: 0.2, ...(variant ? { variant } : {}) } });
+        const resolves = f.draws.filter(draw => draw.source.includes("uniform highp sampler2D u_velocityDilate"));
+        expect(resolves).toHaveLength(1);
+        expect(resolves[0]!.source.endsWith(expected)).toBe(true);
+        expect(resolves[0]!.uniforms.get("u_varianceGamma")).toEqual([1]);
+        expect(postStagesRan(diagnosticToken)).toContain(stage);
+        expect(postStagesRan(diagnosticToken)).not.toContain(stage === "S5:taa-medium" ? "S5:taa-full" : "S5:taa-medium");
+        result.outputLease?.release();
+      } finally { postDiagnostics.resetScope(scopeId); }
+    });
 });
