@@ -46,8 +46,18 @@ export interface GpuTracePass {
   dispatchWorkgroups(x: number, y?: number, z?: number): void;
   end(): void;
 }
+export interface GpuTraceRenderPass {
+  setPipeline(pipeline: GpuTracePipeline): void;
+  setBindGroup(index: number, group: unknown): void;
+  setViewport(x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number): void;
+  setScissorRect(x: number, y: number, width: number, height: number): void;
+  draw(vertexCount: number): void;
+  end(): void;
+}
 export interface GpuTraceEncoder {
   beginComputePass(descriptor?: object): GpuTracePass;
+  beginRenderPass?(descriptor: object): GpuTraceRenderPass;
+  copyTextureToBuffer?(source: object, destination: object, size: readonly number[]): void;
   copyBufferToTexture(source: object, destination: object, size: readonly number[]): void;
   copyBufferToBuffer(source: GpuTraceBuffer, sourceOffset: number, destination: GpuTraceBuffer, destinationOffset: number, size: number): void;
   finish(): unknown;
@@ -61,6 +71,10 @@ export interface GpuTraceDevice {
   createComputePipeline(descriptor: { layout: "auto"; compute: { module: unknown; entryPoint: string }; label?: string }): GpuTracePipeline;
   createBindGroup(descriptor: { layout: unknown; entries: { binding: number; resource: unknown }[]; label?: string }): unknown;
   createCommandEncoder(descriptor?: object): GpuTraceEncoder;
+  createRenderPipeline?(descriptor: object): GpuTracePipeline;
+  createSampler?(descriptor: object): unknown;
+  createBindGroupLayout?(descriptor: object): unknown;
+  createPipelineLayout?(descriptor: object): unknown;
   readonly queue: {
     writeBuffer(buffer: GpuTraceBuffer, offset: number, data: ArrayBufferView): void;
     writeTexture(destination: object, data: ArrayBufferView, layout: object, size: readonly number[]): void;
@@ -72,10 +86,12 @@ export interface GpuTraceDevice {
 export interface GpuTraceOwner {
   readonly generation?: number;
   borrowSampledTexture(options: { producerDevice: object; generation: number; currentGeneration?: () => number; native: GpuTraceTexture }): Texture;
+  /** The device-resident native texture of a renderer texture (uploads it first; compressed and render-target textures included). */
+  getNativeTexture?(texture: Texture): GpuTraceTexture;
 }
 
 const BUFFER = { MAP_READ: 0x01, COPY_SRC: 0x04, COPY_DST: 0x08, UNIFORM: 0x40, STORAGE: 0x80 } as const;
-const TEXTURE = { COPY_DST: 0x02, TEXTURE_BINDING: 0x04 } as const;
+const TEXTURE = { COPY_SRC: 0x01, COPY_DST: 0x02, TEXTURE_BINDING: 0x04, RENDER_ATTACHMENT: 0x10 } as const;
 const WORKGROUP = 64;
 const MAX_GROUPS = 65535;
 
@@ -162,6 +178,7 @@ interface SceneResources {
   readonly params: GpuTraceBuffer;
   readonly triangleCount: number;
   readonly nodeCount: number;
+  readonly albedoLayers: number;
 }
 
 /** Shared device state: pipelines, scene buffers, lights, and per-frame command recording. */
@@ -246,9 +263,9 @@ export class GpuSceneTracer {
     const params = this.buffer(16, BUFFER.UNIFORM | BUFFER.COPY_DST, "scene-params");
     const { layerSize, layers, tileSize, data } = geometry.atlas;
     const albedo = this.device.createTexture({ label: "aura3d-scene-trace:albedo", size: [layerSize, layerSize, layers], format: "rgba8unorm",
-      dimension: "2d", usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST, mipLevelCount: 1, sampleCount: 1 });
+      dimension: "2d", usage: TEXTURE.TEXTURE_BINDING | TEXTURE.COPY_DST | TEXTURE.COPY_SRC | TEXTURE.RENDER_ATTACHMENT, mipLevelCount: 1, sampleCount: 1 });
     this.scene = { nodes, tris, uvs, materials, albedo, albedoView: albedo.createView({ dimension: "2d-array" }), params,
-      triangleCount: bvh.triangleCount, nodeCount: bvh.nodeCount };
+      triangleCount: bvh.triangleCount, nodeCount: bvh.nodeCount, albedoLayers: layers };
     this.write(nodes, packGpuBvhNodes(bvh));
     this.write(tris, packGpuBvhTriangles(bvh, geometry));
     this.write(uvs, packGpuBvhUvs(bvh, geometry));
@@ -259,11 +276,103 @@ export class GpuSceneTracer {
     this.sceneVersion += 1;
   }
 
+  /**
+   * Fill the albedo tiles of textures without CPU texels from their device copies: a render pass per tile samples
+   * the source (any sampleable format, including compressed and render-target textures) with a 4×4 box filter at
+   * the mip matching the tile and writes sRGB-encoded RGBA8 into the texture-array layer; the tile is then read
+   * back and `onTexels(texture, rgba)` receives it (so the CPU tracer and later uploads carry it too).
+   * `onFailure(texture, reason)` reports a texture the device cannot sample.
+   */
+  fillAlbedoTiles(tiles: readonly import("./SceneTraceGeometry").SceneTracePendingTexture[],
+    onTexels: (texture: Texture, size: number, rgba: Uint8Array) => void, onFailure: (texture: Texture, reason: string) => void): number {
+    const scene = this.scene;
+    const device = this.device;
+    if (!scene || tiles.length === 0) return 0;
+    if (!device.createRenderPipeline || !device.createSampler || !device.createBindGroupLayout || !device.createPipelineLayout || !this.owner.getNativeTexture) {
+      for (const tile of tiles) onFailure(tile.texture, "this WebGPU device cannot run the tile blit");
+      return 0;
+    }
+    let filled = 0;
+    for (const tile of tiles) {
+      let native: GpuTraceTexture;
+      try { native = this.owner.getNativeTexture(tile.texture); } catch (error) { onFailure(tile.texture, String((error as Error)?.message ?? error)); continue; }
+      if (native.dimension !== "2d" || native.sampleCount !== 1) { onFailure(tile.texture, `a ${native.dimension} / ${native.sampleCount}x texture cannot be sampled as a 2D albedo map`); continue; }
+      const unfilterable = /32float|32uint|32sint|depth|stencil/.test(native.format);
+      if (/uint|sint|depth|stencil/.test(native.format)) { onFailure(tile.texture, `format ${native.format} holds no colour`); continue; }
+      const pipeline = this.blitPipeline(unfilterable);
+      const params = this.buffer(16, BUFFER.UNIFORM | BUFFER.COPY_DST, "albedo-blit-params");
+      const maxDim = Math.max(native.width, native.height);
+      const lod = Math.max(0, Math.min(native.mipLevelCount - 1, Math.log2(maxDim / (tile.size * 4))));
+      this.write(params, new Float32Array([lod, native.mipLevelCount, 0, 0]));
+      const view = native.createView({ dimension: "2d" });
+      const group = device.createBindGroup({ label: "aura3d-scene-trace:albedo-blit", layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: view }, { binding: 1, resource: this.blitSampler() }, { binding: 2, resource: { buffer: params } }] });
+      const encoder = this.commands();
+      const pass = encoder.beginRenderPass!({ label: "aura3d-scene-trace:albedo-blit", colorAttachments: [{
+        view: scene.albedo.createView({ dimension: "2d", baseArrayLayer: tile.layer, arrayLayerCount: 1 }), loadOp: "load", storeOp: "store" }] });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, group);
+      pass.setViewport(tile.x, tile.y, tile.size, tile.size, 0, 1);
+      pass.setScissorRect(tile.x, tile.y, tile.size, tile.size);
+      pass.draw(3);
+      pass.end();
+      this.recording.push({ kernel: "albedoBlit", groups: [tile.size, tile.size] });
+      const bytesPerRow = Math.ceil(tile.size * 4 / 256) * 256;
+      const readback = this.buffer(bytesPerRow * tile.size, BUFFER.MAP_READ | BUFFER.COPY_DST, "albedo-readback");
+      if (encoder.copyTextureToBuffer && readback.mapAsync) {
+        encoder.copyTextureToBuffer({ texture: scene.albedo, origin: [tile.x, tile.y, tile.layer] }, { buffer: readback, bytesPerRow, rowsPerImage: tile.size }, [tile.size, tile.size, 1]);
+        this.onSubmitted(() => {
+          void readback.mapAsync!(BUFFER.MAP_READ).then(() => {
+            const bytes = new Uint8Array(readback.getMappedRange!().slice(0));
+            readback.unmap!();
+            const rgba = new Uint8Array(tile.size * tile.size * 4);
+            for (let row = 0; row < tile.size; row += 1) rgba.set(bytes.subarray(row * bytesPerRow, row * bytesPerRow + tile.size * 4), row * tile.size * 4);
+            readback.destroy();
+            onTexels(tile.texture, tile.size, rgba);
+          }, () => readback.destroy());
+        });
+      }
+      this.onSubmitted(() => this.retire(params));
+      filled += 1;
+    }
+    return filled;
+  }
+
+  private blitPipelines: [GpuTracePipeline | null, GpuTracePipeline | null] = [null, null];
+  private sampler: unknown = null;
+  private blitSampler(): unknown {
+    this.sampler ??= this.device.createSampler!({ label: "aura3d-scene-trace:albedo-blit", magFilter: "linear", minFilter: "linear", mipmapFilter: "linear",
+      addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+    return this.sampler;
+  }
+  private blitPipeline(unfilterable: boolean): GpuTracePipeline {
+    const index = unfilterable ? 1 : 0;
+    const cached = this.blitPipelines[index];
+    if (cached) return cached;
+    const device = this.device;
+    const module = device.createShaderModule({ code: albedoBlitWgsl(unfilterable), label: "aura3d-scene-trace:albedo-blit" });
+    const layout = device.createBindGroupLayout!({ label: "aura3d-scene-trace:albedo-blit", entries: [
+      { binding: 0, visibility: 2, texture: { sampleType: unfilterable ? "unfilterable-float" : "float", viewDimension: "2d" } },
+      { binding: 1, visibility: 2, sampler: { type: unfilterable ? "non-filtering" : "filtering" } },
+      { binding: 2, visibility: 2, buffer: { type: "uniform" } }] });
+    const pipeline = device.createRenderPipeline!({ label: "aura3d-scene-trace:albedo-blit",
+      layout: device.createPipelineLayout!({ bindGroupLayouts: [layout] }),
+      vertex: { module, entryPoint: "blitVertex" },
+      fragment: { module, entryPoint: "blitFragment", targets: [{ format: "rgba8unorm" }] },
+      primitive: { topology: "triangle-list" } });
+    this.blitPipelines[index] = pipeline;
+    return pipeline;
+  }
+
   /** Rewrite node bounds and triangle positions after a refit (same topology). */
   refitScene(geometry: SceneTraceGeometry, bvh: SceneBvh): void {
     if (!this.scene || this.scene.triangleCount !== bvh.triangleCount || this.scene.nodeCount !== bvh.nodeCount) { this.uploadScene(geometry, bvh); return; }
     this.write(this.scene.nodes, packGpuBvhNodes(bvh));
     this.write(this.scene.tris, packGpuBvhTriangles(bvh, geometry));
+    // The atlas may carry texels that landed since the upload (device readbacks of GPU-only textures).
+    const { layerSize, layers, data } = geometry.atlas;
+    if (this.scene.albedoLayers === layers) this.device.queue.writeTexture({ texture: this.scene.albedo }, data, { bytesPerRow: layerSize * 4, rowsPerImage: layerSize }, [layerSize, layerSize, layers]);
+    else this.uploadScene(geometry, bvh);
   }
 
   setLights(lights: readonly SceneTraceLight[]): void {
@@ -375,6 +484,44 @@ export class GpuSceneTracer {
     if (this.lights) this.retire(this.lights);
     this.lights = null;
   }
+}
+
+/**
+ * Albedo tile blit: a full-viewport triangle; each output texel averages a 4×4 grid of samples across its footprint
+ * at `params.x` mip (filtered sampling, or `textureLoad` for unfilterable float formats) and stores sRGB-encoded
+ * colour with linear alpha, the encoding of `SceneTraceAlbedoAtlas`.
+ */
+export function albedoBlitWgsl(unfilterable: boolean): string {
+  return /* wgsl */ `
+@group(0) @binding(0) var source: texture_2d<f32>;
+@group(0) @binding(1) var sourceSampler: sampler;
+@group(0) @binding(2) var<uniform> params: vec4f;
+struct BlitOut { @builtin(position) position: vec4f, @location(0) uv: vec2f };
+@vertex fn blitVertex(@builtin(vertex_index) index: u32) -> BlitOut {
+  let p = vec2f(f32((index << 1u) & 2u), f32(index & 2u)) * 2.0 - vec2f(1.0);
+  return BlitOut(vec4f(p, 0.0, 1.0), vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5));
+}
+fn blitEncode(c: f32) -> f32 {
+  let v = clamp(c, 0.0, 1.0);
+  return select(1.055 * pow(v, 1.0 / 2.4) - 0.055, v * 12.92, v <= 0.0031308);
+}
+fn blitTap(uv: vec2f) -> vec4f {
+  ${unfilterable
+    ? "let level = i32(params.x + 0.5);\n  let dims = vec2f(textureDimensions(source, level));\n  return textureLoad(source, vec2i(clamp(uv * dims, vec2f(0.0), dims - vec2f(1.0))), level);"
+    : "return textureSampleLevel(source, sourceSampler, uv, params.x);"}
+}
+@fragment fn blitFragment(input: BlitOut) -> @location(0) vec4f {
+  let texel = vec2f(dpdx(input.uv.x), dpdy(input.uv.y));
+  var sum = vec4f(0.0);
+  for (var y = 0; y < 4; y += 1) {
+    for (var x = 0; x < 4; x += 1) {
+      sum += blitTap(input.uv + (vec2f(f32(x), f32(y)) - vec2f(1.5)) * 0.25 * texel);
+    }
+  }
+  let c = sum / 16.0;
+  return vec4f(blitEncode(c.r), blitEncode(c.g), blitEncode(c.b), clamp(c.a, 0.0, 1.0));
+}
+`;
 }
 
 /** Copy layout of a padded buffer into a texture (rows aligned to 256 bytes). */

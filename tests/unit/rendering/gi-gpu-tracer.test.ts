@@ -17,7 +17,7 @@ import {
 } from "../../../packages/rendering/src/lighting/SceneTraceGeometry";
 import { buildSceneBvh, refitSceneBvh, type SceneBvh } from "../../../packages/rendering/src/lighting/SceneBvh";
 import {
-  dispatchGrid, GpuSceneTracer, packGpuBvhNodes, packGpuBvhTriangles, packGpuBvhUvs, packSceneTraceLights, GPU_TRACE_TRIANGLE_BYTES
+  albedoBlitWgsl, dispatchGrid, GpuSceneTracer, packGpuBvhNodes, packGpuBvhTriangles, packGpuBvhUvs, packSceneTraceLights, GPU_TRACE_TRIANGLE_BYTES
 } from "../../../packages/rendering/src/lighting/GpuSceneTracer";
 import {
   ddgiTraceWgsl, DDGI_BLEND_WGSL, DDGI_GUTTER_WGSL, LIGHTMAP_GATHER_WGSL, RADIANCE_CACHE_CLEAR_WGSL, RADIANCE_CACHE_PUBLISH_WGSL,
@@ -269,6 +269,7 @@ describe("scene trace geometry and CPU tracer", () => {
 
 describe("WGSL kernels", () => {
   const kernels: Record<string, string> = {
+    blitFragment: albedoBlitWgsl(false), blitFragmentUnfilterable: albedoBlitWgsl(true).replace("fn blitFragment(", "fn blitFragmentUnfilterable("),
     ddgiTrace: ddgiTraceWgsl(DDGI_SAMPLE_WGSL), ddgiBlend: DDGI_BLEND_WGSL, ddgiGutters: DDGI_GUTTER_WGSL, cacheRelight: RADIANCE_CACHE_RELIGHT_WGSL,
     cacheClear: RADIANCE_CACHE_CLEAR_WGSL, cachePublish: RADIANCE_CACHE_PUBLISH_WGSL, voxelMip: VOXEL_MIP_WGSL, lightmapGather: LIGHTMAP_GATHER_WGSL
   };
@@ -407,17 +408,20 @@ interface MockLog {
   groups: { label?: string; layout: { entry: string; index: number }; entries: { binding: number; resource: unknown }[] }[];
   dispatches: { entry: string; x: number; y: number; groups: Map<number, unknown> }[];
   textureCopies: { size: readonly number[]; bytesPerRow: number }[];
+  renderPasses: { descriptor: object; pipeline: { entry: string } | null; groups: Map<number, unknown>; viewport: number[]; draws: number }[];
+  textureReadbacks: { origin: number[]; size: number[]; bytesPerRow: number }[];
   submits: number;
 }
 
 function mockGpu(limits: Record<string, number> = {}) {
-  const log: MockLog = { buffers: [], pipelines: [], groups: [], dispatches: [], textureCopies: [], submits: 0 };
+  const log: MockLog = { buffers: [], pipelines: [], groups: [], dispatches: [], textureCopies: [], renderPasses: [], textureReadbacks: [], submits: 0 };
   let lose: (info: unknown) => void = () => {};
   const device = {
     limits,
     lost: new Promise((resolve) => { lose = resolve; }),
     createBuffer: (d: { size: number; usage: number; label?: string }) => {
-      const buffer = { ...d, destroyed: false, destroy() { buffer.destroyed = true; }, mapAsync: async () => {}, getMappedRange: () => new ArrayBuffer(d.size), unmap() {} };
+      const buffer = { ...d, destroyed: false, fill: 0, destroy() { buffer.destroyed = true; }, mapAsync: async () => {},
+        getMappedRange: () => new Uint8Array(d.size).fill(buffer.fill).buffer, unmap() {} };
       log.buffers.push(buffer);
       return buffer;
     },
@@ -430,7 +434,27 @@ function mockGpu(limits: Record<string, number> = {}) {
       return pipeline;
     },
     createBindGroup: (d: MockLog["groups"][number]) => { log.groups.push(d); return d; },
+    createSampler: (d: object) => ({ sampler: d }),
+    createBindGroupLayout: (d: object) => ({ layoutDescriptor: d }),
+    createPipelineLayout: (d: object) => d,
+    createRenderPipeline: (d: { fragment: { module: { code: string }; entryPoint: string }; layout: { bindGroupLayouts: unknown[] } }) => {
+      const pipeline = { entry: d.fragment.entryPoint, code: d.fragment.module.code, getBindGroupLayout: (index: number) => d.layout.bindGroupLayouts[index] };
+      log.pipelines.push(pipeline);
+      return pipeline;
+    },
     createCommandEncoder: () => ({
+      beginRenderPass: (descriptor: object) => {
+        const pass = { descriptor, pipeline: null as { entry: string } | null, groups: new Map<number, unknown>(), viewport: [] as number[], draws: 0 };
+        log.renderPasses.push(pass);
+        return {
+          setPipeline(p: { entry: string }) { pass.pipeline = p; }, setBindGroup(i: number, g: unknown) { pass.groups.set(i, g); },
+          setViewport(...v: number[]) { pass.viewport = v; }, setScissorRect() {}, draw() { pass.draws += 1; }, end() {}
+        };
+      },
+      copyTextureToBuffer(source: { origin: number[] }, destination: { buffer: { fill?: number }; bytesPerRow: number }, size: number[]) {
+        log.textureReadbacks.push({ origin: source.origin, size, bytesPerRow: destination.bytesPerRow });
+        destination.buffer.fill = 0x40;
+      },
       beginComputePass: () => {
         let current: { entry: string } | null = null;
         let bound = new Map<number, unknown>();
@@ -452,6 +476,14 @@ function mockGpu(limits: Record<string, number> = {}) {
     kind: "webgpu", contextLost: false, disposed: false,
     get generation() { return generation; },
     nativeGpuDevice: device,
+    nativeRequests: [] as Texture[],
+    getNativeTexture(texture: Texture) {
+      this.nativeRequests.push(texture);
+      if (texture.label === "unsampleable") throw new Error("no native copy");
+      return { width: texture.width, height: texture.height, depthOrArrayLayers: 1, dimension: "2d", sampleCount: 1,
+        format: texture.format === "bc3-rgba-unorm" ? "bc3-rgba-unorm-srgb" : "rgba8unorm", usage: 4, mipLevelCount: texture.mipLevelCount,
+        createView: () => ({ source: texture.label }), destroy() {} };
+    },
     borrowSampledTexture: (o: { native: { width: number; height: number; format: string } }) =>
       new Texture({ width: o.native.width, height: o.native.height, format: "rgba32f", colorSpace: "linear", usage: ["sampled"], generateMipmaps: false, label: "borrowed" })
   };
@@ -611,6 +643,137 @@ describe("WebGPU device-code path (mock GPUDevice)", () => {
     expect(driver.report().backend).toBe("cpu");
     expect(gpu.log.pipelines).toHaveLength(0);
     driver.dispose();
+  });
+});
+
+/** A BC3 (compressed, GPU-only: no CPU texels, no decoded fallback) 8x8 texture with its 4x4 mip. */
+function compressedTexture(label = "bc3-albedo"): Texture {
+  return new Texture({ width: 8, height: 8, format: "bc3-rgba-unorm", colorSpace: "srgb", label, generateMipmaps: false,
+    mipLevels: [{ width: 8, height: 8, data: new Uint8Array(64) }, { width: 4, height: 4, data: new Uint8Array(16) }] });
+}
+
+function compressedItem(texture: Texture): RenderItem {
+  return { geometry: Geometry.box({ textured: true }), material: new TexturedPBRMaterial({ baseColorTexture: texture }),
+    modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1] };
+}
+
+describe("albedo textures without CPU texels", () => {
+  const node = () => effectsGlobalIllumination({ model: "ddgi", probeGrid: { probeCount: [2, 2, 2] } }).toJSON() as unknown as AuraSceneNode;
+
+  it("give a compressed texture a pending tile instead of the constant colour", () => {
+    const texture = compressedTexture();
+    const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems([compressedItem(texture)]));
+    expect(geometry.unreadableTextures).toEqual([]);
+    expect(geometry.pendingTextures).toEqual([{ texture, layer: 0, x: 0, y: 0, size: 256 }]);
+    expect(geometry.materials[3]).toBe(0);
+  });
+
+  it("WebGPU: blits the compressed texture into its texture-array tile on the GPU, reads it back and re-converges on the landed texels", async () => {
+    const gpu = mockGpu();
+    const texture = compressedTexture();
+    const items = [...roomItems(), compressedItem(texture)];
+    const { driver, run, warnings } = drive([node()], gpu.owner, items);
+    run(1);
+    expect(gpu.owner.nativeRequests).toContain(texture);
+    const blit = gpu.log.renderPasses.find((pass) => pass.pipeline?.entry === "blitFragment")!;
+    expect(blit.draws).toBe(1);
+    expect(blit.viewport).toEqual([0, 0, 256, 256, 0, 1]);
+    const attachment = (blit.descriptor as { colorAttachments: { view: unknown; loadOp: string }[] }).colorAttachments[0]!;
+    expect(attachment.loadOp).toBe("load");
+    // Bind group: the native source view, a sampler and the lod parameters; the shader validated with naga.
+    const group = blit.groups.get(0) as MockLog["groups"][number];
+    expect(group.entries.map((e) => e.binding)).toEqual([0, 1, 2]);
+    expect(group.entries[0]!.resource).toEqual({ source: "bc3-albedo" });
+    expect(gpu.log.textureReadbacks[0]).toMatchObject({ origin: [0, 0, 0], size: [256, 256, 1], bytesPerRow: 1024 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    run(2);
+    // The readback landed: the next build carries the texels on the CPU (byte 0x40 everywhere).
+    const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems([compressedItem(texture)]));
+    expect(geometry.pendingTextures).toEqual([]);
+    expect(geometry.atlas.data[0]).toBe(0x40);
+    expect(driver.report().bvh?.site).toBe("refit");
+    expect(warnings.filter((w) => w.startsWith("GI_TEXTURE"))).toEqual([]);
+    driver.dispose();
+  });
+
+  it("WebGL2: reads the texture back once through the device and rebuilds when it lands", async () => {
+    const texture = compressedTexture("bc3-webgl");
+    const reads: { texture: Texture; size: number }[] = [];
+    const device = { kind: "webgl2", disposed: false, contextLost: false, generation: 1,
+      readTextureTexels: async (t: Texture, size: number) => { reads.push({ texture: t, size }); return new Uint8Array(size * size * 4).fill(0x80); } };
+    const { driver, run, warnings } = drive([node()], device, [...roomItems(), compressedItem(texture)]);
+    run(1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(reads).toEqual([{ texture, size: 256 }]);
+    run(2);
+    expect(driver.report()).toMatchObject({ backend: "cpu", bvh: { site: "refit" } });
+    const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems([compressedItem(texture)]));
+    expect(geometry.pendingTextures).toEqual([]);
+    expect(geometry.atlas.data[0]).toBe(0x80);
+    run(3);
+    expect(reads).toHaveLength(1);
+    expect(warnings).toEqual([]);
+    driver.dispose();
+  });
+
+  it("keeps GI_TEXTURE_UNREADABLE only for a texture the device cannot sample at all", async () => {
+    const gpu = mockGpu();
+    const texture = compressedTexture("unsampleable");
+    const { driver, run, warnings } = drive([node()], gpu.owner, [...roomItems(), compressedItem(texture)]);
+    run(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(warnings).toContain(`GI_TEXTURE_UNREADABLE: "unsampleable" cannot be sampled by this device (no native copy); rays hitting it use the material's constant base colour.`);
+    run(2);
+    const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems([compressedItem(texture)]));
+    expect(geometry.unreadableTextures).toEqual(["unsampleable"]);
+    expect(geometry.pendingTextures).toEqual([]);
+    driver.dispose();
+  });
+});
+
+describe("WebGL2 texel readback", () => {
+  const glslang = spawnSync("glslangValidator", ["--version"]).status === 0;
+  it.skipIf(!glslang)("GLSL compiles with glslangValidator", async () => {
+    const { TEXEL_READBACK_VERTEX_GLSL, TEXEL_READBACK_FRAGMENT_GLSL } = await import("../../../packages/rendering/src/webgl2/TextureTexelReadback");
+    const folder = mkdtempSync(join(tmpdir(), "gi-gpu-glsl-"));
+    try {
+      writeFileSync(join(folder, "r.vert"), TEXEL_READBACK_VERTEX_GLSL);
+      writeFileSync(join(folder, "r.frag"), TEXEL_READBACK_FRAGMENT_GLSL);
+      const result = spawnSync("glslangValidator", [join(folder, "r.vert"), join(folder, "r.frag")], { encoding: "utf8" });
+      expect(result.status, result.stdout).toBe(0);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
+
+  it("draws into its own RGBA8 framebuffer, reads through a pixel-pack buffer after the fence and returns rows top first", async () => {
+    const { readTextureTexelsWebGL2 } = await import("../../../packages/rendering/src/webgl2/TextureTexelReadback");
+    const calls: string[] = [];
+    let polls = 0;
+    const fixed: Record<string, number> = { TIMEOUT_EXPIRED: 1, ALREADY_SIGNALED: 2, WAIT_FAILED: 3, FRAMEBUFFER_COMPLETE: 9 };
+    const gl = new Proxy({}, {
+      get(_t, key: string) {
+        if (/^[A-Z_0-9]+$/.test(key)) return fixed[key] ?? 100 + key.length;
+        return (...args: unknown[]) => {
+          calls.push(key);
+          if (key === "checkFramebufferStatus") return 9;
+          if (key === "clientWaitSync") return polls++ === 0 ? 1 : 2;
+          if (key === "getShaderParameter" || key === "getProgramParameter") return true;
+          if (key === "isContextLost") return false;
+          if (key === "getBufferSubData") { const out = args[2] as Uint8Array; for (let row = 0; row < 2; row += 1) out.fill(row === 0 ? 10 : 20, row * 8, row * 8 + 8); }
+          return {};
+        };
+      }
+    }) as unknown as WebGL2RenderingContext;
+    const queue: (() => void)[] = [];
+    const promise = readTextureTexelsWebGL2(gl, { handle: {} as WebGLTexture, width: 64, height: 64, mipLevelCount: 7, filterable: true }, 2, (cb) => queue.push(cb));
+    expect(calls).toEqual(expect.arrayContaining(["texStorage2D", "framebufferTexture2D", "bindSampler", "drawArrays", "readPixels", "fenceSync"]));
+    expect(calls.indexOf("readPixels")).toBeGreaterThan(calls.indexOf("drawArrays"));
+    expect(calls).not.toContain("getBufferSubData");
+    while (queue.length) queue.shift()!();
+    const rows = await promise;
+    expect(polls).toBe(2);
+    expect(Array.from(rows.subarray(0, 8))).toEqual(new Array(8).fill(20));
+    expect(Array.from(rows.subarray(8, 16))).toEqual(new Array(8).fill(10));
+    expect(calls).toContain("deleteFramebuffer");
   });
 });
 

@@ -17,6 +17,12 @@
  * - WebGL2, or WebGPU after device loss / without compute (`GI_GPU_TRACER_*` diagnostics): the CPU tracer
  *   (`SceneRayTracer`) runs the same algorithms within each node's per-frame time budget.
  *
+ * Base-colour textures without CPU texels (compressed GPU uploads, render-target textures) are filled from the
+ * device: on WebGPU a render-pass blit samples the native texture straight into its texture-array tile (then a
+ * readback hands the texels to the CPU tracer); on WebGL2 the device draws the texture into an RGBA8 framebuffer and
+ * reads it back asynchronously (`WebGL2Device.readTextureTexels`). The geometry is rebuilt when texels land, so the
+ * lighting re-converges. Only a texture the device cannot sample at all reports `GI_TEXTURE_UNREADABLE`.
+ *
  * Every eligible lit draw is stamped with its source so the generated forward programs (GLSL and WGSL) add the
  * indirect light. Items the generated program cannot shade are left unstamped and counted in `report().unlitDraws`.
  */
@@ -26,12 +32,13 @@ import {
   ADVANCED_LIGHTING_BINDING, stampVoxelReflection, buildSceneTraceGeometry, buildSceneBvh, buildSceneBvhAsync, refitSceneBvh,
   GpuSceneTracer, GpuDdgiField, GpuRadianceVolume, GpuLightmapGather, createProgressiveLightmapRenderData, NativeLightmapBake,
   type AdvancedLightingFrame, type VoxelReflectionSource, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight,
+  registerSceneTraceTexels, markSceneTraceTextureUnsampleable, type SceneTracePendingTexture,
   type SceneTraceGeometry, type SceneBvh, type GpuTraceDevice, type GpuTraceOwner, type VoxelIndirectRenderData, type DDGIProbeFieldRenderData
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneLightingLightmapReport, AuraSceneLightingReport, AuraSceneNode } from "../nodes/types.js";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
 import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
-import type { Geometry } from "@aura3d/rendering";
+import type { Geometry, Texture } from "@aura3d/rendering";
 import type { NativeBakedLightmapRenderData } from "@aura3d/rendering/lighting";
 import { sceneLightingNodes, voxelReflectionNodes } from "./sceneLighting.js";
 
@@ -311,8 +318,12 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     releaseGpuSystems();
     try { gpu.dispose(); } catch { /* lost */ }
     gpu = null;
+    // Queued GPU tile fills move to the device readback (or report the texture) on the next build.
+    for (const tile of gpuTileQueue) texelRequests.delete(tile.texture);
+    gpuTileQueue = [];
     // CPU state restarts from its own copies; force full rebuilds of the voxel volumes.
     cacheBuilt = false; reflBuilt = false; warmFrames = 4;
+    signature = ""; lastTracerBuild = -Infinity;
   };
 
   const ensureGpuSystems = (): void => {
@@ -325,10 +336,50 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     if (reflOwnsCache && reflCache && !gpuRefl) { gpuRefl = new GpuRadianceVolume(gpu, reflCache); reflBuilt = false; }
   };
 
+  // --- Albedo textures without CPU texels: filled from the device (GPU blit on WebGPU, async readback on WebGL2) ---
+  const texelRequests = new Set<Texture>();
+  let gpuTileQueue: SceneTracePendingTexture[] = [];
+  let texturesLanded = false;
+  let texelDevice: AdvancedLightingFrame["device"] | null = null;
+  const texelsLanded = (texture: Texture, size: number, rgba: Uint8Array): void => {
+    texelRequests.delete(texture);
+    if (disposed) return;
+    registerSceneTraceTexels(texture, size, rgba);
+    texturesLanded = true;
+  };
+  const texelsFailed = (texture: Texture, reason: string): void => {
+    texelRequests.delete(texture);
+    if (disposed) return;
+    markSceneTraceTextureUnsampleable(texture);
+    options.warn(`GI_TEXTURE_UNREADABLE: "${texture.label || "texture"}" cannot be sampled by this device (${reason}); rays hitting it use the material's constant base colour.`);
+    texturesLanded = true;
+  };
+  const requestTexels = (geometry: SceneTraceGeometry): void => {
+    const fresh = geometry.pendingTextures.filter((tile) => !texelRequests.has(tile.texture));
+    if (fresh.length === 0) return;
+    for (const tile of fresh) texelRequests.add(tile.texture);
+    if (gpu && gpuSceneFits && gpu.failure === null) { gpuTileQueue.push(...fresh); return; }
+    const device = texelDevice as (AdvancedLightingFrame["device"] & { readTextureTexels?: (texture: Texture, size: number) => Promise<Uint8Array> }) | null;
+    // Outside the frame: the WebGL2 readback draws into its own framebuffer between frames.
+    setTimeout(() => {
+      for (const tile of fresh) {
+        if (disposed) return;
+        if (!device || typeof device.readTextureTexels !== "function" || device.disposed) {
+          texelsFailed(tile.texture, `the ${device?.kind ?? "current"} device has no texture readback`);
+          continue;
+        }
+        void device.readTextureTexels(tile.texture, tile.size).then((rgba) => texelsLanded(tile.texture, tile.size, rgba),
+          (error) => texelsFailed(tile.texture, String((error as Error)?.message ?? error)));
+      }
+    }, 0);
+  };
+
   const install = (geometry: SceneTraceGeometry, bvh: SceneBvh | null, site: "main-thread" | "worker" | "refit", ms: number): void => {
     if (!trace) warmFrames = 4;
+    if (site !== "refit") gpuTileQueue = gpuTileQueue.filter((tile) => geometry.pendingTextures.some((next) => next.texture === tile.texture));
     trace = { geometry, bvh, tracer: new SceneRayTracer(geometry, bvh ?? undefined) };
     lastBuildMs = ms; lastBuildSite = site;
+    requestTexels(geometry);
     if (site === "refit") refits += 1;
     if (gpu && gpu.failure === null) {
       const failure = bvh ? gpu.capacity(bvh.triangleCount, bvh.nodeCount) : null;
@@ -355,9 +406,6 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   const rebuildScene = (traceable: readonly RenderItem[]): boolean => {
     const started = performance.now();
     const geometry = buildSceneTraceGeometry(traceMeshesFromRenderItems(traceable), { maxLayers: gpu?.limits.maxTextureArrayLayers ?? 256 });
-    if (geometry.unreadableTextures.length) {
-      options.warn(`GI_TEXTURE_UNREADABLE: ${geometry.unreadableTextures.join(", ")} have no CPU-readable texels; rays hitting them use the material's constant base colour.`);
-    }
     if (trace?.bvh && geometry.topologyKey === trace.geometry.topologyKey) {
       refitSceneBvh(trace.bvh, geometry.positions);
       install(geometry, trace.bvh, "refit", performance.now() - started);
@@ -528,6 +576,11 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     const t = gpu!;
     try {
       if (gpuLightKey !== nextLights) { t.setLights(traced); gpuLightKey = nextLights; }
+      if (gpuTileQueue.length && t.hasScene) {
+        const tiles = gpuTileQueue;
+        gpuTileQueue = [];
+        t.fillAlbedoTiles(tiles, texelsLanded, texelsFailed);
+      }
       if (!t.hasScene) return true;
       const started = performance.now();
       if (gpuDdgi) gpuDdgi.update();
@@ -552,6 +605,14 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
 
   const prepare = (items: readonly RenderItem[], frame: AdvancedLightingFrame, lights: readonly CollectedLight[]): readonly RenderItem[] => {
     decideGpu(frame);
+    texelDevice = frame.device;
+    if (texturesLanded) {
+      // Device texels arrived: rebuild the trace geometry (CPU atlas, radiance-cache voxels) so lighting re-converges.
+      texturesLanded = false;
+      signature = "";
+      lastTracerBuild = -Infinity;
+      if (!gpuActive()) warmFrames = 4;
+    }
     if (frame.frameIndex !== lastFrameIndex) applyPendingLightmaps();
     if (gpu && (frame.device.contextLost || frame.device.disposed)) fallBackToCpu("the WebGPU device was lost");
     if (gpu && gpu.failure) fallBackToCpu(gpu.failure);

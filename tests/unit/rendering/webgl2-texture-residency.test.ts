@@ -674,7 +674,9 @@ describe("WebGL streamed texture residency", () => {
 });
 
 describe("linear HDR texture uploads", () => {
-  it("re-uploads full-float Radiance and UltraHDR peaks after context restoration", async () => {
+  // Dynamically imports the engine texture-node and image-loader graphs: ~18 s of cold Vite transform measured alone,
+  // so the 5 s default timeout fails on a cold cache regardless of the code under test.
+  it("re-uploads full-float Radiance and UltraHDR peaks after context restoration", { timeout: 120_000 }, async () => {
     const { texture, auraTextureRefTexture } = await import("../../../packages/engine/src/agent-api/nodes/texture");
     const { parseImageFormat } = await import("../../../packages/assets/src/loaders/ImageFormatLoaders");
     const ctx = makeDevice();

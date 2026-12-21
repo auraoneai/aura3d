@@ -16,7 +16,12 @@
  *   wrap mode (repeat, clamp or mirror), identical on both backends.
  * - Texture texels are read from CPU data: a texture's RGBA8 / float mip 0, its decoded RGBA8 fallback (compressed
  *   KTX2 textures carry one), or, in a browser, its image source drawn through an `OffscreenCanvas`. A texture with
- *   none of these is reported in `unreadableTextures` and traced with the material's constant base colour.
+ *   none of these (GPU-only compressed uploads, render-target textures) still gets its tile: it is listed in
+ *   `pendingTextures` and the renderer device fills the tile from the GPU (WebGPU: a render-pass blit straight into
+ *   the texture array, then a readback; WebGL2: an FBO draw read back asynchronously). The texels then land in this
+ *   module's cache (`registerSceneTraceTexels`) and the next build carries them on the CPU too. Only a texture the
+ *   device cannot sample at all (`markSceneTraceTextureUnsampleable`) is listed in `unreadableTextures` and traced
+ *   with the material's constant base colour.
  */
 import type { RenderItem } from "../contracts/renderItem";
 import type { Texture } from "../Texture";
@@ -76,10 +81,21 @@ export interface SceneTraceGeometry {
   readonly materialCount: number;
   readonly atlas: SceneTraceAlbedoAtlas;
   readonly bounds: { readonly min: TraceVec3; readonly max: TraceVec3 } | null;
-  /** Labels of textures with no CPU-readable texels (traced with the constant base colour). */
+  /** Labels of textures the device cannot sample at all (traced with the constant base colour). */
   readonly unreadableTextures: readonly string[];
+  /** Textures whose tile (white until filled) must be filled from the GPU copy: tile rectangle in the atlas. */
+  readonly pendingTextures: readonly SceneTracePendingTexture[];
   /** Changes whenever triangle count, order or materials change (a refit is valid while it stays equal). */
   readonly topologyKey: string;
+}
+
+/** A texture without CPU texels and the atlas tile the device fills for it. */
+export interface SceneTracePendingTexture {
+  readonly texture: Texture;
+  readonly layer: number;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
 }
 
 export interface SceneTraceGeometryOptions {
@@ -106,7 +122,11 @@ function linearToSrgbByte(value: number): number {
 // ---------------------------------------------------------------------------------------------------------------
 // Texture texel access
 
-interface TexelImage { readonly width: number; readonly height: number; readonly rgba: Uint8Array }
+interface TexelImage {
+  readonly width: number; readonly height: number; readonly rgba: Uint8Array;
+  /** Texels read back from a GPU texture: already in sampled orientation (no flipY flip on resampling). */
+  readonly sampled?: boolean;
+}
 
 const imageCache = new WeakMap<Texture, { readonly revision: number; readonly image: TexelImage | null }>();
 
@@ -118,6 +138,21 @@ function halfToFloat(h: number): number {
 }
 
 /** sRGB-encoded RGBA8 texels of a texture's mip 0, or null when no CPU copy exists. */
+const unsampleable = new WeakMap<Texture, number>();
+
+/**
+ * Record texels of a texture read from the GPU (`size`² sRGB-encoded RGBA8, rows top to bottom as the texture is
+ * sampled) for the texture's current revision; later builds use them like CPU pixels.
+ */
+export function registerSceneTraceTexels(texture: Texture, size: number, rgba: Uint8Array): void {
+  if (rgba.length < size * size * 4) throw new RangeError("scene trace texels need size² RGBA8 values");
+  // Texels read from the device are already oriented as sampled: the tile copies rows without the flipY flip.
+  imageCache.set(texture, { revision: texture.revision, image: { width: size, height: size, rgba: rgba.slice(0, size * size * 4), sampled: true } });
+}
+
+/** Record that the device cannot sample `texture` (this revision): it is traced with the constant base colour. */
+export function markSceneTraceTextureUnsampleable(texture: Texture): void { unsampleable.set(texture, texture.revision); }
+
 function readTexelImage(texture: Texture): TexelImage | null {
   const cached = imageCache.get(texture);
   if (cached && cached.revision === texture.revision) return cached.image;
@@ -352,19 +387,21 @@ export function buildSceneTraceGeometry(meshes: readonly SceneTraceMesh[], optio
   const positions = new Float32Array(triangleCount * 9);
   const uvs = new Float32Array(triangleCount * 6);
   const materialIds = new Uint32Array(triangleCount);
-  // Textures: one tile per distinct readable texture.
+  // Textures: one tile per distinct texture; textures without CPU texels get a (white) tile the GPU fills.
   const textureTiles = new Map<Texture, number>();
-  const images: TexelImage[] = [];
+  const images: (TexelImage | null)[] = [];
+  const pendingList: Texture[] = [];
   const flips: boolean[] = [];
   const unreadable = new Set<string>();
   for (const mesh of meshes) {
     const texture = mesh.albedoTexture?.texture;
     if (!texture || textureTiles.has(texture)) continue;
+    if (unsampleable.get(texture) === texture.revision || texture.disposed) { unreadable.add(texture.label || "texture"); textureTiles.set(texture, -1); continue; }
     const image = readTexelImage(texture);
-    if (!image) { unreadable.add(texture.label || "texture"); textureTiles.set(texture, -1); continue; }
     textureTiles.set(texture, images.length);
     images.push(image);
-    flips.push(texture.flipY === true);
+    if (!image) pendingList.push(texture);
+    flips.push(texture.flipY === true && image?.sampled !== true);
   }
   const maxLayers = Math.max(1, Math.floor(options.maxLayers ?? 256));
   const layerSize = SCENE_TRACE_LAYER_SIZE;
@@ -373,11 +410,15 @@ export function buildSceneTraceGeometry(meshes: readonly SceneTraceMesh[], optio
   const perLayer = perRow * perRow;
   const layers = Math.max(1, Math.ceil(images.length / perLayer));
   const data = new Uint8Array(layers * layerSize * layerSize * 4);
+  const pendingTextures: SceneTracePendingTexture[] = [];
   images.forEach((image, index) => {
     const layer = Math.floor(index / perLayer), slot = index % perLayer;
     const layerBytes = layerSize * layerSize * 4;
     const view = data.subarray(layer * layerBytes, (layer + 1) * layerBytes);
-    resampleTile(image, tileSize, flips[index]!, view, layerSize, (slot % perRow) * tileSize, Math.floor(slot / perRow) * tileSize);
+    const x = (slot % perRow) * tileSize, y = Math.floor(slot / perRow) * tileSize;
+    if (image) { resampleTile(image, tileSize, flips[index]!, view, layerSize, x, y); return; }
+    for (let row = 0; row < tileSize; row += 1) view.fill(255, ((y + row) * layerSize + x) * 4, ((y + row) * layerSize + x + tileSize) * 4);
+    pendingTextures.push({ texture: pendingList.shift()!, layer, x, y, size: tileSize });
   });
   // Materials: one per mesh (meshes of the same draw share values; the table stays small relative to triangles).
   const materials = new Float32Array(Math.max(1, meshes.length) * SCENE_TRACE_MATERIAL_FLOATS);
@@ -426,6 +467,7 @@ export function buildSceneTraceGeometry(meshes: readonly SceneTraceMesh[], optio
     atlas: { layerSize, tileSize, layers, data },
     bounds: triangleCount > 0 ? { min: [min[0]!, min[1]!, min[2]!], max: [max[0]!, max[1]!, max[2]!] } : null,
     unreadableTextures: [...unreadable],
+    pendingTextures,
     topologyKey: `${triangleCount}:${meshes.length}:${key}:${tileSize}`
   };
 }

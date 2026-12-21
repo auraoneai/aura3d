@@ -1,3 +1,5 @@
+import { readTextureTexelsWebGL2 } from "./webgl2/TextureTexelReadback";
+import { isIntegerTextureFormat } from "./textures/TextureFormatInfo";
 import { describeOutputColor } from "./RenderDevice";
 import { deriveUnlitMultiviewVertex } from "./shaders/xrMultiview.glsl";
 import { captureContext, reserveSurface, resetForeignState } from "./webgl2/ContextScope";
@@ -4461,6 +4463,30 @@ export class WebGL2Device implements RenderDevice {
     this.host.lifecycle.assertAlive();
     try { this.host.textureRegistry.getTextureHandle(texture); }
     finally { this.stateCache.invalidate(); }
+  }
+
+  /**
+   * Read a 2D texture's colour back at `size`² (sRGB-encoded RGBA8, rows top first) without stalling: uploads the
+   * texture if needed (compressed and render-target textures included), draws it into an RGBA8 framebuffer with a
+   * 4×4 box filter at the matching mip and resolves when the pixel-pack fence signals. Used by the scene tracers
+   * for albedo textures that have no CPU copy. Rejects for textures WebGL2 cannot sample as 2D colour.
+   */
+  readTextureTexels(texture: Texture, size: number): Promise<Uint8Array> {
+    this.host.lifecycle.assertAlive();
+    if (!Number.isInteger(size) || size < 1 || size > 4096) return Promise.reject(new RangeError("texel readback size must be an integer in [1, 4096]"));
+    if (texture.dimension !== "2d" || texture.format === "depth24" || isIntegerTextureFormat(texture.format)) {
+      return Promise.reject(new RenderDeviceError("Only 2D colour textures can be read back as texels", "UNSUPPORTED_TEXTURE_FORMAT", { label: texture.label }));
+    }
+    try {
+      const handle = this.host.textureRegistry.getTextureHandle(texture);
+      const floatFormat = texture.format === "rgba32f" || texture.format === "r32f";
+      const filterable = !floatFormat || !!this.gl.getExtension("OES_texture_float_linear");
+      return readTextureTexelsWebGL2(this.gl, { handle, width: texture.width, height: texture.height, mipLevelCount: texture.mipLevelCount, filterable }, size);
+    } catch (error) {
+      return Promise.reject(error);
+    } finally {
+      this.stateCache.invalidate();
+    }
   }
 
   private capabilitiesForGeneration(): DeviceCapabilities {
