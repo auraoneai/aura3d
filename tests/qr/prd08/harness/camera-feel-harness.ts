@@ -78,6 +78,8 @@ async function boot() {
       resize: false,
       qualityRebuild: { flags: ["camera", "camera.loop", "camera.interpolation"] }
     });
+    // The lazy-boot facade mounts the real camera/time controllers once the core runtime loads.
+    await app.ready();
     const pipeline = mountHarnessPipeline(app, def, params);
     state.nodeIds = pipeline.nodeIds;
     state.records = pipeline.records;
