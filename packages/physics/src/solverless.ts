@@ -57,7 +57,7 @@ export type { Quat, RigidBodyDescriptor, RigidBodySnapshot, RigidBodyType } from
 export { raycastCollider, sphereCastCollider } from "./Raycast.js";
 export type { RaycastHit, RaycastOptions, SphereCastHit } from "./Raycast.js";
 // Particle push-out against a collider's true shape. NativeQueries imports only Shape math and types, never a solver.
-export { nativeProjectPointOutOfCollider } from "./native/NativeQueries.js";
+export { nativeProjectPointOutOfCollider, nativeWheelRaycastCollider } from "./native/NativeQueries.js";
 export type { NativePointPenetration } from "./native/NativeQueries.js";
 // Joint descriptors import only `Shape` math (and `RigidBody` as a type), never the solver.
 export { Constraint } from "./Constraint.js";
