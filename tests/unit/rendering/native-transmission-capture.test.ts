@@ -225,38 +225,32 @@ describe("renderer physical transmission route", () => {
     }
   });
 
-  it.each([[false, false], [true, false], [false, true], [true, true]])(
-    "reports low-tier capture absence without a missing graph resource (async=%s, direct=%s)", async (asynchronous, direct) => {
+  it.each([false, true])("captures a quarter-resolution scene copy on the low tier instead of a flat stand-in (async=%s)", async (asynchronous) => {
     registerPrd04ShaderChunks();
     registerPrd04MaterialLobes();
     registerPrd04ShaderFeatures();
-    const enabled = new Set(["A3D_QR_CORE", "A3D_QR_CORE_OUTPUT", "A3D_QR_CORE_GENERATOR", "A3D_QR_MATERIALS", "A3D_QR_MATERIALS_TRANSMISSION", "A3D_QR_TIERS"]);
-    if (direct) enabled.delete("A3D_QR_CORE_OUTPUT");
-    const flags = createTrustedQrFlags({ ...Object.fromEntries([...enabled].map((name) => [name, true])), ...(direct ? { A3D_QR_CORE_OUTPUT: false } : {}) });
+    const flags = createTrustedQrFlags(Object.fromEntries(["A3D_QR_CORE", "A3D_QR_CORE_OUTPUT", "A3D_QR_CORE_GENERATOR", "A3D_QR_MATERIALS", "A3D_QR_MATERIALS_TRANSMISSION", "A3D_QR_TIERS"].map((name) => [name, true])));
     const unbind = bindLiveQualityTier(flags, { tier: "low", settings: QUALITY_TIERS.low });
-    const renderer = await Renderer.create({ backend: "mock", width: 1, height: 1, qrFlags: flags });
-    const device = renderer.device as MockRenderDevice;
+    // The mock device allocates no mip storage, so the 4 x 4 target captures a 1 x 1 single-level copy at scale 0.25.
+    const renderer = await Renderer.create({ backend: "mock", width: 4, height: 4, qrFlags: flags });
+    const device = renderer.device as MockRenderDevice & { drawTransmissionCapture(command: DrawCommand): void };
+    device.drawTransmissionCapture = command => device.draw(command);
     const unregister = registerFrameContributor(transmissionFrameContributor);
-    const geometry = Geometry.box(), material = new PBRMaterial({ transmissionFactor: 0.5 });
-    const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry, material, label: "glass" }] };
+    const geometry = Geometry.box(), opaque = new UnlitMaterial(), material = new PBRMaterial({ transmissionFactor: 0.5 });
+    const source = { cameraPolicy: "identity" as const, renderItems: [{ geometry, material: opaque, label: "opaque" }, { geometry, material, label: "glass" }] };
     try {
-      if (direct) {
-        if (asynchronous) await expect(renderer.renderAsync({ source, frameId: 2 })).rejects.toMatchObject({ code: "TRANSMISSION_CAPTURE_UNAVAILABLE" });
-        else expect(() => renderer.render({ source, frameId: 2 })).toThrow(/transmission capture is unavailable/i);
-      } else {
-        // The HDR path keeps glass visible on tiers without a scene capture.
-        if (asynchronous) await renderer.renderAsync({ source, frameId: 2 });
-        else renderer.render({ source, frameId: 2 });
-        const uniforms = device.drawCommands.find(command => command.label === "glass")?.uniforms;
-        const binding = uniforms?.get("a3d_prd04_transmissionSampler") as TextureBinding;
-        expect(binding.texture?.data).toEqual(new Uint8Array([24, 24, 24, 255]));
-        expect(binding.texture?.colorSpace).toBe("linear");
-        expect(uniforms?.get("a3d_prd04_transmissionSamplerSize")).toEqual(new Float32Array([1, 1]));
-      }
-      expect(device.drawCommands.some((command) => command.label === "prd04-transmission-scene-color-copy")).toBe(false);
-      expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: false, mipCount: 0 }]);
+      if (asynchronous) await renderer.renderAsync({ source, frameId: 2 });
+      else renderer.render({ source, frameId: 2 });
+      const labels = device.drawCommands.map(command => command.label);
+      expect(labels.indexOf("prd04-transmission-scene-color-copy")).toBeGreaterThan(labels.indexOf("opaque"));
+      expect(labels.indexOf("glass")).toBeGreaterThan(labels.indexOf("prd04-transmission-scene-color-copy"));
+      const uniforms = device.drawCommands.find(command => command.label === "glass")?.uniforms;
+      const binding = uniforms?.get("a3d_prd04_transmissionSampler") as TextureBinding;
+      expect(binding.texture?.label).not.toBe("prd04-transmission-fallback");
+      expect(uniforms?.get("a3d_prd04_transmissionSamplerSize")).toEqual(new Float32Array([1, 1]));
+      expect(renderer.transmissionDiagnostics()).toMatchObject([{ targetActive: true, scale: 0.25, width: 1, height: 1, mipCount: 1, sourceCopied: true }]);
     } finally {
-      unbind(); unregister(); renderer.dispose(); geometry.dispose(); material.dispose();
+      unbind(); unregister(); renderer.dispose(); geometry.dispose(); opaque.dispose(); material.dispose();
     }
   });
 
