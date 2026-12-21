@@ -26,7 +26,11 @@ describe("grid dispatch GD-17 intro and results DOF", () => {
 
   it("the sequence skips at once and returns to the scene camera", async () => {
     const app = createAuraApp(undefined, { scene: buildGridDispatchScene("golden"), autoStart: false });
+    // The first createAuraApp of a page is the lazily booting facade: before the core mounts, app.camera members are
+    // deferred proxies (a fresh one per read), so compare the mounted camera's rig.
+    await app.ready();
     const cam = app.camera;
+    expect(cam).toBeDefined();
     if (cam) {
       const before = cam.rig;
       const playback = cam.play({ id: "grid-intro", shots: introShots(0, -0.8).map((pose) => ({ rig: camera.rigs.static(pose), duration: INTRO_SHOT_S })), onEnd: "return" });
