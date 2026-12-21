@@ -43,11 +43,19 @@ function expectVec(actual: readonly number[] | undefined, expected: readonly num
   expected.forEach((value, index) => expect(actual![index], `component ${index}`).toBeCloseTo(value, 6));
 }
 
-const emptyApp = () => createAuraApp(undefined as never, { scene: scene(), autoStart: false });
+/**
+ * The first createAuraApp of a page returns the lazily booting facade; the rig drives the core node registry
+ * (setScene, remove, handle identity), so each app waits for the core first.
+ */
+const emptyApp = async () => {
+  const app = createAuraApp(undefined as never, { scene: scene(), autoStart: false });
+  await app.ready();
+  return app;
+};
 
 describe("the registry behaviour the rig has to survive", () => {
-  it("keeps earlier handles live when adding nodes without a mounted renderer", () => {
-    const app = emptyApp();
+  it("keeps earlier handles live when adding nodes without a mounted renderer", async () => {
+    const app = await emptyApp();
     const kept = app.nodes.add!(group("g", []).runtime({ id: "g" }));
     expect(app.nodes.get("g")).toBe(kept);
     const child = app.nodes.add!(primitives.box({ scale: 0.2 }).runtime({ id: "c" }), { parent: "g" });
@@ -67,8 +75,8 @@ describe("the registry behaviour the rig has to survive", () => {
 });
 
 describe("xr input rig in a real app with nothing else in the scene", () => {
-  it("moves the nodes the registry holds, not stale copies", () => {
-    const app = emptyApp();
+  it("moves the nodes the registry holds, not stale copies", async () => {
+    const app = await emptyApp();
     const add = vi.spyOn(app.nodes, "add");
     const rig = xr.inputRig({ nodes: app.nodes, controllerModels: true, pointers: { length: 2 }, handModels: true });
     expect(add).toHaveBeenCalledTimes(2); // One subtree addition per slot.
@@ -104,8 +112,8 @@ describe("xr input rig in a real app with nothing else in the scene", () => {
     app.dispose();
   });
 
-  it("keeps following after the app adds its own nodes, including one parented to a grip", () => {
-    const app = emptyApp();
+  it("keeps following after the app adds its own nodes, including one parented to a grip", async () => {
+    const app = await emptyApp();
     const rig = xr.inputRig({ nodes: app.nodes, controllerModels: true });
     rig.update(sample([controller(11, "left", pose(1, 1, 1))]));
     const gripBefore = rig.slot(0).grip;
@@ -133,8 +141,8 @@ describe("xr input rig in a real app with nothing else in the scene", () => {
     app.dispose();
   });
 
-  it("comes back after the app replaces its whole scene", () => {
-    const app = emptyApp();
+  it("comes back after the app replaces its whole scene", async () => {
+    const app = await emptyApp();
     const rig = xr.inputRig({ nodes: app.nodes, handModels: true });
     rig.update(sample([controller(11, "left", pose(1, 0, 0))], [hand(11, [0, 1, 0])]));
     expect(app.nodes.get("xr-input/0/hand/wrist")!.visible).toBe(true);
@@ -155,8 +163,8 @@ describe("xr input rig in a real app with nothing else in the scene", () => {
     app.dispose();
   });
 
-  it("adds a third slot mid-session without losing the first two", () => {
-    const app = emptyApp();
+  it("adds a third slot mid-session without losing the first two", async () => {
+    const app = await emptyApp();
     const rig = xr.inputRig({ nodes: app.nodes });
     rig.update(sample([controller(11, "left", pose(1, 0, 0)), controller(12, "right", pose(2, 0, 0))]));
     rig.update(sample([controller(11, "left", pose(1, 0, 0)), controller(12, "right", pose(2, 0, 0)), controller(13, "left", pose(3, 0, 0))]));
@@ -168,8 +176,8 @@ describe("xr input rig in a real app with nothing else in the scene", () => {
     app.dispose();
   });
 
-  it("dispose removes the rig's nodes and what the app parented under them, and leaves the rest", () => {
-    const app = emptyApp();
+  it("dispose removes the rig's nodes and what the app parented under them, and leaves the rest", async () => {
+    const app = await emptyApp();
     app.nodes.add!(group("mine", []).runtime({ id: "mine" }));
     const rig = xr.inputRig({ nodes: app.nodes, controllerModels: true, pointers: true, handModels: true });
     app.nodes.add!(group("sword", []).runtime({ id: "sword" }), { parent: rig.slot(0).grip.id });
@@ -185,8 +193,9 @@ describe("xr input rig in a real app with nothing else in the scene", () => {
 
 describe("xr input rig in an app whose scene already has content", () => {
   // Headless apps still remount on additions; this covers authored content, not the compiled path.
-  it("follows poses and cleans up when the authored scene is not empty", () => {
+  it("follows poses and cleans up when the authored scene is not empty", async () => {
     const app = createAuraApp(undefined as never, { scene: scene().add(primitives.box({ name: "floor" })), autoStart: false });
+    await app.ready();
     const rig = xr.inputRig({ nodes: app.nodes, controllerModels: true });
     rig.update(sample([controller(11, "right", sideways(0.5, 1, -1))]));
     expectVec(app.nodes.get("xr-input/0/grip")!.getWorldPosition(), [0.5, 1, -1]);
