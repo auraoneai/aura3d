@@ -1,0 +1,122 @@
+{
+  "ht256-luma.exr": {
+    "sha256": "bd930795ea79ab0d0333ae7336e35dcd2c67fb80b35c45ace6ff88fd5a3a98d2",
+    "bytes": 5094,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-luma.ref.exr": {
+    "sha256": "b4df12376dc65b5a666045a3cf414daf21e7efc4bbc29643f3f1e07a8e4bc3ff",
+    "bytes": 7234,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-odd-mixed.exr": {
+    "sha256": "21010a626b2e3d0aaf7fb530351c7bd93b4fa5a63b27a8ab3563c7ed581b0192",
+    "bytes": 16137,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-odd-mixed.ref.exr": {
+    "sha256": "2b972d9e57d343383c5282d4ba88731a1e638dfd0ebe3614898b135ce0869e0f",
+    "bytes": 28053,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgb-half-tiled.exr": {
+    "sha256": "6a0a2bd1dd8fcc2b2648f66aa55edcdb7fda26a82c6739cd0637169ae88cdf71",
+    "bytes": 18907,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgb-half-tiled.ref.exr": {
+    "sha256": "c2f7e95e64716e2ccc529988c0a4184670d43ed09116d8a1643e909ec386d31d",
+    "bytes": 19558,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgb-half.exr": {
+    "sha256": "dad8efffbb0d083d3e372c743c3ab692ba55eab4eaca003cd7eed9bf31e4f964",
+    "bytes": 17866,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgb-half.ref.exr": {
+    "sha256": "c2f7e95e64716e2ccc529988c0a4184670d43ed09116d8a1643e909ec386d31d",
+    "bytes": 19558,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgba-float.exr": {
+    "sha256": "6c552a446ca59acbaff13ea8966f26164ac48f3137f02f30266d41588464c3e0",
+    "bytes": 36047,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-rgba-float.ref.exr": {
+    "sha256": "707aeea6a30ca9ed2673b6bc0498e5fce1c667fc65f471a5862bdfa7835aef9e",
+    "bytes": 50296,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-tall-half.exr": {
+    "sha256": "b5aa09e78a099000d9f0da89ddf20da498ad27b2c9089405fc498c38fac54dc4",
+    "bytes": 132635,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-tall-half.ref.exr": {
+    "sha256": "f7187380c0f8c4e1caad830930c3c77aa00b92514ca95f676f73ef820deeb5a6",
+    "bytes": 153958,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-yc-subsampled.exr": {
+    "sha256": "7f0f09acdbbc4ba473f4e06b4ddfd2de243cfbcf5e9973aaea5f9e7885b6e183",
+    "bytes": 7938,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht256-yc-subsampled.ref.exr": {
+    "sha256": "bb4bb0c17d43bf678e56bca77e47cfa2f02ec5ead5264118cb04dd00a6e65fe4",
+    "bytes": 10344,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-luma.exr": {
+    "sha256": "f08a9dac841dbea0d5ad510d9719f45ae2f4121fa3cd2cf32786192ef62a4d4c",
+    "bytes": 5382,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-luma.ref.exr": {
+    "sha256": "b4df12376dc65b5a666045a3cf414daf21e7efc4bbc29643f3f1e07a8e4bc3ff",
+    "bytes": 7234,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-odd-mixed.exr": {
+    "sha256": "a111db1529b02e3231ca667f7071195ad7db4c74682cf3038d0293b52e3660fd",
+    "bytes": 16899,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-odd-mixed.ref.exr": {
+    "sha256": "2b972d9e57d343383c5282d4ba88731a1e638dfd0ebe3614898b135ce0869e0f",
+    "bytes": 28053,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-rgb-half.exr": {
+    "sha256": "adcf4c98c114e4fabf19747a257b6109e4d7eae68a483460d56091157b8883e2",
+    "bytes": 18005,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-rgb-half.ref.exr": {
+    "sha256": "c2f7e95e64716e2ccc529988c0a4184670d43ed09116d8a1643e909ec386d31d",
+    "bytes": 19558,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-rgba-float.exr": {
+    "sha256": "ee58590a9f56eb8fae8f508dd7063c19366810be1bfa03bbdd974ed04537388f",
+    "bytes": 36881,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-rgba-float.ref.exr": {
+    "sha256": "707aeea6a30ca9ed2673b6bc0498e5fce1c667fc65f471a5862bdfa7835aef9e",
+    "bytes": 50296,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-yc-subsampled.exr": {
+    "sha256": "a14413c301a5d064fae6aad7b0f3b2d6c3e0e87c21fd5319ea5bb09fe9975849",
+    "bytes": 8419,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  },
+  "ht32-yc-subsampled.ref.exr": {
+    "sha256": "bb4bb0c17d43bf678e56bca77e47cfa2f02ec5ead5264118cb04dd00a6e65fe4",
+    "bytes": 10344,
+    "licence": "CC0-1.0 (pixels); written by OpenEXR 3.4.6 via tools/formats-fixtures/exr-htj2k.py"
+  }
+}

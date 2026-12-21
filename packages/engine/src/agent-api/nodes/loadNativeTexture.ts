@@ -44,8 +44,13 @@ function exrNativeParser(selection: AuraAssetRef<"texture">["exr"]): NativeImage
 export interface AuraNativeTextureLoadOptions {
   /** Register independent mip parsers per request, without changing other apps or in-flight assets. */
   readonly parsers?: Readonly<Partial<Record<"dds" | "ktx1" | "pvr", NativeImageParser>>>;
-  /** Enabled device features. Without capabilities, decode BC to RGBA and reject GPU-only formats. */
-  readonly compressedTextureCapabilities?: { readonly s3tc: boolean; readonly s3tcSrgb: boolean; readonly etc2: boolean };
+  /**
+   * Compressed formats the device can sample. Declared formats keep their blocks for a native upload (with the CPU
+   * decode retained as the fallback); undeclared ones are CPU-decoded to RGBA8. BC1-5, ETC1/ETC2/EAC and PVRTC1
+   * all have CPU decoders. `etc2` covers ETC1 and ETC2 (WEBGL_compressed_texture_etc / texture-compression-etc2);
+   * `pvrtc` is WEBGL_compressed_texture_pvrtc (WebGPU has no PVRTC format).
+   */
+  readonly compressedTextureCapabilities?: { readonly s3tc: boolean; readonly s3tcSrgb: boolean; readonly etc2: boolean; readonly pvrtc?: boolean };
   /** Request cancellation is independent of the caller and app signals. */
   readonly request?: AssetRequestOptions & { readonly signal?: AbortSignal };
   readonly signal?: AbortSignal;
@@ -136,7 +141,8 @@ function snapshotNativeTextureRequest(
   const capabilities = options.compressedTextureCapabilities;
   const gpuFormats: NativeBlockFormat[] = [];
   if (capabilities?.s3tc && capabilities.s3tcSrgb) gpuFormats.push("bc1", "bc1-rgb", "bc3");
-  if (capabilities?.etc2) gpuFormats.push("etc2-rgb", "etc2-rgba");
+  if (capabilities?.etc2) gpuFormats.push("etc1", "etc2-rgb", "etc2-rgba");
+  if (capabilities?.pvrtc) gpuFormats.push("pvrtc1-2-rgb", "pvrtc1-2-rgba", "pvrtc1-4-rgb", "pvrtc1-4-rgba");
   const originalUrl = asset.url;
   const assetId = asset.id;
   const requestOptions = options.request;
@@ -398,7 +404,7 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
       throw new RangeError("Native parser returned a mismatched format or oversized mip chain");
     }
     const encoding = image.levels[0]?.encoding;
-    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba16f" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding)) {
+    if (encoding && encoding !== "rgba8" && encoding !== "rgba16" && encoding !== "rgba16f" && encoding !== "rgba32f" && !input.gpuFormats.includes(encoding as NativeBlockFormat)) {
       throw new Error(`Unsupported native texture target: ${encoding}`);
     }
     texture = makeTexture(image, { maxDecodedBytes: input.maxDecodedBytes });

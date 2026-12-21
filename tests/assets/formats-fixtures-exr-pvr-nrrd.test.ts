@@ -140,15 +140,17 @@ describe("committed format fixtures", () => {
 
   describe("EXR HTJ2K", () => {
     const referenceAvailable = spawnSync("exrmaketiled", ["-h"], { encoding: "utf8" }).error === undefined;
-    // HTJ2K (ISO/IEC 15444-15 block coding inside a JPEG 2000 Part 1 codestream) has no decoder in Aura3D: a file
-    // written by OpenEXR 3.4.6 with htj2k256 / htj2k32 must fail with a stable, named error, never decode silently.
-    it.runIf(referenceAvailable).each(["htj2k256", "htj2k32"])("an OpenEXR-written %s file is refused by name", async (codec) => {
+    // OpenEXR 3.4.6 re-encodes the pattern fixture as tiled htj2k256 / htj2k32; HTJ2K is lossless, so Aura's decode
+    // must equal its decode of the uncompressed source exactly (tests/assets/exr-htj2k.test.ts covers more shapes).
+    it.runIf(referenceAvailable).each(["htj2k256", "htj2k32"])("an OpenEXR-written %s file decodes losslessly", async (codec) => {
       const directory = mkdtempSync(path.join(tmpdir(), "aura-exr-ht-"));
       try {
         const out = path.join(directory, `${codec}.exr`);
-        const run = spawnSync("exrmaketiled", ["-z", codec, "-t", "16", "16", path.join(root, "fixtures/formats/exr/pattern-none-half.exr"), out], { encoding: "utf8" });
+        const source = path.join(root, "fixtures/formats/exr/pattern-none-half.exr");
+        const run = spawnSync("exrmaketiled", ["-z", codec, "-t", "16", "16", source, out], { encoding: "utf8" });
         expect(run.status, run.stderr).toBe(0);
-        await expect(parseEXR(buffer(new Uint8Array(readFileSync(out))))).rejects.toThrow(new RegExp(`${codec.toUpperCase()} compression is unsupported`));
+        const [ht, ref] = await Promise.all([parseEXR(buffer(new Uint8Array(readFileSync(out)))), parseEXR(buffer(new Uint8Array(readFileSync(source))))]);
+        expect(Buffer.from(ht.data.buffer).equals(Buffer.from(ref.data.buffer))).toBe(true);
       } finally { rmSync(directory, { recursive: true, force: true }); }
     });
   });

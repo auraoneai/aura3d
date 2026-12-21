@@ -8,6 +8,7 @@
 import { toHalfFloat } from "./HalfFloat";
 import { AssetLoadError, mergeAssetRequestOptions, type AssetLoader, type AssetLoadRequest, type AssetRequestOptions } from "./AssetLoader";
 import type { LoadContext } from "./LoadContext";
+import { decodeEXRHTChunk } from "./HTJ2KDecoder";
 import { fetchBytes, type AuraLoaderProgress } from "./LoaderFetch";
 
 /** How decoded EXR pixels are stored: `"half"` keeps IEEE 754 half-float bits in a `Uint16Array`, `"float"` converts to a `Float32Array`. */
@@ -262,8 +263,7 @@ function validateEXRContainer(buffer: ArrayBuffer, options: AuraEXRParseOptions)
     if (sampledBytes > 512 * 1024 * 1024) fail("decoded channel data exceeds the size limit.");
     cursor = headerCursor;
     const compression = view.getUint8(required("compression", "compression").start);
-    const blockHeights = [1, 1, 1, 16, 32, 16, 32, 32, 32, 256];
-    if (compression === 10 || compression === 11) fail(`HTJ2K${compression === 10 ? "256" : "32"} compression is unsupported.`);
+    const blockHeights = [1, 1, 1, 16, 32, 16, 32, 32, 32, 256, 256, 32];
     if (compression >= blockHeights.length) fail("unknown compression method.");
     let partTiled = singleTiled, partDeep = false;
     if (multipart) {
@@ -1029,8 +1029,27 @@ async function decodeEXRChunk(part: EXRPart, chunk: EXRChunk, bytes: Uint8Array,
       return new Uint8Array(decoded.buffer,decoded.byteOffset,decoded.byteLength);
     }
     case 8: case 9: return decodeDwaBlock(source,chunk.width,chunk.height,layout,inflateZlib);
+    case 10: case 11: return decodeHTBlock(source,layout);
     default: throw new AssetLoadError(`EXRLoader: ${EXR_COMPRESSION_NAMES[part.compression] ?? "unknown compression"} is unsupported.`, "exr");
   }
+}
+
+/** HTJ2K256 / HTJ2K32: one JPEG 2000 HT codestream per chunk; samples go back into the raw little-endian layout. */
+function decodeHTBlock(source: Uint8Array, layout: EXRChunkLayout): Uint8Array {
+  const planes = decodeEXRHTChunk(source, layout.channels.map(item => ({ width: item.width, height: item.height, bytes: item.stride as 2 | 4 })));
+  const out = new Uint8Array(layout.rawSize), view = new DataView(out.buffer);
+  layout.channels.forEach((item, index) => {
+    const plane = planes[index]!;
+    for (let y = 0; y < item.height; y++) {
+      const row = item.rows[y]!;
+      for (let x = 0; x < item.width; x++) {
+        const value = plane[y * item.width + x]!;
+        if (item.stride === 2) view.setUint16(row + x * 2, value & 0xffff, true);
+        else view.setUint32(row + x * 4, value >>> 0, true);
+      }
+    }
+  });
+  return out;
 }
 
 /** Derive RGB luminance coefficients from the file's CIE xy primaries and white. */

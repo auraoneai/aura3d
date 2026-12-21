@@ -973,11 +973,11 @@ describe("OpenEXR scanline decoding", () => {
     await expect(parseEXR(badChunkLength)).rejects.toThrow();
   });
 
-  test.each([[10, "HTJ2K256"], [11, "HTJ2K32"]] as const)("reports unsupported %s compression by name", async (code, name) => {
+  test.each([[10, "HTJ2K256"], [11, "HTJ2K32"]] as const)("rejects a file relabelled as %s whose chunks are not HT codestreams", async (code, _name) => {
     const file = fixture("none_float");
     const { attributes } = fixtureLayout(file);
     new Uint8Array(file)[attributes.get("compression")!] = code;
-    await expect(parseEXR(file)).rejects.toThrow(new RegExp(`${name}.*unsupported`, "i"));
+    await expect(parseEXR(file)).rejects.toThrow(/EXRLoader/);
   });
 
   test("enforces caller input and pixel limits", async () => {

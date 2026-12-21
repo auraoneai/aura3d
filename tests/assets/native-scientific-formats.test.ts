@@ -258,8 +258,9 @@ describe("scientific format imports", () => {
     expect(() => parseGCode("G1 X1\nG92 G1 X2")).toThrow(/cannot share/);
     expect(() => parseXYZ("1 2 3\n4 5 6\n", { maxElements: 1 })).toThrow(/limit/);
     await expect(parseNRRD("NRRD0005\ntype: float\ndimension: 1\nsizes: 1\nencoding: ascii\n\n1e99\n")).rejects.toThrow(/f32 range/);
-    await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 1\nencoding: raw\ndata file: LIST\n")).rejects.toThrow(/multi-file/);
-    await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 1\nencoding: raw\ndata file: image%03x.raw 0 3 1\n")).rejects.toThrow(/multi-file/);
+    // Multi-file data needs the bytes of every data file; a LIST naming none is malformed.
+    await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 1\nencoding: raw\ndata file: LIST\n")).rejects.toThrow(/LIST data file names no files/);
+    await expect(parseNRRD("NRRD0005\ntype: uint8\ndimension: 1\nsizes: 4\nencoding: raw\ndata file: image%03x.raw 0 3 1\n")).rejects.toThrow(/multi-file NRRD data requires verified bytes/i);
   });
 });
 

@@ -11,9 +11,14 @@
  *   exr-hdri-level        mip-levels-grey.exr with exr: { level: { x: n, y: n } } (`&level=n`, default 2): constant
  *                         grey 2^n, so the background brightens one stop per level.
  *   exr-texture-no-offsets  pattern-zip-half with a zeroed chunk offset table (rebuilt by walking the chunks).
+ *   exr-texture-ht256 / -ht32 / -ht256-tiled / -ht256-float
+ *                         OpenEXR 3.4.6-written HTJ2K256 / HTJ2K32 files from fixtures/formats/exr-htj2k/ (64x48: the
+ *                         wedge/ramp pattern plus a sin(1.7x + 0.9y) ripple); `-ref` suffix shows the reference
+ *                         library's uncompressed decode of the same file, which must render identically.
  */
 import { camera, createAuraApp, defineAuraAssets, environments, material, primitives, scene } from "@aura3d/engine";
 import manifest from "../../../fixtures/formats/exr/manifest.json";
+import htManifest from "../../../fixtures/formats/exr-htj2k/manifest.json";
 import { fixtureUrl, type FormatsVerifyMount } from "./types";
 
 type ExrFile = keyof typeof manifest;
@@ -24,8 +29,16 @@ const TEXTURE_FILES: Record<string, ExrFile> = {
   "no-offsets": "pattern-zip-half-no-offsets.exr"
 };
 
-function exrAsset(file: ExrFile) {
-  return defineAuraAssets({ map: { type: "texture", format: "exr", url: fixtureUrl(`exr/${file}`), sha256: manifest[file].sha256 } }).map;
+type HtFile = keyof typeof htManifest;
+const HT_FILES: Record<string, HtFile> = {
+  ht256: "ht256-rgb-half.exr", ht32: "ht32-rgb-half.exr", "ht256-tiled": "ht256-rgb-half-tiled.exr", "ht256-float": "ht256-rgba-float.exr",
+  "ht256-ref": "ht256-rgb-half.ref.exr", "ht32-ref": "ht32-rgb-half.ref.exr", "ht256-tiled-ref": "ht256-rgb-half-tiled.ref.exr", "ht256-float-ref": "ht256-rgba-float.ref.exr"
+};
+
+function exrAsset(file: ExrFile | HtFile) {
+  const ht = file in htManifest;
+  const sha256 = ht ? htManifest[file as HtFile].sha256 : manifest[file as ExrFile].sha256;
+  return defineAuraAssets({ map: { type: "texture", format: "exr", url: fixtureUrl(`${ht ? "exr-htj2k" : "exr"}/${file}`), sha256 } }).map;
 }
 
 export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
@@ -55,7 +68,7 @@ export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
     };
   }
   const key = id.replace(/^exr-texture-/, "");
-  const file = TEXTURE_FILES[key] ?? TEXTURE_FILES.piz!;
+  const file: ExrFile | HtFile = HT_FILES[key] ?? TEXTURE_FILES[key] ?? TEXTURE_FILES.piz!;
   const map = exrAsset(file);
   // Plane faces +Y; rotate it to face the camera and fill a 2:1 frame (the fixture is 64x32).
   const app = createAuraApp(canvas, {
