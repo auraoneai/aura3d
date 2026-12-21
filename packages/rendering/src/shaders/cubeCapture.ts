@@ -35,7 +35,7 @@ void main(){
     int j=i;
     float u=0.;
     for(int k=0;k<6;k++){ u=u*2.+float(j&1); j>>=1; }
-    u/=64.;
+    u=u/64.+.5/u_settings.z;
     float c=sqrt((1.-u)/(1.+(u_settings.y-1.)*u));
     vec3 h=c*n+sqrt(max(0.,1.-c*c))*(cos(p)*t+sin(p)*b);
     vec3 l=reflect(-n,h);
@@ -43,7 +43,7 @@ void main(){
     float lod=0.;
     if(u_settings.w>0.){
       float d=c*c*(u_settings.y-1.)+1.;
-      lod=clamp(.5+.5*log2(6.*u_settings.w*u_settings.w*d*d/(u_settings.z*u_settings.y)),0.,max(0.,log2(u_settings.w/4.)));
+      lod=clamp(1.+.5*log2(6.*u_settings.w*u_settings.w*d*d/(u_settings.z*u_settings.y)),0.,max(0.,log2(u_settings.w/4.)));
     }
     sum+=textureLod(u_source,l,lod)*w;
     weight+=w;
@@ -84,7 +84,7 @@ fn radiance(d: vec3f, lod: f32) -> vec4f {
   for(var i=0u;i<64u;i++){
     if(f32(i)>=aura.u_settings.z){ break; }
     let p=6.28318530718*f32(i)/aura.u_settings.z;
-    let u=f32(reverseBits(i))*2.3283064365386963e-10;
+    let u=f32(reverseBits(i))*2.3283064365386963e-10+.5/aura.u_settings.z;
     let c=sqrt((1.-u)/(1.+(aura.u_settings.y-1.)*u));
     let h=c*n+sqrt(max(0.,1.-c*c))*(cos(p)*t+sin(p)*b);
     let l=reflect(-n,h);
@@ -93,7 +93,7 @@ fn radiance(d: vec3f, lod: f32) -> vec4f {
     let size=aura.u_settings.w;
     if(size>0.){
       let d=c*c*(aura.u_settings.y-1.)+1.;
-      lod=clamp(.5+.5*log2(6.*size*size*d*d/(aura.u_settings.z*aura.u_settings.y)),0.,max(0.,log2(size/4.)));
+      lod=clamp(1.+.5*log2(6.*size*size*d*d/(aura.u_settings.z*aura.u_settings.y)),0.,max(0.,log2(size/4.)));
     }
     sum+=radiance(l,lod)*w;
     weight+=w;

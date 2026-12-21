@@ -213,16 +213,16 @@ const PYRAMID_FACE_FLOOR = 4;
 
 /**
  * Source level whose texel covers the solid angle one of `samples` GGX samples stands for (V = N, so pdf = D / 4):
- * 0.5 log2(6 F^2 / (pi N D)), plus half a level so neighbouring samples overlap. `cosTheta` is N.H and `alpha2` roughness^4. The GPU filter evaluates the same expression.
+ * 0.5 log2(6 F^2 / (pi N D)), plus one level so neighbouring samples overlap (GPU Gems 3, 20.4). `cosTheta` is N.H and `alpha2` roughness^4. The GPU filter evaluates the same expression.
  */
 export function ggxSampleLod(cosTheta: number, alpha2: number, samples: number, faceSize: number): number {
   const d = cosTheta * cosTheta * (alpha2 - 1) + 1;
   const density = alpha2 / (Math.PI * d * d);
-  const lod = 0.5 + 0.5 * Math.log2((6 * faceSize * faceSize) / (Math.PI * samples * density));
+  const lod = 1 + 0.5 * Math.log2((6 * faceSize * faceSize) / (Math.PI * samples * density));
   return Math.min(Math.max(0, Math.log2(faceSize / PYRAMID_FACE_FLOOR)), Math.max(0, lod));
 }
 
-/** Hammersley point set (radical inverse, base 2). */
+/** Hammersley point set (radical inverse, base 2), centred in its strata: without the half step the lobe's centre counts twice. */
 function hammersley(i: number, n: number): [number, number] {
   let bits = i;
   let inv = 0;
@@ -232,7 +232,7 @@ function hammersley(i: number, n: number): [number, number] {
     bits >>= 1;
     denom *= 0.5;
   }
-  return [i / n, inv];
+  return [i / n, inv + 0.5 / n];
 }
 
 /** GGX importance sample around +Z (tangent space), alpha = roughness². */
