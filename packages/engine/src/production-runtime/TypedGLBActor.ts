@@ -876,11 +876,9 @@ function linkOwnerAbortSignal(caller: AbortSignal | undefined, owner: AbortSigna
 }
 
 async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<TypedGLBActor> {
-  const settled = await withSettledVariantDigest(withResolvedAssetVariant(options));
-  options = settled;
-  const assetVariant = settled[resolvedAssetVariantKey];
-  // Capture ownership and policy before the first await. A later app mount may
-  // start while this model is loading, but it cannot change this actor's flags.
+  // Capture ownership and policy before the first await (including the variant
+  // digest pin below). A later app mount may start while this model is loading,
+  // but it cannot change this actor's flags.
   const animationContext = actorAnimationContextFor(options.runtimeOwner);
   const initialFlags = typedGLBActorQrFlags(options.runtimeOwner);
   // The model document's derived URL and integrity belong only to that model.
@@ -888,6 +886,12 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
   // and combine it with their own independently admitted asset metadata.
   const customTextureRequest = mergeAssetRequestOptions({}, options.request);
   const customTextureMaxDimension = options.maxTextureSize;
+  // The model document's own request is snapshotted here too (headers copied, signal and
+  // progress kept), so mutating the caller's request during the digest pin cannot leak in.
+  if (options.request) options = { ...options, request: { ...options.request, ...mergeAssetRequestOptions({}, options.request) } };
+  const settled = await withSettledVariantDigest(withResolvedAssetVariant(options));
+  options = settled;
+  const assetVariant = settled[resolvedAssetVariantKey];
   if (isActorAnimationContextDisposed(animationContext)) throw actorLoadCancelled();
   if (options.customMaterialOverrides?.length && options.customMaterialFactory) {
     throw unsupportedCustomModelMaterial("whole-model and per-slot custom replacements cannot be combined");

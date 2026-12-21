@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { lobeTexturePackPlan } from "../../../packages/rendering/src/materials/LobeTexturePack";
 import { RectAreaLight, Scene, PointLight, SpotLight } from "@aura3d/scene";
 import { Vector3 } from "@aura3d/math";
 import {
@@ -970,7 +971,16 @@ describe("PBR material and direct light contracts", () => {
 	      iridescenceThicknessTextureTransform: { offset: [1.11, 1.12], scale: [3.1, 3.2], rotation: 1.13 },
       dispersion: 12
     };
-    expect(() => new TexturedPBRMaterial(options)).toThrow(/16-sampler/);
+    // Materials lane (753269f0cb): every extension map at once exceeds WebGL2's 16 texture units; instead of the
+    // old "16-sampler" refusal the material is accepted and its extension maps are packed into texture arrays.
+    const packed = new TexturedPBRMaterial(options);
+    const packPlan = lobeTexturePackPlan(packed);
+    expect(packPlan).toBeDefined();
+    for (const key of Object.keys(options)) {
+      if (!key.endsWith("Texture") || ["baseColorTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture", "emissiveTexture"].includes(key)) continue;
+      expect(packPlan!.slots[key.slice(0, -"Texture".length)], `${key} packed`).toBeDefined();
+    }
+    packed.dispose();
     const coreSlots = ["baseColor", "normal", "metallicRoughness", "occlusion", "emissive"];
     const family = (slots: string[]) => new TexturedPBRMaterial(Object.fromEntries(
       Object.entries(options).filter(([key]) => !key.endsWith("Texture") || [...coreSlots, ...slots].some(slot => key === `${slot}Texture`))

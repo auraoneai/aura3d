@@ -142,14 +142,16 @@ describe("PostProcessComposer", () => {
       "depth-of-field-with-depth-binding",
       "ssao-with-depth-binding",
       "fxaa",
-      "taa"
+      "taa",
+      // options-truth lane (533e853796): SMAA runs on the legacy post chain, so it moved from unsupported to supported.
+      "smaa"
     ]));
+    expect(report.unsupportedEffects.map(({ name }) => name)).not.toContain("smaa");
     expect(report.supportsRenderTargets).toBe(true);
     expect(report.supportsPresentation).toBe(true);
     expect(report.supportsPixelReadback).toBe(true);
     expect(report.supportsRendererOwnedDepthEffects).toBe(true);
     expect(report.unsupportedEffects).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "smaa" }),
       expect.objectContaining({ name: "hdr-render-target-postprocess", requiredCapability: "hdr-render-targets" }),
       expect.objectContaining({ name: "hdr-float-readback-postprocess", requiredCapability: "float-readback" })
     ]));
