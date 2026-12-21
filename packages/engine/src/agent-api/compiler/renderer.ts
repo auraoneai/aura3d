@@ -1307,7 +1307,7 @@ export async function createProductionRuntimeSceneRenderer(
     };
     // `renderer.pathTrace`: progressive GPU path tracer over the frame (loaded on demand when a scene holds the node).
     let pathTracerImpl: import("./pathTrace.js").ProductionPathTracer | undefined = findPathTraceSpecs(snapshot.nodes).length > 0
-      ? (await import("./pathTrace.js")).createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); })
+      ? (await import("./pathTrace.js")).createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); }, explicitMountQualityTier(rendererOptions))
       : undefined;
     ensureMountActive();
     let pathTracerLoading: Promise<unknown> | undefined;
@@ -1316,7 +1316,7 @@ export async function createProductionRuntimeSceneRenderer(
         if (findPathTraceSpecs(liveSceneNodes()).length > 0) {
           pathTracerLoading ??= import("./pathTrace.js").then((mod) => {
             if (disposed || mountAbort.signal.aborted) return;
-            pathTracerImpl ??= mod.createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); });
+            pathTracerImpl ??= mod.createProductionPathTracer(productionRenderer, (message) => { runtimeWarnings.add(message); }, explicitMountQualityTier(rendererOptions));
             notifyCommittedResource();
           });
         }

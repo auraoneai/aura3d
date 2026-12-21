@@ -7,16 +7,16 @@
  * frame's post stack applies to the traced image and pixels whose primary ray escapes keep the raster background.
  */
 
-import type { CameraLike, PostPassDescriptor, Renderer, RenderItem, RenderSource, Texture } from "@aura3d/rendering";
+import type { PostPassDescriptor, Renderer, RenderItem, RenderSource, Texture } from "@aura3d/rendering";
 import { runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraSceneSnapshot } from "../nodes/types.js";
 import { findPathTraceSpecs, publishPathTraceStats, type AuraPathTraceNodeSpec } from "../pathtrace/state.js";
 import { PT_DISPLAY_PASS_GLSL } from "../pathtrace/shaders.js";
-import { ScenePathTracer, type ScenePathTraceOutput, type ScenePathTracerSettings } from "../pathtrace/runtime.js";
+import { ScenePathTracer, type ScenePathTraceCamera, type ScenePathTraceOutput, type ScenePathTracerSettings } from "../pathtrace/runtime.js";
 
 export interface ProductionPathTracer {
   /** Traces this frame and returns the source with the display pass appended (the source itself when not tracing). */
-  prepare(source: RenderSource, snapshot: AuraSceneSnapshot, camera: CameraLike | undefined, width: number, height: number): RenderSource;
+  prepare(source: RenderSource, snapshot: AuraSceneSnapshot, camera: ScenePathTraceCamera | undefined, width: number, height: number): RenderSource;
   /** Whether the scene still holds an enabled path trace node. */
   active(snapshot: AuraSceneSnapshot): boolean;
   dispose(): void;
@@ -71,7 +71,7 @@ function itemsOf(source: RenderSource): RenderItem[] {
   return [...(source.collectRenderItems?.() ?? []), ...(source.renderItems ?? [])];
 }
 
-export function createProductionPathTracer(renderer: Renderer, warn: (message: string) => void): ProductionPathTracer {
+export function createProductionPathTracer(renderer: Renderer, warn: (message: string) => void, mountTier?: Tier): ProductionPathTracer {
   const tracers = new Map<string, { tracer: ScenePathTracer; output: ScenePathTraceOutput | null; passes: Map<boolean, PostPassDescriptor> }>();
   const reported = new Set<string>();
   const report = (message: string): void => {
@@ -79,7 +79,8 @@ export function createProductionPathTracer(renderer: Renderer, warn: (message: s
     reported.add(message);
     warn(message);
   };
-  const tierOf = (): Tier => (runtimeQualityDeviceStateFor(renderer.device)?.postTier as Tier | undefined) ?? "high";
+  // The governor's live post tier wins; otherwise the app's explicit `renderer.quality` tier; otherwise high.
+  const tierOf = (): Tier => (runtimeQualityDeviceStateFor(renderer.device)?.postTier as Tier | undefined) ?? mountTier ?? "high";
   const retire = (keep: ReadonlySet<string>): void => {
     for (const [id, entry] of tracers) {
       if (keep.has(id)) continue;

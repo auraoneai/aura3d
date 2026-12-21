@@ -29,7 +29,6 @@ import {
   VertexBuffer,
   VertexFormat,
   buildDenoiserUniforms,
-  type CameraLike,
   type CollectedLight,
   type ComputeBuffer,
   type ComputeContext,
@@ -62,11 +61,21 @@ export interface ScenePathTracerSettings {
   readonly atlasTileSize: number;
 }
 
+/** The frame camera fields the tracer reads (a superset-compatible view of the renderer's camera). */
+export interface ScenePathTraceCamera {
+  readonly viewProjectionMatrix?: ArrayLike<number>;
+  readonly viewMatrix?: ArrayLike<number>;
+  readonly projectionMatrix?: ArrayLike<number>;
+  readonly position?: readonly [number, number, number];
+  readonly near?: number;
+  readonly projection?: "perspective" | "orthographic";
+}
+
 export interface ScenePathTraceFrameInput {
   readonly items: readonly RenderItem[];
   readonly lights: readonly CollectedLight[];
   readonly environment: EnvironmentLightingOptions | false | undefined;
-  readonly camera: CameraLike;
+  readonly camera: ScenePathTraceCamera;
   /** Canvas size in device pixels. */
   readonly width: number;
   readonly height: number;
@@ -115,8 +124,8 @@ function hashFloats(values: ArrayLike<number>, seed = 0x811c9dc5): number {
 }
 
 /** Camera uniforms shared by both backends. */
-export function pathTraceCameraUniforms(camera: CameraLike): { readonly invViewProj: Float32Array; readonly camera: readonly number[]; readonly ray: readonly number[] } {
-  const vp = camera.viewProjectionMatrix;
+export function pathTraceCameraUniforms(camera: ScenePathTraceCamera): { readonly invViewProj: Float32Array; readonly camera: readonly number[]; readonly ray: readonly number[] } {
+  const vp = camera.viewProjectionMatrix ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const inv = invertMat4(vp) ?? new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const view = camera.viewMatrix;
   const forward = view ? [-view[2]!, -view[6]!, -view[10]!] : [0, 0, -1];
