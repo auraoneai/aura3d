@@ -77,5 +77,5 @@ export function globalIlluminationSsgiFallback(target: object | undefined): bool
 
 /** True when the scene authors a node the per-frame scene-lighting driver serves. */
 export function sceneLightingDriverNeeded(nodes: readonly AuraSceneNode[]): boolean {
-  return sceneLightingNodes(nodes, "global-illumination").length > 0;
+  return sceneLightingNodes(nodes, "global-illumination").length > 0 || sceneLightingNodes(nodes, "lightmap-bake").length > 0;
 }

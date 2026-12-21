@@ -1,5 +1,7 @@
 /**
- * Per-frame driver for the ray-traced scene-lighting nodes: `effects.globalIllumination({ model: "ddgi" | "auto" })`.
+ * Per-frame driver for the ray-traced scene-lighting nodes: `effects.globalIllumination({ model: "ddgi" | "auto" })`
+ * and `lighting.bakeLightMap(...)`. Lightmapped draws get an `add-indirect` baked lightmap (geometry rebuilt with a
+ * generated UV1 atlas) and take precedence over DDGI on that draw; every other eligible draw samples the probes.
  *
  * Loaded lazily by the production renderer only when the scene authors one of these nodes. It wraps the frame's
  * render source with the renderer's advanced-lighting carrier: before batching it flattens the opaque items into a
@@ -8,13 +10,16 @@
  * (GLSL and WGSL) add the probe irradiance as local diffuse light. Items the generated program cannot shade are
  * left unstamped and counted in `report().unlitDraws`.
  */
-import type { CollectedLight, RenderItem, RenderSource } from "@aura3d/rendering";
+import { prd02ItemIrradianceBindings, type CollectedLight, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import {
   DDGIProbeField, SceneRayTracer, stampAdvancedLightingBinding, traceLightsFromCollected, traceMeshesFromRenderItems,
   ADVANCED_LIGHTING_BINDING, type AdvancedLightingFrame, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneNode } from "../nodes/types.js";
-import { ADVANCED_LIGHTING_PREPARE_FRAME, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
+import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
+import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
+import type { Geometry } from "@aura3d/rendering";
+import type { NativeBakedLightmapRenderData, NativeLightmapBake } from "@aura3d/rendering/lighting";
 import { sceneLightingNodes } from "./sceneLighting.js";
 
 /** Quality tier names as the renderer resolves them. */
@@ -28,7 +33,17 @@ export interface SceneLightingDriverOptions {
   readonly warn: (message: string) => void;
 }
 
+export interface SceneLightingLightmapReport {
+  readonly name: string;
+  /** "baking" until the first pass is applied; "refining" while the full-sample pass runs; then "complete". */
+  readonly state: "pending" | "baking" | "refining" | "complete" | "failed";
+  readonly samples: number;
+  readonly resolution: number;
+  readonly error?: string;
+}
+
 export interface SceneLightingReport {
+  readonly lightmaps: readonly SceneLightingLightmapReport[];
   readonly ddgi: null | {
     readonly probes: number;
     readonly convergedProbes: number;
@@ -46,6 +61,15 @@ export interface SceneLightingDriver {
   wrapSource<T extends RenderSource>(source: T): T;
   report(): SceneLightingReport;
   dispose(): void;
+}
+
+interface LightmapNodeConfig {
+  readonly samples?: number;
+  readonly resolution?: number;
+  readonly maxDistance?: number;
+  readonly targets?: readonly string[];
+  readonly budgetMs?: number;
+  readonly intensity?: number;
 }
 
 interface GiNodeConfig {
@@ -92,17 +116,53 @@ function isTraceable(item: RenderItem): boolean {
   return item.geometry?.topology === "triangles" && !/unlit|line|sprite|particle|sky|background/i.test(key);
 }
 
+/** Most lightmap targets one scene bakes when the node names none. */
+const MAX_DEFAULT_LIGHTMAP_TARGETS = 16;
+const QUICK_PASS_SAMPLES = 8;
+
+interface LightmapState {
+  readonly name: string;
+  readonly signature: string;
+  readonly resolution: number;
+  readonly prepared: ReturnType<typeof prepareLightmapTarget>;
+  map: NativeBakedLightmapRenderData | null;
+  mapSamples: number;
+  job: NativeLightmapBake | null;
+  jobSamples: number;
+  error?: string;
+}
+
 export function createSceneLightingDriver(options: SceneLightingDriverOptions): SceneLightingDriver | null {
   const giNodes = sceneLightingNodes(options.nodes, "global-illumination");
-  if (giNodes.length === 0) return null;
+  const bakeNodes = sceneLightingNodes(options.nodes, "lightmap-bake");
+  if (giNodes.length === 0 && bakeNodes.length === 0) return null;
   if (giNodes.length > 1) options.warn(`GI_DUPLICATE: ${giNodes.length} effects.globalIllumination nodes; the first one drives the probe field.`);
-  const config = ((giNodes[0] as { readonly userData?: { readonly auraGlobalIllumination?: GiNodeConfig } }).userData?.auraGlobalIllumination ?? {}) as GiNodeConfig;
+  if (bakeNodes.length > 1) options.warn(`LIGHTMAP_DUPLICATE: ${bakeNodes.length} lighting.bakeLightMap nodes; the first one configures baking.`);
   const low = options.tier === "low";
-  const rays = config.raysPerProbe ?? (low ? 32 : options.tier === "ultra" ? 128 : 64);
-  const field = new DDGIProbeField({ ...config.probeGrid, raysPerProbe: rays, ...(config.intensity !== undefined ? { intensity: config.intensity } : {}) });
-  // The probe update is CPU ray tracing; the budget is per frame wall time. Low tier halves it (visible, slower convergence).
-  const budgetMs = Math.max(0.05, (config.maxUpdateMs ?? 0.4) * (low ? 0.5 : 1));
-  const intensity = field.volume.intensity;
+
+  // --- DDGI -------------------------------------------------------------------------------------------------
+  const config = giNodes.length
+    ? ((giNodes[0] as { readonly userData?: { readonly auraGlobalIllumination?: GiNodeConfig } }).userData?.auraGlobalIllumination ?? {}) as GiNodeConfig
+    : undefined;
+  const rays = config?.raysPerProbe ?? (low ? 32 : options.tier === "ultra" ? 128 : 64);
+  const field = config ? new DDGIProbeField({ ...config.probeGrid, raysPerProbe: rays, ...(config.intensity !== undefined ? { intensity: config.intensity } : {}) }) : null;
+  // Probe updates are CPU ray tracing; the budget is per-frame wall time. Low tier halves it (slower convergence).
+  const budgetMs = Math.max(0.05, (config?.maxUpdateMs ?? 0.4) * (low ? 0.5 : 1));
+
+  // --- Lightmaps ----------------------------------------------------------------------------------------------
+  const bake = bakeNodes.length
+    ? ((bakeNodes[0] as { readonly userData?: { readonly auraLightMapBake?: LightmapNodeConfig } }).userData?.auraLightMapBake ?? {}) as LightmapNodeConfig
+    : undefined;
+  const bakeSamples = Math.max(1, Math.round((bake?.samples ?? 64) * (low ? 0.5 : 1)));
+  const bakeResolution = Math.max(4, Math.round((bake?.resolution ?? 64) * (low ? 0.5 : 1)));
+  const bakeBudgetMs = Math.max(0.1, (bake?.budgetMs ?? 4) * (low ? 0.5 : 1));
+  const bakeIntensity = bake?.intensity ?? 1;
+  const bakeTargets = bake?.targets ? new Set(bake.targets) : undefined;
+  const lightmaps = new Map<string, LightmapState>();
+  const lightmapGeometries = new WeakMap<object, Geometry>();
+  const sky = field?.skyRadiance ?? ([0.25, 0.3, 0.38] as const);
+  let warnedTargets = false;
+
   let tracer: SceneRayTracer | null = null;
   let signature = "";
   let lightKey = "";
@@ -111,48 +171,144 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   let unlit = 0;
   let disposed = false;
   let warnedTruncated = false;
-  // A scene change invalidates radiance: drop hysteresis so the field re-converges quickly.
+  // A scene or light change invalidates radiance: run full probe updates for a few frames to re-converge quickly.
   let warmFrames = 0;
   let lastFrameIndex = -1;
+  const ownPackets = new WeakSet<object>();
+
+  const bakeSignature = (item: RenderItem): string => {
+    const m = itemWorldMatrix(item);
+    return `${identity(item.geometry)}:${item.geometry.vertexBuffer.revision}:${Array.from({ length: 16 }, (_, i) => (m[i] ?? 0).toFixed(4)).join(",")}`;
+  };
+
+  const updateLightmaps = (items: readonly RenderItem[], traced: readonly SceneTraceLight[], relight: boolean) => {
+    if (!bake || !tracer) return;
+    const seen = new Set<string>();
+    let candidates = 0;
+    for (const item of items) {
+      const name = advancedLightingOrigin(item)?.name;
+      if (!name || (bakeTargets && !bakeTargets.has(name)) || seen.has(name)) continue;
+      if (!isTraceable(item) || !options.eligible(item)) continue;
+      const reason = lightmapIneligibility(item);
+      if (reason) {
+        if (bakeTargets && !lightmaps.has(name)) options.warn(`LIGHTMAP_TARGET_UNSUPPORTED: "${name}" cannot be baked (${reason}).`);
+        continue;
+      }
+      candidates += 1;
+      if (!bakeTargets && candidates > MAX_DEFAULT_LIGHTMAP_TARGETS) {
+        if (!warnedTargets) { warnedTargets = true; options.warn(`LIGHTMAP_TARGET_LIMIT: baking the first ${MAX_DEFAULT_LIGHTMAP_TARGETS} static meshes; name the rest in lighting.bakeLightMap({ targets }).`); }
+        break;
+      }
+      seen.add(name);
+      const sig = bakeSignature(item);
+      const current = lightmaps.get(name);
+      if (current && current.signature === sig) { if (relight) { current.job = null; current.jobSamples = 0; } continue; }
+      current?.map?.texture.dispose();
+      try {
+        const prepared = prepareLightmapTarget(item, bakeResolution);
+        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared, map: null, mapSamples: 0, job: null, jobSamples: 0 });
+      } catch (error) {
+        lightmaps.set(name, { name, signature: sig, resolution: bakeResolution, prepared: undefined as never, map: null, mapSamples: 0, job: null, jobSamples: 0, error: String((error as Error).message ?? error) });
+        options.warn(`LIGHTMAP_ATLAS_FAILED: "${name}": ${String((error as Error).message ?? error)}`);
+      }
+    }
+    // Progressive bake: quick low-sample pass first, then the full pass; one budget across all targets per frame.
+    const deadline = performance.now() + bakeBudgetMs;
+    const maxDistance = bake.maxDistance ?? (tracer.bounds ? Math.hypot(...[0, 1, 2].map((a) => tracer!.bounds!.max[a]! - tracer!.bounds!.min[a]!)) : 100);
+    for (const state of lightmaps.values()) {
+      if (state.error || (state.map && state.mapSamples >= bakeSamples && !state.job)) continue;
+      if (!state.job) {
+        const samples = state.mapSamples === 0 ? Math.min(QUICK_PASS_SAMPLES, bakeSamples) : bakeSamples;
+        state.job = startLightmapBake(state.prepared, tracer, traced, samples, sky, maxDistance);
+        state.jobSamples = samples;
+      }
+      while (state.job.status !== "complete" && performance.now() < deadline) {
+        const step = state.job.step(64);
+        if (step.status === "failed" || step.status === "cancelled") { state.error = `bake ${step.status}`; break; }
+      }
+      if (state.job.status === "complete") {
+        state.map?.texture.dispose();
+        state.map = state.job.createRenderData();
+        state.mapSamples = state.jobSamples;
+        state.job = null;
+      }
+      if (performance.now() >= deadline) break;
+    }
+  };
+
+  const geometryFor = (state: LightmapState): Geometry => {
+    let geometry = lightmapGeometries.get(state.prepared);
+    if (!geometry) { geometry = state.prepared.geometry; lightmapGeometries.set(state.prepared, geometry); }
+    return geometry;
+  };
 
   const prepare = (items: readonly RenderItem[], frame: AdvancedLightingFrame, lights: readonly CollectedLight[]): readonly RenderItem[] => {
     const traceable = items.filter(isTraceable);
     const nextSignature = sceneSignature(traceable);
+    let sceneChanged = false;
     if (!tracer || nextSignature !== signature) {
       tracer = new SceneRayTracer(traceMeshesFromRenderItems(traceable));
       signature = nextSignature;
       warmFrames = 4;
+      sceneChanged = true;
       if (tracer.truncated && !warnedTruncated) {
         warnedTruncated = true;
-        options.warn(`GI_SCENE_TRUNCATED: the DDGI tracer keeps the first ${tracer.triangleCount} triangles of the scene.`);
+        options.warn(`GI_SCENE_TRUNCATED: the scene tracer keeps the first ${tracer.triangleCount} triangles of the scene.`);
       }
     }
     const traced = traceLightsFromCollected(lights);
     const nextLights = lightSignature(traced);
-    if (nextLights !== lightKey) { lightKey = nextLights; warmFrames = Math.max(warmFrames, 4); }
-    // One probe update per frame: reflection-probe faces and extra views of the same frame reuse it.
+    const lightsChanged = nextLights !== lightKey;
+    if (lightsChanged) { lightKey = nextLights; warmFrames = Math.max(warmFrames, 4); }
+    // One update per frame: reflection-probe faces and extra views of the same frame reuse it.
     if (frame.frameIndex !== lastFrameIndex) {
       lastFrameIndex = frame.frameIndex;
       const started = performance.now();
-      // While warming, update every probe once per frame so the first frames already carry indirect light.
-      field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
+      if (field) {
+        // While warming, update every probe so the first frames already carry indirect light.
+        field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
+      }
       if (warmFrames > 0) warmFrames -= 1;
+      // A moved occluder or light restarts every bake (a mesh's own move re-atlases just that mesh).
+      updateLightmaps(items, traced, (sceneChanged || lightsChanged) && lightmaps.size > 0);
       lastUpdateMs = performance.now() - started;
     }
-    const data = field.renderData();
-    const revision = data.revision;
-    const source: AdvancedLightingSource = {
-      kind: "ddgi", data, intensity,
-      assertCurrent: () => { if (disposed || field.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: DDGI probes changed while rendering"); },
-      current: () => field.renderData()
-    };
+    let ddgiSource: AdvancedLightingSource | undefined;
+    if (field) {
+      const data = field.renderData();
+      const revision = data.revision;
+      ddgiSource = {
+        kind: "ddgi", data, intensity: field.volume.intensity,
+        assertCurrent: () => { if (disposed || field.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: DDGI probes changed while rendering"); },
+        current: () => field.renderData()
+      };
+    }
     stamped = 0; unlit = 0;
+    const own = (item: RenderItem): RenderItem => {
+      const packet = (item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING];
+      if (packet) ownPackets.add(packet as object);
+      return item;
+    };
     return items.map((item) => {
       if ((item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING]) return item;
       if (!isTraceable(item)) return item;
-      if (!item.geometry.vertexBuffer.format.hasAttribute("normal") || !options.eligible(item)) { unlit += 1; return item; }
+      if (!item.geometry.vertexBuffer.format.hasAttribute("normal") || !options.eligible(item)) {
+        if (field) unlit += 1;
+        return item;
+      }
+      const name = advancedLightingOrigin(item)?.name;
+      const map = name !== undefined ? lightmaps.get(name) : undefined;
+      if (map?.map && map.signature === bakeSignature(item)) {
+        const data = map.map;
+        const lightmapped = { ...item, geometry: geometryFor(map) };
+        return own(stampAdvancedLightingBinding(lightmapped, frame, {
+          kind: "lightmap", data, intensity: bakeIntensity, composition: "add-indirect",
+          assertCurrent: () => { if (disposed || data.texture.disposed) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: lightmap replaced while rendering"); }
+        }));
+      }
+      if (!ddgiSource) return item;
       stamped += 1;
-      return stampAdvancedLightingBinding(item, frame, source);
+      return own(stampAdvancedLightingBinding(item, frame, ddgiSource));
     });
   };
 
@@ -163,22 +319,55 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       const lights = [...(source.collectedLights ?? [])];
       const chained: AdvancedLightingPrepareFrame = (items, frame, stage, beforeCollect) => {
         if (stage === "before-batching") return prepare(previous ? previous(items, frame, stage) : items, frame, lights);
-        return previous ? previous(items, frame, stage, beforeCollect) : items;
+        // An authored PRD02 irradiance volume, bound by a frame contributor after batching, owns its draws' diffuse
+        // light: drop this driver's packet from those draws (and from the pre-contributor list the bridge compares).
+        const dropped = new Set<unknown>();
+        const strip = (item: RenderItem): RenderItem => {
+          const packet = (item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING];
+          if (!packet || !ownPackets.has(packet as object)) return item;
+          if (!dropped.has(packet) && !prd02ItemIrradianceBindings(item, frame.device)) return item;
+          dropped.add(packet);
+          const { [ADVANCED_LIGHTING_BINDING]: _removed, ...rest } = item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown };
+          return rest as RenderItem;
+        };
+        const kept = items.map(strip);
+        const keptBefore = beforeCollect?.map((item) => {
+          const packet = (item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING];
+          if (!packet || !dropped.has(packet)) return item;
+          const { [ADVANCED_LIGHTING_BINDING]: _removed, ...rest } = item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown };
+          return rest as RenderItem;
+        });
+        return previous ? previous(kept, frame, stage, keptBefore) : kept;
       };
       return { ...source, [ADVANCED_LIGHTING_PREPARE_FRAME]: chained };
     },
     report(): SceneLightingReport {
-      return { ddgi: {
-        probes: field.volume.totalProbes,
-        convergedProbes: field.convergedProbes,
-        inactiveProbes: Array.from({ length: field.volume.totalProbes }, (_, i) => field.isProbeActive(i) ? 0 : 1).reduce<number>((a, b) => a + b, 0),
-        lastUpdateMs,
-        raysPerFrame: rays,
-        triangles: (tracer as SceneRayTracer | null)?.triangleCount ?? 0,
-        stampedDraws: stamped,
-        unlitDraws: unlit
-      } };
+      return {
+        lightmaps: [...lightmaps.values()].map((state) => ({
+          name: state.name,
+          state: state.error ? "failed" : !state.map ? (state.job ? "baking" : "pending") : state.job || state.mapSamples < bakeSamples ? "refining" : "complete",
+          samples: state.mapSamples,
+          resolution: state.resolution,
+          ...(state.error ? { error: state.error } : {})
+        })),
+        ddgi: field ? {
+          probes: field.volume.totalProbes,
+          convergedProbes: field.convergedProbes,
+          inactiveProbes: Array.from({ length: field.volume.totalProbes }, (_, i) => field.isProbeActive(i) ? 0 : 1).reduce<number>((a, b) => a + b, 0),
+          lastUpdateMs,
+          raysPerFrame: rays,
+          triangles: (tracer as SceneRayTracer | null)?.triangleCount ?? 0,
+          stampedDraws: stamped,
+          unlitDraws: unlit
+        } : null
+      };
     },
-    dispose(): void { if (!disposed) { disposed = true; field.dispose(); } }
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      field?.dispose();
+      for (const state of lightmaps.values()) state.map?.texture.dispose();
+      lightmaps.clear();
+    }
   };
 }

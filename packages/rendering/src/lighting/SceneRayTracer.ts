@@ -290,3 +290,52 @@ export function sphericalFibonacci(count: number, rotation: number): Float32Arra
   }
   return out;
 }
+
+/**
+ * Diffuse irradiance arriving at `point` (normal `normal`) by cosine-weighted hemisphere sampling against the
+ * tracer: each ray returns the hit surface's emission plus its albedo / π times the direct irradiance there
+ * (one bounce), or `sky` when it escapes within `maxDistance`. `E = π / N · Σ L`. `seed` decorrelates texels.
+ * The estimate excludes the point's own direct light, so it composes additively with dynamic direct lighting.
+ */
+export function gatherIndirectIrradiance(tracer: SceneRayTracer, lights: readonly SceneTraceLight[], point: TraceVec3, normal: TraceVec3,
+  samples: number, sky: TraceVec3, maxDistance: number, seed: number,
+  secondary?: (point: TraceVec3, normal: TraceVec3) => TraceVec3): [number, number, number] {
+  const len = Math.hypot(normal[0], normal[1], normal[2]) || 1;
+  const n: TraceVec3 = [normal[0] / len, normal[1] / len, normal[2] / len];
+  const up: TraceVec3 = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let tx = up[1] * n[2] - up[2] * n[1], ty = up[2] * n[0] - up[0] * n[2], tz = up[0] * n[1] - up[1] * n[0];
+  const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+  const bx = n[1] * tz - n[2] * ty, by = n[2] * tx - n[0] * tz, bz = n[0] * ty - n[1] * tx;
+  const origin: TraceVec3 = [point[0] + n[0] * 2e-3, point[1] + n[1] * 2e-3, point[2] + n[2] * 2e-3];
+  const rotation = fract(seed * 0.6180339887);
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < samples; i += 1) {
+    // Stratified Hammersley point, Cranley-Patterson rotated per texel.
+    const u1 = fract((i + 0.5) / samples + rotation);
+    const u2 = fract(radicalInverse(i) + rotation * 0.7548776662);
+    const radius = Math.sqrt(u1), phi = 2 * Math.PI * u2;
+    const x = radius * Math.cos(phi), y = radius * Math.sin(phi), z = Math.sqrt(Math.max(0, 1 - u1));
+    const dir: TraceVec3 = [tx * x + bx * y + n[0] * z, ty * x + by * y + n[1] * z, tz * x + bz * y + n[2] * z];
+    const hit = tracer.trace(origin, dir, maxDistance);
+    if (!hit) { r += sky[0]; g += sky[1]; b += sky[2]; continue; }
+    if (hit.backface) continue;
+    const direct = tracer.directIrradiance(hit.point, hit.normal, lights);
+    const extra = secondary ? secondary(hit.point, hit.normal) : [0, 0, 0] as const;
+    r += hit.emission[0] + hit.albedo[0] / Math.PI * (direct[0] + extra[0]);
+    g += hit.emission[1] + hit.albedo[1] / Math.PI * (direct[1] + extra[1]);
+    b += hit.emission[2] + hit.albedo[2] / Math.PI * (direct[2] + extra[2]);
+  }
+  const scale = Math.PI / Math.max(1, samples);
+  return [r * scale, g * scale, b * scale];
+}
+
+function fract(value: number): number { return value - Math.floor(value); }
+function radicalInverse(index: number): number {
+  let bits = index >>> 0;
+  bits = ((bits << 16) | (bits >>> 16)) >>> 0;
+  bits = (((bits & 0x55555555) << 1) | ((bits & 0xaaaaaaaa) >>> 1)) >>> 0;
+  bits = (((bits & 0x33333333) << 2) | ((bits & 0xcccccccc) >>> 2)) >>> 0;
+  bits = (((bits & 0x0f0f0f0f) << 4) | ((bits & 0xf0f0f0f0) >>> 4)) >>> 0;
+  bits = (((bits & 0x00ff00ff) << 8) | ((bits & 0xff00ff00) >>> 8)) >>> 0;
+  return bits / 4294967296;
+}

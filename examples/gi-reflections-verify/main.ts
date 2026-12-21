@@ -58,6 +58,10 @@ const CASES: readonly VerifyCase[] = [
       .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
       .add(effects.globalIllumination({ model: "ssgi" })),
     note: "Cornell box + SSGI (screen-space model), the WebGPU no-skip check" },
+  { id: "lightmap-room", build: () => room()
+      .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
+      .add(lighting.bakeLightMap({ targets: ["floor", "back-wall", "ceiling"], resolution: 128, samples: 64, budgetMs: 8 })),
+    note: "Cornell box + lighting.bakeLightMap on floor, back wall and ceiling (baked indirect, dynamic direct)" },
   { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 
@@ -116,8 +120,8 @@ async function main(): Promise<void> {
   });
   try {
     await waitForReady();
-    // Let progressive systems (probe updates, bakes) converge before timing.
-    await sampleFrames(60);
+    // Let progressive systems (probe updates, bakes) converge before timing; lightmap bakes need longer.
+    await sampleFrames(entry.id.startsWith("lightmap") ? 600 : 60);
     const intervals = await sampleFrames(FRAME_SAMPLES);
     const diagnostics = app.diagnostics() as { readonly warnings?: readonly string[]; readonly renderer?: { readonly backend?: string } };
     const result = {

@@ -116,6 +116,12 @@ export interface AuraBakeLightMapOptions extends LightMapBakerOptions {
   readonly name?: string;
   readonly bounds?: VoxelBounds;
   readonly voxelResolution?: 32 | 64 | 128;
+  /** Names of the scene meshes to bake. Default: the first 16 static lit meshes. */
+  readonly targets?: readonly string[];
+  /** Bake time per frame in milliseconds (default 4; halved on the low quality tier). */
+  readonly budgetMs?: number;
+  /** Scale on the baked indirect light (default 1). */
+  readonly intensity?: number;
 }
 
 export interface AuraWavefrontContactShadowOptions extends WavefrontContactShadowOptions {
@@ -538,7 +544,25 @@ export class AuraLightMapBakeBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * One-line progressive in-browser diffuse / AO / SH9 lightmap baker builder.
+ * Bakes indirect light into lightmaps for the scene's static meshes, in the browser, on WebGL2 and WebGPU.
+ *
+ * Each target (a static, uninstanced lit triangle mesh, named in `targets` or the first 16 found) gets a second UV
+ * channel from `geometry.buildUVAtlas` (`resolution` x `resolution` texels; the low quality tier halves it), then a
+ * progressive bake: per texel, `samples` cosine-weighted rays (halved on low) are cast against a BVH of the
+ * scene; each hit returns its emission plus its colour times the shadowed direct light there, and escaping rays
+ * return the sky colour. An 8-sample pass is applied first, then replaced by the full pass. Baking runs within
+ * `budgetMs` per frame and restarts when a light or another mesh moves; a mesh that moves itself is re-atlased.
+ * The map is applied as additive indirect light (direct light stays dynamic) through the generated forward
+ * program. `maxDistance` caps ray length (default: the scene diagonal). `sh9`, `aoRadius`, `bounds` and
+ * `voxelResolution` configure the standalone `createBaker()` helper only. Progress is in
+ * `app.diagnostics().warnings` only for failures (`LIGHTMAP_*` codes).
+ *
+ * @example
+ * import { lighting, primitives, scene } from "@aura3d/engine";
+ *
+ * const room = scene()
+ *   .add(primitives.plane({ name: "floor", size: [4, 4] }))
+ *   .add(lighting.bakeLightMap({ targets: ["floor"], resolution: 128, samples: 64 }));
  */
 export function lightingBakeLightMap(
   options: AuraBakeLightMapOptions = {}
@@ -564,9 +588,18 @@ export function lightingBakeLightMap(
   }
   const sh9 = options.sh9 ?? true;
 
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("lighting.bakeLightMap budgetMs must be finite and positive.");
+  }
+  if (options.intensity !== undefined && (!Number.isFinite(options.intensity) || options.intensity < 0)) {
+    throw new RangeError("lighting.bakeLightMap intensity must be finite and non-negative.");
+  }
+  if (options.targets !== undefined && (!Array.isArray(options.targets) || options.targets.some((t) => typeof t !== "string" || !t))) {
+    throw new RangeError("lighting.bakeLightMap targets must be non-empty mesh names.");
+  }
   const node = {
     kind: "effect",
-    effect: "indirect-light",
+    effect: "lightmap-bake",
     name: options.name ?? `lightmap baker (${resolution}×${resolution}, ${samples} spp)`,
     userData: {
       auraLightMapBake: {
@@ -576,7 +609,10 @@ export function lightingBakeLightMap(
         aoRadius,
         maxDistance: options.maxDistance,
         bounds: options.bounds,
-        voxelResolution
+        voxelResolution,
+        ...(options.targets ? { targets: [...options.targets] } : {}),
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}),
+        ...(options.intensity !== undefined ? { intensity: options.intensity } : {})
       }
     }
   } as unknown as AuraEffectNode;
