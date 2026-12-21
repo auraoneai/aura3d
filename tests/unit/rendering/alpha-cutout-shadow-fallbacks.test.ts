@@ -251,7 +251,7 @@ describe("sprites and lines", () => {
       const mock = device(kind, GENERATED);
       try {
         const [command] = draw(mock, [{ geometry, material, label: "flare", clippingRasterCamera: camera }]);
-        expect(command!.vertexFormat.hasAttribute("uv")).toBe(true);
+        expect(command!.vertexFormat!.hasAttribute("uv")).toBe(true);
         expect(command!.uniforms!.get("u_alphaCutoff")).toBe(0.5);
         expect(command!.uniforms!.has("u_alphaMapTexture")).toBe(true); // billboard mask bound under the alpha-map names
       } finally { material.dispose(); geometry.dispose(); mock.dispose(); }

@@ -819,7 +819,6 @@ export const pointsNodeHandler: NodeHandler<{ readonly kind: "points" }> = {
         ...(n.castShadow !== undefined ? { castShadow: n.castShadow } : {}),
         ...(materialClipping ? { materialClipping } : {}),
         ...(streamCount === undefined ? {} : { drawRange: { start: 0, count: streamCount * (quad ? 6 : 1) } }),
-        ...(n.castShadow !== undefined ? { castShadow: n.castShadow } : {}),
         modelMatrix: modelMatrixFor(n, handle),
         label: record.label
       } satisfies RenderItem
@@ -900,7 +899,6 @@ export const spriteNodeHandler: NodeHandler<{ readonly kind: "sprite" }> = {
         ...(sprite.castShadow !== undefined ? { castShadow: sprite.castShadow } : {}),
         ...surfaceOutputs((node as AuraSpriteNode).material),
         ...(materialClipping ? { materialClipping } : {}),
-        ...((node as AuraSpriteNode).castShadow !== undefined ? { castShadow: (node as AuraSpriteNode).castShadow } : {}),
         modelMatrix: modelMatrixFor(node as AuraSpriteNode, handle),
         label: record.label
       } satisfies RenderItem

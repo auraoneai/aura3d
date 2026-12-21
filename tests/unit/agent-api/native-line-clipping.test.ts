@@ -403,7 +403,7 @@ describe("line, point and sprite clipping propagation", () => {
         const bytes = device.readBuffer(command.vertexBuffer);
         const floats = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
         // Expanded sprite corners carry their quad UVs after the position (stride from the submitted format).
-        const stride = command.vertexFormat.stride / 4;
+        const stride = command.vertexFormat!.stride / 4;
         corners = Array.from({ length: Math.floor(floats.length / stride) }, (_, i) => Array.from(floats.slice(i * stride, i * stride + 3)));
         forwardDraw(command);
       };

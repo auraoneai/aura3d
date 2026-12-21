@@ -21,11 +21,6 @@ export interface AuraSpriteOptions {
   readonly sizeAttenuation?: boolean;
   /** Sprite tint (three's `SpriteMaterial.color`; default white). */
   readonly color?: AuraColor;
-  /**
-   * Cast shadows (three's `Object3D.castShadow`). Default: an alpha-tested or opaque sprite casts, a blended one does
-   * not. With `shadows.rayTraced` the sprite casts its quad turned toward the sun, cut by `map` / `alphaMap` alpha.
-   */
-  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly name?: string;
   readonly visible?: boolean;
@@ -37,7 +32,8 @@ export interface AuraSpriteOptions {
    * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
    * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
    * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
-   * sprites and strokes do.
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
    */
   readonly castShadow?: boolean;
 }
@@ -77,7 +73,6 @@ export function sprite(options: AuraSpriteOptions = {}): AuraNodeBuilder<AuraSpr
     color: options.color,
     ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     material: options.material,
-    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {}),
     visible: options.visible,
     runtime: options.runtime,
     position: options.position,

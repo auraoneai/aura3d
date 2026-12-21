@@ -32,11 +32,6 @@ export interface AuraPointsOptions {
   readonly alphaTest?: number;
   /** Enable alpha blending without depth writes (three's `transparent`). */
   readonly transparent?: boolean;
-  /**
-   * Cast shadows (three's `Object3D.castShadow`; default false, like three's Points). With `shadows.rayTraced` each point
-   * casts a sun-facing square of its on-screen size, cut by `map`, `alphaMap`, `alphaTest` and vertex colour alpha.
-   */
-  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly name?: string;
   readonly visible?: boolean;
@@ -48,7 +43,8 @@ export interface AuraPointsOptions {
    * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
    * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
    * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
-   * sprites and strokes do.
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
    */
   readonly castShadow?: boolean;
 }

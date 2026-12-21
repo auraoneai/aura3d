@@ -3569,7 +3569,8 @@ export interface AuraLineNode extends AuraTransformSpec {
    * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
    * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
    * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
-   * sprites and strokes do.
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
    */
   readonly castShadow?: boolean;
   readonly positions: readonly AuraVec3[] | readonly number[] | Float32Array;
@@ -3600,7 +3601,8 @@ export interface AuraPointsNode extends AuraTransformSpec {
    * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
    * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
    * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
-   * sprites and strokes do.
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
    */
   readonly castShadow?: boolean;
   readonly positions: readonly AuraVec3[] | readonly number[] | Float32Array;
@@ -3619,8 +3621,6 @@ export interface AuraPointsNode extends AuraTransformSpec {
   readonly alphaMap?: AuraMaterialTextureInput;
   readonly alphaTest?: number;
   readonly transparent?: boolean;
-  /** three's `Object3D.castShadow` (default false). */
-  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
@@ -3634,7 +3634,8 @@ export interface AuraSpriteNode extends AuraTransformSpec {
    * Cast a shadow. An alpha-tested (`alphaTest`) or blended (`transparent`, translucent colour) caster cuts its
    * footprint out of the shadow: points by their round / mapped / masked screen footprint, sprites by their map and
    * mask, lines by their stroke alpha (hashed when blended). Absent: points and blended strokes do not cast; opaque
-   * sprites and strokes do.
+   * sprites and strokes do. With `shadows.rayTraced` points, sprites and lines are traced as sun-facing quads of their
+   * on-screen (or world) size, cut by the same alpha.
    */
   readonly castShadow?: boolean;
   readonly map?: AuraMaterialTextureInput;
@@ -3647,8 +3648,6 @@ export interface AuraSpriteNode extends AuraTransformSpec {
   readonly spriteRotation?: number;
   readonly sizeAttenuation?: boolean;
   readonly color?: AuraColor;
-  /** three's `Object3D.castShadow`; absent: the material decides (blended sprites do not cast). */
-  readonly castShadow?: boolean;
   readonly material?: AuraMaterialSpec;
   readonly visible?: boolean;
   readonly runtime?: AuraRuntimeNodeSpec;
