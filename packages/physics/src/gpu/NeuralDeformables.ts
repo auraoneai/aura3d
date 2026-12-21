@@ -78,6 +78,12 @@ export const CLOTH_WEAVE_MATERIALS: Readonly<Record<ClothWeavePreset, ClothWeave
 
 export interface WebGpuComputeBufferLike {
   destroy?(): void;
+  /** Optional `GPUBuffer.mapAsync` (MAP_READ staging buffers used for GPU -> CPU readback). */
+  mapAsync?(mode: number, offset?: number, size?: number): Promise<void>;
+  /** Optional `GPUBuffer.getMappedRange`; valid only while the buffer is mapped. */
+  getMappedRange?(offset?: number, size?: number): ArrayBuffer;
+  /** Optional `GPUBuffer.unmap`. */
+  unmap?(): void;
 }
 
 export interface WebGpuComputeTextureLike {
@@ -94,6 +100,14 @@ export interface WebGpuComputePassEncoderLike {
 
 export interface WebGpuComputeCommandEncoderLike {
   beginComputePass(descriptor?: { readonly label?: string }): WebGpuComputePassEncoderLike;
+  /** Optional `GPUCommandEncoder.copyBufferToBuffer` (used to stage storage buffers for readback). */
+  copyBufferToBuffer?(
+    source: WebGpuComputeBufferLike,
+    sourceOffset: number,
+    destination: WebGpuComputeBufferLike,
+    destinationOffset: number,
+    size: number
+  ): void;
   finish(): unknown;
 }
 
@@ -117,6 +131,23 @@ export interface WebGpuComputeDeviceLike {
     readonly entries: readonly { readonly binding: number; readonly resource: unknown }[];
   }): unknown;
   createCommandEncoder(descriptor?: { readonly label?: string }): WebGpuComputeCommandEncoderLike;
+  /** Optional `GPUDevice.createBindGroupLayout` (explicit layouts; required by `GpuAvbdSolver`). */
+  createBindGroupLayout?(descriptor: {
+    readonly label?: string;
+    readonly entries: readonly {
+      readonly binding: number;
+      readonly visibility: number;
+      readonly buffer?: { readonly type?: "uniform" | "storage" | "read-only-storage"; readonly hasDynamicOffset?: boolean; readonly minBindingSize?: number };
+    }[];
+  }): unknown;
+  /** Optional `GPUDevice.createPipelineLayout` (explicit layouts; required by `GpuAvbdSolver`). */
+  createPipelineLayout?(descriptor: { readonly label?: string; readonly bindGroupLayouts: readonly unknown[] }): unknown;
+  /** Optional `GPUDevice.lost`; when it resolves, GPU-backed solvers fall back to their CPU path. */
+  readonly lost?: Promise<{ readonly reason?: string; readonly message?: string }>;
+  /** Optional `GPUDevice.pushErrorScope`, used to surface asynchronous validation errors. */
+  pushErrorScope?(filter: "validation" | "out-of-memory" | "internal"): void;
+  /** Optional `GPUDevice.popErrorScope`; resolves to the captured error or `null`. */
+  popErrorScope?(): Promise<{ readonly message?: string } | null>;
 }
 
 // Standard WebGPU GPUBufferUsage & GPUTextureUsage flags (mirrored as constants for Node-safe usage)

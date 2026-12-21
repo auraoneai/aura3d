@@ -121,7 +121,17 @@ function createMockWebGpuDevice(): {
     },
     createBuffer() {
       counts.buffers++;
-      return { destroy() {} };
+      // mapAsync never resolves: these tests only count allocations and dispatches.
+      return { destroy() {}, mapAsync: () => new Promise<void>(() => {}), getMappedRange: () => new ArrayBuffer(0), unmap() {} };
+    },
+    createBindGroupLayout() {
+      return {};
+    },
+    createPipelineLayout() {
+      return {};
+    },
+    createBindGroup() {
+      return {};
     },
     createTexture() {
       counts.textures++;
@@ -147,6 +157,7 @@ function createMockWebGpuDevice(): {
             end() {}
           };
         },
+        copyBufferToBuffer() {},
         finish() {
           return {};
         }
