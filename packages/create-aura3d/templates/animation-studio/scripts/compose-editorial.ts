@@ -631,7 +631,7 @@ export function buildCompositionProps(options: {
 
   // Title fallback: a storyboarded doc may carry no youtube/title/prompt — use its opening title
   // overlay, never the composition's demo default.
-  const openingTitle = (doc?.editorial?.overlays ?? []).find((o) => o.kind === "title")?.headline;
+  const openingTitle = (doc?.editorial?.overlays ?? []).find((o) => o.kind === "title" && o.startSec <= 0.5)?.headline;
   const title = doc?.youtube?.title ?? doc?.title ?? doc?.prompt ?? openingTitle;
   const plateVideoUrl =
     hydratedManifest?.videoMp4 && plateBaseUrl

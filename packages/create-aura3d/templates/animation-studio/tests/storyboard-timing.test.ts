@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { acceptHeadline, buildStoryboard, varyFraming } from "../scripts/storyboard";
+import { acceptHeadline, buildExplainer3DParams, buildStoryboard, varyFraming } from "../scripts/storyboard";
 import { applyBeatSheetToDocument, type EpisodeDocumentLike } from "../scripts/audio-prism";
 import { extractOverlayData, headlineFor } from "../src/director/concepts";
 import { foleyMapFor } from "../scripts/lib/foley-map";
@@ -53,9 +53,11 @@ for (const format of ["short", "long-form"] as const) {
     it("keeps each card inside its own shot, and the end card to the last frame", () => {
       const r = resolveTimeline(out);
       expect(r.errors).toEqual([]);
-      r.doc.editorial!.overlays.forEach((o, i) => {
-        expect(o.startSec).toBeGreaterThanOrEqual(r.doc.shots[i]!.startTime);
-        expect(o.endSec).toBeLessThanOrEqual(r.doc.shots[i]!.endTime + 1e-6);
+      r.doc.editorial!.overlays.forEach((o) => {
+        const shot = r.doc.shots.find((x) => x.shotId === (o.start as { with: string }).with)!;
+        expect(o.startSec).toBeGreaterThanOrEqual(shot.startTime);
+        expect(o.endSec).toBeLessThanOrEqual(shot.endTime + 1e-6);
+        expect(o.endSec - o.startSec).toBeGreaterThanOrEqual(0.8 - 1e-6);
       });
       const end = r.doc.editorial!.overlays.at(-1)!;
       expect(end.kind).toBe("end-card");
@@ -155,5 +157,13 @@ describe("shots are long enough to read", () => {
   it("splits sentences into as few pieces as fit, never a two-word scrap", () => {
     for (const b of r.beats) expect(b.text.split(/\s+/).length, b.text).toBeGreaterThanOrEqual(3);
     expect(r.beats.some((b) => /\d$/.test(b.text))).toBe(false);
+  });
+});
+
+describe("stacked blocks picture counts only", () => {
+  it("never stacks time, distance or money", () => {
+    expect(buildExplainer3DParams("scale-stack", "travels 2.5 million years to reach your eyes", [0, 0, 0])).toBeUndefined();
+    expect(buildExplainer3DParams("scale-stack", "a house costs $1.2 million", [0, 0, 0])).toBeUndefined();
+    expect(buildExplainer3DParams("scale-stack", "one tower holds 300 homes", [0, 0, 0])).toMatchObject({ kind: "scale-stack" });
   });
 });

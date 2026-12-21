@@ -292,6 +292,8 @@ function lift(v: Vec3, d: Vec3): Vec3 {
   return [+(v[0] + d[0]).toFixed(3), +(v[1] + d[1]).toFixed(3), +(v[2] + d[2]).toFixed(3)];
 }
 
+const UNCOUNTABLE_RE = /\b(?:light[- ]?)?(?:years?|months?|weeks?|days?|hours?|minutes?|seconds?|centur(?:y|ies)|decades?|kilomet(?:er|re)s?|met(?:er|re)s?|miles?|km|percent|degrees?|dollars?|euros?|pounds?)\b/i;
+
 /** Build 3D explainer params from a beat, or undefined when the text cannot support the kind. */
 export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subject: Vec3): Explainer3DParams | undefined {
   const places = findPlaces(text);
@@ -324,6 +326,9 @@ export function buildExplainer3DParams(kind: Explainer3DKind, text: string, subj
     case "scale-stack": {
       const n = values[0];
       if (!n || n.value < 2) return undefined;
+      // Stacked blocks picture a count of things. Time, distance, money and shares are not blocks.
+      const unit = text.slice(n.index, n.index + n.raw.length + 28);
+      if (n.prefix || n.suffix?.includes("%") || UNCOUNTABLE_RE.test(unit)) return undefined;
       const count = Math.min(400, Math.max(2, Math.round(n.value > 1000 ? 100 : n.value)));
       return { kind, unitSize: [0.4, 0.4, 0.4], count, layout: count <= 40 ? "tower" : "grid" };
     }
@@ -746,7 +751,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
         ? { subtext: `${years[0]!.value} to ${years.at(-1)!.value}` }
         : isNumberKind || (hook && !ann?.headline) ? { subtext: headlineFor(text, 6) } : {}),
       // A two or three step flow is one row; a tall panel would be mostly empty.
-      ...(data?.type === "graph" && data.nodes.length <= 3 ? { box: { x: 0.06, y: 0.12, w: 0.62, h: 0.32 } } : {}),
+      ...(data?.type === "graph" && data.nodes.length <= 3 ? { box: { x: 0.06, y: 0.12, w: 0.62, h: 0.32 }, portraitBox: { x: 0.07, y: 0.16, w: 0.8, h: 0.36 } } : {}),
       ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };

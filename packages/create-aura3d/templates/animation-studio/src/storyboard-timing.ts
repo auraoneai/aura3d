@@ -72,6 +72,13 @@ export function retimeStoryboardShots(doc: EpisodeDocument): EpisodeDocument {
     return { ...item, startSec, endSec, durationSec: r3(endSec - startSec) };
   };
 
+  /** A card on a shot too short to read it is dropped; the caption still carries the words. */
+  const readable = (card: { kind: string; start?: unknown }): boolean => {
+    const ref = card.start as { with?: string; offset?: number } | undefined;
+    const shot = ref && typeof ref === "object" && ref.with ? newById.get(ref.with) : undefined;
+    return !shot || card.kind === "end-card" || shot.endTime - shot.startTime - (ref!.offset ?? 0) - CARD_TAIL_SEC >= MIN_CARD_SEC;
+  };
+
   /** A counter lands as the narrator says its figure, not seconds before. */
   const landOnWord = <T extends { startSec: number; endSec: number; data?: unknown }>(card: T): T => {
     const data = card.data as { type?: string; to?: number; landSec?: number } | undefined;
@@ -96,7 +103,7 @@ export function retimeStoryboardShots(doc: EpisodeDocument): EpisodeDocument {
         return { ...b, waypoints: b.waypoints.map((w) => ({ ...w, time: r3(to.startTime + (w.time - from.startTime) * scale) })) };
       })
     })),
-    ...(doc.editorial ? { editorial: { ...doc.editorial, overlays: doc.editorial.overlays.map((o) => landOnWord(follow(o, o.kind === "end-card" ? 0 : CARD_TAIL_SEC))) } } : {}),
+    ...(doc.editorial ? { editorial: { ...doc.editorial, overlays: doc.editorial.overlays.filter(readable).map((o) => landOnWord(follow(o, o.kind === "end-card" ? 0 : CARD_TAIL_SEC))) } } : {}),
     ...(doc.explainer3d ? { explainer3d: doc.explainer3d.map((b) => follow(b, 0)) } : {})
   };
 }

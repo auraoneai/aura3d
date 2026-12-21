@@ -210,7 +210,7 @@ export const IsoStackOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
                 left: prismW + 28,
                 top: midY - ts.label * 0.65,
                 width: labelW,
-                fontSize: ts.label,
+                fontSize: Math.round(ts.label * 1.15),
                 fontWeight: 720,
                 lineHeight: 1.3,
                 opacity: p,
@@ -283,7 +283,7 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
               style={{
                 position: "absolute",
                 left: vertical ? x : slotX,
-                top: vertical ? y - ts.label * 1.3 : above ? y - 22 - ts.label * 2.8 : y + 22,
+                top: vertical ? y - ts.label * 1.3 : above ? y - 22 - ts.label * 3 : y + 22,
                 width: slotW,
                 textAlign: align,
                 opacity: appear,
@@ -306,7 +306,7 @@ export const TimelineOverlay: React.FC<ExplainerOverlayProps> = ({ card, ctx }) 
               <div
                 data-rc="label"
                 style={{
-                  fontSize: ts.label,
+                  fontSize: Math.round(ts.label * 1.15),
                   lineHeight: 1.25,
                   fontWeight: 620,
                   whiteSpace: "nowrap",
