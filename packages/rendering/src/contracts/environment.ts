@@ -31,6 +31,8 @@ export interface EnvironmentProbeFactory {
   fromEquirect(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
   fromCube(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
   fromScene(req: EnvironmentCaptureRequest, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
+  /** `fromScene` for back ends without a blocking readback (WebGPU): the faces are drawn before the first await. */
+  fromSceneAsync?(req: EnvironmentCaptureRequest, o?: { faceSize?: EnvironmentProbe["faceSize"]; signal?: AbortSignal }): Promise<EnvironmentProbe>;
   neutral(tier: AuraQualityTier): EnvironmentProbe;
 }
 

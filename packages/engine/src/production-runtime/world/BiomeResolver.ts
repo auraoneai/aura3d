@@ -22,6 +22,9 @@ import { registerEnvironmentSource, type AuraEnvironmentSourceResolution } from 
 import type { AuraSceneSnapshot } from "../../agent-api/index.js";
 import type { AuraSceneCategory } from "../../agent-api/index.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
+import { buildRoomFaces } from "@aura3d/rendering";
+import { bakeSpaceSky, blackbodyKelvinToRgb } from "@aura3d/rendering/world";
+import { registerEnvironmentProbeBake } from "../../agent-api/compiler/environment.js";
 import type { AuraBiomeId } from "../../contracts/world.js";
 import {
   applyBiomeOverrides,
@@ -76,6 +79,21 @@ export function sceneSignals(snapshot: AuraSceneSnapshot): {
   };
 }
 
+/** The analytic softbox room, tinted from its 6500 K white to `kelvin` at equal luminance. */
+export function bakeRoomFaces(kelvin: number, faceSize: number): Float32Array[] {
+  const white = blackbodyKelvinToRgb(6500);
+  const target = blackbodyKelvinToRgb(kelvin);
+  const tint = [target[0] / white[0], target[1] / white[1], target[2] / white[2]] as const;
+  const luminance = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2];
+  const faces = buildRoomFaces(faceSize);
+  for (const face of faces) {
+    for (let i = 0; i < face.length; i += 4) {
+      for (let c = 0; c < 3; c += 1) face[i + c] = face[i + c]! * tint[c]! / luminance;
+    }
+  }
+  return faces;
+}
+
 /** `AuraBiomeEnvironmentSpec` → C-09 resolution probe field. */
 export function probeFor(
   spec: AuraBiomeEnvironmentSpec,
@@ -96,9 +114,9 @@ export function probeFor(
     case "hdri":
       return { hdri: spec.hdri.url };
     case "room":
-      // C-09 union has no room member — a procedural room capture is `include:"all"`.
-      // Reported via diagnostics.environment; Q-02-2 asks PRD 02 to accept prd10 captures.
-      return { capture: { include: "all", resolution: 128, update: "once" } };
+      // The procedural softbox room at the biome's light temperature. Capturing the scene itself
+      // gave black IBL to every scene without a light of its own.
+      return { room: { colorTemperatureK: spec.colorTemperatureK } };
     case "space-bake":
       return { spaceBake: "world/space-default" };
   }
@@ -141,6 +159,9 @@ const biomeNodeOf = (n: Kind): AuraBiomeNode | null =>
  * unconditionally; the environmentSources registry gates them on the flag.
  */
 export function registerBiomeSources(): () => void {
+  const offSpaceBake = registerEnvironmentProbeBake("spaceBake", (_request, faceSize) => bakeSpaceSky({ faceSize }).faces);
+  const offRoomBake = registerEnvironmentProbeBake("room", (request, faceSize) =>
+    bakeRoomFaces((request as { readonly room: { readonly colorTemperatureK: number } }).room.colorTemperatureK, faceSize));
   // §13: `_BIOME` is the declared gate for these sources. The registry checks
   // `flags.on(entry.flag)` only, so §13's "on by default under A3D_QR_WORLD"
   // needs parent→sub propagation in `resolveQrFlags` — filed as Q-15-6; until
@@ -187,6 +208,8 @@ export function registerBiomeSources(): () => void {
     }
   });
   return () => {
+    offSpaceBake();
+    offRoomBake();
     offBiome();
     offTimeOfDay();
   };

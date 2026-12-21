@@ -178,7 +178,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
     }, "high")).toEqual({ hdri: "hdri://x" });
     expect(probeFor({ source: "space-bake", intensity: 0.18 }, "high")).toEqual({ spaceBake: "world/space-default" });
     const room = probeFor({ source: "room", colorTemperatureK: 4000, intensity: 0.8 }, "high");
-    expect((room as { capture: { include: string } }).capture.include).toBe("all");
+    expect(room).toEqual({ room: { colorTemperatureK: 4000 } });
   });
 
   it("resolutionFor: ambient null + IBL>0 on every biome; background drawn for sky/space rigs", () => {

@@ -33,6 +33,25 @@ export interface GPUPMREMOptions {
 }
 
 type FaceIndex = 0 | 1 | 2 | 3 | 4 | 5;
+type RenderCubeFace = (face: FaceIndex, target: RenderTarget, viewProjection: Float32Array) => void;
+type SceneCaptureOptions = GPUPMREMOptions & {
+  readonly position?: readonly [number, number, number];
+  readonly near?: number;
+  readonly far?: number;
+};
+
+/**
+ * Cube face texels run top-down (CUBE_FACE_BASIS: row 0 is v = -1), GPU
+ * readbacks bottom-up on both back ends. Without the flip a captured sky lit
+ * the scene from below. The mock device answers in draw order already.
+ */
+function topDownRows(pixels: Float32Array, size: number, kind: RenderDevice["kind"]): Float32Array {
+  if (kind !== "webgl2" && kind !== "webgpu") return pixels;
+  const stride = size * 4;
+  const out = new Float32Array(pixels.length);
+  for (let y = 0; y < size; y += 1) out.set(pixels.subarray((size - 1 - y) * stride, (size - y) * stride), y * stride);
+  return out;
+}
 
 // Share the latest result on each device without retaining the source or any GPU resource.
 interface CachedFilter {
@@ -133,19 +152,8 @@ export class GPUPMREMGenerator {
     return this.filter(source, String(source.revision), faceSize, () => faces, options, "env-cube");
   }
 
-  /**
-   * Render the scene into six RGBA16F faces through the caller's `renderFace`
-   * hook (2D targets while Q-01-5 cube render targets are open), then prefilter.
-   */
-  fromScene(
-    renderFace: (face: FaceIndex, target: RenderTarget, viewProjection: Float32Array) => void,
-    options?: GPUPMREMOptions & {
-      readonly position?: readonly [number, number, number];
-      readonly near?: number;
-      readonly far?: number;
-    }
-  ): EnvironmentProbe {
-    this.assertAlive();
+  /** Capture range checks shared by the blocking and the asynchronous scene capture. */
+  private captureRange(options: SceneCaptureOptions | undefined): { readonly near: number; readonly far: number } {
     const near = options?.near ?? 0.05;
     const far = options?.far ?? 100;
     if (!Number.isFinite(near) || near <= 0 || !Number.isFinite(far) || far <= near) {
@@ -155,6 +163,36 @@ export class GPUPMREMGenerator {
         { near, far }
       );
     }
+    return { near, far };
+  }
+
+  /** Draw one cube face into a fresh half-float target, restoring the caller's target. The caller disposes the result. */
+  private drawFace(renderFace: RenderCubeFace, face: FaceIndex, size: number, options: SceneCaptureOptions | undefined,
+    near: number, far: number, read?: () => void): RenderTarget {
+    const target = this.device.createRenderTarget({ width: size, height: size, format: "rgba16f", label: `env-capture-f${face}` });
+    const previous = this.device.getRenderTarget?.() ?? null;
+    try {
+      try {
+        this.device.setRenderTarget(target);
+        renderFace(face, target, cubeFaceViewProjection(face, options?.position, near, far));
+        read?.();
+      } finally {
+        this.device.setRenderTarget(previous);
+      }
+    } catch (error) {
+      target.dispose();
+      throw error;
+    }
+    return target;
+  }
+
+  /**
+   * Render the scene into six RGBA16F faces through the caller's `renderFace`
+   * hook (2D targets while Q-01-5 cube render targets are open), then prefilter.
+   */
+  fromScene(renderFace: RenderCubeFace, options?: SceneCaptureOptions): EnvironmentProbe {
+    this.assertAlive();
+    const { near, far } = this.captureRange(options);
     const probe = this.device.probe;
     if (!probe?.floatColorBuffer && !probe?.halfFloatColorBuffer) {
       throw new RenderDeviceError(
@@ -169,19 +207,39 @@ export class GPUPMREMGenerator {
       const faces: Float32Array[] = [];
       for (let f = 0; f < 6; f += 1) {
         (options?.signal ?? this.options.signal)?.throwIfAborted();
-        const target = this.device.createRenderTarget({ width: size, height: size, format: "rgba16f", label: `env-capture-f${f}` });
-        const prevTarget = this.device.getRenderTarget?.() ?? null;
-        try {
-          this.device.setRenderTarget(target);
-          renderFace(f as FaceIndex, target, cubeFaceViewProjection(f as FaceIndex, options?.position, near, far));
-          faces.push(this.device.readFloatPixels(0, 0, size, size));
-        } finally {
-          this.device.setRenderTarget(prevTarget);
-          target.dispose();
-        }
+        this.drawFace(renderFace, f as FaceIndex, size, options, near, far, () => {
+          faces.push(topDownRows(this.device.readFloatPixels(0, 0, size, size), size, this.device.kind));
+        }).dispose();
       }
       return faces;
     }, options, "env-capture");
+  }
+
+  /**
+   * `fromScene` for a back end that cannot read a target back synchronously
+   * (WebGPU). All six faces are drawn before the first await, so the capture
+   * shows one moment of the scene; the prefilter runs once the pixels arrive.
+   */
+  async fromSceneAsync(renderFace: RenderCubeFace, options?: SceneCaptureOptions): Promise<EnvironmentProbe> {
+    this.assertAlive();
+    const { near, far } = this.captureRange(options);
+    const read = this.device.readFloatRenderTarget;
+    if (!read) return this.fromScene(renderFace, options);
+    const signal = options?.signal ?? this.options.signal;
+    signal?.throwIfAborted();
+    const size = options?.faceSize ?? this.options.faceSize ?? 128;
+    const targets: RenderTarget[] = [];
+    let pixels: Float32Array[];
+    try {
+      for (let f = 0; f < 6; f += 1) targets.push(this.drawFace(renderFace, f as FaceIndex, size, options, near, far));
+      pixels = await Promise.all(targets.map((target) => read.call(this.device, { target, ...(signal ? { signal } : {}) })));
+    } finally {
+      for (const target of targets) target.dispose();
+    }
+    signal?.throwIfAborted();
+    this.assertAlive();
+    return this.filter(renderFace, undefined, size,
+      () => pixels.map((face) => topDownRows(face, size, this.device.kind)), options, "env-capture");
   }
 
   dispose(): void {

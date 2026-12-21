@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { terrainPathSShaderSources, grassPathSShaderSources } from "../../../packages/rendering/src/world";
+import { splatBakeShaderSources } from "../../../packages/rendering/src/world/terrain/SplatBake";
 import { createNativeShaderSources } from "../../../packages/rendering/src/WebGPUDevice";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { worldTerrain } from "../../../packages/engine/src/agent-api/world/terrain";
@@ -93,7 +94,7 @@ describe("default flags (rows 10/11/34)", () => {
 });
 
 describe("Path S terrain and grass programs", () => {
-  for (const [label, make] of [["terrain", terrainPathSShaderSources], ["grass", grassPathSShaderSources]] as const) {
+  for (const [label, make] of [["terrain", terrainPathSShaderSources], ["grass", grassPathSShaderSources], ["splat bake", splatBakeShaderSources]] as const) {
     it(`${label}: GLSL compiles (glslangValidator) and carries the marker`, () => {
       const sources = make();
       expect(sources.vertex).toContain(sources.marker);

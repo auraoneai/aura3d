@@ -938,6 +938,16 @@ export interface Prd02EnvironmentBinding {
   readonly fallback?: boolean;
 }
 
+/** Bakes the six linear RGBA float faces (px, nx, py, ny, pz, nz; rows top-down) of a procedural probe request. */
+export type EnvironmentProbeBake = (request: Readonly<Record<string, unknown>>, faceSize: 128 | 256) => readonly Float32Array[] | Promise<readonly Float32Array[]>;
+const environmentProbeBakes = new Map<string, EnvironmentProbeBake>();
+
+/** Provide the bake behind a procedural probe request (`spaceBake`, `room`). The world lane owns both, so their code loads with it. */
+export function registerEnvironmentProbeBake(kind: "spaceBake" | "room", bake: EnvironmentProbeBake): () => void {
+  environmentProbeBakes.set(kind, bake);
+  return () => { if (environmentProbeBakes.get(kind) === bake) environmentProbeBakes.delete(kind); };
+}
+
 /**
  * Binds an `AuraEnvironmentSourceResolution` to a real C-09 probe:
  * neutral probes resolve synchronously through the cache (never evicted);
@@ -1054,6 +1064,13 @@ export function bindPrd02EnvironmentProbe(
     if (isEnvironmentProbeFactoryPending(factory)) {
       options.onUpgradeFailed?.(new Error("ENVIRONMENT_PROBE_PENDING:fromScene"), true);
       return { probe: floor, pending: null, resolution, pmremMode, fallback: true };
+    }
+    // WebGPU cannot read the faces back inside the frame: the floor lights the scene until they arrive.
+    if (options.device.kind === "webgpu" && factory.fromSceneAsync) {
+      const faceSize = Math.max(128, req.resolution ?? 128) as 128 | 256 | 512 | 1024;
+      const pending = upgrade(cache.acquire({ url: "aura:scene-capture", tier },
+        (_key, signal) => factory.fromSceneAsync!(req, { faceSize, ...(signal ? { signal } : {}) }), options.signal));
+      return { probe: floor, pending, resolution, pmremMode };
     }
     let probe: EnvironmentProbe;
     try {
@@ -1242,7 +1259,22 @@ export function bindPrd02EnvironmentProbe(
     };
     return { probe: floor, pending: upgrade(acquire(), undefined, fallbackPreset), resolution, pmremMode };
   }
-  // spaceBake and any future request kinds: neutral floor, no upgrade.
+  const bakeKind = typeof request === "object" ? (["spaceBake", "room"] as const).find((kind) => kind in request) : undefined;
+  const bake = bakeKind ? environmentProbeBakes.get(bakeKind) : undefined;
+  if (bake) {
+    const faceSize = tier === "low" ? 128 : 256;
+    const pending = upgrade(cache.acquire({ url: `aura:${outcomeKey}`, tier, identity: { key: `${outcomeKey}|${faceSize}`, reusable: true } }, async (_key, signal) => {
+      const faces = await bake(request as unknown as Readonly<Record<string, unknown>>, faceSize);
+      signal?.throwIfAborted();
+      const source = new Texture({ width: faceSize, height: faceSize, format: "rgba32f", label: "env-bake",
+        cubeFaces: (["px", "nx", "py", "ny", "pz", "nz"] as const).map((face, index) => ({
+          face, mipLevels: [{ width: faceSize, height: faceSize, data: faces[index]! }]
+        })) });
+      try { return resolveFactory().fromCube(source, { faceSize }); } finally { source.dispose(); }
+    }, options.signal));
+    return { probe: floor, pending, resolution, pmremMode };
+  }
+  // An unregistered bake or a future request kind: neutral floor, no upgrade.
   return { probe: floor, pending: null, resolution, pmremMode };
 }
 

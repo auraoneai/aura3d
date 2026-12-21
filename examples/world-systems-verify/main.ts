@@ -50,8 +50,10 @@ function envCase(env: unknown) {
     .camera(view([0, 2, 6], [0, 0.9, 0], 50));
 }
 
+// The GLBs reference `Textures/colormap.png` next to themselves; `public/assets/Textures` ships it beside the built files.
 const kenneyTree = () => (defineAuraAssets({
-  tree: { type: "model", format: "glb", url: new URL("../../assets/library/environments/nature/kenney-mini-forest-tree.glb", import.meta.url).pathname, hash: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a" }
+  tree: { type: "model", format: "glb", url: new URL("../../assets/library/environments/nature/kenney-mini-forest-tree.glb", import.meta.url).pathname, hash: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a",
+    integrity: { version: 1, digest: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a", dependencies: { "Textures/colormap.png": "sha256-319f1087d8ed50a8794f9a8179f64671d5595f2365fdf3e47ec2d4eb74dba20f" }, requireDependencies: true } }
 } as never) as unknown as { tree: never }).tree;
 
 const cases: Record<string, () => ReturnType<typeof scene>> = {
@@ -177,7 +179,7 @@ const cases: Record<string, () => ReturnType<typeof scene>> = {
   // ---- Default flags (audit rows 10/11/34): no qualityRebuild flags anywhere in this route. ----
   "default-terrain": () => scene()
     .add(world.terrain({
-      id: "verify-dflt-terrain", size: [256, 256], heightScale: 24, height: { kind: "procedural", seed: 11 },
+      id: "verify-dflt-terrain", size: [256, 256], origin: [-128, 0, -128], heightScale: 24, height: { kind: "procedural", seed: 11 },
       layers: [{ name: "grass-meadow", preset: "grass-meadow" }, { name: "rock-cliff", preset: "rock-cliff" }, { name: "snow", preset: "snow" }]
     } as never))
     .add(sun(35, 40))
@@ -203,13 +205,10 @@ const cases: Record<string, () => ReturnType<typeof scene>> = {
     .camera(view([6, 4, 10], [0, 1.5, 0], 50)),
 
   "default-scatter": () => {
-    const assets = defineAuraAssets({
-      tree: { type: "model", format: "glb", url: new URL("../../assets/library/environments/nature/kenney-mini-forest-tree.glb", import.meta.url).pathname, hash: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a" }
-    } as never) as unknown as { tree: never };
     const plan = world.scatter({
       id: "verify-dflt-scatter", seed: 9,
       surface: { kind: "area", shape: { kind: "polygon", points: [[-25, -25], [25, -25], [25, 25], [-25, 25]] }, y: 0 },
-      layers: [{ assets: [{ asset: assets.tree, scale: [2.5, 4] }], density: 3, minDistance: 2.5 }]
+      layers: [{ assets: [{ asset: kenneyTree(), scale: [2.5, 4] }], density: 3, minDistance: 2.5 }]
     } as never);
     return scene()
       .add(plan.node as never)

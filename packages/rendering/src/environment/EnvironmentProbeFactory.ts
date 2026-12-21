@@ -6,7 +6,8 @@
  *
  * The GPU capture + prefilter chain lives in `GPUPMREMGenerator`; probe
  * assembly lives in `probeBuild.ts` so neither direction creates an import
- * cycle. `fromScene` needs float render targets
+ * cycle. `fromSceneAsync` is the same capture where the GPU cannot be read back
+ * synchronously (WebGPU). `fromScene` needs float render targets
  * (`device.probe.floatColorBuffer` / `halfFloatColorBuffer`); callers without
  * them fall back to `neutral()` / prebaked data (PRD §R2).
  */
@@ -50,6 +51,19 @@ export class Prd02EnvironmentProbeFactory implements EnvironmentProbeFactory {
       (face, target, viewProjection) => req.renderFace(face, target, viewProjection),
       {
         faceSize: o?.faceSize ?? Math.max(128, req.resolution) as EnvironmentProbe["faceSize"],
+        ...(req.position ? { position: req.position } : {}),
+        ...(req.near !== undefined ? { near: req.near } : {}),
+        ...(req.far !== undefined ? { far: req.far } : {})
+      }
+    );
+  }
+
+  fromSceneAsync(req: EnvironmentCaptureRequest, o?: { faceSize?: EnvironmentProbe["faceSize"]; signal?: AbortSignal }): Promise<EnvironmentProbe> {
+    return this.pmrem.fromSceneAsync(
+      (face, target, viewProjection) => req.renderFace(face, target, viewProjection),
+      {
+        faceSize: o?.faceSize ?? Math.max(128, req.resolution) as EnvironmentProbe["faceSize"],
+        ...(o?.signal ? { signal: o.signal } : {}),
         ...(req.position ? { position: req.position } : {}),
         ...(req.near !== undefined ? { near: req.near } : {}),
         ...(req.far !== undefined ? { far: req.far } : {})

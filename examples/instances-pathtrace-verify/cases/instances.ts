@@ -6,9 +6,10 @@ import { camera, defineAuraAssets, instances, lights, material, primitives, scen
 
 type Vec3 = [number, number, number];
 
+// The GLBs reference `Textures/colormap.png` next to themselves; `public/assets/Textures` ships it beside the built files.
 const assets = defineAuraAssets({
-  tree: { type: "model", format: "glb", url: new URL("../../../assets/library/environments/nature/kenney-mini-forest-tree.glb", import.meta.url).pathname, hash: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a" },
-  rocks: { type: "model", format: "glb", url: new URL("../../../assets/library/environments/nature/kenney-mini-forest-rocks-high.glb", import.meta.url).pathname, hash: "sha256-226728a03989a1ce52ea64b55e3d9e2ff89004f7eaca9f74c2fafda7c84bbe49" }
+  tree: { type: "model", format: "glb", url: new URL("../../../assets/library/environments/nature/kenney-mini-forest-tree.glb", import.meta.url).pathname, hash: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a", integrity: { version: 1, digest: "sha256-0075d5059c1ea855fecc1dba3c6262c3a01924c50b971ddde2eb8b0b5a62851a", dependencies: { "Textures/colormap.png": "sha256-319f1087d8ed50a8794f9a8179f64671d5595f2365fdf3e47ec2d4eb74dba20f" }, requireDependencies: true } },
+  rocks: { type: "model", format: "glb", url: new URL("../../../assets/library/environments/nature/kenney-mini-forest-rocks-high.glb", import.meta.url).pathname, hash: "sha256-226728a03989a1ce52ea64b55e3d9e2ff89004f7eaca9f74c2fafda7c84bbe49", integrity: { version: 1, digest: "sha256-226728a03989a1ce52ea64b55e3d9e2ff89004f7eaca9f74c2fafda7c84bbe49", dependencies: { "Textures/colormap.png": "sha256-319f1087d8ed50a8794f9a8179f64671d5595f2365fdf3e47ec2d4eb74dba20f" }, requireDependencies: true } }
 } as never) as unknown as { tree: never; rocks: never };
 
 /** Deterministic jittered grid: `side` x `side` instances `spacing` metres apart, centred on the origin. */
