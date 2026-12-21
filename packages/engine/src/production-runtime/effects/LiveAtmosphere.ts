@@ -180,7 +180,7 @@ function copyRenderFog(spec: AuraHeightFogSpec | null): AtmosphereRenderFog | nu
   const absorption = input.absorption;
   if (absorption !== undefined) out.absorption = copyRenderVector(absorption);
   const noise = input.noise;
-  if (typeof noise === "boolean") out.noise = noise;
+  if (typeof noise === "boolean" || typeof noise === "number") out.noise = noise;
   else if (noise !== undefined && noise !== null) {
     if (typeof noise !== "object") throw new Error("PRD07_ATMOSPHERE_FOG_NOISE_INVALID");
     const fields = noise as Record<string, unknown>;
@@ -729,7 +729,7 @@ export class LiveAtmosphere {
       const node = this.fogNodes[i]!;
       if (!isVolumetricFogNode(node) || !this.fogStates.get(node as object)?.visible) continue;
       const noise = (node as { readonly noise?: unknown }).noise;
-      if (noise !== undefined && noise !== null && typeof noise !== "number") return { ...spec, noise } as AuraHeightFogSpec;
+      if (noise !== undefined && noise !== null) return { ...spec, noise } as AuraHeightFogSpec;
     }
     return spec;
   }

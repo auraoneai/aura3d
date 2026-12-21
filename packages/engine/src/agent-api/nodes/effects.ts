@@ -93,7 +93,7 @@ type VfxNodeOptions = Omit<AuraEffectNode, "kind" | "effect"> & Record<string, u
  */
 type FogNodeOptions = Omit<AuraEffectNode, "kind" | "effect" | "mode" | "noise"> & Pick<AuraHeightFogSpec, "mode" | "depth" | "interpolation"> & {
   /** `atmosphere.volumetric.noise` — 3D density noise of the froxel medium (see `AuraVolumetricFogNoise`). */
-  readonly noise?: AuraVolumetricFogNoise | boolean;
+  readonly noise?: AuraVolumetricFogNoise | boolean | number;
 } & Record<string, unknown>;
 
 /**
@@ -141,7 +141,7 @@ export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect" | 
    * High/Ultra, the analytic fog integral on Low/Medium and forward surfaces). It modulates the scene fog
    * (`effects.fog` / `app.atmosphere.setFog`) when that spec has no `noise` of its own.
    */
-  readonly noise?: AuraVolumetricFogNoise | boolean;
+  readonly noise?: AuraVolumetricFogNoise | boolean | number;
 };
 /**
  * GU47 E-C (EC-6): `effects.screenSpaceReflections` options. `maxDistance` (world units, default 18), `roughness`

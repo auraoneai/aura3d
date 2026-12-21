@@ -729,3 +729,58 @@ export declare function createClustered(runtime: Runtime): Resources & { readonl
     expect(ambiguous.changes.find((entry) => entry.name === "shadows")?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
   }, 60000);
 });
+
+describe("minor release widening: source text, moved internals and unconstructible classes", () => {
+  const multi = (before: Record<string, string>, after: Record<string, string>) => {
+    const a = multiFileFixture(before), b = multiFileFixture(after);
+    return diffPackedSurfaces(new Map([[a.manifest.name, a]]), new Map([[b.manifest.name, b]]), "1.1.0", "minor");
+  };
+
+  it("treats a constant's multi-line source text as data, and a one-line literal as its type", () => {
+    const report = diff(
+      `export declare const CHUNK_GLSL: "\\nfloat a;\\n"; export declare class Solver { readonly wgsl: "\\nfn a() {}\\n"; }; export declare const MODE: "fast";`,
+      `export declare const CHUNK_GLSL: string; export declare class Solver { readonly wgsl: "\\nfn b() {}\\n"; }; export declare const MODE: string;`, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(dispositions(report)).toEqual({ MODE: "breaking" });
+  });
+
+  const PACK = (dir: string, extra = "") => `export declare const kit: { readonly wet: typeof import("./${dir}/wet.js").wet${extra} };`;
+  it("accepts a namespace member whose implementation moved to another internal file, and fails one that changed", () => {
+    const wet = "export interface Wet { readonly level: number }\nexport declare function wet(): Wet;";
+    const same = multi({ "dist/index.d.ts": PACK("nodes"), "dist/nodes/wet.d.ts": wet }, { "dist/index.d.ts": PACK("packs", "; readonly dry: () => void"), "dist/packs/wet.d.ts": wet });
+    expect(same.diagnostics).toEqual([]);
+    expect(same.changes.filter((change) => !change.classification.compatible)).toEqual([]);
+    const changed = multi({ "dist/index.d.ts": PACK("nodes"), "dist/nodes/wet.d.ts": wet }, { "dist/index.d.ts": PACK("packs"), "dist/packs/wet.d.ts": wet.replace("level: number", "level: string") });
+    expect(dispositions(changed)).toEqual({ kit: "breaking" });
+    const swapped = multi({ "dist/index.d.ts": PACK("nodes"), "dist/nodes/wet.d.ts": wet }, { "dist/index.d.ts": PACK("packs"), "dist/nodes/wet.d.ts": wet, "dist/packs/wet.d.ts": wet.replace("level: number", "level: string") });
+    expect(dispositions(swapped)).toEqual({ kit: "breaking" });
+  });
+
+  it("sees through an alias replaced by an identical one and an interface that became an alias of its shape", () => {
+    const report = diff(
+      `export {}; type VoxelVec3 = readonly [number, number, number]; interface Frame { readonly dt: number } export interface Hit { readonly at: VoxelVec3; readonly frame: Frame } export declare function hit(): Hit;`,
+      `export {}; type Vec3Tuple = readonly [number, number, number]; type Frame = Parameters<(frame: { readonly dt: number; readonly time?: number }) => void>[0]; export interface Hit { readonly at: Vec3Tuple; readonly frame: Frame; readonly id?: number } export declare function hit(): Hit;`, "1.1.0", "minor");
+    // `Hit` itself spells its member with the new alias name, which only the assignability check can accept.
+    expect(report.changes.filter((change) => !change.classification.compatible)).toEqual([]);
+    const renamed = diff(
+      `export {}; type Src = "a" | Node1; interface Node1 { readonly bins: number } interface Opts { readonly source?: Src; readonly bands?: number } export declare class Analyzer { constructor(options?: Opts); readonly on: boolean }`,
+      `export {}; type AnalyzerSrc = "a" | Node1; interface Node1 { readonly bins: number } interface AnalyzerOpts { readonly source?: AnalyzerSrc; readonly bands?: number } export declare class Analyzer { constructor(options?: AnalyzerOpts); readonly on: boolean; readonly at: number }`, "1.1.0", "minor");
+    expect(renamed.changes.filter((change) => !change.classification.compatible)).toEqual([]);
+    const lost = diff(
+      `export {}; interface Opts { readonly source?: string; readonly bands?: number } export declare const run: (options?: Opts) => void;`,
+      `export {}; interface NewOpts { readonly source?: string; readonly bands?: string } export declare const run: (options?: NewOpts) => void;`, "1.1.0", "minor");
+    expect(dispositions(lost)).toEqual({ run: "breaking" });
+    const narrowed = diff(
+      `export {}; type Point = readonly [number, number, number]; export interface Hit { readonly at: Point } export declare function hit(): Hit;`,
+      `export {}; type Pair = readonly [number, number]; export interface Hit { readonly at: Pair } export declare function hit(): Hit;`, "1.1.0", "minor");
+    expect(dispositions(narrowed)).toEqual({ Hit: "breaking", hit: "breaking" });
+  });
+
+  it("ignores the constructor of a class consumers can only receive, not of one they can construct", () => {
+    const before = `export {}; declare class Handle { readonly id: string; readonly state: State; constructor(id: string) } export interface State { readonly on: boolean } export declare const make: { readonly handle: () => Handle };`;
+    const after = `export {}; declare class Handle { readonly id: string; readonly state: State; constructor(id: string, driver: object) } export interface State { readonly on: boolean; readonly at?: number } export declare const make: { readonly handle: () => Handle };`;
+    expect(diff(before, after, "1.1.0", "minor").changes.filter((change) => !change.classification.compatible)).toEqual([]);
+    expect(dispositions(diff(before.replace("declare class", "export declare class"), after.replace("declare class", "export declare class"), "1.1.0", "minor"))).toMatchObject({ Handle: "breaking" });
+    expect(dispositions(diff(before, after.replace("readonly id: string;", ""), "1.1.0", "minor"))).toMatchObject({ make: "breaking" });
+  });
+});

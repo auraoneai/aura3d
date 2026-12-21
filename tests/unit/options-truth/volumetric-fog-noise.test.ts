@@ -38,6 +38,9 @@ describe("volumetric fog noise: spec → uniforms", () => {
     expect(resolveVolumetricNoise(false)).toBeNull();
     expect(resolveVolumetricNoise({ strength: 0 })).toBeNull();
     expect(resolveVolumetricNoise(true)).toEqual({ noiseScale: 0.15, noiseStrength: 0.5, noiseSpeed: 0.6, noiseWind: [1, 0, 0] });
+    // A number is the strength: 6.4 typed this option as `number`.
+    expect(resolveVolumetricNoise(0.8)).toEqual({ noiseScale: 0.15, noiseStrength: 0.8, noiseSpeed: 0.6, noiseWind: [1, 0, 0] });
+    expect(resolveVolumetricNoise(0)).toBeNull();
     const r = resolveVolumetricNoise({ scale: 99, strength: 3, speed: -1, wind: [0, 0, 2] })!;
     expect(r).toEqual({ noiseScale: 4, noiseStrength: 1, noiseSpeed: 0, noiseWind: [0, 0, 1] });
   });
@@ -96,6 +99,9 @@ describe("volumetric fog noise: authoring → renderer", () => {
       effects.volumetricFog({ noise: { strength: 0.4, wind: [0, 0, 1] } }).toJSON() as never
     ]);
     expect(b.renderSnapshot()!.fog!.noise).toEqual({ strength: 0.4, wind: [0, 0, 1] });
+    const strengthOnly = new LiveAtmosphere();
+    strengthOnly.trackFogNodes([effects.fog({ density: 0.04 }).toJSON() as never, effects.volumetricFog({ noise: 0.6 }).toJSON() as never]);
+    expect(strengthOnly.renderSnapshot()!.fog!.noise).toBe(0.6);
     const c = new LiveAtmosphere();
     c.setFog({ density: 0.02, noise: true });
     expect(c.renderSnapshot()!.fog!.noise).toBe(true);

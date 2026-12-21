@@ -7,7 +7,7 @@
 
 import type { AuraApp } from "../../agent-api/index";
 import type { AuraOutputSurface } from "../../contracts/output";
-import { rendererProgramCachePeek, type RenderDevice, type RenderOutputColorSpaceNegotiation, type RendererOutputOptions } from "@aura3d/rendering";
+import { rendererProgramCachePeek, type RenderDevice, type Renderer, type RenderOutputColorSpaceNegotiation, type RendererOutputOptions } from "@aura3d/rendering";
 import type { DeviceCounters } from "@aura3d/rendering/contracts";
 import { readOutputColorSpaceObservation } from "../../agent-api/app/outputColorDiagnostics.js";
 import { appCanvasOf } from "../../agent-api/app/screenshot.js";
@@ -270,8 +270,10 @@ export interface AuraTransparencyDiagnostics {
 }
 
 export function collectTransparency(app: AuraApp): AuraTransparencyDiagnostics | null {
-  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: Omit<AuraTransparencyDiagnostics, "requested"> | null } })[PRD01_RENDERER];
+  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: Renderer["transparencyDiagnostics"] } })[PRD01_RENDERER];
   const outcome = renderer?.transparencyDiagnostics;
   if (!outcome) return null;
-  return { requested: "weighted", ...outcome };
+  // The renderer reports a group of only order-independent blends as "sorted" with a count and no fallback code.
+  const orderIndependentOnly = outcome.mode === "sorted" && outcome.code === undefined && outcome.orderIndependent !== undefined;
+  return { requested: "weighted", ...outcome, ...(orderIndependentOnly ? { mode: "order-independent" as const } : {}) };
 }

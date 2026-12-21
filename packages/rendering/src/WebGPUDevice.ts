@@ -6550,7 +6550,7 @@ export class WebGPUDevice implements RenderDevice {
         label: "webgpu-color-grade",
         fragment: webgpuColorGradeFragment(),
         entryPoint: "fs_grade",
-        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0, normalized.vibrance, 0, 0, 0]),
+        uniforms: new Float32Array([normalized.exposure, normalized.contrast, normalized.saturation, displayP3 ? 1 : 0, normalized.vibrance ?? 0, 0, 0, 0]),
         views: [srcView],
         target: out
       });

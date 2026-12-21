@@ -94,6 +94,18 @@ describe("arch-gates unique-ownership", () => {
       export const loadFont: typeof _loadFont = (url) => _loadFont(url);`)).toHaveLength(1);
   });
 
+  it("does not count a deprecated type alias as an owner, only a live one", () => {
+    const pkgs = (alias: string) => checkUniqueOwnership(fixture({
+      "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),
+      "aura.exports.json": "{}",
+      "packages/game/src/index.ts": "export interface Options { readonly gain?: number }\n",
+      "packages/rendering/src/index.ts": `export interface AnalyzerOptions { readonly bands?: number }\n${alias}\n`
+    }));
+    expect(pkgs("/** @deprecated Renamed to {@link AnalyzerOptions}. */\nexport type Options = AnalyzerOptions;")).toEqual([]);
+    expect(pkgs("export type Options = AnalyzerOptions;")).toHaveLength(1);
+    expect(pkgs("/** @deprecated */\nexport interface Options { readonly bands?: number }")).toHaveLength(1);
+  });
+
   it("accepts a lean facade that forwards the original loader through a Symbol.for registry", () => {
     const run = (bound: string) => checkUniqueOwnership(fixture({
       "tsconfig.base.json": JSON.stringify({ compilerOptions: { noLib: true, types: [] } }),

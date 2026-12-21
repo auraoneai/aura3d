@@ -206,8 +206,10 @@ function worldFieldLazyHandler<K extends WorldFieldNodeKind>(kind: K): NodeHandl
   };
 }
 
+type NodeKind = keyof AuraNodeKindMap;
+// Mapped over the key union, not `keyof AuraNodeKindMap` itself, so the map's optional kinds still need a handler here.
 export type NodeKindHandlers = {
-  readonly [K in keyof AuraNodeKindMap]: NodeHandler<{ readonly kind: K & string }>;
+  readonly [K in NodeKind]: NodeHandler<{ readonly kind: K & string }>;
 };
 
 function bridgeCompiled<K extends string>(kind: K): NodeHandler<{ readonly kind: K }> {

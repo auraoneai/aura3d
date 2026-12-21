@@ -58,7 +58,7 @@ export interface VoxAssetData {
    */
   readonly animatedMesh?: NativeMeshData;
   /** Key frame indices of the animated scene, ascending. */
-  readonly keyFrames: readonly number[];
+  readonly keyFrames?: readonly number[];
   readonly diagnostics: readonly string[];
 }
 interface Limits extends Required<MeshImportLimits> { readonly maxVoxelCount: number; readonly maxNodes: number }

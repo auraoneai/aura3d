@@ -15,8 +15,10 @@
  * `RayTracedShadowSystem`) stay available for tools and tests; the builders' helper methods create them.
  */
 
+import type { AuraPostPassOrder } from "../../contracts/post.js";
 import type { AuraEffectNode, AuraVec3 } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
+import { ignoredOptionsNote } from "../nodes/optionDiagnostics.js";
 import {
   buildBlasBvh,
   buildTlasBvh,
@@ -215,6 +217,8 @@ export interface AuraVsmOptions extends VirtualShadowMapOptions {
   readonly intensity?: number;
   /** `false` keeps the node in the scene but renders the ordinary cascades. */
   readonly enabled?: boolean;
+  /** @deprecated Has no effect: the shadow is resolved in forward lighting, not by a post pass. Reported as `option-ignored`. */
+  readonly order?: AuraPostPassOrder;
 }
 
 export interface AuraShadowAtlasOptions extends ShadowAtlasBuddyOptions {
@@ -248,6 +252,8 @@ export interface AuraRayTracedShadowsOptions extends RayTracedShadowOptions {
   /** Keep (`false`) or skip (`true`, default) the sun's shadow map; kept, the two visibilities multiply. */
   readonly replaceShadowMap?: boolean;
   readonly enabled?: boolean;
+  /** @deprecated Has no effect: the visibility feeds forward lighting, not a post pass. Reported as `option-ignored`. */
+  readonly order?: AuraPostPassOrder;
 }
 
 /* ========================================================================== */
@@ -265,6 +271,16 @@ function normalizeSunDirection(dir: AuraVec3 | undefined, where: string): readon
   }
   return [raw[0] / len, raw[1] / len, raw[2] / len];
 }
+
+/** Options `shadows.vsm` and `shadows.rayTraced` read; anything else is noted on the node. */
+const VSM_OPTION_KEYS: readonly string[] = [
+  "name", "sunDirection", "intensity", "enabled", "levels", "pagesPerAxis", "pageTexels", "level0ExtentMeters", "levelScaleFactor",
+  "poolProfile", "sunAngleEpsilon", "bias", "normalBias", "pcfRadius"
+];
+const RAY_TRACED_OPTION_KEYS: readonly string[] = [
+  "name", "sunDirection", "intensity", "samples", "maxTriangles", "replaceShadowMap", "enabled", "edgeThreshold", "edgeLow", "edgeHigh",
+  "sunAngularRadius", "normalBias", "maxRayDistance", "svgfAlpha", "depthRejectThreshold", "normalRejectDot"
+];
 
 function assertScalarRange(value: number, min: number, max: number, label: string): void {
   if (!Number.isFinite(value) || value < min || value > max) {
@@ -342,7 +358,8 @@ export function shadowsVsm(options: AuraVsmOptions = {}): AuraVsmShadowBuilder {
     name: options.name ?? `virtual shadow maps (${config.levels} levels, ${config.poolProfile})`,
     intensity,
     ...(options.enabled === false ? { enabled: false } : {}),
-    virtualShadowMaps: spec
+    virtualShadowMaps: spec,
+    ...ignoredOptionsNote("shadows.vsm", options, VSM_OPTION_KEYS)
   } as unknown as AuraEffectNode;
   return new AuraVsmShadowBuilder(node, config, sunDirection, intensity, spec);
 }
@@ -490,7 +507,8 @@ export function shadowsRayTraced(options: AuraRayTracedShadowsOptions = {}): Aur
     name: options.name ?? "ray-traced sun shadows",
     intensity,
     ...(options.enabled === false ? { enabled: false } : {}),
-    rayTracedShadows: spec
+    rayTracedShadows: spec,
+    ...ignoredOptionsNote("shadows.rayTraced", options, RAY_TRACED_OPTION_KEYS)
   } as unknown as AuraEffectNode;
   return new AuraRayTracedShadowBuilder(node, config, sunDirection, intensity, spec);
 }

@@ -1375,7 +1375,7 @@ export class Renderer {
   private weightedTransparency?: WeightedTransparency;
   /** This frame renders into the private HDR target because weighted transparency needs opaque depth. */
   private weightedPrivateTarget = false;
-  private lastTransparency: { readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" } | null = null;
+  private lastTransparency: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" } | null = null;
   /**
    * Outcome of the most recent frame whose source requested
    * `transparencyMode: "weighted"`: `{ mode: "weighted" }` when the weighted
@@ -1386,13 +1386,14 @@ export class Renderer {
    * `..._DEPTH_UNSUPPORTED`, `..._DEPTH_CONVENTION_UNSUPPORTED`,
    * `..._PROGRAM_UNSUPPORTED` while a variant compiles, or
    * `..._FRAME_UNSUPPORTED` for an internal benchmark-mask or unlit capture),
-   * or `{ mode: "failed" }`. MSAA, TAA, fog, image lighting, transmission,
+   * or `{ mode: "failed" }`. `{ mode: "sorted", orderIndependent }` without a `code` means nothing needed weighting: the
+   * group held only additive/multiply blends, drawn in their own pass. MSAA, TAA, fog, image lighting, transmission,
    * splats, volumes, clipping, contact shadows, photometric/projected lights,
    * advanced lighting, deferred-opaque and multi-view frames run weighted.
    * `null` when the last frame did not request weighted transparency. Engine
    * apps read the same value from `app.diagnostics().transparency`.
    */
-  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" }> | null {
+  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" }> | null {
     return this.lastTransparency;
   }
   private readonly frameTrace = new PostStageTrace();
@@ -5700,9 +5701,9 @@ export class Renderer {
           if (orderIndependent.length) new ForwardPass({ ...shared, items: orderIndependent }).execute(context);
           drawQueues(front);
           this.lastTransparency = sorted !== undefined ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: sorted }
-            : transparent.length === 0 ? { mode: "order-independent", orderIndependent: orderIndependent.length }
+            : transparent.length === 0 ? { mode: "sorted", orderIndependent: orderIndependent.length }
               : orderIndependent.length ? { mode: "weighted", orderIndependent: orderIndependent.length } : { mode: "weighted" };
-          if (this.weightedPrivateTarget && this.lastTransparency.mode !== "sorted") this.lastTransparency = { ...this.lastTransparency, output: "private-hdr-target" };
+          if (this.weightedPrivateTarget && !this.lastTransparency.code) this.lastTransparency = { ...this.lastTransparency, output: "private-hdr-target" };
         } catch (error) {
           this.lastTransparency = { mode: "failed", reason: error instanceof Error ? error.message : String(error) };
           throw error;

@@ -11,6 +11,7 @@ import { WebGL2Device } from "../../../packages/rendering/src/WebGL2Device";
 import { createDefaultShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import { registerFrameContributor } from "../../../packages/rendering/src/contracts/frameGraph";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
+import { collectTransparency, PRD01_RENDERER } from "../../../packages/engine/src/lanes/prd01/diagnostics";
 import { fakeWebGLCanvas } from "./static-unlit-fake-webgl";
 import { markPostV2Presented, markTaaHistoryWritten } from "../../../packages/rendering/src/renderer/postSkipped";
 
@@ -168,7 +169,11 @@ describe("renderer weighted transparency integration", () => {
       expect(labels.indexOf("additive")).toBeGreaterThan(labels.lastIndexOf("weighted-transparency-composite"));
       const only = { ...f.source, renderItems: [f.source.renderItems[0]!, { geometry: f.geometry, material: additive, label: "additive" }] };
       f.renderer.render(only);
-      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "order-independent", orderIndependent: 1 });
+      // No `code`: nothing fell back, there was nothing to weight. `app.diagnostics().transparency` names it "order-independent".
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "sorted", orderIndependent: 1 });
+      const transparencyOf = (transparencyDiagnostics: unknown) => collectTransparency({ [PRD01_RENDERER]: { transparencyDiagnostics } } as never);
+      expect(transparencyOf(f.renderer.transparencyDiagnostics)).toEqual({ requested: "weighted", mode: "order-independent", orderIndependent: 1 });
+      expect(transparencyOf({ mode: "sorted", code: "X" })).toEqual({ requested: "weighted", mode: "sorted", code: "X" });
     } finally { f.dispose(); additive.dispose(); multiply.dispose(); }
   });
 

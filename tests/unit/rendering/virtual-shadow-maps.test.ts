@@ -594,6 +594,17 @@ describe("UE5 Pillar 2 — RangeError Guards & Pure Public Engine Builders", () 
     expect(() => shadowsRayTraced({ sunDirection: [0, 0, 0] })).toThrow(RangeError);
   });
 
+  it("accepts the retired post-pass `order` option and reports that it has no effect", () => {
+    for (const [builder, node] of [
+      ["shadows.vsm", shadowsVsm({ order: "before-tonemap" }).toJSON()],
+      ["shadows.rayTraced", shadowsRayTraced({ order: "before-tonemap" }).toJSON()]
+    ] as const) {
+      expect((node as { readonly ignoredOptions?: readonly string[] }).ignoredOptions).toEqual([expect.stringMatching(`OPTION_IGNORED ${builder}: option "order"`)]);
+    }
+    expect(shadowsVsm({ levels: 6, sunDirection: [0, 1, 0], pcfRadius: 1 }).toJSON()).not.toHaveProperty("ignoredOptions");
+    expect(shadowsRayTraced({ samples: 2, svgfAlpha: 0.3, enabled: true }).toJSON()).not.toHaveProperty("ignoredOptions");
+  });
+
   it("constructs pure scene-graph builders shadowsVsm, shadowsAtlas, and shadowsRayTraced", () => {
     expect(virtualShadowBuilders.vsm).toBe(shadowsVsm);
     expect(virtualShadowBuilders.atlas).toBe(shadowsAtlas);

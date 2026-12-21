@@ -107,7 +107,7 @@ export interface AuraHeightFogSpec {
  * per froxel, and the analytic fog that Low/Medium (and every forward surface) draw scales its optical depth by the same
  * noise averaged at four points along each view ray, so the patches appear on WebGL2 and WebGPU alike. An analytic frame
  * notes `VOLUMETRIC_NOISE_ANALYTIC` in `app.diagnostics().atmosphere.volumetric.notes`.
- * `true` uses the defaults.
+ * `true` uses the defaults; a number is the `strength`.
  */
 export interface AuraVolumetricFogNoise {
   /** Noise frequency in 1/metres (feature size about 1/scale m), clamped to [0.005, 4]. Default 0.15. */
@@ -119,10 +119,10 @@ export interface AuraVolumetricFogNoise {
   /** Drift direction (normalized). Default [1, 0, 0]. */
   readonly wind?: AuraVec3;
 }
-export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: AuraVolumetricFogNoise | boolean; readonly lightShafts?: boolean; readonly localLights?: boolean; }
+export interface AuraVolumetricFogSpec extends AuraHeightFogSpec { readonly quality?: "auto" | "analytic" | "froxel"; readonly volumetricFar?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number; readonly lightShafts?: boolean; readonly localLights?: boolean; }
 export interface AuraSkyNode { readonly kind: "sky"; readonly name: string; readonly spec: AuraSkySpec; readonly captureEnvironment: boolean; readonly affectsFog: boolean; }
 /** GU47 E-B: `app.atmosphere.setFog` spec (PRD §3.1 E-B). `null` clears the fog. */
-export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number; readonly noise?: AuraVolumetricFogNoise | boolean };
+export type AuraSetFogSpec = Partial<AuraHeightFogSpec> & { readonly near?: number; readonly far?: number; readonly noise?: AuraVolumetricFogNoise | boolean | number };
 /** GU47 E-B: `app.atmosphere.setFog` options. */
 export interface AuraSetFogOptions {
   /** Seconds to blend from the fog shown now (density in linear space, colour in linear RGB). */

@@ -188,7 +188,10 @@ export function neutralizeCopyIdentity(source: string, identity: string, sharedS
       return `${head}${name}${colon}typeof import(${JSON.stringify(sharedSpecifier)}).${key}${tail}`;
     })
     .replace(/^[ \t]*(?:private[ \t]+(?!constructor\b)[^\n;{}]*;|#private;)[ \t]*$\n?/gm, "")
-    .replace(/^([ \t]*)protected[ \t]+(?!constructor\b)/gm, "$1");
+    .replace(/^([ \t]*)protected[ \t]+(?!constructor\b)/gm, "$1")
+    // A string literal type that spans lines is the inferred type of a constant holding source text (shader chunks,
+    // worker bodies). Its content is data the release may edit, so both copies compare it as `string`.
+    .replace(/([:=])([ \t]*)"(?:[^"\\\n]|\\.)*"(?=[ \t]*;)/g, (match) => match.includes("\\n") ? ": string" : match);
 }
 function unpackDeclarations(pkg: PackedPackage, parent: string, root: string, sharedKeys: Set<string>): string {
   const dir = join(parent, "node_modules", ...pkg.manifest.name.split("/"));
@@ -634,6 +637,45 @@ function memberTextsEqualIgnoringComments(before: string, after: string): boolea
   if (before === after) return true;
   if (declarationTextsEqualIgnoringComments([`interface _ { ${before} }`], [`interface _ { ${after} }`])) return true;
   return declarationTextsEqualIgnoringComments([`declare class _ { ${before} }`], [`declare class _ { ${after} }`]);
+}
+/** The declarations a node's inline `import("./x").Name` types name, as `package/file#Name`, in source order. */
+function importedDeclarationKeys(checker: ts.TypeChecker, root: ts.Node): { readonly package: string; readonly name: string; readonly file: string; readonly packageDir: string }[] | undefined {
+  const result: { package: string; name: string; file: string; packageDir: string }[] = [];
+  let resolved = true;
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportTypeNode(node)) {
+      const name = node.qualifier && (ts.isIdentifier(node.qualifier) ? node.qualifier : node.qualifier.right);
+      let symbol = name && checker.getSymbolAtLocation(name);
+      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+      const fileName = symbol?.getDeclarations()?.[0]?.getSourceFile().fileName;
+      const owner = fileName && /^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\/(.*)$/.exec(fileName);
+      if (!symbol || !owner) resolved = false;
+      else result.push({ packageDir: owner[1]!, package: owner[2]!, file: owner[3]!, name: symbol.name });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return resolved ? result : undefined;
+}
+/**
+ * Whether two declarations differ only in the paths of their inline import types, and each pair of paths leads to the
+ * same declaration: the same file, or a file the candidate moved it out of. The named declarations themselves are
+ * compared as members of the dependency closure.
+ */
+function differOnlyByMovedImports(checker: ts.TypeChecker, before: ts.Symbol, after: ts.Symbol): boolean {
+  const oldNodes = before.getDeclarations() ?? [], newNodes = after.getDeclarations() ?? [];
+  const erase = (node: ts.Node) => normalizeDeclText(node.getText()).replace(/import\((["'])\.[^"']*\1(?:, \{[^}]*\})?\)/g, "import()");
+  if (oldNodes.length !== newNodes.length) return false;
+  return oldNodes.every((oldNode, index) => {
+    const newNode = newNodes[index]!;
+    if (erase(oldNode) !== erase(newNode) && !memberTextsEqualIgnoringComments(erase(oldNode), erase(newNode))) return false;
+    const oldKeys = importedDeclarationKeys(checker, oldNode), newKeys = importedDeclarationKeys(checker, newNode);
+    return !!oldKeys && !!newKeys && oldKeys.length === newKeys.length && oldKeys.every((oldKey, at) => {
+      const newKey = newKeys[at]!;
+      return oldKey.package === newKey.package && oldKey.name === newKey.name
+        && (oldKey.file === newKey.file || !ts.sys.fileExists(`${newKey.packageDir}/${oldKey.file}`));
+    });
+  });
 }
 function substituteTypeParamRefs(node: ts.Node, replacements: ReadonlyMap<string, string>): string {
   if (replacements.size === 0) return node.getText();
@@ -1309,6 +1351,7 @@ export function declarationSelfWidens(checker: ts.TypeChecker, before: ts.Symbol
       if (!!(member.flags & ts.SymbolFlags.Optional) !== !!(replacement.flags & ts.SymbolFlags.Optional)) return false;
       const oldText = text(member), newText = text(replacement);
       if (oldText === newText || memberTextsEqualIgnoringComments(oldText, newText)) continue;
+      if (differOnlyByMovedImports(checker, member, replacement)) continue;
       if (propertyTupleOnlyAppends(member, replacement)) continue;
       if (propertyFunctionOnlyWidens(checker, member, replacement)) continue;
       const oldMemberType = checker.getTypeOfSymbol(member), newMemberType = checker.getTypeOfSymbol(replacement);
@@ -1335,6 +1378,45 @@ function movedDeclarationIdentity(key: string): string | undefined {
   return pkg ? `${pkg}#${symbolAndKind}` : undefined;
 }
 /**
+ * A type declaration that disappeared under its own name but not as a type. Types are structural, so nothing that
+ * mentioned it changed when the candidate's closure has a non-generic declaration the baseline's did not, with the same
+ * members and assignable both ways (a rename, or an alias of another package's identical type), or when an interface became an
+ * alias of the same name that every old value still satisfies. An exported name that is gone is reported as a
+ * type removal on its own.
+ */
+function replacedTypeDeclaration(checker: ts.TypeChecker, key: string, old: ClosureDeclaration, before: ClosureDeclarations, after: ClosureDeclarations): boolean {
+  const typeNode = (entry: ClosureDeclaration) => {
+    const node = entry.nodes.length === 1 ? entry.nodes[0]! : undefined;
+    return node && (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && !node.typeParameters?.length ? node : undefined;
+  };
+  const node = typeNode(old);
+  if (!node) return false;
+  const oldType = checker.getDeclaredTypeOfSymbol(old.symbol);
+  if (oldType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) return false;
+  const members = (type: ts.Type) => checker.getPropertiesOfType(type).map((property) => String(property.escapedName)).sort().join("\0");
+  const sameName = movedDeclarationIdentity(key.replace(/#InterfaceDeclaration$/, "#TypeAliasDeclaration"));
+  for (const [candidateKey, candidate] of after) {
+    if (before.has(candidateKey) || !typeNode(candidate)) continue;
+    const newType = checker.getDeclaredTypeOfSymbol(candidate.symbol);
+    if (newType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) continue;
+    if (!typeWidens(checker, oldType, newType)) continue;
+    if (sameName !== undefined && movedDeclarationIdentity(candidateKey) === sameName) return true;
+    if (members(oldType) === members(newType) && checker.isTypeAssignableTo(newType, oldType)) return true;
+  }
+  return false;
+}
+/**
+ * A class no entry point exports as a value, and no declaration mentions through `typeof`, cannot be constructed or
+ * extended by a consumer: only its instances reach them. Its constructor may change; its instance type may not widen.
+ */
+function instanceOnlyClassWidens(checker: ts.TypeChecker, old: ClosureDeclaration, next: ClosureDeclaration, before: ClosureDeclarations, exportedValues: ReadonlySet<ts.Symbol>): boolean {
+  if (!(old.symbol.flags & ts.SymbolFlags.Class) || !(next.symbol.flags & ts.SymbolFlags.Class) || exportedValues.has(old.symbol)) return false;
+  const mention = new RegExp(`\\btypeof (?:import\\([^)]*\\)\\.)?${old.symbol.name.replace(/\$/g, "\\$")}\\b|\\bextends ${old.symbol.name.replace(/\$/g, "\\$")}\\b`);
+  for (const entry of before.values()) if (entry.texts.some((text) => mention.test(text))) return false;
+  const generic = [...old.nodes, ...next.nodes].some((node) => ts.isClassDeclaration(node) && !!node.typeParameters?.length);
+  return !generic && checker.isTypeAssignableTo(checker.getDeclaredTypeOfSymbol(next.symbol), checker.getDeclaredTypeOfSymbol(old.symbol));
+}
+/**
  * Attributes a failed comparison of an exported symbol to the declarations that
  * actually changed in its dependency closure. When every top-level declaration the
  * old symbol reached is still reached (or moved uniquely to another internal `.d.ts`
@@ -1345,7 +1427,7 @@ function movedDeclarationIdentity(key: string): string | undefined {
  * declaration mentions it. Nothing changed at all fails closed: the comparison
  * failed for a reason this attribution cannot see.
  */
-export function attributedWidening(checker: ts.TypeChecker, before: ClosureDeclarations, after: ClosureDeclarations): boolean {
+export function attributedWidening(checker: ts.TypeChecker, before: ClosureDeclarations, after: ClosureDeclarations, exportedValues?: ReadonlySet<ts.Symbol>): boolean {
   const unmatchedBeforeCounts = new Map<string, number>();
   for (const key of before.keys()) {
     if (after.has(key)) continue;
@@ -1369,7 +1451,11 @@ export function attributedWidening(checker: ts.TypeChecker, before: ClosureDecla
     if (!next) {
       const id = movedDeclarationIdentity(key);
       const matches = id && unmatchedBeforeCounts.get(id) === 1 ? unmatchedAfterByIdentity.get(id) : undefined;
-      if (!matches || matches.length !== 1) return false;
+      if (!matches || matches.length !== 1) {
+        if (!replacedTypeDeclaration(checker, key, old, before, after)) return false;
+        changed += 1;
+        continue;
+      }
       next = matches[0]!;
       moved = true;
     }
@@ -1384,6 +1470,7 @@ export function attributedWidening(checker: ts.TypeChecker, before: ClosureDecla
       if (!declarationsOnlyAddMembers(old.nodes, next.nodes, checker)) return false;
       continue;
     }
+    if (exportedValues && instanceOnlyClassWidens(checker, old, next, before, exportedValues)) continue;
     if (!declarationSelfWidens(checker, old.symbol, next.symbol)) return false;
   }
   return changed > 0;
@@ -1624,6 +1711,7 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
     // Byte-identical declaration files on every package cannot hold a declaration change; the cross-program symbol
     // comparison is nominal for classes with private members and can report a false change for large namespace re-exports.
     const declarationsIdentical = allDeclarationsIdentical(oldDirs, newDirs);
+    let exportedValues: ReadonlySet<ts.Symbol> | undefined;
     for (const pair of declarationsIdentical ? [] : pairs) {
       const before = symbolsFor(pair.before, pair.name, pair.entry.subpath), after = symbolsFor(pair.after, pair.name, pair.entry.subpath);
       const ambientBefore = program.getSourceFile(pair.before), ambientAfter = program.getSourceFile(pair.after);
@@ -1673,7 +1761,8 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
             if (!cached) attributionCache[side].set(root, cached = closureDeclarations(checker, root, temp, closureBudget, label, attributionNodes[side], side));
             return cached;
           };
-          widening = attributedWidening(checker, closures(symbol.symbol, "before"), closures(next.symbol, "after"));
+          exportedValues ??= new Set(pairs.flatMap((entry) => [...symbolsFor(entry.before, entry.name, entry.entry.subpath).values()].filter((item) => item.value).map((item) => item.symbol)));
+          widening = attributedWidening(checker, closures(symbol.symbol, "before"), closures(next.symbol, "after"), exportedValues);
         }
         if (!compatible || diagnostics.length > 0) report("declaration-change", symbol.signature, next.signature, !compatible && widening);
       }

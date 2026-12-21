@@ -235,7 +235,7 @@ export interface NormalizedWebGPUColorGrade {
   readonly exposure: number;
   readonly contrast: number;
   readonly saturation: number;
-  readonly vibrance: number;
+  readonly vibrance?: number;
 }
 
 export function normalizeWebGPUColorGradeOptions(options: WebGPUColorGradeOptions = {}): NormalizedWebGPUColorGrade {

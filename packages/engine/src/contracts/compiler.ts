@@ -37,12 +37,13 @@ export interface AuraNodeKindMap { model: unknown; primitive: unknown; group: un
   "living-flock": unknown; "living-fireflies": unknown; "living-leaves": unknown; "living-understory": unknown; "living-crowd": unknown;
   flowerMeadow: unknown; "neon-sign": unknown; branchingLightning: unknown; snowCover: unknown; aeolianSurface: unknown;
   "pcg-biome-graph": unknown; pcg: unknown;
+  // Kinds added after 6.4 are optional members, so code that spells out the whole map keeps compiling.
   // `world.clouds(...)`: raymarched cloud layer drawn by the prd07 sky pass (`compiler/sky.ts`).
-  "world-clouds": unknown;
+  "world-clouds"?: unknown;
   // World systems with per-frame GPU state (`compiler/worldSystemHandlers.ts`, lazily loaded).
-  "interactive-grass": unknown; "living-tree": unknown; "living-foliage-rustle": unknown; "aura-world-terrain-dem": unknown;
+  "interactive-grass"?: unknown; "living-tree"?: unknown; "living-foliage-rustle"?: unknown; "aura-world-terrain-dem"?: unknown;
   // Runtime-updated world fields and weather volumes (`compiler/worldFieldHandlers.ts`, lazily loaded).
-  paintSurface: unknown; groundTrail: unknown; tireTrails: unknown; volumetricTornado: unknown; occludedRain: unknown; }
+  paintSurface?: unknown; groundTrail?: unknown; tireTrails?: unknown; volumetricTornado?: unknown; occludedRain?: unknown; }
 
 export interface AnyNodeHandler {
   readonly kind: string;

@@ -331,7 +331,7 @@ export interface TypedGLBActor {
   /** The loaded asset: for a `"source"` / `"mobile"` variant, `url` and `hash` name the variant file. */
   readonly asset: TypedGLBActorAsset;
   /** C-17: the variant requested, the one whose file was fetched, its URL, and any `ASSET_VARIANT_*` warning. */
-  readonly assetVariant: TypedGLBActorAssetVariant;
+  readonly assetVariant?: TypedGLBActorAssetVariant;
   readonly pipeline: ProductionGLTFRenderPipeline;
   readonly lodCamera?: LodCamera;
   readonly reuseLodSelection?: boolean;
