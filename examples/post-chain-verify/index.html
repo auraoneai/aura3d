@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Aura3D post chain verification</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; }
+      #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+      #status { position: fixed; left: 8px; bottom: 8px; font: 12px/1.4 ui-monospace, monospace; color: #9eb0c8; }
+    </style>
+  </head>
+  <body>
+    <div id="stage" aria-label="post chain verification canvas"></div>
+    <pre id="status">booting</pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
