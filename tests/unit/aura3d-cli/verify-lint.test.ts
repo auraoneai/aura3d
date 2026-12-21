@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { FOG_VALID_OPTIONS, INSTANCES_MODEL_UNAPPLIED_OPTIONS, RESERVED_UNIFORM_NAMES, lintSources } from "../../../packages/aura3d-cli/src/verify/lint.js";
+import { FOG_VALID_OPTIONS, IGNORED_OPTION_RULES, RESERVED_UNIFORM_NAMES, lintSources } from "../../../packages/aura3d-cli/src/verify/lint.js";
 
 const lint = (text: string, extra: { path: string; text: string }[] = [], options = {}) => lintSources([{ path: "src/main.ts", text }, ...extra], options);
 const codes = (text: string, extra: { path: string; text: string }[] = []) => lint(text, extra).map((f) => f.code);
@@ -57,7 +57,8 @@ describe("verify lint rules", () => {
   test("effects options the lowering ignores", () => {
     expect(lint(`effects.fog({ color: "#fff", density: 0.02, particleCount: 500 });`)).toMatchObject([{ code: "LINT_EFFECT_OPTION_IGNORED", location: { line: 1 } }]);
     expect(codes(`effects.fog({ color: "#fff", density: 0.02, heightFalloff: 1 });`)).toEqual([]);
-    expect(codes(`instances.model(assets.tree, { count: 3, lod: [1, 2] });`)).toEqual(["LINT_EFFECT_OPTION_IGNORED"]);
+    // instances.model applies lod, static, chunkSize, shadowLod, impostor and maxInstancesPerDraw: nothing to lint.
+    expect(codes(`instances.model(assets.tree, { transforms: [], lod: { levels: [{ maxDistance: 20 }] }, static: true, chunkSize: 16, shadowLod: "lod1", impostor: "auto", maxInstancesPerDraw: 64 });`)).toEqual([]);
     expect(codes(`effects.fog({ depth: "radial", interpolation: "smooth" });`)).toEqual([]);
     expect(codes(`instances.model(assets.tree, { count: 3, embeddedLights: true });`)).toEqual([]);
     expect(codes(`effects.fog({ color: "#fff", particleCount: undefined });`)).toEqual([]);
@@ -135,9 +136,8 @@ describe("lint tables stay in step with the engine", () => {
     const block = /export const FOG_OPTION_KEYS: readonly string\[\] = \[([\s\S]*?)\];/.exec(engine("nodes/effects.ts"))![1]!;
     expect([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...FOG_VALID_OPTIONS].sort());
   });
-  test("instances.model unapplied options equal the engine set", () => {
-    // invariant: source must keep `const UNAPPLIED_INSTANCED_MODEL_OPTIONS = { ... }` in nodes/instances.ts — the lint must warn on exactly the instances.model options the engine ignores
-    const block = /const UNAPPLIED_INSTANCED_MODEL_OPTIONS[^=]*= \{([\s\S]*?)\n\};/.exec(engine("nodes/instances.ts"))![1]!;
-    expect([...block.matchAll(/^  (\w+):/gm)].map((m) => m[1]).sort()).toEqual([...INSTANCES_MODEL_UNAPPLIED_OPTIONS].sort());
+  test("instances.model has no ignored-option lint row (the engine applies every draw option)", () => {
+    expect(IGNORED_OPTION_RULES.map((rule) => rule.builder)).not.toContain("instances.model");
+    expect(engine("nodes/instances.ts")).not.toMatch(/UNAPPLIED_INSTANCED_MODEL_OPTIONS/);
   });
 });

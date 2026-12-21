@@ -37,8 +37,6 @@ export const FOG_VALID_OPTIONS: readonly string[] = [
 /** Methods whose promise waits for the renderer mount (app.ready/readyStrict/readiness/precompile, game.ready); LINT_TOP_LEVEL_AWAIT_READY. */
 const TOP_LEVEL_MOUNT_WAITS: ReadonlySet<string> = new Set(["ready", "readyStrict", "readiness", "precompile"]);
 
-/** `instances.model` options the runtime accepts and does not apply (UNAPPLIED_INSTANCED_MODEL_OPTIONS in nodes/instances.ts; emitted as OPTION_IGNORED). */
-export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "maxInstancesPerDraw", "static", "chunkSize", "shadowLod", "impostor"];
 
 /**
  * Builder option tables for LINT_EFFECT_OPTION_IGNORED. `valid`: any other key is ignored. `ignored`: these keys are ignored.
@@ -46,8 +44,7 @@ export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "max
  * (the runtime still reports any that appear, see RUNTIME_OPTION_IGNORED).
  */
 export const IGNORED_OPTION_RULES: readonly { readonly builder: string; readonly valid?: readonly string[]; readonly ignored?: readonly string[] }[] = [
-  { builder: "effects.fog", valid: FOG_VALID_OPTIONS },
-  { builder: "instances.model", ignored: INSTANCES_MODEL_UNAPPLIED_OPTIONS }
+  { builder: "effects.fog", valid: FOG_VALID_OPTIONS }
 ];
 
 interface ParsedFile { readonly path: string; readonly sf: ts.SourceFile }

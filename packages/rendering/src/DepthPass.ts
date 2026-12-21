@@ -24,7 +24,7 @@ import { ShaderModule } from "./ShaderModule";
 import { reflectShaderSources } from "./ShaderReflection";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
 import { createLeanCoreShaderLibrary, DEFAULT_DEPTH_SHADER_NAME, DEFAULT_INSTANCED_PBR_SHADER_NAME, DEFAULT_INSTANCED_UNLIT_SHADER_NAME, DEFAULT_PBR_SHADER_NAME, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
-import { hasForwardDrawHooks, instancedItemNeedsPerInstanceCullState, normalMatrixFromModel, physicalVertexColorsForGeometry, renderItemHasNegativeHandedness, toMat4Uniform, type RenderItem } from "./ForwardPass";
+import { gpuInstanceStream, hasForwardDrawHooks, instancedItemNeedsPerInstanceCullState, normalMatrixFromModel, physicalVertexColorsForGeometry, renderItemHasNegativeHandedness, toMat4Uniform, type RenderItem } from "./ForwardPass";
 import type { DepthVariantFeature, ShadowCasterVariantKey } from "./contracts/shadows";
 import { casterAlphaHash, prd02DepthProgram, prd02DepthVariantForVertexFormat, PRD02_DEPTH_MAX_INSTANCES, PRD02_DEPTH_SHADER_NAME, registerPrd02DepthShader } from "./shadows/Prd02DepthShaderLibrary";
 import { identityMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
@@ -1662,7 +1662,14 @@ export class DepthPass extends BaseRenderPass {
     const staticBatch = staticInstanceBatchFor(caster.instanceTransforms);
     // Explicit static groups and StaticInstanceBatches use the same instance order and alpha variant for
     // camera depth and shadows. Keep uniform batches if any slot is occupied.
-    if ((caster.bundleGroup || staticBatch) && !variant.features["prd02.depthInstanceAlpha"] && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
+    // WebGPU GPU-driven instances (`RenderItem.gpuInstances`): the per-instance attribute stream is the GPU-written
+    // shadow buffer and the draw is indirect, whatever the instance count.
+    const gpuStream = variant.instanced && !variant.features["prd02.depthInstanceAlpha"] && !variant.skinning && !caster.skinning &&
+      !caster.instanceAttributes && !hasInstanceVertexStreams(caster) ? gpuInstanceStream(caster, device, "shadow") : undefined;
+    if (gpuStream && variant.features["prd02.depthInstanceAttr"] === undefined) {
+      variant = { ...variant, features: { ...variant.features, "prd02.depthInstanceAttr": 1 } };
+    }
+    if (!gpuStream && (caster.bundleGroup || staticBatch) && !variant.features["prd02.depthInstanceAlpha"] && variant.instanced && caster.instanceTransforms instanceof Float32Array &&
         caster.instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 &&
         !variant.skinning && !caster.skinning && !variant.morphTargets && !caster.morphTargets && !caster.morphWeights &&
         !caster.instanceAttributes && !hasInstanceVertexStreams(caster) &&
@@ -1678,8 +1685,8 @@ export class DepthPass extends BaseRenderPass {
     let instanceTransforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
     // More instances than the uniform array holds ride a per-instance vertex-attribute buffer: one draw for the whole set
     // instead of ceil(n / 64) draws per cascade (a forest of 2,000 trees was 32 draws in every cascade).
-    const attributeMode = Boolean(variant.instanced && instanceTransforms && instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 && variant.features["prd02.depthInstanceAttr"] !== undefined);
-    if (attributeMode && instanceTransforms && !staticBatch && this.options.cullFixedShadowInstances && caster.frustumCulled !== false &&
+    const attributeMode = gpuStream !== undefined || Boolean(variant.instanced && instanceTransforms && instanceTransforms.length > PRD02_DEPTH_MAX_INSTANCES * 16 && variant.features["prd02.depthInstanceAttr"] !== undefined);
+    if (!gpuStream && attributeMode && instanceTransforms && !staticBatch && this.options.cullFixedShadowInstances && caster.frustumCulled !== false &&
         !skinning && !caster.morphTargets && !caster.morphWeights && !caster.instanceAttributes && !caster.drawRange &&
         !variant.alphaTest && !variant.alphaHash && !logarithmic && clip.groups.length === 0 &&
         caster.geometry.topology === "triangles" && !hasInstanceVertexStreams(caster) &&
@@ -1694,7 +1701,9 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("Per-instance vertex streams cannot be split across depth draws", "INSTANCE_STREAM_SPLIT_UNSUPPORTED", {});
     }
     let instanceAttributes: readonly InstanceVertexAttribute[] | null = null;
-    if (attributeMode && instanceTransforms) {
+    if (gpuStream) {
+      instanceAttributes = DEPTH_INSTANCE_ATTRIBUTE_NAMES.map((shaderName, column) => ({ buffer: gpuStream.matrices, shaderName, components: 4 as const, offset: column * 16, stride: 64, divisor: 1 }));
+    } else if (attributeMode && instanceTransforms) {
       const buffer: RenderBuffer = staticBatch
         ? staticBatch.ensureGpuBuffers(device).matrixBuffer
         : depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, instanceTransforms).bind().matrixBuffer;
@@ -1740,7 +1749,8 @@ export class DepthPass extends BaseRenderPass {
         vertexFormat: caster.geometry.vertexBuffer.format,
         vertexCount: indexBuffer ? caster.geometry.vertexBuffer.vertexCount : drawRange.count,
         ...(indexBuffer === undefined && drawRange.start > 0 ? { firstVertex: drawRange.start } : {}),
-        ...(variant.instanced && instanceTransforms
+        ...(gpuStream ? { indirect: { buffer: gpuStream.indirect.buffer, offset: gpuStream.indirect.offset } }
+          : variant.instanced && instanceTransforms
           ? { instanceCount: attributeMode ? instanceTotal : Math.min(PRD02_DEPTH_MAX_INSTANCES, instanceTotal - batch * PRD02_DEPTH_MAX_INSTANCES) }
           : drawInstanceCount > 1 ? { instanceCount: drawInstanceCount } : {}),
         ...(instanceAttributes ? { instanceAttributes } : {}),
@@ -1923,6 +1933,9 @@ export class DepthPass extends BaseRenderPass {
       if (reflected.has(name)) shared.set(name, value);
     };
     if (this.options.shadowPoint) set("u_shadowPoint", [...this.options.shadowPoint]);
+    // 1 in renderer shadow-map passes, 0 in camera depth, depth-copy and picking passes: lets a caster-only program
+    // (the `instances.model` impostor shadow proxy) rasterise into shadow maps alone.
+    set("u_a3dShadowCasterPass", (this.options.clippingPass ?? "shadow") === "shadow" ? 1 : 0);
     set("u_viewMatrix", identityMatrix());
     set("u_projectionMatrix", new Float32Array(viewProjection));
     set("u_geometryMatrix", geometryMatrix);
@@ -1950,7 +1963,9 @@ export class DepthPass extends BaseRenderPass {
       throw new RenderDeviceError("Instance colors must contain finite values for every instance", "INSTANCE_ATTRIBUTE_CONTRACT", { label: caster.label });
     }
     set("u_a3dInstanceColors", colors ? 1 : 0);
-    const instanceBuffers = authorInstancing && transforms ? depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, transforms, colors).bind() : null;
+    const customGpu = authorInstancing ? gpuInstanceStream(caster, device, "shadow") : undefined;
+    const instanceBuffers = customGpu ? { matrixBuffer: customGpu.matrices, colorBuffer: customGpu.colors }
+      : authorInstancing && transforms ? depthInstanceBufferFor(device, caster.temporalObjectKey ?? caster.instanceTransforms!, transforms, colors).bind() : null;
     const draw = (model: Mat4, label: string, instanced: boolean, useItemNormalMatrix: boolean, instanceBase = 0): void => {
       const uniforms = new Map(shared);
       this.bindDepthUniforms(uniforms, clip, model, logarithmic);
@@ -1975,7 +1990,7 @@ export class DepthPass extends BaseRenderPass {
         ...(indexBuffer === undefined && drawRange.start > 0 ? { firstVertex: drawRange.start } : {}),
         ...(instanced && instanceBuffers
           ? {
-            instanceCount: instanceTotal,
+            ...(customGpu ? { indirect: { buffer: customGpu.indirect.buffer, offset: customGpu.indirect.offset } } : { instanceCount: instanceTotal }),
             instanceAttributes: [...DEPTH_INSTANCE_ATTRIBUTE_NAMES.map((shaderName, column) => ({
               buffer: instanceBuffers.matrixBuffer,
               shaderName,

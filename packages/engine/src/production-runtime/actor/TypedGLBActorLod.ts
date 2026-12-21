@@ -259,6 +259,30 @@ export function getTypedGLBActorLod(actor: TypedGLBActor): TypedGLBActorLodHandl
   return state ? createHandle(actor, state) : undefined;
 }
 
+/**
+ * Per-instance LOD source for `instances.model({ lod })`: the `MSFT_lod` level of one level-0 primitive geometry.
+ * `undefined` when the geometry is not in an `MSFT_lod` chain. `levels` is the chain's level count past level 0;
+ * `geometry` is `null` when the primitive is dropped at `level` (clamped to the chain); `extra` lists the level's
+ * additional primitives and is reported only for the chain's first level-0 geometry, so it is emitted once.
+ */
+export function typedGLBActorLodRemap(
+  actor: TypedGLBActor,
+  baseGeometry: RenderItem["geometry"],
+  level: number
+): { readonly levels: number; readonly geometry: RenderItem["geometry"] | null; readonly extra: readonly { readonly geometry: RenderItem["geometry"]; readonly material?: RenderItem["material"] }[] } | undefined {
+  const state = states.get(actor);
+  const chain = state?.chains.find((candidate) => candidate.baseGeometry.includes(baseGeometry));
+  if (!chain) return undefined;
+  const clamped = Math.min(Math.max(0, Math.floor(level)), chain.levels.length);
+  if (clamped === 0) return { levels: chain.levels.length, geometry: baseGeometry, extra: [] };
+  const entry = chain.levels[clamped - 1]!;
+  return {
+    levels: chain.levels.length,
+    geometry: entry.geometry.get(baseGeometry) ?? null,
+    extra: chain.baseGeometry[0] === baseGeometry ? entry.overflow : []
+  };
+}
+
 let registered = false;
 
 /** §7.3 — registers the flag-gated `prd05.lod` extension (idempotent). */
