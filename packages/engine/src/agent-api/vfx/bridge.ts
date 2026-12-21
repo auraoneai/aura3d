@@ -62,7 +62,8 @@ function emptyStockSystem(system: ProductionEffectSystem): boolean {
       !unmodifiedInstance(diagnostics, EffectDiagnostics.prototype, diagnosticMethods) ||
       !unmodifiedInstance(lights, TransientLightPool.prototype, lightMethods) ||
       !unmodifiedInstance(ribbons, RibbonBatch.prototype, ribbonMethods)) return false;
-  for (const name of ["emitters", "volumes", "beams", "meshBatches", "batchHandles", "frameBatchMembers", "decalNodes"]) {
+  for (const name of ["emitters", "volumes", "beams", "meshBatches", "batchHandles", "frameBatchMembers", "decalNodes",
+    "computes", "gpuDecals", "gpuDecalPools", "audioDrivers", "postMounts", "postDrivers"]) {
     if (!emptyOwnMap(system, name)) return false;
   }
   if (!emptyOwnMap(ribbons, "trails")) return false;

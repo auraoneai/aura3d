@@ -1080,9 +1080,59 @@ export class GpuComputeParticleSystem {
   private lastBounceCount = 0;
   private lastSubEmittedCount = 0;
   private aliveCount = 0;
+  private stateRevision = 0;
+  private emitterOrigin: readonly [number, number, number];
+
+  /** Current emitter origin (initialised from `config.origin`, the authored default; moved by `setOrigin`). */
+  get origin(): readonly [number, number, number] {
+    return this.emitterOrigin;
+  }
+
+  /**
+   * Move the emitter: every later spawn and respawn (CPU `step`, `reset`, `emitBurst` default, the GPU kernels via
+   * `getUniformData` / the scene runner) starts at `origin`. Live particles keep flying. Bumps `revision`.
+   */
+  setOrigin(origin: readonly [number, number, number]): void {
+    const next = assertVec3(origin, "origin");
+    if (next[0] === this.emitterOrigin[0] && next[1] === this.emitterOrigin[1] && next[2] === this.emitterOrigin[2]) return;
+    this.emitterOrigin = next;
+    this.stateRevision += 1;
+  }
+  private dirtyStart = Number.POSITIVE_INFINITY;
+  private dirtyEnd = -1;
+
+  private markDirty(start: number, end: number): void {
+    this.stateRevision += 1;
+    if (start < this.dirtyStart) this.dirtyStart = start;
+    if (end > this.dirtyEnd) this.dirtyEnd = end;
+  }
+
+  /**
+   * Slot range `[start, end)` written on the CPU since the last `clearDirtySlots()`, or null. A GPU runner uploads only
+   * these slots, so an `emitBurst` on a GPU-simulated system re-seeds just the burst slots instead of rewinding the
+   * whole GPU state to the CPU copy.
+   */
+  dirtySlots(): { readonly start: number; readonly end: number } | null {
+    return this.dirtyEnd < 0 ? null : { start: this.dirtyStart, end: this.dirtyEnd };
+  }
+
+  /** Forget the pending dirty range (called by the runner after it uploaded it). */
+  clearDirtySlots(): void {
+    this.dirtyStart = Number.POSITIVE_INFINITY;
+    this.dirtyEnd = -1;
+  }
+
+  /**
+   * Bumped whenever the CPU-side `storageBuffer` changes (`reset`, `emitBurst`, `setParticleState`, `step`). A GPU
+   * runner re-uploads the storage buffer when this differs from the revision it last uploaded.
+   */
+  get revision(): number {
+    return this.stateRevision;
+  }
 
   constructor(options: GpuComputeParticlesOptions = {}) {
     this.config = normalizeGpuComputeParticlesOptions(options);
+    this.emitterOrigin = this.config.origin;
     this.storageBuffer = new Float32Array(this.config.count * GPU_PARTICLE_STRIDE_FLOATS);
     this.instanceScratch = new Float32Array(this.config.count * GPU_PARTICLE_INSTANCE_STRIDE_FLOATS);
     this.uniformScratch = new Float32Array(11 * 4 + 32); // 11 vec4 + 2 mat4 = 76 floats
@@ -1194,6 +1244,7 @@ export class GpuComputeParticleSystem {
 
   /** Resets all particle slots deterministically to the supplied or configured seed. */
   reset(seed = this.config.seed): void {
+    this.markDirty(0, this.config.count);
     this.rngCursor = assertFiniteNumber(seed, "seed") >>> 0;
     this.stepCount = 0;
     this.elapsed = 0;
@@ -1201,7 +1252,7 @@ export class GpuComputeParticleSystem {
     this.lastSubEmittedCount = 0;
     this.subEmitCursor = 0;
     for (let i = 0; i < this.config.count; i++) {
-      this.spawnSlot(i, this.config.origin, undefined, false);
+      this.spawnSlot(i, this.emitterOrigin, undefined, false);
     }
     this.aliveCount = this.config.count;
   }
@@ -1209,7 +1260,7 @@ export class GpuComputeParticleSystem {
   /** Emits an immediate burst of `burstCount` particles at `origin` with optional velocity bias. */
   emitBurst(
     burstCount: number,
-    origin: readonly [number, number, number] = this.config.origin,
+    origin: readonly [number, number, number] = this.emitterOrigin,
     velocityBias?: readonly [number, number, number]
   ): number {
     const n = Math.min(
@@ -1220,6 +1271,7 @@ export class GpuComputeParticleSystem {
     const bias = velocityBias ? assertVec3(velocityBias, "velocityBias") : undefined;
     for (let i = 0; i < n; i++) {
       const slot = this.subEmitCursor % this.config.count;
+      this.markDirty(slot, slot + 1);
       this.subEmitCursor = (this.subEmitCursor + 1) % this.config.count;
       this.spawnSlot(slot, o, bias, false);
     }
@@ -1237,6 +1289,7 @@ export class GpuComputeParticleSystem {
     if (!Number.isInteger(index) || index < 0 || index >= this.config.count) {
       throw new RangeError(`GpuComputeParticles: particle index ${index} out of range [0, ${this.config.count - 1}].`);
     }
+    this.markDirty(index, index + 1);
     this.writeParticle(
       index,
       assertFiniteNumber(position[0], "position[0]"),
@@ -1321,23 +1374,28 @@ export class GpuComputeParticleSystem {
   /**
    * Advances the deterministic WebGL2 / CPU fallback particle simulation in-place.
    * Mirrors `GPU_PARTICLES_COMPUTE_WGSL` (gravity, curl noise, drag, scene depth bounce, sub-emitters).
+   * `slotLimit` (default: every slot) simulates only the first `slotLimit` slots; the rest are left untouched, so a
+   * CPU fallback can cap its cost and draw just those slots (`packInstanceBuffer(target, slotLimit)`).
    */
-  step(dt: number, depthInput?: ParticleDepthCollisionInput): GpuParticleStepStats {
+  step(dt: number, depthInput?: ParticleDepthCollisionInput, slotLimit?: number): GpuParticleStepStats {
     assertRange(dt, 0, 1, "dt");
     const stepDt = Math.min(dt, 0.1);
     const cfg = this.config;
     const buf = this.storageBuffer;
+    const slots = slotLimit === undefined ? cfg.count : Math.max(0, Math.min(cfg.count, Math.floor(slotLimit)));
+    // Sub-emitters may write any slot, so a CPU step dirties the whole buffer.
+    this.markDirty(0, cfg.count);
     const dragFactor = Math.exp(-cfg.drag * stepDt);
     let alive = 0;
     let bounces = 0;
     let subEmitted = 0;
 
-    for (let i = 0; i < cfg.count; i++) {
+    for (let i = 0; i < slots; i++) {
       const o = i * GPU_PARTICLE_STRIDE_FLOATS;
       const flags = buf[o + 15]!;
       if (flags < 0.5) {
         if (cfg.looping) {
-          this.spawnSlot(i, cfg.origin, undefined, false);
+          this.spawnSlot(i, this.emitterOrigin, undefined, false);
           alive += 1;
         }
         continue;
@@ -1357,7 +1415,7 @@ export class GpuComputeParticleSystem {
           subEmitted += this.spawnSubParticles(px, py, pz, vx, vy, vz, life, buf[o + 12]!);
         }
         if (cfg.looping) {
-          this.spawnSlot(i, cfg.origin, undefined, false);
+          this.spawnSlot(i, this.emitterOrigin, undefined, false);
           alive += 1;
         } else {
           buf[o + 15] = 0;
@@ -1459,14 +1517,15 @@ export class GpuComputeParticleSystem {
 
   /**
    * Packs live particles into a compact instanced attribute buffer (`12` floats/instance)
-   * suitable for WebGL2 `vertexAttribDivisor` instanced draw calls.
+   * suitable for WebGL2 `vertexAttribDivisor` instanced draw calls. `slotLimit` packs only the first `slotLimit` slots.
    */
-  packInstanceBuffer(target: Float32Array = this.instanceScratch): { readonly buffer: Float32Array; readonly instanceCount: number } {
+  packInstanceBuffer(target: Float32Array = this.instanceScratch, slotLimit?: number): { readonly buffer: Float32Array; readonly instanceCount: number } {
     const cfg = this.config;
     const buf = this.storageBuffer;
     let instanceCount = 0;
     const maxSlots = Math.floor(target.length / GPU_PARTICLE_INSTANCE_STRIDE_FLOATS);
-    for (let i = 0; i < cfg.count && instanceCount < maxSlots; i++) {
+    const slots = slotLimit === undefined ? cfg.count : Math.max(0, Math.min(cfg.count, Math.floor(slotLimit)));
+    for (let i = 0; i < slots && instanceCount < maxSlots; i++) {
       const o = i * GPU_PARTICLE_STRIDE_FLOATS;
       if (buf[o + 15]! < 0.5) continue;
       const dst = instanceCount * GPU_PARTICLE_INSTANCE_STRIDE_FLOATS;
@@ -1514,9 +1573,9 @@ export class GpuComputeParticleSystem {
     u[13] = c.collisionThickness;
     u[14] = c.groundY ?? -1e6;
     u[15] = hasDepthTex ? 1 : 0;
-    u[16] = c.origin[0];
-    u[17] = c.origin[1];
-    u[18] = c.origin[2];
+    u[16] = this.emitterOrigin[0];
+    u[17] = this.emitterOrigin[1];
+    u[18] = this.emitterOrigin[2];
     u[19] = c.spread;
     u[20] = c.direction[0];
     u[21] = c.direction[1];

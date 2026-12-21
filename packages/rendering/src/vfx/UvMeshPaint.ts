@@ -1166,6 +1166,47 @@ export class UvMeshPaintSurface {
     };
   }
 
+  /**
+   * Write the painted albedo and coverage of the CPU shadow mask into `target` as RGBA8 (`shadowResolution`² texels,
+   * row `ty` = `floor(v · shadowResolution)`, the same addressing as {@link sampleAtUv}): rgb = painted albedo bytes
+   * (linear, as splatted; white when the surface has no albedo channel), a = coverage. Untouched tiles are written as
+   * transparent black. Returns `target`.
+   */
+  writeAlbedoCoverage(target: Uint8Array = new Uint8Array(this.shadowResolution * this.shadowResolution * 4)): Uint8Array {
+    const sr = this.shadowResolution;
+    if (target.length < sr * sr * 4) {
+      throw new RangeError(`UvMeshPaintSurface.writeAlbedoCoverage: target needs ${sr * sr * 4} bytes, got ${target.length}.`);
+    }
+    target.fill(0, 0, sr * sr * 4);
+    for (const [key, tile] of this.tiles) {
+      const tileX = (key % this.tilesPerAxis) * 32;
+      const tileY = Math.floor(key / this.tilesPerAxis) * 32;
+      for (let ly = 0; ly < 32; ly += 1) {
+        const ty = tileY + ly;
+        if (ty >= sr) break;
+        for (let lx = 0; lx < 32; lx += 1) {
+          const tx = tileX + lx;
+          if (tx >= sr) break;
+          const idx = (ly << 5) + lx;
+          const a = tile.mask[idx]!;
+          if (a === 0) continue;
+          const o = (ty * sr + tx) * 4;
+          if (tile.albedo) {
+            target[o] = tile.albedo[idx * 3]!;
+            target[o + 1] = tile.albedo[idx * 3 + 1]!;
+            target[o + 2] = tile.albedo[idx * 3 + 2]!;
+          } else {
+            target[o] = 255;
+            target[o + 1] = 255;
+            target[o + 2] = 255;
+          }
+          target[o + 3] = a;
+        }
+      }
+    }
+    return target;
+  }
+
   /** Drain queued GPU UV-rasterizer stamp commands for the active render frame. */
   consumePendingStamps(): { readonly clearFirst: boolean; readonly stamps: readonly UvPaintStampCommand[] } {
     const clearFirst = this._needsGpuClear;

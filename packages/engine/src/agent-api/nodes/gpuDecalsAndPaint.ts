@@ -54,7 +54,10 @@ import {
   type UvPaintTexelSample
 } from "@aura3d/rendering";
 import { AuraNodeBuilder, toSceneNode } from "./builder.js";
-import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
+import { registerEffectHandle } from "../../production-runtime/effects/EffectHandleRegistry.js";
+import { defineAuraCustomGeometry, normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "../RootGeometry.js";
+import { primitive } from "./primitives.js";
+import { texture as textureNamespace } from "./texture.js";
 import { parsePureAuraColorLinear } from "../sceneMathCore.js";
 import type {
   AuraAssetRef,
@@ -162,8 +165,33 @@ export interface AuraMeshPaintBrush {
   readonly allowBackface?: boolean;
 }
 
+/** Options of {@link AuraMeshPaintHandle.toNode}. */
+export interface AuraMeshPaintOverlayOptions {
+  readonly name?: string;
+  /** Metres the overlay floats off the target along its vertex normals (default `0.003`). */
+  readonly offset?: number;
+  /** Roughness of the painted layer (default `0.6`). */
+  readonly roughness?: number;
+  /** Metallic of the painted layer (default `0`). */
+  readonly metallic?: number;
+}
+
 export interface AuraMeshPaintHandle {
   readonly surface: UvMeshPaintSurface;
+  /**
+   * Live RGBA8 texture of the paint (linear colour, alpha = coverage) at the surface's CPU shadow resolution
+   * (`min(resolution, 256)`²), addressed by the target's UVs. Re-uploaded after every `splat()` and `clear()`. Bind
+   * it in your own material, or use {@link toNode} for a ready overlay.
+   */
+  readonly texture: AuraTextureRef;
+  /**
+   * Addable scene node that shows the paint: the target's extracted mesh (its UVs, positions pushed `offset` metres
+   * along the normals) with a transparent lit PBR material whose base colour is {@link texture} and whose alpha is the
+   * paint coverage (depth write off, so it never hides the target). Add it under the same parent as the target. The
+   * extracted mesh carries the target's own position and scale but not its rotation, so rotate a group around both
+   * rather than the target itself. Splat points use the same space.
+   */
+  toNode(options?: AuraMeshPaintOverlayOptions): AuraNodeBuilder<AuraPrimitiveNode>;
   readonly resolution: UvMeshPaintResolution;
   readonly channels: readonly UvMeshPaintChannel[];
   readonly mode: UvMeshPaintMode;
@@ -272,7 +300,13 @@ export class AuraGpuDecalNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
 }
 
 /**
- * 1-line GPU screen-space / Forward+ clustered PBR OBB decal scene builder (`effects.decal`).
+ * GPU OBB decal scene node (`effects.decal`). Adding the node to a scene draws the decal through the engine's merged
+ * decal pass on both WebGL2 and WebGPU: a lit, depth-tested quad at `position`, oriented by `normal` (+ `rotation` /
+ * `upHint`), `size[0]` × `size[1]` metres, sampling `texture` (an asset ref, URL or live texture handle; a flat white
+ * mark until the texture has loaded). `opacity`, the incidence fade (`fadeAngleDeg`, `fadeSoftnessDeg`), `ttlSeconds`
+ * and `fadeOutSeconds` apply. The decal floats 1.2 cm off the surface along `normal`, so place it on the surface it
+ * marks. `descriptor`, `renderState` and `shaders` expose the OBB data and the WGSL/GLSL screen-space and clustered
+ * shader sources for custom renderers.
  */
 export function effectsDecal(spec: AuraGpuDecalSpec): AuraGpuDecalNodeBuilder {
   const descriptor = createGpuDecalDescriptor(toCoreDecalSpec(spec));
@@ -297,7 +331,11 @@ export function effectsDecal(spec: AuraGpuDecalSpec): AuraGpuDecalNodeBuilder {
         rotation: descriptor.rotation,
         channels: descriptor.channels,
         fadeAngleDeg: descriptor.fadeAngleDeg,
+        fadeSoftnessDeg: descriptor.fadeSoftnessDeg,
         ttlSeconds: descriptor.ttlSeconds,
+        fadeOutSeconds: descriptor.fadeOutSeconds,
+        opacity: descriptor.opacity,
+        basis: { right: descriptor.basis.right, up: descriptor.basis.up, normal: descriptor.basis.normal },
         decalToWorld: Array.from(descriptor.decalToWorld),
         worldToDecal: Array.from(descriptor.worldToDecal),
         renderState: GPU_DECAL_SCREEN_SPACE_RENDER_STATE
@@ -328,7 +366,14 @@ export interface AuraGpuDecalPoolHandle {
   entries(): readonly GpuDecalEntry[];
   packInstanceBuffer(target?: Float32Array): GpuDecalPackedInstances;
   binToClusters(params: GpuDecalClusterBinParams): GpuDecalClusterGridResult;
-  toNode(name?: string): AuraNodeBuilder<AuraEffectNode>;
+  /**
+   * Scene node that draws every live decal of this pool through the engine's merged decal pass (WebGL2 and WebGPU),
+   * each as a lit quad at its OBB position with its texture, opacity and TTL fade. Decals added or removed after the
+   * node is mounted appear and disappear on the next frame. With `autoStep` (default `true`) the mounted node advances
+   * the pool's TTL clock by the frame delta, so do not also call `step(dt)`; pass `{ autoStep: false }` to keep
+   * stepping it yourself. Decals beyond the quality tier's decal capacity (64 low … 512 ultra) are evicted oldest-first.
+   */
+  toNode(name?: string, options?: { readonly autoStep?: boolean }): AuraNodeBuilder<AuraEffectNode>;
 }
 
 /**
@@ -337,6 +382,13 @@ export interface AuraGpuDecalPoolHandle {
  */
 export function decalsGpuPool(maxDecals?: number | GpuDecalPoolOptions): AuraGpuDecalPoolHandle {
   const pool = new GpuDecalPool(maxDecals);
+  // Live texture handles added to the pool, by the key the descriptor stores (the handle id); the mounted node samples them.
+  const textures = new Map<string, AuraTextureRef>();
+  const rememberTextures = (spec: AuraGpuDecalSpec): void => {
+    for (const input of [spec.texture, spec.normalMap, spec.roughnessMap]) {
+      if (input && typeof input === "object" && "kind" in input && input.kind === "aura-texture-ref") textures.set(input.id, input as AuraTextureRef);
+    }
+  };
   const shaders: AuraGpuDecalShaders = {
     screenSpaceGlsl: GPU_DECAL_SCREEN_SPACE_GLSL,
     screenSpaceWgsl: GPU_DECAL_SCREEN_SPACE_WGSL,
@@ -352,7 +404,11 @@ export function decalsGpuPool(maxDecals?: number | GpuDecalPoolOptions): AuraGpu
     get evictedCount() { return pool.evictedCount; },
     get expiredCount() { return pool.expiredCount; },
     shaders,
-    add: (spec) => pool.add(toCoreDecalSpec(spec)),
+    add: (spec) => {
+      const entry = pool.add(toCoreDecalSpec(spec));
+      rememberTextures(spec);
+      return entry;
+    },
     remove: (id) => pool.remove(id),
     has: (id) => pool.has(id),
     get: (id) => pool.get(id),
@@ -361,18 +417,21 @@ export function decalsGpuPool(maxDecals?: number | GpuDecalPoolOptions): AuraGpu
     entries: () => pool.entries(),
     packInstanceBuffer: (target) => pool.packInstanceBuffer(target),
     binToClusters: (params) => pool.binToClusters(params),
-    toNode(name = "gpu-decal-pool"): AuraNodeBuilder<AuraEffectNode> {
+    toNode(name = "gpu-decal-pool", options = {}): AuraNodeBuilder<AuraEffectNode> {
+      const record: Record<string, unknown> = {};
       const node = {
         kind: "effect" as const,
         effect: "gpu-decal-pool" as unknown as AuraEffectNode["effect"],
         name,
         userData: {
-          auraGpuDecalPool: {
+          auraGpuDecalPool: Object.assign(record, {
+            handleId: registerEffectHandle("gpu-decal-pool", { pool, textures }, record),
+            autoStep: options.autoStep !== false,
             capacity: pool.capacity,
             defaultMode: pool.defaultMode,
             clusterConfig: pool.clusterConfig,
             renderState: GPU_DECAL_SCREEN_SPACE_RENDER_STATE
-          }
+          })
         }
       } as unknown as AuraEffectNode;
       return new AuraNodeBuilder(node);
@@ -639,6 +698,17 @@ function collectNodeGeometry(
   }
 }
 
+/** Flat Float32Array of a paint-mesh attribute given flat or as tuples. */
+function flattenPaintAttribute(values: Float32Array | readonly number[] | readonly (readonly number[])[]): Float32Array {
+  if (values instanceof Float32Array) return Float32Array.from(values);
+  const out: number[] = [];
+  for (const entry of values as readonly (number | readonly number[])[]) {
+    if (typeof entry === "number") out.push(entry);
+    else out.push(...entry);
+  }
+  return Float32Array.from(out);
+}
+
 function extractTargetMeshData(target: AuraMeshPaintTarget): UvPaintMeshData {
   if (!target || typeof target !== "object") {
     throw new RangeError("effectsMeshPaint: targetNode must be a valid scene node, builder, geometry spec, or UvPaintMeshData.");
@@ -678,9 +748,11 @@ function extractTargetMeshData(target: AuraMeshPaintTarget): UvPaintMeshData {
 }
 
 /**
- * 1-line persistent O(1) UV-space GPU mesh painting builder (`effects.meshPaint(targetNode, options?)`).
- * Stamps `paint`, `mud`, `burn`, `blood`, and `scratch` brushes directly into off-screen UV
- * `RenderTarget` / `StorageTexture` PBR channels with BVH-accelerated contact and live `.coverage()`.
+ * Persistent UV-space mesh painting (`effects.meshPaint(targetNode, options?)`). `splat(hit, normal, brush)` stamps a
+ * `paint`, `mud`, `burn`, `blood` or `scratch` brush into the target's UV space (BVH contact over the extracted mesh,
+ * exact `.coverage()`, `.sampleAtUv()`). The result is visible through `handle.texture` (a live RGBA8 paint texture
+ * re-uploaded after each splat) and `handle.toNode()` (an addable overlay node that draws it on the target).
+ * `shaders` and `getRenderTargetDescriptors()` describe the GPU stamp/composite programs for custom renderers.
  */
 export function effectsMeshPaint(
   targetNode: AuraMeshPaintTarget,
@@ -701,12 +773,59 @@ export function effectsMeshPaint(
     compositeWgsl: UV_MESH_PAINT_COMPOSITE_WGSL
   };
 
+  const paintSize = surface.shadowResolution;
+  const paintPixels = surface.writeAlbedoCoverage(new Uint8Array(paintSize * paintSize * 4));
+  const paintTexture = textureNamespace.data({ data: paintPixels, width: paintSize, height: paintSize, colorSpace: "linear" });
+  paintTexture.minFilter = "linear";
+  paintTexture.magFilter = "linear";
+  const refreshPaint = (): void => {
+    surface.writeAlbedoCoverage(paintPixels);
+    paintTexture.needsUpdate = true;
+  };
+
   return {
     surface,
     resolution: surface.resolution,
     channels: surface.channels,
     mode: surface.mode,
     shaders,
+    texture: paintTexture,
+    toNode(overlay: AuraMeshPaintOverlayOptions = {}): AuraNodeBuilder<AuraPrimitiveNode> {
+      const offset = overlay.offset ?? 0.003;
+      if (!Number.isFinite(offset) || offset < 0) throw new RangeError("effectsMeshPaint.toNode: offset must be finite and >= 0.");
+      const positions = flattenPaintAttribute(meshData.positions);
+      const normals = meshData.normals ? flattenPaintAttribute(meshData.normals) : undefined;
+      if (normals && offset > 0) {
+        for (let i = 0; i + 2 < positions.length; i += 3) {
+          const nx = normals[i]!, ny = normals[i + 1]!, nz = normals[i + 2]!;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          positions[i] += (nx / len) * offset;
+          positions[i + 1] += (ny / len) * offset;
+          positions[i + 2] += (nz / len) * offset;
+        }
+      }
+      const indices = meshData.indices
+        ? Uint32Array.from(meshData.indices)
+        : Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
+      const spec: Parameters<typeof defineAuraCustomGeometry>[0] = { positions, uvs: flattenPaintAttribute(meshData.uvs), indices };
+      if (normals) Object.assign(spec, { normals });
+      const geometry = defineAuraCustomGeometry(spec);
+      return primitive("custom", {
+        name: overlay.name ?? "mesh-paint-overlay",
+        geometry,
+        castShadow: false,
+        receiveShadow: true,
+        material: {
+          color: "#ffffff",
+          texture: paintTexture,
+          roughness: overlay.roughness ?? 0.6,
+          metallic: overlay.metallic ?? 0,
+          alphaMode: "blend",
+          transparent: true,
+          depthWrite: false
+        }
+      });
+    },
     splat(hitPoint: AuraVec3, normal: AuraVec3, brush: AuraMeshPaintBrush): void {
       const linearColor = resolveColorLinear(brush.color);
       surface.splat(hitPoint, normal, {
@@ -718,9 +837,11 @@ export function effectsMeshPaint(
         ...(brush.opacity !== undefined ? { opacity: brush.opacity } : {}),
         ...(brush.allowBackface !== undefined ? { allowBackface: brush.allowBackface } : {})
       });
+      refreshPaint();
     },
     clear(): void {
       surface.clear();
+      refreshPaint();
     },
     coverage(): number {
       return surface.coverage();
