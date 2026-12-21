@@ -82,7 +82,7 @@ describe("CPU mirror", () => {
       const s = resolvePrd07FogSpec(spec);
       const expected = spec.mode === "linear" ? Math.min(1, plain * k) : 1 - Math.pow(1 - plain, k);
       expect(noisy).toBeCloseTo(Math.min(expected, s.maxOpacity), 6);
-      if (plain < 0.9) expect(Math.abs(noisy - plain)).toBeGreaterThan(1e-3);
+      if (plain < 0.9) expect(Math.abs(noisy - plain) / plain).toBeGreaterThan(Math.abs(k - 1) * 0.5);
     }
   });
 });

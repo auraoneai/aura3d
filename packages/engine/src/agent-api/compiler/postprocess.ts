@@ -568,8 +568,7 @@ export function createProductionRuntimePostprocess(
     if (attach?.frameTime !== undefined) postV2ModulesReady().catch(() => undefined);
   }
   // C-31 feed (lane 03): the post/exposure diagnostics sections report what was
-  // actually submitted — including the pinned `toneMapping.exposure: 1` while
-  // authored grade exposure stays diagnostic-only until Phase 1 wiring.
+  // actually submitted — `toneMapping.exposure` carries the grade exposure on every chain.
   recordSubmittedPostprocess(options, {
     canvas: attach?.canvas,
     renderWidth,

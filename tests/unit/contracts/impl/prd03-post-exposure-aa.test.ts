@@ -122,11 +122,12 @@ describe("compiler Phase-1 wiring (flag A3D_QR_POST)", () => {
     expect((options.toneMapping as { exposure: number }).exposure).toBeCloseTo(1.05, 6);
   });
 
-  test("flag off: pinned exposure 1, aces, no depthRange, legacy fxaa semantics", () => {
+  test("flag off: the grade's exposure reaches tone mapping (leftovers item 3), aces, no depthRange, legacy fxaa semantics", () => {
     recordAuthoredPostContext(flagOffContext());
     const options = createProductionRuntimePostprocess(snapshotWithEffects(), [], 320, 200);
     const toneMapping = options.toneMapping as { exposure: number; operator: string };
-    expect(toneMapping.exposure).toBe(1);
+    const gradeExposure = (snapshotWithEffects().nodes.find((n) => (n as { effect?: string }).effect === "color-grade") as { exposure?: number } | undefined)?.exposure ?? 1;
+    expect(toneMapping.exposure).toBeCloseTo(gradeExposure, 6);
     expect(toneMapping.operator).toBe("aces");
     expect(options.depthRange).toBeUndefined();
     expect(options.sampleCount).toBeUndefined();

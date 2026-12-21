@@ -102,12 +102,12 @@ describe("post/exposure diagnostics sections", () => {
     expect(post.targetFormat).toBe("rgba16f");
   });
 
-  test("exposure section: flag-off keeps the pinned 1; flag-on applies the §6.4 product", () => {
-    // Flag-off (no authored post context): legacy truth — the authored 1.35
-    // stays diagnostic-only and `applied` is the pinned 1.
+  test("exposure section: flag-off applies the grade exposure; flag-on applies the §6.4 product", () => {
+    // Flag-off (no authored post context): the legacy chain multiplies the authored 1.35 into tone mapping
+    // (leftovers item 3: every grade field renders on every chain).
     createProductionRuntimePostprocess(snapshotWithEffects(), [], 320, 200);
     let exposure = collectExposureSection({} as AuraApp);
-    expect(exposure.applied).toBe(1);
+    expect(exposure.applied).toBeCloseTo(1.35, 6);
     expect(exposure.authoredGradeExposure).toBe(1.35);
     expect(exposure.operator).toBe("aces");
     // Flag-on (Phase 1): exposure = output.exposure × colorGrade.exposure.
