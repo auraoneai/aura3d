@@ -50,12 +50,14 @@ test("root A3 effects execute with pixel deltas and honest withholding", async (
       await page.screenshot({ path: resolve(`tests/reports/root-effects-a3/a3-${variant}.png`) });
     }
 
-    // The typed animated actor remains outside rigid temporal support.
+    // Row 21 (398b42b13e/5ef67e9294): with the post flag on (default), TAA (S5) and motion blur (S7) run on skinned,
+    // morph and instanced content, so the typed animated actor no longer withholds them. actualPasses reports the
+    // executed stage trace, so the variant's pass is present only when its stage ran.
     for (const variant of ["motion-blur", "taa"] as const) {
       const capture = await render(variant);
       expect(capture.drawCalls).toBeGreaterThan(0);
-      expect(capture.warnings.join(" ")).toContain("TEMPORAL_UNSUPPORTED_GEOMETRY");
-      expect(capture.actualPasses).not.toContain(variant);
+      expect(capture.warnings.join(" ")).not.toContain("TEMPORAL_UNSUPPORTED_GEOMETRY");
+      expect(capture.actualPasses).toContain(variant);
     }
 
     writeJson(REPORT, {

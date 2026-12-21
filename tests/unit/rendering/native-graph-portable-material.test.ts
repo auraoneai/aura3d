@@ -1123,7 +1123,8 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       expect(command?.uniforms?.get("u_lightCount")).toBe(1);
       expect(Array.from((command?.uniforms?.get("u_lightData") as Float32Array).slice(0, 4))).toEqual([0.25, 0.5, 1, 3]);
       expect(command?.uniforms?.get("u_a3dEnvAmbient")).toEqual([0.8, 0.4, 0.2]);
-      expect(command?.uniforms?.get("u_cameraPosition")).toEqual([2, 3, 4]);
+      // ForwardPass caches the camera position as one Float32Array per distinct position (no per-draw array allocation).
+      expect(Array.from(command?.uniforms?.get("u_cameraPosition") as Float32Array)).toEqual([2, 3, 4]);
     } finally { geometry.dispose(); runtime.dispose(); image.dispose(); environmentCube.dispose(); device.dispose(); }
   });
 

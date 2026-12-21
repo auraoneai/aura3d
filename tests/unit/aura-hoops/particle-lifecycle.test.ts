@@ -1,10 +1,18 @@
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { hoopsBurstOptions, JUICE_FX, registerHoopsFx } from "../../../apps/showcase-aura-hoops-3d/src/fxPack";
 import { createAuraApp, scene } from "../../../packages/engine/src";
 import { prd07SystemFor } from "../../../packages/engine/src/agent-api/vfx/effects-api";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { ParticleBatchPass } from "../../../packages/rendering/src/vfx/ParticleBatchPass";
 import type { FrameContributorContext } from "../../../packages/rendering/src/contracts/frameGraph";
+
+// The first createAuraApp of a page is a deferred facade (6.1.3) with no PRD07 system until it mounts; load the full
+// runtime first so the apps below are core apps whose VFX systems exist synchronously.
+beforeAll(async () => {
+  const warm = createAuraApp(null, { scene: scene(), autoStart: false });
+  await warm.ready();
+  warm.dispose();
+}, 60_000);
 
 it("releases Hoops court dust buffers after each steal, brick and juke", () => {
   const app = createAuraApp(null, { autoStart: false, scene: scene(), qualityRebuild: { flags: ["vfx"] } });

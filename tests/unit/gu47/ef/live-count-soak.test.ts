@@ -2,7 +2,7 @@
 // returns to 0 within 1.2 s after the last burst, and the particle pool is
 // empty again (spent emitters retired, no particle batch left to draw).
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { MockRenderDevice } from "../../../../packages/rendering/src/RenderDevice";
 import { ParticleBatchPass } from "../../../../packages/rendering/src/vfx/ParticleBatchPass";
 import type { FrameContributorContext } from "../../../../packages/rendering/src/contracts/frameGraph";
@@ -62,6 +62,13 @@ function soak(fire: (rng: () => number, app: ReturnType<typeof createAuraApp>) =
 }
 
 describe("GU47 E-F item 9: liveCount soak", () => {
+  // The first createAuraApp of a page is a deferred facade (6.1.3) with no PRD07 system until it mounts; load the full
+  // runtime first so the apps below are core apps whose VFX systems exist synchronously.
+  beforeAll(async () => {
+    const warm = createAuraApp(null, { scene: scene(), autoStart: false });
+    await warm.ready();
+    warm.dispose();
+  }, 60_000);
   it("game effects (the Links / FC / Iron Crown path): liveCount is 0 within 1.2 s of the last effect after 60 s", () => {
     let fx: ReturnType<typeof createGameEffects> | null = null;
     const result = soak((rng, app) => {

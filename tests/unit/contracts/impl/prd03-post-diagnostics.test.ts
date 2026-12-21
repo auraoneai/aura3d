@@ -39,11 +39,13 @@ describe("post/exposure diagnostics sections", () => {
     resetAuthoredPostContext();
   });
 
-  test("sections mount under their keys flag-on", () => {
+  test("sections mount under their keys flag-on", async () => {
     const app = createAuraApp(null, {
       qualityRebuild: { flags: ["post"] },
       scene: scene().add(primitives.box())
     });
+    // The root createAuraApp is a facade that mounts the core app asynchronously; the C-31 sections exist once mounted.
+    await app.ready();
     const diagnostics = app.diagnostics() as unknown as Record<string, unknown>;
     expect(diagnostics.post).toBeDefined();
     expect(diagnostics.exposure).toBeDefined();
