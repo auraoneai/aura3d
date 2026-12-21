@@ -85,7 +85,14 @@ describe("generated forward program: shadow receive (#1225)", () => {
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
     // invariant: source must keep `float a3dForwardShadowFactor(` in ShaderLibraryCore — generated forward programs darken shadowed receivers exactly like the legacy library
-    expect(tokens(SHADOW_FORWARD_FACTOR_GLSL)).toBe(tokens(core.slice(start, end)));
+    // bb22d0cc27: the legacy single-map receiver routes its taps through a3dShadowPackedUv (one level of a packed
+    // shadows.vsm clipmap; identity when u_shadowMapPacked is 0). The generated program never samples a packed level
+    // through this factor: a packed clipmap always arrives as 5..8 cascades and takes the cascade receiver, which maps
+    // each tap into its half itself (shadows/CascadeReceiver.ts). So the two are identical apart from that clamp.
+    const legacy = core.slice(start, end);
+    expect(legacy).toContain("texture(u_shadowMapTexture, a3dShadowPackedUv(uv + offset))");
+    const unpacked = legacy.replaceAll("a3dShadowPackedUv(uv + offset)", "uv + offset");
+    expect(tokens(SHADOW_FORWARD_FACTOR_GLSL)).toBe(tokens(unpacked));
   });
 
   it.skipIf(!glslangAvailable && !requireGlslang).each([
