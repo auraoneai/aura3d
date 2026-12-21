@@ -45,7 +45,7 @@ import { PACKED_LOOP_PHYSICAL_WGSL } from "./PackedLoopPhysical.wgsl";
 import { ShaderDataRows, deriveShaderDataLayout, writeShaderData, type ShaderDataType, type ShaderDataValue } from "./ShaderDataLayout";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 import { AUTHORED_TANGENT_WGSL } from "../materials/authoredTangent";
-import { STANDARD_SLOT_DEFINES, STANDARD_SLOT_FEATURE_IDS, isStandardSlotVertexTexture, standardSlotAlphaFactorWgsl, standardSlotBlockValues, standardSlotFragmentDeclarationsWgsl, standardSlotLightMapWgsl, standardSlotMode, standardSlotResources, standardSlotVertexBodyWgsl, standardSlotVertexDeclarationsWgsl, standardSlotsUseUvSet, standardSlotReflectionWgsl } from "./GeneratedPbrStandardSlots";
+import { STANDARD_SLOT_DEFINES, STANDARD_SLOT_FEATURE_IDS, isStandardSlotVertexTexture, standardSlotAlphaFactorWgsl, standardSlotBlockValues, standardSlotFragmentDeclarationsWgsl, standardSlotLightMapWgsl, standardSlotMode, standardSlotResources, standardSlotVertexBodyWgsl, standardSlotVertexDeclarationsWgsl, standardSlotsUseUvSet, standardSlotReflectionWgsl, standardSlotSceneReflectionWgsl } from "./GeneratedPbrStandardSlots";
 
 export interface GeneratedPbrDescriptor {
   readonly features: ProgramFeatures;
@@ -83,6 +83,12 @@ export type GeneratedPbrTextureResource = {
 } | {
   readonly uniform: "u_boneTexture";
   readonly textureBinding: 48;
+  readonly dimension: "2d";
+  readonly sampleType: "unfilterable-float";
+} | {
+  /** Instance matrix columns and colour (`A3D_INSTANCE_TEXTURE`), read by the vertex stage with `instance_index`. */
+  readonly uniform: "u_a3dInstanceTexture";
+  readonly textureBinding: 142;
   readonly dimension: "2d";
   readonly sampleType: "unfilterable-float";
 } | {
@@ -346,6 +352,29 @@ export function generatedDeformation(descriptor: GeneratedPbrDescriptor, active:
 
 type DeformationMode = Pick<GeneratedPbrProgram, "skinning" | "morph">;
 
+/**
+ * `A3D_INSTANCE_TEXTURE` (see `program/chunks/instancing.glsl.ts`): eight-influence skinning, instancing and UV stream 2
+ * need 17 vertex inputs, so the instance matrix columns and colour come from an RGBA32F texture, five texels per
+ * instance laid out linearly, indexed by `instance_index`. The texture is a vertex-stage, load-only binding.
+ */
+export const INSTANCE_TEXTURE_RESOURCE = { uniform: "u_a3dInstanceTexture", textureBinding: 142, dimension: "2d", sampleType: "unfilterable-float" } as const;
+export const INSTANCE_TEXTURE_WGSL = `@group(0) @binding(142) var u_a3dInstanceTextureTexture: texture_2d<f32>;
+fn generatedInstanceTexel(instance: u32, column: u32) -> vec4f {
+  let index = instance * 5u + column;
+  let width = textureDimensions(u_a3dInstanceTextureTexture).x;
+  let row = index / width;
+  return textureLoad(u_a3dInstanceTextureTexture, vec2u(index - row * width, row), 0);
+}`;
+/** The instance inputs a texture-instanced vertex stage reads in place of its instance-rate locations. */
+export function instanceTextureFetchWgsl(color: boolean): string {
+  return `let instance0 = generatedInstanceTexel(instanceIndex, 0u); let instance1 = generatedInstanceTexel(instanceIndex, 1u);
+  let instance2 = generatedInstanceTexel(instanceIndex, 2u); let instance3 = generatedInstanceTexel(instanceIndex, 3u);${color ? "\n  let instanceColor = generatedInstanceTexel(instanceIndex, 4u);" : ""}`;
+}
+/** Vertex-stage-only textures: never declared in, or counted against, the fragment stage. */
+function vertexStageTexture(uniform: string): boolean {
+  return uniform === "u_boneTexture" || uniform === "u_morphTexture" || uniform === "u_windNoise" || uniform === INSTANCE_TEXTURE_RESOURCE.uniform || isStandardSlotVertexTexture(uniform);
+}
+
 export function deformationDeclarations(mode: DeformationMode) {
   const skinningWgsl = mode.skinning ? `@group(0) @binding(48) var u_boneTextureTexture: texture_2d<f32>;
 fn generatedBone(joint: f32) -> mat4x4f {
@@ -401,7 +430,7 @@ export function deformationUniforms(uniforms: ReadonlyMap<string, UniformValue>)
   };
 }
 
-function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; lobePacks: Partial<Record<LobeMapSlot, LobePackSlot>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; uvSets: readonly boolean[]; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap" | "ddgi"; voxelReflections: boolean; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
+function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; lobeShares: Partial<Record<LobeMapSlot, LobeMapSlot>>; lobePacks: Partial<Record<LobeMapSlot, LobePackSlot>>; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; uvSets: readonly boolean[]; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap" | "ddgi"; voxelReflections: boolean; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; instanceTexture: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
   const f = descriptor.features;
   if (!f || f.pass !== "forward" || f.lighting !== "lit") unsupported("pass", "anything except forward lit materials");
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
@@ -612,6 +641,9 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const uv3 = Object.values(f.maps).some(map => map?.uvSet === 3) || Object.values(lobeMaps).includes(3);
   const uv1 = Object.values(f.maps).some((map) => map?.uvSet === 1) || Object.values(lobeMaps).includes(1) || (advanced === "lightmap" && lightmapUv === 1) || standardSlotsUseUvSet(slots, 1);
   const upperUv = [4, 5, 6, 7].map((set) => Object.values(f.maps).some(map => map?.uvSet === set) || Object.values(lobeMaps).includes(set as UvSetIndex));
+  // Eight influences, instancing and UV stream 2 (sets 2 and 6) need 17 vertex inputs: the instance block then comes
+  // from the instance data texture (`instancing.glsl.ts`), exactly as the GLSL generator selects it.
+  const instanceTexture = Boolean(f.instancing) && skinning === 8 && (uv2 || upperUv[2]!);
   const procedural = f.lights.hemisphere;
   const directBound = directLightLoopBound(f.lights);
   if (ibl !== descriptor.lighting.iblReplacesIndirect || (ibl && (!descriptor.lighting.compilerLightingConjunction || active.get("prd02.ibl") !== true))) unsupported("lighting", "inconsistent IBL contributor metadata");
@@ -641,7 +673,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     FOG_LINEAR: f.fog === "linear", FOG_EXP: f.fog === "exp", FOG_EXP2: f.fog === "exp2" || f.fog === "height", FOG_HEIGHT: f.fog === "height", A3D_CLIPPING: f.features["a3d.clipping"] === true,
     A3D_PROJECTED_SPOT: f.features["a3d.projectedSpot"] === true, A3D_PHOTOMETRIC_PROFILE: photometric, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_WETNESS: wetness,
     A3D_FOG: prd07Fog !== undefined, A3D_FOG_FROXEL_TIER: prd07Fog === "volumetric", A3D_PRD10_WIND: wind, A3D_PRD04_RIM: rim,
-    A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget,
+    A3D_INSTANCE_COLOR_EMISSIVE: instanceColorTarget, A3D_INSTANCE_EMISSIVE_ATTRIBUTE: emissiveTarget, A3D_INSTANCE_TEXTURE: instanceTexture,
     A3D_LOG_DEPTH: f.features[PROGRAM_LOG_DEPTH_FEATURE] === true,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
     A3D_LEGACY_POINT_SHADOW: pointShadow, A3D_LEGACY_SPOT_SHADOW: spotShadow,
@@ -691,7 +723,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   }
   const shadedLobeMaps: LobeMaps = { ...lobeMaps };
   if (transmissionDegraded) { delete shadedLobeMaps.transmission; if (!(materialVolume && diffuseTransmission)) delete shadedLobeMaps.volumeThickness; }
-  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, lobeShares, lobePacks, uv0, uv1, uv2, uv3, uvSets: [uv0, uv1, uv2, uv3, ...upperUv], ibl, sampled, procedural, localProbe, volume, advanced, voxelReflections, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, diffuseVolume: materialVolume && diffuseTransmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, alphaToCoverage, skinning, morph, jointKinds };
+  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, lobeShares, lobePacks, uv0, uv1, uv2, uv3, uvSets: [uv0, uv1, uv2, uv3, ...upperUv], ibl, sampled, procedural, localProbe, volume, advanced, voxelReflections, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, diffuseVolume: materialVolume && diffuseTransmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, instanceTexture, alphaToCoverage, skinning, morph, jointKinds };
 }
 
 
@@ -1249,6 +1281,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   }
   if (mode.skinning) resources.push({ uniform: "u_boneTexture", textureBinding: 48, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.morph) resources.push({ uniform: "u_morphTexture", textureBinding: 49, dimension: "2d-array", sampleType: "unfilterable-float" });
+  if (mode.instanceTexture) resources.push(INSTANCE_TEXTURE_RESOURCE);
   // Five to eight cascades pack two per texture, so a program never binds more than four sun maps.
   if (directEnabled) for (let i = 1; i < cascadeTextureCount(f.shadows.cascades); i++) {
     resources.push({ uniform: `u_csmMap${i}`, samplerBinding: 126 + 2*i, textureBinding: 127 + 2*i, dimension: "2d", sampleType: "filterable-float", colorSpace: "linear" });
@@ -1279,8 +1312,8 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   if (photometricProfile) resources.push({ uniform: "u_a3dPhotometricAtlas", textureBinding: 75, dimension: "2d", sampleType: "unfilterable-float" });
   if (mode.wind) resources.push({ uniform: "u_windNoise", samplerBinding: 76, textureBinding: 77, dimension: "2d", sampleType: "filterable-float" });
   resources.push(...standardSlotResources(slots));
-  if (resources.filter(resource => resource.uniform !== "u_boneTexture" && resource.uniform !== "u_morphTexture" && resource.uniform !== "u_windNoise" && !isStandardSlotVertexTexture(resource.uniform)).length > 16) unsupported("resources", "more than 16 sampled textures in one generated PBR fragment stage");
-  const textureDecls = resources.filter(resource => resource.uniform !== "u_boneTexture" && resource.uniform !== "u_morphTexture" && resource.uniform !== "u_windNoise" && !isStandardSlotVertexTexture(resource.uniform)).map((r) => !("samplerBinding" in r)
+  if (resources.filter(resource => !vertexStageTexture(resource.uniform)).length > 16) unsupported("resources", "more than 16 sampled textures in one generated PBR fragment stage");
+  const textureDecls = resources.filter(resource => !vertexStageTexture(resource.uniform)).map((r) => !("samplerBinding" in r)
     ? `@group(0) @binding(${r.textureBinding}) var ${r.uniform}Texture: texture_${r.dimension === "2d-array" ? "2d_array" : "2d"}<f32>;`
     : `@group(0) @binding(${r.samplerBinding}) var ${r.uniform}Sampler: sampler;\n@group(0) @binding(${r.textureBinding}) var ${r.uniform}Texture: texture_${r.dimension === "cube" ? "cube" : r.dimension === "2d-array" ? "2d_array" : "2d"}<f32>;`).join("\n");
   const lobeProcedural = mode.procedural && !mode.ibl && (mode.sampled === "none" || !descriptor.lighting.compilerLightingConjunction);
@@ -1291,10 +1324,21 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   let lobeGlobalRadiance = ${lobeGlobal}${lobeProcedural ? " + generatedProceduralSpecular(direction, roughness)" : ""};
   return ${mode.localProbe ? "lobeGlobalRadiance * material.localWeights.z + generatedLocalProbeRadiance(world, direction, roughness) * material.controls.y" : "lobeGlobalRadiance"};
 }` : "";
+  // parity.sceneReflection: the mirror (roughness 0) radiance of this program's own environment, in the order the
+  // GLSL chunk picks it (materials/standardSlots.ts): PRD-02 probe, sampled map, procedural sky, the default sky.
+  const sceneReflectionEnvironment = (direction: string): string => {
+    const global = mode.ibl ? `generatedProbeRadiance(${direction}, 0.0)`
+      : mode.sampled !== "none" ? `generatedSampleEnvironment(${direction}, 0.0)`
+      : mode.procedural ? `generatedProceduralSpecular(${direction}, 0.0)`
+      : `generatedStdDefaultSky(normalize(${direction}))`;
+    return mode.localProbe
+      ? `(${global} * material.localWeights.z + generatedLocalProbeRadiance(input.worldPosition, ${direction}, 0.0) * material.controls.y)`
+      : global;
+  };
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const mapBasis = mode.normalMap ? "@location(13) normalX: vec3f, @location(14) normalY: vec3f, @location(15) normalZ: vec3f," : "";
   const varyings = `{ @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${uvPresent[0] ? `@location(2) uv: ${uvType(0)},` : ""} ${uvPresent[1] ? `@location(3) uv1: ${uvType(1)},` : ""} ${uvPresent[2] ? `@location(11) uv2: ${uvType(2)},` : ""} ${uvPresent[3] ? `@location(12) uv3: ${uvType(3)},` : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };`;
-  const vertex = `${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
+  const vertex = `${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.instanceTexture ? `${INSTANCE_TEXTURE_WGSL}\n` : ""}${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
 struct VertexOutput ${varyings}
 fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   let a = transform[0].xyz; let b = transform[1].xyz; let c = transform[2].xyz;
@@ -1308,8 +1352,8 @@ fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   if (lengthSquared > 0.000000000001) { return worldNormal * inverseSqrt(lengthSquared); }
   return vec3f(0.0, 0.0, 1.0);
 }
-@vertex fn vs_main(@location(0) position: vec3f, @location(1) normal: vec3f${uvPresent[0] ? `, @location(2) uv: ${uvType(0)}` : ""}${mode.tangent ? ", @location(3) tangent: vec4f" : ""}${f.vertexColors ? ", @location(4) color: vec4f" : ""}${mode.skinning ? ", @location(5) joints: vec4f, @location(6) weights: vec4f" : ""}${uvPresent[1] ? `, @location(7) uv1: ${uvType(1)}` : ""} ${uvPresent[2] ? `, @location(13) uv2: ${uvType(2)}` : ""} ${uvPresent[3] ? `, @location(15) uv3: ${uvType(3)}` : ""}${mode.skinning === 8 ? ", @location(8) joints1: vec4f, @location(9) weights1: vec4f" : ""}${f.instancing ? `, @location(${instanceLocation}) instance0: vec4f, @location(${instanceLocation + 1}) instance1: vec4f, @location(${instanceLocation + 2}) instance2: vec4f, @location(${instanceLocation + 3}) instance3: vec4f` : ""}${instanceStream ? `, @location(${instanceLocation + 4}) instanceColor: vec4f` : ""}${mode.morph ? ", @builtin(vertex_index) vertexIndex: u32" : ""}) -> VertexOutput {
-  var output: VertexOutput;
+@vertex fn vs_main(@location(0) position: vec3f, @location(1) normal: vec3f${uvPresent[0] ? `, @location(2) uv: ${uvType(0)}` : ""}${mode.tangent ? ", @location(3) tangent: vec4f" : ""}${f.vertexColors ? ", @location(4) color: vec4f" : ""}${mode.skinning ? ", @location(5) joints: vec4f, @location(6) weights: vec4f" : ""}${uvPresent[1] ? `, @location(7) uv1: ${uvType(1)}` : ""} ${uvPresent[2] ? `, @location(13) uv2: ${uvType(2)}` : ""} ${uvPresent[3] ? `, @location(15) uv3: ${uvType(3)}` : ""}${mode.skinning === 8 ? ", @location(8) joints1: vec4f, @location(9) weights1: vec4f" : ""}${f.instancing && !mode.instanceTexture ? `, @location(${instanceLocation}) instance0: vec4f, @location(${instanceLocation + 1}) instance1: vec4f, @location(${instanceLocation + 2}) instance2: vec4f, @location(${instanceLocation + 3}) instance3: vec4f` : ""}${instanceStream && !mode.instanceTexture ? `, @location(${instanceLocation + 4}) instanceColor: vec4f` : ""}${mode.instanceTexture ? ", @builtin(instance_index) instanceIndex: u32" : ""}${mode.morph ? ", @builtin(vertex_index) vertexIndex: u32" : ""}) -> VertexOutput {
+  var output: VertexOutput;${mode.instanceTexture ? `\n  ${instanceTextureFetchWgsl(instanceStream)}` : ""}
   var deformedPosition = position; var deformedNormal = normal;
   ${mode.tangent ? "var deformedTangent = tangent;" : ""}
   ${f.vertexColors ? "var deformedColor = color;" : ""}
@@ -1439,7 +1483,7 @@ ${mode.sampled !== "none" ? sampledEnvironmentWgsl(mode.sampled) : ""}
 ${lobeRadiance}
 ${clipping ? CLIPPING_WGSL : ""}
 ${logDepth ? LOG_DEPTH_WGSL : ""}
-${mode.uvSets.some(Boolean) ? MAP_UV_WGSL : ""}${standardSlotFragmentDeclarationsWgsl(slots)}
+${mode.uvSets.some(Boolean) ? MAP_UV_WGSL : ""}${standardSlotFragmentDeclarationsWgsl(slots, !mode.ibl && mode.sampled === "none" && !mode.procedural)}
 ${mode.outputSrgb ? (policy >= 3 ? DISPLAY_TRANSFER_WGSL : OUTPUT_WGSL) : ""}
 ${mode.outputSrgb && policy % 3 === 2 ? MATERIAL_NOISE_WGSL : ""}
 ${mode.baseMap ? TEXTURE_MAPPING_WGSL : ""}
@@ -1907,7 +1951,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   let transmitted = (vec3f(1.0) - transReflectance) * diffuseColor * transmittedScene${sheenView};
   indirectDiffuse = mix(directDiffuse + indirectDiffuse, transmitted, clamp(material.transmission.x${mode.lobeMaps.transmission !== undefined ? " * transmissionSample" : ""}, 0.0, 1.0));
   directDiffuse = vec3f(0.0);` : ""}${mode.advanced === "lightmap" ? "" : standardSlotLightMapWgsl(slots, physicalIndirect, packedArgument, mode.occlusionMap)}
-  let linearEmission = material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""}${standardSlotReflectionWgsl(slots)};
+  let linearEmission = material.emissive.rgb * material.emissive.a${mode.emissiveMap ? " * emissiveSample" : ""}${standardSlotReflectionWgsl(slots)}${standardSlotSceneReflectionWgsl(slots, sceneReflectionEnvironment)};
   let ${f.fog === "none" && !mode.prd07Fog ? "litColor" : "unfoggedColor"} = clamp(directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + ${mode.instanceEmissive ? "(" : ""}linearEmission${mode.rim ? " + material.rim.rgb * (material.rim.a * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), max(material.rimParams.x, 0.01)))" : ""}${mode.instanceEmissive ? ") * input.instanceColor.rgb" : ""}, vec3f(0.0), vec3f(65504.0));
   ${mode.prd07Fog ? "let litColor = a3dPrd07ApplyFog(unfoggedColor, input.worldPosition, max(-(frame.view * vec4f(input.worldPosition, 1.0)).z, 0.0));" : ""}
   ${f.fog !== "none" && !mode.prd07Fog ? `let eyeDepth = -(frame.view * vec4f(input.worldPosition, 1.0)).z;
@@ -1960,7 +2004,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     frameBinding: { group: 1, binding: 0, minimumByteLength: 304 },
     wideUvLocations: UV_STREAM_INPUT_LOCATIONS.filter((_, stream) => uvStreams.wide[stream]),
     resources, requiredVertexLocations: [0, 1, ...(uvPresent[0] ? [2] : []), ...(mode.tangent ? [3] : []), ...(f.vertexColors ? [4] : []), ...(mode.skinning ? [5, 6] : []), ...(uvPresent[1] ? [7] : []), ...(uvPresent[2] ? [13] : []), ...(uvPresent[3] ? [15] : []), ...(mode.skinning === 8 ? [8, 9] : [])],
-    requiredInstanceLocations: f.instancing ? [instanceLocation, instanceLocation + 1, instanceLocation + 2, instanceLocation + 3, ...(instanceStream ? [instanceLocation + 4] : [])] : [],
+    requiredInstanceLocations: f.instancing && !mode.instanceTexture ? [instanceLocation, instanceLocation + 1, instanceLocation + 2, instanceLocation + 3, ...(instanceStream ? [instanceLocation + 4] : [])] : [],
     skinning: mode.skinning, directLightBound: mode.directBound, clustered: f.lights.clustered, rectLights: f.lights.rect > 0,
     morph: mode.morph, transmission: mode.transmission, transmissionDegraded: mode.transmissionDegraded,
     transmissionSampleMode: mode.transmissionDegraded ? "missing-capture" : mode.dispersion ? "spectral-rgb" : mode.transmission ? "single" : "none",
@@ -2437,7 +2481,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     clusterGrid: [...numbers(uniforms, "u_clusterGridSize", 2, [1, 1]), ...numbers(uniforms, "u_clusterViewportSize", 2, [1, 1])],
     clipPlanes: rows(clipPlanes, 8, 4),
     clipGroups: rows(clipGroups, 8, 4),
-    clipControl: [scalar(uniforms, "u_a3dClipGroupCount", 0), 0, 0, 0],
+    clipControl: [scalar(uniforms, "u_a3dClipGroupCount", 0), slotValues.sceneReflectionColor[0]!, slotValues.sceneReflectionColor[1]!, slotValues.sceneReflectionColor[2]!],
     packedLoopColor: memberColor,
     projectors: rows(projectorRows(uniforms), 16, 4),
     photometricOffsets: rows(photometric.offsets, 64, 4),

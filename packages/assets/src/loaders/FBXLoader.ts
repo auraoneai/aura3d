@@ -31,7 +31,9 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  *   texture is the environment map (2:1 equirectangular, 4:3 or 3:4 cross, 1:1 mirror ball, or a DDS cube map),
  *   converted to equirectangular with ReflectionFactor multiplied in (a ReflectionFactor map contributes its mean),
  *   and carried as `material.extras.aura3dReflection`; `FBXLoader` sets it as the material's `reflectionTexture`, which
- *   the renderer adds to the emitted light along the reflected view (`parity.reflectionMap`). `LayeredTexture` stacks are composited with all FbxLayeredTexture blend modes and layer
+ *   the renderer adds to the emitted light along the reflected view (`parity.reflectionMap`). A reflection colour with no
+ *   map (ReflectionColor x ReflectionFactor) becomes the material's `reflectionColor`, which tints a mirror lookup of the
+ *   scene environment the renderer binds (probe, environment map, procedural or default sky; `parity.sceneReflection`). `LayeredTexture` stacks are composited with all FbxLayeredTexture blend modes and layer
  *   alphas.
  * - Scene: perspective and orthographic cameras and point/directional/spot lights (`KHR_lights_punctual`, on child
  *   nodes turned to glTF's -Z forward), full FBX transforms including PreRotation/PostRotation,
@@ -47,8 +49,7 @@ import { createPoseEvaluator, type FBXConstraintKind, type FBXConstraintSource, 
  * Reported in `diagnostics` and not converted: a Character with no source character or control rig
  * (`FBX_CHARACTER_NO_SOURCE`); custom plug-in constraints, whose code is not stored in the file
  * (`FBX_UNSUPPORTED_CONSTRAINT`); inactive, unbound or stacked constraints; a material that samples
- * more than eight distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..7); a reflection
- * colour with no environment map (`FBX_REFLECTION_NO_MAP`, reflecting the scene itself needs ray tracing);
+ * more than eight distinct UV sets (`FBX_MATERIAL_UV_SET_LIMIT`, the renderer binds TEXCOORD_0..7);
  * textures whose bytes are unavailable for pixel work (`FBX_TEXTURE_UNRESOLVED`,
  * the raw texture is kept in its slot); non-quadratic light decay and non-RSrs scale inheritance.
  */
@@ -1021,6 +1022,18 @@ async function buildMaterialTextures(ctx: {
     return image ? addImage(image) : fallback(sources);
   }
 
+  /**
+   * Phong reflection with no environment map: ReflectionColor x ReflectionFactor is carried as
+   * `material.extras.aura3dReflectionColor`; `FBXLoader` sets it as the material's `reflectionColor`, which the
+   * renderer uses to tint a mirror lookup of the scene environment it already binds (`parity.sceneReflection`).
+   */
+  function sceneReflection(target: Record<string, any>, materialNode: Node, factor: number): void {
+    if (!property(materialNode, "ReflectionColor") || !(factor > 0)) return;
+    const color = colorProperty(materialNode, "ReflectionColor", [0, 0, 0]).map(c => Math.max(0, c * factor));
+    if (!color.some(c => c > 0) || !color.every(Number.isFinite)) return;
+    target.extras = { ...(target.extras ?? {}), aura3dReflectionColor: color };
+  }
+
   for (const [materialId, materialNode] of ctx.materialEntries) {
     const index = ctx.materialIndex.get(materialId)!, target = ctx.materials[index]!;
     const label = (slot: string) => `Material ${target.name} ${slot} texture`;
@@ -1044,10 +1057,7 @@ async function buildMaterialTextures(ctx: {
       } else bySlot.set(slot, { sources, property: link.property });
     }
     if (!bySlot.size) {
-      const color = colorProperty(materialNode, "ReflectionColor", [0, 0, 0]);
-      if (propNumber(materialNode, "ReflectionFactor", 1) > 0 && color.some(c => c > 0) && property(materialNode, "ReflectionColor")) {
-        warn("FBX_REFLECTION_NO_MAP", `Material ${target.name} has a reflection colour but no environment map; reflecting the surrounding scene needs ray tracing, so the reflection is not represented.`);
-      }
+      sceneReflection(target, materialNode, Math.max(0, propNumber(materialNode, "ReflectionFactor", 1)));
       continue;
     }
     const uv: MaterialUv = { infos: [] };
@@ -1203,12 +1213,7 @@ async function buildMaterialTextures(ctx: {
         const t = await addImage(env.image);
         target.extras = { ...(target.extras ?? {}), aura3dReflection: { index: t, layout: env.layout, factor: reflectionFactor } };
       }
-    } else {
-      const color = colorProperty(materialNode, "ReflectionColor", [0, 0, 0]);
-      if (reflectionFactor > 0 && color.some(c => c > 0) && property(materialNode, "ReflectionColor")) {
-        warn("FBX_REFLECTION_NO_MAP", `Material ${target.name} has a reflection colour but no environment map; reflecting the surrounding scene needs ray tracing, so the reflection is not represented.`);
-      }
-    }
+    } else sceneReflection(target, materialNode, reflectionFactor);
     const vdisp = bySlot.get("vectorDisplacement");
     if (vdisp) {
       const src = vdisp.sources[0]!;
@@ -2152,11 +2157,14 @@ export class FBXLoader implements AssetLoader<FBXAsset> {
     const metadata = { version: result.version, unitInMeters: result.unitInMeters, dependencies: result.dependencies, diagnostics: result.diagnostics, embeddedTexturePixels: result.embeddedTexturePixels, extraVertexColors: result.extraVertexColors };
     // Colour sets after the first become a_color<n> custom vertex attributes for custom materials.
     // Phong reflection maps travel as material extras; the runtime binds them as u_reflectionMapTexture.
-    const gltfMaterials = (result.gltf.materials ?? []) as Array<{ extras?: { aura3dReflection?: { index: number } } }>;
+    // A reflection colour without a map travels the same way and binds as u_reflectionColor (parity.sceneReflection).
+    const gltfMaterials = (result.gltf.materials ?? []) as Array<{ extras?: { aura3dReflection?: { index: number }; aura3dReflectionColor?: [number, number, number] } }>;
     const gltfTextures = (result.gltf.textures ?? []) as Array<{ source: number }>;
-    const materials = gltfMaterials.some(m => m.extras?.aura3dReflection) ? inner.materials.map((material, i) => {
+    const materials = gltfMaterials.some(m => m.extras?.aura3dReflection || m.extras?.aura3dReflectionColor) ? inner.materials.map((material, i) => {
       const reflection = gltfMaterials[i]?.extras?.aura3dReflection;
-      return reflection ? { ...material, reflectionTexture: { texture: reflection.index, image: gltfTextures[reflection.index]!.source, texCoord: 0 } } : material;
+      const color = gltfMaterials[i]?.extras?.aura3dReflectionColor;
+      return reflection ? { ...material, reflectionTexture: { texture: reflection.index, image: gltfTextures[reflection.index]!.source, texCoord: 0 } }
+        : color ? { ...material, reflectionColor: [color[0], color[1], color[2]] as const } : material;
     }) : inner.materials;
     const meshes = result.extraVertexColors.length ? inner.meshes.map(mesh => {
       const sets = result.extraVertexColors.filter(set => set.mesh === mesh.sourceMeshIndex && set.primitive === mesh.primitiveIndex);

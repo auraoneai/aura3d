@@ -17,9 +17,15 @@ import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/Fra
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
 import { VertexFormat, uvSetStream, vertexFormatHasUvSet } from "../../../packages/rendering/src/VertexFormat";
+import { VertexBuffer } from "../../../packages/rendering/src/VertexBuffer";
+import { Texture } from "../../../packages/rendering/src/Texture";
+import { TextureBinding, isTextureBinding } from "../../../packages/rendering/src/TextureBinding";
+import { SkinnedLitMaterial } from "../../../packages/rendering/src/SkinnedLitMaterial";
 import { Geometry as GeometryClass, IndexBuffer, type Geometry, type Material } from "../../../packages/rendering/src";
 import { GltfBuilder, addQuad, solidPng, WHITE } from "../../browser/parity-loading-gltf-fixtures";
 import { createProofWebGPU } from "../rendering/webgpu-rtt-mock";
+import { createGeneratedPbrProgram } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { createGeneratedUnlitProgram } from "../../../packages/rendering/src/webgpu/GeneratedUnlitProgram";
 
 /**
  * Eight UV sets: TEXCOORD_n + 4 rides in the `.zw` half of the TEXCOORD_n stream, so the renderer binds
@@ -294,21 +300,183 @@ describe("attribute budget", () => {
     lighting: "lit", skinning: { influences: 8, palette: "texture" }, instancing: { color: true },
     maps: { baseColor: { uvSet, transform: false } }, features: { "prd06.deform": "skin8" }
   } as never), { flags: deformFlags } as never);
+  const inputLocations = (vertex: string) => [...vertex.matchAll(/layout\(location = (\d+)\) in /g)].map((match) => Number(match[1]));
 
-  it("refuses eight-influence skinning with instancing and UV set 6 (location 13 holds the instance matrix) with a clear code", () => {
-    expect(() => program(6)).toThrow(/GENERATED_VERTEX_ATTRIBUTE_LIMIT/);
-    expect(() => program(2)).toThrow(/GENERATED_VERTEX_ATTRIBUTE_LIMIT/);
+  it("draws eight-influence skinning with instancing and UV set 2 or 6 by reading the instance block from a data texture", () => {
+    for (const set of [2, 6]) {
+      const generated = program(set);
+      expect(generated.defines.A3D_INSTANCE_TEXTURE).toBe(true);
+      const locations = inputLocations(generated.vertex);
+      expect(Math.max(...locations)).toBeLessThan(16);
+      // No instance-rate input: joints1/weights1 keep 8/9 and UV stream 2 keeps 13.
+      expect(generated.vertex).not.toMatch(/in vec4 a_instance(Matrix\d|Color);/);
+      expect(generated.vertex).toContain("layout(location = 8) in vec4 a_joints1;");
+      expect(generated.vertex).toContain(`layout(location = 13) in ${set === 6 ? "vec4" : "vec2"} a_uv2;`);
+      expect(generated.vertex).toContain("uniform highp sampler2D u_a3dInstanceTexture;");
+      expect(generated.vertex).toContain("texelFetch(u_a3dInstanceTexture");
+      expect(generated.vertex).toContain("gl_InstanceID");
+      expect(generated.vertex).toContain(set === 6 ? "v_uv6 = a_uv2.zw;" : "v_uv2 = a_uv2;");
+      expect(generated.fragment.split("\n").find((line) => line.includes("texture(u_baseColorMap"))).toContain(`v_uv${set}`);
+      glslValidate({ vertex: generated.vertex, fragment: generated.fragment } as ShaderSources);
+    }
+  });
+
+  it("emits lit and unlit WGSL that loads the instance block by instance_index, with or without instance colours", () => {
+    for (const lighting of ["lit", "unlit"] as const) for (const set of [2, 6]) for (const color of [true, false]) {
+      const generated = generateProgramImpl(normalizeProgramFeatures({
+        lighting, skinning: { influences: 8, palette: "texture" }, instancing: { color },
+        maps: { baseColor: { uvSet: set, transform: false } },
+        features: { "prd06.deform": "skin8", ...(lighting === "unlit" ? { "a3d.nativePrimitive": "triangles" } : {}) }
+      } as never), { flags: deformFlags } as never);
+      glslValidate({ vertex: generated.vertex, fragment: generated.fragment } as ShaderSources);
+      const native = lighting === "unlit" ? createGeneratedUnlitProgram(generated.descriptor as never) : createGeneratedPbrProgram(generated.descriptor as never);
+      const label = `${lighting} set ${set} colour ${color}`;
+      expect(native.requiredInstanceLocations, label).toEqual([]);
+      expect(native.vertex, label).toContain("@builtin(instance_index) instanceIndex: u32");
+      expect(native.vertex, label).toContain("let instance3 = generatedInstanceTexel(instanceIndex, 3u);");
+      expect(native.vertex.includes("let instanceColor = generatedInstanceTexel(instanceIndex, 4u);"), label).toBe(color);
+      const resources = "deformationResources" in native ? native.deformationResources : native.resources;
+      expect(resources.some((resource) => resource.uniform === "u_a3dInstanceTexture" && resource.textureBinding === 142), label).toBe(true);
+      const inputs = native.vertex.slice(native.vertex.indexOf("fn vs_main("), native.vertex.indexOf("-> VertexOutput"));
+      expect(Math.max(...[...inputs.matchAll(/@location\((\d+)\)/g)].map((match) => Number(match[1]))), label).toBeLessThan(16);
+      nagaValidate([native.vertex, native.fragment]);
+    }
   });
 
   it("fits sets 5 and 7 beside eight influences, instancing and instance colour within 16 attributes", () => {
     for (const set of [5, 7]) {
       const generated = program(set);
+      expect(generated.defines.A3D_INSTANCE_TEXTURE).toBeUndefined();
       expect(generated.vertex).toContain(`v_uv${set} = a_uv${set - 4}.zw;`);
-      const locations = [...generated.vertex.matchAll(/layout\(location = (\d+)\) in /g)].map((match) => Number(match[1]));
+      const locations = inputLocations(generated.vertex);
       expect(Math.max(...locations)).toBeLessThan(16);
       // Stream 1 (set 5) and stream 3 (set 7) sit at 7 and 15, clear of joints1/weights1 (8, 9) and the instance block (10..14).
       expect(generated.vertex).toContain(`layout(location = ${set === 5 ? 7 : 15}) in vec4 a_uv${set - 4};`);
+      expect(generated.vertex).toContain("layout(location = 10) in vec4 a_instanceMatrix0;");
+      expect(generated.vertex).not.toContain("u_a3dInstanceTexture");
       glslValidate({ vertex: generated.vertex, fragment: generated.fragment } as ShaderSources);
+    }
+  });
+
+  /** A skinned triangle (two joints, eight influences) whose base map samples UV set `set` from a vec4 UV stream 2. */
+  function skinnedUvGeometry(set: 2 | 6): GeometryClass {
+    const format = new VertexFormat([
+      { semantic: "position", components: 3, offset: 0 }, { semantic: "normal", components: 3, offset: 12 },
+      { semantic: "joints", components: 4, offset: 24 }, { semantic: "weights", components: 4, offset: 40 },
+      { semantic: "joints1", components: 4, offset: 56 }, { semantic: "weights1", components: 4, offset: 72 },
+      { semantic: "uv2", components: set === 6 ? 4 : 2, offset: 88 }
+    ], set === 6 ? 104 : 96);
+    const vertices = new VertexBuffer(format, 3);
+    for (let index = 0; index < 3; index += 1) {
+      vertices.setAttribute(index, "position", [index === 1 ? 1 : 0, index === 2 ? 1 : 0, 0]);
+      vertices.setAttribute(index, "normal", [0, 0, 1]);
+      vertices.setAttribute(index, "joints", [0, 0, 0, 0]);
+      vertices.setAttribute(index, "weights", [0.5, 0, 0, 0]);
+      vertices.setAttribute(index, "joints1", [1, 0, 0, 0]);
+      vertices.setAttribute(index, "weights1", [0.5, 0, 0, 0]);
+      vertices.setAttribute(index, "uv2", set === 6 ? [0, 0, index * 0.25, 0.5] : [index * 0.25, 0.5]);
+    }
+    return new GeometryClass(vertices, new IndexBuffer([0, 1, 2], 3), "triangles");
+  }
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const translated = (x: number) => identity.map((value, index) => index === 12 ? x : value);
+  const secondJoint = identity.map((value, index) => index === 13 ? 2 : value);
+  const skinnedItem = (geometry: GeometryClass, set: 2 | 6) => {
+    const texture = new Texture({ width: 1, height: 1, format: "rgba8", data: new Uint8Array([255, 255, 255, 255]) });
+    const material = new SkinnedLitMaterial({ extraInfluences: true, maxJoints: 128,
+      baseColorTexture: new TextureBinding({ name: "u_baseColorTexture", texture }), textureTexCoords: { baseColor: set } });
+    return {
+      material, texture,
+      item: { geometry, material, skinning: { jointCount: 2, matrices: new Float32Array([...identity, ...secondJoint]), extraInfluences: true },
+        instanceTransforms: new Float32Array([...identity, ...translated(3), ...translated(-2)]),
+        instanceColors: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0.5]) }
+    };
+  };
+  const instanceTexels = (binding: unknown) => {
+    expect(isTextureBinding(binding)).toBe(true);
+    const texture = (binding as TextureBinding).texture!;
+    expect(texture.format).toBe("rgba32f");
+    return texture.data as Float32Array;
+  };
+  const animationFlags = (device: RenderDevice) => setRendererQrFlags({
+    values: Object.fromEntries([...FLAGS, "A3D_QR_ANIMATION"].map((name) => [name, true])),
+    on: (name: string) => [...FLAGS, "A3D_QR_ANIMATION"].includes(name)
+  } as never, device);
+
+  it("binds the instance matrices and colours as the instance texture on a WebGL2 draw (sets 2 and 6)", () => {
+    for (const set of [2, 6] as const) {
+      const device = new CaptureDevice();
+      Object.defineProperty(device, "kind", { value: "webgl2" });
+      animationFlags(device);
+      const geometry = skinnedUvGeometry(set);
+      const { item, material, texture } = skinnedItem(geometry, set);
+      try {
+        device.beginFrame(8, 8);
+        new ForwardPass({ items: [item] }).execute({ device, width: 8, height: 8 });
+        device.endFrame();
+        expect(device.drawCommands).toHaveLength(1);
+        const draw = device.drawCommands[0]!;
+        expect(draw.instanceCount).toBe(3);
+        // No instance-rate attributes: the block is a texture, so every bound location stays below 16.
+        expect(draw.instanceAttributes ?? []).toEqual([]);
+        const reflected = [...draw.shader!.reflection.attributes.values()];
+        expect(Math.max(...reflected)).toBeLessThan(16);
+        expect(draw.shader!.reflection.attributes.get("a_uv2")).toBe(13);
+        expect(draw.shader!.reflection.attributes.get("a_joints1")).toBe(8);
+        const texels = instanceTexels(draw.uniforms?.get("u_a3dInstanceTexture"));
+        // Five texels per instance: matrix columns 0..3, then the colour.
+        expect(Array.from(texels.subarray(20, 36))).toEqual(translated(3));
+        expect(Array.from(texels.subarray(36, 40))).toEqual([0, 1, 0, 1]);
+        expect(Array.from(texels.subarray(40 + 12, 40 + 16))).toEqual([-2, 0, 0, 1]);
+        expect(Array.from(texels.subarray(56, 60))).toEqual([0, 0, 1, 0.5]);
+        expect(isTextureBinding(draw.uniforms?.get("u_boneTexture"))).toBe(true);
+        const source = device.sources.find((candidate) => candidate.vertex.includes("u_a3dInstanceTexture"))!;
+        expect(source.fragment.split("\n").find((line) => line.includes("texture(u_baseColorMap"))).toContain(`v_uv${set}`);
+        glslValidate(source);
+      } finally { geometry.dispose(); material.dispose(); texture.dispose(); device.dispose(); }
+    }
+  });
+
+  it("draws the same item on WebGPU with WGSL that loads the instance block by instance_index and validates with naga", async () => {
+    for (const set of [2, 6] as const) {
+      const mock = createProofWebGPU();
+      const native = mock.native as unknown as Record<string, unknown> & { queue: Record<string, unknown> };
+      native.queue.writeTexture = () => undefined;
+      native.createBindGroupLayout = (descriptor: unknown) => ({ descriptor });
+      native.createPipelineLayout = (descriptor: unknown) => ({ descriptor });
+      const pipelines: Record<string, unknown>[] = [];
+      const createPipeline = native.createRenderPipeline as (descriptor: Record<string, unknown>) => unknown;
+      native.createRenderPipeline = (descriptor: Record<string, unknown>) => { pipelines.push(descriptor); return createPipeline(descriptor); };
+      const groups: { entries: readonly { binding: number; resource: unknown }[] }[] = [];
+      const createGroup = native.createBindGroup as (descriptor: { entries: readonly { binding: number; resource: unknown }[] }) => unknown;
+      native.createBindGroup = (descriptor: { entries: readonly { binding: number; resource: unknown }[] }) => { groups.push(descriptor); return createGroup(descriptor); };
+      const device = await createRenderDevice({ backend: "webgpu", webgpu: mock.webgpu });
+      animationFlags(device);
+      const geometry = skinnedUvGeometry(set);
+      const { item, material, texture } = skinnedItem(geometry, set);
+      try {
+        const target = device.createRenderTarget({ width: 8, height: 8, format: "rgba8", depth: "texture" } as never);
+        device.setRenderTarget(target);
+        device.beginFrame(8, 8);
+        new ForwardPass({ items: [item] }).execute({ device, width: 8, height: 8 });
+        device.endFrame();
+        expect(device.getDiagnostics().drawCalls).toBe(1);
+        target.dispose();
+        const vertex = mock.modules.find((code) => code.includes("@vertex") && code.includes("generatedInstanceTexel"))!;
+        expect(vertex).toContain("@builtin(instance_index) instanceIndex: u32");
+        expect(vertex).toContain("@group(0) @binding(142) var u_a3dInstanceTextureTexture: texture_2d<f32>;");
+        expect(vertex).toMatch(/@location\(13\) uv2: vec[24]f/);
+        expect(vertex).not.toMatch(/@location\(1[0-4]\) instance/);
+        const fragment = mock.modules.find((code) => code.includes("@fragment") && code.includes("textureSample(u_baseColorMapTexture"))!;
+        expect(fragment).toContain(set === 6 ? "generatedMapUv(mappedUv(input.uv2.zw" : "generatedMapUv(mappedUv(input.uv2,");
+        // Vertex buffers carry no instance-rate stream and every location is below 16.
+        const layouts = ((pipelines.at(-1)!.vertex as { buffers: ({ stepMode: string; attributes: { shaderLocation: number }[] } | null)[] }).buffers).filter(Boolean);
+        expect(layouts.some((layout) => layout!.stepMode === "instance")).toBe(false);
+        expect(Math.max(...layouts.flatMap((layout) => layout!.attributes.map((attribute) => attribute.shaderLocation)))).toBeLessThan(16);
+        // The material bind group binds the instance texture at 142.
+        expect(groups.some((group) => group.entries.some((entry) => entry.binding === 142))).toBe(true);
+        nagaValidate([vertex, fragment]);
+      } finally { geometry.dispose(); material.dispose(); texture.dispose(); device.dispose(); }
     }
   });
 });

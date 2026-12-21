@@ -5,7 +5,7 @@ import { ALPHA_HASH, ALPHA_HASH_WGSL, SOURCE_PREMULTIPLIED, OUTPUT_PREMULTIPLIED
 import { MATERIAL_OUTPUT, readOutputCode, DISPLAY_TRANSFER_WGSL, MATERIAL_NOISE_WGSL } from "../output/materialOutput";
 /** Generated forward unlit variants for native WebGPU draws. */
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
-import { type GeneratedPbrDescriptor, type GeneratedPbrProgram, type GeneratedPbrTextureResource, generatedDeformation, deformationBody, deformationDeclarations, deformationUniforms } from "./GeneratedPbrProgram";
+import { type GeneratedPbrDescriptor, type GeneratedPbrProgram, type GeneratedPbrTextureResource, generatedDeformation, deformationBody, deformationDeclarations, deformationUniforms, INSTANCE_TEXTURE_RESOURCE, INSTANCE_TEXTURE_WGSL, instanceTextureFetchWgsl } from "./GeneratedPbrProgram";
 import { DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, depthCoverageUnsupportedReason } from "../program/ProgramFeatures";
 import { NATIVE_POINT_WGSL } from "./NativePointShader";
 import { ALPHA_TO_COVERAGE_FEATURE, GENERATED_ALPHA_TO_COVERAGE_WGSL, generatedAlphaToCoverage } from "./GeneratedAlphaToCoverage";
@@ -226,12 +226,16 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   const mode = generatedDeformation(descriptor, active, unsupported);
   const { skinning, morph, jointKinds } = mode;
   const deformed = Boolean(skinning || morph);
-  if (deformed && (isPoint || sprite || packedLoopColor || (skinning === 8 && f.instancing && p2))) unsupported("vertex", "incompatible deformation inputs");
+  if (deformed && (isPoint || sprite || packedLoopColor)) unsupported("vertex", "incompatible deformation inputs");
+  // Eight influences, instancing and UV stream 2 (sets 2 and 6) need 17 vertex inputs: the instance block is then read
+  // from the instance data texture, as the GLSL generator selects it (`program/chunks/instancing.glsl.ts`).
+  const instanceTexture = Boolean(f.instancing) && skinning === 8 && p2;
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const materialStruct = deformed ? deformedMaterial : MATERIAL;
   const deformationResources: GeneratedPbrTextureResource[] = [];
   if (skinning) deformationResources.push({ uniform: "u_boneTexture", textureBinding: 48, dimension: "2d", sampleType: "unfilterable-float" });
   if (morph) deformationResources.push({ uniform: "u_morphTexture", textureBinding: 49, dimension: "2d-array", sampleType: "unfilterable-float" });
+  if (instanceTexture) deformationResources.push(INSTANCE_TEXTURE_RESOURCE);
   const expected: Readonly<Record<string, boolean>> = {
     USE_SKINNING: Boolean(f.skinning), USE_MORPH: Boolean(f.morph),
     A3D_MORPH_NORMALS: morph?.normals === true, A3D_MORPH_TANGENTS: morph?.tangents === true,
@@ -241,7 +245,7 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
     A3D_NEED_UV4: upperUv[0]!, A3D_NEED_UV5: upperUv[1]!, A3D_NEED_UV6: upperUv[2]!, A3D_NEED_UV7: upperUv[3]!,
     A3D_GENERATED_PROGRAM: true, A3D_LIT: false, A3D_CLIPPING: clipping, A3D_DEPTH_COVERAGE: writesDepthCoverage, A3D_LOG_DEPTH: logDepth,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
-    USE_INSTANCING: Boolean(f.instancing), USE_INSTANCING_COLOR: Boolean(f.instancing?.color), USE_INSTANCING_EMISSIVE: false,
+    USE_INSTANCING: Boolean(f.instancing), USE_INSTANCING_COLOR: Boolean(f.instancing?.color), USE_INSTANCING_EMISSIVE: false, A3D_INSTANCE_TEXTURE: instanceTexture,
     VERTEX_COLORS: f.vertexColors, USE_BASE_COLOR_MAP: Boolean(baseMap), USE_BASE_COLOR_MAP_UV1: baseMap?.uvSet === 1,
     USE_BASE_COLOR_MAP_TRANSFORM: Boolean(baseMap?.transform), USE_EMISSIVE_MAP: Boolean(emissiveMap),
     USE_EMISSIVE_MAP_UV1: emissiveMap?.uvSet === 1, USE_EMISSIVE_MAP_TRANSFORM: Boolean(emissiveMap?.transform),
@@ -274,18 +278,18 @@ export function createGeneratedUnlitProgram(descriptor: GeneratedPbrDescriptor):
   if (mask) resources.push({ uniform: "u_billboardMask", samplerBinding: 7, textureBinding: 8, dimension: "2d", sampleType: "filterable-float" });
   if (point?.mapped) resources.push({ uniform: "u_pointMap", samplerBinding: 5, textureBinding: 6, dimension: "2d", sampleType: "filterable-float" });
   const instanceStart = skinning === 8 ? 10 : 8;
-  const instanceLocations = f.instancing ? Array.from({ length: f.instancing.color ? 5 : 4 }, (_, i) => instanceStart + i) : [];
+  const instanceLocations = f.instancing && !instanceTexture ? Array.from({ length: f.instancing.color ? 5 : 4 }, (_, i) => instanceStart + i) : [];
   const vertexInput = ["@location(0) position: vec3f", ...(p0 ? [`@location(2) uv: ${uvType(0)}`] : []), ...(point ? ["@location(3) pointCorner: vec2f"] : []), ...(p1 ? [`@location(7) uv1: ${uvType(1)}`] : []),
     ...(skinning ? ["@location(5) joints: vec4f", "@location(6) weights: vec4f"] : []),
     ...(skinning === 8 ? ["@location(8) joints1: vec4f", "@location(9) weights1: vec4f"] : []),
-    ...(morph ? ["@builtin(vertex_index) vertexIndex: u32"] : []),
+    ...(morph ? ["@builtin(vertex_index) vertexIndex: u32"] : []), ...(instanceTexture ? ["@builtin(instance_index) instanceIndex: u32"] : []),
     ...(p2 ? [`@location(13) uv2: ${uvType(2)}`] : []), ...(p3 ? [`@location(15) uv3: ${uvType(3)}`] : []),
     ...(f.vertexColors ? ["@location(4) color: vec4f"] : []), ...instanceLocations.map((location, i) => `@location(${location}) instance${i === 4 ? "Color" : i}: vec4f`)].join(", ");
   const varyings = `${p2 ? `@location(9) uv2: ${uvType(2)},` : ""} ${p3 ? `@location(10) uv3: ${uvType(3)},` : ""} @location(0) ${point ? "@interpolate(flat) " : ""}world: vec3f, ${clipping ? `@location(1) ${point ? "@interpolate(flat) " : ""}local: vec3f,` : ""} ${p0 ? `@location(2) uv: ${uvType(0)},` : ""} ${p1 ? `@location(3) uv1: ${uvType(1)},` : ""} ${f.vertexColors ? "@location(4) color: vec4f," : ""} ${f.instancing?.color ? "@location(5) instanceColor: vec4f," : ""} ${point ? "@location(6) @interpolate(linear) pointCoord: vec2f, @location(7) pointInvalid: f32," : ""} ${sprite && clipping ? "@location(8) v_worldPos: vec3f," : ""}`;
-  const vertex = `${materialStruct}\n${skinningWgsl}\n${morphWgsl}\n${FRAME}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${point ? NATIVE_POINT_WGSL : ""}
+  const vertex = `${materialStruct}\n${skinningWgsl}\n${morphWgsl}\n${instanceTexture ? `${INSTANCE_TEXTURE_WGSL}\n` : ""}${FRAME}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${point ? NATIVE_POINT_WGSL : ""}
 struct VertexOutput { @builtin(position) position: vec4f, ${varyings} };
 @vertex fn vs_main(${vertexInput}) -> VertexOutput {
-  var output: VertexOutput;
+  var output: VertexOutput;${instanceTexture ? `\n  ${instanceTextureFetchWgsl(Boolean(f.instancing?.color))}` : ""}
   ${deformed ? `var deformedPosition = position;
   ${f.vertexColors ? "var deformedColor = color;" : ""}
   ${deformationBody(mode, f.vertexColors, false)}` : ""}

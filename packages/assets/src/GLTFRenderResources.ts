@@ -2383,6 +2383,8 @@ async function createMaterial(
       if (material.alphaTexture) await setTextureParameter(asset, runtimeMaterial, "u_alphaMapTexture", material.alphaTexture, "linear", getTexture);
       // Phong environment reflection (parity.reflectionMap): equirectangular, so U repeats and V clamps.
       if (material.reflectionTexture && !material.unlit) await setTextureParameter(asset, runtimeMaterial, "u_reflectionMapTexture", material.reflectionTexture, "srgb", getTexture, new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "repeat", addressV: "clamp-to-edge" }));
+      // Phong reflection of the scene environment (parity.sceneReflection): the tint of a mirror environment lookup.
+      else if (material.reflectionColor && !material.unlit) runtimeMaterial.setParameter("u_reflectionColor", [...material.reflectionColor]);
       await applyPBRExtensionParameters(asset, runtimeMaterial, material, getTexture, qr);
       // Seed the public glTF aliases from the live shader values before the
       // actor snapshots them. Atomic animation writes need a rollback value
