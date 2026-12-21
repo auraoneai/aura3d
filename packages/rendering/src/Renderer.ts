@@ -53,7 +53,7 @@ import { shadowFrameCamera, type Prd02BridgeFrameCamera } from "./shadows/Prd02S
 import { cameraDepthOf, standardViewProjection } from "./shadows/DirectionalCascadeFitter";
 import { type RenderSource } from "./contracts/renderSource";
 import { createClippingBinding, validateClippingGroup, type ClippingGroupInput, type ClippingScope } from "./ClippingPlanes";
-import { assertDepthClippingSupported, skipWebGPUPointDepthCaster } from "./DepthPass";
+import { assertDepthClippingSupported, depthAlphaNeedsRasterCamera, skipWebGPUPointDepthCaster } from "./DepthPass";
 import { beginPackedLoopFrame, createEngineBatchInstanceItem, createEnginePackedBatchItem, expandLogicalBatchItems, hasCombinedDrawIntent, isEngineBatchInstanceItem, isEnginePackedBatchItem, packedLoopMemberFor, transferBatchMembers, transferPackedLoopMember, type PackedLoopFrame } from "./batching/BatchMembers";
 import { Bounds3 as SceneBounds3, Camera, DirectionalLight, Light, PerspectiveCamera, PointLight, Scene, SpotLight, TransformNode, identityMat4, invertMat4, multiplyMat4, orthographicMat4, perspectiveMat4, transformPoint, toMathMat4, type Mat4, type Vec3, type SceneNode } from "@aura3d/scene";
 import { Frustum, type Ray } from "@aura3d/math";
@@ -5912,7 +5912,7 @@ export class Renderer {
         unsnapshottedShadowCasters = casters;
       }
       if (clippingFrame.hasMaterialResolver) assertBatchClippingResolver(true, items, unsnapshottedShadowCasters);
-      clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
+      clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera), [this.width, this.height]);
       items = snapshotRenderItems(items, clippingFrame.snapshot);
       const shadowCasterItems = shadowPassEnabled ? snapshotRenderItems(unsnapshottedShadowCasters, clippingFrame.snapshot) : EMPTY_RENDER_ITEMS;
       if (shadowPassEnabled) {
@@ -6958,7 +6958,7 @@ export class Renderer {
         unsnapshottedShadowCasters = casters;
       }
       if (clippingFrame.hasMaterialResolver) assertBatchClippingResolver(true, items, unsnapshottedShadowCasters);
-      clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera));
+      clippingFrame.setCameraViewMatrix(forwardCamera.view, forwardRasterProjection(forwardCamera), [this.width, this.height]);
       items = snapshotRenderItems(items, clippingFrame.snapshot);
       const shadowCasterItems = shadowPassEnabled ? snapshotRenderItems(unsnapshottedShadowCasters, clippingFrame.snapshot) : EMPTY_RENDER_ITEMS;
       if (shadowPassEnabled) {
@@ -9102,8 +9102,8 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
   readonly hasMaterialResolver: boolean;
   readonly snapshot: (item: RenderItem) => RenderItem;
   readonly assertShadow: (item: RenderItem) => void;
-  /** The projection is recorded only when it composes the frame's raster matrix. */
-  readonly setCameraViewMatrix: (matrix: Float32Array | readonly number[] | undefined, projection?: Float32Array | readonly number[]) => void;
+  /** The projection is recorded only when it composes the frame's raster matrix; `viewport` is the raster size in pixels. */
+  readonly setCameraViewMatrix: (matrix: Float32Array | readonly number[] | undefined, projection?: Float32Array | readonly number[], viewport?: readonly [number, number]) => void;
   readonly hasActiveGlobal: () => boolean;
 } {
   const options = source instanceof Scene || isIterable(source) ? undefined : source;
@@ -9112,6 +9112,7 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
   const planeLimit = options?.clippingPlaneLimit;
   let cameraViewMatrix: Float32Array | readonly number[] | undefined;
   let cameraProjectionMatrix: Float32Array | readonly number[] | undefined;
+  let cameraViewport: readonly [number, number] | undefined;
   let items: WeakMap<RenderItem, RenderItem> | undefined;
   let globals: WeakMap<object, ClippingGroupInput> | undefined;
   let materials: WeakMap<object, ClippingGroupInput> | undefined;
@@ -9141,13 +9142,15 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
       ?? (base as (typeof base & { readonly clipping?: ClippingGroupInput }))?.clipping);
     const hasInherited = Boolean(item.inheritedClipping && item.inheritedClipping.length > 0);
     const nodeLine = base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME && base.getParameter("u_lineTime") !== undefined;
-    if (rawGlobal == null && rawMaterial == null && !hasInherited && !nodeLine && planeLimit === undefined) {
+    // Alpha-tested / alpha-hashed points, sprites and lines need the raster camera for their depth to cut the forward footprint.
+    const alphaRaster = cameraProjectionMatrix !== undefined && depthAlphaNeedsRasterCamera(item, rendererQrFlags(device));
+    if (rawGlobal == null && rawMaterial == null && !hasInherited && !nodeLine && !alphaRaster && planeLimit === undefined) {
       return item;
     }
     const global = snapshot(rawGlobal, "global");
     const material = snapshot(rawMaterial, "material");
     const inherited = hasInherited ? item.inheritedClipping!.map(group => snapshot(group, "material")!) : undefined;
-    if (!inherited?.length && !nodeLine && !global && !material && planeLimit === undefined) {
+    if (!inherited?.length && !nodeLine && !alphaRaster && !global && !material && planeLimit === undefined) {
       (items ??= new WeakMap()).set(item, item);
       return item;
     }
@@ -9160,10 +9163,12 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
     // Clipped camera-facing geometry records the raster camera that expanded
     // it, so depth and shadow passes reproduce the same clipped shape.
     const rasterView = cameraViewMatrix ?? (cameraProjectionMatrix ? identityMat4() : undefined);
-    const cameraFacing = (nodeLine || binding.groups.length > 0) && rasterView && cameraProjectionMatrix
-      && (base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1);
+    const cameraFacing = (((nodeLine || binding.groups.length > 0)
+      && (base?.shaderKey === DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME || item.material?.getParameter("u_spriteMode") === 1)) || alphaRaster)
+      && rasterView && cameraProjectionMatrix;
     const fields = { ...item, ...(inherited ? { inheritedClipping: Object.freeze(inherited) } : {}), ...(global ? { globalClipping: global } : {}), ...(material ? { materialClipping: material } : {}),
-      ...(cameraFacing ? { clippingRasterCamera: Object.freeze({ viewMatrix: Float32Array.from(rasterView!), projectionMatrix: Float32Array.from(cameraProjectionMatrix!) }) } : {}) };
+      ...(cameraFacing ? { clippingRasterCamera: Object.freeze({ viewMatrix: Float32Array.from(rasterView!), projectionMatrix: Float32Array.from(cameraProjectionMatrix!),
+        ...(cameraViewport ? { viewport: cameraViewport } : {}) }) } : {}) };
     const result = isEnginePackedBatchItem(item) ? createEnginePackedBatchItem(fields)
       : isEngineBatchInstanceItem(item) ? createEngineBatchInstanceItem(fields) : fields;
     // The map is fallback provenance only; its presence never authorizes an
@@ -9176,7 +9181,7 @@ function createFrameClippingSnapshot(source: RenderSource | Iterable<RenderItem>
   };
   let emptyShadowBinding: ReturnType<typeof createClippingBinding> | undefined;
   return { mayClip: sourceGlobal != null || materialFor != null, hasMaterialResolver: materialFor != null, snapshot: snapshotItem,
-    setCameraViewMatrix: (matrix, projection) => { cameraViewMatrix = matrix; cameraProjectionMatrix = projection; },
+    setCameraViewMatrix: (matrix, projection, viewport) => { cameraViewMatrix = matrix; cameraProjectionMatrix = projection; cameraViewport = viewport; },
     assertShadow: item => {
       const binding = item.globalClipping == null && !item.inheritedClipping?.length && item.materialClipping == null
         ? (emptyShadowBinding ??= createClippingBinding({ backend: device.kind, pass: "shadow", maxPlanes: planeLimit }))

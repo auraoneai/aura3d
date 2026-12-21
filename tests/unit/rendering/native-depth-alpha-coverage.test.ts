@@ -65,11 +65,12 @@ describe("standard depth alpha coverage", () => {
       if (map !== undefined) {
         expect(glsl.vertex).toContain(`layout(location = ${map === 0 ? 2 : 7}) in vec2 a_${map === 0 ? "uv" : "uv1"};`);
         expect(wgsl.webgpu.vertex).toContain(`@location(${map === 0 ? 2 : 7}) uv: vec2<f32>`);
-        expect(glFragment).toContain("v_depthUv * u_baseColorTextureScale");
+        expect(glFragment).toContain("a3dDepthSourceUv * u_baseColorTextureScale");
         expect(glFragment).toContain("a3dUvCos * a3dScaledUv.x - a3dUvSin * a3dScaledUv.y");
         expect(glFragment).toContain("a3dUvSin * a3dScaledUv.x + a3dUvCos * a3dScaledUv.y");
         expect(glFragment).toContain("+ u_baseColorTextureOffset;");
-        expect(gpuFragment).toContain("input.uv * aura.u_baseColorTextureScale");
+        expect(gpuFragment).toContain("let sourceUv = input.uv;");
+        expect(gpuFragment).toContain("sourceUv * aura.u_baseColorTextureScale");
         expect(gpuFragment).toContain("uvCos * scaledUv.x - uvSin * scaledUv.y, uvSin * scaledUv.x + uvCos * scaledUv.y");
         expect(gpuFragment).toContain("+ aura.u_baseColorTextureOffset;");
       } else {
@@ -91,7 +92,8 @@ describe("standard depth alpha coverage", () => {
     expect(() => prd02DepthVariantForVertexFormat({ ...noSkin, features: { "prd02.depthAlphaMap": 0 } }, position)).toThrow(/uv/);
     expect(() => prd02DepthVariantForVertexFormat({ ...noSkin, features: { "prd02.depthAlphaMap": 1 } }, position)).toThrow(/uv1/);
     expect(() => prd02DepthVariantForVertexFormat({ ...noSkin, features: { "prd02.depthAlphaVertex": true } }, position)).toThrow(/color/);
-    expect(() => prd02DepthWgsl({ ...noSkin, features: { "prd02.depthAlphaMap": 2 } })).toThrow(/metadata/);
+    expect(() => prd02DepthWgsl({ ...noSkin, features: { "prd02.depthAlphaMap": 4 } })).toThrow(/metadata/);
+    expect(() => prd02DepthWgsl({ ...noSkin, features: { "prd02.depthAlphaMapping": 2 } })).toThrow(/metadata/);
     expect(() => prd02DepthVariantDefines({ ...noSkin, features: { "prd02.depthAlphaVertex": "yes" } })).toThrow(/metadata/);
     const hash = { ...noSkin, alphaTest: false, alphaHash: true };
     expect(prd02DepthWgsl(hash).webgpu.fragment).toContain("a3dAlphaHash(input.worldPosition)");

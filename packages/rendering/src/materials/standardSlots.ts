@@ -280,7 +280,7 @@ layout(location = 1) in vec3 a_normal;
 layout(location = 7) in vec2 a_uv1;
 #endif
 #else
-#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1) && !(A3D_DEPTH_GREEN_MASK && !A3D_DEPTH_MASK_UV1)
+#if !(A3D_DEPTH_ALPHA_MAP && !A3D_DEPTH_ALPHA_UV1 && !A3D_DEPTH_ALPHA_UV2 && !A3D_DEPTH_ALPHA_UV3) && !(A3D_DEPTH_GREEN_MASK && !A3D_DEPTH_MASK_UV1)
 layout(location = 2) in vec2 a_uv;
 #endif
 #endif

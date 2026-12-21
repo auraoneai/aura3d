@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { DepthPass, depthAlphaVariantForItem } from "../../../packages/rendering/src/DepthPass";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { Material } from "../../../packages/rendering/src/Material";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { MockRenderDevice, type DrawCommand } from "../../../packages/rendering/src/RenderDevice";
 import { ShadowPass } from "../../../packages/rendering/src/ShadowPass";
@@ -130,20 +131,19 @@ describe("alpha-tested and alpha-hashed shadow casters", () => {
   it("legacy refusals name the exact reason, once per caster label", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const geometry = Geometry.litPlane({ textured: true });
-    const material = texturedPbr({ cutoff: 0.5 });
-    material.setParameter("u_baseColorMapping", [1, 0, 0, 1]); // reflection-mapped base color
+    const material = new Material({ name: "foreign", shaderKey: "test/foreign-legacy-program", parameters: { u_alphaCutoff: 0.5, u_baseColor: [1, 1, 1, 1] } });
     const mock = device("webgl2", {});
     const key: ShadowCasterVariantKey = { skinning: 0, skinningTexture: false, morphTargets: false, instanced: false, batched: false,
       alphaTest: true, alphaHash: false, doubleSided: false, features: {} };
     try {
-      for (const label of ["mirror-a", "mirror-a", "mirror-b"]) {
+      for (const label of ["foreign-a", "foreign-a", "foreign-b"]) {
         const selected = depthAlphaVariantForItem({ geometry, material, label }, key, mock);
         expect(selected.alphaTest).toBe(false);
       }
       const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith("DEPTH_ALPHA_MASK_DEGRADED"));
       expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatch(/"mirror-a".*DEPTH_ALPHA_UV_MAPPING_UNSUPPORTED/);
-      expect(lines[1]).toMatch(/"mirror-b"/);
+      expect(lines[0]).toMatch(/"foreign-a".*DEPTH_ALPHA_FORWARD_PROGRAM_UNSUPPORTED/);
+      expect(lines[1]).toMatch(/"foreign-b"/);
     } finally { material.dispose(); geometry.dispose(); mock.dispose(); }
   });
 

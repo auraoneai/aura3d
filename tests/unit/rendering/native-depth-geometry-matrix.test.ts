@@ -576,7 +576,7 @@ describe("depth alpha coverage", () => {
     } finally { ordinary.dispose(); mask.dispose(); coverage.dispose(); blend.dispose(); geometry.dispose(); device.dispose(); }
   });
 
-  it("rejects a newly registered forward alpha hook without invoking it after preparation", () => {
+  it("runs forward draw hooks on masked depth draws and keeps only the uniforms the depth program reflects", () => {
     const geometry = Geometry.triangle();
     const material = new UnlitMaterial({ alphaTest: 0.5 });
     const device = checkedMock();
@@ -587,11 +587,17 @@ describe("depth alpha coverage", () => {
       setRendererQrFlags(createTrustedQrFlags({ A3D_QR_STRICT: true }), device);
       device.beginFrame(8, 8);
       const plan = pass.prepare(context);
-      const remove = registerForwardDrawHook({ id: "test-depth-alpha-late-hook", bind: () => { calls += 1; } });
+      const remove = registerForwardDrawHook({ id: "test-depth-alpha-late-hook", bind: (_item, _shader, set) => {
+        calls += 1;
+        set("u_alphaCutoff", 0.75);
+        set("u_unreflectedHookValue", 1);
+      } });
       try {
-        expect(() => pass.validatePrepared(context, plan)).toThrow(/stale/);
-        expect(calls).toBe(0);
-        expect(device.drawCommands).toHaveLength(0);
+        pass.executePrepared(context, plan);
+        expect(calls).toBe(1);
+        expect(device.drawCommands).toHaveLength(1);
+        expect(device.drawCommands[0]!.uniforms?.get("u_alphaCutoff")).toBe(0.75);
+        expect(device.drawCommands[0]!.uniforms?.has("u_unreflectedHookValue")).toBe(false);
       } finally { remove(); }
       device.endFrame();
     } finally { material.dispose(); geometry.dispose(); device.dispose(); }

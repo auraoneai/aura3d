@@ -1002,6 +1002,17 @@ export function registerForwardDrawHook(hook: ForwardDrawHook): () => void {
   };
 }
 
+/**
+ * Run the registered forward draw hooks for a depth or shadow draw of `item`: each hook binds through `set` exactly as
+ * it does on the forward draw, and only uniforms `shader` reflects are kept. A masked depth draw uses this so a hook that
+ * writes an alpha input (`u_baseColor`, `u_alphaCutoff`, a base-colour map) cuts the shadow the way it cuts the surface.
+ */
+export function applyForwardDrawHooksToDepth(item: RenderItem, shader: RenderShaderProgram, set: (name: string, value: UniformValue) => void): void {
+  if (forwardDrawHooks.length === 0) return;
+  const reflected = shader.reflection.uniforms;
+  for (const hook of forwardDrawHooks) hook.bind(item, shader, (name, value) => { if (reflected.has(name)) set(name, value); });
+}
+
 export interface RenderItemDrawRange {
   readonly start: number;
   readonly count: number;
