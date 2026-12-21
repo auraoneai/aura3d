@@ -13,8 +13,20 @@ export interface ContactShadowMaskFrame {
   readonly height: number;
   readonly strength: number;
   readonly cameraPosition: readonly [number, number, number];
-  /** The exact directional light whose direction produced this mask. */
+  /** The light marched into slot 0 (`sourceLights[0]`). */
   readonly sourceLight: object;
+  /**
+   * Every marched light's scene identity, in slot order: slot `i` is channel `i % 4` of atlas layer `floor(i / 4)`.
+   * Absent means `[sourceLight]` (a single-channel mask).
+   */
+  readonly sourceLights?: readonly object[];
+  /** Atlas grid (`columns` x `rows` layers) and the per-layer pixel size. Absent means one layer covering the texture. */
+  readonly layout?: { readonly columns: number; readonly rows: number; readonly layerWidth: number; readonly layerHeight: number };
+}
+
+/** Slot-ordered light identities of a published mask. */
+export function contactShadowMaskLights(frame: ContactShadowMaskFrame): readonly object[] {
+  return frame.sourceLights ?? [frame.sourceLight];
 }
 
 /** The current forward frame. Without an identity a screen-space mask cannot be reused safely. */
@@ -115,6 +127,9 @@ export function setContactShadowMask(
   const owner = ownedMaskTargets.get(target);
   if (context.device.disposed || context.device.contextLost || frame.texture.disposed ||
       typeof frame.sourceLight !== "object" || frame.sourceLight === null ||
+      (frame.sourceLights !== undefined && (frame.sourceLights.length === 0 || frame.sourceLights.length > 64 || frame.sourceLights[0] !== frame.sourceLight ||
+        frame.sourceLights.some((light) => typeof light !== "object" || light === null))) ||
+      (frame.layout !== undefined && ![frame.layout.columns, frame.layout.rows, frame.layout.layerWidth, frame.layout.layerHeight].every((value) => Number.isSafeInteger(value) && value > 0)) ||
       !Number.isFinite(frame.strength) || !Number.isFinite(frame.width) || !Number.isFinite(frame.height) ||
       frame.width <= 0 || frame.height <= 0 || context.width !== frame.width || context.height !== frame.height ||
       !owner || owner.device !== context.device || owner.generation !== context.device.generation ||
@@ -202,10 +217,23 @@ export function applyContactShadowMaskUniforms(
     uniforms.set("u_contactShadowMask", ABSENT_MASK);
     uniforms.set("u_contactShadowMaskStrength", 0);
     uniforms.set("u_contactShadowMaskViewport", [1, 1]);
+    if (shader.reflection.uniforms.has("u_contactShadowMaskLayout")) uniforms.set("u_contactShadowMaskLayout", SINGLE_LAYER_LAYOUT);
     return;
   }
   if (state) state.counters.maskedDraws += 1;
   uniforms.set("u_contactShadowMask", new TextureBinding({ name: "u_contactShadowMask", texture: frame.texture, sampler: MASK_SAMPLER }));
   uniforms.set("u_contactShadowMaskStrength", Math.min(1, frame.strength));
   uniforms.set("u_contactShadowMaskViewport", [frame.width, frame.height]);
+  if (shader.reflection.uniforms.has("u_contactShadowMaskLayout")) uniforms.set("u_contactShadowMaskLayout", contactShadowMaskLayoutUniform(frame));
+}
+
+const SINGLE_LAYER_LAYOUT = Object.freeze([1, 1, 1, 1]) as readonly number[];
+
+/**
+ * `u_contactShadowMaskLayout` = (columns, rows, layer width px, layer height px). Consumers sample slot `s` in layer
+ * `floor(s / 4)` at cell (layer % columns, floor(layer / columns)), clamped half a texel inside the cell.
+ */
+export function contactShadowMaskLayoutUniform(frame: ContactShadowMaskFrame): readonly number[] {
+  const layout = frame.layout;
+  return layout ? [layout.columns, layout.rows, layout.layerWidth, layout.layerHeight] : [1, 1, frame.texture.width, frame.texture.height];
 }

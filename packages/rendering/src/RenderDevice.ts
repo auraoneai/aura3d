@@ -603,6 +603,11 @@ export interface NativeSceneDofRequest {
   readonly camera: { readonly near: number; readonly far: number; readonly orthographic: boolean };
   readonly maxGeometryDepthMeters: number;
   readonly skyDepthMeters: number;
+  /**
+   * Lens depth when it differs from the forward target's depth: a single-sample target holding the opaque depth
+   * plus the dominant transparent surfaces (`renderer/DofTransparentDepth.ts`). Absent: the forward depth.
+   */
+  readonly depthSource?: RenderTarget;
 }
 
 /** Submission state retained by the issuing device for one exact DoF frame. */

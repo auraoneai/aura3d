@@ -59,7 +59,12 @@ export function packWebGPUSsaoUniforms(width: number, height: number, options: W
   return new Float32Array([width, height, options.radius, options.intensity, options.bias, reversedDepth ? 1 : 0, 0, 0]);
 }
 
-export const WEBGPU_SSAO_FRAGMENT = /* wgsl */ `struct SsaoParams {
+/**
+ * The legacy `ssao` kernel. The 4x variant reads the multisampled depth attachment directly and keeps the nearest of
+ * its four samples (the `SceneDepthCopyPass` resolve), so an MSAA forward target needs no resolved depth texture.
+ */
+export function webgpuSsaoFragment(multisampled: boolean): string {
+  return /* wgsl */ `struct SsaoParams {
   size: vec2<f32>,
   radius: f32,
   intensity: f32,
@@ -71,11 +76,16 @@ export const WEBGPU_SSAO_FRAGMENT = /* wgsl */ `struct SsaoParams {
 
 @group(0) @binding(0) var<uniform> u_ssao: SsaoParams;
 @group(0) @binding(2) var u_source: texture_2d<f32>;
-@group(0) @binding(3) var u_depth: texture_2d<f32>;
+@group(0) @binding(3) var u_depth: ${multisampled ? "texture_depth_multisampled_2d" : "texture_2d<f32>"};
 
 fn ssao_depth_at(coordinate: vec2<i32>) -> f32 {
   let last = vec2<i32>(u_ssao.size) - vec2<i32>(1);
-  let d = textureLoad(u_depth, clamp(coordinate, vec2<i32>(0), last), 0).r;
+  let p = clamp(coordinate, vec2<i32>(0), last);
+${multisampled ? `  var d = textureLoad(u_depth, p, 0);
+  for (var s: i32 = 1; s < 4; s += 1) {
+    let v = textureLoad(u_depth, p, s);
+    d = select(min(d, v), max(d, v), u_ssao.reversed > 0.5);
+  }` : "  let d = textureLoad(u_depth, p, 0).r;"}
   // Standard encoding (near 0, far 1), the encoding the WebGL2 kernel reads.
   return select(d, 1.0 - d, u_ssao.reversed > 0.5);
 }
@@ -100,6 +110,9 @@ fn fs_ssao(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
   return vec4<f32>(source.rgb * factor, source.a);
 }
 `;
+}
+
+export const WEBGPU_SSAO_FRAGMENT = webgpuSsaoFragment(false);
 
 /** Authored GTAO fields the native stage reads (a subset of `GtaoOptions`). */
 export interface WebGPUGtaoOptions extends AoKernelControls {

@@ -22,6 +22,7 @@ import type { DofOptions, GtaoOptions, LutTexture3D } from "../post/PostGraph";
 import { validateWebGPUDepthOfFieldOptions } from "../webgpu/WebGPUDepthOfFieldValidation";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import type { WebGL2DeviceHost } from "../webgl2/DeviceHost";
+import { dofTransparentDepthFor } from "./DofTransparentDepth";
 import { type OutlineTargetOptions, outlineTargetPassFor, outlineTargetsOf } from "./OutlineTargets";
 import { webgl2Identity } from "../webgl2/DeviceIdentity";
 import { nativeDofDisplayStagesFor } from "../webgpu/NativeDofDisplayPlan";
@@ -272,7 +273,8 @@ export function validateNativeDofRoute(postprocess: RendererPostProcessOptions, 
 /**
  * Pre-mount check (no device yet): the gap a v2 post bag has on WebGPU's native
  * depth-of-field route, so a caller can choose WebGL2 before a WebGPU context
- * is taken on the canvas. Mirrors `validateNativeDofRoute`.
+ * is taken on the canvas. Only malformed lens options remain a gap: every valid
+ * combination renders on the strict or the general scene route.
  */
 export function webgpuNativeDofGap(postprocess: RendererPostProcessOptions | undefined): { readonly code: string; readonly missing: readonly string[] } | undefined {
   if (!postprocess?.v2 || !postprocess.pipeline || typeof postprocess.pipeline !== "object") return undefined;
@@ -281,8 +283,9 @@ export function webgpuNativeDofGap(postprocess: RendererPostProcessOptions | und
   const options = pipeline.dof as unknown;
   if (options === null || typeof options !== "object" || Array.isArray(options)
     || ![Object.prototype, null].includes(Object.getPrototypeOf(options))) return { code: "WEBGPU_DOF_INVALID", missing: ["depth-of-field-options"] };
-  const conflicts = nativeDofConflicts(postprocess, pipeline, postprocess.postFrameContext?.scopeId);
-  return conflicts.length ? { code: "WEBGPU_DOF_COMBINATION_UNSUPPORTED", missing: conflicts } : undefined;
+  // Row 22: a combination the strict coverage-proof route cannot take renders on the general scene route, which
+  // serves every native-chain combination, so no post bag needs WebGL2 for depth of field.
+  return undefined;
 }
 
 function isZeroNoOpWebgpuPass(pass: RendererPostProcessPassPlan): boolean {
@@ -355,6 +358,14 @@ function postprocessPassesForRoute(postprocess: RendererPostProcessOptions, nati
 function webgpuSsrReadsMultisampledDepth(device: RenderDevice, source: RenderTarget, passes: readonly RendererPostProcessPassPlan[]): boolean {
   return device.kind === "webgpu" && (source.sampleCount ?? 1) === 4 && webgpuSsrDepthSource(source)
     && passes.some(pass => pass.name === "ssr") && !passes.some(pass => pass.name === "depth-of-field" || pass.name === "ssao");
+}
+
+/**
+ * The depth a fused depth-reading pass can use: the sampleable depth texture, or on WebGPU a 4x target's
+ * multisampled attachment, which the native SSAO, depth-of-field and contact-shadow kernels load directly.
+ */
+function webgpuPassDepthSource(device: RenderDevice, source: RenderTarget): boolean {
+  return Boolean(source.depthTexture) || (device.kind === "webgpu" && webgpuSsrDepthSource(source));
 }
 
 /** W3: the WebGPU SSR trace reads a single-sample depth texture or, on a 4x target, the multisampled attachment. */
@@ -637,19 +648,21 @@ function webgpuNativeLut(pipeline: PostPipelineOptions | undefined, token: PostD
 const SCENE_DOF_SKY_DEPTH_METERS = 990;
 
 /**
- * The general-scene native DoF request: the v2 lens fields and the frame camera planes. A frame this route cannot
- * serve (no camera, a non-HDR source or out-of-range optics) records the reason and renders without DoF
- * instead of failing: it is reached only after the canvas holds a WebGPU context (DoF enabled at runtime).
+ * The general-scene native DoF request: the v2 lens fields and the frame camera planes. It serves every frame the
+ * native chain presents: any post stage combination (each renderer pass has a native WGSL stage), single-sample or
+ * 4x depth, LDR or HDR sources (the device copies a non-float source into a float lens input). Only a frame without
+ * camera planes or with out-of-range optics records the reason and renders without DoF.
  */
-function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPostProcessOptions, pipeline: PostPipelineOptions,
-  source: RenderTarget, depthOfField: unknown): LdrPostprocessPresentationOptions["nativeSceneDepthOfField"] {
+function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPostProcessOptions, _pipeline: PostPipelineOptions,
+  _source: RenderTarget, depthOfField: unknown): LdrPostprocessPresentationOptions["nativeSceneDepthOfField"] {
   const token = postprocess.postFrameContext?.diagnosticToken;
   const skip = (reason: string): undefined => { recordPostSkipped(`WEBGPU_DOF_SKIPPED:${reason}`, token); return undefined; };
-  const conflicts = nativeDofConflicts(postprocess, pipeline);
-  if (conflicts.length) return skip(conflicts.join(","));
-  if (postprocess.execution === "cpu-deterministic" || !device.presentLdrPostprocess) return skip("native-chain");
-  if (!isHdrRenderTarget(source) || source.colorTexture.colorSpace !== "linear") return skip("hdr-source");
-  const camera = postprocess.cameraFrame;
+  if (postprocess.execution === "cpu-deterministic" || !device.presentLdrPostprocess) {
+    throw new RenderDeviceError("Depth of field requires the native WebGPU implementation", "WEBGPU_DOF_NATIVE_REQUIRED");
+  }
+  const frameCamera = postprocess.cameraFrame;
+  const range = postprocess.depthRange;
+  const camera = frameCamera ?? (range ? { near: range.near, far: range.far, projection: range.projection ?? "perspective" } : undefined);
   // An infinite far plane is valid for perspective (1/far = 0 in the linearization), never for orthographic.
   if (!camera || !Number.isFinite(camera.near) || !(camera.far > camera.near)
     || (camera.projection === "orthographic" ? !Number.isFinite(camera.far) : !(camera.near > 0))) return skip("camera");
@@ -665,6 +678,27 @@ function webgpuSceneDepthOfField(device: RenderDevice, postprocess: RendererPost
   const skyDepthMeters = SCENE_DOF_SKY_DEPTH_METERS, maxGeometryDepthMeters = Math.fround(skyDepthMeters * 0.999);
   try { validateWebGPUDepthOfFieldOptions(options, maxGeometryDepthMeters, skyDepthMeters); } catch { return skip("options"); }
   return { options, camera: { near: camera.near, far: camera.far, orthographic: camera.projection === "orthographic" }, maxGeometryDepthMeters, skyDepthMeters };
+}
+
+/**
+ * Row 22: a scene-route DoF frame that drew transparent surfaces focuses on them, not through them. The lens reads a
+ * depth target holding the opaque depth plus every dominant transparent surface (`DofTransparentDepth`); frames
+ * without transparent items keep reading the forward depth unchanged.
+ */
+function withDofLensDepth(device: RenderDevice, postprocess: RendererPostProcessOptions, nativePost: WebgpuNativePostOptions | undefined,
+  forward: RenderTarget): WebgpuNativePostOptions | undefined {
+  const request = nativePost?.nativeSceneDepthOfField;
+  const frame = postprocess.postFrameContext;
+  const camera = postprocess.cameraFrame;
+  if (!request || !frame || !camera?.viewProjectionMatrix) return nativePost;
+  const lens = dofTransparentDepthFor(device).build({
+    forward, items: frame.items, viewProjectionMatrix: camera.viewProjectionMatrix, cameraPosition: camera.position,
+    timeSeconds: frame.timeSeconds, depthConvention: camera.depth, depthViewMatrix: camera.viewMatrix,
+    depthRange: { near: camera.near, far: camera.far }
+  });
+  if (!lens) return nativePost;
+  recordPostStage("S6:dof-transparent-depth", frame.diagnosticToken);
+  return { ...nativePost, nativeSceneDepthOfField: { ...request, depthSource: lens } };
 }
 
 /**
@@ -815,9 +849,11 @@ function canFusePasses(sourceIsHdr: boolean, passes: readonly RendererPostProces
     && (!sourceIsHdr || passes[0]?.name === "tone-mapping" || (passes[0]?.name === "bloom" && passes[1]?.name === "tone-mapping"))
     && passes.every((pass) => pass.name === "bloom" || pass.name === "tone-mapping" || pass.name === "color-grade" || pass.name === "depth-of-field" || pass.name === "motion-blur" || pass.name === "ssao" || pass.name === "ssr" || pass.name === "taa" || pass.name === "outline" || pass.name === "fxaa"
       || (webgpuNative && (pass.name as string) === "smaa")
-      // The WebGPU native chain runs legacy volumetric light on the GPU (WebGPUDepthEffects); WebGL2 keeps its CPU route.
+      // The WebGPU native chain runs legacy volumetric light (WebGPUDepthEffects), contact shadow, chromatic
+      // aberration and film grain (WebGPULegacyPostStages) on the GPU; WebGL2 keeps its CPU route for them.
       // A caller-supplied depth array keeps the per-pass CPU route, which consumes that array directly.
-      || (webgpuNative && pass.name === "volumetric-light" && !postprocessPassHasDepth(pass.options)))
+      || (webgpuNative && (pass.name === "volumetric-light" || pass.name === "contact-shadow") && !postprocessPassHasDepth(pass.options))
+      || (webgpuNative && (pass.name === "chromatic-aberration" || pass.name === "film-grain")))
     && passes.every((pass, index) => {
       const previousRank = index === 0 ? -1 : ldrFusionPassRank(passes[index - 1]!.name);
       return ldrFusionPassRank(pass.name) >= previousRank;
@@ -865,8 +901,12 @@ function ldrFusionPassRank(name: RendererPostProcessPassName): number {
   // Plan order: volumetric light follows tone mapping and precedes the grade (WebGPU fusion only).
   if (name === "volumetric-light") return 0.5;
   if (name === "color-grade") return 1;
+  // Plan order (createRendererPostprocessPasses); only the WebGPU native chain admits these three.
+  if (name === "chromatic-aberration") return 1.2;
+  if (name === "film-grain") return 1.4;
   if (name === "depth-of-field") return 2;
   if (name === "motion-blur") return 3;
+  if (name === "contact-shadow") return 3.5;
   if (name === "ssao") return 4;
   if (name === "ssr") return 5;
   if (name === "taa") return 6;
@@ -1241,7 +1281,9 @@ export class RendererPostprocessPipeline {
       (postprocess.motionBlur as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
     const deferHistory = this.host.deferViewPostHistory;
     if (!webgl2Identity) throw new RenderDeviceError("PostGraph v2 requires a WebGL2 device host.", "POST_GRAPH_V2_UNSUPPORTED");
+    const dofLensDepth = v2Modules && pipeline.dof ? this.webgl2DofLensDepth(postprocess, current) : null;
     webgl2Identity.executePostGraphWebGL2(host, current, {
+      ...(dofLensDepth ? { dofLensDepth } : {}),
       pipeline,
       passes: descriptors,
       ...(v2Modules ? { v2: v2Modules } : {}),
@@ -1258,6 +1300,20 @@ export class RendererPostprocessPipeline {
       markPostV2Presented(context?.scopeId, context?.viewId, context?.frameId);
     }
     return true;
+  }
+
+  /** Row 22 (WebGL2 v2 S6): the lens depth with the frame's dominant transparent surfaces, or null without any. */
+  private webgl2DofLensDepth(postprocess: RendererPostProcessOptions, current: RenderTarget): RenderTarget | null {
+    const frame = postprocess.postFrameContext;
+    const camera = postprocess.cameraFrame;
+    if (!frame || !camera?.viewProjectionMatrix || !current.depthTexture) return null;
+    // The copy reads the resolved depth texture of a multisampled forward target.
+    webgl2DeviceHost(this.host.device)?.resolveMultisampleTarget(current as Parameters<WebGL2DeviceHost["resolveMultisampleTarget"]>[0]);
+    return dofTransparentDepthFor(this.host.device).build({
+      forward: current, items: frame.items, viewProjectionMatrix: camera.viewProjectionMatrix, cameraPosition: camera.position,
+      timeSeconds: frame.timeSeconds, depthConvention: camera.depth, depthViewMatrix: camera.viewMatrix,
+      depthRange: { near: camera.near, far: camera.far }
+    });
   }
 
   executePostprocess(postprocess: RendererPostProcessOptions, ownedTargets: RenderTarget[], outputTarget?: RenderTarget): void {
@@ -1290,18 +1346,17 @@ export class RendererPostprocessPipeline {
     outputTarget: RenderTarget | undefined
   ): void {
     const device = this.host.device;
-    // WebGPU draws the same mask and ring (OutlineTargets.ts WGSL twin); without checked submission it records the skip.
-    if (device.kind === "webgpu" && !device.drawChecked) {
-      recordPostSkipped("OUTLINE_TARGETS_WEBGL2_ONLY", postprocess.postFrameContext?.diagnosticToken);
-      return;
-    }
+    // WebGPU draws the same mask and ring through the OutlineTargets.ts WGSL twin (checked submission when the device
+    // offers it), with single-sample or 4x scene depth, so targeted outlines run on both backends.
     const frame = postprocess.postFrameContext;
     const viewProjection = postprocess.cameraFrame?.viewProjectionMatrix;
     if (!frame || !viewProjection) {
       recordPostSkipped("OUTLINE_TARGETS_FRAME_CONTEXT_MISSING", postprocess.postFrameContext?.diagnosticToken);
       return;
     }
-    const sceneDepth = frame.sceneDepth.available ? frame.sceneDepth.texture : null;
+    // A WebGPU 4x forward target has no resolved depth texture; the ink reads its multisampled attachment instead.
+    const multisampledDepth = device.kind === "webgpu" && (forwardTarget?.sampleCount ?? 1) === 4 ? forwardTarget?.multisampledDepthTexture ?? null : null;
+    const sceneDepth = frame.sceneDepth.available ? frame.sceneDepth.texture : multisampledDepth;
     // The forward target may be multisampled; its depth texture holds resolved depth only after the blit.
     if (sceneDepth && forwardTarget) webgl2DeviceHost(device)?.resolveMultisampleTarget(forwardTarget as Parameters<WebGL2DeviceHost["resolveMultisampleTarget"]>[0]);
     const outline = (typeof postprocess.outline === "object" ? postprocess.outline : {}) as OutlineTargetOptions;
@@ -1319,6 +1374,7 @@ export class RendererPostprocessPipeline {
       height: this.host.height,
       ...(outline.width !== undefined ? { radius: outline.width } : {}),
       sceneDepth,
+      ...(sceneDepth && sceneDepth === multisampledDepth ? { sceneDepthMultisampled: true } : {}),
       output: outputTarget ?? null
     });
   }
@@ -1330,7 +1386,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("Renderer postprocess missing forward render target", "POSTPROCESS_TARGET_MISSING");
     }
     postprocess = resolveOutputPasses(postprocess);
-    const nativePost = withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current));
+    const nativePost = withDofLensDepth(this.host.device, postprocess, withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current)), current);
     if (webgpuOutputPolicyRequested(this.host.device, postprocess) && postprocess.execution === "cpu-deterministic") {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
     }
@@ -1360,9 +1416,13 @@ export class RendererPostprocessPipeline {
     if (this.executeFusedLdrPostprocess(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
-    if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
+    // Every renderer pass now has a native WGSL stage (row 20), so a WebGPU frame with S2 AO, SSGI or scene DoF only
+    // misses the native chain when a pass carries a caller-supplied CPU depth array. That frame cannot run on the CPU
+    // route either (WebGPU has no synchronous readback), so it fails loudly instead of dropping the stages.
+    if (nativePost?.nativeSceneDepthOfField || nativePost?.nativeIndirectLight || nativePost?.nativeAmbientOcclusion) {
+      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field run on the native chain; a pass with a caller-supplied depth array cannot join it",
+        "WEBGPU_NATIVE_CHAIN_REQUIRED", { passes: passes.map(pass => pass.name).join(",") });
+    }
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
     if (webgpuOutputPolicyRequested(this.host.device, postprocess)) throw new RenderDeviceError("WebGPU output policy requires a compatible native postprocess chain", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
@@ -1456,7 +1516,7 @@ export class RendererPostprocessPipeline {
     // `WEBGL_LDR_POSTPROCESS_DEPTH_REQUIRED`, failing the whole render rather than falling
     // back. Declining fusion here routes those passes through the per-pass CPU path, which
     // consumes the caller's depth directly and is the behaviour the options already imply.
-    if (!forceCpuDeterministic && !current.depthTexture && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
+    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
       const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {
@@ -1511,7 +1571,7 @@ export class RendererPostprocessPipeline {
       throw new RenderDeviceError("Renderer postprocess missing forward render target", "POSTPROCESS_TARGET_MISSING");
     }
     postprocess = resolveOutputPasses(postprocess);
-    const nativePost = withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current));
+    const nativePost = withDofLensDepth(this.host.device, postprocess, withWebgpuDepthStages(this.host.device, postprocess, webgpuNativePostOptions(this.host.device, postprocess, current)), current);
     if (webgpuOutputPolicyRequested(this.host.device, postprocess) && postprocess.execution === "cpu-deterministic") {
       throw new RenderDeviceError("WebGPU output policy requires native postprocess presentation", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
     }
@@ -1551,9 +1611,13 @@ export class RendererPostprocessPipeline {
     if (await this.executeFusedLdrPostprocessAsync(current, passes, outputTarget, postprocess.execution === "cpu-deterministic", postprocess.depthRange, nativePost, outputDefaults)) return;
     if (nativePost?.nativeTaa) throw new RenderDeviceError("TAA requires a compatible native postprocess chain", "WEBGPU_TAA_NATIVE_REQUIRED");
     if (nativePost?.nativeDepthOfField) throw new RenderDeviceError("Depth of field requires a compatible native postprocess chain", "WEBGPU_DOF_NATIVE_REQUIRED");
-    if (nativePost?.nativeSceneDepthOfField) recordPostSkipped("WEBGPU_DOF_SKIPPED:native-chain", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeIndirectLight) recordPostSkipped("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
-    if (nativePost?.nativeAmbientOcclusion) recordPostSkipped("WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE", postprocess.postFrameContext?.diagnosticToken);
+    // Every renderer pass now has a native WGSL stage (row 20), so a WebGPU frame with S2 AO, SSGI or scene DoF only
+    // misses the native chain when a pass carries a caller-supplied CPU depth array. That frame cannot run on the CPU
+    // route either (WebGPU has no synchronous readback), so it fails loudly instead of dropping the stages.
+    if (nativePost?.nativeSceneDepthOfField || nativePost?.nativeIndirectLight || nativePost?.nativeAmbientOcclusion) {
+      throw new RenderDeviceError("WebGPU ambient occlusion, SSGI and depth of field run on the native chain; a pass with a caller-supplied depth array cannot join it",
+        "WEBGPU_NATIVE_CHAIN_REQUIRED", { passes: passes.map(pass => pass.name).join(",") });
+    }
     if (nativePost?.autoExposure) throw new RenderDeviceError("WebGPU auto exposure requires a compatible native postprocess chain", "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED");
     if (nativePost?.nativeEffects?.length) throw new RenderDeviceError("Native WebGPU effects require a compatible postprocess chain", "WEBGPU_NATIVE_EFFECTS_UNAVAILABLE");
     if (webgpuOutputPolicyRequested(this.host.device, postprocess)) throw new RenderDeviceError("WebGPU output policy requires a compatible native postprocess chain", "WEBGPU_OUTPUT_POLICY_UNAVAILABLE");
@@ -1644,7 +1708,7 @@ export class RendererPostprocessPipeline {
     // `WEBGL_LDR_POSTPROCESS_DEPTH_REQUIRED`, failing the whole render rather than falling
     // back. Declining fusion here routes those passes through the per-pass CPU path, which
     // consumes the caller's depth directly and is the behaviour the options already imply.
-    if (!forceCpuDeterministic && !current.depthTexture && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
+    if (!forceCpuDeterministic && !webgpuPassDepthSource(this.host.device, current) && passes.some((pass) => pass.name === "depth-of-field" || pass.name === "ssao" || pass.name === "contact-shadow" || (pass.name === "ssr" && !(this.host.device.kind === "webgpu" && webgpuSsrDepthSource(current))))) return false;
     if (!forceCpuDeterministic && this.host.device.presentLdrPostprocess) {
       const packedRange = this.postDescriptorPool.packDepthRange(depthRange);
       this.host.device.presentLdrPostprocess(current, {

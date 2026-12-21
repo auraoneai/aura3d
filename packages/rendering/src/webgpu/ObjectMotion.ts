@@ -3,8 +3,13 @@ import { ALPHA_HASH_WGSL } from "../program/alphaHash";
 import type { NativeShaderStages } from "../RenderDevice";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
 
-/** WebGPU requires the vertex layout to supply every declared input. */
-export function objectMotionStages(deformed: boolean, instanced: boolean, coverage?: MotionCoverage): NativeShaderStages {
+/**
+ * WebGPU requires the vertex layout to supply every declared input. `point` builds the reactive-coverage variant for
+ * point draws: WebGPU has no point-size raster, so `objectMotionPointQuads` expands each point into a six-vertex quad
+ * whose corner rides in location 3 and this stage offsets it by the material point size in pixels (attenuated like
+ * the forward point shader when `u_a3dMotionPointMaxScreen` is positive).
+ */
+export function objectMotionStages(deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false): NativeShaderStages {
   const code = motionCoverageCode(coverage, true, instanced);
   const attributes = instanced ? Array.from({ length: 8 }, (_, i) =>
     `, @location(${4 + i}) ${i < 4 ? "a_instanceMatrix" : "a_a3dPrevInstance"}${i % 4}: vec4<f32>`).join("") : "";
@@ -19,14 +24,14 @@ struct Output {
   @location(2) previousView: vec4<f32>,
   @location(3) world: vec3f${code.outputs}
 };
-@vertex fn main(@location(0) a_position: vec3<f32>${deformed ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
+@vertex fn main(@location(0) a_position: vec3<f32>${deformed || point ? ", @location(3) a_previousPosition: vec3<f32>" : ""}${attributes}${code.inputs}) -> Output {
   var result: Output;
   if (aura.u_a3dMotionPass > 1.5) {
     result.position = vec4<f32>(a_position.xy, 0.0, 1.0);
     return result;
   }
   var local = aura.u_a3dMotionGeometry * vec4<f32>(a_position, 1.0);
-  var prior = aura.u_a3dMotionGeometry * vec4<f32>(${deformed ? "a_previousPosition" : "a_position"}, 1.0);
+  var prior = aura.u_a3dMotionGeometry * vec4<f32>(${deformed && !point ? "a_previousPosition" : "a_position"}, 1.0);
   ${instanced ? `local = mat4x4<f32>(a_instanceMatrix0, a_instanceMatrix1, a_instanceMatrix2, a_instanceMatrix3) * local;
   prior = mat4x4<f32>(a_a3dPrevInstance0, a_a3dPrevInstance1, a_a3dPrevInstance2, a_a3dPrevInstance3) * prior;` : ""}
   ${code.assign}
@@ -34,7 +39,16 @@ struct Output {
   result.current = aura.u_a3dMotionCurrent * local;
   result.previous = aura.u_a3dMotionPrevious * prior;
   result.previousView = aura.u_a3dMotionPreviousView * prior;
-  let clip = aura.u_a3dMotionRaster * local;
+  var clip = aura.u_a3dMotionRaster * local;
+  ${point ? `if (clip.w > 0.0) {
+    var pixels = aura.u_a3dMotionPointSize;
+    if (aura.u_a3dMotionPointMaxScreen > 0.0) {
+      pixels = min(pixels * 0.5 * aura.u_a3dMotionViewport.y / max(clip.w, 1e-3), aura.u_a3dMotionPointMaxScreen * aura.u_a3dMotionViewport.y);
+    }
+    pixels = clamp(pixels, 1.0, 256.0);
+    let corner = vec2<f32>(a_previousPosition.x - 0.5, 0.5 - a_previousPosition.y);
+    clip = vec4<f32>(clip.xy + corner * (vec2<f32>(2.0 * pixels) / aura.u_a3dMotionViewport) * clip.w, clip.zw);
+  }` : ""}
   result.position = vec4<f32>(clip.xy, ${rasterClipDepthWgsl("clip")}, clip.w);
   return result;
 }`,

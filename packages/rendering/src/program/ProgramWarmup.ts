@@ -79,8 +79,9 @@ export function collectWarmupFeatures(input: WarmupInput, tier: AuraQualityTier,
       const effects = [...environments.map(environment => ({ environment, fog: material.fog })), ...(input.effects ?? [])];
       for (const { environment, fog } of effects) {
         for (const shadows of shadowSets) {
-          // The forward receiver can only bind a contact mask from a directional light.
-          const receiverShadows = shadows.contact && lights.dir === 0 ? { ...shadows, contact: false } : shadows;
+          // A contact mask is marched for every shadow-casting light, so any bucket with a directional, spot or
+          // point light can receive one; a bucket without such lights has nothing to mask.
+          const receiverShadows = shadows.contact && lights.dir === 0 && lights.spot === 0 && lights.point === 0 ? { ...shadows, contact: false } : shadows;
           const base: Partial<ProgramFeatures> = { ...material, fog, lights, shadows: receiverShadows, environment, pass: "forward" };
           if (environment === "none" && base.features?.[PRD02_IBL_FEATURE] !== undefined && input.effects?.length) {
             const features = { ...base.features };

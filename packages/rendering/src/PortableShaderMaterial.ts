@@ -72,6 +72,8 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_contactShadowMaskViewport", kind: "vec2", required: false },
   { name: "u_contactShadowLightIndex", kind: "float", required: false },
   { name: "u_contactShadowMask", kind: "texture2d", required: false },
+  { name: "u_contactShadowMaskLayout", kind: "vec4", required: false },
+  { name: "u_contactShadowLightSlots", kind: "vec4", arrayLength: 16, required: false },
   { name: "u_shadowPoint", kind: "vec4", required: false },
   { name: "u_graphCascadePcss", kind: "vec4", arrayLength: 4, required: false },
   { name: "u_shadowMapEnabled", kind: "float", required: false },

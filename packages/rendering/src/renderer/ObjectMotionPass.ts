@@ -17,6 +17,11 @@
  * it is independent of the standard, reversed or logarithmic raster depth
  * convention. Background pixels carry camera-only reprojection of the view
  * ray (rotation and, for orthographic cameras, translation).
+ *
+ * Line and point draws have no surface to reproject, so like transparent and
+ * particle coverage they write no velocity and mark reactive instead, points at
+ * their material `u_pointSize` on both backends (WebGL2 `gl_PointSize`; WebGPU
+ * through screen-sized quads, `objectMotionPointQuads`).
  */
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import { ALPHA_HASH_GLSL } from "../program/alphaHash";
@@ -62,16 +67,22 @@ const UNIFORMS = [
   { name: "u_a3dMotionInverseCurrent", kind: "mat4" },
   { name: "u_a3dMotionPreviousCamera", kind: "mat4" },
   { name: "u_a3dMotionViewport", kind: "vec2" },
-  { name: "u_a3dMotionJitter", kind: "vec2" }
+  { name: "u_a3dMotionJitter", kind: "vec2" },
+  { name: "u_a3dMotionPointSize", kind: "float" },
+  { name: "u_a3dMotionPointMaxScreen", kind: "float" }
 ] as const;
 
-export function objectMotionShader(name: string, deformed: boolean, instanced: boolean, coverage?: MotionCoverage): ShaderSourcePair {
+/**
+ * GLSL + WGSL motion program for one variant. `point` is the WebGPU reactive-coverage variant for point draws (see
+ * `objectMotionStages`); the GLSL program sizes points with `gl_PointSize` from the same uniforms.
+ */
+export function objectMotionShader(name: string, deformed: boolean, instanced: boolean, coverage?: MotionCoverage, point = false): ShaderSourcePair {
   const code = motionCoverageCode(coverage, false, instanced);
   return {
     name,
     marker: MARKER,
     portableBindings: [...UNIFORMS, ...motionCoverageBindings(coverage)],
-    webgpu: objectMotionStages(deformed, instanced, coverage),
+    webgpu: objectMotionStages(deformed, instanced, coverage, point),
     vertex: `#version 300 es
 // ${MARKER}
 precision highp float;
@@ -94,6 +105,9 @@ uniform mat4 u_a3dMotionPrevious;
 uniform mat4 u_a3dMotionPreviousView;
 uniform mat4 u_a3dMotionGeometry;
 uniform mat4 u_a3dMotionModel;
+uniform float u_a3dMotionPointSize;
+uniform float u_a3dMotionPointMaxScreen;
+uniform vec2 u_a3dMotionViewport;
 out vec3 v_motionWorld;
 out vec4 v_current;
 out vec4 v_previous;
@@ -119,6 +133,12 @@ void main() {
   v_previous = u_a3dMotionPrevious * previousLocal;
   v_previousView = u_a3dMotionPreviousView * previousLocal;
   gl_Position = u_a3dMotionRaster * local;
+  // Point draws mark reactive coverage at their shaded size, attenuated like the forward point shader when
+  // u_a3dMotionPointMaxScreen > 0 (ignored for other topologies).
+  float pointPixels = u_a3dMotionPointMaxScreen > 0.0
+    ? min(u_a3dMotionPointSize * 0.5 * u_a3dMotionViewport.y / max(gl_Position.w, 1e-3), u_a3dMotionPointMaxScreen * u_a3dMotionViewport.y)
+    : u_a3dMotionPointSize;
+  gl_PointSize = clamp(pointPixels, 1.0, 256.0);
 }`,
     fragment: `#version 300 es
 // ${MARKER}
@@ -349,12 +369,43 @@ export function deformObjectMotionGeometry(item: RenderItem, inputs: Pick<Veloci
   }
 }
 
+const POINT_CORNERS = [0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1] as const;
+
+/**
+ * WebGPU point coverage for the motion pass: six triangle vertices per point (honouring the index buffer and draw
+ * range), each with the point's position and its quad corner in the `a_previousPosition` slot. The point variant of
+ * the motion program offsets each corner by the point size in pixels. Deformed points keep their current position.
+ */
+export function objectMotionPointQuads(source: Geometry): Geometry {
+  const positions = source.getAttributeBuffer("position");
+  const available = source.indexBuffer?.count ?? positions.vertexCount;
+  const start = Math.max(0, Math.min(available, source.drawRange?.start ?? 0));
+  const count = Math.max(0, Math.min(available - start, source.drawRange?.count ?? available));
+  const buffer = new VertexBuffer(MOTION_FORMAT, Math.max(1, count * 6));
+  const out = buffer.floats;
+  const index = source.indexBuffer?.data;
+  for (let i = 0; i < count; i += 1) {
+    const vertex = index ? index[start + i]! : start + i;
+    const p = positions.getDecodedAttribute(vertex, "position");
+    for (let corner = 0; corner < 6; corner += 1) {
+      const offset = (i * 6 + corner) * 6;
+      out[offset] = p[0] ?? 0; out[offset + 1] = p[1] ?? 0; out[offset + 2] = p[2] ?? 0;
+      out[offset + 3] = POINT_CORNERS[corner * 2]!; out[offset + 4] = POINT_CORNERS[corner * 2 + 1]!; out[offset + 5] = 0;
+    }
+  }
+  const geometry = new Geometry(buffer, null, "triangles");
+  if (count === 0) geometry.drawRange = { start: 0, count: 0 };
+  return geometry;
+}
+
 interface MotionDraw {
   readonly item: RenderItem;
   readonly transparent: boolean;
   readonly reactive: number;
   readonly coverage?: MotionCoverage;
   readonly parameters: Record<string, UniformValue>;
+  /** WebGPU point draw expanded to quads (`objectMotionPointQuads`). */
+  readonly point?: boolean;
 }
 
 /** Fold the per-draw clip and previous-view transforms in double precision. */
@@ -385,7 +436,7 @@ function motionMaterial(pass: number, parameters: Record<string, UniformValue>, 
       u_a3dMotionAlpha: 1, u_a3dMotionHash: 0, u_a3dMotionCutoff: 0, u_a3dMotionModel: f32(IDENTITY),
       u_a3dMotionDeformed: 0, u_a3dMotionReactive: 0, u_a3dMotionExactDepth: 0,
       u_a3dMotionRaster: f32(IDENTITY), u_a3dMotionCurrent: f32(IDENTITY), u_a3dMotionPrevious: f32(IDENTITY),
-      u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY),
+      u_a3dMotionPreviousView: f32(IDENTITY), u_a3dMotionGeometry: f32(IDENTITY), u_a3dMotionPointSize: 1, u_a3dMotionPointMaxScreen: 0,
       ...parameters,
       u_a3dMotionPass: pass,
       u_a3dMotionInverseCurrent: inverseCurrent,
@@ -468,7 +519,8 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const inputs = velocityMotionInputs(item);
       if (!inputs) { unsupported.add("motion-context"); continue; }
       if ((item as RenderItem & { readonly multiDraw?: unknown }).multiDraw !== undefined) { unsupported.add("batch-motion"); continue; }
-      const transparent = blended(item) || Boolean(item.writesReactive);
+      // Lines and points carry no surface correspondence: reactive coverage only.
+      const transparent = blended(item) || Boolean(item.writesReactive) || item.geometry.topology !== "triangles";
       let geometry = item.geometry;
       let deformed = false;
       let poseUnavailable = inputs.poseUnavailable;
@@ -482,19 +534,34 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const previousInstances = instances && inputs.previousInstanceTransforms?.length === instances.length
         ? inputs.previousInstanceTransforms : instances;
       const parameters = drawParameters(inputs, frame, previousView, item.geometryMatrix, deformed, reactiveValue);
-      const coverage = motionCoverage(item, parameters);
+      let point = false;
+      if (item.geometry.topology === "points") {
+        const size = item.material?.getParameter("u_pointSize");
+        const attenuation = item.material?.getParameter("u_pointSizeAttenuation");
+        const maxScreen = item.material?.getParameter("u_pointMaxScreen");
+        parameters.u_a3dMotionPointSize = typeof size === "number" && Number.isFinite(size) ? size : 1;
+        parameters.u_a3dMotionPointMaxScreen = attenuation === 1 ? (typeof maxScreen === "number" && maxScreen > 0 ? maxScreen : 0.12) : 0;
+        if (device.kind === "webgpu") {
+          const quads = objectMotionPointQuads(geometry);
+          transient.push(quads);
+          geometry = quads;
+          point = true;
+        }
+      }
+      // A point quad carries no source UVs; its whole footprint is reactive.
+      const coverage = point ? undefined : motionCoverage(item, parameters);
       const columns = previousInstances ? instanceColumns(previousInstances)! : [];
       const motionItem: RenderItem = {
         geometry,
         // Distinct from the forward draw it shadows (diagnostics key on labels).
         label: `object-motion:${item.label ?? "item"}`,
         temporalObjectKey: inputs.objectKey,
-        ...(item.drawRange ? { drawRange: item.drawRange } : {}),
+        ...(item.drawRange && !point ? { drawRange: item.drawRange } : {}),
         ...(item.modelMatrix ? { modelMatrix: item.modelMatrix } : {}),
         ...(instances ? { instanceTransforms: instances, instanceAttributes: coverage?.instance ? [...columns, coverage.instance] : columns } : {}),
         ...(item.instanceCount !== undefined ? { instanceCount: item.instanceCount } : {})
       };
-      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters, coverage });
+      draws.push({ item: motionItem, transparent, reactive: reactiveValue, parameters, coverage, point });
     }
     const execute = (items: readonly RenderItem[]): void => {
       if (items.length === 0) return;
@@ -505,11 +572,13 @@ export function renderObjectMotion(device: RenderDevice, library: ShaderLibrary,
       const deformed = draw.parameters.u_a3dMotionDeformed === 1;
       const instanced = Boolean(draw.item.instanceTransforms);
       const coverage = draw.coverage;
-      if ((device.kind === "webgpu" && (deformed || instanced)) || coverage) {
+      const point = draw.point === true;
+      if ((device.kind === "webgpu" && (deformed || instanced || point)) || coverage) {
         shaderKey += `-${Number(deformed)}-${Number(instanced)}`;
+        if (point) shaderKey += "-pt";
         if (coverage) shaderKey += `-alpha${Number(coverage.vertex)}${Number(!!coverage.instance)}` +
           coverage.maps.map(map => `-${map.channel}${map.uv}`).join("");
-        if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage));
+        if (!library.has(shaderKey)) library.register(objectMotionShader(shaderKey, deformed, instanced, coverage, point));
       }
       const material = motionMaterial(pass, draw.parameters, depthWrite, true, frame, width, height, inverseCurrent, shaderKey, coverage);
       materials.push(material);

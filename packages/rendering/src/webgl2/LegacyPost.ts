@@ -3404,6 +3404,8 @@ export function executePostGraphWebGL2(
     readonly deferHistory?: (completion: import("../renderer/RendererHost").PostHistoryCompletion) => void;
     readonly outputTarget?: RenderTarget;
     readonly depthRange?: { readonly near: number; readonly far: number };
+    /** Row 22: S6 lens depth with the frame's dominant transparent surfaces (`renderer/DofTransparentDepth.ts`). */
+    readonly dofLensDepth?: RenderTarget;
   }
 ): void {
   if (!host) {
@@ -3448,7 +3450,8 @@ export function executePostGraphWebGL2(
   if (v2) {
     const hdrResult = v2.runV2HdrStages(
       host, source, pipeline, request.cameraFrame, request.temporal, request.frameContext,
-      { deferExposureCommit: true, retainOutputLease: true, ...(deferBeforeTonemap ? { deferBeforeTonemap: true } : {}) }
+      { deferExposureCommit: true, retainOutputLease: true, ...(deferBeforeTonemap ? { deferBeforeTonemap: true } : {}),
+        ...(request.dofLensDepth ? { dofLensDepth: request.dofLensDepth } : {}) }
     );
     workSource = hdrResult.target;
     workSourceLease = hdrResult.outputLease;
