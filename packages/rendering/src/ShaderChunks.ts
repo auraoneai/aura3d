@@ -208,7 +208,9 @@ vec3 a3dPbrRectAreaLight(
 ) {
   // Every sample lies in the same plane, so the emitter faces the receiver
   // on the back as well only when the light explicitly enables both sides.
-  if (twoSided > 0.5 && dot(emitterNormal, worldPosition - center) < 0.0) emitterNormal = -emitterNormal;
+  // twoSided is the packed up.w: bit 0 two-sided, higher bits the area-light shape and texture flags, which this
+  // legacy library does not read (it shades every area light as its bounding rectangle).
+  if (mod(twoSided, 2.0) > 0.5 && dot(emitterNormal, worldPosition - center) < 0.0) emitterNormal = -emitterNormal;
   float quadratureOffset = 0.28867513459;
   vec3 rightOffset = normalize(emitterRight) * width * quadratureOffset;
   vec3 upOffset = normalize(emitterUp) * height * quadratureOffset;
