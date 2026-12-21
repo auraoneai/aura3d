@@ -137,9 +137,9 @@ export type AuraDepthOfFieldOptions = Omit<AuraEffectNode, "kind" | "effect"> & 
 export type AuraVolumetricFogOptions = Omit<AuraEffectNode, "kind" | "effect" | "noise"> & {
   readonly godRayDensity?: number;
   /**
-   * `atmosphere.volumetric.noise`: drifting 3D density noise for the froxel fog medium (High/Ultra tiers). It modulates
-   * the scene fog (`effects.fog` / `app.atmosphere.setFog`) when that spec has no `noise` of its own; Low/Medium keep
-   * analytic fog and report `VOLUMETRIC_NOISE_FROXEL_ONLY`.
+   * `atmosphere.volumetric.noise`: drifting 3D density noise for the fog medium on every tier (froxel medium on
+   * High/Ultra, the analytic fog integral on Low/Medium and forward surfaces). It modulates the scene fog
+   * (`effects.fog` / `app.atmosphere.setFog`) when that spec has no `noise` of its own.
    */
   readonly noise?: AuraVolumetricFogNoise | boolean;
 };

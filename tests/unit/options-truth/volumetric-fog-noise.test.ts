@@ -3,8 +3,8 @@
  * spec (effects.fog / effects.volumetricFog / setFog `noise`) → LiveAtmosphere render snapshot → prd07.fog blackboard
  * → prd07.volumetric contributor → VolumetricFogPass inject uniforms (u_noiseScale/Strength/Speed/Wind), on the WebGL2
  * mock device and the WebGPU device path; GLSL inject compiled with glslangValidator, WGSL validated with naga.
- * Regression: a fog without `noise` binds strength 0 (the old uniform medium). Analytic tiers report
- * VOLUMETRIC_NOISE_FROXEL_ONLY instead of dropping it silently.
+ * Regression: a fog without `noise` binds strength 0 (the old uniform medium). Analytic tiers render the noise in the
+ * analytic fog integral (see analytic-fog-noise.test.ts) and note VOLUMETRIC_NOISE_ANALYTIC.
  */
 import { describe, expect, it } from "vitest";
 import { resolveVolumetricNoise, volumetricValueNoise } from "../../../packages/rendering/src/VolumetricFog";
@@ -109,7 +109,7 @@ describe("volumetric fog noise: authoring → renderer", () => {
     expect((validatePostEffectNode(effects.volumetricFog({ noise: true }).toJSON() as never) ?? []).filter((d) => d.code === "POST_FIELD_UNSUPPORTED")).toEqual([]);
   });
 
-  it("the prd07.volumetric contributor feeds the noise to the inject on froxel tiers and reports it on analytic tiers", () => {
+  it("the prd07.volumetric contributor feeds the noise to the inject on froxel tiers and notes the analytic method on analytic tiers", () => {
     registerPrd07Contributors();
     const flags = resolveQrFlags({ options: ["vfx", "vfx.sky", "vfx.fog", "vfx.volumetric", "core"] });
     const volume = frameContributors(flags).find((c) => c.id === "prd07.volumetric")!;
@@ -131,7 +131,7 @@ describe("volumetric fog noise: authoring → renderer", () => {
       const passes = volume.passes!("after-opaque", ctx);
       if (tier === "analytic") {
         expect(passes).toEqual([]);
-        expect(blackboard.get("prd07.volumetric.diagnostics")).toMatchObject({ mode: "analytic", notes: ["VOLUMETRIC_NOISE_FROXEL_ONLY"] });
+        expect(blackboard.get("prd07.volumetric.diagnostics")).toMatchObject({ mode: "analytic", notes: ["VOLUMETRIC_NOISE_ANALYTIC"] });
       } else {
         passes[0]!.execute(ctx);
         const inject = device.drawCommands.find((d) => d.uniforms?.has("u_noiseStrength"))!;

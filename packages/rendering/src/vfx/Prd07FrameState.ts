@@ -72,6 +72,8 @@ export interface Prd07FrameWriter {
   setSunDirection(x: number, y: number, z: number): void;
   setSunColor(r: number, g: number, b: number): void;
   setCameraPosition(x: number, y: number, z: number): void;
+  /** Analytic fog density noise (`packAnalyticFogNoise`): scale, strength, two zero pads, drift offset xyz. */
+  setFogNoise(scale: number, strength: number, pad0: number, pad1: number, ox: number, oy: number, oz: number): void;
   addFogVolume(shape: "box" | "ellipsoid", cx: number, cy: number, cz: number,
     hx: number, hy: number, hz: number, density: number): void;
   /** The texture must currently be null; non-null borrowed textures fail closed. */
@@ -99,6 +101,8 @@ interface FogDraft {
   sunDirection?: Vec3;
   sunColor?: Vec3;
   cameraPosition?: Vec3;
+  noise?: Vec4;
+  noiseOffset?: Vec3;
   readonly volumes: Prd07FogVolume[];
 }
 
@@ -391,6 +395,13 @@ export function createPrd07FrameWriter(frame: Prd07FrameToken): Prd07FrameWriter
     setSunDirection(x: number, y: number, z: number) { liveFog().sunDirection = vector3(x, y, z); },
     setSunColor(r: number, g: number, b: number) { liveFog().sunColor = vector3(r, g, b); },
     setCameraPosition(x: number, y: number, z: number) { liveFog().cameraPosition = vector3(x, y, z); },
+    setFogNoise(scale: number, strength: number, pad0: number, pad1: number, ox: number, oy: number, oz: number) {
+      requireNumbers(scale, strength, pad0, pad1, ox, oy, oz);
+      if (scale < 0 || strength < 0 || strength > 1) throw new RangeError("PRD07_FRAME_FOG_NOISE_INVALID");
+      const draft = liveFog();
+      draft.noise = vector4(scale, strength, pad0, pad1);
+      draft.noiseOffset = vector3(ox, oy, oz);
+    },
     addFogVolume(shape: "box" | "ellipsoid", cx: number, cy: number, cz: number,
       hx: number, hy: number, hz: number, density: number) {
       const draft = liveFog();
@@ -430,7 +441,8 @@ export function createPrd07FrameWriter(frame: Prd07FrameToken): Prd07FrameWriter
             fogB: Object.freeze([...fog.b]) as Vec4,
             fogColor: Object.freeze([...fog.color]) as Vec3,
             fogAbsorption: Object.freeze([...fog.absorption]) as Vec3,
-            fogMode: fog.mode, fogNear: fog.near, fogFar: fog.far
+            fogMode: fog.mode, fogNear: fog.near, fogFar: fog.far,
+            ...(fog.noise && fog.noiseOffset ? { fogNoise: Object.freeze([...fog.noise]) as Vec4, fogNoiseOffset: Object.freeze([...fog.noiseOffset]) as Vec3 } : {})
           }),
           volumes,
           sunDirection: Object.freeze([...fog.sunDirection]) as Vec3,

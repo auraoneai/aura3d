@@ -306,7 +306,7 @@ function cameraValues(camera: FrameCamera | null): { position: Vec3; forward: Ve
     forward: camera ? [-camera.viewMatrix[2]!, -camera.viewMatrix[6]!, -camera.viewMatrix[10]!] : [0, 0, -1] };
 }
 
-function writeSnapshot(draft: Prd07FrameDraft, snapshot: Prd07RendererSnapshot, camera: FrameCamera | null, flags: QrFlags): void {
+function writeSnapshot(draft: Prd07FrameDraft, snapshot: Prd07RendererSnapshot, camera: FrameCamera | null, flags: QrFlags, timeSeconds: number): void {
   const wet = snapshot.wetness;
   draft.setWetness(wet.wetness, wet.puddleThreshold, wet.rainRipples, wet.snowCover, wet.puddleNoise);
   if (!snapshot.fog) return;
@@ -316,7 +316,7 @@ function writeSnapshot(draft: Prd07FrameDraft, snapshot: Prd07RendererSnapshot, 
     ? skyHorizonRadiance(snapshot.skyForFog, Math.atan2(forward[0], forward[2])) ?? PRD07_FOG_DEFAULTS.fallbackColor
     : parseFogColor(resolved.color, PRD07_FOG_DEFAULTS.fallbackColor);
   const generated = flags.values.A3D_QR_CORE_GENERATOR !== undefined ? flags.on("A3D_QR_CORE_GENERATOR") : flags.on("A3D_QR_CORE");
-  const packed = packV2(resolved, { fogColor: color, cameraY: position[1], parity: !generated });
+  const packed = packV2(resolved, { fogColor: color, cameraY: position[1], parity: !generated, timeSeconds });
   let sunDirection: Vec3 = [0, 1, 0], sunColor: Vec3 = [1, 1, 1];
   if (snapshot.skyForFog) {
     try {
@@ -334,19 +334,20 @@ function writeSnapshot(draft: Prd07FrameDraft, snapshot: Prd07RendererSnapshot, 
   draft.setSunDirection(...sunDirection);
   draft.setSunColor(...sunColor);
   draft.setCameraPosition(...position);
+  if (packed.fogNoise && packed.fogNoiseOffset) draft.setFogNoise(...packed.fogNoise, ...packed.fogNoiseOffset);
   for (const volume of snapshot.fogVolumes.slice(0, A3D_MAX_FOG_VOLUMES)) {
     draft.addFogVolume(volume.shape, ...volume.center, ...volume.halfSize, volume.density);
   }
 }
 
 /** Prepare the packet before either sync or async generated-program warmup. */
-export function preparePrd07RendererView(view: Prd07RendererView | undefined, camera: FrameCamera | null, flags: QrFlags): void {
+export function preparePrd07RendererView(view: Prd07RendererView | undefined, camera: FrameCamera | null, flags: QrFlags, timeSeconds = 0): void {
   if (!view) return;
   assertPrd07RendererOperation(view.operation);
   if (view.closed || view.binding) throw new Error("PRD07_RENDERER_VIEW_INVALID");
   const { mount, snapshot } = view.operation;
   view.binding = createPrd07ManagedFrameBinding(mount.scope, view.frame, mount.renderer, mount.device,
-    mount.generation, view.view, view.index, mount.authority.owner, (draft) => writeSnapshot(draft, snapshot, camera, flags));
+    mount.generation, view.view, view.index, mount.authority.owner, (draft) => writeSnapshot(draft, snapshot, camera, flags, timeSeconds));
 }
 
 /** Register every fresh FrameGraph context; registration is never source-driven. */

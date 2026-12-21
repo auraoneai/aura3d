@@ -375,7 +375,8 @@ const fogContributor: FrameContributor = {
       ? [-cam.viewMatrix[2], -cam.viewMatrix[6], -cam.viewMatrix[10]]
       : [0, 0, -1];
     if (cam) atmosphere.noteCamera?.(cam.position, forward);
-    const spec = atmosphere.resolveFog?.(atmosphere.clockNow?.() ?? ctx.timeSeconds) ?? null;
+    const fogClock = atmosphere.clockNow?.() ?? ctx.timeSeconds;
+    const spec = atmosphere.resolveFog?.(fogClock) ?? null;
     const resolved = resolvePrd07FogSpec(spec as Parameters<typeof resolvePrd07FogSpec>[0]);
     const sky = atmosphere.sky ?? null;
     const azimuth = Math.atan2(forward[0], forward[2]);
@@ -395,7 +396,9 @@ const fogContributor: FrameContributor = {
     const resolvedPacked = packV2(resolved, {
       fogColor,
       cameraY: cam?.position[1] ?? 0,
-      parity
+      parity,
+      // `noise` drifts the analytic fog with the same clock the froxel inject uses.
+      timeSeconds: ctx.timeSeconds
     });
     // No live fog node → fog off for the sky pass and the froxel density too,
     // matching forward geometry (IC-0, setPrd07ForwardFog(null) below). The
@@ -834,9 +837,10 @@ const volumetricContributor: FrameContributor = {
       });
     };
     if (!grid || !depth.available || !ctx.camera || ctx.blackboard.get("prd07.volumetric.maskUnsupported")) {
-      // atmosphere.volumetric.noise lives in the froxel medium; on an analytic frame it is reported, never dropped silently.
+      // atmosphere.volumetric.noise also modulates the analytic fog (fog chunk `a3dFogNoiseFactor`), so an analytic
+      // frame renders it; the note says which method drew it.
       const noiseAuthored = resolveVolumetricNoise((ctx.blackboard.get("prd07.fog") as { noise?: unknown } | undefined)?.noise) !== null;
-      analytic(!grid ? (noiseAuthored ? "VOLUMETRIC_NOISE_FROXEL_ONLY" : undefined) : !depth.available ? "VOLUMETRIC_DEPTH_PENDING"
+      analytic(!grid ? (noiseAuthored ? "VOLUMETRIC_NOISE_ANALYTIC" : undefined) : !depth.available ? "VOLUMETRIC_DEPTH_PENDING"
         : !ctx.camera ? "VOLUMETRIC_CAMERA_PENDING" : "VOLUMETRIC_MASK_UNSUPPORTED");
       return [];
     }

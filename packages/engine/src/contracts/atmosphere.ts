@@ -103,8 +103,10 @@ export interface AuraHeightFogSpec {
 /**
  * `atmosphere.volumetric.noise`: 3D density noise of the froxel fog medium. The density at a point is multiplied by
  * `1 + (n · 2 − 1) · strength` with `n` a value noise at `(p − wind · speed · t) · scale`, so the fog breaks into
- * drifting patches. It renders on froxel tiers (High: froxel-medium, Ultra: froxel-high); Low/Medium keep the analytic
- * fog and report `VOLUMETRIC_NOISE_FROXEL_ONLY` in `app.diagnostics().atmosphere.volumetric.notes`.
+ * drifting patches. It renders on every tier: froxel tiers (High: froxel-medium, Ultra: froxel-high) modulate the medium
+ * per froxel, and the analytic fog that Low/Medium (and every forward surface) draw scales its optical depth by the same
+ * noise averaged at four points along each view ray, so the patches appear on WebGL2 and WebGPU alike. An analytic frame
+ * notes `VOLUMETRIC_NOISE_ANALYTIC` in `app.diagnostics().atmosphere.volumetric.notes`.
  * `true` uses the defaults.
  */
 export interface AuraVolumetricFogNoise {
