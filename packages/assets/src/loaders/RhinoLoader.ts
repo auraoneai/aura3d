@@ -1,9 +1,11 @@
 /**
- * Opt-in Rhino 3DM decoder bridge.
+ * Rhino 3DM import.
  *
- * 3DM is an openNURBS binary archive, not a mesh-only interchange format. No
- * openNURBS codec is bundled here. The optional rhino3dm adapter or a supplied
- * decoder converts the archive into the contract below.
+ * 3DM is an openNURBS binary archive, not a mesh-only interchange format. The
+ * built-in decoder (`createNative3dmDecoder`, the default) reads meshes, Brep
+ * render meshes, blocks, materials, layers and units from archive versions 4
+ * and 5 to 8 without WebAssembly. The optional rhino3dm adapter or another
+ * supplied decoder can replace it; every decoder returns the contract below.
  * This adapter validates that output and lowers supported meshes and object
  * attributes to the existing glTF runtime. It never treats a 3DM signature as
  * evidence that the contents have been decoded.
@@ -23,7 +25,8 @@ import { LoadContext } from "../LoadContext.js";
 import { fetchBytes } from "../LoaderFetch.js";
 
 import { createRhino3dmDecoder } from "./Rhino3dmCodec.js";
-export { createRhino3dmDecoder };
+import { createNative3dmDecoder } from "./Rhino3dmNative.js";
+export { createRhino3dmDecoder, createNative3dmDecoder };
 
 const HEADER = "3D Geometry File Format ";
 const HEADER_BYTES = 32;
@@ -129,7 +132,7 @@ export interface RhinoAsset extends GLTFAsset {
 export type RhinoTextureMap = ReadonlyMap<string, { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg" }>;
 
 export interface RhinoLoaderOptions {
-  /** Defaults to the lazy optional rhino3dm package. */
+  /** Defaults to the built-in openNURBS reader (`createNative3dmDecoder`); pass `createRhino3dmDecoder()` to use rhino3dm. */
   readonly decoder?: RhinoDecoder;
   /** Exact archive names mapped to previously admitted image bytes. */
   readonly textures?: RhinoTextureMap;
@@ -201,7 +204,7 @@ export class RhinoLoader implements AssetLoader<RhinoAsset> {
 
   private readonly decoder: RhinoDecoder;
   constructor(private readonly options: RhinoLoaderOptions = {}) {
-    this.decoder = options.decoder ?? createRhino3dmDecoder();
+    this.decoder = options.decoder ?? createNative3dmDecoder();
     if (typeof this.decoder.decode !== "function") {
       throw new RhinoImportError("RHINO_DECODER_REQUIRED", "An explicit 3DM archive decoder is required.");
     }

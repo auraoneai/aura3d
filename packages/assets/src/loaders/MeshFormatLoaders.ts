@@ -47,8 +47,54 @@ export interface NativeMeshData {
   readonly colors?: Float32Array;
   readonly indices: Uint32Array;
   readonly topology: "triangles" | "points";
-  readonly groups?: readonly { readonly name: string; readonly start: number; readonly count: number }[];
+  /** Consecutive index ranges, each emitted as its own glTF mesh; `material` indexes {@link NativeMeshData.materials}. */
+  readonly groups?: readonly { readonly name: string; readonly start: number; readonly count: number; readonly material?: number }[];
+  /**
+   * Optional glTF materials for the groups. When omitted every group shares one vertex-coloured
+   * dielectric (metallic 0, roughness 0.7) that blends when any vertex alpha is below 1.
+   */
+  readonly materials?: readonly NativeMeshMaterial[];
+  /**
+   * Optional scene nodes. Each node owns the glTF meshes of its `groups` (indices into `groups`) as child
+   * nodes and carries its own TRS. Without nodes every group is a root node with an identity transform.
+   */
+  readonly nodes?: readonly NativeMeshNode[];
+  /** Optional node TRS animation; `node` indexes {@link NativeMeshData.nodes}. */
+  readonly animation?: NativeMeshAnimation;
   readonly diagnostics: readonly string[];
+}
+/** A scene node of {@link NativeMeshData.nodes}. */
+export interface NativeMeshNode {
+  readonly name: string;
+  readonly groups: readonly number[];
+  readonly translation?: readonly [number, number, number];
+  /** Unit quaternion x, y, z, w. */
+  readonly rotation?: readonly [number, number, number, number];
+  readonly scale?: readonly [number, number, number];
+}
+/** One glTF animation over {@link NativeMeshData.nodes}. Values hold one key per time (3 or 4 floats). */
+export interface NativeMeshAnimation {
+  readonly name: string;
+  /** Strictly increasing key times in seconds. */
+  readonly times: readonly number[];
+  readonly interpolation: "STEP" | "LINEAR";
+  readonly channels: readonly { readonly node: number; readonly path: "translation" | "rotation" | "scale"; readonly values: readonly number[] }[];
+}
+/** A glTF metallic-roughness material for {@link NativeMeshData.materials}; colours multiply the vertex colours. */
+export interface NativeMeshMaterial {
+  readonly name: string;
+  readonly metallic: number;
+  readonly roughness: number;
+  /** Linear RGB emitted radiance before `emissiveStrength`. */
+  readonly emissive?: readonly [number, number, number];
+  /** KHR_materials_emissive_strength multiplier, used when greater than 1. */
+  readonly emissiveStrength?: number;
+  /** Blend when true; otherwise opaque. */
+  readonly blend?: boolean;
+  /** KHR_materials_ior value. */
+  readonly ior?: number;
+  /** KHR_materials_transmission factor. */
+  readonly transmission?: number;
 }
 /**
  * A parsed PLY file. The render arrays come from the `vertex` element (`x y z`, optional `nx ny nz`, `u v` or
@@ -584,6 +630,27 @@ export async function readMeshAssetBytes(request: AssetLoadRequest, context: Loa
 }
 
 /** Translate native mesh data into the existing Aura3D glTF asset/render path. */
+const unit = (value: number): number => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+function nativeMaterialToGltf(material: NativeMeshMaterial): Record<string, unknown> {
+  const extensions: Record<string, unknown> = {};
+  if (material.emissive && (material.emissiveStrength ?? 1) > 1) extensions.KHR_materials_emissive_strength = { emissiveStrength: material.emissiveStrength };
+  if (material.ior !== undefined && Number.isFinite(material.ior) && material.ior >= 1) extensions.KHR_materials_ior = { ior: material.ior };
+  if (material.transmission !== undefined && material.transmission > 0) extensions.KHR_materials_transmission = { transmissionFactor: unit(material.transmission) };
+  return {
+    name: material.name,
+    doubleSided: true,
+    alphaMode: material.blend ? "BLEND" : "OPAQUE",
+    pbrMetallicRoughness: { metallicFactor: unit(material.metallic), roughnessFactor: unit(material.roughness) },
+    ...(material.emissive ? { emissiveFactor: material.emissive.map(unit) } : {}),
+    ...(Object.keys(extensions).length ? { extensions } : {})
+  };
+}
+function extensionsUsed(materials: readonly NativeMeshMaterial[] | undefined): string[] {
+  const used = new Set<string>();
+  for (const material of materials ?? []) for (const name of Object.keys((nativeMaterialToGltf(material).extensions ?? {}) as object)) used.add(name);
+  return [...used].sort();
+}
+
 export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, url: string, loader: GLTFLoader, context: LoadContext, signal?: AbortSignal): Promise<GLTFAsset> {
   const count = mesh.positions.length / 3;
   if (!Number.isInteger(count) || count < 1 || mesh.normals && mesh.normals.length !== count * 3 || mesh.texcoords && mesh.texcoords.length !== count * 2 || mesh.colors && mesh.colors.length !== count * 4) throw new Error("MESH_GEOMETRY: attribute sizes disagree");
@@ -678,19 +745,50 @@ export async function loadNativeMeshAsset(mesh: NativeMeshData, name: string, ur
     if (normals) attributes.NORMAL = append(normals, "VEC3");
     if (texcoords) attributes.TEXCOORD_0 = append(texcoords, "VEC2");
     if (colors) attributes.COLOR_0 = append(colors, "VEC4");
-    const primitive = { attributes, indices: append(indices, "SCALAR"), material: 0, mode: mesh.topology === "points" ? 0 : 4 };
+    const materialIndex = mesh.materials && group.material !== undefined ? group.material : 0;
+    if (mesh.materials && (!Number.isSafeInteger(materialIndex) || materialIndex < 0 || materialIndex >= mesh.materials.length)) throw new Error("MESH_GEOMETRY: group material index is out of range");
+    const primitive = { attributes, indices: append(indices, "SCALAR"), material: materialIndex, mode: mesh.topology === "points" ? 0 : 4 };
     return { name: groupName, primitives: [primitive] };
   });
   if (!meshes.length) throw new Error("MESH_GEOMETRY: no primitives");
   if (referenced && referenced.some((value) => value === 0)) adapterDiagnostics.push("Native mesh unreferenced vertices are not mapped to grouped render meshes");
+  let nodes: Record<string, unknown>[] = meshes.map((mesh, index) => ({ name: mesh.name, mesh: index }));
+  let roots = nodes.map((_, index) => index);
+  const animations: Record<string, unknown>[] = [];
+  if (mesh.nodes) {
+    // Group index -> glTF mesh index (empty groups produce no mesh).
+    const meshOfGroup = new Map<number, number>();
+    groups.forEach((group, index) => { if (group.count > 0) meshOfGroup.set(index, meshOfGroup.size); });
+    const parents: Record<string, unknown>[] = [], children: Record<string, unknown>[] = [];
+    for (const node of mesh.nodes) {
+      const own = node.groups.map((group) => meshOfGroup.get(group)).filter((value): value is number => value !== undefined);
+      parents.push({ name: node.name, children: own.map((_, i) => mesh.nodes!.length + children.length + i),
+        ...(node.translation ? { translation: [...node.translation] } : {}), ...(node.rotation ? { rotation: [...node.rotation] } : {}), ...(node.scale ? { scale: [...node.scale] } : {}) });
+      for (const meshIndex of own) children.push({ name: meshes[meshIndex]!.name, mesh: meshIndex });
+    }
+    nodes = [...parents, ...children];
+    roots = parents.map((_, index) => index);
+    if (mesh.animation) {
+      const { times, channels } = mesh.animation;
+      if (!times.length || times.some((t, i) => !Number.isFinite(t) || (i > 0 && t <= times[i - 1]!))) throw new Error("MESH_ANIMATION: key times must be finite and strictly increasing");
+      const input = append(Float32Array.from(times), "SCALAR", [times[0]!], [times[times.length - 1]!]);
+      const samplers: Record<string, unknown>[] = [], targets: Record<string, unknown>[] = [];
+      for (const channel of channels) {
+        const width = channel.path === "rotation" ? 4 : 3;
+        if (channel.node < 0 || channel.node >= mesh.nodes.length || channel.values.length !== times.length * width || !channel.values.every(Number.isFinite)) throw new Error("MESH_ANIMATION: invalid channel");
+        samplers.push({ input, output: append(Float32Array.from(channel.values), width === 4 ? "VEC4" : "VEC3"), interpolation: mesh.animation.interpolation });
+        targets.push({ sampler: samplers.length - 1, target: { node: channel.node, path: channel.path } });
+      }
+      animations.push({ name: mesh.animation.name, samplers, channels: targets });
+    }
+  }
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x4000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x4000));
   const dataUrl = `data:application/octet-stream;base64,${btoa(binary)}`;
-  const nodes = meshes.map((mesh, index) => ({ name: mesh.name, mesh: index }));
-  const document = { asset: { version: "2.0", generator: "Aura3D native mesh import" }, buffers: [{ uri: dataUrl, byteLength: bytes.length }], bufferViews: views, accessors, materials: [{ name: `${name}-material`, doubleSided: true, alphaMode: mesh.colors?.some((value, index) => index % 4 === 3 && value < 1) ? "BLEND" : "OPAQUE", pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.7 } }], meshes, nodes, scenes: [{ nodes: nodes.map((_, index) => index) }], scene: 0 };
+  const document = { asset: { version: "2.0", generator: "Aura3D native mesh import" }, buffers: [{ uri: dataUrl, byteLength: bytes.length }], bufferViews: views, accessors, materials: mesh.materials ? mesh.materials.map(nativeMaterialToGltf) : [{ name: `${name}-material`, doubleSided: true, alphaMode: mesh.colors?.some((value, index) => index % 4 === 3 && value < 1) ? "BLEND" : "OPAQUE", pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.7 } }], ...(extensionsUsed(mesh.materials).length ? { extensionsUsed: extensionsUsed(mesh.materials) } : {}), meshes, nodes, ...(animations.length ? { animations } : {}), scenes: [{ nodes: roots }], scene: 0 };
   // The synthetic glTF document is internally generated from already verified
   // bytes, so the original file's digest and origin policy do not apply to it.
   const internalSignal = context.signalFor(signal);

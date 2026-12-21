@@ -111,19 +111,31 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
     reserve(n * 8);
     return n;
   };
-  // A two-bit selector per signed delta chooses the common delta or 1/2/4 bytes.
-  function integers(r: Reader, n: number): Int32Array {
-    const selectors = Math.ceil(n / 4), capacity = 4 + selectors + 4 * n;
-    reserve(capacity + 4 * n);
+  // A two-bit selector per signed delta chooses the common delta or a small, medium or full
+  // width delta: 8/16/32-bit for 32-bit integers and 16/32/64-bit for 64-bit integers.
+  function integers(r: Reader, n: number, wide = false): number[] {
+    const full = wide ? 8 : 4;
+    const selectors = Math.ceil(n / 4), capacity = full + selectors + full * n;
+    reserve(capacity + full * n);
     const data = decompress(r, capacity, false);
-    const common = data.u32(), codes = data.take(selectors);
-    const result = new Int32Array(n);
-    let value = 0;
+    // 64-bit deltas can exceed the safe range even when every value is safe, so they are
+    // accumulated as wrapping BigInt arithmetic like the C++ reader's int64_t.
+    const read = (bytes: number): bigint => {
+      if (bytes === 1) return BigInt(data.u8() << 24 >> 24);
+      if (bytes === 2) return BigInt((data.u8() + 256 * data.u8()) << 16 >> 16);
+      if (bytes === 4) return BigInt(data.view.getInt32((data.offset += 4) - 4, true));
+      return data.view.getBigInt64((data.offset += 8) - 8, true);
+    };
+    const common = read(full), codes = data.take(selectors);
+    const result = new Array<number>(n);
+    let value = 0n;
     for (let i = 0; i < n; i++) {
       const code = (codes[i >> 2]! >> ((i % 4) * 2)) & 3;
-      const delta = code === 0 ? common : code === 1 ? data.u8() << 24 >> 24 :
-        code === 2 ? (data.u8() + 256 * data.u8()) << 16 >> 16 : data.u32();
-      result[i] = value = (value + delta) | 0;
+      const delta = code === 0 ? common : read(wide ? [0, 2, 4, 8][code]! : [0, 1, 2, 4][code]!);
+      value = wide ? BigInt.asIntN(64, value + delta) : BigInt.asIntN(32, value + delta);
+      const number = Number(value);
+      if (!Number.isSafeInteger(number)) invalid("unsafe integer");
+      result[i] = number;
     }
     data.end();
     return result;
@@ -189,7 +201,10 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
       if (dest < 0 || dest >= paths.length || paths[dest] !== undefined || jump < -2) invalid("invalid path index or jump");
       const name = index === 0 ? "" : at(tokens, Math.abs(element));
       reserve(2 * (parent.length + name.length + 1));
-      const path = index === 0 ? "/" : parent + (element < 0 ? "." : parent === "/" ? "" : "/") + name;
+      // Variant selections (`{set=variant}`) attach to their prim without a separator, and the
+      // children of a selection follow the closing brace directly (`/Root{v=a}Child`).
+      const separator = element < 0 ? "." : parent === "/" || name.startsWith("{") || parent.endsWith("}") ? "" : "/";
+      const path = index === 0 ? "/" : parent + separator + name;
       paths[dest] = path;
       const next = jump > 0 || jump === -1 ? visit(index + 1, path, depth + 1) : index + 1;
       if (jump < 0) return next;
@@ -207,6 +222,51 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
   const specs = section("SPECS"), n = count(specs);
   const specPaths = integers(specs, n), specSets = integers(specs, n), types = integers(specs, n);
   specs.end();
+
+  // VtDictionary (crateFile.cpp `ReadMap`): each value is a VtValue reached through a forward
+  // offset relative to its own position; reading resumes after the pointed-to ValueRep.
+  // Nesting is bounded to defeat values that claim to contain themselves.
+  let dictionaryDepth = 0;
+  function dictionary(r: Reader): Value {
+    if (++dictionaryDepth > 32) invalid("crate dictionary nesting too deep");
+    try {
+      const result: { [key: string]: Value } = Object.create(null) as { [key: string]: Value };
+      for (let i = count(r); i > 0; i--) {
+        const key = at(text, r.u32());
+        const start = r.offset, offset = r.u64();
+        if (offset < 8 || start + offset + 8 > r.bytes.length) invalid("invalid dictionary value offset");
+        r.offset = start + offset;
+        result[key] = decode(new Reader(r.take(8)), true);
+      }
+      return result;
+    } finally { dictionaryDepth--; }
+  }
+  function layerOffset(r: Reader): void { r.float(true); r.float(true); }
+  function listItem(kind: number, r: Reader): Value {
+    switch (kind) {
+      case 32: case 41: return at(tokens, r.u32());
+      case 33: return at(text, r.u32());
+      case 34: case 40: return at(paths, r.u32());
+      case 36: return r.u32() | 0;
+      case 38: return r.u32();
+      case 37: case 39: {
+        const value = Number(kind === 37 ? r.view.getBigInt64(r.offset, true) : r.view.getBigUint64(r.offset, true));
+        r.offset += 8;
+        if (!Number.isSafeInteger(value)) invalid("unsafe integer");
+        return value;
+      }
+      case 35: case 47: case 55: {
+        // SdfReference: asset path, prim path, layer offset, custom data. SdfPayload omits the
+        // custom data, and crate versions before 0.8 omit the payload layer offset.
+        const asset = at(text, r.u32()), target = at(paths, r.u32());
+        if (kind === 35 || minor >= 8) layerOffset(r);
+        if (kind === 35) dictionary(r);
+        const prim = target === "/" || target === "" ? "" : target;
+        return asset ? prim ? `${asset}<${prim}>` : asset : prim;
+      }
+      default: return invalid("unsupported list op type " + kind);
+    }
+  }
 
   function decode(rep: Reader, nested = false): Value {
     const low = rep.u32(), high = rep.u32(), payload = low + (high & 65535) * 4294967296;
@@ -231,10 +291,42 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
       }
       return samples;
     }
-    if (kind === 34) {
-      const flags = r.u8();
-      if (![3, 4, 32, 64].includes(flags) || count(r) !== 1) invalid("expected one connection or relationship target");
-      return at(paths, r.u32());
+    // Composition and metadata values (crateFile.cpp `_Reader::Read`). List ops are flattened
+    // to their explicit, prepended, added and appended items in that order; deleted and
+    // reordered items cannot be applied without the weaker opinions and are dropped here.
+    if (kind >= 32 && kind <= 39 || kind === 55) {
+      if (array || inline) invalid("invalid list op record");
+      const header = r.u8();
+      if (header & 0x80) invalid("invalid list op header");
+      const items: Value[] = [];
+      for (const bit of [2, 32, 4, 64, 8, 16]) {
+        if (!(header & bit)) continue;
+        const length = count(r);
+        const part = Array.from({ length }, () => listItem(kind, r));
+        if (bit !== 8 && bit !== 16) items.push(...part);
+        else if (length) partialListOps++;
+      }
+      // A relationship or connection with one target keeps the scalar form of USDA values.
+      return kind === 34 && items.length === 1 ? items[0]! : items;
+    }
+    if (kind === 45) { // VariantSelectionMap: string -> string.
+      if (array || inline) invalid("invalid variant selection record");
+      const result: { [key: string]: Value } = Object.create(null) as { [key: string]: Value };
+      for (let i = count(r); i > 0; i--) { const key = at(text, r.u32()); result[key] = at(text, r.u32()); }
+      return result;
+    }
+    if (kind === 47) return listItem(47, r);
+    if (kind === 40 || kind === 50) {
+      if (array) invalid("invalid vector record");
+      return Array.from({ length: count(r) }, () => kind === 40 ? at(paths, r.u32()) : at(text, r.u32()));
+    }
+    if (kind === 49) {
+      if (array) invalid("invalid layer offset record");
+      return Array.from({ length: count(r) }, () => [r.float(true), r.float(true)]);
+    }
+    if (kind === 31) {
+      if (array) invalid("invalid dictionary record");
+      return dictionary(r);
     }
     if (array && minor < 5) r.u32(); // Legacy shape size.
     const size = kind === 48 || kind === 41 ? r.u64() : !array ? 1 : minor >= 7 ? r.u64() : r.u32();
@@ -243,6 +335,11 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
     reserve(size * (width * 8 + (width > 1 ? 24 : 0)));
     if (compressed && size >= 16) {
       if (kind === 3 || kind === 4) return Array.from(integers(r, size), x => kind === 3 ? x : x >>> 0);
+      if (kind === 5 || kind === 6) {
+        const values = integers(r, size, true);
+        if (kind === 6 && values.some((x) => x < 0)) invalid("unsafe integer");
+        return values;
+      }
       if (kind < 7 || kind > 9) invalid("unsupported compressed array");
       const code = r.u8();
       if (code === 105) return Array.from(integers(r, size));
@@ -295,9 +392,25 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
   const metadata = new Map<string, Value>(), diagnostics: USDDiagnostic[] = [], prims: Prim[] = [];
   const orders = new Map<string, Map<Value, number>>();
   const byPath = new Map<string, Prim>(), seen = new Set<string>();
+  /** Variant bodies keyed by their `/Prim{set=variant}` path. */
+  const variants = new Map<string, VariantBody & { owner: string; set: string; name: string }>();
   const properties: [string, Map<string, Value>][] = [];
   const suffixes = new Map([["default", ""], ["timeSamples", ".timeSamples"], ["interpolation", ".__interpolation"],
     ["targetPaths", ""], ["connectionPaths", ".connect"]]);
+  // Prim metadata fields consumed by the shared LIVRPS composition in USDLoader, renamed to
+  // the keys the USDA parser produces for the same opinions.
+  const primMetadata = new Map([["references", "references"], ["payload", "payload"], ["inheritPaths", "inherits"],
+    ["specializes", "specializes"], ["variantSelection", "variants"], ["variantSetNames", "variantSets"],
+    ["active", "active"], ["kind", "kind"]]);
+  const stageFields = ["upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond", "startTimeCode", "endTimeCode", "defaultPrim", "subLayers"];
+  // Split a path into its parent and final element. A variant selection `{set=v}` is its own
+  // element, and a prim inside a selection is parented by the selection (`/A{s=v}B`).
+  const split = (path: string): [string, string] => {
+    const slash = path.lastIndexOf("/"), brace = path.lastIndexOf("}");
+    if (path.endsWith("}")) { const open = path.lastIndexOf("{"); return [path.slice(0, open), path.slice(open)]; }
+    return brace > slash ? [path.slice(0, brace + 1), path.slice(brace + 1)] : [path.slice(0, slash), path.slice(slash + 1)];
+  };
+  let partialListOps = 0;
   for (let i = 0; i < n; i++) {
     const path = at(paths, specPaths[i]!), type = types[i]!;
     if (seen.has(path)) invalid("duplicate spec");
@@ -308,45 +421,70 @@ export function decodeCrate(bytes: Uint8Array, limits: Required<USDLoaderLimits>
       if (field === -1) break;
       reserve(16);
       const name = at(tokens, at(names, field));
-      if (["references", "payload", "inheritPaths", "specializes", "variantSelection", "subLayers"].includes(name)) {
-        diagnostics.push({ code: "USD_COMPOSITION_UNSUPPORTED", message: name + " composition is not resolved", path });
-      }
       if (name === "primChildren") {
         reps.offset = field * 8;
         const children = decode(reps);
         if (!Array.isArray(children)) invalid("invalid child order");
         orders.set(path, new Map(children.map((child, index) => [child, index])));
       }
-      if (type === 7 ? ["upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond", "startTimeCode", "endTimeCode", "defaultPrim"].includes(name) :
-          type === 6 ? name === "typeName" || name === "specifier" : suffixes.has(name)) {
+      const wanted = type === 7 ? stageFields.includes(name) || name === "customLayerData"
+        : type === 6 || type === 10 ? name === "typeName" || name === "specifier" || primMetadata.has(name)
+        : suffixes.has(name);
+      if (wanted) {
         reps.offset = field * 8;
         values.set(name, decode(reps));
       }
     }
-    if (type === 7 && path === "/") {
+    if (type === 7) {
+      if (path !== "/") invalid("invalid pseudo-root spec");
       for (const [name,value] of values) metadata.set(name,value);
     } else if (type === 6) {
       if (byPath.size >= limits.maxPrims) invalid("crate prim limit exceeded");
       const specCode = values.get("specifier");
       const specifier: "def" | "over" | "class" = specCode === 1 ? "over" : specCode === 2 ? "class" : "def";
-      byPath.set(path, { path, name: path.slice(path.lastIndexOf("/") + 1), type: String(values.get("typeName") ?? "Scope"), specifier, properties: new Map(), children: [] });
+      const primMeta = new Map<string, Value>();
+      for (const [field, key] of primMetadata) if (values.has(field)) primMeta.set(key, values.get(field)!);
+      byPath.set(path, { path, name: split(path)[1], type: String(values.get("typeName") ?? "Scope"), specifier, properties: new Map(), children: [], ...(primMeta.size ? { metadata: primMeta } : {}) });
+    } else if (type === 10) {
+      const [owner, element] = split(path);
+      const match = /^\{([^=]*)=(.*)\}$/.exec(element);
+      if (!match || !match[1]) invalid("invalid variant path");
+      const variantMeta = new Map<string, Value>();
+      for (const [field, key] of primMetadata) if (values.has(field)) variantMeta.set(key, values.get(field)!);
+      variants.set(path, { owner, set: match[1], name: match[2]!, properties: new Map(), children: [], ...(variantMeta.size ? { metadata: variantMeta } : {}) });
     } else if (type === 1 || type === 8) properties.push([path, values]);
+    else if (type === 11) { /* VariantSet specs only group their variants. */ }
     else invalid("unsupported spec type " + type);
   }
   if (!seen.has("/")) invalid("missing root spec");
+  if (partialListOps) diagnostics.push({ code: "USD_LISTOP_PARTIAL", message: `${partialListOps} deleted or reordered list-op item lists are not applied`, path: "/" });
+  // Variant contents use the owning prim's namespace, as USDA variant bodies do.
+  const rebase = (prim: Prim, parent: string): void => {
+    prim.path = `${parent}/${prim.name}`;
+    for (const child of prim.children) rebase(child, prim.path);
+  };
   for (const prim of byPath.values()) {
-    const parent = prim.path.slice(0, prim.path.lastIndexOf("/"));
+    const [parent] = split(prim.path);
     if (!parent) prims.push(prim);
-    else (byPath.get(parent) ?? invalid("missing parent")).children.push(prim);
+    else (byPath.get(parent) ?? variants.get(parent) ?? invalid("missing parent")).children.push(prim);
   }
   for (const [path, order] of orders) {
-    const children = path === "/" ? prims : byPath.get(path)?.children;
+    const children = path === "/" ? prims : (byPath.get(path) ?? variants.get(path))?.children;
     children?.sort((a, b) => (order.get(a.name) ?? Infinity) - (order.get(b.name) ?? Infinity));
   }
   for (const [path, values] of properties) {
-    const split = path.lastIndexOf(".");
-    const owner = byPath.get(path.slice(0, split)) ?? invalid("missing property owner");
-    for (const [name,value] of values) owner.properties.set(path.slice(split + 1) + suffixes.get(name)!, value);
+    const dot = path.lastIndexOf(".");
+    const owner = byPath.get(path.slice(0, dot)) ?? variants.get(path.slice(0, dot)) ?? invalid("missing property owner");
+    for (const [name,value] of values) owner.properties.set(path.slice(dot + 1) + suffixes.get(name)!, value);
+  }
+  for (const variant of variants.values()) {
+    // A variant nested in another variant's prim is attached to that prim like any other.
+    const owner = byPath.get(variant.owner) ?? invalid("variant has no owning prim");
+    for (const child of variant.children) rebase(child, owner.path);
+    owner.variantSets ??= new Map();
+    let set = owner.variantSets.get(variant.set);
+    if (!set) owner.variantSets.set(variant.set, set = new Map());
+    set.set(variant.name, { properties: variant.properties, children: variant.children, ...(variant.metadata ? { metadata: variant.metadata } : {}) });
   }
   return { stage: { metadata, prims }, diagnostics };
 }

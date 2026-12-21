@@ -21,7 +21,8 @@ interface ParsedOBJ {
   readonly positions: readonly Vec3[];
   readonly normals: readonly Vec3[];
   readonly texcoords: readonly Vec2[];
-  readonly colors: readonly Vec3[];
+  /** Linear RGBA per emitted vertex; alpha is 1 unless the file uses the `v x y z r g b a` layout. */
+  readonly colors: readonly (readonly [number, number, number, number])[];
   readonly indices: readonly number[];
   readonly min: Vec3;
   readonly max: Vec3;
@@ -110,7 +111,8 @@ interface WrappedOBJAsset extends GLTFAsset {
 }
 
 /**
- * Asset loader of type `"obj"` for Wavefront OBJ text. It reads `v` (with optional RGB vertex colours), `vn`,
+ * Asset loader of type `"obj"` for Wavefront OBJ text. It reads `v` (with optional RGB or RGBA vertex colours; alpha
+ * below 1 makes the materials blend), `vn`,
  * `vt`, `f` (polygons are fan-triangulated), `l`, `p`, `o`, `g`, `s`, `mtllib` and `usemtl`, including
  * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke`, `map_d`, `bump`, `map_Bump` and `norm`. Other
  * statements are skipped and listed in `loaderDiagnostics.unsupportedFeatures`. Malformed statements, files
@@ -278,7 +280,7 @@ function parseOBJ(source: string, name: string, limits: Required<OBJImportLimits
     throw new RangeError(`OBJ source exceeds the ${limits.maxSourceBytes} byte limit.`);
   }
   const sourcePositions: Vec3[] = [];
-  const sourceColors: Array<Vec3 | undefined> = [];
+  const sourceColors: Array<readonly [number, number, number, number] | undefined> = [];
   const sourceNormals: Vec3[] = [];
   const sourceTexcoords: Vec2[] = [];
   const elements: OBJElement[] = [];
@@ -302,11 +304,13 @@ function parseOBJ(source: string, name: string, limits: Required<OBJImportLimits
     const label = `OBJ line ${lineIndex + 1}`;
     if (keyword === "v") {
       sourcePositions.push(parseVec3(fields, `${label} vertex`));
-      // Six components are the common XYZ+RGB extension. Four components
-      // retain the existing XYZ/W behavior; other extra-component layouts
-      // are ambiguous and are explicitly reported rather than guessed.
-      if (fields.length === 6) {
-        const color = parseVec3(fields.slice(3), `${label} vertex color`);
+      // Six components are the common XYZ+RGB extension and seven add alpha
+      // (XYZ+RGBA). Four components retain the existing XYZ/W behavior; other
+      // extra-component layouts are ambiguous and are reported, not guessed.
+      if (fields.length === 6 || fields.length === 7) {
+        const rgb = parseVec3(fields.slice(3, 6), `${label} vertex color`);
+        const alpha = fields.length === 7 ? Number(fields[6]) : 1;
+        const color = [rgb[0], rgb[1], rgb[2], alpha] as const;
         if (color.some((component) => !Number.isFinite(Math.fround(component)))) {
           throw new RangeError(`${label} vertex color must be representable as finite float32 values.`);
         }
@@ -370,7 +374,7 @@ function parseOBJ(source: string, name: string, limits: Required<OBJImportLimits
   const positions: Vec3[] = [];
   const normals: Vec3[] = [];
   const texcoords: Vec2[] = [];
-  const colors: Vec3[] = [];
+  const colors: (readonly [number, number, number, number])[] = [];
   const indices: number[] = [];
   const primitives: Array<{ mode: 0 | 1 | 4; material: string; group: string; indices: number[] }> = [];
   const materialNames = new Set<string>();
@@ -397,7 +401,7 @@ function parseOBJ(source: string, name: string, limits: Required<OBJImportLimits
       texcoords.push(ref.texcoord === undefined ? [0, 0] : sourceTexcoords[ref.texcoord]!);
       if (hasVertexColors) {
         const color = sourceColors[ref.position];
-        colors.push(color ?? [1, 1, 1]);
+        colors.push(color ?? [1, 1, 1, 1]);
       }
       indices.push(indices.length); primitive!.indices.push(indices.length - 1);
       updateBounds(min, max, position);
@@ -609,7 +613,7 @@ function createGLTFDataUrl(parsed: ParsedOBJ, materialDocument: ReturnType<typeo
   }
   if (colorView !== undefined) {
     attributes.COLOR_0 = accessors.length;
-    accessors.push({ bufferView: colorView, componentType: 5126, count: parsed.colors.length, type: "VEC3" });
+    accessors.push({ bufferView: colorView, componentType: 5126, count: parsed.colors.length, type: "VEC4" });
   }
   // Render resources are keyed by mesh name. A single OBJ group can contain
   // several primitive runs, so give each run a unique internal mesh name.
@@ -634,7 +638,10 @@ function createGLTFDataUrl(parsed: ParsedOBJ, materialDocument: ReturnType<typeo
     buffers: [{ uri: `data:application/octet-stream;base64,${bytesToBase64(bytes)}`, byteLength: bytes.byteLength }],
     bufferViews: buffer.views,
     accessors,
-    ...materialDocument, meshes,
+    ...materialDocument,
+    // Translucent vertex alpha (`v x y z r g b a`) blends every material it is drawn with.
+    ...(parsed.colors.some((color) => color[3] < 1) ? { materials: (materialDocument.materials as Record<string, unknown>[]).map((material) => ({ ...material, alphaMode: "BLEND" })) } : {}),
+    meshes,
     nodes: meshes.map((_, index) => ({ name: parsed.primitives[index]!.group, mesh: index })),
     scenes: [{ name: `${parsed.name}-scene`, nodes: meshes.map((_, index) => index) }],
     scene: 0

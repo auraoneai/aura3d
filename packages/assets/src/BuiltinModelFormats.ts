@@ -19,7 +19,7 @@ const format = (id: string, extensions: readonly string[], mediaTypes: readonly 
 
 /**
  * Every non-glTF model format with a parser shipped in `@aura3d/assets`.
- * 3DM is absent because it needs a decoder supplied by the application.
+ * Rhino 3DM uses the built-in openNURBS reader for meshes and Brep render meshes.
  *
  * @example
  * ```ts
@@ -34,6 +34,7 @@ export const BUILTIN_MODEL_FORMATS: readonly BuiltinModelFormat[] = Object.freez
   format("fbx", ["fbx"]),
   format("usd", ["usd", "usda", "usdc", "usdz"], ["model/vnd.usda", "model/vnd.usdc", "model/vnd.usdz+zip"]),
   format("collada", ["dae"], ["model/vnd.collada+xml"]),
+  format("rhino", ["3dm"], ["model/vnd.3dm"]),
   format("model3mf", ["3mf"], ["model/3mf"]),
   format("amf", ["amf"], ["application/x-amf"]),
   format("legacy3ds", ["3ds"], ["application/x-3ds"]),
@@ -77,7 +78,7 @@ export function findBuiltinModelFormat(formatOrExtension: string): BuiltinModelF
  * import { isBuiltinModelFormat } from "@aura3d/assets";
  *
  * isBuiltinModelFormat("fbx"); // true
- * isBuiltinModelFormat("3dm"); // false: Rhino files need a supplied decoder
+ * isBuiltinModelFormat("3dm"); // true: read by the built-in openNURBS decoder
  * ```
  */
 export function isBuiltinModelFormat(formatOrExtension: string): boolean {

@@ -103,7 +103,7 @@ describe("bounded VOX parsing with independent fixtures", () => {
     expectOutwardTriangles(parsed.mesh.positions, parsed.mesh.normals!, parsed.mesh.indices);
   });
 
-  it("preserves palette RGB/alpha and reports retained unsupported material data", () => {
+  it("preserves palette RGB/alpha, keeps MATL metadata and maps glass to transmission", () => {
     const material = chunk("MATL", join(i32(1), dict({ _type: "_glass", _rough: "0.4" })));
     const file = vox(200, [...model([1, 1, 1], [[0, 0, 0, 1]]), palette([12, 180, 240, 64]), material, chunk("TEST", text("opaque extension"))]);
     const parsed = parseVOX(file);
@@ -113,7 +113,9 @@ describe("bounded VOX parsing with independent fixtures", () => {
     expect(parsed.mesh.colors![2]).toBeCloseTo(240 / 255);
     expect(parsed.mesh.colors![3]).toBeCloseTo(64 / 255);
     expect(parsed.materials[1]).toMatchObject({ _type: "_glass", _rough: "0.4" });
-    expect(parsed.diagnostics.join(" ")).toMatch(/physical material properties are not mapped/i);
+    expect(parsed.mesh.materials?.map((m) => m.name)).toEqual(["vox-diffuse", "vox-glass-1"]);
+    expect(parsed.mesh.materials![1]).toMatchObject({ roughness: 0.4, transmission: 1, ior: 1.5 });
+    expect(parsed.mesh.groups).toEqual([{ name: "vox-glass-1", start: 0, count: 36, material: 1 }]);
     expect(parsed.diagnostics.join(" ")).toMatch(/TEST.*not interpreted/i);
   });
 
@@ -124,8 +126,10 @@ describe("bounded VOX parsing with independent fixtures", () => {
     ]);
     const first = parseVOX(file, { frame: 0 }).mesh;
     const second = parseVOX(file, { frame: 2 }).mesh;
-    expect(bounds(first.positions)).toEqual({ min: [0.5, -0.5, -0.5], max: [1.5, 0.5, 0.5] });
-    expect(bounds(second.positions)).toEqual({ min: [3.5, -0.5, -0.5], max: [4.5, 0.5, 0.5] });
+    // A 1x1x1 model pivots at floor(1 / 2) = 0, its minimum corner.
+    expect(bounds(first.positions)).toEqual({ min: [1, 0, -1], max: [2, 1, 0] });
+    // _r 20 negates the X row, so the cell [0, 1] mirrors to [-1, 0] before the +4 translation.
+    expect(bounds(second.positions)).toEqual({ min: [3, 0, -1], max: [4, 1, 0] });
     expect(Array.from(second.indices.slice(0, 6))).toEqual([0, 2, 1, 0, 3, 2]);
     expectOutwardTriangles(second.positions, second.normals!, second.indices);
   });
@@ -160,11 +164,11 @@ describe("bounded VOX parsing with independent fixtures", () => {
     ];
     const visible = parseVOX(vox(200, [...models, ...nodes(-1)])).mesh;
     expect(visible.indices).toHaveLength(72);
-    expect(bounds(visible.positions)).toEqual({ min: [-0.5, -0.5, -0.5], max: [0.5, 3.5, 0.5] });
+    expect(bounds(visible.positions)).toEqual({ min: [0, 0, -1], max: [1, 4, 0] });
     const hiddenLayer = chunk("LAYR", join(i32(7), dict({ _hidden: "1" }), i32(-1)));
     const hidden = parseVOX(vox(200, [...models, hiddenLayer, ...nodes(7)])).mesh;
     expect(hidden.indices).toHaveLength(36);
-    expect(bounds(hidden.positions)).toEqual({ min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] });
+    expect(bounds(hidden.positions)).toEqual({ min: [0, 0, -1], max: [1, 1, 0] });
   });
 
   it("does not emit geometry for hidden branches and identifies an empty scene", () => {

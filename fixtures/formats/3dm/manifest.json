@@ -1,0 +1,22 @@
+{
+  "extrusion-v8.3dm": {
+    "sha256": "fff2f7ca30b635617e6e2e2288b4650a71008a709601238577b4e94c7a4519b5",
+    "bytes": 8625
+  },
+  "scene-v5.3dm": {
+    "sha256": "5deaf86fcb5eebeffced8e96134364159046738ed8654e4c4e11139fa837ea9c",
+    "bytes": 31536
+  },
+  "scene-v6.3dm": {
+    "sha256": "645da3cd419432849cf6f8af892dd2bcbdf1c182aaf5ab210246d276f9aee3a4",
+    "bytes": 28027
+  },
+  "scene-v7.3dm": {
+    "sha256": "b0a00608d6131375c53c46e891696dff5247116ae87cb8e4af3a5a0e23988d93",
+    "bytes": 28028
+  },
+  "scene-v8.3dm": {
+    "sha256": "921f11f481e53ff529a4beeaaf37c24a7b6cf2744075f55eed4ea22265901939",
+    "bytes": 28028
+  }
+}

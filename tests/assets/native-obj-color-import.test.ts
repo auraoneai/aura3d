@@ -103,8 +103,11 @@ describe("OBJ RGB vertex-color import", () => {
   it("diagnoses ambiguous extra components and rejects invalid recognized RGB values", () => {
     const loader = new OBJLoader();
     const suffix = "\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    // Seven components are XYZ+RGBA and are imported, not diagnosed.
     expect(loader.inspect("v 0 0 0 1 0 0 1" + suffix).diagnostics)
-      .toContainEqual(expect.stringContaining("vertex color layout with 7 components"));
+      .not.toContainEqual(expect.stringContaining("vertex color layout"));
+    expect(loader.inspect("v 0 0 0 1 0 0 1 1" + suffix).diagnostics)
+      .toContainEqual(expect.stringContaining("vertex color layout with 8 components"));
     expect(loader.inspect("v 0 0 0 1 0" + suffix).diagnostics)
       .toContainEqual(expect.stringContaining("vertex color layout with 5 components"));
     expect(() => loader.inspect("v 0 0 0 NaN 0 1" + suffix)).toThrow(/vertex color.*finite/i);

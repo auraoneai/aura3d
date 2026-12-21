@@ -246,7 +246,7 @@ describe("WP-08 catalog model admission", () => {
 
   it.each([
     ["mark.svg", "<svg><path d='M 0 0 Q'/></svg>", /NATIVE_FORMAT_(?:MALFORMED|TRUNCATED)/],
-    ["scene.3dm", "3D Geometry File Format       ", /NATIVE_FORMAT_CODEC_REQUIRED/],
+    ["scene.3dm", "3D Geometry File Format       ", /NATIVE_FORMAT_/],
     ["walk.md2", "IDP2", /NATIVE_FORMAT_/]
   ] as const)("rejects %s with a stable diagnostic and writes nothing", async (name, contents, pattern) => {
     const root = project();

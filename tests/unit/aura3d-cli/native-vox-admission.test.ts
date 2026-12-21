@@ -114,13 +114,14 @@ describe("bounded VOX model admission", () => {
     expect(reloaded.boundsMetadata).toEqual(entry.boundsMetadata);
   });
 
-  it("derives bounds from version 200 scene transforms and retains material limitations", async () => {
+  it("derives bounds from version 200 scene transforms about the floor(size / 2) pivot", async () => {
     const root = project(), bytes = vox({ version: 200, scene: "translated", material: true });
     writeFileSync(join(root, "assets/scene.vox"), bytes);
     const entry = (await addAssetAsync({ projectDir: root, file: "assets/scene.vox", name: "scene" })).manifest.assets[0]!;
     expect(entry.formatMetadata?.version).toBe("200");
-    expect(entry.boundsMetadata).toMatchObject({ min: [1, 2, -4.5], max: [3, 6, -1.5], size: [2, 4, 3] });
-    expect(entry.warnings.join(" ")).toMatch(/physical material properties are not mapped/);
+    // A 2x3x4 (x, y, z) model pivots at (1, 1, 2); the Y-up bounds follow MagicaVoxel placement.
+    expect(entry.boundsMetadata).toMatchObject({ min: [1, 2, -5], max: [3, 6, -2], size: [2, 4, 3] });
+    expect(entry.warnings.join(" ")).not.toMatch(/physical material properties are not mapped/);
   });
 
   it("pins the original bytes and destination across the asynchronous parser import", async () => {
