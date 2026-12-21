@@ -1,11 +1,12 @@
 /**
- * examples/materials-verify: every physical-extension and deferred case builds a scene that mounts through
+ * examples/materials-verify: every physical-extension, deferred and TSL case builds a scene that mounts through
  * `createAuraApp` on a recording WebGPU device (and, for forward cases, a recording WebGL2 context) without errors,
  * and the deferred cases stay on the native deferred path. The HDRI is not fetched in node (the stage falls back to
  * its studio stand-in); the GPU capture uses the real file.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EXTENSION_CASES } from "../../../examples/materials-verify/cases";
+import { EXTENSION_CASES, type VerifyCase } from "../../../examples/materials-verify/cases";
+import { TSL_CASES } from "../../../examples/materials-verify/tslCases";
 import { materialsRootDevice } from "./support/rootDevice";
 import { fakeGlCanvas } from "./support/fakeGlApp";
 
@@ -14,7 +15,8 @@ afterEach(() => vi.unstubAllGlobals());
 const stubFetch = () => vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
 
 describe("materials-verify cases mount", () => {
-  for (const entry of EXTENSION_CASES) for (const backend of entry.renderer ? ["webgpu"] as const : ["webgpu", "webgl2"] as const) {
+  const all: readonly VerifyCase[] = [...EXTENSION_CASES, ...TSL_CASES.map((entry) => ({ id: entry.id, note: entry.note, build: entry.build }))];
+  for (const entry of all) for (const backend of entry.renderer ? ["webgpu"] as const : ["webgpu", "webgl2"] as const) {
     it(`${entry.id} on ${backend}`, { timeout: 120_000 }, async () => {
       const recorder = backend === "webgpu" ? materialsRootDevice() : fakeGlCanvas();
       stubFetch();
