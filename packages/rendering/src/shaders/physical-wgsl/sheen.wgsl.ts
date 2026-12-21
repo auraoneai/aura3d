@@ -18,7 +18,7 @@
  *
  * Requires `brdf` (PI, RECIPROCAL_PI, max3) and `a3d_prd04_bsdf_lobes_common`.
  */
-import { A3D_SHEEN_ALBEDO_LUT } from "../physical/sheenAlbedoLut.js";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../physical/sheenAlbedoLut.js";
 
 const wgsl = /* wgsl */ `
 fn a3dPrd04SheenInit(lobes: ptr<function, A3DPrd04Lobes>, color: vec3f, roughness: f32,
@@ -54,15 +54,16 @@ fn a3dPrd04SheenDirect(lightDir: vec3f, viewDir: vec3f, normal: vec3f, color: ve
   return clamp(color * a3dPrd04DCharlie(roughness, saturate(dot(normal, h))) * a3dPrd04VNeubelt(nv, nl), vec3f(0.0), vec3f(65504.0));
 }
 
-const a3dPrd04SheenAlbedo = array<f32, 256>(${A3D_SHEEN_ALBEDO_LUT.map((value) => value.toFixed(8)).join(", ")});
+const a3dPrd04SheenAlbedo = array<f32, ${A3D_SHEEN_ALBEDO_LUT.length}>(${A3D_SHEEN_ALBEDO_LUT.map((value) => value.toFixed(8)).join(", ")});
 
+// Cubic-warped axes: the lookup position is cbrt(x) * (N - 1) (tools/materials/sheen-albedo-lut.mjs).
 fn a3dPrd04IBLSheen(nDotV: f32, roughness: f32) -> f32 {
-  let position = vec2f(saturate(roughness), saturate(nDotV)) * 15.0;
-  let low = vec2i(floor(position));
-  let high = min(low + vec2i(1), vec2i(15));
-  let f = fract(position);
-  let lower = mix(a3dPrd04SheenAlbedo[low.y * 16 + low.x], a3dPrd04SheenAlbedo[low.y * 16 + high.x], f.x);
-  let upper = mix(a3dPrd04SheenAlbedo[high.y * 16 + low.x], a3dPrd04SheenAlbedo[high.y * 16 + high.x], f.x);
+  let position = pow(vec2f(saturate(roughness), saturate(nDotV)), vec2f(1.0 / 3.0)) * ${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}.0;
+  let low = min(vec2i(floor(position)), vec2i(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}));
+  let high = min(low + vec2i(1), vec2i(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}));
+  let f = position - vec2f(low);
+  let lower = mix(a3dPrd04SheenAlbedo[low.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + low.x], a3dPrd04SheenAlbedo[low.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + high.x], f.x);
+  let upper = mix(a3dPrd04SheenAlbedo[high.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + low.x], a3dPrd04SheenAlbedo[high.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE} + high.x], f.x);
   return saturate(mix(lower, upper, f.y));
 }
 

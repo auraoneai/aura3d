@@ -243,14 +243,15 @@ describe("frame-owned transmission capture", () => {
     contributor.dispose();
   });
 
-  it("detects tiny live factors, enabled maps and blended materials, but skips empty/low frames", () => {
+  it("detects tiny live factors, enabled maps and blended materials, captures low-tier frames at quarter scale, and skips empty frames", () => {
     const texture = new Texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
     const map = new TextureBinding({ name: "u_transmissionTexture", texture });
     const item = { material: { renderState: { blend: true }, getParameter: (n: string) => n === "u_transmissionTexture" ? map : undefined } };
     expect(itemReportsTransmissionLobe(item as never)).toBe(true);
     expect(itemReportsTransmissionLobe({ material: { getParameter: (n: string) => n === "u_transmissionFactor" ? 0.0001 : 0 } } as never)).toBe(true);
     const contributor = new TransmissionFrameContributor(), device = fakeDevice();
-    expect(contributor.passes("transmission", context(device, { tier: "low" }))).toEqual([]);
+    // The low tier refracts a quarter-resolution capture instead of drawing glass without one.
+    expect(contributor.passes("transmission", context(device, { tier: "low" }))).toHaveLength(1);
     expect(contributor.passes("transmission", context(device, { items: [] }))).toEqual([]);
     contributor.dispose();
     texture.dispose();

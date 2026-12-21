@@ -21,7 +21,7 @@ import { components, ref, vec, type ShaderModule, type Value } from "./support/s
 import { glslModule, lobeChunksAreRegistered, wgslGeneratedModule, wgslTwinModule } from "./support/productionShaders";
 import * as K from "./support/khronosReference";
 import { evalIridescence } from "../../qr/prd04/oracles/native-reference-optics";
-import { A3D_SHEEN_ALBEDO_LUT } from "../../../packages/rendering/src/shaders/physical/sheenAlbedoLut";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../../../packages/rendering/src/shaders/physical/sheenAlbedoLut";
 import { PRD04_CALL_CHUNKS } from "../../../packages/rendering/src/shaders/physical/lobe_calls.glsl";
 import { A3D_PRD04_TRANSMISSION } from "../../../packages/rendering/src/shaders/physical/transmission.glsl";
 import { PHYSICAL_LIGHTING_WGSL } from "../../../packages/rendering/src/webgpu/PhysicalLighting.wgsl";
@@ -140,32 +140,34 @@ describe("KHR_materials_sheen", () => {
 
   it("the directional-albedo table holds the hemisphere integral of the shipped lobe (D min(V, 1) N.L) at every node", () => {
     const { glsl, twin, generated } = modules();
+    const last = A3D_SHEEN_ALBEDO_LUT_SIZE - 1;
     let worstNode = 0;
-    for (let i = 1; i <= 15; i++) for (let j = 1; j <= 15; j++) {
-      const r = i / 15, mu = j / 15;
+    // Cubic-warped nodes: cell i holds (i / last)^3 on both axes.
+    for (let i = 4; i <= last; i += 4) for (let j = 4; j <= last; j += 4) {
+      const r = (i / last) ** 3, mu = (j / last) ** 3;
+      if (r < 0.02) continue;
       const integral = Math.min(K.sheenAlbedo(mu, r, 160, true), 1);
       const table = glsl.call("a3dPrd04IBLSheen", mu, r) as number;
       worstNode = Math.max(worstNode, Math.abs(table - integral));
-      // 2 x 10^-3: 160 x 320 midpoint quadrature (converged to 5e-5 here) plus the table's 8192-sample generation noise.
-      expect(Math.abs(table - integral), `E(mu ${mu.toFixed(3)}, r ${r.toFixed(3)}): table ${table} vs integral ${integral}`).toBeLessThan(2e-3);
+      // 3 x 10^-3: 160 x 320 midpoint quadrature (converged to 5e-5 for r >= 0.02) plus the table's 16384-sample generation noise.
+      expect(Math.abs(table - integral), `E(mu ${mu.toFixed(4)}, r ${r.toFixed(4)}): table ${table} vs integral ${integral}`).toBeLessThan(3e-3);
       expectClose([twin.call("a3dPrd04IBLSheen", mu, r) as number], table, `twin table ${mu},${r}`);
       expectClose([generated.call("generatedSheenAlbedo", mu, r) as number], table, `generated table ${mu},${r}`);
     }
     expect(worstNode).toBeGreaterThan(0); // a real comparison, not the same numbers
-    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(256);
+    expect(A3D_SHEEN_ALBEDO_LUT).toHaveLength(A3D_SHEEN_ALBEDO_LUT_SIZE ** 2);
   });
 
-  it("between nodes, bilinear reads stay within 0.06 of the integral (largest near grazing, low roughness) and within 0.006 for r >= 0.4, mu >= 0.35", () => {
+  it("between nodes, the cubic-warped 64 x 64 read stays within 0.004 of the integral everywhere (r >= 0.02, mu >= 0.01)", () => {
     const { glsl } = modules();
     let worst = 0, worstAt = "";
-    for (const r of [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9]) for (const mu of [0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
+    for (const r of [0.02, 0.03, 0.05, 0.08, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 1]) for (const mu of [0.01, 0.02, 0.05, 0.08, 0.1, 0.15, 0.2, 0.3, 0.35, 0.5, 0.65, 0.8, 0.95, 1]) {
       const integral = Math.min(K.sheenAlbedo(mu, r, 160, true), 1);
       const table = glsl.call("a3dPrd04IBLSheen", mu, r) as number;
       const d = Math.abs(table - integral);
       if (d > worst) { worst = d; worstAt = `mu ${mu}, r ${r}: table ${table.toFixed(4)} integral ${integral.toFixed(4)}`; }
-      if (r >= 0.4 && mu >= 0.35) expect(d, `mu ${mu}, r ${r}`).toBeLessThan(0.006);
     }
-    expect(worst, worstAt).toBeLessThan(0.06);
+    expect(worst, worstAt).toBeLessThan(0.004);
     console.info(`sheen albedo table: largest off-node interpolation error ${worst.toFixed(4)} at ${worstAt}`);
   });
 
@@ -323,7 +325,7 @@ describe("KHR_materials_iridescence", () => {
         norm[c]! += weight[c]!;
       }
     }
-    return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1));
+    return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1)) as unknown as K.V3;
   }
   const films: [number, number, number, K.V3][] = [
     [1.3, 1, 400, [0.04, 0.04, 0.04]], [1.3, 0.6, 400, [0.04, 0.04, 0.04]], [1.5, 0.3, 250, [0.04, 0.04, 0.04]] /* film = substrate: no interference, bare interface */,
@@ -471,7 +473,7 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
       const nv = Math.min(Math.max(K.dot(N, v), 0), 1);
       // Split-sum env response from Aura's own DFG table (the production data, sampled on the CPU).
       const dfgA = (m.call("a3dDFG", coatRoughness, nv) as { c: number[] }).c;
-      const envResponse = env.map((e) => e * Math.min(Math.max(0.04 * dfgA[0]! + dfgA[1]!, 0), 1));
+      const envResponse = env.map((e) => e * Math.min(Math.max(0.04 * dfgA[0]! + dfgA[1]!, 0), 1)) as unknown as K.V3;
       const expected = K.clearcoatLayer(base, coat, N, v, fCoat, envResponse);
       // A fresh module per case: the lobe state is a global that a real fragment initializes once.
       const fresh = harnessModule();
@@ -503,7 +505,7 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
       const f0 = K.f0FromIor(1.5);
       const f = K.fresnelSchlick([f0, f0, f0], 1, K.dot(v, h));
       const film = spectral(nv);
-      const mixed = [0, 1, 2].map((i) => f[i]! * (1 - strength) + film[i]! * strength);
+      const mixed = [0, 1, 2].map((i) => f[i]! * (1 - strength) + film[i]! * strength) as unknown as K.V3;
       const expected = K.scale(K.mul(radiance, mixed), nl * K.dGgx(alpha, K.dot(N, h)) * K.vSmithGgxCorrelated(alpha, nl, nv));
       expectClose(m.call("harnessIridescence", v3(l), v3(v), v3(N), v3(radiance), strength, 380), expected, `${label} s${strength}`, 2 ** -10, 2 ** -16);
     }
@@ -514,7 +516,15 @@ vec3 harnessIridescence(vec3 L, vec3 V, vec3 N, vec3 radiance, float strength, f
         const [refl] = evalIridescence({ cosThetaIncident: Math.max(cosine, 1e-4), filmThicknessNm: 380, samples: [{ wavelengthNm: lambda, incidentIor: 1, filmIor: 1.3, substrateIor: 1.5 }] });
         for (let c = 0; c < 3; c++) { total[c]! += w[c]! * refl!; norm[c]! += w[c]!; }
       }
-      return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1));
+      return total.map((t, c) => Math.min(Math.max(t / norm[c]!, 0), 1)) as unknown as K.V3;
     }
   });
+});
+
+describe("sheen albedo table provenance", () => {
+  it("sheenAlbedoLut.ts is exactly what tools/materials/sheen-albedo-lut.mjs generates", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const result = spawnSync(process.execPath, ["tools/materials/sheen-albedo-lut.mjs", "--check"], { encoding: "utf8" });
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+  }, 60_000);
 });

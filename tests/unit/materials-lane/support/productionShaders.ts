@@ -108,7 +108,7 @@ export function generatedPbrFragment(): string {
 
 export function wgslGeneratedModule(options: { f32?: boolean } = {}): ShaderModule {
   const fragment = generatedPbrFragment();
-  const albedo = /const sheenAlbedo: array<f32, 256> = [^;]+;/.exec(fragment);
+  const albedo = /const sheenAlbedo: array<f32, \d+> = [^;]+;/.exec(fragment);
   if (!albedo) throw new Error("generated program has no sheen albedo table");
   const names = ["generatedSheenAlbedo", "generatedSheenDirect", "generatedClearcoatDirect", "generatedAnisotropicGgx",
     "a3dPrd04IridescenceFresnel0ToIor", "a3dPrd04CieXyz", "a3dPrd04EvalIridescence"];

@@ -18,7 +18,7 @@ import { SSR_GUIDES } from "../post/SsrMaterialGuides";
 import { ALPHA_TO_COVERAGE_FEATURE, GENERATED_ALPHA_TO_COVERAGE_WGSL, generatedAlphaToCoverage } from "./GeneratedAlphaToCoverage";
 import { RenderDeviceError, type UniformValue } from "../RenderDevice";
 import type { MaterialExtensionFeature, ProgramFeatures } from "../contracts/program";
-import { A3D_SHEEN_ALBEDO_LUT } from "../shaders/physical/sheen.glsl";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../shaders/physical/sheen.glsl";
 import { A3D_PRD04_IRIDESCENCE_WGSL } from "../shaders/physical-wgsl/iridescence.wgsl";
 import { A3D_PRD04_ANISOTROPY_WGSL } from "../shaders/independent-wgsl/Anisotropy";
 import { A3D_PRD04_CLEARCOAT_WGSL } from "../shaders/independent-wgsl/Clearcoat";
@@ -657,12 +657,13 @@ export function validatePrd07FogMetadata(
   return value as "height" | "volumetric";
 }
 
-const SHEEN_WGSL = `const sheenAlbedo: array<f32, 256> = array<f32, 256>(${A3D_SHEEN_ALBEDO_LUT.map((v) => v.toFixed(8)).join(", ")});
+const SHEEN_WGSL = `const sheenAlbedo: array<f32, ${A3D_SHEEN_ALBEDO_LUT.length}> = array<f32, ${A3D_SHEEN_ALBEDO_LUT.length}>(${A3D_SHEEN_ALBEDO_LUT.map((v) => v.toFixed(8)).join(", ")});
+// Cubic-warped axes, read like a3dPrd04IBLSheen (tools/materials/sheen-albedo-lut.mjs).
 fn generatedSheenAlbedo(ndv: f32, roughness: f32) -> f32 {
-  let p = clamp(vec2f(roughness, ndv), vec2f(0.0), vec2f(1.0)) * 15.0;
-  let lo = vec2u(floor(p)); let hi = min(lo + vec2u(1u), vec2u(15u)); let f = fract(p);
-  let lower = mix(sheenAlbedo[lo.y * 16u + lo.x], sheenAlbedo[lo.y * 16u + hi.x], f.x);
-  let upper = mix(sheenAlbedo[hi.y * 16u + lo.x], sheenAlbedo[hi.y * 16u + hi.x], f.x);
+  let p = pow(clamp(vec2f(roughness, ndv), vec2f(0.0), vec2f(1.0)), vec2f(1.0 / 3.0)) * ${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}.0;
+  let lo = min(vec2u(floor(p)), vec2u(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}u)); let hi = min(lo + vec2u(1u), vec2u(${A3D_SHEEN_ALBEDO_LUT_SIZE - 1}u)); let f = p - vec2f(lo);
+  let lower = mix(sheenAlbedo[lo.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE}u + lo.x], sheenAlbedo[lo.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE}u + hi.x], f.x);
+  let upper = mix(sheenAlbedo[hi.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE}u + lo.x], sheenAlbedo[hi.y * ${A3D_SHEEN_ALBEDO_LUT_SIZE}u + hi.x], f.x);
   return clamp(mix(lower, upper, f.y), 0.0, 1.0);
 }
 fn generatedSheenDirect(n: vec3f, v: vec3f, l: vec3f, color: vec3f, roughness: f32) -> vec3f {

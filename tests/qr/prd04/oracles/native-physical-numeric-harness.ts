@@ -18,7 +18,7 @@
  * capture: the per-backend pixel checks live in the material-lighting spec.
  */
 import { PRD04_SHADER_CHUNKS } from "../../../../packages/rendering/src/shaders/physical/index";
-import { A3D_SHEEN_ALBEDO_LUT } from "../../../../packages/rendering/src/shaders/physical/sheenAlbedoLut";
+import { A3D_SHEEN_ALBEDO_LUT, A3D_SHEEN_ALBEDO_LUT_SIZE } from "../../../../packages/rendering/src/shaders/physical/sheenAlbedoLut";
 import { NATIVE_BRDF_WGSL } from "../shims/native-brdf.wgsl";
 import { decodeNativeDfgFloat16, nativeDfgLutRg16f, NATIVE_DFG_LUT_SIZE, sampleNativeDfgLut } from "./native-dfg-lut";
 import {
@@ -89,16 +89,17 @@ export function dfgTransportTolerance(roughness: number, ndotv: number): Explici
   };
 }
 
-/** CPU twin of the production `a3dPrd04IBLSheen` table read (same 8-decimal values, same bilinear order). */
+/** CPU twin of the production `a3dPrd04IBLSheen` table read (same 8-decimal values, cubic-warped axes, same bilinear order). */
 export function sampleProductionSheenAlbedo(ndotv: number, roughness: number): number {
   const lut = A3D_SHEEN_ALBEDO_LUT.map((value) => Number(value.toFixed(8)));
+  const n = A3D_SHEEN_ALBEDO_LUT_SIZE, last = n - 1;
   const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-  const x = clamp01(roughness) * 15, y = clamp01(ndotv) * 15;
-  const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(x0 + 1, 15), y1 = Math.min(y0 + 1, 15);
+  const x = Math.cbrt(clamp01(roughness)) * last, y = Math.cbrt(clamp01(ndotv)) * last;
+  const x0 = Math.min(Math.floor(x), last), y0 = Math.min(Math.floor(y), last), x1 = Math.min(x0 + 1, last), y1 = Math.min(y0 + 1, last);
   const fx = x - x0, fy = y - y0;
   const mix = (a: number, b: number, t: number) => a * (1 - t) + b * t;
-  const lower = mix(lut[y0 * 16 + x0]!, lut[y0 * 16 + x1]!, fx);
-  const upper = mix(lut[y1 * 16 + x0]!, lut[y1 * 16 + x1]!, fx);
+  const lower = mix(lut[y0 * n + x0]!, lut[y0 * n + x1]!, fx);
+  const upper = mix(lut[y1 * n + x0]!, lut[y1 * n + x1]!, fx);
   return clamp01(mix(lower, upper, fy));
 }
 
@@ -378,7 +379,7 @@ export function createNativePhysicalNumericPlan(): NumericPlan {
           mapping = "native-lut-transport";
           physicalReference = numericOutput(sample);
           expected = [sampleProductionSheenAlbedo(noV, roughness)];
-          limitations = "Primary reference is the CPU bilinear read of Aura's preintegrated sheen albedo table (the production data); physicalReference is the independent hemisphere integral, reported as a diagnostic of the 16 x 16 table's interpolation error.";
+          limitations = "Primary reference is the CPU bilinear read of Aura's preintegrated sheen albedo table (the production data); physicalReference is the independent hemisphere integral, reported as a diagnostic of the table's interpolation error.";
           break;
         }
         case "dGGXAnisotropic": {
