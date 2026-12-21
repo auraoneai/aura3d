@@ -14,8 +14,11 @@
  * the depth of the frame the particles are drawn over (WebGPU binds the copy as `texture_depth_2d`, WebGL2 samples it
  * with `texelFetch` in the TF vertex shader). While the runner lives it also asks the renderer to keep a sampleable
  * forward depth texture (`retainParticleSceneDepthDemand`), so the copy exists on postprocess routes too. A frame that
- * still has no depth copy (an explicit render target without depth) collides with the `groundY` plane and reports
- * `GPU_PARTICLES_DEPTH_UNAVAILABLE` once.
+ * publishes no depth copy (it renders into a target without a sampleable depth attachment, e.g. an explicit render
+ * target without depth) gets the particle depth prepass instead (`ParticleDepthPrepass`: the frame's opaque items drawn
+ * depth-only into an internal depth texture before the step), bound in the same slot. Only if that prepass fails at
+ * run time (reported as `GPU_PARTICLES_DEPTH_PREPASS_FAILED` with the device error) does the step collide with the
+ * `groundY` plane for that frame.
  *
  * The CPU mirror (`GpuComputeParticleSystem.step`, at most `cpuSlotCap` slots, ground plane) runs only on a device with
  * neither WebGPU compute nor WebGL2 transform feedback (or after a GPU failure), and reports it:
@@ -31,6 +34,7 @@ import { createComputeContext, type ComputeBuffer, type ComputeContext, type Com
 import { PARTICLE_INSTANCE_FLOATS } from "./ParticleInstanceLayout";
 import { currentSceneDepthFor, type ParticleSceneDepthSnapshot } from "./ParticleBatchPass";
 import { retainParticleSceneDepthDemand } from "./ParticleDepthDemand";
+import { PARTICLE_DEPTH_PREPASS_FAILED_KEY } from "./ParticleDepthPrepass";
 import { GPU_PARTICLES_TF_INSTANCE_OFFSET, GPU_PARTICLES_TF_RECORD_BYTES } from "./GpuParticleTransformFeedback.glsl";
 import { TransformFeedbackParticleSim, supportsTransformFeedbackParticles, type TransformFeedbackParticleHost } from "./GpuParticleTransformFeedback";
 import { webgl2DeviceHost } from "../webgl2/Counters";
@@ -218,12 +222,16 @@ export class GpuComputeParticleRunner implements ParticleComputeSource {
     return { kind: "gpu", buffer: state.instanceBuffer, count: system.config.count };
   }
 
-  /** This frame's depth copy + camera when the system collides against depth (null otherwise); notes a missing copy. */
+  /**
+   * This frame's depth (the scene depth copy, else the particle depth prepass) + camera when the system collides
+   * against depth (null otherwise). Notes a failed prepass, the one case that leaves the frame without depth.
+   */
   private frameDepth(ctx: FrameContributorContext): ParticleSceneDepthSnapshot | null {
     if (!this.system.config.depthCollisionEnabled) return null;
     const depth = currentSceneDepthFor(ctx);
-    if (depth && !depth.texture) {
-      this.note("GPU_PARTICLES_DEPTH_UNAVAILABLE", `effects.gpuParticles: this frame has no scene depth copy (aura.scene.depth.copy; e.g. an explicit render target without depth); the particles collide with the ground plane (y = ${this.system.config.groundY ?? 0}) until one exists`);
+    const failure = ctx.blackboard.get(PARTICLE_DEPTH_PREPASS_FAILED_KEY);
+    if (depth && !depth.texture && typeof failure === "string") {
+      this.note("GPU_PARTICLES_DEPTH_PREPASS_FAILED", `effects.gpuParticles: the particle depth prepass failed (${failure}); the particles collide with the ground plane (y = ${this.system.config.groundY ?? 0}) this frame`);
     }
     return depth;
   }

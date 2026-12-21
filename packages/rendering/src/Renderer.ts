@@ -6184,10 +6184,12 @@ export class Renderer {
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
             cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
           this.graph.addPass(deferred ?? forward);
-          if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
-            const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");
+          const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
+            : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
+          if (depthCopySource) {
+            const depthCopy = this.ensureSceneDepthCopy(depthCopySource.width, depthCopySource.height, depthCopySource.depthStorage ?? "fixed");
             frameHooks.setSceneDepthCopy(depthCopy);
-            const copyPass = new SceneDepthCopyPass(hdrTarget, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
+            const copyPass = new SceneDepthCopyPass(depthCopySource, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
             this.graph.addPass(scalarVolumes.length ? withScalarVolumeDepthGuard(copyPass, scalarVolumes, this.device,
               scalarVolumeGeneration, () => frameHooks.setSceneDepthCopy(null)) : copyPass);
           } else if (scalarVolumes.length) {
@@ -7212,10 +7214,12 @@ export class Renderer {
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
             cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
           this.graph.addPass(deferred ?? forward);
-          if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
-            const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");
+          const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
+            : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
+          if (depthCopySource) {
+            const depthCopy = this.ensureSceneDepthCopy(depthCopySource.width, depthCopySource.height, depthCopySource.depthStorage ?? "fixed");
             frameHooks.setSceneDepthCopy(depthCopy);
-            const copyPass = new SceneDepthCopyPass(hdrTarget, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
+            const copyPass = new SceneDepthCopyPass(depthCopySource, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
             this.graph.addPass(scalarVolumes.length ? withScalarVolumeDepthGuard(copyPass, scalarVolumes, this.device,
               scalarVolumeGeneration, () => frameHooks.setSceneDepthCopy(null)) : copyPass);
           } else if (scalarVolumes.length) {
@@ -8701,6 +8705,18 @@ function xrEyeViewport(source: RenderSource | Iterable<RenderItem> | Scene): Ren
   return viewport;
 }
 
+/**
+ * A frame that renders straight into an explicit render target (no renderer-owned forward/HDR target) publishes no
+ * scene depth copy. While a depth-colliding `effects.gpuParticles` simulation lives, a target that carries its own
+ * single-sample, sampleable depth24 texture is copied like the forward depth, so the particles read it instead of
+ * drawing the particle depth prepass (`vfx/ParticleDepthPrepass.ts`, used for targets without sampleable depth).
+ */
+function particleDepthCopyFromExplicitTarget(target: RenderTarget | undefined): RenderTarget | null {
+  if (!target || target.disposed || !particleSceneDepthDemanded()) return null;
+  const depth = target.depthTexture;
+  return depth && !depth.disposed && depth.format === "depth24" && depth.dimension === "2d" && (target.sampleCount ?? 1) === 1
+    && (target.dimension ?? "2d") === "2d" && depth.width === target.width && depth.height === target.height ? target : null;
+}
 function collectRenderTarget(source: RenderSource | Iterable<RenderItem> | Scene): RenderTarget | undefined {
   return source instanceof Scene || isIterable(source) ? undefined : source.renderTarget;
 }

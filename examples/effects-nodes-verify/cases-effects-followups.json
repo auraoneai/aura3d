@@ -2,7 +2,7 @@
   "lane": "effects-followups",
   "route": "examples/effects-nodes-verify/index.html",
   "backends": ["webgl2", "webgpu"],
-  "howToCapture": "Serve the repo root with the Vite dev server, open /examples/effects-nodes-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu), wait for body[data-aura3d-ready=\"true\"], then capture 1280x720 frames as listed per case and read window.__AURA_EFFECTS_VERIFY__. Frame time: sample performance.now() deltas over 120 rAF frames after ready (median and p95). A run fails when data-aura3d-ready is \"error\", when __AURA_EFFECTS_VERIFY__.backend differs from the requested backend, or when effectNotes contains EFFECT_NO_CONSUMER, EFFECT_HANDLE_MISSING, PARTICLE_COMPUTE_FAILED, GPU_PARTICLES_COMPUTE_FAILED, GPU_PARTICLES_TRANSFORM_FEEDBACK_FAILED, GPU_PARTICLES_CPU_FALLBACK, GPU_PARTICLES_CPU_CAPPED or GPU_PARTICLES_DEPTH_UNAVAILABLE.",
+  "howToCapture": "Serve the repo root with the Vite dev server, open /examples/effects-nodes-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu), wait for body[data-aura3d-ready=\"true\"], then capture 1280x720 frames as listed per case and read window.__AURA_EFFECTS_VERIFY__. Frame time: sample performance.now() deltas over 120 rAF frames after ready (median and p95). A run fails when data-aura3d-ready is \"error\", when __AURA_EFFECTS_VERIFY__.backend differs from the requested backend, or when effectNotes contains EFFECT_NO_CONSUMER, EFFECT_HANDLE_MISSING, PARTICLE_COMPUTE_FAILED, GPU_PARTICLES_COMPUTE_FAILED, GPU_PARTICLES_TRANSFORM_FEEDBACK_FAILED, GPU_PARTICLES_CPU_FALLBACK, GPU_PARTICLES_CPU_CAPPED or GPU_PARTICLES_DEPTH_PREPASS_FAILED.",
   "cases": [
     {
       "id": "meshpaint-rotated",
@@ -26,7 +26,7 @@
         "16384 orange sparks fall from above onto a grey 3.2 x 2 m shelf (top at y = 1.2); the ground-plane fallback is disabled (groundY -10), so only scene-depth collision can stop them.",
         "In every frame the sparks pile up / bounce on the shelf top; the band between the shelf underside (y = 1.0) and the floor contains no more than a few dozen sparks in total (sparks that slide off the shelf edges and fall past it are allowed only outside the shelf footprint).",
         "No frame shows a sheet of sparks below the shelf directly under its footprint (that would be particles passing through because collision read a stale depth while the camera moved).",
-        "__AURA_EFFECTS_VERIFY__.effectNotes contains no GPU_PARTICLES_DEPTH_UNAVAILABLE and (WebGL2) no GPU_PARTICLES_CPU_FALLBACK."
+        "__AURA_EFFECTS_VERIFY__.effectNotes contains no GPU_PARTICLES_DEPTH_PREPASS_FAILED and (WebGL2) no GPU_PARTICLES_CPU_FALLBACK."
       ],
       "frameTimeBudgetMs": { "median": 16.7, "p95": 24 }
     },
@@ -41,6 +41,19 @@
         "The two frames differ (particles move); particles never appear below the floor plane."
       ],
       "frameTimeBudgetMs": { "median": 16.7, "p95": 25 }
+    },
+    {
+      "id": "gpu-particles-explicit-target",
+      "item": "d",
+      "url": "/examples/effects-nodes-verify/index.html?case=gpu-particles-explicit-target&backend={backend}",
+      "capture": "1 frame of the visible canvas after ready (it shows the read-back explicit target), plus the 120-frame frame-time sample",
+      "pass": [
+        "The frame renders into an explicit 1280x720 rgba8 render target created with depth: false, on the core-output-off route, so the frame has no scene depth copy; __AURA_EFFECTS_VERIFY__.targetHasDepth is false and the particles collide only through the particle depth prepass.",
+        "The shown image is the read-back target: a dark grey floor, a lighter grey 3.2 x 2 m shelf (top at y = 1.2) seen from the front-above, and orange sparks. The sparks rest and bounce on the shelf top; groundY is -10, so without the prepass they would fall through the shelf and the floor and leave the frame.",
+        "Directly under the shelf footprint (between the shelf underside and the floor) there are no more than a few dozen sparks; sparks that slide off the shelf edges may land on the floor (the floor is also in the prepass).",
+        "__AURA_EFFECTS_VERIFY__.particleBackend is \"webgpu-compute\" on WebGPU and \"webgl2-transform-feedback\" on WebGL2; effectNotes contains neither GPU_PARTICLES_DEPTH_PREPASS_FAILED nor GPU_PARTICLES_CPU_FALLBACK."
+      ],
+      "frameTimeBudgetMs": { "median": 16.7, "p95": 24 }
     }
   ]
 }
