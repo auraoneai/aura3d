@@ -14,6 +14,8 @@ import type { AuraLookLintContext } from "../../contracts/looks.js";
 import { environmentProbeFactorySlot } from "@aura3d/rendering/contracts";
 import { resolveQrFlags } from "../../contracts/flags.js";
 import { lookLint } from "../../contracts/looks.js";
+import { PARTICLE_SYSTEM_EFFECTS } from "../vfx/lookLint.js";
+import { pixelBackedEffectsAvailable } from "./contractAvailability.js";
 
 /** The §6.2 flag-off sentence — byte-identical to the 1.0 diagnostic. */
 const NO_LIGHTS_MESSAGE =
@@ -48,7 +50,8 @@ export function collectGeneratedCodeWarnings(
     capabilities:
       context?.capabilities ?? {
         ambientAdditive: environmentProbeFactorySlot.provided && resolved.on("A3D_QR_LIGHTING"),
-        effectsPixelBacked: []
+        // Collected before the effects lane has loaded: the lane mounts with the first effect node.
+        effectsPixelBacked: pixelBackedEffectsAvailable(resolved) ? PARTICLE_SYSTEM_EFFECTS : []
       }
   };
   return [
