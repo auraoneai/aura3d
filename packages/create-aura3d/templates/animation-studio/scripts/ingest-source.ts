@@ -16,8 +16,10 @@
  * Usage: tsx scripts/ingest-source.ts <owner/repo|url|dir> [--json] [--no-image]
  */
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { basename, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SourcePayload } from "../src/episode-document.js";
 import { argFlag, argPositionals, TEMPLATE_DIR } from "./lib/doc-store.js";
@@ -32,9 +34,14 @@ export interface IngestOptions {
   readonly downloadImage?: boolean;
   /** Injectable fetch (tests). */
   readonly fetchImpl?: typeof fetch;
+  /** Injectable DNS resolver (tests). Defaults to `dns.lookup(host, { all: true })` unless `fetchImpl` is injected. */
+  readonly lookupImpl?: HostLookup;
   /** Template root for `public/ingest/` (default the template dir). */
   readonly templateDir?: string;
 }
+
+/** Resolve a hostname to every address it maps to. */
+export type HostLookup = (hostname: string) => Promise<readonly string[]>;
 
 export const DEFAULT_INGEST_TIMEOUT_MS = 8000;
 export const DEFAULT_INGEST_MAX_BYTES = 2 * 1024 * 1024;
@@ -67,6 +74,12 @@ export function cleanText(s: string | undefined | null, maxLen = 80): string {
   return `${plain.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
+/** github.com paths that are site pages, not `owner/repo`. */
+const GITHUB_RESERVED_OWNERS = new Set([
+  "features", "orgs", "settings", "marketplace", "topics", "collections", "explore", "sponsors", "about",
+  "pricing", "enterprise", "login", "join", "notifications", "pulls", "issues", "search", "trending", "apps", "site", "security"
+]);
+
 export interface GitHubSlug {
   readonly owner: string;
   readonly name: string;
@@ -76,10 +89,10 @@ export interface GitHubSlug {
 /** `owner/repo`, `https://github.com/owner/repo[/…]`, `git@github.com:owner/repo.git` → slug. */
 export function parseGitHubSlug(input: string, opts: { readonly isLocalPath?: (p: string) => boolean } = {}): GitHubSlug | null {
   if (!input || typeof input !== "string") return null;
-  const trimmed = input.trim().replace(/^git@github\.com:/i, "https://github.com/").replace(/\.git$/i, "").replace(/\/+$/, "");
+  const trimmed = input.trim().replace(/^git@github\.com:/i, "https://github.com/").replace(/\/+$/, "").replace(/\.git$/i, "");
   const url = trimmed.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:[/?#].*)?$/i);
   const valid = (o: string, n: string): boolean => !/^\.+$/.test(o) && !/^\.+$/.test(n);
-  if (url && valid(url[1]!, url[2]!)) return { owner: url[1]!, name: url[2]!, fullName: `${url[1]}/${url[2]}` };
+  if (url && valid(url[1]!, url[2]!) && !GITHUB_RESERVED_OWNERS.has(url[1]!.toLowerCase())) return { owner: url[1]!, name: url[2]!, fullName: `${url[1]}/${url[2]}` };
   const slug = trimmed.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
   const isLocal = opts.isLocalPath ?? ((p: string) => existsSync(p));
   if (slug && valid(slug[1]!, slug[2]!) && !isLocal(trimmed)) return { owner: slug[1]!, name: slug[2]!, fullName: `${slug[1]}/${slug[2]}` };
@@ -237,25 +250,90 @@ function assertHttps(u: URL): void {
   }
 }
 
-/** Loopback, link-local, RFC1918, CGNAT, unique-local IPv6 and `.local`/`localhost` names. */
-export function isPrivateHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
-  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return (
-      a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224
-    );
+function isPrivateIPv4(a: number, b: number): boolean {
+  return (
+    a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224
+  );
+}
+
+/** Expand an IPv6 literal (optionally with a trailing dotted IPv4) to 8 hextets; null if malformed. */
+function parseIPv6(h: string): number[] | null {
+  const addr = h.split("%")[0]!;
+  const dotted = addr.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const q = dotted.slice(2, 6).map(Number);
+    if (q.some((n) => n > 255)) return null;
+    const parts = parseIPv6(`${dotted[1]}0:0`);
+    if (!parts) return null;
+    parts[6] = (q[0]! << 8) | q[1]!;
+    parts[7] = (q[2]! << 8) | q[3]!;
+    return parts;
   }
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+  const toNums = (part: string): number[] | null => {
+    if (part === "") return [];
+    const out: number[] = [];
+    for (const g of part.split(":")) {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+      out.push(parseInt(g, 16));
+    }
+    return out;
+  };
+  const head = toNums(halves[0]!);
+  const rest = halves.length === 2 ? toNums(halves[1]!) : [];
+  if (!head || !rest) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const fill = 8 - head.length - rest.length;
+  if (fill < 1) return null;
+  return [...head, ...new Array<number>(fill).fill(0), ...rest];
+}
+
+/**
+ * Loopback, link-local, RFC1918, CGNAT, multicast, unique-local IPv6, IPv4-mapped/-compatible
+ * and NAT64 (64:ff9b::/96) forms of those, and `.local`/`localhost`/`.internal` names.
+ */
+export function isPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (h === "" || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) return isPrivateIPv4(Number(v4[1]), Number(v4[2]));
   if (h.includes(":")) {
-    if (h === "::" || h === "::1") return true;
-    if (/^f[cd][0-9a-f]{0,2}:/.test(h) || /^fe[89ab][0-9a-f]?:/.test(h)) return true;
-    const mapped = h.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
-    if (mapped) return isPrivateHost(mapped[1]!);
+    const g = parseIPv6(h);
+    if (!g) return true; // unparseable IPv6 literal: refuse rather than guess
+    const zero = (from: number, to: number): boolean => g.slice(from, to).every((x) => x === 0);
+    if (zero(0, 8)) return true; // ::
+    if (zero(0, 7) && g[7] === 1) return true; // ::1
+    if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+    if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g[0]! & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)
+    if ((g[0]! & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    const embedded =
+      (zero(0, 5) && (g[5] === 0xffff || g[5] === 0)) || // ::ffff:a.b.c.d mapped, ::a.b.c.d compatible
+      (zero(0, 4) && g[4] === 0xffff && g[5] === 0) || // ::ffff:0:a.b.c.d (SIIT)
+      (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)); // 64:ff9b::/96 NAT64
+    if (embedded) return isPrivateIPv4(g[6]! >> 8, g[6]! & 0xff);
   }
   return false;
+}
+
+/** Default resolver: every A/AAAA address for `hostname`. */
+const defaultLookup: HostLookup = async (hostname) => (await dnsLookup(hostname, { all: true, verbatim: true })).map((r) => r.address);
+
+/** Refuse a hostname that resolves (any address) to a private, loopback or link-local IP. */
+export async function assertPublicResolution(hostname: string, lookupImpl: HostLookup): Promise<void> {
+  const h = hostname.replace(/^\[|\]$/g, "");
+  if (isIP(h)) return; // literals were already checked by isPrivateHost
+  let addresses: readonly string[];
+  try {
+    addresses = await lookupImpl(h);
+  } catch (err) {
+    throw new IngestError(`cannot resolve ${h}: ${err instanceof Error ? err.message : String(err)}`, "check the host name");
+  }
+  if (addresses.length === 0) throw new IngestError(`cannot resolve ${h}: no addresses`, "check the host name");
+  const bad = addresses.find((a) => isPrivateHost(a));
+  if (bad) throw new IngestError(`refusing host ${h}: it resolves to private or loopback address ${bad}`, "only public https:// sources are ingested");
 }
 
 export interface SafeFetchResult {
@@ -268,9 +346,18 @@ export interface SafeFetchResult {
 /** Fetch with manual redirect handling (≤ 3, each HTTPS), timeout and streaming byte cap. */
 export async function safeFetch(
   rawUrl: string,
-  opts: { readonly headers?: Record<string, string>; readonly timeoutMs?: number; readonly maxBytes?: number; readonly fetchImpl?: typeof fetch } = {}
+  opts: {
+    readonly headers?: Record<string, string>;
+    readonly timeoutMs?: number;
+    readonly maxBytes?: number;
+    readonly fetchImpl?: typeof fetch;
+    readonly lookupImpl?: HostLookup;
+  } = {}
 ): Promise<SafeFetchResult> {
   const doFetch = opts.fetchImpl ?? fetch;
+  // DNS is re-checked on every hop. An injected fetch (tests) has no real DNS unless a resolver is injected too.
+  // Residual risk: a resolver that answers differently at connect time (DNS rebinding) is not pinned here.
+  const lookupImpl = opts.lookupImpl ?? (opts.fetchImpl ? undefined : defaultLookup);
   const maxBytes = opts.maxBytes ?? DEFAULT_INGEST_MAX_BYTES;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_INGEST_TIMEOUT_MS);
@@ -279,6 +366,7 @@ export async function safeFetch(
     const originHost = url.host;
     for (let hop = 0; ; hop += 1) {
       assertHttps(url);
+      if (lookupImpl) await assertPublicResolution(url.hostname, lookupImpl);
       // Credentials (e.g. GITHUB_TOKEN) are only sent to the original host, never across a redirect.
       const extra = { ...(opts.headers ?? {}) };
       if (url.host !== originHost) {
@@ -296,7 +384,10 @@ export async function safeFetch(
         continue;
       }
       const declared = Number(res.headers.get("content-length") ?? "0");
-      if (declared > maxBytes) throw new IngestError(`response from ${url.host} is ${declared} bytes (> ${maxBytes} cap)`);
+      if (declared > maxBytes) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new IngestError(`response from ${url.host} is ${declared} bytes (> ${maxBytes} cap)`);
+      }
       const chunks: Buffer[] = [];
       let total = 0;
       if (res.body) {
@@ -364,7 +455,7 @@ async function ingestGitHub(slug: GitHubSlug, opts: IngestOptions): Promise<Sour
   const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   if (token) headers.Authorization = `Bearer ${token}`;
   const base = `https://api.github.com/repos/${encodeURIComponent(slug.owner)}/${encodeURIComponent(slug.name)}`;
-  const common = { headers, timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl };
+  const common = { headers, timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl, lookupImpl: opts.lookupImpl };
   const repoRes = await safeFetch(base, common);
   if (repoRes.status === 404) {
     throw new IngestError(`GitHub repo ${slug.fullName} not found (404)`, token ? "check the slug or token scope (private repos need repo access)" : "check the slug; for a private repo export GITHUB_TOKEN", 404);
@@ -390,15 +481,38 @@ async function ingestGitHub(slug: GitHubSlug, opts: IngestOptions): Promise<Sour
   return githubPayloadFromJson(slug, repo, readme, new Date().toISOString());
 }
 
+/**
+ * Read `root/<name>` only when it is a regular file whose real path stays inside `root`
+ * (symlinks to `~/.aws/credentials`, `/dev/zero` etc. are ignored), capped at the ingest byte limit.
+ */
+export function readLocalFileCapped(root: string, name: string, maxBytes = DEFAULT_INGEST_MAX_BYTES): string | undefined {
+  let real: string;
+  try {
+    const base = realpathSync(root);
+    const p = join(base, name);
+    if (!existsSync(p)) return undefined;
+    real = realpathSync(p);
+    if (!real.startsWith(base + sep)) return undefined;
+    const st = statSync(real);
+    if (!st.isFile() || st.size > maxBytes) return undefined;
+  } catch {
+    return undefined;
+  }
+  const fd = openSync(real, "r");
+  try {
+    const buf = Buffer.alloc(maxBytes + 1);
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    if (n > maxBytes) return undefined;
+    return buf.subarray(0, n).toString("utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Local directory → payload (package.json / pyproject.toml / Cargo.toml / go.mod + README). */
 export function ingestLocalDir(dir: string, fetchedAt = new Date().toISOString()): SourcePayload {
   const abs = resolve(dir);
-  const read = (f: string): string | undefined => {
-    const p = join(abs, f);
-    if (!existsSync(p)) return undefined;
-    if (statSync(p).size > DEFAULT_INGEST_MAX_BYTES) return undefined;
-    return readFileSync(p, "utf8");
-  };
+  const read = (f: string): string | undefined => readLocalFileCapped(abs, f);
   let name = basename(abs);
   let tagline = "";
   let language: string | undefined;
@@ -477,7 +591,7 @@ async function downloadOgImage(imageUrl: string, pageUrl: string, opts: IngestOp
   try {
     const abs = new URL(imageUrl, pageUrl);
     if (abs.protocol !== "https:") return undefined;
-    const res = await safeFetch(abs.href, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl });
+    const res = await safeFetch(abs.href, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl, lookupImpl: opts.lookupImpl });
     const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     const ext = IMAGE_EXT[type];
     if (res.status !== 200 || !ext || res.body.byteLength === 0) return undefined;
@@ -493,7 +607,7 @@ async function downloadOgImage(imageUrl: string, pageUrl: string, opts: IngestOp
 }
 
 async function ingestUrl(input: string, opts: IngestOptions): Promise<SourcePayload> {
-  const res = await safeFetch(input, { headers: { Accept: "text/html,application/xhtml+xml" }, timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl });
+  const res = await safeFetch(input, { headers: { Accept: "text/html,application/xhtml+xml" }, timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, fetchImpl: opts.fetchImpl, lookupImpl: opts.lookupImpl });
   if (res.status !== 200) throw new IngestError(`${new URL(input).host} returned HTTP ${res.status}`, "check the URL is public");
   const meta = parseOgMeta(res.body.toString("utf8"));
   const host = new URL(res.url).hostname.replace(/^www\./, "");

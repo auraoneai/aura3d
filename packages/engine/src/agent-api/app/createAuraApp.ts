@@ -33,8 +33,12 @@ import {
 } from "./directWebGL2Kernel.js";
 
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
+import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
+import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
 
 const DEFAULT_PHYSICS_ACCESS_KEY = Symbol.for("aura3d.physics.defaultAccess");
+/** Same key as GameEvidence's GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY; read lazily so this file keeps no edge to it. */
+const GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY = Symbol.for("aura3d.game.collectRuntimeEvidence");
 const gPhys = (): PhysicsWorldAccess | undefined =>
   (globalThis as Record<symbol, PhysicsWorldAccess | undefined>)[DEFAULT_PHYSICS_ACCESS_KEY];
 
@@ -211,7 +215,7 @@ const DEFERRED_HANDLE_EXTRA = S("play lookAt updateAttribute");
 const DEFERRED_NAMESPACES = S("camera xr effects atmosphere lighting feel post output quality time world loading");
 const DEFERRED_QUEUED_APP_EXTRA = S("resize cutCamera requestFrameCapture");
 const DEFERRED_BOOL_APP_METHODS = S("deviceLost forceContextLoss forceContextRestore");
-const DEFERRED_ASYNC_APP_METHODS = S("precompile capture exportScene lookSignature");
+const DEFERRED_ASYNC_APP_METHODS = S("precompile capture exportScene lookSignature inspectFrame");
 const NS_ASYNC = S("whenReady capture updateProbe rebakeIrradiance whenIdle isSupported enter exit");
 const NS_HANDLE = S("addChain burst spawn decal play");
 const INPUT_BOOL_METHODS = S("pressed held released buffered consume combo");
@@ -266,6 +270,21 @@ function createDeferredFullAuraApp(
   options: AuraCreateAppOptions,
   explicitPhysicsAccess?: PhysicsWorldAccess
 ): AuraApp {
+  // The app's asset channel exists from the first call, as on the core app: `app.loading` answers and
+  // `texture.load(url, { app })` joins it before the full runtime loads. A worker app owns its channel in the worker
+  // runtime, so it keeps the queued `loading` namespace until it mounts. Invalid `loading` options throw here, as on the core.
+  let assetChannel: PremountAssetChannel | undefined;
+  if (options.worker === undefined) {
+    const scope = createAppAssetEventScope({ onAssetProgress: options.onAssetProgress, onAssetError: options.onAssetError });
+    try {
+      const loading = createAppLoading(options.loading, scope.signal);
+      bindAppLoading(scope, loading);
+      assetChannel = { scope, loading };
+    } catch (error) {
+      scope.dispose();
+      throw error;
+    }
+  }
   const { canvas: mountedCanvas, created: createdCanvas } = mountDeferredCanvas(target);
   const mountTarget: AuraAppTarget = mountedCanvas ?? target;
   let realApp: AuraApp | undefined;
@@ -623,7 +642,8 @@ function createDeferredFullAuraApp(
       if (disposed) return undefined;
       const mounted = core.createAuraAppWithPhysicsWorldAccess(physicsAccess, mountTarget, {
         ...options,
-        scene: currentSceneInput
+        scene: currentSceneInput,
+        ...(assetChannel ? { [PREMOUNT_ASSET_CHANNEL]: assetChannel } : {})
       });
       if (disposed) { mounted.dispose(); return undefined; }
       realApp = mounted;
@@ -645,11 +665,14 @@ function createDeferredFullAuraApp(
     },
     (error: unknown) => {
       bootError = error instanceof Error ? error : new Error(String(error));
+      // No core app adopted the channel: close it so pending and later app-owned loads settle as cancelled.
+      assetChannel?.scope.dispose();
       return undefined;
     }
   );
   void bootPromise.catch(() => undefined);
 
+  let pendingNodesVersion = 0;
   const nodesFacade = {
     ids: () => realApp?.nodes.ids() ?? [...pendingHandles.keys()],
     has: (id: string) => realApp?.nodes.has(id) ?? pendingHandles.has(id),
@@ -664,18 +687,27 @@ function createDeferredFullAuraApp(
     add(node: AuraSceneNode | { build(): AuraSceneNode }, addOptions?: string | { readonly parent?: string }): AuraRuntimeNodeHandle {
       if (realApp) return callOn(realApp.nodes, "add", [node, addOptions]) as AuraRuntimeNodeHandle;
       pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "add", [node, addOptions]); });
-      const built = (node && typeof node === "object" && typeof (node as { build?: unknown }).build === "function")
-        ? (node as { build(): AuraSceneNode }).build()
+      // Same builder rule as the core registry: a builder serialises through toJSON() (and carries no `kind`).
+      const candidate = node as { readonly kind?: unknown; toJSON?: () => AuraSceneNode; build?: () => AuraSceneNode } | undefined;
+      const built = candidate && typeof candidate === "object" && !("kind" in candidate)
+        ? (typeof candidate.toJSON === "function" ? candidate.toJSON() : typeof candidate.build === "function" ? candidate.build() : undefined)
         : (node as AuraSceneNode | undefined);
+      pendingNodesVersion += 1;
       return (built ? registerPendingNode(built) : undefined) as AuraRuntimeNodeHandle;
     },
-    remove(id: string) {
-      if (realApp) return Boolean(callOn(realApp.nodes, "remove", [id]));
+    remove(idOrHandle: string | AuraRuntimeNodeHandle) {
+      if (realApp) return Boolean(callOn(realApp.nodes, "remove", [idOrHandle]));
+      // The public registry accepts an id or a handle; a pending handle carries its runtime id.
+      const id = typeof idOrHandle === "string" ? idOrHandle : idOrHandle?.id;
+      if (typeof id !== "string") return false;
       pendingNodeOps.push((mounted) => { callOn(mounted.nodes, "remove", [id]); });
       const existed = pendingHandles.delete(id);
       pendingEntries.delete(id);
+      if (existed) pendingNodesVersion += 1;
       return existed;
-    }
+    },
+    /** Increments on add/remove, as on the core registry. */
+    get version() { return realApp ? (realApp.nodes.version ?? 0) : pendingNodesVersion; }
   } as unknown as AuraRuntimeNodeRegistry<AuraRuntimeNodeHandle>;
 
   const runPendingStep = (dt: number): void => {
@@ -711,6 +743,8 @@ function createDeferredFullAuraApp(
     }
   });
 
+  // Before the core adopts it the facade owns the channel; afterwards the core app's disposal closes it.
+  const closeAssetChannel = (): void => { if (assetChannel) unbindAppAssetEventScope(facade); };
   const cleanupDeferred = (): void => {
     for (const disposeInput of [...deferredInputDisposers]) disposeInput();
     deferredInputDisposers.clear();
@@ -726,7 +760,9 @@ function createDeferredFullAuraApp(
     get scene() { return realApp ? realApp.scene : currentSnapshot; },
     get backend(): AuraBackend { return realApp ? realApp.backend : fallbackBackend; },
     get info() { return realApp?.info; },
-    get nodes() { return nodesFacade; },
+    // Once mounted, the core registry itself (same identity and full surface as a core app's `app.nodes`).
+    get nodes() { return realApp ? realApp.nodes : nodesFacade; },
+    get loading() { return realApp ? realApp.loading : assetChannel ? assetChannel.loading.api : getDeferredNs("loading") as unknown as AuraApp["loading"]; },
     get runtime() { return realApp ? realApp.runtime : { paused, frame: frameCount, time: elapsedTime, fps: 60, dt: 1 / 60 }; },
     get compute() { return realApp?.compute; },
     get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
@@ -741,6 +777,7 @@ function createDeferredFullAuraApp(
       else rebuildPendingNodes(currentSnapshot);
     },
     onFrame(cb: AuraFrameCallback) {
+      if (disposed) return () => {};
       frameCallbacks.add(cb);
       if (realApp) realUnsubs.set(cb, realApp.onFrame(cb));
       return () => { frameCallbacks.delete(cb); const u = realUnsubs.get(cb); if (u) { realUnsubs.delete(cb); u(); } };
@@ -752,8 +789,9 @@ function createDeferredFullAuraApp(
     },
     pause() { paused = true; pauseTouched = true; realApp?.pause(); },
     resume() { paused = false; pauseTouched = true; realApp?.resume(); },
-    advance(dt = 1 / 60) { if (!disposed) { if (realApp) realApp.advance(dt); else runPendingStep(dt); } },
-    step(dt = 1 / 60) { if (!disposed) { if (realApp) realApp.step(dt); else runPendingStep(dt); } },
+    // The core app decides once it exists (it throws after disposal); before that a disposed facade throws the same.
+    advance(dt = 1 / 60) { if (realApp) realApp.advance(dt); else if (disposed) throw new Error("Aura3D app is disposed."); else runPendingStep(dt); },
+    step(dt = 1 / 60) { if (realApp) realApp.step(dt); else if (disposed) throw new Error("Aura3D app is disposed."); else runPendingStep(dt); },
     stepAsync: async (dt = 1 / 60): Promise<void> => (await requireMounted()).stepAsync(dt),
     ready: async (): Promise<void> => { await bootPromise; },
     async readiness(opts?: AuraReadinessOptions): Promise<AuraReadyOutcome> {
@@ -763,22 +801,38 @@ function createDeferredFullAuraApp(
       return mounted.readiness(opts);
     },
     readyStrict: async (opts?: AuraReadinessOptions) => (await requireMounted()).readyStrict(opts),
+    // Core-app members a caller may read before the mount: no compile has run yet, and no renderer can capture.
+    compileEvidence: () => realApp ? (realApp.compileEvidence?.() ?? {}) : {},
+    getFrameCapture: (frame: object) => {
+      if (!realApp?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
+      return realApp.getFrameCapture(frame);
+    },
     contextLossSupport: () => realApp?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" as const },
     renderTermination: () => realApp?.renderTermination?.(),
     diagnostics: (): AuraDiagnostics => realApp ? realApp.diagnostics() : ({ backend: fallbackBackend, errors: bootError ? [bootError.message] : [], warnings: [], stats: { frame: frameCount, drawCalls: 0, triangles: 0 } } as unknown as AuraDiagnostics),
-    evidence: (o?: unknown) => realApp ? realApp.evidence(o as never) : ({ kind: "aura-game-runtime-evidence", backend: fallbackBackend, frame: frameCount, time: elapsedTime, warnings: [], errors: [] } as never),
-    dispose() { disposed = true; cleanupDeferred(); if (realApp) realApp.dispose(); else createdCanvas?.remove(); },
+    evidence: (o?: unknown) => {
+      if (realApp) return realApp.evidence(o as never);
+      // Not mounted yet (or never, in Node): collect from the pending nodes and the facade clock so the
+      // caller's input/bodies/collision/combat/HUD evidence is not dropped. GameEvidence registers the collector.
+      const collect = (globalThis as Record<symbol, unknown>)[GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY];
+      if (typeof collect === "function") {
+        return collect({ runtime: { paused, frame: frameCount, time: elapsedTime }, nodes: nodesFacade }, o ?? {}) as never;
+      }
+      return ({ kind: "aura-game-runtime-evidence", backend: fallbackBackend, frame: frameCount, time: elapsedTime, warnings: [], errors: [] } as never);
+    },
+    dispose() { disposed = true; cleanupDeferred(); if (realApp) realApp.dispose(); else { closeAssetChannel(); createdCanvas?.remove(); } },
     async disposeAsync(): Promise<void> {
       if (realApp) { disposed = true; cleanupDeferred(); return realApp.disposeAsync(); }
       if (disposed) return;
       disposed = true;
+      closeAssetChannel();
       const mounted = await bootPromise;
       if (mounted) await mounted.disposeAsync(); else createdCanvas?.remove();
       cleanupDeferred();
     }
   };
 
-  return new Proxy(base as unknown as AuraApp, {
+  const facade = new Proxy(base as unknown as AuraApp, {
     has: (targetObj, prop) => Reflect.has(targetObj, prop) || (typeof prop === "string" && isBaseVirtual(prop)) || Boolean(realApp && Reflect.has(realApp as object, prop)),
     get(targetObj, prop, receiver) {
       if (Reflect.has(targetObj, prop)) return Reflect.get(targetObj, prop, receiver);
@@ -799,6 +853,10 @@ function createDeferredFullAuraApp(
       return undefined;
     }
   });
+  // The app's asset channel exists from the first call: `texture.load(url, { app })` joins it before the core
+  // app exists, and the core adopts the same scope and manager when it mounts.
+  if (assetChannel) bindAppAssetEventScope(facade, assetChannel.scope);
+  return facade;
 }
 
 export function createAuraApp(target: AuraAppTarget, options: AuraCreateAppOptions, _physicsAccess?: PhysicsWorldAccess): AuraApp {

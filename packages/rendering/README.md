@@ -1,46 +1,75 @@
 # @aura3d/rendering
 
-`@aura3d/rendering` owns render-device abstraction, WebGL2/mock backends, buffers, geometry, textures, samplers, shader modules, shader libraries, material schemas, render pipelines, render graphs, lighting, shadows, diagnostics-facing render state, and particle rendering/effects.
+The renderer that `@aura3d/engine` runs on: render devices for WebGL2 and WebGPU, GPU resources, shader libraries,
+materials, render graphs and passes, lighting and shadows, post-processing, particles, world systems (water, sky,
+vegetation, terrain, weather, cities, space), volumetrics and the runtime quality governor.
 
-## Public API
+Apps do not import this package. `createAuraApp` from `@aura3d/engine` owns the renderer, and the engine's `material`,
+`lights`, `shadows`, `effects`, `sky`, `world` and `looks` namespaces compile down to it. The
+[rendering guide](../../docs/rendering/README.md) lists every one of those builders. Use `@aura3d/rendering` directly to
+extend the renderer: a custom device consumer, a paired GLSL/WGSL material, a pass, or a test that drives the renderer
+without the engine.
 
-- `RenderDevice`, `createRenderDevice`, `MockRenderDevice`, `WebGL2Device`, `WebGPUDevice` (from `@aura3d/rendering/webgpu`): backend lifecycle, resource creation, draw commands, diagnostics, WebGPU device-lost reporting, and explicit WebGPU capability handling.
-- `VertexFormat`, `VertexBuffer`, `IndexBuffer`, `Geometry`, `Texture`, `Sampler`, `UniformLayout`, `TextureBinding`: GPU resource and layout data, including texture readiness and color-space binding validation.
-- `PortableShaderMaterial`, `ShaderModule`, `ShaderLibrary`, `ShaderPreprocessor`, `SHADER_CHUNKS`: paired GLSL/WGSL custom materials, typed portable bindings, native compiler diagnostics, atomic live replacement, shader source ownership, named variants, reflection, preprocessing, and cache-safe revisions. See `docs/rendering/portable-custom-materials.md`.
-- `Material`, `MaterialInstance`, `MaterialBinding`, `UnlitMaterial`, `TexturedUnlitMaterial`, `PBRMaterial`, `NormalMappedPBRMaterial`, `MaterialPresetRegistry`: material schemas, uniform/texture binding, diagnostics, and presets.
-- `RenderGraph`, `ForwardPass`, `DepthPass`, `ShadowPass`, `ShadowMap`, `ShadowProjectionBuilder`, `CascadedShadowMaps`, `ToneMappingPass`, `BloomPass`, `FXAAPass`: pass orchestration, resource lifetime plans, forward rendering, depth/shadow contracts, cascade data, and deterministic post-process passes.
-- `ShaderGraphCompiler`, `A3D_AUTHOR_WGSL_CHUNKS`, `SSR_GUIDES`, `validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`, `webgpuTaaEligible`: GLSL/WGSL shader-graph lowering (including WGSL compute & integer atomics), forward per-pixel SSR material guides (single-sample and 4x MSAA, `#include <a3d_ssr>`), and single-sample native WebGPU TAA resolve helpers.
-- `RuntimeQualityGovernor`, `RUNTIME_QUALITY_LADDER`: zero-remount runtime quality stepping across the 6.0 budgeted trimmed-mean default (`policy: "p95"`), the 6.1 opt-in 120-frame nearest-rank p95 policy (`policy: "p95-120"`), and the direct thermal ladder (`docs/api/quality-governor.md`).
-- `LightCollector`, `LightUniforms`, `LightingDebug`: directional, point, and spot light collection, uniform packing, and debug lines.
-- `Renderer`: public facade for render source submission, resize, diagnostics, and disposal.
-- `Particle`, `ParticleEmitter`, particle modules, `ParticleRenderer`, `ParticleRenderPass`, `GPUParticleBackend`, `ParticleSystem`: CPU/GPU particle spawn/update contracts, diagnostics counters, and render integration.
+## Entry points
 
-## Selecting a device
+| Specifier | What it exports |
+| --- | --- |
+| `@aura3d/rendering` | Devices (`createRenderDevice`, `WebGL2Device`, `MockRenderDevice`), `Renderer`, resources (`VertexBuffer`, `IndexBuffer`, `Geometry`, `Texture`, `Sampler`, `TextureBinding`), shaders (`ShaderLibrary`, `ShaderModule`, `createDefaultShaderLibrary`, `SHADER_CHUNKS`, `A3D_AUTHOR_WGSL_CHUNKS`, `PortableShaderMaterial`), materials (`Material`, `UnlitMaterial`, `PBRMaterial`), passes (`RenderGraph`, `ForwardPass`, `DepthPass`, `ShadowPass`, `CascadedShadowMaps`, `ToneMappingPass`, `BloomPass`, `FXAAPass`), lighting (`LightCollector`), particles (`ParticleSystem`, `GPUParticleBackend`), compute (`ComputePipeline`), quality (`RuntimeQualityGovernor`, `RUNTIME_QUALITY_LADDER`), animation rendering (`createAnimationRenderPreset`, `applyAnimationRenderPreset`) |
+| `@aura3d/rendering/webgpu` | `WebGPUDevice` and WebGPU pipelines: deferred, visibility buffer, meshlets, GPU sort, Gaussian splat sort, WebGPU bloom and TAA |
+| `@aura3d/rendering/production-runtime` | The production frame graph and passes (opaque, depth prepass, contact shadows, DOF, colour grading, FXAA, bloom), PMREM, physical PBR material, light manager |
+| `@aura3d/rendering/world` | Water, ocean, sky, clouds, vegetation, terrain, weather, city and space systems behind `world.*` and `sky.*` |
+| `@aura3d/rendering/lighting` | Lightmap and probe baking, voxel indirect lighting (also published as `@aura3d/engine/lighting`) |
+| `@aura3d/rendering/shader-graph` | Shader-graph document types and errors |
+| `@aura3d/rendering/volumetrics` | Gaussian splat and scalar volume renderers |
+| `@aura3d/rendering/reflection-surfaces` | Planar reflective surfaces and the SSR pass |
+| `@aura3d/rendering/extension-scalar-atlas` | Scalar atlas shared by renderer extensions |
+| `@aura3d/rendering/contracts`, `@aura3d/rendering/lanes`, `@aura3d/rendering/reference` | Shared contract types, engine integration lanes, and reference post passes used by tests |
 
-Await `createRenderDevice` to load the implementation for the selected
-backend. A host that already owns a WebGL2 context can lend it to a device
-by passing the matching canvas. Dispose the device before the host reuses
-the context.
+## Example: a device and a portable material
+
+`createRenderDevice` loads the backend you ask for. A host that already owns a WebGL2 context can lend it; dispose the
+device before the host reuses the context.
 
 ```ts
-import { createRenderDevice } from "@aura3d/rendering";
+import { createRenderDevice, createDefaultShaderLibrary, PortableShaderMaterial } from "@aura3d/rendering";
 
 export async function borrowDevice(context: WebGL2RenderingContext) {
   return createRenderDevice({ backend: "webgl2", canvas: context.canvas, context });
 }
+
+export function pulseMaterial() {
+  const shaderLibrary = createDefaultShaderLibrary();
+  return new PortableShaderMaterial({
+    shaderLibrary,
+    name: "pulse",
+    sources: {
+      glsl: {
+        vertex: "#version 300 es\nlayout(location=0) in vec3 a_position;\nuniform mat4 u_modelViewProjection;\nvoid main(){gl_Position=u_modelViewProjection*vec4(a_position,1.0);}",
+        fragment: "#version 300 es\nprecision highp float;\nuniform vec3 u_color;\nout vec4 outColor;\nvoid main(){outColor=vec4(u_color,1.0);}"
+      },
+      wgsl: {
+        vertex: "/* @aura3d-bindings */\n@vertex fn vs_main(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{ return aura.u_modelViewProjection*vec4<f32>(p,1.0); }",
+        fragment: "/* @aura3d-bindings */\n@fragment fn fs_main()->@location(0) vec4<f32>{ return vec4<f32>(aura.u_color,1.0); }"
+      }
+    },
+    uniforms: [{ name: "u_color", kind: "vec3", value: [0.2, 0.7, 1] }]
+  });
+}
 ```
 
-For a WebGPU route that needs real drawing, request `backend: "webgpu"`
-with `requireNativeRendering: true` and handle device creation failure.
-Supply required adapter features and limits through `webgpuRequiredFeatures`
-and `webgpuRequiredLimits`. A borrowed WebGL2 context is invalid on that route.
+For WebGPU, pass `backend: "webgpu"` with `requireNativeRendering: true`, and list required adapter features in
+`webgpuRequiredFeatures`. A borrowed WebGL2 context is invalid on that path.
+
+## Guides
+
+- [Rendering guide](../../docs/rendering/README.md): every engine-level look, material, light, effect and world system.
+- [Portable custom materials](../../docs/rendering/portable-custom-materials.md): paired GLSL/WGSL materials, bindings, diagnostics, hot reload.
+- [Renderer lifecycle](../../docs/rendering/renderer-lifecycle.md): ownership, disposal and context loss.
+- [Weighted transparency](../../docs/rendering/native-transparency.md).
+- [Runtime quality governor](../../docs/api/quality-governor.md).
+- [Extension points](../../docs/architecture/extension-points.md): the supported low-level extension contract. `renderer.device` is a readonly escape hatch; the renderer owns and disposes it.
 
 ## Verification
 
-Renderer resources, portable custom materials, vertex formats, shader libraries, shader markers, material binding, PBR lighting, render graph ordering/lifetime plans, deterministic tone-mapping/bloom/FXAA post-process passes, shadow pass/projection, lighting debug cascades, particle rendering, GPU particle spawn/update paths, WebGPU device-lost diagnostics, WebGL2 browser pixels, visual pixels, shader verification, and performance baselines are covered by `tests/unit/rendering/*.test.ts`, `tests/browser/portable-custom-materials.spec.ts`, `tests/browser/rendering-webgl2.spec.ts`, `tests/browser/shadow-browser.spec.ts`, `tests/browser/particle-browser.spec.ts`, `tests/browser/gpu-particle-backend.spec.ts`, `tests/visual/*.spec.ts`, and `tests/performance/system-baselines.ts`. Export and import consistency is covered by `pnpm verify:exports` and `pnpm verify:imports`.
-
-The supported low-level extension contract, lifecycle ownership, semantic-version
-compatibility policy, and two external-consumer proofs are documented in
-`docs/architecture/extension-points.md` and gated by
-`pnpm renderer:extension-escape-hatch`. `renderer.device` is a public readonly
-escape hatch; the renderer owns that device and disposes it.
+Unit tests live in `tests/unit/rendering/`; browser pixel tests run remotely (`tools/remote-acr/run.sh`). Renderer
+claims follow [rendering proof required](../../docs/agents/rendering-proof-required.md).

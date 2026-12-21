@@ -28,8 +28,11 @@ export const PRESET_IR_SECONDS: Record<Exclude<ReverbPreset, "none">, number> = 
   underwater: 1.4
 };
 
-export const presetIrUrl = (preset: ReverbPreset, extension: string): string | undefined =>
-  preset === "none" ? undefined : `assets/ir/${preset}.${extension}`;
+/** Default base of the bundled impulse responses (document-relative, as before). */
+export const DEFAULT_IR_BASE = "assets/ir/";
+
+export const presetIrUrl = (preset: ReverbPreset, extension: string, base: string = DEFAULT_IR_BASE): string | undefined =>
+  preset === "none" ? undefined : `${base.endsWith("/") ? base : `${base}/`}${preset}.${extension}`;
 
 export interface ReverbSendOptions {
   readonly ctx: SoundGraphContext;

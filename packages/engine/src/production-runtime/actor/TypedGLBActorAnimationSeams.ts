@@ -187,8 +187,7 @@ export function prd06ConstraintLaneReady(): Promise<unknown> {
 type Vec3 = readonly [number, number, number];
 
 /**
- * T3.5 — lane-internal `AuraConstraintSpec` (CCR-06-4 still pending, so the
- * C-19 `ik.add(spec)` handle carries `unknown`; this is the typed lane shape).
+ * T3.5 — the `ik.add(spec)` constraint shape (C-19 `AuraIkConstraintSpec`).
  * World-space `target` accepts a literal vector, a runtime node id/name, or a
  * `{ socket: bone }` ref resolved per frame by the registering context.
  */
@@ -349,8 +348,8 @@ import type {
 } from "@aura3d/animation/lanes";
 
 /**
- * T4.1 — lane shape for `springBones.add(spec)` (CCR-06-4 pending, so the C-19
- * handle carries `unknown`). One spec = one or more named chains; each chain
+ * T4.1 — chain shape for `springBones.add(spec)` (C-19 `AuraSpringBonesSpec`).
+ * One spec = one or more named chains; each chain
  * is root-first bone names plus dynamics tuning (preset or explicit fields).
  */
 export interface Prd06SpringChainSpec {

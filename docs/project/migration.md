@@ -1,8 +1,8 @@
 # Migrating three.js code to Aura3D
 
-Version: 6.1.2
+Version: 6.4.2
 
-Current release: Aura3D 6.0.0.
+Current release: Aura3D 6.4.2.
 
 ## Current migration surface
 
@@ -52,4 +52,4 @@ Upgrading an Aura3D 5.x app: read [docs/migration/5-to-6.md](../migration/5-to-6
 | Runtime decals | dropped | drawn | `qualityRebuild: { flags: { A3D_QR_VFX_DECALS: false } }` |
 | glTF `MSFT_lod` | LOD0 only | distance LOD | `qualityRebuild: { flags: { A3D_QR_ASSETS_LOD: false } }` |
 
-Re-check per game with a same-build A/B (`?aura3d-defaults=off` against the default URL): frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-unreleased) and the [5-to-6 guide](../migration/5-to-6.md).
+Re-check per game with a same-build A/B (`?aura3d-defaults=off` against the default URL): frame time on the slowest target device (`app.diagnostics().visualDefaults.steppedDown` shows what the governor dropped), dark creases from AO on hand-baked AO textures (opt out of AO), reflections on matte floors (opt out of SSR), and penumbra width on tuned sun shadows (opt out of contact hardening, or set `lightSize`). The full list is in the [CHANGELOG](../../CHANGELOG.md#600-2026-12-15) and the [5-to-6 guide](../migration/5-to-6.md).

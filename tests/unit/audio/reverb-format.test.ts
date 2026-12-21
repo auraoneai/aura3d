@@ -42,6 +42,8 @@ describe("ReverbSend (PRD-09 §6.8/§17)", () => {
   it("presetIrUrl renders the pack path; 'none' has none", () => {
     expect(presetIrUrl("hall", "opus.webm")).toBe("assets/ir/hall.opus.webm");
     expect(presetIrUrl("none", "opus.webm")).toBeUndefined();
+    expect(presetIrUrl("hall", "m4a", "/audio/ir")).toBe("/audio/ir/hall.m4a");
+    expect(presetIrUrl("street", "m4a", "https://cdn.test/ir/")).toBe("https://cdn.test/ir/street.m4a");
   });
 });
 

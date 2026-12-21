@@ -1,4 +1,4 @@
-/** 5.7.0 feel kit: hit-stop rig, procedural SFX, screen fx, score popups, seeded RNG and procedural VFX sheets. */
+/** Game feel kit: hit-stop rig, procedural SFX, screen fx, score popups, seeded RNG and procedural VFX sheets. */
 export { createImpactRig } from "./impactRig";
 export type { ImpactRig, ImpactRigOptions, ImpactRigTrigger, ImpactRigFrame } from "./impactRig";
 export { createProceduralSfx } from "./proceduralSfx";

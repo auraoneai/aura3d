@@ -1,121 +1,87 @@
-# Aura3D App API
+# App API (`createAuraApp`)
 
-Use `@aura3d/engine` for the public authoring surface. Public app examples
-should mount one Aura app, use typed assets, and mutate runtime nodes through
-the returned app handle.
+`createAuraApp(target, options)` mounts a scene on a canvas element or CSS selector and returns the app handle. The app owns the renderer, resize, the frame loop, input, physics, and disposal. Every route, template and game in this repo starts here (games through `createGameApp`, or `createGame` from `@aura3d/engine/game`, which mounts an app for you). Parameter and option types: [api-signatures.md](../agents/api-signatures.md#createauraapp). Lifecycle order: [engine-lifecycle.md](../concepts/engine-lifecycle.md).
 
 ```ts
 import { camera, createAuraApp, lights, material, model, scene } from "@aura3d/engine";
 import { assets } from "./aura-assets";
 
 const app = createAuraApp("#app", {
-  diagnostics: { overlay: true },
+  diagnostics: true,
   scene: scene()
-    .add(model(assets.product, { material: material.pbr() }))
+    .add(model(assets.robot, { material: material.pbr({ roughness: 0.4 }) }).runtime({ id: "robot" }))
     .add(lights.studio())
     .camera(camera.orbit({ distance: 4 }))
 });
+
+const off = app.onFrame(({ time }) => {
+  app.nodes.require("robot").setRotation(0, time * 0.5, 0);
+});
+void app.ready().then(() => console.log(app.diagnostics().renderer?.qualityProfile.id));
 ```
 
-For typed GLB first-load framing, use `camera.frameAsset(assets.product, {
-targetHeight })`. This frames the typed asset from manifest bounds through the
-root `createAuraApp` path. It is not a semantic grounding API; if a route needs
-tire, foot, road, or contact-point guarantees, keep that claim blocked until the
-grounding contract and diagnostics are implemented and screenshot-proven.
+## Options
 
-## App Handle
+The required key is `scene` (a `scene()` builder or a snapshot). The common optional keys:
 
-`createAuraApp(...)` returns the mounted app handle:
+| Option | What it does |
+|---|---|
+| `renderer` | Backend and quality: `backend: "auto" \| "webgl2" \| "webgpu"`, `mode`, `qualityProfile`, `renderScale`, `runtimeQualityPolicy` (`"p95"`, `"p95-120"`, `"legacy"`, `"off"`), `targetFrameRate`, `bloomFusion`, `shaderFailures`, and more ([quality-governor.md](quality-governor.md)) |
+| `quality` | `"auto"`, `"production"`, `"safe-basic"` or `"cinematic"` |
+| `effects` | `false` turns off the default post stages; an object opts out per stage (`{ ambientOcclusion: false }`, `{ screenSpaceReflections: false }`, `{ contactHardeningShadows: false }`, `{ bloom: false }`, `{ grade: false }`) |
+| `pixelRatio`, `resize`, `autoStart`, `preserveDrawingBuffer` | Canvas sizing and start behaviour |
+| `frameMode` | `"sync"` (default) or `"async"`; async apps use `stepAsync` and `screenshotAsync` |
+| `loop` | Frame loop options (fixed step, max substeps) |
+| `physics` | Collision layers and physics world settings for `app.physics` |
+| `camera`, `lighting`, `output`, `animation`, `assets`, `formatRegistry` | Defaults for the matching app extensions |
+| `loading`, `onAssetProgress`, `onAssetError` | Loading manager callbacks ([parity-loading.md](parity-loading.md)) |
+| `diagnostics` | `true` or options (`{ overlay: true }`) |
+| `strict` | Turn mount failures and invalid options into thrown errors instead of diagnostics |
+| `accessibility` | `reducedMotion`, `reducedFlash`, `highContrast` |
+| `worker` | Render in a worker; see `@aura3d/engine/worker` ([worker-renderer.md](worker-renderer.md)) |
+| `xr` | WebXR backend selection |
 
-- `app.nodes`: runtime nodes declared with `.runtime(game.runtimeNode("id"))`.
-- `app.onFrame(callback)`: per-frame route logic.
-- `app.input(options)`: app-owned input controller disposed with the app.
-- `app.pause()`, `app.resume()`, `app.step(dt)`: runtime control for tests and replays.
-- `app.setScene(scene)`: replace the scene for route-level swaps, not every frame.
-- `app.diagnostics()`, `app.evidence()`, `app.screenshot()`: source/runtime reporting.
-- `app.dispose()`: release listeners, frame callbacks, inputs, and renderer resources.
+## The app handle
 
-## Renderer Boundary
+| Group | Members |
+|---|---|
+| Readiness | `ready()` resolves when the mount finished (also on failure, which is reported in `diagnostics().errors`); `readiness({ stage })` returns the explicit outcome; `readyStrict()` rejects on failure, cancellation or disposal. `stage: "first-frame"` settles only after a frame with no draws waiting on shader compilation. |
+| Frame loop | `onFrame(cb)` returns an unsubscribe; `offFrame(cb)`; `pause()`, `resume()`; `step(dt)` renders one frame; `advance(dt)` runs callbacks and physics without rendering; `stepAsync(dt)` for async frames; `onRender(cb)` |
+| Scene | `nodes` (runtime node registry: `get`, `require`, `has`, `ids`, `all`), `scene` (current snapshot), `setScene(builder)` for route-level swaps, `exportScene()` |
+| Extensions | `camera` (live camera controller, [camera-rig.md](camera-rig.md)), `physics` (bodies registered by node name: `app.physics.bodies.require("crate")`), `input(options)`, `atmosphere`, `effects`, `post`, `lighting`, `output`, `quality`, `time`, `feel`, `world`, `loading`, `xr`, `compute` (WebGPU only) |
+| Rendering controls | `setPerformanceQuality`, `setQualityTier`, `setPixelRatio`, `setClearColor`, `setOutput`, `addPostPass`, `setPassUniform`, `cutCamera`, `precompile` |
+| Output and evidence | `diagnostics()`, `evidence()`, `screenshot()`, `screenshotAsync()`, `capture({ type })`, `inspectFrame`, `lookSignature()` |
+| Failures | `onDeviceLost`, `onDeviceRestored`, `deviceLost()`, `onRendererError`, `onShaderError`, `onRenderTermination`, `renderTermination()` |
+| Teardown | `dispose()` releases listeners, frame callbacks, inputs and GPU resources; `disposeAsync()` also waits for pending submissions |
 
-`createAuraApp` accepts public renderer selection metadata. This is deliberately
-claim-safe: every renderable scene made from public safe nodes uses the production
-runtime by default, diagnostics record the requested mode/profile and mounted
-backend, and raw/remote model URLs are rejected from that path with typed-asset
-migration guidance. `safe-basic` remains an explicit compatibility mode, not the
-default renderer.
+Members marked optional in the type (`camera?`, `screenshotAsync?`, ...) are present once their provider registered; use optional chaining (`app.camera?.setPose(...)`).
+
+Runtime nodes: give a node an id with `.runtime({ id })` (or `.runtime(game.runtimeNode("id"))`) and read it back with `app.nodes.require(id)`. Handles expose `setPosition`, `setRotation`, `setScale`, `setTransform`, `translate`, `setVisible` and node-specific methods; `model(...)` handles add `part(name)`, material overrides and animation.
+
+## Renderer selection
 
 ```ts
-const app = createAuraApp("#app", {
-  renderer: {
-    mode: "production",
-    fallback: "safe-basic",
-    qualityProfile: "production"
-  },
-  scene: scene().add(model(assets.product)).add(lights.studio())
-});
+import { createAuraApp, lights, model, scene } from "@aura3d/engine";
+import { assets } from "./aura-assets";
 
-console.log(app.diagnostics().renderer?.qualityProfile.id);
+const app = createAuraApp("#app", {
+  renderer: { backend: "auto", qualityProfile: "production" },
+  scene: scene().add(model(assets.robot)).add(lights.studio())
+});
 console.log(app.diagnostics().renderer?.warnings);
 ```
 
-Current profiles:
+Quality profiles (`renderer.qualityProfile`): `safe-basic` (conservative features; an explicit `mode: "safe-basic"` selects the compatibility WebGL2 renderer), `production` (the default for renderable scenes), `cinematic` (high-DPI and post), and `experimental-webgpu` (diagnostics-only unless adapter, render and screenshot evidence all pass). `renderer.qualityProfiles()` and `renderer.qualityProfile(id)` on the root `renderer` namespace return the same metadata without mounting.
 
-- `safe-basic`: conservative public feature profile on the production renderer;
-  an explicit `mode: "safe-basic"` selects the compatibility WebGL2 renderer.
-- `production`: supported production-runtime profile for public primitives and
-  generated typed GLB assets. Unsafe/raw model URLs are rejected rather than
-  silently rendered by a different backend. Selecting this profile does not
-  prove full PBR, HDR, shadow, postprocess, WebGPU, or skinned-animation parity
-  without route-specific browser evidence.
-- `cinematic`: explicit request profile for future high-DPI/postprocess/shadow
-  proof; currently fallback-only through the root path.
-- `experimental-webgpu`: diagnostics-only request profile unless adapter,
-  backend, dispatch, render, and screenshot evidence all pass.
+Selecting a profile is not proof of a feature. A canvas without WebGL2 errors instead of painting a fake frame. Docs and examples must name the path they prove (root `createAuraApp`, `@aura3d/rendering` internals, CLI pipeline, template scaffold, prototype, roadmap); see [claims-and-boundaries.md](../agents/claims-and-boundaries.md).
 
-The root app path still decides its runtime internally:
+`app.diagnostics().renderPath` reports `{ path: "direct" | "hdr-msaa", quality, reason, bloomFusion }`. `?aura3d-render=auto|production|safe-basic|cinematic` overrides `quality` for one page load. `renderer.bloomFusion` is `"separable"` (default) or `"fused-2d"` (`?aura3d-bloom-fusion=` overrides it); fusion runs only under `auto` or `cinematic` on the HDR path with `effects.bloom`. On the PBR viewer bench at 640x360 on software WebGL2, `fused-2d` drew fewer calls but ran slower (`evidence/vs-threejs/bloom-fusion-cost.json`), so it stays opt-in. An invalid option in code throws `QUALITY_OPTION_INVALID`; an invalid URL value warns once with `QUALITY_URL_IGNORED`.
 
-- Browser canvas plus renderable safe scene nodes use `production-runtime` by
-  default; inspect `app.diagnostics().renderer.runtime.backend` for mounted
-  evidence.
-- Explicit `mode: "safe-basic"` uses the compatibility WebGL2 renderer. A real
-  production initialization failure may use that reported fallback, but the
-  route cannot continue claiming production-renderer evidence.
-- Canvas2D is a schematic diagnostic for non-renderable/headless inspection
-  only. A renderable scene without WebGL2 errors instead of painting a plausible
-  fake 3D frame.
-- Advanced production-runtime and postprocess APIs live in lower-level packages
-  such as `@aura3d/rendering` or lazy helpers; importing those is not the same
-  as proving the root safe API renders the feature.
+## Asset boundary
 
-Docs and examples must name the path they are proving: root `createAuraApp`,
-`@aura3d/rendering` production/runtime internals, CLI asset pipeline, template
-scaffold, prototype, or roadmap.
+Scene code imports generated typed assets and loads them with `model(assets.x)`. Do not use string model ids, invented GLB URLs, `GLTFLoader`, `three` or renderer internals in public examples. Generated diagnostics snapshots are for tests and bug reports, not an alternate authoring language. For GLBs a game ships itself, see [model-loader.md](model-loader.md).
 
-### Render path and bloom fusion
+## Related
 
-`app.diagnostics().renderPath` reports `{ path: "direct" | "hdr-msaa", quality, reason, bloomFusion }`. `?aura3d-render=auto|production|safe-basic|cinematic` overrides `quality` for one page load, so you can compare a page's two render paths without rebuilding.
-
-`renderer.bloomFusion` is `"separable"` (default) or `"fused-2d"`; `?aura3d-bloom-fusion=` overrides it. Fusion runs only under `quality: "auto"` or `"cinematic"`, on the HDR path, in a scene with `effects.bloom`; otherwise the report says `"off"`, and `production` never fuses. Measured on the PBR viewer bench at 640x360 on software WebGL2, `fused-2d` drew fewer calls but ran slower than `separable`, so it stays opt-in (`evidence/vs-threejs/bloom-fusion-cost.json`).
-
-An invalid option in code throws `QUALITY_OPTION_INVALID`. An invalid URL value warns once with `QUALITY_URL_IGNORED` (console and `diagnostics().warnings`) and keeps the code value; strict apps throw instead.
-
-`renderer.qualityProfiles()` and `renderer.qualityProfile(id)` expose the same
-profile metadata without mounting an app. Public examples may show these
-diagnostics, but may not claim specific production-renderer features from the
-root path until the route has browser screenshots, diagnostics, and pixel or
-runtime assertions for those exact features.
-
-## Asset Boundary
-
-Scene code should import generated typed assets:
-
-```ts
-import { assets } from "./aura-assets";
-
-scene().add(model(assets.robot));
-```
-
-Do not use string model ids, invented GLB URLs, `GLTFLoader`, `three`, or
-renderer internals in public root examples. The scene description is source
-code. Generated diagnostics snapshots are for tests and bug reports, not an
-alternate authoring language.
+- `defineStage` and `defineModelViewer` (root): host-clocked mounts for multi-canvas pages, where the host calls `frame(dt)` itself.
+- [root-exports.md](root-exports.md), [api-surface.md](../agents/api-surface.md), [stability-policy.md](stability-policy.md).

@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("final subsystem ownership", () => {
   it("covers every package and every package source file exactly once", () => {
     const report = JSON.parse(readFileSync("tests/reports/final-subsystem-ownership.json", "utf8"));
     expect(report.pass).toBe(true);
-    expect(report.packageCount).toBe(29);
+    // One disposition per packages/<dir> with a package.json (the tool fails the report otherwise).
+    const manifests = readdirSync("packages").filter((dir) => existsSync(`packages/${dir}/package.json`));
+    expect(report.packageCount).toBe(manifests.length);
     expect(new Set(report.subsystems.flatMap((entry: { files: string[] }) => entry.files)).size).toBe(report.sourceFilesClassified);
     expect(report.packages.every((entry: { disposition?: string }) => Boolean(entry.disposition))).toBe(true);
     expect(report.subsystems.every((entry: { compiledCost?: { gzipBytes: number }; maintenanceReferenceCount?: number }) => entry.compiledCost && typeof entry.compiledCost.gzipBytes === "number" && typeof entry.maintenanceReferenceCount === "number")).toBe(true);

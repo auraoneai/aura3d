@@ -334,3 +334,38 @@ describe("native game-sound loading and policy isolation", () => {
     engine.dispose();
   });
 });
+
+describe("native game-sound reverb impulse-response URL", () => {
+  const irFetch = () => vi.fn(async (url: RequestInfo | URL, _init?: RequestInit) => response(String(url)));
+  const engineWith = (irBase?: string) => {
+    const ctx = new FakeContext();
+    ctx.decodeAudioData = async () => buffer();
+    return createGameSoundEngine({
+      context: ctx,
+      tier: "high",
+      reverb: "hall",
+      ...(irBase === undefined ? {} : { irBase }),
+      cues: { blip: { bus: "sfx", play: () => undefined } }
+    });
+  };
+
+  it("keeps the document-relative assets/ir/ default", async () => {
+    const fetch = irFetch();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("location", { href: "https://site.test/examples/racer/index.html" });
+    const engine = engineWith();
+    await flush();
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("https://site.test/examples/racer/assets/ir/hall.opus.webm");
+    engine.dispose();
+  });
+
+  it("loads impulse responses from irBase so subpath routes can point at the shared tree", async () => {
+    const fetch = irFetch();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("location", { href: "https://site.test/examples/racer/index.html" });
+    const engine = engineWith("/audio/ir");
+    await flush();
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("https://site.test/audio/ir/hall.opus.webm");
+    engine.dispose();
+  });
+});

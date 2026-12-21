@@ -1,5 +1,6 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import {createAuraApp, primitives, surfaces} from '@aura3d/engine';
+import { AudioContextManager } from '@aura3d/engine/audio';
 import {
   createPresentationMode,
   preserveHotState,
@@ -120,6 +121,8 @@ function decorateWorkcellWeathering(workcell: ReturnType<typeof buildWorkcell>) 
 }
 function createWorkcellSpatialAudio(acoustics: ReturnType<typeof createWorkcellAcoustics>) {
   let ctx: AudioContext | null = null;
+  // Output tap on the page-wide shared context; dispose detaches it instead of closing the shared context.
+  let out: GainNode | null = null;
   let servoOsc: OscillatorNode | null = null;
   let servoGain: GainNode | null = null;
   let wetGain: GainNode | null = null;
@@ -128,10 +131,13 @@ function createWorkcellSpatialAudio(acoustics: ReturnType<typeof createWorkcellA
 
   function unlock(listenerEye: Point) {
     if (ctx || typeof window === 'undefined') return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (typeof window.AudioContext !== 'function') return;
     try {
-      ctx = new AudioCtx();
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
+      out = ctx.createGain();
+      out.connect(ctx.destination);
       const ir = acoustics.traceImpulseResponse([0, 0.45, 0.1], listenerEye, { rayCount: 20, maxBounces: 3, seed: 401 });
       const rt60 = acoustics.computeEyringRt60({
         volumeM3: 11 * 4.2 * 10,
@@ -180,8 +186,8 @@ function createWorkcellSpatialAudio(acoustics: ReturnType<typeof createWorkcellA
       panner.connect(dryGain);
       panner.connect(convolver);
       convolver.connect(wetGain);
-      dryGain.connect(ctx.destination);
-      wetGain.connect(ctx.destination);
+      dryGain.connect(out);
+      wetGain.connect(out);
       servoOsc.start();
     } catch {
       ctx = null;
@@ -217,7 +223,8 @@ function createWorkcellSpatialAudio(acoustics: ReturnType<typeof createWorkcellA
 
   function dispose() {
     try { servoOsc?.stop(); } catch { /* noop */ }
-    void ctx?.close().catch(() => {});
+    out?.disconnect();
+    out = null;
     ctx = null;
     servoOsc = null;
     servoGain = null;

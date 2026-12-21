@@ -65,7 +65,7 @@ import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
-import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
+import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { ProductionEffectSystem } from "../../production-runtime/effects/ProductionEffectSystem.js";
@@ -1275,7 +1275,9 @@ export function createAuraAppWithPhysicsWorldAccess(
   let disposed = false;
   let disposingApp = false;
   const liveVetoReleases = new Set<() => void>();
-  const assetEventScope = startupAssetScope = createAppAssetEventScope({
+  // A lazily mounted facade already handed out this app's channel; adopt it so its loads and `app.loading` continue.
+  const premountChannel = (options as { readonly [PREMOUNT_ASSET_CHANNEL]?: PremountAssetChannel })[PREMOUNT_ASSET_CHANNEL];
+  const assetEventScope = startupAssetScope = premountChannel?.scope ?? createAppAssetEventScope({
     onAssetProgress: options.onAssetProgress,
     onAssetError: options.onAssetError
   });
@@ -1283,7 +1285,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // unique runtime owner now so model requests capture the right channel.
   bindAppAssetEventScope(runtimeOwner, assetEventScope);
   // The loading manager counts and rewrites loads on this same channel; it stops when the scope closes.
-  const appLoading = createAppLoading(options.loading, assetEventScope.signal);
+  const appLoading = premountChannel?.loading ?? createAppLoading(options.loading, assetEventScope.signal);
   bindAppLoading(assetEventScope, appLoading);
   let animationHandle = 0;
   let productionController: WebGLRenderController | undefined;

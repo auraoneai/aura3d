@@ -250,3 +250,39 @@ describe("mixBroadcastBuffers with sfxClips", () => {
     expect(peakOf(res.pcmStereo)).toBe(0);
   });
 });
+
+describe("CLI argument guards (no file writes, no paid calls)", () => {
+  it("foley/bed --help prints usage instead of running the verb", async () => {
+    const { runFoleyVerb, runBedVerb } = await import("../scripts/foley");
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (...a: unknown[]) => void logs.push(a.join(" "));
+    try {
+      expect(await runFoleyVerb(["render-bank", "--help"])).toBe(0);
+      expect(await runBedVerb(["bed", "--help"])).toBe(0);
+    } finally {
+      console.log = orig;
+    }
+    expect(logs.join("\n")).toMatch(/usage: foley/);
+    expect(logs.join("\n")).toMatch(/usage: bed --procedural/);
+  });
+
+  it("audio-prism refuses a value flag that would swallow --dry-run", async () => {
+    const { parseCliArgs, AudioPrismUsageRequest } = await import("../scripts/audio-prism");
+    expect(() => parseCliArgs(["--voice", "--dry-run"])).toThrow(/Missing value for --voice/);
+    expect(() => parseCliArgs(["--procedural-bed"])).toThrow(/Missing value/);
+    expect(() => parseCliArgs(["--bogus"])).toThrow(/Unknown argument/);
+    expect(() => parseCliArgs(["--help"])).toThrow(AudioPrismUsageRequest);
+    expect(parseCliArgs(["--voice", "abc", "--dry-run"])).toMatchObject({ voiceId: "abc", dryRun: true });
+  });
+
+  it("audio-sync wrapper rejects unknown flags and forwards --help", async () => {
+    const { checkAudioSyncArgs } = await import("../scripts/lib/audio-sync-args");
+    expect(checkAudioSyncArgs(["--help"])).toEqual({ help: true });
+    expect(checkAudioSyncArgs(["-h"])).toEqual({ help: true });
+    expect(checkAudioSyncArgs(["--dryrun"]).error).toMatch(/unknown flag/);
+    expect(checkAudioSyncArgs(["--voice", "--dry-run"]).error).toMatch(/missing value/);
+    expect(checkAudioSyncArgs(["oops"]).error).toMatch(/unexpected argument/);
+    expect(checkAudioSyncArgs(["--voice", "v1", "--procedural-bed=docu_drone", "--repace", "--dry-run"])).toEqual({});
+  });
+});

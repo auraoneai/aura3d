@@ -1,8 +1,7 @@
-# Transparent canvas output (`output.alphaMode`, 5.7.0)
+# Transparent canvas output (`output.alphaMode`)
 
 A canvas that keeps its alpha composites the 3D scene over the page: the page shows through the background, shadows on a
-`material.shadow` catcher darken it partially, and anti-aliased edges blend into it. From 5.7.0 the output options alone
-turn this on. Source: `packages/engine/src/agent-api/compiler/renderer.ts` (`mountClearForOutput`),
+`material.shadow` catcher darken it partially, and anti-aliased edges blend into it. The output options alone turn this on. Source: `packages/engine/src/agent-api/compiler/renderer.ts` (`mountClearForOutput`),
 `packages/rendering/src/Renderer.ts` (`setClearColor`), `packages/rendering/src/webgl2/LegacyPost.ts`
 (`outputPassNeutralCurve`), `packages/rendering/src/output/outputAlphaPreservation.ts`.
 
@@ -34,14 +33,13 @@ Give the page (or the canvas's parent) the background you want behind the scene;
 ## What the engine does for you
 
 - **The clear is transparent.** With a non-opaque `alphaMode` the canvas clears to premultiplied transparent black, and
-  the scene's `background(...)` colour is not drawn. Before 5.7.0 it cleared with the background at alpha 1, so every
-  pixel came out opaque unless you also called `app.setClearColor(c, 0)` and set `background(c, { toneMapped: false })`;
-  neither is needed now. An environment or sky that draws a backdrop still covers the canvas: leave it out or pass
+  the scene's `background(...)` colour is not drawn. You do not need `app.setClearColor(c, 0)` or
+  `background(c, { toneMapped: false })`. An environment or sky that draws a backdrop still covers the canvas: leave it out or pass
   `background: false` (for example `environments.neutral({ background: false })`).
 - **Colours match the opaque frame.** Alpha output runs the tone map in the output pass instead of the fused present.
   With `toneMapping: "neutral"` that pass now uses the same neutral curve as the opaque frame of the same app (the
   per-channel curve, or Khronos PBR Neutral when the app opted in with `neutralCurve: "khronos"` or uses the plain look),
-  so turning transparency on does not shift colour. Before 5.7.0 it always used Khronos PBR Neutral.
+  so turning transparency on does not shift colour.
 - **Edges and shadows keep their coverage.** The post path normally stores an ambient-occlusion weight (the
   indirect-fraction tag) in the colour alpha. With alpha output nothing writes that tag: anti-aliased edges keep their
   partial alpha instead of coming out opaque and dark, and on WebGPU the frame renders instead of failing with
@@ -58,7 +56,7 @@ because that is rarely what an alpha canvas wants.
 ## Opaque output is unchanged
 
 With `alphaMode` unset or `"opaque"` nothing above applies: the clear, the tone curve, the output shaders and the
-generated programs are the same as in 5.6 (unit tests pin the output shader sources by hash).
+generated programs are the opaque ones (unit tests pin the output shader sources by hash).
 
 ## Capture
 

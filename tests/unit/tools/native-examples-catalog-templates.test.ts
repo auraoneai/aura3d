@@ -405,8 +405,13 @@ describe("source-backed template catalog expectations", () => {
     const route = source(fixtureCase.source.path);
     expect(route).toContain("const documentToPlay = injected ?? emptyDocument;");
     const player = source("packages/create-aura3d/templates/animation-studio/src/scene-player.ts");
-    expect(player).toContain('<canvas id="live-canvas" width="960" height="540"');
-    expect(player).toContain("perspectiveMat4((sample.fov * Math.PI) / 180, aspect, 0.1, 100)");
+    // 16:9 default canvas is 960 x 540 (sizes became options in 6.4.1); the director runtime supplies near/far, and
+    // far (160 since 6.4.1) changes only depth, never the projected screen x/y this region check relies on.
+    expect(player).toContain('const defaultWidth = aspectId === "9:16" ? 540 : 960;');
+    expect(player).toContain('const defaultHeight = aspectId === "9:16" ? 960 : 540;');
+    expect(player).toContain('<canvas id="live-canvas" width="${canvasWidth}" height="${canvasHeight}"');
+    expect(player).toContain("perspectiveMat4((pose.fov * Math.PI) / 180, aspect, pose.near, pose.far)");
+    expect(player).toContain("createSceneDirectorRuntime(doc, { aspect: aspectId, near: 0.1, far: 160 })");
     expect(emptyDocument.assets.characters).toHaveLength(0);
     expect(emptyDocument.assets.props).toHaveLength(0);
     const mark = emptyDocument.set.pieces.find((piece) => piece.id === "void-stage-mark")!;

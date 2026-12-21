@@ -237,6 +237,7 @@
     "check:deployment": "pnpm exec vitest run tests/unit/aura3d-cli/deployment.test.ts --reporter=dot && pnpm exec tsx --tsconfig tsconfig.base.json tools/agent-deployment/index.ts",
     "check:devtools": "pnpm exec vitest run tests/unit/agent-api/devtools.test.ts --reporter=dot && pnpm exec tsx --tsconfig tsconfig.base.json tools/agent-devtools/index.ts",
     "check:docs-codeblocks": "pnpm exec tsx --tsconfig tsconfig.base.json tools/docs-codeblocks/index.ts",
+    "check:doc-surface": "node tools/docs/check-doc-surface.mjs",
     "check:docs-site": "pnpm exec playwright test tests/browser/docs-site.spec.ts --reporter=line && pnpm exec tsx --tsconfig tsconfig.base.json tools/docs-site/index.ts",
     "check:effects-vfx": "pnpm exec tsx --tsconfig tsconfig.base.json tools/effects-vfx-visual-audit/index.ts --strict",
     "check:error-quality": "pnpm exec tsx --tsconfig tsconfig.base.json tools/error-message-quality/index.ts",

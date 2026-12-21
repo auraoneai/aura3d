@@ -25,7 +25,7 @@ export { characters, cloneSkinned } from "./characters/clone.js";
 export { charts } from "./nodes/charts.js";
 export { checkSpatialInvariants, distributeInRegion, fitSizeToRegion, placedBounds, placedBoundsFromAsset, resolveBoundsAnchor, resolveSemanticRegion } from "./SpatialAnchoring.js";
 export { city } from "./nodes/city.js";
-export { clearFocus, focusCameraIntent, focusObject, focusSemanticRegion } from "./FocusSelection.js";
+export { AURA_PRIMITIVE_AXES, clearFocus, focusCameraIntent, focusObject, focusSemanticRegion } from "./FocusSelection.js";
 export { Clock } from "./Clock.js";
 export { combatFrameAdvantage, createCombatAi, solveCombatFrameData, validateCombatFrameData } from "./CombatFrameData.js";
 export { compilePromptEpisodePlan } from "./AnimationDirector.js";

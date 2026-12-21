@@ -6,6 +6,12 @@
 import type { AuraRuntimeNodeHandle } from "../agent-api/nodes/types/runtime.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { AuraQuat } from "./sceneGraph";
+import type { Prd06ConstraintSpec, Prd06SpringBonesSpec } from "../production-runtime/actor/TypedGLBActorAnimationSeams.js";
+
+/** `ik.add` spec: two-bone, foot-ik, look-at or ccd constraint (see `Prd06ConstraintSpec`). */
+export type AuraIkConstraintSpec = Prd06ConstraintSpec;
+/** `springBones.add` spec: one or more named spring chains (see `Prd06SpringBonesSpec`). */
+export type AuraSpringBonesSpec = Prd06SpringBonesSpec;
 
 // AuraAnimationSpec (index.ts:1288-1304) additions (PR 0a):
 //   crossFade?: number | false; transition?: "crossfade" | "inertialize"; warp?: boolean; syncGroup?: string; layer?: string;
@@ -58,8 +64,8 @@ export interface AuraActorAnimationApi {
   animationState(): AuraActorAnimationStateSnapshot | undefined;
   socket(bone: string): AuraBoneSocket;
   attach(spec: AuraBoneAttachSpec): () => void;
-  readonly ik: { add(spec: unknown): () => void; clear(): void };          // concrete specs: PRD 06 TwoBoneIk/LookAt/Ccd/FootIk
-  readonly springBones: { add(spec: unknown): () => void; clear(): void };
+  readonly ik: { add(spec: AuraIkConstraintSpec): () => void; clear(): void };
+  readonly springBones: { add(spec: AuraSpringBonesSpec): () => void; clear(): void };
   /**
    * T3.8 (PRD-06 §7.2) — retarget-bake another skeleton's compiled clips onto
    * this actor's skeleton and register them by clip name. `source` is a loaded
@@ -114,8 +120,8 @@ export class StubActorAnimationApi implements AuraActorAnimationApi {
   attach(_spec: AuraBoneAttachSpec): () => void {
     return () => { /* noop */ };
   }
-  readonly ik = { add: (_spec: unknown) => () => { /* noop */ }, clear: () => { /* noop */ } };
-  readonly springBones = { add: (_spec: unknown) => () => { /* noop */ }, clear: () => { /* noop */ } };
+  readonly ik = { add: (_spec: AuraIkConstraintSpec) => () => { /* noop */ }, clear: () => { /* noop */ } };
+  readonly springBones = { add: (_spec: AuraSpringBonesSpec) => () => { /* noop */ }, clear: () => { /* noop */ } };
   async addClipsFrom(_source: unknown, _options?: { map?: unknown; hipsScale?: "leg-length" | number; fingers?: boolean }): Promise<readonly string[]> {
     return [];
   }

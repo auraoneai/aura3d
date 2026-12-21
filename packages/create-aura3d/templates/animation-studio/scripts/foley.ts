@@ -102,6 +102,11 @@ function sortEvents(events: readonly SoundEvent[]): SoundEvent[] {
 export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
   const json = argFlag(argv, "json");
   const [verb] = argPositionals(argv);
+  // `--help` must print usage, never run the verb (render-bank / auto write files).
+  if (argv.includes("--help") || argv.includes("-h")) {
+    out(json, { ok: true, usage: USAGE }, USAGE);
+    return 0;
+  }
   try {
     switch (verb) {
       case "auto": {
@@ -203,6 +208,11 @@ export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
 export async function runBedVerb(argv: readonly string[]): Promise<number> {
   const json = argFlag(argv, "json");
   const rest = argv[0] === "bed" ? argv.slice(1) : argv;
+  if (rest.includes("--help") || rest.includes("-h")) {
+    const usage = `usage: bed --procedural <ScoreBedId> [--json]  (ids: ${SCORE_BED_IDS.join(", ")})`;
+    out(json, { ok: true, usage }, usage);
+    return 0;
+  }
   const id = argOpt(rest, "procedural");
   if (!id || !isScoreBedId(id)) {
     return fail(json, `invalid --procedural "${id ?? ""}"`, `use one of: ${SCORE_BED_IDS.join(", ")}`);

@@ -13,7 +13,7 @@ Current truth lives in:
 | Current live games and verification state | [`game-inventory.json`](./game-inventory.json), generated from `tools/site/games.catalog.json` |
 | Public names, renamed-port mapping, and URLs | [`game-names.md`](./game-names.md), `tools/showcase-port-pages/names.json` |
 | Repeatable conversion loop for future games | [`game-conversion-playbook.md`](./game-conversion-playbook.md) |
-| Engine parity gaps and fixtures | [`threejs-parity-gaps.md`](./threejs-parity-gaps.md) |
+| Historical engine parity gap register (4.x) | [`threejs-parity-gaps.md`](../archive/workflows/threejs-parity-gaps.md) |
 
 ## 1. Consolidated outcome
 

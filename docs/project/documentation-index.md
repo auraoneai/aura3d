@@ -50,12 +50,12 @@ the archive.
 ## Current comparison documentation
 
 - Comparison status: [`threejs-superiority-status.md`](./threejs-superiority-status.md)
-- Claim boundary: [`parity/threejs/claim-boundary.md`](./parity/threejs/claim-boundary.md)
-- Current inventory: [`parity/threejs/inventory.md`](./parity/threejs/inventory.md)
+- Claim boundary: [`parity/threejs/claim-boundary.md`](../archive/project/parity/threejs/claim-boundary.md)
+- Current inventory: [`parity/threejs/inventory.md`](../archive/project/parity/threejs/inventory.md)
 - Per-row matrix: `parity/threejs/parity-matrix.md`
 - Scope decisions: `parity/threejs/scope-decisions.md`
 - Generated capability lineage: [`parity/threejs/capability-lineage.md`](./parity/threejs/capability-lineage.md)
-- Reproduction workflow: [`superiority-evidence-workflow.md`](./superiority-evidence-workflow.md)
+- Reproduction workflow: [`superiority-evidence-workflow.md`](../archive/project/superiority-evidence-workflow.md)
 
 Frozen historical benchmark inputs or results may remain only when a current
 reproduction tool consumes them. They are data, not current public claims.

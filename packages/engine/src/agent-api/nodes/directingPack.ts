@@ -35,6 +35,7 @@ import {
   ProceduralSoundscape,
   type ProceduralSoundscapeOptions
 } from "@aura3d/rendering";
+import { AudioContextManager } from "@aura3d/audio";
 import {
   PersistentWorldController,
   StaticBufferResidencyTracker,
@@ -55,6 +56,7 @@ import {
 import { AuraNodeBuilder } from "./builder.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
+import { markGeneratorOnly } from "../world/generatorOnlyKinds.js";
 import type {
   AuraAssetRef,
   AuraGroupNode,
@@ -259,7 +261,7 @@ export function worldTerrainDem(options: AuraDemTerrainOptions): AuraDemTerrainS
     }
   }
 
-  return {
+  return markGeneratorOnly({
     kind: "aura-world-terrain-dem",
     dem: options.dem,
     boundsMeters: options.boundsMeters,
@@ -278,7 +280,7 @@ export function worldTerrainDem(options: AuraDemTerrainOptions): AuraDemTerrainS
         autoBiome
       });
     }
-  };
+  });
 }
 
 /** `world.snapshot(name)` — capture a persistent world checkpoint (or return declarative spec). */
@@ -291,7 +293,7 @@ export function worldSnapshot(
   }
   const trimmed = name.trim();
   const record = controller ? controller.snapshot(trimmed) : undefined;
-  return { kind: "aura-world-snapshot", name: trimmed, record };
+  return markGeneratorOnly({ kind: "aura-world-snapshot", name: trimmed, record });
 }
 
 /** `world.restore(name)` — restore a named persistent world checkpoint (or return declarative spec). */
@@ -304,7 +306,7 @@ export function worldRestore(
   }
   const trimmed = name.trim();
   const record = controller ? controller.restore(trimmed) : undefined;
-  return { kind: "aura-world-restore", name: trimmed, record };
+  return markGeneratorOnly({ kind: "aura-world-restore", name: trimmed, record });
 }
 
 /** `world.resetDeformations()` — reset dents, shatters, voxel craters & UV paint splats in 1 call. */
@@ -313,11 +315,11 @@ export function worldResetDeformations(
   controller?: PersistentWorldController
 ): AuraWorldResetDeformationsSpec {
   const report = controller ? controller.resetDeformations(options.categories) : undefined;
-  return {
+  return markGeneratorOnly({
     kind: "aura-world-reset-deformations",
     categories: options.categories,
     report
-  };
+  });
 }
 
 /** `world.layers({ enable, disable, toggle })` — toggle named scene layers cleanly. */
@@ -326,11 +328,11 @@ export function worldLayers(
   controller?: PersistentWorldController
 ): AuraWorldLayersCommandSpec {
   const enabledLayers = controller ? controller.layers(spec) : undefined;
-  return {
+  return markGeneratorOnly({
     kind: "aura-world-layers",
     spec,
     enabledLayers
-  };
+  });
 }
 
 /** `camera.takes(specs)` — declare named director camera takes with weather/light/layer overrides. */
@@ -356,12 +358,12 @@ export function cameraTakes(
       })();
 
   const byName = new Map(normalized.map((t) => [t.name, t] as const));
-  return {
+  return markGeneratorOnly({
     kind: "aura-camera-takes",
     takes: normalized,
     names: normalized.map((t) => t.name),
     getTake: (name: string) => byName.get(name)
-  };
+  });
 }
 
 /** `prefabs.articulated(options)` — build a beveled, joint-editable procedural rig ready for `scene().add(res.node)`. */
@@ -370,19 +372,28 @@ export function prefabsArticulated(
   forge?: BeveledGeometryForge
 ): AuraArticulatedPrefabResult {
   const rig = buildArticulatedPrefab(options, forge);
-  return {
+  return markGeneratorOnly({
     kind: "aura-articulated-prefab",
     rig,
     node: rig.toSceneGroup(),
     joints: rig.joints,
     parts: rig.parts,
     setJointAngle: (jointName, angleRad) => rig.setJointAngle(jointName, angleRad)
-  };
+  });
 }
 
-/** `audio.soundscape(options)` — zero-asset spatial Web Audio engine with deterministic offline clock mode. */
+/** Lazily resolves the page-wide shared context; `undefined` where Web Audio does not exist (SSR, Node). */
+function sharedSoundscapeContext(): AudioContext | undefined {
+  if (typeof AudioContext !== "function") return undefined;
+  return AudioContextManager.getContext() as unknown as AudioContext;
+}
+
+/**
+ * `audio.soundscape(options)` — zero-asset spatial Web Audio engine with deterministic offline clock mode.
+ * Live playback runs on the engine's shared `AudioContextManager` context unless `options.audioContext` is given.
+ */
 export function audioSoundscape(options?: ProceduralSoundscapeOptions): ProceduralSoundscape {
-  return new ProceduralSoundscape(options);
+  return new ProceduralSoundscape({ audioContext: sharedSoundscapeContext, ...options });
 }
 
 /** `renderer.residency(options)` — post-upload static GPU buffer heap release tracker. */

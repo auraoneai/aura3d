@@ -694,6 +694,11 @@ const animationStylePacksListTool: ToolDef = {
   call(args) {
     const category = str(args, "category")?.toLowerCase();
     const query = str(args, "query")?.toLowerCase();
+    const categories = [...new Set((STYLE_PACKS as readonly StylePackRow[]).map((p) => String(p.category).toLowerCase()))].sort();
+    if (args.category !== undefined && (!category || !categories.includes(category))) {
+      return { text: `Unknown category ${JSON.stringify(args.category)}. Available: ${categories.join(", ")}`, isError: true };
+    }
+    if (args.query !== undefined && typeof args.query !== "string") return { text: "query must be a string.", isError: true };
     const rows = (STYLE_PACKS as readonly StylePackRow[])
       .filter((p) => !category || String(p.category).toLowerCase() === category)
       .filter((p) => !query || `${p.id} ${p.title} ${p.tagline}`.toLowerCase().includes(query))
@@ -707,7 +712,7 @@ const animationStylePackGetTool: ToolDef = {
   description: "Full ExplainerMotion style pack JSON (palette, typography, set/look, camera grammar, editorial presets, 3D explainer kinds, audio bed + Foley map, 6-beat shot grammar, rules, thumbnail layouts).",
   inputSchema: { type: "object", properties: { id: { type: "string", description: "Style pack id, e.g. editorial-relief-map" } }, required: ["id"] },
   call(args) {
-    const id = str(args, "id");
+    const id = str(args, "id")?.toLowerCase();
     const pack = (STYLE_PACKS as readonly StylePackRow[]).find((p) => p.id === id);
     if (!pack) {
       const ids = (STYLE_PACKS as readonly StylePackRow[]).map((p) => p.id).join(", ");

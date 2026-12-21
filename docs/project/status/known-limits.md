@@ -62,7 +62,7 @@ the Khronos neutral curve; NEAREST glTF samplers filtered linearly on WebGL2; `l
 scene-replacing `add`; 76 root builder members losing their JSDoc in built declarations. Not reached: GTAO, SSAO,
 SSR and depth of field, SkinnedMesh bind modes, TransformControls rendering, most glTF material extension renderer
 work, and XR on a real session. What existing apps see is in
-[games-update-threejs-parity.md](../../migration/games-update-threejs-parity.md).
+[games-update-threejs-parity.md](../../archive/migration/games-update-threejs-parity.md) (archived).
 
 ## Evidence dating
 
@@ -418,5 +418,6 @@ Debt to retire before the expiry:
 - The removed-stub notes and the PRD 11 deprecated backend shims under
   `rendering/src/production-runtime/backends/` can be deleted with the barrel
   export they wait on (Q-15-5).
-- `auditArtDirection` from the `@aura3d/engine` root is still the PR 0a stub. It returns
-  `["PENDING"]`. The working audit is in `@aura3d/game`.
+- `auditArtDirection` from the `@aura3d/engine` root is deprecated and throws
+  `AUDIT_ART_DIRECTION_ROOT_MOVED`; the working audit is `auditArtDirection` from
+  `@aura3d/engine/game/art`.

@@ -1,12 +1,12 @@
 # Compatibility Matrix
 
-Version: 6.1.2; matrix revision: `native-browser-support/1`.
+Version: 6.4.2; matrix revision: `native-browser-support/1`.
 
-Current release: Aura3D 6.0.0 (major). See the
+Current release: Aura3D 6.4.2. See the
 [4.x to 5.0 migration guide](../migration/4-to-5.md) for the earlier major upgrade.
 
 The versioned cells and evidence requirements are defined in
-[Native browser and device support](../rendering/native-browser-support.md).
+[Native browser and device support](../archive/rendering/native-browser-support.md).
 No browser/OS/backend combination is promoted to supported by this matrix for
 the native-capability candidate: the required candidate-bound browser and
 device runs have not yet been performed. All target cells below are
@@ -59,7 +59,7 @@ The root render path uses WebGL2 for renderable scenes. A failed production
 mount is reported without substituting a fallback renderer; lack of WebGL2
 for a renderable scene is an error, not a Canvas2D 3D rendering substitute. The
 lower-level WebGPU selection and failure semantics are documented in
-[the native support policy](../rendering/native-browser-support.md#backend-selection-and-fallback).
+[the native support policy](../archive/rendering/native-browser-support.md#backend-selection-and-fallback).
 
 ## Evidence and package compatibility
 

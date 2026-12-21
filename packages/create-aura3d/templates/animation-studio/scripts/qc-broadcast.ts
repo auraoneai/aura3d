@@ -12,14 +12,16 @@
  *   7. `paidTierRights`      — `beat-sheet.json` `provenance.paidTierVerified === true`; a `procedural`
  *                              music bed is rights-clean by construction (bypassed with `--allow-silent`)
  *   8. `captionsAndVariety`  — non-empty `.srt`/`.vtt` + shot variety & non-boilerplate hook title check
- *   9. `textSafety`          — `readcheck.json` exists with `mode: "exact"` and `passed: true`
- *                              (missing report tolerated only with `--allow-preview`)
+ *   9. `textSafety`          — `readcheck.json` exists with `mode: "exact"` and `passed: true`, covers the
+ *                              video's aspect, matches the document's episode id + text fingerprint, and
+ *                              probed the composition being graded (missing report tolerated only with
+ *                              `--allow-preview` / `--allow-missing-readcheck`)
  *
  * Non-blocking `advisories` (pacing lint RL001–RL012 from `scripts/pacing-lint.ts`) never affect `passed`.
  *
  * Usage:
  *   tsx scripts/qc-broadcast.ts --dir <dir> [--video <mp4>] [--plate-manifest <json>]
- *     [--beat-sheet <json>] [--document <json>] [--captions <srt|vtt>] [--readcheck <json>]
+ *     [--beat-sheet <json>] [--document <json>] [--captions <srt|vtt>] [--readcheck <json>] [--composition <id>]
  *     [--allow-swiftshader] [--allow-silent] [--allow-preview] [--allow-missing-readcheck]
  */
 
@@ -181,6 +183,35 @@ export interface BroadcastQcOptions {
   readonly readcheckPath?: string;
   /** Tolerate a missing readcheck report (defaults to `allowPreview`). */
   readonly allowMissingReadcheck?: boolean;
+  /**
+   * Remotion composition the video was rendered from. Default: inferred from the video name
+   * (`<Composition>-<16x9|9x16>.mp4`) or, for a muxed master, from `mix-report.json`'s
+   * `sourceVideoPath`.
+   */
+  readonly compositionId?: string;
+}
+
+const EDITORIAL_OUTPUT_RE = /^([A-Za-z][A-Za-z0-9]*)-(?:16x9|9x16)\.mp4$/;
+
+/**
+ * The editorial composition a broadcast video was rendered from, or null when it cannot be told.
+ * Order: explicit id → `<Composition>-<ratio>.mp4` file name → `mix-report.json` next to the
+ * video whose `outVideoPath` is this video and whose `sourceVideoPath` is an editorial output.
+ */
+export function resolveGradedComposition(videoPath: string, explicit?: string): string | null {
+  if (explicit && explicit.trim()) return explicit.trim();
+  const direct = EDITORIAL_OUTPUT_RE.exec(videoPath.split(/[\\/]/).pop() ?? "");
+  if (direct) return direct[1]!;
+  const reportPath = join(dirname(videoPath), "mix-report.json");
+  if (!existsSync(reportPath)) return null;
+  try {
+    const report = JSON.parse(readFileSync(reportPath, "utf8")) as { outVideoPath?: string; sourceVideoPath?: string | null };
+    if (!report.outVideoPath || resolve(report.outVideoPath) !== resolve(videoPath) || !report.sourceVideoPath) return null;
+    const src = EDITORIAL_OUTPUT_RE.exec(report.sourceVideoPath.split(/[\\/]/).pop() ?? "");
+    return src ? src[1]! : null;
+  } catch {
+    return null;
+  }
 }
 
 interface ReadcheckReportLike {
@@ -189,7 +220,9 @@ interface ReadcheckReportLike {
   readonly passed?: boolean;
   readonly episodeId?: string;
   readonly textFingerprint?: string;
-  readonly aspects?: Readonly<Record<string, { readonly passed?: boolean; readonly issues?: readonly unknown[] } | undefined>>;
+  readonly aspects?: Readonly<
+    Record<string, { readonly passed?: boolean; readonly issues?: readonly unknown[]; readonly composition?: string } | undefined>
+  >;
 }
 
 /** Pure gate-9 evaluation from a parsed `readcheck.json` (null = not found). */
@@ -203,6 +236,12 @@ export function evaluateTextSafetyGate(
     /** Episode id + text fingerprint of the document under QC; a mismatch means a stale report. */
     readonly expectedEpisodeId?: string | null;
     readonly expectedFingerprint?: string | null;
+    /**
+     * Composition the graded video was rendered from: the report's probed composition (for the
+     * required aspect, else every aspect) must equal it. `null` = QC could not tell which
+     * composition the video is, so the report cannot be matched; `undefined` = not checked.
+     */
+    readonly expectedComposition?: string | null;
   } = {}
 ): TextSafetyGate {
   if (!report) {
@@ -228,11 +267,22 @@ export function evaluateTextSafetyGate(
   const exact = report.mode === "exact";
   const required = options.requiredAspect ?? null;
   const requiredOk = !required || report.aspects?.[required]?.passed === true;
-  const episodeOk = !options.expectedEpisodeId || !report.episodeId || report.episodeId === options.expectedEpisodeId;
-  const freshOk = !options.expectedFingerprint || report.textFingerprint === options.expectedFingerprint;
+  // `null` means QC found no EpisodeDocument: freshness cannot be proven, so the report is not trusted.
+  // (`undefined` = caller opted out of the check.) A report without an episodeId cannot match.
+  const episodeOk =
+    options.expectedEpisodeId === undefined ||
+    (options.expectedEpisodeId !== null && report.episodeId === options.expectedEpisodeId);
+  const freshOk =
+    options.expectedFingerprint === undefined ||
+    (options.expectedFingerprint !== null && report.textFingerprint === options.expectedFingerprint);
+  const expectedComposition = options.expectedComposition;
+  const probedCompositions = (required ? aspects.filter(([k]) => k === required) : aspects).map(([, a]) => a?.composition);
+  const compositionOk =
+    expectedComposition === undefined ||
+    (expectedComposition !== null && probedCompositions.length > 0 && probedCompositions.every((c) => c === expectedComposition));
   const ok =
     schemaOk && exact && report.passed === true && aspects.length > 0 && failedAspects.length === 0 &&
-    requiredOk && episodeOk && freshOk;
+    requiredOk && episodeOk && freshOk && compositionOk;
   return {
     passed: ok,
     readcheckPath,
@@ -246,8 +296,16 @@ export function evaluateTextSafetyGate(
             !exact ? `mode=${String(report.mode)} (QC requires an exact readcheck, not preflight)` : "",
             aspects.length === 0 ? "no aspects checked" : "",
             !requiredOk ? `video aspect ${required} was not checked (run \`scene readcheck --aspect ${required}\`)` : "",
-            !episodeOk ? `report is for episode "${report.episodeId}", not "${options.expectedEpisodeId}"` : "",
-            !freshOk ? "report is stale: overlays/dialogue/shots changed since readcheck ran (re-run `scene readcheck`)" : "",
+            options.expectedEpisodeId === null || options.expectedFingerprint === null
+              ? "no EpisodeDocument found to prove the report is current (pass --document)"
+              : "",
+            !episodeOk && options.expectedEpisodeId ? `report is for episode "${report.episodeId}", not "${options.expectedEpisodeId}"` : "",
+            expectedComposition === null
+              ? "cannot tell which composition the video was rendered from (pass --composition <id>)"
+              : !compositionOk
+                ? `readcheck probed ${[...new Set(probedCompositions.map((c) => c ?? "(none)"))].join(", ")}, but the video is ${expectedComposition} (run \`scene readcheck --composition ${expectedComposition}\`)`
+                : "",
+            !freshOk && options.expectedFingerprint ? "report is stale: overlays/dialogue/shots changed since readcheck ran (re-run `scene readcheck`)" : "",
             report.passed !== true || failedAspects.length > 0
               ? `${issueCount} text-safety issue(s)${failedAspects.length ? ` in ${failedAspects.join(", ")}` : ""}`
               : ""
@@ -1239,7 +1297,8 @@ export async function runBroadcastQc(options: BroadcastQcOptions = {}): Promise<
                 ? "9:16"
                 : "16:9",
         expectedEpisodeId: doc?.id ?? null,
-        expectedFingerprint: doc ? textFingerprint(doc) : null
+        expectedFingerprint: doc ? textFingerprint(doc) : null,
+        expectedComposition: resolveGradedComposition(videoPath, options.compositionId)
       });
 
   const gates = {
@@ -1283,6 +1342,7 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
   let allowSilent = false;
   let allowPreview = false;
   let allowMissingReadcheck = false;
+  let compositionId: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -1305,6 +1365,8 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     else if (arg === "--allow-silent") allowSilent = true;
     else if (arg === "--allow-preview") allowPreview = true;
     else if (arg === "--allow-missing-readcheck") allowMissingReadcheck = true;
+    else if (arg === "--composition" && next()) compositionId = argv[++i]!;
+    else if (arg.startsWith("--composition=")) compositionId = arg.slice("--composition=".length);
   }
 
   return {
@@ -1318,7 +1380,8 @@ function parseCliArgs(argv: readonly string[]): BroadcastQcOptions {
     allowSwiftshader,
     allowSilent,
     allowPreview,
-    ...(allowMissingReadcheck ? { allowMissingReadcheck } : {})
+    ...(allowMissingReadcheck ? { allowMissingReadcheck } : {}),
+    ...(compositionId ? { compositionId } : {})
   };
 }
 

@@ -2,7 +2,7 @@
 
 Use this when data arrives faster than a scene can be rebuilt: lidar or depth frames, telemetry, simulation output at 10-20 Hz or every frame. The scene declares *what exists* (capacity, layout, material, identity); the runtime handle owns *what the buffers contain this frame*. Bulk data never goes through builders, tuple arrays, CSS color strings or `setScene`.
 
-Origin: `docs/project/e6-00-spatial-runtime-assessment.md` section 4, gaps U-06, P-01, P-02, I-07 (and P-05 for point size). Everything below is additive: `points({ positions: [[x, y, z]], colors: ["#fff"] })`, `geometry.dynamic` and every existing instance call behave as before.
+Origin: `docs/archive/project/e6-00-spatial-runtime-assessment.md` section 4, gaps U-06, P-01, P-02, I-07 (and P-05 for point size). Everything below is additive: `points({ positions: [[x, y, z]], colors: ["#fff"] })`, `geometry.dynamic` and every existing instance call behave as before.
 
 ## Live point cloud: `points.stream` + `pointStreamOf`
 

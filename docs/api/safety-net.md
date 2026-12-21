@@ -86,4 +86,4 @@ safety rung and switches, what the black-frame watch has seen and why it reloade
 ## Reporting
 
 `AuraApp.diagnostics()` is a read-only snapshot, so the safety net does not write into it. It reports through the stable
-console codes above, `net.report()` and `globalThis.__AURA_SAFETY__()`.
+console codes above, the returned handle's `report()` and `globalThis.__AURA_SAFETY__()`.

@@ -1,28 +1,27 @@
-# Aura3D Episode Builder Template
+# Aura3D episode builder
 
-> **Status: example / experimental.** The flagship animation pipeline is the
-> [`animation-studio`](../animation-studio) template. This template is a
-> contract/example only.
+This template is the prompt-animation contract example with a guided builder on top. It has the same plan, shot playback and AuraVoice bridge artifacts as `prompt-animation-channel`. It adds an episode-format picker and wizard state, which an agent or a route test can read.
 
-This template demonstrates a guided prompt-to-episode builder on top of the
-AuraVoice-to-Aura3D prompt-animation contract.
+This template does not render video files. For rendering, compositing, audio mastering, QC and YouTube upload, scaffold the `animation-studio` template. How the animation templates relate is explained in the [Aura3D animation guide](https://github.com/auraoneai/aura3d/blob/main/docs/animation/README.md).
 
-It uses:
+```bash
+npx create-aura3d@latest my-builder --template episode-builder
+cd my-builder && npm install && npm run dev
+```
 
-- `compilePromptEpisodePlan(...)` for prompt-to-episode planning.
-- Optional typed GLB characters from `./src/aura-assets` with primitive runtime fallbacks until assets are added.
-- `createShotPlaybackPlan(...)` plus `installShotPlayback(...)` so `app.onFrame` updates nodes without recreating the app.
-- `createAuraVoiceBridgePackage(...)`, `validateAuraVoiceBridgePackage(...)`, `collectPromptAnimationEvidence(...)`, and `evaluatePromptAnimationPublishReadiness(...)` for source-level AuraVoice/Aura3D handoff declarations.
-- Caption HUD and caption timing proof metadata.
-- Render queue metadata and three deterministic screenshot fixture records.
-- Child-safe, reduced-motion, and high-contrast accessibility proof defaults.
-- Primitive-mouth and typed-GLB viseme examples.
-- Phoneme/viseme/dub source proof metadata for stable shot, storyboard, caption, line, and word timing ids.
-- Episode format choices for short-form, standard, pilot, educational, and music-video structures.
-- Wizard state that points at the compiled episode plan, beats, characters, and publish-evidence status.
-- A compact builder panel for route tests and agent inspection.
+## What is in it
 
-Replace primitive characters with typed GLB assets by running:
+| File | What it does |
+| --- | --- |
+| `src/builder.ts` | Defines the format choices: short-form (1-3 min), standard (5-7 min), series pilot (10-15 min), educational (3-5 min) and music video (2-4 min). Holds the wizard steps (prompt, format, characters, beats, publish). Prompt and format are always marked complete. Characters, beats and publish are read from the compiled plan and the publish-readiness report. Draws the builder panel (`#episode-builder-panel`). |
+| `src/episode.ts` | `compilePromptEpisodePlan(...)` builds the plan: story bible, storyboard, shot timeline, dialogue and caption tracks, performance cues and render queue. |
+| `src/render-plan.ts` | Builds, from the plan: render output metadata, the audio stem manifest, the viseme track, caption timing proof, a dub map, the AuraVoice bridge package, screenshot fixture records, evidence, and publish readiness. |
+| `src/main.ts` | Mounts one `createAuraApp` with characters, mouth cards, props and a caption HUD, and drives them with `createShotPlaybackPlan(...)` and `installShotPlayback(...)`. It installs the builder panel and writes counts (shots, captions, formats) to `document.body.dataset`. |
+| `src/aura-assets.ts` | Empty until you add assets. A missing character renders as a primitive body. |
+
+The format list and wizard state are data for the UI and for tests. Picking a format does not recompile the plan; edit the beats in `src/episode.ts` to change the episode.
+
+## Add characters
 
 ```bash
 npx @aura3d/cli@latest assets add ./assets/miko.glb --name miko
@@ -30,9 +29,7 @@ npx @aura3d/cli@latest assets add ./assets/luma.glb --name luma
 npx @aura3d/cli@latest assets validate-animation
 ```
 
-Then import `assets.miko` and `assets.luma` from `src/aura-assets.ts` and pass them to `model(assets.miko)` and `model(assets.luma)`.
-
-The GLB path must keep typed assets:
+Keep the typed path:
 
 ```ts
 import { model } from "@aura3d/engine";
@@ -43,8 +40,12 @@ model(assets.miko);
 
 Do not replace this with a string asset id or a raw loader.
 
-This scaffold intentionally does not claim publish readiness from source alone.
-Before closing build, route, asset, screenshot, render, or visual-quality gates,
-archive the matching `npm run build`, `assets validate-animation`, browser
-evidence, screenshot hashes, render outputs, and human or automated review
-artifacts.
+## Tests
+
+`npm test` runs the typecheck. `npm run test:browser` runs the `route-health` and `storyboard-playback` specs; run it on a remote runner.
+
+## What it proves
+
+The route is source evidence only. It does not prove a rendered video, muxed audio or a publish-ready package. Before claiming any of those, archive the build output, `assets validate-animation`, browser evidence, screenshot hashes and render outputs.
+
+API reference: [prompt animation](https://github.com/auraoneai/aura3d/blob/main/docs/api/prompt-animation.md).

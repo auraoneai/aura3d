@@ -321,7 +321,7 @@ function writeSnapshot(draft: Prd07FrameDraft, snapshot: Prd07RendererSnapshot, 
   if (snapshot.skyForFog) {
     try {
       const sky = skyFrame(snapshot.skyForFog as Parameters<typeof skyFrame>[0]);
-      sunDirection = sky.preetham?.sunDirection ?? sky.gradient?.sunDirection ?? sunDirection;
+      sunDirection = sky.preetham?.sunDirection ?? sky.gradient?.sunDirection ?? sky.hillaire?.sunDirection ?? sunDirection;
       const radiance = evaluateSky(sky, sunDirection);
       sunColor = [Math.min(radiance[0], 8), Math.min(radiance[1], 8), Math.min(radiance[2], 8)];
     } catch { /* Keep the same unit fallback as the legacy fog collector. */ }

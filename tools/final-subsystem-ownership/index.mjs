@@ -19,15 +19,17 @@ const dispositions = new Set([
   "OPTIONAL-PLUGIN", "COMPATIBILITY-ONLY", "DEPRECATE-REMOVE", "DELETE-NOW", "EVIDENCE-ONLY"
 ]);
 
+// One entry per packages/<dir> that has a package.json. The removed lean, three-compat, editor,
+// environments and materials packages have no manifest and are not listed.
 const packageDisposition = {
-  animation: "AURA-CORE", apps: "AURA-MOAT", "asset-index": "AURA-MOAT", assets: "AURA-MOAT",
-  audio: "BROWSER-STANDARD", "aura3d-cli": "AURA-MOAT", controls: "AURA-CORE", core: "AURA-CORE",
+  addons: "OPTIONAL-PLUGIN", animation: "AURA-CORE", apps: "AURA-MOAT", "asset-index": "AURA-MOAT", assets: "AURA-MOAT",
+  audio: "BROWSER-STANDARD", "aura3d-cli": "AURA-MOAT", "aura3d-mcp": "AURA-MOAT", controls: "AURA-CORE", core: "AURA-CORE",
   "create-aura3d": "AURA-MOAT", debug: "AURA-MOAT", ecs: "COMPATIBILITY-ONLY",
-  "editor-runtime": "OPTIONAL-PLUGIN", editor: "OPTIONAL-PLUGIN", engine: "AURA-MOAT",
-  environments: "AURA-CORE", input: "AURA-CORE", lean: "AURA-MOAT", materials: "AURA-CORE", math: "AURA-CORE",
+  "editor-runtime": "OPTIONAL-PLUGIN", engine: "AURA-MOAT", game: "AURA-MOAT",
+  input: "AURA-CORE", math: "AURA-CORE",
   "navigation-recast": "EXTERNAL-ADAPTER", physics: "COMPATIBILITY-ONLY", "physics-rapier": "EXTERNAL-ADAPTER", "product-studio": "AURA-MOAT", react: "EXTERNAL-ADAPTER",
   rendering: "AURA-CORE", scene: "AURA-CORE", scripting: "COMPATIBILITY-ONLY",
-  "three-compat": "COMPATIBILITY-ONLY", workflows: "AURA-MOAT"
+  workflows: "AURA-MOAT"
 };
 
 const overrides = [

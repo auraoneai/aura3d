@@ -871,7 +871,7 @@ export class ProductionEffectSystem {
       const model = snapshot.skyForFog?.model;
       // Borrowed sky textures lack a renderer-owned lease, just like puddle noise;
       // unknown sky evaluators also cannot enter the managed path.
-      if (model !== undefined && model !== "preetham" && model !== "gradient" && model !== "color" && model !== "none") return;
+      if (model !== undefined && model !== "preetham" && model !== "gradient" && model !== "hillaire" && model !== "color" && model !== "none") return;
       this.#managedSnapshot = Object.freeze({ ...snapshot, revision: this.#managedEpoch });
       committed = true;
     } catch {

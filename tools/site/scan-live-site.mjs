@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Scan the live Aura3D site for stale content (docs/design/marketing-site-update.md section 11.4).
+// Scan the live Aura3D site for stale content (docs/archive/design/marketing-site-update.md section 11.4).
 // Fetches the live sitemap plus llms.txt and llms-full.txt, applies tools/site/stale-rules.mjs, prints a report.
 // Usage: node tools/site/scan-live-site.mjs [origin]   (default https://aura3d.auraone.ai). Exit 1 when anything is stale.
 import { readFileSync } from "node:fs";

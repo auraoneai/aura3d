@@ -1,8 +1,8 @@
 # Aura3D Claim Guidelines
 
-Version: 6.1.2
+Version: 6.4.2
 
-Current release: Aura3D 6.0.0.
+Current release: Aura3D 6.4.2.
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
@@ -83,7 +83,7 @@ Do not claim these until the named gates pass:
 
 - "Aura3D is a Three.js/Babylon/Unity/Unreal replacement." Use scoped
   comparison language only after
-  `docs/project/superiority-evidence-workflow.md` passes.
+  `docs/archive/project/superiority-evidence-workflow.md` passes.
 - "Root `createAuraApp` uses the production renderer by default" is allowed only
   with the narrower boundary proven by
   `tests/reports/public-renderer-normal-path/report.json`: safe authored

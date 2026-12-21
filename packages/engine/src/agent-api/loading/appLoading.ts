@@ -291,6 +291,18 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
   };
 }
 
+/**
+ * @internal Key of the asset channel a lazily mounted `createAuraApp` facade creates up front and hands to the core
+ * app it mounts, so `app.loading` and app-owned loads behave the same before and after the mount.
+ */
+export const PREMOUNT_ASSET_CHANNEL: unique symbol = Symbol("aura3d.premountAssetChannel");
+
+/** @internal The facade's scope and loading manager, adopted once by the core app. */
+export interface PremountAssetChannel {
+  readonly scope: AuraAppAssetEventScope;
+  readonly loading: AppLoading;
+}
+
 const loadingByScope = new WeakMap<AuraAppAssetEventScope, AppLoading>();
 
 /** @internal Attach a manager to the app's asset-event scope. */

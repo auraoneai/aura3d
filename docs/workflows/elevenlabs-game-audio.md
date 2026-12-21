@@ -75,7 +75,7 @@ Mute toggles, hidden-tab suspension and the first-gesture unlock must keep worki
 ## Rules
 
 - No secrets in code, logs or commits. No third-party audio. ElevenLabs output from the paid Prism pool only.
-- Budget: the Prism pool reports the ElevenLabs Growing Business key with about 5.29 M characters left. Generate each
+- Budget: generate each
   file once; iterate only on files that sound wrong. Stop and report if a call returns 402/quota.
 - Don't touch `packages/engine/src/agent-api/GameRuntimeCore.ts` (recent input fix) or other games' folders.
 - Audio files live in `assets/packs/<game>/`. Do not add an LFS rule for them: the shared `game-sfx-core` pack in the

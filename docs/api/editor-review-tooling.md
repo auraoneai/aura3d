@@ -1,8 +1,6 @@
 # Aura3D Editor Review And Edit Tooling API
 
-Status: Aura3D 4.0.0 guidance.
-
-This page documents the new 1.1 editor-runtime review and editing tooling. These
+This page documents the editor-runtime review and editing tooling. These
 are source-level editor models: deterministic, serializable state machines that
 back review dashboards, multi-user sign-off, shot camera moves, nonlinear
 timeline editing, and render-queue display. They are not After Effects, Premiere,
@@ -19,7 +17,8 @@ Use this page with:
 
 ## Imports
 
-All symbols below are public exports of `@aura3d/editor-runtime`. Do not import
+All symbols below are public exports of `@aura3d/editor-runtime`, also re-exported
+unchanged from `@aura3d/engine/editor-runtime`. Do not import
 private package internals, renderer internals, `three`, or raw asset URLs.
 
 ```ts

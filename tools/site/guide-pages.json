@@ -9,8 +9,8 @@
       "keywords": "WebGPU vs WebGL2, WebGPU browser support, WebGPU fallback WebGL2, browser 3D renderer, TypeScript WebGPU engine, WebGPU TAA",
       "lede": "WebGPU delivers lower CPU draw overhead, WGSL compute and instancing-safe native TAA; WebGL2 reaches almost every browser, and release 6.1.4 cut Aura3D's WebGL2 CPU frame time by 42% to 80%. Write one TypeScript scene and run on both automatically.",
       "published": "2026-11-28",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-scene --template product-viewer\ncd my-scene\nnpm install\nnpm run dev",
       "answer": "Use WebGPU where the browser offers it and keep WebGL2 as the automatic fallback. Aura3D takes one option, <code>renderer: { backend: \"auto\" }</code>, drawing the same scene on WebGPU first (35/35 Apple Metal-3 WebGPU PASS, 0 errors, 0 steady-frame GPU allocations, instancing-safe TAA, per-pixel <code>ssrMaterialGuides</code>, 341+ TSL/WGSL nodes) and falling back automatically to a 42%&ndash;80% faster WebGL2 CPU path.",
       "takeaways": [
@@ -300,14 +300,14 @@
       "keywords": "migrate from three.js, three.js codemod, port three.js to WebGPU, three.js to Aura3D migration, aura3d migrate three, aura3d import-three",
       "lede": "Aura3D reaches <strong>95.5% full equivalent parity</strong> with Three.js r187 (<strong>717/751 equivalent, 0 missing</strong>) with its own WebGPU and WebGL2 renderer. Run the CLI codemod to map 149 exact and 96 approximate rows (0 pending) and delete boilerplate.",
       "published": "2026-12-09",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\"\nnpx @aura3d/cli@{{VERSION}} check-deploy --dist dist --source",
-      "answer": "Porting from Three.js r187 to Aura3D removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and SHA-256 typed GLB assets. Aura3D covers <strong>717/751 (95.5%) equivalent r187 capabilities (0 missing, +23 in 6.1.4)</strong>, and <code>aura3d migrate three</code> maps 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist.",
+      "answer": "Porting from Three.js r187 to Aura3D removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and SHA-256 typed GLB assets. Aura3D covers <strong>717/751 (95.5%) equivalent r187 capabilities (0 missing)</strong>, and <code>aura3d migrate three</code> maps 149 exact, 96 approximate and 14 none constructs (0 pending) into an annotated port worklist.",
       "takeaways": [
         "<code>aura3d migrate three</code> scans <code>.ts/.tsx/.js/.jsx</code> files against <strong>149 exact, 96 approximate, 14 none and 0 pending</strong> mappings with offline model and compute guidance.",
         "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops, composer wiring and disposal boilerplate: <code>createAuraApp</code> owns them and turns GTAO, per-pixel SSR, PCSS, HDR bloom, ACES grade, instancing-safe WebGPU TAA and rolling <code>p95-120</code> governance on by default.",
-        "6.1.4 closes +23 r187 capabilities to full equivalent: 8-influence <code>JOINTS_1</code>/<code>WEIGHTS_1</code> skinning, deformable <code>material.distance()</code>/<code>normal()</code>, <code>HemisphereLight</code>, typed <code>LightShadow</code>, <code>ObjectLoader</code>/<code>toJSON</code> (<code>SkinnedMesh</code>), <code>MaterialLoader</code>, <code>NodeLoader</code> + <code>uv3</code>, <code>AMF</code>/<code>VRML</code>/<code>Collada</code>/<code>FBX</code>/<code>LWO</code>/<code>USD</code>/<code>UltraHDR</code> loaders, RTL/TB <code>TextGeometry</code>, <code>MeshletGeometryUtils</code>, <code>ShadowMapViewer</code>, and XR <code>OculusHandPointerModel</code>.",
+        "Recent closures to full r187 equivalence: 8-influence <code>JOINTS_1</code>/<code>WEIGHTS_1</code> skinning, deformable <code>material.distance()</code>/<code>normal()</code>, <code>HemisphereLight</code>, typed <code>LightShadow</code>, <code>ObjectLoader</code>/<code>toJSON</code> (<code>SkinnedMesh</code>), <code>MaterialLoader</code>, <code>NodeLoader</code> + <code>uv3</code>, <code>AMF</code>/<code>VRML</code>/<code>Collada</code>/<code>FBX</code>/<code>LWO</code>/<code>USD</code>/<code>UltraHDR</code> loaders, RTL/TB <code>TextGeometry</code>, <code>MeshletGeometryUtils</code>, <code>ShadowMapViewer</code>, and XR <code>OculusHandPointerModel</code>.",
         "Run <code>aura3d check-deploy --dist dist --source</code> before shipping: any leftover <code>three</code> import in shipped app code fails the gate."
       ],
       "asideText": "Run the codemod as a read-only report first to scope every construct before rewriting.",
@@ -356,7 +356,7 @@
           "heading": "What does a ported scene get by default in Aura3D?",
           "blocks": [
             { "html": "Do not port your <code>EffectComposer</code> GTAO, SSR, bloom, TAA or colour-grading passes, or your PCSS shadow shader, one by one. In Aura3D every plain <code>createAuraApp</code> scene gets Unreal-inspired opt-out modern rendering: GTAO ambient occlusion, roughness-aware per-pixel SSR (<code>ssrMaterialGuides</code> + <code>#include &lt;a3d_ssr&gt;</code> in custom shaders), contact-hardening sun shadows (PCSS), HDR bloom, ACES filmic grade + vignette, instancing-safe native single-sample WebGPU TAA, rolling <code>p95-120</code> adaptive quality governance, transmission/volume/dispersion glass, runtime decals, <code>MSFT_lod</code> and transparent async Rapier physics (<code>physics.worldAsync()</code>). An authored <code>effects.*</code> node replaces the matching default." },
-            { "html": "Turn any default off with a single key (<code>effects: { ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false }</code>), or pass <code>effects: false</code> for the bare 1-draw, 0-FBO WebGL2 direct kernel (34.84 KB gz minimal startup). Load any page with <code>?aura3d-defaults=off</code> for a same-build A/B, and inspect <code>app.diagnostics().visualDefaults</code>. Full guide: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md\">docs/migration/6.1.md</a> and <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
+            { "html": "Turn any default off with a single key (<code>effects: { ambientOcclusion: false, screenSpaceReflections: false, contactHardeningShadows: false, bloom: false, grade: false }</code>), or pass <code>effects: false</code> for the bare 1-draw, 0-FBO WebGL2 direct kernel (34.84 KB gz minimal startup, measured on 6.1.4). Load any page with <code>?aura3d-defaults=off</code> for a same-build A/B, and inspect <code>app.diagnostics().visualDefaults</code>. Full guide: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/6.1.md\">docs/migration/6.1.md</a> and <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/migration/5-to-6.md\">docs/migration/5-to-6.md</a>." }
           ]
         },
         {
@@ -402,8 +402,8 @@
       "keywords": "React 3D without three.js, React Three Fiber alternative, @aura3d/react, React WebGPU 3D canvas, TypeScript React 3D viewer",
       "lede": "Mount an Aura3D WebGPU and WebGL2 canvas inside any React 18 or 19 app with isolated page state, Suspense model preloading and zero-re-render imperative updates.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npm install --save-exact @aura3d/engine@{{VERSION}} @aura3d/react@{{VERSION}}",
       "answer": "<code>@aura3d/react</code> lets React 18 and 19 apps render typed WebGPU and WebGL2 3D scenes without three.js or React Three Fiber. <code>AuraCanvas</code> mounts safely on the client, cleans up cleanly under React StrictMode, supports Suspense preloading for hashed GLB models, and exposes <code>handleRef</code> for per-frame node and instance updates without triggering React re-renders.",
       "takeaways": [
@@ -475,7 +475,8 @@
         ["/docs/migrate-from-threejs", "Migrate from three.js"],
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/api", "Aura3D TypeScript scene API"],
-        ["/docs/fix-black-webgl-canvas", "Fix a black WebGL canvas"]
+        ["/docs/fix-black-webgl-canvas", "Fix a black WebGL canvas"],
+        ["/docs/packages", "Packages and imports"]
       ]
     },
     {
@@ -486,8 +487,8 @@
       "keywords": "GLB asset pipeline, optimize GLB for web, convert FBX OBJ USD to GLB, validate glTF skinning, typed GLB assets TypeScript",
       "lede": "Stop passing raw string URLs to loaders. Admit, convert, optimize, validate and hash every 3D asset through one CLI before your scene imports it.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} assets convert model.fbx --out model.glb\nnpx @aura3d/cli@{{VERSION}} assets optimize --file model.glb --out model.opt.glb --role prop\nnpx @aura3d/cli@{{VERSION}} assets add ./model.opt.glb --name crate",
       "answer": "Aura3D's CLI asset pipeline turns raw 3D files into typed, SHA-256 verified GLB references. Use <code>assets convert</code> for nine non-glTF formats, <code>assets optimize --role</code> for vertex and texture budgets, <code>assets validate --skin</code> to catch broken rigs, and <code>assets add</code> to generate <code>src/aura-assets.ts</code> so missing models fail TypeScript compilation.",
       "takeaways": [
@@ -557,7 +558,8 @@
         ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
         ["/docs/deployment", "Deploy a browser 3D app"],
-        ["/docs/instancing-lod-large-3d-scenes", "Instancing, LOD and culling"]
+        ["/docs/instancing-lod-large-3d-scenes", "Instancing, LOD and culling"],
+        ["/docs/cli", "CLI reference"]
       ]
     },
     {
@@ -737,8 +739,8 @@
       "keywords": "glTF skeletal animation JavaScript, 3D animation retargeting browser, two-bone IK TypeScript, skinned mesh validation GLB, Aura3D animation",
       "lede": "Control skinned GLB characters from the root @aura3d/engine API with masked layers, root motion, skeleton retargeting, two-bone IK and automated skin checks.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} assets validate --skin ./hero.glb\nnpx @aura3d/cli@{{VERSION}} animation import ./walk.bvh --onto ./hero.glb --out ./hero-walk.glb",
       "answer": "Aura3D exposes skeletal animation directly on typed GLB runtime handles (<code>app.nodes.require(id)</code>) without deep package imports. Play named clips with cross-fades, blend upper-body masked layers, apply or extract root motion, retarget clips between humanoid skeletons with <code>addClipsFrom</code>, and solve limbs with two-bone IK — backed by CLI skin validation.",
       "takeaways": [
@@ -786,7 +788,7 @@
         ["Do I need to import @aura3d/animation directly for character playback?", "No. Layered playback, root motion, addClipsFrom retargeting and two-bone IK are available on runtime node handles from @aura3d/engine once the model carries .runtime({ id })."],
         ["Can I bring Mixamo or BVH animations onto an Aura3D character?", "Yes. Run aura3d animation import clip.bvh --onto rig.glb --out hero.glb (supports BVH, FBX, GLB and HY-Motion motion.json) to bake real glTF clips onto your rig."],
         ["What does assets merge-clips do?", "It merges separate downloaded clip GLBs onto one base rig by node name, shares samplers, drops unused rest-pose clips and caps texture sizes."],
-        ["Does Aura3D support full-body IK?", "The root-verified solver is two-bone IK (root, mid, tip, pole, target) plus CCD IK in 5.8.0. Full-body IK is outside the root receipt boundary."],
+        ["Does Aura3D support full-body IK?", "The root-verified solver is two-bone IK (root, mid, tip, pole, target) plus CCD IK. Full-body IK is outside the root receipt boundary."],
         ["How do I check animated characters for visual glitches automatically?", "Run aura3d assets validate --skin --strict in CI (also included in assets validate --release and check-deploy --release)."]
       ],
       "sources": [
@@ -799,7 +801,8 @@
         ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
         ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
         ["/docs/api", "Aura3D TypeScript scene API"],
-        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"]
+        ["/docs/game-feel-hit-stop-screen-shake", "Game feel: hit-stop and shake"],
+        ["/docs/animation-studio", "Animation Studio and YouTube video"]
       ]
     },
     {
@@ -900,8 +903,8 @@
       "keywords": "AI 3D model generation web games, text to rigged GLB CLI, AI 3D animation generate, AI 3D asset provenance licensing, fal.ai GLB Aura3D",
       "lede": "Generate 3D props, rigged characters and animation clips at build time from the CLI, inspect cost before spending a cent, and admit only validated assets.",
       "published": "2026-12-09",
-      "updated": "2026-12-09",
-      "updatedLabel": "December 9, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} assets generate \"armored knight\" --name knight --kind character --rig --dry-run\nnpx @aura3d/cli@{{VERSION}} animation generate \"victory wave\" --onto ./knight.glb --out ./knight-wave.glb",
       "answer": "Aura3D runs AI 3D model and motion generation at build time through <code>@aura3d/cli</code> on your own fal.ai account — never inside player browsers. Preview spend with <code>--dry-run</code>, generate rigged GLBs with <code>assets generate</code> and motion clips with <code>animation generate</code>, then verify PBR maps, skins and SHA-256 provenance before shipping.",
       "takeaways": [
@@ -968,7 +971,8 @@
         ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
         ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
         ["/docs/procedural-3d-modeling-typescript", "Procedural 3D modeling in TypeScript"],
-        ["/docs/mcp-server-for-3d-coding-agents", "MCP server for coding agents"]
+        ["/docs/mcp-server-for-3d-coding-agents", "MCP server for coding agents"],
+        ["/docs/cli", "CLI reference"]
       ]
     },
     {
@@ -1146,14 +1150,14 @@
       "slug": "mcp-server-for-3d-coding-agents",
       "title": "MCP server for 3D coding agents: @aura3d/mcp",
       "h1": "An MCP server for 3D coding agents",
-      "description": "@aura3d/mcp gives Claude Code, Codex and Cursor 14 tools to look up the Aura3D API, check a scene before a browser opens, playtest it and profile frames.",
+      "description": "@aura3d/mcp gives Claude Code, Codex and Cursor 19 tools to look up the Aura3D API, check a scene before a browser opens, playtest it and profile frames.",
       "keywords": "MCP server 3D, Model Context Protocol WebGPU, Claude Code 3D game, Cursor MCP 3D engine, Codex MCP, AI agent 3D scene verification",
       "lede": "Three.js is only a renderer. Aura3D is the full engine, and <code>@aura3d/mcp</code> is how a coding agent drives it: exact signatures, typed assets, a static scene check, a headless playtest and a frame profile, over one stdio server.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "claude mcp add aura3d -- npx -y @aura3d/mcp",
-      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 14 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six, added in release 6.2.0, close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator.",
+      "answer": "<code>@aura3d/mcp</code> is an MIT-licensed stdio Model Context Protocol server with 19 tools for coding agents that build browser 3D with Aura3D. Eight tools answer from the packages installed in the project: signatures, docs, recipes, scaffolding, typed assets and deploy checks. Six close the loop: a static <code>scene_check</code>, a three-light material preview, screenshot comparison, a headless playtest, a frame profile and a dry-run asset generator. Five more serve the Animation Studio: <code>reference_grid</code>, <code>compare_takes</code> and the three ExplainerMotion catalog tools.",
       "takeaways": [
         "Register it once with <code>claude mcp add aura3d -- npx -y @aura3d/mcp</code>. A project scaffolded by <code>create-aura3d</code> with <code>--agent claude</code>, <code>cursor</code> or <code>all</code> already has a <code>.mcp.json</code>.",
         "<code>scene_check</code> is a static check. It reads source and runs before a browser opens, so an agent catches a raw <code>three</code> import or an invented asset URL without paying for a render.",
@@ -1206,7 +1210,7 @@
           "blocks": [
             {
               "type": "table",
-              "caption": "The 14 tools of @aura3d/mcp and what each returns",
+              "caption": "The 19 tools of @aura3d/mcp and what each returns",
               "head": [
                 "Tool",
                 "What it returns"
@@ -1267,6 +1271,26 @@
                 [
                   "<code>profile_scene</code>",
                   "Frame percentiles from 60 or more frames and a hotspot list ranked by estimated saving"
+                ],
+                [
+                  "<code>reference_grid</code>",
+                  "A reference PNG overlaid with metric grid lines, tick labels, vanishing guides and silhouette bounds, for proportion-locked modelling"
+                ],
+                [
+                  "<code>compare_takes</code>",
+                  "A side-by-side contact-sheet manifest with frame-time and pixel-diff deltas across named camera takes"
+                ],
+                [
+                  "<code>animation_style_packs_list</code>",
+                  "The Animation Studio ExplainerMotion style packs; apply one with <code>aura3d animation scene style apply &lt;id&gt;</code>"
+                ],
+                [
+                  "<code>animation_style_pack_get</code>",
+                  "One style pack as JSON: palette, typography, set and look, camera grammar, editorial presets, audio bed and Foley map"
+                ],
+                [
+                  "<code>animation_explainer_catalog</code>",
+                  "The ExplainerMotion building blocks: overlay kinds and their data payloads, 3D explainer beats, Foley ids, score beds, captions and transitions"
                 ]
               ]
             },
@@ -1386,6 +1410,10 @@
         [
           "/docs/test-3d-scenes-in-ci",
           "Test a 3D scene in CI"
+        ],
+        [
+          "/docs/animation-studio",
+          "Animation Studio"
         ]
       ]
     },
@@ -1397,8 +1425,8 @@
       "keywords": "test WebGL in CI, headless Chrome WebGL test, test three.js scene, WebGPU CI testing, 3D scene regression test, browser game QA automation",
       "lede": "A scene can pass every unit test and still present a black canvas. Test the built output in a real browser, and assert on what the page reports and what the pixels show.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} verify --json --out report.json --frames-dir frames",
       "answer": "Unit tests cannot tell you a 3D scene draws. Build the production output, load it in headless Chrome, and assert on what the page reports and what the pixels show. <code>aura3d verify</code> does this in one command: it typechecks, lints, builds, serves, captures two frames about a second apart, and exits 1 on a black frame, a console error or a failed request.",
       "takeaways": [
@@ -1649,8 +1677,8 @@
       "keywords": "WebGL black screen, blank canvas WebGL, WebGL canvas not rendering, WebGPU black frame, shader compile error WebGL, WebGL context lost",
       "lede": "A black canvas has a short list of causes. Read the diagnostics before you change code, and add the safety net for the one cause you cannot reproduce on your own machine.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx @aura3d/cli@{{VERSION}} verify --explain FRAME_BLACK",
       "answer": "A black canvas has a short list of causes: the renderer never mounted, an asset failed to load, a shader failed to compile, or one driver presents a black frame the others do not. Read <code>app.diagnostics()</code> first. It names the mount error, each asset's load state and every failed shader. For the driver case, install the opt-in safety net, which detects a persistent black frame and reloads one quality rung down.",
       "takeaways": [
@@ -1869,8 +1897,8 @@
       "keywords": "WebGL post-processing, WebGPU bloom, SSAO browser, screen-space reflections WebGL, depth of field three.js alternative, EffectComposer alternative",
       "lede": "Post-processing is what turns a correct frame into a finished one. In Aura3D the common stages are part of the engine and on by default, each with one switch.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx create-aura3d@{{VERSION}} post-scene --template postprocess-scene\ncd post-scene\nnpm install\nnpm run dev",
       "answer": "Post-processing runs after the scene is drawn, on the rendered image and its depth. In Aura3D the common stages are on by default on capable hardware: ambient occlusion, screen-space reflections, contact-hardening sun shadows, HDR bloom and a filmic grade, plus temporal anti-aliasing on WebGPU. Each has one opt-out key, an authored effect replaces the default of its kind, and <code>effects: false</code> returns a plain scene to a single direct pass.",
       "takeaways": [
@@ -1965,7 +1993,7 @@
               ]
             },
             {
-              "html": "The first five have been on by default since release 6.0. Temporal anti-aliasing on WebGPU joined them in 6.1.3."
+              "html": "All six are on by default at the tiers shown; temporal anti-aliasing runs on WebGPU only."
             },
             {
               "html": "<code>app.diagnostics().visualDefaults</code> reports the tier, which defaults are enabled, which you opted out of, and which the scene's own content replaced."
@@ -2152,8 +2180,8 @@
       "keywords": "WebGL instancing, instanced rendering WebGPU, level of detail browser 3D, frustum culling JavaScript, reduce draw calls WebGL, large 3D scene performance",
       "lede": "A large scene is a draw-call problem before it is a triangle problem. Share draws between copies, show less detail far away, and never submit what the camera cannot see.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx create-aura3d@{{VERSION}} big-scene --template large-scene\ncd big-scene\nnpm install\nnpm run dev",
       "answer": "A large scene stays fast when repeated objects share draw calls and unseen objects are never submitted. In Aura3D, <code>instances.*</code> draws a list of transforms as one node, <code>distanceLod</code> swaps detail by camera distance, frustum culling rejects what the camera cannot see, and <code>mergeStatic</code> bakes scenery that never moves into one geometry.",
       "takeaways": [
@@ -2220,7 +2248,7 @@
           "heading": "How does distance LOD avoid popping back and forth?",
           "blocks": [
             {
-              "html": "<code>distanceLod</code> selects one of an ordered list of levels by camera distance. Each <code>maxDistance</code> must be larger than the last, and the final level may omit it. <code>hysteresis</code> creates a symmetric hold band around each boundary, so a camera hovering at the threshold keeps the level it has. For models, a glTF <code>MSFT_lod</code> chain is used by default since release 6.0, with a dither fade between levels."
+              "html": "<code>distanceLod</code> selects one of an ordered list of levels by camera distance. Each <code>maxDistance</code> must be larger than the last, and the final level may omit it. <code>hysteresis</code> creates a symmetric hold band around each boundary, so a camera hovering at the threshold keeps the level it has. For models, a glTF <code>MSFT_lod</code> chain is used by default, with a dither fade between levels."
             }
           ]
         },
@@ -2382,8 +2410,8 @@
       "keywords": "procedural game audio, Web Audio API game sound, synthesised sound effects JavaScript, browser game audio unlock, game audio without samples, step sequencer Web Audio",
       "lede": "Sound effects do not have to be files. Describe each one as a few oscillators and some filtered noise, and the browser synthesises it the moment it plays.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
       "answer": "Procedural audio synthesises each sound from oscillators and filtered noise when it plays, so a game ships no audio files. Aura3D's audio kit, at <code>@aura3d/engine/audio</code>, adds a cue bank, a step sequencer and tone loops on the page's single audio context, unlocks on the first gesture, and can be rendered offline so a test can measure level and clipping.",
       "takeaways": [
@@ -2574,8 +2602,8 @@
       "keywords": "TSL node material, WGSL GLSL one source, WebGPU shader TypeScript, three.js shading language alternative, node material WebGL2, custom shader WebGPU fallback",
       "lede": "WebGPU reads WGSL and WebGL2 reads GLSL. A node material is one description of a surface that becomes both.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} shader-lab --template material-authoring\ncd shader-lab\nnpm install\nnpm run dev",
       "answer": "A node material describes a surface as a tree of typed nodes instead of shader text. Aura3D lowers one <code>material.node</code> source to GLSL ES 3.00 for WebGL2 and to WGSL for WebGPU, and attaches both to the material. The node system is Aura3D's own implementation with a surface similar to the Three.js Shading Language; it does not import Three.js.",
       "takeaways": [
@@ -2811,8 +2839,8 @@
       "keywords": "game feel, hit stop JavaScript, screen shake browser game, game juice, chase camera TypeScript, reduced motion game effects",
       "lede": "A hit that changes only a number feels like nothing. A few hundredths of a second of freeze, a shake and a sound make the same hit land.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-racer --template racing-starter\ncd my-racer\nnpm install\nnpm run dev",
       "answer": "Game feel is the short feedback that makes a hit land: a freeze of a few hundredths of a second, a camera shake, a field-of-view kick, a flash and a sound. Aura3D's game kit provides them as one impact rig that runs on real frame time, so a freeze always ends, and it caps flashes for players who ask for reduced motion.",
       "takeaways": [
@@ -3018,8 +3046,8 @@
       "keywords": "procedural PBR materials, procedural textures WebGL, carbon fiber material WebGPU, materials without textures, PBR material library TypeScript, material preview lighting check",
       "lede": "A convincing metal, weave or stone usually means a set of image files per material. A procedural material computes the same detail from a few numbers.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-21",
+      "updatedLabel": "December 21, 2026",
       "command": "npx create-aura3d@{{VERSION}} materials --template material-authoring\ncd materials\nnpm install\nnpm run dev",
       "answer": "A procedural material computes its surface detail instead of downloading images. Aura3D ships 19 one-line PBR materials, among them carbon fibre, Damascus steel, marble and brick, built on 18 seamless texture generators, plus 8 solid node materials that run on WebGPU and WebGL2. A scene that does not use them does not pay for them: they add 0 B to the minimal startup bundle.",
       "takeaways": [
@@ -3130,7 +3158,7 @@
               "code": "npx @aura3d/cli@{{VERSION}} materials preview carPaint --out .aura3d/material-preview/carpaint --json"
             },
             {
-              "html": "Coding agents reach the same check through the <code>material_preview</code> tool of <code>@aura3d/mcp</code>. Release 6.2.0 recalibrated the Vesper GT studio lighting, lowering exposure from 1.3 to 1.04, and records 0.000% clipped white."
+              "html": "Coding agents reach the same check through the <code>material_preview</code> tool of <code>@aura3d/mcp</code>. The Vesper GT studio lighting was recalibrated from exposure 1.3 to 1.04, and its check records 0.000% clipped white."
             },
             {
               "type": "cta",
@@ -3209,14 +3237,14 @@
       "slug": "webgpu-water-sky-fire-typescript",
       "title": "Water, sky and fire for WebGPU and WebGL2 scenes",
       "h1": "Water, sky and fire in one call each",
-      "description": "Add physical water, a scattering sky with volumetric clouds and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.",
-      "keywords": "WebGPU water shader, WebGL ocean TypeScript, physical sky atmosphere browser, volumetric clouds WebGPU, raymarched fire WebGL, buoyancy water JavaScript",
+      "description": "Add physical water, a multi-scattering physical sky and raymarched fire to a TypeScript 3D scene with one call each, on WebGPU and WebGL2.",
+      "keywords": "WebGPU water shader, WebGL ocean TypeScript, physical sky atmosphere browser, Hillaire atmosphere WebGPU, raymarched fire WebGL, buoyancy water JavaScript",
       "lede": "Water, an atmosphere and fire are three of the hardest things to make convincing. In Aura3D each is one call, and the water also tells your game where its surface is.",
       "published": "2026-12-16",
-      "updated": "2026-12-16",
-      "updatedLabel": "December 16, 2026",
+      "updated": "2026-12-17",
+      "updatedLabel": "December 17, 2026",
       "command": "npx create-aura3d@{{VERSION}} coast --template starter-outdoor\ncd coast\nnpm install\nnpm run dev",
-      "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a scattering atmosphere with optional volumetric clouds, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
+      "answer": "Aura3D builds water, sky and fire into the engine as single calls: <code>world.water</code> for a wave surface with physical optics, <code>sky.hillaire</code> for a multi-scattering atmosphere on earth, mars or titan, and <code>effects.fire</code> for a raymarched flame with its own light. Each runs on WebGPU and WebGL2, and the water surface also answers gameplay queries such as height and buoyancy.",
       "takeaways": [
         "<code>world.water</code> is live in Tidebound: Echo Lagoon, Patrol Wing, Slingshot Siege, Aura Links 3D, Aura Diamond 3D and Aura Hoops 3D.",
         "<code>water.handle.heightAt</code> runs the same wave sum as the vertex shader, so a boat floats where the surface is drawn.",
@@ -3242,7 +3270,7 @@
                 ],
                 [
                   "sky.hillaire",
-                  "atmosphere + clouds"
+                  "atmosphere + sun"
                 ],
                 [
                   "effects.fire",
@@ -3262,10 +3290,7 @@
           "blocks": [
             {
               "type": "code",
-              "code": "import { createAuraApp, effects, lights, primitives, scene, sky, world, type AuraNodeInput } from \"@aura3d/engine\";\n\nconst lake = world.water({\n  kind: \"lake\",\n  shape: { kind: \"circle\", center: [0, -8], radius: 7 },\n  waves: \"calm\"\n});\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: \"earth\", volumetricClouds: { style: \"cumulus\", coverage: 0.5 } }))\n    .add(lights.key())\n    .add(primitives.box({ name: \"jetty\", size: [2, 0.2, 6], position: [0, 0.1, -3] }))\n    .add(lake as unknown as AuraNodeInput) // world builders are unwrapped by scene.add; the cast satisfies its type\n    .add(effects.fire({ kind: \"campfire\", position: [3, 0, 1] }))\n});\n\n// The wave sum that moves the pixels also answers gameplay queries.\nconst surfaceY = lake.handle.heightAt(0, -8, 0);\nlake.handle.ripple(0, -8, 1);\nconsole.log(surfaceY);"
-            },
-            {
-              "html": "One detail of the current types: a <code>world.*</code> builder is unwrapped by <code>scene().add</code> at run time, but its type is not yet in the node union, so the call needs the cast shown."
+              "code": "import { createAuraApp, effects, lights, primitives, scene, sky, world } from \"@aura3d/engine\";\n\nconst lake = world.water({\n  kind: \"lake\",\n  shape: { kind: \"circle\", center: [0, -8], radius: 7 },\n  waves: \"calm\"\n});\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(sky.hillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: \"earth\" }))\n    .add(lights.key())\n    .add(primitives.box({ name: \"jetty\", size: [2, 0.2, 6], position: [0, 0.1, -3] }))\n    .add(lake)\n    .add(effects.fire({ kind: \"campfire\", position: [3, 0, 1] }))\n});\n\n// The wave sum that moves the pixels also answers gameplay queries.\nconst surfaceY = lake.handle.heightAt(0, -8, 0);\nlake.handle.ripple(0, -8, 1);\nconsole.log(surfaceY);"
             }
           ]
         },
@@ -3350,7 +3375,7 @@
           "blocks": [
             {
               "type": "table",
-              "caption": "Main options of sky.hillaire, world.clouds and effects.fire",
+              "caption": "Main options of sky.hillaire and effects.fire",
               "head": [
                 "Call",
                 "Options"
@@ -3358,11 +3383,7 @@
               "rows": [
                 [
                   "<code>sky.hillaire</code>",
-                  "<code>sunElevationDeg</code> and <code>sunAzimuthDeg</code>; <code>planet</code>: earth, mars or titan; <code>preset</code>, which adds dusk and golden-hour; <code>turbidity</code>; <code>ozone</code>; <code>volumetricClouds</code>"
-                ],
-                [
-                  "<code>world.clouds</code>",
-                  "<code>coverage</code> from 0 to 1; <code>style</code>: cumulus, stratus, anvil or stylised; <code>altitude</code>; <code>thickness</code>; <code>wind</code>"
+                  "<code>sunElevationDeg</code> and <code>sunAzimuthDeg</code>; <code>planet</code>: earth, mars or titan; <code>preset</code>, which adds dusk and golden-hour; <code>turbidity</code>; <code>ozone</code>; <code>stars</code>"
                 ],
                 [
                   "<code>effects.fire</code>",
@@ -3371,7 +3392,7 @@
               ]
             },
             {
-              "html": "<code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering."
+              "html": "<code>effects.fire</code> burns in Bunker Zero, Thermal Drift, Ramayan and Slingshot Siege, and in the Ember Courier example. The sky model follows Sébastien Hillaire's 2020 paper on scalable atmosphere rendering. It does not draw volumetric clouds yet: <code>sky.hillaire</code> ignores its <code>volumetricClouds</code> option with a warning, and <code>world.clouds</code> returns a cloud-deck description that no renderer draws."
             }
           ]
         }

@@ -81,12 +81,29 @@ function describe(checker, sym, node, label) {
   const sigs = type.getCallSignatures();
   if (sigs.length === 0) return null;
   const sig = sigs[0];
-  const params = sig.getParameters().map((p) => {
-    const pt = checker.getTypeOfSymbolAtLocation(p, node);
-    const optional = p.flags & ts.SymbolFlags.Optional || (p.valueDeclaration && ts.isParameter(p.valueDeclaration) && p.valueDeclaration.initializer) ? "?" : "";
+  const param = (name, optional, pt) => {
     const text = typeText(checker, pt, node);
-    return { name: p.name, optional, text: text.startsWith("{") || text.length > 70 ? "{…}" : text, options: optionsOf(checker, pt, node) };
-  });
+    return { name, optional, text: text.startsWith("{") || text.length > 70 ? "{…}" : text, options: optionsOf(checker, pt, node) };
+  };
+  const params = [];
+  for (const p of sig.getParameters()) {
+    if (/^_/.test(p.name)) continue; // internal wiring parameter (e.g. an entry-owned physics provider)
+    const pt = checker.getTypeOfSymbolAtLocation(p, node);
+    const d = p.valueDeclaration;
+    // A public shim typed `(...args: Parameters<typeof impl>)`: list the tuple's labelled elements.
+    if (d && ts.isParameter(d) && d.dotDotDotToken && checker.isTupleType(pt)) {
+      const target = pt.target;
+      const elements = checker.getTypeArguments(pt);
+      elements.forEach((et, i) => {
+        const label = target.labeledElementDeclarations?.[i]?.name?.getText?.() ?? `arg${i}`;
+        const opt = target.elementFlags?.[i] & ts.ElementFlags.Optional ? "?" : "";
+        params.push(param(label, opt, opt ? checker.getNonNullableType(et) : et));
+      });
+      continue;
+    }
+    const optional = p.flags & ts.SymbolFlags.Optional || (d && ts.isParameter(d) && d.initializer) ? "?" : "";
+    params.push(param(p.name, optional, pt));
+  }
   const ret = clip(typeText(checker, sig.getReturnType(), node), 70);
   const call = `${label}(${params.map((p) => `${p.name}${p.optional}: ${p.text}`).join(", ")})`;
   const withOptions = params.find((p) => p.options);

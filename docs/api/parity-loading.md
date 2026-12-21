@@ -463,7 +463,7 @@ All files are synthetic: each is built in the test from a few triangles and the 
 
 ### Known gaps found by these checks
 
-- A glTF sampler that asks for NEAREST filtering is drawn with linear filtering on WebGL2 (the loader gives every sampler an anisotropy of 8, which replaces nearest filtering there). WebGPU draws it with nearest filtering. Not changed, because the fix changes how existing models look; see the record file `docs/comparisons/threejs-r187-parity/updates/s05-loading-games.md`.
+- A glTF sampler that asks for NEAREST filtering is drawn with linear filtering on WebGL2 (the loader gives every sampler an anisotropy of 8, which replaces nearest filtering there). WebGPU draws it with nearest filtering. Not changed, because the fix changes how existing models look; see the record file `docs/archive/comparisons/threejs-r187-parity/updates/s05-loading-games.md`.
 - A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
 - For lit skinned meshes, the loader preserves `JOINTS_1` and `WEIGHTS_1` when present and normalizes the weights across both sets. Four-influence meshes retain their original vertex layout.
 - `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.

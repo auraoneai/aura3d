@@ -493,12 +493,29 @@ describe("ExplainerMotion animation tools", () => {
     expect(cat.explainer3dKinds).toContain("globe-arcs");
     expect(cat.sfx).toContain("whoosh");
     expect(cat.scoreBeds).toContain("cosmic_drift");
+    // Counts the docs and skill references promise.
+    expect(cat.overlayKinds).toHaveLength(21);
+    expect(cat.explainer3dKinds).toHaveLength(9);
+    expect(cat.sfx).toHaveLength(16);
+    expect(cat.scoreBeds).toHaveLength(8);
+    expect(cat.captionPresets).toHaveLength(8);
+    expect(cat.transitions).toHaveLength(10);
   });
 
   it("lists style packs and rejects unknown ids", async () => {
     const list = (await byName("animation_style_packs_list").call({}, ctx)) as ToolResult;
     const parsed = JSON.parse(list.text) as { count: number; packs: Array<{ id: string }> };
     expect(parsed.count).toBe(parsed.packs.length);
+    expect(parsed.count).toBe(24);
+    const docs = JSON.parse(((await byName("animation_style_packs_list").call({ category: "Documentary" }, ctx)) as ToolResult).text) as { count: number };
+    expect(docs.count).toBeGreaterThan(0);
+    for (const bad of [{ category: "nope" }, { category: 5 }, { query: 7 }]) {
+      const res = (await byName("animation_style_packs_list").call(bad, ctx)) as ToolResult;
+      expect(res.isError, JSON.stringify(bad)).toBe(true);
+    }
+    const noId = (await byName("animation_style_pack_get").call({}, ctx)) as ToolResult;
+    expect(noId.isError).toBe(true);
+    expect(noId.text).toMatch(/Available: .*editorial-relief-map/);
     const miss = (await byName("animation_style_pack_get").call({ id: "no-such-pack" }, ctx)) as ToolResult;
     expect(miss.isError).toBe(true);
     if (parsed.packs[0]) {

@@ -16,13 +16,13 @@ Measure with the final look active: the look sets the DPR cap, the post grade
 (bloom, AO, vignette) and shadow map size — most of the frame cost you are
 optimizing. `looks.appOptions(<id>)` already applies `quality: "auto"`; a
 manual quality override invalidates every measurement that follows. Under
-`auto`, `RuntimeQualityGovernor` steps quality down without a remount (6.0
-sustained-overrun trimmed-mean `"p95"` by default; 6.1 adds opt-in
+`auto`, `RuntimeQualityGovernor` steps quality down without a remount
+(sustained-overrun trimmed-mean `"p95"` by default; opt-in
 `renderer: { runtimeQualityPolicy: "p95-120" }` over eligible cost centers),
 so a slow scene looks faster and softer; for an A/B frame-time measurement
 pin a tier or `?aura3d-adaptive=0` on both sides
 ([quality governor](https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md)).
-In 6.0 every app also gets default GTAO, bloom and grade (`medium`+) and
+Every app also gets default GTAO, bloom and grade (`medium`+) and
 contact-hardening shadows plus SSR on glossy scenes (`high`+). Measure their cost
 with `?aura3d-defaults=off` against the default URL, read
 `app.diagnostics().visualDefaults.steppedDown`, and opt one out with
@@ -36,9 +36,9 @@ pinning a lower tier.
 2. Read `src/aura-assets.ts` and `aura.assets.json`. Note each asset's
    `sizeBytes`, texture list, and bounds; heavy GLBs and uncompressed textures
    are usually the first cost.
-3. Check which entry the app imports. `@aura3d/lean` was retired in 4.0.0
-   (the package is a deprecated shim), so import from `@aura3d/engine` and its
-   subpaths (`@aura3d/engine/game`, `@aura3d/engine/devtools`). The engine
+3. Check which entry the app imports: `@aura3d/engine` and its subpaths
+   (`@aura3d/engine/game`, `@aura3d/engine/devtools`, `@aura3d/engine/procedural`,
+   `@aura3d/engine/worker`). Unused root namespaces tree-shake away. The engine
    carries renderer, physics, animation and asset runtimes, so bundle size is
    the budget to watch: `BUNDLE_SIZES.md` records the critical-path numbers.
    Import only what the route uses and keep devtools and cinematic helpers out
@@ -74,16 +74,16 @@ pinning a lower tier.
    `instances.capsule`, `instances.torus`) node with a transform list. Advanced
    PBR extensions can fall back to expanded draws, so confirm native instanced
    submissions in diagnostics before claiming one draw.
-   Repeated `model()` nodes of one asset share decoded textures (4.1) but still
+   Repeated `model()` nodes of one asset share decoded textures but still
    upload geometry per node: use `instances.model` for repeats. `instances.mesh` and
-   `batched.mesh` apply texture maps since 4.1; older builds drew them white.
+   `batched.mesh` apply texture maps.
    An empty instance array is a no-op with an `INSTANCES_EMPTY` diagnostic, not a
    crash, so plan for zero placements instead of special-casing them.
    Live data at 10-20 Hz (sensor point clouds, per-frame poses): do not rebuild the scene or tuple
    arrays. Declare `points.stream({ capacity, colors: "u8x4n", runtime: { id } })`, then
    `pointStreamOf(app.nodes.require(id)).write(Float32Array, { colors })`; dense instance writes go
-   through `handle.setInstanceMatrices` (primitives and, since 5.1, `instances.model`). See
-   `docs/agents/streaming-buffers.md`; its numbers are measurements, not claims.
+   through `handle.setInstanceMatrices` (primitives and `instances.model`). See
+   [streaming buffers](https://github.com/auraoneai/aura3d/blob/main/docs/agents/streaming-buffers.md); its numbers are measurements, not claims.
 4. Scattered props (trees, rocks, lamps, houses): plan placements with
    `scatterAlongPath` or `scatterInArea` (seeded, exclusion zones, `minDistance`,
    slope and height filters), split them by distance with `splitScatterByDistance`
@@ -137,7 +137,9 @@ pinning a lower tier.
 - [Shared boundaries](../aura3d-core/references/boundaries.md)
 - [Profiling and diagnostics](https://github.com/auraoneai/aura3d/blob/main/docs/debug/profiling-and-diagnostics.md)
 - [Bundle sizes](https://github.com/auraoneai/aura3d/blob/main/BUNDLE_SIZES.md)
-- [Texture compression](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/texture-compression.md)
+- [Rendering guide: renderer options, LOD, instancing, workers](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md)
+- [Bundle size of a small app](https://github.com/auraoneai/aura3d/blob/main/docs/api/parity-bundle-size.md)
+- [Worker renderer](https://github.com/auraoneai/aura3d/blob/main/docs/api/worker-renderer.md)
 - [Geometry, instancing, LOD, text](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/geometry-instancing-lod-text.md)
 - [Scatter and merge](https://github.com/auraoneai/aura3d/blob/main/docs/api/scatter-merge.md)
 - [Deployment](https://auraone.ai/aura3d/docs/deployment)

@@ -4,50 +4,54 @@
 
 ## Starter scenes (start here)
 
-Five small, GPU-verified scenes that build with Vite, pass `check-deploy` and show the default shape (look preset, subject, camera, per-frame update). Copy one and change the subject.
+Five small scenes that build with Vite, pass `check-deploy` and show the default shape (look preset, subject, camera, per-frame update). Copy one and change the subject.
 
 | Template | What it shows |
 | --- | --- |
-| `starter-product` | Product viewer: typed GLB on a turntable, dark `product-studio` stage, `camera.frame` fit for any window shape. |
+| `starter-product` | Product viewer: typed GLB on a turntable, `product-studio` look, `camera.frame` / `camera.framePose` fit for any window shape. |
 | `starter-outdoor` | Outdoor scene: heightfield valley with a lake, instanced typed trees and rocks, `golden-hour` look. |
-| `starter-interior` | Interior scene: furnished room in named surface materials, a lamp with a real shadowing point light, `interior-warm` look. |
+| `starter-interior` | Interior scene: furnished room in named surface materials, a lamp with a shadowing point light, `interior-warm` look. |
 | `starter-game` | Small game: collect-the-gems island with a rigged player, fixed-step input, DOM HUD, follow camera, restart. |
 | `starter-presentation` | Animated presentation: 15 s three-beat keynote (centred `text3D` title, chrome product, growing bars), eased camera shots. |
 
-## Scenes and viewers
+## Products, viewers and scenes
 
 | Template | Use it for |
 | --- | --- |
-| `product-viewer` | Product pages, asset viewers, configurators, hero objects (typed asset, plinth, softboxes, orbit). |
-| `premium-product-viewer` | A product viewer with the fuller production look and checks. |
-| `cinematic-scene` | Prompt-plan cinematic scene: dolly camera, stylised lighting, rain, fog, bloom, timeline. |
-| `character-viewer` | Inspecting a rigged character. |
-| `asset-inspector` | Inspecting an admitted GLB (bounds, materials, clips). |
-| `architecture-interior` | Interiors and architectural walkthrough scenes. |
-| `material-authoring` | Material and texture work (`material.*`, PBR maps). |
-| `postprocess-scene` | Scenes built around `effects.*` post-processing. |
-| `large-scene` | Scenes with many objects (instancing, merge, LOD). |
-| `custom-scene` | Blank scene for a custom route (also the landing place for three.js ports). |
-| `procedural-scene` | A scene with no admitted model: a jointed robot from primitives under a look, with idle animation (recipe 8). |
+| `product-viewer` | Product pages, asset viewers, configurators, hero objects: typed asset on a plinth, `product-studio` look, `camera.frameAsset`, orbit. Default template. |
+| `premium-product-viewer` | Product viewer with a clearcoat/transmission/sheen GLB and measured-bounds framing. |
+| `asset-inspector` | Checking an admitted GLB: diagnostics overlay and a 25 cm reference cube for scale. |
+| `character-viewer` | Showing a rigged character playing a clip (`model(...).animate(...)`). |
+| `material-authoring` | Material and surface work: `material.*` swatches beside a typed GLB. |
+| `cinematic-scene` | Prompt-plan cinematic shot (`definePromptPlan` + `compilePromptPlanV2`): dolly camera, rain, fog, bloom. |
+| `architecture-interior` | Interiors and architectural views from a modular room kit. |
+| `postprocess-scene` | Scenes built around emissive materials and `effects.*` post-processing. |
+| `large-scene` | Many repeated objects with `instances.model`. |
+| `procedural-scene` | A scene with no admitted model: a jointed robot from primitives under a look, with idle animation. |
+| `custom-scene` | Blank scene for a custom route; the landing place for three.js ports. |
 
-The last eight were `three-compat-*` before #700; each old name still scaffolds its template with a deprecation warning until the next minor.
+The eight migration-oriented templates (`premium-product-viewer`, `architecture-interior`, `material-authoring`, `asset-inspector`, `character-viewer`, `postprocess-scene`, `custom-scene`, `large-scene`) were `three-compat-*`; each old name still scaffolds its template with a deprecation warning. For ports use the `aura3d-threejs-migration` skill.
 
 ## Games
 
+All import the game runtime from `@aura3d/engine/game`. Follow the `aura3d-browser-game` skill and `docs/agents/new-game-checklist.md`.
+
 | Template | Use it for |
 | --- | --- |
-| `mini-game` | Platformer starter on `game.platformer(...)`: typed asset, keyboard movement, jump, scoring, reset, HUD events. A starter, not proof of production art or game quality. |
-| `racing-starter` | Keyboard-playable racing on the public API. |
-| `falling-blocks-starter` | Keyboard-playable falling-block game. |
-| `fighting-game` | Public game runtime APIs: fighters, hits, rounds. |
-| `arena-shooter` | Top-down 60 degree arena shooter on `createGame`: WASD ship, waves. |
-| `character-controller` | Input-driven locomotion with the `@aura3d/animation` locomotion kit. |
+| `mini-game` | Platformer on `game.platformer(...)` + `createGame`: typed hero, keyboard movement, jump, stars, hazards, checkpoint, reset, HUD events. A starter, not proof of production art or game quality. |
+| `racing-starter` | Arcade racing on `game.racing(...)`: typed car and circuit, checkpoints, laps, drift, boost, chase camera. |
+| `falling-blocks-starter` | Falling-block puzzle on `game.fallingBlocks(...)`: seeded board, hold, hard drop, line clear. |
+| `fighting-game` | 2.5D fighter: `game.combatWorld`, hitboxes, rounds, AI opponent, `AnimationController` clips. |
+| `arena-shooter` | Top-down 60 degree arena shooter on `createGame`: WASD ship, pooled bolts, waves, `game.hud.*`. |
+| `character-controller` | Input-driven locomotion with the `@aura3d/animation` locomotion kit and a shoulder camera; `npm run enable:physics` opts into Rapier. |
 
 For games also read `docs/agents/build-playbook.md` (kits, guardrails, assets).
 
-## Animation production (experimental)
+## Animation production
 
-`animation-studio` (compact production workspace, skill `aura3d-animation-studio`), `animation-channel`, `prompt-animation-channel` and `episode-builder` are example or experimental pipelines. Do not use them for ordinary scenes.
+`animation-studio` is the production pipeline for animated episodes and YouTube videos (skill `aura3d-animation-studio`, guide `docs/animation-studio/README.md`). `animation-channel`, `prompt-animation-channel` and `episode-builder` are examples of the prompt-to-episode contract. Do not use any of the four for ordinary scenes.
+
+The full catalog with one entry per template and a "which template should I pick" table is `docs/templates/create-aura3d-templates.md`; flags and generated files are in `packages/create-aura3d/README.md`.
 
 ## Rules for every template route
 

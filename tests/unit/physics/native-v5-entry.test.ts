@@ -41,8 +41,13 @@ function legacyRootValueNames(): string[] {
   const names = new Set<string>();
   for (const statement of source.statements) {
     if (ts.isExportDeclaration(statement) && !statement.isTypeOnly) {
-      if (!statement.exportClause || !ts.isNamedExports(statement.exportClause)) {
+      if (!statement.exportClause) {
         throw new Error("Update the v5 scope inventory to resolve the legacy root's wildcard export.");
+      }
+      // `export * as camera from "..."` binds exactly one root name, so it is inventoried like a named export.
+      if (ts.isNamespaceExport(statement.exportClause)) {
+        names.add(statement.exportClause.name.text);
+        continue;
       }
       for (const item of statement.exportClause.elements) if (!item.isTypeOnly) names.add(item.name.text);
     }

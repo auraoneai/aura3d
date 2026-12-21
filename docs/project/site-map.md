@@ -1,8 +1,8 @@
 # Site Map
 
-Version: 6.1.2
+Version: 6.4.2
 
-Current release: Aura3D 6.0.0.
+Current release: Aura3D 6.4.2.
 
 Date: 2026-10-15
 Status: Aura3D 6.0.0 site map
@@ -29,7 +29,7 @@ copy boundary and must not present prototypes as public release examples.
 - [Product boundaries](../agents/claims-and-boundaries.md)
 - [Known limits](status/known-limits.md)
 - [Claim guidelines](claim-guidelines.md)
-- [Competitive positioning](competitive-positioning.md)
+- [Competitive positioning](../archive/project/competitive-positioning.md)
 - [Release checklist](release/release-checklist.md)
 - [Release process](release-process.md)
 - [Aura3D 4.0.0 release notes](../archive/docs/project/aura3d-400-release-notes.md)
@@ -39,8 +39,8 @@ copy boundary and must not present prototypes as public release examples.
 - [Showcase quality gates](showcase/quality-gates.md)
 - [Apps classification](showcase/apps-classification.md)
 - [`createAuraApp` production bridge architecture](architecture/create-aura-app-production-bridge.md)
-- [Frozen benchmark release gates](frozen-benchmark-release-gates.md)
-- [Superiority evidence workflow](superiority-evidence-workflow.md)
+- [Frozen benchmark release gates](../archive/project/frozen-benchmark-release-gates.md)
+- [Superiority evidence workflow](../archive/project/superiority-evidence-workflow.md)
 - [Marketing site](../../marketing/index.html)
 
 ## Local Example Routes

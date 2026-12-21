@@ -5,13 +5,15 @@ description: Chooses and verifies surface looks and lighting environments: built
 
 # Aura3D materials and environments
 
-Order is fixed: looks/biomes/env presets first, then built-ins, then a licensed local file, then a generated plate as a candidate. There is no catalog search for textures or HDRIs today, so `assets search` will not find them. Shared rules live in [../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md). No texture or model admitted: [procedural recipes](https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md) 9, 11, 12, 13 and 15 cover vertex-colour terrain, PBR metal under `environments.neutral`, `material.custom` water, `sky.preetham`, and emissive plus bloom; 5.0+ adds shader graphs (`material.node`).
+Order is fixed: looks/biomes/env presets first, then built-ins, then a licensed local file, then a generated plate as a candidate. There is no catalog search for textures or HDRIs today, so `assets search` will not find them. Shared rules live in [../aura3d-core/references/boundaries.md](../aura3d-core/references/boundaries.md). No texture or model admitted: [procedural recipes](https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md) 9, 11, 12, 13 and 15 cover vertex-colour terrain, PBR metal under `environments.neutral`, `material.custom` water, `sky.preetham`, and emissive plus bloom; shader graphs use `material.node`.
 
 ## Look target
 
 Most scenes need no per-file HDRI at all: `looks.preset(<genre>)` already supplies environment light, sky/background, fog and grade — pick it from the recipe row in `../aura3d-art-direction/references/look-recipes.md` and only descend into manual environments when the look cannot express the mood.
-From 4.7.0 a look takes overrides (a catalogued `hdri` id, environment intensity and rotation, key, rim, fog, grade, post) and the app changes light,
-environment, fog and post at runtime: [look overrides, HDRI ids and runtime setters](references/look-overrides-4.7.md).
+A look takes overrides (a catalogued `hdri` id, environment intensity and rotation, key, rim, fog, grade, post) and the app changes light,
+environment, fog and post at runtime: [look overrides, HDRI ids and runtime setters](references/look-overrides.md).
+The full list of looks, materials, lights, skies, world systems and effects, with one line each, is the
+[rendering guide](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md).
 
 ## Establish the contract
 
@@ -19,9 +21,8 @@ environment, fog and post at runtime: [look overrides, HDRI ids and runtime sett
    `--type texture|environment` option.
 2. Read `src/aura-assets.ts` and `aura.assets.json`. Map slots take typed
    `assets.<key>` refs only, never a URL string.
-3. Check the installed `@aura3d/engine` version. `@aura3d/materials` and
-   `@aura3d/environments` were retired in 4.0.0: everything here ships from
-   `@aura3d/engine` (`material`, `environments`, `sky`, `weather`, `water`,
+3. Everything here ships from `@aura3d/engine` (`material`, `environments`,
+   `sky`, `weather`, `water`, `world`, `surfaces`, `lights`, `shadows`,
    `looks`). The Node-side material and HDRI validators (names such as
    `validateGameReadyMaterialPreset`, `inspectProductionHDR`) live in
    `packages/engine/src/devtools/` and are not exported from the root or the
@@ -33,21 +34,18 @@ environment, fog and post at runtime: [look overrides, HDRI ids and runtime sett
 
 Step 1, presets (always try first):
 
-0. Looks and biomes (6.4.2): `looks.preset("outdoor-day" | "night-city" | "product-studio" | "sunfall-cinema" | "after-rain-white" | "after-rain-haar" | "after-rain-silver" | "after-rain-firth" | "after-rain-gilt" | "after-rain-loch" | "moebius-ink" | "comic-halftone" | "sumi-e-wash" | "anime-cel" | "ps1-retro" | "oil-impasto-strokes")`
-   and `world.biome(<id>)` supply IBL + background + fog + key + polarized/stylized
-   grade as one unit (`sunfall-cinema` & `after-rain-*` include dual-HDRI sky/IBL split);
-   `environments.<named>`/`environments.hdri` cover the remaining cases before file admission.
-1. Materials, Hex-Tiling, Character Realism & Wave-2 Studies (6.4.2): `material.pbr(...)`, `material.physical(...)`, `material.metal`, `material.glass`, `material.rubber`, `material.fabric`, `material.brushedMetal`, `material.ceramic`, `material.matteClay`, `material.clearcoatPaint`, `material.carPaint` (`flakes: true`), `material.emissive`, 19 microstructure presets (`material.damascusSteel`, `material.anodizedTitanium`, `material.asphalt`, `material.patina`, `material.opal`, `material.carbonFiber`, `material.brick`, `material.marble`, `material.bark`, `material.sandRipples`, etc.) + 8 TSL nodes (`material.damascusNode`..`hologramNode`) + Edinburgh wet urban surfaces (`surfaces.wetPavement`, `surfaces.wetCarPaint`, `surfaces.wiperGlass`, `surfaces.weatheredFacade`, `surfaces.interiorWindow`), plus 6.4.2 `material.hexTile` (3-tap stochastic tiling erasing terrain/road grids), `material.silhouetteRelief` (SPOM), `material.wearLayer` (15 dirt/rust/soot/lichen/scuff masks), `material.study(...)` (electronics/thermal/ceramics/minerals/ice/textiles/urban/3D solids), `material.neuralPBR` (AF-NTC 5-map compression w/ KTX2 fallback), `material.furShells`, `material.hairKajiyaKay`, `material.realisticEye`, `material.subsurface`, `material.velvet`, `material.gemstone`, `material.soapBubble`, `material.iceCrystal`, `material.lavaCrust`, `material.parallaxRoom`, and `material.chippedPaint`. `material.presets()` lists specs.
-2. Environments, Next-Gen Lighting, VSM Shadows, AO & GI (6.4.2): `environments.studio`, `environments.materialLab`,
+0. Looks and biomes: a core look (`looks.preset("outdoor-day" | "golden-hour" | "night-city" | "product-studio" | ...)`), an NPR look (`moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`) or an optical daylight look (`after-rain-white` .. `after-rain-loch`, `sunfall-cinema`); `world.biome(<id>)` supplies sky, fog, sun and post as one unit. NPR and optical looks return a `postPass` for `app.post.addPostPass(...)`.
+1. Materials: `material.pbr(...)` / `material.physical(...)`, then the named presets (`material.metal`, `material.glass`, `material.rubber`, `material.fabric`, `material.brushedMetal`, `material.ceramic`, `material.matteClay`, `material.clearcoatPaint`, `material.carPaint` with `flakes: true`, `material.emissive`), microstructure presets (`material.damascusSteel`, `material.anodizedTitanium`, `material.asphalt`, `material.patina`, `material.carbonFiber`, `material.brick`, `material.marble`, `material.bark`, `material.sandRipples` and more), character surfaces (`material.subsurface`, `material.velvet`, `material.hairKajiyaKay`, `material.furShells`, `material.realisticEye`), tiling and wear (`material.hexTile`, `material.wearLayer`, `material.chippedPaint`), wet urban surfaces (`surfaces.wetPavement`, `surfaces.wetCarPaint`, `surfaces.wiperGlass`, `surfaces.weatheredFacade`, `surfaces.interiorWindow`) and TSL colour nodes (`material.damascusNode` .. `material.hologramNode`). `material.presets()` lists specs.
+2. Environments, lights and shadows: `environments.studio`, `environments.materialLab`,
    `environments.productHero`, `environments.nightCinematic`,
    `environments.metalStudio`, `environments.glassStudio`, or
    `environments.forMaterial("metal" | "glass" | "product" | "studio")`.
    Metal and glass that must read: [metal-glass](references/metal-glass.md) (`material.studioMetal`, `material.studioGlass`, softbox).
-   Next-gen dual WebGPU/WebGL2 lighting, shadows & post: `lights.area` (analytic Heitz LTC rect/tube/disc/sphere), `lights.fromEnvironment` (HDRI shadow-light extraction), `shadows.vsm` (GPU paged VSM clipmaps), `shadows.atlas`, `shadows.rayTraced`, `shadows.contact` (wavefront contact shadows), `effects.voxelReflections` (6-cone off-screen reflection fill), `lighting.radianceCache` + `lighting.clustered`, `effects.visibilityBitmaskAO()` (32-bit GT-VBAO), `effects.globalIllumination()` (DDGI/SSGI), `effects.ffxDenoise()`, `effects.fogVolume()` (compute froxel fog), `effects.anamorphicFlare()`, `effects.bokehDof()`, `effects.halation()`, `looks.stylized(...)`, `effects.bodycam()`, `effects.retroDither()`, `effects.filmStock()`, and G-buffer LookDev inspection via `studio`.
-3. Outdoor, Physical Water, Sky, Botanical Vegetation, Weather & PCG (6.4.2):
-   - **Physical & stylized water (`world.water`):** Sierra `k⁻⁴` spectrum ON by default (`mode: "sierra" | "oceanFFT" | "stylized" | "classic"`), multi-cascade GPU Stockham IFFT ocean with `shoreBreakers`, `swashFoam`, interactive wave-equation `interactiveTank`, Beer-Lambert clear optics, Kelvin wakes, buoyancy, plus `world.underwater()` / `effects.underwater()` (Snell's window + split-waterline meniscus) and `water.surface(...)`.
-   - **Physical sky, clouds, space & fire:** `sky.hillaire({ planet: "earth" | "mars" | "titan" })`, `sky.stylised(...)`, `sky.aurora()`, `sky.nebula()`, `world.clouds()`, `effects.fire(...)`, `sky.dayNight({ hour })`, and `sky.gradient({ horizon, mid, zenith, sun: { glow } })` (not a custom dome).
-   - **Botanical trees, PCG biomes, weather & trails:** `world.tree({ species, season, castShadow, materialOptions })` ships ready-to-mount species-aware alpha-cutout multi-leaflet botanical sprays, distance-adaptive alpha cutoff, backlit golden SSS, dappled shadow-depth cutouts & grooved moss-crevice bark (`tree.materials.{bark, leaves}`, 38 species, `livingPhysics`), plus `world.forest()`, `world.pcg(...)` (deterministic biome/spline DAGs + road/river SDF masks), `world.interactiveGrass()`, `world.flowerMeadow()`, `world.understory()`, `world.aeolianSurface()`, `world.snowCover()`, `world.waterfall()`, `world.erodeHeightfield()`, `world.paintSurface()`, `world.groundTrail()`, `effects.tireTrails()`, `weather.rain({ occluded: true })`, `effects.lensRain()`, `effects.lightning()`, `weather.precipitation(...)`, and `weather.wetGround(...)`. Strata, caustics, god rays, beams: [visual helpers](references/visual-helpers.md).
+   Area and extracted lights: `lights.area` (rect, tube, disc, sphere), `lights.fromEnvironment`. Shadows: `shadows.contact`, `shadows.vsm`, `shadows.atlas`, `shadows.rayTraced` (WebGPU). Indirect light: `effects.visibilityBitmaskAO()`, `effects.globalIllumination()`, `lighting.radianceCache`, `lighting.clustered`, `effects.voxelReflections`.
+3. Outdoor, water, sky, vegetation and weather:
+   - **Water:** `world.water` (Sierra spectrum by default; `mode: "oceanFFT" | "stylized" | "classic"`), `effects.underwater()`, `water.surface(...)`; `world.underwater()` is a generator (mount its `.handle`).
+   - **Sky, space, fire:** `sky.hillaire({ planet: "earth" | "mars" | "titan" })`, `sky.stylised(...)`, `sky.aurora()`, `sky.nebula()`, `effects.fire(...)`, `sky.dayNight({ hour })`, and `sky.gradient({ horizon, mid, zenith, sun: { glow } })` (not a custom dome). No volumetric clouds render: `sky.hillaire` ignores `volumetricClouds` (warning) and `world.clouds()` is a descriptor nothing draws; use `sky.stylised` weather or the `clouds` option of `sky.gradient` / `sky.preetham` for sky-dome clouds.
+   - **Vegetation, ground and weather:** `world.tree({ species, season })` (a scene node; `.geometry` and `.materials` are also exposed), `world.forest()`, `world.pcg(...)`, `world.flowerMeadow()`, `world.understory()`, `world.aeolianSurface()`, `world.snowCover()`, `world.erodeHeightfield()`, `effects.lensRain()`, `effects.lightning()`, `weather.precipitation(...)`, `weather.wetGround(...)`. Generators you mount from `.handle` (`scene().add` throws `unknown-node-kind`): `world.interactiveGrass()`, `world.waterfall()`, `world.groundTrail()`, `effects.tireTrails()`, `weather.rain({ occluded: true })`. Strata, caustics, god rays, beams: [visual helpers](references/visual-helpers.md).
 4. Choosing values: [material values](references/material-values.md) (paint, chrome, glass, tyres; never lower specular, A13), then the
    named builders above (car paint `material.clearcoatPaint`, thin glass `material.glass`, brushed metal `material.brushedMetal`); `GAME_READY_MATERIAL_PRESETS` in
    `packages/engine/src/devtools/materials/MaterialValidation.ts` is a source
@@ -129,11 +127,11 @@ Run `@aura3d/mcp` `material_preview` (Three Lights Check: Afternoon Sun, Backlig
 
 ## References
 
-- [Custom shader chunks (4.1)](references/custom-shader-chunks.md)
+- [Rendering guide: every look, material, light, sky and effect](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md)
+- [Custom shader chunks](references/custom-shader-chunks.md)
 - [Material values for imported GLBs (A11 to A13)](references/material-values.md)
-- [Environment lighting](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/environment-lighting.md)
-- [HDR, IBL, tone mapping, and color](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/lighting-environment-color.md)
-- [Texture compression (KTX2/Basis)](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/texture-compression.md)
+- [Shading models and texture slots](https://github.com/auraoneai/aura3d/blob/main/docs/api/parity-shading-models.md)
+- [Textures, render targets and PMREM](https://github.com/auraoneai/aura3d/blob/main/docs/api/parity-textures-render-targets.md)
 - [Material validation source](https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/devtools/materials/MaterialValidation.ts)
 - [HDRI environment source](https://github.com/auraoneai/aura3d/blob/main/packages/engine/src/devtools/environments/HDRIEnvironment.ts)
 - [Sky, weather, and water browser harness](https://github.com/auraoneai/aura3d/blob/main/tests/browser/d3-atmosphere-water-harness.ts)

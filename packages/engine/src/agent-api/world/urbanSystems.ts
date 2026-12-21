@@ -11,10 +11,15 @@ import type {
   AuraColor,
   AuraCustomMaterialSpec,
   AuraCustomUniformSpec,
+  AuraGroupNode,
   AuraMaterialSpec,
+  AuraSceneNode,
   AuraTextureRef,
   AuraVec3
 } from "../nodes/types.js";
+import { geometry as geometryNodes } from "../nodes/geometry.js";
+import { group } from "../nodes/groups.js";
+import { material } from "../nodes/material.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
 import { assertPureCustomMaterialSpec, parsePureAuraColorLinear } from "../sceneMathCore.js";
@@ -166,6 +171,12 @@ export interface AuraRoadSplineOptions extends AuraWorldNodeBase, Omit<RoadSplin
   readonly id?: string;
   readonly points: readonly AuraVec3[];
   readonly position?: AuraVec3;
+  /** Road deck surface when mounted with `scene().add` (default dark asphalt PBR). */
+  readonly roadMaterial?: AuraMaterialSpec;
+  /** Guardrail surface when mounted with `scene().add` (default galvanised steel PBR). */
+  readonly guardrailMaterial?: AuraMaterialSpec;
+  /** Bridge pier surface when mounted with `scene().add` (default concrete PBR). */
+  readonly pierMaterial?: AuraMaterialSpec;
 }
 
 export interface AuraRoadSplineNode extends AuraWorldNodeBase {
@@ -186,7 +197,11 @@ export interface AuraRoadSplineHandle {
   readonly laneGraph: readonly TrafficLaneSpline[];
 }
 
-export type AuraRoadSplineBuilder = AuraWorldNodeBuilder<AuraRoadSplineNode> & {
+/**
+ * `world.roadSpline(...)`: `scene().add(road)` mounts the road deck, guardrails and bridge piers as custom-geometry
+ * meshes; `.geometry` and `.handle` (lane graph, streetlight transforms) stay available.
+ */
+export type AuraRoadSplineBuilder = AuraWorldNodeBuilder<AuraRoadSplineNode, AuraGroupNode> & {
   readonly handle: AuraRoadSplineHandle;
   readonly geometry: RoadSplineGeometryResult;
 };
@@ -376,6 +391,22 @@ export function worldCity(options: AuraCityOptions): AuraCityBuilder {
   return builder;
 }
 
+/** Road deck, guardrail and bridge-pier meshes as custom-geometry nodes (empty meshes are skipped). */
+function roadSplineMeshNodes(id: string, geometry: RoadSplineGeometryResult, options: AuraRoadSplineOptions): AuraSceneNode[] {
+  const parts: readonly (readonly [string, RoadSplineGeometryResult["roadMesh"], () => AuraMaterialSpec])[] = [
+    ["road", geometry.roadMesh, () => options.roadMaterial ?? material.pbr({ color: "#2b2f33", roughness: 0.82 })],
+    ["guardrails", geometry.guardrailMesh, () => options.guardrailMaterial ?? material.pbr({ color: "#a9b0b6", roughness: 0.35, metallic: 0.85 })],
+    ["piers", geometry.bridgePierMesh, () => options.pierMaterial ?? material.pbr({ color: "#8d8f8c", roughness: 0.9 })]
+  ];
+  const nodes: AuraSceneNode[] = [];
+  for (const [part, mesh, surface] of parts) {
+    if (mesh.vertexCount < 3 || mesh.indices.length < 3) continue;
+    const spec = geometryNodes.define({ positions: mesh.positions, normals: mesh.normals, uvs: mesh.uvs, indices: mesh.indices });
+    nodes.push(geometryNodes.custom(spec, { name: `${id}-${part}`, material: surface(), castShadow: true, receiveShadow: true }).toJSON());
+  }
+  return nodes;
+}
+
 /**
  * Spline-extruded multi-lane road builder (`world.roadSpline`) with centripetal
  * corner banking, auto-detected bridge spans & piers, guardrails, streetlights,
@@ -405,7 +436,17 @@ export function worldRoadSpline(options: AuraRoadSplineOptions): AuraRoadSplineB
     ...(options.diagnosticsLabel ? { diagnosticsLabel: options.diagnosticsLabel } : {})
   };
 
-  const builder = new AuraWorldNodeBuilder<AuraRoadSplineNode>({ ...node }) as AuraRoadSplineBuilder;
+  let parts: readonly AuraSceneNode[] | undefined;
+  const lower = (descriptor: AuraRoadSplineNode): AuraGroupNode => {
+    parts ??= roadSplineMeshNodes(id, geometry, options);
+    const { position, rotation, scale } = descriptor as AuraRoadSplineNode & { readonly rotation?: AuraVec3; readonly scale?: number | AuraVec3 };
+    return group(descriptor.name ?? id, parts, {
+      ...(position !== undefined ? { position } : {}),
+      ...(rotation !== undefined ? { rotation } : {}),
+      ...(scale !== undefined ? { scale } : {})
+    }).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraRoadSplineNode, AuraGroupNode>({ ...node }, lower) as AuraRoadSplineBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     geometry: { value: geometry, enumerable: true }

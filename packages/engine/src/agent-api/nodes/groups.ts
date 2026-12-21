@@ -6,9 +6,12 @@ import { flattenSceneNodes } from "../sceneMathCore.js";
 import { primitive } from "./primitives.js";
 import { selectAuraRootLodLevel, tagLodLevel, type AuraLodRootSpec } from "../lodMarkers.js";
 import { assertValidPivot } from "../pivotGuard.js";
+import { assertSceneMountable } from "./generatorOnly.js";
 
 function sceneNodeFromInput(node: AuraNodeInput): AuraSceneNode {
-  return toSceneNode(node);
+  const resolved = toSceneNode(node);
+  assertSceneMountable(resolved, "group(name, children)");
+  return resolved;
 }
 
 export function group(

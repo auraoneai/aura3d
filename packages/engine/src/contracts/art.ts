@@ -39,10 +39,24 @@ export interface GameEntryV2 { readonly wave: 0 | 1 | 2 | 3 | 4; readonly rebuil
  * `withdrawn`, with the scorecard path, the acceptance time and the reviewers once accepted.
  */
 export interface RouteHealthQualityGate { readonly status: "unreviewed" | "in-rebuild" | "rejected" | "accepted" | "withdrawn"; readonly scorecard?: string; readonly acceptedAt?: string; readonly acceptedBy?: readonly string[]; }
-// GameArtDirection, defineArtDirection, auditArtDirection, ArtDirectionSnapshot, ArtDirectionViolation: as PRD 14 provides list (frozen there).
+// GameArtDirection, defineArtDirection, ArtDirectionSnapshot and the real auditArtDirection live in @aura3d/engine/game/art.
 
 export interface ArtDirectionViolation { readonly rule: string; readonly message: string; readonly nodes?: readonly string[]; }
-/** PR 0a stub: returns [] with a PENDING marker until PRD 14 implements it. */
+/**
+ * Root C-35 contract slot, kept for source compatibility. The art-direction audit lives in
+ * `@aura3d/engine/game/art`, which consumes these engine contracts, so the root cannot import it without a
+ * dependency cycle. Rather than return a result that is not an audit, this throws an `AuraGameMigrationError`
+ * (`code: "AUDIT_ART_DIRECTION_ROOT_MOVED"`, `version: 1`) before reading its arguments.
+ *
+ * @deprecated Import `auditArtDirection` (with `snapshotForAudit`) from `@aura3d/engine/game/art`.
+ */
 export function auditArtDirection(_direction: unknown, _snapshot: unknown): readonly (ArtDirectionViolation | "PENDING")[] {
-  return ["PENDING"];
+  const error = new Error(
+    "AUDIT_ART_DIRECTION_ROOT_MOVED_V1: The root auditArtDirection contract does not audit scenes. " +
+      "Import { auditArtDirection, snapshotForAudit } from '@aura3d/engine/game/art'."
+  ) as Error & { code: string; version: number };
+  error.name = "AuraGameMigrationError";
+  error.code = "AUDIT_ART_DIRECTION_ROOT_MOVED";
+  error.version = 1;
+  throw error;
 }

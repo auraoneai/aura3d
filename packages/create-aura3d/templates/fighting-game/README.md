@@ -1,87 +1,96 @@
-# Aura3D fighting-game template
+# Aura3D Fighting Game
 
-This template demonstrates Aura3D's public game runtime APIs:
+A one-round, player-versus-AI 2.5D fighter built on the public game runtime:
+`createGame` from `@aura3d/engine/game` mounts the route, and the `game.*`
+and `games.fighting.*` helpers from `@aura3d/engine` supply movement, combat,
+camera, stage and evidence. Two rigged fighters stand on a `neon-dojo` stage
+under the `arena-fight` look.
 
-- `createGameApp(...)` for one mounted Aura game app with lifecycle evidence.
-- `.runtime(game.runtimeNode("id"))` for mutable fighter and camera nodes.
-- `gameApp.input` / `gameApp.inputController(...)` for runtime-owned keyboard/gamepad input.
-- `game.inputReplay(...)` and `game.inputReplayDriver(...)` for deterministic replay smoke paths.
-- `game.kinematicBody(...)` and `game.jumpAssist(...)` for 2.5D movement, gravity, coyote time, jump buffering, dash, and knockback.
-- `game.combatWorld(...)` for hitboxes, hurtboxes, guard, hit-stop, stun, recovery, and typed combat events.
-- `AnimationController` bound to runtime nodes for public animation clip switching and pose-baked fallback declarations.
-- `game.effects(...)`, `game.cameraDirector(...)`, and `game.debug.overlay(...)` for hit sparks, impact shake, zoom, colliders, and runtime evidence.
-- `games.fighting.stagePreset(...)` and `games.fighting.validateStage(...)` for fighting-stage source, safe zones, combat bounds, and readiness warnings.
-- `game.hud.*`, `game.accessibility.*`, and `ui.*` helpers for HUD, controls, and a11y evidence.
-- `game.evidence(app, ...)` for proving the route is using runtime systems instead of a static scene.
-- `looks.preset("arena-fight")` supplies the interior-industrial backdrop, key light, haze and post grade; only the accent rim light rides on top — no ambient/studio fill, no `.background`, no diagnostics overlay.
-- `game.cameraDirector(...)` drives the real camera: the C-22 `app.camera` controller presents the `fighting` rig and every frame applies the director's `position`/`target`/`fov` via `setPose`.
+## What it does out of the box
+
+- Player and rival are typed rigged GLBs (`auraclashPlayerRig`,
+  `auraclashRivalRig` in `src/aura-assets.ts`). If a fighter asset is removed,
+  the route falls back to labelled placeholder bodies and reports
+  `proofMode: "source-placeholders"` instead of `"typed-assets"`.
+- Controls: A/D or arrows move, W/Up/Space jump, Shift dash,
+  Q guard, J light, K heavy, L special (light, heavy, special within 650 ms
+  also fires the special), Escape pause. Gamepad is on. The `dpad-4btn`
+  touch preset covers phones.
+- The rival walks in and throws a heavy attack on a cooldown when in range.
+- `game.combatWorld(...)` resolves hitboxes, hurtboxes, guard, hit-stop, stun
+  and recovery; moves are declared in `src/game/moves.ts`.
+- The DOM HUD shows both health bars, meter, a 99 s round timer, replay status
+  and Replay/Pause buttons. "Run replay" plays a recorded input sequence
+  through `game.inputReplay(...)` and `game.inputReplayDriver(...)`.
+- `game.cameraDirector(...)` frames both fighters through `camera.rigs.fighting`;
+  `createGame` plays hit, block, special and dash sound cues and the `juice`
+  map (hit-stop, shake, punch, flash, rumble).
+- `app.evidence(...)` publishes combat, HUD and accessibility state to
+  `window.__AURA3D_GAME_EVIDENCE__`.
+
+## Run it
+
+```bash
+npm install
+npm run dev            # Vite on 127.0.0.1
+npm run build          # typecheck + vite build
+npm test               # prints the remote-runner notice, then typechecks
+npm run test:browser   # Playwright: route-health, gameplay-smoke, certified-rig
+```
+
+Run `npm run test:browser` on a machine with a GPU browser. Before deploying,
+run `npx @aura3d/cli@latest check-deploy --dist dist`.
+
+## Engine APIs used
+
+- `@aura3d/engine`: `game.kinematicBody`, `game.jumpAssist`,
+  `game.combatWorld`, `game.collider.capsule`, `game.input`,
+  `game.inputReplay`, `game.inputReplayDriver`, `game.effects`,
+  `game.cameraDirector`, `game.debug.overlay`, `game.touchControls`,
+  `game.runtimeNode`, `games.fighting.controls`, `games.fighting.stagePreset`,
+  `games.fighting.validateStage`, `AnimationController`, `camera.rigs.fighting`,
+  `effects.bloom`, `lights.directional`, `looks.preset`, `ui.text`,
+  `ui.button`, `ui.setText`, `gameFeel`, `scene`, `model`.
+- `@aura3d/engine/game`: `createGame` and `sfxUrl`.
 
 ## Source layout
 
-- `src/main.ts` mounts the route, owns frame updates, and publishes `window.__AURA3D_GAME_*` evidence objects.
-- `src/game/fighters.ts` owns typed fighter asset resolution, runtime fighter nodes, and animation controller setup.
-- `src/game/moves.ts` owns combat move declarations and hitbox source.
-- `src/game/stage.ts` owns `games.fighting` stage helpers, touch controls, debug colliders, and route/build readiness declarations.
-- `src/aura-assets.ts` is the typed asset manifest generated by the Aura3D CLI.
+- `src/main.ts`: mount, frame loop, rival AI, HUD and evidence.
+- `src/game/fighters.ts`: typed fighter resolution, fighter nodes and the
+  `AnimationController` per fighter (`REQUIRED_FIGHTER_CLIPS`).
+- `src/game/moves.ts`: `lightMove`, `heavyMove`, `specialMove` hitbox data.
+- `src/game/stage.ts`: `games.fighting` stage, colliders, touch layout and the
+  source-level readiness declaration.
 
-The scaffold ships two E1-certified hero rigs as its fighters (no invented
-GLBs or raw model URLs): `model(assets.showcaseWalkAnimatedGirl)` (player,
-humanoid-a) and `model(assets.showcaseRunnerRobot)` (rival, creature). If the
-typed assets are ever removed, the route falls back to Aura3D runtime-node
-source placeholders so it stays playable and the combat systems stay
-inspectable.
+## Change first
 
-Controls:
+1. Tune moves in `src/game/moves.ts` (damage, active frames, knockback).
+2. Change the rival in `src/main.ts`: the `aiCooldown` value and the range
+   checks around `combat.beginAttack("rival", ...)`.
+3. Swap a fighter, keeping the asset key so `src/game/fighters.ts` still finds it:
 
-- Move: `A/D` or arrow keys.
-- Jump: `W`, `ArrowUp`, or `Space`.
-- Guard: `Q`.
-- Dash: `Shift`.
-- Light: `J`.
-- Heavy: `K`.
-- Special: `L`.
-- Pause: `Escape` or the HUD pause button.
-- Replay: HUD replay button.
+   ```bash
+   npx @aura3d/cli@latest assets resolve "animated humanoid fighting character" --name auraclashPlayerRig --profile fighting-character
+   npx @aura3d/cli@latest assets validate-game --profile fighting-character --json
+   ```
 
-Add fighter assets:
+   If no candidate passes the profile gate, keep the current fighters and do
+   not type a GLB URL.
+4. Change `LOOK_ID` or the stage preset passed to `games.fighting.stagePreset`.
 
-```bash
-npx @aura3d/cli@latest assets search "animated humanoid fighting character" --profile fighting-character --json
-npx @aura3d/cli@latest assets resolve "animated humanoid fighting character" --name showcaseWalkAnimatedGirl --profile fighting-character
-npx @aura3d/cli@latest assets resolve "animated creature fighting character" --name showcaseRunnerRobot --profile fighting-character
-```
+The readiness declaration in `src/game/stage.ts` is not launch evidence. Keep
+command output, evidence JSON and screenshots before claiming a route is ready.
 
-The CLI writes typed definitions to `src/aura-assets.ts`. The starter imports
-`assets` from `./aura-assets` and only calls `model(...)` with those typed asset
-refs. Do not use string asset ids, three.js loaders, `GLTFLoader`, raw GLB URLs,
-or `unsafeModelUrl(...)`.
+## Agent skill
 
-Before claiming the route is asset-ready, run:
+`create-aura3d` installs `aura3d-browser-game`, `aura3d-materials-environments`,
+`aura3d-character-animation` and `aura3d-game-art` for this template.
 
-```bash
-npx @aura3d/cli@latest assets validate-game --profile fighting-character --json
-```
+## Links
 
-If the catalog returns no production-ready fighting-character candidate, keep
-the route in placeholder mode and do not invent a GLB URL. The refusal is a
-valid safety result; production proof requires two distinct typed fighter
-assets that pass the profile gate.
-
-The source-level readiness declaration in `src/game/stage.ts` is not launch
-evidence. Before claiming build, package, visual, accessibility, or launch
-readiness, archive the matching command output, runtime evidence JSON,
-browser screenshot, and review result.
-
-## Real-asset crossfade path
-
-The fighter `AnimationController` in `src/game/fighters.ts` is already configured for real,
-crossfaded animation once typed GLB fighters are supplied:
-
-- Required clips per fighter (`REQUIRED_FIGHTER_CLIPS`): `idle`, `walk`, `run`, `air`, `down`,
-  `guard`, `light`, `heavy`, `special`, `hurt`, `hitstun`. Resolve a fighter whose embedded GLB
-  clips cover these (`assets resolve ... --profile fighting-character`), then map them in
-  `src/aura-assets.ts`.
-- The controller uses two layers — `base` (full-body locomotion) and `upper-body` (attacks,
-  `restartFromFrameZero`) — so locomotion state changes can crossfade instead of snapping. With
-  real assets the controller drives those clips; with no asset it falls back to labeled capsule
-  placeholders and the route proof reports `proofMode: "source-placeholders"` (vs `"typed-assets"`).
+- Game checklist: https://github.com/auraoneai/aura3d/blob/main/docs/agents/new-game-checklist.md
+- Build a game with `createGame`: https://github.com/auraoneai/aura3d/blob/main/docs/agents/build-a-game.md
+- Browser-game skill: https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/skills/aura3d-browser-game/SKILL.md
+- Character-animation skill: https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/skills/aura3d-character-animation/SKILL.md
+- All templates: https://github.com/auraoneai/aura3d/blob/main/docs/agents/templates.md
+- Site: https://aura3d.auraone.ai/

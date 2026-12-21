@@ -1,10 +1,8 @@
 # Fighting Game Example
 
-Version: 5.6.0
+This example builds a small 2.5D fighting-game slice from the low-level root `game.*` runtime pieces (kinematic bodies, combat world, effects, camera director). For a complete 1v1 kit in one call use `game.fighting(...)` instead; both are covered in [build-a-browser-game.md](../guides/build-a-browser-game.md) and [genre-kits.md](../agents/genre-kits.md).
 
-This example shows the Aura3D game runtime path for a small 2.5D fighting-game slice.
-
-Use the template when starting a real app:
+Use the template when starting a real app ([template README](../../packages/create-aura3d/templates/fighting-game/README.md)):
 
 ```bash
 npx create-aura3d@latest aura-fighter --template fighting-game
@@ -64,9 +62,9 @@ const app = createAuraApp("#app", {
     )
     .addMany([
       effects.bloom({ intensity: 0.32 }),
-      lights.studio({ intensity: 1.15 }),
-      camera.perspective({ position: [0, 1.75, 5.8], target: [0, 0.85, 0], fov: 42 })
+      lights.studio({ intensity: 1.15 })
     ])
+    .camera(camera.perspective({ position: [0, 1.75, 5.8], target: [0, 0.85, 0], fov: 42 }))
 });
 
 const input = app.input({
@@ -233,11 +231,10 @@ Do not use `model("stage")`, raw GLB URLs, or private loader code for playable s
 
 Do not claim a game route is launch-ready until build, browser tests, visual screenshots, asset validation, and route/GLB deployment proof have passed.
 
-## 1.1.0 animation-event upgrade path
+## Animation events drive combat timing
 
-For 1.1.0 release work, the fighting starter should drive visible named GLB
-clips through `AnimationController` and use clip-local animation events for
-combat timing. Keep movement authoritative in `game.kinematicBody(...)`; use
+Drive visible named GLB clips through `AnimationController` and use clip-local
+animation events for combat timing. Keep movement authoritative in `game.kinematicBody(...)`; use
 animation events for attack windows, effects, and camera response.
 This snippet assumes the `input`, `playerBody`, and `combat` objects from the
 runtime example above.

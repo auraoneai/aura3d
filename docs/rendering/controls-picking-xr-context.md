@@ -1,6 +1,5 @@
 # Controls, Picking, WebXR, And Context Recovery
 
-Status: Aura3D 4.0 bounded interaction and lifecycle receipt.
 
 The canonical proof combines public control/input packages, rendered diagnostic
 routes, the root `createAuraApp` lifecycle API, and selected comparisons against
@@ -85,24 +84,22 @@ with `texture.canvas` and `primitives.plane`:
 ```ts
 import { material, primitives, texture } from "@aura3d/engine";
 
-const label = texture.canvas({
-  width: 512,
-  height: 128,
-  draw(ctx, width, height) {
-    ctx.fillStyle = "#111827";
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "600 44px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Ready", width / 2, height / 2);
-  }
-});
+const canvas = document.createElement("canvas");
+canvas.width = 512;
+canvas.height = 128;
+const ctx = canvas.getContext("2d")!;
+ctx.fillStyle = "#111827";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = "#f8fafc";
+ctx.font = "600 44px sans-serif";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText("Ready", canvas.width / 2, canvas.height / 2);
 
+const label = texture.canvas({ canvas, colorSpace: "srgb" });
 const panel = primitives.plane({
-  width: 0.6,
-  height: 0.15,
-  material: material.unlit({ map: label, doubleSided: true })
+  size: [0.6, 0.15],
+  material: material.basic({ map: label, side: "double" })
 });
 ```
 
@@ -133,10 +130,3 @@ The command verifies the online current Three.js baseline, builds the workspace,
 runs 19 focused unit tests, runs eight browser tests, and writes a 12/12
 aggregate report to
 `tests/reports/controls-picking-xr-context/report.json`.
-
-## Superiority (K1 · 2026-09-04)
-
-- No win claimed: the library K1 matrix records an explicit GAP for
-  **controls → N2/F1**. The unit + browser coverage above is correctness
-  proof for what exists, not a superiority claim over three.js controls
-  (`tests/reports/muse3jsparity/matrix-check.json` `gapAreas`).

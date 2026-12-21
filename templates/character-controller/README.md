@@ -1,52 +1,101 @@
-# Aura3D Character Controller (template)
+# Aura3D Character Controller
 
-Input-driven locomotion: keyboard → kinematic speed → `@aura3d/animation` locomotion kit
-(idle/walk/run blended by speed via `BlendTree1D` + the locomotion state graph) → live proof.
+A third-person locomotion starter: keyboard input drives a pure kinematic
+speed model, the speed feeds the `createLocomotionKit(...)` blend from
+`@aura3d/animation`, and a rigged humanoid walks or runs around an open field
+behind a shoulder camera. It is mounted with `createGame` from
+`@aura3d/engine/game`. The default scaffold is kinematic and installs no
+physics engine.
 
-Hold **W/A/S/D** (or arrows) to walk; hold **Shift** to run.
+## What it does out of the box
 
-## Commands
+- The typed rigged hero `assets.auraclashPlayerRig` plays its `Walk_Loop`
+  clip, paced by speed: still when idle, normal speed when walking, faster
+  when running. `HERO_SCALE` sizes it to 1.62 m.
+- Controls: hold W/A/S/D or arrows to walk, hold Shift to run, T toggles the
+  debug readout. The `dpad-2btn` touch preset covers phones.
+- `stepCharacterSpeed` in `src/controller.ts` accelerates and decelerates
+  toward the walk or run target speed; it is deterministic and unit-testable.
+- `createLocomotionKit(...).sample(speed)` returns the idle/walk/run clip
+  weights and state shown in the HUD.
+- `camera.rigs.shoulder({ target: "hero", collision: true })` follows the hero
+  and pulls in against the collision wall.
+- `createPerformanceGovernor` from `@aura3d/engine/renderer` reports
+  resolution, LOD and shadow scale in the debug readout.
+- The `outdoor-day` look supplies sky, sun and grade; the field and distance
+  markers are primitives for scale reference.
+- `window.__AURA3D_CHARACTER_CONTROLLER_PROOF__` publishes speed, state, clip
+  weights, position, yaw, look and camera rig.
+
+## Run it
 
 ```bash
 npm install
-npm run dev      # live preview route (exposes window.__AURA3D_CHARACTER_CONTROLLER_PROOF__)
-npm run build
-npm test         # route-health + screenshot
+npm run dev            # Vite on 127.0.0.1
+npm run build          # typecheck + vite build
+npm test               # prints the remote-runner notice, then typechecks
+npm run test:browser   # Playwright: route-health, screenshot, certified-rig
 ```
 
-## How it composes the engine
+Run `npm run test:browser` on a machine with a GPU browser. Before deploying,
+run `npx @aura3d/cli@latest check-deploy --dist dist`.
 
-- `src/controller.ts` — pure kinematic `stepCharacterSpeed` (accel/decel toward walk/run targets).
-- `src/main.ts` — keyboard input → `stepCharacterSpeed` → `createLocomotionKit(...).sample(speed)` →
-  blended clip weights + state, exposed as a proof object.
-- The E1-certified `showcaseWalkAnimatedGirl` rig plays its certified `Take 001` clip paced by
-  locomotion speed (0 when idle, run-paced when sprinting) on a full-bleed canvas under the
-  `outdoor-day` look — no ambient/directional fills or background override.
-- The `shoulder` camera rig (`camera.rigs.shoulder({ target: "hero" })` + per-frame `setPose`)
-  tracks the hero; camera state goes to the C-22 camera, never into evidence fields.
-- The HUD is a DOM panel (no `<pre>` debug block).
+## Engine APIs used
+
+- `@aura3d/engine`: `camera.rigs.shoulder`, `camera.perspective`,
+  `game.runtimeNode`, `gameFeel.create`, `looks.preset`, `material.pbr`,
+  `model`, `primitives.box`, `scene`.
+- `@aura3d/engine/game`: `createGame` and `sfxUrl`.
+- `@aura3d/engine/renderer`: `createPerformanceGovernor`,
+  `createTopDownGameRenderPreset`.
+- `@aura3d/animation`: `createLocomotionKit`.
+
+## Change first
+
+1. Retune movement in `defaultCharacterControllerTuning`
+   (`src/controller.ts`): `walkSpeed`, `runSpeed`, `acceleration`,
+   `deceleration`.
+2. Swap the hero for another rigged character, then set `CERTIFIED_CLIP` and
+   the `createLocomotionKit` clip names to clips the new rig has (read them
+   with `npx @aura3d/cli@latest assets inspect`):
+
+   ```bash
+   npx @aura3d/cli@latest assets resolve "rigged humanoid character walk run" --name auraclashPlayerRig
+   ```
+
+3. Replace the primitive field with a typed environment model, or change
+   `LOOK_ID`.
 
 ## Physics capsule path (optional)
 
-For a grounded 3D capsule instead of the kinematic model, swap `stepCharacterSpeed` for
-`@aura3d/physics` `createFightingCharacterController()` and feed its resulting speed into the same
-locomotion kit. The default scaffold deliberately does not install physical simulation. Opt in
-explicitly with the backend-neutral contract and the selected Rapier adapter:
+For a grounded capsule instead of the kinematic speed model, opt in to the
+backend-neutral physics contract and the Rapier adapter:
 
 ```bash
 npm run enable:physics
 ```
 
-The script executes
-`npm install @aura3d/physics@4.0.3 @aura3d/physics-rapier@4.0.3`, so the
-large asynchronous physical backend is added only when this physical capsule
-path is selected and never enters the default kinematic scaffold transitively.
+That script installs `@aura3d/physics` and `@aura3d/physics-rapier` at the
+project's Aura3D version, so the physics backend is added only when you
+choose this path. Then replace `stepCharacterSpeed` with
+`createFightingCharacterController()` from `@aura3d/physics` and feed its
+speed into the same locomotion kit. That path needs a physics world.
 
-That path requires a physics world plus a rigged GLB character (see
-`docs/animation/runtime-support.md`). Arcade/kinematic applications should retain the smaller
-default dependency set.
+## Limits
 
-## Non-goals
+This is not a replacement for Unity Mecanim or Unreal Control Rig: no motion
+matching, no full-body IK, no ragdoll.
 
-Not a Unity Mecanim / Unreal Control Rig replacement; no motion matching, no full-body IK, no
-ragdoll. See `docs/project/status/known-limits.md`.
+## Agent skill
+
+`create-aura3d` installs `aura3d-browser-game`, `aura3d-materials-environments`
+and `aura3d-character-animation` for this template.
+
+## Links
+
+- Animation runtime support: https://github.com/auraoneai/aura3d/blob/main/docs/animation/runtime-support.md
+- Known limits: https://github.com/auraoneai/aura3d/blob/main/docs/project/status/known-limits.md
+- Character-animation skill: https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/skills/aura3d-character-animation/SKILL.md
+- Browser-game skill: https://github.com/auraoneai/aura3d/blob/main/packages/aura3d-cli/skills/aura3d-browser-game/SKILL.md
+- All templates: https://github.com/auraoneai/aura3d/blob/main/docs/agents/templates.md
+- Site: https://aura3d.auraone.ai/

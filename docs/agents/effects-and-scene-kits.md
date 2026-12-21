@@ -4,7 +4,7 @@ Every `ts` block on this page is typechecked against the public API by `tools/do
 
 ## Effects
 
-Add an effect to a scene with `.add(effects.x({ ... }))`. The receipt for each effect compares a frame with the effect on against the same scene with it off.
+Add an effect to a scene with `.add(effects.<name>({ ... }))`; the full list of `effects.*` builders is in [the rendering guide](../rendering/README.md#effects-and-post-processing). The receipt for each effect compares a frame with the effect on against the same scene with it off.
 
 ### Ambient occlusion
 

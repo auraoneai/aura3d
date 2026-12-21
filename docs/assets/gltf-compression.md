@@ -1,8 +1,6 @@
-# glTF Compression Decoder Status
+# glTF compression decoders
 
-Version: 5.6.0
-
-Aura3D has public hooks for mesh and texture compression paths in the asset pipeline.
+The asset pipeline (`@aura3d/assets`, `GLTFLoader`) decodes compressed meshes and textures through decoders you deploy with the app. Decoder files are served same-origin by `auraDecodersPlugin` from `@aura3d/assets/vite`; see [decoder deployment](decoder-deployment.md). To produce compressed files, `aura3d assets optimize --file ... --meshopt` writes Meshopt geometry and `@aura3d/assets/exporters` has `exportDRACO` and `exportKTX2`.
 
 ## Current Code
 
@@ -17,7 +15,7 @@ Aura3D has public hooks for mesh and texture compression paths in the asset pipe
 - `KHR_draco_mesh_compression` through a configured Draco decoder.
 - `EXT_meshopt_compression` through a configured Meshopt decoder.
 - `KHR_texture_basisu` / KTX2-facing texture transcoding helpers.
-- Loader diagnostics for required extensions that cannot be decoded in the current environment.
+- Loader diagnostics for required extensions that cannot be decoded in the current environment. A missing decoder raises `AssetDecoderUnavailable` and never falls back silently; a strict CSP that blocks the Basis transcoder reports `KTX2_CSP_BLOCKED` ([error codes](../agents/error-codes.md)).
 
 ## Verification
 

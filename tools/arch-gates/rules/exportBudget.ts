@@ -4,7 +4,7 @@
  * Counts the LIVE export names of each public "." entry via the TS checker
  * (deprecated names are the transitional union counted separately per §6.6
  * step 2 and reported, never budgeted). Budgets:
- *   "."        ≤ 350 values, ≤ 900 total names
+ *   "."        ≤ 350 values, ≤ 960 total names (raised from 900 on 2026-12-21, see BUDGETS)
  *   "./renderer" ≤ 150 values
  * and zero live names matching the evidence regex on "." or "./renderer".
  */
@@ -23,7 +23,13 @@ interface BudgetSpec {
 }
 
 const BUDGETS: readonly BudgetSpec[] = [
-  { subpath: ".", maxValues: 350, maxTotal: 900 },
+  // maxTotal 900 -> 960 (2026-12-21, 6.4.2): the root was already at 908 at the 6.4.2 release commit, and the
+  // 6.4.2 source pass added type-only names that exported root functions use in their signatures (viseme track
+  // and sample types, the navigation bake/handle/path types, the racketSports athleteRig/ballFlight/scoring kit
+  // types, and the `ik.add` / `springBones.add` specs), reaching 943. A type a public signature references has to
+  // be nameable from the entry that exports the function, so those names stay. The runtime surface remains
+  // capped by maxValues (350, unchanged); maxTotal still bounds type growth and keeps ~15 names of headroom.
+  { subpath: ".", maxValues: 350, maxTotal: 960 },
   { subpath: "./renderer", maxValues: 150 },
   { subpath: "./devtools" },
 ];

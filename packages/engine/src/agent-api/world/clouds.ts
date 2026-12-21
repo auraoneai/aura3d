@@ -1,5 +1,5 @@
 /**
- * 1-line world volumetric clouds (`worldClouds`) and Hillaire physical sky
+ * Cloud-deck description (`worldClouds`, generator-only: no renderer draws it yet) and Hillaire physical sky
  * (`skyHillaire`) node builders following Aura3D's `nodes/sky.ts` and `world/*`
  * builder conventions.
  *
@@ -96,7 +96,10 @@ export interface SkyHillaireOptions {
   readonly ozone?: number;
   /** Enable twilight/night procedural starfield (true/false or typed count/brightness). */
   readonly stars?: boolean | SkyHillaireStarsOptions;
-  /** Couple procedural 3D volumetric clouds directly to the Hillaire atmosphere. */
+  /**
+   * Cloud-deck description stored on the sky node. Not drawn yet: the sky handler ignores it with an
+   * `option-ignored` warning, so no volumetric clouds render.
+   */
   readonly volumetricClouds?: boolean | WorldCloudsOptions;
   /** Scene-linear exposure calibration multiplier (defaults to preset). */
   readonly exposure?: number;
@@ -256,7 +259,8 @@ export class AuraWorldCloudsBuilder extends AuraWorldNodeBuilder<AuraWorldClouds
 }
 
 /**
- * 1-line volumetric 3D cloud deck builder (`worldClouds`).
+ * Volumetric cloud-deck description (`worldClouds`, root `world.clouds`). Generator-only: it returns a `.spec`
+ * that no renderer draws yet, and `scene().add(...)` rejects it with `unknown-node-kind`.
  *
  * @example
  * worldClouds({ style: "cumulus", coverage: 0.55, altitude: 1400, cloudShadows: true, lightShafts: true })
@@ -290,11 +294,11 @@ function resolvePreset(preset: HillaireSkyPreset | undefined, planet: HillaireSk
 }
 
 /**
- * 1-line physically-based Hillaire EGSR 2020 multi-scattering sky builder (`skyHillaire`).
+ * Physically based Hillaire (EGSR 2020) multi-scattering sky builder (`skyHillaire`, root `sky.hillaire`).
  * Follows Aura3D's `sky.preetham` / `sky.gradient` node contract (`AuraNodeBuilder<AuraSceneNode>`).
  *
  * @example
- * skyHillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: "earth", volumetricClouds: { style: "cumulus", coverage: 0.5 } })
+ * skyHillaire({ sunElevationDeg: 14, sunAzimuthDeg: 35, planet: "earth" })
  */
 export function skyHillaire(options: SkyHillaireOptions = {}): AuraNodeBuilder<AuraSceneNode> {
   const preset = resolvePreset(options.preset, options.planet);

@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://auraone.ai/aura3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/3d-product-viewer-ecommerce</loc>
@@ -18,11 +18,15 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/ai-3d-model-generation-workflow</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://auraone.ai/aura3d/docs/animation-studio</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/api</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/assets</loc>
@@ -30,11 +34,11 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/aura3d-vs-threejs</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/browser-3d-character-animation</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/browser-3d-game-architecture</loc>
@@ -46,7 +50,7 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/browser-3d-post-processing-effects</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/build-a-browser-game-with-ai</loc>
@@ -58,15 +62,19 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/claims</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/claude</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://auraone.ai/aura3d/docs/cli</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/cursor</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/deployment</loc>
@@ -74,7 +82,7 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/evidence</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/fix-black-webgl-canvas</loc>
@@ -86,27 +94,31 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/gltf-glb-asset-pipeline</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/instancing-lod-large-3d-scenes</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/mcp-server-for-3d-coding-agents</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/migrate-from-threejs</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/migration/4-to-5</loc>
     <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://auraone.ai/aura3d/docs/packages</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/procedural-3d-modeling-typescript</loc>
@@ -118,7 +130,7 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/procedural-pbr-materials-no-textures</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/prompt-recipes</loc>
@@ -126,15 +138,15 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/react-3d-without-threejs</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/showdown</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/templates</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/docs/test-3d-scenes-in-ci</loc>
@@ -158,310 +170,310 @@
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-index/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/directing-stage/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/ember-courier/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/vesper-gt/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/relay-workcell/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-top-tennis/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/top-tennis/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-roadster-rush/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/roadster-rush/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-heatsink/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/heatsink/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-teleoperator/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/teleoperator/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-iron-crown/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/iron-crown/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-pips-big-leap/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/pips-big-leap/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-aura-hoops-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/aura-hoops-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-aura-diamond-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/aura-diamond-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-aura-fc-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/aura-fc-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-aura-links-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/aura-links-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-bunker-zero/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/bunker-zero/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-slingshot-siege/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/slingshot-siege/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-dot-dash-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/dot-dash-3d/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-cross-hop/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/cross-hop/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/craterline-gp/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/craterline-gp/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/chroma-roll/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/chroma-roll/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/serpentine-sky-run/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/serpentine-sky-run/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/gridlock-courier/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/gridlock-courier/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/ion-circuit/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/ion-circuit/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/shadowstep-gauntlet/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/shadowstep-gauntlet/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/lamplight-line/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/lamplight-line/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/saltwind-highway/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/saltwind-highway/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/the-bellkeepers-walk/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/the-bellkeepers-walk/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/duneglide/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/duneglide/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/cumulus-dash/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/cumulus-dash/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-shape-shift-sprint/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/shape-shift-sprint/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-number-surge/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/number-surge/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-splat-turf/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/splat-turf/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-polarity-orbs/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/polarity-orbs/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-beat-hopper/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/beat-hopper/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-ramayan/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/ramayan/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-vault-breakers/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/vault-breakers/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-bank-shot/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/bank-shot/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-patrol-wing/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/patrol-wing/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-blockfall-reactor/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/blockfall-reactor/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/apps/showcase-tidebound/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
   <url>
     <loc>https://auraone.ai/aura3d/games/tidebound/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-18</lastmod>
   </url>
 </urlset>

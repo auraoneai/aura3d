@@ -801,6 +801,8 @@ export async function mixBroadcastAudio(options: MixBroadcastOptions = {}): Prom
     sfxPlaced: mixResult.sfxPlaced,
     masterWavPath,
     outVideoPath,
+    /** Video the master was muxed onto (QC gate 9 reads its `<Composition>-<ratio>.mp4` name). */
+    sourceVideoPath: videoPath && existsSync(videoPath) ? videoPath : null,
     masterMetrics,
     finalMetrics
   };

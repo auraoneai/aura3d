@@ -666,8 +666,10 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       scale: 1.2,
       wind: true
     });
-    expect(tree.toJSON().kind).toBe("procedural-tree");
+    expect(tree.sourceNode.kind).toBe("procedural-tree");
+    expect(tree.toJSON().kind).toBe("group");
     expect(tree.toJSON().position).toEqual([4, 0, -3]);
+    expect(tree.toJSON().children.map((child) => (child as { readonly name?: string }).name)).toEqual(["hero-oak-bark", "hero-oak-leaves"]);
     expect(treeRecordFor("hero-oak")).toBe(tree.handle);
     expect(tree.geometry.species).toBe("oak");
     expect(tree.geometry.season).toBe("autumn");
@@ -682,7 +684,8 @@ describe("1-line world vegetation & waterfall builders (agent-api/world/vegetati
       heightAt: () => 2.0,
       wind: 0.9
     });
-    expect(forest.toJSON().kind).toBe("procedural-forest");
+    expect(forest.sourceNode.kind).toBe("procedural-forest");
+    expect(forest.toJSON().kind).toBe("group");
     expect(forestRecordFor("alpine-forest")).toBe(forest.handle);
     expect(forest.placement.count).toBeGreaterThan(50);
     expect(forest.handle.speciesTemplates.pine).toBeDefined();

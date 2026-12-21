@@ -48,6 +48,10 @@ const LEGITIMATE_KEYBOARD_OWNERS: Readonly<Record<string, string>> = {
     "Opt-in `listenToKeyEvents(element)` of the standalone orbit camera control (three.js r187 OrbitControls parity, step s06). Nothing is attached unless the developer calls it. It applies only the four `keys` codes as discrete pan or rotate steps of this one camera, never feeds an action map, and is removed by `stopListenToKeyEvents()` and `dispose()`. An app whose runtime input service maps the same keys must not call it.",
   "packages/controls/src/FlyControls.ts":
     "Opt-in element binding of the standalone fly, first-person and pointer-lock camera controls (three.js r187 FlyControls and FirstPersonControls parity, step s06b). Nothing is attached unless the developer passes `element` or calls `connect(element)`; `disconnect()` and `dispose()` remove it. It only records which movement keys are held for this one camera control's `update(deltaSeconds)` and feeds no action map, so it does not compete with the runtime input service of a mounted app.",
+  "packages/game/src/presentation/PresentationMode.ts":
+    "Opt-in live-orbit presentation mode (`?present=1`). Any keydown only marks user activity so the auto-orbit camera yields; it never reads the key, consumes the event or feeds an action map, and the listener is removed on dispose.",
+  "packages/game/src/replay/DeterministicReplay.ts":
+    "Replay recorder: an opt-in passive observer (`attachDom`, `keyTarget`) that records raw key phases/codes for deterministic replay. It never interprets them as actions or consumes the event, so the runtime input service stays the only interpreter; listeners are removed on stop/dispose.",
   "packages/editor-runtime/src/TimelineUI.ts":
     "Editor timeline scrubbing shortcuts. Editor chrome, not the hosted scene: the two must not share an action map or a spacebar would both play the timeline and jump the character.",
   "packages/create-aura3d/templates/character-controller/src/main.ts":

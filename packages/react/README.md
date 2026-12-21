@@ -1,68 +1,54 @@
 # @aura3d/react
 
-`@aura3d/react` connects React components to the public `@aura3d/engine`
-scene API. Use React 18 or 19 and the `@aura3d/engine` peer range in [package.json](./package.json).
-For the complete readiness contract, use an engine with `app.readiness()`.
-The package ships an ES module and TypeScript declarations. Its model nodes
-use generated `AuraAssetRef<"model">` values from the typed asset pipeline.
+React bindings for Aura3D. `AuraCanvas` mounts a `createAuraApp` app on a canvas inside a React tree; declarative `Scene`, `Model`, `Camera`, `Lights` and `Effect` children describe the scene, or you pass a scene built with the engine API. Hooks give components the app, a shared frame loop, node updates and Suspense-based asset preloading. The package renders on the server without a DOM and hydrates on the client.
 
-## Canvas lifetime and readiness
+Published on npm as `@aura3d/react` (single `.` export, ES module with declarations). Peer dependencies: `@aura3d/engine` (same minor) and `react` 18 or 19. It wraps the root `@aura3d/engine` API; everything you can build with `scene()` works here (see the [API surface map](../../docs/agents/api-surface.md)).
 
-`AuraCanvas` renders a canvas and mounts an app in a React effect. `onReady`
-receives the app only after its **renderer** readiness outcome is successful;
-it does not mean the first frame or every model asset has finished loading.
-`useAuraApp()` returns `undefined` until that point and outside the provider.
-It also returns `undefined` while a changed scene's renderer is mounting;
-the existing app becomes available again when that mount is ready. `onReady`
-fires once for each created app, rather than once for each scene change.
-For an older engine that only offers `ready()`, the adapter also requires
-diagnostics to confirm a mounted WebGL2 renderer before calling `onReady`;
-otherwise it reports `legacy-renderer-unavailable`. The older API cannot
-express every cancellation and failure distinction available in newer engines.
-The adapter disposes the app and removes its pointer listeners on cleanup,
-including the cleanup between React StrictMode's development mount passes.
-When React reuses a canvas element, the next app waits for the previous
-app’s asynchronous teardown. Other canvases can mount independently.
-Late readiness from an older scene or an unmounted app is ignored.
+## What it provides
 
-Pass `onError(error)` to handle a renderer creation, readiness or scene update
-failure. Without `onError`, the adapter throws the failure during render so a
-React error boundary can handle it. `AuraCanvasReadinessError` exposes `state`
-(`failed`, `cancelled`, or `disposed`) and `code`; failures carry the engine's
-bounded diagnostic message. To retry a failed canvas, remount it with a new
-React `key`. An ordinary unmount is silent and does not call `onError`.
+| Area | Exports |
+|---|---|
+| Canvas | `AuraCanvas` (props: `scene`, `children`, `onReady`, `onError`, `onAppChange`, `handleRef`, `canvasRef`, `diagnostics`, `pixelRatio`, `autoStart`, `resize`, `routeState`, `allowUrlFlags`, `tabIndex`, `className`, `style`, `onPointerDown`/`Move`/`Up`, `onHover`), `AuraCanvasWithRef` (`forwardRef` form), `AuraCanvasHandle`, `AuraCanvasReadinessError` |
+| Declarative scene | `Scene` (`background`, `camera`, `timeline`, `diagnostics`), `Model` (`asset` plus `model()` options, `suspendOnLoad`, `fallback`, `loader`, `securityContext`), `Camera` (`mode`: orbit, dolly, follow, perspective), `Lights` (studio preset, ambient, directional, point), `Effect` (`type`: fog, bloom, rain) |
+| Hooks | `useAuraApp`, `useAuraFrame(callback, priority?)`, `useAuraNodeUpdate(id, patch)`, `useAuraAsset(resource)` |
+| Asset preloading | `createAuraAssetResource`, `resourceForDescriptors`, `AuraAssetPreloadError`, `AuraAssetDescriptor`, `AuraAssetResource` |
+| Scene helpers | `buildSceneFromChildren`, `productViewerScene(asset, material?)`, `cameraControlsRecipe`, `environmentPresetRecipe`, `transformGizmoRecipe`, `eventInteractionNodes(target)` |
+| Low-level | `AuraAppContext`, `createFrameScheduler`, `createAuraCanvasHandle`, `applyAuraNodePatch`, `applySceneChange`, `sceneMountKey`, `sceneChildrenKey` |
+| Migration aid | `R3F_TO_AURA_MIGRATION_TABLE`, `R3F_MIGRATION_NOT_PARITY` (a mapping of covered React Three Fiber concepts, not a parity claim) |
 
-Scene-relevant changes are applied to the existing app with `setScene`.
-Changes to `diagnostics`, `pixelRatio`, `autoStart`, or `resize` recreate the
-app. Callback props come from the latest committed render, so replacing a
-handler does not recreate the app and an abandoned render cannot change it.
-`Model`, `Camera`, `Lights`, and `Effect` declarations can be siblings of
-`Scene`, nested inside it, or grouped in React fragments. The first `Scene`
-supplies scene options. The adapter reads those declarative elements directly:
-it does not inspect scene elements returned by other components, though those
-components can use hooks or render UI.
-Canvas pointer props are DOM events, not node picking;
-`eventInteractionNodes(target)` declares the matching picking interactions.
-`useAuraFrame(callback, priority?)` shares one app frame subscription and
-releases it when its subscribers leave.
+## Declarative example
 
-## Embedding in a foreign React app
+```tsx
+import { AuraCanvas, Camera, Effect, Lights, Model, Scene, useAuraFrame } from "@aura3d/react";
+import { assets } from "./aura-assets";
 
-`AuraCanvas` never owns routing, global state or the page. Its defaults for a host page:
+function Spinner() {
+  useAuraFrame(({ time }) => {
+    void time; // per-frame work; no React render
+  });
+  return null;
+}
 
-- No page globals: `routeState` is off, so `document.body.dataset.aura3d*`, `window.__AURA3D_ROUTE_READY__` and
-  `globalThis.__AURA3D_LIVE_APPS__` are not written. Pass `routeState` to opt back in for route-health tooling.
-  With the engine default (`createAuraApp` without `routeState: false`) those globals are removed again when
-  the last publishing app is disposed.
-- No URL flags: `?a3d-qr=` in the host URL is ignored unless `allowUrlFlags` is passed.
-- The canvas has `tabIndex={-1}` (override with `tabIndex`). `handle.input({ actions })` listens on the canvas,
-  not on `window`, so keys typed elsewhere in the host never reach Aura input.
-- Pointer listeners are attached to the canvas only and removed on dispose; multiple canvases on one page keep
-  independent apps and handles; the engine resizes through `ResizeObserver` on the canvas parent.
+export function RobotViewer() {
+  return (
+    <AuraCanvas style={{ width: "100%", height: 480 }} onError={(error) => console.error(error)}>
+      <Scene background="#0b0f14">
+        <Model asset={assets.robot} targetHeight={1.8} />
+        <Lights preset="studio" />
+        <Camera mode="orbit" distance={4} />
+        <Effect type="bloom" intensity={0.6} />
+      </Scene>
+      <Spinner />
+    </AuraCanvas>
+  );
+}
+```
 
-An imperative handle is published once the renderer is ready (`handleRef`, or `AuraCanvasWithRef` with a plain
-`ref`), and cleared to `null` on unmount. It is the same object for the life of the app, including `setScene`
-changes. This component rotates a mounted cube without rebuilding its scene.
+`assets` is the generated `src/aura-assets.ts` (`aura3d assets add`); `Model` only accepts typed `AuraAssetRef<"model">` values, never raw URLs. `Model`, `Camera`, `Lights` and `Effect` may be siblings of `Scene`, nested in it or grouped in fragments; the first `Scene` supplies scene options. The adapter reads these elements directly, so components that *return* scene elements are not inspected (they can still use hooks or render UI).
+
+## Engine-built scene with an imperative handle
+
+For anything the declarative children cannot express (primitives, materials, interactions, game nodes), pass a builder as `scene` and drive nodes through the handle. Live updates through the handle never re-render React and never call `setScene`.
 
 ```tsx
 import { useRef } from "react";
@@ -88,105 +74,42 @@ export function CubePreview() {
 }
 ```
 
-For instanced meshes, use `handle.writeInstances(id, matrices, count)`. The
-function returned by `handle.onFrame(callback)` cancels that subscription.
+The handle (`app`, `canvas`, `nodes`, `update(id, patch)`, `writeInstances(id, matrices, count, rgba?)`, `onFrame`, `input`, `pause`, `resume`, `screenshot`, `disposed`) is published once the renderer is ready, stays the same object across scene changes, and is cleared to `null` on unmount. A patch can set `position`, `rotation`, `scale`, `visible`, `material`, `text`, `morphTargets` and `instances`. From a child component, `useAuraNodeUpdate(id, patch)` applies a memoised patch whenever it changes. Keep bulk or per-frame data out of declarative props: they are serialised every render, any change calls `setScene`, and development builds warn when one holds more than 4096 elements.
 
-`scene` accepts a builder made with the engine API (nodes tagged `.runtime({ id })`), since declarative children
-can only describe models, cameras, lights and effects. From a child of the canvas,
-`useAuraNodeUpdate(id, patch)` applies a memoised patch whenever it changes. Live data bypasses props: declarative
-props are serialised on every render and a change calls `setScene`, so a development build warns when one holds
-more than 4096 elements. `AuraCanvas` keeps its function type; `AuraCanvasWithRef` is its `forwardRef` form. The
-bulk typed-array writes available today are node transforms, material, text, morph targets and
-`setInstanceMatrices`; there is no uniform or point-buffer write yet (register gaps P-02, U-06).
+## Lifetime and readiness
+
+- `AuraCanvas` creates the app in an effect. `onReady(app)` fires once per created app after the **renderer** readiness outcome succeeds; that is not "first frame drawn" or "all models loaded". `useAuraApp()` returns `undefined` until then and while a changed scene's renderer is mounting.
+- Scene changes are applied to the live app with `setScene`. Changing `diagnostics`, `pixelRatio`, `autoStart` or `resize` recreates the app. Callback props always come from the latest committed render.
+- Failures (renderer creation, readiness, scene update) go to `onError`; without it they are thrown during render for an error boundary. `AuraCanvasReadinessError` carries `state` (`failed`, `cancelled`, `disposed`, `superseded`) and `code`. To retry, remount with a new React `key`. A normal unmount is silent.
+- Cleanup disposes the app and removes its pointer listeners, including between React StrictMode's development double mount. When React reuses a canvas element, the next app waits for the previous app's asynchronous teardown; other canvases mount independently.
+- Canvas pointer props are DOM events, not picking. Pair them with `eventInteractionNodes(target)` (or `interactions.*` nodes) for node picking.
+- `useAuraFrame` subscribers share one frame subscription per app, ordered by `priority`.
+
+## Embedding in a host page
+
+`AuraCanvas` never owns routing, global state or the page:
+
+- `routeState` is off: `document.body.dataset.aura3d*`, `window.__AURA3D_ROUTE_READY__` and `globalThis.__AURA3D_LIVE_APPS__` are not written unless you pass `routeState`.
+- `allowUrlFlags` is off: `?a3d-qr=` quality flags in the host URL are ignored.
+- The canvas has `tabIndex={-1}`; `handle.input({ actions })` listens on the canvas, not `window`, so keys typed elsewhere never reach Aura input.
+- Pointer listeners live on the canvas and are removed on dispose; each canvas is an independent app, resized through a `ResizeObserver` on its parent.
 
 ## Server rendering and hydration
 
-The module can be imported and `AuraCanvas` rendered on the server without a
-DOM or a renderer. Effects create the app only on the client. `Scene` renders
-its children, so a nested `Model` can provide a Suspense fallback. During
-server rendering and the first hydration render, `Model` renders that fallback
-without starting its preload; it starts on the client after hydration. Use a
-fallback that is valid at its location in the surrounding DOM. As with other
-client renderers, server markup is not evidence of a rendered 3D frame.
+The module imports and `AuraCanvas` renders on the server without a DOM or renderer; apps are created only on the client. During server rendering and the first hydration render a `Model` with `suspendOnLoad` renders its `fallback` without starting a preload; the preload starts after hydration. Server markup is not evidence of a rendered 3D frame.
 
-## Preload resources and ownership
+## Asset preloading with Suspense
 
-`createAuraAssetResource(descriptors, loader?)` creates an independent
-Suspense resource; `resourceForDescriptors(descriptors, loader?,
-securityContext?)` shares one for equal ordered descriptors, the same loader
-function, and the same security-context object identity. Direct shared lookups
-with a custom loader require an explicit `securityContext`; omitting it throws
-before the loader starts. The built-in loader can still share without an
-explicit context.
+`<Model suspendOnLoad={descriptors} fallback={...} />` suspends until the descriptors preload. Descriptors are `{ id, url, hash? | sha256? }` (SHA-256 as 64 hex digits, optionally prefixed `sha256-`) and are copied at creation.
 
-Each `AuraCanvas` supplies a default context for its Models using the built-in
-loader. A Model with a custom loader instead gets its own instance scope when
-no context is supplied. Pass the same explicit `securityContext` to Models or
-direct lookups only when they may share the same request policy and evidence.
-To retain the former implicit sharing, supply a context explicitly. For an
-independent request, create a resource with `createAuraAssetResource` and pass
-it to `useAuraAsset`.
+- The default loader fetches with `credentials: "omit"`, verifies any digest with Web Crypto and only warms the HTTP cache. The engine loads the model independently; a preload failure does not block the engine's request, and the preload does not prove the engine used the same bytes.
+- `createAuraAssetResource(descriptors, loader?)` makes an independent resource; `resourceForDescriptors(descriptors, loader?, securityContext?)` shares one per equal descriptors, loader function and security-context identity (a custom loader requires an explicit `securityContext`). Replace the context, loader or resource whenever credentials, headers or tenant change; never put secrets in the context object.
+- `resource.read()` suspends, returns evidence (`ok`, loaded ids, per-id failures) or throws `AuraAssetPreloadError`; `retry()`, `preload({ signal })`, `retain()` and `dispose()` manage ownership. A custom loader receives an `AbortSignal` and owns its own request policy and digest checks.
+- The shared cache keeps at most 128 entries (least recently used); eviction cancels only unowned pending work.
+- `useAuraAsset(resource)` reads a resource and retains it until the component unmounts.
 
-Create the context and resource per request or session outside the initially
-suspending subtree, and retain the resource across retries. A context made
-inside a component that suspends before its first commit can be discarded and
-recreated on retry. Replace the context or loader, recreate the independent
-resource, or remount the Model whenever credentials, headers, authorization,
-request policy, or tenant change. A Model's implicit instance scope cannot
-detect changes inside a loader's closure. Never put secrets in the context
-identity itself. Descriptors contain `id`, `url`, and optional `hash` or
-`sha256`: a SHA-256 as 64 hexadecimal digits, optionally prefixed `sha256-`.
-They are copied at creation, so later caller mutations cannot change a request
-under an old cache key.
+## Related
 
-The default loader requests with `credentials: "omit"`, reads the bytes and
-checks any supplied digest using Web Crypto. It only warms the HTTP cache;
-it does not own the engine's model or establish that it rendered. Applications
-that need authenticated requests should supply their own loader and an
-appropriate security-context identity. A custom loader is responsible for
-its own request policy and digest verification. It receives an optional second
-argument containing the adapter's `AbortSignal` and returns evidence with
-`ok`, a list of loaded descriptor ids, and per-id failures. Adapt other
-preloader result shapes explicitly.
+- [API surface map](../../docs/agents/api-surface.md), [engine lifecycle](../../docs/concepts/engine-lifecycle.md).
 
-The engine scene includes the declared model independently of this preload.
-The engine may therefore load or render the model while its React fallback is
-visible, and a preload failure does not gate the engine's asset request. The
-preload does not prove the engine consumed the same bytes or request policy.
-
-`resource.read()` suspends while loading, returns successful evidence, and
-throws a rejection or `AuraAssetPreloadError` for incomplete/failed evidence.
-`resource.retry()` starts another attempt after a failure. Use an error
-boundary and reset/remount it after retrying. `preload({ signal })` lets each
-caller cancel its own wait; the shared flight is aborted only when its last
-cancellable waiter leaves and no retained or uncancellable owner remains.
-The loader should honor its signal; if it does not, a cancelled or disposed
-resource still ignores its late result. `retain()` returns an idempotent release
-function for independent owners. `dispose()` evicts and cancels the resource
-for all owners, so do not dispose a shared resource while another owner uses it.
-After the final owner cancels a flight, a later owner starts a fresh attempt;
-an ordinary loader failure still requires an explicit retry.
-
-The shared cache keeps at most 128 entries using least-recently-used eviction.
-Eviction cancels an unowned pending flight; active preload waiters, retained
-owners, and uncancellable reads are not cancelled by cache pressure. If every
-entry has a live owner, the least-recently-used entry is removed from the lookup
-without cancelling its work. Existing references still work, though a later lookup
-may create a separate resource. `Model` begins its
-cancellable preload in a committed effect, so unmounting a loading model
-releases its ownership without interrupting another model. A direct unsignalled
-`resource.read()` starts an uncancellable shared read. An initial
-`useAuraAsset(resource)` read also has no effect cleanup if its render
-suspends before the first commit, so that work remains until it settles or is
-explicitly disposed, even if its lookup entry is evicted. After the hook
-commits, later unsignalled reads of native resources are scoped to that hook's
-effect lifetime; an explicitly supplied signal still controls its own read.
-`useAuraAsset(resource)` retains a committed resource until cleanup.
-
-## Other public helpers
-
-`Scene`, `Model`, `Camera`, `Lights`, and `Effect` declare the supported scene
-nodes; `buildSceneFromChildren` and `productViewerScene` build scene fragments.
-`cameraControlsRecipe`, `environmentPresetRecipe`, and
-`transformGizmoRecipe` are Aura3D recipes. `R3F_TO_AURA_MIGRATION_TABLE` is a
-manual mapping of covered concepts, not a compatibility or parity claim.
+Tests: `tests/unit/react/`, `tests/browser/native-react-lifecycle.spec.ts`.

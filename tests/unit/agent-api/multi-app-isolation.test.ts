@@ -41,8 +41,77 @@ import {
   shaderFailureStoreFor
 } from "../../../packages/rendering/src/ShaderFailures";
 
+/**
+ * The first non-minimal `createAuraApp` of a page returns a deferred facade that mounts the core app once its
+ * module loads (6.1.3). Tests that assert synchronous core owner state load the full runtime first; afterwards
+ * `createAuraApp` returns the core app synchronously. The facade's own owner routing is covered first, while cold.
+ */
+async function loadFullAppRuntime(): Promise<void> {
+  const warm = createAuraApp(null, { scene: scene(), autoStart: false });
+  await warm.ready();
+  warm.dispose();
+}
+
 describe("app-owned runtime isolation", () => {
+  it("gives a lazily mounted createAuraApp facade its own asset channel before and after the mount", async () => {
+    type Pending = { progress: (event: { loadedBytes: number; totalBytes: number }) => void; reject: (error: Error) => void };
+    const pending = new Map<string, Pending>();
+    setTextureAssetManager({
+      load: (url: string, options: { onProgress: Pending["progress"] }) => new Promise((_resolve, reject: (error: Error) => void) => {
+        pending.set(url, { progress: options.onProgress, reject });
+      })
+    } as unknown as AssetManager);
+    const progress: string[] = [], errors: string[] = [];
+    const app = createAuraApp(null, {
+      scene: scene(), autoStart: false,
+      onAssetProgress: (event) => progress.push(event.url ?? ""),
+      onAssetError: (event) => errors.push(event.url ?? "")
+    });
+    // A second facade created in the same cold window is disposed before any mount.
+    const earlyErrors: string[] = [];
+    const disposedEarly = createAuraApp(null, { scene: scene(), autoStart: false, onAssetError: (event) => earlyErrors.push(event.url ?? "") });
+    const loading = app.loading!;
+    try {
+      // Cold module cache: these are facades, and the full runtime has not loaded yet.
+      expect(Reflect.get(app, Symbol.for("a3d.deferredRealApp"))()).toBeUndefined();
+      expect(Reflect.get(disposedEarly, Symbol.for("a3d.deferredRealApp"))()).toBeUndefined();
+      expect(disposedEarly.loading!.resolveUrl("robot.glb")).toBe("robot.glb");
+      const preDispose = texture.load("pre.png", { app: disposedEarly });
+      await vi.waitFor(() => expect(pending.has("pre.png")).toBe(true));
+      disposedEarly.dispose();
+      await expect(preDispose).rejects.toMatchObject({ name: "AbortError" });
+      pending.get("pre.png")!.reject(new Error("late failure"));
+      await expect(texture.load("after.png", { app: disposedEarly })).rejects.toMatchObject({ name: "AbortError" });
+      expect(pending.has("after.png")).toBe(false);
+      expect(earlyErrors).toEqual([]);
+      // Before the mount the load starts at once on this app's channel and its manager counts it.
+      const early = texture.load("early.png", { app });
+      const rejectEarly = expect(early).rejects.toThrow("early failed");
+      await vi.waitFor(() => expect(pending.has("early.png")).toBe(true));
+      expect(loading.itemsTotal).toBe(1);
+      pending.get("early.png")!.progress({ loadedBytes: 1, totalBytes: 2 });
+      pending.get("early.png")!.reject(new Error("early failed"));
+      await rejectEarly;
+      expect(progress).toEqual(["early.png"]);
+      expect(errors).toEqual(["early.png"]);
+      await app.ready();
+      // The core app adopted the same scope and manager.
+      expect(app.loading).toBe(loading);
+      expect(loading.itemsFailed).toBe(1);
+      const late = texture.load("late.png", { app });
+      await vi.waitFor(() => expect(pending.has("late.png")).toBe(true));
+      app.dispose();
+      await expect(late).rejects.toMatchObject({ name: "AbortError" });
+      await expect(texture.load("closed.png", { app })).rejects.toMatchObject({ name: "AbortError" });
+      expect(pending.has("closed.png")).toBe(false);
+      expect(errors).toEqual(["early.png"]);
+    } finally {
+      app.dispose(); disposedEarly.dispose(); setTextureAssetManager(null);
+    }
+  });
+
   it("routes real texture-load callbacks to the requesting app across concurrent failures and disposal", async () => {
+    await loadFullAppRuntime();
     type Pending = { progress: (event: { loadedBytes: number; totalBytes: number }) => void; reject: (error: Error) => void };
     const pending = new Map<string, Pending>();
     setTextureAssetManager({
@@ -98,6 +167,7 @@ describe("app-owned runtime isolation", () => {
   });
 
   it("cancels every loader kind owned by a closed app while a non-strict second app keeps its own events", async () => {
+    await loadFullAppRuntime();
     // Model requests: app A's stays pending until aborted; app B's fails with a signed URL.
     const modelSignals = new Map<string, AbortSignal | undefined>();
     vi.stubGlobal("fetch", vi.fn((input: unknown, init?: RequestInit) => {

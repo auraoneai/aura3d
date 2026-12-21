@@ -273,7 +273,12 @@ describe("app-owned VFX atmosphere frame source", () => {
     offSky(); offSky(); bridge.detach(); system.dispose();
   });
 
-  it("releases the real app system on app.dispose while a second app remains live", () => {
+  it("releases the real app system on app.dispose while a second app remains live", async () => {
+    // The first createAuraApp of a page is a deferred facade (6.1.3) with no system until it mounts; load the full
+    // runtime first so these apps are core apps whose VFX systems exist synchronously.
+    const warm = createAuraApp(null, { scene: scene(), autoStart: false });
+    await warm.ready();
+    warm.dispose();
     const makeApp = () => createAuraApp(null, { scene: scene(), autoStart: false, qualityRebuild: { flags: ["vfx", "vfx.fog"] } });
     const appA = makeApp(), appB = makeApp();
     const systemA = prd07SystemFor(appA)!, systemB = prd07SystemFor(appB)!;

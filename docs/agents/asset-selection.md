@@ -7,7 +7,7 @@ Decide where a model comes from before you search or generate. The command detai
 1. **Reuse** an existing typed key in `src/aura-assets.ts` or the game's `assets/` folder.
 2. **User-supplied file**: admit it with `assets add` and its provenance.
 3. **Catalog**: `assets search` then `assets resolve`. Only auto-pullable, redistributable, direct-download candidates are pulled automatically.
-4. **Generate on fal.ai** (5.6.0): `assets generate` (Idol model, optional `--rig`) and `animation generate` (HY-Motion clips) when the catalog has no clean candidate or the game needs a bespoke or lifelike model. Dry run first (`--dry-run` prints the cost); spend is ledgered in `.aura3d/fal/ledger.jsonl`; the result is optimised, normalised and admitted as `candidate`.
+4. **Generate on fal.ai** (paid, your `FAL_KEY`): `assets generate` (Idol model, optional `--rig`) and `animation generate` (HY-Motion clips) when the catalog has no clean candidate or the game needs a bespoke or lifelike model. Dry run first (`--dry-run` prints the cost); spend is ledgered in `.aura3d/fal/ledger.jsonl`; the result is optimised, normalised and admitted as `candidate`.
 5. **Stop and report** if none works. Do not substitute primitives for a named subject.
 
 ## Pick by role

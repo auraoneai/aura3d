@@ -4,20 +4,20 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Aura3D TypeScript scene API</title>
-<meta name="description" content="Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop." />
+<meta name="description" content="The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop." />
 
 
     <meta name="keywords" content="Aura3D API, TypeScript 3D API, browser 3D SDK API, scene kits, primitives, materials, particles, physics, diagnostics" /><meta name="robots" content="index, follow, max-image-preview:large" /><link rel="canonical" href="https://auraone.ai/aura3d/docs/api" />
 <meta property="og:site_name" content="Aura3D" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="Aura3D TypeScript scene API" />
-<meta property="og:description" content="Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop." />
+<meta property="og:description" content="The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop." />
 <meta property="og:url" content="https://auraone.ai/aura3d/docs/api" />
 
 <meta property="og:image" content="https://auraone.ai/aura3d/previews/docs/api.jpg?v=06fcdcf7e453" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Compose a scene in TypeScript — Aura3D documentation featuring an industrial robot transferring a part in a parallax cleanroom workcell." /><meta name="twitter:image" content="https://auraone.ai/aura3d/previews/docs/api.jpg?v=06fcdcf7e453" /><meta name="twitter:image:alt" content="Compose a scene in TypeScript — Aura3D documentation featuring an industrial robot transferring a part in a parallax cleanroom workcell." /><meta name="twitter:card" content="summary_large_image" />
 
 <meta name="twitter:title" content="Aura3D TypeScript scene API" />
-<meta name="twitter:description" content="Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop." />
+<meta name="twitter:description" content="The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop." />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
 <link rel="shortcut icon" href="/favicon.svg?v=2e3f768c44d3" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
@@ -25,7 +25,7 @@
 <link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="/fonts/aeonik-pro/AeonikPro-Medium.woff2" as="font" type="font/woff2" crossorigin />
 <meta name="theme-color" content="#fbfbf8" />
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://auraone.ai/aura3d/docs/api#article","headline":"Aura3D TypeScript scene API","description":"Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop.","url":"https://auraone.ai/aura3d/docs/api","mainEntityOfPage":{"@type":"WebPage","@id":"https://auraone.ai/aura3d/docs/api#webpage","url":"https://auraone.ai/aura3d/docs/api","isPartOf":{"@id":"https://auraone.ai/aura3d/#website"}},"dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://auraone.ai/aura3d/#organization"},"publisher":{"@id":"https://auraone.ai/aura3d/#organization"},"image":"https://auraone.ai/aura3d/previews/docs/api.jpg?v=06fcdcf7e453","about":{"@type":"SoftwareApplication","@id":"https://auraone.ai/aura3d/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.4.2"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://auraone.ai/aura3d/docs/api#article","headline":"Aura3D TypeScript scene API","description":"The @aura3d/engine API by job: scenes, looks, world, cameras, motion, physics, game kits and GPU code from one import; the engine owns the frame loop.","url":"https://auraone.ai/aura3d/docs/api","mainEntityOfPage":{"@type":"WebPage","@id":"https://auraone.ai/aura3d/docs/api#webpage","url":"https://auraone.ai/aura3d/docs/api","isPartOf":{"@id":"https://auraone.ai/aura3d/#website"}},"dateModified":"2026-12-21","inLanguage":"en","author":{"@id":"https://auraone.ai/aura3d/#organization"},"publisher":{"@id":"https://auraone.ai/aura3d/#organization"},"image":"https://auraone.ai/aura3d/previews/docs/api.jpg?v=06fcdcf7e453","about":{"@type":"SoftwareApplication","@id":"https://auraone.ai/aura3d/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"6.4.2"}}</script>
 <link rel="stylesheet" href="/marketing/src/styles.css" />
 <link rel="stylesheet" href="/marketing/src/docs.css" />
 <script src="/site-chrome.js?v=9e6082219ea9" defer></script>
@@ -55,7 +55,7 @@
       <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
       <h1>Compose a scene in TypeScript</h1>
       <p class="hero-lede">The Aura3D scene API is one TypeScript import, <code>@aura3d/engine</code>: <code>createAuraApp</code>, <code>scene</code>, <code>model</code>, <code>looks</code>, <code>camera</code>, <code>effects</code> and the <code>game</code> kits. The engine mounts them together and owns the frame loop.</p>
-      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="2026-06-02">June 2, 2026</time> · Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 6.4.2</p>
+      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="2026-06-02">June 2, 2026</time> · Updated <time datetime="2026-12-21">December 21, 2026</time> · Aura3D 6.4.2</p>
 
     </div>
     <aside class="doc-hero-panel">
@@ -77,7 +77,7 @@
       <div class="sec-head-left">
 
         <h2 class="h2">Which Aura3D API modules match each task?</h2>
-        <p class="lede">Aura3D 6.4.2 consolidates scene authoring, PBR materials, environments, 28+ <code>effects.*</code> post-processing/atmosphere/particle builders, <code>looks.*</code> art-direction presets, <code>game.*</code> genre kits, async Rapier physics, Recast navigation, animation, and spatial audio into <!--email_off--><code>@aura3d/engine@6.4.2</code><!--/email_off--> across {{PACKAGE_COUNT}} public npm packages.</p>
+        <p class="lede">Aura3D 6.4.2 consolidates scene authoring, PBR materials, environments, more than 80 <code>effects.*</code> post-processing, atmosphere, VFX and particle builders, <code>world.*</code> terrain, water, vegetation and cities, <code>looks.*</code> art-direction presets, <code>game.*</code> genre kits, async Rapier physics, Recast navigation, animation, and spatial audio into <!--email_off--><code>@aura3d/engine@6.4.2</code><!--/email_off--> across {{PACKAGE_COUNT}} public npm packages.</p>
       </div>
     </div>
     <div class="doc-card-grid">
@@ -92,14 +92,14 @@
           <a class="doc-card" href="/docs/prompt-recipes">
 
             <h3>Volumetrics, weather and particles</h3>
-            <p><code>effects.fog</code>, <code>depthFog</code>, <code>volumetricFog</code>, <code>fogVolume</code>, <code>lightCone</code>, <code>auroraRibbon</code>, <code>rain</code>, <code>snow</code>, <code>particles</code>, <code>meshParticles</code>, <code>flipbook</code>, <code>trail</code>, <code>beam</code>, <code>atmosphere.setSky</code>, <code>atmosphere.setWetness</code>, and <code>ResidentGPUParticleRenderer</code>.</p>
+            <p><code>effects.fog</code>, <code>depthFog</code>, <code>volumetricFog</code>, <code>fogVolume</code>, <code>lightCone</code>, <code>auroraRibbon</code>, <code>rain</code>, <code>snow</code>, <code>particles</code>, <code>meshParticles</code>, <code>flipbook</code>, <code>trail</code>, <code>beam</code>, <code>atmosphere.setSky</code>, <code>atmosphere.setWetness</code>, and <code>effects.gpuParticles</code>.</p>
             <span class="doc-card-link">Read guide</span>
           </a>
 
           <a class="doc-card" href="/docs/templates">
 
             <h3>Genre kits, looks and game feel</h3>
-            <p><code>game.platformer</code>, <code>game.racing</code>, <code>game.arcadeKart</code>, <code>game.grandPrixRoad</code>, <code>game.carSoccer</code>, <code>game.carSoccerPitch</code>, <code>game.racketSports</code>, <code>game.fallingBlocks</code>, <code>game.fighting</code>, <code>game.feel</code>, <code>RuntimeQualityGovernor</code>, mobile touch controls, gesture audio unlock, and <code>looks.preset</code> / <code>looks.appOptions</code> art-direction recipes.</p>
+            <p><code>game.platformer</code>, <code>game.racing</code>, <code>game.arcadeKart</code>, <code>game.grandPrixRoad</code>, <code>game.carSoccer</code>, <code>game.carSoccerPitch</code>, <code>game.racketSports</code>, <code>game.fallingBlocks</code>, <code>game.fighting</code>, <code>gameFeel</code>, the runtime quality governor (on by default), mobile touch controls, gesture audio unlock, and <code>looks.preset</code> / <code>looks.appOptions</code> art-direction recipes.</p>
             <span class="doc-card-link">Read guide</span>
           </a>
 
@@ -117,17 +117,36 @@
             <span class="doc-card-link">Read guide</span>
           </a>
 
-          <a class="doc-card" href="/docs/deployment">
+          <a class="doc-card" href="/docs/packages">
 
-            <h3>Consolidated 6.4.2 package surface</h3>
-            <p><code>@aura3d/engine</code>, <code>create-aura3d</code>, <code>@aura3d/cli</code>, <code>rendering</code>, <code>scene</code>, <code>assets</code>, <code>asset-index</code>, <code>animation</code>, <code>physics</code>, <code>physics-rapier</code>, <code>navigation-recast</code>, <code>controls</code>, <code>input</code>, <code>audio</code>, <code>react</code>, <code>workflows</code>, <code>product-studio</code>, <code>math</code>, <code>ecs</code>, <code>debug</code>, <code>scripting</code>, <code>editor-runtime</code>, <code>apps</code>, <code>core</code>, <code>addons</code>.</p>
+            <h3>Published packages and subpaths</h3>
+            <p><code>@aura3d/engine</code>, <code>create-aura3d</code>, <code>@aura3d/cli</code>, <code>@aura3d/mcp</code>, <code>rendering</code>, <code>scene</code>, <code>assets</code>, <code>asset-index</code>, <code>animation</code>, <code>physics</code>, <code>physics-rapier</code>, <code>navigation-recast</code>, <code>controls</code>, <code>input</code>, <code>audio</code>, <code>react</code>, <code>workflows</code>, <code>product-studio</code>, <code>math</code>, <code>ecs</code>, <code>debug</code>, <code>scripting</code>, <code>editor-runtime</code>, <code>apps</code>, <code>core</code>, <code>addons</code>, plus opt-in engine subpaths such as <code>@aura3d/engine/game</code>, <code>/worker</code>, <code>/sculpt</code> and <code>/media-node</code>.</p>
             <span class="doc-card-link">Read guide</span>
           </a>
     </div>
+    <section aria-labelledby="root-namespaces">
+      <div class="doc-cluster-head">
+        <h2 class="h2" id="root-namespaces">What does the root <code>@aura3d/engine</code> export?</h2>
+        <p>One import carries the authoring API. These are its namespaces by job; the full per-name list is the <a href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/api-surface.md">API surface map</a>, and the subpaths and packages are on the <a href="/docs/packages">packages page</a>.</p>
+      </div>
+      <div class="doc-table-wrap" role="region" aria-label="Root namespaces by job" tabindex="0"><table class="doc-table"><thead><tr><th scope="col">Job</th><th scope="col">Namespaces and functions</th></tr></thead><tbody>
+        <tr><th scope="row">Mount</th><td><code>createAuraApp</code>, <code>createGameApp</code>, <code>defineStage</code>, <code>defineModelViewer</code>; app <code>ready</code>, <code>onFrame</code>, <code>nodes</code>, <code>diagnostics</code>, <code>dispose</code></td></tr>
+        <tr><th scope="row">Scene</th><td><code>scene</code>, <code>group</code>, <code>model</code>, <code>primitives.*</code>, <code>geometry.*</code>, <code>instances.*</code>, <code>distanceLod</code>, <code>text3D</code>, <code>points</code>, <code>lines</code>, <code>labels</code>, <code>ui</code></td></tr>
+        <tr><th scope="row">Look</th><td><code>looks.preset</code> (18 presets: 11 biomes such as <code>outdoor-day</code> and <code>night-city</code>, 7 studio looks such as <code>product-studio</code> and <code>cinematic</code>), <code>looks.stylized</code>, <code>environments.*</code>, <code>lights.*</code>, <code>material.*</code>, <code>surfaces.*</code>, <code>effects.*</code>, <code>shadows.*</code>, <code>postPresets</code>, <code>texture.*</code></td></tr>
+        <tr><th scope="row">World</th><td><code>world.*</code> (terrain, water, clouds, grass, tree, forest, roadSpline, city, planet, biome, timeOfDay, wind), <code>sky.*</code>, <code>weather.*</code>, <code>decals.*</code>, <code>splats.*</code></td></tr>
+        <tr><th scope="row">Cameras and input</th><td><code>camera.*</code> (auto, frameAsset, orbit, follow, rigs, director, shake), <code>cameras.*</code>, <code>interactions.*</code>, <code>raycast</code>, <code>xr.*</code></td></tr>
+        <tr><th scope="row">Motion</th><td><code>AnimationController</code>, <code>createAnimationController</code>, <code>animation.*</code> (motionMatching, ik, footLock, springBones, proceduralGait, storyboard, visemeTrack), <code>characterAssembly</code>, <code>timeline</code></td></tr>
+        <tr><th scope="row">Physics and AI</th><td><code>physics.*</code> (world, worldAsync, body, collider, raycast, vehicle, rope, destructible, particleFluids), <code>preloadPhysics</code>, <code>ai.*</code>, <code>navigation.*</code>, <code>net.*</code></td></tr>
+        <tr><th scope="row">Games</th><td><code>game.*</code> genre kits (platformer, racing, arcadeKart, carSoccer, fallingBlocks, fighting, racketSports), <code>games.*</code>, <code>gameFeel</code>, <code>createFixedStepLoop</code>, <code>createCountedRng</code>, <code>installQaHooks</code></td></tr>
+        <tr><th scope="row">Prompt to scene</th><td><code>sceneKits.*</code>, <code>prefabs.*</code>, <code>definePromptPlan</code>, <code>promptPlanToScene</code>; data scenes <code>charts</code>, <code>city</code>, <code>product</code>, <code>solar</code></td></tr>
+        <tr><th scope="row">GPU and editing</th><td><code>tsl.*</code>, <code>compute.*</code> (WebGPU), <code>material.custom</code>, <code>effects.shaderPass</code>; <code>editor</code>, <code>studio</code>, <code>helpers</code></td></tr>
+      </tbody></table></div>
+      <p><code>world.tree</code>, <code>world.forest</code>, <code>world.roadSpline</code>, <code>world.water</code> and <code>world.terrain</code> are scene nodes you pass to <code>scene().add</code>. Generator-only builders such as <code>world.clouds</code> or <code>world.waterfall</code> return a handle you mount yourself; passing one to <code>scene().add</code> throws <code>unknown-node-kind</code> and names what to mount.</p>
+    </section>
     <section aria-labelledby="preview-6-1">
       <div class="doc-cluster-head">
-        <h2 class="h2" id="preview-6-1">6.4.2 examples</h2>
-        <p>These examples ship in Aura3D 6.4.2, exercising <code>defineStage</code>, shared sun/water shaders, and <code>tsl.compute</code> WebGPU pipelines.</p>
+        <h2 class="h2" id="preview-6-1">Worked examples</h2>
+        <p>These examples ship in the repository, exercising <code>defineStage</code>, shared sun/water shaders, and <code>tsl.compute</code> WebGPU pipelines.</p>
       </div>
       <div class="doc-card-grid">
         <a class="doc-card" href="https://github.com/auraoneai/aura3d/blob/main/tools/bench-vs-threejs/baseline/aura/scene.ts">
@@ -150,7 +169,7 @@
     <div class="doc-faq" style="margin-top:40px">
       <h2 class="h2">Frequently asked questions</h2>
       <div class="faq-list">
-        <div class="faq-item"><h3>Do I need to wire a WebGL or WebGPU render loop manually?</h3><p>No. createAuraApp owns the renderer, canvas resize handling, camera loop and cleanup. Pass an optional onFrame callback or use app.setNodeProps for dynamic runtime updates.</p></div>
+        <div class="faq-item"><h3>Do I need to wire a WebGL or WebGPU render loop manually?</h3><p>No. createAuraApp owns the renderer, canvas resize handling, camera loop and cleanup. For per-frame updates, use app.onFrame and runtime node handles such as app.nodes.require(id).setPosition(x, y, z).</p></div>
         <div class="faq-item"><h3>Where do I import React, game kit, worker or sculpting APIs?</h3><p>Use @aura3d/react for React 18/19 components, @aura3d/engine/game for createGame and HUD utilities, @aura3d/engine/worker for OffscreenCanvas rendering and @aura3d/engine/sculpt for procedural SDF meshes.</p></div>
         <div class="faq-item"><h3>How does Aura3D avoid shipping unused Rapier physics WASM?</h3><p>The @aura3d/assets/vite plugin defaults to physics: "auto", stripping Rapier WASM when a project does not use physics, or set physics: "lazy" to defer loading until the first world starts.</p></div>
         <div class="faq-item"><h3>What happens if I pass an unsupported option to a builder?</h3><p>Builders emit an OPTION_IGNORED diagnostic in app.diagnostics() naming the valid keys, and throw in strict mode so typos are caught during development instead of silently ignored.</p></div>
@@ -158,10 +177,10 @@
     </div>
     <div class="doc-cta-band"><div><h2>Start a typed WebGPU scene in one command.</h2><p>MIT licensed and free. Scaffold a Vite TypeScript project with studio lighting, a typed model, llms.txt and agent skills.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs:api&amp;originRoute=/docs/api&amp;originCta=after-faq-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="api-after-faq-primary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:api">Open the quickstart</a><a class="btn btn-ghost" href="/docs/templates?source=docs&amp;from=docs:api&amp;originRoute=/docs/api&amp;originCta=after-faq-secondary&amp;product=engine-sdk&amp;intent=evaluate-sdk" rel="nofollow" data-cta="api-after-faq-secondary" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:api">Explore {{TEMPLATE_COUNT}} templates</a></div></div>
     <div class="doc-toolkit-strip"><span>Developer toolkit and team support:</span><div class="toolkit-links"><a href="/llms.txt" data-cta="api-toolkit" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:api">Copy llms.txt agent context</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs:api&amp;originRoute=/docs/api&amp;originCta=github-star&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="api-github" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:api">Star or ask on GitHub</a><a href="mailto:support@auraone.ai?subject=Aura3D%20enterprise%20support%20(engine-sdk%2C%20from%20%2Fdocs%2Fapi)" data-cta="api-enterprise" data-product="engine-sdk" data-intent="evaluate-sdk" data-from="docs:api">Enterprise &amp; custom support</a></div></div>
-    <div class="guide-related" style="margin-top:24px"><a href="/docs/react-3d-without-threejs">React 3D without three.js</a><a href="/docs/browser-3d-physics-rapier">Browser 3D physics with Rapier</a><a href="/docs/browser-3d-character-animation">3D character animation &amp; IK</a><a href="/docs/webgpu-worker-performance">Workers, adaptive quality &amp; 120 Hz</a><a href="/docs/procedural-3d-modeling-typescript">Procedural 3D modeling &amp; SDF</a><a href="/docs/browser-3d-post-processing-effects">Post-processing effects</a><a href="/docs/instancing-lod-large-3d-scenes">Instancing, LOD and culling</a><a href="/docs/tsl-node-materials-webgpu-webgl2">Node materials on both backends</a><a href="/docs/webgpu-water-sky-fire-typescript">Water, sky and fire</a></div>
+    <div class="guide-related" style="margin-top:24px"><a href="/docs/react-3d-without-threejs">React 3D without three.js</a><a href="/docs/browser-3d-physics-rapier">Browser 3D physics with Rapier</a><a href="/docs/browser-3d-character-animation">3D character animation &amp; IK</a><a href="/docs/webgpu-worker-performance">Workers, adaptive quality &amp; 120 Hz</a><a href="/docs/procedural-3d-modeling-typescript">Procedural 3D modeling &amp; SDF</a><a href="/docs/browser-3d-post-processing-effects">Post-processing effects</a><a href="/docs/instancing-lod-large-3d-scenes">Instancing, LOD and culling</a><a href="/docs/tsl-node-materials-webgpu-webgl2">Node materials on both backends</a><a href="/docs/webgpu-water-sky-fire-typescript">Water, sky and fire</a><a href="/docs/packages">Packages and imports</a><a href="/docs/cli">CLI reference</a></div>
   </div>
 </section>
-<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://auraone.ai/aura3d/docs/api#faq","mainEntity":[{"@type":"Question","name":"Do I need to wire a WebGL or WebGPU render loop manually?","acceptedAnswer":{"@type":"Answer","text":"No. createAuraApp owns the renderer, canvas resize handling, camera loop and cleanup. Pass an optional onFrame callback or use app.setNodeProps for dynamic runtime updates."}},{"@type":"Question","name":"Where do I import React, game kit, worker or sculpting APIs?","acceptedAnswer":{"@type":"Answer","text":"Use @aura3d/react for React 18/19 components, @aura3d/engine/game for createGame and HUD utilities, @aura3d/engine/worker for OffscreenCanvas rendering and @aura3d/engine/sculpt for procedural SDF meshes."}},{"@type":"Question","name":"How does Aura3D avoid shipping unused Rapier physics WASM?","acceptedAnswer":{"@type":"Answer","text":"The @aura3d/assets/vite plugin defaults to physics: \"auto\", stripping Rapier WASM when a project does not use physics, or set physics: \"lazy\" to defer loading until the first world starts."}},{"@type":"Question","name":"What happens if I pass an unsupported option to a builder?","acceptedAnswer":{"@type":"Answer","text":"Builders emit an OPTION_IGNORED diagnostic in app.diagnostics() naming the valid keys, and throw in strict mode so typos are caught during development instead of silently ignored."}}]}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://auraone.ai/aura3d/docs/api#faq","mainEntity":[{"@type":"Question","name":"Do I need to wire a WebGL or WebGPU render loop manually?","acceptedAnswer":{"@type":"Answer","text":"No. createAuraApp owns the renderer, canvas resize handling, camera loop and cleanup. For per-frame updates, use app.onFrame and runtime node handles such as app.nodes.require(id).setPosition(x, y, z)."}},{"@type":"Question","name":"Where do I import React, game kit, worker or sculpting APIs?","acceptedAnswer":{"@type":"Answer","text":"Use @aura3d/react for React 18/19 components, @aura3d/engine/game for createGame and HUD utilities, @aura3d/engine/worker for OffscreenCanvas rendering and @aura3d/engine/sculpt for procedural SDF meshes."}},{"@type":"Question","name":"How does Aura3D avoid shipping unused Rapier physics WASM?","acceptedAnswer":{"@type":"Answer","text":"The @aura3d/assets/vite plugin defaults to physics: \"auto\", stripping Rapier WASM when a project does not use physics, or set physics: \"lazy\" to defer loading until the first world starts."}},{"@type":"Question","name":"What happens if I pass an unsupported option to a builder?","acceptedAnswer":{"@type":"Answer","text":"Builders emit an OPTION_IGNORED diagnostic in app.diagnostics() naming the valid keys, and throw in strict mode so typos are caught during development instead of silently ignored."}}]}</script>
 
 <section class="section-tight" style="padding-top:0"><div class="wrap"><aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the author and publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside></div></section>
 </main>

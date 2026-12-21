@@ -1,8 +1,8 @@
 # Contributing Guide
 
-Version: 6.0.0
+Version: 6.4.2
 
-Current release: Aura3D 6.0.0.
+Current release: Aura3D 6.4.2. Release history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
 
@@ -48,17 +48,18 @@ pnpm check:marketing-truth
 pnpm check:claim-lineage
 ```
 
-Docs that name CLI commands or flags: `node tools/docs/gen-cli-reference.mjs --verify-docs <files>`.
+Docs: `node tools/docs/check-doc-surface.mjs --files <files>` checks that every import, export name, `--template` name, CLI command and flag, and relative link in a doc exists at HEAD. The docs home is [`docs/index.md`](docs/index.md); historical material goes to [`docs/archive/`](docs/archive/README.md), never deleted in place.
 Skill edits go in `packages/aura3d-cli/skills/`, then `pnpm skills:sync` and `pnpm check:skills`.
 Full release qualification (`pnpm check:release`) needs a candidate plan and is run by maintainers.
 
 Before any remote release run (`tools/remote-acr/run.sh` release or ACR pass), run the full sharded
 typecheck (`pnpm typecheck`) and the unit suites of every package you touched locally. Focused tests
-alone let about 25 integration failures through to a 5.7.0 remote run (lessons-learned B12).
+alone have let about 25 integration failures through to a remote run (lessons-learned B12).
 
 ### Imports in library kits and camera helpers
 
-- New `@aura3d/game` kits (`packages/game/src/**`) import engine pieces from the
+- New game kits in the private `packages/game` source package (published to users as
+  `@aura3d/engine/game`; `packages/game/src/**`) import engine pieces from the
   `@aura3d/engine/v5/internal` leaf bridge (`packages/engine/src/public/v5-internal.ts`; add the leaf
   export there if it is missing), never from the `@aura3d/engine` root. The root reaches the eager
   legacy physics backend through `agent-api/nodes/physics.ts`, which breaks the physics-free game entry
@@ -102,7 +103,6 @@ pnpm check:marketing-truth
 ## Issue Templates
 
 Use `.github/ISSUE_TEMPLATE/bug_report.yml` for defects and `.github/ISSUE_TEMPLATE/feature_request.yml` for enhancements.
-
 
 ## Good First Issues
 

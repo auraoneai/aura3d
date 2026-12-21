@@ -6,7 +6,8 @@
 import type { NodeHandler, RenderSourceContributions, SceneCompileContext } from "../../contracts/compiler";
 import type { AuraSkyNode, AuraSkySpec } from "../../contracts/atmosphere";
 
-const SKY_MODELS = new Set(["preetham", "gradient", "hdri", "cubemap"]);
+// "hillaire": `sky.hillaire(...)`, drawn by the Hillaire multi-scattering sky program (WebGL2 + WebGPU).
+const SKY_MODELS = new Set(["preetham", "gradient", "hillaire", "hdri", "cubemap"]);
 
 function validSkySpec(spec: AuraSkySpec | undefined): spec is AuraSkySpec {
   return Boolean(spec && typeof spec === "object" && "model" in spec && SKY_MODELS.has((spec as { model: string }).model));
@@ -24,6 +25,13 @@ export const skyNodeHandler: NodeHandler<{ readonly kind: "sky" }> = {
     }
     out.set("atmosphere", { sky: skyNode.spec });
     out.feature("vfx.sky" as never);
+    const volumetricClouds = (skyNode.spec as { readonly model: string; readonly volumetricClouds?: unknown }).volumetricClouds;
+    if (skyNode.spec.model === ("hillaire" as never) && volumetricClouds) {
+      ctx.degrade({
+        code: "option-ignored",
+        message: `sky node "${skyNode.name}": sky.hillaire({ volumetricClouds }) is recorded on the spec but the sky pass draws only the atmosphere; no renderer draws the coupled cloud deck`
+      });
+    }
   },
   update(node: { readonly kind: "sky" }, _handle, ctx: SceneCompileContext, out: RenderSourceContributions) {
     const skyNode = node as unknown as AuraSkyNode;

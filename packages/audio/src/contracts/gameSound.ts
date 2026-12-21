@@ -3,9 +3,9 @@
  * Pure types; engine binds the slot.
  */
 
-export type GameBusId = "master" | "music" | "sfx" | "ui" | "ambience" | "voice";
-export interface AudioAssetRef { readonly url: string; readonly hash: string; readonly license: string; readonly provenance: "sample" | "synth"; }
-export interface SoundCueSpec { readonly asset?: AudioAssetRef | readonly AudioAssetRef[]; readonly play?: (ctx: AudioContext, dest: AudioNode) => void; readonly bus: GameBusId; readonly volumeDb?: number; readonly pitchJitterSemitones?: number; readonly gainJitterDb?: number; readonly maxVoices?: number; readonly cooldownMs?: number; readonly loop?: boolean; readonly spatial?: boolean; readonly priority?: number; }
+// One definition for the cue/asset shapes: the real engine's (the stub ignores cues).
+import type { AudioAssetRef, GameBusId, SoundCueSpec } from "../game-sound/GameSoundEngine";
+export type { AudioAssetRef, GameBusId, SoundCueSpec };
 export interface VoiceHandle { stop(fadeMs?: number): void; setPosition(p: readonly [number, number, number]): void; }
 export interface LoopHandle extends VoiceHandle { setRate(rate: number, rampMs?: number): void; setGain(gainDb: number, rampMs?: number): void; }
 export interface EngineLoopHandle { setRpm(rpm: number): void; setLoad(load01: number): void; setPosition(p: readonly [number, number, number]): void; stop(fadeMs?: number): void; }

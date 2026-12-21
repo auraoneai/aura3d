@@ -30,10 +30,7 @@ in flat light can vanish inside night-city shadow pools or golden-hour haze. A d
    `assets normalize` re-tunes that), then `assets validate --skin`. Missing
    clips: retarget BVH, FBX, GLB or HY-Motion motion with `animation import`,
    or make them from text with `animation generate`
-   ([import and generate](references/import-and-generate.md); its engine is the
-   5.6.0 `@aura3d/animation` humanoid module: `smplMotionToClip`,
-   `skeletalMotionToFrames`, `mapHumanoid`, `createHumanoidDriver`). Play
-   canonical humanoid clips with `createHumanoidAnimator` (5.7.0, below).
+   ([import and generate](references/import-and-generate.md)).
 3. Inspect the rig and record the real names:
 
    ```bash
@@ -114,11 +111,13 @@ in flat light can vanish inside night-city shadow pools or golden-hour haze. A d
    });
    ```
 
-7. Retargeting runs at import time onto humanoid rigs:
-   `animation import <src> --onto rig.glb --out hero.glb` maps roles
-   automatically (`--map` to override), fails on limb flips or a frozen T-pose, and runs the skin check
-   (allow-list aware; `--strict` fails on any unlisted skin error). Do not
-   claim arbitrary-rig retargeting or full-body IK at runtime.
+7. Layers, IK and runtime retargeting live on the model node's `animation`
+   member: `playLayer` with a humanoid bone mask, `ik.add` (`two-bone`,
+   `look-at`, `ccd`, `foot-ik`), `attach` for props on a bone socket, and
+   `addClipsFrom` to bake another humanoid rig's clips. Build-time retargeting
+   into a new GLB is `animation import` (`--map` overrides role mapping;
+   `--strict` fails on any unlisted skin error). Claim retargeting only for rigs
+   that infer to a humanoid map or have an explicit map.
 8. Normal mode: `npm run build` locally. Browser proof (deterministic capture
    times inside the clip's keyframe range, stable camera, character-region
    pixel delta, backend and fallback named) runs on a remote runner
@@ -145,7 +144,7 @@ in flat light can vanish inside night-city shadow pools or golden-hour haze. A d
 - [Shared boundaries](../aura3d-core/references/boundaries.md)
 - [Skinning and morphs](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/skinning-and-morphs.md)
 - [Animation, retargeting, IK](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/animation.md)
-- [Animation runtime events](https://github.com/auraoneai/aura3d/blob/main/docs/api/animation-runtime-events.md)
+- [Animation runtime events](https://github.com/auraoneai/aura3d/blob/main/docs/api/animation-runtime-events.md) · [Root actor API: layers, IK, retargeting](https://github.com/auraoneai/aura3d/blob/main/docs/api/animation-root.md)
 - [Animation runtime support](https://github.com/auraoneai/aura3d/blob/main/docs/animation/runtime-support.md)
 - [Asset workflow (rig and clip admission)](https://github.com/auraoneai/aura3d/blob/main/docs/agents/asset-workflow.md)
 - [Agent guide llms.txt](https://github.com/auraoneai/aura3d/blob/main/llms.txt)

@@ -1,47 +1,29 @@
 # @aura3d/mcp
 
-Closed-loop stdio [Model Context Protocol](https://modelcontextprotocol.io) server for Aura3D coding agents (`npx -y @aura3d/mcp` or `npx -y aura3d-mcp`).
+A stdio [Model Context Protocol](https://modelcontextprotocol.io) server for
+coding agents working on Aura3D projects. It answers API questions from the
+`@aura3d/*` packages installed in the project (not from memory), searches a
+version-stamped bundle of the agent docs, and runs checks the agent would
+otherwise skip: a static scene critic, material previews under three lighting
+rigs, screenshot diffs, an automated playtest and a frame profiler. It also
+serves the Animation Studio ExplainerMotion style packs and building-block
+catalog.
 
-Gives agents version-pinned, public-surface-only knowledge of Aura3D **plus** closed-loop visual, interactive, and performance verification: static scene critique, Three Lights Check material previews, baseline screenshot diffing, autonomous headless WebGPU playtesting, and ranked GPU frame profiling.
+## Install
 
-## Tools (14)
-
-Every answer carries `[aura3d-mcp docs@<ver> | installed @aura3d/engine@<ver>]` and stays under 2,500 tokens. `tools/list` exposes clean MCP snake_case names; `tools/call` also accepts dot-style aliases (`aura.scene.check`, `aura.material.preview`, `aura.screenshot.compare`, `aura.playtest`, `aura.profile`, `aura.assets.resolve`, `aura.assets.generate`, `aura.deploy.check`).
-
-| Tool | Dot Alias | Purpose |
-| --- | --- | --- |
-| `get_symbol` | — | Exact public signature, doc comment, defaults, and example from installed `@aura3d/*` `.d.ts` exports. |
-| `search_docs` | — | BM25 search over `llms.txt`, quickstart, recipes, API signatures, three.js translation table, and error codes. |
-| `get_recipe` | — | Best working Aura3D scene source for a task plus one-line signatures of its installed engine imports. |
-| `scaffold` | — | Creates a project via `create-aura3d` (installed copy or `npx create-aura3d@latest`). |
-| `assets_resolve` | `aura.assets.resolve` | Resolves a plain-language asset need via `aura3d assets resolve --json` (dry run by default). |
-| `assets_inspect` | — | Inspects a local GLB/glTF via `aura3d assets inspect`. |
-| `assets_generate` | `aura.assets.generate` | Wraps `aura3d assets generate <prompt> --name <name> --json` (dry run by default so agents preview cost first). |
-| `check_deploy` | `aura.deploy.check` | Runs `aura3d check-deploy --dist <dir>` and returns `{ ok, failures, warnings }`. |
-| `explain_error` | — | Cause and fix for every Aura3D error/warning code from `docs/agents/error-codes.md`. |
-| `scene_check` | `aura.scene.check` | Static & look-lint critic before opening Chrome (Three.js leaks, invented URLs, blowout/dark-scene risk, missing `dispose()`, manifest drift, silent-noop traps). |
-| `material_preview` | `aura.material.preview` | **Three Lights Check** (`afternoon-sun`, `backlight`, `dusk`) in headless Chrome WebGPU with pure-Node PNG luminance, clipping, dynamic-range, and clearcoat glare critique. |
-| `screenshot_compare` | `aura.screenshot.compare` | Captures 1 or 3 viewpoints from a URL or `dist/` and diffs against baseline PNG(s) with RMSE, MAE, `% changed pixels`, luminance delta, and clipping regression checks. |
-| `playtest` | `aura.playtest` | Boots a URL or `dist/` in headless Chrome WebGPU, replays scripted/default inputs, checks console/page/HTTP errors, before/after pixel diff (`deadControls`, `softLock`), `__AURA3D_GAME__` / `__auraShowcase`, and Web Audio state (`silentAudio`). |
-| `profile_scene` | `aura.profile` | Collects 60+ rAF frame deltas (`p50Ms`, `p95Ms`, `p99Ms`, `fps`), reads Aura3D diagnostics, and returns a ranked hotspot list sorted by `estimatedSavingsMs`. |
-
-Resources: `aura3d://llms.txt`, `aura3d://docs/threejs-to-aura3d`, `aura3d://docs/api-signatures`, `aura3d://docs/error-codes`.
-
-## Install snippets
-
-### Claude Code
+Claude Code:
 
 ```sh
 claude mcp add aura3d -- npx -y @aura3d/mcp
 ```
 
-Or `.mcp.json`:
+Any client that reads `.mcp.json` (Claude Code project scope, Cursor and others):
 
 ```json
-{ "mcpServers": { "aura3d": { "command": "npx", "args": ["-y", "@aura3d/mcp"] } } }
+{ "mcpServers": { "aura3d": { "command": "npx", "args": ["-y", "@aura3d/mcp", "--project", "/path/to/your/project"] } } }
 ```
 
-### Codex
+Codex (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.aura3d]
@@ -49,22 +31,76 @@ command = "npx"
 args = ["-y", "@aura3d/mcp", "--project", "/path/to/your/project"]
 ```
 
-### Cursor
+From a project that has `@aura3d/cli`, `aura3d mcp --project .` starts the same
+server (it uses `node_modules/.bin/aura3d-mcp` when present, otherwise
+`npx --yes @aura3d/mcp`). The package bins are `aura3d-mcp` and `mcp`.
 
-```json
-{
-  "mcpServers": {
-    "aura3d": {
-      "command": "npx",
-      "args": ["-y", "@aura3d/mcp", "--project", "${workspaceFolder}"]
-    }
-  }
-}
-```
+Options and environment:
 
-### Via `@aura3d/cli`
+- `--project <dir>` or `AURA3D_PROJECT_DIR`: the project whose `node_modules/@aura3d/*`
+  the tools read. Default: the server's working directory. Every tool also takes
+  a `projectDir` argument.
+- `AURA3D_MCP_DOCS_BUNDLE`: path to a different docs bundle JSON.
+- `AURA3D_MCP_NO_NPX=1`: `scaffold` fails instead of falling back to `npx create-aura3d`.
+- `AURA3D_CHROME` or `CHROME_PATH`: the Chrome used by the browser tools.
 
-```sh
-aura3d mcp --project .
-aura3d materials preview carPaint --out .aura3d/material-preview/carpaint --json
-```
+## What the tools need
+
+- `get_symbol`, `get_recipe` and the version stamp read the installed packages:
+  run `npm install` in the project first.
+- `assets_resolve`, `assets_inspect`, `assets_generate` and `check_deploy` run
+  the project's own `aura3d` binary; install `@aura3d/cli` as a dev dependency.
+- `material_preview`, `screenshot_compare`, `playtest` and `profile_scene` drive
+  headless Chrome: Playwright when the project has it, otherwise a local Chrome
+  over the DevTools protocol.
+- `animation_style_packs_list`, `animation_style_pack_get` and
+  `animation_explainer_catalog` need nothing installed: the 24 style packs and the
+  catalog ship inside this package (generated from the `animation-studio` template
+  by `tools/style-packs/sync.mjs`).
+- `assets_generate` with `dryRun: false` is a paid fal.ai call made by
+  `aura3d assets generate` with your `FAL_KEY`; the default is a dry run that
+  prints the cost.
+
+## Tools
+
+`tools/list` returns the 19 snake_case names below. `tools/call` also accepts the
+dot aliases. Every answer starts with `[aura3d-mcp docs@<ver> | installed
+@aura3d/engine@<ver>]` and is clipped to about 2,500 tokens.
+
+| Tool | Alias | What it does |
+| --- | --- | --- |
+| `get_symbol` | | Exact public signature, doc comment, defaults and an example for an export of any installed `@aura3d/*` package (dotted names such as `AuraApp.onFrame` work; `subpath` picks an export subpath). |
+| `search_docs` | | BM25 search over the docs bundle (`llms.txt`, quickstart, recipes, API signatures, three.js to Aura3D table, error codes); returns up to 8 passages with file paths. |
+| `get_recipe` | | The best working scene source for a task, plus one-line signatures of the engine exports it uses. |
+| `scaffold` | | Create a project from a `create-aura3d` template (installed copy, otherwise `npx create-aura3d`); writes `llms.txt` and the agent skills; does not install dependencies. |
+| `assets_resolve` | `aura.assets.resolve` | Run `aura3d assets resolve --json` for a plain-language need and return candidates and the typed key to use. Dry run by default. |
+| `assets_inspect` | | Run `aura3d assets inspect` on a local GLB/glTF: bounds, triangles, materials, textures, optional animation, skeleton, morph and licence detail. |
+| `assets_generate` | `aura.assets.generate` | Run `aura3d assets generate <prompt> --name <name> --json` (kind, role, rig, size, style, out dir). Dry run by default; pass `dryRun: false` to pay and admit. |
+| `check_deploy` | `aura.deploy.check` | Run `aura3d check-deploy --dist <dir>` (optionally `--release`) and return `ok`, failures and warnings. Build first. |
+| `explain_error` | | Cause and fix for an Aura3D error or warning code from [`docs/agents/error-codes.md`](https://github.com/auraoneai/aura3d/blob/main/docs/agents/error-codes.md); a whole console line works. |
+| `scene_check` | `aura.scene.check` | Static critic over a file or `src/` before opening a browser: three.js runtime imports, invented asset URLs, blowout and dark-scene risk, missing `dispose()`, manifest drift, silent no-op primitive options. Returns a score and issues. |
+| `material_preview` | `aura.material.preview` | Three Lights Check: render a material preset, custom PBR JSON, or a live URL or `dist/` route under `afternoon-sun`, `backlight` and `dusk` in headless Chrome, and return luminance, clipping and dynamic-range metrics with fixes. |
+| `screenshot_compare` | `aura.screenshot.compare` | Capture 3 viewpoints (or 1 frame) from a URL or `dist/` and diff against baseline PNGs: RMSE, MAE, changed-pixel share, luminance delta, clipping regression. |
+| `playtest` | `aura.playtest` | Boot a URL or `dist/` route, replay scripted or default keyboard and pointer input, and report console, page and HTTP errors, canvas rendering, before/after pixel diff (`deadControls`, `softLock`), `__AURA3D_GAME__` / `__auraShowcase` state and Web Audio state (`silentAudio`). |
+| `profile_scene` | `aura.profile` | Sample 60+ rAF frame deltas (p50, p95, p99, fps), read Aura3D diagnostics (draw calls, triangles, backend, programs, textures, post passes, memory) and return hotspots ranked by estimated savings. |
+| `reference_grid` | | Overlay calibrated metric grid lines, tick labels, optional vanishing guides and silhouette bounds on a reference PNG (or a blank blueprint canvas) for proportion-locked modelling; writes PNG and SVG. |
+| `compare_takes` | | Compare 2 or more named camera takes from PNGs and telemetry you pass in: contact-sheet PNG, frame-time and draw-call deltas, luminance and pixel-diff metrics. It does not capture frames itself. |
+| `animation_style_packs_list` | | List the Animation Studio ExplainerMotion style packs (id, title, tagline, category, supported aspects). Optional `category` (`product`, `shorts`, `science`, `documentary`, `history`, `data`, `engineering`, `storybook`) and `query` (case-insensitive text over id, title and tagline). Apply one with `aura3d animation scene style apply <id>`. |
+| `animation_style_pack_get` | | The full JSON of one style pack by `id` (required): palette, typography, set and post pass, camera grammar, caption preset, transition, overlays, 3D explainer kinds, score bed, Foley map, 6-beat shot grammar, pacing rules and thumbnail layouts. An unknown or missing `id` returns an error listing the valid ids. |
+| `animation_explainer_catalog` | | No inputs. Lists the ExplainerMotion building blocks: the 21 overlay kinds and the data payload types each accepts, 9 3D explainer beat kinds, 16 Foley SFX, 8 score beds, 8 caption presets, 10 transitions, Foley triggers, thumbnail layouts and the `scene` CLI verbs. |
+
+## Resources
+
+`resources/list` exposes four docs from the bundle:
+
+| URI | Content |
+| --- | --- |
+| `aura3d://llms.txt` | Aura3D in one page for agents. |
+| `aura3d://docs/threejs-to-aura3d` | Each three.js idiom and the Aura3D call to write instead. |
+| `aura3d://docs/api-signatures` | Generated signature tables of the public engine API. |
+| `aura3d://docs/error-codes` | Cause and fix for every Aura3D error and warning code. |
+
+## Related
+
+- [`@aura3d/cli`](../aura3d-cli/README.md): the CLI the asset and deploy tools call.
+- [Agent docs](https://github.com/auraoneai/aura3d/blob/main/docs/agents/README.md): the source of the docs bundle.

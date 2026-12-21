@@ -80,3 +80,29 @@ under `frames/`. That fallback proves the package/review workflow, but it is not
 publish-ready animation video evidence. A release build must attach a real
 WebM/MP4 encoder, use typed character/set assets, and pass human visual review
 before claiming the episode is ready to publish.
+
+## ExplainerMotion (explainer videos)
+
+The Scene-Tool CLI (`npm run scene -- <verb>` or `aura3d animation scene <verb>`) also
+builds explainer videos. Every verb edits `dist/scene/working.document.json` (or
+`$AURA_DOCUMENT`) and `scene undo` reverts it.
+
+```bash
+npm run scene -- new --prompt "Why Vancouver builds up" --full
+npm run scene -- style apply editorial-relief-map     # 24 packs in style-packs/
+npm run scene -- storyboard --script narration.txt --format long-form
+npm run scene -- foley auto --replace                 # $0 procedural Foley (16 SFX)
+npm run scene -- lint                                 # pacing advisories RL001-RL012
+npm run scene -- readcheck --preflight --aspect both  # text-safety estimate
+npm run scene -- validate
+```
+
+Other verbs: `overlay add` (21 data, map and editorial overlay kinds), `explain3d
+add|list|remove` (9 Aura3D 3D explainer beat kinds), `bed --procedural <id>` (8 score
+beds), `localize --lang es,ja`, `new --from-repo <owner/repo|url|dir>` and `thumbnail lab`.
+After `compose`, run `readcheck` without `--preflight` (needs headless Chrome): broadcast
+QC gate 9 (`textSafety`) fails without an exact, current readcheck report.
+
+Full guide: [docs/animation-studio/explainer-motion.md](https://github.com/auraoneai/aura3d/blob/main/docs/animation-studio/explainer-motion.md).
+Pack authoring rules are in [style-packs/README.md](style-packs/README.md); credits for
+ported algorithms and map data are in [asset-licenses.md](asset-licenses.md).

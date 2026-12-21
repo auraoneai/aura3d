@@ -1,53 +1,52 @@
-# Scene Graph Versus ECS
+# Scene graph versus ECS
 
-Version: 5.6.0
+Aura3D has three ways to organize what is in a world. Pick by who draws it and how you want to write the code.
 
-Aura3D has both a scene graph package and an ECS package. They serve different roles.
+| Layer | Import | Use it for |
+|---|---|---|
+| Scene builder | `@aura3d/engine` (`scene()`, `model(assets.x)`, `primitives.*`, `lights.*`, `camera.*`, `group`, `instances.*`, ...) | Everything `createAuraApp` renders. Declarative nodes; tag mutable ones with `.runtime({ id })` and change them at runtime through `app.nodes`. This is the default for apps, games and templates. |
+| Scene graph | `@aura3d/engine/scene` ([`@aura3d/scene`](../../packages/scene/README.md)) | An imperative, three.js-shaped hierarchy (`Scene`, `SceneNode`, `Group`, `Mesh`, cameras, lights) drawn by the low-level `Renderer` from `@aura3d/engine/renderer`. Use it for custom renderers, tools and three.js ports. |
+| ECS | `@aura3d/engine/ecs` ([`@aura3d/ecs`](../../packages/ecs/README.md)) | Data-oriented gameplay or simulation state: entities, components, queries and phased systems. |
 
-## Scene Graph
+## Scene builder (the usual path)
 
-Use `@aura3d/engine/scene` for Object3D-style hierarchy, transforms, cameras, lights, renderables, instancing, serialization, and renderer traversal.
+```ts
+import { createAuraApp, camera, lights, primitives, scene } from "@aura3d/engine";
 
-Important code:
+const app = createAuraApp("#app", {
+  scene: scene({ background: "#0b0f14" })
+    .add(primitives.box({ size: [1, 1, 1] }).runtime({ id: "crate" }))
+    .add(lights.studio())
+    .camera(camera.orbit({ distance: 4 }))
+});
+app.onFrame(({ time }) => app.nodes.require("crate").setRotation(0, time, 0));
+```
 
-- `packages/scene/src/Object3D.ts`
-- `packages/scene/src/Renderable.ts`
-- `packages/scene/src/Camera.ts`
-- `packages/scene/src/Light.ts`
+The builder compiles to the renderer's own graph internally; you do not manage `SceneNode`s. See [engine lifecycle](engine-lifecycle.md).
+
+## Scene graph
+
+`Scene` owns a `root` node and a registry; `scene.createMesh`, `createGroup`, `createPerspectiveCamera` and `createLight` register nodes, `addChild` builds the hierarchy, and `Scene.update()` (or the renderer) recomputes world matrices. It also carries environment and background rotation, layers, bounds, queries and versioned serialization (`serializeScene`, `deserializeScene`). Main code: `packages/scene/src/Scene.ts`, `SceneNode.ts`, `Object3D.ts`, `Camera.ts`, `Light.ts`, `Renderable.ts`.
 
 ## ECS
 
-Use `@aura3d/engine/ecs` for entity/component/system style runtime organization.
+A `World` holds entities and components; systems run in `"fixed"`, `"update"` and `"late"` phases. Built-in components cover transforms (`TransformComponent`, `WorldTransformComponent`, computed by `TransformSystem`), hierarchy (`HierarchyComponent`, `HierarchySystem`), cameras (`CameraComponent`, `CameraSystem`), lights (`LightComponent`), meshes (`MeshComponent`), names, tags and active state.
 
-Important code:
-
-- `packages/ecs/src/index.ts`
-- `packages/ecs/tests/ecs.test.ts`
-
-## Aura3D advantage
-
-Renderer-facing examples mostly use scene graph structures. ECS is available for runtime organization, but docs should not imply every scene feature has an ECS-first authoring path unless that path exists in code and tests.
+To draw ECS entities, `createECSRenderSource({ world, libraries })` from `@aura3d/engine/renderer` turns `MeshComponent` + `WorldTransformComponent` entities into render items for the low-level `Renderer`. ECS entities are not drawn by `createAuraApp`.
 
 ## Boundary
 
-The scene graph boundary is `@aura3d/engine/scene`; the ECS boundary is `@aura3d/engine/ecs`. Each package exposes its own primitives and claims should stay scoped to the APIs and tests in that package.
+The scene builder and runtime nodes belong to the root `@aura3d/engine` package and are what `createAuraApp` draws. The ECS lives in `@aura3d/engine/ecs` (`@aura3d/ecs`) and the low-level scene graph in `@aura3d/engine/scene` (`@aura3d/scene`); neither is mounted by an app on its own. ECS entities reach the screen only through `createECSRenderSource` and the low-level renderer in `@aura3d/engine/renderer`.
 
 ## Current Limits
 
-Scene graph and ECS APIs are both available, but not every scene feature has a mirrored ECS authoring workflow. Claims should stay tied to package APIs, examples, and tests that exercise the specific path.
+Not available as ECS components: materials beyond the mesh's material handle, animation state machines, physics bodies and instancing. Use the scene builder (`.physics(...)`, `AnimationController`, `instances.*`) or the subsystem packages for those, and keep ECS claims to the components and systems listed above.
 
-## Current Limits
+## Combining them
 
-- Scene and ECS APIs coexist, but not every scene feature has a complete ECS authoring workflow.
-- ECS compatibility gaps retained in 2.0:
-  - ✅ Transform, Hierarchy, Name, Tag, Active components
-  - ✅ **WorldTransformComponent** — computed by `TransformSystem` (world matrix + normal matrix)
-  - ✅ **CameraComponent** — perspective/orthographic params; computed by `CameraSystem`
-  - ✅ **LightComponent** — directional/point/spot/ambient; collected by ECS render bridge
-  - ✅ **MeshComponent** — geometry/material handles; rendered via `createECSRenderSource` bridge
-  - ❌ MaterialComponent — no ECS material binding (use MeshComponent material handle)
-  - ❌ AnimationComponent — no ECS animation state machine integration
-  - ❌ PhysicsComponent / RigidBodyComponent — ECS does not expose physics primitives
-  - ❌ InstancingComponent — no ECS instancing path
+A common split is ECS (or plain objects) for game state and the scene builder for presentation: systems update state, and an `app.onFrame` callback copies positions onto runtime nodes with `app.nodes.require(id).setPosition(...)`. The game runtime in `@aura3d/engine/game` follows the same pattern with its own session and runtime-node helpers (`game.runtimeNode`).
 
-These are architectural gaps, not bugs. Claims about ECS-first authoring should only mention the components and systems that actually exist in `packages/ecs/src/` and are exercised by tests.
+## Related
+
+- [Engine lifecycle](engine-lifecycle.md)
+- [API surface map](../agents/api-surface.md)

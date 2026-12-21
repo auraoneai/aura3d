@@ -1,16 +1,22 @@
 # Animation Audio Helpers
 
-The Aura3D 1.1 animation audio helpers in `@aura3d/audio` cover the scoped
-animation-episode workflow: building a predictable voice/music/SFX/ambient
-bus layout, checking that an episode's audio assets are present before
-render, verifying dialogue stems line up with captions, and producing
-review waveforms for dialogue stems.
+The animation audio helpers in `@aura3d/audio` (also `@aura3d/engine/audio`)
+serve animation episodes and other timeline-driven routes: a predictable
+voice/music/SFX/ambient bus layout, a check that an episode's audio assets
+are present before render, a check that dialogue stems line up with
+captions, and review waveforms for dialogue stems.
 
-These helpers are production-readiness checks and authoring conveniences,
-not audio restoration or mastering tools. They report problems; they do
-not fix mixes, retime captions, or generate audio.
+These helpers are readiness checks and authoring conveniences. They report
+problems; they do not fix mixes, retime captions, or generate audio. In the
+Animation & YouTube Broadcast Factory, voice and music come from AuraVoice
+and the final mix and loudness pass run in the `animation-studio`
+template's broadcast scripts (see [docs/animation/README.md](../animation/README.md)
+and [docs/animation-studio/](../animation-studio/README.md)); the stem
+manifest handed between them is built with `createAudioStemManifest` from
+`@aura3d/engine` (see [docs/audio/README.md](README.md#root-engine-audio-surface)).
 
-All snippets use public `@aura3d/audio` imports only.
+All snippets import from `@aura3d/audio`; `@aura3d/engine/audio` exports the
+same names.
 
 ## `createAnimationAudioMixer`
 
@@ -220,12 +226,25 @@ const reviewData = createAudioWaveformReviewData(
 // reviewData.stems[0].path -> points to draw into an 800x120 canvas
 ```
 
+## Timeline tracks and mix snapshots
+
+`AudioTimelineTrack` (roles `dialogue`, `music`, `sfx`, `ambient`) holds
+clips with `startTime`, `duration`, trims and volume, and supports
+`addClip`, `moveClip`, `trimClip`, `splitClip`, `removeClip`,
+`activeClipsAt(time)` and `sampleAt(time)`.
+`createAudioTimelineMixSnapshot(tracks, time, options?)` resolves which
+clips sound at a time and the per-bus mix, honouring track `solo`/`muted`,
+`mutedBuses`/`soloBuses`, and music ducking while dialogue is active
+(`duckingRatio`, default `0.35`; `duckMusicDuringDialogue: false` turns it
+off). `defaultAudioTimelineBusForRole(role)` names the bus a role routes to
+(`dialogue` → `voice`, other roles map to their own name).
+
 ## Claim Boundary
 
 Allowed after checks pass:
 
 - "The animation audio mixer provides the standard voice/music/SFX/ambient
-  bus layout for the scoped 1.1 workflow."
+  bus layout."
 - "Audio readiness, caption sync, and dialogue waveform checks run before
   the episode is published."
 

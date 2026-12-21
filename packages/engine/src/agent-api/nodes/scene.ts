@@ -34,6 +34,7 @@ import {
 } from "../sceneMathCore.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import { assertSceneMountable } from "./generatorOnly.js";
 import type { AuraClipGroup, AuraClipGroupSnapshot, AuraClipScope } from "./clipping.js";
 
 const DEFAULT_SCENE_BACKGROUND: AuraColor = "#070b12";
@@ -366,7 +367,9 @@ export class AuraSceneBuilder {
       | { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap }
       | { readonly toJSON: () => { readonly kind: keyof import("../../contracts/compiler.js").AuraNodeKindMap } }
   ): this {
-    this.nodes.push(toSceneNode(node as AuraNodeBuilder<AuraSceneNode> | AuraSceneNode));
+    const resolved = toSceneNode(node as AuraNodeBuilder<AuraSceneNode> | AuraSceneNode);
+    assertSceneMountable(resolved, "scene().add");
+    this.nodes.push(resolved);
     return this;
   }
 

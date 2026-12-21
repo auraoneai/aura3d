@@ -36,6 +36,9 @@ const docFrames = {
   "game-feel-hit-stop-screen-shake": "iron-crown@2x",
   "procedural-pbr-materials-no-textures": "vesper-gt",
   "webgpu-water-sky-fire-typescript": "tidebound@2x",
+  "animation-studio": "directing-stage",
+  cli: "relay-workcell",
+  packages: "ember-courier",
 };
 const sceneLabels = { "directing-stage": "Live WebGPU stage", "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {

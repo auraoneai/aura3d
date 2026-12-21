@@ -5,17 +5,29 @@
 For a held object that needs two hands: bat, golf club, racket, staff, sword, axe, tool. A bottom hand sits at the object's grip point, a top hand a fixed `gripSpread` up its axis. Two-bone IK puts both **drawn** palms on the handle, the elbow swings round its circle of solutions until the forearm sits at the grip's own angle to the wanted object direction, and a forearm twist rolls the object onto that direction. The Aura Diamond batter was the first user: in stance the bat floated over his head with his hands at his sides because the bat followed a bone that was never posed to hold it.
 
 ```ts
+import {
+  calibrateGripSocket, createTwoHandGrip, gripQToEulerZYX, gripUnit, twoHandGripBonesForEngine,
+  type GripVec3, type TwoHandGripBodyRig, type TwoHandGripRig, type TwoHandGripTarget
+} from "@aura3d/engine/game";
+
 // 1. Describe the body once (bind skeleton measurements, actor-local frame, +Y up) and calibrate the socket from a stance.
-const body: TwoHandGripBodyRig = { chestBind, shoulderR, shoulderL, palmR, palmL, bindDirUA, bindDirFA, bindDirUAL, bindDirFAL, upperArm, foreHand, hipsBind, poleL };
-const stance = { K: [-0.08, 0.58, 0.4], D: unit([0.2, 0.5, -0.84]), phi: 0.2, pole: [-0.3, -1, -0.3] };
-const rig: TwoHandGripRig = { ...body, ...calibrateGripSocket(body, stance), gripSpread: 0.09, objectLength: 1.02, sweetSpot: 0.73 };
+export function batRig(body: TwoHandGripBodyRig): TwoHandGripRig {
+  const stance = { K: [-0.08, 0.58, 0.4] as GripVec3, D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, pole: gripUnit([-0.3, -1, -0.3]) };
+  return { ...body, ...calibrateGripSocket(body, stance), gripSpread: 0.09, objectLength: 1.02, sweetSpot: 0.73 };
+}
 
 // 2. Each fixed step: the grip point K, the object direction D, chest yaw phi, hip shift, elbow hint.
-const grip = createTwoHandGrip(rig);
-const pose = grip.step({ K, D, phi, hip, pole }, /* release 0..1 */ 0);
-
-actor.setAnimationPose({ bones: twoHandGripBonesForEngine(pose.bones), mode: "overlay" });
-object.setPosition(...pose.palm).setRotation(...gripQToEulerZYX(pose.objectRot)); // the engine's node order is ZYX
+export function swingDriver(rig: TwoHandGripRig) {
+  const grip = createTwoHandGrip(rig);
+  return (target: TwoHandGripTarget, release: number) => { // release 0..1 lets the top hand go
+    const pose = grip.step(target, release);
+    return {
+      pose: { bones: twoHandGripBonesForEngine(pose.bones), mode: "overlay" as const }, // actor.setAnimationPose(...)
+      objectPosition: pose.palm,
+      objectRotation: gripQToEulerZYX(pose.objectRot) // the engine's node order is ZYX
+    };
+  };
+}
 ```
 
 - **Calibrate the grip point against the drawn hand.** `palmR`/`palmL` are points in forearm bone space. Measure them from the CPU-skinned hand vertices (`handCentroid`), not from the bind-pose centroid: on an auto-rigged athlete the posed hand sat about 5 cm nearer the elbow than the bind centroid because the hand weights blend with neighbouring joints.
@@ -28,8 +40,15 @@ object.setPosition(...pose.palm).setRotation(...gripQToEulerZYX(pose.objectRot))
 ## Prove it: `measureGrip`
 
 ```ts
-const report = measureGrip(samples); // { phase, knob, axis, bottomPalm, topPalm } per frame; phases such as "stance", "swing", "follow-through"
+import { measureGrip, type GripSample } from "@aura3d/engine/game";
+
+// one sample per frame; phases such as "stance", "swing", "follow-through"
+const samples: GripSample[] = [
+  { phase: "swing", knob: [0, 1, 0], axis: [0, 1, 0], bottomPalm: [0, 1.01, 0], topPalm: [0.1, 1.1, 0] }
+];
+const report = measureGrip(samples);
 // report.ok, report.failures, report.phases[] (max and p95 of knob-to-bottom-palm and top-palm-to-axis, top palm along the handle)
+console.log(report.ok, report.failures); // false: the top palm is 0.1 m from the axis
 ```
 
 Default limits (`DEFAULT_GRIP_LIMITS`): bottom palm within 0.06 m of the grip point, top palm within 0.06 m of the object axis, 0.08 m for the `follow-through` phase. Feed it the palms from the solver for a kinematic check and the `handCentroid` of the CPU-skinned hand vertices for the check against what the screen shows; run a full plate appearance, round or point, human and AI.

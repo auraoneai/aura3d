@@ -1,4 +1,4 @@
-# Aura3D typed asset readiness
+# Typed assets: manifest, provenance and readiness
 
 > **Sources reality (read first).** There is no hosted catalog: the CLI searches your project, a curated
 > library and open, licence-clear sources, and `assets resolve` can print a procedural
@@ -10,7 +10,7 @@
 > [Character catalog reality](#character-catalog-reality) below for exactly what it can and
 > cannot reliably provide.
 
-Aura3D projects should register every GLB, glTF, texture, environment, and audio file before code references it. There are two paths, both producing the same typed manifest:
+Aura3D projects register every GLB, glTF, texture, environment, audio, navigation, LUT and scalar-volume file before code references it. Paths that produce the same typed manifest: resolve a need, add a file you already have, convert another format (`assets convert`), or generate on fal.ai (`assets generate`, paid; see [CLI asset tools](cli-asset-tools.md#paid-generation-on-falai-assets-generate-and-animation-generate)).
 
 **Resolve a need** (one command decides): `assets resolve` tries the project's admitted assets, then open,
 licence-clear sources (the curated library, a built-in starter pack, Khronos samples, Poly Haven, ambientCG and a
@@ -58,6 +58,28 @@ checksum, source page, download URL, license id/name/URL/raw variant, author,
 acquisition timestamp, detected animation clips, skeleton diagnostics, morph
 targets, scene hierarchy counts, and provenance fields when they are available.
 
+## The manifest and the typed module
+
+- `aura.assets.json` holds one entry per asset: id, type, hashed output path,
+  `sha256` hash, bounds, materials, clips, skeleton and morph metadata, role,
+  quality tier (`ungraded`, `blocked`, `prototype`, `candidate`, `release`),
+  licence and provenance fields, thumbnail, and optional game-geometry
+  certification.
+- `src/aura-assets.ts` is generated from it by `assets typegen` (run by `assets
+  add` and `assets resolve`). It calls `defineAuraAssets` from `@aura3d/engine`
+  and exports `assets`. Do not edit it by hand. `assets typegen --route apps/<app>`
+  writes a route-scoped module instead (the `assets-route-modules` codemod moves
+  imports to it).
+- `assets admit <id> --quality <tier>` moves an asset between quality tiers
+  through the admission gates; `assets prune` removes files under the output
+  directory that no entry references; `assets list` prints the manifest.
+- `assets add --public-path /cdn/aura-assets/` sets the served URL when assets
+  are hosted under another base path.
+
+Games that declare models in source instead use `defineModelAssets` from
+`@aura3d/engine`; every entry needs a 64-character hex `sha256` and a
+same-origin URL, or the production bridge refuses it (`invalid-model-assets`).
+
 ## Inspect before registering
 
 Use inspection when evaluating an asset before adding it to a project:
@@ -84,7 +106,7 @@ warnings to failures, and scans source by default. `--source` can also take an
 optional file or directory:
 
 ```bash
-npx @aura3d/cli@latest assets validate --source apps/showcase-roadster-rush --release
+npx @aura3d/cli@latest assets validate --source src/routes --release
 ```
 
 The strict release gate blocks:
@@ -126,23 +148,22 @@ The sidecar must match assets by `assetKey` or `id` and include source/license
 evidence such as `license`, `licenseNote`, `sourcePath`, `publicUrl`, `hash`, or
 `provenance.sourcePack`.
 
-## Mandatory 3D asset, GLB optimization & game-scene guardrails
+## Asset rules for scenes and games
 
-1. **No primitive-box characters, vehicles, or hero props ("no stick-figure humans or box cars")**:
-   - Never assemble characters, athletes, enemies, vehicles, aircraft, trees, or architectural landmarks out of `primitives.box`, `primitives.sphere`, or `primitives.cylinder` — keep every silhouette, look, lighting, and shadow readable with real 3D geometry.
-   - Every character, vehicle, creature, weapon, and landmark must mount a real 3D GLB via `model(assets.<name>, { targetMaxDimension, role })` from `src/aura-assets.ts`. If the catalog lacks a required model, admit a GLB you already have with `aura3d assets add` or generate one with `aura3d assets generate`.
-   - Primitives (`primitives.plane`, `primitives.box`, `primitives.cylinder`, `primitives.torus`) are reserved strictly for ground/court surfaces, field lines, UI rings/reticles, laser beams, and invisible physics colliders.
-2. **Always decimate & compress heavy 3D GLBs before admission (`<= 20,000` vertices, `<= 2 MB`, 16-bit indices)**:
-   - Raw exports often contain `200,000–1,750,000` vertices and `20–65 MB` of uncompressed 4K PNG textures, which stall main-thread glTF parsing and exhaust GPU memory when multiple models load in one scene.
-   - Every heavy GLB must be simplified (`MeshoptSimplifier` to `<= 20,000` vertices for props/vehicles, 16-bit `Uint16Array` indices, de-interleaved `byteStride === 0` buffers) and have its textures compressed to `<= 1024x1024` (`~0.5–2.0 MB` per GLB) before being admitted into `public/aura-assets/` so PBR palette, contrast, and reflection stay responsive.
-3. **Always use canonical typed asset manifest refs (`hash` required)**:
-   - The production glTF bridge requires `createAssetProvenance(node.asset).source === "typed-aura-assets-manifest"`, which requires a valid 64-character `sha256-...` `hash` and `public/aura-assets/...` provenance from `aura.assets.json` / `src/aura-assets.ts`.
-   - Never omit `hash` in custom `defineAssets(...)` declarations and never place unhashed duplicate GLBs in route-local `apps/<route>/public/aura-assets/` that collide with root `public/aura-assets/`.
-4. **Boot directly into live 60 FPS 3D gameplay (no blocking start modals)**:
-   - Never hide the 3D canvas behind an opaque full-screen HTML start menu, character select modal, or briefing overlay on initial page load, and never require query parameters (`?autoplay=1`, `?demo=1`, `?play=1`) for the scene to animate.
-   - Every game route must start in active 60 FPS gameplay on Frame 1 with an intelligent AI autopilot/demo controller that plays the game autonomously and yields instant manual control on the first keyboard (`keydown`), pointer, touch, or gamepad input. Keep mode, stage, camera, and roster selectors in a compact, non-blocking top HUD bar, and always call `button.blur()` after button clicks so `Space` or `Enter` gameplay keys never re-trigger focused HUD buttons.
-5. **Mutate node handles instead of calling `app.setScene()` on every restart**:
-   - Do not call `app.setScene()` when restarting a round, hole, or bout on the same stage/world; tearing down and remounting the scene disposes live GPU resources and aborts in-flight GLB loads. Track a scene signature (`stageId` / `worldId`) and reset positions, visibility, and animations through runtime node handles (`app.nodes.require(...)`).
+- Characters, vehicles, creatures, weapons and landmarks mount a real GLB with
+  `model(assets.<name>, { targetHeight | targetMaxDimension })`. Primitives are
+  for ground, lines, UI rings, beams and invisible colliders. If no open asset
+  fits, admit a file with `assets add` or generate one with `assets generate`.
+- Optimise heavy GLBs before admission: `aura3d assets optimize --file in.glb
+  --out out.glb --role <role>` applies the role vertex and texture budgets in
+  [CLI asset tools](cli-asset-tools.md#assets-optimize---file); `assets slim`
+  shrinks PNG normal maps.
+- Every model needs its `hash`. Never place unhashed duplicate GLBs in a
+  route-local `public/aura-assets/` that collides with the root one.
+
+Scene and game rules beyond assets (boot gating, autopilot defaults, restarts)
+are in [`docs/agents/troubleshooting.md`](../agents/troubleshooting.md) and
+[`docs/agents/new-game-checklist.md`](../agents/new-game-checklist.md).
 
 ## Game readiness
 
@@ -255,7 +276,7 @@ npx @aura3d/cli@latest assets validate-animation \
 ```
 
 In the working `animation-studio` flow, the cast is normally resolved per-scene through
-`animation-scene cast add` (see below), not as a fixed manifest. When you do pre-stage assets for a
+`pnpm scene cast add` (see below), not as a fixed manifest. When you do pre-stage assets for a
 release validation, the report still expects at least two **distinct** typed character
 assets and one typed set. The names and queries are arbitrary — they follow the prompt, not a fixed
 moon-garden cast:
@@ -290,12 +311,12 @@ Do not work around failed animation asset validation with a generated still imag
 
 ## Character catalog reality
 
-A generated `animation-studio` scene (`animation-scene new --prompt "..." --full`) binds each
+A generated `animation-studio` scene (`pnpm scene new --prompt "..." --full`, or `aura3d animation scene new ...`) binds each
 prompt-derived character to the curated, render-ready **A-grade humanoid cast** that ships with the
 template (neutral `cast-a` / `cast-b` rigs — **not** the moon-garden `miko`/`luma` fixture), so the
 document renders immediately. You then *override* any cast slot from the live catalog with
-`animation-scene cast add --id <id> --query "..."`, or from a local rig with
-`animation-scene cast add --id <id> --file <path.glb>` (both backed by `scripts/resolve-asset.ts`).
+`pnpm scene cast add --id <id> --query "..."`, or from a local rig with
+`pnpm scene cast add --id <id> --file <path.glb>` (both backed by `scripts/resolve-asset.ts`).
 Because catalog metadata routinely lies — a GLB can advertise embedded textures and five
 animations and still be a white-ghost T-pose whose clips only twitch the root and jaw — the
 resolver does **not** trust metadata. After downloading + inspecting each candidate it runs
@@ -378,12 +399,11 @@ The readiness commands emit JSON with:
 
 Use this JSON in launch evidence and deploy gates. Only mark a visual-quality task complete after the route has actual visual proof.
 
-## 2.0 animation and editor evidence
+## Character and animation evidence
 
-Aura3D 4.0 animation, editor, and visual scripting work needs stronger asset
-evidence than a static model route. Character, animation, animation, and editor
-assets must carry enough metadata for agents to choose real clips and morph
-targets without guessing.
+Character, animation and editor work needs stronger asset evidence than a
+static model route. Character assets must carry enough metadata for agents to
+choose real clips and morph targets without guessing.
 
 Before writing code that references a character clip, skeleton, or blendshape,
 inspect the source file and archive the report:
@@ -393,9 +413,6 @@ npx @aura3d/cli@latest assets inspect ./assets/fighter.glb --animation --skeleto
 npx @aura3d/cli@latest assets add ./assets/fighter.glb --name fighter
 npx @aura3d/cli@latest assets validate --no-placeholders --require-license
 ```
-
-If the current CLI uses a different flag name, use the established equivalent.
-The release requirement is the data and evidence, not a specific spelling.
 
 For every typed model used in an animation, editor, visual scripting, or
 showcase release claim, the evidence should include:

@@ -11,6 +11,7 @@
  * - `audio.acoustics`: tram station & coastal tunnel acoustic reverb / Doppler solver (gesture-unlocked)
  * - Preserves `prefabs.neonSign` ("LINE 4"), `world.fireflies`, and `world.leaves`
  */
+import { AudioContextManager } from "@aura3d/engine/audio";
 import {
   audio,
   geometry,
@@ -89,12 +90,12 @@ function createGestureStationReverb(rt60Seconds: number) {
 
   const unlock = (): void => {
     if (unlocked || disposed || typeof window === "undefined") return;
-    const AudioCtor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtor) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtor();
-      if (ctx.state === "suspended") void ctx.resume();
+      // The page-wide shared context: one clock and one output with the rest of the route's audio.
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
       const delay = ctx.createDelay(0.6);
       delay.delayTime.value = Math.max(0.05, Math.min(0.28, rt60Seconds * 0.16));
       filter = ctx.createBiquadFilter();
@@ -130,11 +131,8 @@ function createGestureStationReverb(rt60Seconds: number) {
         window.removeEventListener("pointerdown", unlock);
         window.removeEventListener("keydown", unlock);
       }
-      try {
-        void ctx?.close();
-      } catch {
-        /* ignore close errors */
-      }
+      // The context is shared, so detach this tail instead of closing the context.
+      wetGain?.disconnect();
       ctx = null;
     }
   };

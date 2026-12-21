@@ -3,7 +3,8 @@
 Use this when building or reviewing Aura3D game examples.
 
 Read `llms.txt`, `docs/agents/claims-and-boundaries.md`, and
-`docs/agents/build-a-game.md` first (the one-page path), then
+`docs/agents/build-a-game.md` first (the one-page path), then the entry guide
+[build-a-browser-game.md](../guides/build-a-browser-game.md) (every subsystem and genre kit),
 `docs/api/game-cheatsheet.md` and `docs/api/game-runtime.md` for names. A route
 with a scene, keyboard listener, or proof replay is not automatically a game.
 

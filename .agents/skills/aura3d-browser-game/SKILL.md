@@ -9,7 +9,7 @@ A route with a scene and a key listener is not a game — and a playable scene w
 
 ## Start here
 
-Read `docs/agents/build-a-game.md` and `docs/api/game-cheatsheet.md`. Build the route from the library shell (`createGame` from `@aura3d/engine/game`, `createFixedStepLoop`, `installQaHooks`, `defineModelAssets`, `installSafetyNet`); do not hand-roll HUD, touch, loop, QA hooks, synth, black-frame guard, autoplay, interpolation, hit feel, VFX sheet or painted sky. Verify remotely only (`tools/remote-acr/run.sh`): software WebGL2 is correctness/draw-call evidence, never GPU speed evidence.
+Read `docs/guides/build-a-browser-game.md` (every genre kit and game subsystem, typechecked examples), `docs/agents/build-a-game.md` and `docs/api/game-cheatsheet.md`. Genre kits on the root `game` namespace: `game.platformer`, `game.racing`, `game.arcadeKart`, `game.carSoccer`, `game.racketSports`, `game.fallingBlocks`, `game.fighting`, plus `games.createMiniGolfState` (after `await preloadPhysics()`). Build the route from the library shell (`createGame` from `@aura3d/engine/game`, `createFixedStepLoop`, `installQaHooks`, `defineModelAssets`, `installSafetyNet`); do not hand-roll HUD, touch, loop, QA hooks, synth, black-frame guard, autoplay, interpolation, hit feel, VFX sheet or painted sky. Verify remotely only (`tools/remote-acr/run.sh`): software WebGL2 is correctness/draw-call evidence, never GPU speed evidence.
 
 ## Look target
 
@@ -98,7 +98,7 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
    through `game.eventLog` and `game.hud.*` in a compact top bar.
 6. Reset without tearing down the scene: mutate runtime node handles
    (`app.nodes.require(...)`) instead of calling `app.setScene()` on same-stage
-   (`stageId` / `worldId`) restarts so shadow and postprocess grade never drop. Since 5.7.0 a model or primitive handle inside a `group(...)` is parent-local (5.6 took world coordinates): feed a rider its seat offset, convert 5.6 world values or make the node top-level.
+   (`stageId` / `worldId`) restarts so shadow and postprocess grade never drop. A model or primitive handle inside a `group(...)` is parent-local: feed a rider its seat offset, or make the node top-level.
 7. Genre gates (plan for 60 seconds of meaningful play): [genre gates](references/genre-gates.md).
 8. `npx @aura3d/cli@latest assets validate --no-placeholders --require-license`
    and `assets validate-game`; racing/platformer also
@@ -106,7 +106,7 @@ Pick the genre's recipe row before adding props: [genre looks](references/genre-
 9. Runtime evidence: pause, step one frame, then `game.evidence` over input,
    bodies, events, HUD, and look state — see `aura3d-evidence-review` (one link).
 10. Build the shell from the kits, not by hand: `@aura3d/engine/game` (HUD, touch, session, sound, plus 1-line deterministic `game.record()` / `game.replay()`), `installQaHooks` + `createFixedStepLoop`, `createHotState` / `preserveHotState` (zero-reset Vite HMR), `createPresentationMode` (`?present=1`), `createCueBank`, `installSafetyNet` (`?diag=1`), `createSnapshotInterpolator`, `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `GameRng`, `createFlipbookAtlas`, `createGradingLut`, `createHumanoidAnimator`, and `sky.gradient` with soft `shadow: { softness: 2 }` — [kits and hooks](references/kits-and-hooks.md).
-11. Upgrade heavy or AAA routes with 6.4.2 lazy subsystems instead of hand-rolling them:
+11. Upgrade heavy or AAA routes with the lazy engine subsystems instead of hand-rolling them:
     `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm` + `shadows.contact`,
     `renderer.virtualGeometry` (`lod.meshlets`) + `renderer.upscaler` + `renderer.residency`,
     `animation.motionMatching` + `animation.inertialization` + `animation.faceRig` + `animation.ik` / `footLock` / `springBones` / `proceduralGait` / `activeRagdoll`,

@@ -48,6 +48,11 @@ const physical = material.physical({ color: "#d4af37", metallic: 1, roughness: 0
 const glow = material.emissive({ color: "#ffffff", emissive: "#46dcff", emissiveIntensity: 2 });
 const shader = material.custom({ glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0); }" }, uniforms: { uTint: { type: "f32", value: 0 } } });
 void [standard, physical, glow, shader];
+const basic = material.basic({ color: "#ffffff" });
+const lambert = material.lambert({ color: "#88aa66" });
+const phong = material.phong({ color: "#88aa66", shininess: 60 });
+const facets = material.pbr({ color: "#7dd3fc", flatShading: true, wireframe: false, transparent: true, opacity: 0.8, depthTest: true, side: "back" });
+void [basic, lambert, phong, facets];
 app.nodes.require("mover").setUniform?.("uTint", 1);
 
 // 7 lights and shadows
@@ -91,6 +96,7 @@ void [particles, physics, shadows];
 
 // 15 disposal
 app.dispose();
+await app.disposeAsync();
 
 // 16 math: immutable by default, mutable three.js-shaped classes from the compat subpath
 import { Vector3 } from "@aura3d/math/three";

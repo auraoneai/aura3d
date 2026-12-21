@@ -9,6 +9,7 @@ import {
   type AudioFileInput,
   type AudioFileRequest,
   type GameBusId,
+  type GameSoundOptions,
   type SoundCueSpec,
   type SoundGraphContext
 } from "@aura3d/audio";
@@ -160,6 +161,14 @@ export interface GameAudioOptions<TCue extends string = string> {
    * tree; the formatProbe relative default 404s under any subpath.
    */
   readonly probeBase?: string;
+  /** Reverb send preset of the sound engine ("small-room", "hall", ...); default "none" (no send, no IR fetch). */
+  readonly reverb?: GameSoundOptions<string>["reverb"];
+  /**
+   * Base URL of the reverb impulse responses (`<base><preset>.<ext>`), passed to the sound engine; its default is
+   * "assets/ir/", resolved against the page. Set a root-absolute or absolute base when the route is served from a
+   * subpath. Only read when `reverb` is set.
+   */
+  readonly irBase?: string;
   /** Default request policy for sample-backed cues. Asset-specific policy is
    * applied by the sound engine; use a new security context when the active
    * authentication generation changes. */
@@ -349,6 +358,8 @@ export function createGameAudio<TCue extends string>(options: GameAudioOptions<T
   const cueIds = Object.keys(cueDefinitions) as TCue[];
   let defaultRequest = snapshotAudioRequest(options.request);
   const probeBase = options.probeBase ?? "/probes/";
+  const reverb = options.reverb;
+  const irBase = options.irBase;
   let context: GameAudioContextLike | null | undefined = options.context;
   if (options.browserContext && (options.context !== undefined || options.createContext !== undefined)) {
     throw new Error("Game audio browserContext cannot be combined with context or createContext; choose one context owner.");
@@ -516,6 +527,8 @@ export function createGameAudio<TCue extends string>(options: GameAudioOptions<T
         cues: engineCues,
         buses: initialVolumes,
         probeBase,
+        ...(reverb === undefined ? {} : { reverb }),
+        ...(irBase === undefined ? {} : { irBase }),
         ...(defaultRequest === undefined ? {} : { request: defaultRequest })
       });
       if (muted) engine.setMuted(true);

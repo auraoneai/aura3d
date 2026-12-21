@@ -35,6 +35,21 @@ const REFERENCE_ONLY_FILES: Readonly<Record<string, string>> = {
     "Names `new AudioContext()` only in a JSDoc @example that shows the caller building the analyser it hands to audioReactive."
 };
 
+/**
+ * Files that inject a page script wrapping the page's own `AudioContext` / `webkitAudioContext` constructors so a
+ * playtest can count how many contexts the route creates. They construct nothing themselves (the wrapper only
+ * forwards a construction the page already performs) and are the tooling that checks this very rule in a browser.
+ */
+const PAGE_PROBE_FILES: Readonly<Record<string, string>> = {
+  "packages/aura3d-mcp/src/playtest.ts":
+    "MCP playtest audio probe: wraps window.AudioContext/webkitAudioContext in the page to count contexts the route constructs; it never constructs one itself."
+};
+
+/** A probe may name the constructors to wrap them but must not construct one directly. */
+function isConstructorProbeOnly(source: string): boolean {
+  return !/new\s+AudioContext\s*\(|new\s+AudioCtor\s*\(|new\s+(?:window\.)?webkitAudioContext\s*\(/.test(source);
+}
+
 /** True when every matching line is a comment line or the match sits inside a quoted string. */
 function isTextOnlyReference(source: string): boolean {
   return source.split("\n").every((line) => {
@@ -67,6 +82,7 @@ describe("AudioContext ownership (WS-3.2)", () => {
         if (!CONSTRUCT_PATTERN.test(source)) continue;
         if (LEGITIMATE_CONTEXT_OWNERS[relative] !== undefined) continue;
         if (REFERENCE_ONLY_FILES[relative] !== undefined && isTextOnlyReference(source)) continue;
+        if (PAGE_PROBE_FILES[relative] !== undefined && isConstructorProbeOnly(source)) continue;
         offenders.push(relative);
       }
     }
@@ -80,6 +96,15 @@ describe("AudioContext ownership (WS-3.2)", () => {
     for (const [relative, justification] of Object.entries(LEGITIMATE_CONTEXT_OWNERS)) {
       const source = readFileSync(join(ROOT, relative), "utf8");
       expect(CONSTRUCT_PATTERN.test(source), `${relative} no longer constructs an AudioContext; remove its entry`).toBe(true);
+      expect(justification.length, `${relative} needs a real justification`).toBeGreaterThan(40);
+    }
+  });
+
+  it("page probe files still only wrap the page's constructors", () => {
+    for (const [relative, justification] of Object.entries(PAGE_PROBE_FILES)) {
+      const source = readFileSync(join(ROOT, relative), "utf8");
+      expect(CONSTRUCT_PATTERN.test(source), `${relative} no longer names an AudioContext constructor; remove its entry`).toBe(true);
+      expect(isConstructorProbeOnly(source), `${relative} now constructs an AudioContext; route it through AudioContextManager`).toBe(true);
       expect(justification.length, `${relative} needs a real justification`).toBeGreaterThan(40);
     }
   });

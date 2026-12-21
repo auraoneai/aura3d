@@ -1,6 +1,5 @@
 # Portable Custom Materials
 
-Status: supported public `@aura3d/rendering` extension API in Aura3D 4.0.
 
 `PortableShaderMaterial` is the supported custom-material path for selected
 WebGL2/WebGPU workloads. One material owns paired GLSL ES 3.00 and WGSL stages,
@@ -17,7 +16,7 @@ backends; Aura3D intentionally requires explicit GLSL and WGSL implementations.
 ## Contract
 
 Create one shader library and give the same instance to the material and
-renderer:
+renderer (the material is called `pulse` below):
 
 ```ts
 import {
@@ -27,7 +26,7 @@ import {
 } from "@aura3d/rendering";
 
 const shaderLibrary = createDefaultShaderLibrary();
-const material = new PortableShaderMaterial({
+const pulse = new PortableShaderMaterial({
   shaderLibrary,
   name: "pulse",
   sources: {
@@ -129,16 +128,16 @@ the generated `aura` uniform struct.
 - Construction rejects duplicate/reserved names, unsupported binding kinds,
   missing required GLSL uniforms, missing WGSL binding markers, and missing
   WGSL stage entry points with `PortableShaderCompilationError.diagnostics`.
-- `material.compile(device)` normalizes synchronous WebGL compile/link errors,
+- `pulse.compile(device)` normalizes synchronous WebGL compile/link errors,
   including driver logs.
-- `await material.compileAsync(device)` uses native WebGPU
+- `await pulse.compileAsync(device)` uses native WebGPU
   `GPUShaderModule.getCompilationInfo()` and returns stage/line/column messages
   before creating the live program.
-- `material.hotReload(nextSources)` validates both backend implementations and
+- `pulse.hotReload(nextSources)` validates both backend implementations and
   replaces them atomically. A failed replacement leaves the live shader intact.
   `ShaderLibrary` revisions invalidate and dispose renderer-owned cached shader
   programs before the next draw.
-- `material.dispose()` unregisters its owned shader, clears parameters, advances
+- `pulse.dispose()` unregisters its owned shader, clears parameters, advances
   the library revision, and makes further use an error. Renderer/device disposal
   remains responsible for backend resources it owns.
 
@@ -179,10 +178,3 @@ Evidence:
 - unit test: `tests/unit/rendering/portable-shader-material.test.ts`;
 - report: `tests/reports/portable-custom-materials/comparison.json`;
 - gate: `pnpm renderer:portable-materials`.
-
-## Superiority (K1 · 2026-09-04)
-
-- No K1 superiority claimed here: the package-level comparison above stands
-  on its own gate, and the custom-material-shader workload was not among the
-  K1 measured workloads. A shader-quality win will be claimed only with a
-  same-scene capture receipt.

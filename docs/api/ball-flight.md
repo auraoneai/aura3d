@@ -2,8 +2,9 @@
 
 `ballFlight(config)` returns pure functions for racket-sport ball flight: closed-form integration of gravity and linear
 drag between events, with impacts (bounce, net, net tape, boards) resolved at their exact time, so results do not depend
-on the frame rate. It was extracted from the Aura Slam 3D tennis simulation, which replays the original game's physics
-to 1e-12 on top of it (`tests/unit/aura-slam/physics.test.ts`).
+on the frame rate. It was extracted from the Aura Slam 3D tennis simulation (`examples/aura-slam/sim/physics.ts`), which is
+differential-tested against the original game's physics at 1e-12 (`tests/unit/aura-slam/physics.test.ts`); kit tests are in
+`tests/unit/agent-api/ball-flight.test.ts`.
 
 Axis convention (different from the simple `stepBallPhysics`, which uses y as up): **x lateral, y along the court (the
 net is at y = 0), z up**. Positions are in court units; `units` gives metres per unit per axis.
@@ -23,7 +24,8 @@ const flight = game.racketSports().ballFlight({
 
 const ball = { x: 0, y: 1, z: 0.4, vx: 0, vy: 0, vz: 0, active: true };
 Object.assign(ball, flight.solveShot(ball, 0.3, -0.8, 0.9));   // launch velocities that clear the net
-flight.advance(ball, 1 / 60, "hard", (type) => { /* "bounce" | "net" | "tape" | "board" */ });
+flight.advance(ball, 1 / 60, "hard", (type) => console.log(type)); // "bounce" | "net" | "tape" | "board"
+console.log(flight.landing(ball), flight.speedKph(ball));
 ```
 
 | Function | Purpose |

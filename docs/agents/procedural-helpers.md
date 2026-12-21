@@ -1,4 +1,4 @@
-# Procedural helpers (`@aura3d/engine/procedural`, 5.1 additive)
+# Procedural helpers (`@aura3d/engine/procedural`)
 
 Build meshes from code with no GLB and no generation cost. Every builder is deterministic (same inputs, same bytes), returns a plain custom geometry spec with positions, normals, UVs and tight bounds, and plugs into `geometry.custom(spec, { material })`.
 

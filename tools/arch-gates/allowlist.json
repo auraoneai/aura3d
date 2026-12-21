@@ -1787,5 +1787,17 @@
     "expires": "2027-01-31",
     "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
     "reviewer": "agent (owner-delegated, 2026-11-30)"
+  },
+  {
+    "rule": "unique-ownership",
+    "name": "NavigationPathResult",
+    "packages": [
+      "engine",
+      "navigation-recast"
+    ],
+    "expires": "2027-06-30",
+    "request": "packages/engine/src/agent-api/NavigationCrowds.ts (structural peer mirrors)",
+    "reason": "6.4.2 root now names the `navigation.path` result type. The engine keeps a LOCAL structural mirror of the optional @aura3d/navigation-recast shape by design (header of NavigationCrowds.ts) so the packed engine has no type or runtime link to the optional peer; both declarations are the same { success, points, error? } shape and assign to each other.",
+    "reviewer": "agent (6.4.2 source pass, 2026-12-21)"
   }
 ]

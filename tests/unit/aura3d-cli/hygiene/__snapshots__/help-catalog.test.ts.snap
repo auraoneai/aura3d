@@ -3,44 +3,44 @@
 exports[`help --json catalog > built-in entries match the snapshot (registry entries are owned by their lanes) 1`] = `
 [
   {
-    "flags": [
-      "--dry-run",
-    ],
+    "flags": [],
     "monorepoOnly": undefined,
     "name": "animation package",
-    "summary": "Run the project's \`episode:package\` npm script (animation episode projects).",
+    "summary": "Removed with the legacy episode:package script; exits 2 and names the replacement (aura3d animation scene compose, then aura3d animation scene mix).",
   },
   {
-    "flags": [
-      "--dry-run",
-    ],
+    "flags": [],
     "monorepoOnly": undefined,
     "name": "animation plan",
-    "summary": "Run the project's \`episode:plan\` npm script (animation episode projects).",
+    "summary": "Removed with the legacy episode:plan script; exits 2 and names the replacement (aura3d animation scene new --prompt "<scene>").",
   },
   {
-    "flags": [
-      "--dry-run",
-    ],
+    "flags": [],
     "monorepoOnly": undefined,
     "name": "animation preview",
-    "summary": "Run the project's \`episode:preview\` npm script (animation episode projects).",
+    "summary": "Removed with the legacy episode:preview script; exits 2 and names the replacement (aura3d animation scene render --range 0-6).",
   },
   {
     "flags": [
+      "--allow-swiftshader",
+      "--alpha",
+      "--aspect",
       "--dry-run",
+      "--export-plates",
+      "--fps",
+      "--parallel",
+      "--range",
+      "--require-real-gpu",
     ],
     "monorepoOnly": undefined,
     "name": "animation render",
-    "summary": "Run the project's \`episode:render\` npm script (animation episode projects).",
+    "summary": "Render the working scene of an animation-studio project (same as aura3d animation scene render).",
   },
   {
-    "flags": [
-      "--dry-run",
-    ],
+    "flags": [],
     "monorepoOnly": undefined,
     "name": "animation review",
-    "summary": "Run the project's \`episode:review\` npm script (animation episode projects).",
+    "summary": "Removed with the legacy episode:review script; exits 2 and names the replacement (aura3d animation scene qc).",
   },
   {
     "flags": [
@@ -51,12 +51,10 @@ exports[`help --json catalog > built-in entries match the snapshot (registry ent
     "summary": "Agent-native Scene-Tool CLI of animation-studio projects (runs the project's \`scene\` npm script).",
   },
   {
-    "flags": [
-      "--dry-run",
-    ],
+    "flags": [],
     "monorepoOnly": undefined,
     "name": "animation verify",
-    "summary": "Run the project's \`episode:verify\` npm script (animation episode projects).",
+    "summary": "Removed with the legacy episode:verify script; exits 2 and names the replacement (aura3d animation scene validate, then aura3d animation scene qc).",
   },
   {
     "flags": [
@@ -97,6 +95,7 @@ exports[`help --json catalog > built-in entries match the snapshot (registry ent
       "--name",
       "--output",
       "--part",
+      "--scale",
     ],
     "monorepoOnly": undefined,
     "name": "assets assemble-character",

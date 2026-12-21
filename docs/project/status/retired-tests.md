@@ -1,7 +1,7 @@
 # Retired tests
 
 Date: 2026-11-02 (Aura3D 5.0 pre-source-pass)
-Authority: 5.0 decision record (`docs/prds/aura3d-native-code-complete.md`).
+Authority: 5.0 decision record (`docs/archive/prds/aura3d-native-code-complete.md`).
 
 A test is retired only when the feature it asserts was deliberately deleted, or
 when the data it reads cannot be legitimately obtained in a clean checkout

@@ -74,6 +74,10 @@ Codes are the `aura3d verify` render and inspect codes plus:
 
 The metrics are measurements of one frame, not a quality score: open the PNG and look before calling the scene done.
 
+## MCP server
+
+Agents that speak the Model Context Protocol can reach the same checks as tools: `claude mcp add aura3d -- npx -y @aura3d/mcp` (or `aura3d mcp --project .`). It adds installed-signature lookup (`get_symbol`), docs search, recipes, a static scene critic, Three Lights material previews, screenshot diffs, a scripted-input playtest and a frame profiler. The tool list and install snippets for other clients are in the [`@aura3d/mcp` README](../../packages/aura3d-mcp/README.md).
+
 ## What this does not do
 
-No batched scene edits and no scripted interaction (clicks, keys) yet; `render` captures the page as it loads. `examples` searches the shipped recipe book and templates only, not the monorepo `examples/` folder (those apps are not runnable outside the repository).
+`render` captures the page as it loads, with no clicks or keys; use the MCP `playtest` tool for scripted input. `examples` searches the shipped recipe book and templates only, not the monorepo `examples/` folder (those apps are not runnable outside the repository). Every command and flag: [CLI reference](../api/cli-reference.md); the grouped command overview: [`@aura3d/cli` README](../../packages/aura3d-cli/README.md).

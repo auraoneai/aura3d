@@ -17,8 +17,8 @@ export function isPhysicsPreloaded(): boolean {
 
 /**
  * Initialize the optional Rapier solver before using synchronous physics APIs in a browser build.
- * Deduplicated across concurrent callers; in 6.1.3, `physics.worldAsync()` and `physics.worldFromSceneAsync()`
- * invoke this transparently on first use so physics games need zero manual preload boilerplate.
+ * Deduplicated across concurrent callers. `physics.worldAsync()` and `physics.worldFromSceneAsync()` call it
+ * on first use, so code that only uses the async constructors does not need to call it.
  */
 export function preloadPhysics(): Promise<void> {
   if (physicsPreloaded) return Promise.resolve();

@@ -1,6 +1,4 @@
-# Aura3D 4.0 public API design rules
-
-Status: historical design record, written for Aura3D 4.0.0 (current release: 6.0.0; see `CHANGELOG.md`)
+# Aura3D public API design rules
 
 These rules were derived from visible product defects. They govern new public
 APIs and functional changes to existing surfaces.
@@ -8,8 +6,9 @@ APIs and functional changes to existing surfaces.
 ## Publish local-axis and coordinate conventions
 
 Any primitive, node, or transform with a non-obvious local orientation must
-publish that convention as an exported constant. `AURA_PRIMITIVE_AXES` is the
-reference. If callers need an axis convention to use an API correctly, it is
+publish that convention as an exported constant (the engine's internal
+`AURA_PRIMITIVE_AXES` constant, exported from the `@aura3d/engine` root, is the
+model). If callers need an axis convention to use an API correctly, it is
 part of the API.
 
 ## A declared capability must work in every claimed render path
@@ -79,5 +78,7 @@ functional reason; cosmetic naming churn alone is not a migration justification.
 
 An unused export is not a capability. Every public export requires a package,
 example, template, or application consumer plus evidence at the capability
-layer being claimed. Otherwise it is completed, made internal, deprecated with
+layer being claimed (see [claim-lineage.md](claim-lineage.md)). Otherwise it is completed, made internal, deprecated with
 a tested migration, or removed in the next eligible major version.
+
+Related: [extension-points.md](extension-points.md) (going below the safe API), [stability-policy.md](../api/stability-policy.md) (stability tiers), [root-exports.md](../api/root-exports.md) (generated list of every root value export).

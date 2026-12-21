@@ -206,10 +206,9 @@ export interface AuraBodySpec {
   /** Layer name, resolved against the layers passed to {@link createPhysicsRuntime}. */
   readonly layer?: string | undefined;
   /**
-   * Hull vertices, `convexHull` only. The H1 root promotion for convex colliders:
-   * Rapier (the sole physical-simulation owner) builds a native convex hull from
-   * these points, so a crate chunk or rock needs no deep import to collide as one
-   * solid volume rather than a box approximation.
+   * Hull vertices, `convexHull` only. Rapier builds a native convex hull from
+   * these points, so a crate chunk or rock collides as one solid volume rather
+   * than a box approximation.
    */
   readonly vertices?: readonly PhysicsVec3[] | undefined;
   /** Hull triangle indices, `convexHull` only. Must reference `vertices`. */
@@ -238,11 +237,8 @@ export interface AuraPhysicsRuntime {
   readonly layers: AuraCollisionLayers | undefined;
   /**
    * Debug geometry for the current state: colliders, contacts, normals, joints, sleeping bodies
-   * and any rays you pass in.
-   *
-   * WS-1.7. `PhysicsDebugDraw` existed but had no public consumer, so the capability was listed
-   * as unproven — you could not get at it from `@aura3d/engine` without a deep import. Returns
-   * plain line segments so a route can render them with whatever it already uses.
+   * and any rays you pass in. Returns plain line segments so a route can render them with whatever
+   * it already uses.
    */
   debugLines(options?: AuraPhysicsDebugOptions): readonly AuraDebugLine[];
   /**
@@ -262,8 +258,7 @@ export interface AuraPhysicsRuntime {
   gravity(): PhysicsVec3;
   setGravity(gravity: PhysicsVec3): void;
   /**
-   * Backend provenance (H1 promotion): the sole physical-simulation owner
-   * (`rapier`), the adaptive-substep CCD selection with per-step telemetry
+   * Backend provenance: the physical-simulation owner (`rapier`), the adaptive-substep CCD selection with per-step telemetry
    * (`lastSubSteps`, `lastMaxMotion`, limit flags), and the repeatability seed
    * when the world was constructed with one.
    *
@@ -276,8 +271,8 @@ export interface AuraPhysicsRuntime {
    * build; with `physics: { load: "on-demand" }` (or `aura3d({ physics: "lazy" })`) it starts the download if nothing has
    * yet, and rejects with the typed `PHYSICS_BACKEND_MISSING` error when the backend cannot be loaded.
    *
-   * Optional in the type (added in 5.2.0; existing implementations of this interface stay valid). Every runtime the
-   * engine returns has it, so call it as `await app.physics.ready?.()`.
+   * Optional in the type so custom implementations of this interface need not provide it. Every runtime the engine
+   * returns has it, so call it as `await app.physics.ready?.()`.
    */
   ready?(): Promise<void>;
 }
@@ -339,8 +334,8 @@ export function collisionMaskFor(layers: AuraCollisionLayers, name: string): num
  *
  * `revolute` is the Rapier-native name for `hinge`; `prismatic` is the
  * Rapier-native name for `slider`. Both spellings build the same native joint,
- * so the H1 fixed/revolute/prismatic promotion reads identically at root and in
- * the adapter. Authored arcade motion (vehicles, characters) stays non-physical
+ * so `fixed`, `revolute` and `prismatic` read the same at the root and in the
+ * adapter. Authored arcade motion (vehicles, characters) stays non-physical
  * and never routes through these joints.
  */
 export type AuraJointKind = "fixed" | "hinge" | "revolute" | "slider" | "prismatic" | "ball-socket" | "spring" | "motorised-hinge";
@@ -401,11 +396,9 @@ export function validateJointSpec(spec: AuraJointSpec): void {
 /**
  * Collider shapes the declaration surface accepts.
  *
- * WS-1.5 audit, run against `packages/physics/src/Shape.ts`: the factory provides `box`,
- * `sphere`, `capsule`, `plane`, `mesh`, `convexHull` and `heightfield`. There is **no**
- * `Shape.cylinder`. An earlier draft of this list advertised `cylinder`, which would have
- * thrown at runtime for anyone who used it — the exact "declared but unsupported" failure
- * this list exists to prevent. It is removed rather than faked with a box.
+ * These are the shapes the solver's shape factory provides: `box`, `sphere`, `capsule`,
+ * `plane`, `mesh`, `convexHull` and `heightfield`. There is no cylinder collider; use a
+ * capsule or a convex hull for round bodies.
  *
  * Capability table:
  *
@@ -449,7 +442,7 @@ export const AURA_STATIC_ONLY_SHAPES: readonly AuraColliderShape[] = ["plane", "
 /**
  * Shapes {@link AuraPhysicsRuntime.createBody} can build from dimensions alone.
  *
- * `convexHull` is deliberately absent: it is supported from a spec (H1 promotion)
+ * `convexHull` is deliberately absent: it is supported from a spec
  * but needs `vertices` + `indices`, so a bare `{ shape: "convexHull" }` throws an
  * actionable error instead of silently becoming a box. The existing
  * "refuses a shape it cannot build from a spec" contract pins this list.
@@ -579,12 +572,9 @@ export interface AuraPhysicsRuntimeOptions {
 }
 
 /**
- * Build the public physics runtime over a `PhysicsWorld`.
- *
- * This is the function that closes the reachability gap described at the top of this
- * file. Everything above it was type declarations and pure helpers; without an
- * implementation that a live app hands out, `AuraPhysicsRuntime` was an interface no
- * value ever satisfied, and no developer could obtain one.
+ * Build the public physics runtime (`AuraPhysicsRuntime`) over a `PhysicsWorld` you provide:
+ * body handles, forces and impulses, joints, collision and trigger events, raycasts, layers
+ * and debug lines. `createAuraApp` uses it for `app.physics`.
  */
 export function createPhysicsRuntime(
   world: PhysicsWorld,

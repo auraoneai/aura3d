@@ -39,7 +39,7 @@ any optimization.
 4. Read `BUNDLE_SIZES.md` (not regenerated): `mini-game starter app before user
    assets` is 213,946 gzip bytes against a 250,000 budget (pass); the
    `@aura3d/engine` compatibility root is 575,343 gzip bytes and informational.
-   (Historical: in 4.0.0 this was why the skill steered new apps to `@aura3d/lean`; that package is retired and new apps use `@aura3d/engine`.)
+   (Historical: in 4.0.0 this was why the skill steered new apps to a separate lean entry package, since removed; new apps use `@aura3d/engine`.)
 
 ## Not run locally (remote evidence)
 

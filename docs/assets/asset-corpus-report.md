@@ -1,6 +1,6 @@
 # Asset Corpus Report
 
-This page describes the local asset corpus that is present in the repository.
+The fixture corpora in the Aura3D repository that the asset loaders and readiness reports are tested against. They are test inputs, not assets shipped to apps; apps admit their own files with `aura3d assets add`.
 
 ## Local Corpus
 
@@ -21,7 +21,6 @@ The product/material fixture manifest currently lists seven local GLB assets. Th
 - `packages/assets/src/GLTFRenderResources.ts`
 - `packages/assets/src/loadRenderableAsset.ts`
 - `packages/assets/src/createRenderableScene.ts`
-- `packages/environments/src/index.ts`
 
 ## Verification
 
@@ -35,3 +34,5 @@ Generated report files under `tests/reports/` are ignored by git and may be abse
 
 ## Boundaries
 
+
+A passing corpus run shows the loaders handle these fixtures. It is not evidence for arbitrary third-party files; check those with `aura3d assets inspect` and `aura3d assets validate`.

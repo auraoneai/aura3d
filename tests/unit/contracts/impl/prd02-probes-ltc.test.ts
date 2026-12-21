@@ -1034,7 +1034,9 @@ describe("prd02 probes contributor (PRD-02 §6.6)", () => {
   });
 
   it("carries a built probe through the scene compiler into pre-frame capture", async () => {
-    await import("@aura3d/engine");
+    // The lean public `@aura3d/engine` entry defers lane registration to the first app mount; load the core
+    // lanes (PRD-15 compiler slot, PRD-02 probe handler) that `createAuraApp` loads before compiling.
+    await import("../../../../packages/engine/src/lanes/core");
     const { compileScene, updateCompiledScene } = await import("../../../../packages/engine/src/contracts/compiler");
     const { resolveQrFlags } = await import("../../../../packages/engine/src/contracts/flags");
     const { probes } = await import("../../../../packages/engine/src/agent-api/nodes/probes");

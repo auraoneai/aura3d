@@ -1,75 +1,68 @@
 # @aura3d/scene
 
-`@aura3d/scene` owns transform hierarchy, scene nodes, bounds, traversal, queries, cameras, lights, renderable descriptors, scene registry, and serialization.
+The retained scene graph under Aura3D's low-level renderer: transform hierarchy, nodes, meshes (plain, skinned, instanced), cameras (perspective, orthographic, array, stereo), lights with shadows, layers, bounds, queries, environment and background settings, and versioned scene serialization.
 
-## Public API
+Published on npm as `@aura3d/scene` (depends on `@aura3d/core` and `@aura3d/math`) with two entry points, mirrored by `@aura3d/engine`:
 
-- `TransformNode`, `SceneNode`, `Hierarchy`: parent/child ownership, local/world transforms, dirty propagation, traversal, and mutation safety.
-- `Bounds`: bounds construction and transformed bounds helpers.
-- `SceneQuery`: name, ID, type, and subtree query helpers.
-- `Camera`, `PerspectiveCamera`, `OrthographicCamera`: stable camera IDs, projection parameters, viewport data, frustum contracts, and validation.
-- `Light`, `DirectionalLight`, `PointLight`, `SpotLight`: stable light IDs and lighting parameters.
-- `Renderable`: geometry/material renderable descriptors.
-- `Scene`, `SceneSerializer`: scene root, node registry, renderables, cameras, lights, subtree registration, and deterministic serialization/deserialization.
+| Import | What it is |
+|---|---|
+| `@aura3d/scene` / `@aura3d/engine/scene` | Scene graph classes and helpers. |
+| `@aura3d/scene/math` / `@aura3d/engine/scene/math` | Tuple-based math used by the graph: `Vec3`, `Quat`, `Mat4`, `PlaneTuple` and functions such as `vec3`, `quatFromEuler`, `composeMat4`, `invertMat4`, `lookAtMat4`, `perspectiveMat4`, `orthographicMat4`, `extractFrustumPlanes`, `slerpQuat`. |
 
-## Rotating lighting and sky independently
+**Which scene API do I want?** Most apps author scenes with the declarative builder from the root package: `scene()`, `model(assets.x)`, `primitives.*`, `lights.*`, `camera.*`, mounted by `createAuraApp` (see [API surface map](../../docs/agents/api-surface.md)). This package is the imperative graph that the low-level `Renderer` from `@aura3d/engine/renderer` draws, and that three.js ports and custom renderers use directly. `@aura3d/engine/renderer` re-exports `Scene`, `SceneNode`, `Group`, `Mesh` and the camera and light classes for that path.
 
-Patch the lighting with `setEnvironment` and the visible sky with
-`setBackground`. A number specifies yaw in radians. For a tilted probe,
-use a finite `[pitch, yaw, roll]` tuple in radians.
+## What it provides
+
+| Area | Exports |
+|---|---|
+| Graph and nodes | `Scene` (`root`, `createNode`, `createGroup`, `createMesh`, `createSkinnedMesh`, `createInstancedMesh`, `createPerspectiveCamera`, `createOrthographicCamera`, `createLight`, `getNodeById`, `findByName`, `query`, `traverse`, `removeNode`, `update`), `SceneNode`, `TransformNode`, `Object3D`, `Group`, `Mesh`, `SkinnedMesh`, `InstancedMesh`, `Layers` |
+| Hierarchy operations | `reparent`, `batchReparent`, `removeAllChildren`, `assertCanParent`, `isAncestor`, `iterateAncestors`, `iterateNodes`, `queryScene` |
+| Cameras | `Camera`, `PerspectiveCamera`, `OrthographicCamera`, `ArrayCamera`, `StereoCamera`, `createArrayCamera`, `createStereoCamera`, `CameraUtils`, `frameCorners`, `createCornerFramedCamera`, `applyCameraViewOffset` |
+| Lights and shadows | `Light`, `DirectionalLight`, `PointLight`, `SpotLight`, `RectAreaLight`, `HemisphereLight`, `LightShadow`, `DirectionalLightShadow`, `PointLightShadow`, `SpotLightShadow` |
+| Renderables and instancing | `Renderable`, `collectRenderables`, `expandInstances`, `permuteInstances`, `reduceVertices`, `InstanceStreams`, `SkinGeometry`, `MAX_RENDERABLE_SKINNING_JOINTS` |
+| Spatial helpers | `Bounds3`, `octreeFromScene`, `convexHullFromScene` (build `@aura3d/math` structures from scene geometry) |
+| Environment | `scene.setEnvironment`, `scene.setBackground`, `environmentLookupMatrix`, `validateEnvironmentRotation` |
+| Serialization | `serializeScene`, `deserializeScene`, `deserializeSceneAsync`, `SerializedScene`, `SceneSerializationAdapter` (versioned; adapter-based extensions), scene metadata types |
+| three.js-shaped classes | `MigrationObject3D`, `MigrationGroup`, `MigrationPerspectiveCamera`, `MigrationOrthographicCamera`, `MigrationArrayCamera`, `MigrationStereoCamera`, `MigrationLayers` (degree-based camera constructors and `position.set(...)`-style vectors for ported code) |
+| Errors | `ReparentNotificationError`, `RemovalNotificationError`, `DisposalNotificationError` |
+
+## Example
 
 ```ts
-import { Scene } from "@aura3d/scene";
+import { Scene } from "@aura3d/engine/scene";
 
 const scene = new Scene();
+const arm = scene.createGroup({ name: "arm" });
+const hand = scene.createMesh({ name: "hand" });
+scene.root.addChild(arm);
+arm.addChild(hand);
+arm.transform.setPosition(1, 0, 0);
+hand.transform.setPosition(0, 2, 0);
+console.log(hand.getWorldPosition()); // [1, 2, 0]
+
+const camera = scene.createPerspectiveCamera({ fovYRadians: Math.PI / 3, aspect: 16 / 9, near: 0.1, far: 100 });
+scene.root.addChild(camera);
+camera.lookAt([0, 0, 0]);
+
 scene.setEnvironment({ rotation: Math.PI / 2, intensity: 0.8 });
 scene.setBackground({ rotation: [0.1, 0, 0], blur: 0.25 });
-scene.setBackground({ blur: 0 }); // retain the tilt
-scene.setBackground(null); // clear only the sky settings
+console.log(scene.findByName("hand").length);
 ```
 
-Blur ranges from 0 to 1 across the specular cube mip chain. To sample a
-rotated probe in a custom pass, `environmentLookupMatrix(rotation)` returns
-the inverse rotation in column-major order.
+`setEnvironment` rotates image-based lighting and `setBackground` rotates and blurs the visible sky independently. A number is yaw in radians; a finite `[pitch, yaw, roll]` tuple tilts the probe. Blur runs from 0 to 1 across the specular mip chain. `environmentLookupMatrix(rotation)` returns the inverse rotation (column-major) for sampling a rotated probe in a custom pass.
 
 ## Transform and reparenting behavior
 
-A finite singular transform, such as a node with zero scale, can still update
-its world matrix and be reparented under an invertible parent. A singular
-world matrix has no inverse: reading `transform.inverseWorldMatrix` throws
-until the world matrix becomes invertible again. Cameras require an inverse
-for their view matrix. The inverse remains writable for compatibility; a
-caller supplying one for an invertible world is responsible for its accuracy.
-It is now an accessor on the prototype rather than an enumerable own field.
+- World matrices are not live. `updateWorldTransform()`, `Scene.update()` and the renderer recompute them; `getWorldPosition()` is current without an update.
+- A node with a singular transform (zero scale) still updates and can be reparented. Reading `transform.inverseWorldMatrix` throws while the world matrix has no inverse; cameras need it for their view matrix.
+- `addChild(child, { preserveWorldTransform: true })` validates and stages the new transform before changing the hierarchy; a preflight error leaves everything unchanged. Plain `addChild(child)` keeps the local transform.
+- Dirty listeners run after a hierarchy change commits. If they throw, the change stays committed and a `ReparentNotificationError` (or `RemovalNotificationError`, `DisposalNotificationError`) with `committed: true` carries the listener errors. Structural changes to the affected scenes are rejected while notifications are delivered.
+- `batchReparent` applies entries in order and is fail-fast without rollback.
+- `dispose({ recursive: false })` detaches surviving children. Disposing a node does not unregister it from its `Scene`; use `scene.removeNode(node)` for registry cleanup.
 
-`addChild(child, { preserveWorldTransform: true })` validates the destination
-and stages the new transform before changing the hierarchy. A preflight error
-leaves the engine-managed transform and hierarchy unchanged. Ordinary
-`addChild(child)` keeps the authored local transform. Both forms commit their
-hierarchy change before dirty listeners observe the invalidated subtree.
-If listeners throw, the operation remains committed and raises a
-`ReparentNotificationError` whose `committed` property is `true` and whose
-`errors` contain the listener failures. Structural changes to either affected
-scene are rejected while these notifications are being delivered; unrelated
-scenes remain usable. Listener side effects and direct writes to public fields
-or arrays are outside this transaction. Listener timing and notification order
-therefore differ from the earlier inline behavior.
+## Related
 
-`removeChild` invalidates the detached child and its descendants, so their
-world matrices are recomputed on the next world update. Listener failures after
-the unlink raise a `RemovalNotificationError` with `committed: true`;
-`Scene.removeNode` finishes unregistering the removed subtree before
-propagating that error. `batchReparent` processes its entries in order and is
-fail-fast; it does not roll back earlier entries when a later entry fails.
+- [`@aura3d/math`](../math/README.md) (math types), [`@aura3d/ecs`](../ecs/README.md) (entity/component alternative), [`@aura3d/controls`](../controls/README.md) (camera controls over these cameras).
+- [Scene graph versus ECS](../../docs/concepts/scene-vs-ecs.md).
 
-Disposing a node with `{ recursive: false }` detaches and invalidates its
-surviving child subtrees. The children recompute their world matrices on the
-next update. If their dirty listeners fail after disposal commits, the method
-raises a `DisposalNotificationError` with `committed: true` and the listener
-errors. Repeating disposal after notification completes is a no-op. Directly
-disposing a node does not by itself unregister it from an owning `Scene`;
-use scene removal when registry cleanup is needed.
-
-## Verification
-
-Hierarchy mutation, cycle rejection, traversal removal, dirty propagation, serialization roundtrips, node registry, renderables, cameras, lights, bounds, frustum validation, browser scene pixels, and scene/ECS integration are covered by `tests/unit/scene/hierarchy-serialization.test.ts`, `tests/unit/scene/camera-frustum.test.ts`, `tests/browser/scene-browser.spec.ts`, and `tests/integration/scene-ecs-contracts.test.ts`. Export and import consistency is covered by `pnpm verify:exports` and `pnpm verify:imports`.
+Tests: `tests/unit/scene/`, `tests/integration/scene-ecs-contracts.test.ts`, `tests/browser/scene-browser.spec.ts`.

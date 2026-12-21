@@ -1,6 +1,6 @@
 # spatial-bench: E6-01 baseline (Aura3D vs three.js)
 
-Measurement-only harness for high-frequency spatial-data workloads: streamed point clouds, re-posed instances, trajectory lines, orbit camera, a picking probe and 50 DOM labels. It is the U-01 baseline that gates the 5.1 runtime work (`docs/project/e6-00-spatial-runtime-assessment.md` section 5). It changes no engine or rendering source and asserts no thresholds.
+Measurement-only harness for high-frequency spatial-data workloads: streamed point clouds, re-posed instances, trajectory lines, orbit camera, a picking probe and 50 DOM labels. It is the U-01 baseline that gates the 5.1 runtime work (`docs/archive/project/e6-00-spatial-runtime-assessment.md` section 5). It changes no engine or rendering source and asserts no thresholds.
 
 ## Layout
 

@@ -1,5 +1,6 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAnimationController, createFixedStepLoop, world, type AuraVec3 } from "@aura3d/engine";
+import { AudioContextManager } from "@aura3d/engine/audio";
 import { createGame } from "@aura3d/engine/game";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
@@ -28,15 +29,21 @@ Object.assign(window, { __auraShowcase: state, __a3dWowRuntime: state });
 
 function createHarborSpatialAudio(acoustics: ReturnType<typeof createHarborAcoustics>) {
   let ctx: AudioContext | null = null;
+  // Output tap on the page-wide shared context; dispose detaches it instead of closing the shared context.
+  let out: GainNode | null = null;
+  const loops: AudioScheduledSourceNode[] = [];
   let bus: GainNode | null = null;
   let rainGain: GainNode | null = null;
 
   function unlock(listenerPos: AuraVec3) {
     if (ctx || typeof window === "undefined") return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtx();
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
+      out = ctx.createGain();
+      out.connect(ctx.destination);
       const ir = acoustics.traceImpulseResponse([0, 2.2, -15], listenerPos, { rayCount: 24, maxBounces: 3, seed: 811 });
       const rt60 = acoustics.computeEyringRt60({
         volumeM3: 17 * 8 * 44,
@@ -71,8 +78,8 @@ function createHarborSpatialAudio(acoustics: ReturnType<typeof createHarborAcous
       bus.connect(dry);
       bus.connect(convolver);
       convolver.connect(wet);
-      dry.connect(ctx.destination);
-      wet.connect(ctx.destination);
+      dry.connect(out);
+      wet.connect(out);
 
       // Subtle night coastal rain bed on wet steel deck
       const nLen = ctx.sampleRate * 2;
@@ -96,6 +103,7 @@ function createHarborSpatialAudio(acoustics: ReturnType<typeof createHarborAcous
       hp.connect(rainGain);
       rainGain.connect(bus);
       src.start();
+      loops.push(src);
     } catch {
       ctx = null;
     }
@@ -150,7 +158,11 @@ function createHarborSpatialAudio(acoustics: ReturnType<typeof createHarborAcous
   }
 
   function dispose() {
-    void ctx?.close().catch(() => {});
+    for (const loop of loops.splice(0)) {
+      try { loop.stop(); } catch { /* already stopped */ }
+    }
+    out?.disconnect();
+    out = null;
     ctx = null;
     bus = null;
     rainGain = null;

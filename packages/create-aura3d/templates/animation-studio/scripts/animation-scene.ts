@@ -22,7 +22,7 @@
  *   animation-scene dialogue --line <id> --speaker <id> --text "..." --start s [--end s] | --remove --line <id>
  *   animation-scene shot add|remove|retime --id <id> ...  |  retime  |  scale --character <id> --to s
  *
- * Unified 6.4.1 Editorial & YouTube Broadcast Factory:
+ * Unified Editorial & YouTube Broadcast Factory:
  *   animation-scene audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."] [--dry-run]
  *   animation-scene repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]
  *   animation-scene editorial set --composition <id> [--fps 24|30|60] [--ratios 16:9,9:16] [--brand "..."] [--accent "#..."] [--captions on|off] [--word-highlight on|off] [--shorts-safe on|off]
@@ -90,6 +90,7 @@ import { generateSceneFromPrompt } from "../src/director/prompt-scene.js";
 import { SET_TEMPLATES, getSetTemplate, pickSetForPrompt } from "../src/set-templates.js";
 import { resolveAsset, resolveLocalGlb, type ResolvedAsset } from "./resolve-asset.js";
 import { readJsonArg } from "./lib/doc-store.js";
+import { checkAudioSyncArgs } from "./lib/audio-sync-args.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = resolve(__dirname, "..");
@@ -516,7 +517,7 @@ function hasPlateManifestForRatio(ratio: "16:9" | "9:16", doc: EpisodeDocument |
 
 function printUsage(): void {
   const setIds = SET_TEMPLATES.map((t) => t.id).join("|");
-  console.log("Aura3D 6.4.1 Animation & YouTube Broadcast Factory — Scene-Tool CLI\n");
+  console.log("Aura3D Animation & YouTube Broadcast Factory — Scene-Tool CLI\n");
   console.log("Core scene authoring:");
   console.log('  new [--prompt "..."] [--full] [--characters a,b] [--from doc.json]');
   console.log("  show  |  validate  |  undo");
@@ -530,7 +531,7 @@ function printUsage(): void {
   console.log("  dress --prop <id> --at x,z [--scale s] [--feet f]  |  clear-props [--prop <id>]");
   console.log('  dialogue --line <id> --speaker <id> --text "..." --start s [--end s]  |  dialogue --remove --line <id>  |  retime');
   console.log("  shot add|remove|retime --id <id> [--preset p] [--duration s] [--subject x,y,z]");
-  console.log("\nUnified 6.4.1 Editorial & Broadcast Pipeline ($0 generative-video core):");
+  console.log("\nUnified Editorial & Broadcast Pipeline ($0 generative-video core):");
   console.log('  audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."]');
   console.log("             [--repace|--no-repace] [--allow-prototype-audio] [--dry-run]");
   console.log("  repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]");
@@ -780,6 +781,14 @@ switch (cmd) {
       process.exit(1);
     }
     const args: string[] = ["--document", DOC_PATH];
+    // Never drop an unrecognised flag silently: audio-prism.ts without --dry-run is a PAID run,
+    // so `audio-sync --help`, `--dryrun` or a typo must not turn into a live synthesis.
+    const audioSyncCheck = checkAudioSyncArgs(argv.slice(1));
+    if (audioSyncCheck.help) args.push("--help");
+    else if (audioSyncCheck.error) {
+      console.error(`audio-sync: ${audioSyncCheck.error}\n  fix: run \`animation-scene audio-sync --help\`; add --dry-run to estimate cost`);
+      process.exit(2);
+    }
     const passVal = (flag: string, target = flag): void => {
       const v = opt(flag);
       if (v !== undefined) args.push(`--${target}`, v);
@@ -1279,7 +1288,7 @@ switch (cmd) {
   case "qc": {
     const args: string[] = [];
     if (existsSync(DOC_PATH)) args.push("--document", DOC_PATH);
-    for (const flag of ["dir", "video", "plate-manifest", "beat-sheet", "captions", "readcheck"]) {
+    for (const flag of ["dir", "video", "plate-manifest", "beat-sheet", "captions", "readcheck", "composition"]) {
       const v = opt(flag);
       if (v !== undefined) args.push(`--${flag}`, v);
     }

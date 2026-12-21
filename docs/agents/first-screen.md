@@ -57,7 +57,7 @@ const app = createAuraApp("#app", {
 });
 app.onFrame((f) => app.nodes.require("blob").setUniform?.("clk", f.time));
 ```
-Gotchas: GLSL 3.00 (`in`/`out`, declare your own `out vec4 outColor`). Prelude, never declare: `position normal uv modelViewProjectionMatrix modelMatrix cameraPosition`. On 5.0.x `uTime` does not advance by itself: declare a uniform and push it with `setUniform` every frame on a `.runtime({ id, mutable: true })` node, or the shader is frozen. A compile error logs `CUSTOM_SHADER_COMPILE_FAILED` and skips the draw.
+Gotchas: GLSL 3.00 (`in`/`out`, declare your own `out vec4 outColor`). Prelude, never declare: `position normal uv modelViewProjectionMatrix modelMatrix cameraPosition uTime`. The prelude `uTime` is the render clock in seconds; for a clock you control (as here), declare your own uniform and push it with `setUniform` every frame on a `.runtime({ id, mutable: true })` node. A compile error logs `CUSTOM_SHADER_COMPILE_FAILED` and skips the draw.
 
 ### Procedural geometry: revolve a profile
 ```ts render=static

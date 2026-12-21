@@ -1,80 +1,35 @@
-# Product And Authoring Workflows
+# Product and authoring workflows
 
-A3D includes workflow packages for product viewers, configurators, asset inspection, material studios, animation labs, comparison scenes, and authoring/runtime bridges. These features were created from the product-workflow and advanced-gallery execution records and now live in `@aura3d/workflows`, `@aura3d/product-studio`, `@aura3d/editor-runtime`, and the consolidated root route registry.
+Aura3D ships workflow packages for product viewers, configurators, asset inspection, material studios, animation labs, comparison scenes, and authoring/runtime bridges. Each package README has the full API and a working example; this page maps them.
 
-## Package Surfaces
+## Package surfaces
 
-| Package | Role |
-|---|---|
-| `@aura3d/workflows` | Reusable workflow plans for product configurators, asset viewers, material studios, scene showcases, interactive scenes, animation labs, comparison workflows, diagnostics, and production workflow definitions. |
-| `@aura3d/product-studio` | Product asset loading, camera framing, diagnostics, export, floors, lighting, material modes, render-scene updates, showcase layout, and product-studio state. |
-| `@aura3d/editor-runtime` | Selection, gizmos, inspector models, hierarchy models, timeline, shader graph, project serialization, prefab registry, plugin host, play-mode bridge, diagnostics overlay, and static export. |
-| `@aura3d/debug` | Runtime diagnostics and report export used by workflow evidence. |
+| Package | Import | Role |
+|---|---|---|
+| [`@aura3d/workflows`](../../packages/workflows/README.md) | `@aura3d/engine/workflows` (same exports) | Ready-made scene builders for product configurators, asset viewers, material studios, scene showcases, interactive scenes, animation labs and comparisons, plus the production-workflow planning helpers. Each factory returns an `A3DWorkflowResult` (render source, camera, items, `diagnostics`, `dispose()`). |
+| [`@aura3d/product-studio`](../../packages/product-studio/README.md) | `@aura3d/product-studio` | Product asset loading, camera framing, diagnostics, render and manifest export, lighting presets, material modes, showcase layout and studio state. |
+| [`@aura3d/editor-runtime`](../../packages/editor-runtime/README.md) | `@aura3d/engine/editor-runtime` | Selection, gizmos, inspector and hierarchy models, timeline, shader graph, project serialization, prefab registry, plugin host, play-mode bridge, diagnostics overlay and static export. |
+| `@aura3d/debug` | `@aura3d/debug` | Runtime diagnostics and report export used by workflow evidence. |
 
-## Source Owners
+## Workflow factories (`@aura3d/workflows`)
 
-- Workflow definitions: `packages/workflows/src/*`
-- Production workflow helpers: `packages/workflows/src/production-runtime/*`
-- Product studio package: `packages/product-studio/src/*`
-- Product studio package: `packages/product-studio/src/*`
+`createProductConfiguratorWorkflow`, `createAssetViewerWorkflow`, `createMaterialStudioWorkflow`, `createSceneShowcaseWorkflow`, `createInteractiveSceneWorkflow`, `createAnimationLabWorkflow`, `createComparisonWorkflow`, `createWorkflowDiagnostics`, and the production planners `listProductionWorkflowDefinitions`, `createProductionWorkflowPlan` and `runProductionExample` (source: `packages/workflows/src/`, `packages/workflows/src/production-runtime/`).
 
-## Current Workflows
+## Product-studio helpers (`@aura3d/product-studio`)
 
-The public workflow layer includes:
+`loadProductAsset`, `createProductCameraFrame`, `createProductDiagnostics`, `exportProductRender`, `exportProductSceneManifest`, `createProductLightingPreset`, `applyProductMaterialMode`, `createProductRenderScene`, `createProductShowcaseLayout` and `createProductStudio` (source: `packages/product-studio/src/`).
 
-- `createProductConfiguratorWorkflow`
-- `createAssetViewerWorkflow`
-- `createMaterialStudioWorkflow`
-- `createSceneShowcaseWorkflow`
-- `createInteractiveSceneWorkflow`
-- `createAnimationLabWorkflow`
-- `createComparisonWorkflow`
-- `createWorkflowDiagnostics`
-- `listProductionWorkflowDefinitions`
-- `createProductionWorkflowPlan`
-- `runProductionExample`
+For a scaffolded product route use the `product-viewer`, `premium-product-viewer` or `starter-product` template (`npx create-aura3d@latest my-viewer --template product-viewer`).
 
-Product-studio helpers include:
+## Tests
 
-- `loadProductAsset`
-- `createProductCameraFrame`
-- `createProductDiagnostics`
-- `exportProductRender`
-- `exportProductSceneManifest`
-- `createProductLightingPreset`
-- `applyProductMaterialMode`
-- `createProductRenderScene`
-- `createProductShowcaseLayout`
-- `createProductStudio`
-
-## Evidence Commands
-
-Use focused workflow gates when changing the package or app surfaces:
-
-```sh
-pnpm product-studio:product
-pnpm foundation:workflows
-pnpm production-runtime:workflows
-pnpm production-runtime:apps
-pnpm advanced-gallery:pipeline
-```
-
-Focused unit coverage includes:
-
-- `tests/unit/workflows/*`
+- `tests/unit/workflows/*` (one file per workflow factory plus `production-runtime-workflows.test.ts`)
 - `tests/unit/product-studio/*`
-- `tests/browser/product-studio-app.spec.ts`
-- `tests/browser/product-demos.spec.ts`
-- `tests/browser/advanced-examples-gallery.spec.ts`
+- `tests/browser/product-demos.spec.ts` (run remotely with `tools/remote-acr/run.sh`)
 
-## Documentation Rules
+## Claim rules
 
-- Product workflow claims must name the package, app route, template, or report that proves them.
-- Product configurator claims must distinguish imported product-asset behavior from route-side staging or material overrides.
-
-## Current Limits
-
-- Workflow helpers are a browser-first authoring workflow for teams that want typed scenes and deployable output.
-- Product-studio exports are source/release artifacts, not proof of every commerce or AR integration.
-- Advanced-gallery product evidence proves the accepted concept-car route, not every possible product category.
-- Template scaffolds require local build/run verification before being used as release evidence.
+- Product workflow claims name the package, app route, template, or report that proves them ([claims-and-boundaries.md](../agents/claims-and-boundaries.md)).
+- Configurator claims distinguish imported product-asset behavior from route-side staging or material overrides.
+- Product-studio exports are source and release artifacts, not proof of a commerce or AR integration.
+- A template scaffold needs a local build and run before it counts as release evidence.

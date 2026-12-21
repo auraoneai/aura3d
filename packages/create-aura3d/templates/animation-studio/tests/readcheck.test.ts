@@ -16,7 +16,7 @@ import {
   type ReadcheckDocumentLike
 } from "../src/readcheck/core";
 import { labelBoxesAt, loadLabelBoxes, parseReadcheckArgs, runReadcheck } from "../scripts/readcheck";
-import { evaluateTextSafetyGate, isMusicProvenanceRightsClean } from "../scripts/qc-broadcast";
+import { evaluateTextSafetyGate, isMusicProvenanceRightsClean, resolveGradedComposition } from "../scripts/qc-broadcast";
 import { textFingerprint } from "../src/readcheck/core";
 import { parseProbeLogLine } from "../editorial/scripts/readcheck-probe";
 
@@ -99,9 +99,37 @@ describe("evaluateReadcheckSnapshot — collisions & shorts rail", () => {
     const a = box({ text: "CONFIRMED", x0: 200, y0: 200, x1: 800, y1: 280 });
     const stamp = box({ text: "APPROVED", role: "stamp", x0: 300, y0: 210, x1: 700, y1: 270 });
     expect(evaluateReadcheckSnapshot([a, stamp], "16:9", { t: 0 })).toEqual([]);
-    const parent = box({ text: "Big title words", x0: 200, y0: 200, x1: 900, y1: 300 });
-    const child = box({ text: "title", x0: 400, y0: 210, x1: 560, y1: 290 });
+    const parent = box({ text: "Big title words", rcId: "rc0", rcPath: [], x0: 200, y0: 200, x1: 900, y1: 300 });
+    const child = box({ text: "title", rcId: "rc1", rcPath: ["rc0"], x0: 400, y0: 210, x1: 560, y1: 290 });
     expect(evaluateReadcheckSnapshot([parent, child], "16:9", { t: 0 })).toEqual([]);
+  });
+
+  it("does not hide a real collision just because a short label repeats words of the box it overlaps", () => {
+    // A metric "40%" from another overlay lands on top of a caption that says "…grew 40% …".
+    // Text substring matching used to treat this as a DOM duplicate and skip it.
+    const caption = box({ text: "Rents grew 40% in a decade", role: "caption", source: "caption", rcId: "rc3", rcPath: [], x0: 300, y0: 800, x1: 1500, y1: 880 });
+    const metric = box({ text: "40%", role: "value", rcId: "rc7", rcPath: ["rc6"], x0: 600, y0: 805, x1: 760, y1: 875 });
+    expect(evaluateReadcheckSnapshot([caption, metric], "16:9", { t: 0 }).map((i) => i.code)).toEqual(["RC_COLLISION"]);
+    // Same overlap without probe identity (preflight / 3D labels) is also a collision.
+    const { rcId: _a, rcPath: _b, ...plainMetric } = metric;
+    const { rcId: _c, rcPath: _d, ...plainCaption } = caption;
+    expect(evaluateReadcheckSnapshot([plainCaption, plainMetric], "16:9", { t: 0 }).map((i) => i.code)).toEqual(["RC_COLLISION"]);
+  });
+
+  it("applies the 28 px minimum per rendered line when the probe reports lines", () => {
+    // 21 px subtext at line-height 1.3 = 27.3 px per line; wrapped to two lines the box is 54.6 px.
+    const twoLines = box({ text: "A long subtext that wraps onto two lines", x0: 300, y0: 400, x1: 900, y1: 454.6, lines: [{ y0: 400, y1: 427.3 }, { y0: 427.3, y1: 454.6 }] });
+    const issues = evaluateReadcheckSnapshot([twoLines], "16:9", { t: 0 });
+    expect(issues.map((i) => i.code)).toEqual(["RC_TOO_SMALL"]);
+    expect(issues[0]!.message).toMatch(/27\.3px text line/);
+    const bigLines = box({ x0: 300, y0: 400, x1: 900, y1: 480, lines: [{ y0: 400, y1: 440 }, { y0: 440, y1: 480 }] });
+    expect(evaluateReadcheckSnapshot([bigLines], "16:9", { t: 0 })).toEqual([]);
+    // Without per-line data the whole box height is used (preflight behaviour).
+    const { lines: _l, ...noLines } = twoLines;
+    expect(evaluateReadcheckSnapshot([noLines], "16:9", { t: 0 })).toEqual([]);
+    // Rescaling keeps per-line rects in step with the box.
+    const scaled = rescaleLabelBoxes([twoLines], { width: 1920, height: 1080 }, { width: 960, height: 540 })[0]!;
+    expect(scaled.lines![0]!.y1).toBeCloseTo(213.65, 2);
   });
 
   it("flags the 9:16 Shorts right rail only when shortsSafeArea", () => {
@@ -330,6 +358,48 @@ describe("QC gate 9 textSafety & procedural rights", () => {
     expect(evaluateTextSafetyGate(exactPass, "/x", { expectedFingerprint: fp }).passed).toBe(false);
     // Key order does not change the fingerprint.
     expect(textFingerprint({ editorial: { overlays: [{ headline: "Hello", id: "a" }] }, duration: 10, id: "ep-1" })).toBe(fp);
+  });
+
+  it("does not trust a report when QC has no document to compare it with", () => {
+    const stamped = { ...exactPass, episodeId: "ep-1", textFingerprint: "abc" };
+    const g = evaluateTextSafetyGate(stamped, "/x", { expectedEpisodeId: null, expectedFingerprint: null });
+    expect(g.passed).toBe(false);
+    expect(g.reason).toMatch(/no EpisodeDocument/);
+    // A report with no episodeId cannot match an expected episode.
+    const unstamped = { ...exactPass, textFingerprint: "abc" };
+    expect(evaluateTextSafetyGate(unstamped, "/x", { expectedEpisodeId: "ep-1", expectedFingerprint: "abc" }).passed).toBe(false);
+  });
+
+  it("marks the report stale when the episode title (intro slate text) changes", () => {
+    const doc = { id: "ep-1", duration: 10, youtube: { title: "Short title" } };
+    expect(textFingerprint({ ...doc, youtube: { title: "A much longer title that may overflow" } })).not.toBe(textFingerprint(doc));
+    expect(textFingerprint({ id: "ep-1", duration: 10, prompt: "a" })).not.toBe(textFingerprint({ id: "ep-1", duration: 10, prompt: "b" }));
+  });
+
+  it("rejects a report probed on a different composition than the graded video", () => {
+    const report = { ...exactPass, aspects: { "16:9": { passed: true, issues: [], composition: "EpisodeCut" } } };
+    expect(evaluateTextSafetyGate(report, "/x", { requiredAspect: "16:9", expectedComposition: "EpisodeCut" }).passed).toBe(true);
+    const other = evaluateTextSafetyGate(report, "/x", { requiredAspect: "16:9", expectedComposition: "DocMaster16x9" });
+    expect(other.passed).toBe(false);
+    expect(other.reason).toMatch(/probed EpisodeCut, but the video is DocMaster16x9/);
+    const unknown = evaluateTextSafetyGate(report, "/x", { requiredAspect: "16:9", expectedComposition: null });
+    expect(unknown.passed).toBe(false);
+    expect(unknown.reason).toMatch(/pass --composition/);
+    // A report that never recorded its composition cannot match.
+    expect(evaluateTextSafetyGate(exactPass, "/x", { requiredAspect: "16:9", expectedComposition: "EpisodeCut" }).passed).toBe(false);
+  });
+
+  it("infers the graded composition from the editorial file name or the mix report", () => {
+    const dir = makeTempDir();
+    expect(resolveGradedComposition(join(dir, "DocMaster16x9-16x9.mp4"))).toBe("DocMaster16x9");
+    expect(resolveGradedComposition(join(dir, "ShortsVertical-9x16.mp4"))).toBe("ShortsVertical");
+    const master = join(dir, "episode-master.mp4");
+    expect(resolveGradedComposition(master)).toBeNull();
+    writeFileSync(join(dir, "mix-report.json"), JSON.stringify({ outVideoPath: master, sourceVideoPath: "/eds/EpisodeCut-16x9.mp4" }));
+    expect(resolveGradedComposition(master)).toBe("EpisodeCut");
+    expect(resolveGradedComposition(master, "Data15")).toBe("Data15");
+    writeFileSync(join(dir, "mix-report.json"), JSON.stringify({ outVideoPath: join(dir, "other.mp4"), sourceVideoPath: "/eds/EpisodeCut-16x9.mp4" }));
+    expect(resolveGradedComposition(master)).toBeNull();
   });
 
   it("fails a missing report unless allowMissingReadcheck", () => {

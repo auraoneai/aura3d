@@ -188,7 +188,7 @@ for (const script of ["gen-game-inventory.mjs --check", "gen-showcase-index.mjs 
   if (result.status !== 0) failures.push(`${file}: ${(result.stderr || result.stdout).trim()}`);
 }
 
-// Stale-content guard (docs/design/marketing-site-update.md section 11.4): no old release numbers, version-numbered build names,
+// Stale-content guard (docs/archive/design/marketing-site-update.md section 11.4): no old release numbers, version-numbered build names,
 // deprecated or removed APIs in code samples, or claims the product does not back. The same rules scan the live site
 // (tools/site/scan-live-site.mjs).
 {

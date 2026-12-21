@@ -794,7 +794,7 @@ describe("source-backed native example catalog fixture", () => {
     expect(readFileSync(resolve(root, "packages/rendering/src/contracts/flags.state.ts"), "utf8")).toContain('A3D_QR_CAMERA: "default-on"');
     expect(readFileSync(resolve(root, "packages/engine/src/agent-api/GameRuntimeCore.ts"), "utf8")).toContain("model.setVelocity(next.speed ?? 0)");
     expect(readFileSync(resolve(root, "packages/engine/src/agent-api/SceneGroundingUtils.ts"), "utf8")).toContain("AURA_NORMALIZED_MODEL_MAX_DIMENSION = 1.55");
-    expect(readFileSync(resolve(root, "packages/engine/src/agent-api/sceneMath.ts"), "utf8")).toContain('return node?.scaleMode !== "world"');
+    expect(readFileSync(resolve(root, "packages/engine/src/agent-api/sceneMathCore.ts"), "utf8")).toContain('return node?.scaleMode !== "world"');
 
     // The closed route's first segment contains 4% of its total length.
     const route = points.map(([x, z]) => [x * 3.5, z * 3.5] as const);

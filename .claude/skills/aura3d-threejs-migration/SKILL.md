@@ -59,8 +59,8 @@ toneMapping constants.
    | Bloom or emissive post pass | `postprocess-scene` |
    | Many repeated meshes | `large-scene` |
 
-   The former `three-compat-*` names scaffold the same templates through a
-   deprecation alias (removed next minor). All eight templates import only
+   The retired `three-compat-*` names still resolve to these templates with a
+   deprecation warning; use the current names. All eight templates import only
    `@aura3d/engine`. Keep it that way.
 2. Map each construct to the engine API. `createAuraApp` owns the renderer,
    scene graph, camera, and frame loop, so delete them rather than port them.
@@ -79,7 +79,7 @@ toneMapping constants.
 
 3. Preview with `aura3d migrate three "src/**/*.ts"` in the installed CLI.
    Save the per-construct report and check that the glob matched your files.
-   The 6.1 candidate converts whole modules. An unsupported operation can
+   The codemod converts whole modules. An unsupported operation can
    leave the entire file unchanged, including otherwise convertible imports.
    Resolve the reported lines or isolate the supported constructs first.
    On a clean working copy run `aura3d migrate three "src/**/*.ts" --write`.

@@ -1,4 +1,4 @@
-# MeshBVH responsibilities (WS-4.5)
+# MeshBVH responsibilities
 
 **Decision: `MeshBVH` stays, and stays in `packages/physics`.** It is not physics
 duplication, and the solver decision does not touch it.
@@ -48,6 +48,6 @@ subpath that exists specifically to avoid loading the solver.
 
 The PRD allows for it. **No, for now** — moving it would break the
 `@aura3d/physics/solverless` subpath that `GameSceneGeometryBindings` imports, for a
-purely cosmetic gain, during a phase whose job is to reduce risk. Revisit if a
-`@aura3d/geometry` package is created for other reasons; the module is already free of
+purely cosmetic gain, during a phase whose job is to reduce risk. Revisit if a separate
+geometry package is created for other reasons; the module is already free of
 physics imports, so the move is a rename rather than an untangle.

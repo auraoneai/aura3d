@@ -1,38 +1,28 @@
-# Aura3D Animation Channel Template
+# Aura3D animation channel
 
-> **Status: example / experimental.** The flagship animation pipeline is the
-> [`animation-studio`](../animation-studio) template. This `animation-channel`
-> template is a contract/example demonstrating the AuraVoice-to-Aura3D handoff.
-> Its release-facing route is `src/sample-episode-visual.ts`. The rejected
-> `notTrue3D` puppet/parallax experiments are quarantined under
-> [`src/experimental/`](./src/experimental) as negative-regression fixtures
-> only and are not wired into any release-facing route or script.
+A working example of the AuraVoice-to-Aura3D prompt-animation contract: one browser route that plans a short episode from a prompt, plays it shot by shot in a single `createAuraApp`, and builds the caption, viseme, audio-stem and evidence artifacts an episode needs. It also shows a deterministic review frame.
 
-This template demonstrates the AuraVoice-to-Aura3D prompt-animation contract.
+This template does not render video files. For rendering, compositing, audio mastering, QC and YouTube upload, scaffold the `animation-studio` template. How the animation templates relate is explained in the [Aura3D animation guide](https://github.com/auraoneai/aura3d/blob/main/docs/animation/README.md).
 
-It uses:
+```bash
+npx create-aura3d@latest my-channel --template animation-channel
+cd my-channel && npm install && npm run dev
+```
 
-- `compilePromptEpisodePlan(...)` for prompt-to-episode planning.
-- Optional typed GLB characters from `./src/aura-assets` with primitive runtime fallbacks until assets are added.
-- `createShotPlaybackPlan(...)` plus `installShotPlayback(...)` so `app.onFrame` updates nodes without recreating the app.
-- `createAuraVoiceBridgePackage(...)`, `validateAuraVoiceBridgePackage(...)`, `collectPromptAnimationEvidence(...)`, and `evaluatePromptAnimationPublishReadiness(...)` for source-level AuraVoice/Aura3D handoff declarations.
-- Caption HUD and caption timing proof metadata.
-- Render queue metadata and three deterministic screenshot fixture records.
-- Child-safe, reduced-motion, and high-contrast accessibility proof defaults.
-- Primitive-mouth and typed-GLB viseme examples.
-- Phoneme/viseme/dub source proof metadata for stable shot, storyboard, caption, line, and word timing ids.
-- A deterministic sample episode visual layer at `/?sampleTime=24` so reviewers
-  can see a clean animation frame sourced from the same shot/caption contract.
-- An Aura3D-rendered animation scene graph for visual review: moon garden,
-  stylized robot characters, props, lights, camera, captions, and typed GLB
-  character asset evidence through `src/aura-assets.ts`.
-- A release-facing route that deliberately ignores the rejected
-  `concept-2-5d`, `puppet-2d`, and `image-puppet` query views. Those earlier
-  experiments remain only as negative evidence: still-image parallax, flat
-  cutout motion, and `notTrue3D` proof are not accepted as Aura3D 1.1 animation
-  animation readiness.
+## What is in it
 
-Replace primitive characters with typed GLB assets by running:
+| File | What it does |
+| --- | --- |
+| `src/episode.ts` | `compilePromptEpisodePlan(...)` builds the "Moon Garden Cleanup" plan: story bible, storyboard, shot timeline, dialogue and caption tracks, performance cues and render queue. It also holds YouTube draft metadata and planned music, ambience and SFX cues. |
+| `src/render-plan.ts` | Builds the artifacts from the plan: render output metadata, an audio stem manifest, a viseme track (primitive mouth-card cues converted to GLB blendshape cues), caption timing proof, a Spanish dub map, the AuraVoice bridge package, three deterministic screenshot fixture records, prompt-animation evidence and publish readiness. |
+| `src/main.ts` | Mounts one `createAuraApp` with the two characters, primitive mouth cards, props, a look preset and a caption HUD. `createShotPlaybackPlan(...)` + `installShotPlayback(...)` drive the nodes from `app.onFrame`. |
+| `src/sample-episode-visual.ts` | A review frame sourced from the same shot and caption contract. Open `/?sampleTime=24` to freeze it. |
+| `src/aura-assets.ts`, `aura.assets.json` | Typed GLB robots `miko` and `luma`, already admitted. |
+| `src/experimental/` | Rejected 2.5D parallax and cutout-puppet experiments, kept only as negative fixtures. Nothing imports them. |
+
+Characters are typed GLBs from `./src/aura-assets`. If a character key is missing, `src/main.ts` falls back to a primitive body so the route still runs.
+
+## Replace the characters
 
 ```bash
 npx @aura3d/cli@latest assets add ./assets/miko.glb --name miko
@@ -40,9 +30,7 @@ npx @aura3d/cli@latest assets add ./assets/luma.glb --name luma
 npx @aura3d/cli@latest assets validate-animation
 ```
 
-Then import `assets.miko` and `assets.luma` from `src/aura-assets.ts` and pass them to `model(assets.miko)` and `model(assets.luma)`.
-
-The GLB path must keep typed assets:
+Keep the typed path:
 
 ```ts
 import { model } from "@aura3d/engine";
@@ -53,38 +41,18 @@ model(assets.miko);
 
 Do not replace this with a string asset id or a raw loader.
 
-Run the sample episode visual test:
+## Tests
 
-```bash
-npm test
-```
+`npm test` runs the typecheck. The browser specs run on a remote runner with `npm run test:browser`:
 
-The visual test captures a review frame at:
+- `route-health` and `storyboard-playback` check the route and shot playback.
+- `sample-episode-visual` captures the review frame to `tests/reports/prompt-animation/animation-sample-episode.png`.
+- The `concept-2-5d`, `puppet-2d` and `image-puppet` specs check that the old `?view=` query strings fall back to the supported route.
 
-```text
-tests/reports/prompt-animation/animation-sample-episode.png
-```
+`npm run test:negative-failed-puppets` runs only those negative specs.
 
-Run the failed-puppet negative gate:
+## What it proves
 
-```bash
-npm run test:negative-failed-puppets
-```
+The route is source evidence: the plan, bridge package, caption timing proof and readiness report are real objects built from public `@aura3d/engine` exports, and `window.__AURA3D_ANIMATION_TEMPLATE__` exposes them for inspection. It does not prove a rendered video, muxed audio or a publish-ready package. Before claiming any of those, archive the build output, `assets validate-animation`, browser evidence, screenshot hashes and render outputs.
 
-That gate proves the old `?view=concept-2-5d`, `?view=puppet-2d`, and
-`?view=image-puppet` query strings fall back to the supported sample episode
-route and do not expose release-facing puppet/parallax proof objects. The
-rejected experiment modules themselves live under `src/experimental/` (see
-`src/experimental/README.md`) and are never imported by the app.
-
-Do not use `tests/reports/prompt-animation/animation-image-puppet-animation.webm`
-or the old 2.5D/cutout routes as product evidence. Aura3D's accepted animation
-animation proof must come from typed assets or explicitly segmented rigs with
-independent body-region motion, caption timing, visible mouth movement, and
-render/package evidence.
-
-This scaffold intentionally does not claim publish readiness from source alone.
-Before closing build, route, asset, screenshot, render, or visual-quality gates,
-archive the matching `npm run build`, `assets validate-animation`, browser
-evidence, screenshot hashes, render outputs, and human or automated review
-artifacts.
+API reference: [prompt animation](https://github.com/auraoneai/aura3d/blob/main/docs/api/prompt-animation.md) and [AuraVoice bridge](https://github.com/auraoneai/aura3d/blob/main/docs/api/auravoice-bridge.md).

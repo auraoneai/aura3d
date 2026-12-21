@@ -16,7 +16,7 @@ lists the look and light values it used and has a retained real-GPU frame.
 ## Establish the contract
 
 - Every scene gets a look. The look is the environment, key/rim light, fog, background and grade as one preset.
-- 6.0 adds default AO, contact-hardening sun shadows, SSR (glossy scenes), bloom and a filmic grade under every look that does not author them; do not stack them by hand. For a flat or too-dark frame, check `app.diagnostics().visualDefaults` first; baked-AO GLBs may need `effects: { ambientOcclusion: false }`.
+- Every app gets default AO, contact-hardening sun shadows, SSR (glossy scenes), bloom and a filmic grade under every look that does not author them; do not stack them by hand. For a flat or too-dark frame, check `app.diagnostics().visualDefaults` first; baked-AO GLBs may need `effects: { ambientOcclusion: false }`.
 - Typed catalog assets for hero subjects (`model(assets.x)`), never a primitive hero.
 - `looks.appOptions(id)` spreads renderer options: `quality: "auto"` and the production profile. No renderer overrides.
 - Run `npx @aura3d/cli@latest --help` / `<cmd> --help` before invoking commands; read `src/aura-assets.ts` for typed asset names.
@@ -26,10 +26,10 @@ lists the look and light values it used and has a retained real-GPU frame.
 1. `scene().add(looks.preset("<id from the recipe row>"))` first, then typed assets, then gameplay/props.
 2. `createAuraApp(el, { scene, ...looks.appOptions("<id>") })`.
 3. Camera from the recipe row (rig + fov + subject frame %). For a still subject hit the frame % with `.camera(camera.auto({ subject: "<name>", fill: 0.6 }))`, never a hand-placed camera; gameplay uses the genre rig. The camera state is applied to the camera, not to evidence objects.
-4. Ground contact: full-strength key shadow (the look's key, or `lights.key({ target })` when lighting by hand) on a ground plane, plus a contact detail at the subject's feet. A shadow edge that reads too hard: widen its penumbra with the key's `shadow: { softness: 2 }` (shadow-map texels; default 1, `0` is hard). A shadow whose softness shifts as the camera reframes an arena: pin the map to the arena with `shadow: { fit: { center, extent } }` (5.7.0).
+4. Ground contact: full-strength key shadow (the look's key, or `lights.key({ target })` when lighting by hand) on a ground plane, plus a contact detail at the subject's feet. A shadow edge that reads too hard: widen its penumbra with the key's `shadow: { softness: 2 }` (shadow-map texels; default 1, `0` is hard). A shadow whose softness shifts as the camera reframes an arena: pin the map to the arena with `shadow: { fit: { center, extent } }`.
 5. HUD lives in DOM/CSS, never in the 3D scene. No debug overlay in shipped frames. HUD words that name a colour or shape describe the graded frame, not the authored hex ("amber gate" must look amber).
 6. Silhouette and contrast: the hero separates from the set by value. A dark hero on a dark set gets a rim or back light or a lighter accent; judge a back-view frame at gameplay distance.
-7. Painted game sky: `sky.gradient({ horizon, mid, zenith, haze, sun: { glow } })` (5.7.0 stylised profile: bands, sharpenable horizon, haze veil, sun glow and painted disc). Write a custom dome only for clouds, stars, aurora or planets.
+7. Painted game sky: `sky.gradient({ horizon, mid, zenith, haze, sun: { glow } })` (stylised profile: bands, sharpenable horizon, haze veil, sun glow and painted disc). For clouds, stars, aurora or planets use `sky.stylised`, `sky.hillaire`, `sky.aurora` or `sky.nebula` before writing a custom dome; non-photoreal looks: `looks.preset("moebius-ink" | "anime-cel" | ...)` and `looks.stylized(...)`.
 8. Glossy generated models (cars, products): the delivered PBR maps are not a look. Paint is dielectric (metalness about 0) with a clearcoat (`material.clearcoatPaint`; never lower specular to hide sheen); body, glass, chrome and tyres each get their own material; normal maps stay lossless PNG (never `assets slim --allow-glossy` a glossy or mirror surface; check with `assets inspect --pbr`); lower `normalScale` on reconstructed meshes; judge reflections on a real GPU under the look.
 9. Transparent canvas (a scene over the page or a poster cut-out): `output: { alphaMode: "premultiplied", inputAlphaMode: "premultiplied" }` with no backdrop and a `material.shadow` catcher; never key a matte out of a coloured render.
 
@@ -88,7 +88,7 @@ Hard checklist (all must hold before claiming done):
 
 ## Default-look facts
 
-No environment authored means the built-in neutral floor (4.1.2 published builds also log `ENV_FETCH_FAILED` for `/aura-environments/neutral.manifest.json`); in 4.2.x `effects.vignette()` made frames about 25% to 40% darker (it ran on display-referred bytes; 4.3.0 applies it in linear light, about 6% to 18%; bloom does not darken); exposure runs brighter than three.js for the same intensities. Judge the captured frame with the same post settings, and read the full list in `docs/agents/art-direction.md` section 3.
+No environment authored means the plain look (PBR Neutral output and a neutral environment), a fallback rather than an art direction; `effects.vignette()` darkens mean luma about 6% to 18% (bloom does not darken); exposure runs brighter than three.js for the same intensities. Judge the captured frame with the same post settings, and read the full list in `docs/agents/art-direction.md` section 3.
 
 ## References
 
@@ -97,4 +97,5 @@ No environment authored means the built-in neutral floor (4.1.2 published builds
 - `references/reference-frames.md` — named three.js r185 examples plus what you should see in each
 - `references/failure-gallery.md` — the failure patterns and the fix that removes each
 - `../aura3d-core/references/boundaries.md` — the boundary list (read once, do not restate)
+- [Rendering guide](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md) — every look id, material, light, sky and effect
 - [Framing and shots](references/framing-and-shots.md)

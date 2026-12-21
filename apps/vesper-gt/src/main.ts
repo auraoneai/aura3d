@@ -1,5 +1,6 @@
 import { labAppOptions, readLabFlags } from "../../showcase-port-shared/lab-flags";
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
+import { AudioContextManager } from "@aura3d/engine/audio";
 import marketing from "../../../marketing/package.json";
 import { assets } from "./aura-assets";
 import {
@@ -62,15 +63,20 @@ function shortestAngleDelta(from: number, to: number): number {
 
 function createShowroomAcousticsAudio(acoustics: ReturnType<typeof createVesperStudioAcoustics>) {
   let ctx: AudioContext | null = null;
+  // Output tap on the page-wide shared context; dispose detaches it instead of closing the shared context.
+  let out: GainNode | null = null;
   let convolver: ConvolverNode | null = null;
   let master: GainNode | null = null;
 
   function ensureUnlocked(listenerPos: AuraVec3) {
     if (ctx || typeof window === "undefined") return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtx();
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
+      out = ctx.createGain();
+      out.connect(ctx.destination);
       const ir = acoustics.traceImpulseResponse([0, 0.55, -1.8], listenerPos, { rayCount: 24, maxBounces: 3, seed: 641 });
       const rt60 = acoustics.computeEyringRt60({
         volumeM3: 16 * 5.2 * 16,
@@ -106,8 +112,8 @@ function createShowroomAcousticsAudio(acoustics: ReturnType<typeof createVesperS
       master.connect(dry);
       master.connect(convolver);
       convolver.connect(wet);
-      dry.connect(ctx.destination);
-      wet.connect(ctx.destination);
+      dry.connect(out);
+      wet.connect(out);
     } catch {
       ctx = null;
     }
@@ -158,7 +164,8 @@ function createShowroomAcousticsAudio(acoustics: ReturnType<typeof createVesperS
   }
 
   function dispose() {
-    void ctx?.close().catch(() => {});
+    out?.disconnect();
+    out = null;
     ctx = null;
     convolver = null;
     master = null;

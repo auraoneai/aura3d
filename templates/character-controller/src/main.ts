@@ -85,7 +85,9 @@ const controllerGame = createGame({
   hud: { theme: "sci-fi-telemetry", widgets: [] },
   touch: {
     preset: "dpad-2btn",
-    bindings: { left: "left", right: "right", dash: "run", jump: "debug", attack: "debug" }
+    // The controller has no jump or attack: dash runs, one button toggles the
+    // debug readout, and the unbound jump button is not rendered.
+    bindings: { left: "left", right: "right", dash: "run", attack: "debug" }
   },
   sound: {
     cues: {

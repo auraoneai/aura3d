@@ -10,6 +10,8 @@ requirements.
 
 ## What is public
 
+The published surface is listed, generated from code, in [api-surface.md](../agents/api-surface.md) (every `@aura3d/engine` subpath and its status), [root-exports.md](root-exports.md) and [subpath-exports.md](subpath-exports.md). Subpaths whose status there is `staged` (`/v5`, `/v5/game`, `/v5/math/hull`) or `internal` (`/v5/context`, `/v5/internal`) are published but carry no stable compatibility promise beyond what their own source headers state.
+
 A public API consists of documented, non-experimental values, types, subpaths,
 CLI interfaces and module conditions explicitly exported by a published
 package. A type-only export does not imply a runtime value; `import`, `browser`,
@@ -29,8 +31,7 @@ in a minor release with a migration note.
   subpath or declared module condition, add a required parameter, narrow accepted
   input, or change a lifecycle guarantee incompatibly.
 - **Major:** incompatible changes are permitted only with the migration record
-  below. The next planned major is 5.0.0; the existing documented deprecated root
-  names and legacy subpaths remain available through the 4.x line.
+  below. The current upgrade guide is [5-to-6.md](../migration/5-to-6.md).
 
 Compatibility is assessed across declarations and behavior: overloads, generic
 constraints, union members, optional fields, return types, supported module
@@ -55,10 +56,9 @@ alone.
 A stable API deprecation identifies its first deprecated release, replacement
 or reason no replacement exists, and earliest removal major in release notes or
 reference documentation. Removal in a major requires a deprecation in a
-published release of a prior major; a notice introduced in 5.x cannot justify
-removal in 5.0.0. The API remains available through the major in which it was
-deprecated. Existing 4.x root names and legacy subpaths already announced for
-removal in 5.0.0 keep that target. Scaffolder
+published release of a prior major; a notice introduced in 6.x cannot justify
+removal in 6.0.0. The API remains available through the major in which it was
+deprecated. Scaffolder
 aliases have a narrower, explicit one-minor window and issue a warning with the
 new template name. Experimental APIs may change in a minor release, but their
 status and changes must be documented; patch releases should not silently break
@@ -73,10 +73,10 @@ when a mounted app is no longer needed, and unsubscribe callbacks whose API
 returns an unsubscribe function. APIs that allocate optional or asynchronous
 resources must document which owner releases them and what cancellation and
 failure mean. Do not assume that a settled promise means a renderer drew a
-frame: the existing non-strict `app.ready()` can settle after a failed mount;
-inspect diagnostics. `strict: true` makes a mount failure reject that operation.
-A new success/failure readiness contract must preserve or explicitly migrate
-that existing behavior.
+frame: `app.ready()` resolves after a failed mount too (the failure is in
+`diagnostics().errors`). Use `app.readiness()` for the explicit outcome or
+`app.readyStrict()` to reject on failure; `strict: true` on `createAuraApp`
+turns mount failures into thrown errors.
 
 ## Major migration record
 

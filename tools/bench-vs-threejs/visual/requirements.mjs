@@ -72,7 +72,7 @@ function nonRows() {
   // Aura3DPRD-6.1.md gains dated implementation handoff sections above its frozen
   // tables, so pin the F/B/W obligation rows themselves (frozen at 1e2b22128) rather
   // than the whole document's blob.
-  const prdRows = [...readFileSync(resolve(root, "Aura3DPRD-6.1.md"), "utf8").matchAll(/^\| (F\d|B\d\d|W\d+)\b(.+)$/gm)];
+  const prdRows = [...readFileSync(resolve(root, "docs/archive/root/Aura3DPRD-6.1.md"), "utf8").matchAll(/^\| (F\d|B\d\d|W\d+)\b(.+)$/gm)];
   if (createHash("sha256").update(prdRows.map(match => match[0]).join("\n")).digest("hex")
     !== "b1ab66ef2ecd6f0dc392c21bd0ed3480c79d596d60393ac0b79ec585349cb444") {
     throw new Error("frozen input differs: Aura3DPRD-6.1.md obligation rows");

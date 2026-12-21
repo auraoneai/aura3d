@@ -1,7 +1,8 @@
 // Procedural starter: a jointed robot built only from primitives, under a look preset, with an idle animation.
 // No GLB and no admitted asset. Every joint is a `group` whose origin is the pivot, driven from onFrame.
 // Replace the robot with your own subject, keep the look and the structure. More scenes with no models:
-// docs/agents/recipes.md recipes 8 to 15. If you would write X in three.js: docs/agents/threejs-to-aura3d.md.
+// https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md recipes 8 to 15.
+// If you would write X in three.js: https://github.com/auraoneai/aura3d/blob/main/docs/agents/threejs-to-aura3d.md.
 import { camera, createAuraApp, group, interactions, looks, material, primitives, scene } from "@aura3d/engine";
 
 const LOOK_ID = "character-showcase" as const;

@@ -4,11 +4,11 @@
 
 Capability label: CLI asset pipeline (local files only, except `assets generate` and `animation generate`, which call fal.ai with your key).
 
-These commands came out of porting games with generated 3D assets; each replaces a script the games had copied by hand. The step-by-step workflow that uses them (catalog, optimise, isolated admission, rig and clips, production rules) is `docs/agents/asset-workflow.md`. Every command and flag, generated from `aura3d help --json`, is in [cli-reference.md](cli-reference.md).
+These commands prepare and check model files before admission. The step-by-step workflow that uses them (catalog, optimise, isolated admission, rig and clips, production rules) is `docs/agents/asset-workflow.md`. Every command and flag, generated from `aura3d help --json`, is in [cli-reference.md](cli-reference.md).
 
 | Command | What it does |
 | --- | --- |
-| `aura3d assets optimize --file in.glb --out out.glb [--role hero\|vehicle\|character\|prop\|background]` | Dedup, weld, budgeted simplify, prune, texture downscale. Direct-file mode of the existing `assets optimize` verb (the id-based admission pipeline is unchanged). |
+| `aura3d assets optimize --file in.glb --out out.glb [--role hero\|vehicle\|character\|prop\|background]` | Dedup, weld, budgeted simplify, prune, texture downscale. Direct-file mode; `--hdri 1k\|2k` downsizes an `.hdr` instead. The manifest id pipeline (`assets optimize <id...>`) runs only in the Aura3D monorepo. |
 | `aura3d assets merge-clips --base rig --out file.glb name=clip ...` | Merge per-clip GLBs into one rigged GLB by node name; rejects a foreign skeleton. |
 | `aura3d assets validate --skin [file.glb] [--asset id]` | Poses every rigged GLB through its clips and fails on stretched triangles, thin flaps, bad weights, a mesh not in its skeleton's pose and impossible joint ranges. Also run by `assets validate --release` and `check-deploy --release`. |
 | `aura3d assets repair-skin <file.glb\|assetId> [--normalize] [--prune-distant] [--smooth-bridges] [--cut-stretch N] [--rebuild-limbs]` | Opt-in repairs for a failing skin; `--rebuild-limbs` rebuilds the legs of a recognised humanoid in the pose its skeleton assumes. |
@@ -24,7 +24,7 @@ These commands came out of porting games with generated 3D assets; each replaces
 
 ## `assets optimize --file`
 
-Budgets (vertices, texture px): `hero` and `vehicle` 40,000 / 2048, `character` 30,000 / 2048, `background` 15,000 / 1024, `prop` 6,000 / 1024 (default). Overrides: `--max-verts N`, `--tex N` (16 to 4096), `--error 0.05`, `--no-simplify`, `--meshopt`, `--json`. Skinned meshes simplify with locked borders. Colour and occlusion maps become JPEG; normal and metallicRoughness maps are never JPEG-encoded (resized as PNG; a map already delivered as JPEG within the budget is left untouched), and the output lists each texture it kept lossless (`lossless` in `--json`). The input is never overwritten (`--out` must differ). Geometry stays float32 unless `--meshopt`, because quantisation moves scale into a node transform and skews grounding and bounds checks. `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp` resolve from your project or the CLI install; a missing one is reported with the install command.
+Budgets (vertices, texture px): `hero` and `vehicle` 40,000 / 2048, `character` 30,000 / 2048, `background` 15,000 / 1024, `prop` 6,000 / 1024 (default). Overrides: `--max-verts N`, `--tex N` (16 to 4096), `--error 0.05` (simplifier error), `--no-simplify`, `--meshopt`, `--json`. For HDRIs: `--file in.hdr --out out_1k.hdr --hdri 1k|2k [--rgb9e5-cube]`. Skinned meshes simplify with locked borders. Colour and occlusion maps become JPEG; normal and metallicRoughness maps are never JPEG-encoded (resized as PNG; a map already delivered as JPEG within the budget is left untouched), and the output lists each texture it kept lossless (`lossless` in `--json`). The input is never overwritten (`--out` must differ). Geometry stays float32 unless `--meshopt`, because quantisation moves scale into a node transform and skews grounding and bounds checks. `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp` resolve from your project or the CLI install; a missing one is reported with the install command.
 
 ## `assets merge-clips`
 
@@ -88,7 +88,7 @@ Console warnings are listed as warnings. Routes default to `/`; repeat `--route`
 
 ## `aura3d evidence judge`
 
-Blind A/B **model** judge over two folders of matched frames (a vision model reached through Kiro Prism, not a human). Promoted from the per-game judge scripts in `tools/crayon-capture/`.
+Blind A/B **model** judge over two folders of matched frames (a vision model reached through Kiro Prism, not a human). It needs a Kiro Prism key; `--no-judge` runs without one.
 
 ```sh
 export PRISM_KEY_FILE=/path/to/prism-key.txt   # or PRISM_API_KEY; never printed or stored

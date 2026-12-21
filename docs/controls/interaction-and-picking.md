@@ -1,164 +1,83 @@
-# Controls, Interaction, And Picking
+# Controls, interaction and picking
 
-Historical measurements remain labeled by their recorded version and scope.
+How camera controls, object manipulation, selection and picking fit together in Aura3D, what each control supports, and the evidence behind it. Package reference: [`@aura3d/controls`](../../packages/controls/README.md) (imported as `@aura3d/engine/controls`) and [`@aura3d/input`](../../packages/input/README.md) (`@aura3d/engine/input`).
 
-`@aura3d/controls` owns camera controls, transform controls, selection, picking helpers, annotation picking, and interaction-mode adapters. The package is exported from `@aura3d/engine/controls`.
+## Pick the layer
 
-## Package Surface
-
-| Capability | Source |
+| You are building | Use |
 |---|---|
-| Orbit camera | `packages/controls/src/OrbitControls.ts` |
-| Arcball camera (free rotation, no polar clamp) | `packages/controls/src/ArcballControls.ts` |
-| Trackball camera | `packages/controls/src/TrackballControls.ts` |
-| Fly and first-person movement | `FlyControls.ts`, `FirstPersonControls.ts` |
-| Map and pointer-lock movement | `MapControls.ts`, `PointerLockControls.ts` |
-| Drag and transform tools | `DragControls.ts`, `TransformControls.ts` |
-| Selection state | `SelectionManager.ts` |
-| Hover highlight + focus framing decisions | `HoverOutline.ts`, `FocusFrame.ts` |
-| Unified interaction adapter | `InteractionControls.ts` |
-| Renderable/object picking (incl. skinned/instanced) | `Picking.ts` |
-| Annotation and hotspot picking | `PickingAnnotations.ts` |
-| Shared control types and state | `NativeControlTypes.ts`, `ControlState.ts` |
+| A `createAuraApp` scene that orbits, hovers, drags or clicks | Root scene nodes: `camera.orbit(...)` with `interactions.orbit()`, `interactions.pointer`, `interactions.hover`, `interactions.raycastHover`, `interactions.highlight`, `interactions.dragVector`, `interactions.clickImpulse`, `interactions.keyboard`; game cameras via `camera.rigs`, `camera.followRig`, `camera.gameRig`, `camera.shoulder`, `camera.collisionAwareOrbit`. Root `raycast` / `raycastFirst` query the scene. |
+| Point-cloud or instance picking, measurements and labels in a root app | Root `createSpatialPicker`, `bindSpatialPicking`, `PointCloudIndex`, `InstanceIndex`, `measureDistance`, `createLabelOverlay`, `bindPointerInteractions` |
+| A low-level renderer app, editor, viewer or three.js port | `@aura3d/controls` classes (below) fed by `@aura3d/input` |
+| Editor gizmos with grid snapping | `InteractiveTransformGizmo` from `@aura3d/engine/editor-runtime` |
 
-## F1 Disposal Standard
+## Package surface
 
-Every control follows the same disposal contract, verified in
-`tests/unit/controls/control-disposal.test.ts`:
+| Capability | Source (`packages/controls/src/`) |
+|---|---|
+| Orbit and map cameras | `OrbitControls.ts`, `MapControls.ts` (delegate to the engine implementation in `engine/OrbitControls.ts`) |
+| Arcball (free rotation, no polar clamp, roll, cursor zoom, focus) | `ArcballControls.ts` |
+| Trackball (rotate, pan, zoom, roll, keyboard) | `TrackballControls.ts` |
+| Fly, first-person, pointer-lock, editor-fly and third-person follow | `FlyControls.ts`, `FirstPersonControls.ts`, `PointerLockControls.ts`, `engine/EditorFlyControls.ts`, `engine/ThirdPersonFollowControls.ts` |
+| Drag and transform gizmo | `DragControls.ts`, `TransformControls.ts` |
+| Selection | `SelectionManager.ts`, `SelectionBox.ts`, `SelectionHelper.ts`, `InteractiveGroup.ts` |
+| Hover outline and focus framing | `HoverOutline.ts`, `FocusFrame.ts` |
+| Unified interaction modes and hotspots | `InteractionControls.ts`, `PickingAnnotations.ts` |
+| Scene picking | `Picking.ts` |
+| Shared base, types and pointer leases | `Controls.ts`, `NativeControlTypes.ts`, `ControlState.ts`, `PointerLeases.ts`, `PointerCoordinates.ts` |
 
-- `dispose()` disables the instance, detaches cameras/objects, drains
-  residual (damping) velocity, drops every listener/handler, and owns zero
-  DOM listeners — so nothing can leak. All mutators are no-ops afterwards.
-- `dispose()` is idempotent, and `isDisposed` reports the state
-  (`SelectionManager` is the deliberate exception: it stays re-mountable so
-  repeated mount/dispose cycles work, while listeners are still dropped).
-- The `controls` package owns zero DOM listeners by construction — input
-  arrives through method calls and `InputSnapshot`s. DOM listeners live only
-  in `@aura3d/input`'s `InputSystem`, which removes every listener it adds
-  on `dispose()` (proven by the attach/dispose balance test). The
-  repeated-mount test (25 cycles across all 12 control/adapter classes)
-  proves no listener accumulation and post-dispose silence.
+## What each control supports
 
-## F1 Parity Table (option x control x three.js r185 addon)
+| Control | Supports |
+|---|---|
+| `OrbitControls` | Rotate, pan, dolly with min/max distance and polar/azimuth limits; opt-in damping (`enableDamping`, `dampingFactor`); `zoomToCursor`; optional target bounds (`panBounds`); `autoRotate`; keyboard pan (`handleKeyDown`, `listenToKeyEvents`, `keys`); `saveState` / `reset`; configurable mouse buttons and touches; `cursorStyle`. |
+| `MapControls` | Orbit behavior with ground-plane (XZ) truck and one-finger pan; always drives a camera. |
+| `ArcballControls` | Free rotation, `pan`, `dolly`, `dollyToCursor`, `roll`, `focus`, `cursorZoom`, damping. |
+| `TrackballControls` | Rotate, pan, zoom, `roll`, keyboard via `handleKey`, damping, `reset`. |
+| `FlyControls` | `moveForward`, `strafe`, `lift`, `roll`, look; `movementSpeed`, `rollSpeed`; driven by `applyInput(snapshot)` or a bound element. |
+| `FirstPersonControls` | Look and move with `lookSpeed` / `movementSpeed`, `lookAt`, `handleResize`. |
+| `PointerLockControls` | `lock` / `unlock`, `getDirection`, `moveRight` and forward movement while locked. |
+| `DragControls` | Pointer-driven plane dragging with a supplied hit test or picking query; deprecated explicit world-delta interface (`DRAG_CONTROLS_DEPRECATION`). |
+| `TransformControls` | Translate / rotate / scale modes (`setMode`), local or world space (`setSpace`), snapping (`setSnap`), `pick`, `hover`, pointer drag lifecycle, `cancelDrag`. |
 
-Reference: repository-locked `three@0.185.1` addon implementations.
-`yes` means the option/behavior exists and is covered by a test named below.
-`GAP` means explicitly missing — listed, never claimed.
+All controls share the `Controls` base: `connect(element)`, `disconnect()`, `update(dt)`, `dispose()` and `addEventListener` (`change`, `start`, `end`). They can also be driven headlessly with `applyInput(snapshot, dt)` from an `InputSnapshot`, which is how the unit tests exercise them.
 
-| Option / behavior | three.js r185 | Orbit | Arcball | Trackball | Map | Fly | FirstPerson | PointerLock | Drag | Transform | Interaction |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Rotate / orbit | yes | yes | yes (free, no polar clamp) | yes | yes | n/a (look) | yes (`look`) | yes (locked `look`) | n/a | n/a | yes (delegates) |
-| Pan / truck | yes | yes | yes (`pan`) | yes | yes (`truck`, XZ ground plane) | n/a (strafe/lift) | n/a | n/a | n/a | n/a | yes (delegates) |
-| Dolly / zoom + min/max distance | yes | yes (min/maxDistance, polar clamp via engine) | yes (`dolly`, min/maxDistance) | yes | yes | n/a | n/a | n/a | n/a | n/a | yes (delegates) |
-| Damping (`enableDamping` + tick) | Orbit/Trackball yes | implemented; 4.0.0 attached unit proof, browser acceptance pending | yes (`update(dt)`) | yes (`update(dt)`) | inherits Orbit implementation; browser acceptance pending | GAP (direct velocity) | GAP | GAP | n/a | n/a | n/a |
-| Zoom to cursor | Orbit yes | implemented with projection adapter; browser acceptance pending | GAP (see note 1) | inherits attached Orbit adapter | implemented with projection adapter; browser acceptance pending | n/a | n/a | n/a | n/a | n/a | n/a |
-| Pan bounds | no (unbounded) | optional world-axis target AABB; browser acceptance pending | n/a (matches: unbounded) | inherits attached Orbit | optional XZ target/truck AABB; browser acceptance pending | n/a | n/a | n/a | n/a | n/a | n/a |
-| Keyboard look/pan/roll/dolly | Trackball keys | GAP | GAP | yes (`handleKey`) | GAP | yes (WASD/QE + Shift fast) | yes | yes (locked) | n/a | n/a | yes (fly keys) |
-| Roll about view axis | Trackball/Arcball | GAP | yes (`roll`) | yes (`roll`) | GAP | n/a | n/a | n/a | n/a | n/a | n/a |
-| Pointer lock gate | PointerLock yes | n/a | n/a | n/a | n/a | n/a | n/a | yes (`lock`/`unlock`/`locked`) | n/a | n/a | n/a |
-| `saveState` / `reset` | Orbit yes | yes (attached) | GAP (stateless deltas) | yes (inherits Orbit) | yes (inherits Orbit) | n/a | n/a | n/a | n/a | n/a | n/a |
-| Snap (translate/rotate/scale) | Transform yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a (delegates) | yes (`snap` settings + drag math) | n/a |
-| Gizmo pick + pointer drag lifecycle | Transform yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | pointer drag with supplied hit test or picking query | yes (`pick`/`hover`/`pointerDown`/`pointerMove`/`pointerUp`) | n/a |
-| `dispose()` to F1 standard | yes (listener removal) | yes | yes | yes | yes (inherits Orbit) | yes | yes (inherits Fly) | yes | yes | yes | yes |
-| Skinned/instanced picking | Raycaster yes | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a (see Picking rows) |
+### Disposal contract
 
-Notes:
+Verified in `tests/unit/controls/control-disposal.test.ts`:
 
-1. Orbit/Map cursor zoom takes `zoomToCursor: true` and a live `viewport()`
-   rectangle in the same coordinate space as `InputSnapshot.pointer.x/y`
-   (normally CSS client pixels; scale the rectangle if InputSystem uses a
-   non-unit pixel ratio). The attached camera supplies vertical `fov` in degrees
-   and `aspect`, or `isOrthographicCamera`, `left/right/top/bottom`, mutable
-   `zoom` and `updateProjectionMatrix()`. The pointer ray intersects the plane
-   through the orbit target perpendicular to the viewing direction. It does
-   not raycast scene geometry. Missing projection/viewport metadata preserves
-   centered zoom. Bounds may prevent an anchor from remaining fixed.
-   Arcball still omits cursor zoom, two-finger gestures and near-plane adjustment.
-2. Orbit/Map damping lives solely in `@aura3d/input`. Opt in with
-   `enableDamping`; `dampingFactor` is the residual fraction consumed at 60Hz.
-   Pass seconds to `applyInput(snapshot, dt)` once per frame, or call `update(dt)`
-   on frames without input. Rotation and pan decay exponentially; wheel/pinch
-   zoom applies immediately. Zero/invalid elapsed time does not consume input.
-   The default is undamped. Bounds clamp target world coordinates, including
-   cursor zoom and Map truck. Orbit preserves legacy world-XY pan; Map pans
-   on the XZ ground plane. One touch rotates Orbit/pans Map, two touches pan
-   and pinch both. These additions currently have attached unit proof and
-   test-only browser proof source; release acceptance requires its fresh remote run.
-3. `DragControls` retains the deprecated explicit world-space delta interface
-   and also supports pointer-driven plane dragging via `DragControlsOptions`.
-   Exact picking requires a supplied query or hit test; compatibility-object
-   instances are rejected rather than moved incorrectly. Source-level tests
-   cover ownership and cleanup; browser acceptance remains pending.
+- `dispose()` disables the control, detaches cameras and objects, drains residual damping velocity and drops every listener and handler; it is idempotent and mutators are no-ops afterwards (`SelectionManager` stays re-mountable but still drops listeners).
+- Pointer capture and `touch-action` go through shared leases in `@aura3d/input`, so several controls can share a canvas and release cleanly.
+- A repeated mount/dispose test proves no listener accumulation and silence after dispose.
 
-## F4 Picking, Hover, Focus, And Gizmo Snap
+### Orbit and map details
 
-- `Picking` handles `Mesh`, `SkinnedMesh` (bind-pose sphere; bone-deformed
-  triangles beyond the radius are an explicit non-goal), `InstancedMesh`
-  (per-instance spheres via metadata `instancePositions`, hit reports
-  `instanceId`), `Sprite`, `Points`, and `LineSegments`.
-  Tests: `tests/unit/controls/skinned-instanced-picking.test.ts`.
-- `HoverOutline` owns the hover/selection-to-outline decision (hover,
-  selected, hover-selected tones with distinct styles); the renderer owns
-  the pixels. `FocusFrame.frameSelection` computes the orbit target and
-  distance that frames a pick set for a given fov. Tests:
-  `tests/unit/controls/hover-outline-focus-frame.test.ts`. Browser proof
-  (real WebGL2 pixels): `tests/browser/controls-hover-focus.spec.ts` —
-  hover outline changes 1,801 pixels (100% blue-dominant), selection
-  re-tones 2,094 pixels, and the framed cube lands centered (127.5, 127.5)
-  at the analytic distance. Evidence:
-  `tests/reports/controls-hover-focus/`.
-- Editor-route gizmo snapping goes through `InteractiveTransformGizmo`
-  (`@aura3d/editor-runtime`) snap settings, not the controls twin.
-  Browser proof: `tests/browser/editor-gizmo-snap.spec.ts` — a 0.68
-  translate gesture commits 0.5 on the grid (unsnapped twin commits 0.68),
-  and a 68-degree rotate gesture commits 75 degrees on the 15-degree grid,
-  with 5,568 rendered gizmo pixels. Evidence:
-  `tests/reports/editor-gizmo-snap/`.
+- Cursor zoom (`zoomToCursor: true`) needs a live `viewport()` rectangle in the same coordinate space as `InputSnapshot.pointer` (normally CSS pixels) and camera projection data (`fov` + `aspect`, or orthographic bounds with `zoom` and `updateProjectionMatrix()`). The pointer ray intersects the plane through the orbit target facing the camera; it does not raycast scene geometry. Without projection data zoom stays centered.
+- Damping is opt-in; `dampingFactor` is the fraction consumed at 60 Hz. Pass seconds to `applyInput(snapshot, dt)` once per frame, or call `update(dt)` on frames without input. Rotation and pan decay; wheel and pinch zoom apply immediately.
+- Bounds clamp the target, including cursor zoom and map truck. Orbit pans in world XY by default; Map pans on the XZ ground plane. One touch rotates Orbit and pans Map; two touches pan and pinch both.
 
-## Interaction Model
+## Picking, hover and focus
 
-Use camera controls to own camera intent, not scene mutation. Use `SelectionManager` to track selected scene objects or annotations. Use `InteractionControls` when a route needs one adapter for hover, select, drag, inspect, or camera modes.
+- `Picking` has an exact mode that uses a scene query (triangle, instance and deformed-mesh hits) and an approximate mode with authored pick spheres. In approximate mode it handles `Mesh`, `SkinnedMesh` (bind-pose sphere), `InstancedMesh` (per-instance spheres, hits report `instanceId`), sprites, points and line segments. Tests: `tests/unit/controls/skinned-instanced-picking.test.ts`, `tests/unit/controls/picking-contract.test.ts`.
+- `HoverOutline` decides hover, selected and hover-selected tones; the renderer draws the pixels. `frameSelection` / `frameTarget` compute the orbit target and distance that frame a pick set. Browser proof (`tests/browser/controls-hover-focus.spec.ts`, evidence `tests/reports/controls-hover-focus/controls-hover-focus.json`): the hover outline changed 1,801 pixels, selection re-toned 2,094 pixels, and the framed cube landed centered at the analytic distance.
+- `PickingAnnotations` covers route-authored hotspots (screen-space or metadata-backed), including hotspots on imported GLBs (`createImportedGlbHotspotAnnotations`).
+- Editor gizmo snapping uses `InteractiveTransformGizmo` (`@aura3d/engine/editor-runtime`). Browser proof (`tests/browser/editor-gizmo-snap.spec.ts`, evidence `tests/reports/editor-gizmo-snap/editor-gizmo-snap.json`): a translate drag committed 0.5 on a 0.5 grid and a rotate drag snapped to the 15-degree grid, with 5,568 rendered gizmo pixels.
 
-Picking has two current layers:
+## Interaction model
 
-- `Picking` for scene/object-oriented picking reports and diagnostics.
-- `PickingAnnotations` for route-authored screen-space or metadata-backed hotspots.
-
-This split matters for product and advanced-gallery routes: annotation hotspots can be accepted when the route owns the annotation geometry or screen-space targets, while full triangle-level picking over imported GLB renderables needs separate renderer/asset evidence.
-
-## Where It Is Used
-
-- Product configurator and product-studio workflows use controls for camera framing, inspection, and variant interactions.
-- Advanced gallery routes use route-specific controls, reset/capture buttons, camera presets, and runtime stats.
-- Editor/runtime surfaces use picking and transform controls through `@aura3d/editor-runtime`.
+Camera controls own camera intent, not scene mutation. `SelectionManager` tracks selected objects or annotations. `InteractionControls` gives one adapter for hover, select, drag, inspect and camera modes. `SelectionBox` and `SelectionHelper` add marquee selection; `InteractiveGroup` bubbles pointer and XR-controller events through a scene hierarchy.
 
 ## Verification
 
-Focused coverage lives in:
-
-- `tests/unit/controls/control-disposal.test.ts` (F1: every control + repeated mount)
-- `tests/unit/controls/orbit-map-options-301.test.ts` (attached Orbit/Map damping, projection anchor, bounds, touch, invalid input)
-- `tests/browser/orbit-map-options-301.spec.ts` (4.0.0 real mouse/wheel and injected touch pointer events; WebGL2 perspective/orthographic pixels; remote execution required)
-- `tests/unit/controls/skinned-instanced-picking.test.ts` (F4)
-- `tests/unit/controls/hover-outline-focus-frame.test.ts` (F4)
-- `tests/browser/controls-hover-focus.spec.ts` (F4 pixel proof)
-- `tests/browser/editor-gizmo-snap.spec.ts` (F4 editor-route snap proof)
-- `tests/unit/controls/exported-controls-resolution.test.ts`
+- `tests/unit/controls/` (disposal, per-control parity, orbit/map options, picking, selection, gestures)
 - `tests/unit/input/native-orbit-controls.test.ts`
-- `tests/unit/rendering/native-interactive-cubes.test.ts`
-- `tests/unit/rendering/native-interactive-points.test.ts`
-- `tests/browser/threejs-parity-transform-controls.spec.ts`
-- `tests/browser/input-browser.spec.ts`
+- `tests/unit/rendering/native-interactive-cubes.test.ts`, `tests/unit/rendering/native-interactive-points.test.ts`
+- `tests/browser/orbit-map-options-301.spec.ts`, `tests/browser/controls-hover-focus.spec.ts`, `tests/browser/editor-gizmo-snap.spec.ts`, `tests/browser/threejs-parity-transform-controls.spec.ts`, `tests/browser/input-browser.spec.ts`
 
-Run the specs above remotely (`tools/remote-acr/run.sh` with `SPECS=...`); the unit tests run with `pnpm exec vitest run tests/unit/controls`. (The `three-compat:controls` and `renderer:controls-picking-xr-context` scripts and the three-compat controls test were removed with `@aura3d/three-compat`.)
+Run unit tests with `pnpm exec vitest run tests/unit/controls`; run the browser specs remotely (`tools/remote-acr/run.sh` with `SPECS=...`).
 
-## Current Limits
+## Limits
 
-- Imported GLB part selection is evidence-bound. Do not imply triangle-level authored-asset picking unless the route/test proves that exact path.
-- XR controller sampling and AR hit-test behavior are route/app evidence surfaces, not a blanket package claim.
-- The current XR receipt uses injected sessions only; it is not physical-device,
-  compositor, or hardware-renderer evidence.
-- Controls compatibility with low-level renderer code is scoped to supported adapters and tested workflows.
-
-See `docs/rendering/controls-picking-xr-context.md` for the current r185,
-rendered-route, input-modality, injected-XR, and context-restoration receipt.
+- Do not claim triangle-level picking of an imported GLB unless a test covers that exact path.
+- XR controller sampling and AR hit tests are covered with injected sessions only; see the [WebXR real-device checklist](webxr-real-device-gap-checklist.md).
+- [Controls, picking, XR and context restoration](../rendering/controls-picking-xr-context.md) records the rendered-route, input-modality, injected-XR and context-restoration evidence.

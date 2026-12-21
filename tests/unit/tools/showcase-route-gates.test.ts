@@ -921,7 +921,9 @@ describe("showcase route gate registry", () => {
         expect(health.publicShowcase, `${route.id} blocked legacy build target is not public`).toBe(false);
       }
     }
-    for (const route of routeGateConfig.routes.filter((entry) => !entry.published)) {
+    // A legacy gate entry stays unpublished in this inventory; only a route the marketing build re-admitted to the
+    // live catalog (8592c11486 admitted the rebuilt retired games) may appear in the index.
+    for (const route of routeGateConfig.routes.filter((entry) => !entry.published && !liveIds.has(entry.id))) {
       expect(indexIds.has(route.id), `${route.id} unpublished legacy route is not in the live index`).toBe(false);
       expect(indexHtml).not.toContain(`href="${route.path}"`);
     }

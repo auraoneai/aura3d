@@ -160,6 +160,14 @@ export function createCliOptionReaders(args: readonly string[]) {
     return parsed;
   }
 
+  function readPositiveNumberOption(name: string): number | undefined {
+    if (!hasFlag(name)) return undefined;
+    const value = readOption(name);
+    const parsed = value === undefined || value.startsWith("--") ? Number.NaN : Number(value);
+    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`${name} must be a positive number (got "${value ?? ""}").`);
+    return parsed;
+  }
+
   function readAudioMetadata(): { readonly loudnessLufs?: number; readonly truePeakDb?: number; readonly author?: string; readonly sourceUrl?: string } | undefined {
     const loudnessLufs = readNumberOption("--loudness-lufs");
     const truePeakDb = readNumberOption("--true-peak-db");
@@ -224,6 +232,7 @@ export function createCliOptionReaders(args: readonly string[]) {
     readAssetValidationOptions,
     readAudioMetadata,
     readNumberOption,
+    readPositiveNumberOption,
     readCliAssetProfile,
     readEvidenceOutput,
     readInspectFile,

@@ -1,27 +1,17 @@
-# AuraVoice Bridge API
+# AuraVoice bridge API
 
 AuraVoice owns script, voice, caption, viseme, dub, and audio-stem timing.
 Aura3D owns typed 3D scene assembly, character performance, camera choreography,
 render queues, screenshots, and visual evidence. The bridge between them is a
-source contract built from public `@aura3d/engine` exports.
+source contract built from public `@aura3d/engine` exports. Back to [prompt-animation.md](prompt-animation.md) and [docs/animation/README.md](../animation/README.md).
 
-Boundary (firm): **Aura3D never does TTS and never authors or emits dialogue.** The animation
-render is **silent by design** — the exported video carries video only, no audio stream. Aura3D
-supplies the lip-sync mechanism (the `mouthOpen` viseme morph driver and a burned-in caption
-track) so AuraVoice's viseme/caption timeline can drive performance, but AuraVoice supplies the
-content (speech, narration, audio mix). Aura3D is the back-half rendering engine; AuraVoice is the
-front half.
+Boundary: Aura3D does not synthesize speech in the engine. The engine supplies the lip-sync mechanism (viseme cues, blendshape weights, primitive mouth cards and caption tracks) so a timing source can drive performance; AuraVoice supplies the content (speech, narration, audio stems). In the `animation-studio` template, `aura3d animation scene audio-sync` calls the voice and music providers through Kiro Prism and writes a beat sheet that becomes the master clock, and `mix` muxes the mastered audio onto the video ([docs/animation/README.md](../animation/README.md#render-composite-master-qc-upload)). A render without that step is silent.
 
-Use this page for AuraVoice/Aura3D package handoff examples. Do not import
-private engine files, `three`, `three/examples`, or loader internals. Do not
-invent GLB URLs or string model ids. Add real character and prop files through
-the Aura3D CLI, then use generated typed assets.
+Use this page for AuraVoice/Aura3D package handoff examples. Use only public `@aura3d/engine` exports and typed assets added through the Aura3D CLI; do not invent GLB URLs or string model ids.
 
-AuraVoice/Aura3D timing evidence is necessary but not sufficient for a animation episode claim. A bridge package proves that dialogue, captions, audio stems, viseme cues, and shots share timing ids. It does not prove that characters visibly acted, mouths moved in rendered frames, audio was muxed into a video, or a publish-ready package was produced.
+A bridge package proves that dialogue, captions, audio stems, viseme cues and shots share timing ids. It does not prove that characters visibly acted, that mouths moved in rendered frames, that audio was muxed into a video, or that a publish-ready package exists.
 
-Label lip-sync modes honestly (the `miko`/`luma`/`moon-garden` names used throughout this page are
-just the example payload for the explicit-contract API — they are not a required or default cast/set;
-the `animation-studio` template binds prompt-derived characters to a neutral curated cast instead):
+Label lip-sync modes honestly (`miko` and `luma` below are example ids, not a required cast):
 
 - `phoneme-aligned`: AuraVoice or another timing source supplied phoneme/word alignment.
 - `blendshape-lip-sync`: typed GLB morph targets were inspected and driven at runtime.
@@ -205,18 +195,13 @@ const promptEvidence = collectPromptAnimationEvidence({
       height: 720
     }
   ],
-  routeHealth: { status: "planned" }
+  routeHealth: { status: "missing" } // "pass" only after a real route-health run
 });
 
 const readiness = evaluatePromptAnimationPublishReadiness(promptEvidence);
 
-window.__AURA3D_AURAVOICE_SOURCE_EVIDENCE__ = {
-  bridgeIssues,
-  captionTimingProof,
-  readiness,
-  promptEvidence,
-  note: "Source evidence only; render, audio, screenshot, deployment, and visual review proof are still required."
-};
+// Source evidence only: render, audio, screenshot, deployment and visual review proof are still required.
+console.log(bridgeIssues, captionTimingProof.status, readiness.ready, promptEvidence.publishReady);
 ```
 
 The screenshot hash above is a placeholder in source examples. Replace it only

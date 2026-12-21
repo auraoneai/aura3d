@@ -155,7 +155,12 @@ pnpm scene new --from-repo ./path/to/project
 
 Reads the name, tagline, stars, language, licence, install command and up to five features,
 and builds a six-beat launch film (hook, problem, install terminal, features, proof, CTA).
-Set `GITHUB_TOKEN` to avoid GitHub rate limits.
+Set `GITHUB_TOKEN` to avoid GitHub rate limits; the token is only sent to `api.github.com`.
+
+URL fetches are HTTPS-only (every redirect hop too), follow at most 3 redirects, time out
+after 8 s and stop at 2 MB. Hosts that are, or resolve in DNS to, loopback, private,
+link-local or IPv4-mapped private addresses are refused. Local directories are read without
+following symlinks out of the directory.
 
 ## Localized variants
 
@@ -164,9 +169,13 @@ pnpm scene localize --lang es,pt-BR,ja [--voice-map @voices.json] [--dry-run]
 ```
 
 Translates dialogue, overlay and thumbnail text through Kiro Prism while keeping numbers,
-units, URLs and names verbatim, writes `dist/scene/locales/<lang>.document.json`, switches
-fonts for CJK and mirrors captions for right-to-left languages, then prints the per-locale
-`audio-sync`, `readcheck`, `render` and `compose` commands (timing differs per language).
+units, URLs and names verbatim, and writes `dist/scene/locales/<lang>.document.json`. For CJK
+languages it switches `editorial.typography` to CJK-capable fonts. The font stack, caption
+character limit and right-to-left alignment flag go into a `<lang>.locale.json` sidecar; the
+editorial layer does not apply RTL alignment automatically yet. It then prints the
+per-locale `audio-sync`, `readcheck`, `render` and `compose` commands (timing differs per
+language). A string whose protected tokens are dropped, repeated or invented by the
+translator keeps its source text and is reported as a warning.
 
 ## Agent access (MCP)
 

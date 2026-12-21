@@ -1,6 +1,6 @@
 # PRD: Aura3D native 3D capability roadmap
 
-> **5.0 override (owner, 2026-11-02):** this roadmap remains the product specification for **Aura3D 5.0.0**, but the [5.0 decision record](aura3d-native-code-complete.md#50-decision-record-owner-2026-11-02--supersedes-conflicting-text-below) governs execution: the 4.x ACR path replaces the custody runner, and [`aura3d-5.0-scope.md`](aura3d-5.0-scope.md) is the fixed denominator (each partial task labeled FINISH-5.0 / EXPERIMENTAL-5.0 / SUPERSEDED-PROCESS).
+> **5.0 override (owner, 2026-11-02):** this roadmap remains the product specification for **Aura3D 5.0.0**, but the [5.0 decision record](../archive/prds/aura3d-native-code-complete.md#50-decision-record-owner-2026-11-02--supersedes-conflicting-text-below) governs execution: the 4.x ACR path replaces the custody runner, and [`aura3d-5.0-scope.md`](aura3d-5.0-scope.md) is the fixed denominator (each partial task labeled FINISH-5.0 / EXPERIMENTAL-5.0 / SUPERSEDED-PROCESS).
 
 **Status:** implementation roadmap, not a statement that the work is complete.
 
@@ -11,15 +11,15 @@ tasks are included in the 784; no arbitrary fraction is assigned to the 183
 partial items. This is an inspection-based, equal-count estimate, not a
 candidate-bound verification or a measure of engineering effort. See the
 [current task status](#current-task-status) and
-[source audit](aura3d-native-current-audit-2026-11-02.md).
+[source audit](../archive/prds/aura3d-native-current-audit-2026-11-02.md).
 
 **Baseline:** Aura3D 4.7.1, repository commit efcc434604f9ba0437f4832fae6082283bc4c373, inspected 2026-10-31.
 
 **Refresh:** rechecked 2026-10-31 (America/Los_Angeles). The published engine version and remote default-branch source still match this baseline. This revision adds concrete rendering, temporal-history, resource, input, deployment and execution requirements found by the second source audit. Released capabilities and development-only fixes were reviewed separately; development changes inform regression cases, not claims of shipped support. No implementation or dependency installation was performed for this refresh.
 
-**Execution handoff:** [Aura3D native capability execution prompt](aura3d-native-capability-execution-prompt.md). That prompt executes this document's current work packages and acceptance rules; it is not evidence that they have been completed.
+**Execution handoff:** [Aura3D native capability execution prompt](../archive/prds/aura3d-native-capability-execution-prompt.md). That prompt executes this document's current work packages and acceptance rules; it is not evidence that they have been completed.
 
-**Separate execution phases:** [Phase A — code-complete](aura3d-native-code-complete.md) owns implementation, source tests, builds and packed source consumers. [Phase B — acceptance](aura3d-native-acceptance.md) owns actual browser, visual, rendered-performance, device and live verification. Phase B is locked until every required production outcome across this entire roadmap passes Phase A and the global CODE_COMPLETE_GO candidate is recorded. Completing one work package does not open acceptance.
+**Separate execution phases:** [Phase A — code-complete](../archive/prds/aura3d-native-code-complete.md) owns implementation, source tests, builds and packed source consumers. [Phase B — acceptance](aura3d-native-acceptance.md) owns actual browser, visual, rendered-performance, device and live verification. Phase B is locked until every required production outcome across this entire roadmap passes Phase A and the global CODE_COMPLETE_GO candidate is recorded. Completing one work package does not open acceptance.
 
 **Goal:** deliver a broad, production-capable 3D library through Aura3D's own renderer, APIs, packages, asset pipeline, and tooling.
 
@@ -1811,7 +1811,7 @@ acceptance has not been established; no new checklist items are introduced.
 | WP-32 | S P P P | 22 / 3 / 2 / 0 | Wide-gamut and dynamic/compressed texture coverage |
 | **Total** | **192 existing tasks** | **784 / 183 / 43 / 4** | **No candidate-wide source or acceptance pass** |
 
-The older [row audit](aura3d-native-current-audit-2026-11-02.json) remains
+The older [row audit](../archive/prds/aura3d-native-current-audit-2026-11-02.json) remains
 historical: its 53/192 task and 912/1,864 outcome counts classify only whole
 rows as implemented and predate subsequent source changes. They are not
 comparable to this subrequirement estimate. No frozen candidate or
@@ -2206,7 +2206,7 @@ The master roadmap defines the required behavior, file ownership and work packag
 
 | Phase | Document | What runs | Exit condition |
 | --- | --- | --- | --- |
-| A — code-complete | [aura3d-native-code-complete.md](aura3d-native-code-complete.md) | Implement every required production path and all test/tooling source; run source/contract tests, generated checks, fresh builds and source-only packed consumers. | Every required source outcome and expected source check passes; commit the candidate and emit the verified global CODE_COMPLETE_GO record. |
+| A — code-complete | [aura3d-native-code-complete.md](../archive/prds/aura3d-native-code-complete.md) | Implement every required production path and all test/tooling source; run source/contract tests, generated checks, fresh builds and source-only packed consumers. | Every required source outcome and expected source check passes; commit the candidate and emit the verified global CODE_COMPLETE_GO record. |
 | B — acceptance | [aura3d-native-acceptance.md](aura3d-native-acceptance.md) | Remote headless browser/visual suites, rendered performance, real or injected browser sessions, device coverage, runtime network capture and authorized live acceptance. | Applicable results are recorded against the frozen candidate; unavailable hardware and unsupported claims stay explicit. |
 
 **No acceptance execution before global code completion.** Write, typecheck and source-test acceptance harnesses in Phase A, but do not launch them. A single completed work package, an experimental label or a partially checked ledger does not open Phase B. Each mixed requirement has a source status and a separate acceptance status; do not require browser evidence to close its source status.

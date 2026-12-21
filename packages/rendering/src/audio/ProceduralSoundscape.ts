@@ -61,6 +61,14 @@ export interface ProceduralSoundscapeOptions {
   readonly generativeScale?: SoundscapeScale | string;
   /** Deterministic virtual-clock mode for synchronized offline MP4 film renders. Default `false`. */
   readonly offlineClock?: boolean;
+  /**
+   * The `AudioContext` live playback runs on, or a function returning it (called on the first `wake()`).
+   * The soundscape never constructs a context: browsers cap live contexts, and cues on separate contexts
+   * cannot be mixed or muted together. `audio.soundscape()` supplies the engine's shared
+   * `AudioContextManager` context. Without one, `wake()` resolves `false` and only the offline renderers
+   * produce sound. `dispose()` disconnects the soundscape from this context and never closes it.
+   */
+  readonly audioContext?: AudioContext | (() => AudioContext | undefined);
   /** Stereo reverb/delay bus wet mix `[0, 1]`. Default `0.28`. */
   readonly reverbWet?: number;
   /** Stereo reverb tail decay seconds `[0.1, 8]`. Default `1.8`. */
@@ -216,6 +224,7 @@ export class ProceduralSoundscape {
   readonly seed: number;
 
   private awake = false;
+  private readonly audioContextSource: AudioContext | (() => AudioContext | undefined) | undefined;
   private audioCtx: AudioContext | null = null;
   private masterGainNode: GainNode | null = null;
   private limiterNode: DynamicsCompressorNode | null = null;
@@ -262,6 +271,7 @@ export class ProceduralSoundscape {
     this.reverbDecaySeconds = reverbDecaySeconds;
     this.rootMidi = rootMidi;
     this.seed = (options.seed ?? 42) | 0;
+    this.audioContextSource = options.audioContext;
   }
 
   get isAwake(): boolean {
@@ -316,18 +326,13 @@ export class ProceduralSoundscape {
       this.awake = true;
       return true;
     }
-    const AudioCtxCtor =
-      typeof globalThis !== "undefined"
-        ? ((globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext })
-            .AudioContext ??
-          (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
-        : undefined;
-    if (!AudioCtxCtor) {
-      this.awake = true;
-      return false;
-    }
     if (!this.audioCtx) {
-      const ctx = new AudioCtxCtor();
+      const source = this.audioContextSource;
+      const ctx = typeof source === "function" ? source() : source;
+      if (!ctx) {
+        this.awake = true;
+        return false;
+      }
       const master = ctx.createGain();
       master.gain.value = this.masterGain;
 
@@ -646,7 +651,9 @@ export class ProceduralSoundscape {
     this.scheduledEvents.length = 0;
     this.awake = false;
     if (this.audioCtx) {
-      void this.audioCtx.close();
+      // The context is injected (usually shared), so detach this soundscape's graph instead of closing it.
+      this.limiterNode?.disconnect();
+      this.masterGainNode?.disconnect();
       this.audioCtx = null;
       this.masterGainNode = null;
       this.limiterNode = null;

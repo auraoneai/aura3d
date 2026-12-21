@@ -225,6 +225,10 @@ export const SLUG_TO_TRACK = {
   "game-feel-hit-stop-screen-shake": "game-kit",
   "procedural-pbr-materials-no-textures": "product-viewer",
   "webgpu-water-sky-fire-typescript": "engine-sdk",
+  // Reference pages added 2026-12-21:
+  "animation-studio": "ai-workflow",
+  cli: "asset-pipeline",
+  packages: "engine-sdk",
 };
 
 /**

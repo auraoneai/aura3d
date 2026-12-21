@@ -1,7 +1,5 @@
 # Game kit: `@aura3d/engine/game`
 
-> three.js has no HUD, touch, session or game-sound layer. This page covers all of them, plus pause and results and camera juice, in one import with nothing extra to install.
-
 The game kit is the full game shell for Aura3D routes: lifecycle, pause and results, a DOM HUD, touch controls, juice (camera punch, flash, hit-stop, rumble, particles), game sound and a sound-effect pack. It ships inside the `@aura3d/engine` package as the `./game` subpath. There is no separate package to install.
 
 ```ts
@@ -46,25 +44,30 @@ void game.ready().then(() => { /* mounted */ }); // never a module top-level awa
 
 ## What is in the kit
 
-- **HUD:** `mountHud`, `HUD_THEMES`, `screenFraction` and the widget specs.
-- **Touch:** touch control presets with named bindings.
-- **Juice:** `createJuice`, `createTweenEngine`, `createOverlayDriver`, `createRumbleDriver`, the fx primitive pool and `FX_PRESETS`.
-- **Session:** `GameSessionImpl`, `attachSessionLifecycle` (pauses on tab hide and toggles pause on Escape, P and gamepad Start; `createGame` attaches it, so do not bind your own pause action to those keys), `createAccessibility` (reduced motion, reduced flash, high contrast).
-- **Sound:** the `sfx` pack, `SFX_IDS` and `sfxUrl(id)`.
-- **Evidence and capture:** `installGameBeacon`, `installEvidenceChannel`, `captureFromUrl`, `lookSignature`.
+- **Session:** `game.session` (`pause`, `resume`, `timeScale`, `scaledDt(dt)`, `hitStop`, `slowMo`), `GameSessionImpl`, `attachSessionLifecycle` (pauses on tab hide and toggles pause on Escape, P and gamepad Start; `createGame` attaches it, so do not bind your own pause action to those keys), `createAccessibility` (reduced motion, reduced flash, high contrast), `loadSettings`, `saveSettings`.
+- **HUD:** `mountHud`, `HUD_THEMES` (`arcade-neon`, `motorsport`, `sports-broadcast`, `sci-fi-telemetry`, `fighting`, `tabletop`, `plain`, `storybook`, `ink-scroll`, `sky-expedition`), `createWidget`, `screenFraction`, `registerGameFonts`, `drawCanvasMinimap`, `updateCompass`, `compassBearing`.
+- **Menus and screens:** `createGameShell`, `createTitleScreen`, `createLoadingScreen`, `createPauseMenu`, `createSettingsMenu`, `createResultsMenu`, `createAboutMenu`, `createContextLostScreen`, `createMenu`, `runTransition`, `domTransitionDriver`, `wireContextLoss`.
+- **Touch and bindings:** `mountTouchControls` with the presets `twin-stick`, `dpad-2btn`, `dpad-4btn`, `steer-pedals`, `aim-drag`, `flight`, `lane-swipe`, `flippers` (`TOUCH_PRESET_GENRE` maps each to a genre); `createBindingStore` for rebindable keys with validation and persistence.
+- **Juice:** `createJuice`, `createTweenEngine`, `createOverlayDriver`, `createRumbleDriver`, `createCameraShake`, `createHitStop`, `createFxParticlePass`, `fxPoolSceneNodes`, `FX_PRESETS`, `audioReactive`.
+- **Feel and VFX sheets:** `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `drainPopups`, `GameRng` ([game-feel.md](game-feel.md)); `createFlipbookAtlas`, `createGradingLut` ([game-vfx-sheets.md](game-vfx-sheets.md)).
+- **Sound:** the `sfx` pack, `SFX_IDS`, `sfxUrl(id)`, `AUDIO_BUSES`.
+- **Record and replay:** `game.record()`, `game.replay(recording)`, `createInputRecorder`, `createDeterministicReplayer`, `serializeReplayRecording`, `parseReplayRecording`, `hashReplayState`.
+- **Presentation and HMR:** `createPresentationMode`, `shouldEnablePresentationMode`, `emitAiActivity`, `createHotState`, `preserveHotState`.
+- **Autoplay:** `createAutoplayHarness`, `readAutoplayFlag` ([game-autoplay.md](game-autoplay.md)).
+- **Motion:** `attachToBone`, `faceTowards`, `createLocomotion`, `createHandBounce`, `createTwoHandGrip`, `createImpactWorld`, `clearCameraEye`, `createSmoothFollow3`, `createFixedStepPresenter`, `createSnapshotInterpolator`, `checkDoubleFrame`, `createFootSlideMeter` (the `motion-*.md` pages).
+- **First frame and evidence:** `warmPrograms`, `summarizeTextureUpgrade`, `texturedNodesReady`, `installGameBeacon`, `installEvidenceChannel`, `createPerfRing`, `jitterReport`.
 
-Subpaths: `@aura3d/engine/game/art`, `@aura3d/engine/game/capture`, `@aura3d/engine/game/util` and `@aura3d/engine/game/styles.css`.
+Subpaths: `@aura3d/engine/game/art`, `@aura3d/engine/game/capture` (`captureFromUrl`, `lookManifest`, `lookSignature`), `@aura3d/engine/game/util` and `@aura3d/engine/game/styles.css`. `@aura3d/engine/v5/game` exports the same surface for apps built on `@aura3d/engine/v5`.
+
+`game.reset()` clears game-owned particles, tweens and hit-stops, then runs your `onReset` callback; scene, physics, HUD, input and audio state stay yours to restore there.
 
 ## Notes
 
-- The kit is built from `packages/game` in this repository. `@aura3d/game` itself stays private; the published surface is the subpath.
-- The published `@aura3d/engine` tarball was installed and the `racing-starter` template built against it as the check for this page.
-- Most ports under `examples/*-port` and many showcase apps still hand-roll their HUD, QA hooks, audio and model loading; at the time of writing only Aura Slam and Splat Rush use the cue bank and QA hook kits. New routes start from the kit; migrating the rest is tracked as library work.
-- Rebindable keys (`createBindingStore`) are private to `@aura3d/game` today; publishing it through this entry is a follow-up.
-- `g.shell.showResults(values)` exists on the contract, but no shipped game uses it (they render their own results DOM). Verify it on your route before relying on it.
+- The kit is built from `packages/game` in this repository. That workspace package is private; the published surface is the subpath.
+- `game.shell.showResults(values)` exists on the contract, but the shipped games render their own results DOM. Verify it on your route before relying on it.
 
 ## Related pages
 
-- One-page walkthrough with a type-checked sample: `docs/agents/build-a-game.md`.
+- Entry guide with every subsystem: [build-a-browser-game.md](../guides/build-a-browser-game.md). Agent walkthrough: [build-a-game.md](../agents/build-a-game.md).
 - Names on one page: `docs/api/game-cheatsheet.md`.
 - Deterministic loop and hooks: `docs/api/qa-kit.md`. Safety net: `docs/api/safety-net.md`. Procedural audio: `docs/api/audio-synth.md`. Production GLBs: `docs/api/model-loader.md`. Scatter and merge: `docs/api/scatter-merge.md`. Shader chunks: `docs/api/glsl-chunks.md`. Cel pass: `docs/api/toon.md`. Racket sports: `docs/api/ball-flight.md`, `docs/api/racket-athlete-rig.md`.

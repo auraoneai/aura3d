@@ -1,6 +1,6 @@
 # Procedural sculpting kernel (`@aura3d/engine/sculpt`)
 
-`@aura3d/engine/sculpt` (added in 5.5.6) builds meshes in TypeScript: curve and surface builders, implicit-SDF sculpting,
+`@aura3d/engine/sculpt` builds meshes in TypeScript: curve and surface builders, implicit-SDF sculpting,
 one-piece SDF limb chains, vertex painting and fairing, and assemblers that turn the result into `geometry.define` /
 `geometry.multiMaterial` input. It is the kernel the showcase games use for their procedural characters, vehicles and props.
 
@@ -8,7 +8,6 @@ Every builder returns plain mesh data (`RawMesh`) or a custom geometry spec. Not
 cache the result with `memoizeGeometry`. Source: `packages/engine/src/sculpt/`, entry `packages/engine/src/public/sculpt.ts`.
 Full declarations are in [`public-api.md`](public-api.md) under `@aura3d/engine/sculpt`.
 
-Exports marked **5.6.0** are new in 5.6.0; the rest shipped in 5.5.6.
 
 ## Types
 
@@ -20,7 +19,7 @@ Exports marked **5.6.0** are new in 5.6.0; the rest shipped in 5.5.6.
 | `TransformOpts` | `{ pos?, rot?, scale? }` for `transformMesh` (Euler XYZ `rot` in radians). |
 | `AuraGroupNode` | The group scene-node type returned by `assembleMultiMaterialNode`. |
 | `SdfLimbCapsule`, `SdfMittenHand`, `SdfLimbChain` | Input shapes for SDF limb chains (capsules, mitten hands, joint `blend`, grid `cell`). |
-| `SculptHairClump`, `SculptHairMassOptions` | Input shapes for `sculptHairMassMesh`. **5.6.0.** |
+| `SculptHairClump`, `SculptHairMassOptions` | Input shapes for `sculptHairMassMesh`. |
 
 ## Vector math, noise and curves
 
@@ -81,12 +80,12 @@ Exports marked **5.6.0** are new in 5.6.0; the rest shipped in 5.5.6.
 | `emptyMesh()` | A valid empty `RawMesh`. |
 | `deformMesh(src, mapper)` | Moves vertices with `(pos, norm, vertexIndex) => newPos` and recomputes welded normals. |
 | `sminPoly(a, b, k)`, `smaxPoly(a, b, k)` | Polynomial (`C^1`) smooth minimum and maximum for SDF blends. |
-| `sminCubic(a, b, k)`, `smaxCubic(a, b, k)` | Cubic (`C^2`) smooth minimum and maximum, softer than the polynomial pair; fall back to `Math.min` / `Math.max` when `k <= 1e-5`. **5.6.0.** |
+| `sminCubic(a, b, k)`, `smaxCubic(a, b, k)` | Cubic (`C^2`) smooth minimum and maximum, softer than the polynomial pair; fall back to `Math.min` / `Math.max` when `k <= 1e-5`. |
 | `sdfEllipsoid(p, center, radii)` | Approximate signed distance to an axis-aligned ellipsoid. |
 | `sdfTaperedCapsule(p, a, b, ra, rb)` | Signed distance to a capsule tapering from radius `ra` to `rb`. |
 | `sculptOrganicSdfMesh(opts)` | Extracts a watertight mesh from `evaluate(x, y, z)` (negative inside) inside `boundsMin`..`boundsMax` with dual surface nets, Taubin fairing and analytic normals. |
 | `sculptCurvedHairLockMesh(opts)` | Curved tapered hair lock along `root -> mid -> tip`. |
-| `sculptHairMassMesh(options)` | One-piece hair mass: scalp shell clipped at a sloped hairline (optional undercut), smooth-unioned clumps and lock grooves. **5.6.0.** |
+| `sculptHairMassMesh(options)` | One-piece hair mass: scalp shell clipped at a sloped hairline (optional undercut), smooth-unioned clumps and lock grooves. |
 | `sculptDrapedGarmentMesh(stations, opts?)` | Lofted garment with cloth folds and fairing. |
 | `sculptStylizedHeadMesh(radius, opts?)` | Stylized head with jaw taper, cheekbones, brow ridge and nose bridge (`+Z` forward). |
 | `sculptStreamlinedHullMesh(length, width, height, opts?)` | Superellipse hull along `Z` for vehicles, pods and boats. |

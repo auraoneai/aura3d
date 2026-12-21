@@ -44,9 +44,9 @@ look renders flat on a void.
    effects, interaction, and what a screenshot must visibly show. When matching
    a concept image or blueprint, call `@aura3d/mcp` `reference_grid` first to
    lock X/Y/Z metric proportions and silhouette bounds before coding geometry;
-   for externally clocked previews follow [6.1 stage timing](../aura3d-core/references/pitfalls.md).
+   for externally clocked previews follow [stage timing](../aura3d-core/references/pitfalls.md#host-clocked-previews-with-definestage).
 2. Pick the starting point in order: a template, a scene kit, `prefabs.*`
-   (including pure-code editable `prefabs.articulated` rigs), 6.4.2 world/render
+   (including pure-code editable `prefabs.articulated` rigs), world/render
    builders (`world.pcg` biome/spline DAGs + SDF road/river exclusions, `world.tree`
    botanical alpha-cutout canopies & dappled shadows, `material.hexTile`,
    `looks.preset("sunfall-cinema" | "after-rain-*")`, `shadows.vsm`,
@@ -97,8 +97,8 @@ look renders flat on a void.
    createAuraApp("#app", { scene: promptPlanToScene(plan), diagnostics: { overlay: true } });
    ```
 
-   `compilePromptPlan` is superseded by `compilePromptPlanV2` (still exported for
-   1-argument callers): do not use it in new code.
+   For a compiled plan with repair hints use `compilePromptPlanV2`; do not use
+   the older `compilePromptPlan` in new code.
 5. Judge the first frame, not the build. Repair from `kit.diagnostics`, the
    console warnings and `aura3d look lint` output; each warning names its cause.
    `prefabs.*` return node arrays, so mount them with `scene().addMany(...)`.
@@ -108,7 +108,7 @@ look renders flat on a void.
 7. Mount one app per route. Never dispose and recreate the app inside a frame
    loop to animate values.
 8. Normal mode only: collect `collectAuraSceneEvidence(scene)` (import it from
-   `@aura3d/engine/devtools`; the root export is deprecated) or the kit evidence, run `npm run build`, and hand screenshots and route health to
+   `@aura3d/engine/devtools`) or the kit evidence, run `npm run build`, and hand screenshots and route health to
    `aura3d-evidence-review`. The template `npm run test` gate runs Playwright;
    run it in CI or on a remote runner, not on the local machine.
 9. Weak screenshot: fix the single biggest issue (tighter framing with

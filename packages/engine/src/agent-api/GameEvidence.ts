@@ -661,3 +661,11 @@ function collectAccessibilityWarnings(sources: readonly GameAccessibilitySource[
 export function unique<T extends string>(values: readonly T[]): readonly T[] {
   return [...new Set(values)].sort();
 }
+
+/**
+ * Bridge for the lean `createAuraApp` facade: before the renderer mounts (or in Node, where it never mounts) the
+ * facade reads this collector so `app.evidence(options)` still reports the runtime nodes, frame clock and every
+ * subsystem the caller passed, without a static import edge from the minimal app path.
+ */
+export const GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY = Symbol.for("aura3d.game.collectRuntimeEvidence");
+(globalThis as Record<symbol, unknown>)[GAME_RUNTIME_EVIDENCE_COLLECTOR_KEY] = collectGameRuntimeEvidence;

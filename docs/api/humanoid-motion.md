@@ -1,9 +1,9 @@
 # Humanoid motion import and playback (`@aura3d/animation`)
 
-**New in 5.6.0.** This module lives in `packages/animation/src/smpl/` and is re-exported from the `@aura3d/animation`
-root of the published 5.6.0 packages. The CLI commands that use it,
+This module lives in `packages/animation/src/smpl/` and is exported from the `@aura3d/animation` root and from
+`@aura3d/engine/animation`. The CLI commands that use it are
 [`aura3d animation import`](cli-reference.md#aura3d-animation-import) and
-[`aura3d animation generate`](cli-reference.md#aura3d-animation-generate), are new in 5.6.0 too.
+[`aura3d animation generate`](cli-reference.md#aura3d-animation-generate).
 
 The module turns motion into a canonical humanoid frame and bakes it onto a rigged GLB:
 
@@ -98,9 +98,9 @@ The module turns motion into a canonical humanoid frame and bakes it onto a rigg
 The bake reports instead of deciding: callers (the CLI included) should fail on `flips`, on a `limbError` above their bound,
 and on `motionDeg` near zero (a frozen T-pose), rather than write a clip that renders a broken body.
 
-## Runtime playback and pose helpers (5.7.0)
+## Runtime playback and pose helpers
 
-**New in 5.7.0.** The canonical clip player and the pose and quaternion helpers the showcase games built on are public on
+The canonical clip player and the pose and quaternion helpers the showcase games built on are public on
 `@aura3d/engine/animation` (source: `packages/animation/src/smpl/animator.ts` and `humanoid.ts`). The games'
 `apps/showcase-port-shared/idol/{motion,humanoid}.ts` are now thin re-exports of these. Import them from
 `@aura3d/engine/animation`: the browser build of the bare `@aura3d/animation` root (its `browser` condition) does not carry
@@ -151,7 +151,6 @@ Quaternions are `[x, y, z, w]` tuples (the package's `Quat` and `Vec3` types):
 | `rotateVec(q, v)` | Rotates a vector. |
 | `eulerZYX(x, y, z)` | The quaternion for the engine's `setRotation(x, y, z)` (Rz·Ry·Rx, X applied first). |
 
-<!-- aura3d-docs-example: exempt uses @aura3d/engine/animation 5.7.0 exports that are not in the packed 5.6.0 candidate -->
 ```ts
 import { createHumanoidAnimator, humanoidLocomotionTime, loadIdolHumanoid, type HumanoidClip } from "@aura3d/engine/animation";
 
@@ -171,7 +170,6 @@ export async function createRunner(url: string, clips: Readonly<Record<"Idle" | 
 
 ## Example
 
-<!-- aura3d-docs-example: exempt uses @aura3d/animation 5.6.0 exports that are not in the packed 5.5.6 candidate -->
 ```ts
 import { bakeHumanoidFramesToGltf, isHyMotionDict, parseGlbJson, readIdolSkeleton, smplMotionToFrames } from "@aura3d/animation";
 

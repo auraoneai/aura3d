@@ -1,4 +1,4 @@
-# Directional shadow softness and box (`shadow.softness`, `shadow.filter`, `shadow.fit`, 5.7.0)
+# Directional shadow softness and box (`shadow.softness`, `shadow.filter`, `shadow.fit`)
 
 The sun's shadow edge has a width you can set. `shadow.softness` on a directional light (or `lights.key`, or a look's
 `key.shadow`) is the reach of the receiver PCF kernel in shadow-map texels, the counterpart of three.js
@@ -22,12 +22,12 @@ void app.ready();
 
 | Field | Unit | Default | Meaning |
 | --- | --- | --- | --- |
-| `softness` | shadow-map texels | unset (same as `1`) | Kernel reach around each receiver. `0` is a hard edge, `1` is the kernel every release before 5.7.0 drew, `2` and `4` are soft. Clamps at `8`. Must be finite and `>= 0` (`SHADOW_SOFTNESS_INVALID` otherwise). |
+| `softness` | shadow-map texels | unset (same as `1`) | Kernel reach around each receiver. `0` is a hard edge, `1` is the default kernel, `2` and `4` are soft. Clamps at `8`. Must be finite and `>= 0` (`SHADOW_SOFTNESS_INVALID` otherwise). |
 | `filter` | | the quality tier's filter | `"hard"`: one depth tap (ignores `softness`). `"pcf"`: the soft kernel on every tier. `"pcss"`: the same kernel as `"pcf"` today (no receiver runs a blocker search). Unset: `low` tier hard, `medium` and up soft. |
-| `lightSize` | | unset | Reserved for a PCSS blocker search. Accepted and not read in 5.7.0. |
+| `lightSize` | | unset | Reserved for a PCSS blocker search. Accepted and not read. |
 
-Leaving `softness` unset changes no pixel: on an M4 Max in Chrome, WebGL2 and WebGPU frames of a PBR floor and a
-`material.shadow` catcher were byte-identical to 5.6.0 with it unset and with `softness: 1`.
+Leaving `softness` unset is the same as `softness: 1`: on an M4 Max in Chrome, WebGL2 and WebGPU frames of a PBR
+floor and a `material.shadow` catcher were byte-identical with it unset and with `softness: 1`.
 
 ## What it reaches
 
@@ -40,7 +40,7 @@ uniform value, not a shader variant: no program recompiles when it changes.
 - Custom shaders that include `a3d_prd02_shadow_lookup` (WebGL2 only): `u_prd02ShadowSoftness` scales the Castaño and
   Vogel footprints the same way.
 
-It applies to the sun's (directional) map. Spot and point shadow tiles keep their own kernel in 5.7.0.
+It applies to the sun's (directional) map. Spot and point shadow tiles keep their own kernel.
 
 ## Kernel by value
 
@@ -49,7 +49,7 @@ The receiver shaders read raw depth with nearest sampling, so the kernel is a se
 | `softness` | Kernel |
 | --- | --- |
 | `0`, or `filter: "hard"` | 1 tap |
-| `0 < s <= 1` | 3 x 3 grid, taps `s` texels apart (`1` = the pre-5.7.0 kernel) |
+| `0 < s <= 1` | 3 x 3 grid, taps `s` texels apart (`1` = the default kernel) |
 | `1 < s <= 2` | 5 x 5 grid over `±s` texels |
 | `s > 2` | 32-tap Poisson disk with the same RMS reach as the `±s` grid |
 
@@ -81,11 +81,11 @@ more cascade coverage, and narrower with a larger map. Under strong magnificatio
 ±1.5-texel bilinear 3 x 3 filter, so for a scene that used `PCFSoftShadowMap` set `shadow.softness` (about `1.5`) rather
 than copying the ignored radius.
 
-## Fixed shadow box: `shadow.fit` (5.7.0)
+## Fixed shadow box: `shadow.fit`
 
 By default the sun's cascades fit the camera frustum (`maxDistance = min(camera.far, 150)`), so the world size of a
 shadow-map texel changes with framing and canvas size, and with it every texel-measured value: `normalBias`, `softness`
-and the acne margin. `shadow.fit` was declared before 5.7.0 and never read; it now pins the sun's map to one fixed
+and the acne margin. `shadow.fit` pins the sun's map to one fixed
 light-space box, the counterpart of a three.js directional `shadow.camera`. Source: `resolveShadowFit` in
 `packages/engine/src/agent-api/compiler/shadows.ts`, `fitFixedDirectionalShadow` in
 `packages/rendering/src/shadows/DirectionalCascadeFitter.ts`.
@@ -120,5 +120,3 @@ void app.ready();
   Size the box to the area shadows must reach.
 - `fit: "camera"` or unset keeps the camera-fit cascades exactly as before. Malformed values throw `SHADOW_FIT_INVALID`.
 - It applies on the default lighting path (`A3D_QR_LIGHTING`, on by default); the legacy flag-off path ignores it.
-- Aura Slam, Slingshot Siege, Aura Diamond and Aura FC passed a `fit` box while it was ignored. They stop passing it in
-  5.7.0, so their shadows keep the camera fit they shipped with; each keeps its box as a constant for a later look pass.

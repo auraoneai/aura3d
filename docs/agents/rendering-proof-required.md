@@ -3,8 +3,8 @@
 Use this before making Aura3D rendering, material, PBR, HDR, WebGPU,
 postprocess, animation, particle, or visual-quality claims.
 
-Read `llms.txt`, `docs/agents/claims-and-boundaries.md`, and
-`docs/rendering/material-matrix.md` first.
+Read [claims and boundaries](claims-and-boundaries.md) first, and find the
+feature in the [rendering guide](../rendering/README.md).
 
 ## Core Rule
 
@@ -15,7 +15,7 @@ not prove root safe API behavior.
 
 ## Claim Labels
 
-Every rendering claim uses one of the seven labels in
+Every rendering claim uses one of the labels in
 [claims-and-boundaries.md](claims-and-boundaries.md#1-claim-labels). If the
 evidence is not root-only browser evidence, do not phrase it as a root
 `createAuraApp` public capability.

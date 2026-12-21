@@ -1,6 +1,6 @@
 # Aura3D 5.0 fixed scope list
 
-Date: 2026-11-02. Source audit: `docs/prds/aura3d-native-current-audit-2026-11-02.json` (`taskResults`, 192 rows), with its sections "Current Source Corrections And Remaining Limits" and "Subsequent Focused Source Work" and `aura3d-native-code-complete.md` ("Recent source work", "Known blockers") superseding older row reasons where they overlap. Targeted `rg` spot-checks of current source were used where a reason was ambiguous.
+Date: 2026-11-02. Source audit: `docs/archive/prds/aura3d-native-current-audit-2026-11-02.json` (`taskResults`, 192 rows), with its sections "Current Source Corrections And Remaining Limits" and "Subsequent Focused Source Work" and `aura3d-native-code-complete.md` ("Recent source work", "Known blockers") superseding older row reasons where they overlap. Targeted `rg` spot-checks of current source were used where a reason was ambiguous.
 
 Owner decisions: 5.0.0 keeps full feature scope. Every partial row is labeled exactly once below. The custody / signed-source runner requirement is dropped; the 4.x ACR build path (`tools/remote-acr/run-source5.sh` for the source pass, `run.sh` for browser acceptance) plus the existing gate tool `tools/native-capability-gate/index.mjs` replace it.
 

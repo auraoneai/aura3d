@@ -1,7 +1,7 @@
 # Architecture Decision Records — the R11 architecture lock
 
-The Aura3D 4.0 architecture contract forbids introducing a
-new engine subsystem for 2.0 without first answering, in writing:
+The Aura3D architecture contract forbids introducing a
+new engine subsystem without first answering, in writing:
 
 1. Does Three.js already solve this?
 2. Does another mature ecosystem library solve this?
@@ -15,7 +15,7 @@ package that introduces a new runtime capability rather than composing existing 
 
 This directory exists because the repository already contains a hand-written rigid-body solver, an
 GOAP/HTN/behaviour-tree AI framework, an ECS, hand-written audio DSP and a video publishing
-pipeline — each introduced without answering those four questions, and each now being removed,
+pipeline, each introduced without answering those four questions, and each now being removed,
 replaced, or (where R8 and R1 refuse removal) **permanently maintained** at a cost far exceeding
 what the ADR would have cost. ADR 0002 is the second mode of the same failure: two
 implementations of vehicle motion, where migrating to the better one turns out to be blocked on
@@ -55,8 +55,8 @@ without command output is not evidence.
 
 ## Index
 
-Maintained as ADRs land. An empty index is a legitimate state — it means no new subsystem has
-been introduced, which is the intended default for 2.0. ADR 0001 is not a new subsystem; it
+Maintained as ADRs land. An empty index is a legitimate state: it means no new subsystem has
+been introduced, which is the intended default. ADR 0001 is not a new subsystem; it
 records why an existing one could not be removed.
 
 | ADR | Title | Status |
@@ -70,7 +70,7 @@ records why an existing one could not be removed.
 | [0007](0007-ecs-and-scripting-are-optional-compatibility-layers.md) | ECS and scripting are optional compatibility/authoring layers | accepted; supersedes ADR 0001 permanence |
 | [0008](0008-browser-roots-and-node-utilities-are-separated.md) | Browser package roots and Node-only utilities are separated | accepted |
 | [0009](0009-runtime-descriptors-cannot-claim-capabilities.md) | Public descriptors cannot claim unmounted runtime capabilities | accepted |
-| [0010](0010-lean-entrypoints-compose-existing-owners.md) | Lean entrypoints compose existing owners | accepted |
+| [0010](0010-lean-entrypoints-compose-existing-owners.md) | Lean entrypoints compose existing owners | superseded (lean package removed in 4.0.0; the composition rule still applies) |
 | [0011](0011-public-rendering-adapters-remain-owned-by-rendering.md) | Public rendering adapters remain owned by rendering | accepted |
 | [0012](0012-external-generated-asset-import-stays-cli-owned.md) | External generated-asset import adapters stay CLI-owned | accepted; adapter retired in 5.7.0 |
 | [0013](0013-game-visual-surface-first-party.md) | Game-library visual surface ships as first-party subsystems owned by existing packages | accepted |

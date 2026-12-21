@@ -1,10 +1,8 @@
 # Audio synth kit (`@aura3d/audio`, also `@aura3d/engine/audio`)
 
-> three.js ships positional audio primitives and no game sound layer. This kit adds a procedural cue bank, a step sequencer and tone loops on the page's one audio context, with no samples or assets to load.
+The synth kit generates game sound in code: a cue bank of oscillator and noise layers, a lookahead step sequencer for music, continuous tone loops for drones and beds, and a sprite-sheet player for recorded takes. It needs no audio files for synthesised cues.
 
-Procedural sound cues with no samples and no assets. Games kept re-writing the same Web Audio synth (ten `audio.ts` files); this kit is that code, once.
-
-It sits on the page's single `AudioContextManager`, so the one-`AudioContext`-owner rule still holds: the kit never constructs a context itself.
+It sits on the page's single `AudioContextManager`, so the one-`AudioContext`-owner rule holds: the kit never constructs a context itself. For sample-backed game audio, use [`createGameSoundEngine`](../audio/README.md#game-sound-engine); for the overview of the whole audio package, see [docs/audio/README.md](../audio/README.md).
 
 ```ts
 import { createCueBank, createStepSequencer, createToneLoop, noteFrom, SCALES, scaleSemitones } from "@aura3d/engine/audio";
@@ -56,8 +54,22 @@ Options: `cues`, `manager` or `context` (inject for tests/offline), `masterGain`
 
 ## Music and beds
 
-- `createStepSequencer(bank, { bpm, stepsPerBeat, step })` is a lookahead scheduler on the music bus: your `step(index, at, stepSeconds, voice)` callback schedules notes at sample-accurate times. `start()`, `stop()`, `setBpm()`.
-- `createToneLoop(bank, { voices, noise, filter })` is a continuous, parameter-driven bed (engine drone, wind, pad). `set({ pitch, cutoff, gain, noiseGain })` moves it smoothly each frame.
+- `createStepSequencer(bank, { bpm, stepsPerBeat, step })` is a lookahead scheduler on the music bus: your `step(index, at, stepSeconds, voice)` callback schedules notes at sample-accurate times. `start()`, `stop()`, `setBpm()`. `stepsPerBeat` defaults to 2 (eighth notes) and `lookahead` to 0.2 s.
+- `createToneLoop(bank, { voices, noise, filter, bus })` is a continuous, parameter-driven bed (engine drone, wind, pad). Call `start()`, then `set({ pitch, cutoff, gain, noiseGain })` each frame to move it smoothly; it starts silent until driven.
+
+```ts
+const seq = createStepSequencer(bank, {
+  bpm: 132,
+  step: (index, at, stepSeconds, voice) => {
+    if (index % 2 === 0) voice({ at, dur: stepSeconds * 0.9, gain: 0.12, freq: note(scaleSemitones(SCALES.minorPentatonic, index % 5)) });
+  }
+});
+seq.start();
+
+const drone = createToneLoop(bank, { voices: [{ freq: 55, type: "sawtooth" }], filter: { type: "lowpass", freq: 600 } });
+drone.start();
+drone.set({ pitch: 1.2, cutoff: 900 });
+```
 
 ## Recorded takes: `createSampleSlices`
 
@@ -98,12 +110,16 @@ How a game maps a contact to gain, pan, filter and rate stays in the game; the k
 
 `midiToHz`, `semitoneHz`, `noteFrom(baseHz)`, `SCALES` (major, minor, pentatonic, minorPentatonic), `scaleSemitones(scale, degree)` (wraps by octaves, both directions) and `createNoiseSource(seed)`.
 
-## Relation to `createGameSoundEngine`
+## Relation to the rest of the audio stack
 
-`createGameSoundEngine` plays authored audio assets with spatial voices, a reverb send and mastering. This kit is for games that generate their sounds in code; both share the same `AudioContextManager`.
+- `createGameSoundEngine` (same package) plays authored audio assets with spatial voices, a reverb send and a master limiter. This kit is for games that generate their sounds in code; both share the same `AudioContextManager`.
+- `createGameAudio` (`@aura3d/engine` root) is the route-facing controller used by the game kit; its cues may also be procedural (`play` callback).
+- `audio.soundscape` (`@aura3d/engine` root) is a separate zero-asset ambience synthesiser with an offline WAV renderer for film takes.
 
-## Migrated example
+See [docs/audio/README.md](../audio/README.md) for the full map.
 
-`examples/splat-rush-port/audio.ts` is built on this kit: the cue table, a 132 BPM step sequencer and `setMusicLevel` replace about 190 lines of hand-rolled Web Audio.
+## Examples in the repo
 
-Aura Slam's sound layer (`examples/aura-slam/audio/audio.ts`) is built on the bank, `createSampleSlices` and the `data` payload; its tests replay the original `tennis-audio.js` against a recording fake context and compare every gain, pan, filter, rate and take.
+- `examples/shared/runner-kit/audio-kit.ts` wraps `createCueBank`, `createStepSequencer` and `setMusicLevel` for the runner ports (`examples/splat-rush-port/audio.ts` uses it).
+- `examples/aura-slam/audio/audio.ts` is built on the bank, `createSampleSlices` and the `data` payload. `tests/unit/aura-slam/audio.test.ts` replays the original game's audio against a recording fake context and compares gains, pans, filters, rates and takes.
+- Kit tests: `tests/unit/audio-synth/synth.test.ts`, `tests/unit/audio-synth/sample-slices.test.ts`.

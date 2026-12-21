@@ -21,7 +21,7 @@ aura3d assets resolve "garden fence"                            # no asset found
 | 2 Open sources | A directly downloadable, licence-clear match from the curated library, the starter pack, Khronos samples, Poly Haven, ambientCG and the jsDelivr CC0 mirror. The title must contain the main noun ("wooden bridge" never resolves to a carved elephant); models must fit the role triangle budget; the report shows triangles and size. Admission records sha256, provenance and licence, then typegen. | free |
 | 3 Procedural | Prints a paste-ready snippet built from `primitives` and `group` for common props (crate, barrel, table, chair, tree, rock, fence, lamp, building, car placeholder). | free |
 
-Read the decision report: the chosen rung, why, and what was skipped. `--role hero|prop|background|character|texture|hdri` sets the budget and the kind of file; `--json` prints the report. Without `--role`, `resolve` uses the `prop` budget. If nothing is admitted and no recipe applies (characters, textures and HDRIs have no procedural recipe), it exits with code 1. `--budget` and `--allow` were removed in 5.7.0 and now fail with an error.
+Read the decision report: the chosen rung, why, and what was skipped. `--role hero|prop|background|character|texture|hdri` sets the budget and the kind of file; `--json` prints the report. Without `--role`, `resolve` uses the `prop` budget. If nothing is admitted and no recipe applies (characters, textures and HDRIs have no procedural recipe), it exits with code 1. `--budget` and `--allow` are not accepted (they fail with an error).
 
 `resolve` is the build-time asset finder three.js does not have: it checks your project, then open licence-clear sources, then a procedural recipe, and admits the pick so production scenes load only admitted files (`model(assets.x)`, sha256 checked). Nothing is fetched from a hosted catalog at runtime.
 
@@ -52,7 +52,7 @@ npx @aura3d/cli@latest assets validate --asset robot --source --no-placeholders 
 
 Reject a candidate when: license, source or author is missing or temp-path only; a character claims animation but `skins === 0` or has no usable clips; bounds are extreme or orientation is unknown; the hash duplicates another asset unexplained; it is a raw, unoptimised export (section 5).
 
-Other formats (FBX, OBJ, DAE, USD/USDA/USDZ, PLY, STL, 3MF, VOX, BVH) convert first, then admit the GLB (5.6.0; partial parity, every importer loss is printed as a diagnostic):
+Other formats (FBX, OBJ, DAE, USD/USDA/USDZ, PLY, STL, 3MF, VOX, BVH) convert first, then admit the GLB (partial parity; every importer loss is printed as a diagnostic):
 
 ```bash
 aura3d assets convert ./assets/robot.fbx --out ./assets/robot.glb --embed-textures   # --unit-scale 0.01 for centimetres, --up z for Z-up OBJ/PLY/STL/BVH
@@ -63,9 +63,9 @@ aura3d assets preview ./assets/robot.n.glb --out robot-views.png                
 `add` makes a real PNG thumbnail for glTF/GLB models and PNG/JPEG/WebP textures (`assets thumbnail` reruns it); like `preview` it is a CPU base-colour view in the bind pose, never GPU evidence. `aura3d assets slim <file.glb>` re-encodes PNG normal maps as JPEG q92 and never writes a larger file; normal maps on glossy materials (median roughness under 0.45, or metallic) stay PNG unless `--allow-glossy` (lessons A12). `aura3d assets inspect <file.glb> --pbr` prints per-material metalness, roughness and normal-tilt percentiles with `PBR_*` warnings, and `aura3d assets validate --pbr` runs those warnings over the manifest (A11).
 
 
-## 4. Generate on fal.ai: Idol models and HY-Motion clips (5.6.0, the default paid lane)
+## 4. Generate on fal.ai: Idol models and HY-Motion clips (paid)
 
-The 30 live games' lifelike models and motion come from this lane.
+The only paid lane. It needs your own fal.ai key and spends money per call; run `--dry-run` first to see the cost (prices are printed by `aura3d help assets generate` and `aura3d help animation generate`).
 
 ```bash
 aura3d assets generate "weathered wooden rowing boat" --name rowboat --kind vehicle --size length=4 --dry-run   # prints the cost, submits nothing

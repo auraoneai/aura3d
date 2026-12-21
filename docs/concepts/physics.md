@@ -1,161 +1,119 @@
 # Physics
 
-> three.js ships no physics layer, so you pick a solver and sync it to your meshes yourself. In Aura3D `app.physics` is on the live app, from `@aura3d/engine` with no deep imports: bodies declared on scene nodes, impulses, trigger sensors, raycasts, collision layers and joints.
+Aura3D ships physics in four layers. Pick the highest one that does the job:
 
-Aura3D physics has two layers, and the distinction matters when you are deciding what to reach for:
+| Layer | Import | What it is for |
+| --- | --- | --- |
+| `app.physics` | `@aura3d/engine` (on every `createAuraApp` app) | Gameplay physics on a mounted scene: bodies declared with `.physics({...})`, runtime bodies, impulses, joints, sensors, raycasts, collision layers, events, debug lines. |
+| `physics` namespace | `@aura3d/engine` | Standalone worlds without an app (`physics.world`, `physics.worldAsync`, `physics.worldFromScene`), shape helpers, and scene-node builders for particle fluids, destructible walls, deformables, MLS-MPM, GPU AVBD, Voronoi shatter, XPBD ropes and Pacejka vehicles. |
+| Solver package | `@aura3d/engine/physics` (also published as `@aura3d/physics`) | The classes underneath: `PhysicsWorld`, `RigidBody`, `Collider`, `Shape`, `Constraint`, `PhysicsStepper`, kinematic and hitbox worlds, mesh BVH and surface queries, and the advanced solver classes. See [the solver package reference](../physics/runtime.md). |
+| Rapier adapter | `@aura3d/physics-rapier` | A direct, Aura3D-typed adapter over Rapier (`createRapierPhysics`) for projects that want Rapier's own body, joint, character and vehicle model. |
 
-- **`app.physics`** — the public runtime on a live app. This is what you use to build a game.
-  Reachable from `@aura3d/engine` with no deep imports.
-- **`@aura3d/physics`** — the solver underneath (`PhysicsWorld`, `RigidBody`, `Collider`,
-  `Constraint`, `MeshBVH`, `SurfaceQuery`), over either a `cannon-es` or a native `aura-js`
-  backend. You do not need it for gameplay code.
+Every rigid-body path above runs on one solver: Rapier (`@dimforge/rapier3d-compat@0.20.0`). `PhysicsWorldDescriptor.backend` accepts only `"rapier"` or `"auto"`. The reasoning is recorded in [docs/architecture/physics-backend-decision.md](../architecture/physics-backend-decision.md). Navigation (navmesh, paths, crowds) is a separate optional package; see [Navigation](#navigation) below.
 
-In the retired 1.x line only the second layer existed in any usable form. `.physics({ type: "dynamic" })`
-let you declare a body and watch it fall; there was no handle to push it, no collision callback,
-and no query. Declaring a simulation you cannot interact with is not a physics API, and it is why
-the library had four hardcoded genre kits and no path to a fifth.
+Game-level motion that is not rigid-body simulation (platformer, racing and fighting kits, `game.kinematicBody`, `game.collisionWorld`) lives in the `game` namespace and is documented in the [browser game guide](../guides/build-a-browser-game.md).
 
 ## Install the Rapier backend
 
-Physics runs on `@dimforge/rapier3d-compat`, an optional peer of `@aura3d/engine`. Install it once in any project that calls `.physics({...})`, `app.physics`, `preloadPhysics()` or
-`new PhysicsWorld()`:
+`@dimforge/rapier3d-compat` is an optional peer of `@aura3d/engine`. Install it in any project that declares `.physics({...})`, touches `app.physics`, calls `preloadPhysics()`, builds a `PhysicsWorld`, or uses a genre kit that builds one:
 
 ```bash
 npm install @dimforge/rapier3d-compat@0.20.0
 ```
 
-If it is missing, the failure is typed and immediate rather than an anonymous string:
+Installing `@aura3d/physics` or `@aura3d/physics-rapier` pulls Rapier in through their dependencies.
 
-- `error.code === "PHYSICS_BACKEND_MISSING"` and `error.installCommand` holds the command above (thrown by `app.physics`,
-  `new PhysicsWorld()`, `createRapierPhysics()`; `preloadPhysics()` rejects with it).
-- `createAuraApp` keeps the app alive: `app.diagnostics().errors` contains the message, the canvas shows the error overlay, and the console logs it. Declared bodies stay unsimulated.
+When the backend is missing, the failure is typed:
+
+- `error.code === "PHYSICS_BACKEND_MISSING"` and `error.installCommand` holds the command above. `app.physics`, `new PhysicsWorld()` and declared bodies throw it synchronously; `createRapierPhysics()` and `preloadPhysics()` reject with it.
+- `createAuraApp` keeps the app alive: `app.diagnostics().errors` contains the message, the canvas shows the error overlay, and declared bodies stay unsimulated.
 - `aura3d doctor` fails a project whose `src/` uses physics while the backend cannot be resolved, and prints the same command.
 
-### What installing Rapier costs, and how to pay it only when you use physics
+## Loading: eager, lazy, stripped
 
-Eager builds initialize Rapier with top-level `await`. That makes `app.physics` and `new PhysicsWorld()` usable synchronously as
-soon as the engine is imported. The Aura3D Vite plugin supports two ways to avoid loading Rapier for apps that do not use it.
+Rapier is a large WASM module, so the engine lets you pay for it only when physics is used.
+
+**Browser builds of the packed `@aura3d/engine` load Rapier on demand.** A scene with declared bodies starts the download during mount. Before you use physics synchronously, await one of:
+
+- `await app.ready()` after mounting a scene with bodies, or `await app.physics.ready?.()` before imperative `app.physics` calls (`ready` is optional in the `AuraPhysicsRuntime` type, but every runtime the engine returns provides it).
+- `await preloadPhysics()` from `@aura3d/engine` before constructing a standalone world or a genre kit synchronously.
+- `await physics.worldAsync(options)` or `await physics.worldFromSceneAsync(scene)`, which load the solver and build the world in one step.
+- `await ensurePhysics()` from `@aura3d/engine/physics` (also exported by `/physics/world` and `@aura3d/physics-rapier`).
+
+`physicsLoadMode` reports how the current build loads Rapier (`"eager" | "on-demand" | "stripped"`), and `physicsInitMode` reports `"top-level-await"` or `"lazy"`. To force one mode at runtime, pass `physics: { load: "eager" }` or `physics: { load: "on-demand" }` to `createAuraApp`.
+
+**The Vite plugin chooses at build time.** `aura3d()` from `@aura3d/assets/vite` takes `physics: "auto" | "lazy" | true | false`:
 
 ```ts
 // vite.config.ts
 import { defineConfig } from "vite";
 import { aura3d } from "@aura3d/assets/vite";
 
-export default defineConfig({ plugins: [aura3d()] }); // physics: "auto" (default) | "lazy" | true | false
+export default defineConfig({ plugins: [aura3d({ physics: "auto" })] });
 ```
 
-- **`physics: "auto"` (default): strip at build time.** On `vite build` the plugin walks your app's own module graph (your source,
-  including dynamically imported modules and shared folders outside the Vite root, plus any third-party dependency that itself
-  depends on `@aura3d/*` or Rapier). Any mention of physics keeps Rapier: `.physics(`, `app.physics`, `preloadPhysics`,
-  `ensurePhysics`, `PhysicsWorld`, `@aura3d/physics`, `@dimforge/rapier*`, rigid bodies, colliders, character controllers, vehicles,
-  ragdolls, scene kits and every genre kit (`game`, `games`, `createGame*`), case-insensitive, comments and strings included.
-  Engine APIs that declare bodies internally keep it too, even when your code never spells a physics word: the name of every
-  public engine export or namespace member whose implementation declares bodies or colliders or uses the physics world
-  (for example `prefabs.miniGolfHole()` and `prefabs.miniGolfCourse()`, which build static walls and a dynamic ball) is generated
-  from the engine sources into `packages/assets/src/vite/physicsEntryPoints.generated.ts`, and a unit test fails when that list
-  falls behind the engine. When the scan cannot tell which member you use, it keeps Rapier: `prefabs[name]`,
-  `Object.values(prefabs)`, passing `prefabs` along, an `import * as engine from "@aura3d/engine"` used other than as
-  `engine.member`, or `import("@aura3d/engine")`. Only when there is no mention at all is the solver module replaced by a stub
-  without a Rapier import, so no Rapier chunk is emitted.
-  The build log says which way it went (`[aura3d] physics kept ("physics" in src/level.ts)` or `[aura3d] physics stripped: ...`).
-  The scan reads text, so it cannot see physics reached only through a name assembled at runtime (`app[["ph", "ysics"].join("")]`):
-  set `aura3d({ physics: true })` for such an app. If a stripped app uses physics after all, `app.physics`,
-  `new PhysicsWorld()` and `preloadPhysics()` throw the typed error with `error.code === "PHYSICS_BACKEND_MISSING"` and the message
-  `PHYSICS_BACKEND_MISSING: physics was stripped at build time because no physics usage was found; set aura3d({ physics: true }) in vite.config`.
-  `vite dev` never strips; neither does an SSR build. `physics: true` never strips, `physics: false` always does.
-- **`physics: "lazy"`: download on first use.** Rapier stays in the build as a separate chunk but is fetched only when a scene
-  declares `.physics({...})` bodies (initial scene, `app.setScene` or a runtime node add) or `app.physics` is first touched. Until it
-  has loaded, declared bodies and `onCollision` / `onCollisionWith` / `onTriggerEnter` / `onTriggerExit` handlers are queued and
-  applied in order on load, `app.physics.step()` and `contacts()` return `[]`, and every other `app.physics` call (`createBody`,
-  `createJoint`, `bodies.*`, `queries.*`, `gravity()`, ...) throws a typed error with `error.code === "PHYSICS_NOT_READY"` that tells
-  you to `await app.physics.ready?.()` (`ready` is optional in the `AuraPhysicsRuntime` type so the 5.2.0 addition stays non-breaking; the engine always provides it) or `await app.ready()`, which also waits for a load in flight. After that, `app.physics` is the
-  same object and behaves exactly like the eager build. Code that calls `app.physics.createBody(...)` right after `createAuraApp(...)`
-  therefore needs one `await app.physics.ready?.()` first. In this plugin mode, await `ensurePhysics()` from
-  `@aura3d/engine/physics` before calling a genre kit or `createGame` that constructs worlds synchronously.
+- `"auto"` (default): on `vite build` the plugin scans your app's module graph for physics usage. Any match keeps Rapier: `.physics(`, `app.physics`, `preloadPhysics`, `ensurePhysics`, `PhysicsWorld`, `@aura3d/physics`, `@dimforge/rapier*`, genre kits (`game`, `games`, `createGame*`), and every engine export that declares bodies internally. That list is generated from the engine source into `packages/assets/src/vite/physicsEntryPoints.generated.ts`. When the scan cannot tell which member you use (`prefabs[name]`, `import("@aura3d/engine")`), it keeps Rapier. Only when nothing matches is the solver replaced with a stub, so no Rapier chunk is emitted. The build log prints `[aura3d] physics kept (...)` or `[aura3d] physics stripped: ...`. A stripped app that uses physics anyway gets `PHYSICS_BACKEND_MISSING` with the message `physics was stripped at build time because no physics usage was found; set aura3d({ physics: true }) in vite.config`. `vite dev` and SSR builds never strip.
+- `"lazy"`: Rapier stays in the build as a separate chunk and is fetched when a scene declares bodies or `app.physics` is first touched. Until it loads, declared bodies and `onCollision` / `onCollisionWith` / `onTriggerEnter` / `onTriggerExit` handlers queue, `app.physics.step()` and `contacts()` return `[]`, and every other `app.physics` call throws a typed error with `error.code === "PHYSICS_NOT_READY"`.
+- `true` always keeps Rapier; `false` always strips it.
 
-The packed root `@aura3d/engine` defers Rapier in standard browser builds without the Vite plugin. Scenes with
-declared bodies start loading the solver during mount. Await `app.ready()` after mounting such a scene, or
-`app.physics.ready?.()` before using imperative app physics. For standalone worlds and genre kits, call
-`await preloadPhysics()` from `@aura3d/engine` before the first synchronous construction. You can also use
-`await physics.worldAsync(options)` when you want to create a standalone world and load the solver in one step.
-The existing `await ensurePhysics()` from `@aura3d/engine/physics` also prepares the browser root for synchronous
-construction, including apps that explicitly select `physics: { load: "eager" }`.
-Node and Vite plugin builds using `physics: "auto"` or `physics: true` keep eager initialization for apps that use
-physics. Other bundlers can select `aura3d-physics-eager` if they need the same synchronous startup.
+The measurements behind this design (chunk sizes, network timelines, identical simulation results across modes) are in `evidence/physics-519/README.md`.
 
-Historical measurements used a clean Vite 8 consumer with Rapier installed, the `@aura3d/engine@5.0.2` dependency tree,
-gzip at level 9, and scripts fetched by headless Chrome with the real GPU.
+**Bundler targets without top-level await.** The eager initializer uses top-level `await`, which needs an ES2022+ module build. For `es2020`, IIFE or CJS output, resolve the `aura3d-no-tla` condition (esbuild `conditions`, Vite `resolve.conditions`, Rollup node-resolve `exportConditions`) and call `await ensurePhysics()` before creating a world. Other bundlers that need the synchronous eager start can select the `aura3d-physics-eager` condition.
 
-| App | Build | JS emitted | gzip | Rapier chunk | Rapier fetched |
-| --- | --- | --- | --- | --- | --- |
-| one lit box, no physics | 5.0.2 (npm), no plugin | 9.40 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
-| one lit box, no physics | historical packed candidate, no plugin | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
-| one lit box, no physics | `aura3d()` (auto) | **6.55 MB** | **1.93 MB** | **none** | never |
-| one lit box, no physics | `aura3d({ physics: "lazy" })` | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | never (not used) |
-| recipe 16 (physics at startup) | `aura3d()` (auto: kept) | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | at startup |
-| intro scene, physics scene after 2.5 s | `aura3d({ physics: "lazy" })` | 9.41 MB | 3.01 MB | 2.85 MB (1.08 MB gzip) | 2.78 s, on first use |
+## `app.physics`: gameplay physics on a mounted app
 
-The physics app's output with `aura3d()` is byte-identical to the build without the plugin, and recipe 16 reports the same state
-after 140 fixed steps in every configuration (eager, `auto`, `lazy`, 5.0.2: `solidHits 109`, `firstCrateHitStep 78`, identical body
-positions) with byte-identical frames. The numbers, chunk lists and network timelines are in `evidence/physics-519/`.
-
-- Installing `@aura3d/physics` or `@aura3d/physics-rapier` from npm also installs Rapier through their dependencies.
-- The `aura3d-no-tla` condition (see "Bundler targets and top-level await" below) does not avoid the download: it only moves the WASM
-  initialisation off the import path, and that module still starts loading Rapier as soon as it is evaluated.
-- Rapier's separate-`.wasm` build (`@dimforge/rapier3d`, not `-compat`) would be smaller on the wire (measured for 0.20.0: a 2.02 MB
-  `.wasm`, 0.76 MB gzip, plus 0.24 MB of JS glue, against the compat chunk's 2.85 MB / 1.08 MB gzip with the WASM inlined as base64)
-  and could be compiled while streaming and cached on its own, but it imports the `.wasm` as an ES module, which needs a WASM bundler
-  plugin in every consumer and a different package name. It is not used: switching would break existing installs.
-- Standard browser builds of `@aura3d/engine` now defer Rapier on demand (as documented above) via `preloadPhysics()`, `physics.worldAsync()` and `ensurePhysics()`, while Node and Vite plugin `physics: "auto"`/`true` builds keep synchronous startup for apps that use physics.
-
-A complete example is recipe 16 in `docs/agents/recipes.md` (`docs/agents/recipes-src/physics-basics`).
-
-## Push a crate
-
-Every snippet below uses `@aura3d/engine` only.
+Declare bodies on scene nodes, or create them at runtime. Bodies declared on nodes are registered under the node name.
 
 ```ts
-import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
+import { createAuraApp, createCollisionLayers, material, primitives, scene } from "@aura3d/engine";
+
+const layers = createCollisionLayers({
+  bullet: ["enemy", "wall"],
+  enemy: ["bullet", "wall"],
+  wall: ["bullet", "enemy"]
+});
 
 const app = createAuraApp("#stage", {
-  scene: scene().add(
-    primitives.box({ name: "crate", material: material.pbr({ color: "#c98b4b" }) })
+  scene: scene()
+    .add(primitives.box({ name: "ground", size: [14, 0.5, 8] }).position(0, -0.25, 0)
+      .physics({ type: "static", shape: "box", halfExtents: [7, 0.25, 4] }))
+    .add(primitives.box({ name: "crate", material: material.pbr({ color: "#c98b4b" }) })
       .position(0, 0.5, 0)
-      .physics({ type: "dynamic", shape: "box", halfExtents: [0.25, 0.25, 0.25], mass: 1 })
-  )
+      .physics({ type: "dynamic", shape: "box", halfExtents: [0.25, 0.25, 0.25], mass: 1 })),
+  physics: { layers, gravity: [0, -9.81, 0] }
 });
 
-// Bodies declared on scene nodes are registered under their node name.
-app.physics.bodies.require("crate").applyImpulse([4, 0, 0]);
-
-app.onFrame(({ dt }) => {
-  app.physics.step(dt);
-});
+async function start(): Promise<void> {
+  await app.ready(); // the Rapier backend is loaded once this resolves
+  app.physics.bodies.require("crate").applyImpulse([4, 0, 0]);
+  app.onFrame(({ dt }) => {
+    app.physics.step(dt);
+  });
+}
+void start();
 ```
 
-`applyForce` accumulates over a step; `applyImpulse` changes velocity immediately. Both wake a
-sleeping body, so you do not have to remember to.
+Call `start()` from a function, never as a module top-level `await`: a module-level `await` on an engine promise can deadlock a production Vite build.
 
-## Detect a pickup
+What `app.physics` offers (`AuraPhysicsRuntime`):
 
-Sensors report overlaps and never push. `onTriggerEnter` fires once per overlap rather than every
-frame, so a pickup cannot be collected twice.
+| Area | Members |
+| --- | --- |
+| Bodies | `bodies.get/require/has/ids/all`, `createBody(spec)`, `removeBody(id)`. A body handle has `position`, `velocity`, `angularVelocity`, `sleeping`, `applyForce`, `applyTorque`, `applyImpulse`, `applyAngularImpulse`, `applyImpulseAtPoint`, `setVelocity`, `setAngularVelocity`, `setPosition`, `teleport`, `wake`, `sleep`. |
+| Joints | `createJoint({ kind, bodyA, bodyB, anchor, axis, ... })` with `kind` one of `fixed`, `hinge` (alias `revolute`), `slider` (alias `prismatic`), `ball-socket`, `spring`, `motorised-hinge`. Anchors are world space. The handle has `setEnabled`, `setMotorSpeed`, `remove`. |
+| Queries | `queries.raycast`, `raycastAll`, `sphereCast`, `overlapSphere`, `overlapBox`. Each takes `maxDistance`, `layers` and `ignore` (body ids). |
+| Events | `onCollision`, `onCollisionWith(nodeName, ...)`, `onTriggerEnter`, `onTriggerExit`. Events carry `phase` (`begin`/`stay`/`end`), both body handles and node names, `normal`, `point`, `penetration`, `sensor` and `relativeSpeed`. |
+| Stepping | `step(dt)`, `contacts()`, `gravity()`, `setGravity()`, `backend()` (solver selection plus CCD telemetry), `ready()`. |
+| Debug | `debugLines(options)` returns plain line segments for colliders, contacts, normals, joints, sleeping bodies and any rays you pass; `debugBudget(options)` reports requested, emitted and dropped line counts. |
+| Layers | `layers` holds what you passed as `createAuraApp(..., { physics: { layers } })`. `createCollisionLayers` supports up to 16 layers; masked pairs generate no contacts. |
+
+App options under `physics`: `layers`, `gravity`, `seed` (recorded repeatability provenance), `continuousCollision`, `bindNodes` (write each dynamic body's pose back to its runtime node after every `step()`; off by default), and `load`.
+
+Sensors and a pickup:
 
 ```ts
-import { createAuraApp, scene } from "@aura3d/engine";
-
-const app = createAuraApp("#stage", { scene: scene() });
-
 const collected = new Set<string>();
-app.physics.createBody({
-  name: "ammo",
-  type: "static",
-  shape: "sphere",
-  radius: 0.3,
-  position: [2, 0.3, 0],
-  sensor: true
-});
-
+app.physics.createBody({ name: "ammo", type: "static", shape: "sphere", radius: 0.3, position: [2, 0.3, 0], sensor: true });
 app.physics.onTriggerEnter((event) => {
   const pickup = [event.nodeA, event.nodeB].find((name) => name === "ammo");
   if (pickup && !collected.has(pickup)) {
@@ -165,89 +123,111 @@ app.physics.onTriggerEnter((event) => {
 });
 ```
 
-Collision events carry both node names, the contact point and normal, penetration depth, and
-`relativeSpeed` — the approach speed along the normal. That last one is what separates a landing
-from a crash, and without it gameplay code has to cache last-frame velocities itself.
-
-## Raycast for line of sight
+A motorised door hinge:
 
 ```ts
-import { createAuraApp, scene } from "@aura3d/engine";
-
-const app = createAuraApp("#stage", { scene: scene() });
-
-const hit = app.physics.queries.raycast([0, 1, 0], [0, 0, -1], { maxDistance: 20 });
-if (hit) {
-  // `hit.nodeName` is the scene node, so you can act on it directly.
-  hit.body.applyImpulse([0, 2, 0]);
-}
-```
-
-`raycastAll`, `sphereCast`, `overlapSphere` and `overlapBox` are also available. Prefer
-`sphereCast` over `raycast` when the moving thing has width: a zero-radius ray slips between
-colliders a real projectile would hit. Every query accepts `ignore` (skip these body ids, so a
-shooter does not hit itself) and `layers`.
-
-## Bullets that hit enemies but not each other
-
-Collision layers are declared on the app, because a mask is only meaningful relative to the
-complete set of layers.
-
-```ts
-import { createAuraApp, createCollisionLayers, scene } from "@aura3d/engine";
-
-const layers = createCollisionLayers({
-  bullet: ["enemy", "wall"],
-  enemy: ["bullet", "wall"],
-  wall: ["bullet", "enemy"]
-});
-
-const app = createAuraApp("#stage", {
-  scene: scene(),
-  physics: { layers, gravity: [0, 0, 0] }
-});
-
-app.physics.createBody({ name: "bullet-1", shape: "sphere", radius: 0.05, mass: 0.05, layer: "bullet" });
-```
-
-Masked pairs generate no contacts at all, rather than being filtered after the solver has already
-pushed them apart. `tests/clean-room/top-down-shooter` is a complete worked example in 176 lines.
-
-## Build a hinged door
-
-Six joint kinds are available: `fixed`, `hinge`, `slider`, `ball-socket`, `spring` and
-`motorised-hinge`. Anchors are given in world space, because that is what a level author knows —
-the hinge is at the door frame.
-
-```ts
-import { createAuraApp, scene } from "@aura3d/engine";
-
-const app = createAuraApp("#stage", { scene: scene() });
-
 app.physics.createBody({ name: "frame", type: "static", shape: "box", position: [0, 0.6, 0], halfExtents: [0.06, 0.6, 0.06] });
 app.physics.createBody({ name: "door", shape: "box", mass: 2.4, position: [0.55, 0.6, 0], halfExtents: [0.5, 0.55, 0.04] });
-
 const door = app.physics.createJoint({
-  kind: "motorised-hinge",
-  bodyA: "frame",
-  bodyB: "door",
-  anchor: [0, 0.6, 0],
-  axis: [0, 1, 0],
-  motorSpeed: 0,
-  maxMotorTorque: 6
+  kind: "motorised-hinge", bodyA: "frame", bodyB: "door",
+  anchor: [0, 0.6, 0], axis: [0, 1, 0], motorSpeed: 0, maxMotorTorque: 6
 });
-
-// Later, to open it:
 door.setMotorSpeed(1.8);
 ```
 
-A `slider` is prismatic: one translational degree of freedom and zero rotational ones.
-`tests/clean-room/physics-puzzle` uses a hinge, a slider and a spring in 105 lines.
+Prefer `sphereCast` over `raycast` when the moving thing has width; a zero-radius ray slips between colliders a real projectile would hit.
 
-## Ground anything to a mesh
+Worked routes: recipe 16 in [docs/agents/recipes.md](../agents/recipes.md) (`docs/agents/recipes-src/physics-basics`), and the clean-room tests `tests/clean-room/top-down-shooter`, `tests/clean-room/physics-puzzle` and `tests/clean-room/physics-sandbox`.
 
-`createMeshSurfaceQuery` builds a BVH over indexed triangles and answers height, normal and grip
-per point, cached per integer cell. This is what replaces a hand-written height approximation.
+### Shapes
+
+| Shape | Dynamic | Static | Declared on a node with |
+| --- | --- | --- | --- |
+| `box` | yes | yes | `shape: "box", halfExtents` |
+| `sphere` | yes | yes | `shape: "sphere", radius` |
+| `capsule` | yes | yes | `shape: "capsule", radius, halfHeight` |
+| `plane` | no | yes | `shape: "plane", normal, constant` |
+| `convexHull` | yes | yes | `shape: physics.convexHull(vertices, indices)` |
+| `mesh` | no | yes | `shape: physics.mesh(vertices, indices)` |
+| `heightfield` | no | yes | `shape: physics.heightfield(rows, cellSize)` |
+
+`mesh` and `heightfield` are static-only. A capsule's `halfHeight` is the half-length of its cylinder, so it rests `radius + halfHeight` above a floor. A capsule or cylinder primitive whose physics spec names no shape gets a collider sized from the visible `size`. Unsupported combinations throw with a message instead of silently becoming a box. `model(asset, { collider: "auto" | "bounds" | false })` selects how a model's collider is derived.
+
+The collision receipt `evidence/receipts/physics-root-collision/<version>.json` (from `tests/browser/physics-root-receipts.spec.ts`) drops box, sphere and capsule bodies onto a static ground through `createAuraApp` and records rest heights and pairs. It does not cover mesh or heightfield colliders, joints or vehicles.
+
+## The `physics` namespace
+
+### Standalone worlds
+
+Use these for headless simulation, tests, or a world that is not tied to one app:
+
+```ts
+import { physics, primitives, scene } from "@aura3d/engine";
+
+async function simulate(): Promise<void> {
+  const world = await physics.worldAsync({ gravity: [0, -9.81, 0], fixedDelta: 1 / 60 });
+  world.createBody({ type: "static", shape: physics.plane([0, 1, 0], 0) });
+  const ball = world.createBody({ type: "dynamic", position: [0, 4, 0], mass: 1, shape: physics.sphere(0.5) });
+  for (let i = 0; i < 120; i += 1) world.step(1 / 60);
+  console.log(ball.position[1], physics.debug(world).bodyCount);
+  world.dispose();
+
+  const fromScene = await physics.worldFromSceneAsync(
+    scene().add(primitives.sphere({ name: "ball" }).position(0, 3, 0).physics({ type: "dynamic", shape: "sphere", radius: 0.5, mass: 1 }))
+  );
+  fromScene.step({ dt: 1 / 60, steps: 60 });
+  fromScene.dispose();
+}
+```
+
+| Members | What they do |
+| --- | --- |
+| `world`, `worldAsync` | Build an `AuraPhysicsWorldController` (`createBody`, `getBody`, `createCollider`, `createConstraint`, `createVehicleController`, `createCharacterController`, `bindNode`, `step`, `reset`, `raycast`, `sphereCast`, `contacts`, `debug`, `debugNodes`, `snapshot`, `dispose`). `world` needs the solver loaded; `worldAsync` loads it. |
+| `worldFromScene`, `worldFromSceneAsync` | The same controller, populated from the `.physics({...})` declarations of a scene builder or snapshot. Bounds-collider models must sit at the scene root. |
+| `box`, `sphere`, `capsule`, `plane`, `mesh`, `convexHull`, `heightfield`, `resolveShape` | Shape descriptors. |
+| `body`, `collider`, `constraint`, `nodeSpec`, `sceneBinding` | Typed identity helpers for option objects. |
+| `step`, `contacts`, `liveContactCount`, `raycast`, `sphereCast`, `debug`, `debugNodes`, `bindNode`, `unbindNode`, `dispose` | Function forms of the controller methods (`physics.step(world, dt)`). |
+
+`world.createVehicleController(chassis, wheels)` is a Rapier raycast vehicle (wheel tuning, commands, brakes, grounded state); `world.createCharacterController(body, descriptor)` is a Rapier kinematic character (auto-step, slope limits, snap-to-ground, `move(desired)`). Both are rebuilt on `world.reset()`.
+
+### Advanced solver builders
+
+Each builder returns a scene node you `.add()` to a scene, plus the solver it owns. The solvers do not step themselves: call `step(dt)` each frame. They are self-contained (they do not collide with Rapier bodies) and are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`). Before you make a visual claim about one, check on your route that the visible node follows the solver state, and label it `prototype` until a browser capture backs it ([claim labels](../agents/claims-and-boundaries.md)).
+
+| Builder | Solver | Options and presets |
+| --- | --- | --- |
+| `physics.particleFluids(options)` | `PbfFluidSolver`: position-based fluids on a spatial hash | `mode`: `liquid`, `jelly`, `smoke` (`PBF_FLUID_MODES`); `maxParticles`, `bounds`, `viscosity`, `buoyancy`, `turbulence`. Builder: `step(dt)`, `emitBlock(center, counts)`. |
+| `physics.destructible(options)` | `AvbdStructureSolver`: rigid blocks joined by breakable welds | `material`: `timber`, `brick`, `concrete`, `glass` (`AVBD_MATERIAL_NAMES`); `blocks` (for example from `buildBrickWallSpec(cols, rows)`), `welds`, `breakThreshold`. Builder: `step(dt)`, `applyImpulse`, `applyExplosion(center, radius, strength)`. |
+| `physics.gpuAvbd(options)` | `GpuAvbdSolver`: the same structure solver with graph-colored WebGPU compute, CPU fallback | `solver`: `auto`, `gpu-avbd`, `cpu-avbd`; `material`, `blocks`, `welds`, `iterations`, `substeps`. |
+| `physics.deformable(mesh, options)` | `NeuralDeformableSolver`: multigrid deformable mesh with SDF colliders | `mode`: `softbody`, `hairRods`, `tearingCloth` (`DEFORMABLE_MODES`); `weave`: `silk`, `linen`, `denim` (`CLOTH_WEAVE_PRESETS`); `tearThreshold`, `sdfColliders`, `resolution` (32 or 64), `pinnedIndices`. |
+| `physics.mpm(options)` | `MlsMpmSolver`: MLS-MPM continuum on WebGPU (`attachWebGpuDevice`) or CPU | `material`: `snow`, `sand`, `jelly`, `ink`, `mud` (`MLS_MPM_MATERIAL_NAMES`); `particles`, `cpuParticleCap`, `gridResolution`, `boundaryMode`. Builder exposes `solver`. |
+| `physics.shatter(mesh, options)` | `shatterMeshVoronoi`: Voronoi fracture into shard meshes | `impactPoint`, `shards`, `mode` (`voronoi-3d`, `voronoi-2.5d`), `impulse`, `seed`, `innerMaterial`, `outerMaterial`. Builder exposes `shards`. |
+| `physics.rope(options)` | `XpbdRopeSystem`: XPBD rope with Bishop-frame tube skinning | `from`, `to`, `segments`, `style` (`XPBD_ROPE_STYLES`: `cable`, `chain`, `hose`, `vine`), `compliance`, `breakForce`, `pinStart`, `pinEnd`. Builder: `step(dt)`, `setPinPosition`, `breakEvents`, `currentTubeGeometry`. |
+| `physics.vehicle(options)` | `PacejkaVehicleController`: 4-wheel raycast suspension with Pacejka tire forces | `pacejkaPreset`: `street`, `sport`, `rally`, `drift`; `surfaces`: `tarmac`, `gravel`, `grass`, `wet`; `chassis`, `suspensionTravel`. Builder: `step(dt, { throttle, brake, steer, handbrake?, reverse? }, groundRaycast?)`, `reset()`, `controller`. |
+
+```ts
+import { createAuraApp, physics, scene } from "@aura3d/engine";
+import { buildBrickWallSpec } from "@aura3d/engine/physics";
+
+const water = physics.particleFluids({ mode: "liquid", maxParticles: 4000, bounds: { min: [-2, 0, -2], max: [2, 3, 2] } });
+water.emitBlock([0, 1.5, 0], [12, 12, 12]);
+const wall = physics.destructible({ material: "brick", blocks: buildBrickWallSpec(6, 5), position: [4, 0, 0] });
+const rope = physics.rope({ from: [-3, 3, 0], to: [-1, 3, 0], segments: 24, style: "cable", pinStart: true });
+const car = physics.vehicle({ pacejkaPreset: "rally", surfaces: ["gravel", "tarmac"] });
+
+const app = createAuraApp("#stage", { scene: scene().add(water).add(wall).add(rope).add(car) });
+app.onFrame(({ dt }) => {
+  water.step(dt);
+  wall.step(dt);
+  rope.step(dt);
+  car.step(dt, { throttle: 0.6, brake: 0, steer: 0 });
+});
+wall.applyExplosion([4, 1, 0], 1.5, 12);
+```
+
+## Geometry queries without a world
+
+`createMeshSurfaceQuery` (root export) builds a BVH over indexed triangles and answers `sampleHeight`, `sampleNormal`, `sampleGrip` and `sample` per point, cached per cell. Use it to ground characters or vehicles on a mesh instead of a hand-written height function. For racing routes, `game.racingSceneBinding(...).vehicleSurface()` does this against the track asset.
 
 ```ts
 import { createMeshSurfaceQuery } from "@aura3d/engine";
@@ -256,101 +236,66 @@ const surface = createMeshSurfaceQuery({
   positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]),
   indices: new Uint32Array([0, 1, 2])
 });
-
 const height = surface.sampleHeight(0.25, 0.25);
-const normal = surface.sampleNormal(0.25, 0.25);
 ```
 
-For racing routes, `game.racingSceneBinding(...).vehicleSurface()` does this for you against the
-track asset's own drivable triangles, so a route holds no surface constant at all.
+The solver package adds `buildMeshBVH`, `raycastMesh`, `raycastCollider`, `sphereCastCollider`, `timeOfImpact`, signed-distance fields (`bakeMeshToSdf3D`, `sampleSdf3D`), and mesh slicing (`sliceMeshByPlane`). See the [solver package reference](../physics/runtime.md).
 
-## Shape capability
+## Rapier adapter: `@aura3d/physics-rapier`
 
-Audited against `packages/physics/src/Shape.ts`. Declaring an unsupported combination throws with
-an actionable message rather than silently substituting a box.
-
-| shape | dynamic | static | from a body spec |
-|---|---|---|---|
-| `box` | yes | yes | yes |
-| `sphere` | yes | yes | yes |
-| `capsule` | yes | yes | yes |
-| `convexHull` | yes | yes | no — needs vertices |
-| `mesh` | no | yes | no — needs geometry |
-| `plane` | no | yes | yes |
-| `heightfield` | no | yes | no — needs a height grid |
-
-`mesh` and `heightfield` are static-only: a concave triangle soup has no well-defined inertia
-tensor, and treating one as dynamic produces a body that falls through thin geometry.
-
-## Collision matrix
-
-Box, sphere and capsule bodies collide with a static plane or box, and with each other, and come to rest where
-their shape says they should (`tests/unit/agent-api/physics-root-collision.test.ts`). The remote pixel receipt
-`evidence/receipts/physics-root-collision/<version>.json` (`tests/browser/physics-root-receipts.spec.ts`) drops six
-bodies onto a static ground through `createAuraApp` and records each body's rest height, its speed, whether the
-visible node followed its body, and which pairs collided.
-
-A capsule's `halfHeight` is the half-length of its cylindrical section, so it rests `radius + halfHeight` above a
-floor. A capsule or cylinder primitive whose physics spec names no shape or size gets a collider that spans the
-visible `size` (`[diameter, total height, diameter]`), not a default one:
+Use the adapter when you want Rapier's own model directly, typed by Aura3D, with no scene binding:
 
 ```ts
-import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
+import { createRapierPhysics } from "@aura3d/physics-rapier";
 
-const app = createAuraApp("#stage", {
-  scene: scene()
-    .add(primitives.box({ name: "ground", size: [14, 0.5, 8] }).position(0, -0.25, 0)
-      .physics({ type: "static", shape: "box", halfExtents: [7, 0.25, 4] }))
-    .add(primitives.capsule({ name: "post", size: [0.5, 1.6, 0.5], material: material.pbr({ color: "#ffca28" }) })
-      .position(0, 3, 0)
-      .physics({ type: "dynamic", mass: 1 }))
-});
-
-// After it settles, the post's centre is half its 1.6 m height above the ground.
-const rest = app.physics.bodies.require("post").position()[1];
+async function main(): Promise<void> {
+  const world = await createRapierPhysics({ gravity: [0, -9.81, 0] });
+  world.createBody({ type: "fixed", shape: { kind: "box", halfExtents: [10, 0.5, 10] } });
+  const ball = world.createBody({ position: [0, 4, 0], shape: { kind: "sphere", radius: 0.5 } });
+  world.step(1 / 60);
+  console.log(ball.position());
+  world.dispose();
+}
+void main();
 ```
 
-Not covered by the receipt: mesh and heightfield colliders, joints, vehicles, and any claim about solver parity with another engine.
+It exports `createRapierPhysics` (async), `createRapierPhysicsSync` (after `ensurePhysics()`), `createCollidersFromSidecar` (colliders from a generated `.collision.glb` sidecar), `getPhysicsBackendStatus`, `PHYSICS_BACKEND_MISSING`, `PHYSICS_BACKEND_INSTALL_COMMAND`, `PhysicsBackendMissingError`, `ensurePhysics`, `physicsLoadMode` and `physicsInitMode`. The `/runtime` subpath has the same exports minus the sidecar loader, so it does not pull in glTF parsing. Full API: [packages/physics-rapier/README.md](../../packages/physics-rapier/README.md).
 
-## Bundler targets and top-level await
+## Navigation
 
-The eager Rapier initializer uses top-level `await` and needs an ES2022+ module build. esbuild with `target: "es2020"` or
-IIFE/CJS output, Vite with `build.target: "es2020"`, and Rollup IIFE fail with "Top-level await is not available".
-
-Consumers who must bundle that way opt in to the lazy solver with the `aura3d-no-tla` condition and initialise it first:
+Navmesh baking, path queries and Detour crowds come from the optional `@aura3d/navigation-recast` package (backed by `recast-navigation@0.43.1`, an optional peer of `@aura3d/engine`). The root `navigation` namespace loads it on first use:
 
 ```ts
-// esbuild: conditions: ["aura3d-no-tla"]   Vite: resolve.conditions: ["aura3d-no-tla"]   Rollup node-resolve: exportConditions
-import { createAuraApp, scene } from "@aura3d/engine";
-import { ensurePhysics } from "@aura3d/engine/physics";
+import { navigation } from "@aura3d/engine";
 
-await ensurePhysics(); // resolves immediately in the default build
-const app = createAuraApp("#stage", { scene: scene() });
+const positions = [-10, 0, -10, 10, 0, -10, 10, 0, 10, -10, 0, 10];
+const indices = [0, 2, 1, 0, 3, 2];
+
+async function route(): Promise<void> {
+  if (!(await navigation.isAvailable())) return; // package not installed
+  const mesh = await navigation.bake({ positions, indices });
+  const result = navigation.path(mesh, [-8, 0, -8], [8, 0, 8]);
+  console.log(result.success, result.points);
+  navigation.dispose(mesh);
+}
+void route();
 ```
 
-In the lazy build a world created before `ensurePhysics()` resolves throws an error that says so. `physicsInitMode` is
-`"top-level-await"` (default) or `"lazy"`.
+`navigation.bake` fails with a message naming the missing package when it is not installed; it never returns a fake navmesh. For crowds, tile-cache obstacles, serialization and importing a baked navmesh asset, use the package directly: [packages/navigation-recast/README.md](../../packages/navigation-recast/README.md).
 
 ## Boundary
 
-The public boundary is `app.physics` on `@aura3d/engine`; the solver boundary is
-`@aura3d/physics`. Claims about collision, solver or character-controller behaviour must cite the
-specific API and the test or route evidence behind them.
+- Claims about collision, joints, character or vehicle behaviour must name the API and the test or route evidence behind them. Collision on the root API has the receipt above; joints are covered by `tests/unit/physics/public-joints.test.ts`; Rapier vehicles and characters by `tests/unit/physics/native-vehicle-maturity.test.ts` and `tests/unit/physics/physical-controllers.test.ts`.
 
-- Physics debug rendering is available as `app.physics.debugLines()` and is consumed by
-  `tests/clean-room/physics-sandbox`, which reports per-category line counts.
 ## Current Limits
 
-- Genre kits consume shared runtime services by capability, as recorded in ADR 0003. Racing and
-  platformer delegate continuous pose integration to shared `GameRuntime` services; falling blocks
-  uses deterministic stepping; locomotion consumes motion state; fighting composes shared combat,
-  collision, camera and effects services. They do not all instantiate `app.physics`, because board
-  rules and animation selection are not rigid-body simulation.
-- Vehicle dynamics and vehicle AI driving remain `parity-unproven` in the Three.js parity report.
-  `game.racing` is an authored-unit arcade contract. The unused, unreleased force-tyre prototype was
-  removed rather than presented as physical simulation or retained as a second vehicle integrator.
-- Cloth, softbody and large-scale simulation are not implemented.
-- Rendering visual parity against Three.js is a separate, still-unproven claim; the strict
-  product-render gate fails at 0.331 against a 0.15 threshold and is untouched by this layer.
-- `mesh` and `heightfield` colliders are static-only. A concave triangle soup has no well-defined
-  inertia tensor, and treating one as dynamic produces a body that falls through thin geometry.
+- CCD is opt-in (`continuousCollision`) and uses adaptive substeps; `timeOfImpact` sweeps world AABBs and ignores rotation. CCD on dense scenes is expensive; profile before enabling it for every body.
+- `game.racing` and the other genre kits are authored-unit arcade motion, not rigid-body vehicles. For physical vehicles use `world.createVehicleController` (Rapier) or `physics.vehicle` (Pacejka).
+- The advanced solver builders are unit-tested solvers. They are not coupled to the Rapier world, and a visual or performance claim about one needs a route capture.
+- No claim of solver parity with another engine is made.
+
+## Related
+
+- [Solver package reference](../physics/runtime.md): module map of `@aura3d/engine/physics`, `/physics/solverless`, `/physics/world`.
+- [packages/physics/README.md](../../packages/physics/README.md), [packages/physics-rapier/README.md](../../packages/physics-rapier/README.md), [packages/navigation-recast/README.md](../../packages/navigation-recast/README.md).
+- [Build a browser game](../guides/build-a-browser-game.md) for genre kits and kinematic game motion.

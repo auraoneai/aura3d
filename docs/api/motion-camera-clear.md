@@ -1,9 +1,9 @@
 # Camera clearance and texture readiness
 
 `clearCameraEye`, `createCameraClearance`, `summarizeTextureUpgrade` and `texturedNodesReady` live in `@aura3d/engine/game`.
-`computeCameraClearance` (5.5.6) is a root export of `@aura3d/engine`.
+`computeCameraClearance` is a root export of `@aura3d/engine`.
 
-## `computeCameraClearance` (root, 5.5.6)
+## `computeCameraClearance` (root)
 
 `computeCameraClearance` is a pure solve against simple occluder shapes, for when you know your props as circles and boxes
 instead of a `blocked(x, y, z)` predicate. It sweeps the `target -> desired` segment, pulls the camera in along the same line
@@ -84,17 +84,28 @@ moves in quickly when something blocks it (`pullRate`, default 18) and eases bac
 camera does not pop at a doorway. It never returns a blocked point when a clear one exists.
 
 ```ts
-import { createCameraClearance } from "@aura3d/engine/game";
+import { createAuraApp, scene } from "@aura3d/engine";
+import { clearCameraEye, createCameraClearance } from "@aura3d/engine/game";
 
+const app = createAuraApp("#app", { scene: scene() });
+const groundHeight = (_x: number, _z: number): number => 0;
+const insideWall = (_x: number, _y: number, z: number): boolean => z < -3; // your colliders, with a margin
+
+// One-shot: a wall fills everything behind z = -3; the rig wants the eye at z = -6.
+console.log(clearCameraEye({ focus: [0, 1.5, 0], eye: [0, 3, -6], blocked: (x, y, z) => insideWall(x, y, z) }).t); // about 0.5
+
+// Smoothed, once per frame after the chase rig computes the wanted eye:
 const clearance = createCameraClearance({ pullRate: 18, releaseRate: 1.6 });
-// each frame, after your rig computes `wantedEye`:
-const eye = clearance.update(dt, {
-  focus: [player.x, player.y + 2.2, player.z],
-  eye: wantedEye,
-  minDistance: 2.5,
-  blocked: (x, y, z) => y < groundHeight(x, z) + 1 || insideAnyCollider(x, y, z, 1.2)
-});
-app.camera?.setPose({ position: eye, target, up: [0, 1, 0], fov }, { cut: false });
+export function updateCamera(dt: number, player: { x: number; y: number; z: number }, wantedEye: readonly [number, number, number]): void {
+  const focus: [number, number, number] = [player.x, player.y + 2.2, player.z];
+  const eye = clearance.update(dt, {
+    focus,
+    eye: wantedEye,
+    minDistance: 2.5,
+    blocked: (x, y, z) => y < groundHeight(x, z) + 1 || insideWall(x, y, z)
+  });
+  app.camera?.setPose({ position: eye, target: focus, up: [0, 1, 0], fov: 50 }, { cut: false });
+}
 ```
 
 `blocked` should include a margin about the size of the near plane plus a little (Duneglide uses 1.2 m against a 0.3 near plane).
@@ -108,9 +119,15 @@ after `begin()` shows white cars and trees. The engine reports each material's s
 `app.diagnostics().renderer.runtime.texturedMaterials`. These helpers read it:
 
 ```ts
-const summary = summarizeTextureUpgrade(app.diagnostics());   // { total, textured, pending, fallback, none, byNode }
-const hero = texturedNodesReady(summary, (name) => name === "car-body");
-if (!hero.ready) { /* wait, then capture */ }
+import { createAuraApp, scene } from "@aura3d/engine";
+import { summarizeTextureUpgrade, texturedNodesReady } from "@aura3d/engine/game";
+
+const app = createAuraApp("#app", { scene: scene() });
+void app.ready().then(() => {
+  const summary = summarizeTextureUpgrade(app.diagnostics()); // { total, textured, pending, fallback, none, byNode }
+  const hero = texturedNodesReady(summary, (name) => name === "car-body");
+  if (!hero.ready) console.log("waiting on", hero.waiting); // wait, then capture
+});
 ```
 
 Expose the summary through your QA hook (`extras: { textures: () => summarizeTextureUpgrade(app.diagnostics()) }`) and make capture

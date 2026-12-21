@@ -1,4 +1,5 @@
 import { createAuraApp, type AuraVec3 } from "@aura3d/engine";
+import { AudioContextManager } from "@aura3d/engine/audio";
 import {
   SHRINE_POS,
   VIADUCT_Z,
@@ -141,6 +142,9 @@ function createGorgeSpatialSoundscape(
   waterfallPos: readonly [number, number, number]
 ) {
   let ctx: AudioContext | null = null;
+  // Output tap on the page-wide shared context; dispose detaches it instead of closing the shared context.
+  let out: GainNode | null = null;
+  const loops: AudioScheduledSourceNode[] = [];
   let waterfallGain: GainNode | null = null;
   let windGain: GainNode | null = null;
   let rainGain: GainNode | null = null;
@@ -150,10 +154,13 @@ function createGorgeSpatialSoundscape(
 
   function unlock(listenerPos: readonly [number, number, number]) {
     if (ctx || typeof window === "undefined") return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtx();
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
+      out = ctx.createGain();
+      out.connect(ctx.destination);
       const ir = acoustics.traceImpulseResponse(waterfallPos, listenerPos, { rayCount: 24, maxBounces: 3, seed: 707 });
       const rt60 = acoustics.computeEyringRt60({
         volumeM3: 56 * 22 * 68,
@@ -197,8 +204,8 @@ function createGorgeSpatialSoundscape(
       bus.connect(dry);
       bus.connect(convolver);
       convolver.connect(wet);
-      dry.connect(ctx.destination);
-      wet.connect(ctx.destination);
+      dry.connect(out);
+      wet.connect(out);
 
       // Rushing waterfall spatial stem
       const wfSrc = ctx.createBufferSource();
@@ -215,6 +222,7 @@ function createGorgeSpatialSoundscape(
       waterfallGain.connect(wfPanner);
       wfPanner.connect(bus);
       wfSrc.start();
+      loops.push(wfSrc);
 
       // Highland gorge wind stem
       const windSrc = ctx.createBufferSource();
@@ -230,6 +238,7 @@ function createGorgeSpatialSoundscape(
       windFilter.connect(windGain);
       windGain.connect(bus);
       windSrc.start();
+      loops.push(windSrc);
 
       // Rain shower stem
       const rainSrc = ctx.createBufferSource();
@@ -244,6 +253,7 @@ function createGorgeSpatialSoundscape(
       rainFilter.connect(rainGain);
       rainGain.connect(bus);
       rainSrc.start();
+      loops.push(rainSrc);
     } catch {
       ctx = null;
     }
@@ -264,7 +274,11 @@ function createGorgeSpatialSoundscape(
   }
 
   function dispose() {
-    void ctx?.close().catch(() => {});
+    for (const loop of loops.splice(0)) {
+      try { loop.stop(); } catch { /* already stopped */ }
+    }
+    out?.disconnect();
+    out = null;
     ctx = null;
     waterfallGain = null;
     windGain = null;

@@ -13,17 +13,21 @@ const OUT = path.join(ROOT, "docs/api/root-exports.md");
 const PURPOSES = path.join(ROOT, "tools/docs/root-export-purposes.json");
 
 const AREAS = [
-  ["Scene nodes and builders", /agent-api\/nodes\//],
-  ["Game kits and sports/vehicle kits", /agent-api\/game-kits\/|GameAssetValidation|CombatFrameData|PlatformerMotion|VehicleChassis|GameCameraRigs|agent-api\/app\/game|createGame/],
+  ["App, loop and time", /agent-api\/app\/|agent-api\/FrameLoop|agent-api\/Clock|contracts\/(app|time|world)\.ts|agent-api\/engineSurface|public\/define(Stage|ModelViewer)/],
+  ["Cameras and framing", /agent-api\/camera\/|shims\/cameraPublic|SubjectFramingUtils|nodes\/(shims\/)?cameras?\.ts/],
+  ["Environments, looks and lighting", /contracts\/(looks|environment|lighting)\.ts|EnvironmentPipeline|looks\/|shims\/(looksPublic|lightsPublic)|postPresets|atmosphere-api|reflectionSky/],
+  ["Materials and geometry", /shims\/materialPublic|agent-api\/geometry\/|RootGeometry|MaterialLoader/],
+  ["Game kits and sports/vehicle kits", /agent-api\/game-kits\/|GameAssetValidation|CombatFrameData|PlatformerMotion|VehicleChassis|VehicleDriverAi|GameCameraRigs|agent-api\/app\/game|TouchControlBinding|contracts\/game\.ts|createGame/],
+  ["Scene nodes and builders", /agent-api\/nodes\/|agent-api\/world\/|agent-api\/Decals|vfx\/effects-api/],
   ["QA, replay and fixed-step loop", /\/qa\//],
-  ["Scene compile and runtime nodes", /agent-api\/compiler\/|contracts\/(compiler|runtimeNodes|sceneGraph)\.ts|postBridge/],
-  ["App, loop and time", /agent-api\/app\/|agent-api\/FrameLoop|contracts\/(app|time|world)\.ts|agent-api\/engineSurface/],
-  ["Diagnostics", /diagnostics\.ts/],
-  ["Environments, looks and lighting", /contracts\/(looks|environment)\.ts|EnvironmentPipeline|looks\/looks|postPresets|atmosphere-api/],
-  ["Animation, characters and voice", /AnimationController|VisemeController|AuraVoiceBridge|DialoguePerformance|agent-api\/characters|PromptAnimationEvidence|ShotTimeline|CameraChoreographer/],
-  ["Scene queries, spatial and layout", /SceneQueries|SpatialAnchoring|FocusSelection|LayeredSceneComposition|NavigationCrowds|TerrainTiles/],
-  ["Application kits", /ApplicationKits/],
-  ["Assets", /agent-api\/assets\//],
+  ["Scene compile and runtime nodes", /agent-api\/compiler\/|contracts\/(compiler|runtimeNodes|sceneGraph)\.ts|postBridge|RootRuntimeSupport/],
+  ["Diagnostics and evidence", /diagnostics\.ts|sceneEvidence|devtools\/routeHealth|contracts\/art\.ts|coreSurface/],
+  ["Animation, characters and voice", /AnimationController|VisemeController|AuraVoiceBridge|DialoguePerformance|agent-api\/characters|PromptAnimationEvidence|ShotTimeline|CameraChoreographer|AnimationDirector|AnimationPerformance|AnimationRenderQueue|CharacterAssembly|CrowdKit|shims\/animation|JSONAssetLoaders/],
+  ["Physics", /PhysicsRuntime|SurfaceQuery/],
+  ["Picking, labels, annotations and XR", /spatialInteraction|spatialPicker|spatialIndex|LabelTelemetry|agent-api\/xr\//],
+  ["Scene queries, spatial and layout", /SceneQueries|SpatialAnchoring|FocusSelection|LayeredSceneComposition|NavigationCrowds|TerrainTiles|SceneGroundingUtils/],
+  ["Application kits and studio", /ApplicationKits|studio\/ViewportStudio/],
+  ["Assets", /agent-api\/assets\/|GlbResourceCache|FontLoader/],
   ["Renderer", /rendering\/src\/Renderer\.ts/]
 ];
 
@@ -44,6 +48,22 @@ function jsDocSummary(symbol, checker) {
   return (m ? m[1] : text).slice(0, 160);
 }
 
+// Public shims re-declare an implementation as `export const x: typeof _x = _x;`. Follow the initializer
+// (and import aliases) to the module that implements it, so the area reflects the real owner.
+function sourceFileOf(decl, checker) {
+  let d = decl;
+  for (let i = 0; i < 6; i += 1) {
+    if (!ts.isVariableDeclaration(d) || !d.initializer || !ts.isIdentifier(d.initializer)) break;
+    let sym = checker.getSymbolAtLocation(d.initializer);
+    if (!sym) break;
+    if (sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+    const next = sym.declarations?.[0];
+    if (!next || next === d) break;
+    d = next;
+  }
+  return d.getSourceFile().fileName;
+}
+
 export function collect() {
   const program = loadProgram();
   const checker = program.getTypeChecker();
@@ -54,7 +74,8 @@ export function collect() {
   const deprecatedNote = new Map();
   for (const stmt of sf.statements) {
     if (!ts.isExportDeclaration(stmt) || !stmt.exportClause || !ts.isNamedExports(stmt.exportClause)) continue;
-    const tags = ts.getJSDocTags(stmt).filter((t) => t.tagName.text === "deprecated");
+    // Skip the file-header comment: it is attached to the first statement but describes the whole entry.
+    const tags = ts.getJSDocTags(stmt).filter((t) => t.tagName.text === "deprecated" && t.parent?.pos !== 0);
     if (tags.length === 0) continue;
     const note = (typeof tags[0].comment === "string" ? tags[0].comment : ts.getTextOfJSDocComment(tags[0].comment) ?? "").replace(/\s+/g, " ").trim();
     for (const el of stmt.exportClause.elements) deprecatedNote.set(el.name.text, note);
@@ -65,7 +86,7 @@ export function collect() {
     const resolved = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
     if (!(resolved.flags & ts.SymbolFlags.Value)) continue;
     const decl = resolved.declarations?.[0];
-    const file = decl ? rel(decl.getSourceFile().fileName) : "?";
+    const file = decl ? rel(sourceFileOf(decl, checker)) : "?";
     let kind = "constant";
     let members = [];
     if (resolved.flags & ts.SymbolFlags.Class) kind = "class";
@@ -73,10 +94,14 @@ export function collect() {
     else if (resolved.flags & ts.SymbolFlags.Enum) kind = "enum";
     else {
       const type = checker.getTypeOfSymbolAtLocation(resolved, decl ?? sf);
+      const callableProps = type.getProperties().filter((p) => !p.name.startsWith("__")).length;
       if (type.getConstructSignatures().length > 0) kind = "class";
-      else if (type.getCallSignatures().length > 0) kind = "function";
+      else if (type.getCallSignatures().length > 0 && callableProps > 2 && !/^[A-Z]/.test(sym.name)) {
+        kind = "namespace";
+        members = type.getProperties().map((p) => p.name).filter((n) => !n.startsWith("__"));
+      } else if (type.getCallSignatures().length > 0) kind = "function";
       else if (checker.isArrayType?.(type) || checker.isTupleType?.(type)) kind = "constant";
-      else if (!/^[A-Z0-9_]+$/.test(sym.name) && type.getProperties().length > 0 && (type.flags & ts.TypeFlags.Object)) {
+      else if (!/^[A-Z0-9_]+$/.test(sym.name) && type.getProperties().length > 0 && (type.flags & ts.TypeFlags.Object || type.isIntersection())) {
         kind = "namespace";
         members = type.getProperties().map((p) => p.name);
       }
@@ -117,9 +142,9 @@ export function render(rows) {
   out.push("");
   out.push(`Generated by \`node tools/docs/gen-root-exports.mjs --write\` from \`packages/engine/src/public/index.ts\`. Do not edit by hand: \`node tools/docs/check-root-exports.mjs\` fails when this file is stale. Types are not listed here; import them with \`import type\`.`);
   out.push("");
-  out.push(`Value exports: ${rows.length} total, ${live.length} live, ${dep.length} deprecated. Prefer live names. The 38 deprecated 4.x root values were removed in 5.0.0 ([migration guide](../migration/4-to-5.md), B14); the names left in the last section are 4.0.0 compatibility stubs.`);
+  out.push(`Value exports: ${rows.length} total, ${live.length} live, ${dep.length} deprecated. Prefer live names. For what each published subpath (\`@aura3d/engine/game\`, \`/devtools\`, \`/math\`, ...) holds, read [the API surface map](../agents/api-surface.md); for call signatures of the most-used roots, [api-signatures.md](../agents/api-signatures.md).`);
   out.push("");
-  out.push("## Start here (core path)");
+  out.push("## What the main exports are for");
   out.push("");
   out.push("| Name | Kind | What it is for |");
   out.push("|---|---|---|");
@@ -151,11 +176,13 @@ export function render(rows) {
       out.push(`| \`${r.name}\` | ${r.kind} | ${members} |`);
     }
   }
-  out.push("");
-  out.push(`## Deprecated (${dep.length})`);
-  out.push("");
-  out.push("| Name | Kind | Replacement / note |");
-  out.push("|---|---|---|");
+  if (dep.length > 0) {
+    out.push("");
+    out.push(`## Deprecated (${dep.length})`);
+    out.push("");
+    out.push("| Name | Kind | Replacement / note |");
+    out.push("|---|---|---|");
+  }
   for (const r of dep) {
     out.push(`| \`${r.name}\` | ${r.kind} | ${cell(r.deprecatedNote.replace(/\s*Kept at 4\.0\.0.*$/, "").replace(/\s*[—-] removes in 5\.0\.0\.?$/, "") || "deprecated")} |`);
   }

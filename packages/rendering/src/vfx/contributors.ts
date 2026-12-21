@@ -411,7 +411,7 @@ const fogContributor: FrameContributor = {
     if (sky) {
       try {
         const frame = skyFrame(sky as Parameters<typeof skyFrame>[0]);
-        const sunDir = frame.preetham?.sunDirection ?? frame.gradient?.sunDirection ?? ([0, 1, 0] as Vec3);
+        const sunDir = frame.preetham?.sunDirection ?? frame.gradient?.sunDirection ?? frame.hillaire?.sunDirection ?? ([0, 1, 0] as Vec3);
         sunDirection = sunDir;
         const e = evaluateSky(frame, sunDir);
         sunColor = [Math.min(e[0], 8), Math.min(e[1], 8), Math.min(e[2], 8)];
@@ -858,7 +858,7 @@ const volumetricContributor: FrameContributor = {
     if (sky) {
       try {
         const frame = skyFrame(sky as Parameters<typeof skyFrame>[0]);
-        sunDirection = frame.preetham?.sunDirection ?? frame.gradient?.sunDirection ?? sunDirection;
+        sunDirection = frame.preetham?.sunDirection ?? frame.gradient?.sunDirection ?? frame.hillaire?.sunDirection ?? sunDirection;
       } catch { /* keep default */ }
     } else if (key) {
       sunDirection = [key.vector[0], key.vector[1], key.vector[2]];

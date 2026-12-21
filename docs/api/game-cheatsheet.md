@@ -1,6 +1,6 @@
 # Game kit cheat sheet
 
-One page. Every name below exists in the 4.1.2 source. For a worked, type-checked example read `docs/agents/build-a-game.md`; for details follow the page links.
+One page of names. The entry guide with typechecked examples for every subsystem is [build-a-browser-game.md](../guides/build-a-browser-game.md); for details follow the page links.
 
 ## What to import
 
@@ -8,6 +8,16 @@ One page. Every name below exists in the 4.1.2 source. For a worked, type-checke
 | --- | --- | --- | --- |
 | Real game shell (HUD, touch, sound, juice, session) | `createGame`, `sfxUrl`, `SFX_IDS`, `mountHud`, `createJuice` | `@aura3d/engine/game` | `game-kit.md` |
 | Headless stub (do not use for games) | `createGame` | `@aura3d/engine` | `game-kit.md` |
+| Genre kits | `game.platformer`, `game.racing`, `game.arcadeKart`, `game.carSoccer`, `game.racketSports`, `game.fallingBlocks`, `game.fighting`, `games.createMiniGolfState` | `@aura3d/engine` | `../agents/genre-kits.md` |
+| Input, bodies, collision, combat | `game.input`, `game.kinematicBody`, `game.collisionWorld`, `game.collider.*`, `game.combatWorld`, `game.cameraDirector`, `game.effects` | `@aura3d/engine` | `game-runtime.md` |
+| Game feel without the shell | `gameFeel.create`, `gameFeel.hitStopDefaults` | `@aura3d/engine` | `game-feel.md` |
+| Record and replay | `createInputRecorder`, `createDeterministicReplayer`, `hashReplayState`; `g.record()`, `g.replay()` | `@aura3d/engine/game` | `../guides/build-a-browser-game.md` |
+| Rollback and client-server netcode | `net.predict`, `net.room`, `net.sync`, `net.syncTest`, `net.rewindHitbox`, `net.fixed` | `@aura3d/engine` | `../guides/build-a-browser-game.md` |
+| Autoplay | `readAutoplayFlag`, `createAutoplayHarness` | `@aura3d/engine/game` | `game-autoplay.md` |
+| Presentation mode, HMR state | `createPresentationMode`, `shouldEnablePresentationMode`, `createHotState`, `preserveHotState` | `@aura3d/engine/game` | `../guides/build-a-browser-game.md` |
+| Rebindable keys | `createBindingStore` | `@aura3d/engine/game` | `game-kit.md` |
+| First frame without missing draws | `warmPrograms` | `@aura3d/engine/game` | `game-kit.md` |
+| Physics | `app.physics`, `physics.*`, `preloadPhysics` | `@aura3d/engine` | `../concepts/physics.md` |
 | Fixed-step loop | `createFixedStepLoop` (alias `fixedStepLoop`) | `@aura3d/engine` | `qa-kit.md` |
 | QA hooks, URL params | `installQaHooks`, `readQaParams`, `qaHookGlobalName` | `@aura3d/engine` | `qa-kit.md` |
 | Replayable randomness | `createCountedRng` (`next`, `range`, `int`, `reset`, `draws`) | `@aura3d/engine` | `qa-kit.md` |
@@ -26,9 +36,9 @@ One page. Every name below exists in the 4.1.2 source. For a worked, type-checke
 ## Shell at a glance
 
 ```text
-createGame({ id, target, scene, input, hud, touch, sound, juice, evidence? })
-  g.start()  g.ready()  g.app  g.input  g.session  g.hud  g.sound  g.juice  g.fx
-  g.session: pause() resume() paused state timeScale hitStop(s) slowMo(scale, ms)
+createGame({ id, target, scene, input?, hud?, touch?, sound?, juice?, evidence?, scenarios?, onReset?, renderer?, output?, worker? })
+  g.start()  g.ready()  g.reset()  g.dispose()  g.record()  g.replay(rec)  g.app  g.input  g.session  g.hud  g.sound  g.juice  g.fx
+  g.session: pause() resume() paused state timeScale scaledDt(dt) hitStop(s) slowMo(scale, ms)
   g.hud:     set(id, value) banner(text) toast(text) damageNumber(v, pos) setVisible(b)
   g.sound:   cue(name)  unlock()
   g.juice:   fire(event, { position?, strength? })
@@ -37,7 +47,7 @@ createGame({ id, target, scene, input, hud, touch, sound, juice, evidence? })
 
 - Session states: `booting`, `loading`, `title`, `playing`, `paused`, `results`, `transitioning`, `context-lost`, `disposed`.
 - HUD widget kinds: `score`, `timer`, `meter`, `combo`, `lives`, `objective`, `speedometer`, `prompt`, `minimap`, `indicator`.
-- HUD themes: `arcade-neon`, `motorsport`, `sports-broadcast`, `sci-fi-telemetry`, `fighting`, `tabletop`, `plain`.
+- HUD themes: `arcade-neon`, `motorsport`, `sports-broadcast`, `sci-fi-telemetry`, `fighting`, `tabletop`, `plain`, `storybook`, `ink-scroll`, `sky-expedition`.
 - Touch presets: `twin-stick`, `dpad-2btn`, `dpad-4btn`, `steer-pedals`, `aim-drag`, `flight`, `lane-swipe`, `flippers`.
 - Juice effects per event: `punch`, `flash`, `shake`, `hitStop`, `rumble`, `fx`.
 

@@ -80,7 +80,23 @@ describe("example and app entry modules survive production bundles with plain im
     const source = readFileSync(join(root, rel), "utf8");
     // invariant: source must not reintroduce `__AURA_PORT_MODULES__` — port app wrappers rely on the sideEffects allowlist and bare imports to survive production tree-shaking
     expect(source).not.toContain("__AURA_PORT_MODULES__");
-    expect(source).toMatch(/^import "\.\.\/\.\.\/\.\.\/examples\/[a-z0-9-]+-port\/main";$/m);
+    // A port entry either still wraps its example (`import "../../../examples/<x>-port/main"`), boots a local
+    // `./boot` module, or (since 6.x for some ports) is the boot itself. Every module it loads only for its side
+    // effects must be a bare import the sideEffects allowlist keeps, or production tree-shaking drops the route.
+    const bare = Array.from(source.matchAll(/^import "([^"]+)";$/gm), (match) => match[1]!);
+    expect(bare.length, `${rel} loads its route through bare imports`).toBeGreaterThan(0);
+    const boots = bare.some((spec) => /^\.\.\/\.\.\/\.\.\/examples\/[a-z0-9-]+-port\/main$/.test(spec) || spec === "./boot")
+      || /\bcreate(?:Aura|Game)App\(/.test(source);
+    expect(boots, `${rel} boots its route`).toBe(true);
+    for (const spec of bare) {
+      const base = join(root, rel, "..", spec);
+      const file = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find((candidate) => {
+        try { return statSync(candidate).isFile(); } catch { return false; }
+      });
+      expect(file, `${rel}: ${spec} resolves`).toBeDefined();
+      const target = relative(root, file!).split("\\").join("/");
+      expect(covered(rootManifest.sideEffects, target), `${rel}: ${target} is in the root sideEffects allowlist`).toBe(true);
+    }
   });
 
   it("a real vite production build keeps a bare-imported module that only runs for its side effects", async () => {

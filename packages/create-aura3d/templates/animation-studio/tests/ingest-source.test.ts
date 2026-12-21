@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,6 +14,7 @@ import {
   ingestSource,
   parseGitHubSlug,
   isPrivateHost,
+  readLocalFileCapped,
   parseOgMeta,
   safeFetch
 } from "../scripts/ingest-source";
@@ -52,6 +53,9 @@ describe("ingest-source pure helpers", () => {
     expect(parseGitHubSlug("https://github.com/vitejs/vite/tree/main/docs", noLocal)?.fullName).toBe("vitejs/vite");
     expect(parseGitHubSlug("git@github.com:rust-lang/cargo.git", noLocal)?.fullName).toBe("rust-lang/cargo");
     expect(parseGitHubSlug("https://example.com/a/b", noLocal)).toBeNull();
+    expect(parseGitHubSlug("acme/widget.git/", noLocal)?.name).toBe("widget");
+    expect(parseGitHubSlug("https://github.com/features/actions", noLocal)).toBeNull();
+    expect(parseGitHubSlug("https://github.com/orgs/acme", noLocal)).toBeNull();
     expect(parseGitHubSlug("../..", noLocal)).toBeNull();
     expect(parseGitHubSlug("some/dir", { isLocalPath: () => true })).toBeNull();
   });
@@ -120,6 +124,22 @@ describe("ingest-source pure helpers", () => {
     writeFileSync(join(rust, "Cargo.toml"), '[package]\nname = "fastgrep"\ndescription = "Grep, but fast"\nlicense = "MIT"\n');
     expect(ingestLocalDir(rust, "t")).toMatchObject({ name: "fastgrep", language: "Rust", tagline: "Grep, but fast", installCommand: "cargo install fastgrep" });
   });
+
+  it("ignores symlinks that escape the directory and non-regular files", () => {
+    const outside = mkdtempSync(join(tmpdir(), "ingest-secret-"));
+    const dir = mkdtempSync(join(tmpdir(), "ingest-link-"));
+    tmp.push(outside, dir);
+    writeFileSync(join(outside, "credentials"), "aws_secret_access_key = SHOULD-NOT-LEAK\n");
+    symlinkSync(join(outside, "credentials"), join(dir, "README.md"));
+    mkdirSync(join(dir, "package.json"));
+    const p = ingestLocalDir(dir, "t");
+    expect(JSON.stringify(p)).not.toContain("SHOULD-NOT-LEAK");
+    expect(readLocalFileCapped(dir, "README.md")).toBeUndefined();
+    expect(readLocalFileCapped(dir, "package.json")).toBeUndefined();
+    writeFileSync(join(dir, "big.txt"), "x".repeat(50));
+    expect(readLocalFileCapped(dir, "big.txt", 10)).toBeUndefined();
+    expect(readLocalFileCapped(dir, "big.txt", 100)).toBe("x".repeat(50));
+  });
 });
 
 function fakeFetch(routes: Record<string, { status: number; body?: string; headers?: Record<string, string> }>): typeof fetch {
@@ -151,6 +171,13 @@ describe("ingest-source network guards (mocked fetch)", () => {
     for (const h of ["localhost", "127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "[::1]", "fd00::1", "box.local"]) {
       expect(isPrivateHost(h)).toBe(true);
     }
+    // IPv4-mapped / -compatible / NAT64 (WHATWG URL rewrites ::ffff:127.0.0.1 to the hex form), trailing dots.
+    for (const h of ["[::ffff:7f00:1]", "[::ffff:a00:1]", "[::7f00:1]", "[::ffff:0:7f00:1]", "[64:ff9b::a9fe:a9fe]", "::ffff:127.0.0.1", "localhost.", "foo.localhost.", "127.0.0.1.", "[::]", "[fe80::1%25en0]", "[ff02::1]"]) {
+      expect(isPrivateHost(h), h).toBe(true);
+    }
+    expect(isPrivateHost(new URL("https://[::ffff:127.0.0.1]/").hostname)).toBe(true);
+    expect(isPrivateHost("[2606:4700::1111]")).toBe(false);
+    expect(isPrivateHost("[::ffff:808:808]")).toBe(false);
     expect(isPrivateHost("api.github.com")).toBe(false);
     expect(isPrivateHost("8.8.8.8")).toBe(false);
     await expect(safeFetch("https://127.0.0.1/", { fetchImpl: fakeFetch({}) })).rejects.toThrow(/private or loopback/);
@@ -167,6 +194,24 @@ describe("ingest-source network guards (mocked fetch)", () => {
     await safeFetch("https://a.test/", { fetchImpl: hop, headers: { Authorization: "Bearer secret" } });
     expect(seen[0]!.auth).toBe("Bearer secret");
     expect(seen[1]!.auth).toBeNull();
+  });
+
+  it("refuses hostnames whose DNS answers include a private address, on every hop", async () => {
+    const dns = async (h: string): Promise<string[]> => (h === "rebind.test" ? ["93.184.216.34", "127.0.0.1"] : h === "mapped.test" ? ["::ffff:10.0.0.1"] : ["93.184.216.34"]);
+    const ok = fakeFetch({ "https://a.test/": { status: 200, body: "ok" } });
+    await expect(safeFetch("https://a.test/", { fetchImpl: ok, lookupImpl: dns })).resolves.toMatchObject({ status: 200 });
+    await expect(safeFetch("https://rebind.test/", { fetchImpl: ok, lookupImpl: dns })).rejects.toThrow(/resolves to private or loopback address 127\.0\.0\.1/);
+    await expect(safeFetch("https://mapped.test/", { fetchImpl: ok, lookupImpl: dns })).rejects.toThrow(/resolves to private/);
+    const redirect = fakeFetch({ "https://a.test/": { status: 302, headers: { location: "https://rebind.test/x" } } });
+    await expect(safeFetch("https://a.test/", { fetchImpl: redirect, lookupImpl: dns })).rejects.toThrow(/resolves to private/);
+  });
+
+  it("cancels the body when content-length is over the cap", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(10)); }, cancel() { cancelled = true; } });
+    const declared = (async () => new Response(stream, { status: 200, headers: { "content-length": "5000" } })) as typeof fetch;
+    await expect(safeFetch("https://a.test/", { fetchImpl: declared, maxBytes: 1000 })).rejects.toThrow(/cap/);
+    expect(cancelled).toBe(true);
   });
 
   it("ingests GitHub via REST (mocked) and reports 404 / rate limits actionably", async () => {

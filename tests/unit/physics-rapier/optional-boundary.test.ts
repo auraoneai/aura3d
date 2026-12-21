@@ -190,9 +190,9 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
   // allowlists exactly the documented synchronous chain: the root's eager path must be this
   // one, and with the legacy gateway removed the root must not reach the backend at all.
   const legacyGateway = "packages/engine/src/public/legacy-physics-access.ts";
+  // Since 6.1.4 the root exports `physics` from its leaf module rather than the `coreExports.ts` barrel.
   const rootSynchronousChain = [
     "packages/engine/src/public/index.ts",
-    "packages/engine/src/agent-api/coreExports.ts",
     "packages/engine/src/agent-api/nodes/physics.ts",
     legacyGateway,
     "packages/physics/src/world.ts",

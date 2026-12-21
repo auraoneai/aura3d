@@ -17,7 +17,8 @@
 
 import type { NativeShaderStages, PortableShaderBinding } from "../RenderDevice";
 import { SKY_STANDARD_CLIP_Z, skyClipZLiteral } from "./sky.glsl";
-import { skyVertexWgsl } from "./sky.wgsl";
+import { GRADIENT_SKY_FOG_PORTABLE_BINDINGS, GRADIENT_SKY_PORTABLE_BINDINGS, SKY_FOG_WGSL, skyVertexWgsl } from "./sky.wgsl";
+import { PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL } from "./shaders/fog.glsl";
 
 export type Vec3 = readonly [number, number, number];
 export type HillairePlanet = "earth" | "mars" | "titan";
@@ -127,6 +128,11 @@ export interface HillaireShaderOptions {
   readonly steps?: number;
   readonly transmittanceSteps?: number;
   readonly stars?: boolean;
+  /**
+   * Apply the PRD-07 background fog at `u_fogBackgroundDistance` (the same §8.4 fog inputs the
+   * Preetham/gradient sky programs bind), after exposure. Default `false`.
+   */
+  readonly fog?: boolean;
 }
 
 const PI = Math.PI;
@@ -811,6 +817,19 @@ export const HILLAIRE_SKY_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = 
   { name: "u_discStars", kind: "vec4" } // x discCosHalfAngle, y showSunDisc, z starDensity, w starIntensity
 ];
 
+const GRADIENT_ONLY_BINDINGS = new Set(GRADIENT_SKY_PORTABLE_BINDINGS.map((binding) => binding.name));
+
+/** The packed background-fog inputs (`u_fog*`, camera, sun colour, background distance) the fogged sky binds. */
+export const HILLAIRE_SKY_FOG_PORTABLE_BINDINGS: readonly PortableShaderBinding[] = [
+  ...HILLAIRE_SKY_PORTABLE_BINDINGS,
+  ...GRADIENT_SKY_FOG_PORTABLE_BINDINGS.filter((binding) => !GRADIENT_ONLY_BINDINGS.has(binding.name))
+];
+
+/** Portable bindings of the Hillaire sky program variant (`fog` adds the background-fog inputs). */
+export function hillaireSkyPortableBindings(fog = false): readonly PortableShaderBinding[] {
+  return fog ? HILLAIRE_SKY_FOG_PORTABLE_BINDINGS : HILLAIRE_SKY_PORTABLE_BINDINGS;
+}
+
 export interface HillaireUniformBlock {
   readonly u_sunDirection: readonly [number, number, number];
   readonly u_planetRadii: readonly [number, number, number, number];
@@ -1197,9 +1216,10 @@ export function hillaireSkyFragmentGlsl(options: HillaireShaderOptions = {}): st
   const steps = Math.max(8, Math.min(48, Math.round(options.steps ?? 16)));
   const tSteps = Math.max(4, Math.min(24, Math.round(options.transmittanceSteps ?? 8)));
   const stars = options.stars !== false;
+  const fog = options.fog === true;
   return `#version 300 es
 // ${HILLAIRE_SHADER_MARKER} fragment
-precision highp float;
+${fog ? "#define A3D_PRD07_FOG_ENV_UNIFORMS 1\n" : ""}precision highp float;
 
 uniform mat4 u_invViewProj;
 uniform vec3 u_sunDirection;
@@ -1214,7 +1234,12 @@ uniform vec4 u_discStars;
 
 in vec2 v_clip;
 layout(location=0) out vec4 o_color;
-
+${fog ? `
+// Background fog (PRD-07 §8.4) at u_fogBackgroundDistance; the chunk reuses this program's u_sunDirection.
+uniform vec3 u_cameraPosition;
+uniform vec3 u_sunColor;
+uniform float u_fogBackgroundDistance;
+${PRD07_VIEW_DEPTH_FOG_CHUNK_GLSL}` : ""}
 ${HILLAIRE_ATMOSPHERE_GLSL}
 
 void main() {
@@ -1284,7 +1309,8 @@ void main() {
     ${stars ? "color += tr * a3dHillaireStarfield(d, u_discStars.z, u_discStars.w) / max(u_planetRadii.w, 1e-4);" : ""}
   }
 
-  o_color = vec4(max(vec3(0.0), color * u_planetRadii.w), 1.0);
+  vec3 exposed = max(vec3(0.0), color * u_planetRadii.w);
+${fog ? "  exposed = a3dApplyFog(exposed, u_cameraPosition + d * u_fogBackgroundDistance);\n" : ""}  o_color = vec4(exposed, 1.0);
 }
 `;
 }
@@ -1295,10 +1321,12 @@ export function hillaireSkyWgsl(options: HillaireShaderOptions = {}): NativeShad
   const steps = Math.max(8, Math.min(48, Math.round(options.steps ?? 16)));
   const tSteps = Math.max(4, Math.min(24, Math.round(options.transmittanceSteps ?? 8)));
   const stars = options.stars !== false;
+  const fog = options.fog === true;
   const fragment = /* wgsl */ `
 // ${HILLAIRE_SHADER_MARKER} fragment
 /* @aura3d-bindings */
 ${HILLAIRE_ATMOSPHERE_WGSL}
+${fog ? SKY_FOG_WGSL : ""}
 
 @fragment fn fs_main(@location(0) clip: vec2<f32>) -> @location(0) vec4<f32> {
   let farW = aura.u_invViewProj * vec4<f32>(clip, 1.0, 1.0);
@@ -1365,7 +1393,8 @@ ${HILLAIRE_ATMOSPHERE_WGSL}
     ${stars ? "color += tr * a3dHillaireStarfield(d, aura.u_discStars.z, aura.u_discStars.w) / max(aura.u_planetRadii.w, 1e-4);" : ""}
   }
 
-  return vec4<f32>(max(vec3<f32>(0.0), color * aura.u_planetRadii.w), 1.0);
+  let exposed = max(vec3<f32>(0.0), color * aura.u_planetRadii.w);
+  ${fog ? "return vec4<f32>(skyApplyFog(exposed, d), 1.0);" : "return vec4<f32>(exposed, 1.0);"}
 }
 `;
   return {

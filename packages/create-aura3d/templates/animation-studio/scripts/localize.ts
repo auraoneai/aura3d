@@ -125,21 +125,27 @@ export interface UnmaskResult {
   readonly text: string;
   readonly ok: boolean;
   readonly missing: readonly number[];
+  /** Placeholders the translator invented (out of range) or repeated; any of these fails `ok`. */
+  readonly unexpected: readonly string[];
 }
 
 /** Restore `⟦n⟧` placeholders (tolerates inner spaces / ASCII `[[n]]` rewrites by a translator). */
 export function unmaskGlossary(translated: string, tokens: readonly string[]): UnmaskResult {
   const seen = new Set<number>();
+  const unexpected: string[] = [];
   const text = translated.replace(/⟦\s*(\d+)\s*⟧|\[\[\s*(\d+)\s*\]\]/g, (whole, a: string | undefined, b: string | undefined) => {
     const idx = Number(a ?? b);
     if (idx >= 0 && idx < tokens.length) {
+      // Each token occurs once in the source; a repeat means the translator duplicated a figure.
+      if (seen.has(idx)) unexpected.push(whole);
       seen.add(idx);
       return tokens[idx]!;
     }
+    unexpected.push(whole);
     return whole;
   });
   const missing = tokens.map((_, i) => i).filter((i) => !seen.has(i));
-  return { text, ok: missing.length === 0, missing };
+  return { text, ok: missing.length === 0 && unexpected.length === 0, missing, unexpected };
 }
 
 /** Glossary terms from a document: cast ids/speaker ids, source name, brand title. */
@@ -510,7 +516,8 @@ export async function runLocalize(opts: LocalizeOptions): Promise<LocalizeResult
     slots.forEach((slot, i) => {
       const un = unmaskGlossary(translated[i]!, masked[i]!.tokens);
       if (un.ok) map.set(slot.key, un.text);
-      else warnings.push(`${slot.key}: translator dropped protected token(s) ${un.missing.map((n) => JSON.stringify(masked[i]!.tokens[n])).join(", ")}; kept source text`);
+      else if (un.missing.length > 0) warnings.push(`${slot.key}: translator dropped protected token(s) ${un.missing.map((n) => JSON.stringify(masked[i]!.tokens[n])).join(", ")}; kept source text`);
+      else warnings.push(`${slot.key}: translator added or repeated placeholder(s) ${un.unexpected.join(", ")}; kept source text`);
     });
     const next = applyTranslations(doc, lang, map, voice);
     const v = validateEpisodeDocumentShape(next);

@@ -1,6 +1,6 @@
 # Aura3D site: content-engine playbook (2026-12-16)
 
-Second run of the SEO and AEO pass. It builds on `docs/seo/audit-2026-12-09/content-engine-playbook.md` and does not repeat it. In this repository the "blog" is the set of long-form guides defined in `tools/site/guide-pages.json` and rendered to `marketing/docs/<slug>.html` by `tools/site/gen-guide-pages.mjs`.
+Second run of the SEO and AEO pass. It builds on `docs/archive/seo/audit-2026-12-09/content-engine-playbook.md` and does not repeat it. In this repository the "blog" is the set of long-form guides defined in `tools/site/guide-pages.json` and rendered to `marketing/docs/<slug>.html` by `tools/site/gen-guide-pages.mjs`.
 
 ## 1. What search data says
 
@@ -46,12 +46,12 @@ Ten is the prompt's default, and the gap table has ten distinct rows. Each guide
 | 7 | TOFU | `tsl-node-materials-webgpu-webgl2` | node material WGSL GLSL, one shader both backends | `/docs/webgpu-vs-webgl2` | WebGPU vs WebGL2 is about choosing a backend |
 | 8 | MOFU | `game-feel-hit-stop-screen-shake` | game feel, hit stop, screen shake, chase camera | `/docs/templates` | The architecture guide is about loop, HUD and QA |
 | 9 | BOFU | `procedural-pbr-materials-no-textures` | procedural PBR materials, materials without textures | `/docs/3d-product-viewer-ecommerce` | Procedural modeling is about meshes |
-| 10 | TOFU | `webgpu-water-sky-fire-typescript` | WebGPU water, physical sky, volumetric clouds, fire | `/docs/api`, `/docs/showdown` | The showdown compares engines |
+| 10 | TOFU | `webgpu-water-sky-fire-typescript` | WebGPU water, physical sky, fire | `/docs/api`, `/docs/showdown` | The showdown compares engines |
 
 Considered and rejected:
 
 - **Bundle size.** `/docs/aura3d-vs-threejs` owns the 34.84 KB gz figure and its method. A second page would compete with it.
-- **Babylon.js or Unity comparisons.** `/docs/choose-a-browser-game-engine` and `/docs/showdown` own engine comparison, and `docs/comparisons/babylonjs.md` says coverage is limited to local benchmark slices.
+- **Babylon.js or Unity comparisons.** `/docs/choose-a-browser-game-engine` and `/docs/showdown` own engine comparison, and `docs/archive/comparisons/babylonjs.md` says coverage is limited to local benchmark slices.
 - **Deterministic replay on its own.** `/docs/browser-3d-game-architecture` owns it.
 - **Scene graph versus ECS.** `docs/concepts/scene-vs-ecs.md` lists the ECS path as incomplete, so there is too little to claim.
 

@@ -5,17 +5,21 @@
 Model forward axes are not standardised. Many generated GLBs look down +Z (the glTF default); hand-built rigs and compass-yaw simulations often treat -Z as forward. Hand a sim yaw to `node.setRotation` without saying which axis the model faces and the actor looks away from the target (the Bunker Zero defect: every enemy drawn with its back to the player). State the forward axis once per model and let the helper derive the yaw.
 
 ```ts
-import { faceTowards, facingError } from "@aura3d/engine/game";
+import { faceTowards, facingError, type ForwardAxis } from "@aura3d/engine/game";
 
 // per model, measured from the GLB (toes, muzzle, face), not guessed
-const FORWARD = { guard: "+z", hound: "+z" } as const;
+const FORWARD: Record<"guard" | "hound", ForwardAxis> = { guard: "+z", hound: "-z" };
 
-// each frame: turn toward the player at 12 rad/s, the short way round
-yaw = faceTowards(yaw, enemy, player, { forwardAxis: FORWARD[enemy.kind], turnRate: 12, dt });
-node.setRotation(0, yaw, 0);
+const enemy = { kind: "guard" as const, x: 0, z: 0, yaw: 0 };
+const player = { x: 5, z: 2 };
 
-// a probe: angle (radians) between where the model looks and the direction to the player
-const err = facingError(yaw, player.x - enemy.x, player.z - enemy.z, FORWARD[enemy.kind]);
+export function update(dt: number, node: { setRotation(x: number, y: number, z: number): unknown }): number {
+  // turn toward the player at 12 rad/s, the short way round
+  enemy.yaw = faceTowards(enemy.yaw, enemy, player, { forwardAxis: FORWARD[enemy.kind], turnRate: 12, dt });
+  node.setRotation(0, enemy.yaw, 0);
+  // a probe: angle (radians) between where the model looks and the direction to the player
+  return facingError(enemy.yaw, player.x - enemy.x, player.z - enemy.z, FORWARD[enemy.kind]);
+}
 ```
 
 - **Convention.** Engine node yaw `t` maps local +Z to the world direction `(sin t, cos t)`. `yawToFace(dx, dz, axis)` returns the `t` that points the model's own `axis` along `(dx, dz)`; `visualHeading(yaw, axis)` is the inverse (the world heading `atan2(x, z)` the node really looks along).

@@ -386,6 +386,61 @@ const apps = [
     primitiveStatus: "within-stated-role",
     claimStatus: "bounded",
     notes: "Third-person mythic bow-action and golden eagle sky-flight adventure across four acts: Valley hearths, Shadow Wood Ash-Club Fiend boss fight, Sunset Crag ascent, and Canyon Sky-Flight. Typed fal Idol 3D assets, HY-Motion clips, Lyria2 orchestral tracks, and procedural audio; see evidence/ramayan/README.md."
+  },
+  {
+    id: "showcase-vault-breakers",
+    route: "/apps/showcase-vault-breakers/",
+    routeHealth: "/apps/showcase-vault-breakers/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "typed-primary-assets",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Neon pinball under the vault lights: fire motorised-joint flippers, bank five target stands, crack the vault and ride the multiball on fixed-step physics. Typed table, mechanism and ball assets; see apps/showcase-vault-breakers/README.md."
+  },
+  {
+    id: "showcase-bank-shot",
+    route: "/apps/showcase-bank-shot/",
+    routeHealth: "/apps/showcase-bank-shot/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "typed-primary-assets",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Three-rack after-hours billiards run: aim, draw back and strike with the right power on the public Rapier-backed physics surface (sixteen ball bodies, cushions, pocket sensors). Typed table, cue and ball assets; see apps/showcase-bank-shot/README.md."
+  },
+  {
+    id: "showcase-patrol-wing",
+    route: "/apps/showcase-patrol-wing/",
+    routeHealth: "/apps/showcase-patrol-wing/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "typed-primary-assets",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Arcade island patrol flight: hold the ring line through six ordered gates and three drone waves, then flare onto the pad for a graded landing. Typed aircraft, drone and pad-beacon models; see apps/showcase-patrol-wing/README.md."
+  },
+  {
+    id: "showcase-blockfall-reactor",
+    route: "/apps/showcase-blockfall-reactor/",
+    routeHealth: "/apps/showcase-blockfall-reactor/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "typed-primary-assets",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Falling-block reactor well on the game.fallingBlocks kit: clear four rows at once to discharge the core. Typed cabinet and arena backdrop around instanced gameplay cells; see apps/showcase-blockfall-reactor/README.md."
+  },
+  {
+    id: "showcase-tidebound",
+    route: "/apps/showcase-tidebound/",
+    routeHealth: "/apps/showcase-tidebound/route-health.json",
+    classification: "prototype",
+    publicShowcase: true,
+    primaryAssetStatus: "primitive-only",
+    primitiveStatus: "primary-subject-proxy",
+    claimStatus: "bounded",
+    notes: "Lagoon fishing adventure: board the skiff, find the lagoon, and hold through the nibble to land your first echo. Deterministic fishing state machine over world.water; procedural skiff, angler, fish and islands; see evidence/tidebound/."
   }
 ] as const;
 

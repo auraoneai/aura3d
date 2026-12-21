@@ -137,6 +137,20 @@ describe("storyboard", () => {
     });
   }
 
+  it("labels counter overlays with the figure the counter lands on, and thumbnail hooks stay evidence-backed", async () => {
+    const { deriveHooks, checkHookEvidence } = await import("../scripts/thumbnail-lab");
+    const r = buildStoryboard(emptyDocument, FIXTURE, { format: "long-form" });
+    const counters = (r.doc.editorial?.overlays ?? []).filter((o) => o.kind === "counter" && o.data?.type === "counter");
+    expect(counters.length).toBeGreaterThan(0);
+    for (const c of counters) {
+      const d = c.data as { to: number; prefix?: string; suffix?: string; decimals?: number };
+      const landed = `${d.prefix ?? ""}${d.to.toLocaleString("en-US", { maximumFractionDigits: d.decimals ?? 0 })}${d.suffix ?? ""}`;
+      expect(c.metricValue).toBe(landed);
+      expect(c.headline).toBe(landed);
+    }
+    for (const h of deriveHooks(r.doc)) expect(checkHookEvidence(h, r.doc).status, h).not.toBe("unsupported-claim");
+  });
+
   it("is deterministic and keeps the cast untouched", () => {
     const a = buildStoryboard(emptyDocument, FIXTURE, { format: "long-form" });
     const b = buildStoryboard(emptyDocument, FIXTURE, { format: "long-form" });

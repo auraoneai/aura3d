@@ -81,8 +81,10 @@ beforeAll(async () => {
     ["help-unknown", ["help", "nope"], project],
     ["bare", [], project],
     ["group", ["look"], project],
-    ["anim-missing", ["animation", "plan"], empty],
+    ["anim-missing", ["animation", "render"], empty],
+    ["anim-retired", ["animation", "plan"], project],
     ["anim-dry", ["animation", "scene", "cast", "add", "--dry-run"], project],
+    ["anim-render-dry", ["animation", "render", "--range", "0-6", "--dry-run"], project],
     ...HELP_WRITERS.map((args): [string, readonly string[], string] => [`help:${args.join(" ")}`, args, project])
   ];
   // Each tsx cold start transforms the whole CLI graph (~3 CPU-s, ~250 MB). All 22 at once on the 2-vCPU ACR runner
@@ -140,6 +142,16 @@ describe("aura3d CLI process", () => {
     expect(dry.code).toBe(0);
     const report = JSON.parse(dry.stdout) as { runner: string; scriptFound: boolean; commandLine: string[] };
     expect(report).toMatchObject({ runner: "npm", scriptFound: true, commandLine: ["npm", "run", "scene", "--", "cast", "add"] });
+    const render = JSON.parse(results.get("anim-render-dry")!.stdout) as { delegatedScript: string; commandLine: string[] };
+    expect(render).toMatchObject({ delegatedScript: "scene", commandLine: ["npm", "run", "scene", "--", "render", "--range", "0-6"] });
+  });
+
+  it("retired animation verbs (legacy episode:* scripts) fail fast and name the replacement", () => {
+    const retired = results.get("anim-retired")!;
+    expect(retired.code).toBe(2);
+    expect(retired.stderr).toContain("aura3d animation plan was removed");
+    expect(retired.stderr).toContain("aura3d animation scene new");
+    expect(retired.stdout).toBe("");
   });
 
   it("--help prints usage, exits 0 and writes nothing for every verb", () => {

@@ -343,7 +343,7 @@ describe("Botanical Tree Material Specs & world.tree / world.forest Integration"
     expect(oak.materials.bark.kind).toBe("custom");
     expect(oak.materials.leaves.kind).toBe("custom");
     expect(oak.handle.castShadow).toBe(true);
-    expect(oak.toJSON().castShadow).toBe(true);
+    expect(oak.sourceNode.castShadow).toBe(true);
     expect(oak.materials.leaves.custom?.castShadow).toBe(true);
     expect(oak.materials.leaves.custom?.shadowDepth).toBeDefined();
     expect(oak.materials.bark.custom?.castShadow).toBe(true);
@@ -357,7 +357,7 @@ describe("Botanical Tree Material Specs & world.tree / world.forest Integration"
       castShadow: false
     });
     expect(staticNoShadow.handle.castShadow).toBe(false);
-    expect(staticNoShadow.toJSON().castShadow).toBe(false);
+    expect(staticNoShadow.sourceNode.castShadow).toBe(false);
     expect(staticNoShadow.materials.leaves.custom?.castShadow).toBe(false);
     expect(staticNoShadow.materials.leaves.custom?.shadowDepth).toBeUndefined();
     const windVal = (staticNoShadow.materials.leaves.custom?.uniforms?.u_windParams as { value: readonly number[] }).value;
@@ -372,7 +372,7 @@ describe("Botanical Tree Material Specs & world.tree / world.forest Integration"
       bounds: { min: [-40, -40], max: [40, 40] }
     });
     expect(forest.handle.castShadow).toBe(true);
-    expect(forest.toJSON().castShadow).toBe(true);
+    expect(forest.sourceNode.castShadow).toBe(true);
     expect(forest.materials).toBe(forest.handle.materials);
     expect(forest.handle.speciesMaterials.oak?.leaves.kind).toBe("custom");
     expect(forest.handle.speciesMaterials.pine?.leaves.kind).toBe("custom");

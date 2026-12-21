@@ -193,7 +193,7 @@ Notes:
 - `array([...]).element(i)` picks at authoring time for a number and selects at run time for an int node.
 - `Switch(value).Case(a, b, () => { ... }).Default(() => { ... })` is a statement, valid inside `Fn`. It has no fall-through.
 
-### Flow, non-square matrices and triplanar sampling (11 names, 6.1)
+### Flow, non-square matrices and triplanar sampling (11 names)
 
 `context`, `struct`, `defineFunction`, `frameContext`, `triplanarTexture`, `mat2x3`, `mat2x4`, `mat3x2`, `mat3x4`, `mat4x2`, `mat4x3`
 
@@ -205,19 +205,19 @@ Notes:
 - Atomic buffer resources must have integer element type (`i32` or `u32`); `atomicResult(id, type)` binds the lexical return value so reusing it does not repeat the atomic op.
 - WebGL2 has no compute stage or storage resources: compiling a compute or storage graph for `glsl` fails at compile time with `ShaderGraphError` (`unsupported-backend`).
 
-### Stage, environment and fog helpers (8 names, 6.1)
+### Stage, environment and fog helpers (8 names)
 
 `code`, `equirectUV`, `pmremTexture`, `shapeCircle`, `rangeFogFactor`, `densityFogFactor`, `exponentialHeightFogFactor`, `fog`
 
-### Lighting and shadow nodes (22 names, 6.1)
+### Lighting and shadow nodes (22 names)
 
 `sceneLightCount`, `clusteredLights`, `clusterDiagnostics`, `lightProbeGrid`, `sceneLight`, `shadowPositionWorld`, `getDistanceAttenuation`, `BasicShadowFilter`, `PCFShadowFilter`, `BasicPointShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`, `cascadeVisibility`, `shadow`, `pointShadow`, `directPointLight`, `lightingContext`, `lights`, `sceneAmbient`, `sceneDiffuse`, `sceneSpecular`, `ambientOcclusion`
 
-### MaterialX subset (49 names, 6.1)
+### MaterialX subset (49 names)
 
 `mx_noise_float`, `mx_noise_vec3`, `mx_noise_vec4`, `mx_cell_noise_float`, `mx_cell_noise_vec3`, `mx_fractal_noise_float_2d`, `mx_fractal_noise_float`, `mx_fractal_noise_vec2`, `mx_fractal_noise_vec3`, `mx_fractal_noise_vec4`, `mx_worley_noise_float`, `mx_worley_noise_float_2d`, `mx_worley_noise_float_3d`, `mx_worley_noise_vec2`, `mx_worley_noise_vec3`, `mx_worley_noise_vec3_style`, `mx_unifiednoise2d`, `mx_unifiednoise3d`, `mx_add`, `mx_subtract`, `mx_multiply`, `mx_divide`, `mx_modulo`, `mx_power`, `mx_safepower`, `mx_atan2`, `mx_contrast`, `mx_invert`, `mx_ifgreater`, `mx_ifgreatereq`, `mx_ifequal`, `mx_timer`, `mx_frame`, `mx_separate`, `mx_rgbtohsv`, `mx_hsvtorgb`, `mx_srgb_texture_to_lin_rec709`, `mx_rotate2d`, `mx_rotate3d`, `mx_transform_uv`, `mx_place2d`, `mx_ramplr`, `mx_ramptb`, `mx_ramp4`, `mx_smoothstep`, `mx_aastep`, `mx_splitlr`, `mx_splittb`, `mx_heighttonormal`
 
-### BSDF building blocks (10 names, 6.1)
+### BSDF building blocks (10 names)
 
 `D_GGX`, `D_GGX_Anisotropic`, `V_GGX_SmithCorrelated`, `V_GGX_SmithCorrelated_Anisotropic`, `F_Schlick`, `Schlick_to_F0`, `BRDF_GGX`, `BRDF_Lambert`, `BRDF_Sheen`, `BRDF_EON`
 

@@ -1,24 +1,20 @@
-# Animation Runtime Support
+# Animation runtime support
 
-Aura3D has animation runtime code in `packages/animation`, public
-engine-level controller exports in `@aura3d/engine`, glTF inspection and
-metadata paths in `packages/assets`, and renderer package code for skinning and
-morph data. These layers are related, but they are not the same proof.
+What the animation runtime supports, which layer provides it, and what evidence a public claim needs. Back to [docs/animation/README.md](README.md).
 
-## Public Root Pattern
+Three layers are involved, and each proves something different:
 
-Agent-authored browser routes should use the public engine surface:
+- `@aura3d/engine/animation` (source `packages/animation`): tracks, clips, mixers, skeletons, IK, retargeting and procedural motion. Pure data and math.
+- The `@aura3d/engine` root: `model(...)` nodes, `node.animation`, `createAnimationController`, morph targets and visemes. This is what an app uses.
+- The renderer (`@aura3d/rendering`): skinning palettes, morph-target upload, and the pixels that prove deformation.
+
+## Root pattern
+
+Agent-authored routes use the public root surface:
 
 ```ts
-import {
-  createAnimationController,
-  createAuraApp,
-  game,
-  lights,
-  model,
-  scene
-} from "@aura3d/engine";
-import { assets } from "./aura-assets";
+import { createAnimationController, createAuraApp, game, lights, model, scene, type AuraAssetRef } from "@aura3d/engine";
+declare const assets: { character: AuraAssetRef<"model"> };
 
 const app = createAuraApp("#app", {
   scene: scene()
@@ -34,148 +30,83 @@ const animation = createAnimationController({
   suppressRootMotion: true
 });
 
-animation.bindRuntimeNode(node, {
-  id: "character-animation",
-  defaultClipId: "Idle"
-});
+animation.bindRuntimeNode(node, { id: "character-animation", defaultClipId: "Idle" });
 
 app.onFrame(({ dt }) => {
   animation.update(dt);
 });
 ```
 
-Clip names, skeleton names, and morph target names must come from generated
-typed asset metadata, `aura.assets.json`, or an inspection report. Do not guess
-names in docs or examples.
+Clip, skeleton and morph names must come from the generated typed asset metadata, `aura.assets.json`, `aura3d animation inspect-clips`, or `assets inspect --animation --skeleton --morphs`. Do not guess names.
 
-## Supported Source-Level Capabilities
+## Controller capabilities
 
-The public controller/source layer supports:
+`createAnimationController` supports:
 
-- named clip registration and embedded GLB clip metadata registration;
-- play, stop, pause, resume, restart, scrub, speed, loop, weight, and crossfade;
-- layer metadata such as base/locomotion/upper-body/attack roles;
+- named clip registration, including clips from typed GLB metadata;
+- play, stop, pause, resume, restart, scrub, speed, loop, weight and cross-fade;
+- layer metadata such as base, locomotion, upper-body and attack roles;
 - clip-local event sampling with `onEvent(...)`;
-- pose capture and diagnostics for missing clips, skeleton metadata, bones, and
-  tracks;
-- runtime-node binding metadata through `bindRuntimeNode(...)`;
-- runtime-node pose and morph source state through `setAnimationPose(...)`,
-  `setMorphTarget(...)`, and `setMorphTargets(...)`;
-- source-level retarget metadata and diagnostics.
+- pose capture and diagnostics for missing clips, skeleton metadata, bones and tracks;
+- runtime-node binding through `bindRuntimeNode(...)`;
+- pose and morph state on the node through `setAnimationPose(...)`, `setMorphTarget(...)` and `setMorphTargets(...)`.
 
-This is enough to drive deterministic gameplay state, hitbox events, source
-evidence, and tests.
+## Node pose composition and bone attachments
 
-## Runtime-Node Pose Composition and Bone Attachments (4.0.7)
+These are on a model node handle and need the default-on `A3D_QR_ANIMATION` flag. On a node whose model has not loaded they do nothing.
 
-Three runtime-node animation additions shipped in 4.0.7 for gameplay posing.
-All three require the default-on `A3D_QR_ANIMATION` flag and degrade to
-no-ops on model nodes that have not loaded.
+- **Overlay poses.** `node.setAnimationPose({ bones, mode: "overlay" })` evaluates the node's clip first, then writes only the named bones on top, every frame. A pose without `mode` (or with `mode: "replace"`) owns the whole rig and pauses the clip. Use overlay to hold an upper-body pose (arm IK, a grip) over a run or idle clip.
+- **Bone attachments.** `node.animation.attach({ socket, target, position?, rotation?, scale? })` returns a disposer. Each frame the renderer composes `modelMatrix × boneWorld × offset` from the current bone matrix and writes it onto the target node, so a prop stays rigid in the hand through fast swings. The target must be a root-level node, and the route must stop setting its transform while attached.
+- **Bind-pose sockets.** `node.animation.socket(bone)` exposes `worldMatrix()` and `bindWorldMatrix()`, the bone's world matrix frozen at load. Rigs whose bind rotations are not identity need it to derive bind directions at runtime.
 
-- **Overlay poses** — `handle.setAnimationPose({ bones, mode: "overlay" })`.
-  A pose without `mode` (or `mode: "replace"`) owns the whole rig and pauses
-  the node's clip. With `mode: "overlay"` the node's clip evaluates first
-  and only the bones the pose names are written on top, every frame, after
-  clip evaluation — so a route can hold an upper-body pose (procedural arm
-  IK, a dribble or grip) over a run or idle clip while the clip keeps the
-  legs and body. Bones the pose omits keep the clip's motion.
-- **Bone attachments** — `handle.animation.attach({ socket, target,
-  position?, rotation?, scale? })` returns a disposer. The render pipeline
-  composes `modelMatrix × boneWorld × offset` from the current frame's bone
-  matrix — after the clip/pose pipeline applies — and writes the decomposed
-  transform onto the target runtime node each frame. Use it to pin a prop
-  (bat, club, weapon) to a bone so it stays rigid through fast swings. The
-  target must be a root-level node and the route must stop setting its
-  transform while attached; the engine owns it.
-- **Bind-pose sockets** — `handle.animation.socket(bone)` now exposes
-  `bindWorldMatrix()` alongside the live `worldMatrix()`: the bone's world
-  matrix frozen at GLB load (before any clip or pose has applied). Rigs
-  whose bind rotations are not identity need it to derive exact bind
-  directions and bone-space offsets at runtime instead of hand-measured
-  constants. Both matrices are in the actor's own scene space; compose with
-  the actor node's transform for world space.
+Covered by `tests/unit/agent-api/production-actor-dispatch.test.ts`, `tests/unit/agent-api/actor-bone-attach.test.ts`, and the routes `apps/showcase-aura-hoops-3d`, `apps/showcase-aura-diamond-3d` and `apps/showcase-aura-links-3d`.
 
-Verified by `tests/unit/agent-api/production-actor-dispatch.test.ts` (clip
-evaluates before an overlay pose writes its bones) and
-`tests/unit/agent-api/actor-bone-attach.test.ts` (attachment composition and
-disposal), plus the showcase routes that drive them
-(`showcase-aura-hoops-3d`, `showcase-aura-diamond-3d`,
-`showcase-aura-links-3d`).
+Layers, root motion, `addClipsFrom` retargeting and IK on the node are documented in [api/animation-root.md](../api/animation-root.md).
 
-## Renderer-Backed Boundary
+## Renderer-backed boundary
 
-Do not claim root `createAuraApp` visibly renders skinned GLB animation, morph
-targets, viseme blendshapes, broad retargeting, motion matching, IK locomotion,
-or production character control from metadata alone.
+Controller state and node metadata do not prove that a mesh visibly deforms. A claim that a route renders skinned animation, morph targets, viseme blendshapes, retargeted clips or IK needs browser evidence:
 
-Those claims require browser evidence:
-
-- a route importing only `@aura3d/engine`;
+- a route importing only public `@aura3d/engine` entries;
 - typed GLB provenance and inspection output;
-- controller snapshots that show the intended clip/morph state;
-- screenshot/video frame pairs at deterministic times;
-- pixel delta in the character/face region, not only camera movement, HUD
-  updates, whole-model translation, or full-frame shake;
-- route-health/evidence JSON that records renderer backend and fallback state.
+- controller snapshots that show the intended clip or morph state;
+- screenshot or video frame pairs at deterministic times;
+- pixel change in the character or face region, not only camera movement, HUD updates, whole-model translation or full-frame shake;
+- route-health JSON that records the renderer backend and any fallback.
 
-If a named clip exists only as metadata or a pose-baked fallback, label it as a
-source-level fallback until rendered pixels prove mesh deformation.
+If a named clip exists only as metadata or a pose-baked fallback, label it a source-level fallback until rendered pixels prove deformation.
 
-Named root evidence currently includes
-`tests/browser/createAuraApp-animation-bridge-contract.spec.ts` for one typed
-skinned GLB pose change and `tests/browser/createAuraApp-morph-targets.spec.ts`
-for one typed morph-target asset. Those proofs are asset- and route-specific;
-they do not establish generic compatibility with arbitrary rigs or blendshape
-layouts.
+Named root evidence: `tests/browser/createAuraApp-animation-bridge-contract.spec.ts` (a typed skinned GLB pose change), `tests/browser/createAuraApp-morph-targets.spec.ts` (a typed morph-target asset), and `tests/browser/animation-root-receipts.spec.ts` (layers, root motion, retargeting, IK). These proofs are specific to their assets and routes; they do not establish compatibility with arbitrary rigs or blendshape layouts.
 
-## Package-Level Capabilities
+## Package-level helpers for evidence
 
-`@aura3d/animation` and `@aura3d/rendering` contain additional primitives and
-test helpers for tracks, clips, state machines, skeletons, skinning palettes,
-motion summaries, visual-quality metrics, and frame-motion analysis. Package
-exports can be documented as package-level capabilities, but they do not
-automatically prove the root app path.
+`@aura3d/engine/animation` and `@aura3d/rendering` include helpers that feed evidence but do not replace screenshots:
 
-Examples:
-
-- `summarizeAnimationAnimationMotion(...)` can reject static source samples.
-- `analyzeAnimationHumanoidRetargeting(...)` can report rig metadata gaps.
-- `analyzeRgbaFrameMotionRegions(...)` can detect suspicious global-only motion
-  in captured frames.
-
-Use those helpers as evidence inputs, not as a substitute for route screenshots.
-
-## Limits
-
-- Broad automatic humanoid retargeting is not a production root-path claim.
-- Whole-character inverse-kinematics rigs, production foot locking, spring
-  bones, cloth, hair, ragdoll blending, and motion matching are not public
-  reusable game-animation systems.
-- Timeline authoring and DCC interoperability are not complete production
-  toolchains.
-- A character stuck in T-pose, bind pose, or a first frame is a failed
-  asset/runtime binding until evidence proves clip sampling, skeleton binding,
-  palette updates, and visible mesh deformation.
-- Primitive mouth cards or transform-only animation can be valid fallbacks, but
-  they must not be labeled as GLB blendshape or skeletal animation proof.
-
-## Evidence Checklist
-
-For release-facing animation claims, archive:
-
-- asset add/resolve/inspect output with license and provenance;
-- generated typed asset metadata;
-- unit/source diagnostics for required clips, bones, events, and morph targets;
-- deterministic `app.step(dt)` proof;
-- browser screenshots or video frames with hashes;
-- pixel-delta or motion-region analysis;
-- route-health JSON naming backend/fallback state;
-- package smoke reports when lower-level package exports are part of the claim.
+- `summarizeAnimationAnimationMotion(...)` rejects static source samples.
+- `analyzeAnimationHumanoidRetargeting(...)` reports rig metadata gaps.
+- `analyzeRgbaFrameMotionRegions(...)` (`@aura3d/rendering`, also on `@aura3d/engine/renderer`) flags global-only motion in captured frames.
 
 ## Package Runtime Contract
 
-At the package/source level, tracks support scalar, vector2, vector3, quaternion, object values, and numeric arrays. Controllers support play, pause, stop, scrubbing, playback speed, looping, weights, crossfades, and deterministic state transitions. Skeleton helpers can produce renderer-facing joint matrices, and scene and ECS animation bridges exist as package-level integration surfaces. These statements do not upgrade the root renderer boundary described above.
+At the package level, clip-registry tracks (`AnimationClipRegistry`, used by the controllers) carry scalar, vector2, vector3, quaternion, object values, and numeric arrays, and `AnimationTrack` value types are `scalar`, `vector3`, `quaternion`, `color`, `number-array`, `boolean` and `string`. Controllers support play, pause, stop, scrubbing, playback speed, looping, weights, crossfades, and deterministic state transitions. Skeleton helpers produce renderer-facing joint matrices, and scene and ECS animation bridges (`SceneAnimationBridge`, `ECSAnimationBridge`) write sampled values into scene nodes and ECS components. These statements do not upgrade the renderer-backed boundary above.
+
+## Evidence checklist
+
+For a release-facing animation claim, archive:
+
+- `assets add` / `assets resolve` / `assets inspect` output with license and provenance;
+- the generated typed asset metadata;
+- diagnostics for required clips, bones, events and morph targets;
+- a deterministic `app.step(dt)` reproduction;
+- browser screenshots or video frames with hashes;
+- pixel-delta or motion-region analysis;
+- route-health JSON naming the backend and fallback state.
+
+A character stuck in T-pose, bind pose or its first frame is a failed binding until evidence shows clip sampling, skeleton binding, palette updates and visible mesh deformation. Primitive mouth cards and transform-only animation are valid fallbacks, but they must not be labeled as GLB blendshape or skeletal animation.
 
 ## Current Limits
 
-Retargeting is future work for a broad automatic production root path. Timeline authoring is future work as a complete DCC-style workflow. The current stack is not a production character-animation toolchain. A rig profile format must document mappings, rest pose, scale, and constraints before interoperability can be claimed. Browser evidence using at least two real externally authored skinned glTF characters is required before widening the public retargeting claim.
+- Retargeting is future work for arbitrary rigs: automatic retargeting covers humanoid rigs whose bones infer to a humanoid map, or rigs given an explicit map. A rig profile format must document mappings, rest pose, scale, and constraints before broader interoperability can be claimed.
+- Timeline authoring is future work as a complete DCC-style workflow. The `@aura3d/engine/editor-runtime` timeline, keyframe and curve editors and the `animation-studio` web app are the current authoring surfaces.
+- The current stack is not a production character-animation toolchain in the DCC sense: there is no rigging or weight-painting tool.
+- Browser evidence using at least two real externally authored skinned glTF characters is required before widening the public retargeting claim.

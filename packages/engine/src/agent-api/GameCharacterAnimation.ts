@@ -124,7 +124,7 @@ export function validateClipMap<State extends string>(
 /* `animation.resolveAnimationClips()` when the node exposes it.             */
 /* ------------------------------------------------------------------------ */
 
-import type { AuraBoneMaskSpec, AuraRootMotionSpec } from "../contracts/animation.js";
+import type { AuraBoneMaskSpec, AuraIkConstraintSpec, AuraRootMotionSpec } from "../contracts/animation.js";
 import { createPrd06ActorAnimationApi } from "./app/actorAnimationHandle.js";
 import type { AuraApp, AuraRuntimeNodeHandle } from "./nodes/types/runtime.js";
 import type { FootIkConstraintSpec, LookAtConstraintSpec } from "@aura3d/animation/lanes";
@@ -403,11 +403,15 @@ export function characterAnimation(
   }
 
   // Constraints registered once at bind (evaluated by the actor's pose pipeline).
+  // This spec is looser than `AuraIkConstraintSpec` (`footIk: true` carries no
+  // legs/ground; `lookAt.target` is optional and an absent target skips the
+  // solve each frame), so it is forwarded as-is, unchanged from before C-19
+  // typed `ik.add`.
   if (spec.footIk !== undefined && spec.footIk !== false && animationApi?.ik) {
-    animationApi.ik.add({ kind: "foot-ik", ...(spec.footIk === true ? {} : spec.footIk) });
+    animationApi.ik.add({ kind: "foot-ik", ...(spec.footIk === true ? {} : spec.footIk) } as AuraIkConstraintSpec);
   }
   if (spec.lookAt !== undefined && spec.lookAt !== false && animationApi?.ik) {
-    animationApi.ik.add({ kind: "look-at", ...spec.lookAt });
+    animationApi.ik.add({ kind: "look-at", ...spec.lookAt } as AuraIkConstraintSpec);
   }
 
   interface LayerState {

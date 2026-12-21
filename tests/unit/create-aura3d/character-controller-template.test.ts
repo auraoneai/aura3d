@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { defaultCharacterControllerTuning, stepCharacterSpeed } from "../../../packages/create-aura3d/templates/character-controller/src/controller";
 import { createLocomotionKit } from "../../../packages/animation/src";
@@ -36,6 +37,20 @@ describe("character-controller template", () => {
     };
     expect(run()).toEqual(run());
     expect(run().every((v) => v >= 0)).toBe(true);
+  });
+
+  it("binds every touch button to a distinct action the template declares", () => {
+    const main = readFileSync("packages/create-aura3d/templates/character-controller/src/main.ts", "utf8");
+    const actionsBlock = /actions:\s*\{([\s\S]*?)\n\s*\}/.exec(main)?.[1] ?? "";
+    const declared = new Set([...actionsBlock.matchAll(/^\s*(\w+):\s*\[/gm)].map((m) => m[1]));
+    expect([...declared].sort()).toEqual(["debug", "left", "right", "run"]);
+    const bindingsSource = /touch:\s*\{[\s\S]*?bindings:\s*(\{[^}]*\})/.exec(main)?.[1];
+    expect(bindingsSource).toBeDefined();
+    const bindings = Object.fromEntries([...bindingsSource!.matchAll(/(\w+):\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
+    const targets = Object.values(bindings);
+    for (const action of targets) expect(declared.has(action), action).toBe(true);
+    expect(new Set(targets).size).toBe(targets.length);
+    expect(bindings).not.toHaveProperty("jump");
   });
 
   it("feeds a coherent state into the locomotion kit (rest -> idle, walk target -> walk)", () => {

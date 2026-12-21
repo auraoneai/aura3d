@@ -5,18 +5,28 @@
 Swept-sphere collision against static boxes (optionally yawed) and spheres. A fast body cannot tunnel through a wall or gate, and each new contact emits one `Impact`.
 
 ```ts
+import { createCameraShake, createHitStop, createImpactFeedback, createImpactWorld, type ImpactBody } from "@aura3d/engine/game";
+
 const world = createImpactWorld({
   colliders: [{ kind: "box", id: "gate", tag: "gate", center: [0, 1.5, 40], half: [3, 1.5, 0.2], restitution: 0.1 }],
   restitution: 0.2, friction: 0.1, eventMinSpeed: 0.5
 });
-const hitStop = createHitStop(); const shake = createCameraShake();
+const hitStop = createHitStop();
+const shake = createCameraShake();
 const feedback = createImpactFeedback({
-  hitStop, shake, cue: (name, gain) => cues.play(name, { gain }), cueName: "gate-hit",
-  particles: (b) => burst(b.point, b.normal, b.count, b.speed), damagePerSpeed: 2, onDamage: (d) => hurt(d)
+  hitStop, shake,
+  cue: (name, gain) => console.log("play", name, gain), cueName: "gate-hit",
+  particles: (burst) => console.log("burst", burst.point, burst.count),
+  damagePerSpeed: 2, onDamage: (amount) => console.log("damage", amount)
 });
-// each fixed step; scale dt by hitStop.timeScale() and call hitStop.update(realDt) once per frame:
-for (const impact of world.step(body, dt)) feedback.handle(impact);
-const s = shake.update(realDt); // add s.x, s.y, s.roll to the camera
+const body: ImpactBody = { position: [0, 1, 39], velocity: [0, 0, 60], radius: 0.4 };
+
+export function frame(realDt: number): { x: number; y: number; roll: number } {
+  hitStop.update(realDt);
+  const dt = realDt * hitStop.timeScale(); // the sim runs at 2% speed while a freeze holds
+  for (const impact of world.step(body, dt)) feedback.handle(impact);
+  return shake.update(realDt); // add x, y and roll to the camera
+}
 ```
 
 - `body` is `{ position, velocity, radius }` and is mutated. Resolution: reflect the normal velocity with restitution, damp the tangent with friction, up to 4 slides per step.

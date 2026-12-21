@@ -67,6 +67,17 @@ describe("localize glossary", () => {
     expect(unmaskGlossary("cuesta [[0]]", m.tokens).text).toBe("cuesta $40");
   });
 
+  it("rejects placeholders the translator invented or repeated", () => {
+    const m = maskGlossary("only 5 left", []);
+    const invented = unmaskGlossary("nur ⟦0⟧ übrig ⟦1⟧", m.tokens);
+    expect(invented.ok).toBe(false);
+    expect(invented.unexpected).toEqual(["⟦1⟧"]);
+    const repeated = unmaskGlossary("nur ⟦0⟧ übrig, ⟦0⟧!", m.tokens);
+    expect(repeated.ok).toBe(false);
+    expect(repeated.missing).toEqual([]);
+    expect(unmaskGlossary("nur ⟦0⟧ übrig", m.tokens).ok).toBe(true);
+  });
+
   it("scales caption limits for CJK and flags RTL", () => {
     expect(captionCharLimit("en")).toBe(42);
     expect(captionCharLimit("ja")).toBe(23);

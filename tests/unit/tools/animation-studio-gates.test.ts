@@ -538,19 +538,16 @@ describe("animation studio 1.1 release gates", () => {
     const bad = createAnimationStudioTemplateSmokeReport(badRoot);
 
     expect(bad.ok).toBe(false);
-    expect(bad.blockers.join("\n")).toMatch(/episode:render|image-puppet/);
+    expect(bad.blockers.join("\n")).toMatch(/script:scene|image-puppet/);
+    expect(bad.blockers.join("\n")).not.toMatch(/episode:(?:plan|preview|package|review|verify)/);
 
     const goodRoot = fixtureRoot();
     writeTemplateFixture(goodRoot, {
       scripts: {
         build: "vite build",
         test: "playwright test",
-        "episode:plan": "node scripts/episode-plan.mjs",
-        "episode:preview": "vite --host 0.0.0.0",
-        "episode:render": "node scripts/episode-render.mjs",
-        "episode:package": "node scripts/episode-package.mjs",
-        "episode:review": "node scripts/episode-review.mjs",
-        "episode:verify": "npm run episode:render && npm run episode:package && npm run episode:review && pnpm animation-studio:motion-quality"
+        scene: "tsx scripts/animation-scene.ts",
+        "episode:render-3d": "tsx scripts/render-live.ts"
       },
       channelPackage: { scripts: { test: "playwright test tests/route-health.spec.ts" } },
       channelReadme: "Animation channel is source-level example documentation."
@@ -573,12 +570,8 @@ describe("animation studio 1.1 release gates", () => {
       scripts: {
         build: "vite build",
         test: "playwright test",
-        "episode:plan": "node scripts/episode-plan.mjs",
-        "episode:preview": "vite --host 0.0.0.0",
-        "episode:render": "node scripts/episode-render.mjs",
-        "episode:package": "node scripts/episode-package.mjs",
-        "episode:review": "node scripts/episode-review.mjs",
-        "episode:verify": "npm run episode:render && npm run episode:package && npm run episode:review && pnpm animation-studio:visual-quality"
+        scene: "tsx scripts/animation-scene.ts",
+        "episode:render-3d": "tsx scripts/render-live.ts"
       },
       channelPackage: { scripts: { test: "playwright test tests/route-health.spec.ts" } },
       channelReadme: "Historical source-only example. Not publish-ready."
@@ -835,6 +828,7 @@ import { assets } from "./aura-assets";
 createAuraApp("#app", { scene: scene().add(model(assets.miko)).add(model(assets.luma)).add(model(assets.moonGarden)) });
 `
   );
+  writeText(root, "packages/create-aura3d/templates/animation-studio/scripts/animation-scene.ts", "// Scene-Tool CLI fixture\n");
   writeText(root, "packages/create-aura3d/templates/animation-studio/src/render-plan.ts", "export const renderPlan = { publishReady: true, sourceOnly: false };\n");
   writeText(root, "packages/create-aura3d/templates/animation-studio/README.md", "Use typed miko, luma, and moonGarden assets.\n");
   writeJson(root, "packages/create-aura3d/templates/animation-studio/aura.assets.json", {

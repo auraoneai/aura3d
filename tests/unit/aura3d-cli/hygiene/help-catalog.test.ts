@@ -18,6 +18,7 @@ import {
 } from "../../../../packages/aura3d-cli/src/cli-help";
 import { cliCommandFor, cliCommandNames, codemodFor, codemodNames } from "../../../../packages/aura3d-cli/src/contracts/commands";
 import { SKIN_HELP } from "../../../../packages/aura3d-cli/src/skin/command";
+import { createCliOptionReaders } from "../../../../packages/aura3d-cli/src/cli-options";
 import { readFileSync } from "node:fs";
 
 const PROFILE = "general";
@@ -97,6 +98,30 @@ describe("help --json catalog", () => {
     expect(byName.get("assets optimize")!.monorepoOnly).toContain("<id…> mode");
     expect(catalog.codemods.filter((c) => c.monorepoOnly).map((c) => c.name)).toEqual(["animation-3.1", "pin-emissive-defaults"]);
     expect(byName.get("assets add")!.monorepoOnly).toBeUndefined();
+  });
+});
+
+describe("animation and assemble-character help", () => {
+  const byName = new Map(cliCatalogCommands(PROFILE).map((c) => [c.name, c]));
+
+  it("animation verbs name what they run, with no version stamp; retired episode verbs name their replacement", () => {
+    expect(byName.get("animation scene")!.usage).not.toMatch(/\b\d+\.\d+\.\d+\b/);
+    expect(byName.get("animation render")!.summary).toContain("aura3d animation scene render");
+    for (const verb of ["plan", "preview", "package", "review", "verify"]) {
+      const command = byName.get(`animation ${verb}`)!;
+      expect(command.summary, verb).toMatch(/^Removed with the legacy episode:/);
+      expect(command.summary, verb).toContain("aura3d animation scene");
+    }
+  });
+
+  it("assemble-character lists --scale and parses it as a positive finite number", () => {
+    expect(byName.get("assets assemble-character")!.flags).toContain("--scale");
+    const read = (...argv: string[]) => createCliOptionReaders(["assets", "assemble-character", ...argv]).readPositiveNumberOption("--scale");
+    expect(read()).toBeUndefined();
+    expect(read("--scale", "1.5")).toBe(1.5);
+    for (const bad of ["0", "-2", "abc", "Infinity"]) expect(() => read("--scale", bad), bad).toThrow(`--scale must be a positive number (got "${bad}").`);
+    expect(() => read("--scale")).toThrow('--scale must be a positive number (got "").');
+    expect(() => read("--scale", "--output", "plan.json")).toThrow('--scale must be a positive number (got "--output").');
   });
 });
 

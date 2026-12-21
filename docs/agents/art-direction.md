@@ -1,6 +1,5 @@
 # Art Direction for Aura3D Agents
 
-Version: 5.7.0 (supersedes `cinematic-scene-quality.md`)
 
 Every scene an agent ships has a look: environment, key light, shadow, background, fog and grade. This doc owns the values; the `aura3d-art-direction` skill owns the process. Fast path: pick the genre row, apply the preset, run the loop below until the checklist holds.
 
@@ -40,14 +39,14 @@ Pick the row, then read the full table in `packages/aura3d-cli/skills/aura3d-art
 | underwater | `underwater` | `follow` fov 55 | `underwater` | caustic shafts, biolume |
 | cinematic | `golden-hour` | `dolly` fov 45 | `cinematic-film` | teal shadow vs amber key |
 
-The 15 look ids: `outdoor-day`, `golden-hour`, `overcast`, `polar-night`, `alpine-snow`, `product-studio`, `interior-neutral`, `interior-warm`, `interior-industrial`, `night-city`, `neon-arcade`, `arena-fight`, `space`, `underwater`, `character-showcase`. `output.preset` ids: `product-studio`, `daylight-outdoor`, `neon-night`, `space`, `underwater`, `arena-fight`, `cinematic-film`.
+Look ids (`looks.list()` returns the first group): `outdoor-day`, `golden-hour`, `overcast`, `night-city`, `polar-night`, `alpine-snow`, `interior-warm`, `interior-neutral`, `interior-industrial`, `space`, `underwater`, `product-studio`, `character-showcase`, `arena-fight`, `neon-arcade`, `portrait`, `cinematic`, `illustrated`; aliases `studio`, `interior`, `daylight`; `plain`; NPR ids `moebius-ink`, `engraving-hatch`, `comic-halftone`, `sumi-e-wash`, `anime-cel`, `ps1-retro`, `oil-impasto-strokes`; optical daylight ids `after-rain-white`, `after-rain-haar`, `after-rain-silver`, `after-rain-firth`, `after-rain-gilt`, `after-rain-loch`, `sunfall-cinema`. The full table with descriptions is in [the rendering guide](../rendering/README.md#look-presets). `output.preset` ids: `product-studio`, `daylight-outdoor`, `neon-night`, `space`, `underwater`, `arena-fight`, `cinematic-film`.
 
 ## 3. Default-look facts (read before judging a frame)
 
-Measured on the 4.1.2 lineage unless stated. Software-GL frames, not GPU.
+Software-GL measurements unless stated, not GPU.
 
-- **No environment authored.** A scene without an environment renders with a built-in neutral environment floor, so metals are not black. In 4.1.2 builds from the published packages the engine requests `/aura-environments/neutral.manifest.json`, gets a 404, logs `ENV_FETCH_FAILED` and renders with the neutral floor anyway; the look is not the one an authored environment gives. Author a look or an environment instead of relying on the floor, and check `CHANGELOG.md` for whether the fetch is fixed in your version.
-- **Vignette darkens the frame (4.2.x: 25% to 40%; fixed in 4.3.0).** Bloom does not (under 1% mean luma, measured). Up to 4.2.x the vignette multiplied display-referred bytes after the tone map, so `effects.vignette({ intensity: 0.16, smoothness: 0.65 })` cut the mean luma of a frame by about 27%. From 4.3.0 the vignette multiplies linear light inside the single tone-map stage, and the same setting costs about 6% to 18% depending on the scene (software WebGL2, `evidence/post-graph-migration/`). It is still a vignette: lower `intensity` or raise `smoothness` (above 1 keeps the centre clean) if the frame is too dark, and judge frames with the same post settings.
+- **No environment authored.** A lit scene without a look, environment or output setting renders through the plain look (`plainLook`, default on): PBR Neutral output and a code-generated `environments.neutral()` probe, so metals are not black. That is a fallback, not an art direction: author a look or an environment.
+- **Vignette darkens the frame.** The vignette multiplies linear light inside the tone-map stage; `effects.vignette({ intensity: 0.16, smoothness: 0.65 })` costs about 6% to 18% of mean luma depending on the scene (software WebGL2, `evidence/post-graph-migration/`). Bloom does not (under 1% mean luma). Lower `intensity` or raise `smoothness` (above 1 keeps the centre clean) if the frame is too dark, and judge frames with the same post settings.
 - **Exposure differs from three.js.** The same nominal light intensities give a brighter picture than three.js (skinned character mean luma 192 against 144 in the benchmark). Do not copy three.js intensities; judge the captured frame.
 - **Default quality.** The production profile renders into 4x multisampled RGBA16F targets. It costs several times a plain frame on software GL; it is not a bug.
 - **`look/ambient-kills-ibl`, `look/ambient-flattens`, `look/ambient-without-env`** fire when an ambient light flattens the IBL. Remove the ambient light instead of silencing the lint.
@@ -104,7 +103,7 @@ A self-judgement is not a pass of the quality bar; only a panel round passes it.
 
 A look claim without a captured frame is `prototype`. Labels are in [claims-and-boundaries.md](claims-and-boundaries.md); the quality ladder (L0 to L4: text only, primitive sketch, asset-backed draft, realtime cinematic scene, production handoff) and the evidence workflow are in the `aura3d-evidence-review` skill; the release bar is [showcase quality gates](../project/showcase/quality-gates.md). Only L3 or better is public product proof.
 
-## 8. Helpers for scenes without a look preset (5.1, opt-in)
+## 8. Helpers for scenes without a look preset (opt-in)
 
 Scenes that call `looks.preset(...)` are unchanged. For a scene that does not (a hero cube, a procedural figure, a large instanced field), three opt-in helpers fix the weak defaults seen in the cold-start trial:
 
@@ -118,13 +117,13 @@ Proof for these helpers, with per-scene captures and the one-frame blind-judge r
 
 ## 9. Art direction record for games in this repository
 
-Every live game in this repository ships `art/direction.ts` and a unit test that audits it. `node tools/game-checks/run.mjs <slug>` fails the game (`art-direction`, error) if either is missing or out of date. `@aura3d/game` is a private workspace package, so this applies to games in this repository, not to published templates.
+Every live game in this repository ships `art/direction.ts` and a unit test that audits it. `node tools/game-checks/run.mjs <slug>` fails the game (`art-direction`, error) if either is missing or out of date. The audit helpers ship in `@aura3d/engine/game/art`; the `art/direction.ts` record and the `game-checks` gate apply to games in this repository.
 
-- **The file.** Put it at `apps/<appFolder>/art/direction.ts` (`apps/<appFolder>/src/art/direction.ts` also works; ports may use `examples/<example>/art/direction.ts`). It default-exports `defineArtDirection({ id, genre, palette: { primary, accent }, lighting, signatureEffect, ... })` from `@aura3d/game/art`. `defineArtDirection` throws `AuraArtDirectionError` listing every violation it finds.
+- **The file.** Put it at `apps/<appFolder>/art/direction.ts` (`apps/<appFolder>/src/art/direction.ts` also works; ports may use `examples/<example>/art/direction.ts`). It default-exports `defineArtDirection({ id, genre, palette: { primary, accent }, lighting, signatureEffect, ... })` from `@aura3d/engine/game/art`. `defineArtDirection` throws `AuraArtDirectionError` listing every violation it finds.
 - **The test.** Build the authored scene, take a snapshot with `snapshotForAudit(app, assetManifestLike(manifest))` (or write a literal `ArtDirectionSnapshot`), audit it and record the result:
 
   ```ts
-  import { auditArtDirection } from "@aura3d/game/art";
+  import { auditArtDirection } from "@aura3d/engine/game/art";
   import { writeArtDirectionAudit } from "../../../tools/game-checks/lib/art-direction.mjs";
 
   const violations = auditArtDirection(direction, snapshot);
@@ -140,7 +139,7 @@ Point and spot practicals can cast shadows within the renderer's budget. Pass th
 
 Snapshots include `localShadowGpuMs` when the device reports a measured timer-query result. For the current backends, record the device cost with a controlled shadows-on and shadows-off comparison.
 - **Each game owns its look (`look-identity`, error).** The check compares the records of all live games and fails a game whose primary HDRI (only `lighting.environment.background: "hdri"` counts; give a catalogue id or a served `/hdri/<id>_1k.hdr` path) matches another game's by id or file sha256, whose `signatureEffect` text matches another game's after normalisation, or whose `palette.primary` shares 3 hexes with another game's (2 when the smaller palette has only 2).
-- **Gotcha.** Import `auditArtDirection` from `@aura3d/game/art`. The `auditArtDirection` exported from the `@aura3d/engine` root is a placeholder that always returns `["PENDING"]`.
+- **Gotcha.** Import `auditArtDirection` from `@aura3d/engine/game/art`. The `auditArtDirection` exported from the `@aura3d/engine` root is a placeholder that always returns `["PENDING"]`.
 
 ### Luma bands per variant
 

@@ -1,6 +1,6 @@
-# Stylised gradient sky (`sky.gradient`, 5.7.0)
+# Stylised gradient sky (`sky.gradient`)
 
-`sky.gradient` draws a gradient sky behind the scene on WebGL2 and WebGPU. In 5.7.0 it gained a stylised profile, the
+`sky.gradient` draws a gradient sky behind the scene on WebGL2 and WebGPU. It also has a stylised profile, the
 hand-painted game sky that games used to write as a custom GLSL + WGSL dome: zenith, horizon and ground colours, up to
 six bands between them, a horizon line you can move and sharpen, a painted sun with glow lobes, a horizon haze veil and
 optional dithering. Source: `packages/engine/src/agent-api/nodes/sky.ts` (builder),
@@ -78,6 +78,6 @@ Evaluation order: horizon, ground, mid bands, zenith, haze, glow, disc, then `ba
 - Noise clouds, star fields, aurora ribbons, planets, ridgelines and striped suns are not part of the preset; keep a
   custom dome for those.
 
-Games moved onto it in 5.7.0, each checked against its 5.6 program on the CPU over a direction grid (within 1/255) and
+Games that use it were each checked against their earlier custom sky program on the CPU over a direction grid (within 1/255) and
 on a real GPU: Splat Rush (original look), Splat Turf and Drift & Deliver (original look). See
 `tests/unit/sky/game-sky-migration-parity.test.ts`.

@@ -1,12 +1,14 @@
 # Animation episode production workflow
 
-This is the shipped path from a prompt to a silent rendered clip using the
-`animation-studio` template. It is not a planned 1.1 contract and it is not an
-image-to-video pipeline.
+The path from a prompt to a rendered episode with the `animation-studio`
+template. It is not an image-to-video pipeline: the template turns a sentence
+into a validated `EpisodeDocument` and plays that document through a generic
+Aura3D renderer.
 
-The template turns a sentence into a validated `EpisodeDocument` and plays that
-document through a generic renderer. Renders are **silent**. AuraVoice owns
-voice, if you add it later.
+The 3D render (`episode:render-3d`) is silent. Narration, music beds, the mix,
+broadcast QC, thumbnails and the YouTube upload are separate `broadcast:*` and
+`editorial:*` steps documented in [`docs/animation-studio/README.md`](../animation-studio/README.md).
+Lip-sync timing stays on the document for AuraVoice.
 
 ## 1. Scaffold
 
@@ -16,24 +18,23 @@ cd my-studio
 pnpm install
 ```
 
-The live template scripts (`packages/create-aura3d/templates/animation-studio/package.json`)
-are:
+The template scripts (`packages/create-aura3d/templates/animation-studio/package.json`):
 
 | Script | What it runs |
 | --- | --- |
-| `scene` | `tsx scripts/animation-scene.ts` — Scene-Tool CLI |
+| `scene` | `tsx scripts/animation-scene.ts`, the Scene-Tool CLI |
 | `episode:generate` | `tsx scripts/generate-scene.ts` |
-| `episode:render-3d` | `tsx scripts/render-live.ts` — headless live-3D render |
-| `studio` | Vite web NLE at `apps`-style local studio |
+| `episode:render-3d` | `tsx scripts/render-live.ts`, the headless live-3D render |
 | `scene:preview` | preview server |
-| `scene:determinism` | document-hash → render-hash check |
-| `dev` / `build` / `preview` | Vite route |
+| `scene:determinism` | document-hash to render-hash check |
+| `studio` / `studio:build` | the web NLE in `studio/` |
+| `editorial:compose` / `editorial:studio` | Remotion editorial compositing |
+| `broadcast:audio`, `broadcast:mix`, `broadcast:qc`, `broadcast:thumbnail`, `broadcast:publish` | narration and music, mastering, broadcast QC, thumbnail, upload |
+| `dev` / `build` / `preview` / `typecheck` | Vite route |
 
-There is no `episode:plan`, `episode:preview`, `episode:render`,
-`episode:package`, `episode:review`, or `episode:verify` script on this
-template. `aura3d animation plan|preview|render|package|review|verify` only
-forward to those scripts, so here they exit 1 and name the missing script; use
-`aura3d animation scene <verb>` (the `scene` script) instead.
+`aura3d animation render` runs `scene render`. `aura3d animation
+plan|preview|package|review|verify` exit 2 and name the Scene-Tool verb that
+replaces them; use `aura3d animation scene <verb>` (the `scene` script).
 
 ## 2. Author a working document
 
@@ -54,9 +55,11 @@ pnpm scene camera --shot shot-1 --preset close-up
 pnpm scene validate
 ```
 
-Implemented commands in `scripts/animation-scene.ts`: `new`, `show`, `block`,
-`camera`, `gesture`, `dress`, `clear-props`, `set`, `cast`, `scale`, `shot`,
-`prop`, `dialogue`, `retime`, `undo`, `validate`, `render`.
+Core commands in `scripts/animation-scene.ts`: `new`, `show`, `block`,
+`camera`, `gesture`, `dress`, `clear-props`, `set`, `set-look`, `cast`, `scale`,
+`shot`, `prop`, `dialogue`, `retime`, `undo`, `validate`, `render`; the
+editorial and broadcast verbs (`compose`, `mix`, `qc`, `thumbnail`, `publish`,
+and more) are listed by `pnpm scene help`.
 
 Full command reference: [`docs/animation-studio/guide.md`](../animation-studio/guide.md).
 

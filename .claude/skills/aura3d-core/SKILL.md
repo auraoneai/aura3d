@@ -15,7 +15,7 @@ without a look ships flat shading, void background and floating props.
 
 ## Establish the contract
 
-1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the monorepo) and use only listed commands/flags (`aura3d help --json` prints the catalog). When `@aura3d/mcp` is connected (`.mcp.json` is auto-written by `create-aura3d` for `--agent claude|cursor|all`), use its 16 tools: `get_symbol`, `search_docs`, `get_recipe`, `scaffold`, `assets_resolve`, `assets_generate`, `assets_inspect`, `explain_error`, plus closed-loop `reference_grid`, `scene_check`, `material_preview`, `compare_takes`, `screenshot_compare`, `playtest`, `profile_scene`, and `check_deploy`. [Upgrade notes](references/pitfalls.md).
+1. Run `npx @aura3d/cli@latest --help` (or `pnpm exec aura3d --help` inside the monorepo) and use only listed commands/flags (`aura3d help --json` prints the catalog). When `@aura3d/mcp` is connected (`.mcp.json` is auto-written by `create-aura3d` for `--agent claude|cursor|all`), use its tools: `get_symbol`, `search_docs`, `get_recipe`, `scaffold`, `assets_resolve`, `assets_generate`, `assets_inspect`, `explain_error`, plus closed-loop `reference_grid`, `scene_check`, `material_preview`, `compare_takes`, `screenshot_compare`, `playtest`, `profile_scene`, and `check_deploy`. [Known pitfalls](references/pitfalls.md).
 2. Run `aura3d info` for the installed versions and the engine's namespaces and
    members; `aura3d info --name material.pbr` prints one builder's option keys.
    Do not name an export `aura3d info` does not list.
@@ -53,9 +53,9 @@ without a look ships flat shading, void background and floating props.
    roots: [api-signatures.md](https://github.com/auraoneai/aura3d/blob/main/docs/agents/api-signatures.md); read them instead of
    opening `node_modules` type files. There is no root `output` namespace: tone
    mapping and grade come from the look (`looks.appOptions`), environment from
-   `environments.*`, and world/biome builders from `world.*`. 6.0+ turns AO, contact-hardening shadows, SSR, bloom and grade on by
+   `environments.*`, and world/biome builders from `world.*`. AO, contact-hardening shadows, SSR, bloom and grade are on by
    default: do not re-add them; opt out with `effects: { bloom: false }` etc. (see pitfalls).
-   In 6.4.2, reach directly for lazy-loaded dual WebGPU/WebGL2 subsystems:
+   Reach directly for the lazy-loaded WebGPU/WebGL2 subsystems:
    `looks.preset("sunfall-cinema" | "after-rain-*")`, `material.hexTile`,
    `world.tree` (botanical alpha-cutout canopies & dappled shadows), `world.pcg`,
    `shadows.vsm`, `renderer.virtualGeometry` (`lod.meshlets`), `renderer.upscaler`,

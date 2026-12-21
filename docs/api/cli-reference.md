@@ -74,14 +74,14 @@ Capability label: CLI asset pipeline. Commands marked **monorepo** need files fr
 | [`aura3d animation generate`](#aura3d-animation-generate) | Generate motion-captured-quality clips from text on fal.ai (HY-Motion) and retarget them onto a rigged GLB. |  |
 | [`aura3d animation import`](#aura3d-animation-import) | Retarget .bvh/.fbx/.glb clips or HY-Motion motion.json onto a rigged GLB as real glTF animation clips. |  |
 | [`aura3d animation inspect-clips`](#aura3d-animation-inspect-clips) | Print resolved GLB animation clip infos (duration, channels, root-motion) as JSON. |  |
-| [`aura3d animation package`](#aura3d-animation-package) | Run the project's `episode:package` npm script (animation episode projects). |  |
-| [`aura3d animation plan`](#aura3d-animation-plan) | Run the project's `episode:plan` npm script (animation episode projects). |  |
-| [`aura3d animation preview`](#aura3d-animation-preview) | Run the project's `episode:preview` npm script (animation episode projects). |  |
-| [`aura3d animation render`](#aura3d-animation-render) | Run the project's `episode:render` npm script (animation episode projects). |  |
-| [`aura3d animation review`](#aura3d-animation-review) | Run the project's `episode:review` npm script (animation episode projects). |  |
+| [`aura3d animation package`](#aura3d-animation-package) | Removed with the legacy episode:package script; exits 2 and names the replacement (aura3d animation scene compose, then aura3d animation scene mix). |  |
+| [`aura3d animation plan`](#aura3d-animation-plan) | Removed with the legacy episode:plan script; exits 2 and names the replacement (aura3d animation scene new --prompt "<scene>"). |  |
+| [`aura3d animation preview`](#aura3d-animation-preview) | Removed with the legacy episode:preview script; exits 2 and names the replacement (aura3d animation scene render --range 0-6). |  |
+| [`aura3d animation render`](#aura3d-animation-render) | Render the working scene of an animation-studio project (same as aura3d animation scene render). |  |
+| [`aura3d animation review`](#aura3d-animation-review) | Removed with the legacy episode:review script; exits 2 and names the replacement (aura3d animation scene qc). |  |
 | [`aura3d animation scene`](#aura3d-animation-scene) | Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `scene` npm script). |  |
 | [`aura3d animation validate-hero`](#aura3d-animation-validate-hero) | Validate a character GLB against the hero-character / template-hero bar (§6.9). |  |
-| [`aura3d animation verify`](#aura3d-animation-verify) | Run the project's `episode:verify` npm script (animation episode projects). |  |
+| [`aura3d animation verify`](#aura3d-animation-verify) | Removed with the legacy episode:verify script; exits 2 and names the replacement (aura3d animation scene validate, then aura3d animation scene qc). |  |
 | [`aura3d look capture`](#aura3d-look-capture) | Capture look-dev screenshots on a remote runner (default), or explicitly via local Playwright or the legacy gh-actions workflow |  |
 | [`aura3d look judge`](#aura3d-look-judge) | Validate a LookJudgement, print scores, weakest category and next-change hint | yes for --judge prism: needs tools/quality-gate/src/judge-prism.ts from an Aura3D repository checkout |
 | [`aura3d look lint`](#aura3d-look-lint) | Static look-lint over src/** (AST) plus every C-39 registerDoctorRule rule |  |
@@ -391,10 +391,11 @@ Flags: `--quality`, `--role`.
 Plan a character assembled from a body asset and attached part assets.
 
 ```text
-aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset] [--output plan.json]
+aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset] [--scale n] [--output plan.json]
+  --scale: uniform scale written to the plan (positive number, default 1).
 ```
 
-Flags: `--body`, `--name`, `--output`, `--part`.
+Flags: `--body`, `--name`, `--output`, `--part`, `--scale`.
 
 <a id="aura3d-assets-bake-impostor"></a>
 
@@ -873,61 +874,53 @@ aura3d animation inspect-clips <model.glb>
 
 ### `aura3d animation package`
 
-Run the project's `episode:package` npm script (animation episode projects).
+Removed with the legacy episode:package script; exits 2 and names the replacement (aura3d animation scene compose, then aura3d animation scene mix).
 
 ```text
-aura3d animation package [args] [--dry-run]
+aura3d animation package
 ```
-
-Flags: `--dry-run`.
 
 <a id="aura3d-animation-plan"></a>
 
 ### `aura3d animation plan`
 
-Run the project's `episode:plan` npm script (animation episode projects).
+Removed with the legacy episode:plan script; exits 2 and names the replacement (aura3d animation scene new --prompt "<scene>").
 
 ```text
-aura3d animation plan [args] [--dry-run]
+aura3d animation plan
 ```
-
-Flags: `--dry-run`.
 
 <a id="aura3d-animation-preview"></a>
 
 ### `aura3d animation preview`
 
-Run the project's `episode:preview` npm script (animation episode projects).
+Removed with the legacy episode:preview script; exits 2 and names the replacement (aura3d animation scene render --range 0-6).
 
 ```text
-aura3d animation preview [args] [--dry-run]
+aura3d animation preview
 ```
-
-Flags: `--dry-run`.
 
 <a id="aura3d-animation-render"></a>
 
 ### `aura3d animation render`
 
-Run the project's `episode:render` npm script (animation episode projects).
+Render the working scene of an animation-studio project (same as aura3d animation scene render).
 
 ```text
-aura3d animation render [args] [--dry-run]
+aura3d animation render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader] [--dry-run]
 ```
 
-Flags: `--dry-run`.
+Flags: `--allow-swiftshader`, `--alpha`, `--aspect`, `--dry-run`, `--export-plates`, `--fps`, `--parallel`, `--range`, `--require-real-gpu`.
 
 <a id="aura3d-animation-review"></a>
 
 ### `aura3d animation review`
 
-Run the project's `episode:review` npm script (animation episode projects).
+Removed with the legacy episode:review script; exits 2 and names the replacement (aura3d animation scene qc).
 
 ```text
-aura3d animation review [args] [--dry-run]
+aura3d animation review
 ```
-
-Flags: `--dry-run`.
 
 <a id="aura3d-animation-scene"></a>
 
@@ -937,7 +930,7 @@ Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `sc
 
 ```text
 aura3d animation scene <new|show|cast add|prop add|set|block|camera|gesture|dress|clear-props|shot|dialogue|retime|scale|undo|validate|set-look|audio-sync|repace|editorial|render|compose|mix|qc|thumbnail|publish> [args] [--dry-run]
-  Unified 6.4.1 Animation & YouTube Broadcast Factory verbs:
+  Look, audio, editorial and broadcast verbs:
     set-look [--style toon|pbr] [--post <id>] [--cosmic <preset>] [--diorama <archetype>] [--vsm on|off] [--foliage on|off] [--water on|off] [--aurora on|off]
     audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."] [--repace] [--dry-run]
     repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]
@@ -971,13 +964,11 @@ Flags: `--map`, `--profile`.
 
 ### `aura3d animation verify`
 
-Run the project's `episode:verify` npm script (animation episode projects).
+Removed with the legacy episode:verify script; exits 2 and names the replacement (aura3d animation scene validate, then aura3d animation scene qc).
 
 ```text
-aura3d animation verify [args] [--dry-run]
+aura3d animation verify
 ```
-
-Flags: `--dry-run`.
 
 ## Look-dev
 

@@ -10,11 +10,12 @@ text, volumetric fog, native bloom, spot shadows, water/sky/terrain, particle
 modules, animation builders, audio game layer, input processors, compat ledger —
 is implemented as first-party source owned by the existing packages
 (`@aura3d/rendering`, `@aura3d/engine` agent-api, `@aura3d/audio`,
-`@aura3d/controls`, `@aura3d/input`, `@aura3d/materials`,
-`@aura3d/editor-runtime`, `@aura3d/scripting`, `@aura3d/three-compat`) rather
+`@aura3d/controls`, `@aura3d/input`, `@aura3d/editor-runtime`,
+`@aura3d/scripting`, and two packages removed in 4.0.0 whose surfaces now live in
+`@aura3d/engine`: the materials package and the three.js compatibility package) rather
 than delegated to external libraries or vendored `three/examples` code.
-Acceptance checkpoint is the 4.0.0 release gate (K2) plus human release review;
-a reviewer who disagrees supersedes this record per the naming rule.
+Acceptance checkpoint was the 4.0.0 release gate (K2); a later ADR supersedes
+this record per the naming rule.
 
 ## The four R11 questions
 

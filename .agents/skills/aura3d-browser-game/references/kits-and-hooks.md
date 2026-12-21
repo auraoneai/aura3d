@@ -1,10 +1,10 @@
-# Kits and hooks for browser games (4.1)
+# Kits and hooks for browser games
 
 Eleven ports and a tennis rebuild each copied the same shell code. The pieces below
 are now library surface: start from them instead of hand-rolling a HUD, an input
 store, a fixed-step loop, QA hooks or a synth. Every name here is verified against
-`docs/api/*.md` and the source; if an import fails, the installed version predates
-4.1 and you stop and report instead of re-creating the kit.
+`docs/api/*.md` and the source; if an import fails, the installed version is older
+than these docs: stop and report instead of re-creating the kit.
 
 ## Pick the piece
 
@@ -14,15 +14,18 @@ store, a fixed-step loop, QA hooks or a synth. Every name here is verified again
 | Deterministic fixed-step simulation and automated checks | `createFixedStepLoop`, `installQaHooks`, `readQaParams`, `createCountedRng` | `@aura3d/engine` |
 | Procedural sound cues, a mute key, ducking, step sequencer, engine drone | `createCueBank`, `createStepSequencer`, `createToneLoop`, `noteFrom`, `SCALES` | `@aura3d/engine/audio` |
 | Recorded takes (several hits in one sprite sheet) | `createSampleSlices` | `@aura3d/engine/audio` |
-| Rebindable keys with validation and persistence | `createBindingStore` (private `@aura3d/game` today; publishing through the game kit is the follow-up) | in-repo only |
+| Rebindable keys with validation and persistence | `createBindingStore` | `@aura3d/engine/game` |
 | Racket and ball sports | `game.racketSports()`: `ballFlight`, `scoring`, `athleteRig` | `@aura3d/engine` |
 | A black-frame safety net and a GPU diagnostics panel | `installSafetyNet` | `@aura3d/debug` |
-| `?autoplay=1` flag and the results-hold-then-restart loop (5.7.0) | `readAutoplayFlag`, `createAutoplayHarness` | `@aura3d/engine/game` |
-| Draw a fixed-step sim between steps, with a snap rule (5.7.0) | `createSnapshotInterpolator`, `mixNumber`, `mixVec3` | `@aura3d/engine/game` |
-| Hit-stop, camera trauma, FOV kick, zero-asset cues, screen flash, score popups, seeded RNG (5.7.0) | `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `drainPopups`, `GameRng` | `@aura3d/engine/game` |
-| Flipbook VFX sheets and grading LUTs with no image files (5.7.0) | `createFlipbookAtlas`, `createGradingLut` | `@aura3d/engine/game` |
-| Humanoid clip playback with cross-fades and distance-driven feet (5.7.0) | `createHumanoidAnimator`, `humanoidLocomotionTime` | `@aura3d/engine/animation` |
-| A painted game sky; a soft or arena-fixed sun shadow (5.7.0) | `sky.gradient({ mid, haze, sun: { glow } })`, key `shadow: { softness, fit }` | `@aura3d/engine` |
+| `?autoplay=1` flag and the results-hold-then-restart loop | `readAutoplayFlag`, `createAutoplayHarness` | `@aura3d/engine/game` |
+| Draw a fixed-step sim between steps, with a snap rule | `createSnapshotInterpolator`, `mixNumber`, `mixVec3` | `@aura3d/engine/game` |
+| Hit-stop, camera trauma, FOV kick, zero-asset cues, screen flash, score popups, seeded RNG | `createImpactRig`, `createProceduralSfx`, `ScreenFx`, `drainPopups`, `GameRng` | `@aura3d/engine/game` |
+| Flipbook VFX sheets and grading LUTs with no image files | `createFlipbookAtlas`, `createGradingLut` | `@aura3d/engine/game` |
+| Humanoid clip playback with cross-fades and distance-driven feet | `createHumanoidAnimator`, `humanoidLocomotionTime` | `@aura3d/engine/animation` |
+| Deterministic record and replay with checkpoint hashes | `game.record()`, `game.replay()`, `createInputRecorder`, `createDeterministicReplayer` | `@aura3d/engine/game` |
+| State that survives Vite HMR; `?present=1` orbit and activity feed | `createHotState`, `preserveHotState`, `createPresentationMode`, `emitAiActivity` | `@aura3d/engine/game` |
+| Rollback or client-server netcode | `net.predict`, `net.room`, `net.syncTest` | `@aura3d/engine` |
+| A painted game sky; a soft or arena-fixed sun shadow | `sky.gradient({ mid, haze, sun: { glow } })`, key `shadow: { softness, fit }` | `@aura3d/engine` |
 
 `createGame` from `@aura3d/engine` throws `AuraGameMigrationError` (`CREATE_GAME_ROOT_UNAVAILABLE_V1`) before mounting anything.
 The real kit is the `@aura3d/engine/game` entry, and importing it turns the `game`
@@ -68,7 +71,7 @@ Rules that came out of the ports:
   makes extra renders change the game: render once per step in manual mode.
 - Read `?manual=1`, `?warmup=`, `?seed=` through `readQaParams`, not by hand.
 
-Telemetry and harnesses (5.5.5, root `@aura3d/engine`; signatures in
+Telemetry and harnesses (root `@aura3d/engine`; signatures in
 [the QA kit](https://github.com/auraoneai/aura3d/blob/main/docs/api/qa-kit.md)):
 
 - `installQaTelemetryHooks` is `installQaHooks` plus the `hooks.checkState`,
@@ -85,7 +88,7 @@ Telemetry and harnesses (5.5.5, root `@aura3d/engine`; signatures in
   `@aura3d/engine/devtools` puts tuning constants on live sliders (`?tune`);
   its `overlay.diffBlock` method prints the changes to paste back into source.
 
-## Autoplay, interpolation and feel (5.7.0)
+## Autoplay, interpolation and feel
 
 The 30 live games each carried their own copy of these; the copies are now library
 calls and every live game uses them. Use them instead of writing your own.
@@ -116,7 +119,7 @@ const loop = createFixedStepLoop({
 - Sound: `createProceduralSfx().play("impact", strength)` for zero-asset cues next
   to `createCueBank`; flashes through `ScreenFx` with `flashStrength` (reduced motion caps it).
 
-## Leaving and reopening a game in the 6.1 candidate
+## Leaving and reopening a game
 
 When a route unmounts, cancel your own animation frames, timers and input
 listeners, then `await game.dispose()` before mounting the next session.

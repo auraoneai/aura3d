@@ -38,6 +38,11 @@ export interface ProbeBox {
   readonly x1: number;
   readonly y1: number;
   readonly alpha: number;
+  /** Element identity from `ReadcheckProbe` (see `isDomNested` in src/readcheck/core.ts). */
+  readonly rcId?: string;
+  readonly rcPath?: readonly string[];
+  /** Per-line rects (composition px) for the per-line 28 px minimum. */
+  readonly lines?: readonly { readonly y0: number; readonly y1: number }[];
 }
 
 export interface ProbeOverlayOptions {

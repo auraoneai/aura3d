@@ -1,6 +1,8 @@
 # Aura Slam 3D: native Aura3D port, architecture and module contract
 
-> Historical design record (2026-10-23): Aura Slam 3D shipped from `apps/showcase-top-tennis` with the contract in `examples/aura-slam/contract/`; the planned `apps/showcase-aura-slam` folder was never kept.
+> Historical design record (2026-10-23), kept as the worked example for steps 3 and 4 of [game-conversion-playbook.md](../workflows/game-conversion-playbook.md). Aura Slam 3D shipped from `apps/showcase-top-tennis` with the contract in `examples/aura-slam/contract/`; the planned `apps/showcase-aura-slam` folder was never kept.
+>
+> What was extracted to the library: `game.racketSports().ballFlight`, `.scoring` and `.athleteRig` on `@aura3d/engine` ([ball-flight.md](../api/ball-flight.md), [racket-athlete-rig.md](../api/racket-athlete-rig.md)), `createBindingStore` on `@aura3d/engine/game`, and `createSampleSlices` on `@aura3d/engine/audio`. Not extracted: the tennis court prefab, the `AiController` pattern and the menu state machine; those stay game code in `examples/aura-slam/`.
 
 Status: 2026-10-23, written by the `slam-architect` lane. Contract code: `examples/aura-slam/contract/` (types plus tiny pure helpers, typechecks standalone; import from `./contract`).
 
@@ -49,7 +51,7 @@ Dependency rule: sim modules import only `contract/` and each other (`rules -> s
 
 ## 4. What becomes library, what stays game code
 
-Checked against `packages/engine/src/agent-api/game-kits/racketSports.ts` (248 lines, `game.racketSports()`: `directionToEulerXYZ`, `orientCylinderBetween`, `solveArmElbow`, `localToWorld`, `localDirToWorld`, `stepBallPhysics`), `packages/game` (HUD kit, touch controls, juice, session; private until WP-1 publishes it), `packages/audio` (synth kit landed, `AudioContextManager`), `packages/animation`.
+Checked against `packages/engine/src/agent-api/game-kits/racketSports.ts` (248 lines, `game.racketSports()`: `directionToEulerXYZ`, `orientCylinderBetween`, `solveArmElbow`, `localToWorld`, `localDirToWorld`, `stepBallPhysics`), `packages/game` (HUD kit, touch controls, juice, session; now published as `@aura3d/engine/game`), `packages/audio` (synth kit landed, `AudioContextManager`), `packages/animation`.
 
 | Candidate | Overlap | Decision |
 | --- | --- | --- |
@@ -57,11 +59,11 @@ Checked against `packages/engine/src/agent-api/game-kits/racketSports.ts` (248 l
 | Tennis scoring engine | none | **Extract** `game.racketSports().scoring({ pointsToGame, winBy, gamesToMatch, tiebreak })`: pure state machine, serve rotation, tiebreak. |
 | Serve/rally state machine | none | **Extract** with scoring as `rallyFlow` only after the port is green; the toss/windup/timing windows are tennis-specific and stay game code. |
 | Procedural athlete rig + IK | overlaps `solveArmElbow`, `orientCylinderBetween` (reuse, do not duplicate) | **Extract** `game.racketSports().athleteRig` (hip/knee/foot stride cycle, split step, slide) on top of those helpers; costume/appearance stays game code. |
-| Court prefab builder | none (`sceneKits` has no tennis court) | **Extract** `prefabs.tennisCourt({ surface, lines, net, boards })`; venue palettes stay game code. |
+| Court prefab builder | none (`sceneKits` has no tennis court) | Planned as a court prefab; **not extracted** (the court builder stays in `examples/aura-slam/view/`). Venue palettes stay game code. |
 | AI opponent framework | none | **Extract** only the interface shape (`AiController`: steer/planShot/planServe, difficulty table, seeded draws) as a documented pattern; tennis tactics stay game code. |
 | Input binding store (validate, persist, reserved keys) | `packages/game` session/touch partially | **Extract** to the game kit as `createBindingStore`; swipe classifier stays game code unless a second game needs it. |
 | Impact sound bank with surface filtering | synth kit has cues, not recorded-sample slices | **Extend** synth kit with `sampleSlices` (N takes per sprite, no consecutive repeat); content stays game code. |
-| HUD scoreboard/serve meter/speedometer | game kit HUD (private) | **Reuse** via WP-1; add `scoreboard` widget there if missing. |
+| HUD scoreboard/serve meter/speedometer | game kit HUD (`mountHud` in `@aura3d/engine/game`) | **Reuse**; the scoreboard stayed game code. |
 | Menus, venue palettes, copy, rosters, AI tactics | none | stays game code |
 
 Extraction order: only after the module is green against the reference. The native sim imports the library kit once it exists; until then it uses its local copy behind the same interface, so the swap is mechanical.

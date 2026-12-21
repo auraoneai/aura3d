@@ -1,34 +1,59 @@
 # @aura3d/apps
 
-`@aura3d/apps` owns high-level Aura3D app workflow presets for asset viewers,
-product configurators, material studios, scene showcases, and interactive
-scenes.
+A small app shell that runs one of the `@aura3d/workflows` presets and renders
+it. `createA3DApp` creates an `Engine` (from `@aura3d/core`), optionally a WebGL2
+`Renderer` on your canvas, applies a quality preset, and gives you
+`renderWorkflow(preset, options)`, `diagnostics()` and `dispose()`.
 
-## Public API
+This is a lower-level shell than the root `createAuraApp` from
+`@aura3d/engine`. Use it when you want a ready-made viewer, configurator or
+material comparison with no scene code. For scenes you author yourself, use
+`createAuraApp` and a template from `create-aura3d`.
 
-- `createA3DApp`: creates an app shell with an Aura3D `Engine`, optional
-  renderer, quality presets, workflow execution, diagnostics, and disposal.
-- `A3D_APP_WORKFLOW_PRESETS`: the supported workflow preset IDs.
-- `resolveA3DAppQualityPreset`: resolves draft, balanced, and production-sized
-  app quality settings.
-- `renderWorkflow(...)`: runs one of the package workflow presets and renders it
-  when the app owns a canvas-backed renderer.
+```bash
+npm install @aura3d/apps
+```
 
-## Workflow Presets
+## Example
 
-- `asset-viewer`
-- `product-configurator`
-- `material-studio`
-- `scene-showcase`
-- `interactive-scene`
+```ts
+import { createA3DApp } from "@aura3d/apps";
 
-This package composes `@aura3d/core`, `@aura3d/rendering`, and
-`@aura3d/workflows`. It is a workflow/app shell package, not the root
-agent-authored `createAuraApp` safe API.
+const canvas = document.querySelector("canvas")!;
+const app = await createA3DApp({ canvas, quality: "balanced" });
 
-## Verification
+const showcase = await app.renderWorkflow("scene-showcase", { preset: "gallery" });
+console.log(showcase.diagnostics.featureChecklist, app.diagnostics().lastRender?.drawCalls);
 
-Use the package through its exported workflow/app APIs and keep public examples
-bounded to the evidence for the workflow being rendered. Root public examples
-should still import from `@aura3d/engine` unless the task explicitly targets
-workflow internals.
+await app.renderWorkflow("asset-viewer", { url: "/models/helmet.glb" });
+await app.dispose();
+```
+
+Without a `canvas`, `renderWorkflow` still builds the workflow and records
+diagnostics but does not draw. Pass `rendererFactory` to supply your own
+renderer (it must implement `render(source, camera)`).
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `createA3DApp({ canvas?, quality?, width?, height?, rendererFactory? })` | Returns an `A3DApp` with `engine`, `renderer`, `quality`, `renderWorkflow`, `diagnostics`, `dispose`. |
+| `A3D_APP_WORKFLOW_PRESETS` | `asset-viewer`, `product-configurator`, `material-studio`, `scene-showcase`, `interactive-scene`. |
+| `resolveA3DAppQualityPreset(preset, { width, height })` | `draft` (960x540, no antialias, rgba8), `balanced` (1280x720, rgba16f, default) or `production` (1600x1000, rgba16f). |
+
+Each preset forwards its options to the matching workflow factory:
+
+| Preset | Workflow | Options |
+| --- | --- | --- |
+| `asset-viewer` | `createAssetViewerWorkflow` | `{ url, signal?, ... }` (required) |
+| `product-configurator` | `createProductConfiguratorWorkflow` | `{ asset, materialMode?, lighting?, camera?, viewport? }` (required) |
+| `material-studio` | `createMaterialStudioWorkflow` | `{ mode?: "comparison" \| "metals" \| "transparent" }` |
+| `scene-showcase` | `createSceneShowcaseWorkflow` | `{ preset?: "studio" \| "gallery" \| "dramatic" }` |
+| `interactive-scene` | `createInteractiveSceneWorkflow` | `{ preset?: "orbiting-products" \| "input-ready" }` |
+
+## Relation to the rest of Aura3D
+
+- Composes [`@aura3d/workflows`](https://github.com/auraoneai/aura3d/blob/main/packages/workflows/README.md),
+  `@aura3d/core` and `@aura3d/rendering`.
+- The product preset is built on
+  [`@aura3d/product-studio`](https://github.com/auraoneai/aura3d/blob/main/packages/product-studio/README.md).

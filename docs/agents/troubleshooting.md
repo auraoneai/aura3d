@@ -55,7 +55,7 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 
 **`compute-requires-webgpu`**, **`invalid-compute-spec`** - `compute.*` needs a bound WebGPU device and WGSL; GLSL input is rejected. **`invalid-tsl-graph`**, **`tsl-*`** - the TSL subset covers a limited set of node names; see `docs/api/root-exports.md` (`tsl` members).
 
-**`CREATE_GAME_ROOT_UNAVAILABLE_V1`** (thrown `AuraGameMigrationError`, `code: "CREATE_GAME_ROOT_UNAVAILABLE"`, `version: 1`) - you called `createGame` from `@aura3d/engine` (or the staged `@aura3d/engine/v5` root). Since 5.0 the root has no game runtime and fails before mounting a scene; the 4.x headless stub and its `CREATE_GAME_STUB` warning are gone.
+**`CREATE_GAME_ROOT_UNAVAILABLE_V1`** (thrown `AuraGameMigrationError`, `code: "CREATE_GAME_ROOT_UNAVAILABLE"`, `version: 1`) - you called `createGame` from `@aura3d/engine` (or the staged `@aura3d/engine/v5` root). The root has no game runtime and fails before mounting a scene.
 - Fix: `import { createGame } from "@aura3d/engine/game"` (`docs/api/game-kit.md`; `@aura3d/engine/v5/game` with the staged entry). If the game subpath reports the same code, remove any `-game` / `none` quality-rebuild opt-out and enable `A3D_QR_GAME` (`docs/migration/4-to-5.md`, B1).
 
 ## 3. Diagnostics codes you will see in the console or `diagnostics().warnings`
@@ -67,11 +67,11 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 - Check: `app.diagnostics().shaderFailures` is undefined or empty.
 
 **`CUSTOM_ATTRIBUTE_UNUSED`, `CUSTOM_UNIFORM_UNUSED`** (warnings)
-- Cause: a declared attribute or uniform is not active in the linked program (unused or optimised out). It is not uploaded and the draw is not skipped (4.1.x).
+- Cause: a declared attribute or uniform is not active in the linked program (unused or optimised out). It is not uploaded and the draw is not skipped.
 - Fix: use it in the shader or remove the declaration. Harmless otherwise.
 
 **`INSTANCES_EMPTY`** (warning) - "instances.box "x" has no instances this frame; nothing is drawn."
-- Cause: an instance pool with zero transforms. Valid; the node is skipped (4.1 and later; earlier versions blanked the canvas).
+- Cause: an instance pool with zero transforms. Valid; the node is skipped.
 - Fix: none needed unless you expected instances; check the transform array you pass per frame.
 
 **`ENV_PRESET_UNAVAILABLE`, `ENV_PRESET_INVALID`, `ENV_FETCH_FAILED`, or `ENV_EMBEDDED_UNSUPPORTED`**
@@ -82,10 +82,9 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 
 **`ENVIRONMENT_SOURCE_TIE:<ids>`** - two environment sources registered at the same priority; one wins deterministically. Give one a different priority.
 
-**`POSTPROCESS_V2_UNMIGRATED:<reason>`** (warning, removed in 4.3.0)
-- Cause (4.2.x and earlier): any configured postprocess chain was labelled "unmigrated" under core output, although the PostGraph v2 route already tone-maps and encodes once. It could appear even when you authored no post effect.
-- Effect: none by itself. The 25 to 40% darkening people saw with it came from `effects.vignette()`, which darkened display-referred bytes after the tone map. 4.3.0 moved the vignette into linear light before the tone map (about 6% to 18% mean luma at `intensity: 0.16`, `smoothness: 0.65`), but since 4.3.2 that fix is opt-in only (`globalThis.__A3D_LINEAR_VIGNETTE__ = true` or `?linearvig=1`; `linearVignetteEnabled()` in `packages/rendering/src/webgl2/LegacyPost.ts`). By default the 4.2.0 display-space vignette runs and `effects.vignette()` still darkens the frame; leave it out where brightness matters.
-- 4.3.0 and later: the warning is gone. A chain PostGraph v2 cannot run (`compat.post: "3.0"`, `-post`, WebGPU, `cpu-deterministic`) is reported as `post-legacy-route:<reason>` in `diagnostics().output.postSkipped`, not in the console.
+**`effects.vignette()` darkens the whole frame more than expected**
+- Cause: by default the vignette runs on display-referred bytes after the tone map. A linear-light vignette before the tone map is opt-in (`globalThis.__A3D_LINEAR_VIGNETTE__ = true` or `?linearvig=1`; `linearVignetteEnabled()` in `packages/rendering/src/webgl2/LegacyPost.ts`).
+- Fix: leave the vignette out where brightness matters, or opt in to the linear version. A chain PostGraph v2 cannot run (`compat.post: "3.0"`, `-post`, WebGPU, `cpu-deterministic`) is reported as `post-legacy-route:<reason>` in `diagnostics().output.postSkipped`, not in the console.
 
 **`WEIGHTS_0 normalized: ... degenerate vertex(es) set to [1,0,0,0]`** - the glTF loader repaired skin weights. Informational.
 
@@ -108,7 +107,7 @@ How to read diagnostics at run time: `app.diagnostics()` returns `warnings`, `er
 4. **Toggle one thing at a time** with `?diag=1`: `?post=0`, `?shadow=0`, `?env=0`, `?aa=0`, `?quality=low`. The first toggle that brings the picture back names the culprit.
 5. **Is the camera looking at something?** Pass the camera with the `.camera(camera.perspective({ position, target, fov }))` builder, then log `app.nodes` names and positions; a game whose entities are all at the origin under a camera at the origin is also black.
 
-**Textured model drawn through `instances.mesh` or `batched.mesh` is white** - fixed in 4.1; upgrade and give the texture `colorSpace: "srgb"`.
+**Textured model drawn through `instances.mesh` or `batched.mesh` is white** - give the texture `colorSpace: "srgb"`.
 
 ## 5. Look, gameplay and scene problems
 

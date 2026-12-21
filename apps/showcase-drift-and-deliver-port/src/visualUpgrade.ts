@@ -16,6 +16,7 @@
  *   - `audio.acoustics`: urban street canyon reverb solver + gesture-unlocked Web Audio reflection tail
  *   - `ai.navMesh`: baked downtown street intersection navigation mesh with live corridor path queries
  */
+import { AudioContextManager } from "@aura3d/engine/audio";
 import {
   ai,
   audio,
@@ -122,12 +123,12 @@ function createGestureUrbanReverb(rt60Seconds: number) {
 
   const unlock = (): void => {
     if (unlocked || disposed || typeof window === "undefined") return;
-    const AudioCtor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtor) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtor();
-      if (ctx.state === "suspended") void ctx.resume();
+      // The page-wide shared context: one clock and one output with the rest of the route's audio.
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = Math.max(0.03, Math.min(0.22, rt60Seconds * 0.14));
       filter = ctx.createBiquadFilter();
@@ -163,11 +164,8 @@ function createGestureUrbanReverb(rt60Seconds: number) {
         window.removeEventListener("pointerdown", unlock);
         window.removeEventListener("keydown", unlock);
       }
-      try {
-        void ctx?.close();
-      } catch {
-        /* ignore close errors */
-      }
+      // The context is shared, so detach this tail instead of closing the context.
+      wetGain?.disconnect();
       ctx = null;
     }
   };

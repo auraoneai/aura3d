@@ -1,36 +1,35 @@
-# Animation Controllers: which one to use
+# Animation controllers: which one to use
 
-Aura3D ships two `AnimationController` implementations. They are independent — the engine one is
-NOT a subclass or wrapper of the package one; it reuses the package's types/registry and
-reimplements playback for runtime node binding.
+Aura3D ships two `AnimationController` classes. They are separate implementations: the engine controller is not a subclass or wrapper of the package one. It reuses the package's clip registry and state-machine types and adds runtime-node binding.
 
-## `@aura3d/animation` — `AnimationController` (package, ~1017 lines)
+## `@aura3d/engine/animation`: package `AnimationController`
 
-Use this for headless / logic-level animation: clip registry, weighted clip blending, crossfade,
-pose capture, animation events, and `bindAnimationTimelineAction`. It does not bind to scene nodes
-itself (explicit `AnimationLayer` masks live in `AnimationMixer`). Best for tests, tools, and code
-that samples poses without a renderer.
+Use it for headless, logic-level animation: a clip registry, weighted clip blending, cross-fades, pose capture, clip events, and `bindAnimationTimelineAction` (maps a named action such as `speak`, `walk` or `gesture` to a bound clip at a timeline time). It does not bind to scene nodes. Use it in tests, tools and code that samples poses without a renderer.
 
 ```ts
-import { createAnimationClipRegistry, AnimationController } from "@aura3d/animation";
+import { AnimationController, createAnimationClipRegistry } from "@aura3d/engine/animation";
 ```
 
-## `@aura3d/engine` — `AnimationController` (engine runtime, 3339 lines)
+## `@aura3d/engine`: `createAnimationController`
 
-Use this in a running app. It adds runtime node binding (`bindRuntimeNode`), per-layer weights
-(`registerLayerMetadata`), embedded-GLB clip registration (`registerEmbeddedGLBClips`),
-retargeting, and pose-baked fallbacks. This is what drives an on-screen skinned character each
-frame alongside the `FrameLoop`.
+Use it in a running app. It adds runtime-node binding (`bindRuntimeNode`), layer metadata (`registerLayerMetadata`), clip registration from typed GLB metadata (`registerEmbeddedGLBClips`, or `clipRegistry: assets.hero` in the options), required-clip and required-bone diagnostics, and clip events through `onEvent`. It drives an on-screen skinned character when you call `update(dt)` from `app.onFrame`.
 
 ```ts
 import { createAnimationController } from "@aura3d/engine";
 ```
 
+See [api/animation-runtime-events.md](../api/animation-runtime-events.md) for a full example.
+
+## The node API
+
+For many routes you need neither controller. A `model(assets.x).runtime({ id })` node plays clips by name (`node.play("Run", { crossFade: 0.2 })`), and `node.animation` adds layers, root motion, retargeting with `addClipsFrom`, and IK. See [api/animation-root.md](../api/animation-root.md).
+
 ## Rule of thumb
 
-- Composing/sampling animation logic, writing tests, building tools → package controller.
-- Driving a visible character in a browser app → engine controller (or the higher-level
-  `createGLTFSceneAnimationMixer` / shot playback helpers).
+- Composing or sampling animation logic, writing tests, building tools: the package controller.
+- Required-clip checks, clip events into gameplay, layered state on a visible character: `createAnimationController`.
+- Playing, blending and layering clips on one model: the node API.
 
-Both share the deterministic state-machine core (`AnimationStateMachine` / `AnimationStateGraph`)
-and the same clip-map readiness validators (`validateAnimationClipMap`, `validateAnimationClipMap`).
+Both controllers share the deterministic state-machine core (`AnimationStateMachine`, `AnimationStateGraph`) and the clip-map validators (`validateAnimationClipMap`, `validateAnimationStudioClipMap`).
+
+Back to [docs/animation/README.md](README.md).

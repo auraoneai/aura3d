@@ -5,7 +5,7 @@
 > image-to-3D GLBs (spec `tools/idol/specs/saltwind-highway.json`, files and `*.idol.json` provenance in `apps/showcase-roadster-hours-port/assets/idol/`).
 
 Port of the Crayon game *Roadster Hours* (release `20261021-halo-lighting-v11`, game 2.3.1) for the Phase B exit in
-`docs/workflows/threejs-parity-gaps.md` (R-20). Source provenance and hashes:
+`docs/archive/workflows/threejs-parity-gaps.md` (R-20). Source provenance and hashes:
 `tests/fixtures/crayon/roadster-hours/PROVENANCE.md`.
 
 ## What the original is

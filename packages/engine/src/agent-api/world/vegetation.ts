@@ -4,8 +4,11 @@
  *
  * Zero external GLB/texture downloads; dual WebGL2 (GLSL 300 es) + WebGPU (WGSL).
  */
-import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec, AuraVec3 } from "../nodes/types.js";
+import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraGroupNode, AuraMaterialSpec, AuraSceneNode, AuraTransformSpec, AuraVec3 } from "../nodes/types.js";
 import { assertPureCustomMaterialSpec } from "../sceneMathCore.js";
+import { geometry as geometryNodes } from "../nodes/geometry.js";
+import { group } from "../nodes/groups.js";
+import { instances } from "../nodes/instances.js";
 import type { AuraWorldNodeBase } from "./types.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
 import type { ShaderSources } from "@aura3d/rendering";
@@ -204,7 +207,11 @@ export interface AuraTreeHandle {
   readonly shaderSources: ShaderSources;
 }
 
-export type AuraTreeBuilder = AuraWorldNodeBuilder<AuraTreeNode> & {
+/**
+ * `world.tree(...)`: `scene().add(tree)` mounts a group of two custom-geometry meshes (bark and leaves, with
+ * `.materials`); `.geometry`, `.materials` and `.handle` stay available for instancing the tree yourself.
+ */
+export type AuraTreeBuilder = AuraWorldNodeBuilder<AuraTreeNode, AuraGroupNode> & {
   readonly handle: AuraTreeHandle;
   readonly geometry: ProceduralTreeGeometry;
   readonly materials: AuraTreeMaterials;
@@ -254,7 +261,11 @@ export interface AuraForestHandle {
   classifyLod(cameraXZ: readonly [number, number]): ForestLodClassification;
 }
 
-export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode> & {
+/**
+ * `world.forest(...)`: `scene().add(forest)` mounts one instanced bark draw and one instanced leaf draw per species
+ * at every placed tree (full detail; the LOD and impostor bands in `.handle.classifyLod` are not applied).
+ */
+export type AuraForestBuilder = AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode> & {
   readonly handle: AuraForestHandle;
   readonly placement: ForestPlacementResult;
   readonly materials: AuraTreeMaterials;
@@ -533,6 +544,66 @@ export function createTreeMaterials(
   });
 }
 
+/** Transform fields a world descriptor carries (from options or the chained `position`/`rotate`/`scale`). */
+function transformOf(descriptor: object): AuraTransformSpec {
+  const { position, rotation, scale } = descriptor as AuraTransformSpec;
+  return {
+    ...(position !== undefined ? { position } : {}),
+    ...(rotation !== undefined ? { rotation } : {}),
+    ...(scale !== undefined ? { scale } : {})
+  };
+}
+
+function treeGeometrySpec(mesh: ProceduralTreeGeometry["trunk"]) {
+  return geometryNodes.define({
+    positions: mesh.positions,
+    normals: mesh.normals,
+    uvs: mesh.uvs,
+    colors: mesh.colors,
+    indices: mesh.indices
+  });
+}
+
+function treeSubmeshNode(
+  mesh: ProceduralTreeGeometry["trunk"],
+  name: string,
+  surface: AuraMaterialSpec,
+  castShadow: boolean
+): AuraSceneNode {
+  return geometryNodes.custom(treeGeometrySpec(mesh), { name, material: surface, castShadow, receiveShadow: true }).toJSON();
+}
+
+/** One instanced bark draw and one instanced leaf draw per species, placed at the forest's trees. */
+function forestInstanceNodes(
+  id: string,
+  placement: ForestPlacementResult,
+  templates: Readonly<Partial<Record<TreeSpecies, ProceduralTreeGeometry>>>,
+  speciesMaterials: Readonly<Partial<Record<TreeSpecies, AuraTreeMaterials>>>,
+  castShadow: boolean
+): AuraSceneNode[] {
+  const nodes: AuraSceneNode[] = [];
+  placement.species.forEach((species, speciesIndex) => {
+    const template = templates[species];
+    const treeMaterials = speciesMaterials[species];
+    if (!template || !treeMaterials) return;
+    const transforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < placement.count; i += 1) {
+      if (placement.speciesIndices[i] !== speciesIndex) continue;
+      transforms.push({
+        position: [placement.positions[i * 3]!, placement.positions[i * 3 + 1]!, placement.positions[i * 3 + 2]!],
+        rotation: [0, placement.yaws[i]!, 0],
+        scale: placement.scales[i]!
+      });
+    }
+    if (transforms.length === 0) return;
+    nodes.push(
+      instances.custom(treeGeometrySpec(template.trunk), { name: `${id}-${species}-bark`, transforms, material: treeMaterials.bark, castShadow, receiveShadow: true }).toJSON(),
+      instances.custom(treeGeometrySpec(template.leaves), { name: `${id}-${species}-leaves`, transforms, material: treeMaterials.leaves, castShadow, receiveShadow: true }).toJSON()
+    );
+  });
+  return nodes;
+}
+
 /**
  * 1-line builder for a deterministic procedural 3D tree with zero GLB download,
  * hemispherical crown normals, inner-crown AO, and ready-to-mount botanical materials.
@@ -585,7 +656,15 @@ export function worldTree(options: AuraTreeOptions = {}): AuraTreeBuilder {
   };
   treeRecords.set(id, handle);
 
-  const builder = new AuraWorldNodeBuilder<AuraTreeNode>({ ...node }) as AuraTreeBuilder;
+  let parts: readonly AuraSceneNode[] | undefined;
+  const lower = (descriptor: AuraTreeNode): AuraGroupNode => {
+    parts ??= [
+      treeSubmeshNode(geometry.trunk, `${id}-bark`, materials.bark, castShadow),
+      treeSubmeshNode(geometry.leaves, `${id}-leaves`, materials.leaves, castShadow)
+    ];
+    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraTreeNode, AuraGroupNode>({ ...node }, lower) as AuraTreeBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     geometry: { value: geometry, enumerable: true },
@@ -687,7 +766,12 @@ export function worldForest(options: AuraForestOptions = {}): AuraForestBuilder 
   };
   forestRecords.set(id, handle);
 
-  const builder = new AuraWorldNodeBuilder<AuraForestNode>({ ...node }) as AuraForestBuilder;
+  let parts: readonly AuraSceneNode[] | undefined;
+  const lower = (descriptor: AuraForestNode): AuraGroupNode => {
+    parts ??= forestInstanceNodes(id, placement, templates, speciesMaterials, castShadow);
+    return group(descriptor.name ?? id, parts, transformOf(descriptor)).toJSON();
+  };
+  const builder = new AuraWorldNodeBuilder<AuraForestNode, AuraGroupNode>({ ...node }, lower) as AuraForestBuilder;
   Object.defineProperties(builder, {
     handle: { value: handle, enumerable: true },
     placement: { value: placement, enumerable: true },

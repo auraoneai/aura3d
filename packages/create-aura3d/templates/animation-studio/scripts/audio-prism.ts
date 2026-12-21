@@ -1511,7 +1511,7 @@ export async function runAudioPrism(options: AudioPrismOptions = {}): Promise<Au
   };
 }
 
-class AudioPrismUsageRequest extends Error {
+export class AudioPrismUsageRequest extends Error {
   constructor() {
     super("usage requested");
     this.name = "AudioPrismUsageRequest";
@@ -1525,7 +1525,7 @@ const AUDIO_PRISM_USAGE = `Usage: tsx scripts/audio-prism.ts [--document <doc.js
   [--dry-run] [--no-update-doc] [--allow-prototype-audio]
 Without --dry-run this calls paid Kiro Prism voice/music endpoints.`;
 
-function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
+export function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
   let documentPath: string | undefined;
   let outDir: string | undefined;
   let provider: VoiceProviderId | undefined;
@@ -1553,9 +1553,18 @@ function parseCliArgs(argv: readonly string[]): AudioPrismOptions {
     throw new Error(`Invalid --format "${v}". Expected "short" or "long-form".`);
   };
 
+  const valueFlags = new Set([
+    "--document", "--out-dir", "--provider", "--voice", "--model", "--music-stem", "--music-prompt",
+    "--procedural-bed", "--gap-sec", "--format", "--min-shot-sec", "--max-shot-sec"
+  ]);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
     const next = (): string | undefined => argv[i + 1];
+    // A value flag followed by another flag (e.g. `--voice --dry-run`) must not swallow it:
+    // dropping `--dry-run` that way would start a paid synthesis run.
+    if (valueFlags.has(arg) && (next() === undefined || next()!.startsWith("--"))) {
+      throw new Error(`Missing value for ${arg}. Run with --help for usage.`);
+    }
     if (arg === "--document" && next()) documentPath = resolve(process.cwd(), argv[++i]!);
     else if (arg.startsWith("--document=")) documentPath = resolve(process.cwd(), arg.slice("--document=".length));
     else if (arg === "--out-dir" && next()) outDir = resolve(process.cwd(), argv[++i]!);

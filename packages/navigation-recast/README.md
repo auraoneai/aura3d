@@ -1,28 +1,54 @@
 # @aura3d/navigation-recast
 
-Optional Recast/Detour navigation for Aura3D, backed by exact
-`recast-navigation@0.43.1`. Static worlds should normally build and serialize
-their navmesh offline, then lazily initialize this package and import that data
-at runtime. Runtime generation remains available for procedural worlds.
+Navigation for Aura3D: navmesh generation, path queries, Detour crowds, tile-cache obstacles and navmesh serialization, backed by `recast-navigation@0.43.1`. It is optional: `recast-navigation` is an optional peer of `@aura3d/engine`, and the package is absent from apps that do not use navigation.
 
-The package is absent from core, product, and arcade-game entries. It owns
-navmesh generation, path queries, serialization, Detour crowd simulation, and
-temporary-obstacle integration; it does not depend on Three.js.
+The root `navigation` namespace in `@aura3d/engine` (`navigation.bake`, `navigation.path`, `navigation.dispose`, `navigation.isAvailable`) loads this package on first use and covers bake-and-query. Import the package directly for crowds, obstacles, serialization and navmesh assets.
 
-## Public API
+## Example
 
-- `createRecastNavigation()` initializes the WASM runtime once and returns a
-  thin factory/query adapter.
-- `generateSolo()` creates a small-world navmesh from indexed triangle data.
-- `import()` restores an offline-generated navmesh.
-- `importAsset()` loads a CLI-generated `AuraAssetRef<"navigation">`, verifies
-  its SHA-256 hash, and imports the serialized navmesh.
-- `RecastNavMeshHandle` owns queries, serialization, and deterministic cleanup.
-- `rawModule` and `rawNavMesh` are public escape hatches for advanced Detour
-  operations without private imports.
+```ts
+import { createRecastNavigation } from "@aura3d/navigation-recast";
+
+const positions = [-10, 0, -10, 10, 0, -10, 10, 0, 10, -10, 0, 10];
+const indices = [0, 2, 1, 0, 3, 2];
+
+async function main(): Promise<void> {
+  const nav = await createRecastNavigation();
+  const mesh = nav.generateSolo({ positions, indices }, { cs: 0.2, ch: 0.2 });
+  const route = mesh.computePath([-8, 0, -8], [8, 0, 8]);
+  console.log(route.success, route.points.length);
+
+  const crowd = mesh.createCrowd(16, 0.6);
+  const agent = crowd.addAgent([-8, 0, -8], { radius: 0.4, maxSpeed: 3 });
+  crowd.requestMoveTarget(agent, [8, 0, 8]);
+  crowd.update(1 / 60);
+  console.log(crowd.agentStates()[0]?.position);
+
+  const restored = nav.import(mesh.serialize()); // bake offline, import at runtime
+  restored.dispose();
+  crowd.dispose();
+  mesh.dispose();
+}
+void main();
+```
+
+Static worlds should bake and serialize the navmesh offline, then import it at runtime; runtime generation is for procedural worlds.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `createRecastNavigation(options?)` | Initializes the WASM runtime and returns a `RecastNavigation`. Fails with a message naming the missing package when `recast-navigation` is not installed; it never returns a no-op navigator. |
+| `RecastNavigation` | `generateSolo(triangles, config)`, `generateTileCache(triangles, config)`, `import(bytes)`, `importAsset(navigationAssetRef, { verifyHash })` (fetches a typed `AuraAssetRef<"navigation">` and checks its SHA-256), `rawModule`. |
+| `RecastNavMeshHandle` | `computePath(start, end)`, `createCrowd(maxAgents, maxAgentRadius)`, `serialize()`, `unsafeRecastNavMesh()`, `dispose()`. |
+| `RecastCrowdHandle` | `addAgent`, `requestMoveTarget` / `setTarget`, `update(dt)`, `positions()`, `agentStates()`, `count()`, `unsafeRecastCrowd()`, `dispose()`. |
+| `RecastTileCacheHandle` | `addCylinderObstacle`, `removeObstacle`, `update`, `serialize`, `navMesh`, `dispose()`. |
+
+## Related
+
+- [Physics: Navigation](../../docs/concepts/physics.md#navigation) for the root `navigation` namespace.
+- [@aura3d/physics](../physics/README.md) for colliders and queries; navigation does not depend on the physics solver.
 
 ## Verification
 
-Run `pnpm exec vitest run tests/unit/navigation-recast` for generation, query,
-serialization, lifecycle, and optional-boundary tests. Browser and worker
-evidence is produced by the navigation bake-off before release.
+`pnpm exec vitest run tests/unit/navigation-recast` covers generation, queries, serialization, crowd telemetry, lifecycle and the optional-dependency boundary.

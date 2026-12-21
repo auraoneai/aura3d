@@ -17,6 +17,15 @@ export * from "../agent-api/isolated-index.js";
 export { createAuraApp, createGameApp, game, games, physics, preloadPhysics, sceneKits } from "./v5-context.js";
 export { createGame } from "./v5-internal.js";
 export { rippleMaterial, skyDomeMaterial } from "../agent-api/materials/reflectionSky.js";
+// 6.4.2 top-level leaf namespaces: the same leaf modules the root re-exports, so both entries share identity.
+export { splats } from "../agent-api/nodes/splats.js";
+export { lod } from "../agent-api/nodes/lod.js";
+export { text } from "../agent-api/nodes/textGpu.js";
+export { time } from "../agent-api/nodes/timeNamespace.js";
+export { audio } from "../agent-api/nodes/audioNamespace.js";
+export { ai } from "../agent-api/nodes/gameAiPack.js";
+export { net } from "../agent-api/nodes/multiplayerPack.js";
+export { studio } from "../agent-api/studio/ViewportStudio.js";
 
 // Bind both mounts to this entry's app factory. Importing the legacy mounts at
 // runtime would eagerly initialize the physics backend before preloadPhysics().

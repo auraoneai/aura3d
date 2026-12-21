@@ -1,24 +1,28 @@
-# External Animated Character Evidence
+# External animated character corpus
 
-Version: 5.6.0
-
-The current checked character corpus is small and local. It is useful for loader, animation, and skinning coverage, not for a broad marketplace-character claim.
+The checked set of externally authored skinned characters is small. It covers the loader, clip import and skinning paths. It does not support a claim that any marketplace character works. Back to [docs/animation/README.md](README.md).
 
 ## Assets
 
-- `tests/assets/corpus/khronos/CesiumMan/CesiumMan.glb`
-- `tests/assets/corpus/khronos/Fox/Fox.glb`
-- `tests/assets/corpus/animated-character-corpus.manifest.json`
-- related GLB and product fixtures under `fixtures/asset-corpus/`
+`tests/assets/corpus/animated-character-corpus.manifest.json` pins two Khronos glTF Sample Assets by revision and SHA-256:
 
-## What The Corpus Supports
+| Id | File | License |
+| --- | --- | --- |
+| `cesium-man` | `tests/assets/corpus/khronos/CesiumMan/CesiumMan.glb` | CC-BY-4.0 with trademark limits (test evidence only, not product art) |
+| `fox` | `tests/assets/corpus/khronos/Fox/Fox.glb` | CC-BY-4.0 |
 
-- Imported glTF animation clips.
-- Skeleton and skin data import.
+Related GLB fixtures, including morph-target samples, live under `fixtures/asset-corpus/`. `tests/assets/gltf-animation-corpus.test.ts` checks the corpus.
+
+## What it supports
+
+- Import of glTF animation clips.
+- Import of skeleton and skin data.
 - Motion and pose diagnostics in route tests.
 
-## What It Does Not Support
+## What it does not support
 
-- A claim that all third-party character assets import correctly.
-- A claim that every rig, retargeting setup, facial-animation setup, or animation-controller workflow is production complete.
-- A visual-quality claim without the corresponding browser screenshots and review reports.
+- A claim that every third-party character imports correctly.
+- A claim that every rig, retargeting setup, facial setup or controller workflow is production complete.
+- A visual-quality claim without the matching browser screenshots and review reports.
+
+To check your own character, run `npx @aura3d/cli@latest assets inspect ./hero.glb --animation --skeleton --morphs` and `npx @aura3d/cli@latest assets validate --skin ./hero.glb`, then capture rendered frames as described in [runtime-support.md](runtime-support.md).

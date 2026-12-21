@@ -77,6 +77,10 @@ Flipbook VFX sheets:
 
 Particles, presets and trails (when the game needs runtime VFX, not a sheet):
 
+- Procedural sheets need no art either: `createFlipbookAtlas(kind, tint)` from
+  `@aura3d/engine/game` builds an 8 x 4 sheet (`sparks`, `muzzle`, `dust`,
+  `ink`, `plasma`, `ripple`) to pass as `effects.flipbook({ texture })`, and
+  `createGradingLut` builds a colour-grade LUT (`docs/api/game-vfx-sheets.md`).
 - Built-in atlas sprites need no art: `effects.particles({ sprite:
   "smoke-a" })` or `app.effects.burst("dust", at, { sprite: "dust-mote" })`.
   Names: soft-dot, glow, flare, spark-streak, ring, ring-thin, dust-mote,

@@ -65,6 +65,6 @@ comparison result.
 
 The canonical wording rules remain
 `docs/agents/claims-and-boundaries.md` and
-`docs/project/superiority-evidence-workflow.md`. If an evidence artifact becomes
+`docs/archive/project/superiority-evidence-workflow.md`. If an evidence artifact becomes
 missing, stale, or failing, the corresponding public comparison must be removed or
 downgraded.

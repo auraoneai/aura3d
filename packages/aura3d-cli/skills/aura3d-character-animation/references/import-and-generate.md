@@ -90,10 +90,10 @@ JSON; `animation validate-hero` checks a character GLB against the hero bar.
 Admit the file with `assets add`, then prove the motion in character-region
 pixels as the skill describes: a clip list is not visible-animation evidence.
 
-## The library underneath (5.6.0)
+## The library underneath
 
 `animation import` runs the humanoid motion module in `@aura3d/animation`
-(`packages/animation/src/smpl/`, published since 5.6.0). Use it
+(`packages/animation/src/smpl/`, exported from `@aura3d/engine/animation`). Use it
 directly only for build-time tooling; ship baked GLB clips, not runtime retargeting.
 
 - `readIdolSkeleton(parseGlbJson(bytes))` reads a rig; `mapHumanoid(skeleton)`
@@ -108,7 +108,7 @@ directly only for build-time tooling; ship baked GLB clips, not runtime retarget
 - `createHumanoidDriver(skeleton)` poses a rig from canonical frames;
   `bakeHumanoidFramesToGltf(name, target, frames, fps)` writes the glTF channels.
 
-## Play canonical clips at runtime: `createHumanoidAnimator` (5.7.0)
+## Play canonical clips at runtime: `createHumanoidAnimator`
 
 Games that drive a rig from canonical `HumanoidClip`s (from `animation generate`,
 `animation import` or `encodeHumanoidClip`) use the library player from

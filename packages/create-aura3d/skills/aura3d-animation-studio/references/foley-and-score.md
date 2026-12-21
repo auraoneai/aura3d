@@ -13,20 +13,24 @@ pnpm scene foley list
 pnpm scene mix                                 # speech + bed + Foley bus, -14 LUFS
 ```
 
-## SFX ids and suggested gains
+## SFX ids and default gains
 
-| Visual action | SFX | Gain |
+Gains are linear and relative to unity-gain speech. These are the defaults
+(`SFX_DEFAULT_GAIN`) used when an event has no `gain`; `foley add --gain` overrides them
+(0..1). Each clip is normalized to -1 dBFS before the gain is applied.
+
+| Visual action | SFX | Default gain |
 | --- | --- | --- |
-| Card or paper entrance | `paper_flip`, `whoosh` | 0.65–0.80 |
-| Highlighter sweep | `marker` | 0.75–0.90 |
-| Badge, pin, counter landing | `pop`, `chime` | 0.60–0.75 |
-| Stamp, verdict, big reveal | `stamp`, `sub_drop`, `impact_thud` | 0.75–0.85 |
-| Terminal typing | `keystroke` | 0.45–0.60 |
-| Map lock, telemetry | `radar_ping`, `data_tick` | 0.55–0.70 |
-| Tension before a reveal | `riser`, `swell_reverse` | 0.65–0.75 |
-| Shutter, photo, polaroid | `shutter` | 0.55–0.70 |
-| Glitch transition | `glitch` | 0.50–0.65 |
-| UI click | `click` | 0.45–0.60 |
+| Card or paper entrance | `paper_flip`, `whoosh` | 0.26, 0.34 |
+| Highlighter sweep | `marker` | 0.20 |
+| Badge, pin, counter landing | `pop`, `chime`, `data_tick` | 0.42, 0.30, 0.22 |
+| Stamp, verdict, big reveal | `stamp`, `sub_drop`, `impact_thud` | 0.42, 0.48, 0.45 |
+| Terminal typing | `keystroke` | 0.32 |
+| Map lock, telemetry | `radar_ping` | 0.28 |
+| Tension before a reveal | `riser`, `swell_reverse` | 0.32, 0.30 |
+| Shutter, photo, polaroid | `shutter` | 0.25 |
+| Glitch transition | `glitch` | 0.20 |
+| UI click | `click` | 0.35 |
 
 ## Score beds
 

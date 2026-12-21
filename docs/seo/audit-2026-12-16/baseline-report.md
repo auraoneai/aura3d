@@ -1,6 +1,6 @@
 # Aura3D site: SEO and AEO baseline (2026-12-16)
 
-Baseline for the second pass. The first pass is `docs/seo/audit-2026-12-09/`. Production origin: `https://aura3d.auraone.ai` (Cloudflare Pages project `aura3d`). Release: 6.3.2.
+Baseline for the second pass. The first pass is `docs/archive/seo/audit-2026-12-09/`. Production origin: `https://aura3d.auraone.ai` (Cloudflare Pages project `aura3d`). Release: 6.3.2.
 
 ## Served-HTML audit before this pass
 

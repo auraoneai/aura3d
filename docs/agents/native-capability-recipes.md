@@ -240,9 +240,8 @@ lightmap coverage, and disposal, before making a device-support claim.
   [physics](../concepts/physics.md) distinguish their specific examples and
   evidence boundaries. [Genre kits](genre-kits.md) supplies simulation building
   blocks; a game still needs its own input, objective, reset and verification.
-- [Native formats](../api/native-formats.md) and
-  [native rendering backends](../rendering/native-backends.md) are prototype
-  inventories. A parser, package export or mock does not establish a rendered
+- [Native formats](../api/native-formats.md) is a prototype inventory, and the
+  [rendering guide](../rendering/README.md) lists the backends and renderer options. A parser, package export or mock does not establish a rendered
   result or device support.
 
 For a public claim, retain the exact candidate and source checks, then capture

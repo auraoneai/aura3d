@@ -5,20 +5,24 @@
 One cycle per bounce. Phase 0 is the palm meeting the ball at the top; palm and ball ride down together, the ball leaves the palm, hits the floor with its centre exactly at `floorY + ballRadius`, rises and is caught by the palm again. The ball is positioned from the palm **as rendered**, so it can never bounce under a hand that could not follow its target (the Aura Hoops defect: the ball bounced about 0.9 m below a hand the arm could not lower).
 
 ```ts
-const bounce = createHandBounce({ hand: "right", ballRadius: 0.13, floorY: 0, boneNames: skeleton.boneNames });
+import { createHandBounce } from "@aura3d/engine/game";
+
+const bounce = createHandBounce({ hand: "right", ballRadius: 0.13, floorY: 0 }); // pass boneNames from the skeleton when you have it
+const holder = { x: 0, z: 0, vx: 0, vz: 0 };
 
 // fixed sim step, once per frame, while the handler holds the ball
-const f = bounce.step(1 / 60, {
-  speed: Math.hypot(holder.vx, holder.vz),   // or moving: boolean
-  shoulderY,                                 // live world Y of the dribbling shoulder
-  palm: renderedPalmWorld,                   // the palm as drawn (forearm bone + palm offset); omit until the rig is live
-  holder: { x, z, vx, vz },
-  hold: deadBall                             // check or inbound: phase held at the meet, ball in the palm
-});
-ball.position.set(...f.ball);                // f.phase, f.effort, f.contact, f.floorContact (play the bounce cue here)
+export function dribbleStep(
+  shoulderY: number,                              // live world Y of the dribbling shoulder
+  renderedPalm: [number, number, number] | undefined, // the palm as drawn (forearm bone + palm offset); undefined until the rig is live
+  deadBall: boolean,                              // check or inbound: phase held at the meet, ball in the palm
+  ball: { setPosition(x: number, y: number, z: number): unknown }
+): void {
+  const f = bounce.step(1 / 60, { speed: Math.hypot(holder.vx, holder.vz), shoulderY, palm: renderedPalm, holder, hold: deadBall });
+  ball.setPosition(...f.ball); // f.phase, f.effort, f.contact, f.floorContact (play the bounce cue here)
 
-const o = bounce.overlay();                  // upper body only: o.mode "overlay" (runner) or "pose" (stationary)
-// o.bones: { Spine: { pitch }, Chest: { pitch }, Head: { pitch } } (radians, forward positive); o.arm: the arm bone names for your solver
+  const o = bounce.overlay(); // upper body only: o.mode "overlay" (runner) or "pose" (stationary)
+  console.log(o.mode, o.bones); // o.bones: Spine, Chest and Head pitch (radians, forward positive); o.arm: the arm bone names
+}
 ```
 
 - **Profiles.** Defaults are the Hoops numbers: standing 0.46 s with the palm between 1.02 m and 0.50 m, running 0.30 s with a lower apex (palm 0.88 m to 0.54 m, ball about 0.8 m). Override with `standing`, `running`, `armReach` (0.55 m), `ballGap` (0.09 m), `runSpeed` (0.45 m/s), `maxOffset` (0.25 m), `leadGain`/`leadMax` (0.02 s, 0.10 m) and `phases`.
@@ -32,9 +36,17 @@ const o = bounce.overlay();                  // upper body only: o.mode "overlay
 ## Prove it: `measureHandBall`
 
 ```ts
-const report = measureHandBall(samples, { floorY: 0, ballRadius: 0.13 });
-// samples: { phase, moving?, palm: [x,y,z], ball: [x,y,z], dribbling? } per frame of a few seconds of dribble
+import { createHandBounce, measureHandBall, type HandBounceSample } from "@aura3d/engine/game";
+
+const dribble = createHandBounce();
+const samples: HandBounceSample[] = [];
+for (let i = 0; i < 120; i += 1) {
+  const frame = dribble.step(1 / 120, { shoulderY: 1.05, holder: { x: 0, z: 0, vx: 0, vz: 0 } });
+  samples.push({ phase: frame.phase, palm: [0, frame.palmY, 0], ball: frame.ball }); // in a game: the rendered palm
+}
+const report = measureHandBall(samples);
 // report.ok, report.failures, report.meetMax, report.floorContactXZMax, report.floorContactPalmHeightMax, report.floorError, report.maxXZ, report.maxDistance
+if (!report.ok) console.warn(report.failures.join("; "));
 ```
 
 Hard criteria (`DEFAULT_HAND_BOUNCE_LIMITS` for a stationary handler, `RUNNING_HAND_BOUNCE_LIMITS` for samples with `moving: true`), measured per frame:

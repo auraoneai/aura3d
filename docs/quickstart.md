@@ -1,5 +1,10 @@
-# Quickstart (moved)
+# Quickstart
 
-The canonical quickstart for Aura3D 6.0.0 is [`docs/agents/agent-quickstart.md`](agents/agent-quickstart.md). It covers scaffold, the smallest scene, typed models, verification and the common mistakes, and its snippets are compile-checked.
+The quickstart lives in [`docs/agents/agent-quickstart.md`](agents/agent-quickstart.md). It covers the scaffold, the smallest scene, typed models, verification and the common mistakes, and its code samples are compile-checked.
 
-Next: [`docs/agents/README.md`](agents/README.md) for the agent map, [`docs/agents/build-a-game.md`](agents/build-a-game.md) for games, [`docs/agents/claims-and-boundaries.md`](agents/claims-and-boundaries.md) before any public claim.
+```bash
+npx create-aura3d@latest my-app --template product-viewer
+cd my-app && npm install && npm run dev
+```
+
+Next: [`docs/index.md`](index.md) for every guide and package, [`docs/templates/create-aura3d-templates.md`](templates/create-aura3d-templates.md) to pick one of the 26 templates, [`docs/guides/build-a-browser-game.md`](guides/build-a-browser-game.md) for games, and [`docs/agents/claims-and-boundaries.md`](agents/claims-and-boundaries.md) before any public claim.

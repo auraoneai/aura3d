@@ -1,4 +1,4 @@
-# Custom shaders: colour contract, chunks and NaN safety (4.1)
+# Custom shaders: colour contract, chunks and NaN safety
 
 `material.custom({ glsl: { vertex, fragment } })` is the escape hatch for effects the
 built-in materials do not cover (sky, water, energy, toon ramps). It has a colour
@@ -59,12 +59,9 @@ even though the engine reports hundreds of draw calls.
 - A shader that declares an attribute or uniform it never reads is reported as
   `CUSTOM_ATTRIBUTE_UNUSED` or `CUSTOM_UNIFORM_UNUSED` and still draws.
 
-## Related fixes that change what you see
+## Related behaviour
 
-- Directional shadows with a narrow-fov camera far from the scene (a tennis court at
-  fov 15) darkened up to a third of the frame before the 4.1 depth clamp. A game
-  that switched shadows off for that reason can switch them back on.
-- `instances.mesh` and `batched.mesh` apply texture maps since 4.1; before that a
-  textured model drawn through them was white.
+- Directional shadows stay correct with a narrow-fov camera far from the scene (depth is clamped).
+- `instances.mesh` and `batched.mesh` apply texture maps.
 - `model()` rejects http(s) URLs and models without a valid `sha256` and provenance:
   the scene then draws nothing. Declare models with `defineModelAssets`.

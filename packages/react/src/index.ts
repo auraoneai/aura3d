@@ -40,35 +40,14 @@ import {
 } from "@aura3d/engine";
 
 /**
- * Declared locally: the engine removed these names from "." in 4.0.0
- * (PRD-15 T8.1). React's public API keeps them as its own structurally
- * identical types — the engine-side definitions live in
- * `packages/engine/src/agent-api/nodes/types/runtime.ts` and
- * `packages/engine/src/agent-api/nodes/types.ts` if these drift.
+ * The engine stopped exporting these names from "." in 4.0.0 (PRD-15 T8.1),
+ * so React keeps its public names as aliases derived from the engine types it
+ * already depends on — they cannot drift from `AuraApp.onFrame` /
+ * `AuraSceneBuilder.timeline`.
  */
-export interface AuraFrameInfo {
-  readonly dt: number;
-  readonly fixedDt: number;
-  readonly time: number;
-  readonly frame: number;
-  readonly alpha: number;
-  readonly paused: boolean;
-  readonly source: "raf" | "manual" | "fixed";
-  readonly substep: number;
-  readonly substeps: number;
-}
-
-export type AuraFrameCallback = (frame: AuraFrameInfo) => void;
-
-export interface AuraTimelineSpec {
-  readonly mode: "loop" | "once";
-  readonly seconds?: number;
-  readonly startTime?: number;
-  readonly duration?: number;
-  readonly loop?: boolean;
-  readonly easing?: "linear" | "easeInOut";
-  readonly captureTime?: number;
-}
+export type AuraFrameCallback = Parameters<AuraApp["onFrame"]>[0];
+export type AuraFrameInfo = Parameters<AuraFrameCallback>[0];
+export type AuraTimelineSpec = Parameters<AuraSceneBuilder["timeline"]>[0];
 
 export interface AuraCanvasProps {
   readonly children?: ReactNode;

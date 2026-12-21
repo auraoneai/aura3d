@@ -34,17 +34,7 @@ The examples in this page use the public root package. Prefer the `game` facade 
 
 For current skeletal animation, animation events, and viseme/blendshape sync, read `docs/api/animation-runtime-events.md` after this page. The runtime node and frame-loop APIs here are the base layer; visible skinned GLB playback and morph target evidence are separate release gates.
 
-The staged full-game entry, `@aura3d/engine/v5/game`, also exposes `reset()`
-on the game instance. It suspends the runtime, clears game-owned particles, tweens,
-actor freezes and, with the built-in time controllers, that session's global
-hit-stop. It then calls an optional `onReset(game, { signal })` callback to
-restore application-owned scene, physics, HUD, replay, input and audio state.
-The callback must honor the abort signal and must not wait for a scene
-transition that requires presentation while the runtime is suspended.
-Concurrent resets reject, callback errors propagate, and disposal aborts an
-in-flight callback. Custom time controllers without the optional owner-aware
-hit-stop methods retain their existing behavior. This entry and reset path have
-source tests; installed-package and browser behavior remain to be verified.
+This page covers the root `game` namespace: the deterministic gameplay layer. The game shell (`createGame`, session, HUD, menus, touch, sound, juice, replay, autoplay) is `@aura3d/engine/game`, described in [game-kit.md](game-kit.md). Its `game.reset()` clears game-owned particles, tweens and hit-stops, then calls your `onReset(game, { signal })` to restore scene, physics, HUD, input and audio state; concurrent resets reject and disposal aborts an in-flight callback. `@aura3d/engine/v5/game` is the same shell for apps built on `@aura3d/engine/v5`.
 
 ## Minimal runtime route
 
@@ -938,7 +928,7 @@ A controller that reads only `trackOffset` cannot tell which side of the line it
 The kits above are reusable package surface. Opponent behaviour, level layout, art direction, challenge scoring, and duration proofs are **route-local** and are not part of the public package:
 
 - Each game keeps its opponent controller, level layout, challenge scoring and any duration proof in its own `apps/<game>/src/` or `examples/<game>/src/`. There is no reusable production racing AI or platformer challenge system in the package.
-- A duration proof that simulates the public kits with a planned input sequence proves authored playable length, not mounted browser playback; such proofs publish `provesMountedKitPlayback: false`. (The original examples, `showcase-turbo-drift-circuit` and `showcase-skyline-runner`, were deleted when the repository was pruned to the 30 live games in 5.7.0.)
+- A duration proof that simulates the public kits with a planned input sequence proves authored playable length, not mounted browser playback; such proofs publish `provesMountedKitPlayback: false`.
 
 Reading these route-local modules as package capability would overstate the library. The reusable claim is the kit plus its certified-surface query, nothing more.
 
@@ -1031,6 +1021,8 @@ The returned debug geometry is source data, not visual approval. A route still n
 
 ```ts
 const combat = game.combatWorld();
+const effects = game.effects();
+const cameraDirector = game.cameraDirector();
 
 combat.addActor({
   id: "player",
@@ -1331,6 +1323,7 @@ const reducedMotion = typeof window !== "undefined"
   : false;
 
 const cameraDirector = game.cameraDirector({ reducedMotion });
+const effects = game.effects({ reducedMotion });
 
 app.onFrame(({ dt }) => {
   cameraDirector.update(dt, targets);

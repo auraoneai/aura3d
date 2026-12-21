@@ -1,8 +1,8 @@
 # Render gate: multi-frame motion check
 
 The single-frame render gate proves a scene drew once. It cannot see a scene that draws one correct frame and then freezes
-(5.0.2: a custom shader whose only motion was `uTime`, `world.water` and sky clouds redrew nothing; real-GPU frame
-difference 0.000). The motion check captures two frames N seconds apart and asserts they differ.
+(the case found in the utime-512 investigation below: a custom shader whose only motion was `uTime`, `world.water` and sky
+clouds redrew nothing; real-GPU frame difference 0.000). The motion check captures two frames N seconds apart and asserts they differ.
 
 ## Method
 
@@ -20,7 +20,7 @@ difference 0.000). The motion check captures two frames N seconds apart and asse
 
 `tools/release/render-gate/motion-config.json` lists the entries (recipes, templates, games). Only entries with
 `animated: true` can fail; `animated: false` rows are measured and recorded. `verified: real-gpu-2026-11` means the diff was
-measured on a real GPU in the 5.0.2 investigation; `source-read` means flagged from source and not yet measured by this gate
+measured on a real GPU in the utime-512 investigation; `source-read` means flagged from source and not yet measured by this gate
 (measure once, then record). Only 5 of the 8 recipes animate; the other 3 are static by design.
 
 ## Run (real GPU through REA; no Docker, no Playwright)
@@ -105,5 +105,5 @@ Base = `origin/main` e5387f3b0, fix = this branch. Evidence: `evidence/utime-512
   1.890), duneglide 0.591 (self 0.563, noise level), aura-links-3d 13.548 (self 34.746; its water animates, so mean diff cannot call it
   identical). Frame A pairs differ more (23.249, 12.631, 1.911, 0.304, 18.514) because the intro and load timing differ. Four games are
   indistinguishable from each other at frame B within their own motion; aura-links-3d is not proven identical by this metric.
-- Test counts: `tools/release/render-gate/motion.test.mjs` has 15 tests (an earlier report said 17: wrong). The unit file
-  `tests/unit/engine/utime-continuous-render.test.ts` has 19 (18 + 1 for the step() case).
+- Tests: `tools/release/render-gate/motion.test.mjs` (the gate) and `tests/unit/engine/utime-continuous-render.test.ts`
+  (continuous render for time consumers, including the `step()` case).

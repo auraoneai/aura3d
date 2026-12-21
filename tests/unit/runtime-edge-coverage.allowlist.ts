@@ -737,6 +737,7 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     markers: [
       "// createGameSoundEngine: implemented as the stub factory below (PR 0a).",
       "/** PR 0a stub engine: every call is safe and silent; `proof()` reports `contextState: \"none\"`. */",
+      "// One definition for the cue/asset shapes: the real engine's (the stub ignores cues).",
     ]
   },
   {
@@ -1647,15 +1648,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     reviewer: REVIEWER,
     markers: [
       "// AuraApp extends AuraAppExtensionMap (PR 0a): every member always present; stub factories registered in PR 0a under owner \"prd15\" with the provider lane's flag; the provider lane registers its real factory with the SAME member and flag — resolution: real if provided && flag on.",
-    ]
-  },
-  {
-    file: "packages/engine/src/contracts/art.ts",
-    reason: "PR 0a C-35 contract stub: auditArtDirection returns an explicit \"PENDING\" marker (not a fabricated pass); the real audit is @aura3d/game auditArtDirection",
-    expires: EXPIRES,
-    reviewer: REVIEWER,
-    markers: [
-      "/** PR 0a stub: returns [] with a PENDING marker until PRD 14 implements it. */",
     ]
   },
   {
@@ -3400,8 +3392,8 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
-      "if (typeof this.host.gl.frontFace !== \"function\" && winding !== \"ccw\") throw new RenderDeviceError(\"Front-face winding is unavailable\", \"UNSUPPORTED_RENDER_STATE\");",
-      "if (typeof this.host.gl.blendColor !== \"function\" && blendConstant.some((channel) => channel !== 0)) throw new RenderDeviceError(\"Blend constant is unavailable\", \"UNSUPPORTED_RENDER_STATE\");",
+      "if (typeof gl.frontFace !== \"function\" && winding !== \"ccw\") throw new RenderDeviceError(\"Front-face winding is unavailable\", \"UNSUPPORTED_RENDER_STATE\");",
+      "if (typeof gl.blendColor !== \"function\" && (blendConstant[0] !== 0 || blendConstant[1] !== 0 || blendConstant[2] !== 0 || blendConstant[3] !== 0)) throw new RenderDeviceError(\"Blend constant is unavailable\", \"UNSUPPORTED_RENDER_STATE\");",
     ]
   },
   {
@@ -3991,6 +3983,128 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     reviewer: "agent (5.5.x post-publish source pass, 2026-11-14)",
     markers: [
       "// When GPU timestamps are unavailable, Low Power Mode caps rAF to 30 Hz (~33.33 ms)",
+    ]
+  },
+  {
+    file: "packages/aura3d-cli/src/commands/compressAfntc.ts",
+    reason: "CLI AF-NTC codec resolution: when the rendering barrel does not export the codec, the command uses the built-in spec-identical codec (a working fallback, not a stub)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "// Fall back to built-in spec-identical AF-NTC codec when barrel export is unavailable.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/Decals.ts",
+    reason: "'deferred' names the real deferred-decal rendering technique (screen-space projected decals), not missing work",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "/** Aura3D 6.4.2 — Ring-buffered GPU instanced deferred decal pool. */",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/createAuraApp.ts",
+    reason: "fail-closed async forwarder: a method the mounted app does not expose throws a named error instead of resolving to a fake result",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "throw new Error(`Aura3D ${method} is unavailable.`);",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/app/directWebGL2Kernel.ts",
+    reason: "fail-closed mount: a string canvas target cannot be resolved without a DOM document, so the kernel throws instead of rendering nowhere",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "throw new Error(`Aura3D could not find canvas target \"${target}\" because document is unavailable.`);",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/compiler/cameraDepth.ts",
+    reason: "depth-mode capability reason: unsupported reversed/logarithmic depth throws DEPTH_MODE_UNSUPPORTED unless allowFallback is set, in which case the reason is reported with the standard-depth fallback",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "const fallbackReason = supported ? undefined : `${requestedMode} depth is unavailable in the active rendering pipeline`;",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/instancedMeshSlot.ts",
+    reason: "fail-closed late-bound slot: instances.mesh throws with an import remedy when its module was not registered, never draws a substitute",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "throw new Error(\"aura3d: instances.mesh unavailable — the instancedMesh module was not loaded; import the engine entry.\");",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/neuralPbr.ts",
+    reason: "documents the real KTX2/WebP PBR fallback used on devices without shader-f16 (a working texture path, not a stub)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "/** Automatic KTX2/WebP fallback PBR textures used when `shader-f16` is unavailable. */",
+    ]
+  },
+  {
+    file: "packages/rendering/src/WebGPUDevice.ts",
+    reason: "XR reflection: when the reflection cube is denied or unavailable the device keeps diffuse SH9 irradiance and zero specular (a documented degraded lighting path)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "// Reflection cube denied or unavailable: keep diffuse SH9 irradiance with zero specular.",
+    ]
+  },
+  {
+    file: "packages/rendering/src/materials/NeuralPbrCompression.ts",
+    reason: "AF-NTC runtime path selection: without shader-f16 the resolver returns the KTX2/WebP fallback textures (a working decode path reported by resolveAfntcRuntimePath)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "*   KTX2/WebP fallback resolver (`resolveAfntcRuntimePath`) when `shader-f16` is unavailable.",
+      "// shader-f16 unavailable (either WebGPU without shader-f16 or WebGL2)",
+    ]
+  },
+  {
+    file: "packages/rendering/src/post/RealTimeDenoiser.ts",
+    reason: "denoiser fallback disclosure: without shader-f16 or fp16 weights it runs the progressive joint-bilateral filter and reports fallbackReason (explicitly never a silent no-op)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "*   weights are unavailable (zero silent no-ops).",
+      "*   WebGPU `shader-f16` or fp16 weights are unavailable — never a silent no-op.",
+      "* When `shader-f16` is unavailable or weight loading fails, transitions cleanly to",
+      "this.fallbackReasonValue = \"WebGPU shader-f16 feature unavailable on active device; using progressive joint-bilateral fallback\";",
+    ]
+  },
+  {
+    file: "packages/rendering/src/vfx/GpuDecalSystem.ts",
+    reason: "'deferred' names the real deferred/clustered OBB decal technique, not missing work",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "* Dual WebGPU (WGSL) + WebGL2 (GLSL ES 3.00) deferred/clustered OBB decals:",
+      "* Camera-inside-box safe render state for screen-space OBB deferred decals:",
+    ]
+  },
+  {
+    file: "packages/rendering/src/vfx/UvMeshPaint.ts",
+    reason: "BVH construction reserves the parent node index before recursing into children; the placeholder bounds are overwritten in the same build",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "// Reserve placeholder slot before recursing",
+    ]
+  },
+  {
+    file: "packages/rendering/src/world/terrain/UsgsDemTerrainLoader.ts",
+    reason: "documents the deterministic main-thread path used when Workers are unavailable (same output, a working fallback)",
+    expires: EXPIRES,
+    reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
+    markers: [
+      "* and transparently falls back to deterministic main-thread execution when Workers are unavailable.",
     ]
   },
 ];

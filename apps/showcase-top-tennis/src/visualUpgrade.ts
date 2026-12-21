@@ -13,6 +13,7 @@
  *  - `net.room` + `net.predict`: 100% offline `net.createLoopbackPair()` local versus/rally sync (zero WebSockets)
  *  - Preserves GPU spectator crowd sway, procedural court shaders, `material.ledBillboard`, `world.planet` (Moon), and `sky.aurora`
  */
+import { AudioContextManager } from "@aura3d/engine/audio";
 import {
   animation,
   audio,
@@ -107,12 +108,12 @@ function createGestureStadiumReverb(rt60Seconds: number) {
 
   const unlock = (): void => {
     if (unlocked || disposed || typeof window === "undefined") return;
-    const AudioCtor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtor) return;
+    if (typeof window.AudioContext !== "function") return;
     try {
-      ctx = new AudioCtor();
-      if (ctx.state === "suspended") void ctx.resume();
+      // The page-wide shared context: one clock and one output with the rest of the route's audio.
+      const manager = AudioContextManager.shared();
+      ctx = manager.context as unknown as AudioContext;
+      void manager.unlock().catch(() => {});
       const delay = ctx.createDelay(0.6);
       delay.delayTime.value = Math.max(0.04, Math.min(0.28, rt60Seconds * 0.14));
       filter = ctx.createBiquadFilter();
@@ -148,11 +149,8 @@ function createGestureStadiumReverb(rt60Seconds: number) {
         window.removeEventListener("pointerdown", unlock);
         window.removeEventListener("keydown", unlock);
       }
-      try {
-        void ctx?.close();
-      } catch {
-        /* ignore close errors */
-      }
+      // The context is shared, so detach this tail instead of closing the context.
+      wetGain?.disconnect();
       ctx = null;
     }
   };

@@ -22,6 +22,12 @@ export interface ReadcheckProbeBox {
   readonly x1: number;
   readonly y1: number;
   readonly alpha: number;
+  /** Stable id of this `[data-rc]` element within the frame (document order). */
+  readonly rcId: string;
+  /** Ids of every `[data-rc]` ancestor (nearest first) — lets core.ts skip container/child duplicates by identity. */
+  readonly rcPath: readonly string[];
+  /** One rect per rendered text line (composition px), from `Range.getClientRects()`. */
+  readonly lines: readonly { readonly y0: number; readonly y1: number }[];
 }
 
 export interface ReadcheckProbePayload {
@@ -53,6 +59,31 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Per-line vertical extents of an element's text: `Range.getClientRects()` returns one rect per
+ * inline fragment, so fragments whose vertical ranges overlap are merged into one line.
+ */
+function textLineRects(el: HTMLElement): { top: number; bottom: number }[] {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const rects = Array.from(range.getClientRects())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .sort((a, b) => a.top - b.top);
+  range.detach?.();
+  const lines: { top: number; bottom: number }[] = [];
+  for (const r of rects) {
+    const last = lines[lines.length - 1];
+    const overlap = last ? Math.min(last.bottom, r.bottom) - Math.max(last.top, r.top) : 0;
+    if (last && overlap > 0.5 * Math.min(last.bottom - last.top, r.height)) {
+      last.top = Math.min(last.top, r.top);
+      last.bottom = Math.max(last.bottom, r.bottom);
+    } else {
+      lines.push({ top: r.top, bottom: r.bottom });
+    }
+  }
+  return lines;
+}
+
 export function collectReadcheckBoxes(
   root: HTMLElement,
   compositionWidth: number,
@@ -63,6 +94,15 @@ export function collectReadcheckBoxes(
   const sy = rootRect.height > 0 ? compositionHeight / rootRect.height : 1;
   const scope: ParentNode = root.parentElement ?? document;
   const nodes = Array.from(scope.querySelectorAll<HTMLElement>("[data-rc]"));
+  const ids = new Map<Element, string>(nodes.map((el, i) => [el, `rc${i}`]));
+  const ancestorsOf = (el: HTMLElement): string[] => {
+    const out: string[] = [];
+    for (let p = el.parentElement?.closest("[data-rc]"); p; p = p.parentElement?.closest("[data-rc]")) {
+      const id = ids.get(p);
+      if (id) out.push(id);
+    }
+    return out;
+  };
   const boxes: ReadcheckProbeBox[] = [];
   for (const el of nodes) {
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -81,6 +121,12 @@ export function collectReadcheckBoxes(
       x1: round2((r.right - rootRect.left) * sx),
       y1: round2((r.bottom - rootRect.top) * sy),
       alpha: round2(Math.min(1, alpha)),
+      rcId: ids.get(el)!,
+      rcPath: ancestorsOf(el),
+      lines: textLineRects(el).map((l) => ({
+        y0: round2((l.top - rootRect.top) * sy),
+        y1: round2((l.bottom - rootRect.top) * sy),
+      })),
     });
   }
   return boxes;

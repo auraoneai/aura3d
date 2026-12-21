@@ -101,7 +101,7 @@ The `Geometry` methods work on the WebGL2 and the WebGPU backend.
 
 ### Read and write a named attribute
 
-`geometry.getAttribute(name)` returns a view of one attribute. Builtin names are `position`, `normal`,
+`Geometry#getAttribute(name)` returns a view of one attribute. Builtin names are `position`, `normal`,
 `uv`, `uv1`, `tangent`, `color`, `joints` and `weights`. Any other name is a custom attribute that a
 shader reads by that name.
 

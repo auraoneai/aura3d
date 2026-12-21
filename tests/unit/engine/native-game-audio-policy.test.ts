@@ -355,3 +355,27 @@ describe("game audio request identity and evidence", () => {
     await audio.dispose();
   });
 });
+
+describe("game audio reverb impulse-response base", () => {
+  it("passes reverb and irBase through to the sound engine", async () => {
+    mocks.factory.mockReturnValue(soundEngine());
+    const audio = createGameAudio({
+      context: context(), reverb: "hall", irBase: "/aura-audio/ir/",
+      cues: { hit: { id: "hit", asset: "/cue.wav" } }, qualityRebuild: { flags: "none" }
+    });
+    await audio.unlock();
+    expect(mocks.factory).toHaveBeenCalledTimes(1);
+    expect(mocks.factory.mock.calls[0]![0]).toMatchObject({ reverb: "hall", irBase: "/aura-audio/ir/" });
+    await audio.dispose();
+  });
+
+  it("leaves the engine defaults in place when neither is set", async () => {
+    mocks.factory.mockReturnValue(soundEngine());
+    const audio = createGameAudio({ context: context(), cues: { hit: { id: "hit", asset: "/cue.wav" } }, qualityRebuild: { flags: "none" } });
+    await audio.unlock();
+    const captured = mocks.factory.mock.calls[0]![0] as Record<string, unknown>;
+    expect("reverb" in captured).toBe(false);
+    expect("irBase" in captured).toBe(false);
+    await audio.dispose();
+  });
+});

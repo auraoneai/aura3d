@@ -19,6 +19,12 @@ export type ReadcheckAspect = "16:9" | "9:16";
 
 export type ReadcheckBoxSource = "overlay" | "caption" | "label3d";
 
+/** One rendered text line of a box (composition px), from `Range.getClientRects()` in exact mode. */
+export interface ReadcheckLineRect {
+  readonly y0: number;
+  readonly y1: number;
+}
+
 export interface ReadcheckBox {
   readonly text: string;
   readonly role: string;
@@ -28,6 +34,12 @@ export interface ReadcheckBox {
   readonly x1: number;
   readonly y1: number;
   readonly alpha: number;
+  /** Exact mode: stable id of the measured `[data-rc]` element within its frame. */
+  readonly rcId?: string;
+  /** Exact mode: ids of every `[data-rc]` DOM ancestor of this element (nearest first). */
+  readonly rcPath?: readonly string[];
+  /** Exact mode: per-line rects; the 28 px minimum is checked per line when present. */
+  readonly lines?: readonly ReadcheckLineRect[];
 }
 
 export type ReadcheckIssueCode =
@@ -79,6 +91,10 @@ export interface ReadcheckFingerprintInput {
   readonly dialogue?: unknown;
   readonly shots?: readonly { readonly startTime?: number; readonly endTime?: number; readonly chapterTitle?: string }[];
   readonly explainer3d?: unknown;
+  /** Composition title sources (`compose-editorial` renders `youtube.title ?? title ?? prompt` as the intro slate). */
+  readonly youtube?: { readonly title?: string };
+  readonly title?: string;
+  readonly prompt?: string;
 }
 
 function stableStringify(value: unknown): string {
@@ -100,7 +116,8 @@ export function textFingerprint(doc: ReadcheckFingerprintInput): string {
     editorial: doc.editorial ?? null,
     dialogue: doc.dialogue ?? null,
     shots: (doc.shots ?? []).map((s) => [s.startTime, s.endTime, s.chapterTitle ?? null]),
-    explainer3d: doc.explainer3d ?? null
+    explainer3d: doc.explainer3d ?? null,
+    title: doc.youtube?.title ?? doc.title ?? doc.prompt ?? null
   });
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193 ^ 0x9e3779b9;
@@ -230,18 +247,22 @@ function describeBox(b: ReadcheckBox): string {
   return `${b.role} "${text}" [${round2(b.x0)},${round2(b.y0)}–${round2(b.x1)},${round2(b.y1)}]`;
 }
 
-function normalizeText(s: string): string {
-  return s.replace(/\s+/g, " ").trim().toLowerCase();
+/**
+ * True when one box is the DOM ancestor of the other (a `[data-rc]` container and a `[data-rc]`
+ * child measuring the same text twice). Decided by element identity from the probe (`rcId` /
+ * `rcPath`), never by text: a short label that merely repeats words of a caption it overlaps is
+ * a real collision.
+ */
+export function isDomNested(a: ReadcheckBox, b: ReadcheckBox): boolean {
+  if (a.rcId !== undefined && b.rcPath?.includes(a.rcId)) return true;
+  if (b.rcId !== undefined && a.rcPath?.includes(b.rcId)) return true;
+  return false;
 }
 
-/** True when one box is a DOM ancestor duplicate of the other (contains it and its text). */
-function isNestedDuplicate(a: ReadcheckBox, b: ReadcheckBox): boolean {
-  const ta = normalizeText(a.text);
-  const tb = normalizeText(b.text);
-  if (ta.length === 0 || tb.length === 0) return false;
-  if (rectContains(a, b, 1) && ta.includes(tb)) return true;
-  if (rectContains(b, a, 1) && tb.includes(ta)) return true;
-  return false;
+/** Heights (px) the 28 px minimum applies to: each rendered line when known, else the box. */
+export function textLineHeights(b: ReadcheckBox): number[] {
+  const lines = (b.lines ?? []).map((l) => l.y1 - l.y0).filter((h) => Number.isFinite(h) && h > 0);
+  return lines.length > 0 ? lines : [b.y1 - b.y0];
 }
 
 // ---------------------------------------------------------------------------
@@ -307,12 +328,15 @@ export function evaluateReadcheckSnapshot(
       });
     }
 
-    if (b.role !== "background" && b.y1 - b.y0 < minHeight) {
+    const lineHeights = b.role !== "background" ? textLineHeights(b) : [];
+    const smallest = lineHeights.length > 0 ? Math.min(...lineHeights) : Infinity;
+    if (smallest < minHeight) {
+      const perLine = (b.lines?.length ?? 0) > 0;
       issues.push({
         code: "RC_TOO_SMALL",
         t,
         aspect,
-        message: `${describeBox(b)} is ${round2(b.y1 - b.y0)}px tall (< ${round2(minHeight)}px; unreadable on mobile)`,
+        message: `${describeBox(b)} ${perLine ? `has a ${round2(smallest)}px text line` : `is ${round2(smallest)}px tall`} (< ${round2(minHeight)}px; unreadable on mobile)`,
         boxes: [b]
       });
     }
@@ -325,7 +349,7 @@ export function evaluateReadcheckSnapshot(
     for (let j = i + 1; j < collidable.length; j += 1) {
       const a = collidable[i]!;
       const b = collidable[j]!;
-      if (isNestedDuplicate(a, b)) continue;
+      if (isDomNested(a, b)) continue;
       const ratio = overlapRatio(a, b);
       if (ratio > READCHECK_COLLISION_RATIO) {
         issues.push({
@@ -796,7 +820,8 @@ export function rescaleLabelBoxes(
     x0: b.x0 * sx,
     y0: b.y0 * sy,
     x1: b.x1 * sx,
-    y1: b.y1 * sy
+    y1: b.y1 * sy,
+    ...(b.lines ? { lines: b.lines.map((l) => ({ y0: l.y0 * sy, y1: l.y1 * sy })) } : {})
   }));
 }
 

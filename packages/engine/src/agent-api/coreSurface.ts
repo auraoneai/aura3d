@@ -17,7 +17,9 @@ import {
   createSceneShowcaseWorkflow
 } from "@aura3d/workflows";
 
-/** @deprecated Deleted from "." in 4.0.0 — call the workflow factories in `@aura3d/workflows` directly. */
+/**
+ * @deprecated Import the workflow factories from `@aura3d/engine/workflows` (`createAssetViewerWorkflow`, `createProductConfiguratorWorkflow`, `createMaterialStudioWorkflow`, `createSceneShowcaseWorkflow`, `createInteractiveSceneWorkflow`, `createAnimationLabWorkflow`, `createComparisonWorkflow`). The `workflows` namespace is still exported from `@aura3d/engine` for compatibility.
+ */
 export const workflows = {
   assetViewer: createAssetViewerWorkflow,
   productConfigurator: createProductConfiguratorWorkflow,

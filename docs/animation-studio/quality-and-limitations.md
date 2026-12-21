@@ -116,12 +116,21 @@ AND of nine gates: `ffprobeStream`, `realGpuProvenance`, `dHashMotionDelta`,
 **`textSafety`**.
 
 `textSafety` passes only when `dist/episodes/qc/readcheck.json` exists, was produced in
-`exact` mode, and reports no issues. `pnpm scene readcheck` measures every text box in both
+`exact` mode, reports no issues, covers the aspect of the video under QC, and matches the
+current document's episode id and text fingerprint, and was probed on the composition the
+video was rendered from (QC reads it from the `<Composition>-<ratio>.mp4` name, from
+`mix-report.json` for a muxed master, or from `--composition`). Editing overlay, caption, chapter, 3D
+label or title text after `readcheck` makes the report stale, and QC fails until it is
+re-run. QC also fails the gate when it cannot find the EpisodeDocument to compare against
+(pass `--document`). `pnpm scene readcheck` measures every text box in both
 aspects: overlay and caption boxes from the real Remotion DOM (`[data-rc]` nodes probed with
 `renderStill`), and 3D label boxes projected during the plate render (`label-boxes.json`).
 It flags text outside the frame (14 px edge pad), outside the aspect's safe zone (16:9
-`x 96–1824, y 72–988`; 9:16 `x 72–1008, y 140–1700`), inside the Shorts right rail, under
-28 px tall, or overlapping other text by more than 32 % of the smaller box.
+`x 96–1824, y 72–988`; 9:16 `x 72–1008, y 140–1700`), inside the Shorts right rail, with any rendered line under
+28 px tall (exact mode measures each line; preflight uses the whole box), or overlapping
+other text by more than 32 % of the smaller box. Container and child `[data-rc]` nodes that
+measure the same text are matched by DOM identity, not by text, so a short label that
+repeats words of a caption it covers still counts as a collision.
 
 `qc.json` also carries `advisories` from the pacing linter (`RL001`–`RL012`). Advisories
 never change `passed`.

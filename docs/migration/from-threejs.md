@@ -1,34 +1,44 @@
 # Porting three.js code to Aura3D
 
-Version: 5.6.0
+This guide moves a three.js (or React Three Fiber) project onto `@aura3d/engine`. Aura3D is a standalone engine with its own renderer (`@aura3d/rendering`) and no `three` dependency, so a port rewrites the scene against the Aura3D API; there is no compatibility package to install. Two CLI tools do the mechanical part: the `aura3d migrate three` codemod rewrites source, and `aura3d import-three` converts a procedural three.js factory into a typed GLB asset.
 
 The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 717 of the 751 applicable capabilities equivalent, 34 weaker, 0 missing, and 47 of the 798 rows not applicable (counted from `matrix.csv`).
-
-Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 259 rows: 149 exact, 96 approximate, 14 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
 
 ## What you get with Aura3D
 
 - **Typed, hashed, licensed assets.** `model(assets.robot)` is a generated typed key; each model records source, licence, author and sha256, and in production an unverified model does not draw.
 - **Looks.** `looks.preset(id)` supplies HDRI lighting, a shadow-casting key light, grade and post effects in one call. A lit, framed, orbitable product is 10 lines ([evidence](../../evidence/vs-threejs/tagline-check/README.md)).
-- **A game kit.** HUD, touch, audio cues, a fixed-step loop, seeded replay, a safety net and smooth motion on 120 and 144 Hz displays.
-- **Agent docs.** `llms.txt`, 13 skills and compiled recipes are written into every new project.
-- **AI generation.** `aura3d assets generate` makes lifelike, optionally rigged GLBs on fal.ai and admits them as typed assets; `animation generate` and `animation import` give your characters text-to-motion and retargeted BVH/FBX clips.
+- **A game kit.** `@aura3d/engine/game`: HUD, touch, audio cues, a fixed-step loop, seeded replay, a safety net and smooth motion on 120 and 144 Hz displays.
+- **Agent docs.** `llms.txt`, agent skills and compiled recipes are written into every new project.
+- **AI generation.** `aura3d assets generate` makes optionally rigged GLBs and admits them as typed assets; `aura3d animation generate` and `aura3d animation import` add text-to-motion and retargeted BVH/FBX clips.
 - **WebGPU and WebGL2 from the same code.** `renderer: { backend: "auto" }` picks WebGPU and falls back to WebGL2 on the same canvas.
 - **Deploy checks.** `aura3d check-deploy` fails the build on a missing hashed asset, unreferenced files and asset-validation errors; `--release` adds licence and quality gates.
-
-Aura3D is a standalone engine with its own renderer (`@aura3d/rendering`) and no `three` dependency. A port rewrites the scene against `@aura3d/engine`, and the result is usually much shorter (section 5). The `aura3d migrate three` codemod does the inventory: it reports what maps, what is approximate and what you write by hand. Import everything from `@aura3d/engine`; there is no `@aura3d/three-compat` shim to import.
 
 See [why teams port](../aura3d-vs-threejs.md) for the evidence behind the list above.
 
 ## 1. The fast path (about 10 minutes for a small scene)
 
 1. Inventory: list every `three`, `three/examples/jsm/*` and `three/addons/*` import, plus every `WebGLRenderer`, render loop, loader and `EffectComposer` use. That list is the scope.
-2. Scaffold the closest template: `npx create-aura3d@latest my-port --template custom-scene` (other fits: `premium-product-viewer`, `character-viewer`, `postprocess-scene`, `large-scene`, `mini-game`). Templates import only `@aura3d/engine`.
-3. Run the codemod as a report: `npx @aura3d/cli@latest migrate three "src/**/*.ts"`. It prints one row per construct (verdict plus note) and a summary on stderr. Add `--write` only if you want the annotated rewrite saved in place (see section 4: it does not compile as is).
-4. Write the scene by hand using the mapping in section 3. `createAuraApp` owns the renderer, camera aspect, resize, loop and disposal: delete that code, do not port it.
-5. Admit every GLB the old code loaded by URL as a typed asset (`aura3d assets add`, then `model(assets.x)`); raw string model URLs fail the public-example boundary test and the deploy check.
-6. Build, then run `aura3d check-deploy --dist dist --source`. A `three` import anywhere in the shipped tree fails it.
-7. Record every approximation in a short migration note (what three.js did, what Aura3D does, the delta).
+2. Scaffold the closest migration template, for example `npx create-aura3d@latest my-port --template custom-scene`. Pick by what the source looks like:
+
+   | Source code looks like | Template |
+   | --- | --- |
+   | Hand-rolled starter: renderer, ground, lit primitives | `custom-scene` |
+   | Product on a studio stage | `premium-product-viewer` |
+   | Room or interior built from boxes | `architecture-interior` |
+   | Single asset on an inspection stage | `asset-inspector` |
+   | Character on a pedestal | `character-viewer` |
+   | Material swatch row | `material-authoring` |
+   | Bloom or emissive post pass | `postprocess-scene` |
+   | Many repeated meshes | `large-scene` |
+
+   The retired `three-compat-*` template names still resolve to these as aliases; use the current names. Templates import only `@aura3d/engine`.
+3. Run the codemod as a report: `npx @aura3d/cli@latest migrate three "src/**/*.ts"`. It prints one row per construct (verdict plus note) and a summary on stderr. Add `--write` on a clean working copy to save the rewrite in place (see section 4 for what is left to finish).
+4. Finish the scene by hand using the mapping in section 3. `createAuraApp` owns the renderer, camera aspect, resize, loop and disposal: delete that code, do not port it.
+5. Admit every GLB the old code loaded by URL as a typed asset (`aura3d assets add`, then `model(assets.x)`); raw string model URLs fail the public-example boundary test and the deploy check. Convert FBX, OBJ, USD, PLY, STL, 3MF, VOX or DAE once with `aura3d assets convert <file> --out out.glb`.
+6. A procedural three.js factory (a module that builds a `THREE.Object3D` from code) can become a typed GLB asset directly: `aura3d import-three factory.mjs --name lighthouse`.
+7. Build, then run `aura3d check-deploy --dist dist --source`. A `three` import anywhere in the shipped tree fails it.
+8. Record every approximation in a short migration note (what three.js did, what Aura3D does, the delta).
 
 ## 2. How to run the codemod
 
@@ -38,60 +48,56 @@ npx @aura3d/cli@latest migrate three "<glob>" [--write] [--report]
 
 - The glob is the first argument; `.ts`, `.tsx`, `.js` and `.jsx` files are read, `node_modules` is skipped.
 - The command always prints the per-construct report on stdout and a one-line summary on stderr (`files, changed, approximate, unmapped`). `--report` is accepted and is the default behaviour.
-- `--write` replaces each changed file with the annotated rewrite.
-- Programmatic use: `migrateThreeToA3D(source)` (import-level rewrite; returns `code`, `rewrittenImports`, `warnings`) and `emitMigratedSource(source)` (construct-level; returns `code`, `rows`).
+- `--write` replaces each changed file with the rewrite.
+- The mapping table is `packages/aura3d-cli/src/migrate-three/mappings.ts`: it has 259 rows: 149 exact, 96 approximate, 14 none, 0 pending. Every `exact` row has a fixture that runs the same source against three.js r187 and against Aura3D (`tests/unit/aura3d-cli/migrate-three-fidelity.test.ts`).
 
-## 3. Mapping for the 40 most common APIs
+## 3. Mapping for the most common APIs
 
-Verdicts come straight from `mappings.ts`. `exact` means the target behaves the same. `approximate` names the Aura3D equivalent; options, shading, units or framing can differ, so read the note. Some approximate rows emit guidance rather than a replacement. `none` means the codemod emits no rewrite for that construct.
+Verdicts come straight from `mappings.ts`. `exact` means the codemod emits a port with verified equivalent behaviour for the supported constructor form; several exact rows target three.js-shaped migration classes on subpaths (`MigrationPerspectiveCamera`, `MigrationGroup` and `MigrationLayers` from `@aura3d/engine/scene`, `importedGeometry` from `@aura3d/engine/geometry-tools`, `MigratedTextureLoader` from `@aura3d/engine/assets`) so imperative code keeps working. `approximate` names the Aura3D equivalent; options, shading, units or framing can differ, so read the note. Some rows emit a `// a3d:` guidance comment rather than a replacement. `none` means no automatic rewrite. For new code written by hand, prefer the declarative builders in the last column.
 
-| # | three.js | Aura3D target | Verdict | What to know |
-|---|---|---|---|---|
-| 1 | `Scene` | `scene()` | approximate | Children become `.add(...)` or `nodes[]` entries |
-| 2 | `PerspectiveCamera` | `camera.perspective(...)` / `camera.orbit(...)` | approximate | `fov/near/far` map 1:1; aspect derives from the viewport |
-| 3 | `OrthographicCamera` | `camera.orthographic(...)` | approximate | `left/right/top/bottom` collapse to `orthographicSize = (top - bottom) / 2` |
-| 4 | `WebGLRenderer` + loop | `createAuraApp(canvas, { scene })` | approximate | App owns loop, resize, context and disposal |
-| 5 | `Mesh` | `primitives.*` or `model()` node | approximate | Not a standalone object; carry the material across |
-| 6 | `Group` / `Object3D` | `group(...)` | approximate | Children move into the group |
-| 7 | `BoxGeometry` | `primitives.box({ size: [w, h, d] })` | approximate | Segment counts live in `params` |
-| 8 | `SphereGeometry` | `primitives.sphere` | approximate | Aura spheres are unit diameter: radius maps to `size: r * 2` |
-| 9 | `PlaneGeometry` | `primitives.plane` | approximate | three's plane faces +Z; Aura's lies in XZ. For vertex displacement, build the grid with `geometry.dynamic` |
-| 10 | `CylinderGeometry` | `primitives.cylinder` | approximate | Unit cylinder; radii and height map through `size` |
-| 11 | `BufferGeometry` / attributes | `geometry.dynamic(spec)` | approximate | Typed-array attributes and indices |
-| — | `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | manual | Use an ordered polyline for `Line2` and independent endpoint pairs for `LineSegments2`. Rename `linewidth` to `width` and carry over `worldUnits`, colors and dash settings. |
-| 12 | `MeshStandardMaterial` | `material.pbr(...)` | approximate | |
-| 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
-| 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.pbr(...)` | approximate | Shading model changes (Phong specular becomes GGX): write the delta down |
-| 15 | `MeshToonMaterial`, `MeshMatcapMaterial`, `MeshDepthMaterial` | `material.toon`, `material.matcap`, `material.depth` | approximate | Manual alternatives with backend and target limits; see below |
-| — | `MeshNormalMaterial` | `material.normal()` | approximate | Normal-debug material; check which options carry across |
-| 16 | `ShaderMaterial` / `RawShaderMaterial` | `material.custom({ glsl, uniforms })` | approximate | Uniforms auto-declared; prelude names are documented in examples |
-| 17 | `DirectionalLight` | `lights.directional({ shadow: true })` | approximate | Shadow camera extents are derived |
-| 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |
-| 19 | `AmbientLight` / `HemisphereLight` | `lights.ambient` | approximate | Hemisphere collapses to ambient |
-| 20 | `GLTFLoader.load` | `model(assets.x, { targetHeight })` | approximate | Needs a typed asset with sha256; raw URLs are rejected |
-| 21 | `HDRLoader` / `RGBELoader` and `PMREMGenerator` | `environments.hdri({ texture })` or `environments.hdri({ url })` | approximate | Add an environment node for lighting. Use `await texture.load(url)` for standalone texture sampling. |
-| 22 | `TextureLoader.load` | typed texture asset | approximate | |
-| 23 | `OrbitControls` | `camera.orbit(...)` / `interactions.orbit({ target })` | approximate | `target` is a node name, not a point |
-| 24 | `EffectComposer` | `effects.*` scene nodes | approximate | No composer object; passes become nodes |
-| 25 | `UnrealBloomPass` | `effects.bloom({ intensity, threshold, radius })` | approximate | |
-| — | `SMAAPass` | `effects.antiAlias({ mode: "smaa" })` | approximate | Add the emitted node to the scene and compare rendered edges. |
-| 26 | `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
-| 27 | `ShaderPass` | `app.addPostPass` / `effects.shaderPass({ glsl })` | approximate | |
-| 28 | `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |
-| 29 | `Fog` / `FogExp2` | `effects.fog({ mode: "linear", color, near, far })` / `effects.fog({ mode: "exp2", color, density })` | approximate | Replace the `scene.fog` assignment with `scene.add(...)` and enable `A3D_QR_VFX_FOG` if disabled. Set `fog: false` on materials that opt out. |
-| 30 | `InstancedMesh` | `instances.box` / `instances.mesh` | approximate | Transforms and colours are declarative |
-| 31 | `SkinnedMesh`, `Bone`, `Skeleton` | `model(assets.x)` + `AnimationController` | approximate | Skeleton rides inside the GLB |
-| 32 | `AnimationMixer` | `AnimationController` | approximate | Play clips by name with a crossfade option |
-| 33 | `LOD` | `groups.lod` | approximate | |
-| 34 | `Points` / `Sprite` / `Line` | `points` / `sprites` / `lines.*` | approximate | |
-| 35 | `Vector2`, `Vector3`, `Vector4`, `Matrix3`, `Matrix4`, `Quaternion`, `Euler`, `Box3`, `Sphere`, `Plane`, `Ray`, `Frustum`, `Triangle` | same names, from `@aura3d/math/three` | exact | Mutable and three.js-shaped (mutate in place, return `this`, target out-parameters, `null` on a miss); checked against three@0.185.1 goldens. At option sites the codemod still emits tuples |
-| 36 | `Color` | `Color` from `@aura3d/math/three`, or `"#rrggbb"` strings at option sites | exact | Linear-sRGB working space, as three.js |
-| 37 | `Clock` | `Clock` from `@aura3d/engine` | exact | For game loops prefer `createFixedStepLoop` |
-| 38 | `MathUtils`, `CatmullRomCurve3`, `Shape`, `Path` | same names, from `@aura3d/engine/math` | exact | |
-| 39 | `Raycaster` | `raycast` | approximate | |
-| 40 | `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader`, `USDZLoader`, `ThreeMFLoader`, `VOXLoader` | `model(assets.x)` after `aura3d assets convert` | approximate | glTF is the interchange format: convert once to GLB (bounded importers; read the diagnostics), then `aura3d assets add`. `MMDLoader`, `TDSLoader`, `AMFLoader` and `IFCLoader` stay `none` |
+| three.js | Codemod target | Verdict | Declarative Aura3D for hand-written code |
+|---|---|---|---|
+| `Scene` | `scene()` | approximate | `scene().add(...)`; children become nodes |
+| `PerspectiveCamera` | `MigrationPerspectiveCamera` (`@aura3d/engine/scene`) | exact | `camera.perspective(...)` / `camera.orbit(...)`; aspect derives from the viewport |
+| `OrthographicCamera` | `MigrationOrthographicCamera` (`@aura3d/engine/scene`) | exact | `camera.orthographic(...)` |
+| `WebGLRenderer` + loop | `createAuraApp(canvas, { scene })` | approximate | App owns loop, resize, context and disposal |
+| `Mesh` | `primitives.*` or `model()` node | approximate | Not a standalone object; carry the material across |
+| `Group` / `Object3D` | `MigrationGroup` / `MigrationObject3D` (`@aura3d/engine/scene`) | exact | `group(...)` |
+| `BoxGeometry`, `SphereGeometry`, `PlaneGeometry`, `CylinderGeometry` (and capsule, torus, torusKnot, lathe, polyhedra) | `importedGeometry.*` (`@aura3d/engine/geometry-tools`) | exact | `primitives.box`, `primitives.sphere`, ... (unit-sized; three's plane faces +Z, Aura's primitive plane lies in XZ) |
+| `BufferGeometry` / attributes | `geometry.dynamic(spec)` | approximate | Typed-array attributes and indices |
+| `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | exact | Rename `linewidth` to `width` |
+| `MeshStandardMaterial` / `MeshPhysicalMaterial` | `material.pbr` / `material.physical` | exact | |
+| `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.basic`, `material.lambert`, `material.phong` | exact | |
+| `MeshToonMaterial` | `material.toon` | exact | Distinct from the screen pass `effects.toon` |
+| `MeshMatcapMaterial`, `MeshDepthMaterial`, `MeshDistanceMaterial`, `ShadowMaterial` | `material.matcap`, `material.depth`, `material.distance`, `material.shadow` | approximate | See "Specialized materials" below |
+| `ShaderMaterial` / `RawShaderMaterial` | `material.custom({ glsl, uniforms })` | approximate | Uniforms auto-declared |
+| `DirectionalLight`, `PointLight`, `SpotLight`, `AmbientLight`, `HemisphereLight` | `lights.directional`, `lights.point`, `lights.spot`, `lights.ambient`, `lights.hemisphere` | exact | `lights.studio()` or a `looks.preset` for a full rig |
+| `GLTFLoader.load` | `model(assets.x, { targetHeight })` | approximate | Needs a typed asset with sha256; raw URLs are rejected |
+| `HDRLoader` / `RGBELoader` and `PMREMGenerator` | `environments.hdri({ texture })` or `environments.hdri({ url })` | approximate | Use `await texture.load(url)` for standalone texture sampling |
+| `TextureLoader.load` | `MigratedTextureLoader.load` (`@aura3d/engine/assets`) | exact | Typed texture asset |
+| `OrbitControls` | `OrbitControls` (`@aura3d/engine/controls`) | exact | `camera.orbit(...)` / `interactions.orbit({ target })` (`target` is a node name) |
+| `EffectComposer` | `effects.*` scene nodes | approximate | No composer object; passes become nodes |
+| `UnrealBloomPass` | `effects.bloom({ intensity, threshold, radius })` | approximate | See "Porting UnrealBloomPass settings" |
+| `SMAAPass` | `effects.antiAlias({ mode: "smaa" })` | approximate | |
+| `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
+| `ShaderPass` | `effects.shaderPass({ glsl })` | exact | |
+| `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |
+| `Fog` / `FogExp2` | `effects.fog({ mode: "linear", ... })` / `effects.fog({ mode: "exp2", ... })` | exact | Set `fog: false` on materials that opt out |
+| `InstancedMesh` | `instances.mesh` | exact | `instances.box` and other shapes |
+| `SkinnedMesh`, `Bone`, `Skeleton` | `model(assets.x)` + `AnimationController` | approximate | Skeleton rides inside the GLB |
+| `AnimationMixer` | `AnimationMixer` (`@aura3d/engine/animation`) | exact | `AnimationController` plays clips by name with crossfades |
+| `LOD` | `groups.lod` | approximate | |
+| `Points` / `Sprite` / `Line` | `points` / `sprites.sprite` / `lines.line` | exact | |
+| `Vector2`, `Vector3`, `Vector4`, `Matrix3`, `Matrix4`, `Quaternion`, `Euler`, `Box3`, `Sphere`, `Plane`, `Ray`, `Frustum`, `Triangle`, `Color` | same names, from `@aura3d/math/three` | exact | Mutable and three.js-shaped; at option sites use tuples and `"#rrggbb"` strings |
+| `Clock` | `Clock` from `@aura3d/engine` | exact | For game loops prefer `createFixedStepLoop` |
+| `MathUtils` | `MathUtils` from `@aura3d/engine/math` | exact | |
+| `Raycaster` | `raycast` | approximate | |
+| `Layers` | `MigrationLayers` (`@aura3d/engine/scene`) | exact | Node specs take `layers` bitmasks |
+| `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader`, `USDZLoader`, `ThreeMFLoader`, `VOXLoader` | `model(assets.x)` after `aura3d assets convert` | approximate | `MMDLoader`, `TDSLoader`, `AMFLoader` and `IFCLoader` stay `none` |
+| `FontLoader` | `TypefaceLoader` / `parseTypeface` (`@aura3d/engine/geometry-tools`) | approximate | |
+| `GPUComputationRenderer` | — | none | Port each ping-pong variable to `compute.pipeline` storage buffers or textures (WebGPU) |
 
-`GlitchPass`, `HalftonePass`, `DotScreenPass`, `AfterimagePass`, `MaskPass` and `ClearMaskPass` map to the native `effects.glitch`, `effects.halftone`, `effects.dotScreen`, `effects.afterimage`, `effects.mask` and `effects.clearMask` passes (approximate). `TexturePass`, `SavePass` and `CopyPass` become `effects.shaderPass` (`textures`, `saveAs`). `HemisphereLightHelper` and `PlaneHelper` map to `helpers.hemisphereLight` and `helpers.plane`; `FontLoader` maps to `parseTypeface` on `@aura3d/engine/geometry-tools`. Still `none`: `GPUComputationRenderer`, TSL `compute` and the exporters. `Layers` is `approximate`: node specs take `layers` bitmasks.
+`GlitchPass`, `HalftonePass`, `DotScreenPass`, `AfterimagePass`, `MaskPass` and `ClearMaskPass` map to `effects.glitch`, `effects.halftone`, `effects.dotScreen`, `effects.afterimage`, `effects.mask` and `effects.clearMask`. `TexturePass`, `SavePass` and `CopyPass` become `effects.shaderPass` (`textures`, `saveAs`). `HemisphereLightHelper` and `PlaneHelper` map to `helpers.hemisphereLight` and `helpers.plane`. The exporters stay `none`. React Three Fiber components are covered by the same command (`R3fMigration.ts`).
 
 ### Off-center orthographic cameras
 
@@ -108,7 +114,7 @@ The native default is `filmOffsetMode: "frustum"`, where the shift scales with t
 
 ### Specialized materials: manual alternatives
 
-These five mappings emit an `// a3d:` comment and an approximate report row; they **leave the original constructor itself in place** rather than translating its arguments. Independently recognized constructs nested in those arguments may still be rewritten. The scanner recognizes `new THREE.MeshToonMaterial(...)` and `new MeshToonMaterial(...)`, for example, but does not resolve renamed imports such as `MeshToonMaterial as Toon`. The three import may also be replaced, so inventory aliases and finish the port by hand. The alternatives below are not three.js materials, and the source-level tests do not establish pixel equivalence.
+The approximate specialized-material mappings emit an `// a3d:` comment and an approximate report row; they **leave the original constructor itself in place** rather than translating its arguments (`MeshToonMaterial` is now an exact row for its untextured form). Independently recognized constructs nested in those arguments may still be rewritten. The scanner recognizes `new THREE.MeshToonMaterial(...)` and `new MeshToonMaterial(...)`, for example, but does not resolve renamed imports such as `MeshToonMaterial as Toon`. The three import may also be replaced, so inventory aliases and finish the port by hand. The alternatives below are not three.js materials, and the source-level tests do not establish pixel equivalence.
 
 | three.js | Manual Aura3D alternative | Boundary |
 |---|---|---|
@@ -130,9 +136,9 @@ Matching halo energy gives a starting point for `effects.bloom` (derived from th
 
 Aura3D's threshold is linear HDR ([postprocess.md](../rendering/postprocess.md#bloom-options-and-units)), so a three.js threshold below 1 reports `BLOOM_THRESHOLD_BELOW_HDR_WHITE`.
 
-## 4. What you finish by hand (measured)
+## 4. What you finish by hand
 
-Run on `tools/bench-vs-threejs/pbr-viewer/three/scene.ts` (49 non-blank lines): 23 approximate rows, 2 unmapped rows, 22 `// a3d:` markers, 4 leftover `THREE.` references, and 55 non-blank output lines. The output does not compile as written: it emits `const scene = scene()` and `const camera = camera.perspective(...)`, which shadow their own factories, and it leaves `renderer.shadowMap.*` and `renderer.toneMapping` assignments in place. The output is an annotated worklist that drives the rewrite.
+Treat the codemod output as an annotated worklist that drives the rewrite. `approximate` and `none` rows leave `// a3d:` markers, renderer configuration such as `renderer.shadowMap.*` and `renderer.toneMapping` assignments stays in place for you to move into `createAuraApp` options or a look, and imperative scene code needs restructuring before it reads as an Aura3D scene.
 
 Finish these by hand:
 - translate imperative mutation (`mesh.position.set`, `scene.add(...)` in loops) into declarative nodes;
@@ -178,5 +184,6 @@ Every port renders through the engine. When the source depends on custom render 
 
 - Skill (agents): `packages/aura3d-cli/skills/aura3d-threejs-migration/SKILL.md`
 - Codemod source: `packages/aura3d-cli/src/migrate-three/` (`mappings.ts`, `emit.ts`, `report.ts`)
-- Gap register: `docs/workflows/threejs-parity-gaps.md`
+- Procedural factories to typed GLBs: `aura3d import-three` ([CLI reference](../api/cli-reference.md))
+- Agent-facing idiom table: [threejs-to-aura3d.md](../agents/threejs-to-aura3d.md)
 - Claims boundary: `docs/agents/claims-and-boundaries.md`

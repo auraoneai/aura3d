@@ -15,6 +15,14 @@ import { evaluateSky, skyFrame, skyProgramDefines, skyProgramKey, type SkyFrame 
 import { SKY_SHADER_MARKER, skyClipZ, skyClipZLiteral, skyFragmentSource, skyVertexSource } from "./sky.glsl";
 import { gradientSkyPortableBindings, gradientSkyWgsl } from "./sky.wgsl";
 import { fullSkyPortableBindings, fullSkyWgsl } from "./skyFull.wgsl";
+import {
+  HILLAIRE_SHADER_MARKER,
+  hillaireSkyFragmentGlsl,
+  hillaireSkyPortableBindings,
+  hillaireSkyVertexGlsl,
+  hillaireSkyWgsl,
+  packHillaireUniforms
+} from "./HillaireAtmosphere";
 import type { PackedFogUniforms } from "./HeightFog";
 import { A3D_MAX_FOG_VOLUMES } from "./FogVolumes";
 import { starVisibilityAtSunElevation } from "./StarField";
@@ -154,6 +162,7 @@ export class SkyBackgroundPass {
       this.programGeneration = this.device.generation;
     }
     const clipZLiteral = skyClipZLiteral(clipZ);
+    if (defines.model === "HILLAIRE") return this.hillaireProgram(defines, clipZ, clipZLiteral);
     // WebGPU: a gradient without bands, stars or moon keeps its dedicated
     // program (clouds included); every other admitted variant (Preetham,
     // colour, bands, stars, moon) uses the full WGSL twin of the GLSL sky.
@@ -178,6 +187,35 @@ export class SkyBackgroundPass {
         } : this.device.kind === "webgpu" ? {
           webgpu: gradientSkyWgsl(defines.fog, clipZLiteral, defines.clouds),
           portableBindings: gradientSkyPortableBindings(defines.fog, defines.clouds)
+        } : {})
+      });
+      this.programs.set(key, p);
+    }
+    return p;
+  }
+
+  /**
+   * `sky.hillaire`: the Hillaire (EGSR 2020) multi-scattering atmosphere program — GLSL 300 es on WebGL2 and its
+   * WGSL twin on WebGPU, one variant per (stars, fog, far plane).
+   */
+  private hillaireProgram(defines: ReturnType<typeof skyProgramDefines>, clipZ: number, clipZLiteral: string): RenderShaderProgram {
+    const base = skyProgramKey(defines);
+    const key = clipZLiteral === "0.999999" ? base : `${base}|z=${clipZLiteral}`;
+    let p = this.programs.get(key);
+    if (p?.disposed) {
+      this.programs.delete(key);
+      p = undefined;
+    }
+    if (!p) {
+      const options = { clipZ, stars: defines.stars, fog: defines.fog };
+      p = this.device.createShaderProgram({
+        label: key,
+        vertex: hillaireSkyVertexGlsl(clipZ),
+        fragment: hillaireSkyFragmentGlsl(options),
+        marker: HILLAIRE_SHADER_MARKER,
+        ...(this.device.kind === "webgpu" ? {
+          webgpu: hillaireSkyWgsl(options),
+          portableBindings: hillaireSkyPortableBindings(defines.fog)
         } : {})
       });
       this.programs.set(key, p);
@@ -220,14 +258,16 @@ function isNativeGradient(frame: SkyFrame, defines: ReturnType<typeof skyProgram
 }
 
 /**
- * Native WebGPU sky: Preetham, gradient (bands included) and colour models,
- * each with stars, clouds and moon, and admitted background fog. HDRI and
+ * Native WebGPU sky: Preetham, gradient (bands included), Hillaire and colour
+ * models, each with stars, clouds and moon where the model has them, and
+ * admitted background fog. HDRI and
  * cubemap backgrounds belong to the environment pass, not this program.
  */
 function assertNativeGradientSky(frame: SkyFrame, defines: ReturnType<typeof skyProgramDefines>, fog: SkyFogState | null): void {
   const unsupported: string[] = [];
   const model = frame.model;
-  if (!(model === "preetham" && frame.preetham) && !(model === "gradient" && frame.gradient) && model !== "color") unsupported.push(`model:${model}`);
+  if (!(model === "preetham" && frame.preetham) && !(model === "gradient" && frame.gradient) &&
+    !(model === "hillaire" && frame.hillaire) && model !== "color") unsupported.push(`model:${model}`);
   if (defines.fog) unsupported.push(...unsupportedNativeFog(fog));
   if (unsupported.length) {
     throw new RenderDeviceError(
@@ -372,6 +412,7 @@ export function skyUniforms(
   invViewProj: Float32Array,
   time: number
 ): Map<string, import("../RenderDevice").UniformValue> {
+  if (frame.hillaire) return hillaireSkyUniforms(frame.hillaire, invViewProj);
   const pre = frame.preetham;
   const grad = frame.gradient;
   const uniforms = new Map<string, import("../RenderDevice").UniformValue>();
@@ -418,6 +459,17 @@ export function skyUniforms(
   uniforms.set("u_moonAngularCos", moon ? Math.cos(moon.size) : 1);
   // 5.7.0 stylised gradient: only its own program declares these, so classic skies upload exactly what they did.
   if (grad?.stylized) for (const [name, value] of stylizedGradientUniforms(grad.stylized)) uniforms.set(name, value);
+  return uniforms;
+}
+
+/** Uniforms of the Hillaire sky program: exactly its declared inputs (`HILLAIRE_SKY_PORTABLE_BINDINGS`). */
+function hillaireSkyUniforms(
+  hillaire: NonNullable<SkyFrame["hillaire"]>,
+  invViewProj: Float32Array
+): Map<string, import("../RenderDevice").UniformValue> {
+  const uniforms = new Map<string, import("../RenderDevice").UniformValue>();
+  uniforms.set("u_invViewProj", invViewProj);
+  for (const [name, value] of Object.entries(packHillaireUniforms(hillaire))) uniforms.set(name, value);
   return uniforms;
 }
 

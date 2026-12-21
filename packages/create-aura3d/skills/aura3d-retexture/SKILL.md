@@ -29,10 +29,12 @@ again under the real grade.
    overwrite it in place.
 3. Choose the path:
    - Offline: a new GLB with new maps (a DCC texture pass, or a regenerated
-     model). This is the only way to change texture maps.
-   - Runtime tint: `model(assets.x, { material: material.pbr({ color, roughness, metallic }) })`.
-     On typed GLBs this applies a flat tint that replaces surface textures on
-     the whole model. It cannot target one part or add maps.
+     model). Use this when the shipped file itself must change.
+   - Runtime whole-model tint: `model(assets.x, { material: material.pbr({ color, roughness, metallic }) })`
+     applies one flat material to the whole model.
+   - Runtime per-part override: `model(assets.x, { materialOverrides: [{ target: "Body", color, roughness, texture }] })`
+     retunes or re-maps the named glTF material slots (`target` is a name, a
+     RegExp or a list) without touching geometry.
 4. Benchmark mode: `npm install && npm run build`, then stop.
 
 ## Procedure
@@ -111,4 +113,4 @@ again under the real grade.
 - [Geometry hash script](references/geometry-hash.mjs)
 - [Asset workflow and `assets inspect`](https://github.com/auraoneai/aura3d/blob/main/docs/agents/asset-workflow.md)
 - [Rendering proof rule](https://github.com/auraoneai/aura3d/blob/main/docs/agents/rendering-proof-required.md)
-- [Asset workflow](https://github.com/auraoneai/aura3d/blob/main/docs/agents/asset-workflow.md)
+- [Rendering guide: materials](https://github.com/auraoneai/aura3d/blob/main/docs/rendering/README.md#materials)

@@ -1,21 +1,19 @@
 # QA and replay kit
 
-> With three.js you write the fixed-timestep loop, the seeded random stream and the test hooks yourself. Here `createFixedStepLoop`, `createCountedRng` and `installQaHooks` are exported from `@aura3d/engine`, so specs, capture tools and replays drive every game the same way.
-
-Public helpers (all exported from `@aura3d/engine`) that replace the hooks and fixed-timestep loops every game used to copy into its own `main.ts`. They exist so browser specs, capture tools and the live smoke can drive a game the same way everywhere, with no engine internals.
+Public helpers, all exported from the `@aura3d/engine` root, for the fixed-timestep loop, seeded randomness, URL switches, test hooks, run telemetry, scripted gamepads and offline audio checks. Browser specs, capture tools and the live smoke drive every game through them the same way, with no engine internals. The game-side companions (autoplay, deterministic replay, hot state) live in `@aura3d/engine/game`: see [game-autoplay.md](game-autoplay.md) and [game-runtime.md](game-runtime.md).
 
 | Export | Purpose |
 | --- | --- |
 | `readQaParams(schema, search?)` | Typed parser for the QA query parameters (`manual=1`, `autostart=1`, `warmup=30`, `seed=7`, `quality=low`). Flags, numbers, ints, enums and strings with defaults. |
 | `createFixedStepLoop(options)` (alias `fixedStepLoop`) | Variable frame time in, fixed simulation steps out. Frame clamp (0.1 s), catch-up cap (6 steps), manual mode, `isActive` pause, one `render` per frame, `advance(n)` for exact stepping, `resetAccumulator()` for restarts. |
 | `installQaHooks(name, options)` | Installs `window.__AURA_<NAME>__` with the standard hooks plus your extras, and the `__AURA_<NAME>_ERROR__` first-error slot. |
-| `createCountedRng(seed)` | mulberry32 stream with a draw counter (`count`, also readable as `draws`), `range`, `int` and `reset`. The library's one mulberry32: the Bunker Zero, Dot Dash, Iron Crown, Apex Overdrive, HEATSINK, Drift & Deliver and Splat Rush games use it instead of inline copies, with bit-identical streams. Matches the stream recorded by the Crayon ports, so replays can assert the exact draw count. |
+| `createCountedRng(seed)` | mulberry32 stream with a draw counter (`count`, also readable as `draws`), `next`, `range`, `int` and `reset(seed?)`. The library's one mulberry32: live games use it instead of inline copies, with bit-identical streams, so replays can assert the exact draw count. `GameRng` in `@aura3d/engine/game` wraps it. |
 | `qaHookGlobalName(name)`, `qaErrorGlobalName(name)` | `splat-rush` becomes `__AURA_SPLAT_RUSH__` and `__AURA_SPLAT_RUSH_ERROR__`. |
-| `installQaTelemetryHooks`, `createQaRunMonitor`, `findNonFinitePaths`, `hashQaPixels` | Step and frame timing, non-finite state paths, pixel hashes and stuck detection. See [Run telemetry](#run-telemetry-555). |
-| `installVirtualGamepads` | Four scripted W3C `"standard"` gamepads. See [Virtual gamepads](#virtual-gamepads-555). |
-| `createQaOfflineAudio`, `analyzeQaAudioSamples` | Clock-locked offline audio render and level, clipping, silence and onset analysis. See [Offline audio checks](#offline-audio-checks-555). |
+| `installQaTelemetryHooks`, `createQaRunMonitor`, `findNonFinitePaths`, `hashQaPixels` | Step and frame timing, non-finite state paths, pixel hashes and stuck detection. See [Run telemetry](#run-telemetry). |
+| `installVirtualGamepads` | Four scripted W3C `"standard"` gamepads. See [Virtual gamepads](#virtual-gamepads). |
+| `createQaOfflineAudio`, `analyzeQaAudioSamples` | Clock-locked offline audio render and level, clipping, silence and onset analysis. See [Offline audio checks](#offline-audio-checks). |
 
-`createAuraTuneOverlay` is in `@aura3d/engine/devtools`, not the root; see [Feel-tuning overlay](#feel-tuning-overlay-aura3denginedevtools-555).
+`createAuraTuneOverlay` is in `@aura3d/engine/devtools`, not the root; see [Feel-tuning overlay](#feel-tuning-overlay-aura3denginedevtools).
 
 ## Standard hooks
 
@@ -24,7 +22,10 @@ Public helpers (all exported from `@aura3d/engine`) that replace the hooks and f
 ## Example
 
 ```ts
-import { createAuraApp, createFixedStepLoop, installQaHooks, readQaParams } from "@aura3d/engine";
+import { createAuraApp, createCountedRng, createFixedStepLoop, installQaHooks, readQaParams, scene, type AuraApp } from "@aura3d/engine";
+
+interface Input { left: boolean; right: boolean }
+const IDLE: Input = { left: false, right: false };
 
 const config = readQaParams({
   seed: { type: "number", default: 1 },
@@ -32,27 +33,36 @@ const config = readQaParams({
   warmup: { type: "number", default: 30 }
 });
 
+// A tiny seeded simulation: plain data, advanced only by fixed steps.
+const createSim = (seed: number) => ({ rng: createCountedRng(seed), x: 0, coins: 0 });
+let sim = createSim(config.seed);
+const advance = (input: Input): void => {
+  sim.x += (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (sim.rng.next() < 0.1) sim.coins += 1;
+};
+const draw = (): void => { /* move scene nodes from `sim` */ };
+
 let app: AuraApp | undefined;
 let ready = false;
 
 const loop = createFixedStepLoop({
-  manual: config.manual,          // manual: only hooks.stepFrames advances the sim
+  manual: config.manual, // manual: only hooks.stepFrames advances the sim
   isActive: () => ready,
-  step: () => sim.advance(readInput()),
-  render: () => draw()
+  step: () => advance(IDLE),
+  render: draw
 });
 
-const qa = installQaHooks("my-game", {
+const qa = installQaHooks<{ x: number; coins: number; draws: number }, Input>("my-game", {
   ready: () => ready,
   seed: config.seed,
-  state: () => sim.snapshot(),
-  stepFrames: (n, input) => { for (let i = 0; i < n; i++) sim.advance(i === 0 ? { ...IDLE, ...input } : IDLE); draw(); },
-  reset: (seed) => { sim = new Sim(seed ?? config.seed); draw(); },
+  state: () => ({ x: sim.x, coins: sim.coins, draws: sim.rng.draws }),
+  stepFrames: (n, input) => { for (let i = 0; i < n; i++) advance(i === 0 ? { ...IDLE, ...input } : IDLE); draw(); },
+  reset: (seed) => { sim = createSim(seed ?? config.seed); draw(); },
   app: () => app
 });
 
-loop.start();
-boot().catch((error) => { qa.reportError(error); throw error; });
+app = createAuraApp("#app", { scene: scene() });
+app.ready().then(() => { ready = true; loop.start(); }).catch((error: unknown) => { qa.reportError(error); throw error; });
 ```
 
 A spec then reads `window.__AURA_MY_GAME__.stepFrames(120)` and compares `state()` with a recorded reference.
@@ -64,7 +74,7 @@ A spec then reads `window.__AURA_MY_GAME__.stepFrames(120)` and compares `state(
 - `manual` mode means the loop never advances on its own; use it for deterministic captures and replays.
 - The loop drops backlog beyond `maxCatchUpSteps` instead of replaying it, so a stalled tab does not fast-forward the game.
 
-## Run telemetry (5.5.5)
+## Run telemetry
 
 `installQaHooks` also attaches four telemetry hooks at runtime: `checkState()`, `measureFrame()`, `telemetry()` and
 `resetTelemetry()`. `installQaTelemetryHooks` is the same call with those hooks in the returned type and an extra
@@ -83,7 +93,7 @@ and an injectable `now` clock. The monitor methods are `recordSteps(count, hasIn
 `snapshot()` returns `{ steps, inputs, stepTiming, frameTiming, nonFinite, stuck }`. `stuck.stuck` turns true when the pixel
 hash has not changed for `stuckAfterSteps` steps while new inputs kept arriving.
 
-## Virtual gamepads (5.5.5)
+## Virtual gamepads
 
 `installVirtualGamepads(options?: QaVirtualGamepadsOptions): QaVirtualGamepads` replaces `navigator.getGamepads()` with four
 W3C `"standard"` pads for headless runs. A slot stays `null` until its first button or axis input, then fires
@@ -101,7 +111,7 @@ W3C `"standard"` pads for headless runs. A slot stays `null` until its first but
 
 Options: `navigatorTarget` (default `navigator`), `eventTarget` (default `globalThis`) and `nowMs` (default `performance.now`).
 
-## Offline audio checks (5.5.5)
+## Offline audio checks
 
 | Export | Signature | Purpose |
 | --- | --- | --- |
@@ -122,7 +132,7 @@ shims). The returned harness has `context`, `currentTime`, `advance(dtSeconds)`,
 | `soundCount` | Sound onsets: 10 ms windows above `-40 dBFS`, more than twice the previous window, at least 50 ms apart. |
 | `silent` | `true` when the peak is `0` or every 100 ms window is below `-60 dBFS`. |
 
-## Feel-tuning overlay (`@aura3d/engine/devtools`, 5.5.5)
+## Feel-tuning overlay (`@aura3d/engine/devtools`)
 
 `createAuraTuneOverlay<S extends AuraTuneSchema>(options: AuraTuneOverlayOptions<S>): AuraTuneOverlay<S>` builds a dev
 panel of sliders (`{ value, min, max, step, label? }`) and choice switches (`{ value, options, label? }`) from a schema.

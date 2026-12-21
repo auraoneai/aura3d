@@ -1,133 +1,112 @@
-# Physics Runtime
+# Solver package reference: `@aura3d/engine/physics`
 
-`@aura3d/physics` is the first-party deterministic physics package created for rigid bodies, colliders, constraints, raycasts, scene sync, debug draw, and workflow evidence. The package is exported from `@aura3d/engine/physics`.
+This page maps the physics solver package. Application code reaches it as `@aura3d/engine/physics` (plus `/physics/solverless` and `/physics/world`); the same source is published standalone as `@aura3d/physics`. For gameplay physics on a mounted app (`app.physics`), the root `physics` namespace, loading modes and navigation, start at [Physics](../concepts/physics.md).
 
-## Package Surface
+## Entry points
 
-| Capability | Source |
-|---|---|
-| Physics world ownership and stepping | `packages/physics/src/PhysicsWorld.ts`, `PhysicsStepper.ts` |
-| Bodies and colliders | `RigidBody.ts`, `Collider.ts`, `Shape.ts` |
-| Contacts and collision events | `CollisionEvents.ts` |
-| Constraints | `Constraint.ts`, `Constraints.ts` |
-| Queries | `Raycast.ts` |
-| Continuous queries | `TimeOfImpact.ts` |
-| Authored-unit character movement | `ArcadeCharacterController.ts`, `KinematicBody.ts`, `KinematicWorld.ts` |
-| Physical character movement | `RapierCharacterControllerHandle` in optional `@aura3d/physics-rapier` |
-| Scene/ECS bridges | `ScenePhysicsBridge.ts`, `ECSPhysicsBridge.ts` |
-| Debug visualization | `PhysicsDebugDraw.ts`, `packages/debug/src/PhysicsDebugAdapter.ts` |
-| Authored-unit arcade helpers | `ArcadeVehicleTelemetry.ts`; these sample telemetry and forces but do not integrate a physical vehicle |
-| Optional ecosystem owners | Physical vehicles use `@aura3d/physics-rapier`; navigation/crowds use `@aura3d/navigation-recast` |
-| Optional production solver | `@aura3d/physics-rapier` (explicit adapter over `@dimforge/rapier3d-compat`) |
+| Specifier | Contents | Loads Rapier? |
+| --- | --- | --- |
+| `@aura3d/engine/physics` (`@aura3d/physics`) | Everything below. | Yes, through `PhysicsWorld`. |
+| `@aura3d/engine/physics/solverless` (`@aura3d/physics/solverless`) | Shapes, `PhysicsStepper`, `ScenePhysicsBridge`, `PhysicsDebugDraw`, collider ray and sphere casts, mesh BVH and surface queries, SDF, slicing and shatter helpers, and the advanced solver classes. `PhysicsWorld` appears only as a type; kinematic and hitbox worlds and the ECS bridge are not here. | No. |
+| `@aura3d/engine/physics/world` (`@aura3d/physics/world`) | `PhysicsWorld` and its descriptor types, `ensurePhysics`, `physicsInitMode`, `physicsLoadMode`. | Yes. |
 
-## Runtime Model
+Import from `/solverless` when a module only needs geometry or helper values, so a bundler does not keep Rapier for it.
 
-Use `PhysicsWorld` as the owner of bodies, colliders, constraints, contacts, and deterministic stepping. Use `PhysicsStepper` when the app frame rate and simulation tick rate differ. Scene or ECS bridges should be the boundary between simulation state and renderable transforms.
-
-The advanced gallery `physics-playground` route uses this model for deterministic rigid-body/contact movement and route-level manipulation evidence. It intentionally uses primitive/proxy colliders for a stable showcase route.
-
-Aura3D does not currently claim first-party cloth, soft-body, fluid, fracture, or volumetric fire/smoke solvers. Earlier deterministic descriptor fixtures for those categories were removed because reporting a configuration and derived counters did not demonstrate a working simulation. Projects that need production rigid-body physics can opt into `@aura3d/physics-rapier`; advanced simulation categories remain integration opportunities until backed by executable runtime and browser evidence.
-
-## Supported Evidence
-
-The physics runtime supports evidence for:
-
-- deterministic fixed-step simulation;
-- box, sphere, capsule, plane, and indexed triangle-mesh shape descriptors;
-- body snapshots, forces, impulses, filters, sensors, and material data;
-- begin/stay/end contact events;
-- fixed, hinge, slider, and spring-style constraints;
-- raycasts and scene queries;
-- conservative swept-bounds `timeOfImpact(...)` queries;
-- opt-in continuous collision (`continuousCollision` on the world descriptor), with snapshot diagnostics;
-- broadphase profiling counters;
-- debug-line extraction;
-- scene/ECS synchronization.
-
-## Fighting Movement And Combat Helpers
-
-For 2.5D fighting routes, keep movement and combat deterministic and evidence
-driven. A route should expose the tuning constants it uses for jump height,
-fast-fall/down input, dash distance, guard state, hitstun, knockback, bounds,
-and KO/reset behavior.
-
-Minimum expected behavior:
-
-| Input/state | Runtime expectation |
-| --- | --- |
-| Jump | Applies a vertical impulse high enough to read visually and emits a landing/recovery state when grounded again. |
-| Down | While grounded, enters crouch or low-profile state; while airborne, increases downward velocity for fast-fall. |
-| Dash | Applies bounded horizontal velocity with startup/recovery and cannot tunnel through arena bounds. |
-| Guard | Marks the combatant as guarding; incoming hit resolution should reduce/block damage and apply blockstun instead of normal hitstun. |
-| Hitstun | Temporarily disables new actions, applies knockback, and clears or delays recovery by move data. |
-| KO | Locks combat, clears active hitboxes, and prevents further damage until reset/rematch. |
-
-Source-level example:
+## Rigid bodies on Rapier
 
 ```ts
-const body = game.kinematicBody({
-  id: "player",
-  position: { x: -1.2, y: 0, z: 0 },
-  bounds: { minX: -3, maxX: 3, minY: 0, maxY: 3 },
-  gravity: -18
-});
+import { ensurePhysics, PhysicsStepper, PhysicsWorld, Shape } from "@aura3d/engine/physics";
 
-if (input.pressed("jump") && body.grounded) {
-  body.velocity.y = 8.5;
+async function run(): Promise<void> {
+  await ensurePhysics(); // resolves at once in an eager build
+  const world = new PhysicsWorld({ gravity: [0, -9.81, 0], seed: 7 });
+  const floor = world.createRigidBody({ type: "static" });
+  world.createCollider(floor, { shape: Shape.box(10, 0.5, 10) });
+  const crate = world.createRigidBody({ type: "dynamic", position: [0, 3, 0], mass: 1 });
+  world.createCollider(crate, { shape: Shape.box(0.25, 0.25, 0.25), material: { friction: 0.6 } });
+
+  const stepper = new PhysicsStepper(1 / 60);
+  const { steps, alpha } = stepper.advance(1 / 30, world); // fixed steps run, and the interpolation alpha
+  console.log(steps, alpha, world.snapshot().stats.bodies);
+  world.dispose();
 }
-
-if (input.held("down") && !body.grounded) {
-  body.velocity.y -= 18 * dt;
-}
-
-if (input.pressed("dash")) {
-  body.velocity.x = body.facing * 7;
-}
-
-const combat = game.combatWorld({
-  actors: [
-    { id: "player", health: 100 },
-    { id: "rival", health: 100 }
-  ],
-  lockOnKnockout: true
-});
-
-if (input.held("guard")) {
-  combat.setGuard("player", true);
-}
+void run();
 ```
 
-Release proof should show every listed input changing state and should verify
-that reset clears HP, velocity, guard, hitstun, active hitboxes, KO lock, and
-recorded proof counters.
+| Area | Names | Source |
+| --- | --- | --- |
+| World and stepping | `PhysicsWorld` (`createRigidBody`, `createCollider`, `createConstraint`, `createVehicleController`, `createCharacterController`, `step`, `raycast`, `raycastAll`, `sphereCast`, `snapshot`, `dispose`), `PhysicsWorldDescriptor` (`gravity`, `fixedDelta`, `solverIterations`, `enableSleeping`, `seed`, `continuousCollision`, `backend: "rapier" \| "auto"`), `PhysicsStepper` | `packages/physics/src/PhysicsWorld.ts`, `PhysicsStepper.ts` |
+| Bodies and colliders | `RigidBody`, `Collider`, `ColliderDescriptor` (`shape`, `sensor`, `filter`, `material`), `Shape.box/sphere/capsule/plane/mesh/convexHull/heightfield` | `RigidBody.ts`, `Collider.ts`, `Shape.ts` |
+| Contacts | `CollisionEventQueue`, `CollisionEvent`, `Contact` (begin, stay, end) | `CollisionEvents.ts` |
+| Joints | `Constraint`, `ConstraintDescriptor`: fixed, hinge, slider, ball-socket, spring, motorised hinge | `Constraint.ts`, `Constraints.ts` |
+| Queries | `raycastCollider`, `sphereCastCollider`, `timeOfImpact` (swept AABB), `groundHeightRaycaster` | `Raycast.ts`, `TimeOfImpact.ts` |
+| Physical controllers | `PhysicsCharacterController` (auto-step, slope limits, snap-to-ground, `move`), `PhysicsVehicleController` (raycast wheels; `validatePhysicsWheelTuning` and friends) | `PhysicalCharacterController.ts`, `PhysicalVehicleController.ts` |
+| Bridges and debug | `ScenePhysicsBridge`, `ECSPhysicsBridge`, `PhysicsDebugDraw` | `ScenePhysicsBridge.ts`, `ECSPhysicsBridge.ts`, `PhysicsDebugDraw.ts` |
+
+Rapier is the only solver. Passing any other `backend` throws; see [docs/architecture/physics-backend-decision.md](../architecture/physics-backend-decision.md). With the same seed, descriptors and `step` sequence, snapshots are identical (`tests/unit/physics/h1-root-promotions.test.ts`).
+
+`ScenePhysicsBridge` composes representable parent transforms and rejects sheared, reflected or singular world poses instead of approximating them; collider scale is not synchronized.
+
+## Authored-unit game motion
+
+These classes do not use Rapier. They are deterministic, fixed-step motion and combat volumes for arcade and fighting games, and the root `game` kits build on them.
+
+| Names | What they do |
+| --- | --- |
+| `KinematicWorld`, `KinematicBody` | Platformer and fighter bodies: gravity, ground snap, bounds, lane lock, move, jump, dash, fast-fall, crouch, knockback, pushbox separation. |
+| `HitboxWorld`, `collisionVolume`, `hitbox`, `hurtbox`, `pushbox`, `guardbox` (`createHitbox` and the other aliases), `checkpointVolume`, `triggerZoneVolume`, `hazardZoneVolume`, `spawnZoneVolume`, `platformSurfaceVolume`, `trackSegmentVolume` | Typed combat and gameplay volumes, overlap tests (`overlapsVolume`, `overlapsAabb`) and debug descriptors. |
+| `FightingCharacterController` / `createFightingCharacterController`, `ArcadeCharacterController` | Authored-unit character motion. |
+| `sampleArcadeVehicleTelemetry`, `sampleVehicleDrivetrain`, `sampleVehicleDamage`, `sampleVehicleEffectEmitters`, `sampleRacingAiDriver`, `samplePacejkaTireForces`, `evaluatePacejkaForce` | Telemetry and force samplers; they do not integrate a vehicle. |
+
+```ts
+import { KinematicWorld } from "@aura3d/engine/physics";
+
+const arena = new KinematicWorld({ gravity: -18, groundY: 0 });
+const player = arena.createBody({ id: "player", position: [0, 0, 0], maxSpeed: 4.5, jumpSpeed: 7 });
+player.move(1);
+player.jump();
+arena.step(1 / 60);
+```
+
+## Geometry and fields
+
+| Names | What they do |
+| --- | --- |
+| `buildMeshBVH`, `MeshBVH`, `raycastMesh`, `raycastMeshBruteForce` | Triangle BVH and ray queries over indexed meshes. |
+| `createMeshSurfaceQuery` | Cached height, normal and grip sampling over a mesh (also a root export). |
+| `bakeMeshToSdf3D`, `sampleSdf3D`, `sampleSdfGradient3D`, `packSdfToRgba16Float`, `SDF_RESOLUTIONS` | Signed-distance fields for colliders and effects. |
+| `sliceMeshByPlane`, `shatterMeshVoronoi`, `createShatterReformShaderSpec` | Mesh slicing, Voronoi fracture and shard reform transitions. |
+| `greedyMeshVoxelSubgrid`, `DEFAULT_VOXEL_PALETTE`, `DEFAULT_MAX_VOXELS` | Voxel meshing for voxel destruction. |
+| `computeMeshCentroidAndVolume`, `computeSignedMeshVolume`, `computeParallelTransportFrames` | Mesh mass properties and curve frames. |
+
+## Advanced solvers
+
+The root `physics` namespace wraps these as scene-node builders (`physics.particleFluids`, `physics.destructible`, `physics.gpuAvbd`, `physics.deformable`, `physics.mpm`, `physics.rope`, `physics.vehicle`); see [Physics](../concepts/physics.md#advanced-solver-builders). Use the classes directly when you drive rendering yourself.
+
+| Class | Model | Presets |
+| --- | --- | --- |
+| `PbfFluidSolver` | Position-based fluids (liquid, jelly, smoke) | `PBF_FLUID_MODES` |
+| `AvbdStructureSolver`, `buildBrickWallSpec` | Rigid blocks with breakable welds | `AVBD_MATERIALS`, `AVBD_MATERIAL_NAMES` |
+| `GpuAvbdSolver`, `colorBodyGraph`, `colorConstraintGraph`, `GPU_AVBD_WGSL` | Graph-colored AVBD on WebGPU compute | as above |
+| `NeuralDeformableSolver`, `createNeuralMultigridWeights`, `NEURAL_DEFORMABLE_WGSL` | Multigrid soft body, hair rods, tearing cloth | `DEFORMABLE_MODES`, `CLOTH_WEAVE_PRESETS`, `CLOTH_WEAVE_MATERIALS` |
+| `MlsMpmSolver`, `MLS_MPM_WGSL` | MLS-MPM continuum (snow, sand, jelly, ink, mud); `attachWebGpuDevice` or CPU fallback | `MLS_MPM_MATERIALS`, `MLS_MPM_MATERIAL_NAMES` |
+| `XpbdRopeSystem` | XPBD rope, cable, chain, hose, vine with breakable segments | `XPBD_ROPE_STYLES`, `XPBD_ROPE_STYLE_PRESETS` |
+| `PacejkaVehicleController` | 4-wheel raycast suspension with Pacejka tire forces, drivetrain and surfaces | `PACEJKA_VEHICLE_PRESETS`, `VEHICLE_SURFACE_PROFILES` |
+
+These solvers are independent of the Rapier world and of each other. They are covered by unit tests (`tests/unit/physics/gpu-neural-mpm-avbd.test.ts`, `tests/unit/physics/voxel-voronoi-marching-rope.test.ts`, `tests/unit/rendering/cloth-destruction-fx.test.ts`, `tests/unit/rendering/space-frontier-systems.test.ts`); browser evidence is per route.
 
 ## Verification
 
-Focused coverage lives in:
-
-- `tests/unit/workstream4.physics-animation.test.ts`
-- `tests/unit/physics/broadphase.test.ts`
-- `tests/unit/physics/ccd-or-fast-body.test.ts`
-- `tests/unit/physics/constraints-stress.test.ts`
-- `tests/unit/physics/crowd.test.ts`
-- `tests/unit/physics/navigation.test.ts`
-- `tests/unit/physics/steering.test.ts`
-- `tests/unit/physics/stress-scenes.test.ts`
-- `tests/browser/physics-browser.spec.ts`
-- `tests/browser/advanced-examples-gallery.spec.ts`
-
-Useful commands:
+- Solver and contract: `tests/unit/physics/` (for example `backend-neutral-contract.test.ts`, `single-solver-ownership.test.ts`, `public-joints.test.ts`, `ccd-or-fast-body.test.ts`, `on-demand-physics.test.ts`, `backend-missing.test.ts`).
+- App runtime: `tests/unit/agent-api/physics-root-collision.test.ts`, `tests/unit/agent-api/lazy-physics-world.test.ts`, `tests/unit/agent-api/physics-bind-nodes.test.ts`.
+- Browser: `tests/browser/physics-browser.spec.ts`, `tests/browser/physics-root-receipts.spec.ts`.
 
 ```sh
-pnpm exec vitest run tests/unit/physics tests/unit/workstream4.physics-animation.test.ts --reporter=dot
-pnpm advanced-gallery:pipeline
+pnpm exec vitest run tests/unit/physics --reporter=dot
 ```
 
-## Current Limits
+## Limits
 
-- The built-in broadphase is deterministic and inspectable.
-- Continuous collision protection is opt-in and bounded. It uses adaptive substeps rather than a general exact swept-shape solver; `timeOfImpact(...)` conservatively sweeps finite world AABBs and excludes rotation, angular velocity, and infinite plane bounds.
-- `PhysicsWorld` has one production solver, Rapier (`@dimforge/rapier3d-compat`). The legacy `aura-js` and `cannon-es` backends were removed; passing any other `backend` throws (see `docs/architecture/physics-backend-decision.md`). Joints, forces, contacts, sleep, CCD and the supported collider shapes all run on that solver.
-- CCD cost is real on dense scenes: in the 5.6.0 QA pass Slingshot Siege level 4 cost about 64 ms per physics step (`docs/project/future-engine-work.md`, F7).
-- The advanced gallery does not claim mesh-derived colliders or full articulated robot dynamics.
-- Vehicle, cloth, soft-body, fluid, fracture, fire/smoke, and crowd modules are fixture/evidence surfaces unless a specific test or route proves production behavior.
+- CCD is opt-in and uses adaptive substeps; `timeOfImpact` sweeps finite world AABBs and ignores rotation and infinite planes.
+- `mesh` and `heightfield` colliders are static-only.
+- Navigation and crowds are not in this package; they live in [@aura3d/navigation-recast](../../packages/navigation-recast/README.md).

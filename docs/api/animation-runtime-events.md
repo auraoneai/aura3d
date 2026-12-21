@@ -1,134 +1,67 @@
-# Aura3D Animation Runtime, Events, And Viseme Sync
+# Animation controller, clip events and viseme sync
 
-Status: Aura3D 4.0 bounded root and package guidance.
+`AnimationController` (created with `createAnimationController` from `@aura3d/engine`) is the gameplay-facing animation
+state machine: named clips with layers, play/restart/cross-fade, clip-local events, pose capture, diagnostics, and
+binding to a runtime node so the node plays what the controller decides. This page covers that controller, routing
+clip events into gameplay, driving visemes from AuraVoice timing data, and deterministic tests with `app.step(dt)`.
 
-This page documents the safe agent pattern for skeletal animation, animation
-events, and viseme/blendshape sync. It is intentionally stricter than the
-source API surface: agents may use the public APIs shown here, but release
-claims require browser-visible evidence, screenshots, JSON reports, and typed
-asset provenance.
+Related pages:
 
-The examples below do not prove a new asset or behavior by themselves.
-Aura3D's bounded root proof now covers the fixtures documented in
-`docs/rendering/animation.md`; controller state, runtime-node pose snapshots,
-and morph weights for any other fixture remain source evidence until a root-only
-browser route captures subject-region pixel proof.
+- [Animation on the root API](animation-root.md): layers, root motion, retargeting and IK on the node's `animation` member.
+- [Humanoid motion](humanoid-motion.md): canonical humanoid clips, `aura3d animation import` and `animation generate`.
+- [AuraVoice bridge](auravoice-bridge.md) and [prompt animation](prompt-animation.md): the timing data visemes come from.
+- [Game runtime](game-runtime.md): input, combat and evidence.
 
-Use this page with:
+## Get real clip, bone and morph names first
 
-- `docs/api/game-runtime.md`
-- `docs/api/assets.md`
-- `docs/api/prompt-animation.md`
-
-## Current Boundary
-
-The 2.0 baseline has:
-
-- `createAuraApp(...)`, `app.onFrame(...)`, `app.step(dt)`, and runtime nodes.
-- `AnimationController` / `createAnimationController(...)` with named clips,
-  restart, crossfade, events, layers, pose capture, diagnostics, and
-  runtime-node binding metadata.
-- Runtime node methods for animation metadata, pose snapshots, and morph
-  target weights.
-- Prompt animation helpers for captions, AuraVoice bridge packages, viseme
-  tracks, and deterministic evidence metadata.
-
-Any broader Aura3D animation claim must prove:
-
-- Named GLB clips visibly deform skinned characters in a browser route.
-- Restarting an attack clip visibly resets the clip to frame zero.
-- Blending and layer weights visibly affect the character, not only metadata.
-- Clip-local animation events drive gameplay systems deterministically.
-- Viseme/blendshape weights are sampled from typed timing data and rendered
-  within one frame at 30 fps.
-
-Do not generalize the bounded skeletal, blending, or GLB morph evidence from
-source metadata alone. Capture the evidence listed at the end of this page.
-
-## Safe Imports
-
-Gameplay and animation routes should import from the public root package and use
-typed assets from `./aura-assets`.
-
-```ts
-import {
-  AnimationController,
-  captionCueAtTime,
-  createAuraApp,
-  createAnimationController,
-  createAuraVoiceVisemeTrack,
-  createGlbBlendshapeVisemeCue,
-  createPrimitiveMouthVisemeCues,
-  game,
-  lights,
-  model,
-  sampleAuraVoiceBridgeAtTime,
-  scene
-} from "@aura3d/engine";
-import { assets } from "./aura-assets";
-```
-
-Do not import `three`, `GLTFLoader`, renderer internals, raw GLB URLs, or string
-model ids. If an example needs a character, add or resolve a real asset first.
+Clip, bone and morph names come from the asset. Admit the character, then inspect it:
 
 ```bash
-npx @aura3d/cli@latest assets search "stylized humanoid fighter with idle run punch clips" --profile fighting-character --json
 npx @aura3d/cli@latest assets resolve "stylized humanoid fighter with idle run punch clips" --name fighter --profile fighting-character
-npx @aura3d/cli@latest assets inspect ./assets/fighter.glb --animation --skeleton --morphs --license
-npx @aura3d/cli@latest assets add ./assets/fighter.glb --name fighter
+npx @aura3d/cli@latest assets inspect ./public/aura-assets/fighter.glb --animation --skeleton --morphs --license
+npx @aura3d/cli@latest assets validate-animation --clips Idle,Run,LightPunch --map idle=Idle,run=Run,attack=LightPunch --require idle,run --require-rig
 ```
 
-If a CLI command name changes, use the established equivalent. The requirement
-is the capability: catalog search, typed pull or add, animation inspection,
-skeleton inspection, morph target inspection, license/source evidence, and
-generated `src/aura-assets.ts`.
+`assets inspect` lists the clips, skin joints and morph target names; `assets validate-animation` fails when a required
+action has no clip. Use the generated `assets` object from `./aura-assets`; never a raw GLB URL, a string model id,
+`three` or `GLTFLoader`.
 
-## Runtime Node Setup
+## Runtime node setup
 
-Mark every model that gameplay, animation, visual scripting, or editor tools
-need to mutate with `.runtime(game.runtimeNode("id"))`.
+Mark every model the controller, gameplay or tools need to change with `.runtime(game.runtimeNode("id"))`. The handle
+from `app.nodes.require(id)` carries the animation surface:
+
+- `play(clip, options)`, `setAnimation(spec)`, `setAnimationBinding(binding)`;
+- `setAnimationPose(pose, metadata?)` and `animationPose()`; a pose with `mode: "overlay"` writes only its bones over
+  the running clip;
+- `setMorphTarget(name, weight)`, `setMorphTargets(weights)`, `morphTargets()`, `morphInfluence(name, weight?)`;
+- `snapshot()` for diagnostics;
+- on model nodes, `animation` (layers, IK, sockets, retargeting: see [animation-root](animation-root.md)).
 
 ```ts
+import { createAnimationController, createAuraApp, game, lights, model, scene } from "@aura3d/engine";
+import { assets } from "./aura-assets";
+
 const app = createAuraApp("#app", {
   scene: scene()
-    .add(
-      model(assets.fighter)
-        .position(-1.2, 0, 0)
-        .runtime(game.runtimeNode("player", { tags: ["fighter", "local", "typed-glb"] }))
-    )
+    .add(model(assets.fighter).position(-1.2, 0, 0).runtime(game.runtimeNode("player", { tags: ["fighter"] })))
     .add(lights.studio())
 });
-
 const player = app.nodes.require("player");
 ```
 
-`RuntimeNodeHandle` is the safe mutation surface. For current animation work,
-these methods matter most:
+## Create and bind a controller
 
-- `play(clip, options)`
-- `setAnimation(animation)`
-- `setAnimationBinding(binding)`
-- `setAnimationPose(pose, metadata)`
-- `animationPose()`
-- `setMorphTarget(name, weight)`
-- `setMorphTargets(weights)`
-- `morphTargets()`
-- `snapshot()`
-
-Use `snapshot()` and release evidence reports for diagnostics. Do not reach into
-renderer internals from an agent-authored route.
-
-## Named Clip Playback
-
-Use `AnimationController` when the character has named GLB clips or sidecar clip
-metadata. Required clip names must come from typed asset metadata or an
-inspection report, not from guesses.
+`createAnimationController(options)` takes `clipRegistry` (the typed asset, which carries its embedded GLB clips),
+`requiredClips`, `requiredBones`, `layers` (`{ id, role, bodyMask, bones, excludedBones, additive, priority,
+restartFromFrameZero }`), `suppressRootMotion`, `rootMotion`, `retarget`, `poseBakedFallback` and `defaultLayer`. Clips
+can also be registered explicitly with `registerClip(definition)` / `registerClips(list)`.
 
 ```ts
 const animation = createAnimationController({
   id: "player-animation",
   clipRegistry: assets.fighter,
-  requiredClips: ["Idle", "Run", "Jump", "LightPunch", "HitReact"],
+  requiredClips: ["Idle", "Run", "LightPunch"],
   requiredBones: ["Hips", "Spine", "Head"],
   suppressRootMotion: true,
   layers: [
@@ -137,10 +70,7 @@ const animation = createAnimationController({
   ]
 });
 
-animation.bindRuntimeNode(player, {
-  id: "player-animation-binding",
-  defaultClipId: "Idle"
-});
+animation.bindRuntimeNode(player, { id: "player-animation-binding", defaultClipId: "Idle" });
 
 const issues = animation.diagnostics({ requireSkeleton: true });
 if (issues.some((issue) => issue.severity === "error")) {
@@ -148,46 +78,33 @@ if (issues.some((issue) => issue.severity === "error")) {
 }
 
 animation.play("Idle", { loop: "loop", layer: "base" });
-
 app.onFrame(({ dt }) => {
   animation.update(dt);
 });
 ```
 
-Current controller binding mirrors active clip, local time, speed, loop state,
-layer metadata, event source, and binding metadata onto the runtime node. The
-The 2.0 bounded fixture proves that state drives visible skinned GLB pose output;
-new assets and behaviors still require their own browser evidence.
+Controller methods: `play`, `pause`, `resume`, `restart`, `stop({ fadeOut })`, `crossFade(clip, seconds, options)`,
+`setLayerWeight`, `setWeight`, `update(dt)`, `scrub`, `capturePose`, `state`, `snapshot`, `diagnostics`,
+`retargetDiagnostics`, `clipIds`, `listClips`, `requireClip`, `registerLayerMetadata`, `registerEmbeddedGLBClips`,
+`unbindRuntimeNode`, `onEvent`, `on` and `dispose`. `bindRuntimeNode` mirrors the active clip, local time, speed, loop
+state, layer metadata and event source onto the node.
 
-## Restart And Blend
+## Input-driven blending and restart
 
-Input should drive animation through the same buffered and combo-aware input
-controller that drives gameplay. Call `input.update(dt)` before animation state
-queries.
+Drive animation from the same input controller as gameplay, and call `input.update(dt)` before reading it:
 
 ```ts
 const input = app.input({
-  actions: {
-    left: ["KeyA", "ArrowLeft"],
-    right: ["KeyD", "ArrowRight"],
-    jump: ["Space"],
-    light: ["KeyJ"]
-  },
-  axes: {
-    moveX: { negative: "left", positive: "right" }
-  },
+  actions: { left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], light: ["KeyJ"] },
+  axes: { moveX: { negative: "left", positive: "right" } },
   bufferMs: 140,
   touch: true
 });
 
 app.onFrame(({ dt }) => {
   input.update(dt);
-
   const moving = Math.abs(input.axis("moveX")) > 0.05;
-  animation.crossFade(moving ? "Run" : "Idle", 0.12, {
-    layer: "base",
-    restart: false
-  });
+  animation.crossFade(moving ? "Run" : "Idle", 0.12, { layer: "base", restart: false });
 
   if (input.buffered("light", 140)) {
     animation.crossFade("LightPunch", 0.06, {
@@ -197,22 +114,14 @@ app.onFrame(({ dt }) => {
       attack: true
     });
   }
-
   animation.update(dt);
 });
 ```
 
-Evidence must prove both state and pixels:
+## Clip events to gameplay
 
-- Controller snapshot shows `LightPunch` local time reset after repeated input.
-- Browser screenshot or video frame shows the attack beginning again.
-- Crossfade snapshot shows source/target clips and layer weights.
-- Browser capture shows a visible pose transition, not only a metadata change.
-
-## Animation Events To Gameplay
-
-Animation events must be authored on the source clip timeline. Use event names
-for gameplay meaning and event `type` for broad filtering.
+Author events on the source clip timeline. Use the event `name` for gameplay meaning and `type` for broad filtering;
+`onEvent(filter, listener)` matches a name, a type or a tag.
 
 ```ts
 animation.registerClip({
@@ -221,17 +130,7 @@ animation.registerClip({
   layer: "upper-body",
   restartFromFrameZero: true,
   events: [
-    {
-      name: "hitbox.open",
-      type: "hitbox",
-      time: 0.11,
-      payload: {
-        moveId: "player-light",
-        damage: 7,
-        activeFrames: [0, 4],
-        hitbox: { offset: [0.52, 0.85, 0], size: [0.5, 0.4, 0.45] }
-      }
-    },
+    { name: "hitbox.open", type: "hitbox", time: 0.11, payload: { moveId: "player-light", damage: 7 } },
     { name: "hitbox.close", type: "hitbox", time: 0.19 },
     { name: "sfx.punch", type: "sfx", time: 0.1 },
     { name: "camera.impulse", type: "camera", time: 0.15 }
@@ -239,62 +138,46 @@ animation.registerClip({
 });
 ```
 
-Bridge events into the public gameplay systems. `game.combatWorld()` currently
-uses `beginAttack(...)` / `attack(...)` with active frame windows, so a release
-route can translate `hitbox.open` into a deterministic combat move instead of
-calling private hitbox internals.
+Route events into public systems. `game.combatWorld()` resolves attacks with active-frame windows through
+`beginAttack(attackerId, move)`:
 
 ```ts
 const combat = game.combatWorld();
 
 animation.onEvent("hitbox.open", ({ event, source }) => {
-  const payload = event.payload as {
-    moveId?: string;
-    damage?: number;
-    activeFrames?: readonly [number, number];
-    hitbox?: { offset: readonly [number, number, number]; size: readonly [number, number, number] };
-  } | undefined;
-
+  const payload = event.payload as { moveId?: string; damage?: number } | undefined;
   combat.beginAttack("player", {
     id: payload?.moveId ?? `${source.clipId}:hitbox`,
     damage: payload?.damage ?? 1,
-    activeFrames: payload?.activeFrames ?? [0, 3],
+    activeFrames: [0, 3],
     durationFrames: 8,
     hitStop: 0.06,
     hitStun: 0.18,
     recovery: 0.12,
     knockback: [1.8, 0.4, 0],
-    hitboxes: [
-      {
-        id: "event-hitbox",
-        offset: payload?.hitbox?.offset ?? [0.5, 0.8, 0],
-        size: payload?.hitbox?.size ?? [0.45, 0.4, 0.45]
-      }
-    ]
+    hitboxes: [{ id: "event-hitbox", offset: [0.5, 0.8, 0], size: [0.45, 0.4, 0.45] }]
   });
-});
-
-animation.onEvent("camera.impulse", () => {
-  director.impact(0.28, 0.14);
 });
 ```
 
-Event proof must include:
+For lower-level event lanes (hitbox windows, footsteps, VFX markers) outside the controller, see
+`createAnimationEventTracks` and `sampleClipEvents` in `@aura3d/engine/animation`
+([believable motion](../animation/believable-motion.md)).
 
-- Clip id, playback id, event name/type, previous local time, local time, and
-  loop count.
-- Gameplay side effect, such as active attack id, hitbox volume, effect id,
-  camera impulse, HUD change, or caption id.
-- Deterministic `app.step(dt)` reproduction.
-- Browser screenshot or video frame for visible effects and overlays.
+## Viseme and blendshape sync
 
-## Viseme And Blendshape Sync
-
-Viseme timing should come from AuraVoice bridge data or a validated timing
-track. The morph target names must come from typed GLB metadata, the bridge
-package, or an explicit validated map.
+Viseme timing comes from an AuraVoice bridge package or a validated viseme track. Morph target names come from the
+`assets inspect --morphs` output or an explicit map.
 
 ```ts
+import {
+  captionCueAtTime,
+  createAuraVoiceVisemeTrack,
+  createGlbBlendshapeVisemeCue,
+  createPrimitiveMouthVisemeCues,
+  sampleAuraVoiceBridgeAtTime
+} from "@aura3d/engine";
+
 const primitiveCues = createPrimitiveMouthVisemeCues({
   characterId: "host",
   speakerId: "host",
@@ -310,65 +193,38 @@ const visemes = createAuraVoiceVisemeTrack({
   cues: primitiveCues.map((cue) =>
     createGlbBlendshapeVisemeCue({
       ...cue,
-      blendshapeMap: {
-        rest: "Mouth_Rest",
-        aa: "Mouth_AA",
-        ee: "Mouth_EE",
-        oh: "Mouth_OH"
-      }
+      blendshapeMap: { rest: "Mouth_Rest", aa: "Mouth_AA", ee: "Mouth_EE", oh: "Mouth_OH" }
     })
   )
 });
 ```
 
-At runtime, sample the bridge or viseme track and apply weights through the
-runtime node handle. This is the safe route-level pattern for current release evidence.
+At runtime, sample the bridge package at the frame time and write the weights to the node:
 
 ```ts
 app.onFrame(({ time }) => {
-  const sample = sampleAuraVoiceBridgeAtTime(bridgePackage, time);
-  const weights = sample.viseme?.blendshapeWeights ?? {};
+  const sample = sampleAuraVoiceBridgeAtTime(bridgePackage, time, "host");
+  player.setMorphTargets(sample.viseme?.blendshapeWeights ?? {});
   const caption = captionCueAtTime(captionTrack, time);
-
-  player.setMorphTargets(weights);
-
   captionElement.textContent = caption?.text ?? "";
-  captionElement.dataset.captionId = caption?.captionId ?? "";
 });
 ```
 
-If a GLB does not expose the required morph target names, the route must emit a
-diagnostic and use an explicit fallback such as primitive mouth cards. Do not
-claim GLB blendshape sync when the fallback path is active.
+If the GLB lacks the mapped morph targets, emit a diagnostic and fall back to primitive mouth cards; label that path as
+a fallback, not GLB blendshape sync.
 
-Viseme evidence must include:
+## Deterministic tests with `app.step(dt)`
 
-- Audio or dialogue time.
-- Caption id and text.
-- Viseme id or phoneme id.
-- Morph target names and weights.
-- Runtime node id.
-- Screenshot path and hash.
-- Maximum drift in frames at the route frame rate.
-
-## Deterministic Test Pattern
-
-Use `app.step(dt)` to prove runtime, input, animation, physics, and visual graph
-behavior without `requestAnimationFrame`.
+`app.pause()` stops the frame loop; `app.step(dt)` advances runtime, input, animation and physics by an exact step.
 
 ```ts
 app.pause();
-
 input.press("KeyJ");
 app.step(1 / 60);
 input.release("KeyJ");
-
-for (let i = 0; i < 12; i += 1) {
-  app.step(1 / 60);
-}
+for (let i = 0; i < 12; i += 1) app.step(1 / 60);
 
 const proof = {
-  runtime: app.runtime,
   player: player.snapshot(),
   animation: animation.snapshot(),
   pose: animation.capturePose({ emitEvent: false }),
@@ -376,35 +232,12 @@ const proof = {
 };
 ```
 
-The deterministic proof is necessary but not sufficient. Release gates
-also require browser screenshots proving visible character deformation, event
-effects, overlays, captions, and morph target changes.
+## Evidence
 
-## Release Evidence
-
-The canonical 2.0 animation evidence writes reports under
-`tests/reports/animation-complete/` and `tests/reports/threejs-parity/`.
-Feature-specific routes may additionally write reports under:
-
-- `tests/reports/animation-runtime/unit.json`
-- `tests/reports/animation-runtime/browser.json`
-- `tests/reports/animation-runtime/evidence.json`
-- `tests/reports/animation-runtime/package-smoke.json`
-- `tests/reports/aura3d105/release.json`
-
-Minimum proof ids:
-
-- `named-glb-clip-playback`
-- `attack-clip-restart`
-- `idle-run-crossfade`
-- `upper-body-attack-layer`
-- `animation-event-hitbox`
-- `animation-event-camera-effect`
-- `viseme-blendshape-sync`
-- `deterministic-animation-step`
-- `typed-animation-asset-provenance`
-
-An animation route is not release-ready until source diagnostics, package
-smoke, browser rendering, screenshots, JSON evidence, typed asset provenance,
-and visual review all pass. Run `pnpm renderer:animation` for the canonical
-bounded root/package/current-Three/lifecycle receipt.
+Controller snapshots and clip lists are source evidence. A visible-animation claim also needs browser frames at
+deterministic times with a pixel change in the character region (not only camera, HUD or whole-model movement), plus
+the renderer backend. The bounded root proofs are `tests/browser/createAuraApp-animation-bridge-contract.spec.ts` (one
+typed skinned GLB pose change) and `tests/browser/createAuraApp-morph-targets.spec.ts` (one typed morph-target asset);
+their reports are under `tests/reports/animation-complete/`. For an event, record clip id, event name, local time and the
+gameplay side effect; for visemes, record caption id, viseme id, morph names and weights, and the drift in frames.
+Claim labels: [claims-and-boundaries](../agents/claims-and-boundaries.md).

@@ -809,12 +809,12 @@ class Prd06ActorAnimationApi extends StubActorAnimationApi {
    * off or the actor is not loaded.
    */
   override readonly ik = {
-    add: (spec: unknown): (() => void) => {
+    add: (spec: Prd06ConstraintSpec): (() => void) => {
       const actor = this.actor;
       if (!qrAnimationFlags(this.app).on("A3D_QR_ANIMATION") || actor === undefined || actor.animation === undefined) {
         return () => { /* stub no-op */ };
       }
-      const dispose = addPrd06ActorConstraint(actor, spec as Prd06ConstraintSpec, (ref) =>
+      const dispose = addPrd06ActorConstraint(actor, spec, (ref) =>
         prd06ConstraintTargetPosition(actor, ref, this.app, this.context)
       );
       keepPoseOverridesLast(this.nodeId, this.context);
@@ -877,12 +877,12 @@ class Prd06ActorAnimationApi extends StubActorAnimationApi {
    * no-op stub while the flag is off or the actor is not loaded.
    */
   override readonly springBones = {
-    add: (spec: unknown): (() => void) => {
+    add: (spec: Prd06SpringBonesSpec): (() => void) => {
       const actor = this.actor;
       if (!qrAnimationFlags(this.app).on("A3D_QR_ANIMATION") || actor === undefined || actor.animation === undefined) {
         return () => { /* stub no-op */ };
       }
-      const dispose = addPrd06ActorSpringBones(actor, spec as Prd06SpringBonesSpec);
+      const dispose = addPrd06ActorSpringBones(actor, spec);
       keepPoseOverridesLast(this.nodeId, this.context);
       return dispose;
     },

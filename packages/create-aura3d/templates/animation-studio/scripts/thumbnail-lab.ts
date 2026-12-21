@@ -186,9 +186,15 @@ function normalizeHook(text: string, maxWords = 4): string {
 
 function contentWords(text: string): string[] {
   return String(text ?? "")
-    .replace(/[^\p{L}\p{N}%$€£¥'\- ]+/gu, " ")
+    // Keep digit-group separators ("100,000", "1.2") so a figure stays one evidence token.
+    .replace(/(?<!\p{N})[.,]|[.,](?!\p{N})|[^\p{L}\p{N}%$€£¥'.,\- ]+/gu, " ")
     .split(/\s+/)
     .filter((w) => w && !STOPWORDS.has(w.toLowerCase()));
+}
+
+/** Two non-numeric words from a metric headline (the figure itself is already in the hook). */
+function labelWords(headline: string): string {
+  return contentWords(headline).filter((w) => !/\p{N}/u.test(w)).slice(0, 2).join(" ");
 }
 
 /**
@@ -206,11 +212,11 @@ export function deriveHooks(doc: EpisodeDocument, max = 5): string[] {
   // 1. Metric / counter overlays.
   for (const card of overlays) {
     if (card.metricValue && /\d/.test(card.metricValue)) {
-      push(`${card.metricValue} ${contentWords(card.headline).slice(0, 2).join(" ")}`);
+      push(`${card.metricValue} ${labelWords(card.headline)}`);
     } else if (card.data?.type === "counter") {
       const d = card.data;
       const val = `${d.prefix ?? ""}${d.to.toLocaleString("en-US", { maximumFractionDigits: d.decimals ?? 0 })}${d.suffix ?? ""}`;
-      push(`${val} ${contentWords(card.headline).slice(0, 2).join(" ")}`);
+      push(`${val} ${labelWords(card.headline)}`);
     }
   }
   // 2. Numeric sentences from dialogue: number + next two content words.

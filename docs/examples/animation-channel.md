@@ -2,7 +2,7 @@
 
 `animation-channel` and `prompt-animation-channel` are source-level prompt-animation examples. They are useful for learning the AuraVoice bridge, shot timelines, captions, visemes, render queues, and evidence contracts. They are not, by themselves, proof of a publish-ready animation episode.
 
-Use `animation-studio` for the planned 1.1 production episode workflow:
+Use `animation-studio` for the production episode workflow (Scene-Tool CLI, live-3D render, editorial and broadcast steps; see [animation-episode-production.md](../workflows/animation-episode-production.md)):
 
 ```bash
 npx create-aura3d@latest my-studio --template animation-studio
@@ -171,7 +171,7 @@ const evidence = collectPromptAnimationEvidence({
       height: 720
     }
   ],
-  routeHealth: { status: "planned" }
+  routeHealth: { status: "missing" }
 });
 
 window.__AURA3D_ANIMATION_CHANNEL_SOURCE_EVIDENCE__ = {
@@ -196,10 +196,9 @@ window.__AURA3D_ANIMATION_CHANNEL_SOURCE_EVIDENCE__ = {
 The source example declares the package contract and planned evidence. It is not
 a completed render, package smoke, deployment, or visual approval artifact.
 
-## 2.0 typed GLB viseme proof
+## Typed GLB viseme proof
 
-For 2.0 release work, a animation route should prove both timing and visible
-mouth-shape output. Primitive mouth cards remain an explicit fallback, but a GLB
+An animation route should prove both timing and visible mouth-shape output. Primitive mouth cards remain an explicit fallback, but a GLB
 blendshape claim requires typed morph target names and rendered evidence.
 
 ```ts

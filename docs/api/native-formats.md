@@ -121,11 +121,10 @@ unverified.
 **Typed VOX models — `prototype`; source and mock-device evidence.** The
 asynchronous asset admission path inspects bounded version 150 and 200 files,
 records the inspected digest and version, and produces a typed model entry.
-From 5.8.0 `model(assets.x)` loads `.vox` through the built-in loaders with no
-registration (see [Model formats and exporters](parity-model-formats.md)). Before
-5.8.0 the app had to register `createVOXFormatAdapter()` from
-`@aura3d/assets/importers` in its `formatRegistry`. That adapter still checks a
-supplied version against the bytes loaded by the native loader. Preflight recognition alone does
+`model(assets.x)` loads `.vox` through the built-in loaders with no
+registration (see [Model formats and exporters](parity-model-formats.md)).
+`createVOXFormatAdapter()` from `@aura3d/assets/importers` can still be registered
+in an app's `formatRegistry`; it checks a supplied version against the bytes loaded by the native loader. Preflight recognition alone does
 not inspect a file or register the adapter.
 
 The adapter converts voxel coordinates to Aura's Y-up scene and flattens the
@@ -541,6 +540,6 @@ physical-device run. The relevant planned checks include
 `tests/browser/native-exporters.spec.ts`. These names describe required
 checks, not passing receipts. Browser and device acceptance runs occur only
 after the global code-complete gate described in the
-[phase boundary](../prds/aura3d-native-code-complete.md).
+[phase boundary](../archive/prds/aura3d-native-code-complete.md).
 The [format conformance inventory](../assets/native-format-conformance.md)
 records fixture-specific coverage and limitations separately from this page.

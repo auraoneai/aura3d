@@ -1,4 +1,4 @@
-// Shared stale-content rules for the marketing site (docs/design/marketing-site-update.md section 11.4).
+// Shared stale-content rules for the marketing site (docs/archive/design/marketing-site-update.md section 11.4).
 // Used by marketing/scripts/check-site.mjs (static files, fails the build) and tools/site/scan-live-site.mjs (live pages).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

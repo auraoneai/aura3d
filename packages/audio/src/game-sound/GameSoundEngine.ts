@@ -18,7 +18,7 @@ import { createSpatialNode, type SpatialNode } from "./SpatialVoice";
 import { LoopHandleImpl } from "./LoopHandle";
 import { createEngineLoop, type EngineLoopHandleImpl, type EngineLayerSpec } from "./EngineLoop";
 import { MusicControllerImpl, type MusicTrackSpec } from "./MusicController";
-import { createReverbSend, type QualityTier, type ReverbPreset } from "./ReverbSend";
+import { createReverbSend, presetIrUrl, type QualityTier, type ReverbPreset } from "./ReverbSend";
 import { formatExtension, probeFormat, type EncodedFormat } from "./formatProbe";
 import { syncListener, type ListenerLike } from "./listenerSync";
 import { clamp, dbToGain } from "./types";
@@ -78,6 +78,12 @@ export interface GameSoundOptions<TCue extends string> {
   readonly request?: GameSoundRequest;
   /** Base URL of the 20 ms format probes; default "assets/probes/". */
   readonly probeBase?: string;
+  /**
+   * Base URL of the reverb impulse responses (`<base><preset>.<ext>`); default
+   * "assets/ir/", resolved against the page. Set a root-absolute or absolute
+   * base when the route is served from a subpath.
+   */
+  readonly irBase?: string;
   /** Override fetch for probes (testing). */
   readonly fetchProbe?: (url: string) => Promise<ArrayBuffer>;
 }
@@ -468,7 +474,7 @@ export function createGameSoundEngine<TCue extends string>(options: GameSoundOpt
     }
     reverb.sendTail.connect(chain.input as unknown as SoundNodeLike);
     const ext = (options as { irExtension?: string }).irExtension ?? "opus.webm";
-    const url = `assets/ir/${options.reverb}.${ext}`;
+    const url = presetIrUrl(options.reverb ?? "none", ext, options.irBase)!;
     // Built-in impulse responses do not inherit caller-supplied asset headers.
     if (fileManager) void fileManager.load(url, { credentials: "omit", signal: lifetime.signal }).then((clip) => {
       if (!disposed) reverb.setIrBuffer?.(clip.buffer);

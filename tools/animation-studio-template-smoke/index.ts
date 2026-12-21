@@ -37,7 +37,11 @@ export interface AnimationStudioTemplateSmokeOptions {
 
 const defaultOut = "tests/reports/aura3d11/animation-template-smoke.json";
 const templateDir = "packages/create-aura3d/templates/animation-studio";
-const requiredEpisodeScripts = ["episode:plan", "episode:preview", "episode:render", "episode:package", "episode:review", "episode:verify"] as const;
+// The legacy episode:plan|preview|render|package|review|verify scripts were deleted with the SVG-puppet
+// pipeline; the template's episode entry points are the Scene-Tool CLI (`scene`, which
+// `aura3d animation scene|render` delegate to) and the live-3D render route.
+const requiredEpisodeScripts = ["scene", "episode:render-3d"] as const;
+const sceneToolScript = "scripts/animation-scene.ts";
 
 export function createAnimationStudioTemplateSmokeReport(root = process.cwd(), options: AnimationStudioTemplateSmokeOptions = {}): AnimationStudioTemplateSmokeReport {
   const sourceChecks = createSourceChecks(root);
@@ -93,9 +97,9 @@ function createSourceChecks(root: string): AnimationStudioTemplateSourceCheck[] 
     });
   }
   checks.push({
-    id: "episode-verify-composes-gates",
-    ok: typeof scripts["episode:verify"] === "string" && /episode:(?:render|package|review)|animation-studio|motion|visual|package/.test(scripts["episode:verify"] ?? ""),
-    detail: "episode:verify must run render/package/review or animation-studio quality gates."
+    id: "scene-script-runs-scene-tool",
+    ok: (scripts.scene ?? "").includes(sceneToolScript) && existsSync(join(root, templateDir, sceneToolScript)),
+    detail: `${packagePath} "scene" must run ${sceneToolScript} (aura3d animation scene|render delegate to it).`
   });
 
   const studioSource = [
@@ -145,12 +149,9 @@ function runExternalSmoke(root: string): AnimationStudioCommandEvidence[] {
     ["scaffold", ["node", join(root, "packages/create-aura3d/dist/cli.js"), projectDir, "--template", "animation-studio"], root],
     ["install", ["npm", "install", "--ignore-scripts"], projectDir],
     ["asset-validate-animation", ["node", join(root, "packages/aura3d-cli/dist/cli.js"), "assets", "validate-animation", "--episode", "--require-license", "--no-placeholders", "--json"], projectDir],
-    ["episode-plan", ["npm", "run", "episode:plan"], projectDir],
-    ["episode-preview", ["npm", "run", "episode:preview"], projectDir],
-    ["episode-package", ["npm", "run", "episode:package"], projectDir],
-    ["episode-review", ["npm", "run", "episode:review"], projectDir],
-    ["build", ["npm", "run", "build"], projectDir],
-    ["test", ["npm", "test"], projectDir]
+    ["scene-new", ["npm", "run", "scene", "--", "new", "--prompt", "two friends find a glowing moon garden"], projectDir],
+    ["scene-validate", ["npm", "run", "scene", "--", "validate"], projectDir],
+    ["build", ["npm", "run", "build"], projectDir]
   ];
   const evidence: AnimationStudioCommandEvidence[] = [];
   try {

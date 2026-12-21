@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { createGameSoundEngine as stubEngine } from "@aura3d/audio/contracts";
 import { createGameSoundEngine as realEngine } from "@aura3d/audio";
+import type { AudioAssetRef as StubAssetRef, SoundCueSpec as StubCueSpec } from "@aura3d/audio/contracts";
+import type { AudioAssetRef, SoundCueSpec } from "@aura3d/audio";
 
 /**
  * C-25 game-sound contract (16.1-1): stub and real behaviour suites. No slot is
@@ -76,5 +78,14 @@ describe("real", () => {
     expect(e.play("blip")).toBeNull();
     expect(e.proof().voicesPlayed).toBe(0);
     e.dispose();
+  });
+});
+
+describe("shared cue types", () => {
+  it("the contract re-exports the engine's AudioAssetRef / SoundCueSpec (one definition)", () => {
+    expectTypeOf<StubAssetRef>().toEqualTypeOf<AudioAssetRef>();
+    expectTypeOf<StubCueSpec>().toEqualTypeOf<SoundCueSpec>();
+    const cue: StubCueSpec = { bus: "sfx", asset: { url: "/clip.{format}" } };
+    expect(realEngine({ cues: { cue: { ...cue, play: () => undefined } } }).proof().assetCues).toBe(1);
   });
 });

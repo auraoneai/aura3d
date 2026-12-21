@@ -28,6 +28,7 @@ import {
 } from "./cli-options.js";
 import {
   ANIMATION_SCRIPT_BY_VERB,
+  retiredAnimationVerbMessage,
   cliCatalog,
   cliCatalogCommands,
   formatCommandHelp,
@@ -64,6 +65,7 @@ const {
   readOption,
   readOrientation,
   readParts,
+  readPositiveNumberOption,
   readProvenanceEvidence,
   readRenderedProbe,
   readResolveConstraints,
@@ -287,8 +289,9 @@ async function main(): Promise<void> {
     } else if (action === "assemble-character") {
       const name = readOption("--name");
       const body = readOption("--body");
-      if (!name || !body) throw new Error("Usage: aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset]");
-      print(createCharacterAssemblyPlan({ name, body, parts: readParts("--part"), output: readOption("--output") }));
+      if (!name || !body) throw new Error("Usage: aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset] [--scale n] [--output plan.json]");
+      const scale = readPositiveNumberOption("--scale");
+      print(createCharacterAssemblyPlan({ name, body, parts: readParts("--part"), output: readOption("--output"), ...(scale !== undefined ? { scale } : {}) }));
     } else if (action === "list") {
       console.log(JSON.stringify(listAssets(), null, 2));
     } else if (action === "typegen") {
@@ -506,16 +509,23 @@ async function runAnimationCommand(action: string | undefined): Promise<void> {
     process.exitCode = printHelp(["animation"]);
     return;
   }
-  const script = ANIMATION_SCRIPT_BY_VERB[action];
-  if (!script) {
+  const retired = retiredAnimationVerbMessage(action);
+  if (retired) {
+    console.error(retired);
+    process.exitCode = 2;
+    return;
+  }
+  const target = ANIMATION_SCRIPT_BY_VERB[action];
+  if (!target) {
     unknownCommand(args);
     return;
   }
+  const { script } = target;
   const cwd = process.cwd();
   const { manager, reason } = detectPackageManager(cwd);
-  // Forward everything AFTER the action to the delegated script (so `aura3d animation scene
-  // cast add --query robot` reaches animation-scene.ts intact).
-  const forwarded = args.slice(2).filter((a) => a !== "--dry-run");
+  // Forward the verb's own script arguments, then everything AFTER the action (so `aura3d animation
+  // scene cast add --query robot` reaches animation-scene.ts intact and `render` becomes `scene render`).
+  const forwarded = [...target.scriptArgs, ...args.slice(2).filter((a) => a !== "--dry-run")];
   const run = runScriptCommand(manager, script, forwarded);
   const scripts = readPackageScripts(cwd);
   const scriptFound = scripts !== undefined && typeof scripts[script] === "string";

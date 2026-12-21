@@ -1,15 +1,15 @@
 # New game checklist (pre-flight and acceptance)
 
-One page, current for 6.0.0. Entry ids (R1, M2, ...) point into [`lessons-learned.md`](lessons-learned.md). A game is accepted on a real GPU with a full `?autoplay=1` run; software-GL evidence is not real-GPU evidence: say which one you have in every report.
+One page. Entry ids (R1, M2, ...) point into [`lessons-learned.md`](lessons-learned.md). A game is accepted on a real GPU with a full `?autoplay=1` run; software-GL evidence is not real-GPU evidence: say which one you have in every report.
 
 ## 1. Before coding
 
 - [ ] Idea is your own: mechanics may follow a genre, but name, hero, enemies, pickups, level layout, text and lore are original (G2, A4). No brand, product, character or place names from other games, in code, text, prompts or asset keys.
 - [ ] Pick a unique public name; add it to `docs/workflows/game-names.md` (N1). The game goes into `tools/site/games.catalog.json`; the site count is generated (`node tools/site/gen-game-inventory.mjs`), never typed (N3).
 - [ ] State the objective, the score and the end screen in one paragraph (G1). Player must see the objective from second one.
-- [ ] Start from the kits, not from scratch (P8): `installQaHooks`, `createFixedStepLoop` + `createFixedStepPresenter`, `installGameBeacon`, `installSafetyNet`, `createCueBank`, the impact kit, `attachToBone`, `createLocomotion`, the shared quick bar `apps/showcase-port-shared/quickbar.css`. See `docs/agents/build-a-game.md`.
-- [ ] 5.8.0: the unit cone is half as wide as before; a cone that must keep the old width passes `params: { radius: 1 }` (B14).
-- [ ] 5.7.0 kits replace code every game used to hand-roll; use them, do not write your own (P8):
+- [ ] Start from the kits, not from scratch (P8): `installQaHooks`, `createFixedStepLoop` + `createFixedStepPresenter`, `installGameBeacon`, `installSafetyNet`, `createCueBank`, the impact kit, `attachToBone`, `createLocomotion`, the shared quick bar `apps/showcase-port-shared/quickbar.css`. See `docs/agents/build-a-game.md` and the entry guide [build-a-browser-game.md](../guides/build-a-browser-game.md).
+- [ ] The unit cone's base radius is 0.5; a cone that must be wider passes `params: { radius: 1 }` (B14).
+- [ ] These kits replace code every game used to hand-roll; use them, do not write your own (P8):
 
   | Need | Use (import) | Doc |
   | --- | --- | --- |
@@ -31,7 +31,7 @@ One page, current for 6.0.0. Entry ids (R1, M2, ...) point into [`lessons-learne
 
 - [ ] Sim is pure and deterministic (seeded RNG, fixed step: `GameRng`); render draws between the last two steps with `createSnapshotInterpolator` or `createFixedStepPresenter` (M1).
 - [ ] Timers that must run while the game is frozen (hit-stop, countdowns) use real frame time (`createImpactRig` or `createHitStop`) (M2).
-- [ ] Pose bones are `{x,y,z,w}` objects; props use `attachToBone`; verify the pose applied from a frame (M3, M4). Handles of models nested in a moving group are parent-local since 5.7.0; before 5.7.0 they took world coordinates (M18), so convert any 5.6 code that fed them world values or make the node top-level (M22); humanoid clips play through `createHumanoidAnimator`; pick clips by their pose, not their name, and never ship a T-posed or frozen character (M19).
+- [ ] Pose bones are `{x,y,z,w}` objects; props use `attachToBone`; verify the pose applied from a frame (M3, M4). Handles of models nested in a moving group are parent-local (M18): feed them offsets in the parent's space, or make the node top-level (M22); humanoid clips play through `createHumanoidAnimator`; pick clips by their pose, not their name, and never ship a T-posed or frozen character (M19).
 - [ ] Wheels, rotors and sails are separate nodes that spin about their measured hub (M20); keep drawn road ripple, rider sway and camera trauma small enough that a flat sim never reads as a bounce (M21). Generated models get the right scale against the players (`model()` normalises to 1 m unless you pass `targetHeight`/`targetMaxDimension` or `scaleMode: "world"`).
 - [ ] Walkers use `createLocomotion`; keep `createFootSlideMeter` under the threshold (M5). No double skeletons: `checkDoubleFrame` clean (M7).
 - [ ] Every solid obstacle has a collider and a consequence (impact kit: stop or bounce, hit-stop, shake, sound, penalty) (M6). Decor that reads solid inside the play path blocks or is moved out (V12).

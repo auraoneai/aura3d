@@ -79,6 +79,12 @@ export interface AtmosphereFogSky {
   readonly exponent?: number;
   readonly horizonGlow?: number;
   readonly intensity?: number;
+  /** `sky.hillaire` inputs (the atmosphere profile; sun, exposure, turbidity and stars use the shared fields). */
+  readonly planet?: string;
+  readonly preset?: string;
+  readonly ozone?: number;
+  readonly cameraAltitudeKm?: number;
+  readonly groundAlbedo?: string | readonly [number, number, number];
   readonly stars?: Readonly<{ count?: number; brightness?: number; density?: number; intensity?: number; enabled?: boolean; auroraBand?: boolean }>;
   readonly clouds?: Readonly<{
     scale?: number; speed?: number; coverage?: number; density?: number; elevation?: number;
@@ -194,14 +200,22 @@ function copySkyForFog(spec: AuraSkySpec | null): AtmosphereFogSky | null {
   if (!spec) return null;
   const input = spec as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = copyScalarFields(input, [
-    "turbidity", "rayleigh", "mieCoefficient", "mieDirectionalG", "exposure", "exponent", "horizonGlow", "intensity"
+    "turbidity", "rayleigh", "mieCoefficient", "mieDirectionalG", "exposure", "exponent", "horizonGlow", "intensity",
+    // sky.hillaire: ozone weight and observer altitude (planet/preset are copied below).
+    "ozone", "cameraAltitudeKm"
   ]);
+  for (const key of ["planet", "preset"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") throw new Error("PRD07_ATMOSPHERE_SKY_MODEL_INVALID");
+    out[key] = value;
+  }
   const model = input.model;
   if (model !== undefined) {
     if (typeof model !== "string") throw new Error("PRD07_ATMOSPHERE_SKY_MODEL_INVALID");
     out.model = model;
   }
-  for (const key of ["zenith", "horizon", "ground", "groundColor", "color", "value"] as const) {
+  for (const key of ["zenith", "horizon", "ground", "groundColor", "groundAlbedo", "color", "value"] as const) {
     const value = input[key];
     if (value !== undefined && value !== null) out[key] = copySkyColor(value);
   }
@@ -774,7 +788,7 @@ export class LiveAtmosphere {
 
   /** Atmosphere diagnostics section (C-31). */
   report(): {
-    background: "sky-preetham" | "sky-gradient" | "environment" | "color" | "none";
+    background: "sky-preetham" | "sky-gradient" | "sky-hillaire" | "environment" | "color" | "none";
     fog: { mode: string; path: "legacy-uniforms" | "generator" | "legacy-approximation"; activeNodeId: string | null; maxOpacity: number | null };
     volumetric: {
       mode: "analytic" | "froxel";
@@ -785,13 +799,15 @@ export class LiveAtmosphere {
       notes?: readonly string[];
     };
   } {
-    const model = this.sky?.model;
+    // Widened: `sky.hillaire` specs carry model "hillaire", which the AuraSkySpec contract union does not list.
+    const model: string | undefined = this.sky?.model;
     const active = this.activeFogNode();
     const spec = this.fogTarget();
     return {
       background:
         model === "preetham" ? "sky-preetham" :
         model === "gradient" ? "sky-gradient" :
+        model === "hillaire" ? "sky-hillaire" :
         model === "hdri" || model === "cubemap" ? "environment" :
         model ? "color" : "none",
       fog: {

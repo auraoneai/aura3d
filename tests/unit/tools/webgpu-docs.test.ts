@@ -2,20 +2,28 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * QR-11 Phase 1 (`d7de114d3`, PRD-11 §6.2 freeze) rewrote both pages to the freeze status line: the
- * fallback-code walkthrough and the real-device matrix write-up were removed with the WebGPU CPU
- * rasterizer and facades. The claim boundary those pages carried is what stays checked here:
- * WebGPU is an experimental probe, WebGL2 is the only shipping backend, and nothing claims full or
- * visual-parity WebGPU support. (docs/project/status/retired-tests.md, "ACR unit shard 5" section.)
+ * Both pages state the backend truth at HEAD (`resolveBackendOptions` and `selectProductionRenderer`):
+ * WebGL2 is the default, `renderer.backend: "auto"` tries WebGPU and falls back to WebGL2, `"webgpu"` is strict
+ * unless `allowFallback` is set, and nothing claims full or general visual-parity WebGPU support.
  */
 describe("WebGPU public fallback docs", () => {
   for (const page of ["docs/rendering/webgpu-fallback.md", "docs/rendering/webgpu-hardware-matrix.md"]) {
-    it(`${page} states the experimental freeze and makes no full-support claim`, () => {
+    it(`${page} states the shipping backends and makes no full-support claim`, () => {
       const docs = readFileSync(page, "utf8");
-      expect(docs).toContain("WebGPU is a frozen experimental probe device");
-      expect(docs).toContain("WebGL2 is the only shipping backend");
-      expect(docs).toContain("carries no visual-parity claim");
+      expect(docs).toContain("WebGL2 and WebGPU both ship");
+      expect(docs).toContain("WebGL2 is the default backend");
+      expect(docs).toContain("carries no general visual-parity claim");
+      expect(docs).not.toContain("WebGL2 is the only shipping backend");
       expect(docs).not.toMatch(/full (real-hardware )?WebGPU support(?! is not)/i);
     });
   }
+
+  it("webgpu-fallback.md documents the auto/webgpu selection and fallback rules", () => {
+    const docs = readFileSync("docs/rendering/webgpu-fallback.md", "utf8");
+    expect(docs).toMatch(/\| `"auto"` \| WebGPU first, WebGL2 on the same canvas[^|]*\| `true` \|/);
+    expect(docs).toMatch(/\| `"webgpu"` \| WebGPU only[^|]*\| `false` \|/);
+    for (const code of ["BACKEND_FALLBACK", "WEBGPU_RENDERING_UNAVAILABLE", "WEBGPU_FALLBACK_UNAVAILABLE", "WEBGPU_CANVAS_IN_USE", "backendSelection"]) {
+      expect(docs).toContain(code);
+    }
+  });
 });

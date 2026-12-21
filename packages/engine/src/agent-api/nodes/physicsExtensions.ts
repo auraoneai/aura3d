@@ -6,16 +6,16 @@ import { physicsRope, physicsShatter } from "../world/destructionAndSdf.js";
 import { physicsVehicle } from "./frontierSystems.js";
 
 export const physicsV64Extensions = {
-  /** Aura3D 6.4.2 — WebGPU 3-level multigrid deformable mesh (`softbody | hairRods | tearingCloth`). */
+  /** WebGPU 3-level multigrid deformable mesh (`softbody | hairRods | tearingCloth`). */
   deformable: physicsDeformable,
-  /** Aura3D 6.4.2 — 100k-particle WebGPU MLS-MPM continuum solver (`snow | sand | jelly | ink | mud`). */
+  /** 100k-particle WebGPU MLS-MPM continuum solver (`snow | sand | jelly | ink | mud`). */
   mpm: physicsMpm,
-  /** Aura3D 6.4.2 — Graph-colored parallel GPU AVBD structural destruction solver. */
+  /** Graph-colored parallel GPU AVBD structural destruction solver. */
   gpuAvbd: physicsGpuAvbd,
-  /** Aura3D 6.4.2 — 3D/2.5D Voronoi mesh fracturing & rigid debris shatter solver. */
+  /** 3D/2.5D Voronoi mesh fracturing & rigid debris shatter solver. */
   shatter: physicsShatter,
-  /** Aura3D 6.4.2 — XPBD rope/cable/chain/hose/vine solver with Bishop-frame skinning. */
+  /** XPBD rope/cable/chain/hose/vine solver with Bishop-frame skinning. */
   rope: physicsRope,
-  /** Aura3D 6.4.2 — Pacejka Magic Formula tire & suspension vehicle dynamics kit. */
+  /** Pacejka Magic Formula tire & suspension vehicle dynamics kit. */
   vehicle: physicsVehicle
 } as const;

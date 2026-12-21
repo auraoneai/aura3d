@@ -73,7 +73,7 @@ Commands:
   aura3d assets validate --skin [file.glb] [--asset id] [--clips Walk,Run] [--strict] [--json]   (skinned-mesh stretch, flaps, weights, bind-pose mismatch; known defects in aura.skin-allow.json)
   aura3d assets repair-skin <file.glb|assetId> [--out file.glb] [--normalize] [--prune-distant] [--smooth-bridges] [--cut-stretch 2] [--rebuild-limbs] [--refit-skeleton] [--keep-clips Idle_Loop,Walk_Loop]
   aura3d assets validate-animation --clips Idle_Loop,Walk_Loop,Sprint_Loop --map idle=Idle_Loop,walk=Walk_Loop,run=Sprint_Loop [--require idle,walk,run] [--require-rig]
-  aura3d assets assemble-character --name hero --body bodyAsset --part hair=hairAsset
+  aura3d assets assemble-character --name hero --body bodyAsset --part hair=hairAsset [--scale n]
   aura3d assets list
   aura3d assets typegen
   aura3d assets bind-game-route-evidence --route <id> --category racing|platformer --assets <id,id,...> --screenshot <png> --geometry-report <json> --composition-report <json> --visual-review <json>
@@ -82,8 +82,8 @@ Commands:
   aura3d assets thumbnail
   aura3d assets search <query> [--profile ${profileUsage}] [--license cc0|cc-by] [--max-tris N] [--animated] [--json]
   aura3d assets resolve <query> --name <name> [--profile ${profileUsage}] [--license cc0|cc-by] [--max-tris N] [--animated] [--index N] [--candidate-id ID]
-  aura3d animation plan|preview|render|package|review|verify [--dry-run]
-  aura3d animation scene <verb> [args] [--dry-run]   (unified 6.4.1 Animation & YouTube Broadcast Factory Scene-Tool CLI)
+  aura3d animation scene <verb> [args] [--dry-run]   (animation-studio Scene-Tool CLI: authoring, look, audio, editorial and broadcast verbs)
+  aura3d animation render [scene render flags] [--dry-run]   (same as aura3d animation scene render)
       Authoring: new, show, cast add, prop add, set, block, camera, gesture, dress, clear-props, shot, dialogue, retime, scale, undo, validate.
       Look & audio: set-look (--style, --post, --cosmic, --diorama, --vsm, --foliage, --water, --aurora), audio-sync (--provider elevenlabs|cartesia, --voice, --music-stem, --music-prompt, --repace, --dry-run), repace (--format short|long-form, --min-shot, --max-shot).
       Editorial & broadcast: editorial set|overlay|cutaway|fetch-cutaway, render (--aspect 16:9|9:16|both, --fps, --export-plates, --alpha, --parallel, --require-real-gpu), compose (--composition, --ratio 16:9|9:16|both, --render-plates), mix, qc, thumbnail, publish (--privacy unlisted, --dry-run, --unpublish).
@@ -128,21 +128,38 @@ const skinValidateHelp = SKIN_HELP.slice(0, SKIN_HELP.indexOf("aura3d assets rep
 const assetValidationFlags = "[--asset assetId|--no-assets] [--source [src]] [--release] [--no-placeholders] [--require-license] [--provenance evidence.json]";
 const resolveConstraintFlags = "[--license cc0|cc-by] [--max-tris N] [--animated]";
 
-const animationScriptVerbs: readonly (readonly [string, string])[] = [
-  ["plan", "episode:plan"],
-  ["preview", "episode:preview"],
-  ["render", "episode:render"],
-  ["package", "episode:package"],
-  ["review", "episode:review"],
-  ["verify", "episode:verify"],
-  ["scene", "scene"]
-];
+/**
+ * `aura3d animation <verb>` → the project npm script it runs plus the leading script arguments
+ * (cli.ts dispatch reads this too). The animation-studio template's only episode entry point is
+ * its `scene` script (scripts/animation-scene.ts), so `render` is `scene render`.
+ */
+export const ANIMATION_SCRIPT_BY_VERB: Readonly<Record<string, { readonly script: string; readonly scriptArgs: readonly string[] }>> = {
+  render: { script: "scene", scriptArgs: ["render"] },
+  scene: { script: "scene", scriptArgs: [] }
+};
 
-/** `aura3d animation <verb>` → the project npm script it runs (cli.ts dispatch reads this too). */
-export const ANIMATION_SCRIPT_BY_VERB: Readonly<Record<string, string>> = Object.fromEntries(animationScriptVerbs);
+/**
+ * Verbs whose `episode:*` scripts were deleted with the SVG-puppet episode pipeline (1.3.0) and that
+ * have no one-to-one `scene` verb: `aura3d animation <verb>` stops at once and names the replacement.
+ */
+export const RETIRED_ANIMATION_VERBS: Readonly<Record<string, string>> = {
+  plan: 'aura3d animation scene new --prompt "<scene>"',
+  preview: "aura3d animation scene render --range 0-6",
+  package: "aura3d animation scene compose, then aura3d animation scene mix",
+  review: "aura3d animation scene qc",
+  verify: "aura3d animation scene validate, then aura3d animation scene qc"
+};
+
+/** The error `aura3d animation <verb>` prints for a retired verb. */
+export function retiredAnimationVerbMessage(verb: string): string | undefined {
+  const replacement = RETIRED_ANIMATION_VERBS[verb];
+  return replacement === undefined
+    ? undefined
+    : `aura3d animation ${verb} was removed with the legacy episode:* scripts (no create-aura3d template ships them). Use: ${replacement}.`;
+}
 
 const animationSceneUsage = `aura3d animation scene <new|show|cast add|prop add|set|block|camera|gesture|dress|clear-props|shot|dialogue|retime|scale|undo|validate|set-look|audio-sync|repace|editorial|render|compose|mix|qc|thumbnail|publish> [args] [--dry-run]
-  Unified 6.4.1 Animation & YouTube Broadcast Factory verbs:
+  Look, audio, editorial and broadcast verbs:
     set-look [--style toon|pbr] [--post <id>] [--cosmic <preset>] [--diorama <archetype>] [--vsm on|off] [--foliage on|off] [--water on|off] [--aurora on|off]
     audio-sync [--provider elevenlabs|cartesia] [--voice <id>] [--music-stem <id>] [--music-prompt "..."] [--repace] [--dry-run]
     repace [--format short|long-form] [--min-shot <s>] [--max-shot <s>]
@@ -171,20 +188,18 @@ export function builtinCommands(profileUsage: string): readonly BuiltinCommandHe
     { name: "assets validate-game", summary: "Validate game assets (optionally the fighting-character profile) and write evidence.", usage: `aura3d assets validate-game [--profile fighting-character] [--output artifacts/aura3d/game-assets.json] ${assetValidationFlags}` },
     { name: "assets validate-animation-studio", summary: "Validate animation-studio cast and set assets and write evidence.", usage: `aura3d assets validate-animation-studio [--episode] [--output artifacts/aura3d/animation-studio-assets.json] ${assetValidationFlags}` },
     { name: "assets validate-animation", summary: "Check that clip names cover the required actions; with --file/--asset also runs the skin check on the rig.", usage: "aura3d assets validate-animation --clips Idle_Loop,Walk_Loop,Sprint_Loop --map idle=Idle_Loop,walk=Walk_Loop,run=Sprint_Loop [--require idle,walk,run] [--require-rig] [--file rig.glb|--asset id]" },
-    { name: "assets assemble-character", summary: "Plan a character assembled from a body asset and attached part assets.", usage: "aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset] [--output plan.json]" },
+    { name: "assets assemble-character", summary: "Plan a character assembled from a body asset and attached part assets.", usage: "aura3d assets assemble-character --name hero --body bodyAsset [--part hair=hairAsset] [--part weapon=weaponAsset] [--scale n] [--output plan.json]\n  --scale: uniform scale written to the plan (positive number, default 1)." },
     { name: "assets list", summary: "Print the manifest's assets as JSON (read-only).", usage: "aura3d assets list" },
     { name: "assets typegen", summary: "Regenerate src/aura-assets.ts (or a route's typed asset module with --route) from aura.assets.json.", usage: "aura3d assets typegen [--route apps/<app>] [--variant optimized|source|mobile]" },
     { name: "assets serve", summary: "Print where the manifest's output directory is served from (read-only).", usage: "aura3d assets serve" },
     { name: "assets search", summary: "Search open-source asset catalogs for a model (read-only).", usage: `aura3d assets search <query> [--profile ${profileUsage}] ${resolveConstraintFlags} [--json]` },
     { name: "assets resolve", summary: "Resolve a need through the ladder (project asset, open source, procedural recipe) or pull a known candidate.", usage: `aura3d assets resolve "<need>" [--name <id>] [--role hero|prop|background|character|texture|hdri] [--dry-run] [--json]\naura3d assets resolve <query> --name <name> [--profile ${profileUsage}] ${resolveConstraintFlags} [--index N] [--candidate-id ID] [--json]` },
-    ...animationScriptVerbs.map(([verb, script]): BuiltinCommandHelp => ({
+    { name: "animation scene", summary: "Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `scene` npm script).", usage: animationSceneUsage },
+    { name: "animation render", summary: "Render the working scene of an animation-studio project (same as aura3d animation scene render).", usage: "aura3d animation render [--range a-b] [--aspect 16:9|9:16|both] [--fps 24|30|60] [--export-plates] [--alpha] [--parallel <N>] [--require-real-gpu] [--allow-swiftshader] [--dry-run]" },
+    ...Object.entries(RETIRED_ANIMATION_VERBS).map(([verb, replacement]): BuiltinCommandHelp => ({
       name: `animation ${verb}`,
-      summary: verb === "scene"
-        ? "Agent-native Scene-Tool CLI of animation-studio projects (runs the project's `scene` npm script)."
-        : `Run the project's \`${script}\` npm script (animation episode projects).`,
-      usage: verb === "scene"
-        ? animationSceneUsage
-        : `aura3d animation ${verb} [args] [--dry-run]`
+      summary: `Removed with the legacy episode:${verb} script; exits 2 and names the replacement (${replacement}).`,
+      usage: `aura3d animation ${verb}`
     })),
     { name: "doctor", summary: "Check the project's Aura3D setup and asset manifest; --look runs the look lint (aura3d look lint).", usage: "aura3d doctor [--look [look lint flags]]" },
     { name: "check-deploy", summary: "Check the build output against aura.assets.json; --browser also loads routes in headless Chromium.", usage: `aura3d check-deploy --dist dist ${assetValidationFlags}\naura3d check-deploy --dist dist --browser [--route /path ...] [--browser-timeout ms] [--browser-settle ms]` },

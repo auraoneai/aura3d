@@ -549,8 +549,15 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
     const nums = extractNumbers(text);
     const keyNumber = nums.find((n) => !n.isYear) ?? nums[0];
     const isNumberKind = overlayKind === "counter" || overlayKind === "metric";
+    // A counter animates to `data.to`; its headline/metricValue must show the same figure
+    // (a dated series counts up to the LATEST value, not the first one in the sentence).
+    const counterLabel =
+      overlayKind === "counter" && data?.type === "counter"
+        ? `${data.prefix ?? ""}${data.to.toLocaleString("en-US", { maximumFractionDigits: data.decimals ?? 0 })}${data.suffix ?? ""}`
+        : undefined;
+    const keyLabel = counterLabel ?? (keyNumber ? formatNumber(keyNumber) : undefined);
     const headline =
-      overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyNumber ? formatNumber(keyNumber) : headlineFor(text, 5);
+      overlayKind === "end-card" ? endTitle : hook ? hook.headline(text) : isNumberKind && keyLabel ? keyLabel : headlineFor(text, 5);
     const ovStart = Math.round((start + (i === 0 ? 0.2 : 0.3)) * 100) / 100;
     const ovEnd = Math.round(Math.max(ovStart + 0.8, end - 0.1) * 100) / 100;
     const card: EditorialOverlayCard = {
@@ -560,7 +567,7 @@ export function buildStoryboard(doc: EpisodeDocument, script: string, opts: Buil
       kind: overlayKind,
       headline,
       ...(overlayKind === "end-card" ? { subtext: "Watch next" } : isNumberKind || hook ? { subtext: headlineFor(text, 6) } : {}),
-      ...(isNumberKind && keyNumber ? { metricValue: formatNumber(keyNumber) } : {}),
+      ...(isNumberKind && keyLabel ? { metricValue: keyLabel } : {}),
       ...(data ? { data } : {})
     };
     overlays.push(card);

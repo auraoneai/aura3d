@@ -1,8 +1,6 @@
 # Genre kits: what is a building block and what is per game
 
-Version: 5.7.0
-
-The root `game.*` genre kits are tested simulation building blocks. They give you motion, scoring, lap and ball rules as pure, deterministic code you step with `dt`. They are not finished games. This page states the boundary for each kit and gives one example per kit that compiles against the public API (`tools/docs-codeblocks` typechecks every `ts` block here) and runs headless (`tests/unit/docs/genre-kit-examples.test.ts`).
+The root `game.*` genre kits are tested simulation building blocks. They give you motion, scoring, lap and ball rules as pure, deterministic code you step with `dt`. They are not finished games. This page states the boundary for each kit. The five examples below compile against the public API (`tools/docs-codeblocks` typechecks every `ts` block here) and run headless (`tests/unit/docs/genre-kit-examples.test.ts`); the racing, falling-block and mini-golf examples live in the entry guide, [build-a-browser-game.md](../guides/build-a-browser-game.md#genre-kits), together with the game shell and every other game subsystem.
 
 Rule of thumb: the kit owns the physics and rules; you own the art, the level, the opponent behavior, the camera and HUD, and the proof that the game is fun and works. Say "built on the Aura3D platformer kit", never "a complete platformer". Claim labels are in [claims-and-boundaries.md](claims-and-boundaries.md).
 
@@ -12,9 +10,12 @@ Rule of thumb: the kit owns the physics and rules; you own the art, the level, t
 | `game.arcadeKart({ route })` | Route-following kart physics (steer, drift charge, mini-turbo, boost), checkpoints and laps, rival stepping, bump and spin hazards, roadway nodes | Track art, rival AI beyond the cruise/weave helper, items, race flow, camera, HUD |
 | `game.carSoccer(options)` | Car and ball physics, boost, hop, kickoff reset, car-to-car bumps, simple teammate, striker and keeper AI, pitch and goal nodes | Match rules (score, timer, overtime), car and arena art, real opponent AI, camera, HUD |
 | `game.fighting(options)` (also `games.createFightingGameKit`) | Input mapping, moves with frame data, hit and hurt boxes, kinematic bodies, combat world, camera director, hit effects, a basic opponent AI | Roster, move sets beyond the defaults, characters and animation, stages, round and match flow, netcode |
+| `game.racing({ route })` | Route-following vehicle (unicycle or bicycle model), throttle, brake, steer, drift, boost, off-track drag, checkpoints, laps, `resolveContact` for solver-resolved positions, chase-camera snapshot, asset-bound route and geometry certification helpers | Track art, rivals, items, race flow, HUD; physical tyre and mass behaviour (use `physics.vehicle` or Rapier vehicles, [physics.md](../concepts/physics.md)) |
+| `game.fallingBlocks(options)` | Seeded seven-piece board (`game.fallingBlockPieces`), move, rotate, soft and hard drop, hold, lock delay, gravity, line clears, score, level, combo, back-to-back, checksum and action replay | Board art, piece colours, effects, music, menus, versus modes |
+| `games.createMiniGolfState()` | Physics-backed ball and hole: `shoot`, `step`, `reset`, metrics; `games.miniGolfPointerShot` turns a drag into a shot; `games.miniGolfScene`, `prefabs.miniGolfHole`, `prefabs.miniGolfCourse` | Course design beyond the built-in hole and course, scoring across holes, camera, HUD. Needs `await preloadPhysics()` first |
 | `game.racketSports()` | Scoring state machine (game, match, tiebreak), exact event-time ball flight, athlete rig solver, ball stepping | Court and character art, shot selection, opponent AI, line calls, serve flow, camera, HUD |
 
-What this does not prove: that a kit-based game is playable, balanced or good-looking. A game claim still needs input that changes state, an objective, reset and a pixel check ([claims-and-boundaries.md](claims-and-boundaries.md) section 6). The root `createGame` throws `AuraGameMigrationError` (`code: "CREATE_GAME_ROOT_UNAVAILABLE"`, `version: 1`, message prefix `CREATE_GAME_ROOT_UNAVAILABLE_V1`) before mounting anything; the lifecycle, HUD and touch kit is `@aura3d/engine/game`.
+What this does not prove: that a kit-based game is playable, balanced or good-looking. A game claim still needs input that changes state, an objective, reset and a pixel check ([claims-and-boundaries.md](claims-and-boundaries.md) section 6). The kits are the gameplay layer only. The game shell (session, HUD, touch, menus, sound, juice, replay, autoplay) is `createGame` from `@aura3d/engine/game`; the root `createGame` is a stub that throws an `AuraGameMigrationError` (`code: "CREATE_GAME_ROOT_UNAVAILABLE"`) before mounting anything.
 
 ## Platformer
 

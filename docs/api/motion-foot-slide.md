@@ -3,10 +3,14 @@
 `import { createFootSlideMeter } from "@aura3d/engine/game"`
 
 ```ts
+import { createFootSlideMeter } from "@aura3d/engine/game";
+
 const meter = createFootSlideMeter({ threshold: 0.15 });
-// each fixed step, for each foot you care about:
-meter.feed(timeSeconds, footWorldPosition, { groundHeight: 0, bodySpeed });
-const r = meter.report(); // { p95PlantedSpeed, maxPlantedSpeed, liftRange, notStepping, passed, ... }
+// each fixed step, for each foot you care about: time in seconds and the foot bone's world position
+meter.feed(0, [0, 0.02, 0], { groundHeight: 0, bodySpeed: 2 });
+meter.feed(1 / 60, [0.001, 0.02, 0], { groundHeight: 0, bodySpeed: 2 });
+const report = meter.report(); // { p95PlantedSpeed, maxPlantedSpeed, liftRange, notStepping, passed, ... }
+if (!report.passed) console.warn(`foot slides at ${report.p95PlantedSpeed.toFixed(2)} m/s`);
 ```
 
 - A foot counts as planted when within `plantedHeight` (0.06 m) of the ground; its horizontal world speed should then be near 0. `passed` needs p95 planted speed at or under `threshold` (default 0.15 m/s).

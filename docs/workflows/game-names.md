@@ -1,6 +1,6 @@
 # Game names
 
-Status: current for 6.0.0. The site shows exactly 36 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
+The site shows every game marked `live` in the catalog (36 today). The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
 
 No title, page title, meta description, Open Graph or Twitter tag, HUD text, loading screen or index card uses "Aura3D port", "port", "reconstruction" or another game's name. The renamed ports are mapped in `tools/showcase-port-pages/names.json`; `node tools/showcase-port-pages/rename.mjs` applies it (idempotent) and `node tools/showcase-port-pages/sync.mjs` recomposes the app pages. New games add a row to the catalog and to this table.
 
@@ -53,7 +53,7 @@ Folder names, package names, test ids and `window.__AURA_*__` hooks keep their o
 |---|---|---|---|
 | Dot Dash 3D | Glint Courier | `apps/showcase-dot-dash-3d` (slug unchanged) | Guide a courier drone across six circuit boards, collect data shards, trigger surge cells to overload four patrol sentries (hunter, ambusher, drifter, skittish) and cash in cache gems. |
 
-Identity changes (art and wording only; the buffered grid movement and patrol routines are generic mechanics): new hero, four sentries with distinct silhouettes, datachip pickups, surge cells, gem bonuses, new board layouts and new mode, score and HUD wording. 5.6.0 redesigned the look as a top-down arcade board (flat, saturated emissive characters on a dark board). Not trademark clearance.
+Identity changes (art and wording only; the buffered grid movement and patrol routines are generic mechanics): new hero, four sentries with distinct silhouettes, datachip pickups, surge cells, gem bonuses, new board layouts and new mode, score and HUD wording. The look is a top-down arcade board (flat, saturated emissive characters on a dark board). Not trademark clearance.
 
 ## Name check
 
@@ -67,14 +67,8 @@ Production is Cloudflare Pages. `marketing/public/_redirects` sends each old `/a
 
 Each game shows one neutral credit: "Built with Aura3D · independent game, not affiliated with any other game or studio", linking to the showcase index. The longer limits and replay-verification statements live on the index cards and in each app's `route-health.json`.
 
-## Retired-17 rebuild admitted (2026-11-26)
+## Retired-17 rebuild
 
-The 17 retired showcase routes rebuilt under `docs/prds/retired-17-games-rebuild-prompt.md` are back in the catalog. Two are renamed per PRD §6.2: Aura Clash Arena is now **Parapet Duel** ("Aura Clash" is a retired product name) and Courier Rush is now **Rain Relay Dispatch** (a third "Courier" title confused the catalog). Folders, hooks and evidence folders keep their old identifiers. Their real-GPU final screens are in `evidence/<evidenceFolder>/screens/final/`; the art-panel round and owner feel checks recorded in Appendix A.7 of that PRD are still open.
+The 17 retired showcase routes were rebuilt under [`retired-17-games-rebuild-prompt.md`](../archive/prds/retired-17-games-rebuild-prompt.md) and admitted to the catalog. Of those, Vault Breakers, Patrol Wing, Bank Shot and Blockfall Reactor remain live; folders, hooks and evidence folders keep their old identifiers.
 
-
-## Removed 2026-11-26
-
-Turbo Drift Circuit, Gravity Post, Skyline Runner and Mech Hangar were removed by owner decision: their full autoplay runs lasted 7.7 s, 7.1 s, 10.3 s and 18.2 s, too short to be worth keeping. Their folders were deleted; the source is recoverable from commit `8592c1148`.
-
-
-On 2026-11-27 the owner also removed Parapet Duel, Neon Corridor Strike, Blockfall Reactor, Neon Swarm, Aurora Lander, Rain Relay Dispatch, Pulse Tunnel, Gallery Shift, Deep Recovery and Rooftop Buckets. Of the retired-17 rebuild, Vault Breakers, Patrol Wing, Bank Shot and (restored the same day) Blockfall Reactor remain live. Source is recoverable from commit `8592c1148`.
+Removed by owner decision: Turbo Drift Circuit, Gravity Post, Skyline Runner and Mech Hangar (full autoplay runs too short to be worth keeping), and Parapet Duel, Neon Corridor Strike, Blockfall Reactor, Neon Swarm, Aurora Lander, Rain Relay Dispatch, Pulse Tunnel, Gallery Shift, Deep Recovery and Rooftop Buckets (Blockfall Reactor was restored the same day). Source is recoverable from commit `8592c1148`.

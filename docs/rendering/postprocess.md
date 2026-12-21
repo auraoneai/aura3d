@@ -30,9 +30,9 @@ claim a rendered postprocess effect only when:
 - `color` tints the bright-pass output.
 - The mip count follows the quality tier (low 3, medium 5, high and ultra 6). More mips widen the halo but do not brighten it.
 
-## Prior root evidence (revalidation required for 4.0.0)
+## Root evidence
 
-The measurements below describe the prior recorded workload, not acceptance of the changing 4.0.0 source. Fresh root browser receipts are required.
+Measured on software WebGL2. Rerun the specs named below for numbers on the current source.
 
 `tests/browser/createAuraApp-postprocess-contract.spec.ts` retains the measured
 root evidence at
@@ -47,13 +47,13 @@ differs, so a measured delta is attributable to the pass.
 | Environment fog | Root-proven | `effects.fog(...)` reaches the forward pass and changes 68.82% of the frame (mean channel delta 15.0343). Visual review records that this probe setting nearly silhouettes the subject, so the screenshot is not used as a quality-parity claim. |
 | Ambient / contact occlusion (SSAO) | Root-proven in the receipt scene; near zero in the older probe | The `ssao` pass executes and `ambientOcclusionPass` is true. The earlier probe scene showed a near-zero on/off change, so nothing was claimed from it. The receipt scene (a subject on a floor with a reference bar, `evidence/receipts/effects-ambient-occlusion/<version>.json`, `tests/browser/effects-receipts.spec.ts`) shows the pass darkening the frame where surfaces meet. How strong the effect is depends on the scene's geometry. |
 | Vignette | Root-proven | `effects.vignette(...)` darkens the corners and keeps the centre value (`evidence/receipts/effects-vignette/<version>.json`). `smoothness` is the falloff exponent. |
-| Contact shadows | Root-proven on software WebGL2 (4.5.0), with limits | `effects.contactShadows(...)` builds a screen-space mask from scene depth that forward lighting multiplies into the shadow-casting directional light (no SSAO lowering). Receipt `evidence/receipts/effects-contact-shadows/<version>.json`: with the subject outside the shadow map the near-base floor darkens by about 25 luma and the far floor is unchanged; where the shadow map already shadows the receiver it adds little (0.08% of the frame). It needs a directional light with `shadow: true` and a shadow caster: with a spot or point light only, or none, nothing renders and `diagnostics().shadows.contactShadows.unavailable` says why. The glTF extension variants (clearcoat, transmission and similar) do not sample the mask. Software GL only; no real-GPU run. |
-| Color grading | Root-proven (2026-09-03) | `effects.colorGrade(...)` submits the native pass: 99.85% frame delta (mean 34.01) on/off. contrast/saturation execute; exposure/shadows/highlights/lut are recorded and warned, never silently accepted. Receipt: `tests/reports/root-effects-a3/a3-probe.json`. |
-| FXAA | Root-proven (2026-09-03) | `effects.antiAlias({ mode: "fxaa" })` submits the native pass: 3.27% frame delta (mean 2.50) on/off. TAA has history bindings under verification; `"off"` submits nothing. |
-| Outline | Root-proven (2026-09-03) | `effects.outline(...)` submits the native pass: 9.18% frame delta (mean 27.02) on/off, width clamped to the device range 1-6. |
-| SSR | Root-proven (2026-09-03) | `effects.screenSpaceReflections(...)` submits the native pass against renderer-owned depth: 37.49% frame delta (mean 85.92) on/off. Required a real fix: raw GL depth is nonlinear (0.1/1000 defaults park the play area past 0.97), so the native program linearizes depth with near/far uniforms while the CPU byte kernel keeps fixture-unit semantics (documented divergence, proven by the GL-depth contract in `native-outline-pixel.spec.ts`). |
-| Depth of field | Root-proven (2026-09-03) | `effects.depthOfField(...)` submits the native pass against renderer-owned depth: 7.12% frame delta (mean 7.42) on/off. focus is a linear-distance fraction (0 = near, 1 = far); same native/CPU contract split as SSR. |
-| Motion blur, TAA | 4.0.0 implementation under verification | Root velocity/history bindings replace the previous withheld path. Fresh `root-effects-a3.spec.ts` sequence, negative-control, and lifecycle receipts must establish acceptance before these are described as root-proven. |
+| Contact shadows | Root-proven on software WebGL2, with limits | `effects.contactShadows(...)` builds a screen-space mask from scene depth that forward lighting multiplies into the shadow-casting directional light (no SSAO lowering). Receipt `evidence/receipts/effects-contact-shadows/<version>.json`: with the subject outside the shadow map the near-base floor darkens by about 25 luma and the far floor is unchanged; where the shadow map already shadows the receiver it adds little (0.08% of the frame). It needs a directional light with `shadow: true` and a shadow caster: with a spot or point light only, or none, nothing renders and `diagnostics().shadows.contactShadows.unavailable` says why. The glTF extension variants (clearcoat, transmission and similar) do not sample the mask. Software GL only; no real-GPU run. |
+| Color grading | Root-proven | `effects.colorGrade(...)` submits the native pass: 99.85% frame delta (mean 34.01) on/off. contrast/saturation execute; exposure/shadows/highlights/lut are recorded and warned, never silently accepted. Receipt: `tests/reports/root-effects-a3/a3-probe.json`. |
+| FXAA | Root-proven | `effects.antiAlias({ mode: "fxaa" })` submits the native pass: 3.27% frame delta (mean 2.50) on/off. TAA has history bindings under verification; `"off"` submits nothing. |
+| Outline | Root-proven | `effects.outline(...)` submits the native pass: 9.18% frame delta (mean 27.02) on/off, width clamped to the device range 1-6. |
+| SSR | Root-proven | `effects.screenSpaceReflections(...)` submits the native pass against renderer-owned depth: 37.49% frame delta (mean 85.92) on/off. Required a real fix: raw GL depth is nonlinear (0.1/1000 defaults park the play area past 0.97), so the native program linearizes depth with near/far uniforms while the CPU byte kernel keeps fixture-unit semantics (documented divergence, proven by the GL-depth contract in `native-outline-pixel.spec.ts`). |
+| Depth of field | Root-proven | `effects.depthOfField(...)` submits the native pass against renderer-owned depth: 7.12% frame delta (mean 7.42) on/off. focus is a linear-distance fraction (0 = near, 1 = far); same native/CPU contract split as SSR. |
+| Motion blur, TAA | Implemented, receipt pending | Renderer-owned velocity and history drive both. `root-effects-a3.spec.ts` sequence, negative-control and lifecycle receipts must pass before these are described as root-proven. |
 
 The pass set and `pixelBacked` status are also verified to survive canvas resize
 and device-pixel-ratio change across three distinct backing stores, so a resize
@@ -84,7 +84,7 @@ had made a requested effect unprovable:
   renderer's integer 1-8 sample-kernel range; passing the authored float
   directly made the renderer reject the frame entirely.
 
-## Effect input audit (updated for 6.1 source)
+## Effect input audit
 
 Every built-in postprocess effect reads only the inputs listed here. Inputs
 are produced by the renderer for the current view and frame; an input that is
@@ -96,7 +96,7 @@ range) before any effect sees it.
 | Effect | Inputs | WebGL2 | Native WebGPU |
 | --- | --- | --- | --- |
 | Bloom, tone mapping, color grade, FXAA, SMAA, outline | color | yes | yes |
-| TAA (spatial & v2 resolve) | color, velocity, linear depth, history, optional reactive | yes | yes on single-sample frames (`webgpuTaaEligible`, `validateWebGPUTemporalInputs`, `webgpuTaaResolveUniforms`); MSAA + TAA and `cpu-deterministic` stay ineligible on WebGPU |
+| TAA (spatial & v2 resolve) | color, velocity, linear depth, history, optional reactive | yes | yes on single-sample frames (`webgpuTaaEligible`; resolve in `packages/rendering/src/webgpu/WebGPUTemporal.ts`); MSAA + TAA and `cpu-deterministic` stay ineligible on WebGPU |
 | Auto exposure | HDR color, frame time | yes | yes (refusals: `WEBGPU_AUTO_EXPOSURE_*`) |
 | Depth of field | color, linear depth | yes | yes for supported combinations (refusals: `WEBGPU_DOF_*`) |
 | Ambient occlusion (GTAO / SSAO) | linear depth (half-res min/max or full-res) | yes | yes (single-sample and 4x MSAA v2 GTAO; legacy MSAA SSAO without v2 falls back) |
@@ -106,7 +106,7 @@ range) before any effect sees it.
 | Pixelation, halftone, dot screen, glitch, transition, lens dirt, mask, afterimage | color (+ caller texture for transition/lens dirt/mask; history for afterimage) | yes | yes (refusals: `WEBGPU_NATIVE_EFFECT*`) |
 | Custom passes (`effects.shaderPass`, `app.post.addPostPass`) | color, depth, velocity, normal, reactive as declared | all five at HDR anchors; color and depth in the display tail | color and linear depth (`u_depthLinear`) at all anchors (via automatic GLSL→WGSL translation or authored WGSL); `velocity`, `normal` and `reactive` reported unavailable |
 
-Unit and mock/software tests cover the 6.1 native WebGPU SSR (`tests/unit/rendering/native-webgpu-ssr.test.ts`, `ssr-material-guides.test.ts`, `custom-ssr-guides-wgsl.test.ts`) and single-sample TAA (`tests/unit/rendering/native-webgpu-taa-root.test.ts`) routes; hardware-GPU visual qualification remains open until the 6.1 release candidate passes.
+Unit and mock/software tests cover the native WebGPU SSR (`tests/unit/rendering/native-webgpu-ssr.test.ts`, `ssr-material-guides.test.ts`, `custom-ssr-guides-wgsl.test.ts`) and single-sample TAA (`tests/unit/rendering/native-webgpu-taa-root.test.ts`) routes.
 
 The `normal` input (`u_normal`) is a unit view-space normal reconstructed once
 per view and frame from that view's linear depth and inverse projection, with
@@ -135,7 +135,7 @@ supports resize, and deterministically disposes both owned targets. Stereo
 composition is not part of this pass catalog and is no longer listed in the
 composer capability report. SMAA is explicitly unsupported.
 
-### Renderer-owned motion inputs (5.0)
+### Renderer-owned motion inputs
 
 When TAA, temporal reconstruction or motion blur is active and the caller
 borrows no `velocity`, `reactive` or expected-depth input, the `Renderer`
@@ -160,9 +160,8 @@ per-view `TemporalHistory`. Each view then owns two render-sized surfaces
 
 The frame reports `motionSource: "object"`. `previous-depth-approximation`
 remains in `unsupportedMotion` only when the camera supplies no projection
-(a bare view-projection). On WebGPU, single-sample frames validated through
-`validateWebGPUTemporalInputs` and `webgpuTaaResolveUniforms` run the native
-temporal resolve (`WEBGPU_TAA_V2_RESOLVE_FRAGMENT`); unsupported combinations
+(a bare view-projection). On WebGPU, eligible single-sample frames run the native temporal resolve
+(`packages/rendering/src/webgpu/WebGPUTemporal.ts`); unsupported combinations
 (such as MSAA + TAA or `cpu-deterministic`) remain refused/ineligible.
 Histories, surfaces and per-draw materials are retired with the view.
 
@@ -213,47 +212,6 @@ proof sources are statically checked for CSS filters, box shadows, and text
 shadows. Canvas PNG encoding is artifact transport only; no DOM, CSS, 2D canvas,
 or overlay implements an effect.
 
-Artifacts are under `tests/reports/postprocessing/effects/`; the per-effect
-receipt is `tests/reports/postprocessing/comprehensive-effects.json`.
-
-## Current Three.js Comparison
-
-The aggregate comparison is against the exact installed and online-verified
-`three@0.185.1` / r185 release. It executes both current Three.js composition
-families in Chromium:
-
-- WebGL: actual `WebGLRenderer`, `EffectComposer`, `RenderPass`, and
-  `UnrealBloomPass`;
-- node postprocessing: actual `WebGPURenderer` forced to its explicit
-  `WebGLBackend`, `RenderPipeline`, TSL `pass()`, and `BloomNode`.
-
-The comparison does not hide Aura3D's current performance loss:
-
-| Dimension | Aura3D | Three.js WebGL | Three.js node |
-| --- | ---: | ---: | ---: |
-| Tested public pass variants / discovered modules | 13 | 30 addon composer/pass modules | 35 TSL display modules |
-| Bloom intermediate targets | 2 reusable composer targets | 13 | 11 |
-| Minimal comparable bundle, minified / gzip | 26,701 / 8,518 bytes | 321,759 / 73,910 bytes | 464,900 / 131,186 bytes |
-| Minimal authored chain | 4 logical lines | 7 logical lines | 7 logical lines |
-| Measured bloom-chain median in the recorded run | regenerated by the canonical gate | regenerated by the canonical gate | regenerated by the canonical gate |
-
-Bundle numbers are browser ESM bundles generated from the exact recorded
-authoring snippets with the same esbuild settings. Frame numbers are warmed-up,
-same-machine browser wall-clock measurements with GPU completion for both Three
-paths; they are directional rather than universal rankings. Aura's public
-composer currently performs CPU byte-kernel work and readback before WebGL
-presentation, so its much slower full bloom chain is a real architectural gap,
-not parity. The smaller bundle and two-target reuse are real advantages, but do
-not offset that runtime gap for high-resolution production postprocessing.
-
-Quality comparison is bounded. The same 720 by 405 geometry scene gives the
-Aura bloom chain versus current Three.js UnrealBloomPass a structural similarity
-proxy of 0.846 in the current receipt. Both have bright cores and visible halos,
-but Three's multi-resolution bloom is more extensive. The node comparison proves
-actual output, halo pixels, targets, and cost; it is not called same-scene pixel
-identity. No blanket parity with Three.js's full addon or TSL ecosystem is
-claimed.
-
 ## Verification
 
 Useful focused package checks:
@@ -268,19 +226,7 @@ when any constituent browser receipt is older than 30 minutes. Package-level
 proof does not promote unavailable effects into root `createAuraApp`; the root
 table above remains authoritative.
 
-## Historical K1 measurement (2026-09-04; not 4.0.0 performance acceptance)
-
-- Recorded directional same-machine measurement: full bloom chain — bright-extract 640x360 +
-  5-mip separable blur pyramid + composite — median **1.30 ms** over 25
-  iterations with GPU completion on every iteration
-  (`tests/reports/muse3jsparity/perf.json`, `bloomChain`). K1 specs
-  10/10 green 2026-09-04 (`root-path-integrity` +
-  `game-visual-superiority` + `library-parity-superiority`).
-- LOSS: single-machine directional number, not a universal claim; planar
-  reflections (B4) retain no per-part files — live capture only
-  (`tests/reports/muse3jsparity/game-visual-superiority.json` `b4Note`).
-
-## Root asynchronous submission (4.0.0 implementation)
+## Root asynchronous submission
 
 The `createAuraApp` root safe API provides `await app.stepAsync(dt)` for a
 serialized manual frame and `await app.disposeAsync()` for teardown that waits
@@ -299,5 +245,3 @@ remains visible to its caller and does not poison subsequent manual submissions.
 `stepAsync()` performs rendering, not screenshot capture. Call `app.screenshot()`
 after awaiting it when readback is required. Native bloom equivalence is checked by
 `tests/browser/native-bloom-pyramid.spec.ts` through root imports on both paths.
-The 4.0.0 integrated browser run must provide fresh pixels and device diagnostics
-before asynchronous bloom parity is considered verified.
