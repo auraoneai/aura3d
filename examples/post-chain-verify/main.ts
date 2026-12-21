@@ -145,11 +145,21 @@ interface SelfRunningCase {
 
 const SUB_LANE_CASES = import.meta.glob<Record<string, unknown>>("./cases/*.ts", { eager: true });
 
+/** A case factory (contact-shadow sub-lane): `{ contact }` toggles the effect for the paired reference capture. */
+type CaseFactory = (ctx: { readonly contact: boolean }) => { readonly settleSeconds: number; readonly scene: AuraSceneBuilder };
+
 function allCases(): Record<string, PostChainCase | SelfRunningCase> {
   const merged: Record<string, PostChainCase | SelfRunningCase> = { ...CORE_CASES };
+  const contact = params.get("contact") !== "off";
   for (const module of Object.values(SUB_LANE_CASES)) {
     for (const exported of Object.values(module)) {
-      if (exported && typeof exported === "object") Object.assign(merged, exported as Record<string, PostChainCase | SelfRunningCase>);
+      if (!exported || typeof exported !== "object") continue;
+      for (const [id, entry] of Object.entries(exported as Record<string, unknown>)) {
+        if (typeof entry === "function") {
+          const factory = entry as CaseFactory;
+          merged[id] = { get settleSeconds() { return factory({ contact }).settleSeconds; }, build: () => factory({ contact }).scene };
+        } else if (entry && typeof entry === "object") merged[id] = entry as PostChainCase | SelfRunningCase;
+      }
     }
   }
   return merged;
