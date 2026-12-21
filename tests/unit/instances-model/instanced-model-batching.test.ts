@@ -218,7 +218,7 @@ describe("builder", () => {
   });
 
   it("stamps instanceBatching and reports no OPTION_IGNORED notes", () => {
-    const node = instances.model(asset, { transforms, lod: { levels: [{ maxDistance: 10 }] }, static: true, shadowLod: "lod1" }).toJSON() as Record<string, unknown>;
+    const node = instances.model(asset, { transforms, lod: { levels: [{ maxDistance: 10 }] }, static: true, shadowLod: "lod1" }).toJSON() as unknown as Record<string, unknown>;
     expect(node.instanceBatching).toEqual({ static: true, shadowLod: "lod1" });
     expect(node.instanceLod).toEqual({ levels: [{ maxDistance: 10 }] });
     expect(node.unappliedOptions).toBeUndefined();
@@ -226,7 +226,7 @@ describe("builder", () => {
   });
 
   it("regression: a batch with no draw options keeps the plain instanced path", () => {
-    const node = instances.model(asset, { transforms }).toJSON() as Record<string, unknown>;
+    const node = instances.model(asset, { transforms }).toJSON() as unknown as Record<string, unknown>;
     expect(node.instanceBatching).toBeUndefined();
     expect(nodeUsesInstancedModelBatching(node as never)).toBe(false);
   });

@@ -409,7 +409,7 @@ function baseColorOf(material: RenderItem["material"]): readonly [number, number
  * Flatten mesh items (each with its mesh-local `modelMatrix`) into one model-space mesh for the octahedral impostor
  * baker, carrying per-vertex linear albedo.
  */
-export function impostorMeshFromItems(items: readonly Pick<RenderItem, "geometry" | "material" | "modelMatrix" | "geometryMatrix">[]): OctahedralMeshInput | undefined {
+export function impostorMeshFromItems(items: readonly { readonly geometry: RenderItem["geometry"]; readonly material?: RenderItem["material"]; readonly modelMatrix?: ArrayLike<number>; readonly geometryMatrix?: ArrayLike<number> }[]): OctahedralMeshInput | undefined {
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];

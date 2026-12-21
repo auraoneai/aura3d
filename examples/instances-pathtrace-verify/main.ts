@@ -17,7 +17,8 @@ type CaseModule = {
   readonly cases: Record<string, () => unknown>;
   readonly hooks?: Record<string, Hook>;
   readonly appOptions?: Record<string, object>;
-  readonly handles?: Record<string, () => unknown>;
+  /** Filled by the case builders (the path trace node of the case, with `stats()`). */
+  readonly handles?: Record<string, unknown>;
 };
 
 const pt = pathTrace as unknown as Record<string, unknown>;
@@ -75,7 +76,7 @@ if (!owner) {
       const d = (app as unknown as { diagnostics(): Record<string, any> }).diagnostics();
       const sorted = [...frameMs].sort((a, b) => a - b);
       const pct = (p: number) => sorted.length ? Math.round(sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]! * 100) / 100 : null;
-      const handle = owner.handles?.[which]?.() as { stats?(): unknown } | undefined;
+      const handle = owner.handles?.[which] as { stats?(): unknown } | undefined;
       return {
         case: which, backend: d.backend, errors: d.errors, warnings: d.warnings, drawCalls: d.drawCalls, fps: d.fps, frames,
         frameMs: { median: pct(0.5), p95: pct(0.95) },
