@@ -92,6 +92,12 @@ export interface AuraAreaLightOptions {
   readonly anisotropic?: boolean;
   /** Anisotropy in [-0.95, 0.95] when `anisotropic` (default 0.5); ignored otherwise. */
   readonly anisotropy?: number;
+  /**
+   * Cast a soft shadow through the local shadow atlas (physical lighting path): a 120 degree tile from the emitter
+   * centre along its direction, receiver filtering widened with the emitter size. Not with `twoSided`, and a `sphere`
+   * casts along `direction` only. Counts toward the local shadow budget (`shadows.atlas` / quality tier).
+   */
+  readonly shadow?: boolean | import("../../contracts/lighting.js").AuraLocalShadowOptions;
 }
 
 export type AuraEnvironmentLightSource =
@@ -258,6 +264,7 @@ export function lightsArea(options: AuraAreaLightOptions): AuraAreaLightBuilder 
     height: spec.shape === "rect" ? spec.size[1]
       : spec.shape === "disc" ? 2 * spec.size[1] : spec.shape === "tube" ? 2 * spec.size[1] : spec.size[0] + spec.size[1],
     twoSided: spec.twoSided,
+    ...(options.shadow !== undefined ? { shadow: options.shadow } : {}),
     ...(spec.shape !== "rect" ? { areaShape: spec.shape } : {}),
     ...(spec.shape !== "rect" || spec.anisotropic || options.textured !== undefined ? { areaRight: spec.right } : {}),
     ...(spec.anisotropic && spec.anisotropy !== 0 ? { anisotropy: spec.anisotropy } : {}),
