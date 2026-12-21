@@ -39,7 +39,8 @@ import {
   type RenderItem,
   type RenderShaderProgram,
   type RenderTarget,
-  type UniformValue
+  type UniformValue,
+  type RenderBuffer
 } from "@aura3d/rendering";
 import { invertMat4, PathTraceSceneBuilder, PT_TEXTURE_WIDTH, type PathTraceSceneBuffers } from "./sceneData.js";
 import { PT_FULLSCREEN_VERTEX_GLSL, PT_MARKER, PT_TRACE_FRAGMENT_GLSL, ptTraceComputeWgsl } from "./shaders.js";
@@ -109,7 +110,11 @@ export interface ScenePathTraceStats {
   /** CPU time of the last `frame()` call (packing + command submission), milliseconds. */
   readonly lastFrameMs: number;
   readonly pendingTextures: number;
+  /** GPU-only meshes whose first vertex readback has not landed yet. */
+  readonly pendingGeometry: number;
   readonly warnings: readonly string[];
+  /** Per-view tracers when the frame renders authored camera views (`cameras.array` / `cameras.stereo`). */
+  readonly views?: readonly ScenePathTraceStats[];
 }
 
 const NEAREST = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU: "clamp-to-edge", addressV: "clamp-to-edge" });
@@ -194,7 +199,29 @@ export class ScenePathTracer {
 
   constructor(private readonly device: RenderDevice, private settings: ScenePathTracerSettings) {
     // 256 layers is the WebGL2 minimum for MAX_ARRAY_TEXTURE_LAYERS and the WebGPU default maxTextureArrayLayers.
-    this.builder = new PathTraceSceneBuilder(device, { atlasTileSize: settings.atlasTileSize, maxAtlasLayers: 256, maxTriangles: settings.maxTriangles });
+    this.builder = new PathTraceSceneBuilder(device, {
+      atlasTileSize: settings.atlasTileSize,
+      maxAtlasLayers: 256,
+      maxTriangles: settings.maxTriangles,
+      readStream: (buffer) => this.readVertexStream(buffer)
+    });
+  }
+
+  /**
+   * Reads a GPU-only vertex stream back to the CPU without stalling the frame: WebGL2 copies it into a staging buffer,
+   * fences, and reads once the fence signals; WebGPU copies it into a mappable staging buffer and `mapAsync`s it
+   * (or reads the device's CPU shadow when that is still valid).
+   */
+  private readVertexStream(buffer: VertexBuffer): Uint8Array | Promise<Uint8Array> {
+    const renderBuffer = buffer.upload(this.device);
+    if (this.device.kind === "webgpu") {
+      try { return this.device.readBuffer(renderBuffer, 0, buffer.byteLength); } catch {
+        const backend = this.ensureBackend();
+        if (!(backend instanceof WebGPUPathTraceBackend)) throw new Error("no WebGPU compute context for buffer readback");
+        return backend.readBuffer(renderBuffer, buffer.byteLength);
+      }
+    }
+    return webgl2ReadBufferAsync(this.device, renderBuffer, buffer.byteLength);
   }
 
   updateSettings(settings: ScenePathTracerSettings): void {
@@ -264,6 +291,7 @@ export class ScenePathTracer {
       denoiser: this.backend?.denoiser ?? "none",
       lastFrameMs: this.lastFrameMs,
       pendingTextures: this.builder.pendingTextures,
+      pendingGeometry: this.builder.pendingGeometry,
       warnings: [...this.warnings, ...(this.backendError ? [this.backendError] : [])]
     };
   }
@@ -291,6 +319,52 @@ export class ScenePathTracer {
 /* -------------------------------------------------------------------------- */
 /* WebGL2                                                                     */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Asynchronous WebGL2 buffer readback: `copyBufferSubData` into a STREAM_READ staging buffer, `fenceSync`, poll the
+ * fence on later ticks, then `getBufferSubData` (which no longer stalls). Falls back to the device's synchronous
+ * `readBuffer` when the context cannot be entered (mock or non-WebGL2 devices).
+ */
+export function webgl2ReadBufferAsync(device: RenderDevice, buffer: RenderBuffer, byteLength: number): Uint8Array | Promise<Uint8Array> {
+  const external = (device as { withExternalContext?: <T>(action: (gl: WebGL2RenderingContext) => T) => T }).withExternalContext?.bind(device);
+  const handle = (buffer as { handle?: WebGLBuffer }).handle;
+  if (!external || !handle) return device.readBuffer(buffer, 0, byteLength);
+  let staging: WebGLBuffer | null = null;
+  let sync: WebGLSync | null = null;
+  external((gl) => {
+    staging = gl.createBuffer();
+    gl.bindBuffer(gl.COPY_READ_BUFFER, handle);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, staging);
+    gl.bufferData(gl.COPY_WRITE_BUFFER, byteLength, gl.STREAM_READ);
+    gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, byteLength);
+    sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  });
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const poll = (attempt: number): void => {
+      try {
+        const done = external((gl) => {
+          const status = gl.clientWaitSync(sync!, 0, 0);
+          if (status === gl.WAIT_FAILED) throw new Error("WebGL2 fence wait failed");
+          if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED && attempt < 600) return null;
+          const out = new Uint8Array(byteLength);
+          gl.bindBuffer(gl.COPY_READ_BUFFER, staging);
+          gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, out);
+          gl.deleteSync(sync);
+          gl.deleteBuffer(staging);
+          return out;
+        });
+        if (done) resolve(done);
+        else setTimeout(() => poll(attempt + 1), 4);
+      } catch (error) {
+        // A frame was active on this tick: retry on the next one.
+        if ((error as { code?: string }).code === "FRAME_ALREADY_ACTIVE" && attempt < 600) setTimeout(() => poll(attempt + 1), 4);
+        else reject(error);
+      }
+    };
+    setTimeout(() => poll(0), 0);
+  });
+}
 
 /** RGBA32F data texture `PT_TEXTURE_WIDTH` texels wide holding an array of vec4. */
 class DataTexture {
@@ -643,6 +717,14 @@ class WebGPUPathTraceBackend implements Backend {
     this.linear = this.ctx.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
     this.dummy2d = new Texture({ width: 1, height: 1, format: "rgba8", colorSpace: "linear", data: new Uint8Array([0, 0, 0, 255]), generateMipmaps: false, label: "path-trace-dummy" });
     this.cube = dummyCube();
+  }
+
+  /** Async readback of a render buffer through a staging `mapAsync` copy. */
+  readBuffer(buffer: RenderBuffer, byteLength: number): Promise<Uint8Array> {
+    const borrowed = this.ctx.borrowRenderBuffer(buffer);
+    return borrowed.read()
+      .then((bytes) => new Uint8Array(bytes, 0, Math.min(byteLength, bytes.byteLength)))
+      .finally(() => borrowed.dispose());
   }
 
   private tracePipeline(envFilterable: boolean): ComputePipeline {

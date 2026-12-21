@@ -8,6 +8,7 @@ import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
 import { TexturedPBRMaterial } from "../../../packages/rendering/src/TexturedPBRMaterial";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { Texture } from "../../../packages/rendering/src/Texture";
+import { TextureBinding } from "../../../packages/rendering/src/TextureBinding";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
 import type { CollectedLight } from "../../../packages/rendering/src/LightCollector";
@@ -21,11 +22,12 @@ import {
   packPathTraceLight,
   readPathTraceEnvironment,
   readPathTraceMaterial,
+  customSurfaceOf,
   tracePackedScene,
   LIGHT_VEC4
 } from "../../../packages/engine/src/agent-api/pathtrace/sceneData";
 import { PT_DISPLAY_PASS_GLSL, PT_FULLSCREEN_VERTEX_GLSL, PT_TRACE_FRAGMENT_GLSL, ptTraceComputeWgsl } from "../../../packages/engine/src/agent-api/pathtrace/shaders";
-import { pathTraceCameraUniforms, pathTraceDenoiseGlsl, pathTraceEncodedTraceGlsl, ScenePathTracer } from "../../../packages/engine/src/agent-api/pathtrace/runtime";
+import { pathTraceCameraUniforms, pathTraceDenoiseGlsl, pathTraceEncodedTraceGlsl, ScenePathTracer, webgl2ReadBufferAsync } from "../../../packages/engine/src/agent-api/pathtrace/runtime";
 import { createProductionPathTracer, pathTraceDisplayPass, resolvePathTraceSettings } from "../../../packages/engine/src/agent-api/compiler/pathTrace";
 import { findPathTraceSpecs, readPathTraceStats } from "../../../packages/engine/src/agent-api/pathtrace/state";
 import { rendererPathTrace } from "../../../packages/engine/src/agent-api/nodes/frontierSystems";
@@ -349,6 +351,107 @@ describe("path tracer runtime", () => {
     expect(pipelines).toEqual(expect.arrayContaining(["cs_trace", "cs_oidn_fp16_beauty"]));
     expect(dispatches).toEqual(["cs_trace", "cs_oidn_fp16_beauty"]);
     expect(tracer.stats()).toMatchObject({ backend: "webgpu", denoiser: "ffx-oidn-fp16-webgpu", frames: 1 });
+    // A GPU-authoritative buffer (stale CPU shadow) is read through a staging copy + mapAsync, not synchronously.
+    const renderBuffer = device.createBuffer("storage", 16);
+    (device as unknown as { readBuffer: () => never }).readBuffer = () => { throw new Error("WEBGPU_BUFFER_SHADOW_STALE"); };
+    const read = (tracer as unknown as { readVertexStream(b: unknown): Uint8Array | Promise<Uint8Array> }).readVertexStream({ upload: () => renderBuffer, byteLength: 16 });
+    expect(read).toBeInstanceOf(Promise);
+    expect((await read).byteLength).toBe(16);
     tracer.dispose();
+  });
+
+  it("traces custom shader materials: camera rays keep raster shading, bounces use the declared colours", () => {
+    const tex = new Texture({ width: 2, height: 2, format: "rgba8", colorSpace: "srgb", data: new Uint8Array(16).fill(255) });
+    const params = new Map<string, unknown>([
+      ["u_time", 1],
+      ["u_tintColor", [0.1, 0.6, 0.2]],
+      ["u_glow", [2, 1, 0]],
+      ["u_albedoMap", new TextureBinding({ name: "u_albedoMap", texture: tex })]
+    ]);
+    const custom = { getParameter: (name: string) => params.get(name), getParameters: () => params, renderState: { blend: false } };
+    const surface = customSurfaceOf(custom);
+    expect(surface).toMatchObject({ base: [0.1, 0.6, 0.2, 1], emissive: [2, 1, 0], declared: true });
+    const read = readPathTraceMaterial(custom);
+    expect(read.values[19]).toBe(1); // m4.w: raster-shaded primary
+    expect(read.values[16]).toBe(0); // not the unlit path
+    expect(Array.from(read.values.subarray(0, 3)).map((v) => Number(v.toFixed(3)))).toEqual([0.1, 0.6, 0.2]);
+    expect(read.textures[0]).toBe(tex);
+    expect(read.approximated).toBe(false);
+    const bare = { getParameter: () => undefined, getParameters: () => new Map() };
+    expect(readPathTraceMaterial(bare).approximated).toBe(true);
+    expect(PT_TRACE_FRAGMENT_GLSL).toContain("if (m4.w > 0.5) break;");
+    expect(ptTraceComputeWgsl({ envFilterable: true })).toContain("if (m4.w > 0.5) { break; }");
+  });
+
+  it("reads GPU-only vertex streams back asynchronously and traces them when the data lands", async () => {
+    const geometry = Geometry.litCube(1);
+    const vb = geometry.vertexBuffer;
+    const bytes = new Uint8Array(vb.data.slice(0));
+    Object.defineProperty(vb, "ownership", { value: "borrowed" });
+    let resolveRead!: (value: Uint8Array) => void;
+    const reads: unknown[] = [];
+    const builder = new PathTraceSceneBuilder(null, {
+      atlasTileSize: 8, maxAtlasLayers: 4, maxTriangles: 1e6,
+      readStream: (buffer) => { reads.push(buffer); return new Promise<Uint8Array>((r) => { resolveRead = r; }); }
+    });
+    const items: RenderItem[] = [{ geometry, material: new PBRMaterial() }];
+    const first = builder.update(items, [], undefined).scene;
+    expect(first.triangleCount).toBe(0);
+    expect(builder.pendingGeometry).toBe(1);
+    expect(builder.diagnostics().some((d) => d.startsWith("PATH_TRACE_GEOMETRY_READBACK_PENDING"))).toBe(true);
+    expect(reads).toEqual([vb]);
+    resolveRead(bytes);
+    await Promise.resolve(); await Promise.resolve();
+    const landed = builder.update(items, [], undefined);
+    expect(landed.changed).toBe(true);
+    expect(landed.scene.triangleCount).toBe(12);
+    expect(tracePackedScene(landed.scene, [0, 0, 5], [0, 0, -1])?.t).toBeCloseTo(4.5, 4);
+    expect(builder.pendingGeometry).toBe(0);
+  });
+
+  it("fences WebGL2 buffer readbacks instead of stalling, and falls back to readBuffer elsewhere", async () => {
+    const calls: string[] = [];
+    const gl = {
+      COPY_READ_BUFFER: 1, COPY_WRITE_BUFFER: 2, STREAM_READ: 3, SYNC_GPU_COMMANDS_COMPLETE: 4, WAIT_FAILED: 5, ALREADY_SIGNALED: 6, CONDITION_SATISFIED: 7, TIMEOUT_EXPIRED: 8,
+      createBuffer: () => ({}), bindBuffer: () => {}, bufferData: () => calls.push("bufferData"),
+      copyBufferSubData: () => calls.push("copy"), fenceSync: () => { calls.push("fence"); return {}; }, flush: () => {},
+      clientWaitSync: () => { calls.push("wait"); return calls.filter((c) => c === "wait").length > 1 ? 6 : 8; },
+      getBufferSubData: (_t: number, _o: number, out: Uint8Array) => { calls.push("read"); out.fill(7); },
+      deleteSync: () => {}, deleteBuffer: () => {}
+    };
+    const device = { withExternalContext: (action: (g: typeof gl) => unknown) => action(gl), readBuffer: () => { throw new Error("must not stall"); } };
+    const out = await webgl2ReadBufferAsync(device as never, { handle: {} } as never, 8);
+    expect(Array.from(out as Uint8Array)).toEqual([7, 7, 7, 7, 7, 7, 7, 7]);
+    expect(calls).toEqual(["bufferData", "copy", "fence", "wait", "wait", "read"]);
+    const plain = { readBuffer: () => new Uint8Array([1, 2]) };
+    expect(webgl2ReadBufferAsync(plain as never, {} as never, 2)).toEqual(new Uint8Array([1, 2]));
+  });
+
+  it("traces each cameras.array / cameras.stereo view with its own tracer and display pass", () => {
+    const device = new MockRenderDevice();
+    const glue = createProductionPathTracer({ device } as never, () => {});
+    const pt = rendererPathTrace({ name: "views" });
+    const snap = scene().add(primitives.box({ size: [1, 1, 1] })).add(pt).toJSON();
+    const left = perspectiveCamera([-0.1, 1, 5], [0, 0, 0]);
+    const right = perspectiveCamera([0.1, 1, 5], [0, 0, 0]);
+    const source = {
+      renderItems: items(),
+      postprocess: { v2: true, pipeline: { customPasses: [] } },
+      views: [
+        { id: "left", camera: left, viewport: { x: 0, y: 0, width: 16, height: 16 } },
+        { id: "right", camera: right, viewport: { x: 16, y: 0, width: 16, height: 16 } },
+        { id: "off", camera: right, viewport: { x: 0, y: 16, width: 8, height: 8 }, postprocess: false }
+      ]
+    } as never;
+    const out = glue.prepare(source, snap, undefined, 32, 32) as { views: readonly { id: string; postprocess: unknown }[] };
+    const ids = out.views.map((v) => (v.postprocess as { pipeline?: { customPasses: readonly { id: string }[] } } | false)).map((p) => p ? p.pipeline!.customPasses[0]!.id : "none");
+    expect(ids[0]).toContain("@view:left");
+    expect(ids[1]).toContain("@view:right");
+    expect(ids[2]).toBe("none");
+    glue.prepare(source, snap, undefined, 32, 32);
+    const stats = pt.stats();
+    expect(stats.views).toHaveLength(2);
+    expect(stats.views!.map((v) => [v.width, v.frames])).toEqual([[16, 2], [16, 2]]);
+    glue.dispose();
   });
 });

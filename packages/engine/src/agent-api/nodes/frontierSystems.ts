@@ -732,6 +732,13 @@ let pathTraceSequence = 0;
  * and composited over the raster frame before bloom and tone mapping, so the frame's post stack still applies and
  * pixels whose primary ray hits nothing keep the raster background (sky, HDRI backdrop, particles).
  *
+ * Custom shader materials (`material.custom`) keep their own raster shading where camera rays hit them; reflections
+ * and bounced light of them use their declared colour / emissive uniforms and colour texture. Meshes whose vertex data
+ * lives only on the GPU (WebGL2 borrowed streams, GPU-written buffers) are read back asynchronously (fenced copy on
+ * WebGL2, `mapAsync` on WebGPU) and join the BVH when the data lands (`stats().pendingGeometry` counts them meanwhile).
+ * Frames with authored views (`cameras.array`, `cameras.stereo`) trace every view from its own camera with its own
+ * running mean; `stats().views` lists them.
+ *
  * WebGPU traces in a compute shader on the renderer's own device; WebGL2 traces in a fragment shader with the scene
  * packed into float textures. Both read the same packed scene and produce matching images.
  */

@@ -10,7 +10,9 @@
 import type { PostPassDescriptor, Renderer, RenderItem, RenderSource, Texture } from "@aura3d/rendering";
 import { runtimeQualityDeviceStateFor } from "@aura3d/rendering";
 import type { AuraSceneSnapshot } from "../nodes/types.js";
-import { findPathTraceSpecs, publishPathTraceStats, type AuraPathTraceNodeSpec } from "../pathtrace/state.js";
+import { findPathTraceSpecs, publishPathTraceStats, readPathTraceStats, type AuraPathTraceNodeSpec } from "../pathtrace/state.js";
+
+const readIdle = () => readPathTraceStats("\u0000idle");
 import { PT_DISPLAY_PASS_GLSL } from "../pathtrace/shaders.js";
 import { ScenePathTracer, type ScenePathTraceCamera, type ScenePathTraceOutput, type ScenePathTracerSettings } from "../pathtrace/runtime.js";
 
@@ -81,13 +83,14 @@ export function createProductionPathTracer(renderer: Renderer, warn: (message: s
   };
   // The governor's live post tier wins; otherwise the app's explicit `renderer.quality` tier; otherwise high.
   const tierOf = (): Tier => (runtimeQualityDeviceStateFor(renderer.device)?.postTier as Tier | undefined) ?? mountTier ?? "high";
+  const published = new Set<string>();
   const retire = (keep: ReadonlySet<string>): void => {
     for (const [id, entry] of tracers) {
       if (keep.has(id)) continue;
       entry.tracer.dispose();
-      publishPathTraceStats(id, null);
       tracers.delete(id);
     }
+    if (keep.size === 0) for (const id of published) publishPathTraceStats(id, null);
   };
   return {
     active(snapshot) {
@@ -95,60 +98,71 @@ export function createProductionPathTracer(renderer: Renderer, warn: (message: s
     },
     prepare(source, snapshot, camera, width, height) {
       const specs = findPathTraceSpecs(snapshot.nodes).filter((spec) => spec.enabled);
-      retire(new Set(specs.slice(0, 1).map((spec) => spec.id)));
       const spec = specs[0];
-      if (!spec) return source;
+      if (!spec) { retire(new Set()); return source; }
       if (specs.length > 1) report("PATH_TRACE_MULTIPLE_NODES: a scene holds more than one enabled renderer.pathTrace node; the first one traces the frame.");
-      if (source.views?.length) {
-        // Each authored view (camera array, stereo eye) has its own camera; one traced image cannot serve them all.
-        report("PATH_TRACE_VIEWS: this frame renders authored camera views (cameras.array / cameras.stereo); those views are drawn by the raster pass.");
-        return source;
-      }
-      if (!camera) {
-        report("PATH_TRACE_CAMERA_REQUIRED: the frame has no resolved camera; it is drawn by the raster pass.");
-        return source;
-      }
       const settings = resolvePathTraceSettings(spec, tierOf());
-      let entry = tracers.get(spec.id);
-      if (!entry) {
-        const tracer = new ScenePathTracer(renderer.device, settings);
-        entry = { tracer, output: null, passes: new Map() };
-        tracers.set(spec.id, entry);
-        publishPathTraceStats(spec.id, () => tracer.stats());
-      } else {
-        entry.tracer.updateSettings(settings);
-      }
-      const current = entry;
-      current.output = current.tracer.frame({
-        items: itemsOf(source),
-        lights: [...(source.collectedLights ?? [])],
-        environment: source.environmentLighting,
-        camera,
-        width,
-        height
-      });
-      for (const warning of current.tracer.stats().warnings) report(warning);
-      if (!current.output) return source;
-      const post = source.postprocess;
-      const pipeline = post && typeof post === "object" ? (post as { pipeline?: unknown }).pipeline : undefined;
-      if (!pipeline || typeof pipeline !== "object") {
-        report("PATH_TRACE_POST_UNAVAILABLE: this frame has no HDR post pipeline, so the traced image cannot be composited; the raster frame is shown.");
-        return source;
-      }
-      const encoded = current.output.encoded;
-      let pass = current.passes.get(encoded);
-      if (!pass) {
-        pass = pathTraceDisplayPass(spec.id, encoded, () => current.output);
-        current.passes.set(encoded, pass);
-      }
-      const bag = pipeline as { customPasses?: readonly PostPassDescriptor[] };
-      return {
-        ...source,
-        postprocess: {
-          ...(post as object),
-          pipeline: { ...bag, customPasses: [pass, ...(bag.customPasses ?? [])] }
-        } as RenderSource["postprocess"]
+      const used = new Set<string>();
+      const baseItems = itemsOf(source);
+      const lights = [...(source.collectedLights ?? [])];
+      // One tracer (own BVH packing cache, accumulation and denoise targets) per traced view.
+      const traceInto = (key: string, viewCamera: ScenePathTraceCamera, w: number, h: number, post: RenderSource["postprocess"], extraItems: readonly RenderItem[] = []): RenderSource["postprocess"] | null => {
+        used.add(key);
+        let entry = tracers.get(key);
+        if (!entry) {
+          entry = { tracer: new ScenePathTracer(renderer.device, settings), output: null, passes: new Map() };
+          tracers.set(key, entry);
+        } else {
+          entry.tracer.updateSettings(settings);
+        }
+        const current = entry;
+        current.output = current.tracer.frame({ items: extraItems.length ? [...baseItems, ...extraItems] : baseItems, lights, environment: source.environmentLighting, camera: viewCamera, width: w, height: h });
+        for (const warning of current.tracer.stats().warnings) report(warning);
+        if (!current.output) return null;
+        const pipeline = post && typeof post === "object" ? (post as { pipeline?: unknown }).pipeline : undefined;
+        if (!pipeline || typeof pipeline !== "object") {
+          report("PATH_TRACE_POST_UNAVAILABLE: this frame (or view) has no HDR post pipeline, so the traced image cannot be composited; the raster frame is shown.");
+          return null;
+        }
+        const encoded = current.output.encoded;
+        let pass = current.passes.get(encoded);
+        if (!pass) {
+          pass = pathTraceDisplayPass(key, encoded, () => current.output);
+          current.passes.set(encoded, pass);
+        }
+        const bag = pipeline as { customPasses?: readonly PostPassDescriptor[] };
+        return { ...(post as object), pipeline: { ...bag, customPasses: [pass, ...(bag.customPasses ?? [])] } } as RenderSource["postprocess"];
       };
+      let result: RenderSource = source;
+      if (source.views?.length) {
+        // cameras.array / cameras.stereo: every view is traced from its own camera at its own viewport size, with its
+        // own running mean, and composited through its own post pipeline.
+        const views = source.views.map((view, index) => {
+          if (view.postprocess === false) {
+            report("PATH_TRACE_VIEW_POST_DISABLED: a camera view sets postprocess: false, so it has no post chain to composite the traced image into; that view shows the raster pass.");
+            return view;
+          }
+          const post = view.postprocess === undefined || view.postprocess === true ? source.postprocess : view.postprocess;
+          const viewCamera: ScenePathTraceCamera = { ...(view.camera as ScenePathTraceCamera), ...(view.cameraPosition ? { position: view.cameraPosition } : {}) };
+          const composed = traceInto(`${spec.id}@view:${view.id ?? index}`, viewCamera, Math.max(1, Math.round(view.viewport.width)), Math.max(1, Math.round(view.viewport.height)), post, view.additionalRenderItems);
+          return composed ? { ...view, postprocess: composed } : view;
+        });
+        result = { ...source, views };
+      } else if (!camera) {
+        report("PATH_TRACE_CAMERA_REQUIRED: the frame has no resolved camera; it is drawn by the raster pass.");
+      } else {
+        const composed = traceInto(spec.id, camera, width, height, source.postprocess);
+        if (composed) result = { ...source, postprocess: composed };
+      }
+      retire(used);
+      const keys = [...used];
+      published.add(spec.id);
+      publishPathTraceStats(spec.id, () => {
+        const all = keys.map((key) => tracers.get(key)?.tracer.stats()).filter((stats): stats is NonNullable<typeof stats> => stats !== undefined);
+        const first = all[0] ?? readIdle();
+        return source.views?.length ? { ...first, views: all } : first;
+      });
+      return result;
     },
     dispose() {
       retire(new Set());

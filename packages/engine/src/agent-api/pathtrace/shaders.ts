@@ -10,7 +10,7 @@
  *
  * Both run the same algorithm: two-level BVH (instances over per-mesh trees), alpha-tested and stochastic alpha-blend
  * hits, metallic-roughness GGX + Lambert BRDF (the raster `a3dPbrDirectLight` model), normal maps, emissive and unlit
- * surfaces, dielectric transmission, next-event estimation of directional / point / spot / rect lights with shadow
+ * surfaces, custom shader materials (camera rays keep their raster shading), dielectric transmission, next-event estimation of directional / point / spot / rect lights with shadow
  * rays, environment radiance (map, hemisphere, gradient or ambient) on escaped paths, Russian roulette and an
  * indirect radiance clamp. Primary rays jitter inside the pixel, so accumulation anti-aliases.
  */
@@ -419,9 +419,11 @@ void main() {
       }
       vec3 emissive = m1.rgb * emissiveTex.rgb;
       if (bounce == 0) {
-        coverage = 1.0;
         sumGuide += vec4(t, ns);
         sumAlbedo += m4.x > 0.5 ? base : base + emissive;
+        // Custom shader material: the camera sees its own raster shading (coverage stays 0 for this sample).
+        if (m4.w > 0.5) break;
+        coverage = 1.0;
       }
       if (m4.x > 0.5) { radiance += throughput * base; break; }
       vec3 em = throughput * emissive;
@@ -957,9 +959,10 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       let emissive = m1.rgb * emissiveTex.rgb;
       if (bounce == 0) {
-        coverage = 1.0;
         sumGuide = sumGuide + vec4<f32>(t, ns);
         sumAlbedo = sumAlbedo + select(base + emissive, base, m4.x > 0.5);
+        if (m4.w > 0.5) { break; }
+        coverage = 1.0;
       }
       if (m4.x > 0.5) { radiance = radiance + throughput * base; break; }
       let em = throughput * emissive;

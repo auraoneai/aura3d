@@ -6,7 +6,8 @@
  * (backend, samples, frames, resets, lastFrameMs, denoiser, warnings). `pathTraceFrameHooks[id]` runs every frame
  * (the reset case moves the camera once). `pathTraceAppOptions[id]` are extra `createAuraApp` options.
  */
-import { camera, lights, material, primitives, renderer, scene, texture, instances, environments } from "@aura3d/engine";
+import { attachRootRenderSource, camera, cameras, lights, material, primitives, renderer, scene, texture, instances, environments } from "@aura3d/engine";
+import { Geometry, PBRMaterial, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
 
 type Vec3 = [number, number, number];
 type Builder = ReturnType<typeof renderer.pathTrace>;
@@ -120,8 +121,85 @@ export const pathTraceCases: Record<string, () => ReturnType<typeof scene>> = {
     return s;
   },
 
+  /**
+   * Custom shader material (`material.custom`): camera rays show its own stripe shader; the mirror sphere and the floor
+   * bounce see it through its declared colour uniform `baseColor` (orange).
+   */
+  "pt-custom-material": () => scene()
+    .add(primitives.plane({ name: "floor", size: [10, 1, 10], material: pbr("#d0d0d0") }))
+    .add(primitives.sphere({ name: "striped", size: [1.4, 1.4, 1.4], position: [-0.9, 0.7, 0], material: material.custom({
+      glsl: {
+        vertex: `out vec3 vP; void main() { vP = position; gl_Position = modelViewProjectionMatrix * vec4(position, 1.0); }`,
+        fragment: `in vec3 vP; out vec4 outColor; uniform vec3 baseColor;
+void main() { float s = step(0.5, fract(vP.y * 6.0)); outColor = vec4(mix(baseColor, vec3(0.05, 0.1, 0.6), s), 1.0); }`
+      },
+      uniforms: { baseColor: { type: "vec3", value: [1, 0.45, 0.05] } }
+    } as never) }))
+    .add(primitives.sphere({ name: "mirror", size: [1.4, 1.4, 1.4], position: [0.9, 0.7, 0], material: pbr("#ffffff", { metallic: 1, roughness: 0.03 }) }))
+    .add(lights.sun({ elevationDeg: 45, azimuthDeg: 20, intensity: 3 }))
+    .add(lights.hemisphere({ skyColor: "#a0c0ff", groundColor: "#404040", intensity: 0.4 }))
+    .add(tracer("pt-custom-material"))
+    .camera(view([0, 1.4, 5], [0, 0.7, 0], 45)),
+
+  /**
+   * GPU-only vertex stream (WebGL2 `BorrowedWebGLVertexStream`; the API exists only on WebGL2 devices): a box whose
+   * positions live only in a WebGL buffer is attached through `attachRootRenderSource`; it appears in the trace once
+   * the fenced readback lands (`pathTrace.pendingGeometry` returns to 0).
+   */
+  "pt-gpu-stream": () => {
+    pathTraceFrameHooks["pt-gpu-stream"] = (app) => attachBorrowedBox(app);
+    return scene()
+      .add(primitives.plane({ name: "floor", size: [10, 1, 10], material: pbr("#c8c8c8") }))
+      .add(primitives.sphere({ name: "ref", size: [0.8, 0.8, 0.8], position: [1.4, 0.4, 0], material: pbr("#4060e0") }))
+      .add(lights.sun({ elevationDeg: 40, azimuthDeg: 30, intensity: 3 }))
+      .add(tracer("pt-gpu-stream"))
+      .camera(view([0, 2, 5.5], [0, 0.5, 0], 45));
+  },
+
+  /** cameras.stereo: both eyes traced with their own accumulation (side by side). */
+  "pt-stereo": () => cornell("pt-stereo", "hush").add(cameras.stereo({ eyeSeparation: 0.2, focus: 7 }) as never),
+
+  /** cameras.array: four quadrant views of the room from different cameras, each traced independently. */
+  "pt-camera-array": () => cornell("pt-camera-array", "hush").add(cameras.array({
+    cameras: [
+      { id: "front", viewport: { x: 0, y: 0.5, width: 0.5, height: 0.5 } },
+      { id: "left", viewport: { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }, camera: { position: [-1.5, 2, 6.5], target: [0, 1.5, 0] } },
+      { id: "high", viewport: { x: 0, y: 0, width: 0.5, height: 0.5 }, camera: { position: [0, 3.5, 6], target: [0, 1, 0] } },
+      { id: "right", viewport: { x: 0.5, y: 0, width: 0.5, height: 0.5 }, camera: { position: [1.5, 1.5, 6.5], target: [0, 1.5, 0] } }
+    ]
+  } as never) as never),
+
   /** Low quality tier: half-resolution trace, three bounces. */
   "pt-low-tier": () => cornell("pt-low-tier", "hush")
 };
 
 pathTraceAppOptions["pt-low-tier"] = { renderer: { quality: "low" } };
+
+let borrowedAttached = false;
+/** Creates a box whose positions exist only in a WebGL buffer and draws it through the app's root render source. */
+function attachBorrowedBox(app: unknown): void {
+  if (borrowedAttached) return;
+  const renderer = (app as Record<symbol, { device?: { kind?: string; generation?: number; withExternalContext?<T>(f: (gl: WebGL2RenderingContext) => T): T } } | undefined>)[Symbol.for("a3d.prd01.renderer")];
+  const device = renderer?.device;
+  const canvas = document.querySelector("canvas");
+  if (!device?.withExternalContext || device.kind !== "webgl2" || !canvas) return;
+  borrowedAttached = true;
+  const corners: number[][] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => corners.push(a, b, c, a, c, d);
+  const p = (x: number, y: number, z: number) => [x * 0.6 - 0.9, y * 0.6 + 0.6, z * 0.6];
+  quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)); quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1));
+  quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)); quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1));
+  quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1)); quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1));
+  const data = new Float32Array(corners.flat());
+  const handle = device.withExternalContext((gl) => {
+    const buffer = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return buffer;
+  });
+  const vertices = new VertexBuffer(VertexFormat.P3, corners.length, 0, {
+    device: device as never, handle, generation: device.generation ?? 1, bounds: { min: [-1.5, 0, -0.6], max: [-0.3, 1.2, 0.6] }
+  });
+  const item = { geometry: new Geometry(vertices), material: new PBRMaterial({ baseColor: [0.9, 0.2, 0.2, 1], roughness: 0.5 }) };
+  attachRootRenderSource(canvas as HTMLCanvasElement, { source: { collectRenderItems: () => [item] } as never }, app as object);
+}

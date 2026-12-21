@@ -21,7 +21,7 @@ export function readPathTraceStats(id: string): ScenePathTraceStats {
   if (reader) return reader();
   return {
     backend: "none", status: "starting", samples: 0, frames: 0, resets: 0, width: 0, height: 0, triangles: 0,
-    instances: 0, lights: 0, denoiser: "none", lastFrameMs: 0, pendingTextures: 0, warnings: []
+    instances: 0, lights: 0, denoiser: "none", lastFrameMs: 0, pendingTextures: 0, pendingGeometry: 0, warnings: []
   };
 }
 

@@ -3,7 +3,8 @@
  "notes": [
   "Canvas 1280x720 at DPR 1. Both backends forced with allowFallback:false.",
   "renderer.pathTrace row 33: traced image composited over raster at after-taa; samples accumulate while still.",
-  "Report per case: ready state, 4 shots, diag JSON at each eval, pass/fail per mustShow line, D1/D2 values."
+  "Report per case: ready state, 4 shots, diag JSON at each eval, pass/fail per mustShow line, D1/D2 values.",
+  "pt-gpu-stream runs on WebGL2 only: BorrowedWebGLVertexStream (VertexBuffer's GPU-only stream) is a WebGL2-only API (the VertexBuffer constructor rejects other devices), so a WebGPU frame cannot contain such a mesh; WebGPU GPU-authoritative buffers are read through ComputeBuffer.read (mapAsync), covered by unit tests."
  ],
  "cases": [
   {
@@ -825,6 +826,331 @@
     "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
     "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
     "same room as pt-cornell; diag.pathTrace.width ~= half the canvas width (resolutionScale 0.5 on renderer.quality 'low'); image slightly softer but correct",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-custom-material-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-custom-material&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "left sphere shows its own shader: horizontal orange / dark-blue stripes exactly as the raster draws them (not grey, not flat)",
+    "right mirror sphere reflects the left sphere as orange (its declared baseColor uniform) and the floor between them is tinted warm by bounced light",
+    "diag.pathTrace.warnings has no PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED entry",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-custom-material-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-custom-material&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "left sphere shows its own shader: horizontal orange / dark-blue stripes exactly as the raster draws them (not grey, not flat)",
+    "right mirror sphere reflects the left sphere as orange (its declared baseColor uniform) and the floor between them is tinted warm by bounced light",
+    "diag.pathTrace.warnings has no PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED entry",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-gpu-stream-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-gpu-stream&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "a red box (positions only in a WebGL buffer, attached via attachRootRenderSource) stands left of the blue sphere with a ray-traced sun shadow on the floor",
+    "diag at 2900 ms: pathTrace.pendingGeometry == 0 and pathTrace.triangles >= 12 + sphere triangles (the borrowed box is in the BVH); no PATH_TRACE_GEOMETRY_READBACK_FAILED warning",
+    "the box is reflected/bounced like the other geometry (floor under it darkened by its occlusion)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-stereo-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-stereo&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "two side-by-side views of the Cornell room from horizontally offset eyes, both path traced (colour bleeding, mirror and glass spheres in each half)",
+    "diag.pathTrace.views has length 2, each with samples >= 30 at 6000 ms and resets == 0; both views converge (D2 < 0.5*D1 measured per half)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-stereo-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-stereo&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "two side-by-side views of the Cornell room from horizontally offset eyes, both path traced (colour bleeding, mirror and glass spheres in each half)",
+    "diag.pathTrace.views has length 2, each with samples >= 30 at 6000 ms and resets == 0; both views converge (D2 < 0.5*D1 measured per half)",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgpu"
+   }
+  },
+  {
+   "name": "pt-camera-array-webgl2",
+   "url": "/instances-pathtrace-verify/?case=pt-camera-array&backend=webgl2",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "four quadrant views of the room from four cameras (front, left, high, right), all path traced",
+    "diag.pathTrace.views has length 4, each view's width ~= half the canvas width, samples >= 30 at 6000 ms, resets == 0",
+    "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
+   ],
+   "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",
+   "diagExpect": {
+    "backend": "webgl2"
+   }
+  },
+  {
+   "name": "pt-camera-array-webgpu",
+   "url": "/instances-pathtrace-verify/?case=pt-camera-array&backend=webgpu",
+   "durationMs": 8000,
+   "shotsAt": [
+    2000,
+    2500,
+    7000,
+    7500
+   ],
+   "readyAttribute": "body[data-aura3d-ready=true]",
+   "evals": [
+    {
+     "ms": 2900,
+     "key": "diag2900",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 3500,
+     "key": "diag3500",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 6000,
+     "key": "diag6000",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    },
+    {
+     "ms": 7800,
+     "key": "diag",
+     "expr": "JSON.stringify(window.__v)+'|'+JSON.stringify(window.__diag&&window.__diag())"
+    }
+   ],
+   "mustShow": [
+    "body reaches data-aura3d-ready=true; diag.backend equals the case backend; diag.pathTrace.backend equals the case backend",
+    "diag.pathTrace.status is 'accumulating' or 'converged' (never 'unavailable'); diag.pathTrace.warnings has no PATH_TRACE_FRAME_FAILED / PATH_TRACE_BACKEND_UNAVAILABLE entry; diag.errors empty",
+    "frame is not black (mean luma > 20) and has no NaN/magenta pixels",
+    "four quadrant views of the room from four cameras (front, left, high, right), all path traced",
+    "diag.pathTrace.views has length 4, each view's width ~= half the canvas width, samples >= 30 at 6000 ms, resets == 0",
     "frame-time budget: diag.pathTrace.lastFrameMs (CPU pack + submit on a still frame) <= 8 ms; effective trace rate: diag.pathTrace.samples at the 6000 ms eval >= 60 (>= 10 traced frames/s at 1280x720, 1 spp)"
    ],
    "convergence": "convergence: mean abs RGB diff (0-255) between shots at 2000/2500 ms is D1, between 7000/7500 ms is D2; require D2 < 0.5*D1 and D2 < 2.0 (noise falls as samples accumulate; a still camera keeps accumulating, diag.pathTrace.resets == 0)",

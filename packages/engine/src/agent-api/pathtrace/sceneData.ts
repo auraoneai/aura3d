@@ -23,7 +23,7 @@
  */
 
 import type { CollectedLight, EnvironmentLightingOptions, RenderItem, RenderDevice, Texture, TextureBinding } from "@aura3d/rendering";
-import { decompressTexture } from "@aura3d/rendering";
+import { decompressTexture, PortableShaderMaterial, VertexBuffer } from "@aura3d/rendering";
 import { buildAabbBvh, refitBvh, type AabbBvh } from "./bvh.js";
 
 import { LIGHT_VEC4, MATERIAL_VEC4, INSTANCE_VEC4, TRI_VEC4, NODE_VEC4 } from "./layout.js";
@@ -86,6 +86,13 @@ export interface PathTraceSceneOptions {
   readonly maxAtlasLayers: number;
   /** Triangle budget across all distinct meshes; meshes past it are skipped with a diagnostic. */
   readonly maxTriangles: number;
+  /**
+   * Reads the bytes of a GPU-only (borrowed) vertex stream back to the CPU: synchronously (`getBufferSubData`) or
+   * asynchronously (WebGPU staging-buffer `mapAsync`). Absent: such meshes are reported as unreadable.
+   */
+  readonly readStream?: (buffer: VertexBuffer) => Uint8Array | Promise<Uint8Array>;
+  /** Frames between re-reads of a GPU-only stream (its content may change without a CPU revision). Default 30. */
+  readonly streamRefreshFrames?: number;
 }
 
 interface MeshRecord {
@@ -217,10 +224,16 @@ export function readPathTraceMaterial(material: unknown): { readonly values: Flo
   const m = baseMaterialOf(material);
   const values = new Float32Array(MATERIAL_VEC4 * 4);
   const hasRoughness = param(m, "u_roughness") !== undefined || param(m, "u_metallic") !== undefined;
-  const base = vec(param(m, "u_baseColor") ?? param(m, "u_color"), 4, m ? [1, 1, 1, 1] : [0.8, 0.8, 0.8, 1]);
-  const approximated = Boolean(m) && param(m, "u_baseColor") === undefined && param(m, "u_color") === undefined;
-  const unlit = Boolean(m) && !hasRoughness && !approximated;
-  const emissive = vec(param(m, "u_emissiveColor"), 3, [0, 0, 0]);
+  // A custom shader material (`material.custom`, raw GLSL/WGSL): its appearance is whatever its own fragment shader
+  // computes, which no path tracer can evaluate from parameters. Primary rays that hit it show the raster pass's own
+  // shading of it (coverage 0 there, so the display pass keeps the raster pixel); secondary rays use its declared
+  // colour / emissive uniforms and colour texture (`customSurfaceOf`).
+  const custom = Boolean(m) && (m instanceof PortableShaderMaterial || (param(m, "u_baseColor") === undefined && param(m, "u_color") === undefined));
+  const customSurface = custom ? customSurfaceOf(m!) : undefined;
+  const base = customSurface?.base ?? vec(param(m, "u_baseColor") ?? param(m, "u_color"), 4, m ? [1, 1, 1, 1] : [0.8, 0.8, 0.8, 1]);
+  const approximated = custom && customSurface!.declared === false;
+  const unlit = Boolean(m) && !hasRoughness && !custom;
+  const emissive = customSurface?.emissive ?? vec(param(m, "u_emissiveColor"), 3, [0, 0, 0]);
   const emissiveStrength = num(param(m, "u_emissiveStrength"), 1);
   const roughness = Math.min(1, Math.max(0.02, num(param(m, "u_roughness"), approximated ? 0.8 : 0.5)));
   const metallic = Math.min(1, Math.max(0, num(param(m, "u_metallic"), 0)));
@@ -240,7 +253,7 @@ export function readPathTraceMaterial(material: unknown): { readonly values: Flo
   };
   PT_TEXTURE_SLOTS.forEach((slot, index) => {
     const name = slotParams[slot];
-    const binding = bindingOf(param(m, name));
+    const binding = bindingOf(param(m, name)) ?? (slot === "baseColor" ? customSurface?.texture : undefined);
     const enabledFlag = param(m, `${name}Enabled`);
     const enabled = binding !== undefined && (enabledFlag === undefined || num(enabledFlag, 1) > 0.5);
     const texture = enabled ? binding!.texture! : null;
@@ -255,10 +268,37 @@ export function readPathTraceMaterial(material: unknown): { readonly values: Flo
   });
   const normalScale = vec(param(m, "u_normalScale"), 1, [1])[0]!;
   const alphaBlend = blend && (base[3]! < 0.999 || textures[0] !== null);
-  values.set([unlit ? 1 : 0, alphaBlend ? 1 : 0, normalScale, 0], 16);
+  values.set([unlit ? 1 : 0, alphaBlend ? 1 : 0, normalScale, custom ? 1 : 0], 16);
   // Layer indices are filled in by the packer once the atlas is assigned; mark slots present with 0 here.
   values.set(textures.map((t) => (t ? 0 : -1)), 12);
   return { values, textures, alphaTested: cutoffParam > 0 || alphaBlend, approximated };
+}
+
+/**
+ * Secondary-ray surface of a custom shader material from its declared uniforms: the first vec3/vec4 whose name reads
+ * as a surface colour (base, albedo, diffuse, color, tint), the first whose name reads as emission (emissive, glow),
+ * and the first 2D texture whose name reads as a colour map (map, tex, albedo, diffuse, base, color).
+ */
+export function customSurfaceOf(material: ParamSource): { base: number[]; emissive: number[]; texture?: TextureBinding; declared: boolean } {
+  let params: ReadonlyMap<string, unknown> = new Map();
+  try { params = (material as { getParameters?(): ReadonlyMap<string, unknown> }).getParameters?.() ?? new Map(); } catch { /* none */ }
+  let base: number[] | undefined;
+  let emissive: number[] | undefined;
+  let texture: TextureBinding | undefined;
+  for (const [name, value] of params) {
+    const lower = name.toLowerCase();
+    const binding = bindingOf(value);
+    if (binding) {
+      if (!texture && binding.texture?.dimension === "2d" && /(map|tex|albedo|diffuse|base|color|colour)/.test(lower)) texture = binding;
+      continue;
+    }
+    if (!value || typeof value !== "object" || typeof (value as ArrayLike<number>).length !== "number") continue;
+    const length = (value as ArrayLike<number>).length;
+    if (length !== 3 && length !== 4) continue;
+    if (!emissive && /(emissi|glow)/.test(lower)) { emissive = vec(value, 3, [0, 0, 0]); continue; }
+    if (!base && /(base|albedo|diffuse|color|colour|tint)/.test(lower)) base = length === 4 ? vec(value, 4, [1, 1, 1, 1]) : [...vec(value, 3, [1, 1, 1]), 1];
+  }
+  return { base: base ?? [0.8, 0.8, 0.8, 1], emissive: emissive ?? [0, 0, 0], ...(texture ? { texture } : {}), declared: Boolean(base || emissive || texture) };
 }
 
 /**
@@ -329,26 +369,56 @@ function itemIsTraceable(item: RenderItem): boolean {
 }
 
 /** Reads object-space triangles of one item (morph and skin applied) into a mesh record. */
-function readMeshTriangles(item: RenderItem): { positions: Float32Array; normals: Float32Array | null; uvs: Float32Array | null; colors: Float32Array | null; indices: Uint32Array } | null {
+interface AttributeReader { readonly count: number; readonly itemSize: number; get(index: number, component: number): number }
+
+/**
+ * Reads one named attribute: from the geometry's CPU bytes, or, for a GPU-only (borrowed) stream, from the CPU copy
+ * read back from the device (`streamCopies`, keyed by buffer slot).
+ */
+function attributeReader(geometry: RenderItem["geometry"], name: string, streamCopies: ReadonlyMap<number, VertexBuffer>): AttributeReader | null {
+  const format = geometry.vertexBuffer.format;
+  const semantic = name as Parameters<typeof format.hasAttribute>[0];
+  if (!format.hasAttribute(semantic)) return null;
+  const attribute = format.getAttribute(semantic);
+  const copy = streamCopies.get(attribute.bufferSlot);
+  if (copy) {
+    const cache = new Map<number, readonly number[]>();
+    return {
+      count: copy.vertexCount,
+      itemSize: attribute.components,
+      get(index, component) {
+        let values = cache.get(index);
+        if (!values) { values = copy.getDecodedAttribute(index, semantic); cache.set(index, values); }
+        return values[component] ?? 0;
+      }
+    };
+  }
+  try {
+    const attr = geometry.getAttribute(name);
+    return attr ? { count: attr.count, itemSize: attr.itemSize, get: (i, c) => attr.getComponent(i, c) } : null;
+  } catch {
+    return null;
+  }
+}
+
+function readMeshTriangles(item: RenderItem, streamCopies: ReadonlyMap<number, VertexBuffer> = new Map()): { positions: Float32Array; normals: Float32Array | null; uvs: Float32Array | null; colors: Float32Array | null; indices: Uint32Array } | null {
   const geometry = item.geometry;
-  let positionAttr;
-  try { positionAttr = geometry.getAttribute("position"); } catch { return null; }
+  const positionAttr = attributeReader(geometry, "position", streamCopies);
   if (!positionAttr) return null;
   const vertexCount = positionAttr.count;
   const positions = new Float32Array(vertexCount * 3);
   for (let i = 0; i < vertexCount; i += 1) {
-    positions[i * 3] = positionAttr.getX(i);
-    positions[i * 3 + 1] = positionAttr.getY(i);
-    positions[i * 3 + 2] = positionAttr.getZ(i);
+    positions[i * 3] = positionAttr.get(i, 0);
+    positions[i * 3 + 1] = positionAttr.get(i, 1);
+    positions[i * 3 + 2] = positionAttr.get(i, 2);
   }
   const read = (name: string, components: number): Float32Array | null => {
-    let attr;
-    try { attr = geometry.getAttribute(name); } catch { return null; }
+    const attr = attributeReader(geometry, name, streamCopies);
     if (!attr) return null;
     const out = new Float32Array(vertexCount * components);
     const n = Math.min(components, attr.itemSize);
     for (let i = 0; i < vertexCount; i += 1) {
-      for (let c = 0; c < components; c += 1) out[i * components + c] = c < n ? attr.getComponent(i, c) : (c === 3 ? 1 : 0);
+      for (let c = 0; c < components; c += 1) out[i * components + c] = c < n ? attr.get(i, c) : (c === 3 ? 1 : 0);
     }
     return out;
   };
@@ -461,12 +531,12 @@ function buildMeshArrays(source: NonNullable<ReturnType<typeof readMeshTriangles
   return { tris, attrs, boxes, triangleCount };
 }
 
-function geometryRevision(item: RenderItem): string {
+function geometryRevision(item: RenderItem, streamGeneration = ""): string {
   const g = item.geometry;
   let vertexRevision = 0;
   try { vertexRevision = g.vertexBuffer.revision; } catch { vertexRevision = -1; }
   const range = item.drawRange ?? g.drawRange;
-  return `${vertexRevision}:${g.indexBuffer?.revision ?? -1}:${range ? `${range.start},${range.count}` : "all"}`;
+  return `${vertexRevision}:${g.indexBuffer?.revision ?? -1}:${range ? `${range.start},${range.count}` : "all"}${streamGeneration}`;
 }
 
 function deformHashOf(item: RenderItem): number {
@@ -542,6 +612,66 @@ export class PathTraceSceneBuilder {
   private readonly warnings = new Set<string>();
   /** Set when an asynchronous texture readback finished; the next update rebuilds. */
   private asyncChange = false;
+  /** CPU copies of GPU-only vertex streams, refreshed every `streamRefreshFrames`. */
+  private readonly streamCopies = new Map<VertexBuffer, { copy: VertexBuffer; generation: number; hash: number; frame: number }>();
+  private readonly streamPending = new Set<VertexBuffer>();
+  private readonly streamFailed = new Set<VertexBuffer>();
+
+  /** GPU-only vertex streams whose first readback has not landed yet. */
+  get pendingGeometry(): number {
+    let n = 0;
+    for (const buffer of this.streamPending) if (!this.streamCopies.has(buffer)) n += 1;
+    return n;
+  }
+
+  /**
+   * Borrowed streams of `item`'s geometry: schedules (re)reads and returns the slot -> CPU copy map, or "pending"
+   * until every stream has a first copy, or null when one cannot be read at all.
+   */
+  private streamsFor(item: RenderItem): { copies: Map<number, VertexBuffer>; generation: string } | "pending" | null {
+    const copies = new Map<number, VertexBuffer>();
+    let generation = "";
+    let pending = false;
+    const geometry = item.geometry;
+    let format;
+    try { format = geometry.vertexBuffer.format; } catch { return null; }
+    for (const stream of format.streams) {
+      let buffer: VertexBuffer;
+      try { buffer = geometry.getVertexBuffer(stream.slot); } catch { continue; }
+      if (buffer.ownership !== "borrowed") continue;
+      if (this.streamFailed.has(buffer) || !this.options.readStream) return null;
+      const entry = this.streamCopies.get(buffer);
+      const due = !entry || this.frame - entry.frame >= (this.options.streamRefreshFrames ?? 30);
+      if (due && !this.streamPending.has(buffer)) this.readStream(buffer, stream.slot);
+      const current = this.streamCopies.get(buffer);
+      if (!current) { pending = true; continue; }
+      copies.set(stream.slot, current.copy);
+      generation += `|s${stream.slot}g${current.generation}`;
+    }
+    return pending ? "pending" : { copies, generation };
+  }
+
+  private readStream(buffer: VertexBuffer, slot: number): void {
+    const land = (bytes: Uint8Array): void => {
+      const hash = hashArray(0x811c9dc5, new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4)));
+      const previous = this.streamCopies.get(buffer);
+      if (previous && previous.hash === hash) { previous.frame = this.frame; return; }
+      const copy = new VertexBuffer(buffer.format, buffer.vertexCount, slot);
+      copy.writeBytes(0, bytes.subarray(0, Math.min(bytes.byteLength, copy.byteLength)));
+      this.streamCopies.set(buffer, { copy, generation: (previous?.generation ?? 0) + 1, hash, frame: this.frame });
+      previous?.copy.dispose();
+      this.asyncChange = true;
+    };
+    const fail = (error: unknown): void => {
+      this.streamFailed.add(buffer);
+      this.warnings.add(`PATH_TRACE_GEOMETRY_READBACK_FAILED: a GPU-only vertex stream could not be read back (${error instanceof Error ? error.message : String(error)}); that mesh is drawn by the raster pass only.`);
+    };
+    let result: Uint8Array | Promise<Uint8Array>;
+    try { result = this.options.readStream!(buffer); } catch (error) { fail(error); return; }
+    if (result instanceof Uint8Array) { land(result); return; }
+    this.streamPending.add(buffer);
+    result.then(land, fail).finally(() => this.streamPending.delete(buffer));
+  }
 
   constructor(private readonly device: RenderDevice | null, private readonly options: PathTraceSceneOptions) {}
 
@@ -559,6 +689,9 @@ export class PathTraceSceneBuilder {
     const traced = items.filter(itemIsTraceable);
     let hash = 0x811c9dc5;
     for (const item of traced) {
+      const streams = this.streamsFor(item);
+      if (streams && streams !== "pending") hash = hashArray(hash, Array.from(streams.generation, (c) => c.charCodeAt(0)));
+      else if (streams === "pending") hash = hashFloat(hash, 0x7e57);
       hash = hashFloat(hash, idOf(item.geometry));
       hash = hashArray(hash, Array.from(geometryRevision(item), (c) => c.charCodeAt(0)));
       hash = hashFloat(hash, idOf(baseMaterialOf(item.material) as object | undefined));
@@ -600,7 +733,7 @@ export class PathTraceSceneBuilder {
     const key = baseMaterialOf(material) ?? null;
     const cached = this.materials.get(key);
     if (cached && cached.hash === hash) return cached;
-    if (read.approximated) this.warnings.add("PATH_TRACE_MATERIAL_APPROXIMATED: a custom shader material has no PBR parameters; it is traced as a rough grey diffuse surface.");
+    if (read.approximated) this.warnings.add("PATH_TRACE_CUSTOM_MATERIAL_UNDECLARED: a custom shader material declares no colour uniform or colour texture; camera rays show its own raster shading, and reflections / bounced light of it use neutral grey.");
     const record: MaterialRecord = { data: read.values, textures: read.textures, alphaTested: read.alphaTested, hash };
     this.materials.set(key, record);
     return record;
@@ -614,7 +747,12 @@ export class PathTraceSceneBuilder {
     const key: object = deforming
       ? ((item.temporalObjectKey as object | undefined) ?? item)
       : rangeKey(item.geometry, range);
-    const revision = geometryRevision(item);
+    const streams = this.streamsFor(item);
+    if (streams === "pending") {
+      this.warnings.add("PATH_TRACE_GEOMETRY_READBACK_PENDING: a mesh whose vertex data lives only on the GPU is being read back; it is traced once the readback lands.");
+      return null;
+    }
+    const revision = geometryRevision(item, streams?.generation ?? "");
     const deform = deformHashOf(item);
     const cached = this.meshes.get(key);
     if (cached && cached.sourceRevision === revision && cached.deformHash === deform) {
@@ -622,9 +760,9 @@ export class PathTraceSceneBuilder {
       cached.lastUsedFrame = this.frame;
       return cached;
     }
-    const source = readMeshTriangles(item);
+    const source = streams === null ? null : readMeshTriangles(item, streams.copies);
     if (!source || source.indices.length < 3) {
-      if (!source) this.warnings.add("PATH_TRACE_GEOMETRY_UNREADABLE: a mesh whose vertex data lives only on the GPU is drawn by the raster pass and not traced.");
+      if (!source) this.warnings.add("PATH_TRACE_GEOMETRY_UNREADABLE: a mesh has no readable positions (no position attribute, or a GPU-only stream on a device without buffer readback); it is drawn by the raster pass only.");
       return null;
     }
     const arrays = buildMeshArrays(source);
