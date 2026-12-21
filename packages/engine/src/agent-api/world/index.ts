@@ -35,7 +35,7 @@ import { worldClouds } from "./clouds.js";
 import { createTreeMaterials, worldInteractiveGrass, worldTree, worldForest, worldWaterfall, erodeHeightfield } from "./vegetation.js";
 import { worldPaintSurface, worldGroundTrail } from "./trails.js";
 import { worldDestructible } from "../nodes/combatAndPhysicsFx.js";
-import { worldAeolianSurface, worldFlowerMeadow, worldSnowCover } from "./weatherSystems.js";
+import { effectsLightning, worldAeolianSurface, worldFlowerMeadow, worldSnowCover } from "./weatherSystems.js";
 import {
   worldUnderwater,
   worldWaterNextGen,
@@ -133,6 +133,8 @@ export const world = {
   groundTrail: worldGroundTrail,
   destructible: worldDestructible,
   snowCover: worldSnowCover,
+  /** Same builder as `effects.lightning`: a branching lightning bolt node with flash light and optional ground scorch. */
+  lightning: effectsLightning,
   aeolianSurface: worldAeolianSurface,
   flowerMeadow: worldFlowerMeadow,
   flock: worldFlock,

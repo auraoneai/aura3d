@@ -296,7 +296,8 @@ export const parityRuntimeMarkers: readonly RuntimeEdgeAllowlistGroup[] = [
       "if (!this.device.prepareTexture) throw new RenderDeviceError(\"Texture preparation unavailable\", \"TEXTURE_PREPARATION_UNAVAILABLE\");",
       "if (!target || target.disposed || !this.device.readRenderTargetPixels) throw new Error(\"View readback unavailable\");",
       "if (this.device.getRenderTarget?.()) throw new Error(\"Canvas readback unavailable with an active offscreen target\");",
-      "if (this.renderingViews && options.explicitTarget && this.rasterViewportIsFull() && !options.deferred",
+      "const strict = !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred",
+      "* environment background, fog, frame contributors, reversed depth, deferred opaque, subviews and any post stage",
       "if (typeof native.warmRenderPipelines !== \"function\") return \"native-warmup-unavailable\";",
       "if (input.sorting || (ops && (requested === \"deferred\" || ops.clearColor !== undefined ||",
       "if (requested === \"deferred\" || !full(input.viewport) || !full(input.scissor)) {",
@@ -4105,6 +4106,34 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     reviewer: "agent (6.4.2 working-tree source pass, 2026-12-21)",
     markers: [
       "* and transparently falls back to deterministic main-thread execution when Workers are unavailable.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/nodes/effects.lighting.ts",
+    reason: "TSDoc names the real contact-shadow diagnostics field (`contactShadows.unavailable`) reported when no shadow-casting light exists",
+    expires: EXPIRES,
+    reviewer: "agent (post-chain gap lane, 2026-12-21)",
+    markers: [
+      "* `app.diagnostics().shadows.contactShadows.unavailable` is `\"no-shadow-casting-light\"`.",
+    ]
+  },
+  {
+    file: "packages/engine/src/agent-api/visualDefaultOptions.ts",
+    reason: "\"deferred\" is the name of a native drawing path (renderer.drawingPath.mode); the temporal defaults skip non-forward paths that have no temporal post input",
+    expires: EXPIRES,
+    reviewer: "agent (post-chain gap lane, 2026-12-21)",
+    markers: [
+      "return mode === \"deferred\" || mode === \"visibility\" || mode === \"meshlet\";",
+      "// The native deferred, visibility and meshlet drawing paths have no temporal post input, so an app that selects",
+    ]
+  },
+  {
+    file: "packages/rendering/src/passes/Prd02ContactShadowsContributor.ts",
+    reason: "TSDoc for the real `contactShadows.unavailable` diagnostics reason when the scene has no visible shadow-casting light",
+    expires: EXPIRES,
+    reviewer: "agent (post-chain gap lane, 2026-12-21)",
+    markers: [
+      "/** `diagnostics().shadows.contactShadows.unavailable` when the scene has no visible shadow-casting light to march. */",
     ]
   },
 ];

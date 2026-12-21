@@ -881,7 +881,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
         writeFileSync(vertex, pair.vertex);
         writeFileSync(fragment, pair.fragment);
         const linked = execFileSync("glslangValidator", key === contactKey ? ["-l", "-q", vertex, fragment] : ["-l", vertex, fragment], { encoding: "utf8" });
-        if (key === contactKey) for (const name of ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowLightIndex"]) {
+        if (key === contactKey) for (const name of ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowMaskLayout", "u_contactShadowLightSlots"]) {
           expect(linked).toContain(`${name}:`);
         }
       }
@@ -976,10 +976,10 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       expect(globalShaderSource(all)!.webgpu!.vertex).toContain("@location(5) joints: vec4<u32>");
       expect(textureNames(contact)).toContain("u_contactShadowMask");
       expect(textureNames(all)).not.toContain("u_contactShadowMask");
-      expect(globalShaderSource(contact)!.fragment).toContain("index == int(u_contactShadowLightIndex)");
-      expect(globalShaderSource(contact)!.fragment).toContain("auraGraphContactShadow(gl_FragCoord.xy)");
-      expect(globalShaderSource(contact)!.webgpu!.fragment).toContain("lightIndex == i32(aura.u_contactShadowLightIndex)");
-      expect(globalShaderSource(contact)!.webgpu!.fragment).toContain("auraGraphContactShadow(contactScreen)");
+      expect(globalShaderSource(contact)!.fragment).toContain("visibility *= a3dContactShadowLightFactor(index);");
+      expect(globalShaderSource(contact)!.fragment).toContain("float slotPlusOne = u_contactShadowLightSlots[row][lightIndex - row * 4];");
+      expect(globalShaderSource(contact)!.webgpu!.fragment).toContain("visibility *= auraGraphContactShadowLight(lightIndex, contactScreen);");
+      expect(globalShaderSource(contact)!.webgpu!.fragment).toContain("aura.u_contactShadowLightSlots[row]");
       expect(material.graphShadowVariant(material.shaderKey, 17)).toBeUndefined();
       material.dispose();
       expect(globalShaderSource(combined)).toBeUndefined();
@@ -1123,7 +1123,8 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       expect(command?.uniforms?.get("u_lightCount")).toBe(1);
       expect(Array.from((command?.uniforms?.get("u_lightData") as Float32Array).slice(0, 4))).toEqual([0.25, 0.5, 1, 3]);
       expect(command?.uniforms?.get("u_a3dEnvAmbient")).toEqual([0.8, 0.4, 0.2]);
-      expect(command?.uniforms?.get("u_cameraPosition")).toEqual([2, 3, 4]);
+      // ForwardPass caches the camera position as one Float32Array per distinct position (no per-draw array allocation).
+      expect(Array.from(command?.uniforms?.get("u_cameraPosition") as Float32Array)).toEqual([2, 3, 4]);
     } finally { geometry.dispose(); runtime.dispose(); image.dispose(); environmentCube.dispose(); device.dispose(); }
   });
 
@@ -1786,7 +1787,7 @@ void main() { outColor = vec4(u_data.items[1].weights[0] + u_weights[1] + float(
       expect(mock.draws()).toBe(1);
       expect(checkedDraw).toHaveBeenCalledTimes(1);
       expect(mock.groups.some((group) => group.entries.some((entry) => (entry.resource as { label?: string }).label === maskTarget.colorTexture.label))).toBe(true);
-      expect(mock.modules.some((source) => source.includes("auraGraphContactShadow(contactScreen)") && source.includes("input.position.xy"))).toBe(true);
+      expect(mock.modules.some((source) => source.includes("auraGraphContactShadowLight(lightIndex, contactScreen)") && source.includes("input.position.xy"))).toBe(true);
       const translated = new Float32Array(identity); translated[12] = 3;
       device.beginFrame(8, 8); device.setRenderTarget(output);
       new ForwardPass({ items: [{ geometry: skinned, material, modelMatrix: identity, instanceTransforms: new Float32Array([...identity, ...translated]),

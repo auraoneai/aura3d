@@ -1,0 +1,82 @@
+{
+  "lane": "post-chain/temporal (audit row 21)",
+  "route": "examples/post-chain-verify/index.html",
+  "module": "examples/post-chain-verify/cases/temporal.ts (export temporalCases)",
+  "backends": [
+    "webgl2",
+    "webgpu"
+  ],
+  "howToCapture": "Serve the repo root with the Vite dev server, open /examples/post-chain-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu --headless=new), wait for body[data-aura3d-ready=\"true\"] and read the published TemporalCaseReport. Each case steps the app at a fixed 1/60 s, captures its own frames with app.screenshot() and computes metrics in the page; report.pass is the verdict and report.failures names each failed criterion. Every case also fails when report.backend differs from the requested backend, when renderer warnings contain TEMPORAL_INPUTS_UNAVAILABLE, or when the named post stages are missing from report.stagesRan. Keep the 1280x720 canvas at pixelRatio 1 (the regions below are fractions of that frame).",
+  "cases": [
+    {
+      "id": "taa-high-static",
+      "url": "/examples/post-chain-verify/index.html?case=taa-high-static&backend={backend}",
+      "tier": "high",
+      "frames": "32 warmup frames, then frames N and N+1 captured",
+      "pass": [
+        "report.antiAlias.mode is \"taa\" (High auto AA resolves TAA, sampleCount 1).",
+        "report.stagesRan contains an S5 history record (\"S5:taa\" on WebGPU, \"S5:history:frames=N\" on WebGL2).",
+        "edgeFlickerFraction <= 0.01: under 1% of pixels in the wire region (x 0.25-0.75, y 0.2-0.75) change luma by more than 0.06 between frames N and N+1.",
+        "edgeMeanAbsDiff <= 0.008 over the same region.",
+        "Visually: nine thin white slanted wires on a dark wall, edges smooth (no stair steps), no shimmer between the two captures."
+      ],
+      "frameBudgetMs": 16.7
+    },
+    {
+      "id": "taa-moving-skinned",
+      "url": "/examples/post-chain-verify/index.html?case=taa-moving-skinned&backend={backend}",
+      "tier": "high",
+      "frames": "24 warmup frames on the clean wall, then 60 frames of the Soldier running +x at 3 m/s",
+      "pass": [
+        "report.stagesRan contains an S5 history record; renderer warnings have no TEMPORAL_UNSUPPORTED_GEOMETRY.",
+        "trailLumaDelta <= 0.03: in the strip 7-22% of the frame width behind the runner, mean |luma(frame) - luma(clean wall)| stays at most 0.03.",
+        "trailFractionAboveDelta <= 0.02: at most 2% of that strip differs from the clean wall by more than 0.08 luma (no ghost silhouette).",
+        "silhouetteContrast >= 0.05 at the runner's projected column (guards against a vacuous pass with the runner off-frame).",
+        "Visually: a crisp running soldier, no dark smear or double image behind it, limbs not smeared."
+      ],
+      "frameBudgetMs": 16.7
+    },
+    {
+      "id": "taa-instanced-morph",
+      "url": "/examples/post-chain-verify/index.html?case=taa-instanced-morph&backend={backend}",
+      "tier": "ultra",
+      "frames": "24 warmup frames, then 48 frames of 64 orbiting instanced cubes and the RobotExpressive 'Surprised' morph oscillating, then one more frame",
+      "pass": [
+        "report.stagesRan contains an S5 history record; no TEMPORAL_UNSUPPORTED_GEOMETRY warning.",
+        "instanceTrailLumaDelta minus 0.6 x instanceCoverage <= 0.035 in the band x 0.05-0.3, y 0.12-0.35: the band differs from the clean background only where cubes are, not along their past path.",
+        "morphFlickerFraction <= 0.03: under 3% of head-region pixels (x 0.44-0.56, y 0.18-0.36) change by more than 0.12 luma between the last two frames.",
+        "Visually: dark cubes with sharp edges along their orbit and no streaks; the robot's face changes expression without a smeared double face."
+      ],
+      "frameBudgetMs": 16.7
+    },
+    {
+      "id": "motion-blur-object",
+      "url": "/examples/post-chain-verify/index.html?case=motion-blur-object&backend={backend}",
+      "tier": "high",
+      "frames": "16 frames of a 12-spoke wheel spinning at 9 rad/s, once without and once with effects.motionBlur({ intensity: 1, samples: 12 }); static camera",
+      "pass": [
+        "report.stagesRan contains \"S7:velocity-object\" and \"S7:motion-blur-12x16\" (blur reads the per-object velocity buffer on both backends).",
+        "wheelSharpnessLoss >= 0.35: the luma gradient in the wheel region (x 0.42-0.58, y 0.18-0.36) drops by at least 35% against the unblurred run.",
+        "backdropSharpnessLoss <= 0.05: the static striped backdrop strip (x 0.05-0.2) keeps at least 95% of its horizontal gradient.",
+        "Visually: spokes smear along their circular motion into a disc; the vertical background stripes stay crisp."
+      ],
+      "frameBudgetMs": 16.7
+    },
+    {
+      "id": "taa-medium-cost",
+      "url": "/examples/post-chain-verify/index.html?case=taa-medium-cost&backend={backend}",
+      "tier": "medium",
+      "frames": "Three runs of the same 400-object scene, each 30 warmup + 120 timed frames: Medium with authored MSAA 4x, High with tier TAA (full S5 kernel reference), Medium with tier TAA (medium S5 kernel). Then, in the Medium TAA app: one clean capture, 40 frames of a bright 0.5 m box crossing the dark sky band at 3 m/s, one capture.",
+      "pass": [
+        "Medium TAA run: report.antiAlias.mode is \"taa\" and report.stagesRan contains \"S5:taa-medium\" (5-tap moments, fixed gamma, bilinear history). MSAA run resolved \"msaa\". The High reference resolved \"taa\" and ran \"S5:taa-full\" (checked in-page; failure messages name it).",
+        "taaMedianMs <= 16.7 (GPU time from diagnostics().renderer.frameTiming when available, else wall time per stepped frame).",
+        "taaOverMsaaRatio <= 1.1: Medium TAA (medium kernel) costs at most 10% more than Medium MSAA 4x on the same scene.",
+        "Informational, not gated: mediumOverFullTaaRatio = taaMedianMs / fullTaaMedianMs (High also differs in DPR cap and tier post rows, so it is a kernel-cost hint, expected < 1).",
+        "Ghosting (medium kernel): trailLumaDelta <= 0.03 and trailFractionAboveDelta <= 0.02 (fraction of pixels differing by > 0.08 luma) in the strip 7-20% of the frame width behind the box (y 0.28-0.43) against the clean capture; silhouetteContrast >= 0.05 at the box's projected column (guards against a vacuous pass).",
+        "Visually: a crisp bright cube over the dark sky with no bright smear or double image behind it; crowd cube edges smooth.",
+        "Record taaMedianMs, taaP95Ms, msaaMedianMs, msaaP95Ms, fullTaaMedianMs, fullTaaP95Ms for both backends. If the cost criteria fail on the reference GPU, report the numbers; the decision input is whether Medium keeps TAA as its C-27 default."
+      ],
+      "frameBudgetMs": 16.7
+    }
+  ]
+}

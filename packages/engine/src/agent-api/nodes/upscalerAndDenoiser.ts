@@ -108,9 +108,11 @@ export interface AuraFfxDenoiseOptions {
 
 /**
  * Scene-graph compatible builder returned by `rendererUpscaler(options?)`.
- * Mount `.postPass` via `app.post?.addPostPass(upscaler.postPass)`, drop into
- * `scene().add(renderer.upscaler(...))`, or call `.createController()` for live
- * zero-allocation per-frame Halton(2,3) jitter & `p95-120` dynamic scaling.
+ * Adding it to a scene (`scene().add(renderer.upscaler(...))`) mounts `.postPass` on `app.post` automatically while the
+ * node is in the scene and visible (WebGL2 and WebGPU), and releases it when the node is removed. Do not also call
+ * `app.post.addPostPass(upscaler.postPass)` for a mounted node (the duplicate is skipped with
+ * `EFFECT_POST_PASS_ALREADY_MOUNTED`); mount `.postPass` by hand only when the node is not in the scene. Call
+ * `.createController()` for live zero-allocation per-frame Halton(2,3) jitter & `p95-120` dynamic scaling.
  */
 export class AuraUpscalerBuilder implements AuraGroupNode {
   readonly kind = "group" as const;
@@ -223,7 +225,8 @@ export function rendererUpscaler(
         dynamicScale: normalized.dynamicScale,
         temporal: shaders.temporal,
         postPass
-      }
+      },
+      auraPostPasses: [postPass]
     }
   };
 
@@ -283,6 +286,10 @@ export class AuraFfxDenoiseBuilder extends AuraNodeBuilder<AuraGroupNode> {
 /**
  * One-line AMD FidelityFX-style temporal shadow & reflection denoiser + lazy Intel
  * OIDN fp16 progressive beauty-shot denoiser (`effects.ffxDenoise(options?)`).
+ * Adding the node to a scene mounts `.postPass` (the primary stage: shadows, reflections, OIDN beauty or the combined
+ * stage when several are enabled) on `app.post` automatically while the node is visible, on WebGL2 and WebGPU.
+ * `shadowPass` / `reflectionPass` / `oidnBeautyPass` are the single-stage variants for custom chains; they are not
+ * mounted by the node (the primary pass already covers the enabled stages).
  */
 export function effectsFfxDenoise(options: AuraFfxDenoiseOptions = {}): AuraFfxDenoiseBuilder {
   const normalized = validateDenoiserOptions(options);
@@ -367,7 +374,8 @@ export function effectsFfxDenoise(options: AuraFfxDenoiseOptions = {}): AuraFfxD
         shadowPass,
         reflectionPass,
         oidnBeautyPass
-      }
+      },
+      auraPostPasses: [postPass]
     }
   };
 

@@ -46,7 +46,7 @@ export default defineArtDirection({
     // Crown Arena: the follow-spot (tungsten); outdoor venues swap it for their sun, still the one shadowed key.
     key: { type: "spot", colorTemperatureK: 3200, shadow: true },
     fill: "ibl",
-    // Two back rims in the fighters' colours, plus Neo-Tokyo's two rect panels.
+    // Two warm-neutral back rims (BACK_RIM_TONE), plus Neo-Tokyo's two rect panels.
     practicals: 4,
     environment: { hdri: "warm_bar", background: "enclosed" },
     exposureEV: 0

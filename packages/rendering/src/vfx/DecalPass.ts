@@ -379,7 +379,7 @@ export class DecalPass {
     const ib = this.ensureSlotBuffer(slotIndex, "index", geometry.indices.byteLength, "ib");
     this.device.updateBuffer(ib, 0, geometry.indices);
 
-    const texture = this.options.resolveTexture?.(geometry.pageKey) ?? null;
+    const texture = geometry.texture ?? this.options.resolveTexture?.(geometry.pageKey) ?? null;
     const defines: DecalProgramDefines = {
       albedoTexture: texture !== null,
       normalTexture: false,

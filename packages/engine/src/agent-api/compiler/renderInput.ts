@@ -43,6 +43,7 @@ import { colorToLinearRgba } from "../colorUtils.js";
 import { assertSdfTextMaterialSupported } from "../nodes/text3d.js";
 import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { createModelMatrixV2, parentTransformOf, sourceSceneNodeOf } from "./sceneGraph.js";
+import { meshPaintAnchorKeys, meshPaintFollowOf, meshPaintOverlayMatrix, type MeshPaintFollowSpec } from "../nodes/meshPaintFollow.js";
 import { multiplyMat4Into } from "../sceneGraph.js";
 import { collectEmbeddedModelLights, composeEmbeddedLights } from "./modelEmbeddedLights.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
@@ -1229,6 +1230,18 @@ function createProductionRuntimeRendererInputOwned(
   const sdfOcclusionTest = hasSdfEntries
     ? createSceneLabelOcclusionTest(snapshot, cameraPosition, runtimeNodes)
     : undefined;
+  // effects.meshPaint overlays: anchor model matrices drawn this frame, and overlay items to re-place after the loop.
+  const paintAnchorMatrices = new Map<string, Float32Array>();
+  const paintAnchorPresent = new Set<string>();
+  let paintOverlays: { readonly index: number; readonly item: RenderItem; readonly node: AuraPrimitiveNode; readonly follow: MeshPaintFollowSpec; readonly query: RenderItem[] | undefined }[] | undefined;
+  const anyPaintOverlay = primitiveEntries.some((entry) => meshPaintFollowOf(entry.node) !== undefined);
+  const paintKeysOf = (node: AuraPrimitiveNode): readonly string[] => {
+    const source = sourceSceneNodeOf(node);
+    const keys = [...meshPaintAnchorKeys(node, node.runtime?.id)];
+    if (source && source !== node) for (const key of meshPaintAnchorKeys(source, undefined)) if (!keys.includes(key)) keys.push(key);
+    return keys;
+  };
+  if (anyPaintOverlay) for (const entry of primitiveEntries) for (const key of paintKeysOf(entry.node)) paintAnchorPresent.add(key);
   for (const [primitiveIndex, entry] of primitiveEntries.entries()) {
     const primitiveQueryItems = queryItemsFor(entry.node);
     const primitiveHandle = renderableRuntimeHandle(entry.node, runtimeNodes);
@@ -1365,8 +1378,38 @@ function createProductionRuntimeRendererInputOwned(
           })() : {})
     };
     const identifiedItem = withAdvancedLightingOrigin(submittedItem, currentState.node);
+    if (anyPaintOverlay) {
+      const follow = meshPaintFollowOf(entry.node);
+      if (follow) (paintOverlays ??= []).push({ index: items.length, item: identifiedItem, node: currentState.node, follow, query: primitiveQueryItems });
+      else if (submittedItem.modelMatrix) for (const key of paintKeysOf(entry.node)) if (!paintAnchorMatrices.has(key)) paintAnchorMatrices.set(key, submittedItem.modelMatrix as Float32Array);
+    }
     items.push(identifiedItem);
     primitiveQueryItems?.push(identifiedItem);
+  }
+  if (paintOverlays) {
+    // Overlay world = anchor world (this frame) · inverse(anchor paint-space base) · overlay's own matrix, so the paint
+    // follows the target's full transform (rotation, scale, parents, animation). An anchor that is in the scene but not
+    // drawn this frame (hidden, LOD-culled) hides its overlay too; an anchor that is not in the scene leaves the overlay
+    // at its authored placement.
+    const drop = new Set<number>();
+    for (const overlay of paintOverlays) {
+      const keys = [overlay.follow.anchorKey, ...(overlay.follow.anchorRuntimeId ? [`rt:${overlay.follow.anchorRuntimeId}`] : [])];
+      const key = keys.find((k) => paintAnchorMatrices.has(k));
+      if (!key) {
+        if (keys.some((k) => paintAnchorPresent.has(k))) drop.add(overlay.index);
+        continue;
+      }
+      const own = overlay.item.modelMatrix ?? identityMat4();
+      const placed = withAdvancedLightingOrigin({ ...overlay.item, modelMatrix: meshPaintOverlayMatrix(paintAnchorMatrices.get(key)!, overlay.follow.inverseBase, own) }, overlay.node);
+      items[overlay.index] = placed;
+      const q = overlay.query?.indexOf(overlay.item) ?? -1;
+      if (q >= 0) overlay.query![q] = placed;
+    }
+    if (drop.size > 0) {
+      const dropped = new Set([...drop].map((index) => items[index]!));
+      for (let i = items.length - 1; i >= 0; i -= 1) if (drop.has(i)) items.splice(i, 1);
+      for (const list of queryItems.values()) for (let i = list.length - 1; i >= 0; i -= 1) if (dropped.has(list[i]!)) list.splice(i, 1);
+    }
   }
   const postFlagOn = authoredPostContextFor(canvas)?.flags.post === true;
   const directPath = isDirectRenderPath(canvas);
@@ -1376,11 +1419,14 @@ function createProductionRuntimeRendererInputOwned(
   const getUnsupportedTemporal = (): RenderItem | undefined => {
     if (unsupportedTemporalChecked) return unsupportedTemporalValue;
     unsupportedTemporalChecked = true;
-    const legacyOnly = !postFlagOn;
+    // Flag on, the renderer owns object motion (ObjectMotionPass): rigid, instanced, skinned, morphed and batched
+    // draws reproject their previous pose, and transparent, line and point draws mark reactive coverage, so every
+    // item is supported. Only the legacy camera-velocity history needs opaque rigid triangles.
+    if (postFlagOn) return undefined;
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i]!;
       const base = item.material && "baseMaterial" in item.material ? item.material.baseMaterial : item.material;
-      if ((legacyOnly && (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length)) ||
+      if (item.skinning || item.morphTargets?.length || item.instanceTransforms?.length ||
         item.geometry.topology !== "triangles" || base?.renderState.blend) {
         unsupportedTemporalValue = item;
         break;

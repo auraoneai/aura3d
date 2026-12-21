@@ -366,7 +366,7 @@ export interface AuraLightingRuntime {
 }
 // AuraApp.lighting: AuraLightingRuntime   (via C-38)
 // decals.blobShadow({ name?, position?, footprint?, opacity?, color? }); shadows.contact stays as deprecated alias
-// effects.contactShadows(o?: { length?; thickness?; steps?: 8|12|16; intensity?; lights?: "sun"|"shadowed" })
+// effects.contactShadows(o?: { length?; thickness?; steps?: 8|12|16; intensity?; lights?: "shadowed" (default: every shadow-casting directional/spot/point light) | "sun" (directional only) })
 // probes.reflection(o: { name; position; box?; resolution?; update?; blendDistance?; priority?; intensity? }); probes.irradianceVolume(o: { name; bounds; resolution: [n,n,n]; update?; intensity? })
 
 /**

@@ -437,7 +437,7 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0)");
     expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
     expect(program.fragment).not.toContain("material.lights[index * 6u");
-    expect(program.fragment).toContain("f32(index) == material.contactShadow.w");
+    expect(program.fragment).toContain("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);");
     expect(program.fragment).toContain("generatedForwardShadow(input.worldPosition, n, light.direction)");
     expect(program.fragment).toContain("generatedLocalShadow(directionKind.w, areaRight.w");
     expect(program.fragment).toContain("generatedPointShadow(input.worldPosition, n, light.direction)");
@@ -989,16 +989,18 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     const contactFeatures = normalizeProgramFeatures({ ...features, shadows: { ...features.shadows, contact: true } });
     const contactGenerated = generateProgramImpl(contactFeatures, { flags });
     const contactProgram = createGeneratedPbrProgram(contactGenerated.descriptor!);
-    expect(contactProgram.fragment).toContain("let contactUv = input.position.xy / material.contactShadow.yz");
-    expect(contactProgram.fragment).toContain("castsShadow >= 0.5 && shadowKind <= 0.5 && material.contactShadow.x > 0.0 && f32(index) == material.contactShadow.w");
-    expect(contactProgram.fragment).toContain("light.radiance *= mix(1.0, visibility, clamp(material.contactShadow.x, 0.0, 1.0))");
+    expect(contactProgram.fragment).toContain("fn generatedContactShadowLight(lightIndex: i32, fragment: vec2<f32>) -> f32");
+    expect(contactProgram.fragment).toContain("let slotPlusOne = material.contactSlots[row][lightIndex - row * 4];");
+    expect(contactProgram.fragment).toContain("let local = clamp(fragment / material.contactShadow.yz, halfTexel, vec2<f32>(1.0) - halfTexel);");
+    expect(contactProgram.fragment).toContain("light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);");
     const contactShader = device.createShaderProgram({ label: "contact", marker: GENERATED_PROGRAM_MARKER,
       vertex: contactGenerated.vertex, fragment: contactGenerated.fragment, generatedProgram: contactGenerated.descriptor! });
     const mask = device.createRenderTarget({ width: 1, height: 1, depth: false, format: "rgba8" });
     device.setRenderTarget(mask); device.clear([1, 1, 1, 1]); device.setRenderTarget(target);
     const contactUniforms = new Map(uniforms);
     const contactLights = new Float32Array(24); contactLights[14] = 1;
-    contactUniforms.set("u_lightData", contactLights); contactUniforms.set("u_contactShadowLightIndex", 0);
+    const slotsFor = (entries: Record<number, number>) => { const table = new Float32Array(64); for (const [index, slot] of Object.entries(entries)) table[Number(index)] = slot + 1; return table; };
+    contactUniforms.set("u_lightData", contactLights); contactUniforms.set("u_contactShadowLightSlots", slotsFor({ 0: 0 }));
     contactUniforms.set("u_contactShadowMask", new TextureBinding({ name: "u_contactShadowMask", texture: mask.colorTexture }));
     contactUniforms.set("u_contactShadowMaskStrength", 0.5); contactUniforms.set("u_contactShadowMaskViewport", [2, 2]);
     const contactDraw = { ...draw, shader: contactShader, uniforms: contactUniforms };
@@ -1008,7 +1010,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     expect((contactGroup.entries.find(({ binding }) => binding === 64)!.resource as { texture: unknown }).texture).toBe(device.getNativeTexture(mask.colorTexture));
     const badViewport = new Map(contactUniforms); badViewport.set("u_contactShadowMaskViewport", [1, 2]);
     expect(() => device.draw({ ...contactDraw, uniforms: badViewport })).toThrow(/mask and viewport/);
-    const badLight = new Map(contactUniforms); badLight.set("u_contactShadowLightIndex", 1);
+    const badLight = new Map(contactUniforms); badLight.set("u_contactShadowLightSlots", slotsFor({ 1: 0 }));
     expect(() => device.draw({ ...contactDraw, uniforms: badLight })).toThrow(/mask and viewport/);
     const badMask = new Map(contactUniforms); badMask.set("u_contactShadowMask", new TextureBinding({ name: "u_contactShadowMask", texture: target.colorTexture }));
     expect(() => device.draw({ ...contactDraw, uniforms: badMask })).toThrow(/attached for writing/);
@@ -1020,7 +1022,7 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
     const contactOnlySource = generateProgramImpl(contactOnly, { flags });
     const contactOnlyProgram = createGeneratedPbrProgram(contactOnlySource.descriptor!);
     expect(contactOnlyProgram.resources.some(resource => resource.uniform === "u_shadowMapTexture")).toBe(false);
-    expect(contactOnlyProgram.fragment).toContain("f32(index) == material.contactShadow.w");
+    expect(contactOnlyProgram.fragment).toContain("generatedContactShadowLight(i32(index), input.position.xy)");
     const contactOnlyShader = device.createShaderProgram({ label: "contact-only", marker: GENERATED_PROGRAM_MARKER,
       vertex: contactOnlySource.vertex, fragment: contactOnlySource.fragment, generatedProgram: contactOnlySource.descriptor! });
     device.draw({ ...contactDraw, shader: contactOnlyShader });
@@ -1031,11 +1033,12 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
       vertex: twoSunSource.vertex, fragment: twoSunSource.fragment, generatedProgram: twoSunSource.descriptor! });
     const twoSunLights = new Float32Array(48); twoSunLights[14] = 1; twoSunLights[38] = 1;
     const twoSunUniforms = new Map(contactUniforms); twoSunUniforms.set("u_lightCount", 2); twoSunUniforms.set("u_lightData", twoSunLights);
-    twoSunUniforms.set("u_contactShadowLightIndex", 1);
+    twoSunUniforms.set("u_contactShadowLightSlots", slotsFor({ 0: 0, 1: 1 }));
     device.draw({ ...contactDraw, shader: twoSunShader, uniforms: twoSunUniforms });
     const contactPacked = packGeneratedPbrMaterialUniforms(twoSunUniforms);
-    expect(new DataView(contactPacked.buffer, contactPacked.byteOffset, contactPacked.byteLength).getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.contactShadow! + 12, true)).toBe(1);
-    const uncompiledLight = new Map(twoSunUniforms); uncompiledLight.set("u_contactShadowLightIndex", 1);
+    const contactView = new DataView(contactPacked.buffer, contactPacked.byteOffset, contactPacked.byteLength);
+    expect([0, 4, 8].map((byte) => contactView.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.contactSlots! + byte, true))).toEqual([1, 2, 0]);
+    const uncompiledLight = new Map(twoSunUniforms);
     expect(() => device.draw({ ...contactDraw, shader: contactOnlyShader, uniforms: uncompiledLight })).toThrow(/lights exceed the selected/);
     const localFeatures = normalizeProgramFeatures({ lighting: "lit", maps: {}, extensions: [], environment: "none",
       lights: { ...lights, point: 1 }, shadows: { ...shadow, cascades: 0, localShadows: 6 } });
@@ -1644,13 +1647,16 @@ describe("generated PBR irradiance-volume WebGPU bindings", () => {
             const contact = new Map(clusterUniforms);
             contact.set("u_contactShadowMask", new TextureBinding({ name: "u_contactShadowMask", texture: mask.colorTexture }));
             contact.set("u_contactShadowMaskStrength", 0.5); contact.set("u_contactShadowMaskViewport", [2, 2]);
-            contact.set("u_contactShadowLightIndex", 16);
+            const clusterSlots = new Float32Array(64); clusterSlots[16] = 1;
+            contact.set("u_contactShadowLightSlots", clusterSlots);
             device.draw({ ...clusterDraw, shader: contactShader, uniforms: contact });
             const lightData = (lightTexture.getMipLevel(0)!.data as Float32Array).slice();
-            const changedLight = lightData.slice(); changedLight[16 * 24 + 14] = 0; lightTexture.updateMip(0, changedLight);
-            expect(() => device.draw({ ...clusterDraw, shader: contactShader, uniforms: contact })).toThrow(/contact shadow requires/i);
-            lightTexture.updateMip(0, lightData);
-            contact.set("u_contactShadowLightIndex", 15);
+            void lightData;
+            // A slot that is not a whole mask channel index is rejected.
+            const fractional = new Float32Array(64); fractional[16] = 1.5;
+            expect(() => device.draw({ ...clusterDraw, shader: contactShader, uniforms: new Map([...contact, ["u_contactShadowLightSlots", fractional]]) })).toThrow(/contact shadow requires/i);
+            const outside = new Float32Array(64); outside[40] = 1;
+            contact.set("u_contactShadowLightSlots", outside);
             expect(() => device.draw({ ...clusterDraw, shader: contactShader, uniforms: contact })).toThrow(/contact shadow requires/i);
           } finally { mask.dispose(); }
         } finally { cluster.dispose(); }

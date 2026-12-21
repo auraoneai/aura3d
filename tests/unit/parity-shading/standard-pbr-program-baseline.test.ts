@@ -102,7 +102,8 @@ const EXPECTED: Readonly<Record<string, string>> = {
 // +20 vec4: csmFar2 / csmStart2 / csmNormal2 / csmRadius2 + csmMatrices2 (packed 5..8-level vsm clipmap, appended).
 // +11 vec4: voxelReflMin / Max / Resolution / Config + voxelReflLevels[7] (effects.voxelReflections).
 // Shader hashes re-recorded after lighting.clustered moved cluster slices to exponential depth (-log2(1 - z) / 16).
-const EXPECTED_MATERIAL_BLOCK_BYTES = 8144 + 213 * 16;
+// +17 vec4: contactLayout + contactSlots[16] (per-light contact-shadow mask atlas; only contact receivers declare them).
+const EXPECTED_MATERIAL_BLOCK_BYTES = 8144 + 230 * 16;
 
 function programFor(name: string, target: ProgramFeatures["target"]) {
   return generateProgramImpl(normalizeProgramFeatures({ ...VARIANTS[name]!, target }), { flags });

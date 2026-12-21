@@ -16,30 +16,30 @@ describe("heatsink look table", () => {
   });
 
   it("carries the HS-01 key rows, the cyan counter-rim and the VESPER-only up-fill", () => {
-    expect(CIRCUIT_LOOKS.grand.key).toEqual({ color: "#dce8ff", elevationDeg: 20, azimuthDeg: 150, intensity: 1.35 });
-    expect(CIRCUIT_LOOKS.dustfall.key).toEqual({ color: "#ffbe82", elevationDeg: 9, azimuthDeg: 35, intensity: 1.65 });
-    expect(CIRCUIT_LOOKS.vesper.key).toEqual({ color: "#b9a4ff", elevationDeg: 18, azimuthDeg: 300, intensity: 1 });
-    // Wave 2 6.4.2 anti-slop polish: muted neutral counter-rims (no harsh artificial cyan outline)
-    expect(CIRCUIT_LOOKS.grand.rim).toEqual({ color: "#b8d6ea", intensity: 0.2 });
-    expect(CIRCUIT_LOOKS.dustfall.rim).toEqual({ color: "#d8c4b0", intensity: 0.16 });
-    expect(CIRCUIT_LOOKS.vesper.rim).toEqual({ color: "#c2bce8", intensity: 0.18 });
+    expect(CIRCUIT_LOOKS.grand.key).toEqual({ color: "#e4eeff", elevationDeg: 24, azimuthDeg: 150, intensity: 2.15 });
+    expect(CIRCUIT_LOOKS.dustfall.key).toEqual({ color: "#ffbe82", elevationDeg: 14, azimuthDeg: 35, intensity: 2.15 });
+    expect(CIRCUIT_LOOKS.vesper.key).toEqual({ color: "#c8b6ff", elevationDeg: 22, azimuthDeg: 300, intensity: 1.85 });
+    // faef44a67b lighting lift: brighter neutral counter-rims (no harsh artificial cyan outline)
+    expect(CIRCUIT_LOOKS.grand.rim).toEqual({ color: "#b8dcff", intensity: 0.68 });
+    expect(CIRCUIT_LOOKS.dustfall.rim).toEqual({ color: "#e6d2bc", intensity: 0.48 });
+    expect(CIRCUIT_LOOKS.vesper.rim).toEqual({ color: "#d2ccf2", intensity: 0.62 });
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].upFill)).toEqual(["vesper"]);
   });
 
   it("carries the HS-03 environment intensities and the HS-05 fog rows; volumetric fog on DUSTFALL only", () => {
-    expect(CIRCUIT_ORDER.map((id) => CIRCUIT_LOOKS[id].environmentIntensity)).toEqual([0.45, 0.75, 0.48]);
-    expect(CIRCUIT_LOOKS.grand.fog).toEqual({ color: "#141b2c", density: 0.014 });
-    expect(CIRCUIT_LOOKS.dustfall.fog).toEqual({ color: "#5e4030", density: 0.016 });
-    expect(CIRCUIT_LOOKS.vesper.fog).toEqual({ color: "#252242", density: 0.012 });
+    expect(CIRCUIT_ORDER.map((id) => CIRCUIT_LOOKS[id].environmentIntensity)).toEqual([0.88, 1.08, 0.9]);
+    expect(CIRCUIT_LOOKS.grand.fog).toEqual({ color: "#192338", density: 0.011 });
+    expect(CIRCUIT_LOOKS.dustfall.fog).toEqual({ color: "#684836", density: 0.013 });
+    expect(CIRCUIT_LOOKS.vesper.fog).toEqual({ color: "#2c284d", density: 0.01 });
     expect(CIRCUIT_ORDER.filter((id) => CIRCUIT_LOOKS[id].volumetricFog)).toEqual(["dustfall"]);
   });
 
-  it("carries crisp balanced post rows: neutral high-threshold bloom 0.34/1.35, vignette 0.36, cruise and boost motion blur, grain on every circuit", () => {
+  it("carries crisp balanced post rows: neutral high-threshold bloom 0.34/1.35, vignette 0.16, cruise and boost motion blur, grain on every circuit", () => {
     for (const id of CIRCUIT_ORDER) {
       const look = CIRCUIT_LOOKS[id];
       expect(look.bloom.intensity).toBe(0.34);
       expect(look.bloom.threshold).toBe(1.35);
-      expect(look.vignette).toBe(0.36);
+      expect(look.vignette).toBe(0.16);
       expect(look.cruiseMotionBlur).toBeGreaterThan(0);
       expect(look.boostMotionBlur).toBeGreaterThan(look.cruiseMotionBlur);
     }

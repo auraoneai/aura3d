@@ -8,18 +8,19 @@
 //
 // Two modes, never both in one frame:
 //  - feeds shading (explicit opt-in or sub-flag): phase `shadows`, before the forward pass, renders its own half
-//    resolution depth, and publishes the mask to the forward store. Needs a shadow-casting directional light,
-//    because the mask is marched along that sun and only the sun's visibility term samples it; without one the
-//    pass does not run and a diagnostic says why.
+//    resolution depth, and publishes the mask to the forward store. Every visible shadow-casting light (directional,
+//    spot and point; `lights: "sun"` keeps only directional ones) is marched into its own mask channel, toward the
+//    light's position for spot and point lights, and forward lighting multiplies each channel into that light's
+//    contribution only. With no shadow-casting light the pass does not run and a diagnostic says why.
 //  - tier default (Ultra, no opt-in): phase `after-opaque` exactly as before WP-4 (scene depth, no extra depth
 //    pass, nothing published), so that path costs and renders what it always did.
 
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { captureFrameContributor, matchesFrameContributor, type FrameContributorFingerprint, type FrameContributorContext, type FrameContributor } from "../contracts/frameGraph";
-import { ContactShadowPass, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
+import { ContactShadowPass, MAX_CONTACT_SHADOW_LIGHTS, type ContactShadowLightInput, type ContactShadowOptions, type ContactShadowPassInput, CONTACT_MASK_BLACKBOARD_KEY } from "./ContactShadowPass";
 import { contactShadowMaskBelongsToView, contactShadowMaskDrawCounters, resolveContactShadowMask, setContactShadowMask, validContactShadowFrameIdentity } from "../forward/contactShadowMaskStore";
 import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
-import { isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
+import { collectLight, isLightVisibleInHierarchy, type CollectedLight } from "../LightCollector";
 import { sceneFromSource } from "../renderer/RenderShared";
 import { registerBenchmarkNonSceneContributor } from "../renderer/FrameGraph";
 import { isRegisteredCoreReplaySafeFeature, isRegisteredStockPrd04ReplaySafeFeature, registerStockOffscreenContributorVerifier, registerStockPrd02DepthFeatureVerifier } from "../program/StockRegistries";
@@ -66,8 +67,10 @@ interface ContactShadowsDiagnostics {
     readonly passExecuted: boolean;
     readonly depthSource: string;
     /**
-     * Set when the scene asked for the mask but nothing can show it this frame (no shadow-casting directional
-     * light, or no drawn program samples the mask). Absent when the mask is working or was not requested.
+     * Set when the scene asked for the mask but nothing can show it this frame: `no-shadow-casting-light` (no visible
+     * directional, spot or point light casts shadows), `no-shadow-casting-directional-light` (`lights: "sun"` without a
+     * casting sun), `no-drawn-program-samples-the-mask`, `degraded:*` or `producer-failed`. Absent when the mask is
+     * working or was not requested.
      */
     readonly unavailable?: string;
     /** Present only when `globalThis.__A3D_CONTACT_PROBE__ === true` (GPU diagnostics runs). */
@@ -128,7 +131,54 @@ function warnOnce(message: string, key = message): void {
   console.warn(`[prd02.contactShadows] ${message}`);
 }
 
+/** `diagnostics().shadows.contactShadows.unavailable` when the scene has no visible shadow-casting light to march. */
+export const CONTACT_SHADOWS_NO_CASTER_REASON = "no-shadow-casting-light";
+/** `lights: "sun"` and the scene has no shadow-casting directional light (its spot/point casters are not marched). */
 export const CONTACT_SHADOWS_NO_SUN_REASON = "no-shadow-casting-directional-light";
+
+/**
+ * March steps for spot and point lights per quality tier (the directional light keeps the requested `steps`). Tiers
+ * change step counts only: every shadow-casting light is marched on every tier that runs the pass.
+ */
+export const CONTACT_SHADOW_LOCAL_STEPS: Readonly<Record<AuraQualityTier, number>> = Object.freeze({ low: 8, medium: 8, high: 12, ultra: 16 });
+
+/** One marched light: its scene identity and the pass input. */
+export interface ContactShadowMarchedLight {
+  readonly source: object;
+  readonly input: ContactShadowLightInput;
+}
+
+/**
+ * Lights marched into the mask, in slot order: shadow-casting directional lights first, then spot and point casters,
+ * each group in collection order (stable frame to frame). `lights: "sun"` keeps the directional ones only. At most
+ * `MAX_CONTACT_SHADOW_LIGHTS` (the clustered forward per-tile capacity; the forward pass rejects a receiver whose
+ * light index is beyond it).
+ */
+export function contactShadowMarchedLights(ctx: FrameContributorContext, request: ContactShadowOptions): readonly ContactShadowMarchedLight[] {
+  const scene = sceneFromSource(ctx.source);
+  const collectedSource = (ctx.source as { readonly collectedLights?: Iterable<CollectedLight> }).collectedLights;
+  const collected: readonly CollectedLight[] = collectedSource !== undefined
+    ? [...collectedSource].filter((light) => isLightVisibleInHierarchy(light.source, scene?.root))
+    : (scene?.collectLights().filter((light) => isLightVisibleInHierarchy(light, scene.root) && light.castsShadow && light.kind !== "hemisphere" && light.kind !== "rect-area")
+      .map((light) => collectLight(light)) ?? []);
+  const directional: ContactShadowMarchedLight[] = [];
+  const local: ContactShadowMarchedLight[] = [];
+  const seen = new Set<object>();
+  for (const light of collected) {
+    if (!light.castsShadow || !light.source || seen.has(light.source)) continue;
+    if (light.kind === "directional") {
+      if (!light.direction.every(Number.isFinite) || Math.hypot(...light.direction) === 0) continue;
+      seen.add(light.source);
+      // `CollectedLight.direction` is the travel direction; the march wants the direction toward the light.
+      directional.push({ source: light.source, input: { kind: "directional", direction: [-light.direction[0], -light.direction[1], -light.direction[2]] } });
+    } else if ((light.kind === "spot" || light.kind === "point") && request.lights !== "sun") {
+      if (!light.position.every(Number.isFinite)) continue;
+      seen.add(light.source);
+      local.push({ source: light.source, input: { kind: "local", position: [light.position[0], light.position[1], light.position[2]] } });
+    }
+  }
+  return [...directional, ...local].slice(0, MAX_CONTACT_SHADOW_LIGHTS);
+}
 export const CONTACT_SHADOWS_NO_CONSUMER_REASON = "no-drawn-program-samples-the-mask";
 
 /** `ctx.tier` is a settings object — recover its tier name (the ctx carries
@@ -440,19 +490,6 @@ function portableContactDepthRepresentable(item: RenderItem, base: PortableShade
   return base.graphMaterial && !base.graphDisplaced && !item.skinning;
 }
 
-/** Match the first visible casting sun selected by prd02SunDirection, retaining its identity. */
-function contactSourceLight(ctx: FrameContributorContext): object | null {
-  const scene = sceneFromSource(ctx.source);
-  const collected = (ctx.source as { readonly collectedLights?: Iterable<CollectedLight> }).collectedLights;
-  if (collected !== undefined) {
-    for (const light of collected) {
-      if (light.kind === "directional" && light.castsShadow && isLightVisibleInHierarchy(light.source, scene?.root)) return light.source ?? null;
-    }
-    return null;
-  }
-  return scene?.collectLights().find(light => isLightVisibleInHierarchy(light, scene.root) && light.castsShadow && light.kind === "directional") ?? null;
-}
-
 /**
  * Orthographic cameras do not always say so: the frame camera's `projection` defaults to "perspective" when the scene
  * camera has no such field (OrthographicCamera has none), which on the first GPU orthographic run left the mask at all
@@ -490,7 +527,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
     private readonly request: ContactShadowOptions,
     private readonly mode: ContactMode,
     sunDirection: readonly [number, number, number] | null,
-    private readonly sourceLight: object | null,
+    private readonly marched: readonly ContactShadowMarchedLight[],
     cache: ContactPassCache,
     private readonly rayTraced: RayTracedSunShadowConfig | null = null
   ) {
@@ -502,6 +539,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
     // TOWARD the light (the forward shaders use `lightDirection = -direction` the same way).
     const input = {
       sunDirection: sunDirection ? ([-sunDirection[0], -sunDirection[1], -sunDirection[2]] as const) : ([0, 1, 0] as const),
+      ...(shading ? { lights: marched.map((light) => light.input), localSteps: Math.min(request.steps ?? 12, CONTACT_SHADOW_LOCAL_STEPS[tierNameOf(ctx) ?? "high"]) } : {}),
       camera: ctx.camera
         ? {
             viewMatrix: ctx.camera.viewMatrix,
@@ -571,7 +609,7 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         // none of the lit ones): warn only once the mask has gone unsampled for a sustained run of frames.
         const run = (noConsumerRuns.get(this.ctx.device) ?? 0) + 1;
         noConsumerRuns.set(this.ctx.device, run);
-        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask affects only the shadow-casting sun on eligible opaque receivers.");
+        if (run >= NO_CONSUMER_WARN_FRAMES) warnOnce("effects.contactShadows() has no visible effect: no drawn program samples the mask. The mask affects only shadow-casting lights on eligible opaque receivers.");
       } else if (last.maskedDraws > 0) {
         noConsumerRuns.delete(this.ctx.device);
       }
@@ -588,8 +626,8 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
       if (this.mode === "shading" && this.ctx.rasterViewportIsFull !== true) {
         throw new RenderDeviceError("Contact shadows require a verified full raster viewport", "CONTACT_SHADOW_VIEWPORT_UNSUPPORTED");
       }
-      if (this.mode === "shading" && !this.sourceLight) {
-        throw new RenderDeviceError("Contact shadows require an identifiable directional light", "CONTACT_SHADOW_LIGHT_IDENTITY_REQUIRED");
+      if (this.mode === "shading" && this.marched.length === 0) {
+        throw new RenderDeviceError("Contact shadows require an identifiable shadow-casting light", "CONTACT_SHADOW_LIGHT_IDENTITY_REQUIRED");
       }
       let depthItems: readonly RenderItem[] = this.ctx.items;
       if (this.mode === "shading") {
@@ -649,7 +687,8 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
         const position = this.ctx.camera?.position ?? [0, 0, 0];
         if (intensity > 0) {
           setContactShadowMask(this.ctx.device,
-            { texture: mask, width: context.width, height: context.height, strength: intensity, cameraPosition: [position[0], position[1], position[2]], sourceLight: this.sourceLight! },
+            { texture: mask, width: context.width, height: context.height, strength: intensity, cameraPosition: [position[0], position[1], position[2]],
+              sourceLight: this.marched[0]!.source, sourceLights: this.marched.map((light) => light.source), layout: this.pass.maskLayout() },
             this.ctx, this.pass.maskTarget() ?? undefined);
           if (!resolveContactShadowMask({ device: context.device, width: context.width, height: context.height, frame: this.ctx })) {
             throw new RenderDeviceError("Contact shadow mask could not be published for this frame", "CONTACT_SHADOW_PUBLICATION_FAILED");
@@ -788,7 +827,18 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
         }
         // An authored effects.contactShadows() still tunes the march that covers casters outside the BVH.
         const request: ContactShadowOptions = { ...(contactShadowOptIn(ctx) ?? {}), intensity: rayTraced.intensity };
-        return [new Prd02ContactShadowsRenderPass(ctx, request, "shading", sunDirection, contactSourceLight(ctx), cache, rayTraced)];
+        // The trace covers the sun (the first visible shadow-casting directional light, as collectShadowSystemLights
+        // picks it); spot and point casters keep their shadow maps in this mode.
+        const sun = contactShadowMarchedLights(ctx, { ...request, lights: "sun" }).slice(0, 1);
+        if (sun.length === 0) {
+          recordRayTracedSunShadows(ctx.device, false);
+          setContactShadowMask(ctx.device, undefined);
+          ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
+          recordUnavailable(ctx, CONTACT_SHADOWS_NO_SUN_REASON,
+            "shadows.rayTraced() has no visible effect: the scene has no shadow-casting directional light. Add a directional light with shadow: true.");
+          return [];
+        }
+        return [new Prd02ContactShadowsRenderPass(ctx, request, "shading", sunDirection, sun, cache, rayTraced)];
       }
       const request = contactShadowRequest(ctx);
       const feedsShading = contactShadowOptIn(ctx) !== null || ctx.flags.on(CONTACT_SHADOWS_SUB_FLAG);
@@ -800,28 +850,27 @@ export function createPrd02ContactShadowsContributor(): FrameContributor {
           ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
           return [];
         }
-        // The mask is marched along the shadow-casting sun and only that light's visibility samples it. With no
-        // such light there is no direction to march and no consumer, so do not guess one.
-        if (request.lights && request.lights !== "sun") {
-          warnOnce("CONTACT_SHADOW_LIGHTS_UNSUPPORTED: only the shadow-casting sun is marched. Additional shadowed lights retain their shadow maps.");
-        }
-        const { sunDirection } = collectShadowSystemLights(ctx);
-        if (!sunDirection) {
+        // Every shadow-casting light is marched toward itself; with none there is nothing to march and no consumer.
+        const marched = contactShadowMarchedLights(ctx, request);
+        if (marched.length === 0) {
           setContactShadowMask(ctx.device, undefined);
           ctx.blackboard.delete(CONTACT_MASK_BLACKBOARD_KEY);
+          const sunOnly = request.lights === "sun";
           recordUnavailable(
             ctx,
-            CONTACT_SHADOWS_NO_SUN_REASON,
-            "effects.contactShadows() has no visible effect: the scene has no shadow-casting directional light. The mask darkens the sun's light only; add a directional light with shadow: true."
+            sunOnly ? CONTACT_SHADOWS_NO_SUN_REASON : CONTACT_SHADOWS_NO_CASTER_REASON,
+            sunOnly
+              ? "effects.contactShadows({ lights: \"sun\" }) has no visible effect: the scene has no shadow-casting directional light. Add one with shadow: true, or use lights: \"shadowed\" to march spot and point casters."
+              : "effects.contactShadows() has no visible effect: the scene has no shadow-casting light. Give a directional, spot or point light shadow: true."
           );
           return [];
         }
-        return [new Prd02ContactShadowsRenderPass(ctx, request, "shading", sunDirection, contactSourceLight(ctx), cache)];
+        return [new Prd02ContactShadowsRenderPass(ctx, request, "shading", null, marched, cache)];
       }
       if (phase !== "after-opaque") return [];
       if (!request || !ctx.camera || feedsShading) return [];
       const { sunDirection } = collectShadowSystemLights(ctx);
-      return [new Prd02ContactShadowsRenderPass(ctx, request, "tier-default", sunDirection, null, cache)];
+      return [new Prd02ContactShadowsRenderPass(ctx, request, "tier-default", sunDirection, [], cache)];
     },
     dispose: () => {
       const failures: unknown[] = [];

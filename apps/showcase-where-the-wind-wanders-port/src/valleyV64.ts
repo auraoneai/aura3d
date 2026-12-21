@@ -117,7 +117,8 @@ export function createValleyV64Enhancements(options: ValleyV64Options): ValleyV6
   const pathFlowers = world.flowerMeadow({
     id: "valley-path-flower-meadow",
     name: "valley-path-flower-meadow",
-    budget: low ? 512 : 1024,
+    // The meadow budget floor is 1024 (one instance per 32x32 tile); Low already trims grass and understory.
+    budget: 1024,
     species: 5,
     worldExtent: 26,
     originX: -14,

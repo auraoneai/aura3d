@@ -1,10 +1,13 @@
 // PRD-07 P1-T13 — Aura effect-node lowering (PRD-07 §6.3.1 + §11 mapping).
-// Particles / flipbook-sprite lower to CpuEmitter descriptors; rain / snow
+// Particles / flipbook-sprite / pixel-vfx lower to CpuEmitter descriptors; rain / snow
 // lower to a §8.2 camera-following ProceduralVolumeEmitter spec (a point
 // emitter cannot fill a weather volume — it collapsed to a 5 cm needle at
 // the node origin and drew nothing); beam (light-beam) lowers to a beam
-// record; every other kind maps to `null` (post/other consumer — reported
-// in diagnostics as non-particle kinds).
+// record; gpu-compute-particles lowers to a compute batch; every other kind
+// names the consumer that draws it (post, decal pass, fog, atmosphere, ...).
+// An effect value no consumer handles lowers to consumer "none" WITH an
+// EFFECT_NO_CONSUMER diagnostic (console warning once per effect value), so no
+// effect node can silently draw nothing.
 
 import type { EmitterDescriptor } from "./CpuEmitter";
 import type { AuraVec3 } from "./CpuEmitter";
@@ -137,6 +140,13 @@ export interface EffectNodeLike extends AuraTransformSpec {
    * from the target's world position. Resolved per frame by `ProductionEffectSystem`, never by lowering.
    */
   readonly attachTo?: unknown;
+  /**
+   * Builder-owned configuration of the 6.4 effect nodes (`effects.decal`, `decals.gpuPool().toNode()`,
+   * `effects.gpuParticles`, `effects.pixelVfx`, `effects.audioReactive`). Read by lowering and the effect system.
+   */
+  readonly userData?: Readonly<Record<string, unknown>>;
+  /** pixel-vfx / flipbook: frames actually used on the sheet (absent: columns × rows). */
+  readonly frameCount?: number;
 }
 
 /**
@@ -201,15 +211,58 @@ export interface LoweredVolumeEffect {
   readonly sim: "procedural";
 }
 
+/**
+ * `effects.gpuParticles`: a GPU particle system (WebGPU compute or WebGL2 transform feedback, every slot on the GPU,
+ * collision against this frame's scene depth) drawn by the particle pass as a `source: "compute"` batch. `handleId` resolves the live
+ * `GpuComputeParticleSystem` through the effect handle registry.
+ */
+export interface LoweredComputeEffect {
+  readonly type: "compute";
+  readonly nodeId: string;
+  readonly effect: string;
+  readonly consumer: "particle-pass";
+  readonly sim: "gpu";
+  readonly handleId: string | undefined;
+  readonly batch: LoweredBatchSpec;
+}
+
+/**
+ * Which part of the engine draws a non-particle effect node:
+ * - `post`: the post chain (compiler post bridge, native post effects, or an auto-mounted builder post pass);
+ * - `scene-fog`: forward/volumetric fog; `atmosphere`: live atmosphere state (wetness);
+ * - `ribbon-pass` / `mesh-pass` / `decal-pass`: the matching PRD-07 frame contributor;
+ * - `shadow-system`: the compiler's PRD-02 shadow system (compiler/shadows.ts: contact, virtual, atlas and ray-traced shadows);
+ * - `scene-lighting`: the production renderer's scene-lighting driver (compiler/sceneLighting.ts: clustered lighting, GI,
+ *   lightmaps, radiance cache, voxel reflections);
+ * - `uniform-driver`: per-frame uniform/texture writes into materials and passes (`effects.audioReactive`);
+ * - `none`: nothing draws it — always reported as an `EFFECT_NO_CONSUMER` diagnostic.
+ */
+export type EffectConsumer = "post" | "scene-fog" | "atmosphere" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "shadow-system" | "scene-lighting" | "uniform-driver" | "none";
+
 export interface LoweredOtherEffect {
   readonly type: "other";
   readonly nodeId: string;
   readonly effect: string;
-  readonly consumer: "post" | "scene-fog" | "ribbon-pass" | "mesh-pass" | "decal-pass" | "scene-lighting" | "shadow-system" | "none";
+  readonly consumer: EffectConsumer;
   readonly sim: "none";
+  /** Set when `consumer` is "none": the effect value has no consumer and draws nothing. */
+  readonly diagnostic?: { readonly code: "EFFECT_NO_CONSUMER"; readonly message: string };
 }
 
-export type LoweredEffect = LoweredParticleEffect | LoweredBeamEffect | LoweredVolumeEffect | LoweredOtherEffect;
+export type LoweredEffect = LoweredParticleEffect | LoweredBeamEffect | LoweredVolumeEffect | LoweredComputeEffect | LoweredOtherEffect;
+
+/** Effect values reported once each (console) when they lower to consumer "none". */
+const noConsumerWarned = new Set<string>();
+
+/** Diagnostic for an effect value with no consumer; warns once per value on the console. */
+export function noConsumerDiagnostic(effect: string, nodeId: string): { readonly code: "EFFECT_NO_CONSUMER"; readonly message: string } {
+  const message = `effect node "${nodeId}" has effect "${effect}", which no renderer pass consumes: it draws nothing`;
+  if (!noConsumerWarned.has(effect)) {
+    noConsumerWarned.add(effect);
+    if (typeof console !== "undefined") console.warn(`EFFECT_NO_CONSUMER: ${message}`);
+  }
+  return { code: "EFFECT_NO_CONSUMER", message };
+}
 
 export interface LoweredBatchSpec {
   readonly blend: "alpha" | "premultiplied" | "additive" | "multiply";
@@ -223,6 +276,8 @@ export interface LoweredBatchSpec {
   readonly atlasKey: string;
   /** P6-T4: half-res path eligibility (default off). */
   readonly lowRes?: boolean;
+  /** Atlas sampling: "nearest" keeps pixel-art sheets (`effects.pixelVfx`) crisp; absent: linear. */
+  readonly atlasFilter?: "nearest";
 }
 
 const COLOR_TABLE: Record<string, readonly [number, number, number]> = {
@@ -593,7 +648,15 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
       const builtin = !textureUrl ? lowerSprite({ sprite: typeof node.sprite === "string" ? node.sprite : undefined }) : undefined;
       const columns = atlas && !builtin ? atlas.columns : builtin ? builtin.columns : Math.max(1, Math.round(node.spriteColumns ?? 8));
       const rows = atlas && !builtin ? atlas.rows : builtin ? builtin.rows : Math.max(1, Math.round(node.spriteRows ?? 8));
-      const frames = atlas && !builtin ? atlas.frames : builtin ? builtin.frames : columns * rows;
+      const gridFrames = columns * rows;
+      // Frame count: an `atlas` JSON's own count, a built-in sheet's, else `frameCount` (pixel-vfx sheets) within the grid.
+      const frames = atlas && !builtin
+        ? atlas.frames
+        : builtin
+          ? builtin.frames
+          : typeof node.frameCount === "number" && Number.isFinite(node.frameCount) && node.frameCount >= 1
+            ? Math.min(gridFrames, Math.floor(node.frameCount))
+            : gridFrames;
       const frameRate = node.frameRate ?? atlas?.fps ?? 24;
       const loop = node.loop ?? atlas?.loop ?? true;
       const stagger = flipbookFrameStagger(node.frameStagger);
@@ -648,6 +711,10 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
         }
       };
     }
+    case "pixel-vfx":
+      return lowerPixelVfx(node, nodeId, seedOverride);
+    case "gpu-compute-particles":
+      return lowerGpuComputeParticles(node, nodeId);
     case "light-beam":
       return { type: "beam", nodeId, effect, consumer: "beam-pass", sim: "procedural" };
     case "lightCone":
@@ -658,6 +725,9 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "meshParticles":
       return { type: "other", nodeId, effect, consumer: "mesh-pass", sim: "none" };
     case "decal":
+    // `effects.decal(spec)` and `decals.gpuPool().toNode()`: OBB decals drawn by the merged decal pass.
+    case "gpu-decal":
+    case "gpu-decal-pool":
       return { type: "other", nodeId, effect, consumer: "decal-pass", sim: "none" };
     case "fogVolume":
       return { type: "other", nodeId, effect, consumer: "scene-fog", sim: "none" };
@@ -669,7 +739,17 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
       return { type: "other", nodeId, effect, consumer: "shadow-system", sim: "none" };
     case "fog":
     case "volumetric-fog":
+    case "height-fog":
       return { type: "other", nodeId, effect, consumer: "scene-fog", sim: "none" };
+    // `weather.wet`: drives the live atmosphere wetness.
+    case "wetness":
+      return { type: "other", nodeId, effect, consumer: "atmosphere", sim: "none" };
+    // `effects.audioReactive`: per-frame uniform/texture writes (AudioReactiveDriver).
+    case "audio-reactive":
+      return { type: "other", nodeId, effect, consumer: "uniform-driver", sim: "none" };
+    // `effects.underwater`: its optical post pass is mounted by the effect system.
+    case "underwater":
+      return { type: "other", nodeId, effect, consumer: "post", sim: "none" };
     case "bloom":
     case "indirect-light":
     case "ambient-occlusion":
@@ -686,6 +766,16 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "film-grain":
     case "chromatic-aberration":
     case "god-rays":
+    // Native display-space post effects (postBridge.ts nativePostEffects).
+    case "pixelation":
+    case "halftone":
+    case "dot-screen":
+    case "glitch":
+    case "transition":
+    case "lens-dirt":
+    case "mask":
+    case "clear-mask":
+    case "afterimage":
       return { type: "other", nodeId, effect, consumer: "post", sim: "none" };
     // Read at mount by the production renderer's scene-lighting driver (compiler/sceneLighting.ts).
     case "clustered-lighting":
@@ -695,6 +785,81 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "voxel-reflections":
       return { type: "other", nodeId, effect, consumer: "scene-lighting", sim: "none" };
     default:
-      return { type: "other", nodeId, effect, consumer: "none", sim: "none" };
+      return { type: "other", nodeId, effect, consumer: "none", sim: "none", diagnostic: noConsumerDiagnostic(effect, nodeId) };
   }
+}
+
+/** Every effect value `lowerEffectNode` routes to a consumer (the default branch reports EFFECT_NO_CONSUMER). */
+export const CONSUMED_EFFECT_VALUES: readonly string[] = Object.freeze([
+  "particles", "rain", "snow", "flipbook-sprite", "pixel-vfx", "gpu-compute-particles", "light-beam", "lightCone",
+  "auroraRibbon", "trail", "meshParticles", "decal", "gpu-decal", "gpu-decal-pool", "fogVolume", "fog", "volumetric-fog",
+  "height-fog", "wetness", "contact-shadows", "virtual-shadow-maps", "shadow-atlas", "ray-traced-shadows",
+  "clustered-lighting", "global-illumination", "lightmap-bake", "radiance-cache", "voxel-reflections", "audio-reactive", "underwater", "bloom", "indirect-light",
+  "ambient-occlusion", "contact-occlusion", "color-grade", "anti-alias", "outline", "screen-space-reflections",
+  "depth-of-field", "motion-blur", "vignette", "film-grain", "chromatic-aberration", "god-rays", "pixelation",
+  "halftone", "dot-screen", "glitch", "transition", "lens-dirt", "mask", "clear-mask", "afterimage"
+]);
+
+function userDataRecord(node: EffectNodeLike, key: string): Readonly<Record<string, unknown>> | undefined {
+  const value = node.userData?.[key];
+  return value !== null && typeof value === "object" ? value as Readonly<Record<string, unknown>> : undefined;
+}
+
+/**
+ * `effects.pixelVfx(preset)`: the builder bakes the preset's procedural flipbook into a live sheet texture
+ * (`userData.auraPixelVfx.texture`); it plays as a camera-facing flipbook sprite of `size` metres at the node
+ * position, sampled with nearest filtering so the pixel art stays crisp. Without a sheet texture (a worker-cloned
+ * node) the procedural fireball sheet stands in and the EFFECT_PIXEL_VFX_SHEET_MISSING note is raised by the system.
+ */
+function lowerPixelVfx(node: EffectNodeLike, nodeId: string, seedOverride: number | undefined): LoweredEffect {
+  const data = userDataRecord(node, "auraPixelVfx") ?? userDataRecord(node, "auraVfx") ?? node.userData ?? {};
+  const columns = Math.max(1, Math.round(Number(data.columns ?? node.spriteColumns ?? 1)));
+  const rows = Math.max(1, Math.round(Number(data.rows ?? node.spriteRows ?? 1)));
+  const frameCount = Math.max(1, Math.round(Number(data.frameCount ?? columns * rows)));
+  const fps = Number(data.fps ?? node.frameRate ?? 12);
+  const size = typeof node.size === "number" ? node.size : typeof data.worldSize === "number" ? data.worldSize : 1;
+  const flip = lowerEffectNode({
+    ...node,
+    effect: "flipbook-sprite",
+    id: nodeId,
+    texture: data.texture ?? node.texture,
+    spriteColumns: columns,
+    spriteRows: rows,
+    frameCount,
+    frameRate: Number.isFinite(fps) && fps > 0 ? fps : 12,
+    size: [size, size],
+    loop: data.loop === false ? false : node.loop !== false,
+    blend: node.blend ?? "alpha"
+  }, seedOverride);
+  if (flip.type !== "emitter") return flip;
+  return { ...flip, effect: "pixel-vfx", batch: { ...flip.batch, atlasFilter: "nearest" } };
+}
+
+/**
+ * `effects.gpuParticles(options)`: a compute particle batch. Additive presets (sparks, magic) blend additively; smoke
+ * and debris alpha-blend. Soft depth uses the preset's `softDepthFade` distance.
+ */
+function lowerGpuComputeParticles(node: EffectNodeLike, nodeId: string): LoweredComputeEffect {
+  const data = userDataRecord(node, "auraGpuParticles") ?? node.userData ?? {};
+  const preset = typeof data.preset === "string" ? data.preset : "sparks";
+  const additive = preset === "sparks" || preset === "magic";
+  const blend: Blend = node.blend && VALID_BLENDS.has(node.blend) ? (node.blend as Blend) : additive ? "additive" : "alpha";
+  const softFade = typeof data.softDepthFade === "number" && data.softDepthFade > 0 ? data.softDepthFade : undefined;
+  return {
+    type: "compute",
+    nodeId,
+    effect: "gpu-compute-particles",
+    consumer: "particle-pass",
+    sim: "gpu",
+    handleId: typeof data.handleId === "string" ? data.handleId : undefined,
+    batch: {
+      blend,
+      shading: "unlit",
+      softDepth: softFade !== undefined,
+      ...(softFade !== undefined ? { softDistance: softFade } : {}),
+      stretch: false,
+      frameBlend: false,
+      atlasKey: "soft-dot"
+    }
+  };
 }

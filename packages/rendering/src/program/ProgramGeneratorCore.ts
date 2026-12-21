@@ -65,7 +65,7 @@ import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
 import { PROJECTED_SPOT_GLSL, projectorDeclarationsGLSL, projectorEvaluationGLSL, projectorSuffixes } from "../lighting/ProjectedSpotShader";
 import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, SHADOW_VARIANCE_ATLAS_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
-import { CONTACT_SHADOW_MASK_GLSL } from "../shaders/chunks/contact_shadow_mask.glsl";
+import { CONTACT_SHADOW_MASK_LIGHTS_GLSL } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { INDIRECT_DEFAULT_CHUNK_GLSL } from "./chunks/indirect_default.glsl";
 import { FOG_DEFAULT_CHUNK_GLSL } from "./chunks/fog_default.glsl";
 import { DEPTH_CHUNK_GLSL, DISTANCE_CHUNK_PARS_GLSL } from "./chunks/depth.glsl";
@@ -1035,7 +1035,8 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     if (f.features[PROJECTED_SPOT_FEATURE] === true) lines.push(projectorEvaluationGLSL(projectorSuffixes(f.features),
       "i", "u_lightData[i * 6 + 1]", "u_lightData[i * 6 + 2]", "u_lightData[i * 6 + 3]", "v_worldPosition", "radiance"));
     if (shadowed) lines.push(`    radiance *= ${shadowCall}(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);`);
-    if (contactShadowed) lines.push("    if (i == int(u_contactShadowLightIndex) && u_lightData[i * 6 + 3].z > 0.5) radiance *= a3dContactShadowMaskFactor(u_lightData[i * 6 + 2].w);");
+    // Every marched light (directional, spot or point) has a mask channel; the slot table says which one.
+    if (contactShadowed) lines.push("    radiance *= a3dContactShadowLightFactor(i);");
     if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, u_lightData[i * 6 + 1].xyz, v_worldPosition, N, L);");
     if (spotShadowed) lines.push("    radiance *= a3dLegacySpotShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, u_lightData[i * 6 + 1].xyz, u_lightData[i * 6 + 2].xyz, v_worldPosition, N, L);");
     if (localShadowed) lines.push("    radiance *= a3dLocalLightShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 4].w, u_lightData[i * 6 + 1].xyz, v_worldPosition, N, L);");
@@ -1058,7 +1059,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "lightIndex", "texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0)", "texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0)",
     "texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0)", "v_worldPosition", "radiance"));
   if (shadowed) lines.push(`    radiance *= ${shadowCall}(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, v_worldPosition, N, L);`);
-  if (contactShadowed) lines.push("    if (lightIndex == int(u_contactShadowLightIndex) && texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z > 0.5) radiance *= a3dContactShadowMaskFactor(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w);");
+  if (contactShadowed) lines.push("    radiance *= a3dContactShadowLightFactor(lightIndex);");
   if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, v_worldPosition, N, L);");
   if (spotShadowed) lines.push("    radiance *= a3dLegacySpotShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).xyz, v_worldPosition, N, L);");
   if (localShadowed) lines.push("    radiance *= a3dLocalLightShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(4, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, v_worldPosition, N, L);");
@@ -1412,7 +1413,7 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(lit ? [defines.LIGHTS_CLUSTERED && defines.A3D_PHOTOMETRIC_PROFILE
       ? LIGHTS_LEGACY_CHUNK_GLSL.replace(/(u_a3dPhotometric(?:Offsets|Meta))\[16\]/g, "$1[64]")
       : LIGHTS_LEGACY_CHUNK_GLSL, INDIRECT_DEFAULT_CHUNK_GLSL] : []),
-    ...(lit && f.shadows.contact ? [CONTACT_SHADOW_MASK_GLSL] : []),
+    ...(lit && f.shadows.contact ? [CONTACT_SHADOW_MASK_LIGHTS_GLSL] : []),
     ...(lit && (defines.A3D_LEGACY_POINT_SHADOW || defines.A3D_LEGACY_SPOT_SHADOW)
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
     ...(forwardShadowReceive(f) ? [cascadeReceiverGlsl(f.shadows.cascades,

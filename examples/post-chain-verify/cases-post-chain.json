@@ -1,0 +1,148 @@
+{
+  "lane": "post-chain",
+  "rows": [
+    20,
+    21,
+    22,
+    23,
+    36
+  ],
+  "route": "examples/post-chain-verify/",
+  "readySelector": "body[data-aura3d-ready=\"true\"]",
+  "report": "window.__AURA_POST_CHAIN_VERIFY__ (backend, quality, stagesRan, skipped, frameMs.mean/p95 over the last 120 frames)",
+  "capture": "1280x720, DPR 1, real Metal GPU, headless Chrome; capture each case on both backends",
+  "globalCriteria": [
+    "report.backend equals the requested backend (no fallback)",
+    "report.skipped contains none of: WEBGPU_AO_NATIVE_CHAIN_UNAVAILABLE, WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE, WEBGPU_DOF_SKIPPED:*, OUTLINE_TARGETS_WEBGL2_ONLY, POSTPROCESS_PASS_NOT_GPU:*",
+    "no WebGPU validation error in the console",
+    "WebGL2 and WebGPU captures of the same case: mean absolute luma difference < 6 (0-255), excluding film-grain noise cases where the limit is 10"
+  ],
+  "cases": [
+    {
+      "id": "ao-ssgi-legacy-ca",
+      "url": "examples/post-chain-verify/?case=ao-ssgi-legacy-ca&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=ao-ssgi-legacy-ca&backend=webgl2",
+      "row": 20,
+      "criteria": [
+        "stagesRan includes an S2 AO stage (S2:gtao or S2:sao) and S2:ssgi on WebGPU",
+        "the floor/column crease at the base of mid-column is at least 12 luma darker than floor 0.5 m away from it",
+        "red/blue fringes visible at the frame corners (R and B channel offset >= 1 px at the corners, 0 at centre)"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 9,
+        "webgl2": 11
+      }
+    },
+    {
+      "id": "ao-msaa-grain",
+      "url": "examples/post-chain-verify/?case=ao-msaa-grain&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=ao-msaa-grain&backend=webgl2",
+      "row": 20,
+      "criteria": [
+        "4x MSAA active (column silhouettes show intermediate-coverage edge pixels)",
+        "AO crease at the base of each column at least 12 luma darker than nearby open floor",
+        "grain: per-pixel luma standard deviation in a flat wall patch >= 2 and the patch differs between two consecutive frames"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 10,
+        "webgl2": 12
+      }
+    },
+    {
+      "id": "ao-ssgi-dof-ldr",
+      "url": "examples/post-chain-verify/?case=ao-ssgi-dof-ldr&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=ao-ssgi-dof-ldr&backend=webgl2",
+      "row": 20,
+      "criteria": [
+        "stagesRan includes S2 AO, S2:ssgi and S6:dof together",
+        "focus at 4.5 m: mid-column edge sharp (edge 10-90% rise <= 2 px), far wall checker blurred (checker contrast < 40% of the same region with DoF off)",
+        "AO crease present as in ao-ssgi-legacy-ca"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 12,
+        "webgl2": 14
+      }
+    },
+    {
+      "id": "dof-textured-instanced-transparent-msaa",
+      "url": "examples/post-chain-verify/?case=dof-textured-instanced-transparent-msaa&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=dof-textured-instanced-transparent-msaa&backend=webgl2",
+      "row": 22,
+      "criteria": [
+        "stagesRan includes S6:dof and S6:dof-transparent-depth",
+        "instanced crates near 4 m focus keep their 4-px checker (contrast >= 70% of the no-DoF capture); crates beyond 10 m are blurred (contrast < 40%)",
+        "the glass pane (in focus at ~4 m) has a sharp border (edge rise <= 2 px) while the far wall visible through it stays blurred",
+        "no halo: background blur does not bleed across the pane border by more than 3 px"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 13,
+        "webgl2": 15
+      }
+    },
+    {
+      "id": "dof-with-taa",
+      "url": "examples/post-chain-verify/?case=dof-with-taa&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=dof-with-taa&backend=webgl2",
+      "row": 22,
+      "criteria": [
+        "stagesRan includes S5:taa and S6:dof",
+        "focus at 8 m: far-column region sharper than near-column region (Laplacian variance ratio >= 3)",
+        "two captures 5 frames apart differ by mean luma < 1 (temporally stable)"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 13,
+        "webgl2": 15
+      }
+    },
+    {
+      "id": "outline-targets-msaa",
+      "url": "examples/post-chain-verify/?case=outline-targets-msaa&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=outline-targets-msaa&backend=webgl2",
+      "row": 36,
+      "criteria": [
+        "a #facc15 ring 2-4 px wide surrounds the visible silhouette of mid-column only (no yellow on near-column, far-column or wall edges)",
+        "where near-column occludes mid-column the ring is #38bdf8 (hidden ink), not yellow",
+        "report.skipped does not contain OUTLINE_TARGETS_WEBGL2_ONLY"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 8,
+        "webgl2": 9
+      }
+    },
+    {
+      "id": "outline-targets-moving",
+      "url": "examples/post-chain-verify/?case=outline-targets-moving&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=outline-targets-moving&backend=webgl2",
+      "row": 36,
+      "criteria": [
+        "an orange ring 3-5 px wide hugs the moving sphere in two captures 10 frames apart (ring centroid within 2 px of the sphere centroid in both)",
+        "no orange ink anywhere else"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 8,
+        "webgl2": 9
+      }
+    },
+    {
+      "id": "caller-depth-ao-webgpu",
+      "url": "examples/post-chain-verify/?case=caller-depth-ao-webgpu&backend=webgpu",
+      "alsoUrl": "examples/post-chain-verify/?case=caller-depth-ao-webgpu&backend=webgl2",
+      "row": 20,
+      "criteria": [
+        "report.backend equals the requested backend; the page did not throw (no WEBGPU_NATIVE_CHAIN_REQUIRED)",
+        "report.passes includes contact-shadow",
+        "the caller array is depth 0.9 with a raised band (0.4) on the left half of the middle third of rows (row 0 = bottom): pixels within 8 px to the right of the band's right edge are >= 10 luma darker than pixels 40 px further right on the same rows, on both backends",
+        "WebGL2 and WebGPU captures agree within mean absolute luma 6 inside the contact region"
+      ],
+      "frameBudgetMs": {
+        "webgpu": 10,
+        "webgl2": 14
+      }
+    }
+  ],
+  "subLaneCaseFiles": [
+    "examples/post-chain-verify/cases-temporal.json (row 21)",
+    "examples/post-chain-verify/cases-contact-shadows.json (row 23)",
+    "examples/effects-nodes-verify/cases-effects-followups.json (effects follow-ups a/b/c)"
+  ]
+}

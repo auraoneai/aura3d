@@ -87,13 +87,13 @@ describe("backend selection: fallback is announced and native DoF combinations a
     const dof = { focusDistance: 4, aperture: 2.8 };
     const base = { v2: true, pipeline: { antiAliasing: "off", dof } };
     expect(dofGap(base)).toBeUndefined();
-    // WP-06: MSAA, SMAA, full-frame outline, vignette, grain and LUT all run on the native DoF chain; TAA remains a gap.
+    // WP-06 + row 22: every valid combination renders on WebGPU (strict or general scene route); only malformed options are a gap.
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof, vignette: { intensity: 0.3 }, filmGrain: { intensity: 0.1 } } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "smaa", dof, lut: {} } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof }, outline: { color: [1, 1, 1, 1] } })).toBeUndefined();
-    expect(dofGap({ v2: true, pipeline: { antiAliasing: "taa", dof } })).toEqual({
-      code: "WEBGPU_DOF_COMBINATION_UNSUPPORTED", missing: ["anti-aliasing-taa"]
-    });
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "taa", dof } })).toBeUndefined();
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof }, chromaticAberration: { strength: 0.5 }, contactShadow: {} })).toBeUndefined();
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof: 3 } })).toEqual({ code: "WEBGPU_DOF_INVALID", missing: ["depth-of-field-options"] });
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "off" } })).toBeUndefined();
     expect(dofGap({ pipeline: { dof } })).toBeUndefined();
   });
@@ -137,8 +137,9 @@ describe("backend selection: ambient occlusion on a multisampled forward target"
     const postGap = (createProductionRuntimePostprocess as unknown as Record<symbol, (snapshot: unknown, canvas: unknown) => unknown>)[
       Symbol.for("@aura3d/root-postprocess/webgpu-post-gap/v1")]!;
     const flags = resolveQrFlags({ options: ["post"] });
-    const ao = scene().add(primitives.box()).add(effects.ambientOcclusion({ radius: 0.5, intensity: 0.4 })).toJSON();
-    // Strict v2 (High tier): 4x forward target and a pipeline.ao stage, which the native GTAO reads multisampled.
+    // High's tier default is TAA (single-sample); author MSAA to keep the multisampled forward target under test.
+    const ao = scene().add(primitives.box()).add(effects.ambientOcclusion({ radius: 0.5, intensity: 0.4 })).add(effects.antiAlias({ mode: "msaa" })).toJSON();
+    // Strict v2 (High tier, authored MSAA): 4x forward target and a pipeline.ao stage, which the native GTAO reads multisampled.
     const strict = { width: 640, height: 360 };
     recordAuthoredPostContext({ flags, options: {} }, { canvas: strict } as never);
     const v2 = createProductionRuntimePostprocess(ao, [], 640, 360, true, { canvas: strict as never });

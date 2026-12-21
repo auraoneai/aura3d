@@ -39,6 +39,7 @@ import { PRD07_WETNESS_WGSL } from "../atmosphere/shaders/wetness.wgsl";
 import { PRD07_FOG_WGSL_FIELDS, packPrd07FogWgslFields, prd07FogWgsl } from "../atmosphere/shaders/fog.wgsl";
 import { prd10WindOffsetWgsl } from "../world/vegetation/shaders/wind.js";
 import { isTextureBinding } from "../TextureBinding";
+import { contactShadowLightFactorWgsl } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { PACKED_LOOP_PHYSICAL_WGSL } from "./PackedLoopPhysical.wgsl";
 import { ShaderDataRows, deriveShaderDataLayout, writeShaderData, type ShaderDataType, type ShaderDataValue } from "./ShaderDataLayout";
 import { ZERO_TO_ONE_PROJECTION_WGSL, rasterClipDepthWgsl } from "./ProjectionClip";
@@ -265,7 +266,10 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   // Packed sun maps (5..8 cascades, a `shadows.vsm` clipmap): far / blend start / normal bias / PCSS radius of cascades
   // 4..7 and their matrices (shadows/CascadeReceiver.ts). Zero for every program with four or fewer cascades.
   ...["csmFar2", "csmStart2", "csmNormal2", "csmRadius2"].map(name => ({ name, type: vec4, wgsl: "vec4f" })),
-  { name: "csmMatrices2", type: { kind: "array", element: mat4, length: 4 }, wgsl: "array<mat4x4f, 4>" }
+  { name: "csmMatrices2", type: { kind: "array", element: mat4, length: 4 }, wgsl: "array<mat4x4f, 4>" },
+  // Contact-shadow mask atlas: (columns, rows, layer width, layer height) and slot + 1 per forward light index 0..63.
+  { name: "contactLayout", type: vec4, wgsl: "vec4f" },
+  { name: "contactSlots", type: { kind: "array", element: vec4, length: 16 }, wgsl: "array<vec4f, 16>" }
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -274,7 +278,11 @@ export const GENERATED_PBR_MATERIAL_OFFSETS: Readonly<Record<string, number>> = 
   Object.fromEntries(GENERATED_PBR_MATERIAL_LAYOUT.members!.map(({ name, offset }) => [name, offset]))
 );
 
-const MATERIAL_STRUCT = `struct GeneratedPbrMaterial {\n${MATERIAL_FIELDS.map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n")}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;`;
+/** Trailing contact-shadow fields: declared only by programs that receive the mask, so every other program's WGSL is unchanged. */
+const CONTACT_MATERIAL_FIELDS = new Set(["contactLayout", "contactSlots"]);
+const materialStruct = (contact: boolean): string => `struct GeneratedPbrMaterial {\n${MATERIAL_FIELDS.filter(({ name }) => contact || !CONTACT_MATERIAL_FIELDS.has(name)).map(({ name, wgsl }) => `  ${name}: ${wgsl},`).join("\n")}\n};\n@group(0) @binding(0) var<uniform> material: GeneratedPbrMaterial;`;
+const MATERIAL_STRUCT = materialStruct(false);
+const CONTACT_MATERIAL_STRUCT = materialStruct(true);
 
 /** `prd04.instanceColorTarget` (shaders/chunks/instance_color_target.glsl.ts; named here to keep this module free of Material imports). */
 const INSTANCE_COLOR_TARGET_FEATURE = "prd04.instanceColorTarget";
@@ -391,7 +399,6 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   }
   if (![0, 1, 2, 4].includes(f.lights.rect)) unsupported("lights.rect", "invalid rectangular light bucket");
   if (!["opaque", "mask", "blend"].includes(f.alphaMode)) unsupported("alphaMode", `alpha mode ${String(f.alphaMode)}`);
-  if (f.shadows.contact && f.lights.dir === 0) unsupported("shadows.contact", "contact shadow without a directional light");
   if (![0, 1, 2, 3, 4, 5, 6, 7, 8].includes(f.shadows.cascades)) unsupported("shadows.cascades", "invalid shadow cascade count");
   if (!Number.isInteger(f.shadows.localShadows) || f.shadows.localShadows < 0 || f.shadows.localShadows > 6) unsupported("shadows.localShadows", "invalid local shadow tile count");
   for (const [name, map] of Object.entries(f.maps)) {
@@ -1228,7 +1235,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const { skinningWgsl, morphWgsl } = deformationDeclarations(mode);
   const mapBasis = mode.normalMap ? "@location(13) normalX: vec3f, @location(14) normalY: vec3f, @location(15) normalZ: vec3f," : "";
   const varyings = `{ @builtin(position) position: vec4f, ${mapBasis} @location(0) worldPosition: vec3f, @location(1) normal: vec3f, ${mode.uv0 ? "@location(2) uv: vec2f," : ""} ${mode.uv1 ? "@location(3) uv1: vec2f," : ""} ${mode.uv2 ? "@location(11) uv2: vec2f," : ""} ${mode.uv3 ? "@location(12) uv3: vec2f," : ""} ${mode.anisotropy || mode.tangent ? "@location(4) tangent: vec4f," : ""} ${instanceStream ? "@location(5) instanceColor: vec4f," : ""} ${instanceVolumeVaryings} ${f.vertexColors ? "@location(9) color: vec4f," : ""} ${clipping ? "@location(10) clipLocal: vec3f," : ""} };`;
-  const vertex = `${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
+  const vertex = `${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${ZERO_TO_ONE_PROJECTION_WGSL}\n${skinningWgsl}\n${morphWgsl}\n${mode.wind ? GENERATED_WIND_WGSL : ""}${standardSlotVertexDeclarationsWgsl(slots)}
 struct VertexOutput ${varyings}
 fn generatedWorldNormal(normal: vec3f, transform: mat4x4f) -> vec3f {
   let a = transform[0].xyz; let b = transform[1].xyz; let c = transform[2].xyz;
@@ -1341,7 +1348,7 @@ fn generatedAdvancedIrradiance(world: vec3f, normal: vec3f, global: vec3f) -> ve
   // GLSL derivative. Swap the cross operands to retain the same flat normal.
   const premultiplied = f.features[SOURCE_PREMULTIPLIED] === true;
   const fragment = `${f.features[ALPHA_HASH] ? ALPHA_HASH_WGSL : ""}
-${MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
+${f.shadows.contact ? CONTACT_MATERIAL_STRUCT : MATERIAL_STRUCT}\n${FRAME_STRUCT}\n${textureDecls}\n${PHYSICAL_LIGHTING_WGSL}
 ${packedLoopColor ? PACKED_LOOP_PHYSICAL_WGSL : ""}
 ${burley}
 ${mode.sheen ? independentPhysicalPreview ? A3D_PRD04_SHEEN_FAST_WGSL : SHEEN_WGSL : ""}
@@ -1352,7 +1359,7 @@ ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}${areaShapes ? `\n${AREA_LIGHT_SHAPES_WGSL}` : ""}
 ${(f.shadows.cascades || f.shadows.localShadows) && directEnabled ? VARIANCE_RECEIVER_WGSL : ""}
-${f.shadows.cascades && directEnabled ? cascadeReceiverWgsl(f.shadows.cascades, FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : ""), contactHardening) : ""}
+${f.shadows.contact && directEnabled ? contactShadowLightFactorWgsl("generatedContactShadowLight", "u_contactShadowMaskTexture", "u_contactShadowMaskSampler", "material.contactSlots", "material.contactLayout", "material.contactShadow.x", "material.contactShadow.yz") + "\n" : ""}${f.shadows.cascades && directEnabled ? cascadeReceiverWgsl(f.shadows.cascades, FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : ""), contactHardening) : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}
 ${f.shadows.localShadows && directEnabled ? LOCAL_SHADOW_WGSL : ""}${areaPcss ? `\n${AREA_SHADOW_PCSS_WGSL}` : ""}
@@ -1648,11 +1655,7 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
         ? "if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); } else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }"
         : "light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);"}
     }` : ""}
-    ${f.shadows.contact ? `if (castsShadow >= 0.5 && shadowKind <= 0.5 && material.contactShadow.x > 0.0 && f32(index) == material.contactShadow.w) {
-      let contactUv = input.position.xy / material.contactShadow.yz;
-      let visibility = textureSampleLevel(u_contactShadowMaskTexture, u_contactShadowMaskSampler, contactUv, 0.0).r;
-      light.radiance *= mix(1.0, visibility, clamp(material.contactShadow.x, 0.0, 1.0));
-    }` : ""}
+    ${f.shadows.contact ? `light.radiance *= generatedContactShadowLight(i32(index), input.position.xy);` : ""}
     ${pointShadow ? `if (castsShadow >= 0.5 && shadowKind > 0.5 && shadowKind < 1.5${f.shadows.localShadows ? " && areaRight.w < 0.5" : ""}
       && distance(positionRange.xyz, material.pointShadowPositionRange.xyz) <= 0.0001) {
       light.radiance *= generatedPointShadow(input.worldPosition, n, light.direction);
@@ -1907,6 +1910,7 @@ const ZEROS_128: readonly number[] = Object.freeze(new Array<number>(128).fill(0
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const IDENTITY3 = [1, 0, 0, 0, 1, 0, 0, 0, 1] as const;
 // Results are read-only: the fallback is returned as-is (no copy per uniform per draw).
+const NO_CONTACT_SLOTS: readonly number[] = Object.freeze(new Array<number>(64).fill(0));
 function numbers(uniforms: ReadonlyMap<string, UniformValue>, name: string, length: number, fallback: readonly number[]): readonly number[] {
   const value = uniforms.get(name);
   if (value === undefined) return fallback;
@@ -2372,6 +2376,8 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     skinDepth: numbers(uniforms, "u_skinDepth", 4, [0, 0, 0, 0]),
     skinTint: numbers(uniforms, "u_skinTint", 4, [1, 1, 1, 0]),
     hairStrands: numbers(uniforms, "u_hairStrands", 4, [0, 0, 0, 0]),
+    contactLayout: numbers(uniforms, "u_contactShadowMaskLayout", 4, [1, 1, 1, 1]),
+    contactSlots: rows(numbers(uniforms, "u_contactShadowLightSlots", 64, NO_CONTACT_SLOTS), 16, 4),
     lights: rows(lights, 96, 4)
   });
 }

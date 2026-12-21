@@ -330,7 +330,7 @@ function studioPaletteFor(fighter: FighterId): FighterPalette | undefined {
 
 /**
  * The venue scene (GU47 WP-15): its own look row, floor, dressing, fighters, follow-spot or sun key, two back rims in
- * the fighters' colours, shafts, weather and post (game/arena.ts, game/look.ts).
+ * a warm-neutral tone, shafts, weather and post (game/arena.ts, game/look.ts).
  */
 function buildArena(cfg: BoutConfig) {
   return buildArenaScene({

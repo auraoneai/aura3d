@@ -151,6 +151,7 @@ import { drawScalarVolumeOnWebGL2 } from "./webgl2/ScalarVolumeHost";
 import { isTrustedTransmissionCapturePass, itemReportsTransmissionLobe, prd04TransmissionDiagnostics, releaseTransmissionFrame, releaseTransmissionScope, releaseTransmissionView, type Prd04TransmissionDiagnostics } from "./forward/transmissionTargetStore";
 import { setContactShadowMask } from "./forward/contactShadowMaskStore";
 import { ensureSceneDepthCopyTarget, SceneDepthCopyPass } from "./renderer/SceneDepthCopyPass";
+import { particleSceneDepthDemanded } from "./vfx/ParticleDepthDemand";
 import { probeHdrTargetFormat, DEFAULT_TONE_MAPPING, type AuraToneMappingOperatorLike, type OutputOverlayUniforms } from "./contracts/output";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, resolveForwardClusteredLighting } from "./forward/Lighting";
 import { ClusteredForwardTexturePool, DynamicLightScheduler, type ClusteredLightingPolicy, type ClusteredForwardLightingOptions } from "./ClusteredForwardLighting";
@@ -3426,10 +3427,10 @@ export class Renderer {
 
   /**
    * The native DoF route of the current frame. `undefined` with no v2 DoF or on the strict (coverage-proof) route;
-   * "scene" when the frame draws content the strict route cannot prove (lit or custom materials, an environment
-   * background, fog, frame contributors, reversed depth): the device then linearizes the frame's own depth like the
-   * WebGL2 v2 S1 stage; "skipped" when the post bag combines DoF with a stage it cannot run yet (only reachable once
-   * the canvas holds a WebGPU context, e.g. DoF enabled at runtime): the frame renders without DoF and records why.
+   * "scene" for every other frame (lit, textured, instanced, skinned, transparent or custom draws, 4x targets, an
+   * environment background, fog, frame contributors, reversed depth, deferred opaque, subviews and any post stage
+   * combination): the device linearizes the frame's own depth attachment, or the transparent-aware lens depth, like
+   * the WebGL2 v2 S1 stage. "skipped" is no longer chosen by the renderer and stays only in the type for callers.
    */
   private nativeDofRoute: "scene" | "skipped" | undefined;
 
@@ -3445,28 +3446,22 @@ export class Renderer {
     if (!nativeWebGPUDofRequested(this.device, postprocess)) return undefined;
     const device = this.device;
     const pipeline = postprocess!.pipeline as PostPipelineOptions;
-    const conflicts = nativeDofConflicts(postprocess!, pipeline, this.viewScopeId);
-    if (conflicts.length && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic" && !this.renderingViews) {
-      recordPostSkipped(`WEBGPU_DOF_SKIPPED:${conflicts.join(",")}`, postprocess!.postFrameContext?.diagnosticToken);
-      this.nativeDofRoute = "skipped";
-      return undefined;
+    const flags = rendererQrFlags(device);
+    // Row 22: the general scene route reads the frame's own depth attachment (single-sample or 4x) after every
+    // forward draw, transparent surfaces included (their depth joins through `transparentDepth`), so it serves any
+    // frame the native chain presents: textured, instanced, skinned, transparent and multisampled draws, explicit
+    // targets, sub-viewports, subviews and every post stage combination (each legacy pass now has a native WGSL
+    // stage). Only a frame the strict coverage-proof route can serve exactly takes that route instead.
+    if (device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic") {
+      const strict = !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred
+        && nativeDofConflicts(postprocess!, pipeline, this.viewScopeId).length === 0
+        && this.nativeDofStrictFrame(pipeline, flags, options, camera, forward, items);
+      if (!strict) {
+        this.nativeDofRoute = "scene";
+        return undefined;
+      }
     }
     validateNativeDofRoute(postprocess!, pipeline, this.viewScopeId);
-    const flags = rendererQrFlags(device);
-    // Each subview renders to its own full-size color/depth pair before composition.
-    // Its final viewport and scissor apply only at composition, outside the DoF kernel.
-    if (this.renderingViews && options.explicitTarget && this.rasterViewportIsFull() && !options.deferred
-      && device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic") {
-      this.nativeDofRoute = "scene";
-      return undefined;
-    }
-    // The general scene route needs only the native post chain and a full single view.
-    if (device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic"
-      && !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred
-      && !this.nativeDofStrictFrame(pipeline, flags, options, camera, forward, items)) {
-      this.nativeDofRoute = "scene";
-      return undefined;
-    }
     if (device.canPresentNativeDepthOfField?.() !== true || !device.beginNativeDepthOfFieldFrame || !device.sealNativeDepthOfFieldFrame
       || !device.cancelNativeDepthOfFieldFrame || !device.validateNativeDepthOfFieldFrame || !device.clearRenderTarget
       || !device.presentLdrPostprocess || !device.getRenderTarget || postprocess!.execution === "cpu-deterministic"
@@ -3502,6 +3497,8 @@ export class Renderer {
       const plan = nativeDofProjection(camera, forward);
       validateWebGPUDepthOfFieldOptions(pipeline.dof as Partial<DofOptions>, plan.maxGeometryDepthMeters, plan.skyDepthMeters);
       if (items) assertNativeDofItems(items, flags);
+      // The coverage proof models one opaque surface per pixel; blended surfaces take the scene route.
+      if (items?.some(item => forwardItemBucket(item) === "transparent")) return false;
     } catch { return false; }
     return true;
   }
@@ -5783,7 +5780,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || particleSceneDepthDemanded() || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -5793,7 +5790,9 @@ export class Renderer {
         throw new RenderDeviceError("Native depth of field requires single-sample HDR color and depth", "NATIVE_DOF_TARGET_UNSUPPORTED");
       }
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
-      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
+      // effects.gpuParticles depth collision samples the after-opaque depth copy, which needs a depth texture to copy from.
+      const forwardDepthTexture = (requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId)))
+        || (particleSceneDepthDemanded() && !(nativeDofPlan && sampleCount > 1));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       let forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
         // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
@@ -6200,10 +6199,12 @@ export class Renderer {
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
             cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
           this.graph.addPass(deferred ?? forward);
-          if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
-            const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");
+          const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
+            : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
+          if (depthCopySource) {
+            const depthCopy = this.ensureSceneDepthCopy(depthCopySource.width, depthCopySource.height, depthCopySource.depthStorage ?? "fixed");
             frameHooks.setSceneDepthCopy(depthCopy);
-            const copyPass = new SceneDepthCopyPass(hdrTarget, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
+            const copyPass = new SceneDepthCopyPass(depthCopySource, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
             this.graph.addPass(scalarVolumes.length ? withScalarVolumeDepthGuard(copyPass, scalarVolumes, this.device,
               scalarVolumeGeneration, () => frameHooks.setSceneDepthCopy(null)) : copyPass);
           } else if (scalarVolumes.length) {
@@ -6869,7 +6870,7 @@ export class Renderer {
       // Temporal AA owns subpixel coverage. Pre-resolving MSAA before tone
       // mapping gives it nonlinear mixed-coverage colors while velocity remains
       // single-sample, biasing moving silhouettes and filtering them twice.
-      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
+      const sampleCount = ssaaLevel !== undefined ? 1 : postprocess.sampleCount ?? (weightedDepth || (postprocess.taa && postprocess.temporal) ? 1 : this.device.kind === "webgpu" && (requiresDepthTexture || particleSceneDepthDemanded() || this.hasNativePostEffects(postprocess) || webgpuAutoExposureRequested(this.device, postprocess)) ? 1 : 4);
       // Reused across frames. It still occupies `ownedTargets[0]`, because the postprocess chain and
       // the diagnostics builder both read the forward target from that slot; the end-of-frame
       // disposal loop skips it via `isReusedTarget` so the reuse is safe.
@@ -6879,7 +6880,9 @@ export class Renderer {
         throw new RenderDeviceError("Native depth of field requires single-sample HDR color and depth", "NATIVE_DOF_TARGET_UNSUPPORTED");
       }
       // W3: a WebGPU 4x target whose only depth reader is SSR keeps MSAA and a plain depth attachment (the trace reads it).
-      const forwardDepthTexture = requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId));
+      // effects.gpuParticles depth collision samples the after-opaque depth copy, which needs a depth texture to copy from.
+      const forwardDepthTexture = (requiresDepthTexture && !(nativeDofPlan && sampleCount > 1) && ((scalarVolumes.length > 0 && scalarVolumeToneMap) || !webgpuMultisampledDepthServesPost(this.device, postprocess, sampleCount, this.viewScopeId)))
+        || (particleSceneDepthDemanded() && !(nativeDofPlan && sampleCount > 1));
       const postScale = this.postSceneScale(postprocess, explicitRenderTarget, deferredInFrame);
       const forwardTarget = this.ensureForwardColorTarget(format, forwardDepthTexture, sampleCount, Boolean(nativeDofPlan), postScale,
         // 6.0: a selective-bloom request no longer blocks the guides. S3 is a pre-bloom stage, so selective bloom always
@@ -7238,10 +7241,12 @@ export class Renderer {
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
             cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
           this.graph.addPass(deferred ?? forward);
-          if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
-            const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");
+          const depthCopySource = hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture ? hdrTarget
+            : hdrTarget || scalarVolumes.length ? null : particleDepthCopyFromExplicitTarget(explicitRenderTarget);
+          if (depthCopySource) {
+            const depthCopy = this.ensureSceneDepthCopy(depthCopySource.width, depthCopySource.height, depthCopySource.depthStorage ?? "fixed");
             frameHooks.setSceneDepthCopy(depthCopy);
-            const copyPass = new SceneDepthCopyPass(hdrTarget, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
+            const copyPass = new SceneDepthCopyPass(depthCopySource, depthCopy, [opaqueColorResource], () => frameHooks.setSceneDepthCopy(null));
             this.graph.addPass(scalarVolumes.length ? withScalarVolumeDepthGuard(copyPass, scalarVolumes, this.device,
               scalarVolumeGeneration, () => frameHooks.setSceneDepthCopy(null)) : copyPass);
           } else if (scalarVolumes.length) {
@@ -8727,6 +8732,18 @@ function xrEyeViewport(source: RenderSource | Iterable<RenderItem> | Scene): Ren
   return viewport;
 }
 
+/**
+ * A frame that renders straight into an explicit render target (no renderer-owned forward/HDR target) publishes no
+ * scene depth copy. While a depth-colliding `effects.gpuParticles` simulation lives, a target that carries its own
+ * single-sample, sampleable depth24 texture is copied like the forward depth, so the particles read it instead of
+ * drawing the particle depth prepass (`vfx/ParticleDepthPrepass.ts`, used for targets without sampleable depth).
+ */
+function particleDepthCopyFromExplicitTarget(target: RenderTarget | undefined): RenderTarget | null {
+  if (!target || target.disposed || !particleSceneDepthDemanded()) return null;
+  const depth = target.depthTexture;
+  return depth && !depth.disposed && depth.format === "depth24" && depth.dimension === "2d" && (target.sampleCount ?? 1) === 1
+    && (target.dimension ?? "2d") === "2d" && depth.width === target.width && depth.height === target.height ? target : null;
+}
 function collectRenderTarget(source: RenderSource | Iterable<RenderItem> | Scene): RenderTarget | undefined {
   return source instanceof Scene || isIterable(source) ? undefined : source.renderTarget;
 }

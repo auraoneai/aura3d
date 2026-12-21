@@ -226,8 +226,9 @@ describe("ray-traced sun shadows: contributor trace mode", () => {
     contributor.passes!("shadows", ctx)[0]!.execute({ device, width: 32, height: 24 });
     const draw = device.drawCommands.at(-1)!;
     expect(draw.label).toBe("prd02-contact-shadow-mask");
+    // The plain march (no trace uniforms); u_prd02ContactLayout / u_prd02ContactLights carry the per-light mask atlas.
     expect([...draw.uniforms!.keys()].sort()).toEqual(["u_prd02ContactDepth", "u_prd02ContactDepthMode", "u_prd02ContactInvViewProj",
-      "u_prd02ContactNearFar", "u_prd02ContactParams", "u_prd02ContactSun", "u_prd02ContactViewProj"]);
+      "u_prd02ContactLayout", "u_prd02ContactLights", "u_prd02ContactNearFar", "u_prd02ContactParams", "u_prd02ContactSun", "u_prd02ContactViewProj"]);
     expect(prd02ContactShadowDiagnostics().contactShadows.rayTraced).toBeUndefined();
     device.endFrame();
     contributor.dispose?.();

@@ -1586,7 +1586,8 @@ export async function createProductionRuntimeSceneRenderer(
             const post = authoredPostContextFor(canvas);
             return post?.flags.post !== true ? "flag-off-legacy" as const : post.compatPost3 ? "compat-legacy" as const : "v2" as const;
           })(),
-          postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics),
+          postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics,
+            deviceLost ? undefined : productionRenderer.postDiagnosticViews()),
           shadow: {
             ...shadowObservation,
             spot: describeProductionSpotShadow({

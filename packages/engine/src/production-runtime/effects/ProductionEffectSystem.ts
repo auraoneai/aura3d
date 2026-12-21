@@ -8,10 +8,14 @@ import { Texture } from "@aura3d/rendering";
 import type { ParticleBatchDescriptor, ParticleBatchHandle, ParticleRenderHook } from "@aura3d/rendering/contracts";
 import { QUALITY_TIERS, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { ParticlePassDiagnostics } from "@aura3d/rendering";
-import { MeshParticleBatch, RibbonBatch, RibbonTrail, DecalBatch, DECAL_TIER_CAP, decalQuadGeometry, ribbonStripToDecalGeometry, PARTICLE_GPU_BUDGET_MS, ProceduralVolumeEmitter, type BeamDrawSpec, type MeshParticleFeed, type DecalVertexData, type GpuSimSpec } from "@aura3d/rendering";
+import { MeshParticleBatch, RibbonBatch, RibbonTrail, DecalBatch, DECAL_TIER_CAP, decalQuadGeometry, ribbonStripToDecalGeometry, PARTICLE_GPU_BUDGET_MS, ProceduralVolumeEmitter, GpuComputeParticleRunner, type BeamDrawSpec, type MeshParticleFeed, type DecalVertexData, type GpuSimSpec, type GpuComputeParticleSystem, type GpuDecalPool, type GpuDecalDescriptor } from "@aura3d/rendering";
+import { resolveEffectHandle } from "./EffectHandleRegistry";
+import type { AuraCustomPostPass } from "../../contracts/post";
+import type { AuraPostDriver, AuraPostDriverCamera } from "../../agent-api/post/postDriver";
+import type { AuraAudioReactiveDriverState } from "../../agent-api/nodes/vfxNprTextPack";
 import { createEmitter, stepEmitter, writeEmitterInstances, type EmitterDescriptor, type EmitterState } from "./CpuEmitter";
 import { proceduralFireballSheet, VfxSpriteTextures, vfxSpriteFrame, vfxSpritePageSize, type VfxSpriteLoader, type VfxSpriteTextureState } from "./FlipbookAtlas";
-import { lowerEffectNode, srgbChannelToLinear, type LoweredEffect, type LoweredSprite, type LoweredVolumeEffect, type EffectNodeLike } from "./EffectNodeLowering";
+import { lowerEffectNode, srgbChannelToLinear, type LoweredComputeEffect, type LoweredEffect, type LoweredSprite, type LoweredVolumeEffect, type EffectNodeLike } from "./EffectNodeLowering";
 import { EffectDiagnostics } from "./EffectDiagnostics";
 import { LiveAtmosphere, type AtmosphereRenderSnapshot } from "./LiveAtmosphere";
 import { isOwnedVfxBridge, ownedVfxBridgeOverlay, onOwnedVfxBridgeDetach, type Prd07MountAuthority, type VfxBridge } from "../../agent-api/vfx/bridge";
@@ -192,6 +196,35 @@ function prd07EulerToQuat(rotation: readonly [number, number, number]): readonly
 }
 
 /** Minimal rotation quaternion taking unit vector `a` to unit vector `b`. */
+/**
+ * Lit decal quad over an OBB face: centre `p`, half-extents along `right`/`up`, lifted `lift` metres along `normal`.
+ * UV u runs along `right`, v along `up` (image top at v = 1).
+ */
+function obbDecalQuad(
+  p: readonly number[],
+  right: readonly number[],
+  up: readonly number[],
+  normal: readonly number[],
+  width: number,
+  height: number,
+  lift: number
+): DecalVertexData {
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const corners: readonly (readonly [number, number, number, number])[] = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
+  const vertices = new Float32Array(32);
+  corners.forEach(([sx, sy, u, v], i) => {
+    const o = i * 8;
+    for (let k = 0; k < 3; k += 1) vertices[o + k] = p[k]! + right[k]! * sx * hw + up[k]! * sy * hh + normal[k]! * lift;
+    vertices[o + 3] = normal[0]!;
+    vertices[o + 4] = normal[1]!;
+    vertices[o + 5] = normal[2]!;
+    vertices[o + 6] = u;
+    vertices[o + 7] = v;
+  });
+  return { vertices, indices: new Uint32Array([0, 1, 2, 0, 2, 3]) };
+}
+
 function quatFromUnitVectors(
   a: readonly [number, number, number],
   b: readonly [number, number, number]
@@ -350,7 +383,7 @@ export interface AppLike {
   readonly nodes?: {
     /** Changes when the runtime node topology is added to, removed, or reset. */
     readonly version?: number;
-    get(id: string): { setVisible?(visible: boolean): void; visible?: boolean } | undefined;
+    get(id: string): { setVisible?(visible: boolean): void; visible?: boolean; setUniform?(name: string, value: unknown): unknown } | undefined;
     onSceneChange?(listener: () => void): () => void;
     atmosphereNodeState?(node: EffectNodeLike): {
       readonly visible: boolean;
@@ -363,6 +396,44 @@ export interface AppLike {
   };
   /** C-27 quality controller (app.quality) — supplies the resolved tier. */
   readonly quality?: { readonly tier: AuraQualityTier };
+  /** Post surface: builder post passes (`userData.auraPostPasses`) mount here; drivers write `setPassUniform`. */
+  readonly post?: {
+    addPostPass?(pass: AuraCustomPostPass): () => void;
+    setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
+  };
+  /** Presented camera pose (post drivers read it). */
+  readonly camera?: { presented?(): { readonly position: readonly number[]; readonly target: readonly number[]; readonly up: readonly number[]; readonly fov: number; readonly near: number; readonly far: number } };
+  readonly canvas?: { readonly width: number; readonly height: number };
+}
+
+/** `effects.gpuParticles` node mounted on the particle pass as a compute batch. */
+interface ComputeBinding {
+  readonly lowered: LoweredComputeEffect;
+  readonly system: GpuComputeParticleSystem;
+  readonly runner: GpuComputeParticleRunner;
+  /** Authored emitter origin (options.origin); the node position is added to it. */
+  readonly baseOrigin: readonly [number, number, number];
+  offset: readonly [number, number, number];
+}
+
+/** `decals.gpuPool().toNode()` binding: the live pool, its texture refs and whether the node steps its TTL clock. */
+interface GpuDecalPoolState {
+  readonly pool: GpuDecalPool;
+  readonly textures?: ReadonlyMap<string, unknown>;
+}
+
+interface GpuDecalPoolBinding {
+  readonly state: GpuDecalPoolState;
+  readonly autoStep: boolean;
+  capWarned: boolean;
+}
+
+/** Node-mounted post passes + their optional uniform driver. */
+interface PostMount {
+  readonly pass: AuraCustomPostPass;
+  release: (() => void) | null;
+  /** Mount failed (reported); not retried until the node leaves and returns. */
+  failed: boolean;
 }
 
 const UNSTOPPED_EMITTER_SECONDS = 5;
@@ -437,6 +508,20 @@ export class ProductionEffectSystem {
   private readonly decalNodes = new Map<string, EffectNodeLike>();
   private readonly decalExpirations = new Map<string, number>();
   private readonly meshBatches = new Map<string, MeshParticleBatch>();
+  /** `effects.gpuParticles` compute batches by node id. */
+  private readonly computes = new Map<string, ComputeBinding>();
+  /** `effects.decal(spec)` nodes by node id (+ the sim time they were mounted, for TTL fade). */
+  private readonly gpuDecals = new Map<string, { node: EffectNodeLike; readonly born: number }>();
+  /** `decals.gpuPool().toNode()` pools by node id. */
+  private readonly gpuDecalPools = new Map<string, GpuDecalPoolBinding>();
+  /** `effects.audioReactive` drivers by node id. */
+  private readonly audioDrivers = new Map<string, AuraAudioReactiveDriverState>();
+  /** Builder post passes mounted on `app.post` while their node is in the scene (pass object → mount). */
+  private readonly postMounts = new Map<AuraCustomPostPass, PostMount>();
+  /** Post drivers of the mounted nodes (handle id → driver). */
+  private readonly postDrivers = new Map<string, AuraPostDriver>();
+  /** One-shot diagnostics already raised (code + node). */
+  private readonly notedOnce = new Set<string>();
   private drawFeedQueue: ParticlePassDiagnostics | null = null;
   #disposed = false;
   #vfxDebugHook: (() => unknown) | null = null;
@@ -518,6 +603,12 @@ export class ProductionEffectSystem {
     // Aurora's shader scrolls its curtain bands even when sway is zero.
     for (const beam of this.beams.values()) if (beam.effect === "auroraRibbon") return true;
     if (this.decalExpirations.size > 0) return true;
+    // 6.4 effect nodes that change every frame: compute particles, TTL'd GPU decals, auto-stepped decal pools,
+    // audio drivers and post drivers.
+    if (this.computes.size > 0 || this.audioDrivers.size > 0 || this.postDrivers.size > 0) return true;
+    for (const mount of this.postMounts.values()) if (!mount.release && !mount.failed) return true;
+    for (const [id, entry] of this.gpuDecals) if (Number.isFinite(this.gpuDecalTtl(entry.node)) && this.decals.has(`gpu-decal.${id}`)) return true;
+    for (const binding of this.gpuDecalPools.values()) if (binding.autoStep && binding.state.pool.size > 0) return true;
     for (const binding of this.trails.values()) {
       const follow = binding.follow;
       if (follow && ((follow.following && follow.target !== undefined) || follow.points.length > 0)) return true;
@@ -1136,7 +1227,10 @@ export class ProductionEffectSystem {
         this.applyLegacyDecalVisibility();
         const fogNodes: EffectNodeLike[] = [];
         const fogVolumes: EffectNodeLike[] = [];
+        const postPasses = new Set<AuraCustomPostPass>();
+        const postDrivers = new Map<string, AuraPostDriver>();
         this.walkNodes((node, visible) => {
+          if (visible) this.collectNodePostPasses(node, postPasses, postDrivers);
           if (node.kind !== "effect") return;
           const isWeather = node.effect === "rain" || node.effect === "snow";
           if (isWeather ? !weatherPaths.has(node) : !visible) return;
@@ -1154,7 +1248,15 @@ export class ProductionEffectSystem {
             sim: lowered.sim,
             softDepth: lowered.type === "emitter" || lowered.type === "volume" ? lowered.batch.softDepth : false
           });
-          if (lowered.type === "emitter") {
+          if (lowered.type === "other" && lowered.diagnostic) {
+            this.noteOnce(lowered.diagnostic.code, lowered.nodeId, lowered.diagnostic.message);
+          }
+          if (lowered.effect === "pixel-vfx" && lowered.type === "emitter" && !lowered.sprite) {
+            this.noteOnce("EFFECT_PIXEL_VFX_SHEET_MISSING", lowered.nodeId, `pixel-vfx node "${lowered.nodeId}" carries no baked sheet (a cloned or serialised node); it draws the procedural fireball flipbook instead`);
+          }
+          if (lowered.type === "compute") {
+            this.attachCompute(node, placed, lowered);
+          } else if (lowered.type === "emitter") {
             if (!registryOnly || this.sceneEmitterNodes.get(lowered.nodeId) !== node ||
                 !this.emitters.has(lowered.nodeId) || this.transients.has(lowered.nodeId)) this.attachEmitter(lowered);
             nextSceneEmitterNodes.set(lowered.nodeId, node);
@@ -1175,6 +1277,7 @@ export class ProductionEffectSystem {
         });
         this.#atmosphere.trackFogNodes(fogNodes);
         this.#atmosphere.trackFogVolumes(fogVolumes);
+        this.syncPostMounts(postPasses, postDrivers);
       });
       for (const id of this.sceneEffectIds) {
         if (nextSceneEffectIds.has(id) || this.transients.has(id) || this.trails.get(id)?.runtime) continue;
@@ -1227,6 +1330,24 @@ export class ProductionEffectSystem {
       this.trails.set(lowered.nodeId, { trail, node, ...(follow ? { follow } : {}) });
     } else if (lowered.consumer === "mesh-pass") {
       this.meshBatches.set(lowered.nodeId, seedMeshBatch(node));
+    } else if (lowered.consumer === "decal-pass" && lowered.effect === "gpu-decal") {
+      const previous = this.gpuDecals.get(lowered.nodeId);
+      this.gpuDecals.set(lowered.nodeId, { node, born: previous && previous.node.userData?.auraGpuDecal === node.userData?.auraGpuDecal ? previous.born : this.time });
+    } else if (lowered.consumer === "decal-pass" && lowered.effect === "gpu-decal-pool") {
+      const data = node.userData?.auraGpuDecalPool as { readonly handleId?: unknown; readonly autoStep?: unknown } | undefined;
+      const state = resolveEffectHandle<GpuDecalPoolState>(data?.handleId);
+      if (!state || !state.pool) {
+        this.noteOnce("EFFECT_HANDLE_MISSING", lowered.nodeId, `gpu-decal-pool node "${lowered.nodeId}" lost its live decal pool (a cloned or serialised node); it draws nothing`);
+      } else {
+        const previous = this.gpuDecalPools.get(lowered.nodeId);
+        this.gpuDecalPools.set(lowered.nodeId, { state, autoStep: data?.autoStep !== false, capWarned: previous?.capWarned ?? false });
+      }
+    } else if (lowered.consumer === "uniform-driver") {
+      const data = node.userData?.auraAudioReactive as { readonly handleId?: unknown } | undefined;
+      const state = resolveEffectHandle<AuraAudioReactiveDriverState>(data?.handleId);
+      if (!state) {
+        this.noteOnce("EFFECT_HANDLE_MISSING", lowered.nodeId, `audio-reactive node "${lowered.nodeId}" lost its live analyser (a cloned or serialised node); it drives nothing`);
+      } else this.audioDrivers.set(lowered.nodeId, state);
     } else if (lowered.consumer === "decal-pass") {
       const previous = this.decalNodes.get(lowered.nodeId);
       this.decalNodes.set(lowered.nodeId, node);
@@ -1238,6 +1359,296 @@ export class ProductionEffectSystem {
       }
     }
     // "post"/"scene-fog"/"none" consumers have no lane state (P3/P4).
+  }
+
+  /** Raise a diagnostic once per (code, node) pair. */
+  private noteOnce(code: string, nodeId: string, message: string, warn = true): void {
+    const key = `${code}\u0000${nodeId}`;
+    if (this.notedOnce.has(key)) return;
+    this.notedOnce.add(key);
+    this.diagnostics.note(code, nodeId, message);
+    if (warn && typeof console !== "undefined") console.warn(`${code}: ${message}`);
+  }
+
+  /** Drop the state of the 6.4 scene-only effect kinds for a node that left the scene. */
+  private detachSceneOnlyEffect(nodeId: string): void {
+    const compute = this.computes.get(nodeId);
+    if (compute) {
+      this.computes.delete(nodeId);
+      try { compute.runner.dispose(); } catch { /* the pass drops the batch on the next feed either way */ }
+      this.diagnostics.untrack(nodeId);
+    }
+    if (this.gpuDecals.delete(nodeId)) this.decals.remove(`gpu-decal.${nodeId}`);
+    if (this.gpuDecalPools.delete(nodeId)) {
+      const prefix = `gpu-decal-pool.${nodeId}.`;
+      for (const id of this.decals.ids()) if (id.startsWith(prefix)) this.decals.remove(id);
+    }
+    this.audioDrivers.delete(nodeId);
+  }
+
+  /**
+   * `effects.gpuParticles`: create (or keep) the node's compute runner. The emitter origin is the authored
+   * `options.origin` plus the node's (attached) position.
+   */
+  private attachCompute(node: EffectNodeLike, placed: EffectNodeLike, lowered: LoweredComputeEffect): void {
+    const offset: readonly [number, number, number] = [placed.position?.[0] ?? 0, placed.position?.[1] ?? 0, placed.position?.[2] ?? 0];
+    const existing = this.computes.get(lowered.nodeId);
+    const system = resolveEffectHandle<GpuComputeParticleSystem>(lowered.handleId);
+    if (!system) {
+      this.noteOnce("EFFECT_HANDLE_MISSING", lowered.nodeId, `gpu-compute-particles node "${lowered.nodeId}" lost its live particle system (a cloned or serialised node); it draws nothing`);
+      return;
+    }
+    if (existing && existing.system === system) {
+      existing.offset = offset;
+      this.applyComputeOrigin(existing);
+      return;
+    }
+    if (existing) existing.runner.dispose();
+    const runner = new GpuComputeParticleRunner(system, {
+      cpuSlotCap: this.tier === "low" ? 4096 : 8192,
+      onNote: (code, message) => this.noteOnce(code, lowered.nodeId, message)
+    });
+    const binding: ComputeBinding = { lowered, system, runner, baseOrigin: system.config.origin, offset };
+    this.computes.set(lowered.nodeId, binding);
+    this.trackAttachment(lowered.nodeId, node);
+    this.applyComputeOrigin(binding);
+  }
+
+  private applyComputeOrigin(binding: ComputeBinding): void {
+    const o = binding.baseOrigin;
+    binding.system.setOrigin([o[0] + binding.offset[0], o[1] + binding.offset[1], o[2] + binding.offset[2]]);
+  }
+
+  /** Lifetime of an `effects.decal(spec)` node in seconds (Infinity: permanent). */
+  private gpuDecalTtl(node: EffectNodeLike): number {
+    const ttl = (node.userData?.auraGpuDecal as { readonly ttlSeconds?: unknown } | undefined)?.ttlSeconds;
+    return typeof ttl === "number" && ttl > 0 ? ttl : Number.POSITIVE_INFINITY;
+  }
+
+  /** Device texture for a GPU decal texture key: a live texture handle, else an image URL (null while loading). */
+  private gpuDecalTexture(key: string, ref: unknown): Texture | null {
+    const live = ref !== undefined ? liveRefTexture(ref) : null;
+    if (live) return live;
+    if (ref !== undefined && typeof (ref as { kind?: unknown }).kind === "string") return null;
+    return key.length > 0 ? this.sprites.texture(key) : null;
+  }
+
+  /**
+   * `effects.decal(spec)` / `decals.gpuPool().toNode()`: every OBB decal becomes a lit quad on the merged decal
+   * pass — `size[0]` × `size[1]` metres across the OBB's right/up axes, 1.2 cm off the surface along its normal,
+   * UV u along right and v along up (image top at v = 1, the engine's image upload convention).
+   */
+  private syncGpuDecals(seen: Set<string>): void {
+    const upsertDescriptor = (id: string, d: Pick<GpuDecalDescriptor, "position" | "size" | "basis" | "texture">, opacity: number, ref: unknown): void => {
+      const texture = this.gpuDecalTexture(d.texture, ref);
+      seen.add(id);
+      this.decals.upsert({
+        id,
+        pageKey: `gpu-decal:${d.texture}`,
+        blend: "alpha",
+        geometry: obbDecalQuad(d.position, d.basis.right, d.basis.up, d.basis.normal, d.size[0], d.size[1], 0.012),
+        color: [1, 1, 1, Math.max(0, Math.min(1, opacity))],
+        roughness: 0.6,
+        life: Number.POSITIVE_INFINITY,
+        ...(texture ? { texture } : {})
+      }, this.time);
+    };
+    for (const [nodeId, entry] of this.gpuDecals) {
+      const d = entry.node.userData?.auraGpuDecal as (Pick<GpuDecalDescriptor, "position" | "size" | "basis" | "texture" | "opacity" | "fadeOutSeconds">) | undefined;
+      if (!d?.basis || !d.position || !d.size) continue;
+      const ttl = this.gpuDecalTtl(entry.node);
+      const age = this.time - entry.born;
+      if (age >= ttl) continue;
+      const fadeOut = typeof d.fadeOutSeconds === "number" ? d.fadeOutSeconds : 0;
+      const fade = Number.isFinite(ttl) && fadeOut > 0 ? Math.min(1, Math.max(0, (ttl - age) / fadeOut)) : 1;
+      upsertDescriptor(`gpu-decal.${nodeId}`, d, (typeof d.opacity === "number" ? d.opacity : 1) * fade, (entry.node as { texture?: unknown }).texture);
+    }
+    for (const [nodeId, binding] of this.gpuDecalPools) {
+      const entries = binding.state.pool.entries();
+      if (entries.length > this.decals.capacity && !binding.capWarned) {
+        binding.capWarned = true;
+        this.noteOnce("DECAL_POOL_OVER_TIER_CAP", nodeId, `decal pool "${nodeId}" holds ${entries.length} decals; the ${this.tier} tier draws ${this.decals.capacity} (oldest evicted first)`);
+      }
+      const start = Math.max(0, entries.length - this.decals.capacity);
+      for (let i = start; i < entries.length; i += 1) {
+        const entry = entries[i]!;
+        upsertDescriptor(`gpu-decal-pool.${nodeId}.${entry.id}`, entry.descriptor, entry.effectiveOpacity, binding.state.textures?.get(entry.descriptor.texture));
+      }
+    }
+  }
+
+  /** Collect the builder post passes / post driver a visible node carries (`userData.auraPostPasses` / `auraPostDriver`). */
+  private collectNodePostPasses(node: EffectNodeLike, passes: Set<AuraCustomPostPass>, drivers: Map<string, AuraPostDriver>): void {
+    const data = node.userData;
+    if (!data) return;
+    const list = data.auraPostPasses;
+    if (Array.isArray(list)) {
+      for (const pass of list) {
+        if (pass && typeof pass === "object" && typeof (pass as AuraCustomPostPass).name === "string") passes.add(pass as AuraCustomPostPass);
+      }
+    }
+    const driverId = data.auraPostDriver;
+    if (typeof driverId === "string") {
+      const driver = resolveEffectHandle<AuraPostDriver>(driverId);
+      if (driver && typeof driver.update === "function") drivers.set(driverId, driver);
+      else this.noteOnce("EFFECT_HANDLE_MISSING", driverId, `post driver "${driverId}" is no longer available (a cloned or serialised node); its pass keeps its last uniforms`);
+    }
+  }
+
+  /** Mount the passes of nodes now in the scene, release the passes of nodes that left. */
+  private syncPostMounts(passes: ReadonlySet<AuraCustomPostPass>, drivers: ReadonlyMap<string, AuraPostDriver>): void {
+    for (const [pass, mount] of this.postMounts) {
+      if (passes.has(pass)) continue;
+      this.postMounts.delete(pass);
+      try { mount.release?.(); } catch (error) {
+        this.diagnostics.note("EFFECT_POST_PASS_RELEASE_FAILED", pass.name, error instanceof Error ? error.message : String(error));
+      }
+    }
+    for (const pass of passes) if (!this.postMounts.has(pass)) this.postMounts.set(pass, { pass, release: null, failed: false });
+    this.postDrivers.clear();
+    for (const [id, driver] of drivers) this.postDrivers.set(id, driver);
+    this.mountPendingPostPasses();
+  }
+
+  /** `app.post` may install after this system; pending passes mount on the first frame it exists. */
+  private mountPendingPostPasses(): void {
+    if (this.postMounts.size === 0) return;
+    const post = this.#app.post;
+    for (const mount of this.postMounts.values()) {
+      if (mount.release || mount.failed) continue;
+      if (!post?.addPostPass) {
+        // Normal during app creation (the post extension installs after the effect system); retried every frame.
+        this.noteOnce("EFFECT_POST_UNAVAILABLE", mount.pass.name, `post pass "${mount.pass.name}" waits for app.post (not installed yet)`, false);
+        continue;
+      }
+      try {
+        mount.release = post.addPostPass(mount.pass);
+      } catch (error) {
+        mount.failed = true;
+        const message = error instanceof Error ? error.message : String(error);
+        const duplicate = message.includes("REGISTRY_DUPLICATE");
+        this.noteOnce(duplicate ? "EFFECT_POST_PASS_ALREADY_MOUNTED" : "EFFECT_POST_PASS_MOUNT_FAILED", mount.pass.name, duplicate
+          ? `post pass "${mount.pass.name}" is already mounted (app.post.addPostPass was called for it too); the node's copy is skipped`
+          : `post pass "${mount.pass.name}" failed to mount: ${message}`);
+      }
+    }
+  }
+
+  /** Camera pose for post drivers: the presented camera, else the pose the fog contributor noted. */
+  private driverCamera(): AuraPostDriverCamera | null {
+    try {
+      const pose = this.#app.camera?.presented?.();
+      if (pose && pose.position.length >= 3 && pose.target.length >= 3) {
+        const p: [number, number, number] = [pose.position[0]!, pose.position[1]!, pose.position[2]!];
+        const f = [pose.target[0]! - p[0], pose.target[1]! - p[1], pose.target[2]! - p[2]];
+        const len = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
+        return {
+          position: p,
+          forward: [f[0]! / len, f[1]! / len, f[2]! / len],
+          up: [pose.up[0] ?? 0, pose.up[1] ?? 1, pose.up[2] ?? 0],
+          fovDeg: pose.fov,
+          near: pose.near,
+          far: pose.far
+        };
+      }
+    } catch {
+      // Fall through to the noted pose.
+    }
+    const noted = this.#atmosphere.cameraPose();
+    return { position: [...noted.position] as [number, number, number], forward: [...noted.forward] as [number, number, number], up: [0, 1, 0], fovDeg: 50, near: 0.1, far: 1000 };
+  }
+
+  /**
+   * Per-frame drivers of the 6.4 effect nodes: decal pool TTL clocks, compute emitter origins, audio-reactive uniform
+   * writes and post-pass uniform drivers.
+   */
+  private stepNodeDrivers(dt: number): void {
+    for (const binding of this.gpuDecalPools.values()) if (binding.autoStep && dt > 0) binding.state.pool.step(dt);
+    for (const [id, entry] of this.gpuDecals) {
+      if (this.time - entry.born >= this.gpuDecalTtl(entry.node) && this.decals.has(`gpu-decal.${id}`)) this.decals.remove(`gpu-decal.${id}`);
+    }
+    for (const [id, binding] of this.computes) {
+      const attached = this.attachments.get(id);
+      if (attached) {
+        const at = this.resolveTarget(attached.target);
+        if (at) {
+          binding.offset = [at[0] + attached.offset[0], at[1] + attached.offset[1], at[2] + attached.offset[2]];
+          this.applyComputeOrigin(binding);
+        }
+      }
+      this.diagnostics.track({ nodeId: id, effect: binding.lowered.effect, consumer: "particle-pass", live: binding.runner.liveCount, sim: binding.runner.backend, softDepth: binding.lowered.batch.softDepth });
+    }
+    for (const [id, state] of this.audioDrivers) this.driveAudio(id, state);
+    if (this.postMounts.size > 0) this.mountPendingPostPasses();
+    if (this.postDrivers.size > 0) {
+      const camera = this.driverCamera();
+      const canvas = this.#app.canvas;
+      const aspect = canvas && canvas.width > 0 && canvas.height > 0 ? canvas.width / canvas.height : undefined;
+      const post = this.#app.post;
+      for (const [id, driver] of this.postDrivers) {
+        let out: ReturnType<AuraPostDriver["update"]>;
+        try {
+          out = driver.update({ dt, time: this.time, camera, ...(aspect !== undefined ? { aspect } : {}) });
+        } catch (error) {
+          this.noteOnce("EFFECT_POST_DRIVER_FAILED", id, `post driver "${id}" threw: ${error instanceof Error ? error.message : String(error)}`);
+          continue;
+        }
+        if (!out || !post?.setPassUniform) continue;
+        for (const [passName, uniforms] of Object.entries(out)) {
+          for (const [key, value] of Object.entries(uniforms)) {
+            try { post.setPassUniform(passName, key, value); } catch (error) {
+              this.noteOnce("EFFECT_POST_DRIVER_FAILED", id, `post driver "${id}" wrote an invalid ${passName}.${key}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** `effects.audioReactive`: analyse this frame and write the audio uniforms into every bound target. */
+  private driveAudio(nodeId: string, state: AuraAudioReactiveDriverState): void {
+    if (state.source === "analyser") {
+      try {
+        state.lastFrame = state.analyzer.updateFromAnalyser(this.time);
+        state.syncSpectrum();
+      } catch (error) {
+        this.noteOnce("AUDIO_REACTIVE_ANALYSER_FAILED", nodeId, `audio-reactive node "${nodeId}" could not read its analyser: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    const u = state.analyzer.uniformData;
+    const bands = [u[0]!, u[1]!, u[2]!, u[3]!] as const;
+    const level = [u[4]!, u[5]!, u[6]!, u[7]!] as const;
+    if (state.bindings.nodes.length === 0 && state.bindings.passes.length === 0) {
+      this.noteOnce("AUDIO_REACTIVE_UNBOUND", nodeId, `audio-reactive node "${nodeId}" has no bound nodes or passes; pass { bind: { nodes, passes } } or call .bind(...) so it drives visuals`);
+      return;
+    }
+    for (const targetId of state.bindings.nodes) {
+      const handle = this.#app.nodes?.get(targetId);
+      if (!handle || typeof handle.setUniform !== "function") {
+        this.noteOnce("AUDIO_REACTIVE_TARGET_INERT", `${nodeId}->${targetId}`, `audio-reactive node "${nodeId}" is bound to "${targetId}", which is not a runtime node with a material.custom`);
+        continue;
+      }
+      let written = 0;
+      for (const [name, value] of [["audioBands", bands], ["audioLevel", level], ["audioSpectrum", state.spectrum]] as const) {
+        try { handle.setUniform(name, value); written += 1; } catch { /* the material does not declare this uniform */ }
+      }
+      if (written === 0) {
+        this.noteOnce("AUDIO_REACTIVE_TARGET_INERT", `${nodeId}->${targetId}`, `runtime node "${targetId}" declares none of audioBands / audioLevel / audioSpectrum in its material.custom; audio drives nothing there`);
+      }
+    }
+    const post = this.#app.post;
+    for (const passName of state.bindings.passes) {
+      if (!post?.setPassUniform) {
+        this.noteOnce("AUDIO_REACTIVE_TARGET_INERT", `${nodeId}->${passName}`, `audio-reactive node "${nodeId}" is bound to post pass "${passName}" but the app has no post surface`);
+        continue;
+      }
+      try {
+        post.setPassUniform(passName, "audioBands", bands);
+        post.setPassUniform(passName, "audioLevel", level);
+      } catch (error) {
+        this.noteOnce("AUDIO_REACTIVE_TARGET_INERT", `${nodeId}->${passName}`, `post pass "${passName}": ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }
 
   /** Per-frame feed: the RibbonBatch the prd07.ribbons contributor draws. */
@@ -1342,6 +1753,7 @@ export class ProductionEffectSystem {
         life: Number.POSITIVE_INFINITY
       }, this.time);
     }
+    this.syncGpuDecals(seen);
     // Remove slots whose nodes left the scene.
     for (const existing of this.decals.ids()) {
       if (!seen.has(existing)) this.decals.remove(existing);
@@ -1616,7 +2028,8 @@ export class ProductionEffectSystem {
     for (const [emitterId, attachment] of this.attachments) {
       const binding = this.emitters.get(emitterId);
       if (!binding) {
-        this.attachments.delete(emitterId);
+        // Compute particle nodes follow their attachment in stepNodeDrivers.
+        if (!this.computes.has(emitterId)) this.attachments.delete(emitterId);
         continue;
       }
       const at = this.resolveTarget(attachment.target);
@@ -1648,7 +2061,9 @@ export class ProductionEffectSystem {
       sim: lowered.sim,
       softDepth: lowered.type === "emitter" || lowered.type === "volume" ? lowered.batch.softDepth : false
     });
-    if (lowered.type === "emitter") {
+    if (lowered.type === "compute") {
+      this.attachCompute(node, this.placeAttached(node), { ...lowered, nodeId });
+    } else if (lowered.type === "emitter") {
       this.attachEmitter({ ...lowered, nodeId });
       this.trackAttachment(nodeId, node);
       this.transients.set(nodeId, { born: this.time, warned: false });
@@ -1691,6 +2106,7 @@ export class ProductionEffectSystem {
       const trail = this.trails.get(nodeId);
       if (trail) { trail.trail.clear(); this.ribbons.removeTrail(nodeId); this.trails.delete(nodeId); }
       this.meshBatches.delete(nodeId);
+      this.detachSceneOnlyEffect(nodeId);
       this.requestFrame();
       return;
     }
@@ -1776,6 +2192,7 @@ export class ProductionEffectSystem {
       this.culledTotal += live - kept;
     }
     for (const batch of this.meshBatches.values()) batch.step(dt);
+    this.stepNodeDrivers(dt);
     this.transientLights.step(dt);
     for (const [id, expiresAt] of this.decalExpirations) {
       if (this.time < expiresAt) continue;
@@ -1915,7 +2332,8 @@ export class ProductionEffectSystem {
         ...(group.first.lowered.batch.maxScreen !== undefined ? { maxScreen: group.first.lowered.batch.maxScreen } : {}),
         stretch: group.first.lowered.batch.stretch,
         frameBlend: group.first.lowered.batch.frameBlend,
-        ...(group.first.lowered.batch.lowRes === true ? { lowRes: true } : {})
+        ...(group.first.lowered.batch.lowRes === true ? { lowRes: true } : {}),
+        ...(group.first.lowered.batch.atlasFilter ? { atlasFilter: group.first.lowered.batch.atlasFilter } : {})
       };
       this.lastHook = hook;
       let handle = this.batchHandles.get(key) ?? null;
@@ -1964,6 +2382,32 @@ export class ProductionEffectSystem {
       hook.writeInstances(handle, data, live);
       this.frameLive.set(binding.lowered.nodeId, live);
       this.frameBatchMembers.set(key, live > 0 ? [binding.lowered.nodeId] : []);
+    }
+    // `effects.gpuParticles`: one compute batch per node; the runner simulates (WebGPU compute or WebGL2 transform feedback; CPU only without either)
+    // when the particle pass prepares the frame.
+    for (const [nodeId, binding] of this.computes) {
+      const key = `eff.compute.${nodeId}`;
+      seenKeys.add(key);
+      const b = binding.lowered.batch;
+      const desc: ParticleBatchDescriptor = {
+        key,
+        capacity: binding.runner.capacity,
+        source: "compute",
+        compute: binding.runner,
+        atlas: softDotTexture(),
+        blend: b.blend,
+        shading: b.shading,
+        softDepth: b.softDepth,
+        ...(b.softDistance !== undefined ? { softDistance: b.softDistance } : {}),
+        stretch: b.stretch,
+        frameBlend: b.frameBlend
+      };
+      this.lastHook = hook;
+      const handle = hook.upsertBatch(desc);
+      this.batchHandles.set(key, handle);
+      const live = binding.runner.liveCount;
+      this.frameLive.set(nodeId, live);
+      this.frameBatchMembers.set(key, [nodeId]);
     }
     // Retire batches whose key no emitter fed this frame.
     for (const [key, handle] of this.batchHandles) {
@@ -2116,6 +2560,14 @@ export class ProductionEffectSystem {
     this.beams.clear();
     this.meshBatches.clear();
     this.decals.clear();
+    for (const binding of this.computes.values()) attempt(() => binding.runner.dispose());
+    this.computes.clear();
+    this.gpuDecals.clear();
+    this.gpuDecalPools.clear();
+    this.audioDrivers.clear();
+    for (const mount of this.postMounts.values()) if (mount.release) attempt(mount.release);
+    this.postMounts.clear();
+    this.postDrivers.clear();
     if (errors.length) throw new AggregateError(errors, "Failed to dispose the app's effect system cleanly.");
   }
 }

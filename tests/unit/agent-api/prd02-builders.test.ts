@@ -117,7 +117,7 @@ describe("prd02 shadows/probes/effects builders", () => {
     expect(e.kind).toBe("effect");
     expect(e.effect).toBe("contact-shadows");
     expect((e.contactShadows as Record<string, unknown>).steps).toBe(16);
-    expect((e.contactShadows as Record<string, unknown>).lights).toBe("sun");
+    expect((e.contactShadows as Record<string, unknown>).lights).toBe("shadowed");
   });
 
   it("effects spread has no duplicate builder keys (C-36)", () => {

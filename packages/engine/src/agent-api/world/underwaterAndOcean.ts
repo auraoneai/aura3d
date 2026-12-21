@@ -105,6 +105,9 @@ import {
   type AuraWaterOptions
 } from "./water.js";
 import { AuraWorldNodeBuilder } from "./worldNodeBuilder.js";
+import { registerEffectHandle } from "../../production-runtime/effects/EffectHandleRegistry.js";
+import type { AuraCustomPostPass } from "../../contracts/post.js";
+import { createUnderwaterPostDriver, createUnderwaterPostPass, type UnderwaterPostParams } from "./underwaterPostPass.js";
 
 function toLinearRgb(
   color: AuraColor | readonly [number, number, number] | undefined,
@@ -603,6 +606,16 @@ export interface EffectsUnderwaterOptions {
   readonly lensRadiusMeters?: number;
   readonly meniscusThicknessUv?: number;
   readonly shockDurationSeconds?: number;
+  /** Direction toward the sun (world space) for caustics, sunbeams and the Snell's window sun disc. Default `[0.3, 0.9, 0.2]`. */
+  readonly sunDirection?: AuraVec3;
+  /** Sun radiance (linear RGB or colour). Default `[1.6, 1.5, 1.3]`. */
+  readonly sunColor?: AuraColor | AuraVec3;
+  /** Deep-water in-scatter colour the absorbed light tends to (linear RGB or colour). Default `[0.02, 0.16, 0.22]`. */
+  readonly scatterColor?: AuraColor | AuraVec3;
+  /** Sky colour seen straight up through Snell's window. Default `[0.35, 0.62, 0.95]`. */
+  readonly skyZenithColor?: AuraColor | AuraVec3;
+  /** Sky colour at the edge of Snell's window and on the meniscus band. Default `[0.72, 0.86, 0.98]`. */
+  readonly skyHorizonColor?: AuraColor | AuraVec3;
 }
 
 export interface ResolvedEffectsUnderwaterSpec {
@@ -626,11 +639,22 @@ export interface AuraUnderwaterEffectNode {
   readonly id: string;
   readonly name: string;
   readonly spec: ResolvedEffectsUnderwaterSpec;
+  /**
+   * `auraPostPasses`: the optical post pass the effect system mounts while the node is in the scene and visible;
+   * `auraPostDriver`: id of the per-frame driver that writes the camera/water uniforms into it.
+   */
+  readonly userData: {
+    readonly auraPostPasses: readonly AuraCustomPostPass[];
+    readonly auraPostDriver: string;
+  };
 }
 
 export interface AuraUnderwaterEffectHandle {
   readonly id: string;
   readonly spec: ResolvedEffectsUnderwaterSpec;
+  /** The post pass the node mounts automatically (also usable with `app.post.addPostPass` on a node-less setup). */
+  readonly postPass: AuraCustomPostPass;
+  /** Standalone full-screen ShaderSources for custom renderers (not used by the auto-mounted pass). */
   readonly shaderSources: ShaderSources;
   readonly diveShock: DiveEntryShockController;
   sampleWaterHeight(x: number, z: number, timeSeconds?: number): number;
@@ -649,9 +673,16 @@ export type AuraUnderwaterEffectBuilder = AuraNodeBuilder<AuraSceneNode> & {
 };
 
 /**
- * Pure builder for the underwater optical post-pass (`effects.underwater`):
- * Beer-Lambert spectral absorption, wave-broken Snell's window, volumetric sunbeams,
- * split-waterline lens meniscus & seamless dive-entry lens shock.
+ * Underwater optical look (`effects.underwater`). Add the returned node to the scene: while it is in the scene and
+ * visible, the engine mounts its post pass (linear HDR, before tone mapping, WebGL2 and WebGPU) and drives it every
+ * frame from the camera, so the image turns underwater exactly when the camera is below `waterHeight` (sampled at the
+ * camera's x/z; a function sampler is evaluated on the CPU each frame). Submerged pixels get Beer-Lambert RGB
+ * absorption by view distance (`absorption`, `turbidity`, `clarity`) toward `scatterColor`, chromatic seabed caustics
+ * (`caustics`), the wave-broken Snell's window (`snellsWindow`), view-ray sunbeams (`godRays`), the split-waterline
+ * meniscus band when the waterline crosses the lens (`splitLens`, `lensRadiusMeters`, `meniscusThicknessUv`) and a
+ * dive-entry lens shock when the camera goes under (`diveEntryShock`, `shockDurationSeconds`). Above the water the
+ * pass is an identity copy, so the node can stay in the scene. `handle` keeps the CPU evaluators (`isSubmerged`,
+ * `evaluateAbsorption`, ...) and `handle.postPass` for manual mounting.
  */
 export function effectsUnderwater(options: EffectsUnderwaterOptions): AuraUnderwaterEffectBuilder {
   if (!options || (typeof options.waterHeight !== "number" && typeof options.waterHeight !== "function")) {
@@ -741,17 +772,34 @@ export function effectsUnderwater(options: EffectsUnderwaterOptions): AuraUnderw
   });
 
   const id = `effects-underwater-${++underwaterFxSeq}`;
-  const node: AuraUnderwaterEffectNode = {
-    kind: "effect",
-    effect: "underwater",
-    id,
-    name: options.name ?? id,
-    spec
+  const sunDirection = options.sunDirection ?? [0.3, 0.9, 0.2];
+  if (!Array.isArray(sunDirection) || sunDirection.length !== 3 || !sunDirection.every(Number.isFinite) || Math.hypot(...sunDirection) <= 1e-6) {
+    throw new RangeError("effectsUnderwater: sunDirection must be a finite non-zero [x, y, z]");
+  }
+  const sunLen = Math.hypot(sunDirection[0], sunDirection[1], sunDirection[2]);
+  const postParams: UnderwaterPostParams = {
+    absorption: spec.absorption,
+    scatterColor: toLinearRgb(options.scatterColor, [0.02, 0.16, 0.22], "effectsUnderwater.scatterColor"),
+    sunDirection: [sunDirection[0] / sunLen, sunDirection[1] / sunLen, sunDirection[2] / sunLen],
+    sunColor: toLinearRgb(options.sunColor, [1.6, 1.5, 1.3], "effectsUnderwater.sunColor"),
+    skyZenithColor: toLinearRgb(options.skyZenithColor, [0.35, 0.62, 0.95], "effectsUnderwater.skyZenithColor"),
+    skyHorizonColor: toLinearRgb(options.skyHorizonColor, [0.72, 0.86, 0.98], "effectsUnderwater.skyHorizonColor"),
+    causticStrength: spec.causticStrength,
+    causticDispersion: spec.causticDispersion,
+    volumetricPlaneDepth: spec.volumetricPlaneDepth,
+    godRays: spec.godRays,
+    snellsWindow: spec.snellsWindow,
+    splitLens: spec.splitLens,
+    turbidity: spec.turbidity,
+    clarity: spec.clarity,
+    meniscusThicknessUv: spec.meniscusThicknessUv
   };
+  const postPass = createUnderwaterPostPass(`aura-underwater:${id}`, postParams);
 
   const handle: AuraUnderwaterEffectHandle = {
     id,
     spec,
+    postPass,
     shaderSources: createUnderwaterPostShaderSources(),
     diveShock,
     sampleWaterHeight,
@@ -805,6 +853,18 @@ export function effectsUnderwater(options: EffectsUnderwaterOptions): AuraUnderw
       const submerged = isUnderwaterPoint(cameraPosition, (x, z, t) => sampleWaterHeight(x, z, t), timeSeconds);
       return diveShock.update(submerged, dtSeconds, verticalVelocityMps);
     }
+  };
+
+  const driver = createUnderwaterPostDriver(postPass.name, handle, postParams);
+  const userData = { auraPostPasses: [postPass] as readonly AuraCustomPostPass[], auraPostDriver: "" };
+  userData.auraPostDriver = registerEffectHandle("underwater-post", driver, userData);
+  const node: AuraUnderwaterEffectNode = {
+    kind: "effect",
+    effect: "underwater",
+    id,
+    name: options.name ?? id,
+    spec,
+    userData
   };
 
   const builder = new AuraNodeBuilder(node as unknown as AuraSceneNode) as AuraUnderwaterEffectBuilder;

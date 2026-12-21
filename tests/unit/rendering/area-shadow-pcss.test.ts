@@ -252,7 +252,7 @@ describe("generated programs", () => {
     const index = members.findIndex((member) => member.name === "localShadowPcss");
     const member = members[index]!;
     // Only the packed-cascade fields (vsm-packed-cascades.test.ts) follow it.
-    expect(members.slice(index + 1).map((next) => next.name)).toEqual(["csmFar2", "csmStart2", "csmNormal2", "csmRadius2", "csmMatrices2"]);
+    expect(members.slice(index + 1).map((next) => next.name)).toEqual(["csmFar2", "csmStart2", "csmNormal2", "csmRadius2", "csmMatrices2", "contactLayout", "contactSlots"]);
     expect(members[index + 1]!.offset).toBe(member.offset + 12 * 16);
   });
 

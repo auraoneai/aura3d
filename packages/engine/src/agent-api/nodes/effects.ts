@@ -330,8 +330,11 @@ export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
       postAuthored: options.postAuthored ?? Object.keys(options).filter((key) => key !== "postAuthored")
     }, "tiltShift", options.tiltShift !== undefined ? { ...options.tiltShift } : undefined)),
   /**
-   * Root motion-blur node: renderer-owned GPU velocity for opaque rigid geometry.
-   * Unsupported deforming/transparent/instanced geometry emits a named warning.
+   * Root motion-blur node (v2 stage S7). Blur follows the renderer-owned per-object velocity buffer on WebGL2 and
+   * WebGPU: rigid, instanced (per-instance previous matrices), skinned (previous joint palette), morphed (previous
+   * weights) and batched draws all blur along their own screen motion; the static background blurs only by camera
+   * motion. Transparent, line and point draws are reactive and do not drag the blur. Runs on Medium, High (8 taps)
+   * and Ultra (12 taps); Low reports `POST_TIER_DISABLED`. `intensity` (or `shutter`) scales the per-frame motion.
    */
   motionBlur: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({

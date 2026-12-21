@@ -503,6 +503,9 @@ void main() {
       float inner = cos(spotShadowLayer.x * max(1.0 - spotShadowLayer.y, 0.001));
       attenuation *= smoothstep(outer, inner, cone);
     }
+#ifdef A3D_CONTACT_MASK_LIGHTS
+    attenuation *= a3dContactShadowLightFactor(lightIndex);
+#endif
     float shadowFactor = a3dResolveSpotShadowOverride(mix(1.0, kind > 0.5 && kind < 1.5 ? a3dPointShadowFactor(v_worldPosition, normal, lightDirection) : a3dForwardShadowFactor(v_worldPosition, normal, lightDirection) * (lightIndex == int(u_contactShadowLightIndex) ? a3dContactShadowMaskFactor(kind) : 1.0), step(0.5, spotShadowLayer.z)), kind, spotShadowLayer.z, v_worldPosition, normal, lightDirection);
     shaded += a3dPbrDirectLight(normal, viewDirection, lightDirection, colorIntensity.rgb, colorIntensity.a * attenuation * shadowFactor, base, u_metallic, u_roughness, 1.0, vec3(1.0));
   }
@@ -1105,6 +1108,9 @@ void main() {
       float inner = cos(spotShadowLayer.x * max(1.0 - spotShadowLayer.y, 0.001));
       attenuation *= smoothstep(outer, inner, cone);
     }
+#ifdef A3D_CONTACT_MASK_LIGHTS
+    attenuation *= a3dContactShadowLightFactor(lightIndex);
+#endif
     shaded += a3dPbrDirectLight(
       normal,
       viewDirection,
@@ -1668,6 +1674,9 @@ void main() {
       float inner = cos(spotShadowLayer.x * max(1.0 - spotShadowLayer.y, 0.001));
       attenuation *= smoothstep(outer, inner, cone);
     }
+#ifdef A3D_CONTACT_MASK_LIGHTS
+    attenuation *= a3dContactShadowLightFactor(lightIndex);
+#endif
     shaded += a3dPbrDirectLight(
       normal,
       viewDirection,
@@ -2183,6 +2192,9 @@ void main() {
       float inner = cos(spotShadowLayer.x * max(1.0 - spotShadowLayer.y, 0.001));
       attenuation *= smoothstep(outer, inner, cone);
     }
+#ifdef A3D_CONTACT_MASK_LIGHTS
+    attenuation *= a3dContactShadowLightFactor(lightIndex);
+#endif
     float shadowFactor = a3dResolveSpotShadowOverride(mix(1.0, kind > 0.5 && kind < 1.5 ? a3dPointShadowFactor(v_worldPosition, mappedNormal, lightDirection) : a3dForwardShadowFactor(v_worldPosition, mappedNormal, lightDirection) * (lightIndex == int(u_contactShadowLightIndex) ? a3dContactShadowMaskFactor(kind) : 1.0), step(0.5, spotShadowLayer.z)), kind, spotShadowLayer.z, v_worldPosition, mappedNormal, lightDirection);
     shaded += a3dPbrDirectLight(mappedNormal, viewDirection, lightDirection, colorIntensity.rgb, colorIntensity.a * attenuation * shadowFactor, materialBase, u_metallic, u_roughness, u_specularFactor, u_specularColorFactor);
   }
@@ -2279,8 +2291,12 @@ uniform vec3 u_environmentGroundColor;
 uniform vec3 u_environmentSpecularColor;
 uniform float u_environmentMapIntensity;
 uniform float u_environmentSpecularIntensity;
+#ifndef A3D_PBR_ENV_CUBE_ONLY
 uniform sampler2D u_environmentMapTexture;
+#endif
+#ifndef A3D_PBR_ENV_EQUIRECT_ONLY
 uniform samplerCube u_environmentCubeMapTexture;
+#endif
 uniform float u_environmentCubeMapTextureEnabled;
 uniform float u_environmentMapTextureEnabled;
 uniform float u_environmentMapTextureIntensity;
@@ -2582,11 +2598,15 @@ out vec4 outColor;
 // WP-4: the extension-texture variants are tuned to the 16-unit sampler limit (they already
 // disable clustering and the transmission backdrop), so only the base variant samples the
 // contact-shadow mask; the others keep a factor of exactly 1.0.
+#ifdef A3D_CONTACT_MASK_LIGHTS
+#include <contact_shadow_mask>
+#else
 #ifndef A3D_PBR_DISABLE_CLUSTERED_LIGHTING
 #include <contact_shadow_mask>
 #else
 uniform float u_contactShadowLightIndex;
 float a3dContactShadowMaskFactor(float kind) { return 1.0; }
+#endif
 #endif
 ${TEXTURE_MAPPING_GLSL}
 vec2 a3dTexturedPbrSelectUv(float texCoord) {
@@ -2780,9 +2800,17 @@ vec3 a3dTexturedPbrRotateEnvironmentDirection(vec3 direction, float rotation) {
   return normalize(vec3(c * d.x - s * d.z, d.y, s * d.x + c * d.z));
 }
 vec4 a3dTexturedPbrEnvironmentSampleRaw(vec3 direction, float lod) {
+#ifdef A3D_PBR_ENV_CUBE_ONLY
+  return textureLod(u_environmentCubeMapTexture, a3dTexturedPbrRotateEnvironmentDirection(direction, u_environmentMapTextureRotation), lod);
+#else
+#ifdef A3D_PBR_ENV_EQUIRECT_ONLY
+  return textureLod(u_environmentMapTexture, a3dTexturedPbrEnvironmentUv(direction, u_environmentMapTextureRotation), lod);
+#else
   vec4 equirectSample = textureLod(u_environmentMapTexture, a3dTexturedPbrEnvironmentUv(direction, u_environmentMapTextureRotation), lod);
   vec4 cubeSample = textureLod(u_environmentCubeMapTexture, a3dTexturedPbrRotateEnvironmentDirection(direction, u_environmentMapTextureRotation), lod);
   return mix(equirectSample, cubeSample, step(0.5, u_environmentCubeMapTextureEnabled));
+#endif
+#endif
 }
 vec3 a3dTexturedPbrBoxProjectedDirection(vec3 worldPosition, vec3 direction, vec3 boxMin, vec3 boxMax) {
   vec3 safeDirection = normalize(direction);
@@ -3391,6 +3419,9 @@ ${LEGACY_GLOSS_SAMPLE}
       float inner = cos(spotShadowLayer.x * max(1.0 - spotShadowLayer.y, 0.001));
       attenuation *= smoothstep(outer, inner, cone);
     }
+#ifdef A3D_CONTACT_MASK_LIGHTS
+    attenuation *= a3dContactShadowLightFactor(lightIndex);
+#endif
     float shadowFactor = mix(1.0, kind > 0.5 && kind < 1.5 ? a3dTexturedPbrPointShadowFactor(v_worldPosition, mappedNormal, lightDirection) : a3dTexturedPbrShadowFactor(v_worldPosition, mappedNormal, lightDirection) * (lightIndex == int(u_contactShadowLightIndex) ? a3dContactShadowMaskFactor(kind) : 1.0), step(0.5, spotShadowLayer.z));
 #ifndef A3D_PBR_NO_SPOT_SHADOW
     shadowFactor = a3dTexturedPbrResolveSpotShadowOverride(shadowFactor, kind, spotShadowLayer.z, v_worldPosition, mappedNormal, lightDirection);

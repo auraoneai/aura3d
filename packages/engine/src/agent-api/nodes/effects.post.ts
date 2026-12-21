@@ -340,9 +340,12 @@ export const postEffectBuilders = {
     } as unknown as AuraEffectNode);
   },
   /**
-   * Root anti-alias node (muse3jsparity-PRD A3). `fxaa` executes natively;
-   * `off` submits nothing; `taa` uses renderer-owned velocity/history for opaque
-   * rigid triangles. Unsupported deforming/transparent geometry emits a named warning.
+   * Root anti-alias node (muse3jsparity-PRD A3). `fxaa` executes natively; `off` submits nothing. `taa` resolves
+   * history with YCoCg variance clipping, velocity reprojection and previous-depth disocclusion rejection on WebGL2 and
+   * WebGPU, reading the renderer-owned per-object velocity of rigid, instanced, skinned, morphed and batched draws
+   * (transparent, line and point draws are reactive). `auto` (or no node) follows the quality tier: TAA on Medium,
+   * High and Ultra, FXAA on Low; when velocity coverage fails TAA falls back to MSAA 4x (SMAA above 2.4 Mpx) with
+   * reason `TAA_VELOCITY_COVERAGE` in `app.diagnostics().post.antiAlias`.
    */
   antiAlias: (options: AuraAntiAliasOptions = {}) => {
     if ((options.exact !== undefined && (typeof options.exact !== "boolean" || options.mode !== "fxaa")) ||

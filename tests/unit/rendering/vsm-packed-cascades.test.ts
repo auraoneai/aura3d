@@ -73,7 +73,8 @@ const stripPacked = (source: string) => source.replace(/\n {2}(csmFar2|csmStart2
 
 /** Captured from 038c77cd06 (before packed cascades) with the same feature axes. */
 // Re-recorded after lighting.clustered moved cluster slices to exponential depth (GLSL/WGSL cluster lookup changed);
-// the packed-level code is still absent from every 1..4-cascade program (asserted below).
+// graph:242 (a contact receiver) re-recorded for the per-light contact-shadow mask atlas. The packed-level code is
+// still absent from every 1..4-cascade program (asserted below).
 const BASELINE: Readonly<Record<string, string>> = {
   "2::0:glsl": "342872192fb6e219bdf2587fc82c147b4619b465ad4f6e2a4fd7068b6ec28a0d",
   "2::0:wgsl": "edd1b66e54da45a0b48eda837a2be1582a708224a91c95fad444353c23774ee5",
@@ -105,7 +106,7 @@ const BASELINE: Readonly<Record<string, string>> = {
   "graph:80": "a5a3e27a594fde83d8370a96dd466f3eb7e968f6bb197c869124cabbf6780d7b",
   "graph:112": "5581d900c2687fc4e6e491a8d88d2d263131fafd97e78c581281ef16bca3c083",
   "graph:24": "fcf94d9b7e9c8ce2aff3ec4d61b9b0ab503994d8ab2e113aa87284e9daccfc4c",
-  "graph:242": "ed229014f7738ac9025f191cd31455ae398647515666f496873c1b94887c9fca"
+  "graph:242": "e6c93f81ec909bbf53cae0e7a86df5b2922c98fcccefc9cf431f43febfcb3ed3"
 };
 
 const GRAPH = {
@@ -160,10 +161,12 @@ describe("generated forward programs with 5..8 cascades", () => {
 
   it("the WGSL material block appends the packed fields at the end; earlier offsets are unchanged", () => {
     const members = GENERATED_PBR_MATERIAL_LAYOUT.members!;
-    expect(members.slice(-5).map((member) => member.name)).toEqual(["csmFar2", "csmStart2", "csmNormal2", "csmRadius2", "csmMatrices2"]);
+    // The contact-shadow mask fields (declared only by programs that receive the mask) trail the packed fields.
+    expect(members.slice(-7).map((member) => member.name)).toEqual(["csmFar2", "csmStart2", "csmNormal2", "csmRadius2", "csmMatrices2", "contactLayout", "contactSlots"]);
     const pcss = members.find((member) => member.name === "localShadowPcss")!;
     expect(members.find((member) => member.name === "csmFar2")!.offset).toBe(pcss.offset + 12 * 16);
-    expect(members.at(-1)!.offset + 4 * 64).toBe(GENERATED_PBR_MATERIAL_LAYOUT.size);
+    const matrices = members.find((member) => member.name === "csmMatrices2")!;
+    expect(members.find((member) => member.name === "contactLayout")!.offset).toBe(matrices.offset + 4 * 64);
   });
 });
 

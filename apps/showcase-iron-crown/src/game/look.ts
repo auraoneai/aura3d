@@ -489,8 +489,15 @@ export function poseDirection(pose: SpotPose): AuraVec3 {
 }
 
 /**
- * The stage's own lights (beyond the look's sun): the follow-spot key on the Crown, two back rims in the fighters'
- * emissive colours and the rect panels. Each light carries a runtime id so main.ts can patch it (E-B `setLight`).
+ * Back-rim tone for both fighters. The owner neutral-grade pass (a58cacf242) replaced the per-fighter emissive rims
+ * with one warm-neutral rim at 0.48x the row intensity so the rims stop tinting the marble set.
+ */
+export const BACK_RIM_TONE: AuraColor = "#ffecd0";
+
+/**
+ * The stage's own lights (beyond the look's sun): the follow-spot key on the Crown, two back rims in
+ * {@link BACK_RIM_TONE} and the rect panels. Each light carries a runtime id so main.ts can patch it (E-B `setLight`).
+ * `rimColors` is accepted for call-site compatibility but no longer colours the rims (owner neutral-grade pass).
  */
 export function stageLightNodes(
   row: StageLookRow,
@@ -532,7 +539,7 @@ export function stageLightNodes(
           distance: row.backRim.distance,
           decay: 1.3,
           intensity: row.backRim.intensity * 0.48,
-          color: "#ffecd0"
+          color: BACK_RIM_TONE
         })
         .runtime({ id: RIM_IDS[side] })
         .toJSON()

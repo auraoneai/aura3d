@@ -49,6 +49,11 @@ const MiB = 1024 * 1024;
  * Frozen QUALITY_TIERS: PRD 11 §6.3 table values with the R9, R10 and R11
  * corrections. `targetFrameMs` uses the desktop value; the governor applies
  * 33.3 on mobile.
+ *
+ * `postAntiAlias` is the tier's `auto` anti-aliasing (CCR-03-4): Low runs FXAA;
+ * Medium, High and Ultra run TAA from renderer-owned per-object velocity, and
+ * `msaaSamples: 4` is their fallback when velocity coverage fails or the
+ * forward target is pinned multisampled (`resolvePostAntiAlias`).
  */
 export const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSettings>> = {
   low: {
@@ -65,7 +70,7 @@ export const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSett
   },
   medium: {
     maxPixelRatio: 1.5, minRenderScale: 0.6, targetFrameMs: 16.7,
-    msaaSamples: 4, postAntiAlias: "none",
+    msaaSamples: 4, postAntiAlias: "taa",
     shadow: { mapSize: 2048, cascades: 2, filter: "pcf3", localShadowLights: 1, contact: false },
     maxLightsPerPixel: 8,
     ambientOcclusion: "low", ssr: "off", bloomMipLevels: 5,
@@ -76,7 +81,7 @@ export const QUALITY_TIERS: Readonly<Record<AuraQualityTier, AuraQualityTierSett
   },
   high: {
     maxPixelRatio: 2, minRenderScale: 0.7, targetFrameMs: 16.7,
-    msaaSamples: 4, postAntiAlias: "none",
+    msaaSamples: 4, postAntiAlias: "taa",
     shadow: { mapSize: 2048, cascades: 3, filter: "pcf5", localShadowLights: 2, contact: false },
     maxLightsPerPixel: 16,
     ambientOcclusion: "medium", ssr: "medium", bloomMipLevels: 6,

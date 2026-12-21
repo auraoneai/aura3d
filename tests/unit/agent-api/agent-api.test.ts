@@ -371,7 +371,7 @@ describe("agent API", () => {
     expect(diagnostics.warnings.join(" ")).toContain("scene plan only");
   });
 
-  test("routes the default and explicit production profiles through the production renderer", () => {
+  test("routes the default and explicit production profiles through the production renderer", async () => {
     const profiles = renderer.qualityProfiles();
     expect(Object.keys(profiles).sort()).toEqual(["cinematic", "experimental-webgpu", "production", "safe-basic"]);
     expect(renderer.qualityProfile("production")).toMatchObject({
@@ -389,6 +389,9 @@ describe("agent API", () => {
       renderer: { mode: "production", fallback: "safe-basic", qualityProfile: "production" },
       scene: scene().add(primitives.box({ material: material.pbr({ roughness: 0.42, metallic: 0.3 }) }))
     });
+    // The root createAuraApp returns a facade that mounts the full runtime asynchronously (6.1.4 cold-load split);
+    // renderer diagnostics exist once the core app has mounted.
+    await app.ready();
     const diagnostics = app.diagnostics();
 
     expect(diagnostics.renderer!).toMatchObject({
@@ -416,11 +419,12 @@ describe("agent API", () => {
     expect(diagnostics.warnings.join(" ")).toContain("Partial root material features requested");
   });
 
-  test("reports unsafe model diagnostics with the actual offending URL", () => {
+  test("reports unsafe model diagnostics with the actual offending URL", async () => {
     const badUrl = "https://example.invalid/not-catalogued.glb";
     const app = createAuraApp(null, {
       scene: scene().add(model(unsafeModelUrl(badUrl)))
     });
+    await app.ready();
     const warnings = app.diagnostics().warnings.join("\n");
 
     expect(warnings).toContain(`unsafeModelUrl("${badUrl}")`);

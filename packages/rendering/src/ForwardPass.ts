@@ -172,7 +172,7 @@ import { isRegisteredPrd07ForwardFogActive } from "./program/StockRegistries";
 // PR 0b-2 re-imports for moved carve-out modules (CONTRACTS.md §3.3).
 import { SkinningPaletteUploadManager, applyGpuMorphUniforms, resolveRenderGeometry } from "./forward/Deform.js";
 import { paletteKeyOf } from "./SkinningUniforms.js";
-import { resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
+import { contactShadowMaskLights, resolveContactShadowMask, type ContactShadowMaskScope } from "./forward/contactShadowMaskStore.js";
 import { advanceCasterInputEpoch } from "./renderer/CasterInputEpoch.js";
 import { FORWARD_DIRECT_LIGHT_CAPACITY, applyClusteredLightingUniforms, applyForwardLocalShadowUniforms, applyForwardShadowMapUniforms, resolveForwardClusteredLighting, selectForwardShadowMap, DEFAULT_FORWARD_SHADOW_FILTER_KERNEL, packForwardShadowPcfSamples, prd02ShadowStrengthDefault } from "./forward/Lighting.js";
 import { applyShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -3112,15 +3112,12 @@ export class ForwardPass extends BaseRenderPass {
         : buildGeneratedCascadeUniformsPacket(this.options, item);
       applyGeneratedCascadeUniformsPacket(packet, uniforms);
     }
-    if (graphContactIndex >= 0 && ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowLightIndex"]
+    if (graphContactIndex >= 0 && ["u_contactShadowMask", "u_contactShadowMaskViewport", "u_contactShadowMaskStrength", "u_contactShadowMaskLayout", "u_contactShadowLightSlots"]
       .some((name) => !shader.reflection.uniforms.has(name))) {
       throw new RenderDeviceError("The selected graph shader lacks the contact shadow contract", "GRAPH_CONTACT_SHADOW_CONTRACT", { material: baseMaterial.name });
     }
     if (!generated && litPhysical) {
       const index = contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights());
-      if (index >= 0 && baseMaterial instanceof TexturedPBRMaterial && baseMaterial.shaderVariant !== undefined) {
-        throw new RenderDeviceError("This textured legacy variant cannot receive the contact mask", "CONTACT_SHADOW_RECEIVER_UNSUPPORTED", { material: baseMaterial.name });
-      }
       if (index >= 0 && !shader.reflection.uniforms.has("u_contactShadowMask")) {
         throw new RenderDeviceError("The selected physical shader cannot receive the contact mask", "CONTACT_SHADOW_RECEIVER_UNSUPPORTED", { material: baseMaterial.name });
       }
@@ -3129,11 +3126,19 @@ export class ForwardPass extends BaseRenderPass {
       }
       if (index < 0 && shader.reflection.uniforms.has("u_contactShadowMaskStrength")) uniforms.set("u_contactShadowMaskStrength", 0);
       if (index >= 0 && shader.reflection.uniforms.has("u_contactShadowLightIndex")) uniforms.set("u_contactShadowLightIndex", index);
+      if (index >= 0) {
+        if (!shader.reflection.uniforms.has("u_contactShadowLightSlots")) {
+          throw new RenderDeviceError("The selected legacy shader cannot map contact-shadow lights", "CONTACT_SHADOW_LEGACY_LIGHT_UNSUPPORTED", { material: baseMaterial.name });
+        }
+        uniforms.set("u_contactShadowLightSlots", contactShadowLightSlotTable(this.contactMaskScope, item, this.shadedLights())!);
+      }
     }
+    if (graphContactIndex >= 0) uniforms.set("u_contactShadowLightSlots", contactShadowLightSlotTable(this.contactMaskScope, item, this.shadedLights())!);
     if (generated && this.lastProgramFeatures?.shadows.contact) {
       const index = contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights());
       if (index < 0) throw new RenderDeviceError("The contact shadow light changed during the draw", "CONTACT_SHADOW_MASK_STALE", {});
       uniforms.set("u_contactShadowLightIndex", index);
+      uniforms.set("u_contactShadowLightSlots", contactShadowLightSlotTable(this.contactMaskScope, item, this.shadedLights())!);
     }
     // Portable graphs and native generated WebGPU programs consume the raw
     // atlas; generated WebGL retains the depth-comparison sampler.
@@ -4151,6 +4156,29 @@ export class ForwardPass extends BaseRenderPass {
   /** Only active maps allocate legacy sampler units. Existing material variants
    * already budget their other samplers, so absent detail must not cost units. */
   private legacyDetailDefines(material: Material, device: RenderDevice, item?: RenderItem): Record<string, true> {
+    const contact = item ? this.legacyContactDefines(material, item) : undefined;
+    const detail = this.legacyMapDefines(material, device, item);
+    return contact ? { ...detail, ...contact } : detail;
+  }
+
+  /**
+   * A receiver of a published contact mask compiles the per-light lookup (`A3D_CONTACT_MASK_LIGHTS`). The
+   * sampler-tight textured extension variants (no clustered lighting) keep their sampler count by declaring only the
+   * environment sampler this draw binds (`A3D_PBR_ENV_CUBE_ONLY` / `A3D_PBR_ENV_EQUIRECT_ONLY`) in place of both.
+   * Draws without a mask get no define, so their programs are unchanged.
+   */
+  private legacyContactDefines(material: Material, item: RenderItem): Record<string, true> | undefined {
+    if (!LEGACY_CONTACT_SHADERS.has(material.shaderKey)) return undefined;
+    if (contactShadowLightIndex(this.contactMaskScope, item, this.shadedLights()) < 0) return undefined;
+    const defines: Record<string, true> = { A3D_CONTACT_MASK_LIGHTS: true };
+    if (material.shaderKey === "aura3d/pbr-textured" && material.shaderVariant !== undefined) {
+      const environment = this.options.environmentLighting ? withItemEnvironmentCube(this.options.environmentLighting, item) : undefined;
+      defines[environment?.environmentCubeMapTexture ? "A3D_PBR_ENV_CUBE_ONLY" : "A3D_PBR_ENV_EQUIRECT_ONLY"] = true;
+    }
+    return defines;
+  }
+
+  private legacyMapDefines(material: Material, device: RenderDevice, item?: RenderItem): Record<string, true> {
     if (!LEGACY_PBR_DETAIL_SHADERS.has(material.shaderKey)) return {};
     const flags = rendererQrFlags(device);
     const tier = this.options.qualityTier ?? QUALITY_TIERS.high;
@@ -5627,31 +5655,62 @@ function areaLightTextureBinding(lights: readonly CollectedLight[]): TextureBind
   return binding;
 }
 
+/**
+ * Forward light index of the first marched light this receiver shades (-1: the draw takes no mask). Every light whose
+ * scene identity is in the published mask (`ContactShadowMaskFrame.sourceLights`: shadow-casting directional, spot
+ * and point lights) is matched by identity, so local-atlas copies of a caster (whose forward `castsShadow` is false)
+ * still match. A light listed twice in the forward list is ambiguous and throws.
+ */
 function contactShadowLightIndex(scope: ContactShadowMaskScope | undefined, item: RenderItem, lights: readonly CollectedLight[]): number {
-  if (item.receiveShadow === false) return -1;
+  const slots = contactShadowLightSlotTable(scope, item, lights);
+  if (!slots) return -1;
+  for (let index = 0; index < slots.length; index += 1) if (slots[index]! > 0) return index;
+  return -1;
+}
+
+const contactSlotTables = new WeakMap<object, WeakMap<readonly CollectedLight[], Float32Array | null>>();
+
+/**
+ * `u_contactShadowLightSlots`: for forward light index `i` (0..63), mask slot + 1 of that light, or 0 when the light is
+ * not marched. Null when the receiver takes no mask. Cached per published mask frame and light list.
+ */
+function contactShadowLightSlotTable(scope: ContactShadowMaskScope | undefined, item: RenderItem, lights: readonly CollectedLight[]): Float32Array | null {
+  if (item.receiveShadow === false) return null;
   const mask = resolveContactShadowMask(scope);
-  if (!mask) return -1;
+  if (!mask) return null;
   // A receiver whose own depth state differs from the camera depth the mask was built from cannot take the mask: outside
   // strict mode it simply does not receive (and was left out of the mask depth), instead of failing the frame.
-  if (item.material && scope?.frame?.flags && !scope.frame.flags.on("A3D_QR_STRICT") && !contactReceiverCompatible(getBaseMaterial(item.material), scope)) return -1;
-  let selected = -1;
+  if (item.material && scope?.frame?.flags && !scope.frame.flags.on("A3D_QR_STRICT") && !contactReceiverCompatible(getBaseMaterial(item.material), scope)) return null;
+  let byLights = contactSlotTables.get(mask);
+  if (!byLights) contactSlotTables.set(mask, byLights = new WeakMap());
+  const cached = byLights.get(lights);
+  if (cached !== undefined) return cached;
+  const sources = contactShadowMaskLights(mask);
+  const table = new Float32Array(MAX_CONTACT_SHADOW_LIGHT_INDICES);
+  const seen = new Set<object>();
+  let any = false;
   for (let index = 0; index < lights.length; index += 1) {
     const light = lights[index]!;
-    if (light.kind !== "directional" || !light.castsShadow || light.source !== mask.sourceLight) continue;
-    if (selected >= 0 || index > 0x1000000) {
-      throw new RenderDeviceError("Contact shadow light identity is ambiguous", "CONTACT_SHADOW_LIGHT_AMBIGUOUS", {});
+    if (light.kind === "rect-area") continue;
+    const slot = sources.indexOf(light.source);
+    if (slot < 0) continue;
+    if (seen.has(light.source)) throw new RenderDeviceError("Contact shadow light identity is ambiguous", "CONTACT_SHADOW_LIGHT_AMBIGUOUS", {});
+    seen.add(light.source);
+    // Cluster tiles retain at most the first 64 candidates in input order, and the slot table spans the same 64
+    // indices. A directional appears in every tile, so an earlier index is guaranteed to survive; beyond that point
+    // it may disappear in some tiles. Do not silently count or bind a contact receiver whose source can be dropped.
+    if (index >= MAX_LIGHTS_PER_CLUSTER) {
+      throw new RenderDeviceError("The contact shadow light exceeds the clustered light capacity", "CONTACT_SHADOW_LIGHT_CAPACITY_EXCEEDED", { index });
     }
-    selected = index;
+    table[index] = slot + 1;
+    any = true;
   }
-  // Cluster tiles retain at most the first 64 candidates in input order.
-  // A directional appears in every tile, so an earlier index is guaranteed
-  // to survive; beyond that point it may disappear in some tiles. Do not
-  // silently count or bind a contact receiver whose source can be dropped.
-  if (selected >= MAX_LIGHTS_PER_CLUSTER) {
-    throw new RenderDeviceError("The contact shadow light exceeds the clustered light capacity", "CONTACT_SHADOW_LIGHT_CAPACITY_EXCEEDED", { index: selected });
-  }
-  return selected;
+  const result = any ? table : null;
+  byLights.set(lights, result);
+  return result;
 }
+
+const MAX_CONTACT_SHADOW_LIGHT_INDICES = 64;
 
 /** The mask is computed from a single camera-depth surface per pixel. These
  * receiver states can select a different surface or coverage than its depth
@@ -5690,6 +5749,11 @@ function validateContactShadowReceiver(material: Material, index: number, scope:
     throw new RenderDeviceError("Displaced graph contact receivers require a matching camera depth prepass", "GRAPH_CONTACT_SHADOW_DEPTH_UNSUPPORTED", { material: material.name });
   }
 }
+
+/** Legacy programs that include `contact_shadow_mask` and apply it per light under `A3D_CONTACT_MASK_LIGHTS`. */
+const LEGACY_CONTACT_SHADERS = new Set([
+  "aura3d/pbr-direct", "aura3d/instanced-pbr", "aura3d/skinned-lit", "aura3d/skinned-lit-8", "aura3d/pbr-textured", "aura3d/pbr-normal-map"
+]);
 
 const LEGACY_PBR_DETAIL_SHADERS = new Set([
   "aura3d/pbr-direct", "aura3d/instanced-pbr", "aura3d/skinned-lit", "aura3d/skinned-lit-8", "aura3d/pbr-textured"
@@ -6890,8 +6954,12 @@ function applySampledEnvironmentMapUniforms(
     clearEnvironmentBrdfLutUniforms(shader, uniforms);
     return;
   }
+  // A contact-mask receiver of a sampler-tight textured variant declares only the environment sampler it binds.
+  if (!shader.reflection.uniforms.has(environmentCubeMapTexture ? "u_environmentCubeMapTexture" : "u_environmentMapTexture")
+    && !shader.reflection.uniforms.has("u_environmentMapTexture")) {
+    return;
+  }
   const requiredUniforms = [
-    "u_environmentMapTexture",
     "u_environmentMapTextureEnabled",
     "u_environmentMapTextureIntensity",
     "u_environmentMapTextureSpecularIntensity",
@@ -6945,10 +7013,12 @@ function applySampledEnvironmentMapUniforms(
       encoding
     });
   }
-  uniforms.set(
-    "u_environmentMapTexture",
-    environmentMapTexture ?? new TextureBinding({ name: "u_environmentMapTexture", required: false, expectedDimension: "2d" })
-  );
+  if (shader.reflection.uniforms.has("u_environmentMapTexture")) {
+    uniforms.set(
+      "u_environmentMapTexture",
+      environmentMapTexture ?? new TextureBinding({ name: "u_environmentMapTexture", required: false, expectedDimension: "2d" })
+    );
+  }
   if (shader.reflection.uniforms.has("u_environmentCubeMapTexture")) {
     uniforms.set(
       "u_environmentCubeMapTexture",
