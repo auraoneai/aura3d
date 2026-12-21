@@ -70,7 +70,7 @@ import { DEPTH_CHUNK_GLSL, DISTANCE_CHUNK_PARS_GLSL } from "./chunks/depth.glsl"
 import { ACES_FILMIC_GLSL } from "../output/ToneMappingOperators.glsl";
 import { OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL, PROGRAM_OUTPUT_TONE_FEATURE } from "../output/directOutputTone";
 import { SHADOW_CONTACT_HARDENING_FEATURE } from "./ProgramFeatures";
-import { normalizeProgramFeatures, directLightLoopBound, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, NATIVE_DDGI_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
+import { normalizeProgramFeatures, directLightLoopBound, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
 import type { ShaderGraphBuiltin, ShaderGraphValueType } from "./ShaderGraphCompiler";
 import { programKey } from "./ProgramKey";
 import { PRD02_IBL_FEATURE } from "../contracts/environment";
@@ -79,6 +79,7 @@ import { NATIVE_PROBE_GLSL } from "../shaders/advanced-lighting/native-probe.gls
 import { NATIVE_VOXEL_GLSL } from "../shaders/advanced-lighting/native-voxel.glsl";
 import { NATIVE_LIGHTMAP_GLSL } from "../shaders/advanced-lighting/native-lightmap.glsl";
 import { DDGI_SAMPLE_GLSL } from "../shaders/advanced-lighting/native-ddgi";
+import { VOXEL_REFLECTION_GLSL } from "../shaders/advanced-lighting/voxel-reflections";
 import {
   isRegisteredStockPrd04Feature,
   isRegisteredStockPrd04Lobe,
@@ -257,6 +258,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   if (f.features[NATIVE_PROBE_GRID_FEATURE] === true) d.A3D_NATIVE_PROBE_GRID = true;
   if (f.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true) d.A3D_NATIVE_VOXEL_INDIRECT = true;
   if (f.features[NATIVE_DDGI_FEATURE] === true) d.A3D_NATIVE_DDGI = true;
+  if (f.features[VOXEL_REFLECTIONS_FEATURE] === true && f.pass === "forward" && f.lighting === "lit") d.A3D_VOXEL_REFLECTIONS = true;
   if (f.features[NATIVE_BAKED_LIGHTMAP_FEATURE] !== undefined) {
     d.A3D_NATIVE_BAKED_LIGHTMAP = true;
     if (f.features[NATIVE_BAKED_LIGHTMAP_FEATURE] === "add-indirect") d.A3D_NATIVE_LIGHTMAP_ADD = true;
@@ -768,6 +770,14 @@ uniform float u_a3dNativeDdgiIntensity;`);
   return mix(globalIrradiance, sampleValue.rgb * u_a3dNativeDdgiIntensity, sampleValue.a);`;
   }
   if (local) declarations.push(`vec3 a3dLocalDiffuseBlend(vec3 globalIrradiance, vec3 position, vec3 normal) {\n  ${local}\n}`);
+  if (defines.A3D_VOXEL_REFLECTIONS) declarations.push(VOXEL_REFLECTION_GLSL, `
+uniform highp sampler2D u_a3dVoxelReflTexture;
+uniform vec4 u_a3dVoxelReflMin;
+uniform vec4 u_a3dVoxelReflMax;
+uniform vec4 u_a3dVoxelReflResolution;
+uniform vec4 u_a3dVoxelReflLevels[7];
+uniform vec4 u_a3dVoxelReflConfig;
+uniform float u_a3dVoxelReflIntensity;`);
   if (defines.A3D_NATIVE_BAKED_LIGHTMAP) declarations.push(NATIVE_LIGHTMAP_GLSL, `
 uniform highp sampler2D u_a3dNativeLightmapTexture;
 uniform float u_a3dNativeLightmapIntensity;`);
@@ -1252,6 +1262,11 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       // lobe `ibl` calls run last, over the final direct + indirect accumulators.
       body.push(defaultIndirectBody(f, e3Conjunction));
       if (indirectHooks.length > 0) body.push(...indirectHooks.map((s) => indent(s)));
+    }
+    if (defines.A3D_VOXEL_REFLECTIONS) {
+      // Voxel-traced reflection replaces the environment specular where it hits (coverage), keeps it on a miss.
+      body.push("  vec4 a3dVoxelRefl = a3dVoxelReflection(u_a3dVoxelReflTexture, v_worldPosition, N, V, material.roughness, u_a3dVoxelReflMin, u_a3dVoxelReflMax, u_a3dVoxelReflResolution, u_a3dVoxelReflLevels, u_a3dVoxelReflConfig);");
+      body.push("  indirectSpecular = mix(indirectSpecular, a3dIndirectSpecular(a3dVoxelRefl.rgb * u_a3dVoxelReflIntensity, vec3(0.0), V, N, material), a3dVoxelRefl.a);");
     }
     if (defines.A3D_NATIVE_BAKED_LIGHTMAP) {
       const uv = defines.A3D_NATIVE_LIGHTMAP_UV1 ? "v_uv1" : "v_uv";

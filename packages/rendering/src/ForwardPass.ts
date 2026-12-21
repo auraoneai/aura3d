@@ -75,7 +75,7 @@ import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type Clus
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
-import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
+import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { bindShaderFeatureUniforms, selectShaderFeatureBits, stockArrayMatches } from "./program/FeatureSelect";
@@ -92,6 +92,7 @@ import { dfgLutBinding, dfgLutTexture } from "./program/DFGLut";
 import { markImmutableProgramFeatures } from "./program/ProgramCache";
 import { PRD02_ITEM_PROBE_BINDINGS, PRD02_ITEM_IRRADIANCE_BINDINGS, PRD02_LOCAL_PROBE_FEATURE, PRD02_IRRADIANCE_VOLUME_FEATURE, prd02ItemProbeBindings, prd02ItemIrradianceBindings } from "./probes/ProbeBoxProjection";
 import { ADVANCED_LIGHTING_BINDING, advancedLightingFeatures, advancedLightingItemBinding } from "./lighting/AdvancedLightingBindings";
+import { voxelReflectionItemBinding } from "./lighting/VoxelReflectionBindings";
 import { specializeForwardLights } from "./lighting/ForwardLightModulation";
 import { buildPhotometricProfileBindings, type PhotometricProfileBindings } from "./lighting/PhotometricProfileBindings";
 import type { PhotometricFrameIdentity, PhotometricFrameLease, PhotometricFrameResources, PhotometricProfileIssue } from "./lighting/PhotometricFrameResources";
@@ -3359,6 +3360,14 @@ export class ForwardPass extends BaseRenderPass {
             uniforms.set(name, value);
           }
         }
+        if (this.lastProgramFeatures?.features[VOXEL_REFLECTIONS_FEATURE] === true) {
+          const reflection = this.options.frameContext ? voxelReflectionItemBinding(item, this.options.frameContext) : null;
+          if (!reflection) throw new RenderDeviceError("Voxel reflections disappeared during draw", "ADVANCED_LIGHTING_RESOURCE_CHANGED", {});
+          for (const [name, value] of Object.entries(reflection)) {
+            if (!shader.reflection.uniforms.has(name)) throw new RenderDeviceError("Generated program lacks a voxel reflection binding", "ADVANCED_LIGHTING_SHADER_CONTRACT", { name });
+            uniforms.set(name, value);
+          }
+        }
         const generatedContact = generated && this.lastProgramFeatures?.shadows.contact === true;
         if (resolveContactShadowMask(this.contactMaskScope) && !this.contactProvidersSafe(device)) {
           throw new RenderDeviceError("Contact shadow forward providers changed during the draw", "CONTACT_SHADOW_DEPTH_STALE", { label: item.label });
@@ -4253,6 +4262,7 @@ export class ForwardPass extends BaseRenderPass {
       if (mf.lighting !== "lit") throw new RenderDeviceError("Advanced lighting requires a lit physical material", "ADVANCED_LIGHTING_PROGRAM_UNSUPPORTED", { material: material.name });
       Object.assign(selected, advancedLightingFeatures(advanced));
     }
+    if (item && mf.lighting === "lit" && this.options.frameContext && voxelReflectionItemBinding(item, this.options.frameContext)) selected[VOXEL_REFLECTIONS_FEATURE] = true;
     const localProbes = item && mf.lighting === "lit" ? prd02ItemProbeBindings(item, device) : null;
     const taggedProbes = item ? prd02ItemProbeBindings(item) : null;
     const environmentItem = item && taggedProbes ? globalEnvironmentItem(item, taggedProbes) : item;
@@ -5535,7 +5545,7 @@ function requiresGeneratedEffectsProgram(features: ProgramFeatures): boolean {
     || features.extensions.length > 0 || features.shadows.contact || features.lights.rect > 0 || features.features[PROGRAM_CLIPPING_FEATURE] === true
     || features.features[LEGACY_POINT_SHADOW_FEATURE] === true || features.features[LEGACY_SPOT_SHADOW_FEATURE] === true
     || features.features[PRD02_LOCAL_PROBE_FEATURE] === true || features.features[PRD02_IRRADIANCE_VOLUME_FEATURE] === true
-    || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true || features.features[NATIVE_DDGI_FEATURE] === true
+    || features.features[NATIVE_PROBE_GRID_FEATURE] === true || features.features[NATIVE_VOXEL_INDIRECT_FEATURE] === true || features.features[NATIVE_DDGI_FEATURE] === true || features.features[VOXEL_REFLECTIONS_FEATURE] === true
     || features.features[NATIVE_BAKED_LIGHTMAP_FEATURE] !== undefined;
 }
 
@@ -6432,7 +6442,8 @@ export function hasActiveSpecularResponse(
     f[PRD02_LOCAL_PROBE_FEATURE] !== undefined ||
     f[NATIVE_PROBE_GRID_FEATURE] !== undefined ||
     f[NATIVE_VOXEL_INDIRECT_FEATURE] !== undefined ||
-    f[NATIVE_DDGI_FEATURE] !== undefined
+    f[NATIVE_DDGI_FEATURE] !== undefined ||
+    f[VOXEL_REFLECTIONS_FEATURE] !== undefined
   ) {
     return true;
   }

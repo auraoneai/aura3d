@@ -11193,6 +11193,21 @@ export class WebGPUDevice implements RenderDevice {
         const native = this.getNativeSampledTexture(texture);
         return { ...resource, view: this.cachedTextureView(native, "2d-array:0:1", { dimension: "2d-array", baseMipLevel: 0, mipLevelCount: 1 }), native };
       }
+      if (resource.uniform === "u_a3dVoxelReflTexture") {
+        const texture = binding?.texture;
+        if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || texture.mipLevelCount !== 1
+          || !texture.usage.includes("sampled") || this.nativeStreamingLeases.has(texture) || !binding?.validate().ok
+          || binding.sampler.minFilter !== "nearest" || binding.sampler.magFilter !== "nearest" || binding.sampler.compare !== undefined) {
+          throw new RenderDeviceError("Voxel reflections require a live linear rgba32f load-only volume", "WEBGPU_ADVANCED_LIGHTING_INVALID", { binding: resource.uniform });
+        }
+        const resolution = command.uniforms?.get("u_a3dVoxelReflResolution");
+        const r = Array.isArray(resolution) || ArrayBuffer.isView(resolution) ? Array.from(resolution as ArrayLike<number>) : [];
+        if (r.length !== 4 || r.slice(0, 3).some(v => !Number.isSafeInteger(v) || v < 1 || v > 64) || !Number.isInteger(r[3]) || r[3]! < 1 || r[3]! > 7) {
+          throw new RenderDeviceError("Voxel reflection volume metadata is invalid", "WEBGPU_ADVANCED_LIGHTING_INVALID");
+        }
+        const native = this.getNativeSampledTexture(texture);
+        return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
+      }
       if (resource.uniform === "u_a3dNativeDdgiTexture") {
         const texture = binding?.texture;
         if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || texture.mipLevelCount !== 1

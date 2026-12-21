@@ -78,5 +78,12 @@ export function globalIlluminationSsgiFallback(target: object | undefined): bool
 /** True when the scene authors a node the per-frame scene-lighting driver serves. */
 export function sceneLightingDriverNeeded(nodes: readonly AuraSceneNode[]): boolean {
   return sceneLightingNodes(nodes, "global-illumination").length > 0 || sceneLightingNodes(nodes, "lightmap-bake").length > 0
-    || sceneLightingNodes(nodes, "radiance-cache").length > 0;
+    || sceneLightingNodes(nodes, "radiance-cache").length > 0
+    || voxelReflectionNodes(nodes).length > 0;
+}
+
+/** `effects.voxelReflections` nodes: SSR nodes carrying voxel config, or standalone `voxel-reflections` nodes. */
+export function voxelReflectionNodes(nodes: readonly AuraSceneNode[]): readonly AuraSceneNode[] {
+  return nodes.filter((node) => node.kind === "effect" && (node as { readonly visible?: boolean }).visible !== false
+    && (node as { readonly userData?: { readonly auraVoxelReflections?: unknown } }).userData?.auraVoxelReflections !== undefined);
 }

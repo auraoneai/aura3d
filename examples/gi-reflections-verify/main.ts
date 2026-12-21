@@ -66,6 +66,23 @@ const CASES: readonly VerifyCase[] = [
       .add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true }))
       .add(lighting.radianceCache({ bounds: { min: [-2.2, -0.2, -2.2], max: [2.2, 3.2, 2.2] }, resolution: 32, bounces: 2, budgetMs: 3 })),
     note: "Cornell box + lighting.radianceCache (32³ world-space cache, 2 bounces)" },
+  { id: "voxel-reflections-offscreen", build: () => scene()
+      .camera(camera.perspective({ position: [0, 1.2, 2.6], target: [0, 0.2, -2], fov: 50 }))
+      .add(primitives.plane({ name: "mirror-floor", size: [8, 8], material: material.pbr({ color: "#202428", roughness: 0.04, metalness: 0.9 }) }))
+      // Behind the camera (off screen): only voxel reflections can show it on the floor.
+      .add(primitives.box({ name: "red-block", size: [1.2, 1.2, 0.4], position: [0, 0.6, 3.6], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#600000" }) }))
+      .add(primitives.box({ name: "blue-block", size: [0.8, 0.8, 0.8], position: [1.2, 0.4, -1.6], material: material.pbr({ color: "#2050e0", roughness: 0.6 }) }))
+      .add(lights.point({ name: "key", position: [0, 3, 1], intensity: 30, distance: 12, castShadow: true }))
+      .add(effects.voxelReflections({ bounds: { min: [-4, -0.2, -4], max: [4, 3, 4.5] }, resolution: 64 })),
+    note: "Glossy floor + effects.voxelReflections: off-screen red block (behind the camera) reflected via voxels, on-screen blue block via SSR" },
+  { id: "voxel-reflections-off", build: () => scene()
+      .camera(camera.perspective({ position: [0, 1.2, 2.6], target: [0, 0.2, -2], fov: 50 }))
+      .add(primitives.plane({ name: "mirror-floor", size: [8, 8], material: material.pbr({ color: "#202428", roughness: 0.04, metalness: 0.9 }) }))
+      .add(primitives.box({ name: "red-block", size: [1.2, 1.2, 0.4], position: [0, 0.6, 3.6], material: material.pbr({ color: "#e01818", roughness: 0.6, emissive: "#600000" }) }))
+      .add(primitives.box({ name: "blue-block", size: [0.8, 0.8, 0.8], position: [1.2, 0.4, -1.6], material: material.pbr({ color: "#2050e0", roughness: 0.6 }) }))
+      .add(lights.point({ name: "key", position: [0, 3, 1], intensity: 30, distance: 12, castShadow: true }))
+      .add(effects.screenSpaceReflections()),
+    note: "Same scene with SSR only (reference: the off-screen red block is not reflected)" },
   { id: "room-direct", build: () => room().add(lights.point({ name: "key", position: [0, 2.6, 0.5], intensity: 25, distance: 8, castShadow: true })), note: "Cornell box, direct light only (GI reference: no bleeding)" }
 ];
 

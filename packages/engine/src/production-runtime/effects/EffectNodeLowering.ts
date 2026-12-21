@@ -664,6 +664,7 @@ export function lowerEffectNode(node: EffectNodeLike, seedOverride?: number): Lo
     case "global-illumination":
     case "lightmap-bake":
     case "radiance-cache":
+    case "voxel-reflections":
       return { type: "other", nodeId, effect, consumer: "scene-lighting", sim: "none" };
     default:
       return { type: "other", nodeId, effect, consumer: "none", sim: "none" };

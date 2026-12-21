@@ -1264,9 +1264,9 @@ export type AuraEffectType =
    * Scene-lighting systems consumed by the renderer's forward lighting, not by the post chain:
    * `lighting.clustered` (froxel light culling options), `effects.globalIllumination({ model: "ddgi" | "auto" })`
    * (ray-traced irradiance probes), `lighting.bakeLightMap` (baked indirect lightmaps) and
-   * `lighting.radianceCache` (world-space voxel radiance cache).
+   * `lighting.radianceCache` (world-space voxel radiance cache) and `effects.voxelReflections({ fallbackWithSsr: false })`.
    */
-  | "clustered-lighting" | "global-illumination" | "lightmap-bake" | "radiance-cache";
+  | "clustered-lighting" | "global-illumination" | "lightmap-bake" | "radiance-cache" | "voxel-reflections";
 
 export type AuraParticleMaterialMode = "additive-glow" | "soft-alpha" | "spark" | "smoke" | "splash" | "dust" | "star";
 

@@ -14,14 +14,14 @@
 import { prd02ItemIrradianceBindings, type CollectedLight, type RenderItem, type RenderSource } from "@aura3d/rendering";
 import {
   DDGIProbeField, SceneRadianceCache, SceneRayTracer, stampAdvancedLightingBinding, traceLightsFromCollected, traceMeshesFromRenderItems,
-  ADVANCED_LIGHTING_BINDING, type AdvancedLightingFrame, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight
+  ADVANCED_LIGHTING_BINDING, stampVoxelReflection, type AdvancedLightingFrame, type VoxelReflectionSource, type AdvancedLightingSource, type DDGIProbeFieldOptions, type SceneTraceLight
 } from "@aura3d/rendering/lighting";
 import type { AuraSceneNode } from "../nodes/types.js";
 import { ADVANCED_LIGHTING_PREPARE_FRAME, advancedLightingOrigin, type AdvancedLightingPrepareFrame } from "./advancedLightingBridge.js";
 import { itemWorldMatrix, lightmapIneligibility, prepareLightmapTarget, startLightmapBake } from "./sceneLightmaps.js";
 import type { Geometry } from "@aura3d/rendering";
 import type { NativeBakedLightmapRenderData, NativeLightmapBake } from "@aura3d/rendering/lighting";
-import { sceneLightingNodes } from "./sceneLighting.js";
+import { sceneLightingNodes, voxelReflectionNodes } from "./sceneLighting.js";
 
 /** Quality tier names as the renderer resolves them. */
 export type SceneLightingTier = "low" | "medium" | "high" | "ultra" | string;
@@ -45,6 +45,11 @@ export interface SceneLightingLightmapReport {
 
 export interface SceneLightingReport {
   readonly lightmaps: readonly SceneLightingLightmapReport[];
+  readonly voxelReflections: null | {
+    readonly resolution: number;
+    readonly sharedWithRadianceCache: boolean;
+    readonly stampedDraws: number;
+  };
   readonly radianceCache: null | {
     readonly resolution: number;
     readonly surfaceCells: number;
@@ -88,6 +93,16 @@ interface RadianceCacheNodeConfig {
   readonly energyConservation?: number;
   readonly budgetMs?: number;
   readonly gatherRays?: number;
+}
+
+interface VoxelReflectionsNodeConfig {
+  readonly resolution?: 32 | 64 | 128;
+  readonly bounds?: { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] };
+  readonly roughnessCones?: boolean;
+  readonly updateIntervalFrames?: number;
+  readonly mirrorRoughnessThreshold?: number;
+  readonly intensity?: number;
+  readonly budgetMs?: number;
 }
 
 interface GiNodeConfig {
@@ -154,7 +169,9 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   const giNodes = sceneLightingNodes(options.nodes, "global-illumination");
   const bakeNodes = sceneLightingNodes(options.nodes, "lightmap-bake");
   const cacheNodes = sceneLightingNodes(options.nodes, "radiance-cache");
-  if (giNodes.length === 0 && bakeNodes.length === 0 && cacheNodes.length === 0) return null;
+  const reflectionNodes = voxelReflectionNodes(options.nodes);
+  if (giNodes.length === 0 && bakeNodes.length === 0 && cacheNodes.length === 0 && reflectionNodes.length === 0) return null;
+  if (reflectionNodes.length > 1) options.warn(`VOXEL_REFLECTIONS_DUPLICATE: ${reflectionNodes.length} effects.voxelReflections nodes; the first one drives the volume.`);
   if (cacheNodes.length > 1) options.warn(`RADIANCE_CACHE_DUPLICATE: ${cacheNodes.length} lighting.radianceCache nodes; the first one drives the cache.`);
   if (giNodes.length > 1) options.warn(`GI_DUPLICATE: ${giNodes.length} effects.globalIllumination nodes; the first one drives the probe field.`);
   if (bakeNodes.length > 1) options.warn(`LIGHTMAP_DUPLICATE: ${bakeNodes.length} lighting.bakeLightMap nodes; the first one configures baking.`);
@@ -181,6 +198,23 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     gatherRays: cacheConfig.gatherRays ?? (low ? 4 : 8)
   }) : null;
   const cacheBudgetMs = Math.max(0.05, (cacheConfig?.budgetMs ?? 2) * (low ? 0.5 : 1));
+  // --- Voxel reflections: share the radiance cache when one exists, else own a reflection volume -------------
+  const reflConfig = reflectionNodes.length
+    ? ((reflectionNodes[0] as { readonly userData?: { readonly auraVoxelReflections?: VoxelReflectionsNodeConfig } }).userData?.auraVoxelReflections ?? {}) as VoxelReflectionsNodeConfig
+    : undefined;
+  const reflResolution = (low ? 32 : Math.min(64, reflConfig?.resolution ?? 64)) as 32 | 64;
+  if (reflConfig?.resolution === 128 && !low) options.warn("VOXEL_REFLECTIONS_RESOLUTION: effects.voxelReflections resolution 128 is served with a 64³ volume.");
+  const reflCache = reflConfig ? (cache ?? new SceneRadianceCache({
+    bounds: reflConfig.bounds ?? { min: [-16, -4, -16], max: [16, 28, 16] },
+    resolution: reflResolution,
+    bounces: 1,
+    gatherRays: low ? 4 : 6
+  })) : null;
+  const reflOwnsCache = reflCache !== null && reflCache !== cache;
+  const reflBudgetMs = Math.max(0.05, (reflConfig?.budgetMs ?? 2) * (low ? 0.5 : 1));
+  const reflInterval = Math.max(1, reflConfig?.updateIntervalFrames ?? 1);
+  let reflBuilt = false;
+  let reflStamped = 0;
   const cacheDynamic = cacheConfig?.dynamicUpdate !== false;
   let cacheBuilt = false;
   let cacheUpdateMs = 0;
@@ -305,6 +339,11 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         // While warming, update every probe so the first frames already carry indirect light.
         field.update(tracer, traced, warmFrames > 0 ? 1e9 : budgetMs, warmFrames > 0 ? field.volume.totalProbes : undefined);
       }
+      if (reflOwnsCache && reflCache && (frame.frameIndex % reflInterval === 0 || !reflBuilt)) {
+        if (!reflBuilt || sceneChanged) { reflCache.rebuild(traceMeshesFromRenderItems(traceable)); reflBuilt = true; }
+        else if (lightsChanged) reflCache.invalidate();
+        reflCache.update(tracer, traced, reflBudgetMs);
+      }
       if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
         if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(traceMeshesFromRenderItems(traceable)); cacheBuilt = true; }
         else if (cacheDynamic && lightsChanged) cache.invalidate();
@@ -338,7 +377,24 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
         current: () => cache.volume.renderData()
       };
     }
-    stamped = 0; unlit = 0; cacheStamped = 0;
+    let reflSource: VoxelReflectionSource | undefined;
+    if (reflCache && reflConfig) {
+      const data = reflCache.volume.renderData();
+      const revision = reflCache.volume.revision;
+      reflSource = {
+        data,
+        intensity: reflConfig.intensity ?? 1,
+        mirrorRoughness: reflConfig.roughnessCones === false ? 1.01 : (reflConfig.mirrorRoughnessThreshold ?? 0.12),
+        maxDistance: Math.hypot(...[0, 1, 2].map((a) => data.bounds.max[a]! - data.bounds.min[a]!)),
+        assertCurrent: () => { if (disposed || reflCache.volume.revision !== revision) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: voxel reflections changed while rendering"); }
+      };
+    }
+    const reflect = (item: RenderItem): RenderItem => {
+      if (!reflSource) return item;
+      reflStamped += 1;
+      return stampVoxelReflection(item, frame, reflSource);
+    };
+    stamped = 0; unlit = 0; cacheStamped = 0; reflStamped = 0;
     const own = (item: RenderItem): RenderItem => {
       const packet = (item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING];
       if (packet) ownPackets.add(packet as object);
@@ -348,26 +404,27 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       if ((item as RenderItem & { readonly [ADVANCED_LIGHTING_BINDING]?: unknown })[ADVANCED_LIGHTING_BINDING]) return item;
       if (!isTraceable(item)) return item;
       if (!item.geometry.vertexBuffer.format.hasAttribute("normal") || !options.eligible(item)) {
-        if (field || cache) unlit += 1;
+        if (field || cache || reflCache) unlit += 1;
         return item;
       }
       const name = advancedLightingOrigin(item)?.name;
       const map = name !== undefined ? lightmaps.get(name) : undefined;
       if (map?.map && map.signature === bakeSignature(item)) {
         const data = map.map;
-        const lightmapped = { ...item, geometry: geometryFor(map) };
+        const lightmapped = reflect({ ...item, geometry: geometryFor(map) });
         return own(stampAdvancedLightingBinding(lightmapped, frame, {
           kind: "lightmap", data, intensity: bakeIntensity, composition: "add-indirect",
           assertCurrent: () => { if (disposed || data.texture.disposed) throw new Error("ADVANCED_LIGHTING_FRAME_STALE: lightmap replaced while rendering"); }
         }));
       }
+      const reflected = reflect(item);
       if (ddgiSource) {
         stamped += 1;
-        return own(stampAdvancedLightingBinding(item, frame, ddgiSource));
+        return own(stampAdvancedLightingBinding(reflected, frame, ddgiSource));
       }
-      if (!cacheSource) return item;
+      if (!cacheSource) return reflected;
       cacheStamped += 1;
-      return own(stampAdvancedLightingBinding(item, frame, cacheSource));
+      return own(stampAdvancedLightingBinding(reflected, frame, cacheSource));
     });
   };
 
@@ -409,6 +466,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
           resolution: state.resolution,
           ...(state.error ? { error: state.error } : {})
         })),
+        voxelReflections: reflCache ? { resolution: reflCache.resolution, sharedWithRadianceCache: !reflOwnsCache, stampedDraws: reflStamped } : null,
         radianceCache: cache ? {
           resolution: cache.resolution,
           surfaceCells: cache.surfaceCells,
@@ -433,6 +491,7 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       disposed = true;
       field?.dispose();
       cache?.dispose();
+      if (reflOwnsCache) reflCache?.dispose();
       for (const state of lightmaps.values()) state.map?.texture.dispose();
       lightmaps.clear();
     }

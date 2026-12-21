@@ -106,6 +106,10 @@ export interface AuraVoxelReflectionsOptions extends VoxelReflectionsOptions {
   readonly name?: string;
   readonly order?: AuraPostPassOrder;
   readonly enabled?: boolean;
+  /** Scale on the voxel-traced reflection (default 1). */
+  readonly intensity?: number;
+  /** Voxel volume update time per frame in milliseconds (default 2; halved on the low quality tier). */
+  readonly budgetMs?: number;
 }
 
 export interface AuraRadianceCacheOptions extends RadianceCacheOptions {
@@ -404,8 +408,24 @@ export class AuraVoxelReflectionsBuilder extends AuraNodeBuilder<AuraEffectNode>
 }
 
 /**
- * One-line camera-independent voxel cone reflections builder with 3D DDA mirror rays
- * (`roughness < 0.12`), 6-cone rough mip sampling, and smooth SSR edge fallback.
+ * Voxel-traced reflections that also show what is off screen, combined with screen-space reflections.
+ *
+ * The renderer voxelizes the scene's opaque surfaces inside `bounds` into a radiance volume (`resolution` cells per
+ * axis: 128 is served as 64, the low tier uses 32) and keeps it lit by ray tracing within `budgetMs` per frame (the
+ * same world-space radiance cache as `lighting.radianceCache`, shared when both are present). Every lit physical
+ * draw inside the bounds traces its reflection direction through the volume in its forward lighting, on WebGL2 and
+ * WebGPU: a cell-by-cell 3D DDA below `mirrorRoughnessThreshold`, a roughness-wide cone through the volume's mip
+ * levels above it (`roughnessCones: false` uses the DDA for every roughness). A hit replaces the environment
+ * reflection by its coverage; a miss keeps the environment. With `fallbackWithSsr` (default true) the node also
+ * enables screen-space reflections, which composite over this result where the reflected point is on screen
+ * (SSR first, voxels for the misses); SSR runs on High and above, the voxel part on every tier.
+ * `updateIntervalFrames` spaces out volume updates. `ssrEdgeFade` and `.postPass` configure the standalone
+ * screen-edge blend helper only; the renderer does not mount it.
+ *
+ * @example
+ * import { effects, scene } from "@aura3d/engine";
+ *
+ * const showroom = scene().add(effects.voxelReflections({ bounds: { min: [-8, 0, -8], max: [8, 6, 8] }, resolution: 64 }));
  */
 export function effectsVoxelReflections(
   options: AuraVoxelReflectionsOptions = {}
@@ -433,15 +453,25 @@ export function effectsVoxelReflections(
     ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
   });
 
+  if (options.intensity !== undefined && (!Number.isFinite(options.intensity) || options.intensity < 0)) {
+    throw new RangeError("effects.voxelReflections intensity must be finite and non-negative.");
+  }
+  if (options.budgetMs !== undefined && (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0)) {
+    throw new RangeError("effects.voxelReflections budgetMs must be finite and positive.");
+  }
   const node = {
     kind: "effect",
-    effect: "screen-space-reflections",
+    // With the SSR fallback the node is also the scene's screen-space-reflections node.
+    effect: norm.fallbackWithSsr ? "screen-space-reflections" : "voxel-reflections",
     name: options.name ?? `voxel cone reflections (${norm.resolution}³)`,
+    ...(options.enabled === false ? { visible: false } : {}),
     userData: {
       auraVoxelReflections: {
         ...norm,
         mipCount,
-        postPass
+        postPass,
+        ...(options.intensity !== undefined ? { intensity: options.intensity } : {}),
+        ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {})
       }
     }
   } as unknown as AuraEffectNode;
