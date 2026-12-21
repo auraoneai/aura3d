@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { describe, expect, it } from "vitest";
 import { VEHICLE_SPECS, type VehicleType } from "../../../apps/showcase-roadster-rush/src/native/constants";
-import { HERO_ARCH_TOP, HERO_CANOPY, HERO_FENDER_HALF_WIDTH, HERO_WHEELS, IDOL_WHEEL_MODELS, MEASURED_BODIES, NEAR_BODY_FIT, SKY_FANS } from "../../../apps/showcase-roadster-rush/src/render/idolFleet";
+import { HERO_ARCH_TOP, HERO_CANOPY, HERO_FENDER_HALF_WIDTH, HERO_WHEELS, IDOL_WHEEL_MODELS, MEASURED_BODIES, NEAR_BODY_FIT, SKY_FANS, WAVE2_APEX_ASSETS } from "../../../apps/showcase-roadster-rush/src/render/idolFleet";
 import {
   ARCH_GAP,
   WHEEL_MODELS,
@@ -144,7 +144,10 @@ describe("Apex Overdrive moving parts: wheels roll, the hero steers, rival fans 
     for (const id of ["wheels-car", "wheels-truck", "wheels-hero", "wheel-blur", "sky-fan-blades"]) expect(main).toContain(`pool("${id}"`);
     expect(main).toMatch(/addWheel\(wheelPool/);
     expect(main).toMatch(/fanBladePool\.add\(/);
-    expect(main).toMatch(/heroWheelPool\.add\(/);
+    // Since 6.4.1 (6a598159cd) the hero is the wheel-split Wave 2 Apex Hypercar: its four wheels are its own GLBs in
+    // steer / spin groups, turned every frame (the Idol `wheels-hero` pool stays parked).
+    expect(main).toMatch(/for \(const spinNode of apexWheelSpin\) spinNode\?\.setRotation\(0, 0, spinAngle\);/);
+    expect(main).toMatch(/for \(const steerNode of apexWheelSteer\) steerNode\?\.setRotation\(0, heroSteer, 0\);/);
   });
 });
 
@@ -256,9 +259,20 @@ describe("Apex Overdrive wheels turn about their hubs (owner QA Nov 18: Idol whe
         expect(Math.hypot(cy, cz), `hero side ${side} step ${step}`).toBeLessThan(0.002);
       }
     }
-    expect(main).toMatch(/heroWheelPool\.add\(at\[0\] - o\[0\], at\[1\] - o\[1\], at\[2\] - o\[2\]/);
-    expect(main).toMatch(/const o = rotateOffsetByMat3\(\[0, 0, 0\], wm, \[kw \* cx, k \* cy, k \* cz\]\)/);
+    // Traffic wheels are still drawn at their hub-corrected origin.
     expect(main).toMatch(/target\.add\(w\.origin\[0\], w\.origin\[1\], w\.origin\[2\]/);
+    // The 6.4.1 Apex hero: each wheel GLB sits in a spin group at its hub (WAVE2_APEX_SPEC) and the front pair in steer
+    // groups, so the wheels turn about their own origin; that origin must be the tread-circle centre (spin axis: model z).
+    expect(main).toMatch(/apexWheelSteerNode\("apex-wheel-fl-steer", "apex-wheel-fl-spin"/);
+    expect(main).toMatch(/apexWheelRearNode\("apex-wheel-rl-spin"/);
+    for (const asset of [WAVE2_APEX_ASSETS.apexHypercarWheelL, WAVE2_APEX_ASSETS.apexHypercarWheelR]) {
+      const apexVerts = await wheelVertices(asset.url.split("?")[0]!);
+      const rad = apexVerts.map((v) => Math.hypot(v[0]!, v[1]!));
+      const max = Math.max(...rad);
+      // the Meshy tread is lumpy; the outer quarter of the rim fits a circle centred on the origin
+      const [cx, cy] = circleCentre(apexVerts.filter((_, i) => rad[i]! > 0.75 * max).map((v) => [v[0]!, v[1]!] as const));
+      expect(Math.hypot(cx, cy), `${asset.url} hub vs tread circle (model units)`).toBeLessThan(0.003);
+    }
     // the generic helper is hub - R * (S * centre)
     const o = wheelOrigin([0, 0, 0], [0.4, 0.2, 0.1], [1, 1, 1], [0, 0.35, 0]);
     expect(o[1]).toBeCloseTo(-mat3FromEulerZYX(0.4, 0.2, 0.1)[4] * 0.35, 9);
@@ -278,7 +292,8 @@ describe("Apex Overdrive wheels turn about their hubs (owner QA Nov 18: Idol whe
     expect(shownRollDistance(0, -0.05, dt, 0.31)).toBeCloseTo(-0.05, 9);
     expect(shownRollDistance(3, 40, dt, 0.31)).toBe(3);
     expect(main).toMatch(/shownRollDistance\(heroRollDist/);
-    expect(main).toMatch(/wheelRoll\(heroRollDist, h\.r\)/);
+    // the Apex hero's drawn spin is the capped roll distance over its wheel radius
+    expect(main).toMatch(/const spinAngle = -heroRollDist \/ apexWheelWorldRadius;/);
     expect(main).toMatch(/shownRollDistance\(roll\.d/);
     // blur discs are see-through and smaller than the tyre (radius * 1.62 is the disc diameter < 2r), so the tyre ring shows
     expect(main).toMatch(/opacity: 0\.62/);
