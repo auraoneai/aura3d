@@ -434,7 +434,6 @@ function fallbackReason<T>(request: WeightedTransparencyRequest<T>, device: Rend
   if (!device.getRenderTarget || !device.setViewport || !device.setScissor || !device.setScissorTest) return "device cannot preserve target and view state";
   if (previous !== request.sceneTarget) return "scene target is not currently bound";
   if (request.sceneTarget && (request.sceneTarget.disposed || request.sceneTarget.width !== request.width || request.sceneTarget.height !== request.height)) return "scene target dimensions or lifetime do not match";
-  if (request.depthConvention === "logarithmic") return "logarithmic depth requires a compatible weighted shader";
   if (!request.opaqueDepth || request.opaqueDepth.disposed || request.opaqueDepth.format !== "depth24" || request.opaqueDepth.dimension !== "2d" || request.opaqueDepth.width !== request.width || request.opaqueDepth.height !== request.height) return "matching sampleable opaque depth is required";
   if (request.support?.floatBlend !== true || request.support?.depthTexture !== true || request.support?.shaderVariants !== true) return "weighted blending, depth sampling, or shader variants unavailable";
   if (request.ineligibleReason) return request.ineligibleReason;

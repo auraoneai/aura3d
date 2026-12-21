@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
+import { PerspectiveCamera } from "@aura3d/scene";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Renderer, type RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
@@ -68,14 +69,40 @@ describe("renderer weighted transparency integration", () => {
     } finally { f.dispose(); }
   });
 
-  it("allocates a single-sample depth target for a bare weighted source", async () => {
+  it("allocates a single-sample depth target for a bare weighted source and a private HDR target for a direct-canvas frame", async () => {
     const f = await fixture();
     try {
       const { postprocess: _postprocess, ...source } = f.source;
       for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) f.renderer.render(source);
       expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
-      f.renderer.render({ ...source, postprocess: false });
-      expect(f.renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_TARGET_UNSUPPORTED" });
+      // postprocess: false is a direct-canvas frame. Weighted blending renders it into the renderer's private
+      // HDR colour+depth target and presents it through the core output pass.
+      for (let i = 0; i < 8; i++) {
+        f.draws.length = 0;
+        f.renderer.render({ ...source, postprocess: false });
+        if (f.draws.some((command) => command.label === "weighted-transparency-composite")) break;
+      }
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted", output: "private-hdr-target" });
+      const labels = f.draws.map((command) => command.label);
+      expect(labels).toContain("weighted-transparency-composite");
+      expect(labels.lastIndexOf("weighted-transparency-composite")).toBeLessThan(labels.length - 1);
+    } finally { f.dispose(); }
+  });
+
+  it.each(["EXT_color_buffer_float", "EXT_color_buffer_half_float"])("reports half-float blending from %s and runs weighted without EXT_float_blend", async (extension) => {
+    const canvas = fakeWebGLCanvas();
+    const getExtension = canvas.gl.getExtension.bind(canvas.gl);
+    vi.spyOn(canvas.gl, "getExtension").mockImplementation((name) => name === extension ? {} as never : name === "EXT_float_blend" || name.startsWith("EXT_color_buffer") ? null : getExtension(name));
+    const device = WebGL2Device.create({ canvas: canvas.canvas });
+    try {
+      expect(device.info.capabilities).toContain("half-float-blending");
+      expect(device.info.capabilities).not.toContain("float-blending");
+    } finally { device.dispose(); }
+    const f = await fixture(false);
+    Object.defineProperty(f.device.info, "capabilities", { configurable: true, value: [...f.device.info.capabilities!, "half-float-blending"] });
+    try {
+      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) f.renderer.render(f.source);
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
     } finally { f.dispose(); }
   });
 
@@ -108,20 +135,41 @@ describe("renderer weighted transparency integration", () => {
     } finally { f.dispose(); other.dispose(); }
   });
 
-  it("keeps a per-draw callback group sorted (it would run once per phase) and runs weighted on a 4x target", async () => {
+  it("invokes onBeforeRender/onAfterRender once per item per frame and runs weighted on a 4x target", async () => {
     const f = await fixture();
-    const callback = vi.fn();
+    const before = vi.fn(), after = vi.fn();
     try {
-      const items = [{ geometry: f.geometry, material: f.opaque }, { geometry: f.geometry, material: f.alpha, onBeforeRender: callback }];
-      for (let i = 0; i < 4; i++) { f.draws.length = 0; f.renderer.render({ ...f.source, renderItems: items }); }
-      expect(callback).toHaveBeenCalledTimes(4);
-      expect(f.draws.some((command) => command.label === "weighted-transparency-composite")).toBe(false);
-      expect(f.renderer.transparencyDiagnostics).toMatchObject({ mode: "sorted", code: "WEIGHTED_TRANSPARENCY_ITEM_UNSUPPORTED" });
+      const items = [{ geometry: f.geometry, material: f.opaque }, { geometry: f.geometry, material: f.alpha, onBeforeRender: before, onAfterRender: after }];
+      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) { f.draws.length = 0; f.renderer.render({ ...f.source, renderItems: items }); }
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+      before.mockClear(); after.mockClear();
+      f.draws.length = 0;
+      f.renderer.render({ ...f.source, renderItems: items });
+      expect(before).toHaveBeenCalledTimes(1);
+      expect(after).toHaveBeenCalledTimes(1);
+      expect(f.draws.filter((command) => command.uniforms.has("u_a3dOpaqueDepth"))).toHaveLength(2);
       const msaa = { ...f.source, postprocess: { ...f.source.postprocess, sampleCount: 4 } };
-      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) { f.draws.length = 0; f.renderer.render(msaa); }
+      for (let i = 0; i < 8 && !f.draws.some((command) => command.label === "weighted-transparency-composite"); i++) { f.draws.length = 0; f.renderer.render(msaa); }
+      f.draws.length = 0; f.renderer.render(msaa);
       expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
       expect(f.draws.some((command) => command.label === "weighted-transparency-composite")).toBe(true);
     } finally { f.dispose(); }
+  });
+
+  it("draws additive and multiply blends in their own order-independent pass and reports them", async () => {
+    const f = await fixture();
+    const additive = new UnlitMaterial({ name: "additive", color: [0.2, 0.4, 1, 0.5], renderState: { blend: true, blendMode: "additive", depthWrite: false, cullMode: "none" } });
+    const multiply = new UnlitMaterial({ name: "multiply", color: [0.5, 0.5, 0.5, 1], renderState: { blend: true, blendMode: "multiply", depthWrite: false, cullMode: "none" } });
+    try {
+      const mixed = { ...f.source, renderItems: [...f.source.renderItems, { geometry: f.geometry, material: additive, label: "additive" }, { geometry: f.geometry, material: multiply, label: "multiply" }] };
+      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) { f.draws.length = 0; f.renderer.render(mixed); }
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted", orderIndependent: 2 });
+      const labels = f.draws.map((command) => command.label);
+      expect(labels.indexOf("additive")).toBeGreaterThan(labels.lastIndexOf("weighted-transparency-composite"));
+      const only = { ...f.source, renderItems: [f.source.renderItems[0]!, { geometry: f.geometry, material: additive, label: "additive" }] };
+      f.renderer.render(only);
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "order-independent", orderIndependent: 1 });
+    } finally { f.dispose(); additive.dispose(); multiply.dispose(); }
   });
 
   it("retires only the weighted resources of disposed output-target views", async () => {
@@ -321,5 +369,20 @@ describe("renderer weighted transparency integration", () => {
       expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
       expect(order).toEqual(["far-queue", "composite", "near-queue"]);
     } finally { spy.mockRestore(); unregister(); f.dispose(); }
+  });
+
+  it.each([["reversed", 1], ["logarithmic", 0]] as const)("runs weighted with %s depth, testing and weighting in that convention", async (mode, reversedUniform) => {
+    const f = await fixture();
+    const camera = new PerspectiveCamera({ near: 0.1, far: 100, depth: { mode } });
+    const { cameraPolicy: _policy, ...source } = f.source;
+    const input = { ...source, frustumCulling: false };
+    try {
+      for (let i = 0; i < 8 && f.renderer.transparencyDiagnostics?.mode !== "weighted"; i++) { f.draws.length = 0; f.renderer.render(input as never, camera); }
+      expect(f.device.getDepthConvention().mode).toBe(mode);
+      expect(f.renderer.transparencyDiagnostics).toEqual({ mode: "weighted" });
+      const weighted = f.draws.filter((command) => command.uniforms.has("u_a3dOpaqueDepth"));
+      expect(weighted).toHaveLength(2);
+      expect(weighted.every((command) => command.uniforms.get("u_a3dTransparencyReversedDepth") === reversedUniform)).toBe(true);
+    } finally { f.dispose(); }
   });
 });

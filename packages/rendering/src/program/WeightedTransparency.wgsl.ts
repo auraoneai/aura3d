@@ -66,7 +66,7 @@ export function weightedWgslPhaseContract(phase: WeightedWgslPhase) {
 // Authored directly in WGSL. The depth test is deliberately called *after*
 // implicit texture derivatives and material shading: a divergent discard
 // before textureSample/dpdx makes those derivatives invalid on WebGPU.
-const WEIGHTED_DEPTH_WGSL = /* wgsl */ `
+export const WEIGHTED_DEPTH_WGSL = /* wgsl */ `
 struct A3dWeightedTransparency {
   u_a3dTransparencyDepthOrigin: vec2f,
   u_a3dTransparencyReversedDepth: f32,
@@ -84,23 +84,27 @@ fn a3dWeightedDepthValueRetains(depth: f32, opaque: f32, reversed: f32) -> bool 
   return !(depth > opaque);
 }
 
-fn a3dWeightedDepthRetains(position: vec4f) -> bool {
+fn a3dWeightedDepthRetainsAt(position: vec4f, depth: f32) -> bool {
   let offset = vec2i(a3dWeighted.u_a3dTransparencyDepthOrigin);
   let pixel = vec2i(position.xy) + vec2i(offset.x, -offset.y);
   let size = vec2i(textureDimensions(u_a3dOpaqueDepth));
   if (any(pixel < vec2i(0)) || any(pixel >= size)) { return false; }
   let opaque = textureLoad(u_a3dOpaqueDepth, pixel, 0);
-  return a3dWeightedDepthValueRetains(position.z, opaque, a3dWeighted.u_a3dTransparencyReversedDepth);
+  return a3dWeightedDepthValueRetains(depth, opaque, a3dWeighted.u_a3dTransparencyReversedDepth);
+}
+
+fn a3dWeightedDepthRetains(position: vec4f) -> bool {
+  return a3dWeightedDepthRetainsAt(position, position.z);
 }
 `;
 
-const WEIGHTED_REVEALAGE_WGSL = /* wgsl */ `
+export const WEIGHTED_REVEALAGE_WGSL = /* wgsl */ `
 fn a3dWeightedRevealage(alpha: f32) -> vec4f {
   return vec4f(0.0, 0.0, 0.0, clamp(alpha, 0.0, 1.0));
 }
 `;
 
-const WEIGHTED_ACCUMULATION_WGSL = /* wgsl */ `
+export const WEIGHTED_ACCUMULATION_WGSL = /* wgsl */ `
 fn a3dWeightedWeight(depth: f32, reversed: f32) -> f32 {
   var nearDepth = depth;
   if (reversed > 0.5) { nearDepth = 1.0 - depth; }
@@ -146,21 +150,21 @@ function replaceExactlyOnce(source: string, before: string, after: string): stri
  * it to [-32,32] at accumulation.
  */
 export function composeWeightedWgslFragment(
-  vertex: string, fragment: string, features: ProgramFeatures, phase: WeightedWgslPhase,
+  vertex: string, sourceFragment: string, features: ProgramFeatures, phase: WeightedWgslPhase,
   fragmentTextureCount: number
 ): string {
+  let fragment = sourceFragment;
   if ((phase !== "accumulation" && phase !== "revealage") || features.target !== "wgsl"
     || features.pass !== "forward" || features.alphaMode !== "blend"
     || (features.lighting !== "unlit" && features.lighting !== "lit")
     || features.features[PROGRAM_TRANSPARENCY_FEATURE] !== phase
     || features.backgroundCoverage
     || (features.features[PROGRAM_OUTPUT_SRGB_FEATURE] !== undefined && features.features[PROGRAM_OUTPUT_SRGB_FEATURE] !== false)
-    || (features.features[PROGRAM_LOG_DEPTH_FEATURE] !== undefined && features.features[PROGRAM_LOG_DEPTH_FEATURE] !== false)
     || (features.features[DEPTH_COVERAGE_FEATURE] !== undefined && features.features[DEPTH_COVERAGE_FEATURE] !== false)) {
     throw new Error("INVALID_WEIGHTED_TRANSPARENCY_WGSL_PREVIEW");
   }
   if (/@group\s*\(\s*2\s*\)/.test(vertex) || /@group\s*\(\s*2\s*\)/.test(fragment)
-    || /\b(?:A3dWeightedTransparency|a3dWeighted|u_a3dOpaqueDepth|a3dWeightedDepthRetains|a3dWeightedDepthValueRetains|a3dWeightedWeight|a3dWeightedStraightChannel|a3dWeightedAccumulation|a3dWeightedRevealage)\b/.test(fragment)) {
+    || /\b(?:A3dWeightedTransparency|a3dWeighted|u_a3dOpaqueDepth|a3dWeightedDepthRetains|a3dWeightedDepthRetainsAt|a3dWeightedDepthValueRetains|a3dWeightedWeight|a3dWeightedStraightChannel|a3dWeightedAccumulation|a3dWeightedRevealage)\b/.test(fragment)) {
     throw new Error("WEIGHTED_TRANSPARENCY_WGSL_BINDING_COLLISION");
   }
   // WebGPU guarantees at least 16 sampled textures per stage. One is needed
@@ -170,18 +174,31 @@ export function composeWeightedWgslFragment(
   }
   const declaredTextures = fragment.match(/\bvar\s+\w+\s*:\s*texture_\w+/g)?.length ?? 0;
   if (declaredTextures > fragmentTextureCount) throw new Error("WEIGHTED_TRANSPARENCY_WGSL_RESOURCE_MISMATCH");
-  const entry = features.lighting === "unlit"
-    ? "@fragment fn fs_main(input: FragmentInput) -> @location(0) vec4f {"
-    : "@fragment fn fs_main(input: FragmentInput, @builtin(front_facing) frontFacing: bool) -> @location(0) vec4f {";
+  // Logarithmic frames: the template returns GeneratedLogDepthOutput { color, frag_depth }. The weighted
+  // phases never write depth, so the entry returns colour only, and the opaque-depth test and weight use the
+  // same logarithmic fragment depth the opaque pass wrote.
+  const logDepth = features.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
+  const ret = logDepth ? "GeneratedLogDepthOutput" : "@location(0) vec4f";
+  const templateEntry = features.lighting === "unlit"
+    ? `@fragment fn fs_main(input: FragmentInput) -> ${ret} {`
+    : `@fragment fn fs_main(input: FragmentInput, @builtin(front_facing) frontFacing: bool) -> ${ret} {`;
+  const entry = templateEntry.replace(ret, "@location(0) vec4f");
+  if (logDepth) {
+    const struct = "struct GeneratedLogDepthOutput { @location(0) color: vec4f, @builtin(frag_depth) depth: f32, };";
+    if (fragment.indexOf(templateEntry) < 0 || fragment.indexOf(struct) < 0) throw new Error("WEIGHTED_TRANSPARENCY_WGSL_TEMPLATE_CHANGED");
+    fragment = fragment.replace(struct, "").replace(templateEntry, entry);
+  }
   const start = fragment.indexOf(entry);
   const alpha = features.lighting === "unlit" ? "base.a" : "alpha";
   // The lit template clamps radiance to the rgba16f range [0, 65504] (5.5.3,
   // 8e7c24dc0) where the unlit template keeps max(.., 0); weighted output
   // replaces both, keeping signed radiance until the [-32,32] accumulation clamp.
   const litTemplate = features.lighting !== "unlit";
-  const previousOutput = litTemplate
-    ? `  return vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), ${alpha});`
-    : `  return vec4f(color, ${alpha});`;
+  const logDepthExpression = litTemplate ? "generatedLogFragmentDepth(input.worldPosition)" : "generatedUnlitLogFragmentDepth(input.world)";
+  const colorReturn = litTemplate ? `vec4f(clamp(color, vec3f(0.0), vec3f(65504.0)), ${alpha})` : `vec4f(color, ${alpha})`;
+  const previousOutput = logDepth
+    ? `  return GeneratedLogDepthOutput(${colorReturn}, ${logDepthExpression});`
+    : `  return ${colorReturn};`;
   const body = start < 0 ? "" : fragment.slice(start + entry.length);
   // An early return, additional entry point, depth write, or added output
   // could bypass the weighted depth/attachment contract. Do not splice a
@@ -202,10 +219,11 @@ export function composeWeightedWgslFragment(
       ? `  let ${colorName} = clamp(${expression}, vec3f(0.0), vec3f(65504.0));`
       : `  let ${colorName} = max(${expression}, vec3f(0.0));`,
     `  let ${colorName} = ${expression};`);
+  const depthValue = logDepth ? logDepthExpression : "input.position.z";
   const output = phase === "accumulation"
-    ? `  return a3dWeightedAccumulation(color, ${alpha}, input.position.z);`
+    ? `  return a3dWeightedAccumulation(color, ${alpha}, a3dWeightedFragmentDepth);`
     : `  return a3dWeightedRevealage(${alpha});`;
   result = replaceExactlyOnce(result, previousOutput,
-    `  if (!a3dWeightedDepthRetains(input.position)) { discard; }\n${output}`);
+    `  let a3dWeightedFragmentDepth = ${depthValue};\n  if (!a3dWeightedDepthRetainsAt(input.position, a3dWeightedFragmentDepth)) { discard; }\n${output}`);
   return `${WEIGHTED_DEPTH_WGSL}${phase === "accumulation" ? WEIGHTED_ACCUMULATION_WGSL : WEIGHTED_REVEALAGE_WGSL}\n${result}`;
 }

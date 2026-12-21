@@ -163,6 +163,32 @@ function baseProof(library: ShaderLibrary): LibraryProof | undefined {
   } catch { return undefined; }
 }
 
+/**
+ * A default library whose built-in shaders and chunks are all still the factory-recorded objects, allowing
+ * additional registrations (custom shader materials, their weighted variants). Weighted transparency needs only
+ * that the built-in programs are intact; it draws custom shaders through their own registered sources.
+ */
+export function defaultShaderLibraryBuiltinsUnmodified(library: ShaderLibrary): boolean {
+  const proof = defaultLibraries.get(library);
+  if (!proof) return false;
+  try {
+    // The library's own data fields (revision, caches) change with every registration; its behaviour may not:
+    // the prototypes are unchanged and no own property is a function or accessor.
+    if (!unchanged(libraryPrototype) || !unchanged(preprocessorPrototype) || !unchanged(proof.preprocessor)) return false;
+    for (const key of Reflect.ownKeys(library)) {
+      const descriptor = Object.getOwnPropertyDescriptor(library, key);
+      if (!descriptor || descriptor.get || descriptor.set || typeof descriptor.value === "function") return false;
+    }
+    for (const [key, value, snapshot] of proof.shaderEntries) {
+      if (!Reflect.apply(mapHas, proof.shaders, [key]) || Reflect.apply(mapGet, proof.shaders, [key]) !== value || !unchanged(snapshot)) return false;
+    }
+    for (const [key, value] of proof.chunkEntries) {
+      if (!Reflect.apply(mapHas, proof.chunks, [key]) || Reflect.apply(mapGet, proof.chunks, [key]) !== value) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 /** Replay cannot trust caller-modified variant-cache entries. */
 export function isUnmodifiedDefaultShaderLibrary(library: ShaderLibrary): boolean {
   const proof = baseProof(library);

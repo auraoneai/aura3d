@@ -48,7 +48,9 @@ const variants: readonly Partial<ProgramGraphFeatures>[] = [
   { lighting: "lit", lights: { ...sun, spot: 1 }, features: { "a3d.projectedSpot": true } },
   { lighting: "lit", lights: sun, features: { "a3d.nativeProbeGrid": true } },
   { lighting: "lit", lights: sun, features: { "a3d.nativeVoxelIndirect": true } },
-  { lighting: "lit", lights: sun, features: { "a3d.nativeBakedLightmap": "add-indirect", "a3d.nativeLightmapUv": 0 } }
+  { lighting: "lit", lights: sun, features: { "a3d.nativeBakedLightmap": "add-indirect", "a3d.nativeLightmapUv": 0 } },
+  { lighting: "lit", lights: sun, features: { "a3d.logarithmicDepth": true } },
+  { lighting: "unlit", maps: { baseColor: map0 }, features: { "a3d.logarithmicDepth": true } }
 ];
 
 const hasNaga = spawnSync("naga", ["--version"], { stdio: "ignore" }).status === 0;
@@ -67,7 +69,8 @@ describe("weighted transparency shading variants", () => {
       expect(weightedItemIneligibility({ geometry, material: lit })).toBeUndefined();
       expect(weightedItemIneligibility({ geometry, material: textured })).toBeUndefined();
       expect(weightedItemIneligibility({ geometry, material: lit, renderOrder: 3 })).toBeUndefined();
-      expect(weightedItemIneligibility({ geometry, material: lit, onBeforeRender: () => {} })).toMatch(/callback/);
+      // Per-draw callbacks run once per frame on the weighted path (see native-weighted-renderer-integration).
+      expect(weightedItemIneligibility({ geometry, material: lit, onBeforeRender: () => {} })).toBeUndefined();
       expect(weightedItemIneligibility({ geometry, material: additive })).toMatch(/blend/);
     } finally { geometry.dispose(); lit.dispose(); textured.dispose(); additive.dispose(); }
   });

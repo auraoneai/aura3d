@@ -3441,7 +3441,7 @@ export class WebGPUDevice implements RenderDevice {
         // Single-sample depth attachments carry TEXTURE_BINDING and are read
         // through depth-only views by the native SSAO/GTAO, depth-of-field
         // and deferred passes. Multisampled targets still reject `depth: "texture"`.
-        ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const] : []),
+        ...(supportsNativeRenderPipeline ? ["depth-textures" as const, "float-blending" as const, "half-float-blending" as const] : []),
         ...(supportsNativeRenderPipeline ? ["native-render-pipeline" as const] : []),
         ...(weightedBindings ? ["weighted-transparency-bindings" as const] : []),
         ...(hasNativeSampledTextureBinding(device) ? ["native-sampled-textures" as const] : []),
@@ -14603,7 +14603,9 @@ function resolveNativeShaderSources(sources: ShaderSources): {
       fragment: injectPortableBindings(sources.webgpu.fragment, portableBindings),
       entryPoints: [inferWGSLVertexEntryPoint(sources.webgpu.vertex) ?? "vs_main", inferWGSLFragmentEntryPoint(sources.webgpu.fragment) ?? "fs_main"],
       uniformLayout: "portable",
-      portableBindings
+      portableBindings,
+      // A weighted-transparency phase variant of a custom shader: the device binds the weighted group 2.
+      ...(sources.webgpu.weighted === true && !sources.webgpu.storageBindings?.length ? { weighted: true } : {})
     };
   }
   if (sources.webgpu) {
@@ -14818,7 +14820,8 @@ function nativeDepthFragment(marker: string, fragmentEntry: string): string {
 
 const PORTABLE_BINDINGS_MARKER = "/* @aura3d-bindings */";
 
-function injectPortableBindings(source: string, bindings: readonly PortableShaderBinding[]): string {
+/** @internal Expand the portable bindings marker into the binding declarations (exported for offline WGSL validation). */
+export function injectPortableBindings(source: string, bindings: readonly PortableShaderBinding[]): string {
   if (!source.includes(PORTABLE_BINDINGS_MARKER)) {
     throw new RenderDeviceError(
       `Portable WGSL source must include ${PORTABLE_BINDINGS_MARKER}`,

@@ -99,7 +99,7 @@ import { prd11LiveQualityTier, type LiveQualityTierSource } from "./quality/live
 import { MaterialInstance } from "./MaterialInstance";
 import { PBRMaterial } from "./PBRMaterial";
 import { UnlitMaterial } from "./UnlitMaterial";
-import { renderStateHasExtendedCommandFields } from "./Material";
+import { renderStateHasExtendedCommandFields, type RenderState } from "./Material";
 import { linearizeWebGPUDepthSample, type WebGPULinearDepthProjection } from "./post/WebGPULinearDepthMath";
 import { nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions } from "./webgpu/WebGPUDepthOfFieldValidation";
 import { webgpuNativeDepthPostStages } from "./post/WebGPUNativeDepthStages";
@@ -135,9 +135,14 @@ import { PhotometricFrameResources, type PhotometricFrameIdentity, type Photomet
 import type { ProjectedSpotFrameLease, ProjectedSpotResource } from "./lighting/ProjectedSpotBindings";
 import type { ProjectedSpotIssue } from "./ForwardPass";
 import { withLivePhysicalMapFeatures } from "./materials/PhysicalFeatures";
-import { isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
+import { defaultShaderLibraryBuiltinsUnmodified, isUnmodifiedDefaultShaderLibrary } from "./renderer/TrustedShaderLibrary";
 
 const LEAN_DEFAULT_SHADER_LIBRARIES = Symbol.for("@aura3d/rendering/lean-default-shader-libraries/v1");
+
+/** Built-in programs intact, extra registrations (custom shaders) allowed: the weighted-transparency library check. */
+function isWeightedShaderLibrary(library: ShaderLibrary): boolean {
+  return isTrustedDefaultShaderLibrary(library) || defaultShaderLibraryBuiltinsUnmodified(library);
+}
 
 function isTrustedDefaultShaderLibrary(library: ShaderLibrary): boolean {
   if (isUnmodifiedDefaultShaderLibrary(library)) return true;
@@ -1345,7 +1350,9 @@ export class Renderer {
   private readonly ownedQrFlags: QrFlags | undefined;
   private readonly graph = new RenderGraph();
   private weightedTransparency?: WeightedTransparency;
-  private lastTransparency: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string } | null = null;
+  /** This frame renders into the private HDR target because weighted transparency needs opaque depth. */
+  private weightedPrivateTarget = false;
+  private lastTransparency: { readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" } | null = null;
   /**
    * Outcome of the most recent frame whose source requested
    * `transparencyMode: "weighted"`: `{ mode: "weighted" }` when the weighted
@@ -1362,7 +1369,7 @@ export class Renderer {
    * `null` when the last frame did not request weighted transparency. Engine
    * apps read the same value from `app.diagnostics().transparency`.
    */
-  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string }> | null {
+  get transparencyDiagnostics(): Readonly<{ readonly mode: "weighted" | "order-independent" | "sorted" | "failed"; readonly code?: string; readonly reason?: string; readonly orderIndependent?: number; readonly output?: "private-hdr-target" }> | null {
     return this.lastTransparency;
   }
   private readonly frameTrace = new PostStageTrace();
@@ -5299,7 +5306,7 @@ export class Renderer {
   /** The first check that refuses a weighted group, for the diagnostic reason. */
   private weightedReplayUnsafeReason(items: readonly RenderItem[], flags: QrFlags, frameContext?: FrameContributorContext): string {
     if (!qrCoreGeneratorOn(flags)) return "generated programs are off";
-    if (!isTrustedDefaultShaderLibrary(this.shaderLibrary)) return "custom shader library";
+    if (!isWeightedShaderLibrary(this.shaderLibrary)) return "a built-in shader of the library was replaced";
     if (!this.weightedTransparencyReplaySafe(items, flags, frameContext)) {
       return `draw replay (${forwardDrawReplayUnsafeReason(items, flags) ?? "masked stock feature"})`;
     }
@@ -5416,15 +5423,20 @@ export class Renderer {
     if (this.device.kind === "webgpu" && !this.device.info.capabilities?.includes("weighted-transparency-bindings")) {
       return decline("WEIGHTED_TRANSPARENCY_LIMIT_UNSUPPORTED", "The native depth group or two-texture resolve exceeds the device binding limits.");
     }
-    if (!this.device.info.capabilities?.includes("float-blending")) {
-      return decline("WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED", "The device lacks blendable floating point attachments.");
+    // The accumulation targets are RGBA16F: half-float render-and-blend support is
+    // enough (32-bit float blending is not needed).
+    const capabilities = this.device.info.capabilities ?? [];
+    if (!capabilities.includes("half-float-blending") && !capabilities.includes("float-blending")) {
+      return decline("WEIGHTED_TRANSPARENCY_FLOAT_BLEND_UNSUPPORTED", "The device cannot render to and blend RGBA16F attachments (no EXT_color_buffer_float or EXT_color_buffer_half_float).");
     }
     if (blockers.length > 0) {
       return decline("WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", `Frame features that keep sorted transparency: ${blockers.join(", ")}.`);
     }
-    if ((this.device.getDepthConvention?.()?.mode ?? "standard") !== "standard") {
-      return decline("WEIGHTED_TRANSPARENCY_DEPTH_CONVENTION_UNSUPPORTED", "Reversed and logarithmic depth keep sorted transparency.");
-    }
+    // Reversed Z compares and weights with the reversed convention; logarithmic
+    // frames test and weight the same logarithmic fragment depth the opaque pass
+    // wrote (monotonic in view distance).
+    const depthMode = this.device.getDepthConvention?.()?.mode ?? "standard";
+    const depthConvention: "standard" | "reversed" | "logarithmic" = depthMode === "reversed" ? "reversed" : depthMode === "logarithmic" ? "logarithmic" : "standard";
     const samples = target?.sampleCount ?? 1;
     if ((this.device.kind !== "webgl2" && this.device.kind !== "webgpu" && this.device.kind !== "mock")
       || !target || target.disposed || target.width !== this.width || target.height !== this.height
@@ -5455,7 +5467,25 @@ export class Renderer {
     let earliestTransparent = Infinity;
     for (const { item } of split.transparent) earliestTransparent = Math.min(earliestTransparent, item.renderOrder ?? 0);
     if (split.opaque.some((item) => (item.renderOrder ?? 0) > earliestTransparent)) return decline("WEIGHTED_TRANSPARENCY_ORDER_UNSUPPORTED", "Opaque and transparent render orders overlap.");
-    const transparent = split.transparent.map(({ item }) => item);
+    // Per-draw callbacks run once per item per frame, as on the sorted path:
+    // `onBeforeRender` before the item's first weighted phase, `onAfterRender`
+    // after the composite. Both phases then draw a callback-free copy, so they
+    // read the uniform state the callback left (one snapshot for both phases).
+    const callbacks = new Map<RenderItem, RenderItem>();
+    // Additive and multiply blends are order independent by themselves: they
+    // are drawn in their own pass after the weighted composite and reported as
+    // `orderIndependent`, not as a sorted fallback.
+    const blendOf = (item: RenderItem): unknown => {
+      const material = item.material instanceof MaterialInstance ? item.material.baseMaterial : item.material;
+      return (material as { renderState?: RenderState } | undefined)?.renderState?.blendMode;
+    };
+    const orderIndependent = split.transparent.map(({ item }) => item).filter((item) => blendOf(item) === "additive" || blendOf(item) === "multiply");
+    const transparent = split.transparent.filter(({ item }) => !orderIndependent.includes(item)).map(({ item }) => {
+      if (!item.onBeforeRender && !item.onAfterRender) return item;
+      const copy = { ...item, onBeforeRender: undefined, onAfterRender: undefined };
+      callbacks.set(copy, item);
+      return copy;
+    });
     // An explicit renderOrder is honoured by weighting each order bucket on its
     // own and compositing the buckets in ascending order: inside a bucket the
     // blend is order independent, between buckets it is the authored order.
@@ -5472,7 +5502,7 @@ export class Renderer {
     // drawn twice (one draw per phase), which the replay proof covers.
     if (!qrCoreGeneratorOn(flags)
       || !this.weightedTransparencyReplaySafe(transparent, flags, shared.frameContext)
-      || !isTrustedDefaultShaderLibrary(this.shaderLibrary)) {
+      || !isWeightedShaderLibrary(this.shaderLibrary)) {
       return decline("WEIGHTED_TRANSPARENCY_REPLAY_UNSUPPORTED", `The frame has incompatible contributors or draw hooks: ${this.weightedReplayUnsafeReason(transparent, flags, shared.frameContext)}.`);
     }
     // Conservative per-pixel fragment bound: every submitted primitive of every
@@ -5492,7 +5522,7 @@ export class Renderer {
     const depth = new TextureBinding({ name: "u_a3dOpaqueDepth", texture: opaqueDepth,
       sampler: new Sampler({ minFilter: "nearest", magFilter: "nearest" }), required: true });
     for (const phase of ["accumulation", "revealage"] as const) {
-      const bindings = { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0] as const, reversedDepth: 0 as const };
+      const bindings = { state: weightedTransparencyState(phase), depth, depthOrigin: [0, 0] as const, reversedDepth: depthConvention === "reversed" ? 1 as const : 0 as const };
       const passReady = new ForwardPass({ ...shared, items: transparent, disableCombinedDraw: true,
         weightedTransparency: { phase, bindings } }).canDrawWeighted(this.device, true);
       if (!passReady) return decline("WEIGHTED_TRANSPARENCY_PROGRAM_UNSUPPORTED", "A weighted material variant is not compiled yet or failed to compile.");
@@ -5525,17 +5555,23 @@ export class Renderer {
           if (this.device.getRenderTarget?.() !== target) this.device.setRenderTarget(target);
           let sorted: string | undefined;
           buckets.forEach((bucket, index) => {
+            for (const item of bucket) { const original = callbacks.get(item); original?.onBeforeRender?.(original); }
             const result = owner.execute({ viewId, width, height, ...(view ? { view } : {}),
-              sceneTarget: target, opaqueDepth, depthConvention: "standard", sampleCount: samples,
+              sceneTarget: target, opaqueDepth, depthConvention, sampleCount: samples,
               maxFragmentsPerPixel: fragmentBounds[index]!, deviceGeneration: this.device.generation,
               support: { floatBlend: true, depthTexture: true, shaderVariants: true }, items: bucket,
               drawWeighted: (phase, drawItems, bindings) => new ForwardPass({ ...shared, items: drawItems,
                 disableCombinedDraw: true, weightedTransparency: { phase, bindings } }).execute(context),
               drawSorted: (drawItems) => new ForwardPass({ ...shared, items: drawItems }).execute(context) });
             if (result.mode !== "weighted") sorted ??= result.reason;
+            for (const item of bucket) { const original = callbacks.get(item); original?.onAfterRender?.(original); }
           });
+          if (orderIndependent.length) new ForwardPass({ ...shared, items: orderIndependent }).execute(context);
           drawQueues(front);
-          this.lastTransparency = sorted === undefined ? { mode: "weighted" } : { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: sorted };
+          this.lastTransparency = sorted !== undefined ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_EXECUTION_UNAVAILABLE", reason: sorted }
+            : transparent.length === 0 ? { mode: "order-independent", orderIndependent: orderIndependent.length }
+              : orderIndependent.length ? { mode: "weighted", orderIndependent: orderIndependent.length } : { mode: "weighted" };
+          if (this.weightedPrivateTarget && this.lastTransparency.mode !== "sorted") this.lastTransparency = { ...this.lastTransparency, output: "private-hdr-target" };
         } catch (error) {
           this.lastTransparency = { mode: "failed", reason: error instanceof Error ? error.message : String(error) };
           throw error;
@@ -5618,7 +5654,17 @@ export class Renderer {
     // C-05/T0-07: decide the frame's output route before the hooks exist, so
     // contributors see the same v2/legacy resource names the graph writes.
     const routePost = collectPostprocess(source);
-    const route = resolveCoreOutputPostRoute(qrCoreOutputOn(rendererQrFlags(this.device)), routePost, routePost ? this.host.post.v2SeamDeclineFor(routePost) : null);
+    const coreRoute = resolveCoreOutputPostRoute(qrCoreOutputOn(rendererQrFlags(this.device)), routePost, routePost ? this.host.post.v2SeamDeclineFor(routePost) : null);
+    // A direct-canvas frame (no postprocess, no core output pass, no explicit
+    // target) has no sampleable opaque depth. When weighted transparency is
+    // requested it renders into a renderer-owned single-sample HDR colour+depth
+    // target instead and the core output pass (same tone mapping, exposure and
+    // encoding as every HDR frame) presents it to the canvas.
+    this.weightedPrivateTarget = !coreRoute.qrOutput && !routePost && !collectRenderTarget(source)
+      && !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
+      && (this.device.info.capabilities ?? []).includes("hdr-render-targets")
+      && (this.device.info.capabilities ?? []).includes("depth-textures");
+    const route = this.weightedPrivateTarget ? { ...coreRoute, qrOutput: true } : coreRoute;
     // A left-eye visibility list cannot stand in for the other eye after
     // culling. Replay before touching view-local targets and temporal history.
     if ((collectionDiagnostics.culledObjects > 0 || routePost || route.qrOutput || explicitRenderTarget) &&
@@ -6671,7 +6717,17 @@ export class Renderer {
     assertClippedShadowContributors(shadowOptions, explicitShadowMap,
       clippingFrame.hasActiveGlobal() || clippingFrame.hasMaterialResolver || items.some(itemHasActiveClipping), rendererQrFlags(this.device));
     const routePost = collectPostprocess(source);
-    const route = resolveCoreOutputPostRoute(qrCoreOutputOn(rendererQrFlags(this.device)), routePost, routePost ? this.host.post.v2SeamDeclineFor(routePost) : null);
+    const coreRoute = resolveCoreOutputPostRoute(qrCoreOutputOn(rendererQrFlags(this.device)), routePost, routePost ? this.host.post.v2SeamDeclineFor(routePost) : null);
+    // A direct-canvas frame (no postprocess, no core output pass, no explicit
+    // target) has no sampleable opaque depth. When weighted transparency is
+    // requested it renders into a renderer-owned single-sample HDR colour+depth
+    // target instead and the core output pass (same tone mapping, exposure and
+    // encoding as every HDR frame) presents it to the canvas.
+    this.weightedPrivateTarget = !coreRoute.qrOutput && !routePost && !collectRenderTarget(source)
+      && !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
+      && (this.device.info.capabilities ?? []).includes("hdr-render-targets")
+      && (this.device.info.capabilities ?? []).includes("depth-textures");
+    const route = this.weightedPrivateTarget ? { ...coreRoute, qrOutput: true } : coreRoute;
     this.assertOutputAlphaRoute(routePost, route.qrOutput);
     const earlyFlags = rendererQrFlags(this.device);
     if (!routePost && !route.qrOutput && earlyFlags.on("A3D_QR_MATERIALS_TRANSMISSION") && items.some(itemReportsTransmissionLobe)) {
@@ -7569,7 +7625,11 @@ export class Renderer {
   }
 
   private frameOutputsSrgb(source: RenderSource | Iterable<RenderItem> | Scene): boolean {
-    return !collectPostprocess(source) && !qrCoreOutputOn(rendererQrFlags(this.device));
+    // A weighted direct-canvas frame renders linear HDR into the private target (see `weightedPrivateTarget`).
+    const weightedDirect = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted"
+      && !collectRenderTarget(source) && (this.device.info.capabilities ?? []).includes("hdr-render-targets")
+      && (this.device.info.capabilities ?? []).includes("depth-textures");
+    return !collectPostprocess(source) && !qrCoreOutputOn(rendererQrFlags(this.device)) && !weightedDirect;
   }
 
   private collectWarmupInput(

@@ -237,9 +237,11 @@ describe("source-only generated weighted WGSL", () => {
       expect(stripMarker(accumulated.vertex)).toBe(stripMarker(ordinary.vertex));
       expect(stripMarker(revealed.vertex)).toBe(stripMarker(ordinary.vertex));
       for (const result of [accumulated, revealed]) {
-        expect(result.fragment).toContain("if (!a3dWeightedDepthRetains(input.position)) { discard; }");
-        expect(result.fragment.indexOf("if (!a3dWeightedDepthRetains(input.position))")).toBeGreaterThan(result.fragment.lastIndexOf("textureSample("));
-        expect(result.fragment.indexOf("if (!a3dWeightedDepthRetains(input.position))")).toBeGreaterThan(result.fragment.lastIndexOf("dpdx("));
+        const test = "if (!a3dWeightedDepthRetainsAt(input.position, a3dWeightedFragmentDepth)) { discard; }";
+        expect(result.fragment).toContain("let a3dWeightedFragmentDepth = input.position.z;");
+        expect(result.fragment).toContain(test);
+        expect(result.fragment.indexOf(test)).toBeGreaterThan(result.fragment.lastIndexOf("textureSample("));
+        expect(result.fragment.indexOf(test)).toBeGreaterThan(result.fragment.lastIndexOf("dpdx("));
         expect(result.fragment).not.toContain("let color = max(");
         expect(result.fragment).not.toContain("let unfogged = max(");
         expect(result.fragment).not.toContain("let unfoggedColor = max(");
@@ -276,7 +278,7 @@ describe("source-only generated weighted WGSL", () => {
   it("rejects invalid or incompatible shader axes rather than emitting an ordinary shader", () => {
     for (const change of [
       { pass: "depth" }, { alphaMode: "opaque" }, { alphaMode: "mask" }, { backgroundCoverage: true },
-      { features: { "a3d.output.srgb": true } }, { features: { "a3d.logarithmicDepth": true } },
+      { features: { "a3d.output.srgb": true } },
       { features: { "a3d.depthCoverage": true } }, { features: { "prd04.transmissionTarget": true } },
       { features: { "a3d.independentPhysicalPreview": true } }, { features: { "unknown.hook": true } },
       { drawId: "uniform" }, { graph: {} }, { extensions: [{ lobe: "unknown", maps: [], bits: {} }] },

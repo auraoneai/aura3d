@@ -311,15 +311,19 @@ export class AuraSceneBuilder {
    * then a composite, so intersecting and overlapping transparent surfaces
    * blend without popping. It works with every generated material (unlit,
    * PBR, physical, textured incl. emissive and normal maps, vertex colours,
-   * skinned, morphed and instanced meshes), shadows, image lighting, fog,
-   * clipping, MSAA (the opaque depth is resolved), TAA, depth of field,
-   * transmission (composited after the transmissive draws), splats, volumes and
-   * multi-view, with any group size. An explicit `renderOrder` composites each
-   * order as its own weighted group, in order. The outcome is reported in
-   * `app.diagnostics().transparency`; a group keeps sorted transparency, with a
-   * stable `WEIGHTED_TRANSPARENCY_*` code, only when the device lacks float
-   * blending or depth sampling, an item uses a custom shader, a per-draw
-   * callback or a non-alpha blend mode, or depth is reversed/logarithmic.
+   * skinned, morphed and instanced meshes) and with `material.custom` shaders
+   * (their fragment colour is wrapped in the weighted outputs), with shadows,
+   * image lighting, fog, clipping, MSAA (the opaque depth is resolved), TAA,
+   * depth of field, transmission (composited after the transmissive draws),
+   * splats, volumes, multi-view, reversed and logarithmic depth, per-draw
+   * callbacks (run once per frame) and any group size. A direct-canvas frame
+   * renders into a private HDR target for it. An explicit `renderOrder`
+   * composites each order as its own weighted group, in order; additive and
+   * multiply blends are order independent and draw in their own pass. The
+   * outcome is in `app.diagnostics().transparency`; a group keeps sorted
+   * transparency, with a stable `WEIGHTED_TRANSPARENCY_*` code, only when the
+   * device cannot render and blend RGBA16F or sample depth, or a custom shader
+   * cannot be wrapped (several colour outputs, a depth write, raw WGSL).
    */
   transparencyMode(mode: "sorted" | "weighted"): this {
     if (mode !== "sorted" && mode !== "weighted") throw new AuraRuntimeError("invalid-scene-options", "Expected sorted or weighted transparency");

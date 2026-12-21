@@ -86,6 +86,10 @@ const CASES: Record<string, () => ReturnType<typeof scene>> = {
     colors: ["#ff0000", "#00ff00", "#0000ff"] } as never, { name: "tri", material: glass("#ffffff", { vertexColors: "on" }) } as never)),
   clipping: () => base().clipping(clipping.global({ planes: [[1, 0, 0, 0.2]] } as never)).add(primitives.box({ name: "a", position: [0, 1, 0], material: glass("#ff3030") })),
   dof: () => base().add(effects.depthOfField({ focusDistance: 5, aperture: 0.05 } as never)).add(primitives.box({ name: "a", position: [0, 1, 0], material: glass("#ff3030") })),
+  "custom-shader": () => base().add(primitives.box({ name: "custom", position: [0, 1, 0], material: material.custom({
+    glsl: { fragment: "uniform vec3 tint;\nout vec4 outColor;\nvoid main() { outColor = vec4(tint, 0.5); }" },
+    uniforms: { tint: { type: "vec3", value: [1, 0.4, 0.1] } }, transparent: true, depthWrite: false
+  } as never) })),
   "large-group": () => base().add(primitives.sphere({ name: "dense", position: [0, 1, 0], material: glass("#ff3030"), params: { widthSegments: 64, heightSegments: 48 } } as never)),
   skinned: () => {
     const assets = defineAuraAssets({ quad: { type: "model", format: "gltf", url: "/aura-assets/skinned-blend.gltf",
@@ -103,7 +107,8 @@ const EXPECT_UNIFORMS: Record<string, readonly string[]> = {
   "vertex-colors": ["u_vertexColorMode"],
   clipping: ["u_a3dClipPlanes"],
   skinned: ["u_boneTexture", "u_baseColorMap"],
-  lit: ["u_shadowMapTexture"]
+  lit: ["u_shadowMapTexture"],
+  "custom-shader": ["u_a3dTransparencyWeightScale"]
 };
 const lastPost: unknown[] = [];
 
@@ -138,7 +143,7 @@ describe("weighted transparency is taken for every frame feature and material cl
       const weighted = device.drawCommands.filter((command) => command.uniforms?.has?.("u_a3dOpaqueDepth"));
       expect(weighted.length).toBeGreaterThanOrEqual(2);
       const uniforms = new Set(weighted.flatMap((command) => [...command.uniforms!.keys()]));
-      for (const name of EXPECT_UNIFORMS[id] ?? []) expect(uniforms.has(name), `${id}: weighted draws bind ${name}`).toBe(true);
+      for (const name of EXPECT_UNIFORMS[id] ?? []) expect(uniforms.has(name), `${id}: weighted draws bind ${name} (${[...uniforms].join(",")})`).toBe(true);
       if (id === "dof") expect((lastPost.at(-1) as { depthOfField?: unknown } | undefined)?.depthOfField).toBeDefined();
     } finally { app.dispose(); }
   });

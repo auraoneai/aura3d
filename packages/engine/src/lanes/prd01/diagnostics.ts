@@ -255,18 +255,23 @@ export function collectFrameAllocations(app: AuraApp): unknown {
  */
 export interface AuraTransparencyDiagnostics {
   readonly requested: "weighted";
-  readonly mode: "weighted" | "sorted" | "failed";
+  /**
+   * `"weighted"`: the weighted phases and composite ran. `"order-independent"`:
+   * the transparent group held only additive/multiply blends, which are order
+   * independent and drawn in their own pass. `"sorted"` / `"failed"` as above.
+   */
+  readonly mode: "weighted" | "order-independent" | "sorted" | "failed";
   readonly code?: string;
   readonly reason?: string;
+  /** Additive/multiply items drawn in their own order-independent pass after the composite. */
+  readonly orderIndependent?: number;
+  /** `"private-hdr-target"` when a direct-canvas frame rendered into a renderer-owned HDR target for weighted blending. */
+  readonly output?: "private-hdr-target";
 }
 
 export function collectTransparency(app: AuraApp): AuraTransparencyDiagnostics | null {
-  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: { readonly mode: "weighted" | "sorted" | "failed"; readonly code?: string; readonly reason?: string } | null } })[PRD01_RENDERER];
+  const renderer = (app as { [PRD01_RENDERER]?: { readonly transparencyDiagnostics?: Omit<AuraTransparencyDiagnostics, "requested"> | null } })[PRD01_RENDERER];
   const outcome = renderer?.transparencyDiagnostics;
   if (!outcome) return null;
-  return {
-    requested: "weighted", mode: outcome.mode,
-    ...(outcome.code !== undefined ? { code: outcome.code } : {}),
-    ...(outcome.reason !== undefined ? { reason: outcome.reason } : {})
-  };
+  return { requested: "weighted", ...outcome };
 }
