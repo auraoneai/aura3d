@@ -3,17 +3,15 @@ import { defineStage, material } from "../../../packages/engine/src/public/index
 import { resolveAppRenderPath, resolveCanvasAntialias } from "../../../packages/engine/src/agent-api/app/renderPath";
 import { resolvePlainLook } from "../../../packages/engine/src/agent-api/looks/plainLook";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
-import { createAuraApp } from "../../../packages/engine/src/agent-api/app/createAuraApp";
+// defineStage mounts through createStageApp (createAuraApp's dispatch with the full runtime imported on demand).
+import { createStageApp as createAuraApp } from "../../../packages/engine/src/public/stageApp";
 import { camera, lights, primitives, scene } from "../../../packages/engine/src/agent-api/coreExports";
-vi.mock("../../../packages/engine/src/agent-api/app/createAuraApp", async original => ({
-  ...await original<typeof import("../../../packages/engine/src/agent-api/app/createAuraApp")>(),
-  createAuraApp: vi.fn()
-}));
+vi.mock("../../../packages/engine/src/public/stageApp", () => ({ createStageApp: vi.fn() }));
 
 function mount(ready = async () => {}) {
   const setRotation = vi.fn();
   const app = { ready, nodes: { require: vi.fn(() => ({ setRotation })) }, step: vi.fn(), disposeAsync: vi.fn(async () => {}) };
-  vi.mocked(createAuraApp).mockReturnValueOnce(app as unknown as ReturnType<typeof createAuraApp>);
+  vi.mocked(createAuraApp).mockResolvedValueOnce(app as unknown as Awaited<ReturnType<typeof createAuraApp>>);
   return { app, setRotation };
 }
 

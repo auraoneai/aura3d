@@ -1,5 +1,5 @@
-import { createAuraApp } from "../agent-api/app/createAuraApp.js";
 import { defineStageWithApp } from "./defineStageCore.js";
+import { createStageApp } from "./stageApp.js";
 import type { lights } from "../agent-api/nodes/lights.js";
 import type {
   AuraApp, AuraAppTarget, AuraBuiltinPrimitive, AuraCameraSpec, AuraColor, AuraCreateAppOptions,
@@ -54,5 +54,6 @@ export interface MountedStage {
  * await preview.dispose();
  */
 export function defineStage(options: StageOptions): (target: AuraAppTarget) => Promise<MountedStage> {
-  return defineStageWithApp(createAuraApp, options);
+  return defineStageWithApp(createStageApp, options);
 }
+

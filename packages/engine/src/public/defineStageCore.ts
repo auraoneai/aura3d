@@ -73,7 +73,10 @@ function stageEffects(options: StageOptions): StageOptions["effects"] {
   return false;
 }
 
-export function defineStageWithApp(createAuraApp: typeof createApp, options: StageOptions): (target: AuraAppTarget) => Promise<MountedStage> {
+/** Creates the stage's app: `createAuraApp` itself, or a loader that imports the full runtime only when needed. */
+export type StageAppFactory = (...args: Parameters<typeof createApp>) => ReturnType<typeof createApp> | Promise<ReturnType<typeof createApp>>;
+
+export function defineStageWithApp(createAuraApp: StageAppFactory, options: StageOptions): (target: AuraAppTarget) => Promise<MountedStage> {
   return async target => {
     const world = scene();
     if (options.background !== undefined) world.background(options.background);
@@ -95,7 +98,7 @@ export function defineStageWithApp(createAuraApp: typeof createApp, options: Sta
       }).runtime({ id }));
     }
     const effects = stageEffects(options);
-    const app = createAuraApp(target, {
+    const app = await createAuraApp(target, {
       autoStart: false, scene: world,
       ...(effects !== undefined && { effects }),
       ...(options.pixelRatio !== undefined && { pixelRatio: options.pixelRatio }),
