@@ -4,13 +4,15 @@
  * Algorithms ported semantically from `explainer-video` `core/audio/synth_audio.py:synth_sfx`
  * (MIT, © 2026 Crazy Mei) — re-expressed without NumPy/SciPy: seeded `mulberry32` noise,
  * RBJ-cookbook biquads in place of Butterworth `lfilter`, phase-accumulated sweeps. Adds two
- * original recipes (`impact_thud`, `swell_reverse`) for 16 SFX total.
+ * original recipes (`impact_thud`, `swell_reverse`) for 16 SFX, plus 6 parametric contact SFX
+ * (`contact-synth.ts`: footstep, scuff, toe_off, grip_take, grip_release, cloth_brush) — 22 total.
  *
  * Every clip is interleaved stereo `Float32Array` at `sampleRate` (default 48 kHz), peak-
  * normalized to −1 dBFS. Per-SFX loudness is applied at placement time from `SFX_DEFAULT_GAIN`
  * (or the event's own `gain`).
  */
-import type { FoleySfxId } from "../episode-document.js";
+import type { ContactSfxId, ContactSoundParams, FoleySfxId } from "../episode-document.js";
+import { synthContactSfx } from "./contact-synth.js";
 import { gaussian, mulberry32 } from "./prng.js";
 
 export const FOLEY_SAMPLE_RATE = 48_000;
@@ -19,8 +21,16 @@ export const SFX_PEAK_TARGET = Math.pow(10, -1 / 20);
 
 export const FOLEY_SFX_IDS: readonly FoleySfxId[] = [
   "whoosh", "pop", "click", "keystroke", "marker", "riser", "sub_drop", "chime",
-  "radar_ping", "paper_flip", "data_tick", "glitch", "shutter", "stamp", "impact_thud", "swell_reverse"
+  "radar_ping", "paper_flip", "data_tick", "glitch", "shutter", "stamp", "impact_thud", "swell_reverse",
+  "footstep", "scuff", "toe_off", "grip_take", "grip_release", "cloth_brush"
 ];
+
+/** Contact Foley SFX (LR-WP-7): parametric, synthesized by `contact-synth.ts` from `SoundEvent.contact`. */
+export const CONTACT_SFX_IDS: readonly ContactSfxId[] = ["footstep", "scuff", "toe_off", "grip_take", "grip_release", "cloth_brush"];
+
+export function isContactSfxId(value: string): value is ContactSfxId {
+  return (CONTACT_SFX_IDS as readonly string[]).includes(value);
+}
 
 /** Default linear placement gain per SFX (relative to unity-gain speech). */
 export const SFX_DEFAULT_GAIN: Readonly<Record<FoleySfxId, number>> = {
@@ -39,7 +49,13 @@ export const SFX_DEFAULT_GAIN: Readonly<Record<FoleySfxId, number>> = {
   shutter: 0.25,
   stamp: 0.42,
   impact_thud: 0.45,
-  swell_reverse: 0.3
+  swell_reverse: 0.3,
+  footstep: 0.4,
+  scuff: 0.22,
+  toe_off: 0.18,
+  grip_take: 0.3,
+  grip_release: 0.2,
+  cloth_brush: 0.2
 };
 
 /** Clip length in seconds per SFX (independent of sample rate). */
@@ -59,7 +75,13 @@ export const SFX_DURATION_SEC: Readonly<Record<FoleySfxId, number>> = {
   shutter: 0.12,
   stamp: 0.26,
   impact_thud: 0.5,
-  swell_reverse: 0.9
+  swell_reverse: 0.9,
+  footstep: 0.32,
+  scuff: 0.24,
+  toe_off: 0.06,
+  grip_take: 0.14,
+  grip_release: 0.1,
+  cloth_brush: 0.28
 };
 
 /**
@@ -260,7 +282,7 @@ function noiseBuffer(n: number, normal: () => number): Float64Array {
 }
 
 /** Scale interleaved stereo so |peak| = target; adds a short de-click fade at the tail. */
-function finalizeStereo(stereo: Float32Array, sampleRate: number, tailFadeSec = 0.003): Float32Array {
+export function finalizeStereo(stereo: Float32Array, sampleRate: number, tailFadeSec = 0.003): Float32Array {
   const frames = stereo.length / 2;
   const fadeN = Math.min(frames, Math.max(1, Math.round(tailFadeSec * sampleRate)));
   for (let k = 0; k < fadeN; k += 1) {
@@ -289,13 +311,16 @@ export interface SynthSfxOptions {
   readonly seed: number;
   readonly pan?: number;
   readonly sampleRate?: number;
+  /** Contact SFX only: material / wet / intensity (defaults: wood, dry, 0.6). */
+  readonly contact?: Partial<Pick<ContactSoundParams, "material" | "wet" | "intensity" | "effector">>;
 }
 
 /**
  * Synthesize one Foley SFX as interleaved stereo at −1 dBFS peak. Pure `f(id, seed, pan, sr)`.
  */
-export function synthSfx(id: FoleySfxId, { seed, pan = 0, sampleRate = FOLEY_SAMPLE_RATE }: SynthSfxOptions): Float32Array {
+export function synthSfx(id: FoleySfxId, { seed, pan = 0, sampleRate = FOLEY_SAMPLE_RATE, contact }: SynthSfxOptions): Float32Array {
   if (!isFoleySfxId(id)) throw new RangeError(`unknown Foley SFX id "${String(id)}"`);
+  if (isContactSfxId(id)) return synthContactSfx(id, contact ?? {}, { seed, pan, sampleRate });
   const sr = sampleRate;
   const rng = mulberry32(seed);
   const normal = gaussian(rng);

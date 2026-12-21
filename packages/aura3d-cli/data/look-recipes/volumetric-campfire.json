@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "volumetric-campfire",
+  "title": "Volumetric Campfire",
+  "family": "cinematography",
+  "camera": "push-in",
+  "movement": "flow",
+  "light": "practical",
+  "tags": [
+    "fire",
+    "campfire",
+    "flames",
+    "warm",
+    "glow",
+    "night",
+    "volumetric",
+    "embers",
+    "flicker",
+    "cosy"
+  ],
+  "signature": "Living volumetric flames that throw warm, flickering light over faces and surroundings in an otherwise dark space.",
+  "mechanism": "effects.fire builds a volumetric fire node lit within the interior-industrial look, with the tungsten-500t film stock warming highlights and adding grain.",
+  "risk": "Flame volume can show slicing or banding when the camera moves through it, and flicker can strobe if the fire time is not deterministic.",
+  "check": "Push in for 3 s toward the fire and check the flame volume shows no slice lines and that the same frame rendered twice is identical.",
+  "build": {
+    "form": "Place the fire low and central with subjects around it.",
+    "surface": "Rough, matte surroundings catch the warm light best.",
+    "optics": "Keep other light weak so the fire leads.",
+    "timing": "Slow push-ins let flicker and glow read."
+  },
+  "control": {
+    "description": "Same shot, seed, camera, fire and frames with the film stock removed, so the fire is seen without the tungsten print curve and grain.",
+    "overrides": {
+      "filmStock": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the fire as the main light and a dark surround.",
+    "change": "Change fire size and placement for the new scene."
+  },
+  "entry": [
+    {
+      "symbol": "effects.fire",
+      "note": "Builds the volumetric fire node."
+    },
+    {
+      "symbol": "effects.filmStock",
+      "note": "tungsten-500t print curve for warm highlights."
+    }
+  ],
+  "apply": {
+    "lookPreset": "interior-industrial",
+    "filmStock": "tungsten-500t"
+  }
+}

@@ -23,6 +23,7 @@ import {
   effects,
   looks,
   sampleCameraPath,
+  timeline,
   type AuraApp,
   type AuraCustomPostPass,
   type CameraPath
@@ -112,8 +113,14 @@ export function evaluateRailEase(t: number, ease: ShotCameraRailSpec["ease"] = "
     case "ease-in-out":
       return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     case "smoothstep":
-    default:
+    case undefined:
       return u * u * (3 - 2 * u);
+    default: {
+      // Named eases (power2.inOut, expo.out, back.out, steps(n), cubic-bezier(...)) come from the engine.
+      const named = (timeline as { readonly ease?: (name: string, x: number) => number }).ease;
+      if (!named) throw new Error(`camera rail ease "${ease}" needs @aura3d/engine timeline.ease (rebuild the engine dist)`);
+      return named(ease, u);
+    }
   }
 }
 

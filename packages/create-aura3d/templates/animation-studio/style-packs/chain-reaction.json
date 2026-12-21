@@ -129,5 +129,68 @@
       "big-number-left"
     ],
     "accent": "#E85D04"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "chain-reaction-look",
+    "title": "Chain Reaction look",
+    "family": "science",
+    "camera": "track",
+    "movement": "transfer",
+    "light": "practical",
+    "tags": [
+      "domino",
+      "chain-reaction",
+      "cause-and-effect",
+      "garage",
+      "physics",
+      "whip-pan",
+      "motion-blur",
+      "workshop",
+      "rail",
+      "momentum"
+    ],
+    "signature": "A domino run racing through a damp garage bay, the rail picking up speed with the run and whip-panning between stages.",
+    "mechanism": "set.enhancement641.templateId garage (galvanized door, wood bench, damp concrete) with no post pass; effects.motionBlur at a half shutter smears the whip-pans while the explainer3d chain-reaction beat drives the pieces.",
+    "risk": "Screen-space blur double-outlines the falling pieces during whip-pans, and static props smear when the rail accelerates.",
+    "check": "On the build beat, the static workbench edge must show one blurred outline, not two, in frames where the rail is fastest.",
+    "build": {
+      "form": "A readable path of pieces from bench to floor, each stage visible from the rail.",
+      "surface": "Galvanized zinc, honey wood and damp concrete; pieces in one saturated accent.",
+      "optics": "Medium lens at piece height, half-shutter blur only during fast moves.",
+      "timing": "Rail speed follows the run; hold on the last piece falling before the whip out."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Rail speed tied to the cause chain and the hold on the final effect.",
+      "change": "The pieces, the path layout and which garage props frame each stage."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "planChainReaction",
+        "note": "Plans the baked chain-reaction explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "garage",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.5,
+        "samples": 12
+      }
+    }
   }
 }

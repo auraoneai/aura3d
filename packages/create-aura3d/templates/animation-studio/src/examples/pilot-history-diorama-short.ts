@@ -137,7 +137,7 @@ export const pilotHistoryDioramaShortDocument: EpisodeDocument = {
       { id: "hd-ov-hook", startSec: 0, endSec: 2.8, kind: "title", headline: "THE MAP THAT CHANGED HISTORY", subtext: "Living 3D War-Room Diorama", position: "center" },
       { id: "hd-ov-date", startSec: 3.0, endSec: 8.5, kind: "date-stamp", headline: "JUNE 6, 1944", subtext: "06:30 LOW TIDE WINDOW", position: "top-left" },
       { id: "hd-ov-route", startSec: 12.2, endSec: 18.0, kind: "callout", headline: "TACTICAL CORRIDOR", subtext: "Bluff ascent & seawall breach", position: "top-right" },
-      { id: "hd-ov-metric", startSec: 28.8, endSec: 35.0, kind: "metric", headline: "COASTAL FRONT", metricValue: "80 KM SECTOR", position: "top-left" },
+      { id: "hd-ov-metric", startSec: 28.8, endSec: 35.0, kind: "metric", headline: "COASTAL FRONT", metricValue: "MILES INLAND", position: "top-left" },
       { id: "hd-ov-end", startSec: 41.5, endSec: 45, kind: "end-card", headline: "FOLLOW HISTORY TODAY", subtext: "Daily 3D Tabletop Briefings", position: "center" }
     ],
     cutaways: [

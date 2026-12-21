@@ -123,5 +123,66 @@
       "arrow-reveal"
     ],
     "accent": "#F7D354"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "chalkboard-logic-look",
+    "title": "Chalkboard Logic look",
+    "family": "graphic",
+    "camera": "locked",
+    "movement": "growth",
+    "light": "studio",
+    "tags": [
+      "chalkboard",
+      "proof",
+      "reasoning",
+      "diagram",
+      "flow-arrows",
+      "locked-frame",
+      "education",
+      "logic",
+      "cross-dissolve",
+      "stepwise"
+    ],
+    "signature": "A locked board where chalk circles and flow arrows build a proof one step at a time.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the frame stays locked and the label-leaders and chain-reaction beats draw each step over the warm studio backdrop.",
+    "risk": "With a locked frame, any floor reflection shimmer or lighting drift is the only motion and pulls the eye away from the chalk.",
+    "check": "On the reveal beat, frame-to-frame luminance of the background outside the board must vary under 2 percent apart from the scripted flash.",
+    "build": {
+      "form": "One board plane filling two thirds of the frame, steps placed left to right.",
+      "surface": "Matte dark board, chalk-white strokes, one accent for the conclusion.",
+      "optics": "Locked orthographic-feeling framing, slight scale-in only.",
+      "timing": "One step per beat; cross-dissolve between steps; hold on the finished board."
+    },
+    "control": {
+      "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "The locked frame, stepwise reveal and the single conclusion accent.",
+      "change": "The proof content and step count."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "wetPavement",
+        "note": "Glossy floor material family used by the set floor."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none"
+    }
   }
 }

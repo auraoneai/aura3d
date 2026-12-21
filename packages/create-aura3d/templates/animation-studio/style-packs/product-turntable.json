@@ -124,5 +124,64 @@
       "no-text"
     ],
     "accent": "#FF5A36"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "product-turntable-look",
+    "title": "Product Turntable look",
+    "family": "cinematography",
+    "camera": "orbit",
+    "movement": "turn",
+    "light": "studio",
+    "tags": [
+      "product",
+      "turntable",
+      "orbit",
+      "studio",
+      "exploded-view",
+      "labels",
+      "print-film",
+      "kodak-2383",
+      "reveal",
+      "hero"
+    ],
+    "signature": "A product turning in a warm studio under a light sweep, parts separating with crisp labels.",
+    "mechanism": "set.enhancement641.templateId studio graded by resolveLookPostPassSpec kodak-2383 (effects.filmStock 2383 curve); exploded-view separates parts.",
+    "risk": "Grain and print shoulder flatten specular sweeps on glossy parts as the turntable rotates.",
+    "check": "On the hook light sweep, the highlight must travel across the product without clipping to flat white.",
+    "build": {
+      "form": "Product centred on a plinth, parts split along one axis.",
+      "surface": "Product materials with a soft gloss floor.",
+      "optics": "Medium lens orbit, print-film grade.",
+      "timing": "Slow orbit, parts separate on reveal, hold on the hero angle."
+    },
+    "control": {
+      "description": "Print-film pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Slow turntable orbit, light sweep and part labels.",
+      "change": "Product, parts and label text."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "kodak-2383"
+    }
   }
 }

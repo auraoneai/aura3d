@@ -4,6 +4,7 @@
  *
  * Usage (dispatched by `animation-scene foley …` / `animation-scene bed …`, or run directly):
  *   tsx scripts/foley.ts auto [--replace] [--json]
+ *   tsx scripts/foley.ts contact [--replace] [--samples <rig-samples.json>] [--json]
  *   tsx scripts/foley.ts add --t <sec> --sfx <FoleySfxId> [--gain 0.4] [--pan -0.3] [--punch] [--json]
  *   tsx scripts/foley.ts list [--json]
  *   tsx scripts/foley.ts clear [--json]
@@ -12,11 +13,14 @@
  *
  * All edits go through `editWorkingDoc` (shape-validated, 50-step undo history).
  */
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BroadcastAudioSpec, EpisodeDocument, FoleySfxId, SoundEvent } from "../src/episode-document.js";
-import { DEFAULT_FOLEY_MAP, autoPlaceFoley } from "../src/audio/foley-auto.js";
+import { DEFAULT_FOLEY_MAP, autoPlaceFoley, mergeContactEvents } from "../src/audio/foley-auto.js";
+import { contactEventsFromSamples, contactSoundEvents } from "../src/audio/contact-foley.js";
+import { declaredContacts } from "../src/rig/build-samples.js";
+import { parseRigSamples, RIG_SAMPLES_FILE } from "../src/rig/samples.js";
 import { FOLEY_SAMPLE_RATE, FOLEY_SFX_IDS, SFX_DEFAULT_GAIN, isFoleySfxId, synthSfx } from "../src/audio/foley-synth.js";
 import { hashSeed } from "../src/audio/prng.js";
 import { SCORE_BED_IDS, isScoreBedId } from "../src/audio/score-beds.js";
@@ -29,7 +33,7 @@ export const DEFAULT_BED_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
 export const FOLEY_BANK_DIR = resolve(TEMPLATE_DIR, "dist", "episodes", "audio", "foley");
 
 const USAGE =
-  "usage: foley auto [--replace] | add --t <sec> --sfx <id> [--gain g] [--pan p] [--punch] | list | clear | render-bank [--out dir]  (all accept --json)";
+  "usage: foley auto [--replace] | contact [--replace] [--samples <rig-samples.json>] | add --t <sec> --sfx <id> [--gain g] [--pan p] [--punch] | list | clear | render-bank [--out dir]  (all accept --json)";
 
 export interface FoleyBankEntry {
   readonly sfx: FoleySfxId;
@@ -55,13 +59,15 @@ export function renderFoleyBank(doc: EpisodeDocument, outDir: string = FOLEY_BAN
   for (const ev of doc.soundEvents ?? []) {
     if (!isFoleySfxId(ev.sfx)) continue;
     const seed = eventSeed(ev);
-    const key = `${ev.sfx}-${seed}`;
+    const c = ev.source === "contact" ? ev.contact : undefined;
+    const key = c ? `${ev.sfx}-${seed}-${c.material}${c.wet ? "-wet" : ""}-${Math.round(c.intensity * 1000)}` : `${ev.sfx}-${seed}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const path = join(outDir, `${key}.wav`);
     const cached = existsSync(path);
     if (!cached) {
-      writeFileSync(path, encodeWavFloat32Stereo(synthSfx(ev.sfx, { seed, pan: 0, sampleRate: FOLEY_SAMPLE_RATE }), FOLEY_SAMPLE_RATE));
+      const contact = c ? { material: c.material, wet: c.wet === true, intensity: c.intensity, effector: c.effector } : undefined;
+      writeFileSync(path, encodeWavFloat32Stereo(synthSfx(ev.sfx, { seed, pan: 0, sampleRate: FOLEY_SAMPLE_RATE, ...(contact ? { contact } : {}) }), FOLEY_SAMPLE_RATE));
     }
     entries.push({ sfx: ev.sfx, seed, pan: 0, path, cached });
   }
@@ -98,7 +104,16 @@ function sortEvents(events: readonly SoundEvent[]): SoundEvent[] {
   return [...events].sort((a, b) => a.t - b.t || a.id.localeCompare(b.id));
 }
 
-/** `foley <auto|add|list|clear|render-bank>` — returns a process exit code. */
+/** Default `rig-samples.json`: the full scene render, then its 16:9 / 9:16 subdirs, then the proof take. */
+export function resolveRigSamplesPath(explicit?: string): string | null {
+  if (explicit) return existsSync(resolve(explicit)) ? resolve(explicit) : null;
+  const scene = resolve(TEMPLATE_DIR, "dist", "episodes", "scene");
+  const proof = resolve(TEMPLATE_DIR, "dist", "episodes", "proof", "take");
+  const candidates = [scene, join(scene, "16x9"), join(scene, "9x16"), proof, join(proof, "16x9"), join(proof, "9x16")].map((d) => join(d, RIG_SAMPLES_FILE));
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
+/** `foley <auto|contact|add|list|clear|render-bank>` — returns a process exit code. */
 export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
   const json = argFlag(argv, "json");
   const [verb] = argPositionals(argv);
@@ -122,12 +137,52 @@ export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
           removed = autoExisting.length;
           const kept = existing.filter((e) => e.source !== "auto");
           added = autoPlaceFoley({ ...doc, soundEvents: kept }, DEFAULT_FOLEY_MAP);
-          return { ...doc, soundEvents: sortEvents([...kept, ...added]) };
+          // Contact events yield to auto triggers: re-merge them around the new placement.
+          const fixed = kept.filter((e) => e.source !== "contact");
+          const contact = mergeContactEvents([...fixed, ...added], kept.filter((e) => e.source === "contact")).accepted;
+          return { ...doc, soundEvents: sortEvents([...fixed, ...added, ...contact]) };
         });
         out(
           json,
           { ok: true, added: added.length, removed, total: next.soundEvents?.length ?? 0, events: added },
           `foley auto: +${added.length} auto events (${removed} replaced), ${next.soundEvents?.length ?? 0} total\n${formatTable(added)}`
+        );
+        return 0;
+      }
+      case "contact": {
+        const replace = argFlag(argv, "replace");
+        const samplesPath = resolveRigSamplesPath(argOpt(argv, "samples"));
+        if (!samplesPath) {
+          return fail(json, `no ${RIG_SAMPLES_FILE} found`, "render first (`animation-scene render` or `proof`) or pass --samples <rig-samples.json>");
+        }
+        const parsed = parseRigSamples(JSON.parse(readFileSync(samplesPath, "utf8")));
+        if (!parsed.file) return fail(json, `invalid ${samplesPath}: ${parsed.errors.join("; ")}`, "re-render to regenerate rig samples");
+        let added: SoundEvent[] = [];
+        let dropped: SoundEvent[] = [];
+        let removed = 0;
+        let missing: readonly { id: string; reason: string }[] = [];
+        const next = editWorkingDoc((doc) => {
+          const existing = doc.soundEvents ?? [];
+          const contactExisting = existing.filter((e) => e.source === "contact");
+          if (contactExisting.length > 0 && !replace) {
+            throw new Error(`${contactExisting.length} contact events already placed; rerun with --replace to regenerate`);
+          }
+          removed = contactExisting.length;
+          const kept = existing.filter((e) => e.source !== "contact");
+          // The document's current contacts win over the copy stored in the samples file.
+          const declared = declaredContacts(doc);
+          const analysis = contactEventsFromSamples(parsed.file!, declared.length > 0 ? declared : parsed.file!.contacts);
+          missing = analysis.missing;
+          const merged = mergeContactEvents(kept, contactSoundEvents(analysis.events, doc.duration));
+          added = merged.accepted;
+          dropped = merged.dropped;
+          return { ...doc, soundEvents: sortEvents([...kept, ...added]) };
+        });
+        out(
+          json,
+          { ok: true, samples: samplesPath, added: added.length, dropped: dropped.length, removed, missing, total: next.soundEvents?.length ?? 0, events: added },
+          `foley contact: +${added.length} contact events (${removed} replaced, ${dropped.length} dropped for spacing) from ${samplesPath}` +
+            `${missing.length > 0 ? `\n  ${missing.length} contact(s) without samples: ${missing.map((m) => `${m.id} (${m.reason})`).join("; ")}` : ""}\n${formatTable(added)}`
         );
         return 0;
       }
@@ -195,7 +250,9 @@ export async function runFoleyVerb(argv: readonly string[]): Promise<number> {
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const hint = /--replace/.test(message) ? "foley auto --replace" : "run `animation-scene new` first, or check the arguments";
+    const hint = /--replace/.test(message)
+      ? `foley ${/contact events/.test(message) ? "contact" : "auto"} --replace`
+      : "run `animation-scene new` first, or check the arguments";
     return fail(json, message, hint);
   }
 }

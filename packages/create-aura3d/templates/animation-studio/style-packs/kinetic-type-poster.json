@@ -124,5 +124,68 @@
       "center-hook"
     ],
     "accent": "#E4002B"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "kinetic-type-poster-look",
+    "title": "Kinetic Type Poster look",
+    "family": "graphic",
+    "camera": "push-in",
+    "movement": "impact",
+    "light": "studio",
+    "tags": [
+      "kinetic-type",
+      "typography",
+      "monument",
+      "poster",
+      "shorts",
+      "vertical",
+      "flash",
+      "impact",
+      "counter",
+      "facts"
+    ],
+    "signature": "Monumental 3D words slam into a warm studio while the camera snaps in and tilts up the phrase.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; monument-type beats build the letters and effects.motionBlur smears the snap pushes.",
+    "risk": "Blur on the snap push leaves letters unreadable on the frame that should land the word.",
+    "check": "On the payoff hold, the phrase must pass readcheck within 3 frames of the hold starting.",
+    "build": {
+      "form": "Letters as solid blocks, one word per beat.",
+      "surface": "Matte type on warm studio floor, one accent word.",
+      "optics": "Low wide lens for scale, tilt up for the reveal.",
+      "timing": "Snap push then hard hold; flash transitions."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Snap-then-hold rhythm and monumental letter scale.",
+      "change": "Words and accent colour."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "planMonumentType",
+        "note": "Plans the monument-type explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.4,
+        "samples": 8
+      }
+    }
   }
 }

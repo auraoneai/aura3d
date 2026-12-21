@@ -21,6 +21,7 @@ import {
   getTiledPlaneGeom,
   makeSet641Material,
   mulberry32,
+  setSet641MaterialFamilyRemap,
   xform,
   type SharedPrimitives
 } from "./set-641-textures";
@@ -789,6 +790,11 @@ export function buildSet641RenderItems(
     items: []
   };
   const builder = BUILDERS[templateId] ?? buildStudio;
-  builder(ctx);
+  setSet641MaterialFamilyRemap(setSpec.enhancement641?.materialFamilyRemap);
+  try {
+    builder(ctx);
+  } finally {
+    setSet641MaterialFamilyRemap(undefined);
+  }
   return ctx.items;
 }

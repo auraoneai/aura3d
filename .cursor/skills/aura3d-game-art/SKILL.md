@@ -1,6 +1,9 @@
 ---
 name: aura3d-game-art
 description: Produces 2D game art that a real Aura3D consumer uses: flipbook VFX sprite sheets for `effects.flipbook({ texture })` (the `flipbook-sprite` effect with `spriteColumns` / `spriteRows`) or particle `sprite` sheets, and HUD icons or UI sprites for DOM overlays, each admitted as a typed texture asset; also names the built-in atlas sprites, registered presets and trails that need no art. Use when a game template (`mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`) needs explosion, muzzle-flash, or hit VFX sheets, HUD icons, score or health sprites, or a style-consistent batch of UI art.
+when-to-use: A game route needs flipbook VFX sheets, particle sprites or HUD and UI icons as typed texture assets.
+compatibility: [node>=22]
+related-skills: [aura3d-browser-game, aura3d-assets, aura3d-art-direction]
 ---
 
 # Aura3D game art (flipbook VFX and HUD sprites)

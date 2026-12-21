@@ -1,0 +1,59 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "virtual-shadow-soft-contact",
+  "title": "Virtual Shadow Soft Contact",
+  "family": "sculpture",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "shadows",
+    "soft shadows",
+    "contact shadow",
+    "grounding",
+    "studio",
+    "product",
+    "vsm",
+    "realistic",
+    "plinth",
+    "turntable"
+  ],
+  "signature": "Objects sit firmly on the floor with crisp contact shadows that soften smoothly with distance.",
+  "mechanism": "shadows.vsm (virtual shadow maps) plus shadows.contact give detailed, softening shadows; the animation-studio studio set enables them with set.enhancement641.vsmShadows under the interior-neutral look.",
+  "risk": "Shadow edges can crawl or pop as virtual pages update during an orbit, and contact shadows can lift off at the base.",
+  "check": "Orbit for 4 s and compare the shadow under the object's base every 0.5 s; it should stay attached with no popping edge.",
+  "build": {
+    "form": "Objects on a simple floor or plinth.",
+    "surface": "Neutral matte floor so shadows read clearly.",
+    "optics": "One dominant key with soft fill.",
+    "timing": "Slow turntable or orbit moves."
+  },
+  "control": {
+    "description": "Same studio set, look, seed, camera and frames with virtual shadow maps and real shadow casting turned off, so the comparison shows exactly what the soft contact shadows add.",
+    "overrides": {
+      "shadows": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the simple floor and dominant key.",
+    "change": "Change subject and plinth; shadows adapt automatically."
+  },
+  "entry": [
+    {
+      "symbol": "shadows.vsm",
+      "note": "Virtual shadow maps for detailed soft shadows."
+    },
+    {
+      "symbol": "shadows.contact",
+      "note": "Screen-space contact shadows at the base."
+    },
+    {
+      "symbol": "vsmShadows",
+      "note": "Set enhancement flag in animation-studio."
+    }
+  ],
+  "apply": {
+    "setTemplateId": "studio",
+    "lookPreset": "interior-neutral"
+  }
+}

@@ -233,6 +233,18 @@ export interface TrailerBeat {
   readonly sub: string;
 }
 
+export type EditorialReviewAxis = "story" | "picture" | "performance" | "sound";
+
+/** One timestamped reviewer marker (mirror of `scripts/review.ts` `ReviewMarker`). */
+export interface EditorialReviewMarker {
+  readonly id: string;
+  readonly t: number;
+  readonly axis: EditorialReviewAxis;
+  readonly blocking: boolean;
+  readonly note: string;
+  readonly resolvedBy?: string;
+}
+
 export interface EditorialCompositionProps extends Record<string, unknown> {
   readonly title?: string;
   readonly subtitle?: string;
@@ -262,4 +274,9 @@ export interface EditorialCompositionProps extends Record<string, unknown> {
   readonly soundEvents?: readonly EditorialSoundEvent[];
   /** EpisodeDocument `locale` (BCP-47). Sets `lang`/`dir` and mirrors overlay anchors for RTL. */
   readonly locale?: string;
+  /**
+   * Independent-review markers (`scene review` → `dist/episodes/review/review-markers.json`).
+   * Dev-only: shown as timeline labels in Remotion Studio, never rendered in compose.
+   */
+  readonly reviewMarkers?: readonly EditorialReviewMarker[];
 }

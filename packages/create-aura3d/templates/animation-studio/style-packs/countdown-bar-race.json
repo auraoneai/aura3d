@@ -128,5 +128,68 @@
       "split-contrast"
     ],
     "accent": "#FFC400"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "countdown-bar-race-look",
+    "title": "Countdown Bar Race look",
+    "family": "graphic",
+    "camera": "push-in",
+    "movement": "transfer",
+    "light": "studio",
+    "tags": [
+      "bar-race",
+      "ranking",
+      "countdown",
+      "shorts",
+      "vertical",
+      "data",
+      "flash",
+      "push",
+      "leaderboard",
+      "counter"
+    ],
+    "signature": "Ranked bars racing in a warm studio while the camera keeps pushing toward whoever leads.",
+    "mechanism": "set.enhancement641.templateId studio, lookPostPass none, with the data-columns explainer3d beat and a short-shutter effects.motionBlur for the snap pushes.",
+    "risk": "Bar labels blur unreadably during the snap push, and flash transitions can mask a swap the viewer needed to see.",
+    "check": "On the build beat, every visible bar label must pass readcheck in the frame where positions swap.",
+    "build": {
+      "form": "Bars on a shared baseline, leader nearest the camera.",
+      "surface": "Matte bars in distinct hues on a warm studio floor.",
+      "optics": "Medium lens, short shutter so labels stay sharp.",
+      "timing": "Push continuously; hold 0.8 s on the final ranking."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Push toward the leader and readable labels at every swap.",
+      "change": "The dataset, bar count and colour order."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "planDataColumns",
+        "note": "Plans the data-columns explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.25,
+        "samples": 8
+      }
+    }
   }
 }

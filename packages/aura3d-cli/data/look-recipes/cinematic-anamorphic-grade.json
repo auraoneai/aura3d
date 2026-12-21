@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "cinematic-anamorphic-grade",
+  "title": "Cinematic Desk Grade",
+  "family": "cinematography",
+  "camera": "push-in",
+  "movement": "reveal",
+  "light": "studio",
+  "tags": [
+    "cinematic",
+    "film",
+    "moody",
+    "teal orange",
+    "news desk",
+    "broadcast",
+    "dramatic",
+    "low key",
+    "anchor"
+  ],
+  "signature": "A low-key warm key against cool blue-grey shadows on a broadcast desk, graded like a feature film.",
+  "mechanism": "looks.preset('cinematic') has no HDRI, a 0.32 neutral fill, a #ffe0c0 key at 2.3 from 30°/55°, a #a9caff rim at 1.2, a #303942 background, a 1.12 contrast and 0.9 saturation grade and the cinematic-film post preset; the broadcast-desk set template adds the walnut desk and screen plane.",
+  "risk": "The low fill means faces and the desk screen fall into shadow as the push-in changes the angle, and the film post preset can make the screen look grey.",
+  "check": "Push in from wide to medium over 4 s; the desk screen's content must stay readable (text contrast above 3:1) on every frame.",
+  "build": {
+    "form": "Desk in the lower third, screen behind; leave negative space.",
+    "surface": "Walnut and brushed metal; screen is emissive.",
+    "optics": "40–50 mm, slow push-ins.",
+    "timing": "Reveals of 4–6 s."
+  },
+  "control": {
+    "description": "Same desk set and push-in with the cinematic preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Low fill, warm key versus cool rim.",
+    "change": "Lift fill for faces with dark skin tones."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "cinematic",
+    "setTemplateId": "broadcast-desk"
+  }
+}

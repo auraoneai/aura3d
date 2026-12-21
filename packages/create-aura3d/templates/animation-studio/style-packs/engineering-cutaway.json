@@ -126,5 +126,66 @@
       "no-text"
     ],
     "accent": "#F05A28"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "engineering-cutaway-look",
+    "title": "Engineering Cutaway look",
+    "family": "sculpture",
+    "camera": "orbit",
+    "movement": "reveal",
+    "light": "studio",
+    "tags": [
+      "cutaway",
+      "cross-section",
+      "machine",
+      "clipping-plane",
+      "exploded-view",
+      "labels",
+      "engineering",
+      "orbit",
+      "studio",
+      "parts"
+    ],
+    "signature": "A machine sliced open by a sweeping clipping plane while the camera orbits and labels name each part.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; the cutaway explainer3d beat sweeps a clipping plane, exploded-view separates parts, and VSM shadows ground the assembly.",
+    "risk": "The clip cap and shadows disagree while the plane sweeps, so the cut face looks hollow or the shadow still shows removed parts.",
+    "check": "On the reveal beat, the floor shadow under the assembly must shrink as the clipping plane removes material.",
+    "build": {
+      "form": "One machine centred, cut plane perpendicular to the main axis.",
+      "surface": "Brushed metal parts, solid cap colour on the cut face.",
+      "optics": "Three-quarter orbit, medium lens.",
+      "timing": "Orbit slowly; plane sweep across the reveal beat; cross-dissolve between stages."
+    },
+    "control": {
+      "description": "Studio floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "The sweeping cut, orbit and part labels.",
+      "change": "The machine and which axis is cut."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "shadows.vsm",
+        "note": "Virtual shadow maps behind set.vsmShadows."
+      },
+      {
+        "symbol": "planCutaway",
+        "note": "Plans the cutaway clipping-plane explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none"
+    }
   }
 }

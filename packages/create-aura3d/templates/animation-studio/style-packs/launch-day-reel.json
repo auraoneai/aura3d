@@ -131,5 +131,68 @@
       "center-hook"
     ],
     "accent": "#FF6B35"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "launch-day-reel-look",
+    "title": "Launch Day Reel look",
+    "family": "cinematography",
+    "camera": "push-in",
+    "movement": "reveal",
+    "light": "studio",
+    "tags": [
+      "launch",
+      "product",
+      "reel",
+      "broadcast-desk",
+      "features",
+      "whip-pan",
+      "cta",
+      "upbeat",
+      "logo",
+      "demo"
+    ],
+    "signature": "A broadcast desk set where quick pushes and whip-pans move from product name to feature wall to proof.",
+    "mechanism": "set.enhancement641.templateId broadcast-desk (walnut and brushed-metal desk, screen plane) with lookPostPass none; effects.motionBlur covers the whip-pans.",
+    "risk": "Whip-pans smear the on-screen UI into illegible streaks that persist after the pan lands.",
+    "check": "On the reveal whip, the feature wall text must be readable by the second frame after the pan stops.",
+    "build": {
+      "form": "Desk foreground, screen plane behind, product on the desk.",
+      "surface": "Walnut, brushed metal, gloss floor.",
+      "optics": "Medium lens, blur only during pans.",
+      "timing": "Quick pushes, one whip per section, logo hold at the end."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Push and whip rhythm with a clean landing on each feature.",
+      "change": "Product, features and screen content."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "broadcast-desk",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.5,
+        "samples": 12
+      }
+    }
   }
 }

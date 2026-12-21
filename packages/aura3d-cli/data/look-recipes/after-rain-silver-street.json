@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "after-rain-silver-street",
+  "title": "After-Rain Silver Street",
+  "family": "optics",
+  "camera": "follow",
+  "movement": "transfer",
+  "light": "day",
+  "tags": [
+    "silver",
+    "cobblestones",
+    "wet street",
+    "after rain",
+    "reflections",
+    "crisp",
+    "contrast",
+    "daylight",
+    "urban",
+    "stone"
+  ],
+  "signature": "Rain-wet stone streets shining silver under a crisp, high-contrast clearing sky.",
+  "mechanism": "looks.preset(\"after-rain-silver\") applies the Edinburgh optics extension with a higher split-reflection balance (0.72) so wet ground mirrors the camera sky, a stronger cobalt zenith and a punchier print contrast.",
+  "risk": "Mirror-like street reflections can detach from the objects casting them when a followed subject moves, and contrast makes specular crawl obvious on cobbles.",
+  "check": "Follow a walking subject for 3 s and confirm its reflection stays attached at the contact point on every sampled frame with no crawling sparkle on the stones.",
+  "build": {
+    "form": "Streets, lanes and squares with long receding paving.",
+    "surface": "Low-roughness stone or wetPavement on the ground; dry walls for contrast.",
+    "optics": "Shoot slightly against the light so the street catches the bright sky.",
+    "timing": "Follow moves at walking pace keep reflections readable."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-silver preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep a reflective ground plane and against-the-light framing.",
+    "change": "Change the paving material and the sky rotation to suit the new street."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Routes after-rain-silver to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "material.wetPavement",
+      "note": "Wet ground material that carries the silver reflections."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-silver"
+  }
+}

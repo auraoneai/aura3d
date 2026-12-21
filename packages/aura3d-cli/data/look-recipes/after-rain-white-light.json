@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "after-rain-white-light",
+  "title": "After-Rain White Break",
+  "family": "optics",
+  "camera": "push-in",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "after rain",
+    "clearing",
+    "bright",
+    "white sky",
+    "wet",
+    "daylight",
+    "fresh",
+    "cobalt",
+    "reflections",
+    "city"
+  ],
+  "signature": "A bright, washed daylight just after a shower: near-white cloud break, cool cobalt zenith and clean wet highlights on every surface.",
+  "mechanism": "looks.preset(\"after-rain-white\") routes to the Edinburgh optics extension: a dual-HDRI split (separate camera sky and IBL exposure), a long aerial depth of about 160 m and a gentle sigmoid print grade with a light cobalt zenith.",
+  "risk": "Bright wet highlights clip and pop as the camera pushes in, and the split sky/IBL can disagree on grazing reflections when the camera angle changes.",
+  "check": "During a 3 s push-in, measure the brightest wet highlight per frame: it should roll off smoothly (no frame jumps to pure white) and reflections should keep the sky's colour.",
+  "build": {
+    "form": "Open streets, plazas or rooftops with plenty of sky in frame.",
+    "surface": "Give floors and roofs low roughness so they pick up the bright break.",
+    "optics": "Keep exposure slightly under so the white sky holds detail; the preset lowers camera-sky EV.",
+    "timing": "Slow reveals (3–5 s) suit the calm, airy mood."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-white preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the bright sky break, wet low-roughness ground and long aerial depth.",
+    "change": "Change the sky rotation to put the brightest cloud behind the new subject."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Accepts the after-rain-white id and routes it to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "looks.edinburgh",
+      "note": "Direct builder with options for the same preset."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-white"
+  }
+}

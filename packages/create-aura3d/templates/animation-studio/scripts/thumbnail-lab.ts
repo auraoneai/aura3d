@@ -29,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
 import type { EpisodeDocument, ThumbnailLayoutId } from "../src/episode-document.js";
 import { argFlag, argOpt, loadWorkingDoc, readJsonArg, TEMPLATE_DIR } from "./lib/doc-store.js";
+import { createCostRecorder, estimateChatUsd, prismChatActual, type CostRecorder } from "../src/cost-ledger.js";
 import { computePerceptualDHash, hammingDistance64 } from "./qc-broadcast.js";
 import {
   buildThumbnailLayoutOverlay,
@@ -440,6 +441,8 @@ export interface PrismHookOptions {
   readonly apiKey?: string;
   readonly model?: string;
   readonly fetchImpl?: typeof fetch;
+  /** Cost ledger recorder (estimate → `episodeBudgetUsd` check → actual), P3-WP-9. */
+  readonly recorder?: CostRecorder;
 }
 
 function hookPrompt(doc: EpisodeDocument): { system: string; user: string } {
@@ -470,24 +473,35 @@ export async function requestPrismHooks(doc: EpisodeDocument, opts: PrismHookOpt
   const p = hookPrompt(doc);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
+  const model = opts.model ?? process.env.PRISM_LLM_MODEL ?? DEFAULT_PRISM_LLM_MODEL;
   try {
-    const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: opts.model ?? process.env.PRISM_LLM_MODEL ?? DEFAULT_PRISM_LLM_MODEL,
-        temperature: 0.7,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: p.system },
-          { role: "user", content: p.user }
-        ]
-      }),
-      signal: controller.signal
-    });
-    if (!res.ok) throw new Error(`Kiro Prism /v1/chat/completions returned HTTP ${res.status}`);
-    const payload = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = payload.choices?.[0]?.message?.content ?? "";
+    const send = async (): Promise<{ content: string; payload: { usage?: Record<string, unknown> }; headers: Headers }> => {
+      const res = await doFetch(`${baseUrl}/v1/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0.7,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: p.system },
+            { role: "user", content: p.user }
+          ]
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`Kiro Prism /v1/chat/completions returned HTTP ${res.status}`);
+      const payload = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: Record<string, unknown> };
+      return { content: payload.choices?.[0]?.message?.content ?? "", payload, headers: res.headers };
+    };
+    const reply = opts.recorder
+      ? await opts.recorder.run(
+          { route: "prism/chat", purpose: "thumbnail-lab llm-hooks", estimateUsd: estimateChatUsd({ model, inputChars: p.system.length + p.user.length, outputTokens: 120 }) },
+          send,
+          (r) => prismChatActual(r.payload, model, r.headers)
+        )
+      : await send();
+    const content = reply.content;
     const json = content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1);
     const parsed = JSON.parse(json) as { hooks?: unknown };
     const hooks = Array.isArray(parsed.hooks) ? parsed.hooks.filter((h): h is string => typeof h === "string").map((h) => normalizeHook(h)).filter(Boolean) : [];
@@ -735,7 +749,8 @@ export async function runThumbnailLab(opts: ThumbnailLabOptions = {}): Promise<T
     hookTexts = deriveHooks(doc);
   } else if (opts.llmHooks) {
     try {
-      hookTexts = await requestPrismHooks(doc, opts.prism);
+      const recorder = opts.prism?.recorder ?? (opts.prism?.fetchImpl ? undefined : createCostRecorder({ budgetUsd: doc.episodeBudgetUsd }));
+      hookTexts = await requestPrismHooks(doc, { ...opts.prism, ...(recorder ? { recorder } : {}) });
       hookSource = "llm";
     } catch (err) {
       hookSource = "llm-fallback";

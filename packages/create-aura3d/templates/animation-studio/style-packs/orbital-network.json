@@ -129,5 +129,66 @@
       "big-number-left"
     ],
     "accent": "#3DDC97"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "orbital-network-look",
+    "title": "Orbital Network look",
+    "family": "science",
+    "camera": "orbit",
+    "movement": "flow",
+    "light": "space",
+    "tags": [
+      "planet",
+      "rings",
+      "network",
+      "arcs",
+      "global",
+      "routes",
+      "orbit",
+      "night-side",
+      "space",
+      "flows"
+    ],
+    "signature": "A ringed world wrapped in glowing arcs that multiply as the camera orbits across the night side.",
+    "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset earth-saturn-rings (world.planet with rings) and lookPostPass none; globe-arcs draw the network.",
+    "risk": "Ring shadow and arc glow both flicker as the orbit crosses the terminator, and dense arcs merge into noise.",
+    "check": "On the reveal pull-out, individual arcs must stay distinguishable and the ring shadow edge must move smoothly.",
+    "build": {
+      "form": "Planet with rings centred, arcs lifted above the surface.",
+      "surface": "Night-side lights, bright arc colour, pale rings.",
+      "optics": "Medium lens orbit, pull out for the full mesh.",
+      "timing": "Arcs multiply per beat; cross-dissolve; slow orbit into the rings at the end."
+    },
+    "control": {
+      "description": "Planet subsurface material swapped to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "subsurface": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "Orbit across the night side and arcs that multiply per beat.",
+      "change": "Network data and arc colours."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "world.planet",
+        "note": "Atmospheric planet with optional rings for the cosmic stage."
+      },
+      {
+        "symbol": "planGlobeArcs",
+        "note": "Plans the globe-arcs explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "cosmic-stage",
+      "lookPostPass": "none"
+    }
   }
 }

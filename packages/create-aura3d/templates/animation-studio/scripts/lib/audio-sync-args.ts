@@ -4,7 +4,7 @@ const AUDIO_SYNC_VALUE_FLAGS = new Set([
   "provider", "voice", "model", "music-stem", "music-prompt", "procedural-bed", "gap-sec", "format",
   "min-shot", "max-shot", "min-shot-sec", "max-shot-sec", "out-dir"
 ]);
-const AUDIO_SYNC_BOOL_FLAGS = new Set(["repace", "no-repace", "allow-prototype-audio", "no-update-doc", "dry-run"]);
+const AUDIO_SYNC_BOOL_FLAGS = new Set(["repace", "no-repace", "allow-prototype-audio", "no-update-doc", "dry-run", "fit-slots", "allow-over-budget"]);
 
 /**
  * Validate `audio-sync` arguments (everything after the verb) against the flags it forwards.

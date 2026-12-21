@@ -134,5 +134,66 @@
       "split-contrast"
     ],
     "accent": "#00C2A8"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "data-skyline-look",
+    "title": "Data Skyline look",
+    "family": "architecture",
+    "camera": "track",
+    "movement": "growth",
+    "light": "studio",
+    "tags": [
+      "data",
+      "skyline",
+      "columns",
+      "dataset",
+      "city",
+      "rail",
+      "growth",
+      "monument-type",
+      "studio",
+      "glide"
+    ],
+    "signature": "Data columns grow into a skyline while the rail glides low between them and rises over the roofline.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; data-columns and monument-type beats build the skyline, and the studio wetPavement floor reflects the column bases.",
+    "risk": "Column reflections on the gloss floor detach from their bases as the columns grow, so the bars appear to float.",
+    "check": "On the build beat, each column base must meet its reflection with no visible gap while it grows.",
+    "build": {
+      "form": "Rows of columns on a grid, tallest at the reveal point.",
+      "surface": "Matte columns, gloss studio floor, one accent for the record value.",
+      "optics": "Low wide lens between columns, rising to a high angle.",
+      "timing": "Rail climbs with growth; push-slide transitions between rows."
+    },
+    "control": {
+      "description": "Floor swapped from wetPavement to standard. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "materialFamily": {
+          "wetPavement": "standard"
+        }
+      }
+    },
+    "transfer": {
+      "keep": "The low glide between columns and the rise above the skyline.",
+      "change": "The dataset and grid layout."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "wetPavement",
+        "note": "Glossy floor material family used by the set floor."
+      },
+      {
+        "symbol": "planDataColumns",
+        "note": "Plans the data-columns explainer3d beat."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none"
+    }
   }
 }

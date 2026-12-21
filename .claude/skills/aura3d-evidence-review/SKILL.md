@@ -1,6 +1,9 @@
 ---
 name: aura3d-evidence-review
 description: Reviews Aura3D work before it is called done, public, or shippable by collecting route-health, screenshots, visual QA, asset release checks, and `check-deploy` output, then choosing a claim label through a capped critique loop. Use when finishing a route or template, writing README or showcase claims, comparing candidate assets from different sources, writing manifest thumbnails (CPU base-colour previews) with `assets thumbnail` or `assets preview`, or running `assets validate --release` and `check-deploy`.
+when-to-use: Before calling work done, public or shippable, and before any README, showcase or release claim.
+compatibility: [real-gpu, remote-render]
+related-skills: [aura3d-art-direction, aura3d-performance, aura3d-assets]
 ---
 
 # Aura3D evidence review

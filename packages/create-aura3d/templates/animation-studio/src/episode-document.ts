@@ -15,6 +15,7 @@
  */
 
 import type { CameraPresetId } from "@aura3d/engine";
+import { resolveTimeline } from "./timing";
 
 export type Vec3 = readonly [number, number, number];
 export type Vec4 = readonly [number, number, number, number];
@@ -172,6 +173,8 @@ export interface Set641EnhancementSpec {
   /** Per-episode real-world DEM/OSM/planet/black-hole/hero-asset overrides preventing Week-1 template fatigue. */
   readonly dynamicInputs?: DynamicSceneInputsSpec;
   readonly seed?: number;
+  /** Matched control takes (LR-WP-3): material families the 6.4.1 set builder swaps, e.g. `{ wetPavement: "standard" }`. */
+  readonly materialFamilyRemap?: Partial<Record<SetMaterialFamily, SetMaterialFamily>>;
 }
 
 /** Dim→full emissive strengths a glow piece ramps between as the world-state advances. */
@@ -279,6 +282,26 @@ export interface SetSpec {
 }
 
 // ---------------------------------------------------------------------------
+// Relative timing (P3-WP-4) — resolved by `resolveTimeline` in ./timing
+// ---------------------------------------------------------------------------
+/** Absolute seconds, or relative to another item's end (`after`) / start (`with`) / a `doc.labels` entry. */
+export type TimeRef =
+  | number
+  | { readonly after: string; readonly offset?: number }
+  | { readonly with: string; readonly offset?: number }
+  | { readonly label: string; readonly offset?: number };
+
+/** Named eases (engine `timeline.ease`) accepted on camera rails in addition to the legacy three. */
+export type RailNamedEase =
+  | "power1.in" | "power1.out" | "power1.inOut"
+  | "power2.in" | "power2.out" | "power2.inOut"
+  | "power3.in" | "power3.out" | "power3.inOut"
+  | "power4.in" | "power4.out" | "power4.inOut"
+  | "back.out" | "back.inOut" | "elastic.out" | "expo.out" | "expo.inOut" | "sine.inOut"
+  | `steps(${number})`
+  | `cubic-bezier(${number},${number},${number},${number})`;
+
+// ---------------------------------------------------------------------------
 // Shots + camera
 // ---------------------------------------------------------------------------
 export interface ShotCameraRailSpec {
@@ -288,7 +311,7 @@ export interface ShotCameraRailSpec {
   readonly lookAtTo?: Vec3;
   readonly fovFrom?: number;
   readonly fovTo?: number;
-  readonly ease?: "linear" | "smoothstep" | "ease-in-out";
+  readonly ease?: "linear" | "smoothstep" | "ease-in-out" | RailNamedEase;
 }
 
 export interface ShotPortraitCameraSpec {
@@ -304,6 +327,10 @@ export interface ShotSpec {
   /** Episode-time window (seconds) this shot is on screen. */
   readonly startTime: number;
   readonly endTime: number;
+  /** Relative start (P3-WP-4); when present startTime/endTime are derived on resolve. */
+  readonly start?: TimeRef;
+  /** Shot length used with `start` (defaults to endTime - startTime). */
+  readonly durationSec?: number;
   /** World point the camera frames for this shot (auto-framed or directed). */
   readonly cameraSubject: Vec3;
   /** Optional deterministic camera rail (from→to) evaluated over this shot window. */
@@ -314,6 +341,8 @@ export interface ShotSpec {
   readonly transitionIn?: "cut" | "fade" | "onetake-carry";
   /** Optional documentary chapter title (auto-emits YouTube chapter timestamps). */
   readonly chapterTitle?: string;
+  /** The hardest beat, rendered first at final quality as the proof window (ExplainerMotion Part II). */
+  readonly proofBeat?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -333,6 +362,33 @@ export interface ShotBlocking {
   readonly sweeping?: boolean;
   /** 1+ waypoints; the player lerps position/yaw across them within the shot window. */
   readonly waypoints: readonly BlockingWaypoint[];
+  /** Declared contacts (grip, plant, touch) for the contact gate and contact Foley (Part II §II.2.3). */
+  readonly contacts?: readonly ContactSpec[];
+}
+
+/** Surface material a contact sounds like (contact Foley) — Part II §II.2.3. */
+export type ContactMaterial = "wood" | "metal" | "glass" | "cloth" | "paper" | "skin" | "stone" | "water" | "snow" | "grass";
+
+/** What a contact effector touches. */
+export type ContactTarget =
+  | { readonly kind: "prop"; readonly propId: string; readonly surface?: string }
+  | { readonly kind: "ground" }
+  | { readonly kind: "character"; readonly characterId: string; readonly bone: string };
+
+/**
+ * A declared contact between a character effector and a surface over an episode-clock window
+ * (Part II §II.2.3). The contact gate requires the signed gap to stay in [−2, +3] mm with ≤ 5 mm
+ * tangential slip across the window (ground stances also ≤ 2 mm vertical drift).
+ */
+export interface ContactSpec {
+  readonly id: string;
+  /** `left-hand` | `right-hand` | `left-foot` | `right-foot`, or an exact rig bone name. */
+  readonly effector: "left-hand" | "right-hand" | "left-foot" | "right-foot" | (string & {});
+  readonly target: ContactTarget;
+  /** Seconds, episode clock. */
+  readonly window: readonly [number, number];
+  readonly material?: ContactMaterial;
+  readonly wet?: boolean;
 }
 
 export interface CharacterBlocking {
@@ -400,6 +456,9 @@ export interface EditorialOverlayCard {
   readonly id: string;
   readonly startSec: number;
   readonly endSec: number;
+  /** Relative start (P3-WP-4); when present startSec/endSec are derived on resolve. */
+  readonly start?: TimeRef;
+  readonly durationSec?: number;
   readonly kind: BaseOverlayKind | ExplainerOverlayKind;
   readonly headline: string;
   readonly subtext?: string;
@@ -461,6 +520,27 @@ export interface EditorialSpec {
   readonly cutaways?: readonly EditorialCutawayCard[];
   readonly thumbnail?: ThumbnailSpec;
   readonly plateSource?: string;
+  /** Slop-lint reflex waivers (P3-WP-2): each names the rule, why it is intended, and the evidence. */
+  readonly slopWaivers?: readonly SlopWaiver[];
+}
+
+/** A justified exception to a waivable (reflex-tier) slop-lint rule (P3-WP-2). */
+export interface SlopWaiver {
+  readonly rule: string;
+  readonly reason: string;
+  readonly evidence: string;
+}
+
+/** Production-runbook stage ids (P3-WP-11; mirrored by `src/runbook.ts`). */
+export type RunbookStageId = "brief" | "storyboard" | "proof" | "render" | "compose" | "review" | "publish";
+
+/** Persisted runbook progress (P3-WP-11): stages the pipeline has marked complete. */
+export interface RunbookState {
+  readonly completed: readonly RunbookStageId[];
+  /** ISO time of the last stage update. */
+  readonly updatedAt?: string;
+  /** Free-form note per stage (e.g. which artifact satisfied it). */
+  readonly notes?: Readonly<Partial<Record<RunbookStageId, string>>>;
 }
 
 export interface BroadcastAudioSpec {
@@ -536,6 +616,26 @@ export interface Aura3DPlateManifest {
   readonly engineTts: false;
   /** Relative path (from the manifest dir) to projected 3D label boxes for readcheck. */
   readonly labelBoxesPath?: string;
+  /** Relative path (from the manifest dir) to per-frame bone + contact-target samples (`aura3d.rig-samples/1.0`). */
+  readonly rigSamplesPath?: string;
+  /** LR-WP-8 temporal shutter sampling; absent when every frame was a single sample. */
+  readonly temporalShutter?: {
+    readonly shutterDeg: number;
+    readonly subframes: "auto" | number;
+    readonly maxSubframesUsed: number;
+    readonly accumulationSpace: "linear-hdr" | "display";
+    readonly warnings: readonly string[];
+  };
+  /** LR-WP-3: set on a matched control take (`render-live --control`): the recipe's control.overrides were applied. */
+  readonly control?: {
+    readonly recipeId: string;
+    readonly applied: true;
+    readonly overrides: Readonly<Record<string, unknown>>;
+    readonly changes: readonly string[];
+    readonly notes: readonly string[];
+  };
+  /** Set by `scene render --skip-proof`: the full render ran without a matching `scene proof` (QC advisory). */
+  readonly proofSkipped?: boolean;
 }
 
 
@@ -559,7 +659,25 @@ export type ScoreBedId =
 
 export type FoleySfxId =
   | "whoosh" | "pop" | "click" | "keystroke" | "marker" | "riser" | "sub_drop" | "chime"
-  | "radar_ping" | "paper_flip" | "data_tick" | "glitch" | "shutter" | "stamp" | "impact_thud" | "swell_reverse";
+  | "radar_ping" | "paper_flip" | "data_tick" | "glitch" | "shutter" | "stamp" | "impact_thud" | "swell_reverse"
+  // Contact SFX, listed literally (not via ContactSfxId) so tools/style-packs/sync.mjs sees them.
+  | "footstep" | "scuff" | "toe_off" | "grip_take" | "grip_release" | "cloth_brush";
+
+/** Contact-driven Foley SFX (Part II LR-WP-7), synthesized from {@link ContactSoundParams}. */
+export type ContactSfxId = "footstep" | "scuff" | "toe_off" | "grip_take" | "grip_release" | "cloth_brush";
+
+/** Synthesis parameters of a `source: "contact"` sound event (derived from rig samples by `foley contact`). */
+export interface ContactSoundParams {
+  /** `ContactSpec.id` this sound belongs to. */
+  readonly contactId: string;
+  readonly characterId: string;
+  readonly phase: "onset" | "slip" | "release";
+  readonly effector: "hand" | "foot" | "bone";
+  readonly material: ContactMaterial;
+  readonly wet?: boolean;
+  /** 0..1 from approach (or slip / separation) speed and the body mass estimate. */
+  readonly intensity: number;
+}
 
 export type FoleyTrigger =
   | "shot-cut" | "chapter" | "overlay:title" | "overlay:metric" | "overlay:counter" | "overlay:stamp"
@@ -570,6 +688,8 @@ export interface SoundEvent {
   readonly id: string;
   /** Seconds on the episode clock. */
   readonly t: number;
+  /** Relative time (P3-WP-4); when present `t` is derived on resolve. */
+  readonly at?: TimeRef;
   readonly sfx: FoleySfxId;
   /** Linear 0..1 (defaults per SFX table). */
   readonly gain?: number;
@@ -578,7 +698,9 @@ export interface SoundEvent {
   readonly seed?: number;
   /** Also drives the editorial beat punch. */
   readonly punch?: boolean;
-  readonly source: "manual" | "auto" | "storyboard";
+  readonly source: "manual" | "auto" | "storyboard" | "contact";
+  /** `source: "contact"` only: parameters the contact SFX are synthesized from. */
+  readonly contact?: ContactSoundParams;
 }
 
 export type BaseOverlayKind = "title" | "chapter" | "lower-third" | "date-stamp" | "callout" | "metric" | "end-card";
@@ -690,6 +812,9 @@ export interface Explainer3DBeat {
   readonly kind: Explainer3DKind;
   readonly startSec: number;
   readonly endSec: number;
+  /** Relative start (P3-WP-4); when present startSec/endSec are derived on resolve. */
+  readonly start?: TimeRef;
+  readonly durationSec?: number;
   /** World-space origin of the rig. */
   readonly anchor?: Vec3;
   readonly seed?: number;
@@ -812,6 +937,8 @@ export interface EpisodeDocument {
   readonly youtube?: YouTubeReleaseSpec;
   /** Applied ExplainerMotion style pack id (`style-packs/<id>.json`). */
   readonly stylePackId?: string;
+  /** Applied look recipe id (a style pack's `recipe.id` or a standalone `aura3d looks` recipe). */
+  readonly lookRecipeId?: string;
   /** Procedural Foley events on the episode clock. */
   readonly soundEvents?: readonly SoundEvent[];
   /** Aura3D-native 3D explainer beats mounted by the broadcast stage host. */
@@ -820,6 +947,12 @@ export interface EpisodeDocument {
   readonly locale?: string;
   /** Source metadata from `new --from-repo`. */
   readonly sourcePayload?: SourcePayload;
+  /** Named episode times referenced by `{ label }` TimeRefs (P3-WP-4). */
+  readonly labels?: Readonly<Record<string, number>>;
+  /** Production runbook progress (P3-WP-11). */
+  readonly runbookState?: RunbookState;
+  /** Spend cap (USD) for paid provider calls on this episode (P3-WP-9). */
+  readonly episodeBudgetUsd?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -936,8 +1069,11 @@ export interface DocumentValidationResult {
   readonly errors: readonly string[];
 }
 
-export function validateEpisodeDocumentShape(doc: EpisodeDocument): DocumentValidationResult {
-  const errors: string[] = [];
+export function validateEpisodeDocumentShape(input: EpisodeDocument): DocumentValidationResult {
+  // Relative timing (P3-WP-4): validate the resolved copy and surface resolver errors.
+  const timing = resolveTimeline(input);
+  const doc = timing.doc;
+  const errors: string[] = [...timing.errors];
   if (doc.duration <= 0) errors.push("duration must be > 0");
   if (doc.shots.length === 0) errors.push("at least one shot is required");
   // NOTE: an empty cast is a VALID skeleton (a fresh prompt-built scene before `cast add`

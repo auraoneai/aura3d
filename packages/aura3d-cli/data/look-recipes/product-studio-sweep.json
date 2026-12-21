@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "product-studio-sweep",
+  "title": "Product Studio Sweep",
+  "family": "optics",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "product",
+    "studio",
+    "turntable",
+    "packshot",
+    "softbox",
+    "clean",
+    "commercial",
+    "hero shot",
+    "reflections",
+    "e-commerce"
+  ],
+  "signature": "A product on a soft studio sweep with broad softbox highlights and a floor that fades into the background.",
+  "mechanism": "looks.preset('product-studio') uses the studio_small_08_1k IBL, a white 2.4 key with shadows, a #2b2f36 background and the product-studio post preset; environments.productHero adds soft product reflections and the studio set template a wet-pavement spec floor with VSM shadows.",
+  "risk": "On a turntable the softbox highlight jumps between faces and the contact shadow can detach from the product base.",
+  "check": "Rotate the product 360° over 6 s; the highlight must travel continuously across surfaces and the contact shadow must stay under the base every frame.",
+  "build": {
+    "form": "One hero product centred on a plinth; nothing else in frame.",
+    "surface": "Glossy and metallic finishes show the softbox; matte products need the rim.",
+    "optics": "50–85 mm, camera slightly above product height.",
+    "timing": "Turntable or orbit of 6–10 s, steady speed."
+  },
+  "control": {
+    "description": "Same product, studio set, productHero environment and orbit with only the product-studio preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Soft broad highlights and a seamless floor.",
+    "change": "Shift the background tone to the product's contrast colour."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "environments.productHero",
+      "note": "Soft product photography IBL."
+    },
+    {
+      "symbol": "heroStage",
+      "note": "Studio IBL plus hero rig and fading floor."
+    }
+  ],
+  "apply": {
+    "lookPreset": "product-studio",
+    "environment": "productHero",
+    "setTemplateId": "studio"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "oil-paint-impasto-pass",
+  "title": "Oil Paint Pass",
+  "family": "painterly",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "studio",
+  "tags": [
+    "oil paint",
+    "painterly",
+    "canvas",
+    "brush",
+    "art",
+    "gallery",
+    "classic",
+    "texture",
+    "warm",
+    "still life"
+  ],
+  "signature": "The whole frame reads like an oil painting, with blended colour patches and canvas-like texture over the shaded scene.",
+  "mechanism": "lookPostPass oil-paint mounts looks.stylized(\"oil-paint\").postPass, a screen-domain painterly filter over the shaded frame.",
+  "risk": "As a post filter, its brush patches can shimmer or swim during orbits, especially on high-contrast edges.",
+  "check": "Orbit for 4 s and compare a high-contrast edge across consecutive frames; patches should change gradually, not flicker.",
+  "build": {
+    "form": "Still-life style subjects with clear, large shapes.",
+    "surface": "Rich, warm materials that suit painting.",
+    "optics": "One soft key and a modest fill.",
+    "timing": "Slow orbits keep the patch motion calm."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the oil-paint pass is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep large shapes and slow moves.",
+    "change": "Change the palette through set lighting rather than the pass."
+  },
+  "entry": [
+    {
+      "symbol": "looks.stylized",
+      "note": "Builds the oil-paint look and its postPass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps lookPostPass oil-paint to the stylized pass."
+    }
+  ],
+  "apply": {
+    "lookPostPass": "oil-paint"
+  }
+}

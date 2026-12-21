@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "painted-valley-world",
+  "title": "Painted Valley World",
+  "family": "painterly",
+  "camera": "crane",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "painted",
+    "landscape",
+    "meadow",
+    "storybook",
+    "illustration",
+    "valley",
+    "soft",
+    "pastoral",
+    "brush",
+    "world-pinned"
+  ],
+  "signature": "A sunny meadow that reads like a painted landscape, with soft brush texture pinned to the world rather than the screen.",
+  "mechanism": "lookPostPass painted-valley mounts looks.stylized(\"painted-valley\").postPass on the meadow set template (lush grass, botanical foliage, brook) for a world-pinned painted grade.",
+  "risk": "If the paint texture is not world-pinned it swims across the landscape during a crane, and grass motion can turn to mush under the filter.",
+  "check": "Crane up for 4 s and confirm a texture mark on a hill stays on the hill across the move, and grass blades remain distinguishable.",
+  "build": {
+    "form": "Open landscapes with rolling hills, trees and a brook.",
+    "surface": "Saturated natural greens and sky blues.",
+    "optics": "Bright, soft daylight.",
+    "timing": "Rising crane reveals over the valley suit the look."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with lookPostPass set to none, so the frame without the painted-valley pass is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep the meadow set and slow crane reveals.",
+    "change": "Change the hero subject placed in the valley."
+  },
+  "entry": [
+    {
+      "symbol": "looks.stylized",
+      "note": "Builds the painted-valley world-pinned look and its postPass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps lookPostPass painted-valley to the stylized pass."
+    }
+  ],
+  "apply": {
+    "lookPostPass": "painted-valley",
+    "setTemplateId": "meadow"
+  }
+}

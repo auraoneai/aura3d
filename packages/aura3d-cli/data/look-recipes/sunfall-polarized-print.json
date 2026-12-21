@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "sunfall-polarized-print",
+  "title": "Sunfall Polarized Print",
+  "family": "cinematography",
+  "camera": "track",
+  "movement": "reveal",
+  "light": "golden",
+  "tags": [
+    "sunfall",
+    "polarized",
+    "daylight",
+    "cinema print",
+    "depth",
+    "warm",
+    "film",
+    "sunset",
+    "landscape",
+    "aerial perspective"
+  ],
+  "signature": "A warm, late daylight film print where depth separates the frame: near subjects warm and contrasty, distance cooled and softened.",
+  "mechanism": "looks.preset(\"sunfall-cinema\") routes to the Edinburgh optics extension's depth-aware polarized daylight print, grading by scene depth rather than only by colour.",
+  "risk": "Because the grade reads depth, objects crossing depth bands during a track can change colour visibly, and depth edges can halo.",
+  "check": "Track past a foreground post for 3 s and confirm its colour stays constant while the background shifts, with no bright halo along its edge.",
+  "build": {
+    "form": "Clear depth layering: foreground subject, mid-ground and far landscape.",
+    "surface": "Natural materials with warm albedo.",
+    "optics": "Low sun behind or to the side of the subject.",
+    "timing": "Steady tracking moves show the depth separation."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the sunfall-cinema preset removed, so the ungraded scene shows the depth grade's contribution.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep strong depth layering and a low sun.",
+    "change": "Change the subject and landscape; keep the far plane open."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Routes sunfall-cinema to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "looks.edinburgh",
+      "note": "Direct builder for the same depth-aware print."
+    }
+  ],
+  "apply": {
+    "lookPreset": "sunfall-cinema"
+  }
+}

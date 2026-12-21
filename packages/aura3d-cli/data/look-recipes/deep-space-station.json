@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "deep-space-station",
+  "title": "Deep Space Station",
+  "family": "science",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "space",
+  "tags": [
+    "space",
+    "station",
+    "sci-fi",
+    "planet",
+    "stars",
+    "metal deck",
+    "dark",
+    "spacecraft",
+    "orbit",
+    "cold"
+  ],
+  "signature": "A brushed-metal deck floating in black space, a ringed planet glowing behind under one hard sun.",
+  "mechanism": "looks.preset('space') has no HDRI, a neutral 1.0 fill, a hard white key at 3.5, a pure #000000 background, a 1.15 contrast grade and the space post preset; the space-station set template builds the galvanized deck, brushed-metal pylons and planet with VSM shadows.",
+  "risk": "Hard specular on brushed metal flickers during an orbit and the black background makes any temporal noise or aliasing on edges obvious.",
+  "check": "Orbit the deck 120° over 5 s; pylon edges must show no crawling (edge-pixel count variance under 5%) and specular must not strobe on/off.",
+  "build": {
+    "form": "Deck, pylons and planet at three depths; the planet sells scale.",
+    "surface": "Brushed metal and galvanized zinc; avoid matte surfaces that disappear in black.",
+    "optics": "Wide lens, slow orbit; keep the sun out of frame.",
+    "timing": "Turns of 5–8 s."
+  },
+  "control": {
+    "description": "Same station set and orbit without the space preset.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Pure black background and single hard key.",
+    "change": "Replace the planet with the subject's world."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "vsmShadows",
+      "note": "Set flag enabling virtual shadow maps on the deck."
+    }
+  ],
+  "apply": {
+    "lookPreset": "space",
+    "setTemplateId": "space-station"
+  }
+}

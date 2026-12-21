@@ -1,0 +1,50 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "ps1-retro-wobble",
+  "title": "PS1 Retro Wobble",
+  "family": "graphic",
+  "camera": "follow",
+  "movement": "loop",
+  "light": "practical",
+  "tags": [
+    "ps1",
+    "retro",
+    "low poly",
+    "90s",
+    "vertex snap",
+    "dither",
+    "nostalgia",
+    "psx",
+    "lo-fi",
+    "game"
+  ],
+  "signature": "Vertices snap and wobble, textures warp affinely and colour drops to dithered 15-bit like a 1990s console.",
+  "mechanism": "looks.npr('ps1-retro') adds a clip-space vertex-snap and affine-UV companion material plus an RGB555 Bayer-dither post pass.",
+  "risk": "Vertex snapping jitters more as the camera moves, and on a follow the subject can wobble enough to look broken rather than retro.",
+  "check": "Follow the subject for 3 s; its silhouette must stay within ±2 px of its unsnapped position per frame.",
+  "build": {
+    "form": "Low-poly models with chunky textures.",
+    "surface": "Small textures; avoid smooth gradients.",
+    "optics": "Wide FOV, low resolution feel.",
+    "timing": "Looping gameplay-like moves of 4–6 s."
+  },
+  "control": {
+    "description": "Same scene and follow with the NPR pass removed.",
+    "overrides": {
+      "npr": null
+    }
+  },
+  "transfer": {
+    "keep": "Vertex snap and dither.",
+    "change": "Reduce snap for close-ups."
+  },
+  "entry": [
+    {
+      "symbol": "looks.npr",
+      "note": "Returns the NPR builder; mount its .postPass on app.post."
+    }
+  ],
+  "apply": {
+    "npr": "ps1-retro"
+  }
+}

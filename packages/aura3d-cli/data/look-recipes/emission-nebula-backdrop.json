@@ -1,0 +1,50 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "emission-nebula-backdrop",
+  "title": "Emission Nebula Backdrop",
+  "family": "science",
+  "camera": "track",
+  "movement": "flow",
+  "light": "space",
+  "tags": [
+    "nebula",
+    "galaxy",
+    "milky way",
+    "space",
+    "stars",
+    "cosmic",
+    "backdrop",
+    "colourful",
+    "deep space",
+    "astronomy"
+  ],
+  "signature": "A deep-space backdrop of glowing gas clouds and dense star fields that frames foreground objects in colour.",
+  "mechanism": "sky.nebula adds a baked or raymarched Milky Way and emission nebula sky (carina, orion, crab or deep-violet) behind the scene under the space look preset.",
+  "risk": "Raymarched nebula detail can shimmer under camera motion and fine stars can twinkle from aliasing rather than design.",
+  "check": "Track sideways for 3 s and compare a star-dense patch across frames; stars should move consistently with parallax and not blink.",
+  "build": {
+    "form": "Place foreground subjects against the brightest nebula region.",
+    "surface": "Keep foreground materials dark or metallic to frame the colour.",
+    "optics": "Let the nebula be the main light colour; keep the key subtle.",
+    "timing": "Slow drifts suit the vast scale."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the space look preset removed, so the nebula is shown without the space lighting and grade.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep a dark foreground silhouetted against the nebula.",
+    "change": "Change the nebula variant to fit the colour story."
+  },
+  "entry": [
+    {
+      "symbol": "sky.nebula",
+      "note": "Builds the nebula and star-field sky."
+    }
+  ],
+  "apply": {
+    "lookPreset": "space"
+  }
+}

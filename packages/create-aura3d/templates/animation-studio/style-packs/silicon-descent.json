@@ -130,5 +130,65 @@
       "center-hook"
     ],
     "accent": "#FF9F1C"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "silicon-descent-look",
+    "title": "Silicon Descent look",
+    "family": "science",
+    "camera": "crane",
+    "movement": "reveal",
+    "light": "practical",
+    "tags": [
+      "silicon",
+      "chip",
+      "transistor",
+      "descent",
+      "tungsten",
+      "tungsten-500t",
+      "film-stock",
+      "crane",
+      "layers",
+      "glitch",
+      "scale"
+    ],
+    "signature": "A warm tungsten crane dive through a chip package down to the transistor gate.",
+    "mechanism": "set.enhancement641.templateId studio with vsmShadows and atmosphericVfx, graded by resolveLookPostPassSpec tungsten-500t (effects.filmStock tungsten-500t: warm balance and halation).",
+    "risk": "Halation blooms around bright layer edges during the descent, and glitch transitions double-expose the layers.",
+    "check": "On the reveal descent, bright layer edges must keep a halo under a few pixels and no layer should appear twice in a frame.",
+    "build": {
+      "form": "Layers stacked vertically so the crane passes through each.",
+      "surface": "Dark substrate, warm metal traces, teal accent.",
+      "optics": "Wide lens dive, tungsten film grade.",
+      "timing": "Continuous descent; glitch cuts between scales; hold at nanometre scale."
+    },
+    "control": {
+      "description": "Tungsten pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Continuous descent through scales and the warm tungsten grade.",
+      "change": "Device and layer stack."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "resolveLookPostPassSpec",
+        "note": "Maps set.enhancement641.lookPostPass to the real post-pass builder."
+      },
+      {
+        "symbol": "effects.filmStock",
+        "note": "Film-stock curve, grain and halation pass behind the print-film post ids."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "tungsten-500t"
+    }
   }
 }

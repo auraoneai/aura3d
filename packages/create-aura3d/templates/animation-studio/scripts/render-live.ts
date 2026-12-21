@@ -33,6 +33,20 @@ import {
 import { buildSkeletonStrip } from "./skeleton-overlay.js";
 import { renderModeNotes, resolveRenderMode } from "../src/render-modes.js";
 import { labelSampleTimes } from "../src/explainer3d/math.js";
+import { buildRigSamplesFile } from "../src/rig/build-samples.js";
+import { RIG_SAMPLES_FILE, type RigFrameCollect, type RigSampleLayout } from "../src/rig/samples.js";
+import { shotAtTime } from "../src/episode-document.js";
+import { virtualClockInitScript } from "../src/render/virtual-clock.js";
+import {
+  DEFAULT_SHUTTER_DEG,
+  parseShutterArg,
+  parseSubframesArg,
+  planSubframes,
+  type ShutterCameraPose,
+  type SubframeMode
+} from "../src/render/temporal-shutter.js";
+import { resolveLookRecipe } from "./lib/look-recipes.js";
+import { planControlTake } from "../src/look-control.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -57,6 +71,19 @@ export interface RenderLiveCliConfig {
   readonly allowSwiftshader: boolean;
   readonly backend?: BackendArg;
   readonly range?: readonly [number, number];
+  /** LR-WP-8: `--subframes auto|N` (temporal shutter). Undefined = recipe `apply.motionBlur.temporalSubframes` or off. */
+  readonly subframes?: SubframeMode;
+  /** LR-WP-8: `--shutter <deg>` (default: recipe `apply.motionBlur.shutter` × 360, else 180). */
+  readonly shutterDeg?: number;
+  /** `--no-temporal`: never sample subframes (matched control takes that remove motion blur). */
+  readonly noTemporal?: boolean;
+  /**
+   * LR-WP-3 `--control`: render the matched control take — the look recipe's `control.overrides`
+   * applied to the document (`planControlTake`), everything else locked. Recorded in the manifest.
+   */
+  readonly control?: boolean;
+  /** `--control-recipe <id>` (implies `--control`): recipe to take the overrides from (default: `doc.lookRecipeId`). */
+  readonly controlRecipeId?: string;
 }
 
 const SOFTWARE_RENDERER_RE = /swiftshader|llvmpipe|software|softpipe|microsoft basic render|mesa offscreen/i;
@@ -104,6 +131,11 @@ export function parseRenderLiveConfig(
       ? env.AURA_BACKEND
       : undefined;
   let range = parseRangeSpec(env.AURA_PREVIEW_RANGE);
+  let subframes: SubframeMode | undefined = env.AURA_SUBFRAMES ? parseSubframesArg(env.AURA_SUBFRAMES) : undefined;
+  let shutterDeg: number | undefined = env.AURA_SHUTTER ? parseShutterArg(env.AURA_SHUTTER) : undefined;
+  let noTemporal = env.AURA_NO_TEMPORAL === "1" || env.AURA_NO_TEMPORAL === "true";
+  let controlRecipeId: string | undefined = env.AURA_CONTROL_RECIPE || undefined;
+  let control = env.AURA_CONTROL === "1" || env.AURA_CONTROL === "true" || controlRecipeId !== undefined;
 
   const readVal = (idx: number, flag: string): string => {
     const v = argv[idx + 1];
@@ -184,6 +216,24 @@ export function parseRenderLiveConfig(
       i += 1;
     } else if (arg.startsWith("--range=")) {
       range = parseRangeSpec(arg.slice("--range=".length));
+    } else if (arg === "--subframes") {
+      subframes = parseSubframesArg(readVal(i, arg));
+      i += 1;
+    } else if (arg.startsWith("--subframes=")) {
+      subframes = parseSubframesArg(arg.slice("--subframes=".length));
+    } else if (arg === "--shutter") {
+      shutterDeg = parseShutterArg(readVal(i, arg));
+      i += 1;
+    } else if (arg.startsWith("--shutter=")) {
+      shutterDeg = parseShutterArg(arg.slice("--shutter=".length));
+    } else if (arg === "--no-temporal") {
+      noTemporal = true;
+    } else if (arg === "--control") {
+      control = true;
+    } else if (arg === "--control-recipe") {
+      controlRecipeId = readVal(i, arg);
+      control = true;
+      i += 1;
     }
   }
 
@@ -205,8 +255,47 @@ export function parseRenderLiveConfig(
     requireRealGpu,
     allowSwiftshader,
     backend,
-    range
+    range,
+    ...(subframes !== undefined ? { subframes } : {}),
+    ...(shutterDeg !== undefined ? { shutterDeg } : {}),
+    ...(noTemporal ? { noTemporal } : {}),
+    ...(control ? { control } : {}),
+    ...(controlRecipeId ? { controlRecipeId } : {})
   };
+}
+
+/** LR-WP-8: the temporal shutter settings a render uses (flags win over the document's look recipe). */
+export interface TemporalShutterConfig {
+  readonly enabled: boolean;
+  readonly mode: SubframeMode;
+  readonly shutterDeg: number;
+  readonly source: "flag" | "recipe" | "off";
+  readonly warnings: readonly string[];
+}
+
+export function resolveTemporalShutterConfig(
+  config: Pick<RenderLiveCliConfig, "subframes" | "shutterDeg" | "noTemporal">,
+  recipeMotionBlur: { readonly shutter: number; readonly temporalSubframes?: number } | undefined,
+  recipeWarning?: string
+): TemporalShutterConfig {
+  const warnings = recipeWarning ? [recipeWarning] : [];
+  const recipeDeg = recipeMotionBlur && recipeMotionBlur.shutter > 0 ? Math.min(360, recipeMotionBlur.shutter * 360) : undefined;
+  const shutterDeg = config.shutterDeg ?? recipeDeg ?? DEFAULT_SHUTTER_DEG;
+  if (config.noTemporal) return { enabled: false, mode: 1, shutterDeg, source: "off", warnings };
+  if (config.subframes !== undefined) return { enabled: true, mode: config.subframes, shutterDeg, source: "flag", warnings };
+  const n = recipeMotionBlur?.temporalSubframes;
+  if (n !== undefined && n > 1) return { enabled: true, mode: n, shutterDeg, source: "recipe", warnings };
+  return { enabled: false, mode: 1, shutterDeg, source: "off", warnings };
+}
+
+/** P3-WP-6: dHash Hamming distance allowed between a frame and its out-of-order re-render. */
+export const DETERMINISM_MAX_HAMMING = 2;
+
+/** P3-WP-6: three sampled frames (first, middle, last) in reverse order, so every re-render seeks out of order. */
+export function pickDeterminismFrames<T extends { readonly frame: number }>(samples: readonly T[]): T[] {
+  if (samples.length <= 3) return [...samples].reverse();
+  const picks = [samples[0]!, samples[Math.floor(samples.length / 2)]!, samples[samples.length - 1]!];
+  return picks.reverse();
 }
 
 function dimensionsFor(aspect: "16:9" | "9:16", quality: QualityTier): { readonly width: number; readonly height: number } {
@@ -442,6 +531,22 @@ async function collectLabelBoxesAt(page: Page, time: number): Promise<readonly L
   }, time);
 }
 
+/** LR-WP-6: the player's skeleton layout, or null when the host exposes no rig sampler (aura-app host). */
+async function readRigSampleLayout(page: Page): Promise<RigSampleLayout | null> {
+  return page.evaluate(() => {
+    const win = window as unknown as { __auraRigSampleLayout__?: () => RigSampleLayout };
+    return typeof win.__auraRigSampleLayout__ === "function" ? win.__auraRigSampleLayout__() : null;
+  });
+}
+
+/** LR-WP-6: bone world positions + prop boxes for the frame the last `__auraSeek__` posed. */
+async function collectRigSamplesAt(page: Page, time: number): Promise<RigFrameCollect | null> {
+  return page.evaluate((t) => {
+    const win = window as unknown as { __auraCollectRigSamples__?: (time: number) => RigFrameCollect };
+    return typeof win.__auraCollectRigSamples__ === "function" ? win.__auraCollectRigSamples__(t) : null;
+  }, time);
+}
+
 async function seekAndReadPixels(
   page: Page,
   time: number,
@@ -487,6 +592,65 @@ async function seekAndReadPixels(
   };
 }
 
+/** LR-WP-8: `__auraSeekAccumulate__(t, offsets)` → accumulated, label-burned pixels at the plate size. */
+async function seekAccumulateAndReadPixels(
+  page: Page,
+  time: number,
+  offsets: readonly number[],
+  width: number,
+  height: number
+): Promise<{ readonly proof: SeekProofShape; readonly raw: Uint8Array; readonly subframes: number; readonly space: "linear-hdr" | "display"; readonly warning?: string }> {
+  const result = await page.evaluate(
+    async ({ t, offs, w, h }) => {
+      const win = window as unknown as {
+        __auraSeekAccumulate__?: (time: number, offsets: readonly number[]) => Promise<{ proof: SeekProofShape; dataUrl: string; subframes: number; space: "linear-hdr" | "display"; warning?: string }>;
+        __AURA_LIVE_SEEK_LAST__?: unknown;
+      };
+      if (typeof win.__auraSeekAccumulate__ !== "function") throw new Error("TEMPORAL_SHUTTER_UNAVAILABLE: this render host exposes no __auraSeekAccumulate__");
+      const r = await win.__auraSeekAccumulate__(t, offs);
+      win.__AURA_LIVE_SEEK_LAST__ = r.proof;
+      const img = new Image();
+      img.src = r.dataUrl;
+      await img.decode();
+      let dataUrl = r.dataUrl;
+      if (img.naturalWidth !== w || img.naturalHeight !== h) {
+        const copy = document.createElement("canvas");
+        copy.width = w;
+        copy.height = h;
+        copy.getContext("2d")!.drawImage(img, 0, 0, w, h);
+        dataUrl = copy.toDataURL("image/png");
+      }
+      return { proof: r.proof, dataUrl, subframes: r.subframes, space: r.space, warning: r.warning };
+    },
+    { t: time, offs: [...offsets], w: width, h: height }
+  );
+  const b64 = result.dataUrl.slice(result.dataUrl.indexOf(",") + 1);
+  const decoded = await (
+    sharp as unknown as (b: Buffer) => {
+      ensureAlpha(): { raw(): { toBuffer(o: { resolveWithObject: true }): Promise<{ data: Buffer }> } };
+    }
+  )(Buffer.from(b64, "base64"))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return {
+    proof: result.proof,
+    raw: new Uint8Array(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength),
+    subframes: result.subframes,
+    space: result.space,
+    ...(result.warning ? { warning: result.warning } : {})
+  };
+}
+
+/** Camera track for subframe planning (same pose evaluation as the hosts' director runtime). */
+async function loadCameraTrack(doc: EpisodeDocument, aspect: "16:9" | "9:16"): Promise<(t: number) => ShutterCameraPose> {
+  const { evaluateShotCameraPose } = await import("../src/scene-director-runtime.js");
+  return (t: number) => {
+    const pose = evaluateShotCameraPose(shotAtTime(doc, t), t, aspect);
+    return { position: pose.position, target: pose.target, fov: pose.fov, up: pose.up };
+  };
+}
+
 interface AspectRenderOutcome {
   readonly aspect: "16:9" | "9:16";
   readonly outDir: string;
@@ -506,8 +670,10 @@ async function renderSingleAspect(params: {
   readonly config: RenderLiveCliConfig;
   readonly renderMode: ReturnType<typeof resolveRenderMode>;
   readonly serverPort: number;
+  readonly temporal: TemporalShutterConfig;
+  readonly control?: NonNullable<Aura3DPlateManifest["control"]>;
 }): Promise<AspectRenderOutcome> {
-  const { doc, aspect, outDir, progressPath, config, renderMode, serverPort } = params;
+  const { doc, aspect, outDir, progressPath, config, renderMode, serverPort, temporal } = params;
   const quality = config.quality;
   const lowFi = quality === "preview";
   const { width, height } = dimensionsFor(aspect, quality);
@@ -605,6 +771,8 @@ async function renderSingleAspect(params: {
       await page.addInitScript((d) => {
         (window as unknown as { __AURA_EPISODE_DOCUMENT__: unknown }).__AURA_EPISODE_DOCUMENT__ = d;
       }, doc as unknown);
+      // P3-WP-6 determinism shim: virtual Date/performance/rAF + seeded randomness before app code.
+      await page.addInitScript({ content: virtualClockInitScript({ episodeId: doc.id, fps: frameRate }) });
 
       await page.goto(routeUrl, { waitUntil: "load", timeout: 60_000 });
       await page.waitForFunction(
@@ -740,7 +908,47 @@ async function renderSingleAspect(params: {
     }
   }
   const labelSamples: { t: number; boxes: readonly LabelBoxShape[] }[] = [];
+  // LR-WP-6 rig-samples: every rendered frame's bone world positions + contact target surfaces.
+  const rigFrames: RigFrameCollect[] = [];
+  let rigLayout: RigSampleLayout | null = null;
   const dHashStep = Math.max(1, Math.floor(totalToCapture / 8));
+
+  // LR-WP-8 temporal shutter: plan subframes per frame from the camera track; accumulate in the page.
+  const cameraAt = temporal.enabled ? await loadCameraTrack(doc, aspect) : undefined;
+  const temporalWarnings = new Set<string>(temporal.warnings);
+  let maxSubframesUsed = 1;
+  let accumulationSpace: "linear-hdr" | "display" | undefined;
+  const captureFrameAt = async (t: number): Promise<{ readonly proof: SeekProofShape; readonly raw: Uint8Array }> => {
+    if (!cameraAt) return seekAndReadPixels(page, t, width, height);
+    const shot = shotAtTime(doc, t);
+    const plan = planSubframes(cameraAt, t, frameRate, {
+      width,
+      height,
+      shutterDeg: temporal.shutterDeg,
+      subframes: temporal.mode,
+      window: [shot.startTime, shot.endTime]
+    });
+    if (plan.subframes <= 1) return seekAndReadPixels(page, t, width, height);
+    const r = await seekAccumulateAndReadPixels(page, t, plan.offsets, width, height);
+    maxSubframesUsed = Math.max(maxSubframesUsed, r.subframes);
+    accumulationSpace = accumulationSpace === "display" ? "display" : r.space;
+    if (r.warning) temporalWarnings.add(r.warning);
+    return r;
+  };
+  const treatPixels = (raw: Uint8Array): Uint8Array =>
+    applyCpuToon
+      ? applyToonTreatmentCore(raw, width, height, lowFi, "toon")
+      : applyCpuPbrGrade
+        ? applyToonTreatmentCore(raw, width, height, lowFi, "pbr")
+        : raw;
+  let determinism:
+    | {
+        readonly pass: boolean;
+        readonly threshold: number;
+        readonly maxHamming: number;
+        readonly frames: readonly { readonly frame: number; readonly time: number; readonly original: string; readonly rerender: string; readonly hamming: number }[];
+      }
+    | undefined;
 
   try {
     console.log(
@@ -751,8 +959,13 @@ async function renderSingleAspect(params: {
 
     for (let i = firstFrame; i < lastFrame; i += 1) {
       const t = i / frameRate;
-      const result = await seekAndReadPixels(page, t, width, height);
+      const result = await captureFrameAt(t);
       const proof = result.proof;
+      if (i === firstFrame) rigLayout = await readRigSampleLayout(page);
+      if (rigLayout) {
+        const rigFrame = await collectRigSamplesAt(page, t);
+        if (rigFrame) rigFrames.push(rigFrame);
+      }
       if (labelSampleFrames.has(i)) {
         labelSamples.push({ t: Number(t.toFixed(3)), boxes: await collectLabelBoxesAt(page, t) });
       }
@@ -782,11 +995,7 @@ async function renderSingleAspect(params: {
         accumulateBodyMotion(bodyMotionByCharacter, c.clipDecision);
       }
 
-      const pixelsForEncode = applyCpuToon
-        ? applyToonTreatmentCore(result.raw, width, height, lowFi, "toon")
-        : applyCpuPbrGrade
-          ? applyToonTreatmentCore(result.raw, width, height, lowFi, "pbr")
-          : result.raw;
+      const pixelsForEncode = treatPixels(result.raw);
 
       if (capturedCount % dHashStep === 0 || i === lastFrame - 1) {
         dHashSamples.push({
@@ -876,6 +1085,17 @@ async function renderSingleAspect(params: {
         closedProof: mouthClosed.proof.characters
       };
     }
+
+    // P3-WP-6 determinism: re-render 3 sampled frames out of order; dHash must match (Hamming ≤ 2).
+    const recheck: { frame: number; time: number; original: string; rerender: string; hamming: number }[] = [];
+    for (const sample of pickDeterminismFrames(dHashSamples)) {
+      const again = await captureFrameAt(sample.frame / frameRate);
+      const rerender = computePerceptualDHash(treatPixels(again.raw), width, height, 4);
+      recheck.push({ frame: sample.frame, time: sample.time, original: sample.dHash, rerender, hamming: hammingDistance64(sample.dHash, rerender) });
+    }
+    const maxRecheck = recheck.reduce((m, r) => Math.max(m, r.hamming), 0);
+    determinism = { pass: recheck.length > 0 && maxRecheck <= DETERMINISM_MAX_HAMMING, threshold: DETERMINISM_MAX_HAMMING, maxHamming: maxRecheck, frames: recheck };
+    console.log(`determinism: ${determinism.pass ? "PASS" : "FAIL"} (${recheck.length} out-of-order re-renders, max dHash Hamming ${maxRecheck} ≤ ${DETERMINISM_MAX_HAMMING})`);
 
     writeProgress(progressPath, totalToCapture, totalToCapture, "finishing");
   } catch (err) {
@@ -969,6 +1189,20 @@ async function renderSingleAspect(params: {
   const labelBoxesFile: LabelBoxesFileShape = { schema: "aura3d.label-boxes/1.0", aspect, width, height, samples: labelSamples };
   writeFileSync(resolve(outDir, "label-boxes.json"), `${JSON.stringify(labelBoxesFile, null, 2)}\n`, "utf8");
 
+  // Write `rig-samples.json` (`aura3d.rig-samples/1.0`) for the rig-integrity + contact gates.
+  const rigSamples = buildRigSamplesFile({
+    doc,
+    fps: frameRate,
+    layout: rigLayout,
+    frames: rigFrames,
+    expectedCharacters: readyProof.characters.map((c) => c.id),
+    ...(config.range ? { range: config.range } : {})
+  });
+  writeFileSync(resolve(outDir, RIG_SAMPLES_FILE), `${JSON.stringify(rigSamples)}\n`, "utf8");
+  if (rigSamples.collector === "unavailable" && (readyProof.characters.length > 0 || rigSamples.contacts.length > 0)) {
+    console.warn(`  rig-samples: host "${renderHost}" exposes no __auraCollectRigSamples__; rig-integrity/contact gates will fail closed.`);
+  }
+
   // Write `plate-manifest.json` (`Aura3DPlateManifest` schema 1.1).
   const rel = (p: string): string => relative(outDir, p).replace(/\\/g, "/");
   const renderedDurationSec = Number((capturedCount / frameRate).toFixed(3));
@@ -1014,7 +1248,20 @@ async function renderSingleAspect(params: {
     })),
     audioOwnedBy: doc.audioMaster ? "prism" : "auravoice",
     engineTts: false,
-    labelBoxesPath: "label-boxes.json"
+    labelBoxesPath: "label-boxes.json",
+    rigSamplesPath: RIG_SAMPLES_FILE,
+    ...(temporal.enabled
+      ? {
+          temporalShutter: {
+            shutterDeg: temporal.shutterDeg,
+            subframes: temporal.mode === "auto" ? ("auto" as const) : temporal.mode,
+            maxSubframesUsed,
+            accumulationSpace: accumulationSpace ?? "display",
+            warnings: [...temporalWarnings]
+          }
+        }
+      : {}),
+    ...(params.control ? { control: params.control } : {})
   };
   const manifestPath = resolve(outDir, "plate-manifest.json");
   writeFileSync(manifestPath, `${JSON.stringify(plateManifest, null, 2)}\n`, "utf8");
@@ -1066,7 +1313,12 @@ async function renderSingleAspect(params: {
     mouthProof,
     bodyMotion,
     skeletonStrips,
-    clipDecisionLog
+    clipDecisionLog,
+    determinism,
+    temporalShutter: temporal.enabled
+      ? { source: temporal.source, shutterDeg: temporal.shutterDeg, subframes: temporal.mode, maxSubframesUsed, accumulationSpace: accumulationSpace ?? "display", warnings: [...temporalWarnings] }
+      : { source: "off" as const },
+    ...(params.control ? { control: params.control } : {})
   };
   const summaryPath = resolve(outDir, "render-live-summary.json");
   writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
@@ -1104,9 +1356,41 @@ export async function runRenderLive(config: RenderLiveCliConfig): Promise<readon
   writeProgress(rootProgressPath, 0, 1, "starting");
 
   const renderMode = resolveRenderMode();
-  const { doc, usingEmptyFallback } = await loadEpisodeDocument(config.documentPath);
+  const loaded = await loadEpisodeDocument(config.documentPath);
+  const { usingEmptyFallback } = loaded;
+  let doc = loaded.doc;
   const USING_EMPTY_FALLBACK = !process.env.AURA_DOCUMENT && usingEmptyFallback;
   if (USING_EMPTY_FALLBACK) console.warn(EMPTY_DOCUMENT_NOTICE);
+
+  // Look recipe: `apply.motionBlur` drives the temporal shutter; `--control` applies its control.overrides.
+  const recipeId = config.controlRecipeId ?? doc.lookRecipeId;
+  let recipe: ReturnType<typeof resolveLookRecipe>["recipe"] | undefined;
+  let recipeWarning: string | undefined;
+  if (config.control && !recipeId) {
+    throw new Error("CONTROL_RECIPE_REQUIRED: --control needs a look recipe (document lookRecipeId, or --control-recipe <id>)");
+  }
+  if (recipeId) {
+    try {
+      recipe = resolveLookRecipe(recipeId).recipe;
+    } catch (err) {
+      if (config.control) throw err;
+      recipeWarning = `look recipe ${recipeId}: ${(err as Error).message}`;
+      console.warn(`[render-live] ${recipeWarning}`);
+    }
+  }
+  let control: NonNullable<Aura3DPlateManifest["control"]> | undefined;
+  let temporalConfig: Pick<RenderLiveCliConfig, "subframes" | "shutterDeg" | "noTemporal"> = config;
+  if (config.control && recipe) {
+    const plan = planControlTake(doc, recipe);
+    doc = plan.doc;
+    if (plan.render.disableMotionBlur) temporalConfig = { ...config, noTemporal: true };
+    control = { recipeId: recipe.id, applied: true, overrides: recipe.control.overrides as Readonly<Record<string, unknown>>, changes: plan.changes, notes: plan.notes };
+    console.log(`control take: recipe ${recipe.id} (${recipe.control.description})`);
+    for (const c of plan.changes) console.log(`  ${c}`);
+    for (const n of plan.notes) console.log(`  note: ${n}`);
+  }
+  const temporal = resolveTemporalShutterConfig(temporalConfig, recipe?.apply.motionBlur, recipeWarning);
+  if (temporal.enabled) console.log(`temporal shutter: ${temporal.mode} subframes @ ${temporal.shutterDeg}° (${temporal.source})`);
 
   const server = await startWarmVite(TEMPLATE_ROOT, MONOREPO_ROOT);
   const address = server.httpServer?.address();
@@ -1132,7 +1416,9 @@ export async function runRenderLive(config: RenderLiveCliConfig): Promise<readon
         progressPath: rootProgressPath,
         config,
         renderMode,
-        serverPort: address.port
+        serverPort: address.port,
+        temporal,
+        ...(control ? { control } : {})
       });
       outcomes.push(outcome);
 
@@ -1152,7 +1438,8 @@ export async function runRenderLive(config: RenderLiveCliConfig): Promise<readon
             final: prefixed(outcome.manifest.stills.final)
           },
           captionsVtt: prefixed(outcome.manifest.captionsVtt),
-          captionsSrt: prefixed(outcome.manifest.captionsSrt)
+          captionsSrt: prefixed(outcome.manifest.captionsSrt),
+          ...(outcome.manifest.rigSamplesPath ? { rigSamplesPath: prefixed(outcome.manifest.rigSamplesPath) } : {})
         };
         writeFileSync(
           resolve(config.outputDir, `plate-manifest-${ratioTag}.json`),

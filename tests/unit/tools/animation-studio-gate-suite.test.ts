@@ -6,6 +6,10 @@ import {
   createGateSuiteReport,
   writeGateSuiteReport
 } from "../../../tools/animation-studio-gate-suite/index";
+import {
+  encodeRigFrame,
+  RIG_SAMPLES_SCHEMA
+} from "../../../packages/create-aura3d/templates/animation-studio/src/rig/samples";
 
 /**
  * H1 acceptance (K5): the single CI aggregator must run every user-visible-quality
@@ -42,6 +46,8 @@ describe("animation studio gate suite (H1 aggregator)", () => {
         "prompt-specificity",
         "visual-quality",
         "performance-budget",
+        "rig-integrity",
+        "contact",
         "no-fake-proof-chain"
       ])
     );
@@ -58,6 +64,27 @@ describe("animation studio gate suite (H1 aggregator)", () => {
     expect(report.ok).toBe(false);
     expect(report.summaryExists).toBe(false);
     expect(report.blockers.join("\n")).toMatch(/missing — run scripts\/render-live/);
+  });
+
+  // LR-WP-6 craft gates fail closed on a render without rig samples.
+  it("FAILS closed when rig-samples.json is missing (rig-integrity + contact)", () => {
+    const root = fixtureRoot();
+    writeRealishRenderSummary(root, { skipRigSamples: true });
+    const report = createGateSuiteReport(root, { summaryPath: liveSummaryRel, prompt: "moon garden", allowMoonGarden: true });
+    expect(report.ok).toBe(false);
+    expect(report.gates.find((g) => g.id === "rig-integrity")?.ok).toBe(false);
+    expect(report.gates.find((g) => g.id === "contact")?.ok).toBe(false);
+    expect(report.blockers.join("\n")).toMatch(/\[rig-integrity\].*rig-samples\.json is missing/);
+  });
+
+  // LR-WP-6 — a stretching bone in an otherwise clean render.
+  it("FAILS on a drifting bone (rig-integrity)", () => {
+    const root = fixtureRoot();
+    writeRealishRenderSummary(root, { boneGrowth: 0.02 });
+    const report = createGateSuiteReport(root, { summaryPath: liveSummaryRel, prompt: "moon garden", allowMoonGarden: true });
+    expect(report.ok).toBe(false);
+    expect(report.gates.find((g) => g.id === "rig-integrity")?.ok).toBe(false);
+    expect(report.blockers.join("\n")).toMatch(/\[rig-integrity\].*RightHand length drifts/);
   });
 
   // DEFECT 1 — stiff body / lip-only animation.
@@ -273,6 +300,9 @@ function writeRealishRenderSummary(
   options: {
     readonly skipFrame?: "first" | "dialogue" | "action" | "final";
     readonly mutate?: (summary: RealishSummary) => void;
+    readonly skipRigSamples?: boolean;
+    /** Per-frame growth (metres) of the RightForeArm → RightHand link (reported under RightHand). */
+    readonly boneGrowth?: number;
   } = {}
 ): void {
   const framesRel = "packages/create-aura3d/templates/animation-studio/dist/episodes/live-3d/frames";
@@ -283,6 +313,37 @@ function writeRealishRenderSummary(
     if (options.skipFrame === id) continue;
     writeBytes(root, `${framesRel}/${id}.png`, 2_000);
   }
+  if (!options.skipRigSamples) writeRigSamples(root, options.boneGrowth ?? 0);
+}
+
+/** Clean per-frame skeleton samples for the realish cast (what render-live writes as rig-samples.json). */
+function writeRigSamples(root: string, boneGrowth: number): void {
+  const bones = ["Hips", "Spine", "RightArm", "RightForeArm", "RightHand"];
+  const frames = (offset: number) =>
+    Array.from({ length: 24 }, (_, i) => {
+      const s = 0.04 * Math.sin(i / 4);
+      return encodeRigFrame(i / 12, [
+        offset + s, 0.9, 0,
+        offset + s, 1.2, 0,
+        offset + s + 0.18, 1.4, 0,
+        offset + s + 0.46, 1.4, 0,
+        offset + s + 0.71 + boneGrowth * i, 1.4, 0
+      ]);
+    });
+  writeJson(root, "packages/create-aura3d/templates/animation-studio/dist/episodes/live-3d/rig-samples.json", {
+    schema: RIG_SAMPLES_SCHEMA,
+    fps: 12,
+    frameCount: 24,
+    units: "m",
+    characters: [
+      { characterId: "miko", bones, parents: [-1, 0, 1, 2, 3], frames: frames(-0.95) },
+      { characterId: "luma", bones, parents: [-1, 0, 1, 2, 3], frames: frames(1) }
+    ],
+    contactTargets: [],
+    contacts: [],
+    expectedCharacters: ["miko", "luma"],
+    collector: "player-hook"
+  });
 }
 
 function writeJson(root: string, path: string, value: unknown): void {

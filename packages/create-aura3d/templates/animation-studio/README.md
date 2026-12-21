@@ -91,7 +91,7 @@ builds explainer videos. Every verb edits `dist/scene/working.document.json` (or
 npm run scene -- new --prompt "Why Vancouver builds up" --full
 npm run scene -- style apply editorial-relief-map     # 24 packs in style-packs/
 npm run scene -- storyboard --script narration.txt --format long-form
-npm run scene -- foley auto --replace                 # $0 procedural Foley (16 SFX)
+npm run scene -- foley auto --replace                 # $0 procedural Foley (16 SFX; `foley contact` adds 6 contact sounds)
 npm run scene -- lint                                 # pacing advisories RL001-RL012
 npm run scene -- readcheck --preflight --aspect both  # text-safety estimate
 npm run scene -- validate

@@ -1,6 +1,9 @@
 ---
 name: aura3d-character-animation
 description: Drives rigged Aura3D characters from inspected clip, skeleton, and morph metadata with an animation controller, clip events, runtime pose and morph state, and voice-bridge visemes, then proves motion in character-region pixels. Use when animating a humanoid or creature, using `AnimationController`, `createAnimationController`, or `animation.sampleAuraVoiceBridgeAtTime`, setting morph targets or visemes, or running `animation import`, `animation generate`, `assets inspect --animation`, `assets validate-animation`, or `assets assemble-character`.
+when-to-use: Animating rigged characters, wiring clips, morphs or visemes, or proving motion in character pixels.
+compatibility: [real-gpu, network]
+related-skills: [aura3d-assets, aura3d-browser-game, aura3d-animation-studio]
 ---
 
 # Aura3D character animation

@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "kerr-black-hole-lensing",
+  "title": "Kerr Black Hole Lensing",
+  "family": "science",
+  "camera": "orbit",
+  "movement": "turn",
+  "light": "space",
+  "tags": [
+    "black hole",
+    "kerr",
+    "lensing",
+    "accretion disk",
+    "relativity",
+    "space",
+    "doppler",
+    "photon ring",
+    "astronomy",
+    "gravity"
+  ],
+  "signature": "A dark shadow ringed by a bright, lopsided accretion disk whose far side is bent up over the top by gravity.",
+  "mechanism": "world.blackHole builds a relativistic Schwarzschild LUT or Kerr spin black hole with a Doppler-beamed accretion disk; the cosmic-stage set (kerr-black-hole preset) hosts it under the space look.",
+  "risk": "The thin photon ring aliases and shimmers on an orbit, and the Doppler-bright side can flicker when the disk sampling is coarse.",
+  "check": "Orbit 90° over 4 s and inspect the photon ring in a 200 px crop each frame; it should stay a continuous ring with no crawling stair-steps.",
+  "build": {
+    "form": "Centre the black hole with room for the lensed disk above and below.",
+    "surface": "Keep the disk hot and bright against a dark starfield.",
+    "optics": "Use a moderate inclination so the lensed far side shows.",
+    "timing": "Slow orbits (≥ 4 s for 90°) let the lensing change read."
+  },
+  "control": {
+    "description": "Same cosmic-stage document, seed, camera and frames with the space look preset removed, so the black hole is seen under default lighting.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep a dark background and slow orbit.",
+    "change": "Change spin, inclination and disk temperature via blackHoleParams for a new story beat."
+  },
+  "entry": [
+    {
+      "symbol": "world.blackHole",
+      "note": "Builds the black hole and accretion disk."
+    },
+    {
+      "symbol": "cosmicPreset",
+      "note": "Set kerr-black-hole on the cosmic-stage set enhancement."
+    }
+  ],
+  "apply": {
+    "setTemplateId": "cosmic-stage",
+    "lookPreset": "space"
+  }
+}

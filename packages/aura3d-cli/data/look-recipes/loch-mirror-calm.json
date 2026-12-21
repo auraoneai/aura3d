@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "loch-mirror-calm",
+  "title": "Loch Mirror Calm",
+  "family": "optics",
+  "camera": "locked",
+  "movement": "loop",
+  "light": "day",
+  "tags": [
+    "loch",
+    "lake",
+    "mirror",
+    "calm water",
+    "highlands",
+    "reflection",
+    "still",
+    "mountains",
+    "after rain",
+    "serene"
+  ],
+  "signature": "A still highland lake that mirrors hills and cleared sky almost perfectly, with soft teal distance.",
+  "mechanism": "looks.preset(\"after-rain-loch\") applies the Edinburgh optics extension, balancing camera sky and IBL on grazing reflections so the water mirror matches the sky above it.",
+  "risk": "Any ripple or water animation can make the mirror image shimmer and break, and sky versus reflection colour mismatches show on a locked frame.",
+  "check": "On a locked 5 s shot, compare the mean colour of a sky patch and its mirrored patch in the water each second; the difference should stay small and stable.",
+  "build": {
+    "form": "Symmetric compositions with a horizon near the middle.",
+    "surface": "Very smooth water and dark, matte surrounding hills.",
+    "optics": "Soft daylight; avoid hard sun glints on the water.",
+    "timing": "Long locked holds or slow loops let the stillness read."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-loch preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the mirror water and centred horizon.",
+    "change": "Change the surrounding landforms and their silhouettes."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Routes after-rain-loch to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "water.surface",
+      "note": "Water plane that carries the mirror reflection."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-loch"
+  }
+}

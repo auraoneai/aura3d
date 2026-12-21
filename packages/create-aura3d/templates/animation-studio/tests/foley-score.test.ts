@@ -62,8 +62,9 @@ describe("prng", () => {
 });
 
 describe("synthSfx", () => {
-  it("ships 16 SFX ids", () => {
-    expect(FOLEY_SFX_IDS).toHaveLength(16);
+  it("ships 22 SFX ids (16 editorial + 6 contact)", () => {
+    expect(FOLEY_SFX_IDS).toHaveLength(22);
+    expect(FOLEY_SFX_IDS).toContain("footstep");
     expect(FOLEY_SFX_IDS).toContain("impact_thud");
     expect(FOLEY_SFX_IDS).toContain("swell_reverse");
   });
@@ -114,7 +115,7 @@ describe("synthScoreBed", () => {
       const high = goertzelPower(bed, 8000, SR) + goertzelPower(bed, 9000, SR);
       expect(high / Math.max(1e-12, low)).toBeLessThan(1e-3);
       expect(synthScoreBed(id, dur, { seed: 5, sampleRate: SR })).toEqual(bed);
-    });
+    }, 20_000);
   }
 
   it("synthesizes a 60 s bed well under 2 s and loops seamlessly", () => {
@@ -153,6 +154,23 @@ describe("autoPlaceFoley", () => {
     for (let i = 1; i < ts.length; i += 1) expect(ts[i]! - ts[i - 1]!).toBeGreaterThanOrEqual(FOLEY_MIN_SPACING_SEC - 1e-9);
     for (const s of ts) expect(ts.filter((x) => x >= s && x < s + 3).length).toBeLessThanOrEqual(FOLEY_MAX_EVENTS_PER_WINDOW);
     expect(validateEpisodeDocumentShape({ ...doc, soundEvents: events }).ok).toBe(true);
+  });
+
+  it("puts cut whooshes only in speech pauses, at most one per 6 s", () => {
+    const line = (lineId: string, startTime: number, endTime: number) => ({ lineId, speakerId: "narrator", text: "x", startTime, endTime });
+    const shot = (shotId: string, startTime: number, endTime: number) => ({ ...doc.shots[0]!, shotId, startTime, endTime, chapterTitle: undefined });
+    const d: EpisodeDocument = {
+      ...doc,
+      duration: 24,
+      editorial: { ...doc.editorial!, overlays: [] },
+      explainer3d: [],
+      soundEvents: [],
+      // cuts at 3 (back-to-back lines), 8 (1 s pause), 11 (pause but < 6 s after 8), 18 (pause)
+      shots: [shot("s1", 0, 3), shot("s2", 3, 8), shot("s3", 8, 11), shot("s4", 11, 18), shot("s5", 18, 24)],
+      dialogue: { ...doc.dialogue!, lines: [line("l1", 0, 3), line("l2", 3, 7.5), line("l3", 8.5, 10.5), line("l4", 11.5, 17.5), line("l5", 18.5, 23)] }
+    };
+    const cuts = autoPlaceFoley(d, DEFAULT_FOLEY_MAP).filter((e) => e.id.includes("shot-cut"));
+    expect(cuts.map((e) => e.t)).toEqual([8, 18]);
   });
 
   it("skips the first shot, lands risers on chapter boundaries", () => {

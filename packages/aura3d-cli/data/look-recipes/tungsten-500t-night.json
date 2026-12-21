@@ -1,0 +1,55 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "tungsten-500t-night",
+  "title": "Tungsten 500T Night",
+  "family": "cinematography",
+  "camera": "track",
+  "movement": "flow",
+  "light": "practical",
+  "tags": [
+    "tungsten",
+    "500t",
+    "night",
+    "film",
+    "grain",
+    "practical lights",
+    "warm",
+    "halation",
+    "moody",
+    "interior"
+  ],
+  "signature": "Night interiors under practical lamps: warm highlights, blue-cyan shadows and visible, lively grain.",
+  "mechanism": "effects.filmStock with the tungsten-500t stock applies the strongest cyan shadow split and warm highlight tint of the three stocks, an early shoulder and the heaviest default grain; lookPostPass mounts it in animation-studio sets.",
+  "risk": "Heavy grain on a dark frame boils noticeably and can trip compression into blocking on fast moves.",
+  "check": "Track for 3 s through a dim area and measure frame-to-frame noise in a flat dark patch; it should be fine-grained and not form blocks in the encoded MP4.",
+  "build": {
+    "form": "Interiors and streets lit by visible lamps and screens.",
+    "surface": "Warm practical emissives against cooler fill.",
+    "optics": "Keep practicals in frame; the stock is tuned for warm tungsten sources.",
+    "timing": "Slower tracks keep the grain from overwhelming detail."
+  },
+  "control": {
+    "description": "Same document, seed, camera, lens, lights and frames with the post pass set to none, so the frame without the tungsten-500t print curve is the comparison.",
+    "overrides": {
+      "lookPostPass": "none"
+    }
+  },
+  "transfer": {
+    "keep": "Keep visible practical lamps and the warm/cool split.",
+    "change": "Change the practicals' positions to frame the new subject."
+  },
+  "entry": [
+    {
+      "symbol": "effects.filmStock",
+      "note": "effects.filmStock({ stock: \"tungsten-500t\" }) builds the print-curve post pass."
+    },
+    {
+      "symbol": "resolveLookPostPassSpec",
+      "note": "Maps the set's lookPostPass \"tungsten-500t\" to the film-stock pass in animation-studio."
+    }
+  ],
+  "apply": {
+    "filmStock": "tungsten-500t",
+    "lookPostPass": "tungsten-500t"
+  }
+}

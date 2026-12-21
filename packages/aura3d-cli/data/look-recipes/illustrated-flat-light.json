@@ -1,0 +1,53 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "illustrated-flat-light",
+  "title": "Illustrated Flat Light",
+  "family": "graphic",
+  "camera": "track",
+  "movement": "transfer",
+  "light": "studio",
+  "tags": [
+    "illustrated",
+    "flat",
+    "storybook",
+    "friendly",
+    "pastel",
+    "soft",
+    "cartoon",
+    "explainer",
+    "saturated"
+  ],
+  "signature": "Friendly saturated colour on a teal-blue backdrop, lit softly so shapes read like an illustration.",
+  "mechanism": "looks.preset('illustrated') has no HDRI, a 0.75 neutral fill, a #fff4d5 key at 1.75, a #7094a1 background and a 1.16 saturation grade; its post preset is not applied (applyPostPreset false).",
+  "risk": "High fill flattens objects when they move side by side, so overlapping props merge into one shape on a track.",
+  "check": "Track across two overlapping props for 3 s; their shared edge must keep at least 15% luminance difference on every frame.",
+  "build": {
+    "form": "Simple chunky shapes with distinct colours.",
+    "surface": "Matte, saturated materials; avoid realism.",
+    "optics": "Orthographic-feeling long lens.",
+    "timing": "Smooth tracks of 3–5 s."
+  },
+  "control": {
+    "description": "Same props and track with the illustrated preset removed.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "High fill and saturation boost.",
+    "change": "Repaint the palette to the story's colours."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "looks.describe",
+      "note": "Read the preset's v0 hdri, key, fog, background and grade before adjusting anything."
+    }
+  ],
+  "apply": {
+    "lookPreset": "illustrated"
+  }
+}

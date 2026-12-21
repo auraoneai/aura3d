@@ -13,7 +13,9 @@ import { runPlaytest, type PlaytestInputStep } from "./playtest.js";
 import { runProfileScene } from "./profiler.js";
 import { handleReferenceGridTool } from "./referenceGrid.js";
 import { handleCompareTakesTool, type CompareTakeInputSpec } from "./compareTakes.js";
-import { STYLE_PACKS, EXPLAINER_CATALOG } from "./style-packs.data.js";
+import { STYLE_PACKS, EXPLAINER_CATALOG, LOOK_RECIPES } from "./style-packs.data.js";
+import { buildIndex as buildBm25Index, search as bm25Search, tokenize as bm25Tokenize, type Bm25Index } from "./bm25.js";
+import { EPISODE_TOOLS } from "./episodeTools.js";
 
 export const MAX_ANSWER_CHARS = 8900;
 
@@ -731,6 +733,95 @@ const animationExplainerCatalogTool: ToolDef = {
   }
 };
 
+type LookRecipeRow = Record<string, unknown> & {
+  id: string; title: string; family: string; camera: string; movement: string; light: string;
+  tags: readonly string[]; signature: string; mechanism: string; apply: Record<string, unknown>;
+};
+
+const LOOK_FACETS = {
+  family: ["optics", "cinematography", "graphic", "painterly", "material", "nature", "architecture", "science", "sculpture", "print", "textile", "surreal"],
+  light: ["day", "golden", "overcast", "night", "studio", "practical", "underwater", "space"],
+  camera: ["locked", "push-in", "pull-back", "track", "follow", "orbit", "overhead", "tilt", "crane"]
+} as const;
+
+let lookIndex: Bm25Index | undefined;
+/** BM25 over title (head ×2), signature, tags ×2, mechanism and facets — the same fields `aura3d looks find` ranks. */
+function lookRecipeIndex(): Bm25Index {
+  lookIndex ??= buildBm25Index(LOOK_RECIPES.map(({ recipe }) => {
+    const r = recipe as LookRecipeRow;
+    const tags = r.tags.join(" ");
+    return { path: r.id, title: r.title, kind: "recipe" as const, text: `${r.signature} ${tags} ${tags} ${r.mechanism} ${r.family} ${r.camera} ${r.movement} ${r.light}` };
+  }));
+  return lookIndex;
+}
+
+const animationLookRecipesFindTool: ToolDef = {
+  name: "animation_look_recipes_find",
+  description: "Find look recipes (aura3d.look-recipe/1.0) for a visual brief: BM25 over title, signature, tags, mechanism and facets across the standalone engine-look recipes and every ExplainerMotion style pack's recipe. Returns up to 3 (or `limit`) with matched terms. Same search as `aura3d looks find`; apply with `aura3d looks apply <id>`.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      brief: { type: "string", description: "What the shot should look like, e.g. \"rain soaked neon reflections\"" },
+      family: { type: "string", enum: [...LOOK_FACETS.family] },
+      light: { type: "string", enum: [...LOOK_FACETS.light] },
+      camera: { type: "string", enum: [...LOOK_FACETS.camera] },
+      simple: { type: "boolean", description: "Prefer recipes that apply the fewest mechanisms" },
+      limit: { type: "number", description: "1..10, default 3" }
+    },
+    required: ["brief"]
+  },
+  call(args) {
+    const brief = str(args, "brief");
+    if (!brief) return { text: "brief is required (a short description of the look).", isError: true };
+    const filters: Partial<Record<keyof typeof LOOK_FACETS, string>> = {};
+    for (const key of Object.keys(LOOK_FACETS) as (keyof typeof LOOK_FACETS)[]) {
+      if (args[key] === undefined) continue;
+      const value = str(args, key);
+      if (!value || !(LOOK_FACETS[key] as readonly string[]).includes(value)) {
+        return { text: `Unknown ${key} ${JSON.stringify(args[key])}. Available: ${LOOK_FACETS[key].join(", ")}`, isError: true };
+      }
+      filters[key] = value;
+    }
+    const limit = args.limit === undefined ? 3 : Number(args.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 10) return { text: "limit must be an integer 1..10.", isError: true };
+    const query = new Set(bm25Tokenize(brief));
+    const hits = bm25Search(lookRecipeIndex(), brief, ["recipe"], LOOK_RECIPES.length)
+      .map((hit) => ({ hit, row: LOOK_RECIPES.find(({ recipe }) => recipe.id === hit.chunk.path)! }))
+      .filter(({ row }) => (Object.keys(filters) as (keyof typeof LOOK_FACETS)[]).every((key) => (row.recipe as LookRecipeRow)[key] === filters[key]));
+    const pool = args.simple === true
+      ? hits.slice(0, 10)
+        .map((h, rank) => ({ h, rank, terms: [...h.hit.chunk.tf.keys()].filter((t) => query.has(t)).length, n: Object.keys((h.row.recipe as LookRecipeRow).apply).length }))
+        .sort((a, b) => b.terms - a.terms || a.n - b.n || a.rank - b.rank)
+        .map((x) => x.h)
+      : hits;
+    const results = pool.slice(0, limit).map(({ hit, row }) => {
+      const r = row.recipe as LookRecipeRow;
+      const matched = [...hit.chunk.tf.keys()].filter((t) => query.has(t));
+      return {
+        id: r.id, title: r.title, source: row.source, ...(row.packId ? { packId: row.packId } : {}),
+        family: r.family, camera: r.camera, movement: r.movement, light: r.light,
+        score: Math.round(hit.score * 1000) / 1000, mechanisms: Object.keys(r.apply).length,
+        matched, reason: `matched ${matched.join(", ")}`, signature: r.signature, apply: r.apply
+      };
+    });
+    return { text: clip(JSON.stringify({ brief, total: LOOK_RECIPES.length, count: results.length, results }, null, 2)) };
+  }
+};
+
+const animationLookRecipeGetTool: ToolDef = {
+  name: "animation_look_recipe_get",
+  description: "Full look recipe JSON: signature, mechanism, motion risk, check, build (form/surface/optics/timing), matched control overrides, transfer notes, engine entry points and the apply block. Same as `aura3d looks show <id>`.",
+  inputSchema: { type: "object", properties: { id: { type: "string", description: "Look recipe id, e.g. rain-slick-pavement or noir-dossier-look" } }, required: ["id"] },
+  call(args) {
+    const id = str(args, "id")?.toLowerCase();
+    const row = LOOK_RECIPES.find(({ recipe }) => recipe.id === id);
+    if (!row) {
+      return { text: `Unknown look recipe "${id ?? ""}". Find one with animation_look_recipes_find. Available: ${LOOK_RECIPES.map(({ recipe }) => recipe.id).join(", ")}`, isError: true };
+    }
+    return { text: clip(JSON.stringify({ source: row.source, ...(row.packId ? { packId: row.packId } : {}), recipe: row.recipe }, null, 2)) };
+  }
+};
+
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   "aura.scene.check": "scene_check",
   "aura.playtest": "playtest",
@@ -765,7 +856,10 @@ export const TOOLS: readonly ToolDef[] = [
   compareTakesTool,
   animationStylePacksListTool,
   animationStylePackGetTool,
-  animationExplainerCatalogTool
+  animationExplainerCatalogTool,
+  animationLookRecipesFindTool,
+  animationLookRecipeGetTool,
+  ...EPISODE_TOOLS
 ];
 
 export interface ResourceDef {

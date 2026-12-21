@@ -132,5 +132,64 @@
       "subject-right-text-left"
     ],
     "accent": "#FFB23E"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "flat-vector-cosmos-look",
+    "title": "Flat Vector Cosmos look",
+    "family": "graphic",
+    "camera": "orbit",
+    "movement": "reveal",
+    "light": "space",
+    "tags": [
+      "space",
+      "planets",
+      "flat-shaded",
+      "ink-outline",
+      "ligne-claire",
+      "nebula",
+      "orbit",
+      "science",
+      "cosmic",
+      "iris"
+    ],
+    "signature": "Flat-coloured planets with clean ink outlines circling in a violet nebula field.",
+    "mechanism": "set.enhancement641.templateId cosmic-stage with cosmicPreset nebula-deep (sky.nebula backdrop); resolveLookPostPassSpec moebius-ink mounts looks.npr moebius-ink for contour lines and flat fills.",
+    "risk": "Ink contours flicker on the planet limb during the fast orbit snap, and the nebula picks up stray outlines.",
+    "check": "On the hook orbit snap, the planet limb outline must stay one continuous line with no frame-to-frame breaks.",
+    "build": {
+      "form": "Few bodies, large, clearly separated.",
+      "surface": "Flat fills, bold outlines, nebula kept soft.",
+      "optics": "Medium lens orbit; pull out to the full system for the reveal.",
+      "timing": "Fast snap in, slow orbit after; iris transitions."
+    },
+    "control": {
+      "description": "Ink pass removed (lookPostPass none). Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "lookPostPass": "none"
+      }
+    },
+    "transfer": {
+      "keep": "Flat fills, ink outlines and the slow orbit.",
+      "change": "Bodies, colours and orbit radii."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "looks.npr",
+        "note": "NPR post presets (engraving-hatch, moebius-ink)."
+      },
+      {
+        "symbol": "sky.nebula",
+        "note": "Deep-field emission nebula backdrop."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "cosmic-stage",
+      "lookPostPass": "moebius-ink"
+    }
   }
 }

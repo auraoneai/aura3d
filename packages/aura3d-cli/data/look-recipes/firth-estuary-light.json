@@ -1,0 +1,54 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "firth-estuary-light",
+  "title": "Firth Estuary Light",
+  "family": "optics",
+  "camera": "pull-back",
+  "movement": "reveal",
+  "light": "day",
+  "tags": [
+    "estuary",
+    "horizon",
+    "sea",
+    "cobalt",
+    "polarized",
+    "clear air",
+    "after rain",
+    "coastline",
+    "blue",
+    "wide"
+  ],
+  "signature": "A deep cobalt sky over a wide water horizon, with clear air that keeps far shores crisp and slightly teal.",
+  "mechanism": "looks.preset(\"after-rain-firth\") uses the Edinburgh optics extension with the strongest zenith cobalt polarization of the after-rain set, warm sunlit boost and a high-contrast print.",
+  "risk": "Polarized sky darkening depends on view direction, so a pull-back or pan can make the zenith shift tone noticeably between frames.",
+  "check": "Over a 4 s pull-back, plot mean sky luminance per frame in the top third of the frame; it should change monotonically without a sudden step.",
+  "build": {
+    "form": "Wide horizons: coast, bridges, estuaries, open plains.",
+    "surface": "Water or wet flats in the foreground to mirror the cobalt sky.",
+    "optics": "Keep the sun to the side so the polarized band reads across the frame.",
+    "timing": "Pull-backs that end on the full horizon land the reveal."
+  },
+  "control": {
+    "description": "Same shot, seed, camera and frames with the after-rain-firth preset removed, so the default lighting shows what the after-rain optics add.",
+    "overrides": {
+      "lookPreset": null
+    }
+  },
+  "transfer": {
+    "keep": "Keep the wide horizon and side sun.",
+    "change": "Change the foreground subject; the sky treatment carries over to any open landscape."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Routes after-rain-firth to the Edinburgh optics extension."
+    },
+    {
+      "symbol": "looks.edinburgh",
+      "note": "Exposes polarization and teal strength options."
+    }
+  ],
+  "apply": {
+    "lookPreset": "after-rain-firth"
+  }
+}

@@ -1,6 +1,9 @@
 ---
 name: aura3d-core
 description: Orients an agent in Aura3D, maps three.js habits to `@aura3d/engine` APIs, routes visual work to art direction first, and sets claim labels. Use when starting any Aura3D task, scaffolding with `create-aura3d`, writing `createAuraApp` code, or before writing public examples, README text, or release claims.
+when-to-use: First skill for any Aura3D task; orients, picks the specialist skill from the routing table and sets claim labels before public text.
+compatibility: [node>=22]
+related-skills: [aura3d-art-direction, aura3d-scene-authoring, aura3d-assets, aura3d-evidence-review]
 ---
 
 # Aura3D core
@@ -104,7 +107,7 @@ without a look ships flat shading, void background and floating props.
 | Done, public, shippable, screenshots, claims, `check-deploy` | `aura3d-evidence-review` |
 | `mini-game`, `racing-starter`, `falling-blocks-starter`, `fighting-game`, `character-controller` | `aura3d-browser-game` |
 | Rigged humanoids, clips, locomotion, morphs, visemes | `aura3d-character-animation` |
-| `animation-studio` template, `aura3d animation scene`, episodes | `aura3d-animation-studio` |
+| `animation-studio` template, `aura3d animation scene`, episodes, `episode_look`/`episode_patch` MCP edits, OTIO handoff | `aura3d-animation-studio` |
 | Porting three.js code, migration templates (formerly `three-compat-*`) | `aura3d-threejs-migration` |
 | Materials, textures, HDRI, skies, water, weather | `aura3d-materials-environments` |
 | Flipbook VFX sheets, HUD icons, UI sprites | `aura3d-game-art` |
@@ -113,6 +116,9 @@ without a look ships flat shading, void background and floating props.
 
 A listed skill that is not installed in this project is a gap to report, not
 permission to improvise its procedure.
+Each skill's frontmatter names its `when-to-use`, `compatibility` (`real-gpu`,
+`remote-render`, `node>=22`, `prism`, `network`, `monorepo`) and `related-skills`;
+`aura3d skills details` prints them all.
 
 ## Look-dev loop
 

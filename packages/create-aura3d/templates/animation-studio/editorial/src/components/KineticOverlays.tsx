@@ -1,7 +1,7 @@
 import React from "react";
 import { useEditorialLocale } from "./locale/LocaleContext";
 import { lowerThirdAnchor, mirrorOverlaysForRtl } from "./locale/locale-logic";
-import { AbsoluteFill, Img, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, getRemotionEnvironment, Img, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import {
   COLORS,
   FONT_DISPLAY,
@@ -15,6 +15,12 @@ import {
   type ResolvedFonts,
 } from "../design-tokens";
 import { createExplainerContext, isExplainerOverlayKind, renderExplainerOverlay } from "./explainer";
+
+/** End-screen slot guides show in Remotion Studio only — never burned into a render. */
+function showEndScreenGuides(): boolean {
+  const env = getRemotionEnvironment();
+  return env.isStudio && !env.isRendering;
+}
 import type {
   EditorialCutawayCard,
   EditorialOverlayCard,
@@ -1447,8 +1453,10 @@ export const OverlayDeck: React.FC<OverlayDeckProps> = ({
                 ) : null}
               </div>
 
-              {/* YouTube 16:9 20-second end-screen safe-zone framing */}
-              {!isPortrait ? (
+              {/* YouTube 16:9 20-second end-screen safe-zone framing. The labelled guides are a
+                  Studio aid only; renders keep the same space empty for YouTube's own elements. */}
+              {!isPortrait && !showEndScreenGuides() ? <div aria-hidden style={{ height: 315, marginBottom: 32 }} /> : null}
+              {!isPortrait && showEndScreenGuides() ? (
                 <div
                   style={{
                     display: "flex",

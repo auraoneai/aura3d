@@ -496,7 +496,7 @@ describe("ExplainerMotion animation tools", () => {
     // Counts the docs and skill references promise.
     expect(cat.overlayKinds).toHaveLength(21);
     expect(cat.explainer3dKinds).toHaveLength(9);
-    expect(cat.sfx).toHaveLength(16);
+    expect(cat.sfx).toHaveLength(22); // 16 editorial + 6 contact Foley
     expect(cat.scoreBeds).toHaveLength(8);
     expect(cat.captionPresets).toHaveLength(8);
     expect(cat.transitions).toHaveLength(10);
@@ -522,5 +522,30 @@ describe("ExplainerMotion animation tools", () => {
       const hit = (await byName("animation_style_pack_get").call({ id: parsed.packs[0].id }, ctx)) as ToolResult;
       expect(JSON.parse(hit.text).id).toBe(parsed.packs[0].id);
     }
+  });
+
+  it("finds look recipes for a brief and returns the full recipe", async () => {
+    const res = (await byName("animation_look_recipes_find").call({ brief: "rain soaked neon reflections" }, ctx)) as ToolResult;
+    expect(res.isError).toBeFalsy();
+    const found = JSON.parse(res.text) as { total: number; count: number; results: Array<{ id: string; matched: string[]; reason: string }> };
+    expect(found.total).toBeGreaterThanOrEqual(64);
+    expect(found.count).toBe(3);
+    expect(found.results[0]!.id).toBe("rain-slick-pavement");
+    expect(found.results[0]!.matched).toContain("neon");
+    const science = JSON.parse(((await byName("animation_look_recipes_find").call({ brief: "black hole", family: "science", limit: 1 }, ctx)) as ToolResult).text) as { results: Array<{ id: string; family: string }> };
+    expect(science.results).toHaveLength(1);
+    expect(science.results[0]!.family).toBe("science");
+    for (const bad of [{}, { brief: "x", family: "nope" }, { brief: "x", limit: 99 }]) {
+      const out = (await byName("animation_look_recipes_find").call(bad, ctx)) as ToolResult;
+      expect(out.isError, JSON.stringify(bad)).toBe(true);
+    }
+    const got = JSON.parse(((await byName("animation_look_recipe_get").call({ id: found.results[0]!.id }, ctx)) as ToolResult).text) as { source: string; recipe: { id: string; control: { overrides: object } } };
+    expect(got.source).toBe("standalone");
+    expect(got.recipe.id).toBe("rain-slick-pavement");
+    expect(Object.keys(got.recipe.control.overrides)).toHaveLength(1);
+    const pack = JSON.parse(((await byName("animation_look_recipe_get").call({ id: "noir-dossier-look" }, ctx)) as ToolResult).text) as { source: string; packId: string };
+    expect(pack).toMatchObject({ source: "style-pack", packId: "noir-dossier" });
+    const miss = (await byName("animation_look_recipe_get").call({ id: "no-such-look" }, ctx)) as ToolResult;
+    expect(miss.isError).toBe(true);
   });
 });

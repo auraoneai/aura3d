@@ -1,6 +1,7 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
 import type { AuraTimelineSpec } from "./types.js";
+import { ease, sequence } from "./timelineSequence.js";
 
 export const timeline = {
   loop: (options: Omit<AuraTimelineSpec, "mode"> = {}): AuraTimelineSpec => ({
@@ -20,5 +21,9 @@ export const timeline = {
     loop: false,
     easing: options.easing ?? "easeInOut",
     captureTime: options.captureTime
-  })
+  }),
+  /** Pure position-parameter sequencer (labels, `<`/`>`/`+=`/`-=`, nesting, stagger, named eases). */
+  sequence,
+  /** Evaluate a named ease (`power2.inOut`, `expo.out`, `steps(4)`, `cubic-bezier(a,b,c,d)`…) at 0..1. */
+  ease
 } as const;

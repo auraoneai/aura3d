@@ -126,5 +126,68 @@
       "corner-stamp"
     ],
     "accent": "#FF3D7F"
+  },
+  "recipe": {
+    "schema": "aura3d.look-recipe/1.0",
+    "id": "quiz-countdown-look",
+    "title": "Quiz Countdown look",
+    "family": "graphic",
+    "camera": "push-in",
+    "movement": "impact",
+    "light": "studio",
+    "tags": [
+      "quiz",
+      "trivia",
+      "countdown",
+      "timer",
+      "vertical",
+      "shorts",
+      "push",
+      "answer",
+      "stamp",
+      "iris"
+    ],
+    "signature": "A vertical trivia card: pushes onto each option while a timer ticks, then a stamped answer.",
+    "mechanism": "set.enhancement641.templateId studio with lookPostPass none; a short effects.motionBlur shutter on the fast answer push.",
+    "risk": "The fast push on the answer blurs the stamp, so the payoff lands soft.",
+    "check": "On the payoff hold, the answer stamp must pass readcheck within 2 frames of the hold.",
+    "build": {
+      "form": "Question top, options stacked, timer visible throughout.",
+      "surface": "Bright matte cards on warm studio.",
+      "optics": "Medium lens, short blur.",
+      "timing": "Slow push during timer, snap on the answer, iris out."
+    },
+    "control": {
+      "description": "Motion blur removed. Same seed, camera rails, lens, lights, overlays and timing unchanged.",
+      "overrides": {
+        "motionBlur": null
+      }
+    },
+    "transfer": {
+      "keep": "Timer-paced pushes and the stamped payoff.",
+      "change": "Question, options and answer."
+    },
+    "entry": [
+      {
+        "symbol": "buildSet641RenderItems",
+        "note": "Builds the 6.4.1 set template pieces and materials."
+      },
+      {
+        "symbol": "effects.motionBlur",
+        "note": "Velocity motion blur; shutter and samples come from apply.motionBlur."
+      },
+      {
+        "symbol": "applyStylePack",
+        "note": "Writes the pack set, post pass and lookRecipeId into the episode document."
+      }
+    ],
+    "apply": {
+      "setTemplateId": "studio",
+      "lookPostPass": "none",
+      "motionBlur": {
+        "shutter": 0.3,
+        "samples": 8
+      }
+    }
   }
 }

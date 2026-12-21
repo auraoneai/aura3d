@@ -1,0 +1,62 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "rain-slick-pavement",
+  "title": "Rain-Slick Pavement",
+  "family": "material",
+  "camera": "follow",
+  "movement": "transfer",
+  "light": "night",
+  "tags": [
+    "rain",
+    "wet",
+    "puddles",
+    "neon",
+    "reflections",
+    "night city",
+    "street",
+    "pavement",
+    "asphalt",
+    "urban",
+    "noir"
+  ],
+  "signature": "Night streets where neon signs and lamps smear into long, glossy reflections across wet pavement.",
+  "mechanism": "material.wetPavement gives the ground a wet, low-roughness response with puddle variation, lit by the night-city look and the nightCinematic environment; weather.wetGround can drive wetness alongside rain.",
+  "risk": "Reflections detach from contact points when subjects move, and screen-space reflections can vanish at frame edges during a follow.",
+  "check": "Follow a walking subject for 3 s and check its reflection stays attached at the feet and does not cut off as it nears the frame edge.",
+  "build": {
+    "form": "Streets with signage, lamps and storefront emissives.",
+    "surface": "Wet pavement or asphalt ground; dry, darker walls.",
+    "optics": "Many small coloured practicals; keep the key light weak.",
+    "timing": "Follow at walking pace so reflections stretch and move."
+  },
+  "control": {
+    "description": "Same shot, seed, camera, lights and frames with the wet pavement swapped to a standard dry material.",
+    "overrides": {
+      "materialFamily": {
+        "wetPavement": "standard"
+      }
+    }
+  },
+  "transfer": {
+    "keep": "Keep wet ground and many coloured practicals.",
+    "change": "Change sign colours and street layout for the new location."
+  },
+  "entry": [
+    {
+      "symbol": "material.wetPavement",
+      "note": "Wet ground material for puddles and glossy reflections."
+    },
+    {
+      "symbol": "weather.wetGround",
+      "note": "Weather-driven wetness on the ground."
+    },
+    {
+      "symbol": "environments.nightCinematic",
+      "note": "Cool low-key environment for night scenes."
+    }
+  ],
+  "apply": {
+    "lookPreset": "night-city",
+    "environment": "nightCinematic"
+  }
+}

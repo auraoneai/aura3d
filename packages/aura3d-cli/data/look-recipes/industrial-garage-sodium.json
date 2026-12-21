@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d.look-recipe/1.0",
+  "id": "industrial-garage-sodium",
+  "title": "Industrial Garage",
+  "family": "material",
+  "camera": "orbit",
+  "movement": "impact",
+  "light": "practical",
+  "tags": [
+    "garage",
+    "workshop",
+    "industrial",
+    "concrete",
+    "metal",
+    "tools",
+    "gritty",
+    "car",
+    "damp floor",
+    "mechanic"
+  ],
+  "signature": "A damp concrete bay with a galvanized shutter, tools and a glossy car fender under hard, slightly cool light.",
+  "mechanism": "looks.preset('interior-industrial') uses the studio_small_08_1k IBL, a #e8ecef key at 2.0 from 55°/20°, a #101216 background, a 1.1 contrast grade and the arena-fight post preset; the garage set template builds a wet-pavement concrete floor, galvanized-zinc door, wood bench and car-paint fender.",
+  "risk": "The damp floor's reflections slide away from objects' contact points during an orbit, so props appear to float.",
+  "check": "Orbit 90° over 4 s; each prop's reflection must stay attached to its base (no gap larger than 2 px at contact).",
+  "build": {
+    "form": "Bench, door and fender give strong silhouettes; keep the floor visible.",
+    "surface": "Wet-pavement concrete is the defining surface; car paint gives one saturated hit.",
+    "optics": "Low orbit 0.6–1 m high to see the floor reflections.",
+    "timing": "Orbits of 4–6 s ending on an impact beat."
+  },
+  "control": {
+    "description": "Same garage, orbit and frames with the floor swapped from wetPavement to standard, so the damp reflections are the only change.",
+    "overrides": {
+      "materialFamily": {
+        "wetPavement": "standard"
+      }
+    }
+  },
+  "transfer": {
+    "keep": "Hard key, dark background and the damp floor.",
+    "change": "Swap the fender for the new hero prop; keep the floor."
+  },
+  "entry": [
+    {
+      "symbol": "looks.preset",
+      "note": "Mount the preset group with scene().add(looks.preset(id)); overrides clamp through clampLookOverrides."
+    },
+    {
+      "symbol": "makeSet641Material",
+      "note": "Creates the garage-concrete wetPavement floor."
+    }
+  ],
+  "apply": {
+    "lookPreset": "interior-industrial",
+    "setTemplateId": "garage"
+  }
+}

@@ -192,7 +192,25 @@ export interface BroadcastQcReport {
     captionsAndVariety: BroadcastQcGateInfo;
     /** Gate 9 (aura3d.broadcast-qc/1.1): readcheck text safety. Absent on 1.0 reports. */
     textSafety?: BroadcastQcGateInfo;
+    /** Gate 10 (aura3d.broadcast-qc/1.2): slop lint (floor / unwaived reflex findings fail). */
+    slopLint?: BroadcastQcGateInfo & {
+      floor?: number;
+      reflexUnwaived?: number;
+      finish?: number;
+      waived?: readonly string[];
+      houseStyle?: boolean;
+      findings?: ReadonlyArray<{ rule: string; tier: "floor" | "reflex" | "finish"; t?: number; overlayId?: string; message: string; waived?: boolean }>;
+    };
+    /** Gate 11 (aura3d.broadcast-qc/1.2): slideshow risk (advisory in preview). */
+    slideshowRisk?: BroadcastQcGateInfo & {
+      advisory?: boolean;
+      risky?: boolean;
+      flaggedFraction?: number;
+      flaggedShots?: readonly string[];
+    };
   };
+  /** Non-gating per-episode spend summary (aura3d.broadcast-qc/1.2). */
+  cost?: { totalUsd: number; byRoute: Record<string, number>; entries?: number; estimatedUsd?: number; ledgerPath?: string };
   /** Non-blocking pacing advisories (RL001–RL012). */
   advisories?: ReadonlyArray<{ code: string; severity: "info" | "warn"; t?: number; shotId?: string; message: string; fix?: string }>;
 }
