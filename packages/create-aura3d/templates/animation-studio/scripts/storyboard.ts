@@ -270,6 +270,7 @@ function orderByPack<T extends string>(candidates: readonly T[], preferred: read
 function overlayBuildable(kind: DirectorOverlayKind, text: string): boolean {
   if (kind === "polaroid" || kind === "halftone-panel") return false; // need a licensed image path
   if (kind === "metric") return extractNumbers(text).length > 0;
+  if (kind === "date-stamp") return extractNumbers(text).some((n) => n.isYear); // a stamp needs a date
   if (!DATA_REQUIRED_KINDS.has(kind)) return true;
   return extractOverlayData(kind, text) !== undefined;
 }

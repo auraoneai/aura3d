@@ -176,3 +176,13 @@ describe("model card choices", () => {
     expect(parseLlmAnnotations(reply("highlighter"), ["x"])[0]).toMatchObject({ visual: "highlighter", headline: "Old light" });
   });
 });
+
+describe("date stamps", () => {
+  it("appear only when the narration gives a date", () => {
+    const cosmos = readFileSync(join(__dirname, "fixtures", "explainer-cosmos.txt"), "utf8");
+    const n = buildStoryboard(emptyDocument, cosmos, { format: "short" }).beats.length;
+    const annotations = Array.from({ length: n }, () => ({ concept: "timeline" as const, headline: "Old light" }));
+    const kinds = buildStoryboard(emptyDocument, cosmos, { format: "short", annotations }).doc.editorial!.overlays.map((o) => o.kind);
+    expect(kinds).not.toContain("date-stamp");
+  });
+});
