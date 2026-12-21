@@ -180,6 +180,7 @@ function extractDeformableMesh(mesh: DeformableMeshSource, pinnedIndices?: reado
       return {
         positions: norm.positions,
         indices: norm.indices,
+        ...(norm.uvs ? { uvs: norm.uvs } : {}),
         ...(pinnedIndices ? { pinnedIndices } : {})
       };
     }
@@ -188,6 +189,7 @@ function extractDeformableMesh(mesh: DeformableMeshSource, pinnedIndices?: reado
       return {
         positions: norm.positions,
         indices: norm.indices,
+        ...(norm.uvs ? { uvs: norm.uvs } : {}),
         ...(pinnedIndices ? { pinnedIndices } : {})
       };
     }

@@ -51,6 +51,12 @@ export interface MlsMpmMaterialProperties {
   readonly defaultColor: string;
 }
 
+/**
+ * Largest velocity change one substep of stress may give a grid node, in grid cells per substep. A fixed 0.4 m/s cap
+ * ignored the cell size and the step: it held about 1.5 Pa, less than the weight of a snow block, so piles sank flat.
+ */
+const MLS_MPM_STRESS_CFL = 0.25;
+
 export const MLS_MPM_MATERIALS: Readonly<Record<MlsMpmMaterialPreset, MlsMpmMaterialProperties>> = Object.freeze({
   snow: Object.freeze({
     materialId: 0,
@@ -620,7 +626,7 @@ fn p2g_scatter(@builtin(global_invocation_id) gid: vec3<u32>) {
   for (var k = 0u; k < 9u; k = k + 1u) {
     maxAbsS = max(maxAbsS, abs(stress[k]));
   }
-  let stressLimit = (0.4 * pm) / max(abs(forceCoeff) * dx, 1e-8);
+  let stressLimit = (${MLS_MPM_STRESS_CFL} * pm) / max(abs(forceCoeff) * subDt, 1e-8);
   var sScale = 1.0;
   if (maxAbsS > stressLimit) {
     sScale = stressLimit / maxAbsS;
@@ -2337,7 +2343,7 @@ export class MlsMpmSolver {
           const a = Math.abs(stress[k]!);
           if (a > maxAbsS) maxAbsS = a;
         }
-        const stressLimit = (0.4 * pm) / Math.max(Math.abs(forceCoeff) * dx, 1e-8);
+        const stressLimit = (MLS_MPM_STRESS_CFL * pm) / Math.max(Math.abs(forceCoeff) * subDt, 1e-8);
         const sScale = maxAbsS > stressLimit ? stressLimit / maxAbsS : 1.0;
 
         // Affine momentum matrix Q = forceCoeff * stress + m * C

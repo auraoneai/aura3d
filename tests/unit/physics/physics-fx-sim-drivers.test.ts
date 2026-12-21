@@ -275,6 +275,23 @@ describe("collision with Rapier colliders", () => {
     expect(body.velocity[1]).toBeCloseTo(0, 6);
   });
 
+  it("rope: a hose that swings onto a bar at 60 Hz stays whole and rests on it", () => {
+    const rope = physics.rope({ from: [-2, 3, 0], to: [1.8, 3, 0], segments: 40, style: "hose", radius: 0.06, pinStart: true, pinEnd: false });
+    const handle = recordingHandle();
+    const driver = simDriverOf(rope.toJSON())!;
+    const bar = staticWorld([{ shape: Shape.sphere(0.15), position: [0, 1.6, 0] }]);
+    for (let i = 0; i < 240; i++) driver.frame(frame(handle, { world: bar }));
+    expect(rope.rope.breakEvents).toHaveLength(0);
+    let clearance = Infinity, over = -Infinity;
+    for (let i = 0; i < rope.rope.nodeCount; i++) {
+      const [x, y] = rope.rope.getNodePosition(i);
+      clearance = Math.min(clearance, Math.hypot(x, y - 1.6));
+      if (x > 0.1) over = Math.max(over, y);
+    }
+    expect(clearance).toBeGreaterThan(0.15);
+    expect(over).toBeGreaterThan(0);
+  });
+
   it("drivers collide with the world the app loop passes in (rope drapes over a static box)", () => {
     const rope = physics.rope({ from: [-1, 1, 0], to: [1, 1, 0], segments: 12, pinStart: true, pinEnd: true });
     const world = staticWorld([{ shape: Shape.box(0.3, 0.5, 0.5), position: [0, 0.4, 0] }]);

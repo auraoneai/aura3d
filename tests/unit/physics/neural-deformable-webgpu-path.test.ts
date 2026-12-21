@@ -486,7 +486,11 @@ describe("NeuralDeformableSolver — WebGPU path", () => {
     expect(s0.damping).toBeCloseTo(Math.sqrt(0.9), 6);
     expect(s0.dragScale).toBeCloseTo(Math.max(0.85, 1 - solver.getWeaveProperties().drag * 0.01), 6); // silk drag
     expect(s0.gravity).toEqual([0, -9, 0.25]);
-    expect(s0.wind).toEqual([0.5, 0, 1.5]);
+    // Newtons per vertex: drag of the [0.5, 0, 1.5] m/s wind on one vertex's share of the cloth.
+    expect(s0.wind[1]).toBe(0);
+    expect(s0.wind[2]! / s0.wind[0]!).toBeCloseTo(3, 5);
+    expect(s0.wind[2]!).toBeGreaterThan(0);
+    expect(s0.wind[2]!).toBeLessThan(1);
     expect(s0.groundY).toBeCloseTo(-1.5, 6);
     expect(s0.contactMargin).toBeCloseTo(0.04, 6);
     expect(s0.tearThreshold).toBeCloseTo(solver.tearThreshold, 6);

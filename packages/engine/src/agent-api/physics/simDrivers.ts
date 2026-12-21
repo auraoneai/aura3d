@@ -401,8 +401,8 @@ export abstract class SimDriverBase<TStats> implements AuraSimDriver {
   protected readonly coupling: Required<AuraSimCouplingOptions>;
   private manualSinceFrame = false;
   protected dirty = true;
-  private lastWorld: AuraSimColliderWorld | undefined;
-  private lastTransform: SimTransform = IDENTITY;
+  protected lastWorld: AuraSimColliderWorld | undefined;
+  protected lastTransform: SimTransform = IDENTITY;
   private readonly reported = new Set<string>();
   /** Collision stats of the latest step (for tests and diagnostics). */
   lastCollision: AuraSimCollisionStats = { colliders: 0, contacts: 0 };

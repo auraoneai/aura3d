@@ -1591,9 +1591,17 @@ fn solve_constraints_and_sdf_contact(@builtin(global_invocation_id) gid: vec3<u3
 /* 4. NeuralDeformableSolver — Softbody, Cosserat Hair Rods & Tearing Cloth  */
 /* ========================================================================= */
 
+/**
+ * What a deformable simulates. `positions` + `indices` is any triangle mesh: `tearingCloth` weaves along its edges and
+ * `softbody` fills it with elastic tetrahedra (or uses `tetrahedra`). Vertices at one point are welded, so a mesh with
+ * split normals stays closed. Without `positions` the solver builds its own sheet (`gridCols` x `gridRows`), cube or
+ * hair strands.
+ */
 export interface DeformableMeshInput {
   readonly positions?: Float32Array | readonly number[];
   readonly indices?: Uint16Array | Uint32Array | readonly number[];
+  readonly uvs?: Float32Array | readonly number[];
+  /** Four vertex indices per tetrahedron (`softbody`); without `indices` their outer faces are drawn. */
   readonly tetrahedra?: Uint32Array | readonly number[];
   readonly gridCols?: number;
   readonly gridRows?: number;
@@ -1605,6 +1613,16 @@ export interface DeformableMeshInput {
   readonly pinnedIndices?: readonly number[];
 }
 
+const AIR_DENSITY_KG_M3 = 1.2;
+
+interface WeldedMesh {
+  readonly positions: Float32Array;
+  readonly uvs: Float32Array;
+  readonly indices: readonly number[];
+  readonly pinned: ReadonlySet<number>;
+  readonly tetrahedra?: readonly number[];
+}
+
 export interface NeuralDeformableOptions {
   readonly mode?: DeformableMode;
   readonly weave?: ClothWeavePreset;
@@ -1612,6 +1630,7 @@ export interface NeuralDeformableOptions {
   readonly sdfColliders?: readonly SdfVolume3D[];
   readonly resolution?: SdfResolution;
   readonly gravity?: DeformableVec3;
+  /** `tearingCloth`: air velocity in m/s, pushing each vertex in proportion to the cloth area it carries. Other modes: force per vertex in newtons. */
   readonly wind?: DeformableVec3;
   readonly substeps?: number;
   readonly vCycles?: number;
@@ -1928,6 +1947,7 @@ export class NeuralDeformableSolver {
   private readonly triEdgeMap: Map<string, number[]> = new Map();
 
   private readonly gravity: [number, number, number];
+  /** Force per vertex in newtons (the shaders and the CPU step multiply it by the inverse mass). */
   private readonly wind: [number, number, number];
   private substeps: number;
   private vCycles: number;
@@ -2064,6 +2084,19 @@ export class NeuralDeformableSolver {
     this.invMasses = built.invMasses;
     this.baseIndices = built.indices;
     this.indices = built.indices.slice();
+
+    if (mode === "tearingCloth") {
+      // Drag of moving air on the cloth area one vertex carries: 1/2 rho |v| v A.
+      let area = 0;
+      for (let t = 0; t < this.baseIndices.length; t += 3) {
+        const p = this.positions, a = this.baseIndices[t]! * 3, b = this.baseIndices[t + 1]! * 3, c = this.baseIndices[t + 2]! * 3;
+        const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!;
+        const vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+        area += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+      }
+      const drag = 0.5 * AIR_DENSITY_KG_M3 * Math.hypot(...this.wind) * area / this.vertexCount;
+      this.wind = [this.wind[0] * drag, this.wind[1] * drag, this.wind[2] * drag];
+    }
 
     const triCount = Math.floor(this.baseIndices.length / 3);
     this.triangleActive = new Uint8Array(triCount);
@@ -3112,7 +3145,133 @@ export class NeuralDeformableSolver {
     return this.buildSoftbodyTopology(mesh);
   }
 
+  /** Weld the vertices of a caller mesh (render meshes split them at normals and uv seams) and remap its indices and pins. */
+  private weldMesh(mesh: DeformableMeshInput): WeldedMesh | undefined {
+    const source = mesh.positions;
+    if (!source || source.length < 9) return undefined;
+    if (source.length % 3 !== 0) throw new RangeError("NeuralDeformableSolver: mesh.positions must hold x, y, z triples.");
+    const count = source.length / 3;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < source.length; i++) {
+      const v = source[i]!;
+      if (!Number.isFinite(v)) throw new RangeError("NeuralDeformableSolver: mesh.positions must be finite.");
+      if (v < lo[i % 3]!) lo[i % 3] = v;
+      if (v > hi[i % 3]!) hi[i % 3] = v;
+    }
+    const cell = Math.max(1e-7, Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) * 1e-5);
+    const remap = new Uint32Array(count);
+    const seen = new Map<string, number>();
+    const kept: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const key = `${Math.round(source[i * 3]! / cell)},${Math.round(source[i * 3 + 1]! / cell)},${Math.round(source[i * 3 + 2]! / cell)}`;
+      let id = seen.get(key);
+      if (id === undefined) {
+        id = kept.length;
+        seen.set(key, id);
+        kept.push(i);
+      }
+      remap[i] = id;
+    }
+    const mapped = (index: number, what: string): number => {
+      if (!Number.isInteger(index) || index < 0 || index >= count) throw new RangeError(`NeuralDeformableSolver: mesh.${what} refers to vertex ${index} of ${count}.`);
+      return remap[index]!;
+    };
+    const indices: number[] = [];
+    if (mesh.indices) {
+      for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
+        const a = mapped(mesh.indices[t]!, "indices"), b = mapped(mesh.indices[t + 1]!, "indices"), c = mapped(mesh.indices[t + 2]!, "indices");
+        if (a !== b && b !== c && c !== a) indices.push(a, b, c);
+      }
+    } else if (!mesh.tetrahedra) {
+      for (let i = 0; i + 2 < count; i += 3) {
+        const a = remap[i]!, b = remap[i + 1]!, c = remap[i + 2]!;
+        if (a !== b && b !== c && c !== a) indices.push(a, b, c);
+      }
+    }
+    const positions = new Float32Array(kept.length * 3);
+    const uvs = new Float32Array(kept.length * 2);
+    kept.forEach((from, id) => {
+      for (let c = 0; c < 3; c++) positions[id * 3 + c] = source[from * 3 + c]!;
+      uvs[id * 2] = mesh.uvs?.[from * 2] ?? (hi[0]! > lo[0]! ? (source[from * 3]! - lo[0]!) / (hi[0]! - lo[0]!) : 0);
+      const axis = hi[1]! - lo[1]! > hi[2]! - lo[2]! ? 1 : 2;
+      uvs[id * 2 + 1] = mesh.uvs?.[from * 2 + 1] ?? (hi[axis]! > lo[axis]! ? (source[from * 3 + axis]! - lo[axis]!) / (hi[axis]! - lo[axis]!) : 0);
+    });
+    const pinned = new Set<number>();
+    for (const index of mesh.pinnedIndices ?? []) if (index >= 0 && index < count) pinned.add(remap[index]!);
+    const tetrahedra = mesh.tetrahedra ? Array.from(mesh.tetrahedra, (index) => mapped(index, "tetrahedra")) : undefined;
+    return { positions, uvs, indices, pinned, ...(tetrahedra ? { tetrahedra } : {}) };
+  }
+
+  /** Cloth over an arbitrary triangle mesh: warp and weft along the sheet's axes, shear across them, bend over each shared edge. */
+  private buildClothFromMesh(mesh: WeldedMesh) {
+    const { positions, uvs, indices, pinned } = mesh;
+    const weaveMat = CLOTH_WEAVE_MATERIALS[this.weave];
+    const vCount = positions.length / 3;
+    const areas = new Float32Array(vCount);
+    const normals = new Float32Array(vCount * 3);
+    const mean: [number, number, number] = [0, 0, 0];
+    for (let t = 0; t < indices.length; t += 3) {
+      const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3;
+      const ux = positions[b]! - positions[a]!, uy = positions[b + 1]! - positions[a + 1]!, uz = positions[b + 2]! - positions[a + 2]!;
+      const vx = positions[c]! - positions[a]!, vy = positions[c + 1]! - positions[a + 1]!, vz = positions[c + 2]! - positions[a + 2]!;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      mean[0] += nx; mean[1] += ny; mean[2] += nz;
+      for (let k = 0; k < 3; k++) areas[indices[t + k]!] = areas[indices[t + k]!]! + Math.hypot(nx, ny, nz) / 6;
+    }
+    // Warp follows world X in the sheet's mean plane, or world Z where X is its normal.
+    const length = Math.hypot(...mean) || 1;
+    const n = mean.map((v) => v / length) as [number, number, number];
+    const seed: [number, number, number] = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
+    const along = seed[0] * n[0] + seed[1] * n[1] + seed[2] * n[2];
+    const warp = seed.map((v, i) => v - n[i]! * along) as [number, number, number];
+    const warpLength = Math.hypot(...warp) || 1;
+
+    const invMasses = new Float32Array(vCount);
+    for (let i = 0; i < vCount; i++) {
+      normals[i * 3] = n[0]; normals[i * 3 + 1] = n[1]; normals[i * 3 + 2] = n[2];
+      invMasses[i] = pinned.has(i) ? 0 : 1 / Math.max(0.01, areas[i]! * weaveMat.densityKgM2);
+    }
+
+    const seen = new Set<string>();
+    const addEdge = (a: number, b: number, kind?: "bend" | "shear"): InternalEdge["kind"] | undefined => {
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+      if (a === b || seen.has(key)) return undefined;
+      seen.add(key);
+      const dx = positions[b * 3]! - positions[a * 3]!, dy = positions[b * 3 + 1]! - positions[a * 3 + 1]!, dz = positions[b * 3 + 2]! - positions[a * 3 + 2]!;
+      const restLen = Math.hypot(dx, dy, dz);
+      if (restLen <= 1e-6) return undefined;
+      const cos = Math.abs(dx * warp[0] + dy * warp[1] + dz * warp[2]) / (restLen * warpLength);
+      const resolved = kind ?? (cos > 0.924 ? "warp" : cos < 0.383 ? "weft" : "shear");
+      const stiffness = resolved === "warp" ? weaveMat.warpStiffness : resolved === "weft" ? weaveMat.weftStiffness
+        : resolved === "shear" ? weaveMat.shearStiffness : weaveMat.bendStiffness;
+      this.edges.push({ a, b, restLen, stiffness, kind: resolved, torn: false, lastStrain: 0 });
+      return resolved;
+    };
+    const shared = new Map<string, { readonly a: number; readonly b: number; readonly opposite: number[] }>();
+    for (let t = 0; t < indices.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const a = indices[t + k]!, b = indices[t + ((k + 1) % 3)]!, c = indices[t + ((k + 2) % 3)]!;
+        const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+        const entry = shared.get(key);
+        if (entry) entry.opposite.push(c);
+        else shared.set(key, { a, b, opposite: [c] });
+      }
+    }
+    const diagonals: [number, number, "bend" | "shear"][] = [];
+    for (const { a, b, opposite } of shared.values()) {
+      const kind = addEdge(a, b);
+      // Across a quad's drawn diagonal lies its other diagonal; across a warp or weft edge the pair resists folding.
+      if (opposite.length === 2) diagonals.push([opposite[0]!, opposite[1]!, kind === "shear" ? "shear" : "bend"]);
+    }
+    for (const [a, b, kind] of diagonals) addEdge(a, b, kind);
+
+    return { positions, normals, uvs, invMasses, indices: Uint32Array.from(indices) };
+  }
+
   private buildTearingClothTopology(mesh?: DeformableMeshInput) {
+    const isGrid = mesh?.gridCols !== undefined && mesh.gridRows !== undefined;
+    const welded = mesh?.positions && !isGrid ? this.weldMesh(mesh) : undefined;
+    if (welded) return this.buildClothFromMesh(welded);
     const cols = Math.max(3, Math.floor(mesh?.gridCols ?? 8));
     const rows = Math.max(3, Math.floor(mesh?.gridRows ?? 8));
     const width = mesh?.width ?? 1.6;
@@ -3291,7 +3450,85 @@ export class NeuralDeformableSolver {
     };
   }
 
+  /**
+   * Soft body over a caller mesh. Without `tetrahedra` every surface triangle spans a tetrahedron to an added vertex at
+   * the centroid, which holds the volume of a closed, roughly convex mesh.
+   */
+  private buildSoftbodyFromMesh(mesh: WeldedMesh) {
+    let { positions, uvs } = mesh;
+    const surface = mesh.indices.slice();
+    const tets = mesh.tetrahedra?.slice() ?? [];
+    const surfaceVertices = positions.length / 3;
+    if (!mesh.tetrahedra) {
+      const centre = [0, 0, 0];
+      for (let i = 0; i < positions.length; i++) centre[i % 3] = centre[i % 3]! + positions[i]! / surfaceVertices;
+      positions = Float32Array.from([...positions, ...centre]);
+      uvs = Float32Array.from([...uvs, 0.5, 0.5]);
+      for (let t = 0; t < surface.length; t += 3) tets.push(surfaceVertices, surface[t]!, surface[t + 1]!, surface[t + 2]!);
+    } else if (surface.length === 0) {
+      // Outer faces: the ones a single tetrahedron owns, wound away from its fourth vertex.
+      const faces = new Map<string, [number, number, number, number] | null>();
+      for (let t = 0; t + 3 < tets.length; t += 4) {
+        for (let k = 0; k < 4; k++) {
+          const face = [0, 1, 2, 3].filter((j) => j !== k).map((j) => tets[t + j]!);
+          const key = face.slice().sort((x, y) => x - y).join(":");
+          faces.set(key, faces.has(key) ? null : [face[0]!, face[1]!, face[2]!, tets[t + k]!]);
+        }
+      }
+      for (const face of faces.values()) {
+        if (!face) continue;
+        const [a, b, c, inner] = face;
+        surface.push(...(this.signedVolume6(positions, inner, a, b, c) > 0 ? [a, b, c] : [a, c, b]));
+      }
+    }
+    const vCount = positions.length / 3;
+    const invMasses = new Float32Array(vCount);
+    // 6.75 kg in total like the built-in cube, so mass and stiffness defaults carry over to any resolution.
+    for (let i = 0; i < vCount; i++) invMasses[i] = mesh.pinned.has(i) ? 0 : vCount / 6.75;
+    const seen = new Set<string>();
+    for (let t = 0; t + 3 < tets.length; t += 4) {
+      const [i0, i1, i2, i3] = [tets[t]!, tets[t + 1]!, tets[t + 2]!, tets[t + 3]!];
+      this.pushTetrahedron(positions, i0, i1, i2, i3);
+      for (const [a, b] of [[i0, i1], [i0, i2], [i0, i3], [i1, i2], [i1, i3], [i2, i3]] as const) this.pushStructuralEdge(positions, seen, a, b);
+    }
+    for (let t = 0; t < surface.length; t += 3) {
+      for (let k = 0; k < 3; k++) this.pushStructuralEdge(positions, seen, surface[t + k]!, surface[t + ((k + 1) % 3)]!);
+    }
+    if (this.tets.length === 0) throw new RangeError("NeuralDeformableSolver: the softbody mesh encloses no volume; pass a closed mesh or `tetrahedra`.");
+    return { positions, normals: new Float32Array(vCount * 3), uvs, invMasses, indices: Uint32Array.from(surface) };
+  }
+
+  /** Six times the signed volume of the tetrahedron `i0 i1 i2 i3`. */
+  private signedVolume6(p: Float32Array, i0: number, i1: number, i2: number, i3: number): number {
+    const x = p[i0 * 3]!, y = p[i0 * 3 + 1]!, z = p[i0 * 3 + 2]!;
+    const ax = p[i1 * 3]! - x, ay = p[i1 * 3 + 1]! - y, az = p[i1 * 3 + 2]! - z;
+    const bx = p[i2 * 3]! - x, by = p[i2 * 3 + 1]! - y, bz = p[i2 * 3 + 2]! - z;
+    const cx = p[i3 * 3]! - x, cy = p[i3 * 3 + 1]! - y, cz = p[i3 * 3 + 2]! - z;
+    return ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+  }
+
+  /** Add one rest-pose tetrahedron with positive orientation; a flat one is skipped. */
+  private pushTetrahedron(positions: Float32Array, i0: number, i1: number, i2: number, i3: number): void {
+    const volume = this.signedVolume6(positions, i0, i1, i2, i3);
+    const [c, d] = volume < 0 ? [i3, i2] : [i2, i3];
+    if (Math.abs(volume) < 1e-8) return;
+    const e = (i: number, axis: number): number => positions[i * 3 + axis]! - positions[i0 * 3 + axis]!;
+    // Row-major Dm = [c1 c2 c3]
+    const dmInv = invert3x3([e(i1, 0), e(c, 0), e(d, 0), e(i1, 1), e(c, 1), e(d, 1), e(i1, 2), e(c, 2), e(d, 2)]);
+    if (dmInv) this.tets.push({ i0, i1, i2: c, i3: d, restVol: Math.abs(volume) / 6, dmInv });
+  }
+
+  private pushStructuralEdge(positions: Float32Array, seen: Set<string>, a: number, b: number): void {
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const restLen = Math.hypot(positions[b * 3]! - positions[a * 3]!, positions[b * 3 + 1]! - positions[a * 3 + 1]!, positions[b * 3 + 2]! - positions[a * 3 + 2]!);
+    if (restLen > 1e-6) this.edges.push({ a, b, restLen, stiffness: 0.72, kind: "structural", torn: false, lastStrain: 0 });
+  }
+
   private buildSoftbodyTopology(mesh?: DeformableMeshInput) {
+    const welded = mesh?.positions ? this.weldMesh(mesh) : undefined;
+    if (welded) return this.buildSoftbodyFromMesh(welded);
     // Default 3x3x3 tetrahedralized elastic cube (27 vertices, 40 Kuhn/5-split tetrahedra)
     const nx = 3, ny = 3, nz = 3;
     const size = mesh?.width ?? 0.8;
@@ -3317,46 +3554,9 @@ export class NeuralDeformableSolver {
       }
     }
 
-    const addTet = (i0: number, i1: number, i2: number, i3: number): void => {
-      const p0x = positions[i0 * 3]!, p0y = positions[i0 * 3 + 1]!, p0z = positions[i0 * 3 + 2]!;
-      const e1x = positions[i1 * 3]! - p0x, e1y = positions[i1 * 3 + 1]! - p0y, e1z = positions[i1 * 3 + 2]! - p0z;
-      const e2x = positions[i2 * 3]! - p0x, e2y = positions[i2 * 3 + 1]! - p0y, e2z = positions[i2 * 3 + 2]! - p0z;
-      const e3x = positions[i3 * 3]! - p0x, e3y = positions[i3 * 3 + 1]! - p0y, e3z = positions[i3 * 3 + 2]! - p0z;
-      // Ensure positive signed volume (swap i2, i3 if negative)
-      let vol6 =
-        e1x * (e2y * e3z - e2z * e3y) -
-        e1y * (e2x * e3z - e2z * e3x) +
-        e1z * (e2x * e3y - e2y * e3x);
-      let a = i0, b = i1, c = i2, d = i3;
-      if (vol6 < 0) {
-        c = i3;
-        d = i2;
-        vol6 = -vol6;
-      }
-      if (vol6 < 1e-8) return;
-      const c1x = positions[b * 3]! - p0x, c1y = positions[b * 3 + 1]! - p0y, c1z = positions[b * 3 + 2]! - p0z;
-      const c2x = positions[c * 3]! - p0x, c2y = positions[c * 3 + 1]! - p0y, c2z = positions[c * 3 + 2]! - p0z;
-      const c3x = positions[d * 3]! - p0x, c3y = positions[d * 3 + 1]! - p0y, c3z = positions[d * 3 + 2]! - p0z;
-      // Row-major Dm = [c1 c2 c3]
-      const dmInv = invert3x3([c1x, c2x, c3x, c1y, c2y, c3y, c1z, c2z, c3z]);
-      if (!dmInv) return;
-      this.tets.push({ i0: a, i1: b, i2: c, i3: d, restVol: vol6 / 6, dmInv });
-    };
-
+    const addTet = (i0: number, i1: number, i2: number, i3: number): void => this.pushTetrahedron(positions, i0, i1, i2, i3);
     const edgeSeen = new Set<string>();
-    const addStructEdge = (a: number, b: number): void => {
-      const k = a < b ? `${a}:${b}` : `${b}:${a}`;
-      if (edgeSeen.has(k)) return;
-      edgeSeen.add(k);
-      const restLen = Math.hypot(
-        positions[b * 3]! - positions[a * 3]!,
-        positions[b * 3 + 1]! - positions[a * 3 + 1]!,
-        positions[b * 3 + 2]! - positions[a * 3 + 2]!
-      );
-      if (restLen > 1e-6) {
-        this.edges.push({ a, b, restLen, stiffness: 0.72, kind: "structural", torn: false, lastStrain: 0 });
-      }
-    };
+    const addStructEdge = (a: number, b: number): void => this.pushStructuralEdge(positions, edgeSeen, a, b);
 
     for (let iz = 0; iz < nz - 1; iz++) {
       for (let iy = 0; iy < ny - 1; iy++) {
