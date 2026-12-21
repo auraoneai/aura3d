@@ -263,7 +263,7 @@ describe("reflection surface contracts", () => {
     expect(floor.report.claimBoundary).toMatch(/not proof of planar reflection/i);
   });
 
-  it("returns unsupported descriptors for SSR, refraction, and planar reflector claims while requiring a capture owner for cube probes", () => {
+  it("returns an unsupported SSR descriptor and renderer-awaiting refraction / planar descriptors while requiring a capture owner for cube probes", () => {
     const ssr = createReflectionSurface({ id: "hero-ssr", kind: "screen-space-reflection" });
     const glass = createReflectionSurface({ id: "glass", kind: "refractor-glass" });
     const planar = createReflectionSurface({ id: "mirror", kind: "planar-reflector" });
@@ -274,8 +274,10 @@ describe("reflection surface contracts", () => {
     expect(ssr.report.trueReflection).toBe(false);
     expect(ssr.report.unsupportedRequests.join(" ")).toMatch(/requires a successfully executed ScreenSpaceReflectionPass/i);
     expect(ssr.report.unsupportedRequests.join(" ")).toMatch(/live scene color\/depth and normal-mask targets/i);
-    expect(glass.report.unsupportedRequests.join(" ")).toMatch(/scene-space refraction/i);
-    expect(planar.report.requiresRendererPath).toContain("mirror-camera-render-target");
+    expect(glass.report.status).toBe("helper");
+    expect(glass.report.trueReflection).toBe(false);
+    expect(glass.report.unsupportedRequests.join(" ")).toMatch(/pass `renderer`/);
+    expect(planar.report.requiresRendererPath).toEqual(["renderer option or capture result"]);
     expect(probe.probe).toEqual({ id: "unit-probe", position: [1, 2, 3], radius: 4, intensity: 0.8 });
     expect(probe.report.status).toBe("helper");
     expect(probe.report.unsupportedRequests.join(" ")).toMatch(/provide CubeCameraReflectionCapture/i);

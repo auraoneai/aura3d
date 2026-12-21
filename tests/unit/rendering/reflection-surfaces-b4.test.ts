@@ -109,7 +109,8 @@ describe("B4 reflection surface status promotion", () => {
 
   it("promotes planar-reflector and reflective-floor only with a mirror binding", () => {
     const unboundPlanar = createReflectionSurface({ id: "planar", kind: "planar-reflector" });
-    expect(unboundPlanar.report.status).toBe("unsupported");
+    expect(unboundPlanar.report.status).toBe("helper");
+    expect(unboundPlanar.report.trueReflection).toBe(false);
     const unboundFloor = createReflectionSurface({ id: "floor", kind: "reflective-floor" });
     expect(unboundFloor.report.status).toBe("helper");
     expect(unboundFloor.report.trueReflection).toBe(false);
@@ -129,8 +130,8 @@ describe("B4 reflection surface status promotion", () => {
   });
 
   it("promotes glass and water only with their bindings and keeps SSR unsupported", () => {
-    expect(createReflectionSurface({ id: "glass", kind: "refractor-glass" }).report.status).toBe("unsupported");
-    expect(createReflectionSurface({ id: "water", kind: "water-refraction" }).report.status).toBe("unsupported");
+    expect(createReflectionSurface({ id: "glass", kind: "refractor-glass" }).report.status).toBe("helper");
+    expect(createReflectionSurface({ id: "water", kind: "water-refraction" }).report.status).toBe("helper");
     expect(createReflectionSurface({ id: "ssr", kind: "screen-space-reflection" }).report.status).toBe("unsupported");
 
     const glass = glassBinding();

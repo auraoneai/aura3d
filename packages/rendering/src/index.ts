@@ -1331,6 +1331,23 @@ export { CubeCameraReflectionCapture } from "./ReflectionProbe.js";
 export { createCubeCamera } from "./CubeCamera.js";
 export type { CubeCamera, CubeCameraOptions } from "./CubeCamera.js";
 export { createReflectionSurface } from "./ReflectionSurfaces.js";
+export {
+  LiveReflectionSurface,
+  LiveReflectionSurfaceMaterial,
+  fitLiveReflectionPaneFrustum,
+  liveReflectionPaneAxes,
+  liveReflectionSurfaceUniforms,
+  resolveLiveReflectionSurfaceOptions
+} from "./LiveReflectionSurface.js";
+export type {
+  LiveReflectionCaptureSource,
+  LiveReflectionSurfaceFrame,
+  LiveReflectionSurfaceKind,
+  LiveReflectionSurfaceOptions,
+  LiveReflectionSurfaceUpdate,
+  ResolvedLiveReflectionSurfaceOptions
+} from "./LiveReflectionSurface.js";
+export { liveReflectionSurfaceShader, type LiveReflectionSurfaceShaderVariant } from "./LiveReflectionSurfaceShader.js";
 // T5.3: "./RenderQueue.js" names had no importers — removed from the barrel.
 // T5.3: "./RenderState.js" names had no importers — removed from the barrel.
 // T5.3: "./ResourceLifecycle.js" names had no importers — removed from the barrel.
