@@ -34,8 +34,8 @@ function stage(): SceneBuilder {
     .add(lights.directional({ name: "key", position: [3, 4, 5], target: [0, 0, 0], intensity: 2.2 }))
     .camera(camera.perspective({ position: [0, 0.35, 6.2], target: [0, 0.1, 0], fov: 42 }));
   built = built.add(primitives.box({ name: "backdrop", size: [9, 4.4, 0.05], position: [0, 0.5, -1.6], material: material.pbr({ color: "#f2f2f2", roughness: 0.9 }) }));
-  for (let stripe = 0; stripe < 12; stripe += 1) {
-    built = built.add(primitives.box({ name: `stripe-${stripe}`, size: [0.32, 4.4, 0.02], position: [-4.2 + stripe * 0.76, 0.5, -1.56], material: material.pbr({ color: "#0b0b0b", roughness: 0.9 }) }));
+  for (let stripe = 0; stripe < 24; stripe += 1) {
+    built = built.add(primitives.box({ name: `stripe-${stripe}`, size: [0.16, 4.4, 0.02], position: [-4.3 + stripe * 0.38, 0.5, -1.56], material: material.pbr({ color: "#0b0b0b", roughness: 0.9 }) }));
   }
   return built.add(primitives.box({ name: "floor", size: [9, 0.05, 4], position: [0, -0.62, 0], material: material.pbr({ color: "#5b6270", roughness: 0.7 }) }));
 }

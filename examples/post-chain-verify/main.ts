@@ -23,7 +23,7 @@ import {
   type AuraApp,
   type AuraSceneBuilder
 } from "@aura3d/engine";
-import { Geometry, Renderer, UnlitMaterial, createDepthTextureBinding } from "@aura3d/rendering";
+import { Geometry, Renderer, UnlitMaterial, createDepthTextureBinding, resolveQrFlags, setRendererQrFlags } from "@aura3d/rendering";
 
 type Backend = "webgl2" | "webgpu";
 type Quality = "low" | "medium" | "high" | "ultra";
@@ -157,6 +157,9 @@ const CALLER_DEPTH_CASE: SelfRunningCase = {
     canvas.width = width; canvas.height = height;
     canvas.style.cssText = "width:100vw;height:100vh;display:block";
     host.append(canvas);
+    // The flags every engine app resolves: a bare renderer without them stays on the pre-generator programs, whose unlit
+    // shader has no WGSL.
+    setRendererQrFlags(resolveQrFlags({ url: location.href }));
     const renderer = await Renderer.create({ backend: requested, canvas, width, height, clearColor: [0.55, 0.57, 0.6, 1] });
     const data = new Float32Array(width * height);
     for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data[y * width + x] = y > height / 3 && y < (2 * height) / 3 && x < width / 2 ? 0.4 : 0.9;

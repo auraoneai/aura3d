@@ -79,7 +79,14 @@ fn fs_mb_reconstruct(@builtin(position) frag_coord: vec4<f32>) -> @location(0) v
   let tile = clamp(depth_pixel / max(u_params.tile_size, 1), vec2<i32>(0), neighbor_max);
   let winner = textureLoad(u_neighbor_tex, tile, 0);
   let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), depth_max);
-  if (abs(textureLoad(u_linear_depth_tex, origin, 0).r - z_self) >= 0.05) { return src; }
+  // The dilated velocity's owner is the nearest texel of its 3x3 window (see the GLSL twin).
+  var z_owner = 1e30;
+  for (var oy = -1; oy <= 1; oy = oy + 1) {
+    for (var ox = -1; ox <= 1; ox = ox + 1) {
+      z_owner = min(z_owner, textureLoad(u_linear_depth_tex, clamp(origin + vec2<i32>(ox, oy), vec2<i32>(0), depth_max), 0).r);
+    }
+  }
+  if (abs(z_owner - z_self) >= 0.05) { return src; }
   let velocity = clamp(winner.rg, vec2<f32>(-1e10), vec2<f32>(1e10));
   var velocity_px = velocity * clamp(u_params.shutter, -1e10, 1e10) * vec2<f32>(size);
   let component = max(abs(velocity_px.x), abs(velocity_px.y));

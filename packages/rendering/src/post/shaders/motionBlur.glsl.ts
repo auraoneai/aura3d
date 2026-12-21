@@ -92,7 +92,12 @@ void main() {
   // overflow while normalizing very large, finite velocities.
   vec4 winner = texelFetch(u_neighbor, tile, 0);
   ivec2 origin = clamp(ivec2(winner.zw), ivec2(0), depthMax);
-  if (abs(texelFetch(u_linearDepth, origin, 0).r - zSelf) >= 0.05) { o_color = src; return; }
+  // The winning velocity comes from the dilated buffer: at a silhouette (where a mover is fastest) the winning texel is
+  // usually a background texel that took its nearest 3x3 neighbour's velocity, so compare against that neighbour's depth.
+  float zOwner = 1e30;
+  for (int y = -1; y <= 1; y += 1) for (int x = -1; x <= 1; x += 1)
+    zOwner = min(zOwner, texelFetch(u_linearDepth, clamp(origin + ivec2(x, y), ivec2(0), depthMax), 0).r);
+  if (abs(zOwner - zSelf) >= 0.05) { o_color = src; return; }
   vec2 velocity = clamp(winner.rg, vec2(-1e10), vec2(1e10));
   vec2 velocityPx = velocity * clamp(u_shutter, -1e10, 1e10) * vec2(size);
   float component = max(abs(velocityPx.x), abs(velocityPx.y));

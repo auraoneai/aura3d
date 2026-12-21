@@ -4452,7 +4452,9 @@ export class ForwardPass extends BaseRenderPass {
     const INDIRECT_FRACTION_FEATURE_ID = "prd03.indirectFraction";
     if (device.kind === "webgpu" && selected[INDIRECT_FRACTION_FEATURE_ID] !== undefined) {
       const target = device.getRenderTarget?.();
-      if (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f") delete selected[INDIRECT_FRACTION_FEATURE_ID];
+      // Direct sRGB output (no post chain) has no AO apply to read the tag, and its alpha is the display's.
+      if (this.options.outputColorSpace === "srgb"
+        || (target && !target.depthOnly && target.colorTexture.format !== "rgba16f" && target.colorTexture.format !== "rgba32f")) delete selected[INDIRECT_FRACTION_FEATURE_ID];
     }
     // Alpha-preserving output keeps opacity in colour alpha, so no draw writes the f_ind tag there (both backends; the
     // feature's own `select` applies the same rule when the frame context names this device).

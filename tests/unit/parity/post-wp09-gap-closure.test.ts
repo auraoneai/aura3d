@@ -49,10 +49,10 @@ describe("WP09 R187-691: motionBlur WGSL/GLSL parity", () => {
     expect(MB_NEIGHBOR_GLSL).toContain("float m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("let m = dot(v.xy, v.xy);");
     expect(MB_NEIGHBOR_WGSL).toContain("return best;");
-    expect(MB_RECONSTRUCT_GLSL).toContain("if (abs(texelFetch(u_linearDepth, origin, 0).r - zSelf) >= 0.05)");
+    expect(MB_RECONSTRUCT_GLSL).toContain("if (abs(zOwner - zSelf) >= 0.05)");
     expect(MB_RECONSTRUCT_WGSL).toContain("let winner = textureLoad(u_neighbor_tex, tile, 0);");
     expect(MB_RECONSTRUCT_WGSL).toContain("let origin = clamp(vec2<i32>(winner.zw), vec2<i32>(0), depth_max);");
-    expect(MB_RECONSTRUCT_WGSL).toContain("if (abs(textureLoad(u_linear_depth_tex, origin, 0).r - z_self) >= 0.05) { return src; }");
+    expect(MB_RECONSTRUCT_WGSL).toContain("if (abs(z_owner - z_self) >= 0.05) { return src; }");
   });
 });
 

@@ -37,6 +37,15 @@ describe("GU47 E-E outline targets: engine field", () => {
     expect(outlineTargetsField(node({ targets: [] }), SCENE_NODES)).toEqual({ targets: [] });
   });
 
+  it("a group target covers every node inside it, and a target may sit inside a group", () => {
+    const nodes = [{ kind: "group", name: "hero-rig", runtime: { id: "hero" }, children: [
+      { kind: "primitive", name: "hero-body" },
+      { kind: "group", name: "arm", children: [{ kind: "model", name: "sword", asset: { id: "blade" } }] }
+    ] }, { kind: "primitive", name: "floor" }];
+    expect(outlineTargetKeys(["hero"], nodes)).toEqual(["hero", "hero-body", "sword", "blade", "arm", "hero-rig"]);
+    expect(outlineTargetKeys(["sword"], nodes)).toEqual(["sword", "blade"]);
+  });
+
   it("the keys match the engine's render-item labels for the targets and nothing else", () => {
     const field = outlineTargetsField(node({ targets: ["rider", "hero"] }), SCENE_NODES);
     const keys = new Set(outlineTargetsOf({ color: [0, 0, 0, 255], width: 2, ...field })!);
