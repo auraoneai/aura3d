@@ -6890,6 +6890,25 @@ export class WebGPUDevice implements RenderDevice {
     }
   }
 
+  /**
+   * Screen-space GI (or SAO) applied in place to `target` outside the fused native chain: traces into a transient
+   * target, then copies the result back over `target`'s colour. Used when the frame's other passes force the
+   * per-pass route, so SSGI is never dropped on WebGPU. Returns false (and applies nothing) when `target` is
+   * multisampled or its colour format differs from the screen-light output, which only a fused chain can serve.
+   */
+  applyWebGPUScreenLightInPlace(target: RenderTarget, request: { readonly options: unknown; readonly camera: NativeAmbientOcclusionRequest["camera"] },
+    kind: "ssgi" | "sao", diagnosticToken?: PostDiagnosticToken): boolean {
+    const owned = this.requireRenderTarget(target);
+    if (owned.sampleCount !== 1 || owned.colorTexture.format !== "rgba16f" || target.depthOnly) return false;
+    const out = this.executeScreenLight(target, target, request.camera, { kind, options: request.options } as ScreenLight, diagnosticToken);
+    try {
+      this.copyRenderTargetColorRegion(out, target, { sourceX: 0, sourceY: 0, destinationX: 0, destinationY: 0, width: target.width, height: target.height });
+    } finally {
+      this.releaseTransientPostTarget(out);
+    }
+    return true;
+  }
+
   executeWebGPUAmbientOcclusion(source: RenderTarget, depthSource: RenderTarget, request: NativeAmbientOcclusionRequest,
     frameIndex = 0, diagnosticToken?: PostDiagnosticToken): RenderTarget {
     if (request.options.mode === "sao") {
@@ -11174,6 +11193,39 @@ export class WebGPUDevice implements RenderDevice {
         const native = this.getNativeSampledTexture(texture);
         return { ...resource, view: this.cachedTextureView(native, "2d-array:0:1", { dimension: "2d-array", baseMipLevel: 0, mipLevelCount: 1 }), native };
       }
+      if (resource.uniform === "u_a3dVoxelReflTexture") {
+        const texture = binding?.texture;
+        if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || texture.mipLevelCount !== 1
+          || !texture.usage.includes("sampled") || this.nativeStreamingLeases.has(texture) || !binding?.validate().ok
+          || binding.sampler.minFilter !== "nearest" || binding.sampler.magFilter !== "nearest" || binding.sampler.compare !== undefined) {
+          throw new RenderDeviceError("Voxel reflections require a live linear rgba32f load-only volume", "WEBGPU_ADVANCED_LIGHTING_INVALID", { binding: resource.uniform });
+        }
+        const resolution = command.uniforms?.get("u_a3dVoxelReflResolution");
+        const r = Array.isArray(resolution) || ArrayBuffer.isView(resolution) ? Array.from(resolution as ArrayLike<number>) : [];
+        if (r.length !== 4 || r.slice(0, 3).some(v => !Number.isSafeInteger(v) || v < 1 || v > 64) || !Number.isInteger(r[3]) || r[3]! < 1 || r[3]! > 7) {
+          throw new RenderDeviceError("Voxel reflection volume metadata is invalid", "WEBGPU_ADVANCED_LIGHTING_INVALID");
+        }
+        const native = this.getNativeSampledTexture(texture);
+        return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
+      }
+      if (resource.uniform === "u_a3dNativeDdgiTexture") {
+        const texture = binding?.texture;
+        if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || texture.mipLevelCount !== 1
+          || !texture.usage.includes("sampled") || this.nativeStreamingLeases.has(texture) || !binding?.validate().ok
+          || binding.sampler.minFilter !== "nearest" || binding.sampler.magFilter !== "nearest" || binding.sampler.compare !== undefined) {
+          throw new RenderDeviceError("DDGI requires a live linear rgba32f load-only atlas", "WEBGPU_ADVANCED_LIGHTING_INVALID", { binding: resource.uniform });
+        }
+        const counts = command.uniforms?.get("u_a3dNativeDdgiDimensions");
+        const config = command.uniforms?.get("u_a3dNativeDdgiConfig");
+        const c = Array.isArray(counts) || ArrayBuffer.isView(counts) ? Array.from(counts as ArrayLike<number>) : [];
+        const k = Array.isArray(config) || ArrayBuffer.isView(config) ? Array.from(config as ArrayLike<number>) : [];
+        if (c.length !== 4 || k.length !== 4 || c.slice(0, 3).some(v => !Number.isSafeInteger(v) || v < 1 || v > 64)
+          || texture.height !== k[1]! + c[1]! * (k[0]! + 2) || k[1] !== c[1]! * (c[3]! + 2)) {
+          throw new RenderDeviceError("DDGI atlas does not match its probe grid", "WEBGPU_ADVANCED_LIGHTING_INVALID");
+        }
+        const native = this.getNativeSampledTexture(texture);
+        return { ...resource, view: this.cachedTextureView(native, "2d:0:1", { dimension: "2d", baseMipLevel: 0, mipLevelCount: 1 }), native };
+      }
       if (resource.uniform === "u_a3dNativeProbeTexture" || resource.uniform === "u_a3dNativeVoxelTexture" || resource.uniform === "u_a3dNativeLightmapTexture") {
         const texture = binding?.texture;
         if (!texture || texture.disposed || texture.format !== "rgba32f" || texture.colorSpace !== "linear" || texture.mipLevelCount !== 1
@@ -11209,7 +11261,7 @@ export class WebGPUDevice implements RenderDevice {
             const cells = extents.map((extent, axis) => Math.fround(extent / grid[axis]!));
             const diagonal = Math.fround(Math.hypot(...extents));
             if (!Number.isInteger(config[0]) || config[0]! < 1 || config[0]! > 7 || !Number.isInteger(config[1]) || config[1]! < 1 || config[1]! > 128
-              || ![1, 5, 9].includes(config[2]!) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
+              || ![1, 5, 9].includes(Math.abs(config[2]!)) || config[3]! <= 0 || !Number.isFinite(diagonal) || !Number.isFinite(Math.fround(diagonal * 4))
               || config[3]! > diagonal * 4 || cells.some(cell => !(Math.fround(cell * 0.5) > 0) || !Number.isFinite(Math.fround(1 / cell)))) {
               throw new RenderDeviceError("Invalid voxel tracing configuration", "WEBGPU_ADVANCED_LIGHTING_INVALID");
             }
@@ -15618,7 +15670,7 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
     let tileY = max(i32(u_draw.materialFlags.z - fragmentPosition.y) / 64, 0);
     let plane = gridWidth * max(1, i32(ceil(u_draw.materialFlags.z / 64.0)));
     let slices = max(1, i32(indexDimensions.y) / plane);
-    let slice = clamp(i32(fragmentPosition.z * f32(slices)), 0, slices - 1);
+    let slice = clamp(i32(clamp(-log2(max(1.0 - fragmentPosition.z, 1.52587890625e-5)) * 0.0625, 0.0, 1.0) * f32(slices)), 0, slices - 1);
     let clusterIndex = clamp(slice * plane + tileY * gridWidth + tileX, 0, i32(indexDimensions.y) - 1);
     let clusterLightCount = min(i32(textureLoad(u_clusterLightIndices, vec2<i32>(0, clusterIndex), 0).g), 64);
     for (var clusteredIndex = 0; clusteredIndex < 64; clusteredIndex = clusteredIndex + 1) {
