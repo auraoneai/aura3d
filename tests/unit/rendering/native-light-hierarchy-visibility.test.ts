@@ -234,7 +234,9 @@ describe("hierarchical scene-light visibility", () => {
         blackboard: new Map()
       } as unknown as FrameContributorContext;
       const passes = contributor.passes!("shadows", context);
-      return passes.length ? (passes[0] as unknown as { sourceLight: object | null }).sourceLight : null;
+      // The pass marches every visible shadow-casting light, directional first; its first marched source is the sun
+      // the shading mask is published for (`sourceLight`).
+      return passes.length ? (passes[0] as unknown as { marched: readonly { source: object }[] }).marched[0]?.source ?? null : null;
     };
     try {
       expect(selected(false)).toBe(visibleSun);

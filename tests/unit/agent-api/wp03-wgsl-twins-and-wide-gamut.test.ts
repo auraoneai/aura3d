@@ -23,7 +23,8 @@ const MATERIAL_TWINS: readonly (readonly [string, AuraCustomMaterialSpec, boolea
   ["toon-plain", material.toon({ color: "#88aaff", steps: 4 }).custom!, true, true],
   ["toon-rim", material.toon({ color: "#88aaff", rim: { color: "#ffeecc", power: 4, intensity: 0.8 } }).custom!, true, true],
   ["toon-ramp-rim", material.toon({ color: "#ffffff", ramp: rampAsset, rim: { color: "#ffeecc", power: 3, intensity: 0.5 } }).custom!, true, true],
-  ["distance", material.distance({ referencePosition: [1, 2, 3], near: 0.5, far: 50 }).custom!, false, false],
+  // 6.1.4 L101: material.distance runs on the shared classic-material path (instanced, deformable, shadow-casting).
+  ["distance", material.distance({ referencePosition: [1, 2, 3], near: 0.5, far: 50 }).custom!, true, true],
   ["shadow-directional", material.shadow({ color: "#101820", opacity: 0.5 }).custom!, false, false],
   ["shadow-point", material.shadow({ light: "point", opacity: 0.4 }).custom!, false, false],
   ["shadow-spot", material.shadow({ light: "spot", opacity: 0.4 }).custom!, false, false]
