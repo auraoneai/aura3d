@@ -1348,6 +1348,13 @@ export type {
   ResolvedLiveReflectionSurfaceOptions
 } from "./LiveReflectionSurface.js";
 export { liveReflectionSurfaceShader, type LiveReflectionSurfaceShaderVariant } from "./LiveReflectionSurfaceShader.js";
+export {
+  MIN_REFLECTION_CAPTURE_RESOLUTION,
+  REFLECTION_CAPTURE_TIERS,
+  reflectionCaptureQuality,
+  reflectionCaptureQualityFor,
+  type ReflectionCaptureQuality
+} from "./quality/reflectionCaptureQuality.js";
 // T5.3: "./RenderQueue.js" names had no importers — removed from the barrel.
 // T5.3: "./RenderState.js" names had no importers — removed from the barrel.
 // T5.3: "./ResourceLifecycle.js" names had no importers — removed from the barrel.

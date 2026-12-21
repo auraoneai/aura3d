@@ -31,7 +31,7 @@ import { invertMat4, lookAtMat4, multiplyMat4, type Mat4 } from "@aura3d/scene/m
 import { computeStereoEyes } from "../stereoMath.js";
 import { isAuraCameraArrayNode, isAuraCameraStereoNode, isAuraCubeCameraNode, type AuraCameraArrayNode, type AuraCameraStereoNode, type AuraCubeCameraNode } from "../nodes/cameras.js";
 import { isAuraGlassSurfaceNode, isAuraMirrorSurfaceNode, isAuraReflectionSurfaceNode, type AuraGlassSurfaceNode, type AuraMirrorSurfaceNode, type AuraReflectionSurfaceNode } from "../nodes/surfaces.js";
-import { LiveReflectionSurface, liveReflectionPaneAxes, type LiveReflectionSurfaceFrame, type LiveReflectionSurfaceOptions } from "@aura3d/rendering";
+import { LiveReflectionSurface, liveReflectionPaneAxes, reflectionCaptureQualityFor, type LiveReflectionSurfaceFrame, type LiveReflectionSurfaceOptions, type ReflectionCaptureQuality } from "@aura3d/rendering";
 
 import { surfaceFrame } from "./paneProjection.js";
 import { localMatrixOf } from "../sceneGraph.js";
@@ -168,7 +168,7 @@ export function createProductionParitySurfaces(
       state = undefined;
     }
     if (!state) {
-      const surface = new LiveReflectionSurface(renderer, options);
+      const surface = new LiveReflectionSurface(renderer, { ...options, onDiagnostic: warn });
       state = { surface, signature, capture: surface };
       reflections.set(key, state);
     }
@@ -192,9 +192,24 @@ export function createProductionParitySurfaces(
   const mirrorKey = (node: AuraMirrorSurfaceNode): string => node.runtime?.id ?? node.name ?? "mirror";
   const cubeKey = (node: AuraCubeCameraNode): string => node.runtime?.id ?? node.name ?? "cube-camera";
 
-  const ensureMirror = (node: AuraMirrorSurfaceNode, key: string): MirrorState => {
+  // Tier / governor capture scaling for `surfaces.mirror` and `surfaces.glass` (same policy as live surfaces).
+  const paneCadence = new Map<string, { note?: string; frames: number; last?: { readonly texture: import("@aura3d/rendering").Texture; readonly revision: number; readonly transmission: number } }>();
+  const paneQuality = (key: string, label: string, authored: number): ReflectionCaptureQuality & { readonly due: boolean } => {
+    const quality = reflectionCaptureQualityFor(renderer.device, authored);
+    let entry = paneCadence.get(key);
+    if (!entry) paneCadence.set(key, entry = { frames: Number.POSITIVE_INFINITY });
+    if (quality.note !== entry.note) {
+      warn(quality.note ? `REFLECTION_QUALITY_REDUCED: ${label}: ${quality.note}.` : `REFLECTION_QUALITY_RESTORED: ${label} captures at ${quality.resolution} px every frame.`);
+      entry.note = quality.note;
+    }
+    entry.frames += 1;
+    const due = entry.frames >= quality.interval || !entry.last;
+    if (due) entry.frames = 0;
+    return { ...quality, due };
+  };
+  const ensureMirror = (node: AuraMirrorSurfaceNode, key: string, resolution: number): MirrorState => {
     let state = mirrors.get(key);
-    if (state && state.capture.resolution !== node.resolution) {
+    if (state && state.capture.resolution !== resolution) {
       state.capture.dispose();
       mirrors.delete(key);
       state = undefined;
@@ -203,7 +218,7 @@ export function createProductionParitySurfaces(
       state = {
         node,
         capture: new PlanarReflectionCapture(renderer.device, node.position?.[1] ?? 0, {
-          resolution: node.resolution,
+          resolution,
           label: `${key}-mirror`
         })
       };
@@ -331,6 +346,7 @@ export function createProductionParitySurfaces(
           cache.delete(key);
         }
       }
+      for (const key of paneCadence.keys()) if (!used.has(key)) paneCadence.delete(key);
       for (const [key, state] of shapes) if (!used.has(key)) {
         state.geometry.dispose();
         shapes.delete(key);
@@ -443,8 +459,17 @@ export function createProductionParitySurfaces(
             const direct = renderer.device.kind === "webgpu";
             let transmission = 1;
             let result;
-            if (node.surface === "mirror") {
-              const state = ensureMirror(node, key);
+            const quality = paneQuality(key, `${node.surface} "${name}"`, node.resolution);
+            const cadence = paneCadence.get(key)!;
+            if (!quality.due && cadence.last) {
+              result = cadence.last;
+              transmission = cadence.last.transmission;
+              if (node.surface === "mirror") {
+                ensureMirror(node, key, quality.resolution);
+                if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
+              }
+            } else if (node.surface === "mirror") {
+              const state = ensureMirror(node, key, quality.resolution);
               const capture = direct ? state.capture.captureTexture.bind(state.capture) : state.capture.capture.bind(state.capture);
               result = capture(frame => {
                 renderer.render({ ...scene, renderTarget: frame.renderTarget, cameraPosition: [...frame.mirror.eye] }, {
@@ -454,7 +479,7 @@ export function createProductionParitySurfaces(
               }, eye, pane.target, pane.vertical, pane.projectionMatrix, { point: pane.centre, normal: pane.normal });
               if (ids?.includes(name)) receivers.set(name, mirrorFootprint(pane.modelMatrix, node.geometry));
             } else {
-              const resolution = direct ? Math.max(1, Math.round(node.resolution / (1 + 8 * node.roughness))) : node.resolution;
+              const resolution = direct ? Math.max(1, Math.round(quality.resolution / (1 + 8 * node.roughness))) : quality.resolution;
               let state = glasses.get(key);
               if (state && (state.resolution !== resolution || state.absorption !== node.absorption)) {
                 state.capture.dispose();
@@ -480,6 +505,7 @@ export function createProductionParitySurfaces(
                 result = sampled;
               } else result = state.capture.capture(render, optics);
             }
+            if (quality.due) cadence.last = { texture: result.texture, revision: result.revision, transmission };
             const triangles = node.geometry ?? rectangle;
             const signature = JSON.stringify([triangles, pane.uv(0, 0), pane.uv(0, 1)]);
             let shape = shapes.get(key);
@@ -523,7 +549,7 @@ export function createProductionParitySurfaces(
             const update = surface.update({
               renderItems: [...baseItems()], collectedLights: source.collectedLights,
               environmentLighting: source.environmentLighting, environmentFog: source.environmentFog,
-              frustumCulling: source.frustumCulling
+              frustumCulling: source.frustumCulling, ...(source.shadow !== undefined ? { shadow: source.shadow } : {})
             }, eye, liveReflectionFrame(node, matrix));
             if (!update) {
               warn(`reflection "${name}" skipped: the camera lies in the surface plane`);
@@ -589,6 +615,7 @@ export function createProductionParitySurfaces(
       glasses.clear();
       for (const state of reflections.values()) state.capture.dispose();
       reflections.clear();
+      paneCadence.clear();
       for (const state of cubeCameras.values()) if (state.capture !== publishedCubes.get(cubeKey(state.node))) state.capture.dispose();
       for (const capture of publishedCubes.values()) capture.dispose();
       publishedCubes.clear();
