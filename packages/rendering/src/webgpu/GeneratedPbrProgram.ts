@@ -360,7 +360,7 @@ export function deformationUniforms(uniforms: ReadonlyMap<string, UniformValue>)
   };
 }
 
-function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
+function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: boolean; normalMap: boolean; diffuseMap: boolean; bumpMap: boolean; metalRoughMap: boolean; occlusionMap: boolean; emissiveMap: boolean; lobeMaps: LobeMaps; uv0: boolean; uv1: boolean; uv2: boolean; uv3: boolean; ibl: boolean; sampled: "none" | "cube" | "equirect"; procedural: boolean; localProbe: boolean; volume: boolean; advanced: "none" | "probe" | "voxel" | "lightmap"; lightmapUv: 0 | 1; lightmapAdd: boolean; directBound: number; sheen: boolean; coat: boolean; iridescence: boolean; anisotropy: boolean; transmission: boolean; transmissionDegraded: boolean; diffuseTransmission: boolean; materialVolume: boolean; diffuseVolume: boolean; dispersion: boolean; tangent: boolean; fraction: boolean; outputSrgb: boolean; wetness: boolean; prd07Fog: boolean; wind: boolean; rim: boolean; instanceEmissive: boolean; alphaToCoverage: boolean; skinning: 4 | 8 | null; morph: GeneratedPbrMorph | null; jointKinds: readonly ("float" | "uint" | "sint" | null)[] } {
   const f = descriptor.features;
   if (!f || f.pass !== "forward" || f.lighting !== "lit") unsupported("pass", "anything except forward lit materials");
   const depthCoverageIssue = depthCoverageUnsupportedReason(f);
@@ -514,7 +514,8 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   const transmissionTarget = active.get("prd04.transmissionTarget") === true;
   if (active.has("prd04.transmissionTarget") && !transmissionTarget) unsupported("prd04.transmissionTarget", "invalid transmission target metadata");
   if (transmissionTarget && !transmissionLobe) unsupported("prd04.transmissionTarget", "a captured transmission target without a transmission lobe");
-  if ((materialVolume || dispersion) && !transmissionLobe) unsupported("activeExtensions", "volume or dispersion without transmission");
+  if (materialVolume && !transmissionLobe && !diffuseTransmission) unsupported("activeExtensions", "volume without a transmission lobe");
+  if (dispersion && !transmissionLobe) unsupported("activeExtensions", "dispersion without transmission");
   // Like the WebGL2 program (its refraction call is guarded by A3D_TRANSMISSION), a transmission lobe without a
   // scoped captured target draws without refraction; ForwardPass reports TRANSMISSION_DEGRADED for that draw.
   const transmission = transmissionLobe && transmissionTarget;
@@ -539,7 +540,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     unsupported("advancedLighting", "invalid advanced diffuse-lighting metadata");
   }
   const advanced: "none" | "probe" | "voxel" | "lightmap" = probe === true ? "probe" : voxel === true ? "voxel" : lightmap ? "lightmap" : "none";
-  if (Number(probe === true) + Number(voxel === true) + Number(Boolean(lightmap)) + Number(volume) > 1 || (lightmap && (transmissionLobe || diffuseTransmission)) || (diffuseTransmission && materialVolume)) {
+  if (Number(probe === true) + Number(voxel === true) + Number(Boolean(lightmap)) + Number(volume) > 1 || (lightmap && (transmissionLobe || diffuseTransmission))) {
     unsupported("advancedLighting", "conflicting advanced diffuse-lighting sources");
   }
   const baseMap = Boolean(f.maps.baseColor);
@@ -596,7 +597,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     A3D_LOBE_DIFFUSE_TRANSMISSION: diffuseTransmission, A3D_LOBE_DIFFUSE_TRANSMISSION_MAP: lobeMaps.diffuseTransmission !== undefined,
     A3D_LOBE_DIFFUSE_TRANSMISSION_COLOR_MAP: lobeMaps.diffuseTransmissionColor !== undefined,
     A3D_LOBE_VOLUME: materialVolume, A3D_LOBE_VOLUME_THICKNESS_MAP: lobeMaps.volumeThickness !== undefined, A3D_LOBE_DISPERSION: dispersion,
-    A3D_INSTANCE_VOLUME_TRANSFORM: Boolean(f.instancing && transmissionLobe && materialVolume),
+    A3D_INSTANCE_VOLUME_TRANSFORM: Boolean(f.instancing && (transmissionLobe || diffuseTransmission) && materialVolume),
     A3D_LOBE_SPECULAR_SPECULAR_MAP: lobeMaps.specular !== undefined, A3D_LOBE_SPECULAR_SPECULAR_COLOR_MAP: lobeMaps.specularColor !== undefined,
     A3D_LOBE_SHEEN_COLOR_MAP: lobeMaps.sheenColor !== undefined, A3D_LOBE_SHEEN_ROUGHNESS_MAP: lobeMaps.sheenRoughness !== undefined,
     A3D_LOBE_CLEARCOAT: coat, A3D_LOBE_CLEARCOAT_MAP: lobeMaps.clearcoat !== undefined,
@@ -624,8 +625,8 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
   if (fraction && f.alphaMode !== "blend" && !alphaToCoverage && outputSrgb) unsupported("features.a3d.output.srgb", "indirect-fraction tags on a direct presentation output");
   // A degraded transmission lobe samples none of its refraction inputs (the GLSL twin reads them but discards the result).
   const shadedLobeMaps: LobeMaps = { ...lobeMaps };
-  if (transmissionDegraded) { delete shadedLobeMaps.transmission; delete shadedLobeMaps.volumeThickness; }
-  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, uv0, uv1, uv2, uv3, ibl, sampled, procedural, localProbe, volume, advanced, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, alphaToCoverage, skinning, morph, jointKinds };
+  if (transmissionDegraded) { delete shadedLobeMaps.transmission; if (!(materialVolume && diffuseTransmission)) delete shadedLobeMaps.volumeThickness; }
+  return { baseMap, normalMap, diffuseMap, bumpMap, metalRoughMap, occlusionMap, emissiveMap, lobeMaps: shadedLobeMaps, uv0, uv1, uv2, uv3, ibl, sampled, procedural, localProbe, volume, advanced, lightmapUv: lightmapUv === 1 ? 1 : 0, lightmapAdd: lightmap === "add-indirect", directBound, sheen, coat, iridescence, anisotropy, transmission, transmissionDegraded, diffuseTransmission, materialVolume: materialVolume && transmission, diffuseVolume: materialVolume && diffuseTransmission, dispersion: dispersion && transmission, tangent, fraction, outputSrgb, wetness, prd07Fog: prd07Fog !== undefined, wind, rim, instanceEmissive, alphaToCoverage, skinning, morph, jointKinds };
 }
 
 
@@ -922,6 +923,15 @@ fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f
   return mix(1.0, a3dLocalFilter(uv, reference, rect, tuning.w), clamp(material.localShadowParams.x * tuning.x, 0.0, 1.0));
 }`;
 
+/** Beer-Lambert for light diffusely transmitted into a KHR_materials_volume (the same law as generatedVolumeAttenuation). */
+const DIFFUSE_VOLUME_WGSL = `fn generatedDiffuseVolumeAttenuation(distance: f32) -> vec3f {
+  if (distance <= 0.0 || material.volumeMaterial.y >= 3.4028234663852886e38) { return vec3f(1.0); }
+  if (material.volumeMaterial.y <= 0.0) { return vec3f(0.0); }
+  let color = clamp(material.volumeColor.rgb, vec3f(0.0), vec3f(1.0));
+  let result = pow(max(color, vec3f(0.00000001)), vec3f(distance / material.volumeMaterial.y));
+  return select(result, vec3f(0.0), color <= vec3f(0.0));
+}`;
+
 const TRANSMISSION_WGSL = `fn generatedRefractionRay(normal: vec3f, view: vec3f, thickness: f32, ior: f32, worldLinear: mat3x3f) -> vec3f {
   if (dot(normal, normal) <= 0.000000000001 || thickness <= 0.0) { return vec3f(0.0); }
   var direction = refract(-view, normalize(normal), 1.0 / max(ior, 0.0001));
@@ -1121,7 +1131,7 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const packedArgument = packedLoopColor ? ", material.packedLoopColor.rgb" : "";
   const instanceLocation = mode.skinning === 8 ? 10 : 8;
   const instanceStream = f.instancing?.color === true || (mode.instanceEmissive && Boolean(f.instancing));
-  const instanceVolume = Boolean(f.instancing && mode.materialVolume);
+  const instanceVolume = Boolean(f.instancing && (mode.materialVolume || mode.diffuseVolume));
   const clipping = f.features["a3d.clipping"] === true;
   const instanceVolumeVaryings = instanceVolume ? "@location(6) @interpolate(flat) volume0: vec3f, @location(7) @interpolate(flat) volume1: vec3f, @location(8) @interpolate(flat) volume2: vec3f," : "";
   const pointShadow = f.features["a3d.legacyPointShadow"] === true;
@@ -1337,7 +1347,7 @@ ${mode.procedural && !mode.ibl ? PROCEDURAL_WGSL : ""}
 ${mode.localProbe ? LOCAL_PROBE_WGSL : ""}
 ${mode.volume ? IRRADIANCE_VOLUME_WGSL : ""}
 ${advancedHelper}
-${mode.transmission ? TRANSMISSION_WGSL : ""}
+${mode.transmission ? TRANSMISSION_WGSL : ""}${mode.diffuseVolume ? `\n${DIFFUSE_VOLUME_WGSL}` : ""}
 ${mode.sampled !== "none" ? sampledEnvironmentWgsl(mode.sampled) : ""}
 ${lobeRadiance}
 ${clipping ? CLIPPING_WGSL : ""}
@@ -1441,6 +1451,11 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
   ${mode.lobeMaps.diffuseTransmission !== undefined ? `if (material.skinShape.w > 0.0) {
     diffuseTransmissionColor = material.skinTint.rgb * exp(-material.skinDepth.rgb * backlightSample.g);
   }` : ""}
+  ${mode.diffuseVolume ? `// KHR_materials_diffuse_transmission into a KHR_materials_volume: Beer-Lambert over the thickness (mesh units scaled
+  // by the cube root of the node transform's |det|), as the GLSL diffuse-transmission call does.
+  ${instanceVolume ? "let diffuseVolumeLinear = mat3x3f(input.volume0, input.volume1, input.volume2);" : "let diffuseVolumeWorld = material.model * material.geometry; let diffuseVolumeLinear = mat3x3f(diffuseVolumeWorld[0].xyz, diffuseVolumeWorld[1].xyz, diffuseVolumeWorld[2].xyz);"}
+  let diffuseVolumeThickness = max(material.volumeMaterial.x${mode.lobeMaps.volumeThickness !== undefined ? " * thicknessSample" : ""}, 0.0) * pow(abs(determinant(diffuseVolumeLinear)), 1.0 / 3.0);
+  diffuseTransmissionColor *= generatedDiffuseVolumeAttenuation(diffuseVolumeThickness);` : ""}
   let diffuseTransmissionWeight = diffuseTransmissionFactor * (1.0 - clamp(metallic, 0.0, 1.0));
   let diffuseIor = max(pbr.ior, 0.0001); let diffuseReflectance = (diffuseIor - 1.0) / (diffuseIor + 1.0);
   let diffuseF0 = clamp(diffuseReflectance * diffuseReflectance * max(pbr.specularColorFactor, vec3f(0.0)), vec3f(0.0), vec3f(1.0)) * clamp(pbr.specularIntensity, 0.0, 1.0);` : ""}

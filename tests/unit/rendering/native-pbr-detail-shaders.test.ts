@@ -840,8 +840,10 @@ describe("PBR detail shader integration", () => {
         expect(() => new ForwardPass({ items: [{ geometry: missingUv1, material }] }).execute({ device, width: 8, height: 8 }))
           .toThrow(/selected texture coordinate attributes/);
       } finally { missingUv1.dispose(); }
-      expect(() => generateProgramImpl(normalizeProgramFeatures({ ...record, extensions: [...record.extensions,
-        { lobe: "volume", maps: [], bits: {} }] }), { flags: on })).toThrow(/GENERATED_DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED/);
+      // Diffuse transmission into a KHR_materials_volume attenuates the transmitted light by Beer-Lambert.
+      const intoVolume = generateProgramImpl(normalizeProgramFeatures({ ...record, extensions: [...record.extensions,
+        { lobe: "volume", maps: [], bits: {} }] }), { flags: on });
+      expect(intoVolume.fragment).toContain("a3dDiffuseTransmissionColor *= a3dVolumeAttenuation(a3dDtThickness");
       expect(() => generateProgramImpl(normalizeProgramFeatures({ ...record,
         features: { "a3d.nativeBakedLightmap": "add-indirect", "a3d.nativeLightmapUv": 0 } }), { flags: on }))
         .toThrow(/GENERATED_DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED/);

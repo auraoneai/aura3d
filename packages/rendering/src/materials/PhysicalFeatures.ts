@@ -450,11 +450,15 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
   const hasTransmission = resolvedExtensions.some((ext) =>
     (ext.lobe === "transmission" || ext.lobe === "KHR_materials_transmission") &&
     transmissionFactorActive);
+  // KHR_materials_volume needs a transmission lobe: specular transmission, or diffuse transmission (whose light the
+  // volume then attenuates by Beer-Lambert).
+  const hasDiffuseTransmission = resolvedExtensions.some((ext) =>
+    (ext.lobe === "diffuse-transmission" || ext.lobe === "KHR_materials_diffuse_transmission"));
   const extensions = resolvedExtensions.filter((ext) => {
     switch (ext.lobe) {
       case "transmission": case "KHR_materials_transmission": return hasTransmission;
       case "volume": case "KHR_materials_volume":
-        return hasTransmission && factorAllowsLobe("u_volumeThicknessFactor");
+        return (hasTransmission || hasDiffuseTransmission) && factorAllowsLobe("u_volumeThicknessFactor");
       case "dispersion": case "KHR_materials_dispersion":
         return hasTransmission && factorAllowsLobe("u_dispersion");
       default: return true;

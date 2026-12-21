@@ -647,8 +647,10 @@ describe("generated native PBR program contract", () => {
     expect(withRefraction.fragment.indexOf("directDiffuse = directDiffuse * (1.0 - diffuseTransmissionFactor)"))
       .toBeLessThan(withRefraction.fragment.indexOf("let transmittedScene = generatedTransmissionSample"));
     expect(() => generateProgramImpl(normalizeProgramFeatures({ ...feature, features: { "a3d.nativeBakedLightmap": "add-indirect", "a3d.nativeLightmapUv": 0 } }), { flags })).toThrow(/DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED/);
-    expect(() => generateProgramImpl(normalizeProgramFeatures({ ...feature, extensions: [...feature.extensions,
-      { lobe: "volume", maps: [], bits: {} }] }), { flags })).toThrow(/DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED/);
+    // Diffuse transmission into a KHR_materials_volume: Beer-Lambert over the scaled thickness.
+    const intoVolume = generateProgramImpl(normalizeProgramFeatures({ ...feature, extensions: [...feature.extensions,
+      { lobe: "volume", maps: [], bits: {} }] }), { flags });
+    expect(intoVolume.fragment).toContain("a3dDiffuseTransmissionColor *= a3dVolumeAttenuation(a3dDtThickness");
   });
 
   it("applies the selected generated fog equation before output encoding", () => {

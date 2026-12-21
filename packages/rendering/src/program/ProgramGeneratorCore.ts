@@ -1647,7 +1647,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     }
   }
   const diffuseTransmission = f.extensions.some((ext) => ext.lobe === "diffuse-transmission" || ext.lobe === "KHR_materials_diffuse_transmission");
-  if (diffuseTransmission && (nativeLightmap !== undefined || f.extensions.some((ext) => ext.lobe === "volume" || ext.lobe === "KHR_materials_volume"))) {
+  if (diffuseTransmission && nativeLightmap !== undefined) {
     throw new Error("GENERATED_DIFFUSE_TRANSMISSION_SOURCE_UNSUPPORTED");
   }
   const graph = graphFor(f)?.material;
@@ -1766,7 +1766,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   if (diffuseTransmission && f.pass === "forward" && f.lighting === "lit" && !defines.A3D_LOBE_DIFFUSE_TRANSMISSION) {
     throw new Error("GENERATED_DIFFUSE_TRANSMISSION_LOBE_UNAVAILABLE");
   }
-  if (f.instancing && defines.A3D_LOBE_VOLUME && defines.A3D_LOBE_TRANSMISSION) defines.A3D_INSTANCE_VOLUME_TRANSFORM = true;
+  if (f.instancing && defines.A3D_LOBE_VOLUME && (defines.A3D_LOBE_TRANSMISSION || defines.A3D_LOBE_DIFFUSE_TRANSMISSION)) defines.A3D_INSTANCE_VOLUME_TRANSFORM = true;
   const e3Conjunction = e3CompilerLightingOn(options.flags);
   const prd02IblReplacesIndirect = e3Conjunction
     && contributions.some(({ feature }) => feature.id === PRD02_IBL_FEATURE);

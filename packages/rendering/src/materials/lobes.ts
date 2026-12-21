@@ -45,6 +45,9 @@ const tex = (t: Textures, slot: string): Texture | undefined => t[slot];
 const transmissionActive = (p: Params, t: Textures): boolean =>
   p.transmissionFactor === undefined ? tex(t, "transmission") !== undefined : num(p, "transmissionFactor") > 0;
 
+const diffuseTransmissionActive = (p: Params, t: Textures): boolean =>
+  num(p, "diffuseTransmissionFactor") > 0 || tex(t, "diffuseTransmission") !== undefined || tex(t, "diffuseTransmissionColor") !== undefined;
+
 /** Slots actually bound, intersected with the lobe's sampler slots. */
 const boundSlots = (t: Textures, slots: readonly string[]): readonly string[] =>
   slots.filter((slot) => t[slot] !== undefined);
@@ -215,7 +218,7 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     chunks: { pars: "a3d_prd04_diffuse_transmission_pars", fragment: "a3d_prd04_diffuse_transmission_call",
       direct: "a3d_prd04_diffuse_transmission_direct_call", ibl: "a3d_prd04_diffuse_transmission_ibl_call" },
     samplerSlots: ["diffuseTransmission", "diffuseTransmissionColor"],
-    active: (p, t) => num(p, "diffuseTransmissionFactor") > 0 || tex(t, "diffuseTransmission") !== undefined || tex(t, "diffuseTransmissionColor") !== undefined,
+    active: (p, t) => diffuseTransmissionActive(p, t),
     bits: (p, t) => ({ map: tex(t, "diffuseTransmission") !== undefined, colorMap: tex(t, "diffuseTransmissionColor") !== undefined }),
     bind: (p, set) => {
       set("u_diffuseTransmissionFactor", num(p, "diffuseTransmissionFactor"));
@@ -237,7 +240,9 @@ export const PRD04_MATERIAL_LOBES: readonly MaterialLobe[] = [
     glTFExtension: "KHR_materials_volume",
     chunks: { pars: "a3d_prd04_volume_pars", fragment: "a3d_prd04_volume_call" },
     samplerSlots: ["volumeThickness"],
-    active: (p, t) => transmissionActive(p, t) && num(p, "volumeThicknessFactor") > 0,
+    // KHR_materials_volume needs a transmission extension: specular (KHR_materials_transmission) or diffuse
+    // (KHR_materials_diffuse_transmission). Either one makes the volume's thickness and Beer-Lambert attenuation apply.
+    active: (p, t) => (transmissionActive(p, t) || diffuseTransmissionActive(p, t)) && num(p, "volumeThicknessFactor") > 0,
     bits: (p, t) => ({ thicknessMap: tex(t, "volumeThickness") !== undefined }),
     bind: (p, set) => {
       set("u_volumeThicknessFactor", num(p, "volumeThicknessFactor"));

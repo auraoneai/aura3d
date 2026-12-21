@@ -92,6 +92,10 @@ uniform sampler2D u_diffuseTransmissionTexture;
 #ifdef A3D_LOBE_DIFFUSE_TRANSMISSION_COLOR_MAP
 uniform sampler2D u_diffuseTransmissionColorTexture;
 #endif
+#if defined(A3D_LOBE_VOLUME) && !defined(A3D_LOBE_TRANSMISSION) && !defined(A3D_INSTANCE_VOLUME_TRANSFORM)
+uniform mat4 u_modelMatrix;
+uniform mat4 u_geometryMatrix;
+#endif
 float a3dDiffuseTransmissionFactor;
 vec3 a3dDiffuseTransmissionColor;
 vec3 a3dDiffuseTransmissionDirect = vec3(0.0);
@@ -113,6 +117,24 @@ a3dDiffuseTransmissionColor *= texture(u_diffuseTransmissionColorTexture, A3D_LO
 #endif
 a3dDiffuseTransmissionFactor = clamp(a3dDiffuseTransmissionFactor, 0.0, 1.0);
 a3dDiffuseTransmissionColor = clamp(a3dDiffuseTransmissionColor, 0.0, 1.0);
+#ifdef A3D_LOBE_VOLUME
+// KHR_materials_diffuse_transmission into a KHR_materials_volume: the diffusely transmitted light crosses the
+// volume's thickness (mesh units, scaled by the node transform: the cube root of |det|) and is attenuated by
+// Beer-Lambert with attenuationColor / attenuationDistance.
+{
+  float a3dDtThickness = max(u_volumeThicknessFactor, 0.0);
+#ifdef A3D_LOBE_VOLUME_THICKNESS_MAP
+  a3dDtThickness *= texture(u_volumeThicknessTexture, A3D_LOBE_UV_VOLUME_THICKNESS).g;
+#endif
+#ifdef A3D_INSTANCE_VOLUME_TRANSFORM
+  mat3 a3dDtLinear = mat3(v_a3dVolumeColumn0, v_a3dVolumeColumn1, v_a3dVolumeColumn2);
+#else
+  mat3 a3dDtLinear = mat3(u_modelMatrix * u_geometryMatrix);
+#endif
+  a3dDtThickness *= pow(abs(determinant(a3dDtLinear)), 1.0 / 3.0);
+  a3dDiffuseTransmissionColor *= a3dVolumeAttenuation(a3dDtThickness, u_volumeAttenuationColor, u_volumeAttenuationDistance);
+}
+#endif
 `, ["a3d_prd04_diffuse_transmission_pars"]);
 
 export const A3D_PRD04_DIFFUSE_TRANSMISSION_DIRECT_CALL = chunk("a3d_prd04_diffuse_transmission_direct_call", /* glsl */ `{
