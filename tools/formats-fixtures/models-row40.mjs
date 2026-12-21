@@ -124,14 +124,17 @@ const alphaObj = [
 const checkerMtl = ["newmtl checker", "Kd 1 1 1", "Ns 50", "map_Kd checker.png", ""].join("\n");
 writeManifest("obj", { "colour-quad.obj": Buffer.from(objText, "utf8"), "folded-alpha.obj": Buffer.from(alphaObj, "utf8"), "checker.mtl": Buffer.from(checkerMtl, "utf8"), "checker.png": checkerPng() });
 
+/** A 4x1 greyscale-in-RGBA PNG ramp 255 -> 0 (opacity map, left opaque to right clear). */
+function alphaRampPng() { return png(4, 1, (x) => { const v = Math.round(255 * (1 - x / 3)); return [v, v, v, 255]; }); }
 /** A 4x4 RGBA PNG: magenta/white checker, written with zlib from node. */
-function checkerPng() {
+function checkerPng() { return png(4, 4, (x, y) => (x + y) % 2 ? [255, 255, 255, 255] : [220, 30, 200, 255]); }
+function png(width, height, pixel) {
   const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
   const pngChunk = (type, data) => { const t = Buffer.concat([Buffer.from(type, "ascii"), data]); const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc(t)); return Buffer.concat([len, t, c]); };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(4, 0); ihdr.writeUInt32BE(4, 4); ihdr.set([8, 6, 0, 0, 0], 8);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr.set([8, 6, 0, 0, 0], 8);
   const rows = [];
-  for (let y = 0; y < 4; y++) { rows.push(0); for (let x = 0; x < 4; x++) rows.push(...((x + y) % 2 ? [255, 255, 255, 255] : [220, 30, 200, 255])); }
+  for (let y = 0; y < height; y++) { rows.push(0); for (let x = 0; x < width; x++) rows.push(...pixel(x, y)); }
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk("IHDR", ihdr), pngChunk("IDAT", deflateSync(Buffer.from(rows))), pngChunk("IEND", Buffer.alloc(0))]);
 }
 
@@ -154,7 +157,16 @@ if (rhinoFlag > 0) {
   const rhino = await createRequire(import.meta.url)(process.argv[rhinoFlag + 1])();
   await write3dm(rhino, dir("3dm"));
 }
-writeManifest("3dm", Object.fromEntries(readdirSync(dir("3dm")).filter((f) => f.endsWith(".3dm")).sort().map((f) => [f, undefined])));
+// Archives rhino3dm cannot author (embedded bitmaps with typed texture slots, text, dimensions) come from the
+// independent chunk writer; the referenced PNGs sit next to them for the relative-texture fixture.
+{
+  const out = dir("3dm");
+  const { embeddedTextureArchive, annotationArchive } = await import("./rhino-archive-writer.mjs");
+  writeFileSync(`${out}checker.png`, checkerPng());
+  writeFileSync(`${out}embedded-texture-v8.3dm`, embeddedTextureArchive(checkerPng(), alphaRampPng()));
+  writeFileSync(`${out}annotations-v8.3dm`, annotationArchive());
+}
+writeManifest("3dm", Object.fromEntries(readdirSync(dir("3dm")).filter((f) => f.endsWith(".3dm") || f.endsWith(".png")).sort().map((f) => [f, undefined])));
 
 async function write3dm(rh, out) {
   for (const version of [5, 6, 7, 8]) {
@@ -233,4 +245,38 @@ async function write3dm(rh, out) {
   add(rh.Extrusion.createCylinderExtrusion(new rh.Cylinder(new rh.Circle([0, -3, 0], 0.4), 1), true, true), "ExtrudedRod");
   const nurbsOpts = new rh.File3dmWriteOptions(); nurbsOpts.version = 8; nurbsOpts.saveRenderMeshes = false;
   writeFileSync(`${out}nurbs-v8.3dm`, Buffer.from(nurbs.toByteArrayOptions(nurbsOpts)));
+
+  // Lights over a 6 x 6 m floor: warm point bulb at z 3, 30 degree spot at (2, 0, 4) aiming down, a directional
+  // sun and a 2 x 1 m rectangular panel at z 3.
+  const lit = new rh.File3dm();
+  lit.settings().modelUnitSystem = rh.UnitSystem.Meters;
+  const light = (style, set, name) => { const l = new rh.Light(); l.lightStyle = style; set(l); const a = new rh.ObjectAttributes(); a.name = name; lit.objects().add(l, a); };
+  light(rh.LightStyle.WorldPoint, (l) => { l.location = [-1.5, 1.5, 1.5]; l.diffuse = { r: 255, g: 200, b: 150, a: 0 }; l.intensity = 0.2; }, "Bulb");
+  light(rh.LightStyle.WorldSpot, (l) => { l.location = [1.5, -1, 4]; l.direction = [0, 0, -1]; l.spotAngleRadians = Math.PI / 6; l.hotSpot = 0.5; l.intensity = 1; l.diffuse = { r: 120, g: 180, b: 255, a: 0 }; }, "Spot");
+  light(rh.LightStyle.WorldDirectional, (l) => { l.direction = [-1, -1, -2]; l.intensity = 0.1; }, "Sun");
+  light(rh.LightStyle.WorldRectangular, (l) => { l.location = [-2.5, -2.5, 2]; l.length = [2, 0, 0]; l.width = [0, 1, 0]; l.direction = [0, 0, -1]; l.intensity = 0.5; }, "Panel");
+  const floor = new rh.Mesh();
+  const N = 24;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) floor.vertices().add(-3 + 6 * i / N, -3 + 6 * j / N, 0);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) floor.faces().addQuadFace(j * (N + 1) + i, j * (N + 1) + i + 1, (j + 1) * (N + 1) + i + 1, (j + 1) * (N + 1) + i);
+  floor.normals().computeNormals();
+  const fa = new rh.ObjectAttributes(); fa.name = "Floor"; lit.objects().add(floor, fa);
+  const litOpts = new rh.File3dmWriteOptions(); litOpts.version = 8;
+  writeFileSync(`${out}lights-v8.3dm`, Buffer.from(lit.toByteArrayOptions(litOpts)));
+
+  // A 2 x 2 m tile whose material references the relative file "checker.png" (fetched next to the archive).
+  const tex = new rh.File3dm();
+  tex.settings().modelUnitSystem = rh.UnitSystem.Meters;
+  const checkerMaterial = new rh.Material(); checkerMaterial.name = "RelativeChecker";
+  const checkerTexture = new rh.Texture(); checkerTexture.fileName = "checker.png"; checkerMaterial.setBitmapTexture(checkerTexture);
+  const mi = tex.materials().add(checkerMaterial);
+  const tile = new rh.Mesh();
+  for (const p of [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]]) tile.vertices().add(...p);
+  tile.faces().addQuadFace(0, 1, 2, 3);
+  for (const q of [[0, 0], [1, 0], [1, 1], [0, 1]]) tile.textureCoordinates().add(...q);
+  tile.normals().computeNormals();
+  const ta = new rh.ObjectAttributes(); ta.name = "Tile"; ta.materialIndex = mi; ta.materialSource = rh.ObjectMaterialSource.MaterialFromObject;
+  tex.objects().add(tile, ta);
+  const texOpts = new rh.File3dmWriteOptions(); texOpts.version = 8;
+  writeFileSync(`${out}relative-texture-v8.3dm`, Buffer.from(tex.toByteArrayOptions(texOpts)));
 }

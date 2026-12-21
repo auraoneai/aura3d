@@ -32,7 +32,8 @@
  * `RhinoImportLimits` the loader passes in.
  */
 import { arcCurve, catmullClark, extrusionSurface, lineCurve, nurbsCurve, nurbsSurface, planeSurface, polyCurve, polylineCurve, revSurface, sampleCurve, sumSurface, tessellateFace, tessellatePlanarRegion, type Curve, type Plane, type Surface, type V2, type V3 } from "./Rhino3dmGeometry.js";
-import { RhinoImportError, type RhinoDecoder, type RhinoImportLimits, type RhinoMaterialData, type RhinoMeshData, type RhinoObjectData } from "./RhinoLoader.js";
+import { BUILTIN_GLYPH_CELLS } from "@aura3d/rendering";
+import { RhinoImportError, type RhinoLightData, type RhinoDecoder, type RhinoImportLimits, type RhinoMaterialData, type RhinoMeshData, type RhinoObjectData } from "./RhinoLoader.js";
 
 const TCODE_SHORT = 0x80000000;
 const TCODE_CRC = 0x8000;
@@ -63,6 +64,26 @@ const CLASS_MESH = "4ed7d4e4-e947-11d3-bfe5-0010830122f0";
 const CLASS_BREP = "60b5dbc5-e660-11d3-bfe4-0010830122f0";
 const CLASS_INSTANCE_REF = "f9cfb638-b9d4-4340-87e3-c56e7865d96a";
 const CLASS_EXTRUSION = "36f53175-72b8-4d47-bf1f-b4e6fc24f4b9";
+const CLASS_TEXTURE = "d6ff106d-329b-4f29-97e2-fd282a618020";
+const CLASS_LIGHT = "85a08513-f383-11d3-bfe7-0010830122f0";
+const CLASS_EMBEDDED_BITMAP = "772e6fc1-b17b-4fc4-8f54-5fda511d76d2";
+const CLASS_DIMSTYLE = "67aa51a5-791d-4bec-8aed-d23b462b6f87";
+const CLASS_TEXT = "57376349-62a9-4a16-b411-a46bcd544790";
+const CLASS_DIM_LINEAR = "e550882b-f44d-4154-a1ef-6e50cbbbf543";
+const CLASS_DIM_ANGULAR = "d417786b-f6cd-4f12-9e1f-063f414dbeb6";
+const CLASS_DIM_RADIAL = "fc749c2f-4c00-41fd-9840-26d94f047ad3";
+const CLASS_DIM_ORDINATE = "03124828-4c9b-4d28-9a82-664ddde7a14f";
+const CLASS_CENTERMARK = "d46767ba-7e8f-4d9d-9a92-66050219a5b9";
+const CLASS_LEADER = "945bf594-6ff9-4f5c-bfc0-b3af528f29d2";
+const CLASS_TEXT_DOT = "74198302-cdf4-4f95-9609-6d684f22ab37";
+const ANNOTATION_CLASSES = new Set([CLASS_TEXT, CLASS_DIM_LINEAR, CLASS_DIM_ANGULAR, CLASS_DIM_RADIAL, CLASS_DIM_ORDINATE, CLASS_CENTERMARK, CLASS_LEADER, CLASS_TEXT_DOT]);
+const TCODE_LIGHT_TABLE = 0x10000012;
+const TCODE_LIGHT_RECORD = 0x20008060;
+const TCODE_LIGHT_RECORD_ATTRIBUTES = 0x02008061;
+const TCODE_BITMAP_TABLE = 0x10000016;
+const TCODE_BITMAP_RECORD = 0x20008090;
+const TCODE_DIMSTYLE_TABLE = 0x10000020;
+const TCODE_DIMSTYLE_RECORD = 0x20008075;
 const CLASS_HATCH = "0559733b-5332-49d1-a936-0532ac76ade5";
 const CLASS_SUBD = "f09ba4d9-455b-42c3-ba3b-e6ccacef853b";
 const CLASS_POINT = "c3101a1d-f157-11d3-bfe7-0010830122f0";
@@ -744,6 +765,243 @@ function tessellateSubD(state: ArchiveState, data: Cursor): RhinoMeshData | unde
   return { positions: net.points, faces: net.faces as unknown as RhinoMeshData["faces"] };
 }
 
+// ------------------------------------------------------------------ annotations
+
+interface DimStyle { readonly textHeight: number; readonly arrowSize: number; readonly extension: number; readonly offset: number; readonly gap: number; readonly centerMark: number }
+/** Rhino's default dimension style values (ON_DimStyle::Default). */
+const DEFAULT_DIMSTYLE: DimStyle = { textHeight: 1, arrowSize: 1, extension: 0.125, offset: 0.0625, gap: 0.25, centerMark: 0.25 };
+
+/** ON_DimStyle (archive 60+): component attributes, then extension, offset, arrow, leader arrow, centre mark, gap, text height. */
+function readDimStyle(state: ArchiveState, data: Cursor): { id?: string; style: DimStyle } | undefined {
+  const { content, major } = versionedChunk(state, data);
+  if (major !== 1) return undefined;
+  const { id } = readModelComponentAttributes(state, content);
+  const extension = content.f64(), offset = content.f64(), arrowSize = content.f64();
+  content.f64();
+  const centerMark = content.f64(), gap = content.f64(), textHeight = content.f64();
+  const ok = (v: number, d: number) => Number.isFinite(v) && v > 0 ? v : d;
+  return { ...(id ? { id } : {}), style: { textHeight: ok(textHeight, 1), arrowSize: ok(arrowSize, 1), extension: ok(extension, 0.125), offset: Number.isFinite(offset) ? offset : 0.0625, gap: Number.isFinite(gap) ? gap : 0.25, centerMark: ok(Math.abs(centerMark), 0.25) } };
+}
+
+/** Plain text of an annotation string: Rhino 6+ stores RTF; control words and groups are stripped. */
+export function annotationPlainText(source: string): string {
+  if (!source.startsWith("{\\rtf")) return source;
+  let out = "", depth = 0, skipDepth = -1;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    if (c === "{") { depth++; if (/^\{\\(?:fonttbl|colortbl|stylesheet|info|\*)/.test(source.slice(i, i + 12)) && skipDepth < 0) skipDepth = depth; continue; }
+    if (c === "}") { if (depth === skipDepth) skipDepth = -1; depth--; continue; }
+    if (c === "\\") {
+      const next = source[i + 1];
+      if (next === "\\" || next === "{" || next === "}") { if (skipDepth < 0) out += next; i++; continue; }
+      if (next === "'") { if (skipDepth < 0) out += String.fromCharCode(parseInt(source.slice(i + 2, i + 4), 16)); i += 3; continue; }
+      const word = /^\\([a-z]+)(-?\d+)? ?/i.exec(source.slice(i))!;
+      if (skipDepth < 0 && (word[1] === "par" || word[1] === "line")) out += "\n";
+      i += word[0].length - 1;
+      continue;
+    }
+    if (skipDepth < 0 && c !== "\r" && c !== "\n") out += c;
+  }
+  return out.replace(/\n+$/, "");
+}
+
+interface AnnotationCore { text: string; plane: Plane; styleId: string; override?: DimStyle; hAlign: number; vAlign: number; rotation: number; type: number }
+
+/** ON_Annotation::Internal_ReadAnnotation: text content, dimension style id, plane, type and style overrides. */
+function readAnnotationCore(state: ArchiveState, cursor: Cursor): AnnotationCore {
+  const { content, minor } = versionedChunk(state, cursor);
+  const textChunk = versionedChunk(state, content).content;
+  const text = annotationPlainText(charge(state, textChunk.wstring(state.limits.maxMetadataBytes)));
+  plane(textChunk);
+  textChunk.f64();
+  const rotation = textChunk.f64(), hAlign = textChunk.i32(), vAlign = textChunk.i32();
+  const styleId = content.uuid();
+  const annotationPlane = plane(content);
+  let override: DimStyle | undefined, type = 0;
+  if (minor >= 2) {
+    type = content.u32(); // ON::AnnotationType
+    const overrides = versionedChunk(state, content).content;
+    if (overrides.u8()) {
+      const { classId, data } = readObject(state, overrides);
+      if (classId === CLASS_DIMSTYLE) override = readDimStyle(state, data)?.style;
+    }
+  }
+  return { text, plane: annotationPlane, styleId, ...(override ? { override } : {}), hAlign, vAlign, rotation, type };
+}
+
+/**
+ * Text drawn with Aura3D's built-in 5 x 7 cell font (the `text3D` / SDF fallback glyphs) as filled quads on the
+ * annotation plane, `height` tall. 3DM archives name fonts but do not embed outlines, and Aura3D bundles no
+ * outline font. Lowercase letters use the uppercase glyphs; the font covers A-Z, 0-9, Basic Latin punctuation,
+ * the degree, plus-minus and diameter signs. Other characters are counted in `missing`.
+ */
+function glyphQuads(text: string, height: number, anchor: V2, hAlign: number, vAlign: number, rotation: number, map: (p: V2) => V3, out: { positions: V3[]; faces: [number, number, number, number][] }, missing: { count: number }): void {
+  const cell = height / 7, advance = cell * 6, lines = text.toUpperCase().split("\n");
+  const blockHeight = height * (lines.length * 1.6 - 0.6);
+  const dy = vAlign <= 2 ? -height : vAlign <= 4 ? -blockHeight / 2 + (lines.length - 1) * height * 1.6 : (lines.length - 1) * height * 1.6;
+  const cos = Math.cos(rotation), sin = Math.sin(rotation);
+  lines.forEach((line, row) => {
+    const width = line.length * advance - cell;
+    const dx = hAlign === 1 ? -width / 2 : hAlign === 2 ? -width : 0;
+    [...line].forEach((ch, column) => {
+      const rows = BUILTIN_GLYPH_CELLS[ch];
+      if (!rows) { if (ch !== " ") missing.count++; return; }
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) {
+        if (rows[r]?.[c] !== "1") continue;
+        const x0 = dx + column * advance + c * cell, y0 = dy - row * height * 1.6 + (6 - r) * cell;
+        const corner = (x: number, y: number): V3 => map([anchor[0] + x * cos - y * sin, anchor[1] + x * sin + y * cos]);
+        const base = out.positions.length;
+        out.positions.push(corner(x0, y0), corner(x0 + cell, y0), corner(x0 + cell, y0 + cell), corner(x0, y0 + cell));
+        out.faces.push([base, base + 1, base + 2, base + 3]);
+      }
+    });
+  });
+}
+
+function planeMap(p: Plane): (q: V2) => V3 {
+  return (q) => [p.origin[0] + p.x[0] * q[0] + p.y[0] * q[1], p.origin[1] + p.x[1] * q[0] + p.y[1] * q[1], p.origin[2] + p.x[2] * q[0] + p.y[2] * q[1]];
+}
+const formatLength = (value: number) => (Math.round(value * 100) / 100).toString();
+
+type Mesher = { lines: V3[]; fill: { positions: V3[]; faces: [number, number, number, number][] } };
+const formatAngle = (radians: number) => `${formatLength(radians * 180 / Math.PI)}\u00b0`;
+
+/** Solid arrowhead with its tip at `tip`, pointing along `dir` (unit, plane coordinates), `size` long and size / 3 wide. */
+function arrow(m: Mesher, map: (p: V2) => V3, tip: V2, dir: V2, size: number): void {
+  const back: V2 = [tip[0] - dir[0] * size, tip[1] - dir[1] * size], side: V2 = [-dir[1] * size / 6, dir[0] * size / 6];
+  const base = m.fill.positions.length;
+  m.fill.positions.push(map(tip), map([back[0] - side[0], back[1] - side[1]]), map([back[0] + side[0], back[1] + side[1]]));
+  m.fill.faces.push([base, base + 1, base + 2, base + 2]);
+}
+function polyline(m: Mesher, map: (p: V2) => V3, points: readonly V2[]): void {
+  for (let i = 0; i + 1 < points.length; i++) m.lines.push(map(points[i]!), map(points[i + 1]!));
+}
+function arcPoints(radius: number, a0: number, a1: number): V2[] {
+  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 64)));
+  return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [radius * Math.cos(a), radius * Math.sin(a)] as V2; });
+}
+const unit2 = (v: V2): V2 => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
+const label = (userText: string, measured: string) => userText ? userText.replace("<>", measured) : measured;
+
+/**
+ * ON_Text, ON_DimLinear, ON_DimAngular, ON_DimRadial, ON_DimOrdinate, ON_Centermark and ON_Leader as line
+ * primitives (extension, dimension, arc and leader lines) plus filled triangles (arrowheads and glyph quads) on
+ * the annotation plane, following each type's definition points and its dimension style.
+ */
+function readAnnotation(state: ArchiveState, classId: string, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }): RhinoMeshData[] {
+  const outer = versionedChunk(state, data).content;
+  const p2 = (): V2 => [outer.f64(), outer.f64()];
+  let core: AnnotationCore, userText = "";
+  if (classId === CLASS_TEXT || classId === CLASS_LEADER) core = readAnnotationCore(state, outer);
+  else {
+    const dimension = versionedChunk(state, outer).content;
+    core = readAnnotationCore(state, dimension);
+    userText = annotationPlainText(charge(state, dimension.wstring(state.limits.maxMetadataBytes)));
+  }
+  const style = core.override ?? styles.get(core.styleId) ?? DEFAULT_DIMSTYLE;
+  const map = planeMap(core.plane);
+  const m: Mesher = { lines: [], fill: { positions: [], faces: [] } };
+  const text = (value: string, at: V2, hAlign = 1, vAlign = 5, rotation = 0) => glyphQuads(value, style.textHeight, at, hAlign, vAlign, rotation, map, m.fill, missing);
+  const a = style.arrowSize;
+  switch (classId) {
+    case CLASS_TEXT: text(core.text, [0, 0], core.hAlign, core.vAlign, core.rotation); break;
+    case CLASS_DIM_LINEAR: {
+      const def = p2(), dim = p2();
+      const y = dim[1], x2 = def[0], sign = y >= 0 ? 1 : -1, dir = Math.sign(x2) || 1;
+      polyline(m, map, [[0, sign * style.offset], [0, y + sign * style.extension]]);
+      polyline(m, map, [[x2, def[1] + sign * style.offset], [x2, y + sign * style.extension]]);
+      polyline(m, map, [[0, y], [x2, y]]);
+      arrow(m, map, [0, y], [-dir, 0], a); arrow(m, map, [x2, y], [dir, 0], a);
+      text(label(userText, formatLength(Math.abs(x2))), [x2 / 2, y + sign * (style.gap + (sign > 0 ? 0 : style.textHeight))]);
+      break;
+    }
+    case CLASS_DIM_ANGULAR: {
+      const v1 = unit2(p2()), v2 = unit2(p2()), o1 = outer.f64(), o2 = outer.f64(), dim = p2();
+      const r = Math.hypot(dim[0], dim[1]);
+      let a1 = Math.atan2(v1[1], v1[0]), a2 = Math.atan2(v2[1], v2[0]);
+      if (a2 < a1) a2 += 2 * Math.PI;
+      const ad = Math.atan2(dim[1], dim[0]), inside = ((ad - a1) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) <= a2 - a1;
+      if (!inside) [a1, a2] = [a2, a1 + 2 * Math.PI];
+      polyline(m, map, [[v1[0] * o1, v1[1] * o1], [v1[0] * (r + style.extension), v1[1] * (r + style.extension)]]);
+      polyline(m, map, [[v2[0] * o2, v2[1] * o2], [v2[0] * (r + style.extension), v2[1] * (r + style.extension)]]);
+      polyline(m, map, arcPoints(r, a1, a2));
+      // Tangent arrowheads at both arc ends, pointing away from the arc.
+      arrow(m, map, [r * Math.cos(a1), r * Math.sin(a1)], [Math.sin(a1), -Math.cos(a1)], a);
+      arrow(m, map, [r * Math.cos(a2), r * Math.sin(a2)], [-Math.sin(a2), Math.cos(a2)], a);
+      const mid = (a1 + a2) / 2;
+      text(label(userText, formatAngle(a2 - a1)), [(r + style.gap) * Math.cos(mid), (r + style.gap) * Math.sin(mid)], 1, 5, mid - Math.PI / 2);
+      break;
+    }
+    case CLASS_DIM_RADIAL: {
+      const radius = p2(), dim = p2();
+      const r = Math.hypot(radius[0], radius[1]), diameter = core.type === 3;
+      polyline(m, map, [diameter ? [-radius[0], -radius[1]] : radius, dim]);
+      if (!diameter) polyline(m, map, [[0, 0], radius].map((q) => q as V2));
+      const out = unit2([dim[0] - radius[0], dim[1] - radius[1]]);
+      arrow(m, map, radius, [-out[0], -out[1]], a);
+      if (diameter) arrow(m, map, [-radius[0], -radius[1]], [-unit2(radius)[0], -unit2(radius)[1]], a);
+      const centre = [style.centerMark, 0] as const;
+      polyline(m, map, [[-centre[0], 0], [centre[0], 0]]); polyline(m, map, [[0, -centre[0]], [0, centre[0]]]);
+      text(label(userText, `${diameter ? "\u2300" : "R"}${formatLength(diameter ? 2 * r : r)}`), [dim[0] + Math.sign(out[0] || 1) * style.gap, dim[1]], out[0] >= 0 ? 0 : 2, 3);
+      break;
+    }
+    case CLASS_DIM_ORDINATE: {
+      const direction = outer.u32(), def = p2(), leader = p2(), k1 = outer.f64(), k2 = outer.f64();
+      const xAxis = direction === 1 || (direction !== 2 && Math.abs(leader[1] - def[1]) >= Math.abs(leader[0] - def[0]));
+      if (xAxis) {
+        const s = Math.sign(leader[1] - def[1]) || 1;
+        polyline(m, map, [[def[0], def[1] + s * style.offset], [def[0], def[1] + s * k1], [leader[0], leader[1] - s * k2], leader]);
+        text(label(userText, formatLength(def[0])), [leader[0], leader[1] + s * style.gap], 1, s > 0 ? 5 : 0);
+      } else {
+        const s = Math.sign(leader[0] - def[0]) || 1;
+        polyline(m, map, [[def[0] + s * style.offset, def[1]], [def[0] + s * k1, def[1]], [leader[0] - s * k2, leader[1]], leader]);
+        text(label(userText, formatLength(def[1])), [leader[0] + s * style.gap, leader[1]], s > 0 ? 0 : 2, 3);
+      }
+      break;
+    }
+    case CLASS_CENTERMARK: {
+      const radius = outer.f64(), c = style.centerMark;
+      polyline(m, map, [[-c, 0], [c, 0]]); polyline(m, map, [[0, -c], [0, c]]);
+      // Centre-mark-and-lines: dashes from past the mark to past the circle on each axis.
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) polyline(m, map, [[dx * 2 * c, dy * 2 * c], [dx * (radius + c), dy * (radius + c)]]);
+      break;
+    }
+    case CLASS_LEADER: {
+      const count = outer.i32();
+      if (count < 2 || count > 4096) fail("RHINO_BAD_GEOMETRY", "Invalid 3DM leader point count.");
+      const points = Array.from({ length: count }, () => p2());
+      polyline(m, map, points);
+      arrow(m, map, points[0]!, unit2([points[0]![0] - points[1]![0], points[0]![1] - points[1]![1]]), a);
+      const end = points[count - 1]!, prev = points[count - 2]!, right = end[0] >= prev[0];
+      text(core.text, [end[0] + (right ? 1 : -1) * style.gap, end[1]], right ? 0 : 2, 3);
+      break;
+    }
+  }
+  const meshes: RhinoMeshData[] = [];
+  if (m.lines.length) meshes.push({ positions: m.lines as unknown as RhinoMeshData["positions"], faces: [], topology: "lines", segments: m.lines.filter((_, i) => i % 2 === 0).map((_, i) => [i * 2, i * 2 + 1] as const) });
+  if (m.fill.faces.length) {
+    const n = (() => { const z = core.plane.z; const l = Math.hypot(...z) || 1; return [z[0] / l, z[1] / l, z[2] / l] as V3; })();
+    meshes.push({ positions: m.fill.positions, normals: m.fill.positions.map(() => n), faces: m.fill.faces.map((f) => f[2] === f[3] ? [f[0], f[1], f[2]] as const : f) });
+  }
+  return meshes;
+}
+
+/**
+ * ON_TextDot: a screen-space label (height in points). It has no world size, so it is drawn on the world XY plane
+ * at its centre point with the document's dimension-style text height (the first style, or Rhino's default 1).
+ */
+function readTextDot(state: ArchiveState, data: Cursor, styles: ReadonlyMap<string, DimStyle>, missing: { count: number }): RhinoMeshData[] {
+  const [major] = data.version();
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM text dot version.");
+  const centre = point3(data);
+  data.i32();
+  const value = charge(state, data.wstring(state.limits.maxMetadataBytes));
+  const height = ([...styles.values()][0] ?? DEFAULT_DIMSTYLE).textHeight;
+  const fill = { positions: [] as V3[], faces: [] as [number, number, number, number][] };
+  glyphQuads(value, height, [0, 0], 1, 3, 0, (q) => [centre[0] + q[0], centre[1] + q[1], centre[2]], fill, missing);
+  return fill.faces.length ? [{ positions: fill.positions, normals: fill.positions.map(() => [0, 0, 1] as V3), faces: fill.faces }] : [];
+}
+
 interface Attributes {
   id: string;
   name?: string;
@@ -809,17 +1067,95 @@ function readMaterial(state: ArchiveState, data: Cursor): RhinoMaterialData & { 
   read(); const diffuse = read(); read(); read(); read(); read();
   body.f64(); body.f64();
   const shine = body.f64(), transparency = body.f64();
-  let textures = 0;
+  // ON_Texture objects: anonymous chunk v1 with id, mapping channel, file name, enabled flag and type
+  // (1 diffuse, 2 bump, 3 opacity; other PBR slots are counted as unmapped).
   const texturesChunk = versionedChunk(state, body);
-  if (texturesChunk.major === 1) textures = Math.max(0, texturesChunk.content.i32());
+  const slots: { diffuse?: string; bump?: string; opacity?: string } = {};
+  let textures = 0;
+  if (texturesChunk.major === 1) {
+    const count = texturesChunk.content.i32();
+    if (count < 0 || count > 64) fail("RHINO_BAD_MATERIAL", "Invalid 3DM material texture count.");
+    for (let i = 0; i < count; i++) {
+      const { classId, data: texture } = readObject(state, texturesChunk.content);
+      if (classId !== CLASS_TEXTURE) continue;
+      const { content, major } = versionedChunk(state, texture);
+      if (major !== 1) continue;
+      content.uuid(); content.i32();
+      const file = charge(state, content.wstring(state.limits.maxMetadataBytes));
+      const on = content.u8() !== 0, type = content.i32();
+      if (!on || !file) continue;
+      const slot = type === 1 ? "diffuse" : type === 2 ? "bump" : type === 3 ? "opacity" : undefined;
+      if (slot && !slots[slot]) slots[slot] = file; else textures++;
+    }
+  }
   const clamp = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
   return {
     ...(name ? { name } : {}),
     diffuse: [linear(diffuse[0]), linear(diffuse[1]), linear(diffuse[2])],
     shininess: clamp(shine / 255),
     transparency: clamp(transparency),
+    ...(slots.diffuse ? { textureReferences: [slots.diffuse] } : {}),
+    ...(slots.bump ? { bumpTexture: slots.bump } : {}),
+    ...(slots.opacity ? { opacityTexture: slots.opacity } : {}),
     textures
   };
+}
+
+/** ON_EmbeddedBitmap: file name, CRC, then the original image bytes raw (0) or as a compressed buffer (1). */
+async function readEmbeddedBitmap(state: ArchiveState, data: Cursor): Promise<{ name: string; bytes: Uint8Array } | undefined> {
+  const [major] = data.version();
+  if (major !== 1) return undefined;
+  const name = charge(state, data.wstring(state.limits.maxMetadataBytes));
+  data.u32();
+  const mode = data.i32();
+  let bytes: Uint8Array | undefined;
+  if (mode === 0) { const size = data.u32(); if (size > state.limits.maxFileBytes) fail("RHINO_FILE_LIMIT", "3DM embedded bitmap exceeds limits."); bytes = data.take(size).slice(); }
+  else if (mode === 1) {
+    const size = new DataView(data.bytes.buffer, data.bytes.byteOffset + data.offset, 4).getUint32(0, true);
+    if (size > state.limits.maxFileBytes) fail("RHINO_FILE_LIMIT", "3DM embedded bitmap exceeds limits.");
+    bytes = await readCompressedBuffer(state, data, size);
+  }
+  return bytes && name ? { name, bytes } : undefined;
+}
+
+/**
+ * ON_Light. Rhino intensity is a unitless 0..1 dimmer: point and spot lights map 1 to 100 cd, directional
+ * lights 1 to 3 lux, multiplied by the linear diffuse colour's brightness, unless a wattage is stored, which
+ * becomes candela at 683 lm/W over 4 pi steradians.
+ */
+function readLight(state: ArchiveState, data: Cursor, name: string | undefined): RhinoLightData | undefined {
+  const [major, minor] = data.version();
+  if (major !== 1) fail("RHINO_UNSUPPORTED_VERSION", "Unsupported 3DM light version.");
+  const enabled = data.i32() !== 0, style = data.i32(), intensity = data.f64(), watts = data.f64();
+  data.skip(4); const diffuse = data.take(4); data.skip(4);
+  const direction = point3(data), location = point3(data);
+  const spotAngle = data.f64(); data.f64(); data.skip(24); data.f64(); data.i32(); data.uuid();
+  const lightName = charge(state, data.wstring(state.limits.maxMetadataBytes)) || name;
+  let length: V3 = [0, 0, 0], width: V3 = [0, 0, 0], hotspot = 0.5;
+  if (minor >= 1) { length = point3(data); width = point3(data); if (minor >= 2) hotspot = data.f64(); }
+  if (!enabled) return undefined;
+  const linear = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const color: V3 = [linear(diffuse[0]!), linear(diffuse[1]!), linear(diffuse[2]!)];
+  const candela = watts > 0 ? watts * 683 / (4 * Math.PI) : Math.max(0, intensity) * 100;
+  const base = { ...(lightName ? { name: lightName } : {}), color };
+  switch (style) {
+    case 4: case 7: return { ...base, type: "directional", intensity: Math.max(0, intensity) * 3, position: location, direction };
+    case 5: case 8: return { ...base, type: "point", intensity: candela, position: location, direction: [0, 0, -1] };
+    case 6: case 9: {
+      // m_spot_angle is the cone half-angle in degrees (0 to 90).
+      const outer = Math.min(Math.PI / 2, Math.max(1e-3, spotAngle * Math.PI / 180));
+      return { ...base, type: "spot", intensity: candela, position: location, direction, spot: { innerConeAngle: outer * Math.min(1, Math.max(0, hotspot)), outerConeAngle: outer } };
+    }
+    case 11: { // linear: point light at the segment centre
+      const centre: V3 = [location[0] + length[0] / 2, location[1] + length[1] / 2, location[2] + length[2] / 2];
+      return { ...base, type: "point", intensity: candela, position: centre, direction: [0, 0, -1], area: { style: "linear", length } };
+    }
+    case 12: { // rectangular: spot at the rectangle centre along its direction, cone reaching the panel edges
+      const centre: V3 = [location[0] + (length[0] + width[0]) / 2, location[1] + (length[1] + width[1]) / 2, location[2] + (length[2] + width[2]) / 2];
+      return { ...base, type: "spot", intensity: candela, position: centre, direction, spot: { innerConeAngle: Math.PI / 4, outerConeAngle: Math.PI / 2 * 0.95 }, area: { style: "rectangular", length, width } };
+    }
+    default: return undefined; // ambient (10) and camera-relative styles have no world placement
+  }
 }
 
 function readLayer(data: Cursor): { material: number; visible: boolean } {
@@ -889,6 +1225,10 @@ export function createNative3dmDecoder(): RhinoDecoder {
       const entries = new Map<string, Entry>();
       const order: string[] = [];
       const unsupported = new Map<string, number>();
+      const lights: RhinoLightData[] = [];
+      const embeddedImages = new Map<string, { bytes: Uint8Array; mime: "image/png" | "image/jpeg" }>();
+      const dimStyles = new Map<string, DimStyle>();
+      const missingGlyphs = { count: 0 };
       const report = (type: string, count = 1) => unsupported.set(type, (unsupported.get(type) ?? 0) + count);
       const budget: Budget = { vertices: 0, faces: 0 };
       let records = 0;
@@ -939,6 +1279,39 @@ export function createNative3dmDecoder(): RhinoDecoder {
               else if (scale === undefined || !Number.isFinite(scale) || scale <= 0) fail("RHINO_BAD_UNITS", "Unsupported 3DM document units.");
               else metersPerUnit = scale;
             }
+            break;
+          case TCODE_LIGHT_TABLE:
+            await table(content, TCODE_LIGHT_RECORD, (record) => {
+              const object = readObject(state, record);
+              let name: string | undefined;
+              while (record.offset < record.end) {
+                const part = readChunk(state, record);
+                record.offset = part.end;
+                if (part.typecode === TCODE_LIGHT_RECORD_ATTRIBUTES && part.long) name = readAttributes(state, contentOf(state, record, part)).name;
+              }
+              if (object.classId !== CLASS_LIGHT) return;
+              const light = readLight(state, object.data, name);
+              if (light) lights.push(light); else report("ambient or disabled light");
+            });
+            break;
+          case TCODE_BITMAP_TABLE:
+            await table(content, TCODE_BITMAP_RECORD, async (record) => {
+              const object = readObject(state, record);
+              if (object.classId !== CLASS_EMBEDDED_BITMAP) { report("bitmap without embedded image file (Windows DIB)"); return; }
+              const image = await readEmbeddedBitmap(state, object.data);
+              if (!image) return;
+              const mime = image.bytes[0] === 0x89 && image.bytes[1] === 0x50 ? "image/png" : image.bytes[0] === 0xff && image.bytes[1] === 0xd8 ? "image/jpeg" : undefined;
+              if (mime) embeddedImages.set(image.name, { bytes: image.bytes, mime }); else report("embedded bitmap that is not PNG or JPEG");
+            });
+            break;
+          case TCODE_DIMSTYLE_TABLE:
+            if (archiveVersion < 60) break;
+            await table(content, TCODE_DIMSTYLE_RECORD, (record) => {
+              const object = readObject(state, record);
+              if (object.classId !== CLASS_DIMSTYLE) return;
+              const style = readDimStyle(state, object.data);
+              if (style?.id) dimStyles.set(style.id, style.style);
+            });
             break;
           case TCODE_MATERIAL_TABLE:
             await table(content, TCODE_MATERIAL_RECORD, (record) => {
@@ -1000,6 +1373,16 @@ export function createNative3dmDecoder(): RhinoDecoder {
                 budget.vertices += t.positions.length; budget.faces += t.triangles.length;
                 if (budget.vertices > limits.maxVertices || budget.faces > limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Tessellated 3DM geometry exceeds limits.");
                 entries.set(attributes.id, { kind: "mesh", attributes, meshes: [{ positions: t.positions, normals: t.normals, texcoords: t.uvs, faces: t.triangles }] });
+              } else if (ANNOTATION_CLASSES.has(object.classId)) {
+                const meshes = object.classId === CLASS_TEXT_DOT ? readTextDot(state, object.data, dimStyles, missingGlyphs) : readAnnotation(state, object.classId, object.data, dimStyles, missingGlyphs);
+                if (!meshes.length) { report("empty annotation"); return; }
+                for (const mesh of meshes) { budget.vertices += mesh.positions.length; budget.faces += mesh.faces.length; }
+                if (budget.vertices > limits.maxVertices || budget.faces > limits.maxFaces) fail("RHINO_GEOMETRY_LIMIT", "Annotation geometry exceeds limits.");
+                entries.set(attributes.id, { kind: "mesh", attributes, meshes });
+              } else if (object.classId === CLASS_LIGHT) {
+                const light = readLight(state, object.data, attributes.name);
+                if (light) lights.push(light); else report("ambient or disabled light");
+                return;
               } else if (object.classId === CLASS_HATCH) {
                 entries.set(attributes.id, { kind: "mesh", attributes, meshes: [tessellateHatch(state, object.data)] });
               } else if (object.classId === CLASS_SUBD) {
@@ -1081,14 +1464,17 @@ export function createNative3dmDecoder(): RhinoDecoder {
         const entry = entries.get(id)!;
         if (entry.attributes.mode !== 3) emit(id, undefined, 0, undefined);
       }
-      const textured = materials.reduce((sum, material) => sum + (material.textures > 0 ? 1 : 0), 0);
-      if (textured) report("material texture slots", textured);
+      const textured = materials.reduce((sum, material) => sum + material.textures, 0);
+      if (textured) report("material texture slots other than diffuse, bump and opacity", textured);
+      if (missingGlyphs.count) report("annotation characters outside the built-in cell font", missingGlyphs.count);
       return {
         document: {
           metersPerUnit,
           objects,
           materials: materials.map(({ textures: _textures, ...material }) => material),
-          unsupportedObjects: [...unsupported].map(([type, count]) => ({ type, count }))
+          unsupportedObjects: [...unsupported].map(([type, count]) => ({ type, count })),
+          ...(lights.length ? { lights } : {}),
+          ...(embeddedImages.size ? { embeddedImages } : {})
         }
       };
     }

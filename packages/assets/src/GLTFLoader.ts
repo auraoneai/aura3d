@@ -2,6 +2,7 @@ import { animatedTextureInfo, animatedTextureSlots } from "./GLTFAnimatedTexture
 import { GLTFPluginRegistry, GLTFPluginSession, type GLTFExtensionFactory, type GLTFExtensionOptions } from "./GLTFPlugins";
 import {
   PointLight,
+  RectAreaLight,
   composeMat4,
   decomposeMat4,
   invertMat4,
@@ -365,6 +366,7 @@ interface GLTFLight {
     readonly innerConeAngle?: number;
     readonly outerConeAngle?: number;
   };
+  readonly extras?: { readonly a3d_rect_area?: { readonly width?: number; readonly height?: number; readonly twoSided?: boolean } };
 }
 
 /**
@@ -963,6 +965,13 @@ export interface GLTFLightAsset {
    * }
    */
   readonly authoredRange?: number;
+  /**
+   * Present when the light definition carries `extras.a3d_rect_area` (an Aura3D convention, written by the 3DM
+   * importer for Rhino rectangular and linear lights): the scene creates a `RectAreaLight` of this size in the
+   * node's local XY plane, emitting along -Z, and `intensity` is its luminance. Readers that ignore the extras keep
+   * the spot or point fallback the file declares.
+   */
+  readonly rectArea?: { readonly width: number; readonly height: number; readonly twoSided: boolean };
 }
 
 /** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` uses an infinite far plane and without `aspectRatio` gets 1. */
@@ -2801,7 +2810,13 @@ function createLightAssets(json: GLTFJson): readonly GLTFLightAsset[] {
     }
 
     const range = resolvePositive(light.range, 10, `light ${index} range`);
-    const authoredRange = light.range === undefined ? {} : { authoredRange: range };
+    const authoredRange: { authoredRange?: number; rectArea?: GLTFLightAsset["rectArea"] } = light.range === undefined ? {} : { authoredRange: range };
+    const rect = light.extras?.a3d_rect_area;
+    if (rect) {
+      const width = resolvePositive(rect.width, 1, `light ${index} extras.a3d_rect_area.width`);
+      const height = resolvePositive(rect.height, 1, `light ${index} extras.a3d_rect_area.height`);
+      authoredRange.rectArea = { width, height, twoSided: rect.twoSided === true };
+    }
     if (light.type === "point") {
       return { name: light.name ?? `light-${index}`, type: "point", color, intensity, range, ...authoredRange };
     }
@@ -5825,13 +5840,18 @@ function createSceneNodeForGLTFNode(
   if (!light) {
     throw new Error(`glTF node ${nodeIndex} references missing punctual light ${lightIndex}`);
   }
-  const lightNode = scene.createLight(light.type, nodeName);
+  const lightNode = light.rectArea ? scene.createLight("rect-area", nodeName) : scene.createLight(light.type, nodeName);
   registerGLTFLightSceneInstance(lightNode, lights, lightIndex, punctualLightPointerName(light.name, lightIndex));
   lightNode.userData.gltfLightIndex = lightIndex;
   lightNode.color = [...light.color];
   lightNode.intensity = light.intensity;
   if (light.authoredRange !== undefined) lightNode.userData.gltfLightRange = light.authoredRange;
-  if (lightNode instanceof PointLight) {
+  if (lightNode instanceof RectAreaLight && light.rectArea) {
+    lightNode.width = light.rectArea.width;
+    lightNode.height = light.rectArea.height;
+    lightNode.twoSided = light.rectArea.twoSided;
+    lightNode.range = light.range ?? 10;
+  } else if (lightNode instanceof PointLight) {
     lightNode.range = light.range ?? 10;
   } else if (lightNode instanceof SpotLight) {
     lightNode.range = light.range ?? 10;

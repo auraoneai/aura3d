@@ -887,6 +887,7 @@ export type {
 export { computeOrthographicCameraFrame, computeOrthographicCameraView, computePerspectiveCameraFrame } from "./CameraFraming";
 export type { CameraFrameBounds, CameraFrameViewport, OrthographicCameraFrame, OrthographicCameraFrameFitMode, OrthographicCameraFrameOptions, OrthographicCameraViewOptions, PerspectiveCameraFrame, PerspectiveCameraFrameOptions } from "./CameraFraming";
 export {
+  BUILTIN_GLYPH_CELLS,
   SDF_FONT_SCOPE_NOTE,
   SDF_OCCLUDED_OPACITY,
   SDF_SUPPORTED_GLYPHS,

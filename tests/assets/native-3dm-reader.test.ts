@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
-import { createNative3dmDecoder, crc32 } from "../../packages/assets/src/loaders/Rhino3dmNative";
+import { annotationPlainText, createNative3dmDecoder, crc32 } from "../../packages/assets/src/loaders/Rhino3dmNative";
 import { catmullClark, planeSurface, tessellateFace, type V2 } from "../../packages/assets/src/loaders/Rhino3dmGeometry";
 import type { RhinoMeshData } from "../../packages/assets/src/loaders/RhinoLoader";
+import { createGLTFRenderResources } from "../../packages/assets/src/GLTFRenderResources";
+import { collectEmbeddedModelLights } from "../../packages/engine/src/agent-api/compiler/modelEmbeddedLights";
 import { DEFAULT_RHINO_IMPORT_LIMITS, inspectRhinoArchive, parseRhinoArchive, RhinoLoader } from "../../packages/assets/src/loaders/RhinoLoader";
 import { createBuiltinFormatRegistry } from "../../packages/assets/src/BuiltinFormatRegistry";
 
@@ -328,5 +330,144 @@ describe("built-in 3DM reader draws hatches and points from an independently wri
     expect(hatchMesh.positions.every((p) => p[2] === 5)).toBe(true);
     expect(hatchMesh.normals![0]).toEqual([0, 0, 1]);
     expect(document.objects.find((o) => o.name === "Marker")!.mesh).toMatchObject({ topology: "points", positions: [[7, 8, 9]] });
+  });
+});
+
+describe("built-in 3DM reader: lights, material textures and annotations", () => {
+  const load = async (name: string, fetcher?: (url: string) => Promise<Response>) => {
+    const bytes = fixture(name);
+    const realFetch = globalThis.fetch;
+    if (fetcher) globalThis.fetch = (async (input: RequestInfo | URL) => fetcher(String(input))) as typeof fetch;
+    try {
+      const url = fetcher ? `https://site.test/fixtures/3dm/${name}` : `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`;
+      if (fetcher) {
+        const inner = fetcher;
+        globalThis.fetch = (async (input: RequestInfo | URL) => String(input).endsWith(name) ? new Response(bytes) : inner(String(input))) as typeof fetch;
+      }
+      return await new RhinoLoader().load({ url, type: "3dm" }, new LoadContext());
+    } finally { globalThis.fetch = realFetch; }
+  };
+
+  it("maps point, spot, directional and rectangular lights to KHR_lights_punctual", async () => {
+    // lights-v8.3dm is written by rhino3dm (tools/formats-fixtures/models-row40.mjs).
+    const asset = await load("lights-v8.3dm");
+    const lights = new Map(asset.lights.map((l) => [l.name, l]));
+    expect(lights.get("Bulb")).toMatchObject({ type: "point", intensity: 20, color: [1, expect.closeTo(0.5776, 3), expect.closeTo(0.305, 3)] });
+    expect(lights.get("Spot")).toMatchObject({ type: "spot", intensity: 100, spot: { outerConeAngle: expect.closeTo(Math.PI / 6, 9), innerConeAngle: expect.closeTo(Math.PI / 12, 9) } });
+    expect(lights.get("Sun")).toMatchObject({ type: "directional", intensity: expect.closeTo(0.3, 9) });
+    // The 2 x 1 m panel is a real rect area light: luminance = 50 cd / 2 m^2.
+    expect(lights.get("Panel")).toMatchObject({ type: "spot", intensity: 25, rectArea: { width: 2, height: 1, twoSided: false } });
+    expect(asset.loaderDiagnostics.unsupportedFeatures.join(" ")).not.toMatch(/Unsupported 3DM/);
+    // The light node carries the source shape; the rectangle centre becomes its position.
+    const gltf = JSON.parse(decodeURIComponent((await parseRhinoArchive(fixture("lights-v8.3dm"), createNative3dmDecoder())).gltfUrl.split(",")[1]!));
+    const panel = gltf.nodes.find((n: { name?: string }) => n.name === "Panel");
+    expect(panel).toMatchObject({ translation: [-1.5, -2, 2] });
+    expect(gltf.extensions.KHR_lights_punctual.lights[panel.extensions.KHR_lights_punctual.light]).toMatchObject({ extras: { a3d_rect_area: { width: 2, height: 1, twoSided: false } } });
+    // Its frame: -Z down the Rhino direction (0, 0, -1), +X along the 2 m length (1, 0, 0) -> identity.
+    expect(panel.rotation.map((v: number) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([0, 0, 0, 1]);
+    // The loaded scene builds a RectAreaLight of that size for model(..., { embeddedLights: true }).
+    // Spot aims -Z already: identity rotation; the sun's rotation maps -Z onto (-1, -1, -2) / |.|.
+    const sun = gltf.nodes.find((n: { name?: string }) => n.name === "Sun").rotation as number[];
+    const [x, y, z, w] = sun;
+    const rotated = [2 * (x! * z! + w! * y!) * -1, 2 * (y! * z! - w! * x!) * -1, (1 - 2 * (x! * x! + y! * y!)) * -1];
+    const d = Math.hypot(1, 1, 2);
+    rotated.forEach((v, k) => expect(v).toBeCloseTo([-1 / d, -1 / d, -2 / d][k]!, 9));
+  });
+
+  it("carries the rectangular light end to end as a RectAreaLight collected for embeddedLights", async () => {
+    const asset = await load("lights-v8.3dm");
+    const resources = await createGLTFRenderResources(asset);
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const collected = collectEmbeddedModelLights({ pipeline: { resources } } as never, identity);
+    const kinds = collected.map((l) => l.kind).sort();
+    expect(kinds).toEqual(["directional", "point", "rect-area", "spot"]);
+    const rect = collected.find((l) => l.kind === "rect-area")!;
+    // Rhino (x, y, z) -> glTF (x, z, -y): centre (-1.5, -2, 2) -> (-1.5, 2, 2); faces Rhino -Z -> glTF -Y.
+    expect(rect.position.map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([-1.5, 2, 2]);
+    expect(rect.direction.map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([0, -1, 0]);
+    expect(rect.right!.map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([1, 0, 0]);
+    expect(rect).toMatchObject({ width: expect.closeTo(2, 9), height: expect.closeTo(1, 9), intensity: 25 });
+  });
+
+  it("resolves embedded diffuse, bump and opacity bitmaps and relative file references", async () => {
+    const embedded = await load("embedded-texture-v8.3dm");
+    const material = embedded.materials[0]!;
+    expect(material.baseColorTexture).toBeDefined();
+    expect(material.alphaMode).toBe("BLEND");
+    expect(material.alphaTexture).toBeDefined();
+    expect((material as { bump?: { factor: number; texture?: unknown } }).bump).toMatchObject({ factor: 1, texture: expect.anything() });
+    expect(embedded.images.length).toBe(2);
+    expect(embedded.loaderDiagnostics.unsupportedFeatures.join(" ")).not.toMatch(/texture/i);
+
+    const requested: string[] = [];
+    const relative = await load("relative-texture-v8.3dm", async (url) => { requested.push(url); return new Response(new Uint8Array(readFileSync(new URL("../../fixtures/formats/3dm/checker.png", import.meta.url)))); });
+    expect(requested).toEqual(["https://site.test/fixtures/3dm/checker.png"]);
+    expect(relative.materials[0]!.baseColorTexture).toBeDefined();
+  });
+
+  it("draws text and linear dimensions with the built-in cell font on the annotation plane", async () => {
+    const { document } = await decode(fixture("annotations-v8.3dm"));
+    expect(document.unsupportedObjects).toEqual([]);
+    const label = document.objects.find((o) => o.name === "Label")!.mesh!;
+    // "AURA 3D" / "Rhino 8: (ok)" (lowercase drawn as capitals, punctuation from the extended cell font) at 0.5 m
+    // cap height, bottom-aligned at (0, 2): two lines 0.8 m apart, every character drawn.
+    const ys = label.positions.map((p) => p[1]);
+    expect(Math.min(...ys)).toBeCloseTo(2, 9);
+    expect(Math.max(...ys)).toBeCloseTo(3.3, 9);
+    expect(label.positions.every((p) => p[2] === 0)).toBe(true);
+    const width = document.objects.findIndex((o) => o.name === "Width");
+    const parts = document.objects.filter((o) => o.parentIndex === width).map((o) => o.mesh!);
+    const lines = parts.find((m) => m.topology === "lines")!;
+    // Extension lines at x 0 and 4 (offset 0.0625, past the dimension line by 0.125) and the dimension line at y 1.
+    expect(lines.positions).toEqual([[0, 0.0625, 0], [0, 1.125, 0], [4, 0.0625, 0], [4, 1.125, 0], [0, 1, 0], [4, 1, 0]]);
+    const fill = parts.find((m) => m.topology === undefined)!;
+    // Two arrowheads (0.3 m) and the measured text "4" centred above the line (gap 0.1, height 0.5).
+    expect(fill.positions.slice(0, 3)).toEqual([[0, 1, 0], [0.3, 1.05, 0], [0.3, 0.95, 0]]);
+    const text = fill.positions.slice(6);
+    expect(Math.min(...text.map((p) => p[1]))).toBeCloseTo(1.1, 9);
+    expect(Math.max(...text.map((p) => p[1]))).toBeCloseTo(1.6, 9);
+    expect((Math.min(...text.map((p) => p[0])) + Math.max(...text.map((p) => p[0]))) / 2).toBeCloseTo(2, 9);
+  });
+
+  it("draws angular, radial, diameter, ordinate, centre-mark, leader and text-dot annotations", async () => {
+    const { document } = await decode(fixture("annotations-v8.3dm"));
+    const parts = (name: string) => {
+      const index = document.objects.findIndex((o) => o.name === name);
+      const own = document.objects[index]!.mesh ? [document.objects[index]!.mesh!] : [];
+      return [...own, ...document.objects.filter((o) => o.parentIndex === index).map((o) => o.mesh!)];
+    };
+    const lines = (name: string) => parts(name).find((m) => m.topology === "lines")!.positions;
+    const fill = (name: string) => parts(name).find((m) => m.topology === undefined)!.positions;
+    // Angular: centre (6, 0), rays +X and +Y, arc radius 2 through (1.414, 1.414); the arc points lie on r = 2.
+    const angle = lines("Angle");
+    expect(angle.slice(0, 2)).toEqual([[6.1, 0, 0], [8.125, 0, 0]].map((p) => p.map((v) => expect.closeTo(v, 2))));
+    for (const p of angle.slice(4)) expect(Math.hypot(p[0] - 6, p[1])).toBeCloseTo(2, 2);
+    // Radius: leader from the circle point (1.2, -4) to (2.4, -3.2), radius line from the centre, centre cross.
+    const radius = lines("Radius");
+    expect(radius[0]).toEqual([1.2, -4, 0]);
+    expect(radius[1]).toEqual([2.4, -3.2, 0]);
+    expect(fill("Radius")[0]).toEqual([1.2, -4, 0]); // arrow tip on the circle
+    // Diameter: leader starts on the opposite side of the circle and has two arrowheads.
+    expect(lines("Diameter")[0]).toEqual([5, -5, 0]);
+    expect(fill("Diameter").slice(0, 6).filter((_, i) => i % 3 === 0)).toEqual([[5, -3, 0], [5, -5, 0]]);
+    // Ordinate (X): kinked leader from just above the defining point (2, 0) up to (2.5, 1.5), measured text "2".
+    expect(lines("Ordinate")).toEqual([[2, -7.9375, 0], [2, -7.7, 0], [2, -7.7, 0], [2.5, -6.8, 0], [2.5, -6.8, 0], [2.5, -6.5, 0]].map((p) => p.map((v) => expect.closeTo(v, 9))));
+    // Centre mark of radius 1 with 0.25 m marks: a cross plus four dashes reaching r + 0.25.
+    const centre = lines("Centre");
+    expect(centre).toHaveLength(12);
+    expect(Math.max(...centre.map((p) => p[0]))).toBeCloseTo(6.25, 9);
+    // Leader: polyline through its three points with an arrow at the first and text after the last.
+    expect(lines("Leader").slice(0, 2)).toEqual([[9, -8, 0], [10, -7, 0]]);
+    expect(Math.min(...fill("Leader").slice(3).map((p) => p[0]))).toBeGreaterThan(11);
+    // Text dot "DOT" centred on (9, 2) at the dimension style's 0.5 m height.
+    const dot = fill("Dot");
+    expect((Math.min(...dot.map((p) => p[0])) + Math.max(...dot.map((p) => p[0]))) / 2).toBeCloseTo(9, 9);
+    expect(Math.max(...dot.map((p) => p[1])) - Math.min(...dot.map((p) => p[1]))).toBeCloseTo(0.5, 9);
+    expect(document.unsupportedObjects).toEqual([]);
+  });
+
+  it("strips RTF from annotation strings", () => {
+    expect(annotationPlainText("{\\rtf1\\deff0{\\fonttbl{\\f0 Arial;}}\\f0\\fs20 Hello\\par World\\'21\\par}")).toBe("Hello\nWorld!");
+    expect(annotationPlainText("plain")).toBe("plain");
   });
 });
