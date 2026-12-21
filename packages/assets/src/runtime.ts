@@ -5,9 +5,11 @@
 export { AssetManager } from "./AssetManager.js";
 export { ImageLoader } from "./ImageLoader.js";
 export { LoadContext } from "./LoadContext.js";
+export { eitherSignal } from "./eitherSignal.js";
 export { TextureLoader } from "./TextureLoader.js";
 export { fetchBytes, createAssetTransportTracker } from "./LoaderFetch.js";
-export { mergeAssetRequestOptions, requestIdentityDetails, redactAssetUrl } from "./AssetLoader.js";
+export { requestIdentityDetails } from "./AssetLoader.js";
+export { mergeAssetRequestOptions, redactAssetUrl } from "./assetRequestOptions.js";
 export { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "./BuiltinModelFormats.js";
 export { GLTFSharedTextureCache } from "./shims/gltfCache.js";
 export { evaluateDistancePrioritizedMipResidency } from "./TextureStreaming.js";

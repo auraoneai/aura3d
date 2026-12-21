@@ -104,7 +104,9 @@ describe("WP-3b: @aura3d/engine cube barrel tree-shaking", () => {
       expect(startupNames.size).toBeLessThanOrEqual(7); // <= 8 HTTP requests including HTML
       expect(hasEmbeddedHdri).toBe(false);
       expect(renderingInputs).toEqual([]);
-      expect(assetsInputs).toEqual([]);
+      // `app.loading` answers before the runtime loads, so the request policy (option merging, URL redaction, abort
+      // merging; two leaf modules, about 1 KB) ships. No loader, manager or decoder does.
+      expect(assetsInputs.map((path) => path.split("/").pop()).sort()).toEqual(["assetRequestOptions.js", "eitherSignal.js"]);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

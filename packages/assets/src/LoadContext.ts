@@ -1,5 +1,6 @@
 import { AssetLoadError, mergeAssetRequestOptions, redactAssetUrl, type AssetLoadRequest, type AssetRequestOptions } from "./AssetLoader";
 import { AssetIntegrityError } from "./LoaderFetch";
+import { eitherSignal } from "./eitherSignal.js";
 import type { AssetHandle } from "./AssetHandle";
 import type { AssetManager } from "./AssetManager";
 
@@ -125,22 +126,7 @@ export class LoadContext {
 
   /** Combine the scope and caller signals so either party can cancel the request. */
   signalFor(signal?: AbortSignal): AbortSignal | undefined {
-    if (!this.signal) return signal;
-    if (!signal || signal === this.signal) return this.signal;
-    if (typeof AbortSignal.any === "function") return AbortSignal.any([this.signal, signal]);
-    const controller = new AbortController();
-    const signals = [this.signal, signal];
-    const cancel = (source: AbortSignal) => {
-      for (const item of signals) item.removeEventListener("abort", listeners.get(item)!);
-      controller.abort(source.reason);
-    };
-    const listeners = new Map<AbortSignal, () => void>();
-    for (const item of signals) listeners.set(item, () => cancel(item));
-    for (const item of signals) {
-      if (item.aborted) { cancel(item); break; }
-      item.addEventListener("abort", listeners.get(item)!, { once: true });
-    }
-    return controller.signal;
+    return eitherSignal(this.signal, signal);
   }
 
   /** Throws an {@link AssetLoadError} for `url` if this scope's signal has aborted. */

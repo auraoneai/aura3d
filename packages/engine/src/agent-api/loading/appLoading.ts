@@ -5,7 +5,7 @@
  * It is not a second loading system. It hangs off the app's asset-event scope, the same channel that feeds
  * `createAuraApp({ onAssetProgress, onAssetError })` and the `app.ready()` stall watcher, and it stops with the app.
  */
-import { LoadContext, mergeAssetRequestOptions, redactAssetUrl } from "@aura3d/assets/runtime";
+import { eitherSignal, mergeAssetRequestOptions, redactAssetUrl } from "@aura3d/assets/runtime";
 import { assetRequestOverApp } from "../nodes/assetRequestDefaults.js";
 import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import type { AuraAppAssetEventScope } from "../assetEvents.js";
@@ -251,7 +251,7 @@ export function createAppLoading(options: AuraLoadingOptions = {}, closed?: Abor
       return {
         url: resolveUrl(url),
         request: (() => { const defaults = requestDefaults(); return mergeAssetRequestOptions(defaults, assetRequestOverApp(request, defaults)); })(),
-        signal: new LoadContext({ signal: closed }).signalFor(signal)
+        signal: eitherSignal(closed, signal)
       };
     },
     addHandler(pattern, rewrite) {
@@ -344,6 +344,6 @@ export function beginAppLoadingItem(scope: AuraAppAssetEventScope, url: string, 
 export function resolveAppRequest(scope: AuraAppAssetEventScope | undefined, url: string, request?: AssetRequestOptions, signal?: AbortSignal): ReturnType<AuraAppLoading["resolveRequest"]> {
   const loading = scope && loadingByScope.get(scope);
   return loading ? loading.api.resolveRequest(url, request, signal) : {
-    url, request: mergeAssetRequestOptions({}, request), signal: new LoadContext({ signal: scope?.signal }).signalFor(signal)
+    url, request: mergeAssetRequestOptions({}, request), signal: eitherSignal(scope?.signal, signal)
   };
 }

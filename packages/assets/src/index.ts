@@ -314,6 +314,7 @@ export type { AssetDecoderId, AssetDecoderRegistry, AssetDecoderRegistryDiagnost
 export { ImportPipeline, ImportPipelineError } from "./ImportPipeline";
 export type { ImportPipelineContext, ImportPipelineProgressEvent, ImportPipelineProgressStatus, ImportPipelineRun, ImportStage } from "./ImportPipeline";
 export { LoadContext } from "./LoadContext";
+export { eitherSignal } from "./eitherSignal";
 export type { LoadContextOptions } from "./LoadContext";
 export { MaterialLoader, createMaterialFromDescriptor } from "./MaterialLoader";
 export type { MaterialDescriptorAsset } from "./MaterialLoader";
