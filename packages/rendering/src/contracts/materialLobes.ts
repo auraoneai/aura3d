@@ -37,6 +37,27 @@ const materialLobeRegistry = createRegistry<MaterialLobe>("materialLobes");
 export function registerMaterialLobe(lobe: MaterialLobe): () => void {
   return materialLobeRegistry.register(lobe);
 }
+
+const staticForwardLobes = new WeakSet<MaterialLobe>();
+
+/**
+ * @internal Register a lobe whose `feature()` reads only the material's own parameters/textures, which the forward
+ * feature memo already keys by material identity and feature revision. Such a lobe does not defeat the per-material
+ * forward feature memo (the default-on world lane registers one for every app).
+ */
+export function registerStaticForwardMaterialLobe(lobe: MaterialLobe): () => void {
+  Object.freeze(lobe.chunks);
+  Object.freeze(lobe.samplerSlots);
+  Object.freeze(lobe);
+  const unregister = registerMaterialLobe(lobe);
+  staticForwardLobes.add(lobe);
+  return () => { staticForwardLobes.delete(lobe); unregister(); };
+}
+
+/** @internal */
+export function isStaticForwardMaterialLobe(lobe: MaterialLobe): boolean {
+  return staticForwardLobes.has(lobe);
+}
 export function materialLobes(flags: QrFlags): readonly MaterialLobe[] {
   return materialLobeRegistry.active(flags);
 }

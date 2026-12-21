@@ -79,7 +79,7 @@ import { instanceBufferSlot, type InstanceBufferLike } from "./contracts/geometr
 import { packedUvSetFromShaderName, VertexFormat, vertexFormatHasUvSet } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingOptions, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, isStaticForwardShaderFeature, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
-import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
+import { isStaticForwardMaterialLobe, materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
 import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_DDGI_FEATURE, VOXEL_REFLECTIONS_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedPortableGlslFragment, weightedPortableWgslFragment, weightedShaderVariantKey } from "./transparency/WeightedPortableShader";
@@ -975,7 +975,8 @@ function fillStaticForwardFeatureInputs(
   }
   const lobes = materialLobes(flags);
   for (let i = 0; i < lobes.length; i += 1) {
-    if (!isRegisteredStockPrd04Lobe(lobes[i]!)) return false;
+    const lobe = lobes[i]!;
+    if (!isRegisteredStockPrd04Lobe(lobe) && !isStaticForwardMaterialLobe(lobe)) return false;
   }
   const wetness = readRegisteredPrd07WetnessState(frame);
   const bindings = (input ?? material).textureBindingsSnapshot();
@@ -991,7 +992,7 @@ function fillStaticForwardFeatureInputs(
     material.fog, item.geometry, item.geometry.vertexBuffer.format, item.receiveShadow, item.cameraFade, item.lodFade,
     item.instanceTransforms !== undefined, item.instanceColors !== undefined, materialInstanceColorTarget(material),
     item.skinning !== undefined, item.skinning?.extraInfluences === true, item.skinning?.jointCount ?? 0,
-    item.label?.startsWith("prd10.wind:") === true,
+    item.label?.startsWith("prd10.wind:") === true, item.label?.startsWith("prd10.caustics:") === true,
     velocityFramePrepared(item), isRegisteredPrd07ForwardFogActive(frame),
     wetness.wetness > 0 || wetness.rainRipples > 0 || wetness.snowCover > 0, outputAlphaPreserving(device),
     device.getDepthConvention?.()?.mode, directOutputTone(device)
