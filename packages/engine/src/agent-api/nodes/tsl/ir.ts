@@ -32,7 +32,9 @@ for (let slot = 0; slot < 64; slot++) {
 export type TslBuiltinName = TslSceneInput | "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
   // r187 parity (s12)
   | "modelWorldMatrix" | "modelNormalMatrix" | "cameraViewMatrix" | "cameraProjectionMatrix"
-  | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "depth" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
+  | "uv1" | "uv2" | "uv3" | "instanceIndex" | "vertexIndex" | "depth" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing"
+  /** The lit colour of the fragment before `outputNode` is applied; readable only by `outputNode`. */
+  | "materialOutput";
 
 export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   ...SCENE_INPUT_TYPES,
@@ -51,7 +53,8 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   vertexColor: "vec4",
   screenCoordinate: "vec2",
   screenSize: "vec2",
-  frontFacing: "bool"
+  frontFacing: "bool",
+  materialOutput: "vec4"
 };
 
 

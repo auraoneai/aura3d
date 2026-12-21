@@ -18,7 +18,8 @@ import {
   type ShaderGraphValueType,
   type ShaderGraphTarget,
   type ShaderGraphCompileResult,
-  type ShaderGraphDiagnostic
+  type ShaderGraphDiagnostic,
+  type ShaderGraphExternalStages
 } from "@aura3d/rendering/shader-graph";
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
@@ -244,8 +245,8 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   modInt: "modInt", bitAnd: "bitAnd", bitOr: "bitOr", bitXor: "bitXor", shiftLeft: "shiftLeft", shiftRight: "shiftRight", bitNot: "bitNot", hash: "hash", toInt: "toInt", toFloat: "toFloat", floatBitsToInt: "floatBitsToInt", intBitsToFloat: "intBitsToFloat"
 };
 /** TSL built-ins that map onto a graph input of the same meaning. */
-const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "uv3", "instanceIndex", "depth", "time", "cameraPosition"]);
-const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
+const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set([...Object.keys(SCENE_INPUT_TYPES), "positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "uv2", "uv3", "instanceIndex", "depth", "time", "cameraPosition", "materialOutput"]);
+export const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
   ["specularNode", "specular"],
   ["shininessNode", "shininess"],
   ["rampNode", "ramp"],
@@ -278,7 +279,10 @@ const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMateria
   ["attenuationDistanceNode", "attenuationDistance"],
   ["pointSizeNode", "pointSize"], ["spriteRotationNode", "spriteRotation"], ["shadowVisibilityNode", "shadowVisibility"],
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],
-  ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"]
+  ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"],
+  // 6.4.3: lighting-stage and output slots (see their TSDoc on TslMaterialNodeOptions).
+  ["aoNode", "ao"], ["envNode", "env"], ["lightsNode", "lights"], ["shadowNode", "shadow"],
+  ["outputNode", "output"], ["fragmentNode", "output"], ["vertexNode", "vertex"], ["depthNode", "depth"], ["backdropNode", "backdrop"]
 ];
 
 /**
@@ -452,7 +456,12 @@ function fromTslExpression(input: TslInput, options: { prefix?: string; bindings
 
 export function hasLightingSlots(options: TslMaterialNodeOptions): boolean {
   return LEGACY_OUTPUTS.some(([key, channel]) =>
-    !["color", "position", "emissive", "opacity"].includes(channel) && options[key] !== undefined);
+    !["color", "position", "emissive", "opacity", "output", "vertex", "depth"].includes(channel) && options[key] !== undefined);
+}
+
+/** Slots only the shader graph program implements (the direct unlit emitter has no lighting or final-colour stage). */
+export function hasGraphStageSlots(options: TslMaterialNodeOptions): boolean {
+  return options.outputNode !== undefined || options.fragmentNode !== undefined || options.vertexNode !== undefined || options.depthNode !== undefined;
 }
 
 const commonKeys = ["backend", "transparent", "depthWrite", "depthTest", "side", "blending", "fog", "depthFunc",
@@ -620,12 +629,12 @@ function graphReflectionForStorage(graph: ShaderGraphDocument, storageNames: Rea
  * const cube = primitives.box({ name: "cube", material });
  * ```
  */
-export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMaterialSpec {
+export function shaderGraphMaterial(options: ShaderGraphMaterialOptions, external?: { readonly glsl: ShaderGraphExternalStages; readonly wgsl: ShaderGraphExternalStages }): AuraMaterialSpec {
   if (!options || !options.graph || options.graph.stage !== "material") return graphFailure("invalid-stage", "material.node requires a material graph");
   if (options.backend !== undefined && options.backend !== "glsl" && options.backend !== "wgsl") {
     return graphFailure("unsupported-backend", `unknown graph material backend ${String(options.backend)}`);
   }
-  const wgsl = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true });
+  const wgsl = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, ...(external ? { external: external.wgsl } : {}) });
   const aggregateBindings = wgsl.bindings.filter((binding) => binding.kind === "uniform" && binding.dataType !== undefined);
   // Aggregate and matrix uniforms bind on both backends: WebGPU packs the
   // portable uniform buffer, WebGL2 uploads the GLSL struct/array leaves.
@@ -638,7 +647,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
   // Both render passes reject storage materials on other backends.
   const storageReflection = storageResources.length ? graphReflectionForStorage(options.graph, storageNames) : undefined;
   const reflectionGraph = storageReflection?.graph ?? options.graph;
-  const glsl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true });
+  const glsl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, ...(external ? { external: external.glsl } : {}) });
   if (!glsl.vertex || !glsl.fragment) return graphFailure("unsupported-backend", "the graph has no GLSL material stages");
   if (!wgsl.vertex || !wgsl.fragment) return graphFailure("unsupported-backend", "the graph has no WGSL material stages");
   const values = options.uniforms ?? {};
@@ -750,8 +759,8 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
     ? `${[...(needsSampler3DPrecision ? ["precision highp sampler3D;"] : []), ...reflectedUniforms, ...attributes.filter((name) => name !== "a_position" && !new RegExp(`\\bin\\s+\\w+\\s+${name}\\b`).test(source)).map((name) => `in ${name === "a_normal" ? "vec3" : "vec2"} ${name};`)].join("\n")}\n${source}`
     : source;
   const skinVariant = (skinning: 4 | 8) => {
-    const gl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, skinning });
-    const gpu = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, skinning });
+    const gl = compileShaderGraph(reflectionGraph, "glsl", { fog: options.fog === true, skinning, ...(external ? { external: external.glsl } : {}) });
+    const gpu = compileShaderGraph(options.graph, "wgsl", { fog: options.fog === true, skinning, ...(external ? { external: external.wgsl } : {}) });
     if (!gl.vertex || !gl.fragment || !gl.depth || !gpu.vertex || !gpu.fragment || !gpu.depth) {
       return graphFailure("unsupported-backend", `the ${skinning}-influence graph is missing paired stages`);
     }
@@ -780,7 +789,7 @@ export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMa
     ...(options.fog !== undefined ? { fog: options.fog } : {}),
     ...(options.defines !== undefined ? { defines: options.defines } : {}),
     // The shadow pass must use the same displacement and alpha coverage.
-    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.alphaTest ? { castShadow: true } : {})
+    ...(wgsl.material?.vertex.outputs.position || wgsl.material?.vertex.outputs.vertex || wgsl.material?.alphaTest ? { castShadow: true } : {})
   };
   assertAuraCustomMaterialSpec(spec, "material.node");
   certifyCompiledGraphMaterialSpec(spec);

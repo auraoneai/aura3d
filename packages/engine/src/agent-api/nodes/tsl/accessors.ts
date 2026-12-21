@@ -67,7 +67,7 @@ export const TSL_ACCESSOR_NAMES = [
   "positionView", "positionViewDirection", "positionWorldDirection", "positionGeometry",
   "normalView", "normalGeometry",
   "screenCoordinate", "screenSize", "screenUV", "viewportCoordinate", "viewportSize", "viewportUV",
-  "instanceIndex", "fragmentDepth", "cameraDepth", "vertexColor", "frontFacing", "faceDirection",
+  "instanceIndex", "fragmentDepth", "cameraDepth", "vertexColor", "frontFacing", "faceDirection", "output",
   "varying", "mat2", "mat3", "mat4", "transpose", "determinant", "inverse"
 ] as const;
 
@@ -318,6 +318,18 @@ export const tslAccessors = {
    * material.node({ side: "double", colorNode: tsl.select(tsl.frontFacing, tsl.vec3(0, 1, 0), tsl.vec3(1, 0, 0)) });
    */
   frontFacing,
+  /**
+   * The fragment's colour after lighting, emission and opacity (vec4, linear, alpha in `.a`), as three.js `output`.
+   * Only `outputNode` can read it: `material.node({ outputNode })` replaces the final colour with an expression of it.
+   * Read from any other slot it throws `invalid-tsl-graph` (direct emitter) or `ShaderGraphError` `invalid-stage`.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * // Lit red plastic, then a posterize step on the lit result.
+   * material.node({ colorNode: tsl.vec3(1, 0.1, 0.1), roughnessNode: 0.4,
+   *   outputNode: tsl.vec4(tsl.floor(tsl.output.rgb.mul(4)).div(4), tsl.output.a) });
+   */
+  output: builtin("materialOutput"),
   /**
    * +1 for a front-facing fragment and -1 for a back-facing one (float): multiply a normal by it to light both sides.
    * @example

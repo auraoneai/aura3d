@@ -31,7 +31,8 @@ import type { Renderer } from "@aura3d/rendering";
 import { applyNodesHandler } from "./nodesCompiler.js";
 import { assertRegisteredCall } from "./operations.js";
 import { isGraphFailure } from "../../materials/graphAdapter.js";
-import { validateNodeSlots, hasLightingSlots, migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
+import { validateNodeSlots, hasLightingSlots, hasGraphStageSlots, migrateTslShaderGraph, migrateTslTree, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "../shaderGraph.js";
+import { lowerLitTslStages } from "./litStages.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { hoistImplicitSamples, invalidateMutable, leaveBlock } from "./sampling.js";
 import { pairedExpression } from "./stageFunctions.js";
@@ -91,6 +92,63 @@ export interface TslMaterialNodeOptions {
   readonly roughnessNode?: TslInput;
   /** Metalness in 0..1. Setting it makes the material a lit one (see `normalNode`). */
   readonly metalnessNode?: TslInput;
+  /**
+   * Ambient occlusion in 0..1 (three.js `aoNode`). Multiplies the indirect light only: hemisphere/ambient, the
+   * environment's diffuse and specular radiance, and the clearcoat's environment reflection. Direct lights are not
+   * occluded. Setting it makes the material lit.
+   */
+  readonly aoNode?: TslInput;
+  /**
+   * Environment radiance (vec3, linear) that replaces the scene environment for image-based lighting (three.js
+   * `envNode`): it is used as the incoming radiance for the diffuse irradiance and for the specular (and clearcoat)
+   * reflection, in place of the environment map, probes and light volume. Build a reflection lookup yourself, for
+   * example from `tsl.reflect(tsl.positionWorld.sub(tsl.cameraPosition).normalize(), tsl.normalWorld)`.
+   * Setting it makes the material lit.
+   */
+  readonly envNode?: TslInput;
+  /**
+   * Per-fragment light filter (vec3, linear, clamped at 0). Every direct light's radiance (directional, point, spot)
+   * is multiplied by it before shading; `[0, 0, 0]` leaves only indirect light, `[1, 0.5, 0.5]` tints every light.
+   * This is the lit node material's form of three.js `lightsNode`, which selects lights: Aura3D lights are scene
+   * nodes, so the slot scales their contribution per fragment instead. Setting it makes the material lit.
+   */
+  readonly lightsNode?: TslInput;
+  /**
+   * Strength of the received shadow in 0..1 (three.js `shadowNode`): each light's shadow visibility becomes
+   * `mix(1, visibility, shadowNode)`, so 0 ignores every shadow map and 1 (the default) applies them fully.
+   * Setting it makes the material lit.
+   */
+  readonly shadowNode?: TslInput;
+  /**
+   * The final colour (vec3 or vec4) after lighting, emission and opacity (three.js `outputNode`). Read the lit result
+   * with `tsl.output` (vec4, alpha in `.a`); a vec3 result keeps the lit alpha. Scene fog, when on, is applied before
+   * it. Works on lit and unlit node materials.
+   */
+  readonly outputNode?: TslInput;
+  /**
+   * The whole fragment colour (vec3 or vec4), replacing lighting and `colorNode` alike (three.js `fragmentNode`). It
+   * is `outputNode` without reading `tsl.output`; set one of the two, not both.
+   */
+  readonly fragmentNode?: TslInput;
+  /**
+   * The clip-space position (vec4) of each vertex, replacing the camera projection (three.js `vertexNode`). For
+   * example `tsl.cameraProjectionMatrix.mul(tsl.cameraViewMatrix).mul(tsl.modelWorldMatrix).mul(tsl.vec4(p, 1))`.
+   * `positionNode` still sets the surface position that lighting, clipping and the varyings use. On WebGPU the clip z
+   * is remapped the same way as the default projection. The material casts its shadow through the same expression.
+   */
+  readonly vertexNode?: TslInput;
+  /**
+   * Fragment depth in 0..1 (window depth, three.js `depthNode`), written with `gl_FragDepth` / `@builtin(frag_depth)`
+   * in the forward pass. It disables early depth testing for the draw. The shadow pass keeps the rasterized depth.
+   */
+  readonly depthNode?: TslInput;
+  /**
+   * The refracted scene colour behind a transmissive surface (vec3, linear; three.js `backdropNode`), replacing the
+   * sample of the captured backdrop. Requires `transmissionNode`; the transmission, Fresnel and Beer-Lambert volume
+   * attenuation (`thicknessNode`, `attenuationColorNode`, `attenuationDistanceNode`) still apply. It cannot be
+   * combined with `dispersionNode`, which takes one refracted sample per colour channel.
+   */
+  readonly backdropNode?: TslInput;
   /** Discard fragments whose final alpha is below this value (three `alphaTest`). */
   readonly alphaTest?: number;
   /** Both languages are always emitted; `"wgsl"` only states that the material is meant for the WebGPU back end. */
@@ -233,7 +291,12 @@ function zeroLiteral(type: TslType): string {
 
 interface UniformRecord { readonly name: string; readonly type: TslType; readonly specType: string; readonly value: unknown; }
 
-class Program {
+/** Maps a built-in to stage source for a host program (the lit graph program); undefined keeps the default lowering. */
+export type TslBuiltinResolver = (name: TslBuiltinName, stage: "vertex" | "fragment") => string | undefined;
+
+export class Program {
+  /** `prefix` is prepended to every uniform's shader name (the lit graph program names its resources `auraGraph_resource_<name>`). */
+  constructor(private readonly prefix = "") {}
   readonly uniforms = new Map<TslNode, UniformRecord>();
   readonly names = new Map<string, TslNode>();
   readonly fragmentVaryings = new Set<keyof typeof VARYING>();
@@ -247,7 +310,7 @@ class Program {
 
   register(node: TslNode): string {
     const known = this.uniforms.get(node);
-    if (known) return known.name;
+    if (known) return this.prefix + known.name;
     if (node.data.k !== "uniform") return tslError("invalid-tsl-graph", "internal: not a uniform node");
     const data = node.data;
     const name = data.name ?? (node.type === "sampler2D" ? `tslMap${this.autoSampler++}` : `tslUniform${this.autoUniform++}`);
@@ -255,11 +318,11 @@ class Program {
     if (other && other !== node) tslError("invalid-tsl-graph", `two different uniform nodes are both named "${name}"; give each a unique name`);
     this.names.set(name, node);
     this.uniforms.set(node, { name, type: node.type, specType: data.specType, value: data.value });
-    return name;
+    return this.prefix + name;
   }
 }
 
-class StageEmitter {
+export class StageEmitter {
   private lines: string[] = [];
   private depth = 1;
   private readonly scopes: Map<TslNode, string>[] = [new Map()];
@@ -270,7 +333,7 @@ class StageEmitter {
   /** Shader functions this stage calls (declared ahead of `main`). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment", private readonly trace?: Map<string, TslNode>) {}
+  constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment", private readonly trace?: Map<string, TslNode>, private readonly resolveBuiltin?: TslBuiltinResolver) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -413,6 +476,9 @@ class StageEmitter {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
+    const resolved = this.resolveBuiltin?.(name, this.stage);
+    if (resolved !== undefined) return name === "normalWorld" && this.stage === "fragment" ? this.materialize(node, resolved) : resolved;
+    if (name === "materialOutput") tslError("invalid-tsl-graph", "tsl.output (the lit colour) can only be read by outputNode");
     if (name.startsWith("scene")) throw new NeedsSceneBindings();
     const frame = GLSL_FRAME_BUILTIN[name];
     if (frame) return frame;
@@ -663,9 +729,12 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
   if (options.pointSizeNode !== undefined || options.spriteRotationNode !== undefined) {
     tslError("tsl-unsupported-output", "Use material.node for native points and sprite draw controls");
   }
+  if (options.outputNode !== undefined && options.fragmentNode !== undefined) {
+    tslError("invalid-tsl-graph", "set either outputNode or fragmentNode: both replace the final colour");
+  }
   const transformed = applyNodesHandler(options, renderer);
   if (transformed) return graphStages(options, transformed);
-  const native = options.lightingModel !== undefined || hasLightingSlots(options);
+  const native = options.lightingModel !== undefined || hasLightingSlots(options) || hasGraphStageSlots(options);
   if (!native) {
     // Preserve existing WebGPU graph keys. Unsupported unlit expressions such as
     // dynamic loops still have a paired direct emitter.
@@ -682,11 +751,22 @@ export function compileTslMaterial(options: TslMaterialNodeOptions, renderer?: R
       if (!(error instanceof NeedsSceneBindings)) throw error;
     }
   }
-  return graphStages(options, migrateTslShaderGraph(options));
+  let migrated: ShaderGraphMaterialOptions;
+  try {
+    migrated = migrateTslShaderGraph(options);
+  } catch (error) {
+    // Statements the serializable graph has no form for (dynamic loops, early returns, varyings, explicit-level
+    // sampling, matrix truncation) or a graph too large for its node limit (MaterialX noise): emit the slot code
+    // directly and splice it into the lit graph program (see litStages.ts).
+    if (!isGraphFailure(error, "legacy-unsupported") && !isGraphFailure(error, "graph-limit")) throw error;
+    const lit = lowerLitTslStages(options);
+    return graphStages(options, lit.migration, lit.external);
+  }
+  return graphStages(options, migrated);
 }
 
-function graphStages(options: TslMaterialNodeOptions, migrated: ShaderGraphMaterialOptions): TslCompileResult {
-  const spec = shaderGraphMaterial({ ...options, ...migrated }).custom;
+function graphStages(options: TslMaterialNodeOptions, migrated: ShaderGraphMaterialOptions, external?: Parameters<typeof shaderGraphMaterial>[1]): TslCompileResult {
+  const spec = shaderGraphMaterial({ ...options, ...migrated }, external).custom;
   if (!spec) return tslError("tsl-unsupported-output", "A per-draw control has no shader stages");
   const uniforms = (migrated.graph.resources ?? []).map(resource => {
     const specType = resource.kind === "texture2d" ? "texture2d" : resource.type!;
@@ -697,7 +777,7 @@ function graphStages(options: TslMaterialNodeOptions, migrated: ShaderGraphMater
     wgsl: { vertex: spec.wgsl!.vertex!, fragment: spec.wgsl!.fragment! } };
 }
 
-class NeedsSceneBindings extends Error {}
+export class NeedsSceneBindings extends Error {}
 
 export interface TslSourceTrace {
   readonly glsl: Map<string, TslNode>;

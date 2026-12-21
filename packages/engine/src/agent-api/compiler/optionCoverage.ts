@@ -1179,6 +1179,16 @@ export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
   nodeMaterialOption("material.node", "roughnessNode", 0.2, 0.8, "nodeMaterial.glsl.fragment"),
   nodeMaterialOption("material.node", "metalnessNode", 0, 1, "nodeMaterial.glsl.fragment"),
   nodeMaterialOption("material.node", "alphaTest", 0.25, 0.5, "nodeMaterial.glsl.fragment"),
+  // 6.4.3 lighting-stage and output slots (TslMaterialNodeOptions TSDoc).
+  nodeMaterialOption("material.node", "aoNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "envNode", [0.2, 0.2, 0.2], [0.8, 0.4, 0.2], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "lightsNode", [1, 1, 1], [1, 0.2, 0.2], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "shadowNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "outputNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "fragmentNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "vertexNode", [0, 0, 0, 1], [0, 0.5, 0, 1], "nodeMaterial.glsl.vertex"),
+  nodeMaterialOption("material.node", "depthNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "backdropNode", [1, 0, 0], [0, 0, 1], "nodeMaterial.glsl.fragment"),
   // "wgsl" builds a tree the shader graph accepts through the graph adapter, whose WGSL differs from the direct emitter's.
   nodeMaterialOption("material.node", "backend", "glsl", "wgsl", "nodeMaterial.wgsl.fragment"),
   nodeMaterialOption("material.node", "transparent", false, true, "nodeMaterial.blend"),

@@ -20,6 +20,8 @@ export interface TslEvalContext extends Partial<Record<TslSceneInput, readonly n
   readonly uv?: readonly number[];
   readonly time?: number;
   readonly cameraPosition?: readonly number[];
+  /** `tsl.output`: the lit fragment colour (vec4) that `outputNode` reads. */
+  readonly materialOutput?: readonly number[];
   /** Per-uniform-node overrides (mirrors `handle.setUniform`). */
   readonly uniforms?: ReadonlyMap<TslNode, number | boolean | readonly number[]>;
   /** Texture sampler for `texture(handle, uv)` nodes (default: opaque white). */

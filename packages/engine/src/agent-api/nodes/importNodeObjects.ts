@@ -144,7 +144,8 @@ const channels = new Set<string>([
   "iridescenceNode", "iridescenceIORNode", "iridescenceThicknessNode", "dispersionNode",
   "anisotropyNode", "anisotropyTangentNode", "anisotropyRotationNode",
   "specularIntensityNode", "specularColorNode", "diffuseTransmissionNode", "diffuseTransmissionColorNode",
-  "attenuationColorNode", "attenuationDistanceNode", "pointSizeNode", "spriteRotationNode", "shadowVisibilityNode"
+  "attenuationColorNode", "attenuationDistanceNode", "pointSizeNode", "spriteRotationNode", "shadowVisibilityNode",
+  "aoNode", "envNode", "lightsNode", "shadowNode", "outputNode", "fragmentNode", "vertexNode", "depthNode", "backdropNode"
 ]);
 
 function fail(code: string, id: string, reason: string): never {

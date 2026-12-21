@@ -2,7 +2,9 @@ import { graphPhysical } from "./GraphPhysical";
 import type { ShaderGraphDocument, ShaderGraphMaterialOutput } from "./ShaderGraphCompiler";
 
 type Slots = Partial<Record<ShaderGraphMaterialOutput, string>>;
-const unlit = new Set(["position", "color", "opacity", "emissive", "pointSize", "spriteRotation", "shadowVisibility"]);
+const unlit = new Set(["position", "color", "opacity", "emissive", "pointSize", "spriteRotation", "shadowVisibility", "output", "vertex", "depth"]);
+/** Channels that adjust whatever lighting model is in use: ambient occlusion, environment, light and shadow scaling. */
+const generic = new Set(["ao", "env", "lights", "shadow"]);
 const classic = new Set(["lambert", "phong", "toon"]);
 const sss = new Set(["distortion", "scale", "power", "attenuation", "scatteringColor"]);
 export function surfaceModel(graph: ShaderGraphDocument) {
@@ -20,6 +22,7 @@ export function validateSurface(graph: ShaderGraphDocument, error: (message: str
     !["basic", "standard", "physical", "lambert", "phong", "toon", "sss"].includes(model))) error("Unknown graph lightingModel");
   for (const key of Object.keys(graph.outputs ?? {})) {
     if (unlit.has(key)) continue;
+    if (generic.has(key) && model !== "basic") continue;
     const expected = sss.has(key) ? "sss" : key === "ramp" ? "toon" :
       key === "specular" || key === "shininess" ? "phong" : undefined;
     if (model === "basic" || (expected ? model !== expected : key !== "normal" && classic.has(model))) {
@@ -49,7 +52,7 @@ export function graphSurface(graph: ShaderGraphDocument, o: Slots, gpu: boolean)
     "    if (surfaceIndex >= surfaceList.y) { break; }",
     gpu ? "    let surfaceLight = auraGraphSampleLight(surfaceList, surfaceIndex, input.surfaceWorldPosition, auraGraph_normal, input.position.xy);" :
       "    AuraGraphLight surfaceLight = auraGraphSampleLight(surfaceList, surfaceIndex, auraGraph_surfaceWorldPosition, auraGraph_normal);",
-    `    ${vec} surfaceRadiance = surfaceLight.radiance * surfaceLight.visibility;`,
+    `    ${vec} surfaceRadiance = surfaceLight.radiance * ${o.shadow ? `mix(1.0, surfaceLight.visibility, clamp(${o.shadow}, 0.0, 1.0))` : "surfaceLight.visibility"}${o.lights ? ` * max(${o.lights}, ${v}(0.0))` : ""};`,
     `    ${scalar} surfaceNL = dot(auraGraph_normal, surfaceLight.direction);`,
     `    ${vec} surfaceSum = auraGraph_view + surfaceLight.direction;`,
     `    ${vec} surfaceHalf = surfaceSum / max(length(surfaceSum), 0.0001);`

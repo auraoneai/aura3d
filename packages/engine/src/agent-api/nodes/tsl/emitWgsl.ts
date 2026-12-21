@@ -182,10 +182,10 @@ function zeroLiteral(type: TslType): string {
 const SIMPLE = /^[A-Za-z_]\w*(?:\.\w+)*$|^\(?-?[\d.e+-]+[iu]?\)?$/;
 
 /** Custom varyings shared by the two stages: `varying(node)` nodes in first-use order with their carried names. */
-type CustomVaryings = Map<TslNode, string>;
+export type CustomVaryings = Map<TslNode, string>;
 const atom = (expr: string): string => (SIMPLE.test(expr) ? expr : `(${expr})`);
 
-class WgslStage {
+export class WgslStage {
   private lines: string[] = [];
   private depth = 1;
   private readonly scopes: Map<TslNode, string>[] = [new Map()];
@@ -203,7 +203,8 @@ class WgslStage {
   /** Shader functions this stage calls (declared at module scope). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings, private readonly trace?: Map<string, TslNode>) {}
+  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings, private readonly trace?: Map<string, TslNode>,
+    private readonly resolveBuiltin?: (name: TslBuiltinName, stage: "vertex" | "fragment") => string | undefined) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -371,6 +372,9 @@ class WgslStage {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
+    const resolved = this.resolveBuiltin?.(name, this.stage);
+    if (resolved !== undefined) return name === "normalWorld" && this.stage === "fragment" ? this.materialize(node, resolved) : resolved;
+    if (name === "materialOutput") tslError("invalid-tsl-graph", "tsl.output (the lit colour) can only be read by outputNode");
     const frame = FRAME_BUILTIN[name];
     if (frame) return frame;
     if (name === "depth" || name === "screenCoordinate" || name === "frontFacing") {

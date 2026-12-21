@@ -199,8 +199,9 @@ describe("lit node materials accept the rewritten functions", () => {
     expect(failure("roughnessNode", tsl.hash(u()))).toBe("accepted");
     expect(failure("roughnessNode", tsl.noise(tsl.uv()))).toBe("accepted");
     expect(failure("emissiveNode", tsl.mat3(u()).mul(tsl.vec3(1, 1, 1)))).toBe("accepted");
-    expect(failure("emissiveNode", tsl.vec3(tsl.screenUV, 0))).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor screenCoordinate/);
-    expect(failure("emissiveNode", tsl.vertexColor().rgb)).toMatch(/^ShaderGraphError: legacy-unsupported: TSL accessor vertexColor/);
+    // 6.4.3: accessors the graph has no input for are emitted directly into the lit program (litStages.ts).
+    expect(failure("emissiveNode", tsl.vec3(tsl.screenUV, 0))).toBe("accepted");
+    expect(failure("emissiveNode", tsl.vertexColor().rgb)).toMatch(/^AuraRuntimeError: vertexColor is not available in a lit node material/);
     expect(failure("roughnessNode", tsl.Fn(() => { const value = u().toVar(); return value; })())).toBe("accepted");
   });
 });

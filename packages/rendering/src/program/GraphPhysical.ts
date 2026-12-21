@@ -163,7 +163,8 @@ export function graphPhysical(graph: ShaderGraphDocument, o: Slots, gpu: boolean
     before.push(`a3dPrd04ClearcoatInit(${state}, ${o.clearcoat}, ${o.clearcoatRoughness ?? "0.0"}, ${unitTexel}, ${unitTexel}, normalize(${o.clearcoatNormal ?? n}), a3dPrd04GeometryRoughness(${n}));`,
       `${mutable} surfaceCoat = ${zero};`);
     perLight.push(`surfaceCoat += surfaceRadiance * max(0.0, dot(${coatN}, ${incident})) * a3dPrd04ClearcoatDirect(${incident}, ${eye}, ${coatN}, ${coatR});`);
-    finish.push(`${vector} surfaceCoatEnv = ${gpu ? "auraGraphEnvSpecular" : "a3dEnvSpecular"}(reflect(-${eye}, ${coatN}), ${coatR});`,
+    const coatEnv = o.env ?? `${gpu ? "auraGraphEnvSpecular" : "a3dEnvSpecular"}(reflect(-${eye}, ${coatN}), ${coatR})`;
+    finish.push(`${vector} surfaceCoatEnv = ${o.ao ? `(${coatEnv}) * clamp(${o.ao}, 0.0, 1.0)` : coatEnv};`,
       `${vector} surfaceCoatIndirect = a3dPrd04ClearcoatIndirect(${coatN}, ${eye}, ${coatR}, surfaceCoatEnv);`,
       `surfaceSpecular = a3dPrd04ComposeClearcoat(surfaceSpecular, surfaceLobes.clearcoat, ${coatN}, ${eye}, surfaceCoat, surfaceCoatIndirect);`,
       `surfaceDiffuse *= ${white} - surfaceLobes.clearcoat * F_Schlick(${v}(0.04), 1.0, dot(${coatN}, ${eye}));`);
@@ -176,6 +177,14 @@ export function graphPhysical(graph: ShaderGraphDocument, o: Slots, gpu: boolean
     const world = gpu ? "input.surfaceWorldPosition" : "auraGraph_surfaceWorldPosition";
     const matrix = gpu ? "aura.u_modelMatrix * aura.u_geometryMatrix" : "u_modelMatrix * u_geometryMatrix";
     const fn = o.dispersion ? "a3dGetIBLVolumeRefractionDispersion" : "a3dGetIBLVolumeRefraction";
+    if (o.backdrop) {
+      // backdropNode replaces the refracted scene sample. The refraction ray still sets the Beer-Lambert path
+      // length, and the environment BRDF still takes the reflected share, exactly as a3dGetIBLVolumeRefraction does.
+      finish.push(`${vector} surfaceRay = a3dVolumeTransmissionRay(${n}, ${eye}, ${o.thickness ?? "0.0"}, ${ior}, ${matrix});`,
+        `${vector} surfaceRefracted = (${white} - a3dPrd04EnvironmentBRDF(${n}, ${eye}, auraGraph_f0, surfaceF90, ${rough})) * clamp(auraGraph_baseColor * (1.0 - auraGraph_metalness), ${zero}, ${white}) * a3dVolumeAttenuation(length(surfaceRay), ${o.attenuationColor ?? white}, ${o.attenuationDistance ?? "1e30"}) * max(${o.backdrop}, ${zero});`,
+        `surfaceDiffuse = mix(surfaceDiffuse, surfaceRefracted, saturate(${o.transmission}));`);
+      return { before, perLight, finish, f0, reflectionNormal, declarations };
+    }
     finish.push(`${vector} surfaceRefracted = ${fn}(${n}, ${eye}, ${rough}, auraGraph_baseColor * (1.0 - auraGraph_metalness), auraGraph_f0, surfaceF90, ${world}, ${matrix}, ${o.dispersion ? o.dispersion + ", " : ""}${ior}, ${o.thickness ?? "0.0"}, ${o.attenuationColor ?? white}, ${o.attenuationDistance ?? "1e30"}).rgb;`,
       `surfaceDiffuse = mix(surfaceDiffuse, surfaceRefracted, saturate(${o.transmission}));`);
   }
