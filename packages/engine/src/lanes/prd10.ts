@@ -13,7 +13,8 @@ import { registerWorldNodeHandlers } from "../agent-api/compiler/world.js";
 import { AuraSceneBuilder } from "../agent-api/nodes/scene.js";
 import { primitives } from "../agent-api/nodes/primitives.js";
 import { registerWorldPhase6 } from "../agent-api/world/register.js";
-import { setScatterLowering } from "../agent-api/sceneMath.lookLowering.js";
+import { setScatterLowering, setSunLowering } from "../agent-api/sceneMath.lookLowering.js";
+import { lowerSunNode } from "../agent-api/world/sunLowering.js";
 import { lowerScatterNode } from "../agent-api/world/scatterLowering.js";
 import { registerPrd10WindFeatures, registerPrd10FoliageLobe, registerPrd10UnderwaterFeatures, registerPrd10Chunks } from "@aura3d/rendering/world";
 import { withStockDepthRegistration } from "@aura3d/rendering/contracts";
@@ -51,6 +52,8 @@ registerWorldDiagnosticsSection();
 registerWorldNodeHandlers();
 // Scatter nodes (world.scatter, kits, world.place*) draw as instances.model nodes spliced in at flatten time.
 setScatterLowering(lowerScatterNode);
+// A biome or time of day lights the scene with its sun, spliced in the same way.
+setSunLowering(lowerSunNode);
 // C-10: `practical: true` emission follows the biome / time-of-day practical scale.
 setPracticalScaleProvider(worldPracticalScale);
 // T6.x — C-34 lint rules + C-09 env sources (biome @300, timeOfDay @250).

@@ -309,7 +309,7 @@ function flattenInto(
     // A3D_QR_LOOKS: v1 look node keeps its slot; its lowered children follow.
     // In the hybrid path the legacy pass captured the actual traversed look
     // occurrences. Replaying those visits must not call the lowerer again.
-    const lowered = visits === undefined ? lowerLookNode(node) : undefined;
+    const lowered = visits === undefined ? lowerLookNode(node, nodes) : undefined;
     const capturedLowering = captured?.lowered;
     if (lowered !== undefined || capturedLowering !== undefined) {
       out.push(markLookNodeLowered(node));

@@ -28,6 +28,16 @@ export function getLookLowering(): AuraLookLowering | undefined {
  */
 let scatterLowering: AuraLookLowering | undefined;
 
+/**
+ * Lane-10 sun lowering: a `biome` (scope "all") or `time-of-day` node keeps its slot and is followed by its sun as an
+ * ordinary light node, so shadows, runtime handles and light diagnostics treat it like an authored one. `siblings` are
+ * the nodes of the same list: a time of day owns the sun of a scene that also names a biome.
+ */
+export type AuraSunLowering = (node: AuraSceneNode, siblings: readonly AuraSceneNode[]) => readonly AuraSceneNode[] | undefined;
+let sunLowering: AuraSunLowering | undefined;
+export function setSunLowering(lowering: AuraSunLowering | undefined): void { sunLowering = lowering; }
+export function getSunLowering(): AuraSunLowering | undefined { return sunLowering; }
+
 export function setScatterLowering(lowering: AuraLookLowering | undefined): void {
   scatterLowering = lowering;
 }

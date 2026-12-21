@@ -203,7 +203,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
     expect(r.background).not.toBe(false);
   });
 
-  it("biome handler: scope 'all' contributes the rig sun; scope 'environment' adds no light (§7.1.2)", () => {
+  it("biome handler: the sun is a lowered light node, never a handler contribution (world-sun-lowering.test.ts)", () => {
     const handler = nodeHandlerFor("biome")!;
     const run = (node: unknown) => {
       const lightsOut: unknown[] = [];
@@ -211,7 +211,7 @@ describe("prd10 env sources + probes (T6.1)", () => {
       handler.compile(node as never, { flags: FLAGS_BIOME } as never, out as never);
       return lightsOut;
     };
-    expect(run(worldBiome("golden-hour").toJSON())).toHaveLength(1);
+    expect(run(worldBiome("golden-hour").toJSON())).toHaveLength(0);
     expect(run(worldEnvBuilders.outdoor({ biome: "golden-hour" } as never).toJSON())).toHaveLength(0);
   });
 

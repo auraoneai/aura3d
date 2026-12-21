@@ -13,7 +13,9 @@ import { terrainHeightBilinear } from "@aura3d/rendering/world";
 import type { AuraWindOptions } from "./wind.js";
 import { createWorldQueries, registerTerrainProvider, setWorldWind, worldStateFor } from "./queries.js";
 import { timeOfDayRecords } from "../compiler/world.js";
-import { timeOfDayDriverForNodes } from "../../production-runtime/world/TimeOfDayRuntime.js";
+import { timeOfDayDriverForNodes, timeOfDayLastFrame } from "../../production-runtime/world/TimeOfDayRuntime.js";
+import { solarPosition } from "../solarPosition.js";
+import { sunLightState, worldSunId } from "./sunLowering.js";
 
 export interface AuraWorldRuntime extends AuraWorldQueries {
   readonly timeOfDay: {
@@ -137,6 +139,23 @@ export function createWorldRuntime(
   scanSceneTerrains(app, options.scene);
   const queries = createWorldQueries(app);
   const state = worldStateFor(app);
+  let following = false;
+  /** From the first `set` / `animate` on, the sun light follows the hour of the last presented frame. */
+  const followSun = (): void => {
+    if (following) return;
+    following = true;
+    app.onFrame?.(() => {
+      for (const node of timeOfDayRecords.values()) {
+        const frame = timeOfDayLastFrame(node.id);
+        const sun = frame?.rig.sunDetail;
+        const handle = sun ? app.nodes?.get(worldSunId(node.id)) : undefined;
+        if (!sun || !handle) continue;
+        const up = solarPosition([0, 0, 0], Math.max(1, sun.elevationDeg), sun.azimuthDeg);
+        handle.setPosition(up[0], up[1], up[2]);
+        handle.setLight?.(sunLightState(sun));
+      }
+    });
+  };
   return {
     ...queries,
     timeOfDay: {
@@ -147,13 +166,15 @@ export function createWorldRuntime(
         state.timeOfDay.hour = ((hour % 24) + 24) % 24;
         state.timeOfDay.hoursPerSecond = null;
         timeOfDayDriverForNodes(timeOfDayRecords.values())?.setHour(hour);
+        followSun();
       },
       get() {
         return timeOfDayDriverForNodes(timeOfDayRecords.values())?.currentHour ?? state.timeOfDay.hour;
       },
       animate({ hoursPerSecond }) {
         state.timeOfDay.hoursPerSecond = hoursPerSecond;
-        timeOfDayDriverForNodes(timeOfDayRecords.values())?.animate(hoursPerSecond);
+        timeOfDayDriverForNodes(timeOfDayRecords.values())?.animate(hoursPerSecond * 3600);
+        followSun();
       },
       pause() {
         state.timeOfDay.hoursPerSecond = null;

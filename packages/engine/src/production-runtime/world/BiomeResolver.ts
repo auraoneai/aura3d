@@ -36,6 +36,7 @@ import {
 } from "../../agent-api/world/biomes.js";
 import { resolveTiered } from "../../agent-api/world/biomes.js";
 import { rigAtHour } from "../../agent-api/world/timeOfDay.js";
+import { timeOfDayCapturedHour } from "./TimeOfDayRuntime.js";
 
 type Kind = AuraSceneSnapshot["nodes"][number];
 
@@ -203,7 +204,7 @@ export function registerBiomeSources(): () => void {
     resolve(snapshot, tier) {
       const tod = findNodes(snapshot, "time-of-day")[0] as unknown as AuraTimeOfDayNode | undefined;
       if (!tod) return undefined;
-      const rig = rigAtHour(tod.options, tod.options.hour);
+      const rig = rigAtHour(tod.options, timeOfDayCapturedHour(tod.id) ?? tod.options.hour);
       return resolutionFor(rig, tier);
     }
   });

@@ -2,7 +2,7 @@
 // `camera`, `primitives`, `environments`, `material`). Zero runtime imports
 // from `@aura3d/rendering`, `@aura3d/assets`, `compiler/`, or `nodes/scene.ts`.
 
-import { getLookLowering, getScatterLowering } from "./sceneMath.lookLowering.js";
+import { getLookLowering, getScatterLowering, getSunLowering } from "./sceneMath.lookLowering.js";
 import type {
   AuraAnimationSpec,
   AuraCustomMaterialSpec,
@@ -426,11 +426,14 @@ export function markLookNodeLowered(node: AuraSceneNode): AuraSceneNode {
 export { setLookLowering } from "./sceneMath.lookLowering.js";
 /**
  * Flatten-time lowering of a node that keeps its slot and is followed by the nodes that draw it: a v1 `look` (lane 13)
- * or a world `scatter` (lane 10, `instances.model` per asset). Returns `undefined` for every other node, for an
+ * a world `scatter` (lane 10, `instances.model` per asset), or a `biome` / `time-of-day` (lane 10, its sun). Returns `undefined` for every other node, for an
  * already-lowered node and when the owning lane has not installed its lowering.
  */
-export function lowerLookNode(node: AuraSceneNode): readonly AuraSceneNode[] | undefined {
+export function lowerLookNode(node: AuraSceneNode, siblings: readonly AuraSceneNode[] = []): readonly AuraSceneNode[] | undefined {
   const kind = (node as { kind?: string }).kind;
+  if (kind === "biome" || kind === "time-of-day") {
+    return (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK] ? undefined : getSunLowering()?.(node, siblings);
+  }
   if ((kind !== "look" && kind !== "scatter") || (node as unknown as Record<symbol, unknown>)[LOWERED_LOOK]) return undefined;
   return (kind === "look" ? getLookLowering() : getScatterLowering())?.(node);
 }
@@ -498,7 +501,7 @@ export function flattenSceneNodesInternal(
   ): readonly SceneFlattenVisit[] => {
     const visits: SceneFlattenVisit[] = [];
     for (const node of entries) {
-      const lowered = lowerLookNode(node);
+      const lowered = lowerLookNode(node, entries);
       if (lowered !== undefined) {
         flattened.push(markLookNodeLowered(node));
         const children = visit(lowered, parent, ancestors, false);
