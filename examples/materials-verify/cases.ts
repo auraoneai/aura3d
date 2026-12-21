@@ -10,7 +10,7 @@
  *
  * This module holds the scene builders only (no DOM), so tests can mount every case on recording devices.
  */
-import { camera, effects, environments, lights, material, primitives, scene, texture } from "@aura3d/engine";
+import { camera, effects, environments, lights, material, primitives, scene, texture, type AuraApp } from "@aura3d/engine";
 
 export type SceneBuilder = ReturnType<typeof scene>;
 type PbrOptions = Parameters<typeof material.pbr>[0];
@@ -21,6 +21,8 @@ export interface VerifyCase {
   readonly build: () => SceneBuilder;
   /** Extra renderer options (the deferred cases select the native deferred drawing path). */
   readonly renderer?: Record<string, unknown>;
+  /** Runtime setup after `app.ready()` (caller-owned GPU data such as a light-probe grid); returns its disposer. */
+  readonly setup?: (app: AuraApp) => () => void;
 }
 
 const SPACING = 1.15;

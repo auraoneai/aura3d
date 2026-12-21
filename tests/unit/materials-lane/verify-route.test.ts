@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 const stubFetch = () => vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
 
 describe("materials-verify cases mount", () => {
-  const all: readonly VerifyCase[] = [...EXTENSION_CASES, ...TSL_CASES.map((entry) => ({ id: entry.id, note: entry.note, build: entry.build }))];
+  const all: readonly VerifyCase[] = [...EXTENSION_CASES, ...TSL_CASES.map((entry) => ({ id: entry.id, note: entry.note, build: entry.mountScene ?? entry.build, ...(entry.setup ? { setup: entry.setup } : {}) }))];
   for (const entry of all) for (const backend of entry.renderer ? ["webgpu"] as const : ["webgpu", "webgl2"] as const) {
     it(`${entry.id} on ${backend}`, { timeout: 120_000 }, async () => {
       const recorder = backend === "webgpu" ? materialsRootDevice() : fakeGlCanvas();
@@ -27,7 +27,9 @@ describe("materials-verify cases mount", () => {
       });
       try {
         await app.ready();
+        const dispose = entry.setup?.(app);
         for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
+        dispose?.();
         const errors = ((app.diagnostics() as { errors?: readonly unknown[] }).errors ?? []).map(String).filter((error) => !/hdri|HDR|fetch|404/i.test(error));
         expect(errors).toEqual([]);
         if (entry.renderer) {

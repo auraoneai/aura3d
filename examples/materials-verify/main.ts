@@ -14,7 +14,7 @@ type Backend = "webgl2" | "webgpu";
 
 const CASES: readonly VerifyCase[] = [
   ...EXTENSION_CASES,
-  ...TSL_CASES.map((entry) => ({ id: entry.id, note: entry.note, build: entry.build }))
+  ...TSL_CASES.map((entry) => ({ id: entry.id, note: entry.note, build: entry.mountScene ?? entry.build, ...(entry.setup ? { setup: entry.setup } : {}) }))
 ];
 
 function readBackend(): Backend {
@@ -50,6 +50,7 @@ async function main(): Promise<void> {
       strict: true
     });
     await app.ready();
+    entry.setup?.(app);
     await waitForFrame();
     await waitForFrame();
     const diagnostics = app.diagnostics() as { readonly errors?: readonly unknown[]; readonly warnings?: readonly string[] };
