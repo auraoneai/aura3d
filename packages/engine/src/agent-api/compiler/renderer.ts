@@ -15,7 +15,7 @@ import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRendererDiagnosticReport, rendererFrameTimingFromInspection } from "../rendererDiagnostics.js";
 import { createViewProjection, primitiveSize } from "../sceneMath.js";
-import { resolveCameraFrame } from "./camera.js";
+import { cameraUpWithRoll, resolveCameraFrame } from "./camera.js";
 import { withLocalShadowLightBudget } from "./observations.js";
 import { createProductionRuntimeCollectedLights, createProductionRuntimePostprocessObservation, createProductionRuntimeShadowObservation, createProductionTexturesObservation, countContributorContentNodes, formatLightModulationWarning, isRenderableModelNode, unsupportedLightModulationDegradations } from "./observations.js";
 import { createProductionTextObservation } from "./text.js";
@@ -1516,6 +1516,10 @@ export async function createProductionRuntimeSceneRenderer(
           outputColorSpace: deviceLost ? "unknown" : readActiveOutputColorSpace(productionRenderer.device, () => webGL2Context(canvas)),
           ...(!deviceLost && productionRenderer.getDepthConvention?.() ? { depth: productionRenderer.getDepthConvention()! } : {}),
           ...frameTimingObservation(productionRenderer),
+          postChain: (() => {
+            const post = authoredPostContextFor(canvas);
+            return post?.flags.post !== true ? "flag-off-legacy" as const : post.compatPost3 ? "compat-legacy" as const : "v2" as const;
+          })(),
           postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics),
           shadow: {
             ...shadowObservation,
@@ -1663,6 +1667,7 @@ export async function createProductionRuntimeSceneRenderer(
       readonly cameraUpX: number;
       readonly cameraUpY: number;
       readonly cameraUpZ: number;
+      readonly cameraRoll: number | undefined;
       lastEyeX: number;
       lastEyeY: number;
       lastEyeZ: number;
@@ -2142,6 +2147,7 @@ export async function createProductionRuntimeSceneRenderer(
         cameraUpX: up[0],
         cameraUpY: up[1],
         cameraUpZ: up[2],
+        cameraRoll: snapshot.camera.roll,
         lastEyeX: cameraFrame.eye[0],
         lastEyeY: cameraFrame.eye[1],
         lastEyeZ: cameraFrame.eye[2],
@@ -2299,7 +2305,8 @@ export async function createProductionRuntimeSceneRenderer(
         (camSpec as { zoom?: number }).zoom !== state.cameraZoom ||
         (camSpec as { kind?: string }).kind !== state.cameraKind ||
         camSpec.layers !== state.cameraLayers ||
-        up[0] !== state.cameraUpX || up[1] !== state.cameraUpY || up[2] !== state.cameraUpZ
+        up[0] !== state.cameraUpX || up[1] !== state.cameraUpY || up[2] !== state.cameraUpZ ||
+        camSpec.roll !== state.cameraRoll
       ) {
         // Projection changed — recompute projection matrix & metadata via full frame build.
         retainedFrameState = null;
@@ -2351,7 +2358,7 @@ export async function createProductionRuntimeSceneRenderer(
           retainedFrameState = null;
           return null;
         }
-        lookAtMat4Into(eye, target, up, retainedCache.camera.view);
+        lookAtMat4Into(eye, target, cameraUpWithRoll(up as readonly [number, number, number], eye, target, camSpec.roll), retainedCache.camera.view);
         multiplyMat4Into(retainedCache.camera.projection, retainedCache.camera.view, retainedCache.camera.viewProjection);
         retainedCache.camera.position[0] = eye[0];
         retainedCache.camera.position[1] = eye[1];

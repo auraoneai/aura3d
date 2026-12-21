@@ -24,7 +24,7 @@ import { CubeCameraReflectionCapture, Geometry, VertexBuffer, VertexFormat, Glas
 import type { AuraCameraSpec, AuraRuntimeNodeRegistry, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
 import { colorToLinearRgba } from "../colorUtils.js";
-import { cameraFollowTargetIdentity, resolveCameraFrame, sampleCameraFrame, type SmoothedCameraFrame } from "./camera.js";
+import { cameraFollowTargetIdentity, cameraUpWithRoll, resolveCameraFrame, sampleCameraFrame, type SmoothedCameraFrame } from "./camera.js";
 import { productionCameraProjectionMetadata, resolveProductionCameraDepth } from "./cameraDepth.js";
 import { createCameraProjection } from "../RootRuntimeSupport.js";
 import { invertMat4, lookAtMat4, multiplyMat4, type Mat4 } from "@aura3d/scene/math";
@@ -609,7 +609,7 @@ function createCameraViewGroup(
       const { projectionCamera, projectionMetadata, depthConvention } = resolveProductionCameraDepth(spec, "CAMERA_ARRAY_DEPTH_UNSUPPORTED");
       const viewport = toPixelRect(entry.viewport, size);
       const { eye, target } = resolveViewFrame("array", arrayNode.name, entry.id, index, spec);
-      const view = lookAtMat4([...eye], [...target], [...(spec.up ?? [0, 1, 0])]);
+      const view = lookAtMat4([...eye], [...target], [...cameraUpWithRoll(spec.up ?? [0, 1, 0], eye, target, spec.roll)]);
       const projection = createCameraProjection(projectionCamera, viewport.width / Math.max(1, viewport.height));
       return {
         id: cameraViewId(arrayNode.name, entry.id, index),
@@ -673,7 +673,7 @@ function createCameraViewGroup(
     const { projectionCamera, projectionMetadata, depthConvention } = resolveProductionCameraDepth(cameraSpec, "CAMERA_STEREO_DEPTH_UNSUPPORTED");
     const { near, far } = projectionMetadata;
     const { eye, target } = resolveViewFrame("stereo", stereoNode.name, settings?.id, index, cameraSpec);
-    const view = lookAtMat4([...eye], [...target], [...(cameraSpec.up ?? [0, 1, 0])]);
+    const view = lookAtMat4([...eye], [...target], [...cameraUpWithRoll(cameraSpec.up ?? [0, 1, 0], eye, target, cameraSpec.roll)]);
     const aspect = stereoNode.aspect === undefined
       ? viewport.width / viewport.height
       : (size.width / size.height) * stereoNode.aspect;

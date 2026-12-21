@@ -69,23 +69,18 @@ export function nodeHandlersAll(): readonly AnyNodeHandler[] {
   return [...nodeHandlers.values()];
 }
 
-export const DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {
-  // Merged from `agent-api/compiler/diagnosticOnly.prdNN.ts`; lanes clear their
-  // entries as they wire them. PR 0a seeds the known-unconsumed additions.
-  "transform.rotationOrder": { reason: "C-06: composeWorldMatrix stub lowers to ZYX", ownerPrd: 1 },
-  "transform.quaternion": { reason: "C-06: composeWorldMatrix stub lowers to euler", ownerPrd: 1 },
-  "light.power": { reason: "C-10: lumen conversion is PRD 02's", ownerPrd: 2 },
-  "material.doubleSided": { reason: "C-15: double-sided pipeline variant is PRD 04's", ownerPrd: 4 },
-  "model.materialOverrides": { reason: "C-15: override seam is PRD 04's", ownerPrd: 4 },
-  "model.variant": { reason: "C-15: variant seam is PRD 04's", ownerPrd: 4 },
-  "animation.fallback": { reason: "C-19: fallback semantics are PRD 06's", ownerPrd: 6 },
-  "animation.layer": { reason: "C-19: layered mixer is PRD 06's", ownerPrd: 6 },
-  "animation.blendMode": { reason: "C-19: blend modes are PRD 06's", ownerPrd: 6 },
-  "animation.additiveReference": { reason: "C-19: additive reference is PRD 06's", ownerPrd: 6 },
-  "animation.mask": { reason: "C-19: bone masks are PRD 06's", ownerPrd: 6 },
-  "animation.weight": { reason: "C-19: layer weights are PRD 06's", ownerPrd: 6 },
-  "animation.restPoseReset": { reason: "C-19: rest-pose reset is PRD 06's", ownerPrd: 6 }
-};
+/**
+ * Option fields a builder accepts that no runtime code path reads yet. Lane records in
+ * `agent-api/compiler/diagnosticOnly.prdNN.ts` merge into this table when their lane barrel loads.
+ *
+ * The PR 0a seeds that used to live here (`transform.rotationOrder`/`quaternion`, `light.power`,
+ * `material.doubleSided`, `model.materialOverrides`, `model.variant`, `animation.fallback`/`layer`/`blendMode`/
+ * `additiveReference`/`mask`/`weight`/`restPoseReset`) are all consumed and were removed.
+ * `tests/unit/contracts/diagnostic-only-drift.test.ts` cross-checks every entry of this table and of every lane
+ * record against the code: an entry whose consumer exists, or an entry with no recorded proof that it is unread,
+ * fails the test.
+ */
+export const DIAGNOSTIC_ONLY_FIELDS: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {};
 
 export interface OptionCoverageRow {
   readonly builder: string;

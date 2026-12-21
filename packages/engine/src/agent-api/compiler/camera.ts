@@ -3,6 +3,25 @@
 import type { AuraVec3, AuraModelNode, AuraPrimitiveNode, AuraCameraSpec, AuraSceneSnapshot, AuraRuntimeNodeRegistry, AuraRuntimeNodeHandle } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
 import { mix3 } from "../sceneMath.js";
+import { rollUpVector } from "@aura3d/scene/math";
+
+/**
+ * The view up vector for `camera.up` rotated by `camera.roll` (radians, clockwise as seen looking down the view
+ * direction, the same convention as `app.camera.setRoll`) about the eye-to-target axis. A missing, zero or non-finite
+ * roll returns `up` unchanged, so scenes that do not roll keep byte-identical view matrices.
+ */
+export function cameraUpWithRoll(
+  up: readonly [number, number, number],
+  eye: readonly [number, number, number],
+  target: readonly [number, number, number],
+  roll: number | undefined
+): readonly [number, number, number] {
+  if (typeof roll !== "number" || !Number.isFinite(roll) || roll === 0) return up;
+  const fx = target[0] - eye[0], fy = target[1] - eye[1], fz = target[2] - eye[2];
+  const length = Math.hypot(fx, fy, fz);
+  if (length <= 1e-9) return up;
+  return rollUpVector([fx / length, fy / length, fz / length], [up[0], up[1], up[2]], roll);
+}
 
 interface RuntimeCameraTarget {
   readonly position: AuraVec3;

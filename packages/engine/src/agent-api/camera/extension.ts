@@ -285,8 +285,8 @@ export function createAuraCameraController(
    *   near, far, orthographicSize). Authored fields such as `targetNode`,
    *   `offset` and `smoothing` stay; in perspective/orthographic mode the
    *   renderer's camera resolver ignores them, so 08-POSE's "targetNode
-   *   survives applyPose" holds. `up`/`roll` are recorded but not yet drawn
-   *   (the renderer has no up/roll consumer; #645 / Q-15-1 #222);
+   *   survives applyPose" holds. `up` and `roll` are drawn: the frame
+   *   view matrix rolls `up` about the view axis (`cameraUpWithRoll`, compiler/camera.ts);
    * - the authored pose values are backed up at bind and restored when the
    *   scene's camera changes (setScene / rebind), so a reused builder or spec
    *   gets its own values back (Codex review on #1202);

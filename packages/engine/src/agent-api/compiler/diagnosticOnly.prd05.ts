@@ -6,13 +6,14 @@
  * get wired — the `createAuraApp.assets.*` rows on Q-15-1. 5.0 (S5-WP19-04):
  * `model.lod` (MSFT_lod policy, `actor.renderItem.lodLevel` probe) and
  * `model.collider` (bounds collider, `actor.physicsBodies` probe) are wired
- * and no longer diagnostic-only.
+ * and no longer diagnostic-only. `createAuraApp.assets.maxTextureSize` is consumed: it caps GLB textures
+ * (`typedGLBActorDecoderOptions` → `TypedGLBActorOptions.maxTextureSize`), primitive texture plans
+ * (`compiler/renderer.ts` `nativeTextureSizeLimit`) and the decoder registry (`createAppAssetDecoders`).
  */
 import { DIAGNOSTIC_ONLY_FIELDS, registerOptionCoverage, type OptionCoverageRow } from "../../contracts/compiler";
 
 export const PRD05_DIAGNOSTIC_ONLY: Readonly<Record<string, { readonly reason: string; readonly ownerPrd: number }>> = {
-  "createAuraApp.assets.variant": { reason: "C-17: per-app derived-asset variant selection is PRD 05's; unwired until Q-15-1", ownerPrd: 5 },
-  "createAuraApp.assets.maxTextureSize": { reason: "C-17: per-app texture cap is PRD 05's; unwired until Q-15-1", ownerPrd: 5 }
+  "createAuraApp.assets.variant": { reason: "C-17: per-app derived-asset variant selection is PRD 05's; unwired until Q-15-1", ownerPrd: 5 }
 };
 
 Object.assign(DIAGNOSTIC_ONLY_FIELDS, PRD05_DIAGNOSTIC_ONLY);

@@ -404,6 +404,32 @@ function setPerspective(out: Float32Array, fovDeg: number, aspect: number, near:
   out[14] = 2 * far * near * nf;
 }
 
+/**
+ * `camera.roll` for the minimal kernel: Rodrigues rotation of `up` (made orthogonal to the view axis) by `roll`
+ * radians about the eye-to-target axis. Same result as `cameraUpWithRoll` (compiler/camera.ts), inlined so the
+ * kernel does not import the compiler camera module.
+ */
+function rollKernelUp(
+  up: readonly [number, number, number],
+  eye: readonly [number, number, number],
+  target: readonly [number, number, number],
+  roll: number | undefined
+): readonly [number, number, number] {
+  if (typeof roll !== "number" || !Number.isFinite(roll) || roll === 0) return up;
+  let kx = target[0] - eye[0], ky = target[1] - eye[1], kz = target[2] - eye[2];
+  const kl = Math.hypot(kx, ky, kz);
+  if (kl <= 1e-9) return up;
+  kx /= kl; ky /= kl; kz /= kl;
+  const d = up[0] * kx + up[1] * ky + up[2] * kz;
+  let vx = up[0] - kx * d, vy = up[1] - ky * d, vz = up[2] - kz * d;
+  const vl = Math.hypot(vx, vy, vz);
+  if (vl <= 1e-6) return [0, 1, 0];
+  vx /= vl; vy /= vl; vz /= vl;
+  const c = Math.cos(roll), s = Math.sin(roll);
+  // v is orthogonal to k, so the Rodrigues k(k.v)(1-c) term vanishes.
+  return [vx * c + (ky * vz - kz * vy) * s, vy * c + (kz * vx - kx * vz) * s, vz * c + (kx * vy - ky * vx) * s];
+}
+
 function setLookAt(
   out: Float32Array,
   eye: readonly [number, number, number],
@@ -964,7 +990,7 @@ export function createDirectWebGL2Kernel(
     const far = typeof cam?.far === "number" && cam.far > near ? cam.far : 100;
     const eye = cam?.position ?? ([0, 1.4, 4] as const);
     const tgt = cam?.target ?? ([0, 0.8, 0] as const);
-    const up = cam?.up ?? ([0, 1, 0] as const);
+    const up = rollKernelUp(cam?.up ?? ([0, 1, 0] as const), eye, tgt, cam?.roll);
 
     setPerspective(projMatrix, fov, width / height, near, far);
     setLookAt(viewMatrix, eye, tgt, up);

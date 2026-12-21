@@ -1311,9 +1311,13 @@ export interface AuraEffectNode extends AuraTransformSpec {
   readonly contrast?: number;
   /** Color-grade saturation multiplier (muse3jsparity-PRD A3). */
   readonly saturation?: number;
-  /** Recorded color-grade shadow lift: no native grade target yet, warned when set. */
+  /**
+   * Color-grade shadow-range multiplier (scalar, or per channel through `effects.colorGrade`): the S10 linear grade
+   * weights it by a log-luminance shadow mask (`hdrGradeUniforms.ts`) on WebGL2 and WebGPU. The legacy
+   * `compat.post: "3.0"` chain does not read it and warns `COLOR_GRADE_LEGACY_CHAIN`.
+   */
   readonly shadows?: number;
-  /** Recorded color-grade highlight gain: no native grade target yet, warned when set. */
+  /** Color-grade highlight-range multiplier, applied by the S10 linear grade like `shadows` (legacy chain: warned). */
   readonly highlights?: number;
   /** S10b display grade, supplied as a served cube, a typed asset reference or a baked table. */
   readonly lut?: string | AuraAssetRef<"lut"> | import("@aura3d/assets/importers").BakedColorLut;
@@ -2056,7 +2060,11 @@ export interface AuraCameraSpec {
   readonly target?: AuraVec3;
   /** Camera up direction; defaults to positive Y. */
   readonly up?: AuraVec3;
-  /** C-22/CCR-08-1 (#228): declarative roll is diagnostic-only until Q-15-1. */
+  /**
+   * Camera roll in radians about the eye-to-target axis, applied to `up` when the view matrix is built (main view,
+   * camera arrays, stereo eyes and the retained fast path). Same convention as `app.camera.setRoll`. 0 or unset
+   * leaves the view unchanged.
+   */
   readonly roll?: number;
   readonly offset?: AuraVec3;
   readonly targetOffset?: AuraVec3;
@@ -2157,6 +2165,11 @@ export interface AuraRendererRuntimeObservation {
   /** The renderer's active frame depth convention (clip range, storage and precision). */
   readonly depth?: import("@aura3d/rendering").DepthConvention;
   readonly frameTiming?: AuraRendererFrameTiming;
+  /**
+   * The post chain serving this mount: `"v2"` (default, A3D_QR_POST), `"compat-legacy"` (`compat.post: "3.0"`) or
+   * `"flag-off-legacy"` (A3D_QR_POST off). The legacy chains grade contrast/saturation only.
+   */
+  readonly postChain?: "v2" | "compat-legacy" | "flag-off-legacy";
   readonly postprocess: {
     readonly renderPass: boolean;
     readonly outputPass: boolean;
