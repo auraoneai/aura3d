@@ -184,12 +184,16 @@ export function composePortPage({ exampleHtml, appHtml, labels = [] }) {
   // Examples use the stable path; public app pages carry its current content digest.
   const fontHref = found.links.find((tag) => tag.includes('href="/fonts/local.css?'))?.match(/href="([^"]+)"/)?.[1];
   if (fontHref) html = html.replaceAll('href="/fonts/local.css"', `href="${fontHref}"`);
-  // The app owns the route's structured data, including the current preview image.
-  const appSchema = found.seoTags.find((tag) => tag.startsWith('<script type="application/ld+json">'));
-  if (appSchema) {
-    const schemaRoute = (tag) => tag.match(/"url"\s*:\s*"([^"]+)"/)?.[1];
+  // The app owns the route's structured data, including the current preview image. An app page can carry one
+  // block per host (auraone.ai/aura3d and aura3d.auraone.ai); an example block for any of those routes is dropped.
+  const schemaRoute = (tag) => tag.match(/"url"\s*:\s*"([^"]+)"/)?.[1];
+  const appSchemaRoutes = new Set(found.seoTags
+    .filter((tag) => tag.startsWith('<script type="application/ld+json">'))
+    .map(schemaRoute)
+    .filter(Boolean));
+  if (appSchemaRoutes.size > 0) {
     html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n? */g, (tag) =>
-      schemaRoute(tag) && schemaRoute(tag) === schemaRoute(appSchema) ? "" : tag);
+      appSchemaRoutes.has(schemaRoute(tag)) ? "" : tag);
   }
   const hasHref = (href) => html.includes(`href="${href}"`);
   const headAdditions = [
