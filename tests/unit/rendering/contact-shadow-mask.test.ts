@@ -1,12 +1,12 @@
 /**
  * Beat-three.js PRD-2 WP-4 (section 2.3): the contact-shadow mask has a forward-shading consumer.
  *
- * - `u_contactShadowMask` is declared by every forward program that has a shadow-casting light and is
- *   multiplied into the shadow-casting DIRECTIONAL light's visibility only (kind 0: never spot or point);
- *   strength 0 (no mask) is exactly 1.0.
+ * - `u_contactShadowMask` is declared by every forward program that has a shadow-casting light; with a published
+ *   mask each shadow-casting light (directional, spot or point) is multiplied by its own channel; strength 0 (no mask)
+ *   is exactly 1.0.
  * - `prd02.contactShadows` runs in the `shadows` phase (before forward) and publishes the mask to the
  *   forward store only for an explicit `effects.contactShadows()` opt-in or the sub-flag, and only when
- *   the scene has a shadow-casting directional light to march along. Otherwise it says so (diagnostic + one warning).
+ *   the scene has a shadow-casting light to march toward. Otherwise it says so (diagnostic + one warning).
  * - The tier-default (Ultra, no opt-in) path keeps its pre-WP-4 `after-opaque` slot, scene depth and no publish.
  * - The store is per device and binds only to the draws of the view it was marched for (same device, size, camera).
  * - `effects.contactShadows()` no longer lowers to the SSAO contact-occlusion pass.
@@ -172,7 +172,8 @@ describe("legacy forward shaders", () => {
       const source = readFileSync(`packages/rendering/src/${file}`, "utf8");
       for (const match of source.matchAll(/kind > 0\.5 && kind < 1\.5 \? a3d\w*PointShadowFactor\([^)]*\) : (a3d\w+ShadowFactor\([^)]*\)[^,]*),/g)) {
         expect(match[1], file).toContain("lightIndex == int(u_contactShadowLightIndex)");
-        // invariant: source must keep `a3dContactShadowMaskFactor(kind)` on the non-point shadow branch — contact-shadow masking darkens only directional/spot lights, never point lights
+        // Single-light path kept verbatim for programs compiled without A3D_CONTACT_MASK_LIGHTS (no published mask), so
+        // those programs are unchanged; with a mask the per-light lookup applies to directional, spot and point lights.
         expect(match[1], file).toContain("a3dContactShadowMaskFactor(kind)");
       }
     }

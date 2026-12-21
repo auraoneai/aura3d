@@ -65,8 +65,10 @@ interface ContactShadowsDiagnostics {
     readonly passExecuted: boolean;
     readonly depthSource: string;
     /**
-     * Set when the scene asked for the mask but nothing can show it this frame (no shadow-casting directional
-     * light, or no drawn program samples the mask). Absent when the mask is working or was not requested.
+     * Set when the scene asked for the mask but nothing can show it this frame: `no-shadow-casting-light` (no visible
+     * directional, spot or point light casts shadows), `no-shadow-casting-directional-light` (`lights: "sun"` without a
+     * casting sun), `no-drawn-program-samples-the-mask`, `degraded:*` or `producer-failed`. Absent when the mask is
+     * working or was not requested.
      */
     readonly unavailable?: string;
     /** Present only when `globalThis.__A3D_CONTACT_PROBE__ === true` (GPU diagnostics runs). */
