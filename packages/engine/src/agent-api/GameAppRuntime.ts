@@ -151,7 +151,8 @@ export interface GameAppRuntime<TApp extends AuraAppHandle = AuraAppHandle> {
   /** Subscribe to once-per-tick emissions (including 0-substep hitStop/slowMo ticks). */
   onTick?(callback: FrameLoopTickCallback): () => void;
   inputController(options: GameInputOptions): GameInputController;
-  screenshot(): AuraAppScreenshot;
+  /** `{ includeLabels: true }` burns world/HUD labels into the image (see `AuraScreenshotOptions`). */
+  screenshot(options?: { readonly includeLabels?: boolean }): AuraAppScreenshot;
   /** Effective time scale — `app.time.scale` when a C-23 controller is mounted. */
   readonly timeScale: number;
   /**
@@ -607,9 +608,9 @@ export function createGameAppRuntime<TApp extends AuraAppHandle>(
       assertAlive("inputController");
       return registerInput(inputOptions);
     },
-    screenshot() {
+    screenshot(screenshotOptions) {
       assertAlive("screenshot");
-      return app.screenshot();
+      return app.screenshot(screenshotOptions);
     },
     get timeScale() {
       return timeController().scale;

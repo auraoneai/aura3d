@@ -21,6 +21,8 @@ import { registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import { computeRuntimeAlpha } from "./frameAlpha.js";
 import { createFrameRateMeter } from "./frameLoop.js";
 import { AURA_APP_CANVAS } from "./screenshot.js";
+import { labelLayerViewport } from "../WorldLabelRenderer.js";
+import { loadLabelBurnIn, prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { normalizeCreateAppRendererOptions, resolveBackendOptions, resolveDrawingPathOptions } from "./rendererOptions.js";
 import { AuraWorkerError, createWorkerRenderer, measureWorkerCanvas, readWorkerCanvasCssSize, supportsWorkerRendering, validateWorkerSceneGroups, workerCanvasTransferAttempted } from "./workerRuntime.js";
 import type { AuraWorkerFrameResult, AuraWorkerHostEndpoint, AuraWorkerInput, AuraWorkerNodePatchOp, AuraWorkerRenderFlags } from "./workerProtocol.js";
@@ -560,6 +562,7 @@ export function createWorkerRootApp(
   let mirror: AuraWorkerNodeMirror = createWorkerNodeMirror(snapshot, hostFlags);
   let sentCamera = cloneCameraSpec(snapshot.camera);
   let labelLayer = !isOffscreenCanvas(canvas) ? createSceneLabelLayer(canvas as HTMLCanvasElement, snapshot) : undefined;
+  if (labelLayer) prefetchLabelBurnIn();
   const rebindLabelLayer = (nextSnapshot: AuraSceneSnapshot): void => {
     try { labelLayer?.dispose(); } catch { /* overlay cleanup is best effort */ }
     labelLayer = !disposed && !isOffscreenCanvas(canvas)
@@ -968,17 +971,27 @@ export function createWorkerRootApp(
       return mirror.viewProjection(size.width / Math.max(1, size.height), time * 1000);
     },
     screenshot(): never { return unsupported("app.screenshot", "Use await app.screenshotAsync() for worker rendering."); },
-    screenshotAsync() {
+    screenshotAsync(screenshotOptions) {
       if (disposed) return Promise.reject(new AuraWorkerError("Worker app is disposed.", "disposed"));
       pendingCaptures += 1;
       return enqueue(async () => {
+        const burnIn = screenshotOptions?.includeLabels === true ? await loadLabelBurnIn() : undefined;
         requireRenderer();
         const capture = await worker.screenshotAsync();
         requireRenderer();
         const actual = backendOf(backend)!;
         diagnostics.renderSize = [capture.width, capture.height];
         readiness.firstFrame.settle({ state: "ready", stage: "first-frame", backend: actual });
-        return capture;
+        /*
+         * The worker renders pixels; the label layer lives on this page. Burn in the labels the host projected
+         * for the latest presented worker frame, which is the state the worker just re-rendered.
+         */
+        const labels = diagnostics.labels;
+        if (!burnIn || isOffscreenCanvas(canvas) || !labels?.some((label) => label.visible)) return capture;
+        const frame = await decodePngDataUrl(capture.dataUrl);
+        try {
+          return burnIn.screenshotWithLabels(frame, capture.width, capture.height, labels, labelLayerViewport(canvas as HTMLCanvasElement));
+        } finally { frame.close(); }
       }).finally(() => { pendingCaptures -= 1; });
     },
     dispose() {
@@ -1106,3 +1119,12 @@ export function createWorkerRootApp(
 
 const WORKER_ROOT_APP_FACTORY = Symbol.for("aura3d.worker.createWorkerRootApp");
 (globalThis as Record<symbol, unknown>)[WORKER_ROOT_APP_FACTORY] = createWorkerRootApp;
+
+/** Decode a worker screenshot PNG for label compositing without `fetch` (a page CSP may block `data:` fetches). */
+async function decodePngDataUrl(dataUrl: string): Promise<ImageBitmap> {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return createImageBitmap(new Blob([bytes], { type: "image/png" }));
+}

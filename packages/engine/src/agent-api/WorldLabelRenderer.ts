@@ -381,6 +381,21 @@ export function resolveLabelCollisions(
   return labels.map((label) => byId.get(label.id) ?? label);
 }
 
+/**
+ * The CSS-pixel viewport the world-label layer projects into for `canvas`.
+ *
+ * `ProjectedLabel` coordinates (and therefore `app.diagnostics().labels`) are in this space. A capture
+ * that burns labels into backing-store pixels scales by `canvas.width / viewport.width`, which folds in
+ * `devicePixelRatio` and any render-resolution scale. Shared with the label burn-in so both use the
+ * identical fallback chain (layout rect, then client size, then backing size).
+ */
+export function labelLayerViewport(canvas: Pick<HTMLCanvasElement, "getBoundingClientRect" | "clientWidth" | "clientHeight" | "width" | "height">): LabelViewport {
+  const rect = canvas.getBoundingClientRect();
+  const width = rect.width || canvas.clientWidth || canvas.width;
+  const height = rect.height || canvas.clientHeight || canvas.height;
+  return { width, height, compact: width < 560 };
+}
+
 export interface WorldLabelLayerHost {
   /** Element the layer is appended to; normally the canvas's parent. */
   readonly container: HTMLElement;
@@ -440,12 +455,7 @@ export function createWorldLabelLayer(host: WorldLabelLayerHost): WorldLabelLaye
   const elements = new Map<string, HTMLElement>();
   const leaders = new Map<string, SVGLineElement>();
 
-  const viewport = (): LabelViewport => {
-    const rect = host.canvas.getBoundingClientRect();
-    const width = rect.width || host.canvas.clientWidth || host.canvas.width;
-    const height = rect.height || host.canvas.clientHeight || host.canvas.height;
-    return { width, height, compact: width < 560 };
-  };
+  const viewport = (): LabelViewport => labelLayerViewport(host.canvas);
 
   const ensureElement = (label: ProjectedLabel): HTMLElement => {
     let element = elements.get(label.id);

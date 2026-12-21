@@ -25,6 +25,7 @@ import type { QrFlags } from "@aura3d/rendering/contracts";
 import { resolveCameraFrame } from "../compiler/camera.js";
 import { updateRouteDiagnostics } from "./routeState.js";
 import { worldLabelsFromSnapshot, createSceneLabelLayer, createSceneLabelOcclusionTest } from "../compiler/labels.js";
+import { prefetchLabelBurnIn } from "../lazy/labelBurnIn.js";
 import { authoredBackingResize, canvasContentBox, noteEngineCanvasSize, ownSizedCanvasAxes, refreshOwnSizedAxes } from "./canvas.js";
 import { setAdvancedLightingInvalidator } from "./advancedLightingState.js";
 import type { Prd07MountAuthority } from "../vfx/bridge.js";
@@ -217,6 +218,8 @@ export async function startProductionRender(
   diagnosticsState.renderer = renderer.diagnostics;
   const sceneWantsFrames = shouldContinuouslyRender(snapshot);
   const labelLayer = createSceneLabelLayer(canvas, snapshot);
+  // Captures can burn labels in (`screenshot({ includeLabels: true })`); warm that lazy module only for scenes that have labels.
+  if (labelLayer) prefetchLabelBurnIn();
   const rendererSelection = normalizeCreateAppRendererOptions(options.renderer);
   // PRD-01 §6.9 (Q-15-1): same resolver as createAuraApp; under A3D_QR_CORE it
   // is re-evaluated on every resize (devicePixelRatio can change) with a 1×1 minimum.

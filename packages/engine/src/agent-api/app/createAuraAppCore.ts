@@ -33,6 +33,8 @@ import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidence
 import type { MutableDiagnostics } from "../diagnostics.js";
 import { enrollRouteState, markRouteError, markRouteReady, releaseRouteState, resetRouteState } from "./routeState.js";
 import { AURA_APP_CANVAS, captureAuraScreenshot } from "./screenshot.js";
+import { labelLayerViewport } from "../WorldLabelRenderer.js";
+import { loadLabelBurnIn, requireLabelBurnIn, type LabelBurnInModule } from "../lazy/labelBurnIn.js";
 import { registerFrameSubmissionPending } from "./frameSubmissionState.js";
 import { attachErrorOverlay } from "./errorOverlay.js";
 import { collectGameRuntimeEvidence as collectGameRuntimeEvidenceV105 } from "../GameEvidence.js";
@@ -383,10 +385,10 @@ function createDeferredWorkerRootApp(
     async stepAsync(dt) { return (await waitInner()).stepAsync(dt); },
     diagnostics() { return inner ? inner.diagnostics() : snapshotDiagnostics(initialDiagnostics, initialShaderFailures); },
     evidence(evidenceOptions) { return inner ? inner.evidence(evidenceOptions) : collectGameRuntimeEvidenceV105({ runtime: app.runtime, nodes: createAuraRuntimeNodeRegistry(initialSnapshot) }, evidenceOptions); },
-    screenshot() { return inner ? inner.screenshot() : unsupportedLazy("app.screenshot"); },
-    async screenshotAsync() {
+    screenshot(screenshotOptions) { return inner ? inner.screenshot(screenshotOptions) : unsupportedLazy("app.screenshot"); },
+    async screenshotAsync(screenshotOptions) {
       const target = await waitInner();
-      return target.screenshotAsync ? target.screenshotAsync() : target.screenshot();
+      return target.screenshotAsync ? target.screenshotAsync(screenshotOptions) : target.screenshot(screenshotOptions);
     },
     dispose() {
       if (disposed) return;
@@ -1243,6 +1245,16 @@ export function createAuraAppWithPhysicsWorldAccess(
   const diagnosticsState = createInitialDiagnostics(renderSnapshot, options.renderer);
   startupDiagnostics = diagnosticsState;
   if (options.routeState !== false) enrollRouteState(diagnosticsState);
+  /*
+   * Capture label burn-in. Reads the label layer's latest projection (`diagnosticsState.labels`, refreshed by the
+   * render that precedes every capture) and must run in the same task as that render, while the drawing buffer
+   * still holds the frame. Without visible labels it returns the plain readback, byte-identical to no option.
+   */
+  const burnInScreenshot = (burnIn: LabelBurnInModule | undefined) => {
+    const labels = diagnosticsState.labels;
+    if (!burnIn || !canvas || !labels?.some((label) => label.visible)) return captureAuraScreenshot(canvas);
+    return burnIn.screenshotWithLabels(canvas, canvas.width, canvas.height, labels, labelLayerViewport(canvas));
+  };
   if (canvas) {
     // PRD-01 §6.9 (Q-15-1): under A3D_QR_CORE the ratio is min(devicePixelRatio, tier cap), not the profile's 1.5.
     const coreDpr = qrFlags.on("A3D_QR_CORE");
@@ -3213,10 +3225,16 @@ export function createAuraAppWithPhysicsWorldAccess(
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.requestFrameCapture) throw new Error("No idle renderer available for frame capture");
       controller.requestFrameCapture(frame, objectIds, captureOptions);
     },
-    getFrameCapture(frame) {
+    getFrameCapture(frame, captureOptions) {
       const controller = productionController;
       if (disposed || pendingAsyncSteps || controller?.busy?.() || !controller?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
-      return controller.getFrameCapture(frame);
+      const capture = controller.getFrameCapture(frame);
+      if (captureOptions?.includeLabels !== true) return capture;
+      // Labels projected by the frame that was just captured: the label layer reprojects after every submission.
+      // Capture attachments are full renderer size, which is the canvas backing size of that submission.
+      if (!canvas) throw new Error("Frame capture labels require a DOM canvas");
+      const burnIn = requireLabelBurnIn(diagnosticsState.labels, "app.getFrameCapture");
+      return { ...capture, labels: burnIn.frameCaptureLabels(canvas.width, canvas.height, diagnosticsState.labels ?? [], labelLayerViewport(canvas)) };
     },
     async inspectFrame(options) {
       const controller = productionController;
@@ -3292,7 +3310,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         evidenceOptions
       );
     },
-    screenshot() {
+    screenshot(screenshotOptions) {
       /*
        * `toDataURL` reads the drawing buffer, which the browser clears after presenting a frame unless
        * the context was created with `preserveDrawingBuffer` (capture/evidence runs only). Called in a
@@ -3310,9 +3328,11 @@ export function createAuraAppWithPhysicsWorldAccess(
         const warning = "SCREENSHOT_DURING_ASYNC_FRAME: app.screenshot() was called while an async frame was in flight, so it could not re-render and may return a cleared canvas. Use await app.screenshotAsync().";
         if (!diagnosticsState.warnings.includes(warning)) diagnosticsState.warnings.push(warning);
       }
-      return captureAuraScreenshot(canvas);
+      // Resolved after the render, against the labels that render just projected.
+      return burnInScreenshot(screenshotOptions?.includeLabels === true ? requireLabelBurnIn(diagnosticsState.labels, "app.screenshot") : undefined);
     },
-    async screenshotAsync() {
+    async screenshotAsync(screenshotOptions) {
+      const burnIn = screenshotOptions?.includeLabels === true ? await loadLabelBurnIn() : undefined;
       // RP-08: wait for pending stepAsync() calls and the controller's in-flight frame, then re-render and read in one task.
       await asyncSteps;
       await productionController?.whenIdle?.();
@@ -3323,7 +3343,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         // the re-rendered frame and no submission is left pending for the next step().
         if (!disposed && productionController.busy?.()) await productionController.whenIdle?.();
       }
-      return captureAuraScreenshot(canvas);
+      return burnInScreenshot(burnIn);
     },
     dispose() {
       if (disposingApp) return;

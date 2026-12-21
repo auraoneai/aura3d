@@ -768,8 +768,8 @@ function createDeferredFullAuraApp(
     get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
     input: (inputOptions: GameInputOptions): GameInputController => createDeferredInputController(inputOptions),
     setOutputOverlay: (overlaySpec: Record<string, unknown>) => deferOverlay(overlaySpec),
-    screenshot: () => realApp ? realApp.screenshot() : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
-    screenshotAsync: async () => { const m = await requireMounted(); return m.screenshotAsync ? m.screenshotAsync() : m.screenshot(); },
+    screenshot: (screenshotOptions?: Parameters<AuraApp["screenshot"]>[0]) => realApp ? realApp.screenshot(screenshotOptions) : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
+    screenshotAsync: async (screenshotOptions?: Parameters<AuraApp["screenshot"]>[0]) => { const m = await requireMounted(); return m.screenshotAsync ? m.screenshotAsync(screenshotOptions) : m.screenshot(screenshotOptions); },
     setScene(next: AuraSceneBuilder | AuraSceneSnapshot) {
       currentSceneInput = next;
       currentSnapshot = normalizeMinimalSnapshot(next);
@@ -803,9 +803,9 @@ function createDeferredFullAuraApp(
     readyStrict: async (opts?: AuraReadinessOptions) => (await requireMounted()).readyStrict(opts),
     // Core-app members a caller may read before the mount: no compile has run yet, and no renderer can capture.
     compileEvidence: () => realApp ? (realApp.compileEvidence?.() ?? {}) : {},
-    getFrameCapture: (frame: object) => {
+    getFrameCapture: (frame: object, captureOptions?: Parameters<NonNullable<AuraApp["getFrameCapture"]>>[1]) => {
       if (!realApp?.getFrameCapture) throw new Error("No idle renderer available for frame capture");
-      return realApp.getFrameCapture(frame);
+      return realApp.getFrameCapture(frame, captureOptions);
     },
     contextLossSupport: () => realApp?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" as const },
     renderTermination: () => realApp?.renderTermination?.(),
