@@ -1,0 +1,70 @@
+/**
+ * AUDIT row 40 EXR cases. Fixtures: fixtures/formats/exr/ (independently encoded by
+ * tools/formats-fixtures/exr-pvr-nrrd.mjs). Every pattern file is 64x32 linear RGB: the top half is an 8-step grey
+ * wedge 2^-4, 2^-3 ... 2^3 (left to right), the bottom half a ramp with R = 16x/63, G = 0.25, B = 16(1 - x/63).
+ *   exr-texture-<codec>   the fixture as an unlit material texture on a full-frame plane, output tone mapping "none",
+ *                         `&exp=<n>` sets output exposure (default 1). <codec>: none|rle|zips|zip|piz|pxr24 (half),
+ *                         piz-float, pxr24-float, zip-float-rgba, odd-piz (61x37 mixed half/float/uint, offset window).
+ *   exr-hdri              the PIZ fixture as environments.hdri({ texture }) background + IBL on a grey sphere, ACES.
+ */
+import { camera, createAuraApp, defineAuraAssets, environments, material, primitives, scene } from "@aura3d/engine";
+import manifest from "../../../fixtures/formats/exr/manifest.json";
+import { fixtureUrl, type FormatsVerifyMount } from "./types";
+
+type ExrFile = keyof typeof manifest;
+const TEXTURE_FILES: Record<string, ExrFile> = {
+  none: "pattern-none-half.exr", rle: "pattern-rle-half.exr", zips: "pattern-zips-half.exr", zip: "pattern-zip-half.exr",
+  piz: "pattern-piz-half.exr", pxr24: "pattern-pxr24-half.exr", "piz-float": "pattern-piz-float.exr",
+  "pxr24-float": "pattern-pxr24-float.exr", "zip-float-rgba": "pattern-zip-float-rgba.exr", "odd-piz": "odd-mixed-piz.exr"
+};
+
+function exrAsset(file: ExrFile) {
+  return defineAuraAssets({ map: { type: "texture", format: "exr", url: fixtureUrl(`exr/${file}`), sha256: manifest[file].sha256 } }).map;
+}
+
+export const mount: FormatsVerifyMount = async (canvas, backend, q) => {
+  const id = q.get("case") ?? "exr-texture-piz";
+  const exposure = Number(q.get("exp") ?? "1");
+  if (id === "exr-hdri") {
+    const sky = exrAsset("pattern-piz-half.exr");
+    const app = createAuraApp(canvas, {
+      scene: scene()
+        .add(environments.hdri({ texture: sky, intensity: 1, background: true }))
+        .add(primitives.sphere({ name: "probe-ball", size: [1.6, 1.6, 1.6], material: material.pbr({ color: "#bfbfbf", roughness: 0.35, metalness: 0 }) }))
+        .camera(camera.perspective({ position: [0, 0, 3], target: [0, 0, 0], fov: 60 })),
+      renderer: { backend, allowFallback: false },
+      output: { exposure }
+    } as never);
+    return {
+      app,
+      diag: () => {
+        const d = (app as unknown as { diagnostics(): Record<string, any> }).diagnostics();
+        return { file: "pattern-piz-half.exr", backend: d.backend, environment: d.renderer?.environment ?? d.environment, errors: d.errors, warnings: d.warnings };
+      }
+    };
+  }
+  const key = id.replace(/^exr-texture-/, "");
+  const file = TEXTURE_FILES[key] ?? TEXTURE_FILES.piz!;
+  const map = exrAsset(file);
+  // Plane faces +Y; rotate it to face the camera and fill a 2:1 frame (the fixture is 64x32).
+  const app = createAuraApp(canvas, {
+    scene: scene().background("#000000")
+      .add(primitives.plane({ name: "exr-plane", size: [2, 1], rotation: [Math.PI / 2, 0, 0],
+        material: material.pbr({ texture: map, unlit: true, color: "#ffffff" }) }))
+      .camera(camera.perspective({ position: [0, 0, 1.2], target: [0, 0, 0], fov: 45 })),
+    renderer: { backend, allowFallback: false },
+    output: { toneMapping: "none", exposure, dither: false },
+    effects: false
+  } as never);
+  return {
+    app,
+    diag: () => {
+      const d = (app as unknown as { diagnostics(): Record<string, any> }).diagnostics();
+      return {
+        file, exposure, backend: d.backend,
+        textured: d.renderer?.runtime?.texturedMaterials?.find((entry: { nodeName: string }) => entry.nodeName === "exr-plane"),
+        errors: d.errors, warnings: d.warnings
+      };
+    }
+  };
+};

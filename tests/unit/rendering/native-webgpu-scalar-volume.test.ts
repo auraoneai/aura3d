@@ -306,13 +306,16 @@ describe("native WebGPU scalar volume", () => {
       expect(commands.indexOf("present")).toBeGreaterThan(volume);
       expect(presentations).toHaveBeenCalledOnce();
       expect(presentations.mock.calls[0]![1].passes.map(pass => pass.name)).toEqual(["tone-mapping"]);
-      for (const extra of [{ bloom: { intensity: 0.5 } }, { sampleCount: 4 }]) {
-        const effects = { ...source, postprocess: { ...source.postprocess, ...extra } };
-        const unsupported = { source: effects, camera, frameId: 2 };
-        if (asynchronous) await expect(renderer.renderAsync(unsupported)).rejects.toThrow(/without postprocessing/i);
-        else expect(() => renderer.render(unsupported)).toThrow(/without postprocessing/i);
-      }
+      // A multisampled post target cannot be read by the single-sample opaque-depth copy: refused explicitly.
+      const multisampled = { source: { ...source, postprocess: { ...source.postprocess, sampleCount: 4 } }, camera, frameId: 2 };
+      if (asynchronous) await expect(renderer.renderAsync(multisampled)).rejects.toThrow(/without postprocessing/i);
+      else expect(() => renderer.render(multisampled)).toThrow(/without postprocessing/i);
       expect(presentations).toHaveBeenCalledOnce();
+      // A single-sample effect chain (bloom) is admitted: the volume composites in the HDR target before the chain.
+      commands.length = 0;
+      const bloom = { source: { ...source, postprocess: { ...source.postprocess, bloom: { intensity: 0.5 } } }, camera, frameId: 3 };
+      if (asynchronous) await renderer.renderAsync(bloom); else renderer.render(bloom);
+      expect(commands.indexOf("aura-scalar-volume-webgpu")).toBeGreaterThan(commands.indexOf("prd01-scene-depth-copy"));
       draw.frameLease.assertCurrent();
       compiled.dispose(); compiled = undefined;
       expect(() => draw.frameLease.assertCurrent()).toThrow(/stale|unavailable/i);

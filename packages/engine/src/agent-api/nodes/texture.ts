@@ -1344,8 +1344,10 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /**
    * Load an admitted native image container into a caller-owned handle.
-   * The current route accepts bounded PVR, DDS and KTX1 texture assets and verifies the
-   * declared digest before decoding; unsupported variants fail explicitly.
+   * The current route accepts bounded PVR, DDS, KTX1 and OpenEXR texture assets and verifies the
+   * declared digest before decoding; unsupported variants fail explicitly. EXR decodes the asset's `exr`
+   * part/layer/level selection (default part 0, root layer, level 0) to linear half-float RGBA, top row first,
+   * so it filters on every WebGPU device; values above the half range (65504) are rejected.
    */
   async loadNativeAsset(asset: AuraAssetRef<"texture">, options: AuraNativeTextureLoadOptions = {}): Promise<TextureHandle> {
     return loadNativeTexture(asset, options, textureFromNativeImage);

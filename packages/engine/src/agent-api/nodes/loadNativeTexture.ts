@@ -10,6 +10,36 @@ const MAX_PIXELS = 32 * 1024 * 1024;
 const MAX_DECODED_BYTES = 256 * 1024 * 1024;
 const MAX_MIP_LEVELS = 32;
 
+/**
+ * OpenEXR container parser for the native texture route. Decodes the asset's selected part, layer and level (or
+ * part 0, root layer, level 0) to half-float RGBA, which every WebGPU device filters without the optional
+ * float32-filterable feature, and reorders rows top row first so EXR maps use the same UV orientation as PNG, PVR
+ * and the other material texture sources. Values beyond the half range (65504) are rejected as non-finite.
+ */
+function exrNativeParser(selection: AuraAssetRef<"texture">["exr"]): NativeImageParser {
+  return async (buffer, _format, options) => {
+    const { parseEXR } = await import("../lazy/assetsBrowserLazy.js");
+    if (selection?.deep) throw new TypeError("Deep EXR compositing is only available for environment HDRIs");
+    const image = await parseEXR(buffer, {
+      type: "half", outputFormat: "rgba",
+      ...(selection?.part !== undefined ? { part: selection.part } : {}),
+      ...(selection?.layer !== undefined ? { layer: selection.layer } : {}),
+      ...(selection?.level !== undefined ? { level: selection.level } : {}),
+      ...(options.maxPixels !== undefined ? { maxPixels: Math.min(options.maxPixels, 16_777_216) } : {})
+    });
+    const { width, height } = image;
+    const source = image.data as Uint16Array;
+    const data = new Uint16Array(width * height * 4);
+    for (let y = 0; y < height; y++) data.set(source.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
+    return {
+      format: "exr" as never, width, height, colorSpace: "linear",
+      levels: [{ width, height, encoding: "rgba16f", data }],
+      metadata: { compression: (image.header as { compression?: unknown }).compression },
+      diagnostics: image.diagnostics.map((entry) => `${entry.code}: ${entry.message}`)
+    };
+  };
+}
+
 /** Bounded transport and decoding options for a typed native texture asset. */
 export interface AuraNativeTextureLoadOptions {
   /** Register independent mip parsers per request, without changing other apps or in-flight assets. */
@@ -96,12 +126,12 @@ function snapshotNativeTextureRequest(
 ) {
   if (!asset || asset.kind !== "aura-asset-ref" || asset.type !== "texture" || typeof asset.id !== "string" || !asset.id ||
       typeof asset.url !== "string" || !asset.url || typeof asset.format !== "string") {
-    throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
+    throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS, KTX1 or EXR texture asset");
   }
   const extension = asset.format.replace(/^\./, "").toLowerCase();
   const format = extension === "ktx" ? "ktx1" : extension;
-  if (format !== "dds" && format !== "ktx1" && format !== "pvr") throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS or KTX1 texture asset");
-  const parser = options.parsers?.[format];
+  if (format !== "dds" && format !== "ktx1" && format !== "pvr" && format !== "exr") throw new TypeError("texture.loadNativeAsset requires a typed PVR, DDS, KTX1 or EXR texture asset");
+  const parser = format === "exr" ? exrNativeParser(asset.exr) : options.parsers?.[format];
   if (parser !== undefined && typeof parser !== "function") throw new TypeError("Invalid native image parser");
   const capabilities = options.compressedTextureCapabilities;
   const gpuFormats: NativeBlockFormat[] = [];
@@ -145,7 +175,7 @@ function snapshotNativeTextureRequest(
     maxBytes: Math.min(fileLimit, assetMax ?? fileLimit, callerMax ?? fileLimit)
   });
   return {
-    format: format as "dds" | "pvr" | "ktx1", parser, gpuFormats: Object.freeze(gpuFormats),
+    format: format as "dds" | "pvr" | "ktx1" | "exr", parser, gpuFormats: Object.freeze(gpuFormats),
     url, assetId, request, signal: options.signal, requestSignal: requestOptions?.signal,
     onProgress: options.onProgress, eventScope, fileLimit, maxPixels, maxDecodedBytes, maxMipLevels
   };
@@ -342,7 +372,7 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
 ): Promise<T> {
   throwIfAborted(signal);
   const manager = new AssetManager();
-  manager.register(new Loader(input.format, {
+  manager.register(new Loader(input.format as ConstructorParameters<typeof ImageFormatLoader>[0], {
     gpuFormats: input.gpuFormats,
     maxFileBytes: input.fileLimit,
     maxPixels: input.maxPixels,
@@ -364,7 +394,7 @@ async function executeNativeTextureLoad<T extends { dispose(): void }>(
   try {
     throwIfAborted(signal);
     const image = acquisition.value;
-    if (image.format !== input.format || image.width * image.height > input.maxPixels || image.levels.length > input.maxMipLevels) {
+    if ((image.format as string) !== input.format || image.width * image.height > input.maxPixels || image.levels.length > input.maxMipLevels) {
       throw new RangeError("Native parser returned a mismatched format or oversized mip chain");
     }
     const encoding = image.levels[0]?.encoding;

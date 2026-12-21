@@ -33,6 +33,7 @@ import {
 } from "./directWebGL2Kernel.js";
 
 export { createDirectWebGL2Kernel, isMinimalDirectWebGL2Scene } from "./directWebGL2Kernel.js";
+import { validateHdriNode } from "../nodes/assets.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
 import { bindAppLoading, createAppLoading, PREMOUNT_ASSET_CHANNEL, type PremountAssetChannel } from "../loading/appLoading.js";
 
@@ -771,8 +772,12 @@ function createDeferredFullAuraApp(
     screenshot: () => realApp ? realApp.screenshot() : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
     screenshotAsync: async () => { const m = await requireMounted(); return m.screenshotAsync ? m.screenshotAsync() : m.screenshot(); },
     setScene(next: AuraSceneBuilder | AuraSceneSnapshot) {
+      const normalized = normalizeMinimalSnapshot(next);
+      // Same up-front HDRI texture-ref check the mounted core performs, so an invalid replacement made before the
+      // core mounts throws HDRI_TEXTURE_INVALID and leaves the previous scene in place instead of failing later.
+      if (!realApp) for (const node of normalized.nodes) validateHdriNode(node);
       currentSceneInput = next;
-      currentSnapshot = normalizeMinimalSnapshot(next);
+      currentSnapshot = normalized;
       if (realApp) realApp.setScene(next);
       else rebuildPendingNodes(currentSnapshot);
     },

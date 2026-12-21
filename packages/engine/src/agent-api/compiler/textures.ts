@@ -53,8 +53,9 @@ const isNativePvrAsset = (input: unknown): boolean => {
   const asset = input as Partial<AuraAssetRef<"texture">>;
   // Preserve malformed PVR references for the native validator too; sending
   // them through the bitmap path would bypass admitted-asset policy checks.
+  // EXR maps share this route: digest-checked fetch, bounded decode to half-float RGBA, owned handle lifetime.
   return asset.kind === "aura-asset-ref" && typeof asset.format === "string" &&
-    asset.format.trim().replace(/^\./, "").toLowerCase() === "pvr";
+    ["pvr", "exr"].includes(asset.format.trim().replace(/^\./, "").toLowerCase());
 };
 
 const prd04WrapMode = (wrap: AuraTextureWrap | undefined): TextureAddressMode =>
