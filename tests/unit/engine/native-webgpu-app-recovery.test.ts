@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({ mounts: [] as any[] }));
 
@@ -13,7 +13,6 @@ vi.mock("../../../packages/engine/src/agent-api/app/frameLoop", async (importOri
 });
 
 import { createAuraApp, primitives, scene } from "../../../packages/engine/src";
-import { loadFullAppRuntime } from "../_support/fullAppRuntime";
 
 class FakeCanvas {
   width = 64; height = 64; style: Record<string, string> = {}; dataset: Record<string, string> = {}; parentElement = null;
@@ -76,10 +75,6 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("WebGPU app device recovery", () => {
-  // Each case drives the mount requests `createAuraApp` starts synchronously, which the core app does once the full
-  // runtime is cached (since 6.1.3 the first app of a page boots it asynchronously).
-  beforeAll(() => loadFullAppRuntime());
-
   it("waits for the old renderer and reports restoration only after a replacement frame", async () => {
     const app = await makeApp("auto");
     const events: string[] = [];
