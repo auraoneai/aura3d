@@ -1,6 +1,6 @@
 ---
 name: aura3d-animation-studio
-description: Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 11-gate broadcast QC with slop lint and text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary.
+description: "Directs the unified Aura3D 6.4.2 Animation & YouTube Broadcast Factory end to end: previs, Audio-First Master Clock, 10 built-in 6.4.2 sets, true createAuraApp Broadcast Stage Host, real-GPU 16:9 and 9:16 streaming image2pipe renders, Remotion hybrid editorial compositing, ExplainerMotion style packs, storyboard, explainer overlays and 3D explainer beats, procedural Foley, -14 LUFS mastering, 11-gate broadcast QC with slop lint and text-safety readcheck, A/B/C thumbnail lab, and Unlisted-first YouTube upload. Use when working in the `animation-studio` template, running `aura3d animation scene <verb>` or `pnpm scene`, editing `dist/scene/working.document.json`, or producing, rendering, compositing, or publishing an animated episode, YouTube Short, or mini-documentary."
 when-to-use: Producing an animated episode, Short or explainer in the animation-studio template, from previs through QC and publish, including agent edits of the working document.
 compatibility: [node>=22, monorepo, real-gpu, remote-render, prism, network]
 related-skills: [aura3d-character-animation, aura3d-art-direction, aura3d-assets, aura3d-evidence-review]
@@ -108,7 +108,7 @@ consistent across cuts so intercut `16:9` and `9:16` shots share one world.
    ANGLE Vulkan WebGL2 (`dpr=1`, `frameStride=1`, zero Dawn warnings) and emits
    `episode-3d.{mp4,webm}`, captions (`vtt`/`srt`), stills, and `plate-manifest.json`.
 
-### Stage 3 — Remotion Hybrid Editorial, `-14 LUFS` Mix, 8-Gate QC & Upload
+### Stage 3 — Remotion Hybrid Editorial, `-14 LUFS` Mix, 11-Gate QC & Upload
 
 8. Configure `editorial/` (9 zero-Three.js compositions: `ShortsVertical`,
    `DocMaster16x9`, `EpisodeCut`, `Demo30`, `Trailer15`, `Hero3D12`, `Data15`,
