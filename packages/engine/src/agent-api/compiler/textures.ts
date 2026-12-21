@@ -1,3 +1,5 @@
+import { isSolarShaderSpec } from "../nodes/material.solar.js";
+import { notePracticalEmission } from "./practicalEmission.js";
 import { productionTextureImageStates, resolveAuraTextureRef, type AuraTextureRefBinding, type ProductionTextureImage } from "../materials/textureBacking.js";
 export { resolveAuraTextureRef, type AuraTextureRefBinding, type ProductionTextureImage };
 import { auraTextureRefSampler, auraTextureRefTransform, isAuraTextureRef } from "../materials/textureBinding.js";
@@ -849,6 +851,9 @@ export async function upgradeProductionPrimitiveTextures(
           catch { return false; }
         };
         if (expectedMaterial.disposed || !isCurrent()) continue;
+        // Row 26: a solar-tagged surface draws with the solar program; texture slots never replace it
+        // (`material.pbr` reports the maps as OPTION_IGNORED when a `shader` tag is set).
+        if (isSolarShaderSpec(spec)) continue;
         const schedulerQueued = schedulerQueuedTextures.delete(resource) &&
           resource.textureStatus === "pending" && resource.textureStage === "queued";
         if (resource.textureStatus !== "none" && !schedulerQueued) continue;
@@ -1637,6 +1642,8 @@ export async function upgradeProductionPrimitiveResource(
       throwIfTextureAborted(signal);
       throw fail("primitive material changed or was disposed while texture upgrade was pending");
     }
+    // PRD 10 C-10: the textured twin of a practical material follows the practical scale too.
+    if (spec?.practical === true && !unlit) notePracticalEmission(upgradedMaterial, "u_emissiveStrength", materialEmission(spec, !!emissiveTexture));
     resource.texturedMaterial = upgradedMaterial;
     resource.textureDisposer = disposeUpgradeTextures;
     resource.textureStatus = "textured";
