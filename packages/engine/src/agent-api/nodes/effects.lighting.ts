@@ -5,12 +5,28 @@
 import type { AuraEffectNode, AuraEffectType } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 
+/**
+ * `effects.contactShadows(options)`: a screen-space contact-shadow mask built from scene depth. Every visible
+ * shadow-casting light gets its own mask channel: a directional light is marched along its direction, a spot or point
+ * light toward its position (never past it). Forward lighting multiplies each channel into that light's contribution
+ * only; ambient and environment light are never darkened. Works on WebGL2 and WebGPU, for every lit PBR receiver
+ * including the glTF-extension texture variants. With no shadow-casting light, nothing renders and
+ * `app.diagnostics().shadows.contactShadows.unavailable` is `"no-shadow-casting-light"`.
+ */
 export interface AuraContactShadowOptions {
-  readonly length?: number; // metres, default 0.25
-  readonly thickness?: number; // metres, default 0.05
-  readonly steps?: 8 | 12 | 16; // default 12 (Medium), 16 (High+)
-  readonly intensity?: number; // default 1
-  readonly lights?: "sun" | "shadowed"; // default "sun"
+  /** March length in metres (default 0.25). For a spot or point light it is also capped at the distance to the light. */
+  readonly length?: number;
+  /** Self-shadow bias in metres (default 0.05). */
+  readonly thickness?: number;
+  /** Steps of the directional march (default 12). Spot and point lights use min(steps, tier steps: low/medium 8, high 12, ultra 16). */
+  readonly steps?: 8 | 12 | 16;
+  /** Mask strength, 0..1 (default 1). */
+  readonly intensity?: number;
+  /**
+   * Which lights are marched. `"shadowed"` (default): every shadow-casting directional, spot and point light.
+   * `"sun"`: shadow-casting directional lights only.
+   */
+  readonly lights?: "sun" | "shadowed";
 }
 
 /** Extra fields ride on the effect node; consumed by the prd02 C-36 handler. */
@@ -28,7 +44,7 @@ export const lightingEffectBuilders = {
         thickness: options.thickness ?? 0.05,
         steps: options.steps ?? 12,
         intensity: options.intensity ?? 1,
-        lights: options.lights ?? "sun"
+        lights: options.lights ?? "shadowed"
       }
     } as AuraEffectNode)
 } as const;

@@ -5,6 +5,7 @@
 
 import type { RenderDevice, RenderTarget } from "../RenderDevice";
 import {
+  FRAME_RESOURCES,
   captureFrameContributor,
   matchesFrameContributor,
   registerFrameContributor,
@@ -38,7 +39,7 @@ import { RibbonPass } from "./RibbonPass";
 import { DecalPass } from "./DecalPass";
 import { resolveDecalLighting } from "./decalLighting";
 import type { DecalBatch } from "./DecalBatch";
-import { resolveSceneDepth } from "./SceneDepthAdapter";
+import { resolveSceneDepth, sceneDepthCopyTexture } from "./SceneDepthAdapter";
 import { contextViewProjection, skyDrawPassFor } from "../atmosphere/SkyBackgroundPass";
 import { VolumetricFogPass, froxelGridFor, type VolumetricFogPassInput, type FroxelGridSpec } from "../atmosphere/VolumetricFogPass";
 import type { PackedFogUniforms } from "../atmosphere/HeightFog";
@@ -174,7 +175,8 @@ export function lastParticleUpdateMs(): number | null {
   return lastParticleScopeMs;
 }
 
-const particlesContributor: FrameContributor = {
+/** `prd07.particles`: feeds batches and advances non-depth compute batches in collect, draws in transparent. */
+export const particlesContributor: FrameContributor = {
   id: "prd07.particles",
   owner: "prd07",
   flag: "A3D_QR_VFX",
@@ -182,7 +184,13 @@ const particlesContributor: FrameContributor = {
   collect(items: RenderItem[], ctx: FrameContributorContext): RenderItem[] {
     closeParticleScopeFrame();
     const vfx = (ctx.source as Prd07FrameSource).vfx;
-    if (vfx) particleScope(() => vfx.feed(particlePassFor(ctx.device)));
+    if (vfx) particleScope(() => {
+      const pass = particlePassFor(ctx.device);
+      vfx.feed(pass);
+      // Compute-sourced batches without scene-depth collision (effects.gpuParticles) dispatch here, before any render
+      // pass of the frame opens. Depth-colliding ones wait for prd07.particles.compute (after-opaque).
+      pass.collectCompute(ctx, "no-depth");
+    });
     return items;
   },
   transparentItems(ctx: FrameContributorContext): TransparentQueueItem[] {
@@ -192,6 +200,36 @@ const particlesContributor: FrameContributor = {
     const items = pass.transparentItems(ctx).map((it) => ({ ...it, draw: (c: FrameContributorContext) => particleScope(() => it.draw(c)) }));
     vfx.afterDraw?.(pass.diagnostics);
     return items;
+  }
+};
+
+/**
+ * `prd07.particles.compute`: depth-colliding compute batches (effects.gpuParticles with depthCollision) advance after
+ * the opaque pass and the scene-depth copy of this frame, so the simulation collides against the depth the particles
+ * are drawn over (no frame of lag). The pass reads `aura.scene.depth.copy`, which orders it after `SceneDepthCopyPass`,
+ * and runs before the transparent pass that draws the particles. It emits nothing when no batch collides with depth
+ * or the frame publishes no depth copy (the batches then advance in the particle pass's transparent collection
+ * against the ground plane, with GPU_PARTICLES_DEPTH_UNAVAILABLE).
+ */
+export const particleComputeContributor: FrameContributor = {
+  id: "prd07.particles.compute",
+  owner: "prd07",
+  flag: "A3D_QR_VFX",
+  phases: ["after-opaque"],
+  passes: (phase, ctx) => {
+    if (phase !== "after-opaque") return [];
+    const vfx = (ctx.source as Prd07FrameSource).vfx;
+    if (!vfx) return [];
+    const pass = particlePassFor(ctx.device);
+    if (!pass.hasDepthComputeBatches()) return [];
+    if (!sceneDepthCopyTexture(ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy))) return [];
+    pass.markDepthComputeScheduled(ctx.frameIndex);
+    return [{
+      name: "prd07.particles.compute",
+      reads: [prd07OpaqueColorResource(ctx), FRAME_RESOURCES.sceneDepthCopy],
+      writes: ["prd07.particles.compute"],
+      execute: () => particleScope(() => pass.collectCompute(ctx, "depth"))
+    }];
   }
 };
 
@@ -938,7 +976,7 @@ const volumetricContributor: FrameContributor = {
 };
 
 const stockContributors = [
-  particlesContributor, lightsContributor, ribbonContributor, beamContributor,
+  particlesContributor, particleComputeContributor, lightsContributor, ribbonContributor, beamContributor,
   meshContributor, gpuSimContributor, skyCaptureContributor, fogContributor,
   wetnessContributor, skyContributor, decalsContributor, volumetricContributor
 ] as const;

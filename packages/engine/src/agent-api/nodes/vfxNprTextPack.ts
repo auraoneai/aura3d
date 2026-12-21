@@ -17,6 +17,8 @@ import { postEffectBuilders } from "./effects.post.js";
 import { lights } from "./lights.js";
 import { primitive } from "./primitives.js";
 import { text3D } from "./text3d.js";
+import { registerEffectHandle } from "../../production-runtime/effects/EffectHandleRegistry.js";
+import { createLiveDataTexture, flipRowsRgba8, type AuraLiveDataTexture } from "./liveDataTexture.js";
 import type {
   AuraAssetRef,
   AuraColor,
@@ -27,6 +29,7 @@ import type {
   AuraMaterialSpec,
   AuraPrimitiveNode,
   AuraSceneNode,
+  AuraTextureRef,
   AuraVec3
 } from "./types.js";
 import {
@@ -202,14 +205,38 @@ export class AuraGpuParticlesNodeBuilder extends AuraNodeBuilder<AuraEffectNode>
   }
 }
 
-/** WebGPU compute storage-buffer particle engine with scene depth-buffer bounce collision & WebGL2 fallback. */
+/**
+ * GPU compute particle node (`effects.gpuParticles`). Adding the node to a scene simulates and draws the particles
+ * every frame through the engine's particle pass:
+ * - WebGPU: a WGSL compute kernel advances the storage buffer on the GPU (gravity, curl noise, drag, looping respawn,
+ *   colour ramp) and writes the instance buffer the particle pass draws; no CPU readback.
+ * - WebGL2: the same kernel in GLSL runs through transform feedback (two ping-pong vertex buffers, rasterizer discard),
+ *   and the draw reads its output buffer directly; no CPU readback.
+ * Both backends simulate every requested slot (`count`, e.g. 65536). With `depthCollision` the particles bounce off
+ * this frame's scene depth (the simulation runs after the opaque pass and its depth copy, before the transparent draw)
+ * on both backends; a frame with no depth copy (an explicit render target without depth) bounces them off
+ * `depthCollision.groundY` (default y 0) and reports `GPU_PARTICLES_DEPTH_UNAVAILABLE`. A device with neither WebGPU
+ * compute nor WebGL2 transform feedback simulates on the CPU (`GPU_PARTICLES_CPU_FALLBACK`, capped at 8192 slots with
+ * `GPU_PARTICLES_CPU_CAPPED`).
+ * The emitter follows the node's `position(...)` (added to `options.origin`). Do not call `step()` on a mounted node:
+ * the engine steps it; `step` and `emitBurst` stay available for headless use, and `emitBurst` on a mounted node
+ * shows up on the next frame.
+ */
 export function effectsGpuParticles(options: AuraGpuParticlesOptions = {}): AuraGpuParticlesNodeBuilder {
   const system = new GpuComputeParticleSystem(options);
+  const record: Record<string, unknown> = {};
   const node = {
     kind: "effect",
     effect: "gpu-compute-particles",
     name: options.name ?? `gpu-particles-${system.config.preset}`,
     userData: {
+      auraGpuParticles: Object.assign(record, {
+        handleId: registerEffectHandle("gpu-particles", system, record),
+        preset: system.config.preset,
+        count: system.config.count,
+        softDepthFade: system.config.softDepthFade,
+        origin: system.config.origin
+      }),
       auraVfx: "gpu-compute-particles",
       preset: system.config.preset,
       count: system.config.count,
@@ -229,44 +256,129 @@ export function effectsGpuParticles(options: AuraGpuParticlesOptions = {}): Aura
 /* 2. effectsAudioReactive                                                   */
 /* ========================================================================= */
 
+/**
+ * Uniforms `effects.audioReactive` writes every frame into each bound material (`material.custom`) and post pass. A
+ * target receives only the uniforms it declares:
+ * - `audioBands` (vec4): smoothed `[sub, bass, mid, high]` band energy in 0..1;
+ * - `audioLevel` (vec4): `[rms, spectralFlux, beatPulse, estimatedBpm]`; beatPulse jumps to the onset strength and decays;
+ * - `audioSpectrum` (texture2d, materials only): `binCount × 1` RGBA8 texture, r = smoothed magnitude per FFT bin,
+ *   g = flux, b = band id / 3, a = beat pulse.
+ * Post passes declare the GLSL names `uniform vec4 audioBands; uniform vec4 audioLevel;`.
+ */
+export const AUDIO_REACTIVE_UNIFORMS = Object.freeze({ bands: "audioBands", level: "audioLevel", spectrum: "audioSpectrum" } as const);
+
+/** What an audio-reactive node drives each frame. */
+export interface AuraAudioReactiveBindings {
+  /** Runtime node ids (`.runtime({ id })`) whose `material.custom` receives the audio uniforms via `setUniform`. */
+  readonly nodes?: readonly string[];
+  /** Post pass names (`effects.shaderPass({ name })`, mounted with `app.post.addPostPass`) receiving `audioBands`/`audioLevel`. */
+  readonly passes?: readonly string[];
+}
+
+/** Live audio-reactive driver state the engine reads while the node is mounted. */
+export interface AuraAudioReactiveDriverState {
+  readonly analyzer: AudioReactiveAnalyzer;
+  readonly spectrum: AuraLiveDataTexture;
+  readonly bindings: { nodes: string[]; passes: string[] };
+  /** Frame source: "analyser" polls the Web Audio analyser each frame; "manual" uses the last `feedPcm` frame. */
+  readonly source: "analyser" | "manual";
+  /** Last analysed frame (updated by `feedPcm`, `updateFromAnalyser` and the mounted driver). */
+  lastFrame: AudioReactiveFrame | null;
+  /** Upload the analyser's current packed spectrum into `spectrum`. */
+  syncSpectrum(): void;
+}
+
 export interface AuraAudioReactiveOptions extends AudioReactiveOptions {
   readonly name?: string;
+  /** Targets the mounted node drives (also settable later with `.bind(...)`). */
+  readonly bind?: AuraAudioReactiveBindings;
 }
 
 export class AuraAudioReactiveNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly analyzer: AudioReactiveAnalyzer;
+  /** Live `binCount × 1` spectrum texture (`audioSpectrum`); usable as any `texture2d` uniform or material map. */
+  readonly spectrum: AuraTextureRef;
+  private readonly state: AuraAudioReactiveDriverState;
 
-  constructor(node: AuraEffectNode, analyzer: AudioReactiveAnalyzer) {
+  constructor(node: AuraEffectNode, analyzer: AudioReactiveAnalyzer, state: AuraAudioReactiveDriverState) {
     super(node);
     this.analyzer = analyzer;
+    this.state = state;
+    this.spectrum = state.spectrum;
   }
 
+  /**
+   * Drive more targets: `nodes` are runtime node ids with a `material.custom`, `passes` are post pass names. Takes
+   * effect on the next frame, including for an already mounted node (bindings are shared by every copy of the node).
+   */
+  bind(bindings: AuraAudioReactiveBindings): this {
+    for (const id of bindings.nodes ?? []) if (!this.state.bindings.nodes.includes(id)) this.state.bindings.nodes.push(id);
+    for (const name of bindings.passes ?? []) if (!this.state.bindings.passes.includes(name)) this.state.bindings.passes.push(name);
+    return this;
+  }
+
+  /** Analyse PCM samples (offline / game-audio sources); the mounted node publishes this frame's values. */
   feedPcm(samples: ArrayLike<number>, timestampSec?: number): AudioReactiveFrame {
-    return this.analyzer.feedPcm(samples, timestampSec);
+    const frame = this.analyzer.feedPcm(samples, timestampSec);
+    this.state.lastFrame = frame;
+    this.state.syncSpectrum();
+    return frame;
   }
 
+  /** Poll the attached analyser now (the mounted node already does this every frame for analyser sources). */
   updateFromAnalyser(timestampSec?: number): AudioReactiveFrame {
-    return this.analyzer.updateFromAnalyser(timestampSec);
+    const frame = this.analyzer.updateFromAnalyser(timestampSec);
+    this.state.lastFrame = frame;
+    this.state.syncSpectrum();
+    return frame;
   }
 }
 
-/** Web Audio FFT/RMS/spectral-flux/beat-onset extractor packing 1D GPU DataTextures for shaders. */
+/**
+ * Audio-reactive driver node (`effects.audioReactive`). The analyser extracts FFT spectrum, band energy, RMS, spectral
+ * flux and beat onsets. Adding the node to a scene drives visuals: every frame it polls the Web Audio analyser
+ * (`source` = AnalyserNode / media element; offline and game-audio sources use the last `feedPcm` frame) and writes
+ * {@link AUDIO_REACTIVE_UNIFORMS} into every bound target (`bind` option or `.bind({ nodes, passes })`): runtime nodes
+ * with `material.custom` (uniforms that material declares) and named post passes. A bound node without a custom
+ * material, or a target that declares none of the uniforms, is reported once as `AUDIO_REACTIVE_TARGET_INERT`; a
+ * mounted node with no bindings is reported once as `AUDIO_REACTIVE_UNBOUND` and drives nothing.
+ */
 export function effectsAudioReactive(options: AuraAudioReactiveOptions = {}): AuraAudioReactiveNodeBuilder {
   const analyzer = new AudioReactiveAnalyzer(options);
+  const bins = analyzer.binCount;
+  const spectrum = createLiveDataTexture({
+    width: bins,
+    height: 1,
+    data: analyzer.textureDataU8,
+    colorSpace: "linear",
+    filter: "linear",
+    label: "effects.audioReactive.spectrum"
+  });
+  const state: AuraAudioReactiveDriverState = {
+    analyzer,
+    spectrum,
+    bindings: { nodes: [...(options.bind?.nodes ?? [])], passes: [...(options.bind?.passes ?? [])] },
+    source: analyzer.sourceKind === "analyser" || analyzer.sourceKind === "media-element" ? "analyser" : "manual",
+    lastFrame: null,
+    syncSpectrum: () => spectrum.write(analyzer.textureDataU8)
+  };
+  const record: Record<string, unknown> = {};
   const node = {
     kind: "effect",
     effect: "audio-reactive",
     name: options.name ?? "audio-reactive-driver",
     userData: {
+      auraAudioReactive: Object.assign(record, { handleId: registerEffectHandle("audio-reactive", state, record) }),
       auraVfx: "audio-reactive",
       sourceKind: analyzer.sourceKind,
       fftSize: analyzer.fftSize,
       binCount: analyzer.binCount,
       bands: analyzer.activeBands,
-      beatThreshold: analyzer.beatThreshold
+      beatThreshold: analyzer.beatThreshold,
+      uniforms: AUDIO_REACTIVE_UNIFORMS
     }
   } as unknown as AuraEffectNode;
-  return new AuraAudioReactiveNodeBuilder(node, analyzer);
+  return new AuraAudioReactiveNodeBuilder(node, analyzer, state);
 }
 
 /* ========================================================================= */
@@ -484,19 +596,28 @@ export function effectsShockwave(options: AuraShockwaveOptions): AuraShockwaveNo
 export interface AuraPixelVfxOptions {
   readonly palette?: PixelVfxPaletteId | string;
   readonly fps?: number;
+  /** Integer pixel upscale of the baked sheet. */
   readonly scale?: number;
+  /** Frame size in source pixels (8..256) of the baked sheet. */
   readonly size?: number;
+  /** World size of the drawn sprite in metres (default 1). */
+  readonly worldSize?: number;
+  /** Loop the animation (default true); `false` plays once and holds hidden. */
+  readonly loop?: boolean;
   readonly name?: string;
 }
 
 export class AuraPixelVfxNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   readonly preset: PixelVfxPresetDescriptor;
   readonly flipbook: PixelVfxFlipbookSheet;
+  /** Live sheet texture the node draws (nearest-sampled, sRGB). */
+  readonly texture: AuraTextureRef;
 
-  constructor(node: AuraEffectNode, preset: PixelVfxPresetDescriptor, flipbook: PixelVfxFlipbookSheet) {
+  constructor(node: AuraEffectNode, preset: PixelVfxPresetDescriptor, flipbook: PixelVfxFlipbookSheet, texture: AuraTextureRef) {
     super(node);
     this.preset = preset;
     this.flipbook = flipbook;
+    this.texture = texture;
   }
 
   renderFrame(frameIndex: number): PixelVfxRenderedFrame {
@@ -507,7 +628,14 @@ export class AuraPixelVfxNodeBuilder extends AuraNodeBuilder<AuraEffectNode> {
   }
 }
 
-/** Zero-asset procedural pixel VFX flipbook node backed by the 244-preset catalog. */
+/**
+ * Procedural pixel-art VFX node (`effects.pixelVfx(preset)`), zero assets, from the 244-preset catalogue. The builder
+ * bakes the preset's flipbook sheet once; adding the node draws it as a camera-facing animated sprite through the
+ * particle pass on WebGL2 and WebGPU: `size` (world metres, default 1) at the node position, playing at `fps` and
+ * looping, sampled with nearest filtering so the pixels stay crisp. `options.size` is the sprite's world size;
+ * `options.scale` the integer pixel scale of the baked sheet. `flipbook` exposes the baked sheet and `texture` the
+ * live sheet texture.
+ */
 export function effectsPixelVfx(
   preset: AuraPixelVfxPreset | PixelVfxPresetDescriptor,
   options: AuraPixelVfxOptions = {}
@@ -519,11 +647,31 @@ export function effectsPixelVfx(
     scale: options.scale,
     size: options.size
   });
+  // The sheet is in image order (row 0 = top); raw data textures put row 0 at v = 0 (bottom).
+  const texture = createLiveDataTexture({
+    width: flipbook.width,
+    height: flipbook.height,
+    data: flipRowsRgba8(flipbook.data, flipbook.width, flipbook.height),
+    colorSpace: "srgb",
+    filter: "nearest",
+    label: `effects.pixelVfx:${descriptor.id}`
+  });
+  const worldSize = options.worldSize ?? 1;
+  if (!Number.isFinite(worldSize) || worldSize <= 0) throw new RangeError("effectsPixelVfx: worldSize must be finite and > 0.");
   const node = {
     kind: "effect",
     effect: "pixel-vfx",
     name: options.name ?? `pixel-vfx:${descriptor.id}`,
     userData: {
+      auraPixelVfx: {
+        texture,
+        columns: flipbook.columns,
+        rows: flipbook.rows,
+        frameCount: flipbook.frameCount,
+        fps: flipbook.fps,
+        worldSize,
+        loop: options.loop !== false
+      },
       auraVfx: "pixel-vfx",
       presetId: descriptor.id,
       family: descriptor.family,
@@ -536,7 +684,7 @@ export function effectsPixelVfx(
       height: flipbook.height
     }
   } as unknown as AuraEffectNode;
-  return new AuraPixelVfxNodeBuilder(node, descriptor, flipbook);
+  return new AuraPixelVfxNodeBuilder(node, descriptor, flipbook, texture);
 }
 
 /* ========================================================================= */

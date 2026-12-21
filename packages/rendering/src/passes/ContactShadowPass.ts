@@ -1,18 +1,20 @@
-// PRD-02 §6.5 — `ContactShadowPass`: R8 screen-space visibility mask in the
-// C-01 `after-opaque` phase. Reads FRAME_RESOURCES.sceneDepthCopy when the
-// C-01 prepass is real; with the stub it renders its own camera-space depth
-// through PRD 02's DepthPass at half resolution. Ray-marches up to 16 steps
-// along the primary shadowed light's view-space direction over `length`
-// against linear depth with a `thickness` test and interleaved-gradient-noise
-// jitter. The mask is applied inside that light's V_l only (§6.1) through the
-// `a3d_prd02_contact_shadow` chunk — never to total colour.
+// PRD-02 §6.5 — `ContactShadowPass`: screen-space visibility mask atlas.
+// Reads FRAME_RESOURCES.sceneDepthCopy when the C-01 prepass is real; with the
+// stub it renders its own camera-space depth through PRD 02's DepthPass at half
+// resolution. For every marched light it ray-marches up to 16 steps from the
+// receiver toward that light over `length` against linear depth with a
+// `thickness` test and interleaved-gradient-noise jitter: along the fixed
+// direction for a directional light, toward the light's world position for a
+// spot or point light (never past the light). Each light owns one channel of
+// one RGBA layer; layers tile a `columns` x `rows` atlas (one fullscreen draw).
+// Forward lighting multiplies a light's channel into that light's
+// contribution only (§6.1) — never into total colour.
 
 import { BaseRenderPass, type RenderPassContext } from "../RenderPass";
 import { RenderDeviceError, type RenderBuffer, type RenderDevice, type RenderTarget, type RenderShaderProgram, type ShaderSources, type UniformValue } from "../RenderDevice";
 import type { Texture } from "../Texture";
 import { TextureBinding } from "../TextureBinding";
 import { Sampler } from "../Sampler";
-import { CONTACT_SHADOW_CHUNK_GLSL_DEPTH_AWARE as CONTACT_SHADOW_CHUNK_GLSL } from "../shaders/chunks/contact_shadow.glsl";
 import { invertMat4, multiplyMat4, type Mat4 } from "@aura3d/scene";
 import type { RenderItem } from "../ForwardPass";
 import { DepthPass, type DepthPassOptions } from "../DepthPass";
@@ -30,9 +32,37 @@ export interface ContactShadowOptions {
   readonly intensity?: number;     // default 1
 }
 
+/**
+ * One marched light. `directional`: `direction` is the world-space direction TOWARD the light. `local` (spot or
+ * point): `position` is the light's world position; each receiver marches toward it.
+ */
+export type ContactShadowLightInput =
+  | { readonly kind: "directional"; readonly direction: readonly [number, number, number] }
+  | { readonly kind: "local"; readonly position: readonly [number, number, number] };
+
+/** Upper bound on marched lights per mask: the clustered forward path's per-tile light capacity. */
+export const MAX_CONTACT_SHADOW_LIGHTS = 64;
+
+/** Atlas layout of a mask holding `lightCount` lights (four per RGBA layer, layers in a near-square grid). */
+export function contactShadowMaskLayout(lightCount: number): { readonly layers: number; readonly columns: number; readonly rows: number } {
+  const layers = Math.max(1, Math.ceil(Math.max(1, Math.min(MAX_CONTACT_SHADOW_LIGHTS, lightCount)) / 4));
+  const columns = Math.ceil(Math.sqrt(layers));
+  return { layers, columns, rows: Math.ceil(layers / columns) };
+}
+
 export interface ContactShadowPassInput {
-  /** Shadowed-light direction in world space (points toward the light). */
+  /**
+   * Shadowed-light direction in world space (points toward the light). Used as the only marched light when `lights`
+   * is absent (the tier-default path and pre-6.x callers).
+   */
   readonly sunDirection: readonly [number, number, number];
+  /**
+   * Lights to march, in mask-slot order (slot `i` is channel `i % 4` of layer `floor(i / 4)`). At most
+   * `MAX_CONTACT_SHADOW_LIGHTS`. Absent: `[{ kind: "directional", direction: sunDirection }]`.
+   */
+  readonly lights?: readonly ContactShadowLightInput[];
+  /** Steps for local (spot/point) lights; defaults to `options.steps`. The directional march always uses `options.steps`. */
+  readonly localSteps?: number;
   readonly camera: {
     readonly viewMatrix: Float32Array;
     readonly projectionMatrix: Float32Array;
@@ -84,16 +114,94 @@ const MASK_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 v_uv;
 layout(location = 0) out vec4 o_vis;
-${CONTACT_SHADOW_CHUNK_GLSL
-  .replace("float sceneZ = texture(u_prd02ContactDepth, uv).r;", "float sceneZ = texture(u_prd02ContactDepth, uv).r;\n  if (a3d_prd02ContactIsSky(sceneZ)) return 1.0;")
-  .replace("float blockerZ = texture(u_prd02ContactDepth, suv).r;", "float blockerZ = texture(u_prd02ContactDepth, suv).r;\n    if (a3d_prd02ContactIsSky(blockerZ)) continue;")
-  .replace("float a3d_contactShadow(vec2 uv) {", `// Cleared (sky) depth: the far plane is 1 under standard depth and 0 under reversed depth.
+uniform highp sampler2D u_prd02ContactDepth;     // scene depth buffer ([0,1])
+uniform mat4 u_prd02ContactInvViewProj;          // clip -> world
+uniform mat4 u_prd02ContactViewProj;             // world -> clip
+uniform vec3 u_prd02ContactSun;                  // slot 0 direction toward the light when it is directional (diagnostics)
+uniform vec4 u_prd02ContactParams;               // (length_m, thickness_m, steps, jitter)
+uniform vec3 u_prd02ContactNearFar;              // (near, far, orthographic 0|1); only the orthographic flag is read
+uniform vec2 u_prd02ContactDepthMode;            // (reversed 0|1, zero-to-one projection 0|1)
+uniform vec4 u_prd02ContactLayout;               // (columns, rows, light count, local steps)
+uniform vec4 u_prd02ContactLights[${MAX_CONTACT_SHADOW_LIGHTS}];         // xyz: direction toward (w 0) or position (w 1)
+
+float a3d_prd02ContactNoise(vec2 px) {
+  return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y));
+}
+float a3d_prd02ContactClipZ(float z) {
+  return u_prd02ContactDepthMode.y > 0.5 ? z : z * 2.0 - 1.0;
+}
+float a3d_prd02ContactFarZ() {
+  return u_prd02ContactDepthMode.x > 0.5 ? 0.0 : 1.0;
+}
+// Cleared (sky) depth: the far plane is 1 under standard depth and 0 under reversed depth.
 bool a3d_prd02ContactIsSky(float z) {
   return u_prd02ContactDepthMode.x > 0.5 ? z <= 0.000001 : z >= 0.999999;
 }
-
-float a3d_contactShadow(vec2 uv) {`)}
-void main() { o_vis = vec4(a3d_contactShadow(v_uv)); }
+vec3 a3d_prd02ContactWorld(vec2 uv, float z) {
+  vec4 w = u_prd02ContactInvViewProj * vec4(uv * 2.0 - 1.0, a3d_prd02ContactClipZ(z), 1.0);
+  return w.xyz / w.w;
+}
+// How far the march point sits behind the visible surface at the same screen position (perspective: clip w gap;
+// orthographic: world distance along the view direction recovered from the inverse view-projection).
+float a3d_prd02ContactBehind(vec4 clip, vec3 p, vec3 blockerPos, vec2 suv) {
+  if (u_prd02ContactNearFar.z > 0.5) {
+    float farZ = a3d_prd02ContactFarZ();
+    vec3 viewDir = normalize(a3d_prd02ContactWorld(suv, farZ) - a3d_prd02ContactWorld(suv, 1.0 - farZ));
+    return dot(p - blockerPos, viewDir);
+  }
+  return clip.w - (u_prd02ContactViewProj * vec4(blockerPos, 1.0)).w;
+}
+// One light's visibility at receiver \`pos\`: march toward the light (fixed direction, or toward a local light's
+// position and never past it). A blocker must sit more than \`thickness\` and less than twice the march length in
+// front of the ray point (the upper bound avoids ghost shadows from foreground props).
+float a3d_prd02ContactMarch(vec3 pos, vec4 light, float steps, float jitter) {
+  float len = u_prd02ContactParams.x;
+  float thickness = u_prd02ContactParams.y;
+  vec3 dir = light.xyz;
+  if (light.w > 0.5) {
+    vec3 toLight = light.xyz - pos;
+    float distanceToLight = length(toLight);
+    if (distanceToLight <= thickness) return 1.0;
+    dir = toLight / distanceToLight;
+    len = min(len, distanceToLight - thickness);
+  }
+  float occluded = 0.0;
+  for (int i = 1; i <= 16; i++) {
+    if (float(i) > steps) break;
+    float t = (float(i) - jitter) / steps;
+    vec3 p = pos + dir * (t * len);
+    vec4 clip = u_prd02ContactViewProj * vec4(p, 1.0);
+    if (clip.w <= 0.0) continue;
+    vec2 suv = clip.xy / clip.w * 0.5 + 0.5;
+    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
+    float blockerZ = texture(u_prd02ContactDepth, suv).r;
+    if (a3d_prd02ContactIsSky(blockerZ)) continue;
+    vec3 blockerPos = a3d_prd02ContactWorld(suv, blockerZ);
+    float behind = a3d_prd02ContactBehind(clip, p, blockerPos, suv);
+    if (behind > thickness && behind < len * 2.0) occluded = max(occluded, 1.0 - t);
+  }
+  return 1.0 - occluded;
+}
+void main() {
+  vec2 grid = max(u_prd02ContactLayout.xy, vec2(1.0));
+  vec2 cell = min(floor(v_uv * grid), grid - 1.0);
+  vec2 uv = v_uv * grid - cell;
+  int firstSlot = int(cell.y * grid.x + cell.x) * 4;
+  float sceneZ = texture(u_prd02ContactDepth, uv).r;
+  if (a3d_prd02ContactIsSky(sceneZ)) { o_vis = vec4(1.0); return; }
+  vec3 pos = a3d_prd02ContactWorld(uv, sceneZ);
+  float jitter = a3d_prd02ContactNoise(gl_FragCoord.xy) * u_prd02ContactParams.w;
+  vec4 vis = vec4(1.0);
+  for (int c = 0; c < 4; c++) {
+    int slot = firstSlot + c;
+    if (slot >= int(u_prd02ContactLayout.z) || slot >= ${MAX_CONTACT_SHADOW_LIGHTS}) break;
+    vec4 light = u_prd02ContactLights[slot];
+    if (light.w < -0.5) continue;
+    float steps = max(light.w > 0.5 ? u_prd02ContactLayout.w : u_prd02ContactParams.z, 1.0);
+    vis[c] = a3d_prd02ContactMarch(pos, light, steps, jitter);
+  }
+  o_vis = vis;
+}
 `;
 
 // WebGPU attachments, fragment positions and texture coordinates have a top-left
@@ -144,19 +252,22 @@ fn contactBehind(clip: vec4<f32>, p: vec3<f32>, blocker: vec3<f32>, uv: vec2<f32
   }
   return clip.w - (aura.u_prd02ContactViewProj * vec4<f32>(blocker, 1.0)).w;
 }
-@fragment fn fs_main(@location(0) uv: vec2<f32>, @builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
-  let sceneZ = contactDepth(uv);
-  if (contactIsSky(sceneZ)) { return vec4<f32>(1.0); }
-  let pos = contactWorld(uv, sceneZ);
-  let rayLength = aura.u_prd02ContactParams.x;
+fn contactMarch(pos: vec3<f32>, light: vec4<f32>, steps: f32, jitter: f32) -> f32 {
+  var rayLength = aura.u_prd02ContactParams.x;
   let thickness = aura.u_prd02ContactParams.y;
-  let steps = max(aura.u_prd02ContactParams.z, 1.0);
-  let jitter = fract(52.9829189 * fract(0.06711056 * pixel.x + 0.00583715 * pixel.y)) * aura.u_prd02ContactParams.w;
+  var dir = light.xyz;
+  if (light.w > 0.5) {
+    let toLight = light.xyz - pos;
+    let distanceToLight = length(toLight);
+    if (distanceToLight <= thickness) { return 1.0; }
+    dir = toLight / distanceToLight;
+    rayLength = min(rayLength, distanceToLight - thickness);
+  }
   var occluded = 0.0;
   for (var i = 1; i <= 16; i++) {
     if (f32(i) > steps) { break; }
     let t = (f32(i) - jitter) / steps;
-    let p = pos + aura.u_prd02ContactSun * (t * rayLength);
+    let p = pos + dir * (t * rayLength);
     let clip = aura.u_prd02ContactViewProj * vec4<f32>(p, 1.0);
     if (clip.w <= 0.0) { continue; }
     let ndc = clip.xyz / clip.w;
@@ -168,7 +279,27 @@ fn contactBehind(clip: vec4<f32>, p: vec3<f32>, blocker: vec3<f32>, uv: vec2<f32
     let behind = contactBehind(clip, p, blocker, sampleUv);
     if (behind > thickness && behind < rayLength * 2.0) { occluded = max(occluded, 1.0 - t); }
   }
-  return vec4<f32>(1.0 - occluded);
+  return 1.0 - occluded;
+}
+@fragment fn fs_main(@location(0) atlasUv: vec2<f32>, @builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+  let grid = max(aura.u_prd02ContactLayout.xy, vec2<f32>(1.0));
+  let cell = min(floor(atlasUv * grid), grid - vec2<f32>(1.0));
+  let uv = atlasUv * grid - cell;
+  let firstSlot = i32(cell.y * grid.x + cell.x) * 4;
+  let sceneZ = contactDepth(uv);
+  if (contactIsSky(sceneZ)) { return vec4<f32>(1.0); }
+  let pos = contactWorld(uv, sceneZ);
+  let jitter = fract(52.9829189 * fract(0.06711056 * pixel.x + 0.00583715 * pixel.y)) * aura.u_prd02ContactParams.w;
+  var vis = vec4<f32>(1.0);
+  for (var c = 0; c < 4; c++) {
+    let slot = firstSlot + c;
+    if (slot >= i32(aura.u_prd02ContactLayout.z) || slot >= ${MAX_CONTACT_SHADOW_LIGHTS}) { break; }
+    let light = aura.u_prd02ContactLights[slot];
+    if (light.w < -0.5) { continue; }
+    let steps = max(select(aura.u_prd02ContactParams.z, aura.u_prd02ContactLayout.w, light.w > 0.5), 1.0);
+    vis[c] = contactMarch(pos, light, steps, jitter);
+  }
+  return vis;
 }
 `;
 
@@ -184,6 +315,8 @@ export const CONTACT_MASK_SHADER_SOURCES: ShaderSources = {
     { name: "u_prd02ContactParams", kind: "vec4" },
     { name: "u_prd02ContactNearFar", kind: "vec3" },
     { name: "u_prd02ContactDepthMode", kind: "vec2" },
+    { name: "u_prd02ContactLayout", kind: "vec4" },
+    { name: "u_prd02ContactLights", kind: "vec4", arrayLength: MAX_CONTACT_SHADOW_LIGHTS },
     { name: "u_prd02ContactDepth", kind: "depth2d", required: true }
   ]
 };
@@ -197,6 +330,7 @@ export class ContactShadowPass extends BaseRenderPass {
   private lastMask: Texture | null = null;
   private lastDepthSource: "scene" | "self" | "none" = "none";
   private executed = false;
+  private layout: ContactShadowMaskAtlasLayout = { layers: 1, columns: 1, rows: 1, layerWidth: 1, layerHeight: 1 };
   private owner: RenderDevice | null = null;
   private ownerGeneration: number | undefined;
   private unsubscribeLoss: (() => void) | undefined;
@@ -274,6 +408,8 @@ export class ContactShadowPass extends BaseRenderPass {
   }
 
   maskTexture(): Texture | null { return this.lastMask; }
+  /** Atlas layout of the last executed mask: grid and per-layer pixel size. */
+  maskLayout(): ContactShadowMaskAtlasLayout { return this.layout; }
   maskTarget(): RenderTarget | null { return this.executed ? this.mask : null; }
   depthSource(): string { return this.lastDepthSource; }
   passExecuted(): boolean { return this.executed; }
@@ -364,6 +500,15 @@ export class ContactShadowPass extends BaseRenderPass {
         !this.input.sunDirection.every(Number.isFinite) || Math.hypot(...this.input.sunDirection) === 0) {
       throw new RenderDeviceError("Contact shadow options and light direction must be finite and valid", "CONTACT_SHADOW_INPUT_INVALID");
     }
+    const lights = this.input.lights ?? [{ kind: "directional" as const, direction: this.input.sunDirection }];
+    if (lights.length === 0 || lights.length > MAX_CONTACT_SHADOW_LIGHTS || lights.some((light) =>
+      light.kind === "directional" ? !light.direction.every(Number.isFinite) || Math.hypot(...light.direction) === 0
+        : light.kind !== "local" || !light.position.every(Number.isFinite))) {
+      throw new RenderDeviceError("Contact shadow lights must be 1..64 finite directional or local lights", "CONTACT_SHADOW_INPUT_INVALID");
+    }
+    const localSteps = Math.min(16, Math.max(1, this.input.localSteps ?? o.steps ?? 12));
+    if (!Number.isFinite(localSteps)) throw new RenderDeviceError("Contact shadow local steps must be finite", "CONTACT_SHADOW_INPUT_INVALID");
+    const layout = contactShadowMaskLayout(lights.length);
     const viewProjection = cameraViewProjection(this.input.camera);
     // Resolve the inverse before drawing any caster so a bad camera cannot
     // leave a partly rendered depth frame behind and then publish it.
@@ -371,8 +516,14 @@ export class ContactShadowPass extends BaseRenderPass {
     const prevTarget = device.getRenderTarget();
     const w = Math.max(1, Math.floor(context.width / 2));
     const h = Math.max(1, Math.floor(context.height / 2));
+    // The atlas keeps every light: when it would exceed the device texture limit, each layer shrinks instead.
+    const maxDimension = Math.max(1, Math.floor(device.maxShadowAtlasSize ?? 4096));
+    const layerScale = Math.min(1, maxDimension / (w * layout.columns), maxDimension / (h * layout.rows));
+    const layerWidth = Math.max(1, Math.floor(w * layerScale));
+    const layerHeight = Math.max(1, Math.floor(h * layerScale));
+    this.layout = { ...layout, layerWidth, layerHeight };
     try {
-      this.mask = this.target(device, this.mask, w, h, false);
+      this.mask = this.target(device, this.mask, layerWidth * layout.columns, layerHeight * layout.rows, false);
       let depthTex: Texture | null = null;
       if (this.input.sceneDepth?.available && this.input.sceneDepth.texture) {
         depthTex = this.input.sceneDepth.texture;
@@ -397,7 +548,9 @@ export class ContactShadowPass extends BaseRenderPass {
       this.program ??= device.createShaderProgram(CONTACT_MASK_SHADER_SOURCES);
       this.triBuffer ??= device.createBuffer("vertex", 24, new Float32Array([-1, -1, 3, -1, -1, 3]));
       const steps = Math.min(16, Math.max(1, o.steps ?? 12));
-      const sun = normalize3([this.input.sunDirection[0], this.input.sunDirection[1], this.input.sunDirection[2]]);
+      const firstDirectional = lights.find((light) => light.kind === "directional");
+      const sunSource = firstDirectional?.kind === "directional" ? firstDirectional.direction : this.input.sunDirection;
+      const sun = normalize3([sunSource[0], sunSource[1], sunSource[2]]);
       device.setRenderTarget(this.mask);
       const command = {
         label: "prd02-contact-shadow-mask",
@@ -419,6 +572,8 @@ export class ContactShadowPass extends BaseRenderPass {
           ["u_prd02ContactParams", [o.length ?? 0.25, o.thickness ?? 0.05, steps, 0.9]],
           ["u_prd02ContactNearFar", [this.input.camera.near, this.input.camera.far, this.input.camera.orthographic ? 1 : 0]],
           ["u_prd02ContactDepthMode", depthMode],
+          ["u_prd02ContactLayout", [layout.columns, layout.rows, lights.length, localSteps]],
+          ["u_prd02ContactLights", packContactLights(lights)],
         ])
       };
       if (device.kind === "webgpu") device.drawChecked!(command);
@@ -458,6 +613,27 @@ function cameraViewProjection(camera: ContactShadowPassInput["camera"]): Mat4 {
   return (camera.viewProjectionMatrix ?? multiplyMat4(
     camera.projectionMatrix as unknown as Mat4,
     camera.viewMatrix as unknown as Mat4)) as unknown as Mat4;
+}
+
+/** Atlas layout plus the per-layer pixel size. */
+export interface ContactShadowMaskAtlasLayout {
+  readonly layers: number;
+  readonly columns: number;
+  readonly rows: number;
+  readonly layerWidth: number;
+  readonly layerHeight: number;
+}
+
+/** `u_prd02ContactLights`: one vec4 per slot (direction toward with w 0, or position with w 1); unused slots w = -1. */
+export function packContactLights(lights: readonly ContactShadowLightInput[]): Float32Array {
+  const data = new Float32Array(MAX_CONTACT_SHADOW_LIGHTS * 4);
+  for (let slot = 0; slot < MAX_CONTACT_SHADOW_LIGHTS; slot += 1) {
+    const light = lights[slot];
+    if (!light) { data[slot * 4 + 3] = -1; continue; }
+    const v = light.kind === "directional" ? normalize3([light.direction[0], light.direction[1], light.direction[2]]) : light.position;
+    data.set([v[0], v[1], v[2], light.kind === "directional" ? 0 : 1], slot * 4);
+  }
+  return data;
 }
 
 function normalize3(v: [number, number, number]): [number, number, number] {

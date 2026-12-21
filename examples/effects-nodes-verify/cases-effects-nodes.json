@@ -1,0 +1,108 @@
+{
+  "lane": "effects-nodes",
+  "route": "examples/effects-nodes-verify/index.html",
+  "backends": [
+    "webgl2",
+    "webgpu"
+  ],
+  "howToCapture": "Serve the repo root with the Vite dev server, open /examples/effects-nodes-verify/index.html?case=<id>&backend=<webgl2|webgpu> in headless Chrome on the Metal GPU (--use-angle=metal --enable-unsafe-webgpu), wait for body[data-aura3d-ready=\"true\"], capture a 1280x720 frame and read window.__AURA_EFFECTS_VERIFY__. A run fails when data-aura3d-ready is \"error\", when __AURA_EFFECTS_VERIFY__.backend differs from the requested backend, or when effectNotes contains EFFECT_NO_CONSUMER, EFFECT_HANDLE_MISSING, EFFECT_POST_PASS_MOUNT_FAILED, PARTICLE_COMPUTE_FAILED or VFX_PARTICLES_WGSL_MISSING.",
+  "cases": [
+    {
+      "id": "decal-node",
+      "row": 1,
+      "url": "/examples/effects-nodes-verify/index.html?case=decal-node&backend={backend}",
+      "pass": [
+        "A round red/yellow checkerboard mark about 2.4 m wide lies flat on the grey floor at the frame centre (lower half), lit like the floor.",
+        "Checker cells (8 per side) are visible and the edge fades to the floor colour; not a solid white or black square.",
+        "Two captures 0.5 s apart show the same mark (no z-fighting flicker)."
+      ]
+    },
+    {
+      "id": "decal-pool-node",
+      "row": 1,
+      "url": "/examples/effects-nodes-verify/index.html?case=decal-pool-node&backend={backend}",
+      "pass": [
+        "Three green/blue checker marks (1.6 m each) lie on the floor in a row: left, centre, right, same size.",
+        "effectNotes has no DECAL_POOL_OVER_TIER_CAP."
+      ]
+    },
+    {
+      "id": "gpu-particles",
+      "row": 2,
+      "url": "/examples/effects-nodes-verify/index.html?case=gpu-particles&backend={backend}",
+      "pass": [
+        "Hundreds of bright orange-to-red additive spark dots fan out from a point ~1.6 m above the floor centre (many distinct dots, not one blob, not empty).",
+        "Sparks reaching the floor bounce: a band of sparks just above y=0, none drawn below the floor.",
+        "webgpu: effectNotes has NO GPU_PARTICLES_CPU_FALLBACK (compute path ran). webgl2: effectNotes HAS GPU_PARTICLES_CPU_FALLBACK and the frame still shows the same spark look.",
+        "WebGL2 and WebGPU frames have comparable spark density and colour."
+      ]
+    },
+    {
+      "id": "pixel-vfx",
+      "row": 3,
+      "url": "/examples/effects-nodes-verify/index.html?case=pixel-vfx&backend={backend}",
+      "pass": [
+        "A camera-facing pixel-art explosion sprite ~2.5 m tall centred ~1.4 m above the floor.",
+        "Pixels are crisp square blocks (nearest sampling), warm fire palette, transparent surroundings.",
+        "Two captures 0.3 s apart show different animation frames."
+      ]
+    },
+    {
+      "id": "audio-reactive",
+      "row": 4,
+      "url": "/examples/effects-nodes-verify/index.html?case=audio-reactive&backend={backend}",
+      "pass": [
+        "A ~1.4 m sphere at the floor centre, coloured by a custom shader driven by the audio uniforms.",
+        "Across 6 captures spaced 0.1 s apart the sphere pulses between dark blue and orange-red at the synthetic 120 bpm beat (at least one clearly orange, one clearly dark blue).",
+        "effectNotes has neither AUDIO_REACTIVE_UNBOUND nor AUDIO_REACTIVE_TARGET_INERT."
+      ]
+    },
+    {
+      "id": "upscaler-node",
+      "row": 5,
+      "url": "/examples/effects-nodes-verify/index.html?case=upscaler-node&backend={backend}",
+      "pass": [
+        "An orange box on the grey floor renders normally with the FSR1 pass mounted by the node (no black frame, no magenta).",
+        "No EFFECT_POST_PASS_MOUNT_FAILED / POSTPROCESS errors in effectNotes or warnings."
+      ]
+    },
+    {
+      "id": "ffx-denoise-node",
+      "row": 5,
+      "url": "/examples/effects-nodes-verify/index.html?case=ffx-denoise-node&backend={backend}",
+      "pass": [
+        "A green box on the floor renders normally with the denoise pass mounted (no black, magenta or garbage frame).",
+        "No EFFECT_POST_PASS_MOUNT_FAILED in effectNotes."
+      ]
+    },
+    {
+      "id": "underwater-node",
+      "row": 32,
+      "url": "/examples/effects-nodes-verify/index.html?case=underwater-node&backend={backend}",
+      "pass": [
+        "Camera is 2.8 m below a water surface at y=4: the whole frame is tinted blue-green (absorption), unlike the neutral look of the other cases.",
+        "The far block (10 m away) is clearly bluer and lower-contrast than the near white block.",
+        "Bright caustic ripples are visible on the floor near the camera.",
+        "No EFFECT_POST_PASS_MOUNT_FAILED or EFFECT_POST_DRIVER_FAILED in effectNotes."
+      ]
+    },
+    {
+      "id": "mesh-paint-node",
+      "row": 32,
+      "url": "/examples/effects-nodes-verify/index.html?case=mesh-paint-node&backend={backend}",
+      "pass": [
+        "A light 2 m crate on the floor shows a red paint blob on its top face, a blue blob on its front (camera-facing) face and a dark scorch on its right face.",
+        "Paint sits on the surface without z-fighting; unpainted areas keep the crate colour."
+      ]
+    },
+    {
+      "id": "lightning-node",
+      "row": 32,
+      "url": "/examples/effects-nodes-verify/index.html?case=lightning-node&backend={backend}",
+      "pass": [
+        "A bright blue-white branching lightning bolt runs from the top of the frame to the floor near the centre, with a scorch disc where it lands.",
+        "The floor near the strike is brighter than the floor edges (flash light)."
+      ]
+    }
+  ]
+}

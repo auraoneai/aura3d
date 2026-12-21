@@ -51,7 +51,11 @@ describe("WebGPU auto exposure presentation routing", () => {
       await expect(invoke(f.options, ldr)).rejects.toMatchObject({ code: "WEBGPU_AUTO_EXPOSURE_HDR_REQUIRED" });
       await expect(invoke({ ...f.options, postFrameContext: { ...f.frame, scopeId: undefined } })).rejects.toMatchObject({ code: "POSTPROCESS_HISTORY_IDENTITY_REQUIRED" });
       await expect(invoke({ ...f.options, postFrameContext: { ...f.frame, timeSeconds: NaN } })).rejects.toMatchObject({ code: "WEBGPU_AUTO_EXPOSURE_TIME_REQUIRED" });
-      await expect(invoke({ ...f.options, toneMapping: { operator: "linear" }, filmGrain: true })).rejects.toMatchObject({ code: "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED" });
+      // Row 20: legacy film grain now has a native WGSL stage, so it joins the exposure chain instead of rejecting it.
+      await invoke({ ...f.options, toneMapping: { operator: "linear" }, filmGrain: true });
+      expect(f.present).toHaveBeenCalledOnce();
+      expect(f.present.mock.calls[0]![1].passes.map(pass => pass.name)).toContain("film-grain");
+      f.present.mockClear();
       (f.device as RenderDevice).presentLdrPostprocess = undefined;
       await expect(invoke(f.options)).rejects.toMatchObject({ code: "WEBGPU_AUTO_EXPOSURE_NATIVE_REQUIRED" });
       expect(f.present).not.toHaveBeenCalled();

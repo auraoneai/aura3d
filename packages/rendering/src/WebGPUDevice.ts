@@ -164,7 +164,8 @@ import { screenLightUniforms, type ScreenLight } from "./post/ScreenLighting";
 import { SCREEN_LIGHT_TRACE_WGSL, SCREEN_LIGHT_FILTER_WGSL } from "./post/shaders/screenLighting.wgsl";
 import { normalizeWebGPUGtaoOptions, normalizeWebGPUSsaoOptions, packWebGPUAoApplyUniforms, packWebGPUAoDenoiseUniforms, packWebGPUAoLinearDepthUniforms,
   packWebGPUGtaoUniforms, packWebGPUSsaoUniforms, webgpuGtaoFragment, WEBGPU_AO_APPLY_FRAGMENT, WEBGPU_AO_DENOISE_FRAGMENT, webgpuAoLinearDepthFragment,
-  WEBGPU_AO_MINMAX_HALF_FRAGMENT, WEBGPU_SSAO_FRAGMENT } from "./webgpu/WebGPUAmbientOcclusion";
+  WEBGPU_AO_MINMAX_HALF_FRAGMENT, WEBGPU_SSAO_FRAGMENT, webgpuSsaoFragment } from "./webgpu/WebGPUAmbientOcclusion";
+import { WEBGPU_LEGACY_CA_FRAGMENT, WEBGPU_LEGACY_FILM_GRAIN_FRAGMENT, packWebGPULegacyCaUniforms, packWebGPULegacyContactShadowUniforms, packWebGPULegacyDofUniforms, packWebGPULegacyFilmGrainUniforms, webgpuLegacyContactShadowFragment, webgpuLegacyDofFragment } from "./webgpu/WebGPULegacyPostStages";
 import { generateProgramImpl, GENERATED_PROGRAM_MARKER } from "./program/ProgramGenerator";
 import { diffUniformSnapshot, recordUniformReads, uniformSnapshotEntry, updateUniformSnapshotEntry, type UniformSnapshot } from "./webgpu/UniformMapSnapshot";
 import { composeWeightedWgslFragment } from "./program/WeightedTransparency.wgsl";
@@ -1792,6 +1793,8 @@ export class WebGPUDevice implements RenderDevice {
   private nativeFxaaPasses = 0;
   private nativeSsaoPasses = 0;
   private nativeAmbientOcclusionPasses = 0;
+  /** Legacy depth-of-field / contact-shadow / chromatic-aberration / film-grain passes run on the native chain. */
+  private nativeLegacyPostPasses = 0;
   private nativeSsrPasses = 0;
   /** S10b user LUTs (one rgba8unorm 3-D texture per `.cube` source, LRU 4), valid for one device generation. */
   private readonly webgpuLuts = new Map<string, { readonly texture: WebGPUTextureLike & { destroy(): void }; readonly view: unknown; readonly size: number; readonly generation: number }>();
@@ -6027,6 +6030,7 @@ export class WebGPUDevice implements RenderDevice {
       ["nativeFxaaPasses", this.nativeFxaaPasses],
       ["nativeSsaoPasses", this.nativeSsaoPasses],
       ["nativeAmbientOcclusionPasses", this.nativeAmbientOcclusionPasses],
+      ["nativeLegacyPostPasses", this.nativeLegacyPostPasses],
       ["nativeSsrPasses", this.nativeSsrPasses],
       ["nativeTaaPasses", this.nativeTaaPasses],
       ["nativeTemporalBindings", this.nativeTemporalBindings],
@@ -6776,19 +6780,65 @@ export class WebGPUDevice implements RenderDevice {
     catch (error) { throw new RenderDeviceError(error instanceof Error ? error.message : String(error), "INVALID_POSTPROCESS_OPTIONS"); }
     const src = this.requireRenderTarget(source);
     if (!src.nativeView) throw new RenderDeviceError("WebGPU SSAO source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
-    const depth = this.nativeAmbientOcclusionDepth(depthSource, "ssao");
+    // A 4x forward target is read through its multisampled depth attachment (nearest sample), as the v2 GTAO stage does.
+    const depth = this.nativeAmbientOcclusionDepth(depthSource, "ssao", true);
     if (depthSource.width !== src.width || depthSource.height !== src.height) {
       throw new RenderDeviceError("WebGPU SSAO depth and color sizes differ", "WEBGPU_AO_DEPTH_UNAVAILABLE");
     }
     const out = this.createRenderTarget({ width: src.width, height: src.height, format: nativeAmbientOcclusionFormat(src.colorTexture.format), depth: false, label: "a3d-webgpu-ssao" });
     try {
-      this.runWebGPUFullscreenPass({ label: "webgpu-ssao", fragment: WEBGPU_SSAO_FRAGMENT, entryPoint: "fs_ssao",
+      this.runWebGPUFullscreenPass({ label: depth.multisampled ? "webgpu-ssao-ms" : "webgpu-ssao", fragment: depth.multisampled ? webgpuSsaoFragment(true) : WEBGPU_SSAO_FRAGMENT, entryPoint: "fs_ssao",
         uniforms: packWebGPUSsaoUniforms(src.width, src.height, normalized, depth.reversed),
-        views: [src.nativeView, depth.view], target: out, textureLoadBindings: true });
+        views: [src.nativeView, depth.view], target: out, textureLoadBindings: true, ...(depth.multisampled ? { multisampledDepthViews: [1] } : {}) });
       this.nativeSsaoPasses += 1;
       return out;
     } catch (error) {
       out.dispose();
+      throw error;
+    }
+  }
+
+  /**
+   * The legacy fused-chain `depth-of-field`, `contact-shadow`, `chromatic-aberration` and `film-grain` passes on the
+   * native chain (`webgpu/WebGPULegacyPostStages.ts`). Depth readers take the frame's depth attachment, single-sample
+   * or 4x. Returns a caller-owned target in the source's format.
+   */
+  executeWebGPULegacyPass(name: "depth-of-field" | "contact-shadow" | "chromatic-aberration" | "film-grain", source: RenderTarget,
+    depthSource: RenderTarget, options: Readonly<Record<string, unknown>>, depthRange?: { readonly near: number; readonly far: number }): RenderTarget {
+    const src = this.requireRenderTarget(source);
+    if (!src.nativeView) throw new RenderDeviceError(`WebGPU ${name} source target has no native view`, "NATIVE_POST_UNSUPPORTED", { label: src.label });
+    if (options["depth"]) throw new RenderDeviceError(`Native ${name} reads the frame depth; a caller depth array is unsupported`, "WEBGPU_POSTPROCESS_UNSUPPORTED", { pass: name });
+    this.flushNativeRenderTargetClear(src);
+    const depthPass = name === "depth-of-field" || name === "contact-shadow";
+    const depth = depthPass ? this.nativeAmbientOcclusionDepth(depthSource, name, true) : undefined;
+    if (depth && (depthSource.width !== src.width || depthSource.height !== src.height)) {
+      throw new RenderDeviceError(`WebGPU ${name} depth and color sizes differ`, "WEBGPU_AO_DEPTH_UNAVAILABLE");
+    }
+    let uniforms: Float32Array, fragment: string, entryPoint: string;
+    try {
+      if (name === "depth-of-field") {
+        uniforms = packWebGPULegacyDofUniforms(options, depth!.reversed, depthRange);
+        fragment = webgpuLegacyDofFragment(depth!.multisampled); entryPoint = "fs_legacy_dof";
+      } else if (name === "contact-shadow") {
+        uniforms = packWebGPULegacyContactShadowUniforms(options, depth!.reversed);
+        fragment = webgpuLegacyContactShadowFragment(depth!.multisampled); entryPoint = "fs_legacy_contact";
+      } else if (name === "chromatic-aberration") {
+        uniforms = packWebGPULegacyCaUniforms(options); fragment = WEBGPU_LEGACY_CA_FRAGMENT; entryPoint = "fs_legacy_ca";
+      } else {
+        uniforms = packWebGPULegacyFilmGrainUniforms(options); fragment = WEBGPU_LEGACY_FILM_GRAIN_FRAGMENT; entryPoint = "fs_legacy_grain";
+      }
+    } catch (error) {
+      throw new RenderDeviceError(error instanceof Error ? error.message : String(error), "INVALID_POSTPROCESS_OPTIONS", { pass: name });
+    }
+    const out = this.transientPostTarget({ width: src.width, height: src.height, format: nativeAmbientOcclusionFormat(src.colorTexture.format), depth: false, label: `a3d-webgpu-legacy-${name}` });
+    try {
+      this.runWebGPUFullscreenPass({ label: `webgpu-legacy-${name}${depth?.multisampled ? "-ms" : ""}`, fragment, entryPoint, uniforms,
+        views: depth ? [src.nativeView, depth.view] : [src.nativeView], target: out, textureLoadBindings: true,
+        ...(depth?.multisampled ? { multisampledDepthViews: [1] } : {}) });
+      this.nativeLegacyPostPasses += 1;
+      return out;
+    } catch (error) {
+      this.releaseTransientPostTarget(out);
       throw error;
     }
   }
@@ -7317,7 +7367,8 @@ export class WebGPUDevice implements RenderDevice {
       }
       exposureFrame = { ...frame, timeSeconds: frame.timeSeconds };
     }
-    const supported = new Set(["bloom", "tone-mapping", "color-grade", "fxaa", "smaa", "outline", "taa", "ssao", "ssr", "volumetric-light"]);
+    const supported = new Set(["bloom", "tone-mapping", "color-grade", "fxaa", "smaa", "outline", "taa", "ssao", "ssr", "volumetric-light",
+      "depth-of-field", "contact-shadow", "chromatic-aberration", "film-grain"]);
     for (const pass of options.passes) {
       if (!supported.has(pass.name)) throw new RenderDeviceError(`Native WebGPU postprocess does not support ${pass.name}`, "WEBGPU_POSTPROCESS_UNSUPPORTED", { pass: pass.name });
     }
@@ -7586,7 +7637,7 @@ export class WebGPUDevice implements RenderDevice {
         linearResult.release(); linearResult = undefined;
       }
       if (options.nativeSceneDepthOfField && !options.nativeDepthOfField) {
-        track(this.executeWebGPUSceneDepthOfField(current, source, options.nativeSceneDepthOfField));
+        track(this.executeWebGPUSceneDepthOfField(current, options.nativeSceneDepthOfField.depthSource ?? source, options.nativeSceneDepthOfField));
         if (diagnosticToken) { recordPostStage("S1:depth-prep", diagnosticToken); recordPostStage("S6:dof", diagnosticToken); }
       }
       // v2 S7: motion blur follows depth of field, on HDR before bloom.
@@ -7632,12 +7683,18 @@ export class WebGPUDevice implements RenderDevice {
           if (diagnosticToken) recordPostStage("S11:smaa", diagnosticToken);
         }
         else if (pass.name === "ssao") track(this.executeWebGPUSsao(current, source, pass.options));
+        else if (pass.name === "depth-of-field" || (pass.name as string) === "contact-shadow" || (pass.name as string) === "chromatic-aberration" || (pass.name as string) === "film-grain") {
+          track(this.executeWebGPULegacyPass(pass.name as "depth-of-field", current, source, pass.options, options.depthRange));
+          if (diagnosticToken) recordPostStage(`legacy:${pass.name}`, diagnosticToken);
+        }
         // The renderer offers legacy volumetric light only to this WebGPU chain (outside the shared LDR pass-name union).
         else if ((pass.name as string) === "volumetric-light") track(this.executeWebGPUVolumetricLight(current, source, pass.options, options.depthRange));
         else if (pass.name === "taa") {
           const temporal = pass.options.temporal as WebGPUTemporalInputs | undefined;
           if (!temporal) throw new RenderDeviceError("Native WebGPU TAA requires GPU temporal bindings", "TEMPORAL_NATIVE_REQUIRED");
           track(this.executeWebGPUTaa(current, { ...temporal, ...(typeof pass.options.blend === "number" ? { blend: pass.options.blend } : {}) }));
+          // The legacy-plan TAA pass resolves through the same native kernel; trace it so diagnostics see it ran.
+          if (diagnosticToken) recordPostStage("S5:taa", diagnosticToken);
         } else if (pass.name === "tone-mapping") {
           const tone = { ...options.toneMappingDefaults, ...pass.options };
           const curve = tone.customToneCurve === undefined ? undefined : toneCurveUniform(tone.customToneCurve);
@@ -8371,22 +8428,35 @@ export class WebGPUDevice implements RenderDevice {
     return { view: this.depthOnlyView(depth), multisampled: (owned.sampleCount ?? 1) > 1 };
   }
 
-  private webgpuDepthStageColor(current: RenderTarget, format: "rgba16f" | "rgba8", stage: string): WebGPURenderTarget {
+  /**
+   * The stage's color input in the format its kernel writes. A source in another format (an rgba8 or rgba32f scene
+   * target, or an rgba16f chain reaching a display-space stage) is copied once into a pooled target of that format,
+   * so every scene target format runs every depth stage. The copy is recorded in `scratch` for the caller to release.
+   */
+  private webgpuDepthStageColor(current: RenderTarget, format: "rgba16f" | "rgba8", stage: string, scratch?: RenderTarget[]): WebGPURenderTarget {
     const color = this.requireRenderTarget(current);
-    if (!color.nativeView || color.colorTexture.disposed || color.colorTexture.format !== format) {
-      throw new RenderDeviceError(`Native ${stage} requires a live ${format} source`, "WEBGPU_DEPTH_STAGE_SOURCE_UNSUPPORTED", { stage, format: color.colorTexture.format });
+    if (!color.nativeView || color.colorTexture.disposed) {
+      throw new RenderDeviceError(`Native ${stage} requires a live color source`, "WEBGPU_DEPTH_STAGE_SOURCE_UNSUPPORTED", { stage, format: color.colorTexture.format });
     }
     this.flushNativeRenderTargetClear(color);
-    return color;
+    if (color.colorTexture.format === format) return color;
+    if (!scratch) throw new RenderDeviceError(`Native ${stage} requires a live ${format} source`, "WEBGPU_DEPTH_STAGE_SOURCE_UNSUPPORTED", { stage, format: color.colorTexture.format });
+    const copy = this.transientPostTarget({ width: color.width, height: color.height, format, depth: false, label: `a3d-webgpu-stage-color-${format}` });
+    scratch.push(copy);
+    this.runWebGPUFullscreenPass({ label: `webgpu-stage-color-${format}`, fragment: WEBGPU_SCENE_DOF_COLOR_FRAGMENT, entryPoint: "fs_scene_dof_color",
+      uniforms: new Float32Array(4), views: [color.nativeView], target: copy, textureLoadBindings: true });
+    return this.requireRenderTarget(copy);
   }
 
   /** S4 god rays: half-res radial march from depth, then an additive full-res composite. Returns a caller-owned target. */
   private executeWebGPUGodRays(current: RenderTarget, depthSource: RenderTarget, request: WebGPUGodRaysRequest): RenderTarget {
-    const color = this.webgpuDepthStageColor(current, "rgba16f", "god rays");
+    const converted: RenderTarget[] = [];
+    const color = this.webgpuDepthStageColor(current, "rgba16f", "god rays", converted);
     const depth = this.webgpuDepthStageDepth(depthSource);
     const width = color.width, height = color.height;
     const halfWidth = Math.max(1, width >> 1), halfHeight = Math.max(1, height >> 1);
     const shafts = this.transientPostTarget({ width: halfWidth, height: halfHeight, format: "rgba16f", depth: false, label: "a3d-webgpu-godrays-half" });
+    converted.push(shafts);
     let out: RenderTarget | undefined;
     try {
       out = this.transientPostTarget({ width, height, format: "rgba16f", depth: false, label: "a3d-webgpu-godrays" });
@@ -8410,13 +8480,14 @@ export class WebGPUDevice implements RenderDevice {
       if (out) this.releaseTransientPostTarget(out);
       throw error;
     } finally {
-      this.releaseTransientPostTarget(shafts);
+      for (const target of converted) this.releaseTransientPostTarget(target);
     }
   }
 
   /** S7 motion blur: shared velocity or camera fallback, tile max, 3x3 neighbour max, McGuire reconstruction. */
   private executeWebGPUMotionBlur(current: RenderTarget, depthSource: RenderTarget, request: WebGPUMotionBlurRequest): RenderTarget {
-    const color = this.webgpuDepthStageColor(current, "rgba16f", "motion blur");
+    const converted: RenderTarget[] = [];
+    const color = this.webgpuDepthStageColor(current, "rgba16f", "motion blur", converted);
     const depth = this.webgpuDepthStageDepth(depthSource);
     const width = color.width, height = color.height;
     const depthOwner = this.requireRenderTarget(depthSource);
@@ -8455,6 +8526,7 @@ export class WebGPUDevice implements RenderDevice {
       throw error;
     } finally {
       for (const target of scratch) target.dispose();
+      for (const target of converted) this.releaseTransientPostTarget(target);
     }
   }
 
@@ -8463,7 +8535,8 @@ export class WebGPUDevice implements RenderDevice {
     depthRange?: { readonly near: number; readonly far: number }): RenderTarget {
     if (options.depth) throw new RenderDeviceError("Native volumetric light reads the frame depth; a caller depth binding is unsupported", "WEBGPU_POSTPROCESS_UNSUPPORTED", { pass: "volumetric-light" });
     const input = resolveWebGPUVolumetricLight(options);
-    const color = this.webgpuDepthStageColor(current, "rgba8", "volumetric light");
+    const converted: RenderTarget[] = [];
+    const color = this.webgpuDepthStageColor(current, "rgba8", "volumetric light", converted);
     const depth = this.webgpuDepthStageDepth(depthSource);
     const near = depthRange && Number.isFinite(depthRange.near) && depthRange.near > 0 ? depthRange.near : 0.1;
     const far = depthRange && Number.isFinite(depthRange.far) && depthRange.far > near ? depthRange.far : 1000;
@@ -8477,6 +8550,8 @@ export class WebGPUDevice implements RenderDevice {
     } catch (error) {
       out.dispose();
       throw error;
+    } finally {
+      for (const target of converted) this.releaseTransientPostTarget(target);
     }
   }
 
@@ -11276,15 +11351,27 @@ export class WebGPUDevice implements RenderDevice {
         const suppliedStrength = command.uniforms?.get("u_contactShadowMaskStrength");
         const strength = suppliedStrength === undefined ? 0 : suppliedStrength;
         const viewport = uniformVec2(command.uniforms?.get("u_contactShadowMaskViewport"));
-        const lightIndex = uniformNumber(command.uniforms?.get("u_contactShadowLightIndex"), NaN);
+        const slotsValue = command.uniforms?.get("u_contactShadowLightSlots");
+        const slots = Array.isArray(slotsValue) || (ArrayBuffer.isView(slotsValue) && !(slotsValue instanceof DataView))
+          ? slotsValue as ArrayLike<number> : undefined;
         const clusterData = shader.generatedPbr?.clustered ? uniformTextureBinding(command.uniforms, "u_clusterLightData")?.texture : undefined;
         const lightCount = clusterData?.height ?? uniformNumber(command.uniforms?.get("u_lightCount"), 0);
         const lightData = clusterData ? clusterData.getMipLevel(0)?.data : command.uniforms?.get("u_lightData");
         const packed = Array.isArray(lightData) || (ArrayBuffer.isView(lightData) && !(lightData instanceof DataView))
           ? lightData as ArrayLike<number> : [];
         const compiledBound = clusterData ? clusterData.height : shader.generatedPbr?.directLightBound ?? 0;
-        const validLight = Number.isInteger(lightIndex) && lightIndex >= 0 && lightIndex < lightCount && lightIndex < compiledBound
-          && packed.length >= (lightIndex + 1) * 24 && packed[lightIndex * 24 + 11]! <= 0.5 && packed[lightIndex * 24 + 14]! >= 0.5;
+        // Every forward light the slot table maps to a mask channel must exist in this program's light loop and be a
+        // directional, point or spot light (never a rect); at least one must be mapped.
+        let mappedLights = 0;
+        let validLight = slots !== undefined && slots.length === 64;
+        for (let lightIndex = 0; validLight && lightIndex < 64; lightIndex += 1) {
+          const slot = slots![lightIndex]!;
+          if (slot === 0) continue;
+          mappedLights += 1;
+          validLight = Number.isInteger(slot) && slot >= 1 && slot <= 64 && lightIndex < lightCount && lightIndex < compiledBound
+            && packed.length >= (lightIndex + 1) * 24 && packed[lightIndex * 24 + 11]! <= 2.5;
+        }
+        validLight &&= mappedLights > 0;
         const width = this.activeRenderTarget?.width ?? this.viewportWidth;
         const height = this.activeRenderTarget?.height ?? this.viewportHeight;
         if (typeof strength !== "number" || !Number.isFinite(strength) || strength < 0 || strength > 1

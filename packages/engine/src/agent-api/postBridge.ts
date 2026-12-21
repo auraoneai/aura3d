@@ -1980,7 +1980,7 @@ export function createRootPostPipeline(
   const dofEnabled = tierResolution === undefined || tierResolution.dof.enabled;
   if (dofNode && !dofEnabled) tierDisabled("S6-dof", "DOF off below High");
   const mbEnabled = tierResolution === undefined || tierResolution.motionBlur.enabled;
-  if (mbNode && !mbEnabled) tierDisabled("S7-motion-blur", "motion blur off below High");
+  if (mbNode && !mbEnabled) tierDisabled("S7-motion-blur", "motion blur off on Low");
   const ssrEnabled = tierResolution === undefined || tierResolution.ssr.enabled;
   if (ssrNode && !ssrEnabled) tierDisabled("S3-ssr", "SSR off below High");
   // Only the executing S3 driver knows whether the forward material guides

@@ -2169,6 +2169,15 @@ export interface AuraRendererRuntimeObservation {
     readonly targetFormat?: "rgba8" | "rgba16f" | "rgba32f";
     /** Device-observed postprocess execution path (muse3jsparity-PRD A1). */
     readonly executionMode: RendererPostprocessExecutionMode | "unknown";
+    /**
+     * Temporal v2 stages that executed on the last frame (S5 TAA, S7 motion blur and its velocity source), read from
+     * the renderer's stage trace. Absent when the frame did not enter the v2 HDR stages.
+     */
+    readonly temporalStages?: {
+      readonly taa: boolean;
+      readonly motionBlur: boolean;
+      readonly motionBlurVelocity?: "object" | "override" | "camera";
+    };
   };
   readonly environment?: {
     readonly enabled: boolean;
