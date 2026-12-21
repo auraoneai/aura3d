@@ -245,6 +245,11 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
   // A scene or light change invalidates radiance: run full probe updates for a few frames to re-converge quickly.
   let warmFrames = 0;
   let lastFrameIndex = -1;
+  let lastTracerBuild = -Infinity;
+  // Lightmap bakes restart only after the scene and lights have been still for this many frames.
+  const RELIGHT_SETTLE_FRAMES = 10;
+  let lastChangeFrame = -1;
+  let relightPending = false;
   const ownPackets = new WeakSet<object>();
 
   const bakeSignature = (item: RenderItem): string => {
@@ -273,7 +278,11 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       seen.add(name);
       const sig = bakeSignature(item);
       const current = lightmaps.get(name);
-      if (current && current.signature === sig) { if (relight) { current.job = null; current.jobSamples = 0; } continue; }
+      if (current && current.signature === sig) {
+        // Keep the applied map until the new quick pass replaces it.
+        if (relight && !current.error) { current.job = null; current.jobSamples = 0; current.mapSamples = 0; }
+        continue;
+      }
       current?.map?.texture.dispose();
       try {
         const prepared = prepareLightmapTarget(item, bakeResolution);
@@ -317,10 +326,13 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     const traceable = items.filter(isTraceable);
     const nextSignature = sceneSignature(traceable);
     let sceneChanged = false;
-    if (!tracer || nextSignature !== signature) {
+    // Moving geometry rebuilds the BVH at most every 200 ms; the first build warms every system at full rate.
+    const now = performance.now();
+    if (!tracer || (nextSignature !== signature && now - lastTracerBuild >= 200)) {
+      if (!tracer) warmFrames = 4;
       tracer = new SceneRayTracer(traceMeshesFromRenderItems(traceable));
       signature = nextSignature;
-      warmFrames = 4;
+      lastTracerBuild = now;
       sceneChanged = true;
       if (tracer.truncated && !warnedTruncated) {
         warnedTruncated = true;
@@ -330,7 +342,8 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
     const traced = traceLightsFromCollected(lights);
     const nextLights = lightSignature(traced);
     const lightsChanged = nextLights !== lightKey;
-    if (lightsChanged) { lightKey = nextLights; warmFrames = Math.max(warmFrames, 4); }
+    // A light change is absorbed by the budgeted updates (hysteresis); only the first frame warms at full rate.
+    if (lightsChanged) lightKey = nextLights;
     // One update per frame: reflection-probe faces and extra views of the same frame reuse it.
     if (frame.frameIndex !== lastFrameIndex) {
       lastFrameIndex = frame.frameIndex;
@@ -341,19 +354,21 @@ export function createSceneLightingDriver(options: SceneLightingDriverOptions): 
       }
       if (reflOwnsCache && reflCache && (frame.frameIndex % reflInterval === 0 || !reflBuilt)) {
         if (!reflBuilt || sceneChanged) { reflCache.rebuild(traceMeshesFromRenderItems(traceable)); reflBuilt = true; }
-        else if (lightsChanged) reflCache.invalidate();
         reflCache.update(tracer, traced, reflBudgetMs);
       }
       if (cache && (cacheDynamic || !cacheBuilt || cache.completedPasses < cache.bounces + 1)) {
         if (!cacheBuilt || (cacheDynamic && sceneChanged)) { cache.rebuild(traceMeshesFromRenderItems(traceable)); cacheBuilt = true; }
-        else if (cacheDynamic && lightsChanged) cache.invalidate();
         const cacheStarted = performance.now();
         cache.update(tracer, traced, cacheBudgetMs);
         cacheUpdateMs = performance.now() - cacheStarted;
       }
       if (warmFrames > 0) warmFrames -= 1;
-      // A moved occluder or light restarts every bake (a mesh's own move re-atlases just that mesh).
-      updateLightmaps(items, traced, (sceneChanged || lightsChanged) && lightmaps.size > 0);
+      // A moved occluder or light restarts every bake once the scene has settled (a mesh's own move re-atlases
+      // just that mesh); the previous maps stay applied meanwhile.
+      if ((sceneChanged || lightsChanged) && lightmaps.size > 0) { relightPending = true; lastChangeFrame = frame.frameIndex; }
+      const relight = relightPending && frame.frameIndex - lastChangeFrame >= RELIGHT_SETTLE_FRAMES;
+      if (relight) relightPending = false;
+      updateLightmaps(items, traced, relight);
       lastUpdateMs = performance.now() - started;
     }
     let ddgiSource: AdvancedLightingSource | undefined;

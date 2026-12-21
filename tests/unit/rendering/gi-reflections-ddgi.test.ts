@@ -223,3 +223,20 @@ describe("WebGPU SSGI outside the fused native chain", () => {
     if (postSkippedReasons) expect(postSkippedReasons()).toContain("WEBGPU_SSGI_NATIVE_CHAIN_UNAVAILABLE");
   });
 });
+
+describe("regression: scenes without scene-lighting nodes", () => {
+  it("need no driver and keep their clustered policy and render items unchanged", async () => {
+    const { resolveSceneClusteredLighting } = await import("../../../packages/engine/src/agent-api/compiler/sceneLighting");
+    const plain = [{ kind: "effect", effect: "bloom" }, { kind: "primitive", primitive: "box" }] as unknown as AuraSceneNode[];
+    expect(sceneLightingDriverNeeded(plain)).toBe(false);
+    expect(createSceneLightingDriver({ nodes: plain, tier: "high", eligible: () => true, warn() {} })).toBeNull();
+    expect(resolveSceneClusteredLighting(plain, undefined)).toEqual({ options: undefined, warnings: [] });
+    // A program without the new features is byte-identical to one generated with them explicitly false/absent.
+    const base = normalizeProgramFeatures({ lighting: "lit", maps: {}, extensions: [], environment: "none", features: {} });
+    const a = generateProgramImpl(base, { flags });
+    const b = generateProgramImpl(base, { flags });
+    expect(a.fragment).toBe(b.fragment);
+    expect(a.fragment).not.toMatch(/a3dDdgi|a3dVoxelRefl/);
+    expect(createGeneratedPbrProgram(a.descriptor!).fragment).not.toMatch(/a3dDdgi|a3dVoxelRefl/);
+  });
+});

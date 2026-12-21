@@ -8,7 +8,8 @@
  * surface cells (round robin): outgoing radiance `L = emission + albedo / π · (E_direct + E_indirect)`, where
  * `E_direct` is the shadowed direct light (BVH shadow rays) and `E_indirect` is gathered by a few cosine rays
  * whose hits read the cache's own previous radiance, so each pass adds a bounce up to `bounces` (energy scaled by
- * `energyConservation`). Results are blended with `hysteresis`; changed geometry or lights restart the cache.
+ * `energyConservation`). Results are blended with `hysteresis`, so moving lights converge continuously; a rebuild
+ * after moving geometry keeps the radiance of cells that are still surfaces.
  */
 import { VoxelIndirectLighting, type VoxelLightingQuality } from "./VoxelIndirectLighting";
 import type { SceneRayTracer, SceneTraceLight, TraceVec3 } from "./SceneRayTracer";
@@ -59,6 +60,7 @@ export class SceneRadianceCache {
   private readonly indirect: Float32Array;
   private cells: SurfaceCell[] = [];
   private cellOf = new Int32Array(0);
+  private surfaceCellsBuilt = 0;
   private cursor = 0;
   private passes = 0;
   private completed = 0;
@@ -131,6 +133,7 @@ export class SceneRadianceCache {
         }
       }
     }
+    const previousCells = this.cellOf;
     this.cells = [];
     this.cellOf = new Int32Array(n ** 3).fill(-1);
     const boundsCenter = [0, 1, 2].map((a) => (min[a]! + max[a]!) * 0.5);
@@ -160,18 +163,30 @@ export class SceneRadianceCache {
         emission: [e[4]! / e[0]!, e[5]! / e[0]!, e[6]! / e[0]!]
       });
     }
-    this.radiance.fill(0);
-    this.indirect.fill(0);
+    // Cells that remain surface cells keep their radiance (a moving object does not blank the cache); cells that
+    // stopped being surfaces are cleared. A first build starts from zero and gathers from pass 1.
+    const keep = previousCells;
+    for (let index = 0; index < keep.length; index += 1) {
+      if (keep[index]! >= 0 && !accum.has(index)) {
+        this.radiance.fill(0, index * 3, index * 3 + 3);
+        this.indirect.fill(0, index * 3, index * 3 + 3);
+      }
+    }
+    const firstBuild = this.surfaceCellsBuilt === 0;
+    this.surfaceCellsBuilt += 1;
     this.cursor = 0;
-    this.passes = 0;
-    this.completed = 0;
     this.updatedThisPass = 0;
+    if (firstBuild) { this.passes = 0; this.completed = 0; }
     this.volume.clear();
     this.publish(this.cells.map((c) => c.index));
   }
 
-  /** Restart convergence after a lighting change, keeping surface cells. */
-  invalidate(): void { this.passes = 0; this.completed = 0; this.updatedThisPass = 0; }
+  /** Restart convergence from zero radiance, keeping surface cells. */
+  invalidate(): void {
+    this.radiance.fill(0); this.indirect.fill(0);
+    this.passes = 0; this.completed = 0; this.updatedThisPass = 0;
+    this.publish(this.cells.map((c) => c.index));
+  }
 
   /** Cached outgoing radiance of the surface cell containing `point`, or null outside a surface cell. */
   radianceAt(point: TraceVec3): [number, number, number] | null {

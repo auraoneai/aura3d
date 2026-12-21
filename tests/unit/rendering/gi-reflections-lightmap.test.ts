@@ -140,3 +140,33 @@ describe("scene-lighting driver bakes and applies lightmaps", () => {
     driver.dispose(); device.dispose();
   });
 });
+
+describe("lightmap relight", () => {
+  it("restarts the bake after a light move once the scene settles, keeping the old map applied meanwhile", () => {
+    const node = lightingBakeLightMap({ targets: ["floor"], resolution: 16, samples: 8, budgetMs: 1e6 }).toJSON() as unknown as AuraSceneNode;
+    const driver = createSceneLightingDriver({ nodes: [node], tier: "high", eligible: () => true, warn() {} })!;
+    const { items } = cornell();
+    const device = new MockRenderDevice();
+    const scope = {};
+    let lightX = 0;
+    const run = (frameIndex: number) => {
+      const lamp = { ...(light as object), position: [lightX, 2.5, 0] } as never;
+      const source = driver.wrapSource({ collectRenderItems: () => items, collectedLights: [lamp] });
+      const prepare = (source as never as Record<symbol, AdvancedLightingPrepareFrame>)[ADVANCED_LIGHTING_PREPARE_FRAME];
+      return prepare(items, { device, postScopeId: scope, viewId: "main", frameIndex }, "before-batching");
+    };
+    const textureAt = (out: readonly RenderItem[], frameIndex: number) =>
+      (advancedLightingItemBinding(out[0]!, { device, postScopeId: scope, viewId: "main", frameIndex })!.uniforms.u_a3dNativeLightmapTexture as { texture: object }).texture;
+    const first = textureAt(run(1), 1);
+    expect(driver.report().lightmaps[0]).toMatchObject({ state: "complete", samples: 8 });
+    lightX = 1.5;
+    // Still moving: the old map stays applied.
+    expect(textureAt(run(2), 2)).toBe(first);
+    for (let f = 3; f <= 11; f += 1) expect(textureAt(run(f), f)).toBe(first);
+    // Settled for 10 frames: the bake reruns and a new map replaces the old one.
+    const rebaked = textureAt(run(12), 12);
+    expect(rebaked).not.toBe(first);
+    expect(driver.report().lightmaps[0]).toMatchObject({ state: "complete", samples: 8 });
+    driver.dispose(); device.dispose();
+  });
+});
