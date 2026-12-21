@@ -30,7 +30,7 @@ import { clearPostSkipped, markTaaHistoryWritten, markPostV2Presented, recordPos
 import { postDiagnostics, type PostDiagnosticToken } from "./PostDiagnosticsScope";
 import { guardPostprocessPlan } from "../quality/PostprocessGuard";
 import { activeRayBudgetFromState, runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
-import { resolveAdaptiveWebGPUSsrSteps } from "../post/WebGPUScreenSpaceReflections";
+import { resolveAdaptiveWebGPUSsrSteps } from "./ssrStepBudget";
 import { WebGPUPostDescriptorPool } from "../webgpu/WebGPUPostProcess";
 import { renderTargetPoolSlot, type RenderTargetPoolLike } from "../contracts/device";
 import { acquireTargetPoolLease, type TargetPoolLease } from "../resources/RenderTargetPoolLease";
