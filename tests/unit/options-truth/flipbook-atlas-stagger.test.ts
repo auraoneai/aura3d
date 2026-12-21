@@ -187,12 +187,12 @@ describe("particle pass: atlas rect + frame rects", () => {
     expect(rects).toBeInstanceOf(Float32Array);
     expect(rects.length).toBe(256);
     expect([...rects.slice(0, 12)]).toEqual(RECTS.map(Math.fround));
-    expect(byLabel("rects").shader.label).toContain("R");
+    expect(byLabel("rects").shader!.label).toContain("R");
     expect(byLabel("rect").uniforms!.get("u_atlasRect")).toEqual([0.25, 0.25, 0.5, 0.25]);
     expect(byLabel("rect").uniforms!.has("u_frameRects")).toBe(false);
     // Regression: a plain batch binds the whole-texture rect and the old program key.
     expect(byLabel("plain").uniforms!.get("u_atlasRect")).toEqual([0, 0, 1, 1]);
-    expect(byLabel("plain").shader.label.endsWith("R")).toBe(false);
+    expect(byLabel("plain").shader!.label.endsWith("R")).toBe(false);
     pass.dispose();
   });
 

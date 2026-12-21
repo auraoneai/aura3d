@@ -168,6 +168,14 @@ const OBSERVERS: Record<string, Observer> = {
       return atmosphere.report().fog.activeNodeId;
     } finally { atmosphere.dispose(); }
   },
+  /** atmosphere.volumetric.noise reaches the renderer's atmosphere snapshot (the froxel inject reads it there). */
+  "consumer.fogSnapshotNoise": (_row, value) => {
+    const atmosphere = new LiveAtmosphere();
+    try {
+      atmosphere.trackFogNodes([effects.fog({ density: 0.05, noise: value as never }).toJSON() as never]);
+      return atmosphere.renderSnapshot()?.fog?.noise;
+    } finally { atmosphere.dispose(); }
+  },
   /** Without an environment node the production environment falls back to a scene-category preset read from node names. */
   "consumer.environmentPreset": (_row, value) =>
     createProductionRuntimeEnvironment(scene().add(effects.bloom({ name: value as string })).toJSON()).preset

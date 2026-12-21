@@ -1566,7 +1566,8 @@ export function buildSceneFromChildren(children: ReactNode): AuraSceneBuilder {
     }
     if (child.type === Effect) {
       const props = child.props as EffectProps;
-      if (props.type === "fog") builder.add(effects.fog({ ...props }));
+      // EffectProps.noise is the particle turbulence scalar; scene fog's `noise` is the volumetric density-noise spec.
+      if (props.type === "fog") { const { noise: _particleNoise, ...fogProps } = props; builder.add(effects.fog(fogProps)); }
       if (props.type === "bloom") builder.add(effects.bloom(props));
       if (props.type === "rain") {
         const size = props.size;
