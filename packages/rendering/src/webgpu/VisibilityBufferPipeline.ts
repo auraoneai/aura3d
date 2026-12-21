@@ -167,6 +167,8 @@ struct Visibility { @location(0) id: u32, @location(1) normalRoughness: vec4<f32
     validateVisibilityAttachments(shared, frame, this.outputFormat);
     this.assertPhysicalLimits();
     const prepared = prepareNativeDrawing(frame.scene, this.device.limits, true);
+    // The visibility resolve shades from the material table only; it has no thin-film input.
+    if (prepared.films) throw new RenderDeviceError("Iridescent materials require the deferred or forward renderer", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "iridescence" });
     // Inspect the prepared snapshot rather than mutable source materials.
     // Its emissive.w is 3 + roughness only for physical materials.
     if (!prepared.usesPhysical || prepared.materials.some((value, index) => index % 8 === 7 && value < 3) || !frame.physical?.probe) {

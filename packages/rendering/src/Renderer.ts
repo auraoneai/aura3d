@@ -4477,7 +4477,14 @@ export class Renderer {
     const selectedFeatures = shaderFeaturesFor(flags), selectedLobes = materialLobes(flags);
     let indirectFraction: boolean | undefined;
     const vp = Array.from(viewProjection) as Mat4;
-    const sameMatrix = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((value, index) => value === b[index]);
+    // Submitted matrices are usually Float32Array products of the same model and view-projection, so an exact
+    // comparison against the float64 recomputation rejected every translated object. Accept agreement within
+    // float32 rounding of the accumulated product (relative 2^-16 of the row's magnitude); an authored custom
+    // matrix differs by far more and still takes the forward renderer.
+    const sameMatrix = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((value, index) => {
+      const expected = b[index]!;
+      return value === expected || Math.abs(value - expected) <= 2 ** -16 * Math.max(1, Math.abs(expected), Math.abs(value));
+    });
     for (const item of items) {
       if (itemHasActiveClipping(item)) return this.deferredFrameFallback("clipping requires the full forward renderer");
       if (Symbol.for("@aura3d/rendering/advanced-lighting-bindings") in item) return this.deferredFrameFallback("advanced lighting requires the full forward renderer");
@@ -4568,17 +4575,24 @@ export class Renderer {
    */
   private deferredInterleavedOpaquePass(
     options: Parameters<Renderer["deferredOpaquePass"]>[0],
-    opaqueItems: readonly RenderItem[]
+    opaqueItems: readonly RenderItem[],
+    transmissionItems: readonly RenderItem[] = []
   ): RenderPass {
     const { forward, items } = options;
     const opaque: RenderPass = { name: forward.name, reads: forward.reads, writes: forward.writes, execute: context => {
       prd07RendererContextSnapshot(options.frameContext);
-      if (items.length !== opaqueItems.length || items.some((item, index) => item !== opaqueItems[index])) {
+      // The native pass draws the opaque partition only. Items the phase plan draws later in its own
+      // `prd01.transmission` forward pass (after the capture of this pass's output) may be left out; any other
+      // difference (transparent, promoted or renderOrder-interleaved draws) keeps the whole frame forward.
+      const later = new Set(transmissionItems);
+      const remaining = items.filter(item => !later.has(item));
+      if (remaining.length !== opaqueItems.length || remaining.some((item, index) => item !== opaqueItems[index]) ||
+          later.size + remaining.length !== items.length) {
         this.deferredFrameFallback("transparent or filtered draws require the full forward renderer");
         forward.execute(context);
         return;
       }
-      (this.deferredOpaquePass(options) ?? forward).execute(context);
+      (this.deferredOpaquePass(later.size ? { ...options, items: remaining } : options) ?? forward).execute(context);
     } };
     const preflight = forwardProgramPreflights.get(forward);
     if (preflight) forwardProgramPreflights.set(opaque, preflight);
@@ -6087,8 +6101,10 @@ export class Renderer {
       const contributorFlags = route.legacyGraph ? withCoreOutputOff(transmissionFlags) : transmissionFlags;
       const hasTransparentQueues = frameContributors(contributorFlags).some((contributor) =>
         contributor.phases.includes("transparent") && contributor.transparentItems !== undefined);
-      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length && !transmissionRequested;
-      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("transmission, splat or volume routes require the full forward renderer");
+      // Transmission keeps the native opaque pass: it writes the shared HDR scene target, which the transmission
+      // capture then copies before the transmissive items draw forward (see deferredInterleavedOpaquePass).
+      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length;
+      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("splat or volume routes require the full forward renderer");
       const weightedRequested = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted";
       this.lastTransparency = weightedRequested ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", reason: "The frame or transparent group is not eligible for weighted rendering." } : null;
       const weightedPass = weightedRequested ? this.prepareWeightedTransparency(source, items, ownedTargets[0], {
@@ -6183,7 +6199,7 @@ export class Renderer {
           // unsupported alpha/depth still falls back for the entire frame.
           const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
-            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
+            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque, phaseOrder.transmission) : undefined;
           this.graph.addPass(deferred ?? forward);
           if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
             const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");
@@ -7114,8 +7130,10 @@ export class Renderer {
       const contributorFlags = route.legacyGraph ? withCoreOutputOff(transmissionFlags) : transmissionFlags;
       const hasTransparentQueues = frameContributors(contributorFlags).some((contributor) =>
         contributor.phases.includes("transparent") && contributor.transparentItems !== undefined);
-      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length && !transmissionRequested;
-      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("transmission, splat or volume routes require the full forward renderer");
+      // Transmission keeps the native opaque pass: it writes the shared HDR scene target, which the transmission
+      // capture then copies before the transmissive items draw forward (see deferredInterleavedOpaquePass).
+      const deferredOpaqueEligible = deferredInFrame && !gaussianSplats.length && !scalarVolumes.length;
+      if (deferredInFrame && !deferredOpaqueEligible) this.deferredFrameFallback("splat or volume routes require the full forward renderer");
       const weightedRequested = !(source instanceof Scene) && !isIterable(source) && source.transparencyMode === "weighted";
       this.lastTransparency = weightedRequested ? { mode: "sorted", code: "WEIGHTED_TRANSPARENCY_FRAME_UNSUPPORTED", reason: "The frame or transparent group is not eligible for weighted rendering." } : null;
       const weightedPass = weightedRequested ? this.prepareWeightedTransparency(source, items, ownedTargets[0], {
@@ -7209,7 +7227,7 @@ export class Renderer {
           // Validate the complete engine list before using the native opaque pass.
           const deferred = deferredOpaqueEligible ? this.deferredInterleavedOpaquePass({ forward, items, target: ownedTargets[0], postprocess, qrOutput, frameContext: forwardContext, lights,
             environment: environmentLighting, fog: environmentFog, shadow: rendererShadowMap, background: environmentBackground,
-            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque) : undefined;
+            cameraPosition, viewProjection: rasterViewProjection }, phaseOrder.opaque, phaseOrder.transmission) : undefined;
           this.graph.addPass(deferred ?? forward);
           if (hdrTarget?.depthTexture || hdrTarget?.multisampledDepthTexture) {
             const depthCopy = this.ensureSceneDepthCopy(hdrTarget.width, hdrTarget.height, hdrTarget.depthStorage ?? "fixed");

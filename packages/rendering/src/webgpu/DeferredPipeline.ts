@@ -7,6 +7,7 @@ import { isTextureBinding } from "../TextureBinding";
 import { DFG_LUT_RG16F, DFG_LUT_SIZE } from "../program/DFGLutData";
 import { deferredProbeWgsl, packDeferredProbe, type DeferredProbeInput } from "./DeferredProbe";
 import { PHYSICAL_LIGHTING_WGSL } from "./PhysicalLighting.wgsl";
+import { A3D_PRD04_IRIDESCENCE_WGSL } from "../shaders/physical-wgsl/iridescence.wgsl";
 import { assertWarmupActive, enqueueNativePipelineWarmup } from "./NativePipelineWarmup";
 
 /** A bounded opaque material understood by the optional native drawing paths. */
@@ -18,6 +19,16 @@ export interface NativeDrawingMaterial {
   readonly metallic?: number;
   readonly roughness?: number;
   readonly diffuseRoughness?: number;
+  /**
+   * KHR_materials_iridescence for a physical material, factor-only (no film textures). `factor` is the film
+   * strength in [0, 1], `ior` the film index (> 0) and `thickness` the film thickness in nanometres (>= 0): without
+   * a thickness texture the specification's thickness is `iridescenceThicknessMaximum`. A material with a factor
+   * above zero makes the deferred path allocate a fourth rgba16float G-buffer attachment (32 bytes per sample in
+   * total) and apply the same thin-film Fresnel as the forward generated program to the direct and probe
+   * specular. A device whose `maxColorAttachmentBytesPerSample` is below 32 refuses the frame with
+   * `NATIVE_DRAW_CAPABILITY_UNAVAILABLE`, which the renderer reports as a forward fallback.
+   */
+  readonly iridescence?: { readonly factor: number; readonly ior: number; readonly thickness: number };
 }
 
 /** World-space triangle mesh. Each triangle indexes one material. */
@@ -188,6 +199,11 @@ export interface PreparedNativeDrawing {
   readonly triangleNoCull?: Uint8Array;
   readonly triangleCount: number;
   readonly usesPhysical: boolean;
+  /**
+   * One vec4 per material (film strength, film IOR, film thickness in nm, 0), present only when some material
+   * has an iridescence factor above zero. Scenes without iridescence upload exactly the same buffers as before.
+   */
+  readonly films?: Float32Array;
 }
 export interface NativeFrameBuffers {
   readonly vertices: NativeDrawingBuffer;
@@ -228,6 +244,7 @@ export function prepareNativeDrawing(scene: NativeDrawingScene, limits?: NativeD
   if (scene.materials.length * 32 > maxStorage || triangleCount * 4 > maxStorage) fail("scene.materials", "exceeds maxStorageBufferBindingSize");
   const materialData = new Float32Array(scene.materials.length * 8);
   let usesPhysical = false;
+  let films: Float32Array | undefined;
   scene.materials.forEach((material, index) => {
     const color = material.baseColor;
     const emissive = material.emissive ?? [0, 0, 0];
@@ -242,6 +259,17 @@ export function prepareNativeDrawing(scene: NativeDrawingScene, limits?: NativeD
       const diffuse = material.diffuseRoughness ?? 0;
       if (!Number.isFinite(diffuse) || diffuse < 0 || diffuse > 1) fail(`materials[${index}].diffuseRoughness`, "must be finite and in [0, 1]");
       usesPhysical = true;
+    }
+    const film = material.iridescence;
+    if (film !== undefined) {
+      if (material.shading !== "physical") fail(`materials[${index}].iridescence`, "requires a physical material");
+      if (!Number.isFinite(film.factor) || film.factor < 0 || film.factor > 1) fail(`materials[${index}].iridescence.factor`, "must be finite and in [0, 1]");
+      if (!Number.isFinite(film.ior) || film.ior <= 0 || film.ior > 65504) fail(`materials[${index}].iridescence.ior`, "must be finite and positive");
+      if (!Number.isFinite(film.thickness) || film.thickness < 0 || film.thickness > 65504) fail(`materials[${index}].iridescence.thickness`, "must be finite and in [0, 65504] nm");
+      if (film.factor > 0) {
+        films ??= new Float32Array(scene.materials.length * 4);
+        films.set([film.factor, film.ior, film.thickness, 0], index * 4);
+      }
     }
     materialData.set(color, index * 8);
     materialData.set(emissive, index * 8 + 4);
@@ -277,7 +305,7 @@ export function prepareNativeDrawing(scene: NativeDrawingScene, limits?: NativeD
     }
   }
   return { vertices, materials: materialData, triangleMaterials: scene.triangleMaterials.slice(),
-    ...(scene.triangleNoCull ? { triangleNoCull: scene.triangleNoCull.slice() } : {}), triangleCount, usesPhysical };
+    ...(scene.triangleNoCull ? { triangleNoCull: scene.triangleNoCull.slice() } : {}), triangleCount, usesPhysical, ...(films ? { films } : {}) };
 }
 
 /**
@@ -352,7 +380,7 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
         if (typeof value === "number" || isTextureBinding(value) || value.length !== fallback.length || !Array.from(value).every(Number.isFinite)) fail(`${field}.material.${name}`, `must be a finite vec${fallback.length}`);
         return Array.from(value);
       };
-      const unsupportedScalars = ["u_clearcoatFactor", "u_anisotropyStrength", "u_iridescenceFactor", "u_transmissionFactor", "u_volumeThicknessFactor", "u_diffuseTransmissionFactor", "u_dispersion", "u_retroreflection", "u_flatShading", "u_diffuseModel"];
+      const unsupportedScalars = ["u_clearcoatFactor", "u_anisotropyStrength", "u_transmissionFactor", "u_volumeThicknessFactor", "u_diffuseTransmissionFactor", "u_dispersion", "u_retroreflection", "u_flatShading", "u_diffuseModel"];
       // A zero sheen color contributes nothing even when the root material's
       // default sheen roughness selects the otherwise inert lobe.
       const sheenRoughness = scalar("u_sheenRoughnessFactor", 0);
@@ -368,8 +396,13 @@ export function nativeDrawingSceneFromRenderItems(items: readonly RenderItem[], 
       if (emission.some(value => value < 0 || value > 65504)) fail(`${field}.material.u_emissiveColor`, "must be non-negative and representable");
       const diffuseRoughness = scalar("u_diffuseRoughness", 0);
       if (diffuseRoughness < 0 || diffuseRoughness > 1) fail(`${field}.material.u_diffuseRoughness`, "must be in [0, 1]");
+      // KHR_materials_iridescence without textures: the forward program's thickness is mix(min, max, 1) = max.
+      const filmFactor = scalar("u_iridescenceFactor", 0);
+      if (filmFactor < 0 || filmFactor > 1) fail(`${field}.material.u_iridescenceFactor`, "must be in [0, 1]");
+      const iridescence = filmFactor > 0 ? { factor: filmFactor, ior: scalar("u_iridescenceIor", 1.3), thickness: scalar("u_iridescenceThicknessMaximum", 400) } : undefined;
+      if (iridescence && (iridescence.ior <= 0 || iridescence.thickness < 0)) fail(`${field}.material.u_iridescenceIor`, "film IOR must be positive and thickness non-negative");
       nativeMaterial = { baseColor: color, shading: "physical", metallic, roughness, emissive: emission,
-        ...(diffuseRoughness > 0 ? { diffuseRoughness } : {}) };
+        ...(diffuseRoughness > 0 ? { diffuseRoughness } : {}), ...(iridescence ? { iridescence } : {}) };
     }
     const materialIndex = materials.push(nativeMaterial) - 1;
     const model = multiplyMatrices(item.modelMatrix ?? IDENTITY, item.geometryMatrix ?? IDENTITY);
@@ -776,6 +809,11 @@ export class DeferredPipeline extends NativeDrawingOwner {
   private resolvePipeline?: NativeDrawingRenderPipeline;
   private physicalResolvePipeline?: NativeDrawingRenderPipeline;
   private probeResolvePipeline?: NativeDrawingRenderPipeline;
+  /** Thin-film variants: a fourth G-buffer attachment, created on the first frame that has an iridescent material. */
+  private filmGeometryModule?: unknown;
+  private readonly filmGeometryPipelines = new Map<"depth32float" | "depth24plus-stencil8", NativeDrawingRenderPipeline>();
+  private filmPhysicalResolvePipeline?: NativeDrawingRenderPipeline;
+  private filmProbeResolvePipeline?: NativeDrawingRenderPipeline;
   private readonly sampleCount: 1 | 4;
   constructor(device: unknown, options: DeferredDrawingOptions) {
     super(device, options);
@@ -794,21 +832,20 @@ export class DeferredPipeline extends NativeDrawingOwner {
     this.geometryPipeline = this.device.createRenderPipeline(this.geometryDescriptor("depth32float"));
     this.resolvePipeline = this.device.createRenderPipeline(this.resolveDescriptor("basic"));
   }
-  private geometryDescriptor(depthFormat: "depth32float" | "depth24plus-stencil8"): Record<string, unknown> {
-    this.geometryModule ??= this.device.createShaderModule({ code: `${NATIVE_SHARED_WGSL}\nstruct GBuffer { @location(0) albedo: vec4<f32>, @location(1) normal: vec4<f32>, @location(2) emissive: vec4<f32> }; @fragment fn fragmentMain(input: Out) -> GBuffer { let m = materials[input.material]; let n = normalize(input.normal); let grad = max(abs(dpdx(n)), abs(dpdy(n))); let aa = max(grad.x, max(grad.y, grad.z)); var out: GBuffer; out.albedo = m.base; out.normal = vec4<f32>(input.normal, 1.0); out.emissive = m.emissive; if (m.emissive.w >= 3.0) { out.albedo.a = 1.0 + clamp(m.emissive.w - 3.0 + aa, 0.0525, 1.0); out.normal.a = m.base.a; out.emissive.a = 3.0;
-      if (m.base.a < 0.0) {
-        let packed = u32(-m.base.a);
-        out.normal.a = f32(packed & 4095u) / 4095.0;
-        out.emissive.a += f32(packed >> 12u) / 4095.0;
-      }
-    } return out; }` });
+  private geometryDescriptor(depthFormat: "depth32float" | "depth24plus-stencil8", film = false): Record<string, unknown> {
+    if (film) {
+      this.filmGeometryModule ??= this.device.createShaderModule({ label: "aura-deferred-film-geometry", code: deferredGeometryWgsl(true) });
+      const module = this.filmGeometryModule;
+      return { label: depthFormat === "depth32float" ? "aura-deferred-film-geometry" : "aura-deferred-shared-depth-film-geometry", layout: "auto", vertex: { module, entryPoint: "vertexMain", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module, entryPoint: "fragmentMain", targets: [{ format: "rgba16float" }, { format: "rgba16float" }, { format: "rgba16float" }, { format: "rgba16float" }] }, primitive: { topology: "triangle-list", cullMode: "back" }, depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less-equal" }, multisample: { count: this.sampleCount } };
+    }
+    this.geometryModule ??= this.device.createShaderModule({ code: deferredGeometryWgsl(false) });
     const module = this.geometryModule;
     return { label: depthFormat === "depth32float" ? "aura-deferred-geometry" : "aura-deferred-shared-depth-geometry", layout: "auto", vertex: { module, entryPoint: "vertexMain", buffers: NATIVE_VERTEX_LAYOUT }, fragment: { module, entryPoint: "fragmentMain", targets: [{ format: "rgba16float" }, { format: "rgba16float" }, { format: "rgba16float" }] }, primitive: { topology: "triangle-list", cullMode: "back" }, depthStencil: { format: depthFormat, depthWriteEnabled: true, depthCompare: "less-equal" }, multisample: { count: this.sampleCount } };
   }
-  private resolveDescriptor(kind: "basic" | "physical" | "probe"): Record<string, unknown> {
+  private resolveDescriptor(kind: "basic" | "physical" | "probe", film = false): Record<string, unknown> {
     const resolveCode = `${NATIVE_SHARED_WGSL.replace('@group(0) @binding(1) var<storage, read> materials: array<Material>;', '')}\n@group(0) @binding(1) var albedo: texture_2d<f32>; @group(0) @binding(2) var normals: texture_2d<f32>; @group(0) @binding(3) var emissive: texture_2d<f32>; ${FULLSCREEN_VERTEX}\n@fragment fn resolveMain(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { let xy = vec2<i32>(p.xy); let a = textureLoad(albedo, xy, 0); if (a.a == 0.0) { if (frame.viewport.z > 0.5) { discard; } return frame.clear; } return vec4<f32>(illuminate(a.rgb, textureLoad(emissive, xy, 0), textureLoad(normals, xy, 0).xyz, frame.direction.xyz, frame.light.xyz, frame.ambient.xyz), 1.0); }`;
-    const code = kind === "basic" ? resolveCode : physicalResolveWgsl(kind === "probe");
-    const label = kind === "basic" ? "aura-deferred-resolve" : kind === "probe" ? "aura-deferred-probe-resolve" : "aura-deferred-physical-resolve";
+    const code = kind === "basic" ? resolveCode : physicalResolveWgsl(kind === "probe", film);
+    const label = kind === "basic" ? "aura-deferred-resolve" : `aura-deferred-${kind === "probe" ? "probe" : "physical"}${film ? "-film" : ""}-resolve`;
     const module = this.device.createShaderModule({ ...(kind === "basic" ? {} : { label }), code: this.sampleCount === 4 ? multisampledResolve(code) : code });
     return { label, layout: "auto", vertex: { module, entryPoint: "fullscreen" }, fragment: { module, entryPoint: "resolveMain", targets: [{ format: this.outputFormat }] }, primitive: { topology: "triangle-list" }, multisample: { count: this.sampleCount } };
   }
@@ -877,10 +914,23 @@ export class DeferredPipeline extends NativeDrawingOwner {
         || (limits?.maxBindingsPerBindGroup ?? 1000) < (probe ? 9 : 6) || probeExceedsLimits) {
         throw new RenderDeviceError("Physical deferred drawing exceeds sampled texture, uniform or binding limits", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "physical" });
       }
-      if (probe ? !this.probeResolvePipeline : !this.physicalResolvePipeline) {
+      if (prepared.films) {
+        // A fourth rgba16float target brings the G-buffer to 32 bytes per sample.
+        if ((this.device.limits?.maxColorAttachments ?? 8) < 4 || (this.device.limits?.maxColorAttachmentBytesPerSample ?? 32) < 32 || (limits?.maxStorageBuffersPerShaderStage ?? 8) < 2) {
+          throw new RenderDeviceError("Iridescent deferred materials require 4 color attachments and 32 bytes per sample", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "iridescence" });
+        }
+        if (probe ? !this.filmProbeResolvePipeline : !this.filmPhysicalResolvePipeline) {
+          const pipeline = this.device.createRenderPipeline(this.resolveDescriptor(probe ? "probe" : "physical", true));
+          if (probe) this.filmProbeResolvePipeline = pipeline; else this.filmPhysicalResolvePipeline = pipeline;
+        }
+      } else if (probe ? !this.probeResolvePipeline : !this.physicalResolvePipeline) {
         const pipeline = this.device.createRenderPipeline(this.resolveDescriptor(probe ? "probe" : "physical"));
         if (probe) this.probeResolvePipeline = pipeline; else this.physicalResolvePipeline = pipeline;
       }
+    }
+    const geometryDepthFormat = shared?.depthFormat === "depth24plus-stencil8" ? "depth24plus-stencil8" as const : "depth32float" as const;
+    if (prepared.films && !this.filmGeometryPipelines.has(geometryDepthFormat)) {
+      this.filmGeometryPipelines.set(geometryDepthFormat, this.device.createRenderPipeline(this.geometryDescriptor(geometryDepthFormat, true)));
     }
     const buffers = this.createFrameBuffers(frame, prepared);
     const textures: NativeDrawingTexture[] = [];
@@ -909,6 +959,14 @@ export class DeferredPipeline extends NativeDrawingOwner {
       const albedo = make("rgba16float", RENDER_ATTACHMENT | TEXTURE_BINDING);
       const normal = make("rgba16float", RENDER_ATTACHMENT | TEXTURE_BINDING);
       const emissive = make("rgba16float", RENDER_ATTACHMENT | TEXTURE_BINDING);
+      const film = prepared.films ? make("rgba16float", RENDER_ATTACHMENT | TEXTURE_BINDING) : undefined;
+      let filmBuffer: NativeDrawingBuffer | undefined;
+      if (prepared.films) {
+        filmBuffer = this.device.createBuffer({ label: "aura-deferred-films", size: prepared.films.byteLength, usage: BUFFER_STORAGE | BUFFER_COPY_DST });
+        extraBuffers.push(filmBuffer);
+        written.push(filmBuffer);
+        this.device.queue.writeBuffer(filmBuffer, 0, prepared.films);
+      }
       const depth = shared?.depthAttachmentView ?? make("depth32float", RENDER_ATTACHMENT | (prepared.usesPhysical ? TEXTURE_BINDING : 0));
       const sampledDepth = shared?.depthSampleView ?? depth;
       const multisampleOutput = shared?.colorView ?? (this.sampleCount === 4 ? make(this.outputFormat, RENDER_ATTACHMENT) : undefined);
@@ -923,10 +981,10 @@ export class DeferredPipeline extends NativeDrawingOwner {
         compute.dispatchWorkgroups(meshlets.workgroups);
         compute.end();
       }
-      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [albedo, normal, emissive].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } }, "DeferredPipeline.geometry"));
-      const geometryPipeline = shared?.depthFormat === "depth24plus-stencil8" ? this.sharedDepthGeometryPipeline! : this.geometryPipeline!;
+      const geometry = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [albedo, normal, emissive, ...(film ? [film] : [])].map(view => ({ view, clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" })), depthStencilAttachment: { view: depth, depthClearValue: shared?.depthClearValue ?? 1, depthLoadOp: shared?.loadOp ?? "clear", depthStoreOp: "store", ...(shared?.depthFormat === "depth24plus-stencil8" ? { stencilClearValue: shared.stencilClearValue, stencilLoadOp: shared.loadOp, stencilStoreOp: "store" } : {}) } }, "DeferredPipeline.geometry"));
+      const geometryPipeline = prepared.films ? this.filmGeometryPipelines.get(geometryDepthFormat)! : shared?.depthFormat === "depth24plus-stencil8" ? this.sharedDepthGeometryPipeline! : this.geometryPipeline!;
       geometry.setPipeline(geometryPipeline);
-      geometry.setBindGroup(0, this.device.createBindGroup({ layout: geometryPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }] }));
+      geometry.setBindGroup(0, this.device.createBindGroup({ layout: geometryPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: { buffer: buffers.materials } }, ...(filmBuffer ? [{ binding: 2, resource: { buffer: filmBuffer } }] : [])] }));
       geometry.setVertexBuffer(0, buffers.vertices);
       if (meshlets?.count) {
         if (!geometry.drawIndirect) throw new RenderDeviceError("meshlet drawing requires drawIndirect", "NATIVE_DRAW_CAPABILITY_UNAVAILABLE", { field: "drawIndirect" });
@@ -935,9 +993,10 @@ export class DeferredPipeline extends NativeDrawingOwner {
       geometry.end();
       const resolveTarget = shared?.resolveView ?? (this.sampleCount === 4 ? frame.surface.view : undefined);
       const resolve = encoder.beginRenderPass(timedPass(this.device, "render", { colorAttachments: [{ view: multisampleOutput ?? frame.surface.view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: shared?.loadOp ?? "clear", clearValue: shared?.clearColor ?? frame.clearColor ?? [0, 0, 0, 1], storeOp: shared || !multisampleOutput ? "store" : "discard" }] }, "DeferredPipeline.resolve"));
-      const resolvePipeline = probe ? this.probeResolvePipeline! : prepared.usesPhysical ? this.physicalResolvePipeline! : this.resolvePipeline!;
+      const resolvePipeline = prepared.films ? (probe ? this.filmProbeResolvePipeline! : this.filmPhysicalResolvePipeline!)
+        : probe ? this.probeResolvePipeline! : prepared.usesPhysical ? this.physicalResolvePipeline! : this.resolvePipeline!;
       resolve.setPipeline(resolvePipeline);
-      resolve.setBindGroup(0, this.device.createBindGroup({ layout: resolvePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: albedo }, { binding: 2, resource: normal }, { binding: 3, resource: emissive }, ...(prepared.usesPhysical ? [{ binding: 4, resource: sampledDepth }, { binding: 5, resource: { buffer: buffers.dfg! } }] : []), ...(probe ? [{ binding: 6, resource: { buffer: probeBuffer! } }, { binding: 7, resource: probe.lease.sampler }, { binding: 8, resource: probe.lease.view }] : [])] }));
+      resolve.setBindGroup(0, this.device.createBindGroup({ layout: resolvePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buffers.uniforms } }, { binding: 1, resource: albedo }, { binding: 2, resource: normal }, { binding: 3, resource: emissive }, ...(prepared.usesPhysical ? [{ binding: 4, resource: sampledDepth }, { binding: 5, resource: { buffer: buffers.dfg! } }] : []), ...(probe ? [{ binding: 6, resource: { buffer: probeBuffer! } }, { binding: 7, resource: probe.lease.sampler }, { binding: 8, resource: probe.lease.view }] : []), ...(film ? [{ binding: 9, resource: film }] : [])] }));
       resolve.draw(3); resolve.end();
       this.submit(encoder, buffers, [...textures, ...extraBuffers], submission, shared ? commands => shared.submit(commands, probe ? [probe.lease.resource] : undefined) : undefined);
       return meshlets
@@ -995,17 +1054,99 @@ function multisampledResolve(source: string): string {
     .replaceAll("texture_2d<f32>", "texture_multisampled_2d<f32>")
     .replaceAll("texture_depth_2d", "texture_depth_multisampled_2d")
     .replace("@fragment fn resolveMain(@builtin(position) p: vec4<f32>)", "@fragment fn resolveMain(@builtin(position) p: vec4<f32>, @builtin(sample_index) sampleIndex: u32)")
-    .replace(/textureLoad\((albedo|normals|emissive|sceneDepth), xy, 0\)/g, "textureLoad($1, xy, i32(sampleIndex))");
+    .replace(/textureLoad\((albedo|normals|emissive|sceneDepth|filmData), xy, 0\)/g, "textureLoad($1, xy, i32(sampleIndex))");
 }
 
-function physicalResolveWgsl(withProbe: boolean): string { return `${NATIVE_SHARED_WGSL.replace('@group(0) @binding(1) var<storage, read> materials: array<Material>;', '')}
+/** Thin-film evaluation shared with the forward programs (everything before the lobe-state initializer). */
+const DEFERRED_FILM_WGSL = `const PI: f32 = A3D_PHYSICAL_PI;
+${A3D_PRD04_IRIDESCENCE_WGSL.split("fn a3dPrd04IridescenceInit")[0]}
+struct AuraDeferredFilm { strength: f32, baseF0: vec3f, f90: f32, nDotV: f32, fresnel: vec3f, f0: vec3f };
+fn a3dDeferredFilm(data: vec4f, n: vec3f, view: vec3f, material: AuraPhysicalMaterial) -> AuraDeferredFilm {
+  var film: AuraDeferredFilm;
+  film.strength = clamp(data.x, 0.0, 1.0);
+  if (data.z <= 0.0) { film.strength = 0.0; }
+  let metallic = clamp(material.metalness, 0.0, 1.0); let ior = max(material.ior, 0.0001);
+  let reflectance = (ior - 1.0) / (ior + 1.0);
+  let dielectricF0 = clamp(reflectance * reflectance * max(material.specularColorFactor, vec3f(0.0)), vec3f(0.0), vec3f(1.0)) * clamp(material.specularIntensity, 0.0, 1.0);
+  let base = clamp(material.baseColor, vec3f(0.0), vec3f(1.0));
+  film.baseF0 = mix(dielectricF0, base, metallic);
+  film.f90 = mix(clamp(material.specularIntensity, 0.0, 1.0), 1.0, metallic);
+  film.nDotV = clamp(dot(n, view), 0.0, 1.0);
+  film.fresnel = vec3f(0.0); film.f0 = vec3f(0.0);
+  if (film.strength > 0.0) {
+    let dielectricFilm = a3dPrd04EvalIridescence(1.0, max(data.y, 0.0001), film.nDotV, data.z, dielectricF0);
+    let metallicFilm = a3dPrd04EvalIridescence(1.0, max(data.y, 0.0001), film.nDotV, data.z, base);
+    film.fresnel = mix(dielectricFilm, metallicFilm, metallic);
+    let grazing = min(a3dPhysicalPow5(1.0 - film.nDotV), 0.9999);
+    film.f0 = clamp((film.fresnel - vec3f(grazing)) / (1.0 - grazing), vec3f(0.0), vec3f(1.0));
+  }
+  return film;
+}
+fn a3dDeferredFilmDirect(film: AuraDeferredFilm, n: vec3f, view: vec3f, l: vec3f, radiance: vec3f, roughness: f32) -> vec3f {
+  if (film.strength <= 0.0) { return vec3f(0.0); }
+  let nl = clamp(dot(n, l), 0.0, 1.0); let halfSum = l + view; var halfVector = n;
+  if (dot(halfSum, halfSum) > 0.000001) { halfVector = normalize(halfSum); }
+  let fresnel = a3dPhysicalFresnel(film.baseF0, film.f90, dot(view, halfVector));
+  let mixed = mix(fresnel, film.fresnel, film.strength); let alpha = max(roughness * roughness, 0.002);
+  let ggx = a3dPhysicalVisibility(alpha, nl, film.nDotV) * a3dPhysicalDggx(alpha, dot(n, halfVector));
+  return radiance * nl * (mixed - fresnel) * ggx;
+}
+`;
+/** The probe term of the film. It reads the deferred probe bindings, so only the probe resolve emits it. */
+const DEFERRED_PROBE_FILM_WGSL = `
+fn a3dDeferredFilmProbe(film: AuraDeferredFilm, n: vec3f, view: vec3f, roughnessInput: f32, dfg: vec2f) -> vec3f {
+  if (film.strength <= 0.0) { return vec3f(0.0); }
+  // The same bent, roughness-filtered probe sample a3dDeferredProbeIndirect uses for the base specular.
+  let roughness = clamp(roughnessInput, 0.0525, 1.0);
+  let reflected = reflect(-view, n);
+  let bent = normalize(mix(reflected, n, roughness * roughness * roughness * roughness));
+  let lod = (max(deferredProbe.controls.x, 1.0) - 1.0) * roughness * (2.0 - roughness);
+  let radiance = textureSampleLevel(deferredProbeTexture, deferredProbeSampler, (deferredProbe.orientation * vec4f(bent, 0.0)).xyz, lod).rgb * deferredProbe.controls.w;
+  let irradiance = a3dDeferredProbeIrradiance(n);
+  let coefficients = clamp(dfg, vec2f(0.0), vec2f(1.0)); let missing = 1.0 - clamp(coefficients.x + coefficients.y, 0.0, 1.0);
+  let f0 = mix(film.baseF0, film.f0, film.strength);
+  let single = clamp(f0 * coefficients.x + vec3f(film.f90 * coefficients.y), vec3f(0.0), vec3f(1.0));
+  let average = clamp(f0 + (vec3f(film.f90) - f0) / 21.0, vec3f(0.0), vec3f(1.0));
+  let multiple = min(vec3f(1.0) - single, missing * average);
+  let baseSingle = clamp(film.baseF0 * coefficients.x + vec3f(film.f90 * coefficients.y), vec3f(0.0), vec3f(1.0));
+  let baseAverage = clamp(film.baseF0 + (vec3f(film.f90) - film.baseF0) / 21.0, vec3f(0.0), vec3f(1.0));
+  let baseMultiple = min(vec3f(1.0) - baseSingle, missing * baseAverage);
+  return radiance * single - max(radiance, vec3f(0.0)) * baseSingle
+    + (irradiance * multiple - max(irradiance, vec3f(0.0)) * baseMultiple) / A3D_PHYSICAL_PI;
+}`;
+/**
+ * The G-buffer fragment stage. With `film`, a fourth attachment carries each physical material's thin-film
+ * parameters (strength, film IOR, thickness in nm) from a parallel storage buffer at binding 2; without it the
+ * source is exactly the three-attachment stage the deferred path always used.
+ */
+function deferredGeometryWgsl(film: boolean): string {
+  const base = `${NATIVE_SHARED_WGSL}\nstruct GBuffer { @location(0) albedo: vec4<f32>, @location(1) normal: vec4<f32>, @location(2) emissive: vec4<f32> }; @fragment fn fragmentMain(input: Out) -> GBuffer { let m = materials[input.material]; let n = normalize(input.normal); let grad = max(abs(dpdx(n)), abs(dpdy(n))); let aa = max(grad.x, max(grad.y, grad.z)); var out: GBuffer; out.albedo = m.base; out.normal = vec4<f32>(input.normal, 1.0); out.emissive = m.emissive; if (m.emissive.w >= 3.0) { out.albedo.a = 1.0 + clamp(m.emissive.w - 3.0 + aa, 0.0525, 1.0); out.normal.a = m.base.a; out.emissive.a = 3.0;
+      if (m.base.a < 0.0) {
+        let packed = u32(-m.base.a);
+        out.normal.a = f32(packed & 4095u) / 4095.0;
+        out.emissive.a += f32(packed >> 12u) / 4095.0;
+      }
+    } return out; }`;
+  if (!film) return base;
+  return base
+    .replace("@location(2) emissive: vec4<f32> };", "@location(2) emissive: vec4<f32>, @location(3) film: vec4<f32> };\n@group(0) @binding(2) var<storage, read> films: array<vec4<f32>>;")
+    .replace("} return out; }", "} out.film = films[input.material]; return out; }");
+}
+/**
+ * The physical resolve. With `film`, it reads the thin-film attachment at binding 9 and applies the production
+ * KHR_materials_iridescence Fresnel (`a3dPrd04EvalIridescence`, shared with the forward programs) exactly as the
+ * forward generated program does: the direct specular replaces the Schlick Fresnel by the strength-weighted film
+ * Fresnel, and the probe specular (with a probe) swaps the single- and multiple-scatter F0 for the film F0. Pixels
+ * with zero strength or thickness shade identically to the variant without `film`.
+ */
+function physicalResolveWgsl(withProbe: boolean, film = false): string { return `${NATIVE_SHARED_WGSL.replace('@group(0) @binding(1) var<storage, read> materials: array<Material>;', '')}
 ${PHYSICAL_LIGHTING_WGSL}
 @group(0) @binding(1) var albedo: texture_2d<f32>;
 @group(0) @binding(2) var normals: texture_2d<f32>;
 @group(0) @binding(3) var emissive: texture_2d<f32>;
 @group(0) @binding(4) var sceneDepth: texture_depth_2d;
 @group(0) @binding(5) var<storage, read> dfg: array<vec2<f32>>;
-${withProbe ? deferredProbeWgsl({ group: 0, uniformBinding: 6, samplerBinding: 7, textureBinding: 8 }) : ""}
+${withProbe ? deferredProbeWgsl({ group: 0, uniformBinding: 6, samplerBinding: 7, textureBinding: 8 }) : ""}${film ? `\n@group(0) @binding(9) var filmData: texture_2d<f32>;\n${DEFERRED_FILM_WGSL}${withProbe ? DEFERRED_PROBE_FILM_WGSL : ""}` : ""}
 ${FULLSCREEN_VERTEX}
 fn sampleDfg(roughness: f32, ndotv: f32) -> vec2<f32> {
   let p = clamp(vec2<f32>(roughness, ndotv) * ${DFG_LUT_SIZE}.0 - vec2<f32>(0.5), vec2<f32>(0.0), vec2<f32>(${DFG_LUT_SIZE - 1}.0));
@@ -1028,12 +1169,12 @@ fn sampleDfg(roughness: f32, ndotv: f32) -> vec2<f32> {
   let ndc = vec3<f32>(p.x / frame.viewport.x * 2.0 - 1.0, 1.0 - p.y / frame.viewport.y * 2.0, textureLoad(sceneDepth, xy, 0) * 2.0 - 1.0);
   let world4 = frame.inverseViewProjection * vec4<f32>(ndc, 1.0); let world = world4.xyz / world4.w;
   let view = normalize(frame.camera.xyz - world);
-  var directColor = vec3<f32>(0.0);
+  var directColor = vec3<f32>(0.0);${film ? "\n  let irFilm = a3dDeferredFilm(textureLoad(filmData, xy, 0), n, view, material);" : ""}
   if (any(frame.light.xyz > vec3<f32>(0.0))) {
     let direct = a3dPhysicalDirect(n, view, l, frame.light.xyz, material, sampleDfg(roughness, clamp(dot(n, view), 0.0, 1.0)), sampleDfg(roughness, clamp(dot(n, l), 0.0, 1.0)));
-    directColor = direct.diffuse + direct.specular;
+    directColor = direct.diffuse + direct.specular;${film ? "\n    directColor += a3dDeferredFilmDirect(irFilm, n, view, l, frame.light.xyz, roughness);" : ""}
   }
-  ${withProbe ? "let indirect = a3dDeferredProbeIndirect(n, view, material, sampleDfg(roughness, clamp(dot(n, view), 0.0, 1.0))); let ambient = indirect.diffuse + indirect.specular;" : "let ambient = frame.ambient.xyz * clamp(a.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - metallic) / A3D_PHYSICAL_PI;"}
+  ${withProbe ? `let indirect = a3dDeferredProbeIndirect(n, view, material, sampleDfg(roughness, clamp(dot(n, view), 0.0, 1.0))); ${film ? "var" : "let"} ambient = indirect.diffuse + indirect.specular;` : "let ambient = frame.ambient.xyz * clamp(a.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - metallic) / A3D_PHYSICAL_PI;"}${film && withProbe ? "\n  ambient += a3dDeferredFilmProbe(irFilm, n, view, roughness, sampleDfg(roughness, clamp(dot(n, view), 0.0, 1.0)));" : ""}
   let color = max(directColor + ambient + e.rgb, vec3<f32>(0.0));
   var alpha = 1.0;
   if (frame.viewport.w > 0.5) {
@@ -1097,3 +1238,17 @@ function faceNormal(a: readonly number[], b: readonly number[], c: readonly numb
 function multiplyMatrices(a: ArrayLike<number>, b: ArrayLike<number>): number[] { if (a.length !== 16 || b.length !== 16 || !Array.from(a).every(Number.isFinite) || !Array.from(b).every(Number.isFinite)) fail("modelMatrix", "must be finite mat4"); const out = Array<number>(16).fill(0); for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) for (let k = 0; k < 4; k++) out[col * 4 + row]! += a[k * 4 + row]! * b[col * 4 + k]!; if (out[3] !== 0 || out[7] !== 0 || out[11] !== 0 || out[15] !== 1) fail("modelMatrix", "must be affine"); return out; }
 function transformPoint(m: readonly number[], p: readonly number[]): [number, number, number] { return [m[0]! * p[0]! + m[4]! * p[1]! + m[8]! * p[2]! + m[12]!, m[1]! * p[0]! + m[5]! * p[1]! + m[9]! * p[2]! + m[13]!, m[2]! * p[0]! + m[6]! * p[1]! + m[10]! * p[2]! + m[14]!]; }
 function normalTransform(m: readonly number[], field: string): (n: readonly number[]) => [number, number, number] { const a = [m[0]!, m[1]!, m[2]!], b = [m[4]!, m[5]!, m[6]!], c = [m[8]!, m[9]!, m[10]!]; const cross = (x: number[], y: number[]) => [x[1]! * y[2]! - x[2]! * y[1]!, x[2]! * y[0]! - x[0]! * y[2]!, x[0]! * y[1]! - x[1]! * y[0]!]; const u = cross(b, c), v = cross(c, a), w = cross(a, b); const det = a[0]! * u[0]! + a[1]! * u[1]! + a[2]! * u[2]!; if (!Number.isFinite(det) || Math.abs(det) < 1e-12) fail(`${field}.modelMatrix`, "has a singular normal transform"); return n => { const out: [number, number, number] = [(u[0]! * n[0]! + v[0]! * n[1]! + w[0]! * n[2]!) / det, (u[1]! * n[0]! + v[1]! * n[1]! + w[1]! * n[2]!) / det, (u[2]! * n[0]! + v[2]! * n[1]! + w[2]! * n[2]!) / det]; const len = Math.hypot(...out); return len ? [out[0] / len, out[1] / len, out[2] / len] : [0, 0, 1]; }; }
+
+/**
+ * @internal Every WGSL module the deferred pipeline can create, keyed by variant, for offline validation. The
+ * strings are the exact sources passed to `createShaderModule` (the `-msaa` keys after multisampled rewriting).
+ */
+export function deferredPipelineShaderSources(): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {
+    geometry: deferredGeometryWgsl(false), "geometry-film": deferredGeometryWgsl(true),
+    physical: physicalResolveWgsl(false), probe: physicalResolveWgsl(true),
+    "physical-film": physicalResolveWgsl(false, true), "probe-film": physicalResolveWgsl(true, true)
+  };
+  for (const key of ["physical", "probe", "physical-film", "probe-film"]) out[`${key}-msaa`] = multisampledResolve(out[key]!);
+  return out;
+}
