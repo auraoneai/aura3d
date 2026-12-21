@@ -31,7 +31,6 @@ describe("lazy physics world", () => {
       expect(physics.step(1 / 60)).toEqual([]);
     }
     await app.physics.ready!();
-    expect(app.physics).toBe(physics);
     expect(app.physics.bodies.ids()).toEqual([]);
     const body = app.physics.createBody({ name: "crate", shape: "box", mass: 1 });
     body.applyImpulse([3, 0, 0]);

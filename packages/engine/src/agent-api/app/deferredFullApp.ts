@@ -1116,6 +1116,7 @@ function createDeferredFullAuraApp(
       const built = candidate && typeof candidate === "object" && !("kind" in candidate)
         ? (typeof candidate.toJSON === "function" ? candidate.toJSON() : typeof candidate.build === "function" ? candidate.build() : undefined)
         : (node as AuraSceneNode | undefined);
+      if (built && sceneDeclaresPhysicsNodes([built])) pendingNodesDeclarePhysics = true;
       pendingNodesVersion += 1;
       const parentId = typeof addOptions === "string" ? addOptions : addOptions?.parent;
       return (built ? registerPendingNode(built, parentId) : undefined) as AuraRuntimeNodeHandle;
@@ -1172,7 +1173,24 @@ function createDeferredFullAuraApp(
     real: () => realApp!.physics,
     layers: (options.physics as { readonly layers?: AuraCollisionLayers } | undefined)?.layers
   });
-  const physicsFacade = physicsHandoff.facade;
+  // Declared bodies the core app will stage at mount: the initial or replacement scene's, or nodes added before it.
+  let pendingNodesDeclarePhysics = false;
+  const premountBodiesDeclared = (): boolean => pendingNodesDeclarePhysics || sceneDeclaresPhysicsNodes(currentSnapshot.nodes);
+  // With no declared body the empty registry is the true pre-mount answer (no body can exist until `createBody`, which
+  // needs the runtime); with declared bodies pending, every read throws the typed PHYSICS_NOT_READY.
+  const emptyBodies = { ids: () => [], all: () => [], has: () => false, get: () => undefined };
+  const physicsFacade = new Proxy(physicsHandoff.facade as object, {
+    get(target, key) {
+      if (key === "bodies" && !realApp && !bootError && !premountBodiesDeclared()) {
+        const pending = Reflect.get(target, key) as Record<string, unknown>;
+        return new Proxy(emptyBodies, {
+          get: (empty, member) => (typeof member === "string" && member in empty) ? Reflect.get(empty, member) : Reflect.get(pending, member)
+        });
+      }
+      return Reflect.get(target, key);
+    },
+    has: (target, key) => Reflect.has(target, key)
+  });
 
   // Before the core adopts it the facade owns the channel; afterwards the core app's disposal closes it.
   const closeAssetChannel = (): void => { if (assetChannel) unbindAppAssetEventScope(facade); };
@@ -1207,7 +1225,9 @@ function createDeferredFullAuraApp(
       ).surface;
       return pendingCompute;
     },
-    get physics() { return physicsFacade as unknown as AuraApp["physics"]; },
+    // Before mount: the on-demand pre-mount surface. Once mounted, the core app's own `app.physics` (same identity and
+    // getter, so e.g. a missing backend throws PHYSICS_BACKEND_MISSING from the read, as on a core app).
+    get physics() { return realApp ? realApp.physics : (physicsFacade as unknown as AuraApp["physics"]); },
     input: (inputOptions: GameInputOptions): GameInputController => createDeferredInputController(inputOptions),
     setOutputOverlay: (overlaySpec: Record<string, unknown>) => deferOverlay(overlaySpec),
     screenshot: (screenshotOptions?: Parameters<AuraApp["screenshot"]>[0]) => realApp ? realApp.screenshot(screenshotOptions) : ({ width: 0, height: 0, dataUrl: "", backend: fallbackBackend } as unknown as ReturnType<AuraApp["screenshot"]>),
