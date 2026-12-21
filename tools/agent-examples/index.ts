@@ -24,6 +24,7 @@ import type { ArchiveAdmissionReceipt, SourceEvidenceReference } from "../releas
 import { createA3DProject } from "../../packages/create-aura3d/src/index";
 import { extractPackedArchive } from "../docs-codeblocks/index";
 import { assertPackedInstall, candidateClosure, PACKED_CANDIDATE_DIR, packedConsumerEnvironment, packedSpec, stagePackedArchives, substitutePackedCandidates } from "../package-clean-install/index";
+import { hasRouteSource } from "../route-source/index.js";
 
 export interface ExampleCatalogEntry {
   readonly id: string;
@@ -295,13 +296,7 @@ export function discoverExampleCatalog(root: string): { entries: ExampleCatalogE
     if (!definedPublic && diagnosticNames.test(name)) { exemptions.push({ sourcePath: path, reason: "diagnostic route naming convention" }); continue; }
     const readme = resolve(root, path, "README.md");
     if (!definedPublic && existsSync(readme) && readmeMarksNonPublic(readFileSync(readme, "utf8"), publicReferences.has(path))) { exemptions.push({ sourcePath: path, reason: "README explicitly marks the route non-public" }); continue; }
-    // A leftover directory holding only untracked build output (for example a
-    // removed route's copied public/ decoders) is not an example source.
-    // The same goes for source maps and probe screenshots left behind by a deleted route: only a page, script or
-    // manifest counts as source.
-    const publicDir = resolve(root, path, "public");
-    const hasSource = walkFiles(resolve(root, path)).some((file) => !file.startsWith(`${publicDir}/`) &&
-      /\.(?:html|[cm]?[jt]s|[jt]sx|json)$/i.test(file) && !/\.d\.[cm]?ts$/i.test(file));
+    const hasSource = hasRouteSource(resolve(root, path));
     if (!definedPublic && (!references.has(path) || (!hasSource && !publicReferences.has(path)))) {
       exemptions.push({ sourcePath: path, reason: "no current public documentation or classified example" });
       continue;

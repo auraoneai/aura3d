@@ -34,7 +34,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -117,7 +117,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -200,7 +200,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -283,7 +283,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
@@ -366,7 +366,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         },
         {
           "path": "packages/engine/src/agent-api/camera/rigs/orbit.ts",
@@ -1092,7 +1092,7 @@
         },
         {
           "path": "tools/agent-examples/index.ts",
-          "sha256": "cc9d8e46dcf2a1074566e5e3d5f1b8fd08a43cd05bee1b1234e3f3457ecff49c"
+          "sha256": "1046306ffc9a638b2228b155913cb316493f0cfc80913a9d74aad1ba6f8bb21a"
         }
       ],
       "regions": [
