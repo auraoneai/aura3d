@@ -562,7 +562,7 @@ describe("PBR detail shader integration", () => {
       expect(active?.generatedProgram?.features.shadows.cascades).toBe(0);
       expect(active?.fragment).toContain("uniform sampler2D u_contactShadowMask;");
       expect(active?.fragment).toContain("u_contactShadowMaskStrength <= 0.0");
-      expect(active?.fragment).toContain("radiance *= a3dContactShadowMaskFactor(");
+      expect(active?.fragment).toContain("radiance *= a3dContactShadowLightFactor(i);");
       expect((device.drawCommands[0]?.uniforms?.get("u_contactShadowMask") as TextureBinding).texture).toBe(mask);
       expect(device.drawCommands[0]?.uniforms?.get("u_contactShadowMaskStrength")).toBe(0.0001);
       expect(device.drawCommands[0]?.uniforms?.get("u_contactShadowMaskViewport")).toEqual([8, 8]);

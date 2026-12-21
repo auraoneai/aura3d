@@ -258,10 +258,61 @@ export function createProductionTexturesObservation(
   };
 }
 
+/**
+ * The temporal post stages that executed on the last frame, read from the C-31 stage trace
+ * (`diagnostics().post.stagesRan`). Both backends run TAA and motion blur as v2 stages rather than legacy
+ * passes: WebGL2 records `S5:history:*` / `S5:seed:*` when the resolve draws (`S5:skip:*` when it cannot),
+ * WebGPU records `S5:taa`; both record `S7:motion-blur-<samples>x<tile>` and the S7 velocity source.
+ */
+export function executedTemporalStages(stagesRan: readonly string[] = []): {
+  readonly taa: boolean;
+  readonly motionBlur: boolean;
+  readonly motionBlurVelocity?: "object" | "override" | "camera";
+} {
+  const taa = stagesRan.some((stage) => stage === "S5:taa" || stage.startsWith("S5:history:") || stage.startsWith("S5:seed:"));
+  const motionBlur = stagesRan.some((stage) => stage.startsWith("S7:motion-blur-"));
+  const source = stagesRan.find((stage) => stage.startsWith("S7:velocity-") || stage === "S7:camera-only-fallback");
+  const motionBlurVelocity = source === undefined ? undefined
+    : source === "S7:velocity-object" ? "object" as const
+      : source === "S7:camera-only-fallback" ? "camera" as const : "override" as const;
+  return { taa, motionBlur, ...(motionBlurVelocity ? { motionBlurVelocity } : {}) };
+}
+
+/** One renderer view's post stage trace and the chain that served its last frame (`Renderer.postDiagnosticViews`). */
+export interface ProductionPostStageView {
+  readonly stagesRan: readonly string[];
+  readonly outcome: string | null;
+}
+
+/**
+ * True for a frame whose temporal stages can only run as v2 stages: the WebGL2 v2 graph (`outcome` `"v2"`) or the
+ * native WebGPU route (`"legacy-chain:backend"`, where TAA is S5 and motion blur S7 of the WGSL chain).
+ */
+function temporalStageAuthoritative(outcome: string | null): boolean {
+  return outcome === "v2" || outcome === "legacy-chain:backend";
+}
+
+/**
+ * Device-observed postprocess state for `app.diagnostics().renderer.runtime.postprocess`. `actualPasses` lists the
+ * passes the frame ran. On frames served by the WebGL2 v2 graph or the native WebGPU route, `taa` and `motion-blur`
+ * come from the stage trace (`views[].stagesRan`): they are listed exactly when S5 / S7 executed, whatever the
+ * legacy plan (`postprocessPassNames`) says. Other frames (flag off, compat.post "3.0", v2 modules loading) keep the
+ * planned names. `temporalStages` reports the same S5 / S7 facts and the S7 velocity source.
+ */
 export function createProductionRuntimePostprocessObservation(
-  diagnostics: RenderDeviceDiagnostics
+  diagnostics: RenderDeviceDiagnostics,
+  views?: readonly ProductionPostStageView[]
 ): AuraRendererRuntimeObservation["postprocess"] {
-  const actualPasses = diagnostics.postprocessPassNames ?? [];
+  const planned = diagnostics.postprocessPassNames ?? [];
+  const traced = views?.filter((view) => temporalStageAuthoritative(view.outcome)) ?? [];
+  const temporal = traced.length > 0 ? executedTemporalStages(traced.flatMap((view) => view.stagesRan)) : undefined;
+  const actualPasses = temporal
+    ? [
+      ...planned.filter((name) => name !== "taa" && name !== "motion-blur"),
+      ...(temporal.motionBlur ? ["motion-blur"] : []),
+      ...(temporal.taa ? ["taa"] : [])
+    ]
+    : planned;
   const pixelBacked = actualPasses.length > 0 && diagnostics.lastError === null;
   return {
     renderPass: actualPasses.length > 0,
@@ -273,7 +324,8 @@ export function createProductionRuntimePostprocessObservation(
     actualPasses,
     fallbackPasses: pixelBacked ? [] : ["direct-render"],
     targetFormat: diagnostics.postprocessTargetFormat,
-    executionMode: diagnostics.postprocessPlan?.executionMode ?? "unknown"
+    executionMode: diagnostics.postprocessPlan?.executionMode ?? "unknown",
+    ...(temporal ? { temporalStages: temporal } : {})
   };
 }
 

@@ -76,7 +76,7 @@ describe("resolvePostTier — S4 god rays / S6 DoF / S7 motion blur (§6.8)", ()
   });
   it("motion blur: off / off / 8 / 12 taps", () => {
     expect(resolved("low").motionBlur).toEqual({ enabled: false });
-    expect(resolved("medium").motionBlur).toEqual({ enabled: false });
+    expect(resolved("medium").motionBlur).toEqual({ enabled: true, samples: 8 });
     expect(resolved("high").motionBlur).toEqual({ enabled: true, samples: 8 });
     expect(resolved("ultra").motionBlur).toEqual({ enabled: true, samples: 12 });
   });

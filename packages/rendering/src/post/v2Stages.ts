@@ -1307,6 +1307,11 @@ function smaaTexturesReady(host: WebGL2DeviceHost, state: PostV2State, token?: P
 
 export interface RunV2HdrStagesOptions {
   /**
+   * Row 22: S6 lens depth when the frame drew transparent surfaces (`renderer/DofTransparentDepth.ts`): the opaque
+   * depth plus every dominant transparent surface. S6 linearizes it separately; S2/S3/S4/S7 keep the forward depth.
+   */
+  readonly dofLensDepth?: RenderTarget;
+  /**
    * R-03b: the WebGL2 fused present composites bloom inside
    * `presentLdrPostprocess`, i.e. AFTER this driver returns. `before-tonemap`
    * custom passes belong after the §6.1 S9/S10 bloom composite, so when the
@@ -2038,7 +2043,24 @@ export function runV2HdrStages(
   }
 
   // ── S6: §8.7 depth of field ───────────────────────────────────────────────
-  if (wantsDof && linZFull) {
+  // Row 22: a frame with transparent surfaces focuses on them: S6 reads the linearized lens depth instead.
+  let lensLinZLease: PostTargetLease | null = null;
+  let dofLinZ = linZFull;
+  // A depth-only snapshot has no colour handle, so read its depth handle directly.
+  const lensDepth = options?.dofLensDepth as unknown as { readonly depthTextureHandle?: WebGLTexture | null } | undefined;
+  if (wantsDof && linZFull && lensDepth?.depthTextureHandle) {
+    lensLinZLease = scratch.acquire({ width: w, height: h, format: "rgba32f", samples: 1, depth: false });
+    dofLinZ = lensLinZLease.target;
+    const lensProg = program(state, gl, "depth-linearize", DEPTH_LINEARIZE_GLSL);
+    draw(host, state, lensProg, asGlTarget(dofLinZ), [lensDepth.depthTextureHandle], (g) => {
+      g.uniform1i(cachedUniformLocation(g, lensProg, "u_depth"), 0);
+      g.uniform2f(cachedUniformLocation(g, lensProg, "u_outputSize"), w, h);
+      g.uniform2f(cachedUniformLocation(g, lensProg, "u_jitterClip"), temporal?.v2?.jitterClip[0] ?? 0, temporal?.v2?.jitterClip[1] ?? 0);
+      writeDepthUniforms(g, lensProg, depthSettings);
+    });
+    recordStage("S6:dof-transparent-depth");
+  }
+  if (wantsDof && dofLinZ) {
     const dof = (pipeline.dof ?? {}) as Partial<DofOptions>;
     const maxBlur = dof.maxBlurPx ?? 16;
     const rings = 3; // High preset; tier table routes Medium → 2 via §6.5
@@ -2050,7 +2072,7 @@ export function runV2HdrStages(
     // GU47 E-C (EC-8): the tilt-shift band replaces the thin-lens CoC.
     const tilt = dofTiltShiftUniform(dof.tiltShift);
     recordStage(tilt[3] > 0 ? `S6:dof-tilt-shift-rings${rings}` : `S6:dof-rings${rings}`);
-    draw(host, state, prefilterProg, asGlTarget(prefilter), [asGlTarget(hdr).colorHandle, asGlTarget(linZFull).colorHandle], (g) => {
+    draw(host, state, prefilterProg, asGlTarget(prefilter), [asGlTarget(hdr).colorHandle, asGlTarget(dofLinZ).colorHandle], (g) => {
       g.uniform1i(cachedUniformLocation(g, prefilterProg, "u_color"), 0);
       g.uniform1i(cachedUniformLocation(g, prefilterProg, "u_linearDepth"), 1);
       g.uniform1f(cachedUniformLocation(g, prefilterProg, "u_focusDistance"), dof.focusDistance ?? 3);
@@ -2087,6 +2109,7 @@ export function runV2HdrStages(
     scratch.release(prefilterLease); scratch.release(nearTileLease); scratch.release(gatherLease);
     replaceHdr(comp, compLease);
   }
+  if (lensLinZLease) scratch.release(lensLinZLease);
 
   // ── S7: §8.8 motion blur (McGuire tile reconstruction) ────────────────────
   const motion = mb.velocity ?? dilatedVelocity;

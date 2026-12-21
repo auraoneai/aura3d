@@ -275,14 +275,15 @@ describe("pre-mount WebGPU gap for the W2 combinations", () => {
     Symbol.for("@aura3d/rendering/webgpu-dof-gap/v1")];
   const dof = { focusDistance: 4 };
 
-  it("admits MSAA, SMAA, vignette, grain, CA, targeted and full-frame outline; still reports unsupported TAA/legacy-only ssao", () => {
+  it("admits MSAA, SMAA, vignette, grain, CA, targeted and full-frame outline, TAA and legacy ssao (row 22)", () => {
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof, vignette: { intensity: 0.3 }, filmGrain: { intensity: 0.1 }, chromaticAberration: { intensity: 0.002 } } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof }, outline: { color: [1, 1, 1, 1], targets: ["ball"] } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof }, outline: { color: [1, 1, 1, 1] } })).toBeUndefined();
-    // AO, SSR, god rays, motion blur, a LUT, SMAA, registered passes and the legacy twins combine; TAA and legacy-only ssao do not.
+    // AO, SSR, god rays, motion blur, a LUT, SMAA, registered passes, the legacy twins, TAA and legacy ssao all combine:
+    // the strict route declines them and the general scene route renders the lens.
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "smaa", dof, motionBlur: {}, ao: {}, ssr: {}, lut: {} } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof, ao: {}, ssr: {}, lut: {} }, ssao: {}, ssr: {}, depthOfField: { focusDepth: 0.1 } })).toBeUndefined();
-    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof, taa: {} }, ssao: {} })).toMatchObject({ missing: ["taa", "ssao"] });
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof, taa: {} }, ssao: {} })).toBeUndefined();
   });
 
   it("admits display stages on Display-P3 output", () => {

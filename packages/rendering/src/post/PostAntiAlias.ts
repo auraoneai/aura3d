@@ -5,8 +5,9 @@
  * sample count from the C-27 tier row, the authored `effects.antiAlias` mode
  * and two runtime facts: rendered pixel count and C-14 velocity coverage.
  * Rules (PRD-03 §6.5):
- *  - MSAA wins below the pixel guard (≤ 2.4 Mpx) for the C-27 `msaaSamples: 4`
- *    tiers, and Ultra falls back to it when velocity coverage fails.
+ *  - The C-27 `postAntiAlias: "taa"` tiers (Medium, High, Ultra) resolve `auto`
+ *    to TAA and fall back to MSAA 4x (below the pixel guard, ≤ 2.4 Mpx) or SMAA
+ *    1x when velocity coverage fails, with reason `TAA_VELOCITY_COVERAGE`.
  *  - TAA needs every item that moved since last frame to carry C-14 history;
  *    static scenes (moving === 0) always qualify.
  *  - SMAA 1x fills the gap: MSAA blocked by the pixel guard while TAA is not
@@ -18,8 +19,8 @@
  *    silently discard the tier's multisampled target. Resolved `fxaa`
  *    always returns `sampleCount: 1`.
  *  - `off` is explicit only.
- *  - Moving High to TAA is CCR-03-4 and is *not* assumed: a `postAntiAlias:
- *    "none"` tier never resolves to `taa` in `auto` mode.
+ *  - A `postAntiAlias: "none"` tier never resolves to `taa` in `auto` mode;
+ *    its AA lives in the multisampled forward target.
  */
 
 import type { AuraQualityTier, AuraQualityTierSettings } from "../contracts/quality";
@@ -105,8 +106,8 @@ export function resolvePostAntiAlias(input: PostAntiAliasInput): PostAntiAliasRe
   }
   // tierMode === "none": the tier's AA lives in the multisampled forward target.
   if (msaaCapable) return { mode: "msaa", sampleCount: 4 };
-  // MSAA blocked by the pixel guard; CCR-03-4 is pending so auto never selects
-  // TAA for a `postAntiAlias: "none"` tier — SMAA 1x is the substitute.
+  // MSAA blocked by the pixel guard; auto never selects TAA for a
+  // `postAntiAlias: "none"` tier, so SMAA 1x is the substitute.
   return { mode: "smaa", sampleCount: 1, reason: pinnedSampleCount === 1 ? "MSAA_SAMPLE_COUNT_PINNED" : "msaa-pixel-guard" };
 }
 

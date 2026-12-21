@@ -1516,7 +1516,8 @@ export async function createProductionRuntimeSceneRenderer(
           outputColorSpace: deviceLost ? "unknown" : readActiveOutputColorSpace(productionRenderer.device, () => webGL2Context(canvas)),
           ...(!deviceLost && productionRenderer.getDepthConvention?.() ? { depth: productionRenderer.getDepthConvention()! } : {}),
           ...frameTimingObservation(productionRenderer),
-          postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics),
+          postprocess: createProductionRuntimePostprocessObservation(latestDeviceDiagnostics,
+            deviceLost ? undefined : productionRenderer.postDiagnosticViews()),
           shadow: {
             ...shadowObservation,
             spot: describeProductionSpotShadow({
