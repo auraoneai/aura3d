@@ -153,8 +153,9 @@ export function createProductionRuntimeCollectedLight(
   castsShadow: boolean
 ): CollectedLight {
   const rect = descriptor.kind === "rect-area";
-  // Physical rect-area emitters cast through the local atlas; the legacy spot proxies of rect/softbox have no shadow map.
-  const supportedShadow = castsShadow && (rect ? descriptor.twoSided !== true : descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox");
+  // Physical rect-area emitters cast through the local atlas (a two-sided one through two opposite tiles); the legacy
+  // spot proxies of rect/softbox have no shadow map.
+  const supportedShadow = castsShadow && (rect || (descriptor.authoredLight !== "rect" && descriptor.authoredLight !== "softbox"));
   const source: Light = descriptor.kind === "directional"
     ? new DirectionalLight(descriptor.name)
     : descriptor.kind === "point"
@@ -256,9 +257,6 @@ const FOUR_PI = 4 * Math.PI;
 export function authoredRectTwoSided(node: AuraLightNode): boolean {
   if (node.twoSided !== undefined && typeof node.twoSided !== "boolean") {
     throw new TypeError("rect/softbox twoSided must be a boolean");
-  }
-  if (node.twoSided === true && (node.shadow === true || (typeof node.shadow === "object" && node.shadow !== null))) {
-    throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rect/softbox lights do not support two-sided shadow maps");
   }
   return node.twoSided === true;
 }

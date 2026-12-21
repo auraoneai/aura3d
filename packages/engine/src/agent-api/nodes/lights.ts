@@ -96,8 +96,10 @@ export interface AuraRectLightOptions {
   readonly twoSided?: boolean;
   /**
    * Cast a soft shadow through the local shadow atlas (physical lighting path): a 120 degree tile from the panel centre
-   * along its normal, receiver filtering widened with the panel size. Not with `twoSided`
-   * (`TWO_SIDED_RECT_SHADOW_UNSUPPORTED`). Counts toward the local shadow budget.
+   * along its normal, filtered with area-light PCSS (blocker search over the panel's projected size, then a penumbra
+   * that grows with the occluder-to-receiver distance) on WebGL2 and WebGPU. `filter: "pcf"` with `softness` keeps a
+   * fixed kernel; `filter: "hard"` one tap. A `twoSided` panel renders two opposite tiles and each receiver samples the
+   * one on its side. Counts toward the local shadow budget (a two-sided panel uses two of the six atlas tiles).
    */
   readonly shadow?: boolean | AuraLocalShadowOptions;
   /** three.js `castShadow`: alias of `shadow: true`. */
@@ -413,8 +415,8 @@ export const lights = {
    */
   /**
    * Rectangular area light. `shadow: true` (or local shadow options) casts a soft shadow through the local shadow atlas:
-   * a 120 degree tile from the panel centre along its normal, with receiver filtering widened with the panel size, on
-   * the physical lighting path. A `twoSided` panel cannot cast (throws `TWO_SIDED_RECT_SHADOW_UNSUPPORTED`).
+   * a 120 degree tile from the panel centre along its normal, filtered with area-light PCSS (contact-hardening penumbra
+   * sized by the panel), on the physical lighting path. A `twoSided` panel casts on both sides through two opposite tiles.
    */
   rect: (options: AuraRectLightOptions = {}) => {
     validateTwoSided(options.twoSided);

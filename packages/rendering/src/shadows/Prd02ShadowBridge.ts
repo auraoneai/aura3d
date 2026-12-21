@@ -32,6 +32,7 @@ import type { RenderDevice } from "../RenderDevice";
 import { Sampler } from "../Sampler";
 import { createPoissonDiskShadowKernel, createShadowFilterKernel, type ShadowFilterKernel } from "../ShadowMap";
 import { localShadowFilter, MAX_SHADOW_SOFTNESS_TEXELS } from "./ReceiverFilter";
+import { AREA_SHADOW_PCSS_FLOATS, areaEmitterHalfExtents, areaEmitterKernelShape, areaEmitterTileAxes, areaShadowLimits, areaShadowTapTier, areaShadowUsesPcss } from "./AreaShadowPcss";
 import { isShadowPcfTapTier } from "./ShadowFilterTier";
 import { TextureBinding } from "../TextureBinding";
 import type { QrFlags } from "../contracts/core";
@@ -202,10 +203,15 @@ export const RECT_SHADOW_DEFAULT_RANGE = 40;
 /** Local shadow tile edge on the Low tier (the default tile is 256 px). */
 export const LOW_TIER_LOCAL_TILE_SIZE = 128;
 
-/** A shadow-casting spot / point / rect light of the compiled source and its PRD-02 shadow-system input. */
+/**
+ * A shadow-casting spot / point / rect light of the compiled source and its PRD-02 shadow-system input. A two-sided
+ * rect light yields two entries: its front tile (along the light's direction) and, right after it, its back tile
+ * (`back: true`, the opposite direction). Receivers pick the tile by the side of the emitter plane they are on.
+ */
 export interface Prd02LocalShadowLight {
   readonly input: ShadowSystemLocalLight;
   readonly light: CollectedLight;
+  readonly back?: boolean;
 }
 
 /**
@@ -222,15 +228,18 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
   for (const light of collected) {
     if (!light.castsShadow || !isLightVisibleInHierarchy(light.source, root)) continue;
     if (light.kind !== "spot" && light.kind !== "point" && light.kind !== "rect-area") continue;
-    // A rect area light casts from its centre along its normal through a spot-style tile (RECT_SHADOW_HALF_ANGLE).
+    // A rect area light casts from its centre along its normal through a spot-style tile (RECT_SHADOW_HALF_ANGLE); a
+    // two-sided panel adds the opposite tile right after it.
     const rect = light.kind === "rect-area";
-    out.push({
+    const sides = rect && light.twoSided === true ? [false, true] : [false];
+    for (const back of sides) out.push({
       light,
+      ...(back ? { back: true } : {}),
       input: {
         shadowIndex: out.length,
         kind: light.kind === "point" ? "point" : "spot",
         position: light.position,
-        direction: light.kind === "point" ? [0, -1, 0] : light.direction,
+        direction: light.kind === "point" ? [0, -1, 0] : back ? [-light.direction[0], -light.direction[1], -light.direction[2]] : light.direction,
         range: rect ? (light.range > 0 ? light.range : RECT_SHADOW_DEFAULT_RANGE) : light.range,
         ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : rect ? { outerAngleRadians: RECT_SHADOW_HALF_ANGLE } : {}),
         ...(light.localShadow?.variance ? { variance: light.localShadow.variance } : {}),
@@ -703,7 +712,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     tier,
     ...(cascadeUse ? { cascadeUse } : {})
   });
-  const localShadows = bridgeLocalShadows(uniforms, localLights);
+  const localShadows = bridgeLocalShadows(uniforms, localLights, tier);
   recordLocalShadowReceivers(system, localLightObjects);
   if (!sun) {
     if (!localShadows.rawTexture && !localShadows.texture) {
@@ -777,11 +786,14 @@ function spotTileFov(outerAngleRadians: number | undefined): number {
  * GU47 eint (EB-3): this frame's atlas tiles as `ForwardShadowMapOptions.localShadows`. A light gets a slot only when
  * all its tiles were kept, in face order (a spot 1, a point 6 consecutive).
  * Graph receivers use the raw binding; depth-texture backends also expose a
- * comparison binding for the existing generated forward shaders.
+ * comparison binding for the existing generated forward shaders. A two-sided rect light's back tile must be the slot
+ * right after its front tile; rect lights also get their area-PCSS rows (`pcss`, shadows/AreaShadowPcss.ts).
+ * @internal Exported for unit tests.
  */
-function bridgeLocalShadows(
+export function bridgeLocalShadows(
   uniforms: Prd02ShadowFrameUniforms,
-  lights: readonly Prd02LocalShadowLight[]
+  lights: readonly Prd02LocalShadowLight[],
+  tier: AuraQualityTierSettings = QUALITY_TIERS.high
 ): ForwardLocalShadowOptions {
   const tilesByLight = new Map<number, number[]>();
   const pairs = uniforms.perLightShadowIndex;
@@ -794,42 +806,72 @@ function bridgeLocalShadows(
   const atlasSize = atlas && atlas.width > 0 ? atlas.width : LOCAL_ATLAS_FALLBACK_SIZE;
   const texelScale = new Float32Array(8);
   const slots = new Map<CollectedLight, number>();
+  // A two-sided rect light's back tile (the next slot after its front tile), keyed by the light.
+  const backSlots = new Map<CollectedLight, number>();
   const blockSlots = uniforms.localShadowSlots;
   if (blockSlots && atlas) {
     // Block plan: one sampling slot per light. Element 6 marks the plan for the receivers (elements 0..5 are per slot).
     texelScale[LOCAL_SHADOW_BLOCK_PLAN_MARKER] = 1;
-    for (const { input, light } of lights) {
+    for (const { input, light, back } of lights) {
       const slot = blockSlots.findIndex((entry) => entry.lightIndex === input.shadowIndex);
       if (slot < 0) continue;
       texelScale[slot] = blockSlots[slot]!.texelScale;
-      slots.set(light, slot);
+      (back ? backSlots : slots).set(light, slot);
     }
   }
-  for (const { input, light } of atlas && !blockSlots ? lights : []) {
+  for (const { input, light, back } of atlas && !blockSlots ? lights : []) {
     const tiles = tilesByLight.get(input.shadowIndex) ?? [];
     if (tiles.length !== (input.kind === "point" ? 6 : 1) || tiles.some((tile, face) => tile !== tiles[0]! + face)) continue;
     const tanHalfFov = input.kind === "point" ? 1 : Math.tan(spotTileFov(input.outerAngleRadians) / 2);
     for (const tile of tiles) {
       texelScale[tile] = (2 * tanHalfFov) / Math.max(1, (uniforms.localShadowData[tile * 4 + 2] ?? 0) * atlasSize);
     }
-    slots.set(light, tiles[0]!);
+    (back ? backSlots : slots).set(light, tiles[0]!);
   }
+  // A back tile counts only right after its front tile (the receivers address it as front + 1).
+  for (const [light, slot] of backSlots) if (slots.get(light) !== slot - 1) backSlots.delete(light);
   const receivers = new Float32Array(24);
-  for (const [light, slot] of slots) {
+  const writeReceiver = (light: CollectedLight, slot: number, faces: number) => {
     const options = light.localShadow;
     const code = localShadowFilter(options).code;
     // All slots share one sampler. Use nearest if any slot has an explicit
     // kernel. The last spare scale component tells legacy slots to interpolate.
     if (code !== 0) texelScale[7] = 1;
     const flags = 4 * code + (options?.bias !== undefined ? 1 : 0) + (options?.normalBiasUnits === "world" ? 2 : 0);
-    const faces = light.kind === "point" && !blockSlots ? 6 : 1;
     for (let face = 0; face < faces; face++) {
       receivers.set([options?.intensity ?? 1, options?.bias ?? 0, options?.normalBias ?? LOCAL_NORMAL_BIAS_TEXELS, flags], 4 * (slot + face));
+    }
+  };
+  for (const [light, slot] of slots) writeReceiver(light, slot, light.kind === "point" && !blockSlots ? 6 : 1);
+  for (const [light, slot] of backSlots) writeReceiver(light, slot, 1);
+  // Area-light PCSS (shadows/AreaShadowPcss.ts): the emitter's projected half axes and limits per rect tile.
+  let pcss: Float32Array | undefined;
+  const lowTier = tier === QUALITY_TIERS.low || tier.shadow === QUALITY_TIERS.low.shadow;
+  const mediumTier = tier === QUALITY_TIERS.medium || tier.shadow === QUALITY_TIERS.medium.shadow;
+  for (const [light, slot] of slots) {
+    if (light.kind !== "rect-area") continue;
+    const back = backSlots.get(light);
+    const usesPcss = areaShadowUsesPcss(light);
+    if (!usesPcss && back === undefined) continue;
+    pcss ??= new Float32Array(AREA_SHADOW_PCSS_FLOATS);
+    const shape = areaEmitterKernelShape(light);
+    const tapTier = areaShadowTapTier(light, lowTier, mediumTier);
+    const half = areaEmitterHalfExtents(light);
+    const right = light.right ?? [1, 0, 0];
+    const up = light.up ?? [0, 1, 0];
+    const sides: [number, readonly [number, number, number], boolean][] = [[slot, light.direction, back !== undefined]];
+    if (back !== undefined) sides.push([back, [-light.direction[0], -light.direction[1], -light.direction[2]], false]);
+    for (const [tile, axis, front] of sides) {
+      if (tile < 0 || tile > 5) continue;
+      const axes = usesPcss ? areaEmitterTileAxes(uniforms.localShadowMatrices, uniforms.localShadowData, tile, light.position, axis, right, up, half) : [0, 0, 0, 0];
+      pcss.set(axes, tile * 8);
+      pcss.set(areaShadowLimits(front, shape, tapTier, usesPcss), tile * 8 + 4);
     }
   }
   return {
     receivers,
     slots,
+    ...(pcss ? { pcss } : {}),
     ...(atlas && slots.size > 0 ? {
       rawTexture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: NEAREST_CLAMP, required: true }),
       ...(atlas.format === "depth24" ? { texture: new TextureBinding({ name: "u_localShadowAtlas", texture: atlas, sampler: texelScale[7] ? LOCAL_NEAREST_COMPARE : LOCAL_COMPARE, required: true }) } : {})

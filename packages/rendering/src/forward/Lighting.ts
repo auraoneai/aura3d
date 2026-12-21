@@ -237,6 +237,8 @@ let zeroLocalShadowMatricesF32: Float32Array | undefined;
 let zeroLocalShadowRectsF32: Float32Array | undefined;
 const getZeroPcfSamplesF32 = (): Float32Array => zeroPcfSamplesF32 ??= new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4);
 const getZeroLocalShadowMatricesF32 = (): Float32Array => zeroLocalShadowMatricesF32 ??= new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 16);
+let zeroAreaShadowPcssF32: Float32Array | undefined;
+const getZeroAreaShadowPcssF32 = (): Float32Array => zeroAreaShadowPcssF32 ??= new Float32Array(48);
 const getZeroLocalShadowRectsF32 = (): Float32Array => zeroLocalShadowRectsF32 ??= new Float32Array(MAX_FORWARD_LOCAL_SHADOW_TILES * 4);
 const ZERO_LOCAL_SHADOW_TEXEL_SCALE_F32 = new Float32Array(8);
 const ZERO_POINT_FACE_MATRICES_F32 = new Float32Array(6 * 16);
@@ -375,6 +377,7 @@ export function applyForwardLocalShadowUniforms(
     }
   }
   uniforms.set("u_localShadowTexelScale", bound ? localShadows!.texelScale : ZERO_LOCAL_SHADOW_TEXEL_SCALE_F32);
+  if (shader.reflection.uniforms.has("u_localShadowPcss")) uniforms.set("u_localShadowPcss", bound && localShadows!.pcss ? localShadows!.pcss : getZeroAreaShadowPcssF32());
   const strength = bound && !receiveShadowDisabled(item) ? Math.min(1, Math.max(0, localShadows!.strength)) : 0;
   uniforms.set("u_localShadowParams", [
     strength,

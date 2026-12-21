@@ -1,4 +1,5 @@
 import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_SHAPES_GLSL, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_GLSL, areaLightBodyGlsl } from "../lighting/AreaLightShapes";
+import { AREA_SHADOW_PCSS_FEATURE, AREA_SHADOW_PCSS_GLSL } from "../shadows/AreaShadowPcss";
 import { TEXTURE_MAPPING_GLSL, mappedBaseUv } from "../shaders/textureMapping";
 import { RECT_CELL_SPAN, RECT_MAX_CELLS } from "../lighting/RectIntegration";
 import { cascadeReceiverGlsl } from "../shadows/CascadeReceiver";
@@ -897,6 +898,11 @@ function forwardLocalShadowReceive(f: ProgramFeatures): boolean {
   return f.lighting === "lit" && f.pass === "forward" && f.shadows.localShadows > 0;
 }
 
+/** The draw shades a rect light with a local shadow slot and per-tile area PCSS data (`AREA_SHADOW_PCSS_FEATURE`). */
+function forwardAreaShadowPcss(f: ProgramFeatures): boolean {
+  return forwardLocalShadowReceive(f) && f.lights.rect > 0 && f.features[AREA_SHADOW_PCSS_FEATURE] === true;
+}
+
 /** The draw's shadow map asks for the contact-hardening (PCSS) sun shadow: a variant of a shadow-receiving program. */
 function forwardContactHardening(f: ProgramFeatures): boolean {
   return forwardShadowReceive(f) && f.features[SHADOW_CONTACT_HARDENING_FEATURE] === true;
@@ -923,8 +929,10 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   // Shaped / textured / anisotropic area lights replace the plain rect body (lighting/AreaLightShapes.ts).
   const areaShapes = f.features[AREA_LIGHT_SHAPES_FEATURE] === true;
   const areaTextured = areaShapes && f.features[AREA_LIGHT_TEXTURE_FEATURE] === true;
+  // Area-light PCSS (shadows/AreaShadowPcss.ts): rect lights take the blocker search and two-sided tile selection.
+  const areaPcss = localShadowed && forwardAreaShadowPcss(f);
   const rectBody = (row: (index: number) => string): string[] => areaShapes ? areaLightBodyGlsl({
-    row, direct: direct.map((s) => indent(indent(s))), textured: areaTextured, localShadowed,
+    row, direct: direct.map((s) => indent(indent(s))), textured: areaTextured, localShadowed, areaPcss,
     cellSpan: RECT_CELL_SPAN, maxCells: RECT_MAX_CELLS
   }) : [
     `    if (${row(2)}.w > 2.5) {`,
@@ -944,8 +952,9 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
     "      vec3 rectDelta = a3dRectPosition.xyz - v_worldPosition;",
     "      float rectPlane = dot(rectDelta, a3dRectNormal);",
     "      if (a3dRectUpData.w <= 0.5 && rectPlane >= 0.0) continue;",
-    ...(localShadowed ? ["      float a3dAreaShadow = 1.0;",
-      `      a3dAreaShadow = a3dLocalLightShadow(3.0, ${row(4)}.w, a3dRectPosition.xyz, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`] : []),
+    ...(localShadowed ? ["      float a3dAreaShadow = 1.0;", areaPcss
+      ? `      a3dAreaShadow = a3dAreaLightShadow(${row(4)}.w, a3dRectPosition.xyz, a3dRectNormal, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`
+      : `      a3dAreaShadow = a3dLocalLightShadow(3.0, ${row(4)}.w, a3dRectPosition.xyz, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`] : []),
     "      vec3 rectRay = reflect(-V, N);",
     "      float rectDen = dot(rectRay, a3dRectNormal);",
     "      float rectT = rectPlane * rectDen > 0.0 ? abs(rectPlane) / max(abs(rectDen), 0.00001) : 0.0;",
@@ -1380,7 +1389,9 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
     ...(forwardShadowReceive(f) ? [cascadeReceiverGlsl(f.shadows.cascades,
       SHADOW_FORWARD_CHUNK_GLSL + (forwardContactHardening(f) ? SHADOW_CONTACT_HARDENING_CHUNK_GLSL : ""), forwardContactHardening(f))] : []),
-    ...(forwardLocalShadowReceive(f) ? [f.features["a3d.varianceAtlas"] === true ? SHADOW_VARIANCE_ATLAS_GLSL : SHADOW_LOCAL_CHUNK_GLSL] : []),
+    // Area PCSS reads raw atlas depth, so it always takes the raw-sampled (sampler2D) local chunk.
+    ...(forwardLocalShadowReceive(f) ? [f.features["a3d.varianceAtlas"] === true || forwardAreaShadowPcss(f) ? SHADOW_VARIANCE_ATLAS_GLSL : SHADOW_LOCAL_CHUNK_GLSL] : []),
+    ...(forwardAreaShadowPcss(f) ? [AREA_SHADOW_PCSS_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
     ...(outputSrgb && outputPolicy % 3 === 2 ? [MATERIAL_NOISE_GLSL] : []),
     ...(outputSrgb ? [outputPolicy >= 3 ? DISPLAY_TRANSFER_GLSL : f.features[PROGRAM_OUTPUT_TONE_FEATURE] === "neutral" ? OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL : OUTPUT_SRGB_CHUNK_GLSL] : []),

@@ -57,11 +57,12 @@ describe("world-space light targets", () => {
     }
   });
 
-  it("one-sided panels cast through the local atlas when asked; two-sided panels never cast", () => {
-    expect(() => mount({ kind: "light", light: "rect", intensity: 1, twoSided: true, shadow: true })).toThrow(/TWO_SIDED_RECT_SHADOW_UNSUPPORTED/);
-    const twoSided = mount({ kind: "light", light: "rect", intensity: 1, twoSided: true, shadow: false });
-    expect(twoSided.castsShadow).toBe(false);
-    expect(twoSided.source.castsShadow).toBe(false);
+  it("one-sided and two-sided panels cast through the local atlas when asked", () => {
+    const twoSidedCaster = mount({ kind: "light", light: "rect", intensity: 1, twoSided: true, shadow: true });
+    expect(twoSidedCaster.castsShadow).toBe(true);
+    expect(twoSidedCaster.twoSided).toBe(true);
+    // An unrequested panel never takes a caster slot: createProductionRuntimeCollectedLights filters rects without
+    // `shadow` out of the caster selection (covered in area-shadow-pcss.test.ts).
     // Shadows-lights lane (row 13): a one-sided rect area light is a local-atlas caster.
     const oneSided = mount({ kind: "light", light: "rect", intensity: 1, twoSided: false, shadow: true });
     expect(oneSided.castsShadow).toBe(true);

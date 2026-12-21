@@ -184,6 +184,8 @@ export interface AreaLightBodyGlslOptions {
   readonly textured: boolean;
   /** The program samples local shadow tiles (`a3dLocalLightShadow`). */
   readonly localShadowed: boolean;
+  /** Rect shadows use area PCSS and two-sided tile selection (`a3dAreaLightShadow`, shadows/AreaShadowPcss.ts). */
+  readonly areaPcss?: boolean;
   /** `RECT_CELL_SPAN` / `RECT_MAX_CELLS` literals. */
   readonly cellSpan: number;
   readonly maxCells: number;
@@ -248,7 +250,9 @@ export function areaLightBodyGlsl(options: AreaLightBodyGlslOptions): string[] {
     "      float rectPlane = dot(rectDelta, a3dRectNormal);",
     "      if (!a3dAreaTwoSided && a3dAreaShape < 2 && rectPlane >= 0.0) continue;",
     "      float a3dAreaShadow = 1.0;",
-    ...(options.localShadowed ? [`      a3dAreaShadow = a3dLocalLightShadow(3.0, ${row(4)}.w, a3dRectPosition.xyz, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`] : []),
+    ...(options.localShadowed ? [options.areaPcss
+      ? `      a3dAreaShadow = a3dAreaLightShadow(${row(4)}.w, a3dRectPosition.xyz, normalize(a3dRectNormalRaw), v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`
+      : `      a3dAreaShadow = a3dLocalLightShadow(3.0, ${row(4)}.w, a3dRectPosition.xyz, v_worldPosition, N, normalize(a3dRectPosition.xyz - v_worldPosition));`] : []),
     "      vec3 rectRay = reflect(-V, N);",
     "      float rectDen = dot(rectRay, a3dRectNormal);",
     "      float rectT = rectPlane * rectDen > 0.0 ? abs(rectPlane) / max(abs(rectDen), 0.00001) : 0.0;",

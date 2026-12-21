@@ -70,6 +70,12 @@ float auraGraphAtlasShadow(float kind, float slot, vec3 lightPosition, vec3 worl
   }
   if (tile < 0 || tile >= 6) return 1.0;
   vec4 axis = auraGraphLocalShadowClip(tile, face, lightPosition, world);
+  // A two-sided rect light's back tile is the next tile, looking the opposite way from the same centre: a receiver
+  // behind the front tile (w <= 0) whose next tile mirrors that depth takes the back tile.
+  if (kind > 2.5 && axis.w <= 0.0 && tile < 5) {
+    vec4 back = auraGraphLocalShadowClip(tile + 1, -1, lightPosition, world);
+    if (back.w > 0.0 && abs(back.w + axis.w) <= 0.001 * max(1.0, back.w)) { tile += 1; axis = back; }
+  }
   if (axis.w <= 0.0) return 1.0;
   float texelWorld = axis.w * u_localShadowTexelScale[tile / 4][tile - (tile / 4) * 4];
   float nl = clamp(abs(dot(n, l)), 0.0, 1.0);
@@ -136,7 +142,11 @@ fn auraGraphAtlasShadow(kind: f32, slot: f32, lightPosition: vec3<f32>, world: v
     if (aura.u_localShadowTexelScale[1].z > 0.5) { cubeFace = face; } else { tile += face; }
   }
   if (tile < 0 || tile >= 6) { return 1.0; }
-  let axis = auraGraphLocalShadowClip(tile, cubeFace, lightPosition, world);
+  var axis = auraGraphLocalShadowClip(tile, cubeFace, lightPosition, world);
+  if (kind > 2.5 && axis.w <= 0.0 && tile < 5) {
+    let back = auraGraphLocalShadowClip(tile + 1, -1, lightPosition, world);
+    if (back.w > 0.0 && abs(back.w + axis.w) <= 0.001 * max(1.0, back.w)) { tile += 1; axis = back; }
+  }
   if (axis.w <= 0.0) { return 1.0; }
   let row = u32(tile / 4);
   let texelWorld = axis.w * aura.u_localShadowTexelScale[row][u32(tile % 4)];

@@ -390,8 +390,8 @@ export function createProductionRuntimeCollectedLights(
     const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget
       ?? (atlas ? Math.min(MAX_LOCAL_SHADOW_LIGHTS, atlas.maxLocalLights) : undefined));
     const localShadowLights = perLightShadows ?? QUALITY_TIERS[tier].shadow.localShadowLights;
-    // Rect area lights cast through the local atlas like spots (`rectShadowSettings`); two-sided rects cannot (they
-    // throw TWO_SIDED_RECT_SHADOW_UNSUPPORTED when a shadow is requested).
+    // Rect area lights cast through the local atlas like spots (`rectShadowSettings`): real PCSS over the projected
+    // emitter, and a two-sided rect renders a second, opposite tile.
     // An unrequested rect never takes a caster slot (it would steal the implicit sun's), as before rect shadows existed.
     const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
       .filter(({ descriptor }) => descriptor.kind !== "rect-area" || (descriptor.shadowRequested && descriptor.shadowDisabled !== true));
@@ -497,9 +497,11 @@ function warnLocalShadowBudgetOnce(names: readonly string[], budget: number, sou
 
 /**
  * Local-atlas shadow settings of a rect area light: a spot-style tile from the emitter centre along its normal with a
- * 120 degree field (`focus` of the default cone), and receiver PCF widened with the emitter's size so the penumbra
- * scales with the light (a fixed-width approximation of the area light's penumbra, not a blocker search). Receivers more
- * than 60 degrees off the emitter normal are outside the tile and stay lit.
+ * 120 degree field. Receivers run area-light PCSS against it (`shadows/AreaShadowPcss.ts` in the renderer): a blocker
+ * search over the emitter projected from the receiver onto the tile's near plane, then a filter whose kernel is the
+ * emitter scaled by the receiver-to-blocker distance, so contact shadows stay sharp and far ones widen with the panel.
+ * `softness` here is only the fallback PCF radius for receivers without the PCSS program. A two-sided panel renders a
+ * second tile facing the other way. Receivers more than 60 degrees off the emitter normal are outside the tile and stay lit.
  */
 export function rectShadowSettings(light: CollectedLight): { readonly softness: number; readonly sharedTile: true } {
   const size = Math.max(light.width ?? 1, light.height ?? 1);

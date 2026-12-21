@@ -1,3 +1,4 @@
+import { AREA_SHADOW_PCSS_FEATURE } from "./shadows/AreaShadowPcss";
 import { AREA_LIGHT_SHAPES_FEATURE, AREA_LIGHT_TEXTURE_FEATURE, AREA_LIGHT_TEXTURE_UNIFORM, areaLightProgramFeatures, boundAreaLightTexture, resolveAreaLightTextures } from "./lighting/AreaLightShapes";
 import { displacementBounds } from "./materials/displacementBounds";
 import { pcssQualityCode } from "./shadows/ContactHardening.js";
@@ -1423,6 +1424,12 @@ export interface ForwardLocalShadowOptions {
   readonly slopeBiasTexels: number;
   /** Receiver offset along its normal before the lookup, in tile texels. */
   readonly normalBiasTexels: number;
+  /**
+   * Area-light PCSS per tile (`shadows/AreaShadowPcss.ts`, 48 floats = 2 vec4 per tile): the emitter's half axes in
+   * atlas UV at unit depth and the limits / two-sided marker. Set when a rect light holds a slot; programs shading
+   * such a light then select `AREA_SHADOW_PCSS_FEATURE` and sample the raw atlas.
+   */
+  readonly pcss?: Float32Array;
 }
 
 /**
@@ -3103,7 +3110,9 @@ export class ForwardPass extends BaseRenderPass {
     // Portable graphs and native generated WebGPU programs consume the raw
     // atlas; generated WebGL retains the depth-comparison sampler.
     const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && shader.reflection.uniforms.has("u_localShadowAtlas");
-    if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f"))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
+    // Area PCSS (`AREA_SHADOW_PCSS_FEATURE`) reads raw depth on WebGL2 too.
+    const areaPcssProgram = generated && this.lastProgramFeatures?.features[AREA_SHADOW_PCSS_FEATURE] === true;
+    if ((graphRawAtlas || (generated && (device.kind === "webgpu" || atlas?.rawTexture?.texture?.format === "rgba16f" || areaPcssProgram))) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
       if (item.receiveShadow !== false && atlas && activeLocalShadows) {
         const raw = atlas.rawTexture;
         if (!raw || !raw.texture || !raw.validate().ok || raw.texture.dimension !== "2d" || raw.sampler.compare !== undefined
@@ -4164,6 +4173,7 @@ export class ForwardPass extends BaseRenderPass {
           (shadowMap?.localShadows?.slots.size ?? 0) > 0,
           shadowMap?.localShadows !== undefined && shadowMap.localShadows.strength === 0,
           shadowMap?.localShadows?.rawTexture?.texture?.format === "rgba16f",
+          shadowMap?.localShadows?.pcss !== undefined,
           shadowMap?.pointLight !== undefined && shadowMap.pointLight.strength !== 0,
           shadowMap?.spotLight !== undefined && shadowMap.spotLight.strength !== 0
         );
@@ -4298,6 +4308,12 @@ export class ForwardPass extends BaseRenderPass {
     delete selectedFeatures[AREA_LIGHT_SHAPES_FEATURE];
     delete selectedFeatures[AREA_LIGHT_TEXTURE_FEATURE];
     if (mf.lighting === "lit" && axes.lights.rect > 0) Object.assign(selectedFeatures, areaLightProgramFeatures(this.shadedLights()));
+    // Rect shadows through the atlas: real PCSS over the projected emitter and two-sided tile selection.
+    delete selectedFeatures[AREA_SHADOW_PCSS_FEATURE];
+    if (mf.lighting === "lit" && axes.lights.rect > 0 && axes.shadows.localShadows > 0 && this.options.shadowMap?.localShadows?.pcss
+        && this.shadedLights().some((light) => light.kind === "rect-area" && (light as LocalShadowedLight).localShadowSlot !== undefined)) {
+      selectedFeatures[AREA_SHADOW_PCSS_FEATURE] = true;
+    }
     delete selectedFeatures[PROGRAM_CLIPPING_FEATURE];
     if (clipping && clipping.groups.length > 0) selectedFeatures[PROGRAM_CLIPPING_FEATURE] = true;
     // The variant follows the active frame convention, never the material.

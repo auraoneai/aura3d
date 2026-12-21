@@ -239,9 +239,8 @@ export function collectLight(light: Light): CollectedLight {
   if (light.kind === "hemisphere") {
     throw new Error("HEMISPHERE_NOT_PUNCTUAL: HemisphereLight is collected through collectHemisphereLights(), not punctual collectLight()");
   }
-  if (light instanceof RectAreaLight && light.twoSided && light.castsShadow) {
-    throw new Error("TWO_SIDED_RECT_SHADOW_UNSUPPORTED: rectangular lights do not support two-sided shadow maps");
-  }
+  // A two-sided rect light that casts renders two opposite atlas tiles (shadows/Prd02ShadowBridge.ts); receivers pick
+  // the tile by the side of the emitter plane they are on.
   const matrix = matrixElements(light.transform.worldMatrix);
   const position: [number, number, number] = [matrix[12], matrix[13], matrix[14]];
   const direction = light instanceof DirectionalLight
