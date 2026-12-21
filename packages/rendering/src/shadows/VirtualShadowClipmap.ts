@@ -19,7 +19,15 @@ import type { RenderItem } from "../contracts/renderItem";
 import type { VirtualShadowClipmapConfig } from "../contracts/shadows";
 import { cameraDepthOf, itemWorldBounds, standardViewProjection, type CascadeFitterCamera, type DirectionalCascadeFit } from "./DirectionalCascadeFitter";
 
-/** Levels the forward receivers can sample (one cascade slot each). */
+/**
+ * Levels the forward receivers can sample. Each sampled level is one cascade slot: its own 2D map
+ * (`u_shadowMapTexture`, `u_csmMap1..3`) plus one lane of the vec4 split / normal / radius uniforms and one
+ * `csmMatrices` entry in the shared WebGL2 and WebGPU receivers. A fifth map would push the generated WebGPU program
+ * past the 16 sampled textures per stage the default `maxSampledTexturesPerShaderStage` guarantees once base colour,
+ * normal, metal-roughness, occlusion, emissive, DFG, environment, local atlas and contact maps are bound, so the
+ * receivers stay at four. More requested levels are folded into the four (`VirtualShadowClipmap.sampledLevel`): the
+ * nearest level keeps its resolution and the farthest reaches the extent of the last requested level.
+ */
 export const VSM_MAX_SAMPLED_LEVELS = 4;
 /** A level whose dirty pages split into more rectangles than this redraws their bounding rectangle instead. */
 export const VSM_MAX_RECTS_PER_LEVEL = 8;
@@ -54,6 +62,10 @@ export interface VirtualClipmapFrame {
   readonly levels: readonly VirtualClipmapLevelPlan[];
   readonly requestedLevels: number;
   readonly pageTexels: number;
+  /** Set when more levels were requested than sampled: the requested level each sampled slot renders. */
+  readonly foldedLevels?: readonly number[];
+  /** Set by `planFixed`: one level over the sun's fixed `shadow.fit` box. */
+  readonly fixedFit?: boolean;
 }
 
 export interface VirtualClipmapFrameInput {
@@ -178,12 +190,15 @@ function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
 export class VirtualShadowClipmap {
   private levels: LevelState[] = [];
   private casters = new Map<RenderItem, CasterSnapshot>();
+  /** `planFixed`: the fit the cached pages were drawn with. */
+  private fixedKey: number[] | null = null;
   private lastStats: { neededPages: number; renderedPages: number; cachedPages: number; levels: number } = { neededPages: 0, renderedPages: 0, cachedPages: 0, levels: 0 };
 
   constructor(readonly config: VirtualShadowClipmapConfig) {}
 
   reset(): void {
     this.levels = [];
+    this.fixedKey = null;
     this.casters.clear();
   }
 
@@ -195,6 +210,18 @@ export class VirtualShadowClipmap {
   /** World extent of level `l`. */
   levelExtent(level: number): number {
     return this.config.level0ExtentMeters * Math.pow(this.config.levelScaleFactor, level);
+  }
+
+  /**
+   * The requested clipmap level that sampled slot `slot` of `count` renders. With no more levels requested than
+   * sampled, the identity. Otherwise the slots spread evenly (in level index, so geometrically in extent) from level 0
+   * to the last requested level: the near level keeps its texel size, the far one keeps the requested reach, and the
+   * middle levels take a larger scale step.
+   */
+  sampledLevel(slot: number, count: number): number {
+    const requested = Math.max(1, Math.floor(this.config.levels));
+    if (requested <= count || count <= 1) return slot;
+    return Math.round((slot * (requested - 1)) / (count - 1));
   }
 
   plan(input: VirtualClipmapFrameInput): VirtualClipmapFrame {
@@ -242,7 +269,7 @@ export class VirtualShadowClipmap {
     let previousSplit = near;
     let needTotal = 0, renderTotal = 0, cachedTotal = 0;
     for (let l = 0; l < count; l += 1) {
-      const extent = this.levelExtent(l);
+      const extent = this.levelExtent(this.sampledLevel(l, count));
       const pageWorld = extent / pagesPerAxis;
       // Origin hysteresis: keep the previous page origin while the eye stays within VSM_ORIGIN_SLACK_PAGES of it, so
       // a moving camera re-renders a level only every few pages instead of every page (the split below leaves room).
@@ -370,7 +397,82 @@ export class VirtualShadowClipmap {
     }
     this.levels.length = count;
     this.lastStats = { neededPages: needTotal, renderedPages: renderTotal, cachedPages: cachedTotal, levels: count };
-    return { levels: plans, requestedLevels: this.config.levels, pageTexels };
+    return { levels: plans, requestedLevels: this.config.levels, pageTexels, ...(this.config.levels > count ? { foldedLevels: plans.map((_, l) => this.sampledLevel(l, count)) } : {}) };
+  }
+
+  /**
+   * `shadow.fit` + `shadows.vsm`: page caching over the sun's fixed box. The box is one level (`fit`, from
+   * `fitFixedDirectionalShadow`) divided into `mapSize / pageTexels` pages per axis; pages a visible receiver needs and
+   * that a changed caster touched (or that were never drawn) are redrawn, every other page keeps its depth. The level
+   * is invalidated when the fit (box, sun, depth range) or the target changes.
+   */
+  planFixed(input: Omit<VirtualClipmapFrameInput, "eye" | "maxLevels"> & { readonly fit: DirectionalCascadeFit; readonly halfExtents: readonly [number, number] }): VirtualClipmapFrame {
+    const pagesPerAxis = Math.max(4, Math.floor(input.mapSize / this.config.pageTexels));
+    const pageTexels = input.mapSize / pagesPerAxis;
+    const basis = lightBasis(input.lightDirection);
+    const fit = input.fit;
+    const [halfX, halfY] = input.halfExtents;
+    const cx = fit.center[0], cy = fit.center[1];
+    const pageX = (2 * halfX) / pagesPerAxis, pageY = (2 * halfY) / pagesPerAxis;
+    const target = input.targets?.[0];
+    const pageCount = pagesPerAxis * pagesPerAxis;
+    const fitKey = Array.from(fit.drawViewProjection);
+    let state = this.levels[0];
+    let invalidated = false;
+    if (!state || state.pages !== pagesPerAxis || state.target !== target || !this.fixedKey
+      || this.fixedKey.some((v, i) => Math.abs(v - fitKey[i]!) > 1e-9)) {
+      state = { originX: cx, originY: cy, zLo: fit.near ?? 0, zHi: fit.far ?? 0, pages: pagesPerAxis, direction: basis.forward, target, valid: new Uint8Array(pageCount) };
+      this.levels = [state];
+      this.fixedKey = fitKey;
+      invalidated = true;
+    }
+    const markRange = (box: { x0: number; x1: number; y0: number; y1: number }, into: Uint8Array, value: number): void => {
+      if (box.x1 < cx - halfX || box.x0 > cx + halfX || box.y1 < cy - halfY || box.y0 > cy + halfY) return;
+      const a0 = Math.floor((Math.max(box.x0, cx - halfX) - (cx - halfX)) / pageX), a1 = Math.floor((Math.min(box.x1, cx + halfX - 1e-9) - (cx - halfX)) / pageX);
+      const b0 = Math.floor((Math.max(box.y0, cy - halfY) - (cy - halfY)) / pageY), b1 = Math.floor((Math.min(box.y1, cy + halfY - 1e-9) - (cy - halfY)) / pageY);
+      for (let y = Math.max(0, b0); y <= Math.min(pagesPerAxis - 1, b1); y += 1) {
+        for (let x = Math.max(0, a0); x <= Math.min(pagesPerAxis - 1, a1); x += 1) into[y * pagesPerAxis + x] = value;
+      }
+    };
+    const seen = new Set<RenderItem>();
+    const removed: CasterSnapshot[] = [];
+    for (const caster of input.casters) {
+      seen.add(caster);
+      const snapshot = casterSnapshot(caster);
+      const previous = this.casters.get(caster);
+      const changed = !previous || snapshot.dynamic || !sameKey(previous.key, snapshot.key);
+      this.casters.set(caster, snapshot);
+      if (invalidated || !changed) continue;
+      if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
+      else state.valid.fill(0);
+      if (previous?.bounds) markRange(lightBox(previous.bounds, basis), state.valid, 0);
+    }
+    for (const [item, snapshot] of this.casters) if (!seen.has(item)) { removed.push(snapshot); this.casters.delete(item); }
+    if (!invalidated) for (const snapshot of removed) if (snapshot.bounds) markRange(lightBox(snapshot.bounds, basis), state.valid, 0);
+    const needed = new Uint8Array(pageCount);
+    const vp = standardViewProjection(input.camera.viewProjectionMatrix, cameraDepthOf(input.camera));
+    if (input.receivers) {
+      for (const item of input.receivers) {
+        const b = itemWorldBounds(item);
+        if (!b || outsideFrustum(b, vp)) continue;
+        markRange(lightBox(b, basis), needed, 1);
+      }
+    } else needed.fill(1);
+    let neededPages = 0, cachedPages = 0;
+    const dirty = new Uint8Array(pageCount);
+    for (let i = 0; i < pageCount; i += 1) {
+      if (!needed[i]) continue;
+      neededPages += 1;
+      if (state.valid[i]) cachedPages += 1; else dirty[i] = 1;
+    }
+    const rects = mergePageRects(dirty, pagesPerAxis, pageTexels, fit.drawViewProjection);
+    let renderedPages = 0;
+    for (const rect of rects) {
+      for (let y = rect.py0; y < rect.py1; y += 1) for (let x = rect.px0; x < rect.px1; x += 1) state.valid[y * pagesPerAxis + x] = 1;
+      renderedPages += (rect.px1 - rect.px0) * (rect.py1 - rect.py0);
+    }
+    this.lastStats = { neededPages, renderedPages, cachedPages, levels: 1 };
+    return { levels: [{ fit, pagesPerAxis, neededPages, cachedPages, rects, renderedPages, invalidated }], requestedLevels: this.config.levels, pageTexels, fixedFit: true };
   }
 
   /** Forget the validity of every page (call when the targets' contents are lost or a draw failed). */

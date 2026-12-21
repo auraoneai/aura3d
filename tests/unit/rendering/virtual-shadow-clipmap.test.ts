@@ -24,6 +24,7 @@ import { prd02ShadowDiagnostics } from "../../../packages/rendering/src/shadows/
 import { forwardShadedLights } from "../../../packages/rendering/src/ForwardPass";
 import { mergePageRects, VirtualShadowClipmap, VSM_MAX_SAMPLED_LEVELS } from "../../../packages/rendering/src/shadows/VirtualShadowClipmap";
 import { SHADOW_LOCAL_CHUNK_GLSL } from "../../../packages/rendering/src/program/chunks/shadow_forward.glsl";
+import { fitFixedDirectionalShadow } from "../../../packages/rendering/src/shadows/DirectionalCascadeFitter";
 import { applyAdvancedShadowConfig, advancedShadowNodes, createPrd02ShadowOptions } from "../../../packages/engine/src/agent-api/compiler/shadows";
 import { createProductionRuntimeCollectedLights, resolveProductionShadowCasterSelection } from "../../../packages/engine/src/agent-api/compiler/observations";
 import { shadowsAtlas, shadowsRayTraced, shadowsVsm } from "../../../packages/engine/src/agent-api/nodes/virtualShadows";
@@ -79,10 +80,43 @@ describe("VirtualShadowClipmap page planning", () => {
     expect(frame.levels.every((level) => level.invalidated)).toBe(true);
   });
 
-  it("caps sampled levels at four and reports the request", () => {
-    const frame = plan(new VirtualShadowClipmap({ ...VSM, levels: 6 }), []);
+  it("folds more requested levels into the four sampled ones: near resolution and far reach are kept", () => {
+    const clip = new VirtualShadowClipmap({ ...VSM, levels: 6 });
+    const frame = plan(clip, []);
     expect(frame.levels).toHaveLength(VSM_MAX_SAMPLED_LEVELS);
     expect(frame.requestedLevels).toBe(6);
+    expect(frame.foldedLevels).toEqual([0, 2, 3, 5]);
+    const extents = frame.levels.map((level) => Math.round(2 * level.fit.radius / Math.SQRT2));
+    expect(extents).toEqual([16, 256, 1024, 16384]);
+    for (let i = 1; i < frame.levels.length; i += 1) expect(frame.levels[i]!.fit.splitFar).toBeGreaterThan(frame.levels[i - 1]!.fit.splitFar);
+    // Four or fewer requested levels: no folding (regression).
+    expect(plan(new VirtualShadowClipmap(VSM), []).foldedLevels).toBeUndefined();
+    expect(new VirtualShadowClipmap({ ...VSM, levels: 8 }).sampledLevel(3, 4)).toBe(7);
+  });
+
+  it("fixed shadow.fit box: one cached level, only changed casters' pages redraw", () => {
+    const clip = new VirtualShadowClipmap(VSM);
+    const cam = camera(24);
+    const lightDirection = [-0.4, -0.8, -0.45] as const;
+    const fit = fitFixedDirectionalShadow({ box: { center: [0, 0, 0], halfExtents: [20, 10] }, lightDirection, mapSize: 2048, casters: [] });
+    const input = (casters: readonly RenderItem[]) => ({
+      camera: { viewProjectionMatrix: cam.viewProjectionMatrix, near: cam.near, far: cam.far }, lightDirection, mapSize: 2048,
+      casters, receivers: [floor()], fit, halfExtents: [20, 10] as const
+    });
+    const a = box(0, 0), b = box(8, 4);
+    const first = clip.planFixed(input([a, b]));
+    expect(first.fixedFit).toBe(true);
+    expect(first.levels).toHaveLength(1);
+    expect(first.levels[0]!.invalidated).toBe(true);
+    expect(first.levels[0]!.renderedPages).toBeGreaterThan(0);
+    const second = clip.planFixed(input([a, b]));
+    expect(second.levels[0]!.renderedPages).toBe(0);
+    expect(second.levels[0]!.cachedPages).toBe(second.levels[0]!.neededPages);
+    const moved = { ...b, modelMatrix: new Float32Array(trs(9, 0.5, 4)) } as RenderItem;
+    const third = clip.planFixed(input([a, moved]));
+    expect(third.levels[0]!.invalidated).toBe(false);
+    expect(third.levels[0]!.renderedPages).toBeGreaterThan(0);
+    expect(third.levels[0]!.renderedPages).toBeLessThan(first.levels[0]!.renderedPages);
   });
 
   it("allocates only pages visible receivers need, and keeps clean pages on the next frame", () => {
@@ -175,6 +209,47 @@ describe("shadows.vsm through the bridge and the shadow system", () => {
     expect(again.casterDraws).toBe(0);
   });
 
+  it("a fixed shadow.fit sun with vsm renders one cached box map", () => {
+    const device = new MockRenderDevice();
+    const lights = [light("directional", "sun")];
+    const items = [floor(), box(0, 0), box(2, -3)];
+    const fitted = { ...prd02Shadows, cascades: 1, fit: { center: [0, 0, 0], halfExtents: [12, 12] } };
+    const frame = () => {
+      device.beginFrame(1280, 720);
+      const map = executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: fitted }, collectedLights: lights } as never, items, receivers: items, camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return map;
+    };
+    const map = frame();
+    expect(map?.cascades).toBeUndefined();
+    const vsm = prd02ShadowDiagnostics(device)!.shadows[0]!.virtualShadowMap!;
+    expect(vsm.levels).toHaveLength(1);
+    expect(vsm.levels[0]!.renderedPages).toBeGreaterThan(0);
+    frame();
+    expect(prd02ShadowDiagnostics(device)!.shadows[0]!.virtualShadowMap!.levels[0]!.renderedPages).toBe(0);
+  });
+
+  it("a variance-filtered sun keeps vsm: levels filter whole once, then only redrawn pages", () => {
+    const device = new MockRenderDevice();
+    const lights = [light("directional", "sun")];
+    const items = [floor(), box(0, 0)];
+    const variance = { ...prd02Shadows, filter: "vsm" };
+    const frame = (casters: readonly RenderItem[]) => {
+      device.beginFrame(1280, 720);
+      executePrd02BridgedShadowMap({ device, source: { shadow: { enabled: true, prd02Shadows: variance }, collectedLights: lights } as never, items: casters, receivers: casters, camera: camera(), flags: FLAGS_ON });
+      device.endFrame();
+      return prd02ShadowDiagnostics(device)!;
+    };
+    const first = frame(items);
+    expect(first.shadows[0]!.virtualShadowMap!.levels).toHaveLength(4);
+    expect(first.variancePassCount).toBe(2 * 4);
+    const second = frame(items);
+    expect(second.variancePassCount).toBe(0);
+    const moved = [floor(), { ...items[1]!, modelMatrix: new Float32Array(trs(0.5, 0.5, 0)) } as RenderItem];
+    const third = frame(moved);
+    expect(third.variancePassCount).toBeGreaterThan(0);
+  });
+
   it("without vsm the cascade path is unchanged (no virtualShadowMap row)", () => {
     const device = new MockRenderDevice();
     const { vsm: _vsm, ...plain } = prd02Shadows;
@@ -210,6 +285,20 @@ describe("engine compile: shadows.vsm / atlas / rayTraced nodes", () => {
     expect(options.prd02Shadows!.cascades).toBe(3);
     expect(options.prd02Shadows!.strength).toBe(0.8);
     expect(options.prd02Shadows!.normalBiasUnits).toBe("world");
+  });
+
+  it("vsm with a fixed fit or a variance filter applies instead of warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const base = createPrd02ShadowOptions({ nodes: [] } as never, { tier: "high" }).prd02Shadows!;
+    const nodes = advancedShadowNodes({ nodes: [shadowsVsm({ levels: 3 }).toJSON()] } as never);
+    const fitted = applyAdvancedShadowConfig({ ...base, fit: { center: [0, 0, 0], halfExtents: [10, 10] } } as never, nodes, true);
+    expect(fitted.vsm?.levels).toBe(3);
+    expect(fitted.cascades).toBe(1);
+    const filtered = applyAdvancedShadowConfig({ ...base, filter: "vsm" } as never, nodes, true);
+    expect(filtered.vsm?.levels).toBe(3);
+    expect(filtered.filter).toBe("vsm");
+    expect(warn.mock.calls.some(([message]) => /SHADOW_VSM_(FIXED_FIT|VARIANCE_FILTER)/.test(String(message)))).toBe(false);
+    warn.mockRestore();
   });
 
   it("vsm without a sun warns and changes nothing", () => {

@@ -145,7 +145,8 @@ export function prd02ShadowConfig(
   const fit = fixedShadowBoxOf(compiled?.fit);
   // A fixed `shadow.fit` box is one cascade by definition (5.7.0).
   const request = compiled?.requestedCascadeCount ?? compiled?.cascades ?? options?.cascadeCount ?? tier.shadow.cascades;
-  const vsm = !fit && compiled?.vsm && Number.isFinite(compiled.vsm.levels) && compiled.vsm.levels >= 1 ? compiled.vsm : undefined;
+  // `shadows.vsm` with a fixed box caches the box's pages (one level); with cascades it is the clipmap.
+  const vsm = compiled?.vsm && Number.isFinite(compiled.vsm.levels) && compiled.vsm.levels >= 1 ? compiled.vsm : undefined;
   const cascades = fit || !csmOn ? 1 : vsm ? clampCascades(vsm.levels) : clampCascades(compiled?.cascades ?? request);
   const far = cameraFar ?? 200;
   return {

@@ -50,7 +50,12 @@ export class VarianceShadowPass {
     return target;
   }
 
-  filter(source: RenderTarget, label: string, views: readonly { rect: AtlasTile["scissor"]; settings?: VarianceSettings }[]): Texture {
+  /**
+   * Filters each view's `rect` of `source` into the persistent result target of `label` (other texels keep their
+   * previous result). Taps clamp to `bounds` (default: the rect, so atlas tiles never bleed into each other); the
+   * horizontal pass covers `horizontalRect` (default: the rect) so the vertical pass reads fresh texels.
+   */
+  filter(source: RenderTarget, label: string, views: readonly { rect: AtlasTile["scissor"]; settings?: VarianceSettings; bounds?: AtlasTile["scissor"]; horizontalRect?: AtlasTile["scissor"] }[]): Texture {
     const size = source.width;
     const result = this.target("vsm-" + label, size);
     const temp = this.target(label === "atlas" ? "vsm-local-temp" : "vsm-sun-temp", size);
@@ -58,11 +63,11 @@ export class VarianceShadowPass {
     if (!depth) throw new Error("SHADOW_VSM_DEPTH_UNAVAILABLE");
     const previous = this.device.getRenderTarget?.() ?? null;
     try {
-      for (const { rect, settings } of views) {
+      for (const { rect, settings, bounds: clampRect = rect, horizontalRect = rect } of views) {
         const kernel = varianceKernel(settings ?? DEFAULT_VARIANCE_SETTINGS);
-        const y = this.device.kind === "webgpu" ? size - rect.y - rect.height : rect.y;
-        const bounds = [rect.x, y, rect.x + rect.width - 1, y + rect.height - 1];
-        const draw = (src: Texture, dst: RenderTarget, axis: number[], phase: string) => {
+        const y = this.device.kind === "webgpu" ? size - clampRect.y - clampRect.height : clampRect.y;
+        const bounds = [clampRect.x, y, clampRect.x + clampRect.width - 1, y + clampRect.height - 1];
+        const draw = (src: Texture, dst: RenderTarget, axis: number[], phase: string, scissor = rect) => {
           this.device.setRenderTarget(dst);
           (this.device.drawChecked ?? this.device.draw).call(this.device, {
             label: "vsm-" + label + "-" + phase, topology: "triangles", vertexCount: 3,
@@ -72,12 +77,12 @@ export class VarianceShadowPass {
               ["u_depth", new TextureBinding({ name: "u_depth", texture: src, sampler: nearest, required: true })],
               ["u_axis", axis], ["u_bounds", bounds], ["u_kernel", kernel]
             ]),
-            renderState: { ...DEFAULT_RENDER_STATE, blend: false, depthTest: false, depthWrite: false, cullMode: "none", scissor: rect }
+            renderState: { ...DEFAULT_RENDER_STATE, blend: false, depthTest: false, depthWrite: false, cullMode: "none", scissor }
           });
         };
         if (!settings) draw(depth, result, [0, 0], "copy");
         else {
-          draw(depth, temp, [1, 0], "horizontal");
+          draw(depth, temp, [1, 0], "horizontal", horizontalRect);
           draw(temp.colorTexture, result, [0, 1], "vertical");
         }
       }

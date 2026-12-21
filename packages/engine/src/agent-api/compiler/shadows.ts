@@ -625,10 +625,12 @@ export function createPrd02ShadowOptions(
 
 /**
  * Folds `shadows.vsm` and `shadows.atlas` into the resolved sun config:
- * - vsm: `vsm` levels (clamped to the four the receivers sample; a clamp is reported by the renderer as
- *   `shadow.vsm.levels-clamped`), `cascades` = levels, strength = `intensity`, `pcfRadius` → receiver `softness`,
- *   `normalBias` in world metres, `poolProfile: "mobile"` halves the map size (min 1024). A fixed `shadow.fit` box wins
- *   (one map) and a VSM-filtered (`filter: "vsm"`) sun keeps cascades; both are warned once. No shadow-casting sun:
+ * - vsm: `vsm` levels (the receivers sample four; more are folded into the four by the renderer, which keeps the near
+ *   level's resolution and the last level's reach, reported as `shadow.vsm.levels-folded`), `cascades` = levels,
+ *   strength = `intensity`, `pcfRadius` → receiver `softness`, `normalBias` in world metres, `poolProfile: "mobile"`
+ *   halves the map size (min 1024). A fixed `shadow.fit` sun keeps its one box map and gets VSM page caching over it
+ *   (only pages a changed caster touched are redrawn). A variance-filtered sun (`filter: "vsm"`) keeps its variance
+ *   filter: each level's redrawn pages are re-filtered into its moment map. No shadow-casting sun:
  *   `SHADOW_VSM_NO_SUN` warning, nothing changes.
  * - atlas: carried as `atlas` (edge, tile range, PCF radius, budget) for the renderer's local atlas.
  */
@@ -642,19 +644,16 @@ export function applyAdvancedShadowConfig(
   if (vsm) {
     if (!hasSun) {
       warnAdvancedShadowOnce("SHADOW_VSM_NO_SUN: shadows.vsm() renders the shadow-casting directional light as a virtual shadow map; the scene has none, so it has no effect. Add lights.directional({ shadow: true }).");
-    } else if (config.fit) {
-      warnAdvancedShadowOnce("SHADOW_VSM_FIXED_FIT: the sun's shadow.fit box fixes one shadow map; shadows.vsm() is ignored while it is set.");
-    } else if (config.filter === "vsm") {
-      warnAdvancedShadowOnce("SHADOW_VSM_VARIANCE_FILTER: a variance-filtered sun (shadow.filter: \"vsm\") keeps its cascades; shadows.vsm() is ignored.");
     } else {
-      const levels = Math.max(1, Math.min(4, Math.floor(vsm.levels)));
+      // A fixed box is one map: VSM pages cache it instead of adding levels.
+      const levels = config.fit ? 1 : Math.max(1, Math.min(4, Math.floor(vsm.levels)));
       const mapSize = (vsm.poolProfile === "mobile" ? Math.max(1024, config.mapSize / 2) : config.mapSize) as ShadowSystemConfig["mapSize"];
       out = {
         ...out,
         mapSize,
         cascades: levels as 1 | 2 | 3 | 4,
         requestedCascadeCount: vsm.levels,
-        ...(vsm.levels > levels ? { cascadeReductionReason: "vsm-level-cap" } : {}),
+        ...(vsm.levels > levels ? { cascadeReductionReason: config.fit ? "fixed-fit" : "vsm-level-fold" } : {}),
         strength: Math.max(0, Math.min(1, vsm.intensity)),
         normalBiasUnits: "world",
         normalBias: Math.max(0, vsm.normalBias),

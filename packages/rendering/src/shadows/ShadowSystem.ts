@@ -207,6 +207,8 @@ export class Prd02ShadowSystem {
   private tileClear?: ShadowTileClear;
   private variancePass?: VarianceShadowPass;
   private readonly filteredCascades = new Map<number, Texture>();
+  /** Virtual levels whose moment map has been filtered whole at least once since the clipmap was (re)built. */
+  private readonly virtualVarianceReady = new Set<number>();
   private filteredAtlas?: Texture;
   private readonly localVariance = new Map<number, VarianceSettings>();
   private variancePassCount = 0;
@@ -307,12 +309,32 @@ export class Prd02ShadowSystem {
     const casters = oversize.length > 0 ? frame.casters.filter((item) => !oversize.includes(item)) : frame.casters;
     const sun = frame.sun ?? null;
     const vsmDropped: string[] = [];
-    const virtualConfig = sun && !fixedBox && this.config.vsm && this.config.filter !== "vsm" ? this.config.vsm : undefined;
-    if (!virtualConfig) { this.clipmap = null; this.clipmapKey = ""; }
+    // `shadows.vsm` also drives a fixed `shadow.fit` sun (page caching over the box) and a variance-filtered sun (each
+    // level's redrawn pages are re-filtered into its moment map, see filterVariance).
+    const virtualConfig = sun && this.config.vsm ? this.config.vsm : undefined;
+    if (!virtualConfig) { this.clipmap = null; this.clipmapKey = ""; this.virtualVarianceReady.clear(); }
     this.lastClipmap = null;
-    if (virtualConfig && !frame.partial?.keepSun) {
+    if (virtualConfig && fixedBox && !frame.partial?.keepSun) {
+      const key = JSON.stringify([virtualConfig, this.config.mapSize, this.device.generation, "fixed"]);
+      if (!this.clipmap || this.clipmapKey !== key) { this.clipmap = new VirtualShadowClipmap(virtualConfig); this.clipmapKey = key; this.virtualVarianceReady.clear(); }
+      this.ensureCascadeTarget(0);
+      const fit: DirectionalCascadeFit = {
+        ...fitFixedDirectionalShadow({ box: fixedBox, lightDirection: sun!.direction, mapSize: this.config.mapSize, casters, splitFar: this.config.maxDistance }),
+        splitNear: camera.near ?? 0.1,
+        splitCamera: {
+          near: camera.near ?? 0.1, far: camera.far ?? 200,
+          viewProjectionMatrix: Array.from(standardViewProjection(camera.viewProjectionMatrix, cameraDepthOf(camera)))
+        }
+      };
+      this.lastClipmap = this.clipmap.planFixed({
+        camera: cameraDepthOf(camera) ? { viewProjectionMatrix: camera.viewProjectionMatrix, near: camera.near, far: camera.far, depth: cameraDepthOf(camera) } : camera,
+        lightDirection: sun!.direction, mapSize: this.config.mapSize, casters, fit, halfExtents: fixedBox.halfExtents,
+        ...(frame.vsmReceivers ? { receivers: frame.vsmReceivers } : {}),
+        targets: [this.cascadeTargets[0] ?? null]
+      });
+    } else if (virtualConfig && !frame.partial?.keepSun) {
       const key = JSON.stringify([virtualConfig, this.config.mapSize, this.device.generation]);
-      if (!this.clipmap || this.clipmapKey !== key) { this.clipmap = new VirtualShadowClipmap(virtualConfig); this.clipmapKey = key; }
+      if (!this.clipmap || this.clipmapKey !== key) { this.clipmap = new VirtualShadowClipmap(virtualConfig); this.clipmapKey = key; this.virtualVarianceReady.clear(); }
       const eye = (frame.cameraPosition ?? (camera as Partial<FrameCamera>).position ?? frame.cascadeUse?.camera.eye) as readonly [number, number, number] | undefined;
       if (eye) {
         // Allocate the level targets first: a target's identity is part of each level's page validity.
@@ -387,7 +409,8 @@ export class Prd02ShadowSystem {
     // C-31 droppedFeatures: report any local light whose tiles didn't fit.
     this.lastDropped = [...vsmDropped];
     if (this.lastClipmap && this.lastClipmap.requestedLevels > this.lastClipmap.levels.length) {
-      this.lastDropped.push(`shadow.vsm.levels-clamped:${this.lastClipmap.requestedLevels}->${this.lastClipmap.levels.length}`);
+      // Folded, not dropped: the sampled levels still reach the last requested level's extent (VSM_MAX_SAMPLED_LEVELS).
+      this.lastDropped.push(`shadow.vsm.levels-folded:${this.lastClipmap.requestedLevels}->${this.lastClipmap.levels.length}`);
     }
     for (const item of oversize) this.lastDropped.push(`shadow.caster.oversize:${item.label ?? "unnamed"}`);
     for (const slot of blockPlan?.slots ?? []) if (slot.clamped) this.lastDropped.push(`shadow.mapSize.clamped:${slot.lightIndex}`);
@@ -873,6 +896,7 @@ export class Prd02ShadowSystem {
       }
     } catch (error) {
       this.clipmap?.invalidate();
+      this.virtualVarianceReady.clear();
       throw error;
     } finally {
       this.device.setRenderTarget(prevTarget);
@@ -924,7 +948,35 @@ export class Prd02ShadowSystem {
     previousFilteredAtlas?: Texture,
     previousAtlasTarget?: RenderTarget | null
   ): void {
-    if (this.config.filter === "vsm") {
+    if (this.config.filter === "vsm" && this.lastClipmap) {
+      // Virtual levels keep their moment maps between frames: only the redrawn pages (grown by the blur radius) are
+      // re-filtered; an invalidated level is filtered whole once.
+      const settings = this.config.variance ?? DEFAULT_VARIANCE_SETTINGS;
+      const radius = (settings.blurSamples - 1) / 2;
+      this.variancePass ??= new VarianceShadowPass(this.device);
+      for (const level of this.lastClipmap.levels) {
+        const index = level.fit.index;
+        const source = this.cascadeTargets[index]!;
+        const size = source.width;
+        const full = { x: 0, y: 0, width: size, height: size };
+        const grow = (r: { x: number; y: number; width: number; height: number }, gx: number, gy: number) => {
+          const x = Math.max(0, r.x - gx), y = Math.max(0, r.y - gy);
+          return { x, y, width: Math.min(size, r.x + r.width + gx) - x, height: Math.min(size, r.y + r.height + gy) - y };
+        };
+        // A redrawn page changes the blur up to `radius` texels around it; the vertical pass then reads `radius` more rows
+        // of the horizontal result. Taps clamp to the whole level, never to the page rectangle.
+        const views = level.invalidated || !this.virtualVarianceReady.has(index)
+          ? [{ rect: full, settings }]
+          : level.rects.map(({ scissor }) => {
+              const rect = grow(scissor, radius, radius);
+              return { rect, settings, bounds: full, horizontalRect: grow(rect, 0, radius) };
+            });
+        this.filteredCascades.set(index, this.variancePass.filter(source, "cascade-" + index, views));
+        const rects = views;
+        this.virtualVarianceReady.add(index);
+        this.variancePassCount += 2 * rects.length;
+      }
+    } else if (this.config.filter === "vsm") {
       for (const { index } of this.lastFits) {
         if (skip?.has(index)) continue;
         const source = this.cascadeTargets[index]!;
