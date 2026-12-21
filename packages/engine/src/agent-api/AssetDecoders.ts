@@ -5,6 +5,7 @@ import type { AuraAssetDefinition } from "./index.js";
 import type { AuraAssetDecodersOption, AuraAssetsOption, AuraAssetRequiredDecoder } from "../contracts/assets.js";
 import type { AuraQualityTierSettings } from "@aura3d/rendering/contracts";
 import { currentWorkerAssets } from "@aura3d/core";
+import { normalizeAssetVariant } from "../production-runtime/actor/assetVariant.js";
 
 /**
  * C-16 §7.3 — one AssetDecoderRegistry per app.
@@ -334,6 +335,8 @@ export interface TypedGLBActorDecoderOptions {
   readonly decoders?: AuraAssetDecodersOption;
   readonly maxTextureSize?: number;
   readonly compressedTextureCapabilities?: CompressedTextureCapabilities;
+  /** C-17 `assets.variant`: which file of each model asset loads (independent of `A3D_QR_ASSETS`). */
+  readonly variant?: NonNullable<AuraAssetsOption["variant"]>;
 }
 
 /**
@@ -348,15 +351,21 @@ export interface TypedGLBActorDecoderOptions {
  * `extensionsUsed`/`extensionsRequired` and requires meshopt/draco/ktx2
  * before parsing. A missing or disabled decoder then fails closed with
  * `AssetDecoderUnavailable` instead of parsing a compressed GLB with no
- * decoder. With the flag off it returns `{}`, so the legacy path is
+ * decoder. With the flag off it returns no decoder fields, so the legacy path is
  * byte-identical.
+ *
+ * C-17: a non-default `assets.variant` is forwarded on either flag state, so every compiler
+ * `createTypedGLBActor` call loads the requested `"source"` / `"mobile"` file.
  */
 export function typedGLBActorDecoderOptions(
   flags: Pick<QrFlags, "on">,
   assetsOption: AuraAssetsOption | undefined,
   caps?: CompressedTextureCapabilities
 ): TypedGLBActorDecoderOptions {
-  if (!flags.on("A3D_QR_ASSETS")) return {};
+  const variant = assetsOption?.variant !== undefined && assetsOption.variant !== "optimized"
+    ? { variant: normalizeAssetVariant(assetsOption.variant) }
+    : {};
+  if (!flags.on("A3D_QR_ASSETS")) return variant;
   const activeWebGpuCaps = caps === undefined ? detectWebGPUCompressedTextureCapabilities() : undefined;
   const resolvedCaps = caps ?? (
     activeWebGpuCaps && (activeWebGpuCaps.astc || activeWebGpuCaps.bptc || activeWebGpuCaps.etc2 || activeWebGpuCaps.s3tc || activeWebGpuCaps.s3tcSrgb)
@@ -366,7 +375,8 @@ export function typedGLBActorDecoderOptions(
   return {
     decoders: assetsOption?.decoders ?? {},
     ...(assetsOption?.maxTextureSize !== undefined ? { maxTextureSize: assetsOption.maxTextureSize } : {}),
-    ...(resolvedCaps ? { compressedTextureCapabilities: resolvedCaps } : {})
+    ...(resolvedCaps ? { compressedTextureCapabilities: resolvedCaps } : {}),
+    ...variant
   };
 }
 

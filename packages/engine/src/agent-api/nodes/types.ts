@@ -3242,7 +3242,10 @@ export interface AuraAssetProvenance {
 export interface AuraAssetLoadState {
   readonly id: string;
   readonly type: AuraAssetType;
+  /** The URL loaded: for a C-17 `"source"` / `"mobile"` variant, the variant file's URL. */
   readonly url: string;
+  /** C-17 (`createAuraApp({ assets: { variant } })`): the variant whose file this model loads. Models only. */
+  readonly variant?: "optimized" | "source" | "mobile";
   readonly status: "ready" | "optional-missing" | "error";
   readonly hash?: string;
   readonly provenance?: AuraAssetProvenance;

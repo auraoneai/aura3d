@@ -6,7 +6,7 @@
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 
 export type AuraCliAssetRole = "hero" | "character" | "vehicle" | "enemy" | "world" | "prop" | "set-dressing" | "backdrop" | "proxy" | "hdri" | "texture-set" | "vfx-atlas" | "audio";
-export interface AuraCliDerivedAsset { readonly url: string; readonly hash: string; readonly mobileUrl?: string; readonly collisionUrl?: string; readonly profile: AssetOptimizeProfileId; readonly steps: readonly OptimizeStepRecord[]; }
+export interface AuraCliDerivedAsset { readonly url: string; readonly hash: string; readonly mobileUrl?: string; /** SHA-256 (`sha256-<hex>`) of the mobile file; a `variant: "mobile"` load is checked against it. */ readonly mobileHash?: string; readonly collisionUrl?: string; readonly profile: AssetOptimizeProfileId; readonly steps: readonly OptimizeStepRecord[]; }
 export interface AuraCliAssetEntry1_1 {
   readonly id: string; readonly role: AuraCliAssetRole; readonly source: string; readonly license: string; readonly hash: string;
   readonly derived?: AuraCliDerivedAsset; readonly admission?: AuraCliAdmissionRecord; readonly lookDev?: AuraCliLookDevRecord;
