@@ -1647,11 +1647,46 @@ export interface AuraCreateAppRendererOptions {
   // C-38 additions (PR 0a, all optional)
   readonly quality?: unknown /* C-27 AuraQualityOptions (prd11) */;
   readonly output?: import("../../contracts/output").AuraOutputOptions;
-  readonly resolution?: unknown /* prd01 */;
-  readonly msaa?: unknown /* prd03 */;
-  readonly compile?: unknown /* C-36 (prd15) */;
+  /**
+   * Canvas resolution policy. `pixelRatio` (a number, or `"device"` for `min(devicePixelRatio, cap)`) sets the backing
+   * ratio and `maxPixelRatio` narrows the tier cap; a top-level `pixelRatio` option still wins. `dynamic` (default true)
+   * lets the runtime quality governor lower the render scale under load; `false` keeps the backing size fixed.
+   * `minRenderScale` floors that automatic scale, `targetFrameMs` is the governor's frame budget when `targetFrameRate`
+   * is unset, and `allowSubCssResolution` (default false) lets the scale fall below one backing pixel per CSS pixel.
+   */
+  readonly resolution?: import("@aura3d/rendering").AuraResolutionOptions;
+  /**
+   * Forward-target multisampling: `4` (or `true`) asks for 4x MSAA, `1` (or `false`) for none. The request pins the
+   * sample count the post chain resolves (on both backends) and the canvas `antialias` attribute on the direct path.
+   * A 4x request the tier or the pixel guard cannot honour falls back to SMAA and is reported in
+   * `diagnostics().rendererMount.msaa` (and as an `MSAA_REQUEST_UNAVAILABLE` warning). Unset keeps the tier default.
+   */
+  readonly msaa?: AuraRendererMsaaOption;
+  /**
+   * Warm shader programs and native pipelines after the renderer mounts and before the first frame is presented, so the
+   * first frame (and `readiness({ stage: "first-frame" })`) is not reached on a cold shader cache. `true` warms the
+   * mounted scene; an options object also warms anticipated light counts / fog-environment combinations and sets the
+   * time limit (default 15 s). Works on WebGL2 (programs) and WebGPU (render pipelines). The outcome is
+   * `diagnostics().rendererMount.precompile`; a failure fails the mount under `strictMount`, otherwise it is a
+   * `RENDERER_PRECOMPILE_FAILED` warning and the first frame compiles on demand.
+   */
+  readonly compile?: boolean | import("@aura3d/rendering").RendererPrecompileOptions;
+  /**
+   * Fail the mount on its first error: a renderer mount failure, a mount-time degradation from the scene compile, a
+   * failed `compile` warmup, or a first frame that fails or times out. `app.ready()` then rejects with an
+   * `AuraRuntimeError("renderer-mount-failed")` and the error overlay is shown. Unlike the app-wide `strict`, it does
+   * not make colour parsing strict, throw on later shader failures or degradations, or raise migration errors.
+   * Default: `strict` (then `A3D_QR_STRICT`).
+   */
   readonly strictMount?: boolean;
-  readonly debug?: unknown;
+  /**
+   * GPU debugging aids, off by default. `true` turns on both. `labels`: WebGPU passes run inside named debug groups
+   * (visible in browser GPU captures); WebGL2 has no label API, so `diagnostics().rendererMount.debug.labels` reports
+   * `"unsupported"` there. `validation`: WebGL2 checks `gl.getError()` after every upload and draw; WebGPU wraps every
+   * frame in a validation error scope and listens for uncaptured errors. Errors go to `diagnostics().errors`. Both cost
+   * frame time (validation forces GPU syncs on WebGL2), so keep them to debugging sessions.
+   */
+  readonly debug?: boolean | AuraRendererDebugOptions;
   readonly renderScale?: number;
   /** WebGL2 is the default; auto tries WebGPU first. */
   readonly backend?: "webgl2" | "webgpu" | "auto";
@@ -3158,6 +3193,41 @@ export interface AuraCompiledPromptPlan {
  */
 export type AuraBackend = "webgl2" | "webgpu" | "canvas2d" | "headless";
 
+/** `renderer.msaa`: a sample count (1 or 4), a boolean, or `{ samples }`. */
+export type AuraRendererMsaaOption = boolean | 1 | 4 | { readonly samples: 1 | 4 };
+
+/** `renderer.debug` options. */
+export interface AuraRendererDebugOptions {
+  /** Named GPU debug groups around render passes (WebGPU). Default false. */
+  readonly labels?: boolean;
+  /** Per-call WebGL2 error checks / per-frame WebGPU validation error scopes. Default false. */
+  readonly validation?: boolean;
+}
+
+/** `app.diagnostics().rendererMount`: the outcome of the mount-time renderer options. */
+export interface AuraRendererMountDiagnostics {
+  /** `renderer.compile`: the pre-first-frame program/pipeline warmup. `status` is `"failed"` when it threw. */
+  readonly precompile?: {
+    readonly status: "compiled" | "failed";
+    readonly compiledPrograms: number;
+    readonly durationMs: number;
+    readonly fallbackReasons: readonly string[];
+    readonly error?: string;
+  };
+  /** `renderer.debug`: what each requested aid actually does on the active backend. */
+  readonly debug?: {
+    readonly backend: "webgl2" | "webgpu";
+    /** `"active"`, or `"unsupported"` (WebGL2 has no debug-label API, so labels are not emitted there). */
+    readonly labels: "active" | "unsupported" | "off";
+    /** `"active"`: WebGL2 `gl.getError()` after every upload and draw, or WebGPU validation error scopes per frame. */
+    readonly validation: "active" | "off";
+    /** Validation errors captured so far (each also appears once in `errors`). */
+    readonly validationErrors: number;
+  };
+  /** `renderer.msaa`: the requested forward sample count and the one the frame resolved to. */
+  readonly msaa?: { readonly requested: 1 | 4; readonly resolved: number | null; readonly reason?: string };
+}
+
 export interface AuraDiagnostics {
   readonly backend: AuraBackend;
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
@@ -3181,6 +3251,8 @@ export interface AuraDiagnostics {
    * quality governor has stepped down after a measured frame-budget overrun.
    */
   readonly visualDefaults?: import("../app/visualDefaults.js").AuraVisualDefaultsReport;
+  /** What the last mount did for `renderer.compile`, `renderer.debug` and `renderer.msaa`; absent when none was set. */
+  readonly rendererMount?: AuraRendererMountDiagnostics;
   readonly warnings: readonly string[];
   readonly errors: readonly string[];
   /**

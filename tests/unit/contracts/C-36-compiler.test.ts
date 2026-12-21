@@ -54,8 +54,11 @@ describe("C-36 compiler", () => {
     expect(typeof scene.dispose).toBe("function");
   });
 
-  it("DIAGNOSTIC_ONLY_FIELDS is seeded with known-unconsumed fields", () => {
-    expect(Object.keys(DIAGNOSTIC_ONLY_FIELDS).length).toBeGreaterThanOrEqual(15);
+  it("DIAGNOSTIC_ONLY_FIELDS lists only fields with a reason and owner (lanes clear entries as they wire them)", () => {
+    for (const [key, entry] of Object.entries(DIAGNOSTIC_ONLY_FIELDS)) {
+      expect(entry.reason, key).toBeTruthy();
+      expect(Number.isInteger(entry.ownerPrd), key).toBe(true);
+    }
   });
 
   it("flag off: contract stub returns source:null and no real compiled", async () => {

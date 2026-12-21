@@ -153,6 +153,7 @@ export interface MutableDiagnostics {
   renderer: AuraRendererDiagnosticReport;
   renderPath?: AuraDiagnostics["renderPath"];
   visualDefaults?: AuraDiagnostics["visualDefaults"];
+  rendererMount?: AuraDiagnostics["rendererMount"];
   warnings: string[];
   errors: string[];
   /**
@@ -313,6 +314,9 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
     renderer: value.renderer,
     ...(value.renderPath ? { renderPath: value.renderPath } : {}),
     ...(value.visualDefaults ? { visualDefaults: value.visualDefaults } : {}),
+    // Spread so the live `debug.validationErrors` getter is read now (the sanitizer skips accessors).
+    ...(value.rendererMount ? { rendererMount: { ...value.rendererMount, ...(value.rendererMount.debug ? { debug: { ...value.rendererMount.debug } } : {}),
+      ...(value.rendererMount.msaa ? { msaa: { ...value.rendererMount.msaa } } : {}) } } : {}),
     warnings: [...value.warnings],
     errors: shaderFailures.length > 0 ? [...value.errors, ...shaderFailures.map(formatShaderFailure)] : [...value.errors],
     ...(shaderFailures.length > 0 ? { shaderFailures } : {}),
