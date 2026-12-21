@@ -35,6 +35,8 @@ export interface LegacyCameraSpec {
   readonly position?: AuraVec3;
   readonly target?: AuraVec3;
   readonly up?: AuraVec3;
+  /** Roll about the view axis in radians (`camera.*({ roll })`). */
+  readonly roll?: number;
   readonly offset?: AuraVec3;
   readonly targetOffset?: AuraVec3;
   readonly offsetMode?: "scene" | "target-yaw";
@@ -261,7 +263,7 @@ export class LegacySpecRig implements AuraCameraRig {
       position: eye,
       target,
       up: spec.up ?? [0, 1, 0],
-      roll: 0,
+      roll: Number.isFinite(spec.roll) ? spec.roll! : 0,
       fov: spec.fov ?? 50,
       near: spec.near ?? 0.1,
       far: spec.far ?? 1000,

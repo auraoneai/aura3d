@@ -28,19 +28,19 @@ export function buildFlipbookCase(caseId: string): AuraSceneBuilder {
     .add(primitives.plane({ name: "backdrop", size: [20, 20], position: [0, 0, -3], rotation: [Math.PI / 2, 0, 0], material: { color: "#202830" } as never }));
   if (caseId === "flipbook-atlas") {
     // Frame rects deliberately out of grid order: frame 0 = blue (bottom-left), frame 1 = white (bottom-right).
-    // frameRate 0 + loop pins the left sprite on frame 0; the right sprite starts 1 s in at 1 fps → frame 1.
+    // frameRate 0 + loop pins the left sprite on frame 0; the right sprite starts 22 s in at 0.05 fps → frame 1 for the next 18 s.
     const atlas = { width: SIZE, height: SIZE, frames: [[0, 32, 32, 32], [32, 32, 32, 32], [0, 0, 32, 32], [32, 0, 32, 32]] as const };
     return base
-      .add(effects.flipbook({ name: "atlas-frame0", texture: sheetTexture, atlas, frameRate: 0, size: 2, position: [-1.4, 0, 0], blend: "alpha" }))
-      .add(effects.flipbook({ name: "atlas-frame1", texture: sheetTexture, atlas, frameRate: 1, prewarm: 1, size: 2, position: [1.4, 0, 0], blend: "alpha" }));
+      .add(effects.flipbook({ name: "atlas-frame0", texture: sheetTexture, atlas, frameRate: 0, color: "#ffffff", size: 2, position: [-1.4, 0, 0], blend: "alpha" }))
+      .add(effects.flipbook({ name: "atlas-frame1", texture: sheetTexture, atlas, frameRate: 0.05, prewarm: 22, color: "#ffffff", size: 2, position: [1.4, 0, 0], blend: "alpha" }));
   }
   if (caseId === "flipbook-stagger") {
     // Eight sprites in a row, one node per sprite with different seeds, frameRate 0: with frameStagger 1 their start
     // frames (colours) differ; the top row is the same with no stagger (all frame 0 = red).
     let s = base;
     for (let i = 0; i < 8; i++) {
-      s = s.add(effects.flipbook({ name: `stagger-${i}`, texture: sheetTexture, spriteColumns: 2, spriteRows: 2, frameRate: 0, frameStagger: 1, seed: 101 + i * 977, size: 0.7, position: [-3.15 + i * 0.9, -0.9, 0] }))
-        .add(effects.flipbook({ name: `lockstep-${i}`, texture: sheetTexture, spriteColumns: 2, spriteRows: 2, frameRate: 0, seed: 101 + i * 977, size: 0.7, position: [-3.15 + i * 0.9, 0.9, 0] }));
+      s = s.add(effects.flipbook({ name: `stagger-${i}`, texture: sheetTexture, spriteColumns: 2, spriteRows: 2, frameRate: 0, color: "#ffffff", frameStagger: 1, seed: 101 + i * 977, size: 0.7, position: [-3.15 + i * 0.9, -0.9, 0] }))
+        .add(effects.flipbook({ name: `lockstep-${i}`, texture: sheetTexture, spriteColumns: 2, spriteRows: 2, frameRate: 0, color: "#ffffff", seed: 101 + i * 977, size: 0.7, position: [-3.15 + i * 0.9, 0.9, 0] }));
     }
     return s;
   }

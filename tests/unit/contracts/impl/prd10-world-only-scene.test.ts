@@ -11,7 +11,7 @@ const node = (kind: string) => ({ kind, id: kind }) as unknown as AuraSceneNode;
 
 describe("declaresWebGLContent", () => {
   it("counts terrain, water and grass world nodes", () => {
-    for (const kind of ["terrain", "water", "grass"]) expect(declaresWebGLContent([node(kind)]), kind).toBe(true);
+    for (const kind of ["terrain", "water", "grass", "aura-world-terrain-dem", "living-tree", "neon-sign", "volumetricTornado"]) expect(declaresWebGLContent([node(kind)]), kind).toBe(true);
   });
   it("still counts primitives and ignores non-drawable nodes", () => {
     expect(declaresWebGLContent([node("primitive")])).toBe(true);

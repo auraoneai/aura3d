@@ -163,6 +163,11 @@ export const WORLD_FIELD_NODE_KINDS = ["paintSurface", "groundTrail", "tireTrail
 
 export type WorldFieldNodeKind = (typeof WORLD_FIELD_NODE_KINDS)[number];
 
+/** World kinds drawn by a lazily loaded handler, so a scene made only of them needs the production renderer. */
+export function isHandlerDrawnWorldKind(kind: string): boolean {
+  return isV64WorldNodeKind(kind) || isWorldSystemNodeKind(kind) || (WORLD_FIELD_NODE_KINDS as readonly string[]).includes(kind);
+}
+
 let worldFieldHandlersLoaded: Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>> | undefined;
 let worldFieldHandlersLoading: Promise<Readonly<Record<WorldFieldNodeKind, AnyNodeHandler>>> | undefined;
 
