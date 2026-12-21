@@ -1094,10 +1094,10 @@ Validate a LookJudgement, print scores, weakest category and next-change hint
 **Monorepo:** monorepo-only for --judge prism: needs tools/quality-gate/src/judge-prism.ts from an Aura3D repository checkout.
 
 ```text
-aura3d look judge --validate <look-judgement.json> [--json] | aura3d look judge --judge prism --shots <a.jpg,b.jpg,...|dir> [--round 1] [--genre <genre>] [--item <id>] [--subject <text>] [--references <id,...>] [--out look-judgement.json] [--json]
+aura3d look judge --validate <look-judgement.json> [--json] | aura3d look judge --judge prism --shots <a.jpg,b.jpg,...|dir> [--round 1] [--genre <genre>] [--item <id>] [--subject <text>] [--references <id,...>] [--out look-judgement.json] [--json] | aura3d look judge --compare <compare.json> [--judge prism] [--out <json>] [--json]
 ```
 
-Flags: `--genre`, `--item`, `--json`, `--judge`, `--out`, `--references`, `--round`, `--shots`, `--subject`, `--validate`.
+Flags: `--compare`, `--genre`, `--item`, `--json`, `--judge`, `--out`, `--references`, `--round`, `--shots`, `--subject`, `--validate`.
 
 <a id="aura3d-look-lint"></a>
 

@@ -23,6 +23,7 @@ function bytes(id: number): [number, number, number, number] {
   return [(id & 255) / 255, ((id >>> 8) & 255) / 255, ((id >>> 16) & 255) / 255, (id >>> 24) / 255];
 }
 
+const blends = (item: RenderItem): boolean => Boolean((item.material as { readonly renderState?: { readonly blend?: boolean } } | undefined)?.renderState?.blend);
 const unreplayable = (item: RenderItem): boolean => Boolean(item.onBeforeRender || item.sceneGuide || item.depthOutput);
 
 /** A surface the guide program cannot draw, as opposed to a pending program or a device failure. */
@@ -37,7 +38,7 @@ function guideUnsupported(error: unknown): boolean {
  * when it blends or cannot be replayed.
  */
 export function captureGuideItems(items: readonly RenderItem[], ids: ReadonlyMap<string, number>): RenderItem[] {
-  return items.filter(item => item.diagnosticNodeId || !(unreplayable(item) || item.material?.renderState?.blend)).map(item => {
+  return items.filter(item => item.diagnosticNodeId || !(unreplayable(item) || blends(item))).map(item => {
     const { diagnosticNodeId: node, diagnosticMaterialName: material, onAfterRender, onBeforeRender, ...draw } = item;
     const id = !node ? 0 : ((material ? ids.get(`${node}#material:${material}`) : undefined) ?? ids.get(node));
     if (typeof id !== "number") throw new Error("FRAME_CAPTURE_UNKNOWN_OBJECT " + node);
