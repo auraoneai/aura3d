@@ -8,6 +8,7 @@ import {
 } from "../../../examples/saiyan-snake-way-port/hud";
 import { STEP, createRun, qaSnapshot, roadGapAt, snapshot, stepRun } from "../../../examples/saiyan-snake-way-port/sim";
 import { ENV_INTENSITY, buildWorld, environmentIntensity } from "../../../examples/saiyan-snake-way-port/world";
+import { STAGE_LOOK } from "../../../examples/saiyan-snake-way-port/art/colorScript";
 
 /** Audit lane G17: one block per fixed row. */
 const read = (path: string): string => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
@@ -228,9 +229,12 @@ describe("C9: labels, reduced motion and mute", () => {
 });
 
 describe("C3 / LIGHT-01: neutral environment", () => {
-  it("the scene authors environments.neutral at the calibrated intensity (?look=original; GU47 SSR-02 lowers it to 0.6 under the colour script)", () => {
+  it("the scene authors environments.neutral at the calibrated intensity (?look=original; GU47 SSR-02 lowers it under the colour script)", () => {
     const script = (buildWorld({ look: { mode: "script", pinnedStage: null } }).scene as unknown as { toJSON(): { nodes: { kind: string; intensity?: number }[] } }).toJSON().nodes;
-    expect(script.find((n) => n.kind === "environment")!.intensity).toBe(0.6);
+    // The colour script's first row drives it: 0.6 at GU47 SSR-02, 0.5 since the 112c8d5661 orange-overexposure retune.
+    expect(script.find((n) => n.kind === "environment")!.intensity).toBe(STAGE_LOOK[0]!.environmentIntensity);
+    expect(STAGE_LOOK[0]!.environmentIntensity).toBeLessThanOrEqual(0.6);
+    expect(STAGE_LOOK[0]!.environmentIntensity).toBeLessThan(ENV_INTENSITY);
     const nodes = (buildWorld({ look: { mode: "original", pinnedStage: null } }).scene as unknown as { toJSON(): { nodes: { kind: string; environment?: string; intensity?: number }[] } }).toJSON().nodes;
     const env = nodes.filter((n) => n.kind === "environment");
     expect(env).toHaveLength(1);
