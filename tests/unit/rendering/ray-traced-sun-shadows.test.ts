@@ -108,7 +108,7 @@ describe("ray-traced sun shadows: caster collection and cache", () => {
   it("collects world-space triangles, applies instances and reports exclusions", () => {
     const a = caster("a", 2);
     const instanced = caster("inst", 0, { instanceTransforms: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -5, 1]) });
-    const skinned = caster("skin", 0, { skinning: {} as never });
+    const skinned = caster("skin", 0, { skinning: { jointCount: 1, matrices: new Float32Array(16) } as never });
     const off = caster("off", 0, { castShadow: false });
     const collected = collectTraceTriangles([a, instanced, skinned, off], 1e6);
     expect(collected.triangleCount).toBe(12 * 3);
@@ -130,10 +130,16 @@ describe("ray-traced sun shadows: caster collection and cache", () => {
     expect(second.rebuilt).toBe(false);
     expect(second.nodes).toBe(first.nodes);
     (a.modelMatrix as Float32Array)[12] = 1;
+    // A moved rigid caster rewrites only the TLAS and instance rows; the BLAS layout and textures stay.
     const third = sunShadowSceneFor(device, [a], 1e6);
     expect(third.rebuilt).toBe(true);
+    expect(third.blasRebuilt).toBe(false);
+    expect(third.nodes).toBe(first.nodes);
+    expect(first.nodes.disposed).toBe(false);
+    // A new mesh changes the BLAS layout: new textures, the old ones disposed.
+    const fourth = sunShadowSceneFor(device, [a, caster("b", 3, { geometry: Geometry.litCube(0.5) })], 1e6);
+    expect(fourth.blasRebuilt).toBe(true);
     expect(first.nodes.disposed).toBe(true);
-    expect(sunShadowSceneFor(device, [a, caster("b", 3)], 1e6).rebuilt).toBe(true);
     releaseSunShadowScene(device);
   });
 });
@@ -273,7 +279,8 @@ describe("ray-traced sun shadows: shader programs", () => {
   it("trace and mask programs share the march test and the trace stack bound", () => {
     expect(CONTACT_MASK_SHADER_SOURCES.fragment).toContain("behind > thickness && behind < len * 2.0");
     expect(CONTACT_TRACE_SHADER_SOURCES.fragment).toContain("behind > thickness && behind < len * 2.0");
-    expect(CONTACT_TRACE_SHADER_SOURCES.fragment).toContain(`int stack[${RT_STACK_SIZE}]`);
+    expect(CONTACT_TRACE_SHADER_SOURCES.fragment).toContain(`int top[${RT_STACK_SIZE}]`);
+    expect(CONTACT_TRACE_SHADER_SOURCES.fragment).toContain(`int bottom[${RT_STACK_SIZE}]`);
     expect(CONTACT_TRACE_SHADER_SOURCES.webgpu!.fragment).toContain(`array<i32, ${RT_STACK_SIZE}>`);
   });
 });

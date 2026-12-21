@@ -74,9 +74,12 @@ interface ContactShadowsDiagnostics {
     readonly probe?: Readonly<Record<string, unknown>>;
     /**
      * Present when the scene carries `shadows.rayTraced` (`source.shadow.prd02RayTraced`). `traced`: this frame's mask
-     * was traced against the BVH; `triangles` / `bvhNodes`: the tree it traced; `rebuilt`: the tree was rebuilt this
-     * frame (false: cached); `excluded`: casters left to the screen-space march; `samples`: rays per mask pixel;
-     * `temporal`: the previous frame's mask was blended in.
+     * was traced against the BVH; `triangles`: distinct traced triangles (all BLASes after LOD); `bvhNodes`: BLAS plus
+     * TLAS nodes; `rebuilt`: some BVH data was uploaded this frame (false: everything cached); `excluded`: casters left
+     * to the screen-space march; `samples`: rays per mask pixel; `temporal`: the previous frame's mask was blended in;
+     * `instances`: TLAS instances (items times instance transforms); `blas`: distinct bottom-level trees; `refitted`:
+     * skinned / morphed proxies refitted this frame; `blasRebuilt`: the BLAS layout was rebuilt (textures recreated);
+     * `approximated`: casters traced as a LOD, bounds box or base alpha only; `alphaInstances`: alpha-tested instances.
      */
     readonly rayTraced?: {
       readonly traced: boolean;
@@ -86,6 +89,12 @@ interface ContactShadowsDiagnostics {
       readonly excluded: number;
       readonly samples: number;
       readonly temporal: boolean;
+      readonly instances: number;
+      readonly blas: number;
+      readonly refitted: number;
+      readonly blasRebuilt: boolean;
+      readonly approximated: number;
+      readonly alphaInstances: number;
     };
   };
 }
@@ -602,15 +611,19 @@ class Prd02ContactShadowsRenderPass extends BaseRenderPass {
       if (this.rayTraced) {
         // Every eligible caster goes into the BVH (not only the depth participants): a caster outside the camera view
         // still shadows what the camera sees.
-        const scene = sunShadowSceneFor(this.ctx.device, this.ctx.items, this.rayTraced.maxTriangles);
-        warnRayTracedPartialOnce(scene.excluded);
+        const scene = sunShadowSceneFor(this.ctx.device, this.ctx.items, this.rayTraced.maxTriangles, this.ctx.frameIndex);
+        warnRayTracedPartialOnce(scene.excluded, scene.approximated);
         const samples = tierNameOf(this.ctx) === "low" ? 1 : rayTracedSampleCount(this.rayTraced, tierNameOf(this.ctx));
         trace = {
           scene, samples, frameIndex: this.ctx.frameIndex,
           sunAngularRadius: this.rayTraced.sunAngularRadius, normalBias: this.rayTraced.normalBias,
           maxRayDistance: this.rayTraced.maxRayDistance, temporalAlpha: this.rayTraced.temporalAlpha
         };
-        rayTracedDiagnostics = { traced: false, triangles: scene.triangleCount, bvhNodes: scene.nodeCount, rebuilt: scene.rebuilt, excluded: scene.excluded.length, samples, temporal: false };
+        rayTracedDiagnostics = {
+          traced: false, triangles: scene.triangleCount, bvhNodes: scene.nodeCount, rebuilt: scene.rebuilt, excluded: scene.excluded.length, samples, temporal: false,
+          instances: scene.instanceCount, blas: scene.blasCount, refitted: scene.refitted, blasRebuilt: scene.blasRebuilt,
+          approximated: scene.approximated.length, alphaInstances: scene.alphaInstances
+        };
       }
       // The reusable pass may have been referenced by another queued graph;
       // select this particular graph's camera and items immediately before use.

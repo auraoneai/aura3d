@@ -3,8 +3,10 @@
  * surface from camera depth, estimate its normal from the neighbouring depth, offset the origin by `normalBias` along
  * that normal, and trace `samples` any-hit rays toward the sun against the BVH textures built by
  * `shadows/RayTracedSunShadows.ts`. Rays are jittered uniformly over the sun's disc (`sunAngularRadius`) with
- * interleaved gradient noise offset by the frame index. The traversal is a fixed 32-entry stack over the node texture
- * with Möller–Trumbore triangle tests, the same algorithm as the CPU mirror `traceSunShadowBvh`.
+ * interleaved gradient noise offset by the frame index. The traversal walks the two-level BVH: a fixed 32-entry stack
+ * over the TLAS, each instance's ray transformed into object space, a second 32-entry stack over its BLAS, Möller–Trumbore
+ * triangle tests and, for alpha-tested / alpha-hashed instances, an alpha test of the hit against the alpha atlas. The
+ * CPU mirror is `traceSunShadowScene`. A ray visits at most 16 384 BLAS nodes (a guard against pathological overlap).
  *
  * Output `r` = lit fraction of the rays, multiplied by the screen-space contact march when some casters are not in the
  * BVH (`u_prd02RtSampling.z > 0.5`, see `RAY_TRACED_SHADOWS_PARTIAL`), then blended with the previous frame's mask by
@@ -15,7 +17,7 @@
  */
 
 import type { ShaderSources } from "../RenderDevice";
-import { RT_MAX_LEAF_TRIANGLES, RT_STACK_SIZE, RT_TEXTURE_WIDTH } from "../shadows/RayTracedSunShadows";
+import { RT_ALPHA_ATLAS_WIDTH, RT_MATERIAL_TEXELS, RT_MAX_LEAF_INSTANCES, RT_MAX_LEAF_TRIANGLES, RT_STACK_SIZE, RT_TEXTURE_WIDTH } from "../shadows/RayTracedSunShadows";
 
 const TRACE_VERT = /* glsl */ `#version 300 es
 // @aura3d-shader:prd02_contact_trace
@@ -34,6 +36,9 @@ uniform highp sampler2D u_prd02ContactDepth;
 uniform highp sampler2D u_prd02RtNodes;
 uniform highp sampler2D u_prd02RtTriangles;
 uniform highp sampler2D u_prd02RtHistory;
+uniform highp sampler2D u_prd02RtInstances;
+uniform highp sampler2D u_prd02RtUvs;
+uniform highp sampler2D u_prd02RtAlphaAtlas;
 uniform mat4 u_prd02ContactInvViewProj;
 uniform mat4 u_prd02ContactViewProj;
 uniform vec3 u_prd02ContactSun;       // toward the light
@@ -41,7 +46,8 @@ uniform vec4 u_prd02ContactParams;    // march: length, thickness, steps, jitter
 uniform vec3 u_prd02ContactNearFar;   // near, far, orthographic
 uniform vec2 u_prd02ContactDepthMode; // reversed, zero-to-one
 uniform vec4 u_prd02RtParams;         // sunAngularRadius, normalBias, maxRayDistance, unused
-uniform vec4 u_prd02RtSampling;       // samples, frameIndex, march-excluded 0|1, nodeCount
+uniform vec4 u_prd02RtSampling;       // samples, frameIndex, march-excluded 0|1, TLAS root + 1 (0: empty)
+uniform vec4 u_prd02RtScene;          // material base texel, alpha atlas cell edge, alpha instances 0|1, unused
 uniform vec2 u_prd02RtTemporal;       // temporalAlpha, history valid 0|1
 
 float rtClipZ(float z) { return u_prd02ContactDepthMode.y > 0.5 ? z : z * 2.0 - 1.0; }
@@ -58,10 +64,11 @@ float rtDepth(ivec2 p) {
 vec4 rtFetch(highp sampler2D t, int i) { return texelFetch(t, ivec2(i % ${RT_TEXTURE_WIDTH}, i / ${RT_TEXTURE_WIDTH}), 0); }
 float rtNoise(vec2 px) { return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)); }
 
-bool rtHitTriangle(int tri, vec3 o, vec3 d, float tMax) {
+bool rtHitTriangle(int tri, vec3 o, vec3 d, float tMax, out vec3 hit) {
   vec3 v0 = rtFetch(u_prd02RtTriangles, tri * 3).xyz;
   vec3 e1 = rtFetch(u_prd02RtTriangles, tri * 3 + 1).xyz;
   vec3 e2 = rtFetch(u_prd02RtTriangles, tri * 3 + 2).xyz;
+  hit = vec3(0.0);
   vec3 p = cross(d, e2);
   float det = dot(e1, p);
   if (abs(det) < 1e-12) return false;
@@ -72,39 +79,131 @@ bool rtHitTriangle(int tri, vec3 o, vec3 d, float tMax) {
   vec3 q = cross(t, e1);
   float v = dot(d, q) * inv;
   if (v < 0.0 || u + v > 1.0) return false;
-  float hit = dot(e2, q) * inv;
-  return hit > 1e-6 && hit < tMax;
+  float th = dot(e2, q) * inv;
+  hit = vec3(u, v, th);
+  return th > 1e-6 && th < tMax;
 }
 
+bool rtSlab(vec4 lo, vec4 hi, vec3 o, vec3 inv, float tMax) {
+  vec3 t1 = (lo.xyz - o) * inv;
+  vec3 t2 = (hi.xyz - o) * inv;
+  vec3 tn = min(t1, t2);
+  vec3 tf = max(t1, t2);
+  float tNear = max(max(max(tn.x, tn.y), tn.z), 0.0);
+  float tFar = min(min(min(tf.x, tf.y), tf.z), tMax);
+  return tNear <= tFar;
+}
+
+vec3 rtSafeInv(vec3 d) {
+  return 1.0 / vec3(abs(d.x) > 1e-12 ? d.x : 1e-12, abs(d.y) > 1e-12 ? d.y : 1e-12, abs(d.z) > 1e-12 ? d.z : 1e-12);
+}
+
+float rtWrap(float t, float mode) {
+  if (mode > 0.5 && mode < 1.5) return clamp(t, 0.0, 1.0);
+  if (mode > 1.5) { float m = mod(t, 2.0); return m > 1.0 ? 2.0 - m : m; }
+  return t - floor(t);
+}
+
+float rtAtlasTexel(int ox, int oy, int cell, int x, int y, float wu, float wv) {
+  int cx = wu < 0.5 ? (x + cell) % cell : clamp(x, 0, cell - 1);
+  int cy = wv < 0.5 ? (y + cell) % cell : clamp(y, 0, cell - 1);
+  return texelFetch(u_prd02RtAlphaAtlas, ivec2(ox + cx, oy + cy), 0).a;
+}
+
+// Alpha test of a hit (RayTracedAlpha.ts): base alpha x instance alpha x atlas alpha at the transformed UV, against
+// the cutoff (mode 1) or a hash of the object-space hit position (mode 2).
+bool rtAlphaPasses(int instance, int tri, vec3 hit, vec3 objectHit) {
+  vec4 record = rtFetch(u_prd02RtInstances, instance * 4 + 3);
+  if (record.z < -0.5) return true;
+  int m = int(u_prd02RtScene.x + 0.5) + int(record.z + 0.5) * ${RT_MATERIAL_TEXELS};
+  vec4 m0 = rtFetch(u_prd02RtInstances, m);
+  vec4 m1 = rtFetch(u_prd02RtInstances, m + 1);
+  vec4 m2 = rtFetch(u_prd02RtInstances, m + 2);
+  vec4 m3 = rtFetch(u_prd02RtInstances, m + 3);
+  float alpha = m0.z * record.w;
+  int cellIndex = int(floor(m0.w + 0.5));
+  int cell = int(u_prd02RtScene.y + 0.5);
+  if (cellIndex >= 0 && cell > 0) {
+    int uvIndex = tri + int(record.y + 0.5);
+    vec4 a = rtFetch(u_prd02RtUvs, uvIndex * 2);
+    vec4 b = rtFetch(u_prd02RtUvs, uvIndex * 2 + 1);
+    float w = 1.0 - hit.x - hit.y;
+    vec2 uv = a.xy * w + a.zw * hit.x + b.xy * hit.y;
+    vec2 lin = vec2(uv.x + m3.x * uv.x + m3.z * uv.y, uv.y + m3.y * uv.x + m3.w * uv.y) * m1.zw;
+    float c = cos(m2.x), s = sin(m2.x);
+    vec2 tuv = vec2(c * lin.x - s * lin.y, s * lin.x + c * lin.y) + m1.xy;
+    int perRow = ${RT_ALPHA_ATLAS_WIDTH} / cell;
+    int ox = (cellIndex % perRow) * cell;
+    int oy = (cellIndex / perRow) * cell;
+    vec2 px = vec2(rtWrap(tuv.x, m2.y), rtWrap(tuv.y, m2.z)) * float(cell) - 0.5;
+    ivec2 i0 = ivec2(floor(px));
+    vec2 f = px - vec2(i0);
+    float t00 = rtAtlasTexel(ox, oy, cell, i0.x, i0.y, m2.y, m2.z);
+    float t10 = rtAtlasTexel(ox, oy, cell, i0.x + 1, i0.y, m2.y, m2.z);
+    float t01 = rtAtlasTexel(ox, oy, cell, i0.x, i0.y + 1, m2.y, m2.z);
+    float t11 = rtAtlasTexel(ox, oy, cell, i0.x + 1, i0.y + 1, m2.y, m2.z);
+    alpha *= mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
+  }
+  float threshold = m0.y > 1.5
+    ? max(1e-4, fract(sin(dot(objectHit, vec3(12.9898, 78.233, 37.719)) + u_prd02RtSampling.y * 0.618) * 43758.5453))
+    : m0.x;
+  return alpha >= threshold;
+}
+
+// Two-level any-hit: TLAS over instances (root u_prd02RtSampling.w - 1), each instance's ray in object space
+// (unnormalised direction, so t stays the world-space parameter), then its BLAS. Mirror: traceSunShadowScene.
 bool a3dTraceAnyHit(vec3 o, vec3 d, float tMax) {
   if (u_prd02RtSampling.w < 0.5) return false;
-  vec3 sd = vec3(abs(d.x) > 1e-12 ? d.x : 1e-12, abs(d.y) > 1e-12 ? d.y : 1e-12, abs(d.z) > 1e-12 ? d.z : 1e-12);
-  vec3 inv = 1.0 / sd;
-  int stack[${RT_STACK_SIZE}];
-  int sp = 0;
-  stack[sp++] = 0;
-  for (int guard = 0; guard < 8192; ++guard) {
-    if (sp <= 0) break;
-    int node = stack[--sp];
+  vec3 inv = rtSafeInv(d);
+  int top[${RT_STACK_SIZE}];
+  int bottom[${RT_STACK_SIZE}];
+  int tsp = 0;
+  top[tsp++] = int(u_prd02RtSampling.w + 0.5) - 1;
+  int budget = 0;
+  for (int guard = 0; guard < 4096; ++guard) {
+    if (tsp <= 0) break;
+    int node = top[--tsp];
     vec4 lo = rtFetch(u_prd02RtNodes, node * 2);
     vec4 hi = rtFetch(u_prd02RtNodes, node * 2 + 1);
-    vec3 t1 = (lo.xyz - o) * inv;
-    vec3 t2 = (hi.xyz - o) * inv;
-    vec3 tn = min(t1, t2);
-    vec3 tf = max(t1, t2);
-    float tNear = max(max(max(tn.x, tn.y), tn.z), 0.0);
-    float tFar = min(min(min(tf.x, tf.y), tf.z), tMax);
-    if (tNear > tFar) continue;
+    if (!rtSlab(lo, hi, o, inv, tMax)) continue;
     int first = int(lo.w + 0.5);
     int count = int(hi.w + 0.5);
-    if (count > 0) {
-      for (int i = 0; i < ${RT_MAX_LEAF_TRIANGLES}; ++i) {
-        if (i >= count) break;
-        if (rtHitTriangle(first + i, o, d, tMax)) return true;
+    if (count == 0) {
+      if (tsp + 2 <= ${RT_STACK_SIZE}) { top[tsp++] = first + 1; top[tsp++] = first; }
+      continue;
+    }
+    for (int k = 0; k < ${RT_MAX_LEAF_INSTANCES}; ++k) {
+      if (k >= count) break;
+      int instance = first + k;
+      vec4 r0 = rtFetch(u_prd02RtInstances, instance * 4);
+      vec4 r1 = rtFetch(u_prd02RtInstances, instance * 4 + 1);
+      vec4 r2 = rtFetch(u_prd02RtInstances, instance * 4 + 2);
+      vec4 r3 = rtFetch(u_prd02RtInstances, instance * 4 + 3);
+      vec3 lo3 = vec3(dot(r0.xyz, o) + r0.w, dot(r1.xyz, o) + r1.w, dot(r2.xyz, o) + r2.w);
+      vec3 ld = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
+      vec3 linv = rtSafeInv(ld);
+      int bsp = 0;
+      bottom[bsp++] = int(r3.x + 0.5);
+      for (int inner = 0; inner < 8192; ++inner) {
+        if (bsp <= 0 || budget > 16384) break;
+        budget += 1;
+        int b = bottom[--bsp];
+        vec4 blo = rtFetch(u_prd02RtNodes, b * 2);
+        vec4 bhi = rtFetch(u_prd02RtNodes, b * 2 + 1);
+        if (!rtSlab(blo, bhi, lo3, linv, tMax)) continue;
+        int bf = int(blo.w + 0.5);
+        int bc = int(bhi.w + 0.5);
+        if (bc == 0) {
+          if (bsp + 2 <= ${RT_STACK_SIZE}) { bottom[bsp++] = bf + 1; bottom[bsp++] = bf; }
+          continue;
+        }
+        for (int i = 0; i < ${RT_MAX_LEAF_TRIANGLES}; ++i) {
+          if (i >= bc) break;
+          vec3 hit;
+          if (!rtHitTriangle(bf + i, lo3, ld, tMax, hit)) continue;
+          if (u_prd02RtScene.z < 0.5 || rtAlphaPasses(instance, bf + i, hit, lo3 + ld * hit.z)) return true;
+        }
       }
-    } else if (sp + 2 <= ${RT_STACK_SIZE}) {
-      stack[sp++] = first + 1;
-      stack[sp++] = first;
     }
   }
   return false;
@@ -224,54 +323,147 @@ fn rtWorld(uv: vec2<f32>, z: f32) -> vec3<f32> {
 fn rtNode(i: i32) -> vec4<f32> { return textureLoad(u_prd02RtNodesTexture, vec2<i32>(i % ${RT_TEXTURE_WIDTH}, i / ${RT_TEXTURE_WIDTH}), 0); }
 fn rtTri(i: i32) -> vec4<f32> { return textureLoad(u_prd02RtTrianglesTexture, vec2<i32>(i % ${RT_TEXTURE_WIDTH}, i / ${RT_TEXTURE_WIDTH}), 0); }
 fn rtNoise(px: vec2<f32>) -> f32 { return fract(52.9829189 * fract(0.06711056 * px.x + 0.00583715 * px.y)); }
-fn rtHitTriangle(tri: i32, o: vec3<f32>, d: vec3<f32>, tMax: f32) -> bool {
+struct RtHit { ok: bool, uvt: vec3<f32>, };
+fn rtHitTriangle(tri: i32, o: vec3<f32>, d: vec3<f32>, tMax: f32) -> RtHit {
+  var miss: RtHit;
+  miss.ok = false;
+  miss.uvt = vec3<f32>(0.0);
   let v0 = rtTri(tri * 3).xyz;
   let e1 = rtTri(tri * 3 + 1).xyz;
   let e2 = rtTri(tri * 3 + 2).xyz;
   let p = cross(d, e2);
   let det = dot(e1, p);
-  if (abs(det) < 1e-12) { return false; }
+  if (abs(det) < 1e-12) { return miss; }
   let inv = 1.0 / det;
   let t = o - v0;
   let u = dot(t, p) * inv;
-  if (u < 0.0 || u > 1.0) { return false; }
+  if (u < 0.0 || u > 1.0) { return miss; }
   let q = cross(t, e1);
   let v = dot(d, q) * inv;
-  if (v < 0.0 || u + v > 1.0) { return false; }
-  let hit = dot(e2, q) * inv;
-  return hit > 1e-6 && hit < tMax;
+  if (v < 0.0 || u + v > 1.0) { return miss; }
+  let th = dot(e2, q) * inv;
+  var out: RtHit;
+  out.ok = th > 1e-6 && th < tMax;
+  out.uvt = vec3<f32>(u, v, th);
+  return out;
+}
+fn rtSlab(lo: vec4<f32>, hi: vec4<f32>, o: vec3<f32>, inv: vec3<f32>, tMax: f32) -> bool {
+  let t1 = (lo.xyz - o) * inv;
+  let t2 = (hi.xyz - o) * inv;
+  let tn = min(t1, t2);
+  let tf = max(t1, t2);
+  let tNear = max(max(max(tn.x, tn.y), tn.z), 0.0);
+  let tFar = min(min(min(tf.x, tf.y), tf.z), tMax);
+  return tNear <= tFar;
+}
+fn rtSafeInv(d: vec3<f32>) -> vec3<f32> {
+  return vec3<f32>(1.0) / select(vec3<f32>(1e-12), d, abs(d) > vec3<f32>(1e-12));
+}
+fn rtInst(i: i32) -> vec4<f32> { return textureLoad(u_prd02RtInstancesTexture, vec2<i32>(i % ${RT_TEXTURE_WIDTH}, i / ${RT_TEXTURE_WIDTH}), 0); }
+fn rtUv(i: i32) -> vec4<f32> { return textureLoad(u_prd02RtUvsTexture, vec2<i32>(i % ${RT_TEXTURE_WIDTH}, i / ${RT_TEXTURE_WIDTH}), 0); }
+fn rtWrap(t: f32, mode: f32) -> f32 {
+  if (mode > 0.5 && mode < 1.5) { return clamp(t, 0.0, 1.0); }
+  if (mode > 1.5) { let m = t - 2.0 * floor(t * 0.5); return select(m, 2.0 - m, m > 1.0); }
+  return t - floor(t);
+}
+fn rtAtlasTexel(ox: i32, oy: i32, cell: i32, x: i32, y: i32, wu: f32, wv: f32) -> f32 {
+  let cx = select(clamp(x, 0, cell - 1), (x + cell) % cell, wu < 0.5);
+  let cy = select(clamp(y, 0, cell - 1), (y + cell) % cell, wv < 0.5);
+  return textureLoad(u_prd02RtAlphaAtlasTexture, vec2<i32>(ox + cx, oy + cy), 0).a;
+}
+fn rtAlphaPasses(instance: i32, tri: i32, hit: vec3<f32>, objectHit: vec3<f32>) -> bool {
+  let record = rtInst(instance * 4 + 3);
+  if (record.z < -0.5) { return true; }
+  let m = i32(aura.u_prd02RtScene.x + 0.5) + i32(record.z + 0.5) * ${RT_MATERIAL_TEXELS};
+  let m0 = rtInst(m);
+  let m1 = rtInst(m + 1);
+  let m2 = rtInst(m + 2);
+  let m3 = rtInst(m + 3);
+  var alpha = m0.z * record.w;
+  let cellIndex = i32(floor(m0.w + 0.5));
+  let cell = i32(aura.u_prd02RtScene.y + 0.5);
+  if (cellIndex >= 0 && cell > 0) {
+    let uvIndex = tri + i32(record.y + 0.5);
+    let a = rtUv(uvIndex * 2);
+    let b = rtUv(uvIndex * 2 + 1);
+    let w = 1.0 - hit.x - hit.y;
+    let uv = a.xy * w + a.zw * hit.x + b.xy * hit.y;
+    let lin = vec2<f32>(uv.x + m3.x * uv.x + m3.z * uv.y, uv.y + m3.y * uv.x + m3.w * uv.y) * m1.zw;
+    let c = cos(m2.x);
+    let s = sin(m2.x);
+    let tuv = vec2<f32>(c * lin.x - s * lin.y, s * lin.x + c * lin.y) + m1.xy;
+    let perRow = ${RT_ALPHA_ATLAS_WIDTH} / cell;
+    let ox = (cellIndex % perRow) * cell;
+    let oy = (cellIndex / perRow) * cell;
+    let px = vec2<f32>(rtWrap(tuv.x, m2.y), rtWrap(tuv.y, m2.z)) * f32(cell) - vec2<f32>(0.5);
+    let i0 = vec2<i32>(floor(px));
+    let f = px - vec2<f32>(i0);
+    let t00 = rtAtlasTexel(ox, oy, cell, i0.x, i0.y, m2.y, m2.z);
+    let t10 = rtAtlasTexel(ox, oy, cell, i0.x + 1, i0.y, m2.y, m2.z);
+    let t01 = rtAtlasTexel(ox, oy, cell, i0.x, i0.y + 1, m2.y, m2.z);
+    let t11 = rtAtlasTexel(ox, oy, cell, i0.x + 1, i0.y + 1, m2.y, m2.z);
+    alpha *= mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
+  }
+  var threshold = m0.x;
+  if (m0.y > 1.5) {
+    threshold = max(1e-4, fract(sin(dot(objectHit, vec3<f32>(12.9898, 78.233, 37.719)) + aura.u_prd02RtSampling.y * 0.618) * 43758.5453));
+  }
+  return alpha >= threshold;
 }
 fn traceAnyHit(o: vec3<f32>, d: vec3<f32>, tMax: f32) -> bool {
   if (aura.u_prd02RtSampling.w < 0.5) { return false; }
-  let sd = select(vec3<f32>(1e-12), d, abs(d) > vec3<f32>(1e-12));
-  let inv = vec3<f32>(1.0) / sd;
-  var stack: array<i32, ${RT_STACK_SIZE}>;
-  var sp = 1;
-  stack[0] = 0;
-  for (var guard = 0; guard < 8192; guard++) {
-    if (sp <= 0) { break; }
-    sp -= 1;
-    let node = stack[sp];
+  let inv = rtSafeInv(d);
+  var top: array<i32, ${RT_STACK_SIZE}>;
+  var bottom: array<i32, ${RT_STACK_SIZE}>;
+  var tsp = 1;
+  top[0] = i32(aura.u_prd02RtSampling.w + 0.5) - 1;
+  var budget = 0;
+  for (var guard = 0; guard < 4096; guard++) {
+    if (tsp <= 0) { break; }
+    tsp -= 1;
+    let node = top[tsp];
     let lo = rtNode(node * 2);
     let hi = rtNode(node * 2 + 1);
-    let t1 = (lo.xyz - o) * inv;
-    let t2 = (hi.xyz - o) * inv;
-    let tn = min(t1, t2);
-    let tf = max(t1, t2);
-    let tNear = max(max(max(tn.x, tn.y), tn.z), 0.0);
-    let tFar = min(min(min(tf.x, tf.y), tf.z), tMax);
-    if (tNear > tFar) { continue; }
+    if (!rtSlab(lo, hi, o, inv, tMax)) { continue; }
     let first = i32(lo.w + 0.5);
     let count = i32(hi.w + 0.5);
-    if (count > 0) {
-      for (var i = 0; i < ${RT_MAX_LEAF_TRIANGLES}; i++) {
-        if (i >= count) { break; }
-        if (rtHitTriangle(first + i, o, d, tMax)) { return true; }
+    if (count == 0) {
+      if (tsp + 2 <= ${RT_STACK_SIZE}) { top[tsp] = first + 1; top[tsp + 1] = first; tsp += 2; }
+      continue;
+    }
+    for (var k = 0; k < ${RT_MAX_LEAF_INSTANCES}; k++) {
+      if (k >= count) { break; }
+      let instance = first + k;
+      let r0 = rtInst(instance * 4);
+      let r1 = rtInst(instance * 4 + 1);
+      let r2 = rtInst(instance * 4 + 2);
+      let r3 = rtInst(instance * 4 + 3);
+      let lo3 = vec3<f32>(dot(r0.xyz, o) + r0.w, dot(r1.xyz, o) + r1.w, dot(r2.xyz, o) + r2.w);
+      let ld = vec3<f32>(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
+      let linv = rtSafeInv(ld);
+      var bsp = 1;
+      bottom[0] = i32(r3.x + 0.5);
+      for (var inner = 0; inner < 8192; inner++) {
+        if (bsp <= 0 || budget > 16384) { break; }
+        budget += 1;
+        bsp -= 1;
+        let b = bottom[bsp];
+        let blo = rtNode(b * 2);
+        let bhi = rtNode(b * 2 + 1);
+        if (!rtSlab(blo, bhi, lo3, linv, tMax)) { continue; }
+        let bf = i32(blo.w + 0.5);
+        let bc = i32(bhi.w + 0.5);
+        if (bc == 0) {
+          if (bsp + 2 <= ${RT_STACK_SIZE}) { bottom[bsp] = bf + 1; bottom[bsp + 1] = bf; bsp += 2; }
+          continue;
+        }
+        for (var i = 0; i < ${RT_MAX_LEAF_TRIANGLES}; i++) {
+          if (i >= bc) { break; }
+          let hit = rtHitTriangle(bf + i, lo3, ld, tMax);
+          if (!hit.ok) { continue; }
+          if (aura.u_prd02RtScene.z < 0.5 || rtAlphaPasses(instance, bf + i, hit.uvt, lo3 + ld * hit.uvt.z)) { return true; }
+        }
       }
-    } else if (sp + 2 <= ${RT_STACK_SIZE}) {
-      stack[sp] = first + 1;
-      stack[sp + 1] = first;
-      sp += 2;
     }
   }
   return false;
@@ -371,9 +563,13 @@ export const CONTACT_TRACE_SHADER_SOURCES: ShaderSources = {
     { name: "u_prd02RtParams", kind: "vec4" },
     { name: "u_prd02RtSampling", kind: "vec4" },
     { name: "u_prd02RtTemporal", kind: "vec2" },
+    { name: "u_prd02RtScene", kind: "vec4" },
     { name: "u_prd02ContactDepth", kind: "depth2d", required: true },
     { name: "u_prd02RtNodes", kind: "texture2d", required: true },
     { name: "u_prd02RtTriangles", kind: "texture2d", required: true },
-    { name: "u_prd02RtHistory", kind: "texture2d", required: true }
+    { name: "u_prd02RtHistory", kind: "texture2d", required: true },
+    { name: "u_prd02RtInstances", kind: "texture2d", required: true },
+    { name: "u_prd02RtUvs", kind: "texture2d", required: true },
+    { name: "u_prd02RtAlphaAtlas", kind: "texture2d", required: true }
   ]
 };
