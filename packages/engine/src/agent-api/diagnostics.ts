@@ -28,7 +28,8 @@ export function formatSkippedInlineModelWarning(node: { readonly name?: string; 
  * Validates every model / splat / volume asset of `snapshot` and appends its load state to `assets`.
  * `variant` (C-17 `createAuraApp({ assets: { variant } })`) records the file each model loads in
  * `assets[i].url` / `assets[i].variant`, and pushes one `ASSET_VARIANT_*` message per asset to `warnings`
- * when the variant falls back or loads unverified (the same rule `createTypedGLBActor` applies).
+ * when the variant falls back or loads against a first-load digest pin (`ASSET_VARIANT_DIGEST_PINNED`; the same
+ * rule `createTypedGLBActor` applies).
  */
 export function validateSceneAssets(
   snapshot: AuraSceneSnapshot,

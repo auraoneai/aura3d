@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { scanAssetSourceAst } from "./asset-source-ast.js";
@@ -66,7 +67,7 @@ export function writeRouteTypedAssets(options: WriteRouteTypedAssetsOptions): Wr
   const emitted = referencedIds
     .map((id) => entries.get(id))
     .filter((asset): asset is AuraCliAssetEntry => Boolean(asset))
-    .map((asset) => routeModuleEntry(asset, variant));
+    .map((asset) => routeModuleEntry(asset, variant, { projectDir, manifest }));
 
   const path = join(routeDir, "src", ROUTE_MODULE_NAME);
   mkdirSync(dirname(path), { recursive: true });
@@ -199,7 +200,39 @@ function scalarSourceIdentity(asset: AuraCliAssetEntry): {
   };
 }
 
-function routeModuleEntry(asset: AuraCliAssetEntry, variant: RouteTypegenVariant): RouteModuleEntry {
+interface RouteHashContext { readonly projectDir: string; readonly manifest: AuraCliAssetManifest }
+
+/**
+ * The on-disk file a served variant URL names: `<outputDir>/<rest>` for a URL under `assetBasePath`, else the
+ * basename beside `siblingOutputPath` (optimize writes the mobile GLB next to the derived one).
+ */
+function variantFilePath(url: string, context: RouteHashContext, siblingOutputPath: string | undefined): string[] {
+  const candidates: string[] = [];
+  const base = context.manifest.assetBasePath?.replace(/\/+$/, "");
+  const outputDir = context.manifest.outputDir;
+  const path = url.split(/[?#]/)[0]!;
+  if (base && outputDir && path.startsWith(`${base}/`)) candidates.push(resolve(context.projectDir, outputDir, path.slice(base.length + 1)));
+  if (siblingOutputPath) candidates.push(resolve(context.projectDir, dirname(siblingOutputPath), path.split("/").pop()!));
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(path)) candidates.push(resolve(context.projectDir, "public", path.replace(/^\/+/, "")));
+  return candidates;
+}
+
+/**
+ * C-17: the digest recorded for a variant file, or the SHA-256 of the file on disk when the manifest has none (an
+ * older optimize run). A file that is neither hashed nor present fails the typegen: a route module never ships a
+ * variant the runtime could only load against a first-load pin.
+ */
+function variantDigest(assetId: string, label: string, recorded: unknown, url: string, context: RouteHashContext, sibling?: string): string {
+  const normalized = normalizeSha256(recorded);
+  if (normalized) return normalized;
+  for (const file of variantFilePath(url, context, sibling)) {
+    if (existsSync(file)) return `sha256-${createHash("sha256").update(readFileSync(file)).digest("hex")}`;
+  }
+  throw new Error(`Asset ${JSON.stringify(assetId)}: the ${label} variant ${url} has no recorded SHA-256 and its file was not found on disk; ` +
+    "re-run aura3d assets optimize to regenerate it, then aura3d assets typegen --route.");
+}
+
+function routeModuleEntry(asset: AuraCliAssetEntry, variant: RouteTypegenVariant, context: RouteHashContext): RouteModuleEntry {
   const derived = asset.derived;
   const sourceUrl = asset.url;
   const url =
@@ -236,15 +269,17 @@ function routeModuleEntry(asset: AuraCliAssetEntry, variant: RouteTypegenVariant
       gpuBytesHigh: derived.measurements.after.gpuBytesByTier?.high ?? 0,
     }
     : undefined;
-  // C-17: each alternate file carries its own digest so `createAuraApp({ assets: { variant } })` loads it verified.
-  const sourceHash = normalizeSha256(asset.hash);
-  const mobileHash = derived?.mobileUrl ? normalizeSha256(derived.mobileHash) : undefined;
-  const variants = derived && (derived.url !== sourceUrl || derived.mobileUrl)
+  // C-17: each alternate file always carries its own digest so `createAuraApp({ assets: { variant } })` loads it checked
+  // against the manifest; a digest the manifest lacks is computed from the file on disk.
+  const hasVariants = Boolean(derived && (derived.url !== sourceUrl || derived.mobileUrl));
+  const sourceOutputPath = (asset as { readonly outputPath?: string }).outputPath;
+  const derivedOutputPath = (derived as { readonly outputPath?: string } | undefined)?.outputPath;
+  const variants = hasVariants && derived
     ? {
       source: sourceUrl,
-      mobile: derived.mobileUrl,
-      ...(sourceHash ? { sourceHash } : {}),
-      ...(mobileHash ? { mobileHash } : {})
+      ...(derived.mobileUrl ? { mobile: derived.mobileUrl } : {}),
+      sourceHash: variantDigest(asset.id, "source", asset.hash, sourceUrl, context, sourceOutputPath),
+      ...(derived.mobileUrl ? { mobileHash: variantDigest(asset.id, "mobile", derived.mobileHash, derived.mobileUrl, context, derivedOutputPath) } : {})
     }
     : undefined;
   return {

@@ -16,6 +16,7 @@ import { validateSceneAssets } from "../../../../packages/engine/src/agent-api/d
 import { typedGLBActorDecoderOptions } from "../../../../packages/engine/src/agent-api/AssetDecoders";
 import { normalizeAssetVariant, resolveAssetVariant } from "../../../../packages/engine/src/production-runtime/actor/assetVariant";
 import { createTypedGLBActor } from "../../../../packages/engine/src/production-runtime/TypedGLBActor";
+import { clearAssetVariantPins, pinAssetVariantDigest, pinnedAssetVariantDigest, resetAssetVariantPinsForTests } from "../../../../packages/engine/src/production-runtime/actor/variantDigestPin";
 import type { AuraAssetLoadState, AuraAssetRef, ProductionRuntimeActorEntry } from "../../../../packages/engine/src/agent-api/nodes/types";
 
 const car = new Uint8Array(readFileSync("tests/fixtures/gltf-multipart/body-and-four-wheels.glb"));
@@ -25,7 +26,8 @@ const digest = (bytes: Uint8Array): string => `sha256-${createHash("sha256").upd
 const FILES: Record<string, Uint8Array> = {
   "/aura-assets/car.opt.glb": car,
   "/aura-assets/car.mobile.glb": morphCube,
-  "/assets/car.source.glb": car
+  "/assets/car.source.glb": car,
+  "/aura-assets/swapped.mobile.glb": morphCube
 };
 
 const refs = defineAuraAssets({
@@ -49,6 +51,7 @@ let fetched: string[] = [];
 const nativeFetch = globalThis.fetch;
 beforeEach(() => {
   fetched = [];
+  resetAssetVariantPinsForTests();
   globalThis.fetch = (async (url: unknown) => {
     const path = new URL(String(url instanceof Request ? url.url : url), "http://localhost/").pathname;
     fetched.push(path);
@@ -56,7 +59,7 @@ beforeEach(() => {
     return bytes ? new Response(new Uint8Array(bytes), { status: 200 }) : new Response("missing", { status: 404 });
   }) as unknown as typeof fetch;
 });
-afterEach(() => { globalThis.fetch = nativeFetch; });
+afterEach(() => { globalThis.fetch = nativeFetch; FILES["/aura-assets/swapped.mobile.glb"] = morphCube; });
 
 describe("resolveAssetVariant", () => {
   it("keeps the optimized file by default and for non-model assets", () => {
@@ -84,12 +87,24 @@ describe("resolveAssetVariant", () => {
     expect(result.warning?.message).toContain('"plain"');
   });
 
-  it("drops the optimized digest for an unhashed variant and reports ASSET_VARIANT_UNVERIFIED", () => {
+  it("drops the optimized digest for an unhashed variant and asks the loader to pin one (ASSET_VARIANT_DIGEST_PINNED)", () => {
     const result = resolveAssetVariant(refs.carNoMobileHash!, "mobile");
-    expect(result).toMatchObject({ used: "mobile", verified: false });
+    expect(result).toMatchObject({ used: "mobile", verified: true, verification: "pin-on-first-load" });
     expect(result.asset.hash).toBeUndefined();
     expect(result.asset.integrity).toBeUndefined();
-    expect(result.warning?.code).toBe("ASSET_VARIANT_UNVERIFIED");
+    expect(result.warning?.code).toBe("ASSET_VARIANT_DIGEST_PINNED");
+  });
+
+  it("reports the manifest digest as the verification source", () => {
+    expect(resolveAssetVariant(refs.car!, "mobile").verification).toBe("manifest");
+    expect(resolveAssetVariant(refs.car!, undefined).verification).toBe("optimized");
+  });
+
+  it("uses an existing pin synchronously", async () => {
+    await pinAssetVariantDigest("/aura-assets/car.mobile.glb");
+    const result = resolveAssetVariant(refs.carNoMobileHash!, "mobile");
+    expect(result).toMatchObject({ verification: "pinned", verified: true });
+    expect(result.asset.hash).toBe(digest(morphCube));
   });
 
   it("refuses to switch an asset whose integrity binds dependencies (ASSET_VARIANT_UNVERIFIABLE)", () => {
@@ -137,7 +152,7 @@ describe("model loading fetches the variant file", () => {
     const actor = await createTypedGLBActor({ asset: refs.car!, id: "car-mobile", width: 64, height: 64, variant: "mobile" });
     try {
       expect(fetched).toEqual(["/aura-assets/car.mobile.glb"]);
-      expect(actor.assetVariant).toMatchObject({ requested: "mobile", used: "mobile", verified: true });
+      expect(actor.assetVariant).toMatchObject({ requested: "mobile", used: "mobile", verified: true, verification: "manifest" });
       expect(actor.asset.url).toBe("/aura-assets/car.mobile.glb");
     } finally { actor.dispose(); }
   });
@@ -147,12 +162,61 @@ describe("model loading fetches the variant file", () => {
     expect(fetched).toEqual(["/aura-assets/car.mobile.glb"]);
   });
 
-  it("loads an unhashed variant without a digest check", async () => {
-    const actor = await createTypedGLBActor({ asset: refs.carNoMobileHash!, id: "unhashed", width: 64, height: 64, variant: "mobile" });
+  it("pins the SHA-256 of an unhashed variant on first load and checks later loads against it", async () => {
+    const first = await createTypedGLBActor({ asset: refs.carNoMobileHash!, id: "unhashed", width: 64, height: 64, variant: "mobile" });
     try {
-      expect(actor.assetVariant).toMatchObject({ used: "mobile", verified: false });
-      expect(actor.assetVariant.warning?.code).toBe("ASSET_VARIANT_UNVERIFIED");
-    } finally { actor.dispose(); }
+      expect(first.assetVariant).toMatchObject({ used: "mobile", verified: true, verification: "first-load-pinned" });
+      expect(first.assetVariant.warning?.code).toBe("ASSET_VARIANT_DIGEST_PINNED");
+      expect(first.asset.hash).toBe(digest(morphCube));
+      expect(fetched.every((url) => url === "/aura-assets/car.mobile.glb")).toBe(true);
+      expect(pinnedAssetVariantDigest("/aura-assets/car.mobile.glb")).toBe(digest(morphCube));
+    } finally { first.dispose(); }
+    fetched = [];
+    const second = await createTypedGLBActor({ asset: refs.carNoMobileHash!, id: "unhashed-2", width: 64, height: 64, variant: "mobile" });
+    try {
+      expect(second.assetVariant).toMatchObject({ verified: true, verification: "pinned" });
+      expect(second.asset.hash).toBe(digest(morphCube));
+    } finally { second.dispose(); }
+  });
+
+  it("shares one pin fetch between concurrent first loads", async () => {
+    const [a, b] = await Promise.all([pinAssetVariantDigest("/aura-assets/car.mobile.glb"), pinAssetVariantDigest("/aura-assets/car.mobile.glb")]);
+    expect(a.digest).toBe(digest(morphCube));
+    expect(b.digest).toBe(a.digest);
+    expect(fetched).toEqual(["/aura-assets/car.mobile.glb"]);
+  });
+
+  it("rejects a later load whose bytes differ from the pinned digest", async () => {
+    const swapped = defineAuraAssets({
+      swapped: { type: "model", format: "glb", url: "/aura-assets/car.opt.glb", hash: digest(car), variants: { mobile: "/aura-assets/swapped.mobile.glb" } }
+    }) as unknown as Record<string, AuraAssetRef<"model">>;
+    await pinAssetVariantDigest("/aura-assets/swapped.mobile.glb");
+    FILES["/aura-assets/swapped.mobile.glb"] = car;
+    await expect(createTypedGLBActor({ asset: swapped.swapped!, id: "swapped", width: 64, height: 64, variant: "mobile" })).rejects.toThrow(/integrity|SHA-256/i);
+    // After an explicit clear, the replaced file pins afresh.
+    clearAssetVariantPins("/aura-assets/swapped.mobile.glb");
+    expect(pinnedAssetVariantDigest("/aura-assets/swapped.mobile.glb")).toBeUndefined();
+  });
+
+  it("persists pins in localStorage across sessions", async () => {
+    const store = new Map<string, string>();
+    const local = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { value: local, configurable: true, writable: true });
+    try {
+      await pinAssetVariantDigest("/aura-assets/car.mobile.glb");
+      expect(JSON.parse(store.get("aura3d.assetVariantPins.v1")!)).toEqual({ "http://localhost/aura-assets/car.mobile.glb": digest(morphCube) });
+      resetAssetVariantPinsForTests(); // a new page: memory empty, storage kept
+      fetched = [];
+      expect(pinnedAssetVariantDigest("/aura-assets/car.mobile.glb")).toBe(digest(morphCube));
+      expect((await pinAssetVariantDigest("/aura-assets/car.mobile.glb")).verification).toBe("pinned");
+      expect(fetched).toEqual([]);
+      clearAssetVariantPins();
+      expect(store.has("aura3d.assetVariantPins.v1")).toBe(false);
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 
   async function compiledActors(assetOptions: AuraAssetsOption | undefined): Promise<readonly ProductionRuntimeActorEntry[]> {

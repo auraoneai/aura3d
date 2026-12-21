@@ -43,7 +43,8 @@ import { actorAnimationContextFor, bindActorAnimationContext, isActorAnimationCo
 import type { LodCamera } from "./LodSelector.js";
 import { getTypedGLBActorLod } from "./actor/TypedGLBActorLod.js";
 import { markBuiltinModelFormatOwner } from "./actor/builtinModelFormats.js";
-import { resolveAssetVariant, type AuraAssetVariant, type AssetVariantInput, type ResolvedAssetVariant } from "./actor/assetVariant.js";
+import { resolveAssetVariant, type AuraAssetVariant, type AssetVariantInput, type AssetVariantVerification, type ResolvedAssetVariant } from "./actor/assetVariant.js";
+import { pinAssetVariantDigest } from "./actor/variantDigestPin.js";
 import { provideTypedGLBActorModule, registerTypedGLBActorPartHandle, trackTypedGLBActorDisposal, typedGLBActorQrTransmissionMode } from "./actor/TypedGLBActorSeams";
 
 export { createGLBActorAnimationMaterialResolver, createTypedGLBActorEvidence } from "./actor/TypedGLBActorAnimation";
@@ -136,9 +137,11 @@ export interface TypedGLBActorOptions {
   /**
    * Which file of the asset to load (C-17, `createAuraApp({ assets: { variant } })` forwards it).
    * `"optimized"` (default) loads `asset.url`; `"source"` / `"mobile"` load `asset.variants.source` /
-   * `asset.variants.mobile`, SHA-256 checked against `variants.sourceHash` / `variants.mobileHash` when
-   * recorded (unverified otherwise). A missing variant loads `asset.url`. The outcome, with any
-   * `ASSET_VARIANT_*` warning, is `actor.assetVariant`.
+   * `asset.variants.mobile`, SHA-256 checked against `variants.sourceHash` / `variants.mobileHash`. When the
+   * manifest records no digest, the first load computes the file's SHA-256 and pins it per URL (memory and
+   * `localStorage`); that load and every later one are checked against the pin, so a changed file fails with
+   * `AssetIntegrityError`. A missing variant loads `asset.url`. The outcome (`verification`, any
+   * `ASSET_VARIANT_*` warning) is `actor.assetVariant`.
    */
   readonly variant?: "optimized" | "source" | "mobile";
   /** Optional decoder configuration forwarded to the asset pipeline (declaration-only seam, C-16/C-17). */
@@ -284,13 +287,21 @@ export interface TypedGLBActorAssetVariant {
   readonly requested: "optimized" | "source" | "mobile";
   readonly used: "optimized" | "source" | "mobile";
   readonly url: string;
-  /** False when a variant file loaded without a recorded SHA-256. */
-  readonly verified: boolean;
-  readonly warning?: { readonly code: "ASSET_VARIANT_UNAVAILABLE" | "ASSET_VARIANT_UNVERIFIED" | "ASSET_VARIANT_UNVERIFIABLE"; readonly message: string };
+  /** Always true: the loaded file was SHA-256 checked. */
+  readonly verified: true;
+  /**
+   * The digest the load was checked against: `"optimized"` (the asset's hash), `"manifest"` (`sourceHash` /
+   * `mobileHash`), `"first-load-pinned"` (no manifest digest; this load computed and pinned it) or `"pinned"`
+   * (checked against a pin from an earlier load).
+   */
+  readonly verification: Exclude<AssetVariantVerification, "pin-on-first-load">;
+  readonly warning?: { readonly code: "ASSET_VARIANT_UNAVAILABLE" | "ASSET_VARIANT_DIGEST_PINNED" | "ASSET_VARIANT_UNVERIFIABLE"; readonly message: string };
 }
 
 const resolvedAssetVariantKey: unique symbol = Symbol("aura3d.typedGLBActor.assetVariant");
-type VariantResolvedOptions = TypedGLBActorOptions & { readonly [resolvedAssetVariantKey]?: TypedGLBActorAssetVariant };
+/** The selection before a hashless variant's digest is pinned (`verification` may still be `"pin-on-first-load"`). */
+type ResolvedVariantInfo = Omit<TypedGLBActorAssetVariant, "verification"> & { readonly verification: AssetVariantVerification };
+type VariantResolvedOptions = TypedGLBActorOptions & { readonly [resolvedAssetVariantKey]?: ResolvedVariantInfo };
 
 /** Swap `options.asset` for the requested variant file once, before any request identity is derived. */
 function withResolvedAssetVariant(options: TypedGLBActorOptions): VariantResolvedOptions {
@@ -298,6 +309,19 @@ function withResolvedAssetVariant(options: TypedGLBActorOptions): VariantResolve
   const resolved: ResolvedAssetVariant<AssetVariantInput> = resolveAssetVariant(options.asset as AssetVariantInput, options.variant as AuraAssetVariant | undefined);
   const { asset: _asset, ...info } = resolved;
   return { ...options, asset: resolved.asset as unknown as TypedGLBActorAsset, [resolvedAssetVariantKey]: info };
+}
+
+/**
+ * A variant without a manifest digest: fetch it once under the app's request policy, pin its SHA-256 per URL and
+ * load against that digest, so the parser only ever sees checked bytes (`variantDigestPin.ts`).
+ */
+async function withSettledVariantDigest(options: VariantResolvedOptions): Promise<TypedGLBActorOptions & { readonly [resolvedAssetVariantKey]: TypedGLBActorAssetVariant }> {
+  const info = options[resolvedAssetVariantKey];
+  if (!info) throw new Error("asset variant was not resolved");
+  if (info.verification !== "pin-on-first-load") return { ...options, [resolvedAssetVariantKey]: { ...info, verification: info.verification } };
+  const request = mergeAssetRequestOptions(options.asset.request as AssetRequestOptions | undefined, options.request);
+  const pin = await pinAssetVariantDigest(options.asset.url, { ...request, ...(options.request?.signal ? { signal: options.request.signal } : {}) });
+  return { ...options, asset: { ...options.asset, hash: pin.digest }, [resolvedAssetVariantKey]: { ...info, verification: pin.verification } };
 }
 
 export interface TypedGLBActor {
@@ -852,8 +876,9 @@ function linkOwnerAbortSignal(caller: AbortSignal | undefined, owner: AbortSigna
 }
 
 async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<TypedGLBActor> {
-  options = withResolvedAssetVariant(options);
-  const assetVariant = (options as VariantResolvedOptions)[resolvedAssetVariantKey]!;
+  const settled = await withSettledVariantDigest(withResolvedAssetVariant(options));
+  options = settled;
+  const assetVariant = settled[resolvedAssetVariantKey];
   // Capture ownership and policy before the first await. A later app mount may
   // start while this model is loading, but it cannot change this actor's flags.
   const animationContext = actorAnimationContextFor(options.runtimeOwner);
