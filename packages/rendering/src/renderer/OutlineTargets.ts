@@ -214,9 +214,24 @@ const FULLSCREEN_VERT_WGSL = /* wgsl */ `
 
 const DIRECTIONS_WGSL = OUTLINE_TARGET_DIRECTIONS.map(([x, y]) => `vec2<i32>(${x}, ${y})`).join(", ");
 
-const INK_FRAGMENT_WGSL = /* wgsl */ `
+// Scene depth of a single-sample attachment, or the nearest of a 4x attachment's samples (the SceneDepthCopyPass
+// resolve), so an MSAA forward target keeps the visible-silhouette test.
+const SCENE_DEPTH_SINGLE_WGSL = /* wgsl */ `fn outlineSceneDepth(pixel: vec2<i32>, reversed: bool) -> f32 {
+  return textureLoad(u_outlineSceneTexture, pixel, 0);
+}`;
+const SCENE_DEPTH_MULTISAMPLED_WGSL = /* wgsl */ `fn outlineSceneDepth(pixel: vec2<i32>, reversed: bool) -> f32 {
+  var d = textureLoad(u_outlineSceneTexture, pixel, 0);
+  for (var s: i32 = 1; s < 4; s += 1) {
+    let v = textureLoad(u_outlineSceneTexture, pixel, s);
+    d = select(min(d, v), max(d, v), reversed);
+  }
+  return d;
+}`;
+
+const inkFragmentWgsl = (multisampled: boolean): string => /* wgsl */ `
 // ${OUTLINE_TARGET_SHADER_MARKER}
 /* @aura3d-bindings */
+${multisampled ? SCENE_DEPTH_MULTISAMPLED_WGSL : SCENE_DEPTH_SINGLE_WGSL}
 fn outlineCoverageAt(pixel: vec2<i32>) -> i32 {
   let size = vec2<i32>(textureDimensions(u_outlineMaskTexture));
   if (pixel.x < 0 || pixel.y < 0 || pixel.x >= size.x || pixel.y >= size.y) { return 0; }
@@ -224,7 +239,7 @@ fn outlineCoverageAt(pixel: vec2<i32>) -> i32 {
   let reversed = aura.u_outlineParams.w > 0.5;
   if ((!reversed && d >= ${OUTLINE_TARGET_EMPTY_DEPTH.toFixed(5)}) || (reversed && d <= ${(1 - OUTLINE_TARGET_EMPTY_DEPTH).toFixed(5)})) { return 0; }
   if (aura.u_outlineParams.z < 0.5) { return 1; }
-  let scene = textureLoad(u_outlineSceneTexture, pixel, 0);
+  let scene = outlineSceneDepth(pixel, reversed);
   return select(2, 1, select(d <= scene + aura.u_outlineParams.y, d >= scene - aura.u_outlineParams.y, reversed));
 }
 fn inkAlpha(style: vec4f, dist: f32, pixel: vec2<i32>) -> f32 {
@@ -256,17 +271,18 @@ fn inkAlpha(style: vec4f, dist: f32, pixel: vec2<i32>) -> f32 {
   return select(vec4f(aura.u_outlineHiddenColor.rgb, b), vec4f(aura.u_outlineColor.rgb, a), a >= b);
 }
 `;
+const INK_FRAGMENT_WGSL = inkFragmentWgsl(false);
 
 /** @internal WebGPU ink program (portable WGSL stages; GLSL is the reflection source). */
-export const OUTLINE_TARGET_WEBGPU_SHADER: ShaderSources = {
-  label: "a3d_gu47_outline_targets_webgpu",
+const inkWebgpuShader = (multisampled: boolean): ShaderSources => ({
+  label: multisampled ? "a3d_gu47_outline_targets_webgpu_ms" : "a3d_gu47_outline_targets_webgpu",
   marker: OUTLINE_TARGET_SHADER_MARKER,
   vertex: FULLSCREEN_VERT_WGSL_GLSL,
   fragment: INK_FRAGMENT,
-  webgpu: { vertex: FULLSCREEN_VERT_WGSL, fragment: INK_FRAGMENT_WGSL },
+  webgpu: { vertex: FULLSCREEN_VERT_WGSL, fragment: multisampled ? inkFragmentWgsl(true) : INK_FRAGMENT_WGSL },
   portableBindings: [
     { name: "u_outlineMask", kind: "depth2d", required: true },
-    { name: "u_outlineScene", kind: "depth2d", required: true },
+    { name: "u_outlineScene", kind: multisampled ? "depth2d-multisampled" : "depth2d", required: true },
     { name: "u_outlineColor", kind: "vec4", required: true },
     { name: "u_outlineHiddenColor", kind: "vec4", required: true },
     { name: "u_outlineVisibleStyle", kind: "vec4", required: true },
@@ -274,7 +290,12 @@ export const OUTLINE_TARGET_WEBGPU_SHADER: ShaderSources = {
     { name: "u_outlineParams", kind: "vec4", required: true },
     { name: "u_outlineTexel", kind: "vec2", required: true }
   ]
-};
+});
+
+/** WebGPU ink program over a single-sample scene depth (or none). */
+export const OUTLINE_TARGET_WEBGPU_SHADER: ShaderSources = inkWebgpuShader(false);
+/** WebGPU ink program over a 4x forward target's multisampled depth attachment. */
+export const OUTLINE_TARGET_WEBGPU_MS_SHADER: ShaderSources = inkWebgpuShader(true);
 
 export interface OutlineTargetPassInput extends OutlineStyle {
   /** This frame's render items (the renderer's `postFrameContext.items`). */
@@ -300,8 +321,13 @@ export interface OutlineTargetPassInput extends OutlineStyle {
   readonly radius?: number;
   /** 0..1. Default 0.9. */
   readonly opacity?: number;
-  /** Resolved scene depth of the forward target; enables the visible-silhouette test. */
+  /**
+   * Scene depth of the forward target; enables the visible-silhouette test. WebGL2 passes the resolved depth texture;
+   * WebGPU passes the single-sample depth texture or a 4x target's `multisampledDepthTexture` (nearest sample).
+   */
   readonly sceneDepth?: Texture | null;
+  /** True when `sceneDepth` is a WebGPU 4x attachment. */
+  readonly sceneDepthMultisampled?: boolean;
   /** Where the ink blends; `null` = the canvas. */
   readonly output: RenderTarget | null;
 }
@@ -347,6 +373,7 @@ const NEAREST = (): Sampler => new Sampler({ minFilter: "nearest", magFilter: "n
 export class OutlineTargetPass {
   private mask: RenderTarget | null = null;
   private program: RenderShaderProgram | null = null;
+  private multisampledProgram: RenderShaderProgram | null = null;
   private triangle: RenderBuffer | null = null;
 
   constructor(private readonly device: RenderDevice) {}
@@ -357,8 +384,9 @@ export class OutlineTargetPass {
     const radius = styles.visible[0];
     const targetItems = selectOutlineTargetItems(input.items, input.targets);
     const webgpu = device.kind === "webgpu";
-    // WebGPU binds the scene depth as a single-sample depth2d texture; a multisampled one draws the ring x-ray style.
-    const sceneDepth = input.sceneDepth && (!webgpu || ((input.sceneDepth as { sampleCount?: number }).sampleCount ?? 1) === 1) ? input.sceneDepth : null;
+    // WebGPU binds single-sample scene depth as depth2d and a 4x attachment as depth2d-multisampled (nearest sample).
+    const sceneDepth = input.sceneDepth ?? null;
+    const multisampledScene = webgpu && Boolean(sceneDepth) && input.sceneDepthMultisampled === true;
     const convention = webgpu ? device.getDepthConvention?.() : undefined;
     const reversed = convention?.mode === "reversed" && convention.clearValue === 0;
     const record: OutlineTargetRecord = {
@@ -398,12 +426,14 @@ export class OutlineTargetPass {
       }).execute(context);
       const maskDepth = this.mask.depthTexture;
       if (!maskDepth) return { ...record, inked: false };
-      this.program ??= device.createShaderProgram(webgpu ? OUTLINE_TARGET_WEBGPU_SHADER : {
-        label: "a3d_gu47_outline_targets",
-        marker: OUTLINE_TARGET_SHADER_MARKER,
-        vertex: FULLSCREEN_VERT,
-        fragment: INK_FRAGMENT
-      });
+      const program = multisampledScene
+        ? (this.multisampledProgram ??= device.createShaderProgram(OUTLINE_TARGET_WEBGPU_MS_SHADER))
+        : (this.program ??= device.createShaderProgram(webgpu ? OUTLINE_TARGET_WEBGPU_SHADER : {
+          label: "a3d_gu47_outline_targets",
+          marker: OUTLINE_TARGET_SHADER_MARKER,
+          vertex: FULLSCREEN_VERT,
+          fragment: INK_FRAGMENT
+        }));
       this.triangle ??= device.createBuffer("vertex", 24, new Float32Array([-1, -1, 3, -1, -1, 3]));
       const color = input.color ?? [255, 152, 34, 255];
       const hidden = input.hiddenInkColor ?? [0, 0, 0, 0];
@@ -417,7 +447,7 @@ export class OutlineTargetPass {
         vertexFormat: FULLSCREEN_TRIANGLE_FORMAT,
         vertexCount: 3,
         renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: true, depthCompare: "always" },
-        shader: this.program,
+        shader: program,
         uniforms: new Map<string, UniformValue>([
           ["u_outlineMask", new TextureBinding({ name: "u_outlineMask", texture: maskDepth, sampler: NEAREST() })],
           ["u_outlineScene", new TextureBinding({ name: "u_outlineScene", texture: sceneDepth ?? maskDepth, sampler: NEAREST() })],
@@ -441,6 +471,7 @@ export class OutlineTargetPass {
     this.triangle?.dispose();
     this.triangle = null;
     this.program = null;
+    this.multisampledProgram = null;
   }
 }
 

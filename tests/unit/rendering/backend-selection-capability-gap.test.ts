@@ -87,13 +87,13 @@ describe("backend selection: fallback is announced and native DoF combinations a
     const dof = { focusDistance: 4, aperture: 2.8 };
     const base = { v2: true, pipeline: { antiAliasing: "off", dof } };
     expect(dofGap(base)).toBeUndefined();
-    // WP-06: MSAA, SMAA, full-frame outline, vignette, grain and LUT all run on the native DoF chain; TAA remains a gap.
+    // WP-06 + row 22: every valid combination renders on WebGPU (strict or general scene route); only malformed options are a gap.
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "msaa", dof, vignette: { intensity: 0.3 }, filmGrain: { intensity: 0.1 } } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "smaa", dof, lut: {} } })).toBeUndefined();
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof }, outline: { color: [1, 1, 1, 1] } })).toBeUndefined();
-    expect(dofGap({ v2: true, pipeline: { antiAliasing: "taa", dof } })).toEqual({
-      code: "WEBGPU_DOF_COMBINATION_UNSUPPORTED", missing: ["anti-aliasing-taa"]
-    });
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "taa", dof } })).toBeUndefined();
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof }, chromaticAberration: { strength: 0.5 }, contactShadow: {} })).toBeUndefined();
+    expect(dofGap({ v2: true, pipeline: { antiAliasing: "off", dof: 3 } })).toEqual({ code: "WEBGPU_DOF_INVALID", missing: ["depth-of-field-options"] });
     expect(dofGap({ v2: true, pipeline: { antiAliasing: "off" } })).toBeUndefined();
     expect(dofGap({ pipeline: { dof } })).toBeUndefined();
   });

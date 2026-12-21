@@ -3425,10 +3425,10 @@ export class Renderer {
 
   /**
    * The native DoF route of the current frame. `undefined` with no v2 DoF or on the strict (coverage-proof) route;
-   * "scene" when the frame draws content the strict route cannot prove (lit or custom materials, an environment
-   * background, fog, frame contributors, reversed depth): the device then linearizes the frame's own depth like the
-   * WebGL2 v2 S1 stage; "skipped" when the post bag combines DoF with a stage it cannot run yet (only reachable once
-   * the canvas holds a WebGPU context, e.g. DoF enabled at runtime): the frame renders without DoF and records why.
+   * "scene" for every other frame (lit, textured, instanced, skinned, transparent or custom draws, 4x targets, an
+   * environment background, fog, frame contributors, reversed depth, deferred opaque, subviews and any post stage
+   * combination): the device linearizes the frame's own depth attachment, or the transparent-aware lens depth, like
+   * the WebGL2 v2 S1 stage. "skipped" is no longer chosen by the renderer and stays only in the type for callers.
    */
   private nativeDofRoute: "scene" | "skipped" | undefined;
 
@@ -3444,28 +3444,22 @@ export class Renderer {
     if (!nativeWebGPUDofRequested(this.device, postprocess)) return undefined;
     const device = this.device;
     const pipeline = postprocess!.pipeline as PostPipelineOptions;
-    const conflicts = nativeDofConflicts(postprocess!, pipeline, this.viewScopeId);
-    if (conflicts.length && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic" && !this.renderingViews) {
-      recordPostSkipped(`WEBGPU_DOF_SKIPPED:${conflicts.join(",")}`, postprocess!.postFrameContext?.diagnosticToken);
-      this.nativeDofRoute = "skipped";
-      return undefined;
+    const flags = rendererQrFlags(device);
+    // Row 22: the general scene route reads the frame's own depth attachment (single-sample or 4x) after every
+    // forward draw, transparent surfaces included (their depth joins through `transparentDepth`), so it serves any
+    // frame the native chain presents: textured, instanced, skinned, transparent and multisampled draws, explicit
+    // targets, sub-viewports, subviews and every post stage combination (each legacy pass now has a native WGSL
+    // stage). Only a frame the strict coverage-proof route can serve exactly takes that route instead.
+    if (device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic") {
+      const strict = !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred
+        && nativeDofConflicts(postprocess!, pipeline, this.viewScopeId).length === 0
+        && this.nativeDofStrictFrame(pipeline, flags, options, camera, forward, items);
+      if (!strict) {
+        this.nativeDofRoute = "scene";
+        return undefined;
+      }
     }
     validateNativeDofRoute(postprocess!, pipeline, this.viewScopeId);
-    const flags = rendererQrFlags(device);
-    // Each subview renders to its own full-size color/depth pair before composition.
-    // Its final viewport and scissor apply only at composition, outside the DoF kernel.
-    if (this.renderingViews && options.explicitTarget && this.rasterViewportIsFull() && !options.deferred
-      && device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic") {
-      this.nativeDofRoute = "scene";
-      return undefined;
-    }
-    // The general scene route needs only the native post chain and a full single view.
-    if (device.canPresentNativeDepthOfField?.() === true && device.presentLdrPostprocess && postprocess!.execution !== "cpu-deterministic"
-      && !this.renderingViews && !this.pendingViewState && this.rasterViewportIsFull() && !options.explicitTarget && !options.deferred
-      && !this.nativeDofStrictFrame(pipeline, flags, options, camera, forward, items)) {
-      this.nativeDofRoute = "scene";
-      return undefined;
-    }
     if (device.canPresentNativeDepthOfField?.() !== true || !device.beginNativeDepthOfFieldFrame || !device.sealNativeDepthOfFieldFrame
       || !device.cancelNativeDepthOfFieldFrame || !device.validateNativeDepthOfFieldFrame || !device.clearRenderTarget
       || !device.presentLdrPostprocess || !device.getRenderTarget || postprocess!.execution === "cpu-deterministic"
@@ -3501,6 +3495,8 @@ export class Renderer {
       const plan = nativeDofProjection(camera, forward);
       validateWebGPUDepthOfFieldOptions(pipeline.dof as Partial<DofOptions>, plan.maxGeometryDepthMeters, plan.skyDepthMeters);
       if (items) assertNativeDofItems(items, flags);
+      // The coverage proof models one opaque surface per pixel; blended surfaces take the scene route.
+      if (items?.some(item => forwardItemBucket(item) === "transparent")) return false;
     } catch { return false; }
     return true;
   }

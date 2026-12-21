@@ -214,7 +214,7 @@ describe("native depth of field through the public renderer", () => {
     } finally { f.close(); }
   });
 
-  it("serves frames without projection metadata through the scene route; skips DoF (no throw) next to TAA", async () => {
+  it("serves frames without projection metadata through the scene route, and runs DoF next to TAA (row 22)", async () => {
     const f = await fixture();
     try {
       const noMetadata = { ...f.camera, projectionMetadata: undefined };
@@ -223,11 +223,11 @@ describe("native depth of field through the public renderer", () => {
       f.passes.length = 0;
       const withTaa = { ...f.source, postprocess: { ...f.source.postprocess, toneMapping: { operator: "aces" as const }, pipeline: { ...f.pipeline, taa: {} } } };
       expect(() => f.renderer.render(withTaa, f.camera)).not.toThrow();
-      expect(drawnNames(f.passes).filter(name => name?.startsWith("fs_dof_"))).toEqual([]);
+      expect(drawnNames(f.passes)).toContain("fs_dof_composite");
     } finally { f.close(); }
   });
 
-  it("serves a nonopaque clear through the scene route; still rejects a partial viewport", async () => {
+  it("serves a nonopaque clear and a partial viewport through the scene route (row 22)", async () => {
     const f = await fixture([0, 0, 0, 0]);
     try {
       expect(() => f.renderer.render(f.source, f.camera)).not.toThrow();
@@ -235,9 +235,8 @@ describe("native depth of field through the public renderer", () => {
     } finally { f.close(); }
     const g = await fixture();
     try {
-      expect(() => g.renderer.render({ source: g.source, camera: g.camera, viewport: { x: 0, y: 0, width: 4, height: 4 } }))
-        .toThrowError(expect.objectContaining({ code: "NATIVE_DOF_FRAME_UNSUPPORTED" }));
-      expect(g.passes.some(pass => pass.draws > 0)).toBe(false);
+      expect(() => g.renderer.render({ source: g.source, camera: g.camera, viewport: { x: 0, y: 0, width: 4, height: 4 } })).not.toThrow();
+      expect(drawnNames(g.passes)).toContain("fs_dof_composite");
     } finally { g.close(); }
   });
 
