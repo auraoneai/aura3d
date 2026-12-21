@@ -30,6 +30,7 @@
     "@aura3d/animation": "workspace:*",
     "@aura3d/asset-index": "workspace:*",
     "@aura3d/audio": "workspace:*",
+    "@aura3d/editor-runtime": "workspace:*",
     "@aura3d/rendering": "workspace:*",
     "create-aura3d": "workspace:*",
     "typescript": "^5.8.3",

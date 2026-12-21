@@ -26,7 +26,7 @@ import {
   type SkippedSourcePatchOp,
   type StampSourceProvenanceResult,
   type StudioMcpAction
-} from "../../../engine/src/agent-api/studio/ViewportStudio.js";
+} from "@aura3d/editor-runtime/viewport-studio";
 
 export const DEFAULT_STUDIO_PORT = 4178;
 

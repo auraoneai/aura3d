@@ -60,6 +60,10 @@
       "browser": "./dist/volumetrics.js",
       "import": "./dist/volumetrics.js",
       "default": "./dist/volumetrics.js"
+    },
+    "./procedural-soundscape": {
+      "types": "./dist/audio/ProceduralSoundscape.d.ts",
+      "import": "./dist/audio/ProceduralSoundscape.js"
     }
   },
   "main": "./dist/index.js",

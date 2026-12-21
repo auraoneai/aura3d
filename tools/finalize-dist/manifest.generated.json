@@ -334,6 +334,10 @@
       "file": "packages/rendering/src/advanced-runtime/index.ts"
     },
     {
+      "name": "@aura3d/rendering/procedural-soundscape",
+      "file": "packages/rendering/src/audio/ProceduralSoundscape.ts"
+    },
+    {
       "name": "@aura3d/rendering/world",
       "file": "packages/rendering/src/world/index.ts"
     },
@@ -423,6 +427,10 @@
     {
       "name": "@aura3d/workflows",
       "file": "packages/workflows/src/index.ts"
+    },
+    {
+      "name": "@aura3d/editor-runtime/viewport-studio",
+      "file": "packages/editor-runtime/src/ViewportStudio.ts"
     },
     {
       "name": "@aura3d/editor-runtime",

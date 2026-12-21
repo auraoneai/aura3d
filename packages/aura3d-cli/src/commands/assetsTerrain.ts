@@ -19,7 +19,7 @@ import {
   type DemElevationTile,
   type DemGeoBounds,
   type DemResampleMode
-} from "../../../rendering/src/world/terrain/UsgsDemTerrainLoader.js";
+} from "@aura3d/rendering/world";
 
 export type TerrainDemSource = "usgs-3dep" | "geotiff-file" | "synthetic-preview";
 
