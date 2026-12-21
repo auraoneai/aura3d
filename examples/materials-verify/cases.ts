@@ -77,6 +77,11 @@ export const EXTENSION_CASES: readonly VerifyCase[] = [
     build: () => row([0, 2, 6, 12].map((dispersion) => glass({ ior: 1.6, thickness: 1.2, dispersion }))) },
   { id: "transmission-maps", note: "transmissionMap and thicknessMap with 8 vertical bands (left: transmissionMap, right: thicknessMap with red attenuation)",
     build: () => row([glass({ transmissionMap: bands() }), glass({ thickness: 1, attenuationColor: "#ff2020", attenuationDistance: 0.3, thicknessMap: bands() })]) },
+  { id: "diffuse-transmission-volume", note: "backlit leaves: diffuseTransmission 1 (control, no volume), then into a volume with attenuationColor #2a8a1c at thickness 0.2, 0.6, 1.5",
+    build: () => row([
+      { color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1] },
+      ...[0.2, 0.6, 1.5].map((thickness) => ({ color: "#7bc45a", roughness: 0.7, diffuseTransmission: 1, diffuseTransmissionColor: [1, 1, 1], thickness, attenuationColor: "#2a8a1c", attenuationDistance: 0.4 }))
+    ]).add(lights.directional({ name: "back", position: [0, 1, -6], target: [0, 0, 0], intensity: 3 })) },
   // Row 15: coat extensions.
   { id: "clearcoat", note: "rough red base: clearcoat 0 (control), then 1 at clearcoatRoughness 0.02, 0.25, 0.6",
     build: () => row([{ color: "#a01818", roughness: 0.75 }, ...[0.02, 0.25, 0.6].map((clearcoatRoughness) => ({ color: "#a01818", roughness: 0.75, clearcoat: 1, clearcoatRoughness }))]) },
@@ -113,6 +118,14 @@ export const EXTENSION_CASES: readonly VerifyCase[] = [
   { id: "deferred-glass", note: "WebGPU deferred opaque pass + forward glass (transmission 1, roughness 0.05, thickness 0.5)",
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
     build: () => deferred(row([{ color: "#ffffff", roughness: 0.05 }, glass({ roughness: 0.05, thickness: 0.5 })])) },
+  { id: "deferred-hybrid-lobes", note: "WebGPU deferred hybrid: plain, clearcoat, anisotropic and sheen spheres in one deferred frame",
+    renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
+    build: () => deferred(row([{ color: "#a01818", roughness: 0.75 }, { color: "#a01818", roughness: 0.75, clearcoat: 1, clearcoatRoughness: 0.03 },
+      { color: "#c8c8c8", metalness: 1, roughness: 0.3, anisotropy: 0.9 }, { color: "#0e1430", roughness: 0.9, sheen: 1, sheenColor: "#ffd0f0", sheenRoughness: 0.4 }])) },
+  { id: "deferred-taa", note: "WebGPU deferred with the default TAA: a row of spheres and a rotating box",
+    renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
+    build: () => row([{ color: "#d07a3a", roughness: 0.6 }, { color: "#b0b0b0", metalness: 1, roughness: 0.3 }])
+      .add(primitives.box({ name: "spinner", size: [0.6, 0.6, 0.6], position: [0, 1.15, 0], material: material.pbr({ color: "#3a7ad0", roughness: 0.4 }) }).animate({ clip: "spin", speed: 1 })) },
   { id: "deferred-diffuse-roughness", note: "WebGPU deferred: diffuseRoughness 0 and 1, translated spheres",
     renderer: { drawingPath: { mode: "deferred", allowFallback: false } },
     build: () => deferred(row([0, 1].map((diffuseRoughness) => ({ color: "#d07a3a", roughness: 1, diffuseRoughness })))) },
