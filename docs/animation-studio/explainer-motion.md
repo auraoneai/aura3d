@@ -214,6 +214,7 @@ MP4, logs). `scene mix` without `--video` muxes onto the latest composed render,
 aura3d looks find "rain soaked neon reflections"   # ranked recipes
 aura3d looks show <id> | validate [--all] | apply <id>
 aura3d look control --recipe <id> [--take dir]     # same shots, look removed
+aura3d look judge --compare <compare.json> [--judge prism]   # look | control sheet + verdict
 pnpm scene render --control [--recipe <id>]        # episode look take + control take
 ```
 
@@ -221,7 +222,7 @@ Every style pack names a look recipe (`lookRecipeId`). A recipe's `control.overr
 look (post pass, film stock, NPR, material family, shadows, weather, motion blur) while seed,
 camera rails, lens, lights, blocking and duration stay fixed. The control take lands in
 `dist/episodes/scene-control/` with `compare.json`, so the look is judged against the same shot
-without it. The art-direction loop requires that comparison before a look is called done.
+without it. `render --control` refuses a recipe that removes nothing the episode shows. The art-direction loop requires that comparison before a look is called done.
 
 ## Relative timing
 
@@ -230,6 +231,18 @@ Shots, overlays and sound events can use `start: { with | after: <id>, offsetSec
 render and compose. Camera rails accept named eases (`power2.inOut`, `expo.out`, `back.out`, …),
 which map to `timeline.ease` in the engine. `timeline.sequence` builds the same relative tracks
 in engine code.
+
+## Narration, shots and card copy stay together
+
+`storyboard` writes one voice line per sentence and records on `line.beats` which words each shot
+covers. `audio-sync` then moves the shots onto the recorded words, so every card, 3D beat and
+camera move keeps its own sentence, and a counter lands as the narrator says its figure. Cards on
+shots too short to read (under 0.8 s) are dropped.
+
+`storyboard --llm` also writes the headline on each card. The reply is checked before use: figures
+the script never says are rejected, malformed chart data falls back to the narration, and place
+coordinates come from the built-in gazetteer. Use it for anything you intend to publish; without
+it, headlines are taken from the narration by rule.
 
 ## Prove the hardest beat
 
