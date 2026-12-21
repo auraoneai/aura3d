@@ -31,7 +31,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -440,6 +440,185 @@
           {
             "node": "pbl-meadow-pollen",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-flower-meadow",
+            "emissiveIntensity": 0,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 1.4,
+            "practical": true
+          },
+          {
+            "node": "pbl-fur-moss-0-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-slime-pad-spring-academy",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-4",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -454,7 +633,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.45
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -1061,6 +1240,185 @@
           {
             "node": "pbl-meadow-pollen",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-flower-meadow",
+            "emissiveIntensity": 0,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 1.4,
+            "practical": true
+          },
+          {
+            "node": "pbl-fur-moss-0-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-slime-pad-spring-w1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-4",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -1075,7 +1433,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.45
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -1532,6 +1890,193 @@
           {
             "node": "pbl-meadow-pollen",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-flower-meadow",
+            "emissiveIntensity": 0,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 3.2,
+            "practical": true
+          },
+          {
+            "node": "pbl-fur-moss-0-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-3-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-4-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-5",
+            "practical": false
+          },
+          {
+            "node": "pbl-slime-pad-spring-w2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-3",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-4",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-4",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -1546,7 +2091,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.5
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -1977,6 +2522,24 @@
           {
             "node": "pbl-meadow-pollen",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 1.4,
+            "practical": true
+          },
+          {
+            "node": "pbl-slime-pad-spring-w3",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -1991,7 +2554,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.3
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -2473,6 +3036,32 @@
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 3.2,
+            "practical": true
+          },
+          {
+            "node": "pbl-soap-bubble-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-slime-pad-spring-w4",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -2487,7 +3076,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.35
+            "intensity": 0.22
           },
           {
             "type": "hemisphere",
@@ -2999,6 +3588,24 @@
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
             "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.1,
+            "practical": false
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 3.2,
+            "practical": true
+          },
+          {
+            "node": "pbl-slime-pad-spring-w5",
+            "practical": false
           }
         ],
         "drawCalls": 0
@@ -3013,7 +3620,7 @@
           {
             "type": "directional",
             "shadow": false,
-            "intensity": 0.35
+            "intensity": 0.24
           },
           {
             "type": "hemisphere",
@@ -3454,6 +4061,125 @@
           {
             "name": "instanced felt",
             "node": "pbl-flora-leaf",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-flock",
+            "emissiveIntensity": 0.65,
+            "practical": true
+          },
+          {
+            "node": "pbl-flower-meadow",
+            "emissiveIntensity": 0.32,
+            "practical": true
+          },
+          {
+            "node": "pbl-living-leaves",
+            "practical": false
+          },
+          {
+            "node": "pbl-living-fireflies",
+            "emissiveIntensity": 3.2,
+            "practical": true
+          },
+          {
+            "node": "pbl-fur-moss-0-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-0-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-1-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s0",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s1",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s2",
+            "practical": false
+          },
+          {
+            "node": "pbl-fur-moss-2-s3",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-soap-bubble-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-slime-pad-spring-w6",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-0",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-1",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-stem-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-shroom-cap-2",
+            "practical": false
+          },
+          {
+            "node": "pbl-sss-leaf-cluster-2",
             "practical": false
           }
         ],
